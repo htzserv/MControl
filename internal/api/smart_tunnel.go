@@ -544,7 +544,7 @@ python3 - 127.0.0.1 %d <<'PYEOF' 2>&1
 			res.PingMs = math.Round(pingMs*10) / 10
 			res.JitterMs = math.Round(jitterMs*10) / 10
 			res.LossPct = math.Round(lossPct*10) / 10
-			res.SpeedMbps = mbps
+			res.Mbps = mbps
 		} else {
 			res.OK = false
 			res.Error = "No end-to-end response"

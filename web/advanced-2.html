@@ -29543,7 +29543,7 @@ function renderM4SmartState(j) {
         right = `<span style="color:var(--accent); font-weight:800; font-size:.74rem;">⏳ ${fa ? 'در حال تست...' : 'Testing...'}</span>`;
       } else if (r) {
         right = r.ok
-          ? `<span class="mono" style="color:var(--green,#10b981); font-weight:800; font-size:.74rem;">${isWin ? '🏆 ' : '✔ '}${r.ping_ms}ms • ${r.speed_mbps} Mbps • S:${r.score}</span>`
+          ? `<span class="mono" style="color:var(--green,#10b981); font-weight:800; font-size:.74rem;">${isWin ? '🏆 ' : '✔ '}${r.ping_ms}ms • ${r.mbps} Mbps • S:${r.score}</span>`
           : `<span style="color:var(--red); font-size:.72rem;">✖ ${esc(r.error || 'Failed')}</span>`;
       }
       return `<div class="m4-st-row ${isWin ? 'is-win' : (isTesting ? 'is-active' : '')}">
