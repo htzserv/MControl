@@ -8203,37 +8203,102 @@ body[data-mc-advanced2="true"] .m4-srv-foot-acts {
 }
 
 
-/* ═════════ MODE 4 — RESPONSIVE ICON-ONLY TOP NAV ═════════ */
-body[data-mc-advanced2="true"] #chrome {
-  max-width: calc(100vw - 24px) !important;
+/* ═════════ MODE 4 — SINGLE-ROW RESPONSIVE TOP NAV & SERVER ROW OVERLAP FIX ═════════ */
+body[data-mc-advanced2="true"]:not([data-navx="side"]):not([data-navx="side-r"]):not([data-navx="rail"]):not([data-navx="side-float"]) #chrome {
+  display: flex !important;
+  flex-direction: row !important;
   flex-wrap: nowrap !important;
+  align-items: center !important;
+  justify-content: center !important;
+  width: max-content !important;
+  max-width: calc(100vw - 20px) !important;
+  gap: 6px !important;
+  overflow: visible !important;
 }
-body[data-mc-advanced2="true"] #nav {
+body[data-mc-advanced2="true"]:not([data-navx="side"]):not([data-navx="side-r"]):not([data-navx="rail"]):not([data-navx="side-float"]) #chrome > * {
+  flex-shrink: 0 !important;
+  width: auto !important;
+}
+body[data-mc-advanced2="true"]:not([data-navx="side"]):not([data-navx="side-r"]):not([data-navx="rail"]):not([data-navx="side-float"]) #nav {
+  display: flex !important;
   flex-wrap: nowrap !important;
-  min-width: 0;
+  grid-column: auto !important;
+  grid-row: auto !important;
+  overflow-x: auto !important;
+  scrollbar-width: none;
+  min-width: 0 !important;
+  flex-shrink: 1 !important;
 }
+body[data-mc-advanced2="true"] #nav::-webkit-scrollbar { display: none; }
 body[data-mc-advanced2="true"].m4-nav-icons .nav-item .lbl,
 body[data-mc-advanced2="true"].m4-nav-icons .bak-bubble-lbl {
   display: none !important;
 }
 body[data-mc-advanced2="true"].m4-nav-icons .nav-item {
-  padding: 8px 10px !important;
+  padding: 7px 9px !important;
   gap: 0 !important;
   justify-content: center;
 }
 body[data-mc-advanced2="true"].m4-nav-icons .ver-bubble.bak-bubble,
 body[data-mc-advanced2="true"].m4-nav-icons .ver-bubble.top-settings-bubble {
-  padding: 0 10px !important;
+  padding: 0 9px !important;
   gap: 0 !important;
 }
-@media (max-width: 1120px) {
+@media (max-width: 1180px) {
   body[data-mc-advanced2="true"] .nav-item .lbl,
   body[data-mc-advanced2="true"] .bak-bubble-lbl {
     display: none !important;
   }
   body[data-mc-advanced2="true"] .nav-item {
-    padding: 8px 10px !important;
+    padding: 7px 9px !important;
     gap: 0 !important;
+  }
+  body[data-mc-advanced2="true"] .ver-bubble.bak-bubble,
+  body[data-mc-advanced2="true"] .ver-bubble.top-settings-bubble {
+    padding: 0 9px !important;
+    gap: 0 !important;
+  }
+}
+
+/* Fix Server Row Ping / CPU-RAM Overlap in Mode 4 */
+body[data-mc-advanced2="true"] .srv-stage > .srv-list {
+  width: 100% !important;
+  max-width: 100% !important;
+}
+body[data-mc-advanced2="true"] .srv-row-head {
+  gap: 12px !important;
+  padding: 11px 16px !important;
+}
+body[data-mc-advanced2="true"] .srv-head-name {
+  flex: 0 1 auto !important;
+  min-width: 130px !important;
+  max-width: 260px;
+}
+body[data-mc-advanced2="true"] .srv-head-pings {
+  flex: 1 1 auto !important;
+  min-width: 0 !important;
+  flex-wrap: nowrap !important;
+  overflow: hidden !important;
+  gap: 6px !important;
+}
+body[data-mc-advanced2="true"] .srv-head-pings .srv-ip-copy {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 185px;
+  flex-shrink: 1;
+}
+body[data-mc-advanced2="true"] .srv-head-pings .badge {
+  flex-shrink: 0;
+}
+body[data-mc-advanced2="true"] .srv-head-cpu {
+  flex: 0 0 auto !important;
+  white-space: nowrap !important;
+  padding-inline-start: 4px;
+}
+@media (max-width: 1020px) {
+  body[data-mc-advanced2="true"] .srv-head-pings .srv-ip-copy {
+    max-width: 120px;
   }
 }
 
@@ -8511,6 +8576,82 @@ body[data-mc-advanced2="true"].m4-nav-icons .ver-bubble.top-settings-bubble {
   text-align: center;
   gap: 14px;
 }
+
+.tm-tab-add {
+  width: 30px;
+  height: 30px;
+  border-radius: 10px;
+  border: 1px dashed rgba(56,189,248,.48);
+  background: rgba(56,189,248,.10);
+  color: #38bdf8;
+  font-size: 1.05rem;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: all .15s ease;
+}
+.tm-tab-add:hover, .tm-tab-add.active {
+  background: rgba(56,189,248,.22);
+  border-style: solid;
+  color: #fff;
+}
+.tm-launcher {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 20px 18px;
+  overflow-y: auto;
+  gap: 14px;
+}
+.tm-launch-tabs {
+  display: inline-flex;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 999px;
+  background: rgba(255,255,255,.05);
+  border: 1px solid rgba(148,163,184,.18);
+}
+.tm-ltab {
+  padding: 6px 16px;
+  border-radius: 999px;
+  border: none;
+  background: transparent;
+  color: #94a3b8;
+  font-size: .78rem;
+  font-weight: 800;
+  cursor: pointer;
+  transition: all .15s ease;
+}
+.tm-ltab.active {
+  background: #38bdf8;
+  color: #0b1120;
+}
+.tm-flag-dock {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  padding: 8px 14px;
+  border-radius: 999px;
+  background: rgba(255,255,255,.04);
+  border: 1.2px solid rgba(148,163,184,.2);
+  max-width: 100%;
+}
+.tm-custom-box {
+  width: 100%;
+  max-width: 520px;
+  padding: 18px;
+  border-radius: 18px;
+  background: rgba(255,255,255,.04);
+  border: 1.2px solid rgba(148,163,184,.18);
+  text-align: start;
+}
+
 .tm-welcome-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(195px, 1fr));
@@ -9947,28 +10088,18 @@ body[data-mc-advanced2="true"].m4-nav-icons .ver-bubble.top-settings-bubble {
     <!-- MODE 4: TERMIUS-STYLE TERMINAL WORKSPACE TAB -->
     <section id="tab-terminal" class="page">
       <div class="tm-shell" id="tm-shell">
-        <!-- Left Termius Sidebar -->
+        <!-- Left Termius Sidebar (Rocket removed — starts directly on {} Snippets) -->
         <aside class="tm-side">
           <div class="tm-side-tabs">
-            <button type="button" class="tm-sico active" id="tm-sb-hosts" title="Hosts / Connections" onclick="tmSwitchSide('hosts')">🚀</button>
-            <button type="button" class="tm-sico" id="tm-sb-snippets" title="Snippets (Saved Scripts)" onclick="tmSwitchSide('snippets')">{}</button>
+            <button type="button" class="tm-sico active" id="tm-sb-snippets" title="Snippets (Saved &amp; Default Scripts)" onclick="tmSwitchSide('snippets')">{}</button>
             <button type="button" class="tm-sico" id="tm-sb-sftp" title="SFTP File Manager" onclick="tmSwitchSide('sftp')">📁</button>
             <button type="button" class="tm-sico" id="tm-sb-keys" title="Keychain (Saved Passwords)" onclick="tmSwitchSide('keys')">🔑</button>
             <button type="button" class="tm-sico" id="tm-sb-history" title="Command History" onclick="tmSwitchSide('history')">🕒</button>
             <button type="button" class="tm-sico" id="tm-sb-theme" title="Terminal Themes" onclick="tmSwitchSide('theme')">🎨</button>
           </div>
 
-          <!-- Panel 1: Hosts -->
-          <div id="tm-p-hosts" style="display:flex; flex-direction:column; flex:1; overflow:hidden;">
-            <div class="tm-side-head">
-              <input type="text" id="tm-host-q" class="tm-search" placeholder="Search hosts..." oninput="tmRenderHosts()">
-              <button type="button" class="tm-new-btn" onclick="openM4AddSrvModal()" title="Add Server">+</button>
-            </div>
-            <div class="tm-side-body" id="tm-host-list"></div>
-          </div>
-
-          <!-- Panel 2: Snippets (Termius Style) -->
-          <div id="tm-p-snippets" style="display:none; flex-direction:column; flex:1; overflow:hidden;">
+          <!-- Panel 1: Snippets (Default Active!) -->
+          <div id="tm-p-snippets" style="display:flex; flex-direction:column; flex:1; overflow:hidden;">
             <div class="tm-side-head">
               <button type="button" class="tm-new-btn" onclick="tmOpenSnippetModal(0)"><span style="color:#34d399; font-family:monospace;">{}</span> <span id="tm-new-snip-lbl">New Snippet</span></button>
               <input type="text" id="tm-snip-q" class="tm-search" placeholder="Search..." oninput="tmRenderSnippets()">
@@ -9976,7 +10107,7 @@ body[data-mc-advanced2="true"].m4-nav-icons .ver-bubble.top-settings-bubble {
             <div class="tm-side-body" id="tm-snip-list"></div>
           </div>
 
-          <!-- Panel 3: SFTP Quick Launcher -->
+          <!-- Panel 2: SFTP Quick Launcher -->
           <div id="tm-p-sftp" style="display:none; flex-direction:column; flex:1; overflow:hidden;">
             <div class="tm-side-head">
               <strong style="font-size:.8rem; color:#f1f5f9;" id="tm-sftp-side-lbl">📁 SFTP Hosts</strong>
@@ -9984,7 +10115,7 @@ body[data-mc-advanced2="true"].m4-nav-icons .ver-bubble.top-settings-bubble {
             <div class="tm-side-body" id="tm-sftp-host-list"></div>
           </div>
 
-          <!-- Panel 4: Keychain (Saved SSH Profiles) -->
+          <!-- Panel 3: Keychain (Saved SSH Profiles) -->
           <div id="tm-p-keys" style="display:none; flex-direction:column; flex:1; overflow:hidden;">
             <div class="tm-side-head">
               <button type="button" class="tm-new-btn" onclick="tmOpenKeyModal(0)">🔑 <span id="tm-new-key-lbl">New Password</span></button>
@@ -9992,7 +10123,7 @@ body[data-mc-advanced2="true"].m4-nav-icons .ver-bubble.top-settings-bubble {
             <div class="tm-side-body" id="tm-key-list"></div>
           </div>
 
-          <!-- Panel 5: History -->
+          <!-- Panel 4: History -->
           <div id="tm-p-history" style="display:none; flex-direction:column; flex:1; overflow:hidden;">
             <div class="tm-side-head" style="justify-content:space-between;">
               <strong style="font-size:.8rem; color:#f1f5f9;" id="tm-hist-lbl">🕒 Command History</strong>
@@ -10001,7 +10132,7 @@ body[data-mc-advanced2="true"].m4-nav-icons .ver-bubble.top-settings-bubble {
             <div class="tm-side-body" id="tm-hist-list"></div>
           </div>
 
-          <!-- Panel 6: Terminal Themes -->
+          <!-- Panel 5: Terminal Themes -->
           <div id="tm-p-theme" style="display:none; flex-direction:column; flex:1; overflow:hidden;">
             <div class="tm-side-head">
               <strong style="font-size:.8rem; color:#f1f5f9;" id="tm-th-lbl">🎨 Terminal Appearance</strong>
@@ -10019,7 +10150,7 @@ body[data-mc-advanced2="true"].m4-nav-icons .ver-bubble.top-settings-bubble {
           </div>
         </aside>
 
-        <!-- Right Main Stage: Multi-Tab Live PTY + Embedded SFTP -->
+        <!-- Right Main Stage: Multi-Tab Live PTY + '+' Launcher + Embedded SFTP -->
         <div class="tm-main" id="tm-main">
           <div class="tm-tabbar">
             <div class="tm-tabs-scroll" id="tm-tabs-bar"></div>
@@ -10033,12 +10164,68 @@ body[data-mc-advanced2="true"].m4-nav-icons .ver-bubble.top-settings-bubble {
 
           <!-- Live PTY Stage -->
           <div class="tm-stage" id="tm-pty-stage">
-            <div class="tm-welcome" id="tm-welcome">
-              <div style="font-size:2rem;">⚡</div>
-              <h3 style="margin:0; color:#f8fafc; font-size:1.1rem;" id="tm-w-title">MControl Terminal Workspace</h3>
-              <div style="font-size:.8rem; color:#94a3b8; max-width:440px;" id="tm-w-sub">Select a host from the sidebar or click below to launch a live interactive PTY session.</div>
-              <div class="tm-welcome-grid" id="tm-welcome-grid"></div>
+            <!-- New Tab / Connection Launcher (Categorized Flag Dock + Custom IP) -->
+            <div class="tm-launcher" id="tm-welcome">
+              <div class="tm-launch-tabs">
+                <button type="button" class="tm-ltab active" id="tm-lt-hosts" onclick="tmSwitchLauncher('hosts')">🖥️ My Servers</button>
+                <button type="button" class="tm-ltab" id="tm-lt-custom" onclick="tmSwitchLauncher('custom')">⚡ Custom IP / Host</button>
+              </div>
+
+              <!-- Pane A: Categorized Servers by Country Flag & Custom Group -->
+              <div id="tm-lp-hosts" style="width:100%; display:flex; flex-direction:column; align-items:center; gap:12px;">
+                <div class="tm-flag-dock" id="tm-flag-dock"></div>
+                <input type="text" id="tm-launch-q" class="tm-search" style="max-width:340px; width:100%;" placeholder="Search server name or IP..." oninput="tmRenderLauncherHosts()">
+                <div class="tm-welcome-grid" id="tm-welcome-grid"></div>
+              </div>
+
+              <!-- Pane B: Quick Connect to Any Custom IP -->
+              <div id="tm-lp-custom" class="tm-custom-box" style="display:none;">
+                <input type="hidden" id="tm-qc-cmode" value="manual">
+                <input type="hidden" id="tm-qc-ob" value="0">
+                <div class="row2" style="margin-bottom:10px;">
+                  <div class="field" style="margin:0;">
+                    <label style="color:#94a3b8;">Host / IP</label>
+                    <input id="tm-qc-host" type="text" class="tm-search mono" style="width:100%; padding:9px 12px !important;" placeholder="1.2.3.4">
+                  </div>
+                  <div class="field" style="margin:0;">
+                    <label style="color:#94a3b8;">SSH Port</label>
+                    <input id="tm-qc-port" type="number" class="tm-search mono" style="width:100%; padding:9px 12px !important;" value="22">
+                  </div>
+                </div>
+
+                <div style="display:flex; align-items:center; justify-content:space-between; margin:10px 0 8px;">
+                  <span style="font-size:.76rem; color:#94a3b8; font-weight:700;">🔑 SSH Credentials</span>
+                  <div class="tm-launch-tabs" style="padding:2px;">
+                    <button type="button" class="tm-ltab active" id="tm-qc-m-man" style="padding:3px 10px; font-size:.72rem;" onclick="tmSetQcMode('manual')">Manual</button>
+                    <button type="button" class="tm-ltab" id="tm-qc-m-sav" style="padding:3px 10px; font-size:.72rem;" onclick="tmSetQcMode('saved')">Saved Profile</button>
+                  </div>
+                </div>
+
+                <div id="tm-qc-man-box" class="row2" style="margin-bottom:10px;">
+                  <div class="field" style="margin:0;">
+                    <label style="color:#94a3b8;">Username</label>
+                    <input id="tm-qc-user" type="text" class="tm-search mono" style="width:100%; padding:9px 12px !important;" value="root">
+                  </div>
+                  <div class="field" style="margin:0;">
+                    <label style="color:#94a3b8;">Password</label>
+                    <input id="tm-qc-pass" type="password" class="tm-search" style="width:100%; padding:9px 12px !important;" placeholder="••••••••" onkeydown="if(event.key==='Enter') tmConnectCustomIP()">
+                  </div>
+                </div>
+
+                <div id="tm-qc-sav-box" style="display:none; margin-bottom:10px;">
+                  <select id="tm-qc-prof" class="tm-search" style="width:100%; padding:9px 12px !important;"></select>
+                </div>
+
+                <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; margin-top:12px; flex-wrap:wrap;">
+                  <div class="tm-launch-tabs" style="padding:2px;">
+                    <button type="button" class="tm-ltab active" id="tm-qc-rt-dir" style="padding:4px 11px; font-size:.73rem;" onclick="tmSetQcRoute(0)">🌐 Direct</button>
+                    <button type="button" class="tm-ltab" id="tm-qc-rt-ob" style="padding:4px 11px; font-size:.73rem;" onclick="tmSetQcRoute(1)">🚀 Outbound</button>
+                  </div>
+                  <button type="button" class="btn btn-sky btn-sm" id="tm-qc-go" onclick="tmConnectCustomIP()">⚡ Connect SSH PTY</button>
+                </div>
+              </div>
             </div>
+
             <div class="tm-pty-host" id="tm-pty-host" style="display:none;"></div>
           </div>
 
@@ -27656,14 +27843,79 @@ function checkM4NavResponsive() {
 })();
 
 /* ═════════ MODE 4 — TERMIUS-STYLE TERMINAL WORKSPACE ENGINE ═════════ */
-const TM_SESSIONS = {}; // tabId -> { id, srvId, name, cc, ws, term, el, seq, status }
+const TM_SESSIONS = {}; // tabId -> { id, srvId, customTicket, name, cc, ws, term, el, seq, status }
 let TM_ACTIVE_TAB = '';
+let TM_SHOW_LAUNCHER = true;
+let TM_LAUNCH_FILTER = 'ALL';
 let TM_TAB_SEQ = 0;
 let TM_SNIPPETS = [];
 let TM_HISTORY = [];
 let TM_SFTP_OPEN = false;
 let TM_SFTP_CUR_SRV = 'local';
 let TM_COLLAPSED_GRPS = {};
+
+const TM_DEFAULT_SNIPPETS = [
+  {
+    id: 'def_root', builtin: true, group: 'System & SSH',
+    name: 'Enable Root Login',
+    command: "sudo sed -i 's/^#\\?PermitRootLogin.*/PermitRootLogin yes/' /etc/ssh/sshd_config && sudo sed -i 's/^#\\?PasswordAuthentication.*/PasswordAuthentication yes/' /etc/ssh/sshd_config && (sudo systemctl restart ssh || sudo systemctl restart sshd) && sudo passwd"
+  },
+  {
+    id: 'def_hostname', builtin: true, group: 'System & SSH',
+    name: 'Change Hostname',
+    command: 'read -p "New Hostname: " hn && sudo hostnamectl set-hostname "$hn" && echo "Hostname set to $hn"'
+  },
+  {
+    id: 'def_v6_off', builtin: true, group: 'Network & IPv6',
+    name: 'Disable IPv6 (Permanent)',
+    command: "printf 'net.ipv6.conf.all.disable_ipv6=1\\nnet.ipv6.conf.default.disable_ipv6=1\\nnet.ipv6.conf.lo.disable_ipv6=1\\n' | sudo tee /etc/sysctl.d/99-ipv6.conf >/dev/null && sudo sysctl -p /etc/sysctl.d/99-ipv6.conf"
+  },
+  {
+    id: 'def_v6_on', builtin: true, group: 'Network & IPv6',
+    name: 'Enable IPv6 (Permanent)',
+    command: "printf 'net.ipv6.conf.all.disable_ipv6=0\\nnet.ipv6.conf.default.disable_ipv6=0\\nnet.ipv6.conf.lo.disable_ipv6=0\\n' | sudo tee /etc/sysctl.d/99-ipv6.conf >/dev/null && sudo sysctl -p /etc/sysctl.d/99-ipv6.conf"
+  },
+  {
+    id: 'def_3xui_stable', builtin: true, group: 'Panels (3x-UI)',
+    name: '3x-UI (Sanaei) - Stable',
+    command: 'bash <(curl -Ls https://raw.githubusercontent.com/mhsanaei/3x-ui/master/install.sh)'
+  },
+  {
+    id: 'def_3xui_beta', builtin: true, group: 'Panels (3x-UI)',
+    name: '3x-UI (Sanaei) - Beta',
+    command: 'bash <(curl -Ls https://raw.githubusercontent.com/mhsanaei/3x-ui/master/install.sh) v3.7.0'
+  },
+  {
+    id: 'def_bbr', builtin: true, group: 'Optimization',
+    name: 'Enable BBR + FQ (Permanent)',
+    command: "printf 'net.core.default_qdisc=fq\\nnet.ipv4.tcp_congestion_control=bbr\\n' | sudo tee /etc/sysctl.d/99-bbr.conf >/dev/null && sudo sysctl -p /etc/sysctl.d/99-bbr.conf"
+  },
+  {
+    id: 'def_apt_upd', builtin: true, group: 'Optimization',
+    name: 'Update OS & Essential Tools',
+    command: 'sudo apt update && sudo apt upgrade -y && sudo apt install -y curl wget nano htop net-tools ufw'
+  },
+  {
+    id: 'def_clean', builtin: true, group: 'Optimization',
+    name: 'Clean Logs, Disk & RAM Cache',
+    command: 'sudo journalctl --vacuum-time=2d && sudo apt autoremove -y && sudo apt clean && sync && echo 3 | sudo tee /proc/sys/vm/drop_caches >/dev/null && free -h'
+  },
+  {
+    id: 'def_swap', builtin: true, group: 'Optimization',
+    name: 'Create 2GB Swap (Permanent)',
+    command: "sudo fallocate -l 2G /swapfile && sudo chmod 600 /swapfile && sudo mkswap /swapfile && sudo swapon /swapfile && (grep -q '/swapfile' /etc/fstab || echo '/swapfile none swap sw 0 0' | sudo tee -a /etc/fstab >/dev/null) && free -h"
+  },
+  {
+    id: 'def_ports', builtin: true, group: 'Network & IPv6',
+    name: 'Check Open Ports (ss)',
+    command: 'ss -tulpn'
+  },
+  {
+    id: 'def_ips', builtin: true, group: 'Network & IPv6',
+    name: 'Public IPv4 / IPv6 & NICs',
+    command: 'ip -br a && echo "---" && echo "IPv4: $(curl -4 -s --max-time 4 ifconfig.me || echo N/A)" && echo "IPv6: $(curl -6 -s --max-time 4 ifconfig.me || echo N/A)"'
+  }
+];
 
 const TM_THEMES = [
   { id: 'termius', name: 'Termius Dark', bg: '#0c101b', fg: '#e2e8f0', sw: '#34d399' },
@@ -27680,10 +27932,7 @@ function tmApplyTheme(id) {
   const th = TM_THEMES.find(x => x.id === id) || TM_THEMES[0];
   ls.set('m4_tm_theme', th.id);
   const main = $('tm-main');
-  if (main) {
-    main.style.setProperty('--tm-bg', th.bg);
-    main.style.setProperty('--tm-fg', th.fg);
-  }
+  if (main) { main.style.setProperty('--tm-bg', th.bg); main.style.setProperty('--tm-fg', th.fg); }
   tmRenderThemes();
 }
 
@@ -27709,24 +27958,24 @@ function tmRenderThemes() {
 async function initM4TermiusWorkspace() {
   tmApplyTheme(ls.get('m4_tm_theme', 'termius'));
   tmSetFontSize(ls.get('m4_tm_fs', '13'));
-  tmRenderHosts();
-  tmRenderWelcome();
+  tmRenderLauncher();
+  tmRenderTabsBar();
   tmRenderHistory();
   await Promise.all([
     tmLoadSnippets(),
     (typeof loadProfiles === 'function' ? loadProfiles().catch(() => {}) : Promise.resolve())
   ]);
   tmRenderKeys();
+  tmFillQcProfiles();
   tmFillSftpServerSelect();
   tmResizeActive();
 }
 
 function tmSwitchSide(panel) {
-  ['hosts','snippets','sftp','keys','history','theme'].forEach(k => {
+  ['snippets','sftp','keys','history','theme'].forEach(k => {
     if ($('tm-sb-' + k)) $('tm-sb-' + k).classList.toggle('active', k === panel);
     if ($('tm-p-' + k)) $('tm-p-' + k).style.display = (k === panel) ? 'flex' : 'none';
   });
-  if (panel === 'hosts') tmRenderHosts();
   if (panel === 'snippets') tmRenderSnippets();
   if (panel === 'sftp') tmRenderSftpHosts();
   if (panel === 'keys') tmRenderKeys();
@@ -27734,50 +27983,152 @@ function tmSwitchSide(panel) {
   if (panel === 'theme') tmRenderThemes();
 }
 
-function tmRenderHosts() {
-  const box = $('tm-host-list');
-  if (!box) return;
-  const q = ($('tm-host-q') ? $('tm-host-q').value.trim().toLowerCase() : '');
-  const srvs = (typeof SERVERS !== 'undefined' && Array.isArray(SERVERS)) ? SERVERS : [];
-  let html = '';
-  if (!q || 'master local server'.includes(q)) {
-    html += `<div class="tm-host-item" onclick="tmOpenSession('local')">
-      <div class="tm-snip-top">
-        <span class="tm-snip-name"><span class="tm-tab-dot ok"></span> 🖥️ Master Server (Local)</span>
-        <div class="tm-item-acts">
-          <button type="button" class="tm-mini-ic" title="Open SFTP" onclick="event.stopPropagation(); tmOpenSftpFor('local')">📁</button>
-        </div>
-      </div>
-      <div class="tm-snip-cmd">localhost • bash</div>
-    </div>`;
-  }
-  const filtered = srvs.filter(s => !q || String(s.name||'').toLowerCase().includes(q) || String(s.host||'').toLowerCase().includes(q));
-  html += filtered.map(s => {
-    const on = s.status === 'online';
-    const flag = typeof flagSVG === 'function' ? flagSVG(s.country_code) : '🌐';
-    return `<div class="tm-host-item" onclick="tmOpenSession(${s.id})">
-      <div class="tm-snip-top">
-        <span class="tm-snip-name"><span class="tm-tab-dot ${on ? 'ok' : 'err'}"></span> ${flag} ${esc(s.name)}</span>
-        <div class="tm-item-acts">
-          <button type="button" class="tm-mini-ic" title="Open SFTP" onclick="event.stopPropagation(); tmOpenSftpFor(${s.id})">📁</button>
-        </div>
-      </div>
-      <div class="tm-snip-cmd">${esc(s.username || 'root')}@${esc(s.host)}:${s.port || 22}</div>
-    </div>`;
-  }).join('');
-  box.innerHTML = html || '<div class="hint" style="padding:10px;">No hosts found.</div>';
+/* ── '+' Launcher: Categorized Flag Dock + Custom IP ── */
+function tmOpenLauncher(defaultMode) {
+  tmToggleSftpView(false);
+  TM_SHOW_LAUNCHER = true;
+  $('tm-welcome').style.display = 'flex';
+  $('tm-pty-host').style.display = 'none';
+  tmSwitchLauncher(defaultMode || 'hosts');
+  tmRenderLauncher();
+  tmRenderTabsBar();
 }
 
-function tmRenderWelcome() {
+function tmSwitchLauncher(mode) {
+  const isCust = (mode === 'custom');
+  if ($('tm-lt-hosts')) $('tm-lt-hosts').classList.toggle('active', !isCust);
+  if ($('tm-lt-custom')) $('tm-lt-custom').classList.toggle('active', isCust);
+  if ($('tm-lp-hosts')) $('tm-lp-hosts').style.display = isCust ? 'none' : 'flex';
+  if ($('tm-lp-custom')) $('tm-lp-custom').style.display = isCust ? 'block' : 'none';
+  if (isCust) {
+    tmFillQcProfiles();
+    setTimeout(() => $('tm-qc-host') && $('tm-qc-host').focus(), 30);
+  }
+}
+
+function tmSetLaunchFilter(key) {
+  TM_LAUNCH_FILTER = key;
+  tmRenderLauncher();
+}
+
+function tmRenderLauncher() {
+  const dock = $('tm-flag-dock');
+  const all = (typeof SERVERS !== 'undefined' && Array.isArray(SERVERS)) ? SERVERS : [];
+  if (dock) {
+    const allIdSet = new Set(all.map(s => +s.id));
+    const sorted = (typeof getSortedServerCountries === 'function') ? getSortedServerCountries(all) : { list: [] };
+    const countries = sorted.list || [];
+    const customGrps = (typeof SRV_CUSTOM_GROUPS !== 'undefined' && Array.isArray(SRV_CUSTOM_GROUPS))
+      ? SRV_CUSTOM_GROUPS.map(g => ({ ...g, count: (g.server_ids || []).filter(id => allIdSet.has(+id)).length }))
+      : [];
+
+    let html = `<button type="button" class="sc-bubble ${TM_LAUNCH_FILTER === 'ALL' ? 'active' : ''}" style="--cc:var(--accent);" title="All Servers" onclick="tmSetLaunchFilter('ALL')"><span class="sc-all-ico">🌐</span><span class="sc-cnt">${all.length}</span></button>`;
+    countries.forEach(c => {
+      const col = (typeof countryColor === 'function') ? (countryColor(c.cc) || 'var(--accent)') : 'var(--accent)';
+      html += `<button type="button" class="sc-bubble ${TM_LAUNCH_FILTER === c.cc ? 'active' : ''}" style="--cc:${col};" title="${esc(c.name || c.cc)}" onclick="tmSetLaunchFilter('${esc(c.cc)}')">${typeof flagSVG === 'function' ? flagSVG(c.cc) : esc(c.cc)}<span class="sc-cnt">${c.count}</span></button>`;
+    });
+    if (customGrps.length) {
+      html += `<span class="sc-divider" style="width:1.5px;height:24px;margin:0 3px;"></span>`;
+      customGrps.forEach(g => {
+        const key = 'GRP:' + g.id;
+        html += `<button type="button" class="sc-bubble sc-custom-grp ${TM_LAUNCH_FILTER === key ? 'active' : ''}" style="--cc:${esc(g.color || '#a855f7')};" title="${esc(g.name)}" onclick="tmSetLaunchFilter('${esc(key)}')">${esc(g.icon || '⭐')}<span class="sc-cnt">${g.count}</span></button>`;
+      });
+    }
+    html += `<button type="button" class="sc-bubble" style="--cc:#38bdf8; border-style:dashed;" title="Connect to Custom IP" onclick="tmSwitchLauncher('custom')">+</button>`;
+    dock.innerHTML = html;
+  }
+  tmRenderLauncherHosts();
+}
+
+function tmRenderLauncherHosts() {
   const grid = $('tm-welcome-grid');
   if (!grid) return;
-  const srvs = (typeof SERVERS !== 'undefined' && Array.isArray(SERVERS)) ? SERVERS : [];
-  let cards = `<div class="tm-wcard" onclick="tmOpenSession('local')"><div style="font-weight:800; font-size:.86rem;">🖥️ Master Server</div><div class="mono" style="font-size:.72rem; color:#94a3b8; margin-top:3px;">Local Bash PTY</div></div>`;
-  cards += srvs.slice(0, 11).map(s => {
+  const all = (typeof SERVERS !== 'undefined' && Array.isArray(SERVERS)) ? SERVERS : [];
+  const q = ($('tm-launch-q') ? $('tm-launch-q').value.trim().toLowerCase() : '');
+  let list = all.slice();
+
+  if (TM_LAUNCH_FILTER && TM_LAUNCH_FILTER !== 'ALL') {
+    if (TM_LAUNCH_FILTER.startsWith('GRP:')) {
+      const gid = TM_LAUNCH_FILTER.slice(4);
+      const grp = (typeof SRV_CUSTOM_GROUPS !== 'undefined' && Array.isArray(SRV_CUSTOM_GROUPS))
+        ? SRV_CUSTOM_GROUPS.find(g => g.id === gid) : null;
+      const set = new Set((grp && grp.server_ids) ? grp.server_ids.map(Number) : []);
+      list = list.filter(s => set.has(+s.id));
+    } else {
+      list = list.filter(s => String(s.country_code || (s.role === 'iran' ? 'IR' : '')).toUpperCase() === TM_LAUNCH_FILTER);
+    }
+  }
+  if (q) {
+    list = list.filter(s => String(s.name || '').toLowerCase().includes(q) || String(s.host || '').toLowerCase().includes(q));
+  }
+
+  let cards = '';
+  if (TM_LAUNCH_FILTER === 'ALL' && (!q || 'master local server'.includes(q))) {
+    cards += `<div class="tm-wcard" onclick="tmOpenSession('local')"><div style="font-weight:800; font-size:.86rem;">🖥️ Master Server</div><div class="mono" style="font-size:.72rem; color:#94a3b8; margin-top:3px;">Local Bash PTY</div></div>`;
+  }
+  cards += list.map(s => {
+    const on = s.status === 'online';
     const flag = typeof flagSVG === 'function' ? flagSVG(s.country_code) : '🌐';
-    return `<div class="tm-wcard" onclick="tmOpenSession(${s.id})"><div style="font-weight:800; font-size:.84rem; display:flex; align-items:center; gap:6px;">${flag} <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc(s.name)}</span></div><div class="mono" style="font-size:.72rem; color:#94a3b8; margin-top:3px;">${esc(s.host)}</div></div>`;
+    return `<div class="tm-wcard" onclick="tmOpenSession(${s.id})">
+      <div style="font-weight:800; font-size:.84rem; display:flex; align-items:center; gap:6px;">
+        <span class="tm-tab-dot ${on ? 'ok' : 'err'}"></span>
+        ${flag}
+        <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc(s.name)}</span>
+      </div>
+      <div class="mono" style="font-size:.72rem; color:#94a3b8; margin-top:4px;">${esc(s.host)}</div>
+    </div>`;
   }).join('');
-  grid.innerHTML = cards;
+  grid.innerHTML = cards || '<div class="hint" style="grid-column:1/-1;">No matching servers.</div>';
+}
+
+/* ── Custom IP Quick Connect ── */
+function tmFillQcProfiles() {
+  const sel = $('tm-qc-prof');
+  if (!sel) return;
+  const list = (typeof SSH_PROFILES !== 'undefined' && Array.isArray(SSH_PROFILES)) ? SSH_PROFILES : [];
+  sel.innerHTML = list.length
+    ? list.map(pr => `<option value="${pr.id}">🔑 ${esc(pr.name)} — ${esc(pr.username || 'root')}</option>`).join('')
+    : '<option value="0">No saved SSH profiles</option>';
+}
+function tmSetQcMode(m) {
+  const isSav = (m === 'saved');
+  $('tm-qc-cmode').value = isSav ? 'saved' : 'manual';
+  $('tm-qc-m-man').classList.toggle('active', !isSav);
+  $('tm-qc-m-sav').classList.toggle('active', isSav);
+  $('tm-qc-man-box').style.display = isSav ? 'none' : '';
+  $('tm-qc-sav-box').style.display = isSav ? 'block' : 'none';
+  if (isSav) tmFillQcProfiles();
+}
+function tmSetQcRoute(ob) {
+  $('tm-qc-ob').value = ob ? '1' : '0';
+  $('tm-qc-rt-dir').classList.toggle('active', !ob);
+  $('tm-qc-rt-ob').classList.toggle('active', !!ob);
+}
+async function tmConnectCustomIP() {
+  const host = ($('tm-qc-host').value || '').trim();
+  const port = parseInt($('tm-qc-port').value || '22', 10) || 22;
+  const isSav = ($('tm-qc-cmode').value === 'saved');
+  const profId = isSav ? (parseInt($('tm-qc-prof').value || '0', 10) || 0) : 0;
+  const user = ($('tm-qc-user').value || '').trim() || 'root';
+  const pass = $('tm-qc-pass').value;
+  const useOb = ($('tm-qc-ob').value === '1');
+
+  if (!host) { toast('Enter Host / IP', true); return; }
+  if (isSav && !profId) { toast('Select a saved SSH profile', true); return; }
+  if (!isSav && !pass) { toast('Enter SSH password', true); return; }
+
+  const btn = $('tm-qc-go'); if (btn) btn.disabled = true;
+  try {
+    const r = await api('api/ws-custom-ticket', 'POST', {
+      host, port, username: user, password: isSav ? '' : pass,
+      ssh_profile_id: profId, use_outbound: useOb
+    });
+    if (!r || !r.ok || !r.ticket) {
+      toast((r && r.error) || 'Failed to start custom SSH', true);
+      return;
+    }
+    tmOpenCustomSession(host, r.ticket);
+  } finally { if (btn) btn.disabled = false; }
 }
 
 /* ── Multi-Tab Live PTY Engine ── */
@@ -27811,7 +28162,26 @@ function tmOpenSession(srvId) {
   });
   $('tm-pty-host').appendChild(el);
 
-  TM_SESSIONS[keyId] = { id: keyId, srvId: isLoc ? 'local' : +srvId, name, cc, ws: null, term: null, el, seq: 0, status: 'warn' };
+  TM_SESSIONS[keyId] = { id: keyId, srvId: isLoc ? 'local' : +srvId, customTicket: '', name, cc, ws: null, term: null, el, seq: 0, status: 'warn' };
+  tmActivateTab(keyId);
+  tmConnectSession(keyId);
+}
+
+function tmOpenCustomSession(hostLabel, ticket) {
+  tmToggleSftpView(false);
+  const keyId = 'tm_' + (++TM_TAB_SEQ);
+  const el = document.createElement('div');
+  el.className = 'tm-pty-screen';
+  el.tabIndex = 0;
+  el.dataset.tmTab = keyId;
+  el.addEventListener('keydown', (e) => tmHandleKeydown(keyId, e));
+  el.addEventListener('paste', (e) => {
+    const txt = (e.clipboardData || window.clipboardData).getData('text');
+    if (txt) { e.preventDefault(); tmSendInput(keyId, txt); }
+  });
+  $('tm-pty-host').appendChild(el);
+
+  TM_SESSIONS[keyId] = { id: keyId, srvId: 'custom', customTicket: ticket, name: hostLabel, cc: '', ws: null, term: null, el, seq: 0, status: 'warn' };
   tmActivateTab(keyId);
   tmConnectSession(keyId);
 }
@@ -27819,15 +28189,18 @@ function tmOpenSession(srvId) {
 function tmActivateTab(tabId) {
   TM_ACTIVE_TAB = tabId;
   const keys = Object.keys(TM_SESSIONS);
-  $('tm-welcome').style.display = keys.length ? 'none' : 'flex';
-  $('tm-pty-host').style.display = keys.length ? 'block' : 'none';
+  TM_SHOW_LAUNCHER = !tabId || !TM_SESSIONS[tabId];
+  $('tm-welcome').style.display = TM_SHOW_LAUNCHER ? 'flex' : 'none';
+  $('tm-pty-host').style.display = TM_SHOW_LAUNCHER ? 'none' : 'block';
   keys.forEach(k => {
-    TM_SESSIONS[k].el.style.display = (k === tabId) ? 'block' : 'none';
+    TM_SESSIONS[k].el.style.display = (!TM_SHOW_LAUNCHER && k === tabId) ? 'block' : 'none';
   });
   tmRenderTabsBar();
-  if (tabId && TM_SESSIONS[tabId]) {
-    TM_SFTP_CUR_SRV = String(TM_SESSIONS[tabId].srvId);
-    if ($('tm-sftp-srv')) $('tm-sftp-srv').value = TM_SFTP_CUR_SRV;
+  if (!TM_SHOW_LAUNCHER && TM_SESSIONS[tabId]) {
+    if (TM_SESSIONS[tabId].srvId !== 'custom') {
+      TM_SFTP_CUR_SRV = String(TM_SESSIONS[tabId].srvId);
+      if ($('tm-sftp-srv')) $('tm-sftp-srv').value = TM_SFTP_CUR_SRV;
+    }
     requestAnimationFrame(() => {
       tmResizeActive();
       TM_SESSIONS[tabId].el.focus();
@@ -27839,20 +28212,18 @@ function tmRenderTabsBar() {
   const bar = $('tm-tabs-bar');
   if (!bar) return;
   const keys = Object.keys(TM_SESSIONS);
-  if (!keys.length) {
-    bar.innerHTML = `<span style="font-size:.78rem; color:#64748b; padding:0 6px;">No active sessions</span>`;
-    return;
-  }
-  bar.innerHTML = keys.map(k => {
+  const pills = keys.map(k => {
     const ses = TM_SESSIONS[k];
-    const flag = ses.srvId === 'local' ? '🖥️' : (typeof flagSVG === 'function' ? flagSVG(ses.cc) : '🌐');
-    return `<div class="tm-tab-pill ${k === TM_ACTIVE_TAB ? 'active' : ''}" onclick="tmActivateTab('${k}')">
+    const ico = ses.srvId === 'local' ? '🖥️' : (ses.srvId === 'custom' ? '⚡' : (typeof flagSVG === 'function' ? flagSVG(ses.cc) : '🌐'));
+    const isAct = (!TM_SHOW_LAUNCHER && k === TM_ACTIVE_TAB);
+    return `<div class="tm-tab-pill ${isAct ? 'active' : ''}" onclick="tmActivateTab('${k}')">
       <span class="tm-tab-dot ${ses.status}"></span>
-      ${flag}
+      ${ico}
       <span>${esc(ses.name)}</span>
       <button type="button" class="tm-tab-x" onclick="event.stopPropagation(); tmCloseTab('${k}')">✕</button>
     </div>`;
   }).join('');
+  bar.innerHTML = pills + `<button type="button" class="tm-tab-add ${TM_SHOW_LAUNCHER ? 'active' : ''}" title="New Connection (Servers / Custom IP)" onclick="tmOpenLauncher('hosts')">+</button>`;
 }
 
 function tmCloseTab(tabId) {
@@ -27879,25 +28250,35 @@ async function tmConnectSession(tabId) {
   ses.status = 'warn';
   tmRenderTabsBar();
 
-  let authParam = `token=${encodeURIComponent(token)}`;
-  if (!String(token || '').startsWith('sa.')) {
-    try {
-      const tr = await api('api/ws-ticket', 'POST');
-      if (mySeq !== ses.seq) return;
-      if (tr && tr.ok && tr.ticket) authParam = `ticket=${encodeURIComponent(tr.ticket)}`;
-    } catch (e) {}
-  }
-  if (mySeq !== ses.seq) return;
-
   const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
   const basePath = location.pathname.replace(/\/[^/]*$/, '/');
-  const ep = (ses.srvId === 'local')
-    ? `api/local/ws-term?${authParam}&cols=${sz.cols}&rows=${sz.rows}`
-    : `api/servers/${ses.srvId}/ws-term?${authParam}&cols=${sz.cols}&rows=${sz.rows}`;
-  const url = proto + '//' + location.host + basePath + ep;
+  let ep = '';
+
+  if (ses.srvId === 'custom') {
+    if (!ses.customTicket) {
+      ses.status = 'err'; tmRenderTabsBar();
+      ses.term.write('\r\n\x1b[33m[Custom session expired — click + to connect again]\x1b[0m\r\n');
+      return;
+    }
+    ep = `api/custom/ws-term?ticket=${encodeURIComponent(ses.customTicket)}&cols=${sz.cols}&rows=${sz.rows}`;
+    ses.customTicket = '';
+  } else {
+    let authParam = `token=${encodeURIComponent(token)}`;
+    if (!String(token || '').startsWith('sa.')) {
+      try {
+        const tr = await api('api/ws-ticket', 'POST');
+        if (mySeq !== ses.seq) return;
+        if (tr && tr.ok && tr.ticket) authParam = `ticket=${encodeURIComponent(tr.ticket)}`;
+      } catch (e) {}
+    }
+    if (mySeq !== ses.seq) return;
+    ep = (ses.srvId === 'local')
+      ? `api/local/ws-term?${authParam}&cols=${sz.cols}&rows=${sz.rows}`
+      : `api/servers/${ses.srvId}/ws-term?${authParam}&cols=${sz.cols}&rows=${sz.rows}`;
+  }
 
   let ws;
-  try { ws = new WebSocket(url); } catch (e) {
+  try { ws = new WebSocket(proto + '//' + location.host + basePath + ep); } catch (e) {
     ses.status = 'err'; tmRenderTabsBar();
     ses.term.write('\r\n\x1b[31mWebSocket error: ' + e.message + '\x1b[0m\r\n');
     return;
@@ -27960,15 +28341,12 @@ function tmHandleKeydown(tabId, e) {
         if (!e.ctrlKey && !e.metaKey && e.key.length === 1) seq = e.key;
     }
   }
-  if (seq) {
-    e.preventDefault();
-    tmSendInput(tabId, seq);
-  }
+  if (seq) { e.preventDefault(); tmSendInput(tabId, seq); }
 }
 
 function tmResizeActive() {
   const ses = TM_SESSIONS[TM_ACTIVE_TAB];
-  if (!ses || !ses.term || !ses.el) return;
+  if (!ses || !ses.term || !ses.el || TM_SHOW_LAUNCHER) return;
   const sz = tmMeasureColsRows(ses.el);
   if (ses.term.resize(sz.cols, sz.rows) && ses.ws && ses.ws.readyState === 1) {
     ses.ws.send(JSON.stringify({ type: 'resize', cols: sz.cols, rows: sz.rows }));
@@ -27977,7 +28355,7 @@ function tmResizeActive() {
 window.addEventListener('resize', () => { if (curTab === 'terminal') tmResizeActive(); });
 
 async function tmPasteActive() {
-  if (!TM_ACTIVE_TAB) return;
+  if (!TM_ACTIVE_TAB || TM_SHOW_LAUNCHER) return;
   try {
     const txt = await navigator.clipboard.readText();
     if (txt) tmSendInput(TM_ACTIVE_TAB, txt);
@@ -27989,7 +28367,7 @@ async function tmPasteActive() {
 }
 
 function tmReconnectActive() {
-  if (TM_ACTIVE_TAB) tmConnectSession(TM_ACTIVE_TAB);
+  if (TM_ACTIVE_TAB && !TM_SHOW_LAUNCHER) tmConnectSession(TM_ACTIVE_TAB);
 }
 
 function tmToggleFullscreen() {
@@ -27998,7 +28376,28 @@ function tmToggleFullscreen() {
   setTimeout(tmResizeActive, 80);
 }
 
-/* ── Snippets (Termius Style, backed by /api/pro/scripts) ── */
+/* ── Snippets (Default Presets + User Saved /api/pro/scripts) ── */
+function tmGetHiddenDefaults() {
+  try { return new Set(JSON.parse(ls.get('m4_tm_hid_defs', '[]')) || []); } catch (e) { return new Set(); }
+}
+function tmHideDefault(id) {
+  const set = tmGetHiddenDefaults();
+  set.add(String(id));
+  ls.set('m4_tm_hid_defs', JSON.stringify([...set]));
+  tmRenderSnippets();
+}
+
+function tmAllSnippets() {
+  const hid = tmGetHiddenDefaults();
+  const defs = TM_DEFAULT_SNIPPETS.filter(d => !hid.has(String(d.id)));
+  const user = (TM_SNIPPETS || []).map(s => ({
+    id: String(s.id), rawId: s.id, builtin: false,
+    name: s.name, group: (s.description && s.description.trim()) ? s.description.trim() : 'My Snippets',
+    command: s.command
+  }));
+  return [...user, ...defs];
+}
+
 async function tmLoadSnippets() {
   try {
     const r = await api('api/pro/scripts');
@@ -28011,31 +28410,35 @@ function tmRenderSnippets() {
   const box = $('tm-snip-list');
   if (!box) return;
   const q = ($('tm-snip-q') ? $('tm-snip-q').value.trim().toLowerCase() : '');
-  const list = TM_SNIPPETS.filter(s => !q || String(s.name||'').toLowerCase().includes(q) || String(s.command||'').toLowerCase().includes(q) || String(s.description||'').toLowerCase().includes(q));
+  const list = tmAllSnippets().filter(s => !q || String(s.name||'').toLowerCase().includes(q) || String(s.command||'').toLowerCase().includes(q) || String(s.group||'').toLowerCase().includes(q));
   if (!list.length) {
-    box.innerHTML = `<div class="hint" style="padding:14px; text-align:center;">No snippets yet.<br>Click <b>{} New Snippet</b> above to save your scripts.</div>`;
+    box.innerHTML = `<div class="hint" style="padding:14px; text-align:center;">No snippets match your search.</div>`;
     return;
   }
   const groups = {};
   list.forEach(s => {
-    const g = (s.description && s.description.trim()) ? s.description.trim() : 'General';
+    const g = s.group || 'General';
     if (!groups[g]) groups[g] = [];
     groups[g].push(s);
   });
   box.innerHTML = Object.entries(groups).map(([gName, items]) => {
     const collapsed = !!TM_COLLAPSED_GRPS[gName];
-    const rows = collapsed ? '' : items.map(s => `
-      <div class="tm-snip-item" onclick="tmRunSnippet(${s.id})">
+    const rows = collapsed ? '' : items.map(s => {
+      const sid = esc(String(s.id));
+      const editDel = s.builtin
+        ? `<button type="button" class="tm-mini-ic del" title="Hide default" onclick="event.stopPropagation(); tmHideDefault('${sid}')">✕</button>`
+        : `<button type="button" class="tm-mini-ic" title="Edit" onclick="event.stopPropagation(); tmOpenSnippetModal(${s.rawId})">✏️</button><button type="button" class="tm-mini-ic del" title="Delete" onclick="event.stopPropagation(); tmDeleteSnippet(${s.rawId})">✕</button>`;
+      return `<div class="tm-snip-item" onclick="tmRunSnippet('${sid}')">
         <div class="tm-snip-top">
           <span class="tm-snip-name"><span class="tm-br">{}</span> ${esc(s.name)}</span>
           <div class="tm-item-acts">
-            <button type="button" class="tm-mini-ic" title="Copy" onclick="event.stopPropagation(); copyText(tmGetSnipCmd(${s.id}), 'Snippet')">📋</button>
-            <button type="button" class="tm-mini-ic" title="Edit" onclick="event.stopPropagation(); tmOpenSnippetModal(${s.id})">✏️</button>
-            <button type="button" class="tm-mini-ic del" title="Delete" onclick="event.stopPropagation(); tmDeleteSnippet(${s.id})">✕</button>
+            <button type="button" class="tm-mini-ic" title="Copy" onclick="event.stopPropagation(); copyText(tmGetSnipCmd('${sid}'), 'Snippet')">📋</button>
+            ${editDel}
           </div>
         </div>
         <div class="tm-snip-cmd">${esc(s.command)}</div>
-      </div>`).join('');
+      </div>`;
+    }).join('');
     return `<div style="margin-bottom:8px;">
       <div class="tm-grp-hdr" onclick="tmToggleSnipGrp('${esc(gName).replace(/'/g,"\\'")}')">
         <span>${esc(gName)}</span>
@@ -28047,13 +28450,13 @@ function tmRenderSnippets() {
 }
 
 function tmToggleSnipGrp(g) { TM_COLLAPSED_GRPS[g] = !TM_COLLAPSED_GRPS[g]; tmRenderSnippets(); }
-function tmGetSnipCmd(id) { const s = TM_SNIPPETS.find(x => +x.id === +id); return s ? s.command : ''; }
+function tmGetSnipCmd(id) { const s = tmAllSnippets().find(x => String(x.id) === String(id)); return s ? s.command : ''; }
 
 function tmRunSnippet(id) {
-  const s = TM_SNIPPETS.find(x => +x.id === +id);
+  const s = tmAllSnippets().find(x => String(x.id) === String(id));
   if (!s) return;
   tmPushHistory(s.name, s.command);
-  if (TM_ACTIVE_TAB && tmSendInput(TM_ACTIVE_TAB, s.command + '\r')) {
+  if (TM_ACTIVE_TAB && !TM_SHOW_LAUNCHER && tmSendInput(TM_ACTIVE_TAB, s.command + '\r')) {
     toast('▶ ' + s.name);
     if (TM_SESSIONS[TM_ACTIVE_TAB]) TM_SESSIONS[TM_ACTIVE_TAB].el.focus();
   } else {
@@ -28076,7 +28479,7 @@ function tmOpenSnippetModal(id) {
 async function tmSaveSnippet() {
   const oldId = parseInt($('tm-sm-id').value || '0', 10);
   const name = $('tm-sm-name').value.trim();
-  const description = $('tm-sm-grp').value.trim() || 'General';
+  const description = $('tm-sm-grp').value.trim() || 'My Snippets';
   const command = $('tm-sm-cmd').value.trim();
   if (!name || !command) { toast('Name and command are required', true); return; }
   const btn = $('tm-sm-save'); if (btn) btn.disabled = true;
@@ -28146,6 +28549,7 @@ async function tmSaveKey() {
     if (r && r.ok) {
       if (typeof loadProfiles === 'function') await loadProfiles();
       tmRenderKeys();
+      tmFillQcProfiles();
       closeModal('tm-key-modal');
       toast('✔ Saved');
     } else toast((r && r.error) || 'Failed', true);
@@ -28158,6 +28562,7 @@ async function tmDeleteKey(id) {
   if (r && r.ok) {
     if (typeof loadProfiles === 'function') await loadProfiles();
     tmRenderKeys();
+    tmFillQcProfiles();
     toast('✔ Deleted');
   }
 }
@@ -28182,7 +28587,7 @@ function tmRenderHistory() {
 }
 function tmRunHist(idx) {
   const h = TM_HISTORY[idx]; if (!h) return;
-  if (TM_ACTIVE_TAB && tmSendInput(TM_ACTIVE_TAB, h.cmd + '\r')) toast('▶ Sent');
+  if (TM_ACTIVE_TAB && !TM_SHOW_LAUNCHER && tmSendInput(TM_ACTIVE_TAB, h.cmd + '\r')) toast('▶ Sent');
   else copyText(h.cmd, 'Command');
 }
 
@@ -28308,6 +28713,7 @@ async function tmSftpUpload(inp) {
   } catch (e) { toast('Upload error', true); }
   inp.value = '';
 }
+
 </script>
 
 </body>

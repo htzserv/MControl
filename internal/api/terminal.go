@@ -692,3 +692,251 @@ func (h *Handler) handleLocalWSTerm(w http.ResponseWriter, r *http.Request) {
 
 	<-done
 }
+
+// ── Ad-hoc Custom IP Interactive SSH PTY (one-time ticket, secret never in URL) ──
+
+type wsCustomTicketEntry struct {
+	user    string
+	target  sshclient.Target
+	expires time.Time
+}
+
+var (
+	wsCustomMu      sync.Mutex
+	wsCustomTickets = map[string]wsCustomTicketEntry{}
+)
+
+func (h *Handler) handleWSCustomTicket(w http.ResponseWriter, r *http.Request) {
+	user := r.Header.Get("X-MC-User")
+	if strings.HasPrefix(user, "viewer:") || strings.HasPrefix(user, "operator:") {
+		fail(w, http.StatusForbidden, "admin privileges required for interactive terminal")
+		return
+	}
+	var req struct {
+		Host         string `json:"host"`
+		Port         int    `json:"port"`
+		Username     string `json:"username"`
+		Password     string `json:"password"`
+		SSHProfileID int64  `json:"ssh_profile_id"`
+		UseOutbound  bool   `json:"use_outbound"`
+	}
+	if !readJSON(w, r, &req) {
+		return
+	}
+	req.Host = strings.TrimSpace(req.Host)
+	if req.Host == "" {
+		fail(w, http.StatusBadRequest, "host/IP is required")
+		return
+	}
+	if req.Port <= 0 || req.Port > 65535 {
+		req.Port = 22
+	}
+	if req.Username == "" {
+		req.Username = "root"
+	}
+	if req.SSHProfileID > 0 {
+		if prof, err := h.store.GetSSHProfileWithSecret(req.SSHProfileID); err == nil {
+			req.Username = prof.Username
+			if prof.Port > 0 {
+				req.Port = prof.Port
+			}
+			req.Password = prof.Password
+		}
+	}
+	if strings.TrimSpace(req.Password) == "" {
+		fail(w, http.StatusBadRequest, "SSH password or saved profile is required")
+		return
+	}
+	proxyAddr := ""
+	if req.UseOutbound && isOutboundActive() {
+		proxyAddr = fmt.Sprintf("127.0.0.1:%d", outboundSocksPort)
+	}
+	var b [24]byte
+	if _, err := rand.Read(b[:]); err != nil {
+		fail(w, http.StatusInternalServerError, "failed to mint ticket")
+		return
+	}
+	tok := hex.EncodeToString(b[:])
+	now := time.Now()
+	wsCustomMu.Lock()
+	for k, v := range wsCustomTickets {
+		if now.After(v.expires) {
+			delete(wsCustomTickets, k)
+		}
+	}
+	wsCustomTickets[tok] = wsCustomTicketEntry{
+		user: user,
+		target: sshclient.Target{
+			Host:       req.Host,
+			Port:       req.Port,
+			User:       req.Username,
+			Secret:     req.Password,
+			AuthType:   "password",
+			SocksProxy: proxyAddr,
+		},
+		expires: now.Add(25 * time.Second),
+	}
+	wsCustomMu.Unlock()
+	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "ticket": tok})
+}
+
+func (h *Handler) handleCustomWSTerm(w http.ResponseWriter, r *http.Request) {
+	tok := strings.TrimSpace(r.URL.Query().Get("ticket"))
+	if tok == "" {
+		fail(w, http.StatusUnauthorized, "missing ticket")
+		return
+	}
+	now := time.Now()
+	wsCustomMu.Lock()
+	ent, ok := wsCustomTickets[tok]
+	if ok {
+		delete(wsCustomTickets, tok)
+	}
+	wsCustomMu.Unlock()
+	if !ok || now.After(ent.expires) {
+		fail(w, http.StatusUnauthorized, "invalid or expired ticket")
+		return
+	}
+
+	cols, _ := strconv.Atoi(r.URL.Query().Get("cols"))
+	rows, _ := strconv.Atoi(r.URL.Query().Get("rows"))
+	cols, rows = clampTermSize(cols, rows)
+
+	ws, err := upgradeWebSocket(w, r)
+	if err != nil {
+		return
+	}
+	defer ws.Close()
+
+	_ = ws.WriteText([]byte("[36mConnecting via SSH PTY to " + ent.target.Host + "...[0m
+"))
+
+	client, _, err := sshclient.Dial(ent.target, 12*time.Second)
+	if err != nil {
+		_ = ws.WriteText([]byte("
+[31mSSH connection failed: " + err.Error() + "[0m
+"))
+		return
+	}
+	defer client.Close()
+
+	sess, err := client.NewSession()
+	if err != nil {
+		_ = ws.WriteText([]byte("
+[31mFailed to open SSH session: " + err.Error() + "[0m
+"))
+		return
+	}
+	defer sess.Close()
+
+	modes := ssh.TerminalModes{
+		ssh.ECHO:          1,
+		ssh.TTY_OP_ISPEED: 14400,
+		ssh.TTY_OP_OSPEED: 14400,
+	}
+	if err := sess.RequestPty("xterm-256color", rows, cols, modes); err != nil {
+		_ = ws.WriteText([]byte("
+[31mPTY request failed: " + err.Error() + "[0m
+"))
+		return
+	}
+	stdin, err := sess.StdinPipe()
+	if err != nil {
+		return
+	}
+	stdout, err := sess.StdoutPipe()
+	if err != nil {
+		return
+	}
+	stderr, err := sess.StderrPipe()
+	if err != nil {
+		return
+	}
+	if err := sess.Shell(); err != nil {
+		_ = ws.WriteText([]byte("
+[31mFailed to start shell: " + err.Error() + "[0m
+"))
+		return
+	}
+
+	log.Printf("[ws-term] ad-hoc PTY opened to %s:%d by %s", ent.target.Host, ent.target.Port, ent.user)
+	done := make(chan struct{})
+	var closeOnce sync.Once
+	stop := func() { closeOnce.Do(func() { close(done) }) }
+
+	go func() {
+		tk := time.NewTicker(25 * time.Second)
+		defer tk.Stop()
+		for {
+			select {
+			case <-done:
+				return
+			case <-tk.C:
+				if err := ws.WriteFrame(0x9, []byte("mc")); err != nil {
+					stop()
+					return
+				}
+			}
+		}
+	}()
+
+	pumpOut := func(rd io.Reader) {
+		buf := make([]byte, 8192)
+		for {
+			n, rerr := rd.Read(buf)
+			if n > 0 {
+				if werr := ws.WriteText(buf[:n]); werr != nil {
+					stop()
+					return
+				}
+			}
+			if rerr != nil {
+				stop()
+				return
+			}
+		}
+	}
+	go pumpOut(stdout)
+	go pumpOut(stderr)
+
+	go func() {
+		defer stop()
+		for {
+			op, payload, rerr := ws.ReadFrame()
+			if rerr != nil {
+				return
+			}
+			if op == 0x8 {
+				return
+			}
+			if op == 0x9 {
+				_ = ws.WriteFrame(0xA, payload)
+				continue
+			}
+			if op != 0x1 && op != 0x2 {
+				continue
+			}
+			var msg struct {
+				Type string `json:"type"`
+				Data string `json:"data"`
+				Cols int    `json:"cols"`
+				Rows int    `json:"rows"`
+			}
+			if err := json.Unmarshal(payload, &msg); err != nil {
+				continue
+			}
+			switch msg.Type {
+			case "input":
+				if msg.Data != "" {
+					_, _ = stdin.Write([]byte(msg.Data))
+				}
+			case "resize":
+				c, rr := clampTermSize(msg.Cols, msg.Rows)
+				_ = sess.WindowChange(rr, c)
+			}
+		}
+	}()
+
+	<-done
+	_ = sess.Close()
+}

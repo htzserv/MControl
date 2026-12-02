@@ -851,6 +851,8 @@ func (h *Handler) Register(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/local/exec", h.auth(h.handleLocalExec))
 	mux.HandleFunc("GET /api/servers/{id}/ws-term", h.handleServerWSTerm)
 	mux.HandleFunc("GET /api/local/ws-term", h.handleLocalWSTerm)
+	mux.HandleFunc("POST /api/ws-custom-ticket", h.auth(h.handleWSCustomTicket))
+	mux.HandleFunc("GET /api/custom/ws-term", h.handleCustomWSTerm)
 	mux.HandleFunc("POST /api/ws-ticket", h.auth(h.handleWSTicket))
 	mux.HandleFunc("POST /api/local/files", h.auth(h.handleLocalFiles))
 	mux.HandleFunc("GET /api/local/files/download", h.auth(h.handleLocalFileDownload))
