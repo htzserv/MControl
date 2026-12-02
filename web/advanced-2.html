@@ -8335,9 +8335,9 @@ body[data-mc-advanced2="true"] .m4-ip-pipe {
 body[data-mc-advanced2="true"] .m4-ip-slot {
   display: inline-flex;
   align-items: center;
-  width: 185px;
-  min-width: 185px;
-  max-width: 185px;
+  width: 134px;
+  min-width: 134px;
+  max-width: 134px;
   overflow: hidden;
   flex-shrink: 0;
 }
@@ -9604,6 +9604,62 @@ body.light-mode .mc-fa-card.is-on  .mc-fa-title { color: #047857; }
 }
 @media (max-width: 640px) {
   #mc-float-alerts { top: 12px; inset-inline-end: 12px; width: calc(100vw - 24px); }
+}
+
+
+/* ═════════ MODE 4 — COLLAPSIBLE TUNNEL CARDS + DESTINATION FLAG ═════════ */
+body[data-mc-advanced2="true"] #tunnels-list .tun-card {
+  gap: 0 !important;
+  min-height: 0 !important;
+  padding: 0 !important;
+}
+body[data-mc-advanced2="true"] #tunnels-list .tun-card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 11px 15px;
+  cursor: pointer;
+  user-select: none;
+  border-radius: inherit;
+}
+body[data-mc-advanced2="true"] #tunnels-list .tun-card-top:hover {
+  background: color-mix(in srgb, var(--accent) 5%, transparent);
+}
+body[data-mc-advanced2="true"] #tunnels-list .tun-card-title {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+body[data-mc-advanced2="true"] #tunnels-list .tun-dest-flag {
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+}
+body[data-mc-advanced2="true"] #tunnels-list .tun-dest-flag .flag-svg {
+  width: 20px;
+  height: 14px;
+  border-radius: 3px;
+  box-shadow: 0 0 0 1px rgba(255,255,255,.16);
+}
+body[data-mc-advanced2="true"] #tunnels-list .tun-chev {
+  color: var(--muted);
+  font-size: .92rem;
+  flex-shrink: 0;
+  transition: transform .24s cubic-bezier(.4, 0, .2, 1), color .18s ease;
+}
+body[data-mc-advanced2="true"] #tunnels-list .srv-row-wrap.open .tun-chev {
+  transform: rotate(180deg);
+  color: var(--accent);
+}
+body[data-mc-advanced2="true"] #tunnels-list .tun-card-body {
+  display: none;
+  flex-direction: column;
+  gap: 10px;
+  padding: 2px 15px 14px;
+  border-top: 1px solid color-mix(in srgb, var(--border) 75%, transparent);
+}
+body[data-mc-advanced2="true"] #tunnels-list .srv-row-wrap.open .tun-card-body {
+  display: flex;
 }
 
 </style>
@@ -16734,19 +16790,26 @@ async function loadTunnels() {
           : (fa ? 'در حال بررسی...' : 'CHECKING...'));
     const connTip = (liveInfo && liveInfo.conn_detail) ? liveInfo.conn_detail : (fa ? 'وضعیت واقعی اتصال تانل — کلیک برای تست لحظه‌ای' : 'Live Tunnel Connection State — click to probe');
     const dotCls = !ok ? 'offline' : (hasConn ? (isConn ? 'online' : 'offline') : 'online');
-    return `<div class="srv-row-wrap role-${dotCls === 'online' ? 'iran' : 'foreign'}" data-tun-id="${tu.id}" data-tun-active="${ok ? '1' : '0'}">
+    const forSrvObj = (typeof SERVERS !== 'undefined' && Array.isArray(SERVERS)) ? SERVERS.find(x => +x.id === +tu.foreign_server_id) : null;
+    const destCC = (forSrvObj && forSrvObj.country_code) ? forSrvObj.country_code : '';
+    const destFlagHtml = destCC ? `<span class="tun-dest-flag" title="${esc(forSrvObj.country || destCC)}">${flagSVG(destCC)}</span>` : '';
+    const isTunOpen = (typeof openTunnelIds !== 'undefined' && openTunnelIds.has(+tu.id)) ? ' open' : '';
+    return `<div class="srv-row-wrap role-${dotCls === 'online' ? 'iran' : 'foreign'}${isTunOpen}" data-tun-id="${tu.id}" data-tun-active="${ok ? '1' : '0'}">
       <div class="tun-card">
-        <div class="tun-card-top">
+        <div class="tun-card-top" onclick="toggleTunnelRow(${tu.id}, this)">
           <div class="tun-card-title">
             <span class="dot ${dotCls}" data-tun-dot="${tu.id}"></span>
+            ${destFlagHtml}
             <strong class="tun-card-name" title="${esc(tu.name)}">${esc(tu.name)}</strong>
             <span class="badge tun-eng-badge ${engCls} mono">${engBadge}</span>
-            <span class="tun-conn-pill ${connCls} mono" data-tun-conn-wrap="${tu.id}" onclick="refreshTunnelLivePings(${tu.id})" title="${esc(connTip)}"><span class="tc-dot"></span><span data-tun-conn="${tu.id}">${esc(connTxt)}</span></span>
-            <span class="badge tun-ping-pill ${pCls} mono" data-tun-ping-wrap="${tu.id}" onclick="refreshTunnelLivePings(${tu.id})" title="${fa ? 'پینگ لحظه‌ای تانل — برای بروزرسانی کلیک کنید' : 'Live Tunnel Ping — click to refresh'}">⚡ <span data-tun-ping="${tu.id}">${esc(cachedPing)}</span></span>
-            <span class="badge ${bCls} tun-status-pill${isErr ? ' tun-err-trigger' : ''}" data-tun-st="${tu.id}"${errAttrs}>${esc(tu.status.toUpperCase())}${isErr ? ' ⓘ' : ''}</span>
+            <span class="tun-conn-pill ${connCls} mono" data-tun-conn-wrap="${tu.id}" onclick="event.stopPropagation(); refreshTunnelLivePings(${tu.id})" title="${esc(connTip)}"><span class="tc-dot"></span><span data-tun-conn="${tu.id}">${esc(connTxt)}</span></span>
+            <span class="badge tun-ping-pill ${pCls} mono" data-tun-ping-wrap="${tu.id}" onclick="event.stopPropagation(); refreshTunnelLivePings(${tu.id})" title="${fa ? 'پینگ لحظه‌ای تانل — برای بروزرسانی کلیک کنید' : 'Live Tunnel Ping — click to refresh'}">⚡ <span data-tun-ping="${tu.id}">${esc(cachedPing)}</span></span>
+            <span class="badge ${bCls} tun-status-pill${isErr ? ' tun-err-trigger' : ''}" data-tun-st="${tu.id}"${errAttrs} onclick="event.stopPropagation()">${esc(tu.status.toUpperCase())}${isErr ? ' ⓘ' : ''}</span>
           </div>
+          <span class="tun-chev">▾</span>
         </div>
 
+        <div class="tun-card-body">
         <div class="tun-line-route mono">
           <span class="tun-route-txt" title="${esc(routeTxt)}">${esc(routeTxt)}</span>
           ${vipBadgeHtml}
@@ -16781,6 +16844,7 @@ async function loadTunnels() {
           <button type="button" class="btn btn-sky btn-sm" title="${fa ? 'ویرایش تانل و تغییر پروتکل' : 'Edit Tunnel & Protocol'}" onclick="openEditTunnelModal(${tu.id})">✏️<span class="tun-btn-lbl"> ${fa ? 'ویرایش' : 'Edit'}</span></button>
           <button type="button" class="btn btn-ghost btn-sm srv-dd-btn" title="${fa ? 'تست و ابزارها' : 'Tools'}" onclick="openTunDropdown(event, ${tu.id}, 'tools', this)">📊<span class="tun-btn-lbl"> ${fa ? 'ابزار' : 'Tools'}</span> <span class="dd-caret">▾</span></button>
           <button type="button" class="btn btn-ghost btn-sm srv-dd-btn" title="${fa ? 'توقف، تغییر پورت و حذف' : 'Manage'}" onclick="openTunDropdown(event, ${tu.id}, 'manage', this)">⚙️<span class="tun-btn-lbl"> ${fa ? 'مدیریت' : 'Manage'}</span> <span class="dd-caret">▾</span></button>
+        </div>
         </div>
       </div>
     </div>`;
@@ -31793,6 +31857,19 @@ function mcCheckSrvOfflineAlerts(list) {
   }
   setTimeout(mcSyncSrvNotifyBtn, 150);
 })();
+</script>
+
+
+<script>
+const openTunnelIds = new Set();
+function toggleTunnelRow(id, el) {
+  const wrap = el && el.closest ? el.closest('.srv-row-wrap') : null;
+  if (!wrap) return;
+  const willOpen = !wrap.classList.contains('open');
+  wrap.classList.toggle('open', willOpen);
+  if (willOpen) openTunnelIds.add(+id);
+  else openTunnelIds.delete(+id);
+}
 </script>
 
 </body>
