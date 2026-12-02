@@ -209,6 +209,9 @@ func main() {
 		w.Header().Set("Cache-Control", "public, max-age=3600")
 		_, _ = w.Write([]byte(out))
 	})
+	innerMux.HandleFunc("/advanced-v2.html", func(w http.ResponseWriter, r *http.Request) {
+		http.Redirect(w, r, "advanced-2.html", http.StatusFound)
+	})
 	innerMux.Handle("/", gzipEmbeddedFileServer(subFS))
 
 	saasMgr, err := saas.NewManager(*dataDir, activePort, apiHandler)

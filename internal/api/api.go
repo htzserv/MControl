@@ -509,7 +509,10 @@ func (h *Handler) handleSaveNavTabs(w http.ResponseWriter, r *http.Request) {
 
 func (h *Handler) handleGetUIMode(w http.ResponseWriter, r *http.Request) {
 	mode := strings.ToLower(strings.TrimSpace(h.store.GetSetting("ui_mode")))
-	if mode != "simple" && mode != "advanced_v2" && mode != "advanced" && mode != "advanced_2" {
+	if mode == "advanced_v2" {
+		mode = "advanced_2"
+	}
+	if mode != "simple" && mode != "advanced" && mode != "advanced_2" {
 		mode = "advanced"
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "mode": mode})
@@ -523,8 +526,11 @@ func (h *Handler) handleSaveUIMode(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	mode := strings.ToLower(strings.TrimSpace(req.Mode))
-	if mode != "simple" && mode != "advanced_v2" && mode != "advanced" && mode != "advanced_2" {
-		fail(w, http.StatusBadRequest, "mode must be 'simple', 'advanced_v2', 'advanced', or 'advanced_2'")
+	if mode == "advanced_v2" {
+		mode = "advanced_2"
+	}
+	if mode != "simple" && mode != "advanced" && mode != "advanced_2" {
+		fail(w, http.StatusBadRequest, "mode must be 'simple', 'advanced', or 'advanced_2'")
 		return
 	}
 	if err := h.store.SetSetting("ui_mode", mode); err != nil {

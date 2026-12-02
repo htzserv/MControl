@@ -13,7 +13,7 @@
 <meta name="robots" content="noindex,nofollow">
 <link rel="icon" id="mc-favicon" type="image/svg+xml" href="favicon.svg?v=5">
   <link rel="alternate icon" type="image/png" sizes="192x192" href="favicon.png?v=5">
-<title>MControl — Mode 4</title>
+<title>MControl</title>
 <style>
 /* ═══════════════════════════════════════════════════════════════════
    MControl v1.4 — Structural Theme Engine
@@ -9059,6 +9059,36 @@ body[data-mc-advanced2="true"] .srv-head-cpu {
   white-space: nowrap;
 }
 
+
+/* Crisp SVG Flag & Route Icons inside Pair Ping & Smart Tunnel */
+.m4-pp-chip .flag-svg, .m4-st-ptile .flag-svg, .m4-lbl-flag .flag-svg {
+  width: 17px;
+  height: 12px;
+  border-radius: 2.5px;
+  vertical-align: middle;
+  flex-shrink: 0;
+  box-shadow: 0 0 0 1px rgba(255,255,255,.16);
+}
+.m4-route-ico {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  direction: ltr;
+}
+.m4-arr-svg {
+  width: 13px;
+  height: 13px;
+  opacity: .78;
+  flex-shrink: 0;
+}
+.m4-globe-svg {
+  width: 15px;
+  height: 15px;
+  color: var(--accent, #38bdf8);
+  flex-shrink: 0;
+  vertical-align: middle;
+}
+
 </style>
 </head>
 <body data-mc-advanced2="true" data-theme="mdesign" data-navx="dock" data-card="glass" data-btn="pill" data-bg="aurora" data-font="sans" data-den="cozy" data-srv="grid" data-stat="tiles">
@@ -10669,17 +10699,13 @@ body[data-mc-advanced2="true"] .srv-head-cpu {
                 <span id="adv-um-b1">✨ Simple Mode</span>
                 <span style="font-size:.74rem; opacity:.9;">➔</span>
               </button>
-              <button type="button" class="btn btn-sky" style="justify-content:space-between; padding:12px 16px; border-radius:16px; background:linear-gradient(135deg, var(--accent2, #6366f1), var(--accent));" onclick="setPanelUIMode('advanced_v2')">
+              <button type="button" class="btn btn-sky" style="justify-content:space-between; padding:12px 16px; border-radius:16px; background:linear-gradient(135deg, var(--accent2, #6366f1), var(--accent));" onclick="setPanelUIMode('advanced_2')">
                 <span id="adv-um-b2">🚀 Advanced v2</span>
-                <span style="font-size:.74rem; opacity:.9;">➔</span>
+                <span id="adv-um-b2s" style="font-size:.74rem; opacity:.95;">✔ Active</span>
               </button>
               <button type="button" class="btn btn-ghost" style="justify-content:space-between; padding:12px 16px; border-radius:16px; border-color:color-mix(in srgb, var(--green, #10b981) 55%, var(--border));" onclick="setPanelUIMode('advanced')">
                 <span id="adv-um-b3">🛠️ Advanced Classic</span>
-                <span id="adv-um-b3s" style="font-size:.74rem; color:var(--green, #10b981);">✔</span>
-              </button>
-              <button type="button" class="btn btn-ghost" style="justify-content:space-between; padding:12px 16px; border-radius:16px; border-color:color-mix(in srgb, #6750A4 55%, var(--border));" onclick="setPanelUIMode('advanced_2')">
-                <span id="adv-um-b4">✦ Advanced 2 · Material</span>
-                <span id="adv-um-b4s" style="font-size:.74rem; opacity:.85;">➔</span>
+                <span id="adv-um-b3s" style="font-size:.74rem; opacity:.9;">➔</span>
               </button>
             </div>
           </div>
@@ -20640,7 +20666,7 @@ function enterApp() {
     api('api/ui/mode').then(um => {
       if (um && um.ok && (um.mode === 'simple' || um.mode === 'advanced_v2') && ls.get('mc_ui_mode', '') !== 'advanced_2') {
         ls.set('mc_ui_mode', um.mode);
-        window.location.replace(um.mode === 'simple' ? 'simple.html' : 'advanced-v2.html');
+        if (um.mode === 'simple') window.location.replace('simple.html');
       }
     }).catch(() => {});
   }
@@ -21789,28 +21815,26 @@ function refreshAdvUIModeLabels() {
   if ($('adv-um-sub')) $('adv-um-sub').textContent = fa
     ? 'هر زمان می‌توانید بین حالت ساده، حالت پیشرفته نسخه ۲ (رابط جدید و مرتب) و حالت پیشرفته کلاسیک جابه‌جا شوید.'
     : 'Switch anytime between Simple Mode, redesigned Advanced v2, or Classic Advanced without losing any data.';
-  if ($('adv-uimode-badge')) $('adv-uimode-badge').textContent = document.body.dataset.mcAdvanced2 === 'true' ? (fa ? 'پیشرفته ۲ · متریال' : 'Advanced 2 · Material') : (fa ? 'کلاسیک' : 'Classic');
+  if ($('adv-uimode-badge')) $('adv-uimode-badge').textContent = fa ? 'پیشرفته نسخه ۲' : 'Advanced v2';
   if ($('adv-um-b1')) $('adv-um-b1').textContent = fa ? '✨ حالت ساده' : '✨ Simple Mode';
   if ($('adv-um-b2')) $('adv-um-b2').textContent = fa ? '🚀 پیشرفته نسخه ۲' : '🚀 Advanced v2';
+  if ($('adv-um-b2s')) $('adv-um-b2s').textContent = fa ? '✔ فعال' : '✔ Active';
   if ($('adv-um-b3')) $('adv-um-b3').textContent = fa ? '🛠️ پیشرفته کلاسیک' : '🛠️ Advanced Classic';
-  if ($('adv-um-b3s')) $('adv-um-b3s').textContent = document.body.dataset.mcAdvanced2 === 'true' ? '➔' : (fa ? '✔ فعال' : '✔ Active');
-  if ($('adv-um-b4')) $('adv-um-b4').textContent = fa ? '✦ پیشرفته ۲ · متریال' : '✦ Advanced 2 · Material';
-  if ($('adv-um-b4s')) $('adv-um-b4s').textContent = document.body.dataset.mcAdvanced2 === 'true' ? (fa ? '✔ فعال' : '✔ Active') : '➔';
+  if ($('adv-um-b3s')) $('adv-um-b3s').textContent = '➔';
 }
 
 async function setPanelUIMode(mode) {
+  if (mode === 'advanced_v2') mode = 'advanced_2';
   ls.set('mc_ui_mode', mode);
   if (token) {
     try { await api('api/ui/mode', 'POST', { mode }); } catch (e) {}
   }
   if (mode === 'simple') {
     window.location.href = 'simple.html';
-  } else if (mode === 'advanced_v2') {
-    window.location.href = 'advanced-v2.html';
   } else if (mode === 'advanced') {
     window.location.href = './?mode=advanced';
   } else {
-    toast(lang === 'fa' ? '✔ هم‌اکنون در حالت ۴ هستید' : '✔ Already in Mode 4');
+    toast(lang === 'fa' ? '✔ هم‌اکنون در حالت پیشرفته نسخه ۲ هستید' : '✔ Already in Advanced v2');
   }
 }
 
@@ -21821,10 +21845,10 @@ async function boot() {
   if (_uModeParam === 'advanced') {
     ls.set('mc_ui_mode', 'advanced');
     if (token) api('api/ui/mode', 'POST', { mode: 'advanced' }).catch(() => {});
-  } else if (_uModeParam === 'simple' || _uModeParam === 'advanced_v2') {
+  } else if (_uModeParam === 'simple') {
     const _stChk = await api('api/setup/status');
     if (_stChk && _stChk.ok && _stChk.setup_done) {
-      window.location.replace(_uModeParam === 'simple' ? 'simple.html' : 'advanced-v2.html');
+      if (_uModeParam === 'simple') window.location.replace('simple.html');
       return;
     }
   } else {
@@ -29346,11 +29370,11 @@ async function m4RunModularRestore() {
     <div id="m4-st-form">
       <div class="row2">
         <div class="field">
-          <label id="m4-st-lbl-ir">🇮🇷 Iran Server</label>
+          <label id="m4-st-lbl-ir" class="m4-lbl-flag" style="display:inline-flex;align-items:center;gap:6px;">Iran Server</label>
           <select id="m4-st-iran" class="m4-bubble-sel" style="width:100% !important;"></select>
         </div>
         <div class="field">
-          <label id="m4-st-lbl-fr">🌍 Foreign Server</label>
+          <label id="m4-st-lbl-fr" class="m4-lbl-flag" style="display:inline-flex;align-items:center;gap:6px;">Foreign Server</label>
           <select id="m4-st-for" class="m4-bubble-sel" style="width:100% !important;"></select>
         </div>
       </div>
@@ -29451,10 +29475,10 @@ async function m4RunModularRestore() {
         <span class="badge b-ok mono" id="m4-st-stack" style="display:none;">Stack: IPv4</span>
       </div>
       <div class="m4-st-pings">
-        <div class="m4-st-ptile" id="m4-st-p4if"><span>🇮🇷 ➔ 🌍 IPv4</span><strong class="mono" id="m4-st-p4if-v">⏳</strong></div>
-        <div class="m4-st-ptile" id="m4-st-p4fi"><span>🌍 ➔ 🇮🇷 IPv4</span><strong class="mono" id="m4-st-p4fi-v">⏳</strong></div>
-        <div class="m4-st-ptile" id="m4-st-p6if"><span>🇮🇷 ➔ 🌍 IPv6</span><strong class="mono" id="m4-st-p6if-v">⏳</strong></div>
-        <div class="m4-st-ptile" id="m4-st-p6fi"><span>🌍 ➔ 🇮🇷 IPv6</span><strong class="mono" id="m4-st-p6fi-v">⏳</strong></div>
+        <div class="m4-st-ptile" id="m4-st-p4if"><span id="m4-st-p4if-l">IPv4</span><strong class="mono" id="m4-st-p4if-v">⏳</strong></div>
+        <div class="m4-st-ptile" id="m4-st-p4fi"><span id="m4-st-p4fi-l">IPv4</span><strong class="mono" id="m4-st-p4fi-v">⏳</strong></div>
+        <div class="m4-st-ptile" id="m4-st-p6if"><span id="m4-st-p6if-l">IPv6</span><strong class="mono" id="m4-st-p6if-v">⏳</strong></div>
+        <div class="m4-st-ptile" id="m4-st-p6fi"><span id="m4-st-p6fi-l">IPv6</span><strong class="mono" id="m4-st-p6fi-v">⏳</strong></div>
       </div>
 
       <!-- Phase 2: 5 Random Tunnels Live Test -->
@@ -29476,6 +29500,21 @@ async function m4RunModularRestore() {
 
 <script>
 /* ═════════ MODE 4 — SMART TUNNEL ENGINE + UNIFIED BUG FIX HOOKS ═════════ */
+
+const M4_GLOBE_SVG = '<svg class="m4-globe-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>';
+const M4_ARR_SVG = '<svg class="m4-arr-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="12" x2="20" y2="12"/><polyline points="14 6 20 12 14 18"/></svg>';
+
+function m4SrvFlagHTML(srvOrId, fallbackCC) {
+  let srv = (srvOrId && typeof srvOrId === 'object') ? srvOrId : (SERVERS || []).find(x => +x.id === +srvOrId);
+  const cc = (srv && srv.country_code) ? String(srv.country_code).toUpperCase() : (fallbackCC || '');
+  if (cc && typeof flagSVG === 'function') return flagSVG(cc);
+  return M4_GLOBE_SVG;
+}
+
+function m4DirBadgeHTML(fromHTML, toHTML, tag) {
+  return `<span class="m4-route-ico">${fromHTML}${M4_ARR_SVG}${toHTML}<span>${tag}</span></span>`;
+}
+
 let _m4SmartRunning = false;
 let _m4SmartPoll = null;
 let _m4SmartLocalT0 = 0;
@@ -29486,8 +29525,8 @@ function applyM4SmartLang() {
   setT('btn-open-m4-smart', '🧠 Smart Tunnel', '🧠 اسمارت تانل');
   setT('m4-st-title', '🧠 Smart Tunnel', '🧠 اسمارت تانل (هوشمند)');
   setT('m4-st-sub', 'Dual-stack IPv4/IPv6 ping → 5 random tunnels test (<1 min) → auto-apply best.', 'پینگ دوطرفه IPv4/IPv6 ← تست ۵ تانل تصادفی (زیر ۱ دقیقه) ← اعمال خودکار بهینه‌ترین.');
-  setT('m4-st-lbl-ir', '🇮🇷 Iran Server', '🇮🇷 سرور ایران');
-  setT('m4-st-lbl-fr', '🌍 Foreign Server', '🌍 سرور خارج');
+  if ($('m4-st-lbl-ir')) $('m4-st-lbl-ir').innerHTML = (typeof flagSVG === 'function' ? flagSVG('IR') : '') + ' ' + (fa ? 'سرور ایران' : 'Iran Server');
+  if ($('m4-st-lbl-fr')) $('m4-st-lbl-fr').innerHTML = M4_GLOBE_SVG + ' ' + (fa ? 'سرور خارج' : 'Foreign Server');
   setT('m4-st-lbl-ports', 'Forward Ports (comma separated)', 'پورت‌های فوروارد (با کاما جدا کنید)');
   setT('m4-st-lbl-name', 'Tunnel Name (optional — auto if empty)', 'نام تانل (اختیاری — در صورت خالی بودن خودکار)');
   setT('m4-st-cancel', 'Cancel', 'انصراف');
@@ -29774,6 +29813,12 @@ function renderM4SmartState(j) {
       $('m4-st-warn').style.display = 'none';
     }
   }
+  const irFlag = m4SrvFlagHTML(j.iran_id, 'IR');
+  const frFlag = m4SrvFlagHTML(j.foreign_id, '');
+  if ($('m4-st-p4if-l')) $('m4-st-p4if-l').innerHTML = m4DirBadgeHTML(irFlag, frFlag, 'IPv4');
+  if ($('m4-st-p4fi-l')) $('m4-st-p4fi-l').innerHTML = m4DirBadgeHTML(frFlag, irFlag, 'IPv4');
+  if ($('m4-st-p6if-l')) $('m4-st-p6if-l').innerHTML = m4DirBadgeHTML(irFlag, frFlag, 'IPv6');
+  if ($('m4-st-p6fi-l')) $('m4-st-p6fi-l').innerHTML = m4DirBadgeHTML(frFlag, irFlag, 'IPv6');
   paintPing('p4if', j.ping_v4_ir_to_fr);
   paintPing('p4fi', j.ping_v4_fr_to_ir);
   paintPing('p6if', j.ping_v6_ir_to_fr);
@@ -29851,11 +29896,11 @@ function renderM4SmartState(j) {
 
     <div class="row2">
       <div class="field">
-        <label id="m4-nt-lbl-ir">🇮🇷 Iran Server</label>
+        <label id="m4-nt-lbl-ir" class="m4-lbl-flag" style="display:inline-flex;align-items:center;gap:6px;">Iran Server</label>
         <select id="m4-nt-iran" class="m4-bubble-sel" style="width:100% !important;" onchange="m4ResetPairPing(); m4ResetProtoTest()"></select>
       </div>
       <div class="field">
-        <label id="m4-nt-lbl-fr">🌍 Foreign Server</label>
+        <label id="m4-nt-lbl-fr" class="m4-lbl-flag" style="display:inline-flex;align-items:center;gap:6px;">Foreign Server</label>
         <select id="m4-nt-for" class="m4-bubble-sel" style="width:100% !important;" onchange="m4ResetPairPing(); m4ResetProtoTest()"></select>
       </div>
     </div>
@@ -30075,8 +30120,8 @@ function applyM4TunModalLang() {
   setT('m4-nt-title', '+ New Tunnel', '+ تانل جدید');
   setT('m4-nt-m-quick', 'Quick', 'سریع');
   setT('m4-nt-m-pro', 'Pro', 'حرفه‌ای');
-  setT('m4-nt-lbl-ir', '🇮🇷 Iran Server', '🇮🇷 سرور ایران');
-  setT('m4-nt-lbl-fr', '🌍 Foreign Server', '🌍 سرور خارج');
+  if ($('m4-nt-lbl-ir')) $('m4-nt-lbl-ir').innerHTML = (typeof flagSVG === 'function' ? flagSVG('IR') : '') + ' ' + (fa ? 'سرور ایران' : 'Iran Server');
+  if ($('m4-nt-lbl-fr')) $('m4-nt-lbl-fr').innerHTML = M4_GLOBE_SVG + ' ' + (fa ? 'سرور خارج' : 'Foreign Server');
   setT('m4-pp-lbl', '📡 Pair Ping (IPv4 & IPv6)', '📡 پینگ دوطرفه (IPv4 و IPv6)');
   setT('m4-pp-btn', '⚡ Ping Pair', '⚡ تست پینگ');
   setT('m4-pt-lbl', '🧪 MSmart Protocol Test (Live Check)', '🧪 تست پروتکل انتخابی با MSmart');
@@ -30213,17 +30258,20 @@ async function runM4PairPing() {
       box.innerHTML = `<span class="m4-pp-chip err">✖ ${esc((r && r.error) || 'Ping failed')}</span>`;
       return;
     }
-    const chip = (lbl, st) => {
+    const irFlag = m4SrvFlagHTML(irId, 'IR');
+    const frFlag = m4SrvFlagHTML(frId, '');
+    const chip = (fromH, toH, verTag, st) => {
       const tip = (st && st.ip) ? ` title="IP: ${esc(st.ip)}"` : '';
-      if (st && st.ok) return `<span class="m4-pp-chip ok mono"${tip}>${lbl}: ${st.ms}ms${st.loss_pct > 0 ? ' (' + st.loss_pct + '%)' : ''}</span>`;
-      if (st && st.icmp_blocked) return `<span class="m4-pp-chip muted mono"${tip} style="color:var(--yellow,#f59e0b);">${lbl}: ${fa ? 'ICMP بسته (IPv6 فعال)' : 'ICMP Blocked (v6 OK)'}</span>`;
-      return `<span class="m4-pp-chip err mono"${tip}>${lbl}: ${esc((st && st.error) || 'Fail')}</span>`;
+      const dirH = m4DirBadgeHTML(fromH, toH, verTag);
+      if (st && st.ok) return `<span class="m4-pp-chip ok mono"${tip}>${dirH}<span>${st.ms}ms${st.loss_pct > 0 ? ' (' + st.loss_pct + '%)' : ''}</span></span>`;
+      if (st && st.icmp_blocked) return `<span class="m4-pp-chip muted mono"${tip} style="color:var(--yellow,#f59e0b);">${dirH}<span>${fa ? 'ICMP بسته (IPv6 فعال)' : 'ICMP Blocked (v6 OK)'}</span></span>`;
+      return `<span class="m4-pp-chip err mono"${tip}>${dirH}<span>${esc((st && st.error) || 'Fail')}</span></span>`;
     };
     let html = '';
-    if (r.has_fr_v4 !== false) html += chip('🇮🇷➔🌍 v4', r.v4_ir_to_fr);
-    if (r.has_ir_v4 !== false) html += chip('🌍➔🇮🇷 v4', r.v4_fr_to_ir);
-    if (r.has_fr_v6) html += chip('🇮🇷➔🌍 v6', r.v6_ir_to_fr);
-    if (r.has_ir_v6) html += chip('🌍➔🇮🇷 v6', r.v6_fr_to_ir);
+    if (r.has_fr_v4 !== false) html += chip(irFlag, frFlag, 'v4:', r.v4_ir_to_fr);
+    if (r.has_ir_v4 !== false) html += chip(frFlag, irFlag, 'v4:', r.v4_fr_to_ir);
+    if (r.has_fr_v6) html += chip(irFlag, frFlag, 'v6:', r.v6_ir_to_fr);
+    if (r.has_ir_v6) html += chip(frFlag, irFlag, 'v6:', r.v6_fr_to_ir);
     box.innerHTML = html || `<span class="m4-pp-chip muted">${fa ? 'آی‌پی معتبری پیدا نشد' : 'No reachable IPs'}</span>`;
   } finally {
     if (btn) { btn.disabled = false; btn.textContent = fa ? '⚡ تست پینگ' : '⚡ Ping Pair'; }

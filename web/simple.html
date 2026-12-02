@@ -361,7 +361,7 @@ input:focus, select:focus, textarea:focus { border-color: var(--accent); }
       <button type="submit" id="sl-btn" class="btn btn-primary btn-lg" style="width:100%; margin-top:6px;" data-t="sign_in">ورود به پنل</button>
     </form>
     <div class="flexw" style="justify-content:center; margin-top:16px;">
-      <button type="button" class="btn btn-sm" onclick="switchUIMode('advanced_v2')">🚀 <span data-t="mode_v2">پیشرفته نسخه ۲</span></button>
+      <button type="button" class="btn btn-sm" onclick="switchUIMode('advanced_2')">🚀 <span data-t="mode_v2">پیشرفته نسخه ۲</span></button>
       <button type="button" class="btn btn-sm" onclick="toggleSimpleLang()" id="sl-lang-btn">EN</button>
     </div>
   </div>
@@ -553,7 +553,7 @@ input:focus, select:focus, textarea:focus { border-color: var(--accent); }
     <div class="card" style="border-color:color-mix(in srgb, var(--accent) 48%, var(--border));">
       <div style="margin-bottom:14px;">
         <h3 style="margin:0 0 4px; color:var(--accent);" data-t="mode_title">🎛️ حالت نمایش پنل</h3>
-        <div class="hint" data-t="mode_sub">هر زمان بدون از دست دادن اطلاعات می‌توانید بین چهار رابط کاربری جابه‌جا شوید.</div>
+        <div class="hint" data-t="mode_sub">هر زمان بدون از دست دادن اطلاعات می‌توانید بین سه رابط کاربری جابه‌جا شوید.</div>
       </div>
       <div class="grid2">
         <button type="button" class="choice-card selected" onclick="switchUIMode('simple')">
@@ -561,7 +561,7 @@ input:focus, select:focus, textarea:focus { border-color: var(--accent); }
           <span class="choice-desc" data-t="mode_simple_desc">منوی خلوت و راحت با دسترسی کامل به سرورها، همه تانل‌ها و مانیتورینگ.</span>
         </button>
 
-        <button type="button" class="choice-card" onclick="switchUIMode('advanced_v2')">
+        <button type="button" class="choice-card" onclick="switchUIMode('advanced_2')">
           <div class="between"><span class="choice-title">🚀 <span data-t="mode_v2">پیشرفته نسخه ۲</span></span><span class="chip" data-t="switch_lbl">انتخاب</span></div>
           <span class="choice-desc" data-t="mode_v2_desc">رابط پیشرفته کاملاً بازطراحی‌شده، یکدست و تمیز با تمام ابزارهای حرفه‌ای.</span>
         </button>
@@ -570,10 +570,7 @@ input:focus, select:focus, textarea:focus { border-color: var(--accent); }
           <div class="between"><span class="choice-title">🛠️ <span data-t="mode_classic">پیشرفته کلاسیک</span></span><span class="chip" data-t="switch_lbl">انتخاب</span></div>
           <span class="choice-desc" data-t="mode_classic_desc">نسخه کامل قبلی پنل به همراه استودیوی تم و دسته تم جدید.</span>
         </button>
-        <button type="button" class="choice-card" onclick="switchUIMode('advanced_2')">
-          <div class="between"><span class="choice-title">✦ <span data-t="mode_a2">پیشرفته ۲ · متریال</span></span><span class="chip" data-t="switch_lbl">انتخاب</span></div>
-          <span class="choice-desc" data-t="mode_a2_desc">رابط چهارم با طراحی Material و دسترسی کامل به امکانات پنل.</span>
-        </button>
+
       </div>
     </div>
 
@@ -877,7 +874,7 @@ const DICT = {
     tun_sub: 'Real connection status, ping, and live speed update every 3 seconds', refresh: 'Refresh',
     mon_sub: 'Continuous uptime checks for servers, tunnels, and websites', imp_srvs: 'Import Servers', imp_tuns: 'Import Tunnels', new_mon: 'New Monitor',
     mon_total: 'Total Monitors', mon_up: 'Up', mon_down: 'Down', mon_avg: 'Avg Uptime', mon_inc_title: '🕒 Recent Monitor Incidents',
-    mode_title: '🎛️ Panel Interface Mode', mode_sub: 'Switch freely between all four interfaces anytime without losing any data.',
+    mode_title: '🎛️ Panel Interface Mode', mode_sub: 'Switch freely between all three interfaces anytime without losing any data.',
     mode_simple: 'Simple Mode', mode_simple_desc: 'Clean, uncluttered layout with full access to Servers, all Tunnel engines, and Monitor.',
     mode_v2: 'Advanced v2', mode_v2_desc: 'Completely redesigned uniform Advanced UI with every power tool cleanly organized.',
     mode_a2: 'Advanced 2 · Material', mode_a2_desc: 'A fourth interface with modern Material styling and full panel functionality.', mode_classic: 'Advanced Classic', mode_classic_desc: 'Original full control panel including Theme Studio and the new Main theme.',
@@ -952,7 +949,7 @@ async function switchUIMode(mode) {
   if (token) { try { await api('api/ui/mode', 'POST', { mode }); } catch (e) {} }
   if (mode === 'advanced_2') window.location.href = 'advanced-2.html';
   else if (mode === 'advanced') window.location.href = './?mode=advanced';
-  else if (mode === 'advanced_v2') window.location.href = 'advanced-v2.html';
+  else if (mode === 'advanced_v2') window.location.href = 'advanced-2.html';
   else toast(lang === 'fa' ? '✔ هم‌اکنون در حالت ساده هستید' : '✔ Already in Simple Mode');
 }
 
