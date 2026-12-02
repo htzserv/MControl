@@ -537,6 +537,13 @@ func (h *Handler) handleSaveUIMode(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusInternalServerError, err.Error())
 		return
 	}
+	http.SetCookie(w, &http.Cookie{
+		Name:     "mc_ui_mode",
+		Value:    mode,
+		Path:     "/",
+		MaxAge:   31536000,
+		SameSite: http.SameSiteLaxMode,
+	})
 	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "mode": mode})
 }
 
@@ -960,6 +967,7 @@ func (h *Handler) Register(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/pro/metrics", h.auth(h.handleMetricsHistory))
 	mux.HandleFunc("GET /api/cache/list", h.auth(h.handleCacheList))
 	mux.HandleFunc("GET /api/setup/bundle-manifest", h.auth(h.handleBundleManifest))
+	mux.HandleFunc("GET /api/servers/binaries-status", h.auth(h.handleServersBinariesStatus))
 	mux.HandleFunc("POST /api/setup/sync-master", h.auth(h.handleSyncMasterBundle))
 	mux.HandleFunc("POST /api/cache/upload", h.auth(h.handleCacheUpload))
 	mux.HandleFunc("POST /api/cache/delete", h.auth(h.handleCacheDelete))

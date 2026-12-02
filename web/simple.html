@@ -7,6 +7,27 @@
 <link rel="icon" type="image/svg+xml" href="favicon.svg">
 <link rel="manifest" href="manifest.json">
 <title>MControl</title>
+<script>
+(function(){
+  try {
+    var raw = localStorage.getItem('mc_theme_paint_v1');
+    if (raw) {
+      var c = JSON.parse(raw);
+      if (c && c.bg) {
+        document.documentElement.style.backgroundColor = c.bg;
+        if (c.text) document.documentElement.style.color = c.text;
+        var mt = document.getElementById('meta-theme-color');
+        if (mt) mt.setAttribute('content', c.bg);
+      }
+      if (c && c.light) document.documentElement.classList.add('mc-pre-light');
+    }
+    if (location.search.indexOf('mode=') !== -1 || location.hash === '#dashboard') {
+      history.replaceState(null, '', location.pathname);
+    }
+  } catch (e) {}
+})();
+</script>
+
 <style>
 
 :root {
@@ -917,10 +938,15 @@ function setPalette(id) { palette = id; ls.set('mc_main_palette', id); document.
 
 function applyAppearance() {
   document.documentElement.setAttribute('data-theme', theme);
+  try {
+    ls.set('mc_mode', theme === 'light' ? 'light' : 'dark');
+    ls.set('mc_theme_paint_v1', JSON.stringify({ bg: theme === 'light' ? '#eef3f9' : '#090f1d', text: theme === 'light' ? '#0f172a' : '#e2e8f0', light: theme === 'light', mode: theme }));
+    document.cookie = 'mc_ui_mode=simple; path=/; max-age=31536000; SameSite=Lax';
+  } catch (e) {}
   document.documentElement.setAttribute('data-palette', palette);
   document.documentElement.setAttribute('lang', lang);
   document.documentElement.setAttribute('dir', lang === 'fa' ? 'rtl' : 'ltr');
-  document.title = lang === 'fa' ? 'MControl — حالت ساده' : 'MControl — Simple Mode';
+  document.title = 'MControl';
   document.querySelectorAll('[data-t]').forEach(el => { const k = el.getAttribute('data-t'); if (DICT[lang][k]) el.textContent = DICT[lang][k]; });
   document.querySelectorAll('[data-ph]').forEach(el => { const k = el.getAttribute('data-ph'); if (DICT[lang][k]) el.placeholder = DICT[lang][k]; });
   if ($('s-lang-btn')) $('s-lang-btn').textContent = lang === 'fa' ? 'EN' : 'FA';
@@ -945,12 +971,15 @@ async function api(path, method, body) {
 }
 
 async function switchUIMode(mode) {
+  if (mode === 'advanced_v2') mode = 'advanced_2';
   ls.set('mc_ui_mode', mode);
+  try { document.cookie = 'mc_ui_mode=' + encodeURIComponent(mode) + '; path=/; max-age=31536000; SameSite=Lax'; } catch (e) {}
   if (token) { try { await api('api/ui/mode', 'POST', { mode }); } catch (e) {} }
-  if (mode === 'advanced_2') window.location.href = 'advanced-2.html';
-  else if (mode === 'advanced') window.location.href = './?mode=advanced';
-  else if (mode === 'advanced_v2') window.location.href = 'advanced-2.html';
-  else toast(lang === 'fa' ? '✔ هم‌اکنون در حالت ساده هستید' : '✔ Already in Simple Mode');
+  if (mode === 'simple') {
+    toast(lang === 'fa' ? '✔ هم‌اکنون در حالت ساده هستید' : '✔ Already in Simple Mode');
+    return;
+  }
+  window.location.replace('./');
 }
 
 function goTab(name) {
@@ -1230,7 +1259,7 @@ function enterSimpleApp() {
 (async function boot() {
   applyAppearance(); ls.set('mc_ui_mode', 'simple');
   const st = await api('api/setup/status');
-  if (st && st.ok && !st.setup_done) { window.location.href = './?mode=advanced'; return; }
+  if (st && st.ok && !st.setup_done) { window.location.replace('./'); return; }
   if (token) { const r = await api('api/servers'); if (r && r.ok) { SERVERS = r.servers || []; enterSimpleApp(); return; } token = ''; ls.del('mc_token'); }
   $('s-login-screen').classList.add('active');
 })();

@@ -14,6 +14,26 @@
 <link rel="icon" id="mc-favicon" type="image/svg+xml" href="favicon.svg?v=5">
   <link rel="alternate icon" type="image/png" sizes="192x192" href="favicon.png?v=5">
 <title>MControl</title>
+<script>
+(function(){
+  try {
+    var raw = localStorage.getItem('mc_theme_paint_v1');
+    if (raw) {
+      var c = JSON.parse(raw);
+      if (c && c.bg) {
+        document.documentElement.style.backgroundColor = c.bg;
+        if (c.text) document.documentElement.style.color = c.text;
+        var mt = document.getElementById('meta-theme-color');
+        if (mt) mt.setAttribute('content', c.bg);
+      }
+      if (c && c.light) document.documentElement.classList.add('mc-pre-light');
+    }
+    if (location.search.indexOf('mode=') !== -1 || location.hash === '#dashboard') {
+      history.replaceState(null, '', location.pathname);
+    }
+  } catch (e) {}
+})();
+</script>
 <style>
 /* ═══════════════════════════════════════════════════════════════════
    MControl v1.4 — Structural Theme Engine
@@ -12551,7 +12571,14 @@ function applyTheme() {
   b.classList.toggle('light-mode', !dark);
   document.documentElement.style.colorScheme = m;
   ls.set('mc_last_color_'+(e.base||e.id),themeId);
-  ls.set('mc_theme', themeId); ls.set('mc_mode', mode); ls.set('mc_style_' + themeId, JSON.stringify(custom)); if (typeof saveThemeToServer === 'function') saveThemeToServer(false);
+  ls.set('mc_theme', themeId); ls.set('mc_mode', mode); ls.set('mc_style_' + themeId, JSON.stringify(custom));
+  try {
+    ls.set('mc_theme_paint_v1', JSON.stringify({ bg: p[0] || '', surface: p[1] || '', text: p[3] || '', accent: p[4] || '', light: !dark, themeId, mode }));
+    ls.set('mc_simple_theme', dark ? 'dark' : 'light');
+    document.cookie = 'mc_theme_cache=' + encodeURIComponent(themeId + '|' + mode) + '; path=/; max-age=31536000; SameSite=Lax';
+    if (!_applyingServerTheme) ls.set('mc_theme_ts', String(Date.now()));
+  } catch (e) {}
+  if (typeof saveThemeToServer === 'function') saveThemeToServer(false);
   ls.set('mc_layout_'+(e.base || e.id),JSON.stringify(Object.fromEntries(Object.entries(custom).filter(([key])=>layoutKey(key)))));
   if ($('login-theme-drawer')?.classList.contains('open')) renderLoginSwatches();
   const mb = $('btn-mode');
@@ -12583,7 +12610,8 @@ function collectThemePayload() {
     mode: typeof mode !== 'undefined' ? mode : 'auto',
     custom: (typeof custom !== 'undefined' && custom && typeof custom === 'object') ? custom : {},
     loginFX: ls.get('mc_login_fx', 'aurora'),
-    lang: typeof lang !== 'undefined' ? lang : ls.get('mc_lang', 'en')
+    lang: typeof lang !== 'undefined' ? lang : ls.get('mc_lang', 'en'),
+    updatedAt: parseInt(ls.get('mc_theme_ts', '0'), 10) || Date.now()
   };
 }
 
@@ -12608,6 +12636,8 @@ function saveThemeToServer(immediate) {
 
 async function syncThemeFromServer(pushIfTouched) {
   if (typeof token === 'undefined' || !token) return;
+  const localTs = parseInt(ls.get('mc_theme_ts', '0'), 10) || 0;
+  const hasLocalTheme = !!ls.get('mc_theme', '');
   if (pushIfTouched && _themeTouchedPreLogin) {
     _themeTouchedPreLogin = false;
     saveThemeToServer(true);
@@ -12618,6 +12648,12 @@ async function syncThemeFromServer(pushIfTouched) {
     if (r && r.ok && r.theme_json) {
       const cfg = JSON.parse(r.theme_json);
       if (cfg && typeof cfg === 'object') {
+        const srvTs = parseInt(cfg.updatedAt || '0', 10) || 0;
+        // Browser cache wins if user has a local cached theme and server isn't strictly newer
+        if (hasLocalTheme && (localTs >= srvTs || srvTs === 0)) {
+          if (localTs > srvTs) saveThemeToServer(true);
+          return;
+        }
         _applyingServerTheme = true;
         try {
           if (cfg.themeId && TH.some(x => x.id === cfg.themeId)) {
@@ -12637,6 +12673,7 @@ async function syncThemeFromServer(pushIfTouched) {
             lang = cfg.lang;
             ls.set('mc_lang', lang);
           }
+          if (srvTs > 0) ls.set('mc_theme_ts', String(srvTs));
           applyTheme();
           if (typeof applyLang === 'function') applyLang();
         } finally {
@@ -19322,15 +19359,7 @@ function enterApp() {
   loadServers(); loadSettings(); loadProfiles(); if (typeof syncThemeFromServer === 'function') syncThemeFromServer(false); if (typeof syncSrvGroupsFromServer === 'function') syncSrvGroupsFromServer(); startTimers();
   setTimeout(() => checkUpdates(false), 1200);
   setTimeout(() => loadLicenseStatus(), 900);
-  if (new URLSearchParams(location.search).get('mode') !== 'advanced') {
-    api('api/ui/mode').then(um => {
-      const _mMap = { simple: 'simple.html', advanced_v2: 'advanced-2.html', advanced_2: 'advanced-2.html' };
-      if (um && um.ok && _mMap[um.mode] && ls.get('mc_ui_mode', '') !== 'advanced') {
-        ls.set('mc_ui_mode', um.mode);
-        window.location.replace(_mMap[um.mode]);
-      }
-    }).catch(() => {});
-  }
+  mcWriteUIModeCookie('advanced');
 }
 async function login() {
   const btn = $('btn-login'); btn.disabled = true;
@@ -19358,7 +19387,7 @@ async function login() {
       // Transition DOM BEFORE clearing password input so SPA password managers capture the credentials cleanly
       enterApp();
       try {
-        if (location.hash !== '#dashboard') history.replaceState(null, '', location.pathname + location.search + '#dashboard');
+        if (location.hash === '#dashboard' || location.search) history.replaceState(null, '', location.pathname);
       } catch (e) {}
       setTimeout(() => { if ($('l-pass')) $('l-pass').value = ''; }, 1500);
     } else {
@@ -20485,46 +20514,55 @@ function refreshAdvUIModeLabels() {
   if ($('adv-um-b4s')) $('adv-um-b4s').textContent = document.body.dataset.mcAdvanced2 === 'true' ? (fa ? '✔ فعال' : '✔ Active') : '➔';
 }
 
+function mcWriteUIModeCookie(m) {
+  try { document.cookie = 'mc_ui_mode=' + encodeURIComponent(m) + '; path=/; max-age=31536000; SameSite=Lax'; } catch (e) {}
+}
+
 async function setPanelUIMode(mode) {
+  if (mode === 'advanced_v2') mode = 'advanced_2';
+  if (mode !== 'simple' && mode !== 'advanced' && mode !== 'advanced_2') mode = 'advanced';
   ls.set('mc_ui_mode', mode);
+  mcWriteUIModeCookie(mode);
   if (token) {
     try { await api('api/ui/mode', 'POST', { mode }); } catch (e) {}
   }
-  if (mode === 'simple') {
-    window.location.href = 'simple.html';
-  } else if (mode === 'advanced_v2') {
-    window.location.href = 'advanced-2.html';
-  } else if (mode === 'advanced_2') {
-    window.location.href = 'advanced-2.html';
-  } else {
+  if (mode === 'advanced') {
     toast(lang === 'fa' ? '✔ هم‌اکنون در حالت پیشرفته کلاسیک هستید' : '✔ Already in Classic Advanced Mode');
+    return;
   }
+  window.location.replace('./');
 }
 
 async function boot() {
   applyLang();
   refreshAdvUIModeLabels();
   const _uModeParam = new URLSearchParams(location.search).get('mode');
-  if (_uModeParam === 'advanced') {
-    ls.set('mc_ui_mode', 'advanced');
-    if (token) api('api/ui/mode', 'POST', { mode: 'advanced' }).catch(() => {});
-  } else if (_uModeParam === 'simple' || _uModeParam === 'advanced_v2' || _uModeParam === 'advanced_2') {
-    const _stChk = await api('api/setup/status');
-    if (_stChk && _stChk.ok && _stChk.setup_done) {
-      const _mMap = { simple: 'simple.html', advanced_v2: 'advanced-2.html', advanced_2: 'advanced-2.html' };
-      window.location.replace(_mMap[_uModeParam]);
+  if (_uModeParam === 'simple' || _uModeParam === 'advanced' || _uModeParam === 'advanced_2' || _uModeParam === 'advanced_v2') {
+    const _normM = (_uModeParam === 'advanced_v2') ? 'advanced_2' : _uModeParam;
+    ls.set('mc_ui_mode', _normM);
+    mcWriteUIModeCookie(_normM);
+    if (token) api('api/ui/mode', 'POST', { mode: _normM }).catch(() => {});
+    if (_normM !== 'advanced') {
+      window.location.replace('./');
       return;
     }
+    try { history.replaceState(null, '', location.pathname); } catch (e) {}
   } else {
     const _savedM = ls.get('mc_ui_mode', '');
-    if (_savedM === 'simple' || _savedM === 'advanced_v2' || _savedM === 'advanced_2') {
-      const _stChk = await api('api/setup/status');
+    const _normSaved = (_savedM === 'advanced_v2') ? 'advanced_2' : _savedM;
+    const _hasCookie = /(?:^|;\s*)mc_ui_mode=/.test(document.cookie || '');
+    if (!_hasCookie && _normSaved && _normSaved !== 'advanced' && !sessionStorage.getItem('mc_ui_boot_sync')) {
+      const _stChk = await api('api/setup/status').catch(() => null);
       if (_stChk && _stChk.ok && _stChk.setup_done) {
-        const _mMap = { simple: 'simple.html', advanced_v2: 'advanced-2.html', advanced_2: 'advanced-2.html' };
-        window.location.replace(_mMap[_savedM]);
+        sessionStorage.setItem('mc_ui_boot_sync', '1');
+        mcWriteUIModeCookie(_normSaved);
+        window.location.replace('./');
         return;
       }
     }
+    sessionStorage.removeItem('mc_ui_boot_sync');
+    ls.set('mc_ui_mode', 'advanced');
+    mcWriteUIModeCookie('advanced');
   }
   setLoginFX(ls.get('mc_login_fx', 'aurora'));
   $('http-warn').style.display = location.protocol === 'http:' ? 'block' : 'none';

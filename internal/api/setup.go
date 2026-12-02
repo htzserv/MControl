@@ -10,10 +10,12 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
 
+	"github.com/htzserv/MControl/internal/db"
 	"github.com/htzserv/MControl/internal/sshclient"
 	"github.com/htzserv/MControl/internal/sysinfo"
 	"github.com/htzserv/MControl/internal/updater"
@@ -956,7 +958,7 @@ echo "✔ Peer Agent uninstall queued (server switched to SSH mode)."
 			}
 			_ = h.store.UnpairServer(id)
 		} else if strings.HasPrefix(req.Action, "uninstall") || req.Action == "fresh" || req.Action == "all" || req.Action == "bundle" || req.Action == "engine" {
-			go func(sid int64) { _, _ = h.probeServer(sid) }(id)
+			invalidateServerBinCache(id); go func(sid int64) { _, _ = h.probeServer(sid) }(id)
 		}
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"ok": res.Err == nil, "output": res.Output, "error": errStr, "source_used": req.Source})
@@ -1119,5 +1121,250 @@ func (h *Handler) handleSyncMasterBundle(w http.ResponseWriter, r *http.Request)
 		"ok":      true,
 		"size":    sz,
 		"message": "Master bundle cache synced with latest upstream releases!",
+	})
+}
+
+// ── Cached Fleet Binary Versions Inspector (GET /api/servers/binaries-status) ─
+
+type ServerBinInfo struct {
+	Checked     bool              `json:"checked"`
+	NeedsUpdate bool              `json:"needs_update"`
+	Outdated    []string          `json:"outdated"`
+	Missing     []string          `json:"missing"`
+	Installed   map[string]bool   `json:"installed"`
+	Versions    map[string]string `json:"versions"`
+	CheckedAt   int64             `json:"checked_at"`
+}
+
+var (
+	binCacheMu       sync.Mutex
+	binStatusCache   = map[int64]ServerBinInfo{}
+	manifestCacheMu  sync.Mutex
+	manifestCacheVer map[string]string
+	manifestCacheAt  time.Time
+)
+
+func invalidateServerBinCache(id int64) {
+	binCacheMu.Lock()
+	delete(binStatusCache, id)
+	binCacheMu.Unlock()
+}
+
+func normBinVer(v string) string {
+	s := strings.ToLower(strings.TrimSpace(v))
+	s = strings.TrimPrefix(s, "jq-")
+	s = strings.TrimPrefix(s, "v")
+	return strings.TrimSpace(s)
+}
+
+func binVersionsDiffer(cur, lat string) bool {
+	c := normBinVer(cur)
+	l := normBinVer(lat)
+	if c == "" || l == "" {
+		return false
+	}
+	if c == l || strings.HasPrefix(c, l) || strings.HasPrefix(l, c) {
+		return false
+	}
+	return true
+}
+
+func (h *Handler) fetchManifestVersionsCached(force bool) map[string]string {
+	manifestCacheMu.Lock()
+	if !force && len(manifestCacheVer) > 0 && time.Since(manifestCacheAt) < 10*time.Minute {
+		cp := make(map[string]string, len(manifestCacheVer))
+		for k, v := range manifestCacheVer {
+			cp[k] = v
+		}
+		manifestCacheMu.Unlock()
+		return cp
+	}
+	manifestCacheMu.Unlock()
+
+	st := h.store.GetSettings()
+	irBase := strings.TrimRight(st.IranMirrorURL, "/")
+	urls := []string{defaultManifestGH}
+	if irBase != "" {
+		urls = append(urls, irBase+"/bundle-manifest.json")
+	}
+	client := updater.MakeHTTPClient(10*time.Second, h.githubSocksProxy())
+	out := map[string]string{}
+	for _, u := range urls {
+		resp, err := client.Get(u)
+		if err != nil {
+			continue
+		}
+		var m struct {
+			Versions map[string]string `json:"versions"`
+		}
+		decErr := json.NewDecoder(io.LimitReader(resp.Body, 1<<20)).Decode(&m)
+		resp.Body.Close()
+		if resp.StatusCode == http.StatusOK && decErr == nil && len(m.Versions) > 0 {
+			for k, v := range m.Versions {
+				out[strings.ToLower(strings.TrimSpace(k))] = strings.TrimSpace(v)
+			}
+			break
+		}
+	}
+	if len(out) > 0 {
+		manifestCacheMu.Lock()
+		manifestCacheVer = out
+		manifestCacheAt = time.Now()
+		manifestCacheMu.Unlock()
+	} else {
+		manifestCacheMu.Lock()
+		if len(manifestCacheVer) > 0 {
+			for k, v := range manifestCacheVer {
+				out[k] = v
+			}
+		}
+		manifestCacheMu.Unlock()
+	}
+	return out
+}
+
+func evaluateBinInfo(installed map[string]bool, versions, latest map[string]string) (bool, []string, []string) {
+	coreKeys := []string{"backhaul", "xray", "rathole", "paqet", "realm", "jq"}
+	outdated := []string{}
+	missing := []string{}
+	for _, k := range coreKeys {
+		if !installed[k] {
+			missing = append(missing, k)
+			continue
+		}
+		if lat := latest[k]; lat != "" && binVersionsDiffer(versions[k], lat) {
+			outdated = append(outdated, k)
+		}
+	}
+	// Flag update needed when any installed binary version mismatches latest OR core Backhaul is missing
+	needs := len(outdated) > 0 || !installed["backhaul"]
+	return needs, outdated, missing
+}
+
+func (h *Handler) inspectOneServerBins(srv *db.Server, latest map[string]string) ServerBinInfo {
+	res := h.runOnServer(srv, setupInspectScript, 12*time.Second)
+	if res.Err != nil && strings.TrimSpace(res.Output) == "" {
+		return ServerBinInfo{Checked: false, Outdated: []string{}, Missing: []string{}, Installed: map[string]bool{}, Versions: map[string]string{}}
+	}
+	lines := strings.Split(strings.TrimSpace(res.Output), "\n")
+	last := strings.TrimSpace(lines[len(lines)-1])
+	p := strings.Split(last, "|")
+	if len(p) < 12 {
+		return ServerBinInfo{Checked: false, Outdated: []string{}, Missing: []string{}, Installed: map[string]bool{}, Versions: map[string]string{}}
+	}
+	getP := func(idx int) string {
+		if idx < len(p) {
+			return strings.TrimSpace(p[idx])
+		}
+		return ""
+	}
+	installed := map[string]bool{
+		"iperf3":    getP(2) == "1",
+		"speedtest": getP(3) == "1",
+		"jq":        getP(4) == "1",
+		"backhaul":  getP(5) == "1",
+		"rathole":   getP(6) == "1",
+		"paqet":     getP(7) == "1",
+		"realm":     getP(8) == "1",
+		"kernel":    getP(9) == "1",
+		"agent":     getP(10) == "1",
+		"xray":      getP(11) == "1",
+	}
+	versions := map[string]string{
+		"backhaul":  getP(12),
+		"xray":      getP(13),
+		"rathole":   getP(14),
+		"paqet":     getP(15),
+		"realm":     getP(16),
+		"iperf3":    getP(17),
+		"speedtest": getP(18),
+		"jq":        getP(19),
+		"agent":     getP(20),
+	}
+	needs, outdated, missing := evaluateBinInfo(installed, versions, latest)
+	return ServerBinInfo{
+		Checked:     true,
+		NeedsUpdate: needs,
+		Outdated:    outdated,
+		Missing:     missing,
+		Installed:   installed,
+		Versions:    versions,
+		CheckedAt:   time.Now().Unix(),
+	}
+}
+
+func (h *Handler) handleServersBinariesStatus(w http.ResponseWriter, r *http.Request) {
+	force := r.URL.Query().Get("refresh") == "1"
+	onlyID, _ := strconv.ParseInt(strings.TrimSpace(r.URL.Query().Get("id")), 10, 64)
+
+	latest := h.fetchManifestVersionsCached(force)
+	srvs, err := h.store.ListServers()
+	if err != nil {
+		fail(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+
+	out := map[string]ServerBinInfo{}
+	var toInspect []int64
+	now := time.Now().Unix()
+
+	binCacheMu.Lock()
+	for _, s := range srvs {
+		if onlyID > 0 && s.ID != onlyID {
+			continue
+		}
+		if !force {
+			if cached, ok := binStatusCache[s.ID]; ok && cached.Checked && (now-cached.CheckedAt) < 300 {
+				// Re-evaluate against latest manifest in case manifest refreshed
+				needs, outdated, missing := evaluateBinInfo(cached.Installed, cached.Versions, latest)
+				cached.NeedsUpdate = needs
+				cached.Outdated = outdated
+				cached.Missing = missing
+				out[strconv.FormatInt(s.ID, 10)] = cached
+				continue
+			}
+		}
+		if onlyID > 0 || s.Status == "online" || s.Status == "" {
+			toInspect = append(toInspect, s.ID)
+		}
+	}
+	binCacheMu.Unlock()
+
+	if len(toInspect) > 0 {
+		var mu sync.Mutex
+		var wg sync.WaitGroup
+		sem := make(chan struct{}, 6)
+		for _, sid := range toInspect {
+			id := sid
+			wg.Add(1)
+			sem <- struct{}{}
+			go func() {
+				defer wg.Done()
+				defer func() { <-sem }()
+				fullSrv, gerr := h.store.GetServerWithSecret(id)
+				if gerr != nil || fullSrv == nil {
+					return
+				}
+				if fullSrv.AuthMode != "peer" && strings.TrimSpace(fullSrv.Password) == "" {
+					return
+				}
+				info := h.inspectOneServerBins(fullSrv, latest)
+				if info.Checked {
+					binCacheMu.Lock()
+					binStatusCache[id] = info
+					binCacheMu.Unlock()
+				}
+				mu.Lock()
+				out[strconv.FormatInt(id, 10)] = info
+				mu.Unlock()
+			}()
+		}
+		wg.Wait()
+	}
+
+	writeJSON(w, http.StatusOK, map[string]any{
+		"ok":      true,
+		"latest":  latest,
+		"servers": out,
 	})
 }

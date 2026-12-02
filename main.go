@@ -65,9 +65,10 @@ func securityHeaders(next http.Handler) http.Handler {
 
 
 // gzipEmbeddedFileServer serves embedded text/HTML/JS/CSS/SVG files with
-// pre-cached gzip compression (~78% smaller wire transfer) while delegating
-// binary assets and non-gzip clients directly to http.FileServer.
-func gzipEmbeddedFileServer(subFS fs.FS) http.Handler {
+// pre-cached gzip compression (~77% smaller wire transfer) and resolves clean
+// root URL `/` dynamically to the active UI interface (cookie -> DB setting)
+// without exposing any `.html` filename in the browser address bar.
+func gzipEmbeddedFileServer(subFS fs.FS, resolveRoot func(*http.Request) string) http.Handler {
 	fallback := http.FileServer(http.FS(subFS))
 	var cache sync.Map // relPath -> []byte (gzipped)
 	compressible := func(name string) bool {
@@ -78,18 +79,56 @@ func gzipEmbeddedFileServer(subFS fs.FS) http.Handler {
 		return false
 	}
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.Method != http.MethodGet || !strings.Contains(r.Header.Get("Accept-Encoding"), "gzip") || r.Header.Get("Range") != "" {
-			fallback.ServeHTTP(w, r)
-			return
+		isRoot := r.URL.Path == "/" || r.URL.Path == ""
+		var rel string
+		if isRoot {
+			if resolveRoot != nil {
+				rel = resolveRoot(r)
+			}
+			if rel == "" {
+				rel = "index.html"
+			}
+			w.Header().Add("Vary", "Cookie")
+			w.Header().Set("Cache-Control", "no-store, no-cache, must-revalidate")
+		} else {
+			rel = strings.TrimPrefix(r.URL.Path, "/")
+			if strings.HasSuffix(rel, "/") {
+				rel += "index.html"
+			}
 		}
-		rel := strings.TrimPrefix(r.URL.Path, "/")
-		if rel == "" || strings.HasSuffix(rel, "/") {
-			rel += "index.html"
-		}
+
 		if strings.Contains(rel, "..") || !compressible(rel) {
 			fallback.ServeHTTP(w, r)
 			return
 		}
+
+		if r.Method == http.MethodHead {
+			if isRoot {
+				w.Header().Set("Content-Type", "text/html; charset=utf-8")
+				w.WriteHeader(http.StatusOK)
+				return
+			}
+			fallback.ServeHTTP(w, r)
+			return
+		}
+
+		if r.Method != http.MethodGet || r.Header.Get("Range") != "" || !strings.Contains(r.Header.Get("Accept-Encoding"), "gzip") {
+			if isRoot {
+				raw, err := fs.ReadFile(subFS, rel)
+				if err != nil {
+					http.NotFound(w, r)
+					return
+				}
+				w.Header().Set("Content-Type", "text/html; charset=utf-8")
+				w.Header().Set("Content-Length", strconv.Itoa(len(raw)))
+				w.WriteHeader(http.StatusOK)
+				_, _ = w.Write(raw)
+				return
+			}
+			fallback.ServeHTTP(w, r)
+			return
+		}
+
 		var gzBytes []byte
 		if v, ok := cache.Load(rel); ok {
 			gzBytes = v.([]byte)
@@ -209,10 +248,48 @@ func main() {
 		w.Header().Set("Cache-Control", "public, max-age=3600")
 		_, _ = w.Write([]byte(out))
 	})
-	innerMux.HandleFunc("/advanced-v2.html", func(w http.ResponseWriter, r *http.Request) {
-		http.Redirect(w, r, "advanced-2.html", http.StatusFound)
-	})
-	innerMux.Handle("/", gzipEmbeddedFileServer(subFS))
+	redirectCleanMode := func(modeVal string) http.HandlerFunc {
+		return func(w http.ResponseWriter, r *http.Request) {
+			if modeVal != "" {
+				http.SetCookie(w, &http.Cookie{
+					Name:     "mc_ui_mode",
+					Value:    modeVal,
+					Path:     "/",
+					MaxAge:   31536000,
+					SameSite: http.SameSiteLaxMode,
+				})
+			}
+			http.Redirect(w, r, "./", http.StatusFound)
+		}
+	}
+	innerMux.HandleFunc("/advanced-2.html", redirectCleanMode("advanced_2"))
+	innerMux.HandleFunc("/advanced-v2.html", redirectCleanMode("advanced_2"))
+	innerMux.HandleFunc("/simple.html", redirectCleanMode("simple"))
+	innerMux.HandleFunc("/index.html", redirectCleanMode(""))
+
+	resolveRootFile := func(r *http.Request) string {
+		if !store.IsSetupDone() {
+			return "index.html"
+		}
+		mode := ""
+		if qm := strings.ToLower(strings.TrimSpace(r.URL.Query().Get("mode"))); qm != "" {
+			mode = qm
+		} else if c, err := r.Cookie("mc_ui_mode"); err == nil {
+			mode = strings.ToLower(strings.TrimSpace(c.Value))
+		}
+		if mode == "" {
+			mode = strings.ToLower(strings.TrimSpace(store.GetSetting("ui_mode")))
+		}
+		switch mode {
+		case "simple":
+			return "simple.html"
+		case "advanced_2", "advanced_v2":
+			return "advanced-2.html"
+		default:
+			return "index.html"
+		}
+	}
+	innerMux.Handle("/", gzipEmbeddedFileServer(subFS, resolveRootFile))
 
 	saasMgr, err := saas.NewManager(*dataDir, activePort, apiHandler)
 	if err != nil {

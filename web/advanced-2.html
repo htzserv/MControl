@@ -14,6 +14,26 @@
 <link rel="icon" id="mc-favicon" type="image/svg+xml" href="favicon.svg?v=5">
   <link rel="alternate icon" type="image/png" sizes="192x192" href="favicon.png?v=5">
 <title>MControl</title>
+<script>
+(function(){
+  try {
+    var raw = localStorage.getItem('mc_theme_paint_v1');
+    if (raw) {
+      var c = JSON.parse(raw);
+      if (c && c.bg) {
+        document.documentElement.style.backgroundColor = c.bg;
+        if (c.text) document.documentElement.style.color = c.text;
+        var mt = document.getElementById('meta-theme-color');
+        if (mt) mt.setAttribute('content', c.bg);
+      }
+      if (c && c.light) document.documentElement.classList.add('mc-pre-light');
+    }
+    if (location.search.indexOf('mode=') !== -1 || location.hash === '#dashboard') {
+      history.replaceState(null, '', location.pathname);
+    }
+  } catch (e) {}
+})();
+</script>
 <style>
 /* ═══════════════════════════════════════════════════════════════════
    MControl v1.4 — Structural Theme Engine
@@ -9089,6 +9109,176 @@ body[data-mc-advanced2="true"] .srv-head-cpu {
   vertical-align: middle;
 }
 
+
+/* ═════════ PER-SERVER SPLIT PILL [ Update | ⓘ ] + GOLDEN NEON BORDER + VERSION POPOVER ═════════ */
+.m4-bin-upd {
+  display: inline-flex;
+  align-items: center;
+  height: 28px;
+  border-radius: 999px;
+  border: 1.3px solid var(--border);
+  background: color-mix(in srgb, var(--row) 92%, var(--surface));
+  color: var(--text);
+  overflow: hidden;
+  flex-shrink: 0;
+  transition: border-color .18s ease, box-shadow .18s ease, transform .14s ease;
+}
+.m4-bin-upd.is-foot {
+  height: 32px;
+}
+.m4-bin-upd:hover {
+  transform: translateY(-1px);
+  border-color: var(--accent);
+}
+.m4-bin-upd-go {
+  border: none;
+  background: transparent;
+  color: inherit;
+  font-family: inherit;
+  font-size: .72rem;
+  font-weight: 800;
+  padding: 0 9px 0 11px;
+  height: 100%;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.m4-bin-upd.is-foot .m4-bin-upd-go {
+  font-size: .76rem;
+  padding: 0 10px 0 12px;
+}
+.m4-bin-upd-go:hover {
+  background: rgba(255,255,255,.07);
+}
+.m4-bin-upd-sep {
+  width: 1px;
+  height: 15px;
+  background: color-mix(in srgb, currentColor 28%, transparent);
+  flex-shrink: 0;
+}
+.m4-bin-upd-info {
+  border: none;
+  background: transparent;
+  color: inherit;
+  padding: 0 8px 0 7px;
+  height: 100%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+.m4-bin-upd-info:hover {
+  background: rgba(255,255,255,.09);
+}
+.m4-bin-i-circ {
+  width: 17px;
+  height: 17px;
+  border-radius: 50%;
+  border: 1.45px solid currentColor;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-family: ui-serif, Georgia, serif;
+  font-style: italic;
+  font-weight: 900;
+  font-size: .68rem;
+  line-height: 1;
+}
+
+/* Golden Neon Glow (matches Panel Update Button .ver-bubble.has-upd) when versions are outdated */
+.m4-bin-upd.has-upd {
+  border: 1.8px solid #facc15 !important;
+  color: #fde047 !important;
+  background: linear-gradient(135deg, rgba(250, 204, 21, .22), color-mix(in srgb, var(--card) 88%, rgba(245, 158, 11, .24))) !important;
+  box-shadow: 0 4px 16px -4px rgba(0, 0, 0, .45), 0 0 16px rgba(250, 204, 21, .45), inset 0 0 10px rgba(250, 204, 21, .16) !important;
+  animation: updGlowRing 2.2s ease-in-out infinite;
+}
+body.light-mode .m4-bin-upd.has-upd {
+  color: #a16207 !important;
+  background: linear-gradient(135deg, rgba(250, 204, 21, .26), rgba(254, 249, 195, .85)) !important;
+}
+/* Golden neon border on outdated server card row itself */
+.srv-row-wrap.m4-has-bin-upd {
+  border-color: rgba(250, 204, 21, .82) !important;
+  box-shadow: 0 0 0 1px rgba(250, 204, 21, .35), 0 0 20px -4px rgba(250, 204, 21, .42) !important;
+}
+/* Fleet toolbar button golden glow when any server needs binary update */
+#btn-m4-upd-bins.has-upd {
+  border: 1.8px solid #facc15 !important;
+  background: linear-gradient(135deg, rgba(250, 204, 21, .24), color-mix(in srgb, var(--card) 84%, rgba(245, 158, 11, .28))) !important;
+  color: #fde047 !important;
+  box-shadow: 0 0 18px rgba(250, 204, 21, .44), inset 0 0 10px rgba(250, 204, 21, .16) !important;
+  animation: updGlowRing 2.2s ease-in-out infinite;
+}
+body.light-mode #btn-m4-upd-bins.has-upd {
+  color: #92400e !important;
+}
+
+/* Floating Binary Versions Tooltip Popover (hover on ⓘ) */
+#m4-bin-tip {
+  position: fixed;
+  z-index: 1320;
+  display: none;
+  width: 288px;
+  max-width: calc(100vw - 20px);
+  padding: 12px 13px;
+  border-radius: 16px;
+  background: color-mix(in srgb, var(--card) 96%, #0b1120);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  border: 1.4px solid color-mix(in srgb, var(--accent) 35%, var(--border));
+  box-shadow: 0 18px 42px -12px rgba(0, 0, 0, .65);
+  color: var(--text);
+  font-size: .76rem;
+}
+#m4-bin-tip.show { display: block; }
+#m4-bin-tip.has-upd {
+  border-color: rgba(250, 204, 21, .75);
+  box-shadow: 0 18px 42px -12px rgba(0, 0, 0, .65), 0 0 22px -4px rgba(250, 204, 21, .32);
+}
+.m4-bt-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding-bottom: 8px;
+  margin-bottom: 7px;
+  border-bottom: 1px solid var(--border);
+}
+.m4-bt-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 4px 2px;
+  font-size: .73rem;
+}
+.m4-bt-l {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 700;
+}
+.m4-bt-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+.m4-bt-dot.ok { background: var(--green, #10b981); }
+.m4-bt-dot.old { background: #facc15; box-shadow: 0 0 7px #facc15; }
+.m4-bt-dot.miss { background: var(--muted); opacity: .55; }
+.m4-bt-ver {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: .7rem;
+  color: var(--muted);
+  text-align: end;
+}
+.m4-bt-ver .is-old { color: #facc15; font-weight: 800; }
+.m4-bt-ver .is-ok { color: var(--green, #10b981); font-weight: 700; }
+
 </style>
 </head>
 <body data-mc-advanced2="true" data-theme="mdesign" data-navx="dock" data-card="glass" data-btn="pill" data-bg="aurora" data-font="sans" data-den="cozy" data-srv="grid" data-stat="tiles">
@@ -13892,7 +14082,14 @@ function applyTheme() {
   b.classList.toggle('light-mode', !dark);
   document.documentElement.style.colorScheme = m;
   ls.set('mc_last_color_'+(e.base||e.id),themeId);
-  ls.set('mc_theme', themeId); ls.set('mc_mode', mode); ls.set('mc_style_' + themeId, JSON.stringify(custom)); if (typeof saveThemeToServer === 'function') saveThemeToServer(false);
+  ls.set('mc_theme', themeId); ls.set('mc_mode', mode); ls.set('mc_style_' + themeId, JSON.stringify(custom));
+  try {
+    ls.set('mc_theme_paint_v1', JSON.stringify({ bg: p[0] || '', surface: p[1] || '', text: p[3] || '', accent: p[4] || '', light: !dark, themeId, mode }));
+    ls.set('mc_simple_theme', dark ? 'dark' : 'light');
+    document.cookie = 'mc_theme_cache=' + encodeURIComponent(themeId + '|' + mode) + '; path=/; max-age=31536000; SameSite=Lax';
+    if (!_applyingServerTheme) ls.set('mc_theme_ts', String(Date.now()));
+  } catch (e) {}
+  if (typeof saveThemeToServer === 'function') saveThemeToServer(false);
   ls.set('mc_layout_'+(e.base || e.id),JSON.stringify(Object.fromEntries(Object.entries(custom).filter(([key])=>layoutKey(key)))));
   if ($('login-theme-drawer')?.classList.contains('open')) renderLoginSwatches();
   const mb = $('btn-mode');
@@ -13924,7 +14121,8 @@ function collectThemePayload() {
     mode: typeof mode !== 'undefined' ? mode : 'auto',
     custom: (typeof custom !== 'undefined' && custom && typeof custom === 'object') ? custom : {},
     loginFX: ls.get('mc_login_fx', 'aurora'),
-    lang: typeof lang !== 'undefined' ? lang : ls.get('mc_lang', 'en')
+    lang: typeof lang !== 'undefined' ? lang : ls.get('mc_lang', 'en'),
+    updatedAt: parseInt(ls.get('mc_theme_ts', '0'), 10) || Date.now()
   };
 }
 
@@ -13949,6 +14147,8 @@ function saveThemeToServer(immediate) {
 
 async function syncThemeFromServer(pushIfTouched) {
   if (typeof token === 'undefined' || !token) return;
+  const localTs = parseInt(ls.get('mc_theme_ts', '0'), 10) || 0;
+  const hasLocalTheme = !!ls.get('mc_theme', '');
   if (pushIfTouched && _themeTouchedPreLogin) {
     _themeTouchedPreLogin = false;
     saveThemeToServer(true);
@@ -13959,6 +14159,12 @@ async function syncThemeFromServer(pushIfTouched) {
     if (r && r.ok && r.theme_json) {
       const cfg = JSON.parse(r.theme_json);
       if (cfg && typeof cfg === 'object') {
+        const srvTs = parseInt(cfg.updatedAt || '0', 10) || 0;
+        // Browser cache wins if user has a local cached theme and server isn't strictly newer
+        if (hasLocalTheme && (localTs >= srvTs || srvTs === 0)) {
+          if (localTs > srvTs) saveThemeToServer(true);
+          return;
+        }
         _applyingServerTheme = true;
         try {
           if (cfg.themeId && TH.some(x => x.id === cfg.themeId)) {
@@ -13978,6 +14184,7 @@ async function syncThemeFromServer(pushIfTouched) {
             lang = cfg.lang;
             ls.set('mc_lang', lang);
           }
+          if (srvTs > 0) ls.set('mc_theme_ts', String(srvTs));
           applyTheme();
           if (typeof applyLang === 'function') applyLang();
         } finally {
@@ -14863,7 +15070,7 @@ function renderServerCard(s) {
     ? parsedTools.map(x => `<span class="badge b-ok">${esc(x.name)}${x.ver ? ' <span class="mono" style="opacity:.88;">' + esc(x.ver) + '</span>' : ''}</span>`).join('')
     : `<span style="font-size:.74rem; color:var(--muted);">—</span>`;
 
-  return `<div class="srv-row-wrap role-${esc(s.role)} ${isOpen}" data-srv-id="${id}">
+  return `<div class="srv-row-wrap role-${esc(s.role)} ${isOpen}${m4SrvHasBinUpd(id) ? ' m4-has-bin-upd' : ''}" data-srv-id="${id}">
     <div class="srv-row-head" onclick="toggleServerRow(${id}, this)">
       <div class="srv-head-name">
         <div style="display:flex; align-items:center; gap:8px; min-width:0;">
@@ -14887,7 +15094,7 @@ function renderServerCard(s) {
       </div>
       <div class="srv-col-hide srv-head-cpu mono">CPU <span style="color:var(--accent);">${esc(s.cpu || '0%')}</span> • RAM <span style="color:var(--pink);">${esc(s.ram || '0%')}</span></div>
       <div class="srv-head-right">
-        <div class="srv-col-hide" style="display:flex; align-items:center; gap:5px; flex-wrap:nowrap;">${srvRouteBadge(s)}<button type="button" class="hdr-bubble-btn" data-srv-ping-btn="${id}" title="${lang === 'fa' ? 'پینگ دستی (مستقیم + اوتباند + ریورس)' : 'Ping now (Direct + Outbound + Reverse)'}" onclick="event.stopPropagation(); manualPingServer(${id})">📡 ${lang === 'fa' ? 'پینگ' : 'Ping'}</button></div>
+        <div class="srv-col-hide" style="display:flex; align-items:center; gap:5px; flex-wrap:nowrap;">${renderM4BinUpdBtn(id, true)}${srvRouteBadge(s)}<button type="button" class="hdr-bubble-btn" data-srv-ping-btn="${id}" title="${lang === 'fa' ? 'پینگ دستی (مستقیم + اوتباند + ریورس)' : 'Ping now (Direct + Outbound + Reverse)'}" onclick="event.stopPropagation(); manualPingServer(${id})">📡 ${lang === 'fa' ? 'پینگ' : 'Ping'}</button></div>
         <span class="chev">▾</span>
       </div>
     </div>
@@ -14920,6 +15127,7 @@ function renderServerCard(s) {
 
       
       <div class="m4-srv-foot-acts">
+        ${renderM4BinUpdBtn(id, false)}
         <button type="button" class="btn btn-sky btn-sm" onclick="event.stopPropagation(); openM4EditSrvModal(${id})">✏️ ${lang === 'fa' ? 'ویرایش' : 'Edit'}</button>
         <button type="button" class="btn btn-danger btn-sm" onclick="event.stopPropagation(); delServer(${id})">🗑️ ${lang === 'fa' ? 'حذف' : 'Delete'}</button>
       </div>
@@ -20662,14 +20870,7 @@ function enterApp() {
   loadServers(); loadSettings(); loadProfiles(); if (typeof syncThemeFromServer === 'function') syncThemeFromServer(false); if (typeof syncSrvGroupsFromServer === 'function') syncSrvGroupsFromServer(); startTimers();
   setTimeout(() => checkUpdates(false), 1200);
   setTimeout(() => loadLicenseStatus(), 900);
-  if (new URLSearchParams(location.search).get('mode') !== 'advanced') {
-    api('api/ui/mode').then(um => {
-      if (um && um.ok && (um.mode === 'simple' || um.mode === 'advanced_v2') && ls.get('mc_ui_mode', '') !== 'advanced_2') {
-        ls.set('mc_ui_mode', um.mode);
-        if (um.mode === 'simple') window.location.replace('simple.html');
-      }
-    }).catch(() => {});
-  }
+  mcWriteUIModeCookie('advanced_2');
 }
 async function login() {
   const btn = $('btn-login'); btn.disabled = true;
@@ -20697,7 +20898,7 @@ async function login() {
       // Transition DOM BEFORE clearing password input so SPA password managers capture the credentials cleanly
       enterApp();
       try {
-        if (location.hash !== '#dashboard') history.replaceState(null, '', location.pathname + location.search + '#dashboard');
+        if (location.hash === '#dashboard' || location.search) history.replaceState(null, '', location.pathname);
       } catch (e) {}
       setTimeout(() => { if ($('l-pass')) $('l-pass').value = ''; }, 1500);
     } else {
@@ -21127,7 +21328,7 @@ const TAB_PREFS_SCHEMA = {
         options: [['ALL','All Servers','همه سرورها'],['FIRST','First Group (Iran)','اولین دسته (ایران)'],['IR','🇮🇷 Iran','🇮🇷 ایران']] },
       { key: 'srv_dir',   cls: 'tp-srv-dir',   en: 'Direct Iran Ping (🇮🇷)', fa: 'نمایش پینگ مستقیم ایران (🇮🇷)', descEn: 'Direct Master → Server latency badge', descFa: 'حباب پینگ مستقیم از مستر به سرور' },
       { key: 'srv_ob',    cls: 'tp-srv-ob',    en: 'Outbound Ping (🚀)', fa: 'نمایش پینگ اوتباند (🚀)', descEn: 'Latency through Master Xray Outbound', descFa: 'پینگ از طریق Xray Outbound' },
-      { key: 'srv_rev',   cls: 'tp-srv-rev',   en: 'Reverse Ping (↩️)', fa: 'نمایش پینگ ریورس (↩️)', descEn: 'Latency from remote server back to Iran Master', descFa: 'پینگ برگشت از سرور مقصد به مستر ایران' },
+      { key: 'srv_rev',   cls: 'tp-srv-rev',   def: false, en: 'Reverse Ping (↩️)', fa: 'نمایش پینگ ریورس (↩️)', descEn: 'Latency from remote server back to Iran Master', descFa: 'پینگ برگشت از سرور مقصد به مستر ایران' },
       { key: 'srv_cpu',   cls: 'tp-srv-cpu',   en: 'Header CPU & RAM', fa: 'نمایش CPU و RAM در هدر', descEn: 'Show inline CPU/RAM on collapsed server rows', descFa: 'نمایش مصرف منابع روی ردیف بسته سرور' },
       { key: 'srv_peer',  cls: 'tp-srv-peer',  en: 'Peer Version Badge', fa: 'نمایش بج نسخه Peer', descEn: 'Show PEER V4 / SSH mode badge', descFa: 'نمایش بج PEER V4 روی هدر سرور' },
       { key: 'srv_ob_badge', cls: 'tp-srv-ob-badge', en: 'Outbound Badge', fa: 'نمایش بج OUTBOUND', descEn: 'Show OUTBOUND routing pill next to Peer badge', descFa: 'نمایش حباب OUTBOUND کنار بج نسخه Peer' },
@@ -21823,37 +22024,55 @@ function refreshAdvUIModeLabels() {
   if ($('adv-um-b3s')) $('adv-um-b3s').textContent = '➔';
 }
 
+function mcWriteUIModeCookie(m) {
+  try { document.cookie = 'mc_ui_mode=' + encodeURIComponent(m) + '; path=/; max-age=31536000; SameSite=Lax'; } catch (e) {}
+}
+
 async function setPanelUIMode(mode) {
   if (mode === 'advanced_v2') mode = 'advanced_2';
+  if (mode !== 'simple' && mode !== 'advanced' && mode !== 'advanced_2') mode = 'advanced_2';
   ls.set('mc_ui_mode', mode);
+  mcWriteUIModeCookie(mode);
   if (token) {
     try { await api('api/ui/mode', 'POST', { mode }); } catch (e) {}
   }
-  if (mode === 'simple') {
-    window.location.href = 'simple.html';
-  } else if (mode === 'advanced') {
-    window.location.href = './?mode=advanced';
-  } else {
+  if (mode === 'advanced_2') {
     toast(lang === 'fa' ? '✔ هم‌اکنون در حالت پیشرفته نسخه ۲ هستید' : '✔ Already in Advanced v2');
+    return;
   }
+  window.location.replace('./');
 }
 
 async function boot() {
   applyLang();
   refreshAdvUIModeLabels();
   const _uModeParam = new URLSearchParams(location.search).get('mode');
-  if (_uModeParam === 'advanced') {
-    ls.set('mc_ui_mode', 'advanced');
-    if (token) api('api/ui/mode', 'POST', { mode: 'advanced' }).catch(() => {});
-  } else if (_uModeParam === 'simple') {
-    const _stChk = await api('api/setup/status');
-    if (_stChk && _stChk.ok && _stChk.setup_done) {
-      if (_uModeParam === 'simple') window.location.replace('simple.html');
+  if (_uModeParam === 'simple' || _uModeParam === 'advanced' || _uModeParam === 'advanced_2' || _uModeParam === 'advanced_v2') {
+    const _normM = (_uModeParam === 'advanced_v2') ? 'advanced_2' : _uModeParam;
+    ls.set('mc_ui_mode', _normM);
+    mcWriteUIModeCookie(_normM);
+    if (token) api('api/ui/mode', 'POST', { mode: _normM }).catch(() => {});
+    if (_normM !== 'advanced_2') {
+      window.location.replace('./');
       return;
     }
+    try { history.replaceState(null, '', location.pathname); } catch (e) {}
   } else {
+    const _savedM = ls.get('mc_ui_mode', '');
+    const _normSaved = (_savedM === 'advanced_v2') ? 'advanced_2' : _savedM;
+    const _hasCookie = /(?:^|;\s*)mc_ui_mode=/.test(document.cookie || '');
+    if (!_hasCookie && _normSaved && _normSaved !== 'advanced_2' && !sessionStorage.getItem('mc_ui_boot_sync')) {
+      const _stChk = await api('api/setup/status').catch(() => null);
+      if (_stChk && _stChk.ok && _stChk.setup_done) {
+        sessionStorage.setItem('mc_ui_boot_sync', '1');
+        mcWriteUIModeCookie(_normSaved);
+        window.location.replace('./');
+        return;
+      }
+    }
+    sessionStorage.removeItem('mc_ui_boot_sync');
     ls.set('mc_ui_mode', 'advanced_2');
-    if (token) api('api/ui/mode', 'POST', { mode: 'advanced_2' }).catch(() => {});
+    mcWriteUIModeCookie('advanced_2');
   }
   setLoginFX(ls.get('mc_login_fx', 'aurora'));
   $('http-warn').style.display = location.protocol === 'http:' ? 'block' : 'none';
@@ -30737,6 +30956,7 @@ async function runM4UpdateBinariesBatch(targetServers) {
   }
   renderM4UpdBinsUI();
   if (typeof loadServers === 'function') await loadServers();
+  if (typeof loadM4BinariesStatus === 'function') loadM4BinariesStatus(true);
 }
 
 (function hookM4UpdBinsLang() {
@@ -30749,6 +30969,232 @@ async function runM4UpdateBinariesBatch(targetServers) {
     };
   }
   setTimeout(applyM4UpdBinsLang, 120);
+})();
+</script>
+
+
+<!-- FLOATING BINARY VERSIONS TOOLTIP POPOVER (hover on ⓘ) -->
+<div id="m4-bin-tip" onmouseenter="cancelHideM4BinTip()" onmouseleave="scheduleHideM4BinTip()"></div>
+
+<script>
+/* ═════════ PER-SERVER BINARY VERSION DETECTOR & SPLIT [ Update | ⓘ ] ENGINE ═════════ */
+let M4_BIN_STATUS = {}; // serverId -> ServerBinInfo
+let M4_BIN_LATEST = {}; // engine -> latest version string
+let _m4BinLoadedOnce = false;
+let _m4BinLoading = false;
+let _m4BinTipTimer = null;
+let _m4BinTipSrvId = 0;
+
+function m4SrvHasBinUpd(id) {
+  const st = M4_BIN_STATUS[String(id)];
+  return !!(st && st.checked && st.needs_update);
+}
+
+function renderM4BinUpdBtn(id, collapsedMode) {
+  const hasUpd = m4SrvHasBinUpd(id);
+  // In collapsed header row: ONLY show when an update / version mismatch exists!
+  if (collapsedMode && !hasUpd) return '';
+  const fa = (typeof lang !== 'undefined' && lang === 'fa');
+  const lbl = fa ? 'آپدیت' : 'Update';
+  const cls = 'm4-bin-upd' + (collapsedMode ? '' : ' is-foot') + (hasUpd ? ' has-upd' : '');
+  const tipTitle = fa ? 'مشاهده نسخه باینری‌های نصب‌شده روی این سرور' : 'Inspect installed binary versions on this server';
+  return `<span class="${cls}" data-m4-bin-btn="${id}" onclick="event.stopPropagation()">` +
+    `<button type="button" class="m4-bin-upd-go" onclick="event.stopPropagation(); m4UpdateSingleServerBinaries(${id})">${lbl}</button>` +
+    `<span class="m4-bin-upd-sep"></span>` +
+    `<button type="button" class="m4-bin-upd-info" title="${tipTitle}" onmouseenter="showM4BinTip(event, ${id}, this)" onmouseleave="scheduleHideM4BinTip()" onclick="event.stopPropagation(); showM4BinTip(event, ${id}, this, true)"><span class="m4-bin-i-circ">i</span></button>` +
+  `</span>`;
+}
+
+function m4SyncFleetUpdBtn() {
+  const btn = $('btn-m4-upd-bins');
+  if (!btn) return;
+  const fa = (typeof lang !== 'undefined' && lang === 'fa');
+  const outIds = Object.keys(M4_BIN_STATUS).filter(k => M4_BIN_STATUS[k] && M4_BIN_STATUS[k].checked && M4_BIN_STATUS[k].needs_update);
+  btn.classList.toggle('has-upd', outIds.length > 0);
+  if (outIds.length > 0) {
+    btn.textContent = fa ? `⬆ آپدیت باینری‌ها (${outIds.length})` : `⬆ Update Binaries (${outIds.length})`;
+  } else {
+    btn.textContent = fa ? '⬆ آپدیت باینری‌ها' : '⬆ Update Binaries';
+  }
+}
+
+async function loadM4BinariesStatus(forceRefresh, onlyId) {
+  if (!token) return;
+  if (!onlyId && _m4BinLoading) return;
+  if (!onlyId) _m4BinLoading = true;
+  try {
+    const qs = [];
+    if (forceRefresh) qs.push('refresh=1');
+    if (onlyId) qs.push('id=' + encodeURIComponent(onlyId));
+    const url = 'api/servers/binaries-status' + (qs.length ? ('?' + qs.join('&')) : '');
+    const r = await api(url);
+    if (r && r.ok) {
+      if (r.latest && typeof r.latest === 'object') M4_BIN_LATEST = r.latest;
+      if (r.servers && typeof r.servers === 'object') {
+        Object.entries(r.servers).forEach(([k, v]) => {
+          if (v && v.checked) M4_BIN_STATUS[String(k)] = v;
+        });
+      }
+      _m4BinLoadedOnce = true;
+      m4SyncFleetUpdBtn();
+      if (typeof renderServers === 'function') renderServers();
+      if (_m4BinTipSrvId && $('m4-bin-tip') && $('m4-bin-tip').classList.contains('show')) {
+        renderM4BinTipContent(_m4BinTipSrvId);
+      }
+    }
+  } catch (e) {
+  } finally {
+    if (!onlyId) _m4BinLoading = false;
+  }
+}
+
+function m4UpdateSingleServerBinaries(id) {
+  hideM4BinTipNow();
+  const s = (SERVERS || []).find(x => +x.id === +id);
+  if (!s) return;
+  applyM4UpdBinsLang();
+  $('m4-upd-bins-modal').classList.add('active');
+  if (_m4UpdBinsRunning) {
+    renderM4UpdBinsUI();
+    return;
+  }
+  runM4UpdateBinariesBatch([s]);
+}
+
+function cancelHideM4BinTip() {
+  if (_m4BinTipTimer) { clearTimeout(_m4BinTipTimer); _m4BinTipTimer = null; }
+}
+function scheduleHideM4BinTip() {
+  cancelHideM4BinTip();
+  _m4BinTipTimer = setTimeout(hideM4BinTipNow, 210);
+}
+function hideM4BinTipNow() {
+  cancelHideM4BinTip();
+  const tip = $('m4-bin-tip');
+  if (tip) tip.classList.remove('show', 'has-upd');
+  _m4BinTipSrvId = 0;
+}
+
+function renderM4BinTipContent(id) {
+  const tip = $('m4-bin-tip');
+  if (!tip) return;
+  const fa = (typeof lang !== 'undefined' && lang === 'fa');
+  const s = (SERVERS || []).find(x => +x.id === +id);
+  const st = M4_BIN_STATUS[String(id)];
+  const lat = M4_BIN_LATEST || {};
+
+  if (!st || !st.checked) {
+    tip.classList.remove('has-upd');
+    tip.innerHTML = `<div class="m4-bt-head"><strong>${esc(s ? s.name : ('Server #' + id))}</strong><span class="badge b-miss mono">...</span></div>` +
+      `<div class="hint" style="margin:4px 0;">${fa ? '⏳ در حال خواندن نسخه باینری‌های سرور...' : '⏳ Reading installed binary versions...'}</div>`;
+    return;
+  }
+
+  const outSet = new Set(st.outdated || []);
+  const items = [
+    ['backhaul', 'Backhaul'],
+    ['xray', 'Xray Core'],
+    ['rathole', 'Rathole'],
+    ['paqet', 'Paqet'],
+    ['realm', 'Realm'],
+    ['jq', 'jq'],
+    ['iperf3', 'iperf3'],
+    ['speedtest', 'Speedtest'],
+    ['agent', 'Peer Agent']
+  ];
+
+  const rows = items.map(([k, lbl]) => {
+    const inst = !!(st.installed && st.installed[k]);
+    const cur = (st.versions && st.versions[k]) ? st.versions[k] : '';
+    const lv = lat[k] || '';
+    const isOld = outSet.has(k) || (k === 'backhaul' && !inst);
+    const dotCls = isOld ? 'old' : (inst ? 'ok' : 'miss');
+    let verHtml = '';
+    if (!inst) {
+      verHtml = `<span style="opacity:.6;">${fa ? 'نصب نیست' : 'Not installed'}</span>`;
+    } else if (isOld && lv) {
+      verHtml = `<span class="is-old">${esc(cur || 'old')} ➔ ${esc(lv)}</span>`;
+    } else {
+      verHtml = `<span class="is-ok">${esc(cur || 'OK')}</span>`;
+    }
+    return `<div class="m4-bt-row"><span class="m4-bt-l"><span class="m4-bt-dot ${dotCls}"></span><span>${lbl}</span></span><span class="m4-bt-ver">${verHtml}</span></div>`;
+  }).join('');
+
+  tip.classList.toggle('has-upd', !!st.needs_update);
+  const badge = st.needs_update
+    ? `<span class="badge mono" style="background:rgba(250,204,21,.2); color:#facc15; border:1px solid rgba(250,204,21,.55);">${fa ? 'نیاز به آپدیت' : 'Update Available'}</span>`
+    : `<span class="badge b-iran mono">${fa ? '✔ استاندارد' : '✔ Up to date'}</span>`;
+
+  tip.innerHTML = `<div class="m4-bt-head"><strong style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc(s ? s.name : ('Server #' + id))}</strong>${badge}</div>` +
+    rows +
+    (st.needs_update
+      ? `<div style="margin-top:8px; padding-top:7px; border-top:1px solid var(--border); font-size:.69rem; color:#facc15; font-weight:700;">⚡ ${fa ? 'برای یکسان‌سازی و آپدیت همه فایل‌ها روی Update بزنید.' : 'Click Update to standardize all binaries on this server.'}</div>`
+      : '');
+}
+
+function showM4BinTip(ev, id, anchorEl, toggleIfSame) {
+  cancelHideM4BinTip();
+  const tip = $('m4-bin-tip');
+  if (!tip) return;
+  if (toggleIfSame && tip.classList.contains('show') && _m4BinTipSrvId === +id) {
+    hideM4BinTipNow();
+    return;
+  }
+  _m4BinTipSrvId = +id;
+  renderM4BinTipContent(id);
+  tip.classList.add('show');
+
+  const rect = anchorEl ? anchorEl.getBoundingClientRect() : { left: ev.clientX, right: ev.clientX, top: ev.clientY, bottom: ev.clientY };
+  const tw = tip.offsetWidth || 288;
+  const th = tip.offsetHeight || 240;
+  let left = rect.right - tw;
+  if (left < 10) left = Math.min(window.innerWidth - tw - 10, Math.max(10, rect.left));
+  let top = rect.top - th - 10;
+  if (top < 12) top = Math.min(window.innerHeight - th - 10, rect.bottom + 10);
+  tip.style.left = Math.round(left) + 'px';
+  tip.style.top = Math.round(top) + 'px';
+
+  if (!M4_BIN_STATUS[String(id)] || !M4_BIN_STATUS[String(id)].checked) {
+    loadM4BinariesStatus(false, id);
+  }
+}
+
+document.addEventListener('click', (e) => {
+  const tip = $('m4-bin-tip');
+  if (!tip || !tip.classList.contains('show')) return;
+  if (tip.contains(e.target) || (e.target.closest && e.target.closest('.m4-bin-upd-info'))) return;
+  hideM4BinTipNow();
+});
+
+(function hookM4BinStatusAuto() {
+  const _origLoadSrvs = window.loadServers;
+  if (typeof _origLoadSrvs === 'function') {
+    window.loadServers = async function() {
+      const r = await _origLoadSrvs.apply(this, arguments);
+      if (!_m4BinLoadedOnce && Array.isArray(SERVERS) && SERVERS.length) {
+        setTimeout(() => loadM4BinariesStatus(false), 350);
+      }
+      return r;
+    };
+  }
+  const _origSwitchTab = window.switchTab;
+  if (typeof _origSwitchTab === 'function') {
+    window.switchTab = function(name) {
+      const r = _origSwitchTab.apply(this, arguments);
+      if (name === 'servers' && !_m4BinLoadedOnce && Array.isArray(SERVERS) && SERVERS.length) {
+        setTimeout(() => loadM4BinariesStatus(false), 250);
+      }
+      return r;
+    };
+  }
+  const _origApplyLang4 = window.applyLang;
+  if (typeof _origApplyLang4 === 'function') {
+    window.applyLang = function() {
+      const r = _origApplyLang4.apply(this, arguments);
+      m4SyncFleetUpdBtn();
+      return r;
+    };
+  }
 })();
 </script>
 
