@@ -19,11 +19,12 @@ import (
 )
 
 type SmartPingStat struct {
-	OK      bool    `json:"ok"`
-	IP      string  `json:"ip"`
-	Ms      float64 `json:"ms"`
-	LossPct float64 `json:"loss_pct"`
-	Error   string  `json:"error,omitempty"`
+	OK          bool    `json:"ok"`
+	IP          string  `json:"ip"`
+	Ms          float64 `json:"ms"`
+	LossPct     float64 `json:"loss_pct"`
+	ICMPBlocked bool    `json:"icmp_blocked,omitempty"`
+	Error       string  `json:"error,omitempty"`
 }
 
 type SmartTunnelJob struct {
@@ -32,14 +33,18 @@ type SmartTunnelJob struct {
 	Phase           string        `json:"phase"` // ping | test | apply | done | error
 	Percent         int           `json:"percent"`
 	Message         string        `json:"message"`
+	Warning         string        `json:"warning,omitempty"`
 	Error           string        `json:"error,omitempty"`
 	StartedAt       int64         `json:"started_at"`
 	ElapsedSec      int           `json:"elapsed_sec"`
 	EstTotalSec     int           `json:"est_total_sec"`
 	IranID          int64         `json:"iran_id"`
 	IranName        string        `json:"iran_name"`
+	IranBHVer       string        `json:"iran_bh_ver,omitempty"`
 	ForeignID       int64         `json:"foreign_id"`
 	ForeignName     string        `json:"foreign_name"`
+	ForeignBHVer    string        `json:"foreign_bh_ver,omitempty"`
+	BHMismatch      bool          `json:"bh_mismatch,omitempty"`
 	Ports           string        `json:"ports"`
 	SelectedStack   string        `json:"selected_stack"` // v4 | v6 | dual
 	PingV4IrToFr    SmartPingStat `json:"ping_v4_ir_to_fr"`
@@ -66,11 +71,13 @@ var (
 	smartPingAvgRe  = regexp.MustCompile(`(?:rtt|round-trip)[^=]+=\s*[0-9.]+/([0-9.]+)/`)
 	smartPingTimeRe = regexp.MustCompile(`time=([0-9.]+)\s*ms`)
 	smartPingLossRe = regexp.MustCompile(`([0-9.]+)%\s*packet loss`)
+	smartBHVerRe    = regexp.MustCompile(`v?([0-9]+\.[0-9]+(?:\.[0-9]+)?)`)
 )
 
 // smartClientTcpPy speaks the EXACT MSmart benchSinkPy protocol ('P' echo + 'D'->'A' drain)
-// and prints the EXACT MSmart metric lines (RTT_MS=, JITTER_MS=, LOSS_PCT=, Mbits/sec receiver)
-// tuned so each candidate completes in ~10 seconds.
+// and prints the EXACT MSmart metric lines (RTT_MS=, JITTER_MS=, LOSS_PCT=, Mbits/sec receiver).
+// Uses up to 10 readiness probes (0.5s apart) so TLS/WSS/XHTTP handshakes finish cleanly,
+// while fast tunnels connect immediately on probe #1.
 const smartClientTcpPy = `import socket, sys, threading, time
 
 host, port = sys.argv[1], int(sys.argv[2])
@@ -86,7 +93,7 @@ def dial(tmo):
 
 ready_sock = None
 last_err = ''
-for _ in range(6):
+for _ in range(10):
     s = None
     try:
         s = dial(2.8)
@@ -99,7 +106,7 @@ for _ in range(6):
         if s.recv(1) == b'P':
             ready_sock = s
             break
-        last_err = 'echo closed before reply'
+        last_err = 'echo closed before reply (TLS/WSS handshake or pool not ready)'
         try: s.close()
         except Exception: pass
     except Exception as e:
@@ -107,7 +114,7 @@ for _ in range(6):
         if s is not None:
             try: s.close()
             except Exception: pass
-    time.sleep(0.4)
+    time.sleep(0.5)
 
 if ready_sock is None:
     print('LOSS_PCT=100.0')
@@ -208,6 +215,61 @@ func smartStopped() bool {
 	return smartStop
 }
 
+func cleanSmartSideErr(side string, r sshclient.Result) string {
+	raw := stripANSI(r.Output)
+	var lines []string
+	for _, ln := range strings.Split(raw, "\n") {
+		t := strings.TrimSpace(ln)
+		if t == "" ||
+			strings.Contains(t, "Applying TCP optimizations") ||
+			strings.Contains(t, "Successfully set ") ||
+			strings.Contains(t, "EPHEM_OK") {
+			continue
+		}
+		lines = append(lines, t)
+	}
+	if len(lines) > 3 {
+		lines = lines[len(lines)-3:]
+	}
+	detail := strings.Join(lines, " ➔ ")
+	if len(detail) > 220 {
+		detail = "..." + detail[len(detail)-217:]
+	}
+	if detail != "" {
+		if strings.Contains(strings.ToLower(detail), "invalid transport") {
+			return side + ": " + detail + " (Update Backhaul in Setup)"
+		}
+		return side + ": " + detail
+	}
+	return stripANSI(formatTunnelSideErr(side, r))
+}
+
+func (h *Handler) smartProbeBHVer(srv *db.Server) string {
+	cmd := `BIN=$(command -v bh 2>/dev/null || command -v backhaul 2>/dev/null || ([ -x /usr/local/bin/bh ] && echo /usr/local/bin/bh) || true)
+[ -n "$BIN" ] || exit 0
+timeout 2 "$BIN" -v 2>&1 || timeout 2 "$BIN" --version 2>&1 || true`
+	res := h.runOnServer(srv, cmd, 5*time.Second)
+	raw := stripANSI(res.Output)
+	if m := smartBHVerRe.FindStringSubmatch(raw); len(m) == 2 {
+		return "v" + m[1]
+	}
+	return ""
+}
+
+func smartBHSupportsModern(ver string) bool {
+	v := strings.TrimPrefix(strings.ToLower(strings.TrimSpace(ver)), "v")
+	if v == "" {
+		return false
+	}
+	parts := strings.Split(v, ".")
+	maj, _ := strconv.Atoi(parts[0])
+	min := 0
+	if len(parts) > 1 {
+		min, _ = strconv.Atoi(parts[1])
+	}
+	return maj >= 1 || (maj == 0 && min >= 9)
+}
+
 func (h *Handler) handleSmartTunnelStatus(w http.ResponseWriter, r *http.Request) {
 	smartMu.Lock()
 	cp := smartJob
@@ -293,7 +355,7 @@ func (h *Handler) handleSmartTunnelStart(w http.ResponseWriter, r *http.Request)
 		Done:          false,
 		Phase:         "ping",
 		Percent:       4,
-		Message:       "Cleaning lab & pinging IPv4 / IPv6 from both sides...",
+		Message:       "Cleaning lab, checking engines & pinging IPv4 / IPv6...",
 		StartedAt:     time.Now().Unix(),
 		EstTotalSec:   cnt*10 + 6,
 		IranID:        iranSrv.ID,
@@ -319,6 +381,9 @@ func (h *Handler) handleSmartTunnelStart(w http.ResponseWriter, r *http.Request)
 func (h *Handler) smartPingOne(from *db.Server, targetIP string, isV6 bool) SmartPingStat {
 	targetIP = strings.TrimSpace(strings.Trim(targetIP, "[]"))
 	if targetIP == "" || strings.EqualFold(targetIP, "N/A") {
+		if isV6 {
+			return SmartPingStat{OK: false, LossPct: 100, Error: "No IPv6"}
+		}
 		return SmartPingStat{OK: false, LossPct: 100, Error: "No IP"}
 	}
 	if isV6 && !strings.Contains(targetIP, ":") {
@@ -354,7 +419,10 @@ func (h *Handler) smartPingOne(from *db.Server, targetIP string, isV6 bool) Smar
 			return st
 		}
 	}
-	if st.Error == "" {
+	if isV6 {
+		st.ICMPBlocked = true
+		st.Error = "ICMP Blocked"
+	} else {
 		st.Error = "Unreachable"
 	}
 	return st
@@ -384,7 +452,7 @@ func (h *Handler) runSmartTunnelJob(iran, foreign *db.Server, customName, normPo
 		smartMu.Unlock()
 	}
 
-	// ── PHASE 1: Deep-wipe old sandboxes + Probe IPv6 + Independent 4-Direction Ping ──
+	// ── PHASE 1: Wipe lab + Probe IPv6 + Probe Backhaul versions on both sides ──
 	irV4 := strings.TrimSpace(iran.IPv4)
 	if irV4 == "" || !isValidIPv4Addr(irV4) {
 		irV4 = strings.TrimSpace(iran.Host)
@@ -395,6 +463,7 @@ func (h *Handler) runSmartTunnelJob(iran, foreign *db.Server, customName, normPo
 	}
 	irV6 := strings.TrimSpace(iran.IPv6)
 	frV6 := strings.TrimSpace(foreign.IPv6)
+	var irBHVer, frBHVer string
 
 	var preWg sync.WaitGroup
 	preWg.Add(2)
@@ -404,6 +473,7 @@ func (h *Handler) runSmartTunnelJob(iran, foreign *db.Server, customName, normPo
 		if !strings.Contains(irV6, ":") {
 			irV6 = h.probeServerGlobalIPv6(iran)
 		}
+		irBHVer = h.smartProbeBHVer(iran)
 	}()
 	go func() {
 		defer preWg.Done()
@@ -411,6 +481,7 @@ func (h *Handler) runSmartTunnelJob(iran, foreign *db.Server, customName, normPo
 		if !strings.Contains(frV6, ":") {
 			frV6 = h.probeServerGlobalIPv6(foreign)
 		}
+		frBHVer = h.smartProbeBHVer(foreign)
 	}()
 	preWg.Wait()
 
@@ -423,7 +494,24 @@ func (h *Handler) runSmartTunnelJob(iran, foreign *db.Server, customName, normPo
 		foreign.IPv6 = frV6
 	}
 
+	irModern := smartBHSupportsModern(irBHVer)
+	frModern := smartBHSupportsModern(frBHVer)
+	bothModernBH := irModern && frModern
+	bhMismatch := (irBHVer != "" && frBHVer != "" && irBHVer != frBHVer) || !bothModernBH
+	warnMsg := ""
+	if irBHVer == "" || frBHVer == "" {
+		warnMsg = fmt.Sprintf("Backhaul missing on one server (Iran: %s, Foreign: %s) — click Update Backhaul below.",
+			func() string { if irBHVer != "" { return irBHVer }; return "None" }(),
+			func() string { if frBHVer != "" { return frBHVer }; return "None" }())
+	} else if !bothModernBH || irBHVer != frBHVer {
+		warnMsg = fmt.Sprintf("Backhaul version mismatch (Iran: %s vs Foreign: %s) — TLS/XHTTPS/WSS require matching v1.2+ on both servers.", irBHVer, frBHVer)
+	}
+
 	smartMu.Lock()
+	smartJob.IranBHVer = irBHVer
+	smartJob.ForeignBHVer = frBHVer
+	smartJob.BHMismatch = bhMismatch
+	smartJob.Warning = warnMsg
 	smartJob.Percent = 12
 	smartJob.Message = "Pinging IPv4 & IPv6 from Iran and Foreign..."
 	smartMu.Unlock()
@@ -470,7 +558,6 @@ func (h *Handler) runSmartTunnelJob(iran, foreign *db.Server, customName, normPo
 
 	var cands []BenchCandidate
 	if len(manualCands) > 0 {
-		// Manual selection by user: resolve "auto" ip_mode & GRE 6 adaptively
 		for _, mc := range manualCands {
 			eng := strings.ToLower(strings.TrimSpace(mc.Engine))
 			tr := strings.ToLower(strings.TrimSpace(mc.Transport))
@@ -514,7 +601,7 @@ func (h *Handler) runSmartTunnelJob(iran, foreign *db.Server, customName, normPo
 	}
 
 	if len(cands) == 0 {
-		// Auto mode: ALWAYS GRE 4 + GRE 6 + (testCount - 2) random verified transports
+		// Auto mode: ALWAYS GRE 4 + GRE 6 + (testCount - 2) random compatible transports
 		gre6Cand := BenchCandidate{Engine: "gre", Transport: "raw", IPMode: "6to4", Underlay: "ip", Label: "GRE 6 (6to4)"}
 		if hasIrV6 && hasFrV6 {
 			gre6Cand = BenchCandidate{Engine: "ip6gre", Transport: "raw", IPMode: "v6", Underlay: "ip", Label: "GRE 6 (IPv6)"}
@@ -524,17 +611,23 @@ func (h *Handler) runSmartTunnelJob(iran, foreign *db.Server, customName, normPo
 			gre6Cand,
 		}
 
+		// Universal Backhaul transports (work across ALL bh versions)
 		userspacePool := []BenchCandidate{
-			{Engine: "backhaul", Transport: "tlsmux", IPMode: stack, Underlay: "ip", Label: "Backhaul TLSMUX (" + stackTag + ")"},
 			{Engine: "backhaul", Transport: "tcpmux", IPMode: stack, Underlay: "ip", Label: "Backhaul TCPMUX (" + stackTag + ")"},
-			{Engine: "backhaul", Transport: "wssmux", IPMode: stack, Underlay: "ip", Label: "Backhaul WSSMUX (" + stackTag + ")"},
-			{Engine: "backhaul", Transport: "wsmux", IPMode: stack, Underlay: "ip", Label: "Backhaul WSMUX (" + stackTag + ")"},
-			{Engine: "backhaul", Transport: "xhttpsmux", IPMode: stack, Underlay: "ip", Label: "Backhaul XHTTPSMUX (" + stackTag + ")"},
-			{Engine: "backhaul", Transport: "tls", IPMode: stack, Underlay: "ip", Label: "Backhaul TLS (" + stackTag + ")"},
 			{Engine: "backhaul", Transport: "tcp", IPMode: stack, Underlay: "ip", Label: "Backhaul TCP (" + stackTag + ")"},
+			{Engine: "backhaul", Transport: "wsmux", IPMode: stack, Underlay: "ip", Label: "Backhaul WSMUX (" + stackTag + ")"},
 			{Engine: "backhaul", Transport: "ws", IPMode: stack, Underlay: "ip", Label: "Backhaul WS (" + stackTag + ")"},
-			{Engine: "backhaul", Transport: "tlsmux", IPMode: "dual", Underlay: "ip", Label: "Backhaul TLSMUX (Dual-Stack)"},
 			{Engine: "backhaul", Transport: "tcpmux", IPMode: "dual", Underlay: "ip", Label: "Backhaul TCPMUX (Dual-Stack)"},
+		}
+		// Modern Backhaul transports (only include in Auto mode when BOTH servers have matching v0.9+/v1.x bh!)
+		if bothModernBH && irBHVer == frBHVer {
+			userspacePool = append(userspacePool,
+				BenchCandidate{Engine: "backhaul", Transport: "tlsmux", IPMode: stack, Underlay: "ip", Label: "Backhaul TLSMUX (" + stackTag + ")"},
+				BenchCandidate{Engine: "backhaul", Transport: "tls", IPMode: stack, Underlay: "ip", Label: "Backhaul TLS (" + stackTag + ")"},
+				BenchCandidate{Engine: "backhaul", Transport: "xhttpsmux", IPMode: stack, Underlay: "ip", Label: "Backhaul XHTTPSMUX (" + stackTag + ")"},
+				BenchCandidate{Engine: "backhaul", Transport: "wssmux", IPMode: stack, Underlay: "ip", Label: "Backhaul WSSMUX (" + stackTag + ")"},
+				BenchCandidate{Engine: "backhaul", Transport: "tlsmux", IPMode: "dual", Underlay: "ip", Label: "Backhaul TLSMUX (Dual-Stack)"},
+			)
 		}
 		if strings.Contains(strings.ToLower(iran.InstalledTools), "rathole") &&
 			strings.Contains(strings.ToLower(foreign.InstalledTools), "rathole") {
@@ -607,6 +700,8 @@ func (h *Handler) runSmartTunnelJob(iran, foreign *db.Server, customName, normPo
 
 		isKernelCand := c.Engine == "gre" || c.Engine == "ip6gre" || c.Engine == "ipip" || c.Engine == "vxlan" || c.Engine == "wireguard"
 		isEphemDirect := c.Engine == "backhaul" || c.Engine == "rathole"
+		lowTr := strings.ToLower(c.Transport)
+		isTLSBased := lowTr == "tls" || lowTr == "tlsmux" || lowTr == "wss" || lowTr == "wssmux" || lowTr == "xhttps" || lowTr == "xhttpsmux"
 
 		// MSmart bidirectional network preflight (once per target outer address)
 		effCtrlPort := 0
@@ -709,7 +804,7 @@ done
 rm -rf %[1]s && mkdir -p %[1]s
 cat <<'PYEOF' > %[1]s/sink.py
 %[2]sPYEOF
-nohup python3 %[1]s/sink.py %[3]d 40 %[1]s </dev/null >%[1]s/sink.log 2>&1 &
+nohup python3 %[1]s/sink.py %[3]d 45 %[1]s </dev/null >%[1]s/sink.log 2>&1 &
 echo $! > %[1]s/sink.pid
 sleep 0.25
 echo "SINK_OK"`, dir, benchSinkPy, candDataPort, cliLabel)
@@ -757,22 +852,23 @@ echo "SINK_OK"`, dir, benchSinkPy, candDataPort, cliLabel)
 		if rI.Err != nil || rF.Err != nil {
 			var errs []string
 			if rI.Err != nil {
-				errs = append(errs, stripANSI(formatTunnelSideErr(srvLabel, rI)))
+				errs = append(errs, cleanSmartSideErr(srvLabel, rI))
 			}
 			if rF.Err != nil {
-				errs = append(errs, stripANSI(formatTunnelSideErr(cliLabel, rF)))
+				errs = append(errs, cleanSmartSideErr(cliLabel, rF))
 			}
 			doTeardown()
 			res.Error = strings.Join(errs, " | ")
-			if len(res.Error) > 150 {
-				res.Error = res.Error[:147] + "..."
-			}
 			pushRes(res)
 			continue
 		}
 
-		// STEP C: Wait briefly for forwarded port (userspace) or interface settle (GRE/WG)
+		// STEP C: Settle window (longer for TLS/WSS/XHTTP handshakes) + verify cliNode process stayed alive
 		if isEphemDirect {
+			settle := "0.35"
+			if isTLSBased {
+				settle = "1.1"
+			}
 			waitEst := fmt.Sprintf(`if command -v ss >/dev/null 2>&1; then
   for _ in 1 2 3 4 5 6 7 8; do
     if [ -f %[1]s/tun.pid ] && ! kill -0 "$(cat %[1]s/tun.pid 2>/dev/null)" 2>/dev/null; then break; fi
@@ -780,8 +876,20 @@ echo "SINK_OK"`, dir, benchSinkPy, candDataPort, cliLabel)
     sleep 0.35
   done
 fi
-sleep 0.25`, dir, candDataPort)
-			_ = h.runOnServer(srvNode, waitEst, 7*time.Second)
+sleep %[3]s`, dir, candDataPort, settle)
+			_ = h.runOnServer(srvNode, waitEst, 9*time.Second)
+
+			// Check if cliNode crashed during TLS/WS handshake (gives exact FATAL instead of "echo closed")
+			chkCli := h.runOnServer(cliNode, fmt.Sprintf(`if [ -f %[1]s/tun.pid ] && ! kill -0 "$(cat %[1]s/tun.pid 2>/dev/null)" 2>/dev/null; then
+  cat %[1]s/run.log 2>/dev/null || true
+  exit 1
+fi`, dir), 5*time.Second)
+			if chkCli.Err != nil {
+				doTeardown()
+				res.Error = cleanSmartSideErr(cliLabel, chkCli)
+				pushRes(res)
+				continue
+			}
 		} else {
 			time.Sleep(1100 * time.Millisecond)
 		}
@@ -792,14 +900,14 @@ sleep 0.25`, dir, candDataPort)
 			targetHost = ephemSub + ".2"
 		}
 		workers := 3
-		if strings.HasPrefix(strings.ToLower(c.Transport), "xhttp") {
+		if strings.HasPrefix(lowTr, "xhttp") {
 			workers = 2
 		}
 		cliTest := "command -v python3 >/dev/null 2>&1 || { echo 'WORK_ERR=python3 not installed'; exit 0; }\n" +
 			"python3 - " + sshclient.ShQuote(targetHost) + " " + strconv.Itoa(candDataPort) + " " + strconv.Itoa(workers) + " <<'PYEOF' 2>&1\n" +
 			smartClientTcpPy + "PYEOF\n"
 
-		tOut := h.runOnServer(srvNode, cliTest, 20*time.Second)
+		tOut := h.runOnServer(srvNode, cliTest, 22*time.Second)
 		mbps := parseIperfMbps(tOut.Output)
 		pingMs, jitterMs, lossPct := 0.0, 0.0, 100.0
 		if m := tcpPingRe.FindStringSubmatch(tOut.Output); len(m) == 2 {
@@ -821,6 +929,16 @@ sleep 0.25`, dir, candDataPort)
 			}
 		}
 
+		// If data plane failed on userspace, grab last real error from client run.log if any
+		var failHint string
+		if !(mbps > 0 || (pingMs > 0 && lossPct < 100)) && isEphemDirect {
+			clLog := h.runOnServer(cliNode, fmt.Sprintf("tail -n 6 %s/run.log 2>/dev/null || true", dir), 4*time.Second)
+			cleaned := cleanSmartSideErr(cliLabel, sshclient.Result{Output: clLog.Output})
+			if strings.Contains(strings.ToLower(cleaned), "err") || strings.Contains(strings.ToLower(cleaned), "fatal") || strings.Contains(strings.ToLower(cleaned), "fail") || strings.Contains(strings.ToLower(cleaned), "tls") {
+				failHint = cleaned
+			}
+		}
+
 		doTeardown()
 
 		if mbps > 0 || (pingMs > 0 && lossPct < 100) {
@@ -837,6 +955,9 @@ sleep 0.25`, dir, candDataPort)
 					res.Error = strings.TrimPrefix(strings.TrimSpace(ln), "WORK_ERR=")
 					break
 				}
+			}
+			if failHint != "" {
+				res.Error = failHint
 			}
 		}
 
@@ -859,7 +980,7 @@ sleep 0.25`, dir, candDataPort)
 		}
 	}
 	if winner == nil {
-		finishErr("None of the tested tunnels established a connection — check firewall or server prerequisites")
+		finishErr("None of the tested tunnels established a connection — check firewall or update Backhaul on both servers")
 		return
 	}
 
@@ -945,10 +1066,10 @@ sleep 0.25`, dir, candDataPort)
 	if resIran.Err != nil || resFor.Err != nil {
 		var errs []string
 		if resIran.Err != nil {
-			errs = append(errs, formatTunnelSideErr("Iran", resIran))
+			errs = append(errs, cleanSmartSideErr("Iran", resIran))
 		}
 		if resFor.Err != nil {
-			errs = append(errs, formatTunnelSideErr("Foreign", resFor))
+			errs = append(errs, cleanSmartSideErr("Foreign", resFor))
 		}
 		errMsg := strings.Join(errs, " | ")
 		_ = h.store.UpdateTunnelStatus(tid, "error", errMsg)

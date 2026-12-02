@@ -123,11 +123,19 @@ func (h *Handler) masterDistBaseURL(token string) string {
 	return fmt.Sprintf("%s://%s:%s/_mc_dist/%s", scheme, host, port, token)
 }
 
+var setupCacheMu sync.Mutex
+
 func (h *Handler) ensureCachedFile(relPath string, urls ...string) error {
+	setupCacheMu.Lock()
+	defer setupCacheMu.Unlock()
 	base := h.cacheDir()
 	dest := filepath.Join(base, filepath.FromSlash(relPath))
+	hasStale := false
 	if fi, err := os.Stat(dest); err == nil && !fi.IsDir() && fi.Size() > 16 {
-		return nil
+		if time.Since(fi.ModTime()) < 6*time.Hour {
+			return nil
+		}
+		hasStale = true
 	}
 	if err := os.MkdirAll(filepath.Dir(dest), 0750); err != nil {
 		return err
@@ -167,6 +175,9 @@ func (h *Handler) ensureCachedFile(relPath string, urls ...string) error {
 			_ = os.Remove(tmp)
 			return err
 		}
+		return nil
+	}
+	if hasStale {
 		return nil
 	}
 	if lastErr == nil {
