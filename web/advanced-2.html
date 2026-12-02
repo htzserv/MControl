@@ -8306,10 +8306,36 @@ body[data-mc-advanced2="true"] .srv-row-head {
   padding: 10px 15px !important;
 }
 body[data-mc-advanced2="true"] .srv-head-name {
-  flex: 0 1 auto !important;
-  min-width: 240px !important;
-  max-width: 470px !important;
+  flex: 0 0 278px !important;
+  width: 278px !important;
+  min-width: 278px !important;
+  max-width: 278px !important;
   overflow: hidden;
+}
+body[data-mc-advanced2="true"] .m4-ip-pipe {
+  color: color-mix(in srgb, var(--muted) 55%, transparent);
+  font-weight: 400;
+  margin-inline-end: 4px;
+  user-select: none;
+  flex-shrink: 0;
+}
+body[data-mc-advanced2="true"] .srv-head-pings .srv-ip-copy {
+  display: inline-block;
+  width: 185px;
+  min-width: 185px;
+  max-width: 185px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+@media (max-width: 960px) {
+  body[data-mc-advanced2="true"] .srv-head-name {
+    flex: 1 1 auto !important;
+    width: auto !important;
+    min-width: 0 !important;
+    max-width: none !important;
+  }
 }
 body[data-mc-advanced2="true"] .srv-head-name > div:first-child {
   gap: 6px !important;
@@ -15257,8 +15283,8 @@ function renderServerCard(s) {
         <div style="display:flex; align-items:center; gap:8px; min-width:0;">
           <span class="srv-st-pill ${on ? 'is-on' : 'is-off'}"><span class="ssp-dot"></span>${on ? (lang === 'fa' ? 'آنلاین' : 'ONLINE') : (lang === 'fa' ? 'آفلاین' : 'OFFLINE')}</span>
           <span class="srv-flag-ico">${flagSVG(s.country_code)}</span>
-          <strong style="font-size:.95rem; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${esc(s.name)}</strong>
-          ${role}${typeof renderM4PeerOrProgress === 'function' ? renderM4PeerOrProgress(s) : ''}${(SRV_TAGS[String(id)]||[]).map(tg => `<span class="srv-tag-badge">#${esc(tg)}</span>`).join('')}
+          <strong style="font-size:.95rem; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;" title="${esc(s.name)}">${esc(s.name)}</strong>
+          ${(SRV_TAGS[String(id)]||[]).map(tg => `<span class="srv-tag-badge">#${esc(tg)}</span>`).join('')}
         </div>
         <div class="srv-mob-meta">
           <span class="srv-ip-copy" title="Click to copy IP" onclick="event.stopPropagation(); copyText('${esc(s.host)}','IP')">${esc(s.host)}</span>
@@ -15268,7 +15294,8 @@ function renderServerCard(s) {
         </div>
       </div>
       <div class="srv-col-hide srv-head-pings mono">
-        <span class="srv-ip-copy" title="Click to copy IP" onclick="event.stopPropagation(); copyText('${esc(s.host)}','IP')">${esc(s.host)}</span>
+        <span class="m4-ip-pipe" aria-hidden="true">|</span>
+        <span class="srv-ip-copy" title="${esc(s.host)}" onclick="event.stopPropagation(); copyText('${esc(s.host)}','IP')">${esc(s.host)}</span>
         <span class="badge ${pingBadgeClass(s.ping_ms)} ping-pill-inline" data-srv-ping-wrap="${id}" title="Direct Ping (Master → Server)">${flagSVG('IR')}<span data-srv-ping="${id}">${esc(s.ping_ms || "---")}</span></span>
         ${(s.effective_outbound || s.use_outbound || s.outbound_ping_ms) ? `<span class="badge ${pingBadgeClass(s.outbound_ping_ms)} ping-pill-inline" data-srv-ob-ping-wrap="${id}" title="Outbound Ping (via Xray)">🚀<span data-srv-ob-ping="${id}">${esc(s.outbound_ping_ms || "---")}</span></span>` : ''}
         ${s.reverse_ping_ms ? `<span class="badge ${pingBadgeClass(s.reverse_ping_ms)} ping-pill-inline" data-srv-rev-ping-wrap="${id}" title="Reverse Ping (Server → Iran Master)">↩️<span data-srv-rev-ping="${id}">${esc(s.reverse_ping_ms)}</span></span>` : ''}
@@ -15276,7 +15303,7 @@ function renderServerCard(s) {
       <div class="srv-col-hide m4-head-upd-slot">${renderM4BinUpdBtn(id, true)}</div>
       <div class="srv-col-hide srv-head-cpu mono">CPU <span style="color:var(--accent);">${esc(s.cpu || '0%')}</span> • RAM <span style="color:var(--pink);">${esc(s.ram || '0%')}</span></div>
       <div class="srv-head-right">
-        <div class="srv-col-hide" style="display:flex; align-items:center; gap:5px; flex-wrap:nowrap;">${srvRouteBadge(s)}<button type="button" class="hdr-bubble-btn" data-srv-ping-btn="${id}" title="${lang === 'fa' ? 'پینگ دستی (مستقیم + اوتباند + ریورس)' : 'Ping now (Direct + Outbound + Reverse)'}" onclick="event.stopPropagation(); manualPingServer(${id})">📡 ${lang === 'fa' ? 'پینگ' : 'Ping'}</button></div>
+        <div class="srv-col-hide" style="display:flex; align-items:center; gap:5px; flex-wrap:nowrap;">${typeof renderM4PeerOrProgress === 'function' ? renderM4PeerOrProgress(s) : ''}${srvRouteBadge(s)}<button type="button" class="hdr-bubble-btn" data-srv-ping-btn="${id}" title="${lang === 'fa' ? 'پینگ دستی (مستقیم + اوتباند + ریورس)' : 'Ping now (Direct + Outbound + Reverse)'}" onclick="event.stopPropagation(); manualPingServer(${id})">📡 ${lang === 'fa' ? 'پینگ' : 'Ping'}</button></div>
         <span class="chev">▾</span>
       </div>
     </div>
@@ -15310,6 +15337,7 @@ function renderServerCard(s) {
       
       <div class="m4-srv-foot-acts">
         ${renderM4BinUpdBtn(id, false)}
+        <button type="button" class="btn btn-warn btn-sm" onclick="event.stopPropagation(); runInlineSrvTweak(${id}, 'reboot', lang === 'fa' ? 'این سرور همین الان ریبوت شود؟' : 'Reboot this server now?')">↻ ${lang === 'fa' ? 'ریبوت' : 'Reboot'}</button>
         <button type="button" class="btn btn-sky btn-sm" onclick="event.stopPropagation(); openM4EditSrvModal(${id})">✏️ ${lang === 'fa' ? 'ویرایش' : 'Edit'}</button>
         <button type="button" class="btn btn-danger btn-sm" onclick="event.stopPropagation(); delServer(${id})">🗑️ ${lang === 'fa' ? 'حذف' : 'Delete'}</button>
       </div>
