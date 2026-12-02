@@ -1341,6 +1341,55 @@ func (h *Handler) handleCreateTunnel(w http.ResponseWriter, r *http.Request) {
 		tun.LBMode = "none"
 	}
 
+	// Prevent duplicate tunnel collisions from breaking an existing tunnel:
+	// keep the first (existing) tunnel working/active and mark the new duplicate as "stopped".
+	if existingList, lerr := h.store.ListTunnels(); lerr == nil {
+		newPortSet := map[int]bool{}
+		for _, p := range portList {
+			newPortSet[p] = true
+		}
+		var firstDup *db.Tunnel
+		for _, ex := range existingList {
+			if ex.ID == tun.ID || ex.Status == "deleted" {
+				continue
+			}
+			if ex.IranServerID != req.IranServerID || ex.ForeignServerID != req.ForeignServerID {
+				continue
+			}
+			sameEngine := strings.EqualFold(ex.Engine, req.Engine) && strings.EqualFold(ex.Transport, req.Transport)
+			sameCtrlPort := ex.TunnelPort > 0 && ex.TunnelPort == req.TunnelPort
+			overlapPort := false
+			if _, exPorts, perr := normalizePorts(ex.Ports); perr == nil {
+				for _, ep := range exPorts {
+					if newPortSet[ep] {
+						overlapPort = true
+						break
+					}
+				}
+			}
+			if sameEngine || sameCtrlPort || overlapPort {
+				firstDup = &ex
+				break
+			}
+		}
+		if firstDup != nil {
+			if firstDup.Status != "active" {
+				_ = h.store.UpdateTunnelStatus(firstDup.ID, "active", "")
+			}
+			dupMsg := fmt.Sprintf("duplicate of tunnel #%d (%s) — kept first tunnel active", firstDup.ID, firstDup.Name)
+			_ = h.store.UpdateTunnelStatus(id, "stopped", dupMsg)
+			writeJSON(w, http.StatusOK, map[string]any{
+				"ok": true,
+				"id": id,
+				"duplicate": true,
+				"status": "stopped",
+				"kept_tunnel_id": firstDup.ID,
+				"warning": dupMsg,
+			})
+			return
+		}
+	}
+
 	iranCmd, forCmd := buildTunnelDeployScripts(tun, iranSrv, forSrv, portList)
 
 	var wg sync.WaitGroup

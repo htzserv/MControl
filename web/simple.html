@@ -1298,7 +1298,9 @@ function openTunnelWizard() {
   pickEngine('backhaul'); openM('m-tun');
 }
 async function createSimpleTunnel() {
-  const iranId = parseInt($('mt-iran').value || '0', 10), forId = parseInt($('mt-for').value || '0', 10), engine = $('mt-engine').value || 'backhaul', ipMode = $('mt-ipmode').value || 'v4', ports = $('mt-ports').value.trim(), name = $('mt-name').value.trim() || ('Tunnel-' + (TUNNELS.length + 1));
+  const iranId = parseInt($('mt-iran').value || '0', 10), forId = parseInt($('mt-for').value || '0', 10), engine = $('mt-engine').value || 'backhaul', ipMode = $('mt-ipmode').value || 'v4', ports = $('mt-ports').value.trim(), name = $('mt-name').value.trim().replace(/\s+/g, '-');
+  if (!iranId || !forId || iranId === forId) { toast(lang === 'fa' ? 'مبدا و مقصد نمی‌توانند یکسان باشند؛ دو سرور متفاوت انتخاب کنید' : 'Source and destination cannot be the same', true); return; }
+  if (!name) { toast(lang === 'fa' ? 'وارد کردن نام تانل اجباری است' : 'Tunnel name is required', true); if ($('mt-name')) $('mt-name').focus(); return; }
   if (!ports) { toast(lang === 'fa' ? 'حداقل یک پورت وارد کنید' : 'Enter at least one port', true); return; }
   const transport = engine === 'backhaul' ? ($('mt-transport').value || 'tcpmux') : ipMode;
   const btn = $('mt-create-btn'); btn.disabled = true;
@@ -1306,7 +1308,7 @@ async function createSimpleTunnel() {
     let tPort = parseInt($('mt-tport').value || '0', 10) || 0;
     if (!tPort) { tPort = 30000 + Math.floor(Math.random() * 15000); try { const fp = await api(`api/tunnels/free-port?iran_id=${iranId}&foreign_id=${forId}`); if (fp && fp.ok && fp.port) tPort = +fp.port; } catch (e) {} }
     const r = await api('api/tunnels', 'POST', { name, engine, transport, iran_server_id: iranId, foreign_server_id: forId, tunnel_port: tPort, token: $('mt-token').value.trim() || ('mc_' + Math.random().toString(36).slice(2, 12)), ports, ip_mode: ipMode, subnet: $('mt-subnet').value.trim() });
-    if (r && r.ok) { toast('✔ ' + t('done')); closeM('m-tun'); goTab('tunnels'); }
+    if (r && r.ok) { toast(r.duplicate ? (lang === 'fa' ? '⚠ تانل تکراری در حالت Stopped ثبت شد؛ تانل اول فعال ماند' : '⚠ Duplicate tunnel saved as Stopped') : ('✔ ' + t('done')), !!r.duplicate); closeM('m-tun'); goTab('tunnels'); }
     else toast((r && r.error) || 'Failed', true);
   } finally { btn.disabled = false; }
 }

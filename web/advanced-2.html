@@ -10951,18 +10951,7 @@ body[data-mc-advanced2="true"] #tunnels-list .srv-row-wrap.open .tun-card-body {
           <button class="btn btn-warn" id="btn-upd-beta-mirror" data-upd="beta_mirror" style="display:none;">Install Beta (Iran Mirror)</button>
         </div>
 
-        <hr style="margin:14px 0;">
 
-        <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap;">
-          <div>
-            <h4 style="margin-bottom:3px;" data-i18n="upd_zip_title">Offline ZIP update</h4>
-            <p class="hint" style="margin:0;" data-i18n="upd_zip_desc">Upload a MControl release ZIP (source with go.mod, or a pre-built binary).</p>
-          </div>
-          <div class="flexw" style="gap:8px;">
-            <input type="file" id="upd-zip-file" accept=".zip" style="display:none;" onchange="onOfflineZipPicked()">
-            <button type="button" class="btn btn-warn btn-sm" id="btn-zip-upd" onclick="$('upd-zip-file').click()" data-i18n="btn_upload_zip">Upload &amp; install ZIP</button>
-          </div>
-        </div>
 
         <div id="upd-progress-box" style="display:none; margin-top:14px; padding-top:12px; border-top:1px solid var(--border);">
           <div class="toolbar" style="margin-bottom:8px;"><h4 id="upd-stage">---</h4><span class="badge b-ok" id="upd-state-lbl">RUNNING</span></div>
@@ -20248,7 +20237,7 @@ function startUpdatePolling() {
       if (j.done) {
         clearInterval(updPollTimer);
         if (j.success) { toast(t('upd_done_wait')); setTimeout(() => location.reload(), 3500); }
-        else { toast(j.error || t('upd_failed'), true); $('btn-zip-upd').disabled = false; }
+        else { toast(j.error || t('upd_failed'), true); if ($('btn-zip-upd')) $('btn-zip-upd').disabled = false; }
       }
     } catch (e) {
       showUpdateProgress(100, t('upd_restarting'), null, 'RESTARTING');
@@ -20267,7 +20256,7 @@ async function uploadZip() {
   const inp = $('upd-zip-file');
   if (!inp.files || !inp.files[0]) { toast(t('restore_pick'), true); return; }
   if (!confirm(t('confirm_update', { s: 'ZIP' }))) return;
-  const btn = $('btn-zip-upd'); btn.disabled = true;
+  const btn = $('btn-zip-upd'); if (btn) btn.disabled = true;
   showUpdateProgress(8, t('upd_starting', { s: 'ZIP' }), null, 'UPLOADING');
   try {
     const fd = new FormData(); fd.append('file', inp.files[0]);
@@ -22604,7 +22593,7 @@ $('style-file').onchange = async event => {
 $('btn-reset-custom').onclick = () => { colorDraft=null; custom = {}; applyTheme(); renderStudio(); renderThemes(); };
 
 $('btn-upd-check').onclick = () => checkUpdates(true);
-$('btn-zip-upd').onclick = () => $('upd-zip-file').click();
+if ($('btn-zip-upd') && $('upd-zip-file')) $('btn-zip-upd').onclick = () => $('upd-zip-file').click();
 $('btn-save-settings').onclick = saveSettings;
 $('btn-pw').onclick = changePass;
 $('btn-backup').onclick = downloadBackup;
@@ -30561,8 +30550,8 @@ function renderM4SmartState(j) {
         </select>
       </div>
       <div class="field">
-        <label id="m4-nt-lbl-name">Tunnel Name (optional)</label>
-        <input id="m4-nt-name" type="text" class="m4-bubble-inp" placeholder="Auto">
+        <label id="m4-nt-lbl-name">Tunnel Name *</label>
+        <input id="m4-nt-name" type="text" class="m4-bubble-inp" placeholder="Enter tunnel name..." required>
       </div>
     </div>
 
@@ -30743,7 +30732,7 @@ function applyM4TunModalLang() {
   setT('m4-pt-btn', '🧪 Test Protocol', '🧪 تست پروتکل');
   setT('m4-nt-lbl-eng', 'Engine (Ranked #1–#7)', 'موتور تانل (رتبه‌بندی #۱ تا #۷)');
   setT('m4-nt-lbl-ipm', 'IP Version', 'نسخه IP');
-  setT('m4-nt-lbl-name', 'Tunnel Name (optional)', 'نام تانل (اختیاری)');
+  setT('m4-nt-lbl-name', 'Tunnel Name *', 'نام تانل *'); if ($('m4-nt-name')) $('m4-nt-name').placeholder = fa ? 'نام تانل را وارد کنید...' : 'Enter tunnel name...';
   setT('m4-nt-lbl-ports', 'Forward Ports', 'پورت‌های فوروارد');
   setT('m4-nt-pro-hdr', '⚙️ Advanced / Pro Options', '⚙️ تنظیمات پیشرفته (Pro)');
   setT('m4-nt-cancel', 'Cancel', 'انصراف');
@@ -30951,16 +30940,19 @@ async function deployM4NewTunnel() {
   const irSrv = (SERVERS || []).find(x => +x.id === irId);
   const frSrv = (SERVERS || []).find(x => +x.id === frId);
 
-  let name = ($('m4-nt-name').value || '').trim().replace(/\s+/g, '-');
+  if (!irId || !frId) { toast(fa ? 'سرور مبدا و مقصد را انتخاب کنید' : 'Select both source and destination servers', true); return; }
+  if (irId === frId) { toast(fa ? 'مبدا و مقصد نمی‌توانند یکسان باشند؛ دو سرور متفاوت انتخاب کنید' : 'Source and destination cannot be the same; choose two distinct servers', true); return; }
+  const name = ($('m4-nt-name').value || '').trim().replace(/\s+/g, '-');
   if (!name) {
-    const clean = s => String(s || 'node').toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 8) || 'node';
-    name = clean(irSrv && irSrv.name) + '-' + clean(frSrv && frSrv.name) + '-' + Math.random().toString(36).slice(2, 5);
+    toast(fa ? 'وارد کردن نام تانل اجباری است' : 'Tunnel name is required', true);
+    if ($('m4-nt-name')) $('m4-nt-name').focus();
+    return;
   }
   if (!/^[A-Za-z0-9._-]{1,64}$/.test(name)) {
     toast(fa ? 'نام تانل فقط می‌تواند شامل حروف انگلیسی، عدد، نقطه، خط تیره و آندرلاین باشد' : 'Tunnel name may only use A-Z, 0-9, dot, dash, underscore', true);
+    if ($('m4-nt-name')) $('m4-nt-name').focus();
     return;
   }
-  if (!irId || !frId || irId === frId) { toast(fa ? 'دو سرور متفاوت انتخاب کنید' : 'Select two distinct servers', true); return; }
   if (!ports) { toast(fa ? 'پورت‌های فوروارد را وارد کنید' : 'Enter forward ports', true); return; }
 
   const tPort = parseInt($('m4-nt-tport').value || '0', 10) || (30000 + Math.floor(Math.random() * 15000));
@@ -30986,7 +30978,11 @@ async function deployM4NewTunnel() {
   try {
     const r = await api('api/tunnels', 'POST', payload);
     if (r && r.ok) {
-      toast(fa ? '✔ تانل با موفقیت راه‌اندازی شد' : '✔ Tunnel deployed & active');
+      if (r.duplicate) {
+        toast(fa ? '⚠ تانل تکراری ثبت شد؛ تانل اول فعال ماند و این تانل روی Stopped قرار گرفت' : '⚠ Duplicate tunnel saved as Stopped; existing tunnel kept active', true);
+      } else {
+        toast(fa ? '✔ تانل با موفقیت راه‌اندازی شد' : '✔ Tunnel deployed & active');
+      }
       closeM4NewTunModal();
       if (typeof loadTunnels === 'function') loadTunnels();
     } else {
