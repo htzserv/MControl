@@ -8319,15 +8319,23 @@ body[data-mc-advanced2="true"] .m4-ip-pipe {
   user-select: none;
   flex-shrink: 0;
 }
-body[data-mc-advanced2="true"] .srv-head-pings .srv-ip-copy {
-  display: inline-block;
+body[data-mc-advanced2="true"] .m4-ip-slot {
+  display: inline-flex;
+  align-items: center;
   width: 185px;
   min-width: 185px;
   max-width: 185px;
   overflow: hidden;
+  flex-shrink: 0;
+}
+body[data-mc-advanced2="true"] .srv-head-pings .srv-ip-copy {
+  display: inline-block;
+  width: auto !important;
+  min-width: 0 !important;
+  max-width: 100% !important;
+  overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  flex-shrink: 0;
 }
 @media (max-width: 960px) {
   body[data-mc-advanced2="true"] .srv-head-name {
@@ -8373,8 +8381,10 @@ body[data-mc-advanced2="true"] .srv-head-cpu {
   padding-inline-start: 4px;
 }
 @media (max-width: 1020px) {
-  body[data-mc-advanced2="true"] .srv-head-pings .srv-ip-copy {
-    max-width: 120px;
+  body[data-mc-advanced2="true"] .m4-ip-slot {
+    width: 125px;
+    min-width: 125px;
+    max-width: 125px;
   }
 }
 
@@ -10420,14 +10430,13 @@ body.light-mode .mc-fa-card.is-on  .mc-fa-title { color: #047857; }
     <!-- SERVERS -->
     <section id="tab-servers" class="page">
       <div class="toolbar">
-        <h3 data-i18n="nav_servers">Servers</h3>
         <div class="flexw">
           <button type="button" class="mc-mini-btn" id="btn-sort-servers" title="Sort" onclick="openMiniPop(event, 'servers', 'sort', this)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M6 12h12"/><path d="M10 18h4"/></svg></button>
+          <button type="button" class="mc-mini-btn" id="btn-srv-notify" title="Browser offline alerts" onclick="toggleSrvBrowserNotify()"></button>
           <button class="btn btn-sky" id="btn-live-srv" onclick="toggleLiveServers()">LIVE: ON</button>
           <button class="btn btn-ghost" data-act="probe-all" data-i18n="btn_refresh">Refresh all (SSH)</button>
           <button class="btn btn-sky" data-act="add" data-i18n="btn_add_srv">+ Add server</button>
           <button type="button" class="mc-mini-btn m4-fleet-upd-btn" id="btn-m4-upd-bins" title="Install All Updates" onclick="openM4UpdateBinariesModal()"><span class="m4-fu-ico" id="m4-fu-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><polyline points="7 11 12 16 17 11"/><path d="M5 20h14"/></svg></span><span class="m4-fu-badge" id="m4-fu-badge" style="display:none;"></span></button>
-          <button type="button" class="mc-mini-btn" id="btn-srv-notify" title="Browser offline alerts" onclick="toggleSrvBrowserNotify()"></button>
           <button type="button" class="mc-mini-btn" id="btn-view-servers" title="View Layout (1–4)" onclick="openMiniPop(event, 'servers', 'view', this)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg></button>
           <button type="button" class="btn btn-ghost btn-sm tab-cfg-btn" title="Tab Settings" onclick="openTabSettings('servers')"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/></svg></button>
         </div>
@@ -15393,7 +15402,7 @@ function renderServerCard(s) {
       </div>
       <div class="srv-col-hide srv-head-pings mono">
         <span class="m4-ip-pipe" aria-hidden="true">|</span>
-        <span class="srv-ip-copy" title="${esc(s.host)}" onclick="event.stopPropagation(); copyText('${esc(s.host)}','IP')">${esc(s.host)}</span>
+        <span class="m4-ip-slot"><span class="srv-ip-copy" title="${esc(s.host)}" onclick="event.stopPropagation(); copyText('${esc(s.host)}','IP')">${esc(s.host)}</span></span>
         <span class="badge ${pingBadgeClass(s.ping_ms)} ping-pill-inline" data-srv-ping-wrap="${id}" title="Direct Ping (Master → Server)">${flagSVG('IR')}<span data-srv-ping="${id}">${esc(s.ping_ms || "---")}</span></span>
         ${(s.effective_outbound || s.use_outbound || s.outbound_ping_ms) ? `<span class="badge ${pingBadgeClass(s.outbound_ping_ms)} ping-pill-inline" data-srv-ob-ping-wrap="${id}" title="Outbound Ping (via Xray)">🚀<span data-srv-ob-ping="${id}">${esc(s.outbound_ping_ms || "---")}</span></span>` : ''}
         ${s.reverse_ping_ms ? `<span class="badge ${pingBadgeClass(s.reverse_ping_ms)} ping-pill-inline" data-srv-rev-ping-wrap="${id}" title="Reverse Ping (Server → Iran Master)">↩️<span data-srv-rev-ping="${id}">${esc(s.reverse_ping_ms)}</span></span>` : ''}

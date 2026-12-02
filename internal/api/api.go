@@ -3465,7 +3465,7 @@ sudo sysctl --system >/dev/null 2>&1 || sudo sysctl -p /etc/sysctl.d/99-mcontrol
 		}
 		cmd = fmt.Sprintf(`echo %s | sudo chpasswd && echo "Password updated for user %s."`, sshclient.ShQuote(user+":"+pass), user)
 	case "reboot":
-		cmd = `nohup bash -c 'sleep 1 && sudo reboot' >/dev/null 2>&1 & echo "Reboot scheduled."`
+		cmd = `nohup bash -c 'sleep 0.5 && (systemctl reboot 2>/dev/null || reboot 2>/dev/null || sudo reboot 2>/dev/null || /sbin/reboot)' >/dev/null 2>&1 & echo "Rebooting server now..."`
 	default:
 		fail(w, http.StatusBadRequest, "unknown tweak action")
 		return
