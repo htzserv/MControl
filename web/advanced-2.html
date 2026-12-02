@@ -8405,14 +8405,24 @@ body[data-mc-advanced2="true"] .srv-head-cpu {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 7px 6px;
-  font-size: .77rem;
+  gap: 6px;
+  padding: 8px 10px;
+  border-radius: 11px;
+  background: rgba(255,255,255,.04);
+  border: 1px solid rgba(148,163,184,.12);
+  font-size: .78rem;
   font-weight: 800;
-  color: #cbd5e1;
+  color: #e2e8f0;
   cursor: pointer;
   user-select: none;
+  margin-bottom: 5px;
+  transition: background .14s ease, border-color .14s ease;
 }
-.tm-grp-hdr span:last-child { color: #64748b; font-size: .72rem; }
+.tm-grp-hdr:hover {
+  background: rgba(255,255,255,.075);
+  border-color: rgba(52,211,153,.35);
+}
+.tm-grp-meta { display: inline-flex; align-items: center; gap: 6px; color: #94a3b8; font-size: .71rem; font-weight: 700; }
 .tm-snip-item, .tm-host-item, .tm-key-item {
   padding: 9px 10px;
   border-radius: 12px;
@@ -27856,6 +27866,36 @@ let TM_COLLAPSED_GRPS = {};
 
 const TM_DEFAULT_SNIPPETS = [
   {
+    id: 'def_3xui_stable', builtin: true, group: 'Panels & Nodes',
+    name: '3x-UI (Sanaei) — Stable',
+    command: 'bash <(curl -Ls https://raw.githubusercontent.com/mhsanaei/3x-ui/master/install.sh)'
+  },
+  {
+    id: 'def_3xui_beta', builtin: true, group: 'Panels & Nodes',
+    name: '3x-UI (Sanaei) — Beta (dev-latest)',
+    command: 'bash <(curl -Ls https://raw.githubusercontent.com/mhsanaei/3x-ui/master/install.sh) dev-latest'
+  },
+  {
+    id: 'def_pg_mysql', builtin: true, group: 'Panels & Nodes',
+    name: 'PasarGuard (MySQL)',
+    command: 'sudo bash -c "$(curl -fsSL https://github.com/PasarGuard/scripts/raw/main/pasarguard.sh)" @ install --database mysql'
+  },
+  {
+    id: 'def_pg_node', builtin: true, group: 'Panels & Nodes',
+    name: 'PasarGuard Node',
+    command: 'sudo bash -c "$(curl -sL https://github.com/PasarGuard/scripts/raw/main/pg-node.sh)" @ install'
+  },
+  {
+    id: 'def_marzban', builtin: true, group: 'Panels & Nodes',
+    name: 'Marzban Panel',
+    command: 'sudo bash -c "$(curl -sL https://github.com/Gozargah/Marzban-scripts/raw/master/marzban.sh)" @ install'
+  },
+  {
+    id: 'def_docker', builtin: true, group: 'Panels & Nodes',
+    name: 'Install Docker & Compose',
+    command: 'curl -fsSL https://get.docker.com | sudo sh && sudo systemctl enable --now docker'
+  },
+  {
     id: 'def_root', builtin: true, group: 'System & SSH',
     name: 'Enable Root Login',
     command: "sudo sed -i 's/^#\\?PermitRootLogin.*/PermitRootLogin yes/' /etc/ssh/sshd_config && sudo sed -i 's/^#\\?PasswordAuthentication.*/PasswordAuthentication yes/' /etc/ssh/sshd_config && (sudo systemctl restart ssh || sudo systemctl restart sshd) && sudo passwd"
@@ -27876,14 +27916,14 @@ const TM_DEFAULT_SNIPPETS = [
     command: "printf 'net.ipv6.conf.all.disable_ipv6=0\\nnet.ipv6.conf.default.disable_ipv6=0\\nnet.ipv6.conf.lo.disable_ipv6=0\\n' | sudo tee /etc/sysctl.d/99-ipv6.conf >/dev/null && sudo sysctl -p /etc/sysctl.d/99-ipv6.conf"
   },
   {
-    id: 'def_3xui_stable', builtin: true, group: 'Panels (3x-UI)',
-    name: '3x-UI (Sanaei) - Stable',
-    command: 'bash <(curl -Ls https://raw.githubusercontent.com/mhsanaei/3x-ui/master/install.sh)'
+    id: 'def_ports', builtin: true, group: 'Network & IPv6',
+    name: 'Check Open Ports (ss)',
+    command: 'ss -tulpn'
   },
   {
-    id: 'def_3xui_beta', builtin: true, group: 'Panels (3x-UI)',
-    name: '3x-UI (Sanaei) - Beta',
-    command: 'bash <(curl -Ls https://raw.githubusercontent.com/mhsanaei/3x-ui/master/install.sh) v3.7.0'
+    id: 'def_ips', builtin: true, group: 'Network & IPv6',
+    name: 'Public IPv4 / IPv6 & NICs',
+    command: 'ip -br a && echo "---" && echo "IPv4: $(curl -4 -s --max-time 4 ifconfig.me || echo N/A)" && echo "IPv6: $(curl -6 -s --max-time 4 ifconfig.me || echo N/A)"'
   },
   {
     id: 'def_bbr', builtin: true, group: 'Optimization',
@@ -27904,16 +27944,6 @@ const TM_DEFAULT_SNIPPETS = [
     id: 'def_swap', builtin: true, group: 'Optimization',
     name: 'Create 2GB Swap (Permanent)',
     command: "sudo fallocate -l 2G /swapfile && sudo chmod 600 /swapfile && sudo mkswap /swapfile && sudo swapon /swapfile && (grep -q '/swapfile' /etc/fstab || echo '/swapfile none swap sw 0 0' | sudo tee -a /etc/fstab >/dev/null) && free -h"
-  },
-  {
-    id: 'def_ports', builtin: true, group: 'Network & IPv6',
-    name: 'Check Open Ports (ss)',
-    command: 'ss -tulpn'
-  },
-  {
-    id: 'def_ips', builtin: true, group: 'Network & IPv6',
-    name: 'Public IPv4 / IPv6 & NICs',
-    command: 'ip -br a && echo "---" && echo "IPv4: $(curl -4 -s --max-time 4 ifconfig.me || echo N/A)" && echo "IPv6: $(curl -6 -s --max-time 4 ifconfig.me || echo N/A)"'
   }
 ];
 
@@ -28439,12 +28469,17 @@ function tmRenderSnippets() {
         <div class="tm-snip-cmd">${esc(s.command)}</div>
       </div>`;
     }).join('');
-    return `<div style="margin-bottom:8px;">
-      <div class="tm-grp-hdr" onclick="tmToggleSnipGrp('${esc(gName).replace(/'/g,"\\'")}')">
-        <span>${esc(gName)}</span>
-        <span>${items.length} snippets ${collapsed ? '▸' : '▾'}</span>
+    const safeG = esc(gName).replace(/'/g, "\\'");
+    return `<div style="margin-bottom:9px;">
+      <div class="tm-grp-hdr" onclick="tmToggleSnipGrp('${safeG}')">
+        <span>${collapsed ? '📁' : '📂'} ${esc(gName)}</span>
+        <span class="tm-grp-meta">
+          <span>${items.length}</span>
+          <button type="button" class="tm-mini-ic" title="Add snippet to this folder" onclick="event.stopPropagation(); tmOpenSnippetModal(0, '${safeG}')">+</button>
+          <span>${collapsed ? '▸' : '▾'}</span>
+        </span>
       </div>
-      ${rows}
+      ${rows ? `<div style="padding-inline-start:6px;">${rows}</div>` : ''}
     </div>`;
   }).join('');
 }
@@ -28465,12 +28500,12 @@ function tmRunSnippet(id) {
   }
 }
 
-function tmOpenSnippetModal(id) {
+function tmOpenSnippetModal(id, prefillGroup) {
   const s = id ? TM_SNIPPETS.find(x => +x.id === +id) : null;
   $('tm-sm-id').value = s ? String(s.id) : '0';
   $('tm-sm-title').textContent = s ? '{} Edit Snippet' : '{} New Snippet';
   $('tm-sm-name').value = s ? s.name : '';
-  $('tm-sm-grp').value = s ? (s.description || '') : '';
+  $('tm-sm-grp').value = s ? (s.description || '') : (prefillGroup || '');
   $('tm-sm-cmd').value = s ? s.command : '';
   $('tm-snip-modal').classList.add('active');
   setTimeout(() => $('tm-sm-name').focus(), 40);

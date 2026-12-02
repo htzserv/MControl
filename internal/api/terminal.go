@@ -808,23 +808,18 @@ func (h *Handler) handleCustomWSTerm(w http.ResponseWriter, r *http.Request) {
 	}
 	defer ws.Close()
 
-	_ = ws.WriteText([]byte("[36mConnecting via SSH PTY to " + ent.target.Host + "...[0m
-"))
+	_ = ws.WriteText([]byte("\x1b[36mConnecting via SSH PTY to " + ent.target.Host + "...\x1b[0m\r\n"))
 
 	client, _, err := sshclient.Dial(ent.target, 12*time.Second)
 	if err != nil {
-		_ = ws.WriteText([]byte("
-[31mSSH connection failed: " + err.Error() + "[0m
-"))
+		_ = ws.WriteText([]byte("\r\n\x1b[31mSSH connection failed: " + err.Error() + "\x1b[0m\r\n"))
 		return
 	}
 	defer client.Close()
 
 	sess, err := client.NewSession()
 	if err != nil {
-		_ = ws.WriteText([]byte("
-[31mFailed to open SSH session: " + err.Error() + "[0m
-"))
+		_ = ws.WriteText([]byte("\r\n\x1b[31mFailed to open SSH session: " + err.Error() + "\x1b[0m\r\n"))
 		return
 	}
 	defer sess.Close()
@@ -835,9 +830,7 @@ func (h *Handler) handleCustomWSTerm(w http.ResponseWriter, r *http.Request) {
 		ssh.TTY_OP_OSPEED: 14400,
 	}
 	if err := sess.RequestPty("xterm-256color", rows, cols, modes); err != nil {
-		_ = ws.WriteText([]byte("
-[31mPTY request failed: " + err.Error() + "[0m
-"))
+		_ = ws.WriteText([]byte("\r\n\x1b[31mPTY request failed: " + err.Error() + "\x1b[0m\r\n"))
 		return
 	}
 	stdin, err := sess.StdinPipe()
@@ -853,9 +846,7 @@ func (h *Handler) handleCustomWSTerm(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err := sess.Shell(); err != nil {
-		_ = ws.WriteText([]byte("
-[31mFailed to start shell: " + err.Error() + "[0m
-"))
+		_ = ws.WriteText([]byte("\r\n\x1b[31mFailed to start shell: " + err.Error() + "\x1b[0m\r\n"))
 		return
 	}
 
