@@ -8196,6 +8196,19 @@ body[data-mc-advanced2="true"] .m4-srv-foot-acts {
   padding-top: 12px;
   border-top: 1px solid var(--border);
 }
+body[data-mc-advanced2="true"] .m4-srv-foot-acts > .btn,
+body[data-mc-advanced2="true"] .m4-srv-foot-acts > .m4-bin-upd.is-foot {
+  height: 32px !important;
+  min-height: 32px !important;
+  box-sizing: border-box !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  line-height: 1 !important;
+}
+body[data-mc-advanced2="true"] .m4-srv-foot-acts > .btn {
+  padding: 0 13px !important;
+  font-size: .76rem !important;
+}
 /* Mode 4 Pill Bubble Inputs & Selectors inside SSH Credentials Box */
 .m4-bubble-inp {
   border-radius: 999px !important;
@@ -21651,7 +21664,7 @@ const TAB_PREFS_SCHEMA = {
       { key: 'srv_rev',   cls: 'tp-srv-rev',   def: false, en: 'Reverse Ping (↩️)', fa: 'نمایش پینگ ریورس (↩️)', descEn: 'Latency from remote server back to Iran Master', descFa: 'پینگ برگشت از سرور مقصد به مستر ایران' },
       { key: 'srv_cpu',   cls: 'tp-srv-cpu',   en: 'Header CPU & RAM', fa: 'نمایش CPU و RAM در هدر', descEn: 'Show inline CPU/RAM on collapsed server rows', descFa: 'نمایش مصرف منابع روی ردیف بسته سرور' },
       { key: 'srv_peer',  cls: 'tp-srv-peer',  en: 'Peer Version Badge', fa: 'نمایش بج نسخه Peer', descEn: 'Show PEER V4 / SSH mode badge', descFa: 'نمایش بج PEER V4 روی هدر سرور' },
-      { key: 'srv_ob_badge', cls: 'tp-srv-ob-badge', en: 'Outbound Badge', fa: 'نمایش بج OUTBOUND', descEn: 'Show OUTBOUND routing pill next to Peer badge', descFa: 'نمایش حباب OUTBOUND کنار بج نسخه Peer' },
+      { key: 'srv_ob_badge', cls: 'tp-srv-ob-badge', def: false, en: 'Outbound Badge', fa: 'نمایش بج OUTBOUND', descEn: 'Show OUTBOUND routing pill next to Peer badge', descFa: 'نمایش حباب OUTBOUND کنار بج نسخه Peer' },
       { key: 'srv_pbtn',  cls: 'tp-srv-pbtn',  en: 'Quick Ping Button', fa: 'نمایش دکمه پینگ سریع', descEn: 'One-click Ping button in server header', descFa: 'دکمه بابل پینگ سریع کنار بج Peer' },
       { key: 'srv_tags',  cls: 'tp-srv-tags',  en: 'Tag Filter Bar', fa: 'نوار فیلتر تگ‌ها', descEn: 'Show custom tag filter pills above servers', descFa: 'نمایش فیلتر تگ‌ها بالای لیست سرورها' },
       { key: 'srv_compact', cls: 'tp-srv-compact', def: true, invert: true, en: 'Compact Row Mode', fa: 'حالت فشرده ردیف‌ها', descEn: 'Slimmer rows to fit more servers on screen', descFa: 'ارتفاع کمتر کارت‌ها برای نمایش سرورهای بیشتر' },
@@ -29570,7 +29583,7 @@ function tmRunHist(idx) {
 function tmFillSftpServerSelect() {
   const sel = $('tm-sftp-srv');
   if (!sel) return;
-  const srvs = (typeof SERVERS !== 'undefined' && Array.isArray(SERVERS)) ? SERVERS : [];
+  const srvs = (typeof SERVERS !== 'undefined' && Array.isArray(SERVERS)) ? SERVERS.slice().sort((a, b) => String(a.name || '').localeCompare(String(b.name || ''), undefined, { numeric: true, sensitivity: 'base' })) : [];
   sel.innerHTML = `<option value="local">🖥️ Master Server (Local)</option>` + srvs.map(s => `<option value="${s.id}">${esc(s.name)} (${esc(s.host)})</option>`).join('');
   sel.value = TM_SFTP_CUR_SRV || 'local';
 }
@@ -29578,7 +29591,7 @@ function tmFillSftpServerSelect() {
 function tmRenderSftpHosts() {
   const box = $('tm-sftp-host-list');
   if (!box) return;
-  const srvs = (typeof SERVERS !== 'undefined' && Array.isArray(SERVERS)) ? SERVERS : [];
+  const srvs = (typeof SERVERS !== 'undefined' && Array.isArray(SERVERS)) ? SERVERS.slice().sort((a, b) => String(a.name || '').localeCompare(String(b.name || ''), undefined, { numeric: true, sensitivity: 'base' })) : [];
   box.innerHTML = `<div class="tm-host-item" onclick="tmOpenSftpFor('local')"><div class="tm-snip-name">📁 Master Server</div><div class="tm-snip-cmd">/root</div></div>` +
     srvs.map(s => `<div class="tm-host-item" onclick="tmOpenSftpFor(${s.id})"><div class="tm-snip-name">📁 ${esc(s.name)}</div><div class="tm-snip-cmd">${esc(s.host)}</div></div>`).join('');
 }
@@ -30153,7 +30166,7 @@ function syncM4SmartEst() {
 })();
 
 function populateM4SmartSelects() {
-  const srvs = (typeof SERVERS !== 'undefined' && Array.isArray(SERVERS)) ? SERVERS : [];
+  const srvs = (typeof SERVERS !== 'undefined' && Array.isArray(SERVERS)) ? SERVERS.slice().sort((a, b) => String(a.name || '').localeCompare(String(b.name || ''), undefined, { numeric: true, sensitivity: 'base' })) : [];
   const irs = srvs.filter(s => s.role === 'iran');
   const frs = srvs.filter(s => s.role !== 'iran');
   const opt = s => `<option value="${s.id}">${esc(s.name)} (${esc(s.host)})</option>`;
@@ -30745,7 +30758,7 @@ function m4ResetProtoTest() {
 
 async function openM4NewTunModal() {
   applyM4TunModalLang();
-  const srvs = (typeof SERVERS !== 'undefined' && Array.isArray(SERVERS)) ? SERVERS : [];
+  const srvs = (typeof SERVERS !== 'undefined' && Array.isArray(SERVERS)) ? SERVERS.slice().sort((a, b) => String(a.name || '').localeCompare(String(b.name || ''), undefined, { numeric: true, sensitivity: 'base' })) : [];
   const irs = srvs.filter(s => s.role === 'iran');
   const frs = srvs.filter(s => s.role !== 'iran');
   const opt = s => `<option value="${s.id}">${esc(s.name)} (${esc(s.host)})</option>`;
@@ -30928,7 +30941,7 @@ function tmOpenS2SModal(fullPath) {
   $('tm-s2s-dst-path').value = fullPath;
 
   const sel = $('tm-s2s-dst-srv');
-  const srvs = (typeof SERVERS !== 'undefined' && Array.isArray(SERVERS)) ? SERVERS : [];
+  const srvs = (typeof SERVERS !== 'undefined' && Array.isArray(SERVERS)) ? SERVERS.slice().sort((a, b) => String(a.name || '').localeCompare(String(b.name || ''), undefined, { numeric: true, sensitivity: 'base' })) : [];
   let opts = [];
   if (srcSrv !== 'local') opts.push('<option value="local">🖥️ Master Server (Local)</option>');
   srvs.forEach(s => {
