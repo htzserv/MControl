@@ -8150,6 +8150,31 @@ body[data-mc-advanced2="true"] .sc-divider {
   box-shadow: 0 4px 12px -4px color-mix(in srgb, var(--accent) 70%, transparent);
 }
 .m4-route-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+/* Mode 4 Server Card Bottom Actions: Edit & Advanced Delete */
+body[data-mc-advanced2="true"] .m4-srv-foot-acts {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+}
+/* Mode 4 Pill Bubble Inputs & Selectors inside SSH Credentials Box */
+.m4-bubble-inp {
+  border-radius: 999px !important;
+  padding: 9px 15px !important;
+  min-height: 38px !important;
+}
+.m4-bubble-sel {
+  display: inline-flex !important;
+  width: auto !important;
+  max-width: 100%;
+  border-radius: 999px !important;
+  padding: 8px 16px !important;
+  min-height: 38px !important;
+  font-weight: 700;
+}
 .m4-chk-grid { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 8px; }
 .m4-chk {
   display: inline-flex; align-items: center; gap: 6px; padding: 6px 11px;
@@ -13763,6 +13788,10 @@ function renderServerCard(s) {
       </div>
 
       
+      <div class="m4-srv-foot-acts">
+        <button type="button" class="btn btn-sky btn-sm" onclick="event.stopPropagation(); openM4EditSrvModal(${id})">✏️ ${lang === 'fa' ? 'ویرایش' : 'Edit'}</button>
+        <button type="button" class="btn btn-danger btn-sm" onclick="event.stopPropagation(); delServer(${id})">🗑️ ${lang === 'fa' ? 'حذف' : 'Delete'}</button>
+      </div>
       ${err}
     </div>
   </div>`;
@@ -26387,16 +26416,16 @@ window.addEventListener('message', (ev) => {
         <div id="m4-cred-manual" class="row2">
           <div class="field" style="margin-bottom:0;">
             <label id="m4-lbl-user">Username</label>
-            <input id="m4-as-user" type="text" class="mono" value="root" placeholder="root">
+            <input id="m4-as-user" type="text" class="mono m4-bubble-inp" value="root" placeholder="root">
           </div>
           <div class="field" style="margin-bottom:0;">
             <label id="m4-lbl-pass">Password</label>
-            <input id="m4-as-pass" type="password" placeholder="••••••••">
+            <input id="m4-as-pass" type="password" class="m4-bubble-inp" placeholder="••••••••">
           </div>
         </div>
 
         <div id="m4-cred-saved" style="display:none;">
-          <select id="m4-as-prof-sel"></select>
+          <select id="m4-as-prof-sel" class="m4-bubble-sel"></select>
           <div id="m4-prof-empty" class="hint" style="display:none; margin-top:6px; color:var(--yellow);"></div>
         </div>
       </div>
@@ -26791,6 +26820,211 @@ async function runM4BackgroundSetup(sid, role, setupMode, customEngs, customKern
     if (typeof loadServers === 'function') await loadServers();
   } catch (e) {
     setBg(100, true);
+  }
+}
+</script>
+
+
+<!-- MODE 4: EDIT SERVER MODAL (IP, NAME, SSH CREDS, ROUTE & OS PASSWORD) -->
+<div class="modal-bg" id="m4-edit-srv-modal" style="z-index:1192;">
+  <div class="card modal-box" style="max-width:540px;">
+    <div class="toolbar" style="margin-bottom:12px;">
+      <div>
+        <h3 style="color:var(--accent); margin:0;" id="m4-es-title">Edit Server</h3>
+        <div class="mono hint" id="m4-es-sub" style="margin:2px 0 0; font-size:.73rem;"></div>
+      </div>
+      <button type="button" class="btn btn-danger btn-sm" onclick="closeM4EditSrvModal()">✕</button>
+    </div>
+
+    <input type="hidden" id="m4-es-id" value="0">
+    <input type="hidden" id="m4-es-cred-mode" value="manual">
+    <input type="hidden" id="m4-es-outbound" value="0">
+
+    <div class="row2">
+      <div class="field">
+        <label id="m4-es-lbl-name">Server Name</label>
+        <input id="m4-es-name" type="text">
+      </div>
+      <div class="field">
+        <label id="m4-es-lbl-ip">Server IP</label>
+        <input id="m4-es-host" type="text" class="mono" placeholder="1.2.3.4">
+      </div>
+    </div>
+
+    <div class="m4-cred-box">
+      <div class="m4-cred-head">
+        <span style="font-size:.78rem; font-weight:800; color:var(--muted);" id="m4-es-lbl-creds">🔑 SSH Credentials</span>
+        <div class="m4-seg">
+          <button type="button" class="m4-seg-btn active" id="m4-ecm-manual" onclick="setM4EditCredMode('manual')">Manual</button>
+          <button type="button" class="m4-seg-btn" id="m4-ecm-saved" onclick="setM4EditCredMode('saved')">Saved Profile</button>
+        </div>
+      </div>
+
+      <div id="m4-ecred-manual" class="row2">
+        <div class="field" style="margin-bottom:0;">
+          <label id="m4-es-lbl-user">Username</label>
+          <input id="m4-es-user" type="text" class="mono m4-bubble-inp" value="root">
+        </div>
+        <div class="field" style="margin-bottom:0;">
+          <label id="m4-es-lbl-pass">New Password (optional)</label>
+          <input id="m4-es-pass" type="password" class="m4-bubble-inp" placeholder="Leave empty to keep">
+        </div>
+      </div>
+
+      <div id="m4-ecred-saved" style="display:none;">
+        <select id="m4-es-prof-sel" class="m4-bubble-sel"></select>
+        <div id="m4-eprof-empty" class="hint" style="display:none; margin-top:6px; color:var(--yellow);"></div>
+      </div>
+    </div>
+
+    <div class="field">
+      <label id="m4-es-lbl-route">Connection Route</label>
+      <div class="m4-route-row">
+        <button type="button" class="m4-choice active" id="m4-ert-direct" onclick="setM4EditRoute(0)">
+          <strong style="font-size:.82rem;" id="m4-ert-dir-t">🌐 Direct</strong>
+        </button>
+        <button type="button" class="m4-choice" id="m4-ert-outbound" onclick="setM4EditRoute(1)">
+          <strong style="font-size:.82rem;" id="m4-ert-ob-t">🚀 Outbound</strong>
+        </button>
+      </div>
+    </div>
+
+    <div class="flexw" style="justify-content:space-between; gap:8px; margin-top:14px;">
+      <button type="button" class="btn btn-warn btn-sm" id="m4-es-ospass-btn" onclick="openM4OsPassFromEdit()">🔐 Change OS Password</button>
+      <div class="flexw" style="gap:8px;">
+        <button type="button" class="btn btn-ghost" id="m4-es-cancel" onclick="closeM4EditSrvModal()">Cancel</button>
+        <button type="button" class="btn btn-sky" id="m4-es-save" onclick="submitM4EditServer()">💾 Save Changes</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+/* ═════════ MODE 4 — EDIT SERVER MODAL HANDLERS ═════════ */
+let _m4EditSrvObj = null;
+
+function applyM4EditSrvLang() {
+  const fa = m4IsFa();
+  const setT = (id, en, faStr) => { if ($(id)) $(id).textContent = fa ? faStr : en; };
+  setT('m4-es-title', 'Edit Server', 'ویرایش سرور');
+  setT('m4-es-lbl-name', 'Server Name', 'نام سرور');
+  setT('m4-es-lbl-ip', 'Server IP', 'آی‌پی سرور');
+  setT('m4-es-lbl-creds', '🔑 SSH Credentials', '🔑 اطلاعات ورود SSH');
+  setT('m4-ecm-manual', 'Manual', 'دستی');
+  setT('m4-ecm-saved', 'Saved Profile', 'پروفایل ذخیره‌شده');
+  setT('m4-es-lbl-user', 'Username', 'نام کاربری');
+  setT('m4-es-lbl-pass', 'New Password (optional)', 'رمز عبور جدید (اختیاری)');
+  setT('m4-es-lbl-route', 'Connection Route', 'مسیر اتصال');
+  setT('m4-ert-dir-t', '🌐 Direct', '🌐 دایرکت (Direct)');
+  setT('m4-ert-ob-t', '🚀 Outbound', '🚀 اوتباند (Outbound)');
+  setT('m4-es-ospass-btn', '🔐 Change OS Password', '🔐 تغییر رمز سیستم‌عامل');
+  setT('m4-es-cancel', 'Cancel', 'انصراف');
+  setT('m4-es-save', '💾 Save Changes', '💾 ذخیره تغییرات');
+  if ($('m4-es-pass')) $('m4-es-pass').placeholder = fa ? 'خالی بگذارید تا تغییر نکند' : 'Leave empty to keep';
+}
+
+function populateM4EditProfiles() {
+  const sel = $('m4-es-prof-sel'), empty = $('m4-eprof-empty');
+  if (!sel) return;
+  const list = (typeof SSH_PROFILES !== 'undefined' && Array.isArray(SSH_PROFILES)) ? SSH_PROFILES : [];
+  if (!list.length) {
+    sel.innerHTML = '<option value="0">—</option>';
+    if (empty) {
+      empty.textContent = m4IsFa() ? 'هیچ پروفایل SSH ذخیره‌شده‌ای وجود ندارد.' : 'No saved SSH profiles yet.';
+      empty.style.display = 'block';
+    }
+  } else {
+    sel.innerHTML = list.map(pr => `<option value="${pr.id}">🔑 ${esc(pr.name)} — ${esc(pr.username || 'root')}</option>`).join('');
+    if (empty) empty.style.display = 'none';
+  }
+}
+
+function setM4EditCredMode(mode) {
+  const isSaved = (mode === 'saved');
+  $('m4-es-cred-mode').value = isSaved ? 'saved' : 'manual';
+  $('m4-ecm-manual').classList.toggle('active', !isSaved);
+  $('m4-ecm-saved').classList.toggle('active', isSaved);
+  $('m4-ecred-manual').style.display = isSaved ? 'none' : '';
+  $('m4-ecred-saved').style.display = isSaved ? 'block' : 'none';
+  if (isSaved) populateM4EditProfiles();
+}
+
+function setM4EditRoute(useOb) {
+  const ob = !!useOb;
+  $('m4-es-outbound').value = ob ? '1' : '0';
+  $('m4-ert-direct').classList.toggle('active', !ob);
+  $('m4-ert-outbound').classList.toggle('active', ob);
+}
+
+async function openM4EditSrvModal(id) {
+  applyM4EditSrvLang();
+  const s = (SERVERS || []).find(x => +x.id === +id);
+  if (!s) return;
+  _m4EditSrvObj = s;
+  $('m4-es-id').value = String(s.id);
+  $('m4-es-sub').textContent = `${s.name || ('Server #' + id)} • ${s.host || ''}`;
+  $('m4-es-name').value = s.name || '';
+  $('m4-es-host').value = s.host || '';
+  $('m4-es-user').value = s.username || 'root';
+  $('m4-es-pass').value = '';
+  setM4EditCredMode('manual');
+  setM4EditRoute((s.use_outbound || s.effective_outbound) ? 1 : 0);
+  $('m4-edit-srv-modal').classList.add('active');
+  if (typeof loadProfiles === 'function') {
+    try { await loadProfiles(); populateM4EditProfiles(); } catch (e) {}
+  }
+  setTimeout(() => $('m4-es-host') && $('m4-es-host').focus(), 40);
+}
+
+function closeM4EditSrvModal() {
+  $('m4-edit-srv-modal').classList.remove('active');
+}
+
+function openM4OsPassFromEdit() {
+  const id = parseInt($('m4-es-id').value || '0', 10);
+  closeM4EditSrvModal();
+  if (id && typeof openQuickPassModal === 'function') openQuickPassModal(id);
+}
+
+async function submitM4EditServer() {
+  const fa = m4IsFa();
+  const id = parseInt($('m4-es-id').value || '0', 10);
+  const s = _m4EditSrvObj || (SERVERS || []).find(x => +x.id === +id) || {};
+  const name = ($('m4-es-name').value || '').trim() || s.name || ('Server #' + id);
+  const host = ($('m4-es-host').value || '').trim();
+  const isSaved = ($('m4-es-cred-mode').value === 'saved');
+  const profId = isSaved ? (parseInt($('m4-es-prof-sel').value || '0', 10) || 0) : 0;
+  const user = ($('m4-es-user').value || '').trim() || s.username || 'root';
+  const pass = $('m4-es-pass').value;
+  const useOb = ($('m4-es-outbound').value === '1');
+
+  if (!id || !host) { toast(fa ? 'آی‌پی سرور را وارد کنید' : 'Enter server IP', true); return; }
+  if (isSaved && !profId) { toast(fa ? 'یک پروفایل ذخیره‌شده انتخاب کنید' : 'Select a saved SSH profile', true); return; }
+
+  const btn = $('m4-es-save');
+  if (btn) btn.disabled = true;
+  try {
+    const payload = {
+      name,
+      role: 'auto',
+      host,
+      port: s.port || 22,
+      username: user,
+      auth_type: s.auth_type || 'password',
+      secret: isSaved ? '' : pass,
+      ssh_profile_id: profId,
+      use_outbound: useOb
+    };
+    const r = await api('api/servers/' + id, 'PUT', payload);
+    if (r && r.ok) {
+      toast(fa ? '✔ تغییرات سرور ذخیره شد' : '✔ Server updated');
+      closeM4EditSrvModal();
+      if (typeof loadServers === 'function') await loadServers();
+    } else {
+      toast((r && r.error) || (fa ? 'خطا در ذخیره تغییرات' : 'Failed to update server'), true);
+    }
+  } finally {
+    if (btn) btn.disabled = false;
   }
 }
 </script>
