@@ -8301,13 +8301,27 @@ body[data-mc-advanced2="true"] .srv-stage > .srv-list {
   max-width: 100% !important;
 }
 body[data-mc-advanced2="true"] .srv-row-head {
-  gap: 12px !important;
-  padding: 11px 16px !important;
+  gap: 10px !important;
+  padding: 10px 15px !important;
 }
 body[data-mc-advanced2="true"] .srv-head-name {
   flex: 0 1 auto !important;
-  min-width: 130px !important;
-  max-width: 260px;
+  min-width: 240px !important;
+  max-width: 470px !important;
+  overflow: hidden;
+}
+body[data-mc-advanced2="true"] .srv-head-name > div:first-child {
+  gap: 6px !important;
+  flex-wrap: nowrap !important;
+}
+body[data-mc-advanced2="true"] .srv-head-name strong {
+  min-width: 68px;
+  flex: 0 1 auto;
+}
+body[data-mc-advanced2="true"] .srv-head-name .srv-cc-badge,
+body[data-mc-advanced2="true"] .srv-head-name .m4-peer-pill,
+body[data-mc-advanced2="true"] .srv-head-name .srv-flag-ico {
+  flex-shrink: 0;
 }
 body[data-mc-advanced2="true"] .srv-head-pings {
   flex: 1 1 auto !important;
@@ -9397,10 +9411,10 @@ body.light-mode #btn-m4-upd-bins.has-upd {
 .srv-st-pill {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
-  padding: 2px 8px;
+  gap: 4px;
+  padding: 2px 7px;
   border-radius: 999px;
-  font-size: .64rem;
+  font-size: .61rem;
   font-weight: 900;
   letter-spacing: .03em;
   line-height: 1.3;
