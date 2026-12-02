@@ -1,0 +1,3644 @@
+package api
+
+import (
+
+	"archive/zip"
+	"bytes"
+	"context"
+	"crypto/ecdsa"
+	"crypto/elliptic"
+	"crypto/hmac"
+	"crypto/rand"
+	"crypto/tls"
+	"crypto/x509"
+	"crypto/x509/pkix"
+	"encoding/pem"
+	"math/big"
+	"crypto/sha1"
+	"crypto/sha256"
+	"crypto/subtle"
+	"encoding/base32"
+	"encoding/base64"
+	"encoding/binary"
+	"encoding/hex"
+	"encoding/json"
+	"fmt"
+	"io"
+	"log"
+	"net"
+	"net/http"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"regexp"
+	"strconv"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/htzserv/MControl/internal/db"
+	"github.com/htzserv/MControl/internal/geo"
+	"github.com/htzserv/MControl/internal/license"
+	"github.com/htzserv/MControl/internal/sshclient"
+	"github.com/htzserv/MControl/internal/sysinfo"
+	"github.com/htzserv/MControl/internal/updater"
+)
+
+const tokenTTL = 12 * time.Hour
+
+var (
+	validWebPathRe = regexp.MustCompile(`^[A-Za-z0-9_-]{3,48}$`)
+	validURLRe     = regexp.MustCompile(`^https?://[A-Za-z0-9._~:/@%+-]{1,300}$`)
+	validServiceRe = regexp.MustCompile(`^[A-Za-z0-9_.@-]{1,64}$`)
+	validHostRe    = regexp.MustCompile(`^[A-Za-z0-9.:_-]{1,253}$`)
+	validUserRe    = regexp.MustCompile(`^[A-Za-z0-9._-]{1,32}$`)
+)
+
+type saasUserCtxKey struct{}
+
+// WithSaasUser marks an HTTP request as pre-authenticated by the in-process SaaS router.
+func WithSaasUser(r *http.Request, username string) *http.Request {
+	return r.WithContext(context.WithValue(r.Context(), saasUserCtxKey{}, username))
+}
+
+type Handler struct {
+	store         *db.Store
+	currentPort   string
+	limiter       *limiter
+	distMu        sync.Mutex
+	distTokens    map[string]time.Time
+	stopCh        chan struct{}
+	stopOnce      sync.Once
+	tgRT          *tgRuntime
+	benchMu       sync.Mutex
+	benchJob      BenchJob
+	benchStop     bool
+	monMu         sync.Mutex
+	monInFlight   map[int64]bool
+	monSSLAlerted map[int64]time.Time
+	monLatAlerted map[int64]time.Time
+	lic           *license.Client
+	licTunMu      sync.Mutex
+}
+
+func New(store *db.Store, currentPort string) *Handler {
+	h := &Handler{
+		store:         store,
+		currentPort:   currentPort,
+		limiter:       newLimiter(),
+		stopCh:        make(chan struct{}),
+		tgRT:          newTgRuntime(),
+		benchJob:      BenchJob{Logs: []string{}, Results: []BenchResult{}},
+		monInFlight:   map[int64]bool{},
+		monSSLAlerted: map[int64]time.Time{},
+		monLatAlerted: map[int64]time.Time{},
+		lic:           license.NewClient(store),
+	}
+	h.loadAgentCertPins()
+	return h
+}
+
+func (h *Handler) Stop() {
+	if h.stopCh == nil {
+		return
+	}
+	h.stopOnce.Do(func() { close(h.stopCh) })
+}
+
+func (h *Handler) isStopped() bool {
+	if h.stopCh == nil {
+		return false
+	}
+	select {
+	case <-h.stopCh:
+		return true
+	default:
+		return false
+	}
+}
+
+func (h *Handler) Store() *db.Store { return h.store }
+
+func (h *Handler) VerifyToken(token string) (string, bool) { return h.verifyToken(token) }
+
+func (h *Handler) MakeToken(username string) string { return h.makeToken(username) }
+
+func randomPath() string {
+	b := make([]byte, 5)
+	_, _ = rand.Read(b)
+	return "mc_" + hex.EncodeToString(b)
+}
+
+// ---------------------------------------------------------------------------
+// Login throttling
+// ---------------------------------------------------------------------------
+
+type attempt struct {
+	fails int
+	until time.Time
+	seen  time.Time
+}
+
+type limiter struct {
+	mu sync.Mutex
+	m  map[string]*attempt
+}
+
+func newLimiter() *limiter {
+	return &limiter{m: map[string]*attempt{}}
+}
+
+func (l *limiter) wait(ip string) time.Duration {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	a := l.m[ip]
+	if a == nil {
+		return 0
+	}
+	if d := time.Until(a.until); d > 0 {
+		return d
+	}
+	return 0
+}
+
+func (l *limiter) fail(ip string) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	if len(l.m) > 5000 {
+		for k, v := range l.m {
+			if time.Since(v.seen) > time.Hour {
+				delete(l.m, k)
+			}
+		}
+	}
+	a := l.m[ip]
+	if a == nil {
+		a = &attempt{}
+		l.m[ip] = a
+	}
+	a.fails++
+	if a.fails > 30 {
+		a.fails = 30
+	}
+	a.seen = time.Now()
+	if a.fails >= 5 {
+		d := (30 * time.Second) << uint(a.fails-5)
+		if d <= 0 || d > 15*time.Minute {
+			d = 15 * time.Minute
+		}
+		a.until = time.Now().Add(d)
+	}
+}
+
+func (l *limiter) ok(ip string) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	delete(l.m, ip)
+}
+
+func clientIP(r *http.Request) string {
+	host, _, err := net.SplitHostPort(r.RemoteAddr)
+	if err != nil {
+		return r.RemoteAddr
+	}
+	return host
+}
+
+// ---------------------------------------------------------------------------
+// Session tokens: HMAC-signed, expiring, bound to the current password
+// ---------------------------------------------------------------------------
+
+type claims struct {
+	U string `json:"u"`
+	E int64  `json:"e"`
+	T string `json:"t"`
+}
+
+func (h *Handler) sign(payload string) string {
+	mac := hmac.New(sha256.New, h.store.SignKey())
+	mac.Write([]byte(payload))
+	return hex.EncodeToString(mac.Sum(nil))
+}
+
+func (h *Handler) makeToken(username string) string {
+	tag, _ := h.store.PasswordTag(username)
+	raw, _ := json.Marshal(claims{U: username, E: time.Now().Add(tokenTTL).Unix(), T: tag})
+	payload := base64.RawURLEncoding.EncodeToString(raw)
+	return payload + "." + h.sign(payload)
+}
+
+func (h *Handler) verifyToken(token string) (string, bool) {
+	parts := strings.SplitN(token, ".", 2)
+	if len(parts) != 2 {
+		return "", false
+	}
+	if !hmac.Equal([]byte(parts[1]), []byte(h.sign(parts[0]))) {
+		return "", false
+	}
+	raw, err := base64.RawURLEncoding.DecodeString(parts[0])
+	if err != nil {
+		return "", false
+	}
+	var c claims
+	if json.Unmarshal(raw, &c) != nil {
+		return "", false
+	}
+	if c.E < time.Now().Unix() {
+		return "", false
+	}
+	tag, ok := h.store.PasswordTag(c.U)
+	if !ok || subtle.ConstantTimeCompare([]byte(tag), []byte(c.T)) != 1 {
+		return "", false
+	}
+	return c.U, true
+}
+
+func isSensitiveAdminGet(path string) bool {
+	switch path {
+	case "/api/backup/db",
+		"/api/local/files/download",
+		"/api/local/logs",
+		"/api/settings/tls",
+		"/api/users/viewer",
+		"/api/profiles/ssh",
+		"/api/outbound/logs",
+		"/api/audit",
+		"/api/telegram/status":
+		return true
+	}
+	if strings.HasSuffix(path, "/files/download") || strings.HasSuffix(path, "/term-auth") {
+		return true
+	}
+	return false
+}
+
+func (h *Handler) auth(next http.HandlerFunc) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		var user string
+		var ok bool
+		if su, has := r.Context().Value(saasUserCtxKey{}).(string); has && su != "" {
+			user, ok = su, true
+		} else {
+			authHdr := r.Header.Get("Authorization")
+			token := strings.TrimPrefix(authHdr, "Bearer ")
+			user, ok = h.verifyToken(token)
+		}
+		if !ok {
+			writeJSON(w, http.StatusUnauthorized, map[string]any{"ok": false, "error": "unauthorized"})
+			return
+		}
+		r.Header.Set("X-MC-User", user)
+		if h.lic != nil && !strings.HasPrefix(r.URL.Path, "/api/license/") && r.URL.Path != "/api/logout" {
+			if locked, lmsg := h.lic.IsLocked(); locked {
+				writeJSON(w, http.StatusLocked, map[string]any{"ok": false, "locked": true, "error": lmsg})
+				return
+			}
+		}
+		isRestrictedRole := strings.HasPrefix(user, "viewer:") || strings.HasPrefix(user, "operator:")
+		if isRestrictedRole && r.Method == http.MethodGet && isSensitiveAdminGet(r.URL.Path) {
+			fail(w, http.StatusForbidden, "admin privileges required to access sensitive data")
+			return
+		}
+		if strings.HasPrefix(user, "viewer:") && r.Method != http.MethodGet && r.URL.Path != "/api/logout" {
+			fail(w, http.StatusForbidden, "read-only viewer account cannot modify resources")
+			return
+		}
+		if strings.HasPrefix(user, "operator:") && r.Method != http.MethodGet && r.URL.Path != "/api/logout" {
+			p := r.URL.Path
+			opAllowed := strings.HasSuffix(p, "/probe") || strings.HasSuffix(p, "/ping") ||
+				strings.HasSuffix(p, "/action") || strings.HasSuffix(p, "/rotate-port") ||
+				strings.HasSuffix(p, "/speedtest") || strings.HasSuffix(p, "/check") ||
+				strings.HasSuffix(p, "/edge-scan")
+			if !opAllowed {
+				fail(w, http.StatusForbidden, "operator account can only probe, ping, restart or rotate tunnels")
+				return
+			}
+		}
+		if r.Method != http.MethodGet && r.URL.Path != "/api/login" && r.URL.Path != "/api/logout" {
+			h.logAudit(user, r.Method, r.URL.Path, "")
+		}
+		next(w, r)
+	}
+}
+
+// ---------------------------------------------------------------------------
+// Helpers
+// ---------------------------------------------------------------------------
+
+func writeJSON(w http.ResponseWriter, code int, v any) {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(code)
+	_ = json.NewEncoder(w).Encode(v)
+}
+
+func fail(w http.ResponseWriter, code int, msg string) {
+	writeJSON(w, code, map[string]any{"ok": false, "error": msg})
+}
+
+func readJSON(w http.ResponseWriter, r *http.Request, v any) bool {
+	r.Body = http.MaxBytesReader(w, r.Body, 1<<20)
+	if err := json.NewDecoder(r.Body).Decode(v); err != nil {
+		fail(w, http.StatusBadRequest, "invalid json")
+		return false
+	}
+	return true
+}
+
+func pathID(w http.ResponseWriter, r *http.Request) (int64, bool) {
+	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
+	if err != nil {
+		fail(w, http.StatusBadRequest, "invalid id")
+		return 0, false
+	}
+	return id, true
+}
+
+func (h *Handler) serverWantsOutbound(srv *db.Server, cfg *outboundConfig) bool {
+	if srv == nil {
+		return false
+	}
+	if srv.UseOutbound {
+		return true
+	}
+	isForeign := srv.Role == "foreign" || (srv.Role != "iran" && !strings.EqualFold(srv.CountryCode, "IR"))
+	if isForeign && cfg != nil && cfg.UseForeign {
+		return true
+	}
+	return false
+}
+
+func (h *Handler) enrichServersOutbound(list []db.Server) {
+	cfg := h.loadOutboundCfg()
+	obActive := isOutboundActive()
+	for i := range list {
+		wants := h.serverWantsOutbound(&list[i], &cfg)
+		list[i].OutboundConfigured = wants
+		list[i].EffectiveOutbound = wants && obActive
+	}
+}
+
+func (h *Handler) serverSocksProxy(srv *db.Server) string {
+	if srv == nil {
+		return ""
+	}
+	cfg := h.loadOutboundCfg()
+	if h.serverWantsOutbound(srv, &cfg) && isOutboundActive() {
+		return fmt.Sprintf("127.0.0.1:%d", outboundSocksPort)
+	}
+	return ""
+}
+
+func (h *Handler) targetOfSrv(srv *db.Server) sshclient.Target {
+	t := targetOf(srv)
+	t.SocksProxy = h.serverSocksProxy(srv)
+	return t
+}
+
+func targetOf(srv *db.Server) sshclient.Target {
+	return sshclient.Target{
+		Host:     srv.Host,
+		Port:     srv.Port,
+		User:     srv.Username,
+		Secret:   srv.Password,
+		AuthType: srv.AuthType,
+		KnownKey: srv.HostKey,
+	}
+}
+
+// applyProbe stores the probe outcome and pins the host key on first successful contact.
+// measureReversePing measures RTT from the remote server BACK to the Master server IP.
+func (h *Handler) measureReversePing(srv *db.Server) string {
+	if srv == nil {
+		return ""
+	}
+	masterIP := strings.TrimSpace(h.masterPublicIP())
+	if masterIP == "" || masterIP == "N/A" || strings.EqualFold(masterIP, strings.TrimSpace(srv.Host)) {
+		return ""
+	}
+	panelPort := strings.TrimSpace(h.store.GetSettings().PanelPort)
+	if panelPort == "" {
+		panelPort = h.currentPort
+	}
+	if panelPort == "" {
+		panelPort = "2053"
+	}
+	cmd := fmt.Sprintf(`P=$(ping -c 1 -W 2 %s 2>/dev/null | sed -n 's/.*time=\([0-9.]*\).*/\1/p' | head -n1)
+if [ -n "$P" ]; then echo "${P} ms"; exit 0; fi
+if command -v python3 >/dev/null 2>&1; then
+  python3 -c 'import socket,time; t=time.monotonic(); s=socket.create_connection((%q,%s),2.5); s.close(); print(f"{(time.monotonic()-t)*1000:.1f} ms")' 2>/dev/null || echo "N/A"
+else
+  echo "N/A"
+fi`, sshclient.ShQuote(masterIP), masterIP, panelPort)
+	res := h.runOnServer(srv, cmd, 6*time.Second)
+	if res.Err != nil {
+		return "N/A"
+	}
+	lines := strings.Split(strings.TrimSpace(res.Output), "\n")
+	if len(lines) == 0 {
+		return "N/A"
+	}
+	last := strings.TrimSpace(lines[len(lines)-1])
+	if last == "" {
+		return "N/A"
+	}
+	return last
+}
+
+func (h *Handler) handleResolveIPv6(w http.ResponseWriter, r *http.Request) {
+	host := strings.TrimSpace(r.URL.Query().Get("host"))
+	if host == "" {
+		writeJSON(w, http.StatusOK, map[string]any{"ok": true, "ipv6": ""})
+		return
+	}
+	// 1) If user typed an IPv6 literal directly
+	if ip := net.ParseIP(host); ip != nil && ip.To4() == nil {
+		writeJSON(w, http.StatusOK, map[string]any{"ok": true, "ipv6": ip.String()})
+		return
+	}
+	// 2) Check if we already have this host in our servers DB with a known IPv6
+	if list, err := h.store.ListServers(); err == nil {
+		for _, s := range list {
+			if (strings.EqualFold(s.Host, host) || strings.EqualFold(s.IPv4, host)) && s.IPv6 != "" && s.IPv6 != "N/A" {
+				writeJSON(w, http.StatusOK, map[string]any{"ok": true, "ipv6": s.IPv6})
+				return
+			}
+		}
+	}
+	// 3) DNS lookup: if domain -> AAAA; if IPv4 -> reverse PTR -> AAAA
+	ctx, cancel := context.WithTimeout(r.Context(), 2500*time.Millisecond)
+	defer cancel()
+	found := ""
+	if net.ParseIP(host) == nil {
+		if ips, err := net.DefaultResolver.LookupIP(ctx, "ip6", host); err == nil && len(ips) > 0 {
+			found = ips[0].String()
+		}
+	} else {
+		if ptrs, err := net.DefaultResolver.LookupAddr(ctx, host); err == nil {
+			for _, ptr := range ptrs {
+				ptr = strings.TrimSuffix(ptr, ".")
+				if ips, e2 := net.DefaultResolver.LookupIP(ctx, "ip6", ptr); e2 == nil && len(ips) > 0 {
+					found = ips[0].String()
+					break
+				}
+			}
+		}
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "ipv6": found})
+}
+
+
+func (h *Handler) handleGetNavTabs(w http.ResponseWriter, r *http.Request) {
+	raw := h.store.GetSetting("ui_nav_tabs_json")
+	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "tabs_json": raw})
+}
+
+func (h *Handler) handleSaveNavTabs(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		TabsJSON string `json:"tabs_json"`
+	}
+	if !readJSON(w, r, &req) {
+		return
+	}
+	if err := h.store.SetSetting("ui_nav_tabs_json", req.TabsJSON); err != nil {
+		fail(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"ok": true})
+}
+
+func (h *Handler) handleGetUIMode(w http.ResponseWriter, r *http.Request) {
+	mode := strings.ToLower(strings.TrimSpace(h.store.GetSetting("ui_mode")))
+	if mode != "simple" && mode != "advanced_v2" && mode != "advanced" {
+		mode = "advanced"
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "mode": mode})
+}
+
+func (h *Handler) handleSaveUIMode(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		Mode string `json:"mode"`
+	}
+	if !readJSON(w, r, &req) {
+		return
+	}
+	mode := strings.ToLower(strings.TrimSpace(req.Mode))
+	if mode != "simple" && mode != "advanced_v2" && mode != "advanced" {
+		fail(w, http.StatusBadRequest, "mode must be 'simple', 'advanced_v2', or 'advanced'")
+		return
+	}
+	if err := h.store.SetSetting("ui_mode", mode); err != nil {
+		fail(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "mode": mode})
+}
+
+func (h *Handler) handleGetTabPrefs(w http.ResponseWriter, r *http.Request) {
+	raw := h.store.GetSetting("ui_tab_prefs_json")
+	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "prefs_json": raw})
+}
+
+func (h *Handler) handleSaveTabPrefs(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		PrefsJSON string `json:"prefs_json"`
+	}
+	if !readJSON(w, r, &req) {
+		return
+	}
+	if err := h.store.SetSetting("ui_tab_prefs_json", req.PrefsJSON); err != nil {
+		fail(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"ok": true})
+}
+
+func (h *Handler) handleGetServerGroups(w http.ResponseWriter, r *http.Request) {
+	raw := h.store.GetSetting("ui_server_groups_json")
+	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "groups_json": raw})
+}
+
+func (h *Handler) handleSaveServerGroups(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		GroupsJSON string `json:"groups_json"`
+	}
+	if !readJSON(w, r, &req) {
+		return
+	}
+	if len(req.GroupsJSON) > 65536 {
+		fail(w, http.StatusBadRequest, "server groups payload too large")
+		return
+	}
+	if err := h.store.SetSetting("ui_server_groups_json", req.GroupsJSON); err != nil {
+		fail(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"ok": true})
+}
+
+func (h *Handler) handleGetUITheme(w http.ResponseWriter, r *http.Request) {
+	raw := h.store.GetSetting("ui_theme_json")
+	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "theme_json": raw})
+}
+
+func (h *Handler) handleSaveUITheme(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		ThemeJSON string `json:"theme_json"`
+	}
+	if !readJSON(w, r, &req) {
+		return
+	}
+	if len(req.ThemeJSON) > 65536 {
+		fail(w, http.StatusBadRequest, "theme payload too large")
+		return
+	}
+	if err := h.store.SetSetting("ui_theme_json", req.ThemeJSON); err != nil {
+		fail(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"ok": true})
+}
+
+func (h *Handler) handleIranReachabilityCheck(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(w, r)
+	if !ok {
+		return
+	}
+	targetSrv, err := h.store.GetServerWithSecret(id)
+	if err != nil {
+		fail(w, http.StatusNotFound, "server not found")
+		return
+	}
+	all, err := h.store.ListServers()
+	if err != nil {
+		fail(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	var iranNodes []db.Server
+	for _, s := range all {
+		if s.ID == targetSrv.ID {
+			continue
+		}
+		if s.Role == "iran" || strings.EqualFold(s.CountryCode, "IR") {
+			iranNodes = append(iranNodes, s)
+		}
+	}
+	type checkRow struct {
+		IranID     int64  `json:"iran_id"`
+		IranName   string `json:"iran_name"`
+		IranHost   string `json:"iran_host"`
+		Datacenter string `json:"datacenter"`
+		Reachable  bool   `json:"reachable"`
+		PingMs     string `json:"ping_ms"`
+		TCPStatus  string `json:"tcp_status"`
+	}
+	results := make([]checkRow, len(iranNodes))
+	checkPort := targetSrv.Port
+	if checkPort <= 0 {
+		checkPort = 22
+	}
+	cmd := fmt.Sprintf(`P=$(ping -c 2 -W 2 %s 2>/dev/null | sed -n 's/.*time=\([0-9.]*\).*/\1/p' | tail -n1)
+[ -z "$P" ] && P="N/A" || P="${P} ms"
+T="BLOCKED"
+if timeout 3 bash -c "cat < /dev/null > /dev/tcp/%s/%d" 2>/dev/null; then T="OPEN"; fi
+echo "${P}|${T}"`, sshclient.ShQuote(targetSrv.Host), targetSrv.Host, checkPort)
+
+	var wg sync.WaitGroup
+	for idx, ir := range iranNodes {
+		wg.Add(1)
+		go func(i int, node db.Server) {
+			defer wg.Done()
+			row := checkRow{
+				IranID: node.ID, IranName: node.Name, IranHost: node.Host,
+				Datacenter: node.Datacenter, PingMs: "N/A", TCPStatus: "OFFLINE",
+			}
+			full, e := h.store.GetServerWithSecret(node.ID)
+			if e != nil {
+				results[i] = row
+				return
+			}
+			res := h.runOnServer(full, cmd, 10*time.Second)
+			if res.Err == nil {
+				lines := strings.Split(strings.TrimSpace(res.Output), "\n")
+				if len(lines) > 0 {
+					parts := strings.SplitN(strings.TrimSpace(lines[len(lines)-1]), "|", 2)
+					if len(parts) == 2 {
+						row.PingMs = strings.TrimSpace(parts[0])
+						row.TCPStatus = strings.TrimSpace(parts[1])
+						row.Reachable = (row.PingMs != "N/A" || row.TCPStatus == "OPEN")
+					}
+				}
+			}
+			results[i] = row
+		}(idx, ir)
+	}
+	wg.Wait()
+	writeJSON(w, http.StatusOK, map[string]any{
+		"ok":          true,
+		"target_name": targetSrv.Name,
+		"target_host": targetSrv.Host,
+		"check_port":  checkPort,
+		"results":     results,
+	})
+}
+
+func (h *Handler) applyProbe(srv *db.Server, p sshclient.ProbeResult) {
+	status := "offline"
+	if p.Online {
+		status = "online"
+	}
+	socksPx := h.serverSocksProxy(srv)
+	var pingMs, obPingMs, revPingMs string
+	var wg sync.WaitGroup
+	wg.Add(1)
+	go func() {
+		defer wg.Done()
+		pingMs = sshclient.MeasurePingSmart(srv.Host, srv.Port, srv.AgentPort, "")
+	}()
+	if socksPx != "" {
+		if p.Online && p.PingMs != "" {
+			obPingMs = p.PingMs
+		} else if p.Online {
+			wg.Add(1)
+			go func() {
+				defer wg.Done()
+				obPingMs = sshclient.MeasureOutboundPing(srv.Host, srv.Port, srv.AgentPort, srv.PeerCode, socksPx)
+			}()
+		} else {
+			obPingMs = "N/A"
+		}
+	}
+	if p.Online {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			revPingMs = h.measureReversePing(srv)
+		}()
+	}
+	wg.Wait()
+	_ = h.store.UpdateServerRuntime(srv.ID, status, p.CPU, p.RAM, p.Uptime, p.IPv4, p.IPv6, p.NetRx, p.NetTx, p.InstalledTools, pingMs, p.CoreInstalled, p.CoreVersion, p.Error)
+	_ = h.store.UpdateServerPings(srv.ID, pingMs, obPingMs, revPingMs)
+	if srv.HostKey == "" && p.HostKey != "" && p.Online {
+		_ = h.store.SetHostKey(srv.ID, p.HostKey)
+	}
+	if p.Online {
+		_ = h.store.AddMetricPoint(fmt.Sprintf("srv:%d", srv.ID), parsePct(p.CPU), parsePct(p.RAM), parseMs(srv.PingMs), 0, 0)
+	}
+}
+
+func (h *Handler) probeServer(id int64) (*sshclient.ProbeResult, error) {
+	srv, err := h.store.GetServerWithSecret(id)
+	if err != nil {
+		return nil, err
+	}
+	var p sshclient.ProbeResult
+	if srv.AuthMode == "peer" && srv.PeerCode != "" {
+		p = sshclient.ProbePeer(srv.Host, srv.AgentPort, srv.PeerCode, h.serverSocksProxy(srv))
+		if p.Online && p.InstalledTools == "" {
+			tr := sshclient.PeerExec(srv.Host, srv.AgentPort, srv.PeerCode, sshclient.ToolsVersionProbeScript, 8*time.Second, h.serverSocksProxy(srv))
+			if tr.Err == nil {
+				for _, ln := range strings.Split(tr.Output, "\n") {
+					ln = strings.TrimSpace(ln)
+					if strings.HasPrefix(ln, "TOOLS|") {
+						pts := strings.SplitN(ln, "|", 3)
+						if len(pts) >= 2 {
+							p.InstalledTools = strings.TrimSpace(pts[1])
+						}
+						if len(pts) >= 3 && strings.TrimSpace(pts[2]) != "" {
+							p.CoreVersion = strings.TrimSpace(pts[2])
+						}
+					}
+				}
+			}
+		}
+	} else {
+		p = sshclient.Probe(h.targetOfSrv(srv))
+	}
+	h.applyProbe(srv, p)
+	return &p, nil
+}
+
+func (h *Handler) probeAll() {
+	list, err := h.store.ListServers()
+	if err != nil {
+		return
+	}
+	sem := make(chan struct{}, 8)
+	var wg sync.WaitGroup
+	for _, item := range list {
+		wg.Add(1)
+		sem <- struct{}{}
+		go func(id int64) {
+			defer wg.Done()
+			defer func() { <-sem }()
+			_, _ = h.probeServer(id)
+		}(item.ID)
+	}
+	wg.Wait()
+}
+
+// StartAutoProbe refreshes every server on the interval chosen in Settings (0 = disabled).
+func (h *Handler) StartAutoProbe() {
+	go func() {
+		var last time.Time
+		for {
+			time.Sleep(20 * time.Second)
+			if h.isStopped() {
+				return
+			}
+			iv := h.store.GetSettings().ProbeInterval
+			if iv > 0 && time.Since(last) >= time.Duration(iv)*time.Minute {
+				last = time.Now()
+				h.probeAll()
+				continue
+			}
+			// Always auto-recover offline Peer Agent nodes (e.g. after server reboot) every 20s
+			if list, err := h.store.ListServers(); err == nil {
+				for _, item := range list {
+					if item.AuthMode == "peer" && item.Status != "online" {
+						go func(id int64) { _, _ = h.probeServer(id) }(item.ID)
+					}
+				}
+			}
+		}
+	}()
+}
+
+func (h *Handler) Register(mux *http.ServeMux) {
+	mux.HandleFunc("GET /api/setup/status", h.handleSetupStatus)
+	mux.HandleFunc("POST /api/setup/complete", h.handleSetupComplete)
+	mux.HandleFunc("POST /api/login", h.handleLogin)
+	mux.HandleFunc("POST /api/logout", h.auth(h.handleLogout))
+	mux.HandleFunc("GET /api/local/stats", h.auth(h.handleLocalStats))
+	mux.HandleFunc("GET /api/local/logs", h.auth(h.handleLocalLogs))
+	mux.HandleFunc("POST /api/local/speedtest", h.auth(h.handleLocalSpeedtest))
+	mux.HandleFunc("GET /api/local/tweak/status", h.auth(h.handleLocalTweakStatus))
+	mux.HandleFunc("POST /api/local/tweak", h.auth(h.handleLocalTweak))
+	mux.HandleFunc("POST /api/local/clean-cache", h.auth(h.handleLocalCleanCache))
+	mux.HandleFunc("POST /api/local/restart", h.auth(h.handleLocalRestart))
+	mux.HandleFunc("GET /api/backup/db", h.auth(h.handleBackupDB))
+	mux.HandleFunc("POST /api/backup/restore", h.auth(h.handleRestoreDB))
+	mux.HandleFunc("GET /api/servers", h.auth(h.handleListServers))
+	mux.HandleFunc("POST /api/servers", h.auth(h.handleAddServer))
+	mux.HandleFunc("POST /api/servers/test", h.auth(h.handleTestServer))
+	mux.HandleFunc("PUT /api/servers/{id}", h.auth(h.handleUpdateServer))
+	mux.HandleFunc("DELETE /api/servers/{id}", h.auth(h.handleDeleteServer))
+	mux.HandleFunc("POST /api/servers/{id}/probe", h.auth(h.handleProbeServer))
+	mux.HandleFunc("POST /api/servers/{id}/geo", h.auth(h.handleRefreshServerGeo))
+	mux.HandleFunc("POST /api/servers/{id}/ping", h.auth(h.handlePingServer))
+	mux.HandleFunc("POST /api/servers/probe-all", h.auth(h.handleProbeAll))
+	mux.HandleFunc("POST /api/servers/ping-all", h.auth(h.handlePingAllServers))
+	mux.HandleFunc("GET /api/servers/resolve-ipv6", h.auth(h.handleResolveIPv6))
+	mux.HandleFunc("POST /api/servers/{id}/iran-check", h.auth(h.handleIranReachabilityCheck))
+	mux.HandleFunc("GET /api/ui/nav-tabs", h.auth(h.handleGetNavTabs))
+	mux.HandleFunc("POST /api/ui/nav-tabs", h.auth(h.handleSaveNavTabs))
+	mux.HandleFunc("GET /api/ui/tab-prefs", h.auth(h.handleGetTabPrefs))
+	mux.HandleFunc("POST /api/ui/tab-prefs", h.auth(h.handleSaveTabPrefs))
+	mux.HandleFunc("GET /api/ui/server-groups", h.auth(h.handleGetServerGroups))
+	mux.HandleFunc("POST /api/ui/server-groups", h.auth(h.handleSaveServerGroups))
+	mux.HandleFunc("GET /api/ui/theme", h.auth(h.handleGetUITheme))
+	mux.HandleFunc("POST /api/ui/theme", h.auth(h.handleSaveUITheme))
+	mux.HandleFunc("GET /api/ui/mode", h.auth(h.handleGetUIMode))
+	mux.HandleFunc("POST /api/ui/mode", h.auth(h.handleSaveUIMode))
+	mux.HandleFunc("POST /api/servers/{id}/install", h.auth(h.handleInstallCore))
+	mux.HandleFunc("POST /api/servers/{id}/pair", h.auth(h.handlePairPeer))
+	mux.HandleFunc("POST /api/servers/{id}/outbound", h.auth(h.handleToggleServerOutbound))
+	mux.HandleFunc("POST /api/servers/{id}/unpair", h.auth(h.handleUnpairPeer))
+	mux.HandleFunc("POST /api/servers/{id}/agent/update", h.auth(h.handleUpdatePeerAgent))
+	mux.HandleFunc("POST /api/servers/{id}/agent/rotate-key", h.auth(h.handleRotatePeerKey))
+	mux.HandleFunc("POST /api/agents/canary-rollout", h.auth(h.handleCanaryAgentRollout))
+	mux.HandleFunc("POST /api/servers/{id}/speedtest", h.auth(h.handleServerSpeedtest))
+	mux.HandleFunc("POST /api/servers/{id}/service", h.auth(h.handleService))
+	mux.HandleFunc("POST /api/servers/{id}/exec", h.auth(h.handleExec))
+	mux.HandleFunc("POST /api/local/exec", h.auth(h.handleLocalExec))
+	mux.HandleFunc("GET /api/servers/{id}/ws-term", h.handleServerWSTerm)
+	mux.HandleFunc("GET /api/local/ws-term", h.handleLocalWSTerm)
+	mux.HandleFunc("POST /api/ws-ticket", h.auth(h.handleWSTicket))
+	mux.HandleFunc("POST /api/local/files", h.auth(h.handleLocalFiles))
+	mux.HandleFunc("GET /api/local/files/download", h.auth(h.handleLocalFileDownload))
+	mux.HandleFunc("POST /api/local/files/upload", h.auth(h.handleLocalFileUpload))
+	mux.HandleFunc("POST /api/servers/{id}/hostkey/reset", h.auth(h.handleResetHostKey))
+	mux.HandleFunc("GET /api/settings", h.auth(h.handleGetSettings))
+	mux.HandleFunc("POST /api/settings", h.auth(h.handleSaveSettings))
+	mux.HandleFunc("POST /api/password", h.auth(h.handleChangePassword))
+	mux.HandleFunc("POST /api/settings/address", h.auth(h.handleSaveAddress))
+	mux.HandleFunc("POST /api/settings/security", h.auth(h.handleSaveSecurity))
+	mux.HandleFunc("POST /api/settings/defaults", h.auth(h.handleSaveDefaults))
+	mux.HandleFunc("GET /api/profiles/ssh", h.auth(h.handleListSSHProfiles))
+	mux.HandleFunc("POST /api/profiles/ssh", h.auth(h.handleAddSSHProfile))
+	mux.HandleFunc("DELETE /api/profiles/ssh/{id}", h.auth(h.handleDeleteSSHProfile))
+	mux.HandleFunc("GET /api/profiles/ports", h.auth(h.handleListPortProfiles))
+	mux.HandleFunc("POST /api/profiles/ports", h.auth(h.handleAddPortProfile))
+	mux.HandleFunc("PUT /api/profiles/ssh/{id}", h.auth(h.handleUpdateSSHProfile))
+	mux.HandleFunc("PUT /api/profiles/ports/{id}", h.auth(h.handleUpdatePortProfile))
+	mux.HandleFunc("DELETE /api/profiles/ports/{id}", h.auth(h.handleDeletePortProfile))
+	mux.HandleFunc("GET /api/settings/tls", h.auth(h.handleGetTLS))
+	mux.HandleFunc("POST /api/settings/tls", h.auth(h.handleSaveTLS))
+	mux.HandleFunc("POST /api/settings/tls/acme", h.auth(h.handleIssueACME))
+	mux.HandleFunc("DELETE /api/settings/tls", h.auth(h.handleDeleteTLS))
+	mux.HandleFunc("POST /api/settings/panel-name", h.auth(h.handleSavePanelName))
+	mux.HandleFunc("GET /api/servers/{id}/tweak/status", h.auth(h.handleServerTweakStatus))
+	mux.HandleFunc("POST /api/servers/{id}/tweak", h.auth(h.handleServerTweak))
+	mux.HandleFunc("GET /api/servers/{id}/term-auth", h.auth(h.handleServerTermAuth))
+	mux.HandleFunc("POST /api/servers/{id}/term-auth", h.auth(h.handleServerTermAuth))
+	mux.HandleFunc("GET /api/servers/{id}/setup/status", h.auth(h.handleServerSetupStatus))
+	mux.HandleFunc("POST /api/servers/{id}/setup/run", h.auth(h.handleServerSetupRun))
+	mux.HandleFunc("POST /api/servers/{id}/rebuild-recover", h.auth(h.handleServerRebuildRecover))
+	mux.HandleFunc("GET /api/servers/{id}/legacy/scan", h.auth(h.handleLegacyScan))
+	mux.HandleFunc("GET /api/servers/{id}/mcontrol/scan", h.auth(h.handleScanMControl))
+	mux.HandleFunc("POST /api/servers/{id}/mcontrol/adopt", h.auth(h.handleAdoptMControl))
+	mux.HandleFunc("GET /api/servers/{id}/legacy/snapshot", h.auth(h.handleLegacySnapshot))
+	mux.HandleFunc("POST /api/servers/{id}/legacy/migrate", h.auth(h.handleLegacyMigrate))
+	mux.HandleFunc("GET /api/legacy/tunnels", h.auth(h.handleLegacyList))
+	mux.HandleFunc("POST /api/legacy/pair", h.auth(h.handleLegacyPair))
+	mux.HandleFunc("POST /api/legacy/pair-manual", h.auth(h.handleLegacyPairManual))
+	mux.HandleFunc("POST /api/legacy/kernel-action", h.auth(h.handleLegacyKernelAction))
+	mux.HandleFunc("DELETE /api/legacy/tunnels/{id}", h.auth(h.handleLegacyDelete))
+	mux.HandleFunc("PUT /api/tunnels/{id}", h.auth(h.handleUpdateTunnel))
+	mux.HandleFunc("POST /api/tunnels/{id}/confirm", h.auth(h.handleConfirmTunnelUpdate))
+	mux.HandleFunc("GET /api/tunnels/{id}/metrics", h.auth(h.handleTunnelMetrics))
+	mux.HandleFunc("POST /api/tunnels/{id}/rotate-port", h.auth(h.handleTunnelRotatePort))
+	mux.HandleFunc("POST /api/tunnels/multihop", h.auth(h.handleCreateMultiHopTunnel))
+	mux.HandleFunc("POST /api/pro/edge-scan", h.auth(h.handleEdgeIPScan))
+	mux.HandleFunc("POST /api/servers/{id}/fw/lock-master", h.auth(h.handleServerFirewallLockMaster))
+	mux.HandleFunc("POST /api/fleet/exec", h.auth(h.handleFleetExec))
+	mux.HandleFunc("GET /api/servers/{id}/ports", h.auth(h.handleServerPorts))
+	mux.HandleFunc("POST /api/servers/{id}/ports/kill", h.auth(h.handleServerPortKill))
+	mux.HandleFunc("POST /api/servers/{id}/firewall", h.auth(h.handleServerFirewall))
+	mux.HandleFunc("POST /api/servers/{id}/firewall/confirm", h.auth(h.handleServerFirewallConfirm))
+	mux.HandleFunc("GET /api/servers/{id}/services", h.auth(h.handleServerServices))
+	mux.HandleFunc("POST /api/servers/{id}/services", h.auth(h.handleServerServices))
+	mux.HandleFunc("GET /api/scheduler", h.auth(h.handleScheduler))
+	mux.HandleFunc("POST /api/scheduler", h.auth(h.handleScheduler))
+	mux.HandleFunc("DELETE /api/scheduler", h.auth(h.handleScheduler))
+	mux.HandleFunc("GET /api/ops/automation", h.auth(h.handleOpsAutomation))
+	mux.HandleFunc("POST /api/ops/automation", h.auth(h.handleOpsAutomation))
+	mux.HandleFunc("GET /api/audit", h.auth(h.handleAuditList))
+	mux.HandleFunc("GET /api/users/viewer", h.auth(h.handleViewerGet))
+	mux.HandleFunc("POST /api/users/viewer", h.auth(h.handleViewerSave))
+	mux.HandleFunc("GET /api/monitors", h.auth(h.handleMonitorsList))
+	mux.HandleFunc("POST /api/monitors", h.auth(h.handleMonitorCreate))
+	mux.HandleFunc("PUT /api/monitors/{id}", h.auth(h.handleMonitorUpdate))
+	mux.HandleFunc("DELETE /api/monitors/{id}", h.auth(h.handleMonitorDelete))
+	mux.HandleFunc("POST /api/monitors/{id}/check", h.auth(h.handleMonitorCheckNow))
+	mux.HandleFunc("POST /api/monitors/import", h.auth(h.handleMonitorImport))
+	mux.HandleFunc("GET /api/monitors/incidents", h.auth(h.handleMonitorIncidents))
+	mux.HandleFunc("GET /api/monitors/config", h.auth(h.handleMonitorConfig))
+	mux.HandleFunc("POST /api/monitors/config", h.auth(h.handleMonitorConfig))
+	mux.HandleFunc("POST /api/monitors/test-notify", h.auth(h.handleMonitorTestNotify))
+	mux.HandleFunc("POST /api/servers/{id}/replace", h.auth(h.handleReplaceServer))
+	mux.HandleFunc("POST /api/servers/{id}/files", h.auth(h.handleServerFiles))
+	mux.HandleFunc("GET /api/servers/{id}/files/download", h.auth(h.handleServerFileDownload))
+	mux.HandleFunc("POST /api/servers/{id}/files/upload", h.auth(h.handleServerFileUpload))
+	mux.HandleFunc("GET /api/tunnels/{id}/mikrotik", h.auth(h.handleTunnelMikrotik))
+	mux.HandleFunc("POST /api/tunnels/{id}/pmtu", h.auth(h.handleTunnelPMTU))
+	mux.HandleFunc("GET /api/tunnels/free-port", h.auth(h.handleFindFreePort))
+	mux.HandleFunc("POST /api/servers/{id}/guard/scan", h.auth(h.handleGuardScan))
+	mux.HandleFunc("POST /api/servers/{id}/guard/apply", h.auth(h.handleGuardApply))
+	mux.HandleFunc("POST /api/servers/{id}/guard/confirm", h.auth(h.handleGuardConfirm))
+	mux.HandleFunc("POST /api/servers/{id}/guard/disable", h.auth(h.handleGuardDisable))
+	mux.HandleFunc("GET /api/pro/topology", h.auth(h.handleTopology))
+	mux.HandleFunc("POST /api/pro/matrix", h.auth(h.handleReachabilityMatrix))
+	mux.HandleFunc("GET /api/pro/scripts", h.auth(h.handleScriptVault))
+	mux.HandleFunc("POST /api/pro/scripts", h.auth(h.handleScriptVault))
+	mux.HandleFunc("DELETE /api/pro/scripts", h.auth(h.handleScriptVault))
+	mux.HandleFunc("GET /api/pro/tags", h.auth(h.handleServerTags))
+	mux.HandleFunc("POST /api/pro/tags", h.auth(h.handleServerTags))
+	mux.HandleFunc("GET /api/pro/quotas", h.auth(h.handleQuotas))
+	mux.HandleFunc("POST /api/pro/quotas", h.auth(h.handleQuotas))
+	mux.HandleFunc("POST /api/pro/failover/test", h.auth(h.handleFailoverTest))
+	mux.HandleFunc("POST /api/pro/ssl-sync", h.auth(h.handleSSLSync))
+	mux.HandleFunc("POST /api/pro/panel-sync", h.auth(h.handlePanelPortSync))
+	mux.HandleFunc("GET /api/pro/metrics", h.auth(h.handleMetricsHistory))
+	mux.HandleFunc("GET /api/cache/list", h.auth(h.handleCacheList))
+	mux.HandleFunc("GET /api/setup/bundle-manifest", h.auth(h.handleBundleManifest))
+	mux.HandleFunc("POST /api/setup/sync-master", h.auth(h.handleSyncMasterBundle))
+	mux.HandleFunc("POST /api/cache/upload", h.auth(h.handleCacheUpload))
+	mux.HandleFunc("POST /api/cache/delete", h.auth(h.handleCacheDelete))
+	mux.HandleFunc("GET /api/outbound/status", h.auth(h.handleOutboundStatus))
+	mux.HandleFunc("POST /api/outbound/save", h.auth(h.handleOutboundSave))
+	mux.HandleFunc("POST /api/outbound/stop", h.auth(h.handleOutboundStop))
+	mux.HandleFunc("POST /api/outbound/test", h.auth(h.handleOutboundTest))
+	mux.HandleFunc("GET /api/outbound/logs", h.auth(h.handleOutboundLogs))
+	mux.HandleFunc("POST /api/outbound/install", h.auth(h.handleOutboundInstallCore))
+	mux.HandleFunc("POST /api/outbound/sub/fetch", h.auth(h.handleOutboundFetchSub))
+	mux.HandleFunc("POST /api/outbound/realdelay", h.auth(h.handleOutboundRealDelay))
+	mux.HandleFunc("GET /api/telegram/status", h.auth(h.handleTelegramStatus))
+	mux.HandleFunc("POST /api/telegram/save", h.auth(h.handleTelegramSave))
+	mux.HandleFunc("POST /api/telegram/test", h.auth(h.handleTelegramTest))
+	mux.HandleFunc("POST /api/telegram/backup", h.auth(h.handleTelegramBackupNow))
+	mux.HandleFunc("GET /api/cloudflare/status", h.auth(h.handleCFStatus))
+	mux.HandleFunc("POST /api/cloudflare/save", h.auth(h.handleCFSave))
+	mux.HandleFunc("POST /api/cloudflare/sync", h.auth(h.handleCFSync))
+	mux.HandleFunc("POST /api/cloudflare/record", h.auth(h.handleCFCreateRecord))
+	mux.HandleFunc("PUT /api/cloudflare/record", h.auth(h.handleCFUpdateRecord))
+	mux.HandleFunc("DELETE /api/cloudflare/record", h.auth(h.handleCFDeleteRecord))
+	mux.HandleFunc("POST /api/cloudflare/bulk-delete", h.auth(h.handleCFBulkDelete))
+	mux.HandleFunc("POST /api/cloudflare/bulk-proxy", h.auth(h.handleCFBulkProxy))
+	mux.HandleFunc("GET /api/tunnels", h.auth(h.handleListTunnels))
+	mux.HandleFunc("GET /api/tunnels/live-pings", h.auth(h.handleTunnelLivePings))
+	mux.HandleFunc("POST /api/tunnels/{id}/traffic/reset", h.auth(h.handleTunnelTrafficReset))
+	mux.HandleFunc("POST /api/tunnels/{id}/test-protocol", h.auth(h.handleTestTunnelProtocol))
+	mux.HandleFunc("POST /api/tunnels", h.auth(h.handleCreateTunnel))
+	mux.HandleFunc("POST /api/tunnels/{id}/action", h.auth(h.handleTunnelAction))
+	mux.HandleFunc("POST /api/tunnels/{id}/speedtest", h.auth(h.handleTunnelSpeedtest))
+	mux.HandleFunc("DELETE /api/tunnels/{id}", h.auth(h.handleDeleteTunnel))
+	mux.HandleFunc("POST /api/tunnels/linktest", h.auth(h.handleLinkTest))
+	mux.HandleFunc("POST /api/tunnels/ping8", h.auth(h.handleTunnelPing8))
+	mux.HandleFunc("POST /api/tunnels/benchmark", h.auth(h.handleBenchmarkStart))
+	mux.HandleFunc("POST /api/tunnels/benchmark/stop", h.auth(h.handleBenchmarkStop))
+	mux.HandleFunc("POST /api/tunnels/benchmark/clear", h.auth(h.handleBenchmarkClear))
+	mux.HandleFunc("GET /api/tunnels/benchmark/status", h.auth(h.handleBenchmarkStatus))
+	mux.HandleFunc("GET /api/tunnels/benchmark/history", h.auth(h.handleBenchmarkHistory))
+	mux.HandleFunc("GET /api/license/status", h.auth(h.handleLicenseStatus))
+	mux.HandleFunc("POST /api/license/activate", h.auth(h.handleLicenseActivate))
+	mux.HandleFunc("POST /api/license/sync", h.auth(h.handleLicenseSync))
+	mux.HandleFunc("POST /api/license/clear", h.auth(h.handleLicenseClear))
+	mux.HandleFunc("POST /api/license/owner/rpc", h.auth(h.handleLicenseOwnerRPC))
+	mux.HandleFunc("GET /api/update/check", h.auth(h.handleUpdateCheck))
+	mux.HandleFunc("POST /api/update/remote", h.auth(h.handleUpdateRemote))
+	mux.HandleFunc("POST /api/update/upload", h.auth(h.handleUpdateUpload))
+	mux.HandleFunc("GET /api/update/status", h.auth(h.handleUpdateStatus))
+	mux.HandleFunc("GET /api/datacenters/status", h.auth(h.handleDCStatus))
+	mux.HandleFunc("POST /api/datacenters/config", h.auth(h.handleDCSaveConfig))
+	mux.HandleFunc("GET /api/datacenters/servers", h.auth(h.handleDCListServers))
+	mux.HandleFunc("GET /api/datacenters/options", h.auth(h.handleDCOptions))
+	mux.HandleFunc("POST /api/datacenters/create", h.auth(h.handleDCCreateServer))
+	mux.HandleFunc("POST /api/datacenters/action", h.auth(h.handleDCAction))
+	mux.HandleFunc("POST /api/datacenters/import", h.auth(h.handleDCImportServer))
+}
+
+// ---------------------------------------------------------------------------
+// Setup & login
+// ---------------------------------------------------------------------------
+
+func (h *Handler) handleSetupStatus(w http.ResponseWriter, r *http.Request) {
+	done := h.store.IsSetupDone()
+	resp := map[string]any{
+		"ok":         true,
+		"setup_done": done,
+	}
+	if !done {
+		resp["suggested_path"] = randomPath()
+		resp["current_port"] = h.currentPort
+	}
+	writeJSON(w, http.StatusOK, resp)
+}
+
+func (h *Handler) handleSetupComplete(w http.ResponseWriter, r *http.Request) {
+	if h.store.IsSetupDone() {
+		fail(w, http.StatusForbidden, "setup already completed")
+		return
+	}
+	var req struct {
+		Username   string `json:"username"`
+		Password   string `json:"password"`
+		WebPath    string `json:"web_path"`
+		Port       int    `json:"port"`
+		Domain     string `json:"domain"`
+		IssueSSL   bool   `json:"issue_ssl"`
+		CustomCert string `json:"custom_cert"`
+		CustomKey  string `json:"custom_key"`
+	}
+	if !readJSON(w, r, &req) {
+		return
+	}
+	ip := clientIP(r)
+	if d := h.limiter.wait(ip); d > 0 {
+		fail(w, http.StatusTooManyRequests, "too many attempts, retry later")
+		return
+	}
+	req.WebPath = strings.Trim(strings.TrimSpace(req.WebPath), "/")
+	if req.WebPath == "" {
+		req.WebPath = randomPath()
+	}
+	if !validWebPathRe.MatchString(req.WebPath) {
+		fail(w, http.StatusBadRequest, "web path must be 3-48 chars (letters, numbers, _ or -)")
+		return
+	}
+	if req.Port <= 0 {
+		p, _ := strconv.Atoi(h.currentPort)
+		if p <= 0 {
+			p = 2053
+		}
+		req.Port = p
+	}
+	domain := strings.ToLower(strings.TrimSpace(req.Domain))
+	domain = strings.TrimPrefix(domain, "https://")
+	domain = strings.TrimPrefix(domain, "http://")
+	if idx := strings.IndexAny(domain, "/:"); idx >= 0 {
+		domain = domain[:idx]
+	}
+	if domain != "" && !validHostRe.MatchString(domain) {
+		fail(w, http.StatusBadRequest, "invalid domain or address")
+		return
+	}
+	customCert := strings.TrimSpace(req.CustomCert)
+	customKey := strings.TrimSpace(req.CustomKey)
+	if customCert != "" || customKey != "" {
+		if customCert == "" || customKey == "" {
+			fail(w, http.StatusBadRequest, "both certificate (.crt/.pem) and private key (.key/.pem) files are required")
+			return
+		}
+		if _, err := tls.X509KeyPair([]byte(customCert), []byte(customKey)); err != nil {
+			fail(w, http.StatusBadRequest, "invalid SSL certificate/key pair: "+err.Error())
+			return
+		}
+	} else if req.IssueSSL {
+		if domain == "" || !validDomainRe.MatchString(domain) {
+			fail(w, http.StatusBadRequest, "a valid domain name (e.g. panel.example.com) is required to issue SSL")
+			return
+		}
+	}
+
+	req.Username = strings.TrimSpace(req.Username)
+	if err := h.store.CompleteSetup(req.Username, req.Password, req.WebPath, req.Port); err != nil {
+		fail(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	if domain != "" {
+		_ = h.store.SetListenDomain(domain)
+	}
+
+	sslIssued := false
+	sslWarning := ""
+	if customCert != "" && customKey != "" {
+		dir := h.store.DataDir()
+		certPath := filepath.Join(dir, "tls.crt")
+		keyPath := filepath.Join(dir, "tls.key")
+		if err := os.WriteFile(certPath, []byte(customCert), 0600); err != nil {
+			sslWarning = "Failed to save uploaded tls.crt: " + err.Error()
+		} else if err := os.WriteFile(keyPath, []byte(customKey), 0600); err != nil {
+			sslWarning = "Failed to save uploaded tls.key: " + err.Error()
+		} else {
+			exportCertToRootCer(domain, []byte(customCert), []byte(customKey))
+			sslIssued = true
+		}
+	} else if req.IssueSSL && domain != "" {
+		dir := h.store.DataDir()
+		certPath := filepath.Join(dir, "tls.crt")
+		keyPath := filepath.Join(dir, "tls.key")
+		mail := "admin@" + domain
+		script := fmt.Sprintf(`set -e
+DOM=%s
+MAIL=%s
+CRT=%s
+KEY=%s
+if ! command -v certbot >/dev/null 2>&1; then
+  if command -v apt-get >/dev/null 2>&1; then
+    DEBIAN_FRONTEND=noninteractive apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq certbot >/dev/null
+  elif command -v dnf >/dev/null 2>&1; then
+    dnf install -y -q certbot >/dev/null
+  elif command -v yum >/dev/null 2>&1; then
+    yum install -y -q certbot >/dev/null
+  fi
+fi
+if command -v certbot >/dev/null 2>&1; then
+  certbot certonly --standalone --non-interactive --agree-tos --email "$MAIL" -d "$DOM" --keep-until-expiring --preferred-challenges http
+  cp -f "/etc/letsencrypt/live/$DOM/fullchain.pem" "$CRT"
+  cp -f "/etc/letsencrypt/live/$DOM/privkey.pem" "$KEY"
+  chmod 600 "$CRT" "$KEY"
+else
+  if [ ! -x /root/.acme.sh/acme.sh ]; then
+    curl -fsSL https://get.acme.sh | sh -s email="$MAIL"
+  fi
+  /root/.acme.sh/acme.sh --set-default-ca --server letsencrypt
+  /root/.acme.sh/acme.sh --issue --standalone -d "$DOM" --force
+  /root/.acme.sh/acme.sh --install-cert -d "$DOM" --fullchain-file "$CRT" --key-file "$KEY"
+  chmod 600 "$CRT" "$KEY"
+fi`, sshclient.ShQuote(domain), sshclient.ShQuote(mail), sshclient.ShQuote(certPath), sshclient.ShQuote(keyPath))
+		cmd := exec.Command("bash", "-c", script)
+		if out, err := cmd.CombinedOutput(); err != nil {
+			sslWarning = "SSL issuance failed (ensure port 80 is free & DNS points to this server): " + strings.TrimSpace(string(out))
+		} else {
+			exportCertFilesToRootCer(domain, certPath, keyPath)
+			sslIssued = true
+		}
+	}
+
+	h.limiter.ok(ip)
+
+	writeJSON(w, http.StatusOK, map[string]any{
+		"ok":          true,
+		"web_path":    req.WebPath,
+		"port":        req.Port,
+		"domain":      domain,
+		"ssl_issued":  sslIssued,
+		"ssl_warning": sslWarning,
+		"token":       h.makeToken(req.Username),
+	})
+
+	// Exit cleanly so systemd (Restart=always) immediately relaunches MControl on the new port, web_path & TLS.
+	go func() {
+		time.Sleep(1200 * time.Millisecond)
+		os.Exit(0)
+	}()
+}
+
+func (h *Handler) handleLogin(w http.ResponseWriter, r *http.Request) {
+	if !h.store.IsSetupDone() {
+		fail(w, http.StatusForbidden, "initial setup required")
+		return
+	}
+	ip := clientIP(r)
+	if d := h.limiter.wait(ip); d > 0 {
+		w.Header().Set("Retry-After", strconv.Itoa(int(d.Seconds())+1))
+		fail(w, http.StatusTooManyRequests, "too many failed attempts, retry in "+d.Round(time.Second).String())
+		return
+	}
+	var req struct {
+		Username string `json:"username"`
+		Password string `json:"password"`
+		TOTPCode string `json:"totp_code"`
+	}
+	if !readJSON(w, r, &req) {
+		return
+	}
+	req.Username = strings.TrimSpace(req.Username)
+	if !h.store.VerifyUser(req.Username, req.Password) {
+		if h.verifyViewerLogin(req.Username, req.Password) {
+			h.limiter.ok(ip)
+			tok := h.makeToken("viewer:" + req.Username)
+			h.logAudit("viewer:"+req.Username, "POST", "/api/login", "viewer login")
+			writeJSON(w, http.StatusOK, map[string]any{"ok": true, "token": tok, "role": "viewer", "expires_in": int(tokenTTL.Seconds())})
+			return
+		}
+		h.limiter.fail(ip)
+		time.Sleep(400 * time.Millisecond)
+		fail(w, http.StatusUnauthorized, "invalid credentials")
+		return
+	}
+	st := h.store.GetSettings()
+	if st.TwoFAEnabled && st.TwoFASecret != "" {
+		code := strings.TrimSpace(req.TOTPCode)
+		if code == "" {
+			writeJSON(w, http.StatusUnauthorized, map[string]any{"ok": false, "require_2fa": true, "error": "2FA code required"})
+			return
+		}
+		if !verifyTOTP(st.TwoFASecret, code) {
+			h.limiter.fail(ip)
+			time.Sleep(400 * time.Millisecond)
+			writeJSON(w, http.StatusUnauthorized, map[string]any{"ok": false, "require_2fa": true, "error": "invalid 2FA code"})
+			return
+		}
+	}
+	h.limiter.ok(ip)
+	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "token": h.makeToken(req.Username), "expires_in": int(tokenTTL.Seconds())})
+}
+
+// ---------------------------------------------------------------------------
+// Servers
+// ---------------------------------------------------------------------------
+
+type serverReq struct {
+	Name     string `json:"name"`
+	Role     string `json:"role"`
+	Host     string `json:"host"`
+	Port     int    `json:"port"`
+	Username string `json:"username"`
+	AuthType string `json:"auth_type"`
+	Secret       string `json:"secret"`
+	SSHProfileID int64  `json:"ssh_profile_id"`
+	UseOutbound  bool   `json:"use_outbound"`
+	IPv6         string `json:"ipv6"`
+}
+
+// normalize validates and cleans a server request, returning an error message ("" when fine).
+func (req *serverReq) normalize() string {
+	req.Host = strings.TrimSpace(req.Host)
+	req.Name = strings.TrimSpace(req.Name)
+	req.Username = strings.TrimSpace(req.Username)
+	if req.Host == "" || !validHostRe.MatchString(req.Host) {
+		return "a valid host (IP or domain) is required"
+	}
+	if req.Name == "" {
+		req.Name = req.Host
+	}
+	if len(req.Name) > 64 {
+		return "server name is too long (max 64)"
+	}
+	if req.Port <= 0 {
+		req.Port = 22
+	}
+	if req.Port > 65535 {
+		return "invalid SSH port"
+	}
+	if req.Username == "" {
+		req.Username = "root"
+	}
+	if !validUserRe.MatchString(req.Username) {
+		return "invalid SSH username"
+	}
+	if req.Role != "iran" && req.Role != "foreign" && req.Role != "auto" && req.Role != "" {
+		req.Role = "auto"
+	}
+	if req.AuthType != "key" {
+		req.AuthType = "password"
+		req.Secret = strings.TrimSpace(req.Secret)
+	}
+	if len(req.Secret) > 16*1024 {
+		return "secret is too long"
+	}
+	return ""
+}
+
+func (h *Handler) handleListServers(w http.ResponseWriter, r *http.Request) {
+	list, err := h.store.ListServers()
+	if err != nil {
+		fail(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	h.enrichServersOutbound(list)
+	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "servers": list, "outbound_active": isOutboundActive()})
+}
+
+func (h *Handler) handleAddServer(w http.ResponseWriter, r *http.Request) {
+	if err := h.checkLicenseQuota("servers"); err != nil {
+		fail(w, http.StatusPaymentRequired, err.Error())
+		return
+	}
+	var req serverReq
+	if !readJSON(w, r, &req) {
+		return
+	}
+	if req.SSHProfileID > 0 {
+		if prof, err := h.store.GetSSHProfileWithSecret(req.SSHProfileID); err == nil {
+			req.Username = prof.Username
+			req.Port = prof.Port
+			req.AuthType = "password"
+			req.Secret = prof.Password
+		}
+	}
+
+	if msg := req.normalize(); msg != "" {
+		fail(w, http.StatusBadRequest, msg)
+		return
+	}
+	if req.Secret == "" {
+		fail(w, http.StatusBadRequest, "an SSH password or private key is required")
+		return
+	}
+	if req.AuthType == "key" {
+		if err := sshclient.ValidateKey(req.Secret); err != nil {
+			fail(w, http.StatusBadRequest, "invalid private key (unencrypted OpenSSH/PEM key required): "+err.Error())
+			return
+		}
+	}
+
+	obCfg := h.loadOutboundCfg()
+	obActive := isOutboundActive()
+	if req.UseOutbound && !obActive {
+		fail(w, http.StatusBadRequest, "Master Outbound (Xray) is not running on 127.0.0.1:10808 — start Outbound first or select Direct Connection")
+		return
+	}
+	reqProxy := ""
+	if req.UseOutbound && obActive {
+		reqProxy = fmt.Sprintf("127.0.0.1:%d", outboundSocksPort)
+	} else if !req.UseOutbound && req.Role == "foreign" && obCfg.UseForeign && obActive {
+		reqProxy = fmt.Sprintf("127.0.0.1:%d", outboundSocksPort)
+	}
+	var (
+		g      geo.Info
+		pingMs string
+		authR  sshclient.Result
+		addWG  sync.WaitGroup
+	)
+	addWG.Add(3)
+	go func() { defer addWG.Done(); g = geo.LookupWithProxy(req.Host, h.geoSocksProxy()) }()
+	go func() { defer addWG.Done(); pingMs = sshclient.MeasurePingFromMaster(req.Host, req.Port) }()
+	go func() {
+		defer addWG.Done()
+		authR = sshclient.Run(sshclient.Target{Host: req.Host, Port: req.Port, User: req.Username, Secret: req.Secret, AuthType: req.AuthType, SocksProxy: reqProxy}, "true", 6*time.Second, 6*time.Second)
+	}()
+	addWG.Wait()
+	// If role was auto-detected as foreign and global Foreign Outbound is active, retry via Outbound if Direct failed
+	if authR.Err != nil && reqProxy == "" && obActive && obCfg.UseForeign && !strings.EqualFold(g.CountryCode, "IR") {
+		reqProxy = fmt.Sprintf("127.0.0.1:%d", outboundSocksPort)
+		authR = sshclient.Run(sshclient.Target{Host: req.Host, Port: req.Port, User: req.Username, Secret: req.Secret, AuthType: req.AuthType, SocksProxy: reqProxy}, "true", 8*time.Second, 8*time.Second)
+	}
+	if req.Role == "" || req.Role == "auto" {
+		if strings.EqualFold(g.CountryCode, "IR") {
+			req.Role = "iran"
+		} else {
+			req.Role = "foreign"
+		}
+	}
+	if authR.Err != nil {
+		errStr := authR.Err.Error()
+		lowErr := strings.ToLower(errStr)
+		isAuthErr := strings.Contains(lowErr, "unable to authenticate") ||
+			strings.Contains(lowErr, "permission denied") ||
+			strings.Contains(lowErr, "no supported methods remain") ||
+			strings.Contains(lowErr, "authenticate") ||
+			strings.Contains(lowErr, "auth") ||
+			strings.Contains(lowErr, "incorrect password") ||
+			strings.Contains(lowErr, "invalid password")
+		if isAuthErr {
+			fail(w, http.StatusBadRequest, "SSH authentication failed (wrong password or key) — server not added: "+errStr)
+			return
+		}
+		fail(w, http.StatusBadGateway, "SSH connection failed — server not added: "+errStr)
+		return
+	}
+
+	srv := &db.Server{
+		Name:        req.Name,
+		Role:        req.Role,
+		Host:        req.Host,
+		Port:        req.Port,
+		Username:    req.Username,
+		Password:    req.Secret,
+		AuthType:    req.AuthType,
+		HostKey:     authR.HostKey,
+		Country:     g.Country,
+		CountryCode: g.CountryCode,
+		Datacenter:  g.Datacenter,
+		Status:      "online",
+		CPU:         "---",
+		RAM:         "---",
+		Uptime:      "---",
+		IPv4:        req.Host,
+		IPv6:        strings.TrimSpace(req.IPv6),
+		PingMs:      pingMs,
+		UseOutbound: req.UseOutbound,
+	}
+	id, err := h.store.AddServer(srv)
+	if err != nil {
+		fail(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	srv.ID = id
+	srv.Password = ""
+	srv.OutboundConfigured = h.serverWantsOutbound(srv, &obCfg)
+	srv.EffectiveOutbound = srv.OutboundConfigured && obActive
+	// Hardware check (CPU/RAM/Uptime/Net) runs asynchronously AFTER adding the server
+	go func(sid int64) {
+		_, _ = h.probeServer(sid)
+	}(id)
+	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "id": id, "server": srv})
+}
+
+func (h *Handler) handleUpdateServer(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(w, r)
+	if !ok {
+		return
+	}
+	old, err := h.store.GetServerWithSecret(id)
+	if err != nil {
+		fail(w, http.StatusNotFound, "server not found")
+		return
+	}
+	var req serverReq
+	if !readJSON(w, r, &req) {
+		return
+	}
+	if req.SSHProfileID > 0 {
+		if prof, err := h.store.GetSSHProfileWithSecret(req.SSHProfileID); err == nil {
+			req.Username = prof.Username
+			req.Port = prof.Port
+			req.AuthType = "password"
+			req.Secret = prof.Password
+		}
+	}
+	if msg := req.normalize(); msg != "" {
+		fail(w, http.StatusBadRequest, msg)
+		return
+	}
+	if req.AuthType == "key" && req.Secret == "" && old.AuthType != "key" {
+		fail(w, http.StatusBadRequest, "paste the private key to switch to key authentication")
+		return
+	}
+	if req.AuthType == "key" && req.Secret != "" {
+		if err := sshclient.ValidateKey(req.Secret); err != nil {
+			fail(w, http.StatusBadRequest, "invalid private key (unencrypted OpenSSH/PEM key required): "+err.Error())
+			return
+		}
+	}
+	endpointChanged := req.Host != old.Host || req.Port != old.Port
+	if err := h.store.UpdateServer(id, req.Name, req.Role, req.Host, req.Port, req.Username, req.AuthType, req.Secret, endpointChanged, req.UseOutbound); err != nil {
+		fail(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	if req.Host != old.Host {
+		g := geo.LookupWithProxy(req.Host, h.geoSocksProxy())
+		_ = h.store.SetGeo(id, g.Country, g.CountryCode, g.Datacenter)
+	}
+	p, _ := h.probeServer(id)
+	perr := ""
+	if p != nil {
+		perr = p.Error
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "probe_error": perr})
+}
+
+func (h *Handler) handleDeleteServer(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(w, r)
+	if !ok {
+		return
+	}
+	mode := strings.TrimSpace(r.URL.Query().Get("mode"))
+	if mode == "" {
+		mode = "panel_only"
+	}
+	srv, err := h.store.GetServerWithSecret(id)
+	if err != nil {
+		fail(w, http.StatusNotFound, "server not found")
+		return
+	}
+
+	agentPort := srv.AgentPort
+	if agentPort <= 0 {
+		agentPort = 2054
+	}
+	remoteNote := ""
+
+	// Build safe background remote cleanup command (sleep 1 so PeerExec returns HTTP 200 before stopping itself)
+	switch mode {
+	case "unpair_keep_tunnels", "unpair_only":
+		if srv.AuthMode == "peer" || srv.PeerCode != "" {
+			peerCode := srv.PeerCode
+			inner := fmt.Sprintf(`sleep 1
+PORT=%d
+CODE=%s
+PF="/etc/mcontrol-agent/peers-${PORT}.txt"
+if [ -f "$PF" ] && [ -n "$CODE" ]; then
+  awk -F'|' -v c="$CODE" '$0 != c && $2 != c {print}' "$PF" > "$PF.tmp" 2>/dev/null || true
+  mv -f "$PF.tmp" "$PF"
+fi
+REMAIN=0
+if [ -f "$PF" ]; then
+  REMAIN=$(grep -cve '^[[:space:]]*$' -e '^[[:space:]]*#' "$PF" 2>/dev/null || echo 0)
+fi
+if [ "$REMAIN" -eq 0 ]; then
+  SVC="mcontrol-agent-${PORT}.service"
+  systemctl disable --now "$SVC" >/dev/null 2>&1 || true
+  rm -f "/etc/systemd/system/$SVC" "$PF"
+  [ "$PORT" = "2054" ] && systemctl disable --now mcontrol-agent.service >/dev/null 2>&1 || true
+  [ "$PORT" = "2054" ] && rm -f /etc/systemd/system/mcontrol-agent.service
+  systemctl daemon-reload >/dev/null 2>&1 || true
+fi`, agentPort, sshclient.ShQuote(peerCode))
+			bg := fmt.Sprintf("nohup bash -c %s >/dev/null 2>&1 & echo 'UNPAIR_QUEUED'", sshclient.ShQuote(inner))
+			res := h.runOnServer(srv, bg, 12*time.Second)
+			if res.Err != nil {
+				remoteNote = " (server unreachable during remote unpair)"
+			}
+		}
+		sshclient.SetAgentCertPin(srv.Host, agentPort, "")
+		if mode == "unpair_only" {
+			if err := h.store.UnpairServer(id); err != nil {
+				fail(w, http.StatusInternalServerError, err.Error())
+				return
+			}
+			h.logAudit(r.Header.Get("X-MC-User"), "DELETE", r.URL.Path, "Unpaired server "+srv.Name+" (kept in panel + tunnels intact)")
+			writeJSON(w, http.StatusOK, map[string]any{
+				"ok":      true,
+				"mode":    mode,
+				"message": "Server unpaired & switched to SSH mode (tunnels untouched)" + remoteNote,
+			})
+			return
+		}
+		if err := h.store.DeleteServer(id); err != nil {
+			fail(w, http.StatusInternalServerError, err.Error())
+			return
+		}
+		h.logAudit(r.Header.Get("X-MC-User"), "DELETE", r.URL.Path, "Unpaired & removed server "+srv.Name+" (tunnels kept on node)")
+		writeJSON(w, http.StatusOK, map[string]any{
+			"ok":      true,
+			"mode":    mode,
+			"message": "Server unpaired & removed from panel (active tunnels kept running)" + remoteNote,
+		})
+		return
+
+	case "uninstall_all":
+		inner := `sleep 1
+for svc in /etc/systemd/system/mcontrol-tun-*.service /etc/systemd/system/mcontrol-agent*.service; do
+  [ -e "$svc" ] || continue
+  name=$(basename "$svc")
+  systemctl disable --now "$name" >/dev/null 2>&1 || true
+  rm -f "$svc"
+done
+systemctl daemon-reload >/dev/null 2>&1 || true
+rm -rf /etc/mcontrol/tunnels /etc/mcontrol-agent
+rm -f /usr/local/bin/mcontrol-agent /usr/local/bin/mcontrol-agent.py
+for ifc in $(ip -o link show 2>/dev/null | awk -F': ' '{print $2}' | cut -d@ -f1 | grep -E '^mctun[0-9]+$'); do
+  ip link del "$ifc" >/dev/null 2>&1 || true
+  ip tunnel del "$ifc" >/dev/null 2>&1 || true
+done
+for tbl in nat raw mangle; do
+  iptables-save -t "$tbl" 2>/dev/null | grep -v "mc_tun_" | iptables-restore -T "$tbl" >/dev/null 2>&1 || true
+done`
+		bg := fmt.Sprintf("nohup bash -c %s >/dev/null 2>&1 & echo 'UNINSTALL_QUEUED'", sshclient.ShQuote(inner))
+		res := h.runOnServer(srv, bg, 15*time.Second)
+		if res.Err != nil {
+			remoteNote = " (server unreachable during remote uninstall)"
+		}
+		sshclient.SetAgentCertPin(srv.Host, agentPort, "")
+		_ = h.store.DeleteTunnelsByServer(id)
+		if err := h.store.DeleteServer(id); err != nil {
+			fail(w, http.StatusInternalServerError, err.Error())
+			return
+		}
+		h.logAudit(r.Header.Get("X-MC-User"), "DELETE", r.URL.Path, "Full uninstall (agent + tunnels) & removed server "+srv.Name)
+		writeJSON(w, http.StatusOK, map[string]any{
+			"ok":      true,
+			"mode":    mode,
+			"message": "Peer Agent & all MControl tunnels uninstalled from server" + remoteNote,
+		})
+		return
+
+	default: // panel_only
+		sshclient.SetAgentCertPin(srv.Host, agentPort, "")
+		if err := h.store.DeleteServer(id); err != nil {
+			fail(w, http.StatusInternalServerError, err.Error())
+			return
+		}
+		h.logAudit(r.Header.Get("X-MC-User"), "DELETE", r.URL.Path, "Removed server "+srv.Name+" from panel only")
+		writeJSON(w, http.StatusOK, map[string]any{
+			"ok":      true,
+			"mode":    "panel_only",
+			"message": "Server removed from panel database only.",
+		})
+		return
+	}
+}
+
+func (h *Handler) handleRefreshServerGeo(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(w, r)
+	if !ok {
+		return
+	}
+	srv, err := h.store.GetServerWithSecret(id)
+	if err != nil {
+		fail(w, http.StatusNotFound, "server not found")
+		return
+	}
+	g := geo.ForceLookupWithProxy(srv.Host, h.geoSocksProxy())
+	if err := h.store.UpdateServerGeo(id, g.Country, g.CountryCode, g.Datacenter); err != nil {
+		fail(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{
+		"ok":           true,
+		"country":      g.Country,
+		"country_code": g.CountryCode,
+		"datacenter":   g.Datacenter,
+	})
+}
+
+func (h *Handler) handleProbeServer(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(w, r)
+	if !ok {
+		return
+	}
+	p, err := h.probeServer(id)
+	if err != nil {
+		fail(w, http.StatusNotFound, "server not found")
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "probe": p})
+}
+
+func (h *Handler) measureAllPingsForServer(srv *db.Server) (string, string, string) {
+	socksPx := h.serverSocksProxy(srv)
+	var pingMs, obPingMs, revPingMs string
+	var wg sync.WaitGroup
+	wg.Add(2)
+	go func() {
+		defer wg.Done()
+		pingMs = sshclient.MeasurePingSmart(srv.Host, srv.Port, srv.AgentPort, "")
+	}()
+	go func() {
+		defer wg.Done()
+		revPingMs = h.measureReversePing(srv)
+	}()
+	if socksPx != "" {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			obPingMs = sshclient.MeasureOutboundPing(srv.Host, srv.Port, srv.AgentPort, srv.PeerCode, socksPx)
+		}()
+	}
+	wg.Wait()
+	return pingMs, obPingMs, revPingMs
+}
+
+func (h *Handler) handlePingServer(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(w, r)
+	if !ok {
+		return
+	}
+	srv, err := h.store.GetServerWithSecret(id)
+	if err != nil {
+		fail(w, http.StatusNotFound, "server not found")
+		return
+	}
+	pingMs, obPingMs, revPingMs := h.measureAllPingsForServer(srv)
+	_ = h.store.UpdateServerPings(id, pingMs, obPingMs, revPingMs)
+	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "ping_ms": pingMs, "outbound_ping_ms": obPingMs, "reverse_ping_ms": revPingMs})
+}
+
+func (h *Handler) handlePingAllServers(w http.ResponseWriter, r *http.Request) {
+	list, err := h.store.ListServers()
+	if err != nil {
+		fail(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	sem := make(chan struct{}, 8)
+	var wg sync.WaitGroup
+	for _, item := range list {
+		wg.Add(1)
+		sem <- struct{}{}
+		go func(id int64) {
+			defer wg.Done()
+			defer func() { <-sem }()
+			srv, e := h.store.GetServerWithSecret(id)
+			if e != nil {
+				return
+			}
+			pingMs, obPingMs, revPingMs := h.measureAllPingsForServer(srv)
+			_ = h.store.UpdateServerPings(id, pingMs, obPingMs, revPingMs)
+		}(item.ID)
+	}
+	wg.Wait()
+	updated, _ := h.store.ListServers()
+	h.enrichServersOutbound(updated)
+	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "servers": updated})
+}
+
+func (h *Handler) handleProbeAll(w http.ResponseWriter, r *http.Request) {
+	h.probeAll()
+	updated, _ := h.store.ListServers()
+	h.enrichServersOutbound(updated)
+	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "servers": updated})
+}
+
+func (h *Handler) handleResetHostKey(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(w, r)
+	if !ok {
+		return
+	}
+	if err := h.store.SetHostKey(id, ""); err != nil {
+		fail(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	p, _ := h.probeServer(id)
+	perr := ""
+	if p != nil {
+		perr = p.Error
+	}
+	log.Printf("host key reset for server %d by %s", id, r.Header.Get("X-MC-User"))
+	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "probe_error": perr})
+}
+
+func (h *Handler) handleInstallCore(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(w, r)
+	if !ok {
+		return
+	}
+	var req struct {
+		Source string `json:"source"` // "mirror" or "github"
+	}
+	_ = json.NewDecoder(http.MaxBytesReader(w, r.Body, 4096)).Decode(&req)
+	if req.Source != "mirror" {
+		req.Source = "github"
+	}
+	srv, err := h.store.GetServerWithSecret(id)
+	if err != nil {
+		fail(w, http.StatusNotFound, "server not found")
+		return
+	}
+	st := h.store.GetSettings()
+	if !validURLRe.MatchString(st.GitHubRepoURL) || !validURLRe.MatchString(st.IranMirrorURL) {
+		fail(w, http.StatusBadRequest, "core download URLs in Settings are invalid")
+		return
+	}
+	var cmd string
+	if req.Source == "mirror" {
+		base := strings.TrimRight(st.IranMirrorURL, "/")
+		cmd = fmt.Sprintf(`curl -fsSL %s | bash -s -- --remote %s --no-launch`, sshclient.ShQuote(base+"/install.sh"), sshclient.ShQuote(base))
+	} else {
+		base := strings.TrimRight(st.GitHubRepoURL, "/")
+		cmd = fmt.Sprintf(`curl -fsSL %s | bash -s -- --online --no-launch`, sshclient.ShQuote(base+"/install.sh"))
+	}
+	res := h.runOnServer(srv, cmd, 180*time.Second)
+	if res.Err != nil {
+		writeJSON(w, http.StatusInternalServerError, map[string]any{"ok": false, "error": res.Err.Error(), "output": res.Output})
+		return
+	}
+	p, _ := h.probeServer(id)
+	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "output": res.Output, "probe": p})
+}
+
+func (h *Handler) handleService(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(w, r)
+	if !ok {
+		return
+	}
+	var req struct {
+		Action string `json:"action"`
+	}
+	if !readJSON(w, r, &req) {
+		return
+	}
+	switch req.Action {
+	case "status", "start", "stop", "restart", "logs":
+	default:
+		fail(w, http.StatusBadRequest, "unsupported action")
+		return
+	}
+	srv, err := h.store.GetServerWithSecret(id)
+	if err != nil {
+		fail(w, http.StatusNotFound, "server not found")
+		return
+	}
+	svc := h.store.GetSettings().ServiceName
+	if !validServiceRe.MatchString(svc) {
+		fail(w, http.StatusBadRequest, "invalid service name in Settings")
+		return
+	}
+	if req.Action != "status" && req.Action != "logs" {
+		log.Printf("service %s %s on server %d by %s", req.Action, svc, id, r.Header.Get("X-MC-User"))
+	}
+	var svcCmd string
+	svcQ := sshclient.ShQuote(svc)
+	switch req.Action {
+	case "logs":
+		svcCmd = "journalctl -u " + svcQ + " -n 120 --no-pager 2>&1"
+	case "status":
+		svcCmd = "systemctl status " + svcQ + " --no-pager -l 2>&1 | head -n 40"
+	default:
+		svcCmd = "systemctl " + req.Action + " " + svcQ + " 2>&1; echo; systemctl is-active " + svcQ + " 2>&1"
+	}
+	res := h.runOnServer(srv, svcCmd, 40*time.Second)
+	if res.Err != nil && !sshclient.IsExitError(res.Err) {
+		fail(w, http.StatusBadGateway, res.Err.Error())
+		return
+	}
+	if srv.HostKey == "" && res.HostKey != "" {
+		_ = h.store.SetHostKey(srv.ID, res.HostKey)
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "output": res.Output})
+}
+
+func (h *Handler) handleExec(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(w, r)
+	if !ok {
+		return
+	}
+	var req struct {
+		Command string `json:"command"`
+	}
+	if !readJSON(w, r, &req) {
+		return
+	}
+	req.Command = strings.ReplaceAll(req.Command, "\r\n", "\n")
+	req.Command = strings.TrimSpace(req.Command)
+	if req.Command == "" || len(req.Command) > 32000 {
+		fail(w, http.StatusBadRequest, "command is empty or too long (max 32000 chars)")
+		return
+	}
+	srv, err := h.store.GetServerWithSecret(id)
+	if err != nil {
+		fail(w, http.StatusNotFound, "server not found")
+		return
+	}
+	log.Printf("remote exec on server %d by %s: %q", id, r.Header.Get("X-MC-User"), req.Command)
+	res := h.runOnServer(srv, "export TERM=xterm-256color COLORTERM=truecolor; "+req.Command, 60*time.Second)
+	exit := ""
+	if res.Err != nil {
+		if !sshclient.IsExitError(res.Err) {
+			fail(w, http.StatusBadGateway, res.Err.Error())
+			return
+		}
+		exit = res.Err.Error()
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "output": res.Output, "exit": exit})
+}
+
+// ---------------------------------------------------------------------------
+// Settings & password
+// ---------------------------------------------------------------------------
+
+
+func (h *Handler) handleLocalExec(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		Command string `json:"command"`
+	}
+	if !readJSON(w, r, &req) {
+		return
+	}
+	cmdStr := strings.TrimSpace(req.Command)
+	if cmdStr == "" {
+		fail(w, http.StatusBadRequest, "command is empty")
+		return
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), 30*time.Second)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, "bash", "-c", cmdStr)
+	cmd.Env = append(os.Environ(), "TERM=xterm-256color", "COLORTERM=truecolor", "CLICOLOR_FORCE=1")
+	out, err := cmd.CombinedOutput()
+	if len(out) > 200000 {
+		out = out[:200000]
+	}
+	exitCode := 0
+	errMsg := ""
+	if ctx.Err() == context.DeadlineExceeded {
+		exitCode = 124
+		errMsg = "command timed out (30s)"
+	} else if err != nil {
+		exitCode = 1
+		if ee, ok := err.(*exec.ExitError); ok {
+			exitCode = ee.ExitCode()
+		} else {
+			errMsg = err.Error()
+		}
+	}
+	logCmd := cmdStr
+	if len(logCmd) > 80 {
+		logCmd = logCmd[:80] + "..."
+	}
+	h.logAudit(r.Header.Get("X-MC-User"), "POST", r.URL.Path, "Local Master Exec: "+logCmd)
+	writeJSON(w, http.StatusOK, map[string]any{
+		"ok":     true,
+		"output": string(out),
+		"exit":   exitCode,
+		"error":  errMsg,
+	})
+}
+
+func (h *Handler) handleGetSettings(w http.ResponseWriter, r *http.Request) {
+	st := h.store.GetSettings()
+	user := r.Header.Get("X-MC-User")
+	if strings.HasPrefix(user, "viewer:") || strings.HasPrefix(user, "operator:") {
+		st.TwoFASecret = ""
+		st.DefaultSSHPass = ""
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "settings": st})
+}
+
+func (h *Handler) handleSaveSettings(w http.ResponseWriter, r *http.Request) {
+	var st db.Settings
+	if !readJSON(w, r, &st) {
+		return
+	}
+	for _, u := range []string{st.GitHubRepoURL, st.IranMirrorURL, st.PanelGitHubURL, st.PanelMirrorURL} {
+		u = strings.TrimSpace(u)
+		if u != "" && !validURLRe.MatchString(strings.TrimRight(u, "/")) {
+			fail(w, http.StatusBadRequest, "invalid URL: only http(s) URLs with letters, digits and . _ ~ : / @ % + - are allowed")
+			return
+		}
+	}
+	st.GitHubRepoURL = strings.TrimSpace(st.GitHubRepoURL)
+	st.IranMirrorURL = strings.TrimSpace(st.IranMirrorURL)
+	st.PanelGitHubURL = strings.TrimSpace(st.PanelGitHubURL)
+	st.PanelMirrorURL = strings.TrimSpace(st.PanelMirrorURL)
+	st.ServiceName = strings.TrimSpace(st.ServiceName)
+	if st.ServiceName != "" && !validServiceRe.MatchString(st.ServiceName) {
+		fail(w, http.StatusBadRequest, "invalid service name")
+		return
+	}
+	if st.ProbeInterval < 0 {
+		st.ProbeInterval = 0
+	}
+	if st.ProbeInterval > 1440 {
+		st.ProbeInterval = 1440
+	}
+	if err := h.store.SaveSettings(st); err != nil {
+		fail(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"ok": true})
+}
+
+func (h *Handler) handleChangePassword(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		CurrentPassword string `json:"current_password"`
+		NewPassword     string `json:"new_password"`
+	}
+	if !readJSON(w, r, &req) {
+		return
+	}
+	user := r.Header.Get("X-MC-User")
+	if user == "" {
+		user = "admin"
+	}
+	ip := clientIP(r)
+	if d := h.limiter.wait(ip); d > 0 {
+		fail(w, http.StatusTooManyRequests, "too many attempts, retry later")
+		return
+	}
+	if !h.store.VerifyUser(user, req.CurrentPassword) {
+		h.limiter.fail(ip)
+		fail(w, http.StatusForbidden, "current password is incorrect")
+		return
+	}
+	h.limiter.ok(ip)
+	if len(req.NewPassword) < db.MinPasswordLen {
+		fail(w, http.StatusBadRequest, "password must be at least 8 characters")
+		return
+	}
+	if err := h.store.UpdateUserPassword(user, req.NewPassword); err != nil {
+		fail(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	// All previously issued tokens are now invalid (they embed the old password tag); hand out a fresh one.
+	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "token": h.makeToken(user)})
+}
+
+// ---------------------------------------------------------------------------
+// Updates
+// ---------------------------------------------------------------------------
+
+func (h *Handler) handleUpdateCheck(w http.ResponseWriter, r *http.Request) {
+	st := h.store.GetSettings()
+	res := updater.CheckAll(st.PanelGitHubURL, st.PanelMirrorURL, h.githubSocksProxy(), st.BetaBuilds, st.InstalledBetaBuild)
+	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "check": res})
+}
+
+func (h *Handler) handleUpdateStatus(w http.ResponseWriter, r *http.Request) {
+	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "job": updater.GetJobStatus()})
+}
+
+func (h *Handler) handleUpdateRemote(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		Source string `json:"source"` // "github" or "mirror"
+	}
+	_ = json.NewDecoder(http.MaxBytesReader(w, r.Body, 4096)).Decode(&req)
+	if req.Source != "mirror" && req.Source != "beta" && req.Source != "beta_mirror" {
+		req.Source = "github"
+	}
+	st := h.store.GetSettings()
+	if req.Source == "github" && st.BetaBuilds {
+		chk := updater.CheckAll(st.PanelGitHubURL, st.PanelMirrorURL, h.githubSocksProxy(), true, st.InstalledBetaBuild)
+		if !chk.GitHub.Available && chk.Beta.Available {
+			req.Source = "beta"
+		}
+	}
+	log.Printf("remote update requested from %s by %s", req.Source, r.Header.Get("X-MC-User"))
+	h.maybeSendPreUpdateBackup(req.Source)
+	err := updater.StartRemoteUpdate(req.Source, st.PanelGitHubURL, st.PanelMirrorURL, h.githubSocksProxy(), st.AllowUnverified, func(build int) {
+		_ = h.store.SetInstalledBetaBuild(build)
+	}, func() {
+		time.Sleep(1500 * time.Millisecond)
+		os.Exit(0)
+	})
+	if err != nil {
+		fail(w, http.StatusConflict, err.Error())
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "started": true})
+}
+
+func (h *Handler) handleUpdateUpload(w http.ResponseWriter, r *http.Request) {
+	r.Body = http.MaxBytesReader(w, r.Body, 140<<20)
+	if err := r.ParseMultipartForm(32 << 20); err != nil {
+		fail(w, http.StatusBadRequest, "failed to parse upload")
+		return
+	}
+	file, _, err := r.FormFile("file")
+	if err != nil {
+		fail(w, http.StatusBadRequest, "zip file is required")
+		return
+	}
+	defer file.Close()
+
+	tmpFile, err := os.CreateTemp("", "mcontrol-upload-*.zip")
+	if err != nil {
+		fail(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	tmpPath := tmpFile.Name()
+
+	if _, err := io.Copy(tmpFile, file); err != nil {
+		tmpFile.Close()
+		os.Remove(tmpPath)
+		fail(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	tmpFile.Close()
+
+	log.Printf("manual ZIP update uploaded by %s", r.Header.Get("X-MC-User"))
+	err = updater.StartZipUpdate(tmpPath, func() {
+		time.Sleep(1500 * time.Millisecond)
+		os.Exit(0)
+	})
+	if err != nil {
+		os.Remove(tmpPath)
+		fail(w, http.StatusConflict, err.Error())
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "started": true})
+}
+
+// ---------------------------------------------------------------------------
+// Local info, backup & restore
+// ---------------------------------------------------------------------------
+
+func (h *Handler) handleLocalStats(w http.ResponseWriter, r *http.Request) {
+	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "stats": sysinfo.Collect()})
+}
+
+func (h *Handler) handleLocalLogs(w http.ResponseWriter, r *http.Request) {
+	out, err := exec.Command("journalctl", "-u", "mcontrol.service", "-n", "80", "--no-pager").CombinedOutput()
+	if err != nil && len(out) == 0 {
+		writeJSON(w, http.StatusOK, map[string]any{"ok": true, "logs": "journalctl unavailable or no logs yet."})
+		return
+	}
+	logs := string(out)
+	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "logs": logs})
+}
+
+// handleBackupDB returns a ZIP with a consistent database snapshot AND the encryption key,
+// because the stored SSH credentials cannot be decrypted without the key.
+func (h *Handler) handleBackupDB(w http.ResponseWriter, r *http.Request) {
+	tmpDir, err := os.MkdirTemp("", "mcontrol-bak-*")
+	if err != nil {
+		fail(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	defer os.RemoveAll(tmpDir)
+
+	snap := filepath.Join(tmpDir, "mcontrol.db")
+	if err := h.store.Snapshot(snap); err != nil {
+		fail(w, http.StatusInternalServerError, "snapshot failed: "+err.Error())
+		return
+	}
+	dbBytes, err := os.ReadFile(snap)
+	if err != nil {
+		fail(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	keyBytes, err := os.ReadFile(h.store.KeyPath())
+	if err != nil {
+		fail(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+
+	var buf bytes.Buffer
+	zw := zip.NewWriter(&buf)
+	entries := []struct {
+		name string
+		data []byte
+	}{{"mcontrol.db", dbBytes}, {".secret.key", keyBytes}}
+	if b, err := os.ReadFile(filepath.Join(h.store.DataDir(), "tls.crt")); err == nil {
+		entries = append(entries, struct{ name string; data []byte }{"tls.crt", b})
+	}
+	if b, err := os.ReadFile(filepath.Join(h.store.DataDir(), "tls.key")); err == nil {
+		entries = append(entries, struct{ name string; data []byte }{"tls.key", b})
+	}
+	for _, f := range entries {
+		fw, err := zw.Create(f.name)
+		if err != nil {
+			fail(w, http.StatusInternalServerError, err.Error())
+			return
+		}
+		if _, err := fw.Write(f.data); err != nil {
+			fail(w, http.StatusInternalServerError, err.Error())
+			return
+		}
+	}
+	if err := zw.Close(); err != nil {
+		fail(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	w.Header().Set("Content-Type", "application/zip")
+	w.Header().Set("Content-Disposition", "attachment; filename=\"mcontrol-backup.zip\"")
+	_, _ = w.Write(buf.Bytes())
+}
+
+func readZipEntry(f *zip.File, max int64) ([]byte, error) {
+	rc, err := f.Open()
+	if err != nil {
+		return nil, err
+	}
+	defer rc.Close()
+	return io.ReadAll(io.LimitReader(rc, max))
+}
+
+func (h *Handler) handleRestoreDB(w http.ResponseWriter, r *http.Request) {
+	r.Body = http.MaxBytesReader(w, r.Body, 80<<20)
+	if err := r.ParseMultipartForm(32 << 20); err != nil {
+		fail(w, http.StatusBadRequest, "failed to parse upload")
+		return
+	}
+	file, _, err := r.FormFile("file")
+	if err != nil {
+		fail(w, http.StatusBadRequest, "backup file (.zip or .db) is required")
+		return
+	}
+	defer file.Close()
+
+	data, err := io.ReadAll(io.LimitReader(file, 64<<20))
+	if err != nil {
+		fail(w, http.StatusInternalServerError, "failed to read upload")
+		return
+	}
+
+	var dbData, keyData, certData, tlsKeyData []byte
+	legacy := false
+	if bytes.HasPrefix(data, []byte("PK")) {
+		zr, err := zip.NewReader(bytes.NewReader(data), int64(len(data)))
+		if err != nil {
+			fail(w, http.StatusBadRequest, "invalid backup archive")
+			return
+		}
+		for _, f := range zr.File {
+			switch f.Name {
+			case "mcontrol.db":
+				dbData, err = readZipEntry(f, 64<<20)
+			case ".secret.key":
+				keyData, err = readZipEntry(f, 4096)
+			case "tls.crt":
+				certData, err = readZipEntry(f, 65536)
+			case "tls.key":
+				tlsKeyData, err = readZipEntry(f, 65536)
+			}
+			if err != nil {
+				fail(w, http.StatusBadRequest, "corrupt backup archive")
+				return
+			}
+		}
+		if dbData == nil {
+			fail(w, http.StatusBadRequest, "backup archive has no mcontrol.db")
+			return
+		}
+		if keyData == nil || len(keyData) < 32 {
+			fail(w, http.StatusBadRequest, "backup archive has no valid .secret.key")
+			return
+		}
+	} else {
+		dbData = data
+		legacy = true
+	}
+	if len(dbData) < 16 || !bytes.HasPrefix(dbData, []byte("SQLite format 3\x00")) {
+		fail(w, http.StatusBadRequest, "invalid SQLite database file")
+		return
+	}
+
+	dbPath := h.store.DBPath()
+	tmpPath := dbPath + ".restore.tmp"
+	if err := os.WriteFile(tmpPath, dbData, 0600); err != nil {
+		fail(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	// Keep a safety copy of the current database and key.
+	if cur, err := os.ReadFile(dbPath); err == nil {
+		_ = os.WriteFile(dbPath+".bak", cur, 0600)
+	}
+	if curKey, err := os.ReadFile(h.store.KeyPath()); err == nil {
+		_ = os.WriteFile(h.store.KeyPath()+".bak", curKey, 0600)
+	}
+
+	msg := "Backup restored. Restarting MControl..."
+	if legacy {
+		msg = "Legacy .db restored (no key inside): saved SSH credentials only work if the key on this server is the original one. Restarting..."
+	}
+	log.Printf("database restore requested by %s", r.Header.Get("X-MC-User"))
+	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "message": msg})
+	go func() {
+		time.Sleep(600 * time.Millisecond)
+		if len(certData) > 0 && len(tlsKeyData) > 0 {
+			_ = os.WriteFile(filepath.Join(h.store.DataDir(), "tls.crt"), certData, 0600)
+			_ = os.WriteFile(filepath.Join(h.store.DataDir(), "tls.key"), tlsKeyData, 0600)
+		}
+		if err := h.store.ReplaceFiles(tmpPath, keyData); err != nil {
+			log.Printf("restore failed: %v", err)
+		}
+		os.Exit(0)
+	}()
+}
+
+func (h *Handler) handleSaveAddress(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		WebPath      string `json:"web_path"`
+		Port         int    `json:"port"`
+		ListenDomain string `json:"listen_domain"`
+		StrictDomain bool   `json:"strict_domain"`
+	}
+	if !readJSON(w, r, &req) {
+		return
+	}
+	req.WebPath = strings.Trim(strings.TrimSpace(req.WebPath), "/")
+	req.ListenDomain = strings.ToLower(strings.TrimSpace(req.ListenDomain))
+	if req.WebPath != "" && !validWebPathRe.MatchString(req.WebPath) {
+		fail(w, http.StatusBadRequest, "web path must be 3-48 chars (letters, numbers, _ or -)")
+		return
+	}
+	if req.ListenDomain != "" && !validHostRe.MatchString(req.ListenDomain) {
+		fail(w, http.StatusBadRequest, "invalid listen domain")
+		return
+	}
+	if err := h.store.UpdatePanelAddress(req.WebPath, req.Port, req.ListenDomain, req.StrictDomain); err != nil {
+		fail(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "web_path": req.WebPath, "port": req.Port, "listen_domain": req.ListenDomain, "message": "Address & Listen Domain updated! Restarting panel..."})
+	go func() {
+		time.Sleep(1200 * time.Millisecond)
+		os.Exit(0)
+	}()
+}
+
+func (h *Handler) handleSaveSecurity(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		Username     string `json:"username"`
+		TwoFAEnabled *bool  `json:"twofa_enabled"`
+	}
+	if !readJSON(w, r, &req) {
+		return
+	}
+	curUser := r.Header.Get("X-MC-User")
+	newToken := ""
+	if strings.TrimSpace(req.Username) != "" && strings.TrimSpace(req.Username) != curUser {
+		if err := h.store.UpdateUsername(curUser, req.Username); err != nil {
+			fail(w, http.StatusBadRequest, err.Error())
+			return
+		}
+		curUser = strings.TrimSpace(req.Username)
+		newToken = h.makeToken(curUser)
+	}
+	st := h.store.GetSettings()
+	en, sec := st.TwoFAEnabled, st.TwoFASecret
+	if req.TwoFAEnabled != nil {
+		en = *req.TwoFAEnabled
+		if en && sec == "" {
+			b := make([]byte, 10)
+			_, _ = rand.Read(b)
+			sec = base32.StdEncoding.WithPadding(base32.NoPadding).EncodeToString(b)
+		}
+	}
+	if err := h.store.Set2FA(en, sec); err != nil {
+		fail(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "token": newToken, "twofa_enabled": en, "twofa_secret": sec})
+}
+
+func (h *Handler) handleLocalSpeedtest(w http.ResponseWriter, r *http.Request) {
+	out, err := exec.Command("bash", "-c", sshclient.SpeedtestCmd).CombinedOutput()
+	if err != nil && len(out) == 0 {
+		fail(w, http.StatusInternalServerError, "speedtest failed: "+err.Error())
+		return
+	}
+	sr := sshclient.ParseSpeedOutput(string(out))
+	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "speed": sr})
+}
+
+func (h *Handler) handleServerSpeedtest(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(w, r)
+	if !ok {
+		return
+	}
+	srv, err := h.store.GetServerWithSecret(id)
+	if err != nil {
+		fail(w, http.StatusNotFound, "server not found")
+		return
+	}
+	var sr sshclient.SpeedResult
+	if srv.AuthMode == "peer" && srv.PeerCode != "" {
+		sr = sshclient.RunPeerSpeedtest(srv.Host, srv.AgentPort, srv.PeerCode)
+	} else {
+		sr = sshclient.RunSpeedtest(targetOf(srv))
+	}
+	if sr.Error == "" {
+		speedTxt := fmt.Sprintf("↓ %s Mbps • ↑ %s Mbps • %s ms", sr.DownloadMB, sr.UploadMB, sr.PingMs)
+		_ = h.store.SetServerSpeed(id, speedTxt)
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "speed": sr})
+}
+
+func (h *Handler) loadAgentCertPins() {
+	if h.store == nil {
+		return
+	}
+	raw := h.store.GetSetting("agent_cert_pins_json")
+	if raw == "" {
+		return
+	}
+	m := map[string]string{}
+	if err := json.Unmarshal([]byte(raw), &m); err != nil {
+		return
+	}
+	for k, fp := range m {
+		parts := strings.Split(k, ":")
+		if len(parts) >= 2 {
+			pt, _ := strconv.Atoi(parts[len(parts)-1])
+			host := strings.Join(parts[:len(parts)-1], ":")
+			if host != "" && pt > 0 && fp != "" {
+				sshclient.SetAgentCertPin(host, pt, fp)
+			}
+		}
+	}
+}
+
+func (h *Handler) saveAgentCertPin(host string, port int, fp string) {
+	if h.store == nil || host == "" || port <= 0 || fp == "" {
+		return
+	}
+	sshclient.SetAgentCertPin(host, port, fp)
+	m := map[string]string{}
+	if raw := h.store.GetSetting("agent_cert_pins_json"); raw != "" {
+		_ = json.Unmarshal([]byte(raw), &m)
+	}
+	m[strings.ToLower(strings.TrimSpace(host))+":"+strconv.Itoa(port)] = strings.ToLower(strings.TrimSpace(fp))
+	if b, err := json.Marshal(m); err == nil {
+		_ = h.store.SetSetting("agent_cert_pins_json", string(b))
+	}
+}
+
+func (h *Handler) masterBaseURL() string {
+	dir := h.store.DataDir()
+	scheme := "http"
+	if _, e1 := os.Stat(filepath.Join(dir, "tls.crt")); e1 == nil {
+		if _, e2 := os.Stat(filepath.Join(dir, "tls.key")); e2 == nil {
+			scheme = "https"
+		}
+	}
+	host := h.masterPublicIP()
+	if host == "" {
+		return ""
+	}
+	port := h.store.GetSettings().PanelPort
+	if port == "" {
+		port = h.currentPort
+	}
+	if port == "" {
+		port = "2053"
+	}
+	return fmt.Sprintf("%s://%s:%s", scheme, host, port)
+}
+
+// ServeAgentHeartbeat accepts reverse-push telemetry from Peer Agents v4 behind strict firewalls.
+var (
+	peerCodeCacheMu sync.RWMutex
+	peerCodeCache   = map[int64]string{}
+	peerCodeCacheAt time.Time
+)
+
+func (h *Handler) matchPeerByCode(code string) *db.Server {
+	codeBytes := []byte(code)
+	lookup := func(refresh bool) int64 {
+		peerCodeCacheMu.RLock()
+		fresh := !refresh && time.Since(peerCodeCacheAt) < 30*time.Second && len(peerCodeCache) > 0
+		if fresh {
+			for id, pc := range peerCodeCache {
+				if len(pc) == len(codeBytes) && subtle.ConstantTimeCompare([]byte(pc), codeBytes) == 1 {
+					peerCodeCacheMu.RUnlock()
+					return id
+				}
+			}
+			peerCodeCacheMu.RUnlock()
+			return 0
+		}
+		peerCodeCacheMu.RUnlock()
+
+		list, err := h.store.ListServers()
+		if err != nil {
+			return 0
+		}
+		next := make(map[int64]string, len(list))
+		var foundID int64
+		for _, item := range list {
+			if item.AuthMode != "peer" {
+				continue
+			}
+			if full, e := h.store.GetServerWithSecret(item.ID); e == nil && full.PeerCode != "" {
+				next[full.ID] = full.PeerCode
+				if foundID == 0 && len(full.PeerCode) == len(codeBytes) && subtle.ConstantTimeCompare([]byte(full.PeerCode), codeBytes) == 1 {
+					foundID = full.ID
+				}
+			}
+		}
+		peerCodeCacheMu.Lock()
+		peerCodeCache = next
+		peerCodeCacheAt = time.Now()
+		peerCodeCacheMu.Unlock()
+		return foundID
+	}
+	id := lookup(false)
+	if id == 0 {
+		id = lookup(true)
+	}
+	if id == 0 {
+		return nil
+	}
+	srv, err := h.store.GetServerWithSecret(id)
+	if err != nil || subtle.ConstantTimeCompare([]byte(srv.PeerCode), codeBytes) != 1 {
+		return nil
+	}
+	return srv
+}
+
+func (h *Handler) ServeAgentHeartbeat(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+	code := strings.TrimSpace(r.Header.Get("X-Peer-Code"))
+	if code == "" {
+		http.Error(w, "forbidden", http.StatusForbidden)
+		return
+	}
+	matched := h.matchPeerByCode(code)
+	if matched == nil {
+		http.Error(w, "forbidden", http.StatusForbidden)
+		return
+	}
+	var pr sshclient.ProbeResult
+	if err := json.NewDecoder(io.LimitReader(r.Body, 16384)).Decode(&pr); err != nil {
+		http.Error(w, "bad json", http.StatusBadRequest)
+		return
+	}
+	pr.Online = true
+	h.applyProbe(matched, pr)
+	writeJSON(w, http.StatusOK, map[string]any{"ok": true})
+}
+
+func (h *Handler) masterPublicIP() string {
+	stats := sysinfo.Collect()
+	if ip := strings.TrimSpace(stats.IPv4); ip != "" && ip != "N/A" {
+		return ip
+	}
+	if st := h.store.GetSettings(); strings.TrimSpace(st.ListenDomain) != "" {
+		return strings.TrimSpace(st.ListenDomain)
+	}
+	return ""
+}
+
+func (h *Handler) prepareMasterAgentDist() string {
+	st := h.store.GetSettings()
+	irBase := strings.TrimRight(strings.TrimSpace(st.PanelMirrorURL), "/")
+	ghBase := "https://github.com/htzserv/MControl/releases/download/beta-latest"
+	// Warm amd64 agent binary into Master cache in background so offline/Iran-access nodes always pull from Master
+	go func() {
+		var urls []string
+		if irBase != "" {
+			urls = append(urls, irBase+"/beta-latest/mcontrol-agent-linux-amd64", irBase+"/mcontrol-agent-linux-amd64")
+		}
+		urls = append(urls, ghBase+"/mcontrol-agent-linux-amd64")
+		_ = h.ensureCachedFile("agents/mcontrol-agent-linux-amd64", urls...)
+	}()
+	return h.masterDistBaseURL(h.createDistToken()) + "/agents"
+}
+
+
+func (h *Handler) handleToggleServerOutbound(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(w, r)
+	if !ok {
+		return
+	}
+	srv, err := h.store.GetServerWithSecret(id)
+	if err != nil {
+		fail(w, http.StatusNotFound, "server not found")
+		return
+	}
+	var req struct {
+		UseOutbound bool `json:"use_outbound"`
+	}
+	if !readJSON(w, r, &req) {
+		return
+	}
+	obActive := isOutboundActive()
+	if req.UseOutbound && !obActive {
+		fail(w, http.StatusBadRequest, "Master Outbound (Xray) is not running on 127.0.0.1:10808 — start Outbound first")
+		return
+	}
+	if err := h.store.SetServerUseOutbound(id, req.UseOutbound); err != nil {
+		fail(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	srv.UseOutbound = req.UseOutbound
+	cfg := h.loadOutboundCfg()
+	wants := h.serverWantsOutbound(srv, &cfg)
+	eff := wants && obActive
+
+	// Re-probe & re-measure pings using the updated route
+	go func(sid int64) {
+		_, _ = h.probeServer(sid)
+		if s2, e := h.store.GetServerWithSecret(sid); e == nil {
+			pMs, obMs, revMs := h.measureAllPingsForServer(s2)
+			_ = h.store.UpdateServerPings(sid, pMs, obMs, revMs)
+		}
+	}(id)
+
+	msg := "Switched server to Direct connection"
+	if eff {
+		msg = "Switched server to Master Outbound (Xray 127.0.0.1:10808)"
+	}
+	writeJSON(w, http.StatusOK, map[string]any{
+		"ok":                  true,
+		"use_outbound":        req.UseOutbound,
+		"outbound_configured": wants,
+		"effective_outbound":  eff,
+		"outbound_active":     obActive,
+		"message":             msg,
+	})
+}
+
+type pairPeerOutcome struct {
+	PeerCode     string
+	AgentPort    int
+	UsedOutbound bool
+	Source       string
+	Message      string
+}
+
+func (h *Handler) pairServerInternal(srv *db.Server) (*pairPeerOutcome, error) {
+	if srv == nil {
+		return nil, fmt.Errorf("server not found")
+	}
+	if srv.Password == "" {
+		return nil, fmt.Errorf("SSH credential required for initial pairing (use Edit to set it)")
+	}
+	b := make([]byte, 12)
+	_, _ = rand.Read(b)
+	peerCode := "MC-" + strings.ToUpper(hex.EncodeToString(b))
+	stCfg := h.store.GetSettings()
+	isIran := srv.Role == "iran" || strings.EqualFold(srv.CountryCode, "IR")
+	target := h.targetOfSrv(srv)
+	socksPx := h.serverSocksProxy(srv)
+	autoSwitchedOutbound := false
+
+	candPorts := []int{}
+	addPort := func(pt int) {
+		if pt <= 0 || pt > 65535 {
+			return
+		}
+		for _, x := range candPorts {
+			if x == pt {
+				return
+			}
+		}
+		candPorts = append(candPorts, pt)
+	}
+	addPort(srv.AgentPort)
+	for _, fixedPt := range []int{84, 847, 7483, 24819, 2054} {
+		addPort(fixedPt)
+	}
+
+	probeWithRetry := func(port int, code string) sshclient.ProbeResult {
+		var pr sshclient.ProbeResult
+		for attempt := 0; attempt < 2; attempt++ {
+			if attempt > 0 {
+				time.Sleep(450 * time.Millisecond)
+			}
+			pr = sshclient.ProbePeer(srv.Host, port, code, socksPx)
+			if pr.Online {
+				return pr
+			}
+		}
+		if socksPx == "" && isOutboundActive() {
+			obPx := fmt.Sprintf("127.0.0.1:%d", outboundSocksPort)
+			if pr2 := sshclient.ProbePeer(srv.Host, port, code, obPx); pr2.Online {
+				socksPx = obPx
+				autoSwitchedOutbound = true
+				return pr2
+			}
+		}
+		return pr
+	}
+
+	masterIP := h.masterPublicIP()
+	masterURL := h.masterBaseURL()
+	masterDistBase := h.prepareMasterAgentDist()
+	chosenPort := 0
+	keySynced := false
+	var p sshclient.ProbeResult
+	var portNotes []string
+
+	for _, tryPort := range candPorts {
+		skipBusy := (srv.AgentPort <= 0 || tryPort != srv.AgentPort)
+		tryCode := peerCode
+		sshclient.SetAgentCertPin(srv.Host, tryPort, "")
+		res := sshclient.InstallPeerAgentWithMaster(target, masterIP, masterURL, masterDistBase, tryCode, tryPort, stCfg.PanelMirrorURL, isIran, skipBusy)
+		joined := false
+		syncedHere := false
+		if idx := strings.Index(res.Output, "SYNCED_KEY:"); idx >= 0 {
+			sc := strings.TrimSpace(strings.SplitN(res.Output[idx+len("SYNCED_KEY:"):], "\n", 2)[0])
+			if sc != "" {
+				tryCode = sc
+				syncedHere = true
+			}
+		}
+		if res.Err != nil && strings.Contains(res.Output, "JOINED:") {
+			joined = true
+			res.Err = nil
+		}
+		if res.Err != nil {
+			if idx := strings.Index(res.Output, "PORT_BUSY:"); idx >= 0 {
+				procInfo := strings.TrimSpace(strings.SplitN(res.Output[idx+len("PORT_BUSY:"):], "\n", 2)[0])
+				portNotes = append(portNotes, fmt.Sprintf(":%d in use (%s)", tryPort, procInfo))
+				continue
+			}
+			portNotes = append(portNotes, fmt.Sprintf(":%d install err (%s)", tryPort, res.Err.Error()))
+			continue
+		}
+
+		p = probeWithRetry(tryPort, tryCode)
+		if !p.Online && joined {
+			if !syncedHere {
+				undo := fmt.Sprintf(`F="/etc/mcontrol-agent/peers-%d.txt"; [ -f "$F" ] && { grep -vF %s "$F" > "$F.tmp" || true; mv -f "$F.tmp" "$F"; }`, tryPort, sshclient.ShQuote(tryCode))
+				_ = sshclient.Run(target, undo, 10*time.Second, 20*time.Second)
+			}
+			portNotes = append(portNotes, fmt.Sprintf(":%d joined shared agent but unreachable from panel (%s)", tryPort, p.Error))
+			continue
+		}
+		if !p.Online {
+			svcName := fmt.Sprintf("mcontrol-agent-%d.service", tryPort)
+			chkCmd := fmt.Sprintf(`P=%d; SVC="%s"
+systemctl restart "$SVC" 2>/dev/null || true
+sleep 1.2
+ACT=$(systemctl is-active "$SVC" 2>/dev/null || echo inactive)
+LST="no"
+if ss -tln 2>/dev/null | grep -q ":${P} "; then LST="yes"; fi
+echo "SVC_STATE=${ACT} LISTENING=${LST}"`, tryPort, svcName)
+			chkRes := sshclient.Run(target, chkCmd, 10*time.Second, 20*time.Second)
+			if strings.Contains(chkRes.Output, "LISTENING=yes") {
+				hintMsg := "blocked by firewall or route (try Via Master Outbound if Iran/Foreign)"
+				if socksPx != "" {
+					hintMsg = "reachable locally on server, but Master Outbound proxy could not connect"
+				}
+				portNotes = append(portNotes, fmt.Sprintf(":%d agent active (%s)", tryPort, hintMsg))
+				if skipBusy {
+					rmCmd := fmt.Sprintf(`S="mcontrol-agent-%d.service"; systemctl disable --now "$S" >/dev/null 2>&1 || true; rm -f "/etc/systemd/system/$S" "/etc/mcontrol-agent/peers-%d.txt"; systemctl daemon-reload >/dev/null 2>&1 || true`, tryPort, tryPort)
+					_ = sshclient.Run(target, rmCmd, 10*time.Second, 20*time.Second)
+				}
+				continue
+			}
+			p = probeWithRetry(tryPort, tryCode)
+		}
+		if p.Online {
+			chosenPort = tryPort
+			peerCode = tryCode
+			keySynced = syncedHere
+			break
+		}
+		portNotes = append(portNotes, fmt.Sprintf(":%d unreachable (%s)", tryPort, p.Error))
+	}
+
+	if chosenPort == 0 || !p.Online {
+		portStrs := make([]string, 0, len(candPorts))
+		for _, pt := range candPorts {
+			portStrs = append(portStrs, strconv.Itoa(pt))
+		}
+		return nil, fmt.Errorf("peer agent failed on all ports (%s). If the agent is active, open TCP %s in the provider (cloud) firewall for the panel IP, or enable Via Master Outbound for this server", strings.Join(portNotes, " | "), strings.Join(portStrs, " / "))
+	}
+	if err := h.store.SetServerPeerMode(srv.ID, peerCode, chosenPort); err != nil {
+		return nil, err
+	}
+	if autoSwitchedOutbound {
+		_ = h.store.SetServerUseOutbound(srv.ID, true)
+	}
+	if p.AgentCertFP != "" {
+		h.saveAgentCertPin(srv.Host, chosenPort, p.AgentCertFP)
+	}
+	go h.applyProbe(srv, p)
+	srcUsed := "direct"
+	if socksPx != "" {
+		srcUsed = "outbound"
+	} else if isIran {
+		srcUsed = "iran_mirror"
+	}
+	syncNote := ""
+	if keySynced {
+		syncNote = " (Synced previous Master-IP key)"
+	}
+	if autoSwitchedOutbound {
+		syncNote += " • Auto-Outbound"
+	}
+	msg := fmt.Sprintf("Paired via Peer v4 on port :%d%s! SSH password wiped from database.", chosenPort, syncNote)
+	if isIran {
+		msg = fmt.Sprintf("Paired via Peer v4 (Iran Mirror · :%d)%s! SSH password wiped from database.", chosenPort, syncNote)
+	}
+	return &pairPeerOutcome{
+		PeerCode:     peerCode,
+		AgentPort:    chosenPort,
+		UsedOutbound: socksPx != "",
+		Source:       srcUsed,
+		Message:      msg,
+	}, nil
+}
+
+func (h *Handler) handlePairPeer(w http.ResponseWriter, r *http.Request) {
+	if err := h.checkLicenseFeature("peer_agent"); err != nil {
+		fail(w, http.StatusPaymentRequired, err.Error())
+		return
+	}
+	id, ok := pathID(w, r)
+	if !ok {
+		return
+	}
+	srv, err := h.store.GetServerWithSecret(id)
+	if err != nil {
+		fail(w, http.StatusNotFound, "server not found")
+		return
+	}
+	if srv.Password == "" {
+		fail(w, http.StatusBadRequest, "SSH credential required for initial pairing (use Edit to set it)")
+		return
+	}
+	out, err := h.pairServerInternal(srv)
+	if err != nil {
+		fail(w, http.StatusBadGateway, err.Error())
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{
+		"ok":            true,
+		"peer_code":     out.PeerCode,
+		"agent_port":    out.AgentPort,
+		"used_outbound": out.UsedOutbound,
+		"source":        out.Source,
+		"ping_ms":       srv.PingMs,
+		"country":       srv.Country,
+		"country_code":  srv.CountryCode,
+		"datacenter":    srv.Datacenter,
+		"message":       out.Message,
+	})
+}
+
+func (h *Handler) handleTestServer(w http.ResponseWriter, r *http.Request) {
+	var req serverReq
+	if !readJSON(w, r, &req) {
+		return
+	}
+	if req.SSHProfileID > 0 {
+		if prof, err := h.store.GetSSHProfileWithSecret(req.SSHProfileID); err == nil {
+			req.Username = prof.Username
+			req.Port = prof.Port
+			req.AuthType = "password"
+			req.Secret = prof.Password
+		}
+	}
+
+	if msg := req.normalize(); msg != "" {
+		fail(w, http.StatusBadRequest, msg)
+		return
+	}
+	if req.Secret == "" {
+		fail(w, http.StatusBadRequest, "SSH password or key is required to test")
+		return
+	}
+	if req.AuthType == "key" {
+		if err := sshclient.ValidateKey(req.Secret); err != nil {
+			fail(w, http.StatusBadRequest, "invalid private key: "+err.Error())
+			return
+		}
+	}
+	pingMs := sshclient.MeasurePingFromMaster(req.Host, req.Port)
+	obCfg := h.loadOutboundCfg()
+	obActive := isOutboundActive()
+	if req.UseOutbound && !obActive {
+		fail(w, http.StatusBadRequest, "Master Outbound (Xray) is not running on 127.0.0.1:10808 — start Outbound first or switch to Direct")
+		return
+	}
+	reqProxy := ""
+	if (req.UseOutbound || (req.Role == "foreign" && obCfg.UseForeign)) && obActive {
+		reqProxy = fmt.Sprintf("127.0.0.1:%d", outboundSocksPort)
+	}
+	p := sshclient.Probe(sshclient.Target{Host: req.Host, Port: req.Port, User: req.Username, Secret: req.Secret, AuthType: req.AuthType, SocksProxy: reqProxy})
+	if !p.Online {
+		writeJSON(w, http.StatusOK, map[string]any{"ok": false, "ping_ms": pingMs, "error": p.Error})
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{
+		"ok":      true,
+		"ping_ms": pingMs,
+		"cpu":     p.CPU,
+		"ram":     p.RAM,
+		"uptime":  p.Uptime,
+		"ipv4":    p.IPv4,
+	})
+}
+
+func normalizePorts(raw string) (string, []int, error) {
+	// Split on any comma or whitespace (space, tab, newline)
+	tokens := strings.FieldsFunc(raw, func(r rune) bool {
+		return r == ',' || r == ' ' || r == '\t' || r == '\n' || r == '\r' || r == ';'
+	})
+	seen := map[int]bool{}
+	var ports []int
+	var strs []string
+	for _, tok := range tokens {
+		tok = strings.TrimSpace(tok)
+		if tok == "" {
+			continue
+		}
+		p, err := strconv.Atoi(tok)
+		if err != nil || p < 1 || p > 65535 {
+			return "", nil, fmt.Errorf("invalid port: %q (must be 1-65535)", tok)
+		}
+		if !seen[p] {
+			seen[p] = true
+			ports = append(ports, p)
+			strs = append(strs, strconv.Itoa(p))
+		}
+	}
+	return strings.Join(strs, ", "), ports, nil
+}
+
+func (h *Handler) handleSaveDefaults(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		DefaultSSHUser string `json:"default_ssh_user"`
+		DefaultSSHPort int    `json:"default_ssh_port"`
+		DefaultSSHPass string `json:"default_ssh_pass"`
+		ClearPass      bool   `json:"clear_pass"`
+		SavedPorts     string `json:"saved_ports"`
+	}
+	if !readJSON(w, r, &req) {
+		return
+	}
+	if req.DefaultSSHUser != "" && !validUserRe.MatchString(strings.TrimSpace(req.DefaultSSHUser)) {
+		fail(w, http.StatusBadRequest, "invalid default SSH username")
+		return
+	}
+	normPorts, portList, err := normalizePorts(req.SavedPorts)
+	if err != nil {
+		fail(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	if err := h.store.SaveDefaults(req.DefaultSSHUser, req.DefaultSSHPort, req.DefaultSSHPass, req.ClearPass, normPorts); err != nil {
+		fail(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "saved_ports": normPorts, "ports": portList})
+}
+
+func (h *Handler) handleListSSHProfiles(w http.ResponseWriter, r *http.Request) {
+	list, err := h.store.ListSSHProfiles()
+	if err != nil {
+		fail(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "profiles": list})
+}
+
+func (h *Handler) handleAddSSHProfile(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		Name     string `json:"name"`
+		Username string `json:"username"`
+		Password string `json:"password"`
+		Port     int    `json:"port"`
+	}
+	if !readJSON(w, r, &req) {
+		return
+	}
+	req.Name = strings.TrimSpace(req.Name)
+	req.Username = strings.TrimSpace(req.Username)
+	if req.Name == "" || req.Password == "" {
+		fail(w, http.StatusBadRequest, "profile name and password are required")
+		return
+	}
+	if req.Username == "" {
+		req.Username = "root"
+	}
+	if req.Port <= 0 || req.Port > 65535 {
+		req.Port = 22
+	}
+	id, err := h.store.AddSSHProfile(req.Name, req.Username, req.Password, req.Port)
+	if err != nil {
+		fail(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "id": id})
+}
+
+func (h *Handler) handleDeleteSSHProfile(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(w, r)
+	if !ok {
+		return
+	}
+	if err := h.store.DeleteSSHProfile(id); err != nil {
+		fail(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"ok": true})
+}
+
+func (h *Handler) handleListPortProfiles(w http.ResponseWriter, r *http.Request) {
+	list, err := h.store.ListPortProfiles()
+	if err != nil {
+		fail(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "profiles": list})
+}
+
+func (h *Handler) handleAddPortProfile(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		Name  string `json:"name"`
+		Ports string `json:"ports"`
+	}
+	if !readJSON(w, r, &req) {
+		return
+	}
+	req.Name = strings.TrimSpace(req.Name)
+	if req.Name == "" {
+		fail(w, http.StatusBadRequest, "profile name is required")
+		return
+	}
+	norm, _, err := normalizePorts(req.Ports)
+	if err != nil || norm == "" {
+		fail(w, http.StatusBadRequest, "at least one valid port (1-65535) is required")
+		return
+	}
+	id, err := h.store.AddPortProfile(req.Name, norm)
+	if err != nil {
+		fail(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "id": id, "ports": norm})
+}
+
+func (h *Handler) handleDeletePortProfile(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(w, r)
+	if !ok {
+		return
+	}
+	if err := h.store.DeletePortProfile(id); err != nil {
+		fail(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"ok": true})
+}
+
+func (h *Handler) handleUpdateSSHProfile(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(w, r)
+	if !ok {
+		return
+	}
+	var req struct {
+		Name     string `json:"name"`
+		Username string `json:"username"`
+		Password string `json:"password"`
+		Port     int    `json:"port"`
+	}
+	if !readJSON(w, r, &req) {
+		return
+	}
+	req.Name = strings.TrimSpace(req.Name)
+	req.Username = strings.TrimSpace(req.Username)
+	if req.Name == "" {
+		fail(w, http.StatusBadRequest, "profile name is required")
+		return
+	}
+	if req.Username == "" {
+		req.Username = "root"
+	}
+	if req.Port <= 0 || req.Port > 65535 {
+		req.Port = 22
+	}
+	if err := h.store.UpdateSSHProfile(id, req.Name, req.Username, req.Password, req.Port); err != nil {
+		fail(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"ok": true})
+}
+
+func (h *Handler) handleUpdatePortProfile(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(w, r)
+	if !ok {
+		return
+	}
+	var req struct {
+		Name  string `json:"name"`
+		Ports string `json:"ports"`
+	}
+	if !readJSON(w, r, &req) {
+		return
+	}
+	req.Name = strings.TrimSpace(req.Name)
+	if req.Name == "" {
+		fail(w, http.StatusBadRequest, "profile name is required")
+		return
+	}
+	norm, _, err := normalizePorts(req.Ports)
+	if err != nil || norm == "" {
+		fail(w, http.StatusBadRequest, "at least one valid port (1-65535) is required")
+		return
+	}
+	if err := h.store.UpdatePortProfile(id, req.Name, norm); err != nil {
+		fail(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "ports": norm})
+}
+
+func (h *Handler) handleGetTLS(w http.ResponseWriter, r *http.Request) {
+	dir := h.store.DataDir()
+	_, e1 := os.Stat(filepath.Join(dir, "tls.crt"))
+	_, e2 := os.Stat(filepath.Join(dir, "tls.key"))
+	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "enabled": e1 == nil && e2 == nil})
+}
+
+func (h *Handler) handleSaveTLS(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		Mode string `json:"mode"` // "custom" or "selfsigned"
+		Host string `json:"host"`
+		Cert string `json:"cert"`
+		Key  string `json:"key"`
+	}
+	if !readJSON(w, r, &req) {
+		return
+	}
+	dir := h.store.DataDir()
+	certPath := filepath.Join(dir, "tls.crt")
+	keyPath := filepath.Join(dir, "tls.key")
+
+	var certPEM, keyPEM []byte
+	if req.Mode == "selfsigned" {
+		priv, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+		if err != nil {
+			fail(w, http.StatusInternalServerError, err.Error())
+			return
+		}
+		serial, _ := rand.Int(rand.Reader, new(big.Int).Lsh(big.NewInt(1), 128))
+		tmpl := x509.Certificate{
+			SerialNumber: serial,
+			Subject:      pkix.Name{CommonName: "MControl Panel"},
+			NotBefore:    time.Now().Add(-time.Hour),
+			NotAfter:     time.Now().Add(3650 * 24 * time.Hour),
+			KeyUsage:     x509.KeyUsageKeyEncipherment | x509.KeyUsageDigitalSignature,
+			ExtKeyUsage:  []x509.ExtKeyUsage{x509.ExtKeyUsageServerAuth},
+		}
+		host := strings.TrimSpace(req.Host)
+		if ip := net.ParseIP(host); ip != nil {
+			tmpl.IPAddresses = append(tmpl.IPAddresses, ip)
+		} else if host != "" {
+			tmpl.DNSNames = append(tmpl.DNSNames, host)
+		}
+		der, err := x509.CreateCertificate(rand.Reader, &tmpl, &tmpl, &priv.PublicKey, priv)
+		if err != nil {
+			fail(w, http.StatusInternalServerError, err.Error())
+			return
+		}
+		keyDER, err := x509.MarshalECPrivateKey(priv)
+		if err != nil {
+			fail(w, http.StatusInternalServerError, err.Error())
+			return
+		}
+		certPEM = pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: der})
+		keyPEM = pem.EncodeToMemory(&pem.Block{Type: "EC PRIVATE KEY", Bytes: keyDER})
+	} else {
+		certPEM = []byte(strings.TrimSpace(req.Cert))
+		keyPEM = []byte(strings.TrimSpace(req.Key))
+		if len(certPEM) == 0 || len(keyPEM) == 0 {
+			fail(w, http.StatusBadRequest, "both certificate (PEM) and private key (PEM) are required")
+			return
+		}
+		if _, err := tls.X509KeyPair(certPEM, keyPEM); err != nil {
+			fail(w, http.StatusBadRequest, "invalid certificate/key pair: "+err.Error())
+			return
+		}
+	}
+
+	if err := os.WriteFile(certPath, certPEM, 0600); err != nil {
+		fail(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	if err := os.WriteFile(keyPath, keyPEM, 0600); err != nil {
+		fail(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	exportDom := strings.TrimSpace(req.Host)
+	if exportDom == "" {
+		exportDom = h.store.GetSettings().ListenDomain
+	}
+	exportCertToRootCer(exportDom, certPEM, keyPEM)
+	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "message": "HTTPS enabled! Restarting panel..."})
+	go func() {
+		time.Sleep(1200 * time.Millisecond)
+		os.Exit(0)
+	}()
+}
+
+func (h *Handler) handleDeleteTLS(w http.ResponseWriter, r *http.Request) {
+	dir := h.store.DataDir()
+	_ = os.Remove(filepath.Join(dir, "tls.crt"))
+	_ = os.Remove(filepath.Join(dir, "tls.key"))
+	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "message": "HTTPS disabled! Restarting on HTTP..."})
+	go func() {
+		time.Sleep(1200 * time.Millisecond)
+		os.Exit(0)
+	}()
+}
+
+func (h *Handler) handleSavePanelName(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		PanelName string `json:"panel_name"`
+	}
+	if !readJSON(w, r, &req) {
+		return
+	}
+	req.PanelName = strings.TrimSpace(req.PanelName)
+	if len(req.PanelName) > 64 {
+		fail(w, http.StatusBadRequest, "panel name is too long (max 64 chars)")
+		return
+	}
+	if err := h.store.SetPanelName(req.PanelName); err != nil {
+		fail(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "panel_name": req.PanelName})
+}
+
+func (h *Handler) handleServerTweak(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(w, r)
+	if !ok {
+		return
+	}
+	var req struct {
+		Action   string `json:"action"`
+		Password string `json:"password"`
+		Username string `json:"username"`
+	}
+	if !readJSON(w, r, &req) {
+		return
+	}
+	srv, err := h.store.GetServerWithSecret(id)
+	if err != nil {
+		fail(w, http.StatusNotFound, "server not found")
+		return
+	}
+	if srv.AuthMode != "peer" && srv.Password == "" {
+		fail(w, http.StatusBadRequest, "SSH credential or Peer Agent required for tweaks")
+		return
+	}
+
+	var cmd string
+	switch req.Action {
+	case "fw_off":
+		cmd = `sudo ufw disable 2>/dev/null || true; sudo systemctl stop firewalld 2>/dev/null || true; sudo systemctl disable firewalld 2>/dev/null || true; sudo iptables -P INPUT ACCEPT 2>/dev/null || true; sudo iptables -F 2>/dev/null || true; echo "Firewall disabled & flushed."`
+	case "fw_on":
+		cmd = `if command -v ufw >/dev/null 2>&1; then sudo ufw allow 22/tcp >/dev/null 2>&1 || true; sudo ufw --force enable; else echo "UFW not installed on this server."; fi`
+	case "bbr_on":
+		cmd = `sudo sysctl -w net.core.default_qdisc=fq net.ipv4.tcp_congestion_control=bbr && (grep -q "tcp_congestion_control=bbr" /etc/sysctl.conf || printf "\nnet.core.default_qdisc=fq\nnet.ipv4.tcp_congestion_control=bbr\n" | sudo tee -a /etc/sysctl.conf >/dev/null) && echo "BBR enabled: $(sysctl -n net.ipv4.tcp_congestion_control)"`
+	case "bbr_off":
+		cmd = `sudo sysctl -w net.ipv4.tcp_congestion_control=cubic && echo "BBR disabled (switched to cubic)."`
+	case "ipv6_on":
+		cmd = `sudo sysctl -w net.ipv6.conf.all.disable_ipv6=0 net.ipv6.conf.default.disable_ipv6=0 net.ipv6.conf.lo.disable_ipv6=0 && echo "IPv6 enabled."`
+	case "ipv6_off":
+		cmd = `sudo sysctl -w net.ipv6.conf.all.disable_ipv6=1 net.ipv6.conf.default.disable_ipv6=1 net.ipv6.conf.lo.disable_ipv6=1 && echo "IPv6 disabled."`
+	case "net_opt":
+		cmd = `cat <<'EOF' | sudo tee /etc/sysctl.d/99-mcontrol-opt.conf >/dev/null
+net.core.default_qdisc=fq
+net.ipv4.tcp_congestion_control=bbr
+net.ipv4.tcp_fastopen=3
+net.core.somaxconn=65535
+net.ipv4.tcp_max_syn_backlog=65535
+net.core.rmem_max=16777216
+net.core.wmem_max=16777216
+net.ipv4.ip_forward=1
+EOF
+sudo sysctl --system >/dev/null 2>&1 || sudo sysctl -p /etc/sysctl.d/99-mcontrol-opt.conf; echo "Kernel network & tunnel sysctl optimized."`
+	case "clear_cache":
+		cmd = `sync; echo 3 | sudo tee /proc/sys/vm/drop_caches >/dev/null 2>&1 || true; sudo journalctl --vacuum-time=2d 2>/dev/null || true; echo "RAM cache & old logs cleaned."`
+	case "enable_root":
+		pass := strings.TrimSpace(req.Password)
+		if pass == "" {
+			cmd = `sudo sed -i -E 's/^#?PermitRootLogin.*/PermitRootLogin yes/' /etc/ssh/sshd_config && sudo sed -i -E 's/^#?PasswordAuthentication.*/PasswordAuthentication yes/' /etc/ssh/sshd_config && (sudo systemctl restart ssh 2>/dev/null || sudo systemctl restart sshd 2>/dev/null) && echo "Root SSH login enabled."`
+		} else {
+			cmd = fmt.Sprintf(`echo %s | sudo chpasswd && sudo sed -i -E 's/^#?PermitRootLogin.*/PermitRootLogin yes/' /etc/ssh/sshd_config && sudo sed -i -E 's/^#?PasswordAuthentication.*/PasswordAuthentication yes/' /etc/ssh/sshd_config && (sudo systemctl restart ssh 2>/dev/null || sudo systemctl restart sshd 2>/dev/null) && echo "Root SSH login enabled & root password updated."`, sshclient.ShQuote("root:"+pass))
+		}
+	case "change_pass":
+		user := strings.TrimSpace(req.Username)
+		if user == "" {
+			user = srv.Username
+		}
+		if !validUserRe.MatchString(user) {
+			fail(w, http.StatusBadRequest, "invalid username")
+			return
+		}
+		pass := strings.TrimSpace(req.Password)
+		if len(pass) < 4 {
+			fail(w, http.StatusBadRequest, "password must be at least 4 characters")
+			return
+		}
+		cmd = fmt.Sprintf(`echo %s | sudo chpasswd && echo "Password updated for user %s."`, sshclient.ShQuote(user+":"+pass), user)
+	case "reboot":
+		cmd = `nohup bash -c 'sleep 1 && sudo reboot' >/dev/null 2>&1 & echo "Reboot scheduled."`
+	default:
+		fail(w, http.StatusBadRequest, "unknown tweak action")
+		return
+	}
+
+	log.Printf("tweak %s on server %d by %s", req.Action, id, r.Header.Get("X-MC-User"))
+	res := h.runOnServer(srv, cmd, 35*time.Second)
+	if res.Err != nil && !sshclient.IsExitError(res.Err) {
+		fail(w, http.StatusBadGateway, res.Err.Error())
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"ok": res.Err == nil, "output": res.Output, "error": func() string { if res.Err != nil { return res.Err.Error() }; return "" }()})
+}
+
+func verifyTOTP(secretB32, code string) bool {
+	code = strings.ReplaceAll(strings.TrimSpace(code), " ", "")
+	if len(code) != 6 {
+		return false
+	}
+	key, err := base32.StdEncoding.WithPadding(base32.NoPadding).DecodeString(strings.ToUpper(strings.TrimSpace(secretB32)))
+	if err != nil {
+		// Backward compatibility if an older hex secret was stored
+		if b, err2 := hex.DecodeString(strings.TrimSpace(secretB32)); err2 == nil {
+			key = b
+		} else {
+			return false
+		}
+	}
+	nowStep := time.Now().Unix() / 30
+	for _, delta := range []int64{-1, 0, 1} {
+		var msg [8]byte
+		binary.BigEndian.PutUint64(msg[:], uint64(nowStep+delta))
+		mac := hmac.New(sha1.New, key)
+		mac.Write(msg[:])
+		sum := mac.Sum(nil)
+		off := sum[len(sum)-1] & 0x0f
+		binCode := (int(sum[off]&0x7f) << 24) | (int(sum[off+1]) << 16) | (int(sum[off+2]) << 8) | int(sum[off+3])
+		otp := fmt.Sprintf("%06d", binCode%1000000)
+		if subtle.ConstantTimeCompare([]byte(otp), []byte(code)) == 1 {
+			return true
+		}
+	}
+	return false
+}
+
+func (h *Handler) runOnServer(srv *db.Server, cmd string, timeout time.Duration) sshclient.Result {
+	px := h.serverSocksProxy(srv)
+	if srv.AuthMode == "peer" && srv.PeerCode != "" {
+		return sshclient.PeerExec(srv.Host, srv.AgentPort, srv.PeerCode, cmd, timeout, px)
+	}
+	return sshclient.Run(h.targetOfSrv(srv), cmd, 10*time.Second, timeout)
+}
+
+func (h *Handler) handleLogout(w http.ResponseWriter, r *http.Request) {
+	user := r.Header.Get("X-MC-User")
+	if user != "" {
+		_ = h.store.BumpTokenVersion(user)
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"ok": true})
+}
+
+func (h *Handler) handleUnpairPeer(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(w, r)
+	if !ok {
+		return
+	}
+	if err := h.store.UnpairServer(id); err != nil {
+		fail(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "message": "Server unpaired. Use Edit to set SSH credentials if needed."})
+}
+
+func (h *Handler) handleUpdatePeerAgent(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(w, r)
+	if !ok {
+		return
+	}
+	srv, err := h.store.GetServerWithSecret(id)
+	if err != nil {
+		fail(w, http.StatusNotFound, "server not found")
+		return
+	}
+	if srv.PeerCode == "" {
+		fail(w, http.StatusBadRequest, "server is not paired with Peer Code")
+		return
+	}
+	stCfg := h.store.GetSettings()
+	isIran := srv.Role == "iran" || strings.EqualFold(srv.CountryCode, "IR")
+	script := sshclient.PeerAgentInstallScriptWithMaster(h.masterPublicIP(), h.masterBaseURL(), h.prepareMasterAgentDist(), srv.PeerCode, "", srv.AgentPort, stCfg.PanelMirrorURL, isIran, false)
+	var res sshclient.Result
+	if srv.AuthMode == "peer" {
+		bgCmd := fmt.Sprintf("nohup bash -c %s >/tmp/mc-agent-upd.log 2>&1 & echo 'Agent v4.1 (Veil) upgrade triggered.'", sshclient.ShQuote(script))
+		res = sshclient.PeerExec(srv.Host, srv.AgentPort, srv.PeerCode, bgCmd, 15*time.Second)
+		if res.Err != nil && srv.Password != "" {
+			res = sshclient.Run(h.targetOfSrv(srv), script, 10*time.Second, 45*time.Second)
+		}
+	} else if srv.Password != "" {
+		res = sshclient.Run(h.targetOfSrv(srv), script, 10*time.Second, 45*time.Second)
+	} else {
+		fail(w, http.StatusBadRequest, "cannot upgrade agent (old agent lacks /exec and no SSH password stored; Edit server to set SSH password once, then Pair again)")
+		return
+	}
+	if res.Err != nil {
+		fail(w, http.StatusBadGateway, "agent update failed: "+res.Err.Error())
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "message": "Peer Agent v4.1 (Veil + TLS + Exec) updated!"})
+}
+
+func (h *Handler) handleRotatePeerKey(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(w, r)
+	if !ok {
+		return
+	}
+	srv, err := h.store.GetServerWithSecret(id)
+	if err != nil {
+		fail(w, http.StatusNotFound, "server not found")
+		return
+	}
+	if srv.AuthMode != "peer" || srv.PeerCode == "" {
+		fail(w, http.StatusBadRequest, "server must be in Peer Mode to rotate key")
+		return
+	}
+	b := make([]byte, 12)
+	_, _ = rand.Read(b)
+	newCode := "MC-" + strings.ToUpper(hex.EncodeToString(b))
+	agentPort := srv.AgentPort
+	if agentPort <= 0 {
+		agentPort = 2054
+	}
+	stCfg := h.store.GetSettings()
+	isIran := srv.Role == "iran" || strings.EqualFold(srv.CountryCode, "IR")
+	script := sshclient.PeerAgentInstallScriptV4(h.masterPublicIP(), h.masterBaseURL(), newCode, srv.PeerCode, agentPort, stCfg.PanelMirrorURL, isIran, false)
+	bgCmd := fmt.Sprintf("nohup bash -c %s >/tmp/mc-agent-rot.log 2>&1 & echo 'ROTATE_STARTED'", sshclient.ShQuote("sleep 1\n"+script))
+	res := sshclient.PeerExec(srv.Host, agentPort, srv.PeerCode, bgCmd, 15*time.Second)
+	if res.Err != nil {
+		fail(w, http.StatusBadGateway, "failed to reach agent for key rotation: "+res.Err.Error())
+		return
+	}
+	time.Sleep(3500 * time.Millisecond)
+	p := sshclient.ProbePeer(srv.Host, agentPort, newCode, h.serverSocksProxy(srv))
+	if !p.Online {
+		fail(w, http.StatusBadGateway, "key rotated on agent but new key probe failed: "+p.Error)
+		return
+	}
+	if err := h.store.SetServerPeerMode(id, newCode, agentPort); err != nil {
+		fail(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	h.logAudit(r.Header.Get("X-MC-User"), "POST", r.URL.Path, "Rotated Peer Agent key for "+srv.Name)
+	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "peer_code": newCode, "message": "Peer Agent key rotated & verified!"})
+}
+
+func (h *Handler) handleCanaryAgentRollout(w http.ResponseWriter, r *http.Request) {
+	srvs, err := h.store.ListServers()
+	if err != nil {
+		fail(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	var peers []db.Server
+	for _, s := range srvs {
+		if s.AuthMode == "peer" {
+			if full, e := h.store.GetServerWithSecret(s.ID); e == nil && full.PeerCode != "" {
+				peers = append(peers, *full)
+			}
+		}
+	}
+	if len(peers) == 0 {
+		fail(w, http.StatusBadRequest, "no paired Peer Agent nodes found")
+		return
+	}
+	stCfg := h.store.GetSettings()
+	canary := peers[0]
+	isIranC := canary.Role == "iran" || strings.EqualFold(canary.CountryCode, "IR")
+	cScript := sshclient.PeerAgentInstallScriptV4(h.masterPublicIP(), h.masterBaseURL(), canary.PeerCode, "", canary.AgentPort, stCfg.PanelMirrorURL, isIranC, false)
+	cBg := fmt.Sprintf("nohup bash -c %s >/tmp/mc-agent-upd.log 2>&1 & echo 'CANARY_OK'", sshclient.ShQuote("sleep 1\n"+cScript))
+	if res := sshclient.PeerExec(canary.Host, canary.AgentPort, canary.PeerCode, cBg, 15*time.Second); res.Err != nil {
+		fail(w, http.StatusBadGateway, fmt.Sprintf("Canary node %s failed before rollout: %s", canary.Name, res.Err.Error()))
+		return
+	}
+	time.Sleep(3500 * time.Millisecond)
+	if p := sshclient.ProbePeer(canary.Host, canary.AgentPort, canary.PeerCode, h.serverSocksProxy(&canary)); !p.Online {
+		fail(w, http.StatusBadGateway, fmt.Sprintf("Canary node %s failed health check after update — rollout aborted!", canary.Name))
+		return
+	}
+	updated := 1
+	for _, s := range peers[1:] {
+		isIran := s.Role == "iran" || strings.EqualFold(s.CountryCode, "IR")
+		sc := sshclient.PeerAgentInstallScriptV4(h.masterPublicIP(), h.masterBaseURL(), s.PeerCode, "", s.AgentPort, stCfg.PanelMirrorURL, isIran, false)
+		bg := fmt.Sprintf("nohup bash -c %s >/tmp/mc-agent-upd.log 2>&1 & echo 'OK'", sshclient.ShQuote("sleep 1\n"+sc))
+		if r2 := sshclient.PeerExec(s.Host, s.AgentPort, s.PeerCode, bg, 15*time.Second); r2.Err == nil {
+			updated++
+		}
+	}
+	h.logAudit(r.Header.Get("X-MC-User"), "POST", r.URL.Path, fmt.Sprintf("Canary agent rollout succeeded (%d/%d nodes)", updated, len(peers)))
+	writeJSON(w, http.StatusOK, map[string]any{
+		"ok":      true,
+		"canary":  canary.Name,
+		"updated": updated,
+		"total":   len(peers),
+		"message": fmt.Sprintf("Canary (%s) verified healthy! Rolled out to %d/%d agent nodes.", canary.Name, updated, len(peers)),
+	})
+}
+
+func (h *Handler) handleLocalTweak(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		Action string `json:"action"`
+	}
+	if !readJSON(w, r, &req) {
+		return
+	}
+	var cmd string
+	switch req.Action {
+	case "fw_off":
+		cmd = `ufw disable 2>/dev/null || true; systemctl stop firewalld 2>/dev/null || true; systemctl disable firewalld 2>/dev/null || true; iptables -P INPUT ACCEPT 2>/dev/null || true; iptables -F 2>/dev/null || true; echo "Master firewall disabled & flushed."`
+	case "fw_on":
+		cmd = `if command -v ufw >/dev/null 2>&1; then ufw allow 22/tcp >/dev/null 2>&1 || true; ufw --force enable; else echo "UFW not installed on Master."; fi`
+	case "bbr_on":
+		cmd = `sysctl -w net.core.default_qdisc=fq net.ipv4.tcp_congestion_control=bbr && (grep -q "tcp_congestion_control=bbr" /etc/sysctl.conf || printf "\nnet.core.default_qdisc=fq\nnet.ipv4.tcp_congestion_control=bbr\n" >> /etc/sysctl.conf) && echo "BBR enabled on Master: $(sysctl -n net.ipv4.tcp_congestion_control)"`
+	case "bbr_off":
+		cmd = `sysctl -w net.ipv4.tcp_congestion_control=cubic && echo "BBR disabled on Master (cubic)."`
+	case "ipv6_on":
+		cmd = `sysctl -w net.ipv6.conf.all.disable_ipv6=0 net.ipv6.conf.default.disable_ipv6=0 net.ipv6.conf.lo.disable_ipv6=0 && echo "IPv6 enabled on Master."`
+	case "ipv6_off":
+		cmd = `sysctl -w net.ipv6.conf.all.disable_ipv6=1 net.ipv6.conf.default.disable_ipv6=1 net.ipv6.conf.lo.disable_ipv6=1 && echo "IPv6 disabled on Master."`
+	case "net_opt":
+		cmd = `cat <<'EOF' > /etc/sysctl.d/99-mcontrol-opt.conf
+net.core.default_qdisc=fq
+net.ipv4.tcp_congestion_control=bbr
+net.ipv4.tcp_fastopen=3
+net.core.somaxconn=65535
+net.ipv4.tcp_max_syn_backlog=65535
+net.core.rmem_max=16777216
+net.core.wmem_max=16777216
+net.ipv4.ip_forward=1
+EOF
+sysctl --system >/dev/null 2>&1 || sysctl -p /etc/sysctl.d/99-mcontrol-opt.conf; echo "Master kernel network optimized."`
+	case "clear_cache":
+		cmd = `sync; echo 3 > /proc/sys/vm/drop_caches 2>/dev/null || true; journalctl --vacuum-time=2d 2>/dev/null || true; echo "Master RAM cache & old logs cleaned."`
+	case "reboot":
+		cmd = `nohup bash -c 'sleep 1 && reboot' >/dev/null 2>&1 & echo "Master reboot scheduled."`
+	default:
+		fail(w, http.StatusBadRequest, "unknown tweak action")
+		return
+	}
+	log.Printf("master tweak %s by %s", req.Action, r.Header.Get("X-MC-User"))
+	out, err := exec.Command("bash", "-c", cmd).CombinedOutput()
+	errStr := ""
+	if err != nil {
+		errStr = err.Error()
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"ok": err == nil, "output": strings.TrimSpace(string(out)), "error": errStr})
+}
+
+var validDomainRe = regexp.MustCompile(`^[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?(\.[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?)+$`)
+
+// exportCertToRootCer mirrors issued/saved SSL certificates into /root/cer/<domain>/
+// as fullchain.key and pem.key for external services (e.g. Xray, 3x-ui, Nginx).
+func exportCertToRootCer(domain string, certPEM, keyPEM []byte) {
+	if len(certPEM) == 0 || len(keyPEM) == 0 {
+		return
+	}
+	dom := strings.ToLower(strings.TrimSpace(domain))
+	dom = strings.TrimPrefix(dom, "https://")
+	dom = strings.TrimPrefix(dom, "http://")
+	if idx := strings.IndexAny(dom, "/:"); idx >= 0 {
+		dom = dom[:idx]
+	}
+	if dom == "" || strings.Contains(dom, "..") || strings.ContainsAny(dom, `/\ `) {
+		dom = "default"
+	}
+	dstDir := filepath.Join("/root/cer", dom)
+	if err := os.MkdirAll(dstDir, 0755); err != nil {
+		log.Printf("exportCertToRootCer mkdir %s: %v", dstDir, err)
+		return
+	}
+	if err := os.WriteFile(filepath.Join(dstDir, "fullchain.key"), certPEM, 0644); err != nil {
+		log.Printf("exportCertToRootCer write fullchain.key: %v", err)
+	}
+	if err := os.WriteFile(filepath.Join(dstDir, "pem.key"), keyPEM, 0600); err != nil {
+		log.Printf("exportCertToRootCer write pem.key: %v", err)
+	}
+}
+
+func exportCertFilesToRootCer(domain, certPath, keyPath string) {
+	c, err1 := os.ReadFile(certPath)
+	k, err2 := os.ReadFile(keyPath)
+	if err1 == nil && err2 == nil {
+		exportCertToRootCer(domain, c, k)
+	}
+}
+
+func (h *Handler) handleIssueACME(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		Domain string `json:"domain"`
+		Email  string `json:"email"`
+	}
+	if !readJSON(w, r, &req) {
+		return
+	}
+	domain := strings.ToLower(strings.TrimSpace(req.Domain))
+	email := strings.TrimSpace(req.Email)
+	if !validDomainRe.MatchString(domain) {
+		fail(w, http.StatusBadRequest, "please enter a valid domain name (e.g. panel.example.com)")
+		return
+	}
+	if email == "" {
+		email = "admin@" + domain
+	}
+	dir := h.store.DataDir()
+	certPath := filepath.Join(dir, "tls.crt")
+	keyPath := filepath.Join(dir, "tls.key")
+
+	// Install/use certbot (or acme.sh fallback) to issue a real Let's Encrypt certificate on port 80
+	script := fmt.Sprintf(`set -e
+DOM=%s
+MAIL=%s
+CRT=%s
+KEY=%s
+if ! command -v certbot >/dev/null 2>&1; then
+  if command -v apt-get >/dev/null 2>&1; then
+    DEBIAN_FRONTEND=noninteractive apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq certbot >/dev/null
+  elif command -v dnf >/dev/null 2>&1; then
+    dnf install -y -q certbot >/dev/null
+  elif command -v yum >/dev/null 2>&1; then
+    yum install -y -q certbot >/dev/null
+  fi
+fi
+if command -v certbot >/dev/null 2>&1; then
+  certbot certonly --standalone --non-interactive --agree-tos --email "$MAIL" -d "$DOM" --keep-until-expiring --preferred-challenges http
+  cp -f "/etc/letsencrypt/live/$DOM/fullchain.pem" "$CRT"
+  cp -f "/etc/letsencrypt/live/$DOM/privkey.pem" "$KEY"
+  chmod 600 "$CRT" "$KEY"
+  echo "SSL certificate issued successfully via Let's Encrypt (certbot) for $DOM"
+else
+  if [ ! -x /root/.acme.sh/acme.sh ]; then
+    curl -fsSL https://get.acme.sh | sh -s email="$MAIL"
+  fi
+  /root/.acme.sh/acme.sh --set-default-ca --server letsencrypt
+  /root/.acme.sh/acme.sh --issue --standalone -d "$DOM" --force
+  /root/.acme.sh/acme.sh --install-cert -d "$DOM" --fullchain-file "$CRT" --key-file "$KEY"
+  chmod 600 "$CRT" "$KEY"
+  echo "SSL certificate issued successfully via Let's Encrypt (acme.sh) for $DOM"
+fi
+`, sshclient.ShQuote(domain), sshclient.ShQuote(email), sshclient.ShQuote(certPath), sshclient.ShQuote(keyPath))
+
+	log.Printf("issuing Let's Encrypt SSL for %s by %s", domain, r.Header.Get("X-MC-User"))
+	out, err := exec.Command("bash", "-c", script).CombinedOutput()
+	if err != nil {
+		writeJSON(w, http.StatusBadGateway, map[string]any{
+			"ok":     false,
+			"error":  "SSL issuance failed (ensure DNS A record points to this server & port 80 is free)",
+			"output": strings.TrimSpace(string(out)),
+		})
+		return
+	}
+	exportCertFilesToRootCer(domain, certPath, keyPath)
+	_ = h.store.SetListenDomain(domain)
+	st := h.store.GetSettings()
+	writeJSON(w, http.StatusOK, map[string]any{
+		"ok":       true,
+		"domain":   domain,
+		"port":     st.PanelPort,
+		"web_path": st.WebPath,
+		"output":   strings.TrimSpace(string(out)),
+		"message":  "Let's Encrypt SSL issued for " + domain + "! Restarting on HTTPS...",
+	})
+	go func() {
+		time.Sleep(1500 * time.Millisecond)
+		os.Exit(0)
+	}()
+}
+
+func (h *Handler) handleLocalCleanCache(w http.ResponseWriter, r *http.Request) {
+	cmd := exec.Command("sh", "-c", "sync; echo 3 > /proc/sys/vm/drop_caches 2>/dev/null || true; rm -rf /tmp/mcontrol-tmp-* 2>/dev/null || true")
+	_ = cmd.Run()
+	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "message": "Master RAM & temp cache cleaned!"})
+}
+
+func (h *Handler) handleLocalRestart(w http.ResponseWriter, r *http.Request) {
+	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "message": "Restarting MControl panel..."})
+	go func() {
+		time.Sleep(500 * time.Millisecond)
+		_ = exec.Command("systemctl", "restart", "mcontrol.service").Run()
+	}()
+}

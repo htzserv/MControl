@@ -1,0 +1,3313 @@
+package api
+
+import (
+	"crypto/rand"
+	"crypto/sha256"
+	"encoding/base64"
+	"encoding/hex"
+	"encoding/json"
+	"fmt"
+	"math"
+	"regexp"
+	"strconv"
+	"log"
+	"net"
+	"net/http"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/htzserv/MControl/internal/db"
+	"github.com/htzserv/MControl/internal/sshclient"
+)
+
+func randTunnelToken() string {
+	b := make([]byte, 12)
+	_, _ = rand.Read(b)
+	return hex.EncodeToString(b)
+}
+
+type tunnelLivePing struct {
+	PingMs        string  `json:"ping_ms"`
+	ServiceActive bool    `json:"service_active"`
+	Connected     bool    `json:"connected"`
+	ConnState     string  `json:"conn_state"`
+	ConnCount     int     `json:"conn_count"`
+	ConnDetail    string  `json:"conn_detail"`
+	RxRate        string  `json:"rx_rate"`
+	TxRate        string  `json:"tx_rate"`
+	RxBps         float64 `json:"rx_bps"`
+	TxBps         float64 `json:"tx_bps"`
+	RxTotal       string  `json:"rx_total"`
+	TxTotal       string  `json:"tx_total"`
+	TotalTraffic  string  `json:"total_traffic"`
+	Uptime        string  `json:"uptime"`
+	UptimeSec     int64   `json:"uptime_sec"`
+}
+
+func fmtTunUptime(sec int64) string {
+	if sec < 0 {
+		return "—"
+	}
+	if sec < 60 {
+		return fmt.Sprintf("%ds", sec)
+	}
+	d := sec / 86400
+	h := (sec % 86400) / 3600
+	m := (sec % 3600) / 60
+	if d > 0 {
+		return fmt.Sprintf("%dd %02dh", d, h)
+	}
+	if h > 0 {
+		return fmt.Sprintf("%dh %02dm", h, m)
+	}
+	return fmt.Sprintf("%dm", m)
+}
+
+func fmtTunBytes(b uint64) string {
+	if b == 0 {
+		return "0 B"
+	}
+	f := float64(b)
+	if f < 1024 {
+		return fmt.Sprintf("%d B", b)
+	}
+	if f < 1024*1024 {
+		return fmt.Sprintf("%.1f KB", f/1024)
+	}
+	if f < 1024*1024*1024 {
+		return fmt.Sprintf("%.2f MB", f/(1024*1024))
+	}
+	if f < 1024*1024*1024*1024 {
+		return fmt.Sprintf("%.2f GB", f/(1024*1024*1024))
+	}
+	return fmt.Sprintf("%.2f TB", f/(1024*1024*1024*1024))
+}
+
+type tunTrafficSample struct {
+	rx uint64
+	tx uint64
+	at time.Time
+}
+
+var (
+	tunTrafficMu    sync.Mutex
+	tunTrafficCache = map[int64]tunTrafficSample{}
+)
+
+func fmtTunRate(bps float64) string {
+	if bps <= 0 {
+		return "0 B/s"
+	}
+	if bps < 1024 {
+		return fmt.Sprintf("%.0f B/s", bps)
+	}
+	if bps < 1024*1024 {
+		return fmt.Sprintf("%.1f KB/s", bps/1024)
+	}
+	if bps < 1024*1024*1024 {
+		return fmt.Sprintf("%.2f MB/s", bps/(1024*1024))
+	}
+	return fmt.Sprintf("%.2f GB/s", bps/(1024*1024*1024))
+}
+
+// handleTunnelLivePings runs fast concurrent live RTT, service status & live RX/TX throughput checks
+// for all tunnels (or ?id=<id>), grouped by entry (Iran) server so each node runs a single batch.
+func (h *Handler) handleTunnelLivePings(w http.ResponseWriter, r *http.Request) {
+	onlyID, _ := strconv.ParseInt(strings.TrimSpace(r.URL.Query().Get("id")), 10, 64)
+	tuns, err := h.store.ListTunnels()
+	if err != nil {
+		fail(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	srvs, _ := h.store.ListServers()
+	srvHost := map[int64]db.Server{}
+	for _, s := range srvs {
+		srvHost[s.ID] = s
+	}
+
+	byIran := map[int64][]db.Tunnel{}
+	baseRxMap := map[int64]uint64{}
+	baseTxMap := map[int64]uint64{}
+	for _, t := range tuns {
+		if onlyID > 0 && t.ID != onlyID {
+			continue
+		}
+		if t.IranServerID <= 0 {
+			continue
+		}
+		if strings.TrimSpace(t.ExtraJSON) != "" {
+			var ex backhaulExtraOpts
+			if json.Unmarshal([]byte(t.ExtraJSON), &ex) == nil {
+				baseRxMap[t.ID] = ex.TrafficRxBase
+				baseTxMap[t.ID] = ex.TrafficTxBase
+			}
+		}
+		byIran[t.IranServerID] = append(byIran[t.IranServerID], t)
+	}
+
+	now := time.Now()
+	hasBaseline := map[int64]bool{}
+	tunTrafficMu.Lock()
+	for id, smp := range tunTrafficCache {
+		if now.Sub(smp.at) < 45*time.Second {
+			hasBaseline[id] = true
+		}
+	}
+	tunTrafficMu.Unlock()
+
+	var mu sync.Mutex
+	results := map[string]tunnelLivePing{}
+	var wg sync.WaitGroup
+
+	// Reads cumulative RX/TX bytes for:
+	// - Kernel tunnels (mode=iface): /sys/class/net/<iface>/statistics/{rx,tx}_bytes
+	//   with auto-discovery of adopted tunnel NIC by remote IP, /proc/net/dev fallback,
+	//   and iptables FORWARD mc_tun_<id> counter fallback.
+	// - Userspace tunnels (mode=svc): systemd IPAccounting -> ss -ti socket counters.
+	const readBytesFn = `mc_find_kern_iface() {
+  local want="$1" rhost="$2" found=""
+  if [ -n "$want" ] && [ -d "/sys/class/net/$want" ]; then
+    echo "$want"
+    return
+  fi
+  if [ -n "$rhost" ]; then
+    found=$(ip -o tunnel show 2>/dev/null | awk -v r="$rhost" '$0 ~ ("remote " r "([^0-9a-fA-F:]|$)") {sub(/:$/,"",$1); print $1; exit}')
+    [ -z "$found" ] && found=$(ip -o -d link show 2>/dev/null | awk -v r="$rhost" '($0 ~ /gre|ipip|vxlan|wireguard/) && ($0 ~ ("remote " r "([^0-9a-fA-F:]|$)")) {sub(/:$/,"",$2); sub(/@.*/,"",$2); print $2; exit}')
+  fi
+  echo "${found:-$want}"
+}
+mc_read_bytes() {
+  local mode="$1" key="$2" arg3="$3" arg4="$4" rx=0 tx=0
+  if [ "$mode" = "iface" ]; then
+    local dev="$key"
+    if [ ! -d "/sys/class/net/$dev" ]; then
+      dev=$(mc_find_kern_iface "$key" "$arg4")
+    fi
+    if [ -n "$dev" ] && [ -r "/sys/class/net/$dev/statistics/rx_bytes" ]; then
+      rx=$(cat "/sys/class/net/$dev/statistics/rx_bytes" 2>/dev/null || echo 0)
+      tx=$(cat "/sys/class/net/$dev/statistics/tx_bytes" 2>/dev/null || echo 0)
+    elif [ -n "$dev" ] && [ -r /proc/net/dev ]; then
+      read -r rx tx < <(awk -v d="${dev}:" '$1==d {print $2+0, $10+0; found=1; exit} END{if(!found) print "0 0"}' /proc/net/dev 2>/dev/null)
+    fi
+    # Fallback to iptables FORWARD rule counters tagged with mc_tun_<id> if NIC stats are still 0
+    if [ "${rx:-0}" -eq 0 ] 2>/dev/null && [ "${tx:-0}" -eq 0 ] 2>/dev/null && [ -n "$arg3" ]; then
+      read -r rx tx < <(iptables -w 2 -L FORWARD -vnx 2>/dev/null | awk -v tag="$arg3" -v d="$dev" '
+        index($0, tag) {
+          if ($6 == d) r += $2+0
+          else if ($7 == d) t += $2+0
+        }
+        END { printf "%d %d\n", r+0, t+0 }')
+    fi
+  else
+    local v1 v2
+    v1=$(systemctl show "$key" -p IPIngressBytes --value 2>/dev/null || true)
+    v2=$(systemctl show "$key" -p IPEgressBytes --value 2>/dev/null || true)
+    if [[ "$v1" =~ ^[0-9]+$ ]] && [[ "$v2" =~ ^[0-9]+$ ]] && [ "${#v1}" -lt 19 ] && [ "${#v2}" -lt 19 ]; then
+      rx="$v1"; tx="$v2"
+    elif [ -n "$arg3" ] && [ "$arg3" -gt 0 ] 2>/dev/null; then
+      read -r rx tx < <(ss -tiH "( sport = :$arg3 or dport = :$arg3 )" 2>/dev/null | awk '
+        {
+          for(i=1;i<=NF;i++){
+            if($i ~ /^bytes_received:/){ split($i,a,":"); r+=a[2]+0 }
+            else if($i ~ /^bytes_sent:/){ split($i,a,":"); t+=a[2]+0 }
+          }
+        }
+        END{ printf "%d %d\n", r+0, t+0 }')
+    fi
+  fi
+  printf '%s %s\n' "${rx:-0}" "${tx:-0}"
+}
+mc_read_uptime() {
+  local unit="$1" mode="$2" dev="$3" rhost="$4" sec=-1
+  local started now
+  started=$(systemctl show "$unit" -p ActiveEnterTimestampMonotonic --value 2>/dev/null || true)
+  if [[ "$started" =~ ^[0-9]+$ ]] && [ "$started" -gt 0 ]; then
+    now=$(awk '{printf "%d", $1*1000000}' /proc/uptime 2>/dev/null || echo 0)
+    if [[ "$now" =~ ^[0-9]+$ ]] && [ "$now" -ge "$started" ]; then
+      sec=$(( (now - started) / 1000000 ))
+    fi
+  fi
+  if [ "$sec" -lt 0 ] && [ "$mode" = "iface" ]; then
+    [ ! -d "/sys/class/net/$dev" ] && dev=$(mc_find_kern_iface "$dev" "$rhost")
+    if [ -n "$dev" ] && [ -d "/sys/class/net/$dev" ]; then
+      local cr cur
+      cr=$(stat -c %Y "/sys/class/net/$dev" 2>/dev/null || echo 0)
+      cur=$(date +%s 2>/dev/null || echo 0)
+      if [[ "$cr" =~ ^[0-9]+$ ]] && [ "$cr" -gt 0 ] && [ "$cur" -ge "$cr" ]; then
+        sec=$(( cur - cr ))
+      fi
+    fi
+  fi
+  echo "$sec"
+}
+mc_check_conn() {
+  local st="$1" eng="$2" tr="$3" dev="$4" port="$5" tgt="$6" rhost="$7" ms="$8" drx="$9" dtx="${10}"
+  if [ "$st" != "active" ]; then
+    echo "0|0|service stopped"
+    return
+  fi
+  if [ "$eng" = "wireguard" ]; then
+    [ ! -d "/sys/class/net/$dev" ] && dev=$(mc_find_kern_iface "$dev" "$rhost")
+    local hs_ok=0 hs_cnt=0 now_s
+    now_s=$(date +%s 2>/dev/null || echo 0)
+    if command -v wg >/dev/null 2>&1 && [ -n "$dev" ]; then
+      while read -r _ ts; do
+        if [[ "$ts" =~ ^[0-9]+$ ]] && [ "$ts" -gt 0 ] && [ $((now_s - ts)) -le 180 ]; then
+          hs_ok=1; hs_cnt=$((hs_cnt + 1))
+        fi
+      done < <(wg show "$dev" latest-handshakes 2>/dev/null)
+    fi
+    if [ "$hs_ok" -eq 1 ]; then
+      echo "1|${hs_cnt}|wg handshake"
+      return
+    fi
+    if [ -n "$dev" ] && [ -d "/sys/class/net/$dev" ] && ping -4 -I "$dev" -c 1 -W 1 "$tgt" >/dev/null 2>&1; then
+      echo "1|1|tunnel ping OK"
+      return
+    fi
+    echo "0|0|no wg handshake"
+    return
+  fi
+  if [ "$eng" = "gre" ] || [ "$eng" = "ip6gre" ] || [ "$eng" = "ipip" ] || [ "$eng" = "vxlan" ]; then
+    [ ! -d "/sys/class/net/$dev" ] && dev=$(mc_find_kern_iface "$dev" "$rhost")
+    if [ -n "$dev" ] && [ -d "/sys/class/net/$dev" ] && ping -4 -I "$dev" -c 1 -W 1 "$tgt" >/dev/null 2>&1; then
+      echo "1|1|tunnel ping OK"
+      return
+    fi
+    if [ -n "$tgt" ] && ping -4 -c 1 -W 1 "$tgt" >/dev/null 2>&1; then
+      echo "1|1|tunnel ping OK"
+      return
+    fi
+    echo "0|0|tunnel unreachable"
+    return
+  fi
+  # Userspace tunnels (backhaul, rathole, paqet): check real established sockets on tunnel port
+  local est=0
+  if [ -n "$port" ] && [ "$port" -gt 0 ] 2>/dev/null; then
+    est=$(ss -Htn state established "( sport = :$port or dport = :$port )" 2>/dev/null | wc -l | tr -d '[:space:]')
+    [[ "$est" =~ ^[0-9]+$ ]] || est=0
+  fi
+  if [ "$est" -gt 0 ]; then
+    echo "1|${est}|${est} established"
+    return
+  fi
+  if [ "${drx:-0}" -gt 0 ] 2>/dev/null || [ "${dtx:-0}" -gt 0 ] 2>/dev/null; then
+    echo "1|1|active traffic"
+    return
+  fi
+  # UDP / QUIC / KCP / Paqet transports
+  local tr_low="${tr,,}"
+  if [ "$eng" = "paqet" ] || [[ "$tr_low" == *"udp"* ]] || [[ "$tr_low" == *"quic"* ]] || [[ "$tr_low" == *"kcp"* ]]; then
+    local ucnt=0
+    if [ -n "$port" ] && [ "$port" -gt 0 ] 2>/dev/null; then
+      ucnt=$(ss -Hun "( sport = :$port or dport = :$port )" 2>/dev/null | awk '$5 !~ /^(\*|0\.0\.0\.0|\[::\]|::):/ {c++} END{print c+0}')
+      [[ "$ucnt" =~ ^[0-9]+$ ]] || ucnt=0
+    fi
+    if [ "$ucnt" -gt 0 ]; then
+      echo "1|${ucnt}|${ucnt} udp peer"
+      return
+    fi
+    if [ -n "$ms" ] && [ "$ms" != "N/A" ]; then
+      echo "1|1|udp/quic ready"
+      return
+    fi
+  fi
+  echo "0|0|no active peer"
+}
+`
+
+	for iranID, group := range byIran {
+		iranSrv, err := h.store.GetServerWithSecret(iranID)
+		if err != nil || iranSrv == nil {
+			continue
+		}
+		var sb strings.Builder
+		sb.WriteString(readBytesFn)
+		for _, t := range group {
+			isKernel := t.Engine == "gre" || t.Engine == "ip6gre" || t.Engine == "ipip" || t.Engine == "vxlan" || t.Engine == "wireguard"
+			forSrv := srvHost[t.ForeignServerID]
+			_, ipMode := splitTransportIPMode(t.Transport)
+			remotePub := strings.TrimSpace(t.ForeignHost)
+			if forSrv.ID > 0 {
+				remotePub = hostForMode(&forSrv, ipMode)
+			}
+			target := remotePub
+			iface := ""
+			if isKernel {
+				iface = fmt.Sprintf("mctun%d", t.ID)
+				sub := strings.TrimSpace(t.Subnet)
+				if sub == "" {
+					sub = fmt.Sprintf("10.10.%d", (t.ID%240)+10)
+				}
+				target = sub + ".2"
+			}
+			if target == "" {
+				continue
+			}
+			pFlag := "-4"
+			if strings.Contains(target, ":") {
+				pFlag = "-6"
+			}
+			unit := fmt.Sprintf("mcontrol-tun-%d.service", t.ID)
+			tag := fmt.Sprintf("mc_tun_%d", t.ID)
+			bMode := "svc"
+			bKey := unit
+			bArg3 := strconv.Itoa(t.TunnelPort)
+			bArg4 := remotePub
+			if isKernel {
+				bMode = "iface"
+				bKey = iface
+				bArg3 = tag
+				bArg4 = remotePub
+			}
+			needBurst := "0"
+			if !hasBaseline[t.ID] {
+				needBurst = "1"
+			}
+			pingCmd := fmt.Sprintf(`ping %s -c 1 -W 1 %s 2>/dev/null | sed -n 's/.*time=\([0-9.]*\).*/\1/p' | head -n1`, pFlag, sshclient.ShQuote(target))
+			if isKernel {
+				pingCmd = fmt.Sprintf(`DEV=$(mc_find_kern_iface %s %s); MS=$(ping -4 -I "$DEV" -c 1 -W 1 %s 2>/dev/null | sed -n 's/.*time=\([0-9.]*\).*/\1/p' | head -n1); [ -z "$MS" ] && MS=$(ping -4 -c 1 -W 1 %s 2>/dev/null | sed -n 's/.*time=\([0-9.]*\).*/\1/p' | head -n1); [ -z "$MS" ] && [ -n %s ] && MS=$(ping -c 1 -W 1 %s 2>/dev/null | sed -n 's/.*time=\([0-9.]*\).*/\1/p' | head -n1); echo "$MS"`,
+					sshclient.ShQuote(iface), sshclient.ShQuote(remotePub), sshclient.ShQuote(target), sshclient.ShQuote(target), sshclient.ShQuote(remotePub), sshclient.ShQuote(remotePub))
+			}
+			fmt.Fprintf(&sb, `(
+  ST=$(systemctl is-active %s 2>/dev/null || echo inactive)
+  read -r RX1 TX1 < <(mc_read_bytes %s %s %s %s)
+  MS=$(%s)
+  DRX=-1; DTX=-1
+  if [ "%s" = "1" ]; then
+    sleep 0.5
+    read -r RX2 TX2 < <(mc_read_bytes %s %s %s %s)
+    if [ "${RX2:-0}" -ge "${RX1:-0}" ] 2>/dev/null; then DRX=$(( (RX2 - RX1) * 2 )); else DRX=0; fi
+    if [ "${TX2:-0}" -ge "${TX1:-0}" ] 2>/dev/null; then DTX=$(( (TX2 - TX1) * 2 )); else DTX=0; fi
+    RX1="$RX2"; TX1="$TX2"
+  fi
+  UPSEC=$(mc_read_uptime %s %s %s %s)
+  CONN_INFO=$(mc_check_conn "$ST" %s %s %s %s %s %s "${MS:-N/A}" "${DRX:-0}" "${DTX:-0}")
+  echo "TUN|%d|${MS:-N/A}|$ST|${RX1:-0}|${TX1:-0}|${DRX}|${DTX}|${UPSEC:--1}|${CONN_INFO}"
+) &
+`, unit, bMode, sshclient.ShQuote(bKey), sshclient.ShQuote(bArg3), sshclient.ShQuote(bArg4), pingCmd, needBurst, bMode, sshclient.ShQuote(bKey), sshclient.ShQuote(bArg3), sshclient.ShQuote(bArg4), sshclient.ShQuote(unit), bMode, sshclient.ShQuote(bKey), sshclient.ShQuote(bArg4), sshclient.ShQuote(strings.ToLower(t.Engine)), sshclient.ShQuote(t.Transport), sshclient.ShQuote(iface), sshclient.ShQuote(strconv.Itoa(t.TunnelPort)), sshclient.ShQuote(target), sshclient.ShQuote(remotePub), t.ID)
+		}
+		sb.WriteString("wait\n")
+		cmd := sb.String()
+
+		wg.Add(1)
+		go func(srv *db.Server, script string) {
+			defer wg.Done()
+			res := h.runOnServer(srv, script, 12*time.Second)
+			sampleNow := time.Now()
+			for _, ln := range strings.Split(res.Output, "\n") {
+				ln = strings.TrimSpace(ln)
+				if !strings.HasPrefix(ln, "TUN|") {
+					continue
+				}
+				parts := strings.Split(ln, "|")
+				if len(parts) < 8 {
+					continue
+				}
+				tidStr := strings.TrimSpace(parts[1])
+				tidInt, _ := strconv.ParseInt(tidStr, 10, 64)
+				rawMs := strings.TrimSpace(parts[2])
+				st := strings.TrimSpace(parts[3])
+				rxCur, _ := strconv.ParseUint(strings.TrimSpace(parts[4]), 10, 64)
+				txCur, _ := strconv.ParseUint(strings.TrimSpace(parts[5]), 10, 64)
+				burstRx, _ := strconv.ParseFloat(strings.TrimSpace(parts[6]), 64)
+				burstTx, _ := strconv.ParseFloat(strings.TrimSpace(parts[7]), 64)
+				upSec := int64(-1)
+				if len(parts) >= 9 {
+					if v, uerr := strconv.ParseInt(strings.TrimSpace(parts[8]), 10, 64); uerr == nil {
+						upSec = v
+					}
+				}
+				upLbl := "—"
+				if st != "active" && upSec < 0 {
+					upLbl = "DOWN"
+				} else if upSec >= 0 {
+					upLbl = fmtTunUptime(upSec)
+				}
+
+				msLbl := "N/A"
+				if rawMs != "" && rawMs != "N/A" {
+					if v, perr := strconv.ParseFloat(rawMs, 64); perr == nil {
+						if v < 10 {
+							msLbl = fmt.Sprintf("%.1f ms", v)
+						} else {
+							msLbl = fmt.Sprintf("%.0f ms", v)
+						}
+					}
+				}
+
+				var rxBps, txBps float64
+				tunTrafficMu.Lock()
+				prev, okPrev := tunTrafficCache[tidInt]
+				if okPrev {
+					dt := sampleNow.Sub(prev.at).Seconds()
+					if dt >= 0.4 && dt <= 60 {
+						if rxCur >= prev.rx {
+							rxBps = float64(rxCur-prev.rx) / dt
+						}
+						if txCur >= prev.tx {
+							txBps = float64(txCur-prev.tx) / dt
+						}
+					}
+				}
+				if (!okPrev || (rxBps == 0 && txBps == 0)) && burstRx >= 0 && burstTx >= 0 {
+					rxBps = burstRx
+					txBps = burstTx
+				}
+				tunTrafficCache[tidInt] = tunTrafficSample{rx: rxCur, tx: txCur, at: sampleNow}
+				tunTrafficMu.Unlock()
+
+				var effRx, effTx uint64
+				if bRx := baseRxMap[tidInt]; rxCur >= bRx {
+					effRx = rxCur - bRx
+				} else {
+					effRx = rxCur
+				}
+				if bTx := baseTxMap[tidInt]; txCur >= bTx {
+					effTx = txCur - bTx
+				} else {
+					effTx = txCur
+				}
+
+				connOK := false
+				connCnt := 0
+				connDet := "disconnected"
+				if len(parts) >= 12 {
+					connOK = strings.TrimSpace(parts[9]) == "1"
+					connCnt, _ = strconv.Atoi(strings.TrimSpace(parts[10]))
+					connDet = strings.TrimSpace(parts[11])
+				} else {
+					connOK = st == "active" && msLbl != "N/A"
+					if connOK {
+						connDet = "reachable"
+					}
+				}
+				// If live traffic is flowing between two polls, treat tunnel as connected
+				if !connOK && st == "active" && (rxBps > 64 || txBps > 64) {
+					connOK = true
+					if connCnt == 0 {
+						connCnt = 1
+					}
+					connDet = "active traffic"
+				}
+				connState := "disconnected"
+				if connOK {
+					connState = "connected"
+				}
+
+				mu.Lock()
+				results[tidStr] = tunnelLivePing{
+					PingMs:        msLbl,
+					ServiceActive: st == "active",
+					Connected:     connOK,
+					ConnState:     connState,
+					ConnCount:     connCnt,
+					ConnDetail:    connDet,
+					RxRate:        fmtTunRate(rxBps),
+					TxRate:        fmtTunRate(txBps),
+					RxBps:         rxBps,
+					TxBps:         txBps,
+					RxTotal:       fmtTunBytes(effRx),
+					TxTotal:       fmtTunBytes(effTx),
+					TotalTraffic:  fmtTunBytes(effRx + effTx),
+					Uptime:        upLbl,
+					UptimeSec:     upSec,
+				}
+				mu.Unlock()
+			}
+		}(iranSrv, cmd)
+	}
+	wg.Wait()
+
+	writeJSON(w, http.StatusOK, map[string]any{
+		"ok":    true,
+		"pings": results,
+	})
+}
+
+// handleTestTunnelProtocol safely tests a candidate protocol/engine on a temporary port & interface
+// between the tunnel's Iran and Foreign servers BEFORE replacing the active tunnel.
+func (h *Handler) handleTestTunnelProtocol(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(w, r)
+	if !ok {
+		return
+	}
+	var req struct {
+		Engine    string `json:"engine"`
+		Transport string `json:"transport"`
+		IPMode    string `json:"ip_mode"`
+	}
+	if !readJSON(w, r, &req) {
+		return
+	}
+	tun, err := h.store.GetTunnel(id)
+	if err != nil {
+		fail(w, http.StatusNotFound, "tunnel not found")
+		return
+	}
+	iranSrv, err := h.store.GetServerWithSecret(tun.IranServerID)
+	if err != nil {
+		fail(w, http.StatusNotFound, "Iran server not found")
+		return
+	}
+	forSrv, err := h.store.GetServerWithSecret(tun.ForeignServerID)
+	if err != nil {
+		fail(w, http.StatusNotFound, "Foreign server not found")
+		return
+	}
+
+	eng := strings.ToLower(strings.TrimSpace(req.Engine))
+	if eng == "backhaul_mux" {
+		eng = "backhaul"
+	}
+	switch eng {
+	case "backhaul", "rathole", "paqet", "gre", "ip6gre", "ipip", "vxlan", "wireguard":
+	default:
+		fail(w, http.StatusBadRequest, "unsupported protocol engine: "+eng)
+		return
+	}
+	trans := strings.ToLower(strings.TrimSpace(req.Transport))
+	if trans == "" {
+		if eng == "backhaul" {
+			trans = "tcp"
+		} else {
+			trans = "raw"
+		}
+	}
+	ipMode := strings.ToLower(strings.TrimSpace(req.IPMode))
+	if ipMode == "" {
+		ipMode = "v4"
+	}
+	if (ipMode == "v6" || ipMode == "6to4" || ipMode == "6to6") && !strings.Contains(trans, "@") {
+		trans = trans + "@" + ipMode
+	}
+
+	// Temporary isolated test ID, ports & subnet so active tunnels are NEVER disturbed
+	testID := int64(9900 + (id % 80))
+	ctrlPort := 45200 + int((time.Now().UnixNano()/1000)%3500)
+	dataPort := 51200 + int((time.Now().UnixNano()/1000)%3500)
+	testSub := fmt.Sprintf("10.10.%d", 242+int(id%8))
+	testUnit := fmt.Sprintf("mcontrol-tun-%d", testID)
+	testIf := fmt.Sprintf("mctun%d", testID)
+	testSit := fmt.Sprintf("sit_%s", testIf)
+	testTag := fmt.Sprintf("mc_tun_%d", testID)
+
+	cleanupSide := fmt.Sprintf(`systemctl stop %s.service 2>/dev/null || true
+systemctl disable %s.service 2>/dev/null || true
+rm -f /etc/systemd/system/%s.service /etc/mcontrol/tunnels/%s.* 2>/dev/null || true
+ip link del %s 2>/dev/null || true
+ip tunnel del %s 2>/dev/null || true
+ip link del %s 2>/dev/null || true
+ip tunnel del %s 2>/dev/null || true
+for tbl in nat raw mangle filter; do
+  if iptables-save -t "$tbl" 2>/dev/null | grep -q "%s"; then
+    iptables-save -t "$tbl" 2>/dev/null | grep -v "%s" | iptables-restore -w 5 -T "$tbl" 2>/dev/null || true
+  fi
+done
+systemctl daemon-reload 2>/dev/null || true`,
+		testUnit, testUnit, testUnit, testUnit, testIf, testIf, testSit, testSit, testTag, testTag)
+
+	cleanupBoth := func() {
+		var cwg sync.WaitGroup
+		cwg.Add(2)
+		go func() { defer cwg.Done(); _ = h.runOnServer(iranSrv, cleanupSide, 15*time.Second) }()
+		go func() { defer cwg.Done(); _ = h.runOnServer(forSrv, cleanupSide, 15*time.Second) }()
+		cwg.Wait()
+	}
+	defer cleanupBoth()
+
+	testTun := &db.Tunnel{
+		ID:              testID,
+		Name:            "proto-test-" + eng,
+		Engine:          eng,
+		Transport:       trans,
+		IranServerID:    tun.IranServerID,
+		ForeignServerID: tun.ForeignServerID,
+		TunnelPort:      ctrlPort,
+		Token:           "mctest" + randTunnelToken()[:10],
+		Ports:           strconv.Itoa(dataPort),
+		Forwarder:       "iptables",
+		Subnet:          testSub,
+		LBMode:          "none",
+	}
+
+	iranCmd, forCmd := buildTunnelDeployScripts(testTun, iranSrv, forSrv, []int{dataPort})
+	var wg sync.WaitGroup
+	var rI, rF sshclient.Result
+	wg.Add(2)
+	go func() { defer wg.Done(); rI = h.runOnServer(iranSrv, iranCmd, 35*time.Second) }()
+	go func() { defer wg.Done(); rF = h.runOnServer(forSrv, forCmd, 35*time.Second) }()
+	wg.Wait()
+
+	if rI.Err != nil || rF.Err != nil {
+		var errs []string
+		if rI.Err != nil {
+			errs = append(errs, formatTunnelSideErr("Iran", rI))
+		}
+		if rF.Err != nil {
+			errs = append(errs, formatTunnelSideErr("Foreign", rF))
+		}
+		writeJSON(w, http.StatusOK, map[string]any{
+			"ok":    false,
+			"error": strings.Join(errs, " | "),
+		})
+		return
+	}
+
+	isKernel := eng == "gre" || eng == "ip6gre" || eng == "ipip" || eng == "vxlan" || eng == "wireguard"
+	if isKernel {
+		time.Sleep(1100 * time.Millisecond)
+		peerIP := testSub + ".2"
+		pingCmd := fmt.Sprintf(`RES=$(ping -4 -I %s -c 3 -i 0.25 -W 1 %s 2>&1 || true)
+AVG=$(printf '%%s\n' "$RES" | awk -F'/' '/min\/avg\/max/{print $5; exit}')
+[ -z "$AVG" ] && AVG=$(printf '%%s\n' "$RES" | sed -n 's/.*time=\([0-9.]*\).*/\1/p' | head -n1)
+echo "AVG=${AVG:-FAIL}"`, testIf, sshclient.ShQuote(peerIP))
+		pRes := h.runOnServer(iranSrv, pingCmd, 12*time.Second)
+		avgStr := ""
+		for _, ln := range strings.Split(pRes.Output, "\n") {
+			if strings.HasPrefix(strings.TrimSpace(ln), "AVG=") {
+				avgStr = strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(ln), "AVG="))
+			}
+		}
+		if avgStr == "" || avgStr == "FAIL" {
+			writeJSON(w, http.StatusOK, map[string]any{
+				"ok":    false,
+				"error": fmt.Sprintf("Kernel tunnel (%s) started, but no reply from peer %s (100%% packet loss — firewall or ISP may be blocking this protocol)", strings.ToUpper(eng), peerIP),
+			})
+			return
+		}
+		msLbl := avgStr + " ms"
+		if v, perr := strconv.ParseFloat(avgStr, 64); perr == nil {
+			if v < 10 {
+				msLbl = fmt.Sprintf("%.1f ms", v)
+			} else {
+				msLbl = fmt.Sprintf("%.0f ms", v)
+			}
+		}
+		writeJSON(w, http.StatusOK, map[string]any{
+			"ok":      true,
+			"ping_ms": msLbl,
+		})
+		return
+	}
+
+	// Userspace tunnel (Backhaul / Rathole / Paqet): test real data forwarding between Iran and Foreign
+	time.Sleep(1900 * time.Millisecond)
+	baseT, _ := splitTransportIPMode(trans)
+	if eng == "backhaul" && baseT == "udp" {
+		udpSink := fmt.Sprintf(`nohup python3 -c "
+import socket, time
+s=socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+s.bind(('0.0.0.0', %d))
+s.settimeout(7)
+end=time.time()+7
+while time.time()<end:
+  try:
+    d, addr = s.recvfrom(1024)
+    if d: s.sendto(b'OK', addr)
+  except: break
+s.close()
+" >/dev/null 2>&1 & sleep 0.35`, dataPort)
+		_ = h.runOnServer(forSrv, udpSink, 8*time.Second)
+
+		udpProbe := fmt.Sprintf(`python3 -c "
+import socket, time
+rtts=[]
+for _ in range(3):
+  try:
+    s=socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    s.settimeout(2.2)
+    t0=time.time()
+    s.sendto(b'PING', ('127.0.0.1', %d))
+    d, _ = s.recvfrom(64)
+    dt=(time.time()-t0)*1000.0
+    s.close()
+    if d: rtts.append(dt)
+  except Exception:
+    pass
+  time.sleep(0.15)
+print(f'AVG={sum(rtts)/len(rtts):.1f}' if rtts else 'AVG=FAIL')
+" 2>&1`, dataPort)
+		pRes := h.runOnServer(iranSrv, udpProbe, 14*time.Second)
+		avgStr := ""
+		for _, ln := range strings.Split(pRes.Output, "\n") {
+			if strings.HasPrefix(strings.TrimSpace(ln), "AVG=") {
+				avgStr = strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(ln), "AVG="))
+			}
+		}
+		if avgStr == "" || avgStr == "FAIL" {
+			writeJSON(w, http.StatusOK, map[string]any{
+				"ok":    false,
+				"error": "Protocol BACKHAUL (UDP) could not pass UDP packets between Iran and Foreign servers.",
+			})
+			return
+		}
+		msLbl := avgStr + " ms"
+		if v, perr := strconv.ParseFloat(avgStr, 64); perr == nil {
+			if v < 10 {
+				msLbl = fmt.Sprintf("%.1f ms", v)
+			} else {
+				msLbl = fmt.Sprintf("%.0f ms", v)
+			}
+		}
+		writeJSON(w, http.StatusOK, map[string]any{"ok": true, "ping_ms": msLbl})
+		return
+	}
+	sinkCmd := fmt.Sprintf(`nohup python3 -c "
+import socket, time
+s=socket.socket(); s.setsockopt(socket.SOL_SOCKET,socket.SO_REUSEADDR,1)
+s.bind(('0.0.0.0',%d)); s.listen(8); s.settimeout(7)
+end=time.time()+7
+while time.time()<end:
+  try:
+    c,_=s.accept(); c.sendall(b'OK'); c.close()
+  except: break
+s.close()
+" >/dev/null 2>&1 & sleep 0.35`, dataPort)
+	_ = h.runOnServer(forSrv, sinkCmd, 8*time.Second)
+
+	probeCmd := fmt.Sprintf(`python3 -c "
+import socket, time
+rtts=[]
+for _ in range(3):
+  try:
+    t0=time.time()
+    s=socket.create_connection(('127.0.0.1',%d), 2.5)
+    s.settimeout(2.5)
+    data=s.recv(8)
+    dt=(time.time()-t0)*1000.0
+    s.close()
+    if data: rtts.append(dt)
+  except Exception:
+    pass
+  time.sleep(0.15)
+if rtts:
+  print(f'AVG={sum(rtts)/len(rtts):.1f}')
+else:
+  print('AVG=FAIL')
+" 2>&1`, dataPort)
+	pRes := h.runOnServer(iranSrv, probeCmd, 14*time.Second)
+	avgStr := ""
+	for _, ln := range strings.Split(pRes.Output, "\n") {
+		if strings.HasPrefix(strings.TrimSpace(ln), "AVG=") {
+			avgStr = strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(ln), "AVG="))
+		}
+	}
+	if avgStr == "" || avgStr == "FAIL" {
+		writeJSON(w, http.StatusOK, map[string]any{
+			"ok":    false,
+			"error": fmt.Sprintf("Protocol %s (%s) could not pass TCP traffic between Iran and Foreign servers (handshake failed or blocked).", strings.ToUpper(eng), strings.ToUpper(trans)),
+		})
+		return
+	}
+	msLbl := avgStr + " ms"
+	if v, perr := strconv.ParseFloat(avgStr, 64); perr == nil {
+		if v < 10 {
+			msLbl = fmt.Sprintf("%.1f ms", v)
+		} else {
+			msLbl = fmt.Sprintf("%.0f ms", v)
+		}
+	}
+	writeJSON(w, http.StatusOK, map[string]any{
+		"ok":      true,
+		"ping_ms": msLbl,
+	})
+}
+
+// handleTunnelTrafficReset resets the displayed transferred traffic counter for a tunnel
+// by persisting the current RX/TX byte baseline in extra_json (zero downtime, survives restarts).
+func (h *Handler) handleTunnelTrafficReset(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(w, r)
+	if !ok {
+		return
+	}
+	tun, err := h.store.GetTunnel(id)
+	if err != nil {
+		fail(w, http.StatusNotFound, "tunnel not found")
+		return
+	}
+	tunTrafficMu.Lock()
+	smp, has := tunTrafficCache[id]
+	tunTrafficMu.Unlock()
+
+	if !has && tun.IranServerID > 0 {
+		if iranSrv, e1 := h.store.GetServerWithSecret(tun.IranServerID); e1 == nil && iranSrv != nil {
+			isKernel := tun.Engine == "gre" || tun.Engine == "ip6gre" || tun.Engine == "ipip" || tun.Engine == "vxlan" || tun.Engine == "wireguard"
+			var qCmd string
+			if isKernel {
+				ifName := fmt.Sprintf("mctun%d", tun.ID)
+				tag := fmt.Sprintf("mc_tun_%d", tun.ID)
+				qCmd = fmt.Sprintf(`DEV=%s; RX=0; TX=0
+if [ -r "/sys/class/net/$DEV/statistics/rx_bytes" ]; then
+  RX=$(cat "/sys/class/net/$DEV/statistics/rx_bytes" 2>/dev/null || echo 0)
+  TX=$(cat "/sys/class/net/$DEV/statistics/tx_bytes" 2>/dev/null || echo 0)
+else
+  read -r RX TX < <(iptables -w 2 -L FORWARD -vnx 2>/dev/null | awk -v tag=%s -v d="$DEV" 'index($0,tag){if($6==d)r+=$2+0;else if($7==d)t+=$2+0} END{printf "%%d %%d\n",r+0,t+0}')
+fi
+echo "CUR|${RX:-0}|${TX:-0}"`, sshclient.ShQuote(ifName), sshclient.ShQuote(tag))
+			} else {
+				unit := fmt.Sprintf("mcontrol-tun-%d.service", tun.ID)
+				qCmd = fmt.Sprintf(`V1=$(systemctl show %s -p IPIngressBytes --value 2>/dev/null || true)
+V2=$(systemctl show %s -p IPEgressBytes --value 2>/dev/null || true)
+RX=0; TX=0
+if [[ "$V1" =~ ^[0-9]+$ ]] && [[ "$V2" =~ ^[0-9]+$ ]] && [ "${#V1}" -lt 19 ] && [ "${#V2}" -lt 19 ]; then
+  RX="$V1"; TX="$V2"
+elif [ %d -gt 0 ]; then
+  read -r RX TX < <(ss -tiH "( sport = :%d or dport = :%d )" 2>/dev/null | awk '{for(i=1;i<=NF;i++){if($i~/^bytes_received:/){split($i,a,":");r+=a[2]+0}else if($i~/^bytes_sent:/){split($i,a,":");t+=a[2]+0}}} END{printf "%%d %%d\n",r+0,t+0}')
+fi
+echo "CUR|${RX:-0}|${TX:-0}"`, sshclient.ShQuote(unit), sshclient.ShQuote(unit), tun.TunnelPort, tun.TunnelPort, tun.TunnelPort)
+			}
+			qRes := h.runOnServer(iranSrv, qCmd, 8*time.Second)
+			for _, ln := range strings.Split(qRes.Output, "\n") {
+				ln = strings.TrimSpace(ln)
+				if strings.HasPrefix(ln, "CUR|") {
+					ps := strings.Split(ln, "|")
+					if len(ps) >= 3 {
+						rxV, _ := strconv.ParseUint(strings.TrimSpace(ps[1]), 10, 64)
+						txV, _ := strconv.ParseUint(strings.TrimSpace(ps[2]), 10, 64)
+						smp = tunTrafficSample{rx: rxV, tx: txV, at: time.Now()}
+						has = true
+						tunTrafficMu.Lock()
+						tunTrafficCache[id] = smp
+						tunTrafficMu.Unlock()
+					}
+				}
+			}
+		}
+	}
+
+	var ex backhaulExtraOpts
+	if strings.TrimSpace(tun.ExtraJSON) != "" {
+		_ = json.Unmarshal([]byte(tun.ExtraJSON), &ex)
+	}
+	if has {
+		ex.TrafficRxBase = smp.rx
+		ex.TrafficTxBase = smp.tx
+	} else {
+		ex.TrafficRxBase = 0
+		ex.TrafficTxBase = 0
+	}
+	if b, mErr := json.Marshal(ex); mErr == nil {
+		tun.ExtraJSON = string(b)
+	}
+	if err := h.store.UpdateTunnelFull(tun); err != nil {
+		fail(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{
+		"ok":            true,
+		"rx_total":      "0 B",
+		"tx_total":      "0 B",
+		"total_traffic": "0 B",
+		"message":       "Tunnel traffic counter reset to 0 B",
+	})
+}
+
+func (h *Handler) handleListTunnels(w http.ResponseWriter, r *http.Request) {
+	list, err := h.store.ListTunnels()
+	if err != nil {
+		fail(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	for i := range list {
+		eng := list[i].Engine
+		if (eng == "gre" || eng == "ip6gre" || eng == "ipip" || eng == "vxlan" || eng == "wireguard") && strings.TrimSpace(list[i].Subnet) == "" {
+			list[i].Subnet = fmt.Sprintf("10.10.%d", (list[i].ID%240)+10)
+		}
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "tunnels": list})
+}
+
+// probeServerGlobalIPv6 enables IPv6 + dual-stack (bindv6only=0) and ALWAYS verifies a live routable global IPv6 address (never trusting stale DB cache).
+// It only returns a STABLE global-unicast address: temporary/privacy, deprecated, tentative,
+// ULA (fc00::/7) and link-local addresses are rejected - a peer can not reliably dial those
+// (they change/expire or are not routable), which showed up as "connection refused"/timeouts on IPv6.
+func (h *Handler) probeServerGlobalIPv6(srv *db.Server) string {
+	if srv == nil {
+		return ""
+	}
+	cmd := `sysctl -w net.ipv6.conf.all.disable_ipv6=0 net.ipv6.conf.default.disable_ipv6=0 net.ipv6.conf.all.forwarding=1 net.ipv6.bindv6only=0 >/dev/null 2>&1 || true
+bad_v6() {
+  case "$1" in
+    ""|[Ff][CcDd]*|[Ff][Ee]80*|::1) return 0 ;;
+  esac
+  ip -6 -o addr show 2>/dev/null | grep -F "$1/" | grep -qE 'temporary|deprecated|tentative|dadfailed' && return 0
+  return 1
+}
+V6=$(ip -6 route get 2606:4700:4700::1111 2>/dev/null | awk '{for(i=1;i<=NF;i++) if($i=="src") {print $(i+1); exit}}')
+if bad_v6 "$V6"; then V6=""; fi
+if [ -z "$V6" ] && ip -6 route show default 2>/dev/null | grep -q .; then
+  for a in $(ip -6 -o addr show scope global 2>/dev/null | grep -vE 'temporary|deprecated|tentative|dadfailed' | awk '{split($4,x,"/"); print x[1]}'); do
+    if ! bad_v6 "$a"; then V6="$a"; break; fi
+  done
+fi
+echo "$V6"`
+	res := h.runOnServer(srv, cmd, 10*time.Second)
+	for _, ln := range strings.Split(res.Output, "\n") {
+		cand := strings.TrimSpace(ln)
+		if cand != "" && strings.Contains(cand, ":") && !strings.HasPrefix(strings.ToLower(cand), "fe80:") && cand != "::1" && net.ParseIP(cand) != nil {
+			return cand
+		}
+	}
+	return ""
+}
+
+func (h *Handler) handleCreateTunnel(w http.ResponseWriter, r *http.Request) {
+	if h.isLicenseTunnelsCut() {
+		fail(w, http.StatusPaymentRequired, "tunnels are currently cut by license administrator")
+		return
+	}
+	if err := h.checkLicenseQuota("tunnels"); err != nil {
+		fail(w, http.StatusPaymentRequired, err.Error())
+		return
+	}
+	var req struct {
+		Name            string `json:"name"`
+		Engine          string `json:"engine"`
+		Transport       string `json:"transport"`
+		IranServerID    int64  `json:"iran_server_id"`
+		ForeignServerID int64  `json:"foreign_server_id"`
+		TunnelPort      int    `json:"tunnel_port"`
+		Token           string `json:"token"`
+		Ports           string `json:"ports"`
+		Forwarder       string `json:"forwarder"`
+		IPMode           string `json:"ip_mode"` // v4 | v6 | 6to4 | 6to6
+		IranIPVer        string `json:"iran_ip_ver"`
+		ForeignIPVer     string `json:"foreign_ip_ver"`
+		Underlay         string `json:"underlay"`           // "" | "ip" | "gre" | "vxlan"
+		UnderlayTunnelID int64  `json:"underlay_tunnel_id"` // 0 = auto-create, >0 = existing GRE/VXLAN tunnel ID
+		Subnet           string `json:"subnet"`
+		VIPTargets       string            `json:"vip_targets"`
+		VIPPortMap       map[string]string `json:"vip_port_map"`
+		LBMode           string            `json:"lb_mode"` // none | port_split | roundrobin | random | lowest_ping | lightest | least_traffic
+		// Backhaul v0.9.3 advanced tuning & Anti-DPI options
+		Preset          string `json:"preset"`           // balanced | many_users | gaming | streaming | max_capacity
+		SNI             string `json:"sni"`
+		UTLSFingerprint string `json:"utls_fingerprint"`
+		EdgeIP          string `json:"edge_ip"`
+		TLSFragment     bool   `json:"tls_fragment"`
+		FallbackAddr    string `json:"fallback_addr"`
+		XHTTPPath       string `json:"xhttp_path"`
+		XHTTPHost       string `json:"xhttp_host"`
+		XHTTPMode       string `json:"xhttp_mode"`
+		KCPMode         string `json:"kcp_mode"`
+		KCPCrypt        string `json:"kcp_crypt"`
+		KCPNoFEC        bool   `json:"kcp_nofec"`
+		ObfsPadMax         int    `json:"obfs_pad_max"`
+		RealityDest        string `json:"reality_dest"`
+		RealityShortID     string `json:"reality_short_id"`
+		RealitySecret      string `json:"reality_secret"`
+		RealityServerNames string `json:"reality_server_names"`
+		GRPCServiceName    string `json:"grpc_service_name"`
+		GRPCAuthority      string `json:"grpc_authority"`
+		KernelEncap   string `json:"kernel_encap"`    // "" | "fou"
+		KernelIPsec   string `json:"kernel_ipsec"`    // "" | "aes-gcm-128" | "aes-gcm-256" | "chacha20"
+		ForwardMode   string `json:"forward_mode"`    // "nat" | "transparent"
+		MTU           int    `json:"mtu"`             // 0 = auto (1420), or explicit 1280..1500
+		RateLimitMbps int    `json:"rate_limit_mbps"` // 0 = unlimited, >0 = tc CAKE/TBF cap
+		// Phase 3 Backhaul v1.0.0 options (Multi-Transport Failover, Game Mode)
+		FailoverTransports string `json:"failover_transports"`
+		FailoverRestoreSec int    `json:"failover_restore_sec"`
+		GameMode           bool   `json:"game_mode"`
+		GameCopies         int    `json:"game_copies"`
+		GamePorts          string `json:"game_ports"`
+		PortHopRange       string `json:"port_hop_range"`
+		PortHopInterval    int    `json:"port_hop_interval"`
+	}
+	if !readJSON(w, r, &req) {
+		return
+	}
+	req.Name = strings.TrimSpace(req.Name)
+	req.Engine = strings.ToLower(strings.TrimSpace(req.Engine))
+	if req.Engine == "backhaul_mux" {
+		req.Engine = "backhaul"
+	}
+	req.Transport = strings.ToLower(strings.TrimSpace(req.Transport))
+	if req.Engine == "backhaul" {
+		if req.Transport == "reality" || req.Transport == "realitymux" || req.Transport == "quic" || req.Transport == "quicmux" || req.Transport == "obfs" || req.Transport == "obfsmux" || req.Transport == "grpc" || req.Transport == "grpcmux" || req.Transport == "failover" {
+			if err := h.checkLicenseFeature("backhaul_pro"); err != nil {
+				fail(w, http.StatusPaymentRequired, err.Error())
+				return
+			}
+		}
+	}
+	if req.Name == "" {
+		fail(w, http.StatusBadRequest, "tunnel name is required")
+		return
+	}
+	if !safeLegacyName.MatchString(req.Name) {
+		fail(w, http.StatusBadRequest, "tunnel name must be 1-64 chars: letters, numbers, dot, underscore, hyphen only")
+		return
+	}
+	if req.IranServerID <= 0 || req.ForeignServerID <= 0 || req.IranServerID == req.ForeignServerID {
+		fail(w, http.StatusBadRequest, "select two distinct servers (Iran & Foreign)")
+		return
+	}
+	switch req.Engine {
+	case "backhaul", "rathole", "paqet", "gre", "ip6gre", "ipip", "vxlan", "wireguard":
+	default:
+		fail(w, http.StatusBadRequest, "unsupported engine (backhaul, rathole, paqet, gre, ip6gre, ipip, vxlan, wireguard)")
+		return
+	}
+	if req.TunnelPort <= 0 || req.TunnelPort > 65535 {
+		req.TunnelPort = 3080
+	}
+	if req.Token == "" {
+		req.Token = randTunnelToken()
+	} else if !safeLegacyName.MatchString(req.Token) {
+		fail(w, http.StatusBadRequest, "tunnel token must contain only letters, numbers, dot, underscore, hyphen")
+		return
+	}
+	if req.Transport == "" {
+		req.Transport = "tcp"
+	}
+	if req.Engine == "backhaul" || req.Engine == "rathole" || req.Engine == "paqet" {
+		irV6 := strings.EqualFold(strings.TrimSpace(req.IranIPVer), "v6")
+		frV6 := strings.EqualFold(strings.TrimSpace(req.ForeignIPVer), "v6")
+		if req.IPMode == "v64" {
+			irV6, frV6 = true, false
+		} else if req.IPMode == "v46" {
+			irV6, frV6 = false, true
+		} else if req.IPMode == "v6" && req.IranIPVer == "" && req.ForeignIPVer == "" {
+			irV6, frV6 = true, true
+		}
+		switch {
+		case irV6 && frV6:
+			req.IPMode = "v6"
+		case irV6 && !frV6:
+			req.IPMode = "v64"
+		case !irV6 && frV6:
+			req.IPMode = "v46"
+		default:
+			req.IPMode = "v4"
+		}
+	}
+	normPorts, portList, err := normalizePorts(req.Ports)
+	if err != nil || len(portList) == 0 {
+		fail(w, http.StatusBadRequest, "at least one valid forward port (1-65535) is required")
+		return
+	}
+	if req.Engine == "gre" || req.Engine == "ip6gre" || req.Engine == "ipip" || req.Engine == "vxlan" || req.Engine == "wireguard" {
+		if req.Forwarder != "realm" {
+			req.Forwarder = "iptables"
+		}
+	} else {
+		req.Forwarder = "internal"
+	}
+
+	iranSrv, err := h.store.GetServerWithSecret(req.IranServerID)
+	if err != nil {
+		fail(w, http.StatusNotFound, "Iran server not found")
+		return
+	}
+	forSrv, err := h.store.GetServerWithSecret(req.ForeignServerID)
+	if err != nil {
+		fail(w, http.StatusNotFound, "Foreign server not found")
+		return
+	}
+
+	// Direct IP only (Over GRE / Over VXLAN carrier layering removed)
+	req.Underlay = "ip"
+
+	// Probe live global IPv6 if IPv6 or mixed 6<->4 mode is requested, and adapt gracefully when only one node has IPv6
+	if req.IPMode == "v6" || req.IPMode == "v64" || req.IPMode == "v46" || req.IPMode == "6to6" || req.Engine == "ip6gre" {
+		var wg6 sync.WaitGroup
+		var v6I, v6F string
+		wg6.Add(2)
+		go func() { defer wg6.Done(); v6I = h.probeServerGlobalIPv6(iranSrv) }()
+		go func() { defer wg6.Done(); v6F = h.probeServerGlobalIPv6(forSrv) }()
+		wg6.Wait()
+		if v6I != "" {
+			iranSrv.IPv6 = v6I
+		}
+		if v6F != "" {
+			forSrv.IPv6 = v6F
+		}
+		if req.Engine == "backhaul" || req.Engine == "rathole" {
+			switch req.IPMode {
+			case "v6":
+				if v6I != "" && v6F == "" {
+					req.IPMode = "v64"
+				} else if v6I == "" && v6F != "" {
+					req.IPMode = "v46"
+				} else if v6I == "" && v6F == "" {
+					fail(w, http.StatusBadRequest, "Neither Iran nor Foreign server has a global IPv6 address")
+					return
+				}
+			case "v64":
+				if v6I == "" {
+					req.IPMode = "v4"
+				}
+			case "v46":
+				if v6F == "" {
+					req.IPMode = "v4"
+				}
+			}
+		}
+	}
+	if req.IPMode == "v6" || req.IPMode == "v64" || req.IPMode == "v46" || req.IPMode == "6to4" || req.IPMode == "6to6" {
+		if !strings.Contains(req.Transport, "@") {
+			req.Transport = req.Transport + "@" + req.IPMode
+		}
+	}
+
+	if req.Engine == "backhaul" {
+		baseT, suffix := splitTransportIPMode(req.Transport)
+		if baseT == "tcp+tls" {
+			baseT = "tls"
+			if suffix != "" {
+				req.Transport = baseT + "@" + suffix
+			} else {
+				req.Transport = baseT
+			}
+		}
+	}
+	extraObj := backhaulExtraOpts{
+		Preset:          strings.TrimSpace(req.Preset),
+		SNI:             strings.TrimSpace(req.SNI),
+		UTLSFingerprint: strings.TrimSpace(req.UTLSFingerprint),
+		EdgeIP:          strings.TrimSpace(req.EdgeIP),
+		TLSFragment:     req.TLSFragment,
+		FallbackAddr:    strings.TrimSpace(req.FallbackAddr),
+		XHTTPPath:       strings.TrimSpace(req.XHTTPPath),
+		XHTTPHost:       strings.TrimSpace(req.XHTTPHost),
+		XHTTPMode:       strings.TrimSpace(req.XHTTPMode),
+		KCPMode:         strings.TrimSpace(req.KCPMode),
+		KCPCrypt:        strings.TrimSpace(req.KCPCrypt),
+		KCPNoFEC:        req.KCPNoFEC,
+		ObfsPadMax:         req.ObfsPadMax,
+		RealityDest:        strings.TrimSpace(req.RealityDest),
+		RealityShortID:     strings.TrimSpace(req.RealityShortID),
+		RealitySecret:      strings.TrimSpace(req.RealitySecret),
+		RealityServerNames: strings.TrimSpace(req.RealityServerNames),
+		GRPCServiceName:    strings.TrimSpace(req.GRPCServiceName),
+		GRPCAuthority:      strings.TrimSpace(req.GRPCAuthority),
+		KernelEncap:     strings.TrimSpace(req.KernelEncap),
+		KernelIPsec:     strings.TrimSpace(req.KernelIPsec),
+		ForwardMode:     strings.TrimSpace(req.ForwardMode),
+		MTU:             req.MTU,
+		RateLimitMbps:      req.RateLimitMbps,
+		FailoverTransports: strings.TrimSpace(req.FailoverTransports),
+		FailoverRestoreSec: req.FailoverRestoreSec,
+		GameMode:           req.GameMode,
+		GameCopies:         req.GameCopies,
+		GamePorts:          strings.TrimSpace(req.GamePorts),
+		PortHopRange:       strings.TrimSpace(req.PortHopRange),
+		PortHopInterval:    req.PortHopInterval,
+		VIPPortMap:         sanitizeVIPPortMap(req.VIPPortMap),
+	}
+	extraBytes, _ := json.Marshal(extraObj)
+
+	tun := &db.Tunnel{
+		Name:            req.Name,
+		Engine:          req.Engine,
+		Transport:       req.Transport,
+		ExtraJSON:       string(extraBytes),
+		IranServerID:    req.IranServerID,
+		ForeignServerID: req.ForeignServerID,
+		TunnelPort:      req.TunnelPort,
+		Token:           req.Token,
+		Ports:           normPorts,
+		Forwarder:       req.Forwarder,
+		Subnet:          normalizeSubnet3(req.Subnet),
+		VIPTargets:      strings.TrimSpace(req.VIPTargets),
+		LBMode:          strings.TrimSpace(req.LBMode),
+		Status:          "deploying",
+	}
+	id, err := h.store.AddTunnel(tun)
+	if err != nil {
+		fail(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	tun.ID = id
+	if tun.Subnet == "" {
+		tun.Subnet = fmt.Sprintf("10.10.%d", (id%240)+10)
+		_ = h.store.UpdateTunnelSubnet(id, tun.Subnet)
+	}
+	switch tun.LBMode {
+	case "port_split", "roundrobin", "random", "lowest_ping", "lightest", "least_traffic":
+	default:
+		tun.LBMode = "none"
+	}
+
+	iranCmd, forCmd := buildTunnelDeployScripts(tun, iranSrv, forSrv, portList)
+
+	var wg sync.WaitGroup
+	var resIran, resFor sshclient.Result
+	wg.Add(2)
+	go func() {
+		defer wg.Done()
+		resIran = h.runOnServer(iranSrv, iranCmd, 60*time.Second)
+	}()
+	go func() {
+		defer wg.Done()
+		resFor = h.runOnServer(forSrv, forCmd, 60*time.Second)
+	}()
+	wg.Wait()
+
+	var errs []string
+	if resIran.Err != nil {
+		errs = append(errs, formatTunnelSideErr("Iran", resIran))
+	}
+	if resFor.Err != nil {
+		errs = append(errs, formatTunnelSideErr("Foreign", resFor))
+	}
+	if len(errs) > 0 {
+		errMsg := strings.Join(errs, " | ")
+		_ = h.store.UpdateTunnelStatus(id, "error", errMsg)
+		writeJSON(w, http.StatusOK, map[string]any{
+			"ok": false, "id": id, "error": errMsg,
+			"output": "=== IRAN ===\n" + resIran.Output + "\n\n=== FOREIGN ===\n" + resFor.Output,
+		})
+		return
+	}
+	_ = h.store.UpdateTunnelStatus(id, "active", "")
+	log.Printf("tunnel #%d (%s / %s) deployed Iran(%d)<->Foreign(%d)", id, tun.Name, tun.Engine, iranSrv.ID, forSrv.ID)
+	writeJSON(w, http.StatusOK, map[string]any{
+		"ok": true, "id": id,
+		"output": "=== IRAN ===\n" + resIran.Output + "\n\n=== FOREIGN ===\n" + resFor.Output,
+	})
+}
+
+
+func formatTunnelSideErr(side string, res sshclient.Result) string {
+	if res.Err == nil {
+		return ""
+	}
+	base := side + ": " + res.Err.Error()
+	raw := strings.TrimSpace(res.Output)
+	if raw == "" {
+		return base
+	}
+	lines := strings.Split(raw, "\n")
+	var kept []string
+	for _, ln := range lines {
+		ln = strings.TrimSpace(ln)
+		if ln != "" {
+			kept = append(kept, ln)
+		}
+	}
+	if len(kept) > 4 {
+		kept = kept[len(kept)-4:]
+	}
+	snippet := strings.Join(kept, " ; ")
+	if len(snippet) > 360 {
+		snippet = snippet[len(snippet)-360:]
+	}
+	if snippet != "" && !strings.Contains(base, snippet) {
+		return base + " — " + snippet
+	}
+	return base
+}
+
+func splitTransportIPMode(raw string) (transport, ipMode string) {
+	parts := strings.SplitN(raw, "@", 2)
+	transport = parts[0]
+	if len(parts) == 2 {
+		ipMode = parts[1]
+	} else {
+		ipMode = "v4"
+	}
+	return
+}
+
+func hostForMode(s *db.Server, ipMode string) string {
+	if (ipMode == "v6" || ipMode == "6to6") && s.IPv6 != "" && s.IPv6 != "N/A" {
+		return s.IPv6
+	}
+	return s.Host
+}
+
+func formatHostPort(host string, port int) string {
+	if strings.Contains(host, ":") && !strings.HasPrefix(host, "[") {
+		return fmt.Sprintf("[%s]:%d", host, port)
+	}
+	return fmt.Sprintf("%s:%d", host, port)
+}
+
+func isValidIPv4Addr(s string) bool {
+	ip := net.ParseIP(strings.TrimSpace(s))
+	return ip != nil && ip.To4() != nil
+}
+
+func isPublicIPv4Addr(s string) bool {
+	ip := net.ParseIP(strings.TrimSpace(s))
+	if ip == nil || ip.To4() == nil {
+		return false
+	}
+	return !ip.IsPrivate() && !ip.IsLoopback() && !ip.IsLinkLocalUnicast()
+}
+
+func vipSubnetPrefix(ip string) string {
+	parts := strings.Split(strings.TrimSpace(ip), ".")
+	if len(parts) != 4 {
+		return ""
+	}
+	return parts[0] + "." + parts[1] + "." + parts[2]
+}
+
+func normalizeSubnet3(raw string) string {
+	s := strings.TrimSpace(raw)
+	if s == "" {
+		return ""
+	}
+	if i := strings.Index(s, "/"); i > 0 {
+		s = s[:i]
+	}
+	s = strings.TrimRight(s, ".")
+	parts := strings.Split(s, ".")
+	if len(parts) == 4 {
+		parts = parts[:3]
+	}
+	if len(parts) != 3 {
+		return ""
+	}
+	for _, p := range parts {
+		v, err := strconv.Atoi(p)
+		if err != nil || v < 0 || v > 255 {
+			return ""
+		}
+	}
+	return strings.Join(parts, ".")
+}
+
+func sanitizeVIPPortMap(raw map[string]string) map[string]string {
+	if len(raw) == 0 {
+		return nil
+	}
+	out := map[string]string{}
+	for k, v := range raw {
+		ip := strings.TrimSpace(k)
+		if !isValidIPv4Addr(ip) {
+			continue
+		}
+		norm, list, err := normalizePorts(v)
+		if err == nil && len(list) > 0 {
+			out[ip] = norm
+		}
+	}
+	if len(out) == 0 {
+		return nil
+	}
+	return out
+}
+
+func buildTunnelDeployScripts(t *db.Tunnel, iran, foreign *db.Server, ports []int) (string, string) {
+	unit := fmt.Sprintf("mcontrol-tun-%d", t.ID)
+	cfgDir := "/etc/mcontrol/tunnels"
+	baseTrans, ipMode := splitTransportIPMode(t.Transport)
+	iranHasV6 := iran != nil && strings.Contains(iran.IPv6, ":") && iran.IPv6 != "N/A"
+	forHasV6 := foreign != nil && strings.Contains(foreign.IPv6, ":") && foreign.IPv6 != "N/A"
+	iranV4 := strings.TrimSpace(iran.Host)
+	if !isValidIPv4Addr(iranV4) && isPublicIPv4Addr(iran.IPv4) {
+		iranV4 = strings.TrimSpace(iran.IPv4)
+	}
+	forV4 := strings.TrimSpace(foreign.Host)
+	if !isValidIPv4Addr(forV4) && isPublicIPv4Addr(foreign.IPv4) {
+		forV4 = strings.TrimSpace(foreign.IPv4)
+	}
+	iranAddr := iranV4
+	forAddr := forV4
+	bindWild := "0.0.0.0"
+	dualStackPrep := ""
+	switch ipMode {
+	case "v6", "6to6":
+		if iranHasV6 {
+			bindWild = "[::]"
+			dualStackPrep = "sysctl -w net.ipv6.conf.all.disable_ipv6=0 net.ipv6.conf.default.disable_ipv6=0 net.ipv6.bindv6only=0 >/dev/null 2>&1 || true\n"
+		}
+		if iranHasV6 && forHasV6 {
+			iranAddr = iran.IPv6
+			forAddr = foreign.IPv6
+		} else if t.Engine == "gre" || t.Engine == "ip6gre" || t.Engine == "ipip" || t.Engine == "vxlan" || t.Engine == "wireguard" {
+			iranAddr = hostForMode(iran, ipMode)
+			forAddr = hostForMode(foreign, ipMode)
+		}
+	case "v64":
+		// Iran has IPv6 (dual-stack listener accepts both IPv6 & IPv4), Foreign connects over IPv4
+		if iranHasV6 {
+			bindWild = "[::]"
+			dualStackPrep = "sysctl -w net.ipv6.conf.all.disable_ipv6=0 net.ipv6.conf.default.disable_ipv6=0 net.ipv6.bindv6only=0 >/dev/null 2>&1 || true\n"
+		}
+		iranAddr = iranV4
+		forAddr = forV4
+	case "v46":
+		// Iran is IPv4, Foreign has IPv6 (Foreign dials Iran IPv4; dual-stack prep enabled on Foreign)
+		if iranHasV6 {
+			bindWild = "[::]"
+		}
+		dualStackPrep = "sysctl -w net.ipv6.conf.all.disable_ipv6=0 net.ipv6.conf.default.disable_ipv6=0 net.ipv6.bindv6only=0 >/dev/null 2>&1 || true\n"
+		iranAddr = iranV4
+		forAddr = forV4
+	case "gre", "vxlan":
+		if t.Subnet != "" {
+			iranAddr = t.Subnet + ".1"
+			bindWild = t.Subnet + ".1"
+		}
+	}
+
+	switch t.Engine {
+	case "backhaul":
+		if baseTrans == "tcp+tls" {
+			baseTrans = "tls"
+		}
+		var ex backhaulExtraOpts
+		if strings.TrimSpace(t.ExtraJSON) != "" {
+			_ = json.Unmarshal([]byte(t.ExtraJSON), &ex)
+		}
+		// Apply hardware/traffic performance preset
+		connPool, muxCon, chSize, hbSec, kaSec, rcvBuf, strBuf := 8, 8, 2048, 10, 20, 4194304, 2097152
+		switch ex.Preset {
+		case "many_users":
+			connPool, muxCon, chSize, rcvBuf, strBuf = 12, 16, 4096, 8388608, 2097152
+		case "gaming":
+			connPool, muxCon, chSize, hbSec, kaSec, strBuf = 4, 4, 1024, 5, 10, 1048576
+		case "streaming":
+			connPool, muxCon, chSize, rcvBuf, strBuf = 10, 8, 4096, 8388608, 4194304
+		case "max_capacity":
+			connPool, muxCon, chSize, rcvBuf, strBuf = 16, 24, 8192, 16777216, 4194304
+		}
+
+		var portLines []string
+		for _, p := range ports {
+			portLines = append(portLines, fmt.Sprintf(`"%d=%d"`, p, p))
+		}
+		var srvExtra, cliExtra strings.Builder
+		if strings.HasSuffix(baseTrans, "mux") {
+			fmt.Fprintf(&srvExtra, "mux_con = %d\nmux_version = 2\nmux_framesize = 32768\nmux_recievebuffer = %d\nmux_streambuffer = %d\n", muxCon, rcvBuf, strBuf)
+			fmt.Fprintf(&cliExtra, "mux_version = 2\nmux_framesize = 32768\nmux_recievebuffer = %d\nmux_streambuffer = %d\n", rcvBuf, strBuf)
+		}
+		isTLS := baseTrans == "tls" || baseTrans == "tlsmux" || baseTrans == "wss" || baseTrans == "wssmux" || baseTrans == "xhttps" || baseTrans == "xhttpsmux" || baseTrans == "reality" || baseTrans == "realitymux" || baseTrans == "grpc" || baseTrans == "grpcmux" || baseTrans == "quic" || baseTrans == "quicmux"
+		if isTLS {
+			sni := ex.SNI
+			if sni == "" {
+				sni = "www.cloudflare.com"
+			}
+			fp := ex.UTLSFingerprint
+			if fp == "" {
+				fp = "chrome"
+			}
+			fmt.Fprintf(&srvExtra, "sni = %q\n", sni)
+			fmt.Fprintf(&cliExtra, "sni = %q\nutls_fingerprint = %q\n", sni, fp)
+			if ex.TLSFragment {
+				cliExtra.WriteString("tls_fragment = true\n")
+			}
+		}
+		if ex.EdgeIP != "" {
+			fmt.Fprintf(&cliExtra, "edge_ip = %q\n", ex.EdgeIP)
+		}
+		isXHTTP := strings.HasPrefix(baseTrans, "xhttp")
+		if isXHTTP {
+			xp := strings.TrimSpace(ex.XHTTPPath)
+			if xp == "" {
+				xp = "/api/v1/stream"
+			}
+			if !strings.HasPrefix(xp, "/") {
+				xp = "/" + xp
+			}
+			xm := strings.TrimSpace(ex.XHTTPMode)
+			if xm == "" || xm == "auto" {
+				if strings.TrimSpace(ex.EdgeIP) != "" {
+					xm = "packet-up"
+				} else {
+					xm = "stream-up"
+				}
+			}
+			fmt.Fprintf(&srvExtra, "xhttp_path = %q\nxhttp_mode = %q\n", xp, xm)
+			fmt.Fprintf(&cliExtra, "xhttp_path = %q\nxhttp_mode = %q\n", xp, xm)
+			if xh := strings.TrimSpace(ex.XHTTPHost); xh != "" {
+				fmt.Fprintf(&srvExtra, "xhttp_host = %q\n", xh)
+				fmt.Fprintf(&cliExtra, "xhttp_host = %q\n", xh)
+			}
+			if ex.FallbackAddr != "" {
+				fmt.Fprintf(&srvExtra, "fallback_addr = %q\n", ex.FallbackAddr)
+			}
+			if strings.HasSuffix(baseTrans, "mux") {
+				connPool = 2
+			} else if connPool > 4 {
+				connPool = 4
+			}
+		}
+		if baseTrans == "kcp" || baseTrans == "kcpmux" {
+			km := ex.KCPMode
+			if km == "" {
+				if ex.Preset == "gaming" {
+					km = "fast3"
+				} else {
+					km = "fast2"
+				}
+			}
+			kc := ex.KCPCrypt
+			if kc == "" {
+				kc = "aes"
+			}
+			fmt.Fprintf(&srvExtra, "kcp_mode = %q\nkcp_crypt = %q\nkcp_nofec = %v\n", km, kc, ex.KCPNoFEC)
+			fmt.Fprintf(&cliExtra, "kcp_mode = %q\nkcp_crypt = %q\nkcp_nofec = %v\n", km, kc, ex.KCPNoFEC)
+		}
+		if baseTrans == "obfs" || baseTrans == "obfsmux" {
+			pad := ex.ObfsPadMax
+			if pad <= 0 {
+				pad = 48
+			}
+			fmt.Fprintf(&srvExtra, "obfs_pad_max = %d\n", pad)
+			fmt.Fprintf(&cliExtra, "obfs_pad_max = %d\n", pad)
+		}
+		if baseTrans == "reality" || baseTrans == "realitymux" {
+			sniDef := strings.TrimSpace(ex.SNI)
+			if sniDef == "" {
+				sniDef = "www.cloudflare.com"
+			}
+			rDest := strings.TrimSpace(ex.RealityDest)
+			if rDest == "" {
+				rDest = sniDef + ":443"
+			}
+			rSec := strings.TrimSpace(ex.RealitySecret)
+			if rSec == "" {
+				rSec = t.Token
+			}
+			fmt.Fprintf(&srvExtra, "reality_dest = %q\nreality_secret = %q\n", rDest, rSec)
+			fmt.Fprintf(&cliExtra, "reality_secret = %q\n", rSec)
+			if sid := strings.TrimSpace(ex.RealityShortID); sid != "" {
+				fmt.Fprintf(&srvExtra, "reality_short_id = %q\n", sid)
+				fmt.Fprintf(&cliExtra, "reality_short_id = %q\n", sid)
+			}
+			if rawNames := strings.TrimSpace(ex.RealityServerNames); rawNames != "" {
+				var qn []string
+				for _, nm := range strings.Split(rawNames, ",") {
+					nm = strings.TrimSpace(nm)
+					if nm != "" {
+						qn = append(qn, fmt.Sprintf("%q", nm))
+					}
+				}
+				if len(qn) > 0 {
+					fmt.Fprintf(&srvExtra, "reality_server_names = [%s]\n", strings.Join(qn, ", "))
+				}
+			}
+		}
+		if baseTrans == "grpc" || baseTrans == "grpcmux" {
+			gs := strings.TrimSpace(ex.GRPCServiceName)
+			if gs == "" {
+				gs = "backhaul.v1.Tunnel"
+			}
+			fmt.Fprintf(&srvExtra, "grpc_service_name = %q\n", gs)
+			fmt.Fprintf(&cliExtra, "grpc_service_name = %q\n", gs)
+			if ga := strings.TrimSpace(ex.GRPCAuthority); ga != "" {
+				fmt.Fprintf(&srvExtra, "grpc_authority = %q\n", ga)
+				fmt.Fprintf(&cliExtra, "grpc_authority = %q\n", ga)
+			}
+		}
+		if baseTrans == "failover" {
+			rawList := ex.FailoverTransports
+			if rawList == "" {
+				rawList = "tlsmux,xhttpsmux"
+			}
+			var qItems []string
+			for _, p := range strings.Split(rawList, ",") {
+				v := strings.ToLower(strings.TrimSpace(p))
+				if v != "" && v != "failover" {
+					qItems = append(qItems, fmt.Sprintf("%q", v))
+				}
+			}
+			if len(qItems) < 2 {
+				qItems = []string{`"tlsmux"`, `"xhttpsmux"`}
+			}
+			restoreSec := ex.FailoverRestoreSec
+			if restoreSec < 30 {
+				restoreSec = 300
+			}
+			fmt.Fprintf(&srvExtra, "failover_transports = [%s]\nfailover_probe_sec = 5\nfailover_restore_sec = %d\n", strings.Join(qItems, ", "), restoreSec)
+			fmt.Fprintf(&cliExtra, "failover_transports = [%s]\n", strings.Join(qItems, ", "))
+			// Also include TLS/uTLS & XHTTP defaults so sub-carriers in failover work out of the box
+			sni := ex.SNI
+			if sni == "" {
+				sni = "www.cloudflare.com"
+			}
+			fp := ex.UTLSFingerprint
+			if fp == "" {
+				fp = "chrome"
+			}
+			fmt.Fprintf(&srvExtra, "sni = %q\nxhttp_path = \"/api/v1/stream\"\nxhttp_mode = \"stream-up\"\n", sni)
+			fmt.Fprintf(&cliExtra, "sni = %q\nutls_fingerprint = %q\nxhttp_path = \"/api/v1/stream\"\nxhttp_mode = \"stream-up\"\n", sni, fp)
+			if ex.TLSFragment {
+				cliExtra.WriteString("tls_fragment = true\n")
+			}
+		}
+		if ex.GameMode {
+			copies := ex.GameCopies
+			if copies < 1 || copies > 4 {
+				copies = 3
+			}
+			gBase := t.TunnelPort + 10
+			var gPorts []string
+			srcGP := ex.GamePorts
+			if srcGP == "" {
+				srcGP = t.Ports
+			}
+			for _, raw := range strings.Split(srcGP, ",") {
+				raw = strings.TrimSpace(raw)
+				if raw != "" {
+					if strings.Contains(raw, "=") {
+						gPorts = append(gPorts, fmt.Sprintf("%q", raw))
+					} else {
+						gPorts = append(gPorts, fmt.Sprintf(`"%s=%s"`, raw, raw))
+					}
+				}
+			}
+			if len(gPorts) > 0 {
+				fmt.Fprintf(&srvExtra, "game_mode = true\ngame_copies = %d\ngame_base_port = %d\ngame_ports = [%s]\n", copies, gBase, strings.Join(gPorts, ", "))
+				fmt.Fprintf(&cliExtra, "game_mode = true\ngame_copies = %d\ngame_base_port = %d\n", copies, gBase)
+			}
+		}
+
+		if ex.RateLimitMbps > 0 {
+			fmt.Fprintf(&srvExtra, "rate_limit_mbps = %d\n", ex.RateLimitMbps)
+			fmt.Fprintf(&cliExtra, "rate_limit_mbps = %d\n", ex.RateLimitMbps)
+		}
+		if (baseTrans == "kcp" || baseTrans == "kcpmux" || baseTrans == "quic" || baseTrans == "quicmux") && strings.TrimSpace(ex.PortHopRange) != "" {
+			hi := ex.PortHopInterval
+			if hi <= 0 {
+				hi = 30
+			}
+			fmt.Fprintf(&srvExtra, "port_hop_range = %q\nport_hop_interval = %d\n", strings.TrimSpace(ex.PortHopRange), hi)
+			fmt.Fprintf(&cliExtra, "port_hop_range = %q\nport_hop_interval = %d\n", strings.TrimSpace(ex.PortHopRange), hi)
+		}
+		healthWebPort := 18000 + int(t.ID%1000)
+
+		iranToml := fmt.Sprintf(`[server]
+bind_addr = "%s:%d"
+transport = "%s"
+token = "%s"
+nodelay = true
+keepalive_period = %d
+heartbeat = %d
+channel_size = %d
+sniffer = false
+web_port = %d
+%sports = [%s]
+`, bindWild, t.TunnelPort, baseTrans, t.Token, kaSec, hbSec, chSize, healthWebPort, srvExtra.String(), strings.Join(portLines, ", "))
+
+		aggrPool := !isXHTTP
+		forToml := fmt.Sprintf(`[client]
+remote_addr = "%s"
+transport = "%s"
+token = "%s"
+connection_pool = %d
+aggressive_pool = %v
+retry_interval = 1
+dial_timeout = 10
+nodelay = true
+keepalive_period = %d
+%s`, formatHostPort(iranAddr, t.TunnelPort), baseTrans, t.Token, connPool, aggrPool, kaSec, cliExtra.String())
+
+		makeBH := func(toml string) string {
+			return fmt.Sprintf(`set -e
+BIN=$(command -v bh 2>/dev/null || command -v backhaul 2>/dev/null || true)
+[ -n "$BIN" ] || { echo "Backhaul binary (bh) not installed! Run Setup -> Install Static Bundle first." >&2; exit 1; }
+%smkdir -p %s
+cat <<'EOF' > %s/%s.toml
+%sEOF
+cat <<EOF > /etc/systemd/system/%s.service
+[Unit]
+Description=MControl Backhaul Tunnel %d (%s)
+Wants=network-online.target
+After=network-online.target
+StartLimitIntervalSec=0
+
+[Service]
+Type=simple
+IPAccounting=yes
+ExecStart=$BIN -c %s/%s.toml
+Restart=always
+RestartSec=1
+LimitNOFILE=1048576
+
+[Install]
+WantedBy=multi-user.target
+EOF
+systemctl daemon-reload
+systemctl enable %s.service
+systemctl restart %s.service
+sleep 1.4
+if ! systemctl is-active --quiet %s.service; then
+  journalctl -u %s.service -n 15 --no-pager -o cat >&2 || true
+  exit 1
+fi
+echo "active"
+`, dualStackPrep, cfgDir, cfgDir, unit, toml, unit, t.ID, t.Name, cfgDir, unit, unit, unit, unit, unit)
+		}
+		return makeBH(iranToml), makeBH(forToml)
+
+	case "rathole":
+		var srvSvcs, cliSvcs strings.Builder
+		svcBind := bindWild
+		for _, p := range ports {
+			srvSvcs.WriteString(fmt.Sprintf("\n[server.services.p%d]\ntype = \"tcp\"\nbind_addr = \"%s:%d\"\nnodelay = true\n", p, svcBind, p))
+			cliSvcs.WriteString(fmt.Sprintf("\n[client.services.p%d]\ntype = \"tcp\"\nlocal_addr = \"127.0.0.1:%d\"\nnodelay = true\n", p, p))
+		}
+		iranToml := fmt.Sprintf(`[server]
+bind_addr = "%s:%d"
+default_token = "%s"
+heartbeat_interval = 15
+
+[server.transport]
+type = "tcp"
+
+[server.transport.tcp]
+nodelay = true
+keepalive_secs = 15
+keepalive_interval = 5
+%s`, bindWild, t.TunnelPort, t.Token, srvSvcs.String())
+
+		forToml := fmt.Sprintf(`[client]
+remote_addr = "%s"
+default_token = "%s"
+heartbeat_timeout = 40
+retry_interval = 1
+
+[client.transport]
+type = "tcp"
+
+[client.transport.tcp]
+nodelay = true
+keepalive_secs = 15
+keepalive_interval = 5
+%s`, formatHostPort(iranAddr, t.TunnelPort), t.Token, cliSvcs.String())
+
+		makeRH := func(toml string) string {
+			return fmt.Sprintf(`set -e
+BIN=$(command -v rathole 2>/dev/null || true)
+[ -n "$BIN" ] || { echo "Rathole binary not installed! Run Setup -> Install Static Bundle first." >&2; exit 1; }
+%smkdir -p %s
+cat <<'EOF' > %s/%s.toml
+%s
+EOF
+cat <<EOF > /etc/systemd/system/%s.service
+[Unit]
+Description=MControl Rathole Tunnel %d (%s)
+Wants=network-online.target
+After=network-online.target
+StartLimitIntervalSec=0
+
+[Service]
+Type=simple
+IPAccounting=yes
+ExecStart=$BIN %s/%s.toml
+Restart=always
+RestartSec=1
+LimitNOFILE=1048576
+
+[Install]
+WantedBy=multi-user.target
+EOF
+systemctl daemon-reload
+systemctl enable %s.service
+systemctl restart %s.service
+sleep 1.4
+if ! systemctl is-active --quiet %s.service; then
+  journalctl -u %s.service -n 15 --no-pager -o cat >&2 || true
+  exit 1
+fi
+echo "active"
+`, dualStackPrep, cfgDir, cfgDir, unit, toml, unit, t.ID, t.Name, cfgDir, unit, unit, unit, unit, unit)
+		}
+		return makeRH(iranToml), makeRH(forToml)
+
+	case "paqet":
+		// Real Paqet uses YAML configs + `paqet run -c <file.yaml>` + raw NOTRACK & mangle RST DROP rules
+		// specifically on the raw-socket Paqet control link (TunnelPort), NOT on user forwarded TCP ports!
+		tag := fmt.Sprintf("mc_tun_%d", t.ID)
+		yamlPath := fmt.Sprintf("%s/%s.yaml", cfgDir, unit)
+
+		var fwdYaml strings.Builder
+		for _, p := range ports {
+			fwdYaml.WriteString(fmt.Sprintf("  - listen: \"0.0.0.0:%d\"\n    target: \"127.0.0.1:%d\"\n    protocol: \"tcp\"\n", p, p))
+		}
+
+		paqetServerHost := foreign.Host
+		if (ipMode == "gre" || ipMode == "vxlan") && t.Subnet != "" {
+			paqetServerHost = t.Subnet + ".2"
+		}
+		cleanPaqetIpt := fmt.Sprintf(`for tbl in raw mangle; do
+  if iptables-save -t "$tbl" 2>/dev/null | grep -q "%s"; then
+    iptables-save -t "$tbl" 2>/dev/null | grep -v "%s" | iptables-restore -w 5 -T "$tbl" 2>/dev/null || true
+  fi
+done
+`, tag, tag)
+
+		forCmd := fmt.Sprintf(`set -e
+BIN=$(command -v paqet 2>/dev/null || true)
+[ -n "$BIN" ] || { echo "Paqet binary not installed! Run Setup -> Install Static Bundle first." >&2; exit 1; }
+mkdir -p %s
+IFACE=$(ip -4 route get 1.1.1.1 2>/dev/null | awk '{for(i=1;i<=NF;i++) if($i=="dev"){print $(i+1);exit}}')
+LIP=$(ip -4 route get 1.1.1.1 2>/dev/null | awk '{for(i=1;i<=NF;i++) if($i=="src"){print $(i+1);exit}}')
+GW=$(ip -4 route get 1.1.1.1 2>/dev/null | awk '{for(i=1;i<=NF;i++) if($i=="via"){print $(i+1);exit}}')
+[ -n "$GW" ] && ping -c 1 -W 1 "$GW" >/dev/null 2>&1 || true
+MAC=$(ip neigh show "$GW" dev "$IFACE" 2>/dev/null | awk '{for(i=1;i<=NF;i++) if($i=="lladdr"){print $(i+1);exit}}')
+[ -n "$MAC" ] || MAC=$(ip neigh show dev "$IFACE" 2>/dev/null | awk '/lladdr/{print $5; exit}')
+[ -n "$IFACE" ] && [ -n "$LIP" ] && [ -n "$MAC" ] || { echo "Could not detect network interface/IP/gateway MAC for Paqet" >&2; exit 1; }
+cat <<EOF > %s
+role: "server"
+log:
+  level: "info"
+listen:
+  addr: ":%d"
+network:
+  interface: "${IFACE}"
+  ipv4:
+    addr: "${LIP}:%d"
+    router_mac: "${MAC}"
+  tcp:
+    local_flag: ["PA"]
+transport:
+  protocol: "kcp"
+  conn: 4
+  kcp:
+    key: "%s"
+    mode: "fast"
+    block: "aes-128-gcm"
+    mtu: 1350
+EOF
+chmod 600 %s
+%siptables -w 5 -t raw -A PREROUTING -p tcp --dport %d -j NOTRACK -m comment --comment %s 2>/dev/null || true
+iptables -w 5 -t raw -A OUTPUT -p tcp --sport %d -j NOTRACK -m comment --comment %s 2>/dev/null || true
+iptables -w 5 -t mangle -A OUTPUT -p tcp --sport %d --tcp-flags RST RST -j DROP -m comment --comment %s 2>/dev/null || true
+cat <<EOF > /etc/systemd/system/%s.service
+[Unit]
+Description=MControl Paqet Server %d (%s)
+Wants=network-online.target
+After=network-online.target
+StartLimitIntervalSec=0
+
+[Service]
+Type=simple
+IPAccounting=yes
+User=root
+ExecStart=$BIN run -c %s
+Restart=always
+RestartSec=1
+LimitNOFILE=1048576
+
+[Install]
+WantedBy=multi-user.target
+EOF
+systemctl daemon-reload
+systemctl enable %s.service
+systemctl restart %s.service
+sleep 1.4
+if ! systemctl is-active --quiet %s.service; then
+  journalctl -u %s.service -n 15 --no-pager -o cat >&2 || true
+  exit 1
+fi
+echo "active"
+`, cfgDir, yamlPath, t.TunnelPort, t.TunnelPort, t.Token, yamlPath, cleanPaqetIpt,
+			t.TunnelPort, tag, t.TunnelPort, tag, t.TunnelPort, tag,
+			unit, t.ID, t.Name, yamlPath, unit, unit, unit, unit)
+
+		iranCmd := fmt.Sprintf(`set -e
+BIN=$(command -v paqet 2>/dev/null || true)
+[ -n "$BIN" ] || { echo "Paqet binary not installed! Run Setup -> Install Static Bundle first." >&2; exit 1; }
+mkdir -p %s
+PAQ_SRV=%s
+if ! [[ "$PAQ_SRV" =~ ^([0-9]{1,3}\.){3}[0-9]{1,3}$ ]]; then
+  PAQ_SRV=$(getent ahostsv4 "$PAQ_SRV" 2>/dev/null | awk '{print $1; exit}' || echo "$PAQ_SRV")
+fi
+IFACE=$(ip -4 route get "$PAQ_SRV" 2>/dev/null | awk '{for(i=1;i<=NF;i++) if($i=="dev"){print $(i+1);exit}}')
+LIP=$(ip -4 route get "$PAQ_SRV" 2>/dev/null | awk '{for(i=1;i<=NF;i++) if($i=="src"){print $(i+1);exit}}')
+GW=$(ip -4 route get "$PAQ_SRV" 2>/dev/null | awk '{for(i=1;i<=NF;i++) if($i=="via"){print $(i+1);exit}}')
+[ -n "$GW" ] && ping -c 1 -W 1 "$GW" >/dev/null 2>&1 || true
+MAC=$(ip neigh show "$GW" dev "$IFACE" 2>/dev/null | awk '{for(i=1;i<=NF;i++) if($i=="lladdr"){print $(i+1);exit}}')
+[ -n "$MAC" ] || MAC=$(ip neigh show dev "$IFACE" 2>/dev/null | awk '/lladdr/{print $5; exit}')
+[ -n "$IFACE" ] && [ -n "$LIP" ] && [ -n "$MAC" ] || { echo "Could not detect network interface/IP/gateway MAC for Paqet client" >&2; exit 1; }
+cat <<EOF > %s
+role: "client"
+log:
+  level: "info"
+forward:
+%snetwork:
+  interface: "${IFACE}"
+  ipv4:
+    addr: "${LIP}:0"
+    router_mac: "${MAC}"
+  tcp:
+    local_flag: ["PA"]
+    remote_flag: ["PA"]
+server:
+  addr: "${PAQ_SRV}:%d"
+transport:
+  protocol: "kcp"
+  conn: 4
+  kcp:
+    key: "%s"
+    mode: "fast"
+    block: "aes-128-gcm"
+    mtu: 1350
+EOF
+chmod 600 %s
+%siptables -w 5 -t raw -A PREROUTING -s "$PAQ_SRV" -p tcp --sport %d -j NOTRACK -m comment --comment %s 2>/dev/null || true
+iptables -w 5 -t raw -A OUTPUT -d "$PAQ_SRV" -p tcp --dport %d -j NOTRACK -m comment --comment %s 2>/dev/null || true
+iptables -w 5 -t mangle -A OUTPUT -d "$PAQ_SRV" -p tcp --dport %d --tcp-flags RST RST -j DROP -m comment --comment %s 2>/dev/null || true
+cat <<EOF > /etc/systemd/system/%s.service
+[Unit]
+Description=MControl Paqet Client %d (%s)
+Wants=network-online.target
+After=network-online.target
+StartLimitIntervalSec=0
+
+[Service]
+Type=simple
+IPAccounting=yes
+User=root
+ExecStart=$BIN run -c %s
+Restart=always
+RestartSec=1
+LimitNOFILE=1048576
+
+[Install]
+WantedBy=multi-user.target
+EOF
+systemctl daemon-reload
+systemctl enable %s.service
+systemctl restart %s.service
+sleep 1.4
+if ! systemctl is-active --quiet %s.service; then
+  journalctl -u %s.service -n 15 --no-pager -o cat >&2 || true
+  exit 1
+fi
+echo "active"
+`, cfgDir, sshclient.ShQuote(paqetServerHost), yamlPath, fwdYaml.String(), t.TunnelPort, t.Token, yamlPath, cleanPaqetIpt,
+			t.TunnelPort, tag, t.TunnelPort, tag, t.TunnelPort, tag,
+			unit, t.ID, t.Name, yamlPath, unit, unit, unit, unit)
+		return iranCmd, forCmd
+
+	default:
+		var ex backhaulExtraOpts
+		if strings.TrimSpace(t.ExtraJSON) != "" {
+			_ = json.Unmarshal([]byte(t.ExtraJSON), &ex)
+		}
+		if strings.TrimSpace(t.Subnet) == "" {
+			t.Subnet = fmt.Sprintf("10.10.%d", (t.ID%240)+10)
+		}
+		ifName := fmt.Sprintf("mctun%d", t.ID)
+		sitName := fmt.Sprintf("sit_%s", ifName)
+		iranLocal := t.Subnet + ".1/30"
+		forLocal := t.Subnet + ".2/30"
+		forPeerIP := t.Subnet + ".2"
+		tag := fmt.Sprintf("mc_tun_%d", t.ID)
+		isV6Outer := (t.Engine == "ip6gre" || ipMode == "6to6" || ipMode == "v6") && ipMode != "6to4"
+		mtuVal := ex.MTU
+		if mtuVal < 1200 || mtuVal > 1500 {
+			mtuVal = 1420
+			if t.Engine == "vxlan" {
+				mtuVal = 1400
+			}
+			if ex.KernelIPsec != "" || t.Engine == "wireguard" {
+				mtuVal = 1380
+			}
+		}
+		useFOU := ex.KernelEncap == "fou" && (t.Engine == "gre" || t.Engine == "ipip") && !isV6Outer && ipMode != "6to4"
+		fouPort := t.TunnelPort
+		if fouPort <= 0 {
+			fouPort = 5500 + int(t.ID%500)
+		}
+
+		// Runtime IP resolver helper inside bash script:
+		// Resolves hostnames to IPv4/IPv6 AND auto-detects actual local NIC IP when behind NAT
+		mkAddrResolve := func(cfgLocal, cfgRemote string, v6 bool) string {
+			if v6 {
+				return fmt.Sprintf(`CFG_L=%s
+CFG_R=%s
+REMOTE_IP="$CFG_R"
+if [[ "$REMOTE_IP" != *:* ]]; then
+  REMOTE_IP=$(getent ahostsv6 "$CFG_R" 2>/dev/null | awk '{print $1; exit}' || echo "$CFG_R")
+fi
+LOCAL_IP="$CFG_L"
+if [[ "$LOCAL_IP" != *:* ]] || [ -z "$(ip -6 -o addr show to "$LOCAL_IP" 2>/dev/null)" ]; then
+  DET_L=$(ip -6 route get "$REMOTE_IP" 2>/dev/null | awk '{for(i=1;i<=NF;i++) if($i=="src"){print $(i+1); exit}}')
+  [ -z "$DET_L" ] && DET_L=$(ip -6 -o addr show scope global 2>/dev/null | grep -v -E 'temporary|deprecated|tentative' | awk '{split($4,a,"/"); print a[1]; exit}')
+  [ -n "$DET_L" ] && LOCAL_IP="$DET_L"
+fi
+ETH_DEV=$(ip -6 route get "$REMOTE_IP" 2>/dev/null | awk '{for(i=1;i<=NF;i++) if($i=="dev"){print $(i+1); exit}}')
+[ -z "$ETH_DEV" ] && ETH_DEV=$(ip -6 route show default 2>/dev/null | awk '{for(i=1;i<=NF;i++) if($i=="dev"){print $(i+1); exit}}')
+`, sshclient.ShQuote(cfgLocal), sshclient.ShQuote(cfgRemote))
+			}
+			return fmt.Sprintf(`CFG_L=%s
+CFG_R=%s
+REMOTE_IP="$CFG_R"
+if ! [[ "$REMOTE_IP" =~ ^([0-9]{1,3}\.){3}[0-9]{1,3}$ ]]; then
+  REMOTE_IP=$(getent ahostsv4 "$CFG_R" 2>/dev/null | awk '{print $1; exit}' || echo "$CFG_R")
+fi
+LOCAL_IP="$CFG_L"
+if ! [[ "$LOCAL_IP" =~ ^([0-9]{1,3}\.){3}[0-9]{1,3}$ ]] || ! ip -4 addr show 2>/dev/null | grep -qF "inet ${LOCAL_IP}/"; then
+  DET_L=$(ip -4 route get "$REMOTE_IP" 2>/dev/null | awk '{for(i=1;i<=NF;i++) if($i=="src"){print $(i+1); exit}}')
+  [ -z "$DET_L" ] && DET_L=$(ip -4 route get 1.1.1.1 2>/dev/null | awk '{for(i=1;i<=NF;i++) if($i=="src"){print $(i+1); exit}}')
+  [ -n "$DET_L" ] && LOCAL_IP="$DET_L"
+fi
+ETH_DEV=$(ip -4 route get "$REMOTE_IP" 2>/dev/null | awk '{for(i=1;i<=NF;i++) if($i=="dev"){print $(i+1); exit}}')
+[ -z "$ETH_DEV" ] && ETH_DEV=$(ip -4 route show default 2>/dev/null | awk '{for(i=1;i<=NF;i++) if($i=="dev"){print $(i+1); exit}}')
+`, sshclient.ShQuote(cfgLocal), sshclient.ShQuote(cfgRemote))
+		}
+
+		var iranLink, forLink, iranPre, forPre, iranPost, forPost string
+		iranPre = mkAddrResolve(iranAddr, forAddr, isV6Outer)
+		forPre = mkAddrResolve(forAddr, iranAddr, isV6Outer)
+
+		switch t.Engine {
+		case "vxlan":
+			vni := 100 + t.ID
+			vxCmd := fmt.Sprintf(`VX_ARGS=(type vxlan id %d remote "$REMOTE_IP" local "$LOCAL_IP" dstport %d)
+[ -n "$ETH_DEV" ] && VX_ARGS+=(dev "$ETH_DEV")
+ip link add %s "${VX_ARGS[@]}"`, vni, t.TunnelPort, ifName)
+			iranLink = vxCmd
+			forLink = vxCmd
+		case "wireguard":
+			k1 := sha256.Sum256([]byte("mc-wg-ir:" + t.Token))
+			k1[0] &= 248
+			k1[31] &= 127
+			k1[31] |= 64
+			k2 := sha256.Sum256([]byte("mc-wg-fr:" + t.Token))
+			k2[0] &= 248
+			k2[31] &= 127
+			k2[31] |= 64
+			irPrivB64 := base64.StdEncoding.EncodeToString(k1[:])
+			frPrivB64 := base64.StdEncoding.EncodeToString(k2[:])
+			iranLink = fmt.Sprintf(`command -v wg >/dev/null 2>&1 || (apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq wireguard-tools) >/dev/null 2>&1 || dnf install -y -q wireguard-tools >/dev/null 2>&1 || true
+ip link add %s type wireguard
+printf '%%s\n' %s > /etc/mcontrol/tunnels/%s.key && chmod 600 /etc/mcontrol/tunnels/%s.key
+FR_PUB=$(printf '%%s\n' %s | wg pubkey)
+WG_EP="$REMOTE_IP:%d"; [[ "$REMOTE_IP" == *:* ]] && WG_EP="[$REMOTE_IP]:%d"
+wg set %s private-key /etc/mcontrol/tunnels/%s.key listen-port %d peer "$FR_PUB" endpoint "$WG_EP" allowed-ips 0.0.0.0/0,::/0 persistent-keepalive 20`,
+				ifName, sshclient.ShQuote(irPrivB64), unit, unit, sshclient.ShQuote(frPrivB64), t.TunnelPort, t.TunnelPort, ifName, unit, t.TunnelPort)
+			forLink = fmt.Sprintf(`command -v wg >/dev/null 2>&1 || (apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq wireguard-tools) >/dev/null 2>&1 || dnf install -y -q wireguard-tools >/dev/null 2>&1 || true
+ip link add %s type wireguard
+printf '%%s\n' %s > /etc/mcontrol/tunnels/%s.key && chmod 600 /etc/mcontrol/tunnels/%s.key
+IR_PUB=$(printf '%%s\n' %s | wg pubkey)
+WG_EP="$REMOTE_IP:%d"; [[ "$REMOTE_IP" == *:* ]] && WG_EP="[$REMOTE_IP]:%d"
+wg set %s private-key /etc/mcontrol/tunnels/%s.key listen-port %d peer "$IR_PUB" endpoint "$WG_EP" allowed-ips 0.0.0.0/0,::/0 persistent-keepalive 20`,
+				ifName, sshclient.ShQuote(frPrivB64), unit, unit, sshclient.ShQuote(irPrivB64), t.TunnelPort, t.TunnelPort, ifName, unit, t.TunnelPort)
+		case "ipip":
+			if isV6Outer {
+				ipip6 := fmt.Sprintf(`modprobe ip6_tunnel 2>/dev/null || true
+ip -6 tunnel add %s mode ipip6 remote "$REMOTE_IP" local "$LOCAL_IP" encaplimit none 2>/dev/null || ip -6 tunnel add %s mode ipip6 remote "$REMOTE_IP" local "$LOCAL_IP"`, ifName, ifName)
+				iranLink = ipip6
+				forLink = ipip6
+			} else if useFOU {
+				fouSetup := fmt.Sprintf("modprobe fou 2>/dev/null || true\nip fou add port %d ipproto 4 2>/dev/null || true\n", fouPort)
+				iranPre += fouSetup
+				forPre += fouSetup
+				fouLink := fmt.Sprintf(`ip link add %s type ipip remote "$REMOTE_IP" local "$LOCAL_IP" ttl 255 encap fou encap-sport auto encap-dport %d`, ifName, fouPort)
+				iranLink = fouLink
+				forLink = fouLink
+			} else {
+				ipip4 := fmt.Sprintf(`ip tunnel add %s mode ipip remote "$REMOTE_IP" local "$LOCAL_IP" ttl 255`, ifName)
+				iranLink = ipip4
+				forLink = ipip4
+			}
+		default:
+			if ipMode == "6to4" {
+				// True 6to4 IP6GRE: SIT IPv6-in-IPv4 outer tunnel + deterministic ULA IPv6 + ip6gre inner tunnel
+				h6 := sha256.Sum256([]byte("mc-6to4:" + t.Token + ":" + strconv.FormatInt(t.ID, 10)))
+				pfx6 := fmt.Sprintf("fd%02x:%02x%02x:%02x%02x:%02x%02x", h6[0], h6[1], h6[2], h6[3], h6[4], h6[5], h6[6])
+				ir6 := pfx6 + "::1"
+				fr6 := pfx6 + "::2"
+				iranLink = fmt.Sprintf(`modprobe sit 2>/dev/null || true
+ip tunnel del %s 2>/dev/null || true
+ip link del %s 2>/dev/null || true
+ip tunnel add %s mode sit remote "$REMOTE_IP" local "$LOCAL_IP" ttl 255
+ip link set dev %s mtu 1480 up
+ip -6 addr add %s/64 dev %s nodad 2>/dev/null || ip -6 addr add %s/64 dev %s
+ip -6 tunnel add %s mode ip6gre remote %s local %s key %d encaplimit none 2>/dev/null || ip -6 tunnel add %s mode ip6gre remote %s local %s key %d`,
+					sitName, sitName, sitName, sitName, ir6, sitName, ir6, sitName, ifName, fr6, ir6, t.ID, ifName, fr6, ir6, t.ID)
+				forLink = fmt.Sprintf(`modprobe sit 2>/dev/null || true
+ip tunnel del %s 2>/dev/null || true
+ip link del %s 2>/dev/null || true
+ip tunnel add %s mode sit remote "$REMOTE_IP" local "$LOCAL_IP" ttl 255
+ip link set dev %s mtu 1480 up
+ip -6 addr add %s/64 dev %s nodad 2>/dev/null || ip -6 addr add %s/64 dev %s
+ip -6 tunnel add %s mode ip6gre remote %s local %s key %d encaplimit none 2>/dev/null || ip -6 tunnel add %s mode ip6gre remote %s local %s key %d`,
+					sitName, sitName, sitName, sitName, fr6, sitName, fr6, sitName, ifName, ir6, fr6, t.ID, ifName, ir6, fr6, t.ID)
+			} else if isV6Outer {
+				gre6 := fmt.Sprintf(`ip -6 tunnel add %s mode ip6gre remote "$REMOTE_IP" local "$LOCAL_IP" key %d encaplimit none 2>/dev/null || ip -6 tunnel add %s mode ip6gre remote "$REMOTE_IP" local "$LOCAL_IP" key %d 2>/dev/null || ip link add %s type ip6gre remote "$REMOTE_IP" local "$LOCAL_IP" ikey %d okey %d`,
+					ifName, t.ID, ifName, t.ID, ifName, t.ID, t.ID)
+				iranLink = gre6
+				forLink = gre6
+			} else if useFOU {
+				fouSetup := fmt.Sprintf("modprobe fou 2>/dev/null || true\nip fou add port %d ipproto 47 2>/dev/null || true\n", fouPort)
+				iranPre += fouSetup
+				forPre += fouSetup
+				fouLink := fmt.Sprintf(`ip link add %s type gre remote "$REMOTE_IP" local "$LOCAL_IP" key %d ttl 255 encap fou encap-sport auto encap-dport %d`, ifName, t.ID, fouPort)
+				iranLink = fouLink
+				forLink = fouLink
+			} else {
+				gre4 := fmt.Sprintf(`ip tunnel add %s mode gre remote "$REMOTE_IP" local "$LOCAL_IP" ttl 255 key %d 2>/dev/null || ip link add %s type gre remote "$REMOTE_IP" local "$LOCAL_IP" ttl 255 ikey %d okey %d`,
+					ifName, t.ID, ifName, t.ID, t.ID)
+				iranLink = gre4
+				forLink = gre4
+			}
+		}
+
+		if ex.KernelIPsec != "" && t.Engine != "wireguard" {
+			ipsecSetup := func(spiOut, spiIn uint32) string {
+				kOut := sha256.Sum256([]byte(fmt.Sprintf("mc-xfrm:%s:%d", t.Token, spiOut)))
+				kIn := sha256.Sum256([]byte(fmt.Sprintf("mc-xfrm:%s:%d", t.Token, spiIn)))
+				aeadOut, aeadIn := "", ""
+				switch ex.KernelIPsec {
+				case "aes-gcm-256":
+					aeadOut = fmt.Sprintf("aead 'rfc4106(gcm(aes))' 0x%x%08x 128", kOut[:], spiOut)
+					aeadIn = fmt.Sprintf("aead 'rfc4106(gcm(aes))' 0x%x%08x 128", kIn[:], spiIn)
+				case "chacha20":
+					aeadOut = fmt.Sprintf("aead 'rfc7539esp(chacha20,poly1305)' 0x%x%08x 128", kOut[:], spiOut)
+					aeadIn = fmt.Sprintf("aead 'rfc7539esp(chacha20,poly1305)' 0x%x%08x 128", kIn[:], spiIn)
+				default:
+					aeadOut = fmt.Sprintf("aead 'rfc4106(gcm(aes))' 0x%x%08x 128", kOut[:16], spiOut)
+					aeadIn = fmt.Sprintf("aead 'rfc4106(gcm(aes))' 0x%x%08x 128", kIn[:16], spiIn)
+				}
+				xproto := "gre"
+				if t.Engine == "ipip" {
+					xproto = "ipencap"
+				} else if ipMode == "6to4" {
+					xproto = "41"
+				} else if t.Engine == "vxlan" || useFOU {
+					xproto = "udp"
+				}
+				return fmt.Sprintf(`modprobe esp4 esp6 xfrm_user 2>/dev/null || true
+ip xfrm state delete src "$LOCAL_IP" dst "$REMOTE_IP" proto esp spi 0x%x 2>/dev/null || true
+ip xfrm state delete src "$REMOTE_IP" dst "$LOCAL_IP" proto esp spi 0x%x 2>/dev/null || true
+ip xfrm policy delete src "$LOCAL_IP" dst "$REMOTE_IP" proto %s dir out 2>/dev/null || true
+ip xfrm policy delete src "$REMOTE_IP" dst "$LOCAL_IP" proto %s dir in 2>/dev/null || true
+ip xfrm state add src "$LOCAL_IP" dst "$REMOTE_IP" proto esp spi 0x%x reqid %d mode transport %s
+ip xfrm state add src "$REMOTE_IP" dst "$LOCAL_IP" proto esp spi 0x%x reqid %d mode transport %s
+ip xfrm policy add src "$LOCAL_IP" dst "$REMOTE_IP" proto %s dir out tmpl src "$LOCAL_IP" dst "$REMOTE_IP" proto esp reqid %d mode transport
+ip xfrm policy add src "$REMOTE_IP" dst "$LOCAL_IP" proto %s dir in tmpl src "$REMOTE_IP" dst "$LOCAL_IP" proto esp reqid %d mode transport
+`, spiOut, spiIn, xproto, xproto, spiOut, t.ID, aeadOut, spiIn, t.ID, aeadIn, xproto, t.ID, xproto, t.ID)
+			}
+			spiA := uint32(0x10000 + t.ID*2)
+			spiB := uint32(0x10000 + t.ID*2 + 1)
+			iranPre += ipsecSetup(spiA, spiB)
+			forPre += ipsecSetup(spiB, spiA)
+		}
+
+		if ex.RateLimitMbps > 0 {
+			shapeCmd := fmt.Sprintf(`tc qdisc del dev %s root 2>/dev/null || true
+tc qdisc replace dev %s root cake bandwidth %dmbit besteffort nat 2>/dev/null \
+  || (tc qdisc replace dev %s root handle 1: tbf rate %dmbit burst 64kbit latency 40ms && tc qdisc replace dev %s parent 1:1 fq_codel) 2>/dev/null || true
+`, ifName, ifName, ex.RateLimitMbps, ifName, ex.RateLimitMbps, ifName)
+			iranPost += shapeCmd
+			forPost += shapeCmd
+		}
+
+		// Build validated multi-range Virtual IP pool & mount /30 aliases on BOTH Iran (.1) and Foreign (.2)
+		var targets []string
+		seenVIP := map[string]bool{}
+		addVIP := func(raw string) {
+			ip := strings.TrimSpace(raw)
+			if isValidIPv4Addr(ip) && !seenVIP[ip] {
+				seenVIP[ip] = true
+				targets = append(targets, ip)
+			}
+		}
+		if strings.TrimSpace(t.VIPTargets) != "" {
+			for _, raw := range strings.Split(t.VIPTargets, ",") {
+				addVIP(raw)
+			}
+		}
+		portPinnedVIP := map[int]string{}
+		if len(ex.VIPPortMap) > 0 {
+			for vip, pStr := range ex.VIPPortMap {
+				if !isValidIPv4Addr(vip) {
+					continue
+				}
+				addVIP(vip)
+				_, pList, err := normalizePorts(pStr)
+				if err == nil {
+					for _, pp := range pList {
+						portPinnedVIP[pp] = vip
+					}
+				}
+			}
+		}
+		if len(targets) == 0 {
+			targets = []string{forPeerIP}
+		}
+
+		// Mount all extra Virtual IP /30 pairs right after interface UP (BEFORE iptables & ping selection!)
+		var iranVIPAdd, forVIPAdd strings.Builder
+		seenSub := map[string]bool{t.Subnet: true}
+		for _, vip := range targets {
+			pref := vipSubnetPrefix(vip)
+			if pref == "" || seenSub[pref] {
+				continue
+			}
+			seenSub[pref] = true
+			irAlias := pref + ".1/30"
+			frAlias := pref + ".2/30"
+			iranVIPAdd.WriteString(fmt.Sprintf("if ! ip -4 route show match %s 2>/dev/null | grep -v '^default' | grep -qv 'dev %s'; then ip addr replace %s dev %s 2>/dev/null || true; fi\n", pref+".1", ifName, irAlias, ifName))
+			forVIPAdd.WriteString(fmt.Sprintf("if ! ip -4 route show match %s 2>/dev/null | grep -v '^default' | grep -qv 'dev %s'; then ip addr replace %s dev %s 2>/dev/null || true; fi\n", pref+".2", ifName, frAlias, ifName))
+		}
+
+		var iptRules strings.Builder
+		for idxP, p := range ports {
+			for _, proto := range []string{"tcp", "udp"} {
+				if pinned, ok := portPinnedVIP[p]; ok {
+					iptRules.WriteString(fmt.Sprintf("iptables -w 5 -t nat -A PREROUTING -p %s --dport %d -m comment --comment %s -j DNAT --to-destination %s:%d\n", proto, p, tag, pinned, p))
+					continue
+				}
+				if len(targets) == 1 || t.LBMode == "" || t.LBMode == "none" {
+					iptRules.WriteString(fmt.Sprintf("iptables -w 5 -t nat -A PREROUTING -p %s --dport %d -m comment --comment %s -j DNAT --to-destination %s:%d\n", proto, p, tag, targets[0], p))
+				} else if t.LBMode == "port_split" {
+					dst := targets[idxP%len(targets)]
+					iptRules.WriteString(fmt.Sprintf("iptables -w 5 -t nat -A PREROUTING -p %s --dport %d -m comment --comment %s -j DNAT --to-destination %s:%d\n", proto, p, tag, dst, p))
+				} else {
+					n := len(targets)
+					for i, dst := range targets {
+						rem := n - i
+						if rem == 1 {
+							iptRules.WriteString(fmt.Sprintf("iptables -w 5 -t nat -A PREROUTING -p %s --dport %d -m comment --comment %s -j DNAT --to-destination %s:%d\n", proto, p, tag, dst, p))
+						} else if t.LBMode == "random" {
+							prob := 1.0 / float64(rem)
+							iptRules.WriteString(fmt.Sprintf("iptables -w 5 -t nat -A PREROUTING -p %s --dport %d -m statistic --mode random --probability %.4f -m comment --comment %s -j DNAT --to-destination %s:%d\n", proto, p, prob, tag, dst, p))
+						} else if t.LBMode == "lowest_ping" || t.LBMode == "lightest" || t.LBMode == "least_traffic" {
+							if i == 0 {
+								iptRules.WriteString(fmt.Sprintf("iptables -w 5 -t nat -A PREROUTING -p %s --dport %d -m comment --comment %s -j DNAT --to-destination ${BEST_VIP}:%d\n", proto, p, tag, p))
+							}
+							break
+						} else {
+							iptRules.WriteString(fmt.Sprintf("iptables -w 5 -t nat -A PREROUTING -p %s --dport %d -m statistic --mode nth --every %d --packet 0 -m comment --comment %s -j DNAT --to-destination %s:%d\n", proto, p, rem, tag, dst, p))
+						}
+					}
+				}
+			}
+		}
+		if ex.ForwardMode != "transparent" {
+			iptRules.WriteString(fmt.Sprintf("iptables -w 5 -t nat -A POSTROUTING -o %s -m comment --comment %s -j MASQUERADE\n", ifName, tag))
+		} else {
+			markID := int(100 + (t.ID % 200))
+			forPost += fmt.Sprintf(`iptables -w 5 -t mangle -A PREROUTING -i %s -m conntrack --ctstate NEW -m comment --comment %s -j CONNMARK --set-mark %d
+iptables -w 5 -t mangle -A OUTPUT -m connmark --mark %d -m comment --comment %s -j CONNMARK --restore-mark
+iptables -w 5 -t mangle -A PREROUTING -m connmark --mark %d -m comment --comment %s -j CONNMARK --restore-mark
+ip rule del fwmark %d table %d 2>/dev/null || true
+ip rule add fwmark %d table %d priority %d
+ip route replace default via %s dev %s table %d
+`, ifName, tag, markID, markID, tag, markID, tag, markID, markID, markID, markID, 7700+markID, t.Subnet+".1", ifName, markID)
+		}
+		iptRules.WriteString(fmt.Sprintf("iptables -w 5 -C FORWARD -i %s -m comment --comment %s -j ACCEPT 2>/dev/null || iptables -w 5 -A FORWARD -i %s -m comment --comment %s -j ACCEPT\n", ifName, tag, ifName, tag))
+		iptRules.WriteString(fmt.Sprintf("iptables -w 5 -C FORWARD -o %s -m comment --comment %s -j ACCEPT 2>/dev/null || iptables -w 5 -A FORWARD -o %s -m comment --comment %s -j ACCEPT\n", ifName, tag, ifName, tag))
+		iptRules.WriteString(fmt.Sprintf("iptables -w 5 -t mangle -C FORWARD -o %s -p tcp --tcp-flags SYN,RST SYN -m comment --comment %s -j TCPMSS --clamp-mss-to-pmtu 2>/dev/null || iptables -w 5 -t mangle -A FORWARD -o %s -p tcp --tcp-flags SYN,RST SYN -m comment --comment %s -j TCPMSS --clamp-mss-to-pmtu\n", ifName, tag, ifName, tag))
+		iptRules.WriteString(fmt.Sprintf("iptables -w 5 -t mangle -C FORWARD -i %s -p tcp --tcp-flags SYN,RST SYN -m comment --comment %s -j TCPMSS --clamp-mss-to-pmtu 2>/dev/null || iptables -w 5 -t mangle -A FORWARD -i %s -p tcp --tcp-flags SYN,RST SYN -m comment --comment %s -j TCPMSS --clamp-mss-to-pmtu\n", ifName, tag, ifName, tag))
+
+		if len(targets) > 1 && (t.LBMode == "lowest_ping" || t.LBMode == "lightest" || t.LBMode == "least_traffic") {
+			var selector string
+			tList := strings.Join(targets, " ")
+			switch t.LBMode {
+			case "lowest_ping":
+				selector = fmt.Sprintf(`BEST_VIP="%s"; BEST_VAL=999999
+for vip in %s; do
+  ms=$(ping -c 2 -W 1 "$vip" 2>/dev/null | awk -F'/' 'END{print ($5==""?999999:int($5*10))}')
+  if [ "${ms:-999999}" -lt "$BEST_VAL" ]; then BEST_VAL="$ms"; BEST_VIP="$vip"; fi
+done
+`, targets[0], tList)
+			case "lightest":
+				selector = fmt.Sprintf(`BEST_VIP="%s"; BEST_VAL=999999
+for vip in %s; do
+  cnt=$(ss -Htan dst "$vip" 2>/dev/null | wc -l)
+  if [ "${cnt:-999999}" -lt "$BEST_VAL" ]; then BEST_VAL="$cnt"; BEST_VIP="$vip"; fi
+done
+`, targets[0], tList)
+			case "least_traffic":
+				selector = fmt.Sprintf(`BEST_VIP="%s"; BEST_VAL=999999999999
+for vip in %s; do
+  byt=$(iptables -w 5 -t nat -L PREROUTING -vnx 2>/dev/null | awk -v ip="$vip" '$0 ~ ip {s+=$2} END{print s+0}')
+  if [ "${byt:-0}" -lt "$BEST_VAL" ]; then BEST_VAL="$byt"; BEST_VIP="$vip"; fi
+done
+`, targets[0], tList)
+			}
+			iptRulesStr := selector + iptRules.String()
+			iptRules.Reset()
+			iptRules.WriteString(iptRulesStr)
+		}
+
+		makeKernel := func(preCmd, linkCmd, cidr, vipCmd, extraRules, postCmd string) string {
+			return fmt.Sprintf(`set -e
+mkdir -p %s
+cat <<'EOF' > %s/%s.sh
+#!/usr/bin/env bash
+set -e
+sysctl -w net.ipv4.ip_forward=1 >/dev/null 2>&1 || true
+sysctl -w net.ipv6.conf.all.disable_ipv6=0 >/dev/null 2>&1 || true
+sysctl -w net.ipv6.conf.default.disable_ipv6=0 >/dev/null 2>&1 || true
+sysctl -w net.ipv6.conf.all.forwarding=1 >/dev/null 2>&1 || true
+sysctl -w net.ipv4.conf.all.rp_filter=0 >/dev/null 2>&1 || true
+sysctl -w net.ipv4.conf.default.rp_filter=0 >/dev/null 2>&1 || true
+modprobe ip_gre 2>/dev/null || true
+modprobe ip6_gre 2>/dev/null || true
+modprobe ipip 2>/dev/null || true
+modprobe sit 2>/dev/null || true
+modprobe vxlan 2>/dev/null || true
+modprobe wireguard 2>/dev/null || true
+ip link del %s 2>/dev/null || true
+ip tunnel del %s 2>/dev/null || true
+ip link del %s 2>/dev/null || true
+ip tunnel del %s 2>/dev/null || true
+%s%s
+ip addr replace %s dev %s
+ip link set %s mtu %d up
+sysctl -w net.ipv4.conf.%s.rp_filter=0 >/dev/null 2>&1 || true
+%sfor tbl in nat raw mangle filter; do
+  if iptables-save -t "$tbl" 2>/dev/null | grep -q "%s"; then
+    iptables-save -t "$tbl" 2>/dev/null | grep -v "%s" | iptables-restore -w 5 -T "$tbl" 2>/dev/null || true
+  fi
+done
+%s%s
+EOF
+chmod 755 %s/%s.sh
+cat <<EOF > /etc/systemd/system/%s.service
+[Unit]
+Description=MControl Kernel Tunnel %d (%s)
+After=network-online.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=%s/%s.sh
+ExecStop=/bin/sh -c 'ip link del %s 2>/dev/null || true; ip link del %s 2>/dev/null || true'
+
+[Install]
+WantedBy=multi-user.target
+EOF
+systemctl daemon-reload
+systemctl enable %s.service
+if ! systemctl restart %s.service 2>/dev/null; then journalctl -u %s.service -n 12 --no-pager -o cat >&2; exit 1; fi
+ip -br addr show %s
+`, cfgDir, cfgDir, unit, ifName, ifName, sitName, sitName, preCmd, linkCmd, cidr, ifName, ifName, mtuVal, ifName, vipCmd, tag, tag, extraRules, postCmd, cfgDir, unit, unit, t.ID, t.Name, cfgDir, unit, ifName, sitName, unit, unit, unit, ifName)
+		}
+		return makeKernel(iranPre, iranLink, iranLocal, iranVIPAdd.String(), iptRules.String(), iranPost), makeKernel(forPre, forLink, forLocal, forVIPAdd.String(), "", forPost)
+	}
+}
+
+func (h *Handler) handleTunnelAction(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(w, r)
+	if !ok {
+		return
+	}
+	var req struct {
+		Action string `json:"action"`
+	}
+	if !readJSON(w, r, &req) {
+		return
+	}
+	tun, err := h.store.GetTunnel(id)
+	if err != nil {
+		fail(w, http.StatusNotFound, "tunnel not found")
+		return
+	}
+	iranSrv, _ := h.store.GetServerWithSecret(tun.IranServerID)
+	forSrv, _ := h.store.GetServerWithSecret(tun.ForeignServerID)
+	unit := fmt.Sprintf("mcontrol-tun-%d.service", id)
+
+	var cmd string
+	switch req.Action {
+	case "start", "stop", "restart":
+		if (req.Action == "start" || req.Action == "restart") && h.isLicenseTunnelsCut() {
+			fail(w, http.StatusPaymentRequired, "tunnels are currently cut by license administrator")
+			return
+		}
+		if req.Action == "start" && tun.Status != "active" {
+			if err := h.checkLicenseActiveTunnelQuota(); err != nil {
+				fail(w, http.StatusPaymentRequired, err.Error())
+				return
+			}
+		}
+		cmd = fmt.Sprintf("systemctl %s %s 2>&1; systemctl is-active %s 2>&1", req.Action, unit, unit)
+	case "status":
+		cmd = fmt.Sprintf("systemctl status %s --no-pager -l 2>&1 | head -n 22", unit)
+	case "logs":
+		cmd = fmt.Sprintf("journalctl -u %s -n 45 --no-pager 2>&1", unit)
+	default:
+		fail(w, http.StatusBadRequest, "invalid action")
+		return
+	}
+
+	var wg sync.WaitGroup
+	var rIran, rFor sshclient.Result
+	if iranSrv != nil {
+		wg.Add(1)
+		go func() { defer wg.Done(); rIran = h.runOnServer(iranSrv, cmd, 25*time.Second) }()
+	}
+	if forSrv != nil {
+		wg.Add(1)
+		go func() { defer wg.Done(); rFor = h.runOnServer(forSrv, cmd, 25*time.Second) }()
+	}
+	wg.Wait()
+
+	if req.Action == "stop" {
+		_ = h.store.UpdateTunnelStatus(id, "stopped", "")
+	} else if req.Action == "start" || req.Action == "restart" {
+		var aErrs []string
+		if iranSrv != nil && (rIran.Err != nil || !strings.Contains(rIran.Output, "active") || strings.Contains(rIran.Output, "inactive") || strings.Contains(rIran.Output, "failed")) {
+			msg := formatTunnelSideErr("Iran", rIran)
+			if msg == "" {
+				msg = "Iran: service is not active — " + strings.TrimSpace(rIran.Output)
+			}
+			aErrs = append(aErrs, msg)
+		}
+		if forSrv != nil && (rFor.Err != nil || !strings.Contains(rFor.Output, "active") || strings.Contains(rFor.Output, "inactive") || strings.Contains(rFor.Output, "failed")) {
+			msg := formatTunnelSideErr("Foreign", rFor)
+			if msg == "" {
+				msg = "Foreign: service is not active — " + strings.TrimSpace(rFor.Output)
+			}
+			aErrs = append(aErrs, msg)
+		}
+		if len(aErrs) > 0 {
+			_ = h.store.UpdateTunnelStatus(id, "error", strings.Join(aErrs, " | "))
+		} else {
+			_ = h.store.UpdateTunnelStatus(id, "active", "")
+		}
+	}
+	out := fmt.Sprintf("=== IRAN (%s) ===\n%s\n\n=== FOREIGN (%s) ===\n%s", tun.IranName, rIran.Output, tun.ForeignName, rFor.Output)
+	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "output": out})
+}
+
+func (h *Handler) handleDeleteTunnel(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(w, r)
+	if !ok {
+		return
+	}
+	tun, err := h.store.GetTunnel(id)
+	if err != nil {
+		fail(w, http.StatusNotFound, "tunnel not found")
+		return
+	}
+	iranSrv, _ := h.store.GetServerWithSecret(tun.IranServerID)
+	forSrv, _ := h.store.GetServerWithSecret(tun.ForeignServerID)
+
+	unit := fmt.Sprintf("mcontrol-tun-%d", id)
+	ifName := fmt.Sprintf("mctun%d", id)
+	sitName := fmt.Sprintf("sit_%s", ifName)
+	tag := fmt.Sprintf("mc_tun_%d", id)
+	cleanCmd := fmt.Sprintf(`systemctl disable --now %s.service 2>/dev/null || true
+rm -f /etc/systemd/system/%s.service /etc/mcontrol/tunnels/%s.* 2>/dev/null || true
+ip link del %s 2>/dev/null || true
+ip tunnel del %s 2>/dev/null || true
+ip link del %s 2>/dev/null || true
+ip tunnel del %s 2>/dev/null || true
+for tbl in nat raw mangle filter; do
+  if iptables-save -t "$tbl" 2>/dev/null | grep -q "%s"; then
+    iptables-save -t "$tbl" 2>/dev/null | grep -v "%s" | iptables-restore -w 5 -T "$tbl" 2>/dev/null || true
+  fi
+done
+systemctl daemon-reload 2>/dev/null || true
+echo "Cleaned."`, unit, unit, unit, ifName, ifName, sitName, sitName, tag, tag)
+
+	var wg sync.WaitGroup
+	if iranSrv != nil {
+		wg.Add(1)
+		go func() { defer wg.Done(); _ = h.runOnServer(iranSrv, cleanCmd, 20*time.Second) }()
+	}
+	if forSrv != nil {
+		wg.Add(1)
+		go func() { defer wg.Done(); _ = h.runOnServer(forSrv, cleanCmd, 20*time.Second) }()
+	}
+	wg.Wait()
+
+	tunTrafficMu.Lock()
+	delete(tunTrafficCache, id)
+	tunTrafficMu.Unlock()
+	_ = h.store.DeleteTunnel(id)
+	writeJSON(w, http.StatusOK, map[string]any{"ok": true})
+}
+
+func (h *Handler) handleLinkTest(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		IranServerID    int64 `json:"iran_server_id"`
+		ForeignServerID int64 `json:"foreign_server_id"`
+		Port            int   `json:"port"`
+	}
+	if !readJSON(w, r, &req) {
+		return
+	}
+	if req.Port <= 0 || req.Port > 65535 {
+		req.Port = 5201
+	}
+	iranSrv, err := h.store.GetServerWithSecret(req.IranServerID)
+	if err != nil {
+		fail(w, http.StatusNotFound, "Iran server not found")
+		return
+	}
+	forSrv, err := h.store.GetServerWithSecret(req.ForeignServerID)
+	if err != nil {
+		fail(w, http.StatusNotFound, "Foreign server not found")
+		return
+	}
+
+	srvCmd := fmt.Sprintf(`command -v iperf3 >/dev/null 2>&1 || { echo "iperf3 missing on Foreign"; exit 1; }
+nohup timeout 22 iperf3 -s -1 -p %d >/dev/null 2>&1 &
+sleep 0.5
+echo "iperf3 listener ready on :%d"`, req.Port, req.Port)
+	rFor := h.runOnServer(forSrv, srvCmd, 10*time.Second)
+
+	cliCmd := fmt.Sprintf(`echo "=== PING (%s -> %s) ==="
+ping -c 4 -W 2 %s 2>&1 | tail -n 2 || true
+echo ""
+echo "=== IPERF3 BANDWIDTH TEST (5s) ==="
+if command -v iperf3 >/dev/null 2>&1; then
+  iperf3 -c %s -p %d -t 5 -P 4 2>&1 | tail -n 6
+else
+  echo "iperf3 not installed on Iran node! Run Setup -> Install Static Bundle first."
+fi`, iranSrv.Name, forSrv.Name, sshclient.ShQuote(forSrv.Host), sshclient.ShQuote(forSrv.Host), req.Port)
+
+	rIran := h.runOnServer(iranSrv, cliCmd, 35*time.Second)
+	out := rIran.Output
+	if rFor.Err != nil {
+		out = "[Foreign listener warning: " + rFor.Output + "]\n\n" + out
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "output": out})
+}
+
+func (h *Handler) handleTunnelSpeedtest(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(w, r)
+	if !ok {
+		return
+	}
+	tun, err := h.store.GetTunnel(id)
+	if err != nil {
+		fail(w, http.StatusNotFound, "tunnel not found")
+		return
+	}
+	iranSrv, err := h.store.GetServerWithSecret(tun.IranServerID)
+	if err != nil {
+		fail(w, http.StatusNotFound, "Iran server not found")
+		return
+	}
+	forSrv, err := h.store.GetServerWithSecret(tun.ForeignServerID)
+	if err != nil {
+		fail(w, http.StatusNotFound, "Foreign server not found")
+		return
+	}
+
+	_, portList, _ := normalizePorts(tun.Ports)
+	testPort := 49155
+	if len(portList) > 0 {
+		testPort = portList[0]
+	}
+
+	// For kernel tunnels (GRE/IP6GRE/VXLAN), test directly over the tunnel subnet IP (.2)
+	targetHost := "127.0.0.1"
+	if tun.Engine == "gre" || tun.Engine == "ip6gre" || tun.Engine == "ipip" || tun.Engine == "vxlan" || tun.Engine == "wireguard" {
+		sub := tun.Subnet
+		if sub == "" {
+			sub = fmt.Sprintf("10.10.%d", (tun.ID%240)+10)
+		}
+		targetHost = sub + ".2"
+		testPort = 49155
+	}
+
+	// Start temporary dual-stack sink on Foreign and detect if port is already used by a live service (e.g. Xray/nginx)
+	srvSink := fmt.Sprintf(`python3 -c "
+import socket
+s=socket.socket(); s.setsockopt(socket.SOL_SOCKET,socket.SO_REUSEADDR,1)
+try:
+  s.bind(('0.0.0.0',%d)); s.close(); print('PORT_FREE')
+except OSError:
+  s.close(); print('PORT_BUSY')
+" 2>/dev/null`, testPort)
+	chkSink := h.runOnServer(forSrv, srvSink, 6*time.Second)
+	portBusy := strings.Contains(chkSink.Output, "PORT_BUSY")
+	if !portBusy {
+		startSink := fmt.Sprintf(`nohup python3 -c "
+import socket, threading, time
+try:
+  s=socket.socket(socket.AF_INET6, socket.SOCK_STREAM)
+  s.setsockopt(socket.IPPROTO_IPV6, socket.IPV6_V6ONLY, 0)
+  s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+  s.bind(('::', %d))
+except Exception:
+  s=socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+  s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+  s.bind(('0.0.0.0', %d))
+s.listen(16); s.settimeout(12)
+def h(c):
+  try:
+    while c.recv(65536): pass
+  except: pass
+  finally: c.close()
+end=time.time()+12
+while time.time()<end:
+  try:
+    c,_=s.accept(); threading.Thread(target=h,args=(c,),daemon=True).start()
+  except: break
+s.close()
+" >/dev/null 2>&1 & sleep 0.4`, testPort, testPort)
+		_ = h.runOnServer(forSrv, startSink, 8*time.Second)
+	}
+
+	if portBusy {
+		cliRTT := fmt.Sprintf(`echo "=== IN-TUNNEL RTT CHECK: %s (%s) -> %s:%d ==="
+echo "Note: Port %d is actively used by a live service on Foreign — running safe TCP RTT check (throughput flood skipped to avoid disrupting live traffic)."
+python3 -c "
+import socket, time
+rtts=[]
+for _ in range(5):
+  try:
+    t0=time.time(); s=socket.create_connection(('%s',%d),3); rtts.append((time.time()-t0)*1000); s.close()
+  except Exception as e:
+    print('Connect err:', e)
+if rtts: print(f'RTT (min/avg/max): {min(rtts):.1f} / {sum(rtts)/len(rtts):.1f} / {max(rtts):.1f} ms ({len(rtts)}/5 OK)')
+else: print('Tunnel port unreachable')
+" 2>&1`, tun.Name, strings.ToUpper(tun.Engine), targetHost, testPort, testPort, targetHost, testPort)
+		res := h.runOnServer(iranSrv, cliRTT, 15*time.Second)
+		writeJSON(w, http.StatusOK, map[string]any{"ok": res.Err == nil, "output": res.Output})
+		return
+	}
+	cliCmd := fmt.Sprintf(`echo "=== IN-TUNNEL SPEEDTEST: %s (%s) -> %s:%d ==="
+python3 -c "
+import socket, threading, time
+host, port = '%s', %d
+rtts = []
+for _ in range(3):
+  try:
+    t0=time.time(); s=socket.create_connection((host,port),3); rtts.append((time.time()-t0)*1000); s.close()
+  except Exception as e:
+    print('Connect err:', e)
+if rtts: print(f'RTT (min/avg): {min(rtts):.1f} ms / {sum(rtts)/len(rtts):.1f} ms')
+total = [0]
+buf = b'x'*65536
+def worker():
+  try:
+    s=socket.create_connection((host,port),3)
+    end=time.time()+4.0
+    sent=0
+    while time.time()<end: sent += s.send(buf)
+    s.close(); total[0] += sent
+  except: pass
+t0=time.time()
+ts=[threading.Thread(target=worker) for _ in range(4)]
+for t in ts: t.start()
+for t in ts: t.join()
+dt=max(0.1, time.time()-t0)
+mbps=(total[0]*8)/(dt*1e6)
+print(f'Throughput (4 streams): {mbps:.1f} Mbps')
+" 2>&1`, tun.Name, strings.ToUpper(tun.Engine), targetHost, testPort, targetHost, testPort)
+
+	res := h.runOnServer(iranSrv, cliCmd, 22*time.Second)
+	writeJSON(w, http.StatusOK, map[string]any{"ok": res.Err == nil, "output": res.Output})
+}
+
+var pingSeqRe = regexp.MustCompile(`icmp_seq=(\d+).*?time=([0-9]+(?:\.[0-9]+)?)`)
+
+func (h *Handler) handleTunnelPing8(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		IranServerID    int64  `json:"iran_server_id"`
+		ForeignServerID int64  `json:"foreign_server_id"`
+		IranIPVer       string `json:"iran_ip_ver"`
+		ForeignIPVer    string `json:"foreign_ip_ver"`
+		Direction       string `json:"direction"` // "" | "iran_to_foreign" | "foreign_to_iran"
+	}
+	if !readJSON(w, r, &req) {
+		return
+	}
+	iranSrv, err := h.store.GetServerWithSecret(req.IranServerID)
+	if err != nil {
+		fail(w, http.StatusNotFound, "Entry server not found")
+		return
+	}
+	forSrv, err := h.store.GetServerWithSecret(req.ForeignServerID)
+	if err != nil {
+		fail(w, http.StatusNotFound, "Exit server not found")
+		return
+	}
+
+	srcSrv, dstSrv := iranSrv, forSrv
+	useV6 := req.ForeignIPVer == "v6"
+	if req.Direction == "foreign_to_iran" {
+		srcSrv, dstSrv = forSrv, iranSrv
+		useV6 = req.IranIPVer == "v6"
+	}
+	target := dstSrv.Host
+	if useV6 {
+		if dstSrv.IPv6 != "" && dstSrv.IPv6 != "N/A" {
+			target = dstSrv.IPv6
+		} else {
+			r6 := h.runOnServer(dstSrv, `sysctl -w net.ipv6.conf.all.disable_ipv6=0 >/dev/null 2>&1 || true; ip -6 route get 2606:4700:4700::1111 2>/dev/null | awk '{for(i=1;i<=NF;i++) if($i=="src") {print $(i+1); exit}}'`, 8*time.Second)
+			if s := strings.TrimSpace(r6.Output); s != "" && strings.Contains(s, ":") {
+				target = s
+			} else {
+				fail(w, http.StatusBadRequest, dstSrv.Name+" does not have a global IPv6 address")
+				return
+			}
+		}
+	}
+
+	pingFlag := "-4"
+	prepV6 := ""
+	if useV6 || strings.Contains(target, ":") {
+		pingFlag = "-6"
+		prepV6 = "sysctl -w net.ipv6.conf.all.disable_ipv6=0 >/dev/null 2>&1 || true; "
+	}
+	cmd := fmt.Sprintf(`%sping %s -c 8 -i 0.25 -W 2 %s 2>&1 || true`, prepV6, pingFlag, sshclient.ShQuote(target))
+	res := h.runOnServer(srcSrv, cmd, 22*time.Second)
+
+	samples := make([]float64, 8)
+	for i := range samples {
+		samples[i] = -1 // -1 means lost/timeout
+	}
+	var sum float64
+	received := 0
+	for _, line := range strings.Split(res.Output, "\n") {
+		if m := pingSeqRe.FindStringSubmatch(line); len(m) == 3 {
+			seq, _ := strconv.Atoi(m[1])
+			ms, _ := strconv.ParseFloat(m[2], 64)
+			if seq >= 1 && seq <= 8 {
+				samples[seq-1] = math.Round(ms*10) / 10
+				sum += ms
+				received++
+			}
+		}
+	}
+	avgMs := 0.0
+	if received > 0 {
+		avgMs = math.Round((sum/float64(received))*10) / 10
+	}
+	lossPct := math.Round((float64(8-received)/8.0)*1000) / 10
+
+	writeJSON(w, http.StatusOK, map[string]any{
+		"ok":       true,
+		"target":   target,
+		"ip_ver":   map[bool]string{true: "IPv6", false: "IPv4"}[useV6],
+		"samples":  samples,
+		"received": received,
+		"sent":     8,
+		"avg_ms":   avgMs,
+		"loss_pct": lossPct,
+	})
+}
+
+// StartTunnelWatchdog checks active MControl tunnels every 45 seconds and automatically
+// restarts any systemd tunnel unit that dropped or became inactive on either side.
+type backhaulExtraOpts struct {
+	Preset          string `json:"preset,omitempty"`
+	SNI             string `json:"sni,omitempty"`
+	UTLSFingerprint string `json:"utls_fingerprint,omitempty"`
+	EdgeIP          string `json:"edge_ip,omitempty"`
+	TLSFragment     bool   `json:"tls_fragment,omitempty"`
+	FallbackAddr    string `json:"fallback_addr,omitempty"`
+	XHTTPPath       string `json:"xhttp_path,omitempty"`
+	XHTTPHost       string `json:"xhttp_host,omitempty"`
+	XHTTPMode       string `json:"xhttp_mode,omitempty"`
+	KCPMode         string `json:"kcp_mode,omitempty"`
+	KCPCrypt        string `json:"kcp_crypt,omitempty"`
+	KCPNoFEC        bool   `json:"kcp_nofec,omitempty"`
+	ObfsPadMax         int    `json:"obfs_pad_max,omitempty"`
+	RealityDest        string `json:"reality_dest,omitempty"`
+	RealityShortID     string `json:"reality_short_id,omitempty"`
+	RealitySecret      string `json:"reality_secret,omitempty"`
+	RealityServerNames string `json:"reality_server_names,omitempty"`
+	GRPCServiceName    string `json:"grpc_service_name,omitempty"`
+	GRPCAuthority      string `json:"grpc_authority,omitempty"`
+	KernelEncap     string `json:"kernel_encap,omitempty"`
+	KernelIPsec     string `json:"kernel_ipsec,omitempty"`
+	ForwardMode     string `json:"forward_mode,omitempty"`
+	MTU             int    `json:"mtu,omitempty"`
+	RateLimitMbps      int    `json:"rate_limit_mbps,omitempty"`
+	FailoverTransports string `json:"failover_transports,omitempty"`
+	FailoverRestoreSec int    `json:"failover_restore_sec,omitempty"`
+	GameMode           bool   `json:"game_mode,omitempty"`
+	GameCopies         int    `json:"game_copies,omitempty"`
+	GamePorts          string `json:"game_ports,omitempty"`
+	PortHopRange       string            `json:"port_hop_range,omitempty"`
+	PortHopInterval    int               `json:"port_hop_interval,omitempty"`
+	VIPPortMap         map[string]string `json:"vip_port_map,omitempty"`
+	TrafficRxBase      uint64            `json:"traffic_rx_base,omitempty"`
+	TrafficTxBase      uint64            `json:"traffic_tx_base,omitempty"`
+}
+
+func (h *Handler) StartTunnelWatchdog() {
+	go func() {
+		for {
+			time.Sleep(45 * time.Second)
+			if h.isStopped() {
+				return
+			}
+			if h.isLicenseTunnelsCut() {
+				continue
+			}
+			list, err := h.store.ListTunnels()
+			if err != nil || len(list) == 0 {
+				continue
+			}
+			sem := make(chan struct{}, 6)
+			var wg sync.WaitGroup
+			for _, tun := range list {
+				if tun.Status != "active" {
+					continue
+				}
+				t := tun
+				wg.Add(1)
+				sem <- struct{}{}
+				go func() {
+					defer wg.Done()
+					defer func() { <-sem }()
+					unit := fmt.Sprintf("mcontrol-tun-%d.service", t.ID)
+					// Verify systemd unit is active AND listening control port (or kernel interface) is actually up
+					iranHeal := fmt.Sprintf(`if [ -f /etc/systemd/system/%s ]; then
+  if ! systemctl is-active --quiet %s; then systemctl restart %s; fi
+fi`, unit, unit, unit)
+					if t.Engine == "backhaul" || t.Engine == "rathole" {
+						iranHeal = fmt.Sprintf(`if [ -f /etc/systemd/system/%s ]; then
+  if ! systemctl is-active --quiet %s || ! ss -H -tuln "sport = :%d" 2>/dev/null | grep -q .; then
+    systemctl restart %s
+  fi
+fi`, unit, unit, t.TunnelPort, unit)
+					} else if t.Engine == "gre" || t.Engine == "ip6gre" || t.Engine == "ipip" || t.Engine == "vxlan" || t.Engine == "wireguard" {
+						ifName := fmt.Sprintf("mctun%d", t.ID)
+						iranHeal = fmt.Sprintf(`if [ -f /etc/systemd/system/%s ]; then
+  if ! systemctl is-active --quiet %s || ! ip link show %s >/dev/null 2>&1; then
+    systemctl restart %s
+  fi
+fi`, unit, unit, ifName, unit)
+					}
+					forHeal := fmt.Sprintf(`if [ -f /etc/systemd/system/%s ]; then systemctl is-active --quiet %s || systemctl restart %s; fi`, unit, unit, unit)
+					if t.Engine == "paqet" {
+						forHeal = fmt.Sprintf(`if [ -f /etc/systemd/system/%s ]; then
+  if ! systemctl is-active --quiet %s || ! ss -H -tuln "sport = :%d" 2>/dev/null | grep -q .; then
+    systemctl restart %s
+  fi
+fi`, unit, unit, t.TunnelPort, unit)
+					} else if t.Engine == "gre" || t.Engine == "ip6gre" || t.Engine == "ipip" || t.Engine == "vxlan" || t.Engine == "wireguard" {
+						ifName := fmt.Sprintf("mctun%d", t.ID)
+						forHeal = fmt.Sprintf(`if [ -f /etc/systemd/system/%s ]; then
+  if ! systemctl is-active --quiet %s || ! ip link show %s >/dev/null 2>&1; then
+    systemctl restart %s
+  fi
+fi`, unit, unit, ifName, unit)
+					}
+					var nwg sync.WaitGroup
+					if iranSrv, err := h.store.GetServerWithSecret(t.IranServerID); err == nil {
+						nwg.Add(1)
+						go func() { defer nwg.Done(); _ = h.runOnServer(iranSrv, iranHeal, 12*time.Second) }()
+					}
+					if forSrv, err := h.store.GetServerWithSecret(t.ForeignServerID); err == nil {
+						nwg.Add(1)
+						go func() { defer nwg.Done(); _ = h.runOnServer(forSrv, forHeal, 12*time.Second) }()
+					}
+					nwg.Wait()
+				}()
+			}
+			wg.Wait()
+		}
+	}()
+}
+
+
+// handleTunnelPMTU measures true Path MTU between Iran and Foreign nodes via DF-bit binary search
+// and applies optimal tunnel MTU live on both sides.
+func (h *Handler) handleTunnelPMTU(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(w, r)
+	if !ok {
+		return
+	}
+	tun, err := h.store.GetTunnel(id)
+	if err != nil {
+		fail(w, http.StatusNotFound, "tunnel not found")
+		return
+	}
+	iranSrv, err := h.store.GetServerWithSecret(tun.IranServerID)
+	if err != nil {
+		fail(w, http.StatusNotFound, "Iran server not found")
+		return
+	}
+	forSrv, err := h.store.GetServerWithSecret(tun.ForeignServerID)
+	if err != nil {
+		fail(w, http.StatusNotFound, "Foreign server not found")
+		return
+	}
+	target := forSrv.Host
+	probeCmd := fmt.Sprintf(`lo=1200; hi=1472; best=1280
+while [ $lo -le $hi ]; do
+  mid=$(( (lo + hi) / 2 ))
+  if ping -c 1 -W 1 -M do -s "$mid" %s >/dev/null 2>&1; then
+    best=$((mid + 28))
+    lo=$((mid + 1))
+  else
+    hi=$((mid - 1))
+  fi
+done
+echo "PMTU=$best"`, sshclient.ShQuote(target))
+	res := h.runOnServer(iranSrv, probeCmd, 25*time.Second)
+	pathMTU := 1500
+	for _, ln := range strings.Split(res.Output, "\n") {
+		if strings.HasPrefix(ln, "PMTU=") {
+			if v, e := strconv.Atoi(strings.TrimSpace(strings.TrimPrefix(ln, "PMTU="))); e == nil && v >= 1280 && v <= 1500 {
+				pathMTU = v
+			}
+		}
+	}
+	_, pIpMode := splitTransportIPMode(tun.Transport)
+	overhead := 48
+	switch tun.Engine {
+	case "ip6gre":
+		overhead = 64
+	case "vxlan":
+		overhead = 50
+		if pIpMode == "v6" || pIpMode == "6to6" {
+			overhead = 70
+		}
+	case "wireguard":
+		overhead = 80
+	case "gre":
+		overhead = 36
+		if pIpMode == "6to4" {
+			overhead = 68
+		} else if pIpMode == "6to6" || pIpMode == "v6" {
+			overhead = 56
+		}
+	case "ipip":
+		overhead = 24
+		if pIpMode == "6to6" || pIpMode == "v6" {
+			overhead = 44
+		}
+	}
+	var ex backhaulExtraOpts
+	if strings.TrimSpace(tun.ExtraJSON) != "" {
+		_ = json.Unmarshal([]byte(tun.ExtraJSON), &ex)
+	}
+	if ex.KernelIPsec != "" {
+		overhead += 64
+	}
+	if ex.KernelEncap == "fou" {
+		overhead += 8
+	}
+	optMTU := pathMTU - overhead
+	if optMTU < 1240 {
+		optMTU = 1240
+	}
+	applied := false
+	if tun.Engine == "gre" || tun.Engine == "ip6gre" || tun.Engine == "ipip" || tun.Engine == "vxlan" || tun.Engine == "wireguard" {
+		ifName := fmt.Sprintf("mctun%d", tun.ID)
+		unitSh := fmt.Sprintf("/etc/mcontrol/tunnels/mcontrol-tun-%d.sh", tun.ID)
+		setCmd := fmt.Sprintf(`ip link set %s mtu %d 2>/dev/null || true
+if [ -f %s ]; then sed -i -E 's/(ip link set %s mtu )[0-9]+/\1%d/' %s 2>/dev/null || true; fi`, ifName, optMTU, unitSh, ifName, optMTU, unitSh)
+		var wg sync.WaitGroup
+		wg.Add(2)
+		go func() { defer wg.Done(); _ = h.runOnServer(iranSrv, setCmd, 10*time.Second) }()
+		go func() { defer wg.Done(); _ = h.runOnServer(forSrv, setCmd, 10*time.Second) }()
+		wg.Wait()
+		ex.MTU = optMTU
+		if eb, mErr := json.Marshal(ex); mErr == nil {
+			tun.ExtraJSON = string(eb)
+			_ = h.store.UpdateTunnelFull(tun)
+		}
+		applied = true
+	}
+	writeJSON(w, http.StatusOK, map[string]any{
+		"ok":          true,
+		"path_mtu":    pathMTU,
+		"optimal_mtu": optMTU,
+		"overhead":    overhead,
+		"applied":     applied,
+		"message":     fmt.Sprintf("Measured Path MTU = %d bytes -> Optimal Tunnel MTU = %d (overhead %dB)", pathMTU, optMTU, overhead),
+	})
+}
+
+// handleFindFreePort checks whether a port is free on both Iran & Foreign nodes and suggests a free port.
+func (h *Handler) handleFindFreePort(w http.ResponseWriter, r *http.Request) {
+	irID, _ := strconv.ParseInt(r.URL.Query().Get("iran_id"), 10, 64)
+	frID, _ := strconv.ParseInt(r.URL.Query().Get("foreign_id"), 10, 64)
+	pref, _ := strconv.Atoi(r.URL.Query().Get("preferred"))
+	if pref < 1024 || pref > 65000 {
+		pref = 3080
+	}
+	iranSrv, err1 := h.store.GetServerWithSecret(irID)
+	forSrv, err2 := h.store.GetServerWithSecret(frID)
+	if err1 != nil || err2 != nil {
+		fail(w, http.StatusBadRequest, "select both Iran and Foreign servers first")
+		return
+	}
+	listCmd := `ss -H -tuln 2>/dev/null | awk '{n=split($5,a,":"); p=a[n]; if(p~/^[0-9]+$/) print p}' | sort -nu`
+	var wg sync.WaitGroup
+	var r1, r2 sshclient.Result
+	wg.Add(2)
+	go func() { defer wg.Done(); r1 = h.runOnServer(iranSrv, listCmd, 10*time.Second) }()
+	go func() { defer wg.Done(); r2 = h.runOnServer(forSrv, listCmd, 10*time.Second) }()
+	wg.Wait()
+
+	busy := map[int]bool{}
+	for _, out := range []string{r1.Output, r2.Output} {
+		for _, ln := range strings.Split(out, "\n") {
+			if p, e := strconv.Atoi(strings.TrimSpace(ln)); e == nil {
+				busy[p] = true
+			}
+		}
+	}
+	if !busy[pref] {
+		writeJSON(w, http.StatusOK, map[string]any{"ok": true, "free": true, "port": pref, "message": fmt.Sprintf("Port %d is free on both servers", pref)})
+		return
+	}
+	suggested := pref
+	for p := pref + 1; p < 60000; p++ {
+		if !busy[p] {
+			suggested = p
+			break
+		}
+	}
+	writeJSON(w, http.StatusOK, map[string]any{
+		"ok":        true,
+		"free":      false,
+		"busy_port": pref,
+		"port":      suggested,
+		"message":   fmt.Sprintf("Port %d is BUSY — switched to free port %d", pref, suggested),
+	})
+}
+
+
+// handleTunnelRotatePort allocates a fresh free tunnel port, updates SQLite, and redeploys both sides.
+func (h *Handler) handleTunnelRotatePort(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(w, r)
+	if !ok {
+		return
+	}
+	tun, err := h.store.GetTunnel(id)
+	if err != nil {
+		fail(w, http.StatusNotFound, "tunnel not found")
+		return
+	}
+	iranSrv, err1 := h.store.GetServerWithSecret(tun.IranServerID)
+	forSrv, err2 := h.store.GetServerWithSecret(tun.ForeignServerID)
+	if err1 != nil || err2 != nil {
+		fail(w, http.StatusBadRequest, "tunnel server not found")
+		return
+	}
+
+	// Pick a random free port in 20000..55000 not currently bound on EITHER Iran or Foreign server
+	oldPort := tun.TunnelPort
+	listBusy := `ss -H -tuln 2>/dev/null | awk '{n=split($5,a,":"); p=a[n]; if(p~/^[0-9]+$/) print p}' | sort -nu`
+	var bwg sync.WaitGroup
+	var bI, bF sshclient.Result
+	bwg.Add(2)
+	go func() { defer bwg.Done(); bI = h.runOnServer(iranSrv, listBusy, 10*time.Second) }()
+	go func() { defer bwg.Done(); bF = h.runOnServer(forSrv, listBusy, 10*time.Second) }()
+	bwg.Wait()
+	busyPorts := map[int]bool{oldPort: true}
+	for _, out := range []string{bI.Output, bF.Output} {
+		for _, ln := range strings.Split(out, "\n") {
+			if p, e := strconv.Atoi(strings.TrimSpace(ln)); e == nil {
+				busyPorts[p] = true
+			}
+		}
+	}
+	newPort := 0
+	for tries := 0; tries < 80; tries++ {
+		b := make([]byte, 2)
+		_, _ = rand.Read(b)
+		cand := 20000 + (int(b[0])<<8|int(b[1]))%35000
+		if !busyPorts[cand] {
+			newPort = cand
+			break
+		}
+	}
+	if newPort == 0 {
+		newPort = oldPort + 1
+		if newPort > 60000 {
+			newPort = 20001
+		}
+	}
+
+	tun.TunnelPort = newPort
+	if err := h.store.UpdateTunnelFull(tun); err != nil {
+		fail(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+
+	rotPorts := parseOpsPorts(tun.Ports)
+	iranScript, forScript := buildTunnelDeployScripts(tun, iranSrv, forSrv, rotPorts)
+	var wg sync.WaitGroup
+	var rI, rF sshclient.Result
+	wg.Add(2)
+	go func() { defer wg.Done(); rI = h.runOnServer(iranSrv, iranScript, 45*time.Second) }()
+	go func() { defer wg.Done(); rF = h.runOnServer(forSrv, forScript, 45*time.Second) }()
+	wg.Wait()
+
+	if rI.Err != nil || rF.Err != nil {
+		var errs []string
+		if rI.Err != nil {
+			errs = append(errs, formatTunnelSideErr("Iran", rI))
+		}
+		if rF.Err != nil {
+			errs = append(errs, formatTunnelSideErr("Foreign", rF))
+		}
+		errMsg := strings.Join(errs, " | ")
+		_ = h.store.UpdateTunnelStatus(tun.ID, "error", errMsg)
+		fail(w, http.StatusBadGateway, "port rotated in DB but redeploy failed: "+errMsg)
+		return
+	}
+	_ = h.store.UpdateTunnelStatus(tun.ID, "active", "")
+	writeJSON(w, http.StatusOK, map[string]any{
+		"ok":       true,
+		"old_port": oldPort,
+		"new_port": newPort,
+		"message":  fmt.Sprintf("Tunnel port rotated: %d → %d (both sides restarted)", oldPort, newPort),
+	})
+}
+
+// handleCreateMultiHopTunnel deploys a 3-server chained relay tunnel: Iran -> Relay -> Foreign.
+func (h *Handler) handleCreateMultiHopTunnel(w http.ResponseWriter, r *http.Request) {
+	if h.isLicenseTunnelsCut() {
+		fail(w, http.StatusPaymentRequired, "tunnels are currently cut by license administrator")
+		return
+	}
+	if err := h.checkLicenseFeature("multihop"); err != nil {
+		fail(w, http.StatusPaymentRequired, err.Error())
+		return
+	}
+	var req struct {
+		Name            string `json:"name"`
+		Engine          string `json:"engine"`
+		Transport       string `json:"transport"`
+		IranServerID    int64  `json:"iran_server_id"`
+		RelayServerID   int64  `json:"relay_server_id"`
+		ForeignServerID int64  `json:"foreign_server_id"`
+		TunnelPort      int    `json:"tunnel_port"`
+		Token           string `json:"token"`
+		Ports           string `json:"ports"`
+		IPMode          string `json:"ip_mode"`
+		Preset          string `json:"preset"`
+		EdgeIP          string `json:"edge_ip"`
+		SNI             string `json:"sni"`
+		UTLSFingerprint string `json:"utls_fingerprint"`
+		TLSFragment     bool   `json:"tls_fragment"`
+		RateLimitMbps   int    `json:"rate_limit_mbps"`
+	}
+	if !readJSON(w, r, &req) {
+		return
+	}
+	if req.IranServerID <= 0 || req.RelayServerID <= 0 || req.ForeignServerID <= 0 {
+		fail(w, http.StatusBadRequest, "iran, relay, and foreign servers are all required")
+		return
+	}
+	if req.IranServerID == req.RelayServerID || req.RelayServerID == req.ForeignServerID || req.IranServerID == req.ForeignServerID {
+		fail(w, http.StatusBadRequest, "iran, relay, and foreign must be 3 distinct servers")
+		return
+	}
+	iranSrv, e1 := h.store.GetServerWithSecret(req.IranServerID)
+	relaySrv, e2 := h.store.GetServerWithSecret(req.RelayServerID)
+	forSrv, e3 := h.store.GetServerWithSecret(req.ForeignServerID)
+	if e1 != nil || e2 != nil || e3 != nil {
+		fail(w, http.StatusNotFound, "one or more selected servers not found")
+		return
+	}
+
+	eng := strings.ToLower(strings.TrimSpace(req.Engine))
+	if eng == "" || eng == "backhaul_mux" {
+		eng = "backhaul"
+	}
+	tr := strings.ToLower(strings.TrimSpace(req.Transport))
+	if tr == "" {
+		tr = "tcpmux"
+	}
+	ipm := strings.ToLower(strings.TrimSpace(req.IPMode))
+	if (ipm == "v6" || ipm == "6to4" || ipm == "6to6") && !strings.Contains(tr, "@") {
+		tr = tr + "@" + ipm
+	}
+	if req.TunnelPort < 1 || req.TunnelPort > 65534 {
+		req.TunnelPort = 3080
+	}
+	mhPorts := parseOpsPorts(req.Ports)
+	if len(mhPorts) == 0 {
+		fail(w, http.StatusBadRequest, "at least one valid forward port is required")
+		return
+	}
+	tok := strings.TrimSpace(req.Token)
+	if tok == "" {
+		tok = randTunnelToken()
+	}
+	baseName := strings.TrimSpace(req.Name)
+	if baseName == "" {
+		baseName = fmt.Sprintf("%s-%s-%s", iranSrv.Name, relaySrv.Name, forSrv.Name)
+	}
+	exBytes, _ := json.Marshal(backhaulExtraOpts{
+		Preset:          req.Preset,
+		EdgeIP:          strings.TrimSpace(req.EdgeIP),
+		SNI:             strings.TrimSpace(req.SNI),
+		UTLSFingerprint: strings.TrimSpace(req.UTLSFingerprint),
+		TLSFragment:     req.TLSFragment,
+		RateLimitMbps:   req.RateLimitMbps,
+	})
+
+	// Hop 1: Iran -> Relay (uses TunnelPort)
+	hop1 := &db.Tunnel{
+		Name:            baseName + " [Hop1]",
+		Engine:          eng,
+		Transport:       tr,
+		IranServerID:    iranSrv.ID,
+		ForeignServerID: relaySrv.ID,
+		TunnelPort:      req.TunnelPort,
+		Token:           tok,
+		Ports:           strings.TrimSpace(req.Ports),
+		ExtraJSON:       string(exBytes),
+		Status:          "deploying",
+	}
+	id1, err := h.store.AddTunnel(hop1)
+	if err != nil {
+		fail(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	hop1.ID = id1
+	if eng == "gre" || eng == "ip6gre" || eng == "ipip" || eng == "vxlan" || eng == "wireguard" {
+		hop1.Subnet = fmt.Sprintf("10.10.%d", (id1%240)+10)
+		_ = h.store.UpdateTunnelSubnet(id1, hop1.Subnet)
+	}
+
+	// Hop 2: Relay -> Foreign (uses TunnelPort+1)
+	hop2 := &db.Tunnel{
+		Name:            baseName + " [Hop2]",
+		Engine:          eng,
+		Transport:       tr,
+		IranServerID:    relaySrv.ID,
+		ForeignServerID: forSrv.ID,
+		TunnelPort:      req.TunnelPort + 1,
+		Token:           tok + "-h2",
+		Ports:           strings.TrimSpace(req.Ports),
+		ExtraJSON:       string(exBytes),
+		Status:          "deploying",
+	}
+	id2, err := h.store.AddTunnel(hop2)
+	if err != nil {
+		fail(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	hop2.ID = id2
+	if eng == "gre" || eng == "ip6gre" || eng == "ipip" || eng == "vxlan" || eng == "wireguard" {
+		hop2.Subnet = fmt.Sprintf("10.10.%d", (id2%240)+10)
+		_ = h.store.UpdateTunnelSubnet(id2, hop2.Subnet)
+	}
+
+	s1I, s1R := buildTunnelDeployScripts(hop1, iranSrv, relaySrv, mhPorts)
+	s2R, s2F := buildTunnelDeployScripts(hop2, relaySrv, forSrv, mhPorts)
+
+	var wg sync.WaitGroup
+	var r1I, r1R, r2R, r2F sshclient.Result
+	wg.Add(4)
+	go func() { defer wg.Done(); r1I = h.runOnServer(iranSrv, s1I, 55*time.Second) }()
+	go func() { defer wg.Done(); r1R = h.runOnServer(relaySrv, s1R, 55*time.Second) }()
+	go func() { defer wg.Done(); r2R = h.runOnServer(relaySrv, s2R, 55*time.Second) }()
+	go func() { defer wg.Done(); r2F = h.runOnServer(forSrv, s2F, 55*time.Second) }()
+	wg.Wait()
+
+	if r1I.Err == nil && r1R.Err == nil {
+		_ = h.store.UpdateTunnelStatus(id1, "active", "")
+	} else {
+		_ = h.store.UpdateTunnelStatus(id1, "error", fmt.Sprintf("%v %v", r1I.Err, r1R.Err))
+	}
+	if r2R.Err == nil && r2F.Err == nil {
+		_ = h.store.UpdateTunnelStatus(id2, "active", "")
+	} else {
+		_ = h.store.UpdateTunnelStatus(id2, "error", fmt.Sprintf("%v %v", r2R.Err, r2F.Err))
+	}
+
+	writeJSON(w, http.StatusOK, map[string]any{
+		"ok":      r1I.Err == nil && r1R.Err == nil && r2R.Err == nil && r2F.Err == nil,
+		"hop1_id": id1,
+		"hop2_id": id2,
+		"message": fmt.Sprintf("Multi-Hop Relay deployed: %s ➔ %s ➔ %s", iranSrv.Name, relaySrv.Name, forSrv.Name),
+	})
+}

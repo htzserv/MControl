@@ -1,0 +1,1119 @@
+package api
+
+import (
+	"crypto/rand"
+	"encoding/hex"
+	"encoding/json"
+	"fmt"
+	"io"
+	"log"
+	"net/http"
+	"os"
+	"path/filepath"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/htzserv/MControl/internal/sshclient"
+	"github.com/htzserv/MControl/internal/sysinfo"
+	"github.com/htzserv/MControl/internal/updater"
+)
+
+const bundleFileName = "mcontrol-bundle-linux-amd64.tar.gz"
+const defaultBundleGH = "https://github.com/htzserv/MControl/releases/download/bundle-latest/" + bundleFileName
+
+func (h *Handler) cacheDir() string {
+	dir := filepath.Join(h.store.DataDir(), "cache")
+	_ = os.MkdirAll(dir, 0750)
+	return dir
+}
+
+func (h *Handler) createDistToken() string {
+	b := make([]byte, 16)
+	_, _ = rand.Read(b)
+	tok := hex.EncodeToString(b)
+	h.distMu.Lock()
+	defer h.distMu.Unlock()
+	if h.distTokens == nil {
+		h.distTokens = make(map[string]time.Time)
+	}
+	now := time.Now()
+	for k, exp := range h.distTokens {
+		if now.After(exp) {
+			delete(h.distTokens, k)
+		}
+	}
+	h.distTokens[tok] = now.Add(15 * time.Minute)
+	return tok
+}
+
+func (h *Handler) validDistToken(tok string) bool {
+	h.distMu.Lock()
+	defer h.distMu.Unlock()
+	if h.distTokens == nil {
+		return false
+	}
+	exp, ok := h.distTokens[tok]
+	return ok && time.Now().Before(exp)
+}
+
+
+func (h *Handler) HasDistToken(r *http.Request) bool {
+	rest := strings.TrimPrefix(r.URL.Path, "/_mc_dist/")
+	parts := strings.SplitN(rest, "/", 2)
+	return len(parts) == 2 && h.validDistToken(parts[0])
+}
+
+func (h *Handler) ServeDist(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodGet && r.Method != http.MethodHead {
+		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+	rest := strings.TrimPrefix(r.URL.Path, "/_mc_dist/")
+	parts := strings.SplitN(rest, "/", 2)
+	if len(parts) != 2 || !h.validDistToken(parts[0]) {
+		http.NotFound(w, r)
+		return
+	}
+	rel := strings.TrimPrefix(filepath.Clean("/"+parts[1]), "/")
+	if rel == "" || strings.Contains(rel, "..") {
+		http.NotFound(w, r)
+		return
+	}
+	base := h.cacheDir()
+	full := filepath.Join(base, rel)
+	if !strings.HasPrefix(full, base+string(os.PathSeparator)) {
+		http.NotFound(w, r)
+		return
+	}
+	fi, err := os.Stat(full)
+	if err != nil || fi.IsDir() {
+		http.NotFound(w, r)
+		return
+	}
+	w.Header().Set("Content-Type", "application/octet-stream")
+	http.ServeFile(w, r, full)
+}
+
+func (h *Handler) masterDistBaseURL(token string) string {
+	dir := h.store.DataDir()
+	scheme := "http"
+	if _, e1 := os.Stat(filepath.Join(dir, "tls.crt")); e1 == nil {
+		if _, e2 := os.Stat(filepath.Join(dir, "tls.key")); e2 == nil {
+			scheme = "https"
+		}
+	}
+	st := h.store.GetSettings()
+	host := strings.TrimSpace(st.ListenDomain)
+	if host == "" {
+		stats := sysinfo.Collect()
+		if stats.IPv4 != "" && stats.IPv4 != "N/A" {
+			host = stats.IPv4
+		} else {
+			host = "127.0.0.1"
+		}
+	}
+	port := st.PanelPort
+	if port == "" {
+		port = h.currentPort
+	}
+	if port == "" {
+		port = "2053"
+	}
+	return fmt.Sprintf("%s://%s:%s/_mc_dist/%s", scheme, host, port, token)
+}
+
+func (h *Handler) ensureCachedFile(relPath string, urls ...string) error {
+	base := h.cacheDir()
+	dest := filepath.Join(base, filepath.FromSlash(relPath))
+	if fi, err := os.Stat(dest); err == nil && !fi.IsDir() && fi.Size() > 16 {
+		return nil
+	}
+	if err := os.MkdirAll(filepath.Dir(dest), 0750); err != nil {
+		return err
+	}
+	client := updater.MakeHTTPClient(120*time.Second, h.githubSocksProxy())
+	var lastErr error
+	for _, u := range urls {
+		u = strings.TrimSpace(u)
+		if u == "" {
+			continue
+		}
+		resp, err := client.Get(u)
+		if err != nil {
+			lastErr = err
+			continue
+		}
+		if resp.StatusCode != http.StatusOK {
+			resp.Body.Close()
+			lastErr = fmt.Errorf("HTTP %d from %s", resp.StatusCode, u)
+			continue
+		}
+		tmp := dest + ".dl.tmp"
+		f, err := os.OpenFile(tmp, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0644)
+		if err != nil {
+			resp.Body.Close()
+			return err
+		}
+		_, copyErr := io.Copy(f, io.LimitReader(resp.Body, 200<<20))
+		f.Close()
+		resp.Body.Close()
+		if copyErr != nil {
+			_ = os.Remove(tmp)
+			lastErr = copyErr
+			continue
+		}
+		if err := os.Rename(tmp, dest); err != nil {
+			_ = os.Remove(tmp)
+			return err
+		}
+		return nil
+	}
+	if lastErr == nil {
+		lastErr = fmt.Errorf("no download URL available for %s", relPath)
+	}
+	return lastErr
+}
+
+const setupInspectScript = `
+arch=$(uname -m 2>/dev/null || echo x86_64)
+case "$arch" in aarch64|arm64) arch="arm64" ;; *) arch="amd64" ;; esac
+os_name=$(awk -F= '/^PRETTY_NAME=/{gsub(/"/,""); print $2; exit}' /etc/os-release 2>/dev/null || uname -s)
+find_bin() {
+  for d in /usr/local/bin /usr/bin /bin; do
+    [ -x "$d/$1" ] && { echo "$d/$1"; return 0; }
+  done
+  command -v "$1" 2>/dev/null || true
+}
+get_ver() {
+  local b="$1" p="" raw=""
+  p=$(find_bin "$b")
+  [ -n "$p" ] || return 0
+  case "$b" in
+    bh|backhaul)
+      raw=$(timeout 2 "$p" -v 2>/dev/null || timeout 2 "$p" --version 2>/dev/null || true)
+      ;;
+    xray)
+      raw=$(timeout 2 "$p" version 2>/dev/null | head -n 2 || true)
+      ;;
+    rathole)
+      raw=$(timeout 2 "$p" --version 2>/dev/null || timeout 2 "$p" -V 2>/dev/null || true)
+      ;;
+    speedtest|speedtest-cli)
+      raw=$(timeout 2 "$p" --accept-license --accept-gdpr --version 2>/dev/null || timeout 2 "$p" --version 2>/dev/null || true)
+      ;;
+    *)
+      raw=$(timeout 2 "$p" --version 2>/dev/null || timeout 2 "$p" -v 2>/dev/null || timeout 2 "$p" version 2>/dev/null || true)
+      ;;
+  esac
+  printf '%s\n' "$raw" | head -n 8 | sed -E 's/\x1B\[[0-9;]*[mK]//g' | grep -oE 'v?[0-9]+\.[0-9]+(\.[0-9]+)?([-._][A-Za-z0-9]+)*' | head -n 1
+}
+ip3=0; ip3_v=""; [ -n "$(find_bin iperf3)" ] && { ip3=1; ip3_v=$(get_ver iperf3); }
+sp=0; sp_v=""; if [ -n "$(find_bin speedtest)" ]; then sp=1; sp_v=$(get_ver speedtest); elif [ -n "$(find_bin speedtest-cli)" ]; then sp=1; sp_v=$(get_ver speedtest-cli); fi
+jqo=0; jq_v=""; [ -n "$(find_bin jq)" ] && { jqo=1; jq_v=$(get_ver jq); }
+bh=0; bh_v=""; if [ -n "$(find_bin bh)" ]; then bh=1; bh_v=$(get_ver bh); elif [ -n "$(find_bin backhaul)" ]; then bh=1; bh_v=$(get_ver backhaul); fi
+xr=0; xr_v=""; [ -n "$(find_bin xray)" ] && { xr=1; xr_v=$(get_ver xray); }
+rh=0; rh_v=""; [ -n "$(find_bin rathole)" ] && { rh=1; rh_v=$(get_ver rathole); }
+pq=0; pq_v=""; [ -n "$(find_bin paqet)" ] && { pq=1; pq_v=$(get_ver paqet); }
+rl=0; rl_v=""; [ -n "$(find_bin realm)" ] && { rl=1; rl_v=$(get_ver realm); }
+km=0; [ "$(cat /proc/sys/net/ipv4/ip_forward 2>/dev/null)" = "1" ] && km=1
+ag=0; ag_v=""; if systemctl is-active --quiet mcontrol-agent.service 2>/dev/null; then ag=1; ag_v="v4.1"; fi
+printf '%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s\n' \
+  "$arch" "$os_name" "$ip3" "$sp" "$jqo" "$bh" "$rh" "$pq" "$rl" "$km" "$ag" "$xr" \
+  "$bh_v" "$xr_v" "$rh_v" "$pq_v" "$rl_v" "$ip3_v" "$sp_v" "$jq_v" "$ag_v"
+`
+
+type linkedTunInfo struct {
+	ID     int64  `json:"id"`
+	Name   string `json:"name"`
+	Engine string `json:"engine"`
+	Status string `json:"status"`
+}
+
+func (h *Handler) linkedTunnelsForServer(serverID int64) []linkedTunInfo {
+	all, err := h.store.ListTunnels()
+	if err != nil {
+		return nil
+	}
+	out := []linkedTunInfo{}
+	for _, t := range all {
+		if t.IranServerID == serverID || t.ForeignServerID == serverID {
+			out = append(out, linkedTunInfo{
+				ID:     t.ID,
+				Name:   t.Name,
+				Engine: t.Engine,
+				Status: t.Status,
+			})
+		}
+	}
+	return out
+}
+
+func (h *Handler) handleServerSetupStatus(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(w, r)
+	if !ok {
+		return
+	}
+	srv, err := h.store.GetServerWithSecret(id)
+	if err != nil {
+		fail(w, http.StatusNotFound, "server not found")
+		return
+	}
+	linkedTuns := h.linkedTunnelsForServer(id)
+	res := h.runOnServer(srv, setupInspectScript, 15*time.Second)
+	if res.Err != nil && res.Output == "" {
+		liveFP, _ := sshclient.FetchHostKey(srv.Host, srv.Port, h.serverSocksProxy(srv), 7*time.Second)
+		reason := "unreachable"
+		rebuildDetected := false
+		errTxt := res.Err.Error()
+		if liveFP != "" && srv.HostKey != "" && liveFP != srv.HostKey {
+			reason = "fingerprint_changed"
+			rebuildDetected = true
+		} else if strings.Contains(errTxt, "HOST KEY CHANGED") {
+			reason = "fingerprint_changed"
+			rebuildDetected = true
+		} else if liveFP != "" && srv.AuthMode == "peer" {
+			reason = "peer_lost"
+			rebuildDetected = true
+		} else if liveFP != "" {
+			reason = "auth_failed"
+			rebuildDetected = true
+		}
+		writeJSON(w, http.StatusOK, map[string]any{
+			"ok":                   false,
+			"error":                errTxt,
+			"rebuild_detected":     rebuildDetected,
+			"rebuild_reason":       reason,
+			"old_fingerprint":      srv.HostKey,
+			"new_fingerprint":      liveFP,
+			"auth_mode":            srv.AuthMode,
+			"username":             srv.Username,
+			"port":                 srv.Port,
+			"linked_tunnels":       linkedTuns,
+			"linked_tunnels_count": len(linkedTuns),
+		})
+		return
+	}
+	lines := strings.Split(strings.TrimSpace(res.Output), "\n")
+	last := strings.TrimSpace(lines[len(lines)-1])
+	p := strings.Split(last, "|")
+	if len(p) < 11 {
+		fail(w, http.StatusBadGateway, "unexpected inspect output: "+last)
+		return
+	}
+	getP := func(idx int) string {
+		if idx < len(p) {
+			return strings.TrimSpace(p[idx])
+		}
+		return ""
+	}
+	writeJSON(w, http.StatusOK, map[string]any{
+		"ok":                   true,
+		"linked_tunnels":       linkedTuns,
+		"linked_tunnels_count": len(linkedTuns),
+		"old_fingerprint":      srv.HostKey,
+		"status": map[string]any{
+			"arch":      getP(0),
+			"os":        getP(1),
+			"iperf3":    getP(2) == "1",
+			"speedtest": getP(3) == "1",
+			"jq":        getP(4) == "1",
+			"backhaul":  getP(5) == "1",
+			"rathole":   getP(6) == "1",
+			"paqet":     getP(7) == "1",
+			"realm":     getP(8) == "1",
+			"kernel":    getP(9) == "1",
+			"agent":     getP(10) == "1",
+			"xray":      getP(11) == "1",
+		},
+		"versions": map[string]string{
+			"backhaul":  getP(12),
+			"xray":      getP(13),
+			"rathole":   getP(14),
+			"paqet":     getP(15),
+			"realm":     getP(16),
+			"iperf3":    getP(17),
+			"speedtest": getP(18),
+			"jq":        getP(19),
+			"agent":     getP(20),
+		},
+	})
+}
+
+func (h *Handler) handleServerRebuildRecover(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(w, r)
+	if !ok {
+		return
+	}
+	var req struct {
+		Username       string `json:"username"`
+		Port           int    `json:"port"`
+		Password       string `json:"password"`
+		RePair         bool   `json:"re_pair"`
+		RestoreTunnels bool   `json:"restore_tunnels"`
+		Source         string `json:"source"`
+	}
+	if !readJSON(w, r, &req) {
+		return
+	}
+	srv, err := h.store.GetServerWithSecret(id)
+	if err != nil {
+		fail(w, http.StatusNotFound, "server not found")
+		return
+	}
+	user := strings.TrimSpace(req.Username)
+	if user == "" {
+		user = srv.Username
+	}
+	if user == "" {
+		user = "root"
+	}
+	port := req.Port
+	if port <= 0 || port > 65535 {
+		port = srv.Port
+	}
+	if port <= 0 {
+		port = 22
+	}
+	pass := req.Password
+	if strings.TrimSpace(pass) == "" {
+		fail(w, http.StatusBadRequest, "new SSH password is required to recover a rebuilt server")
+		return
+	}
+
+	// Step 1: Verify new SSH credentials & capture new host key fingerprint without trusting old key
+	testTarget := sshclient.Target{
+		Host:       srv.Host,
+		Port:       port,
+		User:       user,
+		Secret:     pass,
+		AuthType:   "password",
+		KnownKey:   "",
+		SocksProxy: h.serverSocksProxy(srv),
+	}
+	chk := sshclient.Run(testTarget, "echo MCONTROL_REBUILD_OK", 10*time.Second, 15*time.Second)
+	if chk.Err != nil || !strings.Contains(chk.Output, "MCONTROL_REBUILD_OK") {
+		errMsg := "SSH login failed with provided credentials"
+		if chk.Err != nil {
+			errMsg += ": " + chk.Err.Error()
+		}
+		fail(w, http.StatusBadGateway, errMsg)
+		return
+	}
+
+	logs := []string{}
+	logs = append(logs, fmt.Sprintf("✔ SSH verified as %s@%s:%d", user, srv.Host, port))
+	if chk.HostKey != "" {
+		logs = append(logs, "🔑 Accepted new SSH fingerprint: "+chk.HostKey)
+	}
+
+	// Step 2: Reset old peer/pin, save new fingerprint & SSH credentials
+	if srv.AgentPort > 0 {
+		sshclient.SetAgentCertPin(srv.Host, srv.AgentPort, "")
+		h.saveAgentCertPin(srv.Host, srv.AgentPort, "")
+	}
+	_ = h.store.UnpairServer(id)
+	if chk.HostKey != "" {
+		_ = h.store.SetHostKey(id, chk.HostKey)
+	} else {
+		_ = h.store.SetHostKey(id, "")
+	}
+	if err := h.store.UpdateServerCredentials(id, user, port, pass); err != nil {
+		fail(w, http.StatusInternalServerError, "failed to save new SSH credentials: "+err.Error())
+		return
+	}
+	logs = append(logs, "✔ Cleared old Peer/Fingerprint & updated server credentials in DB")
+
+	srv, err = h.store.GetServerWithSecret(id)
+	if err != nil {
+		fail(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+
+	// Step 3: Optionally install & pair fresh Peer Agent v4.1
+	paired := false
+	agentPort := 0
+	if req.RePair {
+		pairOut, pErr := h.pairServerInternal(srv)
+		if pErr != nil {
+			logs = append(logs, "⚠ Peer Agent pairing failed (server remains connected via SSH): "+pErr.Error())
+		} else {
+			paired = true
+			agentPort = pairOut.AgentPort
+			logs = append(logs, "✔ "+pairOut.Message)
+			if refreshed, e2 := h.store.GetServerWithSecret(id); e2 == nil {
+				srv = refreshed
+			}
+		}
+	}
+
+	// Step 4: Optionally install prerequisites bundle & redeploy all previous linked tunnels
+	tunnelsRestored := 0
+	tunnelsTotal := 0
+	if req.RestoreTunnels {
+		src := strings.TrimSpace(req.Source)
+		if src != "mirror" && src != "master" && src != "github" {
+			if srv.Role == "iran" || strings.EqualFold(srv.CountryCode, "IR") {
+				src = "mirror"
+			} else {
+				src = "github"
+			}
+		}
+		st := h.store.GetSettings()
+		irBase := strings.TrimRight(st.IranMirrorURL, "/")
+		dlURL := defaultBundleGH
+		curlFlags := "-fsSL"
+		if src == "mirror" {
+			dlURL = irBase + "/" + bundleFileName
+		} else if src == "master" {
+			curlFlags = "-kfsSL"
+			if err := h.ensureCachedFile("bundle/"+bundleFileName, defaultBundleGH, irBase+"/"+bundleFileName); err == nil {
+				dlURL = h.masterDistBaseURL(h.createDistToken()) + "/bundle/" + bundleFileName
+			} else {
+				dlURL = defaultBundleGH
+				curlFlags = "-fsSL"
+			}
+		}
+		bundleCmd := fmt.Sprintf(`set -e
+TMPD=$(mktemp -d)
+trap 'rm -rf "$TMPD"' EXIT
+curl %s %s -o "$TMPD/bundle.tar.gz"
+tar -xzf "$TMPD/bundle.tar.gz" -C "$TMPD"
+cp -af "$TMPD/bin/"* /usr/local/bin/
+chmod +x /usr/local/bin/bh /usr/local/bin/backhaul /usr/local/bin/xray /usr/local/bin/rathole /usr/local/bin/paqet /usr/local/bin/realm /usr/local/bin/iperf3 /usr/local/bin/speedtest /usr/local/bin/jq /usr/local/bin/socat 2>/dev/null || true
+%s`, curlFlags, sshclient.ShQuote(dlURL), kernelModulesCmd)
+		bRes := h.runOnServer(srv, bundleCmd, 90*time.Second)
+		if bRes.Err != nil {
+			logs = append(logs, "⚠ Bundle install warning: "+bRes.Err.Error())
+		} else {
+			logs = append(logs, fmt.Sprintf("✔ Installed tunnel engines & kernel prerequisites (%s)", src))
+		}
+
+		allTuns, _ := h.store.ListTunnels()
+		for _, t := range allTuns {
+			if t.IranServerID != id && t.ForeignServerID != id {
+				continue
+			}
+			tunnelsTotal++
+			tun, err := h.store.GetTunnel(t.ID)
+			if err != nil {
+				continue
+			}
+			irS, e1 := h.store.GetServerWithSecret(tun.IranServerID)
+			frS, e2 := h.store.GetServerWithSecret(tun.ForeignServerID)
+			if e1 != nil || e2 != nil {
+				logs = append(logs, fmt.Sprintf("⚠ Tunnel %s skipped (peer server missing)", tun.Name))
+				continue
+			}
+			ports := parseOpsPorts(tun.Ports)
+			if len(ports) == 0 {
+				ports = []int{443}
+			}
+			irCmd, frCmd := buildTunnelDeployScripts(tun, irS, frS, ports)
+			var wg sync.WaitGroup
+			var r1, r2 sshclient.Result
+			wg.Add(2)
+			go func() { defer wg.Done(); r1 = h.runOnServer(irS, irCmd, 50*time.Second) }()
+			go func() { defer wg.Done(); r2 = h.runOnServer(frS, frCmd, 50*time.Second) }()
+			wg.Wait()
+			if r1.Err == nil && r2.Err == nil {
+				_ = h.store.UpdateTunnelStatus(tun.ID, "active", "")
+				tunnelsRestored++
+				logs = append(logs, fmt.Sprintf("✔ Restored & started tunnel %s (%s ⇄ %s)", tun.Name, irS.Name, frS.Name))
+			} else {
+				errNote := ""
+				if r1.Err != nil {
+					errNote += "Iran: " + r1.Err.Error() + " "
+				}
+				if r2.Err != nil {
+					errNote += "Foreign: " + r2.Err.Error()
+				}
+				_ = h.store.UpdateTunnelStatus(tun.ID, "error", strings.TrimSpace(errNote))
+				logs = append(logs, fmt.Sprintf("⚠ Tunnel %s partial error: %s", tun.Name, strings.TrimSpace(errNote)))
+			}
+		}
+		if tunnelsTotal == 0 {
+			logs = append(logs, "ℹ No previous tunnels were linked to this server.")
+		}
+	}
+
+	go func() { _, _ = h.probeServer(id) }()
+	h.logAudit(r.Header.Get("X-MC-User"), "POST", r.URL.Path, fmt.Sprintf("rebuild recover server %d (re_pair=%v, tunnels=%d/%d)", id, paired, tunnelsRestored, tunnelsTotal))
+
+	summary := "Server recovered & new fingerprint trusted!"
+	if paired {
+		summary += fmt.Sprintf(" Peer v4 active (:%d).", agentPort)
+	}
+	if req.RestoreTunnels && tunnelsTotal > 0 {
+		summary += fmt.Sprintf(" Tunnels restored: %d/%d.", tunnelsRestored, tunnelsTotal)
+	}
+	writeJSON(w, http.StatusOK, map[string]any{
+		"ok":               true,
+		"new_fingerprint":  chk.HostKey,
+		"paired":           paired,
+		"agent_port":       agentPort,
+		"tunnels_restored": tunnelsRestored,
+		"tunnels_total":    tunnelsTotal,
+		"logs":             logs,
+		"message":          summary,
+	})
+}
+
+const kernelModulesCmd = `
+echo "=== Enabling Kernel Tunnel Modules & IP Forwarding ==="
+for m in ip_gre ip6_gre vxlan tun; do
+  modprobe "$m" 2>/dev/null || true
+done
+mkdir -p /etc/modules-load.d
+printf "ip_gre\nip6_gre\nvxlan\ntun\n" > /etc/modules-load.d/mcontrol.conf
+sysctl -w net.ipv4.ip_forward=1 >/dev/null 2>&1 || true
+sysctl -w net.ipv6.conf.all.forwarding=1 >/dev/null 2>&1 || true
+echo "Kernel modules & IP forwarding ready."
+`
+
+func (h *Handler) handleServerSetupRun(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(w, r)
+	if !ok {
+		return
+	}
+	var req struct {
+		Action         string `json:"action"`
+		Engine         string `json:"engine"`
+		Source         string `json:"source"`
+		RestartTunnels bool   `json:"restart_tunnels"`
+		RemoveBundles  bool   `json:"remove_bundles"`
+		RemoveTunnels  bool   `json:"remove_tunnels"`
+		RemovePanels   bool   `json:"remove_panels"`
+		RemoveAgent    bool   `json:"remove_agent"`
+	}
+	if !readJSON(w, r, &req) {
+		return
+	}
+	srv, err := h.store.GetServerWithSecret(id)
+	if err != nil {
+		fail(w, http.StatusNotFound, "server not found")
+		return
+	}
+	if srv.AuthMode != "peer" && srv.Password == "" {
+		fail(w, http.StatusBadRequest, "SSH credential or Peer Agent v4.1 is required for Setup")
+		return
+	}
+
+	st := h.store.GetSettings()
+	irBase := strings.TrimRight(st.IranMirrorURL, "/")
+	bundleGH := defaultBundleGH
+	bundleIR := irBase + "/" + bundleFileName
+
+	src := strings.ToLower(strings.TrimSpace(req.Source))
+	if src == "" || src == "auto" {
+		if srv.Role == "iran" || strings.EqualFold(strings.TrimSpace(srv.CountryCode), "IR") {
+			src = "mirror"
+		} else {
+			src = "github"
+		}
+	} else if src != "mirror" && src != "master" && src != "github" {
+		src = "github"
+	}
+	if src == "mirror" && irBase == "" {
+		src = "github"
+	}
+	req.Source = src
+
+	var cmd string
+	switch req.Action {
+	case "kernel":
+		cmd = kernelModulesCmd
+	case "fresh":
+		// Clean from-zero installation: download & verify bundle first, unlink old binaries in /usr/local/bin and /usr/bin,
+		// install our fresh static binaries (including Backhaul v1.1.0), re-enable kernel modules, and optionally restart active tunnels.
+		dlURL := bundleGH
+		curlFlags := "-fsSL"
+		srcLabel := "GitHub (Foreign)"
+		if req.Source == "mirror" {
+			dlURL = bundleIR
+			srcLabel = "Iran Mirror"
+		} else if req.Source == "master" {
+			curlFlags = "-kfsSL"
+			srcLabel = "Master Cache"
+			if err := h.ensureCachedFile("bundle/"+bundleFileName, bundleGH, bundleIR); err != nil {
+				fail(w, http.StatusBadGateway, "failed to cache bundle on Master: "+err.Error())
+				return
+			}
+			dlURL = h.masterDistBaseURL(h.createDistToken()) + "/bundle/" + bundleFileName
+		}
+		restartBlock := ""
+		if req.RestartTunnels {
+			restartBlock = `
+echo "=== Restarting active MControl tunnels to use new binaries ==="
+RESTARTED=0
+for u in /etc/systemd/system/mcontrol-tun-*.service; do
+  [ -f "$u" ] || continue
+  bn=$(basename "$u")
+  if systemctl is-active --quiet "$bn" 2>/dev/null; then
+    systemctl restart "$bn" 2>/dev/null && RESTARTED=$((RESTARTED + 1)) || true
+  fi
+done
+echo "Restarted active tunnels: $RESTARTED"`
+		}
+		cmd = fmt.Sprintf(`set -e
+echo "=== Fresh Clean Install (From 0) via %s ==="
+TMPD=$(mktemp -d)
+trap 'rm -rf "$TMPD"' EXIT
+curl %s --connect-timeout 15 --max-time 120 %s -o "$TMPD/bundle.tar.gz"
+tar -tzf "$TMPD/bundle.tar.gz" >/dev/null
+tar -xzf "$TMPD/bundle.tar.gz" -C "$TMPD"
+[ -d "$TMPD/bin" ] || { echo "Invalid bundle archive: missing bin/ directory" >&2; exit 1; }
+echo "=== Removing old engine & prerequisite binaries (clean unlink) ==="
+for b in bh backhaul rathole paqet realm iperf3 speedtest jq socat xray; do
+  rm -f "/usr/local/bin/$b" 2>/dev/null || true
+  if [ -f "$TMPD/bin/$b" ] && [ -f "/usr/bin/$b" ]; then
+    rm -f "/usr/bin/$b" 2>/dev/null || true
+  fi
+done
+echo "=== Installing fresh static binaries to /usr/local/bin/ ==="
+for f in "$TMPD/bin/"*; do
+  [ -f "$f" ] || continue
+  bn=$(basename "$f")
+  install -m 755 "$f" "/usr/local/bin/$bn"
+done
+if [ -x /usr/local/bin/bh ]; then
+  ln -sf /usr/local/bin/bh /usr/local/bin/backhaul
+fi
+hash -r 2>/dev/null || true
+sysctl -w net.ipv6.bindv6only=0 >/dev/null 2>&1 || true
+%s%s
+BH_VER=$(/usr/local/bin/bh -v 2>&1 | head -n 1 || /usr/local/bin/bh --version 2>&1 | head -n 1 || true)
+echo "Installed bh: ${BH_VER:-ready} ($(ls -lh /usr/local/bin/bh 2>/dev/null | awk '{print $5}'))"
+echo "=== Fresh Clean Install Complete (%s) ==="
+`, srcLabel, curlFlags, sshclient.ShQuote(dlURL), kernelModulesCmd, restartBlock, srcLabel)
+	case "all", "bundle":
+		dlURL := bundleGH
+		curlFlags := "-fsSL"
+		if req.Source == "mirror" {
+			dlURL = bundleIR
+		} else if req.Source == "master" {
+			curlFlags = "-kfsSL"
+			if err := h.ensureCachedFile("bundle/"+bundleFileName, bundleGH, bundleIR); err != nil {
+				fail(w, http.StatusBadGateway, "failed to cache bundle on Master: "+err.Error())
+				return
+			}
+			dlURL = h.masterDistBaseURL(h.createDistToken()) + "/bundle/" + bundleFileName
+		}
+		cmd = fmt.Sprintf(`set -e
+echo "=== Downloading Static MControl Bundle (Zero-APT / Zero-Unzip) from %s ==="
+TMPD=$(mktemp -d)
+trap 'rm -rf "$TMPD"' EXIT
+curl %s %s -o "$TMPD/bundle.tar.gz"
+echo "=== Extracting static binaries to /usr/local/bin/ ==="
+tar -xzf "$TMPD/bundle.tar.gz" -C "$TMPD"
+cp -af "$TMPD/bin/"* /usr/local/bin/
+chmod +x /usr/local/bin/bh /usr/local/bin/backhaul /usr/local/bin/xray /usr/local/bin/rathole /usr/local/bin/paqet /usr/local/bin/realm /usr/local/bin/iperf3 /usr/local/bin/speedtest /usr/local/bin/jq /usr/local/bin/socat 2>/dev/null || true
+%s
+echo "=== All Prerequisites & Tunnel Engines Installed Successfully ==="
+`, req.Source, curlFlags, sshclient.ShQuote(dlURL), kernelModulesCmd)
+	case "engine":
+		eng := strings.TrimSpace(req.Engine)
+		if eng == "backhaul" {
+			eng = "bh"
+		}
+		validEng := map[string]bool{
+			"bh": true, "xray": true, "rathole": true, "paqet": true, "realm": true,
+			"iperf3": true, "speedtest": true, "jq": true, "socat": true,
+		}
+		if !validEng[eng] {
+			fail(w, http.StatusBadRequest, "unsupported component: "+eng)
+			return
+		}
+		fallbackCmd := ""
+		if eng == "iperf3" || eng == "jq" || eng == "socat" {
+			fallbackCmd = fmt.Sprintf(` || (command -v apt-get >/dev/null 2>&1 && DEBIAN_FRONTEND=noninteractive apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq %s) || (command -v dnf >/dev/null 2>&1 && dnf install -y -q %s)`, eng, eng)
+		}
+		if req.Source == "master" {
+			rel := "engines/" + eng
+			if _, err := os.Stat(filepath.Join(h.cacheDir(), filepath.FromSlash(rel))); err == nil {
+				dlURL := h.masterDistBaseURL(h.createDistToken()) + "/" + rel
+				cmd = fmt.Sprintf(`set -e; curl -kfsSL %s -o /usr/local/bin/%s && chmod 755 /usr/local/bin/%s && echo "%s installed from Master Cache."`, sshclient.ShQuote(dlURL), eng, eng, eng)
+				if eng == "bh" {
+					cmd += ` && ln -sf /usr/local/bin/bh /usr/local/bin/backhaul`
+				}
+			} else {
+				if err := h.ensureCachedFile("bundle/"+bundleFileName, bundleGH, bundleIR); err != nil {
+					fail(w, http.StatusBadGateway, "failed to cache bundle on Master: "+err.Error())
+					return
+				}
+				dlURL := h.masterDistBaseURL(h.createDistToken()) + "/bundle/" + bundleFileName
+				cmd = fmt.Sprintf(`set -e; TMPD=$(mktemp -d); trap 'rm -rf "$TMPD"' EXIT; curl -kfsSL %s -o "$TMPD/b.tar.gz"; tar -xzf "$TMPD/b.tar.gz" -C "$TMPD"; ( [ -s "$TMPD/bin/%s" ] && { rm -f /usr/local/bin/%s 2>/dev/null || true; install -m 755 "$TMPD/bin/%s" /usr/local/bin/%s; } )%s; [ "%s" = "bh" ] && ln -sf /usr/local/bin/bh /usr/local/bin/backhaul || true; echo "%s updated cleanly."`, sshclient.ShQuote(dlURL), eng, eng, eng, eng, fallbackCmd, eng, eng)
+			}
+		} else {
+			dlURL := bundleGH
+			if req.Source == "mirror" {
+				dlURL = bundleIR
+			}
+			cmd = fmt.Sprintf(`set -e; TMPD=$(mktemp -d); trap 'rm -rf "$TMPD"' EXIT; curl -fsSL %s -o "$TMPD/b.tar.gz"; tar -xzf "$TMPD/b.tar.gz" -C "$TMPD"; ( [ -s "$TMPD/bin/%s" ] && { rm -f /usr/local/bin/%s 2>/dev/null || true; install -m 755 "$TMPD/bin/%s" /usr/local/bin/%s; } )%s; [ "%s" = "bh" ] && ln -sf /usr/local/bin/bh /usr/local/bin/backhaul || true; echo "%s updated cleanly."`, sshclient.ShQuote(dlURL), eng, eng, eng, eng, fallbackCmd, eng, eng)
+		}
+	case "uninstall_engine":
+		eng := strings.TrimSpace(req.Engine)
+		if eng == "backhaul" {
+			eng = "bh"
+		}
+		validEng := map[string]bool{
+			"bh": true, "xray": true, "rathole": true, "paqet": true, "realm": true,
+			"iperf3": true, "speedtest": true, "jq": true, "socat": true,
+		}
+		if !validEng[eng] {
+			fail(w, http.StatusBadRequest, "unsupported component: "+eng)
+			return
+		}
+		extraRm := ""
+		if eng == "bh" {
+			extraRm = `rm -f /usr/local/bin/backhaul /usr/bin/backhaul 2>/dev/null || true;`
+		}
+		usrBinRm := ""
+		if eng == "bh" || eng == "xray" || eng == "rathole" || eng == "paqet" || eng == "realm" || eng == "speedtest" {
+			usrBinRm = fmt.Sprintf(`rm -f /usr/bin/%s 2>/dev/null || true;`, eng)
+		}
+		cmd = fmt.Sprintf(`echo "=== Uninstalling %[1]s ==="
+rm -f /usr/local/bin/%[1]s 2>/dev/null || true
+%[2]s
+%[3]s
+hash -r 2>/dev/null || true
+echo "✔ %[1]s removed cleanly."`, eng, usrBinRm, extraRm)
+
+	case "uninstall_bundles":
+		cmd = `echo "=== Removing all static bundles, tunnel engines & prerequisites ==="
+for b in bh backhaul xray rathole paqet realm iperf3 speedtest jq socat gost; do
+  rm -f "/usr/local/bin/$b" 2>/dev/null || true
+done
+for b in bh backhaul xray rathole paqet realm speedtest; do
+  rm -f "/usr/bin/$b" 2>/dev/null || true
+done
+rm -f /etc/modules-load.d/mcontrol.conf 2>/dev/null || true
+hash -r 2>/dev/null || true
+echo "✔ All bundles & engines removed cleanly."`
+
+	case "uninstall_tunnels":
+		cmd = `echo "=== Stopping & removing all tunnels, virtual interfaces & firewall rules ==="
+for svc in /etc/systemd/system/mcontrol-tun-*.service /etc/systemd/system/mtunnel*.service /etc/systemd/system/backhaul*.service /etc/systemd/system/rathole*.service /etc/systemd/system/paqet*.service /etc/systemd/system/realm*.service; do
+  [ -e "$svc" ] || continue
+  bn=$(basename "$svc")
+  systemctl disable --now "$bn" >/dev/null 2>&1 || true
+  rm -f "$svc" 2>/dev/null || true
+done
+rm -rf /etc/mcontrol/tunnels /etc/mtunnel /opt/mtunnel /tmp/mc-bench-* /run/mc_bench_sink.pid 2>/dev/null || true
+for ifc in $(ip -o link show 2>/dev/null | awk -F': ' '{sub(/@.*/,"",$2); if($2 ~ /^(mctun[0-9]+|sit_mctun[0-9]+|mcb[a-z0-9]+|sit_mcb[a-z0-9]+|wg_mc[0-9]+)$/) print $2}'); do
+  ip link del "$ifc" >/dev/null 2>&1 || true
+  ip tunnel del "$ifc" >/dev/null 2>&1 || true
+done
+for tbl in nat raw mangle filter; do
+  for ipt in iptables ip6tables; do
+    command -v "$ipt" >/dev/null 2>&1 || continue
+    if "$ipt"-save -t "$tbl" 2>/dev/null | grep -qE 'mc_tun_|mc_bench_'; then
+      "$ipt"-save -t "$tbl" 2>/dev/null | grep -vE 'mc_tun_|mc_bench_' | "$ipt"-restore -w 5 -T "$tbl" 2>/dev/null || true
+    fi
+  done
+done
+if command -v nft >/dev/null 2>&1; then
+  nft delete table inet mcontrol_guard >/dev/null 2>&1 || true
+  nft -a list ruleset 2>/dev/null | awk '
+    /^table / { fam=$2; tbl=$3 }
+    /^[[:space:]]+chain / { ch=$2 }
+    /mc_bench_|mc_tun_/ && /# handle [0-9]+/ {
+      for(i=1;i<=NF;i++) if($i=="handle") { print fam, tbl, ch, $(i+1); break }
+    }
+  ' | while read -r fam tbl ch hdl; do
+    [ -n "$hdl" ] && nft delete rule "$fam" "$tbl" "$ch" handle "$hdl" 2>/dev/null || true
+  done
+fi
+ip route flush cache 2>/dev/null || true
+systemctl daemon-reload >/dev/null 2>&1 || true
+echo "✔ All tunnels, virtual interfaces & rules removed cleanly."`
+
+	case "uninstall_all":
+		// Default to bundles + tunnels if nothing was specified
+		if !req.RemoveBundles && !req.RemoveTunnels && !req.RemovePanels && !req.RemoveAgent {
+			req.RemoveBundles = true
+			req.RemoveTunnels = true
+		}
+		var sb strings.Builder
+		sb.WriteString(`echo "=== Starting Server Clean Reset (Server Remains in MControl Panel) ==="` + "\n")
+		if req.RemoveTunnels {
+			sb.WriteString(`echo ">>> [1] Stopping & wiping all MControl / legacy tunnels & firewall rules..."
+for svc in /etc/systemd/system/mcontrol-tun-*.service /etc/systemd/system/mtunnel*.service /etc/systemd/system/backhaul*.service /etc/systemd/system/rathole*.service /etc/systemd/system/paqet*.service /etc/systemd/system/realm*.service; do
+  [ -e "$svc" ] || continue
+  bn=$(basename "$svc")
+  systemctl disable --now "$bn" >/dev/null 2>&1 || true
+  rm -f "$svc" 2>/dev/null || true
+done
+rm -rf /etc/mcontrol/tunnels /tmp/mc-bench-* /run/mc_bench_sink.pid /run/mc_bench_fw.list 2>/dev/null || true
+for ifc in $(ip -o link show 2>/dev/null | awk -F': ' '{sub(/@.*/,"",$2); if($2 ~ /^(mctun[0-9]+|sit_mctun[0-9]+|mcb[a-z0-9]+|sit_mcb[a-z0-9]+|wg_mc[0-9]+)$/) print $2}'); do
+  ip link del "$ifc" >/dev/null 2>&1 || true
+  ip tunnel del "$ifc" >/dev/null 2>&1 || true
+done
+for tbl in nat raw mangle filter; do
+  for ipt in iptables ip6tables; do
+    command -v "$ipt" >/dev/null 2>&1 || continue
+    if "$ipt"-save -t "$tbl" 2>/dev/null | grep -qE 'mc_tun_|mc_bench_'; then
+      "$ipt"-save -t "$tbl" 2>/dev/null | grep -vE 'mc_tun_|mc_bench_' | "$ipt"-restore -w 5 -T "$tbl" 2>/dev/null || true
+    fi
+  done
+done
+if command -v nft >/dev/null 2>&1; then
+  nft delete table inet mcontrol_guard >/dev/null 2>&1 || true
+  nft -a list ruleset 2>/dev/null | awk '
+    /^table / { fam=$2; tbl=$3 }
+    /^[[:space:]]+chain / { ch=$2 }
+    /mc_bench_|mc_tun_/ && /# handle [0-9]+/ {
+      for(i=1;i<=NF;i++) if($i=="handle") { print fam, tbl, ch, $(i+1); break }
+    }
+  ' | while read -r fam tbl ch hdl; do
+    [ -n "$hdl" ] && nft delete rule "$fam" "$tbl" "$ch" handle "$hdl" 2>/dev/null || true
+  done
+fi
+echo "✔ Tunnels & firewall rules wiped."
+`)
+		}
+		if req.RemovePanels {
+			sb.WriteString(`echo ">>> [2] Uninstalling installed panels (3x-ui / x-ui, Marzban, S-UI, MTunnel)..."
+# 3x-ui / x-ui
+if [ -f /etc/systemd/system/x-ui.service ] || [ -d /usr/local/x-ui ] || [ -d /etc/x-ui ]; then
+  systemctl disable --now x-ui.service >/dev/null 2>&1 || true
+  rm -rf /etc/systemd/system/x-ui.service /usr/local/x-ui /etc/x-ui /usr/bin/x-ui /usr/local/bin/x-ui 2>/dev/null || true
+  echo "  • Removed 3x-ui / x-ui"
+fi
+# S-UI
+if [ -f /etc/systemd/system/s-ui.service ] || [ -d /usr/local/s-ui ]; then
+  systemctl disable --now s-ui.service >/dev/null 2>&1 || true
+  rm -rf /etc/systemd/system/s-ui.service /usr/local/s-ui /usr/bin/s-ui /usr/local/bin/s-ui 2>/dev/null || true
+  echo "  • Removed S-UI"
+fi
+# Marzban
+if [ -d /opt/marzban ] || command -v marzban >/dev/null 2>&1; then
+  if [ -f /opt/marzban/docker-compose.yml ] && command -v docker >/dev/null 2>&1; then
+    (cd /opt/marzban && docker compose down --remove-orphans >/dev/null 2>&1) || true
+  fi
+  rm -rf /opt/marzban /var/lib/marzban /usr/local/bin/marzban 2>/dev/null || true
+  echo "  • Removed Marzban"
+fi
+# MTunnel legacy panel
+if [ -d /opt/mtunnel ] || [ -d /etc/mtunnel ] || [ -f /usr/local/bin/mtunnel ]; then
+  for svc in /etc/systemd/system/mtunnel*.service; do
+    [ -e "$svc" ] || continue
+    systemctl disable --now "$(basename "$svc")" >/dev/null 2>&1 || true
+    rm -f "$svc" 2>/dev/null || true
+  done
+  rm -rf /opt/mtunnel /etc/mtunnel /root/mtunnel /usr/local/bin/mtunnel /usr/bin/mtunnel 2>/dev/null || true
+  echo "  • Removed MTunnel"
+fi
+echo "✔ Panels cleanup complete."
+`)
+		}
+		if req.RemoveBundles {
+			sb.WriteString(`echo ">>> [3] Removing all static bundles, tunnel engines & prerequisites..."
+for b in bh backhaul xray rathole paqet realm iperf3 speedtest jq socat gost; do
+  rm -f "/usr/local/bin/$b" 2>/dev/null || true
+done
+for b in bh backhaul xray rathole paqet realm speedtest; do
+  rm -f "/usr/bin/$b" 2>/dev/null || true
+done
+rm -f /etc/modules-load.d/mcontrol.conf 2>/dev/null || true
+hash -r 2>/dev/null || true
+echo "✔ Bundles & engines removed."
+`)
+		}
+		sb.WriteString("ip route flush cache 2>/dev/null || true\nsystemctl daemon-reload >/dev/null 2>&1 || true\n")
+		if req.RemoveAgent {
+			sb.WriteString(`echo ">>> [4] Scheduling MControl Peer Agent removal (background)..."
+nohup bash -c 'sleep 1; for svc in /etc/systemd/system/mcontrol-agent*.service; do [ -e "$svc" ] || continue; systemctl disable --now "$(basename "$svc")" >/dev/null 2>&1 || true; rm -f "$svc"; done; rm -rf /etc/mcontrol-agent /usr/local/bin/mcontrol-agent /usr/local/bin/mcontrol-agent.py; systemctl daemon-reload >/dev/null 2>&1 || true' >/dev/null 2>&1 &
+echo "✔ Peer Agent uninstall queued (server switched to SSH mode)."
+`)
+		}
+		sb.WriteString(`echo "=== Clean Uninstall Complete! Server is ready for fresh setup from 0. ==="` + "\n")
+		cmd = sb.String()
+
+	default:
+		fail(w, http.StatusBadRequest, "unsupported setup action")
+		return
+	}
+
+	log.Printf("setup action=%s engine=%s source=%s on server %d by %s", req.Action, req.Engine, req.Source, id, r.Header.Get("X-MC-User"))
+	res := h.runOnServer(srv, cmd, 180*time.Second)
+	errStr := ""
+	if res.Err != nil {
+		errStr = res.Err.Error()
+	}
+	if res.Err == nil {
+		if req.Action == "uninstall_tunnels" || (req.Action == "uninstall_all" && req.RemoveTunnels) {
+			_ = h.store.DeleteTunnelsByServer(id)
+		}
+		if req.Action == "uninstall_all" && req.RemoveAgent {
+			if srv.AgentPort > 0 {
+				sshclient.SetAgentCertPin(srv.Host, srv.AgentPort, "")
+				h.saveAgentCertPin(srv.Host, srv.AgentPort, "")
+			}
+			_ = h.store.UnpairServer(id)
+		} else if strings.HasPrefix(req.Action, "uninstall") || req.Action == "fresh" || req.Action == "all" || req.Action == "bundle" || req.Action == "engine" {
+			go func(sid int64) { _, _ = h.probeServer(sid) }(id)
+		}
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"ok": res.Err == nil, "output": res.Output, "error": errStr, "source_used": req.Source})
+}
+
+func (h *Handler) handleCacheList(w http.ResponseWriter, r *http.Request) {
+	base := h.cacheDir()
+	type item struct {
+		Path string `json:"path"`
+		Size int64  `json:"size"`
+		Mod  int64  `json:"mod"`
+	}
+	var items []item
+	_ = filepath.Walk(base, func(p string, info os.FileInfo, err error) error {
+		if err != nil || info.IsDir() || strings.HasSuffix(p, ".tmp") {
+			return nil
+		}
+		rel, err := filepath.Rel(base, p)
+		if err == nil {
+			items = append(items, item{Path: filepath.ToSlash(rel), Size: info.Size(), Mod: info.ModTime().Unix()})
+		}
+		return nil
+	})
+	if items == nil {
+		items = []item{}
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "items": items})
+}
+
+func (h *Handler) handleCacheUpload(w http.ResponseWriter, r *http.Request) {
+	r.Body = http.MaxBytesReader(w, r.Body, 200<<20)
+	if err := r.ParseMultipartForm(32 << 20); err != nil {
+		fail(w, http.StatusBadRequest, "failed to parse upload")
+		return
+	}
+	target := strings.TrimSpace(r.FormValue("target"))
+	allowed := map[string]string{
+		"bundle":  "bundle/" + bundleFileName,
+		"bh":      "engines/bh",
+		"rathole": "engines/rathole",
+		"paqet":   "engines/paqet",
+		"realm":   "engines/realm",
+	}
+	rel, ok := allowed[target]
+	if !ok {
+		fail(w, http.StatusBadRequest, "invalid cache target (bundle, bh, rathole, paqet, realm)")
+		return
+	}
+	file, _, err := r.FormFile("file")
+	if err != nil {
+		fail(w, http.StatusBadRequest, "file is required")
+		return
+	}
+	defer file.Close()
+	dest := filepath.Join(h.cacheDir(), filepath.FromSlash(rel))
+	if err := os.MkdirAll(filepath.Dir(dest), 0750); err != nil {
+		fail(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	out, err := os.OpenFile(dest, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0644)
+	if err != nil {
+		fail(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	n, err := io.Copy(out, file)
+	out.Close()
+	if err != nil {
+		fail(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "path": rel, "size": n})
+}
+
+func (h *Handler) handleCacheDelete(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		Path string `json:"path"`
+	}
+	if !readJSON(w, r, &req) {
+		return
+	}
+	rel := strings.TrimPrefix(filepath.Clean("/"+req.Path), "/")
+	if rel == "" || strings.Contains(rel, "..") {
+		fail(w, http.StatusBadRequest, "invalid path")
+		return
+	}
+	base := h.cacheDir()
+	full := filepath.Join(base, filepath.FromSlash(rel))
+	if !strings.HasPrefix(full, base+string(os.PathSeparator)) {
+		fail(w, http.StatusBadRequest, "invalid path")
+		return
+	}
+	_ = os.Remove(full)
+	writeJSON(w, http.StatusOK, map[string]any{"ok": true})
+}
+
+
+const defaultManifestGH = "https://github.com/htzserv/MControl/releases/download/bundle-latest/bundle-manifest.json"
+
+// handleBundleManifest returns the auto-synced upstream versions (Backhaul, Xray, Rathole, Paqet, Realm, jq)
+// published in bundle-manifest.json on GitHub / Iran Mirror.
+func (h *Handler) handleBundleManifest(w http.ResponseWriter, r *http.Request) {
+	st := h.store.GetSettings()
+	irBase := strings.TrimRight(st.IranMirrorURL, "/")
+	urls := []string{defaultManifestGH}
+	if irBase != "" {
+		urls = append(urls, irBase+"/bundle-manifest.json")
+	}
+	client := updater.MakeHTTPClient(12*time.Second, h.githubSocksProxy())
+	var manifest map[string]any
+	var src string
+	for _, u := range urls {
+		resp, err := client.Get(u)
+		if err != nil {
+			continue
+		}
+		if resp.StatusCode == http.StatusOK {
+			var m map[string]any
+			if err := json.NewDecoder(io.LimitReader(resp.Body, 1<<20)).Decode(&m); err == nil && m != nil {
+				manifest = m
+				src = u
+				resp.Body.Close()
+				break
+			}
+		}
+		resp.Body.Close()
+	}
+	if manifest == nil {
+		writeJSON(w, http.StatusOK, map[string]any{"ok": true, "synced": false, "versions": map[string]string{}})
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{
+		"ok":         true,
+		"synced":     true,
+		"source":     src,
+		"updated_at": manifest["updated_at"],
+		"versions":   manifest["versions"],
+	})
+}
+
+// handleSyncMasterBundle forces a fresh download of the latest auto-synced static bundle onto Master cache.
+func (h *Handler) handleSyncMasterBundle(w http.ResponseWriter, r *http.Request) {
+	st := h.store.GetSettings()
+	irBase := strings.TrimRight(st.IranMirrorURL, "/")
+	bundleIR := ""
+	if irBase != "" {
+		bundleIR = irBase + "/" + bundleFileName
+	}
+	dest := filepath.Join(h.cacheDir(), "bundle", bundleFileName)
+	_ = os.Remove(dest)
+	if err := h.ensureCachedFile("bundle/"+bundleFileName, defaultBundleGH, bundleIR); err != nil {
+		fail(w, http.StatusBadGateway, "failed to sync latest bundle: "+err.Error())
+		return
+	}
+	fi, _ := os.Stat(dest)
+	var sz int64
+	if fi != nil {
+		sz = fi.Size()
+	}
+	writeJSON(w, http.StatusOK, map[string]any{
+		"ok":      true,
+		"size":    sz,
+		"message": "Master bundle cache synced with latest upstream releases!",
+	})
+}

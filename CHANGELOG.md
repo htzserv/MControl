@@ -1,0 +1,11 @@
+## v1.0.0
+- **Initial Clean Release (v1.0.0):** Unified MDesign panel featuring 3 selectable UI modes (**Simple Mode**, **Advanced v2**, and **Advanced Classic** with the `Main` theme category), 6 selectable color palettes, strict FA/EN language separation, real-time tunnel connectivity monitoring, floating Live Incident bubbles, and zero-dependency CLI tools.
+- **Bug Fixes & Stability:**
+  - Fixed Master server telemetry (`CPU` / `RAM` / `Disk` / `Uptime`) parsing (`r.stats`) in Simple Mode and Advanced v2.
+  - Fixed one-click server prerequisite installation sending `action: "all"` instead of invalid `prereqs`.
+  - Fixed database restore upload field name (`file`) in Advanced v2.
+  - Fixed BBR tweak action (`bbr_on`), Outbound test modal output (`r.output`), Audit Log timestamps (`a.time`), Monitor Incident badges (`inc.kind`), and Multi-Hop validation/defaults.
+  - Preserved full existing Telegram, Outbound, and Strict Domain configurations when saving from Advanced v2.
+  - Fixed Web Terminal auto-PTY race condition and reopen failure (added `_ptyConnSeq` guard and backdrop disconnect cleanup).
+  - Fixed MSmart client-side reranking to incorporate real packet loss (`loss_pct`).
+  - Updated PWA Service Worker (`mcontrol-pwa-v112`) to precache `simple.html`, `advanced-v2.html`, and `owner-hub.html`.

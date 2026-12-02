@@ -1,0 +1,808 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MLicense • Owner Control Hub</title>
+<style>
+:root {
+  --bg: #0b1020;
+  --surface: #131b31;
+  --row: rgba(255,255,255,.045);
+  --border: rgba(148,163,184,.18);
+  --text: #f1f5f9;
+  --muted: #94a3b8;
+  --accent: #38bdf8;
+  --accent2: #6366f1;
+  --green: #10b981;
+  --yellow: #f59e0b;
+  --red: #ef4444;
+  --purple: #a855f7;
+  --shadow: 0 18px 42px -18px rgba(0,0,0,.65);
+}
+[data-theme="light"] {
+  --bg: #eef3fb;
+  --surface: #ffffff;
+  --row: #f5f8fd;
+  --border: rgba(15,23,42,.12);
+  --text: #0f172a;
+  --muted: #64748b;
+  --accent: #0284c7;
+  --accent2: #4f46e5;
+  --shadow: 0 14px 36px -18px rgba(15,23,42,.18);
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, sans-serif;
+  background: radial-gradient(circle at top right, color-mix(in srgb, var(--accent) 14%, transparent), transparent 46%),
+              radial-gradient(circle at bottom left, color-mix(in srgb, var(--accent2) 12%, transparent), transparent 46%),
+              var(--bg);
+  color: var(--text);
+  min-height: 100vh;
+}
+.mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+.hidden { display: none !important; }
+.wrap { max-width: 1180px; margin: 0 auto; padding: 18px; }
+
+.brand-pill { display: inline-flex; align-items: center; gap: 8px; padding: 6px 14px; border-radius: 999px; background: color-mix(in srgb, var(--accent) 14%, var(--row)); border: 1px solid color-mix(in srgb, var(--accent) 38%, var(--border)); font-weight: 900; font-size: .86rem; color: var(--accent); }
+
+.topbar { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; background: color-mix(in srgb, var(--surface) 86%, transparent); backdrop-filter: blur(18px); border: 1.2px solid var(--border); border-radius: 24px; padding: 10px 16px; margin-bottom: 16px; box-shadow: var(--shadow); }
+.nav-pills { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.nav-pill { border: 1.2px solid transparent; background: transparent; color: var(--muted); padding: 7px 14px; border-radius: 999px; font-weight: 800; font-size: .8rem; cursor: pointer; transition: all .16s ease; }
+.nav-pill:hover { color: var(--text); background: var(--row); }
+.nav-pill.active { background: linear-gradient(135deg, var(--accent), var(--accent2)); color: #fff; box-shadow: 0 6px 18px -6px color-mix(in srgb, var(--accent) 70%, transparent); }
+.bubble-btn { border: 1.2px solid var(--border); background: var(--row); color: var(--text); padding: 6px 12px; border-radius: 999px; font-weight: 700; font-size: .76rem; cursor: pointer; transition: all .15s ease; }
+.bubble-btn:hover { border-color: var(--accent); color: var(--accent); }
+
+.stats-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin-bottom: 16px; }
+.stat-card { background: var(--surface); border: 1.2px solid var(--border); border-radius: 20px; padding: 13px 15px; box-shadow: var(--shadow); }
+.stat-k { font-size: .72rem; color: var(--muted); font-weight: 700; }
+.stat-v { font-size: 1.35rem; font-weight: 900; margin-top: 4px; }
+
+.card { background: var(--surface); border: 1.2px solid var(--border); border-radius: 22px; padding: 18px; box-shadow: var(--shadow); margin-bottom: 14px; }
+.toolbar { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; }
+.flexw { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 8px 15px; border-radius: 999px; border: 1.2px solid var(--border); background: var(--row); color: var(--text); font-weight: 800; font-size: .79rem; cursor: pointer; transition: all .15s ease; }
+.btn:hover { transform: translateY(-1px); border-color: var(--accent); }
+.btn-sm { padding: 5px 11px; font-size: .72rem; }
+.btn-sky { background: linear-gradient(135deg, var(--accent), var(--accent2)); border-color: transparent; color: #fff; }
+.btn-ok { background: color-mix(in srgb, var(--green) 18%, var(--row)); border-color: color-mix(in srgb, var(--green) 50%, var(--border)); color: var(--green); }
+.btn-warn { background: color-mix(in srgb, var(--yellow) 16%, var(--row)); border-color: color-mix(in srgb, var(--yellow) 52%, var(--border)); color: var(--yellow); }
+.btn-danger { background: color-mix(in srgb, var(--red) 16%, var(--row)); border-color: color-mix(in srgb, var(--red) 52%, var(--border)); color: var(--red); }
+
+.field { margin-bottom: 11px; }
+.field label { display: block; font-size: .75rem; font-weight: 700; color: var(--muted); margin-bottom: 5px; }
+input[type="text"], input[type="password"], input[type="number"], input[type="datetime-local"], select, textarea { width: 100%; padding: 9px 12px; border-radius: 13px; border: 1.2px solid var(--border); background: var(--row); color: var(--text); font-size: .83rem; outline: none; }
+input:focus, select:focus, textarea:focus { border-color: var(--accent); }
+.row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.row3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; }
+.hint { font-size: .75rem; color: var(--muted); line-height: 1.55; }
+
+.lic-row { background: var(--row); border: 1.2px solid var(--border); border-radius: 18px; padding: 13px 15px; margin-bottom: 9px; display: flex; flex-direction: column; gap: 9px; }
+.lic-row.is-locked { border-color: color-mix(in srgb, var(--red) 55%, var(--border)); }
+.lic-row.is-cut { border-color: color-mix(in srgb, var(--yellow) 60%, var(--border)); }
+.badge { display: inline-flex; align-items: center; gap: 5px; padding: 3px 10px; border-radius: 999px; font-size: .69rem; font-weight: 800; border: 1px solid var(--border); background: var(--surface); }
+.b-ok { color: var(--green); border-color: color-mix(in srgb, var(--green) 45%, var(--border)); }
+.b-warn { color: var(--yellow); border-color: color-mix(in srgb, var(--yellow) 45%, var(--border)); }
+.b-err { color: var(--red); border-color: color-mix(in srgb, var(--red) 45%, var(--border)); }
+.b-sky { color: var(--accent); border-color: color-mix(in srgb, var(--accent) 45%, var(--border)); }
+.b-purp { color: var(--purple); border-color: color-mix(in srgb, var(--purple) 45%, var(--border)); }
+.dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; background: var(--muted); }
+.dot.on { background: var(--green); box-shadow: 0 0 10px var(--green); }
+
+.chk-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 7px; margin: 8px 0 12px; }
+.chk-pill { display: flex; align-items: center; gap: 8px; padding: 8px 11px; border-radius: 13px; background: var(--row); border: 1.2px solid var(--border); font-size: .76rem; font-weight: 700; cursor: pointer; }
+.chk-pill input { width: 15px; height: 15px; accent-color: var(--accent); }
+
+.modal-bg { position: fixed; inset: 0; z-index: 1200; display: none; align-items: center; justify-content: center; padding: 16px; background: rgba(2, 6, 23, .68); backdrop-filter: blur(8px); }
+.modal-bg.active { display: flex; }
+.modal-box { width: 100%; max-width: 650px; max-height: 92vh; overflow-y: auto; }
+#toast { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%) translateY(20px); opacity: 0; pointer-events: none; z-index: 2000; background: var(--surface); color: var(--text); border: 1.4px solid var(--accent); border-radius: 999px; padding: 9px 18px; font-size: .8rem; font-weight: 800; box-shadow: var(--shadow); transition: all .22s ease; }
+#toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+#toast.err { border-color: var(--red); color: var(--red); }
+
+@media (max-width: 640px) { .row2, .row3 { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+
+<div class="wrap">
+  <div class="topbar">
+    <div class="flexw">
+      <span class="brand-pill">👑 MLicense • Owner Hub</span>
+      <div class="nav-pills">
+        <button type="button" class="nav-pill active" id="nt-users" onclick="switchTab('users')">👥 Licenses</button>
+        <button type="button" class="nav-pill" id="nt-free" onclick="switchTab('free')">🌐 Free Policy &amp; Broadcast</button>
+        <button type="button" class="nav-pill" id="nt-panels" onclick="switchTab('panels')">🖥️ Connected Panels</button>
+      </div>
+    </div>
+    <div class="flexw">
+      <button type="button" class="bubble-btn" onclick="toggleTheme()" title="Toggle Theme">🌓</button>
+      <button type="button" class="bubble-btn" onclick="refreshAll()">↻ Refresh</button>
+      <button type="button" class="bubble-btn" onclick="closeHub()" style="border-color:color-mix(in srgb, var(--red) 45%, var(--border)); color:var(--red);">✕ Back to MControl</button>
+    </div>
+  </div>
+
+  <div class="stats-grid">
+    <div class="stat-card"><div class="stat-k">Total Licenses</div><div class="stat-v" id="st-total" style="color:var(--accent);">0</div></div>
+    <div class="stat-card"><div class="stat-k">Active</div><div class="stat-v" id="st-active" style="color:var(--green);">0</div></div>
+    <div class="stat-card"><div class="stat-k">Locked / Expired</div><div class="stat-v" id="st-locked" style="color:var(--red);">0 / 0</div></div>
+    <div class="stat-card"><div class="stat-k">Online Panels</div><div class="stat-v" id="st-online" style="color:var(--purple);">0 / 0</div></div>
+    <div class="stat-card"><div class="stat-k">Total Servers / Tunnels</div><div class="stat-v mono" id="st-res" style="font-size:1.1rem;">0 / 0</div></div>
+    <div class="stat-card"><div class="stat-k">Free Policy / Trial</div><div class="stat-v" id="st-free-mode" style="font-size:.9rem;">Open (OFF)</div></div>
+  </div>
+
+  <!-- TAB 1: LICENSES -->
+  <section id="tab-users">
+    <div class="card">
+      <div class="toolbar">
+        <div>
+          <h3 style="margin:0; color:var(--accent);">👥 Licenses &amp; Reseller Accounts</h3>
+          <div class="hint">Encrypted MLV2 Stealth Session • Click <b>🫥 Copy Sealed (MCL2)</b> to copy a single-line opaque activation code.</div>
+        </div>
+        <div class="flexw">
+          <input id="lic-search" type="text" placeholder="Search name, token or IP..." style="width:210px;" oninput="renderLicenses()">
+          <button type="button" class="btn btn-sky" onclick="openLicModal(0)">+ New License</button>
+        </div>
+      </div>
+      <div id="lic-list"><div class="hint" style="text-align:center; padding:24px;">Loading via MLV2 encrypted channel...</div></div>
+    </div>
+  </section>
+
+  <!-- TAB 2: FREE POLICY & GLOBAL BROADCAST -->
+  <section id="tab-free" class="hidden">
+    <div class="card">
+      <div class="toolbar">
+        <div>
+          <h3 style="margin:0; color:var(--accent);">🌐 Global Free-Tier Policy &amp; Initial Trial</h3>
+          <div class="hint">Control all unlicensed GitHub MControl installations globally. With <b>Trial Hours</b> set (e.g. 12h), new installs start with full Pro features and automatically downgrade to Free limits once the timer expires.</div>
+        </div>
+        <button type="button" class="btn btn-sky" onclick="saveFreePolicy()">💾 Save Free Policy</button>
+      </div>
+
+      <label class="chk-pill" style="border-color:color-mix(in srgb, var(--yellow) 55%, var(--border)); background:color-mix(in srgb, var(--yellow) 9%, var(--row)); margin-bottom:14px;">
+        <input type="checkbox" id="fp-enforced">
+        <span>⚡ Enforce Free-Tier Restrictions (when OFF, GitHub installs remain unrestricted)</span>
+      </label>
+
+      <div class="row2">
+        <div class="field">
+          <label>✨ Initial Full-Feature Trial Duration (hours — 0 = disabled, default 12)</label>
+          <input id="fp-trial" type="number" min="0" max="720" value="12" class="mono">
+        </div>
+        <div class="field">
+          <label>Offline Grace Period (hours)</label>
+          <input id="fp-grace" type="number" min="1" max="720" value="24" class="mono">
+        </div>
+      </div>
+
+      <div class="row3">
+        <div class="field"><label>Max Servers after Trial (0 = unlimited)</label><input id="fp-srv" type="number" min="0" value="0" class="mono"></div>
+        <div class="field"><label>Max Tunnels after Trial (0 = unlimited)</label><input id="fp-tun" type="number" min="0" value="0" class="mono"></div>
+        <div class="field"><label>Max Monitors after Trial (0 = unlimited)</label><input id="fp-mon" type="number" min="0" value="0" class="mono"></div>
+      </div>
+
+      <div class="field">
+        <label>Allowed Features after Trial (when Enforced)</label>
+        <div class="chk-grid">
+          <label class="chk-pill"><input type="checkbox" id="fp-f-msmart" checked><span>MSmart v2</span></label>
+          <label class="chk-pill"><input type="checkbox" id="fp-f-bhpro" checked><span>Backhaul Pro (REALITY/QUIC)</span></label>
+          <label class="chk-pill"><input type="checkbox" id="fp-f-mh" checked><span>Multi-Hop</span></label>
+          <label class="chk-pill"><input type="checkbox" id="fp-f-dom" checked><span>Domains (CF/Arvan)</span></label>
+          <label class="chk-pill"><input type="checkbox" id="fp-f-mon" checked><span>Uptime Monitor</span></label>
+          <label class="chk-pill"><input type="checkbox" id="fp-f-peer" checked><span>Peer Agent</span></label>
+          <label class="chk-pill"><input type="checkbox" id="fp-f-fleet" checked><span>Fleet Ops</span></label>
+        </div>
+      </div>
+
+      <div class="field">
+        <label>Free-Tier Notice inside License Modal (optional)</label>
+        <input id="fp-banner" type="text" placeholder="e.g. 12-hour trial ended — enter a Pro token to unlock all features.">
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="toolbar">
+        <div>
+          <h3 style="margin:0; color:var(--accent);">📢 Global Broadcast Banner</h3>
+          <div class="hint">Displays an Ed25519-signed announcement banner at the top of targeted MControl dashboards. Leave message empty and save to clear.</div>
+        </div>
+        <div class="flexw">
+          <button type="button" class="btn btn-danger btn-sm" onclick="clearBroadcast()">🗑️ Clear</button>
+          <button type="button" class="btn btn-sky" onclick="saveBroadcast()">📢 Publish Broadcast</button>
+        </div>
+      </div>
+      <div class="field">
+        <label>Broadcast Message</label>
+        <textarea id="bc-msg" rows="2" placeholder="e.g. MControl v1.0.0 is live! Contact support for Pro upgrades."></textarea>
+      </div>
+      <div class="row2">
+        <div class="field"><label>Target Audience</label>
+          <select id="bc-aud">
+            <option value="all">🌍 All Users (Free + Trial + Pro + Admin + Owner)</option>
+            <option value="free">👤 Free &amp; Trial Only</option>
+            <option value="pro">⚡ Pro / Admin / Owner Only</option>
+          </select>
+        </div>
+        <div class="field"><label>Banner Level / Color</label>
+          <select id="bc-lvl">
+            <option value="info">🔵 Info (Blue)</option>
+            <option value="warn">🟡 Warning (Yellow)</option>
+            <option value="danger">🔴 Critical (Red)</option>
+          </select>
+        </div>
+      </div>
+      <div class="row2">
+        <div class="field"><label>Action Button Label (optional)</label><input id="bc-ltxt" type="text" placeholder="e.g. Telegram Support"></div>
+        <div class="field"><label>Action Button URL (optional)</label><input id="bc-lurl" type="text" class="mono" placeholder="https://t.me/your_support"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- TAB 3: CONNECTED PANELS & AUDIT -->
+  <section id="tab-panels" class="hidden">
+    <div class="card">
+      <div class="toolbar">
+        <h3 style="margin:0; color:var(--accent);">🖥️ Connected MControl Panels (Pro / Trial / Free)</h3>
+        <button type="button" class="btn btn-sm" onclick="refreshAll()">↻ Refresh</button>
+      </div>
+      <div id="inst-list"></div>
+    </div>
+    <div class="card">
+      <h3 style="margin:0 0 10px; color:var(--accent);">📜 Recent Audit Log</h3>
+      <div id="audit-list"></div>
+    </div>
+  </section>
+</div>
+
+<!-- CREATE / EDIT LICENSE MODAL (Identical to MLicense) -->
+<div class="modal-bg" id="lic-modal">
+  <div class="card modal-box">
+    <div class="toolbar">
+      <h3 style="margin:0; color:var(--accent);" id="lm-title">+ New License</h3>
+      <button type="button" class="btn btn-danger btn-sm" onclick="closeLicModal()">Close</button>
+    </div>
+    <input type="hidden" id="lm-id" value="0">
+    <input type="hidden" id="lm-hwid" value="">
+    <div class="row3">
+      <div class="field"><label>Customer / Panel Name</label><input id="lm-name" type="text" placeholder="e.g. Ali-VPN"></div>
+      <div class="field"><label>User Tier (Role)</label>
+        <select id="lm-role" onchange="onLmRoleChange()">
+          <option value="pro">⚡ Pro (Timed)</option>
+          <option value="admin">🛡️ Admin</option>
+          <option value="free">👤 Free</option>
+        </select>
+      </div>
+      <div class="field"><label>Plan Display Label</label><input id="lm-plan" type="text" value="PRO" placeholder="PRO / Admin / Free"></div>
+    </div>
+    <div class="row2">
+      <div class="field"><label>Contact / Sales Note</label><input id="lm-contact" type="text" placeholder="@telegram / note"></div>
+      <div class="field"><label>Short Token (empty = auto-generate)</label><input id="lm-token" type="text" class="mono" placeholder="MCL-XXXXXX-..."></div>
+    </div>
+    <div class="row3">
+      <div class="field"><label>Max Servers (0 = unlimited)</label><input id="lm-srv" type="number" min="0" value="0" class="mono"></div>
+      <div class="field"><label>Max Tunnels (0 = unlimited)</label><input id="lm-tun" type="number" min="0" value="0" class="mono"></div>
+      <div class="field"><label>Max Monitors (0 = unlimited)</label><input id="lm-mon" type="number" min="0" value="0" class="mono"></div>
+    </div>
+
+    <div class="row2">
+      <div class="field">
+        <label>Exact Expiration Date &amp; Time (empty = never)</label>
+        <input id="lm-exp" type="datetime-local" class="mono">
+        <div class="flexw" style="margin-top:6px;">
+          <button type="button" class="btn btn-sm" onclick="setExpPreset(7)">+7d</button>
+          <button type="button" class="btn btn-sm" onclick="setExpPreset(30)">+30d</button>
+          <button type="button" class="btn btn-sm" onclick="setExpPreset(90)">+90d</button>
+          <button type="button" class="btn btn-sm" onclick="setExpPreset(365)">+1y</button>
+          <button type="button" class="btn btn-sm" onclick="setExpPreset(0)">Unlimited</button>
+        </div>
+      </div>
+      <div class="field">
+        <label>Offline Lease Duration (hours)</label>
+        <input id="lm-lease" type="number" min="1" max="720" value="12" class="mono">
+        <label class="chk-pill" style="margin-top:8px;">
+          <input type="checkbox" id="lm-bind" checked>
+          <span>🔒 Bind to First Device (HWID)</span>
+        </label>
+        <label class="chk-pill" style="margin-top:6px;">
+          <input type="checkbox" id="lm-strict">
+          <span>⏱️ Strict Lease (OFF = preserve state offline)</span>
+        </label>
+      </div>
+    </div>
+
+    <div class="field">
+      <label>Feature Permissions</label>
+      <div class="chk-grid">
+        <label class="chk-pill"><input type="checkbox" id="lm-f-msmart" checked><span>MSmart v2</span></label>
+        <label class="chk-pill"><input type="checkbox" id="lm-f-bhpro" checked><span>Backhaul Pro</span></label>
+        <label class="chk-pill"><input type="checkbox" id="lm-f-mh" checked><span>Multi-Hop</span></label>
+        <label class="chk-pill"><input type="checkbox" id="lm-f-dom" checked><span>Domains</span></label>
+        <label class="chk-pill"><input type="checkbox" id="lm-f-mon" checked><span>Monitor</span></label>
+        <label class="chk-pill"><input type="checkbox" id="lm-f-peer" checked><span>Peer Agent</span></label>
+        <label class="chk-pill"><input type="checkbox" id="lm-f-fleet" checked><span>Fleet Ops</span></label>
+      </div>
+    </div>
+
+    <div class="flexw" style="justify-content:flex-end; margin-top:10px;">
+      <button type="button" class="btn" onclick="closeLicModal()">Cancel</button>
+      <button type="button" class="btn btn-sky" onclick="saveLicense()">💾 Save License</button>
+    </div>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<script>
+const $ = id => document.getElementById(id);
+let LICENSES = [];
+let INSTANCES = [];
+let OWNER_ID = 0;
+let OWNER_HWID = '';
+
+function esc(s) {
+  return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
+}
+let _tTimer = null;
+function toast(msg, err) {
+  const el = $('toast');
+  el.textContent = msg;
+  el.className = err ? 'show err' : 'show';
+  clearTimeout(_tTimer);
+  _tTimer = setTimeout(() => { el.className = ''; }, 3200);
+}
+function copyVal(text, label) {
+  const val = String(text || '').trim();
+  if (!val) { toast('Nothing to copy', true); return; }
+  const ok = () => toast('✔ Copied ' + (label || 'text'));
+  if (navigator.clipboard && window.isSecureContext) {
+    navigator.clipboard.writeText(val).then(ok).catch(() => fallbackCopy(val, label));
+    return;
+  }
+  fallbackCopy(val, label);
+}
+function fallbackCopy(val, label) {
+  try {
+    const ta = document.createElement('textarea');
+    ta.value = val; ta.setAttribute('readonly', '');
+    ta.style.position = 'fixed'; ta.style.top = '-9999px'; ta.style.left = '-9999px';
+    document.body.appendChild(ta); ta.focus(); ta.select(); ta.setSelectionRange(0, val.length);
+    const copied = document.execCommand('copy');
+    document.body.removeChild(ta);
+    if (copied) { toast('✔ Copied ' + (label || 'text')); return; }
+  } catch (e) {}
+  window.prompt('Copy ' + (label || 'value') + ' (Ctrl+C):', val);
+}
+function toggleTheme() {
+  const cur = document.documentElement.getAttribute('data-theme') || 'dark';
+  const next = cur === 'dark' ? 'light' : 'dark';
+  document.documentElement.setAttribute('data-theme', next);
+  localStorage.setItem('ml_hub_theme', next);
+}
+if (localStorage.getItem('ml_hub_theme')) document.documentElement.setAttribute('data-theme', localStorage.getItem('ml_hub_theme'));
+
+function closeHub() {
+  if (window.parent && window.parent !== window) {
+    window.parent.postMessage({ type: 'mc-close-owner-hub' }, '*');
+  } else {
+    window.close();
+  }
+}
+
+function getMCToken() {
+  try {
+    const t = localStorage.getItem('mc_token');
+    if (t) return t;
+    if (window.parent && window.parent !== window && window.parent.localStorage) {
+      return window.parent.localStorage.getItem('mc_token') || '';
+    }
+  } catch (e) {}
+  return '';
+}
+
+async function rpc(action, data) {
+  const tok = getMCToken();
+  const r = await fetch('api/license/owner/rpc', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      ...(tok ? { 'Authorization': 'Bearer ' + tok } : {})
+    },
+    body: JSON.stringify({ action, data: data || {} })
+  });
+  return r.json().catch(() => ({ ok: false, error: 'Invalid response' }));
+}
+
+function switchTab(name) {
+  ['users','free','panels'].forEach(t => {
+    $('tab-' + t).classList.toggle('hidden', t !== name);
+    $('nt-' + t).classList.toggle('active', t === name);
+  });
+}
+
+function fmtDate(ts) {
+  if (!ts || ts <= 0) return 'Unlimited';
+  return new Date(ts * 1000).toLocaleString('en-US', { year:'numeric', month:'short', day:'2-digit', hour:'2-digit', minute:'2-digit' });
+}
+function fmtRemain(ts) {
+  if (!ts || ts <= 0) return '∞ Unlimited';
+  const diff = ts - Math.floor(Date.now() / 1000);
+  if (diff <= 0) return 'Expired';
+  const d = Math.floor(diff / 86400), h = Math.floor((diff % 86400) / 3600);
+  return d > 0 ? `${d}d ${h}h` : `${h}h`;
+}
+function toInputDT(ts) {
+  if (!ts || ts <= 0) return '';
+  const d = new Date(ts * 1000), pad = n => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
+async function refreshAll() {
+  const r = await rpc('overview', {});
+  if (!r || !r.ok) {
+    toast((r && r.error) || 'Owner Hub unreachable', true);
+    $('lic-list').innerHTML = `<div class="hint" style="text-align:center; padding:24px; color:var(--red);">✖ ${esc((r && r.error) || 'Failed to reach MLicense via MLV2')}</div>`;
+    return;
+  }
+  OWNER_ID = +(r.owner_id || 0);
+  OWNER_HWID = r.owner_hwid || '';
+  LICENSES = r.licenses || [];
+  INSTANCES = r.instances || [];
+
+  const totPanels = r.total_panels != null ? r.total_panels : INSTANCES.length;
+  const totSrv = r.total_servers != null ? r.total_servers : INSTANCES.reduce((a, b) => a + (+b.servers_count || 0), 0);
+  const totTun = r.total_tunnels != null ? r.total_tunnels : INSTANCES.reduce((a, b) => a + (+b.tunnels_count || 0), 0);
+  const fp = r.free_policy || {};
+  const trH = r.trial_hours != null ? r.trial_hours : (fp.trial_hours || 0);
+  const fpEnf = r.free_enforced != null ? r.free_enforced : !!fp.enforced;
+
+  $('st-total').textContent = r.total || LICENSES.length;
+  $('st-active').textContent = r.active || 0;
+  $('st-locked').textContent = (r.locked || 0) + ' / ' + (r.expired || 0);
+  $('st-online').textContent = `${r.online_panels || 0} / ${totPanels}`;
+  $('st-res').textContent = `${totSrv} / ${totTun}`;
+  $('st-free-mode').textContent = fpEnf ? ('🔒 Enforced' + (trH > 0 ? ` (${trH}h Trial)` : '')) : '🔓 Open (OFF)';
+  $('st-free-mode').style.color = fpEnf ? 'var(--yellow)' : 'var(--green)';
+
+  renderLicenses();
+  renderInstances();
+  renderAudit(r.audit_logs || []);
+  fillFreePolicy(fp);
+  fillBroadcast(r.broadcast || {});
+}
+
+function renderLicenses() {
+  const box = $('lic-list');
+  const q = ($('lic-search') ? $('lic-search').value.trim().toLowerCase() : '');
+  const now = Math.floor(Date.now() / 1000);
+  const items = LICENSES.filter(l => !q ||
+    (l.customer_name || '').toLowerCase().includes(q) ||
+    (l.token || '').toLowerCase().includes(q) ||
+    (l.last_ip || '').toLowerCase().includes(q) ||
+    (l.plan_name || '').toLowerCase().includes(q)
+  );
+  if (!items.length) {
+    box.innerHTML = '<div class="hint" style="text-align:center; padding:24px;">No licenses yet. Click <b>+ New License</b> to create one.</div>';
+    return;
+  }
+  box.innerHTML = items.map(l => {
+    const expired = l.expires_at > 0 && l.expires_at <= now;
+    const online = l.last_seen_at > 0 && (now - l.last_seen_at) <= 600;
+    const stCls = (l.locked || !l.active || expired) ? 'b-err' : 'b-ok';
+    const stTxt = l.locked ? '🔒 Locked' : (!l.active ? '⛔ Disabled' : (expired ? '⌛ Expired' : '✔ Active'));
+    const srvLim = l.max_servers > 0 ? `${l.last_servers}/${l.max_servers}` : `${l.last_servers}/∞`;
+    const tunLim = l.max_tunnels > 0 ? `${l.last_tunnels}/${l.max_tunnels}` : `${l.last_tunnels}/∞`;
+    const roleCls = l.role === 'owner' ? 'b-warn' : (l.role === 'admin' ? 'b-purp' : (l.role === 'free' ? '' : 'b-sky'));
+    const roleIco = l.role === 'owner' ? '👑 ' : (l.role === 'admin' ? '🛡️ ' : (l.role === 'free' ? '👤 ' : '⚡ '));
+    const isOwner = (+l.id === OWNER_ID || l.role === 'owner');
+    return `<div class="lic-row ${l.locked ? 'is-locked' : ''} ${l.tunnels_cut ? 'is-cut' : ''}">
+      <div class="toolbar" style="margin:0;">
+        <div class="flexw">
+          <span class="dot ${online ? 'on' : ''}" title="${online ? 'Online' : 'Offline'}"></span>
+          <strong style="font-size:.94rem;">${esc(l.customer_name)}</strong>
+          <span class="badge ${roleCls}">${roleIco}${esc(l.plan_name || (l.role || 'PRO').toUpperCase())}</span>
+          <span class="badge ${stCls}">${stTxt}</span>
+          ${l.tunnels_cut ? '<span class="badge b-warn">⛔ Tunnels Cut</span>' : ''}
+          ${l.allow_owner_panel ? '<span class="badge b-warn">Hub ON</span>' : ''}
+          ${l.strict_lease ? '<span class="badge b-purp">⏱️ Strict</span>' : ''}
+          ${l.contact ? `<span class="hint">${esc(l.contact)}</span>` : ''}
+        </div>
+        <div class="flexw mono" style="font-size:.73rem; color:var(--muted);">
+          <span>Servers: <b style="color:var(--text);">${srvLim}</b></span>
+          <span>• Tunnels: <b style="color:var(--text);">${tunLim}</b></span>
+          <span>• Expires: <b style="color:${expired ? 'var(--red)' : 'var(--accent)'};">${fmtRemain(l.expires_at)}</b></span>
+        </div>
+      </div>
+
+      <div class="flexw" style="justify-content:space-between; font-size:.74rem;">
+        <div class="flexw">
+          <span class="badge mono" style="cursor:pointer;" onclick="copyVal('${esc(l.token)}','Short Token')" title="Click to copy">🔑 ${esc(l.token)}</span>
+          ${l.last_ip ? `<span class="badge mono">IP: ${esc(l.last_ip)}</span>` : ''}
+          ${l.last_version ? `<span class="badge mono">v${esc(l.last_version)}</span>` : ''}
+          ${l.hwid ? `<span class="badge mono" title="${esc(l.hwid)}">HWID: ${esc(l.hwid.slice(0,10))}…</span>` : '<span class="badge">HWID: Unbound</span>'}
+        </div>
+        <span class="hint mono">${l.expires_at > 0 ? fmtDate(l.expires_at) : 'Expires: Never'}</span>
+      </div>
+
+      <div class="flexw">
+        <button type="button" class="btn btn-sm btn-sky" onclick="copySealedToken(${l.id})">🫥 Copy Sealed (MCL2)</button>
+        ${!isOwner ? `
+          <button type="button" class="btn btn-sm ${l.locked ? 'btn-ok' : 'btn-danger'}" onclick="toggleLock(${l.id}, ${!l.locked})">${l.locked ? '🔓 Unlock Panel' : '🔒 Lock Panel'}</button>
+          <button type="button" class="btn btn-sm ${l.tunnels_cut ? 'btn-ok' : 'btn-warn'}" onclick="toggleCut(${l.id}, ${!l.tunnels_cut})">${l.tunnels_cut ? '▶ Restore Tunnels' : '⛔ Cut Tunnels'}</button>
+          <button type="button" class="btn btn-sm" onclick="extendLic(${l.id}, 30)">+30d</button>
+          <button type="button" class="btn btn-sm" onclick="resetHwid(${l.id})">🔄 Reset HWID</button>
+          <button type="button" class="btn btn-sm" onclick="rotateLicToken(${l.id})">🔑 Rotate Token</button>
+          <button type="button" class="btn btn-sm" onclick="openLicModal(${l.id})">✏️ Edit</button>
+          <button type="button" class="btn btn-sm btn-danger" onclick="deleteLic(${l.id})">🗑️</button>
+        ` : '<span class="hint">Owner account controls are managed exclusively from the primary MLicense server.</span>'}
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function renderInstances() {
+  const box = $('inst-list');
+  if (!INSTANCES.length) {
+    box.innerHTML = '<div class="hint" style="text-align:center; padding:18px;">No MControl panels connected yet.</div>';
+    return;
+  }
+  const now = Math.floor(Date.now() / 1000);
+  box.innerHTML = INSTANCES.map((it, idx) => {
+    const on = (now - it.last_seen_at) <= 600;
+    const tCls = it.tier === 'pro' ? 'b-sky' : (it.tier === 'trial' ? 'b-purp' : (it.tier === 'owner' ? 'b-warn' : ''));
+    const tLbl = it.license_label || (it.tier === 'trial' ? '✨ Trial' : 'Free Edition');
+    const isMe = OWNER_HWID && it.hwid === OWNER_HWID;
+    return `<div class="lic-row ${it.locked ? 'is-locked' : ''} ${it.tunnels_cut ? 'is-cut' : ''}">
+      <div class="toolbar" style="margin:0;">
+        <div class="flexw">
+          <span class="dot ${on ? 'on' : ''}"></span>
+          <strong>${esc(it.panel_name || it.hostname || 'MControl Node')}</strong>
+          <span class="badge ${tCls}">${esc(tLbl)}</span>
+          ${it.locked ? '<span class="badge b-err">🔒 Locked (HWID)</span>' : ''}
+          ${it.tunnels_cut ? '<span class="badge b-warn">⛔ Tunnels Cut</span>' : ''}
+          <span class="badge mono">${esc(it.last_ip)}</span>
+          <span class="badge mono">v${esc(it.version || '—')}</span>
+        </div>
+        <div class="hint mono">HWID: ${esc(it.hwid.slice(0,10))}… • First seen: ${fmtDate(it.first_seen_at)} • Srv: ${it.servers_count} • Tun: ${it.tunnels_count}</div>
+      </div>
+      ${!isMe ? `<div class="flexw">
+        <button type="button" class="btn btn-sm ${it.locked ? 'btn-ok' : 'btn-danger'}" onclick="toggleInstLock('${esc(it.hwid)}', ${!it.locked})">${it.locked ? '🔓 Unlock Panel' : '🔒 Lock Panel'}</button>
+        <button type="button" class="btn btn-sm ${it.tunnels_cut ? 'btn-ok' : 'btn-warn'}" onclick="toggleInstCut('${esc(it.hwid)}', ${!it.tunnels_cut})">${it.tunnels_cut ? '▶ Restore Tunnels' : '⛔ Cut Tunnels'}</button>
+        ${!it.license_id ? `<button type="button" class="btn btn-sm btn-sky" onclick="promoteInstByIdx(${idx})">👑 Issue License</button>` : ''}
+        <button type="button" class="btn btn-sm btn-danger" onclick="deleteInst('${esc(it.hwid)}')">🗑️</button>
+      </div>` : '<div class="hint">Current Owner Node</div>'}
+    </div>`;
+  }).join('');
+}
+
+function renderAudit(logs) {
+  const box = $('audit-list');
+  if (!logs || !logs.length) {
+    box.innerHTML = '<div class="hint">No audit entries yet (update MLicense to v2.4.1 to stream audit logs here).</div>';
+    return;
+  }
+  box.innerHTML = logs.slice(0, 40).map(a =>
+    `<div style="display:flex; justify-content:space-between; gap:10px; padding:6px 0; border-bottom:1px solid var(--border); font-size:.75rem;">
+      <span><b>${esc(a.action)}</b> — ${esc(a.target)} <span class="hint">${esc(a.detail)}</span></span>
+      <span class="hint mono">${fmtDate(a.created_at)}</span>
+    </div>`
+  ).join('');
+}
+
+function fillFreePolicy(p) {
+  $('fp-enforced').checked = !!p.enforced;
+  $('fp-trial').value = p.trial_hours || 0;
+  $('fp-srv').value = p.max_servers || 0;
+  $('fp-tun').value = p.max_tunnels || 0;
+  $('fp-mon').value = p.max_monitors || 0;
+  $('fp-banner').value = p.notice_banner || '';
+  $('fp-grace').value = p.grace_hours || 24;
+  const f = p.features || {};
+  $('fp-f-msmart').checked = f.msmart !== false;
+  $('fp-f-bhpro').checked = f.backhaul_pro !== false;
+  $('fp-f-mh').checked = f.multihop !== false;
+  $('fp-f-dom').checked = f.domains !== false;
+  $('fp-f-mon').checked = f.monitor !== false;
+  $('fp-f-peer').checked = f.peer_agent !== false;
+  $('fp-f-fleet').checked = f.fleet_ops !== false;
+}
+
+function fillBroadcast(b) {
+  $('bc-msg').value = b.message || '';
+  $('bc-aud').value = b.audience || 'all';
+  $('bc-lvl').value = b.level || 'info';
+  $('bc-ltxt').value = b.link_text || '';
+  $('bc-lurl').value = b.link_url || '';
+}
+
+function setExpPreset(days) {
+  if (days <= 0) { $('lm-exp').value = ''; return; }
+  $('lm-exp').value = toInputDT(Math.floor(Date.now() / 1000) + days * 86400);
+}
+function onLmRoleChange() {
+  const r = $('lm-role').value || 'pro';
+  const map = { pro: 'PRO', admin: 'Admin', free: 'Free' };
+  $('lm-plan').value = map[r] || 'PRO';
+}
+function openLicModal(id) {
+  const l = id ? LICENSES.find(x => +x.id === +id) : null;
+  $('lm-id').value = l ? l.id : 0;
+  $('lm-hwid').value = l ? (l.hwid || '') : '';
+  $('lm-title').textContent = l ? ('✏️ Edit License — ' + l.customer_name) : '+ New License';
+  $('lm-name').value = l ? l.customer_name : '';
+  $('lm-role').value = l ? (l.role || 'pro') : 'pro';
+  $('lm-plan').value = l ? l.plan_name : 'PRO';
+  $('lm-contact').value = l ? (l.contact || '') : '';
+  $('lm-token').value = l ? l.token : '';
+  $('lm-token').disabled = !!l;
+  $('lm-srv').value = l ? l.max_servers : 0;
+  $('lm-tun').value = l ? l.max_tunnels : 0;
+  $('lm-mon').value = l ? l.max_monitors : 0;
+  $('lm-exp').value = l ? toInputDT(l.expires_at) : '';
+  $('lm-lease').value = l ? (l.lease_hours || 12) : 12;
+  $('lm-bind').checked = l ? !!l.bind_hwid : true;
+  $('lm-strict').checked = l ? !!l.strict_lease : false;
+  const f = (l && l.features) || { msmart:true, backhaul_pro:true, multihop:true, domains:true, monitor:true, peer_agent:true, fleet_ops:true };
+  $('lm-f-msmart').checked = !!f.msmart;
+  $('lm-f-bhpro').checked = !!f.backhaul_pro;
+  $('lm-f-mh').checked = !!f.multihop;
+  $('lm-f-dom').checked = !!f.domains;
+  $('lm-f-mon').checked = !!f.monitor;
+  $('lm-f-peer').checked = !!f.peer_agent;
+  $('lm-f-fleet').checked = !!f.fleet_ops;
+  $('lic-modal').classList.add('active');
+}
+function closeLicModal() { $('lic-modal').classList.remove('active'); }
+
+async function saveLicense() {
+  const id = parseInt($('lm-id').value || '0', 10);
+  const expStr = $('lm-exp').value;
+  const expTs = expStr ? Math.floor(new Date(expStr).getTime() / 1000) : 0;
+  const payload = {
+    id,
+    customer_name: $('lm-name').value.trim(),
+    role: $('lm-role').value || 'pro',
+    plan_name: $('lm-plan').value.trim() || ($('lm-role').value || 'pro').toUpperCase(),
+    contact: $('lm-contact').value.trim(),
+    token: $('lm-token').value.trim(),
+    max_servers: parseInt($('lm-srv').value || '0', 10) || 0,
+    max_tunnels: parseInt($('lm-tun').value || '0', 10) || 0,
+    max_monitors: parseInt($('lm-mon').value || '0', 10) || 0,
+    expires_at: expTs,
+    lease_hours: parseInt($('lm-lease').value || '12', 10) || 12,
+    hwid: $('lm-hwid').value.trim(),
+    bind_hwid: $('lm-bind').checked,
+    strict_lease: $('lm-strict').checked,
+    features: {
+      msmart: $('lm-f-msmart').checked,
+      backhaul_pro: $('lm-f-bhpro').checked,
+      multihop: $('lm-f-mh').checked,
+      domains: $('lm-f-dom').checked,
+      monitor: $('lm-f-mon').checked,
+      peer_agent: $('lm-f-peer').checked,
+      fleet_ops: $('lm-f-fleet').checked
+    }
+  };
+  const r = await rpc(id ? 'update_license' : 'create_license', payload);
+  if (r && r.ok) { toast(id ? '✔ License updated' : '✔ License created!'); closeLicModal(); refreshAll(); }
+  else toast((r && r.error) || 'Save failed', true);
+}
+
+async function copySealedToken(id) {
+  const r = await rpc('sealed_token', { id });
+  if (r && r.ok && r.sealed_token) copyVal(r.sealed_token, 'Sealed Code (MCL2)');
+  else toast((r && r.error) || 'Failed', true);
+}
+async function toggleLock(id, locked) {
+  let msg = '';
+  if (locked) { msg = prompt('Lock message (optional):', 'Your panel has been locked by the administrator.'); if (msg === null) return; }
+  const r = await rpc('lock_license', { id, locked, lock_message: msg });
+  if (r && r.ok) { toast(locked ? '🔒 Panel locked' : '🔓 Panel unlocked'); refreshAll(); }
+  else toast((r && r.error) || 'Failed', true);
+}
+async function toggleCut(id, cut) {
+  if (!confirm(cut ? 'Cut all active tunnels for this license?' : 'Restore previously active tunnels?')) return;
+  const r = await rpc('cut_tunnels', { id, cut });
+  if (r && r.ok) { toast(cut ? '⛔ Cut Tunnels queued' : '▶ Restore Tunnels queued'); refreshAll(); }
+  else toast((r && r.error) || 'Failed', true);
+}
+async function extendLic(id, days) {
+  const r = await rpc('extend_license', { id, days });
+  if (r && r.ok) { toast(`✔ Extended +${days} days`); refreshAll(); }
+  else toast((r && r.error) || 'Failed', true);
+}
+async function resetHwid(id) {
+  if (!confirm('Reset bound HWID for this license?')) return;
+  const r = await rpc('reset_hwid', { id });
+  if (r && r.ok) { toast('✔ HWID reset'); refreshAll(); }
+  else toast((r && r.error) || 'Failed', true);
+}
+async function rotateLicToken(id) {
+  if (!confirm('Revoke old token and generate a new one?')) return;
+  const r = await rpc('rotate_token', { id });
+  if (r && r.ok) { toast('✔ New token generated'); refreshAll(); }
+  else toast((r && r.error) || 'Failed', true);
+}
+async function deleteLic(id) {
+  const l = LICENSES.find(x => +x.id === +id);
+  if (!confirm(`Permanently delete license "${l ? l.customer_name : ('#' + id)}"?`)) return;
+  const r = await rpc('delete_license', { id });
+  if (r && r.ok) { toast('🗑️ License deleted'); refreshAll(); }
+  else toast((r && r.error) || 'Failed', true);
+}
+
+async function saveFreePolicy() {
+  const r = await rpc('save_free_policy', {
+    enforced: $('fp-enforced').checked,
+    trial_hours: parseInt($('fp-trial').value || '0', 10) || 0,
+    max_servers: parseInt($('fp-srv').value || '0', 10) || 0,
+    max_tunnels: parseInt($('fp-tun').value || '0', 10) || 0,
+    max_monitors: parseInt($('fp-mon').value || '0', 10) || 0,
+    notice_banner: $('fp-banner').value.trim(),
+    grace_hours: parseInt($('fp-grace').value || '24', 10) || 24,
+    features: {
+      msmart: $('fp-f-msmart').checked,
+      backhaul_pro: $('fp-f-bhpro').checked,
+      multihop: $('fp-f-mh').checked,
+      domains: $('fp-f-dom').checked,
+      monitor: $('fp-f-mon').checked,
+      peer_agent: $('fp-f-peer').checked,
+      fleet_ops: $('fp-f-fleet').checked
+    }
+  });
+  if (r && r.ok) { toast('✔ Free policy saved!'); refreshAll(); }
+  else toast((r && r.error) || 'Failed', true);
+}
+
+async function saveBroadcast() {
+  const payload = {
+    message: $('bc-msg').value.trim(),
+    audience: $('bc-aud').value || 'all',
+    level: $('bc-lvl').value || 'info',
+    link_text: $('bc-ltxt').value.trim(),
+    link_url: $('bc-lurl').value.trim()
+  };
+  const r = await rpc('save_broadcast', payload);
+  if (r && r.ok) {
+    toast(payload.message ? '📢 Broadcast published!' : '🗑️ Broadcast cleared');
+    if (window.parent && window.parent !== window) window.parent.postMessage({ type: 'mc-sync-license' }, '*');
+  } else toast((r && r.error) || 'Failed', true);
+}
+async function clearBroadcast() {
+  $('bc-msg').value = ''; $('bc-ltxt').value = ''; $('bc-lurl').value = '';
+  await saveBroadcast();
+}
+
+async function toggleInstLock(hwid, locked) {
+  let msg = '';
+  if (locked) { msg = prompt('Lock message (optional):', 'This panel has been locked by the administrator.'); if (msg === null) return; }
+  const r = await rpc('lock_instance', { hwid, locked, lock_message: msg });
+  if (r && r.ok) { toast(locked ? '🔒 Panel locked' : '🔓 Panel unlocked'); refreshAll(); }
+  else toast((r && r.error) || 'Failed', true);
+}
+async function toggleInstCut(hwid, cut) {
+  if (!confirm(cut ? 'Cut all active tunnels on this panel?' : 'Restore tunnels on this panel?')) return;
+  const r = await rpc('cut_instance', { hwid, cut });
+  if (r && r.ok) { toast(cut ? '⛔ Cut Tunnels queued' : '▶ Restore Tunnels queued'); refreshAll(); }
+  else toast((r && r.error) || 'Failed', true);
+}
+function promoteInstByIdx(idx) {
+  const it = INSTANCES[idx];
+  if (!it) return;
+  openLicModal(0);
+  $('lm-name').value = it.panel_name || it.hostname || it.last_ip || ('Panel-' + it.hwid.slice(0, 6));
+  $('lm-hwid').value = it.hwid;
+  $('lm-bind').checked = true;
+}
+async function deleteInst(hwid) {
+  if (!confirm('Remove this panel record?')) return;
+  const r = await rpc('delete_instance', { hwid });
+  if (r && r.ok) { toast('🗑️ Record removed'); refreshAll(); }
+  else toast((r && r.error) || 'Failed', true);
+}
+
+refreshAll();
+</script>
+</body>
+</html>

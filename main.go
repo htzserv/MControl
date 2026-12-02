@@ -1,0 +1,241 @@
+package main
+
+import (
+	"bufio"
+	"embed"
+	"flag"
+	"fmt"
+	"io/fs"
+	"log"
+	"net/http"
+	"os"
+	"path/filepath"
+	"strings"
+	"time"
+
+	"github.com/htzserv/MControl/internal/api"
+	"github.com/htzserv/MControl/internal/db"
+	"github.com/htzserv/MControl/internal/saas"
+	"github.com/htzserv/MControl/internal/version"
+)
+
+//go:embed web/*
+var webFS embed.FS
+
+const csp = "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; " +
+	"img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' ws: wss:; manifest-src 'self'; worker-src 'self'; " +
+	"frame-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'self'"
+
+func securityHeaders(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		h := w.Header()
+		h.Set("X-Content-Type-Options", "nosniff")
+		h.Set("X-Frame-Options", "SAMEORIGIN")
+		h.Set("Referrer-Policy", "no-referrer")
+		h.Set("Content-Security-Policy", csp)
+		if strings.HasSuffix(r.URL.Path, "/sw.js") || r.URL.Path == "/sw.js" {
+			h.Set("Content-Type", "application/javascript; charset=utf-8")
+			h.Set("Service-Worker-Allowed", "/")
+			h.Set("Cache-Control", "no-cache")
+		} else if strings.HasSuffix(r.URL.Path, "/manifest.json") || r.URL.Path == "/manifest.json" {
+			h.Set("Content-Type", "application/manifest+json; charset=utf-8")
+			h.Set("Cache-Control", "no-cache")
+		} else if strings.HasSuffix(r.URL.Path, ".png") || strings.HasSuffix(r.URL.Path, ".svg") {
+			h.Set("Cache-Control", "public, max-age=86400")
+		} else if strings.HasPrefix(r.URL.Path, "/api/") || strings.Contains(r.URL.Path, "/api/") {
+			h.Set("Cache-Control", "no-store")
+		} else {
+			h.Set("Cache-Control", "no-cache")
+		}
+		h.Set("X-Robots-Tag", "noindex, nofollow")
+		defer func() {
+			if rec := recover(); rec != nil {
+				log.Printf("[http] recovered panic on %s %s: %v", r.Method, r.URL.Path, rec)
+				http.Error(w, "internal server error", http.StatusInternalServerError)
+			}
+		}()
+		next.ServeHTTP(w, r)
+	})
+}
+
+func main() {
+	defaultPort := flag.String("port", "2053", "Initial HTTP listen port (overridden by saved setup port)")
+	dataDir := flag.String("data", "/var/lib/mcontrol", "Data directory for SQLite & encryption key")
+	cliGet := flag.String("cli-get", "", "Print a setting value from SQLite and exit")
+	cliSet := flag.String("cli-set", "", "Set a key=value setting in SQLite and exit")
+	cliResetSettings := flag.Bool("cli-reset-settings", false, "Reset panel domain, web path, and 2FA in SQLite and exit")
+	cliResetCreds := flag.Bool("cli-reset-creds", false, "Reset panel credentials using built-in bcrypt (reads password from MC_NEW_PASS or stdin) and exit")
+	cliUser := flag.String("cli-user", "", "Optional new username for -cli-reset-creds")
+	flag.Parse()
+
+	store, err := db.Open(*dataDir)
+	if err != nil {
+		log.Fatalf("failed to open database: %v", err)
+	}
+	defer store.Close()
+
+	if *cliGet != "" {
+		fmt.Println(store.GetSetting(*cliGet))
+		return
+	}
+	if *cliSet != "" {
+		k, v, ok := strings.Cut(*cliSet, "=")
+		if !ok || strings.TrimSpace(k) == "" {
+			log.Fatalf("invalid -cli-set format (expected key=value)")
+		}
+		if err := store.SetSetting(strings.TrimSpace(k), v); err != nil {
+			log.Fatalf("failed to save setting: %v", err)
+		}
+		return
+	}
+	if *cliResetSettings {
+		if err := store.ResetWebSettings(); err != nil {
+			log.Fatalf("failed to reset panel settings: %v", err)
+		}
+		return
+	}
+	if *cliResetCreds {
+		pass := os.Getenv("MC_NEW_PASS")
+		if pass == "" {
+			line, _ := bufio.NewReader(os.Stdin).ReadString('\n')
+			pass = strings.TrimRight(line, "\r\n")
+		}
+		if err := store.ResetCredentials(*cliUser, pass); err != nil {
+			log.Fatalf("failed to reset credentials: %v", err)
+		}
+		return
+	}
+
+	setupDone, webPath, activePort := store.GetPanelConfig(*defaultPort)
+	listenDomain, strictDomain := store.GetDomainConfig()
+
+	innerMux := http.NewServeMux()
+	apiHandler := api.New(store, activePort)
+	apiHandler.Register(innerMux)
+	apiHandler.StartOutboundAutoRestore()
+	apiHandler.StartAutoProbe()
+	apiHandler.StartTelegramBot()
+	apiHandler.StartCloudflareAutoSync()
+	apiHandler.StartTunnelWatchdog()
+	apiHandler.StartOpsDaemon()
+	apiHandler.StartMonitorDaemon()
+	apiHandler.StartProMetricsDaemon()
+	apiHandler.StartLicenseDaemon()
+
+	subFS, err := fs.Sub(webFS, "web")
+	if err != nil {
+		log.Fatalf("failed to load embedded UI: %v", err)
+	}
+	baseScope := "/"
+	if setupDone && webPath != "" {
+		baseScope = "/" + strings.Trim(webPath, "/") + "/"
+	}
+	innerMux.HandleFunc("/manifest.json", func(w http.ResponseWriter, r *http.Request) {
+		raw, err := fs.ReadFile(subFS, "manifest.json")
+		if err != nil {
+			http.NotFound(w, r)
+			return
+		}
+		out := strings.ReplaceAll(string(raw), `"./"`, `"`+baseScope+`"`)
+		out = strings.ReplaceAll(out, `"./?`, `"`+baseScope+`?`)
+		out = strings.ReplaceAll(out, `"icon-`, `"`+baseScope+`icon-`)
+		w.Header().Set("Content-Type", "application/manifest+json; charset=utf-8")
+		w.Header().Set("Cache-Control", "public, max-age=3600")
+		_, _ = w.Write([]byte(out))
+	})
+	innerMux.Handle("/", http.FileServer(http.FS(subFS)))
+
+	saasMgr, err := saas.NewManager(*dataDir, activePort, apiHandler)
+	if err != nil {
+		log.Fatalf("failed to initialize multi-tenant SaaS engine: %v", err)
+	}
+	defer saasMgr.Close()
+
+	var rootHandler http.Handler = saasMgr.Wrap(innerMux)
+	if setupDone && webPath != "" {
+		prefix := "/" + webPath
+		rootHandler = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if r.URL.Path == prefix {
+				http.Redirect(w, r, prefix+"/", http.StatusMovedPermanently)
+				return
+			}
+			if !strings.HasPrefix(r.URL.Path, prefix+"/") {
+				http.NotFound(w, r)
+				return
+			}
+			http.StripPrefix(prefix, innerMux).ServeHTTP(w, r)
+		})
+	}
+
+	// Optional HTTPS: drop tls.crt + tls.key into the data directory and restart.
+	certPath := filepath.Join(*dataDir, "tls.crt")
+	keyPath := filepath.Join(*dataDir, "tls.key")
+	useTLS := false
+	if _, err1 := os.Stat(certPath); err1 == nil {
+		if _, err2 := os.Stat(keyPath); err2 == nil {
+			useTLS = true
+		}
+	}
+	scheme := "http"
+	if useTLS {
+		scheme = "https"
+	}
+
+	if setupDone && listenDomain != "" && strictDomain {
+		prev := rootHandler
+		rootHandler = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			host := strings.ToLower(r.Host)
+			if i := strings.LastIndex(host, ":"); i > 0 && !strings.HasSuffix(host, "]") {
+				host = host[:i]
+			}
+			if host != listenDomain {
+				http.NotFound(w, r)
+				return
+			}
+			prev.ServeHTTP(w, r)
+		})
+	}
+
+	finalHandler := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if strings.HasPrefix(r.URL.Path, "/_mc_dist/") {
+			saasMgr.ServeDist(w, r)
+			return
+		}
+		if r.URL.Path == "/_mc_agent/heartbeat" {
+			apiHandler.ServeAgentHeartbeat(w, r)
+			return
+		}
+		if r.URL.Path == "/status" || strings.HasPrefix(r.URL.Path, "/status/") || r.URL.Path == "/api/public/status" || strings.HasPrefix(r.URL.Path, "/api/public/status/") {
+			saasMgr.ServePublicStatus(w, r)
+			return
+		}
+		rootHandler.ServeHTTP(w, r)
+	})
+
+	addr := ":" + activePort
+	if setupDone && webPath != "" {
+		log.Printf("MControl v%s listening on %s://0.0.0.0%s/%s/", version.Current, scheme, addr, webPath)
+	} else {
+		log.Printf("MControl v%s (First-Time Setup) listening on %s://0.0.0.0%s/", version.Current, scheme, addr)
+	}
+
+	// Confirm healthy startup after 5s and clear pending auto-rollback marker
+	time.AfterFunc(5*time.Second, func() {
+		_ = os.Remove(filepath.Join(*dataDir, ".update_pending"))
+	})
+
+	srv := &http.Server{
+		Addr:              addr,
+		Handler:           securityHeaders(finalHandler),
+		ReadHeaderTimeout: 10 * time.Second,
+		ReadTimeout:       15 * time.Minute, // large update uploads
+		IdleTimeout:       2 * time.Minute,
+	}
+	if useTLS {
+		err = srv.ListenAndServeTLS(certPath, keyPath)
+	} else {
+		log.Printf("WARNING: serving plain HTTP. Put tls.crt/tls.key in %s (or use a reverse proxy) to protect passwords in transit.", *dataDir)
+		err = srv.ListenAndServe()
+	}
+	log.Fatalf("server stopped: %v", err)
+}

@@ -1,0 +1,1302 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl" data-theme="dark" data-palette="sky">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0f172a">
+<link rel="icon" type="image/svg+xml" href="favicon.svg">
+<link rel="manifest" href="manifest.json">
+<title>MControl</title>
+<style>
+
+:root {
+  --bg: #090f1d;
+  --surface: #131e36;
+  --surface2: #192746;
+  --row: rgba(255,255,255,.045);
+  --border: rgba(148,163,184,.18);
+  --text: #f1f5f9;
+  --muted: #94a3b8;
+  --accent: #38bdf8;
+  --accent2: #6366f1;
+  --teal: #2dd4bf;
+  --green: #10b981;
+  --yellow: #f59e0b;
+  --red: #ef4444;
+  --purple: #a855f7;
+  --shadow: 0 20px 48px -20px rgba(0,0,0,.68);
+  --radius: 24px;
+}
+[data-theme="light"] {
+  --bg: #eef4fb;
+  --surface: #ffffff;
+  --surface2: #f8fbff;
+  --row: #f2f6fc;
+  --border: rgba(15,23,42,.11);
+  --text: #0f172a;
+  --muted: #64748b;
+  --shadow: 0 16px 38px -18px rgba(15,23,42,.15);
+}
+[data-palette="sky"]     { --accent: #38bdf8; --accent2: #6366f1; --teal: #2dd4bf; }
+[data-palette="emerald"] { --accent: #10b981; --accent2: #0ea5e9; --teal: #34d399; }
+[data-palette="violet"]  { --accent: #a855f7; --accent2: #ec4899; --teal: #c084fc; }
+[data-palette="amber"]   { --accent: #f59e0b; --accent2: #ef4444; --teal: #fbbf24; }
+[data-palette="rose"]    { --accent: #f43f5e; --accent2: #8b5cf6; --teal: #fb7185; }
+[data-palette="cyan"]    { --accent: #06b6d4; --accent2: #3b82f6; --teal: #22d3ee; }
+
+[data-theme="light"][data-palette="sky"]     { --accent: #0284c7; --accent2: #4f46e5; --teal: #0d9488; }
+[data-theme="light"][data-palette="emerald"] { --accent: #059669; --accent2: #0284c7; --teal: #10b981; }
+[data-theme="light"][data-palette="violet"]  { --accent: #7c3aed; --accent2: #db2777; --teal: #9333ea; }
+[data-theme="light"][data-palette="amber"]   { --accent: #d97706; --accent2: #dc2626; --teal: #f59e0b; }
+[data-theme="light"][data-palette="rose"]    { --accent: #e11d48; --accent2: #7c3aed; --teal: #f43f5e; }
+[data-theme="light"][data-palette="cyan"]    { --accent: #0891b2; --accent2: #2563eb; --teal: #06b6d4; }
+
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html, body { margin: 0; padding: 0; }
+body {
+  font-family: "Vazirmatn", "IRANSansX", -apple-system, BlinkMacSystemFont, "Segoe UI", Tahoma, Roboto, sans-serif;
+  background:
+    radial-gradient(circle at 88% 8%, color-mix(in srgb, var(--accent) 16%, transparent), transparent 44%),
+    radial-gradient(circle at 12% 88%, color-mix(in srgb, var(--accent2) 13%, transparent), transparent 46%),
+    var(--bg);
+  color: var(--text);
+  min-height: 100vh;
+  line-height: 1.6;
+}
+.mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; direction: ltr; unicode-bidi: embed; }
+.hidden { display: none !important; }
+
+.shell { max-width: 1180px; margin: 0 auto; padding: 18px 18px 98px; }
+.topbar {
+  position: sticky; top: 12px; z-index: 500;
+  display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+  padding: 10px 16px; margin-bottom: 20px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--surface) 86%, transparent);
+  backdrop-filter: blur(22px) saturate(165%);
+  -webkit-backdrop-filter: blur(22px) saturate(165%);
+  border: 1.2px solid var(--border);
+  box-shadow: var(--shadow);
+}
+.brand { display: inline-flex; align-items: center; gap: 9px; font-weight: 900; font-size: .95rem; }
+.brand-dot {
+  width: 32px; height: 32px; border-radius: 12px;
+  display: inline-flex; align-items: center; justify-content: center;
+  background: linear-gradient(135deg, var(--accent), var(--accent2));
+  color: #fff; font-size: 1rem;
+  box-shadow: 0 8px 20px -6px color-mix(in srgb, var(--accent) 75%, transparent);
+}
+.brand-tag {
+  font-size: .68rem; font-weight: 800; padding: 2px 9px; border-radius: 999px;
+  background: color-mix(in srgb, var(--accent) 15%, var(--row));
+  color: var(--accent); border: 1px solid color-mix(in srgb, var(--accent) 40%, var(--border));
+}
+.nav-pills { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
+.nav-btn {
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 7px 13px; border-radius: 999px; border: 1.2px solid transparent;
+  background: transparent; color: var(--muted);
+  font-family: inherit; font-weight: 800; font-size: .8rem; cursor: pointer;
+  transition: all .18s ease;
+}
+.nav-btn:hover { color: var(--text); background: var(--row); }
+.nav-btn.active {
+  background: linear-gradient(135deg, var(--accent), var(--accent2));
+  color: #fff; box-shadow: 0 8px 22px -8px color-mix(in srgb, var(--accent) 75%, transparent);
+}
+.top-actions { display: flex; align-items: center; gap: 6px; }
+.icon-pill {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  height: 34px; padding: 0 12px; border-radius: 999px;
+  border: 1.2px solid var(--border); background: var(--row); color: var(--text);
+  font-family: inherit; font-weight: 800; font-size: .76rem; cursor: pointer;
+  transition: all .16s ease;
+}
+.icon-pill:hover { border-color: var(--accent); color: var(--accent); transform: translateY(-1px); }
+.icon-pill.is-lic-pro { border-color: color-mix(in srgb, var(--accent) 55%, var(--border)); color: var(--accent); }
+.icon-pill.is-lic-owner { border-color: color-mix(in srgb, var(--yellow) 60%, var(--border)); color: var(--yellow); }
+.icon-pill.is-lic-grace { border-color: color-mix(in srgb, var(--yellow) 70%, var(--border)); color: var(--yellow); animation: sPulse 1.8s infinite; }
+
+.mob-bar {
+  display: none;
+  position: fixed; bottom: 10px; left: 10px; right: 10px; z-index: 600;
+  padding: 6px; border-radius: 24px;
+  background: color-mix(in srgb, var(--surface) 94%, transparent);
+  backdrop-filter: blur(22px) saturate(170%);
+  border: 1.3px solid var(--border); box-shadow: var(--shadow);
+  gap: 2px; overflow-x: auto;
+}
+.mob-btn {
+  flex: 1; min-width: 54px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+  padding: 6px 3px; border-radius: 16px; border: none; background: transparent;
+  color: var(--muted); font-family: inherit; font-size: .64rem; font-weight: 800; cursor: pointer;
+}
+.mob-btn .mi { font-size: 1.04rem; line-height: 1.1; }
+.mob-btn.active { background: color-mix(in srgb, var(--accent) 18%, var(--row)); color: var(--accent); }
+
+.card {
+  background: var(--surface); border: 1.2px solid var(--border); border-radius: var(--radius);
+  padding: 20px; box-shadow: var(--shadow); margin-bottom: 16px;
+}
+.hero-card {
+  display: flex; align-items: center; justify-content: space-between; gap: 18px; flex-wrap: wrap;
+  padding: 24px;
+  background: linear-gradient(135deg, color-mix(in srgb, var(--accent) 14%, var(--surface)), color-mix(in srgb, var(--accent2) 10%, var(--surface)));
+  border-color: color-mix(in srgb, var(--accent) 36%, var(--border));
+}
+.hero-card.is-ok {
+  background: linear-gradient(135deg, color-mix(in srgb, var(--green) 14%, var(--surface)), var(--surface));
+  border-color: color-mix(in srgb, var(--green) 42%, var(--border));
+}
+.hero-card.is-warn {
+  background: linear-gradient(135deg, color-mix(in srgb, var(--red) 14%, var(--surface)), var(--surface));
+  border-color: color-mix(in srgb, var(--red) 45%, var(--border));
+}
+.hero-ico {
+  width: 58px; height: 58px; border-radius: 20px; flex-shrink: 0;
+  display: flex; align-items: center; justify-content: center; font-size: 1.8rem;
+  background: color-mix(in srgb, var(--accent) 18%, var(--row));
+  border: 1.2px solid var(--border);
+}
+.hero-title { margin: 0 0 4px; font-size: 1.2rem; font-weight: 900; }
+.hero-sub { margin: 0; font-size: .85rem; color: var(--muted); }
+
+.stats-row { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-bottom: 16px; }
+.stat-box {
+  background: var(--surface); border: 1.2px solid var(--border); border-radius: 20px;
+  padding: 15px 16px; box-shadow: var(--shadow); min-height: 92px;
+  display: flex; flex-direction: column; justify-content: center;
+}
+.stat-k { font-size: .75rem; color: var(--muted); font-weight: 700; }
+.stat-v { font-size: 1.35rem; font-weight: 900; margin-top: 4px; }
+
+.step-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.step-card {
+  display: flex; flex-direction: column; justify-content: space-between; gap: 12px;
+  padding: 16px; border-radius: 20px; background: var(--row); border: 1.3px solid var(--border);
+  transition: all .18s ease;
+}
+.step-card.done { border-color: color-mix(in srgb, var(--green) 48%, var(--border)); background: color-mix(in srgb, var(--green) 8%, var(--row)); }
+.step-num {
+  width: 28px; height: 28px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center;
+  font-size: .78rem; font-weight: 900; background: color-mix(in srgb, var(--accent) 18%, var(--surface)); color: var(--accent);
+}
+.step-card.done .step-num { background: var(--green); color: #fff; }
+
+.grid2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+.grid3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.grid4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+.flexw { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.between { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  padding: 9px 17px; border-radius: 999px; border: 1.2px solid var(--border);
+  background: var(--row); color: var(--text);
+  font-family: inherit; font-weight: 800; font-size: .81rem; cursor: pointer;
+  transition: all .16s ease;
+}
+.btn:hover { transform: translateY(-1px); border-color: var(--accent); }
+.btn:disabled { opacity: .55; cursor: not-allowed; transform: none; }
+.btn-lg { padding: 11px 22px; font-size: .88rem; }
+.btn-sm { padding: 6px 12px; font-size: .74rem; }
+.btn-primary {
+  background: linear-gradient(135deg, var(--accent), var(--accent2));
+  border-color: transparent; color: #fff;
+  box-shadow: 0 10px 24px -10px color-mix(in srgb, var(--accent) 80%, transparent);
+}
+.btn-ok { background: color-mix(in srgb, var(--green) 16%, var(--row)); border-color: color-mix(in srgb, var(--green) 48%, var(--border)); color: var(--green); }
+.btn-warn { background: color-mix(in srgb, var(--yellow) 16%, var(--row)); border-color: color-mix(in srgb, var(--yellow) 48%, var(--border)); color: var(--yellow); }
+.btn-danger { background: color-mix(in srgb, var(--red) 15%, var(--row)); border-color: color-mix(in srgb, var(--red) 48%, var(--border)); color: var(--red); }
+
+.item-card {
+  background: var(--row); border: 1.3px solid var(--border); border-radius: 20px;
+  padding: 16px 18px; margin-bottom: 12px; transition: border-color .18s ease, transform .16s ease;
+  display: flex; flex-direction: column; justify-content: space-between; gap: 10px;
+}
+.grid2 > .item-card { margin-bottom: 0; height: 100%; }
+.grid2 > .card { margin-bottom: 0; height: 100%; }
+.item-card:hover { border-color: color-mix(in srgb, var(--accent) 44%, var(--border)); }
+.item-card.is-online { border-color: color-mix(in srgb, var(--green) 38%, var(--border)); }
+.item-card.is-offline { border-color: color-mix(in srgb, var(--red) 44%, var(--border)); }
+
+.status-pill {
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 4px 11px; border-radius: 999px; font-size: .72rem; font-weight: 900;
+  border: 1.2px solid var(--border); background: var(--surface);
+}
+.status-pill .sdot { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); }
+.status-pill.ok { color: var(--green); border-color: color-mix(in srgb, var(--green) 52%, var(--border)); background: color-mix(in srgb, var(--green) 14%, var(--surface)); }
+.status-pill.ok .sdot { background: var(--green); box-shadow: 0 0 9px var(--green); }
+.status-pill.err { color: var(--red); border-color: color-mix(in srgb, var(--red) 52%, var(--border)); background: color-mix(in srgb, var(--red) 14%, var(--surface)); }
+.status-pill.err .sdot { background: var(--red); box-shadow: 0 0 9px var(--red); }
+.status-pill.warn { color: var(--yellow); border-color: color-mix(in srgb, var(--yellow) 52%, var(--border)); background: color-mix(in srgb, var(--yellow) 14%, var(--surface)); }
+.status-pill.warn .sdot { background: var(--yellow); }
+
+.chip {
+  display: inline-flex; align-items: center; gap: 5px;
+  padding: 4px 10px; border-radius: 999px; font-size: .73rem; font-weight: 700;
+  background: var(--surface); border: 1px solid var(--border); color: var(--muted);
+}
+.meter-row { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+.meter { flex: 1; min-width: 110px; }
+.meter-lbl { display: flex; justify-content: space-between; font-size: .72rem; color: var(--muted); margin-bottom: 4px; font-weight: 700; }
+.meter-bar { height: 7px; border-radius: 999px; background: color-mix(in srgb, var(--border) 65%, transparent); overflow: hidden; }
+.meter-fill { height: 100%; border-radius: 999px; background: linear-gradient(90deg, var(--accent), var(--teal)); transition: width .35s ease; }
+
+.beat-strip { display: flex; align-items: center; gap: 3px; height: 22px; }
+.beat-bar { flex: 1; min-width: 4px; height: 18px; border-radius: 4px; background: color-mix(in srgb, var(--border) 65%, transparent); }
+.beat-bar.up { background: var(--green); }
+.beat-bar.down { background: var(--red); height: 12px; }
+.beat-bar.warn { background: var(--yellow); height: 15px; }
+
+.pal-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(126px, 1fr)); gap: 9px; }
+.pal-btn {
+  display: flex; align-items: center; gap: 8px; padding: 9px 12px; border-radius: 15px;
+  border: 1.4px solid var(--border); background: var(--row); color: var(--text);
+  font-family: inherit; font-weight: 800; font-size: .78rem; cursor: pointer; transition: all .16s ease;
+}
+.pal-btn:hover { border-color: var(--accent); transform: translateY(-1px); }
+.pal-btn.selected { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 16%, var(--row)); }
+.pal-dot { width: 18px; height: 18px; border-radius: 50%; flex-shrink: 0; }
+
+.field { margin-bottom: 12px; }
+.field label { display: block; font-size: .79rem; font-weight: 800; color: var(--muted); margin-bottom: 5px; }
+input[type="text"], input[type="password"], input[type="number"], select, textarea {
+  width: 100%; padding: 10px 13px; border-radius: 14px;
+  border: 1.3px solid var(--border); background: var(--row); color: var(--text);
+  font-family: inherit; font-size: .86rem; outline: none; transition: border-color .16s ease;
+}
+input:focus, select:focus, textarea:focus { border-color: var(--accent); }
+.hint { font-size: .77rem; color: var(--muted); line-height: 1.6; }
+
+.choice-card {
+  padding: 14px 15px; border-radius: 18px; border: 1.5px solid var(--border);
+  background: var(--row); cursor: pointer; text-align: start; font-family: inherit;
+  transition: all .18s ease; display: flex; flex-direction: column; gap: 5px;
+}
+.choice-card:hover { border-color: var(--accent); transform: translateY(-1px); }
+.choice-card.selected {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 14%, var(--row));
+  box-shadow: 0 10px 26px -14px color-mix(in srgb, var(--accent) 75%, transparent);
+}
+.choice-title { font-weight: 900; font-size: .88rem; color: var(--text); }
+.choice-desc { font-size: .74rem; color: var(--muted); line-height: 1.5; }
+
+.chk-pill {
+  display: inline-flex; align-items: center; gap: 8px; padding: 8px 12px; border-radius: 14px;
+  background: var(--row); border: 1.2px solid var(--border); font-size: .78rem; font-weight: 800; cursor: pointer;
+}
+.chk-pill input { width: 15px; height: 15px; accent-color: var(--accent); }
+
+.code-box {
+  background: color-mix(in srgb, var(--bg) 70%, var(--surface));
+  border: 1px solid var(--border); border-radius: 14px; padding: 12px;
+  font-size: .75rem; white-space: pre-wrap; word-break: break-word; max-height: 300px; overflow-y: auto;
+}
+
+.alert-bar {
+  display: none; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+  padding: 12px 16px; border-radius: 18px; margin-bottom: 14px; font-size: .82rem; font-weight: 800;
+  border: 1.3px solid color-mix(in srgb, var(--accent) 50%, var(--border));
+  background: color-mix(in srgb, var(--accent) 13%, var(--surface));
+}
+.alert-bar.show { display: flex; }
+.alert-bar.warn { border-color: color-mix(in srgb, var(--yellow) 60%, var(--border)); background: color-mix(in srgb, var(--yellow) 13%, var(--surface)); }
+.alert-bar.danger { border-color: color-mix(in srgb, var(--red) 60%, var(--border)); background: color-mix(in srgb, var(--red) 14%, var(--surface)); }
+
+.modal-bg {
+  position: fixed; inset: 0; z-index: 1200; display: none;
+  align-items: center; justify-content: center; padding: 16px;
+  background: rgba(3, 8, 22, .72); backdrop-filter: blur(10px);
+}
+.modal-bg.active { display: flex; }
+.modal-box { width: 100%; max-width: 640px; max-height: 92vh; overflow-y: auto; margin: 0; animation: sPop .24s cubic-bezier(.16,1,.3,1); }
+@keyframes sPop { from { opacity: 0; transform: translateY(14px) scale(.96); } to { opacity: 1; transform: none; } }
+@keyframes sPulse { 0%,100% { box-shadow: 0 0 0 0 rgba(245,158,11,.32); } 50% { box-shadow: 0 0 0 7px rgba(245,158,11,0); } }
+
+.center-screen {
+  position: fixed; inset: 0; z-index: 1500;
+  display: none; align-items: center; justify-content: center; padding: 20px;
+  background:
+    radial-gradient(circle at 80% 15%, color-mix(in srgb, var(--accent) 20%, transparent), transparent 45%),
+    radial-gradient(circle at 18% 85%, color-mix(in srgb, var(--accent2) 18%, transparent), transparent 45%),
+    var(--bg);
+}
+.center-screen.active { display: flex; }
+.login-card { width: 100%; max-width: 420px; padding: 30px 26px; text-align: center; }
+
+#s-inc-stack {
+  position: fixed; bottom: 18px; inset-inline-end: 18px; z-index: 950;
+  width: 300px; max-width: calc(100vw - 32px);
+  display: flex; flex-direction: column; gap: 8px; pointer-events: none;
+}
+.s-inc-item {
+  pointer-events: auto; display: flex; align-items: flex-start; gap: 9px;
+  padding: 11px 13px; border-radius: 18px;
+  background: color-mix(in srgb, var(--surface) 94%, transparent);
+  backdrop-filter: blur(20px); border: 1.3px solid var(--border);
+  box-shadow: 0 14px 34px -14px rgba(0,0,0,.62); cursor: pointer;
+  animation: sPop .24s ease;
+}
+.s-inc-item.down { border-color: color-mix(in srgb, var(--red) 60%, var(--border)); }
+.s-inc-item.up { border-color: color-mix(in srgb, var(--green) 60%, var(--border)); }
+.s-inc-item.warn { border-color: color-mix(in srgb, var(--yellow) 60%, var(--border)); }
+.s-inc-dot { width: 9px; height: 9px; border-radius: 50%; margin-top: 5px; flex-shrink: 0; }
+.s-inc-item.down .s-inc-dot { background: var(--red); box-shadow: 0 0 9px var(--red); }
+.s-inc-item.up .s-inc-dot { background: var(--green); box-shadow: 0 0 9px var(--green); }
+.s-inc-item.warn .s-inc-dot { background: var(--yellow); box-shadow: 0 0 9px var(--yellow); }
+
+#s-toast {
+  position: fixed; bottom: 22px; left: 50%; transform: translateX(-50%) translateY(20px);
+  opacity: 0; pointer-events: none; z-index: 2500;
+  background: var(--surface); color: var(--text); border: 1.4px solid var(--accent);
+  border-radius: 999px; padding: 10px 20px; font-size: .83rem; font-weight: 800;
+  box-shadow: var(--shadow); transition: all .22s ease;
+}
+#s-toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+#s-toast.err { border-color: var(--red); color: var(--red); }
+
+@media (max-width: 920px) {
+  .nav-pills { display: none; }
+  .mob-bar { display: flex; }
+  .stats-row, .grid4 { grid-template-columns: 1fr 1fr; }
+  .step-grid, .grid2, .grid3 { grid-template-columns: 1fr; }
+  .topbar { border-radius: 22px; }
+  #s-inc-stack { bottom: 84px; }
+}
+
+</style>
+</head>
+<body>
+
+<div id="s-login-screen" class="center-screen">
+  <div class="card login-card">
+    <div class="brand-dot" style="width:54px; height:54px; font-size:1.5rem; margin:0 auto 14px;">⚡</div>
+    <h2 data-t="login_title" style="margin:0 0 6px; font-size:1.3rem;">ورود به پنل</h2>
+    <p data-t="login_sub" class="hint" style="margin:0 0 20px;">نام کاربری و رمز عبور خود را وارد کنید</p>
+    <form onsubmit="event.preventDefault(); doSimpleLogin();" style="text-align:start;">
+      <div class="field"><label data-t="username">نام کاربری</label><input id="sl-user" type="text" value="admin" required autocomplete="username"></div>
+      <div class="field"><label data-t="password">رمز عبور</label><input id="sl-pass" type="password" required autocomplete="current-password"></div>
+      <div class="field hidden" id="sl-2fa-wrap"><label data-t="twofa_code">کد ۶ رقمی تایید دو مرحله‌ای</label><input id="sl-2fa" type="text" inputmode="numeric" maxlength="6" class="mono" placeholder="123456"></div>
+      <button type="submit" id="sl-btn" class="btn btn-primary btn-lg" style="width:100%; margin-top:6px;" data-t="sign_in">ورود به پنل</button>
+    </form>
+    <div class="flexw" style="justify-content:center; margin-top:16px;">
+      <button type="button" class="btn btn-sm" onclick="switchUIMode('advanced_v2')">🚀 <span data-t="mode_v2">پیشرفته نسخه ۲</span></button>
+      <button type="button" class="btn btn-sm" onclick="toggleSimpleLang()" id="sl-lang-btn">EN</button>
+    </div>
+  </div>
+</div>
+
+<div id="s-app" class="shell hidden">
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-dot">⚡</span>
+      <span id="s-panel-name">MControl</span>
+      <span class="brand-tag" data-t="mode_simple_short">ساده</span>
+    </div>
+
+    <nav class="nav-pills" aria-label="Main">
+      <button type="button" class="nav-btn active" id="sn-home" onclick="goTab('home')">🏠 <span data-t="tab_home">خانه</span></button>
+      <button type="button" class="nav-btn" id="sn-servers" onclick="goTab('servers')">🖥️ <span data-t="tab_servers">سرورها</span></button>
+      <button type="button" class="nav-btn" id="sn-tunnels" onclick="goTab('tunnels')">⚡ <span data-t="tab_tunnels">تانل‌ها</span></button>
+      <button type="button" class="nav-btn" id="sn-monitor" onclick="goTab('monitor')">📡 <span data-t="tab_monitor">مانیتورینگ</span></button>
+      <button type="button" class="nav-btn" id="sn-settings" onclick="goTab('settings')">⚙️ <span data-t="tab_settings">تنظیمات</span></button>
+    </nav>
+
+    <div class="top-actions">
+      <button type="button" class="icon-pill" id="s-lic-pill" onclick="goTab('settings')">
+        <span id="s-lic-ico">👤</span>
+        <span id="s-lic-lbl">—</span>
+        <span id="s-lic-tmr" class="mono" style="display:none; font-size:.7rem;"></span>
+      </button>
+      <button type="button" class="icon-pill" onclick="toggleSimpleTheme()" title="Theme">🌓</button>
+      <button type="button" class="icon-pill" onclick="toggleSimpleLang()" id="s-lang-btn">EN</button>
+    </div>
+  </header>
+
+  <div id="s-bc-bar" class="alert-bar">
+    <div class="flexw" style="flex:1;"><span id="s-bc-ico">📢</span><span id="s-bc-txt"></span></div>
+    <div class="flexw">
+      <a id="s-bc-lnk" class="btn btn-primary btn-sm hidden" href="#" target="_blank" rel="noopener noreferrer" style="text-decoration:none;" data-t="open">باز کردن</a>
+      <button type="button" class="btn btn-sm" onclick="dismissSimpleBC()">✕</button>
+    </div>
+  </div>
+  <div id="s-grace-bar" class="alert-bar warn">
+    <div class="flexw" style="flex:1;"><span id="s-grace-ico">⏳</span><span id="s-grace-txt"></span></div>
+    <div class="flexw">
+      <span id="s-grace-cd" class="chip mono hidden" style="color:var(--yellow); font-weight:900;"></span>
+      <button type="button" class="btn btn-primary btn-sm" onclick="goTab('settings')">🔑 <span data-t="renew_btn">تمدید لایسنس</span></button>
+    </div>
+  </div>
+
+  <!-- TAB 1: HOME -->
+  <section id="sp-home">
+    <div class="card hero-card" id="s-hero">
+      <div class="flexw" style="gap:16px; flex:1; min-width:240px;">
+        <div class="hero-ico" id="s-hero-ico">✨</div>
+        <div>
+          <h1 class="hero-title" id="s-hero-title">...</h1>
+          <p class="hero-sub" id="s-hero-sub">...</p>
+        </div>
+      </div>
+      <div class="flexw">
+        <button type="button" class="btn btn-primary btn-lg" onclick="openTunnelWizard()">⚡ <span data-t="new_tun">ساخت تانل جدید</span></button>
+        <button type="button" class="btn btn-lg" onclick="openAddServerModal('iran')">+ <span data-t="add_srv">افزودن سرور</span></button>
+      </div>
+    </div>
+
+    <div class="stats-row">
+      <div class="stat-box"><div class="stat-k" data-t="st_srvs">سرورهای آنلاین</div><div class="stat-v" id="st-srvs" style="color:var(--green);">0 / 0</div></div>
+      <div class="stat-box"><div class="stat-k" data-t="st_tuns">تانل‌های متصل</div><div class="stat-v" id="st-tuns" style="color:var(--accent);">0 / 0</div></div>
+      <div class="stat-box"><div class="stat-k" data-t="st_mons">مانیتورهای سالم</div><div class="stat-v" id="st-mons" style="color:var(--teal);">0 / 0</div></div>
+      <div class="stat-box"><div class="stat-k" data-t="st_panel">مصرف سرور پنل</div><div class="stat-v mono" id="st-panel" style="font-size:1rem;">CPU — • RAM —</div></div>
+    </div>
+
+    <div class="card">
+      <div class="between" style="margin-bottom:14px;">
+        <div>
+          <h3 style="margin:0; font-size:1.02rem;" data-t="guide_title">🚀 راهنمای سریع شروع</h3>
+          <div class="hint" data-t="guide_sub">برای راه‌اندازی کامل، این ۳ قدم ساده را انجام دهید:</div>
+        </div>
+        <button type="button" class="btn btn-sm" onclick="probeAllSimple()">🔄 <span data-t="refresh_all">بررسی همه</span></button>
+      </div>
+      <div class="step-grid">
+        <div class="step-card" id="step-1">
+          <div>
+            <div class="between" style="margin-bottom:8px;"><span class="step-num" id="step-1-n">1</span><span class="hint" id="step-1-st"></span></div>
+            <div style="font-weight:900; font-size:.92rem;" data-t="s1_t">افزودن سرور ایران</div>
+            <div class="hint" data-t="s1_d">آی‌پی و رمز عبور سرور ایران را وارد کنید.</div>
+          </div>
+          <button type="button" class="btn btn-sm btn-primary" onclick="openAddServerModal('iran')" data-t="s1_b">+ افزودن سرور ایران</button>
+        </div>
+
+        <div class="step-card" id="step-2">
+          <div>
+            <div class="between" style="margin-bottom:8px;"><span class="step-num" id="step-2-n">2</span><span class="hint" id="step-2-st"></span></div>
+            <div style="font-weight:900; font-size:.92rem;" data-t="s2_t">افزودن سرور خارج</div>
+            <div class="hint" data-t="s2_d">آی‌پی و رمز عبور سرور خارج را اضافه کنید.</div>
+          </div>
+          <button type="button" class="btn btn-sm btn-primary" onclick="openAddServerModal('foreign')" data-t="s2_b">+ افزودن سرور خارج</button>
+        </div>
+
+        <div class="step-card" id="step-3">
+          <div>
+            <div class="between" style="margin-bottom:8px;"><span class="step-num" id="step-3-n">3</span><span class="hint" id="step-3-st"></span></div>
+            <div style="font-weight:900; font-size:.92rem;" data-t="s3_t">ساخت اولین تانل</div>
+            <div class="hint" data-t="s3_d">پروتکل دلخواه و پورت‌ها را انتخاب کنید.</div>
+          </div>
+          <button type="button" class="btn btn-sm btn-ok" onclick="openTunnelWizard()" data-t="s3_b">⚡ ساخت تانل</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- TAB 2: SERVERS -->
+  <section id="sp-servers" class="hidden">
+    <div class="between" style="margin-bottom:14px;">
+      <div>
+        <h2 style="margin:0; font-size:1.18rem;">🖥️ <span data-t="tab_servers">سرورها</span></h2>
+        <div class="hint" data-t="srv_sub">وضعیت همه سرورها به‌صورت خودکار بررسی می‌شود</div>
+      </div>
+      <div class="flexw">
+        <button type="button" class="btn btn-sm" onclick="probeAllSimple()">🔄 <span data-t="check_now">بررسی همه</span></button>
+        <button type="button" class="btn btn-primary" onclick="openAddServerModal('iran')">+ <span data-t="add_srv">افزودن سرور</span></button>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="between" style="margin-bottom:12px;">
+        <h3 style="margin:0; font-size:.98rem;">🇮🇷 <span data-t="iran_srvs">سرورهای ایران</span></h3>
+        <button type="button" class="btn btn-sm" onclick="openAddServerModal('iran')">+ <span data-t="add_iran">افزودن ایران</span></button>
+      </div>
+      <div id="s-srv-iran-list" class="grid2"></div>
+    </div>
+
+    <div class="card">
+      <div class="between" style="margin-bottom:12px;">
+        <h3 style="margin:0; font-size:.98rem;">🌍 <span data-t="for_srvs">سرورهای خارج</span></h3>
+        <button type="button" class="btn btn-sm" onclick="openAddServerModal('foreign')">+ <span data-t="add_for">افزودن خارج</span></button>
+      </div>
+      <div id="s-srv-for-list" class="grid2"></div>
+    </div>
+  </section>
+
+  <!-- TAB 3: TUNNELS -->
+  <section id="sp-tunnels" class="hidden">
+    <div class="between" style="margin-bottom:14px;">
+      <div>
+        <h2 style="margin:0; font-size:1.18rem;">⚡ <span data-t="tab_tunnels">تانل‌ها</span></h2>
+        <div class="hint" data-t="tun_sub">وضعیت اتصال واقعی، پینگ و سرعت هر ۳ ثانیه به‌روزرسانی می‌شود</div>
+      </div>
+      <div class="flexw">
+        <button type="button" class="btn btn-sm" onclick="refreshSimpleTunnelsLive()">🔄 <span data-t="refresh">بروزرسانی</span></button>
+        <button type="button" class="btn btn-primary" onclick="openTunnelWizard()">⚡ <span data-t="new_tun">ساخت تانل جدید</span></button>
+      </div>
+    </div>
+    <div id="s-tunnels-list"></div>
+  </section>
+
+  <!-- TAB 4: MONITOR -->
+  <section id="sp-monitor" class="hidden">
+    <div class="between" style="margin-bottom:14px;">
+      <div>
+        <h2 style="margin:0; font-size:1.18rem;">📡 <span data-t="tab_monitor">مانیتورینگ</span></h2>
+        <div class="hint" data-t="mon_sub">بررسی مداوم در دسترس بودن سرورها، تانل‌ها و دامنه‌ها</div>
+      </div>
+      <div class="flexw">
+        <button type="button" class="btn btn-sm" onclick="importMonitors('servers')">📥 <span data-t="imp_srvs">افزودن خودکار سرورها</span></button>
+        <button type="button" class="btn btn-sm" onclick="importMonitors('tunnels')">📥 <span data-t="imp_tuns">افزودن خودکار تانل‌ها</span></button>
+        <button type="button" class="btn btn-primary" onclick="openMonitorModal(0)">+ <span data-t="new_mon">مانیتور جدید</span></button>
+      </div>
+    </div>
+
+    <div class="stats-row">
+      <div class="stat-box"><div class="stat-k" data-t="mon_total">کل مانیتورها</div><div class="stat-v" id="ms-total" style="color:var(--accent);">0</div></div>
+      <div class="stat-box"><div class="stat-k" data-t="mon_up">سالم</div><div class="stat-v" id="ms-up" style="color:var(--green);">0</div></div>
+      <div class="stat-box"><div class="stat-k" data-t="mon_down">قطع</div><div class="stat-v" id="ms-down" style="color:var(--red);">0</div></div>
+      <div class="stat-box"><div class="stat-k" data-t="mon_avg">میانگین پایداری</div><div class="stat-v mono" id="ms-avg" style="color:var(--teal);">100%</div></div>
+    </div>
+
+    <div id="s-mon-list" class="grid2" style="margin-bottom:16px;"></div>
+
+    <div class="card">
+      <div class="between" style="margin-bottom:10px;">
+        <h3 style="margin:0; font-size:.98rem;" data-t="mon_inc_title">🕒 رویدادهای اخیر مانیتورینگ</h3>
+        <button type="button" class="btn btn-sm" onclick="loadMonitors()">🔄 <span data-t="refresh">بروزرسانی</span></button>
+      </div>
+      <div id="s-mon-incidents"></div>
+    </div>
+  </section>
+
+  <!-- TAB 5: SETTINGS -->
+  <section id="sp-settings" class="hidden">
+    <div class="card" style="border-color:color-mix(in srgb, var(--accent) 48%, var(--border));">
+      <div style="margin-bottom:14px;">
+        <h3 style="margin:0 0 4px; color:var(--accent);" data-t="mode_title">🎛️ حالت نمایش پنل</h3>
+        <div class="hint" data-t="mode_sub">هر زمان بدون از دست دادن اطلاعات می‌توانید بین هر سه رابط کاربری جابه‌جا شوید.</div>
+      </div>
+      <div class="grid3">
+        <button type="button" class="choice-card selected" onclick="switchUIMode('simple')">
+          <div class="between"><span class="choice-title">✨ <span data-t="mode_simple">حالت ساده</span></span><span class="status-pill ok"><span class="sdot"></span><span data-t="active_lbl">فعال</span></span></div>
+          <span class="choice-desc" data-t="mode_simple_desc">منوی خلوت و راحت با دسترسی کامل به سرورها، همه تانل‌ها و مانیتورینگ.</span>
+        </button>
+
+        <button type="button" class="choice-card" onclick="switchUIMode('advanced_v2')">
+          <div class="between"><span class="choice-title">🚀 <span data-t="mode_v2">پیشرفته نسخه ۲</span></span><span class="chip" data-t="switch_lbl">انتخاب</span></div>
+          <span class="choice-desc" data-t="mode_v2_desc">رابط پیشرفته کاملاً بازطراحی‌شده، یکدست و تمیز با تمام ابزارهای حرفه‌ای.</span>
+        </button>
+
+        <button type="button" class="choice-card" onclick="switchUIMode('advanced')">
+          <div class="between"><span class="choice-title">🛠️ <span data-t="mode_classic">پیشرفته کلاسیک</span></span><span class="chip" data-t="switch_lbl">انتخاب</span></div>
+          <span class="choice-desc" data-t="mode_classic_desc">نسخه کامل قبلی پنل به همراه استودیوی تم و دسته تم جدید.</span>
+        </button>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="between" style="margin-bottom:12px;">
+        <h3 style="margin:0;" data-t="app_title">🎨 رنگ‌بندی، ظاهر و زبان</h3>
+        <div class="flexw">
+          <button type="button" class="btn btn-sm" onclick="toggleSimpleTheme()">🌓 <span id="s-theme-lbl">تاریک</span></button>
+          <button type="button" class="btn btn-sm" onclick="toggleSimpleLang()">🌐 <span id="s-lang-lbl">فارسی</span></button>
+        </div>
+      </div>
+      <div class="pal-grid" id="s-pal-grid"></div>
+    </div>
+
+    <div class="card">
+      <div class="between" style="margin-bottom:12px;">
+        <div>
+          <h3 style="margin:0 0 4px;" data-t="lic_title">🔑 اشتراک و لایسنس</h3>
+          <div class="hint" id="s-lic-desc">...</div>
+        </div>
+        <div class="flexw">
+          <button type="button" class="btn btn-warn btn-sm hidden" id="s-btn-owner-hub" onclick="openSimpleOwnerHub()">👑 <span data-t="owner_hub">مدیریت لایسنس‌ها</span></button>
+          <button type="button" class="btn btn-sm" onclick="syncSimpleLicense()">🔄 <span data-t="sync">همگام‌سازی</span></button>
+        </div>
+      </div>
+      <div class="grid2" style="margin-bottom:12px;">
+        <div class="chip" style="padding:10px 14px; justify-content:space-between;"><span data-t="lic_type">نوع حساب</span><strong id="s-lic-plan-v" style="color:var(--text);">—</strong></div>
+        <div class="chip" style="padding:10px 14px; justify-content:space-between;"><span data-t="lic_exp">اعتبار</span><strong id="s-lic-exp-v" class="mono" style="color:var(--accent);">—</strong></div>
+      </div>
+      <div class="flexw">
+        <input id="s-lic-tok" type="text" class="mono" data-ph="lic_ph" placeholder="کد لایسنس" style="flex:1; min-width:200px;">
+        <button type="button" class="btn btn-primary" id="s-btn-lic-act" onclick="activateSimpleLicense()" data-t="activate">فعال‌سازی</button>
+      </div>
+    </div>
+
+    <div class="grid2">
+      <div class="card">
+        <h3 style="margin:0 0 10px;" data-t="pw_title">🔐 تغییر رمز ورود</h3>
+        <div class="field"><label data-t="pw_cur">رمز فعلی</label><input id="s-pw-cur" type="password"></div>
+        <div class="field"><label data-t="pw_new">رمز جدید</label><input id="s-pw-new" type="password"></div>
+        <button type="button" class="btn btn-warn" onclick="changeSimplePass()" data-t="pw_save">ذخیره رمز جدید</button>
+      </div>
+
+      <div class="card" style="display:flex; flex-direction:column; justify-content:space-between; gap:12px;">
+        <div>
+          <h3 style="margin:0 0 8px;" data-t="maint_title">💾 بکاپ و بروزرسانی</h3>
+          <div class="hint" style="margin-bottom:12px;" data-t="maint_sub">بکاپ کامل دیتابیس بگیرید یا پنل را با یک کلیک بروزرسانی کنید.</div>
+          <div class="flexw">
+            <button type="button" class="btn btn-ok btn-sm" onclick="downloadSimpleBackup()">⬇️ <span data-t="dl_bak">دانلود بکاپ</span></button>
+            <button type="button" class="btn btn-primary btn-sm" onclick="runSimpleUpdate('mirror')">🇮🇷 <span data-t="upd_ir">آپدیت از ایران</span></button>
+            <button type="button" class="btn btn-sm" onclick="runSimpleUpdate('github')">🌍 <span data-t="upd_gh">آپدیت از گیت‌هاب</span></button>
+          </div>
+        </div>
+        <div style="border-top:1px solid var(--border); padding-top:12px;">
+          <button type="button" class="btn btn-danger btn-sm" onclick="doSimpleLogout()">🚪 <span data-t="logout">خروج از حساب</span></button>
+        </div>
+      </div>
+    </div>
+  </section>
+</div>
+
+<nav class="mob-bar" id="s-mob-bar">
+  <button type="button" class="mob-btn active" id="sm-home" onclick="goTab('home')"><span class="mi">🏠</span><span data-t="tab_home">خانه</span></button>
+  <button type="button" class="mob-btn" id="sm-servers" onclick="goTab('servers')"><span class="mi">🖥️</span><span data-t="tab_servers">سرورها</span></button>
+  <button type="button" class="mob-btn" id="sm-tunnels" onclick="goTab('tunnels')"><span class="mi">⚡</span><span data-t="tab_tunnels">تانل‌ها</span></button>
+  <button type="button" class="mob-btn" id="sm-monitor" onclick="goTab('monitor')"><span class="mi">📡</span><span data-t="tab_monitor">مانیتورینگ</span></button>
+  <button type="button" class="mob-btn" id="sm-settings" onclick="goTab('settings')"><span class="mi">⚙️</span><span data-t="tab_settings">تنظیمات</span></button>
+</nav>
+
+<div class="modal-bg" id="m-srv">
+  <div class="card modal-box">
+    <div class="between" style="margin-bottom:14px;">
+      <h3 style="margin:0;" id="ms-title">+</h3>
+      <button type="button" class="btn btn-sm" onclick="closeM('m-srv')">✕</button>
+    </div>
+    <input type="hidden" id="ms-id" value="0">
+    <input type="hidden" id="ms-role" value="iran">
+    <div class="field">
+      <label data-t="ms_where">موقعیت سرور</label>
+      <div class="grid2">
+        <button type="button" class="choice-card selected" id="ms-role-iran" onclick="pickSrvRole('iran')"><span class="choice-title">🇮🇷 <span data-t="role_iran">سرور ایران</span></span><span class="choice-desc" data-t="role_iran_d">سرور ورودی داخل ایران</span></button>
+        <button type="button" class="choice-card" id="ms-role-foreign" onclick="pickSrvRole('foreign')"><span class="choice-title">🌍 <span data-t="role_for">سرور خارج</span></span><span class="choice-desc" data-t="role_for_d">سرور مقصد خارج از کشور</span></button>
+      </div>
+    </div>
+    <div class="grid2">
+      <div class="field"><label data-t="ms_name">نام سرور</label><input id="ms-name" type="text"></div>
+      <div class="field"><label data-t="ms_ip">آی‌پی سرور</label><input id="ms-host" type="text" class="mono" placeholder="1.2.3.4"></div>
+    </div>
+    <div class="field"><label data-t="ms_pass">رمز عبور SSH</label><input id="ms-pass" type="password"></div>
+    <details style="margin-bottom:14px; padding:10px 14px; border-radius:14px; background:var(--row); border:1px solid var(--border);">
+      <summary style="cursor:pointer; font-size:.8rem; font-weight:800; color:var(--muted);" data-t="ms_more">تنظیمات بیشتر SSH</summary>
+      <div class="grid2" style="margin-top:10px;">
+        <div class="field" style="margin:0;"><label data-t="username">نام کاربری</label><input id="ms-user" type="text" class="mono" value="root"></div>
+        <div class="field" style="margin:0;"><label data-t="ssh_port">پورت SSH</label><input id="ms-port" type="number" class="mono" value="22"></div>
+      </div>
+    </details>
+    <div class="flexw" style="justify-content:flex-end;">
+      <button type="button" class="btn" onclick="closeM('m-srv')" data-t="cancel">انصراف</button>
+      <button type="button" class="btn btn-primary" id="ms-save-btn" onclick="saveSimpleServer()" data-t="save">ذخیره</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-bg" id="m-tun">
+  <div class="card modal-box">
+    <div class="between" style="margin-bottom:14px;">
+      <div>
+        <h3 style="margin:0;" data-t="mt_title">⚡ ساخت تانل جدید</h3>
+        <div class="hint" data-t="mt_sub">تمام موتورهای تانل در دسترس هستند؛ پورت آزاد و توکن خودکار ساخته می‌شوند.</div>
+      </div>
+      <button type="button" class="btn btn-sm" onclick="closeM('m-tun')">✕</button>
+    </div>
+    <div class="grid2">
+      <div class="field"><label data-t="mt_name">نام تانل</label><input id="mt-name" type="text"></div>
+      <div class="field"><label data-t="mt_ipmode">حالت آی‌پی</label>
+        <select id="mt-ipmode"><option value="v4">IPv4</option><option value="v6">IPv6</option><option value="6to4">IPv6 ➔ IPv4</option><option value="6to6">IPv6 ➔ IPv6</option></select>
+      </div>
+    </div>
+    <div class="grid2">
+      <div class="field"><label data-t="role_iran">سرور ایران</label><select id="mt-iran"></select></div>
+      <div class="field"><label data-t="role_for">سرور خارج</label><select id="mt-for"></select></div>
+    </div>
+    <div class="field">
+      <label data-t="mt_engine">موتور تانل</label>
+      <input type="hidden" id="mt-engine" value="backhaul">
+      <div class="grid4">
+        <button type="button" class="choice-card selected" id="eng-backhaul" onclick="pickEngine('backhaul')"><span class="choice-title">Backhaul</span><span class="choice-desc" data-t="eng_bh_d">پایدار و کامل</span></button>
+        <button type="button" class="choice-card" id="eng-rathole" onclick="pickEngine('rathole')"><span class="choice-title">Rathole</span><span class="choice-desc" data-t="eng_rh_d">سبک و سریع</span></button>
+        <button type="button" class="choice-card" id="eng-paqet" onclick="pickEngine('paqet')"><span class="choice-title">Paqet</span><span class="choice-desc" data-t="eng_pq_d">ضد فیلتر خام</span></button>
+        <button type="button" class="choice-card" id="eng-gre" onclick="pickEngine('gre')"><span class="choice-title">GRE</span><span class="choice-desc" data-t="eng_gre_d">کرنل سریع</span></button>
+        <button type="button" class="choice-card" id="eng-ip6gre" onclick="pickEngine('ip6gre')"><span class="choice-title">IP6GRE</span><span class="choice-desc" data-t="eng_i6_d">روی IPv6</span></button>
+        <button type="button" class="choice-card" id="eng-ipip" onclick="pickEngine('ipip')"><span class="choice-title">IPIP</span><span class="choice-desc" data-t="eng_ip_d">سبک کرنل</span></button>
+        <button type="button" class="choice-card" id="eng-vxlan" onclick="pickEngine('vxlan')"><span class="choice-title">VXLAN</span><span class="choice-desc" data-t="eng_vx_d">لایه ۲ UDP</span></button>
+        <button type="button" class="choice-card" id="eng-wireguard" onclick="pickEngine('wireguard')"><span class="choice-title">WireGuard</span><span class="choice-desc" data-t="eng_wg_d">رمزنگاری‌شده</span></button>
+      </div>
+    </div>
+    <div class="field" id="mt-tr-wrap">
+      <label data-t="mt_tr">پروتکل انتقال</label>
+      <select id="mt-transport"><option value="tlsmux">TLSMUX</option><option value="tls">TLS (uTLS)</option><option value="failover">Failover</option><option value="xhttpsmux">XHTTPSMUX</option><option value="tcpmux">TCPMUX</option><option value="realitymux">REALITYMUX</option><option value="xhttps">XHTTPS (H2)</option><option value="tcp">TCP</option><option value="reality">REALITY</option><option value="wssmux">WSSMUX</option><option value="grpcmux">gRPCMUX</option><option value="wss">WSS</option><option value="obfsmux">OBFSMUX</option><option value="grpc">gRPC</option><option value="obfs">OBFS</option><option value="xhttpmux">XHTTPMUX</option><option value="wsmux">WSMUX</option><option value="xhttp">XHTTP</option><option value="ws">WS</option><option value="udp">UDP</option></select>
+    </div>
+    <div class="field">
+      <label data-t="mt_ports">پورت‌های سرویس (با ویرگول جدا کنید)</label>
+      <input id="mt-ports" type="text" class="mono" placeholder="443, 8443, 2083">
+      <div class="flexw" style="margin-top:7px;">
+        <button type="button" class="btn btn-sm" onclick="addPortChip('443')">+ 443</button>
+        <button type="button" class="btn btn-sm" onclick="addPortChip('8443')">+ 8443</button>
+        <button type="button" class="btn btn-sm" onclick="addPortChip('2083')">+ 2083</button>
+        <button type="button" class="btn btn-sm" onclick="addPortChip('2096')">+ 2096</button>
+      </div>
+    </div>
+    <details style="margin-bottom:14px; padding:10px 14px; border-radius:14px; background:var(--row); border:1px solid var(--border);">
+      <summary style="cursor:pointer; font-size:.8rem; font-weight:800; color:var(--muted);" data-t="mt_more">تنظیمات اختیاری</summary>
+      <div class="grid3" style="margin-top:10px;">
+        <div class="field" style="margin:0;"><label data-t="mt_tport">پورت داخلی تانل</label><input id="mt-tport" type="number" class="mono" placeholder="Auto"></div>
+        <div class="field" style="margin:0;"><label data-t="mt_token">توکن</label><input id="mt-token" type="text" class="mono" placeholder="Auto"></div>
+        <div class="field" style="margin:0;"><label data-t="mt_subnet">سابنت کرنل</label><input id="mt-subnet" type="text" class="mono" placeholder="10.10.20"></div>
+      </div>
+    </details>
+    <div class="flexw" style="justify-content:flex-end;">
+      <button type="button" class="btn" onclick="closeM('m-tun')" data-t="cancel">انصراف</button>
+      <button type="button" class="btn btn-primary" id="mt-create-btn" onclick="createSimpleTunnel()" data-t="mt_create">✨ ساخت و اتصال</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-bg" id="m-mon">
+  <div class="card modal-box">
+    <div class="between" style="margin-bottom:14px;">
+      <h3 style="margin:0;" id="mm-title">+</h3>
+      <button type="button" class="btn btn-sm" onclick="closeM('m-mon')">✕</button>
+    </div>
+    <input type="hidden" id="mm-id" value="0">
+    <div class="grid2">
+      <div class="field"><label data-t="mm_name">نام مانیتور</label><input id="mm-name" type="text"></div>
+      <div class="field"><label data-t="mm_type">نوع بررسی</label><select id="mm-type"><option value="http">HTTP / HTTPS</option><option value="tcp">TCP</option><option value="ping">ICMP Ping</option><option value="dns">DNS</option></select></div>
+    </div>
+    <div class="field"><label data-t="mm_target">آدرس هدف</label><input id="mm-target" type="text" class="mono" placeholder="https://example.com"></div>
+    <div class="grid3">
+      <div class="field"><label data-t="mm_int">بازه (ثانیه)</label><input id="mm-int" type="number" class="mono" value="60" min="15"></div>
+      <div class="field"><label data-t="mm_to">تایم‌اوت (ثانیه)</label><input id="mm-to" type="number" class="mono" value="8" min="2"></div>
+      <div class="field"><label data-t="mm_from">مبدا بررسی</label><select id="mm-from"><option value="master">Master</option><option value="outbound">Outbound</option></select></div>
+    </div>
+    <div class="flexw" style="justify-content:flex-end;">
+      <button type="button" class="btn" onclick="closeM('m-mon')" data-t="cancel">انصراف</button>
+      <button type="button" class="btn btn-primary" onclick="saveMonitor()" data-t="save">ذخیره</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-bg" id="m-out">
+  <div class="card modal-box">
+    <div class="between" style="margin-bottom:12px;">
+      <h3 style="margin:0;" id="mo-title">Logs</h3>
+      <button type="button" class="btn btn-sm" onclick="closeM('m-out')">✕</button>
+    </div>
+    <pre class="code-box mono" id="mo-body">...</pre>
+  </div>
+</div>
+
+<div class="modal-bg" id="s-tier-splash" style="z-index:2200;">
+  <div class="card modal-box" style="max-width:450px; text-align:center; padding:28px 24px;">
+    <div class="flexw" style="justify-content:center; margin-bottom:16px;">
+      <span class="chip" id="sts-old" style="font-size:.82rem;"></span>
+      <span id="sts-arr" style="font-weight:900; color:var(--muted);">⬅</span>
+      <span class="chip" id="sts-new" style="font-size:.84rem; color:var(--accent); border-color:var(--accent);"></span>
+    </div>
+    <h3 id="sts-title" style="margin:0 0 8px;"></h3>
+    <p id="sts-desc" class="hint" style="margin:0 0 18px;"></p>
+    <div class="flexw" style="justify-content:center;">
+      <button type="button" class="btn btn-primary hidden" id="sts-renew" onclick="closeM('s-tier-splash'); goTab('settings')">🔑 <span data-t="renew_btn">تمدید لایسنس</span></button>
+      <button type="button" class="btn" onclick="closeM('s-tier-splash')" data-t="ok_got_it">متوجه شدم</button>
+    </div>
+  </div>
+</div>
+
+<div id="s-lock-screen" class="center-screen" style="z-index:2400; background:rgba(4,9,22,.92); backdrop-filter:blur(16px);">
+  <div class="card login-card" style="border-color:color-mix(in srgb, var(--red) 60%, var(--border));">
+    <div style="font-size:2.4rem; margin-bottom:10px;">🔒</div>
+    <h3 style="margin:0 0 8px; color:var(--red);" data-t="locked_title">پنل قفل شده است</h3>
+    <p id="s-lock-msg" class="hint" style="margin:0 0 18px;"></p>
+    <div class="field"><input id="s-lock-tok" type="text" class="mono"></div>
+    <button type="button" class="btn btn-primary" style="width:100%;" onclick="activateFromLock()" data-t="unlock_btn">باز کردن قفل</button>
+  </div>
+</div>
+
+<div id="s-owner-hub" style="position:fixed; inset:0; z-index:2100; display:none; background:#0b1020;">
+  <iframe id="s-owner-frame" title="MLicense Owner Hub" style="width:100%; height:100%; border:0; display:block;"></iframe>
+</div>
+
+<div id="s-inc-stack" aria-live="polite"></div>
+<div id="s-toast"></div>
+
+<script>
+const $ = id => document.getElementById(id);
+const ls = {
+  get(k, d) { try { const v = localStorage.getItem(k); return v === null ? d : v; } catch (e) { return d; } },
+  set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} },
+  del(k) { try { localStorage.removeItem(k); } catch (e) {} }
+};
+
+let token = ls.get('mc_token', '');
+let lang = ls.get('mc_lang', 'fa') === 'en' ? 'en' : 'fa';
+let theme = ls.get('mc_main_theme', 'dark') === 'light' ? 'light' : 'dark';
+let palette = ls.get('mc_main_palette', 'sky');
+let curTab = 'home';
+let SERVERS = [], TUNNELS = [], MONITORS = [], MON_INC = [], TUN_LIVE = {};
+let MC_LIC = null, _licOffset = 0, _lastTier = null, _bcCurId = 0, _timers = [], _tunBusy = false;
+const _srvPrev = {}, _srvDownAt = {}, _tunPrev = {}, _tunDownAt = {};
+let _srvInited = false, _incidents = [];
+
+const PALETTES = [
+  { id: 'sky',     fa: 'آبی آسمانی',  en: 'Sky Indigo',  grad: 'linear-gradient(135deg,#38bdf8,#6366f1)' },
+  { id: 'emerald', fa: 'سبز زمردی',   en: 'Emerald',     grad: 'linear-gradient(135deg,#10b981,#0ea5e9)' },
+  { id: 'violet',  fa: 'بنفش نئون',   en: 'Violet',      grad: 'linear-gradient(135deg,#a855f7,#ec4899)' },
+  { id: 'amber',   fa: 'طلایی کهربا', en: 'Amber Gold',  grad: 'linear-gradient(135deg,#f59e0b,#ef4444)' },
+  { id: 'rose',    fa: 'سرخ رز',      en: 'Rose Pulse',  grad: 'linear-gradient(135deg,#f43f5e,#8b5cf6)' },
+  { id: 'cyan',    fa: 'فیروزه‌ای',   en: 'Ocean Cyan',  grad: 'linear-gradient(135deg,#06b6d4,#3b82f6)' }
+];
+
+const DICT = {
+  fa: {
+    login_title: 'ورود به پنل', login_sub: 'نام کاربری و رمز عبور خود را وارد کنید',
+    username: 'نام کاربری', password: 'رمز عبور', twofa_code: 'کد ۶ رقمی تایید دو مرحله‌ای', sign_in: 'ورود به پنل',
+    mode_simple_short: 'ساده', tab_home: 'خانه', tab_servers: 'سرورها', tab_tunnels: 'تانل‌ها', tab_monitor: 'مانیتورینگ', tab_settings: 'تنظیمات',
+    new_tun: 'ساخت تانل جدید', add_srv: 'افزودن سرور', st_srvs: 'سرورهای آنلاین', st_tuns: 'تانل‌های متصل', st_mons: 'مانیتورهای سالم', st_panel: 'مصرف سرور پنل',
+    guide_title: '🚀 راهنمای سریع شروع', guide_sub: 'برای راه‌اندازی کامل، این ۳ قدم ساده را انجام دهید:', refresh_all: 'بررسی همه',
+    s1_t: 'افزودن سرور ایران', s1_d: 'آی‌پی و رمز عبور سرور ایران را وارد کنید.', s1_b: '+ افزودن سرور ایران',
+    s2_t: 'افزودن سرور خارج', s2_d: 'آی‌پی و رمز عبور سرور خارج را اضافه کنید.', s2_b: '+ افزودن سرور خارج',
+    s3_t: 'ساخت اولین تانل', s3_d: 'پروتکل دلخواه و پورت‌ها را انتخاب کنید.', s3_b: '⚡ ساخت تانل',
+    srv_sub: 'وضعیت همه سرورها به‌صورت خودکار بررسی می‌شود', check_now: 'بررسی همه', iran_srvs: 'سرورهای ایران', for_srvs: 'سرورهای خارج', add_iran: 'افزودن ایران', add_for: 'افزودن خارج',
+    tun_sub: 'وضعیت اتصال واقعی، پینگ و سرعت هر ۳ ثانیه به‌روزرسانی می‌شود', refresh: 'بروزرسانی',
+    mon_sub: 'بررسی مداوم در دسترس بودن سرورها، تانل‌ها و دامنه‌ها', imp_srvs: 'افزودن خودکار سرورها', imp_tuns: 'افزودن خودکار تانل‌ها', new_mon: 'مانیتور جدید',
+    mon_total: 'کل مانیتورها', mon_up: 'سالم', mon_down: 'قطع', mon_avg: 'میانگین پایداری', mon_inc_title: '🕒 رویدادهای اخیر مانیتورینگ',
+    mode_title: '🎛️ حالت نمایش پنل', mode_sub: 'هر زمان بدون از دست دادن اطلاعات می‌توانید بین هر سه رابط کاربری جابه‌جا شوید.',
+    mode_simple: 'حالت ساده', mode_simple_desc: 'منوی خلوت و راحت با دسترسی کامل به سرورها، همه تانل‌ها و مانیتورینگ.',
+    mode_v2: 'پیشرفته نسخه ۲', mode_v2_desc: 'رابط پیشرفته کاملاً بازطراحی‌شده، یکدست و تمیز با تمام ابزارهای حرفه‌ای.',
+    mode_classic: 'پیشرفته کلاسیک', mode_classic_desc: 'نسخه کامل قبلی پنل به همراه استودیوی تم و دسته تم جدید.',
+    active_lbl: 'فعال', switch_lbl: 'انتخاب', app_title: '🎨 رنگ‌بندی، ظاهر و زبان',
+    lic_title: '🔑 اشتراک و لایسنس', owner_hub: 'مدیریت لایسنس‌ها', sync: 'همگام‌سازی', lic_type: 'نوع حساب', lic_exp: 'اعتبار', lic_ph: 'کد لایسنس خود را وارد کنید',
+    activate: 'فعال‌سازی', renew_btn: 'تمدید لایسنس', pw_title: '🔐 تغییر رمز ورود', pw_cur: 'رمز فعلی', pw_new: 'رمز جدید (حداقل ۸ کاراکتر)', pw_save: 'ذخیره رمز جدید',
+    maint_title: '💾 بکاپ و بروزرسانی', maint_sub: 'بکاپ کامل دیتابیس بگیرید یا پنل را با یک کلیک بروزرسانی کنید.', dl_bak: 'دانلود بکاپ', upd_ir: 'آپدیت از ایران', upd_gh: 'آپدیت از گیت‌هاب', logout: 'خروج از حساب',
+    ms_where: 'موقعیت سرور', role_iran: 'سرور ایران', role_iran_d: 'سرور ورودی داخل ایران', role_for: 'سرور خارج', role_for_d: 'سرور مقصد خارج از کشور',
+    ms_name: 'نام سرور', ms_ip: 'آی‌پی سرور', ms_pass: 'رمز عبور SSH', ms_more: 'تنظیمات بیشتر SSH', ssh_port: 'پورت SSH', cancel: 'انصراف', save: 'ذخیره',
+    mt_title: '⚡ ساخت تانل جدید', mt_sub: 'تمام موتورهای تانل در دسترس هستند؛ پورت آزاد و توکن خودکار ساخته می‌شوند.', mt_name: 'نام تانل', mt_ipmode: 'حالت آی‌پی',
+    mt_engine: 'موتور تانل', mt_tr: 'پروتکل انتقال', mt_ports: 'پورت‌های سرویس (با ویرگول جدا کنید)', mt_more: 'تنظیمات اختیاری',
+    mt_tport: 'پورت داخلی تانل', mt_token: 'توکن', mt_subnet: 'سابنت کرنل', mt_create: '✨ ساخت و اتصال',
+    eng_bh_d: 'پایدار و کامل', eng_rh_d: 'سبک و سریع', eng_pq_d: 'ضد فیلتر خام', eng_gre_d: 'کرنل سریع', eng_i6_d: 'روی IPv6', eng_ip_d: 'سبک کرنل', eng_vx_d: 'لایه ۲ UDP', eng_wg_d: 'رمزنگاری‌شده',
+    mm_name: 'نام مانیتور', mm_type: 'نوع بررسی', mm_target: 'آدرس هدف', mm_int: 'بازه (ثانیه)', mm_to: 'تایم‌اوت (ثانیه)', mm_from: 'مبدا بررسی',
+    open: 'باز کردن', ok_got_it: 'متوجه شدم', locked_title: 'پنل قفل شده است', unlock_btn: 'باز کردن قفل',
+    online: 'آنلاین', offline: 'آفلاین', connected: 'متصل', disconnected: 'قطع', checking: 'در حال بررسی',
+    up: 'سالم', down: 'قطع', pending: 'در انتظار', done: 'انجام شد',
+    test: 'تست', setup: 'نصب پیش‌نیاز', start: 'شروع', stop: 'توقف', restart: 'ری‌استارت', logs: 'لاگ', reset_traf: 'صفر کردن ترافیک',
+    dark: 'تاریک', light: 'روشن', unlimited: 'نامحدود', grace: 'مهلت ۱ ساعته', locked: 'قفل', ports_lbl: 'پورت‌ها'
+  },
+  en: {
+    login_title: 'Sign In', login_sub: 'Enter your panel username and password',
+    username: 'Username', password: 'Password', twofa_code: '6-Digit 2FA Code', sign_in: 'Sign In',
+    mode_simple_short: 'Simple', tab_home: 'Home', tab_servers: 'Servers', tab_tunnels: 'Tunnels', tab_monitor: 'Monitor', tab_settings: 'Settings',
+    new_tun: 'New Tunnel', add_srv: 'Add Server', st_srvs: 'Online Servers', st_tuns: 'Connected Tunnels', st_mons: 'Healthy Monitors', st_panel: 'Panel Server Load',
+    guide_title: '🚀 Quick Start Guide', guide_sub: 'Complete these 3 easy steps to get connected:', refresh_all: 'Check All',
+    s1_t: 'Add Iran Server', s1_d: 'Enter your Iran server IP and SSH password.', s1_b: '+ Add Iran Server',
+    s2_t: 'Add Foreign Server', s2_d: 'Add your Foreign exit server IP and password.', s2_b: '+ Add Foreign Server',
+    s3_t: 'Create First Tunnel', s3_d: 'Pick any tunnel engine and enter your ports.', s3_b: '⚡ Create Tunnel',
+    srv_sub: 'All servers are probed automatically in the background', check_now: 'Check All', iran_srvs: 'Iran Servers', for_srvs: 'Foreign Servers', add_iran: 'Add Iran', add_for: 'Add Foreign',
+    tun_sub: 'Real connection status, ping, and live speed update every 3 seconds', refresh: 'Refresh',
+    mon_sub: 'Continuous uptime checks for servers, tunnels, and websites', imp_srvs: 'Import Servers', imp_tuns: 'Import Tunnels', new_mon: 'New Monitor',
+    mon_total: 'Total Monitors', mon_up: 'Up', mon_down: 'Down', mon_avg: 'Avg Uptime', mon_inc_title: '🕒 Recent Monitor Incidents',
+    mode_title: '🎛️ Panel Interface Mode', mode_sub: 'Switch freely between all three interfaces anytime without losing any data.',
+    mode_simple: 'Simple Mode', mode_simple_desc: 'Clean, uncluttered layout with full access to Servers, all Tunnel engines, and Monitor.',
+    mode_v2: 'Advanced v2', mode_v2_desc: 'Completely redesigned uniform Advanced UI with every power tool cleanly organized.',
+    mode_classic: 'Advanced Classic', mode_classic_desc: 'Original full control panel including Theme Studio and the new Main theme.',
+    active_lbl: 'Active', switch_lbl: 'Switch', app_title: '🎨 Colors, Theme & Language',
+    lic_title: '🔑 License & Account', owner_hub: 'Owner Hub', sync: 'Sync', lic_type: 'Account Tier', lic_exp: 'Expires', lic_ph: 'Enter your license token',
+    activate: 'Activate', renew_btn: 'Renew License', pw_title: '🔐 Change Password', pw_cur: 'Current Password', pw_new: 'New Password (min 8 chars)', pw_save: 'Update Password',
+    maint_title: '💾 Backup & Update', maint_sub: 'Download a full database backup or update MControl in one click.', dl_bak: 'Download Backup', upd_ir: 'Update (Iran Mirror)', upd_gh: 'Update (GitHub)', logout: 'Sign Out',
+    ms_where: 'Server Location', role_iran: 'Iran Server', role_iran_d: 'Entry server inside Iran', role_for: 'Foreign Server', role_for_d: 'Exit server abroad',
+    ms_name: 'Server Name', ms_ip: 'Server IP', ms_pass: 'SSH Password', ms_more: 'More SSH Options', ssh_port: 'SSH Port', cancel: 'Cancel', save: 'Save',
+    mt_title: '⚡ Create New Tunnel', mt_sub: 'All 8 tunnel engines available — free port and token are auto-generated.', mt_name: 'Tunnel Name', mt_ipmode: 'IP Mode',
+    mt_engine: 'Tunnel Engine', mt_tr: 'Transport Protocol', mt_ports: 'Forward Ports (comma-separated)', mt_more: 'Optional Settings',
+    mt_tport: 'Tunnel Port', mt_token: 'Token', mt_subnet: 'Kernel Subnet', mt_create: '✨ Create & Connect',
+    eng_bh_d: 'Stable & versatile', eng_rh_d: 'Lightweight & fast', eng_pq_d: 'Raw anti-filter', eng_gre_d: 'Fast kernel', eng_i6_d: 'Over IPv6', eng_ip_d: 'Slim kernel', eng_vx_d: 'Layer 2 UDP', eng_wg_d: 'Encrypted',
+    mm_name: 'Monitor Name', mm_type: 'Check Type', mm_target: 'Target Address', mm_int: 'Interval (sec)', mm_to: 'Timeout (sec)', mm_from: 'Probe From',
+    open: 'Open', ok_got_it: 'Continue', locked_title: 'Panel Locked', unlock_btn: 'Activate & Unlock',
+    online: 'Online', offline: 'Offline', connected: 'Connected', disconnected: 'Disconnected', checking: 'Checking',
+    up: 'Up', down: 'Down', pending: 'Pending', done: 'Done',
+    test: 'Test', setup: 'Setup', start: 'Start', stop: 'Stop', restart: 'Restart', logs: 'Logs', reset_traf: 'Reset Traffic',
+    dark: 'Dark', light: 'Light', unlimited: 'Unlimited', grace: '1h Grace', locked: 'Locked', ports_lbl: 'Ports'
+  }
+};
+
+function t(k) { return (DICT[lang] && DICT[lang][k]) || (DICT.en[k]) || k; }
+function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c])); }
+let _toastT = null;
+function toast(msg, isErr) { const el = $('s-toast'); el.textContent = msg; el.className = isErr ? 'show err' : 'show'; clearTimeout(_toastT); _toastT = setTimeout(() => { el.className = ''; }, 3400); }
+function copyStr(val, label) {
+  const s = String(val || '').trim(); if (!s) return;
+  const done = () => toast('✔ ' + (label || s) + (lang === 'fa' ? ' کپی شد' : ' copied'));
+  if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(s).then(done).catch(() => fallbackCopy(s, done));
+  else fallbackCopy(s, done);
+}
+function fallbackCopy(s, cb) { try { const ta = document.createElement('textarea'); ta.value = s; ta.style.position = 'fixed'; ta.style.top = '-9999px'; document.body.appendChild(ta); ta.select(); document.execCommand('copy'); document.body.removeChild(ta); if (cb) cb(); } catch (e) {} }
+
+function renderPalettes() {
+  const box = $('s-pal-grid'); if (!box) return;
+  box.innerHTML = PALETTES.map(p => `<button type="button" class="pal-btn ${palette === p.id ? 'selected' : ''}" onclick="setPalette('${p.id}')"><span class="pal-dot" style="background:${p.grad};"></span><span>${esc(lang === 'fa' ? p.fa : p.en)}</span></button>`).join('');
+}
+function setPalette(id) { palette = id; ls.set('mc_main_palette', id); document.documentElement.setAttribute('data-palette', id); renderPalettes(); }
+
+function applyAppearance() {
+  document.documentElement.setAttribute('data-theme', theme);
+  document.documentElement.setAttribute('data-palette', palette);
+  document.documentElement.setAttribute('lang', lang);
+  document.documentElement.setAttribute('dir', lang === 'fa' ? 'rtl' : 'ltr');
+  document.title = lang === 'fa' ? 'MControl — حالت ساده' : 'MControl — Simple Mode';
+  document.querySelectorAll('[data-t]').forEach(el => { const k = el.getAttribute('data-t'); if (DICT[lang][k]) el.textContent = DICT[lang][k]; });
+  document.querySelectorAll('[data-ph]').forEach(el => { const k = el.getAttribute('data-ph'); if (DICT[lang][k]) el.placeholder = DICT[lang][k]; });
+  if ($('s-lang-btn')) $('s-lang-btn').textContent = lang === 'fa' ? 'EN' : 'FA';
+  if ($('sl-lang-btn')) $('sl-lang-btn').textContent = lang === 'fa' ? 'EN' : 'FA';
+  if ($('s-theme-lbl')) $('s-theme-lbl').textContent = theme === 'dark' ? t('dark') : t('light');
+  if ($('s-lang-lbl')) $('s-lang-lbl').textContent = lang === 'fa' ? 'فارسی' : 'English';
+  renderPalettes(); renderHome(); renderServers(); renderTunnels(); renderMonitors(); tickLicenseUI();
+}
+function toggleSimpleTheme() { theme = theme === 'dark' ? 'light' : 'dark'; ls.set('mc_main_theme', theme); applyAppearance(); }
+function toggleSimpleLang() { lang = lang === 'fa' ? 'en' : 'fa'; ls.set('mc_lang', lang); applyAppearance(); }
+
+async function api(path, method, body) {
+  const opt = { method: method || 'GET', headers: {} };
+  if (token) opt.headers['Authorization'] = 'Bearer ' + token;
+  if (body !== undefined && body !== null) { opt.headers['Content-Type'] = 'application/json'; opt.body = JSON.stringify(body); }
+  try {
+    const r = await fetch(path, opt); const txt = await r.text();
+    if (r.status === 401 && path !== 'api/login') { token = ''; ls.del('mc_token'); stopAllTimers(); $('s-app').classList.add('hidden'); $('s-login-screen').classList.add('active'); return { ok: false, error: 'Unauthorized' }; }
+    if (r.status === 423) { let p = null; try { p = JSON.parse(txt); } catch (e) {} showLock((p && p.error) || ''); return p || { ok: false, locked: true }; }
+    try { return JSON.parse(txt); } catch (e) { return { ok: false, error: 'HTTP ' + r.status }; }
+  } catch (e) { return { ok: false, error: e.message || 'Network error' }; }
+}
+
+async function switchUIMode(mode) {
+  ls.set('mc_ui_mode', mode);
+  if (token) { try { await api('api/ui/mode', 'POST', { mode }); } catch (e) {} }
+  if (mode === 'advanced') window.location.href = './?mode=advanced';
+  else if (mode === 'advanced_v2') window.location.href = 'advanced-v2.html';
+  else toast(lang === 'fa' ? '✔ هم‌اکنون در حالت ساده هستید' : '✔ Already in Simple Mode');
+}
+
+function goTab(name) {
+  curTab = name;
+  ['home','servers','tunnels','monitor','settings'].forEach(tb => {
+    if ($('sp-' + tb)) $('sp-' + tb).classList.toggle('hidden', tb !== name);
+    if ($('sn-' + tb)) $('sn-' + tb).classList.toggle('active', tb === name);
+    if ($('sm-' + tb)) $('sm-' + tb).classList.toggle('active', tb === name);
+  });
+  if (name === 'tunnels') loadTunnels().then(() => refreshSimpleTunnelsLive());
+  if (name === 'servers') loadServers();
+  if (name === 'monitor') loadMonitors();
+  if (name === 'settings') loadLicense();
+}
+function openM(id) { if ($(id)) $(id).classList.add('active'); }
+function closeM(id) { if ($(id)) $(id).classList.remove('active'); }
+
+function fmtDur(ms) {
+  const s = Math.max(1, Math.round(ms / 1000));
+  if (s < 60) return s + (lang === 'fa' ? ' ثانیه' : 's');
+  const m = Math.floor(s / 60), rem = s % 60;
+  return lang === 'fa' ? (rem ? `${m} دقیقه و ${rem} ثانیه` : `${m} دقیقه`) : (rem ? `${m}m ${rem}s` : `${m}m`);
+}
+function renderIncidents() {
+  const box = $('s-inc-stack'); if (!box) return;
+  box.innerHTML = _incidents.slice(0, 4).map(it => `<div class="s-inc-item ${it.kind}" onclick="goTab('${it.tab}')"><span class="s-inc-dot"></span><div style="flex:1; min-width:0;"><div style="font-weight:900; font-size:.79rem;">${esc(it.title)}</div><div class="hint" style="font-size:.69rem;">${esc(it.sub)}</div></div><button type="button" style="border:0; background:transparent; color:var(--muted); cursor:pointer; font-weight:900;" onclick="event.stopPropagation(); dismissInc('${it.id}')">✕</button></div>`).join('');
+}
+function dismissInc(id) { _incidents = _incidents.filter(x => x.id !== id); renderIncidents(); }
+function pushInc(key, kind, title, sub, tab, ttl) {
+  _incidents = _incidents.filter(x => x.key !== key);
+  const id = 'i' + Date.now() + Math.floor(Math.random()*999);
+  _incidents.unshift({ id, key, kind, title, sub, tab });
+  if (_incidents.length > 6) _incidents.pop();
+  renderIncidents();
+  if (ttl > 0) setTimeout(() => dismissInc(id), ttl);
+}
+function checkSrvIncidents(list) {
+  const nowStr = new Date().toLocaleTimeString();
+  if (!_srvInited) { list.forEach(s => { _srvPrev[s.id] = s.status === 'online' ? 'online' : 'offline'; if (_srvPrev[s.id] === 'offline') _srvDownAt[s.id] = Date.now(); }); _srvInited = true; return; }
+  list.forEach(s => {
+    const cur = s.status === 'online' ? 'online' : 'offline', prev = _srvPrev[s.id]; _srvPrev[s.id] = cur;
+    if (!prev || prev === cur) return;
+    if (cur === 'offline') { _srvDownAt[s.id] = Date.now(); pushInc('srv:' + s.id, 'down', lang === 'fa' ? `سرور ${s.name} خاموش شد` : `Server ${s.name} went offline`, `${s.host} • ${nowStr}`, 'servers', 180000); }
+    else { const dur = _srvDownAt[s.id] ? fmtDur(Date.now() - _srvDownAt[s.id]) : ''; delete _srvDownAt[s.id]; pushInc('srv:' + s.id, 'up', lang === 'fa' ? `سرور ${s.name} روشن شد` : `Server ${s.name} is back online`, (dur ? (lang === 'fa' ? `پس از ${dur} • ` : `after ${dur} • `) : '') + nowStr, 'servers', 20000); }
+  });
+}
+function checkTunIncident(tu, isConn) {
+  const cur = isConn ? 'on' : 'off', prev = _tunPrev[tu.id]; _tunPrev[tu.id] = cur;
+  if (!prev) { if (!isConn) _tunDownAt[tu.id] = Date.now(); return; }
+  if (prev === cur) return;
+  const nowStr = new Date().toLocaleTimeString();
+  if (!isConn) { _tunDownAt[tu.id] = Date.now(); pushInc('tun:' + tu.id, 'warn', lang === 'fa' ? `تانل ${tu.name} قطع شد` : `Tunnel ${tu.name} disconnected`, nowStr, 'tunnels', 120000); }
+  else { const dur = _tunDownAt[tu.id] ? fmtDur(Date.now() - _tunDownAt[tu.id]) : ''; delete _tunDownAt[tu.id]; pushInc('tun:' + tu.id, 'up', lang === 'fa' ? `تانل ${tu.name} متصل شد` : `Tunnel ${tu.name} connected`, (dur ? (lang === 'fa' ? `پس از ${dur} • ` : `after ${dur} • `) : '') + nowStr, 'tunnels', 18000); }
+}
+
+function renderHome() {
+  const irSrvs = SERVERS.filter(s => s.role === 'iran'), forSrvs = SERVERS.filter(s => s.role !== 'iran');
+  const onSrvs = SERVERS.filter(s => s.status === 'online').length, offSrvs = SERVERS.length - onSrvs;
+  const connTuns = TUNNELS.filter(tu => { const lv = TUN_LIVE[String(tu.id)]; return lv && typeof lv.connected === 'boolean' ? lv.connected : (tu.status === 'active'); }).length;
+  const upMons = MONITORS.filter(m => m.status === 'up').length;
+  if ($('st-srvs')) $('st-srvs').textContent = `${onSrvs} / ${SERVERS.length}`;
+  if ($('st-tuns')) $('st-tuns').textContent = `${connTuns} / ${TUNNELS.length}`;
+  if ($('st-mons')) $('st-mons').textContent = `${upMons} / ${MONITORS.length}`;
+  const hero = $('s-hero');
+  if (hero) {
+    hero.classList.remove('is-ok', 'is-warn');
+    if (SERVERS.length === 0) { $('s-hero-ico').textContent = '👋'; $('s-hero-title').textContent = lang === 'fa' ? 'خوش آمدید! بیایید شروع کنیم' : 'Welcome! Let’s get started'; $('s-hero-sub').textContent = lang === 'fa' ? 'یک سرور ایران و یک سرور خارج اضافه کنید تا اولین تانل را بسازید.' : 'Add one Iran server and one Foreign server to create your first tunnel.'; }
+    else if (offSrvs > 0) { hero.classList.add('is-warn'); $('s-hero-ico').textContent = '⚠️'; $('s-hero-title').textContent = lang === 'fa' ? `${offSrvs} سرور در دسترس نیست` : `${offSrvs} server(s) offline`; $('s-hero-sub').textContent = lang === 'fa' ? 'برای بررسی وضعیت سرورهای خاموش وارد بخش سرورها شوید.' : 'Open the Servers tab to inspect offline nodes.'; }
+    else if (TUNNELS.length === 0) { $('s-hero-ico').textContent = '⚡'; $('s-hero-title').textContent = lang === 'fa' ? 'همه سرورها آنلاین هستند' : 'All servers are online'; $('s-hero-sub').textContent = lang === 'fa' ? 'حالا می‌توانید اولین تانل خود را بسازید.' : 'You are ready to create your first tunnel.'; }
+    else { hero.classList.add('is-ok'); $('s-hero-ico').textContent = '✅'; $('s-hero-title').textContent = lang === 'fa' ? 'همه‌چیز سالم و متصل است' : 'Everything is healthy and connected'; $('s-hero-sub').textContent = lang === 'fa' ? `${onSrvs} سرور آنلاین، ${connTuns} تانل متصل و ${upMons} مانیتور سالم.` : `${onSrvs} online server(s), ${connTuns} connected tunnel(s), and ${upMons} healthy monitor(s).`; }
+  }
+  const setStep = (id, done) => {
+    const c = $(id), n = $(id + '-n'), st = $(id + '-st'); if (!c) return;
+    c.classList.toggle('done', done); if (n) n.textContent = done ? '✓' : id.split('-')[1];
+    if (st) { st.textContent = done ? ('✔ ' + t('done')) : t('pending'); st.style.color = done ? 'var(--green)' : 'var(--muted)'; }
+  };
+  setStep('step-1', irSrvs.length > 0); setStep('step-2', forSrvs.length > 0); setStep('step-3', TUNNELS.length > 0);
+}
+
+async function loadServers() { const r = await api('api/servers'); if (!r || !r.ok) return; SERVERS = r.servers || []; checkSrvIncidents(SERVERS); renderServers(); renderHome(); }
+function parsePct(s) { const m = String(s || '').match(/([0-9]+(?:\.[0-9]+)?)/); return m ? Math.min(100, Math.max(0, parseFloat(m[1]))) : 0; }
+function renderServerList(boxId, list, emptyMsg) {
+  const box = $(boxId); if (!box) return;
+  if (!list.length) { box.innerHTML = `<div class="hint" style="grid-column:1/-1; text-align:center; padding:18px;">${esc(emptyMsg)}</div>`; return; }
+  box.innerHTML = list.map(s => {
+    const on = s.status === 'online', cpuP = parsePct(s.cpu), ramP = parsePct(s.ram);
+    return `<div class="item-card ${on ? 'is-online' : 'is-offline'}"><div class="between"><div class="flexw"><span class="status-pill ${on ? 'ok' : 'err'}"><span class="sdot"></span>${esc(on ? t('online') : t('offline'))}</span><strong style="font-size:.98rem;">${esc(s.name)}</strong></div><span class="chip mono" style="cursor:pointer;" onclick="copyStr('${esc(s.host)}','IP')">📋 ${esc(s.host)}</span></div><div class="meter-row"><div class="meter"><div class="meter-lbl"><span>CPU</span><span class="mono">${esc(s.cpu || '—')}</span></div><div class="meter-bar"><div class="meter-fill" style="width:${cpuP}%;"></div></div></div><div class="meter"><div class="meter-lbl"><span>RAM</span><span class="mono">${esc(s.ram || '—')}</span></div><div class="meter-bar"><div class="meter-fill" style="width:${ramP}%;"></div></div></div></div><div class="between"><div class="flexw">${s.ping_ms ? `<span class="chip mono">⚡ ${esc(s.ping_ms)}</span>` : ''}${s.uptime ? `<span class="chip mono">⏱ ${esc(s.uptime)}</span>` : ''}</div><div class="flexw"><button type="button" class="btn btn-sm" onclick="probeOneSimple(${s.id})">🔄 ${esc(t('test'))}</button><button type="button" class="btn btn-sm btn-ok" onclick="installSimplePrereqs(${s.id}, '${esc(s.role)}', this)">📦 ${esc(t('setup'))}</button><button type="button" class="btn btn-sm" onclick="openEditServer(${s.id})">✏️</button><button type="button" class="btn btn-sm btn-danger" onclick="deleteSimpleServer(${s.id}, '${esc(s.name)}')">🗑️</button></div></div></div>`;
+  }).join('');
+}
+function renderServers() {
+  renderServerList('s-srv-iran-list', SERVERS.filter(s => s.role === 'iran'), lang === 'fa' ? 'هنوز سرور ایرانی اضافه نشده است.' : 'No Iran servers added yet.');
+  renderServerList('s-srv-for-list', SERVERS.filter(s => s.role !== 'iran'), lang === 'fa' ? 'هنوز سرور خارجی اضافه نشده است.' : 'No Foreign servers added yet.');
+}
+function pickSrvRole(role) { $('ms-role').value = role; $('ms-role-iran').classList.toggle('selected', role === 'iran'); $('ms-role-foreign').classList.toggle('selected', role !== 'iran'); }
+function openAddServerModal(role) { $('ms-id').value = '0'; $('ms-title').textContent = lang === 'fa' ? '+ افزودن سرور جدید' : '+ Add New Server'; $('ms-name').value = ''; $('ms-host').value = ''; $('ms-pass').value = ''; $('ms-user').value = 'root'; $('ms-port').value = '22'; pickSrvRole(role || 'iran'); openM('m-srv'); }
+function openEditServer(id) { const s = SERVERS.find(x => +x.id === +id); if (!s) return; $('ms-id').value = String(s.id); $('ms-title').textContent = (lang === 'fa' ? 'ویرایش سرور — ' : 'Edit Server — ') + s.name; $('ms-name').value = s.name || ''; $('ms-host').value = s.host || ''; $('ms-pass').value = ''; $('ms-user').value = s.username || 'root'; $('ms-port').value = String(s.port || 22); pickSrvRole(s.role || 'iran'); openM('m-srv'); }
+async function saveSimpleServer() {
+  const id = parseInt($('ms-id').value || '0', 10), role = $('ms-role').value || 'iran', host = $('ms-host').value.trim();
+  const name = $('ms-name').value.trim() || ((role === 'iran' ? 'Iran-' : 'Foreign-') + (SERVERS.length + 1)), secret = $('ms-pass').value;
+  if (!host) { toast(lang === 'fa' ? 'آی‌پی سرور را وارد کنید' : 'Enter server IP', true); return; }
+  if (!id && !secret) { toast(lang === 'fa' ? 'رمز عبور را وارد کنید' : 'Enter SSH password', true); return; }
+  const btn = $('ms-save-btn'); btn.disabled = true;
+  try {
+    const payload = { name, role, host, port: parseInt($('ms-port').value || '22', 10) || 22, username: $('ms-user').value.trim() || 'root', auth_type: 'password', secret };
+    const r = id ? await api('api/servers/' + id, 'PUT', payload) : await api('api/servers', 'POST', payload);
+    if (r && r.ok) { toast('✔ ' + t('done')); closeM('m-srv'); await loadServers(); if (r.id) probeOneSimple(r.id); }
+    else toast((r && r.error) || 'Failed', true);
+  } finally { btn.disabled = false; }
+}
+async function probeOneSimple(id) { const r = await api('api/servers/' + id + '/probe', 'POST'); if (r && r.ok) { toast('✔ ' + t('done')); loadServers(); } else toast((r && r.error) || 'Failed', true); }
+async function probeAllSimple() { if (!SERVERS.length) return; const r = await api('api/servers/probe-all', 'POST'); if (r && r.ok && Array.isArray(r.servers)) { SERVERS = r.servers; checkSrvIncidents(SERVERS); renderServers(); renderHome(); toast('✔ ' + t('done')); } }
+async function installSimplePrereqs(id, role, btn) {
+  if (btn) { btn.disabled = true; btn.textContent = '⏳'; }
+  toast(lang === 'fa' ? '📦 در حال نصب پیش‌نیازها...' : '📦 Installing prerequisites...');
+  try { const r = await api('api/servers/' + id + '/setup/run', 'POST', { action: 'all', source: role === 'iran' ? 'mirror' : 'github' }); if (r && r.ok) toast('✔ ' + t('done')); else toast((r && r.error) || 'Failed', true); }
+  finally { if (btn) { btn.disabled = false; btn.textContent = '📦 ' + t('setup'); } }
+}
+async function deleteSimpleServer(id, name) { if (!confirm(lang === 'fa' ? `سرور «${name}» حذف شود؟` : `Delete server "${name}"?`)) return; const r = await api('api/servers/' + id, 'DELETE'); if (r && r.ok) { toast('✔ ' + t('done')); loadServers(); } else toast((r && r.error) || 'Failed', true); }
+
+async function loadTunnels() { const r = await api('api/tunnels'); if (!r || !r.ok) return; TUNNELS = r.tunnels || []; renderTunnels(); renderHome(); }
+function renderTunnels() {
+  const box = $('s-tunnels-list'); if (!box) return;
+  if (!TUNNELS.length) {
+    box.innerHTML = `<div class="card" style="text-align:center; padding:34px 20px;"><div style="font-size:2.4rem; margin-bottom:10px;">⚡</div><h3 style="margin:0 0 6px;">${esc(lang === 'fa' ? 'هنوز تانلی نساخته‌اید' : 'No tunnels yet')}</h3><p class="hint" style="margin:0 0 16px;">${esc(lang === 'fa' ? 'با انتخاب هر موتور دلخواه اولین تانل خود را بسازید.' : 'Create your first tunnel using any supported engine.')}</p><button type="button" class="btn btn-primary btn-lg" onclick="openTunnelWizard()">⚡ ${esc(t('new_tun'))}</button></div>`;
+    return;
+  }
+  box.innerHTML = TUNNELS.map(tu => {
+    const active = tu.status === 'active', lv = TUN_LIVE[String(tu.id)] || null, hasC = lv && typeof lv.connected === 'boolean', conn = active && hasC ? !!lv.connected : false;
+    const stCls = !active ? 'err' : (hasC ? (conn ? 'ok' : 'err') : 'warn');
+    const stTxt = !active ? t('disconnected') : (hasC ? (conn ? (t('connected') + (lv.conn_count > 1 ? ` (${lv.conn_count})` : '')) : t('disconnected')) : t('checking'));
+    const ping = (lv && lv.ping_ms) ? lv.ping_ms : '...', rx = (lv && lv.rx_rate) || '0 B/s', tx = (lv && lv.tx_rate) || '0 B/s', tot = (lv && lv.total_traffic) || '0 B', up = (lv && lv.uptime) || '—';
+    const engLbl = String(tu.engine || '').toUpperCase() + (tu.engine === 'backhaul' && tu.transport ? ':' + String(tu.transport).split('@')[0].toUpperCase() : '');
+    return `<div class="item-card ${stCls === 'ok' ? 'is-online' : (stCls === 'err' ? 'is-offline' : '')}" data-st-card="${tu.id}"><div class="between"><div class="flexw"><span class="status-pill ${stCls}" data-st-pill="${tu.id}" title="${esc((lv && lv.conn_detail) || '')}"><span class="sdot"></span><span data-st-txt="${tu.id}">${esc(stTxt)}</span></span><strong style="font-size:1rem;">${esc(tu.name)}</strong><span class="chip mono">${esc(engLbl)}</span><span class="chip mono" style="color:var(--accent);">⚡ <span data-st-ping="${tu.id}">${esc(ping)}</span></span></div><div class="flexw">${active ? `<button type="button" class="btn btn-sm btn-warn" onclick="tunAct(${tu.id},'stop')">⏹ ${esc(t('stop'))}</button>` : `<button type="button" class="btn btn-sm btn-ok" onclick="tunAct(${tu.id},'start')">▶ ${esc(t('start'))}</button>`}<button type="button" class="btn btn-sm" onclick="tunAct(${tu.id},'restart')">↻ ${esc(t('restart'))}</button><button type="button" class="btn btn-sm" onclick="tunLogs(${tu.id},'${esc(tu.name)}')">📜 ${esc(t('logs'))}</button><button type="button" class="btn btn-sm" onclick="resetTunTraffic(${tu.id})" title="${esc(t('reset_traf'))}">🔄</button><button type="button" class="btn btn-sm btn-danger" onclick="delTun(${tu.id},'${esc(tu.name)}')">🗑️</button></div></div><div class="flexw" style="font-size:.82rem;"><span class="chip">🇮🇷 ${esc(tu.iran_name || 'Iran')} <span class="mono" style="opacity:.8;">(${esc(tu.iran_host || '')})</span></span><span style="font-weight:900; color:var(--accent);">⇄</span><span class="chip">🌍 ${esc(tu.foreign_name || 'Foreign')} <span class="mono" style="opacity:.8;">(${esc(tu.foreign_host || '')})</span></span></div><div class="between" style="font-size:.76rem;"><div class="flexw"><span class="chip mono">${esc(t('ports_lbl'))}: ${esc(tu.ports || '—')}</span><span class="chip mono">↓ <span data-st-rx="${tu.id}">${esc(rx)}</span> • ↑ <span data-st-tx="${tu.id}">${esc(tx)}</span></span><span class="chip mono">Σ <span data-st-tot="${tu.id}">${esc(tot)}</span></span></div><span class="chip mono">⏱ <span data-st-up="${tu.id}">${esc(up)}</span></span></div></div>`;
+  }).join('');
+}
+async function refreshSimpleTunnelsLive() {
+  if (!token || !TUNNELS.length || _tunBusy) return; _tunBusy = true;
+  try {
+    const r = await api('api/tunnels/live-pings'); if (!r || !r.ok || !r.pings) return;
+    Object.entries(r.pings).forEach(([tid, info]) => {
+      TUN_LIVE[String(tid)] = info;
+      const tu = TUNNELS.find(x => String(x.id) === String(tid)), isConn = !!(info && info.connected);
+      if (tu) checkTunIncident(tu, isConn);
+      const card = document.querySelector(`[data-st-card="${tid}"]`), pill = document.querySelector(`[data-st-pill="${tid}"]`), txt = document.querySelector(`[data-st-txt="${tid}"]`);
+      if (card) { card.classList.toggle('is-online', isConn); card.classList.toggle('is-offline', !isConn); }
+      if (pill) { pill.classList.remove('ok', 'err', 'warn'); pill.classList.add(isConn ? 'ok' : 'err'); if (info.conn_detail) pill.title = info.conn_detail; }
+      if (txt) txt.textContent = isConn ? (t('connected') + (info.conn_count > 1 ? ` (${info.conn_count})` : '')) : t('disconnected');
+      const setD = (sel, v) => { const el = document.querySelector(sel); if (el && v != null) el.textContent = v; };
+      setD(`[data-st-ping="${tid}"]`, info.ping_ms || 'N/A'); setD(`[data-st-rx="${tid}"]`, info.rx_rate || '0 B/s'); setD(`[data-st-tx="${tid}"]`, info.tx_rate || '0 B/s'); setD(`[data-st-tot="${tid}"]`, info.total_traffic || '0 B'); setD(`[data-st-up="${tid}"]`, info.uptime || '—');
+    });
+    renderHome();
+  } finally { _tunBusy = false; }
+}
+function pickEngine(eng) { $('mt-engine').value = eng; ['backhaul','rathole','paqet','gre','ip6gre','ipip','vxlan','wireguard'].forEach(k => { if ($('eng-' + k)) $('eng-' + k).classList.toggle('selected', k === eng); }); if ($('mt-tr-wrap')) $('mt-tr-wrap').classList.toggle('hidden', eng !== 'backhaul'); }
+function addPortChip(p) { const inp = $('mt-ports'); const parts = inp.value.split(',').map(x => x.trim()).filter(Boolean); if (!parts.includes(p)) parts.push(p); inp.value = parts.join(', '); }
+function openTunnelWizard() {
+  const ir = SERVERS.filter(s => s.role === 'iran'), fo = SERVERS.filter(s => s.role !== 'iran');
+  if (!ir.length || !fo.length) { toast(lang === 'fa' ? 'ابتدا حداقل یک سرور ایران و یک سرور خارج اضافه کنید' : 'Add at least 1 Iran server and 1 Foreign server first', true); goTab('servers'); return; }
+  $('mt-iran').innerHTML = ir.map(s => `<option value="${s.id}">${esc(s.name)} (${esc(s.host)})</option>`).join('');
+  $('mt-for').innerHTML = fo.map(s => `<option value="${s.id}">${esc(s.name)} (${esc(s.host)})</option>`).join('');
+  $('mt-name').value = 'Tunnel-' + (TUNNELS.length + 1); $('mt-ports').value = '443'; $('mt-tport').value = ''; $('mt-token').value = ''; $('mt-subnet').value = '';
+  pickEngine('backhaul'); openM('m-tun');
+}
+async function createSimpleTunnel() {
+  const iranId = parseInt($('mt-iran').value || '0', 10), forId = parseInt($('mt-for').value || '0', 10), engine = $('mt-engine').value || 'backhaul', ipMode = $('mt-ipmode').value || 'v4', ports = $('mt-ports').value.trim(), name = $('mt-name').value.trim() || ('Tunnel-' + (TUNNELS.length + 1));
+  if (!ports) { toast(lang === 'fa' ? 'حداقل یک پورت وارد کنید' : 'Enter at least one port', true); return; }
+  const transport = engine === 'backhaul' ? ($('mt-transport').value || 'tcpmux') : ipMode;
+  const btn = $('mt-create-btn'); btn.disabled = true;
+  try {
+    let tPort = parseInt($('mt-tport').value || '0', 10) || 0;
+    if (!tPort) { tPort = 30000 + Math.floor(Math.random() * 15000); try { const fp = await api(`api/tunnels/free-port?iran_id=${iranId}&foreign_id=${forId}`); if (fp && fp.ok && fp.port) tPort = +fp.port; } catch (e) {} }
+    const r = await api('api/tunnels', 'POST', { name, engine, transport, iran_server_id: iranId, foreign_server_id: forId, tunnel_port: tPort, token: $('mt-token').value.trim() || ('mc_' + Math.random().toString(36).slice(2, 12)), ports, ip_mode: ipMode, subnet: $('mt-subnet').value.trim() });
+    if (r && r.ok) { toast('✔ ' + t('done')); closeM('m-tun'); goTab('tunnels'); }
+    else toast((r && r.error) || 'Failed', true);
+  } finally { btn.disabled = false; }
+}
+async function tunAct(id, action) { const r = await api('api/tunnels/' + id + '/action', 'POST', { action }); if (r && r.ok) { toast('✔ ' + t('done')); await loadTunnels(); setTimeout(refreshSimpleTunnelsLive, 600); } else toast((r && r.error) || 'Failed', true); }
+async function tunLogs(id, name) { $('mo-title').textContent = t('logs') + ' — ' + name; $('mo-body').textContent = '...'; openM('m-out'); const r = await api('api/tunnels/' + id + '/action', 'POST', { action: 'logs' }); $('mo-body').textContent = (r && r.output) ? r.output : ((r && r.error) || '—'); }
+async function resetTunTraffic(id) { const r = await api('api/tunnels/' + id + '/traffic/reset', 'POST'); if (r && r.ok) { toast('✔ ' + t('done')); refreshSimpleTunnelsLive(); } }
+async function delTun(id, name) { if (!confirm(lang === 'fa' ? `تانل «${name}» حذف شود؟` : `Delete tunnel "${name}"?`)) return; const r = await api('api/tunnels/' + id, 'DELETE'); if (r && r.ok) { toast('✔ ' + t('done')); loadTunnels(); } else toast((r && r.error) || 'Failed', true); }
+
+async function loadMonitors() {
+  const [rm, ri] = await Promise.all([api('api/monitors'), api('api/monitors/incidents')]);
+  if (rm && rm.ok) {
+    MONITORS = rm.monitors || [];
+    if ($('ms-total')) $('ms-total').textContent = rm.total || MONITORS.length;
+    if ($('ms-up')) $('ms-up').textContent = rm.up || 0;
+    if ($('ms-down')) $('ms-down').textContent = rm.down || 0;
+    if ($('ms-avg')) $('ms-avg').textContent = (rm.avg_uptime != null ? rm.avg_uptime : 100) + '%';
+    renderMonitors(); renderHome();
+  }
+  if (ri && ri.ok) { MON_INC = ri.incidents || []; renderMonitorIncidents(); }
+}
+function renderMonitors() {
+  const box = $('s-mon-list'); if (!box) return;
+  if (!MONITORS.length) { box.innerHTML = `<div class="card" style="grid-column:1/-1; text-align:center; padding:26px;"><div class="hint">${esc(lang === 'fa' ? 'هنوز مانیتوری اضافه نشده است.' : 'No monitors yet.')}</div></div>`; return; }
+  box.innerHTML = MONITORS.map(m => {
+    const isUp = m.status === 'up', isDown = m.status === 'down', stCls = isUp ? 'ok' : (isDown ? 'err' : 'warn'), stTxt = isUp ? t('up') : (isDown ? t('down') : t('pending'));
+    const beats = (m.beats || []).slice(-24);
+    const bars = Array.from({ length: 24 }, (_, idx) => { const b = beats[beats.length - 24 + idx]; const cls = b ? (b.status === 'up' ? 'up' : (b.status === 'down' ? 'down' : 'warn')) : ''; return `<span class="beat-bar ${cls}" title="${b ? (b.status + ' ' + (b.latency_ms||0) + 'ms') : ''}"></span>`; }).join('');
+    return `<div class="item-card ${isUp ? 'is-online' : (isDown ? 'is-offline' : '')}"><div class="between"><div class="flexw"><span class="status-pill ${stCls}"><span class="sdot"></span>${esc(stTxt)}</span><strong>${esc(m.name)}</strong><span class="chip mono">${esc(String(m.type || 'http').toUpperCase())}</span></div><span class="chip mono" style="color:var(--accent);">${m.last_latency_ms ? (m.last_latency_ms + ' ms') : '—'}</span></div><div class="hint mono" style="font-size:.74rem; word-break:break-all;">${esc(m.target)}</div><div class="beat-strip">${bars}</div><div class="between"><span class="chip mono">24h: ${m.uptime_24h != null ? m.uptime_24h.toFixed(1) : '100.0'}%</span><div class="flexw"><button type="button" class="btn btn-sm" onclick="checkMonNow(${m.id})">🔄 ${esc(t('test'))}</button><button type="button" class="btn btn-sm" onclick="openMonitorModal(${m.id})">✏️</button><button type="button" class="btn btn-sm btn-danger" onclick="delMon(${m.id},'${esc(m.name)}')">🗑️</button></div></div></div>`;
+  }).join('');
+}
+function renderMonitorIncidents() {
+  const box = $('s-mon-incidents'); if (!box) return;
+  if (!MON_INC.length) { box.innerHTML = `<div class="hint">${esc(lang === 'fa' ? 'هیچ قطعی ثبت نشده است.' : 'No incidents recorded.')}</div>`; return; }
+  box.innerHTML = MON_INC.slice(0, 15).map(inc => {
+    const dt = inc.created_at ? new Date(inc.created_at * 1000).toLocaleString() : '', k = String(inc.kind || inc.status || '').toLowerCase(), isUp = (k === 'up' || k === 'heal' || k.includes('recover'));
+    return `<div class="between" style="padding:8px 0; border-bottom:1px solid var(--border); font-size:.78rem;"><div class="flexw"><span class="status-pill ${isUp ? 'ok' : 'err'}"><span class="sdot"></span>${esc(isUp ? t('up') : t('down'))}</span><strong>${esc(inc.monitor_name || ('#' + inc.monitor_id))}</strong><span class="hint">${esc(inc.message || inc.error || '')}</span></div><span class="hint mono">${esc(dt)}</span></div>`;
+  }).join('');
+}
+function openMonitorModal(id) {
+  const m = id ? MONITORS.find(x => +x.id === +id) : null;
+  $('mm-id').value = m ? String(m.id) : '0'; $('mm-title').textContent = m ? ((lang === 'fa' ? 'ویرایش مانیتور — ' : 'Edit Monitor — ') + m.name) : ('+ ' + t('new_mon'));
+  $('mm-name').value = m ? m.name : ''; $('mm-type').value = m ? (m.type || 'http') : 'http'; $('mm-target').value = m ? m.target : '';
+  $('mm-int').value = m ? (m.interval_sec || 60) : 60; $('mm-to').value = m ? (m.timeout_sec || 8) : 8; $('mm-from').value = m ? (m.probe_from || 'master') : 'master';
+  openM('m-mon');
+}
+async function saveMonitor() {
+  const id = parseInt($('mm-id').value || '0', 10);
+  const payload = { name: $('mm-name').value.trim(), type: $('mm-type').value, target: $('mm-target').value.trim(), interval_sec: parseInt($('mm-int').value || '60', 10) || 60, timeout_sec: parseInt($('mm-to').value || '8', 10) || 8, probe_from: $('mm-from').value || 'master', enabled: true };
+  if (!payload.name || !payload.target) { toast(lang === 'fa' ? 'نام و آدرس هدف الزامی است' : 'Name and target are required', true); return; }
+  const r = id ? await api('api/monitors/' + id, 'PUT', payload) : await api('api/monitors', 'POST', payload);
+  if (r && r.ok) { toast('✔ ' + t('done')); closeM('m-mon'); loadMonitors(); } else toast((r && r.error) || 'Failed', true);
+}
+async function checkMonNow(id) { const r = await api('api/monitors/' + id + '/check', 'POST'); if (r && r.ok) { toast('✔ ' + t('done')); loadMonitors(); } }
+async function importMonitors(kind) { const r = await api('api/monitors/import', 'POST', { kind, probe_from: 'master' }); if (r && r.ok) { toast('✔ ' + t('done')); loadMonitors(); } else toast((r && r.error) || 'Failed', true); }
+async function delMon(id, name) { if (!confirm(lang === 'fa' ? `مانیتور «${name}» حذف شود؟` : `Delete monitor "${name}"?`)) return; const r = await api('api/monitors/' + id, 'DELETE'); if (r && r.ok) { toast('✔ ' + t('done')); loadMonitors(); } }
+
+function pad2(n) { return String(Math.max(0, Math.floor(n))).padStart(2, '0'); }
+function fmtCD(sec) { const s = Math.max(0, Math.floor(sec)); if (s <= 86400) return `${pad2(s/3600)}:${pad2((s%3600)/60)}:${pad2(s%60)}`; const d = Math.floor(s / 86400), h = Math.floor((s % 86400) / 3600); return h > 0 ? `${d}d ${h}h` : `${d}d`; }
+function licTargetExp(l) { if (!l) return 0; if (l.tier === 'trial') return +l.trial_until || 0; if (l.tier === 'grace') return +l.grace_until || 0; if (['pro','admin','owner'].includes(l.tier)) return +l.expires_at || 0; return 0; }
+function showLock(msg) { if ($('s-lock-msg')) $('s-lock-msg').textContent = msg || (lang === 'fa' ? 'دسترسی پنل قفل شده است.' : 'Panel locked by administrator.'); $('s-lock-screen').classList.add('active'); }
+function hideLock() { $('s-lock-screen').classList.remove('active'); }
+function tierLabel(tier) { const fa = lang === 'fa'; const map = { free: fa?'رایگان':'Free', grace: fa?'مهلت ۱ ساعته':'1h Grace', trial: fa?'آزمایشی ۱۲ ساعته':'12h Trial', pro: fa?'حرفه‌ای':'Pro', admin: fa?'مدیر':'Admin', owner: fa?'مالک':'Owner' }; return map[tier] || tier; }
+function showSimpleTierSplash(oldT, newT) {
+  const rank = { free: 0, grace: 1, trial: 2, pro: 3, admin: 4, owner: 5 }, up = (rank[newT] || 0) > (rank[oldT] || 0);
+  $('sts-old').textContent = tierLabel(oldT); $('sts-new').textContent = tierLabel(newT); $('sts-arr').textContent = lang === 'fa' ? '⬅' : '➔';
+  $('sts-title').textContent = newT === 'grace' ? (lang === 'fa' ? '⏳ اشتراک شما به پایان رسید' : '⏳ Your License Expired') : (up ? (lang === 'fa' ? '🎉 اشتراک شما ارتقا یافت' : '🎉 Plan Upgraded') : (lang === 'fa' ? '🔄 سطح اشتراک تغییر کرد' : '🔄 Account Tier Changed'));
+  $('sts-desc').textContent = newT === 'grace' ? (lang === 'fa' ? '۱ ساعت مهلت اضافه فعال شد تا تانل‌ها قطع نشوند. پس از ۱ ساعت تانل‌های مازاد خودکار متوقف و با تمدید دوباره روشن می‌شوند.' : 'A 1-hour grace period is active so tunnels stay online. Excess tunnels auto-pause after 1 hour and resume automatically on renewal.') : (up ? (lang === 'fa' ? 'امکانات جدید بدون نیاز به رفرش فعال شد و تانل‌های متوقف‌شده خودکار استارت می‌شوند.' : 'New features are active live and paused tunnels will auto-resume.') : (lang === 'fa' ? 'تغییر سطح اشتراک بدون نیاز به رفرش اعمال شد.' : 'Your account tier updated live without refreshing.'));
+  $('sts-renew').classList.toggle('hidden', !(newT === 'grace' || newT === 'free')); openM('s-tier-splash');
+}
+function tickLicenseUI() {
+  const l = MC_LIC; if (!l) return;
+  const now = Math.floor(Date.now() / 1000) + _licOffset, exp = licTargetExp(l), rem = exp > 0 ? Math.max(0, exp - now) : -1;
+  const pill = $('s-lic-pill'); pill.classList.remove('is-lic-pro', 'is-lic-owner', 'is-lic-grace');
+  const mapIco = { owner:'👑', admin:'🛡️', pro:'⚡', trial:'⚡', grace:'⏳', free:'👤' };
+  $('s-lic-ico').textContent = l.locked ? '🔒' : (mapIco[l.tier] || '👤'); $('s-lic-lbl').textContent = l.locked ? t('locked') : tierLabel(l.tier);
+  if (l.tier === 'owner') pill.classList.add('is-lic-owner'); else if (l.tier === 'grace') pill.classList.add('is-lic-grace'); else if (['pro','trial','admin'].includes(l.tier)) pill.classList.add('is-lic-pro');
+  const tmr = $('s-lic-tmr');
+  if (exp > 0 && !l.locked) { tmr.textContent = fmtCD(rem); tmr.style.display = 'inline'; if ($('s-lic-exp-v')) $('s-lic-exp-v').textContent = fmtCD(rem); }
+  else { tmr.style.display = 'none'; if ($('s-lic-exp-v')) $('s-lic-exp-v').textContent = t('unlimited'); }
+  const gb = $('s-grace-bar');
+  if (l.tier === 'grace' && !l.locked) { $('s-grace-ico').textContent = '⏳'; $('s-grace-txt').textContent = lang === 'fa' ? 'اشتراک شما تمام شده است؛ ۱ ساعت مهلت اضافه فعال است.' : 'License expired — 1-hour grace period is active.'; $('s-grace-cd').textContent = fmtCD(rem); $('s-grace-cd').classList.remove('hidden'); gb.classList.add('show'); }
+  else if (l.tier === 'free' && (+l.paused_excess_tunnels || 0) > 0 && !l.locked) { $('s-grace-ico').textContent = '⏸️'; $('s-grace-txt').textContent = lang === 'fa' ? `${l.paused_excess_tunnels} تانل مازاد متوقف شده است — با تمدید دوباره روشن می‌شوند.` : `${l.paused_excess_tunnels} excess tunnel(s) paused — renew to auto-resume.`; $('s-grace-cd').classList.add('hidden'); gb.classList.add('show'); }
+  else gb.classList.remove('show');
+}
+async function loadLicense() {
+  const r = await api('api/license/status'); if (!r || !r.ok || !r.license) return;
+  const l = r.license, prev = _lastTier || ls.get('mc_last_lic_tier', ''); MC_LIC = l;
+  if (l.server_now > 0) _licOffset = (+l.server_now) - Math.floor(Date.now() / 1000);
+  if (prev && prev !== l.tier && !l.locked) { showSimpleTierSplash(prev, l.tier); setTimeout(loadTunnels, 700); }
+  _lastTier = l.tier; ls.set('mc_last_lic_tier', l.tier);
+  if (l.locked) showLock(l.lock_message); else hideLock();
+  if ($('s-lic-plan-v')) $('s-lic-plan-v').textContent = tierLabel(l.tier);
+  if ($('s-lic-desc')) $('s-lic-desc').textContent = l.customer_name ? (`${l.customer_name} • ${l.token_masked || ''}`) : (lang === 'fa' ? 'برای ارتقای حساب کد لایسنس خود را وارد کنید.' : 'Enter your license token below to upgrade.');
+  const ownerOk = (l.tier === 'owner' && l.owner_panel && !l.locked && !l.tunnels_cut);
+  if ($('s-btn-owner-hub')) $('s-btn-owner-hub').classList.toggle('hidden', !ownerOk);
+  const bc = l.broadcast, bar = $('s-bc-bar');
+  if (bc && bc.message && bc.id && String(ls.get('mc_bc_dismissed_id', '')) !== String(bc.id)) {
+    _bcCurId = +bc.id; bar.classList.remove('warn', 'danger'); if (bc.level === 'warn') bar.classList.add('warn'); if (bc.level === 'danger') bar.classList.add('danger');
+    $('s-bc-txt').textContent = bc.message; const lnk = $('s-bc-lnk');
+    if (bc.link_url && /^https?:\/\//i.test(bc.link_url)) { lnk.href = bc.link_url; lnk.textContent = bc.link_text || t('open'); lnk.classList.remove('hidden'); } else lnk.classList.add('hidden');
+    bar.classList.add('show');
+  } else bar.classList.remove('show');
+  tickLicenseUI();
+}
+function dismissSimpleBC() { if (_bcCurId) ls.set('mc_bc_dismissed_id', String(_bcCurId)); $('s-bc-bar').classList.remove('show'); }
+async function activateSimpleLicense() { const tok = $('s-lic-tok').value.trim(); if (!tok) return; const btn = $('s-btn-lic-act'); btn.disabled = true; try { const r = await api('api/license/activate', 'POST', { token: tok }); if (r && r.ok) { toast('✔ ' + t('done')); $('s-lic-tok').value = ''; loadLicense(); } else toast((r && r.error) || 'Failed', true); } finally { btn.disabled = false; } }
+async function activateFromLock() { const tok = $('s-lock-tok').value.trim(); if (!tok) return; const r = await api('api/license/activate', 'POST', { token: tok }); if (r && r.ok) { $('s-lock-tok').value = ''; loadLicense(); toast('✔ ' + t('done')); } else toast((r && r.error) || 'Invalid token', true); }
+async function syncSimpleLicense() { const r = await api('api/license/sync', 'POST'); if (r && r.ok) { toast('✔ ' + t('done')); loadLicense(); } else toast((r && r.error) || 'Failed', true); }
+function openSimpleOwnerHub() { $('s-owner-frame').src = 'owner-hub.html?v=' + Date.now(); $('s-owner-hub').style.display = 'block'; document.body.style.overflow = 'hidden'; }
+function closeSimpleOwnerHub() { $('s-owner-hub').style.display = 'none'; $('s-owner-frame').src = 'about:blank'; document.body.style.overflow = ''; }
+window.addEventListener('message', ev => { if (!ev || !ev.data || ev.origin !== window.location.origin) return; if (ev.data.type === 'mc-close-owner-hub') closeSimpleOwnerHub(); if (ev.data.type === 'mc-sync-license') loadLicense(); });
+
+async function loadLocalStats() { const r = await api('api/local/stats'); if (!r || !r.ok) return; const st = r.stats || r; const cpu = st.cpu_percent != null ? Math.round(st.cpu_percent) + '%' : '—'; const ram = st.ram_percent != null ? Math.round(st.ram_percent) + '%' : '—'; if ($('st-panel')) $('st-panel').textContent = `CPU ${cpu} • RAM ${ram}`; }
+async function loadPanelName() { const r = await api('api/settings'); if (r && r.ok && r.settings && r.settings.panel_name && $('s-panel-name')) $('s-panel-name').textContent = r.settings.panel_name; }
+async function changeSimplePass() { const cur = $('s-pw-cur').value, nw = $('s-pw-new').value; if (!cur || nw.length < 8) { toast(lang === 'fa' ? 'رمز جدید باید حداقل ۸ کاراکتر باشد' : 'New password must be at least 8 characters', true); return; } const r = await api('api/password', 'POST', { current_password: cur, new_password: nw }); if (r && r.ok) { if (r.token) { token = r.token; ls.set('mc_token', token); } $('s-pw-cur').value = ''; $('s-pw-new').value = ''; toast('✔ ' + t('done')); } else toast((r && r.error) || 'Failed', true); }
+async function downloadSimpleBackup() { try { const res = await fetch('api/backup/db', { headers: token ? { 'Authorization': 'Bearer ' + token } : {} }); if (!res.ok) { toast('Backup failed', true); return; } const blob = await res.blob(); const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'mcontrol-backup-' + new Date().toISOString().slice(0,10) + '.zip'; document.body.appendChild(a); a.click(); a.remove(); toast('✔ ' + t('done')); } catch (e) { toast('Download error', true); } }
+async function runSimpleUpdate(source) { if (!confirm(lang === 'fa' ? 'پنل بروزرسانی و ری‌استارت شود؟' : 'Update and restart MControl?')) return; const r = await api('api/update/remote', 'POST', { source }); if (r && r.ok) { toast(lang === 'fa' ? '✔ بروزرسانی شروع شد...' : '✔ Update started...'); setTimeout(() => location.reload(), 6500); } else toast((r && r.error) || 'Failed', true); }
+async function doSimpleLogout() { try { await api('api/logout', 'POST'); } catch (e) {} token = ''; ls.del('mc_token'); location.reload(); }
+
+async function doSimpleLogin() {
+  const btn = $('sl-btn'); btn.disabled = true;
+  try {
+    const r = await api('api/login', 'POST', { username: $('sl-user').value.trim(), password: $('sl-pass').value, totp_code: $('sl-2fa').value.trim() });
+    if (r && r.require_2fa) { $('sl-2fa-wrap').classList.remove('hidden'); $('sl-2fa').focus(); toast(t('twofa_code')); return; }
+    if (r && r.ok && r.token) { token = r.token; ls.set('mc_token', token); $('sl-pass').value = ''; enterSimpleApp(); }
+    else toast((r && r.error) || 'Login failed', true);
+  } finally { btn.disabled = false; }
+}
+
+function stopAllTimers() { _timers.forEach(tm => clearInterval(tm)); _timers = []; }
+function enterSimpleApp() {
+  $('s-login-screen').classList.remove('active'); $('s-app').classList.remove('hidden'); stopAllTimers();
+  loadPanelName(); loadLocalStats(); loadServers(); loadMonitors(); loadTunnels().then(() => refreshSimpleTunnelsLive()); loadLicense();
+  _timers.push(setInterval(tickLicenseUI, 1000));
+  _timers.push(setInterval(() => { if (token) loadLicense(); }, 4000));
+  _timers.push(setInterval(() => { if (token) loadLocalStats(); }, 5000));
+  _timers.push(setInterval(() => { if (token) loadServers(); }, 6000));
+  _timers.push(setInterval(() => { if (token && SERVERS.length) api('api/servers/probe-all', 'POST').then(r => { if (r && r.ok && r.servers) { SERVERS = r.servers; checkSrvIncidents(SERVERS); renderServers(); renderHome(); } }); }, 14000));
+  _timers.push(setInterval(() => { if (token && curTab === 'tunnels') refreshSimpleTunnelsLive(); }, 3000));
+  _timers.push(setInterval(() => { if (token && curTab === 'monitor') loadMonitors(); }, 15000));
+}
+
+(async function boot() {
+  applyAppearance(); ls.set('mc_ui_mode', 'simple');
+  const st = await api('api/setup/status');
+  if (st && st.ok && !st.setup_done) { window.location.href = './?mode=advanced'; return; }
+  if (token) { const r = await api('api/servers'); if (r && r.ok) { SERVERS = r.servers || []; checkSrvIncidents(SERVERS); enterSimpleApp(); return; } token = ''; ls.del('mc_token'); }
+  $('s-login-screen').classList.add('active');
+})();
+</script>
+</body>
+</html>
