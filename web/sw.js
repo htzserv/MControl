@@ -1,5 +1,5 @@
 /* MControl MDesign PWA Service Worker v2 */
-const CACHE_NAME = 'mcontrol-pwa-v121';
+const CACHE_NAME = 'mcontrol-pwa-v122';
 const PRECACHE_URLS = [
   './',
   './simple.html',

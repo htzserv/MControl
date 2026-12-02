@@ -8202,6 +8202,430 @@ body[data-mc-advanced2="true"] .m4-srv-foot-acts {
   .m4-setup-grid, .m4-res-grid { grid-template-columns: 1fr; }
 }
 
+
+/* ═════════ MODE 4 — RESPONSIVE ICON-ONLY TOP NAV ═════════ */
+body[data-mc-advanced2="true"] #chrome {
+  max-width: calc(100vw - 24px) !important;
+  flex-wrap: nowrap !important;
+}
+body[data-mc-advanced2="true"] #nav {
+  flex-wrap: nowrap !important;
+  min-width: 0;
+}
+body[data-mc-advanced2="true"].m4-nav-icons .nav-item .lbl,
+body[data-mc-advanced2="true"].m4-nav-icons .bak-bubble-lbl {
+  display: none !important;
+}
+body[data-mc-advanced2="true"].m4-nav-icons .nav-item {
+  padding: 8px 10px !important;
+  gap: 0 !important;
+  justify-content: center;
+}
+body[data-mc-advanced2="true"].m4-nav-icons .ver-bubble.bak-bubble,
+body[data-mc-advanced2="true"].m4-nav-icons .ver-bubble.top-settings-bubble {
+  padding: 0 10px !important;
+  gap: 0 !important;
+}
+@media (max-width: 1120px) {
+  body[data-mc-advanced2="true"] .nav-item .lbl,
+  body[data-mc-advanced2="true"] .bak-bubble-lbl {
+    display: none !important;
+  }
+  body[data-mc-advanced2="true"] .nav-item {
+    padding: 8px 10px !important;
+    gap: 0 !important;
+  }
+}
+
+/* ═════════ MODE 4 — TERMIUS-STYLE TERMINAL WORKSPACE (#tab-terminal) ═════════ */
+.tm-shell {
+  display: grid;
+  grid-template-columns: 295px minmax(0, 1fr);
+  gap: 14px;
+  min-height: calc(100vh - 122px);
+  max-width: 1440px;
+  margin: 0 auto;
+}
+.tm-shell.tm-full {
+  position: fixed;
+  inset: 10px;
+  z-index: 1250;
+  max-width: none;
+  min-height: auto;
+  background: var(--bg);
+  padding: 8px;
+  border-radius: 22px;
+}
+.tm-side {
+  display: flex;
+  flex-direction: column;
+  background: #141724;
+  color: #e2e8f0;
+  border: 1px solid rgba(148,163,184,.16);
+  border-radius: 20px;
+  overflow: hidden;
+  box-shadow: 0 14px 36px -16px rgba(0,0,0,.55);
+  max-height: calc(100vh - 122px);
+}
+.tm-shell.tm-full .tm-side { max-height: 100%; }
+.tm-side-tabs {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 10px 12px;
+  border-bottom: 1px solid rgba(148,163,184,.12);
+  background: rgba(255,255,255,.025);
+}
+.tm-sico {
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: #94a3b8;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  font-size: .95rem;
+  font-weight: 800;
+  transition: all .15s ease;
+}
+.tm-sico:hover { color: #f8fafc; background: rgba(255,255,255,.07); }
+.tm-sico.active {
+  background: rgba(16,185,129,.18);
+  color: #34d399;
+  border-color: rgba(16,185,129,.35);
+}
+.tm-side-head {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 10px 12px;
+  border-bottom: 1px solid rgba(148,163,184,.10);
+}
+.tm-new-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border-radius: 10px;
+  border: 1px solid rgba(148,163,184,.2);
+  background: rgba(255,255,255,.07);
+  color: #f1f5f9;
+  font-size: .77rem;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: all .15s ease;
+}
+.tm-new-btn:hover { background: rgba(52,211,153,.18); border-color: rgba(52,211,153,.45); color: #34d399; }
+.tm-search {
+  flex: 1;
+  min-width: 0;
+  padding: 6px 10px !important;
+  min-height: 32px !important;
+  border-radius: 9px !important;
+  border: 1px solid rgba(148,163,184,.18) !important;
+  background: rgba(0,0,0,.28) !important;
+  color: #f1f5f9 !important;
+  font-size: .76rem !important;
+}
+.tm-side-body {
+  flex: 1;
+  overflow-y: auto;
+  padding: 8px 10px 14px;
+}
+.tm-grp-hdr {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 7px 6px;
+  font-size: .77rem;
+  font-weight: 800;
+  color: #cbd5e1;
+  cursor: pointer;
+  user-select: none;
+}
+.tm-grp-hdr span:last-child { color: #64748b; font-size: .72rem; }
+.tm-snip-item, .tm-host-item, .tm-key-item {
+  padding: 9px 10px;
+  border-radius: 12px;
+  cursor: pointer;
+  transition: background .14s ease, border-color .14s ease;
+  border: 1px solid transparent;
+  margin-bottom: 4px;
+}
+.tm-snip-item:hover, .tm-host-item:hover, .tm-key-item:hover {
+  background: rgba(255,255,255,.06);
+  border-color: rgba(148,163,184,.15);
+}
+.tm-snip-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+.tm-snip-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: .82rem;
+  font-weight: 700;
+  color: #f1f5f9;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tm-snip-name .tm-br { color: #34d399; font-family: ui-monospace, monospace; font-weight: 900; font-size: .8rem; }
+.tm-snip-cmd {
+  margin-top: 3px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: .71rem;
+  color: #64748b;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  direction: ltr;
+  text-align: left;
+}
+.tm-item-acts {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  opacity: .55;
+  flex-shrink: 0;
+}
+.tm-snip-item:hover .tm-item-acts,
+.tm-host-item:hover .tm-item-acts,
+.tm-key-item:hover .tm-item-acts { opacity: 1; }
+.tm-mini-ic {
+  border: none;
+  background: transparent;
+  color: #94a3b8;
+  cursor: pointer;
+  padding: 2px 5px;
+  border-radius: 6px;
+  font-size: .73rem;
+}
+.tm-mini-ic:hover { background: rgba(255,255,255,.12); color: #fff; }
+.tm-mini-ic.del:hover { background: rgba(239,68,68,.22); color: #f87171; }
+
+/* Right Main Workspace (Tabs + Live PTY / SFTP Split) */
+.tm-main {
+  display: flex;
+  flex-direction: column;
+  background: var(--tm-bg, #0c101b);
+  color: var(--tm-fg, #e2e8f0);
+  border: 1px solid rgba(148,163,184,.18);
+  border-radius: 20px;
+  overflow: hidden;
+  box-shadow: 0 14px 36px -16px rgba(0,0,0,.55);
+  max-height: calc(100vh - 122px);
+}
+.tm-shell.tm-full .tm-main { max-height: 100%; }
+.tm-tabbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 7px 10px;
+  background: #141724;
+  border-bottom: 1px solid rgba(148,163,184,.14);
+}
+.tm-tabs-scroll {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  overflow-x: auto;
+  flex: 1;
+  min-width: 0;
+}
+.tm-tab-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 11px;
+  border-radius: 10px;
+  border: 1px solid rgba(148,163,184,.14);
+  background: rgba(255,255,255,.04);
+  color: #94a3b8;
+  font-size: .77rem;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.tm-tab-pill.active {
+  background: rgba(56,189,248,.16);
+  border-color: rgba(56,189,248,.48);
+  color: #f8fafc;
+}
+.tm-tab-dot { width: 7px; height: 7px; border-radius: 50%; background: #64748b; }
+.tm-tab-dot.ok { background: #10b981; box-shadow: 0 0 7px #10b981; }
+.tm-tab-dot.warn { background: #f59e0b; }
+.tm-tab-dot.err { background: #ef4444; }
+.tm-tab-x {
+  border: none; background: transparent; color: #64748b; cursor: pointer;
+  font-size: .72rem; padding: 0 2px; border-radius: 4px; line-height: 1;
+}
+.tm-tab-x:hover { color: #f87171; background: rgba(239,68,68,.18); }
+
+.tm-stage {
+  flex: 1;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-height: 460px;
+  overflow: hidden;
+}
+.tm-pty-host {
+  flex: 1;
+  position: relative;
+  overflow: hidden;
+  padding: 10px 12px;
+  background: var(--tm-bg, #0c101b);
+  direction: ltr;
+  text-align: left;
+}
+.tm-pty-screen {
+  width: 100%;
+  height: 100%;
+  outline: none;
+  overflow-y: auto;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, "Cascadia Mono", monospace;
+  font-size: var(--tm-fs, 13px);
+  line-height: 1.38;
+  color: var(--tm-fg, #e2e8f0);
+  white-space: pre;
+  user-select: text;
+}
+.tm-welcome {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 28px 20px;
+  text-align: center;
+  gap: 14px;
+}
+.tm-welcome-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(195px, 1fr));
+  gap: 10px;
+  width: 100%;
+  max-width: 720px;
+  margin-top: 6px;
+}
+.tm-wcard {
+  padding: 12px 14px;
+  border-radius: 14px;
+  border: 1px solid rgba(148,163,184,.18);
+  background: rgba(255,255,255,.04);
+  color: #f1f5f9;
+  cursor: pointer;
+  text-align: start;
+  transition: all .15s ease;
+}
+.tm-wcard:hover {
+  border-color: #38bdf8;
+  background: rgba(56,189,248,.11);
+  transform: translateY(-1px);
+}
+
+/* Embedded SFTP Drawer / View inside Terminal Main Stage */
+.tm-sftp-pane {
+  display: none;
+  flex-direction: column;
+  flex: 1;
+  background: #0f1320;
+  color: #e2e8f0;
+  overflow: hidden;
+}
+.tm-sftp-pane.active { display: flex; }
+.tm-sftp-bar {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 9px 12px;
+  background: #141724;
+  border-bottom: 1px solid rgba(148,163,184,.14);
+  flex-wrap: wrap;
+}
+.tm-sftp-split {
+  flex: 1;
+  display: grid;
+  grid-template-columns: 1fr;
+  overflow: hidden;
+}
+.tm-sftp-split.has-ed { grid-template-columns: minmax(250px, 1fr) 1.35fr; }
+.tm-sftp-list {
+  overflow-y: auto;
+  padding: 8px 10px;
+}
+.tm-sftp-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 7px 10px;
+  border-radius: 10px;
+  cursor: pointer;
+  font-size: .8rem;
+  border-bottom: 1px solid rgba(148,163,184,.07);
+}
+.tm-sftp-row:hover { background: rgba(255,255,255,.06); }
+.tm-sftp-ed {
+  display: none;
+  flex-direction: column;
+  border-inline-start: 1px solid rgba(148,163,184,.14);
+  padding: 10px;
+  background: #0b0e17;
+}
+.tm-sftp-split.has-ed .tm-sftp-ed { display: flex; }
+.tm-sftp-ed textarea {
+  flex: 1;
+  width: 100%;
+  resize: none;
+  background: #090c14 !important;
+  color: #e2e8f0 !important;
+  border: 1px solid rgba(148,163,184,.18) !important;
+  border-radius: 10px !important;
+  padding: 10px !important;
+  font-family: ui-monospace, monospace !important;
+  font-size: .8rem !important;
+  direction: ltr;
+}
+
+.tm-theme-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 7px;
+  margin-top: 6px;
+}
+.tm-th-card {
+  padding: 9px 10px;
+  border-radius: 11px;
+  border: 1.5px solid rgba(148,163,184,.18);
+  cursor: pointer;
+  font-size: .75rem;
+  font-weight: 800;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.tm-th-card.active { border-color: #34d399; box-shadow: 0 0 0 2px rgba(52,211,153,.25); }
+.tm-th-sw { width: 14px; height: 14px; border-radius: 50%; border: 1px solid rgba(255,255,255,.3); flex-shrink: 0; }
+
+@media (max-width: 920px) {
+  .tm-shell { grid-template-columns: 1fr; }
+  .tm-side { max-height: 320px; }
+  .tm-main { min-height: 460px; max-height: none; }
+  .tm-sftp-split.has-ed { grid-template-columns: 1fr; }
+}
+
 </style>
 </head>
 <body data-mc-advanced2="true" data-theme="mdesign" data-navx="dock" data-card="glass" data-btn="pill" data-bg="aurora" data-font="sans" data-den="cozy" data-srv="grid" data-stat="tiles">
@@ -9516,6 +9940,134 @@ body[data-mc-advanced2="true"] .m4-srv-foot-acts {
           <button class="btn btn-ghost btn-sm" onclick="loadMonitorIncidents()">Refresh</button>
         </div>
         <div id="mon-inc-list" style="display:flex; flex-direction:column; gap:6px; max-height:260px; overflow:auto;"></div>
+      </div>
+    </section>
+
+
+    <!-- MODE 4: TERMIUS-STYLE TERMINAL WORKSPACE TAB -->
+    <section id="tab-terminal" class="page">
+      <div class="tm-shell" id="tm-shell">
+        <!-- Left Termius Sidebar -->
+        <aside class="tm-side">
+          <div class="tm-side-tabs">
+            <button type="button" class="tm-sico active" id="tm-sb-hosts" title="Hosts / Connections" onclick="tmSwitchSide('hosts')">🚀</button>
+            <button type="button" class="tm-sico" id="tm-sb-snippets" title="Snippets (Saved Scripts)" onclick="tmSwitchSide('snippets')">{}</button>
+            <button type="button" class="tm-sico" id="tm-sb-sftp" title="SFTP File Manager" onclick="tmSwitchSide('sftp')">📁</button>
+            <button type="button" class="tm-sico" id="tm-sb-keys" title="Keychain (Saved Passwords)" onclick="tmSwitchSide('keys')">🔑</button>
+            <button type="button" class="tm-sico" id="tm-sb-history" title="Command History" onclick="tmSwitchSide('history')">🕒</button>
+            <button type="button" class="tm-sico" id="tm-sb-theme" title="Terminal Themes" onclick="tmSwitchSide('theme')">🎨</button>
+          </div>
+
+          <!-- Panel 1: Hosts -->
+          <div id="tm-p-hosts" style="display:flex; flex-direction:column; flex:1; overflow:hidden;">
+            <div class="tm-side-head">
+              <input type="text" id="tm-host-q" class="tm-search" placeholder="Search hosts..." oninput="tmRenderHosts()">
+              <button type="button" class="tm-new-btn" onclick="openM4AddSrvModal()" title="Add Server">+</button>
+            </div>
+            <div class="tm-side-body" id="tm-host-list"></div>
+          </div>
+
+          <!-- Panel 2: Snippets (Termius Style) -->
+          <div id="tm-p-snippets" style="display:none; flex-direction:column; flex:1; overflow:hidden;">
+            <div class="tm-side-head">
+              <button type="button" class="tm-new-btn" onclick="tmOpenSnippetModal(0)"><span style="color:#34d399; font-family:monospace;">{}</span> <span id="tm-new-snip-lbl">New Snippet</span></button>
+              <input type="text" id="tm-snip-q" class="tm-search" placeholder="Search..." oninput="tmRenderSnippets()">
+            </div>
+            <div class="tm-side-body" id="tm-snip-list"></div>
+          </div>
+
+          <!-- Panel 3: SFTP Quick Launcher -->
+          <div id="tm-p-sftp" style="display:none; flex-direction:column; flex:1; overflow:hidden;">
+            <div class="tm-side-head">
+              <strong style="font-size:.8rem; color:#f1f5f9;" id="tm-sftp-side-lbl">📁 SFTP Hosts</strong>
+            </div>
+            <div class="tm-side-body" id="tm-sftp-host-list"></div>
+          </div>
+
+          <!-- Panel 4: Keychain (Saved SSH Profiles) -->
+          <div id="tm-p-keys" style="display:none; flex-direction:column; flex:1; overflow:hidden;">
+            <div class="tm-side-head">
+              <button type="button" class="tm-new-btn" onclick="tmOpenKeyModal(0)">🔑 <span id="tm-new-key-lbl">New Password</span></button>
+            </div>
+            <div class="tm-side-body" id="tm-key-list"></div>
+          </div>
+
+          <!-- Panel 5: History -->
+          <div id="tm-p-history" style="display:none; flex-direction:column; flex:1; overflow:hidden;">
+            <div class="tm-side-head" style="justify-content:space-between;">
+              <strong style="font-size:.8rem; color:#f1f5f9;" id="tm-hist-lbl">🕒 Command History</strong>
+              <button type="button" class="tm-mini-ic del" onclick="tmClearHistory()" title="Clear">🗑️</button>
+            </div>
+            <div class="tm-side-body" id="tm-hist-list"></div>
+          </div>
+
+          <!-- Panel 6: Terminal Themes -->
+          <div id="tm-p-theme" style="display:none; flex-direction:column; flex:1; overflow:hidden;">
+            <div class="tm-side-head">
+              <strong style="font-size:.8rem; color:#f1f5f9;" id="tm-th-lbl">🎨 Terminal Appearance</strong>
+            </div>
+            <div class="tm-side-body">
+              <div style="font-size:.74rem; color:#94a3b8; margin-bottom:6px; font-weight:700;">Color Scheme</div>
+              <div class="tm-theme-grid" id="tm-theme-grid"></div>
+              <div style="margin-top:14px;">
+                <div style="display:flex; justify-content:space-between; font-size:.74rem; color:#94a3b8; font-weight:700; margin-bottom:6px;">
+                  <span>Font Size</span><span class="mono" id="tm-fs-val">13px</span>
+                </div>
+                <input type="range" id="tm-fs-range" min="11" max="18" value="13" style="width:100%; accent-color:#34d399;" oninput="tmSetFontSize(this.value)">
+              </div>
+            </div>
+          </div>
+        </aside>
+
+        <!-- Right Main Stage: Multi-Tab Live PTY + Embedded SFTP -->
+        <div class="tm-main" id="tm-main">
+          <div class="tm-tabbar">
+            <div class="tm-tabs-scroll" id="tm-tabs-bar"></div>
+            <div class="flexw" style="gap:5px; flex-shrink:0;">
+              <button type="button" class="tm-new-btn" id="tm-btn-sftp-tog" onclick="tmToggleSftpView()" title="Toggle SFTP File Manager">📁 SFTP</button>
+              <button type="button" class="tm-new-btn" onclick="tmPasteActive()" title="Paste">📋</button>
+              <button type="button" class="tm-new-btn" onclick="tmReconnectActive()" title="Reconnect">↻</button>
+              <button type="button" class="tm-new-btn" onclick="tmToggleFullscreen()" title="Fullscreen">⛶</button>
+            </div>
+          </div>
+
+          <!-- Live PTY Stage -->
+          <div class="tm-stage" id="tm-pty-stage">
+            <div class="tm-welcome" id="tm-welcome">
+              <div style="font-size:2rem;">⚡</div>
+              <h3 style="margin:0; color:#f8fafc; font-size:1.1rem;" id="tm-w-title">MControl Terminal Workspace</h3>
+              <div style="font-size:.8rem; color:#94a3b8; max-width:440px;" id="tm-w-sub">Select a host from the sidebar or click below to launch a live interactive PTY session.</div>
+              <div class="tm-welcome-grid" id="tm-welcome-grid"></div>
+            </div>
+            <div class="tm-pty-host" id="tm-pty-host" style="display:none;"></div>
+          </div>
+
+          <!-- Embedded SFTP File Manager View -->
+          <div class="tm-sftp-pane" id="tm-sftp-pane">
+            <div class="tm-sftp-bar">
+              <select id="tm-sftp-srv" class="tm-search" style="max-width:210px; flex:0 0 auto;" onchange="tmSftpLoad('/root')"></select>
+              <button type="button" class="tm-new-btn" onclick="tmSftpUp()" title="Parent folder">⬆ ..</button>
+              <input type="text" id="tm-sftp-path" class="tm-search mono" value="/root" onkeydown="if(event.key==='Enter') tmSftpLoad()">
+              <button type="button" class="tm-new-btn" onclick="tmSftpLoad()">↻</button>
+              <button type="button" class="tm-new-btn" onclick="tmSftpMkdir()">+ 📁</button>
+              <label class="tm-new-btn" style="cursor:pointer;">⬆ Upload<input type="file" id="tm-sftp-up" style="display:none;" onchange="tmSftpUpload(this)"></label>
+              <button type="button" class="tm-new-btn" onclick="tmToggleSftpView(false)">💻 Terminal</button>
+            </div>
+            <div class="tm-sftp-split" id="tm-sftp-split">
+              <div class="tm-sftp-list" id="tm-sftp-list"></div>
+              <div class="tm-sftp-ed">
+                <div class="toolbar" style="margin-bottom:8px;">
+                  <span class="mono" id="tm-sftp-ed-path" style="font-size:.76rem; color:#38bdf8; overflow:hidden; text-overflow:ellipsis;"></span>
+                  <div class="flexw" style="gap:5px;">
+                    <button type="button" class="tm-new-btn" onclick="tmSftpSaveFile()">💾 Save</button>
+                    <button type="button" class="tm-new-btn" onclick="tmSftpCloseEd()">✕</button>
+                  </div>
+                </div>
+                <textarea id="tm-sftp-ed-txt" spellcheck="false"></textarea>
+              </div>
+            </div>
+          </div>
+        </div>
       </div>
     </section>
 
@@ -11649,6 +12201,7 @@ const ALL_TABS_CATALOG = [
   { id: 'overview',   i18n: 'nav_overview',   fa: 'داشبورد',       en: 'Overview',         icon: 'grid',    def: true,  descEn: 'Live CPU/RAM/Disk telemetry, metrics history & alerts.', descFa: 'آمار زنده سرور مستر، نمودارها و هشدارها.' },
   { id: 'servers',    i18n: 'nav_servers',    fa: 'سرورها',        en: 'Servers',          icon: 'server',  def: true,  descEn: 'Manage Iran & Foreign nodes, Peer v4, dual/reverse ping & terminal.', descFa: 'مدیریت سرورهای ایران و خارج، Peer v4، پینگ سه‌گانه و ترمینال.' },
   { id: 'tunnels',    i18n: 'nav_tunnels',    fa: 'تانل‌ها',       en: 'Tunnels',          icon: 'route',   def: true,  descEn: 'Backhaul, Rathole, Realm, Paqet, GRE/IPIP & MSmart auto-failover.', descFa: 'مدیریت تانل‌های Backhaul، Rathole، Realm، Paqet و MSmart.' },
+  { id: 'terminal',   i18n: 'nav_terminal',   fa: 'ترمینال',       en: 'Terminal',         icon: 'term',    def: true,  descEn: 'Termius-style multi-tab SSH PTY, Snippets, SFTP File Manager & Keychain.', descFa: 'ترمینال چندتبه سبک ترمیوس، اسنیپت‌ها، فایل‌منیجر SFTP و پسوردهای ذخیره‌شده.' },
   { id: 'monitor',    i18n: 'nav_monitor',    fa: 'آپتایم',        en: 'Uptime',           icon: 'pulse',   def: true,  descEn: 'Uptime monitors, heartbeat bars, alerts & public /status page.', descFa: 'مانیتورینگ آپتایم، نمودار ضربان قلب و صفحه عمومی وضعیت.' },
   { id: 'outbound',   i18n: 'nav_outbound',   fa: 'اوتباند Xray',  en: 'Outbound (Xray)',  icon: 'send',    def: true,  descEn: 'Master isolated Xray SOCKS5 proxy (Single Config & Load Balance).', descFa: 'هسته Xray ایزوله سرور مستر (تک‌کانفیگ فعال و لودبالانس).' },
   { id: 'domains',    i18n: 'nav_domains',    fa: 'دامنه‌ها',      en: 'Domains',          icon: 'globe',   def: true,  descEn: 'Cloudflare & ArvanCloud DNS records & auto-failover.', descFa: 'مدیریت رکوردهای کلودفلر و آروان‌کلود و فیل‌اور خودکار.' },
@@ -13489,7 +14042,7 @@ function switchTab(name) {
   curTab = name;
   document.querySelectorAll('.page').forEach(p => p.classList.toggle('active', p.id === 'tab-' + name));
   renderNav();
-  if (name === 'terminal') { openLocalWebTerm(); return; }
+  if (name === 'terminal') { if (typeof initM4TermiusWorkspace === 'function') initM4TermiusWorkspace(); window.scrollTo(0, 0); return; }
   if (name === 'update') { openUpdateModal(); return; }
   if (name === 'themes' || name === 'outbound' || name === 'telegram' || name === 'profiles') {
     curTab = name;
@@ -27026,6 +27579,734 @@ async function submitM4EditServer() {
   } finally {
     if (btn) btn.disabled = false;
   }
+}
+</script>
+
+
+<!-- MODE 4 TERMIUS: NEW / EDIT SNIPPET MODAL -->
+<div class="modal-bg" id="tm-snip-modal" style="z-index:1280;">
+  <div class="card modal-box" style="max-width:500px;">
+    <div class="toolbar" style="margin-bottom:12px;">
+      <h3 style="margin:0; color:var(--accent);" id="tm-sm-title">{} New Snippet</h3>
+      <button type="button" class="btn btn-danger btn-sm" onclick="closeModal('tm-snip-modal')">✕</button>
+    </div>
+    <input type="hidden" id="tm-sm-id" value="0">
+    <div class="row2">
+      <div class="field"><label>Snippet Name</label><input id="tm-sm-name" type="text" placeholder="e.g. 3X-UI"></div>
+      <div class="field"><label>Group / Folder</label><input id="tm-sm-grp" type="text" placeholder="e.g. Iran Links"></div>
+    </div>
+    <div class="field">
+      <label>Script / Command</label>
+      <textarea id="tm-sm-cmd" rows="4" class="mono" placeholder="bash <(curl -Ls https://...)" style="direction:ltr;"></textarea>
+    </div>
+    <div class="flexw" style="justify-content:flex-end; gap:8px;">
+      <button type="button" class="btn btn-ghost" onclick="closeModal('tm-snip-modal')">Cancel</button>
+      <button type="button" class="btn btn-sky" id="tm-sm-save" onclick="tmSaveSnippet()">💾 Save Snippet</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODE 4 TERMIUS: NEW / EDIT KEYCHAIN PASSWORD MODAL -->
+<div class="modal-bg" id="tm-key-modal" style="z-index:1280;">
+  <div class="card modal-box" style="max-width:460px;">
+    <div class="toolbar" style="margin-bottom:12px;">
+      <h3 style="margin:0; color:var(--accent);" id="tm-km-title">🔑 New Saved Credential</h3>
+      <button type="button" class="btn btn-danger btn-sm" onclick="closeModal('tm-key-modal')">✕</button>
+    </div>
+    <input type="hidden" id="tm-km-id" value="0">
+    <div class="field"><label>Label / Name</label><input id="tm-km-name" type="text" placeholder="e.g. Iran Root"></div>
+    <div class="row2">
+      <div class="field"><label>Username</label><input id="tm-km-user" type="text" class="mono" value="root"></div>
+      <div class="field"><label>Port</label><input id="tm-km-port" type="number" class="mono" value="22"></div>
+    </div>
+    <div class="field"><label>Password</label><input id="tm-km-pass" type="password" placeholder="••••••••"></div>
+    <div class="flexw" style="justify-content:flex-end; gap:8px;">
+      <button type="button" class="btn btn-ghost" onclick="closeModal('tm-key-modal')">Cancel</button>
+      <button type="button" class="btn btn-sky" id="tm-km-save" onclick="tmSaveKey()">💾 Save Credential</button>
+    </div>
+  </div>
+</div>
+
+<script>
+/* ═════════ MODE 4 — RESPONSIVE ICON-ONLY NAV AUTO-DETECTOR ═════════ */
+function checkM4NavResponsive() {
+  const chrome = $('chrome');
+  const nav = $('nav');
+  if (!chrome || !nav) return;
+  const tabCount = nav.querySelectorAll('.nav-item').length;
+  // Temporarily remove icon-only class to measure true full-label width
+  document.body.classList.remove('m4-nav-icons');
+  const avail = window.innerWidth - 36;
+  const needed = chrome.scrollWidth;
+  if (needed > avail || (tabCount >= 7 && window.innerWidth < 1260)) {
+    document.body.classList.add('m4-nav-icons');
+  }
+}
+(function hookM4NavResponsive() {
+  const _origRenderNav = window.renderNav;
+  if (typeof _origRenderNav === 'function') {
+    window.renderNav = function() {
+      const r = _origRenderNav.apply(this, arguments);
+      requestAnimationFrame(checkM4NavResponsive);
+      return r;
+    };
+  }
+  window.addEventListener('resize', () => requestAnimationFrame(checkM4NavResponsive));
+  setTimeout(checkM4NavResponsive, 120);
+})();
+
+/* ═════════ MODE 4 — TERMIUS-STYLE TERMINAL WORKSPACE ENGINE ═════════ */
+const TM_SESSIONS = {}; // tabId -> { id, srvId, name, cc, ws, term, el, seq, status }
+let TM_ACTIVE_TAB = '';
+let TM_TAB_SEQ = 0;
+let TM_SNIPPETS = [];
+let TM_HISTORY = [];
+let TM_SFTP_OPEN = false;
+let TM_SFTP_CUR_SRV = 'local';
+let TM_COLLAPSED_GRPS = {};
+
+const TM_THEMES = [
+  { id: 'termius', name: 'Termius Dark', bg: '#0c101b', fg: '#e2e8f0', sw: '#34d399' },
+  { id: 'amoled',  name: 'AMOLED Black', bg: '#000000', fg: '#f8fafc', sw: '#38bdf8' },
+  { id: 'dracula', name: 'Dracula',      bg: '#1e1f29', fg: '#f8f8f2', sw: '#bd93f9' },
+  { id: 'nord',    name: 'Nord',         bg: '#242933', fg: '#eceff4', sw: '#88c0d0' },
+  { id: 'monokai', name: 'Monokai',      bg: '#1e1f1c', fg: '#f8f8f2', sw: '#a6e22e' },
+  { id: 'matrix',  name: 'Matrix',       bg: '#040a05', fg: '#4ade80', sw: '#22c55e' }
+];
+
+try { TM_HISTORY = JSON.parse(ls.get('m4_tm_hist', '[]')) || []; } catch (e) { TM_HISTORY = []; }
+
+function tmApplyTheme(id) {
+  const th = TM_THEMES.find(x => x.id === id) || TM_THEMES[0];
+  ls.set('m4_tm_theme', th.id);
+  const main = $('tm-main');
+  if (main) {
+    main.style.setProperty('--tm-bg', th.bg);
+    main.style.setProperty('--tm-fg', th.fg);
+  }
+  tmRenderThemes();
+}
+
+function tmSetFontSize(px) {
+  const n = Math.max(11, Math.min(18, parseInt(px, 10) || 13));
+  ls.set('m4_tm_fs', String(n));
+  if ($('tm-fs-val')) $('tm-fs-val').textContent = n + 'px';
+  if ($('tm-fs-range')) $('tm-fs-range').value = String(n);
+  const main = $('tm-main');
+  if (main) main.style.setProperty('--tm-fs', n + 'px');
+  tmResizeActive();
+}
+
+function tmRenderThemes() {
+  const box = $('tm-theme-grid');
+  if (!box) return;
+  const cur = ls.get('m4_tm_theme', 'termius');
+  box.innerHTML = TM_THEMES.map(th =>
+    `<div class="tm-th-card ${cur === th.id ? 'active' : ''}" style="background:${th.bg}; color:${th.fg};" onclick="tmApplyTheme('${th.id}')"><span class="tm-th-sw" style="background:${th.sw};"></span><span>${esc(th.name)}</span></div>`
+  ).join('');
+}
+
+async function initM4TermiusWorkspace() {
+  tmApplyTheme(ls.get('m4_tm_theme', 'termius'));
+  tmSetFontSize(ls.get('m4_tm_fs', '13'));
+  tmRenderHosts();
+  tmRenderWelcome();
+  tmRenderHistory();
+  await Promise.all([
+    tmLoadSnippets(),
+    (typeof loadProfiles === 'function' ? loadProfiles().catch(() => {}) : Promise.resolve())
+  ]);
+  tmRenderKeys();
+  tmFillSftpServerSelect();
+  tmResizeActive();
+}
+
+function tmSwitchSide(panel) {
+  ['hosts','snippets','sftp','keys','history','theme'].forEach(k => {
+    if ($('tm-sb-' + k)) $('tm-sb-' + k).classList.toggle('active', k === panel);
+    if ($('tm-p-' + k)) $('tm-p-' + k).style.display = (k === panel) ? 'flex' : 'none';
+  });
+  if (panel === 'hosts') tmRenderHosts();
+  if (panel === 'snippets') tmRenderSnippets();
+  if (panel === 'sftp') tmRenderSftpHosts();
+  if (panel === 'keys') tmRenderKeys();
+  if (panel === 'history') tmRenderHistory();
+  if (panel === 'theme') tmRenderThemes();
+}
+
+function tmRenderHosts() {
+  const box = $('tm-host-list');
+  if (!box) return;
+  const q = ($('tm-host-q') ? $('tm-host-q').value.trim().toLowerCase() : '');
+  const srvs = (typeof SERVERS !== 'undefined' && Array.isArray(SERVERS)) ? SERVERS : [];
+  let html = '';
+  if (!q || 'master local server'.includes(q)) {
+    html += `<div class="tm-host-item" onclick="tmOpenSession('local')">
+      <div class="tm-snip-top">
+        <span class="tm-snip-name"><span class="tm-tab-dot ok"></span> 🖥️ Master Server (Local)</span>
+        <div class="tm-item-acts">
+          <button type="button" class="tm-mini-ic" title="Open SFTP" onclick="event.stopPropagation(); tmOpenSftpFor('local')">📁</button>
+        </div>
+      </div>
+      <div class="tm-snip-cmd">localhost • bash</div>
+    </div>`;
+  }
+  const filtered = srvs.filter(s => !q || String(s.name||'').toLowerCase().includes(q) || String(s.host||'').toLowerCase().includes(q));
+  html += filtered.map(s => {
+    const on = s.status === 'online';
+    const flag = typeof flagSVG === 'function' ? flagSVG(s.country_code) : '🌐';
+    return `<div class="tm-host-item" onclick="tmOpenSession(${s.id})">
+      <div class="tm-snip-top">
+        <span class="tm-snip-name"><span class="tm-tab-dot ${on ? 'ok' : 'err'}"></span> ${flag} ${esc(s.name)}</span>
+        <div class="tm-item-acts">
+          <button type="button" class="tm-mini-ic" title="Open SFTP" onclick="event.stopPropagation(); tmOpenSftpFor(${s.id})">📁</button>
+        </div>
+      </div>
+      <div class="tm-snip-cmd">${esc(s.username || 'root')}@${esc(s.host)}:${s.port || 22}</div>
+    </div>`;
+  }).join('');
+  box.innerHTML = html || '<div class="hint" style="padding:10px;">No hosts found.</div>';
+}
+
+function tmRenderWelcome() {
+  const grid = $('tm-welcome-grid');
+  if (!grid) return;
+  const srvs = (typeof SERVERS !== 'undefined' && Array.isArray(SERVERS)) ? SERVERS : [];
+  let cards = `<div class="tm-wcard" onclick="tmOpenSession('local')"><div style="font-weight:800; font-size:.86rem;">🖥️ Master Server</div><div class="mono" style="font-size:.72rem; color:#94a3b8; margin-top:3px;">Local Bash PTY</div></div>`;
+  cards += srvs.slice(0, 11).map(s => {
+    const flag = typeof flagSVG === 'function' ? flagSVG(s.country_code) : '🌐';
+    return `<div class="tm-wcard" onclick="tmOpenSession(${s.id})"><div style="font-weight:800; font-size:.84rem; display:flex; align-items:center; gap:6px;">${flag} <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc(s.name)}</span></div><div class="mono" style="font-size:.72rem; color:#94a3b8; margin-top:3px;">${esc(s.host)}</div></div>`;
+  }).join('');
+  grid.innerHTML = cards;
+}
+
+/* ── Multi-Tab Live PTY Engine ── */
+function tmMeasureColsRows(el) {
+  const w = (el && el.clientWidth) ? el.clientWidth : 820;
+  const h = (el && el.clientHeight) ? el.clientHeight : 480;
+  const fs = parseInt(ls.get('m4_tm_fs', '13'), 10) || 13;
+  const cw = fs * 0.615, ch = fs * 1.38;
+  return {
+    cols: Math.max(40, Math.min(220, Math.floor((w - 16) / cw))),
+    rows: Math.max(14, Math.min(70, Math.floor((h - 14) / ch)))
+  };
+}
+
+function tmOpenSession(srvId) {
+  tmToggleSftpView(false);
+  const keyId = 'tm_' + (++TM_TAB_SEQ);
+  const isLoc = (srvId === 'local');
+  const sObj = isLoc ? null : (SERVERS || []).find(x => +x.id === +srvId);
+  const name = isLoc ? 'Master' : (sObj ? sObj.name : ('Server #' + srvId));
+  const cc = isLoc ? '' : (sObj ? (sObj.country_code || '') : '');
+
+  const el = document.createElement('div');
+  el.className = 'tm-pty-screen';
+  el.tabIndex = 0;
+  el.dataset.tmTab = keyId;
+  el.addEventListener('keydown', (e) => tmHandleKeydown(keyId, e));
+  el.addEventListener('paste', (e) => {
+    const txt = (e.clipboardData || window.clipboardData).getData('text');
+    if (txt) { e.preventDefault(); tmSendInput(keyId, txt); }
+  });
+  $('tm-pty-host').appendChild(el);
+
+  TM_SESSIONS[keyId] = { id: keyId, srvId: isLoc ? 'local' : +srvId, name, cc, ws: null, term: null, el, seq: 0, status: 'warn' };
+  tmActivateTab(keyId);
+  tmConnectSession(keyId);
+}
+
+function tmActivateTab(tabId) {
+  TM_ACTIVE_TAB = tabId;
+  const keys = Object.keys(TM_SESSIONS);
+  $('tm-welcome').style.display = keys.length ? 'none' : 'flex';
+  $('tm-pty-host').style.display = keys.length ? 'block' : 'none';
+  keys.forEach(k => {
+    TM_SESSIONS[k].el.style.display = (k === tabId) ? 'block' : 'none';
+  });
+  tmRenderTabsBar();
+  if (tabId && TM_SESSIONS[tabId]) {
+    TM_SFTP_CUR_SRV = String(TM_SESSIONS[tabId].srvId);
+    if ($('tm-sftp-srv')) $('tm-sftp-srv').value = TM_SFTP_CUR_SRV;
+    requestAnimationFrame(() => {
+      tmResizeActive();
+      TM_SESSIONS[tabId].el.focus();
+    });
+  }
+}
+
+function tmRenderTabsBar() {
+  const bar = $('tm-tabs-bar');
+  if (!bar) return;
+  const keys = Object.keys(TM_SESSIONS);
+  if (!keys.length) {
+    bar.innerHTML = `<span style="font-size:.78rem; color:#64748b; padding:0 6px;">No active sessions</span>`;
+    return;
+  }
+  bar.innerHTML = keys.map(k => {
+    const ses = TM_SESSIONS[k];
+    const flag = ses.srvId === 'local' ? '🖥️' : (typeof flagSVG === 'function' ? flagSVG(ses.cc) : '🌐');
+    return `<div class="tm-tab-pill ${k === TM_ACTIVE_TAB ? 'active' : ''}" onclick="tmActivateTab('${k}')">
+      <span class="tm-tab-dot ${ses.status}"></span>
+      ${flag}
+      <span>${esc(ses.name)}</span>
+      <button type="button" class="tm-tab-x" onclick="event.stopPropagation(); tmCloseTab('${k}')">✕</button>
+    </div>`;
+  }).join('');
+}
+
+function tmCloseTab(tabId) {
+  const ses = TM_SESSIONS[tabId];
+  if (!ses) return;
+  ses.seq++;
+  if (ses.ws) { try { ses.ws.onopen = ses.ws.onmessage = ses.ws.onerror = ses.ws.onclose = null; ses.ws.close(); } catch (e) {} }
+  if (ses.el && ses.el.parentNode) ses.el.parentNode.removeChild(ses.el);
+  delete TM_SESSIONS[tabId];
+  const rem = Object.keys(TM_SESSIONS);
+  tmActivateTab(rem.length ? rem[rem.length - 1] : '');
+}
+
+async function tmConnectSession(tabId) {
+  const ses = TM_SESSIONS[tabId];
+  if (!ses) return;
+  ses.seq++;
+  const mySeq = ses.seq;
+  if (ses.ws) { try { ses.ws.onopen = ses.ws.onmessage = ses.ws.onerror = ses.ws.onclose = null; ses.ws.close(); } catch (e) {} ses.ws = null; }
+
+  const sz = tmMeasureColsRows(ses.el);
+  ses.term = new MCTerm(ses.el, sz.cols, sz.rows);
+  ses.term.clearAll();
+  ses.status = 'warn';
+  tmRenderTabsBar();
+
+  let authParam = `token=${encodeURIComponent(token)}`;
+  if (!String(token || '').startsWith('sa.')) {
+    try {
+      const tr = await api('api/ws-ticket', 'POST');
+      if (mySeq !== ses.seq) return;
+      if (tr && tr.ok && tr.ticket) authParam = `ticket=${encodeURIComponent(tr.ticket)}`;
+    } catch (e) {}
+  }
+  if (mySeq !== ses.seq) return;
+
+  const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
+  const basePath = location.pathname.replace(/\/[^/]*$/, '/');
+  const ep = (ses.srvId === 'local')
+    ? `api/local/ws-term?${authParam}&cols=${sz.cols}&rows=${sz.rows}`
+    : `api/servers/${ses.srvId}/ws-term?${authParam}&cols=${sz.cols}&rows=${sz.rows}`;
+  const url = proto + '//' + location.host + basePath + ep;
+
+  let ws;
+  try { ws = new WebSocket(url); } catch (e) {
+    ses.status = 'err'; tmRenderTabsBar();
+    ses.term.write('\r\n\x1b[31mWebSocket error: ' + e.message + '\x1b[0m\r\n');
+    return;
+  }
+  ses.ws = ws;
+  ws.onopen = () => {
+    if (mySeq !== ses.seq) { try { ws.close(); } catch (e) {} return; }
+    ses.status = 'ok';
+    tmRenderTabsBar();
+    tmResizeActive();
+    ses.el.focus();
+  };
+  ws.onmessage = (ev) => {
+    if (mySeq !== ses.seq) return;
+    if (typeof ev.data === 'string' && ses.term) ses.term.write(ev.data);
+  };
+  ws.onerror = () => {
+    if (mySeq !== ses.seq) return;
+    ses.status = 'err'; tmRenderTabsBar();
+  };
+  ws.onclose = () => {
+    if (mySeq !== ses.seq) return;
+    ses.status = 'err'; tmRenderTabsBar();
+    if (ses.term) ses.term.write('\r\n\x1b[33m[Session closed — click ↻ to reconnect]\x1b[0m\r\n');
+  };
+}
+
+function tmSendInput(tabId, data) {
+  const ses = TM_SESSIONS[tabId];
+  if (!ses || !ses.ws || ses.ws.readyState !== 1) return false;
+  ses.ws.send(JSON.stringify({ type: 'input', data }));
+  return true;
+}
+
+function tmHandleKeydown(tabId, e) {
+  const ses = TM_SESSIONS[tabId];
+  if (!ses || !ses.ws || ses.ws.readyState !== 1) return;
+  if ((e.ctrlKey || e.metaKey) && e.shiftKey && (e.key.toLowerCase() === 'c' || e.key.toLowerCase() === 'v')) return;
+  if (e.metaKey && (e.key.toLowerCase() === 'c' || e.key.toLowerCase() === 'v')) return;
+  let seq = '';
+  if (e.ctrlKey && !e.altKey && e.key.length === 1) {
+    const code = e.key.toUpperCase().charCodeAt(0);
+    if (code >= 64 && code <= 95) seq = String.fromCharCode(code - 64);
+  } else {
+    switch (e.key) {
+      case 'Enter': seq = '\r'; break;
+      case 'Backspace': seq = '\x7f'; break;
+      case 'Tab': seq = '\t'; break;
+      case 'Escape': seq = '\x1b'; break;
+      case 'ArrowUp': seq = '\x1b[A'; break;
+      case 'ArrowDown': seq = '\x1b[B'; break;
+      case 'ArrowRight': seq = '\x1b[C'; break;
+      case 'ArrowLeft': seq = '\x1b[D'; break;
+      case 'Home': seq = '\x1b[H'; break;
+      case 'End': seq = '\x1b[F'; break;
+      case 'Delete': seq = '\x1b[3~'; break;
+      case 'PageUp': seq = '\x1b[5~'; break;
+      case 'PageDown': seq = '\x1b[6~'; break;
+      default:
+        if (!e.ctrlKey && !e.metaKey && e.key.length === 1) seq = e.key;
+    }
+  }
+  if (seq) {
+    e.preventDefault();
+    tmSendInput(tabId, seq);
+  }
+}
+
+function tmResizeActive() {
+  const ses = TM_SESSIONS[TM_ACTIVE_TAB];
+  if (!ses || !ses.term || !ses.el) return;
+  const sz = tmMeasureColsRows(ses.el);
+  if (ses.term.resize(sz.cols, sz.rows) && ses.ws && ses.ws.readyState === 1) {
+    ses.ws.send(JSON.stringify({ type: 'resize', cols: sz.cols, rows: sz.rows }));
+  }
+}
+window.addEventListener('resize', () => { if (curTab === 'terminal') tmResizeActive(); });
+
+async function tmPasteActive() {
+  if (!TM_ACTIVE_TAB) return;
+  try {
+    const txt = await navigator.clipboard.readText();
+    if (txt) tmSendInput(TM_ACTIVE_TAB, txt);
+  } catch (e) {
+    const txt = prompt('Paste text:');
+    if (txt) tmSendInput(TM_ACTIVE_TAB, txt);
+  }
+  if (TM_SESSIONS[TM_ACTIVE_TAB]) TM_SESSIONS[TM_ACTIVE_TAB].el.focus();
+}
+
+function tmReconnectActive() {
+  if (TM_ACTIVE_TAB) tmConnectSession(TM_ACTIVE_TAB);
+}
+
+function tmToggleFullscreen() {
+  const sh = $('tm-shell');
+  if (sh) sh.classList.toggle('tm-full');
+  setTimeout(tmResizeActive, 80);
+}
+
+/* ── Snippets (Termius Style, backed by /api/pro/scripts) ── */
+async function tmLoadSnippets() {
+  try {
+    const r = await api('api/pro/scripts');
+    if (r && r.ok && Array.isArray(r.scripts)) TM_SNIPPETS = r.scripts;
+  } catch (e) {}
+  tmRenderSnippets();
+}
+
+function tmRenderSnippets() {
+  const box = $('tm-snip-list');
+  if (!box) return;
+  const q = ($('tm-snip-q') ? $('tm-snip-q').value.trim().toLowerCase() : '');
+  const list = TM_SNIPPETS.filter(s => !q || String(s.name||'').toLowerCase().includes(q) || String(s.command||'').toLowerCase().includes(q) || String(s.description||'').toLowerCase().includes(q));
+  if (!list.length) {
+    box.innerHTML = `<div class="hint" style="padding:14px; text-align:center;">No snippets yet.<br>Click <b>{} New Snippet</b> above to save your scripts.</div>`;
+    return;
+  }
+  const groups = {};
+  list.forEach(s => {
+    const g = (s.description && s.description.trim()) ? s.description.trim() : 'General';
+    if (!groups[g]) groups[g] = [];
+    groups[g].push(s);
+  });
+  box.innerHTML = Object.entries(groups).map(([gName, items]) => {
+    const collapsed = !!TM_COLLAPSED_GRPS[gName];
+    const rows = collapsed ? '' : items.map(s => `
+      <div class="tm-snip-item" onclick="tmRunSnippet(${s.id})">
+        <div class="tm-snip-top">
+          <span class="tm-snip-name"><span class="tm-br">{}</span> ${esc(s.name)}</span>
+          <div class="tm-item-acts">
+            <button type="button" class="tm-mini-ic" title="Copy" onclick="event.stopPropagation(); copyText(tmGetSnipCmd(${s.id}), 'Snippet')">📋</button>
+            <button type="button" class="tm-mini-ic" title="Edit" onclick="event.stopPropagation(); tmOpenSnippetModal(${s.id})">✏️</button>
+            <button type="button" class="tm-mini-ic del" title="Delete" onclick="event.stopPropagation(); tmDeleteSnippet(${s.id})">✕</button>
+          </div>
+        </div>
+        <div class="tm-snip-cmd">${esc(s.command)}</div>
+      </div>`).join('');
+    return `<div style="margin-bottom:8px;">
+      <div class="tm-grp-hdr" onclick="tmToggleSnipGrp('${esc(gName).replace(/'/g,"\\'")}')">
+        <span>${esc(gName)}</span>
+        <span>${items.length} snippets ${collapsed ? '▸' : '▾'}</span>
+      </div>
+      ${rows}
+    </div>`;
+  }).join('');
+}
+
+function tmToggleSnipGrp(g) { TM_COLLAPSED_GRPS[g] = !TM_COLLAPSED_GRPS[g]; tmRenderSnippets(); }
+function tmGetSnipCmd(id) { const s = TM_SNIPPETS.find(x => +x.id === +id); return s ? s.command : ''; }
+
+function tmRunSnippet(id) {
+  const s = TM_SNIPPETS.find(x => +x.id === +id);
+  if (!s) return;
+  tmPushHistory(s.name, s.command);
+  if (TM_ACTIVE_TAB && tmSendInput(TM_ACTIVE_TAB, s.command + '\r')) {
+    toast('▶ ' + s.name);
+    if (TM_SESSIONS[TM_ACTIVE_TAB]) TM_SESSIONS[TM_ACTIVE_TAB].el.focus();
+  } else {
+    copyText(s.command, 'Snippet');
+    toast('📋 Copied (open a host to run directly)');
+  }
+}
+
+function tmOpenSnippetModal(id) {
+  const s = id ? TM_SNIPPETS.find(x => +x.id === +id) : null;
+  $('tm-sm-id').value = s ? String(s.id) : '0';
+  $('tm-sm-title').textContent = s ? '{} Edit Snippet' : '{} New Snippet';
+  $('tm-sm-name').value = s ? s.name : '';
+  $('tm-sm-grp').value = s ? (s.description || '') : '';
+  $('tm-sm-cmd').value = s ? s.command : '';
+  $('tm-snip-modal').classList.add('active');
+  setTimeout(() => $('tm-sm-name').focus(), 40);
+}
+
+async function tmSaveSnippet() {
+  const oldId = parseInt($('tm-sm-id').value || '0', 10);
+  const name = $('tm-sm-name').value.trim();
+  const description = $('tm-sm-grp').value.trim() || 'General';
+  const command = $('tm-sm-cmd').value.trim();
+  if (!name || !command) { toast('Name and command are required', true); return; }
+  const btn = $('tm-sm-save'); if (btn) btn.disabled = true;
+  try {
+    if (oldId) await api('api/pro/scripts?id=' + oldId, 'DELETE');
+    const r = await api('api/pro/scripts', 'POST', { name, description, command });
+    if (r && r.ok) {
+      TM_SNIPPETS = r.scripts || [];
+      tmRenderSnippets();
+      closeModal('tm-snip-modal');
+      toast('✔ Snippet saved');
+    } else toast((r && r.error) || 'Failed', true);
+  } finally { if (btn) btn.disabled = false; }
+}
+
+async function tmDeleteSnippet(id) {
+  if (!confirm('Delete this snippet?')) return;
+  const r = await api('api/pro/scripts?id=' + id, 'DELETE');
+  if (r && r.ok) { TM_SNIPPETS = r.scripts || []; tmRenderSnippets(); toast('✔ Deleted'); }
+}
+
+/* ── Keychain (Saved SSH Profiles) ── */
+function tmRenderKeys() {
+  const box = $('tm-key-list');
+  if (!box) return;
+  const list = (typeof SSH_PROFILES !== 'undefined' && Array.isArray(SSH_PROFILES)) ? SSH_PROFILES : [];
+  if (!list.length) {
+    box.innerHTML = `<div class="hint" style="padding:14px; text-align:center;">No saved credentials yet.</div>`;
+    return;
+  }
+  box.innerHTML = list.map(p => `
+    <div class="tm-key-item" onclick="tmOpenKeyModal(${p.id})">
+      <div class="tm-snip-top">
+        <span class="tm-snip-name">🔑 ${esc(p.name)}</span>
+        <div class="tm-item-acts">
+          <button type="button" class="tm-mini-ic" title="Copy User" onclick="event.stopPropagation(); copyText('${esc(p.username)}','Username')">📋</button>
+          <button type="button" class="tm-mini-ic del" title="Delete" onclick="event.stopPropagation(); tmDeleteKey(${p.id})">✕</button>
+        </div>
+      </div>
+      <div class="tm-snip-cmd">${esc(p.username || 'root')} • port ${p.port || 22}</div>
+    </div>`).join('');
+}
+
+function tmOpenKeyModal(id) {
+  const p = id ? (SSH_PROFILES || []).find(x => +x.id === +id) : null;
+  $('tm-km-id').value = p ? String(p.id) : '0';
+  $('tm-km-title').textContent = p ? '🔑 Edit Credential' : '🔑 New Saved Credential';
+  $('tm-km-name').value = p ? p.name : '';
+  $('tm-km-user').value = p ? (p.username || 'root') : 'root';
+  $('tm-km-port').value = p ? (p.port || 22) : 22;
+  $('tm-km-pass').value = '';
+  $('tm-key-modal').classList.add('active');
+}
+
+async function tmSaveKey() {
+  const id = parseInt($('tm-km-id').value || '0', 10);
+  const payload = {
+    name: $('tm-km-name').value.trim(),
+    username: $('tm-km-user').value.trim() || 'root',
+    port: parseInt($('tm-km-port').value || '22', 10) || 22,
+    password: $('tm-km-pass').value
+  };
+  if (!payload.name || (!id && !payload.password)) { toast('Name and password are required', true); return; }
+  const btn = $('tm-km-save'); if (btn) btn.disabled = true;
+  try {
+    const r = id ? await api('api/profiles/ssh/' + id, 'PUT', payload) : await api('api/profiles/ssh', 'POST', payload);
+    if (r && r.ok) {
+      if (typeof loadProfiles === 'function') await loadProfiles();
+      tmRenderKeys();
+      closeModal('tm-key-modal');
+      toast('✔ Saved');
+    } else toast((r && r.error) || 'Failed', true);
+  } finally { if (btn) btn.disabled = false; }
+}
+
+async function tmDeleteKey(id) {
+  if (!confirm('Delete saved SSH credential?')) return;
+  const r = await api('api/profiles/ssh/' + id, 'DELETE');
+  if (r && r.ok) {
+    if (typeof loadProfiles === 'function') await loadProfiles();
+    tmRenderKeys();
+    toast('✔ Deleted');
+  }
+}
+
+/* ── Command History ── */
+function tmPushHistory(name, cmd) {
+  TM_HISTORY.unshift({ name, cmd, at: new Date().toLocaleTimeString() });
+  TM_HISTORY = TM_HISTORY.slice(0, 40);
+  ls.set('m4_tm_hist', JSON.stringify(TM_HISTORY));
+  tmRenderHistory();
+}
+function tmClearHistory() { TM_HISTORY = []; ls.set('m4_tm_hist', '[]'); tmRenderHistory(); }
+function tmRenderHistory() {
+  const box = $('tm-hist-list');
+  if (!box) return;
+  if (!TM_HISTORY.length) { box.innerHTML = `<div class="hint" style="padding:14px; text-align:center;">No commands run yet.</div>`; return; }
+  box.innerHTML = TM_HISTORY.map((h, i) => `
+    <div class="tm-snip-item" onclick="tmRunHist(${i})">
+      <div class="tm-snip-top"><span class="tm-snip-name">🕒 ${esc(h.name || 'Command')}</span><span style="font-size:.66rem; color:#64748b;">${esc(h.at || '')}</span></div>
+      <div class="tm-snip-cmd">${esc(h.cmd)}</div>
+    </div>`).join('');
+}
+function tmRunHist(idx) {
+  const h = TM_HISTORY[idx]; if (!h) return;
+  if (TM_ACTIVE_TAB && tmSendInput(TM_ACTIVE_TAB, h.cmd + '\r')) toast('▶ Sent');
+  else copyText(h.cmd, 'Command');
+}
+
+/* ── Embedded SFTP File Manager ── */
+function tmFillSftpServerSelect() {
+  const sel = $('tm-sftp-srv');
+  if (!sel) return;
+  const srvs = (typeof SERVERS !== 'undefined' && Array.isArray(SERVERS)) ? SERVERS : [];
+  sel.innerHTML = `<option value="local">🖥️ Master Server (Local)</option>` + srvs.map(s => `<option value="${s.id}">${esc(s.name)} (${esc(s.host)})</option>`).join('');
+  sel.value = TM_SFTP_CUR_SRV || 'local';
+}
+
+function tmRenderSftpHosts() {
+  const box = $('tm-sftp-host-list');
+  if (!box) return;
+  const srvs = (typeof SERVERS !== 'undefined' && Array.isArray(SERVERS)) ? SERVERS : [];
+  box.innerHTML = `<div class="tm-host-item" onclick="tmOpenSftpFor('local')"><div class="tm-snip-name">📁 Master Server</div><div class="tm-snip-cmd">/root</div></div>` +
+    srvs.map(s => `<div class="tm-host-item" onclick="tmOpenSftpFor(${s.id})"><div class="tm-snip-name">📁 ${esc(s.name)}</div><div class="tm-snip-cmd">${esc(s.host)}</div></div>`).join('');
+}
+
+function tmOpenSftpFor(srvId) {
+  TM_SFTP_CUR_SRV = String(srvId);
+  tmFillSftpServerSelect();
+  tmToggleSftpView(true);
+  tmSftpLoad('/root');
+}
+
+function tmToggleSftpView(forceState) {
+  TM_SFTP_OPEN = (typeof forceState === 'boolean') ? forceState : !TM_SFTP_OPEN;
+  $('tm-pty-stage').style.display = TM_SFTP_OPEN ? 'none' : 'flex';
+  $('tm-sftp-pane').classList.toggle('active', TM_SFTP_OPEN);
+  if (TM_SFTP_OPEN) {
+    tmFillSftpServerSelect();
+    tmSftpLoad();
+  } else {
+    setTimeout(tmResizeActive, 40);
+  }
+}
+
+function tmSftpBase() {
+  const v = ($('tm-sftp-srv') && $('tm-sftp-srv').value) || 'local';
+  return (v === 'local') ? 'api/local/files' : ('api/servers/' + v + '/files');
+}
+
+async function tmSftpLoad(pathOverride) {
+  if (pathOverride && $('tm-sftp-path')) $('tm-sftp-path').value = pathOverride;
+  const p = ($('tm-sftp-path') && $('tm-sftp-path').value.trim()) || '/root';
+  const box = $('tm-sftp-list');
+  if (!box) return;
+  box.innerHTML = '<div class="hint" style="padding:12px;">Loading...</div>';
+  const r = await api(tmSftpBase(), 'POST', { action: 'list', path: p });
+  if (!r || !r.ok) { box.innerHTML = `<div class="hint" style="color:#f87171; padding:12px;">${esc((r && r.error) || 'Failed')}</div>`; return; }
+  const items = r.items || [];
+  box.innerHTML = items.map(it => {
+    const full = (p.endsWith('/') ? p : p + '/') + it.name;
+    const jsP = full.replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+    if (it.type === 'dir') {
+      return `<div class="tm-sftp-row" onclick="tmSftpLoad('${jsP}')"><span>📁 <b>${esc(it.name)}</b></span><div class="flexw" style="gap:6px;"><span class="mono" style="color:#64748b; font-size:.7rem;">DIR</span><button type="button" class="tm-mini-ic del" onclick="event.stopPropagation(); tmSftpDel('${jsP}', true)">✕</button></div></div>`;
+    }
+    return `<div class="tm-sftp-row" onclick="tmSftpEdit('${jsP}')"><span>📄 ${esc(it.name)}</span><div class="flexw" style="gap:6px;"><span class="mono" style="color:#64748b; font-size:.7rem;">${fmtFmSize(it.size)}</span><button type="button" class="tm-mini-ic" onclick="event.stopPropagation(); tmSftpDownload('${jsP}')">⬇</button><button type="button" class="tm-mini-ic del" onclick="event.stopPropagation(); tmSftpDel('${jsP}', false)">✕</button></div></div>`;
+  }).join('') || '<div class="hint" style="padding:12px;">Empty folder.</div>';
+}
+
+function tmSftpUp() {
+  const cur = ($('tm-sftp-path').value.trim() || '/').replace(/\/+$/, '') || '/';
+  const i = cur.lastIndexOf('/');
+  tmSftpLoad(i <= 0 ? '/' : cur.slice(0, i));
+}
+
+async function tmSftpEdit(fullPath) {
+  const r = await api(tmSftpBase(), 'POST', { action: 'read', path: fullPath });
+  if (r && r.ok) {
+    $('tm-sftp-ed-path').textContent = fullPath;
+    $('tm-sftp-ed-txt').value = r.content || '';
+    $('tm-sftp-split').classList.add('has-ed');
+  } else toast((r && r.error) || 'Read failed', true);
+}
+
+async function tmSftpSaveFile() {
+  const p = $('tm-sftp-ed-path').textContent;
+  const r = await api(tmSftpBase(), 'POST', { action: 'write', path: p, content: $('tm-sftp-ed-txt').value });
+  toast((r && (r.message || r.error)) || (r && r.ok ? '✔ Saved' : 'Failed'), !(r && r.ok));
+}
+
+function tmSftpCloseEd() { $('tm-sftp-split').classList.remove('has-ed'); }
+
+async function tmSftpMkdir() {
+  const name = prompt('New folder name:');
+  if (!name || !name.trim()) return;
+  const cur = ($('tm-sftp-path').value.trim() || '/root').replace(/\/+$/, '');
+  const r = await api(tmSftpBase(), 'POST', { action: 'mkdir', path: cur + '/' + name.trim() });
+  if (r && r.ok) { toast('✔ Folder created'); tmSftpLoad(); } else toast((r && r.error) || 'Failed', true);
+}
+
+async function tmSftpDel(fullPath, isDir) {
+  if (!confirm((isDir ? 'Delete folder ' : 'Delete file ') + fullPath + '?')) return;
+  const r = await api(tmSftpBase(), 'POST', { action: 'delete', path: fullPath });
+  if (r && r.ok) { toast('✔ Deleted'); tmSftpLoad(); } else toast((r && r.error) || 'Failed', true);
+}
+
+async function tmSftpDownload(fullPath) {
+  const url = tmSftpBase() + '/download?path=' + encodeURIComponent(fullPath);
+  try {
+    const res = await fetch(url, { headers: token ? { 'Authorization': 'Bearer ' + token } : {} });
+    if (!res.ok) { toast('Download failed', true); return; }
+    const blob = await res.blob(), a = document.createElement('a');
+    a.href = URL.createObjectURL(blob); a.download = fullPath.split('/').pop() || 'file';
+    document.body.appendChild(a); a.click(); a.remove();
+  } catch (e) { toast('Download failed', true); }
+}
+
+async function tmSftpUpload(inp) {
+  if (!inp || !inp.files || !inp.files[0]) return;
+  const f = inp.files[0];
+  const dir = ($('tm-sftp-path').value.trim() || '/root').replace(/\/+$/, '');
+  const fd = new FormData();
+  fd.append('file', f);
+  fd.append('path', dir + '/' + f.name);
+  try {
+    const res = await fetch(tmSftpBase() + '/upload', { method: 'POST', headers: token ? { 'Authorization': 'Bearer ' + token } : {}, body: fd });
+    const r = await res.json().catch(() => ({ ok: false }));
+    if (r && r.ok) { toast('✔ Uploaded'); tmSftpLoad(); } else toast((r && r.error) || 'Upload failed', true);
+  } catch (e) { toast('Upload error', true); }
+  inp.value = '';
 }
 </script>
 
