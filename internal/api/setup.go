@@ -142,7 +142,7 @@ func (h *Handler) ensureCachedFile(relPath string, urls ...string) error {
 	if err := os.MkdirAll(filepath.Dir(dest), 0750); err != nil {
 		return err
 	}
-	client := updater.MakeHTTPClient(120*time.Second, h.githubSocksProxy())
+	client := updater.MakeHTTPClient(45*time.Second, h.githubSocksProxy())
 	var lastErr error
 	for _, u := range urls {
 		u = strings.TrimSpace(u)
@@ -192,46 +192,115 @@ const setupInspectScript = `
 arch=$(uname -m 2>/dev/null || echo x86_64)
 case "$arch" in aarch64|arm64) arch="arm64" ;; *) arch="amd64" ;; esac
 os_name=$(awk -F= '/^PRETTY_NAME=/{gsub(/"/,""); print $2; exit}' /etc/os-release 2>/dev/null || uname -s)
-find_bin() {
-  for d in /usr/local/bin /usr/bin /bin; do
-    [ -x "$d/$1" ] && { echo "$d/$1"; return 0; }
-  done
-  command -v "$1" 2>/dev/null || true
+
+is_valid_bin() {
+  local p="$1" magic=""
+  [ -f "$p" ] && [ -s "$p" ] && [ -x "$p" ] || return 1
+  if command -v od >/dev/null 2>&1; then
+    magic=$(od -An -tx1 -N4 "$p" 2>/dev/null | tr -d ' \n\r')
+    case "$magic" in
+      7f454c46*|2321*) ;;
+      *) return 1 ;;
+    esac
+  fi
+  return 0
 }
+
+find_bin() {
+  local b="$1" d="" p=""
+  for d in /usr/local/bin /usr/bin /bin "/opt/$b"; do
+    p="$d/$b"
+    if is_valid_bin "$p"; then
+      echo "$p"
+      return 0
+    fi
+  done
+  p=$(command -v "$b" 2>/dev/null || true)
+  if [ -n "$p" ] && is_valid_bin "$p"; then
+    echo "$p"
+    return 0
+  fi
+  return 1
+}
+
+check_bin_exec() {
+  local b="$1" p="$2" rc=0
+  case "$b" in
+    bh|backhaul) timeout 2 "$p" -v >/dev/null 2>&1; rc=$? ;;
+    xray)        timeout 2 "$p" version >/dev/null 2>&1; rc=$? ;;
+    speedtest|speedtest-cli) timeout 2 "$p" --accept-license --accept-gdpr --version >/dev/null 2>&1; rc=$? ;;
+    *)           timeout 2 "$p" --version >/dev/null 2>&1; rc=$? ;;
+  esac
+  if [ "$rc" -eq 126 ] || [ "$rc" -eq 127 ]; then
+    return 1
+  fi
+  return 0
+}
+
+extract_semver() {
+  printf '%s\n' "$1" | head -n 6 | sed -E 's/\x1B\[[0-9;]*[mK]//g' | grep -oE 'v?[0-9]+\.[0-9]+(\.[0-9]+)?([-._][A-Za-z0-9]+)*' | head -n 1
+}
+
 get_ver() {
-  local b="$1" p="" raw=""
-  p=$(find_bin "$b")
+  local b="$1" p="$2" raw="" rv="" v=""
   [ -n "$p" ] || return 0
   case "$b" in
     bh|backhaul)
-      raw=$(timeout 2 "$p" -v 2>/dev/null || timeout 2 "$p" --version 2>/dev/null || true)
+      raw=$(timeout 2 "$p" -v 2>&1 || true)
+      v=$(extract_semver "$raw")
+      [ -z "$v" ] && { raw=$(timeout 2 "$p" --version 2>&1 || true); v=$(extract_semver "$raw"); }
+      printf '%s\n' "$v"
+      return 0
       ;;
     xray)
-      raw=$(timeout 2 "$p" version 2>/dev/null | head -n 2 || true)
+      raw=$(timeout 2 "$p" version 2>&1 | head -n 2 || true)
+      extract_semver "$raw"
+      return 0
       ;;
     rathole)
-      raw=$(timeout 2 "$p" --version 2>/dev/null || timeout 2 "$p" -V 2>/dev/null || true)
-      local rv
-      rv=$(printf '%s\n' "$raw" | grep -iE 'Build Version|Semver|^rathole[[:space:]]+v?[0-9]' | head -n 1 || true)
-      [ -n "$rv" ] && raw="$rv"
+      raw=$(timeout 2 "$p" --version 2>&1 || timeout 2 "$p" -V 2>&1 || true)
+      rv=$(printf '%s\n' "$raw" | grep -iE 'Build[[:space:]]+Version|Package[[:space:]]+Version|Semver' | head -n 1 || true)
+      [ -z "$rv" ] && rv=$(printf '%s\n' "$raw" | grep -iE '^rathole[[:space:]]+v?[0-9]+\.[0-9]+' | head -n 1 || true)
+      [ -z "$rv" ] && rv=$(printf '%s\n' "$raw" | grep -ivE 'timestamp|commit|rustc|cargo|target|profile|features|date' | grep -E 'v?[0-9]+\.[0-9]+(\.[0-9]+)?' | head -n 1 || true)
+      extract_semver "$rv"
+      return 0
       ;;
     speedtest|speedtest-cli)
-      raw=$(timeout 2 "$p" --accept-license --accept-gdpr --version 2>/dev/null || timeout 2 "$p" --version 2>/dev/null || true)
+      raw=$(timeout 2 "$p" --accept-license --accept-gdpr --version 2>&1 || timeout 2 "$p" --version 2>&1 || true)
+      extract_semver "$raw"
+      return 0
       ;;
     *)
-      raw=$(timeout 2 "$p" --version 2>/dev/null || timeout 2 "$p" -v 2>/dev/null || timeout 2 "$p" version 2>/dev/null || true)
+      for flag in --version -v -V version; do
+        raw=$(timeout 2 "$p" "$flag" 2>&1 || true)
+        v=$(extract_semver "$raw")
+        if [ -n "$v" ]; then
+          printf '%s\n' "$v"
+          return 0
+        fi
+      done
+      return 0
       ;;
   esac
-  printf '%s\n' "$raw" | head -n 8 | sed -E 's/\x1B\[[0-9;]*[mK]//g' | grep -oE 'v?[0-9]+\.[0-9]+(\.[0-9]+)?([-._][A-Za-z0-9]+)*' | head -n 1
 }
-ip3=0; ip3_v=""; [ -n "$(find_bin iperf3)" ] && { ip3=1; ip3_v=$(get_ver iperf3); }
-sp=0; sp_v=""; if [ -n "$(find_bin speedtest)" ]; then sp=1; sp_v=$(get_ver speedtest); elif [ -n "$(find_bin speedtest-cli)" ]; then sp=1; sp_v=$(get_ver speedtest-cli); fi
-jqo=0; jq_v=""; [ -n "$(find_bin jq)" ] && { jqo=1; jq_v=$(get_ver jq); }
-bh=0; bh_v=""; if [ -n "$(find_bin bh)" ]; then bh=1; bh_v=$(get_ver bh); elif [ -n "$(find_bin backhaul)" ]; then bh=1; bh_v=$(get_ver backhaul); fi
-xr=0; xr_v=""; [ -n "$(find_bin xray)" ] && { xr=1; xr_v=$(get_ver xray); }
-rh=0; rh_v=""; [ -n "$(find_bin rathole)" ] && { rh=1; rh_v=$(get_ver rathole); }
-pq=0; pq_v=""; [ -n "$(find_bin paqet)" ] && { pq=1; pq_v=$(get_ver paqet); }
-rl=0; rl_v=""; [ -n "$(find_bin realm)" ] && { rl=1; rl_v=$(get_ver realm); }
+
+probe_one() {
+  local b="$1" p=""
+  p=$(find_bin "$b" || true)
+  [ -n "$p" ] || return 1
+  check_bin_exec "$b" "$p" || return 1
+  echo "$p"
+  return 0
+}
+
+ip3=0; ip3_v=""; p=$(probe_one iperf3 || true); [ -n "$p" ] && { ip3=1; ip3_v=$(get_ver iperf3 "$p"); }
+sp=0; sp_v=""; p=$(probe_one speedtest || probe_one speedtest-cli || true); [ -n "$p" ] && { sp=1; sp_v=$(get_ver speedtest "$p"); }
+jqo=0; jq_v=""; p=$(probe_one jq || true); [ -n "$p" ] && { jqo=1; jq_v=$(get_ver jq "$p"); }
+bh=0; bh_v=""; p=$(probe_one bh || probe_one backhaul || true); [ -n "$p" ] && { bh=1; bh_v=$(get_ver bh "$p"); }
+xr=0; xr_v=""; p=$(probe_one xray || true); [ -n "$p" ] && { xr=1; xr_v=$(get_ver xray "$p"); }
+rh=0; rh_v=""; p=$(probe_one rathole || true); [ -n "$p" ] && { rh=1; rh_v=$(get_ver rathole "$p"); }
+pq=0; pq_v=""; p=$(probe_one paqet || true); [ -n "$p" ] && { pq=1; pq_v=$(get_ver paqet "$p"); }
+rl=0; rl_v=""; p=$(probe_one realm || true); [ -n "$p" ] && { rl=1; rl_v=$(get_ver realm "$p"); }
 km=0; [ "$(cat /proc/sys/net/ipv4/ip_forward 2>/dev/null)" = "1" ] && km=1
 ag=0; ag_v=""; if systemctl is-active --quiet mcontrol-agent.service 2>/dev/null; then ag=1; ag_v="v4.1"; fi
 printf '%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s\n' \
@@ -635,32 +704,49 @@ func (h *Handler) handleServerSetupRun(w http.ResponseWriter, r *http.Request) {
 	}
 	req.Source = src
 
-	var cmd string
-	switch req.Action {
-	case "kernel":
-		cmd = kernelModulesCmd
-	case "fresh":
-		// Clean from-zero installation: download & verify bundle first, unlink old binaries in /usr/local/bin and /usr/bin,
-		// install our fresh static binaries (including Backhaul v1.1.0), re-enable kernel modules, and optionally restart active tunnels.
-		dlURL := bundleGH
-		curlFlags := "-fsSL"
-		srcLabel := "GitHub (Foreign)"
-		if req.Source == "mirror" {
-			dlURL = bundleIR
-			srcLabel = "Iran Mirror"
-		} else if req.Source == "master" {
-			curlFlags = "-kfsSL"
-			srcLabel = "Master Cache"
-			if err := h.ensureCachedFile("bundle/"+bundleFileName, bundleGH, bundleIR); err != nil {
-				fail(w, http.StatusBadGateway, "failed to cache bundle on Master: "+err.Error())
-				return
-			}
-			dlURL = h.masterDistBaseURL(h.createDistToken()) + "/bundle/" + bundleFileName
+	cachedBundlePath := filepath.Join(h.cacheDir(), "bundle", bundleFileName)
+	getReadyMasterURL := func() string {
+		if fi, serr := os.Stat(cachedBundlePath); serr == nil && !fi.IsDir() && fi.Size() > 1024 {
+			return h.masterDistBaseURL(h.createDistToken()) + "/bundle/" + bundleFileName
+		}
+		return ""
+	}
+	buildBundleScript := func(isFresh bool, restartTuns bool, primarySrc string, primaryURL string, inlineMasterURL string) string {
+		dlFlags := "-fsSL"
+		srcLbl := "GitHub"
+		if primarySrc == "mirror" {
+			srcLbl = "Iran Mirror"
+		} else if primarySrc == "master" {
+			dlFlags = "-kfsSL"
+			srcLbl = "Master Cache"
+		}
+		fallbackBlock := ""
+		if primarySrc != "master" && inlineMasterURL != "" {
+			fallbackBlock = fmt.Sprintf(`
+if [ "$DL_OK" != "1" ]; then
+  echo "⚠ Primary (%s) failed or timed out — switching IMMEDIATELY to Master Server Cache..."
+  rm -f "$TMPD/bundle.tar.gz"
+  if curl -kfsSL --connect-timeout 8 --max-time 60 %s -o "$TMPD/bundle.tar.gz" && tar -tzf "$TMPD/bundle.tar.gz" >/dev/null 2>&1; then
+    DL_OK=1
+    USED_SRC="master"
+  fi
+fi`, srcLbl, sshclient.ShQuote(inlineMasterURL))
+		}
+		wipeBlock := ""
+		if isFresh {
+			wipeBlock = `
+echo "=== Fresh Clean Install: Removing all old engine & prerequisite binaries (tunnels preserved) ==="
+for b in bh backhaul rathole paqet realm iperf3 speedtest jq socat xray; do
+  rm -f "/usr/local/bin/$b" 2>/dev/null || true
+  if [ -f "$TMPD/bin/$b" ] && [ -f "/usr/bin/$b" ]; then
+    rm -f "/usr/bin/$b" 2>/dev/null || true
+  fi
+done`
 		}
 		restartBlock := ""
-		if req.RestartTunnels {
+		if restartTuns {
 			restartBlock = `
-echo "=== Restarting active MControl tunnels to use new binaries ==="
+echo "=== Restarting active MControl tunnels ==="
 RESTARTED=0
 for u in /etc/systemd/system/mcontrol-tun-*.service; do
   [ -f "$u" ] || continue
@@ -671,62 +757,95 @@ for u in /etc/systemd/system/mcontrol-tun-*.service; do
 done
 echo "Restarted active tunnels: $RESTARTED"`
 		}
-		cmd = fmt.Sprintf(`set -e
-echo "=== Fresh Clean Install (From 0) via %s ==="
-TMPD=$(mktemp -d)
+		return fmt.Sprintf(`TMPD=$(mktemp -d)
 trap 'rm -rf "$TMPD"' EXIT
-curl %s --connect-timeout 15 --max-time 120 %s -o "$TMPD/bundle.tar.gz"
-tar -tzf "$TMPD/bundle.tar.gz" >/dev/null
-tar -xzf "$TMPD/bundle.tar.gz" -C "$TMPD"
-[ -d "$TMPD/bin" ] || { echo "Invalid bundle archive: missing bin/ directory" >&2; exit 1; }
-echo "=== Removing old engine & prerequisite binaries (clean unlink) ==="
-for b in bh backhaul rathole paqet realm iperf3 speedtest jq socat xray; do
-  rm -f "/usr/local/bin/$b" 2>/dev/null || true
-  if [ -f "$TMPD/bin/$b" ] && [ -f "/usr/bin/$b" ]; then
-    rm -f "/usr/bin/$b" 2>/dev/null || true
-  fi
-done
-echo "=== Installing fresh static binaries to /usr/local/bin/ ==="
+DL_OK=0
+USED_SRC=%s
+echo "=== Downloading MControl Static Bundle from %s ==="
+if curl %s --connect-timeout 6 --max-time 25 --retry 0 %s -o "$TMPD/bundle.tar.gz" && tar -tzf "$TMPD/bundle.tar.gz" >/dev/null 2>&1; then
+  DL_OK=1
+fi
+%s
+if [ "$DL_OK" != "1" ]; then
+  echo "MC_BUNDLE_DL_FAIL" >&2
+  exit 42
+fi
+tar -xzf "$TMPD/bundle.tar.gz" -C "$TMPD" || { echo "MC_BUNDLE_DL_FAIL" >&2; exit 42; }
+if [ ! -d "$TMPD/bin" ]; then
+  echo "MC_BUNDLE_DL_FAIL" >&2
+  exit 42
+fi
+%s
+echo "=== Installing binaries independently (per-binary fault tolerant) ==="
+OK_CNT=0
+FAIL_CNT=0
+OK_LIST=""
+FAIL_LIST=""
 for f in "$TMPD/bin/"*; do
   [ -f "$f" ] || continue
   bn=$(basename "$f")
-  install -m 755 "$f" "/usr/local/bin/$bn"
+  if [ ! -s "$f" ]; then
+    FAIL_CNT=$((FAIL_CNT + 1))
+    FAIL_LIST="${FAIL_LIST:+$FAIL_LIST, }$bn(empty)"
+    continue
+  fi
+  if command -v od >/dev/null 2>&1; then
+    mg=$(od -An -tx1 -N4 "$f" 2>/dev/null | tr -d ' \n\r')
+    case "$mg" in
+      7f454c46*|2321*) ;;
+      *)
+        FAIL_CNT=$((FAIL_CNT + 1))
+        FAIL_LIST="${FAIL_LIST:+$FAIL_LIST, }$bn(invalid)"
+        continue
+        ;;
+    esac
+  fi
+  rm -f "/usr/local/bin/$bn" 2>/dev/null || true
+  if install -m 755 "$f" "/usr/local/bin/$bn" 2>/dev/null; then
+    OK_CNT=$((OK_CNT + 1))
+    OK_LIST="${OK_LIST:+$OK_LIST, }$bn"
+  else
+    FAIL_CNT=$((FAIL_CNT + 1))
+    FAIL_LIST="${FAIL_LIST:+$FAIL_LIST, }$bn(install-err)"
+    echo "⚠ Failed to install $bn — continuing with remaining binaries..."
+  fi
 done
 if [ -x /usr/local/bin/bh ]; then
-  ln -sf /usr/local/bin/bh /usr/local/bin/backhaul
+  ln -sf /usr/local/bin/bh /usr/local/bin/backhaul 2>/dev/null || true
 fi
 hash -r 2>/dev/null || true
 sysctl -w net.ipv6.bindv6only=0 >/dev/null 2>&1 || true
-%s%s
-BH_VER=$(/usr/local/bin/bh -v 2>&1 | head -n 1 || /usr/local/bin/bh --version 2>&1 | head -n 1 || true)
-echo "Installed bh: ${BH_VER:-ready} ($(ls -lh /usr/local/bin/bh 2>/dev/null | awk '{print $5}'))"
-echo "=== Fresh Clean Install Complete (%s) ==="
-`, srcLabel, curlFlags, sshclient.ShQuote(dlURL), kernelModulesCmd, restartBlock, srcLabel)
-	case "all", "bundle":
+%s
+%s
+echo "=== Install Summary (source=$USED_SRC): OK=$OK_CNT [$OK_LIST] | Failed=$FAIL_CNT [$FAIL_LIST] ==="
+[ "$OK_CNT" -gt 0 ] || { echo "No binaries could be installed" >&2; exit 1; }
+`, sshclient.ShQuote(primarySrc), srcLbl, dlFlags, sshclient.ShQuote(primaryURL), fallbackBlock, wipeBlock, kernelModulesCmd, restartBlock)
+	}
+
+	var cmd string
+	canAutoMasterFallback := false
+	switch req.Action {
+	case "kernel":
+		cmd = kernelModulesCmd
+	case "fresh", "all", "bundle":
+		isFresh := req.Action == "fresh"
+		restartTuns := req.RestartTunnels || isFresh
 		dlURL := bundleGH
-		curlFlags := "-fsSL"
 		if req.Source == "mirror" {
 			dlURL = bundleIR
 		} else if req.Source == "master" {
-			curlFlags = "-kfsSL"
 			if err := h.ensureCachedFile("bundle/"+bundleFileName, bundleGH, bundleIR); err != nil {
 				fail(w, http.StatusBadGateway, "failed to cache bundle on Master: "+err.Error())
 				return
 			}
 			dlURL = h.masterDistBaseURL(h.createDistToken()) + "/bundle/" + bundleFileName
 		}
-		cmd = fmt.Sprintf(`set -e
-echo "=== Downloading Static MControl Bundle (Zero-APT / Zero-Unzip) from %s ==="
-TMPD=$(mktemp -d)
-trap 'rm -rf "$TMPD"' EXIT
-curl %s %s -o "$TMPD/bundle.tar.gz"
-echo "=== Extracting static binaries to /usr/local/bin/ ==="
-tar -xzf "$TMPD/bundle.tar.gz" -C "$TMPD"
-cp -af "$TMPD/bin/"* /usr/local/bin/
-chmod +x /usr/local/bin/bh /usr/local/bin/backhaul /usr/local/bin/xray /usr/local/bin/rathole /usr/local/bin/paqet /usr/local/bin/realm /usr/local/bin/iperf3 /usr/local/bin/speedtest /usr/local/bin/jq /usr/local/bin/socat 2>/dev/null || true
-%s
-echo "=== All Prerequisites & Tunnel Engines Installed Successfully ==="
-`, req.Source, curlFlags, sshclient.ShQuote(dlURL), kernelModulesCmd)
+		inlineMaster := ""
+		if req.Source != "master" {
+			inlineMaster = getReadyMasterURL()
+			canAutoMasterFallback = true
+		}
+		cmd = buildBundleScript(isFresh, restartTuns, req.Source, dlURL, inlineMaster)
 	case "engine":
 		eng := strings.TrimSpace(req.Engine)
 		if eng == "backhaul" {
@@ -748,7 +867,7 @@ echo "=== All Prerequisites & Tunnel Engines Installed Successfully ==="
 			rel := "engines/" + eng
 			if _, err := os.Stat(filepath.Join(h.cacheDir(), filepath.FromSlash(rel))); err == nil {
 				dlURL := h.masterDistBaseURL(h.createDistToken()) + "/" + rel
-				cmd = fmt.Sprintf(`set -e; curl -kfsSL %s -o /usr/local/bin/%s && chmod 755 /usr/local/bin/%s && echo "%s installed from Master Cache."`, sshclient.ShQuote(dlURL), eng, eng, eng)
+				cmd = fmt.Sprintf(`rm -f /usr/local/bin/%[2]s 2>/dev/null || true; curl -kfsSL --connect-timeout 8 --max-time 45 %[1]s -o /usr/local/bin/%[2]s && chmod 755 /usr/local/bin/%[2]s && echo "%[2]s installed from Master Cache."`, sshclient.ShQuote(dlURL), eng)
 				if eng == "bh" {
 					cmd += ` && ln -sf /usr/local/bin/bh /usr/local/bin/backhaul`
 				}
@@ -758,14 +877,20 @@ echo "=== All Prerequisites & Tunnel Engines Installed Successfully ==="
 					return
 				}
 				dlURL := h.masterDistBaseURL(h.createDistToken()) + "/bundle/" + bundleFileName
-				cmd = fmt.Sprintf(`set -e; TMPD=$(mktemp -d); trap 'rm -rf "$TMPD"' EXIT; curl -kfsSL %s -o "$TMPD/b.tar.gz"; tar -xzf "$TMPD/b.tar.gz" -C "$TMPD"; ( [ -s "$TMPD/bin/%s" ] && { rm -f /usr/local/bin/%s 2>/dev/null || true; install -m 755 "$TMPD/bin/%s" /usr/local/bin/%s; } )%s; [ "%s" = "bh" ] && ln -sf /usr/local/bin/bh /usr/local/bin/backhaul || true; echo "%s updated cleanly."`, sshclient.ShQuote(dlURL), eng, eng, eng, eng, fallbackCmd, eng, eng)
+				cmd = fmt.Sprintf(`TMPD=$(mktemp -d); trap 'rm -rf "$TMPD"' EXIT; curl -kfsSL --connect-timeout 8 --max-time 60 %s -o "$TMPD/b.tar.gz" && tar -xzf "$TMPD/b.tar.gz" -C "$TMPD" && ( [ -s "$TMPD/bin/%s" ] && { rm -f /usr/local/bin/%s 2>/dev/null || true; install -m 755 "$TMPD/bin/%s" /usr/local/bin/%s; } )%s && { [ "%s" = "bh" ] && ln -sf /usr/local/bin/bh /usr/local/bin/backhaul || true; echo "%s updated cleanly."; }`, sshclient.ShQuote(dlURL), eng, eng, eng, eng, fallbackCmd, eng, eng)
 			}
 		} else {
 			dlURL := bundleGH
 			if req.Source == "mirror" {
 				dlURL = bundleIR
 			}
-			cmd = fmt.Sprintf(`set -e; TMPD=$(mktemp -d); trap 'rm -rf "$TMPD"' EXIT; curl -fsSL %s -o "$TMPD/b.tar.gz"; tar -xzf "$TMPD/b.tar.gz" -C "$TMPD"; ( [ -s "$TMPD/bin/%s" ] && { rm -f /usr/local/bin/%s 2>/dev/null || true; install -m 755 "$TMPD/bin/%s" /usr/local/bin/%s; } )%s; [ "%s" = "bh" ] && ln -sf /usr/local/bin/bh /usr/local/bin/backhaul || true; echo "%s updated cleanly."`, sshclient.ShQuote(dlURL), eng, eng, eng, eng, fallbackCmd, eng, eng)
+			inlineMaster := getReadyMasterURL()
+			canAutoMasterFallback = true
+			if inlineMaster != "" {
+				cmd = fmt.Sprintf(`TMPD=$(mktemp -d); trap 'rm -rf "$TMPD"' EXIT; if ! (curl -fsSL --connect-timeout 6 --max-time 25 %s -o "$TMPD/b.tar.gz" && tar -tzf "$TMPD/b.tar.gz" >/dev/null 2>&1); then echo "⚠ Falling back to Master Cache..."; curl -kfsSL --connect-timeout 8 --max-time 60 %s -o "$TMPD/b.tar.gz"; fi; tar -xzf "$TMPD/b.tar.gz" -C "$TMPD" && ( [ -s "$TMPD/bin/%s" ] && { rm -f /usr/local/bin/%s 2>/dev/null || true; install -m 755 "$TMPD/bin/%s" /usr/local/bin/%s; } )%s && { [ "%s" = "bh" ] && ln -sf /usr/local/bin/bh /usr/local/bin/backhaul || true; echo "%s updated cleanly."; }`, sshclient.ShQuote(dlURL), sshclient.ShQuote(inlineMaster), eng, eng, eng, eng, fallbackCmd, eng, eng)
+			} else {
+				cmd = fmt.Sprintf(`TMPD=$(mktemp -d); trap 'rm -rf "$TMPD"' EXIT; curl -fsSL --connect-timeout 6 --max-time 25 %s -o "$TMPD/b.tar.gz" && tar -xzf "$TMPD/b.tar.gz" -C "$TMPD" && ( [ -s "$TMPD/bin/%s" ] && { rm -f /usr/local/bin/%s 2>/dev/null || true; install -m 755 "$TMPD/bin/%s" /usr/local/bin/%s; } )%s && { [ "%s" = "bh" ] && ln -sf /usr/local/bin/bh /usr/local/bin/backhaul || true; echo "%s updated cleanly."; }`, sshclient.ShQuote(dlURL), eng, eng, eng, eng, fallbackCmd, eng, eng)
+			}
 		}
 	case "uninstall_engine":
 		eng := strings.TrimSpace(req.Engine)
@@ -942,7 +1067,29 @@ echo "✔ Peer Agent uninstall queued (server switched to SSH mode)."
 	}
 
 	log.Printf("setup action=%s engine=%s source=%s on server %d by %s", req.Action, req.Engine, req.Source, id, r.Header.Get("X-MC-User"))
-	res := h.runOnServer(srv, cmd, 180*time.Second)
+	res := h.runOnServer(srv, cmd, 120*time.Second)
+	if res.Err != nil && canAutoMasterFallback && req.Source != "master" {
+		log.Printf("setup primary source=%s failed on server %d (%v) — falling back immediately to Master Cache", req.Source, id, res.Err)
+		if cerr := h.ensureCachedFile("bundle/"+bundleFileName, bundleGH, bundleIR); cerr == nil {
+			masterURL := h.masterDistBaseURL(h.createDistToken()) + "/bundle/" + bundleFileName
+			var fbCmd string
+			if req.Action == "fresh" || req.Action == "all" || req.Action == "bundle" {
+				fbCmd = buildBundleScript(req.Action == "fresh", req.RestartTunnels || req.Action == "fresh", "master", masterURL, "")
+			} else if req.Action == "engine" {
+				eng := strings.TrimSpace(req.Engine)
+				if eng == "backhaul" {
+					eng = "bh"
+				}
+				fbCmd = fmt.Sprintf(`TMPD=$(mktemp -d); trap 'rm -rf "$TMPD"' EXIT; curl -kfsSL --connect-timeout 8 --max-time 60 %s -o "$TMPD/b.tar.gz" && tar -xzf "$TMPD/b.tar.gz" -C "$TMPD" && [ -s "$TMPD/bin/%s" ] && { rm -f /usr/local/bin/%s 2>/dev/null || true; install -m 755 "$TMPD/bin/%s" /usr/local/bin/%s; [ "%s" = "bh" ] && ln -sf /usr/local/bin/bh /usr/local/bin/backhaul || true; echo "%s installed from Master Cache."; }`, sshclient.ShQuote(masterURL), eng, eng, eng, eng, eng, eng)
+			}
+			if fbCmd != "" {
+				fbRes := h.runOnServer(srv, fbCmd, 120*time.Second)
+				fbRes.Output = res.Output + "\n--- Auto Fallback -> Master Server Cache ---\n" + fbRes.Output
+				res = fbRes
+				req.Source = "master (auto-fallback)"
+			}
+		}
+	}
 	errStr := ""
 	if res.Err != nil {
 		errStr = res.Err.Error()

@@ -6583,6 +6583,7 @@ body.tp-dc-cols-4 .dc-srv-grid { grid-template-columns: repeat(4, minmax(0, 1fr)
 .tun-eng-badge.eng-gre,
 .tun-eng-badge.eng-ip6gre    { --tun-c: #00e5ff; }
 .tun-eng-badge.eng-backhaul  { --tun-c: #ff9100; }
+.tun-eng-badge.eng-backhaul-mux { --tun-c: #60a5fa; }
 .tun-eng-badge.eng-vxlan     { --tun-c: #f43fff; }
 .tun-eng-badge.eng-ipip      { --tun-c: #facc15; }
 .tun-eng-badge.eng-wireguard { --tun-c: #10e88a; }
@@ -6593,6 +6594,7 @@ body.tp-dc-cols-4 .dc-srv-grid { grid-template-columns: repeat(4, minmax(0, 1fr)
 body.light-mode .tun-eng-badge.eng-gre,
 body.light-mode .tun-eng-badge.eng-ip6gre    { --tun-c: #007791; }
 body.light-mode .tun-eng-badge.eng-backhaul  { --tun-c: #c25100; }
+body.light-mode .tun-eng-badge.eng-backhaul-mux { --tun-c: #2563eb; }
 body.light-mode .tun-eng-badge.eng-vxlan     { --tun-c: #a800a8; }
 body.light-mode .tun-eng-badge.eng-ipip      { --tun-c: #9a6b00; }
 body.light-mode .tun-eng-badge.eng-wireguard { --tun-c: #047857; }
@@ -12362,7 +12364,7 @@ body[data-mc-advanced2="true"] #tunnels-list .srv-row-wrap.open .tun-card-body {
           <button type="button" class="eng-pill active" data-eng="backhaul" onclick="pickTunnelEngine('backhaul')">Backhaul</button>
           <button type="button" class="eng-pill" data-eng="backhaul_mux" onclick="pickTunnelEngine('backhaul_mux')">Backhaul MUX</button>
           <button type="button" class="eng-pill" data-eng="gre" onclick="pickTunnelEngine('gre')">GRE</button>
-          <button type="button" class="eng-pill" data-eng="ipip" onclick="pickTunnelEngine('ipip')">IPIP</button>
+          
           <button type="button" class="eng-pill" data-eng="paqet" onclick="pickTunnelEngine('paqet')">Paqet</button>
           <button type="button" class="eng-pill" data-eng="rathole" onclick="pickTunnelEngine('rathole')">Rathole</button>
           <button type="button" class="eng-pill" data-eng="vxlan" onclick="pickTunnelEngine('vxlan')">VXLAN</button>
@@ -12784,12 +12786,12 @@ body[data-mc-advanced2="true"] #tunnels-list .srv-row-wrap.open .tun-card-body {
         </div>
 
         <div class="ms-cat">
-          <div class="ms-cat-head"><span>Kernel &amp; VPN (GRE / IPIP / VXLAN / WG)</span></div>
+          <div class="ms-cat-head"><span>Kernel &amp; VPN (GRE / VXLAN / WG)</span></div>
           <div class="ms-cat-opts">
             <label class="check"><input type="checkbox" value="gre:raw:v4:ip:GRE 4-to-4" checked><span>GRE 4-to-4</span></label>
             <label class="check"><input type="checkbox" value="ip6gre:raw:6to4:ip:GRE 6-to-4"><span>GRE 6-to-4</span></label>
             <label class="check"><input type="checkbox" value="ip6gre:raw:6to6:ip:GRE 6-to-6"><span>GRE 6-to-6</span></label>
-            <label class="check"><input type="checkbox" value="ipip:raw:v4:ip:IPIP IPv4"><span>IPIP</span></label>
+            
             <label class="check"><input type="checkbox" value="vxlan:raw:v4:ip:VXLAN IPv4" checked><span>VXLAN v4</span></label>
             <label class="check"><input type="checkbox" value="vxlan:raw:v6:ip:VXLAN IPv6"><span>VXLAN v6</span></label>
             <label class="check"><input type="checkbox" value="wireguard:raw:v4:ip:WireGuard" checked><span>WireGuard</span></label>
@@ -15502,6 +15504,7 @@ function renderServerCard(s) {
       
       <div class="m4-srv-foot-acts">
         ${renderM4BinUpdBtn(id, false)}
+        ${renderM4FreshBtn(id)}
         <button type="button" class="btn btn-warn btn-sm" onclick="event.stopPropagation(); runInlineSrvTweak(${id}, 'reboot', lang === 'fa' ? 'این سرور همین الان ریبوت شود؟' : 'Reboot this server now?')">↻ ${lang === 'fa' ? 'ریبوت' : 'Reboot'}</button>
         <button type="button" class="btn btn-sky btn-sm" onclick="event.stopPropagation(); openM4EditSrvModal(${id})">✏️ ${lang === 'fa' ? 'ویرایش' : 'Edit'}</button>
         <button type="button" class="btn btn-danger btn-sm" onclick="event.stopPropagation(); delServer(${id})">🗑️ ${lang === 'fa' ? 'حذف' : 'Delete'}</button>
@@ -16751,7 +16754,9 @@ async function loadTunnels() {
     const isErr = (tu.status === 'error') || !!tu.last_error;
     const bCls = ok ? 'b-iran' : (tu.status === 'error' ? 'b-miss' : 'b-foreign');
     const engRaw = String(tu.engine || 'gre').toLowerCase();
-    const engCls = 'eng-' + (['gre','ip6gre','vxlan','ipip','wireguard','backhaul','rathole','paqet'].includes(engRaw) ? engRaw : 'gre');
+    const trBaseLow = String(tu.transport || '').split('@')[0].toLowerCase();
+    const isBhMux = (engRaw === 'backhaul' && /mux$/i.test(trBaseLow));
+    const engCls = isBhMux ? 'eng-backhaul-mux' : ('eng-' + (['gre','ip6gre','vxlan','wireguard','backhaul','rathole','paqet'].includes(engRaw) ? engRaw : 'gre'));
     const engBadge = esc(engRaw.toUpperCase()) + (tu.transport && engRaw === 'backhaul' ? ':' + esc(String(tu.transport).split('@')[0].toUpperCase()) : '');
     const cachedPing = (typeof TUN_LIVE_PINGS !== 'undefined' && TUN_LIVE_PINGS[String(tu.id)] && TUN_LIVE_PINGS[String(tu.id)].ping_ms) ? TUN_LIVE_PINGS[String(tu.id)].ping_ms : '...';
     const pCls = pingBadgeClass(cachedPing);
@@ -27217,7 +27222,6 @@ window.addEventListener('message', (ev) => {
           <option value="backhaul">Backhaul</option>
           <option value="backhaul_mux">Backhaul MUX</option>
           <option value="gre">GRE</option>
-          <option value="ipip">IPIP</option>
           <option value="paqet">Paqet</option>
           <option value="rathole">Rathole</option>
           <option value="vxlan">VXLAN</option>
@@ -29966,7 +29970,7 @@ async function m4RunModularRestore() {
     <div class="toolbar" style="margin-bottom:12px;">
       <div>
         <h3 style="color:var(--accent); margin:0;" id="m4-st-title">🧠 Smart Tunnel</h3>
-        <div class="hint" id="m4-st-sub" style="margin:2px 0 0;">Dual-stack IPv4/IPv6 ping → 5 random tunnels test (&lt;1 min) → auto-apply best.</div>
+        <div class="hint" id="m4-st-sub" style="margin:2px 0 0;">IPv4/IPv6 ping → 5 random tunnels test (&lt;1 min) → auto-apply best.</div>
       </div>
       <button type="button" class="btn btn-danger btn-sm" id="m4-st-x" onclick="closeM4SmartModal()">✕</button>
     </div>
@@ -30018,7 +30022,7 @@ async function m4RunModularRestore() {
             </div>
             <span class="badge b-ok mono" id="m4-st-est-auto">5 tests ≈ 50s</span>
           </div>
-          <div class="hint" id="m4-st-auto-hint" style="margin:6px 0 0; font-size:.71rem;">Always includes GRE 4 + GRE 6 + random Backhaul/Dual-Stack tunnels.</div>
+          <div class="hint" id="m4-st-auto-hint" style="margin:6px 0 0; font-size:.71rem;">Always includes GRE 4 + GRE 6 + random Backhaul tunnels.</div>
         </div>
 
         <!-- Manual Candidate Picker -->
@@ -30030,7 +30034,6 @@ async function m4RunModularRestore() {
           <div class="m4-chk-grid" id="m4-st-man-grid">
             <label class="m4-chk"><input type="checkbox" class="m4-st-mc" data-eng="gre" data-tr="raw" data-ipm="v4" data-lbl="GRE 4 (IPv4)" checked onchange="syncM4SmartEst()"><span>GRE 4</span></label>
             <label class="m4-chk"><input type="checkbox" class="m4-st-mc" data-eng="gre6" data-tr="raw" data-ipm="auto" data-lbl="GRE 6" checked onchange="syncM4SmartEst()"><span>GRE 6</span></label>
-            <label class="m4-chk"><input type="checkbox" class="m4-st-mc" data-eng="backhaul" data-tr="tlsmux" data-ipm="dual" data-lbl="Backhaul TLSMUX (Dual-Stack)" checked onchange="syncM4SmartEst()"><span>TLSMUX Dual</span></label>
             <label class="m4-chk"><input type="checkbox" class="m4-st-mc" data-eng="backhaul" data-tr="tlsmux" data-ipm="auto" data-lbl="Backhaul TLSMUX" checked onchange="syncM4SmartEst()"><span>TLSMUX</span></label>
             <label class="m4-chk"><input type="checkbox" class="m4-st-mc" data-eng="backhaul" data-tr="tcpmux" data-ipm="auto" data-lbl="Backhaul TCPMUX" checked onchange="syncM4SmartEst()"><span>TCPMUX</span></label>
             <label class="m4-chk"><input type="checkbox" class="m4-st-mc" data-eng="backhaul" data-tr="wssmux" data-ipm="auto" data-lbl="Backhaul WSSMUX" onchange="syncM4SmartEst()"><span>WSSMUX</span></label>
@@ -30039,7 +30042,6 @@ async function m4RunModularRestore() {
             <label class="m4-chk"><input type="checkbox" class="m4-st-mc" data-eng="backhaul" data-tr="tls" data-ipm="auto" data-lbl="Backhaul TLS" onchange="syncM4SmartEst()"><span>TLS</span></label>
             <label class="m4-chk"><input type="checkbox" class="m4-st-mc" data-eng="backhaul" data-tr="tcp" data-ipm="auto" data-lbl="Backhaul TCP" onchange="syncM4SmartEst()"><span>TCP</span></label>
             <label class="m4-chk"><input type="checkbox" class="m4-st-mc" data-eng="backhaul" data-tr="ws" data-ipm="auto" data-lbl="Backhaul WS" onchange="syncM4SmartEst()"><span>WS</span></label>
-            <label class="m4-chk"><input type="checkbox" class="m4-st-mc" data-eng="backhaul" data-tr="tcpmux" data-ipm="dual" data-lbl="Backhaul TCPMUX (Dual-Stack)" onchange="syncM4SmartEst()"><span>TCPMUX Dual</span></label>
             <label class="m4-chk"><input type="checkbox" class="m4-st-mc" data-eng="rathole" data-tr="tcp" data-ipm="auto" data-lbl="Rathole TCP" onchange="syncM4SmartEst()"><span>Rathole TCP</span></label>
             <label class="m4-chk"><input type="checkbox" class="m4-st-mc" data-eng="wireguard" data-tr="raw" data-ipm="v4" data-lbl="WireGuard" onchange="syncM4SmartEst()"><span>WireGuard</span></label>
           </div>
@@ -30129,7 +30131,7 @@ function applyM4SmartLang() {
   const setT = (id, en, f) => { if ($(id)) $(id).textContent = fa ? f : en; };
   setT('btn-open-m4-smart', '🧠 Smart Tunnel', '🧠 اسمارت تانل');
   setT('m4-st-title', '🧠 Smart Tunnel', '🧠 اسمارت تانل (هوشمند)');
-  setT('m4-st-sub', 'Dual-stack IPv4/IPv6 ping → 5 random tunnels test (<1 min) → auto-apply best.', 'پینگ دوطرفه IPv4/IPv6 ← تست ۵ تانل تصادفی (زیر ۱ دقیقه) ← اعمال خودکار بهینه‌ترین.');
+  setT('m4-st-sub', 'IPv4/IPv6 ping → 5 random tunnels test (<1 min) → auto-apply best.', 'پینگ دوطرفه IPv4/IPv6 ← تست ۵ تانل تصادفی (زیر ۱ دقیقه) ← اعمال خودکار بهینه‌ترین.');
   if ($('m4-st-lbl-ir')) $('m4-st-lbl-ir').innerHTML = (typeof flagSVG === 'function' ? flagSVG('IR') : '') + ' ' + (fa ? 'سرور ایران' : 'Iran Server');
   if ($('m4-st-lbl-fr')) $('m4-st-lbl-fr').innerHTML = M4_GLOBE_SVG + ' ' + (fa ? 'سرور خارج' : 'Foreign Server');
   setT('m4-st-lbl-ports', 'Forward Ports (comma separated)', 'پورت‌های فوروارد (با کاما جدا کنید)');
@@ -30144,7 +30146,7 @@ function applyM4SmartLang() {
   setT('m4-st-lbl-tmode', '🧪 Test Plan (~10s per test)', '🧪 تنظیم تست (~۱۰ ثانیه برای هر تست)');
   setT('m4-stm-auto', 'Auto', 'خودکار');
   setT('m4-stm-manual', 'Manual', 'دستی');
-  setT('m4-st-auto-hint', 'Always includes GRE 4 + GRE 6 + random Backhaul/Dual-Stack tunnels.', 'همیشه شامل GRE 4 + GRE 6 + تانل‌های تصادفی Backhaul و Dual-Stack است.');
+  setT('m4-st-auto-hint', 'Always includes GRE 4 + GRE 6 + random Backhaul tunnels.', 'همیشه شامل GRE 4 + GRE 6 + تانل‌های تصادفی Backhaul و Dual-Stack است.');
   setT('m4-st-man-hint', 'Choose exact tunnels to benchmark:', 'تانل‌هایی که می‌خواهید دستی تست شوند را انتخاب کنید:');
   syncM4SmartEst();
 }
@@ -30521,7 +30523,7 @@ function renderM4SmartState(j) {
 
     <div class="row2">
       <div class="field">
-        <label id="m4-nt-lbl-eng">Engine (Ranked #1–#7)</label>
+        <label id="m4-nt-lbl-eng">Engine (Ranked #1–#6)</label>
         <select id="m4-nt-eng" class="m4-bubble-sel" style="width:100% !important;" onchange="onM4TunEngChange()">
           <option value="backhaul_mux">#1 ★ Backhaul MUX</option>
           <option value="gre">#2 ★ GRE (Kernel IPv4 / 6to4)</option>
@@ -30529,7 +30531,6 @@ function renderM4SmartState(j) {
           <option value="backhaul">#4 Backhaul (Direct TCP/TLS)</option>
           <option value="udp_group">#5 UDP Protocols (WG / KCP / QUIC / Paqet / VXLAN)</option>
           <option value="rathole">#6 Rathole (Rust)</option>
-          <option value="ipip">#7 IPIP (Kernel IPv4)</option>
         </select>
       </div>
       <div class="field">
@@ -30543,7 +30544,6 @@ function renderM4SmartState(j) {
         <label id="m4-nt-lbl-ipm">IP Version</label>
         <select id="m4-nt-ipm" class="m4-bubble-sel" style="width:100% !important;" onchange="m4ResetProtoTest()">
           <option value="v4">IPv4</option>
-          <option value="dual">Dual-Stack (IPv4 + IPv6)</option>
           <option value="v6">IPv6</option>
           <option value="v64">Iran IPv6 ⇄ Foreign IPv4</option>
           <option value="v46">Iran IPv4 ⇄ Foreign IPv6</option>
@@ -30553,15 +30553,6 @@ function renderM4SmartState(j) {
         <label id="m4-nt-lbl-name">Tunnel Name *</label>
         <input id="m4-nt-name" type="text" class="m4-bubble-inp" placeholder="Enter tunnel name..." required>
       </div>
-    </div>
-
-    <!-- Inline MSmart Single-Protocol Tester (Non-Destructive: Test Only) -->
-    <div class="m4-pp-bar" id="m4-pt-bar">
-      <div class="m4-pp-head">
-        <span style="font-size:.76rem; font-weight:800; color:var(--muted);" id="m4-pt-lbl">🧪 MSmart Protocol Test (Live Check)</span>
-        <button type="button" class="btn btn-warn btn-sm" id="m4-pt-btn" style="border-radius:999px; padding:3px 12px; font-size:.73rem;" onclick="runM4ProtoTest()">🧪 Test Protocol</button>
-      </div>
-      <div class="m4-pp-res" id="m4-pt-res" style="display:none;"></div>
     </div>
 
     <div class="field">
@@ -30602,10 +30593,14 @@ function renderM4SmartState(j) {
       </div>
     </div>
 
+    <!-- MSmart Live Test Result Chips (shown when Test is clicked) -->
+    <div class="m4-pp-res" id="m4-pt-res" style="display:none; margin-top:8px;"></div>
+
     <div class="flexw" style="justify-content:space-between; gap:8px; margin-top:12px;">
       <button type="button" class="btn btn-ok btn-sm" onclick="closeM4NewTunModal(); openM4SmartModal()">🧠 Use Smart Tunnel</button>
       <div class="flexw" style="gap:8px;">
         <button type="button" class="btn btn-ghost" id="m4-nt-cancel" onclick="closeM4NewTunModal()">Cancel</button>
+        <button type="button" class="btn btn-warn" id="m4-pt-btn" onclick="runM4ProtoTest()">🧪 Test</button>
         <button type="button" class="btn btn-sky" id="m4-nt-deploy" onclick="deployM4NewTunnel()">🚀 Deploy Tunnel</button>
       </div>
     </div>
@@ -30691,10 +30686,6 @@ const M4_TUN_TRANSPORTS = {
     ['noise',     '#2 Noise (Encrypted)'],
     ['tls',       '#3 TLS'],
     ['websocket', '#4 WebSocket']
-  ],
-  // #7 Engine: IPIP
-  ipip: [
-    ['raw', '#1 ★ IPIP (Minimal IPv4-in-IPv4)']
   ]
 };
 
@@ -30729,8 +30720,8 @@ function applyM4TunModalLang() {
   setT('m4-pp-lbl', '📡 Pair Ping (IPv4 & IPv6)', '📡 پینگ دوطرفه (IPv4 و IPv6)');
   setT('m4-pp-btn', '⚡ Ping Pair', '⚡ تست پینگ');
   setT('m4-pt-lbl', '🧪 MSmart Protocol Test (Live Check)', '🧪 تست پروتکل انتخابی با MSmart');
-  setT('m4-pt-btn', '🧪 Test Protocol', '🧪 تست پروتکل');
-  setT('m4-nt-lbl-eng', 'Engine (Ranked #1–#7)', 'موتور تانل (رتبه‌بندی #۱ تا #۷)');
+  setT('m4-pt-btn', '🧪 Test', '🧪 تست');
+  setT('m4-nt-lbl-eng', 'Engine (Ranked #1–#6)', 'موتور تانل (رتبه‌بندی #۱ تا #۶)');
   setT('m4-nt-lbl-ipm', 'IP Version', 'نسخه IP');
   setT('m4-nt-lbl-name', 'Tunnel Name *', 'نام تانل *'); if ($('m4-nt-name')) $('m4-nt-name').placeholder = fa ? 'نام تانل را وارد کنید...' : 'Enter tunnel name...';
   setT('m4-nt-lbl-ports', 'Forward Ports', 'پورت‌های فوروارد');
@@ -30765,15 +30756,13 @@ function m4SyncTunDynamicFields() {
     const prev = ipmSel.value;
     let ipOpts = [];
     if (apiEng === 'ip6gre') {
-      ipOpts = [['v6','IPv6 (6-to-6)'], ['dual','Dual-Stack (IPv4 + IPv6)']];
+      ipOpts = [['v6','IPv6 (6-to-6)']];
     } else if (apiEng === 'gre') {
-      ipOpts = [['v4','IPv4 (4-to-4)'], ['6to4','GRE 6-to-4 (Over IPv4)'], ['dual','Dual-Stack (IPv4 + IPv6)'], ['v6','IPv6 (6-to-6)']];
-    } else if (apiEng === 'ipip') {
-      ipOpts = [['v4','IPv4'], ['v6','IPv6 (IP6IP6)']];
+      ipOpts = [['v4','IPv4 (4-to-4)'], ['6to4','GRE 6-to-4 (Over IPv4)'], ['v6','IPv6 (6-to-6)']];
     } else if (isKernel) {
-      ipOpts = [['v4','IPv4'], ['dual','Dual-Stack (IPv4 + IPv6)'], ['v6','IPv6']];
+      ipOpts = [['v4','IPv4'], ['v6','IPv6']];
     } else {
-      ipOpts = [['v4','IPv4'], ['dual','Dual-Stack (IPv4 + IPv6)'], ['v6','IPv6'], ['v64','Iran IPv6 ⇄ Foreign IPv4'], ['v46','Iran IPv4 ⇄ Foreign IPv6']];
+      ipOpts = [['v4','IPv4'], ['v6','IPv6'], ['v64','Iran IPv6 ⇄ Foreign IPv4'], ['v46','Iran IPv4 ⇄ Foreign IPv6']];
     }
     ipmSel.innerHTML = ipOpts.map(([v, l]) => `<option value="${v}">${l}</option>`).join('');
     if (ipOpts.some(([v]) => v === prev)) ipmSel.value = prev;
@@ -30926,7 +30915,7 @@ async function runM4ProtoTest() {
   } catch (e) {
     box.innerHTML = `<span class="m4-pp-chip err">✖ ${esc(e.message || 'Test error')}</span>`;
   } finally {
-    if (btn) { btn.disabled = false; btn.textContent = fa ? '🧪 تست پروتکل' : '🧪 Test Protocol'; }
+    if (btn) { btn.disabled = false; btn.textContent = fa ? '🧪 تست' : '🧪 Test'; }
   }
 }
 
@@ -31178,6 +31167,15 @@ function m4PaintBinProgressDOM(id) {
       go.title = '';
     }
   });
+  document.querySelectorAll(`[data-m4-fresh-btn="${id}"]`).forEach(btn => {
+    if (job && job.running && job.isFresh) {
+      btn.disabled = true;
+      btn.innerHTML = `<span class="m4-bin-upd-track"><span class="m4-bin-upd-fill" style="width:${job.pct}%;"></span></span><span class="mono">${job.pct}%</span>`;
+    } else {
+      btn.disabled = !!(job && job.running);
+      btn.textContent = fa ? '🔄 فرش اینستال' : '🔄 Fresh Install';
+    }
+  });
 }
 
 function renderM4UpdBinsUI() {
@@ -31219,12 +31217,13 @@ function retryM4FailedBinaries() {
   if (failedSrvs.length) runM4UpdateBinariesBatch(failedSrvs);
 }
 
-async function m4RunOneServerBgUpdate(s, rowRef) {
+async function m4RunOneServerBgUpdate(s, rowRef, modeAction) {
+  const runAction = (modeAction === 'fresh') ? 'fresh' : 'bundle';
   const fa = (typeof lang !== 'undefined' && lang === 'fa');
   const sid = String(s.id);
   if (M4_BIN_JOBS[sid] && M4_BIN_JOBS[sid].running) return true;
 
-  M4_BIN_JOBS[sid] = { running: true, pct: 18, msg: fa ? 'دانلود باندل...' : 'Downloading bundle...' };
+  M4_BIN_JOBS[sid] = { running: true, isFresh: (runAction === 'fresh'), pct: 18, msg: fa ? 'دانلود باندل...' : 'Downloading bundle...' };
   if (rowRef) { rowRef.state = 'run'; rowRef.subPct = 0.2; }
   if (typeof renderServers === 'function') renderServers();
   renderM4UpdBinsUI();
@@ -31244,7 +31243,7 @@ async function m4RunOneServerBgUpdate(s, rowRef) {
   let ok = false, errMsg = '';
   try {
     let res = await api('api/servers/' + s.id + '/setup/run', 'POST', {
-      action: 'fresh',
+      action: runAction,
       source: 'auto',
       restart_tunnels: true
     });
@@ -31253,7 +31252,7 @@ async function m4RunOneServerBgUpdate(s, rowRef) {
       M4_BIN_JOBS[sid].msg = fa ? 'تلاش از کش مستر...' : 'Retry via Master Cache...';
       m4PaintBinProgressDOM(sid);
       res = await api('api/servers/' + s.id + '/setup/run', 'POST', {
-        action: 'fresh',
+        action: runAction,
         source: 'master',
         restart_tunnels: true
       });
@@ -31472,6 +31471,38 @@ async function m4UpdateSingleServerBinaries(id) {
     toast(fa ? `✔ باینری‌های ${s.name} استاندارد شد` : `✔ ${s.name} binaries standardized`);
   } else {
     toast(fa ? `✖ خطا در آپدیت باینری‌های ${s.name}` : `✖ Failed to update ${s.name}`, true);
+  }
+}
+
+function renderM4FreshBtn(id) {
+  const job = (typeof M4_BIN_JOBS !== 'undefined') ? M4_BIN_JOBS[String(id)] : null;
+  const isRun = !!(job && job.running);
+  const fa = (typeof lang !== 'undefined' && lang === 'fa');
+  const tip = fa
+    ? 'حذف همه موتورها و نصب مجدد از صفر (تانل‌ها حفظ و پس از نصب ری‌استارت می‌شوند)'
+    : 'Remove all engines & reinstall cleanly from 0 (tunnels preserved & active tunnels restarted)';
+  const inner = (isRun && job.isFresh)
+    ? `<span class="m4-bin-upd-track"><span class="m4-bin-upd-fill" style="width:${job.pct}%;"></span></span><span class="mono">${job.pct}%</span>`
+    : (fa ? '🔄 فرش اینستال' : '🔄 Fresh Install');
+  return `<button type="button" class="btn btn-ghost btn-sm" data-m4-fresh-btn="${id}" title="${tip}" ${isRun ? 'disabled' : ''} onclick="event.stopPropagation(); m4FreshInstallSingleServer(${id})">${inner}</button>`;
+}
+
+async function m4FreshInstallSingleServer(id) {
+  hideM4BinTipNow();
+  const fa = (typeof lang !== 'undefined' && lang === 'fa');
+  const s = (SERVERS || []).find(x => +x.id === +id);
+  if (!s) return;
+  if (M4_BIN_JOBS[String(id)] && M4_BIN_JOBS[String(id)].running) return;
+  const q = fa
+    ? `همه موتورهای سرور «${s.name}» حذف و از صفر نصب شوند؟\n(تانل‌ها حفظ می‌شوند و تانل‌های فعال پس از نصب ری‌استارت خواهند شد)`
+    : `Remove all engines on "${s.name}" and fresh install from 0?\n(Tunnels remain intact and active tunnels will restart after install)`;
+  if (!confirm(q)) return;
+  toast(fa ? `🔄 فرش اینستال ${s.name} در پس‌زمینه شروع شد` : `🔄 Fresh installing engines on ${s.name} in background`);
+  const ok = await m4RunOneServerBgUpdate(s, null, 'fresh');
+  if (ok) {
+    toast(fa ? `✔ فرش اینستال ${s.name} تکمیل و تانل‌های فعال ری‌استارت شدند` : `✔ Fresh install complete on ${s.name} & active tunnels restarted`);
+  } else {
+    toast(fa ? `✖ خطا در فرش اینستال ${s.name}` : `✖ Fresh install failed on ${s.name}`, true);
   }
 }
 

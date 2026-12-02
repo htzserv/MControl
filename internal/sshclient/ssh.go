@@ -324,25 +324,61 @@ ip6=$(ip -6 route get 2606:4700:4700::1111 2>/dev/null | awk '{for(i=1;i<=NF;i++
 rx_bps=$(awk -v a="$n1" -v b="$n2" 'BEGIN{split(a,x); split(b,y); d=(y[1]-x[1])/0.6; if(d<0)d=0; if(d>=1048576) printf "%.1f MB/s", d/1048576; else if(d>=1024) printf "%.1f KB/s", d/1024; else printf "%.0f B/s", d}')
 tx_bps=$(awk -v a="$n1" -v b="$n2" 'BEGIN{split(a,x); split(b,y); d=(y[2]-x[2])/0.6; if(d<0)d=0; if(d>=1048576) printf "%.1f MB/s", d/1048576; else if(d>=1024) printf "%.1f KB/s", d/1024; else printf "%.0f B/s", d}')
 inst=0; ver=""; tools=""
+is_valid_bin() {
+  local p="$1" mg=""
+  [ -f "$p" ] && [ -s "$p" ] && [ -x "$p" ] || return 1
+  if command -v od >/dev/null 2>&1; then
+    mg=$(od -An -tx1 -N4 "$p" 2>/dev/null | tr -d ' \n\r')
+    case "$mg" in 7f454c46*|2321*) ;; *) return 1 ;; esac
+  fi
+  return 0
+}
+find_bin() {
+  local b="$1" d="" p=""
+  for d in /usr/local/bin /usr/bin /bin "/opt/$b"; do
+    p="$d/$b"; is_valid_bin "$p" && { echo "$p"; return 0; }
+  done
+  p=$(command -v "$b" 2>/dev/null || true)
+  [ -n "$p" ] && is_valid_bin "$p" && { echo "$p"; return 0; }
+  return 1
+}
+extract_semver() {
+  printf '%s\n' "$1" | head -n 6 | sed -E 's/\x1B\[[0-9;]*[mK]//g' | grep -oE 'v?[0-9]+\.[0-9]+(\.[0-9]+)?([-._][A-Za-z0-9]+)*' | head -n 1
+}
 ver_of() {
-  local b="$1" p="" raw=""
-  p=$(command -v "$b" 2>/dev/null || ([ -x "/usr/local/bin/$b" ] && echo "/usr/local/bin/$b") || ([ -x "/usr/bin/$b" ] && echo "/usr/bin/$b") || ([ -x "/opt/$b/$b" ] && echo "/opt/$b/$b") || true)
+  local b="$1" p="$2" raw="" rv="" v=""
+  [ -n "$p" ] || p=$(find_bin "$b" || true)
   [ -n "$p" ] || return 0
   case "$b" in
     bh|backhaul)
-      raw=$(timeout 2 "$p" -v 2>/dev/null || timeout 2 "$p" --version 2>/dev/null || true)
+      raw=$(timeout 2 "$p" -v 2>&1 || true)
+      v=$(extract_semver "$raw")
+      [ -z "$v" ] && { raw=$(timeout 2 "$p" --version 2>&1 || true); v=$(extract_semver "$raw"); }
+      printf '%s\n' "$v"
       ;;
     xray)
-      raw=$(timeout 2 "$p" version 2>/dev/null | head -n 1 || true)
+      raw=$(timeout 2 "$p" version 2>&1 | head -n 2 || true)
+      extract_semver "$raw"
+      ;;
+    rathole)
+      raw=$(timeout 2 "$p" --version 2>&1 || timeout 2 "$p" -V 2>&1 || true)
+      rv=$(printf '%s\n' "$raw" | grep -iE 'Build[[:space:]]+Version|Package[[:space:]]+Version|Semver' | head -n 1 || true)
+      [ -z "$rv" ] && rv=$(printf '%s\n' "$raw" | grep -iE '^rathole[[:space:]]+v?[0-9]+\.[0-9]+' | head -n 1 || true)
+      [ -z "$rv" ] && rv=$(printf '%s\n' "$raw" | grep -ivE 'timestamp|commit|rustc|cargo|target|profile|features|date' | grep -E 'v?[0-9]+\.[0-9]+(\.[0-9]+)?' | head -n 1 || true)
+      extract_semver "$rv"
       ;;
     *)
-      raw=$(timeout 2 "$p" --version 2>/dev/null || timeout 2 "$p" -v 2>/dev/null || timeout 2 "$p" version 2>/dev/null || true)
+      for flag in --version -v -V version; do
+        raw=$(timeout 2 "$p" "$flag" 2>&1 || true)
+        v=$(extract_semver "$raw")
+        if [ -n "$v" ]; then printf '%s\n' "$v"; return 0; fi
+      done
       ;;
   esac
-  printf '%s' "$raw" | head -n 8 | sed -E 's/\x1B\[[0-9;]*[mK]//g' | grep -oE 'v?[0-9]+\.[0-9]+(\.[0-9]+)?([-._][A-Za-z0-9]+)*' | head -n 1
 }
 for t in bh backhaul rathole paqet realm xray iperf3; do
-  if command -v "$t" >/dev/null 2>&1 || [ -x "/usr/local/bin/$t" ] || [ -x "/usr/bin/$t" ] || [ -x "/opt/$t/$t" ]; then
+  tp=$(find_bin "$t" || true)
+  if [ -n "$tp" ]; then
     [ "$t" = "backhaul" ] && (command -v bh >/dev/null 2>&1 || [ -x "/usr/local/bin/bh" ]) && continue
     v_str=$(ver_of "$t")
     if [ -n "$v_str" ]; then
@@ -364,22 +400,64 @@ printf '%s|%s|%s|%s|%s|%s|%s|%s|%s|%s\n' "$cpu" "$ram" "$up" "$inst" "$ver" "$ip
 `
 
 // ToolsVersionProbeScript extracts installed tunnel engines & their clean versions for Peer Agent nodes.
-const ToolsVersionProbeScript = `ver_of() {
-  local b="$1" p="" raw=""
-  p=$(command -v "$b" 2>/dev/null || ([ -x "/usr/local/bin/$b" ] && echo "/usr/local/bin/$b") || ([ -x "/usr/bin/$b" ] && echo "/usr/bin/$b") || ([ -x "/opt/$b/$b" ] && echo "/opt/$b/$b") || true)
+const ToolsVersionProbeScript = `is_valid_bin() {
+  local p="$1" mg=""
+  [ -f "$p" ] && [ -s "$p" ] && [ -x "$p" ] || return 1
+  if command -v od >/dev/null 2>&1; then
+    mg=$(od -An -tx1 -N4 "$p" 2>/dev/null | tr -d ' \n\r')
+    case "$mg" in 7f454c46*|2321*) ;; *) return 1 ;; esac
+  fi
+  return 0
+}
+find_bin() {
+  local b="$1" d="" p=""
+  for d in /usr/local/bin /usr/bin /bin "/opt/$b"; do
+    p="$d/$b"; is_valid_bin "$p" && { echo "$p"; return 0; }
+  done
+  p=$(command -v "$b" 2>/dev/null || true)
+  [ -n "$p" ] && is_valid_bin "$p" && { echo "$p"; return 0; }
+  return 1
+}
+extract_semver() {
+  printf '%s\n' "$1" | head -n 6 | sed -E 's/\x1B\[[0-9;]*[mK]//g' | grep -oE 'v?[0-9]+\.[0-9]+(\.[0-9]+)?([-._][A-Za-z0-9]+)*' | head -n 1
+}
+ver_of() {
+  local b="$1" p="$2" raw="" rv="" v=""
+  [ -n "$p" ] || p=$(find_bin "$b" || true)
   [ -n "$p" ] || return 0
   case "$b" in
-    bh|backhaul) raw=$(timeout 2 "$p" -v 2>/dev/null || timeout 2 "$p" --version 2>/dev/null || true) ;;
-    xray) raw=$(timeout 2 "$p" version 2>/dev/null | head -n 1 || true) ;;
-    *) raw=$(timeout 2 "$p" --version 2>/dev/null || timeout 2 "$p" -v 2>/dev/null || timeout 2 "$p" version 2>/dev/null || true) ;;
+    bh|backhaul)
+      raw=$(timeout 2 "$p" -v 2>&1 || true)
+      v=$(extract_semver "$raw")
+      [ -z "$v" ] && { raw=$(timeout 2 "$p" --version 2>&1 || true); v=$(extract_semver "$raw"); }
+      printf '%s\n' "$v"
+      ;;
+    xray)
+      raw=$(timeout 2 "$p" version 2>&1 | head -n 2 || true)
+      extract_semver "$raw"
+      ;;
+    rathole)
+      raw=$(timeout 2 "$p" --version 2>&1 || timeout 2 "$p" -V 2>&1 || true)
+      rv=$(printf '%s\n' "$raw" | grep -iE 'Build[[:space:]]+Version|Package[[:space:]]+Version|Semver' | head -n 1 || true)
+      [ -z "$rv" ] && rv=$(printf '%s\n' "$raw" | grep -iE '^rathole[[:space:]]+v?[0-9]+\.[0-9]+' | head -n 1 || true)
+      [ -z "$rv" ] && rv=$(printf '%s\n' "$raw" | grep -ivE 'timestamp|commit|rustc|cargo|target|profile|features|date' | grep -E 'v?[0-9]+\.[0-9]+(\.[0-9]+)?' | head -n 1 || true)
+      extract_semver "$rv"
+      ;;
+    *)
+      for flag in --version -v -V version; do
+        raw=$(timeout 2 "$p" "$flag" 2>&1 || true)
+        v=$(extract_semver "$raw")
+        if [ -n "$v" ]; then printf '%s\n' "$v"; return 0; fi
+      done
+      ;;
   esac
-  printf '%s' "$raw" | head -n 8 | sed -E 's/\x1B\[[0-9;]*[mK]//g' | grep -oE 'v?[0-9]+\.[0-9]+(\.[0-9]+)?([-._][A-Za-z0-9]+)*' | head -n 1
 }
 tools=""; bhv=""
 for t in bh backhaul rathole paqet realm xray iperf3; do
-  if command -v "$t" >/dev/null 2>&1 || [ -x "/usr/local/bin/$t" ] || [ -x "/usr/bin/$t" ] || [ -x "/opt/$t/$t" ]; then
-    [ "$t" = "backhaul" ] && (command -v bh >/dev/null 2>&1 || [ -x "/usr/local/bin/bh" ]) && continue
-    v_str=$(ver_of "$t")
+  tp=$(find_bin "$t" || true)
+  if [ -n "$tp" ]; then
+    [ "$t" = "backhaul" ] && find_bin bh >/dev/null 2>&1 && continue
+    v_str=$(ver_of "$t" "$tp")
     if [ -n "$v_str" ]; then tools="${tools:+$tools,}$t($v_str)"; else tools="${tools:+$tools,}$t"; fi
     if [ "$t" = "bh" ] || [ "$t" = "backhaul" ]; then [ -n "$v_str" ] && bhv="$v_str"; fi
   fi

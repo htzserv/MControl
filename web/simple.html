@@ -900,7 +900,7 @@ body.light-mode .mc-fa-card.is-on  .mc-fa-title { color: #047857; }
     <div class="grid2">
       <div class="field"><label data-t="mt_name">نام تانل</label><input id="mt-name" type="text"></div>
       <div class="field"><label data-t="mt_ipmode">حالت آی‌پی</label>
-        <select id="mt-ipmode"><option value="v4">IPv4</option><option value="dual">Dual-Stack (IPv4 + IPv6)</option><option value="v6">IPv6</option><option value="6to4">IPv6 ➔ IPv4</option><option value="6to6">IPv6 ➔ IPv6</option></select>
+        <select id="mt-ipmode"><option value="v4">IPv4</option><option value="v6">IPv6</option><option value="6to4">IPv6 ➔ IPv4</option><option value="6to6">IPv6 ➔ IPv6</option></select>
       </div>
     </div>
     <div class="grid2">
@@ -916,7 +916,6 @@ body.light-mode .mc-fa-card.is-on  .mc-fa-title { color: #047857; }
         <button type="button" class="choice-card" id="eng-paqet" onclick="pickEngine('paqet')"><span class="choice-title">Paqet</span><span class="choice-desc" data-t="eng_pq_d">ضد فیلتر خام</span></button>
         <button type="button" class="choice-card" id="eng-gre" onclick="pickEngine('gre')"><span class="choice-title">GRE</span><span class="choice-desc" data-t="eng_gre_d">کرنل سریع</span></button>
         <button type="button" class="choice-card" id="eng-ip6gre" onclick="pickEngine('ip6gre')"><span class="choice-title">IP6GRE</span><span class="choice-desc" data-t="eng_i6_d">روی IPv6</span></button>
-        <button type="button" class="choice-card" id="eng-ipip" onclick="pickEngine('ipip')"><span class="choice-title">IPIP</span><span class="choice-desc" data-t="eng_ip_d">سبک کرنل</span></button>
         <button type="button" class="choice-card" id="eng-vxlan" onclick="pickEngine('vxlan')"><span class="choice-title">VXLAN</span><span class="choice-desc" data-t="eng_vx_d">لایه ۲ UDP</span></button>
         <button type="button" class="choice-card" id="eng-wireguard" onclick="pickEngine('wireguard')"><span class="choice-title">WireGuard</span><span class="choice-desc" data-t="eng_wg_d">رمزنگاری‌شده</span></button>
       </div>
@@ -1287,7 +1286,7 @@ async function refreshSimpleTunnelsLive() {
     renderHome();
   } finally { _tunBusy = false; }
 }
-function pickEngine(eng) { $('mt-engine').value = eng; ['backhaul','rathole','paqet','gre','ip6gre','ipip','vxlan','wireguard'].forEach(k => { if ($('eng-' + k)) $('eng-' + k).classList.toggle('selected', k === eng); }); if ($('mt-tr-wrap')) $('mt-tr-wrap').classList.toggle('hidden', eng !== 'backhaul'); }
+function pickEngine(eng) { $('mt-engine').value = eng; ['backhaul','rathole','paqet','gre','ip6gre','vxlan','wireguard'].forEach(k => { if ($('eng-' + k)) $('eng-' + k).classList.toggle('selected', k === eng); }); if ($('mt-tr-wrap')) $('mt-tr-wrap').classList.toggle('hidden', eng !== 'backhaul'); }
 function addPortChip(p) { const inp = $('mt-ports'); const parts = inp.value.split(',').map(x => x.trim()).filter(Boolean); if (!parts.includes(p)) parts.push(p); inp.value = parts.join(', '); }
 function openTunnelWizard() {
   const ir = SERVERS.filter(s => s.role === 'iran'), fo = SERVERS.filter(s => s.role !== 'iran');

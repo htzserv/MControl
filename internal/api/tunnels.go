@@ -668,7 +668,7 @@ func (h *Handler) handleTestTunnelProtocol(w http.ResponseWriter, r *http.Reques
 		eng = "backhaul"
 	}
 	switch eng {
-	case "backhaul", "rathole", "paqet", "gre", "ip6gre", "ipip", "vxlan", "wireguard":
+	case "backhaul", "rathole", "paqet", "gre", "ip6gre", "vxlan", "wireguard":
 	default:
 		fail(w, http.StatusBadRequest, "unsupported protocol engine: "+eng)
 		return
@@ -1155,9 +1155,9 @@ func (h *Handler) handleCreateTunnel(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	switch req.Engine {
-	case "backhaul", "rathole", "paqet", "gre", "ip6gre", "ipip", "vxlan", "wireguard":
+	case "backhaul", "rathole", "paqet", "gre", "ip6gre", "vxlan", "wireguard":
 	default:
-		fail(w, http.StatusBadRequest, "unsupported engine (backhaul, rathole, paqet, gre, ip6gre, ipip, vxlan, wireguard)")
+		fail(w, http.StatusBadRequest, "unsupported engine (backhaul, rathole, paqet, gre, ip6gre, vxlan, wireguard)")
 		return
 	}
 	if req.TunnelPort <= 0 || req.TunnelPort > 65535 {
@@ -1172,7 +1172,10 @@ func (h *Handler) handleCreateTunnel(w http.ResponseWriter, r *http.Request) {
 	if req.Transport == "" {
 		req.Transport = "tcp"
 	}
-	if (req.Engine == "backhaul" || req.Engine == "rathole" || req.Engine == "paqet") && req.IPMode != "dual" {
+	if req.IPMode == "dual" {
+		req.IPMode = "v4"
+	}
+	if req.Engine == "backhaul" || req.Engine == "rathole" || req.Engine == "paqet" {
 		irV6 := strings.EqualFold(strings.TrimSpace(req.IranIPVer), "v6")
 		frV6 := strings.EqualFold(strings.TrimSpace(req.ForeignIPVer), "v6")
 		if req.IPMode == "v64" {

@@ -6568,6 +6568,7 @@ body.tp-dc-cols-4 .dc-srv-grid { grid-template-columns: repeat(4, minmax(0, 1fr)
 .tun-eng-badge.eng-gre,
 .tun-eng-badge.eng-ip6gre    { --tun-c: #00e5ff; }
 .tun-eng-badge.eng-backhaul  { --tun-c: #ff9100; }
+.tun-eng-badge.eng-backhaul-mux { --tun-c: #60a5fa; }
 .tun-eng-badge.eng-vxlan     { --tun-c: #f43fff; }
 .tun-eng-badge.eng-ipip      { --tun-c: #facc15; }
 .tun-eng-badge.eng-wireguard { --tun-c: #10e88a; }
@@ -6578,6 +6579,7 @@ body.tp-dc-cols-4 .dc-srv-grid { grid-template-columns: repeat(4, minmax(0, 1fr)
 body.light-mode .tun-eng-badge.eng-gre,
 body.light-mode .tun-eng-badge.eng-ip6gre    { --tun-c: #007791; }
 body.light-mode .tun-eng-badge.eng-backhaul  { --tun-c: #c25100; }
+body.light-mode .tun-eng-badge.eng-backhaul-mux { --tun-c: #2563eb; }
 body.light-mode .tun-eng-badge.eng-vxlan     { --tun-c: #a800a8; }
 body.light-mode .tun-eng-badge.eng-ipip      { --tun-c: #9a6b00; }
 body.light-mode .tun-eng-badge.eng-wireguard { --tun-c: #047857; }
@@ -10657,7 +10659,7 @@ body.light-mode .mc-fa-card.is-on  .mc-fa-title { color: #047857; }
           <button type="button" class="eng-pill active" data-eng="backhaul" onclick="pickTunnelEngine('backhaul')">Backhaul</button>
           <button type="button" class="eng-pill" data-eng="backhaul_mux" onclick="pickTunnelEngine('backhaul_mux')">Backhaul MUX</button>
           <button type="button" class="eng-pill" data-eng="gre" onclick="pickTunnelEngine('gre')">GRE</button>
-          <button type="button" class="eng-pill" data-eng="ipip" onclick="pickTunnelEngine('ipip')">IPIP</button>
+          
           <button type="button" class="eng-pill" data-eng="paqet" onclick="pickTunnelEngine('paqet')">Paqet</button>
           <button type="button" class="eng-pill" data-eng="rathole" onclick="pickTunnelEngine('rathole')">Rathole</button>
           <button type="button" class="eng-pill" data-eng="vxlan" onclick="pickTunnelEngine('vxlan')">VXLAN</button>
@@ -11079,12 +11081,12 @@ body.light-mode .mc-fa-card.is-on  .mc-fa-title { color: #047857; }
         </div>
 
         <div class="ms-cat">
-          <div class="ms-cat-head"><span>Kernel &amp; VPN (GRE / IPIP / VXLAN / WG)</span></div>
+          <div class="ms-cat-head"><span>Kernel &amp; VPN (GRE / VXLAN / WG)</span></div>
           <div class="ms-cat-opts">
             <label class="check"><input type="checkbox" value="gre:raw:v4:ip:GRE 4-to-4" checked><span>GRE 4-to-4</span></label>
             <label class="check"><input type="checkbox" value="ip6gre:raw:6to4:ip:GRE 6-to-4"><span>GRE 6-to-4</span></label>
             <label class="check"><input type="checkbox" value="ip6gre:raw:6to6:ip:GRE 6-to-6"><span>GRE 6-to-6</span></label>
-            <label class="check"><input type="checkbox" value="ipip:raw:v4:ip:IPIP IPv4"><span>IPIP</span></label>
+            
             <label class="check"><input type="checkbox" value="vxlan:raw:v4:ip:VXLAN IPv4" checked><span>VXLAN v4</span></label>
             <label class="check"><input type="checkbox" value="vxlan:raw:v6:ip:VXLAN IPv6"><span>VXLAN v6</span></label>
             <label class="check"><input type="checkbox" value="wireguard:raw:v4:ip:WireGuard" checked><span>WireGuard</span></label>
@@ -15042,7 +15044,9 @@ async function loadTunnels() {
     const isErr = (tu.status === 'error') || !!tu.last_error;
     const bCls = ok ? 'b-iran' : (tu.status === 'error' ? 'b-miss' : 'b-foreign');
     const engRaw = String(tu.engine || 'gre').toLowerCase();
-    const engCls = 'eng-' + (['gre','ip6gre','vxlan','ipip','wireguard','backhaul','rathole','paqet'].includes(engRaw) ? engRaw : 'gre');
+    const trBaseLow = String(tu.transport || '').split('@')[0].toLowerCase();
+    const isBhMux = (engRaw === 'backhaul' && /mux$/i.test(trBaseLow));
+    const engCls = isBhMux ? 'eng-backhaul-mux' : ('eng-' + (['gre','ip6gre','vxlan','wireguard','backhaul','rathole','paqet'].includes(engRaw) ? engRaw : 'gre'));
     const engBadge = esc(engRaw.toUpperCase()) + (tu.transport && engRaw === 'backhaul' ? ':' + esc(String(tu.transport).split('@')[0].toUpperCase()) : '');
     const cachedPing = (typeof TUN_LIVE_PINGS !== 'undefined' && TUN_LIVE_PINGS[String(tu.id)]) ? TUN_LIVE_PINGS[String(tu.id)].ping_ms : '...';
     const pCls = pingBadgeClass(cachedPing);
@@ -25483,7 +25487,6 @@ window.addEventListener('message', (ev) => {
           <option value="backhaul">Backhaul</option>
           <option value="backhaul_mux">Backhaul MUX</option>
           <option value="gre">GRE</option>
-          <option value="ipip">IPIP</option>
           <option value="paqet">Paqet</option>
           <option value="rathole">Rathole</option>
           <option value="vxlan">VXLAN</option>

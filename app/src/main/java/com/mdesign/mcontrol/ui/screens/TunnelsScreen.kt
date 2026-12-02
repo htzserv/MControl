@@ -221,7 +221,7 @@ fun TunnelsScreen(
         var tPort by remember { mutableStateOf("3080") }
         var fwdPorts by remember { mutableStateOf("443, 8443") }
 
-        val engines = listOf("backhaul", "rathole", "paqet", "gre", "ipip", "vxlan", "wireguard")
+        val engines = listOf("backhaul", "rathole", "paqet", "gre", "vxlan", "wireguard")
         val bhTransports = listOf("tcp", "tcpmux", "tls", "tlsmux", "ws", "wss", "xhttp", "xhttps", "xhttpsmux", "kcp", "kcpmux", "udp", "failover")
 
         AlertDialog(

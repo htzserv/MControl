@@ -617,7 +617,6 @@ func (h *Handler) runSmartTunnelJob(iran, foreign *db.Server, customName, normPo
 			{Engine: "backhaul", Transport: "tcp", IPMode: stack, Underlay: "ip", Label: "Backhaul TCP (" + stackTag + ")"},
 			{Engine: "backhaul", Transport: "wsmux", IPMode: stack, Underlay: "ip", Label: "Backhaul WSMUX (" + stackTag + ")"},
 			{Engine: "backhaul", Transport: "ws", IPMode: stack, Underlay: "ip", Label: "Backhaul WS (" + stackTag + ")"},
-			{Engine: "backhaul", Transport: "tcpmux", IPMode: "dual", Underlay: "ip", Label: "Backhaul TCPMUX (Dual-Stack)"},
 		}
 		// Modern Backhaul transports (only include in Auto mode when BOTH servers have matching v0.9+/v1.x bh!)
 		if bothModernBH && irBHVer == frBHVer {
@@ -626,7 +625,6 @@ func (h *Handler) runSmartTunnelJob(iran, foreign *db.Server, customName, normPo
 				BenchCandidate{Engine: "backhaul", Transport: "tls", IPMode: stack, Underlay: "ip", Label: "Backhaul TLS (" + stackTag + ")"},
 				BenchCandidate{Engine: "backhaul", Transport: "xhttpsmux", IPMode: stack, Underlay: "ip", Label: "Backhaul XHTTPSMUX (" + stackTag + ")"},
 				BenchCandidate{Engine: "backhaul", Transport: "wssmux", IPMode: stack, Underlay: "ip", Label: "Backhaul WSSMUX (" + stackTag + ")"},
-				BenchCandidate{Engine: "backhaul", Transport: "tlsmux", IPMode: "dual", Underlay: "ip", Label: "Backhaul TLSMUX (Dual-Stack)"},
 			)
 		}
 		if strings.Contains(strings.ToLower(iran.InstalledTools), "rathole") &&
@@ -1420,7 +1418,7 @@ func (h *Handler) handleMSmartSingleTest(w http.ResponseWriter, r *http.Request)
 		eng = "backhaul"
 	}
 	switch eng {
-	case "backhaul", "rathole", "paqet", "gre", "ip6gre", "ipip", "vxlan", "wireguard":
+	case "backhaul", "rathole", "paqet", "gre", "ip6gre", "vxlan", "wireguard":
 	default:
 		fail(w, http.StatusBadRequest, "unsupported engine: "+eng)
 		return
