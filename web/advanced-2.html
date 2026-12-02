@@ -9204,13 +9204,59 @@ body.light-mode .m4-bin-upd.has-upd {
   border-color: rgba(250, 204, 21, .82) !important;
   box-shadow: 0 0 0 1px rgba(250, 204, 21, .35), 0 0 20px -4px rgba(250, 204, 21, .42) !important;
 }
-/* Fleet toolbar button golden glow when any server needs binary update */
+/* Slot for [ Update | ⓘ ] placed on the left side of CPU • RAM */
+.m4-head-upd-slot {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+}
+.m4-head-upd-slot:empty {
+  display: none;
+}
+
+/* Compact Round Install-All-Updates Button (Downward Arrow + Mini Count Indicator + Golden Neon Glow) */
+#btn-m4-upd-bins.m4-fleet-upd-btn {
+  position: relative;
+  overflow: visible !important;
+}
+#btn-m4-upd-bins .m4-fu-ico {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
+}
+#btn-m4-upd-bins .m4-fu-badge {
+  position: absolute;
+  top: -5px;
+  inset-inline-end: -5px;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: #facc15;
+  color: #0b1120;
+  font-size: .61rem;
+  font-weight: 900;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 0 10px rgba(250, 204, 21, .75), 0 0 0 2px var(--bg, #0b1120);
+  pointer-events: none;
+}
 #btn-m4-upd-bins.has-upd {
   border: 1.8px solid #facc15 !important;
-  background: linear-gradient(135deg, rgba(250, 204, 21, .24), color-mix(in srgb, var(--card) 84%, rgba(245, 158, 11, .28))) !important;
+  background: linear-gradient(135deg, rgba(250, 204, 21, .24), color-mix(in srgb, var(--card) 86%, rgba(245, 158, 11, .28))) !important;
   color: #fde047 !important;
-  box-shadow: 0 0 18px rgba(250, 204, 21, .44), inset 0 0 10px rgba(250, 204, 21, .16) !important;
+  box-shadow: 0 0 18px rgba(250, 204, 21, .50), inset 0 0 8px rgba(250, 204, 21, .18) !important;
   animation: updGlowRing 2.2s ease-in-out infinite;
+}
+#btn-m4-upd-bins.has-upd svg {
+  animation: updArrowDrop 1.45s cubic-bezier(.35, 0, .25, 1) infinite;
+}
+@keyframes updArrowDrop {
+  0%, 100% { transform: translateY(0); }
+  50%      { transform: translateY(2px); }
 }
 body.light-mode #btn-m4-upd-bins.has-upd {
   color: #92400e !important;
@@ -9278,6 +9324,48 @@ body.light-mode #btn-m4-upd-bins.has-upd {
 }
 .m4-bt-ver .is-old { color: #facc15; font-weight: 800; }
 .m4-bt-ver .is-ok { color: var(--green, #10b981); font-weight: 700; }
+
+
+/* Inline Background Update Progress inside [ Update | ⓘ ] pill & Fleet Toolbar Button */
+.m4-bin-upd.is-running {
+  border-color: var(--accent) !important;
+  color: var(--accent) !important;
+  background: color-mix(in srgb, var(--accent) 13%, var(--surface)) !important;
+  box-shadow: 0 0 12px color-mix(in srgb, var(--accent) 32%, transparent) !important;
+  animation: none !important;
+}
+.m4-bin-upd.is-running .m4-bin-upd-go {
+  cursor: default;
+  gap: 6px;
+}
+.m4-bin-upd-track {
+  width: 44px;
+  height: 5px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--border) 80%, transparent);
+  overflow: hidden;
+  display: inline-block;
+  flex-shrink: 0;
+}
+.m4-bin-upd-fill {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--accent), var(--green, #10b981));
+  transition: width .35s ease;
+}
+#btn-m4-upd-bins.is-bg-run {
+  border: 1.8px solid var(--accent) !important;
+  background: color-mix(in srgb, var(--accent) 18%, var(--card)) !important;
+  color: var(--accent) !important;
+  box-shadow: 0 0 14px color-mix(in srgb, var(--accent) 42%, transparent) !important;
+  animation: none !important;
+}
+#btn-m4-upd-bins.is-bg-run .m4-fu-ico {
+  font-size: .62rem;
+  font-weight: 900;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
 
 </style>
 </head>
@@ -10075,7 +10163,6 @@ body.light-mode #btn-m4-upd-bins.has-upd {
           <button class="btn btn-ghost" id="btn-ping-all" onclick="pingAllServers()">↻ Ping All</button>
           <button type="button" class="btn btn-warn" id="btn-fresh-all-engines" onclick="openFreshInstallAllModal()" title="Clean reinstall prerequisites &amp; tunnel engines from 0 (Iran → Iran Mirror, Foreign → GitHub)">🔄 Fresh Install Engines</button>
           <button class="btn btn-ghost" data-act="probe-all" data-i18n="btn_refresh">Refresh all (SSH)</button>
-          <button type="button" class="btn btn-ok" id="btn-m4-upd-bins" onclick="openM4UpdateBinariesModal()">⬆ Update Binaries</button>
           <button class="btn btn-sky" data-act="add" data-i18n="btn_add_srv">+ Add server</button>
           <button type="button" class="btn btn-ghost btn-sm tab-cfg-btn" title="Tab Settings" onclick="openTabSettings('overview')"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/></svg></button>
         </div>
@@ -10123,6 +10210,7 @@ body.light-mode #btn-m4-upd-bins.has-upd {
           <button class="btn btn-sky" id="btn-live-srv" onclick="toggleLiveServers()">LIVE: ON</button>
           <button class="btn btn-ghost" data-act="probe-all" data-i18n="btn_refresh">Refresh all (SSH)</button>
           <button class="btn btn-sky" data-act="add" data-i18n="btn_add_srv">+ Add server</button>
+          <button type="button" class="mc-mini-btn m4-fleet-upd-btn" id="btn-m4-upd-bins" title="Install All Updates" onclick="openM4UpdateBinariesModal()"><span class="m4-fu-ico" id="m4-fu-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><polyline points="7 11 12 16 17 11"/><path d="M5 20h14"/></svg></span><span class="m4-fu-badge" id="m4-fu-badge" style="display:none;"></span></button>
           <button type="button" class="mc-mini-btn" id="btn-view-servers" title="View Layout (1–4)" onclick="openMiniPop(event, 'servers', 'view', this)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg></button>
           <button type="button" class="btn btn-ghost btn-sm tab-cfg-btn" title="Tab Settings" onclick="openTabSettings('servers')"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/></svg></button>
         </div>
@@ -15092,9 +15180,10 @@ function renderServerCard(s) {
         ${(s.effective_outbound || s.use_outbound || s.outbound_ping_ms) ? `<span class="badge ${pingBadgeClass(s.outbound_ping_ms)} ping-pill-inline" data-srv-ob-ping-wrap="${id}" title="Outbound Ping (via Xray)">🚀<span data-srv-ob-ping="${id}">${esc(s.outbound_ping_ms || "---")}</span></span>` : ''}
         ${s.reverse_ping_ms ? `<span class="badge ${pingBadgeClass(s.reverse_ping_ms)} ping-pill-inline" data-srv-rev-ping-wrap="${id}" title="Reverse Ping (Server → Iran Master)">↩️<span data-srv-rev-ping="${id}">${esc(s.reverse_ping_ms)}</span></span>` : ''}
       </div>
+      <div class="srv-col-hide m4-head-upd-slot">${renderM4BinUpdBtn(id, true)}</div>
       <div class="srv-col-hide srv-head-cpu mono">CPU <span style="color:var(--accent);">${esc(s.cpu || '0%')}</span> • RAM <span style="color:var(--pink);">${esc(s.ram || '0%')}</span></div>
       <div class="srv-head-right">
-        <div class="srv-col-hide" style="display:flex; align-items:center; gap:5px; flex-wrap:nowrap;">${renderM4BinUpdBtn(id, true)}${srvRouteBadge(s)}<button type="button" class="hdr-bubble-btn" data-srv-ping-btn="${id}" title="${lang === 'fa' ? 'پینگ دستی (مستقیم + اوتباند + ریورس)' : 'Ping now (Direct + Outbound + Reverse)'}" onclick="event.stopPropagation(); manualPingServer(${id})">📡 ${lang === 'fa' ? 'پینگ' : 'Ping'}</button></div>
+        <div class="srv-col-hide" style="display:flex; align-items:center; gap:5px; flex-wrap:nowrap;">${srvRouteBadge(s)}<button type="button" class="hdr-bubble-btn" data-srv-ping-btn="${id}" title="${lang === 'fa' ? 'پینگ دستی (مستقیم + اوتباند + ریورس)' : 'Ping now (Direct + Outbound + Reverse)'}" onclick="event.stopPropagation(); manualPingServer(${id})">📡 ${lang === 'fa' ? 'پینگ' : 'Ping'}</button></div>
         <span class="chev">▾</span>
       </div>
     </div>
@@ -30335,7 +30424,6 @@ function resolveM4TunnelSelection() {
 function applyM4TunModalLang() {
   const fa = (typeof lang !== 'undefined' && lang === 'fa');
   const setT = (id, en, f) => { if ($(id)) $(id).textContent = fa ? f : en; };
-  setT('btn-m4-upd-bins', '⬆ Update Binaries', '⬆ آپدیت باینری‌ها');
   setT('m4-nt-title', '+ New Tunnel', '+ تانل جدید');
   setT('m4-nt-m-quick', 'Quick', 'سریع');
   setT('m4-nt-m-pro', 'Pro', 'حرفه‌ای');
@@ -30757,93 +30845,63 @@ let _m4CmdkSel = 0;
 </div>
 
 <script>
-/* ═════════ MODE 4 — FLEET UPDATE & STANDARDIZE BINARIES ENGINE ═════════ */
+/* ═════════ MODE 4 — BACKGROUND UPDATE & STANDARDIZE BINARIES ENGINE ═════════ */
 let _m4UpdBinsRunning = false;
 let _m4UpdBinsStop = false;
-let _m4UpdBinsRows = []; // [{ srv, state: 'wait'|'run'|'ok'|'err', msg, ver }]
+let _m4UpdBinsRows = [];
+const M4_BIN_JOBS = {}; // serverId -> { running: bool, pct: number, msg: string }
 
 function applyM4UpdBinsLang() {
+  if (typeof m4SyncFleetUpdBtn === 'function') m4SyncFleetUpdBtn();
+}
+
+function m4PaintBinProgressDOM(id) {
+  const job = M4_BIN_JOBS[String(id)];
   const fa = (typeof lang !== 'undefined' && lang === 'fa');
-  const setT = (id, en, f) => { if ($(id)) $(id).textContent = fa ? f : en; };
-  setT('btn-m4-upd-bins', '⬆ Update Binaries', '⬆ آپدیت باینری‌ها');
-  setT('m4-ub-title', '⬆ Update & Standardize Binaries', '⬆ آپدیت و استانداردسازی باینری‌ها');
-  setT('m4-ub-sub', 'Fresh static bundle (Backhaul, Xray, Rathole, Paqet, Realm, jq, iperf3) + kernel modules + tunnel sync.', 'نصب تمیز آخرین باندل (Backhaul، Xray، Rathole، Paqet، Realm، jq، iperf3) + ماژول‌های کرنل و استانداردسازی همه سرورها.');
-  setT('m4-ub-stop', '■ Stop', '■ توقف');
-  setT('m4-ub-retry', '↻ Retry Failed', '↻ تلاش مجدد ناموفق‌ها');
-  setT('m4-ub-done', '✔ Done', '✔ اتمام');
+  document.querySelectorAll(`[data-m4-bin-btn="${id}"]`).forEach(wrap => {
+    const go = wrap.querySelector('.m4-bin-upd-go');
+    if (!go) return;
+    if (job && job.running) {
+      wrap.classList.add('is-running');
+      wrap.classList.remove('has-upd');
+      go.innerHTML = `<span class="m4-bin-upd-track"><span class="m4-bin-upd-fill" style="width:${job.pct}%;"></span></span><span class="mono">${job.pct}%</span>`;
+      go.title = job.msg || '';
+    } else {
+      wrap.classList.remove('is-running');
+      const hasUpd = typeof m4SrvHasBinUpd === 'function' && m4SrvHasBinUpd(id);
+      wrap.classList.toggle('has-upd', hasUpd);
+      go.textContent = fa ? 'آپدیت' : 'Update';
+      go.title = '';
+    }
+  });
 }
 
 function renderM4UpdBinsUI() {
-  const fa = (typeof lang !== 'undefined' && lang === 'fa');
-  const total = _m4UpdBinsRows.length || 1;
-  let units = 0, doneCnt = 0, okCnt = 0, errCnt = 0;
-  _m4UpdBinsRows.forEach(r => {
-    if (r.state === 'ok') { units += 1; doneCnt++; okCnt++; }
-    else if (r.state === 'err') { units += 1; doneCnt++; errCnt++; }
-    else if (r.state === 'run') { units += (r.subPct || 0.35); }
-  });
-  const pct = _m4UpdBinsRunning
-    ? Math.min(99, Math.max(4, Math.round((units / total) * 100)))
-    : (doneCnt >= total ? 100 : Math.round((doneCnt / total) * 100));
-
-  if ($('m4-ub-fill')) $('m4-ub-fill').style.width = pct + '%';
-  if ($('m4-ub-pct')) $('m4-ub-pct').textContent = pct + '%';
-  if ($('m4-ub-cnt')) $('m4-ub-cnt').textContent = `${doneCnt} / ${_m4UpdBinsRows.length}`;
-
-  if ($('m4-ub-msg')) {
-    if (_m4UpdBinsRunning) {
-      $('m4-ub-msg').textContent = _m4UpdBinsStop
-        ? (fa ? 'در حال متوقف کردن...' : 'Stopping...')
-        : (fa ? `در حال آپدیت و استانداردسازی باینری‌ها (${doneCnt}/${_m4UpdBinsRows.length})...` : `Updating & standardizing binaries (${doneCnt}/${_m4UpdBinsRows.length})...`);
-    } else {
-      $('m4-ub-msg').textContent = errCnt === 0
-        ? (fa ? '✔ همه سرورها با موفقیت استاندارد شدند!' : '✔ All servers standardized!')
-        : (fa ? `پایان عملیات: ${okCnt} موفق، ${errCnt} ناموفق` : `Finished: ${okCnt} standardized, ${errCnt} failed`);
-    }
-  }
-
-  const box = $('m4-ub-list');
-  if (box) {
-    box.innerHTML = _m4UpdBinsRows.map(r => {
-      const s = r.srv;
-      const cls = r.state === 'ok' ? 'is-ok' : (r.state === 'err' ? 'is-err' : (r.state === 'run' ? 'is-run' : ''));
-      const col = r.state === 'ok' ? 'var(--green,#10b981)' : (r.state === 'err' ? 'var(--red,#ef4444)' : (r.state === 'run' ? 'var(--accent)' : 'var(--muted)'));
-      const flag = typeof flagSVG === 'function' ? flagSVG(s.country_code) : '🌐';
-      return `<div class="m4-ub-row ${cls}">
-        <div class="m4-ub-left">
-          ${flag}
-          <span class="m4-ub-name">${esc(s.name)}</span>
-          <span class="mono m4-ub-ip">${esc(s.host)}</span>
-        </div>
-        <span class="m4-ub-stat mono" style="color:${col};" title="${esc(r.msg)}">${esc(r.msg)}</span>
-      </div>`;
-    }).join('');
-  }
+  if (typeof m4SyncFleetUpdBtn === 'function') m4SyncFleetUpdBtn();
 }
 
 async function openM4UpdateBinariesModal() {
   const fa = (typeof lang !== 'undefined' && lang === 'fa');
-  applyM4UpdBinsLang();
+  if (_m4UpdBinsRunning) {
+    _m4UpdBinsStop = true;
+    toast(fa ? 'در حال توقف صف آپدیت پس‌زمینه...' : 'Stopping background update queue...');
+    renderM4UpdBinsUI();
+    return;
+  }
   const list = (typeof SERVERS !== 'undefined' && Array.isArray(SERVERS)) ? SERVERS.slice() : [];
   if (!list.length) {
     toast(fa ? 'هیچ سروری برای آپدیت وجود ندارد' : 'No servers found to update', true);
     return;
   }
-  $('m4-upd-bins-modal').classList.add('active');
-  if (_m4UpdBinsRunning) {
-    renderM4UpdBinsUI();
-    return;
-  }
-  runM4UpdateBinariesBatch(list);
+  // Prefer updating only outdated servers if we already scanned them and some need update; otherwise all
+  const outdated = list.filter(s => typeof m4SrvHasBinUpd === 'function' && m4SrvHasBinUpd(s.id));
+  const targets = outdated.length ? outdated : list;
+  toast(fa ? `⬇ آپدیت ${targets.length} سرور در پس‌زمینه شروع شد` : `⬇ Updating ${targets.length} server(s) in background`);
+  runM4UpdateBinariesBatch(targets);
 }
 
 function closeM4UpdateBinariesModal() {
-  if (_m4UpdBinsRunning) {
-    const fa = (typeof lang !== 'undefined' && lang === 'fa');
-    toast(fa ? 'برای بستن ابتدا روی توقف بزنید یا صبر کنید عملیات تمام شود' : 'Wait for completion or click Stop first', true);
-    return;
-  }
-  $('m4-upd-bins-modal').classList.remove('active');
+  if ($('m4-upd-bins-modal')) $('m4-upd-bins-modal').classList.remove('active');
 }
 
 function stopM4UpdateBinaries() {
@@ -30857,106 +30915,118 @@ function retryM4FailedBinaries() {
   if (failedSrvs.length) runM4UpdateBinariesBatch(failedSrvs);
 }
 
+async function m4RunOneServerBgUpdate(s, rowRef) {
+  const fa = (typeof lang !== 'undefined' && lang === 'fa');
+  const sid = String(s.id);
+  if (M4_BIN_JOBS[sid] && M4_BIN_JOBS[sid].running) return true;
+
+  M4_BIN_JOBS[sid] = { running: true, pct: 18, msg: fa ? 'دانلود باندل...' : 'Downloading bundle...' };
+  if (rowRef) { rowRef.state = 'run'; rowRef.subPct = 0.2; }
+  if (typeof renderServers === 'function') renderServers();
+  renderM4UpdBinsUI();
+
+  // Gentle visual tick while SSH setup executes so bar smoothly progresses
+  const tick = setInterval(() => {
+    const j = M4_BIN_JOBS[sid];
+    if (!j || !j.running) { clearInterval(tick); return; }
+    if (j.pct < 78) {
+      j.pct = Math.min(78, j.pct + 4);
+      if (rowRef) rowRef.subPct = j.pct / 100;
+      m4PaintBinProgressDOM(sid);
+      renderM4UpdBinsUI();
+    }
+  }, 1400);
+
+  let ok = false, errMsg = '';
+  try {
+    let res = await api('api/servers/' + s.id + '/setup/run', 'POST', {
+      action: 'fresh',
+      source: 'auto',
+      restart_tunnels: true
+    });
+    if ((!res || !res.ok) && !_m4UpdBinsStop) {
+      M4_BIN_JOBS[sid].pct = Math.max(M4_BIN_JOBS[sid].pct, 52);
+      M4_BIN_JOBS[sid].msg = fa ? 'تلاش از کش مستر...' : 'Retry via Master Cache...';
+      m4PaintBinProgressDOM(sid);
+      res = await api('api/servers/' + s.id + '/setup/run', 'POST', {
+        action: 'fresh',
+        source: 'master',
+        restart_tunnels: true
+      });
+    }
+    if (res && res.ok) {
+      ok = true;
+      // Clear golden border & update badge IMMEDIATELY upon update completion!
+      if (typeof M4_BIN_JUST_UPDATED !== 'undefined') M4_BIN_JUST_UPDATED[sid] = Date.now();
+      if (typeof M4_BIN_STATUS !== 'undefined') {
+        const prev = M4_BIN_STATUS[sid] || {};
+        M4_BIN_STATUS[sid] = {
+          ...prev,
+          checked: true,
+          needs_update: false,
+          outdated: [],
+          missing: []
+        };
+      }
+      clearInterval(tick);
+      delete M4_BIN_JOBS[sid];
+      if (rowRef) { rowRef.state = 'ok'; rowRef.subPct = 1; rowRef.msg = 'OK'; }
+      if (typeof renderServers === 'function') renderServers();
+      renderM4UpdBinsUI();
+      // Refresh exact installed versions & server probe silently in background
+      api('api/servers/' + s.id + '/probe', 'POST')
+        .then(() => typeof loadM4BinariesStatus === 'function' && loadM4BinariesStatus(true, s.id))
+        .catch(() => {});
+    } else {
+      errMsg = (res && res.error) || (fa ? 'خطا در نصب' : 'Update failed');
+    }
+  } catch (e) {
+    errMsg = e.message || 'Network error';
+  } finally {
+    clearInterval(tick);
+    delete M4_BIN_JOBS[sid];
+    if (rowRef) {
+      rowRef.state = ok ? 'ok' : 'err';
+      rowRef.subPct = 1;
+      rowRef.msg = ok ? 'OK' : errMsg;
+    }
+    if (typeof renderServers === 'function') renderServers();
+    renderM4UpdBinsUI();
+  }
+  return ok;
+}
+
 async function runM4UpdateBinariesBatch(targetServers) {
   const fa = (typeof lang !== 'undefined' && lang === 'fa');
   _m4UpdBinsRunning = true;
   _m4UpdBinsStop = false;
-  _m4UpdBinsRows = targetServers.map(srv => ({
-    srv,
-    state: 'wait',
-    subPct: 0,
-    msg: fa ? '⏳ در صف...' : '⏳ Queued'
-  }));
-
-  if ($('m4-ub-banner')) $('m4-ub-banner').style.display = 'none';
-  if ($('m4-ub-stop')) $('m4-ub-stop').style.display = 'inline-flex';
-  if ($('m4-ub-retry')) $('m4-ub-retry').style.display = 'none';
-  if ($('m4-ub-done')) $('m4-ub-done').style.display = 'none';
-  if ($('m4-ub-x')) $('m4-ub-x').disabled = true;
+  _m4UpdBinsRows = targetServers.map(srv => ({ srv, state: 'wait', subPct: 0, msg: '' }));
   renderM4UpdBinsUI();
 
   let nextIdx = 0;
   const concurrency = Math.min(3, _m4UpdBinsRows.length);
-
   const worker = async () => {
     while (true) {
       if (_m4UpdBinsStop) return;
       const myIdx = nextIdx++;
       if (myIdx >= _m4UpdBinsRows.length) return;
       const row = _m4UpdBinsRows[myIdx];
-      const s = row.srv;
-
-      row.state = 'run';
-      row.subPct = 0.25;
-      row.msg = fa ? '⬇ دانلود و نصب باندل...' : '⬇ Updating bundle...';
-      renderM4UpdBinsUI();
-
-      try {
-        let res = await api('api/servers/' + s.id + '/setup/run', 'POST', {
-          action: 'fresh',
-          source: 'auto',
-          restart_tunnels: true
-        });
-        if ((!res || !res.ok) && !_m4UpdBinsStop) {
-          row.subPct = 0.55;
-          row.msg = fa ? '↻ تلاش از کش مستر...' : '↻ Retry via Master Cache...';
-          renderM4UpdBinsUI();
-          res = await api('api/servers/' + s.id + '/setup/run', 'POST', {
-            action: 'fresh',
-            source: 'master',
-            restart_tunnels: true
-          });
-        }
-        if (res && res.ok) {
-          row.subPct = 0.85;
-          row.msg = fa ? '🔍 تایید نسخه‌ها...' : '🔍 Verifying versions...';
-          renderM4UpdBinsUI();
-          await api('api/servers/' + s.id + '/probe', 'POST').catch(() => {});
-          let verStr = '';
-          const mVer = String(res.output || '').match(/Installed bh:\s*([^\s(]+)/i);
-          if (mVer && mVer[1] && mVer[1] !== 'ready') verStr = ' • ' + mVer[1];
-          row.state = 'ok';
-          row.subPct = 1;
-          row.msg = (fa ? '✔ استاندارد شد' : '✔ Standardized') + verStr;
-        } else {
-          row.state = 'err';
-          row.subPct = 1;
-          row.msg = '✖ ' + ((res && res.error) || (fa ? 'خطا در اتصال/نصب' : 'Update failed'));
-        }
-      } catch (e) {
-        row.state = 'err';
-        row.subPct = 1;
-        row.msg = '✖ ' + (e.message || 'Network error');
-      }
-      renderM4UpdBinsUI();
+      await m4RunOneServerBgUpdate(row.srv, row);
     }
   };
 
   await Promise.all(Array.from({ length: concurrency }, () => worker()));
 
   _m4UpdBinsRunning = false;
-  if ($('m4-ub-stop')) $('m4-ub-stop').style.display = 'none';
-  if ($('m4-ub-done')) $('m4-ub-done').style.display = 'inline-flex';
-  if ($('m4-ub-x')) $('m4-ub-x').disabled = false;
-
   const okCnt = _m4UpdBinsRows.filter(r => r.state === 'ok').length;
   const errCnt = _m4UpdBinsRows.filter(r => r.state === 'err').length;
-  const total = _m4UpdBinsRows.length;
-
-  if (errCnt > 0 && $('m4-ub-retry')) $('m4-ub-retry').style.display = 'inline-flex';
-  if ($('m4-ub-banner')) {
-    $('m4-ub-banner').style.display = 'block';
-    if (errCnt === 0 && okCnt === total) {
-      $('m4-ub-banner').style.borderColor = 'var(--green,#10b981)';
-      $('m4-ub-banner').innerHTML = `<div style="font-weight:800; color:var(--green,#10b981);">✔ ${fa ? `همه ${okCnt} سرور با آخرین باینری‌های استاندارد به‌روزرسانی شدند!` : `All ${okCnt} servers updated & standardized!`}</div>`;
-    } else {
-      $('m4-ub-banner').style.borderColor = 'var(--yellow,#f59e0b)';
-      $('m4-ub-banner').innerHTML = `<div style="font-weight:800; color:var(--yellow,#f59e0b);">⚠ ${fa ? `${okCnt} از ${total} سرور استاندارد شد (${errCnt} ناموفق).` : `${okCnt}/${total} servers standardized (${errCnt} failed).`}</div>`;
-    }
+  if (errCnt === 0 && okCnt > 0) {
+    toast(fa ? `✔ باینری‌های ${okCnt} سرور با موفقیت آپدیت و استاندارد شد` : `✔ Standardized binaries on ${okCnt} server(s)`);
+  } else if (errCnt > 0) {
+    toast(fa ? `⚠ ${okCnt} سرور آپدیت شد، ${errCnt} سرور ناموفق` : `⚠ ${okCnt} updated, ${errCnt} failed`, true);
   }
   renderM4UpdBinsUI();
   if (typeof loadServers === 'function') await loadServers();
-  if (typeof loadM4BinariesStatus === 'function') loadM4BinariesStatus(true);
 }
 
 (function hookM4UpdBinsLang() {
@@ -30970,6 +31040,7 @@ async function runM4UpdateBinariesBatch(targetServers) {
   }
   setTimeout(applyM4UpdBinsLang, 120);
 })();
+
 </script>
 
 
@@ -30979,6 +31050,7 @@ async function runM4UpdateBinariesBatch(targetServers) {
 <script>
 /* ═════════ PER-SERVER BINARY VERSION DETECTOR & SPLIT [ Update | ⓘ ] ENGINE ═════════ */
 let M4_BIN_STATUS = {}; // serverId -> ServerBinInfo
+const M4_BIN_JUST_UPDATED = {}; // serverId -> timestamp ms
 let M4_BIN_LATEST = {}; // engine -> latest version string
 let _m4BinLoadedOnce = false;
 let _m4BinLoading = false;
@@ -30991,30 +31063,59 @@ function m4SrvHasBinUpd(id) {
 }
 
 function renderM4BinUpdBtn(id, collapsedMode) {
+  const job = (typeof M4_BIN_JOBS !== 'undefined') ? M4_BIN_JOBS[String(id)] : null;
+  const isRun = !!(job && job.running);
   const hasUpd = m4SrvHasBinUpd(id);
-  // In collapsed header row: ONLY show when an update / version mismatch exists!
-  if (collapsedMode && !hasUpd) return '';
+  // In collapsed header row: show ONLY when outdated OR currently updating in background!
+  if (collapsedMode && !hasUpd && !isRun) return '';
   const fa = (typeof lang !== 'undefined' && lang === 'fa');
-  const lbl = fa ? 'آپدیت' : 'Update';
-  const cls = 'm4-bin-upd' + (collapsedMode ? '' : ' is-foot') + (hasUpd ? ' has-upd' : '');
+  const cls = 'm4-bin-upd' + (collapsedMode ? '' : ' is-foot') + (isRun ? ' is-running' : (hasUpd ? ' has-upd' : ''));
+  const goInner = isRun
+    ? `<span class="m4-bin-upd-track"><span class="m4-bin-upd-fill" style="width:${job.pct}%;"></span></span><span class="mono">${job.pct}%</span>`
+    : (fa ? 'آپدیت' : 'Update');
   const tipTitle = fa ? 'مشاهده نسخه باینری‌های نصب‌شده روی این سرور' : 'Inspect installed binary versions on this server';
   return `<span class="${cls}" data-m4-bin-btn="${id}" onclick="event.stopPropagation()">` +
-    `<button type="button" class="m4-bin-upd-go" onclick="event.stopPropagation(); m4UpdateSingleServerBinaries(${id})">${lbl}</button>` +
+    `<button type="button" class="m4-bin-upd-go" onclick="event.stopPropagation(); m4UpdateSingleServerBinaries(${id})">${goInner}</button>` +
     `<span class="m4-bin-upd-sep"></span>` +
     `<button type="button" class="m4-bin-upd-info" title="${tipTitle}" onmouseenter="showM4BinTip(event, ${id}, this)" onmouseleave="scheduleHideM4BinTip()" onclick="event.stopPropagation(); showM4BinTip(event, ${id}, this, true)"><span class="m4-bin-i-circ">i</span></button>` +
   `</span>`;
 }
 
+const M4_DL_ARROW_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><polyline points="7 11 12 16 17 11"/><path d="M5 20h14"/></svg>';
+
 function m4SyncFleetUpdBtn() {
   const btn = $('btn-m4-upd-bins');
   if (!btn) return;
+  const ico = $('m4-fu-ico');
+  const bdg = $('m4-fu-badge');
   const fa = (typeof lang !== 'undefined' && lang === 'fa');
+
+  if (_m4UpdBinsRunning && _m4UpdBinsRows.length) {
+    const total = _m4UpdBinsRows.length;
+    let units = 0, done = 0;
+    _m4UpdBinsRows.forEach(r => {
+      if (r.state === 'ok' || r.state === 'err') { units += 1; done++; }
+      else if (r.state === 'run') units += (r.subPct || 0.25);
+    });
+    const pct = Math.min(99, Math.max(5, Math.round((units / total) * 100)));
+    btn.classList.remove('has-upd');
+    btn.classList.add('is-bg-run');
+    btn.title = fa ? `در حال نصب آپدیت‌ها (${done}/${total} • ${pct}%) — کلیک برای توقف` : `Installing updates (${done}/${total} • ${pct}%) — click to stop`;
+    if (ico) ico.textContent = pct + '%';
+    if (bdg) { bdg.style.display = 'inline-flex'; bdg.textContent = String(total - done); }
+    return;
+  }
+
+  btn.classList.remove('is-bg-run');
+  if (ico) ico.innerHTML = M4_DL_ARROW_SVG;
   const outIds = Object.keys(M4_BIN_STATUS).filter(k => M4_BIN_STATUS[k] && M4_BIN_STATUS[k].checked && M4_BIN_STATUS[k].needs_update);
   btn.classList.toggle('has-upd', outIds.length > 0);
   if (outIds.length > 0) {
-    btn.textContent = fa ? `⬆ آپدیت باینری‌ها (${outIds.length})` : `⬆ Update Binaries (${outIds.length})`;
+    btn.title = fa ? `نصب همه آپدیت‌ها (${outIds.length} سرور)` : `Install All Updates (${outIds.length} servers)`;
+    if (bdg) { bdg.style.display = 'inline-flex'; bdg.textContent = String(outIds.length); }
   } else {
-    btn.textContent = fa ? '⬆ آپدیت باینری‌ها' : '⬆ Update Binaries';
+    btn.title = fa ? 'نصب همه آپدیت‌ها (استانداردسازی باینری‌ها)' : 'Install All Updates (Standardize Binaries)';
+    if (bdg) bdg.style.display = 'none';
   }
 }
 
@@ -31032,7 +31133,14 @@ async function loadM4BinariesStatus(forceRefresh, onlyId) {
       if (r.latest && typeof r.latest === 'object') M4_BIN_LATEST = r.latest;
       if (r.servers && typeof r.servers === 'object') {
         Object.entries(r.servers).forEach(([k, v]) => {
-          if (v && v.checked) M4_BIN_STATUS[String(k)] = v;
+          if (v && v.checked) {
+            const sid = String(k);
+            const justAt = M4_BIN_JUST_UPDATED[sid] || 0;
+            if (justAt && (Date.now() - justAt) < 120000) {
+              v = { ...v, needs_update: false, outdated: [] };
+            }
+            M4_BIN_STATUS[sid] = v;
+          }
         });
       }
       _m4BinLoadedOnce = true;
@@ -31048,17 +31156,19 @@ async function loadM4BinariesStatus(forceRefresh, onlyId) {
   }
 }
 
-function m4UpdateSingleServerBinaries(id) {
+async function m4UpdateSingleServerBinaries(id) {
   hideM4BinTipNow();
+  const fa = (typeof lang !== 'undefined' && lang === 'fa');
   const s = (SERVERS || []).find(x => +x.id === +id);
   if (!s) return;
-  applyM4UpdBinsLang();
-  $('m4-upd-bins-modal').classList.add('active');
-  if (_m4UpdBinsRunning) {
-    renderM4UpdBinsUI();
-    return;
+  if (M4_BIN_JOBS[String(id)] && M4_BIN_JOBS[String(id)].running) return;
+  toast(fa ? `⬇ آپدیت ${s.name} در پس‌زمینه شروع شد` : `⬇ Updating ${s.name} in background`);
+  const ok = await m4RunOneServerBgUpdate(s, null);
+  if (ok) {
+    toast(fa ? `✔ باینری‌های ${s.name} استاندارد شد` : `✔ ${s.name} binaries standardized`);
+  } else {
+    toast(fa ? `✖ خطا در آپدیت باینری‌های ${s.name}` : `✖ Failed to update ${s.name}`, true);
   }
-  runM4UpdateBinariesBatch([s]);
 }
 
 function cancelHideM4BinTip() {

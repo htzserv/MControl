@@ -259,7 +259,7 @@ func main() {
 					SameSite: http.SameSiteLaxMode,
 				})
 			}
-			http.Redirect(w, r, "./", http.StatusFound)
+			http.Redirect(w, r, baseScope, http.StatusFound)
 		}
 	}
 	innerMux.HandleFunc("/advanced-2.html", redirectCleanMode("advanced_2"))
