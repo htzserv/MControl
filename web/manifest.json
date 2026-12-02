@@ -3,7 +3,7 @@
   "name": "MControl",
   "short_name": "MControl",
   "description": "Server, Tunnel & Uptime Management Panel (MDesign)",
-  "start_url": "./",
+  "start_url": "./?pwa=1",
   "scope": "./",
   "display": "standalone",
   "orientation": "any",

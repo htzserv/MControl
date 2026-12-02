@@ -3,8 +3,14 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#0f172a">
-<link rel="icon" type="image/svg+xml" href="favicon.svg">
+<meta name="theme-color" id="meta-theme-color" content="#1B2E4B">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="MControl">
+<link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
+<link rel="icon" type="image/svg+xml" href="favicon.svg?v=5">
+<link rel="alternate icon" type="image/png" sizes="192x192" href="favicon.png?v=5">
 <link rel="manifest" href="manifest.json">
 <title>MControl</title>
 <script>
@@ -382,13 +388,66 @@ input:focus, select:focus, textarea:focus { border-color: var(--accent); }
   background: color-mix(in srgb, var(--green, #10b981) 14%, var(--card)) !important;
 }
 
+
+:root { --card: var(--surface); }
+body.is-pwa .pwa-hide { display: none !important; }
+.brand-logo-img {
+  width: 30px; height: 30px; border-radius: 10px; object-fit: contain; display: block; flex-shrink: 0;
+}
+.login-logo-img {
+  width: 60px; height: 60px; border-radius: 18px; object-fit: contain; margin: 0 auto 14px; display: block;
+  box-shadow: 0 10px 26px -8px color-mix(in srgb, var(--accent) 55%, transparent);
+}
+.cat-strip {
+  display: flex; align-items: center; gap: 7px; overflow-x: auto; padding: 2px 2px 10px; margin-bottom: 12px;
+  -webkit-overflow-scrolling: touch; scrollbar-width: none;
+}
+.cat-strip::-webkit-scrollbar { display: none; }
+.cat-pill {
+  display: inline-flex; align-items: center; gap: 6px; padding: 7px 13px; border-radius: 999px;
+  border: 1.3px solid var(--border); background: var(--surface); color: var(--muted);
+  font-family: inherit; font-size: .78rem; font-weight: 800; white-space: nowrap; cursor: pointer;
+  flex-shrink: 0; transition: all .16s ease;
+}
+.cat-pill:hover { border-color: var(--accent); color: var(--text); }
+.cat-pill.active {
+  background: linear-gradient(135deg, var(--accent), var(--accent2));
+  border-color: transparent; color: #fff;
+  box-shadow: 0 8px 20px -8px color-mix(in srgb, var(--accent) 80%, transparent);
+}
+.cat-pill .cat-cnt {
+  padding: 1px 6px; border-radius: 999px; font-size: .68rem;
+  background: rgba(255,255,255,.16); color: inherit;
+}
+.cat-pill.cat-add {
+  border-style: dashed; color: var(--accent); border-color: color-mix(in srgb, var(--accent) 55%, var(--border));
+}
+.cat-srv-pick {
+  display: flex; flex-direction: column; gap: 6px; max-height: 230px; overflow-y: auto;
+  padding: 4px 2px;
+}
+.cat-srv-item {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  padding: 9px 12px; border-radius: 14px; background: var(--row); border: 1.2px solid var(--border);
+  cursor: pointer; font-size: .82rem; font-weight: 700;
+}
+.cat-srv-item input { width: 17px; height: 17px; accent-color: var(--accent); flex-shrink: 0; }
+.cat-ico-row { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 10px; }
+.cat-ico-btn {
+  width: 34px; height: 34px; border-radius: 11px; border: 1.3px solid var(--border);
+  background: var(--row); font-size: 1rem; cursor: pointer; display: inline-flex; align-items: center; justify-content: center;
+}
+.cat-ico-btn.active { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 18%, var(--row)); }
+.upd-badge-ok { color: var(--green); font-weight: 800; }
+.upd-badge-new { color: var(--yellow); font-weight: 900; }
+
 </style>
 </head>
 <body>
 
 <div id="s-login-screen" class="center-screen">
   <div class="card login-card">
-    <div class="brand-dot" style="width:54px; height:54px; font-size:1.5rem; margin:0 auto 14px;">⚡</div>
+    <img class="login-logo-img" src="icon-192.png" alt="MControl">
     <h2 data-t="login_title" style="margin:0 0 6px; font-size:1.3rem;">ورود به پنل</h2>
     <p data-t="login_sub" class="hint" style="margin:0 0 20px;">نام کاربری و رمز عبور خود را وارد کنید</p>
     <form onsubmit="event.preventDefault(); doSimpleLogin();" style="text-align:start;">
@@ -398,7 +457,7 @@ input:focus, select:focus, textarea:focus { border-color: var(--accent); }
       <button type="submit" id="sl-btn" class="btn btn-primary btn-lg" style="width:100%; margin-top:6px;" data-t="sign_in">ورود به پنل</button>
     </form>
     <div class="flexw" style="justify-content:center; margin-top:16px;">
-      <button type="button" class="btn btn-sm" onclick="switchUIMode('advanced_2')">🚀 <span data-t="mode_v2">پیشرفته نسخه ۲</span></button>
+      <button type="button" class="btn btn-sm pwa-hide" onclick="switchUIMode('advanced_2')">🚀 <span data-t="mode_v2">پیشرفته نسخه ۲</span></button>
       <button type="button" class="btn btn-sm" onclick="toggleSimpleLang()" id="sl-lang-btn">EN</button>
     </div>
   </div>
@@ -407,7 +466,7 @@ input:focus, select:focus, textarea:focus { border-color: var(--accent); }
 <div id="s-app" class="shell hidden">
   <header class="topbar">
     <div class="brand">
-      <span class="brand-dot">⚡</span>
+      <img class="brand-logo-img" src="icon-192.png" alt="MControl">
       <span id="s-panel-name">MControl</span>
       <span class="brand-tag" data-t="mode_simple_short">ساده</span>
     </div>
@@ -416,7 +475,6 @@ input:focus, select:focus, textarea:focus { border-color: var(--accent); }
       <button type="button" class="nav-btn active" id="sn-home" onclick="goTab('home')">🏠 <span data-t="tab_home">خانه</span></button>
       <button type="button" class="nav-btn" id="sn-servers" onclick="goTab('servers')">🖥️ <span data-t="tab_servers">سرورها</span></button>
       <button type="button" class="nav-btn" id="sn-tunnels" onclick="goTab('tunnels')">⚡ <span data-t="tab_tunnels">تانل‌ها</span></button>
-      <button type="button" class="nav-btn" id="sn-monitor" onclick="goTab('monitor')">📡 <span data-t="tab_monitor">مانیتورینگ</span></button>
       <button type="button" class="nav-btn" id="sn-settings" onclick="goTab('settings')">⚙️ <span data-t="tab_settings">تنظیمات</span></button>
     </nav>
 
@@ -462,11 +520,10 @@ input:focus, select:focus, textarea:focus { border-color: var(--accent); }
       </div>
     </div>
 
-    <div class="stats-row">
-      <div class="stat-box"><div class="stat-k" data-t="st_srvs">سرورهای آنلاین</div><div class="stat-v" id="st-srvs" style="color:var(--green);">0 / 0</div></div>
-      <div class="stat-box"><div class="stat-k" data-t="st_tuns">تانل‌های متصل</div><div class="stat-v" id="st-tuns" style="color:var(--accent);">0 / 0</div></div>
-      <div class="stat-box"><div class="stat-k" data-t="st_mons">مانیتورهای سالم</div><div class="stat-v" id="st-mons" style="color:var(--teal);">0 / 0</div></div>
-      <div class="stat-box"><div class="stat-k" data-t="st_panel">مصرف سرور پنل</div><div class="stat-v mono" id="st-panel" style="font-size:1rem;">CPU — • RAM —</div></div>
+    <div class="stats-row" style="grid-template-columns:repeat(3, minmax(0, 1fr));">
+      <div class="stat-box" style="cursor:pointer;" onclick="goTab('servers')"><div class="stat-k" data-t="st_srvs">سرورهای آنلاین</div><div class="stat-v" id="st-srvs" style="color:var(--green);">0 / 0</div></div>
+      <div class="stat-box" style="cursor:pointer;" onclick="goTab('tunnels')"><div class="stat-k" data-t="st_tuns">تانل‌های متصل</div><div class="stat-v" id="st-tuns" style="color:var(--accent);">0 / 0</div></div>
+      <div class="stat-box"><div class="stat-k" data-t="st_panel">مصرف سرور پنل</div><div class="stat-v mono" id="st-panel" style="font-size:.92rem;">CPU — • RAM —</div></div>
     </div>
 
     <div class="card">
@@ -510,7 +567,7 @@ input:focus, select:focus, textarea:focus { border-color: var(--accent); }
 
   <!-- TAB 2: SERVERS -->
   <section id="sp-servers" class="hidden">
-    <div class="between" style="margin-bottom:14px;">
+    <div class="between" style="margin-bottom:12px;">
       <div>
         <h2 style="margin:0; font-size:1.18rem;">🖥️ <span data-t="tab_servers">سرورها</span></h2>
         <div class="hint" data-t="srv_sub">وضعیت همه سرورها به‌صورت خودکار بررسی می‌شود</div>
@@ -522,20 +579,37 @@ input:focus, select:focus, textarea:focus { border-color: var(--accent); }
       </div>
     </div>
 
-    <div class="card">
-      <div class="between" style="margin-bottom:12px;">
-        <h3 style="margin:0; font-size:.98rem;">🇮🇷 <span data-t="iran_srvs">سرورهای ایران</span></h3>
-        <button type="button" class="btn btn-sm" onclick="openAddServerModal('iran')">+ <span data-t="add_iran">افزودن ایران</span></button>
+    <!-- Simple Mobile Category Bar (Synced with /api/ui/server-groups) -->
+    <div class="cat-strip" id="s-cat-bar"></div>
+    <div id="s-cat-actions" class="between hidden" style="margin-bottom:10px; padding:8px 14px; border-radius:16px; background:var(--surface); border:1px solid var(--border);">
+      <strong id="s-cat-active-lbl" style="font-size:.86rem;"></strong>
+      <div class="flexw">
+        <button type="button" class="btn btn-sm" onclick="openSimpleCatModal(_sActiveCat)">✏️ <span data-t="edit">ویرایش</span></button>
+        <button type="button" class="btn btn-danger btn-sm" onclick="deleteSimpleCat(_sActiveCat)">🗑️ <span data-t="del">حذف</span></button>
       </div>
-      <div id="s-srv-iran-list" class="grid2"></div>
     </div>
 
-    <div class="card">
-      <div class="between" style="margin-bottom:12px;">
-        <h3 style="margin:0; font-size:.98rem;">🌍 <span data-t="for_srvs">سرورهای خارج</span></h3>
-        <button type="button" class="btn btn-sm" onclick="openAddServerModal('foreign')">+ <span data-t="add_for">افزودن خارج</span></button>
+    <!-- Filtered single-category view (when Iran / Foreign / Custom Category is selected) -->
+    <div id="s-srv-filtered-wrap" class="hidden">
+      <div class="grid2" id="s-srv-filtered-list"></div>
+    </div>
+
+    <!-- Default All view: Iran + Foreign cards -->
+    <div id="s-srv-all-wrap">
+      <div class="card">
+        <div class="between" style="margin-bottom:12px;">
+          <h3 style="margin:0; font-size:.98rem;">🇮🇷 <span data-t="iran_srvs">سرورهای ایران</span></h3>
+          <button type="button" class="btn btn-sm" onclick="openAddServerModal('iran')">+ <span data-t="add_iran">افزودن ایران</span></button>
+        </div>
+        <div class="grid2" id="s-srv-iran-list"></div>
       </div>
-      <div id="s-srv-for-list" class="grid2"></div>
+      <div class="card">
+        <div class="between" style="margin-bottom:12px;">
+          <h3 style="margin:0; font-size:.98rem;">🌍 <span data-t="for_srvs">سرورهای خارج</span></h3>
+          <button type="button" class="btn btn-sm" onclick="openAddServerModal('foreign')">+ <span data-t="add_for">افزودن خارج</span></button>
+        </div>
+        <div class="grid2" id="s-srv-for-list"></div>
+      </div>
     </div>
   </section>
 
@@ -588,7 +662,7 @@ input:focus, select:focus, textarea:focus { border-color: var(--accent); }
 
   <!-- TAB 5: SETTINGS -->
   <section id="sp-settings" class="hidden">
-    <div class="card" style="border-color:color-mix(in srgb, var(--accent) 48%, var(--border));">
+    <div class="card pwa-hide" id="s-mode-card" style="border-color:color-mix(in srgb, var(--accent) 48%, var(--border));">
       <div style="margin-bottom:14px;">
         <h3 style="margin:0 0 4px; color:var(--accent);" data-t="mode_title">🎛️ حالت نمایش پنل</h3>
         <div class="hint" data-t="mode_sub">هر زمان بدون از دست دادن اطلاعات می‌توانید بین سه رابط کاربری جابه‌جا شوید.</div>
@@ -654,12 +728,17 @@ input:focus, select:focus, textarea:focus { border-color: var(--accent); }
 
       <div class="card" style="display:flex; flex-direction:column; justify-content:space-between; gap:12px;">
         <div>
-          <h3 style="margin:0 0 8px;" data-t="maint_title">💾 بکاپ و بروزرسانی</h3>
-          <div class="hint" style="margin-bottom:12px;" data-t="maint_sub">بکاپ کامل دیتابیس بگیرید یا پنل را با یک کلیک بروزرسانی کنید.</div>
-          <div class="flexw">
-            <button type="button" class="btn btn-ok btn-sm" onclick="downloadSimpleBackup()">⬇️ <span data-t="dl_bak">دانلود بکاپ</span></button>
-            <button type="button" class="btn btn-primary btn-sm" onclick="runSimpleUpdate('mirror')">🇮🇷 <span data-t="upd_ir">آپدیت از ایران</span></button>
-            <button type="button" class="btn btn-sm" onclick="runSimpleUpdate('github')">🌍 <span data-t="upd_gh">آپدیت از گیت‌هاب</span></button>
+          <div class="between" style="margin-bottom:8px;">
+            <h3 style="margin:0;" data-t="maint_title">🔄 بروزرسانی و بکاپ</h3>
+            <span class="chip mono" id="s-upd-ver-chip">v1.0.1</span>
+          </div>
+          <div class="hint" id="s-upd-status" style="margin-bottom:12px;" data-t="maint_sub">وضعیت آپدیت پنل و نسخه PWA را بررسی یا بروزرسانی کنید.</div>
+          <div class="flexw" style="gap:7px;">
+            <button type="button" class="btn btn-primary btn-sm" id="s-btn-chk-upd" onclick="checkSimpleUpdates(true)">🔍 <span data-t="chk_upd">بررسی آپدیت</span></button>
+            <button type="button" class="btn btn-ok btn-sm" onclick="runSimpleUpdate('mirror')">⬆️ <span data-t="upd_ir">آپدیت پنل (ایران)</span></button>
+            <button type="button" class="btn btn-sm" onclick="runSimpleUpdate('github')">🌍 <span data-t="upd_gh">آپدیت (گیت‌هاب)</span></button>
+            <button type="button" class="btn btn-warn btn-sm" onclick="refreshSimplePWAApp()">📲 <span data-t="upd_pwa">بروزرسانی اپ (PWA)</span></button>
+            <button type="button" class="btn btn-sm" onclick="downloadSimpleBackup()">⬇️ <span data-t="dl_bak">دانلود بکاپ</span></button>
           </div>
         </div>
         <div style="border-top:1px solid var(--border); padding-top:12px;">
@@ -674,7 +753,6 @@ input:focus, select:focus, textarea:focus { border-color: var(--accent); }
   <button type="button" class="mob-btn active" id="sm-home" onclick="goTab('home')"><span class="mi">🏠</span><span data-t="tab_home">خانه</span></button>
   <button type="button" class="mob-btn" id="sm-servers" onclick="goTab('servers')"><span class="mi">🖥️</span><span data-t="tab_servers">سرورها</span></button>
   <button type="button" class="mob-btn" id="sm-tunnels" onclick="goTab('tunnels')"><span class="mi">⚡</span><span data-t="tab_tunnels">تانل‌ها</span></button>
-  <button type="button" class="mob-btn" id="sm-monitor" onclick="goTab('monitor')"><span class="mi">📡</span><span data-t="tab_monitor">مانیتورینگ</span></button>
   <button type="button" class="mob-btn" id="sm-settings" onclick="goTab('settings')"><span class="mi">⚙️</span><span data-t="tab_settings">تنظیمات</span></button>
 </nav>
 
@@ -724,7 +802,7 @@ input:focus, select:focus, textarea:focus { border-color: var(--accent); }
     <div class="grid2">
       <div class="field"><label data-t="mt_name">نام تانل</label><input id="mt-name" type="text"></div>
       <div class="field"><label data-t="mt_ipmode">حالت آی‌پی</label>
-        <select id="mt-ipmode"><option value="v4">IPv4</option><option value="v6">IPv6</option><option value="6to4">IPv6 ➔ IPv4</option><option value="6to6">IPv6 ➔ IPv6</option></select>
+        <select id="mt-ipmode"><option value="v4">IPv4</option><option value="dual">Dual-Stack (IPv4 + IPv6)</option><option value="v6">IPv6</option><option value="6to4">IPv6 ➔ IPv4</option><option value="6to6">IPv6 ➔ IPv6</option></select>
       </div>
     </div>
     <div class="grid2">
@@ -747,7 +825,7 @@ input:focus, select:focus, textarea:focus { border-color: var(--accent); }
     </div>
     <div class="field" id="mt-tr-wrap">
       <label data-t="mt_tr">پروتکل انتقال</label>
-      <select id="mt-transport"><option value="tlsmux">TLSMUX</option><option value="tls">TLS (uTLS)</option><option value="failover">Failover</option><option value="xhttpsmux">XHTTPSMUX</option><option value="tcpmux">TCPMUX</option><option value="realitymux">REALITYMUX</option><option value="xhttps">XHTTPS (H2)</option><option value="tcp">TCP</option><option value="reality">REALITY</option><option value="wssmux">WSSMUX</option><option value="grpcmux">gRPCMUX</option><option value="wss">WSS</option><option value="obfsmux">OBFSMUX</option><option value="grpc">gRPC</option><option value="obfs">OBFS</option><option value="xhttpmux">XHTTPMUX</option><option value="wsmux">WSMUX</option><option value="xhttp">XHTTP</option><option value="ws">WS</option><option value="udp">UDP</option></select>
+      <select id="mt-transport"><option value="tlsmux">TLSMUX</option><option value="tls">TLS (uTLS)</option><option value="failover">Failover</option><option value="xhttpsmux">XHTTPSMUX</option><option value="tcpmux">TCPMUX</option><option value="realitymux">REALITYMUX</option><option value="xhttps">XHTTPS (H2)</option><option value="tcp">TCP</option><option value="reality">REALITY</option><option value="wssmux">WSSMUX</option><option value="wss">WSS</option><option value="obfsmux">OBFSMUX</option><option value="grpc">gRPC</option><option value="obfs">OBFS</option><option value="xhttpmux">XHTTPMUX</option><option value="wsmux">WSMUX</option><option value="xhttp">XHTTP</option><option value="ws">WS</option><option value="udp">UDP</option></select>
     </div>
     <div class="field">
       <label data-t="mt_ports">پورت‌های سرویس (با ویرگول جدا کنید)</label>
@@ -885,7 +963,7 @@ const DICT = {
     active_lbl: 'فعال', switch_lbl: 'انتخاب', app_title: '🎨 رنگ‌بندی، ظاهر و زبان',
     lic_title: '🔑 اشتراک و لایسنس', owner_hub: 'مدیریت لایسنس‌ها', sync: 'همگام‌سازی', lic_type: 'نوع حساب', lic_exp: 'اعتبار', lic_ph: 'کد لایسنس خود را وارد کنید',
     activate: 'فعال‌سازی', renew_btn: 'تمدید لایسنس', pw_title: '🔐 تغییر رمز ورود', pw_cur: 'رمز فعلی', pw_new: 'رمز جدید (حداقل ۸ کاراکتر)', pw_save: 'ذخیره رمز جدید',
-    maint_title: '💾 بکاپ و بروزرسانی', maint_sub: 'بکاپ کامل دیتابیس بگیرید یا پنل را با یک کلیک بروزرسانی کنید.', dl_bak: 'دانلود بکاپ', upd_ir: 'آپدیت از ایران', upd_gh: 'آپدیت از گیت‌هاب', logout: 'خروج از حساب',
+    maint_title: '💾 بکاپ و بروزرسانی', maint_sub: 'بکاپ کامل دیتابیس بگیرید یا پنل را با یک کلیک بروزرسانی کنید.', dl_bak: 'دانلود بکاپ', chk_upd: 'بررسی آپدیت', upd_pwa: 'بروزرسانی اپ (PWA)', upd_ir: 'آپدیت پنل (ایران)', upd_gh: 'آپدیت (گیت‌هاب)', logout: 'خروج از حساب',
     ms_where: 'موقعیت سرور', role_iran: 'سرور ایران', role_iran_d: 'سرور ورودی داخل ایران', role_for: 'سرور خارج', role_for_d: 'سرور مقصد خارج از کشور',
     ms_name: 'نام سرور', ms_ip: 'آی‌پی سرور', ms_pass: 'رمز عبور SSH', ms_more: 'تنظیمات بیشتر SSH', ssh_port: 'پورت SSH', cancel: 'انصراف', save: 'ذخیره',
     mt_title: '⚡ ساخت تانل جدید', mt_sub: 'تمام موتورهای تانل در دسترس هستند؛ پورت آزاد و توکن خودکار ساخته می‌شوند.', mt_name: 'نام تانل', mt_ipmode: 'حالت آی‌پی',
@@ -919,7 +997,7 @@ const DICT = {
     active_lbl: 'Active', switch_lbl: 'Switch', app_title: '🎨 Colors, Theme & Language',
     lic_title: '🔑 License & Account', owner_hub: 'Owner Hub', sync: 'Sync', lic_type: 'Account Tier', lic_exp: 'Expires', lic_ph: 'Enter your license token',
     activate: 'Activate', renew_btn: 'Renew License', pw_title: '🔐 Change Password', pw_cur: 'Current Password', pw_new: 'New Password (min 8 chars)', pw_save: 'Update Password',
-    maint_title: '💾 Backup & Update', maint_sub: 'Download a full database backup or update MControl in one click.', dl_bak: 'Download Backup', upd_ir: 'Update (Iran Mirror)', upd_gh: 'Update (GitHub)', logout: 'Sign Out',
+    maint_title: '💾 Backup & Update', maint_sub: 'Download a full database backup or update MControl in one click.', dl_bak: 'Download Backup', chk_upd: 'Check Update', upd_pwa: 'Refresh PWA App', upd_ir: 'Update Panel (Iran)', upd_gh: 'Update (GitHub)', logout: 'Sign Out',
     ms_where: 'Server Location', role_iran: 'Iran Server', role_iran_d: 'Entry server inside Iran', role_for: 'Foreign Server', role_for_d: 'Exit server abroad',
     ms_name: 'Server Name', ms_ip: 'Server IP', ms_pass: 'SSH Password', ms_more: 'More SSH Options', ssh_port: 'SSH Port', cancel: 'Cancel', save: 'Save',
     mt_title: '⚡ Create New Tunnel', mt_sub: 'All 8 tunnel engines available — free port and token are auto-generated.', mt_name: 'Tunnel Name', mt_ipmode: 'IP Mode',
@@ -1360,6 +1438,277 @@ function checkSimpleSrvOfflineAlerts(list) {
     };
   }
   setTimeout(syncSimpleNotifyBtn, 150);
+})();
+</script>
+
+
+<!-- SIMPLE MOBILE CATEGORY MANAGER MODAL -->
+<div class="modal-bg" id="m-cat">
+  <div class="card modal-box" style="max-width:440px;">
+    <div class="between" style="margin-bottom:12px;">
+      <h3 style="margin:0;" id="mc-title">📁 دسته جدید</h3>
+      <button type="button" class="btn btn-sm" onclick="closeM('m-cat')">✕</button>
+    </div>
+    <input type="hidden" id="mc-id" value="">
+    <input type="hidden" id="mc-icon" value="⭐">
+    <div class="field">
+      <label id="mc-lbl-name">نام دسته</label>
+      <input id="mc-name" type="text" placeholder="مثلاً: سرورهای گیمینگ / ویژه">
+    </div>
+    <div class="field">
+      <label id="mc-lbl-ico">آیکون</label>
+      <div class="cat-ico-row" id="mc-ico-row">
+        <button type="button" class="cat-ico-btn active" onclick="pickSimpleCatIcon('⭐', this)">⭐</button>
+        <button type="button" class="cat-ico-btn" onclick="pickSimpleCatIcon('🚀', this)">🚀</button>
+        <button type="button" class="cat-ico-btn" onclick="pickSimpleCatIcon('🎮', this)">🎮</button>
+        <button type="button" class="cat-ico-btn" onclick="pickSimpleCatIcon('🛡️', this)">🛡️</button>
+        <button type="button" class="cat-ico-btn" onclick="pickSimpleCatIcon('🏢', this)">🏢</button>
+        <button type="button" class="cat-ico-btn" onclick="pickSimpleCatIcon('🔥', this)">🔥</button>
+        <button type="button" class="cat-ico-btn" onclick="pickSimpleCatIcon('💎', this)">💎</button>
+      </div>
+    </div>
+    <div class="field">
+      <label id="mc-lbl-srvs">سرورهای این دسته</label>
+      <div class="cat-srv-pick" id="mc-srv-pick"></div>
+    </div>
+    <div class="flexw" style="justify-content:flex-end; margin-top:12px;">
+      <button type="button" class="btn" onclick="closeM('m-cat')" data-t="cancel">انصراف</button>
+      <button type="button" class="btn btn-primary" onclick="saveSimpleCat()" data-t="save">ذخیره</button>
+    </div>
+  </div>
+</div>
+
+<script>
+/* ═════════ PWA STANDALONE MODE + MOBILE SERVER CATEGORIES + UPDATE CHECKER ═════════ */
+const _sIsStandalonePWA = (() => {
+  try {
+    const q = new URLSearchParams(location.search).get('pwa') === '1';
+    const m = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+    if (q || m) sessionStorage.setItem('mc_is_pwa', '1');
+    return q || m || sessionStorage.getItem('mc_is_pwa') === '1';
+  } catch (e) { return false; }
+})();
+if (_sIsStandalonePWA) document.body.classList.add('is-pwa');
+
+// Register PWA Service Worker natively inside Simple Mode
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('sw.js').catch(() => {});
+  });
+}
+
+let S_GROUPS = (() => {
+  try {
+    const raw = ls.get('mc_srv_groups_v1', '');
+    const arr = raw ? JSON.parse(raw) : [];
+    return Array.isArray(arr) ? arr : [];
+  } catch (e) { return []; }
+})();
+let _sActiveCat = 'all'; // 'all' | 'iran' | 'foreign' | groupId
+
+async function syncSimpleGroupsFromServer() {
+  if (!token) return;
+  try {
+    const r = await api('api/ui/server-groups');
+    if (r && r.ok && r.groups_json) {
+      const parsed = JSON.parse(r.groups_json);
+      if (Array.isArray(parsed)) {
+        S_GROUPS = parsed.filter(g => g && g.id && g.name);
+        ls.set('mc_srv_groups_v1', JSON.stringify(S_GROUPS));
+        renderSimpleCatBar();
+        renderServers();
+      }
+    }
+  } catch (e) {}
+}
+
+function saveSimpleGroupsToServer() {
+  const raw = JSON.stringify(S_GROUPS || []);
+  ls.set('mc_srv_groups_v1', raw);
+  if (token) api('api/ui/server-groups', 'POST', { groups_json: raw }).catch(() => {});
+}
+
+function selectSimpleCat(catId) {
+  _sActiveCat = catId || 'all';
+  renderSimpleCatBar();
+  renderServers();
+}
+
+function renderSimpleCatBar() {
+  const bar = $('s-cat-bar');
+  if (!bar) return;
+  const fa = (lang === 'fa');
+  const irCnt = SERVERS.filter(s => s.role === 'iran').length;
+  const frCnt = SERVERS.filter(s => s.role !== 'iran').length;
+  let html =
+    `<button type="button" class="cat-pill ${_sActiveCat === 'all' ? 'active' : ''}" onclick="selectSimpleCat('all')">${fa ? 'همه' : 'All'} <span class="cat-cnt">${SERVERS.length}</span></button>` +
+    `<button type="button" class="cat-pill ${_sActiveCat === 'iran' ? 'active' : ''}" onclick="selectSimpleCat('iran')">🇮🇷 ${fa ? 'ایران' : 'Iran'} <span class="cat-cnt">${irCnt}</span></button>` +
+    `<button type="button" class="cat-pill ${_sActiveCat === 'foreign' ? 'active' : ''}" onclick="selectSimpleCat('foreign')">🌍 ${fa ? 'خارج' : 'Foreign'} <span class="cat-cnt">${frCnt}</span></button>`;
+
+  (S_GROUPS || []).forEach(g => {
+    const ids = new Set((g.server_ids || []).map(Number));
+    const cnt = SERVERS.filter(s => ids.has(+s.id)).length;
+    html += `<button type="button" class="cat-pill ${_sActiveCat === g.id ? 'active' : ''}" onclick="selectSimpleCat('${esc(g.id)}')">${esc(g.icon || '⭐')} ${esc(g.name)} <span class="cat-cnt">${cnt}</span></button>`;
+  });
+  html += `<button type="button" class="cat-pill cat-add" onclick="openSimpleCatModal('')">+ ${fa ? 'دسته جدید' : 'New Group'}</button>`;
+  bar.innerHTML = html;
+
+  const actBar = $('s-cat-actions');
+  const curGrp = (S_GROUPS || []).find(g => g.id === _sActiveCat);
+  if (actBar) {
+    if (curGrp) {
+      actBar.classList.remove('hidden');
+      if ($('s-cat-active-lbl')) $('s-cat-active-lbl').textContent = `${curGrp.icon || '⭐'} ${curGrp.name}`;
+    } else {
+      actBar.classList.add('hidden');
+    }
+  }
+}
+
+function pickSimpleCatIcon(ico, btn) {
+  if ($('mc-icon')) $('mc-icon').value = ico;
+  document.querySelectorAll('#mc-ico-row .cat-ico-btn').forEach(b => b.classList.toggle('active', b === btn));
+}
+
+function openSimpleCatModal(editId) {
+  const fa = (lang === 'fa');
+  const g = editId ? (S_GROUPS || []).find(x => x.id === editId) : null;
+  $('mc-id').value = g ? g.id : '';
+  $('mc-name').value = g ? g.name : '';
+  const ico = (g && g.icon) || '⭐';
+  $('mc-icon').value = ico;
+  if ($('mc-title')) $('mc-title').textContent = g ? (fa ? '✏️ ویرایش دسته' : '✏️ Edit Group') : (fa ? '📁 دسته جدید' : '📁 New Group');
+  if ($('mc-lbl-name')) $('mc-lbl-name').textContent = fa ? 'نام دسته' : 'Group Name';
+  if ($('mc-lbl-ico')) $('mc-lbl-ico').textContent = fa ? 'آیکون' : 'Icon';
+  if ($('mc-lbl-srvs')) $('mc-lbl-srvs').textContent = fa ? 'سرورهای این دسته' : 'Servers in this group';
+  document.querySelectorAll('#mc-ico-row .cat-ico-btn').forEach(b => b.classList.toggle('active', b.textContent.trim() === ico));
+
+  const picked = new Set(g && Array.isArray(g.server_ids) ? g.server_ids.map(Number) : []);
+  const box = $('mc-srv-pick');
+  if (box) {
+    if (!SERVERS.length) {
+      box.innerHTML = `<div class="hint">${fa ? 'هنوز سروری اضافه نشده است.' : 'No servers added yet.'}</div>`;
+    } else {
+      box.innerHTML = SERVERS.map(s =>
+        `<label class="cat-srv-item"><span>${s.role === 'iran' ? '🇮🇷' : '🌍'} ${esc(s.name)} <span class="mono" style="font-size:.72rem; color:var(--muted);">(${esc(s.host)})</span></span><input type="checkbox" class="mc-srv-cb" value="${s.id}" ${picked.has(+s.id) ? 'checked' : ''}></label>`
+      ).join('');
+    }
+  }
+  openM('m-cat');
+}
+
+function saveSimpleCat() {
+  const fa = (lang === 'fa');
+  const name = ($('mc-name').value || '').trim();
+  if (!name) { toast(fa ? 'نام دسته را وارد کنید' : 'Enter group name', true); return; }
+  const id = ($('mc-id').value || '').trim() || ('grp_' + Date.now().toString(36));
+  const icon = ($('mc-icon').value || '⭐').trim();
+  const server_ids = [...document.querySelectorAll('.mc-srv-cb:checked')].map(el => parseInt(el.value, 10)).filter(Boolean);
+  const idx = S_GROUPS.findIndex(g => g.id === id);
+  const obj = { id, name, icon, color: '#38bdf8', server_ids };
+  if (idx >= 0) S_GROUPS[idx] = obj;
+  else S_GROUPS.push(obj);
+  saveSimpleGroupsToServer();
+  _sActiveCat = id;
+  closeM('m-cat');
+  renderSimpleCatBar();
+  renderServers();
+  toast(fa ? '✔ دسته ذخیره شد' : '✔ Group saved');
+}
+
+function deleteSimpleCat(id) {
+  const fa = (lang === 'fa');
+  const g = (S_GROUPS || []).find(x => x.id === id);
+  if (!g) return;
+  if (!confirm(fa ? `دسته «${g.name}» حذف شود؟ (سرورها حذف نمی‌شوند)` : `Delete group "${g.name}"? (Servers will not be deleted)`)) return;
+  S_GROUPS = S_GROUPS.filter(x => x.id !== id);
+  saveSimpleGroupsToServer();
+  _sActiveCat = 'all';
+  renderSimpleCatBar();
+  renderServers();
+  toast(fa ? '✔ دسته حذف شد' : '✔ Group deleted');
+}
+
+// Panel & PWA Update Checker inside Simple Settings
+async function checkSimpleUpdates(showToast) {
+  const fa = (lang === 'fa');
+  const btn = $('s-btn-chk-upd');
+  const stEl = $('s-upd-status');
+  const chip = $('s-upd-ver-chip');
+  if (btn) btn.disabled = true;
+  try {
+    const r = await api('api/update/check');
+    if (r && r.ok) {
+      const cur = r.current || '1.0.1';
+      const lat = r.latest || cur;
+      if (chip) chip.textContent = 'v' + cur;
+      if (r.update_available) {
+        if (stEl) stEl.innerHTML = `<span class="upd-badge-new">${fa ? `✨ نسخه جدید v${esc(lat)} آماده نصب است!` : `✨ New version v${esc(lat)} available!`}</span>`;
+        if (showToast) toast(fa ? `نسخه جدید v${lat} موجود است!` : `New version v${lat} available!`);
+      } else {
+        if (stEl) stEl.innerHTML = `<span class="upd-badge-ok">${fa ? `✔ پنل روی آخرین نسخه (v${esc(cur)}) است.` : `✔ Panel is up to date (v${esc(cur)}).`}</span>`;
+        if (showToast) toast(fa ? '✔ پنل به‌روز است' : '✔ Panel is up to date');
+      }
+    } else if (showToast) {
+      toast((r && r.error) || (fa ? 'خطا در بررسی آپدیت' : 'Update check failed'), true);
+    }
+  } finally {
+    if (btn) btn.disabled = false;
+  }
+}
+
+async function refreshSimplePWAApp() {
+  const fa = (lang === 'fa');
+  toast(fa ? '🔄 در حال بروزرسانی فایل‌های اپلیکیشن...' : '🔄 Refreshing PWA app cache...');
+  try {
+    if ('serviceWorker' in navigator) {
+      const regs = await navigator.serviceWorker.getRegistrations();
+      await Promise.all(regs.map(r => r.update().catch(() => {})));
+    }
+    if ('caches' in window) {
+      const keys = await caches.keys();
+      await Promise.all(keys.map(k => caches.delete(k)));
+    }
+  } catch (e) {}
+  setTimeout(() => location.reload(), 450);
+}
+
+// Wrap renderServers & enterSimpleApp to drive categories + update check seamlessly
+(function hookSimplePWACats() {
+  const _origRS2 = window.renderServers;
+  window.renderServers = function() {
+    renderSimpleCatBar();
+    const allWrap = $('s-srv-all-wrap');
+    const fltWrap = $('s-srv-filtered-wrap');
+    if (_sActiveCat === 'all') {
+      if (allWrap) allWrap.classList.remove('hidden');
+      if (fltWrap) fltWrap.classList.add('hidden');
+      if (typeof _origRS2 === 'function') _origRS2.apply(this, arguments);
+    } else {
+      if (allWrap) allWrap.classList.add('hidden');
+      if (fltWrap) fltWrap.classList.remove('hidden');
+      let list = [];
+      if (_sActiveCat === 'iran') list = SERVERS.filter(s => s.role === 'iran');
+      else if (_sActiveCat === 'foreign') list = SERVERS.filter(s => s.role !== 'iran');
+      else {
+        const g = (S_GROUPS || []).find(x => x.id === _sActiveCat);
+        const ids = new Set(g && Array.isArray(g.server_ids) ? g.server_ids.map(Number) : []);
+        list = SERVERS.filter(s => ids.has(+s.id));
+      }
+      renderServerList('s-srv-filtered-list', list, lang === 'fa' ? 'هیچ سروری در این دسته وجود ندارد.' : 'No servers in this category.');
+      if (typeof checkSimpleSrvOfflineAlerts === 'function') checkSimpleSrvOfflineAlerts(SERVERS);
+    }
+  };
+
+  const _origEnter = window.enterSimpleApp;
+  if (typeof _origEnter === 'function') {
+    window.enterSimpleApp = function() {
+      const r = _origEnter.apply(this, arguments);
+      syncSimpleGroupsFromServer();
+      setTimeout(() => checkSimpleUpdates(false), 1200);
+      return r;
+    };
+  }
 })();
 </script>
 

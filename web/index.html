@@ -28,6 +28,7 @@
       }
       if (c && c.light) document.documentElement.classList.add('mc-pre-light');
     }
+    if (window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true) { location.replace('./?pwa=1'); return; }
     if (location.search.indexOf('mode=') !== -1 || location.hash === '#dashboard') {
       history.replaceState(null, '', location.pathname);
     }

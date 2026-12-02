@@ -271,6 +271,9 @@ func main() {
 		if !store.IsSetupDone() {
 			return "index.html"
 		}
+		if r.URL.Query().Get("pwa") == "1" {
+			return "simple.html"
+		}
 		mode := ""
 		if qm := strings.ToLower(strings.TrimSpace(r.URL.Query().Get("mode"))); qm != "" {
 			mode = qm
