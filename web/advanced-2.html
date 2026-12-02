@@ -8917,6 +8917,72 @@ body[data-mc-advanced2="true"] .srv-head-cpu {
   .m4-st-pings { grid-template-columns: 1fr; }
 }
 
+
+/* ═════════ MODE 4 — QUICK/PRO NEW TUNNEL & PAIR-PING + CTRL+K ═════════ */
+.m4-pp-bar {
+  padding: 10px 12px;
+  border-radius: 15px;
+  background: var(--row);
+  border: 1.2px solid var(--border);
+  margin-bottom: 12px;
+}
+.m4-pp-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.m4-pp-res {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+.m4-pp-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: var(--surface);
+  border: 1.1px solid var(--border);
+  font-size: .72rem;
+  font-weight: 700;
+}
+.m4-pp-chip.ok { border-color: color-mix(in srgb, var(--green,#10b981) 50%, var(--border)); color: var(--green,#10b981); }
+.m4-pp-chip.err { border-color: color-mix(in srgb, var(--red,#ef4444) 45%, var(--border)); color: var(--red,#ef4444); }
+.m4-pp-chip.muted { color: var(--muted); }
+.m4-adv-drawer {
+  padding: 12px 13px;
+  border-radius: 15px;
+  background: var(--row);
+  border: 1.2px solid var(--border);
+  margin-bottom: 12px;
+}
+.m4-cmdk-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 11px;
+  border-radius: 12px;
+  background: var(--row);
+  border: 1.1px solid transparent;
+  cursor: pointer;
+  transition: border-color .12s ease, background .12s ease;
+}
+.m4-cmdk-row:hover, .m4-cmdk-row.is-sel {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 11%, var(--row));
+}
+.m4-cmdk-acts {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
 </style>
 </head>
 <body data-mc-advanced2="true" data-theme="mdesign" data-navx="dock" data-card="glass" data-btn="pill" data-bg="aurora" data-font="sans" data-den="cozy" data-srv="grid" data-stat="tiles">
@@ -14803,6 +14869,10 @@ function saveSrvCustomGroups() {
 async function syncSrvGroupsFromServer() {
   try {
     const r = await api('api/ui/server-groups');
+    if (r && r.ok && !r.groups_json && Array.isArray(SRV_CUSTOM_GROUPS) && SRV_CUSTOM_GROUPS.length) {
+      saveSrvCustomGroups();
+      return;
+    }
     if (r && r.ok && r.groups_json) {
       const parsed = JSON.parse(r.groups_json);
       if (Array.isArray(parsed)) {
@@ -28894,7 +28964,7 @@ async function tmSftpLoad(pathOverride) {
     if (it.type === 'dir') {
       return `<div class="tm-sftp-row" onclick="tmSftpLoad('${jsP}')"><span>📁 <b>${esc(it.name)}</b></span><div class="flexw" style="gap:6px;"><span class="mono" style="color:#64748b; font-size:.7rem;">DIR</span><button type="button" class="tm-mini-ic del" onclick="event.stopPropagation(); tmSftpDel('${jsP}', true)">✕</button></div></div>`;
     }
-    return `<div class="tm-sftp-row" onclick="tmSftpEdit('${jsP}')"><span>📄 ${esc(it.name)}</span><div class="flexw" style="gap:6px;"><span class="mono" style="color:#64748b; font-size:.7rem;">${fmtFmSize(it.size)}</span><button type="button" class="tm-mini-ic" onclick="event.stopPropagation(); tmSftpDownload('${jsP}')">⬇</button><button type="button" class="tm-mini-ic del" onclick="event.stopPropagation(); tmSftpDel('${jsP}', false)">✕</button></div></div>`;
+    return `<div class="tm-sftp-row" onclick="tmSftpEdit('${jsP}')"><span>📄 ${esc(it.name)}</span><div class="flexw" style="gap:6px;"><span class="mono" style="color:#64748b; font-size:.7rem;">${fmtFmSize(it.size)}</span><button type="button" class="tm-mini-ic" title="Copy to another server" onclick="event.stopPropagation(); tmOpenS2SModal('${jsP}')">⇄</button><button type="button" class="tm-mini-ic" title="Download" onclick="event.stopPropagation(); tmSftpDownload('${jsP}')">⬇</button><button type="button" class="tm-mini-ic del" onclick="event.stopPropagation(); tmSftpDel('${jsP}', false)">✕</button></div></div>`;
   }).join('') || '<div class="hint" style="padding:12px;">Empty folder.</div>';
 }
 
@@ -29201,6 +29271,11 @@ async function m4RunModularRestore() {
         <input id="m4-st-name" type="text" class="m4-bubble-inp" placeholder="Auto">
       </div>
 
+      <label class="m4-bak-full-row" style="margin-bottom:4px;">
+        <span id="m4-st-lbl-autosw">🛡️ Auto-Switch Transport on Outage (with Telegram Alert)</span>
+        <input type="checkbox" id="m4-st-autosw" checked>
+      </label>
+
       <div class="flexw" style="justify-content:flex-end; gap:8px; margin-top:14px;">
         <button type="button" class="btn btn-ghost" id="m4-st-cancel" onclick="closeM4SmartModal()">Cancel</button>
         <button type="button" class="btn btn-ok" id="m4-st-start" onclick="startM4SmartTunnel()">⚡ Start Smart Tunnel</button>
@@ -29371,7 +29446,8 @@ async function startM4SmartTunnel() {
   const btn = $('m4-st-start'); if (btn) btn.disabled = true;
   try {
     const r = await api('api/tunnels/smart/start', 'POST', {
-      iran_server_id: irId, foreign_server_id: frId, ports, name
+      iran_server_id: irId, foreign_server_id: frId, ports, name,
+      auto_switch: !!($('m4-st-autosw') && $('m4-st-autosw').checked)
     });
     if (!r || !r.ok) {
       toast((r && r.error) || 'Failed to start Smart Tunnel', true);
@@ -29499,6 +29575,449 @@ function renderM4SmartState(j) {
     }
   }
 }
+</script>
+
+
+<!-- MODE 4: QUICK / PRO NEW TUNNEL MODAL (No old ping bloat + Compact IPv4/IPv6 Pair-Ping) -->
+<div class="modal-bg" id="m4-new-tun-modal" style="z-index:1194;">
+  <div class="card modal-box" style="max-width:600px;">
+    <div class="toolbar" style="margin-bottom:12px;">
+      <div class="flexw" style="gap:9px;">
+        <h3 style="color:var(--accent); margin:0;" id="m4-nt-title">+ New Tunnel</h3>
+        <div class="m4-seg">
+          <button type="button" class="m4-seg-btn active" id="m4-nt-m-quick" onclick="setM4TunMode('quick')">Quick</button>
+          <button type="button" class="m4-seg-btn" id="m4-nt-m-pro" onclick="setM4TunMode('pro')">Pro</button>
+        </div>
+      </div>
+      <button type="button" class="btn btn-danger btn-sm" onclick="closeM4NewTunModal()">✕</button>
+    </div>
+
+    <div class="row2">
+      <div class="field">
+        <label id="m4-nt-lbl-ir">🇮🇷 Iran Server</label>
+        <select id="m4-nt-iran" class="m4-bubble-sel" style="width:100% !important;" onchange="m4ResetPairPing()"></select>
+      </div>
+      <div class="field">
+        <label id="m4-nt-lbl-fr">🌍 Foreign Server</label>
+        <select id="m4-nt-for" class="m4-bubble-sel" style="width:100% !important;" onchange="m4ResetPairPing()"></select>
+      </div>
+    </div>
+
+    <!-- Compact Bidirectional Pair-Ping Box (IPv4 always, IPv6 ONLY if both have IPv6) -->
+    <div class="m4-pp-bar">
+      <div class="m4-pp-head">
+        <span style="font-size:.76rem; font-weight:800; color:var(--muted);" id="m4-pp-lbl">📡 Pair Ping (IPv4 &amp; IPv6)</span>
+        <button type="button" class="btn btn-ghost btn-sm" id="m4-pp-btn" style="border-radius:999px; padding:3px 11px; font-size:.73rem;" onclick="runM4PairPing()">⚡ Ping Pair</button>
+      </div>
+      <div class="m4-pp-res" id="m4-pp-res" style="display:none;"></div>
+    </div>
+
+    <div class="row2">
+      <div class="field">
+        <label id="m4-nt-lbl-eng">Engine</label>
+        <select id="m4-nt-eng" class="m4-bubble-sel" style="width:100% !important;" onchange="onM4TunEngChange()">
+          <option value="backhaul">Backhaul</option>
+          <option value="rathole">Rathole</option>
+          <option value="paqet">Paqet</option>
+          <option value="gre">GRE</option>
+          <option value="ip6gre">IP6GRE</option>
+          <option value="ipip">IPIP</option>
+          <option value="vxlan">VXLAN</option>
+          <option value="wireguard">WireGuard</option>
+        </select>
+      </div>
+      <div class="field">
+        <label id="m4-nt-lbl-tr">Transport</label>
+        <select id="m4-nt-tr" class="m4-bubble-sel" style="width:100% !important;"></select>
+      </div>
+    </div>
+
+    <div class="row2">
+      <div class="field">
+        <label id="m4-nt-lbl-ipm">IP Version</label>
+        <select id="m4-nt-ipm" class="m4-bubble-sel" style="width:100% !important;">
+          <option value="v4">IPv4</option>
+          <option value="v6">IPv6</option>
+          <option value="v64">Iran IPv6 ⇄ Foreign IPv4</option>
+          <option value="v46">Iran IPv4 ⇄ Foreign IPv6</option>
+        </select>
+      </div>
+      <div class="field">
+        <label id="m4-nt-lbl-name">Tunnel Name (optional)</label>
+        <input id="m4-nt-name" type="text" class="m4-bubble-inp" placeholder="Auto">
+      </div>
+    </div>
+
+    <div class="field">
+      <label id="m4-nt-lbl-ports">Forward Ports</label>
+      <input id="m4-nt-ports" type="text" class="mono m4-bubble-inp" placeholder="443, 8443, 2053">
+      <div class="flexw" id="m4-nt-pprofs" style="gap:6px; margin-top:7px;"></div>
+    </div>
+
+    <!-- Collapsible Pro / Advanced Options -->
+    <div id="m4-nt-pro-box" class="m4-adv-drawer" style="display:none;">
+      <div style="font-size:.76rem; font-weight:800; color:var(--accent); margin-bottom:9px;" id="m4-nt-pro-hdr">⚙️ Advanced / Pro Options</div>
+      <div class="row2">
+        <div class="field"><label>Control Port (auto if empty)</label><input id="m4-nt-tport" type="number" class="mono m4-bubble-inp" placeholder="Random"></div>
+        <div class="field"><label>Token (auto if empty)</label><input id="m4-nt-token" type="text" class="mono m4-bubble-inp" placeholder="Auto"></div>
+      </div>
+      <div class="row2">
+        <div class="field">
+          <label>Tuning Preset</label>
+          <select id="m4-nt-preset" class="m4-bubble-sel" style="width:100% !important;">
+            <option value="balanced">Balanced</option>
+            <option value="many_users">Many Users</option>
+            <option value="gaming">Gaming (Low Latency)</option>
+            <option value="streaming">Streaming</option>
+            <option value="max_capacity">Max Capacity</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>Kernel Forwarder</label>
+          <select id="m4-nt-fwd" class="m4-bubble-sel" style="width:100% !important;">
+            <option value="iptables">iptables (Kernel)</option>
+            <option value="realm">Realm</option>
+          </select>
+        </div>
+      </div>
+      <div class="row2">
+        <div class="field" style="margin-bottom:0;"><label>SNI / Host (optional)</label><input id="m4-nt-sni" type="text" class="mono m4-bubble-inp" placeholder="e.g. cloudflare.com"></div>
+        <div class="field" style="margin-bottom:0;"><label>MTU (0 = Auto)</label><input id="m4-nt-mtu" type="number" class="mono m4-bubble-inp" value="0"></div>
+      </div>
+    </div>
+
+    <div class="flexw" style="justify-content:space-between; gap:8px; margin-top:12px;">
+      <button type="button" class="btn btn-ok btn-sm" onclick="closeM4NewTunModal(); openM4SmartModal()">🧠 Use Smart Tunnel</button>
+      <div class="flexw" style="gap:8px;">
+        <button type="button" class="btn btn-ghost" id="m4-nt-cancel" onclick="closeM4NewTunModal()">Cancel</button>
+        <button type="button" class="btn btn-sky" id="m4-nt-deploy" onclick="deployM4NewTunnel()">🚀 Deploy Tunnel</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- MODE 4 TERMIUS SFTP: SERVER-TO-SERVER FILE COPY MODAL -->
+<div class="modal-bg" id="tm-s2s-modal" style="z-index:1285;">
+  <div class="card modal-box" style="max-width:480px;">
+    <div class="toolbar" style="margin-bottom:12px;">
+      <h3 style="margin:0; color:var(--accent);" id="tm-s2s-title">⇄ Copy File Between Servers</h3>
+      <button type="button" class="btn btn-danger btn-sm" onclick="closeModal('tm-s2s-modal')">✕</button>
+    </div>
+    <input type="hidden" id="tm-s2s-src-srv" value="local">
+    <div class="field">
+      <label id="tm-s2s-lbl-src">Source</label>
+      <input id="tm-s2s-src-path" type="text" class="mono m4-bubble-inp" readonly style="opacity:.82;">
+    </div>
+    <div class="field">
+      <label id="tm-s2s-lbl-dst-srv">Destination Server</label>
+      <select id="tm-s2s-dst-srv" class="m4-bubble-sel" style="width:100% !important;"></select>
+    </div>
+    <div class="field">
+      <label id="tm-s2s-lbl-dst-path">Destination Path</label>
+      <input id="tm-s2s-dst-path" type="text" class="mono m4-bubble-inp" placeholder="/root/file">
+    </div>
+    <div class="flexw" style="justify-content:flex-end; gap:8px; margin-top:12px;">
+      <button type="button" class="btn btn-ghost" onclick="closeModal('tm-s2s-modal')">Cancel</button>
+      <button type="button" class="btn btn-sky" id="tm-s2s-go" onclick="tmRunS2SCopy()">⇄ Copy Now</button>
+    </div>
+  </div>
+</div>
+
+<script>
+/* ═════════ MODE 4 — QUICK/PRO NEW TUNNEL + PAIR-PING + S2S COPY + CTRL+K ═════════ */
+const M4_TUN_TRANSPORTS = {
+  backhaul: [
+    ['tlsmux','TLSMUX'],['tls','TLS (uTLS)'],['tcpmux','TCPMUX'],['tcp','TCP'],
+    ['xhttpsmux','XHTTPSMUX'],['xhttps','XHTTPS (H2)'],['realitymux','REALITYMUX'],['reality','REALITY'],
+    ['wssmux','WSSMUX'],['wss','WSS'],['grpcmux','gRPCMUX'],['grpc','gRPC'],
+    ['obfsmux','OBFSMUX'],['obfs','OBFS'],['wsmux','WSMUX'],['ws','WS'],
+    ['xhttpmux','XHTTPMUX'],['xhttp','XHTTP'],['failover','Failover'],['udp','UDP']
+  ],
+  rathole: [['tcp','TCP'],['noise','Noise'],['tls','TLS'],['websocket','WebSocket']],
+  paqet: [['kcp','KCP (Raw)']],
+  gre: [['gre','GRE']],
+  ip6gre: [['ip6gre','IP6GRE']],
+  ipip: [['ipip','IPIP']],
+  vxlan: [['vxlan','VXLAN']],
+  wireguard: [['wg','WireGuard']]
+};
+
+function applyM4TunModalLang() {
+  const fa = (typeof lang !== 'undefined' && lang === 'fa');
+  const setT = (id, en, f) => { if ($(id)) $(id).textContent = fa ? f : en; };
+  setT('m4-nt-title', '+ New Tunnel', '+ تانل جدید');
+  setT('m4-nt-m-quick', 'Quick', 'سریع');
+  setT('m4-nt-m-pro', 'Pro', 'حرفه‌ای');
+  setT('m4-nt-lbl-ir', '🇮🇷 Iran Server', '🇮🇷 سرور ایران');
+  setT('m4-nt-lbl-fr', '🌍 Foreign Server', '🌍 سرور خارج');
+  setT('m4-pp-lbl', '📡 Pair Ping (IPv4 & IPv6)', '📡 پینگ دوطرفه (IPv4 و IPv6)');
+  setT('m4-pp-btn', '⚡ Ping Pair', '⚡ تست پینگ');
+  setT('m4-nt-lbl-eng', 'Engine', 'موتور تانل');
+  setT('m4-nt-lbl-tr', 'Transport', 'ترنسپورت');
+  setT('m4-nt-lbl-ipm', 'IP Version', 'نسخه IP');
+  setT('m4-nt-lbl-name', 'Tunnel Name (optional)', 'نام تانل (اختیاری)');
+  setT('m4-nt-lbl-ports', 'Forward Ports', 'پورت‌های فوروارد');
+  setT('m4-nt-pro-hdr', '⚙️ Advanced / Pro Options', '⚙️ تنظیمات پیشرفته (Pro)');
+  setT('m4-nt-cancel', 'Cancel', 'انصراف');
+  setT('m4-nt-deploy', '🚀 Deploy Tunnel', '🚀 راه‌اندازی تانل');
+  setT('m4-st-lbl-autosw', '🛡️ Auto-Switch Transport on Outage (with Telegram Alert)', '🛡️ سوییچ خودکار ترنسپورت هنگام قطعی (با گزارش تلگرام)');
+}
+
+function setM4TunMode(m) {
+  const pro = (m === 'pro');
+  $('m4-nt-m-quick').classList.toggle('active', !pro);
+  $('m4-nt-m-pro').classList.toggle('active', pro);
+  $('m4-nt-pro-box').style.display = pro ? 'block' : 'none';
+}
+
+function onM4TunEngChange() {
+  const eng = $('m4-nt-eng').value || 'backhaul';
+  const opts = M4_TUN_TRANSPORTS[eng] || [['tcp','TCP']];
+  $('m4-nt-tr').innerHTML = opts.map(([v, l]) => `<option value="${v}">${l}</option>`).join('');
+}
+
+function m4ResetPairPing() {
+  const box = $('m4-pp-res');
+  if (box) { box.style.display = 'none'; box.innerHTML = ''; }
+}
+
+async function openM4NewTunModal() {
+  applyM4TunModalLang();
+  const srvs = (typeof SERVERS !== 'undefined' && Array.isArray(SERVERS)) ? SERVERS : [];
+  const irs = srvs.filter(s => s.role === 'iran');
+  const frs = srvs.filter(s => s.role !== 'iran');
+  const opt = s => `<option value="${s.id}">${esc(s.name)} (${esc(s.host)})</option>`;
+  $('m4-nt-iran').innerHTML = (irs.length ? irs : srvs).map(opt).join('') || '<option value="0">—</option>';
+  $('m4-nt-for').innerHTML = (frs.length ? frs : srvs).map(opt).join('') || '<option value="0">—</option>';
+  $('m4-nt-eng').value = 'backhaul';
+  onM4TunEngChange();
+  $('m4-nt-ipm').value = 'v4';
+  $('m4-nt-name').value = '';
+  $('m4-nt-ports').value = '';
+  $('m4-nt-tport').value = '';
+  $('m4-nt-token').value = '';
+  $('m4-nt-sni').value = '';
+  $('m4-nt-mtu').value = '0';
+  setM4TunMode('quick');
+  m4ResetPairPing();
+
+  const ppBox = $('m4-nt-pprofs');
+  if (ppBox) {
+    const pps = (typeof PORT_PROFILES !== 'undefined' && Array.isArray(PORT_PROFILES)) ? PORT_PROFILES : [];
+    ppBox.innerHTML = pps.map(p => `<button type="button" class="btn btn-ghost btn-sm" style="border-radius:999px; font-size:.71rem; padding:3px 10px;" onclick="$('m4-nt-ports').value='${esc(p.ports).replace(/'/g,"\\'")}'">🔌 ${esc(p.name)}</button>`).join('');
+  }
+  $('m4-new-tun-modal').classList.add('active');
+}
+
+function closeM4NewTunModal() {
+  $('m4-new-tun-modal').classList.remove('active');
+}
+
+async function runM4PairPing() {
+  const fa = (typeof lang !== 'undefined' && lang === 'fa');
+  const irId = parseInt($('m4-nt-iran').value || '0', 10);
+  const frId = parseInt($('m4-nt-for').value || '0', 10);
+  if (!irId || !frId || irId === frId) {
+    toast(fa ? 'دو سرور متفاوت انتخاب کنید' : 'Select two distinct servers', true);
+    return;
+  }
+  const btn = $('m4-pp-btn'), box = $('m4-pp-res');
+  if (btn) { btn.disabled = true; btn.textContent = '⏳...'; }
+  if (box) { box.style.display = 'flex'; box.innerHTML = `<span class="m4-pp-chip muted">${fa ? 'در حال پینگ گرفتن...' : 'Pinging...'}</span>`; }
+  try {
+    const r = await api('api/tunnels/pair-ping', 'POST', { iran_server_id: irId, foreign_server_id: frId });
+    if (!r || !r.ok) {
+      box.innerHTML = `<span class="m4-pp-chip err">✖ ${esc((r && r.error) || 'Ping failed')}</span>`;
+      return;
+    }
+    const chip = (lbl, st) => {
+      if (st && st.ok) return `<span class="m4-pp-chip ok mono">${lbl}: ${st.ms}ms${st.loss_pct > 0 ? ' (' + st.loss_pct + '%)' : ''}</span>`;
+      return `<span class="m4-pp-chip err mono">${lbl}: ${esc((st && st.error) || 'Fail')}</span>`;
+    };
+    let html = chip('🇮🇷➔🌍 v4', r.v4_ir_to_fr) + chip('🌍➔🇮🇷 v4', r.v4_fr_to_ir);
+    if (r.ipv6_tested) {
+      html += chip('🇮🇷➔🌍 v6', r.v6_ir_to_fr) + chip('🌍➔🇮🇷 v6', r.v6_fr_to_ir);
+    } else {
+      html += `<span class="m4-pp-chip muted">IPv6: ${esc(r.ipv6_reason || (fa ? 'رد شد (هر دو IPv6 ندارند)' : 'Skipped'))}</span>`;
+    }
+    box.innerHTML = html;
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = fa ? '⚡ تست پینگ' : '⚡ Ping Pair'; }
+  }
+}
+
+async function deployM4NewTunnel() {
+  const fa = (typeof lang !== 'undefined' && lang === 'fa');
+  const irId = parseInt($('m4-nt-iran').value || '0', 10);
+  const frId = parseInt($('m4-nt-for').value || '0', 10);
+  const eng = $('m4-nt-eng').value || 'backhaul';
+  const tr = $('m4-nt-tr').value || 'tlsmux';
+  const ipm = $('m4-nt-ipm').value || 'v4';
+  const ports = ($('m4-nt-ports').value || '').trim();
+  const irSrv = (SERVERS || []).find(x => +x.id === irId);
+  const frSrv = (SERVERS || []).find(x => +x.id === frId);
+  let name = ($('m4-nt-name').value || '').trim();
+  if (!name) {
+    const clean = s => String(s || 'node').toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 8) || 'node';
+    name = clean(irSrv && irSrv.name) + '-' + clean(frSrv && frSrv.name) + '-' + Math.random().toString(36).slice(2, 5);
+  }
+  if (!irId || !frId || irId === frId) { toast(fa ? 'دو سرور متفاوت انتخاب کنید' : 'Select two distinct servers', true); return; }
+  if (!ports) { toast(fa ? 'پورت‌های فوروارد را وارد کنید' : 'Enter forward ports', true); return; }
+
+  const tPort = parseInt($('m4-nt-tport').value || '0', 10) || (30000 + Math.floor(Math.random() * 15000));
+  const payload = {
+    name,
+    engine: eng,
+    transport: tr,
+    ip_mode: ipm,
+    iran_server_id: irId,
+    foreign_server_id: frId,
+    tunnel_port: tPort,
+    token: ($('m4-nt-token').value || '').trim(),
+    ports,
+    forwarder: $('m4-nt-fwd').value || 'iptables',
+    preset: $('m4-nt-preset').value || 'balanced',
+    sni: ($('m4-nt-sni').value || '').trim(),
+    mtu: parseInt($('m4-nt-mtu').value || '0', 10) || 0
+  };
+
+  const btn = $('m4-nt-deploy');
+  const oldLbl = btn ? btn.textContent : '';
+  if (btn) { btn.disabled = true; btn.textContent = '⏳...'; }
+  try {
+    const r = await api('api/tunnels', 'POST', payload);
+    if (r && r.ok) {
+      toast(fa ? '✔ تانل با موفقیت راه‌اندازی شد' : '✔ Tunnel deployed & active');
+      closeM4NewTunModal();
+      if (typeof loadTunnels === 'function') loadTunnels();
+    } else {
+      toast((r && r.error) || 'Deploy failed', true);
+    }
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = oldLbl; }
+  }
+}
+
+/* ── Server-to-Server Copy Modal in Termius SFTP ── */
+function tmOpenS2SModal(fullPath) {
+  const srcSrv = ($('tm-sftp-srv') && $('tm-sftp-srv').value) || 'local';
+  $('tm-s2s-src-srv').value = srcSrv;
+  $('tm-s2s-src-path').value = fullPath;
+  $('tm-s2s-dst-path').value = fullPath;
+
+  const sel = $('tm-s2s-dst-srv');
+  const srvs = (typeof SERVERS !== 'undefined' && Array.isArray(SERVERS)) ? SERVERS : [];
+  let opts = [];
+  if (srcSrv !== 'local') opts.push('<option value="local">🖥️ Master Server (Local)</option>');
+  srvs.forEach(s => {
+    if (String(s.id) !== String(srcSrv)) {
+      opts.push(`<option value="${s.id}">${esc(s.name)} (${esc(s.host)})</option>`);
+    }
+  });
+  sel.innerHTML = opts.join('') || '<option value="">No other servers</option>';
+  $('tm-s2s-modal').classList.add('active');
+}
+
+async function tmRunS2SCopy() {
+  const fa = (typeof lang !== 'undefined' && lang === 'fa');
+  const src_server = $('tm-s2s-src-srv').value || 'local';
+  const src_path = ($('tm-s2s-src-path').value || '').trim();
+  const dst_server = $('tm-s2s-dst-srv').value;
+  const dst_path = ($('tm-s2s-dst-path').value || '').trim();
+  if (!dst_server || !dst_path) {
+    toast(fa ? 'سرور و مسیر مقصد را مشخص کنید' : 'Select destination server and path', true);
+    return;
+  }
+  const btn = $('tm-s2s-go');
+  const old = btn ? btn.textContent : '';
+  if (btn) { btn.disabled = true; btn.textContent = '⏳...'; }
+  try {
+    const r = await api('api/files/copy-between', 'POST', { src_server, src_path, dst_server, dst_path });
+    if (r && r.ok) {
+      toast('✔ ' + (r.message || 'File copied!'));
+      closeModal('tm-s2s-modal');
+    } else {
+      toast((r && r.error) || 'Copy failed', true);
+    }
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = old; }
+  }
+}
+
+/* ── Mode 4 Upgraded Global Command Palette (Ctrl + K) & New Tunnel Hook ── */
+let _m4CmdkSel = 0;
+
+(function hookM4Step4() {
+  // Replace openNewTunnelModal in Mode 4 with Quick/Pro modal
+  window.openNewTunnelModal = function() { openM4NewTunModal(); };
+
+  // Upgrade renderCmdK for Mode 4 (Smart Tunnel, Terminal, SFTP, Tunnel Restart, Keyboard Nav)
+  window.renderCmdK = function() {
+    const q = (($('cmdk-inp') && $('cmdk-inp').value) || '').trim().toLowerCase();
+    const fa = (typeof lang !== 'undefined' && lang === 'fa');
+    const items = [
+      { grp: 'Smart', label: fa ? '🧠 شروع اسمارت تانل (زیر ۱ دقیقه)' : '🧠 Start Smart Tunnel (<60s)', fn: () => { closeModal('cmdk-modal'); openM4SmartModal(); }, acts: '' },
+      { grp: 'Action', label: fa ? '🖥️ باز کردن فضای ترمینال (Termius)' : '🖥️ Open Terminal Workspace', fn: () => { closeModal('cmdk-modal'); switchTab('terminal'); }, acts: '' },
+      { grp: 'Action', label: fa ? '+ افزودن سرور جدید' : '+ Add Server', fn: () => { closeModal('cmdk-modal'); openM4AddSrvModal(); }, acts: '' },
+      { grp: 'Action', label: fa ? '+ ساخت تانل جدید (سریع / حرفه‌ای)' : '+ New Tunnel (Quick / Pro)', fn: () => { closeModal('cmdk-modal'); openM4NewTunModal(); }, acts: '' },
+      { grp: 'Action', label: fa ? '📦 بکاپ و ریستور پیشرفته' : '📦 Modular Backup & Restore', fn: () => { closeModal('cmdk-modal'); openBackupModal(); }, acts: '' }
+    ];
+
+    (SERVERS || []).forEach(s => {
+      items.push({
+        grp: 'Server',
+        label: `${s.name} (${s.host})`,
+        fn: () => { closeModal('cmdk-modal'); openWebTerm(s.id); },
+        acts: `<button type="button" class="btn btn-sky btn-sm" style="padding:2px 8px; font-size:.7rem;" onclick="event.stopPropagation(); closeModal('cmdk-modal'); openWebTerm(${s.id})">💻 Term</button>`
+            + `<button type="button" class="btn btn-ghost btn-sm" style="padding:2px 8px; font-size:.7rem;" onclick="event.stopPropagation(); closeModal('cmdk-modal'); switchTab('terminal'); setTimeout(()=>tmOpenSftpFor(${s.id}),60)">📁 SFTP</button>`
+            + `<button type="button" class="btn btn-ghost btn-sm" style="padding:2px 8px; font-size:.7rem;" onclick="event.stopPropagation(); closeModal('cmdk-modal'); openM4EditSrvModal(${s.id})">✏️</button>`
+      });
+    });
+
+    (TUNNELS || []).forEach(tu => {
+      items.push({
+        grp: 'Tunnel',
+        label: `${tu.name} [${tu.engine} • ${tu.transport}]`,
+        fn: () => { closeModal('cmdk-modal'); switchTab('tunnels'); },
+        acts: `<button type="button" class="btn btn-warn btn-sm" style="padding:2px 8px; font-size:.7rem;" onclick="event.stopPropagation(); closeModal('cmdk-modal'); tunAct(${tu.id},'restart')">↻ Restart</button>`
+            + `<button type="button" class="btn btn-ghost btn-sm" style="padding:2px 8px; font-size:.7rem;" onclick="event.stopPropagation(); closeModal('cmdk-modal'); openEditTunnelModal(${tu.id})">✎</button>`
+      });
+    });
+
+    const filtered = q ? items.filter(x => (x.grp + ' ' + x.label).toLowerCase().includes(q)) : items.slice(0, 14);
+    if (_m4CmdkSel >= filtered.length) _m4CmdkSel = 0;
+    window._cmdkFns = filtered.map(x => x.fn);
+    $('cmdk-list').innerHTML = filtered.map((x, idx) =>
+      `<div class="m4-cmdk-row ${idx === _m4CmdkSel ? 'is-sel' : ''}" onclick="window._cmdkFns[${idx}]()">
+        <div style="display:flex; align-items:center; gap:8px; min-width:0;">
+          <span class="badge b-foreign mono" style="flex-shrink:0;">${esc(x.grp)}</span>
+          <span style="font-size:.82rem; font-weight:700; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${esc(x.label)}</span>
+        </div>
+        ${x.acts ? `<div class="m4-cmdk-acts">${x.acts}</div>` : ''}
+      </div>`
+    ).join('') || '<div class="hint" style="padding:10px; text-align:center;">No matches</div>';
+  };
+
+  if ($('cmdk-inp')) {
+    $('cmdk-inp').addEventListener('keydown', (e) => {
+      const fns = window._cmdkFns || [];
+      if (!fns.length) return;
+      if (e.key === 'ArrowDown') { e.preventDefault(); _m4CmdkSel = (_m4CmdkSel + 1) % fns.length; renderCmdK(); }
+      else if (e.key === 'ArrowUp') { e.preventDefault(); _m4CmdkSel = (_m4CmdkSel - 1 + fns.length) % fns.length; renderCmdK(); }
+      else if (e.key === 'Enter') { e.preventDefault(); if (fns[_m4CmdkSel]) fns[_m4CmdkSel](); }
+    });
+  }
+
+  const _origApplyLang3 = window.applyLang;
+  if (typeof _origApplyLang3 === 'function') {
+    window.applyLang = function() {
+      const r = _origApplyLang3.apply(this, arguments);
+      applyM4TunModalLang();
+      return r;
+    };
+  }
+  setTimeout(applyM4TunModalLang, 100);
+})();
 </script>
 
 </body>

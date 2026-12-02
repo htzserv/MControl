@@ -169,6 +169,7 @@ func (h *Handler) handleSmartTunnelStart(w http.ResponseWriter, r *http.Request)
 		ForeignServerID int64  `json:"foreign_server_id"`
 		Ports           string `json:"ports"`
 		Name            string `json:"name"`
+		AutoSwitch      *bool  `json:"auto_switch"`
 	}
 	if !readJSON(w, r, &req) {
 		return
@@ -219,7 +220,11 @@ func (h *Handler) handleSmartTunnelStart(w http.ResponseWriter, r *http.Request)
 	}
 	smartMu.Unlock()
 
-	go h.runSmartTunnelJob(iranSrv, forSrv, strings.TrimSpace(req.Name), normPorts, portList)
+	autoSw := true
+	if req.AutoSwitch != nil {
+		autoSw = *req.AutoSwitch
+	}
+	go h.runSmartTunnelJob(iranSrv, forSrv, strings.TrimSpace(req.Name), normPorts, portList, autoSw)
 	writeJSON(w, http.StatusOK, map[string]any{"ok": true})
 }
 
@@ -278,7 +283,7 @@ func smartShuffleCandidates(pool []BenchCandidate) {
 	}
 }
 
-func (h *Handler) runSmartTunnelJob(iran, foreign *db.Server, customName, normPorts string, portList []int) {
+func (h *Handler) runSmartTunnelJob(iran, foreign *db.Server, customName, normPorts string, portList []int, autoSwitch bool) {
 	started := time.Now()
 	finishErr := func(msg string) {
 		smartMu.Lock()
@@ -664,8 +669,32 @@ python3 - 127.0.0.1 %d <<'PYEOF' 2>&1
 	}
 
 	_ = h.store.UpdateTunnelStatus(tid, "active", "")
-	log.Printf("[smart-tunnel] auto-deployed #%d (%s / %s %s) Iran(%d)<->Foreign(%d) in %ds",
-		tid, tun.Name, tun.Engine, tun.Transport, iran.ID, foreign.ID, int(time.Since(started).Seconds()))
+	if autoSwitch {
+		var okCands []SmartFailoverCand
+		for _, r := range results {
+			if r.OK {
+				okCands = append(okCands, SmartFailoverCand{
+					Engine:    r.Engine,
+					Transport: r.Transport,
+					IPMode:    r.IPMode,
+					Label:     r.Label,
+				})
+			}
+		}
+		if len(okCands) >= 2 {
+			h.saveSmartFailoverPolicy(SmartFailoverPolicy{
+				TunnelID:   tid,
+				TunnelName: tun.Name,
+				IranID:     iran.ID,
+				ForeignID:  foreign.ID,
+				Enabled:    true,
+				CurrentIdx: 0,
+				Candidates: okCands,
+			})
+		}
+	}
+	log.Printf("[smart-tunnel] auto-deployed #%d (%s / %s %s) Iran(%d)<->Foreign(%d) in %ds (auto_switch=%v)",
+		tid, tun.Name, tun.Engine, tun.Transport, iran.ID, foreign.ID, int(time.Since(started).Seconds()), autoSwitch)
 
 	smartMu.Lock()
 	smartJob.Running = false
@@ -678,4 +707,260 @@ python3 - 127.0.0.1 %d <<'PYEOF' 2>&1
 	smartJob.Message = fmt.Sprintf("✔ Optimal tunnel (%s) applied & active!", winner.Label)
 	smartJob.ElapsedSec = int(time.Since(started).Seconds())
 	smartMu.Unlock()
+}
+
+// ── Compact Pair-Ping Handler for New Tunnel Modal ───────────────────────────
+// Pings IPv4 from both sides, and ONLY pings IPv6 if BOTH servers have IPv6!
+
+func (h *Handler) handleTunnelPairPing(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		IranServerID    int64 `json:"iran_server_id"`
+		ForeignServerID int64 `json:"foreign_server_id"`
+	}
+	if !readJSON(w, r, &req) {
+		return
+	}
+	if req.IranServerID <= 0 || req.ForeignServerID <= 0 || req.IranServerID == req.ForeignServerID {
+		fail(w, http.StatusBadRequest, "select two distinct servers (Iran & Foreign)")
+		return
+	}
+	iran, err := h.store.GetServerWithSecret(req.IranServerID)
+	if err != nil {
+		fail(w, http.StatusNotFound, "Iran server not found")
+		return
+	}
+	foreign, err := h.store.GetServerWithSecret(req.ForeignServerID)
+	if err != nil {
+		fail(w, http.StatusNotFound, "Foreign server not found")
+		return
+	}
+
+	irV4 := strings.TrimSpace(iran.IPv4)
+	if irV4 == "" || !isValidIPv4Addr(irV4) {
+		irV4 = strings.TrimSpace(iran.Host)
+	}
+	frV4 := strings.TrimSpace(foreign.IPv4)
+	if frV4 == "" || !isValidIPv4Addr(frV4) {
+		frV4 = strings.TrimSpace(foreign.Host)
+	}
+	irV6 := strings.TrimSpace(iran.IPv6)
+	frV6 := strings.TrimSpace(foreign.IPv6)
+
+	var wg6 sync.WaitGroup
+	if !strings.Contains(irV6, ":") {
+		wg6.Add(1)
+		go func() { defer wg6.Done(); irV6 = h.probeServerGlobalIPv6(iran) }()
+	}
+	if !strings.Contains(frV6, ":") {
+		wg6.Add(1)
+		go func() { defer wg6.Done(); frV6 = h.probeServerGlobalIPv6(foreign) }()
+	}
+	wg6.Wait()
+
+	hasIrV6 := strings.Contains(irV6, ":")
+	hasFrV6 := strings.Contains(frV6, ":")
+	bothV6 := hasIrV6 && hasFrV6
+
+	var p4IF, p4FI, p6IF, p6FI SmartPingStat
+	var wg sync.WaitGroup
+	wg.Add(2)
+	go func() { defer wg.Done(); p4IF = h.smartPingOne(iran, frV4, false) }()
+	go func() { defer wg.Done(); p4FI = h.smartPingOne(foreign, irV4, false) }()
+
+	// STRICT RULE: If either server lacks IPv6, do NOT run IPv6 ping on the second server!
+	v6Reason := ""
+	if bothV6 {
+		wg.Add(2)
+		go func() { defer wg.Done(); p6IF = h.smartPingOne(iran, frV6, true) }()
+		go func() { defer wg.Done(); p6FI = h.smartPingOne(foreign, irV6, true) }()
+	} else {
+		if !hasIrV6 && !hasFrV6 {
+			v6Reason = "Neither server has IPv6"
+		} else if !hasIrV6 {
+			v6Reason = iran.Name + " has no IPv6 (skipped)"
+		} else {
+			v6Reason = foreign.Name + " has no IPv6 (skipped)"
+		}
+	}
+	wg.Wait()
+
+	writeJSON(w, http.StatusOK, map[string]any{
+		"ok":           true,
+		"ipv6_tested":  bothV6,
+		"ipv6_reason":  v6Reason,
+		"v4_ir_to_fr":  p4IF,
+		"v4_fr_to_ir":  p4FI,
+		"v6_ir_to_fr":  p6IF,
+		"v6_fr_to_ir":  p6FI,
+	})
+}
+
+// ── Smart Tunnel Auto-Heal (Auto-Switch Transport on Outage) ─────────────────
+
+type SmartFailoverCand struct {
+	Engine    string `json:"engine"`
+	Transport string `json:"transport"`
+	IPMode    string `json:"ip_mode"`
+	Label     string `json:"label"`
+}
+
+type SmartFailoverPolicy struct {
+	TunnelID     int64               `json:"tunnel_id"`
+	TunnelName   string              `json:"tunnel_name"`
+	IranID       int64               `json:"iran_id"`
+	ForeignID    int64               `json:"foreign_id"`
+	Enabled      bool                `json:"enabled"`
+	CurrentIdx   int                 `json:"current_idx"`
+	Candidates   []SmartFailoverCand `json:"candidates"`
+	FailStreak   int                 `json:"fail_streak"`
+	LastSwitchAt int64               `json:"last_switch_at"`
+	SwitchCount  int                 `json:"switch_count"`
+}
+
+var smartFailoverMu sync.Mutex
+
+func (h *Handler) loadSmartFailoverMapLocked() map[string]SmartFailoverPolicy {
+	raw := h.store.GetSetting("smart_autofailover_json")
+	m := map[string]SmartFailoverPolicy{}
+	if raw != "" {
+		_ = json.Unmarshal([]byte(raw), &m)
+	}
+	return m
+}
+
+func (h *Handler) saveSmartFailoverMapLocked(m map[string]SmartFailoverPolicy) {
+	if b, err := json.Marshal(m); err == nil {
+		_ = h.store.SetSetting("smart_autofailover_json", string(b))
+	}
+}
+
+func (h *Handler) saveSmartFailoverPolicy(p SmartFailoverPolicy) {
+	smartFailoverMu.Lock()
+	defer smartFailoverMu.Unlock()
+	m := h.loadSmartFailoverMapLocked()
+	m[strconv.FormatInt(p.TunnelID, 10)] = p
+	h.saveSmartFailoverMapLocked(m)
+}
+
+func (h *Handler) handleSmartAutoFailoverList(w http.ResponseWriter, r *http.Request) {
+	smartFailoverMu.Lock()
+	m := h.loadSmartFailoverMapLocked()
+	smartFailoverMu.Unlock()
+	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "policies": m})
+}
+
+func (h *Handler) handleSmartAutoFailoverToggle(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		TunnelID int64 `json:"tunnel_id"`
+		Enabled  bool  `json:"enabled"`
+		Remove   bool  `json:"remove"`
+	}
+	if !readJSON(w, r, &req) {
+		return
+	}
+	if req.TunnelID <= 0 {
+		fail(w, http.StatusBadRequest, "tunnel_id required")
+		return
+	}
+	key := strconv.FormatInt(req.TunnelID, 10)
+	smartFailoverMu.Lock()
+	m := h.loadSmartFailoverMapLocked()
+	if req.Remove {
+		delete(m, key)
+	} else if p, ok := m[key]; ok {
+		p.Enabled = req.Enabled
+		p.FailStreak = 0
+		m[key] = p
+	}
+	h.saveSmartFailoverMapLocked(m)
+	smartFailoverMu.Unlock()
+	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "policies": m})
+}
+
+// checkSmartAutoSwitch is called by StartTunnelWatchdog when a tunnel is detected unhealthy or healthy.
+func (h *Handler) checkSmartAutoSwitch(t db.Tunnel, iranSrv, forSrv *db.Server, healthy bool) {
+	key := strconv.FormatInt(t.ID, 10)
+	smartFailoverMu.Lock()
+	m := h.loadSmartFailoverMapLocked()
+	p, ok := m[key]
+	if !ok || !p.Enabled || len(p.Candidates) < 2 {
+		smartFailoverMu.Unlock()
+		return
+	}
+	if healthy {
+		if p.FailStreak != 0 {
+			p.FailStreak = 0
+			m[key] = p
+			h.saveSmartFailoverMapLocked(m)
+		}
+		smartFailoverMu.Unlock()
+		return
+	}
+	p.FailStreak++
+	now := time.Now().Unix()
+	shouldSwitch := p.FailStreak >= 2 && (now-p.LastSwitchAt) >= 180
+	if !shouldSwitch {
+		m[key] = p
+		h.saveSmartFailoverMapLocked(m)
+		smartFailoverMu.Unlock()
+		return
+	}
+	nextIdx := (p.CurrentIdx + 1) % len(p.Candidates)
+	prevLabel := ""
+	if p.CurrentIdx >= 0 && p.CurrentIdx < len(p.Candidates) {
+		prevLabel = p.Candidates[p.CurrentIdx].Label
+	}
+	nextCand := p.Candidates[nextIdx]
+	p.CurrentIdx = nextIdx
+	p.FailStreak = 0
+	p.LastSwitchAt = now
+	p.SwitchCount++
+	m[key] = p
+	h.saveSmartFailoverMapLocked(m)
+	smartFailoverMu.Unlock()
+
+	if iranSrv == nil || forSrv == nil {
+		return
+	}
+	_, portList, err := normalizePorts(t.Ports)
+	if err != nil || len(portList) == 0 {
+		return
+	}
+	newTransport := nextCand.Transport
+	if nextCand.IPMode == "v6" && !strings.Contains(newTransport, "@") {
+		newTransport += "@v6"
+	}
+	updated := t
+	updated.Engine = nextCand.Engine
+	updated.Transport = newTransport
+	if err := h.store.UpdateTunnelEngineTransport(updated.ID, updated.Engine, updated.Transport); err != nil {
+		return
+	}
+	iranCmd, forCmd := buildTunnelDeployScripts(&updated, iranSrv, forSrv, portList)
+	var wg sync.WaitGroup
+	var rIr, rFr sshclient.Result
+	wg.Add(2)
+	go func() { defer wg.Done(); rIr = h.runOnServer(iranSrv, iranCmd, 45*time.Second) }()
+	go func() { defer wg.Done(); rFr = h.runOnServer(forSrv, forCmd, 45*time.Second) }()
+	wg.Wait()
+
+	statusTxt := "Active"
+	if rIr.Err != nil || rFr.Err != nil {
+		statusTxt = "Deploy Warning"
+	}
+	log.Printf("[smart-autofailover] tunnel #%d (%s) auto-switched %s -> %s (%s)",
+		t.ID, t.Name, prevLabel, nextCand.Label, statusTxt)
+
+	// Send Telegram alert if bot & tunnel alerts are enabled
+	cfg := h.loadTelegramCfg()
+	if cfg.Enabled && cfg.AlertTunnels && strings.TrimSpace(cfg.BotToken) != "" {
+		msg := fmt.Sprintf(
+			"🔄 <b>Smart Tunnel Auto-Switch</b>\n\nTunnel: <code>%s</code> (#%d)\nRoute: %s ⇄ %s\nFrom: <code>%s</code>\nTo: <b><code>%s</code></b>\nStatus: %s",
+			tgEsc(t.Name), t.ID, tgEsc(iranSrv.Name), tgEsc(forSrv.Name),
+			tgEsc(prevLabel), tgEsc(nextCand.Label), tgEsc(statusTxt),
+		)
+		for cid := range parseAdminIDs(cfg.AdminIDs) {
+			_ = h.tgSendMessage(cfg.BotToken, cid, msg, nil)
+		}
+	}
 }

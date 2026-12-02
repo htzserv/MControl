@@ -1388,3 +1388,149 @@ for ip, ms, ok in res:
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "results": results})
 }
+
+// ── Server-to-Server File Copy (SFTP) ────────────────────────────────────────
+
+func (h *Handler) handleCopyFileBetweenServers(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		SrcServer string `json:"src_server"` // "local" or server ID string
+		SrcPath   string `json:"src_path"`
+		DstServer string `json:"dst_server"` // "local" or server ID string
+		DstPath   string `json:"dst_path"`
+	}
+	if !readJSON(w, r, &req) {
+		return
+	}
+	req.SrcServer = strings.TrimSpace(req.SrcServer)
+	req.DstServer = strings.TrimSpace(req.DstServer)
+	req.SrcPath = strings.TrimSpace(req.SrcPath)
+	req.DstPath = strings.TrimSpace(req.DstPath)
+	if req.SrcPath == "" || req.DstPath == "" {
+		fail(w, http.StatusBadRequest, "source path and destination path are required")
+		return
+	}
+	if req.SrcServer == "" {
+		req.SrcServer = "local"
+	}
+	if req.DstServer == "" {
+		req.DstServer = "local"
+	}
+	if req.SrcServer == req.DstServer && req.SrcPath == req.DstPath {
+		fail(w, http.StatusBadRequest, "source and destination cannot be identical")
+		return
+	}
+	if isProtectedFMPath(req.DstPath) {
+		fail(w, http.StatusBadRequest, "cannot overwrite protected system directory")
+		return
+	}
+
+	// 1. Read source file bytes (max 20MB)
+	var data []byte
+	const maxCopyBytes = 20 << 20
+	if req.SrcServer == "local" {
+		info, err := os.Stat(req.SrcPath)
+		if err != nil || info.IsDir() {
+			fail(w, http.StatusBadRequest, "source path is not a readable regular file on Master")
+			return
+		}
+		if info.Size() > maxCopyBytes {
+			fail(w, http.StatusRequestEntityTooLarge, "source file exceeds 20MB copy limit")
+			return
+		}
+		b, err := os.ReadFile(req.SrcPath)
+		if err != nil {
+			fail(w, http.StatusInternalServerError, "failed to read local file: "+err.Error())
+			return
+		}
+		data = b
+	} else {
+		sid, err := strconv.ParseInt(req.SrcServer, 10, 64)
+		if err != nil || sid <= 0 {
+			fail(w, http.StatusBadRequest, "invalid source server id")
+			return
+		}
+		srv, err := h.store.GetServerWithSecret(sid)
+		if err != nil {
+			fail(w, http.StatusNotFound, "source server not found")
+			return
+		}
+		cmd := fmt.Sprintf(`if [ ! -f %s ]; then echo "ERR:NOT_FILE"; exit 1; fi
+SZ=$(stat -c %%s %s 2>/dev/null || wc -c < %s)
+if [ "$SZ" -gt %d ]; then echo "ERR:TOO_LARGE"; exit 1; fi
+base64 %s`, sshclient.ShQuote(req.SrcPath), sshclient.ShQuote(req.SrcPath), sshclient.ShQuote(req.SrcPath), maxCopyBytes, sshclient.ShQuote(req.SrcPath))
+		res := h.runOnServer(srv, cmd, 45*time.Second)
+		if res.Err != nil {
+			out := strings.TrimSpace(res.Output)
+			if strings.Contains(out, "ERR:NOT_FILE") {
+				fail(w, http.StatusBadRequest, "source path is not a regular file")
+				return
+			}
+			if strings.Contains(out, "ERR:TOO_LARGE") {
+				fail(w, http.StatusRequestEntityTooLarge, "source file exceeds 20MB copy limit")
+				return
+			}
+			fail(w, http.StatusBadGateway, "failed to read from source server: "+res.Err.Error())
+			return
+		}
+		cleanB64 := strings.Map(func(r rune) rune {
+			if r == '\n' || r == '\r' || r == ' ' || r == '\t' {
+				return -1
+			}
+			return r
+		}, res.Output)
+		raw, err := base64.StdEncoding.DecodeString(cleanB64)
+		if err != nil {
+			fail(w, http.StatusInternalServerError, "failed to decode source file: "+err.Error())
+			return
+		}
+		data = raw
+	}
+
+	// 2. Write file bytes to destination server
+	if req.DstServer == "local" {
+		if err := os.MkdirAll(filepath.Dir(req.DstPath), 0755); err != nil {
+			fail(w, http.StatusInternalServerError, "mkdir failed: "+err.Error())
+			return
+		}
+		if err := os.WriteFile(req.DstPath, data, 0644); err != nil {
+			fail(w, http.StatusInternalServerError, "write local file failed: "+err.Error())
+			return
+		}
+	} else {
+		did, err := strconv.ParseInt(req.DstServer, 10, 64)
+		if err != nil || did <= 0 {
+			fail(w, http.StatusBadRequest, "invalid destination server id")
+			return
+		}
+		dstSrv, err := h.store.GetServerWithSecret(did)
+		if err != nil {
+			fail(w, http.StatusNotFound, "destination server not found")
+			return
+		}
+		dstDir := filepath.Dir(req.DstPath)
+		initCmd := fmt.Sprintf("mkdir -p %s && : > %s", sshclient.ShQuote(dstDir), sshclient.ShQuote(req.DstPath))
+		if r0 := h.runOnServer(dstSrv, initCmd, 15*time.Second); r0.Err != nil {
+			fail(w, http.StatusBadGateway, "destination init failed: "+r0.Err.Error())
+			return
+		}
+		const chunkRaw = 36 * 1024
+		for off := 0; off < len(data); off += chunkRaw {
+			end := off + chunkRaw
+			if end > len(data) {
+				end = len(data)
+			}
+			b64 := base64.StdEncoding.EncodeToString(data[off:end])
+			cmd := fmt.Sprintf("base64 -d << 'MC_S2S_EOF' >> %s\n%s\nMC_S2S_EOF", sshclient.ShQuote(req.DstPath), b64)
+			if res := h.runOnServer(dstSrv, cmd, 30*time.Second); res.Err != nil {
+				fail(w, http.StatusBadGateway, "transfer failed: "+res.Err.Error())
+				return
+			}
+		}
+	}
+
+	writeJSON(w, http.StatusOK, map[string]any{
+		"ok":      true,
+		"bytes":   len(data),
+		"message": fmt.Sprintf("Copied %d bytes to %s", len(data), req.DstPath),
+	})
+}

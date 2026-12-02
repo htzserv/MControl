@@ -1198,6 +1198,11 @@ func (s *Store) SetInstalledBetaBuild(build int) error {
 	return s.setSetting("installed_beta_build", strconv.Itoa(build))
 }
 
+func (s *Store) UpdateTunnelEngineTransport(id int64, engine, transport string) error {
+	_, err := s.db.Exec("UPDATE tunnels SET engine = ?, transport = ? WHERE id = ?", engine, transport, id)
+	return err
+}
+
 func (s *Store) UpdateTunnelFull(t *Tunnel) error {
 	_, err := s.db.Exec(`
 		UPDATE tunnels

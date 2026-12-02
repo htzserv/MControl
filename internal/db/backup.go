@@ -64,7 +64,11 @@ func PruneSnapshotForSections(snapPath string, secs map[string]bool) error {
 		_, _ = tmp.Exec(`DELETE FROM monitor_incidents`)
 	}
 	if !secs["settings"] {
-		_, _ = tmp.Exec(`DELETE FROM settings`)
+		if secs["servers"] {
+			_, _ = tmp.Exec(`DELETE FROM settings WHERE key != 'ui_server_groups_json'`)
+		} else {
+			_, _ = tmp.Exec(`DELETE FROM settings`)
+		}
 	} else {
 		_, _ = tmp.Exec(`DELETE FROM settings WHERE key IN ('setup_done','license_cfg_v2_enc','license_lease_v2_env','license_cut_active_tuns','license_cfg_enc','license_lease_env','license_installed_at')`)
 	}
@@ -195,6 +199,11 @@ func (s *Store) SelectiveRestore(srcDBPath string, srcKey []byte, secs map[strin
 		}
 		if err := copyTable(tx, "ssh_profiles"); err != nil {
 			return nil, fmt.Errorf("restore ssh_profiles: %w", err)
+		}
+		// Also restore custom server flag-dock groups alongside servers
+		var grpVal string
+		if err := src.QueryRow(`SELECT value FROM settings WHERE key='ui_server_groups_json'`).Scan(&grpVal); err == nil && grpVal != "" {
+			_, _ = tx.Exec(`INSERT OR REPLACE INTO settings (key, value) VALUES ('ui_server_groups_json', ?)`, grpVal)
 		}
 		restored = append(restored, "servers")
 	}

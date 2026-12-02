@@ -2881,16 +2881,23 @@ fi`, unit, unit, t.TunnelPort, unit)
   fi
 fi`, unit, unit, ifName, unit)
 					}
+					iranSrv, errIr := h.store.GetServerWithSecret(t.IranServerID)
+					forSrv, errFr := h.store.GetServerWithSecret(t.ForeignServerID)
+					var rIr, rFr sshclient.Result
 					var nwg sync.WaitGroup
-					if iranSrv, err := h.store.GetServerWithSecret(t.IranServerID); err == nil {
+					if errIr == nil {
 						nwg.Add(1)
-						go func() { defer nwg.Done(); _ = h.runOnServer(iranSrv, iranHeal, 12*time.Second) }()
+						go func() { defer nwg.Done(); rIr = h.runOnServer(iranSrv, iranHeal+" ; systemctl is-active --quiet "+unit+" && echo WD_OK || echo WD_DOWN", 12*time.Second) }()
 					}
-					if forSrv, err := h.store.GetServerWithSecret(t.ForeignServerID); err == nil {
+					if errFr == nil {
 						nwg.Add(1)
-						go func() { defer nwg.Done(); _ = h.runOnServer(forSrv, forHeal, 12*time.Second) }()
+						go func() { defer nwg.Done(); rFr = h.runOnServer(forSrv, forHeal+" ; systemctl is-active --quiet "+unit+" && echo WD_OK || echo WD_DOWN", 12*time.Second) }()
 					}
 					nwg.Wait()
+					if errIr == nil && errFr == nil {
+						healthy := rIr.Err == nil && rFr.Err == nil && strings.Contains(rIr.Output, "WD_OK") && strings.Contains(rFr.Output, "WD_OK")
+						h.checkSmartAutoSwitch(t, iranSrv, forSrv, healthy)
+					}
 				}()
 			}
 			wg.Wait()
