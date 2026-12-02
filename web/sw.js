@@ -1,5 +1,5 @@
 /* MControl MDesign PWA Service Worker v2 */
-const CACHE_NAME = 'mcontrol-pwa-v147';
+const CACHE_NAME = 'mcontrol-pwa-v148';
 const PRECACHE_URLS = [
   './manifest.json',
   './saas-dnd.js',
@@ -98,6 +98,18 @@ self.addEventListener('fetch', event => {
         return resp;
       }).catch(() => cached);
       return cached || networkFetch;
+    })
+  );
+});
+
+self.addEventListener('notificationclick', event => {
+  event.notification.close();
+  event.waitUntil(
+    clients.matchAll({ type: 'window', includeUncontrolled: true }).then(list => {
+      for (const c of list) {
+        if ('focus' in c) return c.focus();
+      }
+      if (clients.openWindow) return clients.openWindow('./');
     })
   );
 });

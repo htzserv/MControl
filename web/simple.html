@@ -441,6 +441,104 @@ body.is-pwa .pwa-hide { display: none !important; }
 .upd-badge-ok { color: var(--green); font-weight: 800; }
 .upd-badge-new { color: var(--yellow); font-weight: 900; }
 
+
+/* ═════════ FLOATING IN-PANEL SERVER ALERT NOTIFICATIONS ═════════ */
+#mc-float-alerts {
+  position: fixed;
+  top: 76px;
+  inset-inline-end: 18px;
+  z-index: 3600;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: 340px;
+  max-width: calc(100vw - 24px);
+  pointer-events: none;
+}
+.mc-fa-card {
+  pointer-events: auto;
+  display: flex;
+  align-items: flex-start;
+  gap: 11px;
+  padding: 13px 14px;
+  border-radius: 18px;
+  background: color-mix(in srgb, var(--card, #111c33) 94%, #060b16);
+  backdrop-filter: blur(20px) saturate(160%);
+  -webkit-backdrop-filter: blur(20px) saturate(160%);
+  border: 1.5px solid var(--border);
+  box-shadow: 0 18px 42px -12px rgba(0, 0, 0, .68);
+  color: var(--text, #f1f5f9);
+  cursor: pointer;
+  animation: mcFaIn .28s cubic-bezier(.16, 1, .3, 1);
+  transition: opacity .22s ease, transform .22s ease;
+}
+.mc-fa-card.is-out {
+  opacity: 0;
+  transform: translateY(-10px) scale(.96);
+}
+.mc-fa-card.is-off {
+  border-color: rgba(239, 68, 68, .78);
+  border-inline-start: 4px solid #ef4444;
+  background: linear-gradient(135deg, rgba(239, 68, 68, .18), color-mix(in srgb, var(--card, #111c33) 95%, #060b16) 58%);
+  box-shadow: 0 18px 42px -10px rgba(0, 0, 0, .68), 0 0 22px -4px rgba(239, 68, 68, .48);
+}
+.mc-fa-card.is-on {
+  border-color: rgba(16, 185, 129, .72);
+  border-inline-start: 4px solid #10b981;
+  background: linear-gradient(135deg, rgba(16, 185, 129, .16), color-mix(in srgb, var(--card, #111c33) 95%, #060b16) 58%);
+  box-shadow: 0 18px 42px -10px rgba(0, 0, 0, .65), 0 0 20px -4px rgba(16, 185, 129, .38);
+}
+.mc-fa-ico {
+  width: 34px;
+  height: 34px;
+  border-radius: 12px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.05rem;
+  flex-shrink: 0;
+  background: rgba(255, 255, 255, .07);
+}
+.mc-fa-card.is-off .mc-fa-ico { background: rgba(239, 68, 68, .22); }
+.mc-fa-card.is-on  .mc-fa-ico { background: rgba(16, 185, 129, .20); }
+.mc-fa-body { flex: 1; min-width: 0; }
+.mc-fa-title {
+  font-size: .84rem;
+  font-weight: 900;
+  line-height: 1.35;
+  margin-bottom: 3px;
+}
+.mc-fa-card.is-off .mc-fa-title { color: #fca5a5; }
+.mc-fa-card.is-on  .mc-fa-title { color: #6ee7b7; }
+body.light-mode .mc-fa-card.is-off .mc-fa-title { color: #b91c1c; }
+body.light-mode .mc-fa-card.is-on  .mc-fa-title { color: #047857; }
+.mc-fa-sub {
+  font-size: .74rem;
+  color: var(--muted, #94a3b8);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.mc-fa-x {
+  border: none;
+  background: transparent;
+  color: var(--muted, #94a3b8);
+  font-size: .92rem;
+  line-height: 1;
+  padding: 2px 5px;
+  cursor: pointer;
+  border-radius: 8px;
+  flex-shrink: 0;
+}
+.mc-fa-x:hover { color: var(--text); background: rgba(255, 255, 255, .08); }
+@keyframes mcFaIn {
+  from { opacity: 0; transform: translateY(-14px) scale(.95); }
+  to   { opacity: 1; transform: translateY(0) scale(1); }
+}
+@media (max-width: 640px) {
+  #mc-float-alerts { top: 12px; inset-inline-end: 12px; width: calc(100vw - 24px); }
+}
+
 </style>
 </head>
 <body>
@@ -1116,7 +1214,7 @@ function renderHome() {
   setStep('step-1', irSrvs.length > 0); setStep('step-2', forSrvs.length > 0); setStep('step-3', TUNNELS.length > 0);
 }
 
-async function loadServers() { const r = await api('api/servers'); if (!r || !r.ok) return; SERVERS = r.servers || []; renderServers(); renderHome(); }
+async function loadServers() { const r = await api('api/servers'); if (!r || !r.ok) return; SERVERS = r.servers || []; if (typeof checkSimpleSrvOfflineAlerts === 'function') checkSimpleSrvOfflineAlerts(SERVERS); renderServers(); renderHome(); }
 function parsePct(s) { const m = String(s || '').match(/([0-9]+(?:\.[0-9]+)?)/); return m ? Math.min(100, Math.max(0, parseFloat(m[1]))) : 0; }
 function renderServerList(boxId, list, emptyMsg) {
   const box = $(boxId); if (!box) return;
@@ -1346,7 +1444,7 @@ function enterSimpleApp() {
   _timers.push(setInterval(() => { if (token) loadLicense(); }, 4000));
   _timers.push(setInterval(() => { if (token) loadLocalStats(); }, 5000));
   _timers.push(setInterval(() => { if (token) loadServers(); }, 6000));
-  _timers.push(setInterval(() => { if (token && SERVERS.length) api('api/servers/probe-all', 'POST').then(r => { if (r && r.ok && r.servers) { SERVERS = r.servers; renderServers(); renderHome(); } }); }, 14000));
+  _timers.push(setInterval(() => { if (token && SERVERS.length) api('api/servers/probe-all', 'POST').then(r => { if (r && r.ok && r.servers) { SERVERS = r.servers; if (typeof checkSimpleSrvOfflineAlerts === 'function') checkSimpleSrvOfflineAlerts(SERVERS); renderServers(); renderHome(); } }); }, 14000));
   _timers.push(setInterval(() => { if (token && curTab === 'tunnels') refreshSimpleTunnelsLive(); }, 3000));
   _timers.push(setInterval(() => { if (token && curTab === 'monitor') loadMonitors(); }, 15000));
 }
@@ -1360,85 +1458,124 @@ function enterSimpleApp() {
 })();
 </script>
 
+<div id="mc-float-alerts" aria-live="assertive"></div>
 <script>
 const _sPrevSrvStatus = {};
 let _sSrvSnapReady = false;
 
+function sIsFloatOn() { return ls.get('mc_srv_float_notify', '1') !== '0'; }
 function sIsNotifyOn() {
   return (typeof Notification !== 'undefined' && Notification.permission === 'granted' && ls.get('mc_srv_browser_notify', '1') !== '0');
+}
+function sShowFloatAlert(kind, title, sub, onClickFn) {
+  if (!sIsFloatOn()) return;
+  let host = $('mc-float-alerts');
+  if (!host) { host = document.createElement('div'); host.id = 'mc-float-alerts'; document.body.appendChild(host); }
+  const card = document.createElement('div');
+  const isOff = (kind === 'offline');
+  card.className = 'mc-fa-card ' + (isOff ? 'is-off' : 'is-on');
+  const nowStr = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+  card.innerHTML =
+    `<span class="mc-fa-ico">${isOff ? '🔴' : '🟢'}</span>` +
+    `<div class="mc-fa-body"><div class="mc-fa-title">${esc(title)}</div><div class="mc-fa-sub mono">${esc(sub || '')} • ${esc(nowStr)}</div></div>` +
+    `<button type="button" class="mc-fa-x" aria-label="Close">✕</button>`;
+  let gone = false;
+  const dismiss = () => { if (gone) return; gone = true; card.classList.add('is-out'); setTimeout(() => { try { card.remove(); } catch (e) {} }, 230); };
+  let ttl = setTimeout(dismiss, isOff ? 12000 : 6500);
+  card.addEventListener('mouseenter', () => clearTimeout(ttl));
+  card.addEventListener('mouseleave', () => { ttl = setTimeout(dismiss, 4500); });
+  const xb = card.querySelector('.mc-fa-x');
+  if (xb) xb.addEventListener('click', (e) => { e.stopPropagation(); dismiss(); });
+  card.addEventListener('click', () => { dismiss(); if (typeof onClickFn === 'function') onClickFn(); });
+  host.prepend(card);
+  while (host.children.length > 5) host.lastElementChild.remove();
+}
+async function sSendBrowserNotif(title, body, tag, reqInt) {
+  if (!sIsNotifyOn()) return false;
+  const opts = { body: body || '', icon: 'icon-192.png', badge: 'icon-192.png', tag: tag || ('mc-' + Date.now()), renotify: true, requireInteraction: !!reqInt };
+  if ('serviceWorker' in navigator) {
+    try {
+      const reg = await navigator.serviceWorker.getRegistration();
+      if (reg && typeof reg.showNotification === 'function') { await reg.showNotification(title, opts); return true; }
+    } catch (e) {}
+  }
+  try {
+    const n = new Notification(title, opts);
+    n.onclick = () => { window.focus(); if (typeof goTab === 'function') goTab('servers'); n.close(); };
+    return true;
+  } catch (e) { return false; }
 }
 function syncSimpleNotifyBtn() {
   const b = $('btn-s-notify');
   if (!b) return;
   const on = sIsNotifyOn();
   b.classList.toggle('is-on', on);
-  b.textContent = on ? '🔔' : '🔕';
+  b.textContent = on ? '🔔' : (sIsFloatOn() ? '🔔' : '🔕');
   b.title = on
-    ? (lang === 'fa' ? 'نوتیفیکیشن مرورگر فعال است' : 'Browser offline alerts ON')
-    : (lang === 'fa' ? 'فعال‌سازی نوتیفیکیشن خاموشی سرور' : 'Enable browser offline alerts');
+    ? (lang === 'fa' ? 'نوتیفیکیشن مرورگر + پنل فعال است' : 'Browser + Panel alerts ON')
+    : (lang === 'fa' ? 'فعال‌سازی نوتیفیکیشن مرورگر' : 'Enable browser offline alerts');
 }
 async function toggleSimpleSrvNotify() {
-  if (typeof Notification === 'undefined') {
-    toast(lang === 'fa' ? 'مرورگر شما از نوتیفیکیشن پشتیبانی نمی‌کند' : 'Browser notifications not supported', true);
+  const fa = (lang === 'fa');
+  const secure = window.isSecureContext || location.hostname === 'localhost' || location.hostname === '127.0.0.1';
+  if (sIsNotifyOn()) {
+    ls.set('mc_srv_browser_notify', '0');
+    ls.set('mc_srv_float_notify', '0');
+    syncSimpleNotifyBtn();
+    toast(fa ? '🔕 نوتیفیکیشن خاموش شد' : '🔕 Alerts muted');
+    return;
+  }
+  ls.set('mc_srv_float_notify', '1');
+  if (!secure || typeof Notification === 'undefined') {
+    syncSimpleNotifyBtn();
+    sShowFloatAlert('online', fa ? '🔔 اعلان شناور روی پنل فعال است' : '🔔 Panel Alerts Active', fa ? 'نوتیفیکیشن مرورگر نیازمند HTTPS است' : 'Browser OS alerts require HTTPS');
     return;
   }
   if (Notification.permission === 'denied') {
-    toast(lang === 'fa' ? 'دسترسی نوتیفیکیشن در مرورگر مسدود است' : 'Notifications blocked in browser settings', true);
+    syncSimpleNotifyBtn();
+    sShowFloatAlert('offline', fa ? 'اعلان پنل فعال است (مرورگر مسدود)' : 'Panel Alerts ON (Browser Blocked)', fa ? 'دسترسی Notification را در مرورگر Allow کنید' : 'Allow Notifications in browser settings');
     return;
   }
   if (Notification.permission !== 'granted') {
     const p = await Notification.requestPermission();
-    if (p !== 'granted') { syncSimpleNotifyBtn(); return; }
-    ls.set('mc_srv_browser_notify', '1');
-    syncSimpleNotifyBtn();
-    toast(lang === 'fa' ? '🔔 نوتیفیکیشن خاموشی سرور فعال شد' : '🔔 Browser offline alerts enabled');
-    try { new Notification('MControl', { body: lang === 'fa' ? 'هشدار خاموشی سرورها فعال شد.' : 'Server offline alerts enabled.', icon: 'icon-192.png' }); } catch (e) {}
-    return;
+    if (p !== 'granted') {
+      syncSimpleNotifyBtn();
+      sShowFloatAlert('online', fa ? 'اعلان شناور روی پنل فعال است' : 'In-Panel Alerts ON', fa ? 'اجازه نوتیفیکیشن مرورگر داده نشد' : 'Browser permission not granted');
+      return;
+    }
   }
-  const next = ls.get('mc_srv_browser_notify', '1') === '0' ? '1' : '0';
-  ls.set('mc_srv_browser_notify', next);
+  ls.set('mc_srv_browser_notify', '1');
   syncSimpleNotifyBtn();
-  toast(next === '1'
-    ? (lang === 'fa' ? '🔔 نوتیفیکیشن مرورگر فعال شد' : '🔔 Browser alerts enabled')
-    : (lang === 'fa' ? '🔕 نوتیفیکیشن مرورگر خاموش شد' : '🔕 Browser alerts muted'));
+  const title = fa ? '🔔 نوتیفیکیشن MControl فعال شد' : '🔔 MControl Alerts Active';
+  const body = fa ? 'خاموشی سرورها هم روی پنل و هم در مرورگر اطلاع داده می‌شود.' : 'Offline alerts will show on panel and browser.';
+  sShowFloatAlert('online', title, body);
+  await sSendBrowserNotif(title, body, 'mc-test-notif', false);
 }
 function checkSimpleSrvOfflineAlerts(list) {
   if (!Array.isArray(list)) return;
-  const can = sIsNotifyOn();
+  const fa = (lang === 'fa');
   const seen = new Set();
   list.forEach(s => {
     const id = String(s.id); seen.add(id);
     const cur = (s.status === 'online') ? 'online' : 'offline';
     const prev = _sPrevSrvStatus[id];
     _sPrevSrvStatus[id] = cur;
-    if (!_sSrvSnapReady || !prev || prev === cur || !can) return;
-    try {
-      if (prev === 'online' && cur === 'offline') {
-        const n = new Notification(lang === 'fa' ? `🔴 سرور خاموش شد: ${s.name}` : `🔴 Server Offline: ${s.name}`, {
-          body: `${s.host}${s.country ? ' • ' + s.country : ''}`, icon: 'icon-192.png', tag: 'mc-srv-off-' + id, requireInteraction: true
-        });
-        n.onclick = () => { window.focus(); if (typeof goTab === 'function') goTab('servers'); n.close(); };
-      } else if (prev === 'offline' && cur === 'online') {
-        const n = new Notification(lang === 'fa' ? `🟢 سرور آنلاین شد: ${s.name}` : `🟢 Server Back Online: ${s.name}`, {
-          body: `${s.host}`, icon: 'icon-192.png', tag: 'mc-srv-on-' + id
-        });
-        n.onclick = () => { window.focus(); n.close(); };
-      }
-    } catch (e) {}
+    if (!_sSrvSnapReady || !prev || prev === cur) return;
+    const sub = `${s.host || ''}${s.country ? ' • ' + s.country : ''}`;
+    if (prev === 'online' && cur === 'offline') {
+      const title = fa ? `سرور خاموش شد: ${s.name}` : `Server Offline: ${s.name}`;
+      sShowFloatAlert('offline', title, sub, () => { if (typeof goTab === 'function') goTab('servers'); });
+      sSendBrowserNotif('🔴 ' + title, sub, 'mc-srv-off-' + id, true);
+    } else if (prev === 'offline' && cur === 'online') {
+      const title = fa ? `سرور آنلاین شد: ${s.name}` : `Server Back Online: ${s.name}`;
+      sShowFloatAlert('online', title, s.host || '', () => { if (typeof goTab === 'function') goTab('servers'); });
+      sSendBrowserNotif('🟢 ' + title, s.host || '', 'mc-srv-on-' + id, false);
+    }
   });
   Object.keys(_sPrevSrvStatus).forEach(k => { if (!seen.has(k)) delete _sPrevSrvStatus[k]; });
   _sSrvSnapReady = true;
 }
-(function hookSimpleSrvNotify() {
-  const _origRS = window.renderServers;
-  if (typeof _origRS === 'function') {
-    window.renderServers = function() {
-      checkSimpleSrvOfflineAlerts(SERVERS);
-      return _origRS.apply(this, arguments);
-    };
-  }
-  setTimeout(syncSimpleNotifyBtn, 150);
-})();
+setTimeout(syncSimpleNotifyBtn, 150);
 </script>
 
 
