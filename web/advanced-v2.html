@@ -690,9 +690,9 @@ input:focus, select:focus, textarea:focus { border-color: var(--accent); }
     <div class="card" style="border-color:color-mix(in srgb, var(--accent) 48%, var(--border));">
       <div style="margin-bottom:14px;">
         <h3 style="margin:0 0 4px; color:var(--accent);" data-t="mode_title">🎛️ حالت نمایش پنل</h3>
-        <div class="hint" data-t="mode_sub">هر زمان بدون از دست دادن اطلاعات می‌توانید بین هر سه رابط کاربری جابه‌جا شوید.</div>
+        <div class="hint" data-t="mode_sub">هر زمان بدون از دست دادن اطلاعات می‌توانید بین چهار رابط کاربری جابه‌جا شوید.</div>
       </div>
-      <div class="grid3">
+      <div class="grid2">
         <button type="button" class="choice-card" onclick="switchUIMode('simple')">
           <div class="between"><span class="choice-title">✨ <span data-t="mode_simple">حالت ساده</span></span><span class="chip" data-t="switch_lbl">انتخاب</span></div>
           <span class="choice-desc" data-t="mode_simple_desc">منوی خلوت و راحت با دسترسی کامل به سرورها، همه تانل‌ها و مانیتورینگ.</span>
@@ -704,6 +704,10 @@ input:focus, select:focus, textarea:focus { border-color: var(--accent); }
         <button type="button" class="choice-card" onclick="switchUIMode('advanced')">
           <div class="between"><span class="choice-title">🛠️ <span data-t="mode_classic">پیشرفته کلاسیک</span></span><span class="chip" data-t="switch_lbl">انتخاب</span></div>
           <span class="choice-desc" data-t="mode_classic_desc">نسخه کامل قبلی پنل به همراه استودیوی تم و دسته تم جدید.</span>
+        </button>
+        <button type="button" class="choice-card" onclick="switchUIMode('advanced_2')">
+          <div class="between"><span class="choice-title">✦ <span data-t="mode_a2">پیشرفته ۲ · متریال</span></span><span class="chip" data-t="switch_lbl">انتخاب</span></div>
+          <span class="choice-desc" data-t="mode_a2_desc">رابط چهارم با طراحی Material و دسترسی کامل به امکانات پنل.</span>
         </button>
       </div>
     </div>
@@ -1037,7 +1041,7 @@ const DICT = {
     mode_title: '🎛️ حالت نمایش پنل', mode_sub: 'هر زمان بدون از دست دادن اطلاعات می‌توانید بین هر سه رابط کاربری جابه‌جا شوید.',
     mode_simple: 'حالت ساده', mode_simple_desc: 'منوی خلوت و راحت با دسترسی کامل به سرورها، همه تانل‌ها و مانیتورینگ.',
     mode_v2: 'پیشرفته نسخه ۲', mode_v2_desc: 'رابط پیشرفته کاملاً بازطراحی‌شده، یکدست و تمیز با تمام ابزارهای حرفه‌ای.',
-    mode_classic: 'پیشرفته کلاسیک', mode_classic_desc: 'نسخه کامل قبلی پنل به همراه استودیوی تم و دسته تم جدید.',
+    mode_a2: 'پیشرفته ۲ · متریال', mode_a2_desc: 'رابط چهارم با طراحی Material و دسترسی کامل به امکانات پنل.', mode_classic: 'پیشرفته کلاسیک', mode_classic_desc: 'نسخه کامل قبلی پنل به همراه استودیوی تم و دسته تم جدید.',
     active_lbl: 'فعال', switch_lbl: 'انتخاب', app_title: '🎨 رنگ‌بندی، ظاهر و زبان',
     lic_title: '🔑 اشتراک و لایسنس', owner_hub: 'مدیریت لایسنس‌ها', lic_type: 'نوع حساب', lic_exp: 'اعتبار', lic_ph: 'کد لایسنس را وارد کنید',
     activate: 'فعال‌سازی', renew_btn: 'تمدید لایسنس', addr_title: '🌐 آدرس، پورت و مسیر پنل', panel_port: 'پورت پنل', web_path: 'مسیر مخفی وب', listen_dom: 'دامنه اختصاصی', save_restart: 'ذخیره و ری‌استارت',
@@ -1066,10 +1070,10 @@ const DICT = {
     tools_sub: 'Xray Core Outbound, Telegram Bot, Fleet Command Execution, and Audit Log', ob_title: 'Master Outbound (Xray Core)', ob_link: 'Config Link', enabled: 'Enabled',
     tg_title: 'Telegram Bot & Auto-Backup', alert_srv: 'Server Alerts', alert_tun: 'Tunnel Alerts', send_bak: 'Send Backup',
     fleet_title: 'Fleet Command Execution', fleet_srvs: 'Select Servers', fleet_cmd: 'Linux Command', run_cmd: 'Run on Selected Servers', audit_title: 'Audit Log',
-    mode_title: '🎛️ Panel Interface Mode', mode_sub: 'Switch freely between all three interfaces anytime without losing any data.',
+    mode_title: '🎛️ Panel Interface Mode', mode_sub: 'Switch freely between all four interfaces anytime without losing any data.',
     mode_simple: 'Simple Mode', mode_simple_desc: 'Clean, uncluttered layout with full access to Servers, all Tunnel engines, and Monitor.',
     mode_v2: 'Advanced v2', mode_v2_desc: 'Completely redesigned uniform Advanced UI with every power tool cleanly organized.',
-    mode_classic: 'Advanced Classic', mode_classic_desc: 'Original full control panel including Theme Studio and the new Main theme.',
+    mode_a2: 'Advanced 2 · Material', mode_a2_desc: 'A fourth interface with modern Material styling and full panel functionality.', mode_classic: 'Advanced Classic', mode_classic_desc: 'Original full control panel including Theme Studio and the new Main theme.',
     active_lbl: 'Active', switch_lbl: 'Switch', app_title: '🎨 Colors, Theme & Language',
     lic_title: '🔑 License & Account', owner_hub: 'Owner Hub', lic_type: 'Account Tier', lic_exp: 'Expires', lic_ph: 'Enter license token',
     activate: 'Activate', renew_btn: 'Renew License', addr_title: '🌐 Panel Address, Port & Path', panel_port: 'Panel Port', web_path: 'Secret Web Path', listen_dom: 'Listen Domain', save_restart: 'Save & Restart',
@@ -1137,6 +1141,7 @@ async function switchUIMode(mode) {
   ls.set('mc_ui_mode', mode);
   if (token) { try { await api('api/ui/mode', 'POST', { mode }); } catch (e) {} }
   if (mode === 'simple') window.location.href = 'simple.html';
+  else if (mode === 'advanced_2') window.location.href = 'advanced-2.html';
   else if (mode === 'advanced') window.location.href = './?mode=advanced';
   else toast(lang === 'fa' ? '✔ هم‌اکنون در حالت پیشرفته نسخه ۲ هستید' : '✔ Already in Advanced v2');
 }

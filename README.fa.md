@@ -68,3 +68,7 @@ mcontrol
 systemctl status mcontrol.service --no-pager
 journalctl -u mcontrol.service -n 40 --no-pager
 ```
+
+## رابط چهارم: Advanced 2 (Material)
+
+در کنار سه رابط قبلی، فایل `web/advanced-2.html` رابط چهارم را اضافه می‌کند. این رابط بر پایه رابط کامل اصلی (نسخه `v1.0.0` با تمامی باگ‌فیکس‌ها) ساخته شده و یک لایه ظاهری Material Design روی آن اعمال می‌کند. حالت انتخاب‌شده با شناسه `advanced_2` ذخیره می‌شود.

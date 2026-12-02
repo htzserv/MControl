@@ -9508,6 +9508,10 @@ body.tp-tun-result-off #tun-term-card { display: none !important; }
                 <span id="adv-um-b3">🛠️ Advanced Classic</span>
                 <span id="adv-um-b3s" style="font-size:.74rem; color:var(--green, #10b981);">✔</span>
               </button>
+              <button type="button" class="btn btn-ghost" style="justify-content:space-between; padding:12px 16px; border-radius:16px; border-color:color-mix(in srgb, #6750A4 55%, var(--border));" onclick="setPanelUIMode('advanced_2')">
+                <span id="adv-um-b4">✦ Advanced 2 · Material</span>
+                <span id="adv-um-b4s" style="font-size:.74rem; opacity:.85;">➔</span>
+              </button>
             </div>
           </div>
           <div class="settings-clean-grid">
@@ -19806,9 +19810,10 @@ function enterApp() {
   setTimeout(() => loadLicenseStatus(), 900);
   if (new URLSearchParams(location.search).get('mode') !== 'advanced') {
     api('api/ui/mode').then(um => {
-      if (um && um.ok && (um.mode === 'simple' || um.mode === 'advanced_v2') && ls.get('mc_ui_mode', '') !== 'advanced') {
+      const _mMap = { simple: 'simple.html', advanced_v2: 'advanced-v2.html', advanced_2: 'advanced-2.html' };
+      if (um && um.ok && _mMap[um.mode] && ls.get('mc_ui_mode', '') !== 'advanced') {
         ls.set('mc_ui_mode', um.mode);
-        window.location.replace(um.mode === 'simple' ? 'simple.html' : 'advanced-v2.html');
+        window.location.replace(_mMap[um.mode]);
       }
     }).catch(() => {});
   }
@@ -20959,11 +20964,13 @@ function refreshAdvUIModeLabels() {
   if ($('adv-um-sub')) $('adv-um-sub').textContent = fa
     ? 'هر زمان می‌توانید بین حالت ساده، حالت پیشرفته نسخه ۲ (رابط جدید و مرتب) و حالت پیشرفته کلاسیک جابه‌جا شوید.'
     : 'Switch anytime between Simple Mode, redesigned Advanced v2, or Classic Advanced without losing any data.';
-  if ($('adv-uimode-badge')) $('adv-uimode-badge').textContent = fa ? 'کلاسیک' : 'Classic';
+  if ($('adv-uimode-badge')) $('adv-uimode-badge').textContent = document.body.dataset.mcAdvanced2 === 'true' ? (fa ? 'پیشرفته ۲ · متریال' : 'Advanced 2 · Material') : (fa ? 'کلاسیک' : 'Classic');
   if ($('adv-um-b1')) $('adv-um-b1').textContent = fa ? '✨ حالت ساده' : '✨ Simple Mode';
   if ($('adv-um-b2')) $('adv-um-b2').textContent = fa ? '🚀 پیشرفته نسخه ۲' : '🚀 Advanced v2';
   if ($('adv-um-b3')) $('adv-um-b3').textContent = fa ? '🛠️ پیشرفته کلاسیک' : '🛠️ Advanced Classic';
-  if ($('adv-um-b3s')) $('adv-um-b3s').textContent = fa ? '✔ فعال' : '✔ Active';
+  if ($('adv-um-b3s')) $('adv-um-b3s').textContent = document.body.dataset.mcAdvanced2 === 'true' ? '➔' : (fa ? '✔ فعال' : '✔ Active');
+  if ($('adv-um-b4')) $('adv-um-b4').textContent = fa ? '✦ پیشرفته ۲ · متریال' : '✦ Advanced 2 · Material';
+  if ($('adv-um-b4s')) $('adv-um-b4s').textContent = document.body.dataset.mcAdvanced2 === 'true' ? (fa ? '✔ فعال' : '✔ Active') : '➔';
 }
 
 async function setPanelUIMode(mode) {
@@ -20975,6 +20982,8 @@ async function setPanelUIMode(mode) {
     window.location.href = 'simple.html';
   } else if (mode === 'advanced_v2') {
     window.location.href = 'advanced-v2.html';
+  } else if (mode === 'advanced_2') {
+    window.location.href = 'advanced-2.html';
   } else {
     toast(lang === 'fa' ? '✔ هم‌اکنون در حالت پیشرفته کلاسیک هستید' : '✔ Already in Classic Advanced Mode');
   }
@@ -20987,18 +20996,20 @@ async function boot() {
   if (_uModeParam === 'advanced') {
     ls.set('mc_ui_mode', 'advanced');
     if (token) api('api/ui/mode', 'POST', { mode: 'advanced' }).catch(() => {});
-  } else if (_uModeParam === 'simple' || _uModeParam === 'advanced_v2') {
+  } else if (_uModeParam === 'simple' || _uModeParam === 'advanced_v2' || _uModeParam === 'advanced_2') {
     const _stChk = await api('api/setup/status');
     if (_stChk && _stChk.ok && _stChk.setup_done) {
-      window.location.replace(_uModeParam === 'simple' ? 'simple.html' : 'advanced-v2.html');
+      const _mMap = { simple: 'simple.html', advanced_v2: 'advanced-v2.html', advanced_2: 'advanced-2.html' };
+      window.location.replace(_mMap[_uModeParam]);
       return;
     }
   } else {
     const _savedM = ls.get('mc_ui_mode', '');
-    if (_savedM === 'simple' || _savedM === 'advanced_v2') {
+    if (_savedM === 'simple' || _savedM === 'advanced_v2' || _savedM === 'advanced_2') {
       const _stChk = await api('api/setup/status');
       if (_stChk && _stChk.ok && _stChk.setup_done) {
-        window.location.replace(_savedM === 'simple' ? 'simple.html' : 'advanced-v2.html');
+        const _mMap = { simple: 'simple.html', advanced_v2: 'advanced-v2.html', advanced_2: 'advanced-2.html' };
+        window.location.replace(_mMap[_savedM]);
         return;
       }
     }
