@@ -42,6 +42,7 @@ import (
 	"github.com/htzserv/MControl/internal/sshclient"
 	"github.com/htzserv/MControl/internal/sysinfo"
 	"github.com/htzserv/MControl/internal/updater"
+	"github.com/htzserv/MControl/internal/version"
 )
 
 const tokenTTL = 12 * time.Hour
