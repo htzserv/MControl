@@ -1409,6 +1409,9 @@ func (h *Handler) handleCopyFileBetweenServers(w http.ResponseWriter, r *http.Re
 		fail(w, http.StatusBadRequest, "source path and destination path are required")
 		return
 	}
+	if strings.HasSuffix(req.DstPath, "/") {
+		req.DstPath = strings.TrimRight(req.DstPath, "/") + "/" + filepath.Base(req.SrcPath)
+	}
 	if req.SrcServer == "" {
 		req.SrcServer = "local"
 	}

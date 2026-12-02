@@ -707,9 +707,12 @@ ip tunnel del %s 2>/dev/null || true
 ip link del %s 2>/dev/null || true
 ip tunnel del %s 2>/dev/null || true
 for tbl in nat raw mangle filter; do
-  if iptables-save -t "$tbl" 2>/dev/null | grep -q "%s"; then
-    iptables-save -t "$tbl" 2>/dev/null | grep -v "%s" | iptables-restore -w 5 -T "$tbl" 2>/dev/null || true
-  fi
+  for ipt in iptables ip6tables; do
+    command -v "$ipt" >/dev/null 2>&1 || continue
+    if "$ipt"-save -t "$tbl" 2>/dev/null | grep -q "%s"; then
+      "$ipt"-save -t "$tbl" 2>/dev/null | grep -v "%s" | "$ipt"-restore -w 5 -T "$tbl" 2>/dev/null || true
+    fi
+  done
 done
 systemctl daemon-reload 2>/dev/null || true`,
 		testUnit, testUnit, testUnit, testUnit, testIf, testIf, testSit, testSit, testTag, testTag)
@@ -1520,8 +1523,10 @@ func buildTunnelDeployScripts(t *db.Tunnel, iran, foreign *db.Server, ports []in
 	dualStackPrep := ""
 	switch ipMode {
 	case "dual":
-		// True Dual-Stack: bind [::] with bindv6only=0 (accepts BOTH IPv4 and IPv6 simultaneously)
-		bindWild = "[::]"
+		// True Dual-Stack: bind [::] with bindv6only=0 when Iran has IPv6 (falls back safely to 0.0.0.0 on IPv4-only kernels)
+		if iranHasV6 {
+			bindWild = "[::]"
+		}
 		dualStackPrep = "sysctl -w net.ipv6.conf.all.disable_ipv6=0 net.ipv6.conf.default.disable_ipv6=0 net.ipv6.bindv6only=0 >/dev/null 2>&1 || true\n"
 		if iranHasV6 && forHasV6 && (t.Engine == "backhaul" || t.Engine == "rathole") {
 			iranAddr = iran.IPv6
@@ -2655,6 +2660,7 @@ echo "Cleaned."`, unit, unit, unit, ifName, ifName, sitName, sitName, tag, tag)
 	tunTrafficMu.Lock()
 	delete(tunTrafficCache, id)
 	tunTrafficMu.Unlock()
+	h.deleteSmartFailoverPolicy(id)
 	_ = h.store.DeleteTunnel(id)
 	writeJSON(w, http.StatusOK, map[string]any{"ok": true})
 }

@@ -1258,6 +1258,17 @@ func (h *Handler) saveSmartFailoverPolicy(p SmartFailoverPolicy) {
 	h.saveSmartFailoverMapLocked(m)
 }
 
+func (h *Handler) deleteSmartFailoverPolicy(tunnelID int64) {
+	key := strconv.FormatInt(tunnelID, 10)
+	smartFailoverMu.Lock()
+	defer smartFailoverMu.Unlock()
+	m := h.loadSmartFailoverMapLocked()
+	if _, ok := m[key]; ok {
+		delete(m, key)
+		h.saveSmartFailoverMapLocked(m)
+	}
+}
+
 func (h *Handler) handleSmartAutoFailoverList(w http.ResponseWriter, r *http.Request) {
 	smartFailoverMu.Lock()
 	m := h.loadSmartFailoverMapLocked()
