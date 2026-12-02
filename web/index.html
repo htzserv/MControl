@@ -8016,6 +8016,31 @@ body.tp-tun-result-off #tun-term-card { display: none !important; }
   display: flex; flex-direction: column; gap: 7px; font-size: .77rem;
 }
 
+
+/* ═════════ ONLINE (GREEN) / OFFLINE (RED) SERVER ROW STATUS + BROWSER NOTIFY BELL ═════════ */
+.srv-row-wrap.srv-online {
+  border-inline-start: 4px solid var(--green, #10b981) !important;
+}
+.srv-row-wrap.srv-offline {
+  border-inline-start: 4px solid var(--red, #ef4444) !important;
+  border-color: color-mix(in srgb, var(--red, #ef4444) 42%, var(--border)) !important;
+  background: linear-gradient(90deg, color-mix(in srgb, var(--red, #ef4444) 11%, var(--card)), var(--card) 42%) !important;
+  box-shadow: 0 6px 20px -8px rgba(239, 68, 68, .35) !important;
+}
+.srv-row-wrap.srv-offline .dot.offline {
+  background: var(--red, #ef4444) !important;
+  box-shadow: 0 0 10px rgba(239, 68, 68, .85) !important;
+}
+.srv-row-wrap.srv-online .dot.online {
+  background: var(--green, #10b981) !important;
+  box-shadow: 0 0 9px rgba(16, 185, 129, .75) !important;
+}
+#btn-srv-notify.is-on {
+  border-color: var(--green, #10b981) !important;
+  color: var(--green, #10b981) !important;
+  background: color-mix(in srgb, var(--green, #10b981) 14%, var(--card)) !important;
+}
+
 </style>
 </head>
 <body data-theme="mdesign" data-navx="dock" data-card="glass" data-btn="pill" data-bg="aurora" data-font="sans" data-den="cozy" data-srv="grid" data-stat="tiles">
@@ -8859,6 +8884,7 @@ body.tp-tun-result-off #tun-term-card { display: none !important; }
           <button class="btn btn-sky" id="btn-live-srv" onclick="toggleLiveServers()">LIVE: ON</button>
           <button class="btn btn-ghost" data-act="probe-all" data-i18n="btn_refresh">Refresh all (SSH)</button>
           <button class="btn btn-sky" data-act="add" data-i18n="btn_add_srv">+ Add server</button>
+          <button type="button" class="mc-mini-btn" id="btn-srv-notify" title="Browser offline alerts" onclick="toggleSrvBrowserNotify()"></button>
           <button type="button" class="mc-mini-btn" id="btn-view-servers" title="View Layout (1–4)" onclick="openMiniPop(event, 'servers', 'view', this)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg></button>
           <button type="button" class="btn btn-ghost btn-sm tab-cfg-btn" title="Tab Settings" onclick="openTabSettings('servers')"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/></svg></button>
         </div>
@@ -13559,7 +13585,7 @@ function renderServerCard(s) {
     ? parsedTools.map(x => `<span class="badge b-ok">${esc(x.name)}${x.ver ? ' <span class="mono" style="opacity:.88;">' + esc(x.ver) + '</span>' : ''}</span>`).join('')
     : `<span style="font-size:.74rem; color:var(--muted);">—</span>`;
 
-  return `<div class="srv-row-wrap role-${esc(s.role)} ${isOpen}" data-srv-id="${id}">
+  return `<div class="srv-row-wrap role-${esc(s.role)} ${on ? 'srv-online' : 'srv-offline'} ${isOpen}" data-srv-id="${id}">
     <div class="srv-row-head" onclick="toggleServerRow(${id}, this)">
       <div class="srv-head-name">
         <div style="display:flex; align-items:center; gap:8px; min-width:0;">
@@ -26219,5 +26245,125 @@ window.addEventListener('message', (ev) => {
 <script src="saas-dnd.js"></script>
 <div id="mc-mini-pop" class="mc-mini-pop" role="menu"></div>
 <div id="mc-tun-tip" onmouseenter="keepTunTip()" onmouseleave="scheduleHideTunTip()"></div>
+
+<script>
+/* ═════════ BROWSER OFFLINE NOTIFICATIONS FOR SERVERS ═════════ */
+const _mcPrevSrvStatus = {};
+let _mcSrvSnapReady = false;
+
+function mcIsSrvNotifyOn() {
+  return (typeof Notification !== 'undefined' && Notification.permission === 'granted' && ls.get('mc_srv_browser_notify', '1') !== '0');
+}
+
+function mcSyncSrvNotifyBtn() {
+  const btn = $('btn-srv-notify');
+  if (!btn) return;
+  const fa = (typeof lang !== 'undefined' && lang === 'fa');
+  const on = mcIsSrvNotifyOn();
+  btn.classList.toggle('is-on', on);
+  btn.title = on
+    ? (fa ? 'نوتیفیکیشن مرورگر فعال است (کلیک برای خاموش کردن)' : 'Browser offline alerts ON (click to mute)')
+    : (fa ? 'فعال‌سازی نوتیفیکیشن مرورگر هنگام خاموش شدن سرور' : 'Enable browser alerts when a server goes offline');
+  btn.innerHTML = on
+    ? '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>'
+    : '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M13.73 21a2 2 0 0 1-3.46 0"/><path d="M18.63 13A17.89 17.89 0 0 1 18 8"/><path d="M6.26 6.26A5.86 5.86 0 0 0 6 8c0 7-3 9-3 9h14"/><path d="M18 8a6 6 0 0 0-9.33-5"/><line x1="1" y1="1" x2="23" y2="23"/></svg>';
+}
+
+async function toggleSrvBrowserNotify() {
+  const fa = (typeof lang !== 'undefined' && lang === 'fa');
+  if (typeof Notification === 'undefined') {
+    toast(fa ? 'مرورگر شما از نوتیفیکیشن پشتیبانی نمی‌کند' : 'Browser notifications are not supported', true);
+    return;
+  }
+  if (Notification.permission === 'denied') {
+    toast(fa ? 'دسترسی نوتیفیکیشن در تنظیمات مرورگر بسته است' : 'Notification permission is blocked in browser settings', true);
+    return;
+  }
+  if (Notification.permission !== 'granted') {
+    const perm = await Notification.requestPermission();
+    if (perm !== 'granted') {
+      toast(fa ? 'اجازه نوتیفیکیشن داده نشد' : 'Notification permission not granted', true);
+      mcSyncSrvNotifyBtn();
+      return;
+    }
+    ls.set('mc_srv_browser_notify', '1');
+    mcSyncSrvNotifyBtn();
+    toast(fa ? '🔔 نوتیفیکیشن خاموشی سرور در مرورگر فعال شد' : '🔔 Browser offline alerts enabled');
+    try {
+      new Notification('MControl', {
+        body: fa ? 'هشدار خاموش شدن سرورها در مرورگر فعال شد.' : 'Server offline browser alerts are now active.',
+        icon: 'icon-192.png'
+      });
+    } catch (e) {}
+    return;
+  }
+  const next = ls.get('mc_srv_browser_notify', '1') === '0' ? '1' : '0';
+  ls.set('mc_srv_browser_notify', next);
+  mcSyncSrvNotifyBtn();
+  toast(next === '1'
+    ? (fa ? '🔔 نوتیفیکیشن مرورگر فعال شد' : '🔔 Browser offline alerts enabled')
+    : (fa ? '🔕 نوتیفیکیشن مرورگر خاموش شد' : '🔕 Browser offline alerts muted'));
+}
+
+function mcCheckSrvOfflineAlerts(list) {
+  if (!Array.isArray(list)) return;
+  const fa = (typeof lang !== 'undefined' && lang === 'fa');
+  const canNotify = mcIsSrvNotifyOn();
+  const seen = new Set();
+
+  list.forEach(s => {
+    const id = String(s.id);
+    seen.add(id);
+    const cur = (s.status === 'online') ? 'online' : 'offline';
+    const prev = _mcPrevSrvStatus[id];
+    _mcPrevSrvStatus[id] = cur;
+
+    if (!_mcSrvSnapReady || !prev || prev === cur) return;
+    if (!canNotify) return;
+
+    try {
+      if (prev === 'online' && cur === 'offline') {
+        const n = new Notification(fa ? `🔴 سرور خاموش شد: ${s.name}` : `🔴 Server Offline: ${s.name}`, {
+          body: `${s.host}${s.country ? ' • ' + s.country : ''}`,
+          icon: 'icon-192.png',
+          tag: 'mc-srv-off-' + id,
+          requireInteraction: true
+        });
+        n.onclick = () => { window.focus(); if (typeof switchTab === 'function') switchTab('servers'); n.close(); };
+      } else if (prev === 'offline' && cur === 'online') {
+        const n = new Notification(fa ? `🟢 سرور آنلاین شد: ${s.name}` : `🟢 Server Back Online: ${s.name}`, {
+          body: `${s.host}${s.ping_ms ? ' • ' + s.ping_ms : ''}`,
+          icon: 'icon-192.png',
+          tag: 'mc-srv-on-' + id
+        });
+        n.onclick = () => { window.focus(); n.close(); };
+      }
+    } catch (e) {}
+  });
+  Object.keys(_mcPrevSrvStatus).forEach(k => { if (!seen.has(k)) delete _mcPrevSrvStatus[k]; });
+  _mcSrvSnapReady = true;
+}
+
+(function hookMcSrvNotify() {
+  const _origLoad = window.loadServers;
+  if (typeof _origLoad === 'function') {
+    window.loadServers = async function() {
+      const r = await _origLoad.apply(this, arguments);
+      mcCheckSrvOfflineAlerts(SERVERS);
+      return r;
+    };
+  }
+  const _origLang = window.applyLang;
+  if (typeof _origLang === 'function') {
+    window.applyLang = function() {
+      const r = _origLang.apply(this, arguments);
+      mcSyncSrvNotifyBtn();
+      return r;
+    };
+  }
+  setTimeout(mcSyncSrvNotifyBtn, 150);
+})();
+</script>
+
 </body>
 </html>

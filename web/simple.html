@@ -366,6 +366,22 @@ input:focus, select:focus, textarea:focus { border-color: var(--accent); }
   .topbar { border-radius: 22px; }
   }
 
+
+/* Online (Green) / Offline (Red) Left Accent Bar & Notify Bell in Simple Mode */
+.item-card.is-online {
+  border-inline-start: 4px solid var(--green, #10b981) !important;
+}
+.item-card.is-offline {
+  border-inline-start: 4px solid var(--red, #ef4444) !important;
+  border-color: color-mix(in srgb, var(--red, #ef4444) 45%, var(--border)) !important;
+  background: linear-gradient(90deg, color-mix(in srgb, var(--red, #ef4444) 11%, var(--card)), var(--card) 45%) !important;
+}
+#btn-s-notify.is-on {
+  border-color: var(--green, #10b981) !important;
+  color: var(--green, #10b981) !important;
+  background: color-mix(in srgb, var(--green, #10b981) 14%, var(--card)) !important;
+}
+
 </style>
 </head>
 <body>
@@ -500,6 +516,7 @@ input:focus, select:focus, textarea:focus { border-color: var(--accent); }
         <div class="hint" data-t="srv_sub">وضعیت همه سرورها به‌صورت خودکار بررسی می‌شود</div>
       </div>
       <div class="flexw">
+        <button type="button" class="btn btn-sm" id="btn-s-notify" onclick="toggleSimpleSrvNotify()" title="Browser offline alerts">🔕</button>
         <button type="button" class="btn btn-sm" onclick="probeAllSimple()">🔄 <span data-t="check_now">بررسی همه</span></button>
         <button type="button" class="btn btn-primary" onclick="openAddServerModal('iran')">+ <span data-t="add_srv">افزودن سرور</span></button>
       </div>
@@ -1264,5 +1281,87 @@ function enterSimpleApp() {
   $('s-login-screen').classList.add('active');
 })();
 </script>
+
+<script>
+const _sPrevSrvStatus = {};
+let _sSrvSnapReady = false;
+
+function sIsNotifyOn() {
+  return (typeof Notification !== 'undefined' && Notification.permission === 'granted' && ls.get('mc_srv_browser_notify', '1') !== '0');
+}
+function syncSimpleNotifyBtn() {
+  const b = $('btn-s-notify');
+  if (!b) return;
+  const on = sIsNotifyOn();
+  b.classList.toggle('is-on', on);
+  b.textContent = on ? '🔔' : '🔕';
+  b.title = on
+    ? (lang === 'fa' ? 'نوتیفیکیشن مرورگر فعال است' : 'Browser offline alerts ON')
+    : (lang === 'fa' ? 'فعال‌سازی نوتیفیکیشن خاموشی سرور' : 'Enable browser offline alerts');
+}
+async function toggleSimpleSrvNotify() {
+  if (typeof Notification === 'undefined') {
+    toast(lang === 'fa' ? 'مرورگر شما از نوتیفیکیشن پشتیبانی نمی‌کند' : 'Browser notifications not supported', true);
+    return;
+  }
+  if (Notification.permission === 'denied') {
+    toast(lang === 'fa' ? 'دسترسی نوتیفیکیشن در مرورگر مسدود است' : 'Notifications blocked in browser settings', true);
+    return;
+  }
+  if (Notification.permission !== 'granted') {
+    const p = await Notification.requestPermission();
+    if (p !== 'granted') { syncSimpleNotifyBtn(); return; }
+    ls.set('mc_srv_browser_notify', '1');
+    syncSimpleNotifyBtn();
+    toast(lang === 'fa' ? '🔔 نوتیفیکیشن خاموشی سرور فعال شد' : '🔔 Browser offline alerts enabled');
+    try { new Notification('MControl', { body: lang === 'fa' ? 'هشدار خاموشی سرورها فعال شد.' : 'Server offline alerts enabled.', icon: 'icon-192.png' }); } catch (e) {}
+    return;
+  }
+  const next = ls.get('mc_srv_browser_notify', '1') === '0' ? '1' : '0';
+  ls.set('mc_srv_browser_notify', next);
+  syncSimpleNotifyBtn();
+  toast(next === '1'
+    ? (lang === 'fa' ? '🔔 نوتیفیکیشن مرورگر فعال شد' : '🔔 Browser alerts enabled')
+    : (lang === 'fa' ? '🔕 نوتیفیکیشن مرورگر خاموش شد' : '🔕 Browser alerts muted'));
+}
+function checkSimpleSrvOfflineAlerts(list) {
+  if (!Array.isArray(list)) return;
+  const can = sIsNotifyOn();
+  const seen = new Set();
+  list.forEach(s => {
+    const id = String(s.id); seen.add(id);
+    const cur = (s.status === 'online') ? 'online' : 'offline';
+    const prev = _sPrevSrvStatus[id];
+    _sPrevSrvStatus[id] = cur;
+    if (!_sSrvSnapReady || !prev || prev === cur || !can) return;
+    try {
+      if (prev === 'online' && cur === 'offline') {
+        const n = new Notification(lang === 'fa' ? `🔴 سرور خاموش شد: ${s.name}` : `🔴 Server Offline: ${s.name}`, {
+          body: `${s.host}${s.country ? ' • ' + s.country : ''}`, icon: 'icon-192.png', tag: 'mc-srv-off-' + id, requireInteraction: true
+        });
+        n.onclick = () => { window.focus(); if (typeof goTab === 'function') goTab('servers'); n.close(); };
+      } else if (prev === 'offline' && cur === 'online') {
+        const n = new Notification(lang === 'fa' ? `🟢 سرور آنلاین شد: ${s.name}` : `🟢 Server Back Online: ${s.name}`, {
+          body: `${s.host}`, icon: 'icon-192.png', tag: 'mc-srv-on-' + id
+        });
+        n.onclick = () => { window.focus(); n.close(); };
+      }
+    } catch (e) {}
+  });
+  Object.keys(_sPrevSrvStatus).forEach(k => { if (!seen.has(k)) delete _sPrevSrvStatus[k]; });
+  _sSrvSnapReady = true;
+}
+(function hookSimpleSrvNotify() {
+  const _origRS = window.renderServers;
+  if (typeof _origRS === 'function') {
+    window.renderServers = function() {
+      checkSimpleSrvOfflineAlerts(SERVERS);
+      return _origRS.apply(this, arguments);
+    };
+  }
+  setTimeout(syncSimpleNotifyBtn, 150);
+})();
+</script>
+
 </body>
 </html>
