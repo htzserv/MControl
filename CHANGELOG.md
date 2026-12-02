@@ -1,5 +1,5 @@
 ## v1.0.0
-- **Initial Clean Release (v1.0.0):** Unified MDesign panel featuring 4 selectable UI modes (**Simple Mode**, **Advanced v2**, **Advanced 2 · Material**, and **Advanced Classic** with the `Main` theme category), 6 selectable color palettes, strict FA/EN language separation, real-time tunnel connectivity monitoring, floating Live Incident bubbles, and zero-dependency CLI tools.
+- **Initial Clean Release (v1.0.0):** Unified MDesign panel featuring 4 selectable UI modes (**Simple Mode**, **Advanced v2**, **Advanced 2 · Material**, and **Advanced Classic** with the `Main` theme category), 6 selectable color palettes, strict FA/EN language separation, real-time tunnel connectivity monitoring, and zero-dependency CLI tools.
 - **Bug Fixes & Stability:**
   - Fixed Master server telemetry (`CPU` / `RAM` / `Disk` / `Uptime`) parsing (`r.stats`) in Simple Mode and Advanced v2.
   - Fixed one-click server prerequisite installation sending `action: "all"` instead of invalid `prereqs`.

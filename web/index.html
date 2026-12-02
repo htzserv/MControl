@@ -4762,110 +4762,6 @@ body.tp-srv-cdock #srv-country-dock { display: none !important; }
 @media (max-width: 768px) {
   .fab-tun { bottom: 132px !important; inset-inline-end: 18px !important; }
   
-/* ── Live Incident Floating Bubbles Stack (Bottom-Right, above Tab Settings) ── */
-#live-incident-stack {
-  position: fixed;
-  bottom: 66px;
-  inset-inline-end: 18px;
-  z-index: 955;
-  width: 300px;
-  max-width: calc(100vw - 36px);
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  pointer-events: none;
-}
-#live-incident-stack .li-head {
-  display: none;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  padding: 4px 10px;
-  border-radius: 999px;
-  background: color-mix(in srgb, var(--surface) 88%, transparent);
-  backdrop-filter: blur(16px);
-  border: 1px solid var(--border);
-  font-size: .68rem;
-  font-weight: 800;
-  color: var(--muted);
-  pointer-events: auto;
-}
-#live-incident-stack .li-head.show { display: flex; }
-#live-incident-stack .li-clear {
-  background: transparent;
-  border: none;
-  color: var(--accent);
-  font-size: .68rem;
-  font-weight: 800;
-  cursor: pointer;
-  padding: 0 4px;
-}
-.li-bubble {
-  pointer-events: auto;
-  display: flex;
-  align-items: flex-start;
-  gap: 9px;
-  padding: 10px 12px;
-  border-radius: 18px;
-  background: color-mix(in srgb, var(--surface) 92%, transparent);
-  backdrop-filter: blur(20px) saturate(165%);
-  -webkit-backdrop-filter: blur(20px) saturate(165%);
-  border: 1.3px solid var(--border);
-  box-shadow: 0 14px 34px -14px rgba(0, 0, 0, .62);
-  cursor: pointer;
-  transition: transform .18s ease, opacity .22s ease, border-color .18s ease;
-  animation: liSlideIn .28s cubic-bezier(.16, 1, .3, 1);
-}
-.li-bubble:hover { transform: translateY(-2px); }
-.li-bubble.is-down {
-  border-color: color-mix(in srgb, var(--red, #ef4444) 58%, var(--border));
-  box-shadow: 0 14px 34px -14px rgba(239, 68, 68, .38);
-}
-.li-bubble.is-up {
-  border-color: color-mix(in srgb, var(--green, #10b981) 58%, var(--border));
-  box-shadow: 0 14px 34px -14px rgba(16, 185, 129, .32);
-}
-.li-bubble.is-warn {
-  border-color: color-mix(in srgb, var(--yellow, #f59e0b) 58%, var(--border));
-  box-shadow: 0 14px 34px -14px rgba(245, 158, 11, .32);
-}
-.li-dot {
-  width: 9px;
-  height: 9px;
-  border-radius: 50%;
-  margin-top: 4px;
-  flex-shrink: 0;
-}
-.li-bubble.is-down .li-dot { background: var(--red, #ef4444); box-shadow: 0 0 10px var(--red, #ef4444); animation: liPulse 1.5s infinite; }
-.li-bubble.is-up .li-dot { background: var(--green, #10b981); box-shadow: 0 0 10px var(--green, #10b981); }
-.li-bubble.is-warn .li-dot { background: var(--yellow, #f59e0b); box-shadow: 0 0 10px var(--yellow, #f59e0b); animation: liPulse 1.5s infinite; }
-.li-body { flex: 1; min-width: 0; }
-.li-title { font-size: .77rem; font-weight: 900; color: var(--text); line-height: 1.35; word-break: break-word; }
-.li-sub { font-size: .68rem; color: var(--muted); margin-top: 2px; line-height: 1.35; }
-.li-x {
-  background: transparent;
-  border: none;
-  color: var(--muted);
-  font-size: .78rem;
-  font-weight: 800;
-  cursor: pointer;
-  padding: 0 3px;
-  line-height: 1;
-  flex-shrink: 0;
-}
-.li-x:hover { color: var(--text); }
-@keyframes liSlideIn {
-  from { opacity: 0; transform: translateY(12px) scale(.95); }
-  to { opacity: 1; transform: none; }
-}
-@keyframes liPulse {
-  0%, 100% { opacity: 1; transform: scale(1); }
-  50% { opacity: .45; transform: scale(.82); }
-}
-@media (max-width: 768px) {
-  #live-incident-stack { bottom: 132px; inset-inline-end: 12px; width: calc(100vw - 24px); }
-}
-
 /* ── Real Tunnel Connected / Disconnected Indicator Pill ── */
 .tun-conn-pill {
   display: inline-flex;
@@ -8376,15 +8272,6 @@ body.tp-tun-result-off #tun-term-card { display: none !important; }
   </div>
 </div>
 
-<!-- Live Incident Floating Bubbles Stack (Servers Offline/Online & Tunnel Drops) -->
-<div id="live-incident-stack" aria-live="polite">
-  <div class="li-head" id="li-stack-head">
-    <span id="li-stack-lbl">⚡ Live Incidents</span>
-    <button type="button" class="li-clear" onclick="clearLiveIncidents()">Clear All</button>
-  </div>
-  <div id="li-stack-list" style="display:flex; flex-direction:column; gap:8px;"></div>
-</div>
-
 <!-- Floating Bottom-Right Tab Settings Pill -->
 <button type="button" class="tab-settings-fab" id="tab-settings-fab" onclick="openActiveTabSettings()" title="Tab Settings">
   <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/></svg>
@@ -8933,7 +8820,7 @@ body.tp-tun-result-off #tun-term-card { display: none !important; }
         <div class="card" id="ov-incidents-card" style="padding:16px 18px !important;">
           <div class="toolbar" style="margin-bottom:8px;">
             <div>
-              <h4 style="color:var(--accent);">⚡ Live Incident Timeline</h4>
+              <h4 style="color:var(--accent);">⚡ Incident Timeline</h4>
               <div class="hint" style="margin:2px 0 0;">Uptime alerts, auto-heals, failovers &amp; recoveries.</div>
             </div>
             <button class="btn btn-ghost btn-sm" onclick="switchTab('monitor')">Uptime ➔</button>
@@ -14168,7 +14055,6 @@ async function loadServers() {
   const res = await api('api/servers');
   if (!res.ok) return;
   SERVERS = res.servers || [];
-  if (typeof trackServerIncidents === 'function') trackServerIncidents(SERVERS);
   renderServers();
   loadCloudflareStatus(true);
   if (typeof loadProMeta === 'function' && !window._proMetaLoaded) { window._proMetaLoaded = true; loadProMeta(); loadMetricsHistory(); loadOverviewIncidents(); }
@@ -19616,134 +19502,6 @@ function toggleLiveServers() {
 let liveProbeStartedAt = 0;
 let srvSyncTimer = null;
 
-// ── Live Incident Bubbles Engine (Servers Offline/Online & Tunnel Drops) ────
-const _liSrvState = {};
-const _liSrvDownSince = {};
-let _liSrvInited = false;
-const _liTunState = {};
-const _liTunDownSince = {};
-let _liveIncidents = [];
-
-function fmtLiDur(ms) {
-  const s = Math.max(1, Math.round(ms / 1000));
-  if (s < 60) return s + 's';
-  const m = Math.floor(s / 60), rem = s % 60;
-  if (m < 60) return rem ? `${m}m ${rem}s` : `${m}m`;
-  const h = Math.floor(m / 60), rm = m % 60;
-  return `${h}h ${rm}m`;
-}
-
-function renderLiveIncidents() {
-  const list = $('li-stack-list');
-  const head = $('li-stack-head');
-  const lbl = $('li-stack-lbl');
-  if (!list) return;
-  const fa = (typeof lang !== 'undefined' && lang === 'fa');
-  if (head) head.classList.toggle('show', _liveIncidents.length >= 2);
-  if (lbl) lbl.textContent = fa ? `⚡ رویدادهای زنده (${_liveIncidents.length})` : `⚡ Live Incidents (${_liveIncidents.length})`;
-  list.innerHTML = _liveIncidents.slice(0, 5).map(it => {
-    const cls = it.kind === 'up' ? 'is-up' : (it.kind === 'warn' ? 'is-warn' : 'is-down');
-    return `<div class="li-bubble ${cls}" onclick="onLiveIncidentClick('${esc(it.tab || 'servers')}')">
-      <span class="li-dot"></span>
-      <div class="li-body">
-        <div class="li-title">${esc(it.title)}</div>
-        <div class="li-sub mono">${esc(it.sub)}</div>
-      </div>
-      <button type="button" class="li-x" onclick="event.stopPropagation(); dismissLiveIncident('${esc(it.id)}')" title="Dismiss">✕</button>
-    </div>`;
-  }).join('');
-}
-
-function onLiveIncidentClick(tab) {
-  if (typeof switchTab === 'function' && tab) switchTab(tab);
-}
-
-function dismissLiveIncident(id) {
-  _liveIncidents = _liveIncidents.filter(x => x.id !== id);
-  renderLiveIncidents();
-}
-
-function clearLiveIncidents() {
-  _liveIncidents = [];
-  renderLiveIncidents();
-}
-
-function pushLiveIncident(key, kind, title, sub, tab, autoHideMs) {
-  // Replace any older bubble for the same entity key so offline -> online stays clean
-  _liveIncidents = _liveIncidents.filter(x => x.key !== key);
-  const id = 'li-' + Date.now() + '-' + Math.floor(Math.random() * 9999);
-  _liveIncidents.unshift({ id, key, kind, title, sub, tab });
-  if (_liveIncidents.length > 8) _liveIncidents = _liveIncidents.slice(0, 8);
-  renderLiveIncidents();
-  if (autoHideMs > 0) {
-    setTimeout(() => dismissLiveIncident(id), autoHideMs);
-  }
-}
-
-function trackServerIncidents(list) {
-  if (!Array.isArray(list)) return;
-  const fa = (typeof lang !== 'undefined' && lang === 'fa');
-  const nowStr = new Date().toLocaleTimeString();
-  if (!_liSrvInited) {
-    list.forEach(s => {
-      const st = String(s.status || '').toLowerCase() === 'online' ? 'online' : 'offline';
-      _liSrvState[String(s.id)] = st;
-      if (st === 'offline') _liSrvDownSince[String(s.id)] = Date.now();
-    });
-    _liSrvInited = true;
-    return;
-  }
-  list.forEach(s => {
-    const id = String(s.id);
-    const cur = String(s.status || '').toLowerCase() === 'online' ? 'online' : 'offline';
-    const prev = _liSrvState[id];
-    _liSrvState[id] = cur;
-    if (!prev || prev === cur) return;
-    const name = s.name || s.host || ('Server #' + id);
-    const host = s.host || '';
-    if (cur === 'offline') {
-      _liSrvDownSince[id] = Date.now();
-      const title = fa ? `سرور ${name} خاموش شد` : `Server ${name} went OFFLINE`;
-      const sub = `${host ? host + ' • ' : ''}${nowStr}`;
-      pushLiveIncident('srv:' + id, 'down', title, sub, 'servers', 180000);
-    } else if (cur === 'online') {
-      const dur = _liSrvDownSince[id] ? fmtLiDur(Date.now() - _liSrvDownSince[id]) : '';
-      delete _liSrvDownSince[id];
-      const title = fa ? `سرور ${name} روشن شد` : `Server ${name} is BACK ONLINE`;
-      const sub = (dur ? (fa ? `پس از ${dur} • ` : `after ${dur} • `) : '') + `${host ? host + ' • ' : ''}${nowStr}`;
-      pushLiveIncident('srv:' + id, 'up', title, sub, 'servers', 20000);
-    }
-  });
-}
-
-function trackTunnelIncident(tu, isConn, detail) {
-  if (!tu) return;
-  const id = String(tu.id);
-  const cur = isConn ? 'connected' : 'disconnected';
-  const prev = _liTunState[id];
-  _liTunState[id] = cur;
-  if (!prev) {
-    if (!isConn) _liTunDownSince[id] = Date.now();
-    return;
-  }
-  if (prev === cur) return;
-  const fa = (typeof lang !== 'undefined' && lang === 'fa');
-  const nowStr = new Date().toLocaleTimeString();
-  const name = tu.name || ('Tunnel #' + id);
-  if (!isConn) {
-    _liTunDownSince[id] = Date.now();
-    const title = fa ? `تانل ${name} قطع شد` : `Tunnel ${name} DISCONNECTED`;
-    const sub = `${detail ? detail + ' • ' : ''}${nowStr}`;
-    pushLiveIncident('tun:' + id, 'warn', title, sub, 'tunnels', 120000);
-  } else {
-    const dur = _liTunDownSince[id] ? fmtLiDur(Date.now() - _liTunDownSince[id]) : '';
-    delete _liTunDownSince[id];
-    const title = fa ? `تانل ${name} متصل شد` : `Tunnel ${name} CONNECTED`;
-    const sub = (dur ? (fa ? `پس از ${dur} • ` : `after ${dur} • `) : '') + `${detail ? detail + ' • ' : ''}${nowStr}`;
-    pushLiveIncident('tun:' + id, 'up', title, sub, 'tunnels', 18000);
-  }
-}
-
 async function syncServersQuiet() {
   if (!token || !liveServers) return;
   if (document.querySelector('.modal-bg.active')) return;
@@ -19751,7 +19509,6 @@ async function syncServersQuiet() {
     const r = await api('api/servers');
     if (r && r.ok && Array.isArray(r.servers)) {
       SERVERS = r.servers;
-      trackServerIncidents(SERVERS);
       if (curTab === 'overview' || curTab === 'servers') renderServers();
     }
   } catch (e) {}
@@ -19760,7 +19517,7 @@ async function syncServersQuiet() {
 let _bgProbeTick = 0;
 async function backgroundProbeServers() {
   if (!token || !liveServers || SERVERS.length === 0) return;
-  // Probe on every tick on overview/servers, and every 2nd tick on other tabs for live incident alerts
+  // Probe on every tick on overview/servers, and every 2nd tick on other tabs for background status sync
   _bgProbeTick++;
   if (curTab !== 'overview' && curTab !== 'servers' && (_bgProbeTick % 2 !== 0)) return;
   if (liveProbeBusy && (Date.now() - liveProbeStartedAt) < 18000) return;
@@ -19770,7 +19527,6 @@ async function backgroundProbeServers() {
     const res = await api('api/servers/probe-all', 'POST');
     if (res && res.ok && Array.isArray(res.servers)) {
       SERVERS = res.servers;
-      trackServerIncidents(SERVERS);
       if (curTab === 'overview' || curTab === 'servers') renderServers();
     }
   } catch (e) {
@@ -20259,7 +20015,7 @@ const TAB_PREFS_SCHEMA = {
       { key: 'ov_tbx',       cls: 'tp-ov-tbx',       en: 'Master Toolbox Card', fa: 'کارت ابزارها (Toolbox)', descEn: 'Speedtest, Tweak, Clean RAM, MSmart & Restart Panel', descFa: 'دکمه‌های Speedtest، Tweak، Clean RAM و Restart' },
       { key: 'ov_fbar',      cls: 'tp-ov-fbar',      def: false, en: 'Fleet Radar Toolbar', fa: 'نوار ابزار Fleet Hardware Radar', descEn: 'Show LIVE, SSL Sync, Ping All & Add Server bar', descFa: 'نمایش نوار دکمه‌های LIVE، SSL Sync، Ping All و Add Server' },
       { key: 'ov_metrics',   cls: 'tp-ov-metrics',   def: false, en: 'Metrics History (24h / 7d)', fa: 'نمودار تاریخچه (Metrics History)', descEn: '5-minute SQLite snapshots of CPU, RAM & Ping', descFa: 'نمودار ۲۴ ساعته و ۷ روزه مصرف منابع و پینگ' },
-      { key: 'ov_incidents', cls: 'tp-ov-incidents', def: false, en: 'Live Incident Timeline', fa: 'تایم‌لاین رخدادها (Live Incidents)', descEn: 'Uptime alerts, auto-heals, failovers & recoveries', descFa: 'هشدارهای آپتایم، قطعی‌ها و بازیابی سرورها' },
+      { key: 'ov_incidents', cls: 'tp-ov-incidents', def: false, en: 'Incident Timeline', fa: 'تایم‌لاین رخدادها', descEn: 'Uptime alerts, auto-heals, failovers & recoveries', descFa: 'هشدارهای آپتایم، قطعی‌ها و بازیابی سرورها' },
       { key: 'ov_radar',     cls: 'tp-ov-radar',     def: false, en: 'Fleet Server Cards List', fa: 'لیست کارت سرورها در داشبورد', descEn: 'Show server cards inside Overview', descFa: 'نمایش لیست سرورها در پایین داشبورد' }
     ]
   },
@@ -25074,11 +24830,7 @@ async function refreshTunnelLivePings(onlyId) {
         row.classList.add(isConn ? 'role-iran' : 'role-foreign');
       });
 
-      // Emit live tunnel incident bubble on Connected <-> Disconnected transitions
-      const tuObj = (TUNNELS || []).find(x => String(x.id) === String(tid));
-      if (tuObj && typeof trackTunnelIncident === 'function') {
-        trackTunnelIncident(tuObj, isConn, connDet);
-      }
+
 
       if (info && info.rx_rate) {
         document.querySelectorAll(`[data-tun-rx="${tid}"]`).forEach(el => { el.textContent = info.rx_rate; });
