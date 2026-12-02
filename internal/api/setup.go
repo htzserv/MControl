@@ -1010,7 +1010,12 @@ if command -v nft >/dev/null 2>&1; then
     [ -n "$hdl" ] && nft delete rule "$fam" "$tbl" "$ch" handle "$hdl" 2>/dev/null || true
   done
 fi
-echo "✔ Tunnels & firewall rules wiped."
+pkill -9 -x bh >/dev/null 2>&1 || true
+pkill -9 -x backhaul >/dev/null 2>&1 || true
+pkill -9 -x rathole >/dev/null 2>&1 || true
+pkill -9 -x paqet >/dev/null 2>&1 || true
+pkill -9 -x realm >/dev/null 2>&1 || true
+echo "✔ Tunnels, processes, occupied ports & firewall rules wiped."
 `)
 		}
 		if req.RemovePanels {
@@ -1513,5 +1518,548 @@ func (h *Handler) handleServersBinariesStatus(w http.ResponseWriter, r *http.Req
 		"ok":      true,
 		"latest":  latest,
 		"servers": out,
+	})
+}
+
+// ── Real-Time One-by-One Per-Engine Setup / Update Job Engine ────────────────
+
+type LiveEngineState struct {
+	Key     string `json:"key"`
+	Label   string `json:"label"`
+	State   string `json:"state"` // pending | installing | done | failed
+	Version string `json:"version,omitempty"`
+	Error   string `json:"error,omitempty"`
+}
+
+type ServerLiveSetupJob struct {
+	ServerID       int64                       `json:"server_id"`
+	Action         string                      `json:"action"` // bundle | fresh | engine
+	Running        bool                        `json:"running"`
+	Done           bool                        `json:"done"`
+	OK             bool                        `json:"ok"`
+	Percent        int                         `json:"percent"`
+	Stage          string                      `json:"stage"`
+	StageFa        string                      `json:"stage_fa"`
+	SourceUsed     string                      `json:"source_used"`
+	CurrentEngine  string                      `json:"current_engine"`
+	EnginesOrder   []string                    `json:"engines_order"`
+	Engines        map[string]*LiveEngineState `json:"engines"`
+	OKCount        int                         `json:"ok_count"`
+	FailCount      int                         `json:"fail_count"`
+	Error          string                      `json:"error,omitempty"`
+	StartedAt      int64                       `json:"started_at"`
+	UpdatedAt      int64                       `json:"updated_at"`
+	FinalBinStatus *ServerBinInfo              `json:"bin_status,omitempty"`
+}
+
+var (
+	liveSetupMu   sync.Mutex
+	liveSetupJobs = map[int64]*ServerLiveSetupJob{}
+)
+
+type liveEngineSpec struct {
+	Key   string
+	Bin   string
+	Label string
+}
+
+var allLiveEngineSpecs = []liveEngineSpec{
+	{Key: "backhaul", Bin: "bh", Label: "Backhaul"},
+	{Key: "xray", Bin: "xray", Label: "Xray Core"},
+	{Key: "rathole", Bin: "rathole", Label: "Rathole"},
+	{Key: "paqet", Bin: "paqet", Label: "Paqet"},
+	{Key: "realm", Bin: "realm", Label: "Realm"},
+	{Key: "jq", Bin: "jq", Label: "jq"},
+	{Key: "iperf3", Bin: "iperf3", Label: "iperf3"},
+	{Key: "speedtest", Bin: "speedtest", Label: "Speedtest"},
+}
+
+func cloneLiveSetupJob(src *ServerLiveSetupJob) *ServerLiveSetupJob {
+	if src == nil {
+		return nil
+	}
+	cp := *src
+	cp.EnginesOrder = append([]string(nil), src.EnginesOrder...)
+	cp.Engines = make(map[string]*LiveEngineState, len(src.Engines))
+	for k, v := range src.Engines {
+		if v != nil {
+			vc := *v
+			cp.Engines[k] = &vc
+		}
+	}
+	if src.FinalBinStatus != nil {
+		bc := *src.FinalBinStatus
+		cp.FinalBinStatus = &bc
+	}
+	return &cp
+}
+
+func (h *Handler) handleServerSetupLiveStatus(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(w, r)
+	if !ok {
+		return
+	}
+	liveSetupMu.Lock()
+	job := cloneLiveSetupJob(liveSetupJobs[id])
+	liveSetupMu.Unlock()
+	if job == nil {
+		writeJSON(w, http.StatusOK, map[string]any{"ok": true, "running": false, "job": nil})
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "running": job.Running, "job": job})
+}
+
+func (h *Handler) handleServerSetupLiveStart(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(w, r)
+	if !ok {
+		return
+	}
+	var req struct {
+		Action         string `json:"action"` // bundle | fresh | engine
+		Engine         string `json:"engine"`
+		Source         string `json:"source"`
+		RestartTunnels bool   `json:"restart_tunnels"`
+	}
+	if !readJSON(w, r, &req) {
+		return
+	}
+	srv, err := h.store.GetServerWithSecret(id)
+	if err != nil {
+		fail(w, http.StatusNotFound, "server not found")
+		return
+	}
+	if srv.AuthMode != "peer" && srv.Password == "" {
+		fail(w, http.StatusBadRequest, "SSH credential or Peer Agent v4.1 is required for Setup")
+		return
+	}
+
+	action := strings.ToLower(strings.TrimSpace(req.Action))
+	if action == "" || action == "all" {
+		action = "bundle"
+	}
+	if action != "bundle" && action != "fresh" && action != "engine" {
+		fail(w, http.StatusBadRequest, "live setup action must be bundle, fresh, or engine")
+		return
+	}
+
+	var specs []liveEngineSpec
+	if action == "engine" {
+		ek := strings.ToLower(strings.TrimSpace(req.Engine))
+		if ek == "bh" {
+			ek = "backhaul"
+		}
+		for _, sp := range allLiveEngineSpecs {
+			if sp.Key == ek {
+				specs = append(specs, sp)
+				break
+			}
+		}
+		if len(specs) == 0 {
+			fail(w, http.StatusBadRequest, "unsupported engine: "+req.Engine)
+			return
+		}
+	} else {
+		specs = append(specs, allLiveEngineSpecs...)
+	}
+
+	liveSetupMu.Lock()
+	if existing := liveSetupJobs[id]; existing != nil && existing.Running {
+		cp := cloneLiveSetupJob(existing)
+		liveSetupMu.Unlock()
+		writeJSON(w, http.StatusOK, map[string]any{"ok": true, "already_running": true, "job": cp})
+		return
+	}
+	now := time.Now().Unix()
+	order := make([]string, 0, len(specs))
+	engMap := make(map[string]*LiveEngineState, len(specs))
+	for _, sp := range specs {
+		order = append(order, sp.Key)
+		engMap[sp.Key] = &LiveEngineState{Key: sp.Key, Label: sp.Label, State: "pending"}
+	}
+	job := &ServerLiveSetupJob{
+		ServerID:     id,
+		Action:       action,
+		Running:      true,
+		Percent:      5,
+		Stage:        "Preparing bundle download...",
+		StageFa:      "آماده‌سازی دانلود باندل...",
+		EnginesOrder: order,
+		Engines:      engMap,
+		StartedAt:    now,
+		UpdatedAt:    now,
+	}
+	liveSetupJobs[id] = job
+	snap := cloneLiveSetupJob(job)
+	liveSetupMu.Unlock()
+
+	restartTuns := req.RestartTunnels || action == "fresh"
+	go h.executeServerLiveSetupJob(srv, job, specs, action, strings.ToLower(strings.TrimSpace(req.Source)), restartTuns)
+
+	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "job": snap})
+}
+
+func (h *Handler) executeServerLiveSetupJob(srv *db.Server, job *ServerLiveSetupJob, specs []liveEngineSpec, action, reqSource string, restartTuns bool) {
+	updateJob := func(fn func(j *ServerLiveSetupJob)) {
+		liveSetupMu.Lock()
+		fn(job)
+		job.UpdatedAt = time.Now().Unix()
+		liveSetupMu.Unlock()
+	}
+
+	st := h.store.GetSettings()
+	irBase := strings.TrimRight(st.IranMirrorURL, "/")
+	bundleGH := defaultBundleGH
+	bundleIR := irBase + "/" + bundleFileName
+
+	src := reqSource
+	if src == "" || src == "auto" {
+		if srv.Role == "iran" || strings.EqualFold(strings.TrimSpace(srv.CountryCode), "IR") {
+			src = "mirror"
+		} else {
+			src = "github"
+		}
+	} else if src != "mirror" && src != "master" && src != "github" {
+		src = "github"
+	}
+	if src == "mirror" && irBase == "" {
+		src = "github"
+	}
+
+	stageDir := fmt.Sprintf("/tmp/mc-live-setup-%d", srv.ID)
+	defer func() {
+		_, _ = h.runOnServer(srv, fmt.Sprintf("rm -rf %s 2>/dev/null || true", stageDir), 10*time.Second).Output, error(nil)
+	}()
+
+	// Step 1: Download & extract bundle to stageDir on remote server with fast Master Cache fallback
+	dlURL := bundleGH
+	srcEn, srcFa := "GitHub", "گیت‌هاب"
+	dlFlags := "-fsSL"
+	if src == "mirror" {
+		dlURL = bundleIR
+		srcEn, srcFa = "Iran Mirror", "میرور ایران"
+	} else if src == "master" {
+		srcEn, srcFa = "Master Cache", "کش سرور مستر"
+		dlFlags = "-kfsSL"
+		updateJob(func(j *ServerLiveSetupJob) {
+			j.Percent = 8
+			j.Stage = "Caching bundle on Master Server..."
+			j.StageFa = "در حال کش کردن باندل روی سرور مستر..."
+		})
+		if err := h.ensureCachedFile("bundle/"+bundleFileName, bundleGH, bundleIR); err != nil {
+			updateJob(func(j *ServerLiveSetupJob) {
+				j.Running = false
+				j.Done = true
+				j.OK = false
+				j.Error = "failed to cache bundle on Master: " + err.Error()
+				j.Stage = "Master cache download failed"
+				j.StageFa = "خطا در دانلود باندل روی سرور مستر"
+			})
+			return
+		}
+		dlURL = h.masterDistBaseURL(h.createDistToken()) + "/bundle/" + bundleFileName
+	}
+
+	cachedBundlePath := filepath.Join(h.cacheDir(), "bundle", bundleFileName)
+	inlineMaster := ""
+	if src != "master" {
+		if fi, serr := os.Stat(cachedBundlePath); serr == nil && !fi.IsDir() && fi.Size() > 1024 {
+			inlineMaster = h.masterDistBaseURL(h.createDistToken()) + "/bundle/" + bundleFileName
+		}
+	}
+
+	updateJob(func(j *ServerLiveSetupJob) {
+		j.Percent = 10
+		j.SourceUsed = src
+		j.Stage = "Downloading static bundle from " + srcEn + "..."
+		j.StageFa = "در حال دانلود باندل از " + srcFa + "..."
+	})
+
+	inlineFb := ""
+	if inlineMaster != "" {
+		inlineFb = fmt.Sprintf(`
+if [ "$DL_OK" != "1" ]; then
+  rm -f "%s/bundle.tar.gz"
+  if curl -kfsSL --connect-timeout 8 --max-time 60 %s -o "%s/bundle.tar.gz" && tar -tzf "%s/bundle.tar.gz" >/dev/null 2>&1; then
+    DL_OK=1
+    USED_SRC="master"
+  fi
+fi`, stageDir, sshclient.ShQuote(inlineMaster), stageDir, stageDir)
+	}
+
+	dlCmd := fmt.Sprintf(`rm -rf %[1]s && mkdir -p %[1]s
+DL_OK=0
+USED_SRC=%[2]s
+if curl %[3]s --connect-timeout 6 --max-time 25 --retry 0 %[4]s -o "%[1]s/bundle.tar.gz" && tar -tzf "%[1]s/bundle.tar.gz" >/dev/null 2>&1; then
+  DL_OK=1
+fi
+%[5]s
+if [ "$DL_OK" != "1" ]; then
+  echo "MC_DL_FAIL" >&2
+  exit 42
+fi
+tar -xzf "%[1]s/bundle.tar.gz" -C "%[1]s" || exit 42
+[ -d "%[1]s/bin" ] || exit 42
+echo "USED_SRC=$USED_SRC"
+`, stageDir, sshclient.ShQuote(src), dlFlags, sshclient.ShQuote(dlURL), inlineFb)
+
+	dlRes := h.runOnServer(srv, dlCmd, 90*time.Second)
+	usedSrc := src
+	if strings.Contains(dlRes.Output, "USED_SRC=master") {
+		usedSrc = "master"
+	}
+
+	// Instant Go-level Master Cache fallback if primary failed and Master didn't have cache yet
+	if dlRes.Err != nil && src != "master" {
+		updateJob(func(j *ServerLiveSetupJob) {
+			j.Percent = 14
+			j.Stage = "Primary failed — switching to Master Server Cache..."
+			j.StageFa = "دانلود مستقیم ناموفق — دریافت سریع از کش سرور مستر..."
+		})
+		if cerr := h.ensureCachedFile("bundle/"+bundleFileName, bundleGH, bundleIR); cerr == nil {
+			masterURL := h.masterDistBaseURL(h.createDistToken()) + "/bundle/" + bundleFileName
+			fbCmd := fmt.Sprintf(`rm -rf %[1]s && mkdir -p %[1]s
+curl -kfsSL --connect-timeout 8 --max-time 60 %[2]s -o "%[1]s/bundle.tar.gz" && tar -tzf "%[1]s/bundle.tar.gz" >/dev/null 2>&1 && tar -xzf "%[1]s/bundle.tar.gz" -C "%[1]s" && [ -d "%[1]s/bin" ] && echo "USED_SRC=master"
+`, stageDir, sshclient.ShQuote(masterURL))
+			dlRes = h.runOnServer(srv, fbCmd, 90*time.Second)
+			usedSrc = "master"
+		}
+	}
+
+	if dlRes.Err != nil {
+		errTxt := dlRes.Err.Error()
+		updateJob(func(j *ServerLiveSetupJob) {
+			j.Running = false
+			j.Done = true
+			j.OK = false
+			j.Error = "Bundle download failed: " + errTxt
+			j.Stage = "Bundle download failed"
+			j.StageFa = "دانلود باندل ناموفق بود"
+		})
+		return
+	}
+
+	updateJob(func(j *ServerLiveSetupJob) {
+		j.Percent = 18
+		j.SourceUsed = usedSrc
+	})
+
+	// Step 2 (Fresh Install only): Wipe all old binaries cleanly while keeping all tunnels
+	if action == "fresh" {
+		updateJob(func(j *ServerLiveSetupJob) {
+			j.Percent = 21
+			j.Stage = "Fresh Install: removing old engine binaries (tunnels kept)..."
+			j.StageFa = "فرش اینستال: حذف موتورهای قدیمی (تانل‌ها حفظ می‌شوند)..."
+		})
+		wipeCmd := fmt.Sprintf(`for b in bh backhaul rathole paqet realm iperf3 speedtest jq socat xray; do
+  rm -f "/usr/local/bin/$b" 2>/dev/null || true
+  if [ -f "%s/bin/$b" ] && [ -f "/usr/bin/$b" ]; then
+    rm -f "/usr/bin/$b" 2>/dev/null || true
+  fi
+done
+hash -r 2>/dev/null || true`, stageDir)
+		_ = h.runOnServer(srv, wipeCmd, 20*time.Second)
+	}
+
+	// Step 3: Install EACH engine truly ONE BY ONE with live status & independent fault tolerance!
+	total := len(specs)
+	okCnt, failCnt := 0, 0
+	for i, sp := range specs {
+		startPct := 24 + int(float64(i)/float64(total)*62)
+		endPct := 24 + int(float64(i+1)/float64(total)*62)
+		updateJob(func(j *ServerLiveSetupJob) {
+			j.Percent = startPct
+			j.CurrentEngine = sp.Key
+			j.Stage = fmt.Sprintf("Installing %s (%d/%d)...", sp.Label, i+1, total)
+			j.StageFa = fmt.Sprintf("در حال نصب %s (%d از %d)...", sp.Label, i+1, total)
+			if es := j.Engines[sp.Key]; es != nil {
+				es.State = "installing"
+			}
+		})
+
+		masterSingleURL := ""
+		if fi, serr := os.Stat(filepath.Join(h.cacheDir(), "engines", sp.Bin)); serr == nil && !fi.IsDir() && fi.Size() > 16 {
+			masterSingleURL = h.masterDistBaseURL(h.createDistToken()) + "/engines/" + sp.Bin
+		}
+
+		fallbackSingle := ""
+		if masterSingleURL != "" {
+			fallbackSingle = fmt.Sprintf(`if [ ! -s "$SRC" ]; then curl -kfsSL --connect-timeout 8 --max-time 30 %s -o "$SRC" 2>/dev/null || true; fi`, sshclient.ShQuote(masterSingleURL))
+		}
+		aptFallback := ""
+		if sp.Bin == "jq" || sp.Bin == "iperf3" {
+			aptFallback = fmt.Sprintf(`
+if [ "$INSTALLED" != "1" ]; then
+  if command -v apt-get >/dev/null 2>&1; then
+    DEBIAN_FRONTEND=noninteractive apt-get update -qq >/dev/null 2>&1 || true
+    DEBIAN_FRONTEND=noninteractive apt-get install -y -qq %[1]s >/dev/null 2>&1 && INSTALLED=1 || true
+  elif command -v dnf >/dev/null 2>&1; then
+    dnf install -y -q %[1]s >/dev/null 2>&1 && INSTALLED=1 || true
+  fi
+fi`, sp.Bin)
+		}
+
+		symLink := ""
+		if sp.Bin == "bh" {
+			symLink = `ln -sf /usr/local/bin/bh /usr/local/bin/backhaul 2>/dev/null || true`
+		}
+
+		verExtract := `raw=$(timeout 2 "$TARGET" --version 2>&1 || timeout 2 "$TARGET" -v 2>&1 || true)`
+		switch sp.Key {
+		case "backhaul":
+			verExtract = `raw=$(timeout 2 "$TARGET" -v 2>&1 || timeout 2 "$TARGET" --version 2>&1 || true)`
+		case "xray":
+			verExtract = `raw=$(timeout 2 "$TARGET" version 2>&1 | head -n 2 || true)`
+		case "rathole":
+			verExtract = `raw=$(timeout 2 "$TARGET" --version 2>&1 || timeout 2 "$TARGET" -V 2>&1 || true)
+rv=$(printf '%s\n' "$raw" | grep -iE 'Build[[:space:]]+Version|Package[[:space:]]+Version|Semver' | head -n 1 || true)
+[ -z "$rv" ] && rv=$(printf '%s\n' "$raw" | grep -iE '^rathole[[:space:]]+v?[0-9]+\.[0-9]+' | head -n 1 || true)
+[ -z "$rv" ] && rv=$(printf '%s\n' "$raw" | grep -ivE 'timestamp|commit|rustc|cargo|target|profile|features|date' | grep -E 'v?[0-9]+\.[0-9]+(\.[0-9]+)?' | head -n 1 || true)
+raw="$rv"`
+		case "speedtest":
+			verExtract = `raw=$(timeout 2 "$TARGET" --accept-license --accept-gdpr --version 2>&1 || timeout 2 "$TARGET" --version 2>&1 || true)`
+		}
+
+		oneCmd := fmt.Sprintf(`SRC="%[1]s/bin/%[2]s"
+%[3]s
+INSTALLED=0
+ERR_MSG=""
+if [ -s "$SRC" ]; then
+  VALID=1
+  if command -v od >/dev/null 2>&1; then
+    mg=$(od -An -tx1 -N4 "$SRC" 2>/dev/null | tr -d ' \n\r')
+    case "$mg" in 7f454c46*|2321*) ;; *) VALID=0; ERR_MSG="invalid binary format" ;; esac
+  fi
+  if [ "$VALID" = "1" ]; then
+    rm -f "/usr/local/bin/%[2]s" 2>/dev/null || true
+    [ -f "/usr/bin/%[2]s" ] && rm -f "/usr/bin/%[2]s" 2>/dev/null || true
+    if install -m 755 "$SRC" "/usr/local/bin/%[2]s" 2>/dev/null; then
+      %[4]s
+      INSTALLED=1
+    else
+      ERR_MSG="install permission/io error"
+    fi
+  fi
+else
+  ERR_MSG="missing from bundle"
+fi
+%[5]s
+hash -r 2>/dev/null || true
+TARGET=$(command -v %[2]s 2>/dev/null || ([ -x "/usr/local/bin/%[2]s" ] && echo "/usr/local/bin/%[2]s") || true)
+if [ "$INSTALLED" = "1" ] && [ -n "$TARGET" ]; then
+  %[6]s
+  VER=$(printf '%%s\n' "$raw" | head -n 6 | sed -E 's/\x1B\[[0-9;]*[mK]//g' | grep -oE 'v?[0-9]+\.[0-9]+(\.[0-9]+)?([-._][A-Za-z0-9]+)*' | head -n 1)
+  echo "MC_ENG_OK|$VER"
+else
+  echo "MC_ENG_FAIL|${ERR_MSG:-install failed}"
+fi
+`, stageDir, sp.Bin, fallbackSingle, symLink, aptFallback, verExtract)
+
+		oneRes := h.runOnServer(srv, oneCmd, 35*time.Second)
+		engOK := false
+		engVer := ""
+		engErr := ""
+		for _, ln := range strings.Split(oneRes.Output, "\n") {
+			ln = strings.TrimSpace(ln)
+			if strings.HasPrefix(ln, "MC_ENG_OK|") {
+				engOK = true
+				engVer = strings.TrimSpace(strings.TrimPrefix(ln, "MC_ENG_OK|"))
+				break
+			}
+			if strings.HasPrefix(ln, "MC_ENG_FAIL|") {
+				engErr = strings.TrimSpace(strings.TrimPrefix(ln, "MC_ENG_FAIL|"))
+			}
+		}
+		if !engOK && engErr == "" {
+			if oneRes.Err != nil {
+				engErr = oneRes.Err.Error()
+			} else {
+				engErr = "install failed"
+			}
+		}
+
+		if engOK {
+			okCnt++
+		} else {
+			failCnt++
+		}
+		updateJob(func(j *ServerLiveSetupJob) {
+			j.Percent = endPct
+			j.OKCount = okCnt
+			j.FailCount = failCnt
+			if es := j.Engines[sp.Key]; es != nil {
+				if engOK {
+					es.State = "done"
+					es.Version = engVer
+					es.Error = ""
+				} else {
+					es.State = "failed"
+					es.Error = engErr
+				}
+			}
+		})
+	}
+
+	// Step 4: Kernel modules & sysctl
+	if action != "engine" {
+		updateJob(func(j *ServerLiveSetupJob) {
+			j.Percent = 89
+			j.CurrentEngine = ""
+			j.Stage = "Configuring kernel modules..."
+			j.StageFa = "تنظیم ماژول‌های کرنل..."
+		})
+		_ = h.runOnServer(srv, kernelModulesCmd+"\nsysctl -w net.ipv6.bindv6only=0 >/dev/null 2>&1 || true", 20*time.Second)
+	}
+
+	// Step 5: Restart active tunnels if needed
+	if restartTuns {
+		updateJob(func(j *ServerLiveSetupJob) {
+			j.Percent = 93
+			j.Stage = "Restarting active tunnels..."
+			j.StageFa = "در حال ری‌استارت تانل‌های فعال..."
+		})
+		rstCmd := `for u in /etc/systemd/system/mcontrol-tun-*.service; do
+  [ -f "$u" ] || continue
+  bn=$(basename "$u")
+  if systemctl is-active --quiet "$bn" 2>/dev/null; then
+    systemctl restart "$bn" 2>/dev/null || true
+  fi
+done`
+		_ = h.runOnServer(srv, rstCmd, 25*time.Second)
+	}
+
+	// Step 6: Verify final binary versions & update server cache
+	updateJob(func(j *ServerLiveSetupJob) {
+		j.Percent = 97
+		j.Stage = "Verifying installed versions..."
+		j.StageFa = "بررسی و تایید نسخه‌های نصب‌شده..."
+	})
+	invalidateServerBinCache(srv.ID)
+	latest := h.fetchManifestVersionsCached(false)
+	finalInfo := h.inspectOneServerBins(srv, latest)
+	if finalInfo.Checked {
+		binCacheMu.Lock()
+		binStatusCache[srv.ID] = finalInfo
+		binCacheMu.Unlock()
+	}
+	go func(sid int64) { _, _ = h.probeServer(sid) }(srv.ID)
+
+	finalOK := okCnt > 0
+	updateJob(func(j *ServerLiveSetupJob) {
+		j.Running = false
+		j.Done = true
+		j.OK = finalOK
+		j.Percent = 100
+		j.CurrentEngine = ""
+		if finalInfo.Checked {
+			fc := finalInfo
+			j.FinalBinStatus = &fc
+		}
+		if failCnt == 0 {
+			j.Stage = fmt.Sprintf("Completed (%d/%d installed)", okCnt, total)
+			j.StageFa = fmt.Sprintf("تکمیل شد (%d از %d نصب شد)", okCnt, total)
+		} else {
+			j.Stage = fmt.Sprintf("Finished: %d OK, %d failed", okCnt, failCnt)
+			j.StageFa = fmt.Sprintf("پایان یافت: %d موفق، %d ناموفق", okCnt, failCnt)
+		}
 	})
 }

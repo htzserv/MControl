@@ -624,7 +624,7 @@ func (s *Store) UpdateServer(id int64, name, role, host string, port int, userna
 		args = append(args, enc)
 	}
 	if resetHostKey {
-		q += ", host_key=''"
+		q += ", host_key='', auth_mode='ssh', peer_code='', ipv4='', ipv6='', last_error=''"
 	}
 	q += " WHERE id=?"
 	args = append(args, id)

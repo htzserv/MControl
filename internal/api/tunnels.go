@@ -1237,22 +1237,40 @@ func (h *Handler) handleCreateTunnel(w http.ResponseWriter, r *http.Request) {
 		if v6F != "" {
 			forSrv.IPv6 = v6F
 		}
-		if req.Engine == "backhaul" || req.Engine == "rathole" {
+		if req.Engine == "backhaul" || req.Engine == "rathole" || req.Engine == "paqet" {
+			irHasV4 := isValidIPv4Addr(iranSrv.Host) || isPublicIPv4Addr(iranSrv.IPv4)
+			frHasV4 := isValidIPv4Addr(forSrv.Host) || isPublicIPv4Addr(forSrv.IPv4)
 			switch req.IPMode {
 			case "v6":
 				if v6I != "" && v6F == "" {
+					if !irHasV4 || !frHasV4 {
+						fail(w, http.StatusBadRequest, "IPv6-only Iran server cannot directly connect to an IPv4-only Foreign server (both need a shared IPv4 or IPv6 stack)")
+						return
+					}
 					req.IPMode = "v64"
 				} else if v6I == "" && v6F != "" {
+					if !irHasV4 || !frHasV4 {
+						fail(w, http.StatusBadRequest, "IPv4-only Iran server cannot directly connect to an IPv6-only Foreign server (both need a shared IPv4 or IPv6 stack)")
+						return
+					}
 					req.IPMode = "v46"
 				} else if v6I == "" && v6F == "" {
 					fail(w, http.StatusBadRequest, "Neither Iran nor Foreign server has a global IPv6 address")
 					return
 				}
 			case "v64":
+				if !irHasV4 || !frHasV4 {
+					fail(w, http.StatusBadRequest, "Iran IPv6 <-> Foreign IPv4 requires both servers to have IPv4 for the tunnel carrier (an IPv6-only node cannot reach an IPv4-only node directly)")
+					return
+				}
 				if v6I == "" {
 					req.IPMode = "v4"
 				}
 			case "v46":
+				if !irHasV4 || !frHasV4 {
+					fail(w, http.StatusBadRequest, "Iran IPv4 <-> Foreign IPv6 requires both servers to have IPv4 for the tunnel carrier (an IPv4-only node cannot reach an IPv6-only node directly)")
+					return
+				}
 				if v6F == "" {
 					req.IPMode = "v4"
 				}
@@ -1311,6 +1329,83 @@ func (h *Handler) handleCreateTunnel(w http.ResponseWriter, r *http.Request) {
 		VIPPortMap:         sanitizeVIPPortMap(req.VIPPortMap),
 	}
 	extraBytes, _ := json.Marshal(extraObj)
+
+	// Check port conflicts against OTHER active tunnels on the same Iran server AND live listening ports on Iran
+	// (Exact duplicate Iran+Foreign route is still allowed to save as "stopped" below without touching the first tunnel.)
+	if existingList, lerr := h.store.ListTunnels(); lerr == nil {
+		newPortSet := map[int]bool{}
+		for _, p := range portList {
+			newPortSet[p] = true
+		}
+		isDupSamePair := false
+		for _, ex := range existingList {
+			if ex.Status == "deleted" {
+				continue
+			}
+			if ex.IranServerID == req.IranServerID && ex.ForeignServerID == req.ForeignServerID {
+				sameEng := strings.EqualFold(ex.Engine, req.Engine) && strings.EqualFold(ex.Transport, req.Transport)
+				sameCP := ex.TunnelPort > 0 && ex.TunnelPort == req.TunnelPort
+				ov := false
+				if _, epList, perr := normalizePorts(ex.Ports); perr == nil {
+					for _, ep := range epList {
+						if newPortSet[ep] {
+							ov = true
+							break
+						}
+					}
+				}
+				if sameEng || sameCP || ov {
+					isDupSamePair = true
+					break
+				}
+			}
+		}
+		if !isDupSamePair {
+			var conflicts []string
+			for _, ex := range existingList {
+				if ex.Status != "active" && ex.Status != "deploying" {
+					continue
+				}
+				if ex.IranServerID == req.IranServerID {
+					if _, epList, perr := normalizePorts(ex.Ports); perr == nil {
+						for _, ep := range epList {
+							if newPortSet[ep] {
+								conflicts = append(conflicts, fmt.Sprintf("port %d (used by active tunnel %q)", ep, ex.Name))
+							}
+						}
+					}
+					if ex.TunnelPort > 0 && ex.TunnelPort == req.TunnelPort && (req.Engine == "backhaul" || req.Engine == "rathole" || req.Engine == "paqet") {
+						conflicts = append(conflicts, fmt.Sprintf("control port %d (used by active tunnel %q)", req.TunnelPort, ex.Name))
+					}
+				}
+			}
+			if len(conflicts) > 0 {
+				fail(w, http.StatusConflict, "Port conflict on Iran server: "+strings.Join(conflicts, ", "))
+				return
+			}
+			// Live listening-port check on Iran server via ss -tulnp
+			checkPorts := append([]int{}, portList...)
+			if (req.Engine == "backhaul" || req.Engine == "rathole" || req.Engine == "paqet") && req.TunnelPort > 0 {
+				checkPorts = append(checkPorts, req.TunnelPort)
+			}
+			if liveBusy := h.probeBusyListeningPorts(iranSrv, checkPorts); len(liveBusy) > 0 {
+				var lcon []string
+				for _, cp := range checkPorts {
+					if proc, ok := liveBusy[cp]; ok {
+						if proc != "" {
+							lcon = append(lcon, fmt.Sprintf("port %d (occupied by %s)", cp, proc))
+						} else {
+							lcon = append(lcon, fmt.Sprintf("port %d (already listening)", cp))
+						}
+					}
+				}
+				if len(lcon) > 0 {
+					fail(w, http.StatusConflict, "Live port conflict on Iran server: "+strings.Join(lcon, ", "))
+					return
+				}
+			}
+		}
+	}
 
 	tun := &db.Tunnel{
 		Name:            req.Name,
@@ -1600,18 +1695,15 @@ func buildTunnelDeployScripts(t *db.Tunnel, iran, foreign *db.Server, ports []in
 			forAddr = hostForMode(foreign, ipMode)
 		}
 	case "v64":
-		// Iran has IPv6 (dual-stack listener accepts both IPv6 & IPv4), Foreign connects over IPv4
-		if iranHasV6 {
-			bindWild = "[::]"
-			dualStackPrep = "sysctl -w net.ipv6.conf.all.disable_ipv6=0 net.ipv6.conf.default.disable_ipv6=0 net.ipv6.bindv6only=0 >/dev/null 2>&1 || true\n"
-		}
+		// Control carrier MUST bind 0.0.0.0 (IPv4) so Foreign dialing iranV4 never hits IPV6_V6ONLY;
+		// forwarded service ports on Iran bind [::] (IPv6 + IPv4 with bindv6only=0) -> Foreign 127.0.0.1
+		bindWild = "0.0.0.0"
+		dualStackPrep = "sysctl -w net.ipv6.conf.all.disable_ipv6=0 net.ipv6.conf.default.disable_ipv6=0 net.ipv6.bindv6only=0 >/dev/null 2>&1 || true\n"
 		iranAddr = iranV4
 		forAddr = forV4
 	case "v46":
-		// Iran is IPv4, Foreign has IPv6 (Foreign dials Iran IPv4; dual-stack prep enabled on Foreign)
-		if iranHasV6 {
-			bindWild = "[::]"
-		}
+		// Control carrier binds 0.0.0.0 (IPv4) <-> iranV4; Iran listens on IPv4 and Foreign forwards to IPv6 [::1]
+		bindWild = "0.0.0.0"
 		dualStackPrep = "sysctl -w net.ipv6.conf.all.disable_ipv6=0 net.ipv6.conf.default.disable_ipv6=0 net.ipv6.bindv6only=0 >/dev/null 2>&1 || true\n"
 		iranAddr = iranV4
 		forAddr = forV4
@@ -1646,7 +1738,18 @@ func buildTunnelDeployScripts(t *db.Tunnel, iran, foreign *db.Server, ports []in
 
 		var portLines []string
 		for _, p := range ports {
-			portLines = append(portLines, fmt.Sprintf(`"%d=%d"`, p, p))
+			switch ipMode {
+			case "v64":
+				if iranHasV6 {
+					portLines = append(portLines, fmt.Sprintf(`"[::]:%d=127.0.0.1:%d"`, p, p))
+				} else {
+					portLines = append(portLines, fmt.Sprintf(`"%d=%d"`, p, p))
+				}
+			case "v46":
+				portLines = append(portLines, fmt.Sprintf(`"0.0.0.0:%d=[::1]:%d"`, p, p))
+			default:
+				portLines = append(portLines, fmt.Sprintf(`"%d=%d"`, p, p))
+			}
 		}
 		var srvExtra, cliExtra strings.Builder
 		if strings.HasSuffix(baseTrans, "mux") {
@@ -1916,9 +2019,16 @@ echo "active"
 	case "rathole":
 		var srvSvcs, cliSvcs strings.Builder
 		svcBind := bindWild
+		if ipMode == "v64" && iranHasV6 {
+			svcBind = "[::]"
+		}
+		cliTarget := "127.0.0.1"
+		if ipMode == "v46" {
+			cliTarget = "[::1]"
+		}
 		for _, p := range ports {
 			srvSvcs.WriteString(fmt.Sprintf("\n[server.services.p%d]\ntype = \"tcp\"\nbind_addr = \"%s:%d\"\nnodelay = true\n", p, svcBind, p))
-			cliSvcs.WriteString(fmt.Sprintf("\n[client.services.p%d]\ntype = \"tcp\"\nlocal_addr = \"127.0.0.1:%d\"\nnodelay = true\n", p, p))
+			cliSvcs.WriteString(fmt.Sprintf("\n[client.services.p%d]\ntype = \"tcp\"\nlocal_addr = \"%s:%d\"\nnodelay = true\n", p, cliTarget, p))
 		}
 		iranToml := fmt.Sprintf(`[server]
 bind_addr = "%s:%d"
@@ -3516,5 +3626,135 @@ func (h *Handler) handleCreateMultiHopTunnel(w http.ResponseWriter, r *http.Requ
 		"hop1_id": id1,
 		"hop2_id": id2,
 		"message": fmt.Sprintf("Multi-Hop Relay deployed: %s ➔ %s ➔ %s", iranSrv.Name, relaySrv.Name, forSrv.Name),
+	})
+}
+
+// probeBusyListeningPorts inspects live TCP/UDP listening sockets on a server via `ss -H -tulnp`
+// and returns a map of busy port -> process name (if detectable).
+func (h *Handler) probeBusyListeningPorts(srv *db.Server, ports []int) map[int]string {
+	busy := map[int]string{}
+	if srv == nil || len(ports) == 0 {
+		return busy
+	}
+	seen := map[int]bool{}
+	var sb strings.Builder
+	sb.WriteString("LST=$(ss -H -tulnp 2>/dev/null || ss -H -tuln 2>/dev/null || true)\n")
+	for _, p := range ports {
+		if p <= 0 || p > 65535 || seen[p] {
+			continue
+		}
+		seen[p] = true
+		fmt.Fprintf(&sb, "ln=$(printf '%%s\\n' \"$LST\" | awk '$5 ~ /(:|\\.)%d$/ {print; exit}'); if [ -n \"$ln\" ]; then pn=$(printf '%%s' \"$ln\" | sed -nE 's/.*\"([^\"]+)\".*/\\1/p'); echo \"BUSY|%d|$pn\"; fi\n", p, p)
+	}
+	sb.WriteString("true\n")
+	res := h.runOnServer(srv, sb.String(), 8*time.Second)
+	for _, ln := range strings.Split(res.Output, "\n") {
+		ln = strings.TrimSpace(ln)
+		if !strings.HasPrefix(ln, "BUSY|") {
+			continue
+		}
+		parts := strings.SplitN(ln, "|", 3)
+		if len(parts) >= 2 {
+			if pn, err := strconv.Atoi(parts[1]); err == nil && pn > 0 {
+				proc := ""
+				if len(parts) >= 3 {
+					proc = strings.TrimSpace(parts[2])
+				}
+				busy[pn] = proc
+			}
+		}
+	}
+	return busy
+}
+
+// handleCheckTunnelPorts checks both DB tunnels and live listening ports on the Iran server
+// before creating a tunnel, returning structured port conflicts.
+func (h *Handler) handleCheckTunnelPorts(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		IranServerID    int64  `json:"iran_server_id"`
+		ForeignServerID int64  `json:"foreign_server_id"`
+		Ports           string `json:"ports"`
+		TunnelPort      int    `json:"tunnel_port"`
+		Engine          string `json:"engine"`
+		CheckLive       bool   `json:"check_live"`
+	}
+	if !readJSON(w, r, &req) {
+		return
+	}
+	_, portList, _ := normalizePorts(req.Ports)
+	newPortSet := map[int]bool{}
+	for _, p := range portList {
+		newPortSet[p] = true
+	}
+
+	type portConflict struct {
+		Port       int    `json:"port"`
+		Kind       string `json:"kind"`   // forward | control
+		Source     string `json:"source"` // tunnel | live
+		Detail     string `json:"detail"`
+		SamePair   bool   `json:"same_pair,omitempty"`
+	}
+	conflicts := []portConflict{}
+	seenKey := map[string]bool{}
+	addConf := func(c portConflict) {
+		k := fmt.Sprintf("%d:%s:%s", c.Port, c.Kind, c.Source)
+		if seenKey[k] {
+			return
+		}
+		seenKey[k] = true
+		conflicts = append(conflicts, c)
+	}
+
+	if list, err := h.store.ListTunnels(); err == nil && req.IranServerID > 0 {
+		for _, ex := range list {
+			if ex.Status != "active" && ex.Status != "deploying" {
+				continue
+			}
+			if ex.IranServerID != req.IranServerID {
+				continue
+			}
+			samePair := (req.ForeignServerID > 0 && ex.ForeignServerID == req.ForeignServerID)
+			if _, epList, perr := normalizePorts(ex.Ports); perr == nil {
+				for _, ep := range epList {
+					if newPortSet[ep] {
+						addConf(portConflict{Port: ep, Kind: "forward", Source: "tunnel", Detail: ex.Name, SamePair: samePair})
+					}
+				}
+			}
+			if req.TunnelPort > 0 && ex.TunnelPort == req.TunnelPort {
+				addConf(portConflict{Port: req.TunnelPort, Kind: "control", Source: "tunnel", Detail: ex.Name, SamePair: samePair})
+			}
+		}
+	}
+
+	if req.CheckLive && req.IranServerID > 0 && (len(portList) > 0 || req.TunnelPort > 0) {
+		if iranSrv, err := h.store.GetServerWithSecret(req.IranServerID); err == nil && iranSrv != nil {
+			checkList := append([]int{}, portList...)
+			if req.TunnelPort > 0 {
+				checkList = append(checkList, req.TunnelPort)
+			}
+			liveBusy := h.probeBusyListeningPorts(iranSrv, checkList)
+			for p, proc := range liveBusy {
+				kind := "forward"
+				if p == req.TunnelPort && !newPortSet[p] {
+					kind = "control"
+				}
+				// Skip duplicate report if already reported by a DB tunnel on same port
+				if seenKey[fmt.Sprintf("%d:%s:tunnel", p, kind)] {
+					continue
+				}
+				det := proc
+				if det == "" {
+					det = "listening socket"
+				}
+				addConf(portConflict{Port: p, Kind: kind, Source: "live", Detail: det})
+			}
+		}
+	}
+
+	writeJSON(w, http.StatusOK, map[string]any{
+		"ok":        true,
+		"conflicts": conflicts,
+		"has_conflict": len(conflicts) > 0,
 	})
 }

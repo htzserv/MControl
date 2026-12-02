@@ -898,6 +898,8 @@ func (h *Handler) Register(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/servers/{id}/term-auth", h.auth(h.handleServerTermAuth))
 	mux.HandleFunc("GET /api/servers/{id}/setup/status", h.auth(h.handleServerSetupStatus))
 	mux.HandleFunc("POST /api/servers/{id}/setup/run", h.auth(h.handleServerSetupRun))
+	mux.HandleFunc("POST /api/servers/{id}/setup/live", h.auth(h.handleServerSetupLiveStart))
+	mux.HandleFunc("GET /api/servers/{id}/setup/live", h.auth(h.handleServerSetupLiveStatus))
 	mux.HandleFunc("POST /api/servers/{id}/rebuild-recover", h.auth(h.handleServerRebuildRecover))
 	mux.HandleFunc("GET /api/servers/{id}/mcontrol/scan", h.auth(h.handleScanMControl))
 	mux.HandleFunc("POST /api/servers/{id}/mcontrol/adopt", h.auth(h.handleAdoptMControl))
@@ -996,6 +998,7 @@ func (h *Handler) Register(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/tunnels/{id}/traffic/reset", h.auth(h.handleTunnelTrafficReset))
 	mux.HandleFunc("POST /api/tunnels/{id}/test-protocol", h.auth(h.handleTestTunnelProtocol))
 	mux.HandleFunc("POST /api/tunnels", h.auth(h.handleCreateTunnel))
+	mux.HandleFunc("POST /api/tunnels/check-ports", h.auth(h.handleCheckTunnelPorts))
 	mux.HandleFunc("POST /api/tunnels/{id}/action", h.auth(h.handleTunnelAction))
 	mux.HandleFunc("POST /api/tunnels/{id}/speedtest", h.auth(h.handleTunnelSpeedtest))
 	mux.HandleFunc("DELETE /api/tunnels/{id}", h.auth(h.handleDeleteTunnel))
@@ -1489,6 +1492,17 @@ func (h *Handler) handleUpdateServer(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	endpointChanged := req.Host != old.Host || req.Port != old.Port
+	if endpointChanged && req.Secret == "" && strings.TrimSpace(old.Password) == "" {
+		fail(w, http.StatusBadRequest, "SSH password (or Saved Profile) is required when changing the server IP")
+		return
+	}
+	if endpointChanged {
+		if old.AgentPort > 0 {
+			sshclient.SetAgentCertPin(old.Host, old.AgentPort, "")
+			h.saveAgentCertPin(old.Host, old.AgentPort, "")
+		}
+		invalidateServerBinCache(id)
+	}
 	if err := h.store.UpdateServer(id, req.Name, req.Role, req.Host, req.Port, req.Username, req.AuthType, req.Secret, endpointChanged, req.UseOutbound); err != nil {
 		fail(w, http.StatusInternalServerError, err.Error())
 		return
@@ -1498,10 +1512,12 @@ func (h *Handler) handleUpdateServer(w http.ResponseWriter, r *http.Request) {
 	}
 	p, _ := h.probeServer(id)
 	perr := ""
+	online := false
 	if p != nil {
 		perr = p.Error
+		online = p.Online
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "probe_error": perr})
+	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "online": online, "probe_error": perr, "endpoint_changed": endpointChanged})
 }
 
 func (h *Handler) handleDeleteServer(w http.ResponseWriter, r *http.Request) {

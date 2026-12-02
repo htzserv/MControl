@@ -926,7 +926,8 @@ body.light-mode .mc-fa-card.is-on  .mc-fa-title { color: #047857; }
     </div>
     <div class="field">
       <label data-t="mt_ports">پورت‌های سرویس (با ویرگول جدا کنید)</label>
-      <input id="mt-ports" type="text" class="mono" placeholder="443, 8443, 2083">
+      <input id="mt-ports" type="text" class="mono" placeholder="443, 8443, 2083" oninput="checkSimplePortConflict()">
+      <div id="mt-port-warn" class="hint" style="display:none; margin-top:6px; font-weight:800;"></div>
       <div class="flexw" style="margin-top:7px;">
         <button type="button" class="btn btn-sm" onclick="addPortChip('443')">+ 443</button>
         <button type="button" class="btn btn-sm" onclick="addPortChip('8443')">+ 8443</button>
@@ -1287,6 +1288,27 @@ async function refreshSimpleTunnelsLive() {
   } finally { _tunBusy = false; }
 }
 function pickEngine(eng) { $('mt-engine').value = eng; ['backhaul','rathole','paqet','gre','ip6gre','vxlan','wireguard'].forEach(k => { if ($('eng-' + k)) $('eng-' + k).classList.toggle('selected', k === eng); }); if ($('mt-tr-wrap')) $('mt-tr-wrap').classList.toggle('hidden', eng !== 'backhaul'); }
+function checkSimplePortConflict() {
+  const box = $('mt-port-warn'); if (!box) return;
+  const irId = parseInt(($('mt-iran') && $('mt-iran').value) || '0', 10);
+  const raw = ($('mt-ports') && $('mt-ports').value || '').trim();
+  if (!irId || !raw) { box.style.display = 'none'; return; }
+  const ps = new Set(raw.split(/[\s,;]+/).map(x => parseInt(x, 10)).filter(n => n > 0 && n <= 65535));
+  const hits = [];
+  (TUNNELS || []).forEach(tu => {
+    if ((tu.status !== 'active' && tu.status !== 'deploying') || +tu.iran_server_id !== irId) return;
+    String(tu.ports || '').split(/[\s,;]+/).map(x => parseInt(x, 10)).forEach(ep => {
+      if (ps.has(ep)) hits.push(`${ep} (${tu.name})`);
+    });
+  });
+  if (hits.length) {
+    box.style.display = 'block';
+    box.style.color = 'var(--red, #ef4444)';
+    box.textContent = (lang === 'fa' ? '⚠️ تداخل پورت روی سرور ایران: ' : '⚠️ Port conflict on Iran server: ') + hits.join(', ');
+  } else {
+    box.style.display = 'none';
+  }
+}
 function addPortChip(p) { const inp = $('mt-ports'); const parts = inp.value.split(',').map(x => x.trim()).filter(Boolean); if (!parts.includes(p)) parts.push(p); inp.value = parts.join(', '); }
 function openTunnelWizard() {
   const ir = SERVERS.filter(s => s.role === 'iran'), fo = SERVERS.filter(s => s.role !== 'iran');

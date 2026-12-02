@@ -8194,6 +8194,33 @@ body.light-mode .mc-fa-card.is-on  .mc-fa-title { color: #047857; }
   #mc-float-alerts { top: 12px; inset-inline-end: 12px; width: calc(100vw - 24px); }
 }
 
+
+/* Crisp IPv4 / IPv6 Side Indicator Pills inside Tunnel Route Details */
+.tun-ip-tag {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 6px;
+  border-radius: 999px;
+  font-size: .64rem;
+  font-weight: 900;
+  letter-spacing: .03em;
+  line-height: 1.35;
+  vertical-align: middle;
+  margin-inline-start: 4px;
+}
+.tun-ip-tag.is-v4 {
+  color: #38bdf8;
+  background: rgba(56, 189, 248, .14);
+  border: 1px solid rgba(56, 189, 248, .42);
+}
+.tun-ip-tag.is-v6 {
+  color: #c084fc;
+  background: rgba(192, 132, 252, .16);
+  border: 1px solid rgba(192, 132, 252, .48);
+}
+body.light-mode .tun-ip-tag.is-v4 { color: #0369a1; background: rgba(14, 165, 233, .13); }
+body.light-mode .tun-ip-tag.is-v6 { color: #7e22ce; background: rgba(168, 85, 247, .13); }
+
 </style>
 </head>
 <body data-theme="mdesign" data-navx="dock" data-card="glass" data-btn="pill" data-bg="aurora" data-font="sans" data-den="cozy" data-srv="grid" data-stat="tiles">
@@ -9378,7 +9405,7 @@ body.light-mode .mc-fa-card.is-on  .mc-fa-title { color: #047857; }
         <div class="toolbar" style="margin-bottom:12px;">
           <div>
             <h3 style="color:var(--accent);" data-i18n="upd_title">Panel Update Center</h3>
-            <div class="hint" style="margin:2px 0 0;">Check official releases, rolling beta builds, or install an offline ZIP package.</div>
+            <div class="hint" style="margin:2px 0 0;">Check official releases and rolling beta builds from GitHub or Iran Mirror.</div>
           </div>
           <button class="btn btn-danger btn-sm" data-close="update-modal" data-i18n="btn_close">Close</button>
         </div>
@@ -9411,18 +9438,7 @@ body.light-mode .mc-fa-card.is-on  .mc-fa-title { color: #047857; }
           <button class="btn btn-warn" id="btn-upd-beta-mirror" data-upd="beta_mirror" style="display:none;">Install Beta (Iran Mirror)</button>
         </div>
 
-        <hr style="margin:14px 0;">
 
-        <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap;">
-          <div>
-            <h4 style="margin-bottom:3px;" data-i18n="upd_zip_title">Offline ZIP update</h4>
-            <p class="hint" style="margin:0;" data-i18n="upd_zip_desc">Upload a MControl release ZIP (source with go.mod, or a pre-built binary).</p>
-          </div>
-          <div class="flexw" style="gap:8px;">
-            <input type="file" id="upd-zip-file" accept=".zip" style="display:none;" onchange="onOfflineZipPicked()">
-            <button type="button" class="btn btn-warn btn-sm" id="btn-zip-upd" onclick="$('upd-zip-file').click()" data-i18n="btn_upload_zip">Upload &amp; install ZIP</button>
-          </div>
-        </div>
 
         <div id="upd-progress-box" style="display:none; margin-top:14px; padding-top:12px; border-top:1px solid var(--border);">
           <div class="toolbar" style="margin-bottom:8px;"><h4 id="upd-stage">---</h4><span class="badge b-ok" id="upd-state-lbl">RUNNING</span></div>
@@ -15051,10 +15067,23 @@ async function loadTunnels() {
     const cachedPing = (typeof TUN_LIVE_PINGS !== 'undefined' && TUN_LIVE_PINGS[String(tu.id)]) ? TUN_LIVE_PINGS[String(tu.id)].ping_ms : '...';
     const pCls = pingBadgeClass(cachedPing);
     const vips = getTunnelVipList(tu);
-    const descParts = [`Tunnel Port :${tu.tunnel_port}`];
+    const trRawStr = String(tu.transport || '');
+    const ipModePart = trRawStr.includes('@') ? trRawStr.split('@')[1].toLowerCase() : (engRaw === 'ip6gre' ? 'v6' : 'v4');
+    const irIsV6 = (ipModePart === 'v6' || ipModePart === '6to6' || ipModePart === 'v64' || ipModePart === '6to4' || engRaw === 'ip6gre');
+    const frIsV6 = (ipModePart === 'v6' || ipModePart === '6to6' || ipModePart === 'v46' || engRaw === 'ip6gre');
+    const irSrvObj = (typeof SERVERS !== 'undefined' && Array.isArray(SERVERS)) ? SERVERS.find(x => +x.id === +tu.iran_server_id) : null;
+    const forSrvObjEarly = (typeof SERVERS !== 'undefined' && Array.isArray(SERVERS)) ? SERVERS.find(x => +x.id === +tu.foreign_server_id) : null;
+    const irShowIP = (irIsV6 && irSrvObj && irSrvObj.ipv6 && irSrvObj.ipv6 !== 'N/A') ? irSrvObj.ipv6 : (tu.iran_host || '');
+    const frShowIP = (frIsV6 && forSrvObjEarly && forSrvObjEarly.ipv6 && forSrvObjEarly.ipv6 !== 'N/A') ? forSrvObjEarly.ipv6 : (tu.foreign_host || '');
+    const irVerTag = irIsV6 ? 'IPv6' : 'IPv4';
+    const frVerTag = frIsV6 ? 'IPv6' : 'IPv4';
+    const stackLbl = (irIsV6 !== frIsV6) ? `${irVerTag} ⇄ ${frVerTag}` : irVerTag;
+
+    const descParts = [`Tunnel Port :${tu.tunnel_port}`, stackLbl];
     if (tu.subnet) descParts.push(`Core ${esc(tu.subnet)}.1⇄.2`);
     if (tu.lb_mode && tu.lb_mode !== 'none') descParts.push(`LB ${esc(tu.lb_mode.toUpperCase())}`);
-    const routeTxt = `${tu.iran_name || 'Iran'} (${tu.iran_host || ''}) ⇄ ${tu.foreign_name || 'Foreign'} (${tu.foreign_host || ''})`;
+    const routeTxt = `${tu.iran_name || 'Iran'} (${irShowIP}) [${irVerTag}] ⇄ ${tu.foreign_name || 'Foreign'} (${frShowIP}) [${frVerTag}]`;
+    const routeHtml = `${esc(tu.iran_name || 'Iran')} (${esc(irShowIP)})<span class="tun-ip-tag ${irIsV6 ? 'is-v6' : 'is-v4'}">${irVerTag}</span> ⇄ ${esc(tu.foreign_name || 'Foreign')} (${esc(frShowIP)})<span class="tun-ip-tag ${frIsV6 ? 'is-v6' : 'is-v4'}">${frVerTag}</span>`;
     const vipBadgeHtml = vips.length
       ? `<span class="tun-vip-pill mono" onmouseenter="showTunVipTip(event, ${tu.id}, this)" onmouseleave="scheduleHideTunTip()" onclick="showTunVipTip(event, ${tu.id}, this, true)">+ ${vips.length} vIP</span>`
       : '';
@@ -15088,7 +15117,7 @@ async function loadTunnels() {
         </div>
 
         <div class="tun-line-route mono">
-          <span class="tun-route-txt" title="${esc(routeTxt)}">${esc(routeTxt)}</span>
+          <span class="tun-route-txt" title="${esc(routeTxt)}">${routeHtml}</span>
           ${vipBadgeHtml}
         </div>
 
@@ -18524,7 +18553,7 @@ function startUpdatePolling() {
       if (j.done) {
         clearInterval(updPollTimer);
         if (j.success) { toast(t('upd_done_wait')); setTimeout(() => location.reload(), 3500); }
-        else { toast(j.error || t('upd_failed'), true); $('btn-zip-upd').disabled = false; }
+        else { toast(j.error || t('upd_failed'), true); if ($('btn-zip-upd')) $('btn-zip-upd').disabled = false; }
       }
     } catch (e) {
       showUpdateProgress(100, t('upd_restarting'), null, 'RESTARTING');
@@ -18543,7 +18572,7 @@ async function uploadZip() {
   const inp = $('upd-zip-file');
   if (!inp.files || !inp.files[0]) { toast(t('restore_pick'), true); return; }
   if (!confirm(t('confirm_update', { s: 'ZIP' }))) return;
-  const btn = $('btn-zip-upd'); btn.disabled = true;
+  const btn = $('btn-zip-upd'); if (btn) btn.disabled = true;
   showUpdateProgress(8, t('upd_starting', { s: 'ZIP' }), null, 'UPLOADING');
   try {
     const fd = new FormData(); fd.append('file', inp.files[0]);
@@ -20881,7 +20910,7 @@ $('style-file').onchange = async event => {
 $('btn-reset-custom').onclick = () => { colorDraft=null; custom = {}; applyTheme(); renderStudio(); renderThemes(); };
 
 $('btn-upd-check').onclick = () => checkUpdates(true);
-$('btn-zip-upd').onclick = () => $('upd-zip-file').click();
+if ($('btn-zip-upd') && $('upd-zip-file')) $('btn-zip-upd').onclick = () => $('upd-zip-file').click();
 $('btn-save-settings').onclick = saveSettings;
 $('btn-pw').onclick = changePass;
 $('btn-backup').onclick = downloadBackup;

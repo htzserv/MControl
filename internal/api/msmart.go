@@ -746,15 +746,8 @@ func benchResolveEndpoint(listener, dialer *db.Server, mode string) benchEndpoin
 		if lnHasV6 && dlHasV6 {
 			ep.addr = strings.TrimSpace(listener.IPv6)
 		}
-	case "v64":
-		if lnHasV6 {
-			ep.bind = "[::]"
-			ep.prep = benchDualStackPrep
-		}
-	case "v46":
-		if lnHasV6 {
-			ep.bind = "[::]"
-		}
+	case "v64", "v46":
+		ep.bind = "0.0.0.0"
 		ep.prep = benchDualStackPrep
 	}
 	ep.wire = "IPv4"
