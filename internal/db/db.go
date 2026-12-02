@@ -346,7 +346,7 @@ func (s *Store) migrate() error {
 // Snapshot writes a consistent copy of the live database to dst (dst must not exist).
 func stripDeviceLicenseRows(dbPath string) {
 	if tmpDB, err := sql.Open("sqlite", dbPath); err == nil {
-		_, _ = tmpDB.Exec(`DELETE FROM settings WHERE k IN ('license_cfg_v2_enc','license_lease_v2_env','license_cut_active_tuns','license_cfg_enc','license_lease_env','license_installed_at')`)
+		_, _ = tmpDB.Exec(`DELETE FROM settings WHERE key IN ('license_cfg_v2_enc','license_lease_v2_env','license_cut_active_tuns','license_cfg_enc','license_lease_env','license_installed_at')`)
 		_ = tmpDB.Close()
 	}
 }

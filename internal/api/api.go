@@ -893,6 +893,9 @@ func (h *Handler) Register(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/tunnels/{id}/metrics", h.auth(h.handleTunnelMetrics))
 	mux.HandleFunc("POST /api/tunnels/{id}/rotate-port", h.auth(h.handleTunnelRotatePort))
 	mux.HandleFunc("POST /api/tunnels/multihop", h.auth(h.handleCreateMultiHopTunnel))
+	mux.HandleFunc("POST /api/tunnels/smart/start", h.auth(h.handleSmartTunnelStart))
+	mux.HandleFunc("GET /api/tunnels/smart/status", h.auth(h.handleSmartTunnelStatus))
+	mux.HandleFunc("POST /api/tunnels/smart/stop", h.auth(h.handleSmartTunnelStop))
 	mux.HandleFunc("POST /api/pro/edge-scan", h.auth(h.handleEdgeIPScan))
 	mux.HandleFunc("POST /api/servers/{id}/fw/lock-master", h.auth(h.handleServerFirewallLockMaster))
 	mux.HandleFunc("POST /api/fleet/exec", h.auth(h.handleFleetExec))
@@ -1448,14 +1451,31 @@ func (h *Handler) handleUpdateServer(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
+	var newGeo *geo.Info
+	if req.Host != old.Host {
+		g := geo.LookupWithProxy(req.Host, h.geoSocksProxy())
+		newGeo = &g
+	}
+	if req.Role == "" || req.Role == "auto" {
+		if newGeo != nil && newGeo.CountryCode != "" {
+			if strings.EqualFold(newGeo.CountryCode, "IR") {
+				req.Role = "iran"
+			} else {
+				req.Role = "foreign"
+			}
+		} else if old.Role == "iran" || old.Role == "foreign" {
+			req.Role = old.Role
+		} else {
+			req.Role = "foreign"
+		}
+	}
 	endpointChanged := req.Host != old.Host || req.Port != old.Port
 	if err := h.store.UpdateServer(id, req.Name, req.Role, req.Host, req.Port, req.Username, req.AuthType, req.Secret, endpointChanged, req.UseOutbound); err != nil {
 		fail(w, http.StatusInternalServerError, err.Error())
 		return
 	}
-	if req.Host != old.Host {
-		g := geo.LookupWithProxy(req.Host, h.geoSocksProxy())
-		_ = h.store.SetGeo(id, g.Country, g.CountryCode, g.Datacenter)
+	if newGeo != nil {
+		_ = h.store.SetGeo(id, newGeo.Country, newGeo.CountryCode, newGeo.Datacenter)
 	}
 	p, _ := h.probeServer(id)
 	perr := ""
@@ -2124,12 +2144,19 @@ func (h *Handler) handleBackupDB(w http.ResponseWriter, r *http.Request) {
 		entries = append(entries, zipEntry{"mcontrol.db", dbBytes}, zipEntry{".secret.key", keyBytes})
 	}
 
+	sslFound := 0
 	if isFull || secs["ssl"] {
 		if b, err := os.ReadFile(filepath.Join(h.store.DataDir(), "tls.crt")); err == nil {
 			entries = append(entries, zipEntry{"tls.crt", b})
+			sslFound++
 		}
 		if b, err := os.ReadFile(filepath.Join(h.store.DataDir(), "tls.key")); err == nil {
 			entries = append(entries, zipEntry{"tls.key", b})
+			sslFound++
+		}
+		if !needDB && sslFound == 0 {
+			fail(w, http.StatusBadRequest, "no SSL certificate (tls.crt / tls.key) found on this panel")
+			return
 		}
 	}
 
