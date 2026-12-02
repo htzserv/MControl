@@ -1383,3 +1383,426 @@ func (h *Handler) checkSmartAutoSwitch(t db.Tunnel, iranSrv, forSrv *db.Server, 
 		}
 	}
 }
+
+// ── Single-Protocol MSmart Tester (Manual New Tunnel Modal) ──────────────────
+// Runs a completely isolated ephemeral MSmart benchmark for ONE chosen protocol
+// between Iran and Foreign, then cleanly tears everything down without deploying.
+
+func (h *Handler) handleMSmartSingleTest(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		IranServerID    int64  `json:"iran_server_id"`
+		ForeignServerID int64  `json:"foreign_server_id"`
+		Engine          string `json:"engine"`
+		Transport       string `json:"transport"`
+		IPMode          string `json:"ip_mode"`
+		TunnelPort      int    `json:"tunnel_port"`
+	}
+	if !readJSON(w, r, &req) {
+		return
+	}
+	if req.IranServerID <= 0 || req.ForeignServerID <= 0 || req.IranServerID == req.ForeignServerID {
+		fail(w, http.StatusBadRequest, "select two distinct servers (Iran & Foreign)")
+		return
+	}
+	eng := strings.ToLower(strings.TrimSpace(req.Engine))
+	if eng == "backhaul_mux" {
+		eng = "backhaul"
+	}
+	switch eng {
+	case "backhaul", "rathole", "paqet", "gre", "ip6gre", "ipip", "vxlan", "wireguard":
+	default:
+		fail(w, http.StatusBadRequest, "unsupported engine: "+eng)
+		return
+	}
+	trans := strings.ToLower(strings.TrimSpace(req.Transport))
+	if trans == "" {
+		if eng == "backhaul" {
+			trans = "tlsmux"
+		} else if eng == "rathole" {
+			trans = "tcp"
+		} else if eng == "paqet" {
+			trans = "kcp"
+		} else {
+			trans = "raw"
+		}
+	}
+	ipMode := strings.ToLower(strings.TrimSpace(req.IPMode))
+	if ipMode == "" {
+		if eng == "ip6gre" {
+			ipMode = "v6"
+		} else {
+			ipMode = "v4"
+		}
+	}
+
+	iran, err := h.store.GetServerWithSecret(req.IranServerID)
+	if err != nil {
+		fail(w, http.StatusNotFound, "Iran server not found")
+		return
+	}
+	foreign, err := h.store.GetServerWithSecret(req.ForeignServerID)
+	if err != nil {
+		fail(w, http.StatusNotFound, "Foreign server not found")
+		return
+	}
+
+	isKernelCand := eng == "gre" || eng == "ip6gre" || eng == "ipip" || eng == "vxlan" || eng == "wireguard"
+	isEphemDirect := eng == "backhaul" || eng == "rathole"
+	isRawUDP := eng == "backhaul" && trans == "udp"
+	isUDPCarrier := isRawUDP || trans == "kcp" || trans == "kcpmux" || trans == "quic" || trans == "quicmux" || eng == "paqet"
+	isTLSBased := trans == "tls" || trans == "tlsmux" || trans == "wss" || trans == "wssmux" ||
+		trans == "xhttps" || trans == "xhttpsmux" || trans == "reality" || trans == "realitymux" ||
+		trans == "grpc" || trans == "quic" || trans == "quicmux" || trans == "failover"
+
+	label := strings.ToUpper(eng)
+	if isEphemDirect || eng == "paqet" {
+		label += " " + strings.ToUpper(trans)
+	}
+	label += " (" + strings.ToUpper(ipMode) + ")"
+
+	// Probe live global IPv6 when IPv6 / dual / mixed is requested
+	modeEff := ipMode
+	if (modeEff == "v6" || modeEff == "v64" || modeEff == "v46" || modeEff == "6to6" || modeEff == "dual" || eng == "ip6gre") && modeEff != "6to4" {
+		var wg6 sync.WaitGroup
+		var v6I, v6F string
+		wg6.Add(2)
+		go func() { defer wg6.Done(); v6I = h.probeServerGlobalIPv6(iran) }()
+		go func() { defer wg6.Done(); v6F = h.probeServerGlobalIPv6(foreign) }()
+		wg6.Wait()
+		if v6I != "" {
+			iran.IPv6 = v6I
+		}
+		if v6F != "" {
+			foreign.IPv6 = v6F
+		}
+		irHasV6 := strings.Contains(iran.IPv6, ":") && iran.IPv6 != "N/A"
+		frHasV6 := strings.Contains(foreign.IPv6, ":") && foreign.IPv6 != "N/A"
+		if modeEff == "v6" || modeEff == "6to6" || eng == "ip6gre" {
+			if !irHasV6 && !frHasV6 {
+				writeJSON(w, http.StatusOK, map[string]any{"ok": true, "passed": false, "label": label, "error": "Neither Iran nor Foreign server has a routable IPv6 address"})
+				return
+			}
+			if !irHasV6 || !frHasV6 {
+				if isEphemDirect {
+					if irHasV6 {
+						modeEff = "v64"
+					} else {
+						modeEff = "v46"
+					}
+				} else if isKernelCand {
+					missingSide := "Foreign"
+					if !irHasV6 {
+						missingSide = "Iran"
+					}
+					writeJSON(w, http.StatusOK, map[string]any{"ok": true, "passed": false, "label": label, "error": missingSide + " server has no routable IPv6"})
+					return
+				}
+			}
+		}
+	}
+
+	// Bidirectional TCP preflight for TCP userspace transports
+	fixedCtrl := 0
+	if req.TunnelPort >= 1 && req.TunnelPort <= 65535 {
+		fixedCtrl = req.TunnelPort
+	}
+	effCtrlPort := fixedCtrl
+	useRevDial := false
+	if isEphemDirect && !isUDPCarrier {
+		ep := benchResolveEndpoint(iran, foreign, modeEff)
+		pth := h.benchPreflight(iran, foreign, ep, fixedCtrl)
+		if pth.state == benchPathFail && fixedCtrl == 0 {
+			stdPorts := []int{443, 8443, 2053, 5201, 3080, 8080}
+			busyIran := h.benchBusyPorts(iran, stdPorts...)
+			for _, sp := range stdPorts {
+				if busyIran[sp] {
+					continue
+				}
+				if fb := h.benchPreflight(iran, foreign, ep, sp); fb.state == benchPathOK {
+					pth = fb
+					break
+				}
+			}
+		}
+		if pth.state == benchPathFail {
+			revMode := modeEff
+			if revMode == "v64" {
+				revMode = "v46"
+			} else if revMode == "v46" {
+				revMode = "v64"
+			}
+			revEp := benchResolveEndpoint(foreign, iran, revMode)
+			rpf := h.benchPreflight(foreign, iran, revEp, fixedCtrl)
+			if rpf.state == benchPathOK {
+				pth = benchPath{state: benchPathOK, port: rpf.port, revDial: true}
+			}
+		}
+		if pth.state == benchPathFail {
+			reason := pth.reason
+			if reason == "" {
+				reason = "TCP control path blocked between Iran and Foreign"
+			}
+			writeJSON(w, http.StatusOK, map[string]any{"ok": true, "passed": false, "label": label, "error": reason})
+			return
+		}
+		if pth.revDial {
+			useRevDial = true
+		}
+		if pth.port > 0 {
+			effCtrlPort = pth.port
+		}
+	}
+
+	srvNode, cliNode := iran, foreign
+	srvLabel, cliLabel := "Iran", "Foreign"
+	effModeExec := modeEff
+	if isEphemDirect && useRevDial {
+		srvNode, cliNode = foreign, iran
+		srvLabel, cliLabel = "Foreign", "Iran"
+		if effModeExec == "v64" {
+			effModeExec = "v46"
+		} else if effModeExec == "v46" {
+			effModeExec = "v64"
+		}
+	}
+
+	usedPorts := map[int]bool{}
+	needIranCtrl := !isEphemDirect || !useRevDial
+	needForCtrl := !isEphemDirect || useRevDial
+	candCtrlPort, candDataPort, perr := h.benchPickPorts(iran, foreign, usedPorts, effCtrlPort, needIranCtrl, needForCtrl)
+	if perr != nil {
+		writeJSON(w, http.StatusOK, map[string]any{"ok": true, "passed": false, "label": label, "error": perr.Error()})
+		return
+	}
+
+	ephemTag := benchRandHex(3)
+	ephemID := int64(benchIDBase + benchRandInt(1, 65000))
+	ephemSub := fmt.Sprintf("10.%d.%d", benchRandInt(241, 249), benchRandInt(10, 240))
+	ephemTok := "mt_" + benchRandHex(6)
+	dir := "/tmp/mc-bench-" + ephemTag
+	fwTag := "mc_bench_" + ephemTag
+
+	teardownCand := fmt.Sprintf(`if [ -f %[1]s/sink.pid ]; then kill -9 "$(cat %[1]s/sink.pid 2>/dev/null)" 2>/dev/null || true; fi
+if [ -f %[1]s/tun.pid ]; then kill -9 "$(cat %[1]s/tun.pid 2>/dev/null)" 2>/dev/null || true; fi
+rm -rf %[1]s 2>/dev/null || true
+systemctl disable --now mcontrol-tun-%[2]d.service 2>/dev/null || true
+rm -f /etc/systemd/system/mcontrol-tun-%[2]d.service /etc/mcontrol/tunnels/mcontrol-tun-%[2]d.* 2>/dev/null || true
+ip link del mctun%[2]d 2>/dev/null || true
+ip tunnel del mctun%[2]d 2>/dev/null || true
+ip link del sit_mctun%[2]d 2>/dev/null || true
+ip tunnel del sit_mctun%[2]d 2>/dev/null || true
+for tbl in nat raw mangle filter; do
+  for ipt in iptables ip6tables; do
+    command -v "$ipt" >/dev/null 2>&1 || continue
+    if "$ipt"-save -t "$tbl" 2>/dev/null | grep -qE 'mc_tun_%[2]d([^0-9]|$)'; then
+      "$ipt"-save -t "$tbl" 2>/dev/null | grep -vE 'mc_tun_%[2]d([^0-9]|$)' | "$ipt"-restore -w 5 -T "$tbl" 2>/dev/null || true
+    fi
+  done
+done
+`, dir, ephemID) + benchFwCloseScript(fwTag)
+
+	doTeardown := func() {
+		var cwg sync.WaitGroup
+		cwg.Add(2)
+		go func() { defer cwg.Done(); _ = h.runOnServer(iran, teardownCand, 12*time.Second) }()
+		go func() { defer cwg.Done(); _ = h.runOnServer(foreign, teardownCand, 12*time.Second) }()
+		cwg.Wait()
+	}
+	defer doTeardown()
+
+	// STEP A: Start MSmart dual TCP+UDP benchSinkPy on cliNode FIRST
+	srvSink := fmt.Sprintf(`command -v python3 >/dev/null 2>&1 || { echo "SINK_ERR=python3 missing on %[4]s"; exit 0; }
+rm -rf %[1]s && mkdir -p %[1]s
+cat <<'PYEOF' > %[1]s/sink.py
+%[2]sPYEOF
+nohup python3 %[1]s/sink.py %[3]d 45 %[1]s </dev/null >%[1]s/sink.log 2>&1 &
+echo $! > %[1]s/sink.pid
+sleep 0.25
+echo "SINK_OK"`, dir, benchSinkPy, candDataPort, cliLabel)
+
+	sinkRes := h.runOnServer(cliNode, srvSink, 10*time.Second)
+	if strings.Contains(sinkRes.Output, "SINK_ERR=") || sinkRes.Err != nil {
+		writeJSON(w, http.StatusOK, map[string]any{"ok": true, "passed": false, "label": label, "error": "python3 missing or sink failed on " + cliLabel})
+		return
+	}
+
+	// STEP B: Start ephemeral tunnel (userspace OR kernel/paqet)
+	var rI, rF sshclient.Result
+	if isEphemDirect {
+		srvStart, cliStart := buildEphemeralUserspaceBench(ephemTag, eng, trans, effModeExec, ephemTok, candCtrlPort, candDataPort, srvNode, cliNode)
+		rI = h.runOnServer(srvNode, srvStart, 18*time.Second)
+		if rI.Err == nil {
+			rF = h.runOnServer(cliNode, cliStart, 18*time.Second)
+		}
+	} else {
+		transMode := trans
+		if modeEff != "" && modeEff != "v4" {
+			transMode = trans + "@" + modeEff
+		}
+		tun := &db.Tunnel{
+			ID:         ephemID,
+			Name:       "mtest-" + ephemTag,
+			Engine:     eng,
+			Transport:  transMode,
+			TunnelPort: candCtrlPort,
+			Token:      ephemTok,
+			Forwarder:  "iptables",
+			Subnet:     ephemSub,
+		}
+		iranDeploy, forDeploy := buildTunnelDeployScripts(tun, iran, foreign, []int{candDataPort})
+		fwOpen := benchFwOpenScript(candCtrlPort, fwTag, true)
+		var kwg sync.WaitGroup
+		kwg.Add(2)
+		go func() { defer kwg.Done(); rI = h.runOnServer(iran, benchBasePrep+fwOpen+iranDeploy, 25*time.Second) }()
+		go func() { defer kwg.Done(); rF = h.runOnServer(foreign, benchBasePrep+fwOpen+forDeploy, 25*time.Second) }()
+		kwg.Wait()
+	}
+
+	if rI.Err != nil || rF.Err != nil {
+		var errs []string
+		if rI.Err != nil {
+			errs = append(errs, cleanSmartSideErr(srvLabel, rI))
+		}
+		if rF.Err != nil {
+			errs = append(errs, cleanSmartSideErr(cliLabel, rF))
+		}
+		writeJSON(w, http.StatusOK, map[string]any{"ok": true, "passed": false, "label": label, "error": strings.Join(errs, " | ")})
+		return
+	}
+
+	// STEP C: Wait for forwarded port + verify client didn't crash on handshake
+	if isEphemDirect {
+		ssFlag := "-tln"
+		if isRawUDP {
+			ssFlag = "-uln"
+		}
+		settle := "0.35"
+		if isTLSBased {
+			settle = "1.1"
+		}
+		waitEst := fmt.Sprintf(`if command -v ss >/dev/null 2>&1; then
+  for _ in 1 2 3 4 5 6 7 8; do
+    if [ -f %[1]s/tun.pid ] && ! kill -0 "$(cat %[1]s/tun.pid 2>/dev/null)" 2>/dev/null; then break; fi
+    ss %[2]s 2>/dev/null | awk 'NR>1{print $4}' | grep -Eq '(:|\.)%[3]d$' && break
+    sleep 0.35
+  done
+fi
+sleep %[4]s`, dir, ssFlag, candDataPort, settle)
+		_ = h.runOnServer(srvNode, waitEst, 9*time.Second)
+
+		chkCli := h.runOnServer(cliNode, fmt.Sprintf(`if [ -f %[1]s/tun.pid ] && ! kill -0 "$(cat %[1]s/tun.pid 2>/dev/null)" 2>/dev/null; then
+  cat %[1]s/run.log 2>/dev/null || true
+  exit 1
+fi`, dir), 5*time.Second)
+		if chkCli.Err != nil {
+			writeJSON(w, http.StatusOK, map[string]any{"ok": true, "passed": false, "label": label, "error": cleanSmartSideErr(cliLabel, chkCli)})
+			return
+		}
+	} else {
+		time.Sleep(1200 * time.Millisecond)
+	}
+
+	// STEP D: Run MSmart TCP or Raw UDP probe & throughput test
+	targetHost := "127.0.0.1"
+	if isKernelCand {
+		targetHost = ephemSub + ".2"
+	}
+	var cliTest string
+	if isRawUDP {
+		cliTest = "command -v python3 >/dev/null 2>&1 || { echo 'WORK_ERR=python3 not installed'; exit 0; }\n" +
+			"python3 - " + sshclient.ShQuote(targetHost) + " " + strconv.Itoa(candDataPort) + " <<'PYEOF' 2>&1\n" +
+			benchClientUdpPy + "PYEOF\n"
+	} else {
+		workers := 3
+		if strings.HasPrefix(trans, "xhttp") || strings.HasPrefix(trans, "quic") {
+			workers = 2
+		}
+		cliTest = "command -v python3 >/dev/null 2>&1 || { echo 'WORK_ERR=python3 not installed'; exit 0; }\n" +
+			"python3 - " + sshclient.ShQuote(targetHost) + " " + strconv.Itoa(candDataPort) + " " + strconv.Itoa(workers) + " <<'PYEOF' 2>&1\n" +
+			smartClientTcpPy + "PYEOF\n"
+	}
+
+	tOut := h.runOnServer(srvNode, cliTest, 24*time.Second)
+	mbps := parseIperfMbps(tOut.Output)
+	pingMs, jitterMs, lossPct := 0.0, 0.0, 100.0
+	if m := tcpPingRe.FindStringSubmatch(tOut.Output); len(m) == 2 {
+		pingMs, _ = strconv.ParseFloat(m[1], 64)
+	}
+	if m := tcpJitterRe.FindStringSubmatch(tOut.Output); len(m) == 2 {
+		jitterMs, _ = strconv.ParseFloat(m[1], 64)
+	}
+	if m := tcpLossRe.FindStringSubmatch(tOut.Output); len(m) == 2 {
+		lossPct, _ = strconv.ParseFloat(m[1], 64)
+	}
+
+	if isRawUDP || mbps == 0 {
+		stRes := h.runOnServer(cliNode, fmt.Sprintf("sleep 0.2; cat %s/sink_stats.txt 2>/dev/null || true", dir), 5*time.Second)
+		if isRawUDP {
+			udpDur := 3.2
+			if m := udpDurRe.FindStringSubmatch(tOut.Output); len(m) == 2 {
+				if v, e := strconv.ParseFloat(m[1], 64); e == nil && v >= 0.5 {
+					udpDur = v
+				}
+			}
+			if m := sinkUdpRxRe.FindStringSubmatch(stRes.Output); len(m) == 2 {
+				if rx, e := strconv.ParseInt(m[1], 10, 64); e == nil && rx > 0 {
+					mbps = math.Round(((float64(rx)*8.0)/(udpDur*1e6))*10) / 10
+				}
+			}
+		} else if mbps == 0 {
+			if m := sinkTcpRxRe.FindStringSubmatch(stRes.Output); len(m) == 2 {
+				if rx, e := strconv.ParseInt(m[1], 10, 64); e == nil && rx > 0 {
+					mbps = math.Round(((float64(rx)*8.0)/(2.0*1e6))*10) / 10
+				}
+			}
+		}
+	}
+
+	passed := mbps > 0 || (pingMs > 0 && lossPct < 100)
+	if !passed {
+		errMsg := "No end-to-end response"
+		for _, ln := range strings.Split(tOut.Output, "\n") {
+			if strings.HasPrefix(strings.TrimSpace(ln), "WORK_ERR=") {
+				errMsg = strings.TrimPrefix(strings.TrimSpace(ln), "WORK_ERR=")
+				break
+			}
+		}
+		if isEphemDirect {
+			clLog := h.runOnServer(cliNode, fmt.Sprintf("tail -n 6 %s/run.log 2>/dev/null || true", dir), 4*time.Second)
+			cleaned := cleanSmartSideErr(cliLabel, sshclient.Result{Output: clLog.Output})
+			lowC := strings.ToLower(cleaned)
+			if strings.Contains(lowC, "err") || strings.Contains(lowC, "fatal") || strings.Contains(lowC, "fail") || strings.Contains(lowC, "tls") {
+				errMsg = cleaned
+			}
+		}
+		writeJSON(w, http.StatusOK, map[string]any{
+			"ok": true, "passed": false, "label": label, "error": errMsg,
+		})
+		return
+	}
+
+	resList := []BenchResult{{
+		Engine:    eng,
+		Transport: trans,
+		IPMode:    modeEff,
+		Label:     label,
+		OK:        true,
+		Mbps:      mbps,
+		PingMs:    math.Round(pingMs*10) / 10,
+		JitterMs:  math.Round(jitterMs*10) / 10,
+		LossPct:   math.Round(lossPct*10) / 10,
+	}}
+	rankBenchResults(resList, "balanced")
+	r0 := resList[0]
+
+	writeJSON(w, http.StatusOK, map[string]any{
+		"ok":        true,
+		"passed":    true,
+		"label":     r0.Label,
+		"ping_ms":   r0.PingMs,
+		"jitter_ms": r0.JitterMs,
+		"loss_pct":  r0.LossPct,
+		"mbps":      r0.Mbps,
+		"score":     r0.Score,
+	})
+}

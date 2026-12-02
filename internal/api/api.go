@@ -897,6 +897,7 @@ func (h *Handler) Register(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/tunnels/smart/status", h.auth(h.handleSmartTunnelStatus))
 	mux.HandleFunc("POST /api/tunnels/smart/stop", h.auth(h.handleSmartTunnelStop))
 	mux.HandleFunc("POST /api/tunnels/pair-ping", h.auth(h.handleTunnelPairPing))
+	mux.HandleFunc("POST /api/tunnels/msmart-test", h.auth(h.handleMSmartSingleTest))
 	mux.HandleFunc("GET /api/tunnels/smart/autofailover", h.auth(h.handleSmartAutoFailoverList))
 	mux.HandleFunc("POST /api/tunnels/smart/autofailover", h.auth(h.handleSmartAutoFailoverToggle))
 	mux.HandleFunc("POST /api/files/copy-between", h.auth(h.handleCopyFileBetweenServers))

@@ -4759,23 +4759,29 @@ body.tp-srv-cdock #srv-country-dock { display: none !important; }
 }
 @media (max-width: 768px) {
   .fab-tun { bottom: 132px !important; inset-inline-end: 18px !important; }
-  
-/* ── Real Tunnel Connected / Disconnected Indicator Pill ── */
+  .tab-settings-fab { bottom: 78px !important; }
+}
+
+/* ── Real Tunnel Connected / Disconnected Indicator Pill (Global — Desktop + Mobile) ── */
 .tun-conn-pill {
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  padding: 2px 9px;
-  border-radius: 999px;
-  font-size: .66rem;
-  font-weight: 900;
+  padding: 3px 10px;
+  border-radius: var(--rb, 999px);
+  font-size: .68rem;
+  font-weight: 800;
   letter-spacing: .02em;
+  line-height: 1.25;
+  white-space: nowrap;
   border: 1.2px solid var(--border);
-  background: var(--row);
+  background: color-mix(in srgb, var(--row) 88%, transparent);
   color: var(--muted);
   cursor: pointer;
-  transition: all .18s ease;
+  user-select: none;
+  transition: transform .14s ease, border-color .18s ease, background .18s ease;
 }
+.tun-conn-pill:hover { transform: translateY(-1px); opacity: .94; }
 .tun-conn-pill .tc-dot {
   width: 7px;
   height: 7px;
@@ -4785,8 +4791,8 @@ body.tp-srv-cdock #srv-country-dock { display: none !important; }
 }
 .tun-conn-pill.is-conn {
   color: var(--green, #10b981);
-  border-color: color-mix(in srgb, var(--green, #10b981) 55%, var(--border));
-  background: color-mix(in srgb, var(--green, #10b981) 14%, var(--surface));
+  border-color: color-mix(in srgb, var(--green, #10b981) 52%, transparent);
+  background: color-mix(in srgb, var(--green, #10b981) 16%, transparent);
 }
 .tun-conn-pill.is-conn .tc-dot {
   background: var(--green, #10b981);
@@ -4794,16 +4800,25 @@ body.tp-srv-cdock #srv-country-dock { display: none !important; }
 }
 .tun-conn-pill.is-disc {
   color: var(--red, #ef4444);
-  border-color: color-mix(in srgb, var(--red, #ef4444) 55%, var(--border));
-  background: color-mix(in srgb, var(--red, #ef4444) 14%, var(--surface));
+  border-color: color-mix(in srgb, var(--red, #ef4444) 52%, transparent);
+  background: color-mix(in srgb, var(--red, #ef4444) 15%, transparent);
 }
 .tun-conn-pill.is-disc .tc-dot {
   background: var(--red, #ef4444);
   box-shadow: 0 0 8px var(--red, #ef4444);
 }
-
-.tab-settings-fab { bottom: 78px !important; }
+body.light-mode .tun-conn-pill.is-conn {
+  color: #047857;
+  background: rgba(16, 185, 129, .14);
+  border-color: rgba(16, 185, 129, .45);
 }
+body.light-mode .tun-conn-pill.is-disc {
+  color: #b91c1c;
+  background: rgba(239, 68, 68, .13);
+  border-color: rgba(239, 68, 68, .42);
+}
+body.tp-tun-cols-3 #tunnels-list .tun-conn-pill { font-size: .65rem; padding: 2px 8px; }
+body.tp-tun-cols-4 #tunnels-list .tun-conn-pill { font-size: .61rem; padding: 2px 6px; }
 
 body.tp-mon-inc .mon-inc-card { display: none !important; }
 body.tp-mon-hero #tab-monitor > .toolbar .hint { display: none !important; }
@@ -16129,7 +16144,7 @@ async function loadTunnels() {
     const engRaw = String(tu.engine || 'gre').toLowerCase();
     const engCls = 'eng-' + (['gre','ip6gre','vxlan','ipip','wireguard','backhaul','rathole','paqet'].includes(engRaw) ? engRaw : 'gre');
     const engBadge = esc(engRaw.toUpperCase()) + (tu.transport && engRaw === 'backhaul' ? ':' + esc(String(tu.transport).split('@')[0].toUpperCase()) : '');
-    const cachedPing = (typeof TUN_LIVE_PINGS !== 'undefined' && TUN_LIVE_PINGS[String(tu.id)]) ? TUN_LIVE_PINGS[String(tu.id)].ping_ms : '...';
+    const cachedPing = (typeof TUN_LIVE_PINGS !== 'undefined' && TUN_LIVE_PINGS[String(tu.id)] && TUN_LIVE_PINGS[String(tu.id)].ping_ms) ? TUN_LIVE_PINGS[String(tu.id)].ping_ms : '...';
     const pCls = pingBadgeClass(cachedPing);
     const vips = getTunnelVipList(tu);
     const descParts = [`Tunnel Port :${tu.tunnel_port}`];
@@ -25895,6 +25910,24 @@ async function refreshTunnelLivePings(onlyId) {
         });
       }
     });
+    // Clear any stale '...' on tunnels that returned no live-ping entry (e.g. deleted/offline Iran node)
+    const checkIds = onlyId ? [String(onlyId)] : (TUNNELS || []).map(x => String(x.id));
+    checkIds.forEach(tid => {
+      if (r.pings[tid]) return;
+      document.querySelectorAll(`[data-tun-ping="${tid}"]`).forEach(el => {
+        if (!el.textContent || el.textContent.trim() === '...') el.textContent = 'N/A';
+      });
+      document.querySelectorAll(`[data-tun-ping-wrap="${tid}"]`).forEach(w => {
+        w.classList.remove('ping-good', 'ping-mid', 'ping-bad');
+        w.classList.add('ping-na');
+      });
+      document.querySelectorAll(`[data-tun-conn="${tid}"]`).forEach(el => {
+        if (!el.textContent || el.textContent.includes('...') || el.textContent === 'CHECKING...') el.textContent = 'DISCONNECTED';
+      });
+      document.querySelectorAll(`[data-tun-conn-wrap="${tid}"]`).forEach(w => {
+        if (!w.classList.contains('is-conn')) w.classList.add('is-disc');
+      });
+    });
   } catch (e) {
   } finally {
     if (!onlyId) _tunPingBusy = false;
@@ -29819,11 +29852,11 @@ function renderM4SmartState(j) {
     <div class="row2">
       <div class="field">
         <label id="m4-nt-lbl-ir">🇮🇷 Iran Server</label>
-        <select id="m4-nt-iran" class="m4-bubble-sel" style="width:100% !important;" onchange="m4ResetPairPing()"></select>
+        <select id="m4-nt-iran" class="m4-bubble-sel" style="width:100% !important;" onchange="m4ResetPairPing(); m4ResetProtoTest()"></select>
       </div>
       <div class="field">
         <label id="m4-nt-lbl-fr">🌍 Foreign Server</label>
-        <select id="m4-nt-for" class="m4-bubble-sel" style="width:100% !important;" onchange="m4ResetPairPing()"></select>
+        <select id="m4-nt-for" class="m4-bubble-sel" style="width:100% !important;" onchange="m4ResetPairPing(); m4ResetProtoTest()"></select>
       </div>
     </div>
 
@@ -29838,29 +29871,27 @@ function renderM4SmartState(j) {
 
     <div class="row2">
       <div class="field">
-        <label id="m4-nt-lbl-eng">Engine</label>
+        <label id="m4-nt-lbl-eng">Engine (Ranked #1–#7)</label>
         <select id="m4-nt-eng" class="m4-bubble-sel" style="width:100% !important;" onchange="onM4TunEngChange()">
-          <option value="backhaul">Backhaul</option>
-          <option value="backhaul_mux">Backhaul MUX</option>
-          <option value="gre">GRE</option>
-          <option value="ip6gre">IP6GRE</option>
-          <option value="ipip">IPIP</option>
-          <option value="vxlan">VXLAN</option>
-          <option value="wireguard">WireGuard</option>
-          <option value="rathole">Rathole</option>
-          <option value="paqet">Paqet</option>
+          <option value="backhaul_mux">#1 ★ Backhaul MUX</option>
+          <option value="gre">#2 ★ GRE (Kernel IPv4 / 6to4)</option>
+          <option value="ip6gre">#3 ★ IP6GRE (Kernel IPv6)</option>
+          <option value="backhaul">#4 Backhaul (Direct TCP/TLS)</option>
+          <option value="udp_group">#5 UDP Protocols (WG / KCP / QUIC / Paqet / VXLAN)</option>
+          <option value="rathole">#6 Rathole (Rust)</option>
+          <option value="ipip">#7 IPIP (Kernel IPv4)</option>
         </select>
       </div>
       <div class="field">
-        <label id="m4-nt-lbl-tr">Transport</label>
-        <select id="m4-nt-tr" class="m4-bubble-sel" style="width:100% !important;"></select>
+        <label id="m4-nt-lbl-tr">Transport (Ranked)</label>
+        <select id="m4-nt-tr" class="m4-bubble-sel" style="width:100% !important;" onchange="onM4TunTrChange()"></select>
       </div>
     </div>
 
     <div class="row2">
       <div class="field">
         <label id="m4-nt-lbl-ipm">IP Version</label>
-        <select id="m4-nt-ipm" class="m4-bubble-sel" style="width:100% !important;">
+        <select id="m4-nt-ipm" class="m4-bubble-sel" style="width:100% !important;" onchange="m4ResetProtoTest()">
           <option value="v4">IPv4</option>
           <option value="dual">Dual-Stack (IPv4 + IPv6)</option>
           <option value="v6">IPv6</option>
@@ -29872,6 +29903,15 @@ function renderM4SmartState(j) {
         <label id="m4-nt-lbl-name">Tunnel Name (optional)</label>
         <input id="m4-nt-name" type="text" class="m4-bubble-inp" placeholder="Auto">
       </div>
+    </div>
+
+    <!-- Inline MSmart Single-Protocol Tester (Non-Destructive: Test Only) -->
+    <div class="m4-pp-bar" id="m4-pt-bar">
+      <div class="m4-pp-head">
+        <span style="font-size:.76rem; font-weight:800; color:var(--muted);" id="m4-pt-lbl">🧪 MSmart Protocol Test (Live Check)</span>
+        <button type="button" class="btn btn-warn btn-sm" id="m4-pt-btn" style="border-radius:999px; padding:3px 12px; font-size:.73rem;" onclick="runM4ProtoTest()">🧪 Test Protocol</button>
+      </div>
+      <div class="m4-pp-res" id="m4-pt-res" style="display:none;"></div>
     </div>
 
     <div class="field">
@@ -29952,41 +29992,81 @@ function renderM4SmartState(j) {
 <script>
 /* ═════════ MODE 4 — QUICK/PRO NEW TUNNEL + PAIR-PING + S2S COPY + CTRL+K ═════════ */
 const M4_TUN_TRANSPORTS = {
-  backhaul: [
-    ['tls','TLS (uTLS)'],
-    ['tcp','TCP'],
-    ['xhttps','XHTTPS (H2 + uTLS)'],
-    ['reality','REALITY (TLS 1.3)'],
-    ['wss','WSS (WebSocket + uTLS)'],
-    ['ws','WS (WebSocket)'],
-    ['xhttp','XHTTP'],
-    ['grpc','gRPC (HTTP/2 + uTLS)'],
-    ['obfs','OBFS (AEAD TCP)'],
-    ['kcp','KCP (UDP + FEC)'],
-    ['quic','QUIC (HTTP/3)'],
-    ['failover','Failover (Multi-Carrier)'],
-    ['udp','UDP']
-  ],
+  // #1 Engine: Backhaul MUX (TCP/TLS/HTTP only — all UDP moved to #5 UDP Protocols)
   backhaul_mux: [
-    ['tlsmux','TLSMUX (uTLS + smux)'],
-    ['tcpmux','TCPMUX (smux)'],
-    ['xhttpsmux','XHTTPSMUX (H2 + smux)'],
-    ['realitymux','REALITYMUX (TLS 1.3 + smux)'],
-    ['wssmux','WSSMUX (CDN + uTLS + smux)'],
-    ['wsmux','WSMUX (CDN + smux)'],
-    ['xhttpmux','XHTTPMUX (smux)'],
-    ['obfsmux','OBFSMUX (AEAD + smux)'],
-    ['kcpmux','KCPMUX (UDP + FEC + smux)'],
-    ['quicmux','QUICMUX (HTTP/3 + smux)']
+    ['tlsmux',     '#1 ★ TLSMUX (uTLS + smux)'],
+    ['tcpmux',     '#2 ★ TCPMUX (Fastest Clean Route)'],
+    ['xhttpsmux',  '#3 XHTTPSMUX (HTTP/2 + smux)'],
+    ['realitymux', '#4 REALITYMUX (Anti-Probe TLS 1.3)'],
+    ['wssmux',     '#5 WSSMUX (CDN + uTLS + smux)'],
+    ['obfsmux',    '#6 OBFSMUX (AEAD + smux)'],
+    ['wsmux',      '#7 WSMUX (CDN + smux)'],
+    ['xhttpmux',   '#8 XHTTPMUX (HTTP/2 smux)']
   ],
-  rathole: [['tcp','TCP'],['noise','Noise'],['tls','TLS'],['websocket','WebSocket']],
-  paqet: [['kcp','KCP (Raw)']],
-  gre: [['raw','GRE']],
-  ip6gre: [['raw','IP6GRE']],
-  ipip: [['raw','IPIP']],
-  vxlan: [['raw','VXLAN']],
-  wireguard: [['raw','WireGuard']]
+  // #2 Engine: GRE
+  gre: [
+    ['raw', '#1 ★ GRE (Kernel Raw — Max Speed)']
+  ],
+  // #3 Engine: IP6GRE
+  ip6gre: [
+    ['raw', '#1 ★ IP6GRE (Native IPv6 Kernel)']
+  ],
+  // #4 Engine: Backhaul Non-MUX (TCP/TLS/HTTP only — all UDP moved to #5 UDP Protocols)
+  backhaul: [
+    ['failover', '#1 ★ Failover (Multi-Carrier Auto)'],
+    ['tls',      '#2 ★ TLS (Auto-TLS + uTLS)'],
+    ['tcp',      '#3 TCP (Direct Low Overhead)'],
+    ['xhttps',   '#4 XHTTPS (HTTP/2 + uTLS)'],
+    ['reality',  '#5 REALITY (Anti-Probe TLS 1.3)'],
+    ['obfs',     '#6 OBFS (Obfuscated AEAD TCP)'],
+    ['grpc',     '#7 gRPC (HTTP/2 + uTLS)'],
+    ['wss',      '#8 WSS (WebSocket + uTLS)'],
+    ['ws',       '#9 WS (WebSocket)'],
+    ['xhttp',    '#10 XHTTP (Plain H2)']
+  ],
+  // #5 Engine: Unified UDP Protocols (ALL UDP-based tunnels ranked #1..#8)
+  udp_group: [
+    ['wireguard:raw',    '#1 ★ WireGuard (Kernel Encrypted UDP)'],
+    ['backhaul:kcpmux',  '#2 ★ Backhaul KCPMUX (UDP + FEC + smux)'],
+    ['backhaul:quicmux', '#3 Backhaul QUICMUX (HTTP/3 + smux)'],
+    ['backhaul:kcp',     '#4 Backhaul KCP (UDP + FEC Gaming)'],
+    ['backhaul:quic',    '#5 Backhaul QUIC (HTTP/3 TLS 1.3)'],
+    ['paqet:kcp',        '#6 Paqet (Raw Packet KCP UDP)'],
+    ['vxlan:raw',        '#7 VXLAN (Kernel L2 over UDP)'],
+    ['backhaul:udp',     '#8 Backhaul Raw UDP (Direct UDP)']
+  ],
+  // #6 Engine: Rathole
+  rathole: [
+    ['tcp',       '#1 ★ TCP (Lightweight Rust)'],
+    ['noise',     '#2 Noise (Encrypted)'],
+    ['tls',       '#3 TLS'],
+    ['websocket', '#4 WebSocket']
+  ],
+  // #7 Engine: IPIP
+  ipip: [
+    ['raw', '#1 ★ IPIP (Minimal IPv4-in-IPv4)']
+  ]
 };
+
+// Resolves UI (engine, transport) into exact backend API { apiEng, tr, isBH, isKernel }
+function resolveM4TunnelSelection() {
+  const uiEng = ($('m4-nt-eng') && $('m4-nt-eng').value) || 'backhaul_mux';
+  const rawTr = ($('m4-nt-tr') && $('m4-nt-tr').value) || '';
+  let apiEng = uiEng;
+  let tr = rawTr;
+  if (uiEng === 'backhaul_mux') {
+    apiEng = 'backhaul';
+    if (!tr) tr = 'tlsmux';
+  } else if (uiEng === 'udp_group') {
+    const parts = rawTr.split(':');
+    apiEng = parts[0] || 'wireguard';
+    tr = parts[1] || 'raw';
+  }
+  const isBH = (apiEng === 'backhaul');
+  const isKernel = ['gre','ip6gre','ipip','vxlan','wireguard'].includes(apiEng);
+  if (!tr) tr = isKernel ? 'raw' : (isBH ? 'tlsmux' : 'tcp');
+  return { uiEng, apiEng, tr, isBH, isKernel };
+}
 
 function applyM4TunModalLang() {
   const fa = (typeof lang !== 'undefined' && lang === 'fa');
@@ -29999,7 +30079,9 @@ function applyM4TunModalLang() {
   setT('m4-nt-lbl-fr', '🌍 Foreign Server', '🌍 سرور خارج');
   setT('m4-pp-lbl', '📡 Pair Ping (IPv4 & IPv6)', '📡 پینگ دوطرفه (IPv4 و IPv6)');
   setT('m4-pp-btn', '⚡ Ping Pair', '⚡ تست پینگ');
-  setT('m4-nt-lbl-eng', 'Engine', 'موتور تانل');
+  setT('m4-pt-lbl', '🧪 MSmart Protocol Test (Live Check)', '🧪 تست پروتکل انتخابی با MSmart');
+  setT('m4-pt-btn', '🧪 Test Protocol', '🧪 تست پروتکل');
+  setT('m4-nt-lbl-eng', 'Engine (Ranked #1–#7)', 'موتور تانل (رتبه‌بندی #۱ تا #۷)');
   setT('m4-nt-lbl-ipm', 'IP Version', 'نسخه IP');
   setT('m4-nt-lbl-name', 'Tunnel Name (optional)', 'نام تانل (اختیاری)');
   setT('m4-nt-lbl-ports', 'Forward Ports', 'پورت‌های فوروارد');
@@ -30007,12 +30089,17 @@ function applyM4TunModalLang() {
   setT('m4-nt-cancel', 'Cancel', 'انصراف');
   setT('m4-nt-deploy', '🚀 Deploy Tunnel', '🚀 راه‌اندازی تانل');
   setT('m4-st-lbl-autosw', '🛡️ Auto-Switch Transport on Outage (with Telegram Alert)', '🛡️ سوییچ خودکار ترنسپورت هنگام قطعی (با گزارش تلگرام)');
-  const curEng = ($('m4-nt-eng') && $('m4-nt-eng').value) || 'backhaul';
-  if ($('m4-nt-lbl-tr')) {
-    if (curEng === 'backhaul_mux') $('m4-nt-lbl-tr').textContent = fa ? 'ترنسپورت (Backhaul MUX)' : 'Transport (Backhaul MUX)';
-    else if (curEng === 'backhaul') $('m4-nt-lbl-tr').textContent = fa ? 'ترنسپورت (Backhaul)' : 'Transport (Backhaul)';
-    else $('m4-nt-lbl-tr').textContent = fa ? 'ترنسپورت' : 'Transport';
-  }
+  m4UpdateTunTrLabel();
+}
+
+function m4UpdateTunTrLabel() {
+  const fa = (typeof lang !== 'undefined' && lang === 'fa');
+  const curEng = ($('m4-nt-eng') && $('m4-nt-eng').value) || 'backhaul_mux';
+  if (!$('m4-nt-lbl-tr')) return;
+  if (curEng === 'backhaul_mux') $('m4-nt-lbl-tr').textContent = fa ? 'ترنسپورت Backhaul MUX (رتبه‌بندی)' : 'Backhaul MUX Transport (Ranked)';
+  else if (curEng === 'udp_group') $('m4-nt-lbl-tr').textContent = fa ? 'پروتکل UDP (رتبه‌بندی #۱ تا #۸)' : 'UDP Protocol (Ranked #1–#8)';
+  else if (curEng === 'backhaul') $('m4-nt-lbl-tr').textContent = fa ? 'ترنسپورت Backhaul (رتبه‌بندی)' : 'Backhaul Transport (Ranked)';
+  else $('m4-nt-lbl-tr').textContent = fa ? 'ترنسپورت' : 'Transport';
 }
 
 function setM4TunMode(m) {
@@ -30022,32 +30109,18 @@ function setM4TunMode(m) {
   $('m4-nt-pro-box').style.display = pro ? 'block' : 'none';
 }
 
-function onM4TunEngChange() {
-  const fa = (typeof lang !== 'undefined' && lang === 'fa');
-  const eng = ($('m4-nt-eng') && $('m4-nt-eng').value) || 'backhaul';
-  const isBH = (eng === 'backhaul' || eng === 'backhaul_mux');
-  const isKernel = ['gre','ip6gre','ipip','vxlan','wireguard'].includes(eng);
-
-  // 1. Update Transport options
-  const opts = M4_TUN_TRANSPORTS[eng] || [['tcp','TCP']];
-  if ($('m4-nt-tr')) {
-    $('m4-nt-tr').innerHTML = opts.map(([v, l]) => `<option value="${v}">${l}</option>`).join('');
-  }
-  if ($('m4-nt-lbl-tr')) {
-    if (eng === 'backhaul_mux') $('m4-nt-lbl-tr').textContent = fa ? 'ترنسپورت (Backhaul MUX)' : 'Transport (Backhaul MUX)';
-    else if (eng === 'backhaul') $('m4-nt-lbl-tr').textContent = fa ? 'ترنسپورت (Backhaul)' : 'Transport (Backhaul)';
-    else $('m4-nt-lbl-tr').textContent = fa ? 'ترنسپورت' : 'Transport';
-  }
-
-  // 2. Sync valid IP Version options for the selected engine
+function m4SyncTunDynamicFields() {
+  const { apiEng, isBH, isKernel } = resolveM4TunnelSelection();
   const ipmSel = $('m4-nt-ipm');
   if (ipmSel) {
     const prev = ipmSel.value;
     let ipOpts = [];
-    if (eng === 'ip6gre') {
+    if (apiEng === 'ip6gre') {
       ipOpts = [['v6','IPv6 (6-to-6)'], ['dual','Dual-Stack (IPv4 + IPv6)']];
-    } else if (eng === 'gre') {
+    } else if (apiEng === 'gre') {
       ipOpts = [['v4','IPv4 (4-to-4)'], ['6to4','GRE 6-to-4 (Over IPv4)'], ['dual','Dual-Stack (IPv4 + IPv6)'], ['v6','IPv6 (6-to-6)']];
+    } else if (apiEng === 'ipip') {
+      ipOpts = [['v4','IPv4'], ['v6','IPv6 (IP6IP6)']];
     } else if (isKernel) {
       ipOpts = [['v4','IPv4'], ['dual','Dual-Stack (IPv4 + IPv6)'], ['v6','IPv6']];
     } else {
@@ -30056,15 +30129,34 @@ function onM4TunEngChange() {
     ipmSel.innerHTML = ipOpts.map(([v, l]) => `<option value="${v}">${l}</option>`).join('');
     if (ipOpts.some(([v]) => v === prev)) ipmSel.value = prev;
   }
-
-  // 3. Toggle engine-specific Pro fields cleanly
   if ($('m4-nt-preset-wrap')) $('m4-nt-preset-wrap').style.display = isBH ? '' : 'none';
   if ($('m4-nt-sni-wrap')) $('m4-nt-sni-wrap').style.display = isBH ? '' : 'none';
   if ($('m4-nt-fwd-wrap')) $('m4-nt-fwd-wrap').style.display = isKernel ? '' : 'none';
 }
 
+function onM4TunEngChange() {
+  const uiEng = ($('m4-nt-eng') && $('m4-nt-eng').value) || 'backhaul_mux';
+  const opts = M4_TUN_TRANSPORTS[uiEng] || [['tcp','TCP']];
+  if ($('m4-nt-tr')) {
+    $('m4-nt-tr').innerHTML = opts.map(([v, l]) => `<option value="${v}">${l}</option>`).join('');
+  }
+  m4UpdateTunTrLabel();
+  m4SyncTunDynamicFields();
+  m4ResetProtoTest();
+}
+
+function onM4TunTrChange() {
+  m4SyncTunDynamicFields();
+  m4ResetProtoTest();
+}
+
 function m4ResetPairPing() {
   const box = $('m4-pp-res');
+  if (box) { box.style.display = 'none'; box.innerHTML = ''; }
+}
+
+function m4ResetProtoTest() {
+  const box = $('m4-pt-res');
   if (box) { box.style.display = 'none'; box.innerHTML = ''; }
 }
 
@@ -30076,7 +30168,7 @@ async function openM4NewTunModal() {
   const opt = s => `<option value="${s.id}">${esc(s.name)} (${esc(s.host)})</option>`;
   $('m4-nt-iran').innerHTML = (irs.length ? irs : srvs).map(opt).join('') || '<option value="0">—</option>';
   $('m4-nt-for').innerHTML = (frs.length ? frs : srvs).map(opt).join('') || '<option value="0">—</option>';
-  $('m4-nt-eng').value = 'backhaul';
+  $('m4-nt-eng').value = 'backhaul_mux';
   onM4TunEngChange();
   $('m4-nt-ipm').value = 'v4';
   $('m4-nt-name').value = '';
@@ -30087,6 +30179,7 @@ async function openM4NewTunModal() {
   $('m4-nt-mtu').value = '0';
   setM4TunMode('quick');
   m4ResetPairPing();
+  m4ResetProtoTest();
 
   if (typeof loadProfiles === 'function' && (!Array.isArray(PORT_PROFILES) || !PORT_PROFILES.length)) {
     try { await loadProfiles(); } catch (e) {}
@@ -30137,14 +30230,59 @@ async function runM4PairPing() {
   }
 }
 
+async function runM4ProtoTest() {
+  const fa = (typeof lang !== 'undefined' && lang === 'fa');
+  const irId = parseInt($('m4-nt-iran').value || '0', 10);
+  const frId = parseInt($('m4-nt-for').value || '0', 10);
+  if (!irId || !frId || irId === frId) {
+    toast(fa ? 'دو سرور متفاوت انتخاب کنید' : 'Select two distinct servers', true);
+    return;
+  }
+  const { apiEng, tr } = resolveM4TunnelSelection();
+  const ipm = ($('m4-nt-ipm') && $('m4-nt-ipm').value) || 'v4';
+  const tPort = parseInt(($('m4-nt-tport') && $('m4-nt-tport').value) || '0', 10) || 0;
+
+  const btn = $('m4-pt-btn'), box = $('m4-pt-res');
+  if (btn) { btn.disabled = true; btn.textContent = fa ? '⏳ در حال تست...' : '⏳ Testing...'; }
+  if (box) {
+    box.style.display = 'flex';
+    box.innerHTML = `<span class="m4-pp-chip muted">${fa ? `در حال تست ${esc(apiEng.toUpperCase())} ${esc(tr.toUpperCase())} توسط MSmart (~۱۰ ثانیه)...` : `Testing ${esc(apiEng.toUpperCase())} ${esc(tr.toUpperCase())} via MSmart (~10s)...`}</span>`;
+  }
+  try {
+    const r = await api('api/tunnels/msmart-test', 'POST', {
+      iran_server_id: irId,
+      foreign_server_id: frId,
+      engine: apiEng,
+      transport: tr,
+      ip_mode: ipm,
+      tunnel_port: tPort
+    });
+    if (!r || !r.ok) {
+      box.innerHTML = `<span class="m4-pp-chip err">✖ ${esc((r && r.error) || (fa ? 'خطا در اجرای تست' : 'Test request failed'))}</span>`;
+      return;
+    }
+    if (r.passed) {
+      box.innerHTML =
+        `<span class="m4-pp-chip ok mono">✔ ${fa ? 'موفق' : 'PASS'} • ${esc(r.label || '')}</span>` +
+        `<span class="m4-pp-chip ok mono">⚡ ${r.ping_ms} ms</span>` +
+        `<span class="m4-pp-chip ok mono">🚀 ${r.mbps} Mbps</span>` +
+        `<span class="m4-pp-chip ${r.loss_pct > 0 ? 'muted' : 'ok'} mono">Loss ${r.loss_pct}%</span>` +
+        `<span class="m4-pp-chip ok mono">Score ${r.score}/100</span>`;
+    } else {
+      box.innerHTML = `<span class="m4-pp-chip err">✖ ${fa ? 'ناموفق' : 'FAIL'} (${esc(r.label || '')}): ${esc(r.error || 'No response')}</span>`;
+    }
+  } catch (e) {
+    box.innerHTML = `<span class="m4-pp-chip err">✖ ${esc(e.message || 'Test error')}</span>`;
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = fa ? '🧪 تست پروتکل' : '🧪 Test Protocol'; }
+  }
+}
+
 async function deployM4NewTunnel() {
   const fa = (typeof lang !== 'undefined' && lang === 'fa');
   const irId = parseInt($('m4-nt-iran').value || '0', 10);
   const frId = parseInt($('m4-nt-for').value || '0', 10);
-  const uiEng = $('m4-nt-eng').value || 'backhaul';
-  const apiEng = (uiEng === 'backhaul_mux') ? 'backhaul' : uiEng;
-  const isKernel = ['gre','ip6gre','ipip','vxlan','wireguard'].includes(apiEng);
-  const tr = $('m4-nt-tr').value || (uiEng === 'backhaul_mux' ? 'tlsmux' : (isKernel ? 'raw' : 'tls'));
+  const { apiEng, tr, isKernel } = resolveM4TunnelSelection();
   const ipm = $('m4-nt-ipm').value || 'v4';
   const ports = ($('m4-nt-ports').value || '').trim();
   const irSrv = (SERVERS || []).find(x => +x.id === irId);

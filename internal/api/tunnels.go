@@ -160,11 +160,7 @@ func (h *Handler) handleTunnelLivePings(w http.ResponseWriter, r *http.Request) 
 	results := map[string]tunnelLivePing{}
 	var wg sync.WaitGroup
 
-	// Reads cumulative RX/TX bytes for:
-	// - Kernel tunnels (mode=iface): /sys/class/net/<iface>/statistics/{rx,tx}_bytes
-	//   with auto-discovery of adopted tunnel NIC by remote IP, /proc/net/dev fallback,
-	//   and iptables FORWARD mc_tun_<id> counter fallback.
-	// - Userspace tunnels (mode=svc): systemd IPAccounting -> ss -ti socket counters.
+	// Reads cumulative RX/TX bytes, live real tunnel RTT, uptime, and connection state.
 	const readBytesFn = `mc_find_kern_iface() {
   local want="$1" rhost="$2" found=""
   if [ -n "$want" ] && [ -d "/sys/class/net/$want" ]; then
@@ -176,6 +172,68 @@ func (h *Handler) handleTunnelLivePings(w http.ResponseWriter, r *http.Request) 
     [ -z "$found" ] && found=$(ip -o -d link show 2>/dev/null | awk -v r="$rhost" '($0 ~ /gre|ipip|vxlan|wireguard/) && ($0 ~ ("remote " r "([^0-9a-fA-F:]|$)")) {sub(/:$/,"",$2); sub(/@.*/,"",$2); print $2; exit}')
   fi
   echo "${found:-$want}"
+}
+mc_ping_avg() {
+  local flag="$1" dev="$2" tgt="$3" out="" ms=""
+  [ -z "$tgt" ] && return 0
+  if [ -n "$dev" ] && [ -d "/sys/class/net/$dev" ]; then
+    out=$(ping $flag -I "$dev" -c 3 -i 0.2 -W 1 "$tgt" 2>/dev/null || true)
+  else
+    out=$(ping $flag -c 3 -i 0.2 -W 1 "$tgt" 2>/dev/null || true)
+  fi
+  ms=$(printf '%s\n' "$out" | awk -F'/' '/^(rtt|round-trip)/ {print $5; exit}')
+  if [ -z "$ms" ]; then
+    ms=$(printf '%s\n' "$out" | sed -n 's/.*time=\([0-9.]*\).*/\1/p' | awk '{s+=$1; n++} END{if(n>0) printf "%.1f", s/n}')
+  fi
+  echo "$ms"
+}
+mc_tcp_rtt() {
+  local port="$1"
+  [ -z "$port" ] || [ "$port" -le 0 ] 2>/dev/null && return 0
+  ss -tiH state established "( sport = :$port or dport = :$port )" 2>/dev/null | awk '
+    {
+      for (i=1; i<=NF; i++) {
+        if ($i ~ /^rtt:/) {
+          sub(/^rtt:/, "", $i)
+          split($i, a, "/")
+          v = a[1] + 0
+          if (v > 0.05 && v < 5000) {
+            vals[++n] = v
+          }
+        }
+      }
+    }
+    END {
+      if (n == 0) exit
+      for (i=1; i<=n; i++) {
+        for (j=i+1; j<=n; j++) {
+          if (vals[i] > vals[j]) { t=vals[i]; vals[i]=vals[j]; vals[j]=t }
+        }
+      }
+      mid = int((n + 1) / 2)
+      printf "%.1f", vals[mid]
+    }'
+}
+mc_kern_peer_ip() {
+  local dev="$1"
+  [ -z "$dev" ] || [ ! -d "/sys/class/net/$dev" ] && return 0
+  local peer=""
+  peer=$(ip -4 -o addr show dev "$dev" 2>/dev/null | awk '{for(i=1;i<=NF;i++) if($i=="peer"){split($(i+1),a,"/"); print a[1]; exit}}')
+  if [ -n "$peer" ]; then
+    echo "$peer"
+    return
+  fi
+  ip -4 -o addr show dev "$dev" 2>/dev/null | awk '
+    {
+      split($4, a, "/")
+      n = split(a[1], o, ".")
+      if (n == 4) {
+        last = o[4] + 0
+        if (last % 2 == 1) printf "%s.%s.%s.%d", o[1], o[2], o[3], last + 1
+        else if (last > 1) printf "%s.%s.%s.%d", o[1], o[2], o[3], last - 1
+        exit
+      }
+    }'
 }
 mc_read_bytes() {
   local mode="$1" key="$2" arg3="$3" arg4="$4" rx=0 tx=0
@@ -190,7 +248,6 @@ mc_read_bytes() {
     elif [ -n "$dev" ] && [ -r /proc/net/dev ]; then
       read -r rx tx < <(awk -v d="${dev}:" '$1==d {print $2+0, $10+0; found=1; exit} END{if(!found) print "0 0"}' /proc/net/dev 2>/dev/null)
     fi
-    # Fallback to iptables FORWARD rule counters tagged with mc_tun_<id> if NIC stats are still 0
     if [ "${rx:-0}" -eq 0 ] 2>/dev/null && [ "${tx:-0}" -eq 0 ] 2>/dev/null && [ -n "$arg3" ]; then
       read -r rx tx < <(iptables -w 2 -L FORWARD -vnx 2>/dev/null | awk -v tag="$arg3" -v d="$dev" '
         index($0, tag) {
@@ -244,6 +301,13 @@ mc_read_uptime() {
 mc_check_conn() {
   local st="$1" eng="$2" tr="$3" dev="$4" port="$5" tgt="$6" rhost="$7" ms="$8" drx="$9" dtx="${10}"
   if [ "$st" != "active" ]; then
+    if [ "$eng" = "gre" ] || [ "$eng" = "ip6gre" ] || [ "$eng" = "ipip" ] || [ "$eng" = "vxlan" ] || [ "$eng" = "wireguard" ]; then
+      [ ! -d "/sys/class/net/$dev" ] && dev=$(mc_find_kern_iface "$dev" "$rhost")
+      if [ -n "$dev" ] && [ -d "/sys/class/net/$dev" ] && [ -n "$ms" ] && [ "$ms" != "N/A" ]; then
+        echo "1|1|tunnel ping OK"
+        return
+      fi
+    fi
     echo "0|0|service stopped"
     return
   fi
@@ -262,7 +326,7 @@ mc_check_conn() {
       echo "1|${hs_cnt}|wg handshake"
       return
     fi
-    if [ -n "$dev" ] && [ -d "/sys/class/net/$dev" ] && ping -4 -I "$dev" -c 1 -W 1 "$tgt" >/dev/null 2>&1; then
+    if [ -n "$ms" ] && [ "$ms" != "N/A" ]; then
       echo "1|1|tunnel ping OK"
       return
     fi
@@ -270,19 +334,17 @@ mc_check_conn() {
     return
   fi
   if [ "$eng" = "gre" ] || [ "$eng" = "ip6gre" ] || [ "$eng" = "ipip" ] || [ "$eng" = "vxlan" ]; then
-    [ ! -d "/sys/class/net/$dev" ] && dev=$(mc_find_kern_iface "$dev" "$rhost")
-    if [ -n "$dev" ] && [ -d "/sys/class/net/$dev" ] && ping -4 -I "$dev" -c 1 -W 1 "$tgt" >/dev/null 2>&1; then
+    if [ -n "$ms" ] && [ "$ms" != "N/A" ]; then
       echo "1|1|tunnel ping OK"
       return
     fi
-    if [ -n "$tgt" ] && ping -4 -c 1 -W 1 "$tgt" >/dev/null 2>&1; then
-      echo "1|1|tunnel ping OK"
+    if [ "${drx:-0}" -gt 0 ] 2>/dev/null || [ "${dtx:-0}" -gt 0 ] 2>/dev/null; then
+      echo "1|1|active traffic"
       return
     fi
     echo "0|0|tunnel unreachable"
     return
   fi
-  # Userspace tunnels (backhaul, rathole, paqet): check real established sockets on tunnel port
   local est=0
   if [ -n "$port" ] && [ "$port" -gt 0 ] 2>/dev/null; then
     est=$(ss -Htn state established "( sport = :$port or dport = :$port )" 2>/dev/null | wc -l | tr -d '[:space:]')
@@ -296,7 +358,6 @@ mc_check_conn() {
     echo "1|1|active traffic"
     return
   fi
-  # UDP / QUIC / KCP / Paqet transports
   local tr_low="${tr,,}"
   if [ "$eng" = "paqet" ] || [[ "$tr_low" == *"udp"* ]] || [[ "$tr_low" == *"quic"* ]] || [[ "$tr_low" == *"kcp"* ]]; then
     local ucnt=0
@@ -327,13 +388,26 @@ mc_check_conn() {
 		for _, t := range group {
 			isKernel := t.Engine == "gre" || t.Engine == "ip6gre" || t.Engine == "ipip" || t.Engine == "vxlan" || t.Engine == "wireguard"
 			forSrv := srvHost[t.ForeignServerID]
-			_, ipMode := splitTransportIPMode(t.Transport)
-			remotePub := strings.TrimSpace(t.ForeignHost)
+			baseTr, ipMode := splitTransportIPMode(t.Transport)
+			remoteV4 := strings.TrimSpace(t.ForeignHost)
+			remoteV6 := ""
 			if forSrv.ID > 0 {
-				remotePub = hostForMode(&forSrv, ipMode)
+				if isValidIPv4Addr(forSrv.IPv4) {
+					remoteV4 = strings.TrimSpace(forSrv.IPv4)
+				} else if forSrv.Host != "" {
+					remoteV4 = strings.TrimSpace(forSrv.Host)
+				}
+				if strings.Contains(forSrv.IPv6, ":") && forSrv.IPv6 != "N/A" {
+					remoteV6 = strings.TrimSpace(forSrv.IPv6)
+				}
+			}
+			remotePub := remoteV4
+			if (ipMode == "v6" || ipMode == "6to6" || t.Engine == "ip6gre") && remoteV6 != "" {
+				remotePub = remoteV6
 			}
 			target := remotePub
 			iface := ""
+			v6Inner := ""
 			if isKernel {
 				iface = fmt.Sprintf("mctun%d", t.ID)
 				sub := strings.TrimSpace(t.Subnet)
@@ -341,13 +415,12 @@ mc_check_conn() {
 					sub = fmt.Sprintf("10.10.%d", (t.ID%240)+10)
 				}
 				target = sub + ".2"
+				if ipMode == "dual" {
+					v6Inner = fmt.Sprintf("fd10:%x::2", t.ID)
+				}
 			}
-			if target == "" {
+			if target == "" && remoteV4 == "" && remoteV6 == "" {
 				continue
-			}
-			pFlag := "-4"
-			if strings.Contains(target, ":") {
-				pFlag = "-6"
 			}
 			unit := fmt.Sprintf("mcontrol-tun-%d.service", t.ID)
 			tag := fmt.Sprintf("mc_tun_%d", t.ID)
@@ -365,11 +438,41 @@ mc_check_conn() {
 			if !hasBaseline[t.ID] {
 				needBurst = "1"
 			}
-			pingCmd := fmt.Sprintf(`ping %s -c 1 -W 1 %s 2>/dev/null | sed -n 's/.*time=\([0-9.]*\).*/\1/p' | head -n1`, pFlag, sshclient.ShQuote(target))
+
+			var pingCmd string
 			if isKernel {
-				pingCmd = fmt.Sprintf(`DEV=$(mc_find_kern_iface %s %s); MS=$(ping -4 -I "$DEV" -c 1 -W 1 %s 2>/dev/null | sed -n 's/.*time=\([0-9.]*\).*/\1/p' | head -n1); [ -z "$MS" ] && MS=$(ping -4 -c 1 -W 1 %s 2>/dev/null | sed -n 's/.*time=\([0-9.]*\).*/\1/p' | head -n1); [ -z "$MS" ] && [ -n %s ] && MS=$(ping -c 1 -W 1 %s 2>/dev/null | sed -n 's/.*time=\([0-9.]*\).*/\1/p' | head -n1); echo "$MS"`,
-					sshclient.ShQuote(iface), sshclient.ShQuote(remotePub), sshclient.ShQuote(target), sshclient.ShQuote(target), sshclient.ShQuote(remotePub), sshclient.ShQuote(remotePub))
+				// Measure true inner-tunnel RTT through $DEV (auto-detecting real peer IP for adopted GRE too)
+				pingCmd = fmt.Sprintf(
+					`DEV=$(mc_find_kern_iface %[1]s %[2]s); MS=$(mc_ping_avg -4 "$DEV" %[3]s); if [ -z "$MS" ] && [ -n "$DEV" ]; then AP=$(mc_kern_peer_ip "$DEV"); [ -n "$AP" ] && [ "$AP" != %[3]s ] && MS=$(mc_ping_avg -4 "$DEV" "$AP"); fi; [ -z "$MS" ] && [ -n %[4]s ] && MS=$(mc_ping_avg -6 "$DEV" %[4]s); [ -z "$MS" ] && MS=$(mc_ping_avg -4 "" %[3]s); echo "$MS"`,
+					sshclient.ShQuote(iface), sshclient.ShQuote(remotePub), sshclient.ShQuote(target), sshclient.ShQuote(v6Inner))
+			} else {
+				trLow := strings.ToLower(baseTr)
+				isUDPLike := t.Engine == "paqet" || strings.Contains(trLow, "udp") || strings.Contains(trLow, "quic") || strings.Contains(trLow, "kcp")
+				if !isUDPLike && t.TunnelPort > 0 {
+					// Measure real live kernel TCP RTT of the actual established tunnel sockets first!
+					// Fallback to 3-packet avg ICMP to the matching remote IP only if socket RTT unavailable.
+					fbFlag := "-4"
+					fbTarget := remoteV4
+					if (ipMode == "v6" || ipMode == "6to6") && remoteV6 != "" {
+						fbFlag = "-6"
+						fbTarget = remoteV6
+					}
+					pingCmd = fmt.Sprintf(
+						`MS=$(mc_tcp_rtt %d); if [ -z "$MS" ] && [ -n %s ]; then MS=$(mc_ping_avg %s "" %s); fi; if [ -z "$MS" ] && [ -n %s ] && [ %s != %s ]; then MS=$(mc_ping_avg -4 "" %s); fi; echo "$MS"`,
+						t.TunnelPort, sshclient.ShQuote(fbTarget), fbFlag, sshclient.ShQuote(fbTarget), sshclient.ShQuote(remoteV4), sshclient.ShQuote(remoteV4), sshclient.ShQuote(fbTarget), sshclient.ShQuote(remoteV4))
+				} else {
+					fbFlag := "-4"
+					fbTarget := remoteV4
+					if (ipMode == "v6" || ipMode == "6to6") && remoteV6 != "" {
+						fbFlag = "-6"
+						fbTarget = remoteV6
+					}
+					pingCmd = fmt.Sprintf(
+						`MS=$(mc_ping_avg %s "" %s); if [ -z "$MS" ] && [ -n %s ] && [ %s != %s ]; then MS=$(mc_ping_avg -4 "" %s); fi; echo "$MS"`,
+						fbFlag, sshclient.ShQuote(fbTarget), sshclient.ShQuote(remoteV4), sshclient.ShQuote(remoteV4), sshclient.ShQuote(fbTarget), sshclient.ShQuote(remoteV4))
+				}
 			}
+
 			fmt.Fprintf(&sb, `(
   ST=$(systemctl is-active %s 2>/dev/null || echo inactive)
   read -r RX1 TX1 < <(mc_read_bytes %s %s %s %s)
@@ -394,7 +497,7 @@ mc_check_conn() {
 		wg.Add(1)
 		go func(srv *db.Server, script string) {
 			defer wg.Done()
-			res := h.runOnServer(srv, script, 12*time.Second)
+			res := h.runOnServer(srv, script, 14*time.Second)
 			sampleNow := time.Now()
 			for _, ln := range strings.Split(res.Output, "\n") {
 				ln = strings.TrimSpace(ln)
@@ -428,7 +531,7 @@ mc_check_conn() {
 
 				msLbl := "N/A"
 				if rawMs != "" && rawMs != "N/A" {
-					if v, perr := strconv.ParseFloat(rawMs, 64); perr == nil {
+					if v, perr := strconv.ParseFloat(rawMs, 64); perr == nil && v > 0 {
 						if v < 10 {
 							msLbl = fmt.Sprintf("%.1f ms", v)
 						} else {
@@ -483,13 +586,16 @@ mc_check_conn() {
 						connDet = "reachable"
 					}
 				}
-				// If live traffic is flowing between two polls, treat tunnel as connected
 				if !connOK && st == "active" && (rxBps > 64 || txBps > 64) {
 					connOK = true
 					if connCnt == 0 {
 						connCnt = 1
 					}
 					connDet = "active traffic"
+				}
+				// Do not show a misleading green ping when the tunnel itself is disconnected
+				if !connOK {
+					msLbl = "N/A"
 				}
 				connState := "disconnected"
 				if connOK {
