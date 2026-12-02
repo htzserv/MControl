@@ -1063,7 +1063,7 @@ func (h *Handler) handleCreateTunnel(w http.ResponseWriter, r *http.Request) {
 	if req.Transport == "" {
 		req.Transport = "tcp"
 	}
-	if req.Engine == "backhaul" || req.Engine == "rathole" || req.Engine == "paqet" {
+	if (req.Engine == "backhaul" || req.Engine == "rathole" || req.Engine == "paqet") && req.IPMode != "dual" {
 		irV6 := strings.EqualFold(strings.TrimSpace(req.IranIPVer), "v6")
 		frV6 := strings.EqualFold(strings.TrimSpace(req.ForeignIPVer), "v6")
 		if req.IPMode == "v64" {
@@ -1112,7 +1112,7 @@ func (h *Handler) handleCreateTunnel(w http.ResponseWriter, r *http.Request) {
 	req.Underlay = "ip"
 
 	// Probe live global IPv6 if IPv6 or mixed 6<->4 mode is requested, and adapt gracefully when only one node has IPv6
-	if req.IPMode == "v6" || req.IPMode == "v64" || req.IPMode == "v46" || req.IPMode == "6to6" || req.Engine == "ip6gre" {
+	if req.IPMode == "dual" || req.IPMode == "v6" || req.IPMode == "v64" || req.IPMode == "v46" || req.IPMode == "6to6" || req.Engine == "ip6gre" {
 		var wg6 sync.WaitGroup
 		var v6I, v6F string
 		wg6.Add(2)
@@ -1147,7 +1147,7 @@ func (h *Handler) handleCreateTunnel(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 	}
-	if req.IPMode == "v6" || req.IPMode == "v64" || req.IPMode == "v46" || req.IPMode == "6to4" || req.IPMode == "6to6" {
+	if req.IPMode == "dual" || req.IPMode == "v6" || req.IPMode == "v64" || req.IPMode == "v46" || req.IPMode == "6to4" || req.IPMode == "6to6" {
 		if !strings.Contains(req.Transport, "@") {
 			req.Transport = req.Transport + "@" + req.IPMode
 		}
@@ -1413,6 +1413,17 @@ func buildTunnelDeployScripts(t *db.Tunnel, iran, foreign *db.Server, ports []in
 	bindWild := "0.0.0.0"
 	dualStackPrep := ""
 	switch ipMode {
+	case "dual":
+		// True Dual-Stack: bind [::] with bindv6only=0 (accepts BOTH IPv4 and IPv6 simultaneously)
+		bindWild = "[::]"
+		dualStackPrep = "sysctl -w net.ipv6.conf.all.disable_ipv6=0 net.ipv6.conf.default.disable_ipv6=0 net.ipv6.bindv6only=0 >/dev/null 2>&1 || true\n"
+		if iranHasV6 && forHasV6 && (t.Engine == "backhaul" || t.Engine == "rathole") {
+			iranAddr = iran.IPv6
+			forAddr = foreign.IPv6
+		} else {
+			iranAddr = iranV4
+			forAddr = forV4
+		}
 	case "v6", "6to6":
 		if iranHasV6 {
 			bindWild = "[::]"
@@ -2380,6 +2391,31 @@ systemctl enable %s.service
 if ! systemctl restart %s.service 2>/dev/null; then journalctl -u %s.service -n 12 --no-pager -o cat >&2; exit 1; fi
 ip -br addr show %s
 `, cfgDir, cfgDir, unit, ifName, ifName, sitName, sitName, preCmd, linkCmd, cidr, ifName, ifName, mtuVal, ifName, vipCmd, tag, tag, extraRules, postCmd, cfgDir, unit, unit, t.ID, t.Name, cfgDir, unit, ifName, sitName, unit, unit, unit, ifName)
+		}
+		if ipMode == "dual" {
+			v6Ir := fmt.Sprintf("fd10:%x::1/64", t.ID)
+			v6Fr := fmt.Sprintf("fd10:%x::2/64", t.ID)
+			v6FrIP := fmt.Sprintf("fd10:%x::2", t.ID)
+			var ir6, fr6 strings.Builder
+			fmt.Fprintf(&ir6, "\nip -6 addr replace %s dev %s 2>/dev/null || true\n", v6Ir, ifName)
+			fmt.Fprintf(&fr6, "\nip -6 addr replace %s dev %s 2>/dev/null || true\n", v6Fr, ifName)
+			fmt.Fprintf(&ir6, `if command -v ip6tables >/dev/null 2>&1; then
+  for tbl in nat filter; do
+    if ip6tables-save -t "$tbl" 2>/dev/null | grep -q "%s"; then
+      ip6tables-save -t "$tbl" 2>/dev/null | grep -v "%s" | ip6tables-restore -w 5 -T "$tbl" 2>/dev/null || true
+    fi
+  done
+`, tag, tag)
+			for _, p := range ports {
+				fmt.Fprintf(&ir6, "  ip6tables -t nat -A PREROUTING -p tcp --dport %d -m comment --comment %s -j DNAT --to-destination [%s]:%d 2>/dev/null || true\n", p, tag, v6FrIP, p)
+				fmt.Fprintf(&ir6, "  ip6tables -t nat -A PREROUTING -p udp --dport %d -m comment --comment %s -j DNAT --to-destination [%s]:%d 2>/dev/null || true\n", p, tag, v6FrIP, p)
+			}
+			fmt.Fprintf(&ir6, "  ip6tables -t nat -A POSTROUTING -o %s -m comment --comment %s -j MASQUERADE 2>/dev/null || true\n", ifName, tag)
+			fmt.Fprintf(&ir6, "  ip6tables -A FORWARD -i %s -m comment --comment %s -j ACCEPT 2>/dev/null || true\n", ifName, tag)
+			fmt.Fprintf(&ir6, "  ip6tables -A FORWARD -o %s -m comment --comment %s -j ACCEPT 2>/dev/null || true\n", ifName, tag)
+			ir6.WriteString("fi\n")
+			iranPost += ir6.String()
+			forPost += fr6.String()
 		}
 		return makeKernel(iranPre, iranLink, iranLocal, iranVIPAdd.String(), iptRules.String(), iranPost), makeKernel(forPre, forLink, forLocal, forVIPAdd.String(), "", forPost)
 	}

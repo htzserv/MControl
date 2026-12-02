@@ -29271,6 +29271,57 @@ async function m4RunModularRestore() {
         <input id="m4-st-name" type="text" class="m4-bubble-inp" placeholder="Auto">
       </div>
 
+      <!-- Test Mode: Auto Count vs Manual Tunnel Picker (~10s per test) -->
+      <div class="m4-cred-box" style="margin-bottom:10px;">
+        <div class="m4-cred-head" style="margin-bottom:8px;">
+          <span style="font-size:.77rem; font-weight:800; color:var(--muted);" id="m4-st-lbl-tmode">🧪 Test Plan (~10s per test)</span>
+          <div class="m4-seg">
+            <button type="button" class="m4-seg-btn active" id="m4-stm-auto" onclick="setM4SmartTestMode('auto')">Auto</button>
+            <button type="button" class="m4-seg-btn" id="m4-stm-manual" onclick="setM4SmartTestMode('manual')">Manual</button>
+          </div>
+        </div>
+        <input type="hidden" id="m4-st-tmode" value="auto">
+
+        <!-- Auto Count Picker -->
+        <div id="m4-st-auto-box">
+          <div class="flexw" style="gap:6px; align-items:center; justify-content:space-between;">
+            <div class="flexw" style="gap:5px;">
+              <button type="button" class="btn btn-ghost btn-sm m4-st-cnt-btn" data-cnt="3" onclick="pickM4SmartCount(3)">3</button>
+              <button type="button" class="btn btn-sky btn-sm m4-st-cnt-btn" data-cnt="5" onclick="pickM4SmartCount(5)">5</button>
+              <button type="button" class="btn btn-ghost btn-sm m4-st-cnt-btn" data-cnt="7" onclick="pickM4SmartCount(7)">7</button>
+              <button type="button" class="btn btn-ghost btn-sm m4-st-cnt-btn" data-cnt="10" onclick="pickM4SmartCount(10)">10</button>
+              <input id="m4-st-cnt-inp" type="number" min="2" max="12" value="5" class="mono m4-bubble-inp" style="width:66px; min-height:30px !important; padding:4px 10px !important; text-align:center;" oninput="syncM4SmartEst()">
+            </div>
+            <span class="badge b-ok mono" id="m4-st-est-auto">5 tests ≈ 50s</span>
+          </div>
+          <div class="hint" id="m4-st-auto-hint" style="margin:6px 0 0; font-size:.71rem;">Always includes GRE 4 + GRE 6 + random Backhaul/Dual-Stack tunnels.</div>
+        </div>
+
+        <!-- Manual Candidate Picker -->
+        <div id="m4-st-manual-box" style="display:none;">
+          <div class="flexw" style="justify-content:space-between; margin-bottom:6px;">
+            <span class="hint" id="m4-st-man-hint" style="margin:0; font-size:.71rem;">Choose exact tunnels to benchmark:</span>
+            <span class="badge b-ok mono" id="m4-st-est-man">5 tests ≈ 50s</span>
+          </div>
+          <div class="m4-chk-grid" id="m4-st-man-grid">
+            <label class="m4-chk"><input type="checkbox" class="m4-st-mc" data-eng="gre" data-tr="raw" data-ipm="v4" data-lbl="GRE 4 (IPv4)" checked onchange="syncM4SmartEst()"><span>GRE 4</span></label>
+            <label class="m4-chk"><input type="checkbox" class="m4-st-mc" data-eng="gre6" data-tr="raw" data-ipm="auto" data-lbl="GRE 6" checked onchange="syncM4SmartEst()"><span>GRE 6</span></label>
+            <label class="m4-chk"><input type="checkbox" class="m4-st-mc" data-eng="backhaul" data-tr="tlsmux" data-ipm="dual" data-lbl="Backhaul TLSMUX (Dual-Stack)" checked onchange="syncM4SmartEst()"><span>TLSMUX Dual</span></label>
+            <label class="m4-chk"><input type="checkbox" class="m4-st-mc" data-eng="backhaul" data-tr="tlsmux" data-ipm="auto" data-lbl="Backhaul TLSMUX" checked onchange="syncM4SmartEst()"><span>TLSMUX</span></label>
+            <label class="m4-chk"><input type="checkbox" class="m4-st-mc" data-eng="backhaul" data-tr="tcpmux" data-ipm="auto" data-lbl="Backhaul TCPMUX" checked onchange="syncM4SmartEst()"><span>TCPMUX</span></label>
+            <label class="m4-chk"><input type="checkbox" class="m4-st-mc" data-eng="backhaul" data-tr="wssmux" data-ipm="auto" data-lbl="Backhaul WSSMUX" onchange="syncM4SmartEst()"><span>WSSMUX</span></label>
+            <label class="m4-chk"><input type="checkbox" class="m4-st-mc" data-eng="backhaul" data-tr="wsmux" data-ipm="auto" data-lbl="Backhaul WSMUX" onchange="syncM4SmartEst()"><span>WSMUX</span></label>
+            <label class="m4-chk"><input type="checkbox" class="m4-st-mc" data-eng="backhaul" data-tr="xhttpsmux" data-ipm="auto" data-lbl="Backhaul XHTTPSMUX" onchange="syncM4SmartEst()"><span>XHTTPSMUX</span></label>
+            <label class="m4-chk"><input type="checkbox" class="m4-st-mc" data-eng="backhaul" data-tr="tls" data-ipm="auto" data-lbl="Backhaul TLS" onchange="syncM4SmartEst()"><span>TLS</span></label>
+            <label class="m4-chk"><input type="checkbox" class="m4-st-mc" data-eng="backhaul" data-tr="tcp" data-ipm="auto" data-lbl="Backhaul TCP" onchange="syncM4SmartEst()"><span>TCP</span></label>
+            <label class="m4-chk"><input type="checkbox" class="m4-st-mc" data-eng="backhaul" data-tr="ws" data-ipm="auto" data-lbl="Backhaul WS" onchange="syncM4SmartEst()"><span>WS</span></label>
+            <label class="m4-chk"><input type="checkbox" class="m4-st-mc" data-eng="backhaul" data-tr="tcpmux" data-ipm="dual" data-lbl="Backhaul TCPMUX (Dual-Stack)" onchange="syncM4SmartEst()"><span>TCPMUX Dual</span></label>
+            <label class="m4-chk"><input type="checkbox" class="m4-st-mc" data-eng="rathole" data-tr="tcp" data-ipm="auto" data-lbl="Rathole TCP" onchange="syncM4SmartEst()"><span>Rathole TCP</span></label>
+            <label class="m4-chk"><input type="checkbox" class="m4-st-mc" data-eng="wireguard" data-tr="raw" data-ipm="v4" data-lbl="WireGuard" onchange="syncM4SmartEst()"><span>WireGuard</span></label>
+          </div>
+        </div>
+      </div>
+
       <label class="m4-bak-full-row" style="margin-bottom:4px;">
         <span id="m4-st-lbl-autosw">🛡️ Auto-Switch Transport on Outage (with Telegram Alert)</span>
         <input type="checkbox" id="m4-st-autosw" checked>
@@ -29306,7 +29357,7 @@ async function m4RunModularRestore() {
       </div>
 
       <!-- Phase 2: 5 Random Tunnels Live Test -->
-      <div style="font-size:.76rem; font-weight:800; color:var(--muted);" id="m4-st-c-hdr">🎲 5 Random Tunnels Benchmark</div>
+      <div style="font-size:.76rem; font-weight:800; color:var(--muted);" id="m4-st-c-hdr">🎲 Tunnels Benchmark (GRE 4 + GRE 6 + Smart)</div>
       <div class="m4-st-cands" id="m4-st-cands"></div>
 
       <!-- Phase 3: Winner Auto-Applied Banner -->
@@ -29341,11 +29392,54 @@ function applyM4SmartLang() {
   setT('m4-st-cancel', 'Cancel', 'انصراف');
   setT('m4-st-start', '⚡ Start Smart Tunnel', '⚡ شروع اسمارت تانل');
   setT('m4-st-p-hdr', '📡 Bidirectional Ping (IPv4 & IPv6)', '📡 پینگ دوطرفه (IPv4 و IPv6)');
-  setT('m4-st-c-hdr', '🎲 5 Random Tunnels Benchmark', '🎲 تست ۵ تانل تصادفی');
+  setT('m4-st-c-hdr', '🎲 Tunnels Benchmark (GRE 4 + GRE 6 + Smart)', '🎲 تست ۵ تانل تصادفی');
   setT('m4-st-stop', '■ Stop', '■ توقف');
   setT('m4-st-again', '↻ New Test', '↻ تست جدید');
   setT('m4-st-done', '✔ Done', '✔ اتمام');
+  setT('m4-st-lbl-tmode', '🧪 Test Plan (~10s per test)', '🧪 تنظیم تست (~۱۰ ثانیه برای هر تست)');
+  setT('m4-stm-auto', 'Auto', 'خودکار');
+  setT('m4-stm-manual', 'Manual', 'دستی');
+  setT('m4-st-auto-hint', 'Always includes GRE 4 + GRE 6 + random Backhaul/Dual-Stack tunnels.', 'همیشه شامل GRE 4 + GRE 6 + تانل‌های تصادفی Backhaul و Dual-Stack است.');
+  setT('m4-st-man-hint', 'Choose exact tunnels to benchmark:', 'تانل‌هایی که می‌خواهید دستی تست شوند را انتخاب کنید:');
+  syncM4SmartEst();
 }
+function setM4SmartTestMode(mode) {
+  const isMan = (mode === 'manual');
+  if ($('m4-st-tmode')) $('m4-st-tmode').value = isMan ? 'manual' : 'auto';
+  if ($('m4-stm-auto')) $('m4-stm-auto').classList.toggle('active', !isMan);
+  if ($('m4-stm-manual')) $('m4-stm-manual').classList.toggle('active', isMan);
+  if ($('m4-st-auto-box')) $('m4-st-auto-box').style.display = isMan ? 'none' : 'block';
+  if ($('m4-st-manual-box')) $('m4-st-manual-box').style.display = isMan ? 'block' : 'none';
+  syncM4SmartEst();
+}
+
+function pickM4SmartCount(n) {
+  if ($('m4-st-cnt-inp')) $('m4-st-cnt-inp').value = String(n);
+  document.querySelectorAll('.m4-st-cnt-btn').forEach(b => {
+    const act = (+b.dataset.cnt === +n);
+    b.classList.toggle('btn-sky', act);
+    b.classList.toggle('btn-ghost', !act);
+  });
+  syncM4SmartEst();
+}
+
+function syncM4SmartEst() {
+  const fa = (typeof lang !== 'undefined' && lang === 'fa');
+  const nAuto = Math.max(2, Math.min(12, parseInt(($('m4-st-cnt-inp') && $('m4-st-cnt-inp').value) || '5', 10) || 5));
+  const nMan = document.querySelectorAll('.m4-st-mc:checked').length;
+  const fmt = (n) => {
+    const sec = n * 10;
+    return fa ? `${n} تست ≈ ${sec} ثانیه` : `${n} tests ≈ ${sec}s`;
+  };
+  if ($('m4-st-est-auto')) $('m4-st-est-auto').textContent = fmt(nAuto);
+  if ($('m4-st-est-man')) $('m4-st-est-man').textContent = fmt(nMan);
+  document.querySelectorAll('.m4-st-cnt-btn').forEach(b => {
+    const act = (+b.dataset.cnt === nAuto);
+    b.classList.toggle('btn-sky', act);
+    b.classList.toggle('btn-ghost', !act);
+  });
+}
+
 
 // Mode 4 Bug Fixes: Route all Terminal triggers to Termius Tab + keep UI live-synced
 (function hookM4Fixes() {
@@ -29445,9 +29539,27 @@ async function startM4SmartTunnel() {
 
   const btn = $('m4-st-start'); if (btn) btn.disabled = true;
   try {
+    const tMode = ($('m4-st-tmode') && $('m4-st-tmode').value) || 'auto';
+    let countVal = parseInt(($('m4-st-cnt-inp') && $('m4-st-cnt-inp').value) || '5', 10) || 5;
+    countVal = Math.max(2, Math.min(12, countVal));
+    let manualCands = [];
+    if (tMode === 'manual') {
+      manualCands = [...document.querySelectorAll('.m4-st-mc:checked')].map(el => ({
+        engine: el.dataset.eng,
+        transport: el.dataset.tr,
+        ip_mode: el.dataset.ipm,
+        label: el.dataset.lbl
+      }));
+      if (!manualCands.length) {
+        toast(fa ? 'حداقل یک تانل برای تست انتخاب کنید' : 'Select at least one tunnel to test', true);
+        return;
+      }
+    }
     const r = await api('api/tunnels/smart/start', 'POST', {
       iran_server_id: irId, foreign_server_id: frId, ports, name,
-      auto_switch: !!($('m4-st-autosw') && $('m4-st-autosw').checked)
+      auto_switch: !!($('m4-st-autosw') && $('m4-st-autosw').checked),
+      count: countVal,
+      candidates: manualCands
     });
     if (!r || !r.ok) {
       toast((r && r.error) || 'Failed to start Smart Tunnel', true);
@@ -29637,6 +29749,7 @@ function renderM4SmartState(j) {
         <label id="m4-nt-lbl-ipm">IP Version</label>
         <select id="m4-nt-ipm" class="m4-bubble-sel" style="width:100% !important;">
           <option value="v4">IPv4</option>
+          <option value="dual">Dual-Stack (IPv4 + IPv6)</option>
           <option value="v6">IPv6</option>
           <option value="v64">Iran IPv6 ⇄ Foreign IPv4</option>
           <option value="v46">Iran IPv4 ⇄ Foreign IPv6</option>
@@ -29834,13 +29947,12 @@ async function runM4PairPing() {
       if (st && st.ok) return `<span class="m4-pp-chip ok mono">${lbl}: ${st.ms}ms${st.loss_pct > 0 ? ' (' + st.loss_pct + '%)' : ''}</span>`;
       return `<span class="m4-pp-chip err mono">${lbl}: ${esc((st && st.error) || 'Fail')}</span>`;
     };
-    let html = chip('🇮🇷➔🌍 v4', r.v4_ir_to_fr) + chip('🌍➔🇮🇷 v4', r.v4_fr_to_ir);
-    if (r.ipv6_tested) {
-      html += chip('🇮🇷➔🌍 v6', r.v6_ir_to_fr) + chip('🌍➔🇮🇷 v6', r.v6_fr_to_ir);
-    } else {
-      html += `<span class="m4-pp-chip muted">IPv6: ${esc(r.ipv6_reason || (fa ? 'رد شد (هر دو IPv6 ندارند)' : 'Skipped'))}</span>`;
-    }
-    box.innerHTML = html;
+    let html = '';
+    if (r.has_fr_v4 !== false) html += chip('🇮🇷➔🌍 v4', r.v4_ir_to_fr);
+    if (r.has_ir_v4 !== false) html += chip('🌍➔🇮🇷 v4', r.v4_fr_to_ir);
+    if (r.has_fr_v6) html += chip('🇮🇷➔🌍 v6', r.v6_ir_to_fr);
+    if (r.has_ir_v6) html += chip('🌍➔🇮🇷 v6', r.v6_fr_to_ir);
+    box.innerHTML = html || `<span class="m4-pp-chip muted">${fa ? 'آی‌پی معتبری پیدا نشد' : 'No reachable IPs'}</span>`;
   } finally {
     if (btn) { btn.disabled = false; btn.textContent = fa ? '⚡ تست پینگ' : '⚡ Ping Pair'; }
   }

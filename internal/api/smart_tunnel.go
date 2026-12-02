@@ -35,12 +35,13 @@ type SmartTunnelJob struct {
 	Error           string        `json:"error,omitempty"`
 	StartedAt       int64         `json:"started_at"`
 	ElapsedSec      int           `json:"elapsed_sec"`
+	EstTotalSec     int           `json:"est_total_sec"`
 	IranID          int64         `json:"iran_id"`
 	IranName        string        `json:"iran_name"`
 	ForeignID       int64         `json:"foreign_id"`
 	ForeignName     string        `json:"foreign_name"`
 	Ports           string        `json:"ports"`
-	SelectedStack   string        `json:"selected_stack"` // v4 | v6
+	SelectedStack   string        `json:"selected_stack"` // v4 | v6 | dual
 	PingV4IrToFr    SmartPingStat `json:"ping_v4_ir_to_fr"`
 	PingV4FrToIr    SmartPingStat `json:"ping_v4_fr_to_ir"`
 	PingV6IrToFr    SmartPingStat `json:"ping_v6_ir_to_fr"`
@@ -67,69 +68,138 @@ var (
 	smartPingLossRe = regexp.MustCompile(`([0-9.]+)%\s*packet loss`)
 )
 
-// Ultra-fast 2.0-second end-to-end TCP probe (5 quick RTT handshakes + 1.5s 2-stream burst)
-// so 5 random tunnels complete cleanly in under 45 seconds total.
-const smartFastClientTcpPy = `import socket, sys, threading, time
+// smartClientTcpPy speaks the EXACT MSmart benchSinkPy protocol ('P' echo + 'D'->'A' drain)
+// and prints the EXACT MSmart metric lines (RTT_MS=, JITTER_MS=, LOSS_PCT=, Mbits/sec receiver)
+// tuned so each candidate completes in ~10 seconds.
+const smartClientTcpPy = `import socket, sys, threading, time
 
-host = sys.argv[1]
-port = int(sys.argv[2])
+host, port = sys.argv[1], int(sys.argv[2])
+n_workers = int(sys.argv[3]) if len(sys.argv) > 3 else 3
 
-rtts = []
-fails = 0
-for _ in range(5):
-    t0 = time.perf_counter()
+def dial(tmo):
     try:
-        s = socket.create_connection((host, port), timeout=1.5)
-        s.sendall(b"P")
-        s.settimeout(1.5)
-        r = s.recv(1)
-        dt = (time.perf_counter() - t0) * 1000.0
-        s.close()
-        if r:
-            rtts.append(dt)
-        else:
-            fails += 1
+        return socket.create_connection((host, port), tmo)
     except Exception:
-        fails += 1
+        if host == '127.0.0.1':
+            return socket.create_connection(('::1', port), tmo)
+        raise
 
-if not rtts:
-    print("WORK_ERR=handshake failed")
+ready_sock = None
+last_err = ''
+for _ in range(6):
+    s = None
+    try:
+        s = dial(2.8)
+        s.settimeout(2.5)
+        try:
+            s.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
+        except Exception:
+            pass
+        s.sendall(b'P')
+        if s.recv(1) == b'P':
+            ready_sock = s
+            break
+        last_err = 'echo closed before reply'
+        try: s.close()
+        except Exception: pass
+    except Exception as e:
+        last_err = str(e)[:120]
+        if s is not None:
+            try: s.close()
+            except Exception: pass
+    time.sleep(0.4)
+
+if ready_sock is None:
+    print('LOSS_PCT=100.0')
+    print('WORK_ERR=' + (last_err or 'timeout'))
+    print('0.0 Mbits/sec receiver')
     sys.exit(0)
 
-rtts.sort()
-avg_ms = sum(rtts) / len(rtts)
-jitter = (max(rtts) - min(rtts)) if len(rtts) > 1 else 0.0
-loss = (fails / 5.0) * 100.0
+tries = 5
+rtts = []
+try:
+    ready_sock.settimeout(2.5)
+    for _ in range(tries):
+        try:
+            t0 = time.time()
+            ready_sock.sendall(b'x')
+            if not ready_sock.recv(1):
+                break
+            rtts.append((time.time() - t0) * 1000.0)
+        except Exception:
+            break
+        time.sleep(0.03)
+finally:
+    try: ready_sock.close()
+    except Exception: pass
 
-total = [0]
+loss = round(((tries - len(rtts)) / float(tries)) * 100.0, 1)
+print(f'LOSS_PCT={loss:.1f}')
+if rtts:
+    avg_r = sum(rtts) / len(rtts)
+    jit = sum(abs(rtts[i] - rtts[i - 1]) for i in range(1, len(rtts))) / max(1, len(rtts) - 1) if len(rtts) > 1 else 0.0
+    print(f'RTT_MS={avg_r:.1f}')
+    print(f'JITTER_MS={jit:.1f}')
+
+total_steady = [0]
+total_all = [0]
+errs = []
 lock = threading.Lock()
-payload = b"M" * 32768
-stop_at = time.time() + 1.4
+buf = b'x' * 65536
+t_start = time.time()
+t_warm = t_start + 0.4
+t_end = t_start + 2.2
 
 def worker():
+    sent_steady = 0
+    sent_all = 0
+    c = None
     try:
-        s = socket.create_connection((host, port), timeout=1.5)
-        s.settimeout(1.2)
-        sent = 0
-        while time.time() < stop_at:
-            s.sendall(payload)
-            sent += len(payload)
-        s.close()
+        c = dial(3.5)
+        c.settimeout(3.5)
+        try:
+            c.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
+        except Exception:
+            pass
+        c.sendall(b'D')
+        if c.recv(1) != b'A':
+            raise Exception('drain ack failed')
+        c.settimeout(4.0)
+        while time.time() < t_end:
+            n = c.send(buf)
+            if n <= 0:
+                break
+            sent_all += n
+            if time.time() >= t_warm:
+                sent_steady += n
+    except Exception as e:
         with lock:
-            total[0] += sent
-    except Exception:
-        pass
+            errs.append(str(e)[:120])
+    finally:
+        if c is not None:
+            try: c.close()
+            except Exception: pass
+        with lock:
+            total_steady[0] += sent_steady
+            total_all[0] += sent_all
 
-t_start = time.perf_counter()
-ts = [threading.Thread(target=worker) for _ in range(2)]
+ts = [threading.Thread(target=worker) for _ in range(max(1, n_workers))]
 for t in ts: t.start()
 for t in ts: t.join()
-dur = max(0.2, time.perf_counter() - t_start)
-mbps = round((total[0] * 8.0) / (dur * 1e6), 1)
-print(f"TCP_PING_MS={avg_ms:.2f}")
-print(f"TCP_JITTER_MS={jitter:.2f}")
-print(f"TCP_LOSS_PCT={loss:.1f}")
-print(f"FINAL_MBPS={mbps:.1f}")
+
+now_end = time.time()
+if total_steady[0] > 0:
+    dt = max(0.3, min(now_end, t_end) - t_warm)
+    mbps = (total_steady[0] * 8.0) / (dt * 1e6)
+elif total_all[0] > 0:
+    dt = max(0.3, min(now_end, t_end) - t_start)
+    mbps = (total_all[0] * 8.0) / (dt * 1e6)
+else:
+    mbps = 0.0
+
+if mbps == 0.0 and errs:
+    print('WORK_ERR=' + errs[0])
+print(f'{mbps:.1f} Mbits/sec receiver')
 `
 
 func smartStopped() bool {
@@ -165,11 +235,13 @@ func (h *Handler) handleSmartTunnelStart(w http.ResponseWriter, r *http.Request)
 		return
 	}
 	var req struct {
-		IranServerID    int64  `json:"iran_server_id"`
-		ForeignServerID int64  `json:"foreign_server_id"`
-		Ports           string `json:"ports"`
-		Name            string `json:"name"`
-		AutoSwitch      *bool  `json:"auto_switch"`
+		IranServerID    int64            `json:"iran_server_id"`
+		ForeignServerID int64            `json:"foreign_server_id"`
+		Ports           string           `json:"ports"`
+		Name            string           `json:"name"`
+		AutoSwitch      *bool            `json:"auto_switch"`
+		Count           int              `json:"count"`
+		Candidates      []BenchCandidate `json:"candidates"`
 	}
 	if !readJSON(w, r, &req) {
 		return
@@ -194,6 +266,21 @@ func (h *Handler) handleSmartTunnelStart(w http.ResponseWriter, r *http.Request)
 		return
 	}
 
+	cnt := req.Count
+	if len(req.Candidates) > 0 {
+		if len(req.Candidates) > 14 {
+			req.Candidates = req.Candidates[:14]
+		}
+		cnt = len(req.Candidates)
+	} else {
+		if cnt < 2 {
+			cnt = 5
+		}
+		if cnt > 12 {
+			cnt = 12
+		}
+	}
+
 	smartMu.Lock()
 	if smartJob.Running {
 		smartMu.Unlock()
@@ -206,15 +293,16 @@ func (h *Handler) handleSmartTunnelStart(w http.ResponseWriter, r *http.Request)
 		Done:          false,
 		Phase:         "ping",
 		Percent:       4,
-		Message:       "Resolving & pinging IPv4 / IPv6 from both sides...",
+		Message:       "Cleaning lab & pinging IPv4 / IPv6 from both sides...",
 		StartedAt:     time.Now().Unix(),
+		EstTotalSec:   cnt*10 + 6,
 		IranID:        iranSrv.ID,
 		IranName:      iranSrv.Name,
 		ForeignID:     forSrv.ID,
 		ForeignName:   forSrv.Name,
 		Ports:         normPorts,
 		SelectedStack: "v4",
-		TotalCount:    5,
+		TotalCount:    cnt,
 		Candidates:    []string{},
 		Results:       []BenchResult{},
 	}
@@ -224,7 +312,7 @@ func (h *Handler) handleSmartTunnelStart(w http.ResponseWriter, r *http.Request)
 	if req.AutoSwitch != nil {
 		autoSw = *req.AutoSwitch
 	}
-	go h.runSmartTunnelJob(iranSrv, forSrv, strings.TrimSpace(req.Name), normPorts, portList, autoSw)
+	go h.runSmartTunnelJob(iranSrv, forSrv, strings.TrimSpace(req.Name), normPorts, portList, autoSw, cnt, req.Candidates)
 	writeJSON(w, http.StatusOK, map[string]any{"ok": true})
 }
 
@@ -283,7 +371,7 @@ func smartShuffleCandidates(pool []BenchCandidate) {
 	}
 }
 
-func (h *Handler) runSmartTunnelJob(iran, foreign *db.Server, customName, normPorts string, portList []int, autoSwitch bool) {
+func (h *Handler) runSmartTunnelJob(iran, foreign *db.Server, customName, normPorts string, portList []int, autoSwitch bool, testCount int, manualCands []BenchCandidate) {
 	started := time.Now()
 	finishErr := func(msg string) {
 		smartMu.Lock()
@@ -296,7 +384,7 @@ func (h *Handler) runSmartTunnelJob(iran, foreign *db.Server, customName, normPo
 		smartMu.Unlock()
 	}
 
-	// ── PHASE 1: Bidirectional IPv4 & IPv6 Ping Preflight (0% -> 24%) ────────
+	// ── PHASE 1: Deep-wipe old sandboxes + Probe IPv6 + Independent 4-Direction Ping ──
 	irV4 := strings.TrimSpace(iran.IPv4)
 	if irV4 == "" || !isValidIPv4Addr(irV4) {
 		irV4 = strings.TrimSpace(iran.Host)
@@ -308,35 +396,55 @@ func (h *Handler) runSmartTunnelJob(iran, foreign *db.Server, customName, normPo
 	irV6 := strings.TrimSpace(iran.IPv6)
 	frV6 := strings.TrimSpace(foreign.IPv6)
 
-	var wg6 sync.WaitGroup
-	if !strings.Contains(irV6, ":") {
-		wg6.Add(1)
-		go func() { defer wg6.Done(); irV6 = h.probeServerGlobalIPv6(iran) }()
-	}
-	if !strings.Contains(frV6, ":") {
-		wg6.Add(1)
-		go func() { defer wg6.Done(); frV6 = h.probeServerGlobalIPv6(foreign) }()
-	}
-	wg6.Wait()
-	if strings.Contains(irV6, ":") {
+	var preWg sync.WaitGroup
+	preWg.Add(2)
+	go func() {
+		defer preWg.Done()
+		_ = h.runOnServer(iran, deepWipeBenchScript, 14*time.Second)
+		if !strings.Contains(irV6, ":") {
+			irV6 = h.probeServerGlobalIPv6(iran)
+		}
+	}()
+	go func() {
+		defer preWg.Done()
+		_ = h.runOnServer(foreign, deepWipeBenchScript, 14*time.Second)
+		if !strings.Contains(frV6, ":") {
+			frV6 = h.probeServerGlobalIPv6(foreign)
+		}
+	}()
+	preWg.Wait()
+
+	hasIrV6 := strings.Contains(irV6, ":") && !strings.HasPrefix(strings.ToLower(irV6), "fe80:")
+	hasFrV6 := strings.Contains(frV6, ":") && !strings.HasPrefix(strings.ToLower(frV6), "fe80:")
+	if hasIrV6 {
 		iran.IPv6 = irV6
 	}
-	if strings.Contains(frV6, ":") {
+	if hasFrV6 {
 		foreign.IPv6 = frV6
 	}
 
 	smartMu.Lock()
-	smartJob.Percent = 10
-	smartJob.Message = "Pinging IPv4 & IPv6 from both Iran & Foreign servers..."
+	smartJob.Percent = 12
+	smartJob.Message = "Pinging IPv4 & IPv6 from Iran and Foreign..."
 	smartMu.Unlock()
 
 	var p4IF, p4FI, p6IF, p6FI SmartPingStat
 	var pwg sync.WaitGroup
-	pwg.Add(4)
+	pwg.Add(2)
 	go func() { defer pwg.Done(); p4IF = h.smartPingOne(iran, frV4, false) }()
 	go func() { defer pwg.Done(); p4FI = h.smartPingOne(foreign, irV4, false) }()
-	go func() { defer pwg.Done(); p6IF = h.smartPingOne(iran, frV6, true) }()
-	go func() { defer pwg.Done(); p6FI = h.smartPingOne(foreign, irV6, true) }()
+	if hasFrV6 {
+		pwg.Add(1)
+		go func() { defer pwg.Done(); p6IF = h.smartPingOne(iran, frV6, true) }()
+	} else {
+		p6IF = SmartPingStat{OK: false, LossPct: 100, Error: "No IPv6"}
+	}
+	if hasIrV6 {
+		pwg.Add(1)
+		go func() { defer pwg.Done(); p6FI = h.smartPingOne(foreign, irV6, true) }()
+	} else {
+		p6FI = SmartPingStat{OK: false, LossPct: 100, Error: "No IPv6"}
+	}
 	pwg.Wait()
 
 	if smartStopped() {
@@ -344,10 +452,10 @@ func (h *Handler) runSmartTunnelJob(iran, foreign *db.Server, customName, normPo
 		return
 	}
 
-	// Decide optimal IP stack (v4 vs v6) from bidirectional ping stats
+	// Decide optimal outer IP stack for userspace tunnels
 	stack := "v4"
 	v4Both := p4IF.OK && p4FI.OK
-	v6Both := p6IF.OK && p6FI.OK
+	v6Both := hasIrV6 && hasFrV6 && p6IF.OK && p6FI.OK
 	if v6Both && p6IF.LossPct <= 34 && p6FI.LossPct <= 34 {
 		v4Avg := (p4IF.Ms + p4FI.Ms) / 2.0
 		v6Avg := (p6IF.Ms + p6FI.Ms) / 2.0
@@ -355,35 +463,91 @@ func (h *Handler) runSmartTunnelJob(iran, foreign *db.Server, customName, normPo
 			stack = "v6"
 		}
 	}
-
-	// Build candidate pool and pick 5 random diverse transports
-	hasRathole := strings.Contains(strings.ToLower(iran.InstalledTools), "rathole") &&
-		strings.Contains(strings.ToLower(foreign.InstalledTools), "rathole")
-
 	stackTag := "IPv4"
 	if stack == "v6" {
 		stackTag = "IPv6"
 	}
 
-	pool := []BenchCandidate{
-		{Engine: "backhaul", Transport: "tlsmux", IPMode: stack, Label: "Backhaul TLSMUX (" + stackTag + ")"},
-		{Engine: "backhaul", Transport: "tcpmux", IPMode: stack, Label: "Backhaul TCPMUX (" + stackTag + ")"},
-		{Engine: "backhaul", Transport: "xhttpsmux", IPMode: stack, Label: "Backhaul XHTTPSMUX (" + stackTag + ")"},
-		{Engine: "backhaul", Transport: "wssmux", IPMode: stack, Label: "Backhaul WSSMUX (" + stackTag + ")"},
-		{Engine: "backhaul", Transport: "realitymux", IPMode: stack, Label: "Backhaul REALITYMUX (" + stackTag + ")"},
-		{Engine: "backhaul", Transport: "grpcmux", IPMode: stack, Label: "Backhaul gRPCMUX (" + stackTag + ")"},
-		{Engine: "backhaul", Transport: "obfsmux", IPMode: stack, Label: "Backhaul OBFSMUX (" + stackTag + ")"},
-		{Engine: "backhaul", Transport: "tls", IPMode: stack, Label: "Backhaul TLS (" + stackTag + ")"},
-		{Engine: "backhaul", Transport: "tcp", IPMode: stack, Label: "Backhaul TCP (" + stackTag + ")"},
-		{Engine: "backhaul", Transport: "wsmux", IPMode: stack, Label: "Backhaul WSMUX (" + stackTag + ")"},
+	var cands []BenchCandidate
+	if len(manualCands) > 0 {
+		// Manual selection by user: resolve "auto" ip_mode & GRE 6 adaptively
+		for _, mc := range manualCands {
+			eng := strings.ToLower(strings.TrimSpace(mc.Engine))
+			tr := strings.ToLower(strings.TrimSpace(mc.Transport))
+			ipm := strings.ToLower(strings.TrimSpace(mc.IPMode))
+			lbl := strings.TrimSpace(mc.Label)
+			if eng == "" {
+				continue
+			}
+			if eng == "gre6" {
+				if hasIrV6 && hasFrV6 {
+					eng, tr, ipm = "ip6gre", "raw", "v6"
+					if lbl == "" {
+						lbl = "GRE 6 (IPv6)"
+					}
+				} else {
+					eng, tr, ipm = "gre", "raw", "6to4"
+					if lbl == "" {
+						lbl = "GRE 6 (6to4)"
+					}
+				}
+			}
+			if ipm == "" || ipm == "auto" {
+				if eng == "gre" || eng == "wireguard" {
+					ipm = "v4"
+				} else {
+					ipm = stack
+				}
+			}
+			if tr == "" {
+				if eng == "gre" || eng == "ip6gre" || eng == "wireguard" {
+					tr = "raw"
+				} else {
+					tr = "tcp"
+				}
+			}
+			if lbl == "" {
+				lbl = strings.ToUpper(eng) + " " + strings.ToUpper(tr) + " (" + strings.ToUpper(ipm) + ")"
+			}
+			cands = append(cands, BenchCandidate{Engine: eng, Transport: tr, IPMode: ipm, Underlay: "ip", Label: lbl})
+		}
 	}
-	if hasRathole {
-		pool = append(pool, BenchCandidate{Engine: "rathole", Transport: "tcp", IPMode: stack, Label: "Rathole TCP (" + stackTag + ")"})
-	}
-	smartShuffleCandidates(pool)
-	cands := pool
-	if len(cands) > 5 {
-		cands = pool[:5]
+
+	if len(cands) == 0 {
+		// Auto mode: ALWAYS GRE 4 + GRE 6 + (testCount - 2) random verified transports
+		gre6Cand := BenchCandidate{Engine: "gre", Transport: "raw", IPMode: "6to4", Underlay: "ip", Label: "GRE 6 (6to4)"}
+		if hasIrV6 && hasFrV6 {
+			gre6Cand = BenchCandidate{Engine: "ip6gre", Transport: "raw", IPMode: "v6", Underlay: "ip", Label: "GRE 6 (IPv6)"}
+		}
+		cands = []BenchCandidate{
+			{Engine: "gre", Transport: "raw", IPMode: "v4", Underlay: "ip", Label: "GRE 4 (IPv4)"},
+			gre6Cand,
+		}
+
+		userspacePool := []BenchCandidate{
+			{Engine: "backhaul", Transport: "tlsmux", IPMode: stack, Underlay: "ip", Label: "Backhaul TLSMUX (" + stackTag + ")"},
+			{Engine: "backhaul", Transport: "tcpmux", IPMode: stack, Underlay: "ip", Label: "Backhaul TCPMUX (" + stackTag + ")"},
+			{Engine: "backhaul", Transport: "wssmux", IPMode: stack, Underlay: "ip", Label: "Backhaul WSSMUX (" + stackTag + ")"},
+			{Engine: "backhaul", Transport: "wsmux", IPMode: stack, Underlay: "ip", Label: "Backhaul WSMUX (" + stackTag + ")"},
+			{Engine: "backhaul", Transport: "xhttpsmux", IPMode: stack, Underlay: "ip", Label: "Backhaul XHTTPSMUX (" + stackTag + ")"},
+			{Engine: "backhaul", Transport: "tls", IPMode: stack, Underlay: "ip", Label: "Backhaul TLS (" + stackTag + ")"},
+			{Engine: "backhaul", Transport: "tcp", IPMode: stack, Underlay: "ip", Label: "Backhaul TCP (" + stackTag + ")"},
+			{Engine: "backhaul", Transport: "ws", IPMode: stack, Underlay: "ip", Label: "Backhaul WS (" + stackTag + ")"},
+			{Engine: "backhaul", Transport: "tlsmux", IPMode: "dual", Underlay: "ip", Label: "Backhaul TLSMUX (Dual-Stack)"},
+			{Engine: "backhaul", Transport: "tcpmux", IPMode: "dual", Underlay: "ip", Label: "Backhaul TCPMUX (Dual-Stack)"},
+		}
+		if strings.Contains(strings.ToLower(iran.InstalledTools), "rathole") &&
+			strings.Contains(strings.ToLower(foreign.InstalledTools), "rathole") {
+			userspacePool = append(userspacePool, BenchCandidate{Engine: "rathole", Transport: "tcp", IPMode: stack, Underlay: "ip", Label: "Rathole TCP (" + stackTag + ")"})
+		}
+		smartShuffleCandidates(userspacePool)
+		needExtra := testCount - len(cands)
+		if needExtra < 0 {
+			needExtra = 0
+		}
+		for i := 0; i < needExtra && i < len(userspacePool); i++ {
+			cands = append(cands, userspacePool[i])
+		}
 	}
 
 	candNames := make([]string, len(cands))
@@ -398,15 +562,28 @@ func (h *Handler) runSmartTunnelJob(iran, foreign *db.Server, customName, normPo
 	smartJob.PingV6FrToIr = p6FI
 	smartJob.SelectedStack = stack
 	smartJob.Phase = "test"
-	smartJob.Percent = 24
+	smartJob.Percent = 20
 	smartJob.Candidates = candNames
 	smartJob.TotalCount = len(cands)
-	smartJob.Message = fmt.Sprintf("Dual-stack ping complete (best: %s). Testing 5 random tunnels...", stackTag)
+	smartJob.EstTotalSec = len(cands)*10 + 6
+	smartJob.Message = fmt.Sprintf("Ping done (best: %s). Testing %d tunnels (~%ds)...", stackTag, len(cands), len(cands)*10)
 	smartMu.Unlock()
 
-	// ── PHASE 2: Fast Benchmark of 5 Random Tunnels (24% -> 86%) ─────────────
+	// ── PHASE 2: MSmart-Infrastructure Benchmark (20% -> 88%) ────────────────
 	usedPorts := map[int]bool{}
+	paths := map[string]benchPath{}
 	var results []BenchResult
+
+	pushRes := func(r BenchResult) {
+		results = append(results, r)
+		rankBenchResults(results, "balanced")
+		smartMu.Lock()
+		smartJob.Results = append([]BenchResult(nil), results...)
+		smartJob.DoneCount = len(results)
+		smartJob.Percent = 20 + int(float64(len(results))/float64(len(cands))*68.0)
+		smartJob.ElapsedSec = int(time.Since(started).Seconds())
+		smartMu.Unlock()
+	}
 
 	for idx, c := range cands {
 		if smartStopped() {
@@ -414,7 +591,7 @@ func (h *Handler) runSmartTunnelJob(iran, foreign *db.Server, customName, normPo
 			return
 		}
 		smartMu.Lock()
-		smartJob.Percent = 24 + int(float64(idx)/float64(len(cands))*60.0)
+		smartJob.Percent = 20 + int(float64(idx)/float64(len(cands))*68.0)
 		smartJob.Message = fmt.Sprintf("Testing %d/%d: %s...", idx+1, len(cands), c.Label)
 		smartJob.ElapsedSec = int(time.Since(started).Seconds())
 		smartMu.Unlock()
@@ -428,95 +605,201 @@ func (h *Handler) runSmartTunnelJob(iran, foreign *db.Server, customName, normPo
 			LossPct:   100,
 		}
 
-		tag := benchRandHex(4)
-		dir := "/tmp/mc-bench-" + tag
-		fwTag := "mc_bench_" + tag
-		tok := "st_" + benchRandHex(6)
+		isKernelCand := c.Engine == "gre" || c.Engine == "ip6gre" || c.Engine == "ipip" || c.Engine == "vxlan" || c.Engine == "wireguard"
+		isEphemDirect := c.Engine == "backhaul" || c.Engine == "rathole"
 
-		ctrlPort, dataPort, perr := h.benchPickPorts(iran, foreign, usedPorts, 0, true, false)
+		// MSmart bidirectional network preflight (once per target outer address)
+		effCtrlPort := 0
+		useRevDial := false
+		if isEphemDirect {
+			ep := benchResolveEndpoint(iran, foreign, c.IPMode)
+			pth, seen := paths[ep.addr]
+			if !seen {
+				pth = h.benchPreflight(iran, foreign, ep, 0)
+				if pth.state == benchPathFail && !smartStopped() {
+					stdPorts := []int{443, 8443, 2053, 5201, 3080, 8080}
+					busyIran := h.benchBusyPorts(iran, stdPorts...)
+					for _, sp := range stdPorts {
+						if busyIran[sp] || smartStopped() {
+							continue
+						}
+						if fb := h.benchPreflight(iran, foreign, ep, sp); fb.state == benchPathOK {
+							pth = fb
+							break
+						}
+					}
+				}
+				if pth.state == benchPathFail && !smartStopped() {
+					revEp := benchResolveEndpoint(foreign, iran, c.IPMode)
+					rpf := h.benchPreflight(foreign, iran, revEp, 0)
+					if rpf.state == benchPathOK {
+						pth = benchPath{state: benchPathOK, port: rpf.port, revDial: true}
+					}
+				}
+				paths[ep.addr] = pth
+			}
+			if pth.state == benchPathFail {
+				res.Error = pth.reason
+				if res.Error == "" {
+					res.Error = "TCP control path blocked"
+				}
+				pushRes(res)
+				continue
+			}
+			if pth.revDial {
+				useRevDial = true
+			}
+			if pth.port > 0 {
+				effCtrlPort = pth.port
+			}
+		}
+
+		srvNode, cliNode := iran, foreign
+		srvLabel, cliLabel := "Iran", "Foreign"
+		if isEphemDirect && useRevDial {
+			srvNode, cliNode = foreign, iran
+			srvLabel, cliLabel = "Foreign", "Iran"
+		}
+
+		needIranCtrl := !isEphemDirect || !useRevDial
+		needForCtrl := !isEphemDirect || useRevDial
+		candCtrlPort, candDataPort, perr := h.benchPickPorts(iran, foreign, usedPorts, effCtrlPort, needIranCtrl, needForCtrl)
 		if perr != nil {
-			res.Error = "Port allocation failed"
-			results = append(results, res)
-			rankBenchResults(results, "balanced")
-			smartMu.Lock()
-			smartJob.Results = append([]BenchResult(nil), results...)
-			smartJob.DoneCount = len(results)
-			smartMu.Unlock()
+			res.Error = perr.Error()
+			pushRes(res)
 			continue
 		}
 
-		teardown := fmt.Sprintf(`if [ -f %[1]s/sink.pid ]; then kill -9 "$(cat %[1]s/sink.pid 2>/dev/null)" 2>/dev/null || true; fi
+		ephemTag := benchRandHex(3)
+		ephemID := int64(benchIDBase + benchRandInt(1, 65000))
+		ephemSub := fmt.Sprintf("10.%d.%d", benchRandInt(241, 249), benchRandInt(10, 240))
+		ephemTok := "sm_" + benchRandHex(6)
+		dir := "/tmp/mc-bench-" + ephemTag
+		fwTag := "mc_bench_" + ephemTag
+
+		teardownCand := fmt.Sprintf(`if [ -f %[1]s/sink.pid ]; then kill -9 "$(cat %[1]s/sink.pid 2>/dev/null)" 2>/dev/null || true; fi
 if [ -f %[1]s/tun.pid ]; then kill -9 "$(cat %[1]s/tun.pid 2>/dev/null)" 2>/dev/null || true; fi
 rm -rf %[1]s 2>/dev/null || true
-%[2]s`, dir, benchFwCloseScript(fwTag))
+systemctl disable --now mcontrol-tun-%[2]d.service 2>/dev/null || true
+rm -f /etc/systemd/system/mcontrol-tun-%[2]d.service /etc/mcontrol/tunnels/mcontrol-tun-%[2]d.* 2>/dev/null || true
+ip link del mctun%[2]d 2>/dev/null || true
+ip tunnel del mctun%[2]d 2>/dev/null || true
+ip link del sit_mctun%[2]d 2>/dev/null || true
+ip tunnel del sit_mctun%[2]d 2>/dev/null || true
+for tbl in nat raw mangle filter; do
+  for ipt in iptables ip6tables; do
+    command -v "$ipt" >/dev/null 2>&1 || continue
+    if "$ipt"-save -t "$tbl" 2>/dev/null | grep -qE 'mc_tun_%[2]d([^0-9]|$)'; then
+      "$ipt"-save -t "$tbl" 2>/dev/null | grep -vE 'mc_tun_%[2]d([^0-9]|$)' | "$ipt"-restore -w 5 -T "$tbl" 2>/dev/null || true
+    fi
+  done
+done
+`, dir, ephemID) + benchFwCloseScript(fwTag)
 
-		doClean := func() {
+		doTeardown := func() {
 			var cwg sync.WaitGroup
 			cwg.Add(2)
-			go func() { defer cwg.Done(); _ = h.runOnServer(iran, teardown, 8*time.Second) }()
-			go func() { defer cwg.Done(); _ = h.runOnServer(foreign, teardown, 8*time.Second) }()
+			go func() { defer cwg.Done(); _ = h.runOnServer(iran, teardownCand, 12*time.Second) }()
+			go func() { defer cwg.Done(); _ = h.runOnServer(foreign, teardownCand, 12*time.Second) }()
 			cwg.Wait()
 		}
 
-		// Launch sink on Foreign + start listener on Iran concurrently!
-		sinkCmd := fmt.Sprintf(`command -v python3 >/dev/null 2>&1 || { echo "SINK_ERR=python3 missing"; exit 1; }
+		// STEP A: Start MSmart dual TCP+UDP benchSinkPy on cliNode FIRST
+		srvSink := fmt.Sprintf(`command -v python3 >/dev/null 2>&1 || { echo "SINK_ERR=python3 missing on %[4]s"; exit 0; }
 rm -rf %[1]s && mkdir -p %[1]s
 cat <<'PYEOF' > %[1]s/sink.py
 %[2]sPYEOF
-nohup python3 %[1]s/sink.py %[3]d 25 %[1]s </dev/null >%[1]s/sink.log 2>&1 &
+nohup python3 %[1]s/sink.py %[3]d 40 %[1]s </dev/null >%[1]s/sink.log 2>&1 &
 echo $! > %[1]s/sink.pid
-sleep 0.25`, dir, benchSinkPy, dataPort)
+sleep 0.25
+echo "SINK_OK"`, dir, benchSinkPy, candDataPort, cliLabel)
 
-		srvStart, cliStart := buildEphemeralUserspaceBench(tag, c.Engine, c.Transport, c.IPMode, tok, ctrlPort, dataPort, iran, foreign)
+		sinkRes := h.runOnServer(cliNode, srvSink, 10*time.Second)
+		if strings.Contains(sinkRes.Output, "SINK_ERR=") || sinkRes.Err != nil {
+			doTeardown()
+			res.Error = "python3 missing or sink failed on " + cliLabel
+			pushRes(res)
+			continue
+		}
 
-		var rSink, rIr sshclient.Result
-		var swg sync.WaitGroup
-		swg.Add(2)
-		go func() { defer swg.Done(); rSink = h.runOnServer(foreign, sinkCmd, 10*time.Second) }()
-		go func() { defer swg.Done(); rIr = h.runOnServer(iran, srvStart, 12*time.Second) }()
-		swg.Wait()
-
-		if rSink.Err != nil || rIr.Err != nil {
-			doClean()
-			res.Error = "Tunnel listener failed"
-			if rIr.Err != nil {
-				res.Error = formatTunnelSideErr("Iran", rIr)
+		// STEP B: Start ephemeral tunnel (userspace OR kernel GRE 4 / GRE 6 / WireGuard)
+		var rI, rF sshclient.Result
+		if isEphemDirect {
+			srvStart, cliStart := buildEphemeralUserspaceBench(ephemTag, c.Engine, c.Transport, c.IPMode, ephemTok, candCtrlPort, candDataPort, srvNode, cliNode)
+			rI = h.runOnServer(srvNode, srvStart, 18*time.Second)
+			if rI.Err == nil {
+				rF = h.runOnServer(cliNode, cliStart, 18*time.Second)
 			}
-			results = append(results, res)
-			rankBenchResults(results, "balanced")
-			smartMu.Lock()
-			smartJob.Results = append([]BenchResult(nil), results...)
-			smartJob.DoneCount = len(results)
-			smartMu.Unlock()
+		} else {
+			transMode := c.Transport
+			if c.IPMode != "" && c.IPMode != "v4" {
+				transMode = c.Transport + "@" + c.IPMode
+			}
+			tun := &db.Tunnel{
+				ID:         ephemID,
+				Name:       "smart-" + ephemTag,
+				Engine:     c.Engine,
+				Transport:  transMode,
+				TunnelPort: candCtrlPort,
+				Token:      ephemTok,
+				Forwarder:  "iptables",
+				Subnet:     ephemSub,
+			}
+			iranDeploy, forDeploy := buildTunnelDeployScripts(tun, iran, foreign, []int{candDataPort})
+			fwOpen := benchFwOpenScript(candCtrlPort, fwTag, true)
+			var kwg sync.WaitGroup
+			kwg.Add(2)
+			go func() { defer kwg.Done(); rI = h.runOnServer(iran, benchBasePrep+fwOpen+iranDeploy, 22*time.Second) }()
+			go func() { defer kwg.Done(); rF = h.runOnServer(foreign, benchBasePrep+fwOpen+forDeploy, 22*time.Second) }()
+			kwg.Wait()
+		}
+
+		if rI.Err != nil || rF.Err != nil {
+			var errs []string
+			if rI.Err != nil {
+				errs = append(errs, stripANSI(formatTunnelSideErr(srvLabel, rI)))
+			}
+			if rF.Err != nil {
+				errs = append(errs, stripANSI(formatTunnelSideErr(cliLabel, rF)))
+			}
+			doTeardown()
+			res.Error = strings.Join(errs, " | ")
+			if len(res.Error) > 150 {
+				res.Error = res.Error[:147] + "..."
+			}
+			pushRes(res)
 			continue
 		}
 
-		rFr := h.runOnServer(foreign, cliStart, 12*time.Second)
-		if rFr.Err != nil {
-			doClean()
-			res.Error = formatTunnelSideErr("Foreign", rFr)
-			results = append(results, res)
-			rankBenchResults(results, "balanced")
-			smartMu.Lock()
-			smartJob.Results = append([]BenchResult(nil), results...)
-			smartJob.DoneCount = len(results)
-			smartMu.Unlock()
-			continue
-		}
-
-		// Brief wait for forwarded port on Iran (max 3.5s) + fast 2.0s TCP probe
-		waitAndTest := fmt.Sprintf(`if command -v ss >/dev/null 2>&1; then
+		// STEP C: Wait briefly for forwarded port (userspace) or interface settle (GRE/WG)
+		if isEphemDirect {
+			waitEst := fmt.Sprintf(`if command -v ss >/dev/null 2>&1; then
   for _ in 1 2 3 4 5 6 7 8; do
-    ss -tln 2>/dev/null | awk 'NR>1{print $4}' | grep -Eq '(:|\.)%d$' && break
+    if [ -f %[1]s/tun.pid ] && ! kill -0 "$(cat %[1]s/tun.pid 2>/dev/null)" 2>/dev/null; then break; fi
+    ss -tln 2>/dev/null | awk 'NR>1{print $4}' | grep -Eq '(:|\.)%[2]d$' && break
     sleep 0.35
   done
 fi
-sleep 0.2
-python3 - 127.0.0.1 %d <<'PYEOF' 2>&1
-%sPYEOF
-`, dataPort, dataPort, smartFastClientTcpPy)
+sleep 0.25`, dir, candDataPort)
+			_ = h.runOnServer(srvNode, waitEst, 7*time.Second)
+		} else {
+			time.Sleep(1100 * time.Millisecond)
+		}
 
-		tOut := h.runOnServer(iran, waitAndTest, 12*time.Second)
+		// STEP D: Run MSmart-protocol fast TCP probe & throughput benchmark on srvNode
+		targetHost := "127.0.0.1"
+		if isKernelCand {
+			targetHost = ephemSub + ".2"
+		}
+		workers := 3
+		if strings.HasPrefix(strings.ToLower(c.Transport), "xhttp") {
+			workers = 2
+		}
+		cliTest := "command -v python3 >/dev/null 2>&1 || { echo 'WORK_ERR=python3 not installed'; exit 0; }\n" +
+			"python3 - " + sshclient.ShQuote(targetHost) + " " + strconv.Itoa(candDataPort) + " " + strconv.Itoa(workers) + " <<'PYEOF' 2>&1\n" +
+			smartClientTcpPy + "PYEOF\n"
+
+		tOut := h.runOnServer(srvNode, cliTest, 20*time.Second)
 		mbps := parseIperfMbps(tOut.Output)
 		pingMs, jitterMs, lossPct := 0.0, 0.0, 100.0
 		if m := tcpPingRe.FindStringSubmatch(tOut.Output); len(m) == 2 {
@@ -528,18 +811,19 @@ python3 - 127.0.0.1 %d <<'PYEOF' 2>&1
 		if m := tcpLossRe.FindStringSubmatch(tOut.Output); len(m) == 2 {
 			lossPct, _ = strconv.ParseFloat(m[1], 64)
 		}
+
 		if mbps == 0 {
-			stRes := h.runOnServer(foreign, fmt.Sprintf("cat %s/sink_stats.txt 2>/dev/null || true", dir), 4*time.Second)
+			stRes := h.runOnServer(cliNode, fmt.Sprintf("sleep 0.2; cat %s/sink_stats.txt 2>/dev/null || true", dir), 5*time.Second)
 			if m := sinkTcpRxRe.FindStringSubmatch(stRes.Output); len(m) == 2 {
 				if rx, e := strconv.ParseInt(m[1], 10, 64); e == nil && rx > 0 {
-					mbps = math.Round(((float64(rx)*8.0)/(1.5*1e6))*10) / 10
+					mbps = math.Round(((float64(rx)*8.0)/(2.0*1e6))*10) / 10
 				}
 			}
 		}
 
-		doClean()
+		doTeardown()
 
-		if pingMs > 0 || mbps > 0 {
+		if mbps > 0 || (pingMs > 0 && lossPct < 100) {
 			res.OK = true
 			res.PingMs = math.Round(pingMs*10) / 10
 			res.JitterMs = math.Round(jitterMs*10) / 10
@@ -548,16 +832,15 @@ python3 - 127.0.0.1 %d <<'PYEOF' 2>&1
 		} else {
 			res.OK = false
 			res.Error = "No end-to-end response"
+			for _, ln := range strings.Split(tOut.Output, "\n") {
+				if strings.HasPrefix(strings.TrimSpace(ln), "WORK_ERR=") {
+					res.Error = strings.TrimPrefix(strings.TrimSpace(ln), "WORK_ERR=")
+					break
+				}
+			}
 		}
 
-		results = append(results, res)
-		rankBenchResults(results, "balanced")
-		smartMu.Lock()
-		smartJob.Results = append([]BenchResult(nil), results...)
-		smartJob.DoneCount = len(results)
-		smartJob.Percent = 24 + int(float64(len(results))/float64(len(cands))*62.0)
-		smartJob.ElapsedSec = int(time.Since(started).Seconds())
-		smartMu.Unlock()
+		pushRes(res)
 	}
 
 	if smartStopped() {
@@ -576,11 +859,11 @@ python3 - 127.0.0.1 %d <<'PYEOF' 2>&1
 		}
 	}
 	if winner == nil {
-		finishErr("None of the 5 tested tunnels established a connection — check firewall or server prerequisites")
+		finishErr("None of the tested tunnels established a connection — check firewall or server prerequisites")
 		return
 	}
 
-	// ── PHASE 3: Auto-Apply Optimal Winning Tunnel (86% -> 100%) ─────────────
+	// ── PHASE 3: Auto-Apply Optimal Winning Tunnel (88% -> 100%) ─────────────
 	smartMu.Lock()
 	smartJob.Phase = "apply"
 	smartJob.Percent = 90
@@ -619,9 +902,14 @@ python3 - 127.0.0.1 %d <<'PYEOF' 2>&1
 	}
 
 	transportVal := winner.Transport
-	if winner.IPMode == "v6" && !strings.Contains(transportVal, "@") {
-		transportVal = transportVal + "@v6"
+	if winner.IPMode != "" && winner.IPMode != "v4" && !strings.Contains(transportVal, "@") {
+		transportVal = transportVal + "@" + winner.IPMode
 	}
+	fwdMode := "internal"
+	if winner.Engine == "gre" || winner.Engine == "ip6gre" || winner.Engine == "ipip" || winner.Engine == "vxlan" || winner.Engine == "wireguard" {
+		fwdMode = "iptables"
+	}
+
 	extraBytes, _ := json.Marshal(backhaulExtraOpts{Preset: "balanced"})
 	tun := &db.Tunnel{
 		Name:            tName,
@@ -633,7 +921,7 @@ python3 - 127.0.0.1 %d <<'PYEOF' 2>&1
 		TunnelPort:      applyPort,
 		Token:           randTunnelToken(),
 		Ports:           normPorts,
-		Forwarder:       "internal",
+		Forwarder:       fwdMode,
 		LBMode:          "none",
 		Status:          "deploying",
 	}
@@ -710,7 +998,7 @@ python3 - 127.0.0.1 %d <<'PYEOF' 2>&1
 }
 
 // ── Compact Pair-Ping Handler for New Tunnel Modal ───────────────────────────
-// Pings IPv4 from both sides, and ONLY pings IPv6 if BOTH servers have IPv6!
+// Tests each of the 4 directions independently (2, 3, or 4 active checks).
 
 func (h *Handler) handleTunnelPairPing(w http.ResponseWriter, r *http.Request) {
 	var req struct {
@@ -757,37 +1045,44 @@ func (h *Handler) handleTunnelPairPing(w http.ResponseWriter, r *http.Request) {
 	}
 	wg6.Wait()
 
-	hasIrV6 := strings.Contains(irV6, ":")
-	hasFrV6 := strings.Contains(frV6, ":")
-	bothV6 := hasIrV6 && hasFrV6
+	hasIrV4 := irV4 != "" && !strings.EqualFold(irV4, "N/A")
+	hasFrV4 := frV4 != "" && !strings.EqualFold(frV4, "N/A")
+	hasIrV6 := strings.Contains(irV6, ":") && !strings.HasPrefix(strings.ToLower(irV6), "fe80:")
+	hasFrV6 := strings.Contains(frV6, ":") && !strings.HasPrefix(strings.ToLower(frV6), "fe80:")
 
 	var p4IF, p4FI, p6IF, p6FI SmartPingStat
 	var wg sync.WaitGroup
-	wg.Add(2)
-	go func() { defer wg.Done(); p4IF = h.smartPingOne(iran, frV4, false) }()
-	go func() { defer wg.Done(); p4FI = h.smartPingOne(foreign, irV4, false) }()
+	testedCount := 0
 
-	// STRICT RULE: If either server lacks IPv6, do NOT run IPv6 ping on the second server!
-	v6Reason := ""
-	if bothV6 {
-		wg.Add(2)
+	if hasFrV4 {
+		testedCount++
+		wg.Add(1)
+		go func() { defer wg.Done(); p4IF = h.smartPingOne(iran, frV4, false) }()
+	}
+	if hasIrV4 {
+		testedCount++
+		wg.Add(1)
+		go func() { defer wg.Done(); p4FI = h.smartPingOne(foreign, irV4, false) }()
+	}
+	if hasFrV6 {
+		testedCount++
+		wg.Add(1)
 		go func() { defer wg.Done(); p6IF = h.smartPingOne(iran, frV6, true) }()
+	}
+	if hasIrV6 {
+		testedCount++
+		wg.Add(1)
 		go func() { defer wg.Done(); p6FI = h.smartPingOne(foreign, irV6, true) }()
-	} else {
-		if !hasIrV6 && !hasFrV6 {
-			v6Reason = "Neither server has IPv6"
-		} else if !hasIrV6 {
-			v6Reason = iran.Name + " has no IPv6 (skipped)"
-		} else {
-			v6Reason = foreign.Name + " has no IPv6 (skipped)"
-		}
 	}
 	wg.Wait()
 
 	writeJSON(w, http.StatusOK, map[string]any{
 		"ok":           true,
-		"ipv6_tested":  bothV6,
-		"ipv6_reason":  v6Reason,
+		"tested_count": testedCount,
+		"has_ir_v4":    hasIrV4,
+		"has_fr_v4":    hasFrV4,
+		"has_ir_v6":    hasIrV6,
+		"has_fr_v6":    hasFrV6,
 		"v4_ir_to_fr":  p4IF,
 		"v4_fr_to_ir":  p4FI,
 		"v6_ir_to_fr":  p6IF,
@@ -877,7 +1172,6 @@ func (h *Handler) handleSmartAutoFailoverToggle(w http.ResponseWriter, r *http.R
 	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "policies": m})
 }
 
-// checkSmartAutoSwitch is called by StartTunnelWatchdog when a tunnel is detected unhealthy or healthy.
 func (h *Handler) checkSmartAutoSwitch(t db.Tunnel, iranSrv, forSrv *db.Server, healthy bool) {
 	key := strconv.FormatInt(t.ID, 10)
 	smartFailoverMu.Lock()
@@ -927,12 +1221,17 @@ func (h *Handler) checkSmartAutoSwitch(t db.Tunnel, iranSrv, forSrv *db.Server, 
 		return
 	}
 	newTransport := nextCand.Transport
-	if nextCand.IPMode == "v6" && !strings.Contains(newTransport, "@") {
-		newTransport += "@v6"
+	if nextCand.IPMode != "" && nextCand.IPMode != "v4" && !strings.Contains(newTransport, "@") {
+		newTransport += "@" + nextCand.IPMode
 	}
 	updated := t
 	updated.Engine = nextCand.Engine
 	updated.Transport = newTransport
+	if updated.Engine == "gre" || updated.Engine == "ip6gre" || updated.Engine == "ipip" || updated.Engine == "vxlan" || updated.Engine == "wireguard" {
+		updated.Forwarder = "iptables"
+	} else {
+		updated.Forwarder = "internal"
+	}
 	if err := h.store.UpdateTunnelEngineTransport(updated.ID, updated.Engine, updated.Transport); err != nil {
 		return
 	}
@@ -951,7 +1250,6 @@ func (h *Handler) checkSmartAutoSwitch(t db.Tunnel, iranSrv, forSrv *db.Server, 
 	log.Printf("[smart-autofailover] tunnel #%d (%s) auto-switched %s -> %s (%s)",
 		t.ID, t.Name, prevLabel, nextCand.Label, statusTxt)
 
-	// Send Telegram alert if bot & tunnel alerts are enabled
 	cfg := h.loadTelegramCfg()
 	if cfg.Enabled && cfg.AlertTunnels && strings.TrimSpace(cfg.BotToken) != "" {
 		msg := fmt.Sprintf(
