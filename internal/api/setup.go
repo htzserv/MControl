@@ -198,6 +198,9 @@ get_ver() {
       ;;
     rathole)
       raw=$(timeout 2 "$p" --version 2>/dev/null || timeout 2 "$p" -V 2>/dev/null || true)
+      local rv
+      rv=$(printf '%s\n' "$raw" | grep -iE 'Build Version|Semver|^rathole[[:space:]]+v?[0-9]' | head -n 1 || true)
+      [ -n "$rv" ] && raw="$rv"
       ;;
     speedtest|speedtest-cli)
       raw=$(timeout 2 "$p" --accept-license --accept-gdpr --version 2>/dev/null || timeout 2 "$p" --version 2>/dev/null || true)
