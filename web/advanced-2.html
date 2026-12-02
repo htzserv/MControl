@@ -8777,6 +8777,89 @@ body[data-mc-advanced2="true"] .srv-head-cpu {
   .tm-sftp-split.has-ed { grid-template-columns: 1fr; }
 }
 
+
+/* ═════════ MODE 4 — ADVANCED 2-COLUMN BACKUP & RESTORE MODAL ═════════ */
+.m4-bak-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px;
+}
+.m4-bak-col {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 15px;
+  border-radius: 18px;
+  background: var(--row);
+  border: 1.3px solid var(--border);
+}
+.m4-bak-col-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-bottom: 9px;
+  border-bottom: 1px solid var(--border);
+}
+.m4-bak-col-head h4 {
+  margin: 0;
+  font-size: .92rem;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.m4-bak-full-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: 13px;
+  background: color-mix(in srgb, var(--accent) 11%, var(--surface));
+  border: 1.3px solid color-mix(in srgb, var(--accent) 42%, var(--border));
+  cursor: pointer;
+  font-weight: 800;
+  font-size: .82rem;
+}
+.m4-bak-full-row input { width: 16px; height: 16px; accent-color: var(--accent); margin: 0; }
+.m4-bak-items {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.m4-bak-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 11px;
+  border-radius: 12px;
+  background: var(--surface);
+  border: 1.2px solid var(--border);
+  cursor: pointer;
+  font-size: .79rem;
+  font-weight: 700;
+  transition: border-color .14s ease, opacity .14s ease;
+}
+.m4-bak-item:hover { border-color: var(--accent); }
+.m4-bak-item.is-dis { opacity: .42; cursor: not-allowed; }
+.m4-bak-item-l { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.m4-bak-item input { width: 15px; height: 15px; accent-color: var(--accent); margin: 0; flex-shrink: 0; }
+.m4-bak-sub { font-size: .68rem; color: var(--muted); font-weight: 600; }
+.m4-dropzone {
+  padding: 13px 12px;
+  border-radius: 14px;
+  border: 1.5px dashed color-mix(in srgb, var(--accent) 55%, var(--border));
+  background: color-mix(in srgb, var(--accent) 6%, var(--surface));
+  text-align: center;
+  cursor: pointer;
+  transition: all .15s ease;
+}
+.m4-dropzone:hover { border-style: solid; background: color-mix(in srgb, var(--accent) 12%, var(--surface)); }
+@media (max-width: 720px) {
+  .m4-bak-grid { grid-template-columns: 1fr; }
+}
+
 </style>
 </head>
 <body data-mc-advanced2="true" data-theme="mdesign" data-navx="dock" data-card="glass" data-btn="pill" data-bg="aurora" data-font="sans" data-den="cozy" data-srv="grid" data-stat="tiles">
@@ -9928,28 +10011,99 @@ body[data-mc-advanced2="true"] .srv-head-cpu {
     </div>
 
     
-    <!-- QUICK BACKUP & RESTORE MODAL (Opened from Floating Backup Bubble) -->
+    <!-- MODE 4: ADVANCED 2-COLUMN MODULAR BACKUP & RESTORE MODAL -->
     <div class="modal-bg" id="backup-modal" style="z-index:1130;">
-      <div class="card modal-box" style="max-width:440px;">
-        <div class="toolbar" style="margin-bottom:12px;">
+      <div class="card modal-box" style="max-width:780px;">
+        <div class="toolbar" style="margin-bottom:14px;">
           <div>
-            <h3 style="color:var(--accent);" data-i18n="backup_title">Backup &amp; Restore</h3>
-            <div class="hint" style="margin:2px 0 0;">Encrypted AES-256 snapshot (DB + Master Key + SSL).</div>
+            <h3 style="color:var(--accent); margin:0;" id="m4-bk-title">Backup &amp; Restore</h3>
+            <div class="hint" id="m4-bk-sub" style="margin:2px 0 0;">Full or selective modular snapshot (Servers, Tunnels, Monitors, Settings &amp; SSL).</div>
           </div>
-          <button class="btn btn-danger btn-sm" data-close="backup-modal" data-i18n="btn_close">Close</button>
+          <button type="button" class="btn btn-danger btn-sm" data-close="backup-modal" data-i18n="btn_close">Close</button>
         </div>
-        <div class="mc-bak-pills" style="padding:8px 0 12px;">
-          <button type="button" class="mc-bak-btn primary" onclick="downloadBackup()">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
-            <span data-i18n="btn_bak_short">Backup</span>
-            <span class="hint" style="margin:0; font-size:.66rem;">Download .zip</span>
-          </button>
-          <input type="file" id="ov-restore-file" accept=".zip,.db,.sqlite,.sqlite3" style="display:none;" onchange="restoreBackupFromOverview()">
-          <button type="button" class="mc-bak-btn restore" id="btn-ov-restore" onclick="$('ov-restore-file').click()">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
-            <span data-i18n="btn_rst_short">Restore</span>
-            <span class="hint" style="margin:0; font-size:.66rem;">Pick .zip / .db</span>
-          </button>
+
+        <div class="m4-bak-grid">
+          <!-- LEFT COLUMN: BACKUP -->
+          <div class="m4-bak-col">
+            <div class="m4-bak-col-head">
+              <h4 style="color:var(--accent);" id="m4-bk-l-head">⬇ Backup (Export)</h4>
+              <span class="badge b-ok mono" id="m4-bk-sel-cnt">Full</span>
+            </div>
+
+            <label class="m4-bak-full-row">
+              <span id="m4-bk-full-lbl">📦 Full Backup (Everything)</span>
+              <input type="checkbox" id="m4-bk-full" checked onchange="m4BakToggleFull('bk', this.checked)">
+            </label>
+
+            <div class="m4-bak-items">
+              <label class="m4-bak-item">
+                <span class="m4-bak-item-l"><input type="checkbox" class="m4-bk-sec" value="servers" checked onchange="m4BakSyncFull('bk')"><span>🖥️ <span id="m4-bk-i-srv">Servers</span></span></span>
+                <span class="m4-bak-sub" id="m4-bk-c-srv">Nodes &amp; SSH Profiles</span>
+              </label>
+              <label class="m4-bak-item">
+                <span class="m4-bak-item-l"><input type="checkbox" class="m4-bk-sec" value="tunnels" checked onchange="m4BakSyncFull('bk')"><span>🔀 <span id="m4-bk-i-tun">Tunnels</span></span></span>
+                <span class="m4-bak-sub" id="m4-bk-c-tun">Configs &amp; Port Profiles</span>
+              </label>
+              <label class="m4-bak-item">
+                <span class="m4-bak-item-l"><input type="checkbox" class="m4-bk-sec" value="monitors" checked onchange="m4BakSyncFull('bk')"><span>💓 <span id="m4-bk-i-mon">Monitors</span></span></span>
+                <span class="m4-bak-sub" id="m4-bk-c-mon">Uptime &amp; History</span>
+              </label>
+              <label class="m4-bak-item">
+                <span class="m4-bak-item-l"><input type="checkbox" class="m4-bk-sec" value="settings" checked onchange="m4BakSyncFull('bk')"><span>⚙️ <span id="m4-bk-i-set">Settings</span></span></span>
+                <span class="m4-bak-sub">DNS, TG, Outbound, Snippets</span>
+              </label>
+              <label class="m4-bak-item">
+                <span class="m4-bak-item-l"><input type="checkbox" class="m4-bk-sec" value="ssl" checked onchange="m4BakSyncFull('bk')"><span>🔒 <span id="m4-bk-i-ssl">SSL Certificate</span></span></span>
+                <span class="m4-bak-sub mono">tls.crt + tls.key</span>
+              </label>
+            </div>
+
+            <button type="button" class="btn btn-sky" id="m4-btn-do-bak" style="width:100%; justify-content:center; margin-top:auto;" onclick="m4RunModularBackup()">⬇ Download Backup (.zip)</button>
+          </div>
+
+          <!-- RIGHT COLUMN: RESTORE -->
+          <div class="m4-bak-col">
+            <div class="m4-bak-col-head">
+              <h4 style="color:var(--green, #10b981);" id="m4-bk-r-head">⬆ Restore (Import)</h4>
+              <span class="badge b-foreign mono" id="m4-rs-sel-cnt">Full</span>
+            </div>
+
+            <input type="file" id="ov-restore-file" accept=".zip,.db,.sqlite,.sqlite3" style="display:none;" onchange="m4OnRestoreFilePicked(this)">
+            <div class="m4-dropzone" id="m4-rs-drop" onclick="$('ov-restore-file').click()">
+              <div style="font-size:.82rem; font-weight:800; color:var(--accent);" id="m4-rs-fname">📁 Select Backup File (.zip / .db)</div>
+              <div class="hint" id="m4-rs-fmeta" style="margin:3px 0 0; font-size:.7rem;">Click to pick &amp; inspect archive contents</div>
+            </div>
+
+            <label class="m4-bak-full-row">
+              <span id="m4-rs-full-lbl">📦 Full Restore (Replace All)</span>
+              <input type="checkbox" id="m4-rs-full" checked onchange="m4BakToggleFull('rs', this.checked)">
+            </label>
+
+            <div class="m4-bak-items">
+              <label class="m4-bak-item" id="m4-rs-row-servers">
+                <span class="m4-bak-item-l"><input type="checkbox" class="m4-rs-sec" value="servers" checked onchange="m4BakSyncFull('rs')"><span>🖥️ <span id="m4-rs-i-srv">Servers</span></span></span>
+                <span class="m4-bak-sub" id="m4-rs-st-servers">—</span>
+              </label>
+              <label class="m4-bak-item" id="m4-rs-row-tunnels">
+                <span class="m4-bak-item-l"><input type="checkbox" class="m4-rs-sec" value="tunnels" checked onchange="m4BakSyncFull('rs')"><span>🔀 <span id="m4-rs-i-tun">Tunnels</span></span></span>
+                <span class="m4-bak-sub" id="m4-rs-st-tunnels">—</span>
+              </label>
+              <label class="m4-bak-item" id="m4-rs-row-monitors">
+                <span class="m4-bak-item-l"><input type="checkbox" class="m4-rs-sec" value="monitors" checked onchange="m4BakSyncFull('rs')"><span>💓 <span id="m4-rs-i-mon">Monitors</span></span></span>
+                <span class="m4-bak-sub" id="m4-rs-st-monitors">—</span>
+              </label>
+              <label class="m4-bak-item" id="m4-rs-row-settings">
+                <span class="m4-bak-item-l"><input type="checkbox" class="m4-rs-sec" value="settings" checked onchange="m4BakSyncFull('rs')"><span>⚙️ <span id="m4-rs-i-set">Settings</span></span></span>
+                <span class="m4-bak-sub" id="m4-rs-st-settings">—</span>
+              </label>
+              <label class="m4-bak-item" id="m4-rs-row-ssl">
+                <span class="m4-bak-item-l"><input type="checkbox" class="m4-rs-sec" value="ssl" checked onchange="m4BakSyncFull('rs')"><span>🔒 <span id="m4-rs-i-ssl">SSL Certificate</span></span></span>
+                <span class="m4-bak-sub" id="m4-rs-st-ssl">—</span>
+              </label>
+            </div>
+
+            <button type="button" class="btn btn-ok" id="btn-ov-restore" style="width:100%; justify-content:center; margin-top:auto;" onclick="m4RunModularRestore()">⬆ Restore Selected</button>
+          </div>
         </div>
       </div>
     </div>
@@ -28749,6 +28903,208 @@ async function tmSftpUpload(inp) {
   inp.value = '';
 }
 
+</script>
+
+
+<script>
+/* ═════════ MODE 4 — MODULAR BACKUP & RESTORE ENGINE ═════════ */
+let _m4RestoreFile = null;
+let _m4RestoreAvail = null; // null = unknown/all, or Set of available sections
+
+function applyM4BackupLang() {
+  const fa = (typeof lang !== 'undefined' && lang === 'fa');
+  const setT = (id, en, f) => { if ($(id)) $(id).textContent = fa ? f : en; };
+  setT('m4-bk-title', 'Backup & Restore', 'بکاپ و ریستور پیشرفته');
+  setT('m4-bk-sub', 'Full or selective modular snapshot (Servers, Tunnels, Monitors, Settings & SSL).', 'بکاپ و ریستور کامل یا انتخابی (سرورها، تانل‌ها، مانیتورها، تنظیمات و SSL).');
+  setT('m4-bk-l-head', '⬇ Backup (Export)', '⬇ بکاپ‌گیری (خروجی)');
+  setT('m4-bk-r-head', '⬆ Restore (Import)', '⬆ ریستور (بازیابی)');
+  setT('m4-bk-full-lbl', '📦 Full Backup (Everything)', '📦 فول بکاپ (همه بخش‌ها)');
+  setT('m4-rs-full-lbl', '📦 Full Restore (Replace All)', '📦 فول ریستور (جایگزینی کامل)');
+  setT('m4-bk-i-srv', 'Servers', 'سرورها');
+  setT('m4-bk-i-tun', 'Tunnels', 'تانل‌ها');
+  setT('m4-bk-i-mon', 'Monitors', 'مانیتورها');
+  setT('m4-bk-i-set', 'Settings', 'تنظیمات');
+  setT('m4-bk-i-ssl', 'SSL Certificate', 'گواهینامه SSL');
+  setT('m4-rs-i-srv', 'Servers', 'سرورها');
+  setT('m4-rs-i-tun', 'Tunnels', 'تانل‌ها');
+  setT('m4-rs-i-mon', 'Monitors', 'مانیتورها');
+  setT('m4-rs-i-set', 'Settings', 'تنظیمات');
+  setT('m4-rs-i-ssl', 'SSL Certificate', 'گواهینامه SSL');
+  setT('m4-btn-do-bak', '⬇ Download Backup (.zip)', '⬇ دانلود بکاپ (.zip)');
+  setT('btn-ov-restore', '⬆ Restore Selected', '⬆ شروع ریستور');
+  if (!_m4RestoreFile) {
+    setT('m4-rs-fname', '📁 Select Backup File (.zip / .db)', '📁 انتخاب فایل بکاپ (.zip / .db)');
+    setT('m4-rs-fmeta', 'Click to pick & inspect archive contents', 'برای انتخاب و بررسی محتوای فایل کلیک کنید');
+  }
+}
+
+(function hookM4BackupModal() {
+  const _origOpen = window.openBackupModal;
+  window.openBackupModal = function() {
+    applyM4BackupLang();
+    if ($('m4-bk-c-srv') && Array.isArray(SERVERS)) $('m4-bk-c-srv').textContent = SERVERS.length + ' servers';
+    if ($('m4-bk-c-tun') && Array.isArray(TUNNELS)) $('m4-bk-c-tun').textContent = TUNNELS.length + ' tunnels';
+    m4BakSyncFull('bk');
+    m4BakSyncFull('rs');
+    if (typeof _origOpen === 'function') _origOpen();
+    else if ($('backup-modal')) $('backup-modal').classList.add('active');
+  };
+})();
+
+function m4BakToggleFull(side, checked) {
+  document.querySelectorAll('.m4-' + side + '-sec').forEach(el => {
+    if (!el.disabled) el.checked = !!checked;
+  });
+  m4BakSyncFull(side);
+}
+
+function m4BakSyncFull(side) {
+  const boxes = [...document.querySelectorAll('.m4-' + side + '-sec')];
+  const enabled = boxes.filter(b => !b.disabled);
+  const picked = enabled.filter(b => b.checked);
+  const fullEl = $('m4-' + side + '-full');
+  const isAll = (boxes.length > 0 && picked.length === boxes.length);
+  if (fullEl) fullEl.checked = isAll;
+  const badge = $('m4-' + side + '-sel-cnt');
+  if (badge) {
+    const fa = (typeof lang !== 'undefined' && lang === 'fa');
+    badge.textContent = isAll ? (fa ? 'کامل' : 'Full') : (picked.length + ' / ' + boxes.length);
+  }
+}
+
+async function m4RunModularBackup() {
+  const fa = (typeof lang !== 'undefined' && lang === 'fa');
+  const full = !!($('m4-bk-full') && $('m4-bk-full').checked);
+  const picked = [...document.querySelectorAll('.m4-bk-sec:checked')].map(el => el.value);
+  if (!picked.length) {
+    toast(fa ? 'حداقل یک بخش را برای بکاپ انتخاب کنید' : 'Select at least one section to backup', true);
+    return;
+  }
+  const btn = $('m4-btn-do-bak');
+  if (btn) btn.disabled = true;
+  try {
+    const qs = full ? '' : ('?sections=' + encodeURIComponent(picked.join(',')));
+    const res = await fetch('api/backup/db' + qs, {
+      headers: token ? { 'Authorization': 'Bearer ' + token } : {}
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      toast(err.error || 'Backup failed', true);
+      return;
+    }
+    const blob = await res.blob();
+    const dt = new Date().toISOString().slice(0, 10);
+    const fname = full ? `mcontrol-full-backup-${dt}.zip` : `mcontrol-backup-${picked.join('-')}-${dt}.zip`;
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = fname;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    toast(fa ? '✔ بکاپ با موفقیت دانلود شد' : '✔ Backup downloaded');
+  } catch (e) {
+    toast('Download error', true);
+  } finally {
+    if (btn) btn.disabled = false;
+  }
+}
+
+async function m4OnRestoreFilePicked(inp) {
+  const fa = (typeof lang !== 'undefined' && lang === 'fa');
+  if (!inp || !inp.files || !inp.files[0]) return;
+  const f = inp.files[0];
+  _m4RestoreFile = f;
+  $('m4-rs-fname').textContent = '📦 ' + f.name;
+  $('m4-rs-fmeta').textContent = fa ? 'در حال بررسی محتوای فایل...' : 'Inspecting archive...';
+
+  const fd = new FormData();
+  fd.append('file', f);
+  try {
+    const res = await fetch('api/backup/inspect', {
+      method: 'POST',
+      headers: token ? { 'Authorization': 'Bearer ' + token } : {},
+      body: fd
+    });
+    const r = await res.json().catch(() => ({ ok: false }));
+    if (!r || !r.ok) {
+      $('m4-rs-fmeta').textContent = (r && r.error) || 'Invalid backup file';
+      _m4RestoreFile = null;
+      return;
+    }
+    const avail = new Set(r.sections || []);
+    _m4RestoreAvail = avail;
+    $('m4-rs-fmeta').textContent = (r.full ? (fa ? 'فول بکاپ' : 'Full Backup') : (fa ? 'بکاپ انتخابی' : 'Partial Backup'))
+      + (r.version ? (' • v' + r.version) : '')
+      + ' • ' + (r.sections || []).join(', ');
+
+    ['servers', 'tunnels', 'monitors', 'settings', 'ssl'].forEach(sec => {
+      const has = avail.has(sec);
+      const row = $('m4-rs-row-' + sec);
+      const st = $('m4-rs-st-' + sec);
+      const chk = row ? row.querySelector('input[type=checkbox]') : null;
+      if (row) row.classList.toggle('is-dis', !has);
+      if (chk) { chk.disabled = !has; chk.checked = has; }
+      if (st) st.textContent = has ? (fa ? '✔ موجود' : '✔ Included') : (fa ? 'ندارد' : 'Not in file');
+    });
+    if ($('m4-rs-full')) {
+      $('m4-rs-full').disabled = !r.full;
+      $('m4-rs-full').checked = !!r.full;
+    }
+    m4BakSyncFull('rs');
+  } catch (e) {
+    $('m4-rs-fmeta').textContent = 'Inspect failed';
+  }
+}
+
+async function m4RunModularRestore() {
+  const fa = (typeof lang !== 'undefined' && lang === 'fa');
+  if (!_m4RestoreFile) {
+    toast(fa ? 'ابتدا فایل بکاپ را انتخاب کنید' : 'Select a backup file first', true);
+    return;
+  }
+  const full = !!($('m4-rs-full') && $('m4-rs-full').checked && !$('m4-rs-full').disabled);
+  const picked = [...document.querySelectorAll('.m4-rs-sec:checked')].filter(el => !el.disabled).map(el => el.value);
+  if (!full && !picked.length) {
+    toast(fa ? 'حداقل یک بخش را برای ریستور انتخاب کنید' : 'Select at least one section to restore', true);
+    return;
+  }
+  const confirmMsg = full
+    ? (fa ? 'فول ریستور انجام شود؟ کل دیتابیس و تنظیمات جایگزین و پنل ری‌استارت می‌شود.' : 'Perform FULL restore? All panel data will be replaced and MControl will restart.')
+    : (fa ? ('بخش‌های انتخاب‌شده (' + picked.join('، ') + ') ریستور شوند؟') : ('Restore selected sections (' + picked.join(', ') + ')?'));
+  if (!confirm(confirmMsg)) return;
+
+  const btn = $('btn-ov-restore');
+  const oldLbl = btn ? btn.textContent : '';
+  if (btn) { btn.disabled = true; btn.textContent = '...'; }
+  try {
+    const fd = new FormData();
+    fd.append('file', _m4RestoreFile);
+    fd.append('sections', full ? 'full' : picked.join(','));
+    const res = await fetch('api/backup/restore', {
+      method: 'POST',
+      headers: token ? { 'Authorization': 'Bearer ' + token } : {},
+      body: fd
+    });
+    const r = await res.json().catch(() => ({ ok: false }));
+    if (r && r.ok) {
+      toast('✔ ' + (r.message || 'Restored'));
+      if (r.restarting) {
+        setTimeout(() => location.reload(), 2800);
+      } else {
+        closeModal('backup-modal');
+        if (typeof loadServers === 'function') loadServers();
+        if (typeof loadTunnels === 'function') loadTunnels();
+        if (typeof loadMonitors === 'function') loadMonitors();
+      }
+    } else {
+      toast((r && r.error) || 'Restore failed', true);
+    }
+  } catch (e) {
+    toast('Restore error', true);
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = oldLbl; }
+  }
+}
 </script>
 
 </body>

@@ -817,6 +817,7 @@ func (h *Handler) Register(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/local/restart", h.auth(h.handleLocalRestart))
 	mux.HandleFunc("GET /api/backup/db", h.auth(h.handleBackupDB))
 	mux.HandleFunc("POST /api/backup/restore", h.auth(h.handleRestoreDB))
+	mux.HandleFunc("POST /api/backup/inspect", h.auth(h.handleInspectBackup))
 	mux.HandleFunc("GET /api/servers", h.auth(h.handleListServers))
 	mux.HandleFunc("POST /api/servers", h.auth(h.handleAddServer))
 	mux.HandleFunc("POST /api/servers/test", h.auth(h.handleTestServer))
@@ -2043,42 +2044,104 @@ func (h *Handler) handleLocalLogs(w http.ResponseWriter, r *http.Request) {
 
 // handleBackupDB returns a ZIP with a consistent database snapshot AND the encryption key,
 // because the stored SSH credentials cannot be decrypted without the key.
-func (h *Handler) handleBackupDB(w http.ResponseWriter, r *http.Request) {
-	tmpDir, err := os.MkdirTemp("", "mcontrol-bak-*")
-	if err != nil {
-		fail(w, http.StatusInternalServerError, err.Error())
-		return
-	}
-	defer os.RemoveAll(tmpDir)
+type backupMeta struct {
+	Version   string   `json:"version"`
+	Full      bool     `json:"full"`
+	Sections  []string `json:"sections"`
+	CreatedAt int64    `json:"created_at"`
+}
 
-	snap := filepath.Join(tmpDir, "mcontrol.db")
-	if err := h.store.Snapshot(snap); err != nil {
-		fail(w, http.StatusInternalServerError, "snapshot failed: "+err.Error())
-		return
+func parseBackupSections(raw string) (map[string]bool, []string, bool) {
+	raw = strings.TrimSpace(strings.ToLower(raw))
+	allList := []string{"servers", "tunnels", "monitors", "settings", "ssl"}
+	if raw == "" || raw == "full" || raw == "all" {
+		m := map[string]bool{}
+		for _, k := range allList {
+			m[k] = true
+		}
+		return m, allList, true
 	}
-	dbBytes, err := os.ReadFile(snap)
-	if err != nil {
-		fail(w, http.StatusInternalServerError, err.Error())
-		return
+	valid := map[string]bool{"servers": true, "tunnels": true, "monitors": true, "settings": true, "ssl": true}
+	m := map[string]bool{}
+	var list []string
+	for _, part := range strings.Split(raw, ",") {
+		p := strings.TrimSpace(part)
+		if valid[p] && !m[p] {
+			m[p] = true
+			list = append(list, p)
+		}
 	}
-	keyBytes, err := os.ReadFile(h.store.KeyPath())
-	if err != nil {
-		fail(w, http.StatusInternalServerError, err.Error())
-		return
+	if len(list) == 0 {
+		for _, k := range allList {
+			m[k] = true
+		}
+		return m, allList, true
 	}
+	isFull := len(list) == len(allList)
+	return m, list, isFull
+}
+
+func (h *Handler) handleBackupDB(w http.ResponseWriter, r *http.Request) {
+	secs, secList, isFull := parseBackupSections(r.URL.Query().Get("sections"))
+	needDB := isFull || secs["servers"] || secs["tunnels"] || secs["monitors"] || secs["settings"]
+
+	type zipEntry struct {
+		name string
+		data []byte
+	}
+	var entries []zipEntry
+
+	if needDB {
+		tmpDir, err := os.MkdirTemp("", "mcontrol-bak-*")
+		if err != nil {
+			fail(w, http.StatusInternalServerError, err.Error())
+			return
+		}
+		defer os.RemoveAll(tmpDir)
+
+		snap := filepath.Join(tmpDir, "mcontrol.db")
+		if err := h.store.Snapshot(snap); err != nil {
+			fail(w, http.StatusInternalServerError, "snapshot failed: "+err.Error())
+			return
+		}
+		if !isFull {
+			if err := db.PruneSnapshotForSections(snap, secs); err != nil {
+				fail(w, http.StatusInternalServerError, "selective backup failed: "+err.Error())
+				return
+			}
+		}
+		dbBytes, err := os.ReadFile(snap)
+		if err != nil {
+			fail(w, http.StatusInternalServerError, err.Error())
+			return
+		}
+		keyBytes, err := os.ReadFile(h.store.KeyPath())
+		if err != nil {
+			fail(w, http.StatusInternalServerError, err.Error())
+			return
+		}
+		entries = append(entries, zipEntry{"mcontrol.db", dbBytes}, zipEntry{".secret.key", keyBytes})
+	}
+
+	if isFull || secs["ssl"] {
+		if b, err := os.ReadFile(filepath.Join(h.store.DataDir(), "tls.crt")); err == nil {
+			entries = append(entries, zipEntry{"tls.crt", b})
+		}
+		if b, err := os.ReadFile(filepath.Join(h.store.DataDir(), "tls.key")); err == nil {
+			entries = append(entries, zipEntry{"tls.key", b})
+		}
+	}
+
+	metaBytes, _ := json.MarshalIndent(backupMeta{
+		Version:   version.Current,
+		Full:      isFull,
+		Sections:  secList,
+		CreatedAt: time.Now().Unix(),
+	}, "", "  ")
+	entries = append(entries, zipEntry{"backup-meta.json", metaBytes})
 
 	var buf bytes.Buffer
 	zw := zip.NewWriter(&buf)
-	entries := []struct {
-		name string
-		data []byte
-	}{{"mcontrol.db", dbBytes}, {".secret.key", keyBytes}}
-	if b, err := os.ReadFile(filepath.Join(h.store.DataDir(), "tls.crt")); err == nil {
-		entries = append(entries, struct{ name string; data []byte }{"tls.crt", b})
-	}
-	if b, err := os.ReadFile(filepath.Join(h.store.DataDir(), "tls.key")); err == nil {
-		entries = append(entries, struct{ name string; data []byte }{"tls.key", b})
-	}
 	for _, f := range entries {
 		fw, err := zw.Create(f.name)
 		if err != nil {
@@ -2094,8 +2157,12 @@ func (h *Handler) handleBackupDB(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusInternalServerError, err.Error())
 		return
 	}
+	fname := "mcontrol-backup.zip"
+	if !isFull {
+		fname = "mcontrol-partial-backup.zip"
+	}
 	w.Header().Set("Content-Type", "application/zip")
-	w.Header().Set("Content-Disposition", "attachment; filename=\"mcontrol-backup.zip\"")
+	w.Header().Set("Content-Disposition", "attachment; filename=\""+fname+"\"")
 	_, _ = w.Write(buf.Bytes())
 }
 
@@ -2106,6 +2173,74 @@ func readZipEntry(f *zip.File, max int64) ([]byte, error) {
 	}
 	defer rc.Close()
 	return io.ReadAll(io.LimitReader(rc, max))
+}
+
+func (h *Handler) handleInspectBackup(w http.ResponseWriter, r *http.Request) {
+	r.Body = http.MaxBytesReader(w, r.Body, 80<<20)
+	if err := r.ParseMultipartForm(32 << 20); err != nil {
+		fail(w, http.StatusBadRequest, "failed to parse upload")
+		return
+	}
+	file, _, err := r.FormFile("file")
+	if err != nil {
+		fail(w, http.StatusBadRequest, "backup file is required")
+		return
+	}
+	defer file.Close()
+	data, err := io.ReadAll(io.LimitReader(file, 64<<20))
+	if err != nil {
+		fail(w, http.StatusInternalServerError, "failed to read file")
+		return
+	}
+	if !bytes.HasPrefix(data, []byte("PK")) {
+		if len(data) >= 16 && bytes.HasPrefix(data, []byte("SQLite format 3\x00")) {
+			writeJSON(w, http.StatusOK, map[string]any{
+				"ok": true, "full": true, "has_db": true, "has_ssl": false,
+				"sections": []string{"servers", "tunnels", "monitors", "settings"},
+			})
+			return
+		}
+		fail(w, http.StatusBadRequest, "invalid backup file (.zip or .db required)")
+		return
+	}
+	zr, err := zip.NewReader(bytes.NewReader(data), int64(len(data)))
+	if err != nil {
+		fail(w, http.StatusBadRequest, "invalid zip archive")
+		return
+	}
+	var meta backupMeta
+	hasMeta, hasDB, hasCert, hasKey := false, false, false, false
+	for _, f := range zr.File {
+		switch f.Name {
+		case "backup-meta.json":
+			if b, e := readZipEntry(f, 65536); e == nil && json.Unmarshal(b, &meta) == nil {
+				hasMeta = true
+			}
+		case "mcontrol.db":
+			hasDB = true
+		case "tls.crt":
+			hasCert = true
+		case "tls.key":
+			hasKey = true
+		}
+	}
+	hasSSL := hasCert && hasKey
+	sections := meta.Sections
+	isFull := meta.Full
+	if !hasMeta || len(sections) == 0 {
+		isFull = hasDB
+		sections = []string{}
+		if hasDB {
+			sections = append(sections, "servers", "tunnels", "monitors", "settings")
+		}
+		if hasSSL {
+			sections = append(sections, "ssl")
+		}
+	}
+	writeJSON(w, http.StatusOK, map[string]any{
+		"ok": true, "full": isFull, "has_db": hasDB, "has_ssl": hasSSL,
+		"sections": sections, "version": meta.Version, "created_at": meta.CreatedAt,
+	})
 }
 
 func (h *Handler) handleRestoreDB(w http.ResponseWriter, r *http.Request) {
@@ -2126,6 +2261,8 @@ func (h *Handler) handleRestoreDB(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusInternalServerError, "failed to read upload")
 		return
 	}
+
+	secs, _, isFull := parseBackupSections(r.FormValue("sections"))
 
 	var dbData, keyData, certData, tlsKeyData []byte
 	legacy := false
@@ -2151,6 +2288,84 @@ func (h *Handler) handleRestoreDB(w http.ResponseWriter, r *http.Request) {
 				return
 			}
 		}
+	} else {
+		dbData = data
+		legacy = true
+	}
+
+	// Selective / Modular Restore path
+	if !isFull {
+		var restored []string
+		needRestart := false
+
+		needDB := secs["servers"] || secs["tunnels"] || secs["monitors"] || secs["settings"]
+		if needDB {
+			if len(dbData) < 16 || !bytes.HasPrefix(dbData, []byte("SQLite format 3\x00")) {
+				fail(w, http.StatusBadRequest, "selected backup archive does not contain a valid mcontrol.db")
+				return
+			}
+			tmpDir, err := os.MkdirTemp("", "mcontrol-selres-*")
+			if err != nil {
+				fail(w, http.StatusInternalServerError, err.Error())
+				return
+			}
+			defer os.RemoveAll(tmpDir)
+			tmpDB := filepath.Join(tmpDir, "src.db")
+			if err := os.WriteFile(tmpDB, dbData, 0600); err != nil {
+				fail(w, http.StatusInternalServerError, err.Error())
+				return
+			}
+			rList, err := h.store.SelectiveRestore(tmpDB, keyData, secs)
+			if err != nil {
+				fail(w, http.StatusInternalServerError, "selective restore failed: "+err.Error())
+				return
+			}
+			restored = append(restored, rList...)
+			if secs["settings"] {
+				needRestart = true
+			}
+		}
+
+		if secs["ssl"] {
+			if len(certData) == 0 || len(tlsKeyData) == 0 {
+				fail(w, http.StatusBadRequest, "backup archive does not contain SSL certificate/key (tls.crt & tls.key)")
+				return
+			}
+			if err := os.WriteFile(filepath.Join(h.store.DataDir(), "tls.crt"), certData, 0600); err != nil {
+				fail(w, http.StatusInternalServerError, err.Error())
+				return
+			}
+			if err := os.WriteFile(filepath.Join(h.store.DataDir(), "tls.key"), tlsKeyData, 0600); err != nil {
+				fail(w, http.StatusInternalServerError, err.Error())
+				return
+			}
+			restored = append(restored, "ssl")
+			needRestart = true
+		}
+
+		if len(restored) == 0 {
+			fail(w, http.StatusBadRequest, "no valid sections selected for restore")
+			return
+		}
+		log.Printf("selective restore (%v) requested by %s", restored, r.Header.Get("X-MC-User"))
+		msg := "Restored: " + strings.Join(restored, ", ")
+		if needRestart {
+			msg += " — restarting MControl..."
+		}
+		writeJSON(w, http.StatusOK, map[string]any{
+			"ok": true, "restored": restored, "restarting": needRestart, "message": msg,
+		})
+		if needRestart {
+			go func() {
+				time.Sleep(700 * time.Millisecond)
+				os.Exit(0)
+			}()
+		}
+		return
+	}
+
+	// Full Restore path (100% backward compatible)
+	if !legacy {
 		if dbData == nil {
 			fail(w, http.StatusBadRequest, "backup archive has no mcontrol.db")
 			return
@@ -2159,9 +2374,6 @@ func (h *Handler) handleRestoreDB(w http.ResponseWriter, r *http.Request) {
 			fail(w, http.StatusBadRequest, "backup archive has no valid .secret.key")
 			return
 		}
-	} else {
-		dbData = data
-		legacy = true
 	}
 	if len(dbData) < 16 || !bytes.HasPrefix(dbData, []byte("SQLite format 3\x00")) {
 		fail(w, http.StatusBadRequest, "invalid SQLite database file")
@@ -2174,7 +2386,6 @@ func (h *Handler) handleRestoreDB(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusInternalServerError, err.Error())
 		return
 	}
-	// Keep a safety copy of the current database and key.
 	if cur, err := os.ReadFile(dbPath); err == nil {
 		_ = os.WriteFile(dbPath+".bak", cur, 0600)
 	}
@@ -2182,12 +2393,12 @@ func (h *Handler) handleRestoreDB(w http.ResponseWriter, r *http.Request) {
 		_ = os.WriteFile(h.store.KeyPath()+".bak", curKey, 0600)
 	}
 
-	msg := "Backup restored. Restarting MControl..."
+	msg := "Full backup restored. Restarting MControl..."
 	if legacy {
 		msg = "Legacy .db restored (no key inside): saved SSH credentials only work if the key on this server is the original one. Restarting..."
 	}
 	log.Printf("database restore requested by %s", r.Header.Get("X-MC-User"))
-	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "message": msg})
+	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "restarting": true, "message": msg})
 	go func() {
 		time.Sleep(600 * time.Millisecond)
 		if len(certData) > 0 && len(tlsKeyData) > 0 {
@@ -2200,7 +2411,6 @@ func (h *Handler) handleRestoreDB(w http.ResponseWriter, r *http.Request) {
 		os.Exit(0)
 	}()
 }
-
 func (h *Handler) handleSaveAddress(w http.ResponseWriter, r *http.Request) {
 	var req struct {
 		WebPath      string `json:"web_path"`

@@ -893,37 +893,31 @@ func (h *Handler) handleCustomWSTerm(w http.ResponseWriter, r *http.Request) {
 	go func() {
 		defer stop()
 		for {
-			op, payload, rerr := ws.ReadFrame()
+			_, data, rerr := ws.ReadMessage()
 			if rerr != nil {
 				return
 			}
-			if op == 0x8 {
-				return
-			}
-			if op == 0x9 {
-				_ = ws.WriteFrame(0xA, payload)
+			if len(data) == 0 {
 				continue
 			}
-			if op != 0x1 && op != 0x2 {
-				continue
-			}
-			var msg struct {
-				Type string `json:"type"`
-				Data string `json:"data"`
-				Cols int    `json:"cols"`
-				Rows int    `json:"rows"`
-			}
-			if err := json.Unmarshal(payload, &msg); err != nil {
-				continue
-			}
-			switch msg.Type {
-			case "input":
-				if msg.Data != "" {
-					_, _ = stdin.Write([]byte(msg.Data))
+			if data[0] == '{' {
+				var ctrl termCtrlMsg
+				if json.Unmarshal(data, &ctrl) == nil && ctrl.Type != "" {
+					switch ctrl.Type {
+					case "resize":
+						c, rr := clampTermSize(ctrl.Cols, ctrl.Rows)
+						_ = sess.WindowChange(rr, c)
+						continue
+					case "input":
+						if ctrl.Data != "" {
+							_, _ = stdin.Write([]byte(ctrl.Data))
+						}
+						continue
+					}
 				}
-			case "resize":
-				c, rr := clampTermSize(msg.Cols, msg.Rows)
-				_ = sess.WindowChange(rr, c)
+			}
+			if _, werr := stdin.Write(data); werr != nil {
+				return
 			}
 		}
 	}()
