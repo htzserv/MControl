@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# MControl v1.4.0 — MTunnel-Style MDesign Terminal Menu (Static IP-Only Header)
+# MControl v1.4.0 — MDesign Terminal Menu (Static IP-Only Header)
 MODULE_VERSION="1.0.0"
 set -u
 umask 077
@@ -9,7 +9,7 @@ if [[ "${EUID:-$(id -u)}" -ne 0 ]]; then
     exit 1
 fi
 
-# ── MDesign Palette (Matching MTunnel) ───────────────────────────────────────
+# ── MDesign Palette ───────────────────────────────────────
 B='\033[1;34m'
 G='\033[1;32m'
 Y='\033[1;33m'

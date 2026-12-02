@@ -839,7 +839,6 @@ func (h *Handler) Register(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/ui/theme", h.auth(h.handleSaveUITheme))
 	mux.HandleFunc("GET /api/ui/mode", h.auth(h.handleGetUIMode))
 	mux.HandleFunc("POST /api/ui/mode", h.auth(h.handleSaveUIMode))
-	mux.HandleFunc("POST /api/servers/{id}/install", h.auth(h.handleInstallCore))
 	mux.HandleFunc("POST /api/servers/{id}/pair", h.auth(h.handlePairPeer))
 	mux.HandleFunc("POST /api/servers/{id}/outbound", h.auth(h.handleToggleServerOutbound))
 	mux.HandleFunc("POST /api/servers/{id}/unpair", h.auth(h.handleUnpairPeer))
@@ -883,16 +882,8 @@ func (h *Handler) Register(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/servers/{id}/setup/status", h.auth(h.handleServerSetupStatus))
 	mux.HandleFunc("POST /api/servers/{id}/setup/run", h.auth(h.handleServerSetupRun))
 	mux.HandleFunc("POST /api/servers/{id}/rebuild-recover", h.auth(h.handleServerRebuildRecover))
-	mux.HandleFunc("GET /api/servers/{id}/legacy/scan", h.auth(h.handleLegacyScan))
 	mux.HandleFunc("GET /api/servers/{id}/mcontrol/scan", h.auth(h.handleScanMControl))
 	mux.HandleFunc("POST /api/servers/{id}/mcontrol/adopt", h.auth(h.handleAdoptMControl))
-	mux.HandleFunc("GET /api/servers/{id}/legacy/snapshot", h.auth(h.handleLegacySnapshot))
-	mux.HandleFunc("POST /api/servers/{id}/legacy/migrate", h.auth(h.handleLegacyMigrate))
-	mux.HandleFunc("GET /api/legacy/tunnels", h.auth(h.handleLegacyList))
-	mux.HandleFunc("POST /api/legacy/pair", h.auth(h.handleLegacyPair))
-	mux.HandleFunc("POST /api/legacy/pair-manual", h.auth(h.handleLegacyPairManual))
-	mux.HandleFunc("POST /api/legacy/kernel-action", h.auth(h.handleLegacyKernelAction))
-	mux.HandleFunc("DELETE /api/legacy/tunnels/{id}", h.auth(h.handleLegacyDelete))
 	mux.HandleFunc("PUT /api/tunnels/{id}", h.auth(h.handleUpdateTunnel))
 	mux.HandleFunc("POST /api/tunnels/{id}/confirm", h.auth(h.handleConfirmTunnelUpdate))
 	mux.HandleFunc("GET /api/tunnels/{id}/metrics", h.auth(h.handleTunnelMetrics))
@@ -1727,45 +1718,6 @@ func (h *Handler) handleResetHostKey(w http.ResponseWriter, r *http.Request) {
 	}
 	log.Printf("host key reset for server %d by %s", id, r.Header.Get("X-MC-User"))
 	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "probe_error": perr})
-}
-
-func (h *Handler) handleInstallCore(w http.ResponseWriter, r *http.Request) {
-	id, ok := pathID(w, r)
-	if !ok {
-		return
-	}
-	var req struct {
-		Source string `json:"source"` // "mirror" or "github"
-	}
-	_ = json.NewDecoder(http.MaxBytesReader(w, r.Body, 4096)).Decode(&req)
-	if req.Source != "mirror" {
-		req.Source = "github"
-	}
-	srv, err := h.store.GetServerWithSecret(id)
-	if err != nil {
-		fail(w, http.StatusNotFound, "server not found")
-		return
-	}
-	st := h.store.GetSettings()
-	if !validURLRe.MatchString(st.GitHubRepoURL) || !validURLRe.MatchString(st.IranMirrorURL) {
-		fail(w, http.StatusBadRequest, "core download URLs in Settings are invalid")
-		return
-	}
-	var cmd string
-	if req.Source == "mirror" {
-		base := strings.TrimRight(st.IranMirrorURL, "/")
-		cmd = fmt.Sprintf(`curl -fsSL %s | bash -s -- --remote %s --no-launch`, sshclient.ShQuote(base+"/install.sh"), sshclient.ShQuote(base))
-	} else {
-		base := strings.TrimRight(st.GitHubRepoURL, "/")
-		cmd = fmt.Sprintf(`curl -fsSL %s | bash -s -- --online --no-launch`, sshclient.ShQuote(base+"/install.sh"))
-	}
-	res := h.runOnServer(srv, cmd, 180*time.Second)
-	if res.Err != nil {
-		writeJSON(w, http.StatusInternalServerError, map[string]any{"ok": false, "error": res.Err.Error(), "output": res.Output})
-		return
-	}
-	p, _ := h.probeServer(id)
-	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "output": res.Output, "probe": p})
 }
 
 func (h *Handler) handleService(w http.ResponseWriter, r *http.Request) {

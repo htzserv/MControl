@@ -793,13 +793,13 @@ echo "✔ All bundles & engines removed cleanly."`
 
 	case "uninstall_tunnels":
 		cmd = `echo "=== Stopping & removing all tunnels, virtual interfaces & firewall rules ==="
-for svc in /etc/systemd/system/mcontrol-tun-*.service /etc/systemd/system/mtunnel*.service /etc/systemd/system/backhaul*.service /etc/systemd/system/rathole*.service /etc/systemd/system/paqet*.service /etc/systemd/system/realm*.service; do
+for svc in /etc/systemd/system/mcontrol-tun-*.service /etc/systemd/system/backhaul*.service /etc/systemd/system/rathole*.service /etc/systemd/system/paqet*.service /etc/systemd/system/realm*.service; do
   [ -e "$svc" ] || continue
   bn=$(basename "$svc")
   systemctl disable --now "$bn" >/dev/null 2>&1 || true
   rm -f "$svc" 2>/dev/null || true
 done
-rm -rf /etc/mcontrol/tunnels /etc/mtunnel /opt/mtunnel /tmp/mc-bench-* /run/mc_bench_sink.pid 2>/dev/null || true
+rm -rf /etc/mcontrol/tunnels /tmp/mc-bench-* /run/mc_bench_sink.pid 2>/dev/null || true
 for ifc in $(ip -o link show 2>/dev/null | awk -F': ' '{sub(/@.*/,"",$2); if($2 ~ /^(mctun[0-9]+|sit_mctun[0-9]+|mcb[a-z0-9]+|sit_mcb[a-z0-9]+|wg_mc[0-9]+)$/) print $2}'); do
   ip link del "$ifc" >/dev/null 2>&1 || true
   ip tunnel del "$ifc" >/dev/null 2>&1 || true
@@ -838,7 +838,7 @@ echo "✔ All tunnels, virtual interfaces & rules removed cleanly."`
 		sb.WriteString(`echo "=== Starting Server Clean Reset (Server Remains in MControl Panel) ==="` + "\n")
 		if req.RemoveTunnels {
 			sb.WriteString(`echo ">>> [1] Stopping & wiping all MControl / legacy tunnels & firewall rules..."
-for svc in /etc/systemd/system/mcontrol-tun-*.service /etc/systemd/system/mtunnel*.service /etc/systemd/system/backhaul*.service /etc/systemd/system/rathole*.service /etc/systemd/system/paqet*.service /etc/systemd/system/realm*.service; do
+for svc in /etc/systemd/system/mcontrol-tun-*.service /etc/systemd/system/backhaul*.service /etc/systemd/system/rathole*.service /etc/systemd/system/paqet*.service /etc/systemd/system/realm*.service; do
   [ -e "$svc" ] || continue
   bn=$(basename "$svc")
   systemctl disable --now "$bn" >/dev/null 2>&1 || true
@@ -873,7 +873,7 @@ echo "✔ Tunnels & firewall rules wiped."
 `)
 		}
 		if req.RemovePanels {
-			sb.WriteString(`echo ">>> [2] Uninstalling installed panels (3x-ui / x-ui, Marzban, S-UI, MTunnel)..."
+			sb.WriteString(`echo ">>> [2] Uninstalling installed panels (3x-ui / x-ui, Marzban, S-UI)..."
 # 3x-ui / x-ui
 if [ -f /etc/systemd/system/x-ui.service ] || [ -d /usr/local/x-ui ] || [ -d /etc/x-ui ]; then
   systemctl disable --now x-ui.service >/dev/null 2>&1 || true
@@ -893,16 +893,6 @@ if [ -d /opt/marzban ] || command -v marzban >/dev/null 2>&1; then
   fi
   rm -rf /opt/marzban /var/lib/marzban /usr/local/bin/marzban 2>/dev/null || true
   echo "  • Removed Marzban"
-fi
-# MTunnel legacy panel
-if [ -d /opt/mtunnel ] || [ -d /etc/mtunnel ] || [ -f /usr/local/bin/mtunnel ]; then
-  for svc in /etc/systemd/system/mtunnel*.service; do
-    [ -e "$svc" ] || continue
-    systemctl disable --now "$(basename "$svc")" >/dev/null 2>&1 || true
-    rm -f "$svc" 2>/dev/null || true
-  done
-  rm -rf /opt/mtunnel /etc/mtunnel /root/mtunnel /usr/local/bin/mtunnel /usr/bin/mtunnel 2>/dev/null || true
-  echo "  • Removed MTunnel"
 fi
 echo "✔ Panels cleanup complete."
 `)

@@ -13,7 +13,7 @@
 <meta name="robots" content="noindex,nofollow">
 <link rel="icon" id="mc-favicon" type="image/svg+xml" href="favicon.svg?v=5">
   <link rel="alternate icon" type="image/png" sizes="192x192" href="favicon.png?v=5">
-<title>MControl — Advanced 2 Material</title>
+<title>MControl — Mode 4</title>
 <style>
 /* ═══════════════════════════════════════════════════════════════════
    MControl v1.4 — Structural Theme Engine
@@ -4545,8 +4545,6 @@ body.tp-dc-compact #dc-servers-list .srv-row-head { padding: 9px 14px !important
 
 body.tp-tun-tools #tab-tunnels .toolbar .btn-ghost:not([onclick*="loadTunnels"]),
 body.tp-tun-tools #tab-tunnels .toolbar #btn-open-msmart { display: none !important; }
-body.tp-tun-legacy .srv-mtunnel-btn,
-body.tp-tun-legacy #legacy-tunnels-wrap { display: none !important; }
 body.tp-tun-stopped #tunnels-list .srv-row-wrap[data-tun-active="0"] { display: none !important; }
 body.tp-tun-compact #tunnels-list .srv-row-head { padding: 9px 14px !important; min-height: 50px !important; }
 
@@ -7999,36 +7997,117 @@ body.tp-tun-result-off #tun-term-card { display: none !important; }
 }
 
 
-/* ═════════ MCONTROL ADVANCED 2 · MATERIAL DESIGN ═════════
-   Presentation-only layer on top of v1.0.0 bug-fixed full base. */
-body[data-mc-advanced2="true"] {
-  --md-primary:#6750a4; --md-secondary:#625b71; --md-tertiary:#7d5260;
-  --md-surface:#fffbfe; --md-surface-container:#f3edf7; --md-outline:#79747e;
-  --rc:20px; --rb:12px; --rn:16px; --pad:22px; --gap:16px;
-  --shadow:rgba(35,25,55,.10); --blur:0px; --bw:1px;
-  background:var(--bg); background-image:none!important;
+/* ═════════ MODE 4 — TAB 1 (SERVERS) ENHANCEMENTS ═════════ */
+body[data-mc-advanced2="true"] .srv-stage,
+body[data-mc-advanced2="true"][dir="rtl"] .srv-stage {
+  flex-direction: column !important;
+  align-items: stretch !important;
+  justify-content: flex-start !important;
+  gap: 14px !important;
 }
-body[data-mc-advanced2="true"][data-mode="dark"] { --shadow:rgba(0,0,0,.32); }
-body[data-mc-advanced2="true"] #chrome { background:var(--surface); border:1px solid var(--border); box-shadow:0 2px 12px var(--shadow); border-radius:22px; }
-body[data-mc-advanced2="true"] .card,
-body[data-mc-advanced2="true"] .modal-box,
-body[data-mc-advanced2="true"] .stat-card,
-body[data-mc-advanced2="true"] .panel-card { border-radius:20px!important; box-shadow:0 1px 3px var(--shadow),0 8px 24px color-mix(in srgb,var(--shadow) 55%,transparent)!important; backdrop-filter:none!important; }
-body[data-mc-advanced2="true"] .btn { border-radius:12px!important; min-height:38px; font-weight:650; letter-spacing:.01em; box-shadow:none; }
-body[data-mc-advanced2="true"] .btn-primary, body[data-mc-advanced2="true"] .btn-sky { background:var(--accent); color:var(--on-accent,#fff); }
-body[data-mc-advanced2="true"] .nav-item { border-radius:12px!important; padding:10px 14px; font-weight:650; }
-body[data-mc-advanced2="true"] .nav-item.active { background:var(--accent-soft); border-color:transparent; box-shadow:inset 3px 0 0 var(--accent); }
-body[data-mc-advanced2="true"] input:not([type=checkbox]):not([type=radio]),
-body[data-mc-advanced2="true"] select, body[data-mc-advanced2="true"] textarea { border-radius:12px!important; min-height:42px; border-color:var(--border); box-shadow:none; }
-body[data-mc-advanced2="true"] .field label { font-weight:650; }
-body[data-mc-advanced2="true"] .badge, body[data-mc-advanced2="true"] .chip { border-radius:8px; }
-body[data-mc-advanced2="true"] .brand { gap:10px; }
-body[data-mc-advanced2="true"] .brand::after { content:'ADVANCED 2'; font-size:9px; font-weight:800; letter-spacing:.09em; color:var(--accent); background:var(--accent-soft); border-radius:6px; padding:4px 7px; }
-body[data-mc-advanced2="true"] .card h2, body[data-mc-advanced2="true"] .card h3, body[data-mc-advanced2="true"] .card h4 { letter-spacing:-.015em; }
-body[data-mc-advanced2="true"] .table-wrap, body[data-mc-advanced2="true"] table { border-radius:14px; overflow:hidden; }
-body[data-mc-advanced2="true"] .modal-bg .modal-box { border:1px solid var(--border); }
-body[data-mc-advanced2="true"] ::-webkit-scrollbar-thumb { border-radius:99px; }
-@media(max-width:760px){ body[data-mc-advanced2="true"] { --pad:14px; --gap:12px; } body[data-mc-advanced2="true"] #chrome{border-radius:0;} }
+body[data-mc-advanced2="true"] .srv-country-dock {
+  flex-direction: row !important;
+  flex-wrap: wrap !important;
+  align-items: center !important;
+  justify-content: center !important;
+  align-self: center !important;
+  padding: 7px 14px !important;
+  gap: 9px !important;
+  max-width: 100% !important;
+}
+body[data-mc-advanced2="true"] .sc-divider {
+  width: 1.5px !important;
+  height: 24px !important;
+  margin: 0 3px !important;
+}
+
+/* Mode 4 Mini Background Progress Bar & Peer Field on Server Card */
+.m4-bg-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--accent) 13%, var(--row));
+  border: 1.2px solid color-mix(in srgb, var(--accent) 44%, var(--border));
+  font-size: .68rem;
+  font-weight: 800;
+  color: var(--accent);
+  white-space: nowrap;
+}
+.m4-mini-track {
+  width: 54px;
+  height: 6px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--border) 75%, transparent);
+  overflow: hidden;
+  flex-shrink: 0;
+}
+.m4-mini-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--accent), var(--green, #10b981));
+  transition: width .35s ease;
+}
+.m4-peer-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 9px;
+  border-radius: 999px;
+  font-size: .67rem;
+  font-weight: 800;
+  letter-spacing: .03em;
+  background: color-mix(in srgb, var(--green, #10b981) 16%, var(--row));
+  border: 1.2px solid color-mix(in srgb, var(--green, #10b981) 52%, var(--border));
+  color: var(--green, #10b981);
+  white-space: nowrap;
+}
+
+/* Mode 4 Add Server Modal Styles */
+.m4-role-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 12px; }
+.m4-choice {
+  padding: 10px 12px; border-radius: 14px; border: 1.4px solid var(--border);
+  background: var(--row); color: var(--text); cursor: pointer; text-align: start;
+  font-family: inherit; transition: all .16s ease; display: flex; flex-direction: column; gap: 3px;
+}
+.m4-choice:hover { border-color: var(--accent); }
+.m4-choice.active {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 15%, var(--row));
+}
+.m4-setup-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-bottom: 10px; }
+.m4-ssh-suggest {
+  margin: -4px 0 12px; padding: 11px 13px; border-radius: 15px;
+  background: color-mix(in srgb, var(--accent) 9%, var(--row));
+  border: 1.2px solid color-mix(in srgb, var(--accent) 38%, var(--border));
+}
+.m4-chk-grid { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 8px; }
+.m4-chk {
+  display: inline-flex; align-items: center; gap: 6px; padding: 6px 11px;
+  border-radius: 999px; background: var(--surface); border: 1.2px solid var(--border);
+  font-size: .76rem; font-weight: 700; cursor: pointer;
+}
+.m4-chk input { width: 14px; height: 14px; accent-color: var(--accent); margin: 0; }
+.m4-prog-bar {
+  width: 100%; height: 10px; border-radius: 999px;
+  background: color-mix(in srgb, var(--border) 65%, transparent); overflow: hidden; margin-bottom: 14px;
+}
+.m4-prog-fill {
+  height: 100%; width: 0%; border-radius: 999px;
+  background: linear-gradient(90deg, var(--accent), var(--green, #10b981));
+  transition: width .35s ease;
+}
+.m4-res-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; margin-top: 10px; }
+.m4-res-tile {
+  padding: 11px 13px; border-radius: 14px; background: var(--row);
+  border: 1.2px solid var(--border); display: flex; flex-direction: column; gap: 4px;
+}
+.m4-res-tile small { font-size: .71rem; color: var(--muted); font-weight: 700; }
+.m4-res-tile strong { font-size: .86rem; word-break: break-all; }
+@media (max-width: 640px) {
+  .m4-setup-grid, .m4-res-grid { grid-template-columns: 1fr; }
+}
 
 </style>
 </head>
@@ -8917,33 +8996,7 @@ body[data-mc-advanced2="true"] ::-webkit-scrollbar-thumb { border-radius:99px; }
         <button class="btn btn-sky" onclick="openNewTunnelModal()">+ Create First Tunnel</button>
       </div>
 
-            <!-- MTUNNEL MIGRATOR HUB (Pending Sides, Manual Pairing & Live GRE/VXLAN Kernel Control) -->
-      <div class="card sp" id="legacy-hub-card" style="display:none; margin-top:14px;">
-        <div class="toolbar" style="margin-bottom:10px; gap:8px; flex-wrap:wrap;">
-          <div>
-            <h4 style="color:var(--accent);">🔄 MTunnel Migrator &amp; Kept Kernel Tunnels</h4>
-            <div class="hint" style="margin:2px 0 0;">Manage kept GRE/VXLAN kernel tunnels (mgre/mxlan) and auto-pair or manually pair staged MTunnel sides.</div>
-          </div>
-          <div class="flexw" style="gap:6px;">
-            <button type="button" class="btn btn-sky btn-sm" id="btn-leg-autopair" onclick="legacyAutoPairNow()">🔗 Auto-Pair Pending</button>
-            <button type="button" class="btn btn-ghost btn-sm" onclick="loadLegacyTunnels()">Refresh</button>
-          </div>
-        </div>
-
-        <!-- Manual Pair Box (shown when >= 2 pending sides exist) -->
-        <div id="leg-manual-pair" class="tun-sec" style="display:none; margin-bottom:12px;">
-          <div class="tun-sec-title"><span>Manual Pair (for GRE-layered or custom-IP tunnels)</span></div>
-          <div class="row2" style="align-items:end;">
-            <div class="field" style="margin:0;"><label>Entry (Iran) Staged Side</label><select id="leg-mp-iran" class="cf-ctrl-sel"></select></div>
-            <div class="field" style="margin:0;"><label>Exit (Foreign) Staged Side</label><select id="leg-mp-for" class="cf-ctrl-sel"></select></div>
-          </div>
-          <div class="flexw" style="justify-content:flex-end; margin-top:8px;">
-            <button type="button" class="btn btn-warn btn-sm" id="btn-leg-mp" onclick="legacyManualPairNow()">⚡ Pair &amp; Deploy Both Sides</button>
-          </div>
-        </div>
-
-        <div id="legacy-hub-list" style="display:flex; flex-direction:column; gap:8px;"></div>
-      </div>
+            
 
       <div class="card" id="tun-term-card" style="display:none; margin-top:14px;">
         <div class="toolbar" style="margin-bottom:10px;">
@@ -11116,7 +11169,6 @@ body[data-mc-advanced2="true"] ::-webkit-scrollbar-thumb { border-radius:99px; }
         <button type="button" class="btn btn-sky" id="btn-setup-all" onclick="runSetupAction('all')" title="Install full static bundle (zero APT)">⚡ Install Bundle</button>
         <button type="button" class="btn btn-ghost" onclick="runSetupAction('kernel')" title="Enable GRE / IP6GRE / VXLAN &amp; IP Forwarding">🧩 Kernel Modules</button>
         <button type="button" class="btn btn-ok" onclick="closeModal('setup-modal'); openMControlAdoptModal(setupTargetId)" title="Scan and adopt existing MControl tunnels &amp; peer">🔗 Adopt Tunnels</button>
-        <button type="button" class="btn btn-ghost" onclick="closeModal('setup-modal'); openLegacyModal(setupTargetId)" title="Scan and import old MTunnel tunnels">♻️ MTunnel Migrator</button>
       </div>
 
       <div id="setup-agent-bar" class="kv" style="margin-bottom:12px;">
@@ -11152,7 +11204,7 @@ body[data-mc-advanced2="true"] ::-webkit-scrollbar-thumb { border-radius:99px; }
           <label class="setup-un-chk">
             <input type="checkbox" id="un-chk-panels" checked>
             <div>
-              <strong id="un-lbl-panels" style="display:block;">🖥️ Installed Panels (3x-ui / x-ui, Marzban, S-UI, MTunnel)</strong>
+              <strong id="un-lbl-panels" style="display:block;">🖥️ Installed Panels (3x-ui / x-ui, Marzban, S-UI)</strong>
               <span class="hint" style="margin:0; font-size:.7rem;">Stops &amp; removes proxy/tunnel panels installed on this server</span>
             </div>
           </label>
@@ -11183,43 +11235,6 @@ body[data-mc-advanced2="true"] ::-webkit-scrollbar-thumb { border-radius:99px; }
     </div>
 
     <pre class="term" id="setup-out" style="height:175px;">Ready — choose a source and click an install action above.</pre>
-  </div>
-</div>
-
-<!-- MTUNNEL MIGRATION MODAL -->
-<div class="modal-bg" id="legacy-modal">
-  <div class="card modal-box" style="max-width:680px;">
-    <div class="toolbar" style="margin-bottom:10px;">
-      <div>
-        <h3 style="color:var(--accent);" id="legacy-title">Migrate from MTunnel</h3>
-        <div class="hint" id="legacy-meta" style="margin:2px 0 0; font-size:.73rem;">Scanning...</div>
-      </div>
-      <div class="flexw">
-        <button class="btn btn-ghost btn-sm" onclick="legacyScan()">Rescan</button>
-        <button class="btn btn-danger btn-sm" data-close="legacy-modal" data-i18n="btn_close">Close</button>
-      </div>
-    </div>
-    <div id="legacy-list" class="mono" style="font-size:.78rem; max-height:190px; overflow:auto; margin-bottom:10px;"></div>
-    <div id="legacy-unsup" class="hint" style="display:none; color:var(--warn,#e0a800); margin-bottom:10px;"></div>
-    <div class="field" style="margin-bottom:10px;">
-      <label>Download Source (for engines)</label>
-      <div class="src-picker" id="legacy-src-picker">
-        <div class="role-opt active" data-legacy-src="github" onclick="pickLegacySource('github')">GitHub</div>
-        <div class="role-opt" data-legacy-src="mirror" onclick="pickLegacySource('mirror')">Iran Mirror</div>
-        <div class="role-opt" data-legacy-src="master" onclick="pickLegacySource('master')">Direct from Master</div>
-      </div>
-    </div>
-    <label class="hint" style="display:flex; gap:8px; align-items:center; margin-bottom:8px;">
-      <input type="checkbox" id="legacy-wipe" checked> Remove MTunnel completely after the import (engines are installed first and verified)
-    </label>
-    <label class="hint" id="legacy-ack-wrap" style="display:none; gap:8px; align-items:center; margin-bottom:8px;">
-      <input type="checkbox" id="legacy-ack"> I understand the items listed above are NOT re-created automatically (a full copy stays in the snapshot)
-    </label>
-    <div class="flexw" style="margin-bottom:10px;">
-      <button class="btn btn-sky" id="btn-legacy-run" onclick="legacyRun()">Import data &amp; migrate</button>
-      <a class="btn btn-ghost" id="legacy-dl" href="#" style="display:none;" onclick="return legacyDownload(event)">Download exact snapshot (.json)</a>
-    </div>
-    <pre class="term" id="legacy-out" style="height:170px;">Ready.</pre>
   </div>
 </div>
 
@@ -13399,7 +13414,7 @@ function switchTab(name) {
   if (name === 'tunnels') fillCoreSelect();
   if (name === 'overview') { pollLocalStats(); loadMetricsHistory(); loadOverviewIncidents(); syncServersQuiet(); }
   if (name === 'servers') { syncServersQuiet(); backgroundProbeServers(); }
-  if (name === 'tunnels') { loadTunnels(); loadLegacyTunnels(); loadProfiles(); pollMSmartStatus(); if (typeof startTunnelLivePingPoll === 'function') startTunnelLivePingPoll(); } else if (typeof stopTunnelLivePingPoll === 'function') { stopTunnelLivePingPoll(); }
+  if (name === 'tunnels') { loadTunnels(); loadProfiles(); pollMSmartStatus(); if (typeof startTunnelLivePingPoll === 'function') startTunnelLivePingPoll(); } else if (typeof stopTunnelLivePingPoll === 'function') { stopTunnelLivePingPoll(); }
   if (name === 'domains') { loadCloudflareStatus(); loadFailoverUI(); }
   if (name === 'monitor') { loadMonitorsTab(); startMonitorLivePoll(); } else { stopMonitorLivePoll(); }
   if (name === 'datacenter') { loadDatacenterTab(); }
@@ -13631,7 +13646,7 @@ function renderServerCard(s) {
           <span class="dot ${on ? 'online' : 'offline'}"></span>
           <span class="srv-flag-ico">${flagSVG(s.country_code)}</span>
           <strong style="font-size:.95rem; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${esc(s.name)}</strong>
-          ${role}${(SRV_TAGS[String(id)]||[]).map(tg => `<span class="srv-tag-badge">#${esc(tg)}</span>`).join('')}
+          ${role}${typeof renderM4PeerOrProgress === 'function' ? renderM4PeerOrProgress(s) : ''}${(SRV_TAGS[String(id)]||[]).map(tg => `<span class="srv-tag-badge">#${esc(tg)}</span>`).join('')}
         </div>
         <div class="srv-mob-meta">
           <span class="srv-ip-copy" title="Click to copy IP" onclick="event.stopPropagation(); copyText('${esc(s.host)}','IP')">${esc(s.host)}</span>
@@ -13686,7 +13701,7 @@ function renderServerCard(s) {
         <button type="button" class="btn btn-ghost btn-sm srv-dd-btn" onclick="openSrvDropdown(event, ${id}, 'sys', this)">🛠️ ${lang === 'fa' ? 'کنترل سیستم' : 'System Controls'} <span class="dd-caret">▾</span></button>
         <button type="button" class="btn ${s.auth_mode === 'peer' ? 'btn-ghost' : 'btn-warn'} btn-sm srv-dd-btn" onclick="openSrvDropdown(event, ${id}, 'mc', this)">⚡ ${lang === 'fa' ? 'MControl و Peer' : 'MControl &amp; Peer'} <span class="dd-caret">▾</span></button>
         <button type="button" class="btn btn-ghost btn-sm srv-dd-btn" onclick="openSrvDropdown(event, ${id}, 'net', this)">🌐 ${lang === 'fa' ? 'شبکه و آمار' : 'Network &amp; Stats'} <span class="dd-caret">▾</span></button>
-        <button type="button" class="btn btn-ghost btn-sm srv-mtunnel-btn" onclick="openLegacyModal(${id})">🔄 MTunnel</button>
+        
         <button type="button" class="btn btn-ghost btn-sm srv-dd-btn" onclick="openSrvDropdown(event, ${id}, 'mgr', this)">⚙️ ${lang === 'fa' ? 'مدیریت' : 'Manage'} <span class="dd-caret">▾</span></button>
       </div>
       ${err}
@@ -14103,7 +14118,6 @@ function act(name, id) {
   else if (name === 'pair') pairServer(id);
   else if (name === 'speedtest') runServerSpeedtest(id);
   else if (name === 'setup') openSetupModal(id);
-  else if (name === 'legacy') openLegacyModal(id);
   else if (name === 'tweak') openTweakModal(id);
   else if (name === 'upd-agent') updatePeerAgent(id);
   else if (name === 'unpair') unpairServer(id);
@@ -14462,12 +14476,11 @@ async function enterSrvWizardSetup(serverId, srvObj, pendingProf) {
   pickSrvWizSource('auto');
   setSrvStep(3);
 
-  // Run all 4 read-only checks concurrently
-  const [stRes, manRes, mcRes, legRes] = await Promise.all([
+  // Run all 3 read-only checks concurrently
+  const [stRes, manRes, mcRes] = await Promise.all([
     api('api/servers/' + serverId + '/setup/status').catch(() => ({ ok: false })),
     api('api/setup/bundle-manifest').catch(() => ({ ok: false })),
-    api('api/servers/' + serverId + '/mcontrol/scan').catch(() => ({ ok: false })),
-    api('api/servers/' + serverId + '/legacy/scan').catch(() => ({ ok: false }))
+    api('api/servers/' + serverId + '/mcontrol/scan').catch(() => ({ ok: false }))
   ]);
 
   if (_srvWizCreatedId !== +serverId) return;
@@ -14478,7 +14491,6 @@ async function enterSrvWizardSetup(serverId, srvObj, pendingProf) {
   if (Object.keys(mv).length) SETUP_MANIFEST_VERS = mv;
 
   const mcTuns = (mcRes && mcRes.ok && Array.isArray(mcRes.tunnels)) ? mcRes.tunnels.filter(t => !t.already_in_panel) : [];
-  const hasLegacy = !!(legRes && legRes.ok && legRes.found);
 
   if (!st) {
     if ($('sw-detect-title')) $('sw-detect-title').textContent = fa ? '⚠️ اسکن خودکار کامل نشد — آماده نصب از ۰' : '⚠️ Inspection incomplete — ready for setup from 0';
@@ -14519,7 +14531,7 @@ async function enterSrvWizardSetup(serverId, srvObj, pendingProf) {
   chipHtml.push(`<span class="sw-chip ${st.agent ? 'ok' : 'miss'}">Peer Agent ${st.agent ? '✔' : '✕'}</span>`);
   if ($('sw-detect-chips')) $('sw-detect-chips').innerHTML = chipHtml.join('');
 
-  const wasPreviouslySetup = installedCnt > 0 || !!st.agent || mcTuns.length > 0 || hasLegacy;
+  const wasPreviouslySetup = installedCnt > 0 || !!st.agent || mcTuns.length > 0;
   const needsBundleWork = missingCnt > 0 || outdatedCnt > 0;
 
   if (wasPreviouslySetup) {
@@ -14534,7 +14546,6 @@ async function enterSrvWizardSetup(serverId, srvObj, pendingProf) {
       if (outdatedCnt > 0) parts.push(fa ? `${outdatedCnt} موتور نسخه قدیمی دارد` : `${outdatedCnt} outdated engine(s)`);
       if (missingCnt > 0) parts.push(fa ? `${missingCnt} پیش‌نیاز نصب نشده` : `${missingCnt} missing component(s)`);
       if (mcTuns.length > 0) parts.push(fa ? `${mcTuns.length} تانل MControl قبلی پیدا شد` : `${mcTuns.length} existing MControl tunnel(s) found`);
-      if (hasLegacy) parts.push(fa ? 'نصب قبلی MTunnel شناسایی شد' : 'Legacy MTunnel detected');
       $('sw-detect-sub').textContent = parts.length
         ? parts.join(' • ')
         : (fa ? 'می‌توانید در صورت نیاز باندل‌ها را آپدیت کنید یا روی پایان بزنید.' : 'You can update bundles below or click Skip / Done.');
@@ -14552,15 +14563,12 @@ async function enterSrvWizardSetup(serverId, srvObj, pendingProf) {
     if ($('btn-sw-update-bundles')) $('btn-sw-update-bundles').style.display = 'none';
   }
 
-  // Quick shortcut pills for discovered tunnels (MControl Adopt / MTunnel Migrator)
+  // Quick shortcut pills for discovered tunnels (MControl Adopt)
   const actBox = $('sw-detect-actions');
   if (actBox) {
     const actBtns = [];
     if (mcTuns.length > 0) {
       actBtns.push(`<button type="button" class="btn btn-ok btn-sm" style="border-radius:999px;" onclick="closeModal('srv-modal'); openMControlAdoptModal(${serverId})">🔗 ${fa ? `افزودن ${mcTuns.length} تانل MControl قبلی` : `Adopt ${mcTuns.length} MControl Tunnel(s)`}</button>`);
-    }
-    if (hasLegacy) {
-      actBtns.push(`<button type="button" class="btn btn-warn btn-sm" style="border-radius:999px;" onclick="closeModal('srv-modal'); openLegacyModal(${serverId})">♻️ ${fa ? 'انتقال تانل‌های MTunnel' : 'Migrate MTunnel'}</button>`);
     }
     actBox.innerHTML = actBtns.join('');
     actBox.style.display = actBtns.length ? 'flex' : 'none';
@@ -16187,170 +16195,6 @@ async function runLinkTest() {
 }
 
 
-/* ═══════════════ MTunnel → MControl migration ═══════════════ */
-let legacyTargetId = 0, legacySource = 'github', legacyNeedsAck = false;
-function pickLegacySource(src) {
-  legacySource = src;
-  document.querySelectorAll('#legacy-src-picker .role-opt').forEach(el => el.classList.toggle('active', el.dataset.legacySrc === src));
-}
-function openLegacyModal(id) {
-  legacyTargetId = id;
-  const s = SERVERS.find(x => +x.id === id);
-  $('legacy-title').textContent = 'Migrate from MTunnel — ' + (s ? s.name : id);
-  $('legacy-out').textContent = 'Ready.';
-  $('legacy-ack').checked = false;
-  $('legacy-modal').classList.add('active');
-  legacyScan();
-}
-async function legacyScan() {
-  $('legacy-meta').textContent = 'Scanning the server (read-only)...';
-  $('legacy-list').innerHTML = '';
-  const r = await api('api/servers/' + legacyTargetId + '/legacy/scan');
-  if (!r.ok) { $('legacy-meta').textContent = r.error || 'Scan failed'; return; }
-  if (!r.found) {
-    $('legacy-meta').textContent = 'No MTunnel installation found on this server.';
-    $('legacy-unsup').style.display = 'none'; $('legacy-ack-wrap').style.display = 'none';
-    legacyNeedsAck = false;
-    return;
-  }
-  $('legacy-meta').textContent = 'MTunnel found: ' + r.tunnels.length + ' tunnel side(s). Nothing is changed until you press Import.';
-  $('legacy-list').innerHTML = r.tunnels.map(x =>
-    '<div class="kv"><span>' + esc(x.name) + ' <b>[' + esc(x.engine) + ']</b> ' + esc(x.side) + ' side</span>' +
-    '<span>link ' + esc(x.tunnel_port || '-') + ' · ports ' + esc(x.ports || '-') + ' · ' + esc(x.transport || '-') + ' · ' + esc(x.status) +
-    (x.token ? ' · token ' + esc(x.token) : '') + '</span></div>').join('') || '<div class="hint">No tunnel files found (only MTunnel itself).</div>';
-  legacyNeedsAck = (r.unsupported || []).length > 0;
-  $('legacy-unsup').style.display = legacyNeedsAck ? 'block' : 'none';
-  $('legacy-unsup').textContent = legacyNeedsAck ? 'Not re-created automatically: ' + r.unsupported.join('; ') : '';
-  $('legacy-ack-wrap').style.display = legacyNeedsAck ? 'flex' : 'none';
-}
-async function legacyRun() {
-  const wipe = $('legacy-wipe').checked;
-  if (wipe && legacyNeedsAck && !$('legacy-ack').checked) { toast('Tick the confirmation for the items that are not re-created automatically.', true); return; }
-  if (wipe && !confirm('Import everything, install the engines, then REMOVE MTunnel from this server?\nRunning MTunnel tunnels on it stop until their other side is also in MControl.')) return;
-  const btn = $('btn-legacy-run'), label = btn.textContent;
-  btn.disabled = true; btn.textContent = 'Working...';
-  $('legacy-out').textContent = 'Working: scan → exact snapshot → install engines → verify' + (wipe ? ' → remove MTunnel → re-create tunnels' : '') + ' ...';
-  try {
-    const r = await api('api/servers/' + legacyTargetId + '/legacy/migrate', 'POST', { wipe: wipe, ack_unmigrated: $('legacy-ack').checked, source: legacySource });
-    $('legacy-out').textContent = (r.log || []).join('\n') + (r.error ? '\n\nERROR: ' + r.error : '') + (r.output ? '\n\n' + r.output : '');
-    if (r.snapshot_id) $('legacy-dl').style.display = 'inline-flex';
-    if (r.ok) { toast(wipe ? 'Migration finished' : 'Import finished'); loadServers(); if (typeof loadTunnels === 'function') loadTunnels(); if (typeof loadLegacyTunnels === 'function') loadLegacyTunnels(); }
-    else toast(r.error || 'Migration failed', true);
-  } finally { btn.disabled = false; btn.textContent = label; }
-}
-
-let LEGACY_TUNNELS = [];
-async function loadLegacyTunnels() {
-  const r = await api('api/legacy/tunnels');
-  if (!r.ok) return;
-  LEGACY_TUNNELS = r.tunnels || [];
-  const card = $('legacy-hub-card');
-  const box = $('legacy-hub-list');
-  if (!card || !box) return;
-  const activeItems = LEGACY_TUNNELS.filter(x => x.status !== 'migrated');
-  if (!activeItems.length) {
-    card.style.display = 'none';
-    return;
-  }
-  card.style.display = 'block';
-
-  // Populate Manual Pair selects if pending sides exist
-  const pendIr = activeItems.filter(x => x.status === 'pending' && x.side === 'iran');
-  const pendFr = activeItems.filter(x => x.status === 'pending' && x.side === 'foreign');
-  const mpBox = $('leg-manual-pair');
-  if (mpBox) {
-    if (pendIr.length && pendFr.length) {
-      mpBox.style.display = 'block';
-      $('leg-mp-iran').innerHTML = pendIr.map(x => `<option value="${x.id}">[${esc(x.engine.toUpperCase())}] ${esc(x.name)} @ ${esc(x.server_name || ('#' + x.server_id))} (port ${x.tunnel_port})</option>`).join('');
-      $('leg-mp-for').innerHTML = pendFr.map(x => `<option value="${x.id}">[${esc(x.engine.toUpperCase())}] ${esc(x.name)} @ ${esc(x.server_name || ('#' + x.server_id))} (port ${x.tunnel_port})</option>`).join('');
-    } else {
-      mpBox.style.display = 'none';
-    }
-  }
-
-  box.innerHTML = activeItems.map(x => {
-    const isKern = (x.engine === 'gre' || x.engine === 'vxlan');
-    const stBadge = x.status === 'kernel_kept'
-      ? '<span class="badge b-iran mono">KERNEL ACTIVE</span>'
-      : (x.status === 'pending' ? '<span class="badge b-ok mono">WAITING PEER</span>' : '<span class="badge b-miss mono">' + esc(x.status.toUpperCase()) + '</span>');
-    const actions = isKern ? `
-      <button class="btn btn-ghost btn-sm" onclick="legacyKernelAct(${x.id},'status','${esc(x.name)}')">Status</button>
-      <button class="btn btn-sky btn-sm" onclick="legacyKernelAct(${x.id},'restart','${esc(x.name)}')">Restart</button>
-      <button class="btn btn-warn btn-sm" onclick="legacyKernelAct(${x.id},'stop','${esc(x.name)}')">Stop</button>
-      <button class="btn btn-ghost btn-sm" onclick="legacyKernelAct(${x.id},'logs','${esc(x.name)}')">Logs</button>
-      <button class="btn btn-danger btn-sm" onclick="legacyDeleteRec(${x.id})" title="Remove record from panel">✕</button>` : `
-      <button class="btn btn-danger btn-sm" onclick="legacyDeleteRec(${x.id})" title="Dismiss staged record">✕</button>`;
-
-    return `<div class="cf-rec-row">
-      <div class="cf-rec-main">
-        <span class="badge b-foreign mono">${esc(x.engine.toUpperCase())}</span>
-        <strong class="mono" style="font-size:.83rem;">${esc(x.name)}</strong>
-        <span class="badge ${x.side === 'iran' ? 'b-iran' : 'b-ok'} mono">${esc(x.side.toUpperCase())} • ${esc(x.server_name || ('Server #' + x.server_id))}</span>
-        ${stBadge}
-        <span class="mono" style="font-size:.73rem; color:var(--muted);">${x.tunnel_port ? ('link:' + x.tunnel_port + ' · ') : ''}${x.ports ? ('ports:' + esc(x.ports) + ' · ') : ''}${esc(x.note || x.transport || '')}</span>
-      </div>
-      <div class="flexw" style="gap:5px; flex-shrink:0;">${actions}</div>
-    </div>`;
-  }).join('');
-}
-
-async function legacyAutoPairNow() {
-  const btn = $('btn-leg-autopair');
-  if (btn) { btn.disabled = true; btn.textContent = 'Pairing...'; }
-  try {
-    const r = await api('api/legacy/pair', 'POST');
-    $('tun-term-card').style.display = 'block';
-    $('tun-term-title').textContent = 'MTunnel Auto-Pair Result';
-    $('tun-term').textContent = (r.log || [r.error || 'Done.']).join('\n');
-    loadTunnels();
-    loadLegacyTunnels();
-    toast(r.ok ? 'Auto-Pair finished' : (r.error || 'Auto-Pair failed'), !r.ok);
-  } finally { if (btn) { btn.disabled = false; btn.textContent = '🔗 Auto-Pair Pending'; } }
-}
-
-async function legacyManualPairNow() {
-  const irId = parseInt($('leg-mp-iran').value || '0', 10);
-  const frId = parseInt($('leg-mp-for').value || '0', 10);
-  const btn = $('btn-leg-mp');
-  if (btn) { btn.disabled = true; btn.textContent = 'Deploying...'; }
-  try {
-    const r = await api('api/legacy/pair-manual', 'POST', { iran_legacy_id: irId, foreign_legacy_id: frId });
-    $('tun-term-card').style.display = 'block';
-    $('tun-term-title').textContent = 'MTunnel Manual Pair Result';
-    $('tun-term').textContent = (r.log || [r.error || 'Done.']).join('\n');
-    loadTunnels();
-    loadLegacyTunnels();
-    toast(r.ok ? 'Paired & deployed!' : (r.error || 'Manual pair failed'), !r.ok);
-  } finally { if (btn) { btn.disabled = false; btn.textContent = '⚡ Pair & Deploy Both Sides'; } }
-}
-
-async function legacyKernelAct(legacyId, action, name) {
-  toast('Running ' + action + ' on ' + name + '...');
-  const r = await api('api/legacy/kernel-action', 'POST', { legacy_id: legacyId, action });
-  $('tun-term-card').style.display = 'block';
-  $('tun-term-title').textContent = 'Kernel Tunnel (' + name + ') — ' + action.toUpperCase();
-  $('tun-term').textContent = r.output || r.error || 'No output.';
-  if (!r.ok && r.error) toast(r.error, true);
-}
-
-async function legacyDeleteRec(id) {
-  if (!confirm('Remove this staged/legacy record from the panel? (Does not touch running kernel services)')) return;
-  const r = await api('api/legacy/tunnels/' + id, 'DELETE');
-  if (r.ok) { toast('Record removed'); loadLegacyTunnels(); }
-  else toast(r.error || 'Failed', true);
-}
-
-async function legacyDownload(ev) {
-  ev.preventDefault();
-  const r = await fetch('api/servers/' + legacyTargetId + '/legacy/snapshot', { headers: token ? { 'Authorization': 'Bearer ' + token } : {} });
-  if (!r.ok) { toast('No snapshot saved yet', true); return false; }
-  const blob = await r.blob();
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(blob); a.download = 'mtunnel-snapshot-server' + legacyTargetId + '.json';
-  document.body.appendChild(a); a.click(); a.remove();
-  return false;
-}
-
 let setupTargetId = 0, setupSource = 'auto';
 
 function pickSetupSource(src) {
@@ -16422,7 +16266,7 @@ function openSetupModal(id) {
     : 'Removes selected bundles, tunnels & panels from this server so you can set it up cleanly from 0 — the server record remains in MControl.';
   if ($('un-lbl-bundles')) $('un-lbl-bundles').textContent = fa ? '📦 تمامی باندل‌ها، موتورها و پیش‌نیازها' : '📦 All Bundles, Engines & Prereqs';
   if ($('un-lbl-tunnels')) $('un-lbl-tunnels').textContent = fa ? '🔌 تمامی تانل‌ها، اینترفیس‌ها و فایروال' : '🔌 All Tunnels, Interfaces & Firewall Rules';
-  if ($('un-lbl-panels')) $('un-lbl-panels').textContent = fa ? '🖥️ تمامی پنل‌های نصب‌شده (3x-ui / x-ui، مرزبان، S-UI، MTunnel)' : '🖥️ Installed Panels (3x-ui / x-ui, Marzban, S-UI, MTunnel)';
+  if ($('un-lbl-panels')) $('un-lbl-panels').textContent = fa ? '🖥️ تمامی پنل‌های نصب‌شده (3x-ui / x-ui، مرزبان، S-UI)' : '🖥️ Installed Panels (3x-ui / x-ui, Marzban, S-UI)';
   if ($('un-lbl-agent')) $('un-lbl-agent').textContent = fa ? '🔗 حذف MControl Peer Agent (اختیاری)' : '🔗 Remove MControl Peer Agent (Optional)';
   if ($('un-sub-agent')) $('un-sub-agent').textContent = fa
     ? 'پیشنهاد می‌شود تیک نزنید تا سرور متصل بماند و بلافاصله دوباره از صفر نصب کنید؛ با تیک زدن به حالت SSH برمی‌گردد.'
@@ -16459,7 +16303,7 @@ async function runSetupUninstallAll() {
   const picked = [];
   if (remove_bundles) picked.push(fa ? 'باندل‌ها و موتورها' : 'Bundles & Engines');
   if (remove_tunnels) picked.push(fa ? 'تانل‌ها و فایروال' : 'Tunnels & Firewall');
-  if (remove_panels) picked.push(fa ? 'پنل‌های نصب‌شده (3x-ui/Marzban/MTunnel)' : 'Installed Panels (3x-ui/Marzban/MTunnel)');
+  if (remove_panels) picked.push(fa ? 'پنل‌های نصب‌شده (3x-ui/Marzban)' : 'Installed Panels (3x-ui/Marzban)');
   if (remove_agent) picked.push(fa ? 'Peer Agent' : 'Peer Agent');
 
   const s = (SERVERS || []).find(x => +x.id === +setupTargetId);
@@ -18078,8 +17922,7 @@ function openSrvDropdown(ev, id, group, btn) {
       { lbl: fa ? '🚀 نصب و راه‌اندازی (Setup)' : '🚀 Setup', fn: () => openSetupModal(id) },
       { lbl: (s.effective_outbound || s.use_outbound) ? (fa ? '🔌 تغییر مسیر به مستقیم (Direct)' : '🔌 Switch Route to Direct') : (fa ? '🚀 تغییر مسیر به اوتباند (Xray)' : '🚀 Switch Route to Outbound'), fn: () => toggleServerOutbound(id, !(s.effective_outbound || s.use_outbound)) },
       { lbl: fa ? '🔗 اسکن تانل‌های MControl قبلی' : '🔗 Scan Existing MControl Tunnels', fn: () => openMControlAdoptModal(id) },
-      { lbl: fa ? '🔄 انتقال از MTunnel (Migrator)' : '🔄 Migrate from MTunnel', fn: () => openLegacyModal(id) },
-      { lbl: s.auth_mode === 'peer' ? (fa ? '📡 تست اتصال Peer' : '📡 Check Peer') : ('📡 ' + t('btn_check_ssh')), fn: () => probeOne(id) },
+        { lbl: s.auth_mode === 'peer' ? (fa ? '📡 تست اتصال Peer' : '📡 Check Peer') : ('📡 ' + t('btn_check_ssh')), fn: () => probeOne(id) },
       { lbl: fa ? '🌍 بررسی لوکیشن و دیتاسنتر' : '🌍 Check Location & DC', fn: () => refreshServerGeo(id) },
       { sep: true }
     ];
@@ -19999,7 +19842,6 @@ const _TP_PREVIEWS = {
   dc_compact: '<span class="pv-bar" style="width:36px;height:3px;"></span>',
   tun_tools: '<span class="pv-pill">MSmart</span>',
   tun_stopped: '<span class="pv-pill" style="color:var(--green);">ACTIVE</span>',
-  tun_legacy: '<span class="pv-pill">MTunnel</span>',
   tun_compact: '<span class="pv-bar" style="width:36px;height:3px;"></span>',
   dom_bubbles: '<span class="pv-pill">CF</span><span class="pv-pill">AR</span>',
   dom_zones: '<span class="pv-pill">example.com</span>',
@@ -20089,7 +19931,6 @@ const TAB_PREFS_SCHEMA = {
     items: [
       { key: 'tun_tools',   cls: 'tp-tun-tools',   en: 'Advanced Toolbar Tools', fa: 'دکمه‌های ابزار پیشرفته', descEn: 'Topology Map, v4/v6 Matrix, MSmart & iperf3 buttons', descFa: 'نمایش دکمه‌های Topology، Matrix، MSmart و iperf3' },
       { key: 'tun_stopped', cls: 'tp-tun-stopped', def: false, invert: true, en: 'Hide Stopped Tunnels', fa: 'مخفی کردن تانل‌های متوقف', descEn: 'Only show currently active/running tunnels', descFa: 'فقط تانل‌های فعال و در حال اجرا نمایش داده شوند' },
-      { key: 'tun_legacy',  cls: 'tp-tun-legacy',  en: 'Legacy MTunnel Section', fa: 'بخش تانل‌های قدیمی MTunnel', descEn: 'Show detected legacy MTunnel services', descFa: 'نمایش بخش سرویس‌های قدیمی MTunnel' },
       { key: 'tun_compact', cls: 'tp-tun-compact', def: false, invert: true, en: 'Compact Tunnel Cards', fa: 'حالت فشرده کارت تانل‌ها', descEn: 'Slimmer tunnel row height', descFa: 'ارتفاع کمتر ردیف تانل‌ها' },
       { key: 'tun_result',  cls: 'tp-tun-result-off', def: false, en: 'Show Tunnel Result / Output Box', fa: 'نمایش کادر خروجی تانل (Result)', descEn: 'Show the bottom Deploy Result / Tunnel Output log card (off by default)', descFa: 'نمایش کادر خروجی و لاگ (Result) در پایین بخش تانل‌ها (پیش‌فرض خاموش)' }
     ]
@@ -20772,7 +20613,7 @@ async function setPanelUIMode(mode) {
   } else if (mode === 'advanced') {
     window.location.href = './?mode=advanced';
   } else {
-    toast(lang === 'fa' ? '✔ حالت پیشرفته ۲ · متریال فعال است' : '✔ Advanced 2 · Material is active');
+    toast(lang === 'fa' ? '✔ هم‌اکنون در حالت ۴ هستید' : '✔ Already in Mode 4');
   }
 }
 
@@ -23876,7 +23717,6 @@ async function startServerOnboarding(id, srvObj, legacyInfo) {
   if ($('ob-srv-host')) $('ob-srv-host').textContent = s.host || '';
   if ($('btn-ob-confirm')) $('btn-ob-confirm').textContent = L.confirmBtn;
   if ($('ob-result-card')) { $('ob-result-card').className = 'ob-result-card'; }
-  if ($('btn-ob-migrate')) $('btn-ob-migrate').style.display = _obHasLegacy ? 'inline-flex' : 'none';
 
   setOnboardProgress(40,
     isIran ? L.irDetect : L.forDetect,
@@ -23936,12 +23776,6 @@ function confirmServerOnboarding() {
   }
 }
 
-function confirmOnboardAndMigrate() {
-  const id = _obSrvId;
-  _obSrvId = 0;
-  closeModal('srv-onboard-modal');
-  if (id) openLegacyModal(id);
-}
 
 let _obMCScan = null;
 
@@ -26401,7 +26235,6 @@ window.addEventListener('message', (ev) => {
       </div>
       <div class="mono" style="font-size:.71rem; color:var(--muted); margin-top:10px;" id="ob-peer-code-lbl"></div>
       <div class="flexw" style="justify-content:center; gap:8px; margin-top:14px;">
-        <button type="button" class="btn btn-warn" id="btn-ob-migrate" style="display:none;" onclick="confirmOnboardAndMigrate()">⚡ Migrate MTunnel</button>
         <button type="button" class="btn btn-sky" id="btn-ob-confirm" style="min-width:160px; justify-content:center;" onclick="confirmServerOnboarding()">✔ Confirm &amp; Continue</button>
       </div>
     </div>
@@ -26456,5 +26289,432 @@ window.addEventListener('message', (ev) => {
 <script src="saas-dnd.js"></script>
 <div id="mc-mini-pop" class="mc-mini-pop" role="menu"></div>
 <div id="mc-tun-tip" onmouseenter="keepTunTip()" onmouseleave="scheduleHideTunTip()"></div>
+
+<!-- MODE 4: REDESIGNED ADD SERVER MODAL -->
+<div class="modal-bg" id="m4-add-srv-modal" style="z-index:1190;">
+  <div class="card modal-box" style="max-width:560px;">
+    <div class="toolbar" style="margin-bottom:12px;">
+      <h3 style="color:var(--accent); margin:0;" id="m4-as-title">+ افزودن سرور جدید</h3>
+      <button type="button" class="btn btn-danger btn-sm" id="m4-as-close" onclick="closeM4AddSrvModal()">✕</button>
+    </div>
+
+    <!-- STEP 1: FORM -->
+    <div id="m4-as-form">
+      <input type="hidden" id="m4-as-role" value="iran">
+      <input type="hidden" id="m4-as-prof-id" value="0">
+      <input type="hidden" id="m4-as-setup-mode" value="fresh">
+
+      <div class="m4-role-row">
+        <button type="button" class="m4-choice active" id="m4-role-iran" onclick="pickM4Role('iran')">
+          <strong style="font-size:.86rem;">🇮🇷 سرور ایران</strong>
+        </button>
+        <button type="button" class="m4-choice" id="m4-role-foreign" onclick="pickM4Role('foreign')">
+          <strong style="font-size:.86rem;">🌍 سرور خارج</strong>
+        </button>
+      </div>
+
+      <div class="row2">
+        <div class="field">
+          <label id="m4-lbl-name">نام سرور</label>
+          <input id="m4-as-name" type="text" placeholder="Iran-1">
+        </div>
+        <div class="field">
+          <label id="m4-lbl-ip">آی‌پی سرور</label>
+          <input id="m4-as-host" type="text" class="mono" placeholder="1.2.3.4">
+        </div>
+      </div>
+
+      <div class="row2" id="m4-cred-row">
+        <div class="field">
+          <label id="m4-lbl-user">نام کاربری (SSH)</label>
+          <input id="m4-as-user" type="text" class="mono" placeholder="root" onfocus="onM4CredFocus()" onclick="onM4CredFocus()" oninput="onM4CredInput()">
+        </div>
+        <div class="field">
+          <label id="m4-lbl-pass">رمز عبور (SSH)</label>
+          <input id="m4-as-pass" type="password" placeholder="••••••••" onfocus="onM4CredFocus()" onclick="onM4CredFocus()" oninput="onM4CredInput()">
+        </div>
+      </div>
+
+      <!-- Inline Saved SSH Profiles Suggestion Prompt -->
+      <div id="m4-ssh-suggest" class="m4-ssh-suggest" style="display:none;">
+        <div class="toolbar" style="margin-bottom:8px;">
+          <span style="font-size:.78rem; font-weight:800; color:var(--accent);" id="m4-ssh-ask-txt">🔑 می‌خوای از یوزر و پسوردهای ذخیره‌شده وارد کنیم؟</span>
+          <button type="button" class="btn btn-ghost btn-sm" style="padding:2px 8px; font-size:.7rem;" onclick="dismissM4SshSuggest()">خیر، دستی</button>
+        </div>
+        <div class="flexw" id="m4-ssh-prof-pills" style="gap:6px;"></div>
+      </div>
+
+      <!-- Active Selected Saved SSH Profile Badge -->
+      <div id="m4-ssh-picked" style="display:none; margin:-4px 0 12px; padding:8px 12px; border-radius:13px; background:color-mix(in srgb, var(--green,#10b981) 14%, var(--row)); border:1.2px solid color-mix(in srgb, var(--green,#10b981) 48%, var(--border)); align-items:center; justify-content:space-between; gap:8px;">
+        <span style="font-size:.78rem; font-weight:800; color:var(--green,#10b981);" id="m4-ssh-picked-txt">✔</span>
+        <button type="button" class="btn btn-ghost btn-sm" style="padding:2px 9px; font-size:.7rem;" onclick="clearM4SavedProfile()">تغییر / دستی</button>
+      </div>
+
+      <!-- Setup Type -->
+      <div class="field" style="margin-top:6px;">
+        <label id="m4-lbl-setup">نوع ستاپ سرور</label>
+        <div class="m4-setup-grid">
+          <button type="button" class="m4-choice active" id="m4-sm-fresh" onclick="pickM4SetupMode('fresh')">
+            <strong style="font-size:.82rem;">✨ فرش (Fresh)</strong>
+            <span style="font-size:.7rem; color:var(--muted);">نصب پاک از صفر</span>
+          </button>
+          <button type="button" class="m4-choice" id="m4-sm-all" onclick="pickM4SetupMode('all')">
+            <strong style="font-size:.82rem;">📦 آپدیت موجودی‌ها</strong>
+            <span style="font-size:.7rem; color:var(--muted);">آپدیت پکیج‌های موجود</span>
+          </button>
+          <button type="button" class="m4-choice" id="m4-sm-custom" onclick="pickM4SetupMode('custom')">
+            <strong style="font-size:.82rem;">🎛️ کاستوم</strong>
+            <span style="font-size:.7rem; color:var(--muted);">انتخاب دستی موارد</span>
+          </button>
+        </div>
+
+        <div id="m4-custom-box" style="display:none; padding:11px 12px; border-radius:14px; background:var(--row); border:1.2px solid var(--border);">
+          <div style="font-size:.74rem; font-weight:800; color:var(--muted); margin-bottom:4px;" id="m4-lbl-custom-hint">مواردی که می‌خواهید نصب شوند را تیک بزنید:</div>
+          <div class="m4-chk-grid">
+            <label class="m4-chk"><input type="checkbox" class="m4-eng-chk" value="bh" checked><span>Backhaul</span></label>
+            <label class="m4-chk"><input type="checkbox" class="m4-eng-chk" value="xray" checked><span>Xray</span></label>
+            <label class="m4-chk"><input type="checkbox" class="m4-eng-chk" value="rathole"><span>Rathole</span></label>
+            <label class="m4-chk"><input type="checkbox" class="m4-eng-chk" value="paqet"><span>Paqet</span></label>
+            <label class="m4-chk"><input type="checkbox" class="m4-eng-chk" value="realm"><span>Realm</span></label>
+            <label class="m4-chk"><input type="checkbox" class="m4-eng-chk" value="iperf3"><span>iperf3</span></label>
+            <label class="m4-chk"><input type="checkbox" class="m4-eng-chk" value="speedtest"><span>Speedtest</span></label>
+            <label class="m4-chk"><input type="checkbox" class="m4-eng-chk" value="jq"><span>jq</span></label>
+            <label class="m4-chk"><input type="checkbox" id="m4-chk-kernel" checked><span>Kernel Modules</span></label>
+          </div>
+        </div>
+      </div>
+
+      <div class="flexw" style="justify-content:flex-end; gap:8px; margin-top:14px;">
+        <button type="button" class="btn btn-ghost" onclick="closeM4AddSrvModal()">انصراف</button>
+        <button type="button" class="btn btn-sky" id="m4-as-submit" onclick="submitM4AddServer()">⚡ اتصال و افزودن سرور</button>
+      </div>
+    </div>
+
+    <!-- STEP 2: 0 -> 100% PROGRESS BAR (IPv4, IPv6, Flag, Datacenter) -->
+    <div id="m4-as-prog" style="display:none;">
+      <div class="toolbar" style="margin-bottom:8px;">
+        <strong id="m4-prog-lbl" style="color:var(--accent); font-size:.88rem;">در حال اتصال به سرور...</strong>
+        <span class="badge b-iran mono" id="m4-prog-pct" style="font-size:.8rem;">0%</span>
+      </div>
+      <div class="m4-prog-bar"><div class="m4-prog-fill" id="m4-prog-fill"></div></div>
+
+      <div class="m4-res-grid">
+        <div class="m4-res-tile"><small>IPv4</small><strong class="mono" id="m4-res-v4">—</strong></div>
+        <div class="m4-res-tile"><small>IPv6</small><strong class="mono" id="m4-res-v6">—</strong></div>
+        <div class="m4-res-tile"><small>کشور / پرچم</small><strong id="m4-res-flag">—</strong></div>
+        <div class="m4-res-tile"><small>دیتاسنتر</small><strong id="m4-res-dc">—</strong></div>
+      </div>
+
+      <div class="hint" id="m4-prog-err" style="display:none; color:var(--red); margin-top:10px; font-weight:700;"></div>
+
+      <div class="flexw" style="justify-content:flex-end; gap:8px; margin-top:14px;">
+        <button type="button" class="btn btn-ghost" id="m4-prog-back" style="display:none;" onclick="backToM4Form()">بازگشت</button>
+        <button type="button" class="btn btn-sky" id="m4-prog-go" style="display:none;" onclick="closeM4AddSrvModal()">✔ مشاهده در لیست سرورها</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+/* ═════════ MODE 4 — TAB 1 (SERVERS) JS ENGINE ═════════ */
+const M4_BG_SETUP = {}; // serverId -> { pct, done }
+let _m4TargetGroupId = '';
+let _m4SuggestDismissed = false;
+
+function renderM4PeerOrProgress(s) {
+  const id = String(s.id);
+  const bg = M4_BG_SETUP[id];
+  if (bg && !bg.done) {
+    return `<span class="m4-bg-pill" data-m4-bg="${id}" title="Background Setup"><span class="m4-mini-track"><span class="m4-mini-fill" style="width:${bg.pct}%;"></span></span><span class="mono">${bg.pct}%</span></span>`;
+  }
+  if ((bg && bg.done) || s.auth_mode === 'peer' || (+s.agent_port > 0)) {
+    return `<span class="m4-peer-pill mono">peer</span>`;
+  }
+  return '';
+}
+
+// Intercept openSrvModal(0, targetGroupId) for new servers in Mode 4; keep edit (id > 0) intact
+(function wrapOpenSrvModalForM4() {
+  const _origOpenSrvModal = window.openSrvModal;
+  window.openSrvModal = function(id, targetGroupId) {
+    if (!id) {
+      openM4AddSrvModal(targetGroupId);
+      return;
+    }
+    if (typeof _origOpenSrvModal === 'function') return _origOpenSrvModal(id, targetGroupId);
+  };
+})();
+
+async function openM4AddSrvModal(targetGroupId) {
+  if (targetGroupId) {
+    _m4TargetGroupId = String(targetGroupId);
+  } else {
+    const onSrvTab = $('tab-servers') && $('tab-servers').classList.contains('active');
+    _m4TargetGroupId = (onSrvTab && typeof _srvCountryFilter === 'string' && _srvCountryFilter.startsWith('GRP:'))
+      ? _srvCountryFilter.slice(4) : '';
+  }
+  _m4SuggestDismissed = false;
+  $('m4-as-form').style.display = 'block';
+  $('m4-as-prog').style.display = 'none';
+  $('m4-as-close').disabled = false;
+  $('m4-as-name').value = '';
+  $('m4-as-host').value = '';
+  $('m4-as-user').value = '';
+  $('m4-as-pass').value = '';
+  $('m4-as-prof-id').value = '0';
+  $('m4-cred-row').style.display = '';
+  $('m4-ssh-picked').style.display = 'none';
+  $('m4-ssh-suggest').style.display = 'none';
+  pickM4Role('iran');
+  pickM4SetupMode('fresh');
+  $('m4-add-srv-modal').classList.add('active');
+  if (typeof loadProfiles === 'function' && (!Array.isArray(SSH_PROFILES) || !SSH_PROFILES.length)) {
+    try { await loadProfiles(); } catch (e) {}
+  }
+  setTimeout(() => $('m4-as-name') && $('m4-as-name').focus(), 40);
+}
+
+function closeM4AddSrvModal() {
+  $('m4-add-srv-modal').classList.remove('active');
+}
+
+function backToM4Form() {
+  $('m4-as-prog').style.display = 'none';
+  $('m4-as-form').style.display = 'block';
+  $('m4-as-close').disabled = false;
+}
+
+function pickM4Role(r) {
+  $('m4-as-role').value = r;
+  $('m4-role-iran').classList.toggle('active', r === 'iran');
+  $('m4-role-foreign').classList.toggle('active', r !== 'iran');
+}
+
+function pickM4SetupMode(m) {
+  $('m4-as-setup-mode').value = m;
+  ['fresh','all','custom'].forEach(k => {
+    if ($('m4-sm-' + k)) $('m4-sm-' + k).classList.toggle('active', k === m);
+  });
+  $('m4-custom-box').style.display = (m === 'custom') ? 'block' : 'none';
+}
+
+function onM4CredFocus() {
+  if (_m4SuggestDismissed) return;
+  if (+$('m4-as-prof-id').value > 0) return;
+  const u = $('m4-as-user').value.trim(), p = $('m4-as-pass').value;
+  if (u !== '' && p !== '') return;
+  const list = (typeof SSH_PROFILES !== 'undefined' && Array.isArray(SSH_PROFILES)) ? SSH_PROFILES : [];
+  if (!list.length) return;
+  $('m4-ssh-prof-pills').innerHTML = list.map(pr =>
+    `<button type="button" class="btn btn-sky btn-sm" style="border-radius:999px;" onclick="selectM4SavedProfile(${pr.id})">🔑 ${esc(pr.name)} <span class="mono" style="opacity:.85;">(${esc(pr.username)})</span></button>`
+  ).join('');
+  $('m4-ssh-suggest').style.display = 'block';
+}
+
+function onM4CredInput() {
+  if ($('m4-as-user').value.trim() && $('m4-as-pass').value) {
+    $('m4-ssh-suggest').style.display = 'none';
+  }
+}
+
+function dismissM4SshSuggest() {
+  _m4SuggestDismissed = true;
+  $('m4-ssh-suggest').style.display = 'none';
+  if (!$('m4-as-user').value.trim()) $('m4-as-user').value = 'root';
+}
+
+function selectM4SavedProfile(profId) {
+  const pr = (SSH_PROFILES || []).find(x => +x.id === +profId);
+  if (!pr) return;
+  $('m4-as-prof-id').value = String(pr.id);
+  $('m4-as-user').value = pr.username || 'root';
+  $('m4-as-pass').value = '';
+  $('m4-ssh-suggest').style.display = 'none';
+  $('m4-cred-row').style.display = 'none';
+  $('m4-ssh-picked-txt').textContent = `✔ پروفایل ذخیره‌شده: ${pr.name} (${pr.username || 'root'})`;
+  $('m4-ssh-picked').style.display = 'flex';
+}
+
+function clearM4SavedProfile() {
+  $('m4-as-prof-id').value = '0';
+  $('m4-as-user').value = '';
+  $('m4-as-pass').value = '';
+  $('m4-ssh-picked').style.display = 'none';
+  $('m4-cred-row').style.display = '';
+  _m4SuggestDismissed = false;
+  $('m4-as-user').focus();
+}
+
+function setM4Prog(pct, lbl) {
+  const p = Math.min(100, Math.max(0, Math.round(pct)));
+  $('m4-prog-fill').style.width = p + '%';
+  $('m4-prog-pct').textContent = p + '%';
+  if (lbl) $('m4-prog-lbl').textContent = lbl;
+}
+
+async function submitM4AddServer() {
+  const role = $('m4-as-role').value || 'iran';
+  const host = $('m4-as-host').value.trim();
+  const name = $('m4-as-name').value.trim() || ((role === 'iran' ? 'Iran-' : 'Foreign-') + ((SERVERS || []).length + 1));
+  const profId = parseInt($('m4-as-prof-id').value || '0', 10) || 0;
+  const user = $('m4-as-user').value.trim() || 'root';
+  const pass = $('m4-as-pass').value;
+  const setupMode = $('m4-as-setup-mode').value || 'fresh';
+  const customEngs = [...document.querySelectorAll('.m4-eng-chk:checked')].map(el => el.value);
+  const customKernel = !!($('m4-chk-kernel') && $('m4-chk-kernel').checked);
+
+  if (!host) { toast('آی‌پی سرور را وارد کنید', true); return; }
+  if (!profId && !pass) { toast('رمز عبور SSH یا یک پروفایل ذخیره‌شده انتخاب کنید', true); return; }
+
+  // Switch to Stage 1: 0% -> 100% Progress Bar
+  $('m4-as-form').style.display = 'none';
+  $('m4-as-prog').style.display = 'block';
+  $('m4-prog-err').style.display = 'none';
+  $('m4-prog-back').style.display = 'none';
+  $('m4-prog-go').style.display = 'none';
+  $('m4-as-close').disabled = true;
+  $('m4-res-v4').textContent = host;
+  $('m4-res-v6').textContent = '⏳';
+  $('m4-res-flag').textContent = '⏳';
+  $('m4-res-dc').textContent = '⏳';
+  setM4Prog(12, '۱/۳ اتصال و ورود به سرور (پورت ۲۲)...');
+
+  const payload = {
+    name, role, host, port: 22,
+    username: user,
+    auth_type: 'password',
+    secret: pass,
+    ssh_profile_id: profId
+  };
+
+  let curP = 12;
+  const pTick = setInterval(() => {
+    if (curP < 48) { curP += 4; setM4Prog(curP); }
+  }, 350);
+
+  const addRes = await api('api/servers', 'POST', payload);
+  clearInterval(pTick);
+
+  if (!addRes || !addRes.ok || !addRes.id) {
+    setM4Prog(100, 'خطا در اتصال به سرور');
+    $('m4-prog-err').textContent = (addRes && addRes.error) || 'اتصال ناموفق بود';
+    $('m4-prog-err').style.display = 'block';
+    $('m4-prog-back').style.display = 'inline-flex';
+    $('m4-as-close').disabled = false;
+    return;
+  }
+
+  const sid = addRes.id;
+  const srv = addRes.server || {};
+
+  // Stage 1b: Country Flag & Datacenter (50% -> 75%)
+  setM4Prog(58, '۲/۳ تشخیص پرچم و دیتاسنتر...');
+  let cc = srv.country_code || '', country = srv.country || '', dc = srv.datacenter || '';
+  if (!cc || !dc) {
+    try {
+      const gr = await api('api/servers/' + sid + '/geo', 'POST');
+      if (gr && gr.ok) {
+        cc = gr.country_code || cc;
+        country = gr.country || country;
+        dc = gr.datacenter || dc;
+      }
+    } catch (e) {}
+  }
+  const flagHtml = (typeof flagSVG === 'function' ? flagSVG(cc || (role === 'iran' ? 'IR' : '')) : '') + ' ' + esc(country || cc || (role === 'iran' ? 'Iran' : 'Foreign'));
+  $('m4-res-flag').innerHTML = flagHtml;
+  $('m4-res-dc').textContent = dc || '—';
+
+  // Stage 1c: IPv6 Detection (75% -> 100%)
+  setM4Prog(82, '۳/۳ بررسی IPv4 و IPv6...');
+  let v6 = srv.ipv6 || '';
+  if (!v6) {
+    try {
+      const v6r = await api('api/servers/resolve-ipv6?host=' + encodeURIComponent(host));
+      if (v6r && v6r.ok && v6r.ipv6) v6 = v6r.ipv6;
+    } catch (e) {}
+  }
+  $('m4-res-v4').textContent = srv.ipv4 || host;
+  $('m4-res-v6').textContent = v6 || 'ندارد';
+
+  // Add to active custom group if applicable
+  if (_m4TargetGroupId && typeof SRV_CUSTOM_GROUPS !== 'undefined') {
+    const grp = SRV_CUSTOM_GROUPS.find(g => g.id === _m4TargetGroupId);
+    if (grp) {
+      if (!Array.isArray(grp.server_ids)) grp.server_ids = [];
+      if (!grp.server_ids.includes(+sid)) grp.server_ids.push(+sid);
+      if (typeof saveSrvCustomGroups === 'function') saveSrvCustomGroups();
+    }
+  }
+
+  setM4Prog(100, '✔ سرور اضافه شد! ستاپ در پس‌زمینه شروع شد...');
+  $('m4-as-close').disabled = false;
+  $('m4-prog-go').style.display = 'inline-flex';
+
+  // Initialize Stage 2 mini background progress from 0%
+  M4_BG_SETUP[String(sid)] = { pct: 0, done: false };
+  if (typeof switchTab === 'function') switchTab('servers');
+  if (typeof loadServers === 'function') await loadServers();
+
+  // Start background provisioning (Setup + Pair -> peer)
+  runM4BackgroundSetup(sid, role, setupMode, customEngs, customKernel);
+
+  // Auto-close modal shortly after 100% so user sees the server card & mini progress bar
+  setTimeout(() => {
+    if ($('m4-add-srv-modal').classList.contains('active') && $('m4-as-prog').style.display !== 'none') {
+      closeM4AddSrvModal();
+    }
+  }, 1800);
+}
+
+async function runM4BackgroundSetup(sid, role, setupMode, customEngs, customKernel) {
+  const key = String(sid);
+  const src = role === 'iran' ? 'mirror' : 'github';
+  const setBg = (pct, done) => {
+    M4_BG_SETUP[key] = { pct: Math.min(100, Math.max(0, Math.round(pct))), done: !!done };
+    if (typeof renderServers === 'function') renderServers();
+  };
+
+  setBg(8, false);
+  try {
+    if (setupMode === 'fresh') {
+      setBg(18, false);
+      await api('api/servers/' + sid + '/setup/run', 'POST', { action: 'fresh', source: src });
+      setBg(62, false);
+    } else if (setupMode === 'all') {
+      setBg(18, false);
+      await api('api/servers/' + sid + '/setup/run', 'POST', { action: 'all', source: src });
+      setBg(62, false);
+    } else if (setupMode === 'custom') {
+      const tasks = customEngs.map(e => ({ action: 'engine', engine: e, source: src }));
+      if (customKernel) tasks.push({ action: 'kernel', source: src });
+      if (tasks.length) {
+        const step = 50 / tasks.length;
+        let cur = 12;
+        for (const tk of tasks) {
+          setBg(cur, false);
+          await api('api/servers/' + sid + '/setup/run', 'POST', tk);
+          cur += step;
+        }
+      }
+      setBg(64, false);
+    }
+
+    // Pair Peer Agent
+    setBg(76, false);
+    await api('api/servers/' + sid + '/pair', 'POST', { source: src });
+
+    // Final Probe
+    setBg(92, false);
+    await api('api/servers/' + sid + '/probe', 'POST');
+
+    // Done -> 100% -> shows (peer) badge
+    setBg(100, true);
+    if (typeof loadServers === 'function') await loadServers();
+  } catch (e) {
+    setBg(100, true);
+  }
+}
+</script>
+
 </body>
 </html>

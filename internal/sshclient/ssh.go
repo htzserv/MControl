@@ -421,19 +421,6 @@ func Probe(t Target) ProbeResult {
 	return pr
 }
 
-// InstallCore runs the MTunnel installer on the remote host. All URLs are shell-quoted.
-func InstallCore(t Target, source, githubURL, mirrorURL string) Result {
-	var cmd string
-	if source == "mirror" {
-		base := strings.TrimRight(mirrorURL, "/")
-		cmd = fmt.Sprintf(`curl -fsSL %s | bash -s -- --remote %s --no-launch`, ShQuote(base+"/install.sh"), ShQuote(base))
-	} else {
-		base := strings.TrimRight(githubURL, "/")
-		cmd = fmt.Sprintf(`curl -fsSL %s | bash -s -- --online --no-launch`, ShQuote(base+"/install.sh"))
-	}
-	return Run(t, cmd, 10*time.Second, 180*time.Second)
-}
-
 // ServiceAction controls the core's systemd service. action must be pre-validated by the caller.
 func ServiceAction(t Target, action, service string) Result {
 	svc := ShQuote(service)

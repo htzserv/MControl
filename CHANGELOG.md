@@ -9,3 +9,4 @@
   - Fixed Web Terminal auto-PTY race condition and reopen failure (added `_ptyConnSeq` guard and backdrop disconnect cleanup).
   - Fixed MSmart client-side reranking to incorporate real packet loss (`loss_pct`).
   - Updated PWA Service Worker (`mcontrol-pwa-v112`) to precache `simple.html`, `advanced-v2.html`, and `owner-hub.html`.
+  - Completely removed all legacy MTunnel migration code, routes, DB helpers, CLI references, and UI elements.
