@@ -8436,18 +8436,20 @@ body:is([data-navx="top-glass"],[data-navx="bubble-bar"]) #chrome .lic-slot > .l
   padding: 3px 9px;
 }
 
-/* 3-Row Domain Zone Pills (Row 1: All Domains | Row 2: Cloudflare | Row 3: ArvanCloud) */
+/* 3-Row Domain Zone Pills (Row 1: All Domains | Row 2: Cloudflare | Row 3: ArvanCloud — Centered) */
 .cf-bubbles-bar.dom-zones-bar {
   display: flex;
   flex-direction: column;
-  align-items: stretch;
+  align-items: center;
   gap: 8px;
 }
 .dom-zones-row {
   display: flex;
   align-items: center;
+  justify-content: center;
   gap: 8px;
   flex-wrap: wrap;
+  width: 100%;
 }
 
 </style>
@@ -9360,7 +9362,6 @@ body:is([data-navx="top-glass"],[data-navx="bubble-bar"]) #chrome .lic-slot > .l
         <div class="dom-top-left">
           <button class="btn btn-warn btn-sm" id="btn-cf-add" style="display:none;" onclick="openCFRecordModal(null)">+ Add DNS Record</button>
           <button type="button" class="mc-mini-btn" id="btn-sort-domains" title="Sort" onclick="openMiniPop(event, 'domains', 'sort', this)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M6 12h12"/><path d="M10 18h4"/></svg></button>
-          <button type="button" class="mc-mini-btn" id="btn-view-domains" title="View Layout (1–4)" onclick="openMiniPop(event, 'domains', 'view', this)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg></button>
         </div>
 
         <div class="dom-top-mid">
@@ -9378,6 +9379,7 @@ body:is([data-navx="top-glass"],[data-navx="bubble-bar"]) #chrome .lic-slot > .l
         </div>
 
         <div class="dom-top-right">
+          <button type="button" class="mc-mini-btn" id="btn-view-domains" title="View Layout (1–4)" onclick="openMiniPop(event, 'domains', 'view', this)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg></button>
           <button class="btn btn-ghost btn-sm" onclick="openCFSettingsInTab()">⚙ DNS Settings</button>
           <button type="button" class="btn btn-ghost btn-sm tab-cfg-btn" title="Tab Settings" onclick="openTabSettings('domains')"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/></svg></button>
         </div>
@@ -25431,7 +25433,7 @@ function renderGraceBannerLive(lic, remSec) {
 
 
 const MC_LIC_SVGS = {
-  owner: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 18h18l-1.6-9.6-4.4 3.4L12 5.5 9 11.8 4.6 8.4 3 18Z" fill="currentColor" fill-opacity=".22"/><path d="M4.5 21h15"/><circle cx="12" cy="4.2" r="1.2" fill="currentColor" stroke="none"/><circle cx="3.8" cy="7.2" r="1.1" fill="currentColor" stroke="none"/><circle cx="20.2" cy="7.2" r="1.1" fill="currentColor" stroke="none"/></svg>',
+  owner: '<svg viewBox="0 0 24 24" fill="none" shape-rendering="geometricPrecision" aria-hidden="true"><path d="M2.5 7.5 6.8 11.5 12 4.5 17.2 11.5 21.5 7.5 19.6 17.5H4.4L2.5 7.5Z" fill="currentColor" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><rect x="4.5" y="19.2" width="15" height="2" rx="1" fill="currentColor"/></svg>',
   admin: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2.8 4.5 6v5.6c0 4.9 3.2 8.7 7.5 9.8 4.3-1.1 7.5-4.9 7.5-9.8V6L12 2.8Z" fill="currentColor" fill-opacity=".18"/><path d="m9.2 12.1 2 2 3.8-4.1"/></svg>',
   pro:   '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 2 4.5 13.5H12L11 22l8.5-11.5H12L13 2Z" fill="currentColor" fill-opacity=".22"/></svg>',
   free:  '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8.2" r="3.6" fill="currentColor" fill-opacity=".16"/><path d="M5 19.5c.8-3.4 3.6-5.2 7-5.2s6.2 1.8 7 5.2"/></svg>',
