@@ -8223,12 +8223,16 @@ body.light-mode .tun-ip-tag.is-v6 { color: #7e22ce; background: rgba(168, 85, 24
 
 
 /* ═════════ SMOOTH OUTWARD SLIDING USER/OWNER DRAWER (SLIDES INTO EMPTY SPACE) ═════════ */
+body #chrome > .lic-slot,
 .lic-slot {
-  position: relative;
-  width: 46px;
-  height: 46px;
-  flex-shrink: 0;
+  position: relative !important;
+  display: inline-block !important;
+  width: 46px !important;
+  min-width: 46px !important;
+  height: 46px !important;
+  flex: 0 0 46px !important;
   pointer-events: auto;
+  overflow: visible !important;
 }
 .lic-slot > .lic-bubble-btn {
   position: absolute;
@@ -8236,7 +8240,7 @@ body.light-mode .tun-ip-tag.is-v6 { color: #7e22ce; background: rgba(168, 85, 24
   inset-inline-end: 0;
   height: 100% !important;
   width: max-content !important;
-  min-width: 46px !important;
+  min-width: 100% !important;
   max-width: none !important;
   padding: 0 !important;
   gap: 0 !important;
@@ -8247,7 +8251,7 @@ body.light-mode .tun-ip-tag.is-v6 { color: #7e22ce; background: rgba(168, 85, 24
   overflow: hidden !important;
   white-space: nowrap !important;
   transform: none !important;
-  z-index: 5;
+  z-index: 8;
   transition: border-color .22s ease, box-shadow .22s ease, background .22s ease !important;
 }
 .lic-slot > .lic-bubble-btn:hover,
@@ -8288,33 +8292,35 @@ body.light-mode .tun-ip-tag.is-v6 { color: #7e22ce; background: rgba(168, 85, 24
   padding-inline-start: 14px;
   transform: translateX(0);
 }
-body[data-navx="top"] .lic-slot { width: 36px; height: 36px; }
-body[data-navx="top"] .lic-slot > .lic-bubble-btn { min-width: 36px !important; }
-body[data-navx="top"] .lic-slot > .lic-bubble-btn #nav-lic-ico { width: 36px; }
-body:is([data-navx="top-glass"],[data-navx="bubble-bar"]) #chrome .lic-slot { width: 32px; height: 32px; }
-body:is([data-navx="top-glass"],[data-navx="bubble-bar"]) #chrome .lic-slot > .lic-bubble-btn { min-width: 32px !important; }
-body:is([data-navx="top-glass"],[data-navx="bubble-bar"]) #chrome .lic-slot > .lic-bubble-btn #nav-lic-ico { width: 32px; }
-body:is([data-navx="side"],[data-navx="side-r"],[data-navx="side-float"],[data-navx="rail"]) .lic-slot {
-  position: static; width: 100%; height: auto;
+body[data-navx="top"] #chrome > .lic-slot {
+  width: 36px !important; min-width: 36px !important; height: 36px !important; flex-basis: 36px !important;
 }
-body:is([data-navx="side"],[data-navx="side-r"],[data-navx="side-float"],[data-navx="rail"]) .lic-slot > .lic-bubble-btn {
+body[data-navx="top"] #chrome > .lic-slot > .lic-bubble-btn #nav-lic-ico { width: 36px; }
+body:is([data-navx="top-glass"],[data-navx="bubble-bar"]) #chrome > .lic-slot {
+  width: 32px !important; min-width: 32px !important; height: 32px !important; flex-basis: 32px !important;
+}
+body:is([data-navx="top-glass"],[data-navx="bubble-bar"]) #chrome > .lic-slot > .lic-bubble-btn #nav-lic-ico { width: 32px; font-size: .92rem; }
+body:is([data-navx="side"],[data-navx="side-r"],[data-navx="side-float"],[data-navx="rail"]) #chrome > .lic-slot {
+  position: static !important; width: 100% !important; min-width: 0 !important; height: auto !important; flex: 0 0 auto !important;
+}
+body:is([data-navx="side"],[data-navx="side-r"],[data-navx="side-float"],[data-navx="rail"]) #chrome > .lic-slot > .lic-bubble-btn {
   position: static; width: 100% !important; flex-direction: row !important; justify-content: center !important; padding: 0 10px !important;
 }
-body:is([data-navx="side"],[data-navx="side-r"],[data-navx="side-float"],[data-navx="rail"]) .lic-slot > .lic-bubble-btn #nav-lic-ico {
-  width: auto;
-}
-body:is([data-navx="side"],[data-navx="side-r"],[data-navx="side-float"],[data-navx="rail"]) .lic-slot > .lic-bubble-btn .lic-bubble-drawer {
+body:is([data-navx="side"],[data-navx="side-r"],[data-navx="side-float"],[data-navx="rail"]) #chrome > .lic-slot > .lic-bubble-btn #nav-lic-ico { width: auto; }
+body:is([data-navx="side"],[data-navx="side-r"],[data-navx="side-float"],[data-navx="rail"]) #chrome > .lic-slot > .lic-bubble-btn .lic-bubble-drawer {
   max-width: 170px; opacity: 1; padding-inline-start: 6px; transform: none;
 }
 @media (max-width: 1180px) {
-  body:is([data-navx="dock"],[data-navx="float-b"],[data-navx="top"],[data-navx="top-glass"],[data-navx="bubble-bar"]) .lic-slot { width: 40px; height: 40px; }
-  body:is([data-navx="dock"],[data-navx="float-b"],[data-navx="top"],[data-navx="top-glass"],[data-navx="bubble-bar"]) .lic-slot > .lic-bubble-btn { min-width: 40px !important; }
-  body:is([data-navx="dock"],[data-navx="float-b"],[data-navx="top"],[data-navx="top-glass"],[data-navx="bubble-bar"]) .lic-slot > .lic-bubble-btn #nav-lic-ico { width: 40px; }
+  body:is([data-navx="dock"],[data-navx="float-b"]) #chrome > .lic-slot {
+    width: 40px !important; min-width: 40px !important; height: 40px !important; flex-basis: 40px !important;
+  }
+  body:is([data-navx="dock"],[data-navx="float-b"]) #chrome > .lic-slot > .lic-bubble-btn #nav-lic-ico { width: 40px; }
 }
 @media (max-width: 860px) {
-  .lic-slot { width: 34px; height: 34px; }
-  .lic-slot > .lic-bubble-btn { min-width: 34px !important; }
-  .lic-slot > .lic-bubble-btn #nav-lic-ico { width: 34px; }
+  body #chrome > .lic-slot {
+    width: 34px !important; min-width: 34px !important; height: 34px !important; flex-basis: 34px !important;
+  }
+  body #chrome > .lic-slot > .lic-bubble-btn #nav-lic-ico { width: 34px; font-size: .9rem; }
 }
 
 /* ═════════ DIRECT API GUIDE BAR FOR CLOUDFLARE & ARVANCLOUD ═════════ */
@@ -9320,7 +9326,7 @@ body:is([data-navx="side"],[data-navx="side-r"],[data-navx="side-float"],[data-n
               <div id="cf-init-token-wrap" class="field">
                 <label>Cloudflare API Token</label>
                 <input id="cf-init-token" class="mono" type="password" autocomplete="new-password" placeholder="Paste Cloudflare API Token...">
-                <div class="dns-api-guide"><span>📘 <b>راهنما:</b> Create Token ➔ Edit zone DNS ➔ All zones</span><a href="https://dash.cloudflare.com/profile/api-tokens" target="_blank" rel="noopener noreferrer">🔗 صفحه ساخت API کلودفلر ↗</a></div>
+                <div class="dns-api-guide"><span data-dns-guide="cf-txt">📘 <b>Guide:</b> Create Token ➔ Edit zone DNS ➔ All zones</span><a data-dns-guide="cf-lnk" href="https://dash.cloudflare.com/profile/api-tokens" target="_blank" rel="noopener noreferrer">🔗 Cloudflare API Tokens ↗</a></div>
               </div>
               <div id="cf-init-global-wrap" class="row2" style="display:none;">
                 <div class="field"><label>Account Email</label><input id="cf-init-email" class="mono" placeholder="you@example.com"></div>
@@ -9351,7 +9357,7 @@ body:is([data-navx="side"],[data-navx="side-r"],[data-navx="side-float"],[data-n
               <div class="field">
                 <label>ArvanCloud API Key</label>
                 <input id="cf-init-arvan-key" class="mono" type="password" autocomplete="new-password" placeholder="Apikey xxxxxxxx-xxxx-xxxx-...">
-                <div class="dns-api-guide is-arvan"><span>📘 <b>راهنما:</b> کاربر ماشینی (Machine User) ➔ ایجاد کلید ➔ کپی <code>Apikey</code></span><a href="https://panel.arvancloud.ir/profile/machine-user" target="_blank" rel="noopener noreferrer">🔗 صفحه ساخت API آروان‌کلود ↗</a></div>
+                <div class="dns-api-guide is-arvan"><span data-dns-guide="ar-txt">📘 <b>Guide:</b> Machine User ➔ Create API Key ➔ Copy <code>Apikey</code></span><a data-dns-guide="ar-lnk" href="https://panel.arvancloud.ir/profile/machine-user" target="_blank" rel="noopener noreferrer">🔗 ArvanCloud API Keys ↗</a></div>
               </div>
               <div class="tun-sec" style="margin-bottom:12px;">
                 <div class="tun-sec-title"><span>Auto-Sync (1 min – 1 Day)</span></div>
@@ -10003,7 +10009,7 @@ body:is([data-navx="side"],[data-navx="side-r"],[data-navx="side-float"],[data-n
                 <div id="cf-token-wrap" class="field">
                   <label>API Token (Zone:Read + DNS:Edit)</label>
                   <input id="cf-token" class="mono" type="password" autocomplete="new-password" placeholder="Paste Cloudflare API Token...">
-                <div class="dns-api-guide"><span>📘 <b>راهنما:</b> Create Token ➔ Edit zone DNS ➔ All zones</span><a href="https://dash.cloudflare.com/profile/api-tokens" target="_blank" rel="noopener noreferrer">🔗 صفحه ساخت API کلودفلر ↗</a></div>
+                <div class="dns-api-guide"><span data-dns-guide="cf-txt">📘 <b>Guide:</b> Create Token ➔ Edit zone DNS ➔ All zones</span><a data-dns-guide="cf-lnk" href="https://dash.cloudflare.com/profile/api-tokens" target="_blank" rel="noopener noreferrer">🔗 Cloudflare API Tokens ↗</a></div>
                 </div>
                 <div id="cf-global-wrap" class="row2" style="display:none;">
                   <div class="field"><label>Account Email</label><input id="cf-email" class="mono" placeholder="you@example.com"></div>
@@ -10048,7 +10054,7 @@ body:is([data-navx="side"],[data-navx="side-r"],[data-navx="side-float"],[data-n
                 <div class="field">
                   <label>ArvanCloud API Key</label>
                   <input id="cf-arvan-key" class="mono" type="password" autocomplete="new-password" placeholder="Apikey xxxxxxxx-xxxx-xxxx-...">
-                <div class="dns-api-guide is-arvan"><span>📘 <b>راهنما:</b> کاربر ماشینی (Machine User) ➔ ایجاد کلید ➔ کپی <code>Apikey</code></span><a href="https://panel.arvancloud.ir/profile/machine-user" target="_blank" rel="noopener noreferrer">🔗 صفحه ساخت API آروان‌کلود ↗</a></div>
+                <div class="dns-api-guide is-arvan"><span data-dns-guide="ar-txt">📘 <b>Guide:</b> Machine User ➔ Create API Key ➔ Copy <code>Apikey</code></span><a data-dns-guide="ar-lnk" href="https://panel.arvancloud.ir/profile/machine-user" target="_blank" rel="noopener noreferrer">🔗 ArvanCloud API Keys ↗</a></div>
                 </div>
 
                 <div class="tun-sec" style="margin-bottom:12px;">
@@ -10559,9 +10565,9 @@ body:is([data-navx="side"],[data-navx="side-r"],[data-navx="side-float"],[data-n
       <div class="tun-step-pane" id="srv-step-3" style="flex:1; min-height:295px;">
         <!-- Optional compact SSH Profile save prompt for newly typed credentials -->
         <div id="sw-ssh-save-bar" style="display:none; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap; padding:7px 11px; margin-bottom:9px; border-radius:11px; background:color-mix(in srgb, var(--accent) 10%, var(--row)); border:1px solid color-mix(in srgb, var(--accent) 34%, var(--border)); font-size:.74rem;">
-          <span id="sw-ssh-save-txt" style="font-weight:700;">💾 ذخیره این یوزرنیم و رمز در پروفایل‌های SSH؟</span>
+          <span id="sw-ssh-save-txt" style="font-weight:700;">💾 Save this username &amp; password to SSH Profiles?</span>
           <div class="flexw" style="gap:5px;">
-            <button type="button" class="btn btn-sky btn-sm" style="padding:3px 10px; font-size:.7rem;" onclick="quickSaveWizSSHProfile()">ذخیره</button>
+            <button type="button" class="btn btn-sky btn-sm" style="padding:3px 10px; font-size:.7rem;" onclick="quickSaveWizSSHProfile()">Save</button>
             <button type="button" class="btn btn-ghost btn-sm" style="padding:3px 8px; font-size:.7rem;" onclick="if($('sw-ssh-save-bar'))$('sw-ssh-save-bar').style.display='none'">✕</button>
           </div>
         </div>
@@ -10569,10 +10575,10 @@ body:is([data-navx="side"],[data-navx="side-r"],[data-navx="side-float"],[data-n
         <!-- Detection Banner (Scanning / Existing Found / Clean Server) -->
         <div id="sw-detect-banner" class="sw-banner">
           <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap;">
-            <strong id="sw-detect-title" style="font-size:.83rem;">🔍 در حال بررسی وضعیت ستاپ سرور...</strong>
+            <strong id="sw-detect-title" style="font-size:.83rem;">🔍 Checking server setup status...</strong>
             <span id="sw-detect-os" class="badge mono" style="font-size:.66rem; background:var(--surface); color:var(--muted);">Scanning...</span>
           </div>
-          <div id="sw-detect-sub" class="hint" style="margin:0; font-size:.74rem;">در حال اسکن باندل‌ها، هسته‌ها، کرنل و تانل‌های قبلی روی سرور...</div>
+          <div id="sw-detect-sub" class="hint" style="margin:0; font-size:.74rem;">Scanning bundles, engines, kernel modules and existing tunnels...</div>
           <div id="sw-detect-chips" class="sw-chips-wrap"></div>
           <div id="sw-detect-actions" class="sw-detect-actions" style="display:none;"></div>
         </div>
@@ -10580,7 +10586,7 @@ body:is([data-navx="side"],[data-navx="side-r"],[data-navx="side-float"],[data-n
         <!-- Setup Options Selector (Hidden during active run, shown once scan finishes) -->
         <div id="sw-setup-config" style="display:none;">
           <div class="field" style="margin-bottom:9px;">
-            <label id="sw-src-lbl">منبع دانلود باندل‌ها</label>
+            <label id="sw-src-lbl">Bundle Download Source</label>
             <div class="src-picker" id="sw-setup-src-picker">
               <div class="role-opt active" data-sw-src="auto" onclick="pickSrvWizSource('auto')">Auto (IR / Foreign)</div>
               <div class="role-opt" data-sw-src="github" onclick="pickSrvWizSource('github')">GitHub</div>
@@ -10593,22 +10599,22 @@ body:is([data-navx="side"],[data-navx="side-r"],[data-navx="side-float"],[data-n
             <label class="sw-opt-row">
               <input type="checkbox" id="sw-opt-bundles" checked>
               <div style="flex:1; min-width:0;">
-                <strong id="sw-opt-bundles-lbl" style="display:block;">📦 نصب / آپدیت کامل باندل‌ها و موتورها از ۰</strong>
+                <strong id="sw-opt-bundles-lbl" style="display:block;">📦 Full Install / Update Bundles &amp; Engines from 0</strong>
                 <span id="sw-opt-bundles-sub" class="hint" style="margin:0; font-size:.7rem;">Backhaul v1.2.0, Xray, Rathole, Paqet, Realm, iperf3, Speedtest, jq</span>
               </div>
             </label>
             <label class="sw-opt-row">
               <input type="checkbox" id="sw-opt-kernel" checked>
               <div style="flex:1; min-width:0;">
-                <strong id="sw-opt-kernel-lbl" style="display:block;">🧩 فعال‌سازی ماژول‌های کرنل و IP Forwarding</strong>
+                <strong id="sw-opt-kernel-lbl" style="display:block;">🧩 Enable Kernel Modules &amp; IP Forwarding</strong>
                 <span id="sw-opt-kernel-sub" class="hint" style="margin:0; font-size:.7rem;">GRE / IP6GRE / VXLAN / IPv4 &amp; IPv6 Forwarding</span>
               </div>
             </label>
             <label class="sw-opt-row">
               <input type="checkbox" id="sw-opt-peer" checked>
               <div style="flex:1; min-width:0;">
-                <strong id="sw-opt-peer-lbl" style="display:block;">🔗 نصب و اتصال MControl Peer Agent v4.1 (Veil)</strong>
-                <span id="sw-opt-peer-sub" class="hint" style="margin:0; font-size:.7rem;">کانال رمزنگاری‌شده TLS Peer و حذف امن رمز SSH از دیتابیس</span>
+                <strong id="sw-opt-peer-lbl" style="display:block;">🔗 Install &amp; Pair MControl Peer Agent v4.1 (Veil)</strong>
+                <span id="sw-opt-peer-sub" class="hint" style="margin:0; font-size:.7rem;">Encrypted TLS Peer channel &amp; secure SSH password removal</span>
               </div>
             </label>
           </div>
@@ -10617,7 +10623,7 @@ body:is([data-navx="side"],[data-navx="side-r"],[data-navx="side-float"],[data-n
         <!-- Live Execution Progress Card -->
         <div id="sw-prog-card" class="sw-prog-card" style="display:none;">
           <div class="sw-prog-head">
-            <span id="sw-prog-lbl">در حال اجرای ستاپ...</span>
+            <span id="sw-prog-lbl">Running setup...</span>
             <span id="sw-prog-pct" class="mono" style="color:var(--accent);">0%</span>
           </div>
           <div class="bar-wrap"><div class="bar-fill" id="sw-prog-bar" style="width:0%; background:var(--accent); transition:width .35s ease;"></div></div>
@@ -13469,6 +13475,18 @@ function applyLang() {
   if (typeof syncPwaLabels === 'function') syncPwaLabels();
   const _fa = (lang === 'fa');
   if ($('tab-settings-fab')) $('tab-settings-fab').title = _fa ? 'تنظیمات تب' : 'Tab Settings';
+  document.querySelectorAll('[data-dns-guide="cf-txt"]').forEach(el => {
+    el.innerHTML = _fa ? '📘 <b>راهنما:</b> Create Token ➔ Edit zone DNS ➔ All zones' : '📘 <b>Guide:</b> Create Token ➔ Edit zone DNS ➔ All zones';
+  });
+  document.querySelectorAll('[data-dns-guide="cf-lnk"]').forEach(el => {
+    el.textContent = _fa ? '🔗 صفحه ساخت API کلودفلر ↗' : '🔗 Cloudflare API Tokens ↗';
+  });
+  document.querySelectorAll('[data-dns-guide="ar-txt"]').forEach(el => {
+    el.innerHTML = _fa ? '📘 <b>راهنما:</b> کاربر ماشینی (Machine User) ➔ ایجاد کلید ➔ کپی <code>Apikey</code>' : '📘 <b>Guide:</b> Machine User ➔ Create API Key ➔ Copy <code>Apikey</code>';
+  });
+  document.querySelectorAll('[data-dns-guide="ar-lnk"]').forEach(el => {
+    el.textContent = _fa ? '🔗 صفحه ساخت API آروان‌کلود ↗' : '🔗 ArvanCloud API Keys ↗';
+  });
   document.querySelectorAll('[id^="btn-sort-"]').forEach(b => { b.title = _fa ? 'مرتب‌سازی' : 'Sort'; });
   document.querySelectorAll('[id^="btn-view-"]').forEach(b => { b.title = _fa ? 'تغییر نما (۱ تا ۴ ستون)' : 'View Layout (1–4)'; });
   ['t-lbmode', 'te-lbmode'].forEach(selId => {
@@ -26047,21 +26065,21 @@ window.addEventListener('message', (ev) => {
 
     <!-- Own-Server Selector Bubble (Step 1 when creating a new monitor) -->
     <div id="mn-src-ask" class="mn-ask-bubble">
-      <span class="mn-ask-q" id="mn-src-ask-q">🖥️ می‌خواهی از سرورهای خودمون استفاده کنی؟</span>
+      <span class="mn-ask-q" id="mn-src-ask-q">🖥️ Use one of your own servers?</span>
       <div class="mn-ask-pills">
-        <button type="button" class="mn-ask-pill" id="mn-src-yes" onclick="setMonUseOwnServer(true)">بله</button>
-        <button type="button" class="mn-ask-pill active" id="mn-src-no" onclick="setMonUseOwnServer(false)">خیر (آدرس دلخواه)</button>
+        <button type="button" class="mn-ask-pill" id="mn-src-yes" onclick="setMonUseOwnServer(true)">Yes</button>
+        <button type="button" class="mn-ask-pill active" id="mn-src-no" onclick="setMonUseOwnServer(false)">No (Custom Host)</button>
       </div>
     </div>
 
     <div id="mn-srv-box" class="mn-srv-box" style="display:none;">
       <div class="field" style="margin-bottom:0;">
-        <label id="mn-srv-lbl">انتخاب سرور</label>
+        <label id="mn-srv-lbl">Select Server</label>
         <select id="mn-srv-pick" onchange="onMonServerPickChange()"></select>
       </div>
       <div id="mn-dom-wrap" class="field" style="display:none; margin-bottom:0;">
         <div class="mn-dom-lbl-row">
-          <label id="mn-dom-lbl" style="margin:0;">🌐 می‌خواهی از دامین‌هاش استفاده کنی؟</label>
+          <label id="mn-dom-lbl" style="margin:0;">🌐 Use one of its linked domains?</label>
           <span class="badge b-ok mono" id="mn-dom-cnt" style="font-size:.66rem;"></span>
         </div>
         <select id="mn-dom-pick" onchange="onMonDomainPickChange()"></select>
@@ -26082,7 +26100,7 @@ window.addEventListener('message', (ev) => {
 
     <div class="row2">
       <div class="field" id="mn-port-wrap">
-        <label id="mn-port-lbl">پورت مانیتورینگ (Port)</label>
+        <label id="mn-port-lbl">Monitoring Port</label>
         <input id="mn-port" type="number" min="1" max="65535" value="443" placeholder="443" class="mono" oninput="onMonPortChange()">
         <div class="mn-preset-row">
           <button type="button" class="mn-preset-chip mono" onclick="setMonPortPreset(443)">443</button>
@@ -26093,12 +26111,12 @@ window.addEventListener('message', (ev) => {
         </div>
       </div>
       <div class="field">
-        <label id="mn-int-lbl">بازه بررسی (ثانیه / دقیقه)</label>
+        <label id="mn-int-lbl">Check Interval (sec / min)</label>
         <div style="display:grid; grid-template-columns:1fr 108px; gap:6px;">
           <input id="mn-int" type="number" value="10" min="1" max="86400" class="mono" title="Check interval">
           <select id="mn-int-unit">
-            <option value="sec">ثانیه (sec)</option>
-            <option value="min">دقیقه (min)</option>
+            <option value="sec">Seconds (sec)</option>
+            <option value="min">Minutes (min)</option>
           </select>
         </div>
         <div class="mn-preset-row">
@@ -26118,7 +26136,7 @@ window.addEventListener('message', (ev) => {
     </div>
     <div class="row2">
       <div class="field"><label>Probe From (Multi-Point)</label><select id="mn-probe"></select></div>
-      <div class="field"><label id="mn-ret-lbl">تعداد تلاش مجدد (1 تا 20) / هشدار پینگ (ms)</label>
+      <div class="field"><label id="mn-ret-lbl">Retries (1–20) / Ping Alert (ms)</label>
         <div style="display:grid; grid-template-columns:1fr 1fr; gap:6px;">
           <input id="mn-ret" type="number" value="3" min="1" max="20" class="mono" title="Retries (1-20) — fast re-check <=10s on fail">
           <input id="mn-lat" type="number" value="0" min="0" class="mono" title="Latency warn ms (0=off)">
