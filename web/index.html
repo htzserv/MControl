@@ -13966,7 +13966,7 @@ function renderServerCard(s) {
         </div>
         <div class="srv-mini-box">
           <div class="srv-mini-lbl">MControl Status</div>
-          <div class="srv-mini-val">${s.auth_mode === 'peer' ? '<span style="color:var(--green);">MControl Installed (Peer)</span>' : '<span style="color:var(--yellow);">MControl Not Installed</span>'}</div>
+          <div class="srv-mini-val">${s.auth_mode === 'peer' ? '<span style="color:var(--green);">MControl Installed (Peer)</span>' : ((s.core_installed || bhItem || (typeof M4_BIN_STATUS !== 'undefined' && M4_BIN_STATUS[String(id)] && M4_BIN_STATUS[String(id)].installed && M4_BIN_STATUS[String(id)].installed.backhaul)) ? '<span style="color:var(--green);">MControl Installed (SSH)</span>' : '<span style="color:var(--yellow);">MControl Not Installed</span>')}</div>
           <div class="mono srv-spd-line" data-spd-srv="${id}" title="${s.last_speed ? esc(s.last_speed) : ""}">${s.last_speed ? esc(s.last_speed) : "No speedtest yet"}</div>
           ${renderServerQuotaMini(id)}
         </div>

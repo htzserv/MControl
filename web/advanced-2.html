@@ -16011,7 +16011,7 @@ function renderServerCard(s) {
         </div>
         <div class="srv-mini-box">
           <div class="srv-mini-lbl">MControl Status</div>
-          <div class="srv-mini-val">${s.auth_mode === 'peer' ? '<span style="color:var(--green);">MControl Installed (Peer)</span>' : '<span style="color:var(--yellow);">MControl Not Installed</span>'}</div>
+          <div class="srv-mini-val">${s.auth_mode === 'peer' ? '<span style="color:var(--green);">MControl Installed (Peer)</span>' : ((s.core_installed || bhItem || (typeof M4_BIN_STATUS !== 'undefined' && M4_BIN_STATUS[String(id)] && M4_BIN_STATUS[String(id)].installed && M4_BIN_STATUS[String(id)].installed.backhaul)) ? '<span style="color:var(--green);">MControl Installed (SSH)</span>' : '<span style="color:var(--yellow);">MControl Not Installed</span>')}</div>
           <div class="mono srv-spd-line" data-spd-srv="${id}" title="${s.last_speed ? esc(s.last_speed) : ""}">${s.last_speed ? esc(s.last_speed) : "No speedtest yet"}</div>
           ${renderServerQuotaMini(id)}
         </div>
@@ -32177,8 +32177,9 @@ async function m4RunOneServerBgUpdate(s, rowRef, modeAction, singleEngine) {
     if (typeof _m4BinTipSrvId !== 'undefined' && _m4BinTipSrvId === +s.id && $('m4-bin-tip') && $('m4-bin-tip').classList.contains('show')) {
       renderM4BinTipContent(+s.id);
     }
-    if (ok && typeof loadM4BinariesStatus === 'function') {
-      setTimeout(() => loadM4BinariesStatus(true, s.id), 400);
+    if (ok) {
+      if (typeof loadServers === 'function') loadServers();
+      if (typeof loadM4BinariesStatus === 'function') setTimeout(() => loadM4BinariesStatus(true, s.id), 400);
     }
   }
   return ok;

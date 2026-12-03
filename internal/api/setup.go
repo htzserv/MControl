@@ -2039,13 +2039,30 @@ done`
 		_ = h.runOnServer(srv, rstCmd, 25*time.Second)
 	}
 
-	// Step 6: Verify final binary versions & update server cache
+	// Step 5b (Fresh Install): Auto-install & pair MControl Peer Agent if not paired yet
+	if action == "fresh" && srv.AuthMode != "peer" && strings.TrimSpace(srv.Password) != "" {
+		updateJob(func(j *ServerLiveSetupJob) {
+			j.Percent = 95
+			j.Stage = "Installing & pairing MControl Peer Agent..."
+			j.StageFa = "نصب و اتصال MControl Peer Agent..."
+		})
+		if _, perr := h.pairServerInternal(srv); perr == nil {
+			if freshSrv, ferr := h.store.GetServerWithSecret(srv.ID); ferr == nil && freshSrv != nil {
+				srv = freshSrv
+			}
+		} else {
+			log.Printf("fresh install auto-pair skipped/failed on server %d: %v", srv.ID, perr)
+		}
+	}
+
+	// Step 6: Verify final binary versions & probe server synchronously before marking Done
 	updateJob(func(j *ServerLiveSetupJob) {
 		j.Percent = 97
 		j.Stage = "Verifying installed versions..."
 		j.StageFa = "بررسی و تایید نسخه‌های نصب‌شده..."
 	})
 	invalidateServerBinCache(srv.ID)
+	_, _ = h.probeServer(srv.ID)
 	latest := h.fetchManifestVersionsCached(false)
 	finalInfo := h.inspectOneServerBins(srv, latest)
 	if finalInfo.Checked {
@@ -2053,7 +2070,6 @@ done`
 		binStatusCache[srv.ID] = finalInfo
 		binCacheMu.Unlock()
 	}
-	go func(sid int64) { _, _ = h.probeServer(sid) }(srv.ID)
 
 	finalOK := okCnt > 0
 	updateJob(func(j *ServerLiveSetupJob) {
