@@ -8552,6 +8552,295 @@ body.light-mode .m4-tun-found-btn {
   background: linear-gradient(135deg, rgba(14, 165, 233, .16), rgba(16, 185, 129, .14));
 }
 
+
+/* ═════════ VERTICAL UPWARD-EXPANDING ICON PILL BUTTONS (SERVER ACTIONS) ═════════ */
+.srv-row-wrap {
+  overflow: visible !important;
+  position: relative;
+  z-index: 1;
+}
+.srv-row-wrap:hover,
+.srv-row-wrap:focus-within {
+  z-index: 24;
+}
+.srv-row-wrap.open .srv-detail-body {
+  overflow: visible !important;
+}
+body[data-mc-advanced2="true"] .m4-srv-foot-acts {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 9px;
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+  overflow: visible !important;
+}
+.srv-act-bar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 9px;
+  overflow: visible !important;
+}
+.srv-vbtn-slot {
+  position: relative;
+  display: inline-flex;
+  align-items: flex-end;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  flex: 0 0 auto;
+  z-index: 2;
+}
+.srv-vbtn-slot.is-sm {
+  width: 30px;
+  height: 30px;
+}
+.srv-vbtn-slot:hover,
+.srv-vbtn-slot:focus-within {
+  z-index: 50;
+}
+.srv-vbtn-slot.is-running {
+  width: auto !important;
+  min-width: 108px;
+}
+.srv-vbtn {
+  position: absolute;
+  bottom: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  display: inline-flex;
+  flex-direction: column-reverse;
+  align-items: center;
+  justify-content: flex-start;
+  min-width: 36px;
+  min-height: 36px;
+  padding: 0 !important;
+  gap: 0;
+  border-radius: 18px !important;
+  border: 1.4px solid var(--border);
+  background: color-mix(in srgb, var(--surface, #0f172a) 94%, #070d1b);
+  backdrop-filter: blur(18px) saturate(155%);
+  -webkit-backdrop-filter: blur(18px) saturate(155%);
+  color: var(--text);
+  font-family: inherit;
+  cursor: pointer;
+  overflow: hidden;
+  white-space: nowrap;
+  box-shadow: 0 6px 16px -6px rgba(0, 0, 0, .48);
+  transition: border-color .22s ease, box-shadow .24s ease, background .22s ease, color .2s ease;
+}
+.srv-vbtn-slot.is-sm > .srv-vbtn {
+  min-width: 30px;
+  min-height: 30px;
+  border-radius: 15px !important;
+}
+.srv-vbtn:disabled {
+  opacity: .55;
+  cursor: not-allowed;
+}
+.srv-vbtn-ico {
+  width: 34px;
+  height: 34px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  position: relative;
+}
+.srv-vbtn-slot.is-sm .srv-vbtn-ico {
+  width: 28px;
+  height: 28px;
+}
+.srv-vbtn-ico svg {
+  width: 16px;
+  height: 16px;
+  display: block;
+}
+.srv-vbtn-slot.is-sm .srv-vbtn-ico svg {
+  width: 14px;
+  height: 14px;
+}
+.srv-vbtn-drawer {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  max-height: 0;
+  max-width: 0;
+  opacity: 0;
+  padding: 0;
+  overflow: hidden;
+  font-size: .72rem;
+  font-weight: 800;
+  line-height: 1.15;
+  letter-spacing: .1px;
+  transform: translateY(6px);
+  transition: max-height .30s cubic-bezier(.22, 1, .36, 1),
+              max-width .30s cubic-bezier(.22, 1, .36, 1),
+              padding .28s cubic-bezier(.22, 1, .36, 1),
+              opacity .20s ease,
+              transform .28s cubic-bezier(.22, 1, .36, 1);
+}
+.srv-vbtn-slot:hover > .srv-vbtn:not(.is-running) .srv-vbtn-drawer,
+.srv-vbtn:focus-visible:not(.is-running) .srv-vbtn-drawer {
+  max-height: 34px;
+  max-width: 190px;
+  padding: 7px 13px 1px;
+  opacity: 1;
+  transform: translateY(0);
+}
+.srv-vbtn-slot:hover > .srv-vbtn:not(.is-running) {
+  box-shadow: 0 14px 28px -8px rgba(0, 0, 0, .62), 0 0 0 1px color-mix(in srgb, currentColor 24%, transparent);
+}
+/* Live running progress mode (horizontal pill showing live %) */
+.srv-vbtn.is-running {
+  position: relative !important;
+  bottom: auto !important;
+  left: auto !important;
+  transform: none !important;
+  flex-direction: row !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 6px !important;
+  height: 32px !important;
+  min-height: 32px !important;
+  padding: 0 11px !important;
+  border-radius: 999px !important;
+  font-size: .74rem !important;
+  font-weight: 800 !important;
+  border-color: var(--accent) !important;
+  color: var(--accent) !important;
+}
+.srv-vbtn-slot.is-sm > .srv-vbtn.is-running {
+  height: 28px !important;
+  min-height: 28px !important;
+  padding: 0 9px !important;
+}
+/* Tone variants */
+.srv-vbtn.v-sky {
+  border-color: color-mix(in srgb, var(--accent) 52%, var(--border));
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 13%, var(--surface));
+}
+.srv-vbtn.v-sky:hover {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 22%, var(--surface));
+}
+.srv-vbtn.v-warn {
+  border-color: rgba(245, 158, 11, .55);
+  color: #fbbf24;
+  background: color-mix(in srgb, #f59e0b 14%, var(--surface));
+}
+.srv-vbtn.v-warn:hover {
+  border-color: #f59e0b;
+  background: color-mix(in srgb, #f59e0b 24%, var(--surface));
+}
+.srv-vbtn.v-danger {
+  border-color: rgba(239, 68, 68, .55);
+  color: #f87171;
+  background: color-mix(in srgb, #ef4444 13%, var(--surface));
+}
+.srv-vbtn.v-danger:hover {
+  border-color: #ef4444;
+  background: color-mix(in srgb, #ef4444 23%, var(--surface));
+}
+.srv-vbtn.v-ghost {
+  border-color: color-mix(in srgb, var(--border) 95%, #94a3b8);
+  color: var(--text);
+  background: color-mix(in srgb, var(--row) 94%, var(--surface));
+}
+.srv-vbtn.v-ghost:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 14%, var(--surface));
+}
+.srv-vbtn.v-found {
+  border-color: rgba(56, 189, 248, .72);
+  color: #7dd3fc;
+  background: linear-gradient(135deg, rgba(56, 189, 248, .22), rgba(16, 185, 129, .18)), var(--surface);
+  box-shadow: 0 0 12px -2px rgba(56, 189, 248, .42);
+}
+.srv-vbtn.v-found:hover {
+  border-color: #38bdf8;
+  box-shadow: 0 12px 24px -6px rgba(0, 0, 0, .55), 0 0 16px rgba(56, 189, 248, .55);
+}
+.srv-vbtn.has-upd {
+  border: 1.8px solid #facc15 !important;
+  color: #fde047 !important;
+  background: linear-gradient(135deg, rgba(250, 204, 21, .22), color-mix(in srgb, var(--card) 88%, rgba(245, 158, 11, .24))) !important;
+  box-shadow: 0 4px 16px -4px rgba(0, 0, 0, .45), 0 0 16px rgba(250, 204, 21, .45), inset 0 0 10px rgba(250, 204, 21, .16) !important;
+  animation: updGlowRing 2.2s ease-in-out infinite;
+}
+body.light-mode .srv-vbtn.v-warn { color: #b45309; }
+body.light-mode .srv-vbtn.v-danger { color: #dc2626; }
+body.light-mode .srv-vbtn.v-found { color: #0369a1; }
+body.light-mode .srv-vbtn.has-upd {
+  color: #a16207 !important;
+  background: linear-gradient(135deg, rgba(250, 204, 21, .26), rgba(254, 249, 195, .92)) !important;
+}
+.srv-vbtn-cnt {
+  position: absolute;
+  top: -3px;
+  inset-inline-end: -3px;
+  min-width: 15px;
+  height: 15px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: #38bdf8;
+  color: #0b1120;
+  font-size: .58rem;
+  font-weight: 900;
+  line-height: 15px;
+  text-align: center;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, .45);
+}
+.srv-vbtn.is-busy .srv-vbtn-ico svg {
+  animation: srvVbtnSpin .9s linear infinite;
+}
+@keyframes srvVbtnSpin {
+  from { transform: rotate(0deg); }
+  to   { transform: rotate(360deg); }
+}
+
+/* Compound Update + Info button pair */
+.m4-bin-upd-grp {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex-shrink: 0;
+}
+.m4-bin-info-round {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  border: 1.3px solid var(--border);
+  background: color-mix(in srgb, var(--row) 92%, var(--surface));
+  color: var(--muted);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: border-color .18s ease, color .18s ease, transform .15s ease;
+}
+.m4-bin-info-round.is-sm {
+  width: 24px;
+  height: 24px;
+}
+.m4-bin-info-round:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+  transform: translateY(-1px);
+}
+.m4-bin-info-round.has-upd {
+  border-color: rgba(250, 204, 21, .72);
+  color: #fde047;
+}
+body.light-mode .m4-bin-info-round.has-upd { color: #a16207; }
+
 </style>
 </head>
 <body data-theme="mdesign" data-navx="dock" data-card="glass" data-btn="pill" data-bg="aurora" data-font="sans" data-den="cozy" data-srv="grid" data-stat="tiles">
@@ -14142,7 +14431,7 @@ function renderServerCard(s) {
       </div>
       <div class="srv-col-hide srv-head-cpu mono">CPU <span style="color:var(--accent);">${esc(s.cpu || '0%')}</span> • RAM <span style="color:var(--pink);">${esc(s.ram || '0%')}</span></div>
       <div class="srv-head-right">
-        <div class="srv-col-hide" style="display:flex; align-items:center; gap:5px; flex-wrap:nowrap;">${peerModeBadge(s)}${srvRouteBadge(s)}<button type="button" class="hdr-bubble-btn" data-srv-ping-btn="${id}" title="${lang === 'fa' ? 'پینگ دستی (مستقیم + اوتباند + ریورس)' : 'Ping now (Direct + Outbound + Reverse)'}" onclick="event.stopPropagation(); manualPingServer(${id})">📡 ${lang === 'fa' ? 'پینگ' : 'Ping'}</button></div>
+        <div class="srv-col-hide" style="display:flex; align-items:center; gap:5px; flex-wrap:nowrap;">${peerModeBadge(s)}${srvRouteBadge(s)}<span class="srv-vbtn-slot is-sm"><button type="button" class="srv-vbtn v-sky" data-srv-ping-btn="${id}" aria-label="${lang === 'fa' ? 'پینگ' : 'Ping'}" onclick="event.stopPropagation(); manualPingServer(${id})">${srvVBtnInner('ping', lang === 'fa' ? 'پینگ' : 'Ping')}</button></span></div>
         <span class="chev">▾</span>
       </div>
     </div>
@@ -14174,14 +14463,13 @@ function renderServerCard(s) {
       </div>
 
       <div class="srv-act-bar">
-        <button type="button" class="btn btn-sky btn-sm" onclick="openSetupModal(${id})">🚀 ${lang === 'fa' ? 'ستاپ' : 'Setup'}</button>
-        <button type="button" class="btn btn-sky btn-sm" onclick="openWebTerm(${id})">🖥️ ${lang === 'fa' ? 'ترمینال' : 'Terminal'}</button>
-        <button type="button" class="btn btn-warn btn-sm" onclick="openQuickPassModal(${id})">🔑 ${lang === 'fa' ? 'تغییر رمز' : 'Password'}</button>
-        <button type="button" class="btn btn-ghost btn-sm srv-dd-btn" onclick="openSrvDropdown(event, ${id}, 'sys', this)">🛠️ ${lang === 'fa' ? 'کنترل سیستم' : 'System Controls'} <span class="dd-caret">▾</span></button>
-        <button type="button" class="btn ${s.auth_mode === 'peer' ? 'btn-ghost' : 'btn-warn'} btn-sm srv-dd-btn" onclick="openSrvDropdown(event, ${id}, 'mc', this)">⚡ ${lang === 'fa' ? 'MControl و Peer' : 'MControl &amp; Peer'} <span class="dd-caret">▾</span></button>
-        <button type="button" class="btn btn-ghost btn-sm srv-dd-btn" onclick="openSrvDropdown(event, ${id}, 'net', this)">🌐 ${lang === 'fa' ? 'شبکه و آمار' : 'Network &amp; Stats'} <span class="dd-caret">▾</span></button>
-        
-        <button type="button" class="btn btn-ghost btn-sm srv-dd-btn" onclick="openSrvDropdown(event, ${id}, 'mgr', this)">⚙️ ${lang === 'fa' ? 'مدیریت' : 'Manage'} <span class="dd-caret">▾</span></button>
+        <span class="srv-vbtn-slot"><button type="button" class="srv-vbtn v-sky" aria-label="${lang === 'fa' ? 'ستاپ' : 'Setup'}" onclick="event.stopPropagation(); openSetupModal(${id})">${srvVBtnInner('setup', lang === 'fa' ? 'ستاپ' : 'Setup')}</button></span>
+        <span class="srv-vbtn-slot"><button type="button" class="srv-vbtn v-sky" aria-label="${lang === 'fa' ? 'ترمینال' : 'Terminal'}" onclick="event.stopPropagation(); openWebTerm(${id})">${srvVBtnInner('term', lang === 'fa' ? 'ترمینال' : 'Terminal')}</button></span>
+        <span class="srv-vbtn-slot"><button type="button" class="srv-vbtn v-warn" aria-label="${lang === 'fa' ? 'تغییر رمز' : 'Password'}" onclick="event.stopPropagation(); openQuickPassModal(${id})">${srvVBtnInner('key', lang === 'fa' ? 'تغییر رمز' : 'Password')}</button></span>
+        <span class="srv-vbtn-slot"><button type="button" class="srv-vbtn v-ghost srv-dd-btn" aria-label="${lang === 'fa' ? 'کنترل سیستم' : 'System Controls'}" onclick="event.stopPropagation(); openSrvDropdown(event, ${id}, 'sys', this)">${srvVBtnInner('sys', lang === 'fa' ? 'کنترل سیستم' : 'System Controls')}</button></span>
+        <span class="srv-vbtn-slot"><button type="button" class="srv-vbtn ${s.auth_mode === 'peer' ? 'v-ghost' : 'v-warn'} srv-dd-btn" aria-label="${lang === 'fa' ? 'MControl و Peer' : 'MControl & Peer'}" onclick="event.stopPropagation(); openSrvDropdown(event, ${id}, 'mc', this)">${srvVBtnInner('bolt', lang === 'fa' ? 'MControl و Peer' : 'MControl & Peer')}</button></span>
+        <span class="srv-vbtn-slot"><button type="button" class="srv-vbtn v-ghost srv-dd-btn" aria-label="${lang === 'fa' ? 'شبکه و آمار' : 'Network & Stats'}" onclick="event.stopPropagation(); openSrvDropdown(event, ${id}, 'net', this)">${srvVBtnInner('net', lang === 'fa' ? 'شبکه و آمار' : 'Network & Stats')}</button></span>
+        <span class="srv-vbtn-slot"><button type="button" class="srv-vbtn v-ghost srv-dd-btn" aria-label="${lang === 'fa' ? 'مدیریت' : 'Manage'}" onclick="event.stopPropagation(); openSrvDropdown(event, ${id}, 'mgr', this)">${srvVBtnInner('gear', lang === 'fa' ? 'مدیریت' : 'Manage')}</button></span>
       </div>
       ${err}
     </div>
@@ -18511,10 +18799,33 @@ async function pingAllServers() {
     if (btn) { btn.disabled = false; btn.textContent = fa ? '↻ پینگ همه' : '↻ Ping All'; }
   }
 }
+
+const SRV_VBTN_SVGS = {
+  update:  '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><polyline points="7 11 12 16 17 11"/><path d="M5 20h14"/></svg>',
+  fresh:   '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><polyline points="21 3 21 9 15 9"/></svg>',
+  clean:   '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/><path d="M9.5 11l5 5"/><path d="M14.5 11l-5 5"/></svg>',
+  reboot:  '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v8"/><path d="M6.34 5.64a8 8 0 1 0 11.32 0"/></svg>',
+  edit:    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 1 1 3 3L7 19l-4 1 1-4Z"/></svg>',
+  del:     '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg>',
+  found:   '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>',
+  ping:    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M4.93 19.07a10 10 0 0 1 0-14.14"/><path d="M7.76 16.24a6 6 0 0 1 0-8.48"/><path d="M16.24 7.76a6 6 0 0 1 0 8.48"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/><circle cx="12" cy="12" r="2" fill="currentColor"/></svg>',
+  setup:   '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 16.5c-1.5 1.26-2 5-2 5s3.74-.5 5-2c.71-.84.7-2.13-.09-2.91a2.18 2.18 0 0 0-2.91-.09Z"/><path d="m12 15-3-3a22 22 0 0 1 2-3.95A12.88 12.88 0 0 1 22 2c0 2.72-.78 7.5-6 11a22.35 22.35 0 0 1-4 2Z"/></svg>',
+  term:    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/></svg>',
+  key:     '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><circle cx="7.5" cy="15.5" r="4.5"/><path d="m21 2-9.6 9.6"/><path d="m15.5 7.5 3 3L22 7l-3-3"/></svg>',
+  sys:     '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76Z"/></svg>',
+  bolt:    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>',
+  net:     '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><line x1="3" y1="12" x2="21" y2="12"/><path d="M12 3a15.3 15.3 0 0 1 4 9 15.3 15.3 0 0 1-4 9 15.3 15.3 0 0 1-4-9 15.3 15.3 0 0 1 4-9Z"/></svg>',
+  gear:    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/></svg>'
+};
+function srvVBtnInner(icoKey, lbl, badgeCnt) {
+  const bdg = (badgeCnt && badgeCnt > 1) ? `<span class="srv-vbtn-cnt">${badgeCnt}</span>` : '';
+  return `<span class="srv-vbtn-ico">${SRV_VBTN_SVGS[icoKey] || ''}${bdg}</span><span class="srv-vbtn-drawer">${esc(lbl)}</span>`;
+}
+
 async function manualPingServer(id) {
   const btns = document.querySelectorAll(`[data-srv-ping-btn="${id}"]`);
   const fa = (typeof lang !== 'undefined' && lang === 'fa');
-  btns.forEach(b => { b.classList.add('is-busy'); b.textContent = '📡 ...'; });
+  btns.forEach(b => { b.classList.add('is-busy'); const dr = b.querySelector('.srv-vbtn-drawer'); if (dr) dr.textContent = '...'; });
   try {
     const r = await api('api/servers/' + id + '/ping', 'POST');
     if (r.ok) {
@@ -18559,7 +18870,7 @@ async function manualPingServer(id) {
       toast(r.error || 'Ping failed', true);
     }
   } finally {
-    btns.forEach(b => { b.classList.remove('is-busy'); b.textContent = fa ? '📡 پینگ' : '📡 Ping'; });
+    btns.forEach(b => { b.classList.remove('is-busy'); const dr = b.querySelector('.srv-vbtn-drawer'); if (dr) dr.textContent = fa ? 'پینگ' : 'Ping'; });
   }
 }
 async function probeOne(id) { toast(t('toast_probing')); await api('api/servers/' + id + '/probe', 'POST'); loadServers(); }
