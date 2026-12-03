@@ -9751,87 +9751,148 @@ body.light-mode .tun-ip-tag.is-v6 { color: #7e22ce; background: rgba(168, 85, 24
 }
 
 
-/* ═════════ ROUND ICON-ONLY USER/OWNER PILL THAT EXPANDS ON HOVER ═════════ */
-.lic-bubble-btn {
-  display: inline-flex !important;
-  align-items: center !important;
-  justify-content: center !important;
+/* ═════════ SMOOTH OUTWARD SLIDING USER/OWNER DRAWER (SLIDES INTO EMPTY SPACE) ═════════ */
+.lic-slot {
+  position: relative;
   width: 46px;
-  min-width: 46px;
-  max-width: 46px;
+  height: 46px;
+  flex-shrink: 0;
+  pointer-events: auto;
+}
+.lic-slot > .lic-bubble-btn {
+  position: absolute;
+  top: 0;
+  inset-inline-end: 0;
+  height: 100% !important;
+  width: max-content !important;
+  min-width: 46px !important;
+  max-width: none !important;
   padding: 0 !important;
   gap: 0 !important;
+  display: inline-flex !important;
+  flex-direction: row-reverse !important;
+  align-items: center !important;
+  justify-content: flex-start !important;
   overflow: hidden !important;
   white-space: nowrap !important;
-  transition: width .34s cubic-bezier(.22, 1, .36, 1),
-              max-width .34s cubic-bezier(.22, 1, .36, 1),
-              min-width .34s cubic-bezier(.22, 1, .36, 1),
-              padding .34s cubic-bezier(.22, 1, .36, 1),
-              gap .34s cubic-bezier(.22, 1, .36, 1),
-              border-color .22s ease,
-              box-shadow .22s ease,
-              background .22s ease,
-              transform .18s ease !important;
+  transform: none !important;
+  z-index: 5;
+  transition: border-color .22s ease, box-shadow .22s ease, background .22s ease !important;
 }
-.lic-bubble-btn #nav-lic-ico {
+.lic-slot > .lic-bubble-btn:hover,
+.lic-slot > .lic-bubble-btn:focus-visible {
+  transform: none !important;
+}
+.lic-slot > .lic-bubble-btn #nav-lic-ico {
+  width: 46px;
+  height: 100%;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   font-size: 1.05rem;
   line-height: 1;
   flex-shrink: 0;
-  transition: transform .28s cubic-bezier(.22, 1, .36, 1);
 }
-.lic-bubble-btn .lic-bubble-drawer {
+.lic-slot > .lic-bubble-btn .lic-bubble-drawer {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 0;
+  opacity: 0;
+  padding-inline-start: 0;
+  overflow: hidden;
+  transform: translateX(8px);
+  transition: max-width .32s cubic-bezier(.22, 1, .36, 1),
+              padding-inline-start .32s cubic-bezier(.22, 1, .36, 1),
+              opacity .22s ease,
+              transform .30s cubic-bezier(.22, 1, .36, 1);
+}
+[dir="rtl"] .lic-slot > .lic-bubble-btn .lic-bubble-drawer {
+  transform: translateX(-8px);
+}
+.lic-slot > .lic-bubble-btn:hover .lic-bubble-drawer,
+.lic-slot > .lic-bubble-btn:focus-visible .lic-bubble-drawer {
+  max-width: 170px;
+  opacity: 1;
+  padding-inline-start: 14px;
+  transform: translateX(0);
+}
+body[data-navx="top"] .lic-slot { width: 36px; height: 36px; }
+body[data-navx="top"] .lic-slot > .lic-bubble-btn { min-width: 36px !important; }
+body[data-navx="top"] .lic-slot > .lic-bubble-btn #nav-lic-ico { width: 36px; }
+body:is([data-navx="top-glass"],[data-navx="bubble-bar"]) #chrome .lic-slot { width: 32px; height: 32px; }
+body:is([data-navx="top-glass"],[data-navx="bubble-bar"]) #chrome .lic-slot > .lic-bubble-btn { min-width: 32px !important; }
+body:is([data-navx="top-glass"],[data-navx="bubble-bar"]) #chrome .lic-slot > .lic-bubble-btn #nav-lic-ico { width: 32px; }
+body:is([data-navx="side"],[data-navx="side-r"],[data-navx="side-float"],[data-navx="rail"]) .lic-slot {
+  position: static; width: 100%; height: auto;
+}
+body:is([data-navx="side"],[data-navx="side-r"],[data-navx="side-float"],[data-navx="rail"]) .lic-slot > .lic-bubble-btn {
+  position: static; width: 100% !important; flex-direction: row !important; justify-content: center !important; padding: 0 10px !important;
+}
+body:is([data-navx="side"],[data-navx="side-r"],[data-navx="side-float"],[data-navx="rail"]) .lic-slot > .lic-bubble-btn #nav-lic-ico {
+  width: auto;
+}
+body:is([data-navx="side"],[data-navx="side-r"],[data-navx="side-float"],[data-navx="rail"]) .lic-slot > .lic-bubble-btn .lic-bubble-drawer {
+  max-width: 170px; opacity: 1; padding-inline-start: 6px; transform: none;
+}
+@media (max-width: 1180px) {
+  body:is([data-navx="dock"],[data-navx="float-b"],[data-navx="top"],[data-navx="top-glass"],[data-navx="bubble-bar"]) .lic-slot { width: 40px; height: 40px; }
+  body:is([data-navx="dock"],[data-navx="float-b"],[data-navx="top"],[data-navx="top-glass"],[data-navx="bubble-bar"]) .lic-slot > .lic-bubble-btn { min-width: 40px !important; }
+  body:is([data-navx="dock"],[data-navx="float-b"],[data-navx="top"],[data-navx="top-glass"],[data-navx="bubble-bar"]) .lic-slot > .lic-bubble-btn #nav-lic-ico { width: 40px; }
+}
+@media (max-width: 860px) {
+  .lic-slot { width: 34px; height: 34px; }
+  .lic-slot > .lic-bubble-btn { min-width: 34px !important; }
+  .lic-slot > .lic-bubble-btn #nav-lic-ico { width: 34px; }
+}
+
+/* ═════════ DIRECT API GUIDE BAR FOR CLOUDFLARE & ARVANCLOUD ═════════ */
+.dns-api-guide {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 7px;
+  padding: 7px 10px;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--accent) 8%, var(--row));
+  border: 1px dashed color-mix(in srgb, var(--accent) 34%, var(--border));
+  font-size: .71rem;
+  color: var(--muted);
+  line-height: 1.45;
+}
+.dns-api-guide a {
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  max-width: 0;
-  opacity: 0;
-  overflow: hidden;
-  transform: translateX(-6px);
-  transition: max-width .34s cubic-bezier(.22, 1, .36, 1),
-              opacity .24s ease,
-              transform .30s cubic-bezier(.22, 1, .36, 1);
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--accent) 16%, transparent);
+  border: 1px solid color-mix(in srgb, var(--accent) 45%, var(--border));
+  color: var(--accent);
+  font-weight: 800;
+  font-size: .71rem;
+  text-decoration: none;
+  white-space: nowrap;
+  transition: background .16s ease, color .16s ease;
 }
-.lic-bubble-btn:hover,
-.lic-bubble-btn:focus-visible {
-  width: auto !important;
-  min-width: 46px !important;
-  max-width: 240px !important;
-  padding: 0 15px 0 13px !important;
-  gap: 7px !important;
+.dns-api-guide a:hover {
+  background: var(--accent);
+  color: #0b1120;
 }
-.lic-bubble-btn:hover #nav-lic-ico,
-.lic-bubble-btn:focus-visible #nav-lic-ico {
-  transform: scale(1.12);
+.dns-api-guide.is-arvan {
+  background: color-mix(in srgb, var(--teal, #2dd4bf) 8%, var(--row));
+  border-color: color-mix(in srgb, var(--teal, #2dd4bf) 36%, var(--border));
 }
-.lic-bubble-btn:hover .lic-bubble-drawer,
-.lic-bubble-btn:focus-visible .lic-bubble-drawer {
-  max-width: 190px;
-  opacity: 1;
-  transform: translateX(0);
+.dns-api-guide.is-arvan a {
+  background: color-mix(in srgb, var(--teal, #2dd4bf) 16%, transparent);
+  border-color: color-mix(in srgb, var(--teal, #2dd4bf) 48%, var(--border));
+  color: var(--teal, #2dd4bf);
 }
-body[data-navx="top"] .lic-bubble-btn {
-  width: 36px; min-width: 36px; max-width: 36px;
-}
-body[data-navx="top"] .lic-bubble-btn:hover,
-body[data-navx="top"] .lic-bubble-btn:focus-visible {
-  min-width: 36px !important;
-  padding: 0 12px 0 10px !important;
-}
-@media (max-width: 1180px) {
-  body:is([data-navx="dock"],[data-navx="float-b"],[data-navx="top"],[data-navx="top-glass"],[data-navx="bubble-bar"]) .lic-bubble-btn {
-    width: 40px; min-width: 40px; max-width: 40px;
-  }
-  body:is([data-navx="dock"],[data-navx="float-b"],[data-navx="top"],[data-navx="top-glass"],[data-navx="bubble-bar"]) .lic-bubble-btn:hover {
-    min-width: 40px !important;
-    padding: 0 12px 0 10px !important;
-  }
-}
-@media (max-width: 860px) {
-  .lic-bubble-btn { width: 34px; min-width: 34px; max-width: 34px; }
-  .lic-bubble-btn:hover { min-width: 34px !important; padding: 0 10px 0 9px !important; }
+.dns-api-guide.is-arvan a:hover {
+  background: var(--teal, #2dd4bf);
+  color: #0b1120;
 }
 
 
@@ -10603,13 +10664,15 @@ body.light-mode #m4-srv-rep-dock.is-done .m4-rd-top {
         <circle class="mc-nav-wm-dot" cx="154" cy="108" r="9.5"/>
       </svg></span>
     </div>
-    <button type="button" class="ver-bubble lic-bubble-btn is-free" id="nav-lic-bubble" onclick="openLicenseModal()" title="User Tier &amp; Authentication Token">
-      <span id="nav-lic-ico">👤</span>
-      <span class="lic-bubble-drawer">
-        <span id="nav-lic-lbl" style="font-weight:800;">Free</span>
-        <span class="mono lic-bubble-timer" id="nav-lic-timer" style="display:none;"></span>
-      </span>
-    </button>
+    <div class="lic-slot">
+      <button type="button" class="ver-bubble lic-bubble-btn is-free" id="nav-lic-bubble" onclick="openLicenseModal()" title="User Tier &amp; Authentication Token">
+        <span id="nav-lic-ico">👤</span>
+        <span class="lic-bubble-drawer">
+          <span id="nav-lic-lbl" style="font-weight:800;">Free</span>
+          <span class="mono lic-bubble-timer" id="nav-lic-timer" style="display:none;"></span>
+        </span>
+      </button>
+    </div>
     <button type="button" class="ver-bubble" id="nav-ver-bubble" onclick="openUpdateModal()" title="Version &amp; Updates">
       <span class="ver-dot" id="nav-ver-dot"></span>
       <span class="mono" id="nav-ver-lbl">v1.0.1</span>
@@ -11009,6 +11072,7 @@ body.light-mode #m4-srv-rep-dock.is-done .m4-rd-top {
               <div id="cf-init-token-wrap" class="field">
                 <label>Cloudflare API Token</label>
                 <input id="cf-init-token" class="mono" type="password" autocomplete="new-password" placeholder="Paste Cloudflare API Token...">
+                <div class="dns-api-guide"><span>📘 <b>راهنما:</b> Create Token ➔ Edit zone DNS ➔ All zones</span><a href="https://dash.cloudflare.com/profile/api-tokens" target="_blank" rel="noopener noreferrer">🔗 صفحه ساخت API کلودفلر ↗</a></div>
               </div>
               <div id="cf-init-global-wrap" class="row2" style="display:none;">
                 <div class="field"><label>Account Email</label><input id="cf-init-email" class="mono" placeholder="you@example.com"></div>
@@ -11039,6 +11103,7 @@ body.light-mode #m4-srv-rep-dock.is-done .m4-rd-top {
               <div class="field">
                 <label>ArvanCloud API Key</label>
                 <input id="cf-init-arvan-key" class="mono" type="password" autocomplete="new-password" placeholder="Apikey xxxxxxxx-xxxx-xxxx-...">
+                <div class="dns-api-guide is-arvan"><span>📘 <b>راهنما:</b> کاربر ماشینی (Machine User) ➔ ایجاد کلید ➔ کپی <code>Apikey</code></span><a href="https://panel.arvancloud.ir/profile/machine-user" target="_blank" rel="noopener noreferrer">🔗 صفحه ساخت API آروان‌کلود ↗</a></div>
               </div>
               <div class="tun-sec" style="margin-bottom:12px;">
                 <div class="tun-sec-title"><span>Auto-Sync (1 min – 1 Day)</span></div>
@@ -11963,6 +12028,7 @@ body.light-mode #m4-srv-rep-dock.is-done .m4-rd-top {
                 <div id="cf-token-wrap" class="field">
                   <label>API Token (Zone:Read + DNS:Edit)</label>
                   <input id="cf-token" class="mono" type="password" autocomplete="new-password" placeholder="Paste Cloudflare API Token...">
+                <div class="dns-api-guide"><span>📘 <b>راهنما:</b> Create Token ➔ Edit zone DNS ➔ All zones</span><a href="https://dash.cloudflare.com/profile/api-tokens" target="_blank" rel="noopener noreferrer">🔗 صفحه ساخت API کلودفلر ↗</a></div>
                 </div>
                 <div id="cf-global-wrap" class="row2" style="display:none;">
                   <div class="field"><label>Account Email</label><input id="cf-email" class="mono" placeholder="you@example.com"></div>
@@ -12007,6 +12073,7 @@ body.light-mode #m4-srv-rep-dock.is-done .m4-rd-top {
                 <div class="field">
                   <label>ArvanCloud API Key</label>
                   <input id="cf-arvan-key" class="mono" type="password" autocomplete="new-password" placeholder="Apikey xxxxxxxx-xxxx-xxxx-...">
+                <div class="dns-api-guide is-arvan"><span>📘 <b>راهنما:</b> کاربر ماشینی (Machine User) ➔ ایجاد کلید ➔ کپی <code>Apikey</code></span><a href="https://panel.arvancloud.ir/profile/machine-user" target="_blank" rel="noopener noreferrer">🔗 صفحه ساخت API آروان‌کلود ↗</a></div>
                 </div>
 
                 <div class="tun-sec" style="margin-bottom:12px;">
