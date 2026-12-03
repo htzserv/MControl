@@ -8261,10 +8261,24 @@ body[data-mc-advanced2="true"]:not([data-navx="side"]):not([data-navx="side-r"])
   flex-wrap: nowrap !important;
   align-items: center !important;
   justify-content: center !important;
-  width: max-content !important;
-  max-width: calc(100vw - 20px) !important;
   gap: 6px !important;
   overflow: visible !important;
+}
+/* Full-width edge-to-edge bars (Top bar & Bottom bar) */
+body[data-mc-advanced2="true"]:is([data-navx="top"],[data-navx="bottom"]) #chrome {
+  left: 0 !important;
+  right: 0 !important;
+  width: 100% !important;
+  max-width: 100% !important;
+  margin-inline: 0 !important;
+}
+/* Centered floating bars (Dock, Floating bottom, Top glass, Floating bubbles) */
+body[data-mc-advanced2="true"]:is([data-navx="dock"],[data-navx="float-b"],[data-navx="top-glass"],[data-navx="bubble-bar"]) #chrome {
+  left: 0 !important;
+  right: 0 !important;
+  margin-inline: auto !important;
+  width: max-content !important;
+  max-width: calc(100vw - 20px) !important;
 }
 body[data-mc-advanced2="true"]:not([data-navx="side"]):not([data-navx="side-r"]):not([data-navx="rail"]):not([data-navx="side-float"]) #chrome > * {
   flex-shrink: 0 !important;
