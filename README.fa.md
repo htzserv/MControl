@@ -1,74 +1,54 @@
-# MControl v1.0.2 — راهنمای جامع نصب و استفاده
+<div dir="rtl" align="center">
 
-**MControl** یک پنل متمرکز، سریع و مستقل (تک‌باینری Go با طراحی **MDesign**) برای مدیریت هم‌زمان سرورهای ایران و خارج، ساخت و مانیتورینگ انواع تانل‌ها، بنچمارک هوشمند **MSmart v2**، مدیریت دامنه‌ها (Cloudflare و ArvanCloud)، پایش آپتایم زیر ۱۰ ثانیه و اپلیکیشن اندروید است.
+# MControl — ام‌کنترل
 
----
+**پنل یکپارچه مدیریت سرورها، تانل‌های چندموتوره و DNS (کلودفلر و آروان‌کلود)**  
+*طراحی‌شده با زبان طراحی MDesign • بک‌اند Go • وب‌اپلیکیشن PWA • اپلیکیشن اندروید*
 
-## ۱. پیش‌نیازهای نصب
+[![Version](https://img.shields.io/badge/version-v1.0.2-2563eb?style=for-the-badge)](./VERSION)
+[![Go](https://img.shields.io/badge/Go-1.22+-00ADD8?style=for-the-badge&logo=go&logoColor=white)](https://go.dev)
+[![PWA](https://img.shields.io/badge/PWA-Ready-10b981?style=for-the-badge)](./web/manifest.json)
+[![Android](https://img.shields.io/badge/Android-APK-3DDC84?style=for-the-badge&logo=android&logoColor=white)](./app)
 
-* سیستم‌عامل لینوکس ۶۴ بیتی: **Ubuntu 20.04 / 22.04 / 24.04** یا **Debian 11 / 12** (معماری `amd64` و `arm64`)
-* دسترسی **`root`**
-* ابزار `curl` و `systemd`
+[English README](./README.md) • [مستندات کامل فارسی](./docs/DOCS.fa.md) • [Full Documentation (EN)](./docs/DOCS.md) • [تغییرات نسخه‌ها](./CHANGELOG.md)
 
----
-
-## ۲. دستورات سریع نصب
-
-### نصب نسخه رسمی از GitHub (سرور خارج)
-```bash
-bash <(curl -fsSL https://github.com/htzserv/MControl/releases/latest/download/install.sh)
-```
-
-### نصب نسخه رسمی از میرور ایران (ParsPack — سرور داخل ایران)
-```bash
-bash <(curl -fsSL https://c107328.parspack.net/c107328/MControl/install.sh) --mirror
-```
-
-### نصب نسخه Beta (از GitHub یا میرور ایران)
-```bash
-# GitHub (beta-latest)
-bash <(curl -fsSL https://github.com/htzserv/MControl/releases/download/beta-latest/install.sh) --beta
-
-# میرور ایران (beta-latest)
-bash <(curl -fsSL https://c107328.parspack.net/c107328/MControl/beta-latest/install.sh) --mirror --beta
-```
+</div>
 
 ---
 
-## ۳. گزینه‌های خط فرمان اسکریپت نصب (`install.sh`)
+<div dir="rtl">
 
-| گزینه | توضیح |
+## معرفی
+
+**MControl** یک پنل مدیریتی سریع و خودمیزبان (Self-Hosted) برای مدیریت ناوگان سرورهای لینوکسی، ساخت و پایش تانل‌های پایدار بین سرورهای ایران و خارج، مدیریت خودکار دامنه‌ها روی **Cloudflare** و **ArvanCloud** و اتصال سریع ترمینال است.
+
+## امکانات کلیدی نسخه `v1.0.2`
+
+| بخش | قابلیت‌ها |
 | :--- | :--- |
-| `--mirror` / `iran` | دریافت فایل‌ها از میرور ایران (ParsPack) |
-| `--direct` / `foreign` / `github` | دریافت مستقیم از GitHub Releases |
-| `--stable` | نصب نسخه پایدار (فقط پنل) |
-| `--full` | نصب نسخه پایدار همراه با باندل کامل موتورها (`Engines Bundle`) |
-| `--beta` | نصب آخرین نسخه بتا (`beta-latest`) |
-| `--full-beta` | نصب آخرین نسخه بتا همراه با باندل کامل موتورها |
-| `--bundle` | دانلود و نصب باندل موتورها بدون نصب مجدد پنل |
-| `--wipe` | پاک‌سازی کامل نصب قبلی پیش از نصب تازه |
-| `[port]` | تعیین پورت دلخواه پنل (در صورت خالی بودن، پورت تصادفی `20000–54999`) |
+| **مدیریت تانل چندموتوره** | پشتیبانی از **Backhaul** (عادی و MUX با رنگ متمایز آبی)، **Rathole**، **Xray Core**، **Paqet** و **Realm**. پشتیبانی کامل از IPv4، IPv6 و تانل‌های ترکیبی `IPv6 ⇄ IPv4` و `IPv4 ⇄ IPv6` با بج مجزای هر سمت. |
+| **چک زنده تداخل پورت** | بررسی هم‌زمان دیتابیس و `ss -tulnp` روی سرور ایران هنگام ساخت، ویرایش و استارت تانل برای جلوگیری از تداخل پورت (`409 Conflict`). |
+| **نصب دانه‌دانه و خطاپذیر موتورها** | نصب مستقل تک‌تک باینری‌ها با بررسی هدر واقعی ELF و تست اجرا (`126/127`)، فالبک فوری به کش سرور مستر، نمایش درصد و مرحله زنده روی آیکون `ⓘ`، دکمه **Fresh Install** (حفظ و ری‌استارت خودکار تانل‌های فعال) و **Clean Uninstall**. |
+| **جایگزینی زنده سرور (Server Replace)** | تغییر آی‌پی سرور در پنجره ویرایش همراه با بازسازی خودکار همه تانل‌ها و جایگزینی خودکار رکوردهای `A`/`AAAA` در کلودفلر و آروان‌کلود با مدال زنده قابل مینیمایز به گوشه پایین راست. |
+| **مدیریت دامنه‌ها (DNS)** | ثبت آنی ساب‌دامین و رکورد روی Cloudflare و ArvanCloud، سینک خودکار مستقل برای هر ارائه‌دهنده، تفکیک ۳ خطی دامنه‌ها (`All Domains` / `Cloudflare` / `ArvanCloud`) و راهنمای مستقیم دریافت API. |
+| **ترمینال سریع (سبک Termius)** | اتصال سریع با دکمه `+` (`user@ip:port`) برای سرورهای جدید و ذخیره‌شده همراه با مدیریت پروفایل‌های SSH. |
+| **رابط کاربری MDesign** | سه رابط `Advanced v2`، `Classic` و `Simple PWA`؛ ۴ حالت ناوبری منتخب (`Island dock`، `Floating glass bar`، `Floating top`، `Floating left`)، ذخیره دائمی تم پس از آپدیت و فشرده‌سازی هوشمند نوار بالا برای بیش از ۵ تب. |
 
----
+## نصب سریع روی سرور مستر
 
-## ۴. امکانات کلیدی نسخه `v1.0.2`
-
-* **مدیریت سرورها و ویزارد ۳ مرحله‌ای هوشمند:** اسکن خودکار وضعیت باندل‌ها و تانل‌های قبلی در مرحله ۳، نصب از ۰ با نوار پیشرفت زنده، دکمه **Setup** روی کارت هر سرور با دو تب **Install / Uninstall**، **Uninstall All (با حفظ سرور)** و آپدیت دسته‌ای **Fresh Install Engines** (ایران از میرور پارس‌پک، خارج از گیت‌هاب).
-* **موتورهای تانل و `Backhaul v1.2.0`:** پشتیبانی کامل از `TCP`، `TLS (uTLS)`، `WS/WSS`، `XHTTP/XHTTPS`، `OBFS`، `REALITY`، `gRPC`، `QUIC (HTTP/3 + Port Hopping)`، `KCP (FEC)`، `UDP`، `Failover` و نسخه‌های **MUX** + `Rathole`، `Paqet`، `Realm`، `GRE`، `IP6GRE`، `GRE 6to4`، `IPIP`، `VXLAN`، `WireGuard` و `Multi-Hop`.
-* **بنچمارک هوشمند `MSmart v2`:** معماری Sink-First (TCP + UDP با تأیید حجم دریافتی سمت مقصد)، مقاوم در برابر لینک‌های با پینگ بالا (ایران ⇄ آمریکا/اروپا).
-* **مانیتورینگ آپتایم زیر ۱۰ ثانیه:** انتخاب هوشمند سرورهای داخلی و تشخیص خودکار دامنه‌های ست‌شده روی IP سرور، انتخابگر پورت، بازه از **۱ ثانیه** و **۱ تا ۲۰ Retry** با تست مجدد سریع (`≤10s`) هنگام خطا.
-* **بابل نوع حساب (`Free / Pro / Admin / Owner`) و تریال ۱۲ ساعته:** نصب‌های جدید به‌صورت خودکار با دوره تست ۱۲ ساعته و تایمر زنده `HH:MM:SS` شروع شده و پس از اتمام به نسخه `Free` تبدیل می‌شوند؛ برای فعال‌سازی نسخه `Pro` کافی است روی بابل کنار آپدیت کلیک کرده و **Authentication Token** را وارد کنید (شناسه `HWID` به‌صورت سخت‌افزاری روی یک دستگاه قفل می‌شود و با بک‌آپ/ریستور منتقل نمی‌گردد).
-
----
-
-## ۵. مدیریت از ترمینال (`mcontrol`)
+</div>
 
 ```bash
-mcontrol
-systemctl status mcontrol.service --no-pager
-journalctl -u mcontrol.service -n 40 --no-pager
+bash <(curl -fsSL https://raw.githubusercontent.com/<YOUR_USER>/<YOUR_REPO>/main/install.sh)
 ```
 
-## رابط چهارم: Advanced 2 (Material)
+<div dir="rtl">
 
-در کنار سه رابط قبلی، فایل `web/advanced-2.html` رابط چهارم را اضافه می‌کند. این رابط بر پایه رابط کامل اصلی (نسخه `v1.0.2` با تمامی باگ‌فیکس‌ها) ساخته شده و یک لایه ظاهری Material Design روی آن اعمال می‌کند. حالت انتخاب‌شده با شناسه `advanced_2` ذخیره می‌شود.
+پس از پایان نصب، آدرس پنل و اطلاعات ورود در ترمینال نمایش داده می‌شود.
+
+## مستندات تکمیلی
+
+- [مستندات جامع فنی و کاربری (فارسی)](./docs/DOCS.fa.md)
+- [Technical & User Documentation (English)](./docs/DOCS.md)
+
+</div>

@@ -1,41 +1,53 @@
-# MControl v1.0.2 — Installation & CLI Guide
+<div align="center">
 
-Central control panel for managing servers, tunnels, uptime monitors, DNS domains, and the Android app (**MDesign**).
+# MControl
 
-## Quick Install Commands
+**Unified Multi-Server, Multi-Engine Tunnel & DNS Control Plane**  
+*Designed with MDesign • Go Backend • PWA Web UI • Android Companion App*
 
-### Interactive Install (GitHub / Foreign)
+[![Version](https://img.shields.io/badge/version-v1.0.2-2563eb?style=for-the-badge)](./VERSION)
+[![Go](https://img.shields.io/badge/Go-1.22+-00ADD8?style=for-the-badge&logo=go&logoColor=white)](https://go.dev)
+[![PWA](https://img.shields.io/badge/PWA-Ready-10b981?style=for-the-badge)](./web/manifest.json)
+[![Android](https://img.shields.io/badge/Android-APK-3DDC84?style=for-the-badge&logo=android&logoColor=white)](./app)
+
+[فارسی (Persian README)](./README.fa.md) • [Full Documentation (EN)](./docs/DOCS.md) • [مستندات کامل (FA)](./docs/DOCS.fa.md) • [Changelog](./CHANGELOG.md)
+
+</div>
+
+---
+
+## Overview
+
+**MControl** is a self-hosted control plane built for managing fleets of Linux servers, deploying high-stability tunnels between entry (Iran) and exit (Foreign) nodes, automating Cloudflare & ArvanCloud DNS records, and operating SSH/Peer sessions from a single fast interface.
+
+## Core Capabilities
+
+| Module | Highlights |
+| :--- | :--- |
+| **Tunnel Orchestration** | Backhaul (standard & MUX with distinct electric-blue badges), Rathole, Xray Core, Paqet, and Realm. Full IPv4, IPv6, and mixed `IPv6 ⇄ IPv4` / `IPv4 ⇄ IPv6` support with per-side stack badges. |
+| **Port Conflict Guard** | Real-time pre-deploy, edit, and start checks combining database state and live `ss -tulnp` inspection to prevent port collisions (`409 Conflict`). |
+| **Fault-Tolerant Engine Setup** | One-by-one binary installation with ELF header & exit-code (`126/127`) verification, instant Master Cache fallback, live progress popover (`ⓘ`), **Fresh Install** (preserves & restarts active tunnels), and **Clean Uninstall**. |
+| **Live Server Replacement** | Replace a server IP from **Edit Server** with one-click automatic DNS (`A`/`AAAA`) IP swapping across Cloudflare & ArvanCloud and full tunnel redeployment inside a minimizable live progress modal. |
+| **Cloudflare & ArvanCloud DNS** | Instant subdomain/record creation, independent auto-sync intervals, automatic server IP matching, 3-row domain filtering (`All` / `Cloudflare` / `ArvanCloud`), and direct API setup guides. |
+| **Termius-Style Terminal** | Built-in web SSH terminal with unified `+` quick-connect bar (`user@ip:port`) and saved SSH Keychain profiles. |
+| **Adaptive MDesign UI** | Advanced v2, Classic, and Simple PWA modes; 4 curated navigation layouts (`Island dock`, `Floating glass bar`, `Floating top`, `Floating left`); persistent theme sync; smart `>5` tab icon compaction. |
+
+## Quick Installation
+
 ```bash
-bash <(curl -fsSL https://github.com/htzserv/MControl/releases/latest/download/install.sh)
+bash <(curl -fsSL https://raw.githubusercontent.com/<YOUR_USER>/<YOUR_REPO>/main/install.sh)
 ```
 
-### Interactive Install (Iran Mirror / ParsPack)
-```bash
-bash <(curl -fsSL https://c107328.parspack.net/c107328/MControl/install.sh) --mirror
-```
+After installation, open the panel URL printed in your terminal and sign in with your configured credentials.
 
-### Beta Channel Install (`beta-latest`)
-```bash
-# From GitHub
-bash <(curl -fsSL https://github.com/htzserv/MControl/releases/download/beta-latest/install.sh) --beta
+## Architecture
 
-# From Iran Mirror
-bash <(curl -fsSL https://c107328.parspack.net/c107328/MControl/beta-latest/install.sh) --mirror --beta
-```
+- **Master Panel (`main.go`, `internal/`):** Single static Go binary with embedded web assets, SQLite storage, SSH/Peer client, and SaaS multi-tenant router.
+- **Peer Agent (`cmd/mcontrol-agent`):** Lightweight encrypted agent for fast metrics, tunnel control, and reduced SSH overhead.
+- **Web & PWA (`web/`):** Zero-build-step responsive frontend with Service Worker caching (`sw.js`).
+- **Android App (`app/`):** Native Kotlin/Jetpack Compose client with background outage monitoring.
 
-## Installer CLI Flags (`install.sh`)
+## Documentation
 
-- `--mirror` / `iran`: Download from Iran Mirror (ParsPack).
-- `--direct` / `foreign` / `github`: Download directly from GitHub Releases.
-- `--stable` / `stable`: Install Stable release (panel only).
-- `--full` / `full-stable`: Install Stable release + Static Engines Bundle.
-- `--beta` / `beta`: Install rolling `beta-latest` (panel only).
-- `--full-beta` / `beta-full`: Install rolling `beta-latest` + Static Engines Bundle.
-- `--bundle` / `engines`: Install Static Engines Bundle only.
-- `--wipe` / `wipe`: Wipe previous service, binaries, CLI, and data directory before installing.
-- `[port]`: Optional custom panel port (defaults to a random port in `20000–54999`).
-
-## Post-Install CLI Menu
-```bash
-mcontrol
-```
+- [English Technical & User Guide](./docs/DOCS.md)
+- [راهنمای کامل فارسی](./docs/DOCS.fa.md)

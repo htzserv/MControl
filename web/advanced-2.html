@@ -10144,6 +10144,83 @@ body:is([data-navx="top-glass"],[data-navx="bubble-bar"]) #chrome .lic-slot > .l
   width: 16px;
   height: 16px;
 }
+
+/* ═════════ DOMAINS COMPACT TOP BAR (ADD LEFT | HOVER-EXPAND SYNC PILLS CENTER | SETTINGS RIGHT) ═════════ */
+.dom-top-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 14px;
+}
+.dom-top-left,
+.dom-top-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+.dom-top-mid {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  flex: 1;
+  min-width: 210px;
+  flex-wrap: wrap;
+}
+.dom-top-mid .dom-prov-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0;
+  padding: 4px 6px 4px 10px;
+  border-radius: 999px;
+  font-size: .75rem;
+  transition: padding .28s cubic-bezier(.22, 1, .36, 1), border-color .22s ease, box-shadow .22s ease;
+}
+.dom-top-mid .dom-prov-chip .dom-prov-time {
+  display: inline-block;
+  max-width: 0;
+  opacity: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  margin-inline: 0;
+  transform: translateX(-4px);
+  transition: max-width .32s cubic-bezier(.22, 1, .36, 1),
+              opacity .22s ease,
+              margin .28s cubic-bezier(.22, 1, .36, 1),
+              transform .28s cubic-bezier(.22, 1, .36, 1);
+}
+[dir="rtl"] .dom-top-mid .dom-prov-chip .dom-prov-time {
+  transform: translateX(4px);
+}
+.dom-top-mid .dom-prov-chip:hover .dom-prov-time,
+.dom-top-mid .dom-prov-chip:focus-within .dom-prov-time {
+  max-width: 210px;
+  opacity: 1;
+  margin-inline: 8px;
+  transform: translateX(0);
+}
+.dom-top-mid .dom-prov-chip .dom-prov-sync-mini {
+  margin-inline-start: 6px;
+  padding: 3px 9px;
+}
+
+/* 3-Row Domain Zone Pills (Row 1: All Domains | Row 2: Cloudflare | Row 3: ArvanCloud) */
+.cf-bubbles-bar.dom-zones-bar {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+}
+.dom-zones-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
 </style>
 </head>
 <body data-mc-advanced2="true" data-theme="mdesign" data-navx="dock" data-card="glass" data-btn="pill" data-bg="aurora" data-font="sans" data-den="cozy" data-srv="grid" data-stat="tiles">
@@ -11050,30 +11127,28 @@ body:is([data-navx="top-glass"],[data-navx="bubble-bar"]) #chrome .lic-slot > .l
 
     <!-- CLOUDFLARE DOMAINS MANAGER -->
     <section id="tab-domains" class="page">
-      <div class="dom-hero-head">
-        <div style="display:flex; align-items:center; justify-content:center; gap:10px;">
+            <div class="dom-top-bar">
+        <div class="dom-top-left">
+          <button class="btn btn-warn btn-sm" id="btn-cf-add" style="display:none;" onclick="openCFRecordModal(null)">+ Add DNS Record</button>
           <button type="button" class="mc-mini-btn" id="btn-sort-domains" title="Sort" onclick="openMiniPop(event, 'domains', 'sort', this)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M6 12h12"/><path d="M10 18h4"/></svg></button>
           <button type="button" class="mc-mini-btn" id="btn-view-domains" title="View Layout (1–4)" onclick="openMiniPop(event, 'domains', 'view', this)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg></button>
         </div>
 
-        <!-- Row 1 (Centered): Two Separate Bubbles for Cloudflare & ArvanCloud with their Sync Time -->
-        <div class="dom-prov-bubbles">
+        <div class="dom-top-mid">
           <div class="dom-prov-chip cf" id="cf-dom-bubble" style="display:none;">
-            <span class="cf-prov-tag cf-prov-cf">CLOUDFLARE</span>
+            <span class="cf-prov-tag cf-prov-cf">Cloudflare</span>
             <span class="dom-prov-time" id="cf-dom-time">Not synced</span>
-            <button type="button" class="dom-prov-sync-mini" id="btn-dom-sync-cf" onclick="syncDNSProvider('cloudflare', this)">↻ Sync</button>
+            <button type="button" class="dom-prov-sync-mini" id="btn-dom-sync-cf" title="Sync Cloudflare" onclick="syncDNSProvider('cloudflare', this)">↻ Sync</button>
           </div>
 
           <div class="dom-prov-chip arvan" id="arvan-dom-bubble" style="display:none;">
-            <span class="cf-prov-tag cf-prov-arvan">ARVANCLOUD</span>
+            <span class="cf-prov-tag cf-prov-arvan">ArvanCloud</span>
             <span class="dom-prov-time" id="arvan-dom-time">Not synced</span>
-            <button type="button" class="dom-prov-sync-mini" id="btn-dom-sync-arvan" onclick="syncDNSProvider('arvan', this)">↻ Sync</button>
+            <button type="button" class="dom-prov-sync-mini" id="btn-dom-sync-arvan" title="Sync ArvanCloud" onclick="syncDNSProvider('arvan', this)">↻ Sync</button>
           </div>
         </div>
 
-        <!-- Row 2 (Centered): Add DNS Record & DNS Settings -->
-        <div class="dom-actions-row">
-          <button class="btn btn-warn btn-sm" id="btn-cf-add" style="display:none;" onclick="openCFRecordModal(null)">+ Add DNS Record</button>
+        <div class="dom-top-right">
           <button class="btn btn-ghost btn-sm" onclick="openCFSettingsInTab()">⚙ DNS Settings</button>
           <button type="button" class="btn btn-ghost btn-sm tab-cfg-btn" title="Tab Settings" onclick="openTabSettings('domains')"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/></svg></button>
         </div>
@@ -19682,13 +19757,13 @@ function renderCFZoneBubbles() {
   const bar = $('cf-zone-bubbles');
   if (!bar) return;
   const totalMatched = CF_RECORDS.filter(r => r.server_id).length;
-  let html = `<button type="button" class="cf-bubble${CF_ACTIVE_ZONE === 'ALL' ? ' active' : ''}" onclick="pickCFZone('ALL')">
+  const allChip = `<button type="button" class="cf-bubble${CF_ACTIVE_ZONE === 'ALL' ? ' active' : ''}" onclick="pickCFZone('ALL')">
     <span>🌐 All Domains</span>
     <span class="cf-bubble-cnt">${CF_RECORDS.length}</span>
     ${totalMatched ? `<span class="badge b-iran mono" style="padding:1px 6px; font-size:.64rem;">${totalMatched} srv</span>` : ''}
   </button>`;
 
-  html += CF_ZONES.map(z => {
+  const renderChip = z => {
     const zRecs = CF_RECORDS.filter(r => r.zone_id === z.id);
     const zMatched = zRecs.filter(r => r.server_id).length;
     const pTag = z.provider === 'arvan' ? '<span class="cf-prov-tag cf-prov-arvan">ARVAN</span>' : '<span class="cf-prov-tag cf-prov-cf">CF</span>';
@@ -19697,9 +19772,19 @@ function renderCFZoneBubbles() {
       <span class="cf-bubble-cnt">${zRecs.length}</span>
       ${zMatched ? `<span class="badge b-iran mono" style="padding:1px 6px; font-size:.64rem;">${zMatched}</span>` : ''}
     </button>`;
-  }).join('');
+  };
 
-  bar.innerHTML = html;
+  const cfZones = CF_ZONES.filter(z => z.provider !== 'arvan');
+  const arvanZones = CF_ZONES.filter(z => z.provider === 'arvan');
+
+  let rowsHtml = `<div class="dom-zones-row dom-row-all">${allChip}</div>`;
+  if (cfZones.length) {
+    rowsHtml += `<div class="dom-zones-row dom-row-cf">${cfZones.map(renderChip).join('')}</div>`;
+  }
+  if (arvanZones.length) {
+    rowsHtml += `<div class="dom-zones-row dom-row-arvan">${arvanZones.map(renderChip).join('')}</div>`;
+  }
+  bar.innerHTML = rowsHtml;
 }
 
 const CF_SELECTED_IDS = new Set();
