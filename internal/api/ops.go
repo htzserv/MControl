@@ -302,7 +302,7 @@ func (h *Handler) handleUpdateTunnel(w http.ResponseWriter, r *http.Request) {
 			forSrv.IPv6 = v6F
 		}
 	}
-	iranCmd, forCmd := buildTunnelDeployScripts(tun, iranSrv, forSrv, ports)
+	iranCmd, forCmd := buildTunnelDeployScripts(tun, iranSrv, forSrv, ports, h.panelInstanceID())
 	var wg sync.WaitGroup
 	var rIran, rFor sshclient.Result
 	wg.Add(2)
@@ -365,7 +365,7 @@ func storePendingTunRollback(tok string, prev db.Tunnel, h *Handler) {
 		irS, e1 := h.store.GetServerWithSecret(saved.IranServerID)
 		frS, e2 := h.store.GetServerWithSecret(saved.ForeignServerID)
 		if e1 == nil && e2 == nil {
-			ic, fc := buildTunnelDeployScripts(&saved, irS, frS, ports)
+			ic, fc := buildTunnelDeployScripts(&saved, irS, frS, ports, h.panelInstanceID())
 			go h.runOnServer(irS, ic, 45*time.Second)
 			go h.runOnServer(frS, fc, 45*time.Second)
 		}

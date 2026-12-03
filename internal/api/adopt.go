@@ -62,6 +62,7 @@ type DetectedMCTunnel struct {
 	Subnet         string `json:"subnet"`
 	PeerHost       string `json:"peer_host"`
 	Active         bool   `json:"active"`
+	PanelID        string `json:"panel_id,omitempty"`
 	AlreadyInPanel bool   `json:"already_in_panel"`
 	PeerServerID   int64  `json:"peer_server_id"`
 	PeerServerName string `json:"peer_server_name"`
@@ -250,6 +251,13 @@ func parseMControlScan(out string, srv *db.Server) []DetectedMCTunnel {
 		}
 
 		// Parse Description & ExecStart from systemd service
+		for _, sln := range strings.Split(ru.Service, "\n") {
+			sln = strings.TrimSpace(sln)
+			if strings.HasPrefix(sln, "# MControl-Panel-ID:") {
+				dt.PanelID = strings.TrimSpace(strings.TrimPrefix(sln, "# MControl-Panel-ID:"))
+				break
+			}
+		}
 		if m := mcDescRe.FindStringSubmatch(ru.Service); len(m) == 3 {
 			dt.Engine = strings.ToLower(strings.TrimSpace(m[1]))
 			dt.Name = strings.TrimSpace(m[2])
@@ -468,7 +476,11 @@ func (h *Handler) scanMControlOnServer(srv *db.Server) ([]DetectedMCTunnel, []Mi
 	missingMap := map[string]*MissingMCPeer{}
 	for i := range tuns {
 		t := &tuns[i]
-		// Check if already tracked in this panel's database
+		// Check if created by THIS panel instance or already tracked in this panel's database
+		myPID := h.panelInstanceID()
+		if (myPID != "" && t.PanelID == myPID) || t.OrigID >= 9000 || !t.Active {
+			t.AlreadyInPanel = true
+		}
 		for _, et := range existingTuns {
 			if et.IranServerID != srv.ID && et.ForeignServerID != srv.ID {
 				continue

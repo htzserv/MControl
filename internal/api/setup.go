@@ -303,7 +303,24 @@ pq=0; pq_v=""; p=$(probe_one paqet || true); [ -n "$p" ] && { pq=1; pq_v=$(get_v
 rl=0; rl_v=""; p=$(probe_one realm || true); [ -n "$p" ] && { rl=1; rl_v=$(get_ver realm "$p"); }
 km=0; [ "$(cat /proc/sys/net/ipv4/ip_forward 2>/dev/null)" = "1" ] && km=1
 ag=0; ag_v=""; if systemctl is-active --quiet mcontrol-agent.service 2>/dev/null; then ag=1; ag_v="v4.1"; fi
-mc_tuns=$(ls /etc/systemd/system/mcontrol-tun-*.service 2>/dev/null | sed -nE 's/.*mcontrol-tun-([0-9]+)\.service/\1/p' | tr '\n' ',' | sed 's/,$//')
+mc_tuns=""
+for _f in /etc/systemd/system/mcontrol-tun-*.service; do
+  [ -f "$_f" ] || continue
+  _bn=$(basename "$_f" .service)
+  _id="${_bn#mcontrol-tun-}"
+  case "$_id" in ''|*[!0-9]*) continue ;; esac
+  [ "$_id" -ge 9000 ] 2>/dev/null && continue
+  systemctl is-active --quiet "$_bn.service" 2>/dev/null || continue
+  _pid=$(sed -n 's/^# *MControl-Panel-ID: *//p' "$_f" 2>/dev/null | head -n1 | tr -d '[:space:]')
+  _pt=""
+  for _cf in "/etc/mcontrol/tunnels/${_bn}.toml" "/etc/mcontrol/tunnels/${_bn}.yaml" "/etc/mcontrol/tunnels/${_bn}.sh"; do
+    if [ -f "$_cf" ]; then
+      _pt=$(grep -Eo '(bind_addr|remote_addr|addr|listen|dstport|listen-port)[[:space:]]*[:=]?[[:space:]]*"?[^"[:space:]]*:?[0-9]{2,5}' "$_cf" 2>/dev/null | grep -Eo '[0-9]{2,5}$' | head -n1)
+      [ -n "$_pt" ] && break
+    fi
+  done
+  mc_tuns="${mc_tuns:+${mc_tuns},}${_id}:${_pid}:${_pt}"
+done
 printf '%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s\n' \
   "$arch" "$os_name" "$ip3" "$sp" "$jqo" "$bh" "$rh" "$pq" "$rl" "$km" "$ag" "$xr" \
   "$bh_v" "$xr_v" "$rh_v" "$pq_v" "$rl_v" "$ip3_v" "$sp_v" "$jq_v" "$ag_v" "$mc_tuns"
@@ -1447,7 +1464,7 @@ func (h *Handler) inspectOneServerBins(srv *db.Server, latest map[string]string)
 		}
 	}
 	dbTuns, _ := h.store.ListTunnels()
-	unadopted := countUnadoptedTuns(srv.ID, detIDs, dbTuns)
+	unadopted := countUnadoptedTuns(srv.ID, h.panelInstanceID(), detIDs, dbTuns)
 	return ServerBinInfo{
 		Checked:          true,
 		NeedsUpdate:      needs,
@@ -1461,21 +1478,56 @@ func (h *Handler) inspectOneServerBins(srv *db.Server, latest map[string]string)
 	}
 }
 
-func countUnadoptedTuns(srvID int64, detIDs []string, dbTuns []db.Tunnel) int {
-	if len(detIDs) == 0 {
+func countUnadoptedTuns(srvID int64, myPanelID string, detEntries []string, dbTuns []db.Tunnel) int {
+	if len(detEntries) == 0 {
 		return 0
 	}
-	knownIDs := map[string]bool{}
+	knownAnyID := map[string]bool{}
+	knownSrvPorts := map[string]bool{}
 	for _, dt := range dbTuns {
-		if dt.Status != "deleted" && (dt.IranServerID == srvID || dt.ForeignServerID == srvID) {
-			knownIDs[strconv.FormatInt(dt.ID, 10)] = true
+		if dt.Status == "deleted" {
+			continue
+		}
+		knownAnyID[strconv.FormatInt(dt.ID, 10)] = true
+		if (dt.IranServerID == srvID || dt.ForeignServerID == srvID) && dt.TunnelPort > 0 {
+			knownSrvPorts[strconv.Itoa(dt.TunnelPort)] = true
 		}
 	}
 	cnt := 0
-	for _, tok := range detIDs {
-		if tok != "" && !knownIDs[tok] {
-			cnt++
+	for _, entry := range detEntries {
+		entry = strings.TrimSpace(entry)
+		if entry == "" {
+			continue
 		}
+		parts := strings.Split(entry, ":")
+		idStr := strings.TrimSpace(parts[0])
+		pid := ""
+		portStr := ""
+		if len(parts) >= 2 {
+			pid = strings.TrimSpace(parts[1])
+		}
+		if len(parts) >= 3 {
+			portStr = strings.TrimSpace(parts[2])
+		}
+		if idStr == "" {
+			continue
+		}
+		if idNum, err := strconv.ParseInt(idStr, 10, 64); err == nil && idNum >= 9000 {
+			continue
+		}
+		// 1) Created & stamped by THIS panel instance -> definitely ours
+		if myPanelID != "" && pid == myPanelID {
+			continue
+		}
+		// 2) ID matches a non-deleted tunnel in THIS panel's DB -> already ours
+		if knownAnyID[idStr] {
+			continue
+		}
+		// 3) Port matches a non-deleted tunnel on this server in THIS panel's DB -> already ours
+		if portStr != "" && knownSrvPorts[portStr] {
+			continue
+		}
+		cnt++
 	}
 	return cnt
 }
@@ -1508,7 +1560,7 @@ func (h *Handler) handleServersBinariesStatus(w http.ResponseWriter, r *http.Req
 				cached.NeedsUpdate = needs
 				cached.Outdated = outdated
 				cached.Missing = missing
-				cached.UnadoptedTunnels = countUnadoptedTuns(s.ID, cached.DetectedTunIDs, dbTuns)
+				cached.UnadoptedTunnels = countUnadoptedTuns(s.ID, h.panelInstanceID(), cached.DetectedTunIDs, dbTuns)
 				out[strconv.FormatInt(s.ID, 10)] = cached
 				continue
 			}

@@ -1558,7 +1558,7 @@ func (h *Handler) handleCreateTunnel(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	iranCmd, forCmd := buildTunnelDeployScripts(tun, iranSrv, forSrv, portList)
+	iranCmd, forCmd := buildTunnelDeployScripts(tun, iranSrv, forSrv, portList, h.panelInstanceID())
 
 	var wg sync.WaitGroup
 	var resIran, resFor sshclient.Result
@@ -1720,7 +1720,27 @@ func sanitizeVIPPortMap(raw map[string]string) map[string]string {
 	return out
 }
 
-func buildTunnelDeployScripts(t *db.Tunnel, iran, foreign *db.Server, ports []int) (string, string) {
+func stampPanelIDInScript(s, panelID string) string {
+	if panelID == "" || s == "" {
+		return s
+	}
+	return strings.ReplaceAll(s, "[Unit]\nDescription=MControl ", "[Unit]\n# MControl-Panel-ID: "+panelID+"\nDescription=MControl ")
+}
+
+func buildTunnelDeployScripts(t *db.Tunnel, iran, foreign *db.Server, ports []int, panelID ...string) (string, string) {
+	pid := ""
+	if len(panelID) > 0 {
+		pid = strings.TrimSpace(panelID[0])
+	}
+	irS, frS := buildTunnelDeployScriptsCore(t, iran, foreign, ports)
+	if pid != "" {
+		irS = stampPanelIDInScript(irS, pid)
+		frS = stampPanelIDInScript(frS, pid)
+	}
+	return irS, frS
+}
+
+func buildTunnelDeployScriptsCore(t *db.Tunnel, iran, foreign *db.Server, ports []int) (string, string) {
 	unit := fmt.Sprintf("mcontrol-tun-%d", t.ID)
 	cfgDir := "/etc/mcontrol/tunnels"
 	baseTrans, ipMode := splitTransportIPMode(t.Transport)
@@ -2843,7 +2863,7 @@ func (h *Handler) handleTunnelAction(w http.ResponseWriter, r *http.Request) {
 					if len(portList) == 0 {
 						portList = []int{443}
 					}
-					iranCmd, forCmd := buildTunnelDeployScripts(tun, iranSrv, forSrv, portList)
+					iranCmd, forCmd := buildTunnelDeployScripts(tun, iranSrv, forSrv, portList, h.panelInstanceID())
 					var dwg sync.WaitGroup
 					var dIr, dFr sshclient.Result
 					dwg.Add(2)
@@ -3577,7 +3597,7 @@ func (h *Handler) handleTunnelRotatePort(w http.ResponseWriter, r *http.Request)
 	}
 
 	rotPorts := parseOpsPorts(tun.Ports)
-	iranScript, forScript := buildTunnelDeployScripts(tun, iranSrv, forSrv, rotPorts)
+	iranScript, forScript := buildTunnelDeployScripts(tun, iranSrv, forSrv, rotPorts, h.panelInstanceID())
 	var wg sync.WaitGroup
 	var rI, rF sshclient.Result
 	wg.Add(2)
@@ -3739,8 +3759,8 @@ func (h *Handler) handleCreateMultiHopTunnel(w http.ResponseWriter, r *http.Requ
 		_ = h.store.UpdateTunnelSubnet(id2, hop2.Subnet)
 	}
 
-	s1I, s1R := buildTunnelDeployScripts(hop1, iranSrv, relaySrv, mhPorts)
-	s2R, s2F := buildTunnelDeployScripts(hop2, relaySrv, forSrv, mhPorts)
+	s1I, s1R := buildTunnelDeployScripts(hop1, iranSrv, relaySrv, mhPorts, h.panelInstanceID())
+	s2R, s2F := buildTunnelDeployScripts(hop2, relaySrv, forSrv, mhPorts, h.panelInstanceID())
 
 	var wg sync.WaitGroup
 	var r1I, r1R, r2R, r2F sshclient.Result

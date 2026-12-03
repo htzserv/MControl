@@ -10228,10 +10228,20 @@ body:is([data-navx="top-glass"],[data-navx="bubble-bar"]) #chrome .lic-slot > .l
 .nav-item {
   position: relative;
 }
+body:not([data-navx="side"]):not([data-navx="side-r"]):not([data-navx="rail"]):not([data-navx="side-float"]) #nav {
+  padding-top: 8px !important;
+  padding-bottom: 8px !important;
+  padding-inline: 5px !important;
+  margin-top: -8px !important;
+  margin-bottom: -8px !important;
+}
+body:not([data-navx="side"]):not([data-navx="side-r"]):not([data-navx="rail"]):not([data-navx="side-float"]) #chrome {
+  overflow: visible !important;
+}
 .nav-badges {
   position: absolute;
-  top: -4px;
-  inset-inline-end: -3px;
+  top: -5px;
+  inset-inline-end: -4px;
   display: inline-flex;
   align-items: center;
   gap: 3px;

@@ -111,6 +111,22 @@ func New(store *db.Store, currentPort string) *Handler {
 	return h
 }
 
+
+func (h *Handler) panelInstanceID() string {
+	if h == nil || h.store == nil {
+		return ""
+	}
+	pid := strings.TrimSpace(h.store.GetSetting("panel_instance_id"))
+	if pid != "" {
+		return pid
+	}
+	b := make([]byte, 8)
+	_, _ = rand.Read(b)
+	pid = "mcp-" + hex.EncodeToString(b)
+	_ = h.store.SetSetting("panel_instance_id", pid)
+	return pid
+}
+
 func (h *Handler) Stop() {
 	if h.stopCh == nil {
 		return

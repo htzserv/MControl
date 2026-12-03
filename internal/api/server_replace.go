@@ -527,7 +527,7 @@ func (h *Handler) executeServerReplaceLiveJob(
 				}
 
 				_ = h.store.UpdateTunnelStatus(tu.ID, "deploying", "")
-				iranCmd, forCmd := buildTunnelDeployScripts(&tu, iranSrv, forSrv, portList)
+				iranCmd, forCmd := buildTunnelDeployScripts(&tu, iranSrv, forSrv, portList, h.panelInstanceID())
 
 				var wg sync.WaitGroup
 				var resIran, resFor sshclient.Result
