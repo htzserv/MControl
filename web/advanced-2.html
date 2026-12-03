@@ -8309,7 +8309,7 @@ body[data-mc-advanced2="true"].m4-nav-icons .ver-bubble.top-settings-bubble {
   padding: 0 9px !important;
   gap: 0 !important;
 }
-@media (max-width: 1180px) {
+@media (max-width: 900px) {
   body[data-mc-advanced2="true"] .nav-item .lbl,
   body[data-mc-advanced2="true"] .bak-bubble-lbl {
     display: none !important;
@@ -29457,12 +29457,26 @@ function checkM4NavResponsive() {
   const chrome = $('chrome');
   const nav = $('nav');
   if (!chrome || !nav) return;
-  const tabCount = nav.querySelectorAll('.nav-item').length;
-  // Temporarily remove icon-only class to measure true full-label width
+  const navx = document.body.getAttribute('data-navx') || '';
   document.body.classList.remove('m4-nav-icons');
-  const avail = window.innerWidth - 36;
-  const needed = chrome.scrollWidth;
-  if (needed > avail || (tabCount >= 7 && window.innerWidth < 1260)) {
+  // Never force icon-only on sidebar / rail modes
+  if (navx === 'side' || navx === 'side-r' || navx === 'side-float' || navx === 'rail') return;
+
+  // Measure actual sum of visible direct children (never chrome.scrollWidth, which is 100vw in full-width top/bottom bars)
+  let needed = 0;
+  let visCount = 0;
+  Array.from(chrome.children).forEach(ch => {
+    const cs = getComputedStyle(ch);
+    if (cs.display === 'none' || cs.visibility === 'hidden') return;
+    const w = (ch === nav) ? Math.max(ch.scrollWidth, ch.offsetWidth) : ch.offsetWidth;
+    if (w > 0) {
+      needed += w;
+      visCount++;
+    }
+  });
+  needed += Math.max(0, visCount - 1) * 8 + 36;
+  const avail = window.innerWidth - 28;
+  if (needed > avail) {
     document.body.classList.add('m4-nav-icons');
   }
 }
@@ -29471,6 +29485,14 @@ function checkM4NavResponsive() {
   if (typeof _origRenderNav === 'function') {
     window.renderNav = function() {
       const r = _origRenderNav.apply(this, arguments);
+      requestAnimationFrame(checkM4NavResponsive);
+      return r;
+    };
+  }
+  const _origApplyTheme = window.applyTheme;
+  if (typeof _origApplyTheme === 'function') {
+    window.applyTheme = function() {
+      const r = _origApplyTheme.apply(this, arguments);
       requestAnimationFrame(checkM4NavResponsive);
       return r;
     };
