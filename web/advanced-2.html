@@ -8154,6 +8154,11 @@ body[data-mc-advanced2="true"] .sc-divider {
   color: var(--green, #10b981);
   white-space: nowrap;
 }
+.m4-peer-pill.is-ssh {
+  color: var(--muted);
+  background: color-mix(in srgb, var(--muted) 12%, transparent);
+  border-color: color-mix(in srgb, var(--muted) 38%, var(--border));
+}
 
 /* Mode 4 Add Server Modal Styles */
 .m4-choice {
@@ -28848,10 +28853,10 @@ function renderM4PeerOrProgress(s) {
   if (bg && !bg.done) {
     return `<span class="m4-bg-pill" data-m4-bg="${id}" title="Background Setup"><span class="m4-mini-track"><span class="m4-mini-fill" style="width:${bg.pct}%;"></span></span><span class="mono">${bg.pct}%</span></span>`;
   }
-  if ((bg && bg.done) || s.auth_mode === 'peer' || (+s.agent_port > 0)) {
-    return `<span class="m4-peer-pill mono">peer</span>`;
+  if (s.auth_mode === 'peer') {
+    return `<span class="m4-peer-pill mono" title="MControl Peer Agent">peer</span>`;
   }
-  return '';
+  return `<span class="m4-peer-pill is-ssh mono" title="SSH Mode">ssh</span>`;
 }
 
 (function wrapOpenSrvModalForM4() {
