@@ -1565,9 +1565,10 @@ body.tp-tun-cols-4 .tun-uptime-chip { font-size: .62rem; padding: 1px 5px; }
 
 
 /* ═══ NEW NAV STYLE: Floating Bubble Sidebar (data-navx="side-float") ═══ */
-body[data-navx="side-float"] { --top: 24px; --side-s: 262px; }
+body[data-navx="side-float"] { --top: 24px; --side-s: 0px; --side-e: 262px; }
+body[dir="rtl"][data-navx="side-float"] { --side-s: 262px; --side-e: 0px; }
 body[data-navx="side-float"] #chrome {
-  top: 18px; bottom: 18px; inset-inline-start: 18px; width: 228px;
+  top: 18px; bottom: 18px; right: 18px; left: auto; width: 228px;
   flex-direction: column; align-items: stretch; padding: 20px 14px; gap: 14px;
   border-radius: 26px;
   background: color-mix(in srgb, var(--surface) 94%, transparent);
@@ -1601,7 +1602,7 @@ body[data-navx="side-float"] .util {
   padding-top: 12px; border-top: 1px solid color-mix(in srgb, var(--border) 65%, transparent);
 }
 @media (max-width: 860px) {
-  body[data-navx="side-float"] { --side-s: 0px; --bot: 74px; }
+  body[data-navx="side-float"], body[dir="rtl"][data-navx="side-float"] { --side-s: 0px; --side-e: 0px; --bot: 74px; }
   body[data-navx="side-float"] #chrome {
     top: auto; bottom: 10px; inset-inline: 10px; width: auto; height: auto;
     flex-direction: row; align-items: center; padding: 8px 10px; border-radius: 22px; gap: 6px;
@@ -13710,7 +13711,7 @@ const OPT = {
   corners: { inherit: ['Theme shape','فرم تم'], square: ['Square','چهارگوش'], soft: ['Rounded','گرد'], capsule: ['Extra rounded','بسیار گرد'], petal: ['Opposite corners','دو گوشهٔ مورب'], arch: ['Arched top','بالا قوسی'] },
   frame: { inherit: ['Theme frame','قاب تم'], outline: ['Hairline outline','دورخط ظریف'], double: ['Double outline','دوخط'], edge: ['Leading accent','نوار کناری'], ruled: ['Horizontal rules','خط بالا و پایین'] },
   beat: { diamond: ['Diamonds','لوزی'], hex: ['Honeycomb','لانه‌زنبوری'], chevron: ['Chevrons','پیکان'], slash: ['Slanted ticks','خطوط مورب'], loop: ['Hollow rings','حلقه‌های توخالی'], cross: ['Crosses','علامت مثبت'], ecg: ['ECG trace','ضربان قلب'], beacon: ['Live beacon','فانوس متحرک'], inherit: ['Monitor default','پیش‌فرض مانیتور'], line: ['Segmented line','خط بخش‌بندی‌شده'], dots: ['Signal dots','نقطه‌ای'], pill: ['Capsules','کپسولی'], block: ['Blocks','بلوک مربعی'] },
-  nav: { 'bubble-bar':['Floating bubbles','حباب‌های شناور'], 'top-glass': ['Floating glass bar','نوار شیشه‌ای شناور بالا'], underline: ['Underline tabs','تب خط‌دار'], islands: ['Island dock','داک جزیره‌ای'], spine: ['Side timeline','مسیر عمودی'], dock: ['Floating top', 'شناور بالا'], 'float-b': ['Floating bottom', 'شناور پایین'], top: ['Top bar', 'نوار بالا'], side: ['Sidebar', 'سایدبار'], 'side-float': ['Floating Sidebar', 'سایدبار حبابی'], 'side-r': ['Sidebar (opposite)', 'سایدبار مقابل'], rail: ['Icon rail', 'ریل آیکون'], bottom: ['Bottom tabs', 'تب پایین'] },
+  nav: { islands: ['Island dock','داک جزیره‌ای'], 'top-glass': ['Floating glass bar','نوار شیشه‌ای شناور بالا'], dock: ['Floating top', 'شناور بالا'], 'side-float': ['Floating right', 'شناور راست'] },
   card: { glass: ['Glass', 'شیشه‌ای'], flat: ['Flat', 'تخت'], outline: ['Outline', 'خطی'], paper: ['Paper', 'کاغذی'], deck: ['Accent deck', 'نوار تأکید'], brutal: ['Brutalist', 'بروتالیست'], neu: ['Neumorphic', 'نئومورفیک'], hud: ['HUD', 'اچ‌یو‌دی'], liquid: ['Liquid glass', 'شیشه مایع'], main: ['Main Uniform', 'مین یکدست'], prism: ['Prism Bubbles', 'حبابی رنگارنگ'], bevel: ['Retro bevel', 'برجسته رترو'] },
   btn: { pill: ['Pill', 'کپسولی'], round: ['Rounded', 'گرد'], square: ['Square', 'مربعی'], slant: ['Slanted', 'مایل'] },
   bg: { solid: ['Solid', 'ساده'], grid: ['Grid', 'شبکه'], dots: ['Dots', 'نقطه‌ای'], aurora: ['Aurora', 'شفق'], mesh: ['Mesh', 'مش گرادیان'], scan: ['Scanlines', 'خطوط اسکن'], noise: ['Grain', 'دانه‌دار'], diag: ['Diagonal', 'مورب'], stripes: ['Stripes', 'راه‌راه'], stars: ['Stars', 'ستاره‌ای'], horizon: ['Horizon', 'افق'] },
@@ -14882,6 +14883,8 @@ function effective(th = curTheme(), settings = custom) {
   for (const key of DIMS) {
     if (Object.hasOwn(OPT[key], settings[key])) e[key] = settings[key];
   }
+  const _m4NavMap = { side: 'side-float', 'side-r': 'side-float', spine: 'side-float', rail: 'side-float', top: 'top-glass', underline: 'top-glass', 'bubble-bar': 'top-glass', 'float-b': 'dock', bottom: 'dock' };
+  if (!Object.hasOwn(OPT.nav, e.nav)) e.nav = _m4NavMap[e.nav] || 'dock';
   for (const [key, , , min, max] of sizeRoles) {
     const n = settings[key];
     if (Number.isInteger(n) && n >= min && n <= max) e[key] = n;
@@ -15314,7 +15317,7 @@ function pvHTML(th) {
     case 'dock': nav = `<div class="pn" style="--pc:${sf};top:5px;left:50%;transform:translateX(-50%);width:56%;height:10px;border-radius:${rad};text-align:center;line-height:6px">${bars(false)}</div>`; ins.t = 24; break;
     case 'float-b': nav = `<div class="pn" style="--pc:${sf};bottom:5px;left:50%;transform:translateX(-50%);width:56%;height:10px;border-radius:${rad};text-align:center;line-height:6px">${bars(false)}</div>`; ins.b = 24; break;
     case 'top': nav = `<div class="pn" style="--pc:${sf};top:0;left:0;right:0;height:12px;border-width:0 0 1px 0">${bars(false)}</div>`; ins.t = 19; break;
-    case 'side-float': nav = `<div class="pn" style="--pc:${sf};inset:5px auto 5px 5px;width:22px;border-radius:8px">${bars(true)}</div>`; ins.l = 33; break;
+    case 'side-float': nav = `<div class="pn" style="--pc:${sf};inset:5px 5px 5px auto;width:22px;border-radius:8px">${bars(true)}</div>`; ins.r = 33; break;
     case 'side': nav = `<div class="pn" style="--pc:${sf};top:0;bottom:0;left:0;width:30px;border-width:0 1px 0 0">${bars(true)}</div>`; ins.l = 38; break;
     case 'side-r': nav = `<div class="pn" style="--pc:${sf};top:0;bottom:0;right:0;width:30px;border-width:0 0 0 1px">${bars(true)}</div>`; ins.r = 38; break;
     case 'rail': nav = `<div class="pn" style="--pc:${sf};top:0;bottom:0;left:0;width:13px;border-width:0 1px 0 0">${bars(true).replace(/60%/g, '50%')}</div>`; ins.l = 21; break;
