@@ -8222,36 +8222,32 @@ body.light-mode .tun-ip-tag.is-v4 { color: #0369a1; background: rgba(14, 165, 23
 body.light-mode .tun-ip-tag.is-v6 { color: #7e22ce; background: rgba(168, 85, 247, .13); }
 
 
-/* ═════════ SMOOTH OUTWARD SLIDING USER/OWNER DRAWER (SLIDES INTO EMPTY SPACE) ═════════ */
+/* ═════════ SMOOTH IN-BAR SLIDING USER/OWNER DRAWER (STAYS INSIDE NAVBAR CAPSULE) ═════════ */
 body #chrome > .lic-slot,
 .lic-slot {
   position: relative !important;
-  display: inline-block !important;
-  width: 46px !important;
-  min-width: 46px !important;
-  height: 46px !important;
-  flex: 0 0 46px !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  width: auto !important;
+  min-width: 0 !important;
+  height: auto !important;
+  flex: 0 0 auto !important;
   pointer-events: auto;
-  overflow: visible !important;
 }
 .lic-slot > .lic-bubble-btn {
-  position: absolute;
-  top: 0;
-  inset-inline-end: 0;
-  height: 100% !important;
-  width: max-content !important;
-  min-width: 100% !important;
-  max-width: none !important;
-  padding: 0 !important;
-  gap: 0 !important;
+  position: relative !important;
   display: inline-flex !important;
-  flex-direction: row-reverse !important;
+  flex-direction: row !important;
   align-items: center !important;
   justify-content: flex-start !important;
+  min-width: 46px !important;
+  width: auto !important;
+  padding: 0 !important;
+  gap: 0 !important;
+  border-radius: 999px !important;
   overflow: hidden !important;
   white-space: nowrap !important;
   transform: none !important;
-  z-index: 8;
   transition: border-color .22s ease, box-shadow .22s ease, background .22s ease !important;
 }
 .lic-slot > .lic-bubble-btn:hover,
@@ -8259,7 +8255,7 @@ body #chrome > .lic-slot,
   transform: none !important;
 }
 .lic-slot > .lic-bubble-btn #nav-lic-ico {
-  width: 46px;
+  width: 44px;
   height: 100%;
   display: inline-flex;
   align-items: center;
@@ -8274,53 +8270,49 @@ body #chrome > .lic-slot,
   gap: 6px;
   max-width: 0;
   opacity: 0;
-  padding-inline-start: 0;
+  padding-inline-end: 0;
   overflow: hidden;
-  transform: translateX(8px);
+  transform: translateX(-6px);
   transition: max-width .32s cubic-bezier(.22, 1, .36, 1),
-              padding-inline-start .32s cubic-bezier(.22, 1, .36, 1),
+              padding-inline-end .32s cubic-bezier(.22, 1, .36, 1),
               opacity .22s ease,
               transform .30s cubic-bezier(.22, 1, .36, 1);
 }
 [dir="rtl"] .lic-slot > .lic-bubble-btn .lic-bubble-drawer {
-  transform: translateX(-8px);
+  transform: translateX(6px);
 }
 .lic-slot > .lic-bubble-btn:hover .lic-bubble-drawer,
 .lic-slot > .lic-bubble-btn:focus-visible .lic-bubble-drawer {
   max-width: 170px;
   opacity: 1;
-  padding-inline-start: 14px;
+  padding-inline-end: 14px;
   transform: translateX(0);
 }
-body[data-navx="top"] #chrome > .lic-slot {
-  width: 36px !important; min-width: 36px !important; height: 36px !important; flex-basis: 36px !important;
+body[data-navx="top"] .lic-slot > .lic-bubble-btn { min-width: 36px !important; }
+body[data-navx="top"] .lic-slot > .lic-bubble-btn #nav-lic-ico { width: 34px; }
+body:is([data-navx="top-glass"],[data-navx="bubble-bar"]) #chrome .lic-slot > .lic-bubble-btn { min-width: 32px !important; }
+body:is([data-navx="top-glass"],[data-navx="bubble-bar"]) #chrome .lic-slot > .lic-bubble-btn #nav-lic-ico { width: 30px; font-size: .92rem; }
+body:is([data-navx="top-glass"],[data-navx="bubble-bar"]) #chrome .lic-slot > .lic-bubble-btn:hover .lic-bubble-drawer,
+body:is([data-navx="top-glass"],[data-navx="bubble-bar"]) #chrome .lic-slot > .lic-bubble-btn:focus-visible .lic-bubble-drawer {
+  padding-inline-end: 11px;
 }
-body[data-navx="top"] #chrome > .lic-slot > .lic-bubble-btn #nav-lic-ico { width: 36px; }
-body:is([data-navx="top-glass"],[data-navx="bubble-bar"]) #chrome > .lic-slot {
-  width: 32px !important; min-width: 32px !important; height: 32px !important; flex-basis: 32px !important;
-}
-body:is([data-navx="top-glass"],[data-navx="bubble-bar"]) #chrome > .lic-slot > .lic-bubble-btn #nav-lic-ico { width: 32px; font-size: .92rem; }
 body:is([data-navx="side"],[data-navx="side-r"],[data-navx="side-float"],[data-navx="rail"]) #chrome > .lic-slot {
-  position: static !important; width: 100% !important; min-width: 0 !important; height: auto !important; flex: 0 0 auto !important;
+  width: 100% !important;
 }
-body:is([data-navx="side"],[data-navx="side-r"],[data-navx="side-float"],[data-navx="rail"]) #chrome > .lic-slot > .lic-bubble-btn {
-  position: static; width: 100% !important; flex-direction: row !important; justify-content: center !important; padding: 0 10px !important;
+body:is([data-navx="side"],[data-navx="side-r"],[data-navx="side-float"],[data-navx="rail"]) .lic-slot > .lic-bubble-btn {
+  width: 100% !important; justify-content: center !important; padding: 0 10px !important;
 }
-body:is([data-navx="side"],[data-navx="side-r"],[data-navx="side-float"],[data-navx="rail"]) #chrome > .lic-slot > .lic-bubble-btn #nav-lic-ico { width: auto; }
-body:is([data-navx="side"],[data-navx="side-r"],[data-navx="side-float"],[data-navx="rail"]) #chrome > .lic-slot > .lic-bubble-btn .lic-bubble-drawer {
-  max-width: 170px; opacity: 1; padding-inline-start: 6px; transform: none;
+body:is([data-navx="side"],[data-navx="side-r"],[data-navx="side-float"],[data-navx="rail"]) .lic-slot > .lic-bubble-btn #nav-lic-ico { width: auto; }
+body:is([data-navx="side"],[data-navx="side-r"],[data-navx="side-float"],[data-navx="rail"]) .lic-slot > .lic-bubble-btn .lic-bubble-drawer {
+  max-width: 170px; opacity: 1; padding-inline-start: 6px; padding-inline-end: 0; transform: none;
 }
 @media (max-width: 1180px) {
-  body:is([data-navx="dock"],[data-navx="float-b"]) #chrome > .lic-slot {
-    width: 40px !important; min-width: 40px !important; height: 40px !important; flex-basis: 40px !important;
-  }
-  body:is([data-navx="dock"],[data-navx="float-b"]) #chrome > .lic-slot > .lic-bubble-btn #nav-lic-ico { width: 40px; }
+  body:is([data-navx="dock"],[data-navx="float-b"]) .lic-slot > .lic-bubble-btn { min-width: 40px !important; }
+  body:is([data-navx="dock"],[data-navx="float-b"]) .lic-slot > .lic-bubble-btn #nav-lic-ico { width: 38px; }
 }
 @media (max-width: 860px) {
-  body #chrome > .lic-slot {
-    width: 34px !important; min-width: 34px !important; height: 34px !important; flex-basis: 34px !important;
-  }
-  body #chrome > .lic-slot > .lic-bubble-btn #nav-lic-ico { width: 34px; font-size: .9rem; }
+  .lic-slot > .lic-bubble-btn { min-width: 34px !important; }
+  .lic-slot > .lic-bubble-btn #nav-lic-ico { width: 32px; font-size: .9rem; }
 }
 
 /* ═════════ DIRECT API GUIDE BAR FOR CLOUDFLARE & ARVANCLOUD ═════════ */
