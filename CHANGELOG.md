@@ -1,3 +1,18 @@
+## v1.0.2
+- **Live Server Replacement Engine (`POST/GET /api/servers/{id}/replace/live`):**
+  - Replace a server's IP directly from Edit Server with optional checkboxes to **rebuild & redeploy all linked tunnels** and **auto-replace A/AAAA records** in Cloudflare & ArvanCloud.
+  - Minimizable live progress modal with a bottom-right corner dock that turns green and displays completion status.
+- **Real One-by-One Live Binary Installer (`POST/GET /api/servers/{id}/setup/live`):**
+  - Independent, fault-tolerant per-engine installation with fast Master Server Cache auto-fallback, ELF + execution validation (`exit 126/127`), accurate Rathole version parsing, live `ⓘ` progress popover, and 1-click single-engine installs (`⬇`).
+  - Added **Fresh Install** (auto-pairs Peer Agent and restarts active tunnels) and **Clean Uninstall** (wipes tunnels, stray processes, firewall rules & binaries while keeping the server in the panel).
+- **Tunnels & Networking Upgrades:**
+  - Collapsible tunnel cards with destination country SVG flags, per-side `IPv4`/`IPv6` badges, electric-blue Backhaul MUX badges, mandatory tunnel names, live DB + `ss -tulnp` port-conflict detection (`POST /api/tunnels/check-ports`), safe duplicate handling (keeps first tunnel active, marks duplicate as `stopped`), and fixed mixed `v64`/`v46` tunnels.
+  - Removed legacy `Dual-Stack` and `IPIP` options across backend, Web UIs, and Android.
+- **UI/UX, Terminal & Reliability Polish:**
+  - Termius-style unified `+` quick-connect bar in Terminal with inline credentials prompt for unsaved IPs.
+  - Swapped top-bar User/Owner pill with crisp vector SVG icons and smooth sliding hover drawer; streamlined Advanced v2 navigation to 4 clean modes (`Island dock`, `Floating glass bar`, `Floating top`, `Floating left`) with automatic icon-only compaction when more than 5 tabs are pinned.
+  - Unified theme persistence (`custom`/`settings` + `updatedAt`) across updates, removed redundant top page titles and Offline ZIP modal block, added direct Cloudflare & ArvanCloud API token guide links, and fixed SaaS routing under custom web paths (`/ctrl/`).
+
 ## v1.0.1
 - **Mode 4 (`web/advanced-2.html` — Advanced 2) Complete Overhaul:**
   - Clean default 2×2 Overview dashboard layout (`CPU`, `RAM`, `Network`, `Toolbox`) with centered stats strip and responsive icon-collapsing single-row top navigation.

@@ -5342,7 +5342,7 @@ body.tp-srv-grid #tab-servers .srv-row-wrap.open {
 }
 
 /* ═══════════════════════════════════════════════════════════════════════════
-   MControl v1.0.1 — Comprehensive Responsive & Mobile-First Layout System
+   MControl v1.0.2 — Comprehensive Responsive & Mobile-First Layout System
    ═══════════════════════════════════════════════════════════════════════════ */
 html, body {
   max-width: 100%;
@@ -10135,6 +10135,15 @@ body.light-mode #m4-srv-rep-dock.is-done .m4-rd-top {
   background: rgba(255, 255, 255, .1);
 }
 
+.lic-slot > .lic-bubble-btn #nav-lic-ico svg {
+  width: 19px;
+  height: 19px;
+  display: block;
+}
+body:is([data-navx="top-glass"],[data-navx="bubble-bar"]) #chrome .lic-slot > .lic-bubble-btn #nav-lic-ico svg {
+  width: 16px;
+  height: 16px;
+}
 </style>
 </head>
 <body data-mc-advanced2="true" data-theme="mdesign" data-navx="dock" data-card="glass" data-btn="pill" data-bg="aurora" data-font="sans" data-den="cozy" data-srv="grid" data-stat="tiles">
@@ -10651,7 +10660,7 @@ body.light-mode #m4-srv-rep-dock.is-done .m4-rd-top {
       <div class="login-theme-drawer" id="login-apk-drawer" style="text-align:start;">
         <div class="flexw" style="justify-content:space-between; margin-bottom:8px;">
           <span style="font-size:.75rem; font-weight:800; color:var(--accent);" id="login-apk-title">📱 Download MControl Android App</span>
-          <span class="badge b-ok mono" style="font-size:.64rem;">v1.0.1</span>
+          <span class="badge b-ok mono" style="font-size:.64rem;">v1.0.2</span>
         </div>
         <div style="display:grid; grid-template-columns:1fr 1fr; gap:6px;">
           <a id="lapk-stable-ir" class="btn btn-sky btn-sm" style="text-align:center; text-decoration:none; font-size:.72rem; padding:7px 8px;" href="https://c107328.parspack.net/c107328/MControl/MControl-Android-latest.apk" target="_blank" rel="noopener">🇮🇷 Stable (Iran)</a>
@@ -10684,7 +10693,7 @@ body.light-mode #m4-srv-rep-dock.is-done .m4-rd-top {
     </div>
     <div class="lic-slot">
       <button type="button" class="ver-bubble lic-bubble-btn is-free" id="nav-lic-bubble" onclick="openLicenseModal()" title="User Tier &amp; Authentication Token">
-        <span id="nav-lic-ico">👤</span>
+        <span id="nav-lic-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8.2" r="3.6" fill="currentColor" fill-opacity=".16"/><path d="M5 19.5c.8-3.4 3.6-5.2 7-5.2s6.2 1.8 7 5.2"/></svg></span>
         <span class="lic-bubble-drawer">
           <span id="nav-lic-lbl" style="font-weight:800;">Free</span>
           <span class="mono lic-bubble-timer" id="nav-lic-timer" style="display:none;"></span>
@@ -10693,7 +10702,7 @@ body.light-mode #m4-srv-rep-dock.is-done .m4-rd-top {
     </div>
     <button type="button" class="ver-bubble" id="nav-ver-bubble" onclick="openUpdateModal()" title="Version &amp; Updates">
       <span class="ver-dot" id="nav-ver-dot"></span>
-      <span class="mono" id="nav-ver-lbl">v1.0.1</span>
+      <span class="mono" id="nav-ver-lbl">v1.0.2</span>
       <span class="ver-upd-drawer" id="nav-ver-drawer">
         <span class="ver-upd-sep">•</span>
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5"/><path d="m5 12 7-7 7 7"/></svg>
@@ -10791,7 +10800,7 @@ body.light-mode #m4-srv-rep-dock.is-done .m4-rd-top {
             <span class="dot online"></span>
             <h3 id="loc-host" style="cursor:pointer;" title="Click to rename panel" onclick="renamePanelPrompt()">Control Server</h3>
             <button class="btn btn-ghost btn-sm" style="padding:3px 7px; font-size:.7rem;" title="Rename Panel" onclick="renamePanelPrompt()">✎</button>
-            <span class="badge b-ok" id="loc-ver">v1.0.1</span>
+            <span class="badge b-ok" id="loc-ver">v1.0.2</span>
             <button type="button" class="btn btn-ghost btn-sm" style="padding:3px 9px; font-size:.72rem;" title="Download Android App (APK)" onclick="openAndroidDownloadCard()">📱 Android APK</button>
           </div>
           <div class="flexw">
@@ -11008,7 +11017,6 @@ body.light-mode #m4-srv-rep-dock.is-done .m4-rd-top {
     <!-- TUNNELS (Phase 2 Unified Tunnel Manager) -->
     <section id="tab-tunnels" class="page">
       <div class="toolbar">
-        <h3>Tunnels (Iran ⇄ Foreign)</h3>
         <div class="flexw">
           <button type="button" class="mc-mini-btn" id="btn-sort-tunnels" title="Sort" onclick="openMiniPop(event, 'tunnels', 'sort', this)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M6 12h12"/><path d="M10 18h4"/></svg></button>
           <button type="button" class="btn btn-ghost srv-dd-btn" id="btn-tun-top-tools" onclick="openTunTopToolsMenu(event, this)">🧰 Tools <span class="dd-caret">▾</span></button>
@@ -11043,13 +11051,9 @@ body.light-mode #m4-srv-rep-dock.is-done .m4-rd-top {
     <!-- CLOUDFLARE DOMAINS MANAGER -->
     <section id="tab-domains" class="page">
       <div class="dom-hero-head">
-        <div>
-          <div style="display:flex; align-items:center; justify-content:center; gap:10px;">
-            <button type="button" class="mc-mini-btn" id="btn-sort-domains" title="Sort" onclick="openMiniPop(event, 'domains', 'sort', this)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M6 12h12"/><path d="M10 18h4"/></svg></button>
-            <h3 style="margin:0;">Domains &amp; DNS</h3>
-            <button type="button" class="mc-mini-btn" id="btn-view-domains" title="View Layout (1–4)" onclick="openMiniPop(event, 'domains', 'view', this)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg></button>
-          </div>
-          <div class="hint" style="margin:3px 0 0;">Manage Cloudflare &amp; ArvanCloud zones with independent sync schedules and automatic server IP matching.</div>
+        <div style="display:flex; align-items:center; justify-content:center; gap:10px;">
+          <button type="button" class="mc-mini-btn" id="btn-sort-domains" title="Sort" onclick="openMiniPop(event, 'domains', 'sort', this)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M6 12h12"/><path d="M10 18h4"/></svg></button>
+          <button type="button" class="mc-mini-btn" id="btn-view-domains" title="View Layout (1–4)" onclick="openMiniPop(event, 'domains', 'view', this)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg></button>
         </div>
 
         <!-- Row 1 (Centered): Two Separate Bubbles for Cloudflare & ArvanCloud with their Sync Time -->
@@ -11446,11 +11450,7 @@ body.light-mode #m4-srv-rep-dock.is-done .m4-rd-top {
     <!-- UPTIME MONITOR (KUMA-STYLE + DEDICATED TELEGRAM BOT + PUBLIC /status) -->
     <!-- DATACENTER CLOUD PROVIDERS HUB -->
     <section id="tab-datacenter" class="page">
-      <div class="toolbar" style="margin-bottom:12px;">
-        <div>
-          <h2 style="margin:0;" id="dc-title">Datacenter Cloud Hub</h2>
-          <div class="hint" style="margin:2px 0 0;" id="dc-sub">Connect Hetzner, DigitalOcean, Linode, OVHcloud &amp; YottaSrc — create, rebuild OS, open Peer firewall &amp; import servers.</div>
-        </div>
+      <div class="toolbar" style="margin-bottom:12px; justify-content:center;">
         <div class="flexw" style="gap:8px;">
           <button type="button" class="mc-mini-btn" id="btn-sort-datacenter" title="Sort" onclick="openMiniPop(event, 'datacenter', 'sort', this)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M6 12h12"/><path d="M10 18h4"/></svg></button>
           <button class="btn btn-ghost btn-sm" onclick="openDCConfigModal()">⚙ API Keys</button>
@@ -11487,11 +11487,7 @@ body.light-mode #m4-srv-rep-dock.is-done .m4-rd-top {
         <div class="stat-mini"><span class="stat-lbl">Avg Uptime (24h)</span><span class="stat-val" style="color:var(--purple);" id="mon-st-avg">100%</span></div>
       </div>
 
-      <div class="toolbar" style="margin-bottom:14px;">
-        <div>
-          <h3 data-i18n="nav_monitor">Uptime Monitor</h3>
-          <div class="hint" style="margin:2px 0 0;">Multi-point HTTP/SSL, TCP, Ping &amp; DNS monitoring with dedicated Telegram notifications &amp; Public Status Page.</div>
-        </div>
+      <div class="toolbar" style="margin-bottom:14px; justify-content:center;">
         <div class="flexw" style="gap:7px;">
           <button type="button" class="mc-mini-btn" id="btn-sort-monitor" title="Sort" onclick="openMiniPop(event, 'monitor', 'sort', this)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M6 12h12"/><path d="M10 18h4"/></svg></button>
           <button class="btn btn-ghost btn-sm" aria-controls="mon-theme-bar" aria-expanded="false" onclick="toggleMonThemeBar()">🎨 Uptime Theme</button>
@@ -11725,7 +11721,7 @@ body.light-mode #m4-srv-rep-dock.is-done .m4-rd-top {
 <section id="tab-settings" class="page">
       <div id="settings-shell">
         <div class="toolbar" style="justify-content:center; margin-bottom:10px;">
-          <div class="flexw" style="gap:8px; justify-content:center;"><h3 data-i18n="nav_settings" style="margin:0;">Settings</h3><button type="button" class="btn btn-ghost btn-sm tab-cfg-btn" title="Tab Settings" onclick="openTabSettings('settings')"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/></svg></button></div>
+          <div class="flexw" style="gap:8px; justify-content:center;"><button type="button" class="btn btn-ghost btn-sm tab-cfg-btn" title="Tab Settings" onclick="openTabSettings('settings')"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/></svg></button></div>
         </div>
 
         <div class="sub-tabs" style="justify-content:center;">
@@ -11916,7 +11912,7 @@ body.light-mode #m4-srv-rep-dock.is-done .m4-rd-top {
                 <h4 style="color:var(--accent); margin:0;" id="apk-card-title">📱 MControl Android App (APK)</h4>
                 <div class="hint" style="margin:3px 0 0;" id="apk-card-sub">Download native MControl Android app — Stable &amp; Rolling Beta from Iran Mirror or GitHub.</div>
               </div>
-              <span class="badge b-ok mono" id="apk-card-ver">v1.0.1</span>
+              <span class="badge b-ok mono" id="apk-card-ver">v1.0.2</span>
             </div>
             <div class="row2" style="gap:12px;">
               <!-- Stable Channel -->
@@ -14646,10 +14642,12 @@ function toggleNavTabVisible(id, state) {
   const cat = ALL_TABS_CATALOG.find(x => x.id === id);
   if (cat && cat.locked) return;
   entry.visible = !!state;
+  if ($('nav-add-pop')) $('nav-add-pop').classList.remove('show');
   saveNavTabsConfig();
   renderNav();
   renderEditTabsStudio();
   renderSettingsSectionsHub();
+  if (typeof checkM4NavResponsive === 'function') requestAnimationFrame(checkM4NavResponsive);
 }
 
 function moveNavTab(idx, delta) {
@@ -15571,6 +15569,7 @@ function openNavAddPopover(ev, btn) {
   if (pop.classList.contains('show')) { pop.classList.remove('show'); return; }
   const fa = (typeof lang !== 'undefined' && lang === 'fa');
   const visSet = new Set(NAV_TABS_CFG.filter(x => x.visible).map(x => x.id));
+  document.querySelectorAll('#nav .nav-item[data-tab]').forEach(el => { if (el.dataset.tab) visSet.add(el.dataset.tab); });
   const hidden = ALL_TABS_CATALOG.filter(it => !visSet.has(it.id));
   pop.innerHTML = '';
   if (!hidden.length) {
@@ -15679,7 +15678,13 @@ function renderNav() {
   }).join('');
 
   if (navEditMode) {
-    out += `<button type="button" class="nav-edit-add" title="${fa ? 'افزودن تب' : 'Add Tab'}" onclick="openNavAddPopover(event, this)">+</button>`;
+    const _visIds = new Set(getVisibleTabs().map(x => x[0]));
+    const _hasAddable = ALL_TABS_CATALOG.some(it => !_visIds.has(it.id));
+    if (_hasAddable) {
+      out += `<button type="button" class="nav-edit-add" title="${fa ? 'افزودن تب' : 'Add Tab'}" onclick="openNavAddPopover(event, this)">+</button>`;
+    } else if ($('nav-add-pop')) {
+      $('nav-add-pop').classList.remove('show');
+    }
     out += `<button type="button" class="nav-edit-done" onclick="event.stopPropagation(); setNavEditMode(false)">✓ ${fa ? 'اتمام' : 'Done'}</button>`;
   }
   nav.innerHTML = out;
@@ -27408,6 +27413,16 @@ function renderGraceBannerLive(lic, remSec) {
   bar.classList.remove('show');
 }
 
+
+const MC_LIC_SVGS = {
+  owner: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 18h18l-1.6-9.6-4.4 3.4L12 5.5 9 11.8 4.6 8.4 3 18Z" fill="currentColor" fill-opacity=".22"/><path d="M4.5 21h15"/><circle cx="12" cy="4.2" r="1.2" fill="currentColor" stroke="none"/><circle cx="3.8" cy="7.2" r="1.1" fill="currentColor" stroke="none"/><circle cx="20.2" cy="7.2" r="1.1" fill="currentColor" stroke="none"/></svg>',
+  admin: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2.8 4.5 6v5.6c0 4.9 3.2 8.7 7.5 9.8 4.3-1.1 7.5-4.9 7.5-9.8V6L12 2.8Z" fill="currentColor" fill-opacity=".18"/><path d="m9.2 12.1 2 2 3.8-4.1"/></svg>',
+  pro:   '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 2 4.5 13.5H12L11 22l8.5-11.5H12L13 2Z" fill="currentColor" fill-opacity=".22"/></svg>',
+  free:  '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8.2" r="3.6" fill="currentColor" fill-opacity=".16"/><path d="M5 19.5c.8-3.4 3.6-5.2 7-5.2s6.2 1.8 7 5.2"/></svg>',
+  grace: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6.5 3h11M6.5 21h11M8 3v3.5c0 1.8 1.6 3.2 4 4.5 2.4-1.3 4-2.7 4-4.5V3M8 21v-3.5c0-1.8 1.6-3.2 4-4.5 2.4 1.3 4 2.7 4 4.5V21"/></svg>',
+  locked:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4.5" y="10.5" width="15" height="10" rx="2.6" fill="currentColor" fill-opacity=".18"/><path d="M8 10.5V7.5a4 4 0 1 1 8 0v3"/></svg>'
+};
+
 function renderLicBubbleLive() {
   const lic = MC_LICENSE;
   if (!lic) return;
@@ -27434,28 +27449,28 @@ function renderLicBubbleLive() {
   bub.classList.remove('is-free', 'is-pro', 'is-admin', 'is-owner', 'is-grace', 'is-locked');
   if (lic.locked) {
     bub.classList.add('is-locked');
-    ico.textContent = '🔒';
+    ico.innerHTML = MC_LIC_SVGS.locked;
     lbl.textContent = fa ? 'قفل' : 'Locked';
     if (tmr) tmr.style.display = 'none';
   } else if (tier === 'grace') {
     bub.classList.add('is-grace');
-    ico.textContent = '⏳';
+    ico.innerHTML = MC_LIC_SVGS.grace;
     lbl.textContent = fa ? 'مهلت ۱س' : 'Grace';
   } else if (tier === 'owner') {
     bub.classList.add('is-owner');
-    ico.textContent = '👑';
+    ico.innerHTML = MC_LIC_SVGS.owner;
     lbl.textContent = fa ? 'اونر' : 'Owner';
   } else if (tier === 'admin') {
     bub.classList.add('is-admin');
-    ico.textContent = '🛡️';
+    ico.innerHTML = MC_LIC_SVGS.admin;
     lbl.textContent = 'Admin';
   } else if (tier === 'pro' || tier === 'trial') {
     bub.classList.add('is-pro');
-    ico.textContent = '⚡';
+    ico.innerHTML = MC_LIC_SVGS.pro;
     lbl.textContent = tier === 'trial' ? 'Pro' : (lic.plan_name && lic.plan_name.length <= 10 ? lic.plan_name : 'Pro');
   } else {
     bub.classList.add('is-free');
-    ico.textContent = '👤';
+    ico.innerHTML = MC_LIC_SVGS.free;
     lbl.textContent = 'Free';
   }
 
@@ -29488,6 +29503,14 @@ function checkM4NavResponsive() {
   // Never force icon-only on sidebar / rail modes
   if (navx === 'side' || navx === 'side-r' || navx === 'side-float' || navx === 'rail') return;
 
+  const tabCount = nav.querySelectorAll('.nav-item').length;
+  // Rule: > 5 tabs in top bar => always switch to clean icon-only mode
+  if (tabCount > 5) {
+    document.body.classList.add('m4-nav-icons');
+    return;
+  }
+
+  // Up to 5 tabs: keep text labels and stay responsive if viewport is too narrow
   // Measure actual sum of visible direct children (never chrome.scrollWidth, which is 100vw in full-width top/bottom bars)
   let needed = 0;
   let visCount = 0;
