@@ -894,7 +894,7 @@ func (s *Store) IsTenantsEnabled() bool {
 }
 
 func (s *Store) SetServerPeerMode(id int64, peerCode string, agentPort int) error {
-	_, err := s.db.Exec("UPDATE servers SET auth_mode='peer', peer_code=?, agent_port=?, password_enc='', core_installed=1 WHERE id=?", peerCode, agentPort, id)
+	_, err := s.db.Exec("UPDATE servers SET auth_mode='peer', peer_code=?, agent_port=?, core_installed=1 WHERE id=?", peerCode, agentPort, id)
 	return err
 }
 

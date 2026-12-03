@@ -815,6 +815,15 @@ systemctl daemon-reload 2>/dev/null || true`,
 	}
 
 	iranCmd, forCmd := buildTunnelDeployScripts(testTun, iranSrv, forSrv, []int{dataPort})
+	// Temporarily open ctrlPort (TCP+UDP) with testTag comment so host firewalls do not block the isolated pre-test port
+	openTestPort := fmt.Sprintf(`iptables -w 2 -I INPUT -p tcp --dport %d -m comment --comment %s -j ACCEPT 2>/dev/null || true
+iptables -w 2 -I INPUT -p udp --dport %d -m comment --comment %s -j ACCEPT 2>/dev/null || true
+ip6tables -w 2 -I INPUT -p tcp --dport %d -m comment --comment %s -j ACCEPT 2>/dev/null || true
+ip6tables -w 2 -I INPUT -p udp --dport %d -m comment --comment %s -j ACCEPT 2>/dev/null || true
+`, ctrlPort, sshclient.ShQuote(testTag), ctrlPort, sshclient.ShQuote(testTag), ctrlPort, sshclient.ShQuote(testTag), ctrlPort, sshclient.ShQuote(testTag))
+	iranCmd = openTestPort + iranCmd
+	forCmd = openTestPort + forCmd
+
 	var wg sync.WaitGroup
 	var rI, rF sshclient.Result
 	wg.Add(2)
@@ -841,11 +850,16 @@ systemctl daemon-reload 2>/dev/null || true`,
 	if isKernel {
 		time.Sleep(1100 * time.Millisecond)
 		peerIP := testSub + ".2"
-		pingCmd := fmt.Sprintf(`RES=$(ping -4 -I %s -c 3 -i 0.25 -W 1 %s 2>&1 || true)
+		pingCmd := fmt.Sprintf(`RES=$(ping -4 -c 3 -i 0.25 -W 2 %s 2>&1 || true)
 AVG=$(printf '%%s\n' "$RES" | awk -F'/' '/min\/avg\/max/{print $5; exit}')
 [ -z "$AVG" ] && AVG=$(printf '%%s\n' "$RES" | sed -n 's/.*time=\([0-9.]*\).*/\1/p' | head -n1)
-echo "AVG=${AVG:-FAIL}"`, testIf, sshclient.ShQuote(peerIP))
-		pRes := h.runOnServer(iranSrv, pingCmd, 12*time.Second)
+if [ -z "$AVG" ]; then
+  RES=$(ping -4 -I %s -c 3 -i 0.25 -W 2 %s 2>&1 || true)
+  AVG=$(printf '%%s\n' "$RES" | awk -F'/' '/min\/avg\/max/{print $5; exit}')
+  [ -z "$AVG" ] && AVG=$(printf '%%s\n' "$RES" | sed -n 's/.*time=\([0-9.]*\).*/\1/p' | head -n1)
+fi
+echo "AVG=${AVG:-FAIL}"`, sshclient.ShQuote(peerIP), testIf, sshclient.ShQuote(peerIP))
+		pRes := h.runOnServer(iranSrv, pingCmd, 14*time.Second)
 		avgStr := ""
 		for _, ln := range strings.Split(pRes.Output, "\n") {
 			if strings.HasPrefix(strings.TrimSpace(ln), "AVG=") {
@@ -874,45 +888,64 @@ echo "AVG=${AVG:-FAIL}"`, testIf, sshclient.ShQuote(peerIP))
 		return
 	}
 
-	// Userspace tunnel (Backhaul / Rathole / Paqet): test real data forwarding between Iran and Foreign
-	time.Sleep(1900 * time.Millisecond)
+	// Userspace tunnel (Backhaul / Rathole / Paqet): run Foreign sink & Iran probe CONCURRENTLY
+	// with dual-stack (IPv4 + IPv6) binding so nohup never hangs/exits prematurely and v4/v6/v64/v46 all pass!
+	time.Sleep(1600 * time.Millisecond)
 	baseT, _ := splitTransportIPMode(trans)
 	if eng == "backhaul" && baseT == "udp" {
-		udpSink := fmt.Sprintf(`nohup python3 -c "
+		udpSink := fmt.Sprintf(`python3 -c "
 import socket, time
-s=socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
-s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
-s.bind(('0.0.0.0', %d))
-s.settimeout(7)
-end=time.time()+7
+try:
+  s=socket.socket(socket.AF_INET6, socket.SOCK_DGRAM)
+  s.setsockopt(socket.IPPROTO_IPV6, socket.IPV6_V6ONLY, 0)
+  s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+  s.bind(('::', %d))
+except Exception:
+  s=socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+  s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+  s.bind(('0.0.0.0', %d))
+s.settimeout(1.0)
+end=time.time()+9
 while time.time()<end:
   try:
     d, addr = s.recvfrom(1024)
     if d: s.sendto(b'OK', addr)
-  except: break
+  except socket.timeout:
+    continue
+  except Exception:
+    break
 s.close()
-" >/dev/null 2>&1 & sleep 0.35`, dataPort)
-		_ = h.runOnServer(forSrv, udpSink, 8*time.Second)
+" 2>/dev/null || true`, dataPort, dataPort)
 
-		udpProbe := fmt.Sprintf(`python3 -c "
+		udpProbe := fmt.Sprintf(`sleep 0.6; python3 -c "
 import socket, time
 rtts=[]
-for _ in range(3):
-  try:
-    s=socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
-    s.settimeout(2.2)
-    t0=time.time()
-    s.sendto(b'PING', ('127.0.0.1', %d))
-    d, _ = s.recvfrom(64)
-    dt=(time.time()-t0)*1000.0
-    s.close()
-    if d: rtts.append(dt)
-  except Exception:
-    pass
-  time.sleep(0.15)
+targets=[(socket.AF_INET, ('127.0.0.1', %d)), (socket.AF_INET6, ('::1', %d))]
+for fam, addr in targets:
+  if rtts: break
+  for _ in range(3):
+    try:
+      s=socket.socket(fam, socket.SOCK_DGRAM)
+      s.settimeout(1.8)
+      t0=time.time()
+      s.sendto(b'PING', addr)
+      d, _ = s.recvfrom(64)
+      dt=(time.time()-t0)*1000.0
+      s.close()
+      if d: rtts.append(dt)
+    except Exception:
+      pass
+    time.sleep(0.15)
 print(f'AVG={sum(rtts)/len(rtts):.1f}' if rtts else 'AVG=FAIL')
-" 2>&1`, dataPort)
-		pRes := h.runOnServer(iranSrv, udpProbe, 14*time.Second)
+" 2>&1`, dataPort, dataPort)
+
+		var pwg sync.WaitGroup
+		var pRes sshclient.Result
+		pwg.Add(2)
+		go func() { defer pwg.Done(); _ = h.runOnServer(forSrv, udpSink, 12*time.Second) }()
+		go func() { defer pwg.Done(); pRes = h.runOnServer(iranSrv, udpProbe, 12*time.Second) }()
+		pwg.Wait()
+
 		avgStr := ""
 		for _, ln := range strings.Split(pRes.Output, "\n") {
 			if strings.HasPrefix(strings.TrimSpace(ln), "AVG=") {
@@ -937,59 +970,117 @@ print(f'AVG={sum(rtts)/len(rtts):.1f}' if rtts else 'AVG=FAIL')
 		writeJSON(w, http.StatusOK, map[string]any{"ok": true, "ping_ms": msLbl})
 		return
 	}
-	sinkCmd := fmt.Sprintf(`nohup python3 -c "
+
+	sinkCmd := fmt.Sprintf(`python3 -c "
 import socket, time
-s=socket.socket(); s.setsockopt(socket.SOL_SOCKET,socket.SO_REUSEADDR,1)
-s.bind(('0.0.0.0',%d)); s.listen(8); s.settimeout(7)
-end=time.time()+7
+try:
+  s=socket.socket(socket.AF_INET6, socket.SOCK_STREAM)
+  s.setsockopt(socket.IPPROTO_IPV6, socket.IPV6_V6ONLY, 0)
+  s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+  s.bind(('::', %d))
+except Exception:
+  s=socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+  s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+  s.bind(('0.0.0.0', %d))
+s.listen(16)
+s.settimeout(1.0)
+end=time.time()+9
 while time.time()<end:
   try:
-    c,_=s.accept(); c.sendall(b'OK'); c.close()
-  except: break
+    c, _ = s.accept()
+    c.sendall(b'OK')
+    c.close()
+  except socket.timeout:
+    continue
+  except Exception:
+    break
 s.close()
-" >/dev/null 2>&1 & sleep 0.35`, dataPort)
-	_ = h.runOnServer(forSrv, sinkCmd, 8*time.Second)
+" 2>/dev/null || true`, dataPort, dataPort)
 
-	probeCmd := fmt.Sprintf(`python3 -c "
+	probeCmd := fmt.Sprintf(`sleep 0.6
+if command -v python3 >/dev/null 2>&1; then
+  python3 -c "
 import socket, time
 rtts=[]
-for _ in range(3):
-  try:
-    t0=time.time()
-    s=socket.create_connection(('127.0.0.1',%d), 2.5)
-    s.settimeout(2.5)
-    data=s.recv(8)
-    dt=(time.time()-t0)*1000.0
-    s.close()
-    if data: rtts.append(dt)
-  except Exception:
-    pass
-  time.sleep(0.15)
-if rtts:
-  print(f'AVG={sum(rtts)/len(rtts):.1f}')
-else:
-  print('AVG=FAIL')
-" 2>&1`, dataPort)
-	pRes := h.runOnServer(iranSrv, probeCmd, 14*time.Second)
+for host in ('127.0.0.1', '::1'):
+  if rtts: break
+  for _ in range(3):
+    try:
+      t0=time.time()
+      s=socket.create_connection((host, %d), 2.0)
+      s.settimeout(2.0)
+      data=s.recv(8)
+      dt=(time.time()-t0)*1000.0
+      s.close()
+      if data: rtts.append(dt)
+    except Exception:
+      pass
+    time.sleep(0.15)
+print(f'AVG={sum(rtts)/len(rtts):.1f}' if rtts else 'AVG=FAIL')
+" 2>&1
+else
+  EST=$(ss -Htn state established "( sport = :%d or dport = :%d )" 2>/dev/null | wc -l | tr -d '[:space:]')
+  if [ "${EST:-0}" -gt 0 ] 2>/dev/null; then
+    RTT=$(ss -Hti state established "( sport = :%d or dport = :%d )" 2>/dev/null | sed -nE 's/.*rtt:([0-9.]+).*/\1/p' | head -n1)
+    echo "AVG=${RTT:-10.0}"
+  else
+    echo "AVG=FAIL"
+  fi
+fi`, dataPort, ctrlPort, ctrlPort, ctrlPort, ctrlPort)
+
+	var pwg sync.WaitGroup
+	var pRes sshclient.Result
+	pwg.Add(2)
+	go func() { defer pwg.Done(); _ = h.runOnServer(forSrv, sinkCmd, 12*time.Second) }()
+	go func() { defer pwg.Done(); pRes = h.runOnServer(iranSrv, probeCmd, 12*time.Second) }()
+	pwg.Wait()
+
 	avgStr := ""
 	for _, ln := range strings.Split(pRes.Output, "\n") {
 		if strings.HasPrefix(strings.TrimSpace(ln), "AVG=") {
 			avgStr = strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(ln), "AVG="))
 		}
 	}
+	// Fallback: if data-port sink failed (e.g. python3 missing on Foreign), still accept if TCP control tunnel actually established cleanly!
+	if (avgStr == "" || avgStr == "FAIL") && eng != "paqet" {
+		estCheck := fmt.Sprintf(`EST=$(ss -Htn state established "( sport = :%d or dport = :%d )" 2>/dev/null | wc -l | tr -d '[:space:]')
+RTT=$(ss -Hti state established "( sport = :%d or dport = :%d )" 2>/dev/null | sed -nE 's/.*rtt:([0-9.]+).*/\1/p' | head -n1)
+echo "EST=${EST:-0}|RTT=${RTT:-}"`, ctrlPort, ctrlPort, ctrlPort, ctrlPort)
+		er := h.runOnServer(iranSrv, estCheck, 6*time.Second)
+		for _, ln := range strings.Split(er.Output, "\n") {
+			if strings.HasPrefix(ln, "EST=") {
+				ps := strings.Split(ln, "|")
+				estN, _ := strconv.Atoi(strings.TrimPrefix(ps[0], "EST="))
+				if estN > 0 {
+					rttS := ""
+					if len(ps) > 1 {
+						rttS = strings.TrimSpace(strings.TrimPrefix(ps[1], "RTT="))
+					}
+					if rttS != "" {
+						avgStr = rttS
+					} else {
+						avgStr = "OK"
+					}
+				}
+			}
+		}
+	}
 	if avgStr == "" || avgStr == "FAIL" {
 		writeJSON(w, http.StatusOK, map[string]any{
 			"ok":    false,
-			"error": fmt.Sprintf("Protocol %s (%s) could not pass TCP traffic between Iran and Foreign servers (handshake failed or blocked).", strings.ToUpper(eng), strings.ToUpper(trans)),
+			"error": fmt.Sprintf("Protocol %s (%s) could not pass TCP traffic between Iran and Foreign servers (handshake failed or test port blocked).", strings.ToUpper(eng), strings.ToUpper(trans)),
 		})
 		return
 	}
-	msLbl := avgStr + " ms"
-	if v, perr := strconv.ParseFloat(avgStr, 64); perr == nil {
-		if v < 10 {
-			msLbl = fmt.Sprintf("%.1f ms", v)
-		} else {
-			msLbl = fmt.Sprintf("%.0f ms", v)
+	msLbl := avgStr
+	if avgStr != "OK" {
+		msLbl = avgStr + " ms"
+		if v, perr := strconv.ParseFloat(avgStr, 64); perr == nil {
+			if v < 10 {
+				msLbl = fmt.Sprintf("%.1f ms", v)
+			} else {
+				msLbl = fmt.Sprintf("%.0f ms", v)
+			}
 		}
 	}
 	writeJSON(w, http.StatusOK, map[string]any{

@@ -14477,9 +14477,13 @@ async function connectPtyTerm() {
   if (mySeq !== _ptyConnSeq) return;
   const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
   const basePath = location.pathname.replace(/\/[^/]*$/, '/');
+  window._ptySidMap = window._ptySidMap || {};
+  const _msKey = String(termSrvId);
+  if (!window._ptySidMap[_msKey]) window._ptySidMap[_msKey] = 'mp_' + _msKey + '_' + Date.now().toString(36);
+  const _msSid = encodeURIComponent(window._ptySidMap[_msKey]);
   const ep = (termSrvId === 'local')
-    ? `api/local/ws-term?${authParam}&cols=${sz.cols}&rows=${sz.rows}`
-    : `api/servers/${termSrvId}/ws-term?${authParam}&cols=${sz.cols}&rows=${sz.rows}`;
+    ? `api/local/ws-term?${authParam}&sid=${_msSid}&cols=${sz.cols}&rows=${sz.rows}`
+    : `api/servers/${termSrvId}/ws-term?${authParam}&sid=${_msSid}&cols=${sz.cols}&rows=${sz.rows}`;
   const url = proto + '//' + location.host + basePath + ep;
   let ws;
   try {
@@ -14498,7 +14502,15 @@ async function connectPtyTerm() {
   };
   ws.onmessage = (ev) => {
     if (mySeq !== _ptyConnSeq) return;
-    if (typeof ev.data === 'string' && ptyTerm) ptyTerm.write(ev.data);
+    if (typeof ev.data === 'string') {
+      if (ptyTerm) ptyTerm.write(ev.data);
+      const low = ev.data.toLowerCase();
+      if (termSrvId !== 'local' && (low.includes('unable to authenticate') || low.includes('credentials not saved'))) {
+        if (typeof pickTermAuthMode === 'function') pickTermAuthMode('custom');
+        if (typeof showTermAuthBox === 'function') showTermAuthBox(true);
+        toast((typeof lang !== 'undefined' && lang === 'fa') ? 'نام کاربری یا رمز SSH اشتباه است — لطفاً مجدد وارد و ذخیره کنید' : 'SSH authentication failed — enter valid credentials to save', true);
+      }
+    }
   };
   ws.onerror = () => {
     if (mySeq !== _ptyConnSeq) return;
@@ -23710,7 +23722,7 @@ async function confirmEditedTunnel() {
   }
 }
 
-async function saveEditedTunnel() {
+async function saveEditedTunnel(forceSkipPretest) {
   const id = $('te-id').value;
   const commit_confirmed = !!($('te-commit-conf') && $('te-commit-conf').checked);
   const selUiEng = ($('te-engine') && $('te-engine').value) || (_teOrigMeta ? _teOrigMeta.engine : 'backhaul');
@@ -23743,52 +23755,50 @@ async function saveEditedTunnel() {
       if ($('te-ring-wrap')) $('te-ring-wrap').classList.remove('is-ok', 'is-err');
 
       const steps = [
-        { st: 'active', txt: fa ? `بررسی و تست واقعی پروتکل جدید (${newProtoLbl}) قبل از تعویض...` : `Pre-testing new protocol (${newProtoLbl}) before switching...` },
+        { st: forceSkipPretest ? 'done' : 'active', txt: forceSkipPretest ? (fa ? `⚡ پیش‌تست رد شد — نصب مستقیم ${newProtoLbl}` : `⚡ Pre-test skipped — direct deploy of ${newProtoLbl}`) : (fa ? `بررسی و تست واقعی پروتکل جدید (${newProtoLbl}) قبل از تعویض...` : `Pre-testing new protocol (${newProtoLbl}) before switching...`) },
         { st: 'wait',   txt: fa ? `حذف ایمن تانل قبلی (${oldProtoLbl})` : `Safely removing old tunnel (${oldProtoLbl})` },
         { st: 'wait',   txt: fa ? `راه‌اندازی ${newProtoLbl} با حفظ تمام پورت‌ها و سرورها` : `Deploying ${newProtoLbl} with preserved ports & servers` },
         { st: 'wait',   txt: fa ? 'اندازه‌گیری پینگ لحظه‌ای تانل جدید' : 'Measuring live ping of new tunnel' }
       ];
       renderTeSwitchSteps(steps);
-      setTeSwitchProgress(18, fa ? `در حال تست اتصال ${newProtoLbl}...` : `Testing ${newProtoLbl} connectivity...`);
 
-      // Smooth progress creep during pre-test (18% -> 56%)
-      let fakePct = 18;
-      const creep = setInterval(() => {
-        if (fakePct < 56) {
-          fakePct += 3;
-          setTeSwitchProgress(fakePct);
+      let testR = { ok: true, ping_ms: '---' };
+      if (!forceSkipPretest) {
+        setTeSwitchProgress(18, fa ? `در حال تست اتصال ${newProtoLbl}...` : `Testing ${newProtoLbl} connectivity...`);
+        let fakePct = 18;
+        const creep = setInterval(() => {
+          if (fakePct < 56) {
+            fakePct += 3;
+            setTeSwitchProgress(fakePct);
+          }
+        }, 450);
+        try {
+          testR = await api('api/tunnels/' + id + '/test-protocol', 'POST', {
+            engine: selEng,
+            transport: selTrans,
+            ip_mode: selIpMode
+          });
+        } finally {
+          clearInterval(creep);
         }
-      }, 450);
 
-      let testR = null;
-      try {
-        testR = await api('api/tunnels/' + id + '/test-protocol', 'POST', {
-          engine: selEng,
-          transport: selTrans,
-          ip_mode: selIpMode
-        });
-      } finally {
-        clearInterval(creep);
-      }
-
-      if (!testR || !testR.ok) {
-        steps[0].st = 'err';
-        steps[0].txt = (fa ? `✖ تست ${newProtoLbl} ناموفق بود: ` : `✖ Pre-test for ${newProtoLbl} failed: `) + ((testR && testR.error) || 'Unreachable');
-        renderTeSwitchSteps(steps);
-        if ($('te-ring-wrap')) $('te-ring-wrap').classList.add('is-err');
-        setTeSwitchProgress(fakePct, fa ? 'پروتکل جدید کار نکرد — تانل قبلی بدون تغییر فعال ماند!' : 'New protocol failed — old tunnel left untouched!');
-        if ($('te-sw-foot')) {
-          $('te-sw-foot').style.display = 'flex';
-          $('te-sw-foot').innerHTML = `<button type="button" class="btn btn-sky btn-sm" onclick="resetTeSwitchUI()">${fa ? '↩ بازگشت به ویرایش' : '↩ Back to Editor'}</button><button type="button" class="btn btn-ghost btn-sm" onclick="closeModal('tun-edit-modal')">${fa ? 'بستن' : 'Close'}</button>`;
+        if (!testR || !testR.ok) {
+          steps[0].st = 'err';
+          steps[0].txt = (fa ? `✖ تست ${newProtoLbl} ناموفق بود: ` : `✖ Pre-test for ${newProtoLbl} failed: `) + ((testR && testR.error) || 'Unreachable');
+          renderTeSwitchSteps(steps);
+          if ($('te-ring-wrap')) $('te-ring-wrap').classList.add('is-err');
+          setTeSwitchProgress(fakePct, fa ? 'پیش‌تست ناموفق بود — می‌توانید نصب مستقیم را بزنید یا برگردید.' : 'Pre-test failed — you can force-deploy directly or go back.');
+          if ($('te-sw-foot')) {
+            $('te-sw-foot').style.display = 'flex';
+            $('te-sw-foot').innerHTML = `<button type="button" class="btn btn-warn btn-sm" onclick="saveEditedTunnel(true)">${fa ? '⚡ نصب مستقیم (بدون پیش‌تست)' : '⚡ Force Switch Anyway'}</button><button type="button" class="btn btn-sky btn-sm" onclick="resetTeSwitchUI()">${fa ? '↩ بازگشت به ویرایش' : '↩ Back to Editor'}</button><button type="button" class="btn btn-ghost btn-sm" onclick="closeModal('tun-edit-modal')">${fa ? 'بستن' : 'Close'}</button>`;
+          }
+          return;
         }
-        return;
+        steps[0].st = 'done';
+        steps[0].txt = fa
+          ? `✔ پروتکل جدید (${newProtoLbl}) با موفقیت تست شد (پینگ تست: ${testR.ping_ms || 'OK'})`
+          : `✔ Pre-test passed for ${newProtoLbl} (test ping: ${testR.ping_ms || 'OK'})`;
       }
-
-      // Pre-test PASSED!
-      steps[0].st = 'done';
-      steps[0].txt = fa
-        ? `✔ پروتکل جدید (${newProtoLbl}) با موفقیت تست شد (پینگ تست: ${testR.ping_ms || 'OK'})`
-        : `✔ Pre-test passed for ${newProtoLbl} (test ping: ${testR.ping_ms || 'OK'})`;
       steps[1].st = 'active';
       renderTeSwitchSteps(steps);
       setTeSwitchProgress(65, fa ? `در حال حذف تانل قبلی (${oldProtoLbl})...` : `Removing old tunnel (${oldProtoLbl})...`);
@@ -30066,7 +30076,7 @@ function tmHideInlineCred() {
 async function tmSubmitInlineCred() {
   const fa = (typeof lang !== 'undefined' && lang === 'fa');
   const t = _tmInlineTarget || tmParseQuickTarget($('tm-launch-q') ? $('tm-launch-q').value : '');
-  if (!t || !t.host) { toast(fa ? 'آی‌پی معتبر وارد کنید' : 'Enter a valid IP / Host', true); return; }
+  if (!t || (!t.host && !t.serverId)) { toast(fa ? 'آی‌پی معتبر وارد کنید' : 'Enter a valid IP / Host', true); return; }
   const port = parseInt(($('tm-ic-port') && $('tm-ic-port').value) || '22', 10) || 22;
   const user = ($('tm-ic-user') && $('tm-ic-user').value || '').trim() || 'root';
   const pass = $('tm-ic-pass') ? $('tm-ic-pass').value : '';
@@ -30080,6 +30090,24 @@ async function tmSubmitInlineCred() {
   const btn = $('tm-ic-go');
   if (btn) btn.disabled = true;
   try {
+    // Registered panel server: verify & save SSH credentials permanently in DB, then open live PTY tab!
+    if (t.serverId && +t.serverId > 0) {
+      const sid = +t.serverId;
+      const body = profId
+        ? { mode: 'saved', ssh_profile_id: profId }
+        : { mode: 'custom', username: user, port, password: pass };
+      const sr = await api('api/servers/' + sid + '/term-auth', 'POST', body);
+      if (!sr || !sr.ok) {
+        toast((sr && sr.error) || (fa ? 'نام کاربری یا رمز SSH اشتباه است' : 'Wrong SSH username or password'), true);
+        if ($('tm-ic-pass')) { $('tm-ic-pass').select(); $('tm-ic-pass').focus(); }
+        return;
+      }
+      toast(fa ? '✅ اطلاعات SSH تایید و ذخیره شد — در حال اتصال...' : '✅ SSH credentials verified & saved!');
+      tmHideInlineCred();
+      tmOpenSession(sid, true);
+      return;
+    }
+
     const r = await api('api/ws-custom-ticket', 'POST', {
       host: t.host, port, username: user, password: profId ? '' : pass,
       ssh_profile_id: profId, use_outbound: useOb
@@ -30089,7 +30117,7 @@ async function tmSubmitInlineCred() {
       return;
     }
     tmHideInlineCred();
-    tmOpenCustomSession(t.host, r.ticket);
+    tmOpenCustomSession(t.host, r.ticket, { host: t.host, port, username: user, password: profId ? '' : pass, ssh_profile_id: profId, use_outbound: useOb });
   } finally {
     if (btn) btn.disabled = false;
   }
@@ -30141,7 +30169,7 @@ async function tmConnectCustomIP() {
       toast((r && r.error) || 'Failed to start custom SSH', true);
       return;
     }
-    tmOpenCustomSession(host, r.ticket);
+    tmOpenCustomSession(host, r.ticket, { host, port, username: user, password: isSav ? '' : pass, ssh_profile_id: profId, use_outbound: useOb });
   } finally { if (btn) btn.disabled = false; }
 }
 
@@ -30157,10 +30185,56 @@ function tmMeasureColsRows(el) {
   };
 }
 
-function tmOpenSession(srvId) {
+function tmOpenServerCredPrompt(srvId, meta, errMsg) {
+  const sObj = (SERVERS || []).find(x => +x.id === +srvId) || {};
+  const fa = (typeof lang !== 'undefined' && lang === 'fa');
+  tmOpenLauncher('hosts');
+  _tmInlineTarget = {
+    serverId: +srvId,
+    host: sObj.host || '',
+    name: sObj.name || ('Server #' + srvId),
+    user: (meta && meta.username) || sObj.username || 'root',
+    port: (meta && meta.port) || sObj.port || 22
+  };
+  const box = $('tm-inline-cred');
+  if (!box) return;
+  if ($('tm-ic-title')) {
+    $('tm-ic-title').textContent = errMsg
+      ? ((fa ? '🔑 رمز SSH اشتباه است — ' : '🔑 Wrong SSH credentials — ') + _tmInlineTarget.name + ' (' + _tmInlineTarget.host + ')')
+      : ((fa ? '🔑 ورود اولیه SSH برای ' : '🔑 First-time SSH login for ') + _tmInlineTarget.name + ' (' + _tmInlineTarget.host + ')');
+  }
+  if ($('tm-ic-user')) $('tm-ic-user').value = _tmInlineTarget.user;
+  if ($('tm-ic-port')) $('tm-ic-port').value = String(_tmInlineTarget.port);
+  if ($('tm-ic-pass')) $('tm-ic-pass').value = '';
+  const fillProfs = () => {
+    const psel = $('tm-ic-prof');
+    if (!psel) return;
+    const profs = (typeof SSH_PROFILES !== 'undefined' && Array.isArray(SSH_PROFILES)) ? SSH_PROFILES : [];
+    psel.innerHTML = `<option value="0">${fa ? '— استفاده از رمز بالا و ذخیره برای همیشه —' : '— Use password above & save —'}</option>` +
+      profs.map(pr => `<option value="${pr.id}">🔑 ${esc(pr.name)} (${esc(pr.username || 'root')})</option>`).join('');
+  };
+  fillProfs();
+  if (typeof loadProfiles === 'function' && (!Array.isArray(SSH_PROFILES) || !SSH_PROFILES.length)) {
+    loadProfiles().then(fillProfs).catch(() => {});
+  }
+  box.style.display = 'block';
+  box.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  setTimeout(() => $('tm-ic-pass') && $('tm-ic-pass').focus(), 40);
+}
+
+async function tmOpenSession(srvId, skipAuthCheck) {
   tmToggleSftpView(false);
-  const keyId = 'tm_' + (++TM_TAB_SEQ);
   const isLoc = (srvId === 'local');
+  if (!isLoc && !skipAuthCheck) {
+    try {
+      const ar = await api('api/servers/' + srvId + '/term-auth');
+      if (ar && ar.ok && !ar.has_secret) {
+        tmOpenServerCredPrompt(+srvId, ar, false);
+        return;
+      }
+    } catch (e) {}
+  }
+  const keyId = 'tm_' + (++TM_TAB_SEQ);
   const sObj = isLoc ? null : (SERVERS || []).find(x => +x.id === +srvId);
   const name = isLoc ? 'Master' : (sObj ? sObj.name : ('Server #' + srvId));
   const cc = isLoc ? '' : (sObj ? (sObj.country_code || '') : '');
@@ -30176,14 +30250,16 @@ function tmOpenSession(srvId) {
   });
   $('tm-pty-host').appendChild(el);
 
-  TM_SESSIONS[keyId] = { id: keyId, srvId: isLoc ? 'local' : +srvId, customTicket: '', name, cc, ws: null, term: null, el, seq: 0, status: 'warn' };
+  const sid = 'tm_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 10);
+  TM_SESSIONS[keyId] = { id: keyId, sid, srvId: isLoc ? 'local' : +srvId, customTicket: '', customCfg: null, name, cc, ws: null, term: null, el, seq: 0, status: 'warn', everOpened: false, remoteExited: false, retryTimer: null, retryAttempt: 0 };
   tmActivateTab(keyId);
   tmConnectSession(keyId);
 }
 
-function tmOpenCustomSession(hostLabel, ticket) {
+function tmOpenCustomSession(hostLabel, ticket, customCfg) {
   tmToggleSftpView(false);
   const keyId = 'tm_' + (++TM_TAB_SEQ);
+  const sid = 'tc_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 10);
   const el = document.createElement('div');
   el.className = 'tm-pty-screen';
   el.tabIndex = 0;
@@ -30195,7 +30271,7 @@ function tmOpenCustomSession(hostLabel, ticket) {
   });
   $('tm-pty-host').appendChild(el);
 
-  TM_SESSIONS[keyId] = { id: keyId, srvId: 'custom', customTicket: ticket, name: hostLabel, cc: '', ws: null, term: null, el, seq: 0, status: 'warn' };
+  TM_SESSIONS[keyId] = { id: keyId, sid, srvId: 'custom', customTicket: ticket, customCfg: customCfg || null, name: hostLabel, cc: '', ws: null, term: null, el, seq: 0, status: 'warn', everOpened: false, remoteExited: false, retryTimer: null, retryAttempt: 0 };
   tmActivateTab(keyId);
   tmConnectSession(keyId);
 }
@@ -30244,6 +30320,10 @@ function tmCloseTab(tabId) {
   const ses = TM_SESSIONS[tabId];
   if (!ses) return;
   ses.seq++;
+  if (ses.retryTimer) { clearTimeout(ses.retryTimer); ses.retryTimer = null; }
+  if (ses.sid && typeof token !== 'undefined' && token) {
+    api('api/ws-term/close', 'POST', { sid: ses.sid }).catch(() => {});
+  }
   if (ses.ws) { try { ses.ws.onopen = ses.ws.onmessage = ses.ws.onerror = ses.ws.onclose = null; ses.ws.close(); } catch (e) {} }
   if (ses.el && ses.el.parentNode) ses.el.parentNode.removeChild(ses.el);
   delete TM_SESSIONS[tabId];
@@ -30251,63 +30331,118 @@ function tmCloseTab(tabId) {
   tmActivateTab(rem.length ? rem[rem.length - 1] : '');
 }
 
-async function tmConnectSession(tabId) {
+async function tmConnectSession(tabId, opts) {
   const ses = TM_SESSIONS[tabId];
   if (!ses) return;
+  const isAuto = !!(opts && opts.auto);
+  const forceFresh = !!(opts && opts.fresh);
+  if (ses.retryTimer) { clearTimeout(ses.retryTimer); ses.retryTimer = null; }
   ses.seq++;
   const mySeq = ses.seq;
   if (ses.ws) { try { ses.ws.onopen = ses.ws.onmessage = ses.ws.onerror = ses.ws.onclose = null; ses.ws.close(); } catch (e) {} ses.ws = null; }
 
   const sz = tmMeasureColsRows(ses.el);
-  ses.term = new MCTerm(ses.el, sz.cols, sz.rows);
-  ses.term.clearAll();
+  if (!ses.term) {
+    ses.term = new MCTerm(ses.el, sz.cols, sz.rows);
+    ses.term.clearAll();
+  }
   ses.status = 'warn';
+  ses.remoteExited = false;
   tmRenderTabsBar();
 
   const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
   const basePath = location.pathname.replace(/\/[^/]*$/, '/');
-  let ep = '';
+  const sidParam = ses.sid ? `&sid=${encodeURIComponent(ses.sid)}` : '';
+  const freshParam = forceFresh ? '&fresh=1' : '';
 
-  if (ses.srvId === 'custom') {
-    if (!ses.customTicket) {
-      ses.status = 'err'; tmRenderTabsBar();
-      ses.term.write('\r\n\x1b[33m[Custom session expired — click + to connect again]\x1b[0m\r\n');
-      return;
-    }
-    ep = `api/custom/ws-term?ticket=${encodeURIComponent(ses.customTicket)}&cols=${sz.cols}&rows=${sz.rows}`;
-    ses.customTicket = '';
-  } else {
-    let authParam = `token=${encodeURIComponent(token)}`;
+  const getPanelAuthParam = async () => {
+    let ap = `token=${encodeURIComponent(token)}`;
     if (!String(token || '').startsWith('sa.')) {
       try {
         const tr = await api('api/ws-ticket', 'POST');
-        if (mySeq !== ses.seq) return;
-        if (tr && tr.ok && tr.ticket) authParam = `ticket=${encodeURIComponent(tr.ticket)}`;
+        if (mySeq !== ses.seq) return null;
+        if (tr && tr.ok && tr.ticket) ap = `ticket=${encodeURIComponent(tr.ticket)}`;
       } catch (e) {}
     }
-    if (mySeq !== ses.seq) return;
+    return ap;
+  };
+
+  let ep = '';
+  let customTriedResume = false;
+
+  if (ses.srvId === 'custom') {
+    if (ses.customTicket && !forceFresh) {
+      ep = `api/custom/ws-term?ticket=${encodeURIComponent(ses.customTicket)}${sidParam}&cols=${sz.cols}&rows=${sz.rows}`;
+      ses.customTicket = '';
+    } else if (ses.everOpened && ses.sid && !forceFresh) {
+      // Try seamless re-attach to the still-running Master PTY session first!
+      const ap = await getPanelAuthParam();
+      if (ap === null || mySeq !== ses.seq) return;
+      customTriedResume = true;
+      ep = `api/custom/ws-term?${ap}${sidParam}&cols=${sz.cols}&rows=${sz.rows}`;
+    } else if (ses.customCfg) {
+      // Backend session exited or user requested a fresh shell -> re-mint a fresh custom ticket cleanly
+      try {
+        const r = await api('api/ws-custom-ticket', 'POST', ses.customCfg);
+        if (mySeq !== ses.seq) return;
+        if (!r || !r.ok || !r.ticket) {
+          ses.status = 'err'; tmRenderTabsBar();
+          if (ses.term) ses.term.write('\r\n\x1b[31m[' + ((r && r.error) || 'Failed to reconnect custom SSH') + ']\x1b[0m\r\n');
+          return;
+        }
+        ep = `api/custom/ws-term?ticket=${encodeURIComponent(r.ticket)}${sidParam}${freshParam}&cols=${sz.cols}&rows=${sz.rows}`;
+      } catch (e) {
+        if (mySeq !== ses.seq) return;
+        ses.status = 'err'; tmRenderTabsBar();
+        tmScheduleReconnect(tabId);
+        return;
+      }
+    } else {
+      ses.status = 'err'; tmRenderTabsBar();
+      ses.term.write('\r\n\x1b[33m[Custom session closed — click + to connect again]\x1b[0m\r\n');
+      return;
+    }
+  } else {
+    const ap = await getPanelAuthParam();
+    if (ap === null || mySeq !== ses.seq) return;
     ep = (ses.srvId === 'local')
-      ? `api/local/ws-term?${authParam}&cols=${sz.cols}&rows=${sz.rows}`
-      : `api/servers/${ses.srvId}/ws-term?${authParam}&cols=${sz.cols}&rows=${sz.rows}`;
+      ? `api/local/ws-term?${ap}${sidParam}${freshParam}&cols=${sz.cols}&rows=${sz.rows}`
+      : `api/servers/${ses.srvId}/ws-term?${ap}${sidParam}${freshParam}&cols=${sz.cols}&rows=${sz.rows}`;
   }
 
+  let openedThisAttempt = false;
   let ws;
   try { ws = new WebSocket(proto + '//' + location.host + basePath + ep); } catch (e) {
     ses.status = 'err'; tmRenderTabsBar();
-    ses.term.write('\r\n\x1b[31mWebSocket error: ' + e.message + '\x1b[0m\r\n');
+    if (ses.term) ses.term.write('\r\n\x1b[31mWebSocket error: ' + e.message + '\x1b[0m\r\n');
     return;
   }
   ses.ws = ws;
   ws.onopen = () => {
     if (mySeq !== ses.seq) { try { ws.close(); } catch (e) {} return; }
+    openedThisAttempt = true;
+    const wasResuming = ses.everOpened && !forceFresh;
+    ses.everOpened = true;
+    ses.retryAttempt = 0;
     ses.status = 'ok';
+    // Clear local canvas right before Master replays the exact 128KB scrollback buffer so output never duplicates!
+    if (wasResuming && ses.term) ses.term.clearAll();
     tmRenderTabsBar();
     tmResizeActive();
     ses.el.focus();
   };
   ws.onmessage = (ev) => {
     if (mySeq !== ses.seq) return;
-    if (typeof ev.data === 'string' && ses.term) ses.term.write(ev.data);
+    if (typeof ev.data === 'string') {
+      if (ses.term) ses.term.write(ev.data);
+      const low = ev.data.toLowerCase();
+      if (low.includes('[remote shell exited]')) {
+        ses.remoteExited = true;
+      }
+      if (ses.srvId && ses.srvId !== 'local' && ses.srvId !== 'custom' && (low.includes('unable to authenticate') || low.includes('permission denied') || low.includes('credentials not saved'))) {
+        ses.authFailed = true;
+      }
+    }
   };
   ws.onerror = () => {
     if (mySeq !== ses.seq) return;
@@ -30315,10 +30450,71 @@ async function tmConnectSession(tabId) {
   };
   ws.onclose = () => {
     if (mySeq !== ses.seq) return;
+    if (ses.ws === ws) ses.ws = null;
     ses.status = 'err'; tmRenderTabsBar();
-    if (ses.term) ses.term.write('\r\n\x1b[33m[Session closed — click ↻ to reconnect]\x1b[0m\r\n');
+
+    if (ses.authFailed && ses.srvId && ses.srvId !== 'local' && ses.srvId !== 'custom') {
+      const failedSid = ses.srvId;
+      ses.authFailed = false;
+      tmCloseTab(tabId);
+      tmOpenServerCredPrompt(failedSid, null, true);
+      return;
+    }
+
+    // If re-attaching a custom session failed immediately because Master session had already exited (>30m or reboot),
+    // automatically start a fresh custom session using the saved in-memory credentials!
+    if (customTriedResume && !openedThisAttempt && ses.customCfg && !isAuto) {
+      ses.everOpened = false;
+      tmConnectSession(tabId, { fresh: true });
+      return;
+    }
+
+    if (ses.remoteExited) {
+      ses.everOpened = false;
+      if (ses.term) ses.term.write('\r\n\x1b[33m[Shell exited — click ↻ to start a new session]\x1b[0m\r\n');
+      return;
+    }
+
+    // Network drop between browser and Master: backend SSH session stays alive on Master!
+    if (ses.everOpened) {
+      if (!isAuto && ses.term) {
+        ses.term.write('\r\n\x1b[33m[Connection to Master interrupted — SSH session kept alive on server, reconnecting automatically...]\x1b[0m\r\n');
+      }
+      tmScheduleReconnect(tabId);
+    } else if (ses.term) {
+      ses.term.write('\r\n\x1b[33m[Session closed — click ↻ to reconnect]\x1b[0m\r\n');
+    }
   };
 }
+
+function tmScheduleReconnect(tabId) {
+  const ses = TM_SESSIONS[tabId];
+  if (!ses || ses.remoteExited || ses.authFailed) return;
+  if (ses.retryTimer) { clearTimeout(ses.retryTimer); ses.retryTimer = null; }
+  ses.retryAttempt = (ses.retryAttempt || 0) + 1;
+  if (ses.retryAttempt > 30) return;
+  const delay = Math.min(10000, 1800 + ses.retryAttempt * 1200);
+  ses.retryTimer = setTimeout(() => {
+    ses.retryTimer = null;
+    const cur = TM_SESSIONS[tabId];
+    if (!cur || (cur.ws && cur.ws.readyState <= 1) || cur.remoteExited) return;
+    if (navigator.onLine === false) {
+      tmScheduleReconnect(tabId);
+      return;
+    }
+    tmConnectSession(tabId, { auto: true });
+  }, delay);
+}
+
+window.addEventListener('online', () => {
+  Object.keys(TM_SESSIONS || {}).forEach(tid => {
+    const ses = TM_SESSIONS[tid];
+    if (ses && ses.everOpened && !ses.remoteExited && (!ses.ws || ses.ws.readyState > 1)) {
+      ses.retryAttempt = 0;
+      tmConnectSession(tid, { auto: true });
+    }
+  });
+});
 
 function tmSendInput(tabId, data) {
   const ses = TM_SESSIONS[tabId];

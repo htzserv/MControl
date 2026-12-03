@@ -29,6 +29,11 @@ import (
 
 const wsGUID = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11"
 
+const (
+	ptyReplayCap    = 128 * 1024       // 128 KB scrollback buffer kept on Master while client is offline
+	ptyDetachMaxAge = 30 * time.Minute // Keep detached SSH/local PTY alive for 30 min across internet drops
+)
+
 type wsTicketEntry struct {
 	user    string
 	expires time.Time
@@ -52,7 +57,7 @@ func mintWSTicket(user string) (string, error) {
 			delete(wsTickets, k)
 		}
 	}
-	wsTickets[tok] = wsTicketEntry{user: user, expires: now.Add(20 * time.Second)}
+	wsTickets[tok] = wsTicketEntry{user: user, expires: now.Add(25 * time.Second)}
 	wsTicketMu.Unlock()
 	return tok, nil
 }
@@ -87,7 +92,7 @@ func (h *Handler) handleWSTicket(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusInternalServerError, "failed to issue terminal ticket")
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "ticket": ticket, "expires_in": 20})
+	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "ticket": ticket, "expires_in": 25})
 }
 
 func checkWSOrigin(r *http.Request) bool {
@@ -145,6 +150,7 @@ func upgradeWebSocket(w http.ResponseWriter, r *http.Request) (*wsConn, error) {
 func (c *wsConn) WriteFrame(opcode byte, payload []byte) error {
 	c.wmu.Lock()
 	defer c.wmu.Unlock()
+	_ = c.conn.SetWriteDeadline(time.Now().Add(12 * time.Second))
 	var hdr [10]byte
 	hdr[0] = 0x80 | (opcode & 0x0F)
 	n := len(payload)
@@ -186,6 +192,7 @@ func (c *wsConn) ReadMessage() (byte, []byte, error) {
 	var msg []byte
 	var msgOp byte
 	for {
+		_ = c.conn.SetReadDeadline(time.Now().Add(50 * time.Second))
 		var h [2]byte
 		if _, err := io.ReadFull(c.br, h[:]); err != nil {
 			return 0, nil, err
@@ -286,133 +293,247 @@ func clampTermSize(cols, rows int) (int, int) {
 	return cols, rows
 }
 
-func (h *Handler) handleServerWSTerm(w http.ResponseWriter, r *http.Request) {
-	user, ok := h.wsAuthUser(r)
-	if !ok {
-		fail(w, http.StatusUnauthorized, "unauthorized")
+// ── Persistent Resumable Backend PTY Session Registry ────────────────────────
+// Keeps SSH & local PTY sessions alive on the Master server even when the user's
+// local internet drops, buffering recent output so reconnecting resumes seamlessly.
+
+type persistentPTY struct {
+	id         string
+	user       string
+	kind       string // "server" | "custom" | "local"
+	label      string
+	writeFn    func([]byte) error
+	resizeFn   func(cols, rows int)
+	killFn     func()
+	doneCh     chan struct{}
+	closeOnce  sync.Once
+	mu         sync.Mutex
+	ws         *wsConn
+	buf        []byte
+	closed     bool
+	detachedAt time.Time
+}
+
+var (
+	ptyRegMu         sync.Mutex
+	ptySessions      = map[string]*persistentPTY{}
+	ptyReaperOnce    sync.Once
+)
+
+func sanitizePTYSessionID(raw string) string {
+	raw = strings.TrimSpace(raw)
+	if len(raw) < 6 || len(raw) > 64 {
+		return ""
+	}
+	for i := 0; i < len(raw); i++ {
+		c := raw[i]
+		ok := (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '_' || c == '-'
+		if !ok {
+			return ""
+		}
+	}
+	return raw
+}
+
+func ensurePTYReaper() {
+	ptyReaperOnce.Do(func() {
+		go func() {
+			tk := time.NewTicker(1 * time.Minute)
+			defer tk.Stop()
+			for range tk.C {
+				now := time.Now()
+				var stale []*persistentPTY
+				ptyRegMu.Lock()
+				for k, s := range ptySessions {
+					s.mu.Lock()
+					isDead := s.closed || (s.ws == nil && !s.detachedAt.IsZero() && now.Sub(s.detachedAt) > ptyDetachMaxAge)
+					s.mu.Unlock()
+					if isDead {
+						delete(ptySessions, k)
+						stale = append(stale, s)
+					}
+				}
+				ptyRegMu.Unlock()
+				for _, s := range stale {
+					s.Terminate()
+				}
+			}
+		}()
+	})
+}
+
+func newPersistentPTY(sid, user, kind, label string, writeFn func([]byte) error, resizeFn func(int, int), killFn func()) *persistentPTY {
+	ensurePTYReaper()
+	if sid == "" {
+		var b [10]byte
+		_, _ = rand.Read(b[:])
+		sid = "ps_" + hex.EncodeToString(b[:])
+	}
+	s := &persistentPTY{
+		id:       sid,
+		user:     user,
+		kind:     kind,
+		label:    label,
+		writeFn:  writeFn,
+		resizeFn: resizeFn,
+		killFn:   killFn,
+		doneCh:   make(chan struct{}),
+	}
+	var old *persistentPTY
+	ptyRegMu.Lock()
+	old = ptySessions[sid]
+	ptySessions[sid] = s
+	ptyRegMu.Unlock()
+	if old != nil && old != s {
+		old.Terminate()
+	}
+	return s
+}
+
+func lookupLivePTY(sid, user, kind string) *persistentPTY {
+	sid = sanitizePTYSessionID(sid)
+	if sid == "" {
+		return nil
+	}
+	ptyRegMu.Lock()
+	s := ptySessions[sid]
+	ptyRegMu.Unlock()
+	if s == nil {
+		return nil
+	}
+	if s.user != user || (kind != "" && s.kind != kind) {
+		return nil
+	}
+	s.mu.Lock()
+	closed := s.closed
+	s.mu.Unlock()
+	if closed {
+		return nil
+	}
+	return s
+}
+
+func (s *persistentPTY) PushOutput(chunk []byte) {
+	if len(chunk) == 0 {
 		return
 	}
-	if strings.HasPrefix(user, "viewer:") || strings.HasPrefix(user, "operator:") {
-		fail(w, http.StatusForbidden, "admin privileges required to open interactive terminal")
+	s.mu.Lock()
+	s.buf = append(s.buf, chunk...)
+	if len(s.buf) > ptyReplayCap {
+		s.buf = append([]byte(nil), s.buf[len(s.buf)-ptyReplayCap:]...)
+	}
+	ws := s.ws
+	s.mu.Unlock()
+	if ws != nil {
+		if err := ws.WriteText(chunk); err != nil {
+			s.detachWS(ws)
+			ws.Close()
+		}
+	}
+}
+
+func (s *persistentPTY) detachWS(ws *wsConn) {
+	s.mu.Lock()
+	if s.ws == ws {
+		s.ws = nil
+		s.detachedAt = time.Now()
+	}
+	s.mu.Unlock()
+}
+
+func (s *persistentPTY) Finish() {
+	s.closeOnce.Do(func() {
+		s.mu.Lock()
+		s.closed = true
+		ws := s.ws
+		s.ws = nil
+		s.mu.Unlock()
+
+		ptyRegMu.Lock()
+		if ptySessions[s.id] == s {
+			delete(ptySessions, s.id)
+		}
+		ptyRegMu.Unlock()
+
+		close(s.doneCh)
+		if ws != nil {
+			_ = ws.WriteText([]byte("\r\n\x1b[33m[Remote shell exited]\x1b[0m\r\n"))
+			ws.Close()
+		}
+		if s.killFn != nil {
+			s.killFn()
+		}
+	})
+}
+
+func (s *persistentPTY) Terminate() {
+	s.Finish()
+}
+
+// ServeWS attaches a browser WebSocket to this persistent PTY session, replaying buffered output
+// if re-attaching after an internet drop, and leaves the underlying PTY alive if the WS drops.
+func (s *persistentPTY) ServeWS(ws *wsConn, cols, rows int, isReattach bool) {
+	s.mu.Lock()
+	if s.closed {
+		s.mu.Unlock()
+		_ = ws.WriteText([]byte("\r\n\x1b[33m[Remote shell exited]\x1b[0m\r\n"))
+		ws.Close()
 		return
 	}
-	id, ok := pathID(w, r)
-	if !ok {
-		return
+	prevWS := s.ws
+	s.ws = ws
+	s.detachedAt = time.Time{}
+	var replay []byte
+	if len(s.buf) > 0 {
+		replay = append([]byte(nil), s.buf...)
 	}
-	srv, err := h.store.GetServerWithSecret(id)
-	if err != nil {
-		fail(w, http.StatusNotFound, "server not found")
-		return
-	}
-	if strings.TrimSpace(srv.Password) == "" {
-		fail(w, http.StatusBadRequest, "SSH credentials not saved for this server")
-		return
+	s.mu.Unlock()
+
+	if prevWS != nil && prevWS != ws {
+		prevWS.Close()
 	}
 
-	cols, _ := strconv.Atoi(r.URL.Query().Get("cols"))
-	rows, _ := strconv.Atoi(r.URL.Query().Get("rows"))
-	cols, rows = clampTermSize(cols, rows)
-
-	ws, err := upgradeWebSocket(w, r)
-	if err != nil {
-		log.Printf("[ws-term] upgrade failed for server %d: %v", id, err)
-		return
+	if len(replay) > 0 {
+		if err := ws.WriteText(replay); err != nil {
+			s.detachWS(ws)
+			ws.Close()
+			return
+		}
 	}
-	defer ws.Close()
-
-	_ = ws.WriteText([]byte("\x1b[36mConnecting via SSH PTY to " + srv.Host + "...\x1b[0m\r\n"))
-
-	client, fp, err := sshclient.Dial(h.targetOfSrv(srv), 12*time.Second)
-	if err != nil {
-		_ = ws.WriteText([]byte("\r\n\x1b[31mSSH connection failed: " + err.Error() + "\x1b[0m\r\n"))
-		return
+	if s.resizeFn != nil {
+		s.resizeFn(cols, rows)
 	}
-	defer client.Close()
-	if fp != "" && srv.HostKey == "" {
-		_ = h.store.SetHostKey(srv.ID, fp)
+	if isReattach {
+		log.Printf("[ws-term] resumed persistent %s PTY (%s, sid=%s) for %s", s.kind, s.label, s.id, s.user)
 	}
 
-	sess, err := client.NewSession()
-	if err != nil {
-		_ = ws.WriteText([]byte("\r\n\x1b[31mFailed to open SSH session: " + err.Error() + "\x1b[0m\r\n"))
-		return
-	}
-	defer sess.Close()
+	wsDone := make(chan struct{})
+	var wsDoneOnce sync.Once
+	stopWS := func() { wsDoneOnce.Do(func() { close(wsDone) }) }
 
-	modes := ssh.TerminalModes{
-		ssh.ECHO:          1,
-		ssh.TTY_OP_ISPEED: 14400,
-		ssh.TTY_OP_OSPEED: 14400,
-	}
-	if err := sess.RequestPty("xterm-256color", rows, cols, modes); err != nil {
-		_ = ws.WriteText([]byte("\r\n\x1b[31mPTY request failed: " + err.Error() + "\x1b[0m\r\n"))
-		return
-	}
-
-	stdin, err := sess.StdinPipe()
-	if err != nil {
-		_ = ws.WriteText([]byte("\r\n\x1b[31mStdin pipe failed: " + err.Error() + "\x1b[0m\r\n"))
-		return
-	}
-	stdout, err := sess.StdoutPipe()
-	if err != nil {
-		_ = ws.WriteText([]byte("\r\n\x1b[31mStdout pipe failed: " + err.Error() + "\x1b[0m\r\n"))
-		return
-	}
-	stderr, err := sess.StderrPipe()
-	if err != nil {
-		_ = ws.WriteText([]byte("\r\n\x1b[31mStderr pipe failed: " + err.Error() + "\x1b[0m\r\n"))
-		return
-	}
-
-	if err := sess.Shell(); err != nil {
-		_ = ws.WriteText([]byte("\r\n\x1b[31mFailed to start shell: " + err.Error() + "\x1b[0m\r\n"))
-		return
-	}
-
-	log.Printf("[ws-term] interactive PTY opened on server %d (%s) by %s", id, srv.Host, user)
-	done := make(chan struct{})
-	var closeOnce sync.Once
-	stop := func() { closeOnce.Do(func() { close(done) }) }
-
+	// Periodic WebSocket keepalive ping (detects dropped local internet quickly)
 	go func() {
-		tk := time.NewTicker(25 * time.Second)
+		tk := time.NewTicker(15 * time.Second)
 		defer tk.Stop()
 		for {
 			select {
-			case <-done:
+			case <-wsDone:
+				return
+			case <-s.doneCh:
 				return
 			case <-tk.C:
 				if err := ws.WriteFrame(0x9, []byte("mc")); err != nil {
-					stop()
+					stopWS()
+					ws.Close()
 					return
 				}
 			}
 		}
 	}()
 
-	pumpOut := func(rd io.Reader) {
-		buf := make([]byte, 8192)
-		for {
-			n, rerr := rd.Read(buf)
-			if n > 0 {
-				if werr := ws.WriteText(buf[:n]); werr != nil {
-					stop()
-					return
-				}
-			}
-			if rerr != nil {
-				stop()
-				return
-			}
-		}
-	}
-	go pumpOut(stdout)
-	go pumpOut(stderr)
-
+	// Forward user keyboard / resize frames to the persistent PTY
 	go func() {
-		defer stop()
+		defer stopWS()
 		for {
 			_, data, rerr := ws.ReadMessage()
 			if rerr != nil {
@@ -427,28 +548,230 @@ func (h *Handler) handleServerWSTerm(w http.ResponseWriter, r *http.Request) {
 					switch ctrl.Type {
 					case "resize":
 						c, rw := clampTermSize(ctrl.Cols, ctrl.Rows)
-						_ = sess.WindowChange(rw, c)
+						if s.resizeFn != nil {
+							s.resizeFn(c, rw)
+						}
 						continue
 					case "input":
-						if ctrl.Data != "" {
-							_, _ = stdin.Write([]byte(ctrl.Data))
+						if ctrl.Data != "" && s.writeFn != nil {
+							if err := s.writeFn([]byte(ctrl.Data)); err != nil {
+								s.Finish()
+								return
+							}
 						}
 						continue
 					}
 				}
 			}
-			if _, werr := stdin.Write(data); werr != nil {
-				return
+			if s.writeFn != nil {
+				if err := s.writeFn(data); err != nil {
+					s.Finish()
+					return
+				}
 			}
 		}
 	}()
 
+	select {
+	case <-wsDone:
+		// Browser WS closed (e.g. internet dropped) -> detach cleanly and KEEP PTY RUNNING!
+		s.detachWS(ws)
+		ws.Close()
+	case <-s.doneCh:
+		// Remote shell exited -> already cleaned up by Finish()
+		stopWS()
+	}
+}
+
+func (h *Handler) handleWSTermClose(w http.ResponseWriter, r *http.Request) {
+	user := r.Header.Get("X-MC-User")
+	var req struct {
+		SID string `json:"sid"`
+	}
+	if !readJSON(w, r, &req) {
+		return
+	}
+	sid := sanitizePTYSessionID(req.SID)
+	if sid == "" {
+		writeJSON(w, http.StatusOK, map[string]any{"ok": true})
+		return
+	}
+	if s := lookupLivePTY(sid, user, ""); s != nil {
+		s.Terminate()
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"ok": true})
+}
+
+func startSSHPersistentPTY(sid, user, kind, label string, target sshclient.Target, cols, rows int, ws *wsConn, onHostKey func(string)) {
+	_ = ws.WriteText([]byte("\x1b[36mConnecting via SSH PTY to " + label + "...\x1b[0m\r\n"))
+
+	client, fp, err := sshclient.Dial(target, 12*time.Second)
+	if err != nil {
+		_ = ws.WriteText([]byte("\r\n\x1b[31mSSH connection failed: " + err.Error() + "\x1b[0m\r\n"))
+		ws.Close()
+		return
+	}
+	if fp != "" && onHostKey != nil {
+		onHostKey(fp)
+	}
+
+	sess, err := client.NewSession()
+	if err != nil {
+		_ = client.Close()
+		_ = ws.WriteText([]byte("\r\n\x1b[31mFailed to open SSH session: " + err.Error() + "\x1b[0m\r\n"))
+		ws.Close()
+		return
+	}
+
+	modes := ssh.TerminalModes{
+		ssh.ECHO:          1,
+		ssh.TTY_OP_ISPEED: 14400,
+		ssh.TTY_OP_OSPEED: 14400,
+	}
+	if err := sess.RequestPty("xterm-256color", rows, cols, modes); err != nil {
+		_ = sess.Close()
+		_ = client.Close()
+		_ = ws.WriteText([]byte("\r\n\x1b[31mPTY request failed: " + err.Error() + "\x1b[0m\r\n"))
+		ws.Close()
+		return
+	}
+
+	stdin, err := sess.StdinPipe()
+	if err != nil {
+		_ = sess.Close()
+		_ = client.Close()
+		_ = ws.WriteText([]byte("\r\n\x1b[31mStdin pipe failed: " + err.Error() + "\x1b[0m\r\n"))
+		ws.Close()
+		return
+	}
+	stdout, err := sess.StdoutPipe()
+	if err != nil {
+		_ = sess.Close()
+		_ = client.Close()
+		_ = ws.WriteText([]byte("\r\n\x1b[31mStdout pipe failed: " + err.Error() + "\x1b[0m\r\n"))
+		ws.Close()
+		return
+	}
+	stderr, err := sess.StderrPipe()
+	if err != nil {
+		_ = sess.Close()
+		_ = client.Close()
+		_ = ws.WriteText([]byte("\r\n\x1b[31mStderr pipe failed: " + err.Error() + "\x1b[0m\r\n"))
+		ws.Close()
+		return
+	}
+
+	if err := sess.Shell(); err != nil {
+		_ = sess.Close()
+		_ = client.Close()
+		_ = ws.WriteText([]byte("\r\n\x1b[31mFailed to start shell: " + err.Error() + "\x1b[0m\r\n"))
+		ws.Close()
+		return
+	}
+
+	p := newPersistentPTY(
+		sid, user, kind, label,
+		func(b []byte) error { _, err := stdin.Write(b); return err },
+		func(c, rw int) { _ = sess.WindowChange(rw, c) },
+		func() {
+			_ = sess.Close()
+			_ = client.Close()
+		},
+	)
+
+	// Keep SSH connection alive from Master -> Target even when user's browser is offline
 	go func() {
-		_ = sess.Wait()
-		stop()
+		tk := time.NewTicker(25 * time.Second)
+		defer tk.Stop()
+		for {
+			select {
+			case <-p.doneCh:
+				return
+			case <-tk.C:
+				_, _, err := client.SendRequest("keepalive@mcontrol", true, nil)
+				if err != nil {
+					p.Finish()
+					return
+				}
+			}
+		}
 	}()
 
-	<-done
+	pump := func(rd io.Reader) {
+		buf := make([]byte, 8192)
+		for {
+			n, rerr := rd.Read(buf)
+			if n > 0 {
+				p.PushOutput(append([]byte(nil), buf[:n]...))
+			}
+			if rerr != nil {
+				return
+			}
+		}
+	}
+	go pump(stdout)
+	go pump(stderr)
+	go func() {
+		_ = sess.Wait()
+		p.Finish()
+	}()
+
+	log.Printf("[ws-term] interactive %s PTY opened to %s (sid=%s) by %s", kind, label, p.id, user)
+	p.ServeWS(ws, cols, rows, false)
+}
+
+func (h *Handler) handleServerWSTerm(w http.ResponseWriter, r *http.Request) {
+	user, ok := h.wsAuthUser(r)
+	if !ok {
+		fail(w, http.StatusUnauthorized, "unauthorized")
+		return
+	}
+	if strings.HasPrefix(user, "viewer:") || strings.HasPrefix(user, "operator:") {
+		fail(w, http.StatusForbidden, "admin privileges required to open interactive terminal")
+		return
+	}
+	id, ok := pathID(w, r)
+	if !ok {
+		return
+	}
+	cols, _ := strconv.Atoi(r.URL.Query().Get("cols"))
+	rows, _ := strconv.Atoi(r.URL.Query().Get("rows"))
+	cols, rows = clampTermSize(cols, rows)
+	sid := sanitizePTYSessionID(r.URL.Query().Get("sid"))
+	forceNew := r.URL.Query().Get("fresh") == "1"
+
+	// Seamless re-attach if the backend SSH session is still alive on Master!
+	if !forceNew && sid != "" {
+		if existing := lookupLivePTY(sid, user, "server"); existing != nil {
+			ws, err := upgradeWebSocket(w, r)
+			if err != nil {
+				return
+			}
+			existing.ServeWS(ws, cols, rows, true)
+			return
+		}
+	}
+
+	srv, err := h.store.GetServerWithSecret(id)
+	if err != nil {
+		fail(w, http.StatusNotFound, "server not found")
+		return
+	}
+	if strings.TrimSpace(srv.Password) == "" {
+		fail(w, http.StatusBadRequest, "SSH credentials not saved for this server")
+		return
+	}
+
+	ws, err := upgradeWebSocket(w, r)
+	if err != nil {
+		log.Printf("[ws-term] upgrade failed for server %d: %v", id, err)
+		return
+	}
+	startSSHPersistentPTY(sid, user, "server", srv.Host, h.targetOfSrv(srv), cols, rows, ws, func(fp string) {
+		if srv.HostKey == "" {
+			_ = h.store.SetHostKey(srv.ID, fp)
+		}
+	})
 }
 
 const localPtyPyScript = `
@@ -525,12 +848,25 @@ func (h *Handler) handleLocalWSTerm(w http.ResponseWriter, r *http.Request) {
 	cols, _ := strconv.Atoi(r.URL.Query().Get("cols"))
 	rows, _ := strconv.Atoi(r.URL.Query().Get("rows"))
 	cols, rows = clampTermSize(cols, rows)
+	sid := sanitizePTYSessionID(r.URL.Query().Get("sid"))
+	forceNew := r.URL.Query().Get("fresh") == "1"
+
+	// Seamless re-attach to still-running Master shell!
+	if !forceNew && sid != "" {
+		if existing := lookupLivePTY(sid, user, "local"); existing != nil {
+			ws, err := upgradeWebSocket(w, r)
+			if err != nil {
+				return
+			}
+			existing.ServeWS(ws, cols, rows, true)
+			return
+		}
+	}
 
 	ws, err := upgradeWebSocket(w, r)
 	if err != nil {
 		return
 	}
-	defer ws.Close()
 
 	var (
 		cmd   *exec.Cmd
@@ -566,6 +902,7 @@ func (h *Handler) handleLocalWSTerm(w http.ResponseWriter, r *http.Request) {
 			_ = ctrlW.Close()
 		}
 		_ = ws.WriteText([]byte("\x1b[31mLocal PTY stdin error: " + err.Error() + "\x1b[0m\r\n"))
+		ws.Close()
 		return
 	}
 	stdout, err := cmd.StdoutPipe()
@@ -577,6 +914,7 @@ func (h *Handler) handleLocalWSTerm(w http.ResponseWriter, r *http.Request) {
 			_ = ctrlW.Close()
 		}
 		_ = ws.WriteText([]byte("\x1b[31mLocal PTY stdout error: " + err.Error() + "\x1b[0m\r\n"))
+		ws.Close()
 		return
 	}
 	stderr, err := cmd.StderrPipe()
@@ -588,6 +926,7 @@ func (h *Handler) handleLocalWSTerm(w http.ResponseWriter, r *http.Request) {
 			_ = ctrlW.Close()
 		}
 		_ = ws.WriteText([]byte("\x1b[31mLocal PTY stderr error: " + err.Error() + "\x1b[0m\r\n"))
+		ws.Close()
 		return
 	}
 	if err := cmd.Start(); err != nil {
@@ -598,102 +937,55 @@ func (h *Handler) handleLocalWSTerm(w http.ResponseWriter, r *http.Request) {
 			_ = ctrlW.Close()
 		}
 		_ = ws.WriteText([]byte("\x1b[31mFailed to start local PTY: " + err.Error() + "\x1b[0m\r\n"))
+		ws.Close()
 		return
 	}
 	if ctrlR != nil {
 		_ = ctrlR.Close()
 	}
-	defer func() {
-		if ctrlW != nil {
-			_ = ctrlW.Close()
-		}
-		if cmd.Process != nil {
-			_ = cmd.Process.Kill()
-		}
-		_ = cmd.Wait()
-	}()
 
-	log.Printf("[ws-term] interactive local PTY opened by %s (%dx%d)", user, cols, rows)
-	done := make(chan struct{})
-	var closeOnce sync.Once
-	stop := func() { closeOnce.Do(func() { close(done) }) }
-
-	go func() {
-		tk := time.NewTicker(25 * time.Second)
-		defer tk.Stop()
-		for {
-			select {
-			case <-done:
-				return
-			case <-tk.C:
-				if err := ws.WriteFrame(0x9, []byte("mc")); err != nil {
-					stop()
-					return
-				}
+	p := newPersistentPTY(
+		sid, user, "local", "master",
+		func(b []byte) error { _, err := stdin.Write(b); return err },
+		func(c, rw int) {
+			if ctrlW != nil {
+				_, _ = fmt.Fprintf(ctrlW, "%d %d\n", rw, c)
 			}
-		}
-	}()
+		},
+		func() {
+			if ctrlW != nil {
+				_ = ctrlW.Close()
+			}
+			if cmd.Process != nil {
+				_ = cmd.Process.Kill()
+			}
+		},
+	)
 
-	pumpOut := func(rd io.Reader) {
+	pump := func(rd io.Reader) {
 		buf := make([]byte, 8192)
 		for {
 			n, rerr := rd.Read(buf)
 			if n > 0 {
-				if werr := ws.WriteText(buf[:n]); werr != nil {
-					stop()
-					return
-				}
+				p.PushOutput(append([]byte(nil), buf[:n]...))
 			}
 			if rerr != nil {
-				stop()
 				return
 			}
 		}
 	}
-	go pumpOut(stdout)
-	go pumpOut(stderr)
-
-	go func() {
-		defer stop()
-		for {
-			_, data, rerr := ws.ReadMessage()
-			if rerr != nil {
-				return
-			}
-			if len(data) == 0 {
-				continue
-			}
-			if data[0] == '{' {
-				var ctrl termCtrlMsg
-				if json.Unmarshal(data, &ctrl) == nil && ctrl.Type != "" {
-					if ctrl.Type == "resize" {
-						if ctrlW != nil {
-							c, rw := clampTermSize(ctrl.Cols, ctrl.Rows)
-							_, _ = fmt.Fprintf(ctrlW, "%d %d\n", rw, c)
-						}
-						continue
-					}
-					if ctrl.Type == "input" && ctrl.Data != "" {
-						_, _ = stdin.Write([]byte(ctrl.Data))
-						continue
-					}
-				}
-			}
-			if _, werr := stdin.Write(data); werr != nil {
-				return
-			}
-		}
-	}()
-
+	go pump(stdout)
+	go pump(stderr)
 	go func() {
 		_ = cmd.Wait()
-		stop()
+		p.Finish()
 	}()
 
-	<-done
+	log.Printf("[ws-term] interactive local PTY opened (sid=%s) by %s (%dx%d)", p.id, user, cols, rows)
+	p.ServeWS(ws, cols, rows, false)
 }
 
-// ── Ad-hoc Custom IP Interactive SSH PTY (one-time ticket, secret never in URL) ──
+// ── Ad-hoc Custom IP Interactive SSH PTY (resumable by sid + one-time ticket for new session) ──
 
 type wsCustomTicketEntry struct {
 	user    string
@@ -774,16 +1066,38 @@ func (h *Handler) handleWSCustomTicket(w http.ResponseWriter, r *http.Request) {
 			AuthType:   "password",
 			SocksProxy: proxyAddr,
 		},
-		expires: now.Add(25 * time.Second),
+		expires: now.Add(30 * time.Second),
 	}
 	wsCustomMu.Unlock()
 	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "ticket": tok})
 }
 
 func (h *Handler) handleCustomWSTerm(w http.ResponseWriter, r *http.Request) {
+	cols, _ := strconv.Atoi(r.URL.Query().Get("cols"))
+	rows, _ := strconv.Atoi(r.URL.Query().Get("rows"))
+	cols, rows = clampTermSize(cols, rows)
+	sid := sanitizePTYSessionID(r.URL.Query().Get("sid"))
+	forceNew := r.URL.Query().Get("fresh") == "1"
+
+	// 1. Seamless re-attach to an already-running persistent custom SSH session on Master!
+	//    Works using normal panel auth (ws-ticket or token) — no expired custom ticket error!
+	if !forceNew && sid != "" {
+		if user, ok := h.wsAuthUser(r); ok {
+			if existing := lookupLivePTY(sid, user, "custom"); existing != nil {
+				ws, err := upgradeWebSocket(w, r)
+				if err != nil {
+					return
+				}
+				existing.ServeWS(ws, cols, rows, true)
+				return
+			}
+		}
+	}
+
+	// 2. Otherwise start a new custom SSH PTY using the one-time ticket
 	tok := strings.TrimSpace(r.URL.Query().Get("ticket"))
 	if tok == "" {
-		fail(w, http.StatusUnauthorized, "missing ticket")
+		fail(w, http.StatusUnauthorized, "session_not_found")
 		return
 	}
 	now := time.Now()
@@ -798,130 +1112,9 @@ func (h *Handler) handleCustomWSTerm(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	cols, _ := strconv.Atoi(r.URL.Query().Get("cols"))
-	rows, _ := strconv.Atoi(r.URL.Query().Get("rows"))
-	cols, rows = clampTermSize(cols, rows)
-
 	ws, err := upgradeWebSocket(w, r)
 	if err != nil {
 		return
 	}
-	defer ws.Close()
-
-	_ = ws.WriteText([]byte("\x1b[36mConnecting via SSH PTY to " + ent.target.Host + "...\x1b[0m\r\n"))
-
-	client, _, err := sshclient.Dial(ent.target, 12*time.Second)
-	if err != nil {
-		_ = ws.WriteText([]byte("\r\n\x1b[31mSSH connection failed: " + err.Error() + "\x1b[0m\r\n"))
-		return
-	}
-	defer client.Close()
-
-	sess, err := client.NewSession()
-	if err != nil {
-		_ = ws.WriteText([]byte("\r\n\x1b[31mFailed to open SSH session: " + err.Error() + "\x1b[0m\r\n"))
-		return
-	}
-	defer sess.Close()
-
-	modes := ssh.TerminalModes{
-		ssh.ECHO:          1,
-		ssh.TTY_OP_ISPEED: 14400,
-		ssh.TTY_OP_OSPEED: 14400,
-	}
-	if err := sess.RequestPty("xterm-256color", rows, cols, modes); err != nil {
-		_ = ws.WriteText([]byte("\r\n\x1b[31mPTY request failed: " + err.Error() + "\x1b[0m\r\n"))
-		return
-	}
-	stdin, err := sess.StdinPipe()
-	if err != nil {
-		return
-	}
-	stdout, err := sess.StdoutPipe()
-	if err != nil {
-		return
-	}
-	stderr, err := sess.StderrPipe()
-	if err != nil {
-		return
-	}
-	if err := sess.Shell(); err != nil {
-		_ = ws.WriteText([]byte("\r\n\x1b[31mFailed to start shell: " + err.Error() + "\x1b[0m\r\n"))
-		return
-	}
-
-	log.Printf("[ws-term] ad-hoc PTY opened to %s:%d by %s", ent.target.Host, ent.target.Port, ent.user)
-	done := make(chan struct{})
-	var closeOnce sync.Once
-	stop := func() { closeOnce.Do(func() { close(done) }) }
-
-	go func() {
-		tk := time.NewTicker(25 * time.Second)
-		defer tk.Stop()
-		for {
-			select {
-			case <-done:
-				return
-			case <-tk.C:
-				if err := ws.WriteFrame(0x9, []byte("mc")); err != nil {
-					stop()
-					return
-				}
-			}
-		}
-	}()
-
-	pumpOut := func(rd io.Reader) {
-		buf := make([]byte, 8192)
-		for {
-			n, rerr := rd.Read(buf)
-			if n > 0 {
-				if werr := ws.WriteText(buf[:n]); werr != nil {
-					stop()
-					return
-				}
-			}
-			if rerr != nil {
-				stop()
-				return
-			}
-		}
-	}
-	go pumpOut(stdout)
-	go pumpOut(stderr)
-
-	go func() {
-		defer stop()
-		for {
-			_, data, rerr := ws.ReadMessage()
-			if rerr != nil {
-				return
-			}
-			if len(data) == 0 {
-				continue
-			}
-			if data[0] == '{' {
-				var ctrl termCtrlMsg
-				if json.Unmarshal(data, &ctrl) == nil && ctrl.Type != "" {
-					switch ctrl.Type {
-					case "resize":
-						c, rr := clampTermSize(ctrl.Cols, ctrl.Rows)
-						_ = sess.WindowChange(rr, c)
-						continue
-					case "input":
-						if ctrl.Data != "" {
-							_, _ = stdin.Write([]byte(ctrl.Data))
-						}
-						continue
-					}
-				}
-			}
-			if _, werr := stdin.Write(data); werr != nil {
-				return
-			}
-		}
-	}()
-
-	<-done
-	_ = sess.Close()
+	startSSHPersistentPTY(sid, ent.user, "custom", ent.target.Host, ent.target, cols, rows, ws, nil)
 }

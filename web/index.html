@@ -12440,9 +12440,13 @@ async function connectPtyTerm() {
   if (mySeq !== _ptyConnSeq) return;
   const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
   const basePath = location.pathname.replace(/\/[^/]*$/, '/');
+  window._ptySidMap = window._ptySidMap || {};
+  const _msKey = String(termSrvId);
+  if (!window._ptySidMap[_msKey]) window._ptySidMap[_msKey] = 'mp_' + _msKey + '_' + Date.now().toString(36);
+  const _msSid = encodeURIComponent(window._ptySidMap[_msKey]);
   const ep = (termSrvId === 'local')
-    ? `api/local/ws-term?${authParam}&cols=${sz.cols}&rows=${sz.rows}`
-    : `api/servers/${termSrvId}/ws-term?${authParam}&cols=${sz.cols}&rows=${sz.rows}`;
+    ? `api/local/ws-term?${authParam}&sid=${_msSid}&cols=${sz.cols}&rows=${sz.rows}`
+    : `api/servers/${termSrvId}/ws-term?${authParam}&sid=${_msSid}&cols=${sz.cols}&rows=${sz.rows}`;
   const url = proto + '//' + location.host + basePath + ep;
   let ws;
   try {
@@ -12461,7 +12465,15 @@ async function connectPtyTerm() {
   };
   ws.onmessage = (ev) => {
     if (mySeq !== _ptyConnSeq) return;
-    if (typeof ev.data === 'string' && ptyTerm) ptyTerm.write(ev.data);
+    if (typeof ev.data === 'string') {
+      if (ptyTerm) ptyTerm.write(ev.data);
+      const low = ev.data.toLowerCase();
+      if (termSrvId !== 'local' && (low.includes('unable to authenticate') || low.includes('credentials not saved'))) {
+        if (typeof pickTermAuthMode === 'function') pickTermAuthMode('custom');
+        if (typeof showTermAuthBox === 'function') showTermAuthBox(true);
+        toast((typeof lang !== 'undefined' && lang === 'fa') ? 'نام کاربری یا رمز SSH اشتباه است — لطفاً مجدد وارد و ذخیره کنید' : 'SSH authentication failed — enter valid credentials to save', true);
+      }
+    }
   };
   ws.onerror = () => {
     if (mySeq !== _ptyConnSeq) return;
@@ -21658,7 +21670,7 @@ async function confirmEditedTunnel() {
   }
 }
 
-async function saveEditedTunnel() {
+async function saveEditedTunnel(forceSkipPretest) {
   const id = $('te-id').value;
   const commit_confirmed = !!($('te-commit-conf') && $('te-commit-conf').checked);
   const selUiEng = ($('te-engine') && $('te-engine').value) || (_teOrigMeta ? _teOrigMeta.engine : 'backhaul');
@@ -21691,52 +21703,50 @@ async function saveEditedTunnel() {
       if ($('te-ring-wrap')) $('te-ring-wrap').classList.remove('is-ok', 'is-err');
 
       const steps = [
-        { st: 'active', txt: fa ? `بررسی و تست واقعی پروتکل جدید (${newProtoLbl}) قبل از تعویض...` : `Pre-testing new protocol (${newProtoLbl}) before switching...` },
+        { st: forceSkipPretest ? 'done' : 'active', txt: forceSkipPretest ? (fa ? `⚡ پیش‌تست رد شد — نصب مستقیم ${newProtoLbl}` : `⚡ Pre-test skipped — direct deploy of ${newProtoLbl}`) : (fa ? `بررسی و تست واقعی پروتکل جدید (${newProtoLbl}) قبل از تعویض...` : `Pre-testing new protocol (${newProtoLbl}) before switching...`) },
         { st: 'wait',   txt: fa ? `حذف ایمن تانل قبلی (${oldProtoLbl})` : `Safely removing old tunnel (${oldProtoLbl})` },
         { st: 'wait',   txt: fa ? `راه‌اندازی ${newProtoLbl} با حفظ تمام پورت‌ها و سرورها` : `Deploying ${newProtoLbl} with preserved ports & servers` },
         { st: 'wait',   txt: fa ? 'اندازه‌گیری پینگ لحظه‌ای تانل جدید' : 'Measuring live ping of new tunnel' }
       ];
       renderTeSwitchSteps(steps);
-      setTeSwitchProgress(18, fa ? `در حال تست اتصال ${newProtoLbl}...` : `Testing ${newProtoLbl} connectivity...`);
 
-      // Smooth progress creep during pre-test (18% -> 56%)
-      let fakePct = 18;
-      const creep = setInterval(() => {
-        if (fakePct < 56) {
-          fakePct += 3;
-          setTeSwitchProgress(fakePct);
+      let testR = { ok: true, ping_ms: '---' };
+      if (!forceSkipPretest) {
+        setTeSwitchProgress(18, fa ? `در حال تست اتصال ${newProtoLbl}...` : `Testing ${newProtoLbl} connectivity...`);
+        let fakePct = 18;
+        const creep = setInterval(() => {
+          if (fakePct < 56) {
+            fakePct += 3;
+            setTeSwitchProgress(fakePct);
+          }
+        }, 450);
+        try {
+          testR = await api('api/tunnels/' + id + '/test-protocol', 'POST', {
+            engine: selEng,
+            transport: selTrans,
+            ip_mode: selIpMode
+          });
+        } finally {
+          clearInterval(creep);
         }
-      }, 450);
 
-      let testR = null;
-      try {
-        testR = await api('api/tunnels/' + id + '/test-protocol', 'POST', {
-          engine: selEng,
-          transport: selTrans,
-          ip_mode: selIpMode
-        });
-      } finally {
-        clearInterval(creep);
-      }
-
-      if (!testR || !testR.ok) {
-        steps[0].st = 'err';
-        steps[0].txt = (fa ? `✖ تست ${newProtoLbl} ناموفق بود: ` : `✖ Pre-test for ${newProtoLbl} failed: `) + ((testR && testR.error) || 'Unreachable');
-        renderTeSwitchSteps(steps);
-        if ($('te-ring-wrap')) $('te-ring-wrap').classList.add('is-err');
-        setTeSwitchProgress(fakePct, fa ? 'پروتکل جدید کار نکرد — تانل قبلی بدون تغییر فعال ماند!' : 'New protocol failed — old tunnel left untouched!');
-        if ($('te-sw-foot')) {
-          $('te-sw-foot').style.display = 'flex';
-          $('te-sw-foot').innerHTML = `<button type="button" class="btn btn-sky btn-sm" onclick="resetTeSwitchUI()">${fa ? '↩ بازگشت به ویرایش' : '↩ Back to Editor'}</button><button type="button" class="btn btn-ghost btn-sm" onclick="closeModal('tun-edit-modal')">${fa ? 'بستن' : 'Close'}</button>`;
+        if (!testR || !testR.ok) {
+          steps[0].st = 'err';
+          steps[0].txt = (fa ? `✖ تست ${newProtoLbl} ناموفق بود: ` : `✖ Pre-test for ${newProtoLbl} failed: `) + ((testR && testR.error) || 'Unreachable');
+          renderTeSwitchSteps(steps);
+          if ($('te-ring-wrap')) $('te-ring-wrap').classList.add('is-err');
+          setTeSwitchProgress(fakePct, fa ? 'پیش‌تست ناموفق بود — می‌توانید نصب مستقیم را بزنید یا برگردید.' : 'Pre-test failed — you can force-deploy directly or go back.');
+          if ($('te-sw-foot')) {
+            $('te-sw-foot').style.display = 'flex';
+            $('te-sw-foot').innerHTML = `<button type="button" class="btn btn-warn btn-sm" onclick="saveEditedTunnel(true)">${fa ? '⚡ نصب مستقیم (بدون پیش‌تست)' : '⚡ Force Switch Anyway'}</button><button type="button" class="btn btn-sky btn-sm" onclick="resetTeSwitchUI()">${fa ? '↩ بازگشت به ویرایش' : '↩ Back to Editor'}</button><button type="button" class="btn btn-ghost btn-sm" onclick="closeModal('tun-edit-modal')">${fa ? 'بستن' : 'Close'}</button>`;
+          }
+          return;
         }
-        return;
+        steps[0].st = 'done';
+        steps[0].txt = fa
+          ? `✔ پروتکل جدید (${newProtoLbl}) با موفقیت تست شد (پینگ تست: ${testR.ping_ms || 'OK'})`
+          : `✔ Pre-test passed for ${newProtoLbl} (test ping: ${testR.ping_ms || 'OK'})`;
       }
-
-      // Pre-test PASSED!
-      steps[0].st = 'done';
-      steps[0].txt = fa
-        ? `✔ پروتکل جدید (${newProtoLbl}) با موفقیت تست شد (پینگ تست: ${testR.ping_ms || 'OK'})`
-        : `✔ Pre-test passed for ${newProtoLbl} (test ping: ${testR.ping_ms || 'OK'})`;
       steps[1].st = 'active';
       renderTeSwitchSteps(steps);
       setTeSwitchProgress(65, fa ? `در حال حذف تانل قبلی (${oldProtoLbl})...` : `Removing old tunnel (${oldProtoLbl})...`);

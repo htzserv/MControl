@@ -1205,11 +1205,34 @@ func (h *Handler) handleServerTermAuth(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusBadRequest, "SSH password is required")
 		return
 	}
+	testTarget := sshclient.Target{
+		Host:       srv.Host,
+		Port:       port,
+		User:       user,
+		Secret:     pass,
+		AuthType:   "password",
+		HostKey:    srv.HostKey,
+		SocksProxy: h.serverSocksProxy(srv),
+	}
+	cli, fp, derr := sshclient.Dial(testTarget, 10*time.Second)
+	if derr != nil {
+		msg := derr.Error()
+		if strings.Contains(strings.ToLower(msg), "unable to authenticate") || strings.Contains(strings.ToLower(msg), "permission denied") {
+			fail(w, http.StatusUnauthorized, "Wrong SSH username or password")
+			return
+		}
+		fail(w, http.StatusBadGateway, "SSH connection failed: "+msg)
+		return
+	}
+	_ = cli.Close()
+	if fp != "" && srv.HostKey == "" {
+		_ = h.store.SetHostKey(id, fp)
+	}
 	if err := h.store.UpdateServerCredentials(id, user, port, pass); err != nil {
 		fail(w, http.StatusInternalServerError, err.Error())
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "message": "Terminal credentials saved & unlocked!"})
+	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "message": "Terminal credentials verified & saved!"})
 }
 
 
