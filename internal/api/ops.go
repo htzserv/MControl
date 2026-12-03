@@ -1211,7 +1211,7 @@ func (h *Handler) handleServerTermAuth(w http.ResponseWriter, r *http.Request) {
 		User:       user,
 		Secret:     pass,
 		AuthType:   "password",
-		HostKey:    srv.HostKey,
+		KnownKey:   srv.HostKey,
 		SocksProxy: h.serverSocksProxy(srv),
 	}
 	cli, fp, derr := sshclient.Dial(testTarget, 10*time.Second)

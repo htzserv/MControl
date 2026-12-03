@@ -30,8 +30,9 @@ import (
 const wsGUID = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11"
 
 const (
-	ptyReplayCap    = 128 * 1024       // 128 KB scrollback buffer kept on Master while client is offline
-	ptyDetachMaxAge = 30 * time.Minute // Keep detached SSH/local PTY alive for 30 min across internet drops
+	ptyReplayCap    = 128 * 1024      // 128 KB scrollback buffer kept on Master while client is offline
+	ptyIdleTimeout  = 2 * time.Minute // Auto-close any terminal after 2 minutes with no typed input
+	ptyDetachMaxAge = 2 * time.Minute // Also cap detached retention to the 2-minute idle timeout
 )
 
 type wsTicketEntry struct {
@@ -310,8 +311,9 @@ type persistentPTY struct {
 	mu         sync.Mutex
 	ws         *wsConn
 	buf        []byte
-	closed     bool
-	detachedAt time.Time
+	closed      bool
+	detachedAt  time.Time
+	lastInputAt time.Time
 }
 
 var (
@@ -338,24 +340,34 @@ func sanitizePTYSessionID(raw string) string {
 func ensurePTYReaper() {
 	ptyReaperOnce.Do(func() {
 		go func() {
-			tk := time.NewTicker(1 * time.Minute)
+			tk := time.NewTicker(10 * time.Second)
 			defer tk.Stop()
 			for range tk.C {
 				now := time.Now()
-				var stale []*persistentPTY
+				type staleItem struct {
+					s    *persistentPTY
+					idle bool
+				}
+				var stale []staleItem
 				ptyRegMu.Lock()
 				for k, s := range ptySessions {
 					s.mu.Lock()
-					isDead := s.closed || (s.ws == nil && !s.detachedAt.IsZero() && now.Sub(s.detachedAt) > ptyDetachMaxAge)
+					isIdle := !s.closed && !s.lastInputAt.IsZero() && now.Sub(s.lastInputAt) >= ptyIdleTimeout
+					isDetachedOld := s.ws == nil && !s.detachedAt.IsZero() && now.Sub(s.detachedAt) >= ptyDetachMaxAge
+					isDead := s.closed || isIdle || isDetachedOld
 					s.mu.Unlock()
 					if isDead {
 						delete(ptySessions, k)
-						stale = append(stale, s)
+						stale = append(stale, staleItem{s: s, idle: isIdle})
 					}
 				}
 				ptyRegMu.Unlock()
-				for _, s := range stale {
-					s.Terminate()
+				for _, it := range stale {
+					if it.idle {
+						it.s.CloseWithNotice("\r\n\x1b[33m[Idle timeout (2m) — terminal closed automatically]\x1b[0m\r\n")
+					} else {
+						it.s.Terminate()
+					}
 				}
 			}
 		}()
@@ -370,14 +382,15 @@ func newPersistentPTY(sid, user, kind, label string, writeFn func([]byte) error,
 		sid = "ps_" + hex.EncodeToString(b[:])
 	}
 	s := &persistentPTY{
-		id:       sid,
-		user:     user,
-		kind:     kind,
-		label:    label,
-		writeFn:  writeFn,
-		resizeFn: resizeFn,
-		killFn:   killFn,
-		doneCh:   make(chan struct{}),
+		id:          sid,
+		user:        user,
+		kind:        kind,
+		label:       label,
+		writeFn:     writeFn,
+		resizeFn:    resizeFn,
+		killFn:      killFn,
+		doneCh:      make(chan struct{}),
+		lastInputAt: time.Now(),
 	}
 	var old *persistentPTY
 	ptyRegMu.Lock()
@@ -441,7 +454,7 @@ func (s *persistentPTY) detachWS(ws *wsConn) {
 	s.mu.Unlock()
 }
 
-func (s *persistentPTY) Finish() {
+func (s *persistentPTY) CloseWithNotice(notice string) {
 	s.closeOnce.Do(func() {
 		s.mu.Lock()
 		s.closed = true
@@ -457,13 +470,25 @@ func (s *persistentPTY) Finish() {
 
 		close(s.doneCh)
 		if ws != nil {
-			_ = ws.WriteText([]byte("\r\n\x1b[33m[Remote shell exited]\x1b[0m\r\n"))
+			if notice != "" {
+				_ = ws.WriteText([]byte(notice))
+			}
 			ws.Close()
 		}
 		if s.killFn != nil {
 			s.killFn()
 		}
 	})
+}
+
+func (s *persistentPTY) Finish() {
+	s.CloseWithNotice("\r\n\x1b[33m[Remote shell exited]\x1b[0m\r\n")
+}
+
+func (s *persistentPTY) TouchInput() {
+	s.mu.Lock()
+	s.lastInputAt = time.Now()
+	s.mu.Unlock()
 }
 
 func (s *persistentPTY) Terminate() {
@@ -554,6 +579,7 @@ func (s *persistentPTY) ServeWS(ws *wsConn, cols, rows int, isReattach bool) {
 						continue
 					case "input":
 						if ctrl.Data != "" && s.writeFn != nil {
+							s.TouchInput()
 							if err := s.writeFn([]byte(ctrl.Data)); err != nil {
 								s.Finish()
 								return
@@ -564,6 +590,7 @@ func (s *persistentPTY) ServeWS(ws *wsConn, cols, rows int, isReattach bool) {
 				}
 			}
 			if s.writeFn != nil {
+				s.TouchInput()
 				if err := s.writeFn(data); err != nil {
 					s.Finish()
 					return

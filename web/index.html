@@ -12363,8 +12363,27 @@ function clearPtyScreen() {
   focusPty();
 }
 
+let _ptyIdleTimer = null;
+function touchModalPtyIdle() {
+  if (_ptyIdleTimer) clearTimeout(_ptyIdleTimer);
+  _ptyIdleTimer = setTimeout(() => {
+    _ptyIdleTimer = null;
+    if (!ptyWS && !($('term-modal') && $('term-modal').classList.contains('active'))) return;
+    const _msKey = String(termSrvId || '');
+    const _sid = window._ptySidMap && window._ptySidMap[_msKey];
+    if (_sid && typeof token !== 'undefined' && token) {
+      api('api/ws-term/close', 'POST', { sid: _sid }).catch(() => {});
+      delete window._ptySidMap[_msKey];
+    }
+    closePtyTerm();
+    if ($('term-modal')) $('term-modal').classList.remove('active');
+    const fa = (typeof lang !== 'undefined' && lang === 'fa');
+    toast(fa ? '⏱ ترمینال به دلیل ۲ دقیقه عدم فعالیت بسته شد' : '⏱ Terminal closed after 2m inactivity');
+  }, 120000);
+}
 function sendPtyInput(data) {
   if (!ptyWS || ptyWS.readyState !== 1 || !data) return;
+  touchModalPtyIdle();
   ptyWS.send(JSON.stringify({ type: 'input', data }));
 }
 
@@ -12380,6 +12399,7 @@ let _ptyConnSeq = 0;
 
 function closePtyTerm() {
   _ptyConnSeq++;
+  if (_ptyIdleTimer) { clearTimeout(_ptyIdleTimer); _ptyIdleTimer = null; }
   if (ptyWS) {
     try {
       ptyWS.onopen = null;
@@ -12460,6 +12480,7 @@ async function connectPtyTerm() {
   ws.onopen = () => {
     if (mySeq !== _ptyConnSeq) { try { ws.close(); } catch (e) {} return; }
     setPtyStatus('ok', 'Live PTY');
+    touchModalPtyIdle();
     resizePtyTerm();
     focusPty();
   };

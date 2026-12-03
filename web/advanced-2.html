@@ -8556,6 +8556,7 @@ body[data-mc-advanced2="true"] .srv-head-cpu {
   background: rgba(255,255,255,.06);
   border-color: rgba(148,163,184,.15);
 }
+.tm-snip-item.is-compact { padding: 7px 10px; }
 .tm-snip-top {
   display: flex;
   align-items: center;
@@ -14400,8 +14401,27 @@ function clearPtyScreen() {
   focusPty();
 }
 
+let _ptyIdleTimer = null;
+function touchModalPtyIdle() {
+  if (_ptyIdleTimer) clearTimeout(_ptyIdleTimer);
+  _ptyIdleTimer = setTimeout(() => {
+    _ptyIdleTimer = null;
+    if (!ptyWS && !($('term-modal') && $('term-modal').classList.contains('active'))) return;
+    const _msKey = String(termSrvId || '');
+    const _sid = window._ptySidMap && window._ptySidMap[_msKey];
+    if (_sid && typeof token !== 'undefined' && token) {
+      api('api/ws-term/close', 'POST', { sid: _sid }).catch(() => {});
+      delete window._ptySidMap[_msKey];
+    }
+    closePtyTerm();
+    if ($('term-modal')) $('term-modal').classList.remove('active');
+    const fa = (typeof lang !== 'undefined' && lang === 'fa');
+    toast(fa ? '⏱ ترمینال به دلیل ۲ دقیقه عدم فعالیت بسته شد' : '⏱ Terminal closed after 2m inactivity');
+  }, 120000);
+}
 function sendPtyInput(data) {
   if (!ptyWS || ptyWS.readyState !== 1 || !data) return;
+  touchModalPtyIdle();
   ptyWS.send(JSON.stringify({ type: 'input', data }));
 }
 
@@ -14417,6 +14437,7 @@ let _ptyConnSeq = 0;
 
 function closePtyTerm() {
   _ptyConnSeq++;
+  if (_ptyIdleTimer) { clearTimeout(_ptyIdleTimer); _ptyIdleTimer = null; }
   if (ptyWS) {
     try {
       ptyWS.onopen = null;
@@ -14497,6 +14518,7 @@ async function connectPtyTerm() {
   ws.onopen = () => {
     if (mySeq !== _ptyConnSeq) { try { ws.close(); } catch (e) {} return; }
     setPtyStatus('ok', 'Live PTY');
+    touchModalPtyIdle();
     resizePtyTerm();
     focusPty();
   };
@@ -29737,7 +29759,8 @@ let TM_SNIPPETS = [];
 let TM_HISTORY = [];
 let TM_SFTP_OPEN = false;
 let TM_SFTP_CUR_SRV = 'local';
-let TM_COLLAPSED_GRPS = {};
+let TM_EXPANDED_GRPS = {};
+const TM_IDLE_TIMEOUT_MS = 120000;
 
 const TM_DEFAULT_SNIPPETS = [
   {
@@ -30321,6 +30344,7 @@ function tmCloseTab(tabId) {
   if (!ses) return;
   ses.seq++;
   if (ses.retryTimer) { clearTimeout(ses.retryTimer); ses.retryTimer = null; }
+  if (ses.idleTimer) { clearTimeout(ses.idleTimer); ses.idleTimer = null; }
   if (ses.sid && typeof token !== 'undefined' && token) {
     api('api/ws-term/close', 'POST', { sid: ses.sid }).catch(() => {});
   }
@@ -30423,8 +30447,10 @@ async function tmConnectSession(tabId, opts) {
     openedThisAttempt = true;
     const wasResuming = ses.everOpened && !forceFresh;
     ses.everOpened = true;
+    ses.idleClosed = false;
     ses.retryAttempt = 0;
     ses.status = 'ok';
+    tmTouchIdle(tabId);
     // Clear local canvas right before Master replays the exact 128KB scrollback buffer so output never duplicates!
     if (wasResuming && ses.term) ses.term.clearAll();
     tmRenderTabsBar();
@@ -30437,6 +30463,10 @@ async function tmConnectSession(tabId, opts) {
       if (ses.term) ses.term.write(ev.data);
       const low = ev.data.toLowerCase();
       if (low.includes('[remote shell exited]')) {
+        ses.remoteExited = true;
+      }
+      if (low.includes('[idle timeout')) {
+        ses.idleClosed = true;
         ses.remoteExited = true;
       }
       if (ses.srvId && ses.srvId !== 'local' && ses.srvId !== 'custom' && (low.includes('unable to authenticate') || low.includes('permission denied') || low.includes('credentials not saved'))) {
@@ -30469,8 +30499,17 @@ async function tmConnectSession(tabId, opts) {
       return;
     }
 
+    if (ses.idleClosed) {
+      const nm = ses.name || '';
+      const fa = (typeof lang !== 'undefined' && lang === 'fa');
+      tmCloseTab(tabId);
+      toast(fa ? `⏱ ترمینال ${nm} به دلیل ۲ دقیقه عدم فعالیت بسته شد` : `⏱ Terminal ${nm} closed after 2m inactivity`);
+      return;
+    }
+
     if (ses.remoteExited) {
       ses.everOpened = false;
+      if (ses.idleTimer) { clearTimeout(ses.idleTimer); ses.idleTimer = null; }
       if (ses.term) ses.term.write('\r\n\x1b[33m[Shell exited — click ↻ to start a new session]\x1b[0m\r\n');
       return;
     }
@@ -30516,9 +30555,24 @@ window.addEventListener('online', () => {
   });
 });
 
+function tmTouchIdle(tabId) {
+  const ses = TM_SESSIONS[tabId];
+  if (!ses) return;
+  if (ses.idleTimer) clearTimeout(ses.idleTimer);
+  ses.idleTimer = setTimeout(() => {
+    const cur = TM_SESSIONS[tabId];
+    if (!cur) return;
+    const nm = cur.name || '';
+    const fa = (typeof lang !== 'undefined' && lang === 'fa');
+    tmCloseTab(tabId);
+    toast(fa ? `⏱ ترمینال ${nm} به دلیل ۲ دقیقه عدم فعالیت بسته شد` : `⏱ Terminal ${nm} closed after 2m inactivity`);
+  }, TM_IDLE_TIMEOUT_MS);
+}
+
 function tmSendInput(tabId, data) {
   const ses = TM_SESSIONS[tabId];
   if (!ses || !ses.ws || ses.ws.readyState !== 1) return false;
+  tmTouchIdle(tabId);
   ses.ws.send(JSON.stringify({ type: 'input', data }));
   return true;
 }
@@ -30632,13 +30686,14 @@ function tmRenderSnippets() {
     groups[g].push(s);
   });
   box.innerHTML = Object.entries(groups).map(([gName, items]) => {
-    const collapsed = !!TM_COLLAPSED_GRPS[gName];
+    const collapsed = q ? false : !TM_EXPANDED_GRPS[gName];
     const rows = collapsed ? '' : items.map(s => {
       const sid = esc(String(s.id));
       const editDel = s.builtin
         ? `<button type="button" class="tm-mini-ic del" title="Hide default" onclick="event.stopPropagation(); tmHideDefault('${sid}')">✕</button>`
         : `<button type="button" class="tm-mini-ic" title="Edit" onclick="event.stopPropagation(); tmOpenSnippetModal(${s.rawId})">✏️</button><button type="button" class="tm-mini-ic del" title="Delete" onclick="event.stopPropagation(); tmDeleteSnippet(${s.rawId})">✕</button>`;
-      return `<div class="tm-snip-item" onclick="tmRunSnippet('${sid}')">
+      const cmdLine = s.builtin ? '' : `<div class="tm-snip-cmd">${esc(s.command)}</div>`;
+      return `<div class="tm-snip-item${s.builtin ? ' is-compact' : ''}" title="${esc(s.command)}" onclick="tmRunSnippet('${sid}')">
         <div class="tm-snip-top">
           <span class="tm-snip-name"><span class="tm-br">{}</span> ${esc(s.name)}</span>
           <div class="tm-item-acts">
@@ -30646,7 +30701,7 @@ function tmRenderSnippets() {
             ${editDel}
           </div>
         </div>
-        <div class="tm-snip-cmd">${esc(s.command)}</div>
+        ${cmdLine}
       </div>`;
     }).join('');
     const safeG = esc(gName).replace(/'/g, "\\'");
@@ -30664,7 +30719,7 @@ function tmRenderSnippets() {
   }).join('');
 }
 
-function tmToggleSnipGrp(g) { TM_COLLAPSED_GRPS[g] = !TM_COLLAPSED_GRPS[g]; tmRenderSnippets(); }
+function tmToggleSnipGrp(g) { TM_EXPANDED_GRPS[g] = !TM_EXPANDED_GRPS[g]; tmRenderSnippets(); }
 function tmGetSnipCmd(id) { const s = tmAllSnippets().find(x => String(x.id) === String(id)); return s ? s.command : ''; }
 
 function tmRunSnippet(id) {
