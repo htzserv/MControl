@@ -1,0 +1,529 @@
+package api
+
+import (
+	"fmt"
+	"log"
+	"net/http"
+	"net/url"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/htzserv/MControl/internal/db"
+	"github.com/htzserv/MControl/internal/geo"
+	"github.com/htzserv/MControl/internal/sshclient"
+)
+
+type ServerReplaceStep struct {
+	Key     string `json:"key"`
+	Kind    string `json:"kind"` // server | domain | tunnel
+	Title   string `json:"title"`
+	TitleFa string `json:"title_fa"`
+	State   string `json:"state"` // pending | running | done | failed | skipped
+	Detail  string `json:"detail,omitempty"`
+}
+
+type ServerReplaceJob struct {
+	ServerID       int64               `json:"server_id"`
+	ServerName     string              `json:"server_name"`
+	OldHost        string              `json:"old_host"`
+	NewHost        string              `json:"new_host"`
+	Running        bool                `json:"running"`
+	Done           bool                `json:"done"`
+	OK             bool                `json:"ok"`
+	Percent        int                 `json:"percent"`
+	Stage          string              `json:"stage"`
+	StageFa        string              `json:"stage_fa"`
+	Steps          []ServerReplaceStep `json:"steps"`
+	TunnelsRebuilt int                 `json:"tunnels_rebuilt"`
+	TunnelsTotal   int                 `json:"tunnels_total"`
+	DomainsUpdated int                 `json:"domains_updated"`
+	DomainsTotal   int                 `json:"domains_total"`
+	Error          string              `json:"error,omitempty"`
+	StartedAt      int64               `json:"started_at"`
+	UpdatedAt      int64               `json:"updated_at"`
+}
+
+var (
+	srvReplaceMu   sync.Mutex
+	srvReplaceJobs = map[int64]*ServerReplaceJob{}
+)
+
+func cloneServerReplaceJob(src *ServerReplaceJob) *ServerReplaceJob {
+	if src == nil {
+		return nil
+	}
+	cp := *src
+	cp.Steps = append([]ServerReplaceStep(nil), src.Steps...)
+	return &cp
+}
+
+func (h *Handler) handleServerReplaceLiveStatus(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(w, r)
+	if !ok {
+		return
+	}
+	srvReplaceMu.Lock()
+	job := cloneServerReplaceJob(srvReplaceJobs[id])
+	srvReplaceMu.Unlock()
+	if job == nil {
+		writeJSON(w, http.StatusOK, map[string]any{"ok": true, "running": false, "job": nil})
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "running": job.Running, "job": job})
+}
+
+func (h *Handler) handleServerReplaceLiveStart(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(w, r)
+	if !ok {
+		return
+	}
+	oldSrv, err := h.store.GetServerWithSecret(id)
+	if err != nil {
+		fail(w, http.StatusNotFound, "server not found")
+		return
+	}
+
+	var req struct {
+		serverReq
+		RebuildTunnels bool `json:"rebuild_tunnels"`
+		UpdateDomains  bool `json:"update_domains"`
+	}
+	if !readJSON(w, r, &req) {
+		return
+	}
+
+	if req.SSHProfileID > 0 {
+		if prof, perr := h.store.GetSSHProfileWithSecret(req.SSHProfileID); perr == nil {
+			req.Username = prof.Username
+			req.Port = prof.Port
+			req.AuthType = "password"
+			req.Secret = prof.Password
+		}
+	}
+	if msg := req.normalize(); msg != "" {
+		fail(w, http.StatusBadRequest, msg)
+		return
+	}
+	if req.AuthType == "key" && req.Secret == "" && oldSrv.AuthType != "key" {
+		fail(w, http.StatusBadRequest, "paste the private key to switch to key authentication")
+		return
+	}
+	if req.AuthType == "key" && req.Secret != "" {
+		if err := sshclient.ValidateKey(req.Secret); err != nil {
+			fail(w, http.StatusBadRequest, "invalid private key (unencrypted OpenSSH/PEM key required): "+err.Error())
+			return
+		}
+	}
+
+	endpointChanged := req.Host != oldSrv.Host || req.Port != oldSrv.Port
+	if endpointChanged && req.Secret == "" && strings.TrimSpace(oldSrv.Password) == "" {
+		fail(w, http.StatusBadRequest, "SSH password (or Saved Profile) is required when changing the server IP")
+		return
+	}
+
+	srvReplaceMu.Lock()
+	if ex := srvReplaceJobs[id]; ex != nil && ex.Running {
+		cp := cloneServerReplaceJob(ex)
+		srvReplaceMu.Unlock()
+		writeJSON(w, http.StatusOK, map[string]any{"ok": true, "already_running": true, "job": cp})
+		return
+	}
+
+	// Pre-collect linked domains and linked tunnels so the modal shows exact step list immediately
+	oldIPSet := map[string]bool{}
+	for _, cand := range []string{oldSrv.Host, oldSrv.IPv4, oldSrv.IPv6} {
+		c := strings.ToLower(strings.TrimSpace(cand))
+		if c != "" && c != "n/a" {
+			oldIPSet[c] = true
+		}
+	}
+
+	var matchedRecs []cfDNSRecord
+	if req.UpdateDomains {
+		cache := h.loadCFCache()
+		for _, rec := range cache.Records {
+			if rec.Type != "A" && rec.Type != "AAAA" {
+				continue
+			}
+			hit := (rec.ServerID == id)
+			if !hit {
+				for _, part := range strings.Split(rec.Content, ",") {
+					if oldIPSet[strings.ToLower(strings.TrimSpace(part))] {
+						hit = true
+						break
+					}
+				}
+			}
+			if hit {
+				matchedRecs = append(matchedRecs, rec)
+			}
+		}
+	}
+
+	var linkedTuns []db.Tunnel
+	if req.RebuildTunnels {
+		if allTuns, terr := h.store.ListTunnels(); terr == nil {
+			for _, tu := range allTuns {
+				if tu.Status == "deleted" {
+					continue
+				}
+				if tu.IranServerID == id || tu.ForeignServerID == id {
+					linkedTuns = append(linkedTuns, tu)
+				}
+			}
+		}
+	}
+
+	steps := []ServerReplaceStep{
+		{
+			Key:     "srv_update",
+			Kind:    "server",
+			Title:   fmt.Sprintf("Update server IP (%s -> %s) & verify SSH", oldSrv.Host, req.Host),
+			TitleFa: fmt.Sprintf("بروزرسانی آی‌پی سرور (%s ➔ %s) و تست اتصال SSH", oldSrv.Host, req.Host),
+			State:   "running",
+		},
+	}
+	if req.UpdateDomains {
+		if len(matchedRecs) == 0 {
+			steps = append(steps, ServerReplaceStep{
+				Key:     "dom_none",
+				Kind:    "domain",
+				Title:   "Cloudflare / ArvanCloud domains (no matching records)",
+				TitleFa: "دامنه‌های Cloudflare / ArvanCloud (رکورد مرتبطی یافت نشد)",
+				State:   "pending",
+			})
+		} else {
+			for _, rec := range matchedRecs {
+				steps = append(steps, ServerReplaceStep{
+					Key:     "dom_" + rec.ID,
+					Kind:    "domain",
+					Title:   fmt.Sprintf("Update DNS %s (%s)", rec.Name, rec.Type),
+					TitleFa: fmt.Sprintf("جایگزینی آی‌پی در دامنه %s (%s)", rec.Name, rec.Type),
+					State:   "pending",
+				})
+			}
+		}
+	}
+	if req.RebuildTunnels {
+		if len(linkedTuns) == 0 {
+			steps = append(steps, ServerReplaceStep{
+				Key:     "tun_none",
+				Kind:    "tunnel",
+				Title:   "Linked tunnels (no tunnels attached to this server)",
+				TitleFa: "تانل‌های سرور (تانلی روی این سرور ثبت نشده است)",
+				State:   "pending",
+			})
+		} else {
+			for _, tu := range linkedTuns {
+				steps = append(steps, ServerReplaceStep{
+					Key:     fmt.Sprintf("tun_%d", tu.ID),
+					Kind:    "tunnel",
+					Title:   fmt.Sprintf("Rebuild & deploy tunnel %s (%s)", tu.Name, strings.ToUpper(tu.Engine)),
+					TitleFa: fmt.Sprintf("ساخت مجدد و راه‌اندازی تانل %s (%s)", tu.Name, strings.ToUpper(tu.Engine)),
+					State:   "pending",
+				})
+			}
+		}
+	}
+
+	now := time.Now().Unix()
+	job := &ServerReplaceJob{
+		ServerID:     id,
+		ServerName:   req.Name,
+		OldHost:      oldSrv.Host,
+		NewHost:      req.Host,
+		Running:      true,
+		Percent:      8,
+		Stage:        "Updating server IP & probing SSH...",
+		StageFa:      "در حال ذخیره آی‌پی جدید و تست اتصال سرور...",
+		Steps:        steps,
+		TunnelsTotal: len(linkedTuns),
+		DomainsTotal: len(matchedRecs),
+		StartedAt:    now,
+		UpdatedAt:    now,
+	}
+	srvReplaceJobs[id] = job
+	snap := cloneServerReplaceJob(job)
+	srvReplaceMu.Unlock()
+
+	go h.executeServerReplaceLiveJob(id, oldSrv, req.serverReq, endpointChanged, req.UpdateDomains, matchedRecs, req.RebuildTunnels, linkedTuns, job)
+
+	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "job": snap})
+}
+
+func (h *Handler) executeServerReplaceLiveJob(
+	id int64,
+	oldSrv *db.Server,
+	req serverReq,
+	endpointChanged bool,
+	updateDomains bool,
+	matchedRecs []cfDNSRecord,
+	rebuildTunnels bool,
+	linkedTuns []db.Tunnel,
+	job *ServerReplaceJob,
+) {
+	updJob := func(fn func(j *ServerReplaceJob)) {
+		srvReplaceMu.Lock()
+		fn(job)
+		job.UpdatedAt = time.Now().Unix()
+		srvReplaceMu.Unlock()
+	}
+	setStep := func(key, state, detail string) {
+		updJob(func(j *ServerReplaceJob) {
+			for i := range j.Steps {
+				if j.Steps[i].Key == key {
+					j.Steps[i].State = state
+					if detail != "" {
+						j.Steps[i].Detail = detail
+					}
+					break
+				}
+			}
+		})
+	}
+
+	// Step 1: Update server in DB, Geo lookup, reset stale Peer/TLS pin, probe new server
+	var newGeo *geo.Info
+	if req.Host != oldSrv.Host {
+		g := geo.LookupWithProxy(req.Host, h.geoSocksProxy())
+		newGeo = &g
+	}
+	if req.Role == "" || req.Role == "auto" {
+		if newGeo != nil && newGeo.CountryCode != "" {
+			if strings.EqualFold(newGeo.CountryCode, "IR") {
+				req.Role = "iran"
+			} else {
+				req.Role = "foreign"
+			}
+		} else if oldSrv.Role == "iran" || oldSrv.Role == "foreign" {
+			req.Role = oldSrv.Role
+		} else {
+			req.Role = "foreign"
+		}
+	}
+	if endpointChanged {
+		if oldSrv.AgentPort > 0 {
+			sshclient.SetAgentCertPin(oldSrv.Host, oldSrv.AgentPort, "")
+			h.saveAgentCertPin(oldSrv.Host, oldSrv.AgentPort, "")
+		}
+		invalidateServerBinCache(id)
+	}
+	if err := h.store.UpdateServer(id, req.Name, req.Role, req.Host, req.Port, req.Username, req.AuthType, req.Secret, endpointChanged, req.UseOutbound); err != nil {
+		setStep("srv_update", "failed", err.Error())
+		updJob(func(j *ServerReplaceJob) {
+			j.Running = false
+			j.Done = true
+			j.OK = false
+			j.Percent = 100
+			j.Error = err.Error()
+			j.Stage = "Failed to update server"
+			j.StageFa = "خطا در ذخیره اطلاعات سرور"
+		})
+		return
+	}
+	if newGeo != nil {
+		_ = h.store.SetGeo(id, newGeo.Country, newGeo.CountryCode, newGeo.Datacenter)
+	}
+
+	probeRes, _ := h.probeServer(id)
+	updatedSrv, _ := h.store.GetServerWithSecret(id)
+	newV4 := strings.TrimSpace(req.Host)
+	newV6 := ""
+	if updatedSrv != nil {
+		if isValidIPv4Addr(updatedSrv.IPv4) {
+			newV4 = strings.TrimSpace(updatedSrv.IPv4)
+		}
+		if strings.Contains(updatedSrv.IPv6, ":") && updatedSrv.IPv6 != "N/A" {
+			newV6 = strings.TrimSpace(updatedSrv.IPv6)
+		}
+	}
+	if probeRes != nil && probeRes.Error != "" {
+		setStep("srv_update", "done", "Saved (SSH warning: "+probeRes.Error+")")
+	} else {
+		det := newV4
+		if newV6 != "" {
+			det += " • " + newV6
+		}
+		setStep("srv_update", "done", det)
+	}
+
+	updJob(func(j *ServerReplaceJob) {
+		j.Percent = 25
+	})
+
+	var warnErrs []string
+
+	// Step 2: Auto-replace IP in linked Cloudflare / ArvanCloud DNS records
+	if updateDomains {
+		if len(matchedRecs) == 0 {
+			setStep("dom_none", "skipped", "No linked domains")
+			updJob(func(j *ServerReplaceJob) { j.Percent = 45 })
+		} else {
+			cfg := h.loadCFConfig()
+			needCFSync, needArvanSync := false, false
+			domDone := 0
+			for idx, rec := range matchedRecs {
+				pct := 25 + int(float64(idx+1)/float64(len(matchedRecs))*20)
+				stepKey := "dom_" + rec.ID
+				setStep(stepKey, "running", "")
+				updJob(func(j *ServerReplaceJob) {
+					j.Stage = fmt.Sprintf("Updating DNS %s (%d/%d)...", rec.Name, idx+1, len(matchedRecs))
+					j.StageFa = fmt.Sprintf("جایگزینی آی‌پی در دامنه %s (%d از %d)...", rec.Name, idx+1, len(matchedRecs))
+				})
+
+				targetContent := newV4
+				if rec.Type == "AAAA" {
+					if newV6 == "" {
+						setStep(stepKey, "failed", "New server has no IPv6 address for AAAA record")
+						warnErrs = append(warnErrs, fmt.Sprintf("DNS %s: no IPv6 on new server", rec.Name))
+						updJob(func(j *ServerReplaceJob) { j.Percent = pct })
+						continue
+					}
+					targetContent = newV6
+				}
+
+				var dnsErr error
+				if strings.HasPrefix(rec.ZoneID, "arvan:") || rec.Provider == "arvan" {
+					domain := strings.TrimPrefix(rec.ZoneID, "arvan:")
+					if domain == "" {
+						domain = rec.ZoneName
+					}
+					sub := arvanSubName(rec.Name, domain)
+					u := fmt.Sprintf("https://napi.arvancloud.ir/cdn/4.0/domains/%s/dns-records/%s", url.PathEscape(domain), url.PathEscape(rec.ID))
+					raw, code, err := h.arvanHTTPDo("PUT", u, cfg.ArvanAPIKey, buildArvanPayload(rec.Type, sub, targetContent, rec.TTL, rec.Proxied))
+					if err != nil {
+						dnsErr = err
+					} else if code < 200 || code >= 300 {
+						dnsErr = fmt.Errorf("ArvanCloud HTTP %d: %s", code, string(raw))
+					} else {
+						needArvanSync = true
+					}
+				} else {
+					ttl := rec.TTL
+					if ttl <= 0 {
+						ttl = 1
+					}
+					u := fmt.Sprintf("https://api.cloudflare.com/client/v4/zones/%s/dns_records/%s", url.PathEscape(rec.ZoneID), url.PathEscape(rec.ID))
+					raw, err := h.cfHTTPDo("PUT", u, cfg, map[string]any{
+						"type":    rec.Type,
+						"name":    rec.Name,
+						"content": targetContent,
+						"ttl":     ttl,
+						"proxied": rec.Proxied,
+					})
+					if err != nil {
+						dnsErr = err
+					} else if okCF, msg := parseCFError(raw); !okCF {
+						dnsErr = fmt.Errorf("%s", msg)
+					} else {
+						needCFSync = true
+					}
+				}
+
+				if dnsErr != nil {
+					setStep(stepKey, "failed", dnsErr.Error())
+					warnErrs = append(warnErrs, fmt.Sprintf("DNS %s: %v", rec.Name, dnsErr))
+				} else {
+					domDone++
+					setStep(stepKey, "done", fmt.Sprintf("%s ➔ %s", rec.Content, targetContent))
+				}
+				updJob(func(j *ServerReplaceJob) {
+					j.DomainsUpdated = domDone
+					j.Percent = pct
+				})
+			}
+			if needCFSync {
+				_, _ = h.syncDNSProvider(cfg, "cloudflare")
+			}
+			if needArvanSync {
+				_, _ = h.syncDNSProvider(cfg, "arvan")
+			}
+		}
+	}
+
+	// Step 3: Rebuild & redeploy all tunnels attached to this server with the new IP
+	if rebuildTunnels {
+		if len(linkedTuns) == 0 {
+			setStep("tun_none", "skipped", "No linked tunnels")
+			updJob(func(j *ServerReplaceJob) { j.Percent = 96 })
+		} else {
+			tunDone := 0
+			for idx, tu := range linkedTuns {
+				pct := 45 + int(float64(idx+1)/float64(len(linkedTuns))*50)
+				stepKey := fmt.Sprintf("tun_%d", tu.ID)
+				setStep(stepKey, "running", "")
+				updJob(func(j *ServerReplaceJob) {
+					j.Stage = fmt.Sprintf("Rebuilding tunnel %s (%d/%d)...", tu.Name, idx+1, len(linkedTuns))
+					j.StageFa = fmt.Sprintf("ساخت مجدد تانل %s (%d از %d)...", tu.Name, idx+1, len(linkedTuns))
+				})
+
+				iranSrv, errI := h.store.GetServerWithSecret(tu.IranServerID)
+				forSrv, errF := h.store.GetServerWithSecret(tu.ForeignServerID)
+				if errI != nil || errF != nil || iranSrv == nil || forSrv == nil {
+					msg := "Iran or Foreign server missing"
+					setStep(stepKey, "failed", msg)
+					warnErrs = append(warnErrs, fmt.Sprintf("Tunnel %s: %s", tu.Name, msg))
+					updJob(func(j *ServerReplaceJob) { j.Percent = pct })
+					continue
+				}
+
+				_, portList, perr := normalizePorts(tu.Ports)
+				if perr != nil || len(portList) == 0 {
+					portList = []int{443}
+				}
+
+				_ = h.store.UpdateTunnelStatus(tu.ID, "deploying", "")
+				iranCmd, forCmd := buildTunnelDeployScripts(&tu, iranSrv, forSrv, portList)
+
+				var wg sync.WaitGroup
+				var resIran, resFor sshclient.Result
+				wg.Add(2)
+				go func() { defer wg.Done(); resIran = h.runOnServer(iranSrv, iranCmd, 60*time.Second) }()
+				go func() { defer wg.Done(); resFor = h.runOnServer(forSrv, forCmd, 60*time.Second) }()
+				wg.Wait()
+
+				var tErrs []string
+				if resIran.Err != nil {
+					tErrs = append(tErrs, formatTunnelSideErr("Iran", resIran))
+				}
+				if resFor.Err != nil {
+					tErrs = append(tErrs, formatTunnelSideErr("Foreign", resFor))
+				}
+				if len(tErrs) > 0 {
+					errMsg := strings.Join(tErrs, " | ")
+					_ = h.store.UpdateTunnelStatus(tu.ID, "error", errMsg)
+					setStep(stepKey, "failed", errMsg)
+					warnErrs = append(warnErrs, fmt.Sprintf("Tunnel %s: %s", tu.Name, errMsg))
+				} else {
+					_ = h.store.UpdateTunnelStatus(tu.ID, "active", "")
+					tunDone++
+					setStep(stepKey, "done", fmt.Sprintf("%s ⇄ %s", iranSrv.Host, forSrv.Host))
+				}
+				updJob(func(j *ServerReplaceJob) {
+					j.TunnelsRebuilt = tunDone
+					j.Percent = pct
+				})
+			}
+		}
+	}
+
+	log.Printf("server #%d replaced (%s -> %s): tunnels=%d/%d domains=%d/%d",
+		id, oldSrv.Host, req.Host, job.TunnelsRebuilt, job.TunnelsTotal, job.DomainsUpdated, job.DomainsTotal)
+
+	errSummary := strings.Join(warnErrs, " | ")
+	updJob(func(j *ServerReplaceJob) {
+		j.Running = false
+		j.Done = true
+		j.OK = (len(warnErrs) == 0)
+		j.Percent = 100
+		j.Error = errSummary
+		if len(warnErrs) == 0 {
+			j.Stage = "Completed"
+			j.StageFa = "تموم شد"
+		} else {
+			j.Stage = fmt.Sprintf("Completed with %d warning(s)", len(warnErrs))
+			j.StageFa = fmt.Sprintf("تموم شد (با %d هشدار)", len(warnErrs))
+		}
+	})
+}

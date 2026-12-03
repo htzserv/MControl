@@ -195,7 +195,11 @@ func (h *Handler) handleUpdateTunnel(w http.ResponseWriter, r *http.Request) {
 		tun.TunnelPort = req.TunnelPort
 	}
 	if strings.TrimSpace(req.Transport) != "" {
-		tun.Transport = strings.TrimSpace(req.Transport)
+		trClean := strings.TrimSpace(req.Transport)
+		if strings.HasSuffix(strings.ToLower(trClean), "@dual") {
+			trClean = trClean[:len(trClean)-5]
+		}
+		tun.Transport = trClean
 	}
 	if strings.TrimSpace(req.Ports) != "" {
 		tun.Ports = strings.TrimSpace(req.Ports)
@@ -231,6 +235,34 @@ func (h *Handler) handleUpdateTunnel(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		fail(w, http.StatusNotFound, "exit server not found")
 		return
+	}
+
+	// Check port conflicts against OTHER active/deploying tunnels on the same Iran server before redeploying
+	if allTuns, lerr := h.store.ListTunnels(); lerr == nil {
+		mySet := map[int]bool{}
+		for _, p := range ports {
+			mySet[p] = true
+		}
+		var confs []string
+		for _, ex := range allTuns {
+			if ex.ID == tun.ID || (ex.Status != "active" && ex.Status != "deploying") || ex.IranServerID != tun.IranServerID {
+				continue
+			}
+			if _, epList, perr := normalizePorts(ex.Ports); perr == nil {
+				for _, ep := range epList {
+					if mySet[ep] {
+						confs = append(confs, fmt.Sprintf("port %d (active tunnel %q)", ep, ex.Name))
+					}
+				}
+			}
+			if tun.TunnelPort > 0 && ex.TunnelPort == tun.TunnelPort && (tun.Engine == "backhaul" || tun.Engine == "rathole" || tun.Engine == "paqet") {
+				confs = append(confs, fmt.Sprintf("control port %d (active tunnel %q)", tun.TunnelPort, ex.Name))
+			}
+		}
+		if len(confs) > 0 {
+			fail(w, http.StatusConflict, "Port conflict on Iran server: "+strings.Join(confs, ", "))
+			return
+		}
 	}
 
 	if err := h.store.UpdateTunnelFull(tun); err != nil {

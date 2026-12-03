@@ -8221,6 +8221,90 @@ body.light-mode .mc-fa-card.is-on  .mc-fa-title { color: #047857; }
 body.light-mode .tun-ip-tag.is-v4 { color: #0369a1; background: rgba(14, 165, 233, .13); }
 body.light-mode .tun-ip-tag.is-v6 { color: #7e22ce; background: rgba(168, 85, 247, .13); }
 
+
+/* ═════════ ROUND ICON-ONLY USER/OWNER PILL THAT EXPANDS ON HOVER ═════════ */
+.lic-bubble-btn {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  width: 46px;
+  min-width: 46px;
+  max-width: 46px;
+  padding: 0 !important;
+  gap: 0 !important;
+  overflow: hidden !important;
+  white-space: nowrap !important;
+  transition: width .34s cubic-bezier(.22, 1, .36, 1),
+              max-width .34s cubic-bezier(.22, 1, .36, 1),
+              min-width .34s cubic-bezier(.22, 1, .36, 1),
+              padding .34s cubic-bezier(.22, 1, .36, 1),
+              gap .34s cubic-bezier(.22, 1, .36, 1),
+              border-color .22s ease,
+              box-shadow .22s ease,
+              background .22s ease,
+              transform .18s ease !important;
+}
+.lic-bubble-btn #nav-lic-ico {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.05rem;
+  line-height: 1;
+  flex-shrink: 0;
+  transition: transform .28s cubic-bezier(.22, 1, .36, 1);
+}
+.lic-bubble-btn .lic-bubble-drawer {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  max-width: 0;
+  opacity: 0;
+  overflow: hidden;
+  transform: translateX(-6px);
+  transition: max-width .34s cubic-bezier(.22, 1, .36, 1),
+              opacity .24s ease,
+              transform .30s cubic-bezier(.22, 1, .36, 1);
+}
+.lic-bubble-btn:hover,
+.lic-bubble-btn:focus-visible {
+  width: auto !important;
+  min-width: 46px !important;
+  max-width: 240px !important;
+  padding: 0 15px 0 13px !important;
+  gap: 7px !important;
+}
+.lic-bubble-btn:hover #nav-lic-ico,
+.lic-bubble-btn:focus-visible #nav-lic-ico {
+  transform: scale(1.12);
+}
+.lic-bubble-btn:hover .lic-bubble-drawer,
+.lic-bubble-btn:focus-visible .lic-bubble-drawer {
+  max-width: 190px;
+  opacity: 1;
+  transform: translateX(0);
+}
+body[data-navx="top"] .lic-bubble-btn {
+  width: 36px; min-width: 36px; max-width: 36px;
+}
+body[data-navx="top"] .lic-bubble-btn:hover,
+body[data-navx="top"] .lic-bubble-btn:focus-visible {
+  min-width: 36px !important;
+  padding: 0 12px 0 10px !important;
+}
+@media (max-width: 1180px) {
+  body:is([data-navx="dock"],[data-navx="float-b"],[data-navx="top"],[data-navx="top-glass"],[data-navx="bubble-bar"]) .lic-bubble-btn {
+    width: 40px; min-width: 40px; max-width: 40px;
+  }
+  body:is([data-navx="dock"],[data-navx="float-b"],[data-navx="top"],[data-navx="top-glass"],[data-navx="bubble-bar"]) .lic-bubble-btn:hover {
+    min-width: 40px !important;
+    padding: 0 12px 0 10px !important;
+  }
+}
+@media (max-width: 860px) {
+  .lic-bubble-btn { width: 34px; min-width: 34px; max-width: 34px; }
+  .lic-bubble-btn:hover { min-width: 34px !important; padding: 0 10px 0 9px !important; }
+}
+
 </style>
 </head>
 <body data-theme="mdesign" data-navx="dock" data-card="glass" data-btn="pill" data-bg="aurora" data-font="sans" data-den="cozy" data-srv="grid" data-stat="tiles">
@@ -8768,6 +8852,13 @@ body.light-mode .tun-ip-tag.is-v6 { color: #7e22ce; background: rgba(168, 85, 24
         <circle class="mc-nav-wm-dot" cx="154" cy="108" r="9.5"/>
       </svg></span>
     </div>
+    <button type="button" class="ver-bubble lic-bubble-btn is-free" id="nav-lic-bubble" onclick="openLicenseModal()" title="User Tier &amp; Authentication Token">
+      <span id="nav-lic-ico">👤</span>
+      <span class="lic-bubble-drawer">
+        <span id="nav-lic-lbl" style="font-weight:800;">Free</span>
+        <span class="mono lic-bubble-timer" id="nav-lic-timer" style="display:none;"></span>
+      </span>
+    </button>
     <button type="button" class="ver-bubble" id="nav-ver-bubble" onclick="openUpdateModal()" title="Version &amp; Updates">
       <span class="ver-dot" id="nav-ver-dot"></span>
       <span class="mono" id="nav-ver-lbl">v1.0.1</span>
@@ -8776,11 +8867,6 @@ body.light-mode .tun-ip-tag.is-v6 { color: #7e22ce; background: rgba(168, 85, 24
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5"/><path d="m5 12 7-7 7 7"/></svg>
         <span data-i18n="nav_update">Update</span>
       </span>
-    </button>
-    <button type="button" class="ver-bubble lic-bubble-btn is-free" id="nav-lic-bubble" onclick="openLicenseModal()" title="User Tier &amp; Authentication Token">
-      <span id="nav-lic-ico">👤</span>
-      <span id="nav-lic-lbl" style="font-weight:800;">Free</span>
-      <span class="mono lic-bubble-timer" id="nav-lic-timer" style="display:none;"></span>
     </button>
     <nav class="nav" id="nav"></nav>
     <button type="button" class="ver-bubble bak-bubble" id="nav-bak-bubble" onclick="openBackupModal()" title="Backup &amp; Restore">
@@ -12769,7 +12855,7 @@ function applyTheme() {
   ls.set('mc_theme', themeId); ls.set('mc_mode', mode); ls.set('mc_style_' + themeId, JSON.stringify(custom));
   try {
     ls.set('mc_theme_paint_v1', JSON.stringify({ bg: p[0] || '', surface: p[1] || '', text: p[3] || '', accent: p[4] || '', light: !dark, themeId, mode }));
-    ls.set('mc_simple_theme', dark ? 'dark' : 'light');
+    ls.set('mc_simple_theme', dark ? 'dark' : 'light'); ls.set('mc_main_theme', dark ? 'dark' : 'light');
     document.cookie = 'mc_theme_cache=' + encodeURIComponent(themeId + '|' + mode) + '; path=/; max-age=31536000; SameSite=Lax';
     if (!_applyingServerTheme) ls.set('mc_theme_ts', String(Date.now()));
   } catch (e) {}
@@ -14532,7 +14618,7 @@ async function quickSaveWizSSHProfile() {
   if (!_srvWizPendingProf) return;
   const fa = (typeof lang !== 'undefined' && lang === 'fa');
   const p = _srvWizPendingProf;
-  const r = await api('api/ssh-profiles', 'POST', {
+  const r = await api('api/profiles/ssh', 'POST', {
     name: p.name || (p.username + '@' + p.port),
     username: p.username,
     port: p.port,
@@ -15073,8 +15159,10 @@ async function loadTunnels() {
     const frIsV6 = (ipModePart === 'v6' || ipModePart === '6to6' || ipModePart === 'v46' || engRaw === 'ip6gre');
     const irSrvObj = (typeof SERVERS !== 'undefined' && Array.isArray(SERVERS)) ? SERVERS.find(x => +x.id === +tu.iran_server_id) : null;
     const forSrvObjEarly = (typeof SERVERS !== 'undefined' && Array.isArray(SERVERS)) ? SERVERS.find(x => +x.id === +tu.foreign_server_id) : null;
-    const irShowIP = (irIsV6 && irSrvObj && irSrvObj.ipv6 && irSrvObj.ipv6 !== 'N/A') ? irSrvObj.ipv6 : (tu.iran_host || '');
-    const frShowIP = (frIsV6 && forSrvObjEarly && forSrvObjEarly.ipv6 && forSrvObjEarly.ipv6 !== 'N/A') ? forSrvObjEarly.ipv6 : (tu.foreign_host || '');
+    const irV6Val = (tu.iran_ipv6 && tu.iran_ipv6 !== 'N/A') ? tu.iran_ipv6 : ((irSrvObj && irSrvObj.ipv6 && irSrvObj.ipv6 !== 'N/A') ? irSrvObj.ipv6 : '');
+    const frV6Val = (tu.foreign_ipv6 && tu.foreign_ipv6 !== 'N/A') ? tu.foreign_ipv6 : ((forSrvObjEarly && forSrvObjEarly.ipv6 && forSrvObjEarly.ipv6 !== 'N/A') ? forSrvObjEarly.ipv6 : '');
+    const irShowIP = (irIsV6 && irV6Val) ? irV6Val : (tu.iran_host || '');
+    const frShowIP = (frIsV6 && frV6Val) ? frV6Val : (tu.foreign_host || '');
     const irVerTag = irIsV6 ? 'IPv6' : 'IPv4';
     const frVerTag = frIsV6 ? 'IPv6' : 'IPv4';
     const stackLbl = (irIsV6 !== frIsV6) ? `${irVerTag} ⇄ ${frVerTag}` : irVerTag;
@@ -25183,7 +25271,7 @@ function renderLicBubbleLive() {
   } else if (tier === 'owner') {
     bub.classList.add('is-owner');
     ico.textContent = '👑';
-    lbl.textContent = 'Owner';
+    lbl.textContent = fa ? 'اونر' : 'Owner';
   } else if (tier === 'admin') {
     bub.classList.add('is-admin');
     ico.textContent = '🛡️';

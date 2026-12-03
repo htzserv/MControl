@@ -96,8 +96,10 @@ type Tunnel struct {
 	ForeignServerID int64  `json:"foreign_server_id"`
 	IranName        string `json:"iran_name"`
 	IranHost        string `json:"iran_host"`
+	IranIPv6        string `json:"iran_ipv6"`
 	ForeignName     string `json:"foreign_name"`
 	ForeignHost     string `json:"foreign_host"`
+	ForeignIPv6     string `json:"foreign_ipv6"`
 	TunnelPort      int    `json:"tunnel_port"`
 	Token           string `json:"token"`
 	Ports           string `json:"ports"`
@@ -1075,8 +1077,8 @@ func (s *Store) SetPanelName(name string) error {
 func (s *Store) ListTunnels() ([]Tunnel, error) {
 	rows, err := s.db.Query(`
 		SELECT t.id, t.name, t.engine, t.transport, t.iran_server_id, t.foreign_server_id,
-			COALESCE(si.name, 'Deleted'), COALESCE(si.host, ''),
-			COALESCE(sf.name, 'Deleted'), COALESCE(sf.host, ''),
+			COALESCE(si.name, 'Deleted'), COALESCE(si.host, ''), COALESCE(si.ipv6, ''),
+			COALESCE(sf.name, 'Deleted'), COALESCE(sf.host, ''), COALESCE(sf.ipv6, ''),
 			t.tunnel_port, t.token, t.ports, t.forwarder, t.subnet, t.vip_targets, t.lb_mode, COALESCE(t.extra_json,''), t.status, t.last_error, t.created_at
 		FROM tunnels t
 		LEFT JOIN servers si ON si.id = t.iran_server_id
@@ -1090,7 +1092,7 @@ func (s *Store) ListTunnels() ([]Tunnel, error) {
 	for rows.Next() {
 		var t Tunnel
 		if err := rows.Scan(&t.ID, &t.Name, &t.Engine, &t.Transport, &t.IranServerID, &t.ForeignServerID,
-			&t.IranName, &t.IranHost, &t.ForeignName, &t.ForeignHost,
+			&t.IranName, &t.IranHost, &t.IranIPv6, &t.ForeignName, &t.ForeignHost, &t.ForeignIPv6,
 			&t.TunnelPort, &t.Token, &t.Ports, &t.Forwarder, &t.Subnet, &t.VIPTargets, &t.LBMode, &t.ExtraJSON, &t.Status, &t.LastError, &t.CreatedAt); err != nil {
 			return nil, err
 		}
@@ -1106,14 +1108,14 @@ func (s *Store) GetTunnel(id int64) (*Tunnel, error) {
 	var t Tunnel
 	err := s.db.QueryRow(`
 		SELECT t.id, t.name, t.engine, t.transport, t.iran_server_id, t.foreign_server_id,
-			COALESCE(si.name, 'Deleted'), COALESCE(si.host, ''),
-			COALESCE(sf.name, 'Deleted'), COALESCE(sf.host, ''),
+			COALESCE(si.name, 'Deleted'), COALESCE(si.host, ''), COALESCE(si.ipv6, ''),
+			COALESCE(sf.name, 'Deleted'), COALESCE(sf.host, ''), COALESCE(sf.ipv6, ''),
 			t.tunnel_port, t.token, t.ports, t.forwarder, t.subnet, t.vip_targets, t.lb_mode, COALESCE(t.extra_json,''), t.status, t.last_error, t.created_at
 		FROM tunnels t
 		LEFT JOIN servers si ON si.id = t.iran_server_id
 		LEFT JOIN servers sf ON sf.id = t.foreign_server_id
 		WHERE t.id = ?`, id).Scan(&t.ID, &t.Name, &t.Engine, &t.Transport, &t.IranServerID, &t.ForeignServerID,
-		&t.IranName, &t.IranHost, &t.ForeignName, &t.ForeignHost,
+		&t.IranName, &t.IranHost, &t.IranIPv6, &t.ForeignName, &t.ForeignHost, &t.ForeignIPv6,
 		&t.TunnelPort, &t.Token, &t.Ports, &t.Forwarder, &t.Subnet, &t.VIPTargets, &t.LBMode, &t.ExtraJSON, &t.Status, &t.LastError, &t.CreatedAt)
 	if err != nil {
 		return nil, err

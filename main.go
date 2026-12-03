@@ -300,7 +300,8 @@ func main() {
 	}
 	defer saasMgr.Close()
 
-	var rootHandler http.Handler = saasMgr.Wrap(innerMux)
+	wrappedMux := saasMgr.Wrap(innerMux)
+	var rootHandler http.Handler = wrappedMux
 	if setupDone && webPath != "" {
 		prefix := "/" + webPath
 		rootHandler = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -312,7 +313,7 @@ func main() {
 				http.NotFound(w, r)
 				return
 			}
-			http.StripPrefix(prefix, innerMux).ServeHTTP(w, r)
+			http.StripPrefix(prefix, wrappedMux).ServeHTTP(w, r)
 		})
 	}
 

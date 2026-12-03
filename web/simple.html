@@ -898,13 +898,13 @@ body.light-mode .mc-fa-card.is-on  .mc-fa-title { color: #047857; }
       <button type="button" class="btn btn-sm" onclick="closeM('m-tun')">✕</button>
     </div>
     <div class="grid2">
-      <div class="field"><label data-t="mt_name">نام تانل</label><input id="mt-name" type="text"></div>
+      <div class="field"><label data-t="mt_name">نام تانل</label><input id="mt-name" type="text" required placeholder="Enter tunnel name..."></div>
       <div class="field"><label data-t="mt_ipmode">حالت آی‌پی</label>
         <select id="mt-ipmode"><option value="v4">IPv4</option><option value="v6">IPv6</option><option value="6to4">IPv6 ➔ IPv4</option><option value="6to6">IPv6 ➔ IPv6</option></select>
       </div>
     </div>
     <div class="grid2">
-      <div class="field"><label data-t="role_iran">سرور ایران</label><select id="mt-iran"></select></div>
+      <div class="field"><label data-t="role_iran">سرور ایران</label><select id="mt-iran" onchange="checkSimplePortConflict()"></select></div>
       <div class="field"><label data-t="role_for">سرور خارج</label><select id="mt-for"></select></div>
     </div>
     <div class="field">
@@ -1309,14 +1309,18 @@ function checkSimplePortConflict() {
     box.style.display = 'none';
   }
 }
-function addPortChip(p) { const inp = $('mt-ports'); const parts = inp.value.split(',').map(x => x.trim()).filter(Boolean); if (!parts.includes(p)) parts.push(p); inp.value = parts.join(', '); }
+function addPortChip(p) { const inp = $('mt-ports'); const parts = inp.value.split(',').map(x => x.trim()).filter(Boolean); if (!parts.includes(p)) parts.push(p); inp.value = parts.join(', '); checkSimplePortConflict(); }
 function openTunnelWizard() {
-  const ir = SERVERS.filter(s => s.role === 'iran'), fo = SERVERS.filter(s => s.role !== 'iran');
+  const byAlpha = (a, b) => String(a.name || '').localeCompare(String(b.name || ''), undefined, { numeric: true, sensitivity: 'base' });
+  const ir = SERVERS.filter(s => s.role === 'iran').sort(byAlpha), fo = SERVERS.filter(s => s.role !== 'iran').sort(byAlpha);
   if (!ir.length || !fo.length) { toast(lang === 'fa' ? 'ابتدا حداقل یک سرور ایران و یک سرور خارج اضافه کنید' : 'Add at least 1 Iran server and 1 Foreign server first', true); goTab('servers'); return; }
   $('mt-iran').innerHTML = ir.map(s => `<option value="${s.id}">${esc(s.name)} (${esc(s.host)})</option>`).join('');
   $('mt-for').innerHTML = fo.map(s => `<option value="${s.id}">${esc(s.name)} (${esc(s.host)})</option>`).join('');
-  $('mt-name').value = 'Tunnel-' + (TUNNELS.length + 1); $('mt-ports').value = '443'; $('mt-tport').value = ''; $('mt-token').value = ''; $('mt-subnet').value = '';
+  $('mt-name').value = ''; $('mt-name').placeholder = lang === 'fa' ? 'نام تانل را وارد کنید...' : 'Enter tunnel name...';
+  $('mt-ports').value = ''; $('mt-tport').value = ''; $('mt-token').value = ''; $('mt-subnet').value = '';
+  if ($('mt-port-warn')) $('mt-port-warn').style.display = 'none';
   pickEngine('backhaul'); openM('m-tun');
+  setTimeout(() => $('mt-name') && $('mt-name').focus(), 40);
 }
 async function createSimpleTunnel() {
   const iranId = parseInt($('mt-iran').value || '0', 10), forId = parseInt($('mt-for').value || '0', 10), engine = $('mt-engine').value || 'backhaul', ipMode = $('mt-ipmode').value || 'v4', ports = $('mt-ports').value.trim(), name = $('mt-name').value.trim().replace(/\s+/g, '-');
@@ -1462,14 +1466,13 @@ async function doSimpleLogin() {
 function stopAllTimers() { _timers.forEach(tm => clearInterval(tm)); _timers = []; }
 function enterSimpleApp() {
   $('s-login-screen').classList.remove('active'); $('s-app').classList.remove('hidden'); stopAllTimers();
-  loadPanelName(); loadLocalStats(); loadServers(); loadMonitors(); loadTunnels().then(() => refreshSimpleTunnelsLive()); loadLicense();
+  loadPanelName(); loadLocalStats(); loadServers(); loadTunnels().then(() => refreshSimpleTunnelsLive()); loadLicense();
   _timers.push(setInterval(tickLicenseUI, 1000));
   _timers.push(setInterval(() => { if (token) loadLicense(); }, 4000));
   _timers.push(setInterval(() => { if (token) loadLocalStats(); }, 5000));
   _timers.push(setInterval(() => { if (token) loadServers(); }, 6000));
   _timers.push(setInterval(() => { if (token && SERVERS.length) api('api/servers/probe-all', 'POST').then(r => { if (r && r.ok && r.servers) { SERVERS = r.servers; if (typeof checkSimpleSrvOfflineAlerts === 'function') checkSimpleSrvOfflineAlerts(SERVERS); renderServers(); renderHome(); } }); }, 14000));
   _timers.push(setInterval(() => { if (token && curTab === 'tunnels') refreshSimpleTunnelsLive(); }, 3000));
-  _timers.push(setInterval(() => { if (token && curTab === 'monitor') loadMonitors(); }, 15000));
 }
 
 (async function boot() {

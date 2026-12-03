@@ -1339,7 +1339,7 @@ func (h *Handler) handleCreateTunnel(w http.ResponseWriter, r *http.Request) {
 		}
 		isDupSamePair := false
 		for _, ex := range existingList {
-			if ex.Status == "deleted" {
+			if ex.Status != "active" && ex.Status != "deploying" {
 				continue
 			}
 			if ex.IranServerID == req.IranServerID && ex.ForeignServerID == req.ForeignServerID {
@@ -1448,7 +1448,7 @@ func (h *Handler) handleCreateTunnel(w http.ResponseWriter, r *http.Request) {
 		}
 		var firstDup *db.Tunnel
 		for _, ex := range existingList {
-			if ex.ID == tun.ID || ex.Status == "deleted" {
+			if ex.ID == tun.ID || (ex.Status != "active" && ex.Status != "deploying") {
 				continue
 			}
 			if ex.IranServerID != req.IranServerID || ex.ForeignServerID != req.ForeignServerID {
@@ -1471,10 +1471,7 @@ func (h *Handler) handleCreateTunnel(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 		if firstDup != nil {
-			if firstDup.Status != "active" {
-				_ = h.store.UpdateTunnelStatus(firstDup.ID, "active", "")
-			}
-			dupMsg := fmt.Sprintf("duplicate of tunnel #%d (%s) — kept first tunnel active", firstDup.ID, firstDup.Name)
+			dupMsg := fmt.Sprintf("duplicate of active tunnel #%d (%s) — kept first tunnel active", firstDup.ID, firstDup.Name)
 			_ = h.store.UpdateTunnelStatus(id, "stopped", dupMsg)
 			writeJSON(w, http.StatusOK, map[string]any{
 				"ok": true,
@@ -2725,6 +2722,71 @@ func (h *Handler) handleTunnelAction(w http.ResponseWriter, r *http.Request) {
 			if err := h.checkLicenseActiveTunnelQuota(); err != nil {
 				fail(w, http.StatusPaymentRequired, err.Error())
 				return
+			}
+		}
+		if req.Action == "start" || req.Action == "restart" {
+			// Guard against starting a stopped duplicate while another active tunnel holds the same ports
+			if allTuns, lerr := h.store.ListTunnels(); lerr == nil {
+				_, myPorts, _ := normalizePorts(tun.Ports)
+				mySet := map[int]bool{}
+				for _, p := range myPorts {
+					mySet[p] = true
+				}
+				var confs []string
+				for _, ex := range allTuns {
+					if ex.ID == tun.ID || (ex.Status != "active" && ex.Status != "deploying") {
+						continue
+					}
+					if ex.IranServerID != tun.IranServerID {
+						continue
+					}
+					if _, epList, perr := normalizePorts(ex.Ports); perr == nil {
+						for _, ep := range epList {
+							if mySet[ep] {
+								confs = append(confs, fmt.Sprintf("port %d (active tunnel %q)", ep, ex.Name))
+							}
+						}
+					}
+					if tun.TunnelPort > 0 && ex.TunnelPort == tun.TunnelPort && (tun.Engine == "backhaul" || tun.Engine == "rathole" || tun.Engine == "paqet") {
+						confs = append(confs, fmt.Sprintf("control port %d (active tunnel %q)", tun.TunnelPort, ex.Name))
+					}
+				}
+				if len(confs) > 0 {
+					fail(w, http.StatusConflict, "Cannot start tunnel due to port conflict on Iran server: "+strings.Join(confs, ", "))
+					return
+				}
+			}
+			// If this tunnel was previously saved as stopped (e.g., duplicate) and has no systemd unit yet, deploy it cleanly now
+			if req.Action == "start" && iranSrv != nil && forSrv != nil {
+				chkUnit := h.runOnServer(iranSrv, fmt.Sprintf("[ -f /etc/systemd/system/%s ] && echo YES || echo NO", unit), 8*time.Second)
+				if strings.Contains(chkUnit.Output, "NO") {
+					_, portList, _ := normalizePorts(tun.Ports)
+					if len(portList) == 0 {
+						portList = []int{443}
+					}
+					iranCmd, forCmd := buildTunnelDeployScripts(tun, iranSrv, forSrv, portList)
+					var dwg sync.WaitGroup
+					var dIr, dFr sshclient.Result
+					dwg.Add(2)
+					go func() { defer dwg.Done(); dIr = h.runOnServer(iranSrv, iranCmd, 60*time.Second) }()
+					go func() { defer dwg.Done(); dFr = h.runOnServer(forSrv, forCmd, 60*time.Second) }()
+					dwg.Wait()
+					var dErrs []string
+					if dIr.Err != nil {
+						dErrs = append(dErrs, formatTunnelSideErr("Iran", dIr))
+					}
+					if dFr.Err != nil {
+						dErrs = append(dErrs, formatTunnelSideErr("Foreign", dFr))
+					}
+					if len(dErrs) > 0 {
+						_ = h.store.UpdateTunnelStatus(id, "error", strings.Join(dErrs, " | "))
+						writeJSON(w, http.StatusOK, map[string]any{"ok": false, "error": strings.Join(dErrs, " | "), "output": dIr.Output + "\n" + dFr.Output})
+						return
+					}
+					_ = h.store.UpdateTunnelStatus(id, "active", "")
+					writeJSON(w, http.StatusOK, map[string]any{"ok": true, "output": "=== IRAN ===\n" + dIr.Output + "\n\n=== FOREIGN ===\n" + dFr.Output})
+					return
+				}
 			}
 		}
 		cmd = fmt.Sprintf("systemctl %s %s 2>&1; systemctl is-active %s 2>&1", req.Action, unit, unit)

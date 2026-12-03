@@ -836,6 +836,8 @@ func (h *Handler) Register(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/servers", h.auth(h.handleAddServer))
 	mux.HandleFunc("POST /api/servers/test", h.auth(h.handleTestServer))
 	mux.HandleFunc("PUT /api/servers/{id}", h.auth(h.handleUpdateServer))
+	mux.HandleFunc("POST /api/servers/{id}/replace/live", h.auth(h.handleServerReplaceLiveStart))
+	mux.HandleFunc("GET /api/servers/{id}/replace/live", h.auth(h.handleServerReplaceLiveStatus))
 	mux.HandleFunc("DELETE /api/servers/{id}", h.auth(h.handleDeleteServer))
 	mux.HandleFunc("POST /api/servers/{id}/probe", h.auth(h.handleProbeServer))
 	mux.HandleFunc("POST /api/servers/{id}/geo", h.auth(h.handleRefreshServerGeo))

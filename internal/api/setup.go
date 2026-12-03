@@ -1727,7 +1727,7 @@ func (h *Handler) executeServerLiveSetupJob(srv *db.Server, job *ServerLiveSetup
 
 	stageDir := fmt.Sprintf("/tmp/mc-live-setup-%d", srv.ID)
 	defer func() {
-		_, _ = h.runOnServer(srv, fmt.Sprintf("rm -rf %s 2>/dev/null || true", stageDir), 10*time.Second).Output, error(nil)
+		_ = h.runOnServer(srv, fmt.Sprintf("rm -rf %s 2>/dev/null || true", stageDir), 10*time.Second)
 	}()
 
 	// Step 1: Download & extract bundle to stageDir on remote server with fast Master Cache fallback
@@ -1946,9 +1946,21 @@ fi
 hash -r 2>/dev/null || true
 TARGET=$(command -v %[2]s 2>/dev/null || ([ -x "/usr/local/bin/%[2]s" ] && echo "/usr/local/bin/%[2]s") || true)
 if [ "$INSTALLED" = "1" ] && [ -n "$TARGET" ]; then
-  %[6]s
-  VER=$(printf '%%s\n' "$raw" | head -n 6 | sed -E 's/\x1B\[[0-9;]*[mK]//g' | grep -oE 'v?[0-9]+\.[0-9]+(\.[0-9]+)?([-._][A-Za-z0-9]+)*' | head -n 1)
-  echo "MC_ENG_OK|$VER"
+  EXEC_RC=0
+  case "%[2]s" in
+    bh|backhaul) timeout 2 "$TARGET" -v >/dev/null 2>&1; EXEC_RC=$? ;;
+    xray)        timeout 2 "$TARGET" version >/dev/null 2>&1; EXEC_RC=$? ;;
+    speedtest)   timeout 2 "$TARGET" --accept-license --accept-gdpr --version >/dev/null 2>&1; EXEC_RC=$? ;;
+    *)           timeout 2 "$TARGET" --version >/dev/null 2>&1; EXEC_RC=$? ;;
+  esac
+  if [ "$EXEC_RC" -eq 126 ] || [ "$EXEC_RC" -eq 127 ]; then
+    rm -f "/usr/local/bin/%[2]s" 2>/dev/null || true
+    echo "MC_ENG_FAIL|incompatible binary (exit $EXEC_RC / missing libc or wrong arch)"
+  else
+    %[6]s
+    VER=$(printf '%%s\n' "$raw" | head -n 6 | sed -E 's/\x1B\[[0-9;]*[mK]//g' | grep -oE 'v?[0-9]+\.[0-9]+(\.[0-9]+)?([-._][A-Za-z0-9]+)*' | head -n 1)
+    echo "MC_ENG_OK|$VER"
+  fi
 else
   echo "MC_ENG_FAIL|${ERR_MSG:-install failed}"
 fi
