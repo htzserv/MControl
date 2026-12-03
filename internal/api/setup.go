@@ -303,9 +303,10 @@ pq=0; pq_v=""; p=$(probe_one paqet || true); [ -n "$p" ] && { pq=1; pq_v=$(get_v
 rl=0; rl_v=""; p=$(probe_one realm || true); [ -n "$p" ] && { rl=1; rl_v=$(get_ver realm "$p"); }
 km=0; [ "$(cat /proc/sys/net/ipv4/ip_forward 2>/dev/null)" = "1" ] && km=1
 ag=0; ag_v=""; if systemctl is-active --quiet mcontrol-agent.service 2>/dev/null; then ag=1; ag_v="v4.1"; fi
-printf '%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s\n' \
+mc_tuns=$(ls /etc/systemd/system/mcontrol-tun-*.service 2>/dev/null | sed -nE 's/.*mcontrol-tun-([0-9]+)\.service/\1/p' | tr '\n' ',' | sed 's/,$//')
+printf '%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s\n' \
   "$arch" "$os_name" "$ip3" "$sp" "$jqo" "$bh" "$rh" "$pq" "$rl" "$km" "$ag" "$xr" \
-  "$bh_v" "$xr_v" "$rh_v" "$pq_v" "$rl_v" "$ip3_v" "$sp_v" "$jq_v" "$ag_v"
+  "$bh_v" "$xr_v" "$rh_v" "$pq_v" "$rl_v" "$ip3_v" "$sp_v" "$jq_v" "$ag_v" "$mc_tuns"
 `
 
 type linkedTunInfo struct {
@@ -1110,7 +1111,7 @@ echo "✔ Peer Agent uninstall queued (server switched to SSH mode)."
 			}
 			_ = h.store.UnpairServer(id)
 		} else if strings.HasPrefix(req.Action, "uninstall") || req.Action == "fresh" || req.Action == "all" || req.Action == "bundle" || req.Action == "engine" {
-			invalidateServerBinCache(id); go func(sid int64) { _, _ = h.probeServer(sid) }(id)
+			h.invalidateServerBinCache(id); go func(sid int64) { _, _ = h.probeServer(sid) }(id)
 		}
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"ok": res.Err == nil, "output": res.Output, "error": errStr, "source_used": req.Source})
@@ -1279,27 +1280,29 @@ func (h *Handler) handleSyncMasterBundle(w http.ResponseWriter, r *http.Request)
 // ── Cached Fleet Binary Versions Inspector (GET /api/servers/binaries-status) ─
 
 type ServerBinInfo struct {
-	Checked     bool              `json:"checked"`
-	NeedsUpdate bool              `json:"needs_update"`
-	Outdated    []string          `json:"outdated"`
-	Missing     []string          `json:"missing"`
-	Installed   map[string]bool   `json:"installed"`
-	Versions    map[string]string `json:"versions"`
-	CheckedAt   int64             `json:"checked_at"`
+	Checked          bool              `json:"checked"`
+	NeedsUpdate      bool              `json:"needs_update"`
+	Outdated         []string          `json:"outdated"`
+	Missing          []string          `json:"missing"`
+	Installed        map[string]bool   `json:"installed"`
+	Versions         map[string]string `json:"versions"`
+	UnadoptedTunnels int               `json:"unadopted_tunnels"`
+	DetectedTunIDs   []string          `json:"detected_tun_ids,omitempty"`
+	CheckedAt        int64             `json:"checked_at"`
 }
 
 var (
-	binCacheMu       sync.Mutex
-	binStatusCache   = map[int64]ServerBinInfo{}
 	manifestCacheMu  sync.Mutex
 	manifestCacheVer map[string]string
 	manifestCacheAt  time.Time
 )
 
-func invalidateServerBinCache(id int64) {
-	binCacheMu.Lock()
-	delete(binStatusCache, id)
-	binCacheMu.Unlock()
+func (h *Handler) invalidateServerBinCache(id int64) {
+	h.binCacheMu.Lock()
+	if h.binStatusCache != nil {
+		delete(h.binStatusCache, id)
+	}
+	h.binCacheMu.Unlock()
 }
 
 func normBinVer(v string) string {
@@ -1434,15 +1437,47 @@ func (h *Handler) inspectOneServerBins(srv *db.Server, latest map[string]string)
 		"agent":     getP(20),
 	}
 	needs, outdated, missing := evaluateBinInfo(installed, versions, latest)
-	return ServerBinInfo{
-		Checked:     true,
-		NeedsUpdate: needs,
-		Outdated:    outdated,
-		Missing:     missing,
-		Installed:   installed,
-		Versions:    versions,
-		CheckedAt:   time.Now().Unix(),
+	var detIDs []string
+	if rawTuns := getP(21); rawTuns != "" {
+		for _, tok := range strings.Split(rawTuns, ",") {
+			tok = strings.TrimSpace(tok)
+			if tok != "" {
+				detIDs = append(detIDs, tok)
+			}
+		}
 	}
+	dbTuns, _ := h.store.ListTunnels()
+	unadopted := countUnadoptedTuns(srv.ID, detIDs, dbTuns)
+	return ServerBinInfo{
+		Checked:          true,
+		NeedsUpdate:      needs,
+		Outdated:         outdated,
+		Missing:          missing,
+		Installed:        installed,
+		Versions:         versions,
+		UnadoptedTunnels: unadopted,
+		DetectedTunIDs:   detIDs,
+		CheckedAt:        time.Now().Unix(),
+	}
+}
+
+func countUnadoptedTuns(srvID int64, detIDs []string, dbTuns []db.Tunnel) int {
+	if len(detIDs) == 0 {
+		return 0
+	}
+	knownIDs := map[string]bool{}
+	for _, dt := range dbTuns {
+		if dt.Status != "deleted" && (dt.IranServerID == srvID || dt.ForeignServerID == srvID) {
+			knownIDs[strconv.FormatInt(dt.ID, 10)] = true
+		}
+	}
+	cnt := 0
+	for _, tok := range detIDs {
+		if tok != "" && !knownIDs[tok] {
+			cnt++
+		}
+	}
+	return cnt
 }
 
 func (h *Handler) handleServersBinariesStatus(w http.ResponseWriter, r *http.Request) {
@@ -1455,23 +1490,25 @@ func (h *Handler) handleServersBinariesStatus(w http.ResponseWriter, r *http.Req
 		fail(w, http.StatusInternalServerError, err.Error())
 		return
 	}
+	dbTuns, _ := h.store.ListTunnels()
 
 	out := map[string]ServerBinInfo{}
 	var toInspect []int64
 	now := time.Now().Unix()
 
-	binCacheMu.Lock()
+	h.binCacheMu.Lock()
 	for _, s := range srvs {
 		if onlyID > 0 && s.ID != onlyID {
 			continue
 		}
 		if !force {
-			if cached, ok := binStatusCache[s.ID]; ok && cached.Checked && (now-cached.CheckedAt) < 300 {
-				// Re-evaluate against latest manifest in case manifest refreshed
+			if cached, ok := h.binStatusCache[s.ID]; ok && cached.Checked && (now-cached.CheckedAt) < 300 {
+				// Re-evaluate against latest manifest & live DB tunnels
 				needs, outdated, missing := evaluateBinInfo(cached.Installed, cached.Versions, latest)
 				cached.NeedsUpdate = needs
 				cached.Outdated = outdated
 				cached.Missing = missing
+				cached.UnadoptedTunnels = countUnadoptedTuns(s.ID, cached.DetectedTunIDs, dbTuns)
 				out[strconv.FormatInt(s.ID, 10)] = cached
 				continue
 			}
@@ -1480,7 +1517,7 @@ func (h *Handler) handleServersBinariesStatus(w http.ResponseWriter, r *http.Req
 			toInspect = append(toInspect, s.ID)
 		}
 	}
-	binCacheMu.Unlock()
+	h.binCacheMu.Unlock()
 
 	if len(toInspect) > 0 {
 		var mu sync.Mutex
@@ -1502,9 +1539,9 @@ func (h *Handler) handleServersBinariesStatus(w http.ResponseWriter, r *http.Req
 				}
 				info := h.inspectOneServerBins(fullSrv, latest)
 				if info.Checked {
-					binCacheMu.Lock()
-					binStatusCache[id] = info
-					binCacheMu.Unlock()
+					h.binCacheMu.Lock()
+					h.binStatusCache[id] = info
+					h.binCacheMu.Unlock()
 				}
 				mu.Lock()
 				out[strconv.FormatInt(id, 10)] = info
@@ -1552,10 +1589,13 @@ type ServerLiveSetupJob struct {
 	FinalBinStatus *ServerBinInfo              `json:"bin_status,omitempty"`
 }
 
-var (
-	liveSetupMu   sync.Mutex
-	liveSetupJobs = map[int64]*ServerLiveSetupJob{}
-)
+func (h *Handler) pruneLiveSetupJobsLocked(now int64) {
+	for k, j := range h.liveSetupJobs {
+		if j != nil && j.Done && now-j.UpdatedAt > 900 {
+			delete(h.liveSetupJobs, k)
+		}
+	}
+}
 
 type liveEngineSpec struct {
 	Key   string
@@ -1599,9 +1639,9 @@ func (h *Handler) handleServerSetupLiveStatus(w http.ResponseWriter, r *http.Req
 	if !ok {
 		return
 	}
-	liveSetupMu.Lock()
-	job := cloneLiveSetupJob(liveSetupJobs[id])
-	liveSetupMu.Unlock()
+	h.liveSetupMu.Lock()
+	job := cloneLiveSetupJob(h.liveSetupJobs[id])
+	h.liveSetupMu.Unlock()
 	if job == nil {
 		writeJSON(w, http.StatusOK, map[string]any{"ok": true, "running": false, "job": nil})
 		return
@@ -1662,14 +1702,15 @@ func (h *Handler) handleServerSetupLiveStart(w http.ResponseWriter, r *http.Requ
 		specs = append(specs, allLiveEngineSpecs...)
 	}
 
-	liveSetupMu.Lock()
-	if existing := liveSetupJobs[id]; existing != nil && existing.Running {
+	h.liveSetupMu.Lock()
+	if existing := h.liveSetupJobs[id]; existing != nil && existing.Running {
 		cp := cloneLiveSetupJob(existing)
-		liveSetupMu.Unlock()
+		h.liveSetupMu.Unlock()
 		writeJSON(w, http.StatusOK, map[string]any{"ok": true, "already_running": true, "job": cp})
 		return
 	}
 	now := time.Now().Unix()
+	h.pruneLiveSetupJobsLocked(now)
 	order := make([]string, 0, len(specs))
 	engMap := make(map[string]*LiveEngineState, len(specs))
 	for _, sp := range specs {
@@ -1688,9 +1729,9 @@ func (h *Handler) handleServerSetupLiveStart(w http.ResponseWriter, r *http.Requ
 		StartedAt:    now,
 		UpdatedAt:    now,
 	}
-	liveSetupJobs[id] = job
+	h.liveSetupJobs[id] = job
 	snap := cloneLiveSetupJob(job)
-	liveSetupMu.Unlock()
+	h.liveSetupMu.Unlock()
 
 	restartTuns := req.RestartTunnels || action == "fresh"
 	go h.executeServerLiveSetupJob(srv, job, specs, action, strings.ToLower(strings.TrimSpace(req.Source)), restartTuns)
@@ -1700,10 +1741,10 @@ func (h *Handler) handleServerSetupLiveStart(w http.ResponseWriter, r *http.Requ
 
 func (h *Handler) executeServerLiveSetupJob(srv *db.Server, job *ServerLiveSetupJob, specs []liveEngineSpec, action, reqSource string, restartTuns bool) {
 	updateJob := func(fn func(j *ServerLiveSetupJob)) {
-		liveSetupMu.Lock()
+		h.liveSetupMu.Lock()
 		fn(job)
 		job.UpdatedAt = time.Now().Unix()
-		liveSetupMu.Unlock()
+		h.liveSetupMu.Unlock()
 	}
 
 	st := h.store.GetSettings()
@@ -2061,14 +2102,14 @@ done`
 		j.Stage = "Verifying installed versions..."
 		j.StageFa = "بررسی و تایید نسخه‌های نصب‌شده..."
 	})
-	invalidateServerBinCache(srv.ID)
+	h.invalidateServerBinCache(srv.ID)
 	_, _ = h.probeServer(srv.ID)
 	latest := h.fetchManifestVersionsCached(false)
 	finalInfo := h.inspectOneServerBins(srv, latest)
 	if finalInfo.Checked {
-		binCacheMu.Lock()
-		binStatusCache[srv.ID] = finalInfo
-		binCacheMu.Unlock()
+		h.binCacheMu.Lock()
+		h.binStatusCache[srv.ID] = finalInfo
+		h.binCacheMu.Unlock()
 	}
 
 	finalOK := okCnt > 0

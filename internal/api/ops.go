@@ -165,6 +165,7 @@ func (h *Handler) handleUpdateTunnel(w http.ResponseWriter, r *http.Request) {
 	var req struct {
 		Name            string `json:"name"`
 		Transport       string `json:"transport"`
+		IPMode          string `json:"ip_mode"`
 		TunnelPort      int    `json:"tunnel_port"`
 		Token           string `json:"token"`
 		Ports           string `json:"ports"`
@@ -200,6 +201,24 @@ func (h *Handler) handleUpdateTunnel(w http.ResponseWriter, r *http.Request) {
 			trClean = trClean[:len(trClean)-5]
 		}
 		tun.Transport = trClean
+	}
+	if ipm := strings.ToLower(strings.TrimSpace(req.IPMode)); ipm != "" {
+		if ipm == "dual" {
+			ipm = "v4"
+		}
+		baseTr, _ := splitTransportIPMode(tun.Transport)
+		if baseTr == "" {
+			if tun.Engine == "backhaul" {
+				baseTr = "tcp"
+			} else {
+				baseTr = "raw"
+			}
+		}
+		if ipm == "v4" {
+			tun.Transport = baseTr
+		} else {
+			tun.Transport = baseTr + "@" + ipm
+		}
 	}
 	if strings.TrimSpace(req.Ports) != "" {
 		tun.Ports = strings.TrimSpace(req.Ports)
@@ -268,6 +287,20 @@ func (h *Handler) handleUpdateTunnel(w http.ResponseWriter, r *http.Request) {
 	if err := h.store.UpdateTunnelFull(tun); err != nil {
 		fail(w, http.StatusInternalServerError, err.Error())
 		return
+	}
+	if _, ipmEff := splitTransportIPMode(tun.Transport); ipmEff == "v6" || ipmEff == "v64" || ipmEff == "v46" || ipmEff == "6to6" || tun.Engine == "ip6gre" {
+		var wg6 sync.WaitGroup
+		var v6I, v6F string
+		wg6.Add(2)
+		go func() { defer wg6.Done(); v6I = h.probeServerGlobalIPv6(iranSrv) }()
+		go func() { defer wg6.Done(); v6F = h.probeServerGlobalIPv6(forSrv) }()
+		wg6.Wait()
+		if v6I != "" {
+			iranSrv.IPv6 = v6I
+		}
+		if v6F != "" {
+			forSrv.IPv6 = v6F
+		}
 	}
 	iranCmd, forCmd := buildTunnelDeployScripts(tun, iranSrv, forSrv, ports)
 	var wg sync.WaitGroup

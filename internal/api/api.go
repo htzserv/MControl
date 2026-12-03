@@ -78,8 +78,16 @@ type Handler struct {
 	monInFlight   map[int64]bool
 	monSSLAlerted map[int64]time.Time
 	monLatAlerted map[int64]time.Time
-	lic           *license.Client
-	licTunMu      sync.Mutex
+	lic             *license.Client
+	licTunMu        sync.Mutex
+	binCacheMu      sync.Mutex
+	binStatusCache  map[int64]ServerBinInfo
+	liveSetupMu     sync.Mutex
+	liveSetupJobs   map[int64]*ServerLiveSetupJob
+	srvReplaceMu    sync.Mutex
+	srvReplaceJobs  map[int64]*ServerReplaceJob
+	tunTrafficMu    sync.Mutex
+	tunTrafficCache map[int64]tunTrafficSample
 }
 
 func New(store *db.Store, currentPort string) *Handler {
@@ -92,8 +100,12 @@ func New(store *db.Store, currentPort string) *Handler {
 		benchJob:      BenchJob{Logs: []string{}, Results: []BenchResult{}},
 		monInFlight:   map[int64]bool{},
 		monSSLAlerted: map[int64]time.Time{},
-		monLatAlerted: map[int64]time.Time{},
-		lic:           license.NewClient(store),
+		monLatAlerted:   map[int64]time.Time{},
+		lic:             license.NewClient(store),
+		binStatusCache:  map[int64]ServerBinInfo{},
+		liveSetupJobs:   map[int64]*ServerLiveSetupJob{},
+		srvReplaceJobs:  map[int64]*ServerReplaceJob{},
+		tunTrafficCache: map[int64]tunTrafficSample{},
 	}
 	h.loadAgentCertPins()
 	return h
@@ -1503,7 +1515,7 @@ func (h *Handler) handleUpdateServer(w http.ResponseWriter, r *http.Request) {
 			sshclient.SetAgentCertPin(old.Host, old.AgentPort, "")
 			h.saveAgentCertPin(old.Host, old.AgentPort, "")
 		}
-		invalidateServerBinCache(id)
+		h.invalidateServerBinCache(id)
 	}
 	if err := h.store.UpdateServer(id, req.Name, req.Role, req.Host, req.Port, req.Username, req.AuthType, req.Secret, endpointChanged, req.UseOutbound); err != nil {
 		fail(w, http.StatusInternalServerError, err.Error())

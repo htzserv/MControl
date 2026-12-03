@@ -39,7 +39,7 @@
 </div>
 
 ```bash
-bash <(curl -fsSL https://raw.githubusercontent.com/<YOUR_USER>/<YOUR_REPO>/main/install.sh)
+bash <(curl -fsSL https://raw.githubusercontent.com/htzserv/MControl/main/install.sh)
 ```
 
 <div dir="rtl">

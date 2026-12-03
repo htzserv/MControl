@@ -8452,6 +8452,96 @@ body:is([data-navx="top-glass"],[data-navx="bubble-bar"]) #chrome .lic-slot > .l
   width: 100%;
 }
 
+
+/* ═════════ ACTIVE NAVBAR NOTIFICATION BADGES (RED = DOWN/OFFLINE, YELLOW = UPDATES) ═════════ */
+.nav-item {
+  position: relative;
+}
+.nav-badges {
+  position: absolute;
+  top: -4px;
+  inset-inline-end: -3px;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  pointer-events: none;
+  z-index: 6;
+}
+.nav-nb {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 17px;
+  height: 17px;
+  padding: 0 5px;
+  border-radius: 999px;
+  font-size: .63rem;
+  font-weight: 900;
+  line-height: 1;
+  font-family: var(--ff-m, monospace);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, .42), 0 0 0 1.8px var(--surface, #0f172a);
+  animation: navNbPop .24s cubic-bezier(.22, 1, .36, 1);
+}
+.nav-nb.is-red {
+  background: #ef4444;
+  color: #ffffff;
+}
+.nav-nb.is-yel {
+  background: #f59e0b;
+  color: #0b1120;
+}
+.nav-nb.is-blu {
+  background: #3b82f6;
+  color: #ffffff;
+}
+.mc-fa-card.is-info {
+  border-color: rgba(59, 130, 246, .78);
+  border-inline-start: 4px solid #3b82f6;
+  background: linear-gradient(135deg, rgba(59, 130, 246, .20), color-mix(in srgb, var(--card, #111c33) 95%, #060b16) 58%);
+  box-shadow: 0 18px 42px -10px rgba(0, 0, 0, .68), 0 0 22px -4px rgba(59, 130, 246, .45);
+}
+@keyframes navNbPop {
+  from { transform: scale(.55); opacity: 0; }
+  to   { transform: scale(1); opacity: 1; }
+}
+body[data-navx="side-float"] .nav-badges,
+body[data-navx="side"] .nav-badges {
+  position: static;
+  margin-inline-start: auto;
+}
+body[data-mc-advanced2="true"].m4-nav-icons .nav-badges {
+  top: -5px;
+  inset-inline-end: -5px;
+}
+
+/* ═════════ "TUNNEL FOUND" ADOPT BUTTON ON SERVER CARDS ═════════ */
+.m4-tun-found-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 28px;
+  padding: 0 10px;
+  border-radius: 999px;
+  border: 1.4px solid rgba(56, 189, 248, .68);
+  background: linear-gradient(135deg, rgba(56, 189, 248, .20), rgba(16, 185, 129, .18));
+  color: #7dd3fc;
+  font-size: .71rem;
+  font-weight: 800;
+  cursor: pointer;
+  white-space: nowrap;
+  box-shadow: 0 0 12px -2px rgba(56, 189, 248, .42);
+  transition: transform .15s ease, box-shadow .18s ease, background .18s ease;
+}
+.m4-tun-found-btn:hover {
+  transform: translateY(-1px);
+  background: linear-gradient(135deg, rgba(56, 189, 248, .32), rgba(16, 185, 129, .28));
+  box-shadow: 0 0 16px -1px rgba(56, 189, 248, .62);
+}
+body.light-mode .m4-tun-found-btn {
+  color: #0369a1;
+  background: linear-gradient(135deg, rgba(14, 165, 233, .16), rgba(16, 185, 129, .14));
+}
+
 </style>
 </head>
 <body data-theme="mdesign" data-navx="dock" data-card="glass" data-btn="pill" data-bg="aurora" data-font="sans" data-den="cozy" data-srv="grid" data-stat="tiles">
@@ -9029,8 +9119,6 @@ body:is([data-navx="top-glass"],[data-navx="bubble-bar"]) #chrome .lic-slot > .l
     <div class="util" id="util-bar">
       <div class="util-items" id="util-items">
         <button class="icon-btn" id="btn-pwa-install" title="Install App (PWA)" onclick="triggerPwaInstall()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg></button>
-        <button class="icon-btn" id="btn-cmd-k" title="Quick Search (Ctrl+K)" onclick="openCmdPalette()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg></button>
-        <button class="icon-btn" id="btn-local-term" title="Master Server Terminal" onclick="openLocalWebTerm()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/></svg></button>
         <button class="icon-btn" id="btn-theme-quick" data-i18n-title="nav_themes" title="Themes" onclick="openThemesQuick()">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><circle cx="8" cy="10" r="1.2"/><circle cx="12" cy="7" r="1.2"/><circle cx="16" cy="10" r="1.2"/><path d="M12 22c-1.5 0-2-1.5-1-2.6.8-.9.4-2.4-1-2.4H8a4 4 0 0 1-4-4"/></svg>
         </button>
@@ -9328,6 +9416,7 @@ body:is([data-navx="top-glass"],[data-navx="bubble-bar"]) #chrome .lic-slot > .l
         <h3>Tunnels (Iran ⇄ Foreign)</h3>
         <div class="flexw">
           <button type="button" class="mc-mini-btn" id="btn-sort-tunnels" title="Sort" onclick="openMiniPop(event, 'tunnels', 'sort', this)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M6 12h12"/><path d="M10 18h4"/></svg></button>
+          <button type="button" class="mc-mini-btn" id="btn-tun-notify" title="Browser tunnel alerts" onclick="toggleTunBrowserNotify()"></button>
           <button type="button" class="btn btn-ghost srv-dd-btn" id="btn-tun-top-tools" onclick="openTunTopToolsMenu(event, this)">🧰 Tools <span class="dd-caret">▾</span></button>
           <button class="btn btn-warn" id="btn-open-msmart" onclick="openMSmartModal()">⚡ MSmart Benchmark</button>
           <button class="btn btn-ghost" onclick="loadTunnels()">Refresh</button>
@@ -11529,7 +11618,7 @@ body:is([data-navx="top-glass"],[data-navx="bubble-bar"]) #chrome .lic-slot > .l
             <input type="checkbox" id="un-chk-tunnels" checked>
             <div>
               <strong id="un-lbl-tunnels" style="display:block;">🔌 All Tunnels, Interfaces &amp; Firewall Rules</strong>
-              <span class="hint" style="margin:0; font-size:.7rem;">MControl tunnels (on server + DB), GRE/IPIP/VXLAN/WG interfaces, iptables &amp; Smart Guard nftables</span>
+              <span class="hint" style="margin:0; font-size:.7rem;">MControl tunnels (on server + DB), GRE/VXLAN/WG/VXLAN/WG interfaces, iptables &amp; Smart Guard nftables</span>
             </div>
           </label>
           <label class="setup-un-chk">
@@ -11886,7 +11975,7 @@ const svg = (n, cls) => `<svg class="${cls || 'svg-ico'}" viewBox="0 0 24 24" fi
 const ALL_TABS_CATALOG = [
   { id: 'overview',   i18n: 'nav_overview',   fa: 'داشبورد',       en: 'Overview',         icon: 'grid',    def: true,  descEn: 'Live CPU/RAM/Disk telemetry, metrics history & alerts.', descFa: 'آمار زنده سرور مستر، نمودارها و هشدارها.' },
   { id: 'servers',    i18n: 'nav_servers',    fa: 'سرورها',        en: 'Servers',          icon: 'server',  def: true,  descEn: 'Manage Iran & Foreign nodes, Peer v4, dual/reverse ping & terminal.', descFa: 'مدیریت سرورهای ایران و خارج، Peer v4، پینگ سه‌گانه و ترمینال.' },
-  { id: 'tunnels',    i18n: 'nav_tunnels',    fa: 'تانل‌ها',       en: 'Tunnels',          icon: 'route',   def: true,  descEn: 'Backhaul, Rathole, Realm, Paqet, GRE/IPIP & MSmart auto-failover.', descFa: 'مدیریت تانل‌های Backhaul، Rathole، Realm، Paqet و MSmart.' },
+  { id: 'tunnels',    i18n: 'nav_tunnels',    fa: 'تانل‌ها',       en: 'Tunnels',          icon: 'route',   def: true,  descEn: 'Backhaul, Rathole, Realm, Paqet, GRE/VXLAN/WG & MSmart auto-failover.', descFa: 'مدیریت تانل‌های Backhaul، Rathole، Realm، Paqet و MSmart.' },
   { id: 'monitor',    i18n: 'nav_monitor',    fa: 'آپتایم',        en: 'Uptime',           icon: 'pulse',   def: true,  descEn: 'Uptime monitors, heartbeat bars, alerts & public /status page.', descFa: 'مانیتورینگ آپتایم، نمودار ضربان قلب و صفحه عمومی وضعیت.' },
   { id: 'outbound',   i18n: 'nav_outbound',   fa: 'اوتباند Xray',  en: 'Outbound (Xray)',  icon: 'send',    def: true,  descEn: 'Master isolated Xray SOCKS5 proxy (Single Config & Load Balance).', descFa: 'هسته Xray ایزوله سرور مستر (تک‌کانفیگ فعال و لودبالانس).' },
   { id: 'domains',    i18n: 'nav_domains',    fa: 'دامنه‌ها',      en: 'Domains',          icon: 'globe',   def: true,  descEn: 'Cloudflare & ArvanCloud DNS records & auto-failover.', descFa: 'مدیریت رکوردهای کلودفلر و آروان‌کلود و فیل‌اور خودکار.' },
@@ -12654,25 +12743,10 @@ function renderSettingsSectionsHub() {
 function openCatalogSection(id) {
   if (id === 'terminal') { openLocalWebTerm(); return; }
   if (id === 'update') { openUpdateModal(); return; }
-  if (id === 'outbound') {
-    if (curTab !== 'settings') switchTab('settings');
-    switchSubTab('outbound', $('stab-outbound'));
-    loadMasterOutbound();
-    return;
-  }
-  if (id === 'telegram') {
-    if (curTab !== 'settings') switchTab('settings');
-    switchSubTab('telegram', $('stab-telegram'));
-    loadTelegramStatus();
-    return;
-  }
+  if (id === 'outbound') { openSettingsTab('outbound'); return; }
+  if (id === 'telegram') { openSettingsTab('telegram'); return; }
   if (id === 'themes') { openThemesQuick(); return; }
-  if (id === 'profiles') {
-    if (curTab !== 'settings') switchTab('settings');
-    switchSubTab('profiles', $('stab-profiles'));
-    loadProfiles();
-    return;
-  }
+  if (id === 'profiles') { openSettingsTab('profiles'); return; }
   switchTab(id);
 }
 
@@ -13712,7 +13786,7 @@ function renderNav() {
     const dndAttrs = navEditMode
       ? `draggable="true" ondragstart="navBarDragStart(event,'${esc(x[0])}')" ondragover="navBarDragOver(event)" ondragleave="navBarDragLeave(event)" ondrop="navBarDrop(event,'${esc(x[0])}')"`
       : '';
-    return `<button class="nav-item${x[0] === curTab ? ' active' : ''}" data-tab="${x[0]}" title="${esc(lbl)}" ${dndAttrs}>${rmBtn}${svg(x[2])}<span class="lbl">${esc(lbl)}</span>${x[0] === 'update' && updAvail ? '<span class="dot online" style="background:var(--yellow);box-shadow:0 0 8px var(--yellow);"></span>' : ''}</button>`;
+    return `<button class="nav-item${x[0] === curTab ? ' active' : ''}" data-tab="${x[0]}" title="${esc(lbl)}" ${dndAttrs}>${rmBtn}${svg(x[2])}<span class="lbl">${esc(lbl)}</span>${typeof renderNavBadgeHtml === 'function' ? renderNavBadgeHtml(x[0]) : ''}${x[0] === 'update' && updAvail ? '<span class="dot online" style="background:var(--yellow);box-shadow:0 0 8px var(--yellow);"></span>' : ''}</button>`;
   }).join('');
 
   if (navEditMode) {
@@ -13727,7 +13801,7 @@ function renderNav() {
   }
   nav.innerHTML = out;
   const sb = $('nav-settings-bubble');
-  if (sb) sb.classList.toggle('active', ['settings','themes','outbound','telegram','profiles'].includes(curTab));
+  if (sb) { const _pinnedIds = new Set(getVisibleTabs().map(x => x[0])); sb.classList.toggle('active', curTab === 'settings' || (['themes','outbound','telegram','profiles'].includes(curTab) && !_pinnedIds.has(curTab))); }
 }
 
 (function initNavDirectEdit() {
@@ -13769,17 +13843,8 @@ function switchTab(name) {
   renderNav();
   if (name === 'terminal') { openLocalWebTerm(); return; }
   if (name === 'update') { openUpdateModal(); return; }
-  if (name === 'themes' || name === 'outbound' || name === 'telegram' || name === 'profiles') {
-    curTab = name;
-    document.querySelectorAll('.page').forEach(p => p.classList.toggle('active', p.id === 'tab-settings'));
-    renderNav();
-    const mapSub = { themes: ['themes', 'stab-themes'], outbound: ['outbound', 'stab-outbound'], telegram: ['telegram', 'stab-telegram'], profiles: ['profiles', 'stab-profiles'] };
-    const [subName, stabId] = mapSub[name];
-    switchSubTab(subName, $(stabId));
-    if (name === 'outbound') loadMasterOutbound();
-    if (name === 'telegram') loadTelegramStatus();
-    if (name === 'profiles') loadProfiles();
-    window.scrollTo(0, 0);
+  if (['themes', 'outbound', 'telegram', 'profiles', 'cf', 'ops', 'sections'].includes(name)) {
+    openSettingsTab(name);
     return;
   }
   if (name === 'tunnels') fillCoreSelect();
@@ -13789,7 +13854,7 @@ function switchTab(name) {
   if (name === 'domains') { loadCloudflareStatus(); loadFailoverUI(); }
   if (name === 'monitor') { loadMonitorsTab(); startMonitorLivePoll(); } else { stopMonitorLivePoll(); }
   if (name === 'datacenter') { loadDatacenterTab(); }
-  if (name === 'settings') { initMobileSettingsCollapse(); renderSettingsSectionsHub(); renderEditTabsStudio(); loadSettings(); loadProfiles(); loadTLSStatus(); loadMasterCache(); loadCloudflareStatus(false); loadMasterOutbound(); loadTelegramStatus(); }
+  if (name === 'settings') { initMobileSettingsCollapse(); renderSettingsSectionsHub(); renderEditTabsStudio(); switchSubTab('general', $('stab-general')); loadSettings(); loadProfiles(); loadTLSStatus(); loadMasterCache(); loadCloudflareStatus(false); loadMasterOutbound(); loadTelegramStatus(); }
   const orbs = $('side-orbs'); if (orbs) orbs.classList.toggle('visible', name !== 'overview');
   window.scrollTo(0, 0);
   if ($('tab-cfg-modal') && $('tab-cfg-modal').classList.contains('active') && TAB_PREFS_SCHEMA[name]) {
@@ -15355,9 +15420,7 @@ async function loadTunnels() {
     const connTxt = !ok
       ? (fa ? 'قطع (DISCONNECTED)' : 'DISCONNECTED')
       : (hasConn
-          ? (isConn
-              ? ((liveInfo.conn_count > 1 ? `CONNECTED (${liveInfo.conn_count})` : 'CONNECTED'))
-              : 'DISCONNECTED')
+          ? (isConn ? 'CONNECTED' : 'DISCONNECTED')
           : (fa ? 'در حال بررسی...' : 'CHECKING...'));
     const connTip = (liveInfo && liveInfo.conn_detail) ? liveInfo.conn_detail : (fa ? 'وضعیت واقعی اتصال تانل — کلیک برای تست لحظه‌ای' : 'Live Tunnel Connection State — click to probe');
     const dotCls = !ok ? 'offline' : (hasConn ? (isConn ? 'online' : 'offline') : 'online');
@@ -17603,10 +17666,7 @@ function toggleCFInitMode() {
   if ($('cf-init-global-wrap')) $('cf-init-global-wrap').style.display = m === 'global' ? 'grid' : 'none';
 }
 function openCFSettingsInTab() {
-  switchTab('settings');
-  const stab = $('stab-cf');
-  if (stab) switchSubTab('cf', stab);
-  loadCloudflareStatus(false);
+  openSettingsTab('cf');
 }
 function setCFAllView(v) {
   CF_ALL_VIEW = v;
@@ -18912,9 +18972,22 @@ function switchSubTab(name, el) {
   if (name === 'cf') { loadCloudflareStatus(false); }
   if (name === 'general') { loadSettings(); loadTLSStatus(); loadMasterCache(); }
 }
+function openSettingsTab(subName) {
+  const targetSub = subName || 'general';
+  if (typeof stopMonitorLivePoll === 'function') stopMonitorLivePoll();
+  if (typeof stopTunnelLivePingPoll === 'function') stopTunnelLivePingPoll();
+  curTab = ['themes', 'outbound', 'telegram', 'profiles'].includes(targetSub) ? targetSub : 'settings';
+  document.querySelectorAll('.page').forEach(p => p.classList.toggle('active', p.id === 'tab-settings'));
+  initMobileSettingsCollapse();
+  renderSettingsSectionsHub();
+  renderEditTabsStudio();
+  switchSubTab(targetSub, $('stab-' + targetSub));
+  renderNav();
+  const orbs = $('side-orbs'); if (orbs) orbs.classList.add('visible');
+  window.scrollTo(0, 0);
+}
 function openThemesQuick() {
-  if (curTab !== 'settings') switchTab('settings');
-  switchSubTab('themes', $('stab-themes'));
+  openSettingsTab('themes');
 }
 function applyUtilCollapsed() {
   const isCol = ls.get('mc_util_collapsed', '0') === '1';
@@ -21407,9 +21480,9 @@ let _teOrigMeta = null;
 function onEditTunnelEngineChange(presetTrans, presetIpMode) {
   const eng = ($('te-engine') && $('te-engine').value) || 'backhaul';
   const isBH = (eng === 'backhaul' || eng === 'backhaul_mux');
-  const isKernel = ['gre','ip6gre','ipip','vxlan','wireguard'].includes(eng);
+  const isKernel = ['gre','ip6gre','vxlan','wireguard'].includes(eng);
   if ($('te-trans-wrap')) $('te-trans-wrap').style.display = isBH ? 'block' : 'none';
-  if ($('te-ipmode-wrap')) $('te-ipmode-wrap').style.display = isKernel ? 'block' : 'none';
+  if ($('te-ipmode-wrap')) $('te-ipmode-wrap').style.display = 'block';
   if ($('te-vip-wrap')) $('te-vip-wrap').style.display = isKernel ? 'block' : 'none';
 
   if (isBH && $('te-trans')) {
@@ -21417,18 +21490,23 @@ function onEditTunnelEngineChange(presetTrans, presetIpMode) {
     const cur = presetTrans || $('te-trans').value;
     if ($('te-trans-lbl')) $('te-trans-lbl').textContent = isMux ? 'Transport (MUX)' : 'Transport';
     const opts = isMux
-      ? [['tcpmux','TCPMUX'],['tlsmux','TLSMUX'],['wsmux','WSMUX'],['wssmux','WSSMUX'],['xhttpmux','XHTTPMUX'],['xhttpsmux','XHTTPSMUX'],['kcpmux','KCPMUX']]
-      : [['tcp','TCP'],['tls','TLS'],['ws','WS'],['wss','WSS'],['xhttp','XHTTP'],['xhttps','XHTTPS'],['kcp','KCP'],['udp','UDP'],['failover','Failover']];
+      ? [['tcpmux','TCPMUX'],['tlsmux','TLSMUX'],['wsmux','WSMUX'],['wssmux','WSSMUX'],['xhttpmux','XHTTPMUX'],['xhttpsmux','XHTTPSMUX'],['kcpmux','KCPMUX'],['quicmux','QUICMUX'],['realitymux','REALITYMUX'],['obfsmux','OBFSMUX']]
+      : [['tcp','TCP'],['tls','TLS'],['ws','WS'],['wss','WSS'],['xhttp','XHTTP'],['xhttps','XHTTPS'],['kcp','KCP'],['quic','QUIC'],['reality','REALITY'],['obfs','OBFS'],['grpc','gRPC'],['udp','UDP'],['failover','Failover']];
     $('te-trans').innerHTML = opts.map(([v, l]) => `<option value="${v}">${l}</option>`).join('');
     $('te-trans').value = opts.some(([v]) => v === cur) ? cur : opts[0][0];
   }
-  if (isKernel && $('te-ipmode')) {
-    const cur = presetIpMode || $('te-ipmode').value;
-    let opts = [['v4','IPv4 (Direct)'],['v6','IPv6 (Direct)']];
+  if ($('te-ipmode')) {
+    let cur = String(presetIpMode || $('te-ipmode').value || 'v4').toLowerCase();
+    if (cur === 'dual') cur = 'v4';
+    let opts = [
+      ['v4',  'IPv4'],
+      ['v6',  'IPv6'],
+      ['v64', 'Iran IPv6 ⇄ Foreign IPv4'],
+      ['v46', 'Iran IPv4 ⇄ Foreign IPv6']
+    ];
     if (eng === 'gre' || eng === 'ip6gre') {
       opts = [['v4','GRE IPv4 (4-to-4)'],['6to4','6to4 IP6GRE'],['6to6','Direct GRE6 (IPv6)']];
-    } else if (eng === 'ipip') {
-      opts = [['v4','IPIP4 → IPIP4 (IPv4)'],['6to6','IPIP6 (IPv6)']];
+      if (cur === 'v6') cur = '6to6';
     } else if (eng === 'vxlan') {
       opts = [['v4','VXLAN IPv4'],['v6','VXLAN IPv6']];
     } else if (eng === 'wireguard') {
@@ -21449,10 +21527,9 @@ function isEditProtoSwitched() {
     const selTr = (($('te-trans') && $('te-trans').value) || 'tcp').toLowerCase();
     if (selTr !== String(_teOrigMeta.baseTrans || 'tcp').toLowerCase()) return true;
   }
-  if (['gre','ip6gre','ipip','vxlan','wireguard'].includes(selEng)) {
-    const selIp = ($('te-ipmode') && $('te-ipmode').value) || 'v4';
-    if (selIp !== _teOrigMeta.ipMode) return true;
-  }
+  const selIp = (($('te-ipmode') && $('te-ipmode').value) || 'v4').toLowerCase();
+  const origIp = String(_teOrigMeta.ipMode || 'v4').toLowerCase() === 'dual' ? 'v4' : String(_teOrigMeta.ipMode || 'v4').toLowerCase();
+  if (selIp !== origIp) return true;
   return false;
 }
 
@@ -21579,7 +21656,7 @@ async function saveEditedTunnel() {
   const isBH = (selEng === 'backhaul');
   const isKernel = ['gre','ip6gre','ipip','vxlan','wireguard'].includes(selEng);
   const selTrans = isBH ? (($('te-trans') && $('te-trans').value) || 'tcp') : 'raw';
-  const selIpMode = isKernel ? (($('te-ipmode') && $('te-ipmode').value) || 'v4') : (_teOrigMeta ? _teOrigMeta.ipMode : 'v4');
+  const selIpMode = (($('te-ipmode') && $('te-ipmode').value) || (_teOrigMeta ? _teOrigMeta.ipMode : 'v4')).toLowerCase();
   const switchingProto = isEditProtoSwitched();
 
   const btn = $('btn-te-save');
@@ -21590,9 +21667,9 @@ async function saveEditedTunnel() {
       const fa = (typeof lang !== 'undefined' && lang === 'fa');
       const fmtProtoLabel = (e, tr, im) => {
         const up = String(e || '').toUpperCase();
-        if (e === 'backhaul') return `${up}:${String(tr || 'tcp').toUpperCase()}`;
-        if (['gre','ip6gre','ipip','vxlan','wireguard'].includes(e)) return `${up} (${String(im || 'v4').toUpperCase()})`;
-        return up;
+        const imUp = String(im || 'v4').toUpperCase();
+        if (e === 'backhaul') return `${up}:${String(tr || 'tcp').toUpperCase()} (${imUp})`;
+        return `${up} (${imUp})`;
       };
       const oldProtoLbl = fmtProtoLabel(_teOrigMeta.engine, _teOrigMeta.baseTrans, _teOrigMeta.ipMode);
       const newProtoLbl = fmtProtoLabel(selEng, selTrans, selIpMode);
@@ -21684,8 +21761,8 @@ async function saveEditedTunnel() {
         token: $('te-tok').value.trim(),
         ports: $('te-ports').value.trim(),
         ip_mode: selIpMode,
-        iran_ip_ver: selIpMode === 'v6' ? 'v6' : 'v4',
-        foreign_ip_ver: selIpMode === 'v6' ? 'v6' : 'v4',
+        iran_ip_ver: (selIpMode === 'v6' || selIpMode === '6to6' || selIpMode === 'v64' || selIpMode === '6to4') ? 'v6' : 'v4',
+        foreign_ip_ver: (selIpMode === 'v6' || selIpMode === '6to6' || selIpMode === 'v46') ? 'v6' : 'v4',
         underlay: 'ip',
         underlay_tunnel_id: 0,
         lb_mode: isKernel && $('te-lbmode') ? $('te-lbmode').value : 'none',
@@ -21764,9 +21841,8 @@ async function saveEditedTunnel() {
       ports: $('te-ports').value.trim(),
       commit_confirmed
     };
-    if (isBH) {
-      teBody.transport = (selIpMode && selIpMode !== 'v4') ? (selTrans + '@' + selIpMode) : selTrans;
-    }
+    teBody.ip_mode = selIpMode || 'v4';
+    teBody.transport = (selIpMode && selIpMode !== 'v4') ? (selTrans + '@' + selIpMode) : selTrans;
     if (isKernel) {
       teBody.lb_mode = $('te-lbmode') ? $('te-lbmode').value : 'none';
       teBody.vip_targets = getVipTargetsCsv('edit');
@@ -25073,8 +25149,8 @@ async function syncTunnelsQuiet() {
 
 async function refreshTunnelLivePings(onlyId) {
   if (!token || !Array.isArray(TUNNELS) || !TUNNELS.length) return;
-  if (!onlyId && _tunPingBusy) return;
-  if (!onlyId) _tunPingBusy = true;
+  if (!onlyId && _tunPingBusy && (Date.now() - (window._tunPingBusyAt || 0) < 12000)) return;
+  if (!onlyId) { _tunPingBusy = true; window._tunPingBusyAt = Date.now(); }
   if (onlyId) {
     const sp = document.querySelector(`[data-tun-ping="${onlyId}"]`);
     if (sp) sp.textContent = '...';
@@ -25095,9 +25171,7 @@ async function refreshTunnelLivePings(onlyId) {
 
       // Live Connected / Disconnected badge & dot update
       const isConn = !!(info && info.connected);
-      const connTxt = isConn
-        ? (info.conn_count > 1 ? `CONNECTED (${info.conn_count})` : 'CONNECTED')
-        : 'DISCONNECTED';
+      const connTxt = isConn ? 'CONNECTED' : 'DISCONNECTED';
       const connDet = (info && info.conn_detail) ? String(info.conn_detail) : '';
       document.querySelectorAll(`[data-tun-conn="${tid}"]`).forEach(el => { el.textContent = connTxt; });
       document.querySelectorAll(`[data-tun-conn-wrap="${tid}"]`).forEach(w => {
@@ -25140,6 +25214,20 @@ async function refreshTunnelLivePings(onlyId) {
         });
       }
     });
+    if (!onlyId) {
+      TUNNELS.forEach(tu => {
+        const tid = String(tu.id);
+        if (!r.pings[tid] && tu.status !== 'stopped') {
+          TUN_LIVE_PINGS[tid] = { ...(TUN_LIVE_PINGS[tid] || {}), connected: false, conn_state: 'disconnected', ping_ms: 'N/A' };
+          document.querySelectorAll(`[data-tun-conn="${tid}"]`).forEach(el => { el.textContent = 'DISCONNECTED'; });
+          document.querySelectorAll(`[data-tun-conn-wrap="${tid}"]`).forEach(w => { w.classList.remove('is-conn'); w.classList.add('is-disc'); });
+          document.querySelectorAll(`[data-tun-dot="${tid}"]`).forEach(d => { d.classList.remove('online'); d.classList.add('offline'); });
+          document.querySelectorAll(`[data-tun-ping="${tid}"]`).forEach(el => { el.textContent = 'N/A'; });
+          document.querySelectorAll(`[data-tun-ping-wrap="${tid}"]`).forEach(w => { w.classList.remove('ping-good','ping-mid','ping-bad'); w.classList.add('ping-na'); });
+        }
+      });
+    }
+    if (typeof mcCheckTunOfflineAlerts === 'function') mcCheckTunOfflineAlerts(TUN_LIVE_PINGS);
   } catch (e) {
   } finally {
     if (!onlyId) _tunPingBusy = false;
@@ -25149,14 +25237,13 @@ async function refreshTunnelLivePings(onlyId) {
 function startTunnelLivePingPoll() {
   stopTunnelLivePingPoll();
   _tunMetaTick = 0;
-  setTimeout(() => { if (curTab === 'tunnels') refreshTunnelLivePings(); }, 250);
+  if (curTab === 'tunnels') refreshTunnelLivePings();
   _tunPingTimer = setInterval(() => {
     if (curTab !== 'tunnels') { stopTunnelLivePingPoll(); return; }
-    if (document.querySelector('.modal-bg.active')) return;
     _tunMetaTick++;
     refreshTunnelLivePings();
-    if (_tunMetaTick % 3 === 0) syncTunnelsQuiet();
-  }, 3000);
+    if (_tunMetaTick % 4 === 0) syncTunnelsQuiet();
+  }, 2500);
 }
 
 function stopTunnelLivePingPoll() {
@@ -25820,8 +25907,8 @@ window.addEventListener('message', (ev) => {
         <label id="te-trans-lbl">Transport</label>
         <select id="te-trans" onchange="updateEditProtoWarn()"></select>
       </div>
-      <div class="field" id="te-ipmode-wrap" style="display:none;">
-        <label>IP Family / Mode</label>
+      <div class="field" id="te-ipmode-wrap">
+        <label>IP Version / Mode</label>
         <select id="te-ipmode" onchange="updateEditProtoWarn()"></select>
       </div>
     </div>
@@ -26774,10 +26861,11 @@ function mcShowFloatAlert(kind, title, sub, onClickFn) {
   }
   const card = document.createElement('div');
   const isOff = (kind === 'offline');
-  card.className = 'mc-fa-card ' + (isOff ? 'is-off' : 'is-on');
+  const isInfo = (kind === 'info');
+  card.className = 'mc-fa-card ' + (isOff ? 'is-off' : (isInfo ? 'is-info' : 'is-on'));
   const nowStr = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
   card.innerHTML =
-    `<span class="mc-fa-ico">${isOff ? '🔴' : '🟢'}</span>` +
+    `<span class="mc-fa-ico">${isOff ? '🔴' : (isInfo ? '🔵' : '🟢')}</span>` +
     `<div class="mc-fa-body">` +
       `<div class="mc-fa-title">${esc(title)}</div>` +
       `<div class="mc-fa-sub mono">${esc(sub || '')} • ${esc(nowStr)}</div>` +
@@ -26915,6 +27003,176 @@ async function toggleSrvBrowserNotify() {
   await mcSendBrowserNotification(title, body, 'mc-test-notif', false);
 }
 
+/* ═════════ DUAL-CHANNEL TUNNEL ALERTS (FLOATING IN-PANEL + BROWSER OS NOTIFICATIONS) ═════════ */
+const _mcPrevTunConn = {};
+let _mcTunSnapReady = false;
+let _mcTunBgPollTimer = null;
+
+function mcIsTunBrowserNotifOn() {
+  return typeof Notification !== 'undefined' && Notification.permission === 'granted' && ls.get('mc_tun_browser_notify', '0') === '1';
+}
+function mcIsTunFloatNotifOn() {
+  return ls.get('mc_tun_float_notify', '1') !== '0';
+}
+function mcIsAnyTunNotifyOn() {
+  return mcIsTunFloatNotifOn() || mcIsTunBrowserNotifOn();
+}
+function mcSyncTunNotifyBtn() {
+  const btn = $('btn-tun-notify');
+  if (!btn) return;
+  const fa = (typeof lang !== 'undefined' && lang === 'fa');
+  const fullOn = mcIsTunBrowserNotifOn();
+  const floatOn = mcIsTunFloatNotifOn();
+  btn.classList.toggle('is-active', fullOn || floatOn);
+  btn.title = fullOn
+    ? (fa ? 'اعلان مرورگر و پنل برای تانل‌ها: روشن (کلیک برای خاموش کردن)' : 'Tunnel Browser & Panel Alerts: ON (click to mute)')
+    : (floatOn
+        ? (fa ? 'اعلان شناور تانل‌ها روشن — کلیک برای فعال‌سازی نوتیفیکیشن مرورگر' : 'Tunnel Panel Alerts ON — click to enable Browser OS Notifications')
+        : (fa ? 'اعلان تانل‌ها خاموش — کلیک برای فعال‌سازی' : 'Tunnel Alerts OFF — click to enable'));
+  btn.innerHTML = fullOn
+    ? '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/><circle cx="19" cy="5" r="2.8" fill="#10b981" stroke="none"/></svg>'
+    : (floatOn
+      ? '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/><circle cx="19" cy="5" r="2.6" fill="#facc15" stroke="none"/></svg>'
+      : '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M13.73 21a2 2 0 0 1-3.46 0"/><path d="M18.63 13A17.89 17.89 0 0 1 18 8"/><path d="M6.26 6.26A5.86 5.86 0 0 0 6 8c0 7-3 9-3 9h14"/><path d="M18 8a6 6 0 0 0-9.33-5"/><line x1="1" y1="1" x2="23" y2="23"/></svg>');
+}
+
+async function toggleTunBrowserNotify() {
+  const fa = (typeof lang !== 'undefined' && lang === 'fa');
+  const secure = window.isSecureContext || location.hostname === 'localhost' || location.hostname === '127.0.0.1';
+
+  if (mcIsTunBrowserNotifOn()) {
+    ls.set('mc_tun_browser_notify', '0');
+    ls.set('mc_tun_float_notify', '0');
+    mcSyncTunNotifyBtn();
+    toast(fa ? '🔕 نوتیفیکیشن تانل‌ها خاموش شد' : '🔕 Tunnel alerts muted');
+    return;
+  }
+
+  ls.set('mc_tun_float_notify', '1');
+
+  if (!secure || typeof Notification === 'undefined') {
+    mcSyncTunNotifyBtn();
+    mcShowFloatAlert('online',
+      fa ? '🔔 اعلان شناور تانل‌ها فعال است' : '🔔 Tunnel In-Panel Alerts Active',
+      fa ? 'برای نوتیفیکیشن سیستم‌عامل مرورگر، پنل را با HTTPS باز کنید' : 'Open panel over HTTPS to also enable OS browser notifications'
+    );
+    return;
+  }
+
+  if (Notification.permission === 'denied') {
+    mcSyncTunNotifyBtn();
+    mcShowFloatAlert('offline',
+      fa ? 'اعلان شناور تانل‌ها فعال است (مرورگر مسدود)' : 'Tunnel Panel Alerts ON (Browser Blocked)',
+      fa ? 'دسترسی Notification در تنظیمات سایت مرورگر را Allow کنید' : 'Allow Notifications in browser site settings for OS alerts'
+    );
+    return;
+  }
+
+  if (Notification.permission !== 'granted') {
+    const perm = await Notification.requestPermission();
+    if (perm !== 'granted') {
+      mcSyncTunNotifyBtn();
+      mcShowFloatAlert('online',
+        fa ? 'اعلان شناور تانل‌ها فعال است' : 'Tunnel Floating Alerts ON',
+        fa ? 'اجازه نوتیفیکیشن مرورگر داده نشد' : 'Browser OS permission was not granted'
+      );
+      return;
+    }
+  }
+
+  ls.set('mc_tun_browser_notify', '1');
+  mcSyncTunNotifyBtn();
+  const title = fa ? '🔔 نوتیفیکیشن تانل‌های MControl فعال شد' : '🔔 MControl Tunnel Alerts Active';
+  const body = fa ? 'قطع و وصل شدن تانل‌ها هم روی پنل و هم در مرورگر اطلاع داده می‌شود.' : 'Tunnel disconnect/reconnect alerts will show on the panel and in your browser.';
+  mcShowFloatAlert('online', title, body);
+  if (typeof mcPlayAlertTone === 'function') mcPlayAlertTone(false);
+  if (typeof mcSendBrowserNotification === 'function') {
+    await mcSendBrowserNotification(title, body, 'mc-tun-test-notif', false);
+  }
+}
+
+function mcCheckTunOfflineAlerts(pingsMap) {
+  if (!pingsMap || typeof pingsMap !== 'object' || !Array.isArray(TUNNELS)) return;
+  const fa = (typeof lang !== 'undefined' && lang === 'fa');
+  const seen = new Set();
+
+  TUNNELS.forEach(tu => {
+    const tid = String(tu.id);
+    if (tu.status === 'stopped' || tu.status === 'deleted') {
+      delete _mcPrevTunConn[tid];
+      return;
+    }
+    const info = pingsMap[tid];
+    if (!info || typeof info.connected !== 'boolean') return;
+    seen.add(tid);
+    const cur = info.connected ? 'connected' : 'disconnected';
+    const prev = _mcPrevTunConn[tid];
+    _mcPrevTunConn[tid] = cur;
+
+    if (!_mcTunSnapReady || !prev || prev === cur) return;
+    if (!mcIsAnyTunNotifyOn()) return;
+
+    const engLbl = String(tu.engine || '').toUpperCase();
+    const routeSub = `${engLbl} • ${tu.iran_name || 'Iran'} ⇄ ${tu.foreign_name || 'Foreign'}`;
+    if (prev === 'connected' && cur === 'disconnected') {
+      const title = fa ? `تانل قطع شد: ${tu.name}` : `Tunnel Disconnected: ${tu.name}`;
+      if (mcIsTunFloatNotifOn() && typeof mcShowFloatAlert === 'function') {
+        mcShowFloatAlert('offline', title, routeSub, () => { if (typeof switchTab === 'function') switchTab('tunnels'); });
+      }
+      if (typeof mcPlayAlertTone === 'function') mcPlayAlertTone(true);
+      if (mcIsTunBrowserNotifOn() && typeof mcSendBrowserNotification === 'function') {
+        mcSendBrowserNotification('🔴 ' + title, routeSub, 'mc-tun-off-' + tid, true);
+      }
+    } else if (prev === 'disconnected' && cur === 'connected') {
+      const title = fa ? `تانل وصل شد: ${tu.name}` : `Tunnel Connected: ${tu.name}`;
+      const subOn = `${routeSub}${info.ping_ms && info.ping_ms !== 'N/A' ? ' • ' + info.ping_ms : ''}`;
+      if (mcIsTunFloatNotifOn() && typeof mcShowFloatAlert === 'function') {
+        mcShowFloatAlert('online', title, subOn, () => { if (typeof switchTab === 'function') switchTab('tunnels'); });
+      }
+      if (mcIsTunBrowserNotifOn() && typeof mcSendBrowserNotification === 'function') {
+        mcSendBrowserNotification('🟢 ' + title, subOn, 'mc-tun-on-' + tid, false);
+      }
+    }
+  });
+
+  Object.keys(_mcPrevTunConn).forEach(k => { if (!seen.has(k)) delete _mcPrevTunConn[k]; });
+  if (seen.size > 0) _mcTunSnapReady = true;
+}
+
+(function initMcTunNotifyWatcher() {
+  setTimeout(mcSyncTunNotifyBtn, 250);
+  const _origLang = window.applyLang;
+  if (typeof _origLang === 'function') {
+    window.applyLang = function() {
+      const r = _origLang.apply(this, arguments);
+      mcSyncTunNotifyBtn();
+      return r;
+    };
+  }
+  // Background tunnel monitor every 10s when user is on another tab & tunnel notifications are enabled
+  if (!_mcTunBgPollTimer) {
+    _mcTunBgPollTimer = setInterval(async () => {
+      if (typeof token === 'undefined' || !token) return;
+      if (!mcIsAnyTunNotifyOn()) return;
+      if (typeof curTab !== 'undefined' && curTab === 'tunnels') return;
+      if (!Array.isArray(TUNNELS) || !TUNNELS.length) {
+        try {
+          const lt = await api('api/tunnels');
+          if (lt && lt.ok && Array.isArray(lt.tunnels)) TUNNELS = lt.tunnels;
+        } catch (e) {}
+      }
+      if (!Array.isArray(TUNNELS) || !TUNNELS.length) return;
+      try {
+        const r = await api('api/tunnels/live-pings');
+        if (r && r.ok && r.pings) {
+          Object.entries(r.pings).forEach(([tid, info]) => { TUN_LIVE_PINGS[String(tid)] = info; });
+          mcCheckTunOfflineAlerts(r.pings);
+        }
+      } catch (e) {}
+    }, 10000);
+  }
+})();
+
 function mcCheckSrvOfflineAlerts(list) {
   if (!Array.isArray(list)) return;
   const fa = (typeof lang !== 'undefined' && lang === 'fa');
@@ -26968,5 +27226,195 @@ function mcCheckSrvOfflineAlerts(list) {
 })();
 </script>
 
+<script>
+
+/* ═════════ ACTIVE NAVBAR NOTIFICATION BADGES ENGINE ═════════ */
+function getNavTabBadgeCounts(tabId) {
+  let red = 0, yel = 0, blu = 0;
+  const binMap = (typeof M4_BIN_STATUS !== 'undefined' && M4_BIN_STATUS) ? M4_BIN_STATUS : (window.M4_BIN_STATUS || {});
+  if (tabId === 'servers' && typeof SERVERS !== 'undefined' && Array.isArray(SERVERS)) {
+    SERVERS.forEach(s => {
+      if (s.status && s.status !== 'online') red++;
+      const bi = binMap[String(s.id)];
+      if (bi && bi.needs_update) yel++;
+      if (bi && bi.unadopted_tunnels > 0) blu += (+bi.unadopted_tunnels || 0);
+    });
+  } else if (tabId === 'tunnels' && typeof TUNNELS !== 'undefined' && Array.isArray(TUNNELS)) {
+    TUNNELS.forEach(tu => {
+      if (tu.status === 'stopped' || tu.status === 'deleted') return;
+      const lv = (typeof TUN_LIVE_PINGS !== 'undefined') ? TUN_LIVE_PINGS[String(tu.id)] : null;
+      if (tu.status === 'error' || (lv && typeof lv.connected === 'boolean' && !lv.connected)) red++;
+    });
+  } else if (tabId === 'monitor' && typeof MONITORS !== 'undefined' && Array.isArray(MONITORS)) {
+    MONITORS.forEach(m => {
+      if (m.enabled !== false && String(m.status || '').toLowerCase() === 'down') red++;
+    });
+  }
+  return { red, yel, blu };
+}
+
+function renderNavBadgeHtml(tabId) {
+  const { red, yel, blu } = getNavTabBadgeCounts(tabId);
+  if (!red && !yel && !blu) return '';
+  let h = '<span class="nav-badges" data-nav-badges="' + tabId + '">';
+  if (blu > 0) h += '<span class="nav-nb is-blu" title="MControl tunnels found to import">' + (blu > 99 ? '99+' : blu) + '</span>';
+  if (yel > 0) h += '<span class="nav-nb is-yel" title="Updates available">' + (yel > 99 ? '99+' : yel) + '</span>';
+  if (red > 0) h += '<span class="nav-nb is-red" title="Offline / Down">' + (red > 99 ? '99+' : red) + '</span>';
+  h += '</span>';
+  return h;
+}
+
+function updateNavBadges() {
+  const nav = $('nav');
+  if (!nav) return;
+  nav.querySelectorAll('.nav-item[data-tab]').forEach(btn => {
+    const tid = btn.dataset.tab;
+    if (!['servers', 'tunnels', 'monitor'].includes(tid)) return;
+    const old = btn.querySelector('.nav-badges');
+    const html = renderNavBadgeHtml(tid);
+    if (!html) {
+      if (old) old.remove();
+      return;
+    }
+    if (old) {
+      const tmp = document.createElement('div');
+      tmp.innerHTML = html;
+      const fresh = tmp.firstElementChild;
+      if (old.innerHTML !== fresh.innerHTML) old.innerHTML = fresh.innerHTML;
+    } else {
+      btn.insertAdjacentHTML('beforeend', html);
+    }
+  });
+}
+
+function renderM4TunnelFoundBtn(id) {
+  const st = (typeof M4_BIN_STATUS !== 'undefined') ? M4_BIN_STATUS[String(id)] : null;
+  const cnt = (st && st.unadopted_tunnels > 0) ? +st.unadopted_tunnels : 0;
+  if (!cnt) return '';
+  const fa = (typeof lang !== 'undefined' && lang === 'fa');
+  const lbl = fa ? `تانل پیدا شد (${cnt})` : (cnt > 1 ? `Tunnel Found (${cnt})` : 'Tunnel Found');
+  const tip = fa
+    ? 'تانل MControl روی این سرور شناسایی شد — کلیک برای ایمپورت و انتخاب مقصد'
+    : 'Existing MControl tunnel detected on this server — click to import & pick destination';
+  return `<button type="button" class="m4-tun-found-btn" data-m4-tf-btn="${id}" title="${tip}" onclick="event.stopPropagation(); openMControlAdoptModal(${id})">🔗 ${lbl}</button>`;
+}
+
+
+const _mcNotifiedUnadopted = {};
+let _mcBgBinPollTimer = null;
+let _mcBgBinBusy = false;
+
+function mcNotifyUnadoptedTunnels() {
+  const binMap = (typeof M4_BIN_STATUS !== 'undefined' && M4_BIN_STATUS) ? M4_BIN_STATUS : (window.M4_BIN_STATUS || {});
+  if (!Array.isArray(SERVERS)) return;
+  const fa = (typeof lang !== 'undefined' && lang === 'fa');
+  const seen = new Set();
+
+  SERVERS.forEach(s => {
+    const sid = String(s.id);
+    seen.add(sid);
+    const bi = binMap[sid];
+    const cnt = (bi && bi.unadopted_tunnels > 0) ? (+bi.unadopted_tunnels || 0) : 0;
+    const prev = _mcNotifiedUnadopted[sid] || 0;
+    if (cnt === 0) {
+      delete _mcNotifiedUnadopted[sid];
+      return;
+    }
+    if (cnt > prev) {
+      _mcNotifiedUnadopted[sid] = cnt;
+      const title = fa
+        ? `تانل MControl پیدا شد: ${s.name}`
+        : `MControl Tunnel Found: ${s.name}`;
+      const sub = fa
+        ? `${cnt} تانل آماده ایمپورت — کلیک برای انتخاب مقصد و افزودن`
+        : `${cnt} tunnel${cnt > 1 ? 's' : ''} ready to import — click to adopt`;
+      if (typeof mcShowFloatAlert === 'function') {
+        mcShowFloatAlert('info', title, sub, () => {
+          if (typeof openMControlAdoptModal === 'function') {
+            openMControlAdoptModal(+s.id);
+          } else if (typeof switchTab === 'function') {
+            switchTab('servers');
+          }
+        });
+      }
+      if (typeof mcSendBrowserNotification === 'function' && typeof mcIsBrowserNotifGranted === 'function' && mcIsBrowserNotifGranted()) {
+        mcSendBrowserNotification('🔵 ' + title, sub, 'mc-unadopted-' + sid, false);
+      }
+    }
+  });
+  Object.keys(_mcNotifiedUnadopted).forEach(k => { if (!seen.has(k)) delete _mcNotifiedUnadopted[k]; });
+}
+
+async function mcBgCheckServersMeta(onlyId, forceRefresh) {
+  if (typeof token === 'undefined' || !token) return;
+  if (!onlyId && _mcBgBinBusy) return;
+  if (!onlyId) _mcBgBinBusy = true;
+  try {
+    if (typeof loadM4BinariesStatus === 'function') {
+      await loadM4BinariesStatus(!!forceRefresh, onlyId || undefined);
+    } else {
+      window.M4_BIN_STATUS = window.M4_BIN_STATUS || {};
+      const qs = [];
+      if (forceRefresh) qs.push('refresh=1');
+      if (onlyId) qs.push('id=' + encodeURIComponent(onlyId));
+      const r = await api('api/servers/binaries-status' + (qs.length ? ('?' + qs.join('&')) : ''));
+      if (r && r.ok && r.servers && typeof r.servers === 'object') {
+        Object.entries(r.servers).forEach(([k, v]) => {
+          if (v && v.checked) window.M4_BIN_STATUS[String(k)] = v;
+        });
+      }
+    }
+    updateNavBadges();
+    mcNotifyUnadoptedTunnels();
+  } catch (e) {
+  } finally {
+    if (!onlyId) _mcBgBinBusy = false;
+  }
+}
+
+(function hookActiveNavBadges() {
+  ['loadServers', 'loadTunnels', 'refreshTunnelLivePings', 'loadM4BinariesStatus', 'loadMonitorsTab', 'renderMonitors'].forEach(fnName => {
+    const orig = window[fnName];
+    if (typeof orig === 'function') {
+      window[fnName] = function() {
+        const res = orig.apply(this, arguments);
+        if (res && typeof res.then === 'function') {
+          res.then(() => { updateNavBadges(); if (fnName === 'loadM4BinariesStatus') mcNotifyUnadoptedTunnels(); }).catch(() => {});
+        } else {
+          updateNavBadges();
+        }
+        return res;
+      };
+    }
+  });
+  // Auto-detect newly added servers and check them in the background immediately
+  let _knownSrvIdsForScan = new Set();
+  const _origLoadSrvs2 = window.loadServers;
+  if (typeof _origLoadSrvs2 === 'function') {
+    window.loadServers = async function() {
+      const res = await _origLoadSrvs2.apply(this, arguments);
+      if (Array.isArray(SERVERS)) {
+        const curIds = new Set(SERVERS.map(s => String(s.id)));
+        if (_knownSrvIdsForScan.size > 0) {
+          SERVERS.forEach(s => {
+            const sid = String(s.id);
+            if (!_knownSrvIdsForScan.has(sid) && s.status === 'online') {
+              setTimeout(() => mcBgCheckServersMeta(+s.id, true), 900);
+            }
+          });
+        }
+        _knownSrvIdsForScan = curIds;
+      }
+      return res;
+    };
+  }
+  setTimeout(updateNavBadges, 600);
+  setTimeout(() => mcBgCheckServersMeta(0, false), 2200);
+  if (!_mcBgBinPollTimer) {
+    _mcBgBinPollTimer = setInterval(() => mcBgCheckServersMeta(0, false), 45000);
+  }
+})();
+
+</script>
 </body>
 </html>

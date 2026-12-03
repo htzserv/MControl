@@ -44,10 +44,13 @@ type ServerReplaceJob struct {
 	UpdatedAt      int64               `json:"updated_at"`
 }
 
-var (
-	srvReplaceMu   sync.Mutex
-	srvReplaceJobs = map[int64]*ServerReplaceJob{}
-)
+func (h *Handler) pruneServerReplaceJobsLocked(now int64) {
+	for k, j := range h.srvReplaceJobs {
+		if j != nil && j.Done && now-j.UpdatedAt > 900 {
+			delete(h.srvReplaceJobs, k)
+		}
+	}
+}
 
 func cloneServerReplaceJob(src *ServerReplaceJob) *ServerReplaceJob {
 	if src == nil {
@@ -63,9 +66,9 @@ func (h *Handler) handleServerReplaceLiveStatus(w http.ResponseWriter, r *http.R
 	if !ok {
 		return
 	}
-	srvReplaceMu.Lock()
-	job := cloneServerReplaceJob(srvReplaceJobs[id])
-	srvReplaceMu.Unlock()
+	h.srvReplaceMu.Lock()
+	job := cloneServerReplaceJob(h.srvReplaceJobs[id])
+	h.srvReplaceMu.Unlock()
 	if job == nil {
 		writeJSON(w, http.StatusOK, map[string]any{"ok": true, "running": false, "job": nil})
 		return
@@ -122,10 +125,10 @@ func (h *Handler) handleServerReplaceLiveStart(w http.ResponseWriter, r *http.Re
 		return
 	}
 
-	srvReplaceMu.Lock()
-	if ex := srvReplaceJobs[id]; ex != nil && ex.Running {
+	h.srvReplaceMu.Lock()
+	if ex := h.srvReplaceJobs[id]; ex != nil && ex.Running {
 		cp := cloneServerReplaceJob(ex)
-		srvReplaceMu.Unlock()
+		h.srvReplaceMu.Unlock()
 		writeJSON(w, http.StatusOK, map[string]any{"ok": true, "already_running": true, "job": cp})
 		return
 	}
@@ -142,6 +145,16 @@ func (h *Handler) handleServerReplaceLiveStart(w http.ResponseWriter, r *http.Re
 	var matchedRecs []cfDNSRecord
 	if req.UpdateDomains {
 		cache := h.loadCFCache()
+		if len(cache.Records) == 0 {
+			cfg := h.loadCFConfig()
+			if cfg.Enabled && (cfg.APIToken != "" || cfg.APIKey != "") {
+				_, _ = h.syncDNSProvider(cfg, "cloudflare")
+			}
+			if cfg.ArvanEnabled && cfg.ArvanAPIKey != "" {
+				_, _ = h.syncDNSProvider(cfg, "arvan")
+			}
+			cache = h.loadCFCache()
+		}
 		for _, rec := range cache.Records {
 			if rec.Type != "A" && rec.Type != "AAAA" {
 				continue
@@ -182,6 +195,13 @@ func (h *Handler) handleServerReplaceLiveStart(w http.ResponseWriter, r *http.Re
 			Title:   fmt.Sprintf("Update server IP (%s -> %s) & verify SSH", oldSrv.Host, req.Host),
 			TitleFa: fmt.Sprintf("بروزرسانی آی‌پی سرور (%s ➔ %s) و تست اتصال SSH", oldSrv.Host, req.Host),
 			State:   "running",
+		},
+		{
+			Key:     "srv_peer",
+			Kind:    "server",
+			Title:   "Install & pair MControl Peer Agent on server",
+			TitleFa: "نصب و اتصال خودکار MControl Peer Agent روی سرور جدید",
+			State:   "pending",
 		},
 	}
 	if req.UpdateDomains {
@@ -228,6 +248,7 @@ func (h *Handler) handleServerReplaceLiveStart(w http.ResponseWriter, r *http.Re
 	}
 
 	now := time.Now().Unix()
+	h.pruneServerReplaceJobsLocked(now)
 	job := &ServerReplaceJob{
 		ServerID:     id,
 		ServerName:   req.Name,
@@ -243,9 +264,9 @@ func (h *Handler) handleServerReplaceLiveStart(w http.ResponseWriter, r *http.Re
 		StartedAt:    now,
 		UpdatedAt:    now,
 	}
-	srvReplaceJobs[id] = job
+	h.srvReplaceJobs[id] = job
 	snap := cloneServerReplaceJob(job)
-	srvReplaceMu.Unlock()
+	h.srvReplaceMu.Unlock()
 
 	go h.executeServerReplaceLiveJob(id, oldSrv, req.serverReq, endpointChanged, req.UpdateDomains, matchedRecs, req.RebuildTunnels, linkedTuns, job)
 
@@ -264,10 +285,10 @@ func (h *Handler) executeServerReplaceLiveJob(
 	job *ServerReplaceJob,
 ) {
 	updJob := func(fn func(j *ServerReplaceJob)) {
-		srvReplaceMu.Lock()
+		h.srvReplaceMu.Lock()
 		fn(job)
 		job.UpdatedAt = time.Now().Unix()
-		srvReplaceMu.Unlock()
+		h.srvReplaceMu.Unlock()
 	}
 	setStep := func(key, state, detail string) {
 		updJob(func(j *ServerReplaceJob) {
@@ -307,7 +328,7 @@ func (h *Handler) executeServerReplaceLiveJob(
 			sshclient.SetAgentCertPin(oldSrv.Host, oldSrv.AgentPort, "")
 			h.saveAgentCertPin(oldSrv.Host, oldSrv.AgentPort, "")
 		}
-		invalidateServerBinCache(id)
+		h.invalidateServerBinCache(id)
 	}
 	if err := h.store.UpdateServer(id, req.Name, req.Role, req.Host, req.Port, req.Username, req.AuthType, req.Secret, endpointChanged, req.UseOutbound); err != nil {
 		setStep("srv_update", "failed", err.Error())
@@ -349,10 +370,42 @@ func (h *Handler) executeServerReplaceLiveJob(
 	}
 
 	updJob(func(j *ServerReplaceJob) {
-		j.Percent = 25
+		j.Percent = 18
 	})
 
 	var warnErrs []string
+
+	// Step 1b (ALWAYS FORCED): Install & pair MControl Peer Agent on the replaced server
+	if updatedSrv != nil && updatedSrv.AuthMode == "peer" && !endpointChanged {
+		setStep("srv_peer", "done", "Peer Agent already paired")
+	} else {
+		setStep("srv_peer", "running", "")
+		updJob(func(j *ServerReplaceJob) {
+			j.Percent = 22
+			j.Stage = "Installing & pairing MControl Peer Agent..."
+			j.StageFa = "در حال نصب و اتصال اجباری Peer Agent روی سرور جدید..."
+		})
+		if updatedSrv == nil {
+			updatedSrv, _ = h.store.GetServerWithSecret(id)
+		}
+		if outPair, perr := h.pairServerInternal(updatedSrv); perr != nil {
+			setStep("srv_peer", "failed", perr.Error())
+			warnErrs = append(warnErrs, "Peer Agent: "+perr.Error())
+		} else {
+			portInfo := "Peer v4.1 paired"
+			if outPair != nil && outPair.AgentPort > 0 {
+				portInfo = fmt.Sprintf("Peer v4.1 paired (port %d)", outPair.AgentPort)
+			}
+			setStep("srv_peer", "done", portInfo)
+			if freshSrv, ferr := h.store.GetServerWithSecret(id); ferr == nil && freshSrv != nil {
+				updatedSrv = freshSrv
+			}
+		}
+	}
+
+	updJob(func(j *ServerReplaceJob) {
+		j.Percent = 30
+	})
 
 	// Step 2: Auto-replace IP in linked Cloudflare / ArvanCloud DNS records
 	if updateDomains {
