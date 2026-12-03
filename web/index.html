@@ -12955,6 +12955,7 @@ function collectThemePayload() {
     themeId: typeof themeId !== 'undefined' ? themeId : 'mdesign',
     mode: typeof mode !== 'undefined' ? mode : 'auto',
     custom: (typeof custom !== 'undefined' && custom && typeof custom === 'object') ? custom : {},
+    settings: (typeof custom !== 'undefined' && custom && typeof custom === 'object') ? custom : {},
     loginFX: ls.get('mc_login_fx', 'aurora'),
     lang: typeof lang !== 'undefined' ? lang : ls.get('mc_lang', 'en'),
     updatedAt: parseInt(ls.get('mc_theme_ts', '0'), 10) || Date.now()
@@ -13010,8 +13011,9 @@ async function syncThemeFromServer(pushIfTouched) {
             mode = cfg.mode;
             ls.set('mc_mode', mode);
           }
-          if (cfg.custom && typeof cfg.custom === 'object') {
-            custom = cfg.custom;
+          const srvCustom = (cfg.custom && typeof cfg.custom === 'object') ? cfg.custom : ((cfg.settings && typeof cfg.settings === 'object') ? cfg.settings : null);
+          if (srvCustom) {
+            custom = srvCustom;
             ls.set('mc_style_' + themeId, JSON.stringify(custom));
           }
           if (cfg.loginFX) setLoginFX(cfg.loginFX);
@@ -23512,6 +23514,8 @@ function scheduleServerThemeSync(immediate) {
       themeId,
       mode,
       settings: custom,
+      custom: custom,
+      updatedAt: parseInt(ls.get('mc_theme_ts', '0'), 10) || Date.now(),
       public_sync: pubSync,
       public_vars: pubSync ? buildPublicThemeVars() : {}
     });
@@ -23525,16 +23529,30 @@ async function loadServerThemeProfile() {
   if (!token) return;
   const r = await api('api/saas/theme');
   if (r && r.ok && r.theme && r.theme.themeId && TH.some(x => x.id === r.theme.themeId)) {
+    const localTs = parseInt(ls.get('mc_theme_ts', '0'), 10) || 0;
+    const srvTs = parseInt(r.theme.updatedAt || '0', 10) || 0;
+    const hasLocal = !!ls.get('mc_theme', '');
+    const ps = !!r.theme.public_sync;
+    ls.set('mc_theme_pubsync', ps ? '1' : '0');
+    if ($('chk-theme-pubsync')) $('chk-theme-pubsync').checked = ps;
+    if (hasLocal && (localTs >= srvTs || srvTs === 0)) {
+      if (localTs > srvTs) scheduleServerThemeSync(true);
+      renderCuratedPresets();
+      return;
+    }
     _suppressThemeSync = true;
+    _applyingServerTheme = true;
     try {
       themeId = r.theme.themeId;
       mode = ['auto', 'light', 'dark'].includes(r.theme.mode) ? r.theme.mode : 'dark';
-      custom = (r.theme.settings && typeof r.theme.settings === 'object') ? r.theme.settings : {};
-      const ps = !!r.theme.public_sync;
-      ls.set('mc_theme_pubsync', ps ? '1' : '0');
-      if ($('chk-theme-pubsync')) $('chk-theme-pubsync').checked = ps;
+      const srvCustom = (r.theme.settings && typeof r.theme.settings === 'object')
+        ? r.theme.settings
+        : ((r.theme.custom && typeof r.theme.custom === 'object') ? r.theme.custom : null);
+      if (srvCustom) custom = srvCustom;
+      if (srvTs > 0) ls.set('mc_theme_ts', String(srvTs));
       applyTheme(); renderThemes(); renderStudio();
     } finally {
+      _applyingServerTheme = false;
       _suppressThemeSync = false;
     }
   } else {
