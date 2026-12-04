@@ -10613,6 +10613,82 @@ body.light-mode .srv-vbtn.has-upd {
 }
 body.light-mode .m4-bin-info-round.has-upd { color: #a16207; }
 
+
+/* ═════════ TERMINAL UX: CTRL+CLICK URLS, SELECT-TO-COPY, RIGHT-CLICK PASTE ═════════ */
+.pty-link {
+  color: inherit;
+  text-decoration: none;
+  border-radius: 2px;
+}
+body.pty-ctrl-down .pty-link:hover {
+  cursor: pointer !important;
+  text-decoration: underline !important;
+  text-underline-offset: 2px;
+  color: #38bdf8 !important;
+  background: rgba(56, 189, 248, .16);
+}
+.tm-pty-screen, #pty-screen {
+  user-select: text !important;
+  -webkit-user-select: text !important;
+}
+
+.m4-bt-row.is-clickable {
+  cursor: pointer;
+  border-radius: 9px;
+  padding: 5px 7px;
+  margin-inline: -5px;
+  transition: background .16s ease, transform .14s ease;
+}
+.m4-bt-row.is-clickable:hover {
+  background: color-mix(in srgb, var(--accent) 16%, rgba(255, 255, 255, .04));
+}
+.m4-bt-row.is-clickable .m4-bt-act-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  border: 1px solid rgba(250, 204, 21, .52);
+  background: rgba(250, 204, 21, .14);
+  color: #fde047;
+  font-size: .65rem;
+  font-weight: 800;
+  margin-inline-start: 6px;
+}
+.m4-bt-row.is-clickable.is-miss .m4-bt-act-pill {
+  border-color: color-mix(in srgb, var(--accent) 58%, transparent);
+  background: color-mix(in srgb, var(--accent) 16%, transparent);
+  color: var(--accent);
+}
+body.light-mode .m4-bt-row.is-clickable .m4-bt-act-pill {
+  color: #a16207;
+}
+.m4-bt-upd-all-btn {
+  width: 100%;
+  margin-top: 9px;
+  padding: 7px 10px;
+  border-radius: 10px;
+  border: 1.3px solid rgba(250, 204, 21, .68);
+  background: linear-gradient(135deg, rgba(250, 204, 21, .20), rgba(245, 158, 11, .12));
+  color: #fde047;
+  font-family: inherit;
+  font-size: .73rem;
+  font-weight: 800;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  transition: background .16s ease, transform .14s ease;
+}
+.m4-bt-upd-all-btn:hover {
+  background: linear-gradient(135deg, rgba(250, 204, 21, .32), rgba(245, 158, 11, .22));
+  transform: translateY(-1px);
+}
+body.light-mode .m4-bt-upd-all-btn {
+  color: #a16207;
+}
+
 </style>
 </head>
 <body data-mc-advanced2="true" data-theme="mdesign" data-navx="dock" data-card="glass" data-btn="pill" data-bg="aurora" data-font="sans" data-den="cozy" data-srv="grid" data-stat="tiles">
@@ -14607,8 +14683,40 @@ class MCTerm {
     } else {
       while (last > cursorCol && row[last].ch === ' ' && !row[last].bg && !row[last].inv) last--;
     }
+    if (last < 0) return '';
+
+    // Detect URLs (http://, https://, www.) across the row's plain characters
+    let plain = '';
+    for (let c = 0; c <= last; c++) plain += row[c].ch;
+    const urlSpans = [];
+    if (plain.includes('http://') || plain.includes('https://') || plain.includes('www.')) {
+      const re = /(?:https?:\/\/|www\.)[^\s"'<>`()\[\]{}]+/gi;
+      let m;
+      while ((m = re.exec(plain)) !== null) {
+        let raw = m[0];
+        while (raw.length > 8 && /[.,;:!?)'"\]]$/.test(raw)) raw = raw.slice(0, -1);
+        const start = m.index;
+        const end = start + raw.length - 1;
+        const href = /^https?:\/\//i.test(raw) ? raw : ('https://' + raw);
+        const wraps = (end >= row.length - 1);
+        urlSpans.push({ start, end, href, wraps });
+      }
+    }
+
     let out = '';
+    let spIdx = 0;
+    let inLink = false;
     for (let c = 0; c <= last; c++) {
+      while (spIdx < urlSpans.length && urlSpans[spIdx].end < c) spIdx++;
+      const curSp = (spIdx < urlSpans.length && c >= urlSpans[spIdx].start && c <= urlSpans[spIdx].end) ? urlSpans[spIdx] : null;
+      if (curSp && !inLink) {
+        const safeUrl = curSp.href.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+        out += `<span class="pty-link" data-pty-url="${safeUrl}"${curSp.wraps ? ' data-pty-wrap="1"' : ''} title="Ctrl+Click to open link">`;
+        inLink = true;
+      } else if (!curSp && inLink) {
+        out += '</span>';
+        inLink = false;
+      }
       const cell = row[c];
       const ch = cell.ch === '&' ? '&amp;' : cell.ch === '<' ? '&lt;' : cell.ch === '>' ? '&gt;' : cell.ch;
       if (c === cursorCol) {
@@ -14629,6 +14737,7 @@ class MCTerm {
         out += `<span style="${st}">${ch}</span>`;
       }
     }
+    if (inLink) out += '</span>';
     return out;
   }
   scheduleRender() {
@@ -14641,6 +14750,7 @@ class MCTerm {
   }
   renderNow() {
     if (!this.el) return;
+    if (this._selecting) { this._deferredRender = true; return; }
     const lines = [];
     if (!this.altMode && this.scrollback.length) {
       for (let i = 0; i < this.scrollback.length; i++) lines.push(this.scrollback[i]);
@@ -14657,6 +14767,162 @@ class MCTerm {
     this.el.innerHTML = lines.join('\n');
     if (!this.altMode) this.el.scrollTop = this.el.scrollHeight;
   }
+}
+
+
+/* ═════════ TERMINAL MOUSE UX (CTRL+CLICK OPEN URL | SELECT-TO-COPY | RIGHT-CLICK PASTE) ═════════ */
+let _mcTermLastCopied = '';
+let _mcTermLastCopiedAt = 0;
+
+(function initPtyCtrlKeyTracker() {
+  if (window._mcPtyCtrlBound) return;
+  window._mcPtyCtrlBound = true;
+  window.addEventListener('keydown', (e) => {
+    if (e.key === 'Control' || e.key === 'Meta') document.body.classList.add('pty-ctrl-down');
+  });
+  window.addEventListener('keyup', (e) => {
+    if (e.key === 'Control' || e.key === 'Meta') document.body.classList.remove('pty-ctrl-down');
+  });
+  window.addEventListener('blur', () => {
+    document.body.classList.remove('pty-ctrl-down');
+  });
+})();
+
+function mcCopyPlainSilent(txt) {
+  if (!txt) return;
+  _mcTermLastCopied = txt;
+  _mcTermLastCopiedAt = Date.now();
+  const doneToast = () => {
+    const fa = (typeof lang !== 'undefined' && lang === 'fa');
+    if (typeof toast === 'function') toast(fa ? '📋 متن انتخاب‌شده کپی شد' : '📋 Selection copied');
+  };
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(txt).then(doneToast).catch(() => {
+      try {
+        const ta = document.createElement('textarea');
+        ta.value = txt;
+        ta.style.cssText = 'position:fixed;left:-9999px;top:-9999px;opacity:0;';
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand('copy');
+        ta.remove();
+        doneToast();
+      } catch (e) {}
+    });
+  } else {
+    try {
+      const ta = document.createElement('textarea');
+      ta.value = txt;
+      ta.style.cssText = 'position:fixed;left:-9999px;top:-9999px;opacity:0;';
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand('copy');
+      ta.remove();
+      doneToast();
+    } catch (e) {}
+  }
+}
+
+function mcExtractFullPtyUrl(lnk) {
+  if (!lnk) return '';
+  let url = lnk.dataset.ptyUrl || lnk.textContent || '';
+  if (!url) return '';
+  // If URL wrapped cleanly at the right edge of the terminal, append the continuation on the next line
+  if (lnk.dataset.ptyWrap === '1') {
+    let nxt = lnk.nextSibling;
+    if (nxt && nxt.nodeType === 3 && nxt.nodeValue && nxt.nodeValue.startsWith('\n')) {
+      const rest = nxt.nodeValue.slice(1);
+      const m = rest.match(/^([^\s"'<>`()\[\]{}]+)/);
+      if (m && m[1]) {
+        let cont = m[1];
+        while (cont.length > 1 && /[.,;:!?)'"\]]$/.test(cont)) cont = cont.slice(0, -1);
+        url += cont;
+      }
+    }
+  }
+  if (!/^https?:\/\//i.test(url)) url = 'https://' + url;
+  return url;
+}
+
+function mcBindTerminalMouseUX(el, getTermFn, sendFn) {
+  if (!el || el.dataset.mcMouseUx) return;
+  el.dataset.mcMouseUx = '1';
+
+  // Pause live DOM repaint during drag selection so selection never disappears mid-drag
+  el.addEventListener('mousedown', (e) => {
+    if (e.button !== 0) return;
+    const t = getTermFn();
+    if (t) t._selecting = true;
+  });
+
+  const finishSelect = (e) => {
+    const t = getTermFn();
+    const wasSel = !!(t && t._selecting);
+    if (t) {
+      t._selecting = false;
+      if (t._deferredRender) {
+        t._deferredRender = false;
+        setTimeout(() => { if (!t._selecting) t.renderNow(); }, 180);
+      }
+    }
+    if (!wasSel) return;
+    if (e && (e.ctrlKey || e.metaKey)) return;
+    const sel = window.getSelection();
+    if (!sel || sel.isCollapsed) return;
+    const txt = sel.toString();
+    if (!txt || !txt.length) return;
+    if (sel.anchorNode && !el.contains(sel.anchorNode)) return;
+    mcCopyPlainSilent(txt);
+  };
+  el.addEventListener('mouseup', finishSelect);
+  window.addEventListener('mouseup', () => {
+    const t = getTermFn();
+    if (t && t._selecting) {
+      t._selecting = false;
+      if (t._deferredRender) {
+        t._deferredRender = false;
+        setTimeout(() => { if (!t._selecting) t.renderNow(); }, 180);
+      }
+    }
+  });
+
+  // Ctrl + Left Click (or Cmd + Left Click) on any URL opens it in a new tab
+  el.addEventListener('click', (e) => {
+    if (!(e.ctrlKey || e.metaKey) || e.button !== 0) return;
+    const lnk = e.target && e.target.closest ? e.target.closest('.pty-link') : null;
+    if (!lnk) return;
+    const url = mcExtractFullPtyUrl(lnk);
+    if (!url) return;
+    e.preventDefault();
+    e.stopPropagation();
+    window.open(url, '_blank', 'noopener,noreferrer');
+  });
+
+  // Right-Click -> Paste directly into terminal!
+  el.addEventListener('contextmenu', async (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    const fa = (typeof lang !== 'undefined' && lang === 'fa');
+    let pasted = '';
+    if (navigator.clipboard && navigator.clipboard.readText) {
+      try {
+        pasted = await navigator.clipboard.readText();
+      } catch (err) {
+        pasted = '';
+      }
+    }
+    if (!pasted && _mcTermLastCopied && (Date.now() - _mcTermLastCopiedAt) < 120000) {
+      pasted = _mcTermLastCopied;
+    }
+    if (!pasted) {
+      const manual = prompt(fa ? 'متن برای پیست در ترمینال (Ctrl+V):' : 'Paste text to send to terminal (Ctrl+V):');
+      if (manual) pasted = manual;
+    }
+    if (pasted) {
+      sendFn(pasted);
+      el.focus();
+    }
+  });
 }
 
 let ptyWS = null;
@@ -14864,6 +15130,7 @@ function onTermVaultPick(sel) {
 document.addEventListener('DOMContentLoaded', () => {
   const el = $('pty-screen');
   if (!el) return;
+  mcBindTerminalMouseUX(el, () => ptyTerm, (txt) => sendPtyInput(txt));
   el.addEventListener('keydown', (e) => {
     if (termMode !== 'pty' || !ptyWS || ptyWS.readyState !== 1) return;
     if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key.toLowerCase() === 'c') return; // allow browser copy
@@ -30560,6 +30827,7 @@ async function tmOpenSession(srvId, skipAuthCheck) {
     const txt = (e.clipboardData || window.clipboardData).getData('text');
     if (txt) { e.preventDefault(); tmSendInput(keyId, txt); }
   });
+  mcBindTerminalMouseUX(el, () => (TM_SESSIONS[keyId] ? TM_SESSIONS[keyId].term : null), (txt) => tmSendInput(keyId, txt));
   $('tm-pty-host').appendChild(el);
 
   const sid = 'tm_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 10);
@@ -30581,6 +30849,7 @@ function tmOpenCustomSession(hostLabel, ticket, customCfg) {
     const txt = (e.clipboardData || window.clipboardData).getData('text');
     if (txt) { e.preventDefault(); tmSendInput(keyId, txt); }
   });
+  mcBindTerminalMouseUX(el, () => (TM_SESSIONS[keyId] ? TM_SESSIONS[keyId].term : null), (txt) => tmSendInput(keyId, txt));
   $('tm-pty-host').appendChild(el);
 
   TM_SESSIONS[keyId] = { id: keyId, sid, srvId: 'custom', customTicket: ticket, customCfg: customCfg || null, name: hostLabel, cc: '', ws: null, term: null, el, seq: 0, status: 'warn', everOpened: false, remoteExited: false, retryTimer: null, retryAttempt: 0 };
@@ -32768,14 +33037,12 @@ function m4PaintBinProgressDOM(id) {
   const fa = (typeof lang !== 'undefined' && lang === 'fa');
   document.querySelectorAll(`[data-m4-bin-btn="${id}"]`).forEach(wrap => {
     const go = wrap.querySelector('.m4-bin-upd-go');
-    const slot = go ? go.closest('.srv-vbtn-slot') : null;
-    const infoBtn = wrap.querySelector('.m4-bin-upd-info');
+    const slot = wrap.classList.contains('srv-vbtn-slot') ? wrap : (go ? go.closest('.srv-vbtn-slot') : null);
     if (!go) return;
     if (job && job.running && !job.isClean) {
       go.classList.add('is-running');
       go.classList.remove('has-upd');
       if (slot) slot.classList.add('is-running');
-      if (infoBtn) infoBtn.classList.remove('has-upd');
       go.innerHTML = `<span class="m4-bin-upd-track"><span class="m4-bin-upd-fill" style="width:${job.pct}%;"></span></span><span class="mono">${job.pct}%</span>`;
       go.title = job.stage || job.msg || '';
     } else {
@@ -32784,8 +33051,7 @@ function m4PaintBinProgressDOM(id) {
       const hasUpd = typeof m4SrvHasBinUpd === 'function' && m4SrvHasBinUpd(id);
       go.classList.toggle('has-upd', hasUpd);
       go.classList.toggle('v-ghost', !hasUpd);
-      if (infoBtn) infoBtn.classList.toggle('has-upd', hasUpd);
-      go.innerHTML = srvVBtnInner('update', fa ? 'آپدیت' : 'Update');
+      go.innerHTML = `<span class="srv-vbtn-ico">${SRV_VBTN_SVGS.info}</span>`;
       go.title = '';
     }
   });
@@ -33017,8 +33283,8 @@ function m4SrvHasBinUpd(id) {
 
 
 const SRV_VBTN_SVGS = {
-  update:  '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><polyline points="7 11 12 16 17 11"/><path d="M5 20h14"/></svg>',
-  fresh:   '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><polyline points="21 3 21 9 15 9"/></svg>',
+  info:    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.15" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9.2"/><line x1="12" y1="11.2" x2="12" y2="16.4"/><circle cx="12" cy="7.6" r="1.05" fill="currentColor" stroke="none"/></svg>',
+  fresh:   '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round"><path d="M11.5 3.2 4 7.4v9.2l7.5 4.2 7.5-4.2V7.4L11.5 3.2Z"/><path d="M11.5 12 4 7.4"/><path d="M11.5 12 19 7.4"/><path d="M11.5 12v8.8"/><path d="M19.5 2.4v3.4M17.8 4.1h3.4" stroke-width="2.15"/></svg>',
   clean:   '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/><path d="M9.5 11l5 5"/><path d="M14.5 11l-5 5"/></svg>',
   reboot:  '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v8"/><path d="M6.34 5.64a8 8 0 1 0 11.32 0"/></svg>',
   edit:    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 1 1 3 3L7 19l-4 1 1-4Z"/></svg>',
@@ -33045,16 +33311,14 @@ function renderM4BinUpdBtn(id, collapsedMode) {
   // In collapsed header row: show ONLY when outdated OR currently updating in background!
   if (collapsedMode && !hasUpd && !isRun) return '';
   const fa = (typeof lang !== 'undefined' && lang === 'fa');
-  const lbl = fa ? 'آپدیت' : 'Update';
+  const lbl = hasUpd ? (fa ? 'آپدیت موجود است' : 'Update Available') : (fa ? 'نسخه موتورها' : 'Engines & Versions');
   const smCls = collapsedMode ? ' is-sm' : '';
-  const btnCls = 'srv-vbtn ' + (hasUpd ? 'has-upd' : 'v-ghost') + (isRun ? ' is-running' : '') + ' m4-bin-upd-go';
-  const goInner = isRun
+  const btnCls = 'srv-vbtn ' + (hasUpd ? 'has-upd' : 'v-ghost') + (isRun ? ' is-running' : '') + ' m4-bin-upd-go m4-bin-upd-info';
+  const inner = isRun
     ? `<span class="m4-bin-upd-track"><span class="m4-bin-upd-fill" style="width:${job.pct}%;"></span></span><span class="mono">${job.pct}%</span>`
-    : srvVBtnInner('update', lbl);
-  const tipTitle = fa ? 'مشاهده نسخه باینری‌های نصب‌شده روی این سرور' : 'Inspect installed binary versions on this server';
-  return `<span class="m4-bin-upd-grp" data-m4-bin-btn="${id}" onclick="event.stopPropagation()">` +
-    `<span class="srv-vbtn-slot${smCls}${isRun ? ' is-running' : ''}"><button type="button" class="${btnCls}" aria-label="${esc(lbl)}" onclick="event.stopPropagation(); m4UpdateSingleServerBinaries(${id})">${goInner}</button></span>` +
-    `<button type="button" class="m4-bin-info-round${smCls}${hasUpd ? ' has-upd' : ''} m4-bin-upd-info" title="${tipTitle}" onmouseenter="showM4BinTip(event, ${id}, this)" onmouseleave="scheduleHideM4BinTip()" onclick="event.stopPropagation(); showM4BinTip(event, ${id}, this, true)"><span class="m4-bin-i-circ">i</span></button>` +
+    : `<span class="srv-vbtn-ico">${SRV_VBTN_SVGS.info}</span>`;
+  return `<span class="srv-vbtn-slot${smCls}${isRun ? ' is-running' : ''}" data-m4-bin-btn="${id}" onclick="event.stopPropagation()">` +
+    `<button type="button" class="${btnCls}" aria-label="${esc(lbl)}" onmouseenter="showM4BinTip(event, ${id}, this)" onmouseleave="scheduleHideM4BinTip()" onclick="event.stopPropagation(); showM4BinTip(event, ${id}, this, true)">${inner}</button>` +
   `</span>`;
 }
 
@@ -33275,6 +33539,25 @@ async function m4InstallSingleEngine(id, engKey) {
   }
 }
 
+async function m4InstallPeerFromTip(id) {
+  const fa = (typeof lang !== 'undefined' && lang === 'fa');
+  const s = (SERVERS || []).find(x => +x.id === +id);
+  if (!s) return;
+  toast(fa ? `⚡ در حال نصب و اتصال Peer Agent روی ${s.name}...` : `⚡ Installing & pairing Peer Agent on ${s.name}...`);
+  try {
+    const res = await api('api/servers/' + id + '/pair', 'POST');
+    if (res && res.ok) {
+      toast(res.message || (fa ? '✔ Peer Agent با موفقیت نصب و متصل شد' : '✔ Peer Agent paired successfully'));
+      if (typeof loadServers === 'function') await loadServers();
+      if (typeof loadM4BinariesStatus === 'function') loadM4BinariesStatus(true, id);
+    } else {
+      toast((res && res.error) || (fa ? '✖ نصب Peer Agent ناموفق بود' : '✖ Peer Agent pairing failed'), true);
+    }
+  } catch (e) {
+    toast(fa ? '✖ خطا در ارتباط با سرور' : '✖ Request failed', true);
+  }
+}
+
 function renderM4BinTipContent(id) {
   const tip = $('m4-bin-tip');
   if (!tip) return;
@@ -33285,6 +33568,7 @@ function renderM4BinTipContent(id) {
   const lat = M4_BIN_LATEST || {};
   const job = (typeof M4_BIN_JOBS !== 'undefined') ? M4_BIN_JOBS[sid] : null;
   const isRun = !!(job && job.running);
+  const isCleanRun = !!(isRun && job.isClean);
 
   if (!isRun && (!st || !st.checked)) {
     tip.classList.remove('has-upd');
@@ -33315,6 +33599,7 @@ function renderM4BinTipContent(id) {
       `</div>`
     : '';
 
+  let installableCnt = 0;
   const rows = items.map(([k, lbl]) => {
     const lState = liveEngMap[k];
     if (isRun && lState) {
@@ -33341,32 +33626,43 @@ function renderM4BinTipContent(id) {
     const lv = lat[k] || '';
     const isOld = outSet.has(k) || (k === 'backhaul' && !inst);
     const dotCls = isOld ? 'old' : (inst ? 'ok' : 'miss');
+    const canInstallOne = (!isRun && (!inst || isOld));
+    if (canInstallOne && k !== 'agent') installableCnt++;
+
     let verHtml = '';
     if (!inst) {
-      verHtml = `<span style="opacity:.6;">${fa ? 'نصب نیست' : 'Not installed'}</span>`;
+      verHtml = `<span style="opacity:.75;">${fa ? 'نصب نیست' : 'Not installed'}</span><span class="m4-bt-act-pill">⬇ ${fa ? 'نصب' : 'Install'}</span>`;
     } else if (isOld && lv) {
-      verHtml = `<span class="is-old">${esc(cur || 'old')} ➔ ${esc(lv)}</span>`;
+      verHtml = `<span class="is-old">${esc(cur || 'old')} ➔ ${esc(lv)}</span><span class="m4-bt-act-pill">⬆ ${fa ? 'آپدیت' : 'Update'}</span>`;
+    } else if (isOld) {
+      verHtml = `<span class="is-old">${esc(cur || 'old')}</span><span class="m4-bt-act-pill">⬆ ${fa ? 'آپدیت' : 'Update'}</span>`;
     } else {
       verHtml = `<span class="is-ok">${esc(cur || 'OK')}</span>`;
     }
-    const canInstallOne = (!isRun && k !== 'agent' && (!inst || isOld));
-    const oneBtn = canInstallOne
-      ? `<button type="button" class="m4-bt-inst-btn" title="${fa ? 'نصب / آپدیت تکی ' + lbl : 'Install / Update ' + lbl}" onclick="event.stopPropagation(); m4InstallSingleEngine(${id}, '${k}')">⬇</button>`
-      : '';
-    return `<div class="m4-bt-row"><span class="m4-bt-l"><span class="m4-bt-dot ${dotCls}"></span><span>${lbl}</span></span><span class="m4-bt-ver">${verHtml}${oneBtn}</span></div>`;
+
+    if (canInstallOne) {
+      const clickJs = (k === 'agent')
+        ? `event.stopPropagation(); m4InstallPeerFromTip(${id})`
+        : `event.stopPropagation(); m4InstallSingleEngine(${id}, '${k}')`;
+      const rowTip = !inst
+        ? (fa ? `کلیک برای نصب ${lbl}` : `Click to install ${lbl}`)
+        : (fa ? `کلیک برای آپدیت ${lbl}` : `Click to update ${lbl}`);
+      return `<div class="m4-bt-row is-clickable${!inst ? ' is-miss' : ''}" title="${rowTip}" onclick="${clickJs}"><span class="m4-bt-l"><span class="m4-bt-dot ${dotCls}"></span><span>${lbl}</span></span><span class="m4-bt-ver">${verHtml}</span></div>`;
+    }
+    return `<div class="m4-bt-row"><span class="m4-bt-l"><span class="m4-bt-dot ${dotCls}"></span><span>${lbl}</span></span><span class="m4-bt-ver">${verHtml}</span></div>`;
   }).join('');
 
   tip.classList.toggle('has-upd', !isRun && !!(st && st.needs_update));
   const badge = isRun
     ? `<span class="badge mono" style="background:rgba(56,189,248,.18); color:#38bdf8; border:1px solid rgba(56,189,248,.55);">${job.pct || 0}%</span>`
     : ((st && st.needs_update)
-        ? `<span class="badge mono" style="background:rgba(250,204,21,.2); color:#facc15; border:1px solid rgba(250,204,21,.55);">${fa ? 'نیاز به آپدیت' : 'Update Available'}</span>`
-        : `<span class="badge b-iran mono">${fa ? '✔ استاندارد' : '✔ Up to date'}</span>`);
+        ? `<span class="badge mono" style="background:rgba(250,204,21,.2); color:#facc15; border:1px solid rgba(250,204,21,.55);">${fa ? 'آپدیت موجود' : 'Update Available'}</span>`
+        : `<span class="badge b-iran mono">${fa ? '✔ به‌روز' : '✔ Up to date'}</span>`);
 
   const footerNote = isRun
     ? ''
-    : ((st && st.needs_update)
-        ? `<div style="margin-top:8px; padding-top:7px; border-top:1px solid var(--border); font-size:.69rem; color:#facc15; font-weight:700;">⚡ ${fa ? 'برای نصب تکی روی ⬇ بزنید یا برای نصب همه روی Update کلیک کنید.' : 'Click ⬇ to install one engine or Update to standardize all.'}</div>`
+    : ((st && st.needs_update) || installableCnt > 0
+        ? `<button type="button" class="m4-bt-upd-all-btn" onclick="event.stopPropagation(); m4UpdateSingleServerBinaries(${id})">⚡ ${fa ? 'نصب و آپدیت همه موتورها' : 'Install / Update All Engines'}</button>`
         : '');
 
   tip.innerHTML = `<div class="m4-bt-head"><strong style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc(s ? s.name : ('Server #' + id))}</strong>${badge}</div>` +

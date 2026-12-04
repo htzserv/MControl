@@ -8841,6 +8841,25 @@ body.light-mode .srv-vbtn.has-upd {
 }
 body.light-mode .m4-bin-info-round.has-upd { color: #a16207; }
 
+
+/* ═════════ TERMINAL UX: CTRL+CLICK URLS, SELECT-TO-COPY, RIGHT-CLICK PASTE ═════════ */
+.pty-link {
+  color: inherit;
+  text-decoration: none;
+  border-radius: 2px;
+}
+body.pty-ctrl-down .pty-link:hover {
+  cursor: pointer !important;
+  text-decoration: underline !important;
+  text-underline-offset: 2px;
+  color: #38bdf8 !important;
+  background: rgba(56, 189, 248, .16);
+}
+.tm-pty-screen, #pty-screen {
+  user-select: text !important;
+  -webkit-user-select: text !important;
+}
+
 </style>
 </head>
 <body data-theme="mdesign" data-navx="dock" data-card="glass" data-btn="pill" data-bg="aurora" data-font="sans" data-den="cozy" data-srv="grid" data-stat="tiles">
@@ -12569,8 +12588,40 @@ class MCTerm {
     } else {
       while (last > cursorCol && row[last].ch === ' ' && !row[last].bg && !row[last].inv) last--;
     }
+    if (last < 0) return '';
+
+    // Detect URLs (http://, https://, www.) across the row's plain characters
+    let plain = '';
+    for (let c = 0; c <= last; c++) plain += row[c].ch;
+    const urlSpans = [];
+    if (plain.includes('http://') || plain.includes('https://') || plain.includes('www.')) {
+      const re = /(?:https?:\/\/|www\.)[^\s"'<>`()\[\]{}]+/gi;
+      let m;
+      while ((m = re.exec(plain)) !== null) {
+        let raw = m[0];
+        while (raw.length > 8 && /[.,;:!?)'"\]]$/.test(raw)) raw = raw.slice(0, -1);
+        const start = m.index;
+        const end = start + raw.length - 1;
+        const href = /^https?:\/\//i.test(raw) ? raw : ('https://' + raw);
+        const wraps = (end >= row.length - 1);
+        urlSpans.push({ start, end, href, wraps });
+      }
+    }
+
     let out = '';
+    let spIdx = 0;
+    let inLink = false;
     for (let c = 0; c <= last; c++) {
+      while (spIdx < urlSpans.length && urlSpans[spIdx].end < c) spIdx++;
+      const curSp = (spIdx < urlSpans.length && c >= urlSpans[spIdx].start && c <= urlSpans[spIdx].end) ? urlSpans[spIdx] : null;
+      if (curSp && !inLink) {
+        const safeUrl = curSp.href.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+        out += `<span class="pty-link" data-pty-url="${safeUrl}"${curSp.wraps ? ' data-pty-wrap="1"' : ''} title="Ctrl+Click to open link">`;
+        inLink = true;
+      } else if (!curSp && inLink) {
+        out += '</span>';
+        inLink = false;
+      }
       const cell = row[c];
       const ch = cell.ch === '&' ? '&amp;' : cell.ch === '<' ? '&lt;' : cell.ch === '>' ? '&gt;' : cell.ch;
       if (c === cursorCol) {
@@ -12591,6 +12642,7 @@ class MCTerm {
         out += `<span style="${st}">${ch}</span>`;
       }
     }
+    if (inLink) out += '</span>';
     return out;
   }
   scheduleRender() {
@@ -12603,6 +12655,7 @@ class MCTerm {
   }
   renderNow() {
     if (!this.el) return;
+    if (this._selecting) { this._deferredRender = true; return; }
     const lines = [];
     if (!this.altMode && this.scrollback.length) {
       for (let i = 0; i < this.scrollback.length; i++) lines.push(this.scrollback[i]);
@@ -12619,6 +12672,162 @@ class MCTerm {
     this.el.innerHTML = lines.join('\n');
     if (!this.altMode) this.el.scrollTop = this.el.scrollHeight;
   }
+}
+
+
+/* ═════════ TERMINAL MOUSE UX (CTRL+CLICK OPEN URL | SELECT-TO-COPY | RIGHT-CLICK PASTE) ═════════ */
+let _mcTermLastCopied = '';
+let _mcTermLastCopiedAt = 0;
+
+(function initPtyCtrlKeyTracker() {
+  if (window._mcPtyCtrlBound) return;
+  window._mcPtyCtrlBound = true;
+  window.addEventListener('keydown', (e) => {
+    if (e.key === 'Control' || e.key === 'Meta') document.body.classList.add('pty-ctrl-down');
+  });
+  window.addEventListener('keyup', (e) => {
+    if (e.key === 'Control' || e.key === 'Meta') document.body.classList.remove('pty-ctrl-down');
+  });
+  window.addEventListener('blur', () => {
+    document.body.classList.remove('pty-ctrl-down');
+  });
+})();
+
+function mcCopyPlainSilent(txt) {
+  if (!txt) return;
+  _mcTermLastCopied = txt;
+  _mcTermLastCopiedAt = Date.now();
+  const doneToast = () => {
+    const fa = (typeof lang !== 'undefined' && lang === 'fa');
+    if (typeof toast === 'function') toast(fa ? '📋 متن انتخاب‌شده کپی شد' : '📋 Selection copied');
+  };
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(txt).then(doneToast).catch(() => {
+      try {
+        const ta = document.createElement('textarea');
+        ta.value = txt;
+        ta.style.cssText = 'position:fixed;left:-9999px;top:-9999px;opacity:0;';
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand('copy');
+        ta.remove();
+        doneToast();
+      } catch (e) {}
+    });
+  } else {
+    try {
+      const ta = document.createElement('textarea');
+      ta.value = txt;
+      ta.style.cssText = 'position:fixed;left:-9999px;top:-9999px;opacity:0;';
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand('copy');
+      ta.remove();
+      doneToast();
+    } catch (e) {}
+  }
+}
+
+function mcExtractFullPtyUrl(lnk) {
+  if (!lnk) return '';
+  let url = lnk.dataset.ptyUrl || lnk.textContent || '';
+  if (!url) return '';
+  // If URL wrapped cleanly at the right edge of the terminal, append the continuation on the next line
+  if (lnk.dataset.ptyWrap === '1') {
+    let nxt = lnk.nextSibling;
+    if (nxt && nxt.nodeType === 3 && nxt.nodeValue && nxt.nodeValue.startsWith('\n')) {
+      const rest = nxt.nodeValue.slice(1);
+      const m = rest.match(/^([^\s"'<>`()\[\]{}]+)/);
+      if (m && m[1]) {
+        let cont = m[1];
+        while (cont.length > 1 && /[.,;:!?)'"\]]$/.test(cont)) cont = cont.slice(0, -1);
+        url += cont;
+      }
+    }
+  }
+  if (!/^https?:\/\//i.test(url)) url = 'https://' + url;
+  return url;
+}
+
+function mcBindTerminalMouseUX(el, getTermFn, sendFn) {
+  if (!el || el.dataset.mcMouseUx) return;
+  el.dataset.mcMouseUx = '1';
+
+  // Pause live DOM repaint during drag selection so selection never disappears mid-drag
+  el.addEventListener('mousedown', (e) => {
+    if (e.button !== 0) return;
+    const t = getTermFn();
+    if (t) t._selecting = true;
+  });
+
+  const finishSelect = (e) => {
+    const t = getTermFn();
+    const wasSel = !!(t && t._selecting);
+    if (t) {
+      t._selecting = false;
+      if (t._deferredRender) {
+        t._deferredRender = false;
+        setTimeout(() => { if (!t._selecting) t.renderNow(); }, 180);
+      }
+    }
+    if (!wasSel) return;
+    if (e && (e.ctrlKey || e.metaKey)) return;
+    const sel = window.getSelection();
+    if (!sel || sel.isCollapsed) return;
+    const txt = sel.toString();
+    if (!txt || !txt.length) return;
+    if (sel.anchorNode && !el.contains(sel.anchorNode)) return;
+    mcCopyPlainSilent(txt);
+  };
+  el.addEventListener('mouseup', finishSelect);
+  window.addEventListener('mouseup', () => {
+    const t = getTermFn();
+    if (t && t._selecting) {
+      t._selecting = false;
+      if (t._deferredRender) {
+        t._deferredRender = false;
+        setTimeout(() => { if (!t._selecting) t.renderNow(); }, 180);
+      }
+    }
+  });
+
+  // Ctrl + Left Click (or Cmd + Left Click) on any URL opens it in a new tab
+  el.addEventListener('click', (e) => {
+    if (!(e.ctrlKey || e.metaKey) || e.button !== 0) return;
+    const lnk = e.target && e.target.closest ? e.target.closest('.pty-link') : null;
+    if (!lnk) return;
+    const url = mcExtractFullPtyUrl(lnk);
+    if (!url) return;
+    e.preventDefault();
+    e.stopPropagation();
+    window.open(url, '_blank', 'noopener,noreferrer');
+  });
+
+  // Right-Click -> Paste directly into terminal!
+  el.addEventListener('contextmenu', async (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    const fa = (typeof lang !== 'undefined' && lang === 'fa');
+    let pasted = '';
+    if (navigator.clipboard && navigator.clipboard.readText) {
+      try {
+        pasted = await navigator.clipboard.readText();
+      } catch (err) {
+        pasted = '';
+      }
+    }
+    if (!pasted && _mcTermLastCopied && (Date.now() - _mcTermLastCopiedAt) < 120000) {
+      pasted = _mcTermLastCopied;
+    }
+    if (!pasted) {
+      const manual = prompt(fa ? 'متن برای پیست در ترمینال (Ctrl+V):' : 'Paste text to send to terminal (Ctrl+V):');
+      if (manual) pasted = manual;
+    }
+    if (pasted) {
+      sendFn(pasted);
+      el.focus();
+    }
+  });
 }
 
 let ptyWS = null;
@@ -12826,6 +13035,7 @@ function onTermVaultPick(sel) {
 document.addEventListener('DOMContentLoaded', () => {
   const el = $('pty-screen');
   if (!el) return;
+  mcBindTerminalMouseUX(el, () => ptyTerm, (txt) => sendPtyInput(txt));
   el.addEventListener('keydown', (e) => {
     if (termMode !== 'pty' || !ptyWS || ptyWS.readyState !== 1) return;
     if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key.toLowerCase() === 'c') return; // allow browser copy
@@ -18801,8 +19011,8 @@ async function pingAllServers() {
 }
 
 const SRV_VBTN_SVGS = {
-  update:  '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><polyline points="7 11 12 16 17 11"/><path d="M5 20h14"/></svg>',
-  fresh:   '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><polyline points="21 3 21 9 15 9"/></svg>',
+  info:    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.15" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9.2"/><line x1="12" y1="11.2" x2="12" y2="16.4"/><circle cx="12" cy="7.6" r="1.05" fill="currentColor" stroke="none"/></svg>',
+  fresh:   '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round"><path d="M11.5 3.2 4 7.4v9.2l7.5 4.2 7.5-4.2V7.4L11.5 3.2Z"/><path d="M11.5 12 4 7.4"/><path d="M11.5 12 19 7.4"/><path d="M11.5 12v8.8"/><path d="M19.5 2.4v3.4M17.8 4.1h3.4" stroke-width="2.15"/></svg>',
   clean:   '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/><path d="M9.5 11l5 5"/><path d="M14.5 11l-5 5"/></svg>',
   reboot:  '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v8"/><path d="M6.34 5.64a8 8 0 1 0 11.32 0"/></svg>',
   edit:    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 1 1 3 3L7 19l-4 1 1-4Z"/></svg>',
