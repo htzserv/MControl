@@ -203,6 +203,13 @@ func (h *Handler) handleServerReplaceLiveStart(w http.ResponseWriter, r *http.Re
 			TitleFa: "نصب و اتصال خودکار MControl Peer Agent روی سرور جدید",
 			State:   "pending",
 		},
+		{
+			Key:     "srv_cores",
+			Kind:    "server",
+			Title:   "Install & verify tunnel cores (Backhaul, Rathole, Paqet, Xray, Kernel)",
+			TitleFa: "نصب و تایید هسته‌های تانل (Backhaul, Rathole, Paqet, Xray, Kernel)",
+			State:   "pending",
+		},
 	}
 	if req.UpdateDomains {
 		if len(matchedRecs) == 0 {
@@ -403,21 +410,75 @@ func (h *Handler) executeServerReplaceLiveJob(
 		}
 	}
 
+	// Step 1c (ALWAYS FORCED when replacing server or any core is missing): Install & verify all tunnel cores + kernel tweaks!
+	setStep("srv_cores", "running", "")
 	updJob(func(j *ServerReplaceJob) {
-		j.Percent = 30
+		j.Percent = 26
+		j.Stage = "Checking & installing tunnel cores on new server..."
+		j.StageFa = "در حال بررسی و نصب هسته‌های تانل روی سرور جدید..."
+	})
+	if updatedSrv == nil {
+		updatedSrv, _ = h.store.GetServerWithSecret(id)
+	}
+	needCores := endpointChanged
+	if !needCores && updatedSrv != nil {
+		latest := h.fetchManifestVersionsCached(false)
+		bi := h.inspectOneServerBins(updatedSrv, latest)
+		if !bi.Checked || bi.NeedsUpdate || len(bi.Missing) > 0 || !bi.Installed["backhaul"] || !bi.Installed["rathole"] || !bi.Installed["paqet"] || !bi.Installed["kernel"] {
+			needCores = true
+		}
+	}
+	if !needCores {
+		setStep("srv_cores", "done", "All tunnel cores already up to date")
+	} else if updatedSrv != nil {
+		okCnt, failCnt, usedSrc, coreErr := h.ensureServerCoresInstalled(updatedSrv, func(st, stFa string) {
+			updJob(func(j *ServerReplaceJob) {
+				j.Stage = st
+				j.StageFa = stFa
+			})
+		})
+		// One automatic retry if the first pass failed (e.g. fresh VPS apt lock or transient network blip)
+		if (coreErr != nil || okCnt == 0) {
+			time.Sleep(1500 * time.Millisecond)
+			okCnt, failCnt, usedSrc, coreErr = h.ensureServerCoresInstalled(updatedSrv, func(st, stFa string) {
+				updJob(func(j *ServerReplaceJob) {
+					j.Stage = "Retry: " + st
+					j.StageFa = "تلاش مجدد: " + stFa
+				})
+			})
+		}
+		h.invalidateServerBinCache(id)
+		if coreErr != nil || okCnt == 0 {
+			errMsg := "failed to install tunnel cores"
+			if coreErr != nil {
+				errMsg = coreErr.Error()
+			}
+			setStep("srv_cores", "failed", errMsg)
+			warnErrs = append(warnErrs, "Tunnel Cores: "+errMsg)
+		} else {
+			det := fmt.Sprintf("%d/%d cores installed (%s)", okCnt, okCnt+failCnt, usedSrc)
+			if failCnt > 0 {
+				warnErrs = append(warnErrs, fmt.Sprintf("Tunnel Cores: %d engine(s) had warnings", failCnt))
+			}
+			setStep("srv_cores", "done", det)
+		}
+	}
+
+	updJob(func(j *ServerReplaceJob) {
+		j.Percent = 40
 	})
 
 	// Step 2: Auto-replace IP in linked Cloudflare / ArvanCloud DNS records
 	if updateDomains {
 		if len(matchedRecs) == 0 {
 			setStep("dom_none", "skipped", "No linked domains")
-			updJob(func(j *ServerReplaceJob) { j.Percent = 45 })
+			updJob(func(j *ServerReplaceJob) { j.Percent = 55 })
 		} else {
 			cfg := h.loadCFConfig()
 			needCFSync, needArvanSync := false, false
 			domDone := 0
 			for idx, rec := range matchedRecs {
-				pct := 25 + int(float64(idx+1)/float64(len(matchedRecs))*20)
+				pct := 40 + int(float64(idx+1)/float64(len(matchedRecs))*15)
 				stepKey := "dom_" + rec.ID
 				setStep(stepKey, "running", "")
 				updJob(func(j *ServerReplaceJob) {
@@ -503,7 +564,7 @@ func (h *Handler) executeServerReplaceLiveJob(
 		} else {
 			tunDone := 0
 			for idx, tu := range linkedTuns {
-				pct := 45 + int(float64(idx+1)/float64(len(linkedTuns))*50)
+				pct := 55 + int(float64(idx+1)/float64(len(linkedTuns))*41)
 				stepKey := fmt.Sprintf("tun_%d", tu.ID)
 				setStep(stepKey, "running", "")
 				updJob(func(j *ServerReplaceJob) {

@@ -382,6 +382,27 @@ base64 %s`, sshclient.ShQuote(p), sshclient.ShQuote(p), sshclient.ShQuote(p), ss
 	_, _ = w.Write(raw)
 }
 
+func sanitizeUploadRelPath(raw string) string {
+	s := strings.ReplaceAll(strings.TrimSpace(raw), "\\", "/")
+	s = strings.TrimLeft(s, "/")
+	if s == "" {
+		return ""
+	}
+	parts := strings.Split(s, "/")
+	clean := make([]string, 0, len(parts))
+	for _, p := range parts {
+		p = strings.TrimSpace(p)
+		if p == "" || p == "." {
+			continue
+		}
+		if p == ".." {
+			return ""
+		}
+		clean = append(clean, p)
+	}
+	return strings.Join(clean, "/")
+}
+
 func (h *Handler) handleServerFileUpload(w http.ResponseWriter, r *http.Request) {
 	id, ok := pathID(w, r)
 	if !ok {
@@ -392,42 +413,76 @@ func (h *Handler) handleServerFileUpload(w http.ResponseWriter, r *http.Request)
 		fail(w, http.StatusNotFound, "server not found")
 		return
 	}
-	if err := r.ParseMultipartForm(25 << 20); err != nil {
-		fail(w, http.StatusBadRequest, "failed to parse upload (max 25MB): "+err.Error())
+	if err := r.ParseMultipartForm(64 << 20); err != nil {
+		fail(w, http.StatusBadRequest, "failed to parse upload (max 64MB): "+err.Error())
 		return
 	}
 	dir := strings.TrimSpace(r.FormValue("path"))
 	if dir == "" {
 		dir = "/root"
 	}
+	baseDir := strings.TrimRight(dir, "/")
+	if baseDir == "" {
+		baseDir = "/"
+	}
 	files := r.MultipartForm.File["file"]
-	if len(files) == 0 {
-		fail(w, http.StatusBadRequest, "no file provided")
+	relPaths := r.MultipartForm.Value["relpath"]
+	emptyDirs := r.MultipartForm.Value["empty_dir"]
+	if len(files) == 0 && len(emptyDirs) == 0 {
+		fail(w, http.StatusBadRequest, "no file or folder provided")
 		return
 	}
+	// Create any explicitly requested empty directories first
+	if len(emptyDirs) > 0 {
+		var mkParts []string
+		for _, ed := range emptyDirs {
+			rel := sanitizeUploadRelPath(ed)
+			if rel == "" {
+				continue
+			}
+			full := baseDir + "/" + rel
+			if baseDir == "/" {
+				full = "/" + rel
+			}
+			mkParts = append(mkParts, sshclient.ShQuote(full))
+		}
+		if len(mkParts) > 0 {
+			_ = h.runOnServer(srv, "mkdir -p "+strings.Join(mkParts, " "), 15*time.Second)
+		}
+	}
 	uploaded := []string{}
-	for _, fh := range files {
+	for idx, fh := range files {
 		f, err := fh.Open()
 		if err != nil {
 			fail(w, http.StatusBadRequest, "cannot read uploaded file: "+err.Error())
 			return
 		}
-		data, rerr := io.ReadAll(io.LimitReader(f, 20<<20))
+		data, rerr := io.ReadAll(io.LimitReader(f, 25<<20))
 		_ = f.Close()
 		if rerr != nil {
 			fail(w, http.StatusBadRequest, "read error: "+rerr.Error())
 			return
 		}
-		fname := filepath.Base(fh.Filename)
-		if fname == "" || fname == "." || fname == ".." {
+		rel := ""
+		if idx < len(relPaths) {
+			rel = sanitizeUploadRelPath(relPaths[idx])
+		}
+		if rel == "" {
+			rel = sanitizeUploadRelPath(filepath.Base(fh.Filename))
+		}
+		if rel == "" {
 			continue
 		}
-		dest := strings.TrimRight(dir, "/") + "/" + fname
-		// Chunked base64 upload (<= 48KB raw per chunk -> ~64KB base64) to avoid ARG_MAX & Agent 64KB exec body limit
+		dest := baseDir + "/" + rel
+		if baseDir == "/" {
+			dest = "/" + rel
+		}
+		destDir := filepath.Dir(dest)
+		// Chunked base64 upload (<= 36KB raw per chunk -> ~48KB base64) to avoid ARG_MAX & Agent 64KB exec body limit
 		const chunkRaw = 36 * 1024
-		initCmd := fmt.Sprintf("mkdir -p %s && : > %s", sshclient.ShQuote(dir), sshclient.ShQuote(dest))
+		initCmd := fmt.Sprintf("mkdir -p %s && : > %s", sshclient.ShQuote(destDir), sshclient.ShQuote(dest))
 		if r0 := h.runOnServer(srv, initCmd, 15*time.Second); r0.Err != nil {
-			fail(w, http.StatusBadGateway, "upload init failed for "+fname+": "+r0.Err.Error())
+			fail(w, http.StatusBadGateway, "upload init failed for "+rel+": "+r0.Err.Error())
 			return
 		}
 		for off := 0; off < len(data); off += chunkRaw {
@@ -439,11 +494,11 @@ func (h *Handler) handleServerFileUpload(w http.ResponseWriter, r *http.Request)
 			cmd := fmt.Sprintf("base64 -d << 'MC_UPLOAD_EOF' >> %s\n%s\nMC_UPLOAD_EOF", sshclient.ShQuote(dest), b64)
 			res := h.runOnServer(srv, cmd, 30*time.Second)
 			if res.Err != nil {
-				fail(w, http.StatusBadGateway, "upload failed for "+fname+": "+res.Err.Error())
+				fail(w, http.StatusBadGateway, "upload failed for "+rel+": "+res.Err.Error())
 				return
 			}
 		}
-		uploaded = append(uploaded, fname)
+		uploaded = append(uploaded, rel)
 	}
 	writeJSON(w, http.StatusOK, map[string]any{
 		"ok":      true,
@@ -644,8 +699,8 @@ func (h *Handler) handleLocalFileDownload(w http.ResponseWriter, r *http.Request
 }
 
 func (h *Handler) handleLocalFileUpload(w http.ResponseWriter, r *http.Request) {
-	if err := r.ParseMultipartForm(25 << 20); err != nil {
-		fail(w, http.StatusBadRequest, "failed to parse upload (max 25MB): "+err.Error())
+	if err := r.ParseMultipartForm(64 << 20); err != nil {
+		fail(w, http.StatusBadRequest, "failed to parse upload (max 64MB): "+err.Error())
 		return
 	}
 	dir := strings.TrimSpace(r.FormValue("path"))
@@ -658,33 +713,50 @@ func (h *Handler) handleLocalFileUpload(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 	files := r.MultipartForm.File["file"]
-	if len(files) == 0 {
-		fail(w, http.StatusBadRequest, "no file provided")
+	relPaths := r.MultipartForm.Value["relpath"]
+	emptyDirs := r.MultipartForm.Value["empty_dir"]
+	if len(files) == 0 && len(emptyDirs) == 0 {
+		fail(w, http.StatusBadRequest, "no file or folder provided")
 		return
 	}
+	for _, ed := range emptyDirs {
+		if rel := sanitizeUploadRelPath(ed); rel != "" {
+			_ = os.MkdirAll(filepath.Join(dir, filepath.FromSlash(rel)), 0o755)
+		}
+	}
 	uploaded := []string{}
-	for _, fh := range files {
+	for idx, fh := range files {
 		f, err := fh.Open()
 		if err != nil {
 			fail(w, http.StatusBadRequest, "cannot read uploaded file: "+err.Error())
 			return
 		}
-		data, rerr := io.ReadAll(io.LimitReader(f, 20<<20))
+		data, rerr := io.ReadAll(io.LimitReader(f, 25<<20))
 		_ = f.Close()
 		if rerr != nil {
 			fail(w, http.StatusBadRequest, "read error: "+rerr.Error())
 			return
 		}
-		fname := filepath.Base(fh.Filename)
-		if fname == "" || fname == "." || fname == ".." {
+		rel := ""
+		if idx < len(relPaths) {
+			rel = sanitizeUploadRelPath(relPaths[idx])
+		}
+		if rel == "" {
+			rel = sanitizeUploadRelPath(filepath.Base(fh.Filename))
+		}
+		if rel == "" {
 			continue
 		}
-		dest := filepath.Join(dir, fname)
-		if err := os.WriteFile(dest, data, 0o644); err != nil {
-			fail(w, http.StatusInternalServerError, "write failed for "+fname+": "+err.Error())
+		dest := filepath.Join(dir, filepath.FromSlash(rel))
+		if err := os.MkdirAll(filepath.Dir(dest), 0o755); err != nil {
+			fail(w, http.StatusInternalServerError, "mkdir failed for "+rel+": "+err.Error())
 			return
 		}
-		uploaded = append(uploaded, fname)
+		if err := os.WriteFile(dest, data, 0o644); err != nil {
+			fail(w, http.StatusInternalServerError, "write failed for "+rel+": "+err.Error())
+			return
+		}
+		uploaded = append(uploaded, rel)
 	}
 	writeJSON(w, http.StatusOK, map[string]any{
 		"ok":      true,

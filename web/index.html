@@ -8900,6 +8900,22 @@ body[data-palette="amoled"]:not(.light-mode) .tm-custom-box {
 
 
 /* ═════════ FLOATING SERVER DOMAINS POPOVER (MATCHES #m4-bin-tip) ═════════ */
+.m4-bt-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding-bottom: 8px;
+  margin-bottom: 7px;
+  border-bottom: 1px solid var(--border);
+}
+.m4-bt-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+.m4-bt-dot.ok { background: var(--green, #10b981); }
 #m4-dom-tip {
   position: fixed;
   z-index: 1325;
@@ -9033,6 +9049,79 @@ body[data-palette="amoled"]:not(.light-mode) #m4-dom-tip {
   text-align: center;
   box-shadow: 0 1px 5px rgba(0, 0, 0, .5);
   pointer-events: none;
+}
+
+
+/* ═════════ COUNTRY / GROUP DOCK TOP RED OFFLINE INDICATOR BADGE ═════════ */
+.srv-country-dock {
+  overflow: visible !important;
+}
+body[data-mc-advanced2="true"] .srv-country-dock {
+  padding-top: 9px !important;
+  padding-bottom: 9px !important;
+}
+.sc-bubble .sc-off-cnt {
+  position: absolute;
+  top: -5px;
+  right: -4px;
+  min-width: 17px;
+  height: 17px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: #ef4444;
+  color: #ffffff;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: .61rem;
+  font-weight: 900;
+  line-height: 17px;
+  text-align: center;
+  box-shadow: 0 2px 7px rgba(239, 68, 68, .58), 0 0 0 1.8px var(--surface, #0f172a);
+  z-index: 4;
+  pointer-events: none;
+  animation: scOffPulse 2s ease-in-out infinite;
+}
+.sc-bubble.has-offline {
+  border-color: rgba(239, 68, 68, .68) !important;
+  box-shadow: 0 0 0 2px rgba(239, 68, 68, .18);
+}
+@keyframes scOffPulse {
+  0%, 100% { box-shadow: 0 2px 7px rgba(239, 68, 68, .55), 0 0 0 1.8px var(--surface, #0f172a); }
+  50%      { box-shadow: 0 2px 12px rgba(239, 68, 68, .85), 0 0 0 3px rgba(239, 68, 68, .35); }
+}
+
+/* ═════════ SERVERS RIGHT-CLICK CONTEXT MENU STYLING ═════════ */
+.srv-dd-menu .srv-dd-hdr {
+  padding: 6px 11px 7px;
+  font-size: .71rem;
+  font-weight: 800;
+  color: var(--muted);
+  border-bottom: 1px solid var(--border);
+  margin-bottom: 4px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.srv-dd-menu .srv-dd-sep {
+  height: 1px;
+  background: var(--border);
+  margin: 4px 6px;
+}
+.srv-dd-item.is-danger {
+  color: #f87171 !important;
+}
+.srv-dd-item.is-danger:hover {
+  background: rgba(239, 68, 68, .16) !important;
+  color: #fca5a5 !important;
+}
+.srv-dd-item.is-add {
+  color: var(--accent) !important;
+  font-weight: 800;
+}
+.tm-sftp-list.is-drag-over {
+  outline: 2px dashed rgba(56, 189, 248, .85);
+  outline-offset: -6px;
+  background: rgba(56, 189, 248, .10);
 }
 
 </style>
@@ -12925,6 +13014,23 @@ function mcExtractFullPtyUrl(lnk) {
   return url;
 }
 
+let _mcActiveSelTerm = null;
+(function initPtyGlobalSelReset() {
+  if (window._mcPtySelResetBound) return;
+  window._mcPtySelResetBound = true;
+  window.addEventListener('mouseup', () => {
+    const t = _mcActiveSelTerm;
+    _mcActiveSelTerm = null;
+    if (t && t._selecting) {
+      t._selecting = false;
+      if (t._deferredRender) {
+        t._deferredRender = false;
+        setTimeout(() => { if (!t._selecting) t.renderNow(); }, 180);
+      }
+    }
+  });
+})();
+
 function mcBindTerminalMouseUX(el, getTermFn, sendFn) {
   if (!el || el.dataset.mcMouseUx) return;
   el.dataset.mcMouseUx = '1';
@@ -12933,12 +13039,16 @@ function mcBindTerminalMouseUX(el, getTermFn, sendFn) {
   el.addEventListener('mousedown', (e) => {
     if (e.button !== 0) return;
     const t = getTermFn();
-    if (t) t._selecting = true;
+    if (t) {
+      t._selecting = true;
+      _mcActiveSelTerm = t;
+    }
   });
 
   const finishSelect = (e) => {
     const t = getTermFn();
     const wasSel = !!(t && t._selecting);
+    if (_mcActiveSelTerm === t) _mcActiveSelTerm = null;
     if (t) {
       t._selecting = false;
       if (t._deferredRender) {
@@ -12956,16 +13066,6 @@ function mcBindTerminalMouseUX(el, getTermFn, sendFn) {
     mcCopyPlainSilent(txt);
   };
   el.addEventListener('mouseup', finishSelect);
-  window.addEventListener('mouseup', () => {
-    const t = getTermFn();
-    if (t && t._selecting) {
-      t._selecting = false;
-      if (t._deferredRender) {
-        t._deferredRender = false;
-        setTimeout(() => { if (!t._selecting) t.renderNow(); }, 180);
-      }
-    }
-  });
 
   // Ctrl + Left Click (or Cmd + Left Click) on any URL opens it in a new tab
   el.addEventListener('click', (e) => {
@@ -14938,8 +15038,9 @@ function getSortedServerCountries(all) {
   (all || []).forEach(s => {
     if (groupedIds.has(+s.id)) return;
     const cc = String(s.country_code || (s.role === 'iran' ? 'IR' : '')).toUpperCase().trim() || 'OTHER';
-    const cur = map.get(cc) || { cc, name: s.country || (cc === 'IR' ? 'Iran' : (cc === 'OTHER' ? 'Other' : cc)), count: 0 };
+    const cur = map.get(cc) || { cc, name: s.country || (cc === 'IR' ? 'Iran' : (cc === 'OTHER' ? 'Other' : cc)), count: 0, offline: 0 };
     cur.count++;
+    if (s.status && s.status !== 'online') cur.offline++;
     map.set(cc, cur);
   });
   const list = Array.from(map.values()).sort((a, b) => {
@@ -14970,12 +15071,19 @@ function renderSrvCountryDock(all) {
   if (!all || !all.length) { dock.innerHTML = ''; return; }
   const allIdSet = new Set(all.map(s => +s.id));
   const groupedIds = getCustomGroupedServerIds();
-  const ungroupedCount = all.filter(s => !groupedIds.has(+s.id)).length;
+  const srvById = new Map(all.map(s => [+s.id, s]));
+  const ungroupedSrvs = all.filter(s => !groupedIds.has(+s.id));
+  const ungroupedCount = ungroupedSrvs.length;
+  const ungroupedOffline = ungroupedSrvs.filter(s => s.status && s.status !== 'online').length;
   const { map, list: countries } = getSortedServerCountries(all);
-  const customGrps = (SRV_CUSTOM_GROUPS || []).map(g => ({
-    ...g,
-    count: (g.server_ids || []).filter(id => allIdSet.has(+id)).length
-  }));
+  const customGrps = (SRV_CUSTOM_GROUPS || []).map(g => {
+    const members = (g.server_ids || []).map(id => srvById.get(+id)).filter(Boolean);
+    return {
+      ...g,
+      count: members.length,
+      offline: members.filter(s => s.status && s.status !== 'online').length
+    };
+  });
   const customMap = new Map(customGrps.map(g => ['GRP:' + g.id, g]));
 
   const allowAll = (typeof TAB_PREFS !== 'undefined' && TAB_PREFS.srv_all_group === true);
@@ -15008,14 +15116,17 @@ function renderSrvCountryDock(all) {
 
   const fa = (typeof lang !== 'undefined' && lang === 'fa');
   const allTitle = (fa ? 'همه سرورهای دسته‌بندی‌نشده' : 'All Ungrouped Servers') + ` (${ungroupedCount})`;
+  const offBadge = n => n > 0 ? `<span class="sc-off-cnt" title="${fa ? n + ' سرور آفلاین' : n + ' offline server(s)'}">${n > 99 ? '99+' : n}</span>` : '';
   let out = allowAll
-    ? `<button type="button" class="sc-bubble ${_srvCountryFilter === 'ALL' ? 'active' : ''}" title="${esc(allTitle)}" onclick="setSrvCountryFilter('ALL')"><span class="sc-all-ico">🌐</span><span class="sc-cnt">${ungroupedCount}</span></button>`
+    ? `<button type="button" class="sc-bubble ${_srvCountryFilter === 'ALL' ? 'active' : ''}${ungroupedOffline > 0 ? ' has-offline' : ''}" title="${esc(allTitle)}${ungroupedOffline > 0 ? (fa ? ' • ' + ungroupedOffline + ' آفلاین' : ' • ' + ungroupedOffline + ' offline') : ''}" onclick="setSrvCountryFilter('ALL')"><span class="sc-all-ico">🌐</span>${offBadge(ungroupedOffline)}<span class="sc-cnt">${ungroupedCount}</span></button>`
     : '';
   out += countries.map(c => {
     const col = (typeof countryColor === 'function' ? countryColor(c.cc) : '') || 'var(--accent)';
     const act = _srvCountryFilter === c.cc ? 'active' : '';
+    const off = c.offline || 0;
     const ico = c.cc === 'OTHER' ? '<span class="sc-all-ico">🌍</span>' : flagSVG(c.cc);
-    return `<button type="button" class="sc-bubble ${act}" style="--cc:${col};" title="${esc(c.name)} (${c.count})" onclick="setSrvCountryFilter('${esc(c.cc)}')">${ico}<span class="sc-cnt">${c.count}</span></button>`;
+    const tip = `${c.name} (${c.count})` + (off > 0 ? (fa ? ` • ${off} آفلاین` : ` • ${off} offline`) : '');
+    return `<button type="button" class="sc-bubble ${act}${off > 0 ? ' has-offline' : ''}" style="--cc:${col};" title="${esc(tip)}" onclick="setSrvCountryFilter('${esc(c.cc)}')">${ico}${offBadge(off)}<span class="sc-cnt">${c.count}</span></button>`;
   }).join('');
 
   if (customGrps.length) {
@@ -15023,8 +15134,9 @@ function renderSrvCountryDock(all) {
     out += customGrps.map(g => {
       const key = 'GRP:' + g.id;
       const act = _srvCountryFilter === key ? 'active' : '';
-      const tip = `${g.name} (${g.count})`;
-      return `<button type="button" class="sc-bubble sc-custom-grp ${act}" style="--cc:${esc(g.color || '#a855f7')};" title="${esc(tip)}" onclick="setSrvCountryFilter('${esc(key)}')" oncontextmenu="event.preventDefault(); openSrvGroupModal('${esc(g.id)}')"><span>${esc(g.icon || '⭐')}</span><span class="sc-cnt">${g.count}</span></button>`;
+      const off = g.offline || 0;
+      const tip = `${g.name} (${g.count})` + (off > 0 ? (fa ? ` • ${off} آفلاین` : ` • ${off} offline`) : '');
+      return `<button type="button" class="sc-bubble sc-custom-grp ${act}${off > 0 ? ' has-offline' : ''}" data-grp-id="${esc(g.id)}" style="--cc:${esc(g.color || '#a855f7')};" title="${esc(tip)}" onclick="setSrvCountryFilter('${esc(key)}')"><span>${esc(g.icon || '⭐')}</span>${offBadge(off)}<span class="sc-cnt">${g.count}</span></button>`;
     }).join('');
   }
 
@@ -28284,6 +28396,165 @@ document.addEventListener('click', (e) => {
   if (tip.contains(e.target) || (e.target.closest && e.target.closest('.m4-srv-dom-trigger'))) return;
   hideM4DomTipNow();
 });
+
+</script>
+<script>
+
+/* ═════════ RIGHT-CLICK CONTEXT MENU FOR SERVERS SECTION (ADD / DELETE / MANAGE) ═════════ */
+function openSrvContextMenu(ev, srvId, customGroupId) {
+  ev.preventDefault();
+  ev.stopPropagation();
+  const m = $('srv-dd-menu');
+  if (!m) return;
+  closeSrvDropdown();
+  const fa = (typeof lang !== 'undefined' && lang === 'fa');
+  const curGrpId = (typeof _srvCountryFilter === 'string' && _srvCountryFilter.startsWith('GRP:'))
+    ? _srvCountryFilter.slice(4) : '';
+
+  const items = [];
+  let headerHtml = '';
+
+  if (customGroupId) {
+    const grp = (SRV_CUSTOM_GROUPS || []).find(g => g.id === customGroupId);
+    headerHtml = `<span>${esc((grp && grp.icon) || '📁')} ${esc((grp && grp.name) || (fa ? 'گروه' : 'Group'))}</span>`;
+    items.push({ cls: 'is-add', lbl: fa ? '➕ افزودن سرور به این گروه' : '➕ Add Server to Group', fn: () => openSrvModal(0, customGroupId) });
+    items.push({ lbl: fa ? '✏️ ویرایش گروه و سرورها' : '✏️ Edit Group & Servers', fn: () => openSrvGroupModal(customGroupId) });
+    items.push({ sep: true });
+    items.push({ cls: 'is-danger', lbl: fa ? '🗑️ حذف این گروه' : '🗑️ Delete Group', fn: () => deleteSrvCustomGroupDirect(customGroupId) });
+  } else if (srvId && +srvId > 0) {
+    const s = (SERVERS || []).find(x => +x.id === +srvId);
+    const sName = s ? s.name : ('Server #' + srvId);
+    const sHost = s ? (s.host || '') : '';
+    headerHtml = `<span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:165px;">${esc(sName)}</span><span class="mono" style="font-size:.66rem; opacity:.8;">${esc(sHost)}</span>`;
+
+    items.push({ cls: 'is-add', lbl: fa ? '➕ افزودن سرور جدید' : '➕ Add New Server', fn: () => openSrvModal(0, curGrpId || undefined) });
+    items.push({ sep: true });
+    items.push({
+      lbl: fa ? '✏️ ویرایش / جایگزینی سرور' : '✏️ Edit / Replace Server',
+      fn: () => {
+        if (typeof openM4EditSrvModal === 'function') openM4EditSrvModal(+srvId);
+        else openSrvModal(+srvId);
+      }
+    });
+    items.push({
+      lbl: fa ? '🖥️ باز کردن ترمینال' : '🖥️ Open Terminal',
+      fn: () => {
+        if (typeof tmOpenSession === 'function' && $('tab-terminal')) {
+          switchTab('terminal');
+          setTimeout(() => tmOpenSession(+srvId), 120);
+        } else if (typeof openWebTerm === 'function') {
+          openWebTerm(+srvId);
+        }
+      }
+    });
+    items.push({ lbl: fa ? '📡 پینگ دستی' : '📡 Ping Now', fn: () => manualPingServer(+srvId) });
+    if (curGrpId) {
+      items.push({ lbl: fa ? '➖ حذف سرور از این گروه' : '➖ Remove from This Group', fn: () => removeSrvFromCustomGroup(+srvId, curGrpId) });
+    } else if (Array.isArray(SRV_CUSTOM_GROUPS) && SRV_CUSTOM_GROUPS.length) {
+      items.push({ lbl: fa ? '📁 افزودن به گروه...' : '📁 Add to Group...', fn: () => openSrvGroupModal(SRV_CUSTOM_GROUPS[0].id) });
+    }
+    items.push({
+      lbl: fa ? '↻ ریبوت سرور' : '↻ Reboot Server',
+      fn: () => {
+        if (typeof runInlineSrvTweak === 'function') {
+          runInlineSrvTweak(+srvId, 'reboot', fa ? 'این سرور همین الان ریبوت شود؟' : 'Reboot this server now?');
+        }
+      }
+    });
+    items.push({ sep: true });
+    items.push({ cls: 'is-danger', lbl: fa ? '🗑️ حذف سرور' : '🗑️ Delete Server', fn: () => delServer(+srvId) });
+  } else {
+    headerHtml = `<span>${fa ? 'مدیریت سرورها' : 'Servers Menu'}</span>`;
+    items.push({ cls: 'is-add', lbl: fa ? '➕ افزودن سرور جدید' : '➕ Add New Server', fn: () => openSrvModal(0, curGrpId || undefined) });
+    items.push({ lbl: fa ? '📁 ساخت گروه جدید' : '📁 Create Custom Group', fn: () => openSrvGroupModal('') });
+    items.push({ lbl: fa ? '↻ بروزرسانی همه سرورها' : '↻ Refresh All Servers', fn: () => { if (typeof probeAll === 'function') probeAll(); else loadServers(); } });
+    if (curGrpId) {
+      items.push({ sep: true });
+      items.push({ lbl: fa ? '✏️ ویرایش این گروه' : '✏️ Edit Current Group', fn: () => openSrvGroupModal(curGrpId) });
+      items.push({ cls: 'is-danger', lbl: fa ? '🗑️ حذف این گروه' : '🗑️ Delete Current Group', fn: () => deleteSrvCustomGroupDirect(curGrpId) });
+    }
+  }
+
+  m.innerHTML = '';
+  if (headerHtml) {
+    const hdr = document.createElement('div');
+    hdr.className = 'srv-dd-hdr';
+    hdr.innerHTML = headerHtml;
+    m.appendChild(hdr);
+  }
+  items.forEach(it => {
+    if (it.sep) {
+      const sp = document.createElement('div');
+      sp.className = 'srv-dd-sep';
+      m.appendChild(sp);
+      return;
+    }
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'srv-dd-item' + (it.cls ? (' ' + it.cls) : '');
+    const sp = document.createElement('span');
+    sp.textContent = it.lbl;
+    b.appendChild(sp);
+    b.onclick = () => { closeSrvDropdown(); it.fn(); };
+    m.appendChild(b);
+  });
+
+  m.classList.add('show');
+  const mw = m.offsetWidth || 225;
+  const mh = m.offsetHeight || 220;
+  let left = ev.clientX;
+  let top = ev.clientY;
+  if (left + mw > window.innerWidth - 10) left = Math.max(10, window.innerWidth - mw - 10);
+  if (top + mh > window.innerHeight - 10) top = Math.max(10, window.innerHeight - mh - 10);
+  m.style.left = Math.round(left) + 'px';
+  m.style.top = Math.round(top) + 'px';
+}
+
+function removeSrvFromCustomGroup(srvId, grpId) {
+  const grp = (SRV_CUSTOM_GROUPS || []).find(g => g.id === grpId);
+  if (!grp) return;
+  grp.server_ids = (grp.server_ids || []).filter(x => +x !== +srvId);
+  if (typeof saveSrvCustomGroups === 'function') saveSrvCustomGroups();
+  if (typeof renderServers === 'function') renderServers();
+  const fa = (typeof lang !== 'undefined' && lang === 'fa');
+  toast(fa ? 'سرور از گروه حذف شد' : 'Removed server from group');
+}
+
+function deleteSrvCustomGroupDirect(grpId) {
+  const grp = (SRV_CUSTOM_GROUPS || []).find(g => g.id === grpId);
+  if (!grp) return;
+  const fa = (typeof lang !== 'undefined' && lang === 'fa');
+  if (!confirm(fa ? `گروه «${grp.name}» حذف شود؟ (سرورها حذف نمی‌شوند)` : `Delete group "${grp.name}"? (Servers will not be deleted)`)) return;
+  SRV_CUSTOM_GROUPS = (SRV_CUSTOM_GROUPS || []).filter(g => g.id !== grpId);
+  if (typeof saveSrvCustomGroups === 'function') saveSrvCustomGroups();
+  if (_srvCountryFilter === 'GRP:' + grpId) _srvCountryFilter = 'ALL';
+  if (typeof renderServers === 'function') renderServers();
+  toast(fa ? 'گروه حذف شد' : 'Group deleted');
+}
+
+(function bindServersSectionContextMenu() {
+  const sec = $('tab-servers');
+  if (!sec || sec.dataset.mcCtxBound) return;
+  sec.dataset.mcCtxBound = '1';
+  sec.addEventListener('contextmenu', (ev) => {
+    // Do not hijack native context menu on inputs/textareas/selects
+    if (ev.target && ev.target.closest && ev.target.closest('input, textarea, select')) return;
+    // Custom group bubble has its own handler
+    const grpBub = ev.target && ev.target.closest ? ev.target.closest('.sc-custom-grp[data-grp-id]') : null;
+    if (grpBub) {
+      openSrvContextMenu(ev, 0, grpBub.dataset.grpId);
+      return;
+    }
+    const row = ev.target && ev.target.closest ? ev.target.closest('.srv-row-wrap[data-srv-id]') : null;
+    if (row) {
+      openSrvContextMenu(ev, +row.dataset.srvId, '');
+      return;
+    }
+    if (ev.target && ev.target.closest && ev.target.closest('.srv-stage, #servers-grid, #srv-country-dock, .toolbar')) {
+      openSrvContextMenu(ev, 0, '');
+    }
+  });
+})();
 
 </script>
 </body>

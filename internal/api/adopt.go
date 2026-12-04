@@ -569,9 +569,22 @@ type adoptMControlReq struct {
 	PeerMap  map[string]int64 `json:"peer_map"`
 }
 
-func renameMCUnitScript(oldID, newID int64) string {
+func renameMCUnitScript(oldID, newID int64, panelID string) string {
 	oldU := fmt.Sprintf("mcontrol-tun-%d", oldID)
 	newU := fmt.Sprintf("mcontrol-tun-%d", newID)
+	stamp := ""
+	if pid := strings.TrimSpace(panelID); pid != "" {
+		stamp = fmt.Sprintf(`
+if [ -f "/etc/systemd/system/%s.service" ]; then
+  sed -i '/^# *MControl-Panel-ID:/d' "/etc/systemd/system/%s.service" 2>/dev/null || true
+  sed -i 's/^\[Unit\]$/[Unit]
+# MControl-Panel-ID: %s/' "/etc/systemd/system/%s.service" 2>/dev/null || true
+  systemctl daemon-reload 2>/dev/null || true
+fi`, newU, newU, pid, newU)
+	}
+	if oldID <= 0 || oldID == newID {
+		return stamp
+	}
 	return fmt.Sprintf(`if [ -f /etc/systemd/system/%s.service ] && [ ! -f /etc/systemd/system/%s.service ]; then
   was_active=0
   systemctl is-active --quiet %s.service && was_active=1
@@ -584,7 +597,7 @@ func renameMCUnitScript(oldID, newID int64) string {
   systemctl daemon-reload
   systemctl enable %s.service 2>/dev/null || true
   [ "$was_active" = "1" ] && systemctl restart %s.service 2>/dev/null || true
-fi`, oldU, newU, oldU, oldU, oldU, oldU, newU, oldU, newU, oldU, newU, oldU, newU, newU)
+fi%s`, oldU, newU, oldU, oldU, oldU, oldU, newU, oldU, newU, oldU, newU, oldU, newU, newU, stamp)
 }
 
 func (h *Handler) handleAdoptMControl(w http.ResponseWriter, r *http.Request) {
@@ -758,22 +771,23 @@ func (h *Handler) handleAdoptMControl(w http.ResponseWriter, r *http.Request) {
 			warnings = append(warnings, fmt.Sprintf("%s DB error: %v", dt.Unit, addErr))
 			continue
 		}
-		// Keep systemd unit ID synchronized with the new DB tunnel ID so Start/Stop/Logs/Delete work seamlessly
-		if dt.OrigID > 0 && newID != dt.OrigID {
-			renameCmd := renameMCUnitScript(dt.OrigID, newID)
+		// Keep systemd unit ID synchronized & stamped with this panel's ID on both sides
+		if syncCmd := strings.TrimSpace(renameMCUnitScript(dt.OrigID, newID, h.panelInstanceID())); syncCmd != "" {
 			iranSrv, _ := h.store.GetServerWithSecret(iranID)
 			forSrv, _ := h.store.GetServerWithSecret(forID)
 			var rwg sync.WaitGroup
 			if iranSrv != nil {
 				rwg.Add(1)
-				go func() { defer rwg.Done(); _ = h.runOnServer(iranSrv, renameCmd, 20*time.Second) }()
+				go func() { defer rwg.Done(); _ = h.runOnServer(iranSrv, syncCmd, 20*time.Second) }()
 			}
 			if forSrv != nil {
 				rwg.Add(1)
-				go func() { defer rwg.Done(); _ = h.runOnServer(forSrv, renameCmd, 20*time.Second) }()
+				go func() { defer rwg.Done(); _ = h.runOnServer(forSrv, syncCmd, 20*time.Second) }()
 			}
 			rwg.Wait()
 		}
+		h.invalidateServerBinCache(iranID)
+		h.invalidateServerBinCache(forID)
 		adopted = append(adopted, map[string]any{
 			"id":     newID,
 			"name":   dt.Name,

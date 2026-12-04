@@ -2,6 +2,7 @@ package api
 
 import (
 	"crypto/rand"
+	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
@@ -1879,12 +1880,35 @@ if [ "$DL_OK" != "1" ]; then
 fi`, stageDir, sshclient.ShQuote(inlineMaster), stageDir, stageDir)
 	}
 
+	// Tier 2 alternate remote URL (Mirror <-> GitHub) in case primary fails
+	altFb := ""
+	if src == "mirror" && bundleGH != "" {
+		altFb = fmt.Sprintf(`
+if [ "$DL_OK" != "1" ]; then
+  rm -f "%s/bundle.tar.gz"
+  if curl -fsSL --connect-timeout 7 --max-time 35 %s -o "%s/bundle.tar.gz" && tar -tzf "%s/bundle.tar.gz" >/dev/null 2>&1; then
+    DL_OK=1
+    USED_SRC="github"
+  fi
+fi`, stageDir, sshclient.ShQuote(bundleGH), stageDir, stageDir)
+	} else if src == "github" && irBase != "" {
+		altFb = fmt.Sprintf(`
+if [ "$DL_OK" != "1" ]; then
+  rm -f "%s/bundle.tar.gz"
+  if curl -fsSL --connect-timeout 7 --max-time 35 %s -o "%s/bundle.tar.gz" && tar -tzf "%s/bundle.tar.gz" >/dev/null 2>&1; then
+    DL_OK=1
+    USED_SRC="mirror"
+  fi
+fi`, stageDir, sshclient.ShQuote(bundleIR), stageDir, stageDir)
+	}
+
 	dlCmd := fmt.Sprintf(`rm -rf %[1]s && mkdir -p %[1]s
 DL_OK=0
 USED_SRC=%[2]s
-if curl %[3]s --connect-timeout 6 --max-time 25 --retry 0 %[4]s -o "%[1]s/bundle.tar.gz" && tar -tzf "%[1]s/bundle.tar.gz" >/dev/null 2>&1; then
+if curl %[3]s --connect-timeout 6 --max-time 30 --retry 1 %[4]s -o "%[1]s/bundle.tar.gz" && tar -tzf "%[1]s/bundle.tar.gz" >/dev/null 2>&1; then
   DL_OK=1
 fi
+%[6]s
 %[5]s
 if [ "$DL_OK" != "1" ]; then
   echo "MC_DL_FAIL" >&2
@@ -1893,16 +1917,20 @@ fi
 tar -xzf "%[1]s/bundle.tar.gz" -C "%[1]s" || exit 42
 [ -d "%[1]s/bin" ] || exit 42
 echo "USED_SRC=$USED_SRC"
-`, stageDir, sshclient.ShQuote(src), dlFlags, sshclient.ShQuote(dlURL), inlineFb)
+`, stageDir, sshclient.ShQuote(src), dlFlags, sshclient.ShQuote(dlURL), inlineFb, altFb)
 
-	dlRes := h.runOnServer(srv, dlCmd, 90*time.Second)
+	dlRes := h.runOnServer(srv, dlCmd, 110*time.Second)
 	usedSrc := src
 	if strings.Contains(dlRes.Output, "USED_SRC=master") {
 		usedSrc = "master"
+	} else if strings.Contains(dlRes.Output, "USED_SRC=github") {
+		usedSrc = "github"
+	} else if strings.Contains(dlRes.Output, "USED_SRC=mirror") {
+		usedSrc = "mirror"
 	}
 
-	// Instant Go-level Master Cache fallback if primary failed and Master didn't have cache yet
-	if dlRes.Err != nil && src != "master" {
+	// Tier 3 & Tier 4: Master Cache HTTP pull -> Direct SSH/Peer base64 bundle push (works even behind strict NAT/firewalls!)
+	if dlRes.Err != nil {
 		updateJob(func(j *ServerLiveSetupJob) {
 			j.Percent = 14
 			j.Stage = "Primary failed — switching to Master Server Cache..."
@@ -1915,6 +1943,19 @@ curl -kfsSL --connect-timeout 8 --max-time 60 %[2]s -o "%[1]s/bundle.tar.gz" && 
 `, stageDir, sshclient.ShQuote(masterURL))
 			dlRes = h.runOnServer(srv, fbCmd, 90*time.Second)
 			usedSrc = "master"
+			if dlRes.Err != nil {
+				updateJob(func(j *ServerLiveSetupJob) {
+					j.Percent = 16
+					j.Stage = "Master HTTP blocked — pushing cores directly over Peer/SSH..."
+					j.StageFa = "انتقال مستقیم هسته‌ها از طریق کانال SSH/Peer..."
+				})
+				if perr := h.pushCachedBundleDirect(srv, cachedBundlePath, stageDir); perr == nil {
+					dlRes = sshclient.Result{Output: "USED_SRC=master-push"}
+					usedSrc = "master-push"
+				} else {
+					dlRes = sshclient.Result{Err: perr}
+				}
+			}
 		}
 	}
 
@@ -2183,4 +2224,99 @@ done`
 			j.StageFa = fmt.Sprintf("پایان یافت: %d موفق، %d ناموفق", okCnt, failCnt)
 		}
 	})
+}
+
+// pushCachedBundleDirect transfers the Master's cached engine bundle directly over the already-established
+// SSH or Peer Agent channel in safe 36KB chunks, bypassing any firewall or NAT blocking outbound HTTP.
+func (h *Handler) pushCachedBundleDirect(srv *db.Server, localBundlePath, stageDir string) error {
+	data, err := os.ReadFile(localBundlePath)
+	if err != nil {
+		return fmt.Errorf("read cached bundle: %w", err)
+	}
+	if len(data) < 1024 {
+		return fmt.Errorf("cached bundle is empty or corrupt")
+	}
+	dest := stageDir + "/bundle.tar.gz"
+	if r0 := h.runOnServer(srv, fmt.Sprintf("rm -rf %s && mkdir -p %s && : > %s", stageDir, stageDir, sshclient.ShQuote(dest)), 15*time.Second); r0.Err != nil {
+		return fmt.Errorf("prepare remote dir: %w", r0.Err)
+	}
+	const chunkRaw = 36 * 1024
+	for off := 0; off < len(data); off += chunkRaw {
+		end := off + chunkRaw
+		if end > len(data) {
+			end = len(data)
+		}
+		b64 := base64.StdEncoding.EncodeToString(data[off:end])
+		cmd := fmt.Sprintf("base64 -d << 'MC_BUNDLE_EOF' >> %s\n%s\nMC_BUNDLE_EOF", sshclient.ShQuote(dest), b64)
+		if res := h.runOnServer(srv, cmd, 30*time.Second); res.Err != nil {
+			return fmt.Errorf("direct bundle push chunk failed: %w", res.Err)
+		}
+	}
+	extCmd := fmt.Sprintf(`tar -tzf %[1]s >/dev/null 2>&1 && tar -xzf %[1]s -C %[2]s && [ -d "%[2]s/bin" ]`, sshclient.ShQuote(dest), stageDir)
+	if res := h.runOnServer(srv, extCmd, 45*time.Second); res.Err != nil {
+		return fmt.Errorf("extract pushed bundle: %w", res.Err)
+	}
+	return nil
+}
+
+// ensureServerCoresInstalled synchronously installs & verifies all MControl tunnel engines and kernel tweaks
+// on a server using the full 4-tier delivery pipeline (Mirror <-> GitHub -> Master HTTP -> Direct SSH/Peer Push).
+func (h *Handler) ensureServerCoresInstalled(srv *db.Server, onStage func(stage, stageFa string)) (int, int, string, error) {
+	if srv == nil {
+		return 0, 0, "", fmt.Errorf("server is nil")
+	}
+	specs := append([]liveEngineSpec(nil), allLiveEngineSpecs...)
+	order := make([]string, 0, len(specs))
+	engMap := make(map[string]*LiveEngineState, len(specs))
+	for _, sp := range specs {
+		order = append(order, sp.Key)
+		engMap[sp.Key] = &LiveEngineState{Key: sp.Key, Label: sp.Label, State: "pending"}
+	}
+	now := time.Now().Unix()
+	tmpJob := &ServerLiveSetupJob{
+		ServerID:     srv.ID,
+		Action:       "bundle",
+		Running:      true,
+		Percent:      5,
+		Stage:        "Installing tunnel cores...",
+		StageFa:      "در حال نصب هسته‌های تانل...",
+		EnginesOrder: order,
+		Engines:      engMap,
+		StartedAt:    now,
+		UpdatedAt:    now,
+	}
+
+	stopPoll := make(chan struct{})
+	if onStage != nil {
+		go func() {
+			tk := time.NewTicker(600 * time.Millisecond)
+			defer tk.Stop()
+			last := ""
+			for {
+				select {
+				case <-stopPoll:
+					return
+				case <-tk.C:
+					h.liveSetupMu.Lock()
+					st, stFa := tmpJob.Stage, tmpJob.StageFa
+					h.liveSetupMu.Unlock()
+					if st != "" && st != last {
+						last = st
+						onStage(st, stFa)
+					}
+				}
+			}
+		}()
+	}
+
+	h.executeServerLiveSetupJob(srv, tmpJob, specs, "bundle", "auto", false)
+	close(stopPoll)
+
+	h.liveSetupMu.Lock()
+	okCnt, failCnt, usedSrc, errTxt := tmpJob.OKCount, tmpJob.FailCount, tmpJob.SourceUsed, tmpJob.Error
+	h.liveSetupMu.Unlock()
+	if errTxt != "" && okCnt == 0 {
+		return okCnt, failCnt, usedSrc, fmt.Errorf("%s", errTxt)
+	}
+	return okCnt, failCnt, usedSrc, nil
 }

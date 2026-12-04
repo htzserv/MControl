@@ -821,8 +821,8 @@ iptables -w 2 -I INPUT -p udp --dport %d -m comment --comment %s -j ACCEPT 2>/de
 ip6tables -w 2 -I INPUT -p tcp --dport %d -m comment --comment %s -j ACCEPT 2>/dev/null || true
 ip6tables -w 2 -I INPUT -p udp --dport %d -m comment --comment %s -j ACCEPT 2>/dev/null || true
 `, ctrlPort, sshclient.ShQuote(testTag), ctrlPort, sshclient.ShQuote(testTag), ctrlPort, sshclient.ShQuote(testTag), ctrlPort, sshclient.ShQuote(testTag))
-	iranCmd = openTestPort + iranCmd
-	forCmd = openTestPort + forCmd
+	iranCmd = iranCmd + "\n" + openTestPort
+	forCmd = forCmd + "\n" + openTestPort
 
 	var wg sync.WaitGroup
 	var rI, rF sshclient.Result
@@ -2522,8 +2522,8 @@ ETH_DEV=$(ip -4 route get "$REMOTE_IP" 2>/dev/null | awk '{for(i=1;i<=NF;i++) if
 		case "vxlan":
 			vni := 100 + t.ID
 			udpOpen := fmt.Sprintf("iptables -w 2 -I INPUT -p udp --dport %d -m comment --comment %s -j ACCEPT 2>/dev/null || true\nip6tables -w 2 -I INPUT -p udp --dport %d -m comment --comment %s -j ACCEPT 2>/dev/null || true\n", t.TunnelPort, sshclient.ShQuote(tag), t.TunnelPort, sshclient.ShQuote(tag))
-			iranPre += udpOpen
-			forPre += udpOpen
+			iranPost += udpOpen
+			forPost += udpOpen
 			vxCmd := fmt.Sprintf(`VX_ARGS=(type vxlan id %d remote "$REMOTE_IP" local "$LOCAL_IP" dstport %d)
 [ -n "$ETH_DEV" ] && VX_ARGS+=(dev "$ETH_DEV")
 ip link add %s "${VX_ARGS[@]}"`, vni, t.TunnelPort, ifName)
@@ -2531,8 +2531,8 @@ ip link add %s "${VX_ARGS[@]}"`, vni, t.TunnelPort, ifName)
 			forLink = vxCmd
 		case "wireguard":
 			wgUdpOpen := fmt.Sprintf("iptables -w 2 -I INPUT -p udp --dport %d -m comment --comment %s -j ACCEPT 2>/dev/null || true\nip6tables -w 2 -I INPUT -p udp --dport %d -m comment --comment %s -j ACCEPT 2>/dev/null || true\n", t.TunnelPort, sshclient.ShQuote(tag), t.TunnelPort, sshclient.ShQuote(tag))
-			iranPre += wgUdpOpen
-			forPre += wgUdpOpen
+			iranPost += wgUdpOpen
+			forPost += wgUdpOpen
 			k1 := sha256.Sum256([]byte("mc-wg-ir:" + t.Token))
 			k1[0] &= 248
 			k1[31] &= 127
@@ -2825,9 +2825,12 @@ ip addr replace %s dev %s
 ip link set %s mtu %d up
 sysctl -w net.ipv4.conf.%s.rp_filter=0 >/dev/null 2>&1 || true
 %sfor tbl in nat raw mangle filter; do
-  if iptables-save -t "$tbl" 2>/dev/null | grep -q "%s"; then
-    iptables-save -t "$tbl" 2>/dev/null | grep -v "%s" | iptables-restore -w 5 -T "$tbl" 2>/dev/null || true
-  fi
+  for ipt in iptables ip6tables; do
+    command -v "$ipt" >/dev/null 2>&1 || continue
+    if "$ipt"-save -t "$tbl" 2>/dev/null | grep -q "%s"; then
+      "$ipt"-save -t "$tbl" 2>/dev/null | grep -v "%s" | "$ipt"-restore -w 5 -T "$tbl" 2>/dev/null || true
+    fi
+  done
 done
 %s%s
 EOF

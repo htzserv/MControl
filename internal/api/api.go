@@ -88,6 +88,9 @@ type Handler struct {
 	srvReplaceJobs  map[int64]*ServerReplaceJob
 	tunTrafficMu    sync.Mutex
 	tunTrafficCache map[int64]tunTrafficSample
+	peerCodeCacheMu sync.RWMutex
+	peerCodeCache   map[int64]string
+	peerCodeCacheAt time.Time
 }
 
 func New(store *db.Store, currentPort string) *Handler {
@@ -106,6 +109,7 @@ func New(store *db.Store, currentPort string) *Handler {
 		liveSetupJobs:   map[int64]*ServerLiveSetupJob{},
 		srvReplaceJobs:  map[int64]*ServerReplaceJob{},
 		tunTrafficCache: map[int64]tunTrafficSample{},
+		peerCodeCache:   map[int64]string{},
 	}
 	h.loadAgentCertPins()
 	return h
@@ -2666,28 +2670,22 @@ func (h *Handler) masterBaseURL() string {
 }
 
 // ServeAgentHeartbeat accepts reverse-push telemetry from Peer Agents v4 behind strict firewalls.
-var (
-	peerCodeCacheMu sync.RWMutex
-	peerCodeCache   = map[int64]string{}
-	peerCodeCacheAt time.Time
-)
-
 func (h *Handler) matchPeerByCode(code string) *db.Server {
 	codeBytes := []byte(code)
 	lookup := func(refresh bool) int64 {
-		peerCodeCacheMu.RLock()
-		fresh := !refresh && time.Since(peerCodeCacheAt) < 30*time.Second && len(peerCodeCache) > 0
+		h.peerCodeCacheMu.RLock()
+		fresh := !refresh && time.Since(h.peerCodeCacheAt) < 30*time.Second && len(h.peerCodeCache) > 0
 		if fresh {
-			for id, pc := range peerCodeCache {
+			for id, pc := range h.peerCodeCache {
 				if len(pc) == len(codeBytes) && subtle.ConstantTimeCompare([]byte(pc), codeBytes) == 1 {
-					peerCodeCacheMu.RUnlock()
+					h.peerCodeCacheMu.RUnlock()
 					return id
 				}
 			}
-			peerCodeCacheMu.RUnlock()
+			h.peerCodeCacheMu.RUnlock()
 			return 0
 		}
-		peerCodeCacheMu.RUnlock()
+		h.peerCodeCacheMu.RUnlock()
 
 		list, err := h.store.ListServers()
 		if err != nil {
@@ -2706,10 +2704,10 @@ func (h *Handler) matchPeerByCode(code string) *db.Server {
 				}
 			}
 		}
-		peerCodeCacheMu.Lock()
-		peerCodeCache = next
-		peerCodeCacheAt = time.Now()
-		peerCodeCacheMu.Unlock()
+		h.peerCodeCacheMu.Lock()
+		h.peerCodeCache = next
+		h.peerCodeCacheAt = time.Now()
+		h.peerCodeCacheMu.Unlock()
 		return foundID
 	}
 	id := lookup(false)

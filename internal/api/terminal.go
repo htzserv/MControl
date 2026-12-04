@@ -498,6 +498,7 @@ func (s *persistentPTY) Terminate() {
 // ServeWS attaches a browser WebSocket to this persistent PTY session, replaying buffered output
 // if re-attaching after an internet drop, and leaves the underlying PTY alive if the WS drops.
 func (s *persistentPTY) ServeWS(ws *wsConn, cols, rows int, isReattach bool) {
+	// Detach any previous socket & reset idle/detach timers first
 	s.mu.Lock()
 	if s.closed {
 		s.mu.Unlock()
@@ -506,21 +507,45 @@ func (s *persistentPTY) ServeWS(ws *wsConn, cols, rows int, isReattach bool) {
 		return
 	}
 	prevWS := s.ws
-	s.ws = ws
+	s.ws = nil
 	s.detachedAt = time.Time{}
-	var replay []byte
-	if len(s.buf) > 0 {
-		replay = append([]byte(nil), s.buf...)
-	}
+	s.lastInputAt = time.Now()
 	s.mu.Unlock()
 
 	if prevWS != nil && prevWS != ws {
 		prevWS.Close()
 	}
 
-	if len(replay) > 0 {
-		if err := ws.WriteText(replay); err != nil {
-			s.detachWS(ws)
+	// Drain buffered scrollback in exact order BEFORE binding s.ws so live PushOutput can never interleave or duplicate
+	sent := 0
+	for {
+		s.mu.Lock()
+		if s.closed {
+			s.mu.Unlock()
+			_ = ws.WriteText([]byte("\r\n\x1b[33m[Remote shell exited]\x1b[0m\r\n"))
+			ws.Close()
+			return
+		}
+		if sent > len(s.buf) {
+			sent = len(s.buf)
+		}
+		if len(s.buf) == sent {
+			s.ws = ws
+			s.detachedAt = time.Time{}
+			s.lastInputAt = time.Now()
+			s.mu.Unlock()
+			break
+		}
+		chunk := append([]byte(nil), s.buf[sent:]...)
+		sent = len(s.buf)
+		s.mu.Unlock()
+
+		if err := ws.WriteText(chunk); err != nil {
+			s.mu.Lock()
+			if s.ws == nil {
+				s.detachedAt = time.Now()
+			}
+			s.mu.Unlock()
 			ws.Close()
 			return
 		}
