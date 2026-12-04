@@ -10869,6 +10869,143 @@ body[data-palette="amoled"]:not(.light-mode) .tm-custom-box {
   }
 }
 
+
+/* ═════════ FLOATING SERVER DOMAINS POPOVER (MATCHES #m4-bin-tip) ═════════ */
+#m4-dom-tip {
+  position: fixed;
+  z-index: 1325;
+  display: none;
+  width: 312px;
+  max-width: calc(100vw - 20px);
+  padding: 12px 13px;
+  border-radius: 16px;
+  background: color-mix(in srgb, var(--card) 96%, #0b1120);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  border: 1.4px solid color-mix(in srgb, var(--accent) 42%, var(--border));
+  box-shadow: 0 18px 42px -12px rgba(0, 0, 0, .65);
+  color: var(--text);
+  font-size: .76rem;
+}
+#m4-dom-tip.show { display: block; }
+body[data-palette="amoled"]:not(.light-mode) #m4-dom-tip {
+  background-color: #050507 !important;
+  border-color: #1e1e28 !important;
+}
+.m4-dt-list {
+  max-height: 255px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding-inline-end: 2px;
+}
+.m4-dt-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 8px;
+  border-radius: 10px;
+  cursor: pointer;
+  transition: background .15s ease, border-color .15s ease;
+  border: 1px solid transparent;
+}
+.m4-dt-row:hover {
+  background: color-mix(in srgb, var(--accent) 14%, rgba(255, 255, 255, .04));
+  border-color: color-mix(in srgb, var(--accent) 32%, transparent);
+}
+.m4-dt-left {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  flex: 1;
+}
+.m4-dt-name {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: .74rem;
+  font-weight: 700;
+  color: var(--text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  direction: ltr;
+  unicode-bidi: isolate;
+}
+.m4-dt-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex-shrink: 0;
+}
+.m4-dt-type {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: .62rem;
+  font-weight: 800;
+  padding: 1px 5px;
+  border-radius: 5px;
+  background: rgba(148, 163, 184, .14);
+  color: var(--muted);
+}
+.m4-dt-copy-ic {
+  opacity: .55;
+  font-size: .72rem;
+  transition: opacity .15s ease, transform .15s ease;
+}
+.m4-dt-row:hover .m4-dt-copy-ic {
+  opacity: 1;
+  transform: scale(1.1);
+}
+.m4-dt-foot {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 9px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border);
+}
+.m4-dt-foot-btn {
+  flex: 1;
+  padding: 6px 9px;
+  border-radius: 10px;
+  border: 1.2px solid var(--border);
+  background: color-mix(in srgb, var(--row) 90%, transparent);
+  color: var(--text);
+  font-family: inherit;
+  font-size: .7rem;
+  font-weight: 800;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  transition: border-color .15s ease, background .15s ease, color .15s ease;
+}
+.m4-dt-foot-btn:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+}
+.srv-dom-btn-cnt {
+  position: absolute;
+  top: -3px;
+  inset-inline-end: -3px;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: var(--accent, #38bdf8);
+  color: #0b1120;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: .59rem;
+  font-weight: 900;
+  line-height: 16px;
+  text-align: center;
+  box-shadow: 0 1px 5px rgba(0, 0, 0, .5);
+  pointer-events: none;
+}
+
 </style>
 </head>
 <body data-mc-advanced2="true" data-theme="mdesign" data-navx="dock" data-card="glass" data-btn="pill" data-bg="aurora" data-font="sans" data-den="cozy" data-srv="grid" data-stat="tiles">
@@ -16958,7 +17095,6 @@ function renderServerCard(s) {
           <div class="srv-mini-lbl">IPv4 &amp; IPv6 (Click to Copy)</div>
           <div class="ip-copy-line" data-copy-ip="${esc(s.ipv4 || s.host)}" data-copy-lbl="IPv4"><span style="color:var(--muted);">IPv4</span><span style="color:var(--accent);">${esc(s.ipv4 || s.host)}</span></div>
           <div class="ip-copy-line" data-copy-ip="${esc(s.ipv6 || 'N/A')}" data-copy-lbl="IPv6"><span style="color:var(--muted);">IPv6</span><span style="color:var(--purple); max-width:155px; overflow:hidden; text-overflow:ellipsis;">${esc(s.ipv6 || 'N/A')}</span></div>
-          ${(CF_SERVER_DOMAINS[id] && CF_SERVER_DOMAINS[id].length) ? `<div style="margin-top:6px; display:flex; flex-wrap:wrap; gap:4px;">${CF_SERVER_DOMAINS[id].map(d => `<span class="srv-dom-chip" data-copy-ip="${esc(d)}" data-copy-lbl="Domain" title="Cloudflare Domain (Click to copy)">🌐 ${esc(d)}</span>`).join('')}</div>` : ''}
         </div>
         <div class="srv-mini-box">
           <div class="srv-mini-lbl">Network Speed &amp; Uptime</div>
@@ -16981,6 +17117,7 @@ function renderServerCard(s) {
       
       <div class="m4-srv-foot-acts">
         ${typeof renderM4TunnelFoundBtn === 'function' ? renderM4TunnelFoundBtn(id) : ''}
+        ${typeof renderSrvDomainsBtn === 'function' ? renderSrvDomainsBtn(id) : ''}
         ${renderM4BinUpdBtn(id, false)}
         ${renderM4FreshBtn(id)}
         ${renderM4CleanUninstallBtn(id)}
@@ -33728,6 +33865,7 @@ async function runM4UpdateBinariesBatch(targetServers) {
 
 <!-- FLOATING BINARY VERSIONS TOOLTIP POPOVER (hover on ⓘ) -->
 <div id="m4-bin-tip" onmouseenter="cancelHideM4BinTip()" onmouseleave="scheduleHideM4BinTip()"></div>
+<div id="m4-dom-tip" onmouseenter="cancelHideM4DomTip()" onmouseleave="scheduleHideM4DomTip()"></div>
 
 <script>
 /* ═════════ PER-SERVER BINARY VERSION DETECTOR & SPLIT [ Update | ⓘ ] ENGINE ═════════ */
@@ -34133,6 +34271,7 @@ function renderM4BinTipContent(id) {
 }
 function showM4BinTip(ev, id, anchorEl, toggleIfSame) {
   cancelHideM4BinTip();
+  if (typeof hideM4DomTipNow === 'function') hideM4DomTipNow();
   const tip = $('m4-bin-tip');
   if (!tip) return;
   if (toggleIfSame && tip.classList.contains('show') && _m4BinTipSrvId === +id) {
@@ -35007,6 +35146,137 @@ async function mcBgCheckServersMeta(onlyId, forceRefresh) {
     _mcBgBinPollTimer = setInterval(() => mcBgCheckServersMeta(0, false), 45000);
   }
 })();
+
+</script>
+<script>
+
+/* ═════════ SERVER DOMAINS ICON BUTTON & i-STYLE GLASS POPOVER ═════════ */
+let _m4DomTipSrvId = 0;
+let _m4DomTipTimer = null;
+
+function renderSrvDomainsBtn(id) {
+  const doms = (typeof CF_SERVER_DOMAINS !== 'undefined' && CF_SERVER_DOMAINS && Array.isArray(CF_SERVER_DOMAINS[id]))
+    ? CF_SERVER_DOMAINS[id]
+    : ((typeof CF_SERVER_DOMAINS !== 'undefined' && CF_SERVER_DOMAINS && Array.isArray(CF_SERVER_DOMAINS[String(id)])) ? CF_SERVER_DOMAINS[String(id)] : []);
+  if (!doms.length) return '';
+  const fa = (typeof lang !== 'undefined' && lang === 'fa');
+  const lbl = fa ? `${doms.length} دامنه` : `${doms.length} Domain${doms.length > 1 ? 's' : ''}`;
+  const cntBadge = `<span class="srv-dom-btn-cnt">${doms.length > 99 ? '99+' : doms.length}</span>`;
+  return `<span class="srv-vbtn-slot" data-srv-dom-btn="${id}" onclick="event.stopPropagation()">` +
+    `<button type="button" class="srv-vbtn v-sky m4-srv-dom-trigger" aria-label="${esc(lbl)}" onmouseenter="showM4DomTip(event, ${id}, this)" onmouseleave="scheduleHideM4DomTip()" onclick="event.stopPropagation(); showM4DomTip(event, ${id}, this, true)">` +
+      `<span class="srv-vbtn-ico">${SRV_VBTN_SVGS.net}${cntBadge}</span>` +
+    `</button>` +
+  `</span>`;
+}
+
+function cancelHideM4DomTip() {
+  if (_m4DomTipTimer) { clearTimeout(_m4DomTipTimer); _m4DomTipTimer = null; }
+}
+function scheduleHideM4DomTip() {
+  cancelHideM4DomTip();
+  _m4DomTipTimer = setTimeout(hideM4DomTipNow, 210);
+}
+function hideM4DomTipNow() {
+  cancelHideM4DomTip();
+  const tip = $('m4-dom-tip');
+  if (tip) tip.classList.remove('show');
+  _m4DomTipSrvId = 0;
+}
+
+function getSrvDomainMetaList(id) {
+  const rawDoms = (typeof CF_SERVER_DOMAINS !== 'undefined' && CF_SERVER_DOMAINS)
+    ? (CF_SERVER_DOMAINS[id] || CF_SERVER_DOMAINS[String(id)] || [])
+    : [];
+  const recs = (typeof CF_RECORDS !== 'undefined' && Array.isArray(CF_RECORDS)) ? CF_RECORDS : [];
+  const zones = (typeof CF_ZONES !== 'undefined' && Array.isArray(CF_ZONES)) ? CF_ZONES : [];
+  const zoneProv = {};
+  zones.forEach(z => { zoneProv[z.id] = z.provider || 'cloudflare'; });
+
+  const seen = new Set();
+  const list = [];
+  rawDoms.forEach(d => {
+    const nm = String(d || '').trim();
+    if (!nm || seen.has(nm.toLowerCase())) return;
+    seen.add(nm.toLowerCase());
+    const matched = recs.filter(r => String(r.name || '').toLowerCase() === nm.toLowerCase() && (+r.server_id === +id || !r.server_id));
+    const rec = matched[0] || recs.find(r => String(r.name || '').toLowerCase() === nm.toLowerCase());
+    const prov = rec ? (rec.provider || zoneProv[rec.zone_id] || 'cloudflare') : '';
+    const types = [...new Set(matched.map(r => r.type).filter(Boolean))];
+    const proxied = matched.some(r => !!r.proxied) || !!(rec && rec.proxied);
+    list.push({ name: nm, provider: prov, types, proxied });
+  });
+  return list;
+}
+
+function renderM4DomTipContent(id) {
+  const tip = $('m4-dom-tip');
+  if (!tip) return;
+  const fa = (typeof lang !== 'undefined' && lang === 'fa');
+  const s = (SERVERS || []).find(x => +x.id === +id);
+  const items = getSrvDomainMetaList(id);
+  const cntLbl = fa ? `${items.length} دامنه` : `${items.length} Domain${items.length > 1 ? 's' : ''}`;
+
+  const rowsHtml = items.map(it => {
+    const provTag = it.provider === 'arvan'
+      ? '<span class="cf-prov-tag cf-prov-arvan" style="padding:1px 5px; font-size:.58rem;">ARVAN</span>'
+      : (it.provider === 'cloudflare'
+          ? '<span class="cf-prov-tag cf-prov-cf" style="padding:1px 5px; font-size:.58rem;">CF</span>'
+          : '<span class="m4-bt-dot ok"></span>');
+    const typeBadges = it.types.map(tp => `<span class="m4-dt-type">${esc(tp)}</span>`).join('');
+    const proxHtml = it.proxied ? `<span title="Proxied" style="font-size:.72rem;">☁️</span>` : '';
+    const safeJs = esc(it.name).replace(/'/g, "\\'");
+    return `<div class="m4-dt-row" title="${fa ? 'کلیک برای کپی' : 'Click to copy'}" onclick="event.stopPropagation(); copyText('${safeJs}', 'Domain')">` +
+      `<span class="m4-dt-left">${provTag}<span class="m4-dt-name">${esc(it.name)}</span></span>` +
+      `<span class="m4-dt-meta">${proxHtml}${typeBadges}<span class="m4-dt-copy-ic">📋</span></span>` +
+    `</div>`;
+  }).join('');
+
+  const copyAllBtn = `<button type="button" class="m4-dt-foot-btn" onclick="event.stopPropagation(); copySrvAllDomains(${id})">📋 ${fa ? 'کپی همه' : 'Copy All'}</button>`;
+  const openDomBtn = `<button type="button" class="m4-dt-foot-btn" onclick="event.stopPropagation(); hideM4DomTipNow(); if(typeof switchTab==='function') switchTab('domains');">🌐 ${fa ? 'مدیریت دامنه‌ها' : 'Domains Tab'}</button>`;
+
+  tip.innerHTML =
+    `<div class="m4-bt-head"><strong style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc(s ? s.name : ('Server #' + id))}</strong><span class="badge b-iran mono">${esc(cntLbl)}</span></div>` +
+    `<div class="m4-dt-list">${rowsHtml}</div>` +
+    `<div class="m4-dt-foot">${copyAllBtn}${openDomBtn}</div>`;
+}
+
+function copySrvAllDomains(id) {
+  const items = getSrvDomainMetaList(id);
+  if (!items.length) return;
+  const fa = (typeof lang !== 'undefined' && lang === 'fa');
+  copyText(items.map(x => x.name).join('\n'), fa ? `${items.length} دامنه` : `${items.length} domains`);
+}
+
+function showM4DomTip(ev, id, anchorEl, toggleIfSame) {
+  cancelHideM4DomTip();
+  if (typeof hideM4BinTipNow === 'function') hideM4BinTipNow();
+  const tip = $('m4-dom-tip');
+  if (!tip) return;
+  if (toggleIfSame && tip.classList.contains('show') && _m4DomTipSrvId === +id) {
+    hideM4DomTipNow();
+    return;
+  }
+  _m4DomTipSrvId = +id;
+  renderM4DomTipContent(id);
+  tip.classList.add('show');
+
+  const rect = anchorEl ? anchorEl.getBoundingClientRect() : { left: ev.clientX, right: ev.clientX, top: ev.clientY, bottom: ev.clientY };
+  const tw = tip.offsetWidth || 312;
+  const th = tip.offsetHeight || 220;
+  let left = rect.right - tw;
+  if (left < 10) left = Math.min(window.innerWidth - tw - 10, Math.max(10, rect.left));
+  let top = rect.top - th - 10;
+  if (top < 12) top = Math.min(window.innerHeight - th - 10, rect.bottom + 10);
+  tip.style.left = Math.round(left) + 'px';
+  tip.style.top = Math.round(top) + 'px';
+}
+
+document.addEventListener('click', (e) => {
+  const tip = $('m4-dom-tip');
+  if (!tip || !tip.classList.contains('show')) return;
+  if (tip.contains(e.target) || (e.target.closest && e.target.closest('.m4-srv-dom-trigger'))) return;
+  hideM4DomTipNow();
+});
 
 </script>
 </body>
