@@ -943,6 +943,7 @@ func (h *Handler) Register(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/servers/{id}/rebuild-recover", h.auth(h.handleServerRebuildRecover))
 	mux.HandleFunc("GET /api/servers/{id}/mcontrol/scan", h.auth(h.handleScanMControl))
 	mux.HandleFunc("POST /api/servers/{id}/mcontrol/adopt", h.auth(h.handleAdoptMControl))
+	mux.HandleFunc("POST /api/servers/{id}/mcontrol/delete", h.auth(h.handleDeleteDetectedMControl))
 	mux.HandleFunc("PUT /api/tunnels/{id}", h.auth(h.handleUpdateTunnel))
 	mux.HandleFunc("POST /api/tunnels/{id}/confirm", h.auth(h.handleConfirmTunnelUpdate))
 	mux.HandleFunc("GET /api/tunnels/{id}/metrics", h.auth(h.handleTunnelMetrics))
@@ -3564,7 +3565,16 @@ func verifyTOTP(secretB32, code string) bool {
 func (h *Handler) runOnServer(srv *db.Server, cmd string, timeout time.Duration) sshclient.Result {
 	px := h.serverSocksProxy(srv)
 	if srv.AuthMode == "peer" && srv.PeerCode != "" {
-		return sshclient.PeerExec(srv.Host, srv.AgentPort, srv.PeerCode, cmd, timeout, px)
+		res := sshclient.PeerExec(srv.Host, srv.AgentPort, srv.PeerCode, cmd, timeout, px)
+		if res.Err != nil && strings.TrimSpace(srv.Password) != "" &&
+			(strings.Contains(res.Err.Error(), "deadline exceeded") || strings.Contains(res.Err.Error(), "connection refused") || strings.Contains(res.Err.Error(), "EOF")) {
+			// Automatic SSH fallback when Peer Agent port is temporarily unreachable or timed out
+			fb := sshclient.Run(h.targetOfSrv(srv), cmd, 8*time.Second, timeout)
+			if fb.Err == nil {
+				return fb
+			}
+		}
+		return res
 	}
 	return sshclient.Run(h.targetOfSrv(srv), cmd, 10*time.Second, timeout)
 }

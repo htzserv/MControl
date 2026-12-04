@@ -1263,6 +1263,50 @@ echo "$V6"`
 	return ""
 }
 
+// checkReservedManagementPorts blocks tunnel control or forwarded ports that collide
+// with SSH or MControl Peer Agent ports on either the Iran or Foreign server.
+func checkReservedManagementPorts(iranSrv, forSrv *db.Server, tunnelPort int, portList []int) string {
+	var hits []string
+	checkOne := func(side string, srv *db.Server) {
+		if srv == nil {
+			return
+		}
+		sshP := srv.Port
+		if sshP <= 0 {
+			sshP = 22
+		}
+		agentP := srv.AgentPort
+		if srv.AuthMode == "peer" && agentP <= 0 {
+			agentP = 2054
+		}
+		seen := map[int]bool{}
+		if tunnelPort > 0 {
+			if tunnelPort == sshP {
+				hits = append(hits, fmt.Sprintf("tunnel port %d conflicts with %s SSH port", tunnelPort, side))
+			} else if agentP > 0 && tunnelPort == agentP {
+				hits = append(hits, fmt.Sprintf("tunnel port %d conflicts with %s MControl Peer Agent port", tunnelPort, side))
+			}
+		}
+		for _, p := range portList {
+			if seen[p] {
+				continue
+			}
+			seen[p] = true
+			if p == sshP {
+				hits = append(hits, fmt.Sprintf("port %d conflicts with %s SSH port", p, side))
+			} else if agentP > 0 && p == agentP {
+				hits = append(hits, fmt.Sprintf("port %d conflicts with %s MControl Peer Agent port", p, side))
+			}
+		}
+	}
+	checkOne("Iran", iranSrv)
+	checkOne("Foreign", forSrv)
+	if len(hits) > 0 {
+		return "Protected management port conflict: " + strings.Join(hits, ", ")
+	}
+	return ""
+}
+
 func (h *Handler) handleCreateTunnel(w http.ResponseWriter, r *http.Request) {
 	if h.isLicenseTunnelsCut() {
 		fail(w, http.StatusPaymentRequired, "tunnels are currently cut by license administrator")
@@ -1529,6 +1573,12 @@ func (h *Handler) handleCreateTunnel(w http.ResponseWriter, r *http.Request) {
 		VIPPortMap:         sanitizeVIPPortMap(req.VIPPortMap),
 	}
 	extraBytes, _ := json.Marshal(extraObj)
+
+	// Always guard SSH & MControl Peer Agent ports on both servers so deploying a tunnel never hijacks management access
+	if rMsg := checkReservedManagementPorts(iranSrv, forSrv, req.TunnelPort, portList); rMsg != "" {
+		fail(w, http.StatusConflict, rMsg)
+		return
+	}
 
 	// Check port conflicts against OTHER active tunnels on the same Iran server AND live listening ports on Iran
 	// (Exact duplicate Iran+Foreign route is still allowed to save as "stopped" below without touching the first tunnel.)

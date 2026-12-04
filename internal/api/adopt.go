@@ -804,3 +804,73 @@ func (h *Handler) handleAdoptMControl(w http.ResponseWriter, r *http.Request) {
 		"warnings":      warnings,
 	})
 }
+
+var validAdoptUnitRe = regexp.MustCompile(`^mcontrol-tun-([0-9]+)$`)
+
+// handleDeleteDetectedMControl permanently stops and removes unwanted MControl tunnel units
+// directly from the remote server (systemd service, config files, kernel iface, and iptables rules).
+func (h *Handler) handleDeleteDetectedMControl(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(w, r)
+	if !ok {
+		return
+	}
+	srv, err := h.store.GetServerWithSecret(id)
+	if err != nil {
+		fail(w, http.StatusNotFound, "server not found")
+		return
+	}
+	var req struct {
+		Units []string `json:"units"`
+	}
+	if !readJSON(w, r, &req) {
+		return
+	}
+	if len(req.Units) == 0 {
+		fail(w, http.StatusBadRequest, "no tunnel units specified")
+		return
+	}
+
+	var deleted []string
+	var sb strings.Builder
+	for _, rawU := range req.Units {
+		u := strings.TrimSuffix(strings.TrimSpace(rawU), ".service")
+		mm := validAdoptUnitRe.FindStringSubmatch(u)
+		if mm == nil {
+			continue
+		}
+		num := mm[1]
+		tag := "mc_tun_" + num
+		ifName := "mctun" + num
+		fmt.Fprintf(&sb, `systemctl disable --now %[1]s.service 2>/dev/null || true
+rm -f /etc/systemd/system/%[1]s.service /etc/mcontrol/tunnels/%[1]s.* 2>/dev/null || true
+ip link del %[2]s 2>/dev/null || true
+ip tunnel del %[2]s 2>/dev/null || true
+for tbl in nat raw mangle filter; do
+  for ipt in iptables ip6tables; do
+    command -v "$ipt" >/dev/null 2>&1 || continue
+    if "$ipt"-save -t "$tbl" 2>/dev/null | grep -q "%[3]s"; then
+      "$ipt"-save -t "$tbl" 2>/dev/null | grep -v "%[3]s" | "$ipt"-restore -w 5 -T "$tbl" 2>/dev/null || true
+    fi
+  done
+done
+`, u, ifName, tag)
+		deleted = append(deleted, u)
+	}
+	if len(deleted) == 0 {
+		fail(w, http.StatusBadRequest, "no valid mcontrol-tun-* unit names provided")
+		return
+	}
+	sb.WriteString("systemctl daemon-reload 2>/dev/null || true\necho MC_DEL_OK\n")
+
+	res := h.runOnServer(srv, sb.String(), 30*time.Second)
+	if res.Err != nil && !strings.Contains(res.Output, "MC_DEL_OK") {
+		fail(w, http.StatusBadGateway, "failed to remove tunnel(s) from server: "+res.Err.Error())
+		return
+	}
+	h.invalidateServerBinCache(id)
+	writeJSON(w, http.StatusOK, map[string]any{
+		"ok":      true,
+		"deleted": deleted,
+		"message": fmt.Sprintf("Removed %d tunnel(s) from %s", len(deleted), srv.Name),
+	})
+}

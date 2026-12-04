@@ -302,6 +302,36 @@ func (h *Handler) handleUpdateTunnel(w http.ResponseWriter, r *http.Request) {
 			forSrv.IPv6 = v6F
 		}
 	}
+	if rMsg := checkReservedManagementPorts(iranSrv, forSrv, tun.TunnelPort, ports); rMsg != "" {
+		fail(w, http.StatusConflict, rMsg)
+		return
+	}
+	if existingList, lerr := h.store.ListTunnels(); lerr == nil {
+		newSet := map[int]bool{}
+		for _, p := range ports {
+			newSet[p] = true
+		}
+		var conflicts []string
+		for _, ex := range existingList {
+			if ex.ID == tun.ID || (ex.Status != "active" && ex.Status != "deploying") || ex.IranServerID != tun.IranServerID {
+				continue
+			}
+			if _, epList, perr := normalizePorts(ex.Ports); perr == nil {
+				for _, ep := range epList {
+					if newSet[ep] {
+						conflicts = append(conflicts, fmt.Sprintf("port %d (used by active tunnel %q)", ep, ex.Name))
+					}
+				}
+			}
+			if ex.TunnelPort > 0 && ex.TunnelPort == tun.TunnelPort && (tun.Engine == "backhaul" || tun.Engine == "rathole" || tun.Engine == "paqet") {
+				conflicts = append(conflicts, fmt.Sprintf("control port %d (used by active tunnel %q)", tun.TunnelPort, ex.Name))
+			}
+		}
+		if len(conflicts) > 0 {
+			fail(w, http.StatusConflict, "Port conflict on Iran server: "+strings.Join(conflicts, ", "))
+			return
+		}
+	}
 	iranCmd, forCmd := buildTunnelDeployScripts(tun, iranSrv, forSrv, ports, h.panelInstanceID())
 	var wg sync.WaitGroup
 	var rIran, rFor sshclient.Result
