@@ -8860,6 +8860,44 @@ body.pty-ctrl-down .pty-link:hover {
   -webkit-user-select: text !important;
 }
 
+
+/* ═════════ TRUE PURE-BLACK AMOLED DARK MODE FOR EVERY THEME ═════════ */
+body[data-palette="amoled"]:not(.light-mode) {
+  --bg: #000000 !important;
+  --surface: #050507 !important;
+  --card: #060609 !important;
+  --row: #0a0a0f !important;
+  --border: #1e1e28 !important;
+  background-color: #000000 !important;
+  background-image: none !important;
+}
+body[data-palette="amoled"]:not(.light-mode) #chrome,
+body[data-palette="amoled"]:not(.light-mode) .card,
+body[data-palette="amoled"]:not(.light-mode) .srv-row-wrap,
+body[data-palette="amoled"]:not(.light-mode) .modal-box,
+body[data-palette="amoled"]:not(.light-mode) .cf-bubbles-bar,
+body[data-palette="amoled"]:not(.light-mode) #m4-bin-tip,
+body[data-palette="amoled"]:not(.light-mode) .srv-dd-menu,
+body[data-palette="amoled"]:not(.light-mode) .tm-side,
+body[data-palette="amoled"]:not(.light-mode) .tm-main,
+body[data-palette="amoled"]:not(.light-mode) .tm-tabbar,
+body[data-palette="amoled"]:not(.light-mode) .tm-sftp-pane,
+body[data-palette="amoled"]:not(.light-mode) .tm-sftp-bar {
+  background-color: #050507 !important;
+  border-color: #1e1e28 !important;
+}
+body[data-palette="amoled"]:not(.light-mode) .tm-pty-host,
+body[data-palette="amoled"]:not(.light-mode) .pty-screen {
+  background: #000000 !important;
+}
+body[data-palette="amoled"]:not(.light-mode) .srv-mini-box,
+body[data-palette="amoled"]:not(.light-mode) .tm-wcard,
+body[data-palette="amoled"]:not(.light-mode) .tm-grp-hdr,
+body[data-palette="amoled"]:not(.light-mode) .tm-custom-box {
+  background: #0a0a0f !important;
+  border-color: #1e1e28 !important;
+}
+
 </style>
 </head>
 <body data-theme="mdesign" data-navx="dock" data-card="glass" data-btn="pill" data-bg="aurora" data-font="sans" data-den="cozy" data-srv="grid" data-stat="tiles">
@@ -12246,6 +12284,7 @@ T('ios-crisp', 'iOS Crisp', 'iOS', 'side-float glass round solid round compact l
 T('android-pill', 'Android Pill', 'Android', 'float-b flat pill solid sans cozy grid tiles 22 1 bubbles wave material', '#0e1726 #182538 #eef5ff #a4bad6 #6eb0f5 #96c4f5 #2f4563', '#ecf3fa #f7fbff #15273d #4f657e #2463c9 #5284bf #c6d7ea');
 T('android-rail', 'Android Rail', 'Android', 'side paper round solid sans roomy list tiles 14 1 bento columns material', '#0e1726 #182538 #eef5ff #a4bad6 #6eb0f5 #96c4f5 #2f4563', '#ecf3fa #f7fbff #15273d #4f657e #2463c9 #5284bf #c6d7ea');
 const themeColors = [
+  ['amoled','AMOLED Black','آمولد بلک','#000000 #050507 #f8fafc #9ca3af #38bdf8 #818cf8 #1e1e28','#f4f6f9 #ffffff #09090b #52525b #0284c7 #4f46e5 #d4d4d8'],
   ['ruby','Ruby','یاقوتی','#29151e #40202e #fff1f4 #d8b6c2 #ff91aa #ffc486 #6c394c','#ffebee #fff9fa #371722 #744958 #a42045 #974f17 #edc3cc'],
   ['ocean','Ocean','اقیانوسی','#101e30 #192e45 #eff7ff #b6cade #7bbfff #8de6dc #355878','#e7f2ff #f7fbff #152d49 #4c627c #155b9f #076b69 #bed3ea'],
   ['jade','Jade','یشمی','#10251e #19392d #edfff3 #b6d7c5 #70e3ae #ebd882 #365d4b','#e6f5e9 #f7fff7 #183421 #46634f #116c4e #786013 #bfdbc9'],
@@ -13607,7 +13646,7 @@ function applyTheme() {
   document.querySelector('meta[name="theme-color"]').content = p[0];
   set('--neu-d', dark ? 'rgba(0,0,0,.45)' : 'rgba(163,177,198,.75)'); set('--neu-l', dark ? 'rgba(255,255,255,.055)' : 'rgba(255,255,255,.95)');
   set('--rc', e.r + 'px'); set('--bw', e.bw + 'px');
-  const _famReal = familyOf(curTheme()); b.dataset.family = e.g; b.dataset.logoStyle = _famReal.toLowerCase(); b.dataset.theme = e.id; b.dataset.card = e.card; b.dataset.btn = e.btn; b.dataset.bg = e.bg;
+  const _famReal = familyOf(curTheme()); b.dataset.family = e.g; b.dataset.logoStyle = _famReal.toLowerCase(); b.dataset.theme = e.id; b.dataset.palette = e.paletteKey || ''; b.dataset.card = e.card; b.dataset.btn = e.btn; b.dataset.bg = e.bg;
   b.dataset.navstyle = e.nav; b.dataset.font = e.font; b.dataset.den = e.den; b.dataset.srv = e.srv; b.dataset.stat = e.stat; b.dataset.chart = e.chart || 'unified'; b.dataset.gauge = e.gauge || 'line'; b.dataset.chk = e.chk || 'round'; b.dataset.uptime = e.uptime || 'kuma'; b.dataset.navx = navxFor(e);
   renderMetricDetails();
   refreshMonitorVisuals();
@@ -13999,7 +14038,7 @@ function renderThemes() {
   const swatch=(th,base)=>{
     const name=th.colorName?th.colorName[lang==='fa'?1:0]:studioText('Original','اصلی');
     const pal=previewColors(th).pal;
-    return `<button type="button" class="variant-choice" data-theme-id="${th.id}" aria-label="${esc(base.n+' · '+name)}" aria-pressed="${th.id===(colorDraft?.id||themeId)}"><i style="background:linear-gradient(90deg,${pal[4]} 33%,${pal[5]} 33% 67%,${pal[12]} 67%)"></i>${esc(name)}</button>`;
+    return `<button type="button" class="variant-choice" data-theme-id="${th.id}" aria-label="${esc(base.n+' · '+name)}" aria-pressed="${th.id===(colorDraft?.id||themeId)}"><i style="background:${th.paletteKey==='amoled'?'linear-gradient(90deg,#000000 45%,#18181b 45% 72%,#38bdf8 72%)':`linear-gradient(90deg,${pal[4]} 33%,${pal[5]} 33% 67%,${pal[12]} 67%)`}"></i>${esc(name)}</button>`;
   };
   const curPalKey = curTheme().paletteKey || '';
   grid.innerHTML = baseThemes.filter(base => familyOf(base) === galleryFamily).map(base => {

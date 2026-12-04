@@ -10689,6 +10689,186 @@ body.light-mode .m4-bt-upd-all-btn {
   color: #a16207;
 }
 
+
+/* ═════════ TRUE PURE-BLACK AMOLED DARK MODE FOR EVERY THEME ═════════ */
+body[data-palette="amoled"]:not(.light-mode) {
+  --bg: #000000 !important;
+  --surface: #050507 !important;
+  --card: #060609 !important;
+  --row: #0a0a0f !important;
+  --border: #1e1e28 !important;
+  background-color: #000000 !important;
+  background-image: none !important;
+}
+body[data-palette="amoled"]:not(.light-mode) #chrome,
+body[data-palette="amoled"]:not(.light-mode) .card,
+body[data-palette="amoled"]:not(.light-mode) .srv-row-wrap,
+body[data-palette="amoled"]:not(.light-mode) .modal-box,
+body[data-palette="amoled"]:not(.light-mode) .cf-bubbles-bar,
+body[data-palette="amoled"]:not(.light-mode) #m4-bin-tip,
+body[data-palette="amoled"]:not(.light-mode) .srv-dd-menu,
+body[data-palette="amoled"]:not(.light-mode) .tm-side,
+body[data-palette="amoled"]:not(.light-mode) .tm-main,
+body[data-palette="amoled"]:not(.light-mode) .tm-tabbar,
+body[data-palette="amoled"]:not(.light-mode) .tm-sftp-pane,
+body[data-palette="amoled"]:not(.light-mode) .tm-sftp-bar {
+  background-color: #050507 !important;
+  border-color: #1e1e28 !important;
+}
+body[data-palette="amoled"]:not(.light-mode) .tm-pty-host,
+body[data-palette="amoled"]:not(.light-mode) .pty-screen {
+  background: #000000 !important;
+}
+body[data-palette="amoled"]:not(.light-mode) .srv-mini-box,
+body[data-palette="amoled"]:not(.light-mode) .tm-wcard,
+body[data-palette="amoled"]:not(.light-mode) .tm-grp-hdr,
+body[data-palette="amoled"]:not(.light-mode) .tm-custom-box {
+  background: #0a0a0f !important;
+  border-color: #1e1e28 !important;
+}
+
+
+/* ═════════ TERMINAL SIDEBAR COLLAPSE + DRAG & DROP SPLIT VIEW (2 TERMINALS OR TERMINAL + SFTP) ═════════ */
+.tm-shell {
+  transition: grid-template-columns .26s cubic-bezier(.22, 1, .36, 1), gap .24s ease;
+}
+.tm-shell.tm-side-collapsed {
+  grid-template-columns: 0px minmax(0, 1fr) !important;
+  gap: 0 !important;
+}
+.tm-shell.tm-side-collapsed .tm-side {
+  opacity: 0;
+  border-width: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+.tm-side-tog-btn {
+  padding: 6px 9px !important;
+  flex-shrink: 0;
+}
+.tm-side-tog-btn.is-collapsed {
+  border-color: rgba(56, 189, 248, .55) !important;
+  color: #38bdf8 !important;
+  background: rgba(56, 189, 248, .14) !important;
+}
+.tm-workspace-body {
+  flex: 1;
+  position: relative;
+  display: flex;
+  flex-direction: row;
+  min-height: 460px;
+  overflow: hidden;
+}
+.tm-workspace-body > .tm-stage {
+  flex: 1 1 50%;
+  min-width: 0;
+  min-height: 0;
+}
+.tm-split-pane {
+  display: none;
+  flex: 1 1 50%;
+  min-width: 0;
+  flex-direction: column;
+  border-inline-start: 1.5px solid rgba(56, 189, 248, .35);
+  background: var(--tm-bg, #0c101b);
+  overflow: hidden;
+}
+.tm-split-pane.active {
+  display: flex;
+}
+.tm-split-hdr {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 5px 10px;
+  background: rgba(255, 255, 255, .04);
+  border-bottom: 1px solid rgba(148, 163, 184, .14);
+  font-size: .75rem;
+  font-weight: 800;
+  color: #e2e8f0;
+  flex-shrink: 0;
+}
+.tm-split-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tm-workspace-body.is-split-term .tm-stage.is-focused,
+.tm-workspace-body.is-split-term .tm-split-pane.is-focused {
+  box-shadow: inset 0 2px 0 0 #38bdf8;
+}
+.tm-sftp-pane.active.is-split {
+  flex: 1 1 50%;
+  min-width: 0;
+  border-inline-start: 1.5px solid rgba(56, 189, 248, .35);
+}
+.tm-tab-pill.is-split-docked {
+  background: rgba(16, 185, 129, .14);
+  border-color: rgba(16, 185, 129, .48);
+  color: #6ee7b7;
+}
+.tm-tab-pill[draggable="true"],
+.tm-wcard[draggable="true"],
+.tm-host-item[draggable="true"],
+#tm-btn-sftp-tog[draggable="true"] {
+  cursor: grab;
+}
+.tm-split-drop-ov {
+  position: absolute;
+  top: 8px;
+  bottom: 8px;
+  inset-inline-end: 8px;
+  width: calc(50% - 12px);
+  border-radius: 16px;
+  border: 2px dashed rgba(56, 189, 248, .85);
+  background: rgba(14, 165, 233, .16);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  display: none;
+  align-items: center;
+  justify-content: center;
+  z-index: 40;
+  pointer-events: none;
+  transition: background .15s ease, border-color .15s ease;
+}
+.tm-split-drop-ov.show {
+  display: flex;
+}
+.tm-split-drop-ov.is-over {
+  background: rgba(56, 189, 248, .28);
+  border-color: #7dd3fc;
+}
+.tm-split-drop-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 16px 22px;
+  border-radius: 16px;
+  background: rgba(15, 23, 42, .86);
+  border: 1px solid rgba(56, 189, 248, .55);
+  color: #e0f2fe;
+  font-size: .82rem;
+  text-align: center;
+  box-shadow: 0 14px 32px rgba(0, 0, 0, .55);
+}
+@media (max-width: 860px) {
+  .tm-workspace-body.is-split-term,
+  .tm-workspace-body.is-split-sftp {
+    flex-direction: column;
+  }
+  .tm-split-pane,
+  .tm-sftp-pane.active.is-split {
+    border-inline-start: none;
+    border-top: 1.5px solid rgba(56, 189, 248, .35);
+  }
+}
+
 </style>
 </head>
 <body data-mc-advanced2="true" data-theme="mdesign" data-navx="dock" data-card="glass" data-btn="pill" data-bg="aurora" data-font="sans" data-den="cozy" data-srv="grid" data-stat="tiles">
@@ -12127,17 +12307,20 @@ body.light-mode .m4-bt-upd-all-btn {
         <!-- Right Main Stage: Multi-Tab Live PTY + '+' Launcher + Embedded SFTP -->
         <div class="tm-main" id="tm-main">
           <div class="tm-tabbar">
+            <button type="button" class="tm-new-btn tm-side-tog-btn" id="tm-btn-side-tog" onclick="tmToggleSide()" title="Toggle Snippets Sidebar"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="3"/><line x1="9" y1="3" x2="9" y2="21"/></svg></button>
             <div class="tm-tabs-scroll" id="tm-tabs-bar"></div>
             <div class="flexw" style="gap:5px; flex-shrink:0;">
-              <button type="button" class="tm-new-btn" id="tm-btn-sftp-tog" onclick="tmToggleSftpView()" title="Toggle SFTP File Manager">📁 SFTP</button>
+              <button type="button" class="tm-new-btn" id="tm-btn-sftp-tog" draggable="true" ondragstart="tmDragStart(event, 'sftp:active')" ondragend="tmDragEnd()" onclick="tmToggleSftpView()" title="Click for SFTP or drag onto terminal for Split View">📁 SFTP</button>
               <button type="button" class="tm-new-btn" onclick="tmPasteActive()" title="Paste">📋</button>
               <button type="button" class="tm-new-btn" onclick="tmReconnectActive()" title="Reconnect">↻</button>
               <button type="button" class="tm-new-btn" onclick="tmToggleFullscreen()" title="Fullscreen">⛶</button>
             </div>
           </div>
 
+          <!-- Workspace Body (Supports Drag-and-Drop Side-by-Side Split View) -->
+          <div class="tm-workspace-body" id="tm-workspace-body" ondragover="tmSplitDragOver(event)" ondragleave="tmSplitDragLeave(event)" ondrop="tmSplitDrop(event)">
           <!-- Live PTY Stage -->
-          <div class="tm-stage" id="tm-pty-stage">
+          <div class="tm-stage" id="tm-pty-stage" onmousedown="tmSetFocusedPane('main')">
             <!-- New Tab / Connection Launcher (Categorized Flag Dock + Custom IP) -->
             <div class="tm-launcher" id="tm-welcome">
               <div class="tm-launch-tabs">
@@ -12231,7 +12414,20 @@ body.light-mode .m4-bt-upd-all-btn {
             <div class="tm-pty-host" id="tm-pty-host" style="display:none;"></div>
           </div>
 
-          <!-- Embedded SFTP File Manager View -->
+          <!-- Split Secondary Terminal Pane -->
+          <div class="tm-split-pane" id="tm-split-pane" onmousedown="tmSetFocusedPane('split')">
+            <div class="tm-split-hdr">
+              <span class="tm-split-title" id="tm-split-title"></span>
+              <div class="flexw" style="gap:4px;">
+                <button type="button" class="tm-mini-ic" title="Swap Left ⇄ Right" onclick="tmSwapSplitPanes()">⇄</button>
+                <button type="button" class="tm-mini-ic" title="Reconnect Split Terminal" onclick="tmReconnectSplit()">↻</button>
+                <button type="button" class="tm-mini-ic del" title="Close Split View" onclick="tmCloseSplit()">✕</button>
+              </div>
+            </div>
+            <div class="tm-pty-host" id="tm-split-pty-host"></div>
+          </div>
+
+          <!-- Embedded SFTP File Manager View (Full or Side-by-Side Split) -->
           <div class="tm-sftp-pane" id="tm-sftp-pane">
             <div class="tm-sftp-bar">
               <select id="tm-sftp-srv" class="tm-search" style="max-width:210px; flex:0 0 auto;" onchange="tmSftpLoad('/root')"></select>
@@ -12240,7 +12436,8 @@ body.light-mode .m4-bt-upd-all-btn {
               <button type="button" class="tm-new-btn" onclick="tmSftpLoad()">↻</button>
               <button type="button" class="tm-new-btn" onclick="tmSftpMkdir()">+ 📁</button>
               <label class="tm-new-btn" style="cursor:pointer;">⬆ Upload<input type="file" id="tm-sftp-up" style="display:none;" onchange="tmSftpUpload(this)"></label>
-              <button type="button" class="tm-new-btn" onclick="tmToggleSftpView(false)">💻 Terminal</button>
+              <button type="button" class="tm-new-btn" id="tm-sftp-split-btn" onclick="tmToggleSftpSplit()" title="Dock SFTP side-by-side with Terminal">◫ Split</button>
+              <button type="button" class="tm-new-btn" onclick="tmToggleSftpView(false)">✕</button>
             </div>
             <div class="tm-sftp-split" id="tm-sftp-split">
               <div class="tm-sftp-list" id="tm-sftp-list"></div>
@@ -12255,6 +12452,15 @@ body.light-mode .m4-bt-upd-all-btn {
                 <textarea id="tm-sftp-ed-txt" spellcheck="false"></textarea>
               </div>
             </div>
+          </div>
+
+          <!-- Split Drag-and-Drop Overlay -->
+          <div class="tm-split-drop-ov" id="tm-split-drop-ov">
+            <div class="tm-split-drop-card">
+              <span style="font-size:1.5rem;">◫</span>
+              <strong id="tm-split-drop-lbl">Drop here for Split View</strong>
+            </div>
+          </div>
           </div>
         </div>
       </div>
@@ -14340,6 +14546,7 @@ T('ios-crisp', 'iOS Crisp', 'iOS', 'side-float glass round solid round compact l
 T('android-pill', 'Android Pill', 'Android', 'float-b flat pill solid sans cozy grid tiles 22 1 bubbles wave material', '#0e1726 #182538 #eef5ff #a4bad6 #6eb0f5 #96c4f5 #2f4563', '#ecf3fa #f7fbff #15273d #4f657e #2463c9 #5284bf #c6d7ea');
 T('android-rail', 'Android Rail', 'Android', 'side paper round solid sans roomy list tiles 14 1 bento columns material', '#0e1726 #182538 #eef5ff #a4bad6 #6eb0f5 #96c4f5 #2f4563', '#ecf3fa #f7fbff #15273d #4f657e #2463c9 #5284bf #c6d7ea');
 const themeColors = [
+  ['amoled','AMOLED Black','آمولد بلک','#000000 #050507 #f8fafc #9ca3af #38bdf8 #818cf8 #1e1e28','#f4f6f9 #ffffff #09090b #52525b #0284c7 #4f46e5 #d4d4d8'],
   ['ruby','Ruby','یاقوتی','#29151e #40202e #fff1f4 #d8b6c2 #ff91aa #ffc486 #6c394c','#ffebee #fff9fa #371722 #744958 #a42045 #974f17 #edc3cc'],
   ['ocean','Ocean','اقیانوسی','#101e30 #192e45 #eff7ff #b6cade #7bbfff #8de6dc #355878','#e7f2ff #f7fbff #152d49 #4c627c #155b9f #076b69 #bed3ea'],
   ['jade','Jade','یشمی','#10251e #19392d #edfff3 #b6d7c5 #70e3ae #ebd882 #365d4b','#e6f5e9 #f7fff7 #183421 #46634f #116c4e #786013 #bfdbc9'],
@@ -15704,7 +15911,7 @@ function applyTheme() {
   document.querySelector('meta[name="theme-color"]').content = p[0];
   set('--neu-d', dark ? 'rgba(0,0,0,.45)' : 'rgba(163,177,198,.75)'); set('--neu-l', dark ? 'rgba(255,255,255,.055)' : 'rgba(255,255,255,.95)');
   set('--rc', e.r + 'px'); set('--bw', e.bw + 'px');
-  const _famReal = familyOf(curTheme()); b.dataset.family = e.g; b.dataset.logoStyle = _famReal.toLowerCase(); b.dataset.theme = e.id; b.dataset.card = e.card; b.dataset.btn = e.btn; b.dataset.bg = e.bg;
+  const _famReal = familyOf(curTheme()); b.dataset.family = e.g; b.dataset.logoStyle = _famReal.toLowerCase(); b.dataset.theme = e.id; b.dataset.palette = e.paletteKey || ''; b.dataset.card = e.card; b.dataset.btn = e.btn; b.dataset.bg = e.bg;
   b.dataset.navstyle = e.nav; b.dataset.font = e.font; b.dataset.den = e.den; b.dataset.srv = e.srv; b.dataset.stat = e.stat; b.dataset.chart = e.chart || 'unified'; b.dataset.gauge = e.gauge || 'line'; b.dataset.chk = e.chk || 'round'; b.dataset.uptime = e.uptime || 'kuma'; b.dataset.navx = navxFor(e);
   renderMetricDetails();
   refreshMonitorVisuals();
@@ -16096,7 +16303,7 @@ function renderThemes() {
   const swatch=(th,base)=>{
     const name=th.colorName?th.colorName[lang==='fa'?1:0]:studioText('Original','اصلی');
     const pal=previewColors(th).pal;
-    return `<button type="button" class="variant-choice" data-theme-id="${th.id}" aria-label="${esc(base.n+' · '+name)}" aria-pressed="${th.id===(colorDraft?.id||themeId)}"><i style="background:linear-gradient(90deg,${pal[4]} 33%,${pal[5]} 33% 67%,${pal[12]} 67%)"></i>${esc(name)}</button>`;
+    return `<button type="button" class="variant-choice" data-theme-id="${th.id}" aria-label="${esc(base.n+' · '+name)}" aria-pressed="${th.id===(colorDraft?.id||themeId)}"><i style="background:${th.paletteKey==='amoled'?'linear-gradient(90deg,#000000 45%,#18181b 45% 72%,#38bdf8 72%)':`linear-gradient(90deg,${pal[4]} 33%,${pal[5]} 33% 67%,${pal[12]} 67%)`}"></i>${esc(name)}</button>`;
   };
   const curPalKey = curTheme().paletteKey || '';
   grid.innerHTML = baseThemes.filter(base => familyOf(base) === galleryFamily).map(base => {
@@ -30308,6 +30515,10 @@ function checkM4NavResponsive() {
 /* ═════════ MODE 4 — TERMIUS-STYLE TERMINAL WORKSPACE ENGINE ═════════ */
 const TM_SESSIONS = {}; // tabId -> { id, srvId, customTicket, name, cc, ws, term, el, seq, status }
 let TM_ACTIVE_TAB = '';
+let TM_SPLIT_MODE = ''; // '' | 'term' | 'sftp'
+let TM_SPLIT_TAB = '';
+let TM_FOCUSED_TAB = '';
+let _tmDragPayload = '';
 let TM_SHOW_LAUNCHER = true;
 let TM_LAUNCH_FILTER = 'ALL';
 let TM_TAB_SEQ = 0;
@@ -30378,26 +30589,6 @@ const TM_DEFAULT_SNIPPETS = [
     id: 'def_ips', builtin: true, group: 'Network & IPv6',
     name: 'Public IPv4 / IPv6 & NICs',
     command: 'ip -br a && echo "---" && echo "IPv4: $(curl -4 -s --max-time 4 ifconfig.me || echo N/A)" && echo "IPv6: $(curl -6 -s --max-time 4 ifconfig.me || echo N/A)"'
-  },
-  {
-    id: 'def_bbr', builtin: true, group: 'Optimization',
-    name: 'Enable BBR + FQ (Permanent)',
-    command: "printf 'net.core.default_qdisc=fq\\nnet.ipv4.tcp_congestion_control=bbr\\n' | sudo tee /etc/sysctl.d/99-bbr.conf >/dev/null && sudo sysctl -p /etc/sysctl.d/99-bbr.conf"
-  },
-  {
-    id: 'def_apt_upd', builtin: true, group: 'Optimization',
-    name: 'Update OS & Essential Tools',
-    command: 'sudo apt update && sudo apt upgrade -y && sudo apt install -y curl wget nano htop net-tools ufw'
-  },
-  {
-    id: 'def_clean', builtin: true, group: 'Optimization',
-    name: 'Clean Logs, Disk & RAM Cache',
-    command: 'sudo journalctl --vacuum-time=2d && sudo apt autoremove -y && sudo apt clean && sync && echo 3 | sudo tee /proc/sys/vm/drop_caches >/dev/null && free -h'
-  },
-  {
-    id: 'def_swap', builtin: true, group: 'Optimization',
-    name: 'Create 2GB Swap (Permanent)',
-    command: "sudo fallocate -l 2G /swapfile && sudo chmod 600 /swapfile && sudo mkswap /swapfile && sudo swapon /swapfile && (grep -q '/swapfile' /etc/fstab || echo '/swapfile none swap sw 0 0' | sudo tee -a /etc/fstab >/dev/null) && free -h"
   }
 ];
 
@@ -30440,6 +30631,7 @@ function tmRenderThemes() {
 }
 
 async function initM4TermiusWorkspace() {
+  tmApplySideState();
   tmApplyTheme(ls.get('m4_tm_theme', 'termius'));
   tmSetFontSize(ls.get('m4_tm_fs', '13'));
   tmRenderLauncher();
@@ -30551,12 +30743,12 @@ function tmRenderLauncherHosts() {
 
   let cards = '';
   if (TM_LAUNCH_FILTER === 'ALL' && (!q || 'master local server'.includes(q))) {
-    cards += `<div class="tm-wcard" onclick="tmOpenSession('local')"><div style="font-weight:800; font-size:.86rem;">🖥️ Master Server</div><div class="mono" style="font-size:.72rem; color:#94a3b8; margin-top:3px;">Local Bash PTY</div></div>`;
+    cards += `<div class="tm-wcard" draggable="true" ondragstart="tmDragStart(event, 'srv:local')" ondragend="tmDragEnd()" onclick="tmOpenSession('local')"><div style="font-weight:800; font-size:.86rem;">🖥️ Master Server</div><div class="mono" style="font-size:.72rem; color:#94a3b8; margin-top:3px;">Local Bash PTY</div></div>`;
   }
   cards += list.map(s => {
     const on = s.status === 'online';
     const flag = typeof flagSVG === 'function' ? flagSVG(s.country_code) : '🌐';
-    return `<div class="tm-wcard" onclick="tmOpenSession(${s.id})">
+    return `<div class="tm-wcard" draggable="true" ondragstart="tmDragStart(event, 'srv:${s.id}')" ondragend="tmDragEnd()" onclick="tmOpenSession(${s.id})">
       <div style="font-weight:800; font-size:.84rem; display:flex; align-items:center; gap:6px;">
         <span class="tm-tab-dot ${on ? 'ok' : 'err'}"></span>
         ${flag}
@@ -30801,8 +30993,8 @@ function tmOpenServerCredPrompt(srvId, meta, errMsg) {
   setTimeout(() => $('tm-ic-pass') && $('tm-ic-pass').focus(), 40);
 }
 
-async function tmOpenSession(srvId, skipAuthCheck) {
-  tmToggleSftpView(false);
+async function tmOpenSession(srvId, skipAuthCheck, openInSplit) {
+  if (!openInSplit && TM_SPLIT_MODE !== 'sftp') tmToggleSftpView(false);
   const isLoc = (srvId === 'local');
   if (!isLoc && !skipAuthCheck) {
     try {
@@ -30832,7 +31024,11 @@ async function tmOpenSession(srvId, skipAuthCheck) {
 
   const sid = 'tm_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 10);
   TM_SESSIONS[keyId] = { id: keyId, sid, srvId: isLoc ? 'local' : +srvId, customTicket: '', customCfg: null, name, cc, ws: null, term: null, el, seq: 0, status: 'warn', everOpened: false, remoteExited: false, retryTimer: null, retryAttempt: 0 };
-  tmActivateTab(keyId);
+  if (openInSplit && TM_ACTIVE_TAB && TM_SESSIONS[TM_ACTIVE_TAB]) {
+    tmOpenSplitWithTab(keyId);
+  } else {
+    tmActivateTab(keyId);
+  }
   tmConnectSession(keyId);
 }
 
@@ -30857,16 +31053,257 @@ function tmOpenCustomSession(hostLabel, ticket, customCfg) {
   tmConnectSession(keyId);
 }
 
+function tmApplySideState() {
+  const isCol = ls.get('m4_tm_side_collapsed', '0') === '1';
+  const sh = $('tm-shell');
+  const btn = $('tm-btn-side-tog');
+  const fa = (typeof lang !== 'undefined' && lang === 'fa');
+  if (sh) sh.classList.toggle('tm-side-collapsed', isCol);
+  if (btn) {
+    btn.classList.toggle('is-collapsed', isCol);
+    btn.title = isCol
+      ? (fa ? 'باز کردن پنل اسنیپت‌ها' : 'Show Snippets Sidebar')
+      : (fa ? 'بستن پنل اسنیپت‌ها' : 'Hide Snippets Sidebar');
+  }
+}
+
+function tmToggleSide() {
+  const next = ls.get('m4_tm_side_collapsed', '0') === '1' ? '0' : '1';
+  ls.set('m4_tm_side_collapsed', next);
+  tmApplySideState();
+  setTimeout(tmResizeActive, 280);
+}
+
+function tmGetTargetTab() {
+  if (TM_SPLIT_MODE === 'term' && TM_FOCUSED_TAB && TM_SESSIONS[TM_FOCUSED_TAB]) return TM_FOCUSED_TAB;
+  return TM_ACTIVE_TAB;
+}
+
+function tmSetFocusedPane(which) {
+  const body = $('tm-workspace-body');
+  const st = $('tm-pty-stage');
+  const sp = $('tm-split-pane');
+  if (which === 'split' && TM_SPLIT_MODE === 'term' && TM_SPLIT_TAB && TM_SESSIONS[TM_SPLIT_TAB]) {
+    TM_FOCUSED_TAB = TM_SPLIT_TAB;
+    if (st) st.classList.remove('is-focused');
+    if (sp) sp.classList.add('is-focused');
+  } else {
+    TM_FOCUSED_TAB = TM_ACTIVE_TAB;
+    if (st) st.classList.add('is-focused');
+    if (sp) sp.classList.remove('is-focused');
+  }
+  if (body) {
+    body.classList.toggle('is-split-term', TM_SPLIT_MODE === 'term');
+    body.classList.toggle('is-split-sftp', TM_SPLIT_MODE === 'sftp');
+  }
+}
+
+function tmSyncSplitLayout() {
+  const body = $('tm-workspace-body');
+  const ptyStage = $('tm-pty-stage');
+  const ptyHost = $('tm-pty-host');
+  const splitPane = $('tm-split-pane');
+  const splitHost = $('tm-split-pty-host');
+  const splitTitle = $('tm-split-title');
+  const sftpPane = $('tm-sftp-pane');
+  const sftpSplitBtn = $('tm-sftp-split-btn');
+  const fa = (typeof lang !== 'undefined' && lang === 'fa');
+
+  // Return any non-split session element back to #tm-pty-host
+  Object.keys(TM_SESSIONS).forEach(k => {
+    const s = TM_SESSIONS[k];
+    if (!s || !s.el) return;
+    if (TM_SPLIT_MODE === 'term' && k === TM_SPLIT_TAB) {
+      if (splitHost && s.el.parentNode !== splitHost) splitHost.appendChild(s.el);
+      s.el.style.display = 'block';
+    } else {
+      if (ptyHost && s.el.parentNode !== ptyHost) ptyHost.appendChild(s.el);
+      s.el.style.display = (!TM_SHOW_LAUNCHER && k === TM_ACTIVE_TAB) ? 'block' : 'none';
+    }
+  });
+
+  if (TM_SPLIT_MODE === 'term' && TM_SPLIT_TAB && TM_SESSIONS[TM_SPLIT_TAB]) {
+    const spSes = TM_SESSIONS[TM_SPLIT_TAB];
+    if (ptyStage) ptyStage.style.display = 'flex';
+    if (splitPane) { splitPane.style.display = 'flex'; splitPane.classList.add('active'); }
+    if (sftpPane) { sftpPane.classList.remove('active', 'is-split'); }
+    if (splitTitle) {
+      const ico = spSes.srvId === 'local' ? '🖥️' : (spSes.srvId === 'custom' ? '⚡' : (typeof flagSVG === 'function' ? flagSVG(spSes.cc) : '🌐'));
+      splitTitle.innerHTML = `<span class="tm-tab-dot ${spSes.status}"></span>${ico}<span>${esc(spSes.name)}</span>`;
+    }
+  } else if (TM_SPLIT_MODE === 'sftp') {
+    if (ptyStage) ptyStage.style.display = 'flex';
+    if (splitPane) { splitPane.style.display = 'none'; splitPane.classList.remove('active'); }
+    if (sftpPane) { sftpPane.classList.add('active', 'is-split'); }
+  } else {
+    if (splitPane) { splitPane.style.display = 'none'; splitPane.classList.remove('active'); }
+    if (sftpPane) {
+      sftpPane.classList.remove('is-split');
+      sftpPane.classList.toggle('active', !!TM_SFTP_OPEN);
+    }
+    if (ptyStage) ptyStage.style.display = TM_SFTP_OPEN ? 'none' : 'flex';
+  }
+
+  if (body) {
+    body.classList.toggle('is-split-term', TM_SPLIT_MODE === 'term');
+    body.classList.toggle('is-split-sftp', TM_SPLIT_MODE === 'sftp');
+  }
+  if (sftpSplitBtn) {
+    sftpSplitBtn.textContent = (TM_SPLIT_MODE === 'sftp') ? (fa ? '⛶ تمام‌صفحه' : '⛶ Full SFTP') : (fa ? '◫ کنار ترمینال' : '◫ Split');
+  }
+  tmSetFocusedPane(TM_FOCUSED_TAB === TM_SPLIT_TAB ? 'split' : 'main');
+  tmRenderTabsBar();
+  requestAnimationFrame(() => tmResizeActive());
+}
+
+function tmOpenSplitWithTab(tabId) {
+  if (!tabId || !TM_SESSIONS[tabId]) return;
+  if (!TM_ACTIVE_TAB || !TM_SESSIONS[TM_ACTIVE_TAB] || TM_SHOW_LAUNCHER) {
+    const other = Object.keys(TM_SESSIONS).find(k => k !== tabId);
+    if (other) {
+      TM_ACTIVE_TAB = other;
+      TM_SHOW_LAUNCHER = false;
+      $('tm-welcome').style.display = 'none';
+      $('tm-pty-host').style.display = 'block';
+    } else {
+      tmActivateTab(tabId);
+      return;
+    }
+  }
+  if (tabId === TM_ACTIVE_TAB) {
+    const other = Object.keys(TM_SESSIONS).find(k => k !== tabId);
+    if (!other) return;
+    TM_ACTIVE_TAB = other;
+  }
+  TM_SFTP_OPEN = false;
+  TM_SPLIT_MODE = 'term';
+  TM_SPLIT_TAB = tabId;
+  TM_FOCUSED_TAB = tabId;
+  tmSyncSplitLayout();
+  setTimeout(() => { if (TM_SESSIONS[tabId] && TM_SESSIONS[tabId].el) TM_SESSIONS[tabId].el.focus(); }, 40);
+}
+
+function tmOpenSplitWithSftp(srvId) {
+  if (srvId && srvId !== 'active') {
+    TM_SFTP_CUR_SRV = String(srvId);
+  } else if (TM_ACTIVE_TAB && TM_SESSIONS[TM_ACTIVE_TAB] && TM_SESSIONS[TM_ACTIVE_TAB].srvId !== 'custom') {
+    TM_SFTP_CUR_SRV = String(TM_SESSIONS[TM_ACTIVE_TAB].srvId);
+  }
+  TM_SFTP_OPEN = true;
+  TM_SPLIT_MODE = 'sftp';
+  TM_SPLIT_TAB = '';
+  tmFillSftpServerSelect();
+  tmSyncSplitLayout();
+  tmSftpLoad('/root');
+}
+
+function tmToggleSftpSplit() {
+  if (TM_SPLIT_MODE === 'sftp') {
+    TM_SPLIT_MODE = '';
+    TM_SFTP_OPEN = true;
+    tmSyncSplitLayout();
+  } else {
+    tmOpenSplitWithSftp('active');
+  }
+}
+
+function tmCloseSplit() {
+  TM_SPLIT_MODE = '';
+  TM_SPLIT_TAB = '';
+  TM_FOCUSED_TAB = TM_ACTIVE_TAB;
+  tmSyncSplitLayout();
+}
+
+function tmSwapSplitPanes() {
+  if (TM_SPLIT_MODE !== 'term' || !TM_ACTIVE_TAB || !TM_SPLIT_TAB) return;
+  const tmp = TM_ACTIVE_TAB;
+  TM_ACTIVE_TAB = TM_SPLIT_TAB;
+  TM_SPLIT_TAB = tmp;
+  tmSyncSplitLayout();
+}
+
+function tmReconnectSplit() {
+  if (TM_SPLIT_MODE === 'term' && TM_SPLIT_TAB && TM_SESSIONS[TM_SPLIT_TAB]) {
+    tmConnectSession(TM_SPLIT_TAB);
+  }
+}
+
+function tmDragStart(ev, payload) {
+  _tmDragPayload = String(payload || '');
+  try {
+    ev.dataTransfer.effectAllowed = 'copyMove';
+    ev.dataTransfer.setData('text/plain', _tmDragPayload);
+  } catch (e) {}
+  const ov = $('tm-split-drop-ov');
+  const lbl = $('tm-split-drop-lbl');
+  const fa = (typeof lang !== 'undefined' && lang === 'fa');
+  if (lbl) {
+    lbl.textContent = _tmDragPayload.startsWith('sftp:')
+      ? (fa ? 'رها کنید برای باز کردن فایل‌منیجر کنار ترمینال' : 'Drop to open SFTP File Manager side-by-side')
+      : (fa ? 'رها کنید برای باز کردن ۲ ترمینال کنار هم' : 'Drop to open two terminals side-by-side');
+  }
+  if (ov) ov.classList.add('show');
+}
+
+function tmDragEnd() {
+  _tmDragPayload = '';
+  const ov = $('tm-split-drop-ov');
+  if (ov) ov.classList.remove('show', 'is-over');
+}
+
+function tmSplitDragOver(ev) {
+  if (!_tmDragPayload) return;
+  ev.preventDefault();
+  try { ev.dataTransfer.dropEffect = 'move'; } catch (e) {}
+  const ov = $('tm-split-drop-ov');
+  if (ov) ov.classList.add('show', 'is-over');
+}
+
+function tmSplitDragLeave(ev) {
+  const body = $('tm-workspace-body');
+  if (body && ev.relatedTarget && body.contains(ev.relatedTarget)) return;
+  const ov = $('tm-split-drop-ov');
+  if (ov) ov.classList.remove('is-over');
+}
+
+function tmSplitDrop(ev) {
+  const payload = _tmDragPayload || (ev.dataTransfer ? ev.dataTransfer.getData('text/plain') : '');
+  tmDragEnd();
+  if (!payload) return;
+  ev.preventDefault();
+  ev.stopPropagation();
+
+  if (payload.startsWith('sftp:')) {
+    const sid = payload.slice(5) || 'active';
+    tmOpenSplitWithSftp(sid);
+    return;
+  }
+  if (payload.startsWith('tab:')) {
+    const tid = payload.slice(4);
+    tmOpenSplitWithTab(tid);
+    return;
+  }
+  if (payload.startsWith('srv:')) {
+    const raw = payload.slice(4);
+    const sid = (raw === 'local') ? 'local' : +raw;
+    tmOpenSession(sid, false, true);
+  }
+}
+
 function tmActivateTab(tabId) {
+  if (TM_SPLIT_MODE === 'term' && tabId && tabId === TM_SPLIT_TAB && TM_SESSIONS[tabId]) {
+    tmSetFocusedPane('split');
+    if (TM_SESSIONS[tabId].el) TM_SESSIONS[tabId].el.focus();
+    tmRenderTabsBar();
+    return;
+  }
   TM_ACTIVE_TAB = tabId;
-  const keys = Object.keys(TM_SESSIONS);
+  TM_FOCUSED_TAB = tabId;
   TM_SHOW_LAUNCHER = !tabId || !TM_SESSIONS[tabId];
   $('tm-welcome').style.display = TM_SHOW_LAUNCHER ? 'flex' : 'none';
   $('tm-pty-host').style.display = TM_SHOW_LAUNCHER ? 'none' : 'block';
-  keys.forEach(k => {
-    TM_SESSIONS[k].el.style.display = (!TM_SHOW_LAUNCHER && k === tabId) ? 'block' : 'none';
-  });
-  tmRenderTabsBar();
+  if (TM_SPLIT_MODE !== 'sftp') TM_SFTP_OPEN = false;
+  tmSyncSplitLayout();
   if (!TM_SHOW_LAUNCHER && TM_SESSIONS[tabId]) {
     if (TM_SESSIONS[tabId].srvId !== 'custom') {
       TM_SFTP_CUR_SRV = String(TM_SESSIONS[tabId].srvId);
@@ -30874,7 +31311,7 @@ function tmActivateTab(tabId) {
     }
     requestAnimationFrame(() => {
       tmResizeActive();
-      TM_SESSIONS[tabId].el.focus();
+      if (TM_SESSIONS[tabId] && TM_SESSIONS[tabId].el) TM_SESSIONS[tabId].el.focus();
     });
   }
 }
@@ -30887,10 +31324,12 @@ function tmRenderTabsBar() {
     const ses = TM_SESSIONS[k];
     const ico = ses.srvId === 'local' ? '🖥️' : (ses.srvId === 'custom' ? '⚡' : (typeof flagSVG === 'function' ? flagSVG(ses.cc) : '🌐'));
     const isAct = (!TM_SHOW_LAUNCHER && k === TM_ACTIVE_TAB);
-    return `<div class="tm-tab-pill ${isAct ? 'active' : ''}" onclick="tmActivateTab('${k}')">
+    const isSp = (TM_SPLIT_MODE === 'term' && k === TM_SPLIT_TAB);
+    return `<div class="tm-tab-pill ${isAct ? 'active' : ''}${isSp ? ' is-split-docked' : ''}" draggable="true" ondragstart="tmDragStart(event, 'tab:${k}')" ondragend="tmDragEnd()" title="Drag onto terminal for Split View" onclick="tmActivateTab('${k}')">
       <span class="tm-tab-dot ${ses.status}"></span>
       ${ico}
       <span>${esc(ses.name)}</span>
+      ${isSp ? '<span style="font-size:.66rem; opacity:.85;" title="Docked in Split View">◫</span>' : ''}
       <button type="button" class="tm-tab-x" onclick="event.stopPropagation(); tmCloseTab('${k}')">✕</button>
     </div>`;
   }).join('');
@@ -30909,8 +31348,24 @@ function tmCloseTab(tabId) {
   if (ses.ws) { try { ses.ws.onopen = ses.ws.onmessage = ses.ws.onerror = ses.ws.onclose = null; ses.ws.close(); } catch (e) {} }
   if (ses.el && ses.el.parentNode) ses.el.parentNode.removeChild(ses.el);
   delete TM_SESSIONS[tabId];
+
+  if (TM_SPLIT_TAB === tabId) {
+    TM_SPLIT_TAB = '';
+    if (TM_SPLIT_MODE === 'term') TM_SPLIT_MODE = '';
+  }
   const rem = Object.keys(TM_SESSIONS);
-  tmActivateTab(rem.length ? rem[rem.length - 1] : '');
+  if (TM_ACTIVE_TAB === tabId) {
+    if (TM_SPLIT_MODE === 'term' && TM_SPLIT_TAB && TM_SESSIONS[TM_SPLIT_TAB]) {
+      const promote = TM_SPLIT_TAB;
+      TM_SPLIT_TAB = '';
+      TM_SPLIT_MODE = '';
+      tmActivateTab(promote);
+      return;
+    }
+    tmActivateTab(rem.length ? rem[rem.length - 1] : '');
+  } else {
+    tmSyncSplitLayout();
+  }
 }
 
 async function tmConnectSession(tabId, opts) {
@@ -31166,30 +31621,36 @@ function tmHandleKeydown(tabId, e) {
   if (seq) { e.preventDefault(); tmSendInput(tabId, seq); }
 }
 
-function tmResizeActive() {
-  const ses = TM_SESSIONS[TM_ACTIVE_TAB];
-  if (!ses || !ses.term || !ses.el || TM_SHOW_LAUNCHER) return;
+function tmResizeOne(tabId) {
+  const ses = TM_SESSIONS[tabId];
+  if (!ses || !ses.term || !ses.el || ses.el.offsetParent === null) return;
   const sz = tmMeasureColsRows(ses.el);
   if (ses.term.resize(sz.cols, sz.rows) && ses.ws && ses.ws.readyState === 1) {
     ses.ws.send(JSON.stringify({ type: 'resize', cols: sz.cols, rows: sz.rows }));
   }
 }
+function tmResizeActive() {
+  if (!TM_SHOW_LAUNCHER && TM_ACTIVE_TAB) tmResizeOne(TM_ACTIVE_TAB);
+  if (TM_SPLIT_MODE === 'term' && TM_SPLIT_TAB) tmResizeOne(TM_SPLIT_TAB);
+}
 window.addEventListener('resize', () => { if (curTab === 'terminal') tmResizeActive(); });
 
 async function tmPasteActive() {
-  if (!TM_ACTIVE_TAB || TM_SHOW_LAUNCHER) return;
+  const tid = tmGetTargetTab();
+  if (!tid || (tid === TM_ACTIVE_TAB && TM_SHOW_LAUNCHER)) return;
   try {
     const txt = await navigator.clipboard.readText();
-    if (txt) tmSendInput(TM_ACTIVE_TAB, txt);
+    if (txt) tmSendInput(tid, txt);
   } catch (e) {
     const txt = prompt('Paste text:');
-    if (txt) tmSendInput(TM_ACTIVE_TAB, txt);
+    if (txt) tmSendInput(tid, txt);
   }
-  if (TM_SESSIONS[TM_ACTIVE_TAB]) TM_SESSIONS[TM_ACTIVE_TAB].el.focus();
+  if (TM_SESSIONS[tid]) TM_SESSIONS[tid].el.focus();
 }
 
 function tmReconnectActive() {
-  if (TM_ACTIVE_TAB && !TM_SHOW_LAUNCHER) tmConnectSession(TM_ACTIVE_TAB);
+  const tid = tmGetTargetTab();
+  if (tid && (tid !== TM_ACTIVE_TAB || !TM_SHOW_LAUNCHER)) tmConnectSession(tid);
 }
 
 function tmToggleFullscreen() {
@@ -31284,9 +31745,10 @@ function tmRunSnippet(id) {
   const s = tmAllSnippets().find(x => String(x.id) === String(id));
   if (!s) return;
   tmPushHistory(s.name, s.command);
-  if (TM_ACTIVE_TAB && !TM_SHOW_LAUNCHER && tmSendInput(TM_ACTIVE_TAB, s.command + '\r')) {
+  const tgtTab = tmGetTargetTab();
+  if (tgtTab && (tgtTab !== TM_ACTIVE_TAB || !TM_SHOW_LAUNCHER) && tmSendInput(tgtTab, s.command + '\r')) {
     toast('▶ ' + s.name);
-    if (TM_SESSIONS[TM_ACTIVE_TAB]) TM_SESSIONS[TM_ACTIVE_TAB].el.focus();
+    if (TM_SESSIONS[tgtTab]) TM_SESSIONS[tgtTab].el.focus();
   } else {
     copyText(s.command, 'Snippet');
     toast('📋 Copied (open a host to run directly)');
@@ -31432,8 +31894,8 @@ function tmRenderSftpHosts() {
   const box = $('tm-sftp-host-list');
   if (!box) return;
   const srvs = (typeof SERVERS !== 'undefined' && Array.isArray(SERVERS)) ? SERVERS.slice().sort((a, b) => String(a.name || '').localeCompare(String(b.name || ''), undefined, { numeric: true, sensitivity: 'base' })) : [];
-  box.innerHTML = `<div class="tm-host-item" onclick="tmOpenSftpFor('local')"><div class="tm-snip-name">📁 Master Server</div><div class="tm-snip-cmd">/root</div></div>` +
-    srvs.map(s => `<div class="tm-host-item" onclick="tmOpenSftpFor(${s.id})"><div class="tm-snip-name">📁 ${esc(s.name)}</div><div class="tm-snip-cmd">${esc(s.host)}</div></div>`).join('');
+  box.innerHTML = `<div class="tm-host-item" draggable="true" ondragstart="tmDragStart(event, 'sftp:local')" ondragend="tmDragEnd()" onclick="tmOpenSftpFor('local')"><div class="tm-snip-name">📁 Master Server</div><div class="tm-snip-cmd">/root</div></div>` +
+    srvs.map(s => `<div class="tm-host-item" draggable="true" ondragstart="tmDragStart(event, 'sftp:${s.id}')" ondragend="tmDragEnd()" onclick="tmOpenSftpFor(${s.id})"><div class="tm-snip-name">📁 ${esc(s.name)}</div><div class="tm-snip-cmd">${esc(s.host)}</div></div>`).join('');
 }
 
 function tmOpenSftpFor(srvId) {
@@ -31445,8 +31907,9 @@ function tmOpenSftpFor(srvId) {
 
 function tmToggleSftpView(forceState) {
   TM_SFTP_OPEN = (typeof forceState === 'boolean') ? forceState : !TM_SFTP_OPEN;
-  $('tm-pty-stage').style.display = TM_SFTP_OPEN ? 'none' : 'flex';
-  $('tm-sftp-pane').classList.toggle('active', TM_SFTP_OPEN);
+  if (!TM_SFTP_OPEN && TM_SPLIT_MODE === 'sftp') TM_SPLIT_MODE = '';
+  if (TM_SFTP_OPEN && TM_SPLIT_MODE === 'term') { TM_SPLIT_MODE = ''; TM_SPLIT_TAB = ''; }
+  tmSyncSplitLayout();
   if (TM_SFTP_OPEN) {
     tmFillSftpServerSelect();
     tmSftpLoad();
