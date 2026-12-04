@@ -9089,34 +9089,193 @@ body[data-mc-advanced2="true"] .srv-country-dock {
   50%      { box-shadow: 0 2px 12px rgba(239, 68, 68, .85), 0 0 0 3px rgba(239, 68, 68, .35); }
 }
 
-/* ═════════ SERVERS RIGHT-CLICK CONTEXT MENU STYLING ═════════ */
-.srv-dd-menu .srv-dd-hdr {
-  padding: 6px 11px 7px;
-  font-size: .71rem;
-  font-weight: 800;
-  color: var(--muted);
-  border-bottom: 1px solid var(--border);
-  margin-bottom: 4px;
+/* ═════════ MATERIAL 3 POLISHED SERVERS CONTEXT MENU (#srv-dd-menu) ═════════ */
+#srv-dd-menu {
+  min-width: 248px;
+  max-width: min(322px, calc(100vw - 20px));
+  padding: 7px;
+  border-radius: 18px;
+  background: color-mix(in srgb, var(--surface, #0f172a) 96%, #070c18);
+  backdrop-filter: blur(24px) saturate(175%);
+  -webkit-backdrop-filter: blur(24px) saturate(175%);
+  border: 1.2px solid color-mix(in srgb, var(--accent) 26%, var(--border));
+  box-shadow: 0 22px 52px -12px rgba(0, 0, 0, .58), 0 0 0 1px rgba(255, 255, 255, .04) inset;
+  gap: 2px;
+}
+body[data-palette="amoled"]:not(.light-mode) #srv-dd-menu {
+  background: #060609 !important;
+  border-color: #20202b !important;
+}
+#srv-dd-menu .srv-dd-hdr {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 10px;
+  padding: 7px 10px 9px;
+  margin-bottom: 4px;
+  border-bottom: 1px solid color-mix(in srgb, var(--border) 82%, transparent);
+}
+#srv-dd-menu .srv-dd-hdr-l {
+  display: inline-flex;
+  align-items: center;
   gap: 8px;
+  min-width: 0;
+  font-size: .81rem;
+  font-weight: 800;
+  color: var(--text);
+  letter-spacing: .01em;
 }
-.srv-dd-menu .srv-dd-sep {
-  height: 1px;
-  background: var(--border);
-  margin: 4px 6px;
+#srv-dd-menu .srv-dd-hdr-l > svg,
+#srv-dd-menu .srv-dd-hdr-l > .flag-svg {
+  width: 19px;
+  height: 15px;
+  border-radius: 3px;
+  flex-shrink: 0;
+  display: block;
 }
-.srv-dd-item.is-danger {
+#srv-dd-menu .srv-dd-hdr-l > .srv-dd-hdr-ico {
+  width: 22px;
+  height: 22px;
+  border-radius: 7px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+  color: var(--accent);
+  flex-shrink: 0;
+}
+#srv-dd-menu .srv-dd-hdr-l > .srv-dd-hdr-ico svg {
+  width: 14px;
+  height: 14px;
+  display: block;
+}
+#srv-dd-menu .srv-dd-hdr-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+#srv-dd-menu .srv-dd-hdr-badge {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: .67rem;
+  font-weight: 800;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--row, rgba(255,255,255,.06)) 90%, transparent);
+  border: 1px solid color-mix(in srgb, var(--border) 90%, transparent);
+  color: var(--muted);
+  flex-shrink: 0;
+}
+#srv-dd-menu .srv-dd-item {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 9px;
+  border-radius: 12px;
+  border: none;
+  background: transparent;
+  color: var(--text);
+  font-family: inherit;
+  font-size: .79rem;
+  font-weight: 600;
+  line-height: 1.25;
+  text-align: start;
+  cursor: pointer;
+  transition: background .14s ease, color .14s ease, transform .1s ease;
+}
+#srv-dd-menu .srv-dd-item:hover {
+  background: color-mix(in srgb, var(--accent) 13%, rgba(255, 255, 255, .03));
+  color: var(--text);
+}
+#srv-dd-menu .srv-dd-item:active {
+  transform: scale(.985);
+}
+#srv-dd-menu .srv-dd-ic {
+  width: 28px;
+  height: 28px;
+  border-radius: 9px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  background: color-mix(in srgb, var(--text) 7%, transparent);
+  color: color-mix(in srgb, var(--text) 78%, var(--muted));
+  transition: background .15s ease, color .15s ease;
+}
+#srv-dd-menu .srv-dd-ic svg {
+  width: 16px;
+  height: 16px;
+  display: block;
+}
+#srv-dd-menu .srv-dd-item:hover .srv-dd-ic {
+  background: color-mix(in srgb, var(--accent) 18%, transparent);
+  color: var(--accent);
+}
+#srv-dd-menu .srv-dd-lbl {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+#srv-dd-menu .srv-dd-pill {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: .66rem;
+  font-weight: 800;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--text) 8%, transparent);
+  color: var(--muted);
+  flex-shrink: 0;
+}
+#srv-dd-menu .srv-dd-item.is-add {
+  color: var(--accent) !important;
+  font-weight: 700;
+}
+#srv-dd-menu .srv-dd-item.is-add .srv-dd-ic {
+  background: color-mix(in srgb, var(--accent) 16%, transparent);
+  color: var(--accent);
+}
+#srv-dd-menu .srv-dd-item.is-add:hover {
+  background: color-mix(in srgb, var(--accent) 16%, transparent);
+}
+#srv-dd-menu .srv-dd-item.is-warn {
+  color: #fbbf24 !important;
+}
+#srv-dd-menu .srv-dd-item.is-warn .srv-dd-ic {
+  background: rgba(245, 158, 11, .14);
+  color: #fbbf24;
+}
+#srv-dd-menu .srv-dd-item.is-warn:hover {
+  background: rgba(245, 158, 11, .14) !important;
+}
+#srv-dd-menu .srv-dd-item.is-danger {
   color: #f87171 !important;
 }
-.srv-dd-item.is-danger:hover {
-  background: rgba(239, 68, 68, .16) !important;
+#srv-dd-menu .srv-dd-item.is-danger .srv-dd-ic {
+  background: rgba(239, 68, 68, .13);
+  color: #f87171;
+}
+#srv-dd-menu .srv-dd-item.is-danger .srv-dd-pill {
+  background: rgba(239, 68, 68, .16);
+  color: #fca5a5;
+}
+#srv-dd-menu .srv-dd-item.is-danger:hover {
+  background: rgba(239, 68, 68, .15) !important;
   color: #fca5a5 !important;
 }
-.srv-dd-item.is-add {
-  color: var(--accent) !important;
-  font-weight: 800;
+#srv-dd-menu .srv-dd-item.is-danger:hover .srv-dd-ic {
+  background: rgba(239, 68, 68, .24);
+  color: #fca5a5;
+}
+body.light-mode #srv-dd-menu .srv-dd-item.is-danger { color: #dc2626 !important; }
+body.light-mode #srv-dd-menu .srv-dd-item.is-danger .srv-dd-ic { color: #dc2626; }
+body.light-mode #srv-dd-menu .srv-dd-item.is-danger .srv-dd-pill { color: #dc2626; }
+body.light-mode #srv-dd-menu .srv-dd-item.is-warn { color: #b45309 !important; }
+#srv-dd-menu .srv-dd-sep {
+  height: 1px;
+  background: color-mix(in srgb, var(--border) 78%, transparent);
+  margin: 5px 8px;
 }
 .tm-sftp-list.is-drag-over {
   outline: 2px dashed rgba(56, 189, 248, .85);
@@ -28841,6 +29000,27 @@ document.addEventListener('click', (e) => {
 <script>
 
 /* ═════════ RIGHT-CLICK CONTEXT MENU FOR SERVERS SECTION (ADD / DELETE / MANAGE) ═════════ */
+const MC_MD_CTX_ICONS = {
+  globe:       '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2Zm-1 17.93c-3.95-.49-7-3.85-7-7.93 0-.62.08-1.21.21-1.79L9 15v1c0 1.1.9 2 2 2v1.93Zm6.9-2.54c-.26-.81-1-1.39-1.9-1.39h-1v-3c0-.55-.45-1-1-1H8v-2h2c.55 0 1-.45 1-1V7h2c1.1 0 2-.9 2-2v-.41c2.93 1.19 5 4.06 5 7.41 0 2.08-.8 3.97-2.1 5.39Z"/></svg>',
+  folderMerge: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M20 6h-8l-1.41-1.41C10.21 4.21 9.7 4 9.17 4H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V8c0-1.1-.9-2-2-2Zm-1 12H5c-.55 0-1-.45-1-1V8h16v9c0 .55-.45 1-1 1Zm-7-8-3.2 3.2c-.39.39-.11 1.05.44 1.05H11V17h2v-2.75h1.76c.55 0 .83-.66.44-1.05L12 10Z"/></svg>',
+  folderAdd:   '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M20 6h-8l-1.41-1.41C10.21 4.21 9.7 4 9.17 4H4c-1.11 0-1.99.89-1.99 2L2 18c0 1.11.89 2 2 2h16c1.11 0 2-.89 2-2V8c0-1.11-.89-2-2-2Zm-2 8h-2v2c0 .55-.45 1-1 1s-1-.45-1-1v-2h-2c-.55 0-1-.45-1-1s.45-1 1-1h2v-2c0-.55.45-1 1-1s1 .45 1 1v2h2c.55 0 1 .45 1 1s-.45 1-1 1Z"/></svg>',
+  folderMove:  '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M20 6h-8l-1.41-1.41C10.21 4.21 9.7 4 9.17 4H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V8c0-1.1-.9-2-2-2Zm-8 11v-2.5H8.5c-.55 0-1-.45-1-1s.45-1 1-1H12V10l3.15 3.15c.2.2.2.51 0 .71L12 17Z"/></svg>',
+  folder:      '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M10.59 4.59C10.21 4.21 9.7 4 9.17 4H4c-1.1 0-1.99.9-1.99 2L2 18c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V8c0-1.1-.9-2-2-2h-8l-1.41-1.41Z"/></svg>',
+  folderDel:   '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M20 6h-8l-1.41-1.41C10.21 4.21 9.7 4 9.17 4H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V8c0-1.1-.9-2-2-2Zm-3.5 5.5v4.5c0 .83-.67 1.5-1.5 1.5h-2c-.83 0-1.5-.67-1.5-1.5v-4.5h-1V10h2.25V9h2.5v1h2.25v1.5h-1Zm-1.5 0h-2v4.5h2v-4.5Z"/></svg>',
+  eyeOff:      '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 6.5c2.76 0 5 2.24 5 5 0 .51-.1 1-.24 1.46l3.06 3.06c1.39-1.23 2.49-2.77 3.18-4.53C21.27 7.11 17 4 12 4c-1.27 0-2.49.2-3.64.57l2.17 2.17c.47-.14.96-.24 1.47-.24ZM3.42 2.45c-.39-.39-1.02-.39-1.41 0-.39.39-.39 1.02 0 1.41l2.06 2.06C2.74 7.11 1.67 8.69 1 10.5c1.73 4.39 6 7.5 11 7.5 1.55 0 3.03-.3 4.38-.84l2.7 2.7c.39.39 1.02.39 1.41 0 .39-.39.39-1.02 0-1.41L3.42 2.45ZM12 16c-2.76 0-5-2.24-5-5 0-.77.18-1.5.49-2.14l1.57 1.57c-.03.18-.06.37-.06.57 0 1.66 1.34 3 3 3 .2 0 .38-.03.57-.07L14.14 15.5c-.65.32-1.37.5-2.14.5Z"/></svg>',
+  eye:         '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 4.5C7 4.5 2.73 7.61 1 12c1.73 4.39 6 7.5 11 7.5s9.27-3.11 11-7.5c-1.73-4.39-6-7.5-11-7.5ZM12 17c-2.76 0-5-2.24-5-5s2.24-5 5-5 5 2.24 5 5-2.24 5-5 5Zm0-8c-1.66 0-3 1.34-3 3s1.34 3 3 3 3-1.34 3-3-1.34-3-3-3Z"/></svg>',
+  addCircle:   '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2Zm4 11h-3v3c0 .55-.45 1-1 1s-1-.45-1-1v-3H8c-.55 0-1-.45-1-1s.45-1 1-1h3V8c0-.55.45-1 1-1s1 .45 1 1v3h3c.55 0 1 .45 1 1s-.45 1-1 1Z"/></svg>',
+  edit:        '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M3 17.46v3.04c0 .28.22.5.5.5h3.04c.13 0 .26-.05.35-.15L17.81 9.94l-3.75-3.75L3.15 17.1c-.1.1-.15.22-.15.36ZM20.71 7.04c.39-.39.39-1.02 0-1.41l-2.34-2.34a.996.996 0 0 0-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83Z"/></svg>',
+  terminal:    '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M20 4H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2Zm0 14H4V8h16v10Zm-2-1h-6v-2h6v2ZM7.5 17l-1.41-1.41L8.67 13l-2.59-2.59L7.5 9l4 4-4 4Z"/></svg>',
+  radar:       '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2Zm0 18c-4.42 0-8-3.58-8-8s3.58-8 8-8 8 3.58 8 8-3.58 8-8 8Zm0-14c-3.31 0-6 2.69-6 6s2.69 6 6 6 6-2.69 6-6-2.69-6-6-6Zm0 10c-2.21 0-4-1.79-4-4s1.79-4 4-4 4 1.79 4 4-1.79 4-4 4Zm0-6a2 2 0 1 0 0 4 2 2 0 0 0 0-4Z"/></svg>',
+  removeOut:   '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2Zm4 11H8c-.55 0-1-.45-1-1s.45-1 1-1h8c.55 0 1 .45 1 1s-.45 1-1 1Z"/></svg>',
+  reboot:      '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 5V2.21c0-.45-.54-.67-.85-.35l-3.8 3.79c-.2.2-.2.51 0 .71l3.79 3.79c.32.31.86.09.86-.36V7c3.73 0 6.68 3.42 5.86 7.29-.47 2.27-2.31 4.1-4.57 4.57-3.57.75-6.75-1.7-7.23-5.01-.07-.48-.49-.85-.98-.85-.6 0-1.08.53-1 1.13.62 4.39 4.8 7.64 9.53 6.72 3.12-.61 5.63-3.12 6.24-6.24C20.84 9.48 16.94 5 12 5Z"/></svg>',
+  refresh:     '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M17.65 6.35A7.958 7.958 0 0 0 12 4c-4.42 0-7.99 3.58-7.99 8s3.57 8 7.99 8c3.73 0 6.84-2.55 7.73-6h-2.08A5.99 5.99 0 0 1 12 18c-3.31 0-6-2.69-6-6s2.69-6 6-6c1.66 0 3.14.69 4.22 1.78L13 11h7V4l-2.35 2.35Z"/></svg>',
+  trash:       '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V9c0-1.1-.9-2-2-2H8c-1.1 0-2 .9-2 2v10ZM18 4h-2.5l-.71-.71c-.18-.18-.44-.29-.7-.29H9.91c-.26 0-.52.11-.7.29L8.5 4H6c-.55 0-1 .45-1 1s.45 1 1 1h12c.55 0 1-.45 1-1s-.45-1-1-1Z"/></svg>',
+  trashAll:    '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12Zm2.46-7.12 1.41-1.41L12 12.59l2.12-2.12 1.41 1.41L13.41 14l2.12 2.12-1.41 1.41L12 15.41l-2.12 2.12-1.41-1.41L10.59 14l-2.13-2.12ZM15.5 4l-.71-.71c-.18-.18-.44-.29-.7-.29H9.91c-.26 0-.52.11-.7.29L8.5 4H6c-.55 0-1 .45-1 1s.45 1 1 1h12c.55 0 1-.45 1-1s-.45-1-1-1h-2.5Z"/></svg>',
+  server:      '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M19 3H5c-1.1 0-2 .9-2 2v4c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2ZM7 8c-.55 0-1-.45-1-1s.45-1 1-1 1 .45 1 1-.45 1-1 1Zm12 5H5c-1.1 0-2 .9-2 2v4c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2v-4c0-1.1-.9-2-2-2ZM7 18c-.55 0-1-.45-1-1s.45-1 1-1 1 .45 1 1-.45 1-1 1Z"/></svg>'
+};
+
 function openSrvContextMenu(ev, srvId, customGroupId, countryCode, countryName) {
   ev.preventDefault();
   ev.stopPropagation();
@@ -28852,7 +29032,9 @@ function openSrvContextMenu(ev, srvId, customGroupId, countryCode, countryName) 
     ? _srvCountryFilter.slice(4) : '';
 
   const items = [];
-  let headerHtml = '';
+  let hdrIconHtml = `<span class="srv-dd-hdr-ico">${MC_MD_CTX_ICONS.server}</span>`;
+  let hdrTitle = '';
+  let hdrBadge = '';
 
   const hiddenCC = typeof getHiddenCountryGroups === 'function' ? getHiddenCountryGroups() : new Set();
   const hasHiddenDock = hiddenCC.size > 0 || (typeof TAB_PREFS !== 'undefined' && TAB_PREFS.srv_all_group !== true);
@@ -28861,16 +29043,19 @@ function openSrvContextMenu(ev, srvId, customGroupId, countryCode, countryName) 
     const allSrvs = (typeof SERVERS !== 'undefined' && Array.isArray(SERVERS)) ? SERVERS : [];
     const groupedIds = typeof getCustomGroupedServerIds === 'function' ? getCustomGroupedServerIds() : new Set();
     const ungrouped = allSrvs.filter(s => !groupedIds.has(+s.id));
-    headerHtml = `<span>🌐 ${fa ? 'گروه همه سرورها' : 'All Servers Group'} (${ungrouped.length})</span>`;
-    items.push({ cls: 'is-add', lbl: fa ? '🌍 ریختن کل کشورهای خارج در یک پوشه' : '🌍 Group All Foreign Servers into 1 Folder', fn: () => groupAllForeignServersIntoFolder() });
-    items.push({ lbl: fa ? '📁 ساخت پوشه / گروه جدید' : '📁 Create Custom Folder', fn: () => openSrvGroupModal('') });
-    items.push({ lbl: fa ? '🙈 حذف گروه «همه سرورها» از نوار' : '🙈 Remove "All Servers" Group', fn: () => hideCountryDockGroup('ALL') });
+    hdrIconHtml = `<span class="srv-dd-hdr-ico">${MC_MD_CTX_ICONS.globe}</span>`;
+    hdrTitle = fa ? 'همه سرورها' : 'All Servers';
+    hdrBadge = String(ungrouped.length);
+    items.push({ ic: 'folderMerge', cls: 'is-add', lbl: fa ? 'ادغام کشورهای خارج در یک پوشه' : 'Group Foreign Countries in 1 Folder', fn: () => groupAllForeignServersIntoFolder() });
+    items.push({ ic: 'folderAdd', lbl: fa ? 'ساخت پوشه جدید' : 'New Custom Folder', fn: () => openSrvGroupModal('') });
+    items.push({ sep: true });
+    items.push({ ic: 'eyeOff', lbl: fa ? 'مخفی کردن گروه همه از نوار' : 'Hide "All Servers" from Dock', fn: () => hideCountryDockGroup('ALL') });
     if (hiddenCC.size > 0) {
-      items.push({ lbl: fa ? `👁️ بازیابی ${hiddenCC.size} گروه مخفی‌شده` : `👁️ Restore ${hiddenCC.size} Hidden Group(s)`, fn: () => restoreAllHiddenDockGroups() });
+      items.push({ ic: 'eye', lbl: fa ? 'بازیابی گروه‌های مخفی' : 'Restore Hidden Groups', pill: String(hiddenCC.size), fn: () => restoreAllHiddenDockGroups() });
     }
     if (allSrvs.length) {
       items.push({ sep: true });
-      items.push({ cls: 'is-danger', lbl: fa ? `🗑️ حذف همه سرورها (${allSrvs.length})` : `🗑️ Delete All Servers (${allSrvs.length})`, fn: () => bulkDeleteServersList(allSrvs, fa ? 'همه سرورها' : 'All Servers') });
+      items.push({ ic: 'trashAll', cls: 'is-danger', lbl: fa ? 'حذف همه سرورها' : 'Delete All Servers', pill: String(allSrvs.length), fn: () => bulkDeleteServersList(allSrvs, fa ? 'همه سرورها' : 'All Servers') });
     }
   } else if (countryCode) {
     const allSrvs = (typeof SERVERS !== 'undefined' && Array.isArray(SERVERS)) ? SERVERS : [];
@@ -28881,52 +29066,65 @@ function openSrvContextMenu(ev, srvId, customGroupId, countryCode, countryName) 
       return sc === countryCode;
     });
     const cLabel = countryName || countryCode;
-    headerHtml = `<span>${countryCode === 'OTHER' ? '🌍' : (typeof flagSVG === 'function' ? flagSVG(countryCode) : '🌐')} ${esc(cLabel)} (${ccSrvs.length})</span>`;
+    hdrIconHtml = (countryCode !== 'OTHER' && typeof flagSVG === 'function')
+      ? flagSVG(countryCode)
+      : `<span class="srv-dd-hdr-ico">${MC_MD_CTX_ICONS.globe}</span>`;
+    hdrTitle = cLabel;
+    hdrBadge = String(ccSrvs.length);
+
     if (countryCode !== 'IR') {
-      items.push({ cls: 'is-add', lbl: fa ? '🌍 ریختن کل کشورهای خارج در یک پوشه' : '🌍 Group All Foreign Countries into 1 Folder', fn: () => groupAllForeignServersIntoFolder() });
+      items.push({ ic: 'folderMerge', cls: 'is-add', lbl: fa ? 'ادغام همه کشورهای خارج در یک پوشه' : 'Group All Foreign in 1 Folder', fn: () => groupAllForeignServersIntoFolder() });
     }
-    items.push({ lbl: fa ? `📁 ساخت پوشه با سرورهای ${cLabel}` : `📁 Move ${cLabel} to New Folder...`, fn: () => moveCountryServersToFolder(countryCode, '') });
+    items.push({ ic: 'folderAdd', lbl: fa ? `ساخت پوشه برای ${cLabel}...` : `Move ${cLabel} to New Folder...`, fn: () => moveCountryServersToFolder(countryCode, '') });
     (SRV_CUSTOM_GROUPS || []).slice(0, 4).forEach(g => {
-      items.push({ lbl: fa ? `↪️ انتقال به پوشه «${g.name}»` : `↪️ Move into "${g.name}"`, fn: () => moveCountryServersToFolder(countryCode, g.id) });
+      items.push({ ic: 'folderMove', lbl: fa ? `انتقال به «${g.name}»` : `Move into "${g.name}"`, fn: () => moveCountryServersToFolder(countryCode, g.id) });
     });
     items.push({ sep: true });
-    items.push({ lbl: fa ? `🙈 حذف گروه کشور «${cLabel}» از نوار` : `🙈 Remove "${cLabel}" Group from Dock`, fn: () => hideCountryDockGroup(countryCode) });
+    items.push({ ic: 'eyeOff', lbl: fa ? `مخفی کردن ${cLabel} از نوار` : `Hide ${cLabel} from Dock`, fn: () => hideCountryDockGroup(countryCode) });
     if (hasHiddenDock) {
-      items.push({ lbl: fa ? '👁️ بازیابی گروه‌های مخفی‌شده' : '👁️ Restore Hidden Groups', fn: () => restoreAllHiddenDockGroups() });
+      items.push({ ic: 'eye', lbl: fa ? 'بازیابی گروه‌های مخفی' : 'Restore Hidden Groups', fn: () => restoreAllHiddenDockGroups() });
     }
     if (ccSrvs.length) {
       items.push({ sep: true });
-      items.push({ cls: 'is-danger', lbl: fa ? `🗑️ حذف همه سرورهای ${cLabel} (${ccSrvs.length})` : `🗑️ Delete All ${cLabel} Servers (${ccSrvs.length})`, fn: () => bulkDeleteServersList(ccSrvs, cLabel) });
+      items.push({ ic: 'trashAll', cls: 'is-danger', lbl: fa ? `حذف سرورهای ${cLabel}` : `Delete ${cLabel} Servers`, pill: String(ccSrvs.length), fn: () => bulkDeleteServersList(ccSrvs, cLabel) });
     }
   } else if (customGroupId) {
     const grp = (SRV_CUSTOM_GROUPS || []).find(g => g.id === customGroupId);
     const memberSet = new Set((grp && grp.server_ids) ? grp.server_ids.map(x => +x) : []);
     const grpSrvs = (SERVERS || []).filter(s => memberSet.has(+s.id));
-    headerHtml = `<span>${esc((grp && grp.icon) || '📁')} ${esc((grp && grp.name) || (fa ? 'گروه' : 'Group'))} (${grpSrvs.length})</span>`;
-    items.push({ cls: 'is-add', lbl: fa ? '➕ افزودن سرور به این پوشه' : '➕ Add Server to Folder', fn: () => openSrvModal(0, customGroupId) });
-    items.push({ lbl: fa ? '✏️ ویرایش پوشه و سرورها' : '✏️ Edit Folder & Servers', fn: () => openSrvGroupModal(customGroupId) });
+    hdrIconHtml = `<span class="srv-dd-hdr-ico">${MC_MD_CTX_ICONS.folder}</span>`;
+    hdrTitle = (grp && grp.name) || (fa ? 'پوشه' : 'Folder');
+    hdrBadge = String(grpSrvs.length);
+    items.push({ ic: 'addCircle', cls: 'is-add', lbl: fa ? 'افزودن سرور به این پوشه' : 'Add Server to Folder', fn: () => openSrvModal(0, customGroupId) });
+    items.push({ ic: 'edit', lbl: fa ? 'ویرایش پوشه و سرورها' : 'Edit Folder & Servers', fn: () => openSrvGroupModal(customGroupId) });
     items.push({ sep: true });
-    items.push({ cls: 'is-danger', lbl: fa ? '🗑️ حذف این پوشه (حفظ سرورها)' : '🗑️ Delete Folder (Keep Servers)', fn: () => deleteSrvCustomGroupDirect(customGroupId) });
+    items.push({ ic: 'folderDel', cls: 'is-danger', lbl: fa ? 'حذف پوشه (حفظ سرورها)' : 'Delete Folder (Keep Servers)', fn: () => deleteSrvCustomGroupDirect(customGroupId) });
     if (grpSrvs.length) {
-      items.push({ cls: 'is-danger', lbl: fa ? `⚠️ حذف همه سرورهای داخل پوشه (${grpSrvs.length})` : `⚠️ Delete All Servers in Folder (${grpSrvs.length})`, fn: () => bulkDeleteServersList(grpSrvs, (grp && grp.name) || 'Folder') });
+      items.push({ ic: 'trashAll', cls: 'is-danger', lbl: fa ? 'حذف سرورهای داخل پوشه' : 'Delete Servers in Folder', pill: String(grpSrvs.length), fn: () => bulkDeleteServersList(grpSrvs, hdrTitle) });
     }
   } else if (srvId && +srvId > 0) {
     const s = (SERVERS || []).find(x => +x.id === +srvId);
     const sName = s ? s.name : ('Server #' + srvId);
     const sHost = s ? (s.host || '') : '';
-    headerHtml = `<span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:165px;">${esc(sName)}</span><span class="mono" style="font-size:.66rem; opacity:.8;">${esc(sHost)}</span>`;
+    hdrIconHtml = (s && s.country_code && typeof flagSVG === 'function')
+      ? flagSVG(s.country_code)
+      : `<span class="srv-dd-hdr-ico">${MC_MD_CTX_ICONS.server}</span>`;
+    hdrTitle = sName;
+    hdrBadge = sHost;
 
-    items.push({ cls: 'is-add', lbl: fa ? '➕ افزودن سرور جدید' : '➕ Add New Server', fn: () => openSrvModal(0, curGrpId || undefined) });
+    items.push({ ic: 'addCircle', cls: 'is-add', lbl: fa ? 'افزودن سرور جدید' : 'Add New Server', fn: () => openSrvModal(0, curGrpId || undefined) });
     items.push({ sep: true });
     items.push({
-      lbl: fa ? '✏️ ویرایش / جایگزینی سرور' : '✏️ Edit / Replace Server',
+      ic: 'edit',
+      lbl: fa ? 'ویرایش / جایگزینی سرور' : 'Edit / Replace Server',
       fn: () => {
         if (typeof openM4EditSrvModal === 'function') openM4EditSrvModal(+srvId);
         else openSrvModal(+srvId);
       }
     });
     items.push({
-      lbl: fa ? '🖥️ باز کردن ترمینال' : '🖥️ Open Terminal',
+      ic: 'terminal',
+      lbl: fa ? 'باز کردن ترمینال' : 'Open Terminal',
       fn: () => {
         if (typeof tmOpenSession === 'function' && $('tab-terminal')) {
           switchTab('terminal');
@@ -28936,14 +29134,16 @@ function openSrvContextMenu(ev, srvId, customGroupId, countryCode, countryName) 
         }
       }
     });
-    items.push({ lbl: fa ? '📡 پینگ دستی' : '📡 Ping Now', fn: () => manualPingServer(+srvId) });
+    items.push({ ic: 'radar', lbl: fa ? 'پینگ دستی' : 'Ping Now', fn: () => manualPingServer(+srvId) });
     if (curGrpId) {
-      items.push({ lbl: fa ? '➖ حذف سرور از این گروه' : '➖ Remove from This Group', fn: () => removeSrvFromCustomGroup(+srvId, curGrpId) });
+      items.push({ ic: 'removeOut', lbl: fa ? 'حذف سرور از این پوشه' : 'Remove from Folder', fn: () => removeSrvFromCustomGroup(+srvId, curGrpId) });
     } else if (Array.isArray(SRV_CUSTOM_GROUPS) && SRV_CUSTOM_GROUPS.length) {
-      items.push({ lbl: fa ? '📁 افزودن به گروه...' : '📁 Add to Group...', fn: () => openSrvGroupModal(SRV_CUSTOM_GROUPS[0].id) });
+      items.push({ ic: 'folderMove', lbl: fa ? 'انتقال به پوشه...' : 'Move to Folder...', fn: () => openSrvGroupModal(SRV_CUSTOM_GROUPS[0].id) });
     }
     items.push({
-      lbl: fa ? '↻ ریبوت سرور' : '↻ Reboot Server',
+      ic: 'reboot',
+      cls: 'is-warn',
+      lbl: fa ? 'ریبوت سرور' : 'Reboot Server',
       fn: () => {
         if (typeof runInlineSrvTweak === 'function') {
           runInlineSrvTweak(+srvId, 'reboot', fa ? 'این سرور همین الان ریبوت شود؟' : 'Reboot this server now?');
@@ -28951,28 +29151,30 @@ function openSrvContextMenu(ev, srvId, customGroupId, countryCode, countryName) 
       }
     });
     items.push({ sep: true });
-    items.push({ cls: 'is-danger', lbl: fa ? '🗑️ حذف سرور' : '🗑️ Delete Server', fn: () => delServer(+srvId) });
+    items.push({ ic: 'trash', cls: 'is-danger', lbl: fa ? 'حذف سرور' : 'Delete Server', fn: () => delServer(+srvId) });
   } else {
-    headerHtml = `<span>${fa ? 'مدیریت سرورها' : 'Servers Menu'}</span>`;
-    items.push({ cls: 'is-add', lbl: fa ? '➕ افزودن سرور جدید' : '➕ Add New Server', fn: () => openSrvModal(0, curGrpId || undefined) });
-    items.push({ lbl: fa ? '🌍 ریختن کل کشورهای خارج در یک پوشه' : '🌍 Group All Foreign Servers into 1 Folder', fn: () => groupAllForeignServersIntoFolder() });
-    items.push({ lbl: fa ? '📁 ساخت پوشه / گروه جدید' : '📁 Create Custom Group', fn: () => openSrvGroupModal('') });
+    hdrIconHtml = `<span class="srv-dd-hdr-ico">${MC_MD_CTX_ICONS.server}</span>`;
+    hdrTitle = fa ? 'مدیریت سرورها' : 'Servers';
+    items.push({ ic: 'addCircle', cls: 'is-add', lbl: fa ? 'افزودن سرور جدید' : 'Add New Server', fn: () => openSrvModal(0, curGrpId || undefined) });
+    items.push({ ic: 'folderMerge', lbl: fa ? 'ادغام کشورهای خارج در یک پوشه' : 'Group Foreign in 1 Folder', fn: () => groupAllForeignServersIntoFolder() });
+    items.push({ ic: 'folderAdd', lbl: fa ? 'ساخت پوشه جدید' : 'New Custom Folder', fn: () => openSrvGroupModal('') });
     if (hasHiddenDock) {
-      items.push({ lbl: fa ? '👁️ بازیابی گروه‌های مخفی‌شده' : '👁️ Restore Hidden Groups', fn: () => restoreAllHiddenDockGroups() });
+      items.push({ ic: 'eye', lbl: fa ? 'بازیابی گروه‌های مخفی' : 'Restore Hidden Groups', fn: () => restoreAllHiddenDockGroups() });
     }
-    items.push({ lbl: fa ? '↻ بروزرسانی همه سرورها' : '↻ Refresh All Servers', fn: () => { if (typeof probeAll === 'function') probeAll(); else loadServers(); } });
+    items.push({ ic: 'refresh', lbl: fa ? 'بروزرسانی همه سرورها' : 'Refresh All Servers', fn: () => { if (typeof probeAll === 'function') probeAll(); else loadServers(); } });
     if (curGrpId) {
       items.push({ sep: true });
-      items.push({ lbl: fa ? '✏️ ویرایش این گروه' : '✏️ Edit Current Group', fn: () => openSrvGroupModal(curGrpId) });
-      items.push({ cls: 'is-danger', lbl: fa ? '🗑️ حذف این گروه' : '🗑️ Delete Current Group', fn: () => deleteSrvCustomGroupDirect(curGrpId) });
+      items.push({ ic: 'edit', lbl: fa ? 'ویرایش این پوشه' : 'Edit Current Folder', fn: () => openSrvGroupModal(curGrpId) });
+      items.push({ ic: 'folderDel', cls: 'is-danger', lbl: fa ? 'حذف این پوشه' : 'Delete Current Folder', fn: () => deleteSrvCustomGroupDirect(curGrpId) });
     }
   }
 
   m.innerHTML = '';
-  if (headerHtml) {
+  if (hdrTitle) {
     const hdr = document.createElement('div');
     hdr.className = 'srv-dd-hdr';
-    hdr.innerHTML = headerHtml;
+    hdr.innerHTML = `<span class="srv-dd-hdr-l">${hdrIconHtml}<span class="srv-dd-hdr-title">${esc(hdrTitle)}</span></span>` +
+      (hdrBadge ? `<span class="srv-dd-hdr-badge">${esc(hdrBadge)}</span>` : '');
     m.appendChild(hdr);
   }
   items.forEach(it => {
@@ -28985,16 +29187,16 @@ function openSrvContextMenu(ev, srvId, customGroupId, countryCode, countryName) 
     const b = document.createElement('button');
     b.type = 'button';
     b.className = 'srv-dd-item' + (it.cls ? (' ' + it.cls) : '');
-    const sp = document.createElement('span');
-    sp.textContent = it.lbl;
-    b.appendChild(sp);
+    const icHtml = it.ic && MC_MD_CTX_ICONS[it.ic] ? `<span class="srv-dd-ic">${MC_MD_CTX_ICONS[it.ic]}</span>` : '';
+    const pillHtml = it.pill ? `<span class="srv-dd-pill">${esc(it.pill)}</span>` : '';
+    b.innerHTML = `${icHtml}<span class="srv-dd-lbl">${esc(it.lbl)}</span>${pillHtml}`;
     b.onclick = () => { closeSrvDropdown(); it.fn(); };
     m.appendChild(b);
   });
 
   m.classList.add('show');
-  const mw = m.offsetWidth || 225;
-  const mh = m.offsetHeight || 220;
+  const mw = m.offsetWidth || 260;
+  const mh = m.offsetHeight || 240;
   let left = ev.clientX;
   let top = ev.clientY;
   if (left + mw > window.innerWidth - 10) left = Math.max(10, window.innerWidth - mw - 10);
