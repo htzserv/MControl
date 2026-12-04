@@ -864,7 +864,23 @@ echo "=== Install Summary (source=$USED_SRC): OK=$OK_CNT [$OK_LIST] | Failed=$FA
 		if eng == "iperf3" || eng == "jq" || eng == "socat" {
 			fallbackCmd = fmt.Sprintf(` || (command -v apt-get >/dev/null 2>&1 && DEBIAN_FRONTEND=noninteractive apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq %s) || (command -v dnf >/dev/null 2>&1 && dnf install -y -q %s)`, eng, eng)
 		}
-		if req.Source == "master" {
+		if eng == "rathole" {
+			// Dedicated, self-healing Rathole installer: arch-aware, resumable downloads with retries,
+			// multiple sources, and a real execution test (never trusts a silent "installed").
+			masterPull := ""
+			if _, serr := os.Stat(filepath.Join(h.cacheDir(), "engines", "rathole")); serr == nil && req.Source != "github" {
+				masterPull = fmt.Sprintf(`rm -f /usr/local/bin/rathole /usr/bin/rathole 2>/dev/null || true
+curl -kfsSL -C - --connect-timeout 8 --max-time 90 --retry 2 %s -o /usr/local/bin/rathole 2>/dev/null && chmod 755 /usr/local/bin/rathole || rm -f /usr/local/bin/rathole
+`, sshclient.ShQuote(h.masterDistBaseURL(h.createDistToken())+"/engines/rathole"))
+			} else {
+				masterPull = "rm -f /usr/local/bin/rathole /usr/bin/rathole 2>/dev/null || true\n"
+			}
+			cmd = ratholeEnsureSh + "\n" + masterPull + `rh_ensure || exit 1
+hash -r 2>/dev/null || true
+echo "rathole installed cleanly: $BIN"
+"$BIN" --version 2>&1 | head -n 1 || true
+`
+		} else if req.Source == "master" {
 			rel := "engines/" + eng
 			if _, err := os.Stat(filepath.Join(h.cacheDir(), filepath.FromSlash(rel))); err == nil {
 				dlURL := h.masterDistBaseURL(h.createDistToken()) + "/" + rel

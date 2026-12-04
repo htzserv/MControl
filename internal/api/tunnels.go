@@ -2328,8 +2328,8 @@ keepalive_interval = 5
 
 		makeRH := func(toml string) string {
 			return fmt.Sprintf(`set -e
-BIN=$(command -v rathole 2>/dev/null || true)
-[ -n "$BIN" ] || { echo "Rathole binary not installed! Run Setup -> Install Static Bundle first." >&2; exit 1; }
+%s
+rh_ensure || exit 1
 %smkdir -p %s
 cat <<'EOF' > %s/%s.toml
 %s
@@ -2361,7 +2361,7 @@ if ! systemctl is-active --quiet %s.service; then
   exit 1
 fi
 echo "active"
-`, dualStackPrep, cfgDir, cfgDir, unit, toml, unit, t.ID, t.Name, cfgDir, unit, unit, unit, unit, unit)
+`, ratholeEnsureSh, dualStackPrep, cfgDir, cfgDir, unit, toml, unit, t.ID, t.Name, cfgDir, unit, unit, unit, unit, unit)
 		}
 		return makeRH(iranToml), makeRH(forToml)
 
@@ -4099,3 +4099,88 @@ func (h *Handler) handleCheckTunnelPorts(w http.ResponseWriter, r *http.Request)
 		"has_conflict": len(conflicts) > 0,
 	})
 }
+
+
+// ratholeEnsureSh makes sure a WORKING rathole binary exists on the target server.
+// It is arch-aware (x86_64 / aarch64 / armv7), retries downloads with resume, verifies that the
+// binary really executes (catches wrong arch, glibc, noexec mounts, SIGILL) and exports $BIN.
+const ratholeEnsureSh = `rh_works() {
+  local b="$1" rc=0
+  [ -f "$b" ] && [ -s "$b" ] || return 1
+  chmod 755 "$b" 2>/dev/null || true
+  if command -v timeout >/dev/null 2>&1; then
+    timeout 8 "$b" --version >/dev/null 2>&1 || rc=$?
+  else
+    "$b" --version >/dev/null 2>&1 || rc=$?
+  fi
+  case "$rc" in 126|127|132|139|134) return 1 ;; esac
+  return 0
+}
+rh_dl() {
+  local url="$1" out="$2" i
+  for i in 1 2 3; do
+    if command -v curl >/dev/null 2>&1; then
+      curl -fsSL -C - --connect-timeout 8 --max-time 150 --retry 2 --retry-delay 2 "$url" -o "$out" 2>/dev/null && [ -s "$out" ] && return 0
+    elif command -v wget >/dev/null 2>&1; then
+      wget -q -c -T 20 -t 2 "$url" -O "$out" 2>/dev/null && [ -s "$out" ] && return 0
+    fi
+    rm -f "$out"; sleep 2
+  done
+  return 1
+}
+rh_unzip() {
+  local z="$1" d="$2"
+  if command -v unzip >/dev/null 2>&1; then unzip -qo "$z" -d "$d" && return 0; fi
+  if command -v bsdtar >/dev/null 2>&1; then bsdtar -xf "$z" -C "$d" && return 0; fi
+  if command -v python3 >/dev/null 2>&1; then python3 -c 'import sys,zipfile; zipfile.ZipFile(sys.argv[1]).extractall(sys.argv[2])' "$z" "$d" && return 0; fi
+  if command -v apt-get >/dev/null 2>&1; then DEBIAN_FRONTEND=noninteractive apt-get install -y -qq unzip >/dev/null 2>&1 && unzip -qo "$z" -d "$d" && return 0; fi
+  if command -v dnf >/dev/null 2>&1; then dnf install -y -q unzip >/dev/null 2>&1 && unzip -qo "$z" -d "$d" && return 0; fi
+  if command -v yum >/dev/null 2>&1; then yum install -y -q unzip >/dev/null 2>&1 && unzip -qo "$z" -d "$d" && return 0; fi
+  return 1
+}
+rh_ensure() {
+  BIN=""
+  local c
+  for c in /usr/local/bin/rathole /usr/bin/rathole /opt/mcontrol/bin/rathole "$(command -v rathole 2>/dev/null)"; do
+    [ -n "$c" ] && rh_works "$c" && { BIN="$c"; return 0; }
+  done
+  echo "Rathole missing or broken - auto-installing..." >&2
+  local m t TMPR; m=$(uname -m 2>/dev/null)
+  case "$m" in
+    x86_64|amd64) t="x86_64-unknown-linux-musl" ;;
+    aarch64|arm64) t="aarch64-unknown-linux-musl" ;;
+    armv7*|armv8l) t="armv7-unknown-linux-musleabihf" ;;
+    arm*) t="arm-unknown-linux-musleabihf" ;;
+    *) echo "Unsupported CPU architecture for Rathole: $m" >&2; return 1 ;;
+  esac
+  TMPR=$(mktemp -d); mkdir -p "$TMPR/x"
+  local u ok=0
+  for u in "https://github.com/rapiz1/rathole/releases/latest/download/rathole-$t.zip" "https://github.com/rapiz1/rathole/releases/download/v0.5.0/rathole-$t.zip"; do
+    if rh_dl "$u" "$TMPR/r.zip" && rh_unzip "$TMPR/r.zip" "$TMPR/x" && [ -s "$TMPR/x/rathole" ]; then ok=1; break; fi
+  done
+  if [ "$ok" != "1" ] && [ "$t" = "x86_64-unknown-linux-musl" ]; then
+    for u in "https://github.com/htzserv/MControl/releases/download/bundle-latest/mcontrol-bundle-linux-amd64.tar.gz"; do
+      if rh_dl "$u" "$TMPR/b.tgz" && tar -xzf "$TMPR/b.tgz" -C "$TMPR/x" bin/rathole 2>/dev/null && [ -s "$TMPR/x/bin/rathole" ]; then
+        mv -f "$TMPR/x/bin/rathole" "$TMPR/x/rathole"; ok=1; break
+      fi
+    done
+  fi
+  if [ "$ok" != "1" ]; then
+    rm -rf "$TMPR"
+    echo "Rathole download failed on this server (GitHub unreachable?). In the panel: Setup -> upload rathole to Master Cache, then Install Rathole from Master." >&2
+    return 1
+  fi
+  local d
+  for d in /usr/local/bin /opt/mcontrol/bin /root/.mcontrol/bin; do
+    mkdir -p "$d" 2>/dev/null || continue
+    rm -f "$d/rathole" 2>/dev/null || true
+    if install -m 755 "$TMPR/x/rathole" "$d/rathole" 2>/dev/null && rh_works "$d/rathole"; then
+      BIN="$d/rathole"; break
+    fi
+  done
+  rm -rf "$TMPR"
+  [ -n "$BIN" ] || { echo "Rathole installed but cannot execute here (noexec mount / incompatible CPU)." >&2; return 1; }
+  echo "Rathole ready: $BIN"
+  return 0
+}
+`
