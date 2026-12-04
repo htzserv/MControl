@@ -224,42 +224,32 @@ find_bin() {
   return 1
 }
 
-check_bin_exec() {
-  local b="$1" p="$2" rc=0
-  case "$b" in
-    bh|backhaul) timeout 2 "$p" -v >/dev/null 2>&1; rc=$? ;;
-    xray)        timeout 2 "$p" version >/dev/null 2>&1; rc=$? ;;
-    speedtest|speedtest-cli) timeout 2 "$p" --accept-license --accept-gdpr --version >/dev/null 2>&1; rc=$? ;;
-    *)           timeout 2 "$p" --version >/dev/null 2>&1; rc=$? ;;
-  esac
-  if [ "$rc" -eq 126 ] || [ "$rc" -eq 127 ]; then
-    return 1
-  fi
-  return 0
-}
-
 extract_semver() {
   printf '%s\n' "$1" | head -n 6 | sed -E 's/\x1B\[[0-9;]*[mK]//g' | grep -oE 'v?[0-9]+\.[0-9]+(\.[0-9]+)?([-._][A-Za-z0-9]+)*' | head -n 1
 }
 
-get_ver() {
-  local b="$1" p="$2" raw="" rv="" v=""
-  [ -n "$p" ] || return 0
+# Single-pass fast probe: checks binary executability AND extracts version in 1 invocation
+probe_bin_ver() {
+  local b="$1" p="$2" raw="" rc=0 rv="" v=""
+  [ -n "$p" ] || return 1
   case "$b" in
     bh|backhaul)
-      raw=$(timeout 2 "$p" -v 2>&1 || true)
+      raw=$(timeout 1 "$p" -v 2>&1); rc=$?
+      [ "$rc" -eq 126 ] || [ "$rc" -eq 127 ] && return 1
       v=$(extract_semver "$raw")
-      [ -z "$v" ] && { raw=$(timeout 2 "$p" --version 2>&1 || true); v=$(extract_semver "$raw"); }
+      [ -z "$v" ] && { raw=$(timeout 1 "$p" --version 2>&1 || true); v=$(extract_semver "$raw"); }
       printf '%s\n' "$v"
       return 0
       ;;
     xray)
-      raw=$(timeout 2 "$p" version 2>&1 | head -n 2 || true)
-      extract_semver "$raw"
+      raw=$(timeout 1 "$p" version 2>&1); rc=$?
+      [ "$rc" -eq 126 ] || [ "$rc" -eq 127 ] && return 1
+      extract_semver "$(printf '%s\n' "$raw" | head -n 2)"
       return 0
       ;;
     rathole)
-      raw=$(timeout 2 "$p" --version 2>&1 || timeout 2 "$p" -V 2>&1 || true)
+      raw=$(timeout 1 "$p" --version 2>&1); rc=$?
+      [ "$rc" -eq 126 ] || [ "$rc" -eq 127 ] && return 1
       rv=$(printf '%s\n' "$raw" | grep -iE 'Build[[:space:]]+Version|Package[[:space:]]+Version|Semver' | head -n 1 || true)
       [ -z "$rv" ] && rv=$(printf '%s\n' "$raw" | grep -iE '^rathole[[:space:]]+v?[0-9]+\.[0-9]+' | head -n 1 || true)
       [ -z "$rv" ] && rv=$(printf '%s\n' "$raw" | grep -ivE 'timestamp|commit|rustc|cargo|target|profile|features|date' | grep -E 'v?[0-9]+\.[0-9]+(\.[0-9]+)?' | head -n 1 || true)
@@ -267,41 +257,33 @@ get_ver() {
       return 0
       ;;
     speedtest|speedtest-cli)
-      raw=$(timeout 2 "$p" --accept-license --accept-gdpr --version 2>&1 || timeout 2 "$p" --version 2>&1 || true)
+      raw=$(timeout 1 "$p" --accept-license --accept-gdpr --version 2>&1); rc=$?
+      [ "$rc" -eq 126 ] || [ "$rc" -eq 127 ] && return 1
       extract_semver "$raw"
       return 0
       ;;
     *)
-      for flag in --version -v -V version; do
-        raw=$(timeout 2 "$p" "$flag" 2>&1 || true)
+      raw=$(timeout 1 "$p" --version 2>&1); rc=$?
+      [ "$rc" -eq 126 ] || [ "$rc" -eq 127 ] && return 1
+      v=$(extract_semver "$raw")
+      if [ -z "$v" ]; then
+        raw=$(timeout 1 "$p" -v 2>&1 || true)
         v=$(extract_semver "$raw")
-        if [ -n "$v" ]; then
-          printf '%s\n' "$v"
-          return 0
-        fi
-      done
+      fi
+      printf '%s\n' "$v"
       return 0
       ;;
   esac
 }
 
-probe_one() {
-  local b="$1" p=""
-  p=$(find_bin "$b" || true)
-  [ -n "$p" ] || return 1
-  check_bin_exec "$b" "$p" || return 1
-  echo "$p"
-  return 0
-}
-
-ip3=0; ip3_v=""; p=$(probe_one iperf3 || true); [ -n "$p" ] && { ip3=1; ip3_v=$(get_ver iperf3 "$p"); }
-sp=0; sp_v=""; p=$(probe_one speedtest || probe_one speedtest-cli || true); [ -n "$p" ] && { sp=1; sp_v=$(get_ver speedtest "$p"); }
-jqo=0; jq_v=""; p=$(probe_one jq || true); [ -n "$p" ] && { jqo=1; jq_v=$(get_ver jq "$p"); }
-bh=0; bh_v=""; p=$(probe_one bh || probe_one backhaul || true); [ -n "$p" ] && { bh=1; bh_v=$(get_ver bh "$p"); }
-xr=0; xr_v=""; p=$(probe_one xray || true); [ -n "$p" ] && { xr=1; xr_v=$(get_ver xray "$p"); }
-rh=0; rh_v=""; p=$(probe_one rathole || true); [ -n "$p" ] && { rh=1; rh_v=$(get_ver rathole "$p"); }
-pq=0; pq_v=""; p=$(probe_one paqet || true); [ -n "$p" ] && { pq=1; pq_v=$(get_ver paqet "$p"); }
-rl=0; rl_v=""; p=$(probe_one realm || true); [ -n "$p" ] && { rl=1; rl_v=$(get_ver realm "$p"); }
+ip3=0; ip3_v=""; p=$(find_bin iperf3 || true); [ -n "$p" ] && ip3_v=$(probe_bin_ver iperf3 "$p") && ip3=1
+sp=0;  sp_v="";  p=$(find_bin speedtest || find_bin speedtest-cli || true); [ -n "$p" ] && sp_v=$(probe_bin_ver speedtest "$p") && sp=1
+jqo=0; jq_v="";  p=$(find_bin jq || true); [ -n "$p" ] && jq_v=$(probe_bin_ver jq "$p") && jqo=1
+bh=0;  bh_v="";  p=$(find_bin bh || find_bin backhaul || true); [ -n "$p" ] && bh_v=$(probe_bin_ver bh "$p") && bh=1
+xr=0;  xr_v="";  p=$(find_bin xray || true); [ -n "$p" ] && xr_v=$(probe_bin_ver xray "$p") && xr=1
+rh=0;  rh_v="";  p=$(find_bin rathole || true); [ -n "$p" ] && rh_v=$(probe_bin_ver rathole "$p") && rh=1
+pq=0;  pq_v="";  p=$(find_bin paqet || true); [ -n "$p" ] && pq_v=$(probe_bin_ver paqet "$p") && pq=1
+rl=0;  rl_v="";  p=$(find_bin realm || true); [ -n "$p" ] && rl_v=$(probe_bin_ver realm "$p") && rl=1
 km=0; [ "$(cat /proc/sys/net/ipv4/ip_forward 2>/dev/null)" = "1" ] && km=1
 ag=0; ag_v=""; if systemctl is-active --quiet mcontrol-agent.service 2>/dev/null; then ag=1; ag_v="v4.1"; fi
 mc_tuns=""
@@ -1409,13 +1391,13 @@ func evaluateBinInfo(installed map[string]bool, versions, latest map[string]stri
 			outdated = append(outdated, k)
 		}
 	}
-	// Flag update needed when any installed binary version mismatches latest OR core Backhaul is missing
-	needs := len(outdated) > 0 || !installed["backhaul"]
+	// Flag update needed whenever ANY core binary is missing OR version mismatches latest
+	needs := len(outdated) > 0 || len(missing) > 0
 	return needs, outdated, missing
 }
 
 func (h *Handler) inspectOneServerBins(srv *db.Server, latest map[string]string) ServerBinInfo {
-	res := h.runOnServer(srv, setupInspectScript, 12*time.Second)
+	res := h.runOnServer(srv, setupInspectScript, 20*time.Second)
 	if res.Err != nil && strings.TrimSpace(res.Output) == "" {
 		return ServerBinInfo{Checked: false, Outdated: []string{}, Missing: []string{}, Installed: map[string]bool{}, Versions: map[string]string{}}
 	}
@@ -1575,7 +1557,7 @@ func (h *Handler) handleServersBinariesStatus(w http.ResponseWriter, r *http.Req
 	if len(toInspect) > 0 {
 		var mu sync.Mutex
 		var wg sync.WaitGroup
-		sem := make(chan struct{}, 6)
+		sem := make(chan struct{}, 12)
 		for _, sid := range toInspect {
 			id := sid
 			wg.Add(1)

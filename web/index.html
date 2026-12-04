@@ -10250,6 +10250,43 @@ body.light-mode .te-test-res.is-err { color: #dc2626; }
   animation: srvVbtnSpin .9s linear infinite;
 }
 
+
+/* ═════════ OUTSIDE-LEFT SHARED / DUPLICATE IP BADGE ON SERVER ROWS ═════════ */
+#servers-grid,
+.srv-stage {
+  overflow: visible !important;
+}
+#servers-grid .srv-row-wrap {
+  position: relative !important;
+  overflow: visible !important;
+}
+#servers-grid .srv-row-wrap > .srv-dup-ip-pill {
+  position: absolute;
+  inset-inline-start: -48px;
+  top: 15px;
+  z-index: 6;
+  padding: 3px 8px;
+  border-radius: 999px;
+  box-shadow: 0 4px 12px -4px rgba(0, 0, 0, .5);
+  background: color-mix(in srgb, var(--dup-col, #f59e0b) 16%, var(--surface, #0f172a));
+}
+@media (max-width: 1180px) {
+  body:not(.tp-srv-dupip) #servers-grid {
+    padding-inline-start: 46px;
+  }
+}
+@media (max-width: 720px) {
+  body:not(.tp-srv-dupip) #servers-grid {
+    padding-inline-start: 0 !important;
+  }
+  #servers-grid .srv-row-wrap > .srv-dup-ip-pill {
+    top: -9px;
+    inset-inline-start: 14px;
+    padding: 1px 7px;
+    font-size: .6rem;
+  }
+}
+
 </style>
 </head>
 <body data-theme="mdesign" data-navx="dock" data-card="glass" data-btn="pill" data-bg="aurora" data-font="sans" data-den="cozy" data-srv="grid" data-stat="tiles">
@@ -16158,6 +16195,7 @@ function renderServerCard(s) {
     : `<span style="font-size:.74rem; color:var(--muted);">—</span>`;
 
   return `<div class="srv-row-wrap role-${esc(s.role)} ${on ? 'srv-online' : 'srv-offline'} ${isOpen}" data-srv-id="${id}">
+    ${(() => { const di = (typeof getServerDupIpInfo === 'function') ? getServerDupIpInfo(s) : null; if (!di) return ''; const faD = (typeof lang !== 'undefined' && lang === 'fa'); const tip = (faD ? 'آی‌پی مشترک با: ' : 'Same IP as: ') + di.others.join(', '); return `<span class="srv-dup-ip-pill" style="--dup-col:${di.color};" title="${esc(tip)}" onclick="event.stopPropagation()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>#${di.groupNum}</span>`; })()}
     <div class="srv-row-head" onclick="toggleServerRow(${id}, this)">
       <div class="srv-head-name">
         <div style="display:flex; align-items:center; gap:8px; min-width:0;">
@@ -16167,7 +16205,7 @@ function renderServerCard(s) {
           ${role}${(SRV_TAGS[String(id)]||[]).map(tg => `<span class="srv-tag-badge">#${esc(tg)}</span>`).join('')}
         </div>
         <div class="srv-mob-meta">
-          <span class="srv-ip-copy" title="Click to copy IP" onclick="event.stopPropagation(); copyText('${esc(s.host)}','IP')">${esc(s.host)}</span>${(() => { const di = (typeof getServerDupIpInfo === 'function') ? getServerDupIpInfo(s) : null; if (!di) return ''; const faD = (typeof lang !== 'undefined' && lang === 'fa'); const tip = (faD ? 'آی‌پی مشترک با: ' : 'Same IP as: ') + di.others.join(', '); return `<span class="srv-dup-ip-pill" style="--dup-col:${di.color};" title="${esc(tip)}" onclick="event.stopPropagation()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>#${di.groupNum}</span>`; })()}
+          <span class="srv-ip-copy" title="Click to copy IP" onclick="event.stopPropagation(); copyText('${esc(s.host)}','IP')">${esc(s.host)}</span>
           <span class="badge ${pingBadgeClass(s.ping_ms)} ping-pill-inline" data-srv-ping-wrap="${id}" style="padding:1px 6px; font-size:.62rem;">${flagSVG('IR')}<span data-srv-ping="${id}">${esc(s.ping_ms || '---')}</span></span>
           ${s.reverse_ping_ms ? `<span class="badge ${pingBadgeClass(s.reverse_ping_ms)} ping-pill-inline" data-srv-rev-ping-wrap="${id}" style="padding:1px 6px; font-size:.62rem;" title="Reverse Ping (Server → Master)">↩️<span data-srv-rev-ping="${id}">${esc(s.reverse_ping_ms)}</span></span>` : ''}
           <span>CPU <b style="color:var(--accent);">${esc(s.cpu || '0%')}</b> • RAM <b style="color:var(--pink);">${esc(s.ram || '0%')}</b></span>
