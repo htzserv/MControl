@@ -342,32 +342,6 @@ hr { border: none; border-top: 1px solid var(--border); margin: 22px 0; }
 .field select option { background: var(--surface); color: var(--text); }
 .flag-svg { width: 18px; height: 13px; border-radius: 2px; display: inline-block; vertical-align: -2px; box-shadow: 0 1px 3px rgba(0,0,0,.3); flex-shrink: 0; }
 
-/* Sleek Vertical Glass Telemetry Dock (crisp 18px radius, micro bars, hairline dividers) */
-.side-orbs {
-  position: fixed; inset-inline-start: 14px; top: 50%; transform: translateY(-50%); z-index: 950;
-  display: none; flex-direction: column; width: 78px; padding: 6px;
-  background: color-mix(in srgb, var(--surface) 78%, transparent);
-  border: 1px solid color-mix(in srgb, var(--border) 90%, transparent);
-  border-radius: 18px;
-  backdrop-filter: blur(var(--blur)) saturate(160%); -webkit-backdrop-filter: blur(var(--blur)) saturate(160%);
-  box-shadow: inset 0 1px 0 rgba(255,255,255,.10), 0 14px 34px rgba(0,0,0,.38);
-}
-.side-orbs.visible { display: flex; }
-body[data-navx="side"] .side-orbs, body[data-navx="rail"] .side-orbs { inset-inline-start: auto; inset-inline-end: 14px; }
-.stat-orb {
-  padding: 9px 6px; border-radius: 11px;
-  display: flex; flex-direction: column; align-items: center; justify-content: center;
-  cursor: pointer; transition: background .16s, transform .14s;
-}
-.stat-orb:hover { background: var(--row); transform: scale(1.03); }
-.orb-div { height: 1px; margin: 2px 8px; background: color-mix(in srgb, var(--border) 60%, transparent); }
-.stat-orb .orb-lbl { font-size: .54rem; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: .7px; display: flex; align-items: center; gap: 4px; }
-.stat-orb .orb-dot { width: 5px; height: 5px; border-radius: 50%; display: inline-block; }
-.stat-orb .orb-val { font-family: var(--ff-m); font-size: .72rem; font-weight: 700; margin-top: 3px; white-space: nowrap; }
-.orb-bar { width: 46px; height: 3px; border-radius: 99px; background: var(--row); margin-top: 5px; overflow: hidden; }
-.orb-bar > i { display: block; height: 100%; border-radius: inherit; transition: width .35s ease; }
-@media (max-width: 960px) { .side-orbs { display: none !important; } }
-
 /* ═════════ Redesigned Animated Login Screen ═════════ */
 #login-screen {
   position: fixed; inset: 0; z-index: 3000; display: none;
@@ -9650,6 +9624,339 @@ body[data-palette="amoled"]:not(.light-mode) .mc-tt-card {
   white-space: nowrap;
 }
 
+
+/* ═════════ TUNNEL CARD VERTICAL UPWARD ICON PILLS ═════════ */
+#tunnels-list .tun-card,
+#tunnels-list .tun-card-body,
+#tunnels-list .tun-card-actions {
+  overflow: visible !important;
+}
+#tunnels-list .tun-card-actions {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding-top: 6px;
+}
+
+/* ═════════ EXPANDED HIGH-CONTRAST DISTINCT HEARTBEAT STYLES (18 STYLES) ═════════ */
+body[data-beat="wave"] .mon-hb-bars {
+  height: 26px !important;
+  align-items: flex-end !important;
+  gap: 3px !important;
+}
+body[data-beat="wave"] .mon-hb {
+  border-radius: 4px 4px 2px 2px !important;
+  height: 62% !important;
+}
+body[data-beat="wave"] .mon-hb:nth-child(3n)   { height: 98% !important; }
+body[data-beat="wave"] .mon-hb:nth-child(3n+1) { height: 48% !important; }
+body[data-beat="wave"] .mon-hb:nth-child(5n)   { height: 82% !important; }
+body[data-beat="wave"] .mon-hb.down            { height: 30% !important; }
+
+body[data-beat="neon"] .mon-hb-bars {
+  height: 26px !important;
+  gap: 4px !important;
+  align-items: center !important;
+}
+body[data-beat="neon"] .mon-hb {
+  width: 3px !important;
+  justify-self: center;
+  height: 100% !important;
+  border-radius: 999px !important;
+}
+body[data-beat="neon"] .mon-hb.up   { background: #22d3ee !important; box-shadow: 0 0 8px #22d3ee, 0 0 14px rgba(34,211,238,.55) !important; }
+body[data-beat="neon"] .mon-hb.warn { background: #facc15 !important; box-shadow: 0 0 8px #facc15, 0 0 14px rgba(250,204,21,.55) !important; }
+body[data-beat="neon"] .mon-hb.down { background: #fb7185 !important; box-shadow: 0 0 8px #f43f5e, 0 0 14px rgba(244,63,94,.65) !important; }
+
+body[data-beat="ribbon"] .mon-hb-bars {
+  height: 12px !important;
+  gap: 0px !important;
+  border-radius: 999px !important;
+  overflow: hidden !important;
+  background: rgba(148, 163, 184, .14);
+}
+body[data-beat="ribbon"] .mon-hb {
+  height: 100% !important;
+  border-radius: 0 !important;
+  border-inline-end: 1px solid rgba(0, 0, 0, .16);
+}
+body[data-beat="ribbon"] .mon-hb:last-child { border-inline-end: none; }
+
+body[data-beat="led"] .mon-hb-bars {
+  height: 24px !important;
+  gap: 3px !important;
+  align-items: stretch !important;
+}
+body[data-beat="led"] .mon-hb {
+  height: 100% !important;
+  border-radius: 2px !important;
+  background-image: repeating-linear-gradient(to bottom, transparent 0px, transparent 4px, rgba(6, 11, 22, .72) 4px, rgba(6, 11, 22, .72) 6px) !important;
+}
+
+body[data-beat="brick"] .mon-hb-bars {
+  height: 14px !important;
+  gap: 3px !important;
+  align-items: center !important;
+}
+body[data-beat="brick"] .mon-hb {
+  height: 11px !important;
+  border-radius: 4px !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .28), inset 0 -1px 0 rgba(0, 0, 0, .28);
+}
+
+body[data-beat="heart"] .mon-card .mon-hb-bars > .mon-hb,
+body[data-beat="heart"] .mon-hb {
+  width: 100% !important;
+  max-width: 15px !important;
+  height: auto !important;
+  aspect-ratio: 1 !important;
+  justify-self: center;
+  border-radius: 0 !important;
+  clip-path: polygon(50% 88%, 12% 50%, 6% 32%, 18% 14%, 36% 14%, 50% 28%, 64% 14%, 82% 14%, 94% 32%, 88% 50%) !important;
+}
+
+
+/* ═════════ FORCE VERTICAL UPWARD ICON PILLS ON TUNNEL & MONITOR CARDS ═════════ */
+#tunnels-list .tun-card-actions,
+body.tp-tun-cols-3 #tunnels-list .tun-card-actions,
+body.tp-tun-cols-4 #tunnels-list .tun-card-actions {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  flex-wrap: wrap !important;
+  gap: 10px !important;
+  padding-top: 10px !important;
+  overflow: visible !important;
+}
+#tunnels-list .tun-card-actions .srv-vbtn-slot,
+.mon-card .srv-vbtn-slot {
+  width: 36px !important;
+  height: 36px !important;
+  flex: 0 0 36px !important;
+}
+#tunnels-list .tun-card-actions .srv-vbtn,
+.mon-card .srv-vbtn {
+  min-width: 36px !important;
+  min-height: 36px !important;
+  padding: 0 !important;
+  border-radius: 18px !important;
+  flex-direction: column-reverse !important;
+  justify-content: flex-start !important;
+}
+.mon-card,
+.mon-head {
+  overflow: visible !important;
+}
+
+/* ═════════ DRAMATICALLY DISTINCT HEARTBEAT STYLES (OVERRIDES UPTIME THEME DEFAULTS) ═════════ */
+body[data-beat]:not([data-beat="inherit"]) .mon-card .mon-hb-bars {
+  height: 28px !important;
+  align-items: center !important;
+  gap: 4px !important;
+}
+body[data-beat]:not([data-beat="inherit"]) .mon-card .mon-hb {
+  width: 100% !important;
+  min-width: 0 !important;
+  transition: transform .16s ease, filter .16s ease, box-shadow .16s ease !important;
+}
+
+/* 1. Capsules (Tall Rounded Pills) */
+body[data-beat="pill"] .mon-card .mon-hb-bars { gap: 4px !important; }
+body[data-beat="pill"] .mon-card .mon-hb {
+  height: 26px !important;
+  max-width: 10px !important;
+  justify-self: center;
+  border-radius: 999px !important;
+}
+
+/* 2. Equalizer Wave (Rhythmic Varying Heights) */
+body[data-beat="wave"] .mon-card .mon-hb-bars {
+  height: 28px !important;
+  align-items: flex-end !important;
+  gap: 3px !important;
+}
+body[data-beat="wave"] .mon-card .mon-hb {
+  border-radius: 5px 5px 2px 2px !important;
+  height: 14px !important;
+}
+body[data-beat="wave"] .mon-card .mon-hb:nth-child(2n)   { height: 22px !important; }
+body[data-beat="wave"] .mon-card .mon-hb:nth-child(3n)   { height: 28px !important; }
+body[data-beat="wave"] .mon-card .mon-hb:nth-child(5n)   { height: 18px !important; }
+body[data-beat="wave"] .mon-card .mon-hb.down            { height: 9px !important; }
+
+/* 3. Neon Laser (Ultra-Slim Glowing Vertical Beams) */
+body[data-beat="neon"] .mon-card .mon-hb-bars { gap: 5px !important; }
+body[data-beat="neon"] .mon-card .mon-hb {
+  width: 3px !important;
+  max-width: 3px !important;
+  height: 26px !important;
+  justify-self: center;
+  border-radius: 999px !important;
+}
+body[data-beat="neon"] .mon-card .mon-hb.up   { background: #22d3ee !important; box-shadow: 0 0 8px #22d3ee, 0 0 15px rgba(34,211,238,.65) !important; }
+body[data-beat="neon"] .mon-card .mon-hb.warn { background: #facc15 !important; box-shadow: 0 0 8px #facc15, 0 0 15px rgba(250,204,21,.65) !important; }
+body[data-beat="neon"] .mon-card .mon-hb.down { background: #fb7185 !important; box-shadow: 0 0 9px #f43f5e, 0 0 16px rgba(244,63,94,.75) !important; }
+
+/* 4. Continuous Ribbon (Seamless Joined Progress Bar) */
+body[data-beat="ribbon"] .mon-card .mon-hb-bars {
+  height: 13px !important;
+  gap: 0px !important;
+  border-radius: 999px !important;
+  overflow: hidden !important;
+  background: rgba(148, 163, 184, .14);
+  padding: 0 !important;
+}
+body[data-beat="ribbon"] .mon-card .mon-hb {
+  height: 13px !important;
+  border-radius: 0 !important;
+  border-inline-end: 1px solid rgba(0, 0, 0, .18);
+}
+body[data-beat="ribbon"] .mon-card .mon-hb:last-child { border-inline-end: none; }
+
+/* 5. LED Matrix Stack (Segmented Digital VU Bars) */
+body[data-beat="led"] .mon-card .mon-hb-bars { height: 26px !important; gap: 3px !important; }
+body[data-beat="led"] .mon-card .mon-hb {
+  height: 26px !important;
+  border-radius: 2px !important;
+  background-image: repeating-linear-gradient(to bottom, transparent 0px, transparent 4px, rgba(5, 10, 20, .82) 4px, rgba(5, 10, 20, .82) 6.5px) !important;
+}
+
+/* 6. Wide Bricks (Chunky Horizontal Tiles) */
+body[data-beat="brick"] .mon-card .mon-hb-bars { height: 14px !important; gap: 3px !important; }
+body[data-beat="brick"] .mon-card .mon-hb {
+  height: 12px !important;
+  border-radius: 4px !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .32), inset 0 -1px 0 rgba(0, 0, 0, .32);
+}
+
+/* 7. Square Blocks (Crisp 1:1 Squares) */
+body[data-beat="block"] .mon-card .mon-hb-bars { height: 16px !important; gap: 4px !important; }
+body[data-beat="block"] .mon-card .mon-hb {
+  width: 13px !important;
+  max-width: 13px !important;
+  height: 13px !important;
+  justify-self: center;
+  border-radius: 3px !important;
+}
+
+/* 8. Signal Dots (Round Circles) */
+body[data-beat="dots"] .mon-card .mon-hb-bars { height: 16px !important; gap: 4px !important; }
+body[data-beat="dots"] .mon-card .mon-hb {
+  width: 12px !important;
+  max-width: 12px !important;
+  height: 12px !important;
+  justify-self: center;
+  border-radius: 50% !important;
+}
+
+/* 9. Hollow Rings (Outlined Circles) */
+body[data-beat="loop"] .mon-card .mon-hb-bars { height: 18px !important; gap: 4px !important; }
+body[data-beat="loop"] .mon-card .mon-hb {
+  width: 14px !important;
+  max-width: 14px !important;
+  height: 14px !important;
+  justify-self: center;
+  border-radius: 50% !important;
+  background: transparent !important;
+  border: 2.5px solid color-mix(in srgb, var(--muted) 35%, transparent) !important;
+}
+body[data-beat="loop"] .mon-card .mon-hb.up   { border-color: var(--green) !important; }
+body[data-beat="loop"] .mon-card .mon-hb.warn { border-color: var(--yellow) !important; }
+body[data-beat="loop"] .mon-card .mon-hb.down { border-color: var(--red) !important; }
+
+/* 10. Diamonds (45-deg Rotated Rhombus) */
+body[data-beat="diamond"] .mon-card .mon-hb-bars { height: 20px !important; gap: 4px !important; }
+body[data-beat="diamond"] .mon-card .mon-hb {
+  width: 15px !important;
+  max-width: 15px !important;
+  height: 15px !important;
+  justify-self: center;
+  border-radius: 0 !important;
+  clip-path: polygon(50% 0%, 100% 50%, 50% 100%, 0% 50%) !important;
+}
+
+/* 11. Honeycomb (Hexagons) */
+body[data-beat="hex"] .mon-card .mon-hb-bars { height: 20px !important; gap: 3px !important; }
+body[data-beat="hex"] .mon-card .mon-hb {
+  width: 16px !important;
+  max-width: 16px !important;
+  height: 16px !important;
+  justify-self: center;
+  border-radius: 0 !important;
+  clip-path: polygon(25% 4%, 75% 4%, 100% 50%, 75% 96%, 25% 96%, 0% 50%) !important;
+}
+
+/* 12. Chevrons (Forward Arrowheads) */
+body[data-beat="chevron"] .mon-card .mon-hb-bars { height: 20px !important; gap: 2px !important; }
+body[data-beat="chevron"] .mon-card .mon-hb {
+  width: 15px !important;
+  max-width: 15px !important;
+  height: 16px !important;
+  justify-self: center;
+  border-radius: 0 !important;
+  clip-path: polygon(0% 0%, 62% 0%, 100% 50%, 62% 100%, 0% 100%, 38% 50%) !important;
+}
+
+/* 13. Slanted Ticks (Diagonal Parallelograms) */
+body[data-beat="slash"] .mon-card .mon-hb-bars { height: 22px !important; gap: 2px !important; }
+body[data-beat="slash"] .mon-card .mon-hb {
+  height: 22px !important;
+  border-radius: 0 !important;
+  clip-path: polygon(28% 0%, 100% 0%, 72% 100%, 0% 100%) !important;
+}
+
+/* 14. Crosses (+ Medical / Status Crosses) */
+body[data-beat="cross"] .mon-card .mon-hb-bars { height: 20px !important; gap: 4px !important; }
+body[data-beat="cross"] .mon-card .mon-hb {
+  width: 15px !important;
+  max-width: 15px !important;
+  height: 15px !important;
+  justify-self: center;
+  border-radius: 0 !important;
+  clip-path: polygon(34% 0%, 66% 0%, 66% 34%, 100% 34%, 100% 66%, 66% 66%, 66% 100%, 34% 100%, 34% 66%, 0% 66%, 0% 34%, 34% 34%) !important;
+}
+
+/* 15. ECG Cardiac Pulse (Sharp Zigzag Waveform) */
+body[data-beat="ecg"] .mon-card .mon-hb-bars { height: 26px !important; gap: 2px !important; }
+body[data-beat="ecg"] .mon-card .mon-hb {
+  height: 24px !important;
+  border-radius: 0 !important;
+  clip-path: polygon(0% 55%, 25% 55%, 42% 8%, 58% 92%, 75% 42%, 100% 42%, 100% 60%, 78% 60%, 58% 100%, 42% 24%, 28% 68%, 0% 68%) !important;
+}
+
+/* 16. Heart Pulse (Hearts) */
+body[data-beat="heart"] .mon-card .mon-hb-bars { height: 20px !important; gap: 4px !important; }
+body[data-beat="heart"] .mon-card .mon-hb {
+  width: 16px !important;
+  max-width: 16px !important;
+  height: 15px !important;
+  justify-self: center;
+  border-radius: 0 !important;
+  clip-path: polygon(50% 92%, 10% 52%, 4% 32%, 18% 12%, 36% 12%, 50% 28%, 64% 12%, 82% 12%, 96% 32%, 90% 52%) !important;
+}
+
+/* 17. Live Beacon (Capsules with Glowing Pulsing Tip) */
+body[data-beat="beacon"] .mon-card .mon-hb-bars { height: 24px !important; gap: 4px !important; }
+body[data-beat="beacon"] .mon-card .mon-hb {
+  height: 22px !important;
+  max-width: 9px !important;
+  justify-self: center;
+  border-radius: 999px !important;
+}
+body[data-beat="beacon"] .mon-card .mon-hb:last-child {
+  transform: scaleY(1.16);
+  box-shadow: 0 0 12px currentColor !important;
+}
+
+/* 18. Segmented Line (Thin Horizontal Dash Line) */
+body[data-beat="line"] .mon-card .mon-hb-bars { height: 12px !important; gap: 3px !important; }
+body[data-beat="line"] .mon-card .mon-hb {
+  height: 5px !important;
+  border-radius: 999px !important;
+}
+
 </style>
 </head>
 <body data-theme="mdesign" data-navx="dock" data-card="glass" data-btn="pill" data-bg="aurora" data-font="sans" data-den="cozy" data-srv="grid" data-stat="tiles">
@@ -10243,30 +10550,6 @@ body[data-palette="amoled"]:not(.light-mode) .mc-tt-card {
     </div>
   </div>
 
-  <!-- Sleek Vertical Glass Telemetry Dock -->
-  <div class="side-orbs" id="side-orbs">
-    <div class="stat-orb" title="Control Server CPU" data-go="overview">
-      <span class="orb-lbl"><i class="orb-dot" style="background:var(--accent);"></i>CPU</span>
-      <span class="orb-val" id="orb-cpu" style="color:var(--accent);">0%</span>
-      <span class="orb-bar"><i id="orb-cpu-bar" style="width:0%; background:var(--accent);"></i></span>
-    </div>
-    <div class="orb-div"></div>
-    <div class="stat-orb" title="Control Server RAM" data-go="overview">
-      <span class="orb-lbl"><i class="orb-dot" style="background:var(--pink);"></i>RAM</span>
-      <span class="orb-val" id="orb-ram" style="color:var(--pink);">0%</span>
-      <span class="orb-bar"><i id="orb-ram-bar" style="width:0%; background:var(--pink);"></i></span>
-    </div>
-    <div class="orb-div"></div>
-    <div class="stat-orb" title="Live Download Speed" data-go="overview">
-      <span class="orb-lbl"><i class="orb-dot" style="background:var(--green);"></i>DOWN</span>
-      <span class="orb-val" id="orb-rx" style="color:var(--green); font-size:.64rem;">↓ 0 B/s</span>
-    </div>
-    <div class="orb-div"></div>
-    <div class="stat-orb" title="Live Upload Speed" data-go="overview">
-      <span class="orb-lbl"><i class="orb-dot" style="background:var(--yellow);"></i>UP</span>
-      <span class="orb-val" id="orb-tx" style="color:var(--yellow); font-size:.64rem;">↑ 0 B/s</span>
-    </div>
-  </div>
 
   <main class="main-wrap"><div class="main-inner">
     <div id="mc-broadcast-bar" role="status">
@@ -10935,6 +11218,7 @@ body[data-palette="amoled"]:not(.light-mode) .mc-tt-card {
           <button class="btn btn-warn btn-sm" onclick="openMonConfigModal()">🔔 Notify Bot &amp; Status Page</button>
           <button class="btn btn-ghost btn-sm" id="btn-desk-alerts" onclick="toggleDesktopAlerts()">🔔 Desktop Alerts</button>
           <button class="btn btn-ghost btn-sm" onclick="loadMonitorsTab()">Refresh</button>
+          <button type="button" class="btn btn-ghost btn-sm" id="btn-mon-import-tuns" onclick="importAllTunnelsToMonitor()">🔗 Import Tunnels</button>
           <button class="btn btn-sky btn-sm" onclick="openMonEditModal(0)">+ Add Monitor</button>
         </div>
       </div>
@@ -12950,7 +13234,7 @@ lbl_admin_user: 'نام کاربری مدیر', lbl_admin_pass: 'رمز عبور
 const OPT = {
   corners: { inherit: ['Theme shape','فرم تم'], square: ['Square','چهارگوش'], soft: ['Rounded','گرد'], capsule: ['Extra rounded','بسیار گرد'], petal: ['Opposite corners','دو گوشهٔ مورب'], arch: ['Arched top','بالا قوسی'] },
   frame: { inherit: ['Theme frame','قاب تم'], outline: ['Hairline outline','دورخط ظریف'], double: ['Double outline','دوخط'], edge: ['Leading accent','نوار کناری'], ruled: ['Horizontal rules','خط بالا و پایین'] },
-  beat: { diamond: ['Diamonds','لوزی'], hex: ['Honeycomb','لانه‌زنبوری'], chevron: ['Chevrons','پیکان'], slash: ['Slanted ticks','خطوط مورب'], loop: ['Hollow rings','حلقه‌های توخالی'], cross: ['Crosses','علامت مثبت'], ecg: ['ECG trace','ضربان قلب'], beacon: ['Live beacon','فانوس متحرک'], inherit: ['Monitor default','پیش‌فرض مانیتور'], line: ['Segmented line','خط بخش‌بندی‌شده'], dots: ['Signal dots','نقطه‌ای'], pill: ['Capsules','کپسولی'], block: ['Blocks','بلوک مربعی'] },
+  beat: { pill: ['Capsules','کپسولی'], block: ['Square Blocks','بلوک مربعی'], dots: ['Signal Dots','نقطه‌ای'], line: ['Segmented Line','خط بخش‌بندی‌شده'], wave: ['Equalizer Wave','موج اکولایزر'], neon: ['Neon Laser','لیزر نئونی'], ribbon: ['Continuous Ribbon','نوار پیوسته'], led: ['LED Stack','میله LED'], brick: ['Wide Bricks','آجری پهن'], diamond: ['Diamonds','لوزی'], hex: ['Honeycomb','لانه‌زنبوری'], chevron: ['Chevrons','پیکان'], slash: ['Slanted Ticks','خطوط مورب'], loop: ['Hollow Rings','حلقه‌های توخالی'], cross: ['Crosses','علامت مثبت'], ecg: ['ECG Trace','ضربان قلب'], heart: ['Heart Pulse','قلب تپنده'], beacon: ['Live Beacon','فانوس متحرک'], inherit: ['Monitor Default','پیش‌فرض مانیتور'] },
   nav: { 'bubble-bar':['Floating bubbles','حباب‌های شناور'], 'top-glass': ['Floating glass bar','نوار شیشه‌ای شناور بالا'], underline: ['Underline tabs','تب خط‌دار'], islands: ['Island dock','داک جزیره‌ای'], spine: ['Side timeline','مسیر عمودی'], dock: ['Floating top', 'شناور بالا'], 'float-b': ['Floating bottom', 'شناور پایین'], top: ['Top bar', 'نوار بالا'], side: ['Sidebar', 'سایدبار'], 'side-float': ['Floating Sidebar', 'سایدبار حبابی'], 'side-r': ['Sidebar (opposite)', 'سایدبار مقابل'], rail: ['Icon rail', 'ریل آیکون'], bottom: ['Bottom tabs', 'تب پایین'] },
   card: { glass: ['Glass', 'شیشه‌ای'], flat: ['Flat', 'تخت'], outline: ['Outline', 'خطی'], paper: ['Paper', 'کاغذی'], deck: ['Accent deck', 'نوار تأکید'], brutal: ['Brutalist', 'بروتالیست'], neu: ['Neumorphic', 'نئومورفیک'], hud: ['HUD', 'اچ‌یو‌دی'], liquid: ['Liquid glass', 'شیشه مایع'], main: ['Main Uniform', 'مین یکدست'], prism: ['Prism Bubbles', 'حبابی رنگارنگ'], bevel: ['Retro bevel', 'برجسته رترو'] },
   btn: { pill: ['Pill', 'کپسولی'], round: ['Rounded', 'گرد'], square: ['Square', 'مربعی'], slant: ['Slanted', 'مایل'] },
@@ -15359,7 +15643,6 @@ function switchTab(name) {
   if (name === 'monitor') { loadMonitorsTab(); startMonitorLivePoll(); } else { stopMonitorLivePoll(); }
   if (name === 'datacenter') { loadDatacenterTab(); }
   if (name === 'settings') { initMobileSettingsCollapse(); renderSettingsSectionsHub(); renderEditTabsStudio(); switchSubTab('general', $('stab-general')); loadSettings(); loadProfiles(); loadTLSStatus(); loadMasterCache(); loadCloudflareStatus(false); loadMasterOutbound(); loadTelegramStatus(); }
-  const orbs = $('side-orbs'); if (orbs) orbs.classList.toggle('visible', name !== 'overview');
   window.scrollTo(0, 0);
   if ($('tab-cfg-modal') && $('tab-cfg-modal').classList.contains('active') && TAB_PREFS_SCHEMA[name]) {
     openTabSettings(name);
@@ -16860,6 +17143,8 @@ function openTunDropdown(ev, id, group, btn) {
     ];
   } else {
     items = [
+      { lbl: fa ? '📈 اتصال این تانل به مانیتور آپتایم' : '📈 Connect Tunnel to Uptime Monitor', fn: () => openMonForTunnel(id) },
+      { sep: true },
       { lbl: fa ? '📊 سلامت و پینگ (Health)' : '📊 Health & Ping', fn: () => checkTunnelMetrics(tu.id, tu.name) },
       { lbl: fa ? '🚀 تست سرعت (Speedtest)' : '🚀 Speedtest', fn: () => tunnelSpeedtest(tu.id) },
       { lbl: fa ? '📋 وضعیت سرویس (Status)' : '📋 Service Status', fn: () => tunnelAction(tu.id, 'status') },
@@ -17023,10 +17308,10 @@ async function loadTunnels() {
         ${isErr ? `<div class="tun-err-box mono"${errAttrs}><span class="tun-err-box-txt">⚠️ ${esc(tu.last_error || (fa ? 'خطا در اجرای تانل — برای مشاهده دلیل نگه دارید' : 'Tunnel error — hover for details'))}</span><span style="flex-shrink:0; font-weight:800;">ⓘ</span></div>` : ''}
 
         <div class="tun-card-actions">
-          <button type="button" class="btn btn-ghost btn-sm" title="${fa ? 'ریستارت تانل' : 'Restart Tunnel'}" onclick="tunnelAction(${tu.id}, 'restart')">↻<span class="tun-btn-lbl"> ${fa ? 'ریستارت' : 'Restart'}</span></button>
-          <button type="button" class="btn btn-sky btn-sm" title="${fa ? 'ویرایش تانل و تغییر پروتکل' : 'Edit Tunnel & Protocol'}" onclick="openEditTunnelModal(${tu.id})">✏️<span class="tun-btn-lbl"> ${fa ? 'ویرایش' : 'Edit'}</span></button>
-          <button type="button" class="btn btn-ghost btn-sm srv-dd-btn" title="${fa ? 'تست و ابزارها' : 'Tools'}" onclick="openTunDropdown(event, ${tu.id}, 'tools', this)">📊<span class="tun-btn-lbl"> ${fa ? 'ابزار' : 'Tools'}</span> <span class="dd-caret">▾</span></button>
-          <button type="button" class="btn btn-ghost btn-sm srv-dd-btn" title="${fa ? 'توقف، تغییر پورت و حذف' : 'Manage'}" onclick="openTunDropdown(event, ${tu.id}, 'manage', this)">⚙️<span class="tun-btn-lbl"> ${fa ? 'مدیریت' : 'Manage'}</span> <span class="dd-caret">▾</span></button>
+          <span class="srv-vbtn-slot"><button type="button" class="srv-vbtn v-ghost" aria-label="${fa ? 'ریستارت' : 'Restart'}" onclick="event.stopPropagation(); tunnelAction(${tu.id}, 'restart')">${srvVBtnInner('restart', fa ? 'ریستارت' : 'Restart')}</button></span>
+          <span class="srv-vbtn-slot"><button type="button" class="srv-vbtn v-sky" aria-label="${fa ? 'ویرایش' : 'Edit'}" onclick="event.stopPropagation(); openEditTunnelModal(${tu.id})">${srvVBtnInner('edit', fa ? 'ویرایش' : 'Edit')}</button></span>
+          <span class="srv-vbtn-slot"><button type="button" class="srv-vbtn v-ghost srv-dd-btn" aria-label="${fa ? 'ابزارها' : 'Tools'}" onclick="event.stopPropagation(); openTunDropdown(event, ${tu.id}, 'tools', this)">${srvVBtnInner('tools', fa ? 'ابزارها' : 'Tools')}</button></span>
+          <span class="srv-vbtn-slot"><button type="button" class="srv-vbtn v-ghost srv-dd-btn" aria-label="${fa ? 'مدیریت' : 'Manage'}" onclick="event.stopPropagation(); openTunDropdown(event, ${tu.id}, 'manage', this)">${srvVBtnInner('gear', fa ? 'مدیریت' : 'Manage')}</button></span>
         </div>
       </div>
     </div>`;
@@ -20040,7 +20325,10 @@ const SRV_VBTN_SVGS = {
   sys:     '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76Z"/></svg>',
   bolt:    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>',
   net:     '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><line x1="3" y1="12" x2="21" y2="12"/><path d="M12 3a15.3 15.3 0 0 1 4 9 15.3 15.3 0 0 1-4 9 15.3 15.3 0 0 1-4-9 15.3 15.3 0 0 1 4-9Z"/></svg>',
-  gear:    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/></svg>'
+  gear:    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/></svg>',
+  tools:   '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>',
+  restart: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><polyline points="21 3 21 8 16 8"/></svg>',
+  check:   '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>'
 };
 function srvVBtnInner(icoKey, lbl, badgeCnt) {
   const bdg = (badgeCnt && badgeCnt > 1) ? `<span class="srv-vbtn-cnt">${badgeCnt}</span>` : '';
@@ -20562,7 +20850,6 @@ function openSettingsTab(subName) {
   renderEditTabsStudio();
   switchSubTab(targetSub, $('stab-' + targetSub));
   renderNav();
-  const orbs = $('side-orbs'); if (orbs) orbs.classList.add('visible');
   window.scrollTo(0, 0);
 }
 function openThemesQuick() {
@@ -21342,12 +21629,6 @@ async function pollLocalStats() {
   setT('loc-disk-pill', 'Disk: ' + Math.round(s.disk_percent || 0) + '%');
   setT('loc-rx-spd', (lang === 'fa' ? 'دانلود: ' : '↓ ') + fmtBytes(s.net_rx_speed) + '/s'); setT('loc-tx-spd', (lang === 'fa' ? 'آپلود: ' : '↑ ') + fmtBytes(s.net_tx_speed) + '/s');
   setT('loc-net-tot', '↓' + fmtBytes(s.net_rx_total) + ' / ↑' + fmtBytes(s.net_tx_total));
-  const oc = $('orb-cpu'); if (oc) oc.textContent = Math.round(s.cpu_percent || 0) + '%';
-  const ocb = $('orb-cpu-bar'); if (ocb) ocb.style.width = Math.min(100, s.cpu_percent || 0) + '%';
-  const or = $('orb-ram'); if (or) or.textContent = Math.round(s.ram_percent || 0) + '%';
-  const orb = $('orb-ram-bar'); if (orb) orb.style.width = Math.min(100, s.ram_percent || 0) + '%';
-  const orx = $('orb-rx'); if (orx) orx.textContent = '↓ ' + fmtBytes(s.net_rx_speed || 0) + '/s';
-  const otx = $('orb-tx'); if (otx) otx.textContent = '↑ ' + fmtBytes(s.net_tx_speed || 0) + '/s';
     const ringColorFor = (pct, defColor) => {
     if (pct >= 90) return 'var(--red)';
     if (pct >= 72) return 'var(--yellow)';
@@ -22334,7 +22615,7 @@ function renderTabAppearanceSection() {
     controls += mkSel('corners', 'Corner Shape', 'گردی گوشه‌ها', [['inherit','Theme Default'],['soft','Rounded'],['capsule','Extra Rounded'],['square','Square']]);
   } else if (key === 'monitor') {
     controls += mkSel('uptime', 'Uptime Theme', 'تم آپتایم', [['kuma','Kuma Clean'],['neon','Neon Cyber'],['dots','Signal Dots'],['minimal','Minimal']]);
-    controls += mkSel('beat', 'Heartbeat Style', 'شکل میله ضربان', [['pill','Capsules'],['block','Blocks'],['dots','Signal Dots'],['diamond','Diamonds'],['ecg','ECG Trace']]);
+    controls += mkSel('beat', 'Heartbeat Style', 'شکل میله ضربان', [['pill','Capsules · کپسولی'],['wave','Equalizer Wave · موج اکولایزر'],['neon','Neon Laser · لیزر نئونی'],['ribbon','Continuous Ribbon · نوار پیوسته'],['led','LED Stack · میله LED'],['brick','Wide Bricks · آجری'],['block','Square Blocks · بلوک مربعی'],['dots','Signal Dots · نقطه‌ای'],['loop','Hollow Rings · حلقه‌ای'],['diamond','Diamonds · لوزی'],['hex','Honeycomb · شش‌ضلعی'],['chevron','Chevrons · پیکانی'],['slash','Slanted Ticks · مورب'],['cross','Crosses · مثبت'],['ecg','ECG Trace · ضربان ECG'],['heart','Heart Pulse · قلب'],['beacon','Live Beacon · فانوس زنده'],['line','Segmented Line · خطی']]);
     controls += mkSel('card', 'Card Surface', 'جنس کارت‌ها', [['glass','Glass'],['flat','Flat'],['outline','Outline'],['neu','Soft Neu']]);
     controls += mkSel('corners', 'Corner Shape', 'گردی گوشه‌ها', [['inherit','Theme Default'],['soft','Rounded'],['capsule','Extra Rounded'],['square','Square']]);
   } else {
@@ -24026,6 +24307,7 @@ async function loadMonitorsTab() {
   _monLoading = true;
   try {
   if ($('mon-import-probe')) { const curP = $('mon-import-probe').value || 'master'; $('mon-import-probe').innerHTML = buildProbeSelectOptions(); $('mon-import-probe').value = curP; }
+  if (!Array.isArray(TUNNELS) || !TUNNELS.length) { api('api/tunnels').then(tr => { if (tr && tr.ok && Array.isArray(tr.tunnels)) TUNNELS = tr.tunnels; }).catch(() => {}); }
   const r = await api('api/monitors');
   if (!r || !r.ok) return;
   MONITORS = r.monitors || [];
@@ -24060,14 +24342,14 @@ async function loadMonitorsTab() {
             ${m.is_public ? '<span class="badge b-iran mono">PUBLIC</span>' : ''}
             ${m.auto_heal === 'restart_tunnel' ? '<span class="badge b-ok mono">AUTO-HEAL</span>' : ''}
           </div>
-          <div class="flexw" style="gap:5px;">
+          <div class="flexw" style="gap:8px; align-items:center;">
             <span class="mono" style="font-size:.76rem; color:var(--accent); font-weight:800;">${m.last_latency_ms || 0} ms</span>
-            <button class="btn btn-ghost btn-sm" onclick="checkMonitorNow(${m.id})">Check</button>
-            <button class="btn btn-ghost btn-sm" onclick="openMonEditModal(${m.id})">Edit</button>
-            <button class="btn btn-danger btn-sm" onclick="deleteMonitor(${m.id})">Del</button>
+            <span class="srv-vbtn-slot"><button type="button" class="srv-vbtn v-ghost" aria-label="${(typeof lang!=='undefined'&&lang==='fa')?'بررسی فوری':'Check Now'}" onclick="event.stopPropagation(); checkMonitorNow(${m.id})">${srvVBtnInner('check', (typeof lang!=='undefined'&&lang==='fa')?'بررسی فوری':'Check Now')}</button></span>
+            <span class="srv-vbtn-slot"><button type="button" class="srv-vbtn v-sky" aria-label="${(typeof lang!=='undefined'&&lang==='fa')?'ویرایش':'Edit'}" onclick="event.stopPropagation(); openMonEditModal(${m.id})">${srvVBtnInner('edit', (typeof lang!=='undefined'&&lang==='fa')?'ویرایش':'Edit')}</button></span>
+            <span class="srv-vbtn-slot"><button type="button" class="srv-vbtn v-danger" aria-label="${(typeof lang!=='undefined'&&lang==='fa')?'حذف':'Delete'}" onclick="event.stopPropagation(); deleteMonitor(${m.id})">${srvVBtnInner('del', (typeof lang!=='undefined'&&lang==='fa')?'حذف':'Delete')}</button></span>
           </div>
         </div>
-        <div class="mono" style="font-size:.73rem; color:var(--muted);">${esc(m.target)}${m.last_error ? ` · <span style="color:var(--red);">${esc(m.last_error)}</span>` : ''}</div>
+        <div class="mono" style="font-size:.73rem; color:var(--muted);">${esc(formatMonitorTargetLabel(m))}${m.last_error ? ` · <span style="color:var(--red);">${esc(m.last_error)}</span>` : ''}</div>
         ${uptimeRing(m.uptime_24h)}
         <div class="mon-visual" data-mon-visual="${esc(m.id)}">${monitorVisual(m,document.body.dataset.uptime)}</div>
         <div class="mon-hb-bars">${bars}</div>
@@ -24337,8 +24619,124 @@ function onMonDomainPickChange() {
   syncMonServerTarget();
 }
 
+
+
+function formatMonitorTargetLabel(m) {
+  if (!m) return '';
+  if (String(m.type || '').toLowerCase() === 'tunnel') {
+    const tid = parseInt(String(m.target || '').replace(/^tunnel:/i, ''), 10) || (+m.linked_tunnel_id || 0);
+    const tu = (typeof TUNNELS !== 'undefined' && Array.isArray(TUNNELS)) ? TUNNELS.find(x => +x.id === tid) : null;
+    if (tu) {
+      return `Tunnel #${tu.id}: ${tu.name} (${String(tu.engine || '').toUpperCase()} :${tu.tunnel_port} • ${tu.iran_name || 'Iran'} ⇄ ${tu.foreign_name || 'Foreign'})`;
+    }
+    return `Tunnel #${tid}`;
+  }
+  return String(m.target || '');
+}
+
+async function importAllTunnelsToMonitor() {
+  const fa = (typeof lang !== 'undefined' && lang === 'fa');
+  if (!Array.isArray(TUNNELS) || !TUNNELS.length) {
+    try { const tr = await api('api/tunnels'); if (tr && tr.ok && Array.isArray(tr.tunnels)) TUNNELS = tr.tunnels; } catch (e) {}
+  }
+  const tuns = (TUNNELS || []).filter(t => t.status !== 'deleted');
+  if (!tuns.length) {
+    toast(fa ? 'هیچ تانلی در پنل ثبت نشده است' : 'No tunnels found in panel', true);
+    return;
+  }
+  const existingTargets = new Set((MONITORS || []).filter(x => x.type === 'tunnel').map(x => String(x.target || '').toLowerCase()));
+  const existingLinked = new Set((MONITORS || []).filter(x => x.type === 'tunnel' && +x.linked_tunnel_id > 0).map(x => +x.linked_tunnel_id));
+  const missing = tuns.filter(t => !existingTargets.has('tunnel:' + t.id) && !existingLinked.has(+t.id));
+  if (!missing.length) {
+    toast(fa ? '✔ همه تانل‌ها از قبل به مانیتور متصل هستند' : '✔ All tunnels are already connected to Uptime Monitor');
+    return;
+  }
+  let created = 0;
+  for (const tu of missing) {
+    const r = await api('api/monitors', 'POST', {
+      name: 'Tunnel: ' + tu.name,
+      type: 'tunnel',
+      target: 'tunnel:' + tu.id,
+      expected: '',
+      interval_sec: 15,
+      timeout_sec: 10,
+      retries: 2,
+      latency_warn_ms: 0,
+      probe_from: 'master',
+      linked_tunnel_id: +tu.id,
+      auto_heal: 'restart_tunnel',
+      is_public: true,
+      public_name: tu.name,
+      enabled: true
+    });
+    if (r && r.ok) created++;
+  }
+  toast(fa ? `✔ ${created} تانل به مانیتور آپتایم متصل شد` : `✔ Connected ${created} tunnel(s) to Uptime Monitor`);
+  await loadMonitorsTab();
+}
+
+function fillMonTunnelSelects(selectedHealId, selectedPickId) {
+  const fa = (typeof lang !== 'undefined' && lang === 'fa');
+  const list = (typeof TUNNELS !== 'undefined' && Array.isArray(TUNNELS)) ? TUNNELS.filter(t => t.status !== 'deleted') : [];
+  const healSel = $('mn-tun');
+  if (healSel) {
+    const prev = (selectedHealId !== undefined) ? String(selectedHealId) : healSel.value;
+    healSel.innerHTML = `<option value="0">${fa ? '— هیچکدام —' : '— None —'}</option>` +
+      list.map(t => `<option value="${t.id}">🔗 ${esc(t.name)} (${esc(String(t.engine || '').toUpperCase())} :${t.tunnel_port})</option>`).join('');
+    if (prev && healSel.querySelector(`option[value="${prev}"]`)) healSel.value = prev;
+  }
+  const pickSel = $('mn-tun-pick');
+  if (pickSel) {
+    const prevP = (selectedPickId !== undefined) ? String(selectedPickId) : pickSel.value;
+    pickSel.innerHTML = `<option value="0">${fa ? '— یک تانل را انتخاب کنید —' : '— Choose a tunnel —'}</option>` +
+      list.map(t => `<option value="${t.id}">🔗 ${esc(t.name)} — ${esc(t.iran_name || 'Iran')} ⇄ ${esc(t.foreign_name || 'Foreign')} (${esc(String(t.engine || '').toUpperCase())})</option>`).join('');
+    if (prevP && pickSel.querySelector(`option[value="${prevP}"]`)) pickSel.value = prevP;
+  }
+}
+
+function syncMonTunnelUI() {
+  const isTun = ($('mn-type') && $('mn-type').value === 'tunnel');
+  if ($('mn-tun-pick-wrap')) $('mn-tun-pick-wrap').style.display = isTun ? 'block' : 'none';
+  if ($('mn-target-row')) $('mn-target-row').style.display = isTun ? 'none' : '';
+  if ($('mn-port-wrap')) $('mn-port-wrap').style.display = isTun ? 'none' : '';
+  if ($('mn-src-ask') && isTun) $('mn-src-ask').style.display = 'none';
+  if ($('mn-srv-box') && isTun) $('mn-srv-box').style.display = 'none';
+}
+
+function onMonTunnelPick() {
+  const tid = parseInt(($('mn-tun-pick') && $('mn-tun-pick').value) || '0', 10) || 0;
+  if (!tid) return;
+  const tu = (TUNNELS || []).find(x => +x.id === tid);
+  if ($('mn-target')) $('mn-target').value = 'tunnel:' + tid;
+  if ($('mn-tun')) $('mn-tun').value = String(tid);
+  if (tu && $('mn-name') && (!$('mn-name').value.trim() || $('mn-name').value.startsWith('Tunnel: '))) {
+    $('mn-name').value = 'Tunnel: ' + tu.name;
+  }
+}
+
+async function openMonForTunnel(tunId) {
+  if (!Array.isArray(TUNNELS) || !TUNNELS.length) {
+    try { const r = await api('api/tunnels'); if (r && r.ok && Array.isArray(r.tunnels)) TUNNELS = r.tunnels; } catch (e) {}
+  }
+  const tu = (TUNNELS || []).find(x => +x.id === +tunId);
+  openMonEditModal(0);
+  if ($('mn-type')) $('mn-type').value = 'tunnel';
+  fillMonTunnelSelects(tunId, tunId);
+  syncMonTunnelUI();
+  if ($('mn-target')) $('mn-target').value = 'tunnel:' + tunId;
+  if ($('mn-tun')) $('mn-tun').value = String(tunId);
+  if ($('mn-name') && tu) $('mn-name').value = 'Tunnel: ' + tu.name;
+  if ($('mn-int')) $('mn-int').value = '15';
+  if ($('mn-int-unit')) $('mn-int-unit').value = 'sec';
+}
+
 function onMonTypeChange() {
   updateMonPortVisibility();
+  syncMonTunnelUI();
+  if ($('mn-type') && $('mn-type').value === 'tunnel') {
+    onMonTunnelPick();
+    return;
+  }
   if (_mnUseOwnSrv) syncMonServerTarget();
   else applyPortToCustomTarget($('mn-port') ? $('mn-port').value : '');
 }
@@ -24373,9 +24771,17 @@ function openMonEditModal(id) {
   $('mn-pub').checked = m ? !!m.is_public : true;
   $('mn-probe').innerHTML = buildProbeSelectOptions();
   $('mn-probe').value = m ? (m.probe_from || 'master') : 'master';
-  $('mn-tun').innerHTML = '<option value="0">— None —</option>' +
-    (TUNNELS || []).map(t => `<option value="${t.id}">Restart Tunnel: ${esc(t.name)}</option>`).join('');
-  $('mn-tun').value = m ? (m.linked_tunnel_id || 0) : 0;
+  const initHealId = m ? (m.linked_tunnel_id || 0) : 0;
+  const initPickId = (m && m.type === 'tunnel') ? (parseInt(String(m.target || '').replace(/^tunnel:/i, ''), 10) || initHealId) : 0;
+  fillMonTunnelSelects(initHealId, initPickId);
+  if (!Array.isArray(TUNNELS) || !TUNNELS.length) {
+    api('api/tunnels').then(tr => {
+      if (tr && tr.ok && Array.isArray(tr.tunnels)) {
+        TUNNELS = tr.tunnels;
+        fillMonTunnelSelects(initHealId, initPickId);
+      }
+    }).catch(() => {});
+  }
 
   // Localize & reset Own-Server question bubble (shown for new monitors, hidden when editing)
   if ($('mn-src-ask-q')) $('mn-src-ask-q').textContent = fa ? '🖥️ می‌خواهی از سرورهای خودمون استفاده کنی؟' : '🖥️ Use one of your own servers?';
@@ -24391,12 +24797,14 @@ function openMonEditModal(id) {
   if ($('mn-dom-wrap')) $('mn-dom-wrap').style.display = 'none';
   setMonUseOwnServer(false);
   updateMonPortVisibility();
+  syncMonTunnelUI();
 
   $('mon-edit-modal').classList.add('active');
 }
 
 async function saveMonitor() {
   const id = parseInt($('mn-id').value || '0', 10);
+  if ($('mn-type') && $('mn-type').value === 'tunnel') onMonTunnelPick();
   const tid = parseInt($('mn-tun').value || '0', 10);
   const intRaw = Math.max(1, parseInt($('mn-int').value || '10', 10) || 10);
   const intUnit = ($('mn-int-unit') && $('mn-int-unit').value) || 'sec';
@@ -27879,6 +28287,7 @@ window.addEventListener('message', (ev) => {
           <option value="tcp">TCP Port</option>
           <option value="ping">Ping (ICMP v4/v6)</option>
           <option value="dns">DNS Record</option>
+          <option value="tunnel">🔗 Tunnel Live Health (MControl Tunnel)</option>
         </select>
       </div>
     </div>
@@ -27915,7 +28324,11 @@ window.addEventListener('message', (ev) => {
       </div>
     </div>
 
-    <div class="row2">
+    <div class="field" id="mn-tun-pick-wrap" style="display:none; margin-bottom:10px;">
+      <label id="mn-tun-pick-lbl">🔗 Select Tunnel to Monitor (Live Status + RTT + Auto-Heal)</label>
+      <select id="mn-tun-pick" onchange="onMonTunnelPick()"></select>
+    </div>
+    <div class="row2" id="mn-target-row">
       <div class="field"><label>Target (URL / host:port / IP / domain)</label><input id="mn-target" class="mono" placeholder="https://example.com or 1.2.3.4:443"></div>
       <div class="field"><label>Expected (Keyword / Status / IP — optional)</label><input id="mn-exp" class="mono" placeholder="200 or keyword"></div>
     </div>

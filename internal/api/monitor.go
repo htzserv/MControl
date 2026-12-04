@@ -160,6 +160,92 @@ func (h *Handler) runMonitorProbe(m *db.Monitor) probeOutcome {
 	start := time.Now()
 	out := probeOutcome{SSLDays: -1}
 
+	// Native MControl Tunnel Live Health Probe (service active + real socket / kernel peer RTT)
+	if strings.EqualFold(strings.TrimSpace(m.Type), "tunnel") {
+		tid := m.LinkedTunnelID
+		if tid <= 0 {
+			tidStr := strings.TrimPrefix(strings.ToLower(strings.TrimSpace(m.Target)), "tunnel:")
+			tid, _ = strconv.ParseInt(strings.TrimSpace(tidStr), 10, 64)
+		}
+		if tid <= 0 {
+			out.Msg = "invalid tunnel ID"
+			return out
+		}
+		tun, err := h.store.GetTunnel(tid)
+		if err != nil || tun == nil || tun.Status == "deleted" {
+			out.Msg = fmt.Sprintf("tunnel #%d not found", tid)
+			return out
+		}
+		iranSrv, err := h.store.GetServerWithSecret(tun.IranServerID)
+		if err != nil || iranSrv == nil {
+			out.Msg = "Iran server not found"
+			return out
+		}
+		unit := fmt.Sprintf("mcontrol-tun-%d.service", tun.ID)
+		eng := strings.ToLower(strings.TrimSpace(tun.Engine))
+		isKern := eng == "gre" || eng == "ip6gre" || eng == "ipip" || eng == "vxlan" || eng == "wireguard"
+		var probeCmd string
+		if isKern {
+			ifName := fmt.Sprintf("mctun%d", tun.ID)
+			peerIP := strings.TrimSpace(tun.Subnet) + ".2"
+			probeCmd = fmt.Sprintf(`if ! systemctl is-active --quiet %s 2>/dev/null; then echo "TUN_DOWN|service inactive"; exit 0; fi
+OUT=$(ping -4 -I %s -c 2 -i 0.2 -W 2 %s 2>/dev/null || ping -4 -c 2 -i 0.2 -W 2 %s 2>/dev/null || true)
+MS=$(printf '%%s
+' "$OUT" | awk -F'/' '/min\/avg\/max/{print $5; exit}')
+[ -z "$MS" ] && MS=$(printf '%%s
+' "$OUT" | sed -n 's/.*time=\([0-9.]*\).*//p' | head -n1)
+if [ -n "$MS" ]; then echo "TUN_UP|$MS"; else echo "TUN_DOWN|no peer reply (%s)"; fi`,
+				sshclient.ShQuote(unit), sshclient.ShQuote(ifName), sshclient.ShQuote(peerIP), sshclient.ShQuote(peerIP), peerIP)
+		} else {
+			p := tun.TunnelPort
+			probeCmd = fmt.Sprintf(`if ! systemctl is-active --quiet %s 2>/dev/null; then echo "TUN_DOWN|service inactive"; exit 0; fi
+EST=$(ss -Htn state established "( sport = :%d or dport = :%d )" 2>/dev/null | wc -l | tr -d '[:space:]')
+if [ "${EST:-0}" -gt 0 ] 2>/dev/null; then
+  RTT=$(ss -Hti state established "( sport = :%d or dport = :%d )" 2>/dev/null | sed -nE 's/.*rtt:([0-9.]+).*//p' | head -n1)
+  echo "TUN_UP|${RTT:-1}"
+else
+  UDP_OK=$(ss -Hun "( sport = :%d or dport = :%d )" 2>/dev/null | wc -l | tr -d '[:space:]')
+  if [ "${UDP_OK:-0}" -gt 0 ] 2>/dev/null; then
+    echo "TUN_UP|1"
+  else
+    echo "TUN_DOWN|not established on :%d"
+  fi
+fi`, sshclient.ShQuote(unit), p, p, p, p, p, p, p)
+		}
+		res := h.runOnServer(iranSrv, probeCmd, timeout+5*time.Second)
+		elapsed := int(time.Since(start).Milliseconds())
+		if res.Err != nil && strings.TrimSpace(res.Output) == "" {
+			out.LatencyMs = elapsed
+			out.Msg = "Iran server unreachable: " + res.Err.Error()
+			return out
+		}
+		for _, ln := range strings.Split(res.Output, "\n") {
+			ln = strings.TrimSpace(ln)
+			if strings.HasPrefix(ln, "TUN_UP|") {
+				msStr := strings.TrimSpace(strings.TrimPrefix(ln, "TUN_UP|"))
+				if fv, perr := strconv.ParseFloat(msStr, 64); perr == nil && fv > 0 {
+					out.LatencyMs = int(fv + 0.5)
+					if out.LatencyMs < 1 {
+						out.LatencyMs = 1
+					}
+				} else {
+					out.LatencyMs = elapsed
+				}
+				out.Up = true
+				out.Msg = fmt.Sprintf("CONNECTED (%s) • %dms", strings.ToUpper(eng), out.LatencyMs)
+				return out
+			}
+			if strings.HasPrefix(ln, "TUN_DOWN|") {
+				out.LatencyMs = elapsed
+				out.Msg = strings.TrimSpace(strings.TrimPrefix(ln, "TUN_DOWN|"))
+				return out
+			}
+		}
+		out.LatencyMs = elapsed
+		out.Msg = "tunnel health check inconclusive"
+		return out
+	}
+
 	// Remote node probe (Iran / Foreign server)
 	if strings.HasPrefix(m.ProbeFrom, "server:") {
 		sid, _ := strconv.ParseInt(strings.TrimPrefix(m.ProbeFrom, "server:"), 10, 64)
@@ -642,6 +728,11 @@ func validateMonitorTarget(mType, target string) error {
 		return fmt.Errorf("monitor target contains disallowed characters")
 	}
 	switch strings.ToLower(strings.TrimSpace(mType)) {
+	case "tunnel":
+		tidStr := strings.TrimPrefix(strings.ToLower(target), "tunnel:")
+		if tid, err := strconv.ParseInt(strings.TrimSpace(tidStr), 10, 64); err != nil || tid <= 0 {
+			return fmt.Errorf("tunnel monitor target must be a valid tunnel:<id>")
+		}
 	case "tcp":
 		h, p, err := net.SplitHostPort(target)
 		if err != nil || strings.HasPrefix(h, "-") || !safeMonitorHostRe.MatchString(h) || !safeMonitorPort(p) {

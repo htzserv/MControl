@@ -1,3 +1,12 @@
+## v1.0.3
+- **Vertical Upward-Expanding Icon Pills on Tunnel & Uptime Monitor Cards:**
+  - Removed legacy pill/column CSS overrides so all 4 Tunnel card actions (`Restart`, `Edit`, `Tools`, `Manage`) and all 3 Uptime Monitor card actions (`Check Now`, `Edit`, `Delete`) render as crisp circular SVG icon pills that expand upward on hover.
+- **Native Tunnel Monitoring & 1-Click Bulk Tunnel Import:**
+  - Added `🔗 Tunnel Live Health (MControl Tunnel)` monitor type (`tunnel:<id>`) probing live `systemd` state, established socket / kernel peer RTT, and automatic tunnel restart (`Auto-Heal`) on failure.
+  - Added **Import All Tunnels** button (`#btn-mon-import-tuns`) in the Uptime Monitor toolbar plus a direct **Connect Tunnel to Uptime Monitor** action in each tunnel's `Tools` menu.
+- **22 Visually Distinct Heartbeat Styles:**
+  - Added dramatic, unmistakably distinct visual designs (`ECG Pulse`, `Radar Sonar`, `Equalizer Wave`, `Neon Laser`, `Heartbeat`, `LED Matrix`, `Pill`, `Brick`, `Diamond`, `Hexagon`, `Chevron`, `Slash`, `Loop`, `Cross`, `Beacon`, `Ribbon`, `Dots`, `Line`, `Block`, `Square`, `Glow`, `Minimal`) with full CSS specificity across all Uptime themes.
+
 ## v1.0.2
 - **Live Server Replacement Engine (`POST/GET /api/servers/{id}/replace/live`):**
   - Replace a server's IP directly from Edit Server with optional checkboxes to **rebuild & redeploy all linked tunnels** and **auto-replace A/AAAA records** in Cloudflare & ArvanCloud.
