@@ -9539,6 +9539,117 @@ body[data-palette="amoled"]:not(.light-mode) .mc-tt-card {
   #mc-act-center { top: 62px; bottom: 76px; inset-inline-end: 10px; width: calc(100vw - 20px); }
 }
 
+
+/* ═════════ TUNNEL ROUTE: HOVER-TO-COPY IP PILLS & DATACENTER BADGES ═════════ */
+#tunnels-list .tun-line-route {
+  flex-wrap: wrap;
+  row-gap: 6px;
+}
+#tunnels-list .tun-route-txt {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 8px;
+  white-space: normal;
+  overflow: visible;
+  text-overflow: clip;
+}
+.tun-ep {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px;
+  min-width: 0;
+}
+.tun-ep-name {
+  font-weight: 800;
+  color: var(--text);
+}
+.tun-ep-arrow {
+  color: var(--muted);
+  font-weight: 800;
+  padding: 0 2px;
+  user-select: none;
+}
+.tun-ip-copy {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 8px;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--surface, #0f172a) 72%, transparent);
+  border: 1px solid color-mix(in srgb, var(--border) 88%, transparent);
+  color: var(--text);
+  font-size: .75rem;
+  font-weight: 700;
+  cursor: pointer;
+  user-select: none;
+  direction: ltr;
+  unicode-bidi: isolate;
+  transition: border-color .16s ease, background .16s ease, color .16s ease, transform .12s ease;
+}
+.tun-ip-copy:hover {
+  border-color: var(--accent, #38bdf8);
+  background: color-mix(in srgb, var(--accent, #38bdf8) 15%, var(--surface, #0f172a));
+  color: var(--accent, #38bdf8);
+  transform: translateY(-1px);
+}
+.tun-ip-copy:active {
+  transform: scale(.97);
+}
+.tun-ip-copy.is-copied {
+  border-color: #10b981 !important;
+  background: rgba(16, 185, 129, .18) !important;
+  color: #34d399 !important;
+}
+.tun-ip-copy-ic {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 13px;
+  height: 13px;
+  opacity: .52;
+  flex-shrink: 0;
+  transition: opacity .15s ease, transform .15s ease;
+}
+.tun-ip-copy:hover .tun-ip-copy-ic,
+.tun-ip-copy.is-copied .tun-ip-copy-ic {
+  opacity: 1;
+  transform: scale(1.08);
+}
+.tun-ip-copy-ic svg {
+  width: 13px;
+  height: 13px;
+  display: block;
+}
+.tun-dc-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--text) 6%, transparent);
+  border: 1px solid color-mix(in srgb, var(--border) 80%, transparent);
+  color: var(--muted);
+  font-family: var(--ff-b, inherit);
+  font-size: .67rem;
+  font-weight: 700;
+  max-width: 175px;
+  line-height: 1.3;
+  vertical-align: middle;
+}
+.tun-dc-pill svg {
+  width: 11px;
+  height: 11px;
+  flex-shrink: 0;
+  opacity: .8;
+}
+.tun-dc-pill > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 </style>
 </head>
 <body data-theme="mdesign" data-navx="dock" data-card="glass" data-btn="pill" data-bg="aurora" data-font="sans" data-den="cozy" data-srv="grid" data-stat="tiles">
@@ -16833,8 +16944,25 @@ async function loadTunnels() {
     const descParts = [`Tunnel Port :${tu.tunnel_port}`, stackLbl];
     if (tu.subnet) descParts.push(`Core ${esc(tu.subnet)}.1⇄.2`);
     if (tu.lb_mode && tu.lb_mode !== 'none') descParts.push(`LB ${esc(tu.lb_mode.toUpperCase())}`);
-    const routeTxt = `${tu.iran_name || 'Iran'} (${irShowIP}) [${irVerTag}] ⇄ ${tu.foreign_name || 'Foreign'} (${frShowIP}) [${frVerTag}]`;
-    const routeHtml = `${esc(tu.iran_name || 'Iran')} (${esc(irShowIP)})<span class="tun-ip-tag ${irIsV6 ? 'is-v6' : 'is-v4'}">${irVerTag}</span> ⇄ ${esc(tu.foreign_name || 'Foreign')} (${esc(frShowIP)})<span class="tun-ip-tag ${frIsV6 ? 'is-v6' : 'is-v4'}">${frVerTag}</span>`;
+    const cleanDC = v => {
+      const s = String(v || '').trim();
+      return (!s || s === '—' || s === '-' || s === 'N/A' || s.toLowerCase() === 'unknown') ? '' : s;
+    };
+    const irDC = cleanDC(irSrvObj && irSrvObj.datacenter);
+    const frDC = cleanDC(forSrvObjEarly && forSrvObjEarly.datacenter);
+    const copySvg = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>';
+    const dcSvg = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="7" rx="1.5"/><rect x="3" y="14" width="18" height="7" rx="1.5"/><line x1="7" y1="6.5" x2="7.01" y2="6.5"/><line x1="7" y1="17.5" x2="7.01" y2="17.5"/></svg>';
+    const mkEndpointHtml = (name, ipVal, isV6, verTag, dcName, copyLbl) => {
+      const ipPill = ipVal
+        ? `<span class="tun-ip-copy" data-copy-ip="${esc(ipVal)}" data-copy-lbl="${esc(copyLbl)}" title="${fa ? 'کلیک برای کپی آی‌پی: ' : 'Click to copy IP: '}${esc(ipVal)}"><span>${esc(ipVal)}</span><span class="tun-ip-copy-ic">${copySvg}</span></span>`
+        : '';
+      const dcPill = dcName
+        ? `<span class="tun-dc-pill" title="${fa ? 'دیتاسنتر: ' : 'Datacenter: '}${esc(dcName)}">${dcSvg}<span>${esc(dcName)}</span></span>`
+        : '';
+      return `<span class="tun-ep"><span class="tun-ep-name">${esc(name)}</span>${ipPill}<span class="tun-ip-tag ${isV6 ? 'is-v6' : 'is-v4'}">${verTag}</span>${dcPill}</span>`;
+    };
+    const routeTxt = `${tu.iran_name || 'Iran'} (${irShowIP}) [${irVerTag}]${irDC ? ' · ' + irDC : ''} ⇄ ${tu.foreign_name || 'Foreign'} (${frShowIP}) [${frVerTag}]${frDC ? ' · ' + frDC : ''}`;
+    const routeHtml = `${mkEndpointHtml(tu.iran_name || 'Iran', irShowIP, irIsV6, irVerTag, irDC, (tu.iran_name || 'Iran') + ' ' + irVerTag)}<span class="tun-ep-arrow">⇄</span>${mkEndpointHtml(tu.foreign_name || 'Foreign', frShowIP, frIsV6, frVerTag, frDC, (tu.foreign_name || 'Foreign') + ' ' + frVerTag)}`;
     const vipBadgeHtml = vips.length
       ? `<span class="tun-vip-pill mono" onmouseenter="showTunVipTip(event, ${tu.id}, this)" onmouseleave="scheduleHideTunTip()" onclick="showTunVipTip(event, ${tu.id}, this, true)">+ ${vips.length} vIP</span>`
       : '';
@@ -16866,7 +16994,7 @@ async function loadTunnels() {
         </div>
 
         <div class="tun-line-route mono">
-          <span class="tun-route-txt" title="${esc(routeTxt)}">${routeHtml}</span>
+          <span class="tun-route-txt">${routeHtml}</span>
           ${vipBadgeHtml}
         </div>
 
@@ -22589,7 +22717,7 @@ async function boot() {
 /* ═══════════════ wiring ═══════════════ */
 document.addEventListener('click', e => {
   const cp = e.target.closest('[data-copy-ip]');
-  if (cp) { e.stopPropagation(); copyText(cp.dataset.copyIp, cp.dataset.copyLbl || 'IP'); return; }
+  if (cp) { e.stopPropagation(); copyText(cp.dataset.copyIp, cp.dataset.copyLbl || 'IP'); if (cp.classList.contains('tun-ip-copy')) { cp.classList.add('is-copied'); clearTimeout(cp._cpT); cp._cpT = setTimeout(() => cp.classList.remove('is-copied'), 1100); } return; }
   const el = e.target.closest('[data-tab],[data-go],[data-act],[data-close],[data-svc],[data-install],[data-upd],[data-mode],[data-preset],[data-grp],[data-design-id],[data-theme-id]');
   if (!el) return;
   const d = el.dataset;
