@@ -172,8 +172,8 @@ jobs:
           chmod +x bundle/bin/bh bundle/bin/backhaul
           (bundle/bin/bh --version 2>&1 || bundle/bin/bh -v 2>&1 || true) | head -n 3
 
-          # 5. Rathole (auto-synced from rapiz1/rathole)
-          curl -fsSL "https://github.com/rapiz1/rathole/releases/latest/download/rathole-x86_64-unknown-linux-gnu.zip" -o tmp_dl/rathole.zip
+          # 5. Rathole (auto-synced from rapiz1/rathole — static musl build for universal GLIBC compatibility)
+          curl -fsSL "https://github.com/rapiz1/rathole/releases/latest/download/rathole-x86_64-unknown-linux-musl.zip" -o tmp_dl/rathole.zip
           unzip -qo tmp_dl/rathole.zip -d tmp_dl/rh
           install -m 755 tmp_dl/rh/rathole bundle/bin/rathole
 

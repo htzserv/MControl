@@ -1,7 +1,9 @@
 package api
 
 import (
+	"archive/tar"
 	"bytes"
+	"compress/gzip"
 	"crypto/tls"
 	"encoding/base64"
 	"encoding/json"
@@ -342,20 +344,44 @@ func (h *Handler) handleServerFileDownload(w http.ResponseWriter, r *http.Reques
 		fail(w, http.StatusNotFound, "server not found")
 		return
 	}
-	// Check file exists, is regular file, and <= 20MB, then output base64
-	cmd := fmt.Sprintf(`if [ ! -f %s ]; then echo "ERR:NOT_FILE"; exit 1; fi
+	wantDir := r.URL.Query().Get("dir") == "1"
+	var cmd, fname string
+	if wantDir {
+		cleanP := strings.TrimRight(filepath.Clean(p), "/")
+		if cleanP == "" || cleanP == "/" {
+			fail(w, http.StatusBadRequest, "cannot archive root filesystem")
+			return
+		}
+		parent := filepath.Dir(cleanP)
+		base := filepath.Base(cleanP)
+		fname = base + ".tar.gz"
+		cmd = fmt.Sprintf(`if [ ! -d %[1]s ]; then echo "ERR:NOT_DIR"; exit 1; fi
+TMPF=$(mktemp /tmp/mctar.XXXXXX.tar.gz)
+trap 'rm -f "$TMPF"' EXIT
+tar -czf "$TMPF" -C %[2]s %[3]s 2>/dev/null || { echo "ERR:TAR_FAIL"; exit 1; }
+SZ=$(stat -c %%s "$TMPF" 2>/dev/null || wc -c < "$TMPF")
+if [ "${SZ:-0}" -gt 26214400 ]; then echo "ERR:TOO_LARGE"; exit 1; fi
+base64 "$TMPF"`, sshclient.ShQuote(cleanP), sshclient.ShQuote(parent), sshclient.ShQuote(base))
+	} else {
+		fname = filepath.Base(p)
+		cmd = fmt.Sprintf(`if [ ! -f %s ]; then echo "ERR:NOT_FILE"; exit 1; fi
 SZ=$(stat -c %%s %s 2>/dev/null || wc -c < %s)
 if [ "$SZ" -gt 20971520 ]; then echo "ERR:TOO_LARGE"; exit 1; fi
 base64 %s`, sshclient.ShQuote(p), sshclient.ShQuote(p), sshclient.ShQuote(p), sshclient.ShQuote(p))
-	res := h.runOnServer(srv, cmd, 45*time.Second)
+	}
+	res := h.runOnServer(srv, cmd, 60*time.Second)
 	if res.Err != nil {
 		out := strings.TrimSpace(res.Output)
+		if strings.Contains(out, "ERR:NOT_DIR") {
+			fail(w, http.StatusBadRequest, "path is not a directory")
+			return
+		}
 		if strings.Contains(out, "ERR:NOT_FILE") {
 			fail(w, http.StatusBadRequest, "path is not a downloadable file")
 			return
 		}
 		if strings.Contains(out, "ERR:TOO_LARGE") {
-			fail(w, http.StatusRequestEntityTooLarge, "file exceeds 20MB web download limit")
+			fail(w, http.StatusRequestEntityTooLarge, "archive/file exceeds web download size limit (25MB)")
 			return
 		}
 		fail(w, http.StatusBadGateway, "download failed: "+res.Err.Error())
@@ -372,7 +398,6 @@ base64 %s`, sshclient.ShQuote(p), sshclient.ShQuote(p), sshclient.ShQuote(p), ss
 		fail(w, http.StatusInternalServerError, "failed to decode remote file: "+err.Error())
 		return
 	}
-	fname := filepath.Base(p)
 	if fname == "" || fname == "." || fname == "/" {
 		fname = "download.bin"
 	}
@@ -670,6 +695,67 @@ func (h *Handler) handleLocalFiles(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
+func tarGzDirBytes(dirPath string, maxBytes int64) ([]byte, error) {
+	var buf bytes.Buffer
+	gzw := gzip.NewWriter(&buf)
+	tw := tar.NewWriter(gzw)
+	rootName := filepath.Base(dirPath)
+	err := filepath.Walk(dirPath, func(path string, info os.FileInfo, werr error) error {
+		if werr != nil {
+			return nil
+		}
+		if int64(buf.Len()) > maxBytes {
+			return fmt.Errorf("TOO_LARGE")
+		}
+		rel, rerr := filepath.Rel(dirPath, path)
+		if rerr != nil {
+			return nil
+		}
+		tarName := rootName
+		if rel != "." {
+			tarName = filepath.ToSlash(filepath.Join(rootName, rel))
+		}
+		if info.Mode()&os.ModeSymlink != 0 {
+			return nil
+		}
+		hdr, herr := tar.FileInfoHeader(info, "")
+		if herr != nil {
+			return nil
+		}
+		hdr.Name = tarName
+		if info.IsDir() && !strings.HasSuffix(hdr.Name, "/") {
+			hdr.Name += "/"
+		}
+		if err := tw.WriteHeader(hdr); err != nil {
+			return err
+		}
+		if info.Mode().IsRegular() {
+			f, ferr := os.Open(path)
+			if ferr != nil {
+				return nil
+			}
+			_, cerr := io.Copy(tw, io.LimitReader(f, maxBytes))
+			_ = f.Close()
+			if cerr != nil {
+				return cerr
+			}
+			if int64(buf.Len()) > maxBytes {
+				return fmt.Errorf("TOO_LARGE")
+			}
+		}
+		return nil
+	})
+	_ = tw.Close()
+	_ = gzw.Close()
+	if err != nil {
+		return nil, err
+	}
+	if int64(buf.Len()) > maxBytes {
+		return nil, fmt.Errorf("TOO_LARGE")
+	}
+	return buf.Bytes(), nil
+}
+
 func (h *Handler) handleLocalFileDownload(w http.ResponseWriter, r *http.Request) {
 	p := strings.TrimSpace(r.URL.Query().Get("path"))
 	if p == "" {
@@ -678,8 +764,29 @@ func (h *Handler) handleLocalFileDownload(w http.ResponseWriter, r *http.Request
 	}
 	p = filepath.Clean(p)
 	info, err := os.Stat(p)
-	if err != nil || info.IsDir() {
-		fail(w, http.StatusBadRequest, "path is not a downloadable file")
+	if err != nil {
+		fail(w, http.StatusNotFound, "path not found")
+		return
+	}
+	if info.IsDir() || r.URL.Query().Get("dir") == "1" {
+		if !info.IsDir() || p == "/" {
+			fail(w, http.StatusBadRequest, "invalid directory path")
+			return
+		}
+		raw, terr := tarGzDirBytes(p, 25<<20)
+		if terr != nil {
+			if strings.Contains(terr.Error(), "TOO_LARGE") {
+				fail(w, http.StatusRequestEntityTooLarge, "folder archive exceeds 25MB limit")
+				return
+			}
+			fail(w, http.StatusInternalServerError, terr.Error())
+			return
+		}
+		fname := filepath.Base(p) + ".tar.gz"
+		w.Header().Set("Content-Type", "application/gzip")
+		w.Header().Set("Content-Disposition", fmt.Sprintf(`attachment; filename="%s"`, strings.ReplaceAll(fname, `"`, "")))
+		w.Header().Set("Content-Length", strconv.Itoa(len(raw)))
+		_, _ = w.Write(raw)
 		return
 	}
 	if info.Size() > 20<<20 {

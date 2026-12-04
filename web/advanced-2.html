@@ -12328,7 +12328,7 @@ body.light-mode .te-test-res.is-err { color: #dc2626; }
 }
 
 
-/* ═════════ OUTSIDE-LEFT SHARED / DUPLICATE IP BADGE ON SERVER ROWS ═════════ */
+/* ═════════ OUTSIDE-LEFT SHARED / DUPLICATE IP BADGE ON SERVER ROWS (ZERO OVERLAP) ═════════ */
 #servers-grid,
 .srv-stage {
   overflow: visible !important;
@@ -12337,31 +12337,285 @@ body.light-mode .te-test-res.is-err { color: #dc2626; }
   position: relative !important;
   overflow: visible !important;
 }
+#servers-grid .srv-row-head {
+  position: relative !important;
+  overflow: visible !important;
+}
+#servers-grid .srv-row-head > .srv-dup-ip-pill,
 #servers-grid .srv-row-wrap > .srv-dup-ip-pill {
   position: absolute;
-  inset-inline-start: -48px;
-  top: 15px;
+  inset-inline-end: calc(100% + 14px);
+  inset-inline-start: auto;
+  top: 50%;
+  transform: translateY(-50%);
   z-index: 6;
-  padding: 3px 8px;
+  padding: 3px 9px;
   border-radius: 999px;
   box-shadow: 0 4px 12px -4px rgba(0, 0, 0, .5);
   background: color-mix(in srgb, var(--dup-col, #f59e0b) 16%, var(--surface, #0f172a));
 }
-@media (max-width: 1180px) {
+@media (max-width: 1280px) {
   body:not(.tp-srv-dupip) #servers-grid {
-    padding-inline-start: 46px;
+    padding-inline-start: 64px;
   }
 }
 @media (max-width: 720px) {
   body:not(.tp-srv-dupip) #servers-grid {
     padding-inline-start: 0 !important;
   }
+  #servers-grid .srv-row-head > .srv-dup-ip-pill,
   #servers-grid .srv-row-wrap > .srv-dup-ip-pill {
-    top: -9px;
+    top: -10px;
     inset-inline-start: 14px;
+    inset-inline-end: auto;
+    transform: none;
     padding: 1px 7px;
     font-size: .6rem;
   }
+}
+
+
+/* ═════════ GLOBAL QUICK SEARCH / COMMAND PALETTE (CTRL+K) ═════════ */
+#mc-cmd-bg {
+  position: fixed;
+  inset: 0;
+  z-index: 9850;
+  display: none;
+  align-items: flex-start;
+  justify-content: center;
+  padding: min(11vh, 96px) 14px 24px;
+  background: rgba(4, 8, 18, .62);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+}
+#mc-cmd-bg.show { display: flex; }
+#mc-cmd-box {
+  width: 100%;
+  max-width: 610px;
+  border-radius: 22px;
+  background: color-mix(in srgb, var(--surface, #0f172a) 96%, #070b15);
+  backdrop-filter: blur(26px) saturate(175%);
+  -webkit-backdrop-filter: blur(26px) saturate(175%);
+  border: 1.4px solid color-mix(in srgb, var(--accent, #38bdf8) 38%, var(--border));
+  box-shadow: 0 30px 76px -14px rgba(0, 0, 0, .72), 0 0 0 1px rgba(255, 255, 255, .05) inset;
+  overflow: hidden;
+  animation: ddPop .16s cubic-bezier(.16, 1, .3, 1);
+}
+body[data-palette="amoled"]:not(.light-mode) #mc-cmd-box {
+  background: #060609 !important;
+  border-color: #242432 !important;
+}
+.mc-cmd-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 13px 16px;
+  border-bottom: 1px solid color-mix(in srgb, var(--border) 85%, transparent);
+}
+.mc-cmd-head svg {
+  width: 18px;
+  height: 18px;
+  color: var(--accent, #38bdf8);
+  flex-shrink: 0;
+}
+#mc-cmd-inp {
+  flex: 1;
+  min-width: 0;
+  border: none !important;
+  outline: none !important;
+  background: transparent !important;
+  color: var(--text, #f1f5f9);
+  font-family: inherit;
+  font-size: .95rem;
+  font-weight: 600;
+  padding: 0 !important;
+  box-shadow: none !important;
+}
+.mc-cmd-kbd {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: .66rem;
+  font-weight: 800;
+  padding: 2px 7px;
+  border-radius: 7px;
+  background: color-mix(in srgb, var(--text) 8%, transparent);
+  border: 1px solid var(--border);
+  color: var(--muted);
+  flex-shrink: 0;
+}
+#mc-cmd-list {
+  max-height: min(56vh, 430px);
+  overflow-y: auto;
+  padding: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.mc-cmd-grp {
+  font-size: .65rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: .65px;
+  color: var(--muted);
+  padding: 7px 10px 3px;
+}
+.mc-cmd-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 11px;
+  border-radius: 13px;
+  cursor: pointer;
+  transition: background .12s ease, border-color .12s ease;
+  border: 1px solid transparent;
+}
+.mc-cmd-row:hover,
+.mc-cmd-row.is-sel {
+  background: color-mix(in srgb, var(--accent) 14%, rgba(255, 255, 255, .03));
+  border-color: color-mix(in srgb, var(--accent) 32%, transparent);
+}
+.mc-cmd-l {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  flex: 1;
+}
+.mc-cmd-ic {
+  width: 30px;
+  height: 30px;
+  border-radius: 10px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: color-mix(in srgb, var(--text) 7%, transparent);
+  color: var(--accent);
+  flex-shrink: 0;
+}
+.mc-cmd-ic svg { width: 16px; height: 16px; display: block; }
+.mc-cmd-ic .flag-svg { width: 19px; height: 13px; border-radius: 3px; }
+.mc-cmd-txt {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.mc-cmd-title {
+  font-size: .82rem;
+  font-weight: 700;
+  color: var(--text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.mc-cmd-sub {
+  font-size: .7rem;
+  color: var(--muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.mc-cmd-acts {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex-shrink: 0;
+}
+.mc-cmd-chip {
+  border: 1px solid var(--border);
+  background: color-mix(in srgb, var(--row) 85%, transparent);
+  color: var(--text);
+  font-family: inherit;
+  font-size: .68rem;
+  font-weight: 700;
+  padding: 3px 8px;
+  border-radius: 8px;
+  cursor: pointer;
+  transition: border-color .14s ease, color .14s ease, background .14s ease;
+}
+.mc-cmd-chip:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+}
+.mc-cmd-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 14px;
+  border-top: 1px solid color-mix(in srgb, var(--border) 80%, transparent);
+  font-size: .68rem;
+  color: var(--muted);
+  background: rgba(255, 255, 255, .018);
+}
+
+
+/* ═════════ TERMINAL SPLIT PRO: DRAGGABLE RESIZER & SPLIT BROADCAST ═════════ */
+.tm-split-resizer {
+  display: none;
+  width: 8px;
+  flex: 0 0 8px;
+  cursor: col-resize;
+  position: relative;
+  background: transparent;
+  z-index: 8;
+  touch-action: none;
+  user-select: none;
+}
+.tm-split-resizer::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: 3px;
+  height: 44px;
+  border-radius: 999px;
+  background: rgba(148, 163, 184, .34);
+  transition: background .16s ease, height .16s ease, width .16s ease;
+}
+.tm-split-resizer:hover::after,
+.tm-split-resizer.is-dragging::after {
+  background: var(--accent, #38bdf8);
+  height: 68px;
+  width: 4px;
+  box-shadow: 0 0 10px rgba(56, 189, 248, .55);
+}
+.tm-workspace-body.is-split-term > .tm-split-resizer,
+.tm-workspace-body.is-split-sftp > .tm-split-resizer {
+  display: block;
+}
+.tm-split-bcast-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 8px;
+  border-radius: 8px;
+  border: 1px solid rgba(148, 163, 184, .28);
+  background: rgba(255, 255, 255, .04);
+  color: #cbd5e1;
+  font-family: inherit;
+  font-size: .68rem;
+  font-weight: 800;
+  cursor: pointer;
+  transition: all .15s ease;
+}
+.tm-split-bcast-btn:hover {
+  border-color: rgba(56, 189, 248, .6);
+  color: #7dd3fc;
+}
+.tm-split-bcast-btn.is-on {
+  border-color: rgba(245, 158, 11, .85) !important;
+  background: rgba(245, 158, 11, .20) !important;
+  color: #fbbf24 !important;
+  box-shadow: 0 0 12px -2px rgba(245, 158, 11, .55);
+}
+.tm-workspace-body.is-broadcast .tm-stage,
+.tm-workspace-body.is-broadcast .tm-split-pane {
+  box-shadow: inset 0 2.5px 0 0 #f59e0b !important;
+}
+@media (max-width: 920px) {
+  .tm-split-resizer { display: none !important; }
 }
 
 </style>
@@ -12940,6 +13194,7 @@ body.light-mode .te-test-res.is-err { color: #dc2626; }
     </button>
     <div class="util" id="util-bar">
       <div class="util-items" id="util-items">
+        <button type="button" class="icon-btn" id="btn-mc-cmdk" title="Quick Search (Ctrl+K)" onclick="openMcCmdPalette()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg></button>
         <button type="button" class="icon-btn" id="btn-mc-act-center" title="Activity &amp; Notification Center" onclick="toggleMcActCenter()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg><span id="mc-act-badge">0</span></button>
         <button class="icon-btn" id="btn-pwa-install" title="Install App (PWA)" onclick="triggerPwaInstall()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg></button>
         <button class="icon-btn" id="btn-theme-quick" data-i18n-title="nav_themes" title="Themes" onclick="openThemesQuick()">
@@ -13887,11 +14142,15 @@ body.light-mode .te-test-res.is-err { color: #dc2626; }
             <div class="tm-pty-host" id="tm-pty-host" style="display:none;"></div>
           </div>
 
+          <!-- Draggable Split Resizer Handle -->
+          <div class="tm-split-resizer" id="tm-split-resizer" title="Drag to resize • Double-click to reset 50/50" onmousedown="tmStartSplitResize(event)" ondblclick="tmResetSplitRatio()"></div>
+
           <!-- Split Secondary Terminal Pane -->
           <div class="tm-split-pane" id="tm-split-pane" onmousedown="tmSetFocusedPane('split')">
             <div class="tm-split-hdr">
               <span class="tm-split-title" id="tm-split-title"></span>
               <div class="flexw" style="gap:4px;">
+                <button type="button" class="tm-split-bcast-btn" id="tm-split-bcast-btn" title="Broadcast input simultaneously to both terminals" onclick="tmToggleSplitBroadcast()">📡 Broadcast</button>
                 <button type="button" class="tm-mini-ic" title="Swap Left ⇄ Right" onclick="tmSwapSplitPanes()">⇄</button>
                 <button type="button" class="tm-mini-ic" title="Reconnect Split Terminal" onclick="tmReconnectSplit()">↻</button>
                 <button type="button" class="tm-mini-ic del" title="Close Split View" onclick="tmCloseSplit()">✕</button>
@@ -18568,8 +18827,8 @@ function renderServerCard(s) {
     : `<span style="font-size:.74rem; color:var(--muted);">—</span>`;
 
   return `<div class="srv-row-wrap role-${esc(s.role)} ${on ? 'srv-online' : 'srv-offline'} ${isOpen}${m4SrvHasBinUpd(id) ? ' m4-has-bin-upd' : ''}" data-srv-id="${id}">
-    ${(() => { const di = (typeof getServerDupIpInfo === 'function') ? getServerDupIpInfo(s) : null; if (!di) return ''; const faD = (typeof lang !== 'undefined' && lang === 'fa'); const tip = (faD ? 'آی‌پی مشترک با: ' : 'Same IP as: ') + di.others.join(', '); return `<span class="srv-dup-ip-pill" style="--dup-col:${di.color};" title="${esc(tip)}" onclick="event.stopPropagation()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>#${di.groupNum}</span>`; })()}
     <div class="srv-row-head" onclick="toggleServerRow(${id}, this)">
+      ${(() => { const di = (typeof getServerDupIpInfo === 'function') ? getServerDupIpInfo(s) : null; if (!di) return ''; const faD = (typeof lang !== 'undefined' && lang === 'fa'); const tip = (faD ? 'آی‌پی مشترک با: ' : 'Same IP as: ') + di.others.join(', '); return `<span class="srv-dup-ip-pill" style="--dup-col:${di.color};" title="${esc(tip)}" onclick="event.stopPropagation()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>#${di.groupNum}</span>`; })()}
       <div class="srv-head-name">
         <div style="display:flex; align-items:center; gap:8px; min-width:0;">
           <span class="srv-st-pill ${on ? 'is-on' : 'is-off'}"><span class="ssp-dot"></span>${on ? (lang === 'fa' ? 'آنلاین' : 'ONLINE') : (lang === 'fa' ? 'آفلاین' : 'OFFLINE')}</span>
@@ -19852,6 +20111,7 @@ function openTunDropdown(ev, id, group, btn) {
     items = [
       { ic: ok ? 'stop' : 'play', cls: ok ? 'is-warn' : 'is-add', lbl: ok ? (fa ? 'توقف تانل' : 'Stop Tunnel') : (fa ? 'شروع تانل' : 'Start Tunnel'), fn: () => tunnelAction(tu.id, ok ? 'stop' : 'start') },
       { ic: 'rotate', lbl: fa ? 'تغییر پورت تانل' : 'Rotate Tunnel Port', fn: () => rotateTunnelPort(tu.id, tu.name) },
+      { ic: 'copy', lbl: fa ? 'تکثیر تانل (Clone)' : 'Clone Tunnel', fn: () => cloneTunnel(tu.id) },
       { sep: true },
       { ic: 'trash', cls: 'is-danger', lbl: fa ? 'حذف تانل' : 'Delete Tunnel', fn: () => deleteTunnel(tu.id) }
     ];
@@ -33115,6 +33375,8 @@ function tmToggleSftpSplit() {
 }
 
 function tmCloseSplit() {
+  tmToggleSplitBroadcast(false);
+  tmResetSplitRatio(true);
   TM_SPLIT_MODE = '';
   TM_SPLIT_TAB = '';
   TM_FOCUSED_TAB = TM_ACTIVE_TAB;
@@ -33494,11 +33756,41 @@ function tmTouchIdle(tabId) {
   }, TM_IDLE_TIMEOUT_MS);
 }
 
+let TM_SPLIT_BROADCAST = false;
+
+function tmToggleSplitBroadcast(forceOff) {
+  const fa = (typeof lang !== 'undefined' && lang === 'fa');
+  TM_SPLIT_BROADCAST = (forceOff === false) ? false : !TM_SPLIT_BROADCAST;
+  if (TM_SPLIT_MODE !== 'term') TM_SPLIT_BROADCAST = false;
+  const btn = $('tm-split-bcast-btn');
+  const body = $('tm-workspace-body');
+  if (btn) {
+    btn.classList.toggle('is-on', TM_SPLIT_BROADCAST);
+    btn.textContent = TM_SPLIT_BROADCAST
+      ? (fa ? '📡 هم‌زمان: روشن' : '📡 Broadcast ON')
+      : (fa ? '📡 هم‌زمان' : '📡 Broadcast');
+  }
+  if (body) body.classList.toggle('is-broadcast', TM_SPLIT_BROADCAST);
+  if (forceOff !== false) {
+    toast(TM_SPLIT_BROADCAST
+      ? (fa ? '📡 ارسال هم‌زمان فعال شد — هر دستوری روی هر دو ترمینال اجرا می‌شود' : '📡 Split Broadcast ON — typing sends to both terminals')
+      : (fa ? 'ارسال هم‌زمان خاموش شد' : 'Split Broadcast OFF'));
+  }
+}
+
 function tmSendInput(tabId, data) {
   const ses = TM_SESSIONS[tabId];
   if (!ses || !ses.ws || ses.ws.readyState !== 1) return false;
   tmTouchIdle(tabId);
   ses.ws.send(JSON.stringify({ type: 'input', data }));
+  if (TM_SPLIT_BROADCAST && TM_SPLIT_MODE === 'term' && TM_ACTIVE_TAB && TM_SPLIT_TAB && TM_ACTIVE_TAB !== TM_SPLIT_TAB) {
+    const otherId = (tabId === TM_ACTIVE_TAB) ? TM_SPLIT_TAB : TM_ACTIVE_TAB;
+    const other = TM_SESSIONS[otherId];
+    if (other && other.ws && other.ws.readyState === 1) {
+      tmTouchIdle(otherId);
+      other.ws.send(JSON.stringify({ type: 'input', data }));
+    }
+  }
   return true;
 }
 
@@ -33861,7 +34153,7 @@ async function tmSftpLoad(pathOverride) {
     const full = (p.endsWith('/') ? p : p + '/') + it.name;
     const jsP = full.replace(/\\/g, '\\\\').replace(/'/g, "\\'");
     if (it.type === 'dir') {
-      return `<div class="tm-sftp-row" onclick="tmSftpLoad('${jsP}')"><span>📁 <b>${esc(it.name)}</b></span><div class="flexw" style="gap:6px;"><span class="mono" style="color:#64748b; font-size:.7rem;">DIR</span><button type="button" class="tm-mini-ic del" onclick="event.stopPropagation(); tmSftpDel('${jsP}', true)">✕</button></div></div>`;
+      return `<div class="tm-sftp-row" onclick="tmSftpLoad('${jsP}')"><span>📁 <b>${esc(it.name)}</b></span><div class="flexw" style="gap:6px;"><span class="mono" style="color:#64748b; font-size:.7rem;">DIR</span><button type="button" class="tm-mini-ic" title="Download folder (.tar.gz)" onclick="event.stopPropagation(); tmSftpDownloadDir('${jsP}')">⬇</button><button type="button" class="tm-mini-ic del" onclick="event.stopPropagation(); tmSftpDel('${jsP}', true)">✕</button></div></div>`;
     }
     return `<div class="tm-sftp-row" onclick="tmSftpEdit('${jsP}')"><span>📄 ${esc(it.name)}</span><div class="flexw" style="gap:6px;"><span class="mono" style="color:#64748b; font-size:.7rem;">${fmtFmSize(it.size)}</span><button type="button" class="tm-mini-ic" title="Copy to another server" onclick="event.stopPropagation(); tmOpenS2SModal('${jsP}')">⇄</button><button type="button" class="tm-mini-ic" title="Download" onclick="event.stopPropagation(); tmSftpDownload('${jsP}')">⬇</button><button type="button" class="tm-mini-ic del" onclick="event.stopPropagation(); tmSftpDel('${jsP}', false)">✕</button></div></div>`;
   }).join('') || '<div class="hint" style="padding:12px;">Empty folder.</div>';
@@ -38093,6 +38385,355 @@ async function testEditedTunnelProtocol() {
       btn.classList.remove('is-busy');
       btn.innerHTML = origHtml;
     }
+  }
+}
+
+</script>
+
+<!-- GLOBAL QUICK SEARCH / COMMAND PALETTE (CTRL+K) -->
+<div id="mc-cmd-bg" onclick="if(event.target===this) closeMcCmdPalette()">
+  <div id="mc-cmd-box" role="dialog" aria-label="Quick Search Command Palette">
+    <div class="mc-cmd-head">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+      <input id="mc-cmd-inp" type="text" autocomplete="off" spellcheck="false" placeholder="Search servers, tunnels, IPs, domains, actions..." oninput="renderMcCmdPalette()" onkeydown="onMcCmdKeydown(event)">
+      <span class="mc-cmd-kbd">ESC</span>
+    </div>
+    <div id="mc-cmd-list"></div>
+    <div class="mc-cmd-foot">
+      <span id="mc-cmd-hint">↑↓ Navigate • Enter Run • Esc Close</span>
+      <span class="mc-cmd-kbd">Ctrl+K</span>
+    </div>
+  </div>
+</div>
+
+<script>
+
+/* ═════════ CLONE TUNNEL (1-CLICK PRE-FILLED DUPLICATE) ═════════ */
+function cloneTunnel(id) {
+  const tu = (typeof TUNNELS !== 'undefined' && Array.isArray(TUNNELS)) ? TUNNELS.find(x => +x.id === +id) : null;
+  if (!tu) return;
+  const fa = (typeof lang !== 'undefined' && lang === 'fa');
+  if (typeof openNewTunnelModal !== 'function') return;
+  openNewTunnelModal();
+
+  const rawEng = String(tu.engine || 'backhaul').toLowerCase();
+  const normEng = (rawEng === 'ip6gre') ? 'gre' : rawEng;
+  const rawTr = String(tu.transport || '').toLowerCase();
+  const trParts = rawTr.split('@');
+  const baseTr = trParts[0] || (normEng === 'backhaul' ? 'tcp' : 'raw');
+  const ipMode = trParts[1] || (rawEng === 'ip6gre' ? '6to6' : 'v4');
+  const uiEng = (normEng === 'backhaul' && baseTr.endsWith('mux')) ? 'backhaul_mux' : normEng;
+
+  const baseName = String(tu.name || 'Tunnel').replace(/-copy\d*$/i, '');
+  const cloneName = baseName + '-Copy';
+  if ($('t-name')) $('t-name').value = cloneName;
+  if ($('t-name-2')) $('t-name-2').value = cloneName;
+  if ($('t-iran') && tu.iran_server_id) $('t-iran').value = String(tu.iran_server_id);
+  if ($('t-foreign') && tu.foreign_server_id) $('t-foreign').value = String(tu.foreign_server_id);
+  try { if (typeof onTunnelServersChange === 'function') onTunnelServersChange(); } catch (e) {}
+
+  if ($('t-engine')) $('t-engine').value = uiEng;
+  try { if (typeof onTunnelEngineChange === 'function') onTunnelEngineChange(); } catch (e) {}
+  if ($('t-trans')) $('t-trans').value = baseTr;
+  if ($('t-ipmode')) $('t-ipmode').value = ipMode;
+  if ($('t-ports')) $('t-ports').value = (typeof formatPortsClean === 'function') ? formatPortsClean(tu.ports || '') : (tu.ports || '');
+  if ($('t-lbmode') && tu.lb_mode) $('t-lbmode').value = tu.lb_mode;
+  if ($('t-port') && typeof pickRandomTunnelPort === 'function') $('t-port').value = String(pickRandomTunnelPort());
+  if ($('t-token')) $('t-token').value = '';
+  try { if (typeof setTunStep === 'function') setTunStep(3); } catch (e) {}
+  toast(fa ? `📋 تنظیمات تانل «${tu.name}» کپی شد — سرور یا پورت را تغییر دهید و دپلوی کنید` : `📋 Cloned "${tu.name}" settings — adjust server/ports and deploy`);
+}
+
+/* ═════════ GLOBAL QUICK SEARCH / COMMAND PALETTE (CTRL+K) ═════════ */
+let _mcCmdItems = [];
+let _mcCmdIdx = 0;
+
+function openMcCmdPalette() {
+  if (!token) return;
+  const bg = $('mc-cmd-bg');
+  const inp = $('mc-cmd-inp');
+  if (!bg || !inp) return;
+  const fa = (typeof lang !== 'undefined' && lang === 'fa');
+  inp.placeholder = fa ? 'جست‌وجوی سرور، تانل، آی‌پی، دامنه یا عملیات سریع...' : 'Search servers, tunnels, IPs, domains, or quick actions...';
+  if ($('mc-cmd-hint')) $('mc-cmd-hint').textContent = fa ? '↑↓ حرکت • Enter اجرا • Esc بستن' : '↑↓ Navigate • Enter Run • Esc Close';
+  inp.value = '';
+  _mcCmdIdx = 0;
+  bg.classList.add('show');
+  renderMcCmdPalette();
+  setTimeout(() => inp.focus(), 20);
+}
+
+function closeMcCmdPalette() {
+  const bg = $('mc-cmd-bg');
+  if (bg) bg.classList.remove('show');
+}
+
+function buildMcCmdResults(q) {
+  const fa = (typeof lang !== 'undefined' && lang === 'fa');
+  const ic = (typeof MC_MD_CTX_ICONS !== 'undefined') ? MC_MD_CTX_ICONS : {};
+  const query = String(q || '').trim().toLowerCase();
+  const match = (...fields) => !query || fields.some(f => String(f || '').toLowerCase().includes(query));
+  const out = [];
+
+  const srvs = (typeof SERVERS !== 'undefined' && Array.isArray(SERVERS)) ? SERVERS : [];
+  srvs.forEach(s => {
+    if (!match(s.name, s.host, s.ipv4, s.ipv6, s.country, s.datacenter)) return;
+    const fl = (s.country_code && typeof flagSVG === 'function') ? flagSVG(s.country_code) : (ic.server || '');
+    out.push({
+      grp: fa ? 'سرورها' : 'Servers',
+      icon: fl,
+      title: s.name || ('Server #' + s.id),
+      sub: `${s.host || ''}${s.datacenter ? ' • ' + s.datacenter : ''} • ${s.status === 'online' ? (s.ping_ms || 'ONLINE') : 'OFFLINE'}`,
+      run: () => {
+        if (typeof tmOpenSession === 'function' && $('tab-terminal')) {
+          switchTab('terminal');
+          setTimeout(() => tmOpenSession(+s.id), 100);
+        } else {
+          switchTab('servers');
+        }
+      },
+      acts: [
+        { lbl: fa ? 'ترمینال' : 'Terminal', fn: () => { if (typeof tmOpenSession === 'function' && $('tab-terminal')) { switchTab('terminal'); setTimeout(() => tmOpenSession(+s.id), 100); } else if (typeof openWebTerm === 'function') openWebTerm(+s.id); } },
+        { lbl: fa ? 'کپی IP' : 'Copy IP', fn: () => copyText(s.host || s.ipv4, 'IP') },
+        { lbl: fa ? 'ویرایش' : 'Edit', fn: () => { if (typeof openM4EditSrvModal === 'function') openM4EditSrvModal(+s.id); else openSrvModal(+s.id); } }
+      ]
+    });
+  });
+
+  const tuns = (typeof TUNNELS !== 'undefined' && Array.isArray(TUNNELS)) ? TUNNELS.filter(t => t.status !== 'deleted') : [];
+  tuns.forEach(tu => {
+    if (!match(tu.name, tu.engine, tu.transport, tu.ports, tu.iran_name, tu.foreign_name, tu.iran_host, tu.foreign_host)) return;
+    out.push({
+      grp: fa ? 'تانل‌ها' : 'Tunnels',
+      icon: ic.rotate || '',
+      title: `${tu.name} (${String(tu.engine || '').toUpperCase()})`,
+      sub: `${tu.iran_name || 'Iran'} ⇄ ${tu.foreign_name || 'Foreign'} • :${tu.tunnel_port}${tu.ports ? ' • ' + tu.ports : ''}`,
+      run: () => { switchTab('tunnels'); setTimeout(() => openEditTunnelModal(+tu.id), 100); },
+      acts: [
+        { lbl: fa ? 'ریستارت' : 'Restart', fn: () => tunnelAction(+tu.id, 'restart') },
+        { lbl: fa ? 'تکثیر' : 'Clone', fn: () => cloneTunnel(+tu.id) },
+        { lbl: fa ? 'ویرایش' : 'Edit', fn: () => openEditTunnelModal(+tu.id) }
+      ]
+    });
+  });
+
+  const mons = (typeof MONITORS !== 'undefined' && Array.isArray(MONITORS)) ? MONITORS : [];
+  mons.forEach(m => {
+    if (!match(m.name, m.target, m.type)) return;
+    out.push({
+      grp: fa ? 'مانیتور آپتایم' : 'Uptime Monitors',
+      icon: ic.monitor || '',
+      title: m.name,
+      sub: `${String(m.type || '').toUpperCase()} • ${m.target} • ${m.enabled === false ? 'PAUSED' : String(m.status || '').toUpperCase()}`,
+      run: () => { switchTab('monitor'); },
+      acts: [
+        { lbl: fa ? 'بررسی' : 'Check', fn: () => checkMonitorNow(+m.id) },
+        { lbl: m.enabled === false ? (fa ? 'روشن' : 'Resume') : (fa ? 'خاموش' : 'Pause'), fn: () => toggleMonitorEnabled(+m.id) }
+      ]
+    });
+  });
+
+  const cfRecs = (typeof CF_RECORDS !== 'undefined' && Array.isArray(CF_RECORDS)) ? CF_RECORDS : [];
+  if (query.length >= 2) {
+    cfRecs.slice(0, 120).forEach(r => {
+      if (!match(r.name, r.content, r.type)) return;
+      out.push({
+        grp: fa ? 'دامنه‌ها' : 'Domains',
+        icon: ic.globe || '',
+        title: r.name,
+        sub: `${r.type} → ${r.content}`,
+        run: () => copyText(r.name, 'Domain'),
+        acts: [{ lbl: fa ? 'کپی دامنه' : 'Copy', fn: () => copyText(r.name, 'Domain') }]
+      });
+    });
+  }
+
+  const actions = [
+    { ic: 'addCircle', en: 'Add New Server', fa: 'افزودن سرور جدید', sub: 'Servers', fn: () => openSrvModal(0) },
+    { ic: 'addCircle', en: 'Create New Tunnel', fa: 'ساخت تانل جدید', sub: 'Tunnels', fn: () => openNewTunnelModal() },
+    { ic: 'terminal', en: 'Open Terminal Workspace', fa: 'رفتن به ترمینال', sub: 'Navigation', fn: () => switchTab('terminal') },
+    { ic: 'server', en: 'Go to Servers', fa: 'رفتن به بخش سرورها', sub: 'Navigation', fn: () => switchTab('servers') },
+    { ic: 'rotate', en: 'Go to Tunnels', fa: 'رفتن به بخش تانل‌ها', sub: 'Navigation', fn: () => switchTab('tunnels') },
+    { ic: 'monitor', en: 'Go to Uptime Monitor', fa: 'رفتن به مانیتور آپتایم', sub: 'Navigation', fn: () => switchTab('monitor') },
+    { ic: 'globe', en: 'Go to Domains (Cloudflare / Arvan)', fa: 'رفتن به بخش دامنه‌ها', sub: 'Navigation', fn: () => switchTab('domains') },
+    { ic: 'health', en: 'Open Activity & Notification Center', fa: 'باز کردن مرکز فعالیت و اعلان‌ها', sub: 'Panel', fn: () => toggleMcActCenter(true) }
+  ];
+  actions.forEach(a => {
+    if (!match(a.en, a.fa, a.sub)) return;
+    out.push({
+      grp: fa ? 'عملیات سریع' : 'Quick Actions',
+      icon: ic[a.ic] || '',
+      title: fa ? a.fa : a.en,
+      sub: a.sub,
+      run: a.fn,
+      acts: []
+    });
+  });
+
+  return out.slice(0, 28);
+}
+
+function renderMcCmdPalette() {
+  const listEl = $('mc-cmd-list');
+  const inp = $('mc-cmd-inp');
+  if (!listEl || !inp) return;
+  const fa = (typeof lang !== 'undefined' && lang === 'fa');
+  _mcCmdItems = buildMcCmdResults(inp.value);
+  if (_mcCmdIdx >= _mcCmdItems.length) _mcCmdIdx = Math.max(0, _mcCmdItems.length - 1);
+  if (!_mcCmdItems.length) {
+    listEl.innerHTML = `<div class="mc-ac-empty">${fa ? 'موردی پیدا نشد.' : 'No matching items found.'}</div>`;
+    return;
+  }
+  let html = '';
+  let lastGrp = '';
+  _mcCmdItems.forEach((it, idx) => {
+    if (it.grp !== lastGrp) {
+      lastGrp = it.grp;
+      html += `<div class="mc-cmd-grp">${esc(it.grp)}</div>`;
+    }
+    const actsHtml = (it.acts || []).map((a, ai) =>
+      `<button type="button" class="mc-cmd-chip" onclick="event.stopPropagation(); runMcCmdAct(${idx}, ${ai})">${esc(a.lbl)}</button>`
+    ).join('');
+    html += `<div class="mc-cmd-row${idx === _mcCmdIdx ? ' is-sel' : ''}" data-cmd-idx="${idx}" onmouseenter="_mcCmdIdx=${idx}" onclick="runMcCmdItem(${idx})">` +
+      `<div class="mc-cmd-l"><span class="mc-cmd-ic">${it.icon || ''}</span><div class="mc-cmd-txt"><span class="mc-cmd-title">${esc(it.title)}</span><span class="mc-cmd-sub mono">${esc(it.sub || '')}</span></div></div>` +
+      (actsHtml ? `<div class="mc-cmd-acts">${actsHtml}</div>` : '') +
+    `</div>`;
+  });
+  listEl.innerHTML = html;
+}
+
+function runMcCmdItem(idx) {
+  const it = _mcCmdItems[idx];
+  if (!it) return;
+  closeMcCmdPalette();
+  if (typeof it.run === 'function') it.run();
+}
+
+function runMcCmdAct(idx, actIdx) {
+  const it = _mcCmdItems[idx];
+  const act = it && it.acts && it.acts[actIdx];
+  if (!act) return;
+  closeMcCmdPalette();
+  if (typeof act.fn === 'function') act.fn();
+}
+
+function onMcCmdKeydown(ev) {
+  if (ev.key === 'Escape') { ev.preventDefault(); closeMcCmdPalette(); return; }
+  if (ev.key === 'ArrowDown') {
+    ev.preventDefault();
+    if (_mcCmdItems.length) { _mcCmdIdx = (_mcCmdIdx + 1) % _mcCmdItems.length; renderMcCmdPalette(); }
+    const sel = document.querySelector('#mc-cmd-list .mc-cmd-row.is-sel');
+    if (sel) sel.scrollIntoView({ block: 'nearest' });
+    return;
+  }
+  if (ev.key === 'ArrowUp') {
+    ev.preventDefault();
+    if (_mcCmdItems.length) { _mcCmdIdx = (_mcCmdIdx - 1 + _mcCmdItems.length) % _mcCmdItems.length; renderMcCmdPalette(); }
+    const sel = document.querySelector('#mc-cmd-list .mc-cmd-row.is-sel');
+    if (sel) sel.scrollIntoView({ block: 'nearest' });
+    return;
+  }
+  if (ev.key === 'Enter') {
+    ev.preventDefault();
+    runMcCmdItem(_mcCmdIdx);
+  }
+}
+
+document.addEventListener('keydown', (e) => {
+  if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && String(e.key || '').toLowerCase() === 'k') {
+    e.preventDefault();
+    const bg = $('mc-cmd-bg');
+    if (bg && bg.classList.contains('show')) closeMcCmdPalette();
+    else openMcCmdPalette();
+  }
+});
+
+</script>
+<script>
+
+/* ═════════ TERMINAL SPLIT DRAGGABLE RESIZER & SFTP FOLDER DOWNLOAD (.tar.gz) ═════════ */
+let _tmSplitPct = 50;
+
+function tmApplySplitRatio(pct) {
+  _tmSplitPct = Math.max(22, Math.min(78, pct));
+  const stage = $('tm-pty-stage');
+  const sp = $('tm-split-pane');
+  const sf = $('tm-sftp-pane');
+  if (stage) stage.style.flex = `0 0 ${_tmSplitPct}%`;
+  const rem = 100 - _tmSplitPct;
+  if (TM_SPLIT_MODE === 'term' && sp) sp.style.flex = `0 0 ${rem}%`;
+  if (TM_SPLIT_MODE === 'sftp' && sf) sf.style.flex = `0 0 ${rem}%`;
+}
+
+function tmResetSplitRatio(silent) {
+  _tmSplitPct = 50;
+  const stage = $('tm-pty-stage');
+  const sp = $('tm-split-pane');
+  const sf = $('tm-sftp-pane');
+  if (stage) stage.style.flex = '';
+  if (sp) sp.style.flex = '';
+  if (sf) sf.style.flex = '';
+  if (!silent && typeof tmResizeActive === 'function') setTimeout(tmResizeActive, 60);
+}
+
+function tmStartSplitResize(ev) {
+  ev.preventDefault();
+  const body = $('tm-workspace-body');
+  const handle = $('tm-split-resizer');
+  if (!body || !handle) return;
+  handle.classList.add('is-dragging');
+  const isRtl = (document.body.getAttribute('dir') === 'rtl');
+  const rect = body.getBoundingClientRect();
+
+  const onMove = (me) => {
+    const x = me.clientX;
+    let pct = ((x - rect.left) / Math.max(1, rect.width)) * 100;
+    if (isRtl) pct = 100 - pct;
+    tmApplySplitRatio(pct);
+  };
+  const onUp = () => {
+    handle.classList.remove('is-dragging');
+    document.removeEventListener('mousemove', onMove);
+    document.removeEventListener('mouseup', onUp);
+    if (typeof tmResizeActive === 'function') setTimeout(tmResizeActive, 40);
+  };
+  document.addEventListener('mousemove', onMove);
+  document.addEventListener('mouseup', onUp);
+}
+
+async function tmSftpDownloadDir(fullPath) {
+  const fa = (typeof lang !== 'undefined' && lang === 'fa');
+  const baseName = (fullPath.replace(/\/+$/, '').split('/').pop() || 'folder') + '.tar.gz';
+  const taskId = 'sftp_dl_' + Date.now();
+  if (typeof mcTaskUpsert === 'function') {
+    mcTaskUpsert(taskId, { kind: 'upload', title: (fa ? 'فشرده‌سازی و دانلود ' : 'Downloading ') + baseName, sub: fullPath, pct: 35, state: 'running' });
+  } else {
+    toast(fa ? `⬇ در حال فشرده‌سازی ${baseName}...` : `⬇ Archiving ${baseName}...`);
+  }
+  const url = tmSftpBase() + '/download?dir=1&path=' + encodeURIComponent(fullPath);
+  try {
+    const res = await fetch(url, { headers: token ? { 'Authorization': 'Bearer ' + token } : {} });
+    if (!res.ok) {
+      let msg = fa ? 'خطا در دانلود پوشه' : 'Folder download failed';
+      try { const j = await res.json(); if (j && j.error) msg = j.error; } catch (e) {}
+      if (typeof mcTaskUpsert === 'function') mcTaskUpsert(taskId, { sub: msg, pct: 100, state: 'error' });
+      else toast(msg, true);
+      return;
+    }
+    const blob = await res.blob();
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = baseName;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+    if (typeof mcTaskUpsert === 'function') {
+      mcTaskUpsert(taskId, { sub: fa ? `✔ ${baseName} دانلود شد` : `✔ Downloaded ${baseName}`, pct: 100, state: 'done' });
+    }
+  } catch (e) {
+    if (typeof mcTaskUpsert === 'function') mcTaskUpsert(taskId, { sub: fa ? 'خطای شبکه' : 'Network error', pct: 100, state: 'error' });
+    else toast('Download failed', true);
   }
 }
 
