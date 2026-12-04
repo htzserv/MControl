@@ -31,8 +31,8 @@ const wsGUID = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11"
 
 const (
 	ptyReplayCap    = 128 * 1024      // 128 KB scrollback buffer kept on Master while client is offline
-	ptyIdleTimeout  = 2 * time.Minute // Auto-close any terminal after 2 minutes with no typed input
-	ptyDetachMaxAge = 2 * time.Minute // Also cap detached retention to the 2-minute idle timeout
+	ptyIdleTimeout  = 5 * time.Minute // Auto-close any terminal after 5 minutes with no typed input
+	ptyDetachMaxAge = 5 * time.Minute // Also cap detached retention to the 5-minute idle timeout
 )
 
 type wsTicketEntry struct {
@@ -364,7 +364,7 @@ func ensurePTYReaper() {
 				ptyRegMu.Unlock()
 				for _, it := range stale {
 					if it.idle {
-						it.s.CloseWithNotice("\r\n\x1b[33m[Idle timeout (2m) — terminal closed automatically]\x1b[0m\r\n")
+						it.s.CloseWithNotice("\r\n\x1b[33m[Idle timeout (5m) — terminal closed automatically]\x1b[0m\r\n")
 					} else {
 						it.s.Terminate()
 					}

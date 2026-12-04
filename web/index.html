@@ -9124,6 +9124,262 @@ body[data-mc-advanced2="true"] .srv-country-dock {
   background: rgba(56, 189, 248, .10);
 }
 
+
+/* ═════════ CRISP ZERO-GAP NCURSES / WHIPTAIL / DEBCONF TUI ROWS ═════════ */
+.tm-pty-screen, #pty-screen {
+  line-height: 1.18 !important;
+  font-variant-ligatures: none;
+}
+.pty-row {
+  height: 1.18em;
+  line-height: 1.18em;
+  white-space: pre;
+  margin: 0;
+  padding: 0;
+}
+.pty-row .pty-cell,
+.pty-row .pty-cur {
+  display: inline-block;
+  height: 1.18em;
+  line-height: 1.18em;
+  vertical-align: top;
+}
+
+/* ═════════ COUNTRY / GROUP DOCK MINI MULTI-BADGES (OFFLINE RED | UPDATE YELLOW | TUNNEL FOUND BLUE) ═════════ */
+.sc-top-badges {
+  position: absolute;
+  top: -6px;
+  right: -5px;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  z-index: 5;
+  pointer-events: none;
+}
+.sc-mb {
+  min-width: 14px;
+  height: 14px;
+  padding: 0 3.5px;
+  border-radius: 999px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: .56rem;
+  font-weight: 900;
+  line-height: 14px;
+  text-align: center;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, .5), 0 0 0 1.6px var(--surface, #0f172a);
+}
+.sc-mb.is-red {
+  background: #ef4444;
+  color: #ffffff;
+  animation: scOffPulse 2s ease-in-out infinite;
+}
+.sc-mb.is-yel {
+  background: #f59e0b;
+  color: #0b1120;
+}
+.sc-mb.is-blu {
+  background: #3b82f6;
+  color: #ffffff;
+}
+.sc-bubble.has-upd-only {
+  border-color: rgba(245, 158, 11, .72) !important;
+}
+.sc-bubble.has-tf-only {
+  border-color: rgba(59, 130, 246, .75) !important;
+}
+
+/* ═════════ WINDOWS-STYLE ACTIVITY & NOTIFICATION CENTER ═════════ */
+#btn-mc-act-center {
+  position: relative !important;
+}
+#mc-act-badge {
+  position: absolute;
+  top: -3px;
+  inset-inline-end: -3px;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: var(--accent, #38bdf8);
+  color: #090f1d;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: .6rem;
+  font-weight: 900;
+  line-height: 16px;
+  text-align: center;
+  display: none;
+  box-shadow: 0 2px 7px rgba(0, 0, 0, .5), 0 0 0 1.6px var(--surface, #0f172a);
+}
+#mc-act-badge.show { display: inline-block; }
+#mc-act-badge.is-running {
+  background: #38bdf8;
+  animation: scOffPulse 1.8s ease-in-out infinite;
+}
+#mc-act-badge.has-err {
+  background: #ef4444;
+  color: #ffffff;
+}
+
+/* Live Progress Floating Toasts (Bottom-End Corner, above taskbar) */
+#mc-task-toasts {
+  position: fixed;
+  bottom: 18px;
+  inset-inline-end: 18px;
+  z-index: 1340;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 320px;
+  max-width: calc(100vw - 24px);
+  pointer-events: none;
+}
+.mc-tt-card {
+  pointer-events: auto;
+  padding: 11px 13px;
+  border-radius: 16px;
+  background: color-mix(in srgb, var(--card, #111c33) 94%, #060b16);
+  backdrop-filter: blur(20px) saturate(160%);
+  -webkit-backdrop-filter: blur(20px) saturate(160%);
+  border: 1.4px solid color-mix(in srgb, var(--accent, #38bdf8) 45%, var(--border));
+  border-inline-start: 4px solid var(--accent, #38bdf8);
+  box-shadow: 0 16px 38px -10px rgba(0, 0, 0, .65);
+  color: var(--text, #f1f5f9);
+  cursor: pointer;
+  animation: mcFaIn .22s cubic-bezier(.16, 1, .3, 1);
+}
+.mc-tt-card.is-done { border-inline-start-color: #10b981; border-color: rgba(16, 185, 129, .55); }
+.mc-tt-card.is-err  { border-inline-start-color: #ef4444; border-color: rgba(239, 68, 68, .65); }
+.mc-tt-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: .78rem;
+  font-weight: 800;
+}
+.mc-tt-sub {
+  font-size: .7rem;
+  color: var(--muted, #94a3b8);
+  margin-top: 3px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.mc-tt-track {
+  height: 6px;
+  width: 100%;
+  border-radius: 999px;
+  background: rgba(148, 163, 184, .22);
+  overflow: hidden;
+  margin-top: 8px;
+}
+.mc-tt-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--accent, #38bdf8), #10b981);
+  transition: width .28s ease;
+}
+.mc-tt-card.is-err .mc-tt-fill { background: #ef4444; }
+.mc-tt-card.is-done .mc-tt-fill { background: #10b981; }
+
+/* Windows-11 Style Glass Notification & Activity Center Drawer */
+#mc-act-center {
+  position: fixed;
+  top: calc(var(--top, 74px) + 8px);
+  bottom: 18px;
+  inset-inline-end: 18px;
+  width: 378px;
+  max-width: calc(100vw - 24px);
+  z-index: 1360;
+  display: none;
+  flex-direction: column;
+  border-radius: 22px;
+  background: color-mix(in srgb, var(--surface, #0f172a) 95%, #050811);
+  backdrop-filter: blur(26px) saturate(175%);
+  -webkit-backdrop-filter: blur(26px) saturate(175%);
+  border: 1.4px solid color-mix(in srgb, var(--accent, #38bdf8) 32%, var(--border));
+  box-shadow: 0 28px 68px -14px rgba(0, 0, 0, .74);
+  color: var(--text, #f1f5f9);
+  overflow: hidden;
+  animation: mcActIn .22s cubic-bezier(.16, 1, .3, 1);
+}
+#mc-act-center.show { display: flex; }
+@keyframes mcActIn {
+  from { opacity: 0; transform: translateY(-10px) scale(.97); }
+  to   { opacity: 1; transform: none; }
+}
+body[data-palette="amoled"]:not(.light-mode) #mc-act-center,
+body[data-palette="amoled"]:not(.light-mode) .mc-tt-card {
+  background-color: #050507 !important;
+  border-color: #1e1e28 !important;
+}
+.mc-ac-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 13px 15px;
+  border-bottom: 1px solid var(--border);
+  background: rgba(255, 255, 255, .025);
+}
+.mc-ac-body {
+  flex: 1;
+  overflow-y: auto;
+  padding: 12px 13px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.mc-ac-sec-lbl {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: .69rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: .6px;
+  color: var(--muted);
+  padding: 2px 2px 0;
+}
+.mc-ac-item {
+  padding: 10px 12px;
+  border-radius: 14px;
+  background: var(--row, rgba(255,255,255,.04));
+  border: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.mc-ac-item.is-running { border-color: color-mix(in srgb, var(--accent) 48%, var(--border)); }
+.mc-ac-item.is-done    { border-inline-start: 3px solid #10b981; }
+.mc-ac-item.is-err     { border-inline-start: 3px solid #ef4444; }
+.mc-ac-item-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: .78rem;
+  font-weight: 800;
+}
+.mc-ac-item-sub {
+  font-size: .71rem;
+  color: var(--muted);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+.mc-ac-empty {
+  text-align: center;
+  padding: 28px 14px;
+  color: var(--muted);
+  font-size: .78rem;
+}
+@media (max-width: 640px) {
+  #mc-task-toasts { bottom: 76px; inset-inline-end: 10px; width: calc(100vw - 20px); }
+  #mc-act-center { top: 62px; bottom: 76px; inset-inline-end: 10px; width: calc(100vw - 20px); }
+}
+
 </style>
 </head>
 <body data-theme="mdesign" data-navx="dock" data-card="glass" data-btn="pill" data-bg="aurora" data-font="sans" data-den="cozy" data-srv="grid" data-stat="tiles">
@@ -9700,6 +9956,7 @@ body[data-mc-advanced2="true"] .srv-country-dock {
     </button>
     <div class="util" id="util-bar">
       <div class="util-items" id="util-items">
+        <button type="button" class="icon-btn" id="btn-mc-act-center" title="Activity &amp; Notification Center" onclick="toggleMcActCenter()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg><span id="mc-act-badge">0</span></button>
         <button class="icon-btn" id="btn-pwa-install" title="Install App (PWA)" onclick="triggerPwaInstall()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg></button>
         <button class="icon-btn" id="btn-theme-quick" data-i18n-title="nav_themes" title="Themes" onclick="openThemesQuick()">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><circle cx="8" cy="10" r="1.2"/><circle cx="12" cy="7" r="1.2"/><circle cx="16" cy="10" r="1.2"/><path d="M12 22c-1.5 0-2-1.5-1-2.6.8-.9.4-2.4-1-2.4H8a4 4 0 0 1-4-4"/></svg>
@@ -12625,9 +12882,19 @@ class MCTerm {
     this.maxScrollback = 600;
     this.altMode = false;
     this.savedMain = null;
+    this.scrollTop = 0;
+    this.scrollBottom = this.rows - 1;
+    this.cursorVisible = true;
+    this.pendingWrap = false;
+    this.savedCur = null;
+    this.lastPrintedChar = ' ';
+    this.g0 = 'B'; // 'B' = ASCII, '0' = DEC Special Graphics
+    this.g1 = 'B';
+    this.gl = 0;   // 0 = G0, 1 = G1
     this.resetStyle();
     this.initGrid();
-    this.state = 0; // 0=normal, 1=ESC, 2=CSI, 3=OSC
+    this.state = 0; // 0=normal, 1=ESC, 2=CSI, 3=OSC, 4=ESC-charset
+    this.escInter = '';
     this.csiBuf = '';
     this.oscBuf = '';
     this._dirty = false;
@@ -12636,43 +12903,60 @@ class MCTerm {
   resetStyle() {
     this.fg = ''; this.bg = ''; this.bold = false; this.dim = false; this.ul = false; this.inv = false;
   }
-  makeRow() {
+  blankCell(useBCE) {
+    return { ch: ' ', fg: '', bg: useBCE ? this.bg : '', b: false, d: false, u: false, inv: false };
+  }
+  makeRow(useBCE) {
     const r = new Array(this.cols);
-    for (let i = 0; i < this.cols; i++) r[i] = { ch: ' ', fg: '', bg: '', b: false, d: false, u: false, inv: false };
+    const bg = useBCE ? this.bg : '';
+    for (let i = 0; i < this.cols; i++) r[i] = { ch: ' ', fg: '', bg, b: false, d: false, u: false, inv: false };
     return r;
   }
-  initGrid() {
+  initGrid(useBCE) {
     this.grid = [];
-    for (let r = 0; r < this.rows; r++) this.grid.push(this.makeRow());
+    for (let r = 0; r < this.rows; r++) this.grid.push(this.makeRow(useBCE));
     this.cx = 0; this.cy = 0;
+    this.pendingWrap = false;
+    this.scrollTop = 0;
+    this.scrollBottom = this.rows - 1;
   }
   resize(cols, rows) {
     cols = Math.max(20, Math.min(240, cols | 0));
     rows = Math.max(10, Math.min(80, rows | 0));
     if (cols === this.cols && rows === this.rows) return false;
     this.cols = cols; this.rows = rows;
-    while (this.grid.length < rows) this.grid.push(this.makeRow());
+    this.scrollTop = 0;
+    this.scrollBottom = rows - 1;
+    while (this.grid.length < rows) this.grid.push(this.makeRow(false));
     if (this.grid.length > rows) this.grid.length = rows;
     for (let r = 0; r < rows; r++) {
       const row = this.grid[r];
-      while (row.length < cols) row.push({ ch: ' ', fg: '', bg: '', b: false, d: false, u: false, inv: false });
+      while (row.length < cols) row.push(this.blankCell(false));
       if (row.length > cols) row.length = cols;
     }
     this.cx = Math.min(this.cx, cols - 1);
     this.cy = Math.min(this.cy, rows - 1);
+    this.pendingWrap = false;
     this.scheduleRender();
     return true;
   }
   clearAll() {
     this.scrollback = [];
-    this.initGrid();
+    this.resetStyle();
+    this.cursorVisible = true;
+    this.g0 = 'B'; this.g1 = 'B'; this.gl = 0;
+    this.initGrid(false);
     this.scheduleRender();
   }
   enterAlt() {
     if (this.altMode) return;
-    this.savedMain = { grid: this.grid, cx: this.cx, cy: this.cy };
+    this.savedMain = {
+      grid: this.grid, cx: this.cx, cy: this.cy,
+      scrollTop: this.scrollTop, scrollBottom: this.scrollBottom,
+      cursorVisible: this.cursorVisible
+    };
     this.altMode = true;
-    this.initGrid();
+    this.initGrid(false);
   }
   leaveAlt() {
     if (!this.altMode) return;
@@ -12681,35 +12965,79 @@ class MCTerm {
       this.grid = this.savedMain.grid;
       this.cx = Math.min(this.savedMain.cx, this.cols - 1);
       this.cy = Math.min(this.savedMain.cy, this.rows - 1);
+      this.scrollTop = 0;
+      this.scrollBottom = this.rows - 1;
+      this.cursorVisible = this.savedMain.cursorVisible !== false;
       this.savedMain = null;
     }
+    this.pendingWrap = false;
   }
-  scrollUp() {
-    const top = this.grid.shift();
-    if (!this.altMode && top) {
-      this.scrollback.push(this.renderRow(top, -1));
-      if (this.scrollback.length > this.maxScrollback) this.scrollback.shift();
+  scrollUp(n) {
+    const cnt = Math.max(1, n || 1);
+    const top = Math.max(0, Math.min(this.rows - 1, this.scrollTop));
+    const bot = Math.max(top, Math.min(this.rows - 1, this.scrollBottom));
+    for (let k = 0; k < cnt; k++) {
+      const removed = this.grid.splice(top, 1)[0];
+      if (!this.altMode && top === 0 && bot === this.rows - 1 && removed) {
+        this.scrollback.push(this.renderRow(removed, -1));
+        if (this.scrollback.length > this.maxScrollback) this.scrollback.shift();
+      }
+      this.grid.splice(bot, 0, this.makeRow(true));
     }
-    this.grid.push(this.makeRow());
+  }
+  scrollDown(n) {
+    const cnt = Math.max(1, n || 1);
+    const top = Math.max(0, Math.min(this.rows - 1, this.scrollTop));
+    const bot = Math.max(top, Math.min(this.rows - 1, this.scrollBottom));
+    for (let k = 0; k < cnt; k++) {
+      this.grid.splice(bot, 1);
+      this.grid.splice(top, 0, this.makeRow(true));
+    }
   }
   newline() {
-    this.cy++;
-    if (this.cy >= this.rows) {
-      this.cy = this.rows - 1;
-      this.scrollUp();
+    this.pendingWrap = false;
+    if (this.cy === this.scrollBottom) {
+      this.scrollUp(1);
+    } else if (this.cy < this.rows - 1) {
+      this.cy++;
     }
   }
+  reverseIndex() {
+    this.pendingWrap = false;
+    if (this.cy === this.scrollTop) {
+      this.scrollDown(1);
+    } else if (this.cy > 0) {
+      this.cy--;
+    }
+  }
+  mapDecChar(ch) {
+    const cs = (this.gl === 1) ? this.g1 : this.g0;
+    if (cs !== '0') return ch;
+    const decMap = {
+      '`': '◆', 'a': '▒', 'f': '°', 'g': '±', 'j': '┘', 'k': '┐',
+      'l': '┌', 'm': '└', 'n': '┼', 'o': '⎺', 'p': '⎻', 'q': '─',
+      'r': '─', 's': '⎽', 't': '├', 'u': '┤', 'v': '┴', 'w': '┬',
+      'x': '│', 'y': '≤', 'z': '≥', '{': 'π', '|': '≠', '}': '£', '~': '·'
+    };
+    return decMap[ch] || ch;
+  }
   putChar(ch) {
-    if (this.cx >= this.cols) {
+    const mapped = this.mapDecChar(ch);
+    this.lastPrintedChar = mapped;
+    if (this.pendingWrap) {
       this.cx = 0;
       this.newline();
     }
     const c = this.grid[this.cy][this.cx];
-    c.ch = ch; c.fg = this.fg; c.bg = this.bg; c.b = this.bold; c.d = this.dim; c.u = this.ul; c.inv = this.inv;
-    this.cx++;
+    c.ch = mapped; c.fg = this.fg; c.bg = this.bg; c.b = this.bold; c.d = this.dim; c.u = this.ul; c.inv = this.inv;
+    if (this.cx >= this.cols - 1) {
+      this.pendingWrap = true;
+    } else {
+      this.cx++;
+    }
   }
   ansi256(n) {
-    const base = ['#0f172a','#ef4444','#22c55e','#eab308','#3b82f6','#a855f7','#06b6d4','#e2e8f0',
+    const base = ['#0b101b','#ef4444','#22c55e','#eab308','#2563eb','#a855f7','#06b6d4','#e2e8f0',
                   '#64748b','#f87171','#4ade80','#facc15','#60a5fa','#c084fc','#22d3ee','#ffffff'];
     if (n < 16) return base[n] || '#e2e8f0';
     if (n >= 232) { const g = 8 + (n - 232) * 10; return `rgb(${g},${g},${g})`; }
@@ -12720,7 +13048,7 @@ class MCTerm {
   }
   applySGR(params) {
     if (!params.length) params = [0];
-    const base = ['#1e293b','#ef4444','#22c55e','#eab308','#3b82f6','#a855f7','#06b6d4','#e2e8f0'];
+    const base = ['#0f172a','#dc2626','#16a34a','#ca8a04','#1d4ed8','#9333ea','#0891b2','#e2e8f0'];
     const brt  = ['#64748b','#f87171','#4ade80','#facc15','#60a5fa','#c084fc','#22d3ee','#ffffff'];
     for (let i = 0; i < params.length; i++) {
       const p = params[i];
@@ -12754,64 +13082,119 @@ class MCTerm {
   }
   handleCSI(seq, cmd) {
     const priv = seq.startsWith('?');
-    const clean = priv ? seq.slice(1) : seq;
+    const clean = (priv || seq.startsWith('>') || seq.startsWith('!')) ? seq.slice(1) : seq;
     const nums = clean ? clean.split(';').map(x => parseInt(x || '0', 10)) : [];
     const n1 = nums[0] || 0;
     if (priv) {
-      if ((cmd === 'h' || cmd === 'l') && (nums.includes(1049) || nums.includes(1047) || nums.includes(47))) {
-        if (cmd === 'h') this.enterAlt(); else this.leaveAlt();
+      if (cmd === 'h' || cmd === 'l') {
+        const on = (cmd === 'h');
+        if (nums.includes(1049) || nums.includes(1047) || nums.includes(47)) {
+          if (on) this.enterAlt(); else this.leaveAlt();
+        }
+        if (nums.includes(25)) {
+          this.cursorVisible = on;
+        }
       }
       return;
     }
+    if (seq.startsWith('>') || seq.startsWith('!')) return;
     switch (cmd) {
       case 'm': this.applySGR(nums); break;
-      case 'A': this.cy = Math.max(0, this.cy - (n1 || 1)); break;
-      case 'B': this.cy = Math.min(this.rows - 1, this.cy + (n1 || 1)); break;
-      case 'C': this.cx = Math.min(this.cols - 1, this.cx + (n1 || 1)); break;
-      case 'D': this.cx = Math.max(0, this.cx - (n1 || 1)); break;
-      case 'G': this.cx = Math.max(0, Math.min(this.cols - 1, (n1 || 1) - 1)); break;
+      case 'A': this.pendingWrap = false; this.cy = Math.max(0, this.cy - (n1 || 1)); break;
+      case 'B': this.pendingWrap = false; this.cy = Math.min(this.rows - 1, this.cy + (n1 || 1)); break;
+      case 'C': this.pendingWrap = false; this.cx = Math.min(this.cols - 1, this.cx + (n1 || 1)); break;
+      case 'D': this.pendingWrap = false; this.cx = Math.max(0, this.cx - (n1 || 1)); break;
+      case 'E': this.pendingWrap = false; this.cy = Math.min(this.rows - 1, this.cy + (n1 || 1)); this.cx = 0; break;
+      case 'F': this.pendingWrap = false; this.cy = Math.max(0, this.cy - (n1 || 1)); this.cx = 0; break;
+      case 'G': case '`': this.pendingWrap = false; this.cx = Math.max(0, Math.min(this.cols - 1, (n1 || 1) - 1)); break;
+      case 'd': this.pendingWrap = false; this.cy = Math.max(0, Math.min(this.rows - 1, (n1 || 1) - 1)); break;
       case 'H': case 'f': {
+        this.pendingWrap = false;
         const r = Math.max(1, nums[0] || 1) - 1;
         const c = Math.max(1, nums[1] || 1) - 1;
         this.cy = Math.min(this.rows - 1, r);
         this.cx = Math.min(this.cols - 1, c);
         break;
       }
+      case 'r': {
+        this.pendingWrap = false;
+        const top = Math.max(1, nums[0] || 1) - 1;
+        const bot = Math.min(this.rows, nums[1] || this.rows) - 1;
+        if (top < bot) { this.scrollTop = top; this.scrollBottom = bot; }
+        else { this.scrollTop = 0; this.scrollBottom = this.rows - 1; }
+        this.cx = 0; this.cy = 0;
+        break;
+      }
+      case 'S': this.scrollUp(n1 || 1); break;
+      case 'T': this.scrollDown(n1 || 1); break;
+      case 's': this.savedCur = { cx: this.cx, cy: this.cy, fg: this.fg, bg: this.bg, bold: this.bold, dim: this.dim, ul: this.ul, inv: this.inv }; break;
+      case 'u': if (this.savedCur) { Object.assign(this, this.savedCur); this.pendingWrap = false; } break;
+      case 'b': {
+        const cnt = Math.min(n1 || 1, this.cols * 2);
+        const ch = this.lastPrintedChar || ' ';
+        for (let i = 0; i < cnt; i++) this.putChar(ch);
+        break;
+      }
+      case 'X': {
+        this.pendingWrap = false;
+        const cnt = n1 || 1;
+        const row = this.grid[this.cy];
+        for (let c = this.cx; c < Math.min(this.cols, this.cx + cnt); c++) row[c] = this.blankCell(true);
+        break;
+      }
+      case '@': {
+        this.pendingWrap = false;
+        const cnt = Math.min(n1 || 1, this.cols - this.cx);
+        const row = this.grid[this.cy];
+        for (let i = 0; i < cnt; i++) { row.pop(); row.splice(this.cx, 0, this.blankCell(true)); }
+        break;
+      }
       case 'J': {
+        this.pendingWrap = false;
         if (n1 === 2 || n1 === 3) {
-          for (let r = 0; r < this.rows; r++) this.grid[r] = this.makeRow();
+          for (let r = 0; r < this.rows; r++) this.grid[r] = this.makeRow(true);
           if (n1 === 3) this.scrollback = [];
         } else if (n1 === 0) {
-          for (let c = this.cx; c < this.cols; c++) this.grid[this.cy][c] = { ch: ' ', fg: '', bg: '', b: false, d: false, u: false, inv: false };
-          for (let r = this.cy + 1; r < this.rows; r++) this.grid[r] = this.makeRow();
+          for (let c = this.cx; c < this.cols; c++) this.grid[this.cy][c] = this.blankCell(true);
+          for (let r = this.cy + 1; r < this.rows; r++) this.grid[r] = this.makeRow(true);
         } else if (n1 === 1) {
-          for (let r = 0; r < this.cy; r++) this.grid[r] = this.makeRow();
-          for (let c = 0; c <= this.cx; c++) this.grid[this.cy][c] = { ch: ' ', fg: '', bg: '', b: false, d: false, u: false, inv: false };
+          for (let r = 0; r < this.cy; r++) this.grid[r] = this.makeRow(true);
+          for (let c = 0; c <= this.cx; c++) this.grid[this.cy][c] = this.blankCell(true);
         }
         break;
       }
       case 'K': {
+        this.pendingWrap = false;
         const row = this.grid[this.cy];
-        if (n1 === 0) { for (let c = this.cx; c < this.cols; c++) row[c] = { ch: ' ', fg: '', bg: '', b: false, d: false, u: false, inv: false }; }
-        else if (n1 === 1) { for (let c = 0; c <= this.cx; c++) row[c] = { ch: ' ', fg: '', bg: '', b: false, d: false, u: false, inv: false }; }
-        else if (n1 === 2) { this.grid[this.cy] = this.makeRow(); }
+        if (n1 === 0) { for (let c = this.cx; c < this.cols; c++) row[c] = this.blankCell(true); }
+        else if (n1 === 1) { for (let c = 0; c <= this.cx; c++) row[c] = this.blankCell(true); }
+        else if (n1 === 2) { this.grid[this.cy] = this.makeRow(true); }
         break;
       }
       case 'P': {
+        this.pendingWrap = false;
         const cnt = n1 || 1;
         const row = this.grid[this.cy];
         row.splice(this.cx, cnt);
-        while (row.length < this.cols) row.push({ ch: ' ', fg: '', bg: '', b: false, d: false, u: false, inv: false });
+        while (row.length < this.cols) row.push(this.blankCell(true));
         break;
       }
       case 'L': {
-        const cnt = Math.min(n1 || 1, this.rows - this.cy);
-        for (let i = 0; i < cnt; i++) { this.grid.pop(); this.grid.splice(this.cy, 0, this.makeRow()); }
+        this.pendingWrap = false;
+        const cnt = Math.min(n1 || 1, this.scrollBottom - this.cy + 1);
+        for (let i = 0; i < cnt; i++) {
+          this.grid.splice(this.scrollBottom, 1);
+          this.grid.splice(this.cy, 0, this.makeRow(true));
+        }
         break;
       }
       case 'M': {
-        const cnt = Math.min(n1 || 1, this.rows - this.cy);
-        for (let i = 0; i < cnt; i++) { this.grid.splice(this.cy, 1); this.grid.push(this.makeRow()); }
+        this.pendingWrap = false;
+        const cnt = Math.min(n1 || 1, this.scrollBottom - this.cy + 1);
+        for (let i = 0; i < cnt; i++) {
+          this.grid.splice(this.cy, 1);
+          this.grid.splice(this.scrollBottom, 0, this.makeRow(true));
+        }
         break;
       }
     }
@@ -12823,8 +13206,18 @@ class MCTerm {
       if (this.state === 1) { // ESC
         if (ch === '[') { this.state = 2; this.csiBuf = ''; }
         else if (ch === ']') { this.state = 3; this.oscBuf = ''; }
-        else if (ch === '(' || ch === ')') { i++; this.state = 0; }
+        else if (ch === '(' || ch === ')') { this.escInter = ch; this.state = 4; }
+        else if (ch === 'M') { this.reverseIndex(); this.state = 0; }
+        else if (ch === 'D') { this.newline(); this.state = 0; }
+        else if (ch === 'E') { this.cx = 0; this.newline(); this.state = 0; }
+        else if (ch === '7') { this.savedCur = { cx: this.cx, cy: this.cy, fg: this.fg, bg: this.bg, bold: this.bold, dim: this.dim, ul: this.ul, inv: this.inv }; this.state = 0; }
+        else if (ch === '8') { if (this.savedCur) { Object.assign(this, this.savedCur); this.pendingWrap = false; } this.state = 0; }
+        else if (ch === 'c') { this.clearAll(); this.state = 0; }
         else { this.state = 0; }
+      } else if (this.state === 4) { // ESC ( X or ESC ) X
+        if (this.escInter === '(') this.g0 = ch;
+        else if (this.escInter === ')') this.g1 = ch;
+        this.state = 0;
       } else if (this.state === 2) { // CSI
         if (code >= 0x40 && code <= 0x7E) {
           this.handleCSI(this.csiBuf, ch);
@@ -12837,77 +13230,100 @@ class MCTerm {
         else if (code === 27 && str[i + 1] === '\\') { i++; this.state = 0; }
       } else {
         if (code === 27) { this.state = 1; }
-        else if (code === 13) { this.cx = 0; }
-        else if (code === 10) { this.newline(); }
-        else if (code === 8) { if (this.cx > 0) this.cx--; }
-        else if (code === 9) { this.cx = Math.min(this.cols - 1, (Math.floor(this.cx / 8) + 1) * 8); }
+        else if (code === 13) { this.cx = 0; this.pendingWrap = false; }
+        else if (code === 10 || code === 11 || code === 12) { this.newline(); }
+        else if (code === 8) { this.pendingWrap = false; if (this.cx > 0) this.cx--; }
+        else if (code === 9) { this.pendingWrap = false; this.cx = Math.min(this.cols - 1, (Math.floor(this.cx / 8) + 1) * 8); }
+        else if (code === 14) { this.gl = 1; }
+        else if (code === 15) { this.gl = 0; }
         else if (code >= 32) { this.putChar(ch); }
       }
     }
     this.scheduleRender();
   }
+  cellStyleStr(cell) {
+    if (!cell.fg && !cell.bg && !cell.b && !cell.d && !cell.u && !cell.inv) return '';
+    let st = '';
+    const fg = cell.inv ? (cell.bg || '#0b1018') : cell.fg;
+    const bg = cell.inv ? (cell.fg || '#e2e8f0') : cell.bg;
+    if (fg) st += 'color:' + fg + ';';
+    if (bg) st += 'background:' + bg + ';';
+    if (cell.b) st += 'font-weight:700;';
+    if (cell.d) st += 'opacity:.65;';
+    if (cell.u) st += 'text-decoration:underline;';
+    return st;
+  }
   renderRow(row, cursorCol) {
     let last = row.length - 1;
-    if (cursorCol < 0) {
-      while (last >= 0 && row[last].ch === ' ' && !row[last].bg && !row[last].inv) last--;
-    } else {
-      while (last > cursorCol && row[last].ch === ' ' && !row[last].bg && !row[last].inv) last--;
+    if (!this.altMode) {
+      if (cursorCol < 0) {
+        while (last >= 0 && row[last].ch === ' ' && !row[last].bg && !row[last].inv) last--;
+      } else {
+        while (last > cursorCol && row[last].ch === ' ' && !row[last].bg && !row[last].inv) last--;
+      }
     }
-    if (last < 0) return '';
+    if (last < 0) return '<div class="pty-row"> </div>';
 
-    // Detect URLs (http://, https://, www.) across the row's plain characters
-    let plain = '';
-    for (let c = 0; c <= last; c++) plain += row[c].ch;
+    // Detect URLs (http://, https://, www.) in normal mode
     const urlSpans = [];
-    if (plain.includes('http://') || plain.includes('https://') || plain.includes('www.')) {
-      const re = /(?:https?:\/\/|www\.)[^\s"'<>`()\[\]{}]+/gi;
-      let m;
-      while ((m = re.exec(plain)) !== null) {
-        let raw = m[0];
-        while (raw.length > 8 && /[.,;:!?)'"\]]$/.test(raw)) raw = raw.slice(0, -1);
-        const start = m.index;
-        const end = start + raw.length - 1;
-        const href = /^https?:\/\//i.test(raw) ? raw : ('https://' + raw);
-        const wraps = (end >= row.length - 1);
-        urlSpans.push({ start, end, href, wraps });
+    if (!this.altMode) {
+      let plain = '';
+      for (let c = 0; c <= last; c++) plain += row[c].ch;
+      if (plain.includes('http://') || plain.includes('https://') || plain.includes('www.')) {
+        const re = /(?:https?:\/\/|www\.)[^\s"'<>`()\[\]{}]+/gi;
+        let m;
+        while ((m = re.exec(plain)) !== null) {
+          let raw = m[0];
+          while (raw.length > 8 && /[.,;:!?)'"\]]$/.test(raw)) raw = raw.slice(0, -1);
+          const start = m.index;
+          const end = start + raw.length - 1;
+          const href = /^https?:\/\//i.test(raw) ? raw : ('https://' + raw);
+          urlSpans.push({ start, end, href, wraps: (end >= row.length - 1) });
+        }
       }
     }
 
-    let out = '';
+    let out = '<div class="pty-row">';
     let spIdx = 0;
     let inLink = false;
+    let openSt = '';
+    let inSpan = false;
+    const closeSpan = () => { if (inSpan) { out += '</span>'; inSpan = false; openSt = ''; } };
+
     for (let c = 0; c <= last; c++) {
       while (spIdx < urlSpans.length && urlSpans[spIdx].end < c) spIdx++;
       const curSp = (spIdx < urlSpans.length && c >= urlSpans[spIdx].start && c <= urlSpans[spIdx].end) ? urlSpans[spIdx] : null;
       if (curSp && !inLink) {
+        closeSpan();
         const safeUrl = curSp.href.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
         out += `<span class="pty-link" data-pty-url="${safeUrl}"${curSp.wraps ? ' data-pty-wrap="1"' : ''} title="Ctrl+Click to open link">`;
         inLink = true;
       } else if (!curSp && inLink) {
+        closeSpan();
         out += '</span>';
         inLink = false;
       }
       const cell = row[c];
       const ch = cell.ch === '&' ? '&amp;' : cell.ch === '<' ? '&lt;' : cell.ch === '>' ? '&gt;' : cell.ch;
-      if (c === cursorCol) {
+      if (c === cursorCol && this.cursorVisible) {
+        closeSpan();
         out += `<span class="pty-cur">${ch}</span>`;
         continue;
       }
-      if (!cell.fg && !cell.bg && !cell.b && !cell.d && !cell.u && !cell.inv) {
-        out += ch;
-      } else {
-        let st = '';
-        const fg = cell.inv ? (cell.bg || '#0b1018') : cell.fg;
-        const bg = cell.inv ? (cell.fg || '#e2e8f0') : cell.bg;
-        if (fg) st += 'color:' + fg + ';';
-        if (bg) st += 'background:' + bg + ';';
-        if (cell.b) st += 'font-weight:700;';
-        if (cell.d) st += 'opacity:.65;';
-        if (cell.u) st += 'text-decoration:underline;';
-        out += `<span style="${st}">${ch}</span>`;
+      const st = this.cellStyleStr(cell);
+      if (st !== openSt) {
+        closeSpan();
+        if (st) {
+          out += `<span class="pty-cell" style="${st}">`;
+          inSpan = true;
+          openSt = st;
+        }
       }
+      out += ch;
     }
+    closeSpan();
     if (inLink) out += '</span>';
+    out += '</div>';
     return out;
   }
   scheduleRender() {
@@ -12931,14 +13347,14 @@ class MCTerm {
         if (this.grid[r].some(c => c.ch !== ' ' || c.bg)) { lastNonEmpty = r; break; }
       }
     }
+    const curRow = this.cursorVisible ? this.cy : -1;
     for (let r = 0; r <= lastNonEmpty; r++) {
-      lines.push(this.renderRow(this.grid[r], r === this.cy ? this.cx : -1));
+      lines.push(this.renderRow(this.grid[r], r === curRow ? this.cx : -1));
     }
-    this.el.innerHTML = lines.join('\n');
+    this.el.innerHTML = lines.join('');
     if (!this.altMode) this.el.scrollTop = this.el.scrollHeight;
   }
 }
-
 
 /* ═════════ TERMINAL MOUSE UX (CTRL+CLICK OPEN URL | SELECT-TO-COPY | RIGHT-CLICK PASTE) ═════════ */
 let _mcTermLastCopied = '';
@@ -13152,8 +13568,8 @@ function touchModalPtyIdle() {
     closePtyTerm();
     if ($('term-modal')) $('term-modal').classList.remove('active');
     const fa = (typeof lang !== 'undefined' && lang === 'fa');
-    toast(fa ? '⏱ ترمینال به دلیل ۲ دقیقه عدم فعالیت بسته شد' : '⏱ Terminal closed after 2m inactivity');
-  }, 120000);
+    toast(fa ? '⏱ ترمینال به دلیل ۵ دقیقه عدم فعالیت بسته شد' : '⏱ Terminal closed after 5m inactivity');
+  }, 300000);
 }
 function sendPtyInput(data) {
   if (!ptyWS || ptyWS.readyState !== 1 || !data) return;
@@ -15032,15 +15448,21 @@ function getCustomGroupedServerIds(excludeGroupId) {
   return set;
 }
 
-function getSortedServerCountries(all) {
+function getSortedServerCountries(all, includeHidden) {
   const groupedIds = getCustomGroupedServerIds();
+  const hiddenCC = includeHidden ? new Set() : (typeof getHiddenCountryGroups === 'function' ? getHiddenCountryGroups() : new Set());
+  const binMap = (typeof M4_BIN_STATUS !== 'undefined' && M4_BIN_STATUS) ? M4_BIN_STATUS : (window.M4_BIN_STATUS || {});
   const map = new Map();
   (all || []).forEach(s => {
     if (groupedIds.has(+s.id)) return;
     const cc = String(s.country_code || (s.role === 'iran' ? 'IR' : '')).toUpperCase().trim() || 'OTHER';
-    const cur = map.get(cc) || { cc, name: s.country || (cc === 'IR' ? 'Iran' : (cc === 'OTHER' ? 'Other' : cc)), count: 0, offline: 0 };
+    if (hiddenCC.has(cc)) return;
+    const cur = map.get(cc) || { cc, name: s.country || (cc === 'IR' ? 'Iran' : (cc === 'OTHER' ? 'Other' : cc)), count: 0, offline: 0, updates: 0, tfound: 0 };
     cur.count++;
     if (s.status && s.status !== 'online') cur.offline++;
+    const bi = binMap[String(s.id)];
+    if (bi && bi.needs_update) cur.updates++;
+    if (bi && bi.unadopted_tunnels > 0) cur.tfound += (+bi.unadopted_tunnels || 0);
     map.set(cc, cur);
   });
   const list = Array.from(map.values()).sort((a, b) => {
@@ -15072,16 +15494,21 @@ function renderSrvCountryDock(all) {
   const allIdSet = new Set(all.map(s => +s.id));
   const groupedIds = getCustomGroupedServerIds();
   const srvById = new Map(all.map(s => [+s.id, s]));
+  const binMap = (typeof M4_BIN_STATUS !== 'undefined' && M4_BIN_STATUS) ? M4_BIN_STATUS : (window.M4_BIN_STATUS || {});
   const ungroupedSrvs = all.filter(s => !groupedIds.has(+s.id));
   const ungroupedCount = ungroupedSrvs.length;
   const ungroupedOffline = ungroupedSrvs.filter(s => s.status && s.status !== 'online').length;
+  const ungroupedUpd = ungroupedSrvs.filter(s => binMap[String(s.id)] && binMap[String(s.id)].needs_update).length;
+  const ungroupedTf = ungroupedSrvs.reduce((acc, s) => acc + ((binMap[String(s.id)] && binMap[String(s.id)].unadopted_tunnels > 0) ? (+binMap[String(s.id)].unadopted_tunnels || 0) : 0), 0);
   const { map, list: countries } = getSortedServerCountries(all);
   const customGrps = (SRV_CUSTOM_GROUPS || []).map(g => {
     const members = (g.server_ids || []).map(id => srvById.get(+id)).filter(Boolean);
     return {
       ...g,
       count: members.length,
-      offline: members.filter(s => s.status && s.status !== 'online').length
+      offline: members.filter(s => s.status && s.status !== 'online').length,
+      updates: members.filter(s => binMap[String(s.id)] && binMap[String(s.id)].needs_update).length,
+      tfound: members.reduce((acc, s) => acc + ((binMap[String(s.id)] && binMap[String(s.id)].unadopted_tunnels > 0) ? (+binMap[String(s.id)].unadopted_tunnels || 0) : 0), 0)
     };
   });
   const customMap = new Map(customGrps.map(g => ['GRP:' + g.id, g]));
@@ -15116,17 +15543,30 @@ function renderSrvCountryDock(all) {
 
   const fa = (typeof lang !== 'undefined' && lang === 'fa');
   const allTitle = (fa ? 'همه سرورهای دسته‌بندی‌نشده' : 'All Ungrouped Servers') + ` (${ungroupedCount})`;
-  const offBadge = n => n > 0 ? `<span class="sc-off-cnt" title="${fa ? n + ' سرور آفلاین' : n + ' offline server(s)'}">${n > 99 ? '99+' : n}</span>` : '';
+  const mkTopBadges = (off, upd, tf) => {
+    if (!off && !upd && !tf) return '';
+    let h = '<span class="sc-top-badges">';
+    if (tf > 0) h += `<span class="sc-mb is-blu" title="${fa ? tf + ' تانل پیدا شد' : tf + ' tunnel(s) found'}">${tf > 99 ? '99+' : tf}</span>`;
+    if (upd > 0) h += `<span class="sc-mb is-yel" title="${fa ? upd + ' آپدیت موجود' : upd + ' update(s) available'}">${upd > 99 ? '99+' : upd}</span>`;
+    if (off > 0) h += `<span class="sc-mb is-red" title="${fa ? off + ' سرور آفلاین' : off + ' offline server(s)'}">${off > 99 ? '99+' : off}</span>`;
+    return h + '</span>';
+  };
+  const mkStateCls = (off, upd, tf) => off > 0 ? ' has-offline' : (upd > 0 ? ' has-upd-only' : (tf > 0 ? ' has-tf-only' : ''));
+  const mkTipExtra = (off, upd, tf) =>
+    (off > 0 ? (fa ? ` • ${off} آفلاین` : ` • ${off} offline`) : '') +
+    (upd > 0 ? (fa ? ` • ${upd} آپدیت` : ` • ${upd} update`) : '') +
+    (tf > 0 ? (fa ? ` • ${tf} تانل جدید` : ` • ${tf} tunnel found`) : '');
+
   let out = allowAll
-    ? `<button type="button" class="sc-bubble ${_srvCountryFilter === 'ALL' ? 'active' : ''}${ungroupedOffline > 0 ? ' has-offline' : ''}" title="${esc(allTitle)}${ungroupedOffline > 0 ? (fa ? ' • ' + ungroupedOffline + ' آفلاین' : ' • ' + ungroupedOffline + ' offline') : ''}" onclick="setSrvCountryFilter('ALL')"><span class="sc-all-ico">🌐</span>${offBadge(ungroupedOffline)}<span class="sc-cnt">${ungroupedCount}</span></button>`
+    ? `<button type="button" class="sc-bubble ${_srvCountryFilter === 'ALL' ? 'active' : ''}${mkStateCls(ungroupedOffline, ungroupedUpd, ungroupedTf)}" data-all-bub="1" title="${esc(allTitle + mkTipExtra(ungroupedOffline, ungroupedUpd, ungroupedTf))}" onclick="setSrvCountryFilter('ALL')"><span class="sc-all-ico">🌐</span>${mkTopBadges(ungroupedOffline, ungroupedUpd, ungroupedTf)}<span class="sc-cnt">${ungroupedCount}</span></button>`
     : '';
   out += countries.map(c => {
     const col = (typeof countryColor === 'function' ? countryColor(c.cc) : '') || 'var(--accent)';
     const act = _srvCountryFilter === c.cc ? 'active' : '';
-    const off = c.offline || 0;
+    const off = c.offline || 0, upd = c.updates || 0, tf = c.tfound || 0;
     const ico = c.cc === 'OTHER' ? '<span class="sc-all-ico">🌍</span>' : flagSVG(c.cc);
-    const tip = `${c.name} (${c.count})` + (off > 0 ? (fa ? ` • ${off} آفلاین` : ` • ${off} offline`) : '');
-    return `<button type="button" class="sc-bubble ${act}${off > 0 ? ' has-offline' : ''}" style="--cc:${col};" title="${esc(tip)}" onclick="setSrvCountryFilter('${esc(c.cc)}')">${ico}${offBadge(off)}<span class="sc-cnt">${c.count}</span></button>`;
+    const tip = `${c.name} (${c.count})` + mkTipExtra(off, upd, tf);
+    return `<button type="button" class="sc-bubble sc-cc-bub ${act}${mkStateCls(off, upd, tf)}" data-cc="${esc(c.cc)}" data-cc-name="${esc(c.name)}" style="--cc:${col};" title="${esc(tip)}" onclick="setSrvCountryFilter('${esc(c.cc)}')">${ico}${mkTopBadges(off, upd, tf)}<span class="sc-cnt">${c.count}</span></button>`;
   }).join('');
 
   if (customGrps.length) {
@@ -15134,9 +15574,9 @@ function renderSrvCountryDock(all) {
     out += customGrps.map(g => {
       const key = 'GRP:' + g.id;
       const act = _srvCountryFilter === key ? 'active' : '';
-      const off = g.offline || 0;
-      const tip = `${g.name} (${g.count})` + (off > 0 ? (fa ? ` • ${off} آفلاین` : ` • ${off} offline`) : '');
-      return `<button type="button" class="sc-bubble sc-custom-grp ${act}${off > 0 ? ' has-offline' : ''}" data-grp-id="${esc(g.id)}" style="--cc:${esc(g.color || '#a855f7')};" title="${esc(tip)}" onclick="setSrvCountryFilter('${esc(key)}')"><span>${esc(g.icon || '⭐')}</span>${offBadge(off)}<span class="sc-cnt">${g.count}</span></button>`;
+      const off = g.offline || 0, upd = g.updates || 0, tf = g.tfound || 0;
+      const tip = `${g.name} (${g.count})` + mkTipExtra(off, upd, tf);
+      return `<button type="button" class="sc-bubble sc-custom-grp ${act}${mkStateCls(off, upd, tf)}" data-grp-id="${esc(g.id)}" style="--cc:${esc(g.color || '#a855f7')};" title="${esc(tip)}" onclick="setSrvCountryFilter('${esc(key)}')"><span>${esc(g.icon || '⭐')}</span>${mkTopBadges(off, upd, tf)}<span class="sc-cnt">${g.count}</span></button>`;
     }).join('');
   }
 
@@ -28401,7 +28841,7 @@ document.addEventListener('click', (e) => {
 <script>
 
 /* ═════════ RIGHT-CLICK CONTEXT MENU FOR SERVERS SECTION (ADD / DELETE / MANAGE) ═════════ */
-function openSrvContextMenu(ev, srvId, customGroupId) {
+function openSrvContextMenu(ev, srvId, customGroupId, countryCode, countryName) {
   ev.preventDefault();
   ev.stopPropagation();
   const m = $('srv-dd-menu');
@@ -28414,13 +28854,62 @@ function openSrvContextMenu(ev, srvId, customGroupId) {
   const items = [];
   let headerHtml = '';
 
-  if (customGroupId) {
-    const grp = (SRV_CUSTOM_GROUPS || []).find(g => g.id === customGroupId);
-    headerHtml = `<span>${esc((grp && grp.icon) || '📁')} ${esc((grp && grp.name) || (fa ? 'گروه' : 'Group'))}</span>`;
-    items.push({ cls: 'is-add', lbl: fa ? '➕ افزودن سرور به این گروه' : '➕ Add Server to Group', fn: () => openSrvModal(0, customGroupId) });
-    items.push({ lbl: fa ? '✏️ ویرایش گروه و سرورها' : '✏️ Edit Group & Servers', fn: () => openSrvGroupModal(customGroupId) });
+  const hiddenCC = typeof getHiddenCountryGroups === 'function' ? getHiddenCountryGroups() : new Set();
+  const hasHiddenDock = hiddenCC.size > 0 || (typeof TAB_PREFS !== 'undefined' && TAB_PREFS.srv_all_group !== true);
+
+  if (countryCode === 'ALL') {
+    const allSrvs = (typeof SERVERS !== 'undefined' && Array.isArray(SERVERS)) ? SERVERS : [];
+    const groupedIds = typeof getCustomGroupedServerIds === 'function' ? getCustomGroupedServerIds() : new Set();
+    const ungrouped = allSrvs.filter(s => !groupedIds.has(+s.id));
+    headerHtml = `<span>🌐 ${fa ? 'گروه همه سرورها' : 'All Servers Group'} (${ungrouped.length})</span>`;
+    items.push({ cls: 'is-add', lbl: fa ? '🌍 ریختن کل کشورهای خارج در یک پوشه' : '🌍 Group All Foreign Servers into 1 Folder', fn: () => groupAllForeignServersIntoFolder() });
+    items.push({ lbl: fa ? '📁 ساخت پوشه / گروه جدید' : '📁 Create Custom Folder', fn: () => openSrvGroupModal('') });
+    items.push({ lbl: fa ? '🙈 حذف گروه «همه سرورها» از نوار' : '🙈 Remove "All Servers" Group', fn: () => hideCountryDockGroup('ALL') });
+    if (hiddenCC.size > 0) {
+      items.push({ lbl: fa ? `👁️ بازیابی ${hiddenCC.size} گروه مخفی‌شده` : `👁️ Restore ${hiddenCC.size} Hidden Group(s)`, fn: () => restoreAllHiddenDockGroups() });
+    }
+    if (allSrvs.length) {
+      items.push({ sep: true });
+      items.push({ cls: 'is-danger', lbl: fa ? `🗑️ حذف همه سرورها (${allSrvs.length})` : `🗑️ Delete All Servers (${allSrvs.length})`, fn: () => bulkDeleteServersList(allSrvs, fa ? 'همه سرورها' : 'All Servers') });
+    }
+  } else if (countryCode) {
+    const allSrvs = (typeof SERVERS !== 'undefined' && Array.isArray(SERVERS)) ? SERVERS : [];
+    const groupedIds = typeof getCustomGroupedServerIds === 'function' ? getCustomGroupedServerIds() : new Set();
+    const ccSrvs = allSrvs.filter(s => {
+      if (groupedIds.has(+s.id)) return false;
+      const sc = String(s.country_code || (s.role === 'iran' ? 'IR' : '')).toUpperCase().trim() || 'OTHER';
+      return sc === countryCode;
+    });
+    const cLabel = countryName || countryCode;
+    headerHtml = `<span>${countryCode === 'OTHER' ? '🌍' : (typeof flagSVG === 'function' ? flagSVG(countryCode) : '🌐')} ${esc(cLabel)} (${ccSrvs.length})</span>`;
+    if (countryCode !== 'IR') {
+      items.push({ cls: 'is-add', lbl: fa ? '🌍 ریختن کل کشورهای خارج در یک پوشه' : '🌍 Group All Foreign Countries into 1 Folder', fn: () => groupAllForeignServersIntoFolder() });
+    }
+    items.push({ lbl: fa ? `📁 ساخت پوشه با سرورهای ${cLabel}` : `📁 Move ${cLabel} to New Folder...`, fn: () => moveCountryServersToFolder(countryCode, '') });
+    (SRV_CUSTOM_GROUPS || []).slice(0, 4).forEach(g => {
+      items.push({ lbl: fa ? `↪️ انتقال به پوشه «${g.name}»` : `↪️ Move into "${g.name}"`, fn: () => moveCountryServersToFolder(countryCode, g.id) });
+    });
     items.push({ sep: true });
-    items.push({ cls: 'is-danger', lbl: fa ? '🗑️ حذف این گروه' : '🗑️ Delete Group', fn: () => deleteSrvCustomGroupDirect(customGroupId) });
+    items.push({ lbl: fa ? `🙈 حذف گروه کشور «${cLabel}» از نوار` : `🙈 Remove "${cLabel}" Group from Dock`, fn: () => hideCountryDockGroup(countryCode) });
+    if (hasHiddenDock) {
+      items.push({ lbl: fa ? '👁️ بازیابی گروه‌های مخفی‌شده' : '👁️ Restore Hidden Groups', fn: () => restoreAllHiddenDockGroups() });
+    }
+    if (ccSrvs.length) {
+      items.push({ sep: true });
+      items.push({ cls: 'is-danger', lbl: fa ? `🗑️ حذف همه سرورهای ${cLabel} (${ccSrvs.length})` : `🗑️ Delete All ${cLabel} Servers (${ccSrvs.length})`, fn: () => bulkDeleteServersList(ccSrvs, cLabel) });
+    }
+  } else if (customGroupId) {
+    const grp = (SRV_CUSTOM_GROUPS || []).find(g => g.id === customGroupId);
+    const memberSet = new Set((grp && grp.server_ids) ? grp.server_ids.map(x => +x) : []);
+    const grpSrvs = (SERVERS || []).filter(s => memberSet.has(+s.id));
+    headerHtml = `<span>${esc((grp && grp.icon) || '📁')} ${esc((grp && grp.name) || (fa ? 'گروه' : 'Group'))} (${grpSrvs.length})</span>`;
+    items.push({ cls: 'is-add', lbl: fa ? '➕ افزودن سرور به این پوشه' : '➕ Add Server to Folder', fn: () => openSrvModal(0, customGroupId) });
+    items.push({ lbl: fa ? '✏️ ویرایش پوشه و سرورها' : '✏️ Edit Folder & Servers', fn: () => openSrvGroupModal(customGroupId) });
+    items.push({ sep: true });
+    items.push({ cls: 'is-danger', lbl: fa ? '🗑️ حذف این پوشه (حفظ سرورها)' : '🗑️ Delete Folder (Keep Servers)', fn: () => deleteSrvCustomGroupDirect(customGroupId) });
+    if (grpSrvs.length) {
+      items.push({ cls: 'is-danger', lbl: fa ? `⚠️ حذف همه سرورهای داخل پوشه (${grpSrvs.length})` : `⚠️ Delete All Servers in Folder (${grpSrvs.length})`, fn: () => bulkDeleteServersList(grpSrvs, (grp && grp.name) || 'Folder') });
+    }
   } else if (srvId && +srvId > 0) {
     const s = (SERVERS || []).find(x => +x.id === +srvId);
     const sName = s ? s.name : ('Server #' + srvId);
@@ -28466,7 +28955,11 @@ function openSrvContextMenu(ev, srvId, customGroupId) {
   } else {
     headerHtml = `<span>${fa ? 'مدیریت سرورها' : 'Servers Menu'}</span>`;
     items.push({ cls: 'is-add', lbl: fa ? '➕ افزودن سرور جدید' : '➕ Add New Server', fn: () => openSrvModal(0, curGrpId || undefined) });
-    items.push({ lbl: fa ? '📁 ساخت گروه جدید' : '📁 Create Custom Group', fn: () => openSrvGroupModal('') });
+    items.push({ lbl: fa ? '🌍 ریختن کل کشورهای خارج در یک پوشه' : '🌍 Group All Foreign Servers into 1 Folder', fn: () => groupAllForeignServersIntoFolder() });
+    items.push({ lbl: fa ? '📁 ساخت پوشه / گروه جدید' : '📁 Create Custom Group', fn: () => openSrvGroupModal('') });
+    if (hasHiddenDock) {
+      items.push({ lbl: fa ? '👁️ بازیابی گروه‌های مخفی‌شده' : '👁️ Restore Hidden Groups', fn: () => restoreAllHiddenDockGroups() });
+    }
     items.push({ lbl: fa ? '↻ بروزرسانی همه سرورها' : '↻ Refresh All Servers', fn: () => { if (typeof probeAll === 'function') probeAll(); else loadServers(); } });
     if (curGrpId) {
       items.push({ sep: true });
@@ -28539,10 +29032,19 @@ function deleteSrvCustomGroupDirect(grpId) {
   sec.addEventListener('contextmenu', (ev) => {
     // Do not hijack native context menu on inputs/textareas/selects
     if (ev.target && ev.target.closest && ev.target.closest('input, textarea, select')) return;
-    // Custom group bubble has its own handler
+    const allBub = ev.target && ev.target.closest ? ev.target.closest('[data-all-bub="1"]') : null;
+    if (allBub) {
+      openSrvContextMenu(ev, 0, '', 'ALL', '');
+      return;
+    }
+    const ccBub = ev.target && ev.target.closest ? ev.target.closest('.sc-cc-bub[data-cc]') : null;
+    if (ccBub) {
+      openSrvContextMenu(ev, 0, '', ccBub.dataset.cc, ccBub.dataset.ccName || ccBub.dataset.cc);
+      return;
+    }
     const grpBub = ev.target && ev.target.closest ? ev.target.closest('.sc-custom-grp[data-grp-id]') : null;
     if (grpBub) {
-      openSrvContextMenu(ev, 0, grpBub.dataset.grpId);
+      openSrvContextMenu(ev, 0, grpBub.dataset.grpId, '', '');
       return;
     }
     const row = ev.target && ev.target.closest ? ev.target.closest('.srv-row-wrap[data-srv-id]') : null;
@@ -28555,6 +29057,346 @@ function deleteSrvCustomGroupDirect(grpId) {
     }
   });
 })();
+
+</script>
+
+<!-- WINDOWS-STYLE ACTIVITY & NOTIFICATION CENTER -->
+<div id="mc-task-toasts" aria-live="polite"></div>
+<div id="mc-act-center" role="dialog" aria-label="Activity and Notification Center">
+  <div class="mc-ac-head">
+    <strong style="font-size:.86rem; display:inline-flex; align-items:center; gap:7px;">🔔 <span id="mc-ac-title">Activity &amp; Notifications</span></strong>
+    <div class="flexw" style="gap:6px;">
+      <button type="button" class="btn btn-ghost btn-sm" id="mc-ac-clear-btn" style="padding:3px 9px; font-size:.7rem;" onclick="clearMcActHistory()">Clear</button>
+      <button type="button" class="btn btn-ghost btn-sm" style="padding:3px 8px; font-size:.74rem;" onclick="toggleMcActCenter(false)">✕</button>
+    </div>
+  </div>
+  <div class="mc-ac-body" id="mc-ac-body"></div>
+</div>
+
+<script>
+
+/* ═════════ WINDOWS-STYLE ACTIVITY & NOTIFICATION CENTER ═════════ */
+const MC_TASKS = {}; // taskId -> { id, kind, title, sub, pct, state: 'running'|'done'|'error', updatedAt, hideToastAt }
+const MC_NOTIFS = []; // { id, kind, title, sub, timeStr, onClick }
+let _mcActUnread = 0;
+
+function mcTaskUpsert(id, patch) {
+  const key = String(id);
+  const now = Date.now();
+  const prev = MC_TASKS[key] || { id: key, kind: 'job', title: '', sub: '', pct: 0, state: 'running', startedAt: now, updatedAt: now };
+  const next = { ...prev, ...patch, id: key, updatedAt: now };
+  if (typeof next.pct === 'number') next.pct = Math.max(0, Math.min(100, Math.round(next.pct)));
+  if (next.state === 'done' || next.state === 'error') {
+    if (next.state === 'done' && next.pct < 100) next.pct = 100;
+    if (!next.hideToastAt) next.hideToastAt = now + (next.state === 'error' ? 7500 : 3800);
+    setTimeout(() => mcRenderActivityCenter(), (next.state === 'error' ? 7700 : 4000));
+  } else {
+    next.hideToastAt = 0;
+  }
+  MC_TASKS[key] = next;
+  // Cap history at 40 entries
+  const keys = Object.keys(MC_TASKS);
+  if (keys.length > 40) {
+    keys.sort((a, b) => (MC_TASKS[a].updatedAt || 0) - (MC_TASKS[b].updatedAt || 0));
+    for (let i = 0; i < keys.length - 40; i++) {
+      if (MC_TASKS[keys[i]].state !== 'running') delete MC_TASKS[keys[i]];
+    }
+  }
+  mcRenderActivityCenter();
+}
+
+function mcPushCenterNotif(kind, title, sub, onClickFn) {
+  const nowStr = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+  MC_NOTIFS.unshift({
+    id: 'nf_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+    kind: kind || 'info',
+    title: String(title || ''),
+    sub: String(sub || ''),
+    timeStr: nowStr,
+    onClick: typeof onClickFn === 'function' ? onClickFn : null
+  });
+  if (MC_NOTIFS.length > 45) MC_NOTIFS.length = 45;
+  const panel = $('mc-act-center');
+  if (!panel || !panel.classList.contains('show')) _mcActUnread++;
+  mcRenderActivityCenter();
+}
+
+function toggleMcActCenter(forceState) {
+  const panel = $('mc-act-center');
+  if (!panel) return;
+  const open = (typeof forceState === 'boolean') ? forceState : !panel.classList.contains('show');
+  panel.classList.toggle('show', open);
+  if (open) _mcActUnread = 0;
+  mcRenderActivityCenter();
+}
+
+function clearMcActHistory() {
+  Object.keys(MC_TASKS).forEach(k => {
+    if (MC_TASKS[k] && MC_TASKS[k].state !== 'running') delete MC_TASKS[k];
+  });
+  MC_NOTIFS.length = 0;
+  _mcActUnread = 0;
+  mcRenderActivityCenter();
+}
+
+function mcTaskIcon(kind, state) {
+  if (state === 'done') return '✅';
+  if (state === 'error') return '❌';
+  if (kind === 'upload') return '⬆️';
+  if (kind === 'tunnel') return '🔗';
+  if (kind === 'replace') return '🔄';
+  if (kind === 'clean') return '🧹';
+  if (kind === 'install') return '📦';
+  return '⚡';
+}
+
+function mcRenderActivityCenter() {
+  const fa = (typeof lang !== 'undefined' && lang === 'fa');
+  const now = Date.now();
+  const tasks = Object.values(MC_TASKS).sort((a, b) => {
+    if (a.state === 'running' && b.state !== 'running') return -1;
+    if (a.state !== 'running' && b.state === 'running') return 1;
+    return (b.updatedAt || 0) - (a.updatedAt || 0);
+  });
+  const running = tasks.filter(t => t.state === 'running');
+  const doneTasks = tasks.filter(t => t.state !== 'running');
+
+  // 1. Update navbar Activity Center badge
+  const bdg = $('mc-act-badge');
+  if (bdg) {
+    const cnt = running.length > 0 ? running.length : _mcActUnread;
+    bdg.classList.toggle('show', cnt > 0);
+    bdg.classList.toggle('is-running', running.length > 0);
+    bdg.classList.toggle('has-err', running.length === 0 && MC_NOTIFS.some(n => n.kind === 'offline'));
+    bdg.textContent = cnt > 99 ? '99+' : String(cnt);
+  }
+
+  // 2. Render live floating progress toasts (bottom corner) when drawer is closed
+  const toastHost = $('mc-task-toasts');
+  const drawerOpen = !!($('mc-act-center') && $('mc-act-center').classList.contains('show'));
+  if (toastHost) {
+    if (drawerOpen) {
+      toastHost.innerHTML = '';
+    } else {
+      const visible = tasks.filter(t => t.state === 'running' || (t.hideToastAt && now < t.hideToastAt));
+      if (!visible.length) {
+        toastHost.innerHTML = '';
+      } else if (visible.length <= 3) {
+        toastHost.innerHTML = visible.map(t => {
+          const stCls = t.state === 'done' ? ' is-done' : (t.state === 'error' ? ' is-err' : '');
+          return `<div class="mc-tt-card${stCls}" onclick="toggleMcActCenter(true)">` +
+            `<div class="mc-tt-top"><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${mcTaskIcon(t.kind, t.state)} ${esc(t.title)}</span><span class="mono" style="color:var(--accent); flex-shrink:0;">${t.pct}%</span></div>` +
+            (t.sub ? `<div class="mc-tt-sub">${esc(t.sub)}</div>` : '') +
+            `<div class="mc-tt-track"><div class="mc-tt-fill" style="width:${t.pct}%;"></div></div>` +
+          `</div>`;
+        }).join('');
+      } else {
+        const avgPct = Math.round(visible.reduce((a, b) => a + (b.pct || 0), 0) / visible.length);
+        const lbl = fa
+          ? `${running.length || visible.length} عملیات هم‌زمان در حال اجرا... (کلیک برای جزئیات)`
+          : `${running.length || visible.length} concurrent tasks running... (click to expand)`;
+        const subNames = visible.slice(0, 3).map(x => x.title).join(' • ');
+        toastHost.innerHTML = `<div class="mc-tt-card" onclick="toggleMcActCenter(true)">` +
+          `<div class="mc-tt-top"><span>⚡ ${esc(lbl)}</span><span class="mono" style="color:var(--accent);">${avgPct}%</span></div>` +
+          `<div class="mc-tt-sub">${esc(subNames)}</div>` +
+          `<div class="mc-tt-track"><div class="mc-tt-fill" style="width:${avgPct}%;"></div></div>` +
+        `</div>`;
+      }
+    }
+  }
+
+  // 3. Render Windows-style Notification & Activity Center drawer body
+  const body = $('mc-ac-body');
+  if (!body || !drawerOpen) return;
+  if ($('mc-ac-title')) $('mc-ac-title').textContent = fa ? 'مرکز فعالیت و اعلان‌ها' : 'Activity & Notifications';
+  if ($('mc-ac-clear-btn')) $('mc-ac-clear-btn').textContent = fa ? 'پاک کردن' : 'Clear';
+
+  let html = '';
+  if (running.length) {
+    html += `<div class="mc-ac-sec-lbl"><span>${fa ? 'عملیات در حال اجرا' : 'Active Tasks'} (${running.length})</span></div>`;
+    html += running.map(t => `<div class="mc-ac-item is-running">
+      <div class="mc-ac-item-top"><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${mcTaskIcon(t.kind, t.state)} ${esc(t.title)}</span><span class="mono" style="color:var(--accent);">${t.pct}%</span></div>
+      ${t.sub ? `<div class="mc-ac-item-sub"><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc(t.sub)}</span></div>` : ''}
+      <div class="mc-tt-track" style="margin-top:4px;"><div class="mc-tt-fill" style="width:${t.pct}%;"></div></div>
+    </div>`).join('');
+  }
+  if (doneTasks.length) {
+    html += `<div class="mc-ac-sec-lbl"><span>${fa ? 'عملیات اخیر' : 'Recent Tasks'} (${doneTasks.length})</span></div>`;
+    html += doneTasks.slice(0, 12).map(t => {
+      const stCls = t.state === 'done' ? 'is-done' : 'is-err';
+      const tm = new Date(t.updatedAt || now).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+      return `<div class="mc-ac-item ${stCls}">
+        <div class="mc-ac-item-top"><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${mcTaskIcon(t.kind, t.state)} ${esc(t.title)}</span><span class="mono" style="font-size:.66rem; color:var(--muted);">${esc(tm)}</span></div>
+        ${t.sub ? `<div class="mc-ac-item-sub"><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc(t.sub)}</span></div>` : ''}
+      </div>`;
+    }).join('');
+  }
+  if (MC_NOTIFS.length) {
+    html += `<div class="mc-ac-sec-lbl"><span>${fa ? 'اعلان‌ها' : 'Notifications'} (${MC_NOTIFS.length})</span></div>`;
+    html += MC_NOTIFS.slice(0, 20).map((n, idx) => {
+      const ico = n.kind === 'offline' ? '🔴' : (n.kind === 'info' ? '🔵' : '🟢');
+      const stCls = n.kind === 'offline' ? 'is-err' : 'is-done';
+      return `<div class="mc-ac-item ${stCls}" style="${n.onClick ? 'cursor:pointer;' : ''}" onclick="mcTriggerNotifClick(${idx})">
+        <div class="mc-ac-item-top"><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${ico} ${esc(n.title)}</span><span class="mono" style="font-size:.66rem; color:var(--muted);">${esc(n.timeStr)}</span></div>
+        ${n.sub ? `<div class="mc-ac-item-sub"><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc(n.sub)}</span></div>` : ''}
+      </div>`;
+    }).join('');
+  }
+  if (!html) {
+    html = `<div class="mc-ac-empty">🔔 ${fa ? 'هیچ عملیات فعال یا اعلان جدیدی وجود ندارد.' : 'No active tasks or recent notifications.'}</div>`;
+  }
+  body.innerHTML = html;
+}
+
+function mcTriggerNotifClick(idx) {
+  const n = MC_NOTIFS[idx];
+  if (n && typeof n.onClick === 'function') {
+    toggleMcActCenter(false);
+    n.onClick();
+  }
+}
+
+document.addEventListener('click', (e) => {
+  const panel = $('mc-act-center');
+  if (!panel || !panel.classList.contains('show')) return;
+  if (panel.contains(e.target) || (e.target.closest && e.target.closest('#btn-mc-act-center, #mc-task-toasts'))) return;
+  toggleMcActCenter(false);
+});
+
+// Hook mcShowFloatAlert so every panel alert also lands in Activity & Notification Center history
+(function hookFloatAlertToCenter() {
+  const orig = window.mcShowFloatAlert;
+  if (typeof orig === 'function' && !window._mcFloatCenterHooked) {
+    window._mcFloatCenterHooked = true;
+    window.mcShowFloatAlert = function(kind, title, sub, onClickFn) {
+      mcPushCenterNotif(kind, title, sub, onClickFn);
+      return orig.apply(this, arguments);
+    };
+  }
+})();
+
+/* ═════════ COUNTRY DOCK HIDDEN GROUPS & FOREIGN MERGE HELPERS ═════════ */
+function getHiddenCountryGroups() {
+  try {
+    const arr = JSON.parse(ls.get('mc_srv_hidden_cc_v1', '[]'));
+    return new Set(Array.isArray(arr) ? arr.map(x => String(x).toUpperCase()) : []);
+  } catch (e) { return new Set(); }
+}
+function setHiddenCountryGroups(set) {
+  ls.set('mc_srv_hidden_cc_v1', JSON.stringify([...set]));
+}
+function hideCountryDockGroup(cc) {
+  const fa = (typeof lang !== 'undefined' && lang === 'fa');
+  if (cc === 'ALL') {
+    if (typeof setTabPref === 'function') setTabPref('srv_all_group', false);
+    toast(fa ? 'گروه «همه سرورها» از نوار حذف شد' : 'Removed "All Servers" group from dock');
+    return;
+  }
+  const set = getHiddenCountryGroups();
+  set.add(String(cc).toUpperCase());
+  setHiddenCountryGroups(set);
+  if (_srvCountryFilter === cc) { _srvCountryInitDone = false; }
+  renderServers();
+  toast(fa ? `گروه کشور ${cc} مخفی شد (با کلیک راست روی نوار قابل بازیابی است)` : `Country group ${cc} hidden (right-click dock to restore)`);
+}
+function restoreAllHiddenDockGroups() {
+  setHiddenCountryGroups(new Set());
+  if (typeof setTabPref === 'function') setTabPref('srv_all_group', true);
+  renderServers();
+  const fa = (typeof lang !== 'undefined' && lang === 'fa');
+  toast(fa ? '✔ همه گروه‌های کشور و «همه سرورها» بازیابی شدند' : '✔ Restored all hidden country groups & All Servers');
+}
+function groupAllForeignServersIntoFolder() {
+  const fa = (typeof lang !== 'undefined' && lang === 'fa');
+  const all = (typeof SERVERS !== 'undefined' && Array.isArray(SERVERS)) ? SERVERS : [];
+  const foreignSrvs = all.filter(s => {
+    const cc = String(s.country_code || (s.role === 'iran' ? 'IR' : '')).toUpperCase();
+    return s.role !== 'iran' && cc !== 'IR';
+  });
+  if (!foreignSrvs.length) {
+    toast(fa ? 'هیچ سرور خارجی برای پوشه‌بندی پیدا نشد' : 'No foreign servers found', true);
+    return;
+  }
+  const fIds = foreignSrvs.map(s => +s.id);
+  const fSet = new Set(fIds);
+  // Remove those foreign servers from any other custom group so ownership stays clean
+  SRV_CUSTOM_GROUPS = (SRV_CUSTOM_GROUPS || []).map(g => ({
+    ...g,
+    server_ids: (g.server_ids || []).filter(id => !fSet.has(+id))
+  }));
+  let existing = SRV_CUSTOM_GROUPS.find(g => g.id === 'grp_foreign_all' || /^(foreign|خارج)$/i.test(String(g.name || '').trim()));
+  if (existing) {
+    existing.server_ids = [...new Set([...(existing.server_ids || []), ...fIds])];
+  } else {
+    existing = {
+      id: 'grp_foreign_all',
+      name: fa ? 'خارج' : 'Foreign',
+      icon: '🌍',
+      color: '#38bdf8',
+      server_ids: fIds
+    };
+    SRV_CUSTOM_GROUPS.push(existing);
+  }
+  if (typeof saveSrvCustomGroups === 'function') saveSrvCustomGroups();
+  _srvCountryFilter = 'GRP:' + existing.id;
+  _srvCountryInitDone = true;
+  renderServers();
+  toast(fa ? `🌍 همه ${fIds.length} سرور خارج در پوشه «${existing.name}» ادغام شدند` : `🌍 Merged all ${fIds.length} foreign servers into "${existing.name}" folder`);
+}
+function moveCountryServersToFolder(cc, targetGrpId) {
+  const fa = (typeof lang !== 'undefined' && lang === 'fa');
+  const all = (typeof SERVERS !== 'undefined' && Array.isArray(SERVERS)) ? SERVERS : [];
+  const groupedIds = typeof getCustomGroupedServerIds === 'function' ? getCustomGroupedServerIds() : new Set();
+  const matched = all.filter(s => {
+    if (groupedIds.has(+s.id)) return false;
+    const sc = String(s.country_code || (s.role === 'iran' ? 'IR' : '')).toUpperCase().trim() || 'OTHER';
+    return sc === cc;
+  });
+  if (!matched.length) return;
+  const ids = matched.map(s => +s.id);
+  if (targetGrpId) {
+    const grp = (SRV_CUSTOM_GROUPS || []).find(g => g.id === targetGrpId);
+    if (!grp) return;
+    grp.server_ids = [...new Set([...(grp.server_ids || []), ...ids])];
+    if (typeof saveSrvCustomGroups === 'function') saveSrvCustomGroups();
+    _srvCountryFilter = 'GRP:' + grp.id;
+    _srvCountryInitDone = true;
+    renderServers();
+    toast(fa ? `📁 ${ids.length} سرور به پوشه «${grp.name}» منتقل شد` : `📁 Moved ${ids.length} server(s) to "${grp.name}"`);
+  } else {
+    openSrvGroupModal('');
+    _sgmCheckedIds = new Set(ids);
+    if (typeof renderSrvGroupModalList === 'function') renderSrvGroupModalList();
+  }
+}
+async function bulkDeleteServersList(srvs, label) {
+  const fa = (typeof lang !== 'undefined' && lang === 'fa');
+  if (!Array.isArray(srvs) || !srvs.length) return;
+  const msg1 = fa
+    ? `⚠️ هشدار حذف گروهی:\nآیا مطمئن هستید که می‌خواهید همه ${srvs.length} سرور در «${label}» را برای همیشه از پنل حذف کنید؟`
+    : `⚠️ Bulk Delete Warning:\nPermanently delete ALL ${srvs.length} server(s) in "${label}" from the panel?`;
+  if (!confirm(msg1)) return;
+  const typed = prompt(fa ? `برای تایید نهایی حذف ${srvs.length} سرور، کلمه DELETE را تایپ کنید:` : `Type DELETE to confirm deleting ${srvs.length} server(s):`);
+  if (String(typed || '').trim().toUpperCase() !== 'DELETE') {
+    toast(fa ? 'حذف گروهی لغو شد' : 'Bulk delete cancelled');
+    return;
+  }
+  const tid = 'bulk_del_' + Date.now();
+  mcTaskUpsert(tid, { kind: 'clean', title: fa ? `حذف گروهی ${label}` : `Deleting ${label}`, sub: `0 / ${srvs.length}`, pct: 5, state: 'running' });
+  let ok = 0, fail = 0;
+  for (let i = 0; i < srvs.length; i++) {
+    const r = await api('api/servers/' + srvs[i].id, 'DELETE').catch(() => null);
+    if (r && r.ok) ok++; else fail++;
+    mcTaskUpsert(tid, { sub: `${i + 1} / ${srvs.length} — ${srvs[i].name}`, pct: Math.round(((i + 1) / srvs.length) * 100), state: 'running' });
+  }
+  mcTaskUpsert(tid, {
+    sub: fa ? `${ok} سرور حذف شد` + (fail ? ` (${fail} ناموفق)` : '') : `Deleted ${ok} server(s)` + (fail ? ` (${fail} failed)` : ''),
+    pct: 100,
+    state: fail ? 'error' : 'done'
+  });
+  await loadServers();
+  if (typeof loadTunnels === 'function') loadTunnels();
+}
 
 </script>
 </body>
