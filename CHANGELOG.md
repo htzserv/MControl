@@ -1,3 +1,9 @@
+## v1.0.3.1
+- **Ultra-Fast Progressive Tunnel Live Status & Ping Engine:**
+  - Added per-Handler in-memory live-ping cache (`?cached=1`) for instant (<10ms) initial paint when opening the Tunnels tab.
+  - Added per-Iran-server parallel probing (`?server_id=<id>`) so each server's tunnels render immediately as soon as that server responds—eliminating wait-for-slowest-server delays.
+  - Optimized remote probe script (`ping -c 1 -W 1`, `0.25s` burst sample, `5s` per-server cap) cutting cold probe latency in half.
+
 ## v1.0.3
 - **Vertical Upward-Expanding Icon Pills on Tunnel & Uptime Monitor Cards:**
   - Removed legacy pill/column CSS overrides so all 4 Tunnel card actions (`Restart`, `Edit`, `Tools`, `Manage`) and all 3 Uptime Monitor card actions (`Check Now`, `Edit`, `Delete`) render as crisp circular SVG icon pills that expand upward on hover.

@@ -27275,19 +27275,9 @@ async function syncTunnelsQuiet() {
   } catch (e) {}
 }
 
-async function refreshTunnelLivePings(onlyId) {
-  if (!token || !Array.isArray(TUNNELS) || !TUNNELS.length) return;
-  if (!onlyId && _tunPingBusy && (Date.now() - (window._tunPingBusyAt || 0) < 12000)) return;
-  if (!onlyId) { _tunPingBusy = true; window._tunPingBusyAt = Date.now(); }
-  if (onlyId) {
-    const sp = document.querySelector(`[data-tun-ping="${onlyId}"]`);
-    if (sp) sp.textContent = '...';
-  }
-  try {
-    const url = onlyId ? ('api/tunnels/live-pings?id=' + encodeURIComponent(onlyId)) : 'api/tunnels/live-pings';
-    const r = await api(url);
-    if (!r || !r.ok || !r.pings) return;
-    Object.entries(r.pings).forEach(([tid, info]) => {
+function applyTunLivePingBatch(pingsMap, expectedIds) {
+  if (pingsMap && typeof pingsMap === 'object') {
+    Object.entries(pingsMap).forEach(([tid, info]) => {
       TUN_LIVE_PINGS[String(tid)] = info;
       const ms = (info && info.ping_ms) ? String(info.ping_ms) : 'N/A';
       const cls = pingBadgeClass(ms);
@@ -27297,7 +27287,6 @@ async function refreshTunnelLivePings(onlyId) {
         w.classList.add(cls);
       });
 
-      // Live Connected / Disconnected badge & dot update
       const isConn = !!(info && info.connected);
       const connTxt = isConn ? 'CONNECTED' : 'DISCONNECTED';
       const connDet = (info && info.conn_detail) ? String(info.conn_detail) : '';
@@ -27315,8 +27304,6 @@ async function refreshTunnelLivePings(onlyId) {
         row.classList.remove('role-iran', 'role-foreign');
         row.classList.add(isConn ? 'role-iran' : 'role-foreign');
       });
-
-
 
       if (info && info.rx_rate) {
         document.querySelectorAll(`[data-tun-rx="${tid}"]`).forEach(el => { el.textContent = info.rx_rate; });
@@ -27342,26 +27329,81 @@ async function refreshTunnelLivePings(onlyId) {
         });
       }
     });
-    if (!onlyId) {
-      TUNNELS.forEach(tu => {
-        const tid = String(tu.id);
-        if (!r.pings[tid] && tu.status !== 'stopped') {
-          TUN_LIVE_PINGS[tid] = { ...(TUN_LIVE_PINGS[tid] || {}), connected: false, conn_state: 'disconnected', ping_ms: 'N/A' };
-          document.querySelectorAll(`[data-tun-conn="${tid}"]`).forEach(el => { el.textContent = 'DISCONNECTED'; });
-          document.querySelectorAll(`[data-tun-conn-wrap="${tid}"]`).forEach(w => { w.classList.remove('is-conn'); w.classList.add('is-disc'); });
-          document.querySelectorAll(`[data-tun-dot="${tid}"]`).forEach(d => { d.classList.remove('online'); d.classList.add('offline'); });
-          document.querySelectorAll(`[data-tun-ping="${tid}"]`).forEach(el => { el.textContent = 'N/A'; });
-          document.querySelectorAll(`[data-tun-ping-wrap="${tid}"]`).forEach(w => { w.classList.remove('ping-good','ping-mid','ping-bad'); w.classList.add('ping-na'); });
-        }
-      });
+  }
+
+  if (Array.isArray(expectedIds) && expectedIds.length) {
+    expectedIds.forEach(tid => {
+      if (pingsMap && pingsMap[tid]) return;
+      TUN_LIVE_PINGS[tid] = { ...(TUN_LIVE_PINGS[tid] || {}), connected: false, conn_state: 'disconnected', ping_ms: 'N/A' };
+      document.querySelectorAll(`[data-tun-conn="${tid}"]`).forEach(el => { el.textContent = 'DISCONNECTED'; });
+      document.querySelectorAll(`[data-tun-conn-wrap="${tid}"]`).forEach(w => { w.classList.remove('is-conn'); w.classList.add('is-disc'); });
+      document.querySelectorAll(`[data-tun-dot="${tid}"]`).forEach(d => { d.classList.remove('online'); d.classList.add('offline'); });
+      document.querySelectorAll(`[data-tun-ping="${tid}"]`).forEach(el => { el.textContent = 'N/A'; });
+      document.querySelectorAll(`[data-tun-ping-wrap="${tid}"]`).forEach(w => { w.classList.remove('ping-good', 'ping-mid', 'ping-bad'); w.classList.add('ping-na'); });
+    });
+  }
+}
+
+async function refreshTunnelLivePings(onlyId) {
+  if (!token || !Array.isArray(TUNNELS) || !TUNNELS.length) return;
+  if (!onlyId && _tunPingBusy && (Date.now() - (window._tunPingBusyAt || 0) < 9000)) return;
+  if (!onlyId) { _tunPingBusy = true; window._tunPingBusyAt = Date.now(); }
+  if (onlyId) {
+    const sp = document.querySelector(`[data-tun-ping="${onlyId}"]`);
+    if (sp) sp.textContent = '...';
+  }
+  try {
+    if (onlyId) {
+      const r = await api('api/tunnels/live-pings?id=' + encodeURIComponent(onlyId));
+      if (r && r.ok && r.pings) applyTunLivePingBatch(r.pings, [String(onlyId)]);
+      return;
     }
+
+    // Phase 1: Instant backend cache paint (<10ms) if any tunnel currently lacks live state
+    const hasMissing = TUNNELS.some(tu => !TUN_LIVE_PINGS[String(tu.id)]);
+    if (hasMissing) {
+      api('api/tunnels/live-pings?cached=1').then(cr => {
+        if (cr && cr.ok && cr.pings && Object.keys(cr.pings).length) {
+          applyTunLivePingBatch(cr.pings, null);
+        }
+      }).catch(() => {});
+    }
+
+    // Phase 2: Parallel progressive probing per Iran server (fast servers paint immediately!)
+    const byIran = new Map();
+    TUNNELS.forEach(tu => {
+      const sid = +tu.iran_server_id || 0;
+      if (sid <= 0) return;
+      if (!byIran.has(sid)) byIran.set(sid, []);
+      byIran.get(sid).push(String(tu.id));
+    });
+
+    if (byIran.size <= 1) {
+      const r = await api('api/tunnels/live-pings');
+      if (r && r.ok && r.pings) {
+        applyTunLivePingBatch(r.pings, TUNNELS.map(x => String(x.id)));
+      }
+    } else {
+      const tasks = Array.from(byIran.entries()).map(([sid, expectedIds]) =>
+        api('api/tunnels/live-pings?server_id=' + encodeURIComponent(sid))
+          .then(r => {
+            if (r && r.ok && r.pings) {
+              applyTunLivePingBatch(r.pings, expectedIds);
+            } else {
+              applyTunLivePingBatch({}, expectedIds);
+            }
+          })
+          .catch(() => applyTunLivePingBatch({}, expectedIds))
+      );
+      await Promise.allSettled(tasks);
+    }
+
     if (typeof mcCheckTunOfflineAlerts === 'function') mcCheckTunOfflineAlerts(TUN_LIVE_PINGS);
   } catch (e) {
   } finally {
     if (!onlyId) _tunPingBusy = false;
   }
 }
-
 function startTunnelLivePingPoll() {
   stopTunnelLivePingPoll();
   _tunMetaTick = 0;

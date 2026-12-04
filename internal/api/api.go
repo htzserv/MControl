@@ -88,6 +88,9 @@ type Handler struct {
 	srvReplaceJobs  map[int64]*ServerReplaceJob
 	tunTrafficMu    sync.Mutex
 	tunTrafficCache map[int64]tunTrafficSample
+	tunLiveCacheMu  sync.RWMutex
+	tunLiveCache    map[int64]tunnelLivePing
+	tunLiveCacheAt  map[int64]time.Time
 	peerCodeCacheMu sync.RWMutex
 	peerCodeCache   map[int64]string
 	peerCodeCacheAt time.Time
@@ -109,6 +112,8 @@ func New(store *db.Store, currentPort string) *Handler {
 		liveSetupJobs:   map[int64]*ServerLiveSetupJob{},
 		srvReplaceJobs:  map[int64]*ServerReplaceJob{},
 		tunTrafficCache: map[int64]tunTrafficSample{},
+		tunLiveCache:    map[int64]tunnelLivePing{},
+		tunLiveCacheAt:  map[int64]time.Time{},
 		peerCodeCache:   map[int64]string{},
 	}
 	h.loadAgentCertPins()

@@ -112,6 +112,27 @@ func fmtTunRate(bps float64) string {
 // for all tunnels (or ?id=<id>), grouped by entry (Iran) server so each node runs a single batch.
 func (h *Handler) handleTunnelLivePings(w http.ResponseWriter, r *http.Request) {
 	onlyID, _ := strconv.ParseInt(strings.TrimSpace(r.URL.Query().Get("id")), 10, 64)
+	onlyServerID, _ := strconv.ParseInt(strings.TrimSpace(r.URL.Query().Get("server_id")), 10, 64)
+	if r.URL.Query().Get("cached") == "1" {
+		cachedOut := map[string]tunnelLivePing{}
+		nowC := time.Now()
+		h.tunLiveCacheMu.RLock()
+		for tid, val := range h.tunLiveCache {
+			if onlyID > 0 && tid != onlyID {
+				continue
+			}
+			if at, ok := h.tunLiveCacheAt[tid]; ok && nowC.Sub(at) < 90*time.Second {
+				cachedOut[strconv.FormatInt(tid, 10)] = val
+			}
+		}
+		h.tunLiveCacheMu.RUnlock()
+		writeJSON(w, http.StatusOK, map[string]any{
+			"ok":     true,
+			"cached": true,
+			"pings":  cachedOut,
+		})
+		return
+	}
 	tuns, err := h.store.ListTunnels()
 	if err != nil {
 		fail(w, http.StatusInternalServerError, err.Error())
@@ -128,6 +149,9 @@ func (h *Handler) handleTunnelLivePings(w http.ResponseWriter, r *http.Request) 
 	baseTxMap := map[int64]uint64{}
 	for _, t := range tuns {
 		if onlyID > 0 && t.ID != onlyID {
+			continue
+		}
+		if onlyServerID > 0 && t.IranServerID != onlyServerID {
 			continue
 		}
 		if t.IranServerID <= 0 {
@@ -174,9 +198,9 @@ mc_ping_avg() {
   local flag="$1" dev="$2" tgt="$3" wsec="${4:-1}" out="" ms=""
   [ -z "$tgt" ] && return 0
   if [ -n "$dev" ] && [ -d "/sys/class/net/$dev" ]; then
-    out=$(ping $flag -I "$dev" -c 2 -i 0.15 -W "$wsec" "$tgt" 2>/dev/null || true)
+    out=$(ping $flag -I "$dev" -c 1 -W "$wsec" "$tgt" 2>/dev/null || true)
   else
-    out=$(ping $flag -c 2 -i 0.15 -W "$wsec" "$tgt" 2>/dev/null || true)
+    out=$(ping $flag -c 1 -W "$wsec" "$tgt" 2>/dev/null || true)
   fi
   ms=$(printf '%s\n' "$out" | awk -F'/' '/^(rtt|round-trip)/ {print $5; exit}')
   if [ -z "$ms" ]; then
@@ -515,10 +539,10 @@ mc_check_conn() {
   %s
   DRX=-1; DTX=-1
   if [ "%s" = "1" ]; then
-    sleep 0.4
+    sleep 0.25
     read -r RX2 TX2 < <(mc_read_bytes %s %s %s %s)
-    if [ "${RX2:-0}" -ge "${RX1:-0}" ] 2>/dev/null; then DRX=$(( (RX2 - RX1) * 5 / 2 )); else DRX=0; fi
-    if [ "${TX2:-0}" -ge "${TX1:-0}" ] 2>/dev/null; then DTX=$(( (TX2 - TX1) * 5 / 2 )); else DTX=0; fi
+    if [ "${RX2:-0}" -ge "${RX1:-0}" ] 2>/dev/null; then DRX=$(( (RX2 - RX1) * 4 )); else DRX=0; fi
+    if [ "${TX2:-0}" -ge "${TX1:-0}" ] 2>/dev/null; then DTX=$(( (TX2 - TX1) * 4 )); else DTX=0; fi
     RX1="$RX2"; TX1="$TX2"
   fi
   %s
@@ -534,7 +558,7 @@ mc_check_conn() {
 		wg.Add(1)
 		go func(srv *db.Server, script string, grp []db.Tunnel) {
 			defer wg.Done()
-			res := h.runOnServer(srv, script, 8*time.Second)
+			res := h.runOnServer(srv, script, 5*time.Second)
 			sampleNow := time.Now()
 			seenIDs := map[int64]bool{}
 			for _, ln := range strings.Split(res.Output, "\n") {
@@ -681,6 +705,18 @@ mc_check_conn() {
 		}(iranSrv, cmd, group)
 	}
 	wg.Wait()
+
+	if len(results) > 0 {
+		cacheNow := time.Now()
+		h.tunLiveCacheMu.Lock()
+		for tidStr, val := range results {
+			if tidInt, err := strconv.ParseInt(tidStr, 10, 64); err == nil && tidInt > 0 {
+				h.tunLiveCache[tidInt] = val
+				h.tunLiveCacheAt[tidInt] = cacheNow
+			}
+		}
+		h.tunLiveCacheMu.Unlock()
+	}
 
 	writeJSON(w, http.StatusOK, map[string]any{
 		"ok":    true,
