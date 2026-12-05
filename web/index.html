@@ -30783,7 +30783,7 @@ function mcPatchToastCard(host, key, data) {
     card = document.createElement('div');
     card.className = 'mc-tt-card';
     card.dataset.mcTid = key;
-    card.onclick = () => toggleMcActCenter(true);
+    card.onclick = (ev) => { if (ev) ev.stopPropagation(); toggleMcActCenter(true); };
     card.innerHTML =
       '<div class="mc-tt-top">' +
         '<span class="mc-tt-title" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;"></span>' +
@@ -30936,7 +30936,7 @@ function mcTriggerNotifClick(idx) {
 document.addEventListener('click', (e) => {
   const panel = $('mc-act-center');
   if (!panel || !panel.classList.contains('show')) return;
-  if (panel.contains(e.target) || (e.target.closest && e.target.closest('#btn-mc-act-center, #mc-task-toasts'))) return;
+  if (panel.contains(e.target) || (e.target.closest && e.target.closest('#btn-mc-act-center, #mc-task-toasts, .mc-tt-card'))) return;
   toggleMcActCenter(false);
 });
 
