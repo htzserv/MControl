@@ -931,7 +931,7 @@ func buildEphemeralUserspaceBench(tag, engine, transport, modeEff, token string,
 		srvToml := fmt.Sprintf(`[server]
 bind_addr = "%s:%d"
 default_token = "%s"
-heartbeat_interval = 15
+heartbeat_interval = 30
 
 [server.transport]
 type = "tcp"
@@ -939,16 +939,15 @@ type = "tcp"
 [server.transport.tcp]
 nodelay = true
 
-[server.services.p%d]
+[server.services.tcp_%d]
 type = "tcp"
 bind_addr = "%s:%d"
-nodelay = true
 `, ep.bind, ctrlPort, token, dataPort, ep.bind, dataPort)
 
 		cliToml := fmt.Sprintf(`[client]
 remote_addr = "%s"
 default_token = "%s"
-heartbeat_timeout = 30
+heartbeat_timeout = 40
 retry_interval = 1
 
 [client.transport]
@@ -957,10 +956,9 @@ type = "tcp"
 [client.transport.tcp]
 nodelay = true
 
-[client.services.p%d]
+[client.services.tcp_%d]
 type = "tcp"
 local_addr = "127.0.0.1:%d"
-nodelay = true
 `, formatHostPort(ep.addr, ctrlPort), token, dataPort, dataPort)
 
 		lookup := `BIN=$(command -v rathole 2>/dev/null || ([ -x /usr/local/bin/rathole ] && echo /usr/local/bin/rathole) || true)`

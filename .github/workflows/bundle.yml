@@ -368,12 +368,28 @@ jobs:
           print(",".join(want) if want else "server,client")
           PYRH
             )
-            echo "Compiling Rathole (pure-Rust static musl) using ${CARGO_CMD} with features: ${RH_FEATS}"
+            # Inject mimalloc as #[global_allocator] to eliminate musl mallocng lock contention under concurrent Tokio streams!
+            cp Cargo.toml Cargo.toml.orig
+            cp src/main.rs src/main.rs.orig
+            python3 - <<'PYMI'
+          ct = open("Cargo.toml", encoding="utf-8").read()
+          if "mimalloc" not in ct and "[dependencies]" in ct:
+              ct = ct.replace("[dependencies]", '[dependencies]\nmimalloc = { version = "0.1", default-features = false }', 1)
+              open("Cargo.toml", "w", encoding="utf-8").write(ct)
+          mr = open("src/main.rs", encoding="utf-8").read()
+          if "global_allocator" not in mr:
+              mr = "#[global_allocator]\nstatic GLOBAL: mimalloc::MiMalloc = mimalloc::MiMalloc;\n\n" + mr
+              open("src/main.rs", "w", encoding="utf-8").write(mr)
+          PYMI
+            echo "Compiling Rathole (static musl + mimalloc high-throughput allocator) using ${CARGO_CMD} with features: ${RH_FEATS}"
             export CC_x86_64_unknown_linux_musl=musl-gcc
             export CARGO_TARGET_X86_64_UNKNOWN_LINUX_MUSL_LINKER=musl-gcc
             export RUSTFLAGS="-C target-feature=+crt-static"
+            rm -f Cargo.lock
             if ! ${CARGO_CMD} build --release --target x86_64-unknown-linux-musl --no-default-features --features "${RH_FEATS}"; then
-              echo "First build attempt failed — updating Cargo.lock and retrying minimal pure-Rust (server,client)..."
+              echo "mimalloc static build failed — restoring original Cargo.toml/main.rs and retrying plain static musl..."
+              mv -f Cargo.toml.orig Cargo.toml
+              mv -f src/main.rs.orig src/main.rs
               rm -f Cargo.lock
               ${CARGO_CMD} build --release --target x86_64-unknown-linux-musl --no-default-features --features "server,client"
             fi

@@ -1,3 +1,23 @@
+## v1.0.4.8 (Beta)
+- **Rathole Core & Config Overhaul (Matches MRathole & Rathole-v2 High-Throughput Tuning):**
+  - **Static Binary Allocator Fix (`.github/workflows/bundle.yml`):** Eliminated musl's global-lock `mallocng` contention bottleneck under concurrent Tokio streams by injecting `mimalloc` (`#[global_allocator]`) into the 100% static musl Rathole build (with graceful fallback to plain static musl), delivering glibc-class or faster multi-threaded throughput with zero `libssl.so.3` / GLIBC dependencies.
+  - **TOML & Keepalive Fix (`internal/api/tunnels.go`, `internal/api/msmart.go`):** Removed aggressive `keepalive_secs = 15` / `keepalive_interval = 5` overrides and redundant per-service `nodelay = true` lines that caused control-channel resets on jittery Iran links; aligned defaults with MRathole BALANCED (`heartbeat_interval = 30`, `heartbeat_timeout = 40`, `retry_interval = 1`, `RestartSec=3`), added preset-aware heartbeat tuning (including `0` for `many_users` high-connection mode), and added UDP service support when `udp` transport is selected.
+  - Bumped 4-segment Beta version to `1.0.4.8` (Android `versionCode = 15`, PWA cache `mcontrol-pwa-v226`).
+
+## v1.0.4.7 (Beta)
+- **2-Stage Fast-Fail Ping + Speed Test in Tunnel Switch / Live Editor (`internal/api/tunnels.go`, `web/index.html`):**
+  - Replaced the slow 20-second blocking sink/probe in `POST /api/tunnels/{id}/test-protocol` with a 2-stage fail-fast pipeline:
+    1. **Stage 1 — Fast-Fail Ping:** Verifies live tunnel connectivity and RTT in ~2–3 seconds; aborts immediately on failure without waiting 20s.
+    2. **Stage 2 — In-Tunnel Speed Test (Throughput):** Runs automatically only when Stage 1 passes, streaming real data through the isolated tunnel for ~2.2s and reporting live `speed_mbps` alongside `ping_ms` for both Userspace (TCP/TLS/WS/MUX/UDP) and Kernel (GRE/IP6GRE/IPIP/VXLAN/WireGuard) engines.
+  - Updated both the **Live Tunnel Editor Test** button and the **Tunnel Switch Pre-Test** modal to display color-coded **Ping** + **Speed (Mbps)** badges side by side.
+  - Bumped 4-segment Beta version to `1.0.4.7` (Android `versionCode = 14`, PWA cache `mcontrol-pwa-v225`).
+
+## v1.0.4.6 (Beta)
+- **Overview Master Strip Cleanup & Dedicated Storage Box Card (`web/index.html`):**
+  - Removed the version badge (`#loc-ver`), `Android APK`, `Storage Box`, and `Help` buttons from the top Master Control Strip so it stays clean and minimal (`Host + Rename` on left, `IPv4 / IPv6 / Disk` on right).
+  - Added a dedicated, self-explanatory **Master Storage Box** card (`#ov-storage-box-card`) directly under the Master metric cards with clear bilingual description, live file count & size badge, quick preview of stored files, and one-click Upload / Copy to Servers action.
+  - Bumped 4-segment Beta version to `1.0.4.6` (Android `versionCode = 13`, PWA cache `mcontrol-pwa-v224`).
+
 ## v1.0.4.5 (Beta)
 - **Mobile-First Responsive Overhaul for Docs Portal (`docs-site/index.html`):**
   - Redesigned mobile topbar with icon-only search trigger, zero horizontal overflow on 320px–430px viewports, and GitHub/Print actions tucked cleanly into the mobile sidebar drawer footer.

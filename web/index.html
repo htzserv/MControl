@@ -5316,7 +5316,7 @@ body.tp-srv-grid #tab-servers .srv-row-wrap.open {
 }
 
 /* ═══════════════════════════════════════════════════════════════════════════
-   MControl v1.0.4.5 — Comprehensive Responsive & Mobile-First Layout System
+   MControl v1.0.4.8 — Comprehensive Responsive & Mobile-First Layout System
    ═══════════════════════════════════════════════════════════════════════════ */
 html, body {
   max-width: 100%;
@@ -13056,6 +13056,79 @@ body[data-palette="amoled"]:not(.light-mode) #mc-cmd-box {
   flex-shrink: 0;
 }
 
+
+/* ═════════ DEDICATED OVERVIEW MASTER STORAGE BOX CARD ═════════ */
+.ov-sb-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+  padding: 15px 18px !important;
+  margin-bottom: 18px;
+  border-color: color-mix(in srgb, var(--accent, #38bdf8) 32%, var(--border)) !important;
+  background: linear-gradient(135deg, color-mix(in srgb, var(--accent, #38bdf8) 7%, var(--card)), var(--card));
+}
+.ov-sb-left {
+  display: flex;
+  align-items: flex-start;
+  gap: 13px;
+  min-width: 0;
+  flex: 1 1 320px;
+}
+.ov-sb-ico {
+  width: 42px;
+  height: 42px;
+  border-radius: 13px;
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: color-mix(in srgb, var(--accent, #38bdf8) 15%, transparent);
+  border: 1px solid color-mix(in srgb, var(--accent, #38bdf8) 34%, transparent);
+  color: var(--accent, #38bdf8);
+}
+.ov-sb-ico svg { width: 21px; height: 21px; }
+.ov-sb-meta { min-width: 0; flex: 1; }
+.ov-sb-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 4px;
+}
+.ov-sb-head h4 { margin: 0; font-size: .92rem; color: var(--text); }
+.ov-sb-desc { font-size: .76rem; color: var(--muted); line-height: 1.55; margin: 0; }
+.ov-sb-chips {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-top: 8px;
+}
+.ov-sb-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--row);
+  border: 1px solid var(--border);
+  font-size: .68rem;
+  color: var(--text);
+  max-width: 190px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ov-sb-acts {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  flex-shrink: 0;
+}
+
 </style>
 </head>
 <body data-mc-advanced2="true" data-theme="mdesign" data-navx="dock" data-card="glass" data-btn="pill" data-bg="aurora" data-font="sans" data-den="cozy" data-srv="grid" data-stat="tiles">
@@ -13572,7 +13645,7 @@ body[data-palette="amoled"]:not(.light-mode) #mc-cmd-box {
       <div class="login-theme-drawer" id="login-apk-drawer" style="text-align:start;">
         <div class="flexw" style="justify-content:space-between; margin-bottom:8px;">
           <span style="font-size:.75rem; font-weight:800; color:var(--accent);" id="login-apk-title"><span class="mc-vi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="2" width="14" height="20" rx="2"/><line x1="12" y1="18" x2="12.01" y2="18"/></svg></span> Download MControl Android App</span>
-          <span class="badge b-ok mono" style="font-size:.64rem;">v1.0.4.5</span>
+          <span class="badge b-ok mono" style="font-size:.64rem;">v1.0.4.8</span>
         </div>
         <div style="display:grid; grid-template-columns:1fr 1fr; gap:6px;">
           <a id="lapk-stable-ir" class="btn btn-sky btn-sm" style="text-align:center; text-decoration:none; font-size:.72rem; padding:7px 8px;" href="https://c107328.parspack.net/c107328/MControl/MControl-Android-latest.apk" target="_blank" rel="noopener">🇮🇷 Stable (Iran)</a>
@@ -13614,7 +13687,7 @@ body[data-palette="amoled"]:not(.light-mode) #mc-cmd-box {
     </div>
     <button type="button" class="ver-bubble" id="nav-ver-bubble" onclick="openUpdateModal()" title="Version &amp; Updates">
       <span class="ver-dot" id="nav-ver-dot"></span>
-      <span class="mono" id="nav-ver-lbl">v1.0.4.5</span>
+      <span class="mono" id="nav-ver-lbl">v1.0.4.8</span>
       <span class="ver-upd-drawer" id="nav-ver-drawer">
         <span class="ver-upd-sep">•</span>
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5"/><path d="m5 12 7-7 7 7"/></svg>
@@ -13688,10 +13761,6 @@ body[data-palette="amoled"]:not(.light-mode) #mc-cmd-box {
             <span class="dot online"></span>
             <h3 id="loc-host" style="cursor:pointer;" title="Click to rename panel" onclick="renamePanelPrompt()">Control Server</h3>
             <button class="btn btn-ghost btn-sm" style="padding:3px 7px; font-size:.7rem;" title="Rename Panel" onclick="renamePanelPrompt()">✎</button>
-            <span class="badge b-ok" id="loc-ver">v1.0.4.5</span>
-            <button type="button" class="btn btn-ghost btn-sm" style="padding:3px 9px; font-size:.72rem;" title="Download Android App (APK)" onclick="openAndroidDownloadCard()"><span class="mc-vi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="2" width="14" height="20" rx="2"/><line x1="12" y1="18" x2="12.01" y2="18"/></svg></span> Android APK</button>
-            <button type="button" class="btn btn-sky btn-sm" id="btn-open-storage-box" style="padding:3px 10px; font-size:.72rem;" title="Master Storage Box (Upload SSL certs/files &amp; copy to servers)" onclick="openStorageBoxModal()"><span class="mc-vi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.27 6.96 12 12.01 20.73 6.96"/><line x1="12" y1="22.08" x2="12" y2="12"/></svg></span> Storage Box</button>
-            <button type="button" class="btn btn-ghost btn-sm mc-help-btn" style="padding:3px 9px; font-size:.72rem;" title="Open documentation guide" onclick="openContextDocs('overview')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg><span class="mc-help-lbl">Help</span></button>
           </div>
           <div class="flexw">
             <span class="badge b-ok mono" id="loc-ipv4" style="cursor:pointer;">IPv4: ---</span>
@@ -13827,6 +13896,29 @@ body[data-palette="amoled"]:not(.light-mode) #mc-cmd-box {
             <span>Master Service</span>
             <button type="button" class="tb-restart-link" onclick="restartMasterPanelNow()">↻ Restart Panel</button>
           </div>
+        </div>
+      </div>
+
+            <!-- Dedicated Master Storage Box Card -->
+      <div class="card sp ov-sb-card" id="ov-storage-box-card">
+        <div class="ov-sb-left">
+          <span class="ov-sb-ico" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.27 6.96 12 12.01 20.73 6.96"/><line x1="12" y1="22.08" x2="12" y2="12"/></svg>
+          </span>
+          <div class="ov-sb-meta">
+            <div class="ov-sb-head">
+              <h4 id="ov-sb-title">Master Storage Box</h4>
+              <span class="badge b-ok mono" id="ov-sb-badge" style="font-size:.66rem;">0 files</span>
+            </div>
+            <p class="ov-sb-desc" id="ov-sb-desc">Store SSL certificates (.crt, .key, .pem), configs &amp; scripts on Master Server and copy them to /root of any server in one click.</p>
+            <div class="ov-sb-chips mono" id="ov-sb-chips" style="display:none;"></div>
+          </div>
+        </div>
+        <div class="ov-sb-acts">
+          <button type="button" class="btn btn-sky btn-sm" id="btn-ov-sb-open" onclick="openStorageBoxModal()">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+            <span id="ov-sb-btn-lbl">Upload &amp; Copy to Servers</span>
+          </button>
         </div>
       </div>
 
@@ -14856,7 +14948,7 @@ body[data-palette="amoled"]:not(.light-mode) #mc-cmd-box {
                 <h4 style="color:var(--accent); margin:0;" id="apk-card-title"><span class="mc-vi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="2" width="14" height="20" rx="2"/><line x1="12" y1="18" x2="12.01" y2="18"/></svg></span> MControl Android App (APK)</h4>
                 <div class="hint" style="margin:3px 0 0;" id="apk-card-sub">Download native MControl Android app — Stable &amp; Rolling Beta from Iran Mirror or GitHub.</div>
               </div>
-              <span class="badge b-ok mono" id="apk-card-ver">v1.0.4.5</span>
+              <span class="badge b-ok mono" id="apk-card-ver">v1.0.4.8</span>
             </div>
             <div class="row2" style="gap:12px;">
               <!-- Stable Channel -->
@@ -27157,7 +27249,7 @@ async function saveEditedTunnel(forceSkipPretest) {
 
       let testR = { ok: true, ping_ms: '---' };
       if (!forceSkipPretest) {
-        setTeSwitchProgress(18, fa ? `در حال تست اتصال ${newProtoLbl}...` : `Testing ${newProtoLbl} connectivity...`);
+        setTeSwitchProgress(18, fa ? `مرحله ۱: تست پینگ ➔ مرحله ۲: تست سرعت ${newProtoLbl}...` : `Stage 1: Ping ➔ Stage 2: Speed test for ${newProtoLbl}...`);
         let fakePct = 18;
         const creep = setInterval(() => {
           if (fakePct < 56) {
@@ -27188,9 +27280,10 @@ async function saveEditedTunnel(forceSkipPretest) {
           return;
         }
         steps[0].st = 'done';
+        const _spTxt = testR.speed_mbps ? (fa ? ` · سرعت: ${testR.speed_mbps}` : ` · Speed: ${testR.speed_mbps}`) : '';
         steps[0].txt = fa
-          ? `✔ پروتکل جدید (${newProtoLbl}) با موفقیت تست شد (پینگ تست: ${testR.ping_ms || 'OK'})`
-          : `✔ Pre-test passed for ${newProtoLbl} (test ping: ${testR.ping_ms || 'OK'})`;
+          ? `✔ پروتکل جدید (${newProtoLbl}) تایید شد — پینگ: ${testR.ping_ms || 'OK'}${_spTxt}`
+          : `✔ ${newProtoLbl} passed — Ping: ${testR.ping_ms || 'OK'}${_spTxt}`;
       }
       steps[1].st = 'active';
       renderTeSwitchSteps(steps);
@@ -39135,7 +39228,7 @@ async function testEditedTunnelProtocol() {
   }
   if (box) {
     box.className = 'te-test-res show is-run';
-    box.innerHTML = `<span>${fa ? `در حال تست ایزوله ${esc(protoLbl)} بدون قطع تانل فعلی...` : `Testing ${esc(protoLbl)} on an isolated port (active tunnel untouched)...`}</span>`;
+    box.innerHTML = `<span>${fa ? `مرحله ۱: تست سریع پینگ ➔ مرحله ۲: تست سرعت ${esc(protoLbl)} (بدون قطع تانل فعلی)...` : `Stage 1: Fast Ping ➔ Stage 2: Speed test for ${esc(protoLbl)} (active tunnel untouched)...`}</span>`;
   }
 
   try {
@@ -39146,11 +39239,15 @@ async function testEditedTunnelProtocol() {
     });
     if (r && r.ok) {
       const ms = r.ping_ms || 'OK';
+      const spd = r.speed_mbps || '';
+      const spdVal = Number(r.speed_val || 0);
+      const spdCls = spdVal >= 50 ? 'b-ok' : (spdVal >= 15 ? 'b-warn' : 'b-foreign');
+      const spdBadge = spd ? `<span class="badge ${spdCls} mono">${fa ? 'سرعت:' : 'Speed:'} ${esc(spd)}</span>` : '';
       if (box) {
         box.className = 'te-test-res show is-ok';
-        box.innerHTML = `<span>✔ ${fa ? `پروتکل ${esc(protoLbl)} با موفقیت وصل شد` : `${esc(protoLbl)} passed live test`}</span><span class="badge b-iran mono">${esc(ms)}</span>`;
+        box.innerHTML = `<span>✔ ${fa ? `پروتکل ${esc(protoLbl)} سالم است` : `${esc(protoLbl)} passed live test`}</span><span style="display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap;"><span class="badge b-iran mono">${fa ? 'پینگ:' : 'Ping:'} ${esc(ms)}</span>${spdBadge}</span>`;
       }
-      toast(fa ? `✔ تست ${protoLbl} موفق (${ms})` : `✔ ${protoLbl} test passed (${ms})`);
+      toast(fa ? `✔ تست ${protoLbl} موفق — پینگ: ${ms}${spd ? ' · سرعت: ' + spd : ''}` : `✔ ${protoLbl} passed — Ping: ${ms}${spd ? ' · Speed: ' + spd : ''}`);
     } else {
       const err = (r && r.error) || (fa ? 'اتصال برقرار نشد' : 'Test failed');
       if (box) {
@@ -40038,6 +40135,78 @@ function openContextDocs(explicitSection) {
   const slug = map[tab] || 'intro';
   window.open(base + '/#/' + slug, '_blank', 'noopener');
 }
+</script>
+
+
+<script>
+/* ═════════ OVERVIEW MASTER STORAGE BOX CARD SYNC ═════════ */
+function syncOverviewStorageBoxUI(files, totalBytes) {
+  const fa = (typeof lang !== 'undefined' && lang === 'fa');
+  if ($('ov-sb-title')) $('ov-sb-title').textContent = fa ? 'استوریج باکس سرور مستر (Storage Box)' : 'Master Storage Box';
+  if ($('ov-sb-desc')) $('ov-sb-desc').textContent = fa
+    ? 'فایل‌های سرت SSL (.crt، .key، .pem)، کانفیگ‌ها و اسکریپت‌ها را روی سرور مستر ذخیره کنید و با یک کلیک به پوشه /root هر سرور کپی کنید.'
+    : 'Store SSL certificates (.crt, .key, .pem), configs & scripts on Master Server and copy them to /root of any server in one click.';
+  if ($('ov-sb-btn-lbl')) $('ov-sb-btn-lbl').textContent = fa ? 'آپلود و کپی به سرورها' : 'Upload & Copy to Servers';
+  const list = Array.isArray(files) ? files : (Array.isArray(SB_FILES) ? SB_FILES : []);
+  const tot = (typeof totalBytes === 'number') ? totalBytes : list.reduce((a, f) => a + (+f.size || 0), 0);
+  if ($('ov-sb-badge')) {
+    $('ov-sb-badge').textContent = list.length
+      ? `${list.length} ${fa ? 'فایل' : (list.length === 1 ? 'file' : 'files')} · ${sbFmtSize(tot)}`
+      : (fa ? 'خالی' : 'Empty');
+  }
+  const chips = $('ov-sb-chips');
+  if (chips) {
+    if (!list.length) {
+      chips.style.display = 'none';
+      chips.innerHTML = '';
+    } else {
+      const top = list.slice(0, 4).map(f => `<span class="ov-sb-chip" title="${esc(f.name)}">${esc(f.name)}</span>`).join('');
+      const more = list.length > 4 ? `<span class="ov-sb-chip" style="color:var(--accent);">+${list.length - 4}</span>` : '';
+      chips.innerHTML = top + more;
+      chips.style.display = 'flex';
+    }
+  }
+}
+
+async function refreshOverviewStorageBoxCard() {
+  if (!token || !$('ov-storage-box-card')) return;
+  syncOverviewStorageBoxUI();
+  try {
+    const r = await api('api/storage-box/list');
+    if (r && r.ok) {
+      SB_FILES = Array.isArray(r.files) ? r.files : [];
+      syncOverviewStorageBoxUI(SB_FILES, r.total_bytes || 0);
+    }
+  } catch (e) {}
+}
+
+(function hookOverviewStorageBox() {
+  const _origLoadSB = window.loadStorageBoxFiles;
+  if (typeof _origLoadSB === 'function') {
+    window.loadStorageBoxFiles = async function() {
+      const res = await _origLoadSB.apply(this, arguments);
+      syncOverviewStorageBoxUI(SB_FILES);
+      return res;
+    };
+  }
+  const _origAL_sb = window.applyLang;
+  if (typeof _origAL_sb === 'function') {
+    window.applyLang = function() {
+      const res = _origAL_sb.apply(this, arguments);
+      syncOverviewStorageBoxUI(SB_FILES);
+      return res;
+    };
+  }
+  const _origSW_sb = window.switchTab;
+  if (typeof _origSW_sb === 'function') {
+    window.switchTab = function(name) {
+      const res = _origSW_sb.apply(this, arguments);
+      if (name === 'overview') refreshOverviewStorageBoxCard();
+      return res;
+    };
+  }
+  setTimeout(() => { if (token) refreshOverviewStorageBoxCard(); else syncOverviewStorageBoxUI([]); }, 900);
+})();
 </script>
 
 </body>
