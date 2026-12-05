@@ -36607,12 +36607,15 @@ function hideM4BinTipNow() {
   const tip = $('m4-bin-tip');
   if (tip) tip.classList.remove('show', 'has-upd');
   _m4BinTipSrvId = 0;
+  window._m4BinSecUser = {};
 }
 
-window._m4BinSecOpen = window._m4BinSecOpen || { eng: false, pre: true };
-function toggleM4BinTipSec(secKey, srvId) {
-  window._m4BinSecOpen = window._m4BinSecOpen || { eng: false, pre: true };
-  window._m4BinSecOpen[secKey] = !window._m4BinSecOpen[secKey];
+window._m4BinSecUser = window._m4BinSecUser || {};
+function toggleM4BinTipSec(secKey, srvId, curOpen) {
+  const sid = String(srvId || _m4BinTipSrvId || '');
+  window._m4BinSecUser = window._m4BinSecUser || {};
+  window._m4BinSecUser[sid] = window._m4BinSecUser[sid] || {};
+  window._m4BinSecUser[sid][secKey] = !curOpen;
   renderM4BinTipContent(srvId || _m4BinTipSrvId);
 }
 
@@ -36762,12 +36765,19 @@ function renderM4BinTipContent(id) {
     return `<div class="m4-bt-row"><span class="m4-bt-l"><span class="m4-bt-dot ${dotCls}"></span><span>${lbl}</span></span><span class="m4-bt-ver">${verHtml}</span></div>`;
   };
 
-  const engOpen = !!(window._m4BinSecOpen && window._m4BinSecOpen.eng);
-  const preOpen = !(window._m4BinSecOpen && window._m4BinSecOpen.pre === false);
   const engOkCnt = engineItems.filter(([k]) => !!(st && st.installed && st.installed[k])).length;
   const preOkCnt = prereqItems.filter(([k]) => !!(st && st.installed && st.installed[k])).length;
-  const engHdr = `<div class="m4-bt-sec-hdr is-tog${engOpen ? '' : ' is-collapsed'}" onclick="event.stopPropagation(); toggleM4BinTipSec('eng', ${id})"><span>${fa ? 'هسته‌ها و موتورها' : 'Engines & Cores'}</span><span class="m4-bt-sec-r"><span class="m4-bt-sec-cnt ${engOkCnt === engineItems.length ? 'is-ok' : 'is-warn'}">${engOkCnt}/${engineItems.length}</span><span class="m4-bt-chev">▾</span></span></div>`;
-  const preHdr = `<div class="m4-bt-sec-hdr is-tog${preOpen ? '' : ' is-collapsed'}" onclick="event.stopPropagation(); toggleM4BinTipSec('pre', ${id})"><span>${fa ? 'پیش‌نیازها' : 'Prerequisites'}</span><span class="m4-bt-sec-r"><span class="m4-bt-sec-cnt ${preOkCnt === prereqItems.length ? 'is-ok' : 'is-warn'}">${preOkCnt}/${prereqItems.length}</span><span class="m4-bt-chev">▾</span></span></div>`;
+  const preNeedsAction = prereqItems.some(([k]) => {
+    const ls = liveEngMap[k];
+    if (isRun && ls && (ls.state === 'installing' || ls.state === 'failed')) return true;
+    const inst = !!(st && st.installed && st.installed[k]);
+    return !inst || outSet.has(k);
+  });
+  const uSec = (window._m4BinSecUser && window._m4BinSecUser[sid]) ? window._m4BinSecUser[sid] : {};
+  const engOpen = (typeof uSec.eng === 'boolean') ? uSec.eng : true;
+  const preOpen = (typeof uSec.pre === 'boolean') ? uSec.pre : preNeedsAction;
+  const engHdr = `<div class="m4-bt-sec-hdr is-tog${engOpen ? '' : ' is-collapsed'}" onclick="event.stopPropagation(); toggleM4BinTipSec('eng', ${id}, ${engOpen})"><span>${fa ? 'هسته‌ها و موتورها' : 'Engines & Cores'}</span><span class="m4-bt-sec-r"><span class="m4-bt-sec-cnt ${engOkCnt === engineItems.length ? 'is-ok' : 'is-warn'}">${engOkCnt}/${engineItems.length}</span><span class="m4-bt-chev">▾</span></span></div>`;
+  const preHdr = `<div class="m4-bt-sec-hdr is-tog${preOpen ? '' : ' is-collapsed'}" onclick="event.stopPropagation(); toggleM4BinTipSec('pre', ${id}, ${preOpen})"><span>${fa ? 'پیش‌نیازها' : 'Prerequisites'}</span><span class="m4-bt-sec-r"><span class="m4-bt-sec-cnt ${preOkCnt === prereqItems.length ? 'is-ok' : 'is-warn'}">${preOkCnt}/${prereqItems.length}</span><span class="m4-bt-chev">▾</span></span></div>`;
   const rows = engHdr + `<div class="m4-bt-sec-body${engOpen ? '' : ' is-collapsed'}">` + engineItems.map(renderTipRow).join('') + `</div>` +
     preHdr + `<div class="m4-bt-sec-body${preOpen ? '' : ' is-collapsed'}">` + prereqItems.map(renderTipRow).join('') + `</div>`;
 
