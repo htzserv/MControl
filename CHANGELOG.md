@@ -1,3 +1,11 @@
+## v1.0.4.1 (Beta)
+- **4-Segment Versioning & Auto-Beta CI/CD Policy:**
+  - Adopted `X.Y.Z.W` versioning where any 4th segment `W > 0` (e.g. `1.0.4.1`) is automatically detected as a **Beta** release in `release.yml`, `android-apk.yml`, and `version.IsBeta()`.
+- **Exhaustive Pro-Grade Documentation Overhaul:**
+  - Rewrote all 18 bilingual (FA RTL / EN LTR) chapters in `docs-site/index.html`, `docs/DOCS.fa.md`, and `docs/DOCS.md` with deep operational detail: exact systemd units, file paths, 4-tier bundle delivery, atomic `.mcnew` replacement, Xray-core 26+ LB JSON behavior, mixed IPv4/IPv6 `IPV6_V6ONLY` internals, Storage Box chunked base64 & `0600` key permissions, RDAP/WHOIS `.ir` caching, Firewall Guard Safe Mode rollback, and step-by-step Cloudflare/ArvanCloud API + ParsPack GitHub Pages guides.
+- **UI Safety Net & Per-Section Help:**
+  - Defined `.btn-ok`, `.b-warn`, and a zero-specificity `:where(.btn)` fallback, plus dedicated contextual `Help / آموزش` buttons inside every panel section.
+
 ## v1.0.4
 - **Minimal Vector SVG Iconography (MDesign):**
   - Replaced panel-wide emoji icons across Advanced v2, Classic, Simple, and Owner Hub interfaces with unified, theme-adaptive minimal stroke SVG vectors (keeping native country `flagSVG` intact).

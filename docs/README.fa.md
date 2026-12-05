@@ -1,10 +1,10 @@
 <div dir="rtl">
 
-# مستندات MControl (نسخه v1.0.4)
+# مستندات جامع MControl (نسخه v1.0.4.1 Beta)
 
 - [سایت تعاملی مستندات (GitHub Pages)](../docs-site/index.html)
-- [راهنمای کامل و ساده فارسی](./DOCS.fa.md)
-- [Complete English Guide](./DOCS.md)
+- [مستندات جامع فنی و مهندسی فارسی](./DOCS.fa.md)
+- [Complete Engineering Guide (EN)](./DOCS.md)
 - [مرجع فنی API](./API-REFERENCE.md)
 - [تغییرات نسخه‌ها](../CHANGELOG.md)
 

@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       channel:
-        description: "APK channel (auto = official if VERSION is new, else rolling beta-latest)"
+        description: "APK channel (auto = beta when 4th version segment > 0 (X.Y.Z.W), official release when 3-segment or .0 is new)"
         required: false
         default: "auto"
         type: choice
@@ -36,9 +36,12 @@ jobs:
           TAG="v${V}"
           SHORT_SHA=$(git rev-parse --short HEAD)
           BUILD_NUM="${{ github.run_number }}"
+          FOURTH_SEG=$(echo "$V" | awk -F. '{print ($4 == "" ? 0 : $4 + 0)}')
           MODE="$DISPATCH_CHANNEL"
           if [ "$MODE" = "auto" ]; then
-            if gh release view "$TAG" >/dev/null 2>&1; then
+            if [ "$FOURTH_SEG" -gt 0 ]; then
+              MODE="beta"
+            elif gh release view "$TAG" >/dev/null 2>&1; then
               MODE="beta"
             else
               MODE="release"

@@ -1,7 +1,7 @@
-# MControl Documentation (v1.0.4)
+# MControl Documentation (v1.0.4.1 Beta)
 
 - [Interactive Docs Site (GitHub Pages)](../docs-site/index.html)
-- [Complete English Guide](./DOCS.md)
-- [راهنمای کامل و ساده فارسی](./DOCS.fa.md)
+- [Complete Engineering Guide (EN)](./DOCS.md)
+- [مستندات جامع فنی و مهندسی فارسی](./DOCS.fa.md)
 - [API Reference](./API-REFERENCE.md)
 - [Changelog](../CHANGELOG.md)

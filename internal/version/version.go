@@ -5,7 +5,13 @@ import (
 	"strings"
 )
 
-const Current = "1.0.4"
+const Current = "1.0.4.1"
+
+// IsBeta returns true when the 4th version segment is greater than 0 (e.g. "1.0.4.1").
+// Stable releases use 3 segments (e.g. "1.0.4") or a 0 fourth segment ("1.0.4.0").
+func IsBeta(v string) bool {
+	return parse(v)[3] > 0
+}
 
 // Compare compares two 4-segment version strings (e.g. "1.4.0.0" vs "1.4.0.1").
 // Returns 1 if a > b, -1 if a < b, 0 if equal.
