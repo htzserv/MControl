@@ -338,21 +338,26 @@ jobs:
           chmod +x bundle/bin/bh bundle/bin/backhaul
           (bundle/bin/bh --version 2>&1 || bundle/bin/bh -v 2>&1 || true) | head -n 3
 
-          # 5. Rathole (100% static musl build from rapiz1/rathole source — zero GLIBC/OpenSSL/ring dependency!)
+          # 5. Rathole (100% static musl build from rapiz1/rathole source — zero libssl.so.3 / zero GLIBC!)
           RH_GOT=0
           (
             RH_TAG="${RATHOLE_VER:-v0.5.0}"
             [ "$RH_TAG" = "latest" ] && RH_TAG="v0.5.0"
             echo "Building 100% static musl Rathole (${RH_TAG}) from rapiz1/rathole source..."
             sudo apt-get update -qq && sudo apt-get install -y -qq musl-tools >/dev/null 2>&1
-            rustup target add x86_64-unknown-linux-musl >/dev/null 2>&1
+            # Use Rust 1.77.2 (100% compatible with rathole v0.5.0 Cargo.lock, avoids Rust 1.80+ crate breakages)
+            RH_TC="1.77.2"
+            if rustup toolchain install "${RH_TC}" --profile minimal --target x86_64-unknown-linux-musl >/dev/null 2>&1; then
+              CARGO_CMD="cargo +${RH_TC}"
+            else
+              rustup target add x86_64-unknown-linux-musl >/dev/null 2>&1
+              CARGO_CMD="cargo"
+            fi
             curl -fsSL "https://github.com/rapiz1/rathole/archive/refs/tags/${RH_TAG}.tar.gz" -o tmp_dl/rh_src.tar.gz \
               || curl -fsSL "https://github.com/rapiz1/rathole/archive/refs/tags/v0.5.0.tar.gz" -o tmp_dl/rh_src.tar.gz
             mkdir -p tmp_dl/rh_src
             tar -xzf tmp_dl/rh_src.tar.gz -C tmp_dl/rh_src --strip-components=1
             cd tmp_dl/rh_src
-            # Fix Rust 1.80+ compile break in rathole v0.5.0's pinned `time` crate
-            cargo update -p time >/dev/null 2>&1 || true
             RH_FEATS=$(python3 - <<'PYRH'
           import re
           txt = open("Cargo.toml", encoding="utf-8").read()
@@ -363,22 +368,24 @@ jobs:
           print(",".join(want) if want else "server,client")
           PYRH
             )
-            echo "Compiling Rathole (pure-Rust musl) with features: ${RH_FEATS}"
+            echo "Compiling Rathole (pure-Rust static musl) using ${CARGO_CMD} with features: ${RH_FEATS}"
             export CC_x86_64_unknown_linux_musl=musl-gcc
             export CARGO_TARGET_X86_64_UNKNOWN_LINUX_MUSL_LINKER=musl-gcc
             export RUSTFLAGS="-C target-feature=+crt-static"
-            if ! cargo build --release --target x86_64-unknown-linux-musl --no-default-features --features "${RH_FEATS}"; then
-              echo "First build attempt failed — regenerating Cargo.lock and retrying minimal pure-Rust (server,client)..."
+            if ! ${CARGO_CMD} build --release --target x86_64-unknown-linux-musl --no-default-features --features "${RH_FEATS}"; then
+              echo "First build attempt failed — updating Cargo.lock and retrying minimal pure-Rust (server,client)..."
               rm -f Cargo.lock
-              cargo build --release --target x86_64-unknown-linux-musl --no-default-features --features "server,client"
+              ${CARGO_CMD} build --release --target x86_64-unknown-linux-musl --no-default-features --features "server,client"
             fi
             strip target/x86_64-unknown-linux-musl/release/rathole 2>/dev/null || true
             install -m 755 target/x86_64-unknown-linux-musl/release/rathole "$GITHUB_WORKSPACE/bundle/bin/rathole"
             install -m 755 target/x86_64-unknown-linux-musl/release/rathole "$GITHUB_WORKSPACE/dist/rathole-linux-amd64"
             file "$GITHUB_WORKSPACE/bundle/bin/rathole"
+            ldd "$GITHUB_WORKSPACE/bundle/bin/rathole" 2>&1 || true
             "$GITHUB_WORKSPACE/bundle/bin/rathole" --version
-          ) && [ -x bundle/bin/rathole ] && RH_GOT=1 || echo "::warning::Static musl Rathole build failed; falling back to upstream release zip"
+          ) && [ -x bundle/bin/rathole ] && RH_GOT=1 || echo "::error::Static musl Rathole build failed!"
           if [ "$RH_GOT" -eq 0 ]; then
+            echo "::warning::Falling back to upstream gnu Rathole zip (requires libssl.so.3)"
             curl -fsSL "https://github.com/rapiz1/rathole/releases/latest/download/rathole-x86_64-unknown-linux-gnu.zip" -o tmp_dl/rathole.zip
             unzip -qo tmp_dl/rathole.zip -d tmp_dl/rh
             RH_BIN=$(find tmp_dl/rh -maxdepth 3 -type f -name 'rathole' | head -n1)
