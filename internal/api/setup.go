@@ -906,14 +906,15 @@ if command -v apt-get >/dev/null 2>&1; then
   apt-get -f install -y -qq 2>&1 || true
   apt-get update -qq 2>&1
   apt-get install -y -qq ca-certificates curl unzip jq iproute2 iptables socat 2>&1 || true
+  ldconfig -p 2>/dev/null | grep -q 'libssl\.so\.3' || apt-get install -y -qq libssl3 2>&1 || apt-get install -y -qq libssl3t64 2>&1 || true
   apt-get --version | head -n 1
   echo "✔ APT & system prerequisites are ready."
 elif command -v dnf >/dev/null 2>&1; then
-  dnf install -y -q ca-certificates curl unzip jq iproute iptables socat 2>&1 || true
+  dnf install -y -q ca-certificates curl unzip jq iproute iptables socat openssl-libs 2>&1 || true
   dnf --version | head -n 1
   echo "✔ DNF & system prerequisites are ready."
 elif command -v yum >/dev/null 2>&1; then
-  yum install -y -q ca-certificates curl unzip jq iproute iptables socat 2>&1 || true
+  yum install -y -q ca-certificates curl unzip jq iproute iptables socat openssl-libs 2>&1 || true
   yum --version | head -n 1
   echo "✔ YUM & system prerequisites are ready."
 else
@@ -2163,6 +2164,9 @@ if command -v apt-get >/dev/null 2>&1; then
   for pkg in ca-certificates curl unzip jq iproute2 iptables socat; do
     dpkg -s "$pkg" >/dev/null 2>&1 || MISSING="$MISSING $pkg"
   done
+  if ! ldconfig -p 2>/dev/null | grep -q 'libssl\.so\.3'; then
+    MISSING="$MISSING libssl3"
+  fi
   if [ -n "$MISSING" ]; then
     timeout 25 apt-get $APT_OPTS install -y -qq $MISSING >/dev/null 2>&1 || true
   fi

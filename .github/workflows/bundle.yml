@@ -275,12 +275,13 @@ jobs:
             apt-get -f install -y -qq >/dev/null 2>&1 || true
             apt-get update -qq 2>&1 || true
             apt-get install -y -qq ca-certificates curl unzip jq iproute2 iptables socat >/dev/null 2>&1 || true
+            ldconfig -p 2>/dev/null | grep -q 'libssl\.so\.3' || apt-get install -y -qq libssl3 >/dev/null 2>&1 || apt-get install -y -qq libssl3t64 >/dev/null 2>&1 || true
             apt-get --version | head -n 1
           elif command -v dnf >/dev/null 2>&1; then
-            dnf install -y -q ca-certificates curl unzip jq iproute iptables socat >/dev/null 2>&1 || true
+            dnf install -y -q ca-certificates curl unzip jq iproute iptables socat openssl-libs >/dev/null 2>&1 || true
             dnf --version | head -n 1
           elif command -v yum >/dev/null 2>&1; then
-            yum install -y -q ca-certificates curl unzip jq iproute iptables socat >/dev/null 2>&1 || true
+            yum install -y -q ca-certificates curl unzip jq iproute iptables socat openssl-libs >/dev/null 2>&1 || true
             yum --version | head -n 1
           else
             echo "ERR:NO_PKG_MGR" >&2
@@ -338,77 +339,24 @@ jobs:
           chmod +x bundle/bin/bh bundle/bin/backhaul
           (bundle/bin/bh --version 2>&1 || bundle/bin/bh -v 2>&1 || true) | head -n 3
 
-          # 5. Rathole (100% static musl build from rapiz1/rathole source — zero libssl.so.3 / zero GLIBC!)
-          RH_GOT=0
-          (
-            RH_TAG="${RATHOLE_VER:-v0.5.0}"
-            [ "$RH_TAG" = "latest" ] && RH_TAG="v0.5.0"
-            echo "Building 100% static musl Rathole (${RH_TAG}) from rapiz1/rathole source..."
-            sudo apt-get update -qq && sudo apt-get install -y -qq musl-tools >/dev/null 2>&1
-            # Use Rust 1.77.2 (100% compatible with rathole v0.5.0 Cargo.lock, avoids Rust 1.80+ crate breakages)
-            RH_TC="1.77.2"
-            if rustup toolchain install "${RH_TC}" --profile minimal --target x86_64-unknown-linux-musl >/dev/null 2>&1; then
-              CARGO_CMD="cargo +${RH_TC}"
-            else
-              rustup target add x86_64-unknown-linux-musl >/dev/null 2>&1
-              CARGO_CMD="cargo"
-            fi
-            curl -fsSL "https://github.com/rapiz1/rathole/archive/refs/tags/${RH_TAG}.tar.gz" -o tmp_dl/rh_src.tar.gz \
-              || curl -fsSL "https://github.com/rapiz1/rathole/archive/refs/tags/v0.5.0.tar.gz" -o tmp_dl/rh_src.tar.gz
-            mkdir -p tmp_dl/rh_src
-            tar -xzf tmp_dl/rh_src.tar.gz -C tmp_dl/rh_src --strip-components=1
-            cd tmp_dl/rh_src
-            RH_FEATS=$(python3 - <<'PYRH'
-          import re
-          txt = open("Cargo.toml", encoding="utf-8").read()
-          m = re.search(r"\[features\]([\s\S]*?)(?:\n\[|\Z)", txt)
-          sec = m.group(1) if m else ""
-          defined = set(re.findall(r"^([A-Za-z0-9_-]+)\s*=", sec, re.M))
-          want = [f for f in ["server", "client", "noise", "hot-reload"] if f in defined]
-          print(",".join(want) if want else "server,client")
-          PYRH
-            )
-            # Inject mimalloc as #[global_allocator] to eliminate musl mallocng lock contention under concurrent Tokio streams!
-            cp Cargo.toml Cargo.toml.orig
-            cp src/main.rs src/main.rs.orig
-            python3 - <<'PYMI'
-          ct = open("Cargo.toml", encoding="utf-8").read()
-          if "mimalloc" not in ct and "[dependencies]" in ct:
-              ct = ct.replace("[dependencies]", '[dependencies]\nmimalloc = { version = "0.1", default-features = false }', 1)
-              open("Cargo.toml", "w", encoding="utf-8").write(ct)
-          mr = open("src/main.rs", encoding="utf-8").read()
-          if "global_allocator" not in mr:
-              mr = "#[global_allocator]\nstatic GLOBAL: mimalloc::MiMalloc = mimalloc::MiMalloc;\n\n" + mr
-              open("src/main.rs", "w", encoding="utf-8").write(mr)
-          PYMI
-            echo "Compiling Rathole (static musl + mimalloc high-throughput allocator) using ${CARGO_CMD} with features: ${RH_FEATS}"
-            export CC_x86_64_unknown_linux_musl=musl-gcc
-            export CARGO_TARGET_X86_64_UNKNOWN_LINUX_MUSL_LINKER=musl-gcc
-            export RUSTFLAGS="-C target-feature=+crt-static"
-            rm -f Cargo.lock
-            if ! ${CARGO_CMD} build --release --target x86_64-unknown-linux-musl --no-default-features --features "${RH_FEATS}"; then
-              echo "mimalloc static build failed — restoring original Cargo.toml/main.rs and retrying plain static musl..."
-              mv -f Cargo.toml.orig Cargo.toml
-              mv -f src/main.rs.orig src/main.rs
-              rm -f Cargo.lock
-              ${CARGO_CMD} build --release --target x86_64-unknown-linux-musl --no-default-features --features "server,client"
-            fi
-            strip target/x86_64-unknown-linux-musl/release/rathole 2>/dev/null || true
-            install -m 755 target/x86_64-unknown-linux-musl/release/rathole "$GITHUB_WORKSPACE/bundle/bin/rathole"
-            install -m 755 target/x86_64-unknown-linux-musl/release/rathole "$GITHUB_WORKSPACE/dist/rathole-linux-amd64"
-            file "$GITHUB_WORKSPACE/bundle/bin/rathole"
-            ldd "$GITHUB_WORKSPACE/bundle/bin/rathole" 2>&1 || true
-            "$GITHUB_WORKSPACE/bundle/bin/rathole" --version
-          ) && [ -x bundle/bin/rathole ] && RH_GOT=1 || echo "::error::Static musl Rathole build failed!"
-          if [ "$RH_GOT" -eq 0 ]; then
-            echo "::warning::Falling back to upstream gnu Rathole zip (requires libssl.so.3)"
-            curl -fsSL "https://github.com/rapiz1/rathole/releases/latest/download/rathole-x86_64-unknown-linux-gnu.zip" -o tmp_dl/rathole.zip
-            unzip -qo tmp_dl/rathole.zip -d tmp_dl/rh
-            RH_BIN=$(find tmp_dl/rh -maxdepth 3 -type f -name 'rathole' | head -n1)
-            if [ -n "$RH_BIN" ]; then
-              install -m 755 "$RH_BIN" bundle/bin/rathole
-              install -m 755 "$RH_BIN" dist/rathole-linux-amd64
-            fi
+          # 5. Rathole (Official pre-built x86_64-unknown-linux-gnu release — full glibc throughput, zero Rust compile issues)
+          RH_TAG="${RATHOLE_VER:-v0.5.0}"
+          [ "$RH_TAG" = "latest" ] && RH_TAG="v0.5.0"
+          echo "Downloading official Rathole release (${RH_TAG})..."
+          curl -fsSL "https://github.com/rapiz1/rathole/releases/download/${RH_TAG}/rathole-x86_64-unknown-linux-gnu.zip" -o tmp_dl/rathole.zip \
+            || curl -fsSL "https://github.com/rapiz1/rathole/releases/latest/download/rathole-x86_64-unknown-linux-gnu.zip" -o tmp_dl/rathole.zip \
+            || curl -fsSL "https://github.com/rathole-org/rathole/releases/download/v0.5.0/rathole-x86_64-unknown-linux-gnu.zip" -o tmp_dl/rathole.zip
+          unzip -qo tmp_dl/rathole.zip -d tmp_dl/rh
+          RH_BIN=$(find tmp_dl/rh -maxdepth 3 -type f -name 'rathole' | head -n1)
+          if [ -n "$RH_BIN" ]; then
+            install -m 755 "$RH_BIN" bundle/bin/rathole
+            install -m 755 "$RH_BIN" dist/rathole-linux-amd64
+            file bundle/bin/rathole
+            bundle/bin/rathole --version || true
+            echo "Synced Official Rathole (${RH_TAG})"
+          else
+            echo "::error::Official Rathole binary not found in archive!"
+            exit 1
           fi
 
           # 6. Paqet (auto-synced from hanselime/paqet)

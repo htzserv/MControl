@@ -1,3 +1,10 @@
+## v1.0.4.9 (Beta)
+- **Official Pre-built Rathole Binary & `libssl3` Prerequisite Integration:**
+  - Replaced Rust/musl source compilation in `.github/workflows/bundle.yml` with direct download of the official pre-built `rathole-x86_64-unknown-linux-gnu.zip` release (matching MRathole & Rathole-v2 for full glibc throughput and zero Cargo/Rust build errors).
+  - Added automatic `libssl.so.3` (`libssl3` / `openssl-libs`) verification & installation to APT/DNF/YUM prerequisites in both `bundle.yml` (`mcontrol-apt-prereqs.sh`) and `internal/api/setup.go` (including auto-check when installing Rathole individually).
+  - Enhanced Rathole runtime TCP tuning in `internal/api/tunnels.go` (`rmem_max=16777216`, `wmem_max=16777216`, `tcp_fastopen=3`, `tcp_slow_start_after_idle=0`, `tcp_mtu_probing=1`, `somaxconn=65535`, plus automatic BBR if kernel supports it).
+  - Bumped 4-segment Beta version to `1.0.4.9` (Android `versionCode = 16`, PWA cache `mcontrol-pwa-v227`).
+
 ## v1.0.4.8 (Beta)
 - **Rathole Core & Config Overhaul (Matches MRathole & Rathole-v2 High-Throughput Tuning):**
   - **Static Binary Allocator Fix (`.github/workflows/bundle.yml`):** Eliminated musl's global-lock `mallocng` contention bottleneck under concurrent Tokio streams by injecting `mimalloc` (`#[global_allocator]`) into the 100% static musl Rathole build (with graceful fallback to plain static musl), delivering glibc-class or faster multi-threaded throughput with zero `libssl.so.3` / GLIBC dependencies.

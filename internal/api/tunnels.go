@@ -2498,8 +2498,10 @@ nodelay = %v
 BIN=$(command -v rathole 2>/dev/null || true)
 [ -n "$BIN" ] || { echo "Rathole binary not installed! Run Setup -> Install Static Bundle first." >&2; exit 1; }
 %smkdir -p %s
-# Apply non-destructive runtime TCP tuning for high-throughput Rathole streams
-sysctl -w net.ipv4.tcp_slow_start_after_idle=0 net.ipv4.tcp_mtu_probing=1 net.core.somaxconn=65535 >/dev/null 2>&1 || true
+# Apply non-destructive runtime TCP tuning for high-throughput Rathole streams (matches MRathole/Hawshemi best defaults)
+modprobe tcp_bbr 2>/dev/null || true
+sysctl -w net.core.default_qdisc=fq net.ipv4.tcp_congestion_control=bbr >/dev/null 2>&1 || true
+sysctl -w net.ipv4.tcp_slow_start_after_idle=0 net.ipv4.tcp_mtu_probing=1 net.ipv4.tcp_fastopen=3 net.core.somaxconn=65535 net.core.rmem_max=16777216 net.core.wmem_max=16777216 >/dev/null 2>&1 || true
 cat <<'EOF' > %s/%s.toml
 %s
 EOF
