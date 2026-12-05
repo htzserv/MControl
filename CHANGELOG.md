@@ -1,7 +1,3 @@
-## v1.0.3.1-r9 (Rathole install fix)
-- **Self-healing Rathole installer:** `Install Rathole` and every Rathole tunnel deploy now auto-detect CPU (x86_64 / aarch64 / armv7), download just the ~1 MB Rathole binary (resumable, 3 retries, 150 s) instead of the whole bundle (old 25 s limit), fall back to the bundle, unzip via unzip / bsdtar / python3 / package manager, and **verify the binary really executes** (wrong arch, noexec mount, SIGILL) before reporting success.
-- Deploy no longer aborts with "Rathole binary not installed"; it installs it on the fly.
-
 ## v1.0.3.1
 - **Ultra-Fast Progressive Tunnel Live Status & Ping Engine:**
   - Added per-Handler in-memory live-ping cache (`?cached=1`) for instant (<10ms) initial paint when opening the Tunnels tab.

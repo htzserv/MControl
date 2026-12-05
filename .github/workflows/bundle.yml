@@ -172,10 +172,42 @@ jobs:
           chmod +x bundle/bin/bh bundle/bin/backhaul
           (bundle/bin/bh --version 2>&1 || bundle/bin/bh -v 2>&1 || true) | head -n 3
 
-          # 5. Rathole (auto-synced from rapiz1/rathole — static musl build for universal GLIBC compatibility)
-          curl -fsSL "https://github.com/rapiz1/rathole/releases/latest/download/rathole-x86_64-unknown-linux-musl.zip" -o tmp_dl/rathole.zip
-          unzip -qo tmp_dl/rathole.zip -d tmp_dl/rh
-          install -m 755 tmp_dl/rh/rathole bundle/bin/rathole
+          # 5. Rathole (100% static musl build from rapiz1/rathole source — zero GLIBC dependency!)
+          RH_GOT=0
+          (
+            RH_TAG="${RATHOLE_VER:-v0.5.0}"
+            [ "$RH_TAG" = "latest" ] && RH_TAG="v0.5.0"
+            echo "Building static musl Rathole (${RH_TAG}) from rapiz1/rathole source..."
+            sudo apt-get update -qq && sudo apt-get install -y -qq musl-tools >/dev/null 2>&1
+            rustup target add x86_64-unknown-linux-musl >/dev/null 2>&1
+            curl -fsSL "https://github.com/rapiz1/rathole/archive/refs/tags/${RH_TAG}.tar.gz" -o tmp_dl/rh_src.tar.gz               || curl -fsSL "https://github.com/rapiz1/rathole/archive/refs/tags/v0.5.0.tar.gz" -o tmp_dl/rh_src.tar.gz
+            mkdir -p tmp_dl/rh_src
+            tar -xzf tmp_dl/rh_src.tar.gz -C tmp_dl/rh_src --strip-components=1
+            cd tmp_dl/rh_src
+            RH_FEATS=$(python3 - <<'PYRH'
+import re
+txt = open("Cargo.toml", encoding="utf-8").read()
+m = re.search(r"\[features\]([\s\S]*?)(?:
+\[|\Z)", txt)
+sec = m.group(1) if m else ""
+defined = set(re.findall(r"^([A-Za-z0-9_-]+)\s*=", sec, re.M))
+want = [f for f in ["server", "client", "noise", "hot-reload", "rustls", "websocket-rustls"] if f in defined]
+print(",".join(want) if want else "server,client,noise")
+PYRH
+)
+            echo "Compiling Rathole with pure-Rust static features: ${RH_FEATS}"
+            CARGO_TARGET_X86_64_UNKNOWN_LINUX_MUSL_LINKER=musl-gcc             RUSTFLAGS="-C target-feature=+crt-static"             cargo build --release --target x86_64-unknown-linux-musl --no-default-features --features "${RH_FEATS}"
+            strip target/x86_64-unknown-linux-musl/release/rathole || true
+            install -m 755 target/x86_64-unknown-linux-musl/release/rathole "$GITHUB_WORKSPACE/bundle/bin/rathole"
+            file "$GITHUB_WORKSPACE/bundle/bin/rathole"
+            "$GITHUB_WORKSPACE/bundle/bin/rathole" --version
+          ) && [ -x bundle/bin/rathole ] && RH_GOT=1 || echo "Static musl Rathole build failed; falling back to upstream release zip"
+          if [ "$RH_GOT" -eq 0 ]; then
+            curl -fsSL "https://github.com/rapiz1/rathole/releases/latest/download/rathole-x86_64-unknown-linux-gnu.zip" -o tmp_dl/rathole.zip
+            unzip -qo tmp_dl/rathole.zip -d tmp_dl/rh
+            RH_BIN=$(find tmp_dl/rh -maxdepth 3 -type f -name 'rathole' | head -n1)
+            [ -n "$RH_BIN" ] && install -m 755 "$RH_BIN" bundle/bin/rathole
+          fi
 
           # 6. Paqet (auto-synced from hanselime/paqet)
           PQ_URL=$(curl -fsSL -H "Authorization: Bearer ${GH_TOKEN}" "https://api.github.com/repos/hanselime/paqet/releases/latest" | python3 -c 'import json,sys; d=json.load(sys.stdin); print(next((a["browser_download_url"] for a in d.get("assets",[]) if "linux" in a.get("name","").lower() and ("amd64" in a.get("name","").lower() or "x86_64" in a.get("name","").lower()) and not a.get("name","").lower().endswith((".sha256",".txt"))), ""))' || true)

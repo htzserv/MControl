@@ -129,13 +129,17 @@ func (h *Handler) masterDistBaseURL(token string) string {
 var setupCacheMu sync.Mutex
 
 func (h *Handler) ensureCachedFile(relPath string, urls ...string) error {
+	return h.ensureCachedFileEx(false, relPath, urls...)
+}
+
+func (h *Handler) ensureCachedFileEx(force bool, relPath string, urls ...string) error {
 	setupCacheMu.Lock()
 	defer setupCacheMu.Unlock()
 	base := h.cacheDir()
 	dest := filepath.Join(base, filepath.FromSlash(relPath))
 	hasStale := false
 	if fi, err := os.Stat(dest); err == nil && !fi.IsDir() && fi.Size() > 16 {
-		if time.Since(fi.ModTime()) < 6*time.Hour {
+		if !force && time.Since(fi.ModTime()) < 6*time.Hour {
 			return nil
 		}
 		hasStale = true
@@ -835,7 +839,7 @@ echo "=== Install Summary (source=$USED_SRC): OK=$OK_CNT [$OK_LIST] | Failed=$FA
 		if req.Source == "mirror" {
 			dlURL = bundleIR
 		} else if req.Source == "master" {
-			if err := h.ensureCachedFile("bundle/"+bundleFileName, bundleGH, bundleIR); err != nil {
+			if err := h.ensureCachedFileEx(action == "fresh", "bundle/"+bundleFileName, bundleGH, bundleIR); err != nil {
 				fail(w, http.StatusBadGateway, "failed to cache bundle on Master: "+err.Error())
 				return
 			}
@@ -864,23 +868,7 @@ echo "=== Install Summary (source=$USED_SRC): OK=$OK_CNT [$OK_LIST] | Failed=$FA
 		if eng == "iperf3" || eng == "jq" || eng == "socat" {
 			fallbackCmd = fmt.Sprintf(` || (command -v apt-get >/dev/null 2>&1 && DEBIAN_FRONTEND=noninteractive apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq %s) || (command -v dnf >/dev/null 2>&1 && dnf install -y -q %s)`, eng, eng)
 		}
-		if eng == "rathole" {
-			// Dedicated, self-healing Rathole installer: arch-aware, resumable downloads with retries,
-			// multiple sources, and a real execution test (never trusts a silent "installed").
-			masterPull := ""
-			if _, serr := os.Stat(filepath.Join(h.cacheDir(), "engines", "rathole")); serr == nil && req.Source != "github" {
-				masterPull = fmt.Sprintf(`rm -f /usr/local/bin/rathole /usr/bin/rathole 2>/dev/null || true
-curl -kfsSL -C - --connect-timeout 8 --max-time 90 --retry 2 %s -o /usr/local/bin/rathole 2>/dev/null && chmod 755 /usr/local/bin/rathole || rm -f /usr/local/bin/rathole
-`, sshclient.ShQuote(h.masterDistBaseURL(h.createDistToken())+"/engines/rathole"))
-			} else {
-				masterPull = "rm -f /usr/local/bin/rathole /usr/bin/rathole 2>/dev/null || true\n"
-			}
-			cmd = ratholeEnsureSh + "\n" + masterPull + `rh_ensure || exit 1
-hash -r 2>/dev/null || true
-echo "rathole installed cleanly: $BIN"
-"$BIN" --version 2>&1 | head -n 1 || true
-`
-		} else if req.Source == "master" {
+		if req.Source == "master" {
 			rel := "engines/" + eng
 			if _, err := os.Stat(filepath.Join(h.cacheDir(), filepath.FromSlash(rel))); err == nil {
 				dlURL := h.masterDistBaseURL(h.createDistToken()) + "/" + rel
@@ -1092,7 +1080,7 @@ echo "✔ Peer Agent uninstall queued (server switched to SSH mode)."
 	res := h.runOnServer(srv, cmd, 120*time.Second)
 	if res.Err != nil && canAutoMasterFallback && req.Source != "master" {
 		log.Printf("setup primary source=%s failed on server %d (%v) — falling back immediately to Master Cache", req.Source, id, res.Err)
-		if cerr := h.ensureCachedFile("bundle/"+bundleFileName, bundleGH, bundleIR); cerr == nil {
+		if cerr := h.ensureCachedFileEx(action == "fresh", "bundle/"+bundleFileName, bundleGH, bundleIR); cerr == nil {
 			masterURL := h.masterDistBaseURL(h.createDistToken()) + "/bundle/" + bundleFileName
 			var fbCmd string
 			if req.Action == "fresh" || req.Action == "all" || req.Action == "bundle" {
@@ -2062,12 +2050,12 @@ if [ -s "$SRC" ]; then
     case "$mg" in 7f454c46*|2321*) ;; *) VALID=0; ERR_MSG="invalid binary format" ;; esac
   fi
   if [ "$VALID" = "1" ]; then
-    rm -f "/usr/local/bin/%[2]s" 2>/dev/null || true
     [ -f "/usr/bin/%[2]s" ] && rm -f "/usr/bin/%[2]s" 2>/dev/null || true
-    if install -m 755 "$SRC" "/usr/local/bin/%[2]s" 2>/dev/null; then
+    if install -m 755 "$SRC" "/usr/local/bin/%[2]s.mcnew" 2>/dev/null && mv -f "/usr/local/bin/%[2]s.mcnew" "/usr/local/bin/%[2]s" 2>/dev/null; then
       %[4]s
       INSTALLED=1
     else
+      rm -f "/usr/local/bin/%[2]s.mcnew" 2>/dev/null || true
       ERR_MSG="install permission/io error"
     fi
   fi
@@ -2078,16 +2066,19 @@ fi
 hash -r 2>/dev/null || true
 TARGET=$(command -v %[2]s 2>/dev/null || ([ -x "/usr/local/bin/%[2]s" ] && echo "/usr/local/bin/%[2]s") || true)
 if [ "$INSTALLED" = "1" ] && [ -n "$TARGET" ]; then
-  EXEC_RC=0
+  EXEC_RC=0; EXEC_OUT=""
   case "%[2]s" in
-    bh|backhaul) timeout 2 "$TARGET" -v >/dev/null 2>&1; EXEC_RC=$? ;;
-    xray)        timeout 2 "$TARGET" version >/dev/null 2>&1; EXEC_RC=$? ;;
-    speedtest)   timeout 2 "$TARGET" --accept-license --accept-gdpr --version >/dev/null 2>&1; EXEC_RC=$? ;;
-    *)           timeout 2 "$TARGET" --version >/dev/null 2>&1; EXEC_RC=$? ;;
+    bh|backhaul) EXEC_OUT=$(timeout 2 "$TARGET" -v 2>&1); EXEC_RC=$? ;;
+    xray)        EXEC_OUT=$(timeout 2 "$TARGET" version 2>&1); EXEC_RC=$? ;;
+    speedtest)   EXEC_OUT=$(timeout 2 "$TARGET" --accept-license --accept-gdpr --version 2>&1); EXEC_RC=$? ;;
+    *)           EXEC_OUT=$(timeout 2 "$TARGET" --version 2>&1); EXEC_RC=$? ;;
   esac
   if [ "$EXEC_RC" -eq 126 ] || [ "$EXEC_RC" -eq 127 ]; then
+    EXEC_HINT=$(printf '%%s
+' "$EXEC_OUT" | tr '
+' ' ' | sed -E 's/[[:space:]]+/ /g' | cut -c1-140)
     rm -f "/usr/local/bin/%[2]s" 2>/dev/null || true
-    echo "MC_ENG_FAIL|incompatible binary (exit $EXEC_RC / missing libc or wrong arch)"
+    echo "MC_ENG_FAIL|incompatible binary (exit $EXEC_RC): ${EXEC_HINT:-missing GLIBC or wrong arch}"
   else
     %[6]s
     VER=$(printf '%%s\n' "$raw" | head -n 6 | sed -E 's/\x1B\[[0-9;]*[mK]//g' | grep -oE 'v?[0-9]+\.[0-9]+(\.[0-9]+)?([-._][A-Za-z0-9]+)*' | head -n 1)
