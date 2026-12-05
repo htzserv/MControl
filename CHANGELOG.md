@@ -1,3 +1,17 @@
+## v1.0.3.2
+- **Static Core & Prerequisite Bundle (GitHub + ParsPack Iran Mirror):**
+  - Pinned Rust 1.77.2 static `musl` build for Rathole (zero `libssl.so.3` / GLIBC dependency) plus standalone `rathole-linux-amd64` mirror fallback.
+  - Added static `curl`, static `unzip` (musl / pure-Go fallback), and `mcontrol-apt-prereqs.sh` to both GitHub Release (`bundle-latest`) and ParsPack Iran Mirror.
+  - Switched binary installation to atomic `.mcnew` + `mv -f` replacement, force-refreshed Master Cache on Fresh Install, and optimized Iran server core/update inspection.
+- **UI/UX & Productivity Upgrades:**
+  - Added global `Ctrl+K` Command Palette, 1-click Clone Tunnel, draggable Terminal Split divider with simultaneous Split Broadcast input, and SFTP folder `.tar.gz` download.
+  - Split server update popover (`#m4-bin-tip`) and Server Setup modal into collapsible **Engines & Cores** (5/5, collapsed by default) and **Prerequisites** (`curl`, `unzip`, `APT`, `jq`, `iperf3`, `Speedtest`), running installs cleanly in the background.
+  - Added dedicated **Remove Cores Only (Keep Tunnels)** section (`uninstall_cores`) inside the Uninstall tab.
+  - Unified all panel notifications into flicker-free in-place Activity Center progress cards (removed legacy `#toast`) and fixed floating task card click propagation.
+- **Tunnels, Monitors & Servers:**
+  - Added isolated Protocol Test button in Live Tunnel Editor, SSH/Peer Agent reserved management port guards, SSH fallback on PeerExec timeout, and Delete-from-Server inside the Adopt Existing Tunnels modal.
+  - Added Monitor pause/resume power toggle, automatic country flags on monitors, clean status page theme selector, and toggleable outside-left duplicate-IP server badges.
+
 ## v1.0.3.1
 - **Ultra-Fast Progressive Tunnel Live Status & Ping Engine:**
   - Added per-Handler in-memory live-ping cache (`?cached=1`) for instant (<10ms) initial paint when opening the Tunnels tab.

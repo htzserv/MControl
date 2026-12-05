@@ -2154,16 +2154,17 @@ fi`, sshclient.ShQuote(secU))
 		}
 		// Special path for APT system package manager & core OS prerequisites
 		if sp.Key == "apt" {
-			aptCmd := fmt.Sprintf(`export DEBIAN_FRONTEND=noninteractive
-if [ -x "%[1]s/bin/mcontrol-apt-prereqs.sh" ]; then
-  RAW=$(bash "%[1]s/bin/mcontrol-apt-prereqs.sh" 2>&1) || true
-fi
+			aptCmd := `export DEBIAN_FRONTEND=noninteractive
+APT_OPTS="-o Acquire::ForceIPv4=true -o Acquire::http::Timeout=8 -o Acquire::https::Timeout=8 -o Acquire::Retries=1 -o Dpkg::Options::=--force-confold"
 if command -v apt-get >/dev/null 2>&1; then
-  if [ -z "$RAW" ]; then
-    dpkg --configure -a >/dev/null 2>&1 || true
-    apt-get -f install -y -qq >/dev/null 2>&1 || true
-    apt-get update -qq >/dev/null 2>&1 || true
-    apt-get install -y -qq ca-certificates curl unzip jq iproute2 iptables socat >/dev/null 2>&1 || true
+  timeout 12 dpkg --configure -a >/dev/null 2>&1 || true
+  timeout 18 apt-get $APT_OPTS update -qq >/dev/null 2>&1 || true
+  MISSING=""
+  for pkg in ca-certificates curl unzip jq iproute2 iptables socat; do
+    dpkg -s "$pkg" >/dev/null 2>&1 || MISSING="$MISSING $pkg"
+  done
+  if [ -n "$MISSING" ]; then
+    timeout 25 apt-get $APT_OPTS install -y -qq $MISSING >/dev/null 2>&1 || true
   fi
   VER=$(apt-get --version 2>&1 | head -n 1 | grep -oE '[0-9]+\.[0-9]+(\.[0-9]+)?' | head -n 1)
   echo "MC_ENG_OK|${VER:-OK}"
@@ -2175,7 +2176,7 @@ elif command -v yum >/dev/null 2>&1; then
   echo "MC_ENG_OK|yum ${VER:-OK}"
 else
   echo "MC_ENG_FAIL|no apt/dnf/yum found"
-fi`, stageDir)
+fi`
 			oneRes := h.runOnServer(srv, aptCmd, 60*time.Second)
 			engOK, engVer, engErr := false, "", ""
 			for _, ln := range strings.Split(oneRes.Output, "\n") {

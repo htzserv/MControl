@@ -36734,8 +36734,8 @@ function renderM4BinTipContent(id) {
     const lv = lat[k] || '';
     const isOld = outSet.has(k) || (k === 'backhaul' && !inst);
     const dotCls = isOld ? 'old' : (inst ? 'ok' : 'miss');
-    const canInstallOne = (!isRun && (!inst || isOld || k === 'apt'));
-    if ((!isRun && (!inst || isOld)) && k !== 'agent') installableCnt++;
+    const canInstallOne = (!isRun && (!inst || isOld));
+    if (canInstallOne && k !== 'agent') installableCnt++;
 
     let verHtml = '';
     if (!inst) {
@@ -36744,8 +36744,6 @@ function renderM4BinTipContent(id) {
       verHtml = `<span class="is-old">${esc(cur || 'old')} ➔ ${esc(lv)}</span><span class="m4-bt-act-pill">⬆ ${fa ? 'آپدیت' : 'Update'}</span>`;
     } else if (isOld) {
       verHtml = `<span class="is-old">${esc(cur || 'old')}</span><span class="m4-bt-act-pill">⬆ ${fa ? 'آپدیت' : 'Update'}</span>`;
-    } else if (k === 'apt') {
-      verHtml = `<span class="is-ok">${esc(cur || 'OK')}</span><span class="m4-bt-act-pill">↻ ${fa ? 'آپدیت' : 'Update'}</span>`;
     } else {
       verHtml = `<span class="is-ok">${esc(cur || 'OK')}</span>`;
     }
@@ -38126,6 +38124,7 @@ function mcTaskUpsert(id, patch) {
   } else {
     next.hideToastAt = 0;
   }
+  const hadRunningBefore = Object.values(MC_TASKS).some(t => !t.isNote && t.state === 'running');
   MC_TASKS[key] = next;
   // Cap history at 40 entries
   const keys = Object.keys(MC_TASKS);
@@ -38135,7 +38134,26 @@ function mcTaskUpsert(id, patch) {
       if (MC_TASKS[keys[i]].state !== 'running') delete MC_TASKS[keys[i]];
     }
   }
+  const hasRunningNow = Object.values(MC_TASKS).some(t => !t.isNote && t.state === 'running');
+  if (hasRunningNow && window._mcActAutoCloseTimer) {
+    clearTimeout(window._mcActAutoCloseTimer);
+    window._mcActAutoCloseTimer = null;
+  }
   mcRenderActivityCenter();
+  if (hadRunningBefore && !hasRunningNow) {
+    const panel = $('mc-act-center');
+    if (panel && panel.classList.contains('show')) {
+      if (window._mcActAutoCloseTimer) clearTimeout(window._mcActAutoCloseTimer);
+      window._mcActAutoCloseTimer = setTimeout(() => {
+        window._mcActAutoCloseTimer = null;
+        const stillRunning = Object.values(MC_TASKS).some(t => !t.isNote && t.state === 'running');
+        const pEl = $('mc-act-center');
+        if (!stillRunning && pEl && pEl.classList.contains('show')) {
+          toggleMcActCenter(false);
+        }
+      }, 1500);
+    }
+  }
 }
 
 function mcPushCenterNotif(kind, title, sub, onClickFn) {
