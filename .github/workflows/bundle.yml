@@ -338,40 +338,54 @@ jobs:
           chmod +x bundle/bin/bh bundle/bin/backhaul
           (bundle/bin/bh --version 2>&1 || bundle/bin/bh -v 2>&1 || true) | head -n 3
 
-          # 5. Rathole (100% static musl build from rapiz1/rathole source — zero GLIBC dependency!)
+          # 5. Rathole (100% static musl build from rapiz1/rathole source — zero GLIBC/OpenSSL/ring dependency!)
           RH_GOT=0
           (
             RH_TAG="${RATHOLE_VER:-v0.5.0}"
             [ "$RH_TAG" = "latest" ] && RH_TAG="v0.5.0"
-            echo "Building static musl Rathole (${RH_TAG}) from rapiz1/rathole source..."
+            echo "Building 100% static musl Rathole (${RH_TAG}) from rapiz1/rathole source..."
             sudo apt-get update -qq && sudo apt-get install -y -qq musl-tools >/dev/null 2>&1
             rustup target add x86_64-unknown-linux-musl >/dev/null 2>&1
-            curl -fsSL "https://github.com/rapiz1/rathole/archive/refs/tags/${RH_TAG}.tar.gz" -o tmp_dl/rh_src.tar.gz               || curl -fsSL "https://github.com/rapiz1/rathole/archive/refs/tags/v0.5.0.tar.gz" -o tmp_dl/rh_src.tar.gz
+            curl -fsSL "https://github.com/rapiz1/rathole/archive/refs/tags/${RH_TAG}.tar.gz" -o tmp_dl/rh_src.tar.gz \
+              || curl -fsSL "https://github.com/rapiz1/rathole/archive/refs/tags/v0.5.0.tar.gz" -o tmp_dl/rh_src.tar.gz
             mkdir -p tmp_dl/rh_src
             tar -xzf tmp_dl/rh_src.tar.gz -C tmp_dl/rh_src --strip-components=1
             cd tmp_dl/rh_src
+            # Fix Rust 1.80+ compile break in rathole v0.5.0's pinned `time` crate
+            cargo update -p time >/dev/null 2>&1 || true
             RH_FEATS=$(python3 - <<'PYRH'
           import re
           txt = open("Cargo.toml", encoding="utf-8").read()
           m = re.search(r"\[features\]([\s\S]*?)(?:\n\[|\Z)", txt)
           sec = m.group(1) if m else ""
           defined = set(re.findall(r"^([A-Za-z0-9_-]+)\s*=", sec, re.M))
-          want = [f for f in ["server", "client", "noise", "hot-reload", "rustls", "websocket-rustls"] if f in defined]
-          print(",".join(want) if want else "server,client,noise")
+          want = [f for f in ["server", "client", "noise", "hot-reload"] if f in defined]
+          print(",".join(want) if want else "server,client")
           PYRH
             )
-            echo "Compiling Rathole with pure-Rust static features: ${RH_FEATS}"
-            CARGO_TARGET_X86_64_UNKNOWN_LINUX_MUSL_LINKER=musl-gcc             RUSTFLAGS="-C target-feature=+crt-static"             cargo build --release --target x86_64-unknown-linux-musl --no-default-features --features "${RH_FEATS}"
-            strip target/x86_64-unknown-linux-musl/release/rathole || true
+            echo "Compiling Rathole (pure-Rust musl) with features: ${RH_FEATS}"
+            export CC_x86_64_unknown_linux_musl=musl-gcc
+            export CARGO_TARGET_X86_64_UNKNOWN_LINUX_MUSL_LINKER=musl-gcc
+            export RUSTFLAGS="-C target-feature=+crt-static"
+            if ! cargo build --release --target x86_64-unknown-linux-musl --no-default-features --features "${RH_FEATS}"; then
+              echo "First build attempt failed — regenerating Cargo.lock and retrying minimal pure-Rust (server,client)..."
+              rm -f Cargo.lock
+              cargo build --release --target x86_64-unknown-linux-musl --no-default-features --features "server,client"
+            fi
+            strip target/x86_64-unknown-linux-musl/release/rathole 2>/dev/null || true
             install -m 755 target/x86_64-unknown-linux-musl/release/rathole "$GITHUB_WORKSPACE/bundle/bin/rathole"
+            install -m 755 target/x86_64-unknown-linux-musl/release/rathole "$GITHUB_WORKSPACE/dist/rathole-linux-amd64"
             file "$GITHUB_WORKSPACE/bundle/bin/rathole"
             "$GITHUB_WORKSPACE/bundle/bin/rathole" --version
-          ) && [ -x bundle/bin/rathole ] && RH_GOT=1 || echo "Static musl Rathole build failed; falling back to upstream release zip"
+          ) && [ -x bundle/bin/rathole ] && RH_GOT=1 || echo "::warning::Static musl Rathole build failed; falling back to upstream release zip"
           if [ "$RH_GOT" -eq 0 ]; then
             curl -fsSL "https://github.com/rapiz1/rathole/releases/latest/download/rathole-x86_64-unknown-linux-gnu.zip" -o tmp_dl/rathole.zip
             unzip -qo tmp_dl/rathole.zip -d tmp_dl/rh
             RH_BIN=$(find tmp_dl/rh -maxdepth 3 -type f -name 'rathole' | head -n1)
-            [ -n "$RH_BIN" ] && install -m 755 "$RH_BIN" bundle/bin/rathole
+            if [ -n "$RH_BIN" ]; then
+              install -m 755 "$RH_BIN" bundle/bin/rathole
+              install -m 755 "$RH_BIN" dist/rathole-linux-amd64
+            fi
           fi
 
           # 6. Paqet (auto-synced from hanselime/paqet)
@@ -398,7 +412,7 @@ jobs:
 
           # 8. Package bundle + generate bundle-manifest.json
           tar -czf dist/mcontrol-bundle-linux-amd64.tar.gz -C bundle bin
-          (cd dist && for f in mcontrol-bundle-linux-amd64.tar.gz xray-linux-amd64 xray-linux-arm64 curl-linux-amd64 unzip-linux-amd64 mcontrol-apt-prereqs.sh; do
+          (cd dist && for f in mcontrol-bundle-linux-amd64.tar.gz xray-linux-amd64 xray-linux-arm64 curl-linux-amd64 unzip-linux-amd64 rathole-linux-amd64 mcontrol-apt-prereqs.sh; do
             [ -f "$f" ] && sha256sum "$f" > "${f}.sha256"
           done)
 
@@ -447,7 +461,7 @@ jobs:
           else
             gh release create "bundle-latest" --title "$TITLE" --notes "$NOTES" --latest=false
           fi
-          for f in dist/mcontrol-bundle-linux-amd64.tar.gz dist/mcontrol-bundle-linux-amd64.tar.gz.sha256 dist/xray-linux-amd64 dist/xray-linux-amd64.sha256 dist/xray-linux-arm64 dist/xray-linux-arm64.sha256 dist/curl-linux-amd64 dist/curl-linux-amd64.sha256 dist/unzip-linux-amd64 dist/unzip-linux-amd64.sha256 dist/mcontrol-apt-prereqs.sh dist/mcontrol-apt-prereqs.sh.sha256 dist/bundle-manifest.json; do
+          for f in dist/mcontrol-bundle-linux-amd64.tar.gz dist/mcontrol-bundle-linux-amd64.tar.gz.sha256 dist/xray-linux-amd64 dist/xray-linux-amd64.sha256 dist/xray-linux-arm64 dist/xray-linux-arm64.sha256 dist/curl-linux-amd64 dist/curl-linux-amd64.sha256 dist/unzip-linux-amd64 dist/unzip-linux-amd64.sha256 dist/rathole-linux-amd64 dist/rathole-linux-amd64.sha256 dist/mcontrol-apt-prereqs.sh dist/mcontrol-apt-prereqs.sh.sha256 dist/bundle-manifest.json; do
             [ -f "$f" ] || continue
             ok=0
             for attempt in 1 2 3; do
@@ -486,7 +500,7 @@ jobs:
             return 1
           }
           echo "Auto-syncing prereqs bundle, Xray Core & manifest to ${EP}/${PP_BUCKET}/MControl/ ..."
-          for f in mcontrol-bundle-linux-amd64.tar.gz mcontrol-bundle-linux-amd64.tar.gz.sha256 xray-linux-amd64 xray-linux-amd64.sha256 curl-linux-amd64 curl-linux-amd64.sha256 unzip-linux-amd64 unzip-linux-amd64.sha256 mcontrol-apt-prereqs.sh mcontrol-apt-prereqs.sh.sha256 bundle-manifest.json; do
+          for f in mcontrol-bundle-linux-amd64.tar.gz mcontrol-bundle-linux-amd64.tar.gz.sha256 xray-linux-amd64 xray-linux-amd64.sha256 curl-linux-amd64 curl-linux-amd64.sha256 unzip-linux-amd64 unzip-linux-amd64.sha256 rathole-linux-amd64 rathole-linux-amd64.sha256 mcontrol-apt-prereqs.sh mcontrol-apt-prereqs.sh.sha256 bundle-manifest.json; do
             [ -f "dist/${f}" ] || continue
             cp_retry "dist/${f}" "s3://${PP_BUCKET}/MControl/${f}"
           done

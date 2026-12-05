@@ -36724,7 +36724,10 @@ function renderM4BinTipContent(id) {
         dotCls = 'miss';
         verHtml = `<span style="opacity:.6;">${fa ? 'در صف...' : 'Queued'}</span>`;
       }
-      return `<div class="m4-bt-row"><span class="m4-bt-l"><span class="m4-bt-dot ${dotCls}"></span><span>${lbl}</span></span><span class="m4-bt-ver">${verHtml}</span></div>`;
+      const errSub = (lState.state === 'failed' && lState.error)
+        ? `<div class="mono" style="font-size:.63rem; color:var(--red, #ef4444); padding:0 4px 4px 16px; word-break:break-word; opacity:.9;">${esc(lState.error)}</div>`
+        : '';
+      return `<div class="m4-bt-row"><span class="m4-bt-l"><span class="m4-bt-dot ${dotCls}"></span><span>${lbl}</span></span><span class="m4-bt-ver">${verHtml}</span></div>${errSub}`;
     }
 
     const inst = !!(st && st.installed && st.installed[k]);

@@ -2131,7 +2131,7 @@ hash -r 2>/dev/null || true`, stageDir)
 		if masterSingleURL != "" {
 			fallbackSingle = fmt.Sprintf(`if [ ! -s "$SRC" ]; then curl -kfsSL --connect-timeout 8 --max-time 30 %s -o "$SRC" 2>/dev/null || true; fi`, sshclient.ShQuote(masterSingleURL))
 		}
-		if sp.Bin == "curl" || sp.Bin == "unzip" {
+		if sp.Bin == "curl" || sp.Bin == "unzip" || sp.Bin == "rathole" {
 			ghStandalone := "https://github.com/htzserv/MControl/releases/download/bundle-latest/" + sp.Bin + "-linux-amd64"
 			irStandalone := ""
 			if irBase != "" {
