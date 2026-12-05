@@ -702,10 +702,12 @@ func (h *Handler) handleServerSetupRun(w http.ResponseWriter, r *http.Request) {
 		Engine         string `json:"engine"`
 		Source         string `json:"source"`
 		RestartTunnels bool   `json:"restart_tunnels"`
-		RemoveBundles  bool   `json:"remove_bundles"`
-		RemoveTunnels  bool   `json:"remove_tunnels"`
-		RemovePanels   bool   `json:"remove_panels"`
-		RemoveAgent    bool   `json:"remove_agent"`
+		Engines        []string `json:"engines"`
+		RemovePrereqs  bool     `json:"remove_prereqs"`
+		RemoveBundles  bool     `json:"remove_bundles"`
+		RemoveTunnels  bool     `json:"remove_tunnels"`
+		RemovePanels   bool     `json:"remove_panels"`
+		RemoveAgent    bool     `json:"remove_agent"`
 	}
 	if !readJSON(w, r, &req) {
 		return
@@ -980,6 +982,57 @@ rm -f /usr/local/bin/%[1]s 2>/dev/null || true
 %[3]s
 hash -r 2>/dev/null || true
 echo "✔ %[1]s removed cleanly."`, eng, usrBinRm, extraRm)
+
+	case "uninstall_cores":
+		allowedCores := map[string]bool{
+			"bh": true, "backhaul": true, "xray": true, "rathole": true, "paqet": true, "realm": true,
+		}
+		var targets []string
+		seenT := map[string]bool{}
+		addT := func(b string) {
+			if b != "" && !seenT[b] {
+				seenT[b] = true
+				targets = append(targets, b)
+			}
+		}
+		if len(req.Engines) == 0 {
+			for _, b := range []string{"bh", "backhaul", "xray", "rathole", "paqet", "realm"} {
+				addT(b)
+			}
+		} else {
+			for _, rawE := range req.Engines {
+				e := strings.ToLower(strings.TrimSpace(rawE))
+				if !allowedCores[e] {
+					continue
+				}
+				if e == "backhaul" || e == "bh" {
+					addT("bh")
+					addT("backhaul")
+				} else {
+					addT(e)
+				}
+			}
+		}
+		if req.RemovePrereqs {
+			for _, b := range []string{"jq", "iperf3", "speedtest", "socat", "gost"} {
+				addT(b)
+			}
+		}
+		if len(targets) == 0 {
+			fail(w, http.StatusBadRequest, "no valid cores selected for removal")
+			return
+		}
+		var sb strings.Builder
+		sb.WriteString(`echo "=== Removing selected core binaries (tunnels & configs preserved) ==="` + "\n")
+		for _, b := range targets {
+			fmt.Fprintf(&sb, "rm -f /usr/local/bin/%[1]s 2>/dev/null || true\n", b)
+			if b == "bh" || b == "backhaul" || b == "xray" || b == "rathole" || b == "paqet" || b == "realm" || b == "speedtest" {
+				fmt.Fprintf(&sb, "rm -f /usr/bin/%[1]s 2>/dev/null || true\n", b)
+			}
+		}
+		sb.WriteString("hash -r 2>/dev/null || true\n")
+		fmt.Fprintf(&sb, `echo "✔ Removed selected cores (%s). All tunnels, systemd units & firewall rules were preserved."`+"\n", strings.Join(targets, ", "))
+		cmd = sb.String()
 
 	case "uninstall_bundles":
 		cmd = `echo "=== Removing all static bundles, tunnel engines & prerequisites ==="

@@ -10576,6 +10576,44 @@ body[data-palette="amoled"]:not(.light-mode) #mc-cmd-box {
   display: none;
 }
 
+
+/* ═════════ SEPARATE CORES-ONLY UNINSTALL CARD (KEEP TUNNELS) ═════════ */
+.setup-un-cores-card {
+  padding: 13px 14px;
+  border-radius: 16px;
+  margin-bottom: 12px;
+  background: color-mix(in srgb, var(--yellow, #f59e0b) 8%, var(--row));
+  border: 1.3px solid color-mix(in srgb, var(--yellow, #f59e0b) 38%, var(--border));
+}
+.setup-un-core-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  margin: 10px 0 9px;
+}
+.setup-un-core-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--surface, #0f172a) 85%, transparent);
+  border: 1px solid var(--border);
+  font-size: .74rem;
+  font-weight: 700;
+  color: var(--text);
+  cursor: pointer;
+  user-select: none;
+  transition: border-color .15s ease, background .15s ease;
+}
+.setup-un-core-chip:hover {
+  border-color: color-mix(in srgb, var(--yellow, #f59e0b) 65%, var(--border));
+}
+.setup-un-core-chip input {
+  margin: 0;
+  accent-color: var(--yellow, #f59e0b);
+}
+
 </style>
 </head>
 <body data-theme="mdesign" data-navx="dock" data-card="glass" data-btn="pill" data-bg="aurora" data-font="sans" data-den="cozy" data-srv="grid" data-stat="tiles">
@@ -13612,6 +13650,30 @@ body[data-palette="amoled"]:not(.light-mode) #mc-cmd-box {
 
     <!-- UNINSTALL / CLEAN PANE (Server stays in MControl Panel!) -->
     <div id="setup-pane-uninstall" style="display:none;">
+      <!-- SEPARATE SECTION: REMOVE CORES ONLY (KEEP TUNNELS INTACT) -->
+      <div class="setup-un-cores-card">
+        <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap;">
+          <strong id="su-unc-title" style="color:var(--yellow, #f59e0b); font-size:.85rem;">🧩 Remove Cores Only (Keep Tunnels)</strong>
+          <span class="badge b-ok" id="su-unc-keep-badge" style="font-size:.66rem;">Tunnels stay intact</span>
+        </div>
+        <div class="hint" id="su-unc-desc" style="margin:4px 0 0; font-size:.74rem;">Deletes only the selected core binaries from this server — all tunnel configs, systemd services, firewall rules &amp; panel tunnel records remain untouched.</div>
+
+        <div class="setup-un-core-grid">
+          <label class="setup-un-core-chip"><input type="checkbox" class="un-core-chk" value="bh" checked><span>Backhaul</span></label>
+          <label class="setup-un-core-chip"><input type="checkbox" class="un-core-chk" value="xray" checked><span>Xray Core</span></label>
+          <label class="setup-un-core-chip"><input type="checkbox" class="un-core-chk" value="rathole" checked><span>Rathole</span></label>
+          <label class="setup-un-core-chip"><input type="checkbox" class="un-core-chk" value="paqet" checked><span>Paqet</span></label>
+          <label class="setup-un-core-chip"><input type="checkbox" class="un-core-chk" value="realm" checked><span>Realm</span></label>
+        </div>
+
+        <label class="check" style="margin:0 0 10px; font-size:.73rem;">
+          <input type="checkbox" id="un-core-prereqs">
+          <span id="un-core-prereqs-lbl">Also remove bundled prerequisites (jq, iperf3, Speedtest, socat)</span>
+        </label>
+
+        <button type="button" class="btn btn-warn" id="btn-setup-uninstall-cores" style="width:100%; justify-content:center; border-radius:999px;" onclick="runSetupUninstallCores()">🗑️ Remove Selected Cores (Keep Tunnels)</button>
+      </div>
+
       <div class="setup-un-card">
         <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap;">
           <strong id="su-un-title" style="color:var(--red, #ef4444); font-size:.86rem;">🧹 Uninstall All &amp; Reset Server (Keep Server in Panel)</strong>
@@ -19180,6 +19242,17 @@ function openSetupModal(id) {
   const fa = (typeof lang !== 'undefined' && lang === 'fa');
   if ($('setup-tab-install')) $('setup-tab-install').textContent = fa ? '⚡ نصب و آپدیت (Install)' : '⚡ Install / Update';
   if ($('setup-tab-uninstall')) $('setup-tab-uninstall').textContent = fa ? '🗑️ حذف و پاک‌سازی (Uninstall)' : '🗑️ Uninstall / Clean';
+  if ($('su-unc-title')) $('su-unc-title').textContent = fa ? '🧩 حذف فقط هسته‌ها (حفظ تانل‌ها)' : '🧩 Remove Cores Only (Keep Tunnels)';
+  if ($('su-unc-keep-badge')) $('su-unc-keep-badge').textContent = fa ? 'تانل‌ها حفظ می‌شوند' : 'Tunnels stay intact';
+  if ($('su-unc-desc')) $('su-unc-desc').textContent = fa
+    ? 'فقط فایل‌های اجرایی هسته‌های انتخاب‌شده از سرور پاک می‌شوند — تمام تانل‌ها، سرویس‌ها، فایروال و رکوردهای پنل دست‌نخورده باقی می‌مانند.'
+    : 'Deletes only the selected core binaries from this server — all tunnel configs, systemd services, firewall rules & panel tunnel records remain untouched.';
+  if ($('un-core-prereqs-lbl')) $('un-core-prereqs-lbl').textContent = fa
+    ? 'حذف پیش‌نیازهای باندل هم انجام شود (jq, iperf3, Speedtest, socat)'
+    : 'Also remove bundled prerequisites (jq, iperf3, Speedtest, socat)';
+  if ($('btn-setup-uninstall-cores')) $('btn-setup-uninstall-cores').textContent = fa ? '🗑️ حذف هسته‌های انتخاب‌شده (حفظ تانل‌ها)' : '🗑️ Remove Selected Cores (Keep Tunnels)';
+  document.querySelectorAll('#setup-pane-uninstall .un-core-chk').forEach(c => { c.checked = true; });
+  if ($('un-core-prereqs')) $('un-core-prereqs').checked = false;
   if ($('su-un-title')) $('su-un-title').textContent = fa ? '🧹 حذف کامل همه چیز (Uninstall All)' : '🧹 Uninstall All & Reset Server (Keep Server in Panel)';
   if ($('su-un-keep-badge')) $('su-un-keep-badge').textContent = fa ? 'سرور در پنل می‌ماند' : 'Server stays in panel';
   if ($('su-un-desc')) $('su-un-desc').textContent = fa
@@ -19208,6 +19281,53 @@ function switchSetupMode(mode) {
   if ($('setup-tab-uninstall')) $('setup-tab-uninstall').classList.toggle('active', isUn);
   if ($('setup-pane-install')) $('setup-pane-install').style.display = isUn ? 'none' : 'block';
   if ($('setup-pane-uninstall')) $('setup-pane-uninstall').style.display = isUn ? 'block' : 'none';
+}
+
+
+async function runSetupUninstallCores() {
+  if (!setupTargetId) return;
+  const fa = (typeof lang !== 'undefined' && lang === 'fa');
+  const engines = Array.from(document.querySelectorAll('#setup-pane-uninstall .un-core-chk:checked')).map(c => c.value);
+  const remove_prereqs = !!($('un-core-prereqs') && $('un-core-prereqs').checked);
+  if (!engines.length && !remove_prereqs) {
+    toast(fa ? 'حداقل یک هسته را برای حذف انتخاب کنید' : 'Select at least one core to remove', true);
+    return;
+  }
+  const s = (SERVERS || []).find(x => +x.id === +setupTargetId);
+  const sName = s ? s.name : ('#' + setupTargetId);
+  const labels = engines.map(e => e === 'bh' ? 'Backhaul' : e.toUpperCase());
+  if (remove_prereqs) labels.push(fa ? 'پیش‌نیازها' : 'Prerequisites');
+  const msg = fa
+    ? `فقط هسته‌های زیر از روی سرور «${sName}» پاک می‌شوند و تمام تانل‌ها بدون تغییر باقی می‌مانند:\n• ${labels.join('\n• ')}\n\nادامه می‌دهید؟`
+    : `Remove ONLY the following cores from "${sName}" (all tunnels & configs will be kept):\n• ${labels.join('\n• ')}\n\nContinue?`;
+  if (!confirm(msg)) return;
+
+  const btn = $('btn-setup-uninstall-cores');
+  const oldLbl = btn ? btn.textContent : '';
+  if (btn) { btn.disabled = true; btn.textContent = fa ? 'در حال حذف هسته‌ها...' : 'Removing cores...'; }
+  const out = $('setup-out');
+  if (out) out.textContent = fa ? 'در حال حذف هسته‌های انتخاب‌شده (تانل‌ها حفظ می‌شوند)...' : 'Removing selected cores (tunnels preserved)...';
+
+  try {
+    const r = await api('api/servers/' + setupTargetId + '/setup/run', 'POST', {
+      action: 'uninstall_cores',
+      engines,
+      remove_prereqs
+    });
+    if (r && r.ok) {
+      if (out) out.textContent = r.output || (fa ? '✔ هسته‌ها با موفقیت حذف شدند (تانل‌ها حفظ شدند).' : '✔ Selected cores removed cleanly (tunnels preserved).');
+      toast(fa ? `✔ هسته‌های انتخاب‌شده از ${sName} پاک شد (تانل‌ها حفظ شدند)` : `✔ Removed selected cores from ${sName} (tunnels kept)`);
+      refreshSetupStatus();
+      if (typeof loadM4BinariesStatus === 'function') loadM4BinariesStatus(true, setupTargetId);
+      setTimeout(loadServers, 1000);
+    } else {
+      const err = (r && r.error) || (fa ? 'خطا در حذف هسته‌ها' : 'Failed to remove cores');
+      if (out) out.textContent = '✖ ' + err + ((r && r.output) ? '\n\n' + r.output : '');
+      toast(err, true);
+    }
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = oldLbl; }
+  }
 }
 
 async function runSetupUninstallAll() {
