@@ -12675,6 +12675,53 @@ body[data-palette="amoled"]:not(.light-mode) #mc-cmd-box {
 }
 .setup-sec-hdr:first-of-type { margin-top: 4px; }
 
+
+/* ═════════ UNIFIED NOTIFICATION SYSTEM (REMOVE LEGACY #toast) & COLLAPSIBLE UPDATE POPOVER ═════════ */
+#toast {
+  display: none !important;
+  pointer-events: none !important;
+}
+.mc-tt-card {
+  animation: mcTtEnter .2s cubic-bezier(.16, 1, .3, 1) 1 both;
+}
+@keyframes mcTtEnter {
+  from { opacity: 0; transform: translateY(8px) scale(.98); }
+  to   { opacity: 1; transform: none; }
+}
+.mc-tt-card.is-note .mc-tt-track {
+  display: none;
+}
+.mc-tt-card.is-note .mc-tt-pct {
+  display: none;
+}
+.m4-bt-sec-hdr.is-tog {
+  cursor: pointer;
+  user-select: none;
+  transition: background .15s ease, border-color .15s ease;
+}
+.m4-bt-sec-hdr.is-tog:hover {
+  background: color-mix(in srgb, var(--accent, #38bdf8) 15%, rgba(255, 255, 255, .04));
+  border-color: color-mix(in srgb, var(--accent, #38bdf8) 42%, var(--border));
+}
+.m4-bt-sec-r {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.m4-bt-chev {
+  display: inline-block;
+  font-size: .72rem;
+  line-height: 1;
+  transition: transform .18s ease;
+  opacity: .85;
+}
+.m4-bt-sec-hdr.is-collapsed .m4-bt-chev {
+  transform: rotate(-90deg);
+}
+.m4-bt-sec-body.is-collapsed {
+  display: none;
+}
+
 </style>
 </head>
 <body data-mc-advanced2="true" data-theme="mdesign" data-navx="dock" data-card="glass" data-btn="pill" data-bg="aurora" data-font="sans" data-den="cozy" data-srv="grid" data-stat="tiles">
@@ -17671,11 +17718,10 @@ let PRESETS = [];
 
 /* ═══════════════ api & toast ═══════════════ */
 function toast(msg, err) {
-  const d = document.createElement('div');
-  d.className = 'toast-item' + (err ? ' err' : '');
-  d.textContent = msg;
-  $('toast').appendChild(d);
-  setTimeout(() => d.remove(), 4200);
+  if (!msg) return;
+  if (typeof mcPushSimpleToast === 'function') {
+    mcPushSimpleToast(String(msg), !!err);
+  }
 }
 async function api(path, method, body) {
   const opt = { method: method || 'GET', headers: {} };
@@ -36327,17 +36373,10 @@ async function loadM4BinariesStatus(forceRefresh, onlyId) {
 
 async function m4UpdateSingleServerBinaries(id) {
   hideM4BinTipNow();
-  const fa = (typeof lang !== 'undefined' && lang === 'fa');
   const s = (SERVERS || []).find(x => +x.id === +id);
   if (!s) return;
   if (M4_BIN_JOBS[String(id)] && M4_BIN_JOBS[String(id)].running) return;
-  toast(fa ? `⬇ آپدیت ${s.name} در پس‌زمینه شروع شد` : `⬇ Updating ${s.name} in background`);
-  const ok = await m4RunOneServerBgUpdate(s, null);
-  if (ok) {
-    toast(fa ? `✔ باینری‌های ${s.name} استاندارد شد` : `✔ ${s.name} binaries standardized`);
-  } else {
-    toast(fa ? `✖ خطا در آپدیت باینری‌های ${s.name}` : `✖ Failed to update ${s.name}`, true);
-  }
+  await m4RunOneServerBgUpdate(s, null);
 }
 
 function renderM4FreshBtn(id) {
@@ -36362,13 +36401,7 @@ async function m4FreshInstallSingleServer(id) {
     ? `همه موتورهای سرور «${s.name}» حذف و از صفر نصب شوند؟\n(تانل‌ها حفظ می‌شوند و تانل‌های فعال پس از نصب ری‌استارت خواهند شد)`
     : `Remove all engines on "${s.name}" and fresh install from 0?\n(Tunnels remain intact and active tunnels will restart after install)`;
   if (!confirm(q)) return;
-  toast(fa ? `🔄 فرش اینستال ${s.name} در پس‌زمینه شروع شد` : `🔄 Fresh installing engines on ${s.name} in background`);
-  const ok = await m4RunOneServerBgUpdate(s, null, 'fresh');
-  if (ok) {
-    toast(fa ? `✔ فرش اینستال ${s.name} تکمیل و تانل‌های فعال ری‌استارت شدند` : `✔ Fresh install complete on ${s.name} & active tunnels restarted`);
-  } else {
-    toast(fa ? `✖ خطا در فرش اینستال ${s.name}` : `✖ Fresh install failed on ${s.name}`, true);
-  }
+  await m4RunOneServerBgUpdate(s, null, 'fresh');
 }
 
 function renderM4CleanUninstallBtn(id) {
@@ -36456,36 +36489,48 @@ function hideM4BinTipNow() {
   _m4BinTipSrvId = 0;
 }
 
+window._m4BinSecOpen = window._m4BinSecOpen || { eng: false, pre: true };
+function toggleM4BinTipSec(secKey, srvId) {
+  window._m4BinSecOpen = window._m4BinSecOpen || { eng: false, pre: true };
+  window._m4BinSecOpen[secKey] = !window._m4BinSecOpen[secKey];
+  renderM4BinTipContent(srvId || _m4BinTipSrvId);
+}
+
 async function m4InstallSingleEngine(id, engKey) {
-  const fa = (typeof lang !== 'undefined' && lang === 'fa');
+  hideM4BinTipNow();
   const s = (SERVERS || []).find(x => +x.id === +id);
   if (!s) return;
   if (M4_BIN_JOBS[String(id)] && M4_BIN_JOBS[String(id)].running) return;
-  toast(fa ? `⬇ نصب ${engKey} روی ${s.name} شروع شد` : `⬇ Installing ${engKey} on ${s.name}...`);
-  const ok = await m4RunOneServerBgUpdate(s, null, 'engine', engKey);
-  if (ok) {
-    toast(fa ? `✔ ${engKey} با موفقیت روی ${s.name} نصب شد` : `✔ ${engKey} installed on ${s.name}`);
-  } else {
-    toast(fa ? `✖ خطا در نصب ${engKey} روی ${s.name}` : `✖ Failed to install ${engKey} on ${s.name}`, true);
-  }
+  await m4RunOneServerBgUpdate(s, null, 'engine', engKey);
 }
 
 async function m4InstallPeerFromTip(id) {
+  hideM4BinTipNow();
   const fa = (typeof lang !== 'undefined' && lang === 'fa');
   const s = (SERVERS || []).find(x => +x.id === +id);
   if (!s) return;
-  toast(fa ? `⚡ در حال نصب و اتصال Peer Agent روی ${s.name}...` : `⚡ Installing & pairing Peer Agent on ${s.name}...`);
+  const tid = 'peer_' + id;
+  const title = fa ? `نصب Peer Agent روی ${s.name}` : `Install Peer Agent on ${s.name}`;
+  if (typeof mcTaskUpsert === 'function') {
+    mcTaskUpsert(tid, { kind: 'install', title, sub: fa ? 'در حال نصب و اتصال...' : 'Installing & pairing...', pct: 25, state: 'running' });
+  }
   try {
     const res = await api('api/servers/' + id + '/pair', 'POST');
     if (res && res.ok) {
-      toast(res.message || (fa ? '✔ Peer Agent با موفقیت نصب و متصل شد' : '✔ Peer Agent paired successfully'));
+      if (typeof mcTaskUpsert === 'function') {
+        mcTaskUpsert(tid, { kind: 'install', title, sub: res.message || (fa ? 'Peer Agent متصل شد' : 'Peer Agent paired'), pct: 100, state: 'done' });
+      }
       if (typeof loadServers === 'function') await loadServers();
       if (typeof loadM4BinariesStatus === 'function') loadM4BinariesStatus(true, id);
     } else {
-      toast((res && res.error) || (fa ? '✖ نصب Peer Agent ناموفق بود' : '✖ Peer Agent pairing failed'), true);
+      if (typeof mcTaskUpsert === 'function') {
+        mcTaskUpsert(tid, { kind: 'install', title, sub: (res && res.error) || (fa ? 'نصب Peer Agent ناموفق بود' : 'Peer Agent pairing failed'), pct: 100, state: 'error' });
+      }
     }
   } catch (e) {
-    toast(fa ? '✖ خطا در ارتباط با سرور' : '✖ Request failed', true);
+    if (typeof mcTaskUpsert === 'function') {
+      mcTaskUpsert(tid, { kind: 'install', title, sub: fa ? 'خطا در ارتباط با سرور' : 'Request failed', pct: 100, state: 'error' });
+    }
   }
 }
 
@@ -36597,11 +36642,14 @@ function renderM4BinTipContent(id) {
     return `<div class="m4-bt-row"><span class="m4-bt-l"><span class="m4-bt-dot ${dotCls}"></span><span>${lbl}</span></span><span class="m4-bt-ver">${verHtml}</span></div>`;
   };
 
+  const engOpen = !!(window._m4BinSecOpen && window._m4BinSecOpen.eng);
+  const preOpen = !(window._m4BinSecOpen && window._m4BinSecOpen.pre === false);
   const engOkCnt = engineItems.filter(([k]) => !!(st && st.installed && st.installed[k])).length;
   const preOkCnt = prereqItems.filter(([k]) => !!(st && st.installed && st.installed[k])).length;
-  const engHdr = `<div class="m4-bt-sec-hdr"><span>${fa ? 'هسته‌ها و موتورها' : 'Engines & Cores'}</span><span class="m4-bt-sec-cnt ${engOkCnt === engineItems.length ? 'is-ok' : 'is-warn'}">${engOkCnt}/${engineItems.length}</span></div>`;
-  const preHdr = `<div class="m4-bt-sec-hdr"><span>${fa ? 'پیش‌نیازها' : 'Prerequisites'}</span><span class="m4-bt-sec-cnt ${preOkCnt === prereqItems.length ? 'is-ok' : 'is-warn'}">${preOkCnt}/${prereqItems.length}</span></div>`;
-  const rows = engHdr + engineItems.map(renderTipRow).join('') + preHdr + prereqItems.map(renderTipRow).join('');
+  const engHdr = `<div class="m4-bt-sec-hdr is-tog${engOpen ? '' : ' is-collapsed'}" onclick="event.stopPropagation(); toggleM4BinTipSec('eng', ${id})"><span>${fa ? 'هسته‌ها و موتورها' : 'Engines & Cores'}</span><span class="m4-bt-sec-r"><span class="m4-bt-sec-cnt ${engOkCnt === engineItems.length ? 'is-ok' : 'is-warn'}">${engOkCnt}/${engineItems.length}</span><span class="m4-bt-chev">▾</span></span></div>`;
+  const preHdr = `<div class="m4-bt-sec-hdr is-tog${preOpen ? '' : ' is-collapsed'}" onclick="event.stopPropagation(); toggleM4BinTipSec('pre', ${id})"><span>${fa ? 'پیش‌نیازها' : 'Prerequisites'}</span><span class="m4-bt-sec-r"><span class="m4-bt-sec-cnt ${preOkCnt === prereqItems.length ? 'is-ok' : 'is-warn'}">${preOkCnt}/${prereqItems.length}</span><span class="m4-bt-chev">▾</span></span></div>`;
+  const rows = engHdr + `<div class="m4-bt-sec-body${engOpen ? '' : ' is-collapsed'}">` + engineItems.map(renderTipRow).join('') + `</div>` +
+    preHdr + `<div class="m4-bt-sec-body${preOpen ? '' : ' is-collapsed'}">` + prereqItems.map(renderTipRow).join('') + `</div>`;
 
   tip.classList.toggle('has-upd', !isRun && !!(st && st.needs_update));
   const badge = isRun
@@ -38013,14 +38061,95 @@ function mcTaskIcon(kind, state) {
   return '⚡';
 }
 
+let _mcNoteSeq = 0;
+
+function mcPushSimpleToast(msg, isErr) {
+  const txt = String(msg || '').trim();
+  if (!txt) return;
+  // Deduplicate rapid identical toast messages within 1.5s
+  const now = Date.now();
+  const dup = Object.values(MC_TASKS).find(t => t.isNote && t.title === txt && (now - (t.updatedAt || 0)) < 1500);
+  if (dup) {
+    dup.updatedAt = now;
+    dup.hideToastAt = now + (isErr ? 5200 : 3400);
+    mcRenderActivityCenter();
+    return;
+  }
+  const id = 'note_' + (++_mcNoteSeq) + '_' + now;
+  const ttl = isErr ? 5200 : 3400;
+  MC_TASKS[id] = {
+    id,
+    kind: isErr ? 'error' : 'note',
+    isNote: true,
+    title: txt,
+    sub: '',
+    pct: 100,
+    state: isErr ? 'error' : 'done',
+    startedAt: now,
+    updatedAt: now,
+    hideToastAt: now + ttl
+  };
+  mcRenderActivityCenter();
+  setTimeout(() => {
+    if (MC_TASKS[id] && MC_TASKS[id].isNote && Date.now() >= (MC_TASKS[id].hideToastAt || 0)) {
+      delete MC_TASKS[id];
+      mcRenderActivityCenter();
+    }
+  }, ttl + 120);
+}
+
+function mcPatchToastCard(host, key, data) {
+  let card = host.querySelector(`[data-mc-tid="${CSS.escape ? CSS.escape(key) : key.replace(/"/g, '')}"]`);
+  if (!card) {
+    card = document.createElement('div');
+    card.className = 'mc-tt-card';
+    card.dataset.mcTid = key;
+    card.onclick = () => toggleMcActCenter(true);
+    card.innerHTML =
+      '<div class="mc-tt-top">' +
+        '<span class="mc-tt-title" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;"></span>' +
+        '<span class="mc-tt-pct mono" style="color:var(--accent); flex-shrink:0;"></span>' +
+      '</div>' +
+      '<div class="mc-tt-sub"></div>' +
+      '<div class="mc-tt-track"><div class="mc-tt-fill"></div></div>';
+    host.appendChild(card);
+  }
+  card.classList.toggle('is-done', data.state === 'done');
+  card.classList.toggle('is-err', data.state === 'error');
+  card.classList.toggle('is-note', !!data.isNote);
+
+  const titleEl = card.querySelector('.mc-tt-title');
+  const pctEl = card.querySelector('.mc-tt-pct');
+  const subEl = card.querySelector('.mc-tt-sub');
+  const fillEl = card.querySelector('.mc-tt-fill');
+
+  const fullTitle = data.isNote
+    ? (data.state === 'error' ? ('❌ ' + data.title) : data.title)
+    : (data.icon + ' ' + data.title);
+  if (titleEl && titleEl.textContent !== fullTitle) titleEl.textContent = fullTitle;
+  const pctTxt = data.isNote ? '' : (data.pct + '%');
+  if (pctEl && pctEl.textContent !== pctTxt) pctEl.textContent = pctTxt;
+  const subTxt = data.sub || '';
+  if (subEl) {
+    if (subEl.textContent !== subTxt) subEl.textContent = subTxt;
+    subEl.style.display = subTxt ? '' : 'none';
+  }
+  if (fillEl && !data.isNote) {
+    const w = data.pct + '%';
+    if (fillEl.style.width !== w) fillEl.style.width = w;
+  }
+  return card;
+}
+
 function mcRenderActivityCenter() {
   const fa = (typeof lang !== 'undefined' && lang === 'fa');
   const now = Date.now();
-  const tasks = Object.values(MC_TASKS).sort((a, b) => {
+  const allEntries = Object.values(MC_TASKS).sort((a, b) => {
     if (a.state === 'running' && b.state !== 'running') return -1;
     if (a.state !== 'running' && b.state === 'running') return 1;
     return (b.updatedAt || 0) - (a.updatedAt || 0);
   });
+  const tasks = allEntries.filter(t => !t.isNote);
   const running = tasks.filter(t => t.state === 'running');
   const doneTasks = tasks.filter(t => t.state !== 'running');
 
@@ -38034,38 +38163,44 @@ function mcRenderActivityCenter() {
     bdg.textContent = cnt > 99 ? '99+' : String(cnt);
   }
 
-  // 2. Render live floating progress toasts (bottom corner) when drawer is closed
+  // 2. Patch live floating progress/notice cards IN-PLACE (zero flicker!)
   const toastHost = $('mc-task-toasts');
   const drawerOpen = !!($('mc-act-center') && $('mc-act-center').classList.contains('show'));
   if (toastHost) {
-    if (drawerOpen) {
-      toastHost.innerHTML = '';
-    } else {
-      const visible = tasks.filter(t => t.state === 'running' || (t.hideToastAt && now < t.hideToastAt));
-      if (!visible.length) {
-        toastHost.innerHTML = '';
-      } else if (visible.length <= 3) {
-        toastHost.innerHTML = visible.map(t => {
-          const stCls = t.state === 'done' ? ' is-done' : (t.state === 'error' ? ' is-err' : '');
-          return `<div class="mc-tt-card${stCls}" onclick="toggleMcActCenter(true)">` +
-            `<div class="mc-tt-top"><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${mcTaskIcon(t.kind, t.state)} ${esc(t.title)}</span><span class="mono" style="color:var(--accent); flex-shrink:0;">${t.pct}%</span></div>` +
-            (t.sub ? `<div class="mc-tt-sub">${esc(t.sub)}</div>` : '') +
-            `<div class="mc-tt-track"><div class="mc-tt-fill" style="width:${t.pct}%;"></div></div>` +
-          `</div>`;
-        }).join('');
-      } else {
-        const avgPct = Math.round(visible.reduce((a, b) => a + (b.pct || 0), 0) / visible.length);
+    const keepKeys = new Set();
+    if (!drawerOpen) {
+      const visible = allEntries.filter(t => t.state === 'running' || (t.hideToastAt && now < t.hideToastAt));
+      const visTasks = visible.filter(t => !t.isNote);
+      const visNotes = visible.filter(t => t.isNote).slice(0, 2);
+
+      if (visTasks.length > 3) {
+        const avgPct = Math.round(visTasks.reduce((a, b) => a + (b.pct || 0), 0) / visTasks.length);
         const lbl = fa
-          ? `${running.length || visible.length} عملیات هم‌زمان در حال اجرا... (کلیک برای جزئیات)`
-          : `${running.length || visible.length} concurrent tasks running... (click to expand)`;
-        const subNames = visible.slice(0, 3).map(x => x.title).join(' • ');
-        toastHost.innerHTML = `<div class="mc-tt-card" onclick="toggleMcActCenter(true)">` +
-          `<div class="mc-tt-top"><span>⚡ ${esc(lbl)}</span><span class="mono" style="color:var(--accent);">${avgPct}%</span></div>` +
-          `<div class="mc-tt-sub">${esc(subNames)}</div>` +
-          `<div class="mc-tt-track"><div class="mc-tt-fill" style="width:${avgPct}%;"></div></div>` +
-        `</div>`;
+          ? `${running.length || visTasks.length} عملیات هم‌زمان در حال اجرا... (کلیک برای جزئیات)`
+          : `${running.length || visTasks.length} concurrent tasks running... (click to expand)`;
+        const subNames = visTasks.slice(0, 3).map(x => x.title).join(' • ');
+        keepKeys.add('__summary__');
+        mcPatchToastCard(toastHost, '__summary__', {
+          icon: '⚡', title: lbl, sub: subNames, pct: avgPct, state: running.length ? 'running' : 'done', isNote: false
+        });
+      } else {
+        visTasks.forEach(t => {
+          keepKeys.add(t.id);
+          mcPatchToastCard(toastHost, t.id, {
+            icon: mcTaskIcon(t.kind, t.state), title: t.title, sub: t.sub, pct: t.pct, state: t.state, isNote: false
+          });
+        });
       }
+      visNotes.forEach(n => {
+        keepKeys.add(n.id);
+        mcPatchToastCard(toastHost, n.id, {
+          icon: '', title: n.title, sub: '', pct: 100, state: n.state, isNote: true
+        });
+      });
     }
+    Array.from(toastHost.children).forEach(el => {
+      if (!keepKeys.has(el.dataset.mcTid)) el.remove();
+    });
   }
 
   // 3. Render Windows-style Notification & Activity Center drawer body

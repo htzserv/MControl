@@ -135,14 +135,14 @@ jobs:
           # 1b. Static curl (auto-synced from stunnel/static-curl — 100% static musl, zero GLIBC dep)
           (
             CURL_URL=$(curl -fsSL -H "Authorization: Bearer ${GH_TOKEN}" "https://api.github.com/repos/stunnel/static-curl/releases/latest" | python3 -c '
-import json, sys
-d = json.load(sys.stdin)
-assets = d.get("assets", [])
-for pat in ("curl-linux-x86_64-musl", "curl-linux-x86_64-glibc", "curl-linux-x86_64"):
-    u = next((a["browser_download_url"] for a in assets if pat in a.get("name", "").lower() and a.get("name", "").lower().endswith((".tar.xz", ".tar.gz", ".tgz"))), "")
-    if u:
-        print(u); break
-' || true)
+          import json, sys
+          d = json.load(sys.stdin)
+          assets = d.get("assets", [])
+          for pat in ("curl-linux-x86_64-musl", "curl-linux-x86_64-glibc", "curl-linux-x86_64"):
+              u = next((a["browser_download_url"] for a in assets if pat in a.get("name", "").lower() and a.get("name", "").lower().endswith((".tar.xz", ".tar.gz", ".tgz"))), "")
+              if u:
+                  print(u); break
+          ' || true)
             if [ -n "$CURL_URL" ]; then
               echo "Synced static curl from $CURL_URL"
               mkdir -p tmp_dl/curl_ex
@@ -177,89 +177,89 @@ for pat in ("curl-linux-x86_64-musl", "curl-linux-x86_64-glibc", "curl-linux-x86
             echo "Building pure-Go static unzip fallback (CGO_ENABLED=0)..."
             mkdir -p tmp_dl/gounzip
             cat > tmp_dl/gounzip/main.go <<'GOUZEOF'
-package main
+          package main
 
-import (
-	"archive/zip"
-	"fmt"
-	"io"
-	"os"
-	"path/filepath"
-	"strings"
-)
+          import (
+          	"archive/zip"
+          	"fmt"
+          	"io"
+          	"os"
+          	"path/filepath"
+          	"strings"
+          )
 
-func main() {
-	quiet, listOnly := false, false
-	dest := "."
-	var zipPath string
-	var filters []string
-	args := os.Args[1:]
-	for i := 0; i < len(args); i++ {
-		a := args[i]
-		if a == "-v" || a == "--version" {
-			fmt.Println("UnZip 6.00 (MControl static)")
-			return
-		}
-		if a == "-d" && i+1 < len(args) {
-			i++
-			dest = args[i]
-			continue
-		}
-		if strings.HasPrefix(a, "-") && zipPath == "" {
-			if strings.Contains(a, "q") { quiet = true }
-			if strings.Contains(a, "l") { listOnly = true }
-			continue
-		}
-		if zipPath == "" {
-			zipPath = a
-		} else {
-			filters = append(filters, a)
-		}
-	}
-	if zipPath == "" {
-		fmt.Fprintln(os.Stderr, "Usage: unzip [-qo] [-l] [-v] file.zip [-d dir]")
-		os.Exit(1)
-	}
-	r, err := zip.OpenReader(zipPath)
-	if err != nil {
-		fmt.Fprintln(os.Stderr, err)
-		os.Exit(1)
-	}
-	defer r.Close()
-	absDest, _ := filepath.Abs(dest)
-	for _, f := range r.File {
-		if len(filters) > 0 {
-			ok := false
-			for _, fl := range filters {
-				if f.Name == fl || filepath.Base(f.Name) == fl { ok = true; break }
-			}
-			if !ok { continue }
-		}
-		if listOnly {
-			fmt.Printf("%9d  %s\n", f.UncompressedSize64, f.Name)
-			continue
-		}
-		out := filepath.Join(absDest, f.Name)
-		if !strings.HasPrefix(out, absDest+string(os.PathSeparator)) && out != absDest {
-			continue
-		}
-		if f.FileInfo().IsDir() {
-			_ = os.MkdirAll(out, 0755)
-			continue
-		}
-		_ = os.MkdirAll(filepath.Dir(out), 0755)
-		rc, err := f.Open()
-		if err != nil { os.Exit(1) }
-		w, err := os.OpenFile(out, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, f.Mode()|0600)
-		if err != nil { rc.Close(); os.Exit(1) }
-		_, err = io.Copy(w, rc)
-		w.Close()
-		rc.Close()
-		if err != nil { os.Exit(1) }
-		if !quiet { fmt.Println("  inflating:", f.Name) }
-	}
-}
-GOUZEOF
+          func main() {
+          	quiet, listOnly := false, false
+          	dest := "."
+          	var zipPath string
+          	var filters []string
+          	args := os.Args[1:]
+          	for i := 0; i < len(args); i++ {
+          		a := args[i]
+          		if a == "-v" || a == "--version" {
+          			fmt.Println("UnZip 6.00 (MControl static)")
+          			return
+          		}
+          		if a == "-d" && i+1 < len(args) {
+          			i++
+          			dest = args[i]
+          			continue
+          		}
+          		if strings.HasPrefix(a, "-") && zipPath == "" {
+          			if strings.Contains(a, "q") { quiet = true }
+          			if strings.Contains(a, "l") { listOnly = true }
+          			continue
+          		}
+          		if zipPath == "" {
+          			zipPath = a
+          		} else {
+          			filters = append(filters, a)
+          		}
+          	}
+          	if zipPath == "" {
+          		fmt.Fprintln(os.Stderr, "Usage: unzip [-qo] [-l] [-v] file.zip [-d dir]")
+          		os.Exit(1)
+          	}
+          	r, err := zip.OpenReader(zipPath)
+          	if err != nil {
+          		fmt.Fprintln(os.Stderr, err)
+          		os.Exit(1)
+          	}
+          	defer r.Close()
+          	absDest, _ := filepath.Abs(dest)
+          	for _, f := range r.File {
+          		if len(filters) > 0 {
+          			ok := false
+          			for _, fl := range filters {
+          				if f.Name == fl || filepath.Base(f.Name) == fl { ok = true; break }
+          			}
+          			if !ok { continue }
+          		}
+          		if listOnly {
+          			fmt.Printf("%9d  %s\n", f.UncompressedSize64, f.Name)
+          			continue
+          		}
+          		out := filepath.Join(absDest, f.Name)
+          		if !strings.HasPrefix(out, absDest+string(os.PathSeparator)) && out != absDest {
+          			continue
+          		}
+          		if f.FileInfo().IsDir() {
+          			_ = os.MkdirAll(out, 0755)
+          			continue
+          		}
+          		_ = os.MkdirAll(filepath.Dir(out), 0755)
+          		rc, err := f.Open()
+          		if err != nil { os.Exit(1) }
+          		w, err := os.OpenFile(out, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, f.Mode()|0600)
+          		if err != nil { rc.Close(); os.Exit(1) }
+          		_, err = io.Copy(w, rc)
+          		w.Close()
+          		rc.Close()
+          		if err != nil { os.Exit(1) }
+          		if !quiet { fmt.Println("  inflating:", f.Name) }
+          	}
+          }
+          GOUZEOF
             (cd tmp_dl/gounzip && CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -ldflags="-s -w" -o "$GITHUB_WORKSPACE/bundle/bin/unzip" main.go) \
               && install -m 755 bundle/bin/unzip dist/unzip-linux-amd64 \
               && bundle/bin/unzip -v
@@ -267,26 +267,26 @@ GOUZEOF
 
           # 1d. APT Prerequisite & Repair helper script (bundled for both GitHub & Iran Mirror)
           cat > bundle/bin/mcontrol-apt-prereqs.sh <<'APTEOF'
-#!/usr/bin/env bash
-set -e
-export DEBIAN_FRONTEND=noninteractive
-if command -v apt-get >/dev/null 2>&1; then
-  dpkg --configure -a >/dev/null 2>&1 || true
-  apt-get -f install -y -qq >/dev/null 2>&1 || true
-  apt-get update -qq 2>&1 || true
-  apt-get install -y -qq ca-certificates curl unzip jq iproute2 iptables socat >/dev/null 2>&1 || true
-  apt-get --version | head -n 1
-elif command -v dnf >/dev/null 2>&1; then
-  dnf install -y -q ca-certificates curl unzip jq iproute iptables socat >/dev/null 2>&1 || true
-  dnf --version | head -n 1
-elif command -v yum >/dev/null 2>&1; then
-  yum install -y -q ca-certificates curl unzip jq iproute iptables socat >/dev/null 2>&1 || true
-  yum --version | head -n 1
-else
-  echo "ERR:NO_PKG_MGR" >&2
-  exit 1
-fi
-APTEOF
+          #!/usr/bin/env bash
+          set -e
+          export DEBIAN_FRONTEND=noninteractive
+          if command -v apt-get >/dev/null 2>&1; then
+            dpkg --configure -a >/dev/null 2>&1 || true
+            apt-get -f install -y -qq >/dev/null 2>&1 || true
+            apt-get update -qq 2>&1 || true
+            apt-get install -y -qq ca-certificates curl unzip jq iproute2 iptables socat >/dev/null 2>&1 || true
+            apt-get --version | head -n 1
+          elif command -v dnf >/dev/null 2>&1; then
+            dnf install -y -q ca-certificates curl unzip jq iproute iptables socat >/dev/null 2>&1 || true
+            dnf --version | head -n 1
+          elif command -v yum >/dev/null 2>&1; then
+            yum install -y -q ca-certificates curl unzip jq iproute iptables socat >/dev/null 2>&1 || true
+            yum --version | head -n 1
+          else
+            echo "ERR:NO_PKG_MGR" >&2
+            exit 1
+          fi
+          APTEOF
           chmod 755 bundle/bin/mcontrol-apt-prereqs.sh
           install -m 755 bundle/bin/mcontrol-apt-prereqs.sh dist/mcontrol-apt-prereqs.sh
 
@@ -351,16 +351,15 @@ APTEOF
             tar -xzf tmp_dl/rh_src.tar.gz -C tmp_dl/rh_src --strip-components=1
             cd tmp_dl/rh_src
             RH_FEATS=$(python3 - <<'PYRH'
-import re
-txt = open("Cargo.toml", encoding="utf-8").read()
-m = re.search(r"\[features\]([\s\S]*?)(?:
-\[|\Z)", txt)
-sec = m.group(1) if m else ""
-defined = set(re.findall(r"^([A-Za-z0-9_-]+)\s*=", sec, re.M))
-want = [f for f in ["server", "client", "noise", "hot-reload", "rustls", "websocket-rustls"] if f in defined]
-print(",".join(want) if want else "server,client,noise")
-PYRH
-)
+          import re
+          txt = open("Cargo.toml", encoding="utf-8").read()
+          m = re.search(r"\[features\]([\s\S]*?)(?:\n\[|\Z)", txt)
+          sec = m.group(1) if m else ""
+          defined = set(re.findall(r"^([A-Za-z0-9_-]+)\s*=", sec, re.M))
+          want = [f for f in ["server", "client", "noise", "hot-reload", "rustls", "websocket-rustls"] if f in defined]
+          print(",".join(want) if want else "server,client,noise")
+          PYRH
+            )
             echo "Compiling Rathole with pure-Rust static features: ${RH_FEATS}"
             CARGO_TARGET_X86_64_UNKNOWN_LINUX_MUSL_LINKER=musl-gcc             RUSTFLAGS="-C target-feature=+crt-static"             cargo build --release --target x86_64-unknown-linux-musl --no-default-features --features "${RH_FEATS}"
             strip target/x86_64-unknown-linux-musl/release/rathole || true
