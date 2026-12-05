@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# MControl v1.0.4.12 — 2-Step MDesign Interactive Installer (Step 1: Iran/Foreign -> Step 2: Stable/Beta ± Engines)
-MODULE_VERSION="1.0.4.12"
+# MControl v1.0.4.14 — 2-Step MDesign Interactive Installer (Step 1: Iran/Foreign -> Step 2: Stable/Beta ± Engines)
+MODULE_VERSION="1.0.4.14"
 set -euo pipefail
 umask 077
 

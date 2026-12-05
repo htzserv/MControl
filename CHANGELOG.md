@@ -1,3 +1,21 @@
+## v1.0.4.14 (Beta)
+- **Server Reinstalled / Host Key Changed Recovery Flow (`web/index.html`, `internal/api/server_replace.go`):**
+  - Added a dedicated, distinct amber/orange **`Server Reinstalled`** button (`.srv-vbtn.v-reinstalled`, styled like `Tunnel Found`) on both collapsed and expanded server cards whenever `HOST KEY CHANGED` is detected.
+  - Added a one-shot notification alert when a reinstalled server is detected.
+  - Added the **Server Reinstalled Recovery Modal** (`#mc-reinstall-modal`) offering two clear choices:
+    1. **Re-Setup Server:** Enter the new SSH password (or keep existing), reset the pinned host key, re-pair Peer Agent, reinstall tunnel cores, and rebuild linked tunnels automatically via the live replace pipeline (`force_reinstall: true`).
+    2. **Delete Everything:** Cleanly remove the server and all its linked tunnels/records from MControl.
+  - Bumped 4-segment Beta version to `1.0.4.14` (Android `versionCode = 21`, PWA cache `mcontrol-pwa-v232`).
+
+## v1.0.4.13 (Beta)
+- **Fail-Fast Server Replace / Edit on Connection Error (`internal/api/server_replace.go`):**
+  - When Step 1 (`Update server IP & verify SSH`) fails to reach the server (e.g. `connection refused`, timeout, bad credentials), the step is now marked **`FAILED`**, all remaining steps (`Peer Agent`, `Tunnel Cores`, `DNS`, `Tunnels`) are immediately marked **`SKIPPED`**, and the job stops instead of continuing down through failing steps.
+- **Fix Navbar Overlap, Unified Left-Side Notifications & Clean Toolbox (`web/index.html`):**
+  - Fixed the CSS logical-property override bug (`inset-inline-start: auto !important` overwriting `left: 16px !important` in LTR) that caused `#util-bar` (`>`) to float over `Uptime` in the middle of the navbar.
+  - Unified **all** floating notification surfaces (`#mc-act-center` drawer, `#mc-task-toasts` live progress cards, and `#toast` popups) cleanly on the **left** side so notifications never split across both left and right edges.
+  - Removed the duplicate `Storage Box` button from the Overview `Toolbox` card (now a clean 2×2 grid, since `Master Storage Box` has its own dedicated card right below).
+  - Bumped 4-segment Beta version to `1.0.4.13` (Android `versionCode = 20`, PWA cache `mcontrol-pwa-v231`).
+
 ## v1.0.4.12 (Beta)
 - **Instant 2-Phase Protocol Test (`phase: "ping"` ➔ `phase: "speed"`) & Fixed Foreign Sink (`internal/api/tunnels.go`, `web/index.html`):**
   - Replaced single-request NDJSON streaming (which proxies/browsers could buffer until completion) with two independent, fast JSON requests backed by an auto-expiring 18s server-side test session:

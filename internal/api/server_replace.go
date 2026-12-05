@@ -91,6 +91,7 @@ func (h *Handler) handleServerReplaceLiveStart(w http.ResponseWriter, r *http.Re
 		serverReq
 		RebuildTunnels bool `json:"rebuild_tunnels"`
 		UpdateDomains  bool `json:"update_domains"`
+		ForceReinstall bool `json:"force_reinstall"`
 	}
 	if !readJSON(w, r, &req) {
 		return
@@ -119,7 +120,7 @@ func (h *Handler) handleServerReplaceLiveStart(w http.ResponseWriter, r *http.Re
 		}
 	}
 
-	endpointChanged := req.Host != oldSrv.Host || req.Port != oldSrv.Port
+	endpointChanged := req.ForceReinstall || req.Host != oldSrv.Host || req.Port != oldSrv.Port
 	if endpointChanged && req.Secret == "" && strings.TrimSpace(oldSrv.Password) == "" {
 		fail(w, http.StatusBadRequest, "SSH password (or Saved Profile) is required when changing the server IP")
 		return
@@ -367,14 +368,29 @@ func (h *Handler) executeServerReplaceLiveJob(
 		}
 	}
 	if probeRes != nil && probeRes.Error != "" {
-		setStep("srv_update", "done", "Saved (SSH warning: "+probeRes.Error+")")
-	} else {
-		det := newV4
-		if newV6 != "" {
-			det += " • " + newV6
-		}
-		setStep("srv_update", "done", det)
+		setStep("srv_update", "failed", "SSH/connection failed: "+probeRes.Error)
+		updJob(func(j *ServerReplaceJob) {
+			for i := range j.Steps {
+				if j.Steps[i].Key != "srv_update" && j.Steps[i].State == "pending" {
+					j.Steps[i].State = "skipped"
+					j.Steps[i].Detail = "Stopped because server is unreachable"
+				}
+			}
+			j.Running = false
+			j.Done = true
+			j.OK = false
+			j.Percent = 100
+			j.Error = "Server connection failed: " + probeRes.Error
+			j.Stage = "Stopped: cannot connect to server (" + probeRes.Error + ")"
+			j.StageFa = "توقف عملیات: اتصال به سرور برقرار نشد (" + probeRes.Error + ")"
+		})
+		return
 	}
+	det := newV4
+	if newV6 != "" {
+		det += " • " + newV6
+	}
+	setStep("srv_update", "done", det)
 
 	updJob(func(j *ServerReplaceJob) {
 		j.Percent = 18
