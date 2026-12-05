@@ -1,3 +1,9 @@
+## v1.0.4.15 (Beta)
+- **Detect Reinstalled Servers in Peer Agent Mode (`internal/api/api.go`):**
+  - When a `peer`-mode server fails `ProbePeer` (e.g. `connection refused` because the OS was reinstalled and `mcontrol-agent` is gone) and has a pinned SSH host key, `probeServer` now performs a fast SSH host-key check.
+  - If `HOST KEY CHANGED` is detected, it surfaces that exact error so the amber-orange **`Server Reinstalled`** button, notification, and 1-click Re-Setup / Delete modal trigger automatically even on Peer-paired nodes.
+  - Bumped 4-segment Beta version to `1.0.4.15` (Android `versionCode = 22`, PWA cache `mcontrol-pwa-v233`).
+
 ## v1.0.4.14 (Beta)
 - **Server Reinstalled / Host Key Changed Recovery Flow (`web/index.html`, `internal/api/server_replace.go`):**
   - Added a dedicated, distinct amber/orange **`Server Reinstalled`** button (`.srv-vbtn.v-reinstalled`, styled like `Tunnel Found`) on both collapsed and expanded server cards whenever `HOST KEY CHANGED` is detected.

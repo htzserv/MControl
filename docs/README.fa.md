@@ -1,6 +1,6 @@
 <div dir="rtl">
 
-# مستندات جامع MControl (نسخه v1.0.4.14 Beta)
+# مستندات جامع MControl (نسخه v1.0.4.15 Beta)
 
 - [سایت تعاملی مستندات (GitHub Pages)](../docs-site/index.html)
 - [مستندات جامع فنی و مهندسی فارسی](./DOCS.fa.md)

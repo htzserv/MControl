@@ -1,5 +1,5 @@
 /* MControl MDesign PWA Service Worker v2 */
-const CACHE_NAME = 'mcontrol-pwa-v232';
+const CACHE_NAME = 'mcontrol-pwa-v233';
 const PRECACHE_URLS = [
   './manifest.json',
   './saas-dnd.js',

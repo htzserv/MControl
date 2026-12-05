@@ -786,6 +786,14 @@ func (h *Handler) probeServer(id int64) (*sshclient.ProbeResult, error) {
 	var p sshclient.ProbeResult
 	if srv.AuthMode == "peer" && srv.PeerCode != "" {
 		p = sshclient.ProbePeer(srv.Host, srv.AgentPort, srv.PeerCode, h.serverSocksProxy(srv))
+		if !p.Online && srv.HostKey != "" {
+			// Peer Agent is unreachable (e.g. connection refused after OS reinstall):
+			// verify SSH host key so reinstalled servers are detected immediately!
+			sshP := sshclient.Probe(h.targetOfSrv(srv))
+			if strings.Contains(sshP.Error, "HOST KEY CHANGED") {
+				p.Error = sshP.Error
+			}
+		}
 		if p.Online && p.InstalledTools == "" {
 			tr := sshclient.PeerExec(srv.Host, srv.AgentPort, srv.PeerCode, sshclient.ToolsVersionProbeScript, 8*time.Second, h.serverSocksProxy(srv))
 			if tr.Err == nil {
