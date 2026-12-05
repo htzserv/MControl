@@ -263,10 +263,10 @@ func main() {
 			http.Redirect(w, r, baseScope, http.StatusFound)
 		}
 	}
-	innerMux.HandleFunc("/advanced-2.html", redirectCleanMode("advanced_2"))
-	innerMux.HandleFunc("/advanced-v2.html", redirectCleanMode("advanced_2"))
+	innerMux.HandleFunc("/advanced-2.html", redirectCleanMode("advanced"))
+	innerMux.HandleFunc("/advanced-v2.html", redirectCleanMode("advanced"))
 	innerMux.HandleFunc("/simple.html", redirectCleanMode("simple"))
-	innerMux.HandleFunc("/index.html", redirectCleanMode(""))
+	innerMux.HandleFunc("/index.html", redirectCleanMode("advanced"))
 
 	resolveRootFile := func(r *http.Request) string {
 		if !store.IsSetupDone() {
@@ -284,14 +284,10 @@ func main() {
 		if mode == "" {
 			mode = strings.ToLower(strings.TrimSpace(store.GetSetting("ui_mode")))
 		}
-		switch mode {
-		case "simple":
+		if mode == "simple" {
 			return "simple.html"
-		case "advanced_2", "advanced_v2":
-			return "advanced-2.html"
-		default:
-			return "index.html"
 		}
+		return "index.html"
 	}
 	innerMux.Handle("/", gzipEmbeddedFileServer(subFS, resolveRootFile))
 

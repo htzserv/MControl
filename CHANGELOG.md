@@ -1,3 +1,14 @@
+## v1.0.4
+- **Minimal Vector SVG Iconography (MDesign):**
+  - Replaced panel-wide emoji icons across Advanced v2, Classic, Simple, and Owner Hub interfaces with unified, theme-adaptive minimal stroke SVG vectors (keeping native country `flagSVG` intact).
+- **Master Outbound (Xray) Overhaul:**
+  - Fixed clicking the Outbound tab jumping to Settings → General (resolved undefined `_GEAR_SVG` crash in `renderSettingsSectionsHub` and hardened `openSettingsTab`/`switchSubTab`).
+  - Fixed Load-Balancing (`leastPing`, `leastLoad`, `roundRobin`, `random`) for Xray-core 26+: detached unnecessary `observatory` from `roundRobin`/`random`, fixed `probeURL` schema, and auto-applied & persisted mode/strategy/probe/node changes cleanly.
+  - Added a dedicated live **Active Outbound** status banner showing running state, mode, active config name/protocol/address/ping (or active LB node pool) and highlighted active rows.
+- **Master Storage Box, Domain Expiry & Stability:**
+  - Moved Master Storage Box strictly into Master Controls (Control Strip & Master Toolbox) with local Master + multi-server `/root` copy.
+  - Included RDAP/WHOIS Domain Expire Date tracking (60d yellow / 30d red alerts), 25s anti-flap tunnel health checker, Trojan TLS auto-enforcement for Xray 26+, and collapsible Engines/Prerequisites update popover.
+
 ## v1.0.3.2
 - **Static Core & Prerequisite Bundle (GitHub + ParsPack Iran Mirror):**
   - Pinned Rust 1.77.2 static `musl` build for Rathole (zero `libssl.so.3` / GLIBC dependency) plus standalone `rathole-linux-amd64` mirror fallback.

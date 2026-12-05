@@ -565,11 +565,11 @@ func (h *Handler) handleSaveUIMode(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	mode := strings.ToLower(strings.TrimSpace(req.Mode))
-	if mode == "advanced_v2" {
-		mode = "advanced_2"
+	if mode == "advanced_v2" || mode == "advanced_2" {
+		mode = "advanced"
 	}
-	if mode != "simple" && mode != "advanced" && mode != "advanced_2" {
-		fail(w, http.StatusBadRequest, "mode must be 'simple', 'advanced', or 'advanced_2'")
+	if mode != "simple" && mode != "advanced" {
+		fail(w, http.StatusBadRequest, "mode must be 'simple' or 'advanced'")
 		return
 	}
 	if err := h.store.SetSetting("ui_mode", mode); err != nil {

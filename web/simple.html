@@ -539,6 +539,30 @@ body.light-mode .mc-fa-card.is-on  .mc-fa-title { color: #047857; }
   #mc-float-alerts { top: 12px; inset-inline-end: 12px; width: calc(100vw - 24px); }
 }
 
+
+/* ═════════ MDESIGN MINIMAL VECTOR SVG ICONS (PANEL-WIDE) ═════════ */
+.mc-vi {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.05em;
+  height: 1.05em;
+  vertical-align: -0.17em;
+  flex-shrink: 0;
+  pointer-events: none;
+  line-height: 1;
+}
+.mc-vi svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+.mc-vi.is-ok { color: var(--green, #10b981); }
+.mc-vi.is-err { color: var(--red, #ef4444); }
+.mc-vi.is-warn { color: var(--yellow, #f59e0b); }
+.mc-vi.is-info { color: var(--sky, #38bdf8); }
+.mc-vi.is-accent { color: var(--accent, #38bdf8); }
+
 </style>
 </head>
 <body>
@@ -555,7 +579,7 @@ body.light-mode .mc-fa-card.is-on  .mc-fa-title { color: #047857; }
       <button type="submit" id="sl-btn" class="btn btn-primary btn-lg" style="width:100%; margin-top:6px;" data-t="sign_in">ورود به پنل</button>
     </form>
     <div class="flexw" style="justify-content:center; margin-top:16px;">
-      <button type="button" class="btn btn-sm pwa-hide" onclick="switchUIMode('advanced_2')">🚀 <span data-t="mode_v2">پیشرفته نسخه ۲</span></button>
+      <button type="button" class="btn btn-sm pwa-hide" onclick="switchUIMode('advanced')"><span class="mc-vi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 16.5c-1.5 1.26-2 5-2 5s3.74-.5 5-2c.71-.84.7-2.13-.09-2.91a2.18 2.18 0 0 0-2.91-.09z"/><path d="m12 15-3-3a22 22 0 0 1 2-3.95A12.88 12.88 0 0 1 22 2c0 2.72-.78 7.5-6 11a22.35 22.35 0 0 1-4 2z"/><path d="M9 12H4s.55-3.03 2-4c1.62-1.08 5 0 5 0"/><path d="M12 15v5s3.03-.55 4-2c1.08-1.62 0-5 0-5"/></svg></span> <span data-t="mode_v2">پیشرفته نسخه ۲</span></button>
       <button type="button" class="btn btn-sm" onclick="toggleSimpleLang()" id="sl-lang-btn">EN</button>
     </div>
   </div>
@@ -571,18 +595,18 @@ body.light-mode .mc-fa-card.is-on  .mc-fa-title { color: #047857; }
 
     <nav class="nav-pills" aria-label="Main">
       <button type="button" class="nav-btn active" id="sn-home" onclick="goTab('home')">🏠 <span data-t="tab_home">خانه</span></button>
-      <button type="button" class="nav-btn" id="sn-servers" onclick="goTab('servers')">🖥️ <span data-t="tab_servers">سرورها</span></button>
-      <button type="button" class="nav-btn" id="sn-tunnels" onclick="goTab('tunnels')">⚡ <span data-t="tab_tunnels">تانل‌ها</span></button>
-      <button type="button" class="nav-btn" id="sn-settings" onclick="goTab('settings')">⚙️ <span data-t="tab_settings">تنظیمات</span></button>
+      <button type="button" class="nav-btn" id="sn-servers" onclick="goTab('servers')"><span class="mc-vi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg></span> <span data-t="tab_servers">سرورها</span></button>
+      <button type="button" class="nav-btn" id="sn-tunnels" onclick="goTab('tunnels')"><span class="mc-vi is-accent" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg></span> <span data-t="tab_tunnels">تانل‌ها</span></button>
+      <button type="button" class="nav-btn" id="sn-settings" onclick="goTab('settings')"><span class="mc-vi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></span> <span data-t="tab_settings">تنظیمات</span></button>
     </nav>
 
     <div class="top-actions">
       <button type="button" class="icon-pill" id="s-lic-pill" onclick="goTab('settings')">
-        <span id="s-lic-ico">👤</span>
+        <span id="s-lic-ico"><span class="mc-vi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg></span></span>
         <span id="s-lic-lbl">—</span>
         <span id="s-lic-tmr" class="mono" style="display:none; font-size:.7rem;"></span>
       </button>
-      <button type="button" class="icon-pill" onclick="toggleSimpleTheme()" title="Theme">🌓</button>
+      <button type="button" class="icon-pill" onclick="toggleSimpleTheme()" title="Theme"><span class="mc-vi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg></span></button>
       <button type="button" class="icon-pill" onclick="toggleSimpleLang()" id="s-lang-btn">EN</button>
     </div>
   </header>
@@ -595,10 +619,10 @@ body.light-mode .mc-fa-card.is-on  .mc-fa-title { color: #047857; }
     </div>
   </div>
   <div id="s-grace-bar" class="alert-bar warn">
-    <div class="flexw" style="flex:1;"><span id="s-grace-ico">⏳</span><span id="s-grace-txt"></span></div>
+    <div class="flexw" style="flex:1;"><span id="s-grace-ico"><span class="mc-vi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg></span></span><span id="s-grace-txt"></span></div>
     <div class="flexw">
       <span id="s-grace-cd" class="chip mono hidden" style="color:var(--yellow); font-weight:900;"></span>
-      <button type="button" class="btn btn-primary btn-sm" onclick="goTab('settings')">🔑 <span data-t="renew_btn">تمدید لایسنس</span></button>
+      <button type="button" class="btn btn-primary btn-sm" onclick="goTab('settings')"><span class="mc-vi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round"><circle cx="7.5" cy="15.5" r="5.5"/><path d="m21 2-9.6 9.6"/><path d="m15.5 7.5 3 3L22 7l-3-3"/></svg></span> <span data-t="renew_btn">تمدید لایسنس</span></button>
     </div>
   </div>
 
@@ -606,14 +630,14 @@ body.light-mode .mc-fa-card.is-on  .mc-fa-title { color: #047857; }
   <section id="sp-home">
     <div class="card hero-card" id="s-hero">
       <div class="flexw" style="gap:16px; flex:1; min-width:240px;">
-        <div class="hero-ico" id="s-hero-ico">✨</div>
+        <div class="hero-ico" id="s-hero-ico"><span class="mc-vi is-accent" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3 1.9 5.8a2 2 0 0 0 1.28 1.28L21 12l-5.8 1.9a2 2 0 0 0-1.28 1.28L12 21l-1.9-5.8a2 2 0 0 0-1.28-1.28L3 12l5.8-1.9a2 2 0 0 0 1.28-1.28L12 3Z"/></svg></span></div>
         <div>
           <h1 class="hero-title" id="s-hero-title">...</h1>
           <p class="hero-sub" id="s-hero-sub">...</p>
         </div>
       </div>
       <div class="flexw">
-        <button type="button" class="btn btn-primary btn-lg" onclick="openTunnelWizard()">⚡ <span data-t="new_tun">ساخت تانل جدید</span></button>
+        <button type="button" class="btn btn-primary btn-lg" onclick="openTunnelWizard()"><span class="mc-vi is-accent" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg></span> <span data-t="new_tun">ساخت تانل جدید</span></button>
         <button type="button" class="btn btn-lg" onclick="openAddServerModal('iran')">+ <span data-t="add_srv">افزودن سرور</span></button>
       </div>
     </div>
@@ -627,10 +651,10 @@ body.light-mode .mc-fa-card.is-on  .mc-fa-title { color: #047857; }
     <div class="card">
       <div class="between" style="margin-bottom:14px;">
         <div>
-          <h3 style="margin:0; font-size:1.02rem;" data-t="guide_title">🚀 راهنمای سریع شروع</h3>
+          <h3 style="margin:0; font-size:1.02rem;" data-t="guide_title"><span class="mc-vi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 16.5c-1.5 1.26-2 5-2 5s3.74-.5 5-2c.71-.84.7-2.13-.09-2.91a2.18 2.18 0 0 0-2.91-.09z"/><path d="m12 15-3-3a22 22 0 0 1 2-3.95A12.88 12.88 0 0 1 22 2c0 2.72-.78 7.5-6 11a22.35 22.35 0 0 1-4 2z"/><path d="M9 12H4s.55-3.03 2-4c1.62-1.08 5 0 5 0"/><path d="M12 15v5s3.03-.55 4-2c1.08-1.62 0-5 0-5"/></svg></span> راهنمای سریع شروع</h3>
           <div class="hint" data-t="guide_sub">برای راه‌اندازی کامل، این ۳ قدم ساده را انجام دهید:</div>
         </div>
-        <button type="button" class="btn btn-sm" onclick="probeAllSimple()">🔄 <span data-t="refresh_all">بررسی همه</span></button>
+        <button type="button" class="btn btn-sm" onclick="probeAllSimple()"><span class="mc-vi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg></span> <span data-t="refresh_all">بررسی همه</span></button>
       </div>
       <div class="step-grid">
         <div class="step-card" id="step-1">
@@ -657,7 +681,7 @@ body.light-mode .mc-fa-card.is-on  .mc-fa-title { color: #047857; }
             <div style="font-weight:900; font-size:.92rem;" data-t="s3_t">ساخت اولین تانل</div>
             <div class="hint" data-t="s3_d">پروتکل دلخواه و پورت‌ها را انتخاب کنید.</div>
           </div>
-          <button type="button" class="btn btn-sm btn-ok" onclick="openTunnelWizard()" data-t="s3_b">⚡ ساخت تانل</button>
+          <button type="button" class="btn btn-sm btn-ok" onclick="openTunnelWizard()" data-t="s3_b"><span class="mc-vi is-accent" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg></span> ساخت تانل</button>
         </div>
       </div>
     </div>
@@ -667,12 +691,12 @@ body.light-mode .mc-fa-card.is-on  .mc-fa-title { color: #047857; }
   <section id="sp-servers" class="hidden">
     <div class="between" style="margin-bottom:12px;">
       <div>
-        <h2 style="margin:0; font-size:1.18rem;">🖥️ <span data-t="tab_servers">سرورها</span></h2>
+        <h2 style="margin:0; font-size:1.18rem;"><span class="mc-vi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg></span> <span data-t="tab_servers">سرورها</span></h2>
         <div class="hint" data-t="srv_sub">وضعیت همه سرورها به‌صورت خودکار بررسی می‌شود</div>
       </div>
       <div class="flexw">
-        <button type="button" class="btn btn-sm" id="btn-s-notify" onclick="toggleSimpleSrvNotify()" title="Browser offline alerts">🔕</button>
-        <button type="button" class="btn btn-sm" onclick="probeAllSimple()">🔄 <span data-t="check_now">بررسی همه</span></button>
+        <button type="button" class="btn btn-sm" id="btn-s-notify" onclick="toggleSimpleSrvNotify()" title="Browser offline alerts"><span class="mc-vi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg></span></button>
+        <button type="button" class="btn btn-sm" onclick="probeAllSimple()"><span class="mc-vi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg></span> <span data-t="check_now">بررسی همه</span></button>
         <button type="button" class="btn btn-primary" onclick="openAddServerModal('iran')">+ <span data-t="add_srv">افزودن سرور</span></button>
       </div>
     </div>
@@ -682,8 +706,8 @@ body.light-mode .mc-fa-card.is-on  .mc-fa-title { color: #047857; }
     <div id="s-cat-actions" class="between hidden" style="margin-bottom:10px; padding:8px 14px; border-radius:16px; background:var(--surface); border:1px solid var(--border);">
       <strong id="s-cat-active-lbl" style="font-size:.86rem;"></strong>
       <div class="flexw">
-        <button type="button" class="btn btn-sm" onclick="openSimpleCatModal(_sActiveCat)">✏️ <span data-t="edit">ویرایش</span></button>
-        <button type="button" class="btn btn-danger btn-sm" onclick="deleteSimpleCat(_sActiveCat)">🗑️ <span data-t="del">حذف</span></button>
+        <button type="button" class="btn btn-sm" onclick="openSimpleCatModal(_sActiveCat)"><span class="mc-vi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg></span> <span data-t="edit">ویرایش</span></button>
+        <button type="button" class="btn btn-danger btn-sm" onclick="deleteSimpleCat(_sActiveCat)"><span class="mc-vi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg></span> <span data-t="del">حذف</span></button>
       </div>
     </div>
 
@@ -703,7 +727,7 @@ body.light-mode .mc-fa-card.is-on  .mc-fa-title { color: #047857; }
       </div>
       <div class="card">
         <div class="between" style="margin-bottom:12px;">
-          <h3 style="margin:0; font-size:.98rem;">🌍 <span data-t="for_srvs">سرورهای خارج</span></h3>
+          <h3 style="margin:0; font-size:.98rem;"><span class="mc-vi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg></span> <span data-t="for_srvs">سرورهای خارج</span></h3>
           <button type="button" class="btn btn-sm" onclick="openAddServerModal('foreign')">+ <span data-t="add_for">افزودن خارج</span></button>
         </div>
         <div class="grid2" id="s-srv-for-list"></div>
@@ -715,12 +739,12 @@ body.light-mode .mc-fa-card.is-on  .mc-fa-title { color: #047857; }
   <section id="sp-tunnels" class="hidden">
     <div class="between" style="margin-bottom:14px;">
       <div>
-        <h2 style="margin:0; font-size:1.18rem;">⚡ <span data-t="tab_tunnels">تانل‌ها</span></h2>
+        <h2 style="margin:0; font-size:1.18rem;"><span class="mc-vi is-accent" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg></span> <span data-t="tab_tunnels">تانل‌ها</span></h2>
         <div class="hint" data-t="tun_sub">وضعیت اتصال واقعی، پینگ و سرعت هر ۳ ثانیه به‌روزرسانی می‌شود</div>
       </div>
       <div class="flexw">
-        <button type="button" class="btn btn-sm" onclick="refreshSimpleTunnelsLive()">🔄 <span data-t="refresh">بروزرسانی</span></button>
-        <button type="button" class="btn btn-primary" onclick="openTunnelWizard()">⚡ <span data-t="new_tun">ساخت تانل جدید</span></button>
+        <button type="button" class="btn btn-sm" onclick="refreshSimpleTunnelsLive()"><span class="mc-vi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg></span> <span data-t="refresh">بروزرسانی</span></button>
+        <button type="button" class="btn btn-primary" onclick="openTunnelWizard()"><span class="mc-vi is-accent" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg></span> <span data-t="new_tun">ساخت تانل جدید</span></button>
       </div>
     </div>
     <div id="s-tunnels-list"></div>
@@ -730,12 +754,12 @@ body.light-mode .mc-fa-card.is-on  .mc-fa-title { color: #047857; }
   <section id="sp-monitor" class="hidden">
     <div class="between" style="margin-bottom:14px;">
       <div>
-        <h2 style="margin:0; font-size:1.18rem;">📡 <span data-t="tab_monitor">مانیتورینگ</span></h2>
+        <h2 style="margin:0; font-size:1.18rem;"><span class="mc-vi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round"><path d="M4.9 19.1C1 15.2 1 8.8 4.9 4.9"/><path d="M7.8 16.2c-2.3-2.3-2.3-6.1 0-8.5"/><circle cx="12" cy="12" r="2"/><path d="M16.2 7.8c2.3 2.3 2.3 6.1 0 8.5"/><path d="M19.1 4.9C23 8.8 23 15.1 19.1 19"/></svg></span> <span data-t="tab_monitor">مانیتورینگ</span></h2>
         <div class="hint" data-t="mon_sub">بررسی مداوم در دسترس بودن سرورها، تانل‌ها و دامنه‌ها</div>
       </div>
       <div class="flexw">
-        <button type="button" class="btn btn-sm" onclick="importMonitors('servers')">📥 <span data-t="imp_srvs">افزودن خودکار سرورها</span></button>
-        <button type="button" class="btn btn-sm" onclick="importMonitors('tunnels')">📥 <span data-t="imp_tuns">افزودن خودکار تانل‌ها</span></button>
+        <button type="button" class="btn btn-sm" onclick="importMonitors('servers')"><span class="mc-vi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg></span> <span data-t="imp_srvs">افزودن خودکار سرورها</span></button>
+        <button type="button" class="btn btn-sm" onclick="importMonitors('tunnels')"><span class="mc-vi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg></span> <span data-t="imp_tuns">افزودن خودکار تانل‌ها</span></button>
         <button type="button" class="btn btn-primary" onclick="openMonitorModal(0)">+ <span data-t="new_mon">مانیتور جدید</span></button>
       </div>
     </div>
@@ -752,7 +776,7 @@ body.light-mode .mc-fa-card.is-on  .mc-fa-title { color: #047857; }
     <div class="card">
       <div class="between" style="margin-bottom:10px;">
         <h3 style="margin:0; font-size:.98rem;" data-t="mon_inc_title">🕒 رویدادهای اخیر مانیتورینگ</h3>
-        <button type="button" class="btn btn-sm" onclick="loadMonitors()">🔄 <span data-t="refresh">بروزرسانی</span></button>
+        <button type="button" class="btn btn-sm" onclick="loadMonitors()"><span class="mc-vi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg></span> <span data-t="refresh">بروزرسانی</span></button>
       </div>
       <div id="s-mon-incidents"></div>
     </div>
@@ -762,23 +786,18 @@ body.light-mode .mc-fa-card.is-on  .mc-fa-title { color: #047857; }
   <section id="sp-settings" class="hidden">
     <div class="card pwa-hide" id="s-mode-card" style="border-color:color-mix(in srgb, var(--accent) 48%, var(--border));">
       <div style="margin-bottom:14px;">
-        <h3 style="margin:0 0 4px; color:var(--accent);" data-t="mode_title">🎛️ حالت نمایش پنل</h3>
+        <h3 style="margin:0 0 4px; color:var(--accent);" data-t="mode_title"><span class="mc-vi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/></svg></span> حالت نمایش پنل</h3>
         <div class="hint" data-t="mode_sub">هر زمان بدون از دست دادن اطلاعات می‌توانید بین سه رابط کاربری جابه‌جا شوید.</div>
       </div>
       <div class="grid2">
         <button type="button" class="choice-card selected" onclick="switchUIMode('simple')">
-          <div class="between"><span class="choice-title">✨ <span data-t="mode_simple">حالت ساده</span></span><span class="status-pill ok"><span class="sdot"></span><span data-t="active_lbl">فعال</span></span></div>
+          <div class="between"><span class="choice-title"><span class="mc-vi is-accent" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3 1.9 5.8a2 2 0 0 0 1.28 1.28L21 12l-5.8 1.9a2 2 0 0 0-1.28 1.28L12 21l-1.9-5.8a2 2 0 0 0-1.28-1.28L3 12l5.8-1.9a2 2 0 0 0 1.28-1.28L12 3Z"/></svg></span> <span data-t="mode_simple">حالت ساده</span></span><span class="status-pill ok"><span class="sdot"></span><span data-t="active_lbl">فعال</span></span></div>
           <span class="choice-desc" data-t="mode_simple_desc">منوی خلوت و راحت با دسترسی کامل به سرورها، همه تانل‌ها و مانیتورینگ.</span>
         </button>
 
-        <button type="button" class="choice-card" onclick="switchUIMode('advanced_2')">
-          <div class="between"><span class="choice-title">🚀 <span data-t="mode_v2">پیشرفته نسخه ۲</span></span><span class="chip" data-t="switch_lbl">انتخاب</span></div>
-          <span class="choice-desc" data-t="mode_v2_desc">رابط پیشرفته کاملاً بازطراحی‌شده، یکدست و تمیز با تمام ابزارهای حرفه‌ای.</span>
-        </button>
-
         <button type="button" class="choice-card" onclick="switchUIMode('advanced')">
-          <div class="between"><span class="choice-title">🛠️ <span data-t="mode_classic">پیشرفته کلاسیک</span></span><span class="chip" data-t="switch_lbl">انتخاب</span></div>
-          <span class="choice-desc" data-t="mode_classic_desc">نسخه کامل قبلی پنل به همراه استودیوی تم و دسته تم جدید.</span>
+          <div class="between"><span class="choice-title"><span class="mc-vi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 16.5c-1.5 1.26-2 5-2 5s3.74-.5 5-2c.71-.84.7-2.13-.09-2.91a2.18 2.18 0 0 0-2.91-.09z"/><path d="m12 15-3-3a22 22 0 0 1 2-3.95A12.88 12.88 0 0 1 22 2c0 2.72-.78 7.5-6 11a22.35 22.35 0 0 1-4 2z"/><path d="M9 12H4s.55-3.03 2-4c1.62-1.08 5 0 5 0"/><path d="M12 15v5s3.03-.55 4-2c1.08-1.62 0-5 0-5"/></svg></span> <span data-t="mode_v2">پیشرفته نسخه ۲</span></span><span class="chip" data-t="switch_lbl">انتخاب</span></div>
+          <span class="choice-desc" data-t="mode_v2_desc">رابط پیشرفته کاملاً بازطراحی‌شده، یکدست و تمیز با تمام ابزارهای حرفه‌ای.</span>
         </button>
 
       </div>
@@ -786,10 +805,10 @@ body.light-mode .mc-fa-card.is-on  .mc-fa-title { color: #047857; }
 
     <div class="card">
       <div class="between" style="margin-bottom:12px;">
-        <h3 style="margin:0;" data-t="app_title">🎨 رنگ‌بندی، ظاهر و زبان</h3>
+        <h3 style="margin:0;" data-t="app_title"><span class="mc-vi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round"><circle cx="13.5" cy="6.5" r=".5" fill="currentColor"/><circle cx="17.5" cy="10.5" r=".5" fill="currentColor"/><circle cx="8.5" cy="7.5" r=".5" fill="currentColor"/><circle cx="6.5" cy="12.5" r=".5" fill="currentColor"/><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.926 0 1.648-.746 1.648-1.688 0-.437-.18-.835-.437-1.125-.29-.289-.438-.652-.438-1.125a1.64 1.64 0 0 1 1.668-1.668h1.996c3.051 0 5.555-2.503 5.555-5.554C21.965 6.012 17.461 2 12 2z"/></svg></span> رنگ‌بندی، ظاهر و زبان</h3>
         <div class="flexw">
-          <button type="button" class="btn btn-sm" onclick="toggleSimpleTheme()">🌓 <span id="s-theme-lbl">تاریک</span></button>
-          <button type="button" class="btn btn-sm" onclick="toggleSimpleLang()">🌐 <span id="s-lang-lbl">فارسی</span></button>
+          <button type="button" class="btn btn-sm" onclick="toggleSimpleTheme()"><span class="mc-vi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg></span> <span id="s-theme-lbl">تاریک</span></button>
+          <button type="button" class="btn btn-sm" onclick="toggleSimpleLang()"><span class="mc-vi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg></span> <span id="s-lang-lbl">فارسی</span></button>
         </div>
       </div>
       <div class="pal-grid" id="s-pal-grid"></div>
@@ -798,12 +817,12 @@ body.light-mode .mc-fa-card.is-on  .mc-fa-title { color: #047857; }
     <div class="card">
       <div class="between" style="margin-bottom:12px;">
         <div>
-          <h3 style="margin:0 0 4px;" data-t="lic_title">🔑 اشتراک و لایسنس</h3>
+          <h3 style="margin:0 0 4px;" data-t="lic_title"><span class="mc-vi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round"><circle cx="7.5" cy="15.5" r="5.5"/><path d="m21 2-9.6 9.6"/><path d="m15.5 7.5 3 3L22 7l-3-3"/></svg></span> اشتراک و لایسنس</h3>
           <div class="hint" id="s-lic-desc">...</div>
         </div>
         <div class="flexw">
-          <button type="button" class="btn btn-warn btn-sm hidden" id="s-btn-owner-hub" onclick="openSimpleOwnerHub()">👑 <span data-t="owner_hub">مدیریت لایسنس‌ها</span></button>
-          <button type="button" class="btn btn-sm" onclick="syncSimpleLicense()">🔄 <span data-t="sync">همگام‌سازی</span></button>
+          <button type="button" class="btn btn-warn btn-sm hidden" id="s-btn-owner-hub" onclick="openSimpleOwnerHub()"><span class="mc-vi is-warn" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round"><path d="m2 4 3 12h14l3-12-6 7-4-7-4 7-6-7zm3 16h14"/></svg></span> <span data-t="owner_hub">مدیریت لایسنس‌ها</span></button>
+          <button type="button" class="btn btn-sm" onclick="syncSimpleLicense()"><span class="mc-vi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg></span> <span data-t="sync">همگام‌سازی</span></button>
         </div>
       </div>
       <div class="grid2" style="margin-bottom:12px;">
@@ -818,7 +837,7 @@ body.light-mode .mc-fa-card.is-on  .mc-fa-title { color: #047857; }
 
     <div class="grid2">
       <div class="card">
-        <h3 style="margin:0 0 10px;" data-t="pw_title">🔐 تغییر رمز ورود</h3>
+        <h3 style="margin:0 0 10px;" data-t="pw_title"><span class="mc-vi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg></span> تغییر رمز ورود</h3>
         <div class="field"><label data-t="pw_cur">رمز فعلی</label><input id="s-pw-cur" type="password"></div>
         <div class="field"><label data-t="pw_new">رمز جدید</label><input id="s-pw-new" type="password"></div>
         <button type="button" class="btn btn-warn" onclick="changeSimplePass()" data-t="pw_save">ذخیره رمز جدید</button>
@@ -827,14 +846,14 @@ body.light-mode .mc-fa-card.is-on  .mc-fa-title { color: #047857; }
       <div class="card" style="display:flex; flex-direction:column; justify-content:space-between; gap:12px;">
         <div>
           <div class="between" style="margin-bottom:8px;">
-            <h3 style="margin:0;" data-t="maint_title">🔄 بروزرسانی و بکاپ</h3>
-            <span class="chip mono" id="s-upd-ver-chip">v1.0.3.2</span>
+            <h3 style="margin:0;" data-t="maint_title"><span class="mc-vi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg></span> بروزرسانی و بکاپ</h3>
+            <span class="chip mono" id="s-upd-ver-chip">v1.0.4</span>
           </div>
           <div class="hint" id="s-upd-status" style="margin-bottom:12px;" data-t="maint_sub">وضعیت آپدیت پنل و نسخه PWA را بررسی یا بروزرسانی کنید.</div>
           <div class="flexw" style="gap:7px;">
-            <button type="button" class="btn btn-primary btn-sm" id="s-btn-chk-upd" onclick="checkSimpleUpdates(true)">🔍 <span data-t="chk_upd">بررسی آپدیت</span></button>
+            <button type="button" class="btn btn-primary btn-sm" id="s-btn-chk-upd" onclick="checkSimpleUpdates(true)"><span class="mc-vi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg></span> <span data-t="chk_upd">بررسی آپدیت</span></button>
             <button type="button" class="btn btn-ok btn-sm" onclick="runSimpleUpdate('mirror')">⬆️ <span data-t="upd_ir">آپدیت پنل (ایران)</span></button>
-            <button type="button" class="btn btn-sm" onclick="runSimpleUpdate('github')">🌍 <span data-t="upd_gh">آپدیت (گیت‌هاب)</span></button>
+            <button type="button" class="btn btn-sm" onclick="runSimpleUpdate('github')"><span class="mc-vi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg></span> <span data-t="upd_gh">آپدیت (گیت‌هاب)</span></button>
             <button type="button" class="btn btn-warn btn-sm" onclick="refreshSimplePWAApp()">📲 <span data-t="upd_pwa">بروزرسانی اپ (PWA)</span></button>
             <button type="button" class="btn btn-sm" onclick="downloadSimpleBackup()">⬇️ <span data-t="dl_bak">دانلود بکاپ</span></button>
           </div>
@@ -849,9 +868,9 @@ body.light-mode .mc-fa-card.is-on  .mc-fa-title { color: #047857; }
 
 <nav class="mob-bar" id="s-mob-bar">
   <button type="button" class="mob-btn active" id="sm-home" onclick="goTab('home')"><span class="mi">🏠</span><span data-t="tab_home">خانه</span></button>
-  <button type="button" class="mob-btn" id="sm-servers" onclick="goTab('servers')"><span class="mi">🖥️</span><span data-t="tab_servers">سرورها</span></button>
-  <button type="button" class="mob-btn" id="sm-tunnels" onclick="goTab('tunnels')"><span class="mi">⚡</span><span data-t="tab_tunnels">تانل‌ها</span></button>
-  <button type="button" class="mob-btn" id="sm-settings" onclick="goTab('settings')"><span class="mi">⚙️</span><span data-t="tab_settings">تنظیمات</span></button>
+  <button type="button" class="mob-btn" id="sm-servers" onclick="goTab('servers')"><span class="mi"><span class="mc-vi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg></span></span><span data-t="tab_servers">سرورها</span></button>
+  <button type="button" class="mob-btn" id="sm-tunnels" onclick="goTab('tunnels')"><span class="mi"><span class="mc-vi is-accent" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg></span></span><span data-t="tab_tunnels">تانل‌ها</span></button>
+  <button type="button" class="mob-btn" id="sm-settings" onclick="goTab('settings')"><span class="mi"><span class="mc-vi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></span></span><span data-t="tab_settings">تنظیمات</span></button>
 </nav>
 
 <div class="modal-bg" id="m-srv">
@@ -866,7 +885,7 @@ body.light-mode .mc-fa-card.is-on  .mc-fa-title { color: #047857; }
       <label data-t="ms_where">موقعیت سرور</label>
       <div class="grid2">
         <button type="button" class="choice-card selected" id="ms-role-iran" onclick="pickSrvRole('iran')"><span class="choice-title">🇮🇷 <span data-t="role_iran">سرور ایران</span></span><span class="choice-desc" data-t="role_iran_d">سرور ورودی داخل ایران</span></button>
-        <button type="button" class="choice-card" id="ms-role-foreign" onclick="pickSrvRole('foreign')"><span class="choice-title">🌍 <span data-t="role_for">سرور خارج</span></span><span class="choice-desc" data-t="role_for_d">سرور مقصد خارج از کشور</span></button>
+        <button type="button" class="choice-card" id="ms-role-foreign" onclick="pickSrvRole('foreign')"><span class="choice-title"><span class="mc-vi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg></span> <span data-t="role_for">سرور خارج</span></span><span class="choice-desc" data-t="role_for_d">سرور مقصد خارج از کشور</span></button>
       </div>
     </div>
     <div class="grid2">
@@ -892,7 +911,7 @@ body.light-mode .mc-fa-card.is-on  .mc-fa-title { color: #047857; }
   <div class="card modal-box">
     <div class="between" style="margin-bottom:14px;">
       <div>
-        <h3 style="margin:0;" data-t="mt_title">⚡ ساخت تانل جدید</h3>
+        <h3 style="margin:0;" data-t="mt_title"><span class="mc-vi is-accent" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg></span> ساخت تانل جدید</h3>
         <div class="hint" data-t="mt_sub">تمام موتورهای تانل در دسترس هستند؛ پورت آزاد و توکن خودکار ساخته می‌شوند.</div>
       </div>
       <button type="button" class="btn btn-sm" onclick="closeM('m-tun')">✕</button>
@@ -945,7 +964,7 @@ body.light-mode .mc-fa-card.is-on  .mc-fa-title { color: #047857; }
     </details>
     <div class="flexw" style="justify-content:flex-end;">
       <button type="button" class="btn" onclick="closeM('m-tun')" data-t="cancel">انصراف</button>
-      <button type="button" class="btn btn-primary" id="mt-create-btn" onclick="createSimpleTunnel()" data-t="mt_create">✨ ساخت و اتصال</button>
+      <button type="button" class="btn btn-primary" id="mt-create-btn" onclick="createSimpleTunnel()" data-t="mt_create"><span class="mc-vi is-accent" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3 1.9 5.8a2 2 0 0 0 1.28 1.28L21 12l-5.8 1.9a2 2 0 0 0-1.28 1.28L12 21l-1.9-5.8a2 2 0 0 0-1.28-1.28L3 12l5.8-1.9a2 2 0 0 0 1.28-1.28L12 3Z"/></svg></span> ساخت و اتصال</button>
     </div>
   </div>
 </div>
@@ -994,7 +1013,7 @@ body.light-mode .mc-fa-card.is-on  .mc-fa-title { color: #047857; }
     <h3 id="sts-title" style="margin:0 0 8px;"></h3>
     <p id="sts-desc" class="hint" style="margin:0 0 18px;"></p>
     <div class="flexw" style="justify-content:center;">
-      <button type="button" class="btn btn-primary hidden" id="sts-renew" onclick="closeM('s-tier-splash'); goTab('settings')">🔑 <span data-t="renew_btn">تمدید لایسنس</span></button>
+      <button type="button" class="btn btn-primary hidden" id="sts-renew" onclick="closeM('s-tier-splash'); goTab('settings')"><span class="mc-vi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round"><circle cx="7.5" cy="15.5" r="5.5"/><path d="m21 2-9.6 9.6"/><path d="m15.5 7.5 3 3L22 7l-3-3"/></svg></span> <span data-t="renew_btn">تمدید لایسنس</span></button>
       <button type="button" class="btn" onclick="closeM('s-tier-splash')" data-t="ok_got_it">متوجه شدم</button>
     </div>
   </div>
@@ -1002,7 +1021,7 @@ body.light-mode .mc-fa-card.is-on  .mc-fa-title { color: #047857; }
 
 <div id="s-lock-screen" class="center-screen" style="z-index:2400; background:rgba(4,9,22,.92); backdrop-filter:blur(16px);">
   <div class="card login-card" style="border-color:color-mix(in srgb, var(--red) 60%, var(--border));">
-    <div style="font-size:2.4rem; margin-bottom:10px;">🔒</div>
+    <div style="font-size:2.4rem; margin-bottom:10px;"><span class="mc-vi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg></span></div>
     <h3 style="margin:0 0 8px; color:var(--red);" data-t="locked_title">پنل قفل شده است</h3>
     <p id="s-lock-msg" class="hint" style="margin:0 0 18px;"></p>
     <div class="field"><input id="s-lock-tok" type="text" class="mono"></div>
@@ -1164,7 +1183,7 @@ async function api(path, method, body) {
 }
 
 async function switchUIMode(mode) {
-  if (mode === 'advanced_v2') mode = 'advanced_2';
+  if (mode === 'advanced_v2' || mode === 'advanced_2') mode = 'advanced';
   ls.set('mc_ui_mode', mode);
   try { document.cookie = 'mc_ui_mode=' + encodeURIComponent(mode) + '; path=/; max-age=31536000; SameSite=Lax'; } catch (e) {}
   if (token) { try { await api('api/ui/mode', 'POST', { mode }); } catch (e) {} }
@@ -1609,7 +1628,7 @@ setTimeout(syncSimpleNotifyBtn, 150);
 <div class="modal-bg" id="m-cat">
   <div class="card modal-box" style="max-width:440px;">
     <div class="between" style="margin-bottom:12px;">
-      <h3 style="margin:0;" id="mc-title">📁 دسته جدید</h3>
+      <h3 style="margin:0;" id="mc-title"><span class="mc-vi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg></span> دسته جدید</h3>
       <button type="button" class="btn btn-sm" onclick="closeM('m-cat')">✕</button>
     </div>
     <input type="hidden" id="mc-id" value="">
@@ -1621,13 +1640,13 @@ setTimeout(syncSimpleNotifyBtn, 150);
     <div class="field">
       <label id="mc-lbl-ico">آیکون</label>
       <div class="cat-ico-row" id="mc-ico-row">
-        <button type="button" class="cat-ico-btn active" onclick="pickSimpleCatIcon('⭐', this)">⭐</button>
-        <button type="button" class="cat-ico-btn" onclick="pickSimpleCatIcon('🚀', this)">🚀</button>
+        <button type="button" class="cat-ico-btn active" onclick="pickSimpleCatIcon('⭐', this)"><span class="mc-vi is-warn" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg></span></button>
+        <button type="button" class="cat-ico-btn" onclick="pickSimpleCatIcon('🚀', this)"><span class="mc-vi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 16.5c-1.5 1.26-2 5-2 5s3.74-.5 5-2c.71-.84.7-2.13-.09-2.91a2.18 2.18 0 0 0-2.91-.09z"/><path d="m12 15-3-3a22 22 0 0 1 2-3.95A12.88 12.88 0 0 1 22 2c0 2.72-.78 7.5-6 11a22.35 22.35 0 0 1-4 2z"/><path d="M9 12H4s.55-3.03 2-4c1.62-1.08 5 0 5 0"/><path d="M12 15v5s3.03-.55 4-2c1.08-1.62 0-5 0-5"/></svg></span></button>
         <button type="button" class="cat-ico-btn" onclick="pickSimpleCatIcon('🎮', this)">🎮</button>
-        <button type="button" class="cat-ico-btn" onclick="pickSimpleCatIcon('🛡️', this)">🛡️</button>
+        <button type="button" class="cat-ico-btn" onclick="pickSimpleCatIcon('🛡️', this)"><span class="mc-vi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg></span></button>
         <button type="button" class="cat-ico-btn" onclick="pickSimpleCatIcon('🏢', this)">🏢</button>
-        <button type="button" class="cat-ico-btn" onclick="pickSimpleCatIcon('🔥', this)">🔥</button>
-        <button type="button" class="cat-ico-btn" onclick="pickSimpleCatIcon('💎', this)">💎</button>
+        <button type="button" class="cat-ico-btn" onclick="pickSimpleCatIcon('🔥', this)"><span class="mc-vi is-warn" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round"><path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z"/></svg></span></button>
+        <button type="button" class="cat-ico-btn" onclick="pickSimpleCatIcon('💎', this)"><span class="mc-vi is-accent" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3 1.9 5.8a2 2 0 0 0 1.28 1.28L21 12l-5.8 1.9a2 2 0 0 0-1.28 1.28L12 21l-1.9-5.8a2 2 0 0 0-1.28-1.28L3 12l5.8-1.9a2 2 0 0 0 1.28-1.28L12 3Z"/></svg></span></button>
       </div>
     </div>
     <div class="field">
@@ -1802,7 +1821,7 @@ async function checkSimpleUpdates(showToast) {
   try {
     const r = await api('api/update/check');
     if (r && r.ok) {
-      const cur = r.current || '1.0.3.2';
+      const cur = r.current || '1.0.4';
       const lat = r.latest || cur;
       if (chip) chip.textContent = 'v' + cur;
       if (r.update_available) {
@@ -1875,5 +1894,127 @@ async function refreshSimplePWAApp() {
 })();
 </script>
 
+
+<script>
+
+/* ═════════ MDESIGN UNIVERSAL MINIMAL VECTOR ICONIZER ═════════ */
+(function initMDesignVectorIcons() {
+  const VI_DEFS = {"check":["<polyline points=\"20 6 9 17 4 12\"/>","is-ok"],"check_c":["<path d=\"M22 11.08V12a10 10 0 1 1-5.93-9.14\"/><polyline points=\"22 4 12 14.01 9 11.01\"/>","is-ok"],"x":["<line x1=\"18\" y1=\"6\" x2=\"6\" y2=\"18\"/><line x1=\"6\" y1=\"6\" x2=\"18\" y2=\"18\"/>","is-err"],"x_c":["<circle cx=\"12\" cy=\"12\" r=\"10\"/><line x1=\"15\" y1=\"9\" x2=\"9\" y2=\"15\"/><line x1=\"9\" y1=\"9\" x2=\"15\" y2=\"15\"/>","is-err"],"zap":["<polygon points=\"13 2 3 14 12 14 11 22 21 10 12 10 13 2\"/>","is-accent"],"rocket":["<path d=\"M4.5 16.5c-1.5 1.26-2 5-2 5s3.74-.5 5-2c.71-.84.7-2.13-.09-2.91a2.18 2.18 0 0 0-2.91-.09z\"/><path d=\"m12 15-3-3a22 22 0 0 1 2-3.95A12.88 12.88 0 0 1 22 2c0 2.72-.78 7.5-6 11a22.35 22.35 0 0 1-4 2z\"/><path d=\"M9 12H4s.55-3.03 2-4c1.62-1.08 5 0 5 0\"/><path d=\"M12 15v5s3.03-.55 4-2c1.08-1.62 0-5 0-5\"/>",""],"radio":["<path d=\"M4.9 19.1C1 15.2 1 8.8 4.9 4.9\"/><path d=\"M7.8 16.2c-2.3-2.3-2.3-6.1 0-8.5\"/><circle cx=\"12\" cy=\"12\" r=\"2\"/><path d=\"M16.2 7.8c2.3 2.3 2.3 6.1 0 8.5\"/><path d=\"M19.1 4.9C23 8.8 23 15.1 19.1 19\"/>",""],"globe":["<circle cx=\"12\" cy=\"12\" r=\"10\"/><line x1=\"2\" y1=\"12\" x2=\"22\" y2=\"12\"/><path d=\"M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z\"/>",""],"link":["<path d=\"M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71\"/><path d=\"M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71\"/>",""],"key":["<circle cx=\"7.5\" cy=\"15.5\" r=\"5.5\"/><path d=\"m21 2-9.6 9.6\"/><path d=\"m15.5 7.5 3 3L22 7l-3-3\"/>",""],"monitor":["<rect x=\"2\" y=\"3\" width=\"20\" height=\"14\" rx=\"2\"/><line x1=\"8\" y1=\"21\" x2=\"16\" y2=\"21\"/><line x1=\"12\" y1=\"17\" x2=\"12\" y2=\"21\"/>",""],"warn":["<path d=\"M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z\"/><line x1=\"12\" y1=\"9\" x2=\"12\" y2=\"13\"/><line x1=\"12\" y1=\"17\" x2=\"12.01\" y2=\"17\"/>","is-warn"],"box":["<path d=\"M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z\"/><polyline points=\"3.27 6.96 12 12.01 20.73 6.96\"/><line x1=\"12\" y1=\"22.08\" x2=\"12\" y2=\"12\"/>",""],"spark":["<path d=\"m12 3 1.9 5.8a2 2 0 0 0 1.28 1.28L21 12l-5.8 1.9a2 2 0 0 0-1.28 1.28L12 21l-1.9-5.8a2 2 0 0 0-1.28-1.28L3 12l5.8-1.9a2 2 0 0 0 1.28-1.28L12 3Z\"/>","is-accent"],"refresh":["<polyline points=\"23 4 23 10 17 10\"/><polyline points=\"1 20 1 14 7 14\"/><path d=\"M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15\"/>",""],"chart":["<line x1=\"18\" y1=\"20\" x2=\"18\" y2=\"10\"/><line x1=\"12\" y1=\"20\" x2=\"12\" y2=\"4\"/><line x1=\"6\" y1=\"20\" x2=\"6\" y2=\"14\"/>",""],"clip":["<rect x=\"8\" y=\"2\" width=\"8\" height=\"4\" rx=\"1\"/><path d=\"M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2\"/>",""],"trash":["<polyline points=\"3 6 5 6 21 6\"/><path d=\"M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2\"/>",""],"folder":["<path d=\"M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z\"/>",""],"file":["<path d=\"M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z\"/><polyline points=\"14 2 14 8 20 8\"/>",""],"clean":["<path d=\"M3 6h18\"/><path d=\"M8 6V4h8v2\"/><path d=\"M6 6l1 14h10l1-14\"/><path d=\"M10 11v5\"/><path d=\"M14 11v5\"/>",""],"dot_red":["<circle cx=\"12\" cy=\"12\" r=\"5\" fill=\"currentColor\" stroke=\"none\"/>","is-err"],"dot_grn":["<circle cx=\"12\" cy=\"12\" r=\"5\" fill=\"currentColor\" stroke=\"none\"/>","is-ok"],"dot_blu":["<circle cx=\"12\" cy=\"12\" r=\"5\" fill=\"currentColor\" stroke=\"none\"/>","is-info"],"dot_yel":["<circle cx=\"12\" cy=\"12\" r=\"5\" fill=\"currentColor\" stroke=\"none\"/>","is-warn"],"shield":["<path d=\"M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z\"/>",""],"gear":["<circle cx=\"12\" cy=\"12\" r=\"3\"/><path d=\"M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z\"/>",""],"bell":["<path d=\"M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9\"/><path d=\"M13.73 21a2 2 0 0 1-3.46 0\"/>",""],"flask":["<path d=\"M10 2v7.31\"/><path d=\"M14 9.3V1.99\"/><path d=\"M8.5 2h7\"/><path d=\"M14 9.3a6.5 6.5 0 1 1-4 0\"/>",""],"plug":["<path d=\"M12 22v-5\"/><path d=\"M9 8V2\"/><path d=\"M15 8V2\"/><path d=\"M18 8v5a4 4 0 0 1-4 4h-4a4 4 0 0 1-4-4V8Z\"/>",""],"lock":["<rect x=\"3\" y=\"11\" width=\"18\" height=\"11\" rx=\"2\"/><path d=\"M7 11V7a5 5 0 0 1 10 0v4\"/>",""],"unlock":["<rect x=\"3\" y=\"11\" width=\"18\" height=\"11\" rx=\"2\"/><path d=\"M7 11V7a5 5 0 0 1 9.9-1\"/>",""],"save":["<path d=\"M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z\"/><polyline points=\"17 21 17 13 7 13 7 21\"/><polyline points=\"7 3 7 8 15 8\"/>",""],"user":["<path d=\"M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2\"/><circle cx=\"12\" cy=\"7\" r=\"4\"/>",""],"star":["<polygon points=\"12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2\"/>","is-warn"],"shuffle":["<polyline points=\"16 3 21 3 21 8\"/><line x1=\"4\" y1=\"20\" x2=\"21\" y2=\"3\"/><polyline points=\"21 16 21 21 16 21\"/><line x1=\"15\" y1=\"15\" x2=\"21\" y2=\"21\"/><line x1=\"4\" y1=\"4\" x2=\"9\" y2=\"9\"/>",""],"trend":["<polyline points=\"23 6 13.5 15.5 8.5 10.5 1 18\"/><polyline points=\"17 6 23 6 23 12\"/>",""],"dl":["<path d=\"M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4\"/><polyline points=\"7 10 12 15 17 10\"/><line x1=\"12\" y1=\"15\" x2=\"12\" y2=\"3\"/>",""],"ul":["<path d=\"M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4\"/><polyline points=\"17 8 12 3 7 8\"/><line x1=\"12\" y1=\"3\" x2=\"12\" y2=\"15\"/>",""],"phone":["<rect x=\"5\" y=\"2\" width=\"14\" height=\"20\" rx=\"2\"/><line x1=\"12\" y1=\"18\" x2=\"12.01\" y2=\"18\"/>",""],"puzzle":["<path d=\"M19.439 7.85c-.049.322.059.648.289.878l1.568 1.568c.47.47.706 1.087.706 1.704s-.235 1.233-.706 1.704l-1.611 1.611a.98.98 0 0 1-.837.276c-.47-.07-.802-.48-.968-.925a2.501 2.501 0 1 0-3.214 3.214c.446.166.855.497.925.968a.979.979 0 0 1-.276.837l-1.61 1.61a2.404 2.404 0 0 1-1.705.707 2.402 2.402 0 0 1-1.704-.706l-1.568-1.568a1.026 1.026 0 0 0-.877-.29c-.493.074-.84.504-1.02.968a2.5 2.5 0 1 1-3.237-3.237c.464-.18.894-.527.967-1.02a1.026 1.026 0 0 0-.289-.877l-1.568-1.568A2.402 2.402 0 0 1 1.998 12c0-.617.236-1.234.706-1.704L4.23 8.77c.24-.24.581-.353.917-.303.515.077.877.528 1.073 1.01a2.5 2.5 0 1 0 3.259-3.259c-.482-.196-.933-.558-1.01-1.073-.05-.336.062-.676.303-.917l1.525-1.525A2.402 2.402 0 0 1 12 1.998c.617 0 1.234.236 1.704.706l1.568 1.568c.23.23.556.338.877.29.493-.074.84-.504 1.02-.968a2.5 2.5 0 1 1 3.237 3.237c-.464.18-.894.527-.967 1.02Z\"/>",""],"cpu":["<rect x=\"4\" y=\"4\" width=\"16\" height=\"16\" rx=\"2\"/><rect x=\"9\" y=\"9\" width=\"6\" height=\"6\"/><line x1=\"9\" y1=\"1\" x2=\"9\" y2=\"4\"/><line x1=\"15\" y1=\"1\" x2=\"15\" y2=\"4\"/><line x1=\"9\" y1=\"20\" x2=\"9\" y2=\"23\"/><line x1=\"15\" y1=\"20\" x2=\"15\" y2=\"23\"/><line x1=\"20\" y1=\"9\" x2=\"23\" y2=\"9\"/><line x1=\"20\" y1=\"14\" x2=\"23\" y2=\"14\"/><line x1=\"1\" y1=\"9\" x2=\"4\" y2=\"9\"/><line x1=\"1\" y1=\"14\" x2=\"4\" y2=\"14\"/>",""],"book":["<path d=\"M4 19.5A2.5 2.5 0 0 1 6.5 17H20\"/><path d=\"M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z\"/>",""],"edit":["<path d=\"M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7\"/><path d=\"M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z\"/>",""],"term":["<polyline points=\"4 17 10 11 4 5\"/><line x1=\"12\" y1=\"19\" x2=\"20\" y2=\"19\"/>",""],"moon":["<path d=\"M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z\"/>",""],"sun":["<circle cx=\"12\" cy=\"12\" r=\"5\"/><line x1=\"12\" y1=\"1\" x2=\"12\" y2=\"3\"/><line x1=\"12\" y1=\"21\" x2=\"12\" y2=\"23\"/><line x1=\"4.22\" y1=\"4.22\" x2=\"5.64\" y2=\"5.64\"/><line x1=\"18.36\" y1=\"18.36\" x2=\"19.78\" y2=\"19.78\"/><line x1=\"1\" y1=\"12\" x2=\"3\" y2=\"12\"/><line x1=\"21\" y1=\"12\" x2=\"23\" y2=\"12\"/><line x1=\"4.22\" y1=\"19.78\" x2=\"5.64\" y2=\"18.36\"/><line x1=\"18.36\" y1=\"5.64\" x2=\"19.78\" y2=\"4.22\"/>",""],"sliders":["<line x1=\"4\" y1=\"21\" x2=\"4\" y2=\"14\"/><line x1=\"4\" y1=\"10\" x2=\"4\" y2=\"3\"/><line x1=\"12\" y1=\"21\" x2=\"12\" y2=\"12\"/><line x1=\"12\" y1=\"8\" x2=\"12\" y2=\"3\"/><line x1=\"20\" y1=\"21\" x2=\"20\" y2=\"16\"/><line x1=\"20\" y1=\"12\" x2=\"20\" y2=\"3\"/><line x1=\"1\" y1=\"14\" x2=\"7\" y2=\"14\"/><line x1=\"9\" y1=\"8\" x2=\"15\" y2=\"8\"/><line x1=\"17\" y1=\"16\" x2=\"23\" y2=\"16\"/>",""],"cal":["<rect x=\"3\" y=\"4\" width=\"18\" height=\"18\" rx=\"2\"/><line x1=\"16\" y1=\"2\" x2=\"16\" y2=\"6\"/><line x1=\"8\" y1=\"2\" x2=\"8\" y2=\"6\"/><line x1=\"3\" y1=\"10\" x2=\"21\" y2=\"10\"/>",""],"crown":["<path d=\"m2 4 3 12h14l3-12-6 7-4-7-4 7-6-7zm3 16h14\"/>","is-warn"],"tool":["<path d=\"M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z\"/>",""],"scale":["<path d=\"M16 16l3-8 3 8c-.87.65-1.92 1-3 1s-2.13-.35-3-1Z\"/><path d=\"M2 16l3-8 3 8c-.87.65-1.92 1-3 1s-2.13-.35-3-1Z\"/><path d=\"M7 21h10\"/><path d=\"M12 3v18\"/><path d=\"M3 7h2c2 0 5-1 7-2 2 1 5 2 7 2h2\"/>",""],"clock":["<circle cx=\"12\" cy=\"12\" r=\"10\"/><polyline points=\"12 6 12 12 16 14\"/>",""],"target":["<circle cx=\"12\" cy=\"12\" r=\"10\"/><circle cx=\"12\" cy=\"12\" r=\"6\"/><circle cx=\"12\" cy=\"12\" r=\"2\"/>","is-accent"],"cloud":["<path d=\"M18 10h-1.26A8 8 0 1 0 9 20h9a5 5 0 0 0 0-10z\"/>",""],"compass":["<circle cx=\"12\" cy=\"12\" r=\"10\"/><polygon points=\"16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76\"/>",""],"search":["<circle cx=\"11\" cy=\"11\" r=\"8\"/><line x1=\"21\" y1=\"21\" x2=\"16.65\" y2=\"16.65\"/>",""],"play":["<polygon points=\"5 3 19 12 5 21 5 3\"/>",""],"stop":["<rect x=\"5\" y=\"5\" width=\"14\" height=\"14\" rx=\"2\"/>",""],"palette":["<circle cx=\"13.5\" cy=\"6.5\" r=\".5\" fill=\"currentColor\"/><circle cx=\"17.5\" cy=\"10.5\" r=\".5\" fill=\"currentColor\"/><circle cx=\"8.5\" cy=\"7.5\" r=\".5\" fill=\"currentColor\"/><circle cx=\"6.5\" cy=\"12.5\" r=\".5\" fill=\"currentColor\"/><path d=\"M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.926 0 1.648-.746 1.648-1.688 0-.437-.18-.835-.437-1.125-.29-.289-.438-.652-.438-1.125a1.64 1.64 0 0 1 1.668-1.668h1.996c3.051 0 5.555-2.503 5.555-5.554C21.965 6.012 17.461 2 12 2z\"/>",""],"send":["<line x1=\"22\" y1=\"2\" x2=\"11\" y2=\"13\"/><polygon points=\"22 2 15 22 11 13 2 9 22 2\"/>",""],"pin":["<path d=\"M12 17v5\"/><path d=\"M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z\"/>",""],"info":["<circle cx=\"12\" cy=\"12\" r=\"10\"/><line x1=\"12\" y1=\"16\" x2=\"12\" y2=\"12\"/><line x1=\"12\" y1=\"8\" x2=\"12.01\" y2=\"8\"/>","is-info"],"power":["<path d=\"M18.36 6.64a9 9 0 1 1-12.73 0\"/><line x1=\"12\" y1=\"2\" x2=\"12\" y2=\"12\"/>",""],"db":["<ellipse cx=\"12\" cy=\"5\" rx=\"9\" ry=\"3\"/><path d=\"M21 12c0 1.66-4 3-9 3s-9-1.34-9-3\"/><path d=\"M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5\"/>",""],"flame":["<path d=\"M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z\"/>","is-warn"],"eye":["<path d=\"M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z\"/><circle cx=\"12\" cy=\"12\" r=\"3\"/>",""]};
+  const VI_MAP = {"🚀":"rocket","📡":"radio","🌐":"globe","🌍":"globe","🌎":"globe","🌏":"globe","🔗":"link","🔑":"key","🗝":"key","🔐":"lock","🔒":"lock","🔓":"unlock","🖥":"monitor","💻":"monitor","⚠":"warn","📦":"box","✨":"spark","🔄":"refresh","♻":"refresh","🔁":"refresh","📊":"chart","📈":"trend","📉":"trend","📋":"clip","📑":"clip","🗑":"trash","📁":"folder","📂":"folder","📄":"file","📃":"file","📜":"file","📝":"edit","🧹":"clean","✅":"check_c","❌":"x_c","🔴":"dot_red","🟢":"dot_grn","🔵":"dot_blu","🟡":"dot_yel","🟠":"dot_yel","⚪":"dot_blu","🛡":"shield","⚙":"gear","🔔":"bell","🔕":"bell","🧪":"flask","🔌":"plug","💾":"save","👤":"user","👥":"user","⭐":"star","🌟":"star","🎲":"shuffle","🔀":"shuffle","📥":"dl","📤":"ul","📱":"phone","🧩":"puzzle","🧠":"cpu","📘":"book","📖":"book","📚":"book","✏":"edit","🖊":"edit","📟":"term","⌨":"term","🌙":"moon","☀":"sun","🌗":"moon","🌓":"moon","🎛":"sliders","🎚":"sliders","📅":"cal","📆":"cal","👑":"crown","🧰":"tool","🔧":"tool","🛠":"tool","⚖":"scale","⏳":"clock","⏱":"clock","⏰":"clock","🕐":"clock","🎯":"target","☁":"cloud","🧭":"compass","🔍":"search","🔎":"search","🎨":"palette","✈":"send","💬":"send","📩":"send","📌":"pin","📍":"pin","ℹ":"info","💡":"spark","🔥":"flame","⚡":"zap","👁":"eye","🗄":"db","💿":"db","💎":"spark","🎉":"spark","🏷":"pin","🛑":"stop","▶":"play","⏹":"stop","🏗":"tool","🤖":"cpu","🚨":"warn","🩺":"flask"};
+  const VI_KEYS = Object.keys(VI_MAP).sort((a, b) => b.length - a.length);
+  const VI_RE = new RegExp('(' + VI_KEYS.map(s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|') + ')\uFE0F?', 'g');
+  const SKIP_TAGS = new Set(['SCRIPT', 'STYLE', 'INPUT', 'TEXTAREA', 'SELECT', 'OPTION', 'PRE', 'CODE', 'SVG', 'TITLE', 'NOSCRIPT']);
+
+  window.mcVecIconHtml = function(key) {
+    const d = VI_DEFS[key] || VI_DEFS.spark;
+    const cls = 'mc-vi' + (d[1] ? (' ' + d[1]) : '');
+    return '<span class="' + cls + '" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round">' + d[0] + '</svg></span>';
+  };
+
+  function makeIconEl(key) {
+    const d = VI_DEFS[key];
+    if (!d) return null;
+    const sp = document.createElement('span');
+    sp.className = 'mc-vi' + (d[1] ? (' ' + d[1]) : '');
+    sp.setAttribute('aria-hidden', 'true');
+    sp.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round">' + d[0] + '</svg>';
+    return sp;
+  }
+
+  function shouldSkipEl(el) {
+    if (!el || el.nodeType !== 1) return true;
+    if (SKIP_TAGS.has(el.tagName)) return true;
+    if (el.closest && el.closest('script,style,pre,code,textarea,select,option,svg,.term,#tm-shells,.xterm,[data-no-vi]')) return true;
+    return false;
+  }
+
+  let _viBusy = false;
+  function vectorizeRoot(root) {
+    if (_viBusy || !root) return;
+    _viBusy = true;
+    try {
+      const tw = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, null);
+      const hits = [];
+      let n;
+      while ((n = tw.nextNode())) {
+        const val = n.nodeValue;
+        if (!val || val.length > 600) continue;
+        VI_RE.lastIndex = 0;
+        if (!VI_RE.test(val)) continue;
+        if (shouldSkipEl(n.parentElement)) continue;
+        hits.push(n);
+      }
+      for (let i = 0; i < hits.length; i++) {
+        const tn = hits[i];
+        const parent = tn.parentNode;
+        if (!parent) continue;
+        const txt = tn.nodeValue;
+        VI_RE.lastIndex = 0;
+        const frag = document.createDocumentFragment();
+        let last = 0, m;
+        while ((m = VI_RE.exec(txt)) !== null) {
+          if (m.index > last) frag.appendChild(document.createTextNode(txt.slice(last, m.index)));
+          const key = VI_MAP[m[1]];
+          const ico = makeIconEl(key);
+          if (ico) frag.appendChild(ico);
+          last = m.index + m[0].length;
+        }
+        if (last < txt.length) frag.appendChild(document.createTextNode(txt.slice(last)));
+        parent.replaceChild(frag, tn);
+      }
+    } finally {
+      _viBusy = false;
+    }
+  }
+  window.mcVectorizeUI = vectorizeRoot;
+
+  let _viRaf = 0;
+  const _viPending = new Set();
+  function scheduleVec(node) {
+    if (!node || _viBusy) return;
+    _viPending.add(node.nodeType === 1 ? node : document.body);
+    if (_viRaf) return;
+    _viRaf = requestAnimationFrame(() => {
+      _viRaf = 0;
+      const list = Array.from(_viPending);
+      _viPending.clear();
+      if (list.includes(document.body)) {
+        vectorizeRoot(document.body);
+      } else {
+        for (let i = 0; i < list.length; i++) {
+          if (document.body.contains(list[i])) vectorizeRoot(list[i]);
+        }
+      }
+    });
+  }
+
+  function startObserver() {
+    if (!document.body) return;
+    vectorizeRoot(document.body);
+    const mo = new MutationObserver((muts) => {
+      if (_viBusy) return;
+      for (let i = 0; i < muts.length; i++) {
+        const m = muts[i];
+        if (m.type === 'characterData') {
+          if (m.target && m.target.parentElement && !shouldSkipEl(m.target.parentElement)) {
+            scheduleVec(m.target.parentElement);
+          }
+        } else if (m.addedNodes && m.addedNodes.length) {
+          const t = m.target;
+          if (t && t.nodeType === 1 && !shouldSkipEl(t)) scheduleVec(t);
+        }
+      }
+    });
+    mo.observe(document.body, { childList: true, subtree: true, characterData: true });
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', startObserver);
+  } else {
+    startObserver();
+  }
+})();
+
+</script>
 </body>
 </html>

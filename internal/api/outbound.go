@@ -369,12 +369,41 @@ func (h *Handler) handleOutboundStatus(w http.ResponseWriter, r *http.Request) {
 	if installed {
 		ver = xrayVersionString()
 	}
+	running := isOutboundActive()
+	activeSummary := map[string]any{
+		"mode":         cfg.Mode,
+		"lb_strategy":  cfg.LBStrategy,
+		"active_count": 0,
+	}
+	if cfg.Mode == "loadbalance" {
+		names := []string{}
+		for _, n := range cfg.Nodes {
+			if n.Enabled && strings.TrimSpace(n.URI) != "" {
+				names = append(names, n.Name)
+			}
+		}
+		activeSummary["active_count"] = len(names)
+		activeSummary["active_names"] = names
+	} else {
+		for _, n := range cfg.Nodes {
+			if n.ID == cfg.ActiveNodeID && strings.TrimSpace(n.URI) != "" {
+				activeSummary["active_count"] = 1
+				activeSummary["node_id"] = n.ID
+				activeSummary["name"] = n.Name
+				activeSummary["proto"] = n.Proto
+				activeSummary["address"] = n.Address
+				activeSummary["last_delay_ms"] = n.LastDelayMs
+				break
+			}
+		}
+	}
 	writeJSON(w, http.StatusOK, map[string]any{
 		"ok":             true,
 		"config":         cfg,
 		"xray_installed": installed,
 		"xray_version":   ver,
-		"running":        isOutboundActive(),
+		"running":        running,
+		"active_summary": activeSummary,
 		"socks_addr":     fmt.Sprintf("127.0.0.1:%d", outboundSocksPort),
 	})
 }
@@ -429,7 +458,7 @@ func (h *Handler) handleOutboundFetchSub(w http.ResponseWriter, r *http.Request)
 	var bodyStr, subUserInfo string
 	client := &http.Client{Timeout: 14 * time.Second}
 	httpReq, _ := http.NewRequest("GET", req.URL, nil)
-	httpReq.Header.Set("User-Agent", "MControl/1.0.3.2 v2rayN/6.0")
+	httpReq.Header.Set("User-Agent", "MControl/1.0.4 v2rayN/6.0")
 	resp, err := client.Do(httpReq)
 	if err == nil && resp.StatusCode == http.StatusOK {
 		subUserInfo = resp.Header.Get("Subscription-Userinfo")
@@ -448,7 +477,7 @@ func (h *Handler) handleOutboundFetchSub(w http.ResponseWriter, r *http.Request)
 				_ = hdrFile.Close()
 				defer os.Remove(hdrPath)
 			}
-			args := []string{"-fsSL", "--max-time", "14", "--socks5-hostname", fmt.Sprintf("127.0.0.1:%d", outboundSocksPort), "-A", "MControl/1.0.3.2 v2rayN/6.0"}
+			args := []string{"-fsSL", "--max-time", "14", "--socks5-hostname", fmt.Sprintf("127.0.0.1:%d", outboundSocksPort), "-A", "MControl/1.0.4 v2rayN/6.0"}
 			if hdrPath != "" {
 				args = append(args, "-D", hdrPath)
 			}
@@ -1085,23 +1114,27 @@ func (h *Handler) applyAndStartOutbound(req outboundConfig) (int, string, int, e
 					"timeout":     "5s",
 				},
 			}
-		} else {
+		} else if strat == "leastPing" {
 			fullCfg["observatory"] = map[string]any{
 				"subjectSelector":   []string{"proxy-"},
-				"probeUrl":          req.ProbeURL,
+				"probeURL":          req.ProbeURL,
 				"probeInterval":     req.ProbeInterval,
 				"enableConcurrency": true,
 			}
 		}
+		// Note: roundRobin and random intentionally omit observatory so Xray-core 26+
+		// immediately balances across all proxy-* nodes without waiting on probeURL reachability.
+		bal := map[string]any{
+			"tag":      "mc-balancer",
+			"selector": []string{"proxy-"},
+			"strategy": map[string]any{"type": strat},
+		}
+		if strat == "leastPing" || strat == "leastLoad" {
+			bal["fallbackTag"] = "proxy-0"
+		}
 		fullCfg["routing"] = map[string]any{
-			"balancers": []any{
-				map[string]any{
-					"tag":         "mc-balancer",
-					"selector":    []string{"proxy-"},
-					"strategy":    map[string]any{"type": strat},
-					"fallbackTag": "proxy-0",
-				},
-			},
+			"domainStrategy": "AsIs",
+			"balancers":      []any{bal},
 			"rules": []any{
 				map[string]any{
 					"type":        "field",
@@ -1112,6 +1145,7 @@ func (h *Handler) applyAndStartOutbound(req outboundConfig) (int, string, int, e
 		}
 	} else {
 		fullCfg["routing"] = map[string]any{
+			"domainStrategy": "AsIs",
 			"rules": []any{
 				map[string]any{
 					"type":        "field",
@@ -1174,8 +1208,12 @@ WantedBy=multi-user.target
 	if activeSingleName != "" {
 		modeDesc = "Single Config (" + activeSingleName + ")"
 	}
-	if req.Mode == "loadbalance" && len(outbounds) > 1 {
-		modeDesc = fmt.Sprintf("Load Balance • %d Nodes (%s)", len(outbounds), req.LBStrategy)
+	if req.Mode == "loadbalance" {
+		if len(outbounds) > 1 {
+			modeDesc = fmt.Sprintf("Load Balance • %d Nodes (%s)", len(outbounds), req.LBStrategy)
+		} else {
+			modeDesc = fmt.Sprintf("Load Balance • 1 Node active (enable 2+ nodes for %s)", req.LBStrategy)
+		}
 	}
 	return len(outbounds), modeDesc, http.StatusOK, nil
 }
