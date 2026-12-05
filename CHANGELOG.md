@@ -1,3 +1,16 @@
+## v1.0.4.12 (Beta)
+- **Instant 2-Phase Protocol Test (`phase: "ping"` ➔ `phase: "speed"`) & Fixed Foreign Sink (`internal/api/tunnels.go`, `web/index.html`):**
+  - Replaced single-request NDJSON streaming (which proxies/browsers could buffer until completion) with two independent, fast JSON requests backed by an auto-expiring 18s server-side test session:
+    1. **`phase: "ping"`:** Starts the isolated tunnel AND launches the detached Foreign dual-stack sink (`setsid ... </dev/null >/dev/null 2>&1 &`) in the **same** parallel deploy call (zero extra SSH round-trip, guaranteed listening before Iran probes!), returns `ping_ms` + `session_id` immediately so **Line 1 (Ping)** renders instantly in ~2–4s; on failure, cleans up immediately without running Speed.
+    2. **`phase: "speed"`:** Only runs if Phase 1 passed, reuses the warm isolated tunnel + Foreign sink to stream 1.8s of real TCP/UDP data and immediately renders **Line 2 (In-Tunnel Speed in Mbps)** — fixing the `N/A` speed bug on Rathole, Backhaul, Backhaul MUX, and Kernel tunnels.
+  - Bumped 4-segment Beta version to `1.0.4.12` (Android `versionCode = 19`, PWA cache `mcontrol-pwa-v230`).
+
+## v1.0.4.11 (Beta)
+- **Left-Aligned Utility Bar, Activity & Notification Center, and Live Task Toasts (`web/index.html`):**
+  - Moved the entire utility bar (`#util-bar`: `Ctrl+K`, Activity & Notification Center bell, PWA install, Themes, Mode, Language, Logout) to the **top-left** across top/floating nav layouts (`dock`, `float-b`, `bottom`, `top`, `top-glass`, `bubble-bar`) with rightward expansion (`flex-direction: row-reverse`) and matched toggle chevron direction.
+  - Anchored the Activity & Notification Center drawer (`#mc-act-center`) and floating background task progress toasts (`#mc-task-toasts`) to the **left** edge so they open directly under the bell icon and never overlap the bottom-right `Tab Settings` control.
+  - Bumped 4-segment Beta version to `1.0.4.11` (Android `versionCode = 18`, PWA cache `mcontrol-pwa-v229`).
+
 ## v1.0.4.10 (Beta)
 - **Real-Time 2-Line Streaming Ping & Speed Protocol Test (`internal/api/tunnels.go`, `web/index.html`):**
   - Fixed Foreign test sink termination under Peer Agent/SSH (`nohup` exit bug) by running the dual-stack sink in a live concurrent goroutine — restoring accurate real-time Speed (Mbps) measurement on all engines including `Backhaul MUX` (`v4`, `v6`, `v46`, `v64`) and Kernel tunnels.

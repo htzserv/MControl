@@ -746,6 +746,46 @@ mc_check_conn() {
 
 // handleTestTunnelProtocol safely tests a candidate protocol/engine on a temporary port & interface
 // between the tunnel's Iran and Foreign servers BEFORE replacing the active tunnel.
+type protoTestSession struct {
+	iranSrv     *db.Server
+	forSrv      *db.Server
+	eng         string
+	baseT       string
+	isKernel    bool
+	dataPort    int
+	okHost      string
+	peerIP      string
+	cleanupSide string
+	cleanupOnce sync.Once
+	timer       *time.Timer
+}
+
+var (
+	protoTestMu   sync.Mutex
+	protoTestSess = map[string]*protoTestSession{}
+)
+
+func (h *Handler) cleanupProtoSession(sid string, s *protoTestSession) {
+	if s == nil {
+		return
+	}
+	s.cleanupOnce.Do(func() {
+		if s.timer != nil {
+			s.timer.Stop()
+		}
+		protoTestMu.Lock()
+		delete(protoTestSess, sid)
+		protoTestMu.Unlock()
+		go func() {
+			var cwg sync.WaitGroup
+			cwg.Add(2)
+			go func() { defer cwg.Done(); _ = h.runOnServer(s.iranSrv, s.cleanupSide, 12*time.Second) }()
+			go func() { defer cwg.Done(); _ = h.runOnServer(s.forSrv, s.cleanupSide, 12*time.Second) }()
+			cwg.Wait()
+		}()
+	})
+}
+
 func (h *Handler) handleTestTunnelProtocol(w http.ResponseWriter, r *http.Request) {
 	id, ok := pathID(w, r)
 	if !ok {
@@ -755,11 +795,155 @@ func (h *Handler) handleTestTunnelProtocol(w http.ResponseWriter, r *http.Reques
 		Engine    string `json:"engine"`
 		Transport string `json:"transport"`
 		IPMode    string `json:"ip_mode"`
-		Stream    bool   `json:"stream"`
+		Phase     string `json:"phase"`
+		SessionID string `json:"session_id"`
 	}
 	if !readJSON(w, r, &req) {
 		return
 	}
+
+	fmtPing := func(raw string) string {
+		if raw == "" || raw == "OK" {
+			return "OK"
+		}
+		if v, perr := strconv.ParseFloat(raw, 64); perr == nil {
+			if v < 10 {
+				return fmt.Sprintf("%.1f ms", v)
+			}
+			return fmt.Sprintf("%.0f ms", v)
+		}
+		return raw + " ms"
+	}
+	fmtSpeed := func(raw string) (string, float64) {
+		v, perr := strconv.ParseFloat(strings.TrimSpace(raw), 64)
+		if perr != nil || v <= 0 {
+			return "", 0
+		}
+		if v >= 100 {
+			return fmt.Sprintf("%.0f Mbps", v), v
+		}
+		return fmt.Sprintf("%.1f Mbps", v), v
+	}
+
+	// ═══════════════════════════════════════════════════════════════════════════
+	// PHASE 2 ("speed"): Reuse the already-running isolated tunnel + Foreign sink
+	// ═══════════════════════════════════════════════════════════════════════════
+	phase := strings.ToLower(strings.TrimSpace(req.Phase))
+	if phase == "speed" {
+		sid := strings.TrimSpace(req.SessionID)
+		protoTestMu.Lock()
+		sess := protoTestSess[sid]
+		protoTestMu.Unlock()
+		if sess == nil {
+			writeJSON(w, http.StatusOK, map[string]any{"ok": false, "speed_mbps": "", "speed_val": 0, "error": "test session expired"})
+			return
+		}
+		defer h.cleanupProtoSession(sid, sess)
+
+		spdLbl, spdVal := "", 0.0
+		if sess.isKernel {
+			kSpeed := fmt.Sprintf(`python3 -c "
+import socket, time
+try:
+  s=socket.create_connection((%q, %d), 1.8)
+  s.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
+  s.settimeout(2.5)
+  s.sendall(b'S')
+  buf=b'M'*65536
+  t0=time.time(); sent=0
+  while time.time()-t0 < 1.8:
+    n=s.send(buf)
+    if n <= 0: break
+    sent += n
+  dt=max(time.time()-t0, 0.05)
+  s.close()
+  print(f'SPEED={(sent*8.0)/(dt*1000000.0):.2f}')
+except Exception:
+  print('SPEED=0')
+" 2>&1`, sess.peerIP, sess.dataPort)
+			spRes := h.runOnServer(sess.iranSrv, kSpeed, 6*time.Second)
+			for _, ln := range strings.Split(spRes.Output, "\n") {
+				if strings.HasPrefix(strings.TrimSpace(ln), "SPEED=") {
+					spdLbl, spdVal = fmtSpeed(strings.TrimPrefix(strings.TrimSpace(ln), "SPEED="))
+				}
+			}
+		} else if sess.eng == "backhaul" && sess.baseT == "udp" {
+			udpSpeed := fmt.Sprintf(`python3 -c "
+import socket, time
+fam = socket.AF_INET6 if %q == '::1' else socket.AF_INET
+addr = (%q, %d)
+s=socket.socket(fam, socket.SOCK_DGRAM)
+s.settimeout(1.2)
+pkt=b'U'*1350
+t0=time.time(); sent=0
+while time.time()-t0 < 1.8:
+  s.sendto(pkt, addr); sent += len(pkt)
+dt=max(time.time()-t0, 0.05)
+rx=sent
+try:
+  s.sendto(b'DONE', addr)
+  rep, _ = s.recvfrom(64)
+  if rep.startswith(b'RX='): rx=int(rep[3:])
+except Exception:
+  pass
+s.close()
+print(f'SPEED={(rx*8.0)/(dt*1000000.0):.2f}')
+" 2>&1`, sess.okHost, sess.okHost, sess.dataPort)
+			spRes := h.runOnServer(sess.iranSrv, udpSpeed, 6*time.Second)
+			for _, ln := range strings.Split(spRes.Output, "\n") {
+				if strings.HasPrefix(strings.TrimSpace(ln), "SPEED=") {
+					spdLbl, spdVal = fmtSpeed(strings.TrimPrefix(strings.TrimSpace(ln), "SPEED="))
+				}
+			}
+		} else {
+			targetHost := sess.okHost
+			if targetHost == "" {
+				targetHost = "127.0.0.1"
+			}
+			tcpSpeed := fmt.Sprintf(`python3 -c "
+import socket, time
+sent_mbps = 0.0
+for h in (%q, '::1', '127.0.0.1'):
+  if sent_mbps > 0: break
+  try:
+    s=socket.create_connection((h, %d), 1.8)
+    s.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
+    s.settimeout(2.5)
+    s.sendall(b'S')
+    buf=b'M'*65536
+    t0=time.time(); sent=0
+    while time.time()-t0 < 1.8:
+      n=s.send(buf)
+      if n <= 0: break
+      sent += n
+    dt=max(time.time()-t0, 0.05)
+    s.close()
+    if sent > 0:
+      sent_mbps = (sent*8.0)/(dt*1000000.0)
+  except Exception:
+    pass
+print(f'SPEED={sent_mbps:.2f}')
+" 2>&1`, targetHost, sess.dataPort)
+			spRes := h.runOnServer(sess.iranSrv, tcpSpeed, 6*time.Second)
+			for _, ln := range strings.Split(spRes.Output, "\n") {
+				if strings.HasPrefix(strings.TrimSpace(ln), "SPEED=") {
+					spdLbl, spdVal = fmtSpeed(strings.TrimPrefix(strings.TrimSpace(ln), "SPEED="))
+				}
+			}
+		}
+
+		writeJSON(w, http.StatusOK, map[string]any{
+			"ok":         spdVal > 0,
+			"speed_mbps": spdLbl,
+			"speed_val":  spdVal,
+		})
+		return
+	}
+
+	// ═══════════════════════════════════════════════════════════════════════════
+	// PHASE 1 ("ping", or legacy single-call when phase == ""):
+	// Deploy isolated tunnel + detached Foreign sink in ONE parallel round-trip!
+	// ═══════════════════════════════════════════════════════════════════════════
 	tun, err := h.store.GetTunnel(id)
 	if err != nil {
 		fail(w, http.StatusNotFound, "tunnel not found")
@@ -801,40 +985,6 @@ func (h *Handler) handleTestTunnelProtocol(w http.ResponseWriter, r *http.Reques
 	if (ipMode == "v6" || ipMode == "v64" || ipMode == "v46" || ipMode == "6to4" || ipMode == "6to6") && !strings.Contains(trans, "@") {
 		trans = trans + "@" + ipMode
 	}
-
-	// Real-time NDJSON streaming helper (backwards-compatible when req.Stream == false)
-	flusher, _ := w.(http.Flusher)
-	if req.Stream {
-		w.Header().Set("Content-Type", "application/x-ndjson; charset=utf-8")
-		w.Header().Set("Cache-Control", "no-cache, no-transform")
-		w.Header().Set("X-Accel-Buffering", "no")
-		w.WriteHeader(http.StatusOK)
-	}
-	emit := func(ev map[string]any) {
-		if !req.Stream {
-			return
-		}
-		if b, jerr := json.Marshal(ev); jerr == nil {
-			_, _ = w.Write(b)
-			_, _ = w.Write([]byte("\n"))
-			if flusher != nil {
-				flusher.Flush()
-			}
-		}
-	}
-	finish := func(payload map[string]any) {
-		if req.Stream {
-			ev := make(map[string]any, len(payload)+1)
-			for k, v := range payload {
-				ev[k] = v
-			}
-			ev["event"] = "done"
-			emit(ev)
-		} else {
-			writeJSON(w, http.StatusOK, payload)
-		}
-	}
-
 	if ipMode == "v6" || ipMode == "v64" || ipMode == "v46" || ipMode == "6to6" || eng == "ip6gre" {
 		var wg6 sync.WaitGroup
 		var v6I, v6F string
@@ -850,7 +1000,6 @@ func (h *Handler) handleTestTunnelProtocol(w http.ResponseWriter, r *http.Reques
 		}
 	}
 
-	// Temporary isolated test ID, ports & subnet so active tunnels are NEVER disturbed
 	testID := int64(9900 + (id % 80))
 	ctrlPort := 45200 + int((time.Now().UnixNano()/1000)%3500)
 	dataPort := 51200 + int((time.Now().UnixNano()/1000)%3500)
@@ -859,9 +1008,10 @@ func (h *Handler) handleTestTunnelProtocol(w http.ResponseWriter, r *http.Reques
 	testIf := fmt.Sprintf("mctun%d", testID)
 	testSit := fmt.Sprintf("sit_%s", testIf)
 	testTag := fmt.Sprintf("mc_tun_%d", testID)
+	sinkPidFile := fmt.Sprintf("/tmp/mc-ptsink-%d.pid", testID)
 
-	cleanupSide := fmt.Sprintf(`systemctl stop %s.service 2>/dev/null || true
-systemctl disable %s.service 2>/dev/null || true
+	cleanupSide := fmt.Sprintf(`if [ -f %s ]; then kill $(cat %s) 2>/dev/null || true; rm -f %s; fi
+systemctl stop %s.service 2>/dev/null || true
 rm -f /etc/systemd/system/%s.service /etc/mcontrol/tunnels/%s.* 2>/dev/null || true
 ip link del %s 2>/dev/null || true
 ip tunnel del %s 2>/dev/null || true
@@ -874,20 +1024,18 @@ for tbl in nat raw mangle filter; do
       "$ipt"-save -t "$tbl" 2>/dev/null | grep -v "%s" | "$ipt"-restore -w 5 -T "$tbl" 2>/dev/null || true
     fi
   done
-done
-systemctl daemon-reload 2>/dev/null || true`,
-		testUnit, testUnit, testUnit, testUnit, testIf, testIf, testSit, testSit, testTag, testTag)
+done`,
+		sinkPidFile, sinkPidFile, sinkPidFile, testUnit, testUnit, testUnit, testIf, testIf, testSit, testSit, testTag, testTag)
 
-	// Run cleanup asynchronously after response flushes so the user never waits on teardown!
-	defer func() {
+	cleanupNow := func() {
 		go func() {
 			var cwg sync.WaitGroup
 			cwg.Add(2)
-			go func() { defer cwg.Done(); _ = h.runOnServer(iranSrv, cleanupSide, 12*time.Second) }()
-			go func() { defer cwg.Done(); _ = h.runOnServer(forSrv, cleanupSide, 12*time.Second) }()
+			go func() { defer cwg.Done(); _ = h.runOnServer(iranSrv, cleanupSide, 10*time.Second) }()
+			go func() { defer cwg.Done(); _ = h.runOnServer(forSrv, cleanupSide, 10*time.Second) }()
 			cwg.Wait()
 		}()
-	}()
+	}
 
 	testTun := &db.Tunnel{
 		ID:              testID,
@@ -905,150 +1053,29 @@ systemctl daemon-reload 2>/dev/null || true`,
 	}
 
 	iranCmd, forCmd := buildTunnelDeployScripts(testTun, iranSrv, forSrv, []int{dataPort})
+	// Speed up ephemeral test deploy: skip `systemctl enable` and shorten post-start sleep
+	iranCmd = strings.ReplaceAll(iranCmd, "systemctl enable "+testUnit+".service", "true")
+	forCmd = strings.ReplaceAll(forCmd, "systemctl enable "+testUnit+".service", "true")
+	iranCmd = strings.ReplaceAll(iranCmd, "sleep 1.4", "sleep 0.45")
+	forCmd = strings.ReplaceAll(forCmd, "sleep 1.4", "sleep 0.45")
+
 	openTestPort := fmt.Sprintf(`iptables -w 2 -I INPUT -p tcp --dport %d -m comment --comment %s -j ACCEPT 2>/dev/null || true
 iptables -w 2 -I INPUT -p udp --dport %d -m comment --comment %s -j ACCEPT 2>/dev/null || true
 ip6tables -w 2 -I INPUT -p tcp --dport %d -m comment --comment %s -j ACCEPT 2>/dev/null || true
 ip6tables -w 2 -I INPUT -p udp --dport %d -m comment --comment %s -j ACCEPT 2>/dev/null || true
 `, ctrlPort, sshclient.ShQuote(testTag), ctrlPort, sshclient.ShQuote(testTag), ctrlPort, sshclient.ShQuote(testTag), ctrlPort, sshclient.ShQuote(testTag))
-	iranCmd = iranCmd + "\n" + openTestPort
-	forCmd = forCmd + "\n" + openTestPort
 
-	var wg sync.WaitGroup
-	var rI, rF sshclient.Result
-	wg.Add(2)
-	go func() { defer wg.Done(); rI = h.runOnServer(iranSrv, iranCmd, 28*time.Second) }()
-	go func() { defer wg.Done(); rF = h.runOnServer(forSrv, forCmd, 28*time.Second) }()
-	wg.Wait()
-
-	if rI.Err != nil || rF.Err != nil {
-		var errs []string
-		if rI.Err != nil {
-			errs = append(errs, formatTunnelSideErr("Iran", rI))
-		}
-		if rF.Err != nil {
-			errs = append(errs, formatTunnelSideErr("Foreign", rF))
-		}
-		errMsg := strings.Join(errs, " | ")
-		emit(map[string]any{"event": "ping", "ok": false, "error": errMsg})
-		finish(map[string]any{"ok": false, "stage": "deploy", "error": errMsg})
-		return
-	}
-
-	fmtPing := func(raw string) string {
-		if raw == "" || raw == "OK" {
-			return "OK"
-		}
-		if v, perr := strconv.ParseFloat(raw, 64); perr == nil {
-			if v < 10 {
-				return fmt.Sprintf("%.1f ms", v)
-			}
-			return fmt.Sprintf("%.0f ms", v)
-		}
-		return raw + " ms"
-	}
-	fmtSpeed := func(raw string) (string, float64) {
-		v, perr := strconv.ParseFloat(strings.TrimSpace(raw), 64)
-		if perr != nil || v <= 0 {
-			return "", 0
-		}
-		if v >= 100 {
-			return fmt.Sprintf("%.0f Mbps", v), v
-		}
-		return fmt.Sprintf("%.1f Mbps", v), v
-	}
-
-	isKernel := eng == "gre" || eng == "ip6gre" || eng == "ipip" || eng == "vxlan" || eng == "wireguard"
-	if isKernel {
-		// ── STAGE 1 (Fast-Fail Ping): shows IMMEDIATELY ──
-		time.Sleep(550 * time.Millisecond)
-		peerIP := testSub + ".2"
-		pingCmd := fmt.Sprintf(`RES=$(ping -4 -c 2 -i 0.2 -W 1 %s 2>&1 || true)
-AVG=$(printf '%%s\n' "$RES" | awk -F'/' '/min\/avg\/max/{print $5; exit}')
-[ -z "$AVG" ] && AVG=$(printf '%%s\n' "$RES" | sed -n 's/.*time=\([0-9.]*\).*/\1/p' | head -n1)
-if [ -z "$AVG" ]; then
-  RES=$(ping -4 -I %s -c 2 -i 0.2 -W 1 %s 2>&1 || true)
-  AVG=$(printf '%%s\n' "$RES" | awk -F'/' '/min\/avg\/max/{print $5; exit}')
-  [ -z "$AVG" ] && AVG=$(printf '%%s\n' "$RES" | sed -n 's/.*time=\([0-9.]*\).*/\1/p' | head -n1)
-fi
-echo "AVG=${AVG:-FAIL}"`, sshclient.ShQuote(peerIP), testIf, sshclient.ShQuote(peerIP))
-		pRes := h.runOnServer(iranSrv, pingCmd, 7*time.Second)
-		avgStr := ""
-		for _, ln := range strings.Split(pRes.Output, "\n") {
-			if strings.HasPrefix(strings.TrimSpace(ln), "AVG=") {
-				avgStr = strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(ln), "AVG="))
-			}
-		}
-		if avgStr == "" || avgStr == "FAIL" {
-			errMsg := fmt.Sprintf("Kernel tunnel (%s) started, but ping to peer %s failed (protocol blocked or firewall drop).", strings.ToUpper(eng), peerIP)
-			emit(map[string]any{"event": "ping", "ok": false, "error": errMsg})
-			finish(map[string]any{"ok": false, "stage": "ping", "error": errMsg})
-			return
-		}
-		msLbl := fmtPing(avgStr)
-		emit(map[string]any{"event": "ping", "ok": true, "ping_ms": msLbl})
-
-		// ── STAGE 2 (In-Tunnel Speed Test — live concurrent Foreign sink!) ──
-		kSink := fmt.Sprintf(`python3 -c "
-import socket, time
-s=socket.socket(socket.AF_INET, socket.SOCK_STREAM)
-s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
-s.bind(('0.0.0.0', %d))
-s.listen(4); s.settimeout(5.0)
-try:
-  c, _ = s.accept()
-  c.settimeout(3.5)
-  while c.recv(65536): pass
-  c.close()
-except Exception:
-  pass
-s.close()
-" 2>/dev/null || true`, dataPort)
-		go func() { _ = h.runOnServer(forSrv, kSink, 8*time.Second) }()
-		time.Sleep(350 * time.Millisecond)
-
-		kSpeed := fmt.Sprintf(`python3 -c "
-import socket, time
-try:
-  s=socket.create_connection((%q, %d), 2.0)
-  s.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
-  s.settimeout(2.5)
-  buf=b'M'*65536
-  t0=time.time(); sent=0
-  while time.time()-t0 < 2.2:
-    n=s.send(buf)
-    if n <= 0: break
-    sent += n
-  dt=max(time.time()-t0, 0.05)
-  s.close()
-  print(f'SPEED={(sent*8.0)/(dt*1000000.0):.2f}')
-except Exception:
-  print('SPEED=0')
-" 2>/dev/null || echo "SPEED=0"`, peerIP, dataPort)
-		spRes := h.runOnServer(iranSrv, kSpeed, 7*time.Second)
-		spdStr := ""
-		for _, ln := range strings.Split(spRes.Output, "\n") {
-			if strings.HasPrefix(strings.TrimSpace(ln), "SPEED=") {
-				spdStr = strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(ln), "SPEED="))
-			}
-		}
-		spdLbl, spdVal := fmtSpeed(spdStr)
-		emit(map[string]any{"event": "speed", "ok": spdVal > 0, "speed_mbps": spdLbl, "speed_val": spdVal})
-		finish(map[string]any{
-			"ok":         true,
-			"stage":      "ping+speed",
-			"ping_ms":    msLbl,
-			"speed_mbps": spdLbl,
-			"speed_val":  spdVal,
-		})
-		return
-	}
-
-	// ── Userspace Tunnel (Backhaul / Rathole / Paqet) ──
-	time.Sleep(850 * time.Millisecond)
 	baseT, _ := splitTransportIPMode(trans)
+	isKernel := eng == "gre" || eng == "ip6gre" || eng == "ipip" || eng == "vxlan" || eng == "wireguard"
+
+	// Embed the detached Foreign sink directly inside forCmd (all 3 FDs closed so SSH/Peer returns immediately!)
+	// This guarantees Foreign is ALREADY listening before Iran even starts Phase 1 Ping!
+	var sinkLaunch string
 	if eng == "backhaul" && baseT == "udp" {
-		udpSink := fmt.Sprintf(`python3 -c "
-import socket, time
+		sinkLaunch = fmt.Sprintf(`
+if command -v python3 >/dev/null 2>&1; then
+  setsid python3 -c "
+import socket, time, os
 try:
   s=socket.socket(socket.AF_INET6, socket.SOCK_DGRAM)
   s.setsockopt(socket.IPPROTO_IPV6, socket.IPV6_V6ONLY, 0)
@@ -1059,112 +1086,23 @@ except Exception:
   s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
   s.bind(('0.0.0.0', %d))
 s.settimeout(1.0)
-end=time.time()+9.0
-rx=0
+end=time.time()+16.0; rx=0
 while time.time()<end:
   try:
     d, addr = s.recvfrom(2048)
-    if d == b'PING':
-      s.sendto(b'OK', addr)
-    elif d == b'DONE':
-      s.sendto(f'RX={rx}'.encode(), addr)
-      break
-    elif d:
-      rx += len(d)
-  except socket.timeout:
-    continue
-  except Exception:
-    break
+    if d == b'PING': s.sendto(b'OK', addr)
+    elif d == b'DONE': s.sendto(f'RX={rx}'.encode(), addr); break
+    elif d: rx += len(d)
+  except socket.timeout: continue
+  except Exception: break
 s.close()
-" 2>/dev/null || true`, dataPort, dataPort)
-		go func() { _ = h.runOnServer(forSrv, udpSink, 11*time.Second) }()
-		time.Sleep(350 * time.Millisecond)
-
-		// Stage 1: Fast UDP Ping
-		udpPing := fmt.Sprintf(`python3 -c "
-import socket, time
-rtts=[]; fam_ok=''
-for lbl, fam, addr in [('4', socket.AF_INET, ('127.0.0.1', %d)), ('6', socket.AF_INET6, ('::1', %d))]:
-  if rtts: break
-  for _ in range(2):
-    try:
-      s=socket.socket(fam, socket.SOCK_DGRAM)
-      s.settimeout(1.2)
-      t0=time.time()
-      s.sendto(b'PING', addr)
-      d, _ = s.recvfrom(64)
-      dt=(time.time()-t0)*1000.0
-      s.close()
-      if d: rtts.append(dt); fam_ok=lbl
-    except Exception:
-      pass
-    time.sleep(0.1)
-print(f'AVG={sum(rtts)/len(rtts):.1f}|FAM={fam_ok}' if rtts else 'AVG=FAIL')
-" 2>&1`, dataPort, dataPort)
-		pRes := h.runOnServer(iranSrv, udpPing, 5*time.Second)
-		avgStr, famOk := "", "4"
-		for _, ln := range strings.Split(pRes.Output, "\n") {
-			ln = strings.TrimSpace(ln)
-			if strings.HasPrefix(ln, "AVG=") {
-				parts := strings.Split(ln, "|")
-				avgStr = strings.TrimPrefix(parts[0], "AVG=")
-				if len(parts) > 1 && strings.HasPrefix(parts[1], "FAM=") {
-					famOk = strings.TrimPrefix(parts[1], "FAM=")
-				}
-			}
-		}
-		if avgStr == "" || avgStr == "FAIL" {
-			errMsg := "Protocol BACKHAUL (UDP) failed fast ping check between Iran and Foreign servers."
-			emit(map[string]any{"event": "ping", "ok": false, "error": errMsg})
-			finish(map[string]any{"ok": false, "stage": "ping", "error": errMsg})
-			return
-		}
-		msLbl := fmtPing(avgStr)
-		emit(map[string]any{"event": "ping", "ok": true, "ping_ms": msLbl})
-
-		// Stage 2: UDP Speed
-		udpSpeed := fmt.Sprintf(`python3 -c "
-import socket, time
-fam = socket.AF_INET6 if %q == '6' else socket.AF_INET
-addr = ('::1', %d) if %q == '6' else ('127.0.0.1', %d)
-s=socket.socket(fam, socket.SOCK_DGRAM)
-s.settimeout(1.2)
-pkt=b'U'*1350
-t0=time.time(); sent=0
-while time.time()-t0 < 1.8:
-  s.sendto(pkt, addr); sent += len(pkt)
-dt=max(time.time()-t0, 0.05)
-rx=sent
-try:
-  s.sendto(b'DONE', addr)
-  rep, _ = s.recvfrom(64)
-  if rep.startswith(b'RX='): rx=int(rep[3:])
-except Exception:
-  pass
-s.close()
-print(f'SPEED={(rx*8.0)/(dt*1000000.0):.2f}')
-" 2>&1`, famOk, dataPort, famOk, dataPort)
-		spRes := h.runOnServer(iranSrv, udpSpeed, 5*time.Second)
-		spdStr := ""
-		for _, ln := range strings.Split(spRes.Output, "\n") {
-			if strings.HasPrefix(strings.TrimSpace(ln), "SPEED=") {
-				spdStr = strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(ln), "SPEED="))
-			}
-		}
-		spdLbl, spdVal := fmtSpeed(spdStr)
-		emit(map[string]any{"event": "speed", "ok": spdVal > 0, "speed_mbps": spdLbl, "speed_val": spdVal})
-		finish(map[string]any{
-			"ok":         true,
-			"stage":      "ping+speed",
-			"ping_ms":    msLbl,
-			"speed_mbps": spdLbl,
-			"speed_val":  spdVal,
-		})
-		return
-	}
-
-	// Live concurrent dual-stack TCP sink on Foreign (stays alive during Stage 1 + Stage 2, exits right after 'S' completes!)
-	sinkCmd := fmt.Sprintf(`python3 -c "
+" </dev/null >/dev/null 2>&1 &
+  echo $! > %s
+fi`, dataPort, dataPort, sinkPidFile)
+	} else {
+		sinkLaunch = fmt.Sprintf(`
+if command -v python3 >/dev/null 2>&1; then
+  setsid python3 -c "
 import socket, time
 try:
   s=socket.socket(socket.AF_INET6, socket.SOCK_STREAM)
@@ -1176,11 +1114,11 @@ except Exception:
   s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
   s.bind(('0.0.0.0', %d))
 s.listen(16); s.settimeout(1.0)
-end=time.time()+11.0
+end=time.time()+16.0
 while time.time()<end:
   try:
     c, _ = s.accept()
-    c.settimeout(3.2)
+    c.settimeout(3.0)
     cmd = c.recv(1)
     if cmd == b'P':
       c.sendall(b'OK')
@@ -1191,153 +1129,230 @@ while time.time()<end:
       break
     else:
       c.close()
-  except socket.timeout:
-    continue
-  except Exception:
-    continue
+  except socket.timeout: continue
+  except Exception: continue
 s.close()
-" 2>/dev/null || true`, dataPort, dataPort)
-	go func() { _ = h.runOnServer(forSrv, sinkCmd, 13*time.Second) }()
-	time.Sleep(350 * time.Millisecond)
-
-	// ── STAGE 1: Fast-Fail TCP Ping (~2-3s max) ──
-	primaryHost := "127.0.0.1"
-	fallbackHost := "::1"
-	if ipMode == "v6" || ipMode == "v64" || ipMode == "6to6" {
-		primaryHost = "::1"
-		fallbackHost = "127.0.0.1"
+" </dev/null >/dev/null 2>&1 &
+  echo $! > %s
+fi`, dataPort, dataPort, sinkPidFile)
 	}
-	pingCmd := fmt.Sprintf(`if command -v python3 >/dev/null 2>&1; then
-  python3 -c "
+
+	iranCmd = openTestPort + iranCmd
+	forCmd = openTestPort + sinkLaunch + "\n" + forCmd
+
+	var wg sync.WaitGroup
+	var rI, rF sshclient.Result
+	wg.Add(2)
+	go func() { defer wg.Done(); rI = h.runOnServer(iranSrv, iranCmd, 22*time.Second) }()
+	go func() { defer wg.Done(); rF = h.runOnServer(forSrv, forCmd, 22*time.Second) }()
+	wg.Wait()
+
+	if rI.Err != nil || rF.Err != nil {
+		cleanupNow()
+		var errs []string
+		if rI.Err != nil {
+			errs = append(errs, formatTunnelSideErr("Iran", rI))
+		}
+		if rF.Err != nil {
+			errs = append(errs, formatTunnelSideErr("Foreign", rF))
+		}
+		writeJSON(w, http.StatusOK, map[string]any{"ok": false, "stage": "deploy", "error": strings.Join(errs, " | ")})
+		return
+	}
+
+	avgStr, okHost, peerIP := "", "", testSub+".2"
+	if isKernel {
+		time.Sleep(350 * time.Millisecond)
+		pingCmd := fmt.Sprintf(`RES=$(ping -4 -c 2 -i 0.15 -W 1 %s 2>&1 || true)
+AVG=$(printf '%%s\n' "$RES" | awk -F'/' '/min\/avg\/max/{print $5; exit}')
+[ -z "$AVG" ] && AVG=$(printf '%%s\n' "$RES" | sed -n 's/.*time=\([0-9.]*\).*/\1/p' | head -n1)
+if [ -z "$AVG" ]; then
+  RES=$(ping -4 -I %s -c 2 -i 0.15 -W 1 %s 2>&1 || true)
+  AVG=$(printf '%%s\n' "$RES" | awk -F'/' '/min\/avg\/max/{print $5; exit}')
+  [ -z "$AVG" ] && AVG=$(printf '%%s\n' "$RES" | sed -n 's/.*time=\([0-9.]*\).*/\1/p' | head -n1)
+fi
+echo "AVG=${AVG:-FAIL}"`, sshclient.ShQuote(peerIP), testIf, sshclient.ShQuote(peerIP))
+		pRes := h.runOnServer(iranSrv, pingCmd, 6*time.Second)
+		for _, ln := range strings.Split(pRes.Output, "\n") {
+			if strings.HasPrefix(strings.TrimSpace(ln), "AVG=") {
+				avgStr = strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(ln), "AVG="))
+			}
+		}
+		if avgStr == "" || avgStr == "FAIL" {
+			cleanupNow()
+			writeJSON(w, http.StatusOK, map[string]any{
+				"ok":    false,
+				"stage": "ping",
+				"error": fmt.Sprintf("Kernel tunnel (%s) started, but ping to peer %s failed (blocked or firewall drop).", strings.ToUpper(eng), peerIP),
+			})
+			return
+		}
+	} else if eng == "backhaul" && baseT == "udp" {
+		time.Sleep(450 * time.Millisecond)
+		udpPing := fmt.Sprintf(`python3 -c "
 import socket, time
-rtts=[]; ok_host=''
-for host in (%q, %q):
-  if ok_host: break
-  for attempt in range(2):
+rtts=[]; ok_h=''
+for h, fam in [('127.0.0.1', socket.AF_INET), ('::1', socket.AF_INET6)]:
+  if rtts: break
+  for _ in range(2):
     try:
+      s=socket.socket(fam, socket.SOCK_DGRAM)
+      s.settimeout(1.0)
       t0=time.time()
-      s=socket.create_connection((host, %d), 1.3)
-      s.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
-      s.settimeout(1.3)
-      s.sendall(b'P')
-      data=s.recv(4)
+      s.sendto(b'PING', (h, %d))
+      d, _ = s.recvfrom(64)
       dt=(time.time()-t0)*1000.0
       s.close()
-      if data:
-        rtts.append(dt); ok_host=host; break
+      if d: rtts.append(dt); ok_h=h
+    except Exception: pass
+    time.sleep(0.08)
+print(f'AVG={sum(rtts)/len(rtts):.1f}|HOST={ok_h}' if rtts else 'AVG=FAIL')
+" 2>&1`, dataPort)
+		pRes := h.runOnServer(iranSrv, udpPing, 5*time.Second)
+		for _, ln := range strings.Split(pRes.Output, "\n") {
+			ln = strings.TrimSpace(ln)
+			if strings.HasPrefix(ln, "AVG=") {
+				ps := strings.Split(ln, "|")
+				avgStr = strings.TrimSpace(strings.TrimPrefix(ps[0], "AVG="))
+				if len(ps) > 1 && strings.HasPrefix(ps[1], "HOST=") {
+					okHost = strings.TrimSpace(strings.TrimPrefix(ps[1], "HOST="))
+				}
+			}
+		}
+		if avgStr == "" || avgStr == "FAIL" {
+			cleanupNow()
+			writeJSON(w, http.StatusOK, map[string]any{"ok": false, "stage": "ping", "error": "Protocol BACKHAUL (UDP) failed fast ping check."})
+			return
+		}
+	} else {
+		time.Sleep(450 * time.Millisecond)
+		primaryHost, fallbackHost := "127.0.0.1", "::1"
+		if ipMode == "v6" || ipMode == "v64" || ipMode == "6to6" {
+			primaryHost, fallbackHost = "::1", "127.0.0.1"
+		}
+		pingCmd := fmt.Sprintf(`if command -v python3 >/dev/null 2>&1; then
+  python3 -c "
+import socket, time
+rtts=[]; ok_h=''
+for h in (%q, %q):
+  if ok_h: break
+  for att in range(3):
+    try:
+      t0=time.time()
+      s=socket.create_connection((h, %d), 1.0)
+      s.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
+      s.settimeout(1.0)
+      s.sendall(b'P')
+      d=s.recv(4)
+      dt=(time.time()-t0)*1000.0
+      s.close()
+      if d: rtts.append(dt); ok_h=h; break
     except Exception:
-      if attempt == 0: time.sleep(0.25)
-if ok_host:
+      if att < 2: time.sleep(0.25)
+if ok_h:
   for _ in range(2):
     try:
       t0=time.time()
-      s=socket.create_connection((ok_host, %d), 1.3)
+      s=socket.create_connection((ok_h, %d), 1.0)
       s.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
-      s.settimeout(1.3)
+      s.settimeout(1.0)
       s.sendall(b'P')
-      data=s.recv(4)
+      d=s.recv(4)
       dt=(time.time()-t0)*1000.0
       s.close()
-      if data: rtts.append(dt)
-    except Exception:
-      pass
-print(f'AVG={sum(rtts)/len(rtts):.1f}|HOST={ok_host}' if rtts else 'AVG=FAIL')
+      if d: rtts.append(dt)
+    except Exception: pass
+print(f'AVG={sum(rtts)/len(rtts):.1f}|HOST={ok_h}' if rtts else 'AVG=FAIL')
 " 2>&1
 else
   EST=$(ss -Htn state established "( sport = :%d or dport = :%d )" 2>/dev/null | wc -l | tr -d '[:space:]')
   if [ "${EST:-0}" -gt 0 ] 2>/dev/null; then
     RTT=$(ss -Hti state established "( sport = :%d or dport = :%d )" 2>/dev/null | sed -nE 's/.*rtt:([0-9.]+).*/\1/p' | head -n1)
-    echo "AVG=${RTT:-10.0}|HOST="
+    echo "AVG=${RTT:-10.0}|HOST=%s"
   else
     echo "AVG=FAIL"
   fi
-fi`, primaryHost, fallbackHost, dataPort, dataPort, ctrlPort, ctrlPort, ctrlPort, ctrlPort)
-
-	pRes := h.runOnServer(iranSrv, pingCmd, 6*time.Second)
-	avgStr, okHost := "", ""
-	for _, ln := range strings.Split(pRes.Output, "\n") {
-		ln = strings.TrimSpace(ln)
-		if strings.HasPrefix(ln, "AVG=") {
-			parts := strings.Split(ln, "|")
-			avgStr = strings.TrimSpace(strings.TrimPrefix(parts[0], "AVG="))
-			if len(parts) > 1 && strings.HasPrefix(parts[1], "HOST=") {
-				okHost = strings.TrimSpace(strings.TrimPrefix(parts[1], "HOST="))
+fi`, primaryHost, fallbackHost, dataPort, dataPort, ctrlPort, ctrlPort, ctrlPort, ctrlPort, primaryHost)
+		pRes := h.runOnServer(iranSrv, pingCmd, 6*time.Second)
+		for _, ln := range strings.Split(pRes.Output, "\n") {
+			ln = strings.TrimSpace(ln)
+			if strings.HasPrefix(ln, "AVG=") {
+				ps := strings.Split(ln, "|")
+				avgStr = strings.TrimSpace(strings.TrimPrefix(ps[0], "AVG="))
+				if len(ps) > 1 && strings.HasPrefix(ps[1], "HOST=") {
+					okHost = strings.TrimSpace(strings.TrimPrefix(ps[1], "HOST="))
+				}
 			}
 		}
-	}
-
-	// Fallback if python3 is missing on Foreign: verify established TCP control socket
-	if (avgStr == "" || avgStr == "FAIL") && eng != "paqet" {
-		estCheck := fmt.Sprintf(`EST=$(ss -Htn state established "( sport = :%d or dport = :%d )" 2>/dev/null | wc -l | tr -d '[:space:]')
+		if (avgStr == "" || avgStr == "FAIL") && eng != "paqet" {
+			estCheck := fmt.Sprintf(`EST=$(ss -Htn state established "( sport = :%d or dport = :%d )" 2>/dev/null | wc -l | tr -d '[:space:]')
 RTT=$(ss -Hti state established "( sport = :%d or dport = :%d )" 2>/dev/null | sed -nE 's/.*rtt:([0-9.]+).*/\1/p' | head -n1)
 echo "EST=${EST:-0}|RTT=${RTT:-}"`, ctrlPort, ctrlPort, ctrlPort, ctrlPort)
-		er := h.runOnServer(iranSrv, estCheck, 4*time.Second)
-		for _, ln := range strings.Split(er.Output, "\n") {
-			if strings.HasPrefix(ln, "EST=") {
-				ps := strings.Split(ln, "|")
-				estN, _ := strconv.Atoi(strings.TrimPrefix(ps[0], "EST="))
-				if estN > 0 {
-					rttS := ""
-					if len(ps) > 1 {
-						rttS = strings.TrimSpace(strings.TrimPrefix(ps[1], "RTT="))
-					}
-					if rttS != "" {
-						avgStr = rttS
-					} else {
-						avgStr = "OK"
+			er := h.runOnServer(iranSrv, estCheck, 4*time.Second)
+			for _, ln := range strings.Split(er.Output, "\n") {
+				if strings.HasPrefix(ln, "EST=") {
+					ps := strings.Split(ln, "|")
+					estN, _ := strconv.Atoi(strings.TrimPrefix(ps[0], "EST="))
+					if estN > 0 {
+						rttS := ""
+						if len(ps) > 1 {
+							rttS = strings.TrimSpace(strings.TrimPrefix(ps[1], "RTT="))
+						}
+						if rttS != "" {
+							avgStr = rttS
+						} else {
+							avgStr = "OK"
+						}
+						okHost = primaryHost
 					}
 				}
 			}
 		}
+		if avgStr == "" || avgStr == "FAIL" {
+			cleanupNow()
+			writeJSON(w, http.StatusOK, map[string]any{
+				"ok":    false,
+				"stage": "ping",
+				"error": fmt.Sprintf("Protocol %s (%s) failed fast ping check (handshake failed or test port blocked).", strings.ToUpper(eng), strings.ToUpper(trans)),
+			})
+			return
+		}
 	}
 
-	if avgStr == "" || avgStr == "FAIL" {
-		errMsg := fmt.Sprintf("Protocol %s (%s) failed fast ping check (handshake failed or test port blocked).", strings.ToUpper(eng), strings.ToUpper(trans))
-		emit(map[string]any{"event": "ping", "ok": false, "error": errMsg})
-		finish(map[string]any{"ok": false, "stage": "ping", "error": errMsg})
+	msLbl := fmtPing(avgStr)
+	// If caller requested 2-phase mode (phase == "ping"), save warm session with 16s auto-cleanup and return Ping IMMEDIATELY!
+	if phase == "ping" {
+		sid := fmt.Sprintf("pt-%d-%d", id, time.Now().UnixNano())
+		sess := &protoTestSession{
+			iranSrv:     iranSrv,
+			forSrv:      forSrv,
+			eng:         eng,
+			baseT:       baseT,
+			isKernel:    isKernel,
+			dataPort:    dataPort,
+			okHost:      okHost,
+			peerIP:      peerIP,
+			cleanupSide: cleanupSide,
+		}
+		sess.timer = time.AfterFunc(16*time.Second, func() { h.cleanupProtoSession(sid, sess) })
+		protoTestMu.Lock()
+		protoTestSess[sid] = sess
+		protoTestMu.Unlock()
+		writeJSON(w, http.StatusOK, map[string]any{
+			"ok":         true,
+			"stage":      "ping",
+			"ping_ms":    msLbl,
+			"session_id": sid,
+		})
 		return
 	}
 
-	// Immediately stream Line 1 (Ping) to the UI!
-	msLbl := fmtPing(avgStr)
-	emit(map[string]any{"event": "ping", "ok": true, "ping_ms": msLbl})
-
-	// ── STAGE 2: In-Tunnel TCP Speed Test (~2.2s) — ONLY runs because Stage 1 passed! ──
-	spdLbl, spdVal := "", 0.0
-	if okHost != "" {
-		speedCmd := fmt.Sprintf(`python3 -c "
-import socket, time
-try:
-  s=socket.create_connection((%q, %d), 1.8)
-  s.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
-  s.settimeout(2.8)
-  s.sendall(b'S')
-  buf=b'M'*65536
-  t0=time.time(); sent=0
-  while time.time()-t0 < 2.2:
-    n=s.send(buf)
-    if n <= 0: break
-    sent += n
-  dt=max(time.time()-t0, 0.05)
-  s.close()
-  print(f'SPEED={(sent*8.0)/(dt*1000000.0):.2f}')
-except Exception:
-  print('SPEED=0')
-" 2>&1`, okHost, dataPort)
-		spRes := h.runOnServer(iranSrv, speedCmd, 6*time.Second)
-		for _, ln := range strings.Split(spRes.Output, "\n") {
-			if strings.HasPrefix(strings.TrimSpace(ln), "SPEED=") {
-				spdLbl, spdVal = fmtSpeed(strings.TrimPrefix(strings.TrimSpace(ln), "SPEED="))
-			}
-		}
-	}
-	emit(map[string]any{"event": "speed", "ok": spdVal > 0, "speed_mbps": spdLbl, "speed_val": spdVal})
-	finish(map[string]any{
-		"ok":         true,
-		"stage":      "ping+speed",
-		"ping_ms":    msLbl,
-		"speed_mbps": spdLbl,
-		"speed_val":  spdVal,
+	// Legacy single-request mode fallback
+	cleanupNow()
+	writeJSON(w, http.StatusOK, map[string]any{
+		"ok":      true,
+		"stage":   "ping",
+		"ping_ms": msLbl,
 	})
 }
 

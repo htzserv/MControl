@@ -5316,7 +5316,7 @@ body.tp-srv-grid #tab-servers .srv-row-wrap.open {
 }
 
 /* ═══════════════════════════════════════════════════════════════════════════
-   MControl v1.0.4.10 — Comprehensive Responsive & Mobile-First Layout System
+   MControl v1.0.4.12 — Comprehensive Responsive & Mobile-First Layout System
    ═══════════════════════════════════════════════════════════════════════════ */
 html, body {
   max-width: 100%;
@@ -13162,6 +13162,62 @@ body[data-palette="amoled"]:not(.light-mode) #mc-cmd-box {
 body.light-mode .te-trow.st-ok { color: #059669; }
 body.light-mode .te-trow.st-err { color: #dc2626; }
 
+
+/* ═════════ LEFT-SIDE UTILITY BAR, NOTIFICATION CENTER & TASK TOASTS ═════════ */
+body:is([data-navx="dock"],[data-navx="float-b"]) #util-bar {
+  left: 16px !important;
+  right: auto !important;
+  inset-inline-start: auto !important;
+  inset-inline-end: auto !important;
+  flex-direction: row-reverse;
+  order: -1;
+}
+body[data-navx="bottom"] #util-bar {
+  left: 12px !important;
+  right: auto !important;
+  inset-inline-start: auto !important;
+  inset-inline-end: auto !important;
+  flex-direction: row-reverse;
+  order: -1;
+}
+body:is([data-navx="top"],[data-navx="top-glass"],[data-navx="bubble-bar"]) #util-bar {
+  order: -1;
+  justify-self: start !important;
+  flex-direction: row-reverse;
+}
+/* Flip chevron so collapsed points right (>) and expanded points left (<) when anchored on left */
+body:is([data-navx="dock"],[data-navx="float-b"],[data-navx="bottom"],[data-navx="top"],[data-navx="top-glass"],[data-navx="bubble-bar"]) #util-bar .util-toggle svg {
+  transform: rotate(180deg);
+}
+body:is([data-navx="dock"],[data-navx="float-b"],[data-navx="bottom"],[data-navx="top"],[data-navx="top-glass"],[data-navx="bubble-bar"]) #util-bar.collapsed .util-toggle svg {
+  transform: rotate(0deg);
+}
+/* Activity & Notification Center Drawer + Live Task Toasts anchored on the LEFT */
+#mc-act-center {
+  left: 18px !important;
+  right: auto !important;
+  inset-inline-start: auto !important;
+  inset-inline-end: auto !important;
+}
+#mc-task-toasts {
+  left: 18px !important;
+  right: auto !important;
+  inset-inline-start: auto !important;
+  inset-inline-end: auto !important;
+}
+@media (max-width: 640px) {
+  #mc-act-center {
+    left: 10px !important;
+    right: 10px !important;
+    width: auto !important;
+  }
+  #mc-task-toasts {
+    left: 10px !important;
+    right: 10px !important;
+    width: auto !important;
+  }
+}
+
 </style>
 </head>
 <body data-mc-advanced2="true" data-theme="mdesign" data-navx="dock" data-card="glass" data-btn="pill" data-bg="aurora" data-font="sans" data-den="cozy" data-srv="grid" data-stat="tiles">
@@ -13678,7 +13734,7 @@ body.light-mode .te-trow.st-err { color: #dc2626; }
       <div class="login-theme-drawer" id="login-apk-drawer" style="text-align:start;">
         <div class="flexw" style="justify-content:space-between; margin-bottom:8px;">
           <span style="font-size:.75rem; font-weight:800; color:var(--accent);" id="login-apk-title"><span class="mc-vi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="2" width="14" height="20" rx="2"/><line x1="12" y1="18" x2="12.01" y2="18"/></svg></span> Download MControl Android App</span>
-          <span class="badge b-ok mono" style="font-size:.64rem;">v1.0.4.10</span>
+          <span class="badge b-ok mono" style="font-size:.64rem;">v1.0.4.12</span>
         </div>
         <div style="display:grid; grid-template-columns:1fr 1fr; gap:6px;">
           <a id="lapk-stable-ir" class="btn btn-sky btn-sm" style="text-align:center; text-decoration:none; font-size:.72rem; padding:7px 8px;" href="https://c107328.parspack.net/c107328/MControl/MControl-Android-latest.apk" target="_blank" rel="noopener">🇮🇷 Stable (Iran)</a>
@@ -13720,7 +13776,7 @@ body.light-mode .te-trow.st-err { color: #dc2626; }
     </div>
     <button type="button" class="ver-bubble" id="nav-ver-bubble" onclick="openUpdateModal()" title="Version &amp; Updates">
       <span class="ver-dot" id="nav-ver-dot"></span>
-      <span class="mono" id="nav-ver-lbl">v1.0.4.10</span>
+      <span class="mono" id="nav-ver-lbl">v1.0.4.12</span>
       <span class="ver-upd-drawer" id="nav-ver-drawer">
         <span class="ver-upd-sep">•</span>
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5"/><path d="m5 12 7-7 7 7"/></svg>
@@ -14981,7 +15037,7 @@ body.light-mode .te-trow.st-err { color: #dc2626; }
                 <h4 style="color:var(--accent); margin:0;" id="apk-card-title"><span class="mc-vi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="2" width="14" height="20" rx="2"/><line x1="12" y1="18" x2="12.01" y2="18"/></svg></span> MControl Android App (APK)</h4>
                 <div class="hint" style="margin:3px 0 0;" id="apk-card-sub">Download native MControl Android app — Stable &amp; Rolling Beta from Iran Mirror or GitHub.</div>
               </div>
-              <span class="badge b-ok mono" id="apk-card-ver">v1.0.4.10</span>
+              <span class="badge b-ok mono" id="apk-card-ver">v1.0.4.12</span>
             </div>
             <div class="row2" style="gap:12px;">
               <!-- Stable Channel -->
@@ -39248,62 +39304,38 @@ function clearTeTestResult() {
 }
 
 async function streamProtocolTest(id, payload, onEvent) {
-  const hdrs = { 'Content-Type': 'application/json' };
-  if (typeof token !== 'undefined' && token) hdrs['Authorization'] = 'Bearer ' + token;
-  const resp = await fetch('api/tunnels/' + id + '/test-protocol', {
-    method: 'POST',
-    headers: hdrs,
-    body: JSON.stringify(Object.assign({}, payload, { stream: true }))
-  });
-  if (!resp.ok) {
-    let errMsg = 'HTTP ' + resp.status;
-    try { const j = await resp.json(); if (j && j.error) errMsg = j.error; } catch (e) {}
-    return { ok: false, error: errMsg };
-  }
-  const ct = (resp.headers.get('content-type') || '').toLowerCase();
-  if (!resp.body || !ct.includes('ndjson')) {
-    const j = await resp.json();
+  // Phase 1: Fast-Fail Ping (separate HTTP JSON request -> renders Line 1 IMMEDIATELY with zero proxy buffering!)
+  const p1 = await api('api/tunnels/' + id + '/test-protocol', 'POST', Object.assign({}, payload, { phase: 'ping' }));
+  if (!p1 || !p1.ok) {
+    const err = (p1 && p1.error) || 'Ping failed';
     if (onEvent) {
-      if (j && j.ok) {
-        onEvent({ event: 'ping', ok: true, ping_ms: j.ping_ms });
-        onEvent({ event: 'speed', ok: !!(j.speed_mbps), speed_mbps: j.speed_mbps, speed_val: j.speed_val });
-      } else {
-        onEvent({ event: 'ping', ok: false, error: (j && j.error) || 'Failed' });
-      }
-      onEvent(Object.assign({ event: 'done' }, j || {}));
+      onEvent({ event: 'ping', ok: false, error: err });
+      onEvent({ event: 'done', ok: false, error: err });
     }
-    return j || { ok: false, error: 'Empty response' };
+    return { ok: false, error: err };
   }
-  const reader = resp.body.getReader();
-  const dec = new TextDecoder();
-  let buf = '';
-  let finalRes = null;
-  while (true) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    buf += dec.decode(value, { stream: true });
-    let nl;
-    while ((nl = buf.indexOf('\n')) >= 0) {
-      const line = buf.slice(0, nl).trim();
-      buf = buf.slice(nl + 1);
-      if (!line) continue;
-      try {
-        const ev = JSON.parse(line);
-        if (ev.event === 'done') finalRes = ev;
-        if (onEvent) onEvent(ev);
-      } catch (e) {}
-    }
-  }
-  if (buf.trim()) {
+  if (onEvent) onEvent({ event: 'ping', ok: true, ping_ms: p1.ping_ms || 'OK' });
+
+  // Phase 2: In-Tunnel Speed (ONLY runs because Phase 1 passed, reuses warm session_id!)
+  let spdLbl = '', spdVal = 0;
+  if (p1.session_id) {
     try {
-      const ev = JSON.parse(buf.trim());
-      if (ev.event === 'done') finalRes = ev;
-      if (onEvent) onEvent(ev);
+      const p2 = await api('api/tunnels/' + id + '/test-protocol', 'POST', {
+        phase: 'speed',
+        session_id: p1.session_id
+      });
+      if (p2) {
+        spdLbl = p2.speed_mbps || '';
+        spdVal = Number(p2.speed_val || 0);
+      }
     } catch (e) {}
   }
-  return finalRes || { ok: false, error: 'Stream ended unexpectedly' };
+  if (onEvent) {
+    onEvent({ event: 'speed', ok: spdVal > 0, speed_mbps: spdLbl, speed_val: spdVal });
+    onEvent({ event: 'done', ok: true, ping_ms: p1.ping_ms || 'OK', speed_mbps: spdLbl, speed_val: spdVal });
+  }
+  return { ok: true, ping_ms: p1.ping_ms || 'OK', speed_mbps: spdLbl, speed_val: spdVal };
 }
-
 async function testEditedTunnelProtocol() {
   const id = +($('te-id') && $('te-id').value);
   if (!id) return;
