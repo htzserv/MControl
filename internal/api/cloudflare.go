@@ -6,8 +6,12 @@ import (
 	"fmt"
 	"io"
 	"log"
+	"bufio"
+	"net"
 	"net/http"
 	"net/url"
+	"regexp"
+	"sort"
 	"strings"
 	"sync"
 	"time"
@@ -1225,4 +1229,339 @@ func (h *Handler) StartCloudflareAutoSync() {
 			}
 		}
 	}()
+}
+
+// ── Domain Expiration Checker (RDAP + WHOIS port 43 fallback, including .ir) ──
+
+type domainExpiryInfo struct {
+	Domain    string `json:"domain"`
+	ExpiresAt string `json:"expires_at"` // YYYY-MM-DD or ""
+	DaysLeft  int    `json:"days_left"`  // -9999 when unknown
+	Status    string `json:"status"`     // ok (>60d) | warn (31..60d) | critical (1..30d) | expired (<=0d) | unknown
+	Registrar string `json:"registrar,omitempty"`
+	Source    string `json:"source,omitempty"`
+	CheckedAt int64  `json:"checked_at"`
+	Error     string `json:"error,omitempty"`
+}
+
+var (
+	domExpCacheMu sync.RWMutex
+	domExpCache   = map[string]domainExpiryInfo{}
+)
+
+var (
+	whoisExpLineRe = regexp.MustCompile(`(?i)^\s*(?:registry expiry date|registrar registration expiration date|expiration date|expiry date|expire-date|paid-till|renewal date|expires on|expires|valid until)\s*:\s*(.+)$`)
+	whoisRegLineRe = regexp.MustCompile(`(?i)^\s*(?:registrar|sponsoring registrar|org-name)\s*:\s*(.+)$`)
+	whoisRefLineRe = regexp.MustCompile(`(?i)^\s*(?:refer|whois)\s*:\s*([a-z0-9.-]+)`)
+	ymdExtractRe   = regexp.MustCompile(`(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})`)
+)
+
+func parseFlexibleExpiryDate(raw string) (time.Time, bool) {
+	s := strings.TrimSpace(raw)
+	if s == "" {
+		return time.Time{}, false
+	}
+	// Strip parenthetical notes
+	if idx := strings.Index(s, " ("); idx > 0 {
+		s = strings.TrimSpace(s[:idx])
+	}
+	layouts := []string{
+		time.RFC3339,
+		time.RFC3339Nano,
+		"2006-01-02T15:04:05Z",
+		"2006-01-02T15:04:05-0700",
+		"2006-01-02 15:04:05Z",
+		"2006-01-02 15:04:05 MST",
+		"2006-01-02 15:04:05",
+		"2006-01-02",
+		"2006.01.02",
+		"2006/01/02",
+		"02-Jan-2006 15:04:05 MST",
+		"02-Jan-2006",
+		"2006-01-02T15:04:05.000Z",
+	}
+	for _, lay := range layouts {
+		if t, err := time.Parse(lay, s); err == nil {
+			return t.UTC(), true
+		}
+	}
+	if m := ymdExtractRe.FindStringSubmatch(s); m != nil {
+		if t, err := time.Parse("2006-1-2", m[1]+"-"+m[2]+"-"+m[3]); err == nil {
+			return t.UTC(), true
+		}
+	}
+	return time.Time{}, false
+}
+
+func classifyDomainExpiry(dom string, exp time.Time, reg, src string) domainExpiryInfo {
+	now := time.Now().UTC()
+	days := int(exp.Sub(now).Hours() / 24)
+	status := "ok"
+	if days <= 0 {
+		status = "expired"
+	} else if days <= 30 {
+		status = "critical"
+	} else if days <= 60 {
+		status = "warn"
+	}
+	return domainExpiryInfo{
+		Domain:    dom,
+		ExpiresAt: exp.Format("2006-01-02"),
+		DaysLeft:  days,
+		Status:    status,
+		Registrar: strings.TrimSpace(reg),
+		Source:    src,
+		CheckedAt: now.Unix(),
+	}
+}
+
+func queryWhoisTCP(server, query string, timeout time.Duration) (string, error) {
+	conn, err := net.DialTimeout("tcp", net.JoinHostPort(server, "43"), timeout)
+	if err != nil {
+		return "", err
+	}
+	defer conn.Close()
+	_ = conn.SetDeadline(time.Now().Add(timeout))
+	_, err = fmt.Fprintf(conn, "%s\r\n", query)
+	if err != nil {
+		return "", err
+	}
+	var sb strings.Builder
+	sc := bufio.NewScanner(io.LimitReader(conn, 128*1024))
+	for sc.Scan() {
+		sb.WriteString(sc.Text())
+		sb.WriteByte('\n')
+	}
+	return sb.String(), nil
+}
+
+func (h *Handler) lookupDomainExpiryRDAP(dom string) (domainExpiryInfo, bool) {
+	client := updater.MakeHTTPClient(9*time.Second, h.githubSocksProxy())
+	req, err := http.NewRequest("GET", "https://rdap.org/domain/"+url.PathEscape(dom), nil)
+	if err != nil {
+		return domainExpiryInfo{}, false
+	}
+	req.Header.Set("Accept", "application/rdap+json, application/json")
+	req.Header.Set("User-Agent", "MControl-RDAP/1.0")
+	resp, err := client.Do(req)
+	if err != nil {
+		return domainExpiryInfo{}, false
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		return domainExpiryInfo{}, false
+	}
+	var payload struct {
+		Events []struct {
+			Action string `json:"eventAction"`
+			Date   string `json:"eventDate"`
+		} `json:"events"`
+		Entities []struct {
+			Roles      []string `json:"roles"`
+			VCardArray []any    `json:"vcardArray"`
+		} `json:"entities"`
+	}
+	if json.NewDecoder(io.LimitReader(resp.Body, 512*1024)).Decode(&payload) != nil {
+		return domainExpiryInfo{}, false
+	}
+	reg := ""
+	for _, ent := range payload.Entities {
+		isReg := false
+		for _, role := range ent.Roles {
+			if strings.EqualFold(role, "registrar") {
+				isReg = true
+				break
+			}
+		}
+		if !isReg || len(ent.VCardArray) < 2 {
+			continue
+		}
+		if arr, ok := ent.VCardArray[1].([]any); ok {
+			for _, item := range arr {
+				if row, ok := item.([]any); ok && len(row) >= 4 {
+					if key, _ := row[0].(string); key == "fn" {
+						if val, _ := row[3].(string); val != "" {
+							reg = val
+							break
+						}
+					}
+				}
+			}
+		}
+		if reg != "" {
+			break
+		}
+	}
+	for _, ev := range payload.Events {
+		act := strings.ToLower(strings.TrimSpace(ev.Action))
+		if act == "expiration" || act == "soft expiration" || act == "registrar expiration" {
+			if t, ok := parseFlexibleExpiryDate(ev.Date); ok {
+				return classifyDomainExpiry(dom, t, reg, "rdap"), true
+			}
+		}
+	}
+	return domainExpiryInfo{}, false
+}
+
+func lookupDomainExpiryWHOIS(dom string) (domainExpiryInfo, bool) {
+	parts := strings.Split(dom, ".")
+	tld := ""
+	if len(parts) >= 2 {
+		tld = strings.ToLower(parts[len(parts)-1])
+	}
+	whoisSrv := ""
+	switch tld {
+	case "ir":
+		whoisSrv = "whois.nic.ir"
+	case "com", "net":
+		whoisSrv = "whois.verisign-grs.com"
+	case "org":
+		whoisSrv = "whois.pir.org"
+	case "io":
+		whoisSrv = "whois.nic.io"
+	case "xyz":
+		whoisSrv = "whois.nic.xyz"
+	case "online", "site", "store", "tech", "space", "fun":
+		whoisSrv = "whois.nic." + tld
+	case "de":
+		whoisSrv = "whois.denic.de"
+	case "uk":
+		whoisSrv = "whois.nic.uk"
+	case "ru":
+		whoisSrv = "whois.tcinet.ru"
+	default:
+		if ianaOut, err := queryWhoisTCP("whois.iana.org", dom, 5*time.Second); err == nil {
+			for _, ln := range strings.Split(ianaOut, "\n") {
+				if m := whoisRefLineRe.FindStringSubmatch(ln); m != nil {
+					whoisSrv = strings.TrimSpace(m[1])
+					break
+				}
+			}
+		}
+	}
+	if whoisSrv == "" {
+		return domainExpiryInfo{}, false
+	}
+	raw, err := queryWhoisTCP(whoisSrv, dom, 7*time.Second)
+	if err != nil || strings.TrimSpace(raw) == "" {
+		return domainExpiryInfo{}, false
+	}
+	reg := ""
+	for _, ln := range strings.Split(raw, "\n") {
+		if reg == "" {
+			if m := whoisRegLineRe.FindStringSubmatch(ln); m != nil {
+				reg = strings.TrimSpace(m[1])
+			}
+		}
+		if m := whoisExpLineRe.FindStringSubmatch(ln); m != nil {
+			if t, ok := parseFlexibleExpiryDate(m[1]); ok {
+				return classifyDomainExpiry(dom, t, reg, "whois"), true
+			}
+		}
+	}
+	return domainExpiryInfo{}, false
+}
+
+func (h *Handler) lookupOneDomainExpiry(dom string, force bool) domainExpiryInfo {
+	d := strings.ToLower(strings.TrimSpace(dom))
+	now := time.Now().Unix()
+	if !force {
+		domExpCacheMu.RLock()
+		if cached, ok := domExpCache[d]; ok && (now-cached.CheckedAt) < 12*3600 {
+			domExpCacheMu.RUnlock()
+			return cached
+		}
+		domExpCacheMu.RUnlock()
+	}
+
+	var res domainExpiryInfo
+	var ok bool
+	if strings.HasSuffix(d, ".ir") {
+		res, ok = lookupDomainExpiryWHOIS(d)
+		if !ok {
+			res, ok = h.lookupDomainExpiryRDAP(d)
+		}
+	} else {
+		res, ok = h.lookupDomainExpiryRDAP(d)
+		if !ok {
+			res, ok = lookupDomainExpiryWHOIS(d)
+		}
+	}
+	if !ok {
+		res = domainExpiryInfo{
+			Domain:    d,
+			ExpiresAt: "",
+			DaysLeft:  -9999,
+			Status:    "unknown",
+			CheckedAt: now,
+			Error:     "RDAP/WHOIS unavailable",
+		}
+	}
+	domExpCacheMu.Lock()
+	domExpCache[d] = res
+	domExpCacheMu.Unlock()
+	return res
+}
+
+func (h *Handler) handleCFDomainExpiry(w http.ResponseWriter, r *http.Request) {
+	force := r.URL.Query().Get("refresh") == "1"
+	cache := h.loadCFCache()
+	seen := map[string]bool{}
+	var domains []string
+	for _, z := range cache.Zones {
+		nm := strings.ToLower(strings.TrimSpace(z.Name))
+		if nm != "" && !seen[nm] {
+			seen[nm] = true
+			domains = append(domains, nm)
+		}
+	}
+	if qd := strings.ToLower(strings.TrimSpace(r.URL.Query().Get("domain"))); qd != "" && !seen[qd] {
+		domains = []string{qd}
+	}
+	if len(domains) == 0 {
+		writeJSON(w, http.StatusOK, map[string]any{"ok": true, "expiry": map[string]domainExpiryInfo{}, "list": []domainExpiryInfo{}})
+		return
+	}
+
+	outMap := map[string]domainExpiryInfo{}
+	var mu sync.Mutex
+	var wg sync.WaitGroup
+	sem := make(chan struct{}, 6)
+	for _, d := range domains {
+		dom := d
+		wg.Add(1)
+		sem <- struct{}{}
+		go func() {
+			defer wg.Done()
+			defer func() { <-sem }()
+			info := h.lookupOneDomainExpiry(dom, force)
+			mu.Lock()
+			outMap[dom] = info
+			mu.Unlock()
+		}()
+	}
+	wg.Wait()
+
+	list := make([]domainExpiryInfo, 0, len(outMap))
+	for _, v := range outMap {
+		list = append(list, v)
+	}
+	sort.Slice(list, func(i, j int) bool {
+		di, dj := list[i].DaysLeft, list[j].DaysLeft
+		if di == -9999 {
+			di = 999999
+		}
+		if dj == -9999 {
+			dj = 999999
+		}
+		if di != dj {
+			return di < dj
+		}
+		return list[i].Domain < list[j].Domain
+	})
+	writeJSON(w, http.StatusOK, map[string]any{
+		"ok":     true,
+		"expiry": outMap,
+		"list":   list,
+	})
 }

@@ -828,7 +828,7 @@ body.light-mode .mc-fa-card.is-on  .mc-fa-title { color: #047857; }
         <div>
           <div class="between" style="margin-bottom:8px;">
             <h3 style="margin:0;" data-t="maint_title">🔄 بروزرسانی و بکاپ</h3>
-            <span class="chip mono" id="s-upd-ver-chip">v1.0.2</span>
+            <span class="chip mono" id="s-upd-ver-chip">v1.0.3.2</span>
           </div>
           <div class="hint" id="s-upd-status" style="margin-bottom:12px;" data-t="maint_sub">وضعیت آپدیت پنل و نسخه PWA را بررسی یا بروزرسانی کنید.</div>
           <div class="flexw" style="gap:7px;">
@@ -1802,7 +1802,7 @@ async function checkSimpleUpdates(showToast) {
   try {
     const r = await api('api/update/check');
     if (r && r.ok) {
-      const cur = r.current || '1.0.2';
+      const cur = r.current || '1.0.3.2';
       const lat = r.latest || cur;
       if (chip) chip.textContent = 'v' + cur;
       if (r.update_available) {

@@ -222,6 +222,7 @@ func main() {
 	apiHandler.StartTelegramBot()
 	apiHandler.StartCloudflareAutoSync()
 	apiHandler.StartTunnelWatchdog()
+	apiHandler.StartTunnelLiveChecker()
 	apiHandler.StartOpsDaemon()
 	apiHandler.StartMonitorDaemon()
 	apiHandler.StartProMetricsDaemon()

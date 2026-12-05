@@ -198,9 +198,9 @@ mc_ping_avg() {
   local flag="$1" dev="$2" tgt="$3" wsec="${4:-1}" out="" ms=""
   [ -z "$tgt" ] && return 0
   if [ -n "$dev" ] && [ -d "/sys/class/net/$dev" ]; then
-    out=$(ping $flag -I "$dev" -c 1 -W "$wsec" "$tgt" 2>/dev/null || true)
+    out=$(ping $flag -I "$dev" -c 2 -i 0.15 -W "$wsec" "$tgt" 2>/dev/null || true)
   else
-    out=$(ping $flag -c 1 -W "$wsec" "$tgt" 2>/dev/null || true)
+    out=$(ping $flag -c 2 -i 0.15 -W "$wsec" "$tgt" 2>/dev/null || true)
   fi
   ms=$(printf '%s\n' "$out" | awk -F'/' '/^(rtt|round-trip)/ {print $5; exit}')
   if [ -z "$ms" ]; then
@@ -710,9 +710,29 @@ mc_check_conn() {
 		cacheNow := time.Now()
 		h.tunLiveCacheMu.Lock()
 		for tidStr, val := range results {
-			if tidInt, err := strconv.ParseInt(tidStr, 10, 64); err == nil && tidInt > 0 {
+			tidInt, err := strconv.ParseInt(tidStr, 10, 64)
+			if err != nil || tidInt <= 0 {
+				continue
+			}
+			if val.Connected {
+				h.tunFailStreak[tidInt] = 0
 				h.tunLiveCache[tidInt] = val
 				h.tunLiveCacheAt[tidInt] = cacheNow
+			} else {
+				// 2-strike anti-flap hysteresis: ignore 1 transient probe miss if service is not explicitly stopped
+				prev, hasPrev := h.tunLiveCache[tidInt]
+				prevAt := h.tunLiveCacheAt[tidInt]
+				explicitStop := strings.Contains(strings.ToLower(val.ConnDetail), "service stopped")
+				h.tunFailStreak[tidInt]++
+				if !explicitStop && hasPrev && prev.Connected && cacheNow.Sub(prevAt) < 55*time.Second && h.tunFailStreak[tidInt] < 2 {
+					kept := prev
+					kept.ConnDetail = prev.ConnDetail + " (verifying)"
+					results[tidStr] = kept
+					h.tunLiveCache[tidInt] = kept
+				} else {
+					h.tunLiveCache[tidInt] = val
+					h.tunLiveCacheAt[tidInt] = cacheNow
+				}
 			}
 		}
 		h.tunLiveCacheMu.Unlock()
@@ -4099,3 +4119,57 @@ func (h *Handler) handleCheckTunnelPorts(w http.ResponseWriter, r *http.Request)
 		"has_conflict": len(conflicts) > 0,
 	})
 }
+
+// StartTunnelLiveChecker periodically probes all active tunnels in the background (every 25s)
+// so live connection status & RTT stay fresh and accurate even before the user opens the Tunnels tab.
+func (h *Handler) StartTunnelLiveChecker() {
+	go func() {
+		time.Sleep(12 * time.Second)
+		ticker := time.NewTicker(25 * time.Second)
+		defer ticker.Stop()
+		for {
+			select {
+			case <-h.stopCh:
+				return
+			case <-ticker.C:
+				tuns, err := h.store.ListTunnels()
+				if err != nil || len(tuns) == 0 {
+					continue
+				}
+				iranIDs := map[int64]bool{}
+				for _, t := range tuns {
+					if t.IranServerID > 0 && t.Status != "deleted" && t.Status != "stopped" {
+						iranIDs[t.IranServerID] = true
+					}
+				}
+				if len(iranIDs) == 0 {
+					continue
+				}
+				// Re-use handleTunnelLivePings per Iran server via lightweight recorder
+				var wg sync.WaitGroup
+				sem := make(chan struct{}, 4)
+				for sid := range iranIDs {
+					srvID := sid
+					wg.Add(1)
+					sem <- struct{}{}
+					go func() {
+						defer wg.Done()
+						defer func() { <-sem }()
+						req, err := http.NewRequest("GET", fmt.Sprintf("/api/tunnels/live-pings?server_id=%d", srvID), nil)
+						if err != nil {
+							return
+						}
+						h.handleTunnelLivePings(discardResponseWriter{h: make(http.Header)}, req)
+					}()
+				}
+				wg.Wait()
+			}
+		}
+	}()
+}
+
+type discardResponseWriter struct{ h http.Header }
+
+func (d discardResponseWriter) Header() http.Header         { return d.h }
+func (d discardResponseWriter) Write(p []byte) (int, error) { return len(p), nil }
+func (d discardResponseWriter) WriteHeader(int)             {}

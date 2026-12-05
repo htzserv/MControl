@@ -5300,7 +5300,7 @@ body.tp-srv-grid #tab-servers .srv-row-wrap.open {
 }
 
 /* ═══════════════════════════════════════════════════════════════════════════
-   MControl v1.0.2 — Comprehensive Responsive & Mobile-First Layout System
+   MControl v1.0.3.2 — Comprehensive Responsive & Mobile-First Layout System
    ═══════════════════════════════════════════════════════════════════════════ */
 html, body {
   max-width: 100%;
@@ -10614,6 +10614,155 @@ body[data-palette="amoled"]:not(.light-mode) #mc-cmd-box {
   accent-color: var(--yellow, #f59e0b);
 }
 
+
+/* ═════════ MASTER STORAGE BOX MODAL ═════════ */
+.sb-dropzone {
+  border: 1.5px dashed color-mix(in srgb, var(--accent, #38bdf8) 52%, var(--border));
+  border-radius: 16px;
+  padding: 16px 14px;
+  text-align: center;
+  background: color-mix(in srgb, var(--accent, #38bdf8) 7%, var(--row));
+  cursor: pointer;
+  transition: border-color .16s ease, background .16s ease;
+  margin-bottom: 12px;
+}
+.sb-dropzone:hover,
+.sb-dropzone.is-drag {
+  border-color: var(--accent, #38bdf8);
+  background: color-mix(in srgb, var(--accent, #38bdf8) 14%, var(--row));
+}
+.sb-file-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 220px;
+  overflow-y: auto;
+  margin-bottom: 12px;
+}
+.sb-file-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 11px;
+  border-radius: 12px;
+  background: var(--row);
+  border: 1px solid var(--border);
+  font-size: .78rem;
+}
+.sb-file-row:hover {
+  border-color: color-mix(in srgb, var(--accent) 45%, var(--border));
+}
+.sb-file-l {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  flex: 1;
+}
+.sb-file-nm {
+  font-weight: 700;
+  color: var(--text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sb-srv-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  max-height: 150px;
+  overflow-y: auto;
+  padding: 8px;
+  border-radius: 12px;
+  background: var(--row);
+  border: 1px solid var(--border);
+}
+.sb-srv-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 9px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--surface, #0f172a) 88%, transparent);
+  border: 1px solid var(--border);
+  font-size: .72rem;
+  font-weight: 700;
+  cursor: pointer;
+  user-select: none;
+}
+.sb-srv-chip input { margin: 0; accent-color: var(--accent, #38bdf8); }
+.sb-srv-chip .flag-svg { width: 15px; height: 10px; border-radius: 2px; }
+
+/* ═════════ DOMAIN EXPIRE DATE SECTION & BADGES (60d YELLOW / 30d RED) ═════════ */
+.dom-exp-card {
+  margin-top: 14px;
+  margin-bottom: 14px;
+}
+.dom-exp-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+  gap: 8px;
+}
+.dom-exp-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 9px 12px;
+  border-radius: 13px;
+  background: var(--row);
+  border: 1.2px solid var(--border);
+  border-inline-start: 4px solid var(--green, #10b981);
+  font-size: .76rem;
+}
+.dom-exp-item.is-warn {
+  border-color: rgba(245, 158, 11, .52);
+  border-inline-start-color: #f59e0b;
+  background: rgba(245, 158, 11, .09);
+}
+.dom-exp-item.is-crit {
+  border-color: rgba(239, 68, 68, .62);
+  border-inline-start-color: #ef4444;
+  background: rgba(239, 68, 68, .11);
+}
+.dom-exp-item.is-unk {
+  border-inline-start-color: var(--muted);
+  opacity: .78;
+}
+.dom-exp-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: .66rem;
+  font-weight: 800;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.dom-exp-pill.is-ok {
+  background: rgba(16, 185, 129, .14);
+  border: 1px solid rgba(16, 185, 129, .45);
+  color: #10b981;
+}
+.dom-exp-pill.is-warn {
+  background: rgba(245, 158, 11, .18);
+  border: 1px solid rgba(245, 158, 11, .65);
+  color: #f59e0b;
+}
+.dom-exp-pill.is-crit {
+  background: rgba(239, 68, 68, .20);
+  border: 1px solid rgba(239, 68, 68, .75);
+  color: #ef4444;
+}
+.dom-exp-pill.is-unk {
+  background: color-mix(in srgb, var(--text) 6%, transparent);
+  border: 1px solid var(--border);
+  color: var(--muted);
+}
+
 </style>
 </head>
 <body data-theme="mdesign" data-navx="dock" data-card="glass" data-btn="pill" data-bg="aurora" data-font="sans" data-den="cozy" data-srv="grid" data-stat="tiles">
@@ -11130,7 +11279,7 @@ body[data-palette="amoled"]:not(.light-mode) #mc-cmd-box {
       <div class="login-theme-drawer" id="login-apk-drawer" style="text-align:start;">
         <div class="flexw" style="justify-content:space-between; margin-bottom:8px;">
           <span style="font-size:.75rem; font-weight:800; color:var(--accent);" id="login-apk-title">📱 Download MControl Android App</span>
-          <span class="badge b-ok mono" style="font-size:.64rem;">v1.0.2</span>
+          <span class="badge b-ok mono" style="font-size:.64rem;">v1.0.3.2</span>
         </div>
         <div style="display:grid; grid-template-columns:1fr 1fr; gap:6px;">
           <a id="lapk-stable-ir" class="btn btn-sky btn-sm" style="text-align:center; text-decoration:none; font-size:.72rem; padding:7px 8px;" href="https://c107328.parspack.net/c107328/MControl/MControl-Android-latest.apk" target="_blank" rel="noopener">🇮🇷 Stable (Iran)</a>
@@ -11172,7 +11321,7 @@ body[data-palette="amoled"]:not(.light-mode) #mc-cmd-box {
     </div>
     <button type="button" class="ver-bubble" id="nav-ver-bubble" onclick="openUpdateModal()" title="Version &amp; Updates">
       <span class="ver-dot" id="nav-ver-dot"></span>
-      <span class="mono" id="nav-ver-lbl">v1.0.2</span>
+      <span class="mono" id="nav-ver-lbl">v1.0.3.2</span>
       <span class="ver-upd-drawer" id="nav-ver-drawer">
         <span class="ver-upd-sep">•</span>
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5"/><path d="m5 12 7-7 7 7"/></svg>
@@ -11246,8 +11395,9 @@ body[data-palette="amoled"]:not(.light-mode) #mc-cmd-box {
             <span class="dot online"></span>
             <h3 id="loc-host" style="cursor:pointer;" title="Click to rename panel" onclick="renamePanelPrompt()">Control Server</h3>
             <button class="btn btn-ghost btn-sm" style="padding:3px 7px; font-size:.7rem;" title="Rename Panel" onclick="renamePanelPrompt()">✎</button>
-            <span class="badge b-ok" id="loc-ver">v1.0.2</span>
+            <span class="badge b-ok" id="loc-ver">v1.0.3.2</span>
             <button type="button" class="btn btn-ghost btn-sm" style="padding:3px 9px; font-size:.72rem;" title="Download Android App (APK)" onclick="openAndroidDownloadCard()">📱 Android APK</button>
+            <button type="button" class="btn btn-sky btn-sm" id="btn-open-storage-box" style="padding:3px 10px; font-size:.72rem;" title="Master Storage Box (Upload SSL certs/files &amp; copy to servers)" onclick="openStorageBoxModal()">📦 Storage Box</button>
           </div>
           <div class="flexw">
             <span class="badge b-ok mono" id="loc-ipv4" style="cursor:pointer;">IPv4: ---</span>
@@ -11373,6 +11523,10 @@ body[data-palette="amoled"]:not(.light-mode) #mc-cmd-box {
             <button type="button" class="tb-btn tb-purple" onclick="openMSmartModal()">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
               <span>MSmart</span>
+            </button>
+            <button type="button" class="tb-btn tb-sky" id="btn-tb-storage" style="grid-column: 1 / -1;" onclick="openStorageBoxModal()">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.27 6.96 12 12.01 20.73 6.96"/><line x1="12" y1="22.08" x2="12" y2="12"/></svg>
+              <span>Storage Box</span>
             </button>
           </div>
           <div class="mc-foot">
@@ -11631,6 +11785,22 @@ body[data-palette="amoled"]:not(.light-mode) #mc-cmd-box {
             </div>
           </div>
           <div id="cf-records-list" style="display:flex; flex-direction:column; gap:8px;"></div>
+        </div>
+
+        <!-- Domain Expire Dates (60d Yellow Warning / 30d Red Alert) -->
+        <div class="card dom-exp-card" id="cf-expiry-card" style="display:none;">
+          <div class="toolbar" style="margin-bottom:9px;">
+            <div>
+              <h4 style="color:var(--accent); margin:0;" id="cf-exp-title">📅 Domain Expire Dates</h4>
+              <div class="hint" style="margin:2px 0 0; font-size:.72rem;" id="cf-exp-sub">Yellow warning ≤ 2 months (60d) • Red alert ≤ 1 month (30d)</div>
+            </div>
+            <div class="flexw" style="gap:6px; align-items:center;">
+              <span class="dom-exp-pill is-crit" id="cf-exp-crit-cnt" style="display:none;"></span>
+              <span class="dom-exp-pill is-warn" id="cf-exp-warn-cnt" style="display:none;"></span>
+              <button type="button" class="btn btn-ghost btn-sm" id="btn-cf-exp-refresh" onclick="loadCFDomainExpiry(true)">↻ Check Expiry</button>
+            </div>
+          </div>
+          <div class="dom-exp-grid" id="cf-expiry-grid"></div>
         </div>
 
         <!-- DNS Auto-Failover Rules -->
@@ -12093,7 +12263,7 @@ body[data-palette="amoled"]:not(.light-mode) #mc-cmd-box {
                 <h4 style="color:var(--accent); margin:0;" id="apk-card-title">📱 MControl Android App (APK)</h4>
                 <div class="hint" style="margin:3px 0 0;" id="apk-card-sub">Download native MControl Android app — Stable &amp; Rolling Beta from Iran Mirror or GitHub.</div>
               </div>
-              <span class="badge b-ok mono" id="apk-card-ver">v1.0.2</span>
+              <span class="badge b-ok mono" id="apk-card-ver">v1.0.3.2</span>
             </div>
             <div class="row2" style="gap:12px;">
               <!-- Stable Channel -->
@@ -20295,6 +20465,7 @@ async function loadCloudflareStatus(silent) {
   CF_ZONES = r.zones || [];
   CF_RECORDS = r.records || [];
   CF_SERVER_DOMAINS = r.server_domains || {};
+  if (CF_ZONES.length && typeof loadCFDomainExpiry === 'function') loadCFDomainExpiry(false);
 
   const cfOk = !!(c.enabled && ((c.auth_mode === 'global' && c.email && c.api_key) || c.api_token));
   const arvOk = !!(c.arvan_enabled && c.arvan_api_key);
@@ -20559,7 +20730,7 @@ function renderCFRecords() {
         <div class="cf-zone-group-head">
           <div style="display:flex; align-items:center; gap:8px;">
             ${pTag}
-            <strong style="font-size:.9rem; color:var(--accent);">${esc(grp.name)}</strong>
+            <strong style="font-size:.9rem; color:var(--accent);">${esc(grp.name)}</strong>${typeof renderDomainExpPill === 'function' ? renderDomainExpPill(grp.name) : ''}
             <span class="badge b-ok mono">${grp.recs.length} subdomains</span>
             ${mCnt ? `<span class="badge b-iran mono">${mCnt} matched</span>` : ''}
           </div>
@@ -21292,6 +21463,7 @@ async function checkUpdates(notify) {
     const curLbl = 'v' + c.current_version + (c.installed_beta_build > 0 ? (' • Beta #' + c.installed_beta_build) : '');
     if ($('upd-cur')) $('upd-cur').innerHTML = esc(curLbl) + (c.via_outbound ? ' <span class="badge b-iran mono" style="margin-inline-start:6px;">via Outbound</span>' : '');
     if ($('loc-ver')) $('loc-ver').textContent = curLbl;
+    if ($('apk-card-ver') && c.current_version) $('apk-card-ver').textContent = 'v' + c.current_version;
     const vb = $('nav-ver-bubble'), vLbl = $('nav-ver-lbl');
     if (vb && vLbl) {
       const shortLbl = 'v' + c.current_version + (c.installed_beta_build > 0 ? (' • B' + c.installed_beta_build) : '');
@@ -28050,8 +28222,8 @@ function startTunnelLivePingPoll() {
     if (curTab !== 'tunnels') { stopTunnelLivePingPoll(); return; }
     _tunMetaTick++;
     refreshTunnelLivePings();
-    if (_tunMetaTick % 4 === 0) syncTunnelsQuiet();
-  }, 2500);
+    if (_tunMetaTick % 3 === 0) syncTunnelsQuiet();
+  }, 6000);
 }
 
 function stopTunnelLivePingPoll() {
@@ -31468,6 +31640,7 @@ function buildMcCmdResults(q) {
 
   const actions = [
     { ic: 'addCircle', en: 'Add New Server', fa: 'افزودن سرور جدید', sub: 'Servers', fn: () => openSrvModal(0) },
+    { ic: 'copy', en: 'Open Master Storage Box (Certs & Files)', fa: 'باز کردن استوریج باکس سرور مستر', sub: 'Storage Box', fn: () => openStorageBoxModal() },
     { ic: 'addCircle', en: 'Create New Tunnel', fa: 'ساخت تانل جدید', sub: 'Tunnels', fn: () => openNewTunnelModal() },
     { ic: 'terminal', en: 'Open Terminal Workspace', fa: 'رفتن به ترمینال', sub: 'Navigation', fn: () => switchTab('terminal') },
     { ic: 'server', en: 'Go to Servers', fa: 'رفتن به بخش سرورها', sub: 'Navigation', fn: () => switchTab('servers') },
@@ -31565,6 +31738,361 @@ document.addEventListener('keydown', (e) => {
     else openMcCmdPalette();
   }
 });
+
+</script>
+
+<!-- MASTER STORAGE BOX MODAL (UPLOAD CERTS/FILES & COPY TO ANY SERVER) -->
+<div class="modal-bg" id="storage-box-modal" style="z-index:1190;">
+  <div class="card modal-box" style="max-width:660px;">
+    <div class="toolbar" style="margin-bottom:10px;">
+      <div>
+        <h3 style="color:var(--accent); margin:0;" id="sb-title">📦 Master Storage Box</h3>
+        <div class="hint mono" id="sb-sub" style="margin:2px 0 0; font-size:.72rem;">Store SSL certs &amp; files on Master Server and copy them to any server</div>
+      </div>
+      <div class="flexw" style="gap:6px;">
+        <button type="button" class="btn btn-ghost btn-sm" onclick="loadStorageBoxFiles()">↻</button>
+        <button type="button" class="btn btn-danger btn-sm" onclick="closeModal('storage-box-modal')">Close</button>
+      </div>
+    </div>
+
+    <div class="sb-dropzone" id="sb-dropzone" onclick="$('sb-file-inp').click()" ondragover="event.preventDefault(); this.classList.add('is-drag')" ondragleave="this.classList.remove('is-drag')" ondrop="onStorageBoxDrop(event)">
+      <input type="file" id="sb-file-inp" multiple style="display:none;" onchange="uploadStorageBoxFiles(this.files); this.value='';">
+      <div style="font-size:.84rem; font-weight:800; color:var(--accent);" id="sb-drop-title">⬆ Click or Drag &amp; Drop Files Here</div>
+      <div class="hint" style="margin:3px 0 0; font-size:.71rem;" id="sb-drop-sub">SSL certificates (.crt, .key, .pem), configs, scripts — max 50MB per file</div>
+    </div>
+
+    <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:6px;">
+      <strong style="font-size:.78rem; color:var(--muted);" id="sb-files-hdr">Stored Files</strong>
+      <span class="mono" style="font-size:.71rem; color:var(--muted);" id="sb-total-sz">0 files</span>
+    </div>
+    <div class="sb-file-list" id="sb-file-list">
+      <div class="hint" style="text-align:center; padding:12px;">Loading...</div>
+    </div>
+
+    <div style="padding:11px 12px; border-radius:14px; background:color-mix(in srgb, var(--accent) 6%, var(--row)); border:1px solid color-mix(in srgb, var(--accent) 26%, var(--border));">
+      <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap; margin-bottom:7px;">
+        <strong style="font-size:.78rem; color:var(--accent);" id="sb-push-hdr">🚀 Copy Selected Files to Server(s)</strong>
+        <div class="flexw" style="gap:4px;">
+          <button type="button" class="btn btn-ghost btn-sm" style="padding:2px 7px; font-size:.66rem;" onclick="sbSelectServers('all')">All</button>
+          <button type="button" class="btn btn-ghost btn-sm" style="padding:2px 7px; font-size:.66rem;" onclick="sbSelectServers('iran')">Iran</button>
+          <button type="button" class="btn btn-ghost btn-sm" style="padding:2px 7px; font-size:.66rem;" onclick="sbSelectServers('foreign')">Foreign</button>
+          <button type="button" class="btn btn-ghost btn-sm" style="padding:2px 7px; font-size:.66rem;" onclick="sbSelectServers('none')">Clear</button>
+        </div>
+      </div>
+      <div class="sb-srv-grid" id="sb-srv-grid"></div>
+      <div class="flexw" style="gap:8px; margin-top:9px; align-items:center;">
+        <label style="margin:0; font-size:.74rem; color:var(--muted); white-space:nowrap;" id="sb-dest-lbl">Destination:</label>
+        <input id="sb-dest-dir" class="mono" value="/root" placeholder="/root" style="flex:1; min-width:140px;">
+        <button type="button" class="btn btn-sky" id="btn-sb-push" onclick="pushStorageBoxToServers()">📋 Copy to Servers</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+
+/* ═════════ MASTER STORAGE BOX (UPLOAD CERTS/FILES & COPY TO ANY SERVER) ═════════ */
+let SB_FILES = [];
+
+function sbFmtSize(b) {
+  b = +b || 0;
+  if (b < 1024) return b + ' B';
+  if (b < 1048576) return (b / 1024).toFixed(1) + ' KB';
+  return (b / 1048576).toFixed(2) + ' MB';
+}
+
+function openStorageBoxModal() {
+  const fa = (typeof lang !== 'undefined' && lang === 'fa');
+  if ($('sb-title')) $('sb-title').textContent = fa ? '📦 استوریج باکس سرور مستر (Storage Box)' : '📦 Master Storage Box';
+  if ($('sb-sub')) $('sb-sub').textContent = fa ? 'ذخیره فایل‌های سرت SSL و فایل‌های کاربردی روی مستر و کپی مستقیم به پوشه /root سرورها' : 'Store SSL certs & files on Master Server and copy them to /root of any server';
+  if ($('sb-drop-title')) $('sb-drop-title').textContent = fa ? '⬆ کلیک کنید یا فایل‌ها را اینجا بکشید و رها کنید' : '⬆ Click or Drag & Drop Files Here';
+  if ($('sb-drop-sub')) $('sb-drop-sub').textContent = fa ? 'فایل‌های SSL (.crt, .key, .pem)، کانفیگ یا اسکریپت — حداکثر ۵۰ مگابایت' : 'SSL certificates (.crt, .key, .pem), configs, scripts — max 50MB per file';
+  if ($('sb-files-hdr')) $('sb-files-hdr').textContent = fa ? 'فایل‌های ذخیره‌شده' : 'Stored Files';
+  if ($('sb-push-hdr')) $('sb-push-hdr').textContent = fa ? '🚀 کپی فایل‌های انتخاب‌شده به سرور(ها)' : '🚀 Copy Selected Files to Server(s)';
+  if ($('sb-dest-lbl')) $('sb-dest-lbl').textContent = fa ? 'مسیر مقصد:' : 'Destination:';
+  if ($('btn-sb-push')) $('btn-sb-push').textContent = fa ? '📋 کپی به سرورها' : '📋 Copy to Servers';
+  if ($('sb-dest-dir') && !$('sb-dest-dir').value.trim()) $('sb-dest-dir').value = '/root';
+  renderStorageBoxServers();
+  $('storage-box-modal').classList.add('active');
+  loadStorageBoxFiles();
+}
+
+function renderStorageBoxServers() {
+  const box = $('sb-srv-grid');
+  if (!box) return;
+  const fa = (typeof lang !== 'undefined' && lang === 'fa');
+  const srvs = (typeof SERVERS !== 'undefined' && Array.isArray(SERVERS)) ? SERVERS : [];
+  const masterChip = `<label class="sb-srv-chip" data-sb-role="master"><input type="checkbox" class="sb-srv-chk" value="0"><span>🖥️ ${fa ? 'سرور مستر (لوکال)' : 'Master Server (Local)'}</span></label>`;
+  const srvChips = srvs.map(s => {
+    const isIr = (s.role === 'iran' || String(s.country_code || '').toUpperCase() === 'IR');
+    const fl = (s.country_code && typeof flagSVG === 'function') ? flagSVG(s.country_code) : '';
+    return `<label class="sb-srv-chip" data-sb-role="${isIr ? 'iran' : 'foreign'}"><input type="checkbox" class="sb-srv-chk" value="${s.id}">${fl}<span>${esc(s.name)}</span></label>`;
+  }).join('');
+  box.innerHTML = masterChip + srvChips;
+}
+
+function sbSelectServers(mode) {
+  document.querySelectorAll('#sb-srv-grid .sb-srv-chip').forEach(lbl => {
+    const chk = lbl.querySelector('.sb-srv-chk');
+    if (!chk) return;
+    if (mode === 'all') chk.checked = true;
+    else if (mode === 'none') chk.checked = false;
+    else chk.checked = (lbl.dataset.sbRole === mode);
+  });
+}
+
+async function loadStorageBoxFiles() {
+  const listEl = $('sb-file-list');
+  const fa = (typeof lang !== 'undefined' && lang === 'fa');
+  if (!listEl) return;
+  const r = await api('api/storage-box/list');
+  if (!r || !r.ok) {
+    listEl.innerHTML = `<div class="hint" style="text-align:center; padding:12px;">${fa ? 'خطا در خواندن استوریج باکس' : 'Failed to load Storage Box'}</div>`;
+    return;
+  }
+  SB_FILES = Array.isArray(r.files) ? r.files : [];
+  if ($('sb-total-sz')) {
+    $('sb-total-sz').textContent = `${SB_FILES.length} ${fa ? 'فایل' : 'file(s)'} • ${sbFmtSize(r.total_bytes || 0)}`;
+  }
+  if (!SB_FILES.length) {
+    listEl.innerHTML = `<div class="hint" style="text-align:center; padding:14px;">${fa ? 'استوریج باکس خالی است — فایل‌های سرت یا کانفیگ خود را بالا آپلود کنید.' : 'Storage Box is empty — upload your cert or config files above.'}</div>`;
+    return;
+  }
+  listEl.innerHTML = SB_FILES.map(f => {
+    const ico = ['crt','pem','key','cer','pub'].includes(f.ext) ? '🔐' : (['sh','py','go'].includes(f.ext) ? '📜' : '📄');
+    const safeJs = esc(f.name).replace(/'/g, "\\'");
+    const dt = f.mod_time ? new Date(f.mod_time * 1000).toLocaleDateString() : '';
+    return `<div class="sb-file-row">` +
+      `<label class="sb-file-l" style="cursor:pointer; margin:0;"><input type="checkbox" class="sb-file-chk" value="${esc(f.name)}" checked><span>${ico}</span><span class="sb-file-nm" title="${esc(f.name)}">${esc(f.name)}</span></label>` +
+      `<div class="flexw" style="gap:5px; align-items:center; flex-shrink:0;">` +
+        `<span class="mono" style="font-size:.69rem; color:var(--muted);">${sbFmtSize(f.size)}${dt ? ' · ' + dt : ''}</span>` +
+        `<button type="button" class="btn btn-ghost btn-sm" style="padding:2px 7px; font-size:.68rem;" title="${fa ? 'دانلود' : 'Download'}" onclick="downloadStorageBoxFile('${safeJs}')">⬇</button>` +
+        `<button type="button" class="btn btn-danger btn-sm" style="padding:2px 7px; font-size:.68rem;" title="${fa ? 'حذف' : 'Delete'}" onclick="deleteStorageBoxFile('${safeJs}')">✕</button>` +
+      `</div>` +
+    `</div>`;
+  }).join('');
+}
+
+function onStorageBoxDrop(ev) {
+  ev.preventDefault();
+  if ($('sb-dropzone')) $('sb-dropzone').classList.remove('is-drag');
+  if (ev.dataTransfer && ev.dataTransfer.files && ev.dataTransfer.files.length) {
+    uploadStorageBoxFiles(ev.dataTransfer.files);
+  }
+}
+
+async function uploadStorageBoxFiles(fileList) {
+  if (!fileList || !fileList.length) return;
+  const fa = (typeof lang !== 'undefined' && lang === 'fa');
+  const fd = new FormData();
+  for (let i = 0; i < fileList.length; i++) fd.append('files', fileList[i]);
+  const tid = 'sb_up_' + Date.now();
+  if (typeof mcTaskUpsert === 'function') {
+    mcTaskUpsert(tid, { kind: 'upload', title: fa ? `آپلود ${fileList.length} فایل در استوریج باکس` : `Uploading ${fileList.length} file(s) to Storage Box`, sub: fa ? 'در حال ذخیره...' : 'Saving...', pct: 45, state: 'running' });
+  }
+  try {
+    const res = await fetch('api/storage-box/upload', {
+      method: 'POST',
+      headers: token ? { 'Authorization': 'Bearer ' + token } : {},
+      body: fd
+    });
+    const r = await res.json();
+    if (r && r.ok) {
+      if (typeof mcTaskUpsert === 'function') mcTaskUpsert(tid, { sub: fa ? '✔ فایل‌ها ذخیره شدند' : (r.message || 'Uploaded'), pct: 100, state: 'done' });
+      loadStorageBoxFiles();
+    } else {
+      const err = (r && r.error) || (fa ? 'خطا در آپلود' : 'Upload failed');
+      if (typeof mcTaskUpsert === 'function') mcTaskUpsert(tid, { sub: err, pct: 100, state: 'error' });
+      else toast(err, true);
+    }
+  } catch (e) {
+    if (typeof mcTaskUpsert === 'function') mcTaskUpsert(tid, { sub: fa ? 'خطای شبکه' : 'Network error', pct: 100, state: 'error' });
+  }
+}
+
+async function downloadStorageBoxFile(name) {
+  try {
+    const res = await fetch('api/storage-box/download?name=' + encodeURIComponent(name), {
+      headers: token ? { 'Authorization': 'Bearer ' + token } : {}
+    });
+    if (!res.ok) { toast('Download failed', true); return; }
+    const blob = await res.blob();
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = name;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+  } catch (e) { toast('Download failed', true); }
+}
+
+async function deleteStorageBoxFile(name) {
+  const fa = (typeof lang !== 'undefined' && lang === 'fa');
+  if (!confirm(fa ? `فایل «${name}» از استوریج باکس پاک شود؟` : `Delete "${name}" from Storage Box?`)) return;
+  const r = await api('api/storage-box/file?name=' + encodeURIComponent(name), 'DELETE');
+  if (r && r.ok) {
+    toast(fa ? `✔ فایل «${name}» پاک شد` : `✔ Deleted "${name}"`);
+    loadStorageBoxFiles();
+  } else {
+    toast((r && r.error) || 'Delete failed', true);
+  }
+}
+
+async function pushStorageBoxToServers() {
+  const fa = (typeof lang !== 'undefined' && lang === 'fa');
+  const files = Array.from(document.querySelectorAll('#sb-file-list .sb-file-chk:checked')).map(c => c.value);
+  const server_ids = Array.from(document.querySelectorAll('#sb-srv-grid .sb-srv-chk:checked')).map(c => Number(c.value)).filter(v => !Number.isNaN(v) && v >= 0);
+  const dest_dir = (($('sb-dest-dir') && $('sb-dest-dir').value) || '/root').trim() || '/root';
+  if (!files.length) { toast(fa ? 'حداقل یک فایل را انتخاب کنید' : 'Select at least one file', true); return; }
+  if (!server_ids.length) { toast(fa ? 'حداقل یک سرور مقصد را انتخاب کنید' : 'Select at least one target server', true); return; }
+
+  const btn = $('btn-sb-push');
+  const oldLbl = btn ? btn.textContent : '';
+  if (btn) { btn.disabled = true; btn.textContent = fa ? 'در حال کپی...' : 'Copying...'; }
+  const tid = 'sb_push_' + Date.now();
+  const title = fa ? `کپی ${files.length} فایل به ${server_ids.length} سرور (${dest_dir})` : `Copy ${files.length} file(s) to ${server_ids.length} server(s) (${dest_dir})`;
+  if (typeof mcTaskUpsert === 'function') {
+    mcTaskUpsert(tid, { kind: 'upload', title, sub: files.slice(0, 3).join(', '), pct: 35, state: 'running' });
+  }
+  try {
+    const r = await api('api/storage-box/push', 'POST', { files, server_ids, dest_dir });
+    if (r && r.ok) {
+      const fails = (r.results || []).filter(x => !x.ok).map(x => `${x.server_name}: ${x.error}`);
+      const sub = fails.length
+        ? `${r.ok_count}/${r.total} OK • Failed: ${fails.join('; ')}`
+        : (fa ? `✔ با موفقیت به ${r.ok_count}/${r.total} سرور در ${dest_dir} کپی شد` : `✔ Copied to ${r.ok_count}/${r.total} server(s) at ${dest_dir}`);
+      if (typeof mcTaskUpsert === 'function') {
+        mcTaskUpsert(tid, { sub, pct: 100, state: fails.length && !r.ok_count ? 'error' : 'done' });
+      }
+    } else {
+      const err = (r && r.error) || (fa ? 'کپی فایل ناموفق بود' : 'File copy failed');
+      if (typeof mcTaskUpsert === 'function') mcTaskUpsert(tid, { sub: err, pct: 100, state: 'error' });
+      else toast(err, true);
+    }
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = oldLbl; }
+  }
+}
+
+/* ═════════ DOMAIN EXPIRE DATE CHECKER (60d YELLOW / 30d RED) ═════════ */
+let CF_DOMAIN_EXPIRY = {};
+const _cfExpNotified = {};
+
+function renderDomainExpPill(zoneName) {
+  const key = String(zoneName || '').toLowerCase().trim();
+  const ex = CF_DOMAIN_EXPIRY[key];
+  if (!ex || !ex.expires_at) return '';
+  const fa = (typeof lang !== 'undefined' && lang === 'fa');
+  let cls = 'is-ok', ico = '📅';
+  if (ex.status === 'expired' || ex.status === 'critical') { cls = 'is-crit'; ico = '🔴'; }
+  else if (ex.status === 'warn') { cls = 'is-warn'; ico = '⚠️'; }
+  const dTxt = ex.days_left <= 0
+    ? (fa ? 'منقضی شده!' : 'EXPIRED!')
+    : (fa ? `${ex.days_left} روز مانده` : `${ex.days_left}d left`);
+  const tip = (fa ? `تاریخ انقضا: ${ex.expires_at}` : `Expires: ${ex.expires_at}`) + (ex.registrar ? ` (${ex.registrar})` : '');
+  return `<span class="dom-exp-pill ${cls}" title="${esc(tip)}">${ico} ${esc(ex.expires_at)} (${dTxt})</span>`;
+}
+
+function renderCFDomainExpiryCard(list) {
+  const card = $('cf-expiry-card');
+  const grid = $('cf-expiry-grid');
+  if (!card || !grid) return;
+  const fa = (typeof lang !== 'undefined' && lang === 'fa');
+  const items = Array.isArray(list) ? list : Object.values(CF_DOMAIN_EXPIRY);
+  if (!items.length) {
+    card.style.display = 'none';
+    return;
+  }
+  card.style.display = 'block';
+  if ($('cf-exp-title')) $('cf-exp-title').textContent = fa ? '📅 تاریخ انقضای دامنه‌ها (Expire Date)' : '📅 Domain Expire Dates';
+  if ($('cf-exp-sub')) $('cf-exp-sub').textContent = fa ? 'هشدار زرد از ۲ ماه قبل (≤۶۰ روز) • هشدار قرمز از ۱ ماه قبل (≤۳۰ روز)' : 'Yellow warning ≤ 2 months (60d) • Red alert ≤ 1 month (30d)';
+  if ($('btn-cf-exp-refresh')) $('btn-cf-exp-refresh').textContent = fa ? '↻ بررسی تاریخ انقضا' : '↻ Check Expiry';
+
+  let critCnt = 0, warnCnt = 0;
+  grid.innerHTML = items.map(ex => {
+    const isCrit = ex.status === 'expired' || ex.status === 'critical';
+    const isWarn = ex.status === 'warn';
+    const isUnk = !ex.expires_at || ex.status === 'unknown';
+    if (isCrit) critCnt++;
+    else if (isWarn) warnCnt++;
+    const itemCls = isCrit ? 'is-crit' : (isWarn ? 'is-warn' : (isUnk ? 'is-unk' : ''));
+    const pillCls = isCrit ? 'is-crit' : (isWarn ? 'is-warn' : (isUnk ? 'is-unk' : 'is-ok'));
+    const daysLbl = isUnk
+      ? (fa ? 'نامشخص' : 'Unknown')
+      : (ex.days_left <= 0 ? (fa ? 'منقضی شده!' : 'EXPIRED!') : (fa ? `${ex.days_left} روز` : `${ex.days_left}d`));
+    const expSub = ex.expires_at
+      ? (`Expire: ${ex.expires_at}` + (ex.registrar ? ` • ${ex.registrar}` : ''))
+      : (ex.error || (fa ? 'اطلاعات WHOIS در دسترس نیست' : 'RDAP/WHOIS unavailable'));
+    return `<div class="dom-exp-item ${itemCls}">` +
+      `<div style="min-width:0; flex:1;"><strong class="mono" style="display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${esc(ex.domain)}</strong><span class="mono" style="font-size:.66rem; color:var(--muted); display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${esc(expSub)}</span></div>` +
+      `<span class="dom-exp-pill ${pillCls}">${esc(daysLbl)}</span>` +
+    `</div>`;
+  }).join('');
+
+  if ($('cf-exp-crit-cnt')) {
+    $('cf-exp-crit-cnt').style.display = critCnt ? 'inline-flex' : 'none';
+    $('cf-exp-crit-cnt').textContent = fa ? `🔴 ${critCnt} دامنه ≤ ۱ ماه` : `🔴 ${critCnt} ≤ 1 month`;
+  }
+  if ($('cf-exp-warn-cnt')) {
+    $('cf-exp-warn-cnt').style.display = warnCnt ? 'inline-flex' : 'none';
+    $('cf-exp-warn-cnt').textContent = fa ? `⚠️ ${warnCnt} دامنه ≤ ۲ ماه` : `⚠️ ${warnCnt} ≤ 2 months`;
+  }
+
+  // Trigger automatic notifications for domains expiring within 60d (yellow) or 30d (red)
+  items.forEach(ex => {
+    if (!ex || !ex.expires_at || !ex.domain) return;
+    if (ex.status === 'expired' || ex.status === 'critical') {
+      const k = ex.domain + ':crit';
+      if (!_cfExpNotified[k]) {
+        _cfExpNotified[k] = true;
+        const t = fa ? `🔴 انقضای فوری دامنه: ${ex.domain}` : `🔴 Domain Expiring Soon: ${ex.domain}`;
+        const s = ex.days_left <= 0
+          ? (fa ? `دامنه منقضی شده است (${ex.expires_at})` : `Domain EXPIRED on ${ex.expires_at}`)
+          : (fa ? `فقط ${ex.days_left} روز باقی مانده (${ex.expires_at})` : `Only ${ex.days_left} day(s) left (${ex.expires_at})`);
+        if (typeof mcPushCenterNotif === 'function') mcPushCenterNotif('offline', t, s, () => switchTab('domains'));
+        toast(`${t} — ${s}`, true);
+      }
+    } else if (ex.status === 'warn') {
+      const k = ex.domain + ':warn';
+      if (!_cfExpNotified[k]) {
+        _cfExpNotified[k] = true;
+        const t = fa ? `⚠️ هشدار انقضای دامنه: ${ex.domain}` : `⚠️ Domain Renewal Reminder: ${ex.domain}`;
+        const s = fa ? `${ex.days_left} روز تا تاریخ انقضا (${ex.expires_at})` : `${ex.days_left} days left until expiry (${ex.expires_at})`;
+        if (typeof mcPushCenterNotif === 'function') mcPushCenterNotif('info', t, s, () => switchTab('domains'));
+      }
+    }
+  });
+}
+
+async function loadCFDomainExpiry(forceRefresh) {
+  if (!token) return;
+  const btn = $('btn-cf-exp-refresh');
+  if (btn && forceRefresh) btn.disabled = true;
+  try {
+    const r = await api('api/cloudflare/expiry' + (forceRefresh ? '?refresh=1' : ''));
+    if (r && r.ok && r.expiry) {
+      CF_DOMAIN_EXPIRY = r.expiry;
+      renderCFDomainExpiryCard(r.list || Object.values(r.expiry));
+      if (typeof renderCFRecords === 'function') renderCFRecords();
+    }
+  } catch (e) {
+  } finally {
+    if (btn && forceRefresh) btn.disabled = false;
+  }
+}
+
+/* ═════════ GLOBAL BACKGROUND TUNNEL HEALTH SYNC (EVERY 25s) ═════════ */
+setInterval(() => {
+  if (!token || !Array.isArray(TUNNELS) || !TUNNELS.length) return;
+  if (typeof curTab !== 'undefined' && curTab === 'tunnels') return;
+  api('api/tunnels/live-pings?cached=1').then(r => {
+    if (r && r.ok && r.pings && Object.keys(r.pings).length) {
+      if (typeof applyTunLivePingBatch === 'function') applyTunLivePingBatch(r.pings, null);
+      if (typeof mcCheckTunOfflineAlerts === 'function') mcCheckTunOfflineAlerts(TUN_LIVE_PINGS);
+    }
+  }).catch(() => {});
+}, 25000);
 
 </script>
 </body>

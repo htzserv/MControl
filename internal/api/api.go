@@ -91,6 +91,7 @@ type Handler struct {
 	tunLiveCacheMu  sync.RWMutex
 	tunLiveCache    map[int64]tunnelLivePing
 	tunLiveCacheAt  map[int64]time.Time
+	tunFailStreak   map[int64]int
 	peerCodeCacheMu sync.RWMutex
 	peerCodeCache   map[int64]string
 	peerCodeCacheAt time.Time
@@ -114,6 +115,7 @@ func New(store *db.Store, currentPort string) *Handler {
 		tunTrafficCache: map[int64]tunTrafficSample{},
 		tunLiveCache:    map[int64]tunnelLivePing{},
 		tunLiveCacheAt:  map[int64]time.Time{},
+		tunFailStreak:   map[int64]int{},
 		peerCodeCache:   map[int64]string{},
 	}
 	h.loadAgentCertPins()
@@ -1034,6 +1036,12 @@ func (h *Handler) Register(mux *http.ServeMux) {
 	mux.HandleFunc("DELETE /api/cloudflare/record", h.auth(h.handleCFDeleteRecord))
 	mux.HandleFunc("POST /api/cloudflare/bulk-delete", h.auth(h.handleCFBulkDelete))
 	mux.HandleFunc("POST /api/cloudflare/bulk-proxy", h.auth(h.handleCFBulkProxy))
+	mux.HandleFunc("GET /api/cloudflare/expiry", h.auth(h.handleCFDomainExpiry))
+	mux.HandleFunc("GET /api/storage-box/list", h.auth(h.handleStorageBoxList))
+	mux.HandleFunc("POST /api/storage-box/upload", h.auth(h.handleStorageBoxUpload))
+	mux.HandleFunc("GET /api/storage-box/download", h.auth(h.handleStorageBoxDownload))
+	mux.HandleFunc("DELETE /api/storage-box/file", h.auth(h.handleStorageBoxDelete))
+	mux.HandleFunc("POST /api/storage-box/push", h.auth(h.handleStorageBoxPush))
 	mux.HandleFunc("GET /api/tunnels", h.auth(h.handleListTunnels))
 	mux.HandleFunc("GET /api/tunnels/live-pings", h.auth(h.handleTunnelLivePings))
 	mux.HandleFunc("POST /api/tunnels/{id}/traffic/reset", h.auth(h.handleTunnelTrafficReset))

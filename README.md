@@ -51,3 +51,7 @@ After installation, open the panel URL printed in your terminal and sign in with
 
 - [English Technical & User Guide](./docs/DOCS.md)
 - [راهنمای کامل فارسی](./docs/DOCS.fa.md)
+
+## Full documentation
+
+For step-by-step instructions covering the panel and its features, start with the [documentation index](./docs/README.md). Read the [complete English guide](./docs/DOCS.md) or the [Persian guide](./docs/DOCS.fa.md).

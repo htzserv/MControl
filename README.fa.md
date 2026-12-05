@@ -52,3 +52,7 @@ bash <(curl -fsSL https://raw.githubusercontent.com/htzserv/MControl/main/instal
 - [Technical & User Documentation (English)](./docs/DOCS.md)
 
 </div>
+
+## راهنمای کامل
+
+برای آموزش مرحله‌به‌مرحله تمام بخش‌ها و قابلیت‌ها، از [فهرست مستندات فارسی](./docs/README.fa.md) شروع کنید. [راهنمای جامع فارسی](./docs/DOCS.fa.md) و [نسخه انگلیسی](./docs/DOCS.md) نیز در دسترس‌اند.

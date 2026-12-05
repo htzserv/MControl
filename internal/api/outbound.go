@@ -429,7 +429,7 @@ func (h *Handler) handleOutboundFetchSub(w http.ResponseWriter, r *http.Request)
 	var bodyStr, subUserInfo string
 	client := &http.Client{Timeout: 14 * time.Second}
 	httpReq, _ := http.NewRequest("GET", req.URL, nil)
-	httpReq.Header.Set("User-Agent", "MControl/1.0.2 v2rayN/6.0")
+	httpReq.Header.Set("User-Agent", "MControl/1.0.3.2 v2rayN/6.0")
 	resp, err := client.Do(httpReq)
 	if err == nil && resp.StatusCode == http.StatusOK {
 		subUserInfo = resp.Header.Get("Subscription-Userinfo")
@@ -448,7 +448,7 @@ func (h *Handler) handleOutboundFetchSub(w http.ResponseWriter, r *http.Request)
 				_ = hdrFile.Close()
 				defer os.Remove(hdrPath)
 			}
-			args := []string{"-fsSL", "--max-time", "14", "--socks5-hostname", fmt.Sprintf("127.0.0.1:%d", outboundSocksPort), "-A", "MControl/1.0.2 v2rayN/6.0"}
+			args := []string{"-fsSL", "--max-time", "14", "--socks5-hostname", fmt.Sprintf("127.0.0.1:%d", outboundSocksPort), "-A", "MControl/1.0.3.2 v2rayN/6.0"}
 			if hdrPath != "" {
 				args = append(args, "-D", hdrPath)
 			}
@@ -721,9 +721,16 @@ func parseLinkToXrayOutbound(link, tag string) (map[string]any, error) {
 			port = 443
 		}
 		q := u.Query()
-		sec := q.Get("security")
-		if sec == "" {
-			sec = "tls"
+		sec := strings.ToLower(strings.TrimSpace(q.Get("security")))
+		allowIns := q.Get("allowInsecure") == "1" || q.Get("insecure") == "1" || strings.EqualFold(q.Get("allowInsecure"), "true")
+		// Xray-core 26+ strictly forbids trojan without TLS/Reality on public IPs or domains
+		if sec == "" || sec == "none" || (sec != "tls" && sec != "reality") {
+			if sec == "none" && !isPrivateOrLocalHost(u.Hostname()) {
+				allowIns = true
+			}
+			if sec != "none" || !isPrivateOrLocalHost(u.Hostname()) {
+				sec = "tls"
+			}
 		}
 		sni := q.Get("sni")
 		if sni == "" {
@@ -736,7 +743,6 @@ func parseLinkToXrayOutbound(link, tag string) (map[string]any, error) {
 		if netType == "" {
 			netType = "tcp"
 		}
-		allowIns := q.Get("allowInsecure") == "1" || q.Get("insecure") == "1" || strings.EqualFold(q.Get("allowInsecure"), "true")
 		stream := buildStreamSettings(
 			netType, sec, sni, q.Get("fp"), q.Get("alpn"),
 			q.Get("pbk"), q.Get("sid"), q.Get("spx"),
@@ -1476,4 +1482,16 @@ func (h *Handler) handleOutboundRealDelay(w http.ResponseWriter, r *http.Request
 
 func tmpCfgPath(f *os.File) string {
 	return f.Name()
+}
+
+func isPrivateOrLocalHost(host string) bool {
+	h := strings.ToLower(strings.TrimSpace(strings.Trim(host, "[]")))
+	if h == "" || h == "localhost" || strings.HasSuffix(h, ".local") || strings.HasSuffix(h, ".internal") || strings.HasSuffix(h, ".lan") {
+		return true
+	}
+	ip := net.ParseIP(h)
+	if ip == nil {
+		return false
+	}
+	return ip.IsLoopback() || ip.IsPrivate() || ip.IsLinkLocalUnicast()
 }
