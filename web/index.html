@@ -13018,6 +13018,44 @@ body[data-palette="amoled"]:not(.light-mode) #mc-cmd-box {
 .mc-vi.is-info { color: var(--sky, #38bdf8); }
 .mc-vi.is-accent { color: var(--accent, #38bdf8); }
 
+
+/* ═════════ GLOBAL BUTTON & BADGE SAFETY NET + SECTION HELP BUTTON ═════════ */
+:where(.btn) {
+  background: var(--row);
+  border: 1.2px solid var(--border);
+  color: var(--text);
+}
+.btn-ok {
+  background: color-mix(in srgb, var(--green, #10b981) 15%, var(--row));
+  border: 1.2px solid color-mix(in srgb, var(--green, #10b981) 48%, var(--border));
+  color: var(--green, #10b981);
+}
+.btn-ok:hover {
+  border-color: var(--green, #10b981);
+  background: color-mix(in srgb, var(--green, #10b981) 24%, var(--row));
+}
+.b-warn {
+  background: color-mix(in srgb, var(--yellow, #f59e0b) 16%, transparent);
+  border: 1px solid color-mix(in srgb, var(--yellow, #f59e0b) 48%, transparent);
+  color: var(--yellow, #f59e0b);
+}
+.mc-help-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--muted);
+  border-color: color-mix(in srgb, var(--accent, #38bdf8) 28%, var(--border));
+}
+.mc-help-btn:hover {
+  color: var(--accent, #38bdf8);
+  border-color: var(--accent, #38bdf8);
+}
+.mc-help-btn svg {
+  width: 14px;
+  height: 14px;
+  flex-shrink: 0;
+}
+
 </style>
 </head>
 <body data-mc-advanced2="true" data-theme="mdesign" data-navx="dock" data-card="glass" data-btn="pill" data-bg="aurora" data-font="sans" data-den="cozy" data-srv="grid" data-stat="tiles">
@@ -13595,7 +13633,6 @@ body[data-palette="amoled"]:not(.light-mode) #mc-cmd-box {
     <div class="util" id="util-bar">
       <div class="util-items" id="util-items">
         <button type="button" class="icon-btn" id="btn-mc-cmdk" title="Quick Search (Ctrl+K)" onclick="openMcCmdPalette()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg></button>
-        <button type="button" class="icon-btn" id="btn-mc-docs" title="Help &amp; Docs for this section" onclick="openContextDocs()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg></button>
         <button type="button" class="icon-btn" id="btn-mc-act-center" title="Activity &amp; Notification Center" onclick="toggleMcActCenter()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg><span id="mc-act-badge">0</span></button>
         <button class="icon-btn" id="btn-pwa-install" title="Install App (PWA)" onclick="triggerPwaInstall()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg></button>
         <button class="icon-btn" id="btn-theme-quick" data-i18n-title="nav_themes" title="Themes" onclick="openThemesQuick()">
@@ -13654,6 +13691,7 @@ body[data-palette="amoled"]:not(.light-mode) #mc-cmd-box {
             <span class="badge b-ok" id="loc-ver">v1.0.4</span>
             <button type="button" class="btn btn-ghost btn-sm" style="padding:3px 9px; font-size:.72rem;" title="Download Android App (APK)" onclick="openAndroidDownloadCard()"><span class="mc-vi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="2" width="14" height="20" rx="2"/><line x1="12" y1="18" x2="12.01" y2="18"/></svg></span> Android APK</button>
             <button type="button" class="btn btn-sky btn-sm" id="btn-open-storage-box" style="padding:3px 10px; font-size:.72rem;" title="Master Storage Box (Upload SSL certs/files &amp; copy to servers)" onclick="openStorageBoxModal()"><span class="mc-vi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.27 6.96 12 12.01 20.73 6.96"/><line x1="12" y1="22.08" x2="12" y2="12"/></svg></span> Storage Box</button>
+            <button type="button" class="btn btn-ghost btn-sm mc-help-btn" style="padding:3px 9px; font-size:.72rem;" title="Open documentation guide" onclick="openContextDocs('overview')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg><span class="mc-help-lbl">Help</span></button>
           </div>
           <div class="flexw">
             <span class="badge b-ok mono" id="loc-ipv4" style="cursor:pointer;">IPv4: ---</span>
@@ -13849,6 +13887,7 @@ body[data-palette="amoled"]:not(.light-mode) #mc-cmd-box {
           <button class="btn btn-sky" data-act="add" data-i18n="btn_add_srv">+ Add server</button>
           <button type="button" class="mc-mini-btn m4-fleet-upd-btn" id="btn-m4-upd-bins" title="Install All Updates" onclick="openM4UpdateBinariesModal()"><span class="m4-fu-ico" id="m4-fu-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><polyline points="7 11 12 16 17 11"/><path d="M5 20h14"/></svg></span><span class="m4-fu-badge" id="m4-fu-badge" style="display:none;"></span></button>
           <button type="button" class="mc-mini-btn" id="btn-view-servers" title="View Layout (1–4)" onclick="openMiniPop(event, 'servers', 'view', this)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg></button>
+          <button type="button" class="btn btn-ghost mc-help-btn" title="Open documentation guide" onclick="openContextDocs('servers')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg><span class="mc-help-lbl">Help</span></button>
           <button type="button" class="btn btn-ghost btn-sm tab-cfg-btn" title="Tab Settings" onclick="openTabSettings('servers')"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/></svg></button>
         </div>
       </div>
@@ -13882,6 +13921,7 @@ body[data-palette="amoled"]:not(.light-mode) #mc-cmd-box {
           <button class="btn btn-ghost" onclick="loadTunnels()">Refresh</button>
           <button class="btn btn-sky" onclick="openNewTunnelModal()">+ New Tunnel</button>
           <button type="button" class="mc-mini-btn" id="btn-view-tunnels" title="View Layout (1–4)" onclick="openMiniPop(event, 'tunnels', 'view', this)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg></button>
+          <button type="button" class="btn btn-ghost mc-help-btn" title="Open documentation guide" onclick="openContextDocs('tunnels')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg><span class="mc-help-lbl">Help</span></button>
           <button type="button" class="btn btn-ghost btn-sm tab-cfg-btn" title="Tab Settings" onclick="openTabSettings('tunnels')"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/></svg></button>
         </div>
       </div>
@@ -13929,6 +13969,7 @@ body[data-palette="amoled"]:not(.light-mode) #mc-cmd-box {
 
         <div class="dom-top-right">
           <button type="button" class="mc-mini-btn" id="btn-view-domains" title="View Layout (1–4)" onclick="openMiniPop(event, 'domains', 'view', this)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg></button>
+          <button type="button" class="btn btn-ghost btn-sm mc-help-btn" title="Open documentation guide" onclick="openContextDocs('domains')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg><span class="mc-help-lbl">Help</span></button>
           <button class="btn btn-ghost btn-sm" onclick="openCFSettingsInTab()"><span class="mc-vi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></span> DNS Settings</button>
           <button type="button" class="btn btn-ghost btn-sm tab-cfg-btn" title="Tab Settings" onclick="openTabSettings('domains')"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/></svg></button>
         </div>
@@ -14328,6 +14369,7 @@ body[data-palette="amoled"]:not(.light-mode) #mc-cmd-box {
           <button class="btn btn-ghost btn-sm" id="btn-dc-refresh" onclick="loadDCServers()">↻ Sync Cloud</button>
           <button class="btn btn-sky btn-sm" onclick="openDCCreateModal()">+ Create Server</button>
           <button type="button" class="mc-mini-btn" id="btn-view-datacenter" title="View Layout (1–4)" onclick="openMiniPop(event, 'datacenter', 'view', this)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg></button>
+          <button type="button" class="btn btn-ghost btn-sm mc-help-btn" title="Open documentation guide" onclick="openContextDocs('datacenter')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg><span class="mc-help-lbl">Help</span></button>
           <button type="button" class="btn btn-ghost btn-sm tab-cfg-btn" title="Tab Settings" onclick="openTabSettings('datacenter')"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/></svg></button>
         </div>
       </div>
@@ -14361,6 +14403,7 @@ body[data-palette="amoled"]:not(.light-mode) #mc-cmd-box {
       <div class="toolbar" style="margin-bottom:14px; justify-content:center;">
         <div class="flexw" style="gap:7px;">
           <button type="button" class="mc-mini-btn" id="btn-sort-monitor" title="Sort" onclick="openMiniPop(event, 'monitor', 'sort', this)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M6 12h12"/><path d="M10 18h4"/></svg></button>
+          <button type="button" class="btn btn-ghost btn-sm mc-help-btn" title="Open documentation guide" onclick="openContextDocs('monitor')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg><span class="mc-help-lbl">Help</span></button>
           <button class="btn btn-ghost btn-sm" aria-controls="mon-theme-bar" aria-expanded="false" onclick="toggleMonThemeBar()"><span class="mc-vi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round"><circle cx="13.5" cy="6.5" r=".5" fill="currentColor"/><circle cx="17.5" cy="10.5" r=".5" fill="currentColor"/><circle cx="8.5" cy="7.5" r=".5" fill="currentColor"/><circle cx="6.5" cy="12.5" r=".5" fill="currentColor"/><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.926 0 1.648-.746 1.648-1.688 0-.437-.18-.835-.437-1.125-.29-.289-.438-.652-.438-1.125a1.64 1.64 0 0 1 1.668-1.668h1.996c3.051 0 5.555-2.503 5.555-5.554C21.965 6.012 17.461 2 12 2z"/></svg></span> Uptime Theme</button>
           <button class="btn btn-warn btn-sm" onclick="openMonConfigModal()"><span class="mc-vi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg></span> Notify Bot &amp; Status Page</button>
           <button class="btn btn-ghost btn-sm" id="btn-desk-alerts" onclick="toggleDesktopAlerts()"><span class="mc-vi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg></span> Desktop Alerts</button>
@@ -14398,7 +14441,8 @@ body[data-palette="amoled"]:not(.light-mode) #mc-cmd-box {
             <button type="button" class="tm-sico active" id="tm-sb-snippets" title="Snippets (Saved &amp; Default Scripts)" onclick="tmSwitchSide('snippets')">{}</button>
             <button type="button" class="tm-sico" id="tm-sb-sftp" title="SFTP File Manager" onclick="tmSwitchSide('sftp')"><span class="mc-vi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg></span></button>
             <button type="button" class="tm-sico" id="tm-sb-keys" title="Keychain (Saved Passwords)" onclick="tmSwitchSide('keys')"><span class="mc-vi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round"><circle cx="7.5" cy="15.5" r="5.5"/><path d="m21 2-9.6 9.6"/><path d="m15.5 7.5 3 3L22 7l-3-3"/></svg></span></button>
-            <button type="button" class="tm-sico" id="tm-sb-history" title="Command History" onclick="tmSwitchSide('history')">🕒</button>
+            <button type="button" class="tm-sico" id="tm-sb-history" title="Command History" onclick="tmSwitchSide('history')"><span class="mc-vi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg></span></button>
+            <button type="button" class="tm-sico" title="Terminal &amp; SFTP Help" onclick="openContextDocs('terminal')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg></button>
             <button type="button" class="tm-sico" id="tm-sb-theme" title="Terminal Themes" onclick="tmSwitchSide('theme')"><span class="mc-vi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round"><circle cx="13.5" cy="6.5" r=".5" fill="currentColor"/><circle cx="17.5" cy="10.5" r=".5" fill="currentColor"/><circle cx="8.5" cy="7.5" r=".5" fill="currentColor"/><circle cx="6.5" cy="12.5" r=".5" fill="currentColor"/><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.926 0 1.648-.746 1.648-1.688 0-.437-.18-.835-.437-1.125-.29-.289-.438-.652-.438-1.125a1.64 1.64 0 0 1 1.668-1.668h1.996c3.051 0 5.555-2.503 5.555-5.554C21.965 6.012 17.461 2 12 2z"/></svg></span></button>
           </div>
 
@@ -14628,6 +14672,7 @@ body[data-palette="amoled"]:not(.light-mode) #mc-cmd-box {
         </div>
 
         <div class="sub-tabs" style="justify-content:center;">
+          <button type="button" class="sub-tab mc-help-btn" style="display:inline-flex;align-items:center;gap:5px;" title="Open documentation guide" onclick="openContextDocs()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg><span class="mc-help-lbl">Help</span></button>
           <div class="sub-tab active" id="stab-general" onclick="switchSubTab('general', this)">General &amp; System</div>
           <div class="sub-tab" id="stab-sections" onclick="switchSubTab('sections', this)">All Sections &amp; Tabs</div>
           <div class="sub-tab" id="stab-profiles" onclick="switchSubTab('profiles', this)">Profiles &amp; Backup</div>
@@ -15024,6 +15069,7 @@ body[data-palette="amoled"]:not(.light-mode) #mc-cmd-box {
         <div class="flexw" style="gap:8px;">
           <span class="badge b-foreign mono" id="ob-badge">STOPPED</span>
           <button class="btn btn-ghost btn-sm" onclick="loadMasterOutbound()">↻ Refresh</button>
+          <button type="button" class="btn btn-ghost btn-sm mc-help-btn" title="Open documentation guide" onclick="openContextDocs('outbound')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg><span class="mc-help-lbl">Help</span></button>
           <button type="button" class="btn btn-ghost btn-sm tab-cfg-btn" title="Tab Settings" onclick="openTabSettings('outbound')"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/></svg></button>
         </div>
       </div>
@@ -15164,6 +15210,7 @@ body[data-palette="amoled"]:not(.light-mode) #mc-cmd-box {
           <div class="hint" style="margin:2px 0 0;">Manage servers &amp; tunnels with inline keyboards, schedule encrypted backups, and receive actionable alerts.</div>
         </div>
         <div class="flexw" style="gap:8px;">
+          <button type="button" class="btn btn-ghost btn-sm mc-help-btn" title="Open documentation guide" onclick="openContextDocs('telegram')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg><span class="mc-help-lbl">Help</span></button>
           <span class="badge b-foreign mono" id="tg-badge">DISCONNECTED</span>
           <span class="badge b-iran mono" id="tg-ob-badge" style="display:none;">via Outbound</span>
           <button class="btn btn-ghost btn-sm" onclick="loadTelegramStatus()">Refresh</button>
@@ -39962,7 +40009,15 @@ setInterval(() => {
 /* ═════════ CONTEXTUAL DOCS / HELP BUTTON (OPENS EXACT CHAPTER FOR CURRENT TAB) ═════════ */
 function openContextDocs(explicitSection) {
   const base = (ls.get('mc_docs_url', '') || 'https://htzserv.github.io/MControl/').replace(/\/+$/, '');
-  const tab = String(explicitSection || (typeof curTab !== 'undefined' ? curTab : '') || 'intro').toLowerCase();
+  let tab = String(explicitSection || '').toLowerCase();
+  if (!tab) {
+    const actSub = document.querySelector('#tab-settings.active .sub-pane.active');
+    if (actSub && actSub.id && actSub.id.startsWith('sub-')) {
+      tab = actSub.id.slice(4);
+    } else {
+      tab = String((typeof curTab !== 'undefined' ? curTab : '') || 'intro').toLowerCase();
+    }
+  }
   const map = {
     overview: 'overview',
     servers: 'servers',
