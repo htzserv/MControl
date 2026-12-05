@@ -266,6 +266,18 @@ probe_bin_ver() {
       extract_semver "$raw"
       return 0
       ;;
+    unzip)
+      raw=$(timeout 1 "$p" -v 2>&1); rc=$?
+      [ "$rc" -eq 126 ] || [ "$rc" -eq 127 ] && return 1
+      extract_semver "$(printf '%s\n' "$raw" | head -n 2)"
+      return 0
+      ;;
+    curl)
+      raw=$(timeout 1 "$p" --version 2>&1); rc=$?
+      [ "$rc" -eq 126 ] || [ "$rc" -eq 127 ] && return 1
+      extract_semver "$(printf '%s\n' "$raw" | head -n 1)"
+      return 0
+      ;;
     *)
       raw=$(timeout 1 "$p" --version 2>&1); rc=$?
       [ "$rc" -eq 126 ] || [ "$rc" -eq 127 ] && return 1
@@ -288,6 +300,18 @@ xr=0;  xr_v="";  p=$(find_bin xray || true); [ -n "$p" ] && xr_v=$(probe_bin_ver
 rh=0;  rh_v="";  p=$(find_bin rathole || true); [ -n "$p" ] && rh_v=$(probe_bin_ver rathole "$p") && rh=1
 pq=0;  pq_v="";  p=$(find_bin paqet || true); [ -n "$p" ] && pq_v=$(probe_bin_ver paqet "$p") && pq=1
 rl=0;  rl_v="";  p=$(find_bin realm || true); [ -n "$p" ] && rl_v=$(probe_bin_ver realm "$p") && rl=1
+cu=0;  cu_v="";  p=$(find_bin curl || true); [ -n "$p" ] && cu_v=$(probe_bin_ver curl "$p") && cu=1
+uz=0;  uz_v="";  p=$(find_bin unzip || true); [ -n "$p" ] && uz_v=$(probe_bin_ver unzip "$p") && uz=1
+ap=0;  ap_v=""
+if command -v apt-get >/dev/null 2>&1; then
+  ap=1; ap_v=$(extract_semver "$(timeout 1 apt-get --version 2>&1 | head -n 1 || true)")
+elif command -v apt >/dev/null 2>&1; then
+  ap=1; ap_v=$(extract_semver "$(timeout 1 apt --version 2>&1 | head -n 1 || true)")
+elif command -v dnf >/dev/null 2>&1; then
+  ap=1; ap_v="dnf $(extract_semver "$(timeout 1 dnf --version 2>&1 | head -n 1 || true)")"
+elif command -v yum >/dev/null 2>&1; then
+  ap=1; ap_v="yum $(extract_semver "$(timeout 1 yum --version 2>&1 | head -n 1 || true)")"
+fi
 km=0; [ "$(cat /proc/sys/net/ipv4/ip_forward 2>/dev/null)" = "1" ] && km=1
 ag=0; ag_v=""; if systemctl is-active --quiet mcontrol-agent.service 2>/dev/null; then ag=1; ag_v="v4.1"; fi
 mc_tuns=""
@@ -308,9 +332,10 @@ for _f in /etc/systemd/system/mcontrol-tun-*.service; do
   done
   mc_tuns="${mc_tuns:+${mc_tuns},}${_id}:${_pid}:${_pt}"
 done
-printf '%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s\n' \
+printf '%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s\n' \
   "$arch" "$os_name" "$ip3" "$sp" "$jqo" "$bh" "$rh" "$pq" "$rl" "$km" "$ag" "$xr" \
-  "$bh_v" "$xr_v" "$rh_v" "$pq_v" "$rl_v" "$ip3_v" "$sp_v" "$jq_v" "$ag_v" "$mc_tuns"
+  "$bh_v" "$xr_v" "$rh_v" "$pq_v" "$rl_v" "$ip3_v" "$sp_v" "$jq_v" "$ag_v" "$mc_tuns" \
+  "$cu" "$uz" "$ap" "$cu_v" "$uz_v" "$ap_v"
 `
 
 type linkedTunInfo struct {
@@ -415,6 +440,9 @@ func (h *Handler) handleServerSetupStatus(w http.ResponseWriter, r *http.Request
 			"kernel":    getP(9) == "1",
 			"agent":     getP(10) == "1",
 			"xray":      getP(11) == "1",
+			"curl":      getP(22) == "1",
+			"unzip":     getP(23) == "1",
+			"apt":       getP(24) == "1",
 		},
 		"versions": map[string]string{
 			"backhaul":  getP(12),
@@ -426,6 +454,9 @@ func (h *Handler) handleServerSetupStatus(w http.ResponseWriter, r *http.Request
 			"speedtest": getP(18),
 			"jq":        getP(19),
 			"agent":     getP(20),
+			"curl":      getP(25),
+			"unzip":     getP(26),
+			"apt":       getP(27),
 		},
 	})
 }
@@ -839,7 +870,7 @@ echo "=== Install Summary (source=$USED_SRC): OK=$OK_CNT [$OK_LIST] | Failed=$FA
 		if req.Source == "mirror" {
 			dlURL = bundleIR
 		} else if req.Source == "master" {
-			if err := h.ensureCachedFileEx(action == "fresh", "bundle/"+bundleFileName, bundleGH, bundleIR); err != nil {
+			if err := h.ensureCachedFileEx(req.Action == "fresh", "bundle/"+bundleFileName, bundleGH, bundleIR); err != nil {
 				fail(w, http.StatusBadGateway, "failed to cache bundle on Master: "+err.Error())
 				return
 			}
@@ -859,13 +890,38 @@ echo "=== Install Summary (source=$USED_SRC): OK=$OK_CNT [$OK_LIST] | Failed=$FA
 		validEng := map[string]bool{
 			"bh": true, "xray": true, "rathole": true, "paqet": true, "realm": true,
 			"iperf3": true, "speedtest": true, "jq": true, "socat": true,
+			"curl": true, "unzip": true, "apt": true,
 		}
 		if !validEng[eng] {
 			fail(w, http.StatusBadRequest, "unsupported component: "+eng)
 			return
 		}
+		if eng == "apt" {
+			cmd = `echo "=== APT & System Prerequisites Repair / Update ==="
+export DEBIAN_FRONTEND=noninteractive
+if command -v apt-get >/dev/null 2>&1; then
+  dpkg --configure -a 2>&1 || true
+  apt-get -f install -y -qq 2>&1 || true
+  apt-get update -qq 2>&1
+  apt-get install -y -qq ca-certificates curl unzip jq iproute2 iptables socat 2>&1 || true
+  apt-get --version | head -n 1
+  echo "✔ APT & system prerequisites are ready."
+elif command -v dnf >/dev/null 2>&1; then
+  dnf install -y -q ca-certificates curl unzip jq iproute iptables socat 2>&1 || true
+  dnf --version | head -n 1
+  echo "✔ DNF & system prerequisites are ready."
+elif command -v yum >/dev/null 2>&1; then
+  yum install -y -q ca-certificates curl unzip jq iproute iptables socat 2>&1 || true
+  yum --version | head -n 1
+  echo "✔ YUM & system prerequisites are ready."
+else
+  echo "No supported package manager (apt/dnf/yum) found" >&2
+  exit 1
+fi`
+			break
+		}
 		fallbackCmd := ""
-		if eng == "iperf3" || eng == "jq" || eng == "socat" {
+		if eng == "iperf3" || eng == "jq" || eng == "socat" || eng == "curl" || eng == "unzip" {
 			fallbackCmd = fmt.Sprintf(` || (command -v apt-get >/dev/null 2>&1 && DEBIAN_FRONTEND=noninteractive apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq %s) || (command -v dnf >/dev/null 2>&1 && dnf install -y -q %s)`, eng, eng)
 		}
 		if req.Source == "master" {
@@ -1080,7 +1136,7 @@ echo "✔ Peer Agent uninstall queued (server switched to SSH mode)."
 	res := h.runOnServer(srv, cmd, 120*time.Second)
 	if res.Err != nil && canAutoMasterFallback && req.Source != "master" {
 		log.Printf("setup primary source=%s failed on server %d (%v) — falling back immediately to Master Cache", req.Source, id, res.Err)
-		if cerr := h.ensureCachedFileEx(action == "fresh", "bundle/"+bundleFileName, bundleGH, bundleIR); cerr == nil {
+		if cerr := h.ensureCachedFileEx(req.Action == "fresh", "bundle/"+bundleFileName, bundleGH, bundleIR); cerr == nil {
 			masterURL := h.masterDistBaseURL(h.createDistToken()) + "/bundle/" + bundleFileName
 			var fbCmd string
 			if req.Action == "fresh" || req.Action == "all" || req.Action == "bundle" {
@@ -1158,6 +1214,8 @@ func (h *Handler) handleCacheUpload(w http.ResponseWriter, r *http.Request) {
 		"rathole": "engines/rathole",
 		"paqet":   "engines/paqet",
 		"realm":   "engines/realm",
+		"curl":    "engines/curl",
+		"unzip":   "engines/unzip",
 	}
 	rel, ok := allowed[target]
 	if !ok {
@@ -1383,10 +1441,11 @@ func (h *Handler) fetchManifestVersionsCached(force bool) map[string]string {
 }
 
 func evaluateBinInfo(installed map[string]bool, versions, latest map[string]string) (bool, []string, []string) {
-	coreKeys := []string{"backhaul", "xray", "rathole", "paqet", "realm", "jq"}
+	verCheckedKeys := []string{"backhaul", "xray", "rathole", "paqet", "realm", "jq"}
+	presencePrereqs := []string{"curl", "unzip", "apt"}
 	outdated := []string{}
 	missing := []string{}
-	for _, k := range coreKeys {
+	for _, k := range verCheckedKeys {
 		if !installed[k] {
 			missing = append(missing, k)
 			continue
@@ -1395,7 +1454,12 @@ func evaluateBinInfo(installed map[string]bool, versions, latest map[string]stri
 			outdated = append(outdated, k)
 		}
 	}
-	// Flag update needed whenever ANY core binary is missing OR version mismatches latest
+	for _, k := range presencePrereqs {
+		if !installed[k] {
+			missing = append(missing, k)
+		}
+	}
+	// Flag update needed whenever ANY core engine or required prerequisite is missing OR outdated
 	needs := len(outdated) > 0 || len(missing) > 0
 	return needs, outdated, missing
 }
@@ -1428,6 +1492,9 @@ func (h *Handler) inspectOneServerBins(srv *db.Server, latest map[string]string)
 		"kernel":    getP(9) == "1",
 		"agent":     getP(10) == "1",
 		"xray":      getP(11) == "1",
+		"curl":      getP(22) == "1",
+		"unzip":     getP(23) == "1",
+		"apt":       getP(24) == "1",
 	}
 	versions := map[string]string{
 		"backhaul":  getP(12),
@@ -1439,6 +1506,9 @@ func (h *Handler) inspectOneServerBins(srv *db.Server, latest map[string]string)
 		"speedtest": getP(18),
 		"jq":        getP(19),
 		"agent":     getP(20),
+		"curl":      getP(25),
+		"unzip":     getP(26),
+		"apt":       getP(27),
 	}
 	needs, outdated, missing := evaluateBinInfo(installed, versions, latest)
 	var detIDs []string
@@ -1648,6 +1718,9 @@ var allLiveEngineSpecs = []liveEngineSpec{
 	{Key: "rathole", Bin: "rathole", Label: "Rathole"},
 	{Key: "paqet", Bin: "paqet", Label: "Paqet"},
 	{Key: "realm", Bin: "realm", Label: "Realm"},
+	{Key: "curl", Bin: "curl", Label: "curl"},
+	{Key: "unzip", Bin: "unzip", Label: "unzip"},
+	{Key: "apt", Bin: "apt", Label: "APT"},
 	{Key: "jq", Bin: "jq", Label: "jq"},
 	{Key: "iperf3", Bin: "iperf3", Label: "iperf3"},
 	{Key: "speedtest", Bin: "speedtest", Label: "Speedtest"},
@@ -1825,7 +1898,7 @@ func (h *Handler) executeServerLiveSetupJob(srv *db.Server, job *ServerLiveSetup
 			j.Stage = "Caching bundle on Master Server..."
 			j.StageFa = "در حال کش کردن باندل روی سرور مستر..."
 		})
-		if err := h.ensureCachedFile("bundle/"+bundleFileName, bundleGH, bundleIR); err != nil {
+		if err := h.ensureCachedFileEx(action == "fresh", "bundle/"+bundleFileName, bundleGH, bundleIR); err != nil {
 			updateJob(func(j *ServerLiveSetupJob) {
 				j.Running = false
 				j.Done = true
@@ -1922,7 +1995,7 @@ echo "USED_SRC=$USED_SRC"
 			j.Stage = "Primary failed — switching to Master Server Cache..."
 			j.StageFa = "دانلود مستقیم ناموفق — دریافت سریع از کش سرور مستر..."
 		})
-		if cerr := h.ensureCachedFile("bundle/"+bundleFileName, bundleGH, bundleIR); cerr == nil {
+		if cerr := h.ensureCachedFileEx(action == "fresh", "bundle/"+bundleFileName, bundleGH, bundleIR); cerr == nil {
 			masterURL := h.masterDistBaseURL(h.createDistToken()) + "/bundle/" + bundleFileName
 			fbCmd := fmt.Sprintf(`rm -rf %[1]s && mkdir -p %[1]s
 curl -kfsSL --connect-timeout 8 --max-time 60 %[2]s -o "%[1]s/bundle.tar.gz" && tar -tzf "%[1]s/bundle.tar.gz" >/dev/null 2>&1 && tar -xzf "%[1]s/bundle.tar.gz" -C "%[1]s" && [ -d "%[1]s/bin" ] && echo "USED_SRC=master"
@@ -2005,9 +2078,102 @@ hash -r 2>/dev/null || true`, stageDir)
 		if masterSingleURL != "" {
 			fallbackSingle = fmt.Sprintf(`if [ ! -s "$SRC" ]; then curl -kfsSL --connect-timeout 8 --max-time 30 %s -o "$SRC" 2>/dev/null || true; fi`, sshclient.ShQuote(masterSingleURL))
 		}
+		if sp.Bin == "curl" || sp.Bin == "unzip" {
+			ghStandalone := "https://github.com/htzserv/MControl/releases/download/bundle-latest/" + sp.Bin + "-linux-amd64"
+			irStandalone := ""
+			if irBase != "" {
+				irStandalone = irBase + "/" + sp.Bin + "-linux-amd64"
+			}
+			priU, secU := ghStandalone, irStandalone
+			if src == "mirror" && irStandalone != "" {
+				priU, secU = irStandalone, ghStandalone
+			}
+			fallbackSingle += fmt.Sprintf(`
+if [ ! -s "$SRC" ]; then
+  curl -fsSL --connect-timeout 6 --max-time 25 %s -o "$SRC" 2>/dev/null || rm -f "$SRC"
+fi`, sshclient.ShQuote(priU))
+			if secU != "" {
+				fallbackSingle += fmt.Sprintf(`
+if [ ! -s "$SRC" ]; then
+  curl -fsSL --connect-timeout 6 --max-time 25 %s -o "$SRC" 2>/dev/null || rm -f "$SRC"
+fi`, sshclient.ShQuote(secU))
+			}
+		}
+		// Special path for APT system package manager & core OS prerequisites
+		if sp.Key == "apt" {
+			aptCmd := fmt.Sprintf(`export DEBIAN_FRONTEND=noninteractive
+if [ -x "%[1]s/bin/mcontrol-apt-prereqs.sh" ]; then
+  RAW=$(bash "%[1]s/bin/mcontrol-apt-prereqs.sh" 2>&1) || true
+fi
+if command -v apt-get >/dev/null 2>&1; then
+  if [ -z "$RAW" ]; then
+    dpkg --configure -a >/dev/null 2>&1 || true
+    apt-get -f install -y -qq >/dev/null 2>&1 || true
+    apt-get update -qq >/dev/null 2>&1 || true
+    apt-get install -y -qq ca-certificates curl unzip jq iproute2 iptables socat >/dev/null 2>&1 || true
+  fi
+  VER=$(apt-get --version 2>&1 | head -n 1 | grep -oE '[0-9]+\.[0-9]+(\.[0-9]+)?' | head -n 1)
+  echo "MC_ENG_OK|${VER:-OK}"
+elif command -v dnf >/dev/null 2>&1; then
+  VER=$(dnf --version 2>&1 | head -n 1 | grep -oE '[0-9]+\.[0-9]+(\.[0-9]+)?' | head -n 1)
+  echo "MC_ENG_OK|dnf ${VER:-OK}"
+elif command -v yum >/dev/null 2>&1; then
+  VER=$(yum --version 2>&1 | head -n 1 | grep -oE '[0-9]+\.[0-9]+(\.[0-9]+)?' | head -n 1)
+  echo "MC_ENG_OK|yum ${VER:-OK}"
+else
+  echo "MC_ENG_FAIL|no apt/dnf/yum found"
+fi`, stageDir)
+			oneRes := h.runOnServer(srv, aptCmd, 60*time.Second)
+			engOK, engVer, engErr := false, "", ""
+			for _, ln := range strings.Split(oneRes.Output, "\n") {
+				ln = strings.TrimSpace(ln)
+				if strings.HasPrefix(ln, "MC_ENG_OK|") {
+					engOK = true
+					engVer = strings.TrimSpace(strings.TrimPrefix(ln, "MC_ENG_OK|"))
+					break
+				}
+				if strings.HasPrefix(ln, "MC_ENG_FAIL|") {
+					engErr = strings.TrimSpace(strings.TrimPrefix(ln, "MC_ENG_FAIL|"))
+				}
+			}
+			if !engOK && engErr == "" {
+				if oneRes.Err != nil {
+					engErr = oneRes.Err.Error()
+				} else {
+					engErr = "apt check failed"
+				}
+			}
+			if engOK {
+				okCnt++
+			} else {
+				failCnt++
+			}
+			updateJob(func(j *ServerLiveSetupJob) {
+				j.Percent = endPct
+				j.OKCount = okCnt
+				j.FailCount = failCnt
+				if es := j.Engines[sp.Key]; es != nil {
+					if engOK {
+						es.State = "done"
+						es.Version = engVer
+						es.Error = ""
+					} else {
+						es.State = "failed"
+						es.Error = engErr
+					}
+				}
+			})
+			continue
+		}
+
 		aptFallback := ""
-		if sp.Bin == "jq" || sp.Bin == "iperf3" {
+		if sp.Bin == "jq" || sp.Bin == "iperf3" || sp.Bin == "curl" || sp.Bin == "unzip" {
 			aptFallback = fmt.Sprintf(`
+if [ "$INSTALLED" != "1" ]; then
+  if [ "%[1]s" = "curl" ] || [ "%[1]s" = "unzip" ]; then
+    command -v %[1]s >/dev/null 2>&1 && INSTALLED=1 || true
+  fi
+fi
 if [ "$INSTALLED" != "1" ]; then
   if command -v apt-get >/dev/null 2>&1; then
     DEBIAN_FRONTEND=noninteractive apt-get update -qq >/dev/null 2>&1 || true
@@ -2037,6 +2203,10 @@ rv=$(printf '%s\n' "$raw" | grep -iE 'Build[[:space:]]+Version|Package[[:space:]
 raw="$rv"`
 		case "speedtest":
 			verExtract = `raw=$(timeout 2 "$TARGET" --accept-license --accept-gdpr --version 2>&1 || timeout 2 "$TARGET" --version 2>&1 || true)`
+		case "unzip":
+			verExtract = `raw=$(timeout 2 "$TARGET" -v 2>&1 | head -n 2 || true)`
+		case "curl":
+			verExtract = `raw=$(timeout 2 "$TARGET" --version 2>&1 | head -n 1 || true)`
 		}
 
 		oneCmd := fmt.Sprintf(`SRC="%[1]s/bin/%[2]s"
@@ -2050,7 +2220,7 @@ if [ -s "$SRC" ]; then
     case "$mg" in 7f454c46*|2321*) ;; *) VALID=0; ERR_MSG="invalid binary format" ;; esac
   fi
   if [ "$VALID" = "1" ]; then
-    [ -f "/usr/bin/%[2]s" ] && rm -f "/usr/bin/%[2]s" 2>/dev/null || true
+    [ "%[2]s" != "curl" ] && [ "%[2]s" != "unzip" ] && [ -f "/usr/bin/%[2]s" ] && rm -f "/usr/bin/%[2]s" 2>/dev/null || true
     if install -m 755 "$SRC" "/usr/local/bin/%[2]s.mcnew" 2>/dev/null && mv -f "/usr/local/bin/%[2]s.mcnew" "/usr/local/bin/%[2]s" 2>/dev/null; then
       %[4]s
       INSTALLED=1
@@ -2071,12 +2241,12 @@ if [ "$INSTALLED" = "1" ] && [ -n "$TARGET" ]; then
     bh|backhaul) EXEC_OUT=$(timeout 2 "$TARGET" -v 2>&1); EXEC_RC=$? ;;
     xray)        EXEC_OUT=$(timeout 2 "$TARGET" version 2>&1); EXEC_RC=$? ;;
     speedtest)   EXEC_OUT=$(timeout 2 "$TARGET" --accept-license --accept-gdpr --version 2>&1); EXEC_RC=$? ;;
+    unzip)       EXEC_OUT=$(timeout 2 "$TARGET" -v 2>&1); EXEC_RC=$? ;;
+    curl)        EXEC_OUT=$(timeout 2 "$TARGET" --version 2>&1); EXEC_RC=$? ;;
     *)           EXEC_OUT=$(timeout 2 "$TARGET" --version 2>&1); EXEC_RC=$? ;;
   esac
   if [ "$EXEC_RC" -eq 126 ] || [ "$EXEC_RC" -eq 127 ]; then
-    EXEC_HINT=$(printf '%%s
-' "$EXEC_OUT" | tr '
-' ' ' | sed -E 's/[[:space:]]+/ /g' | cut -c1-140)
+    EXEC_HINT=$(printf '%%s\n' "$EXEC_OUT" | tr '\r\n' ' ' | sed -E 's/[[:space:]]+/ /g' | cut -c1-140)
     rm -f "/usr/local/bin/%[2]s" 2>/dev/null || true
     echo "MC_ENG_FAIL|incompatible binary (exit $EXEC_RC): ${EXEC_HINT:-missing GLIBC or wrong arch}"
   else

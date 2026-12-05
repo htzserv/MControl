@@ -12618,6 +12618,63 @@ body[data-palette="amoled"]:not(.light-mode) #mc-cmd-box {
   .tm-split-resizer { display: none !important; }
 }
 
+
+/* ═════════ GROUPED SECTIONS (ENGINES vs PREREQUISITES) IN UPDATE POPOVER & SETUP MODAL ═════════ */
+#m4-bin-tip {
+  width: 306px;
+  max-height: min(78vh, 560px);
+  overflow-y: auto;
+}
+.m4-bt-sec-hdr {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 8px 0 4px;
+  padding: 4px 6px;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--accent, #38bdf8) 9%, rgba(255, 255, 255, .025));
+  border: 1px solid color-mix(in srgb, var(--border) 75%, transparent);
+  font-size: .65rem;
+  font-weight: 800;
+  letter-spacing: .45px;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.m4-bt-sec-hdr:first-of-type { margin-top: 2px; }
+.m4-bt-sec-cnt {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: .63rem;
+  font-weight: 800;
+  padding: 1px 6px;
+  border-radius: 999px;
+}
+.m4-bt-sec-cnt.is-ok {
+  background: rgba(16, 185, 129, .16);
+  color: #34d399;
+}
+.m4-bt-sec-cnt.is-warn {
+  background: rgba(250, 204, 21, .18);
+  color: #facc15;
+}
+.setup-sec-hdr {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 10px 0 4px;
+  padding: 5px 11px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--accent, #38bdf8) 10%, var(--row));
+  border: 1px solid color-mix(in srgb, var(--accent, #38bdf8) 26%, var(--border));
+  font-size: .7rem;
+  font-weight: 800;
+  letter-spacing: .4px;
+  text-transform: uppercase;
+  color: var(--accent, #38bdf8);
+}
+.setup-sec-hdr:first-of-type { margin-top: 4px; }
+
 </style>
 </head>
 <body data-mc-advanced2="true" data-theme="mdesign" data-navx="dock" data-card="glass" data-btn="pill" data-bg="aurora" data-font="sans" data-den="cozy" data-srv="grid" data-stat="tiles">
@@ -21709,16 +21766,21 @@ function renderSetupVersionList() {
   const mv = SETUP_MANIFEST_VERS || {};
   const fa = (typeof lang !== 'undefined' && lang === 'fa');
 
-  const rows = [
+  const engineRows = [
     { key: 'backhaul', lbl: 'Backhaul', ok: !!st.backhaul, cur: sv.backhaul || '', lat: mv.backhaul || '', act: "runSetupAction('engine','bh')" },
     { key: 'xray', lbl: 'Xray Core', ok: !!st.xray, cur: sv.xray || '', lat: mv.xray || '', act: "runSetupAction('engine','xray')" },
     { key: 'rathole', lbl: 'Rathole', ok: !!st.rathole, cur: sv.rathole || '', lat: mv.rathole || '', act: "runSetupAction('engine','rathole')" },
     { key: 'paqet', lbl: 'Paqet', ok: !!st.paqet, cur: sv.paqet || '', lat: mv.paqet || '', act: "runSetupAction('engine','paqet')" },
     { key: 'realm', lbl: 'Realm', ok: !!st.realm, cur: sv.realm || '', lat: mv.realm || '', act: "runSetupAction('engine','realm')" },
+    { key: 'kernel', lbl: 'Kernel GRE', ok: !!st.kernel, cur: st.kernel ? (fa ? 'فعال' : 'Enabled') : '', lat: fa ? 'ماژول کرنل' : 'Kernel Module', cmpSkip: true, act: "runSetupAction('kernel')" }
+  ];
+  const prereqRows = [
+    { key: 'curl', lbl: 'curl', ok: !!st.curl, cur: sv.curl || '', lat: mv.curl || (fa ? 'استاتیک / سیستم' : 'Static / OS'), cmpSkip: !mv.curl, act: "runSetupAction('engine','curl')" },
+    { key: 'unzip', lbl: 'unzip', ok: !!st.unzip, cur: sv.unzip || '', lat: mv.unzip || '6.00', cmpSkip: !mv.unzip, act: "runSetupAction('engine','unzip')" },
+    { key: 'apt', lbl: 'APT', ok: !!st.apt, cur: sv.apt || '', lat: fa ? 'مدیر بسته سیستم' : 'OS Package Mgr', cmpSkip: true, act: "runSetupAction('engine','apt')" },
     { key: 'jq', lbl: 'jq', ok: !!st.jq, cur: sv.jq || '', lat: mv.jq || '', act: "runSetupAction('engine','jq')" },
     { key: 'iperf3', lbl: 'iperf3', ok: !!st.iperf3, cur: sv.iperf3 || '', lat: mv.iperf3 || (fa ? 'بسته سیستم' : 'OS / Bundle'), cmpSkip: !mv.iperf3, act: "runSetupAction('engine','iperf3')" },
-    { key: 'speedtest', lbl: 'Speedtest', ok: !!st.speedtest, cur: sv.speedtest || '', lat: mv.speedtest || '1.2.0', act: "runSetupAction('engine','speedtest')" },
-    { key: 'kernel', lbl: 'Kernel GRE', ok: !!st.kernel, cur: st.kernel ? (fa ? 'فعال' : 'Enabled') : '', lat: fa ? 'ماژول کرنل' : 'Kernel Module', cmpSkip: true, act: "runSetupAction('kernel')" }
+    { key: 'speedtest', lbl: 'Speedtest', ok: !!st.speedtest, cur: sv.speedtest || '', lat: mv.speedtest || '1.2.0', act: "runSetupAction('engine','speedtest')" }
   ];
 
   const head = `<div class="setup-ver-head">
@@ -21728,7 +21790,7 @@ function renderSetupVersionList() {
     <span style="text-align:end;">${fa ? 'عملیات' : 'Action'}</span>
   </div>`;
 
-  box.innerHTML = head + rows.map(row => {
+  const renderRow = (row) => {
     const nCur = normVerCmp(row.cur);
     const nLat = normVerCmp(row.lat);
     const hasLat = !!row.lat && row.lat !== '—';
@@ -21738,7 +21800,7 @@ function renderSetupVersionList() {
     const latTxt = row.lat || '—';
 
     let btnCls = 'btn-ghost';
-    let btnTxt = fa ? '↻ نصب مجدد' : '↻ Reinstall';
+    let btnTxt = row.key === 'apt' ? (fa ? '↻ آپدیت APT' : '↻ Update APT') : (fa ? '↻ نصب مجدد' : '↻ Reinstall');
     if (!row.ok) {
       btnCls = 'btn-sky';
       btnTxt = fa ? '+ نصب' : '+ Install';
@@ -21753,7 +21815,14 @@ function renderSetupVersionList() {
       <span class="setup-ver-cell mono ${isOutdated ? 'is-new' : 'is-muted'}" title="${esc(latTxt)}">${esc(latTxt)}</span>
       <button type="button" class="btn ${btnCls} btn-sm setup-ver-act" onclick="${row.act}">${btnTxt}</button>
     </div>`;
-  }).join('');
+  };
+
+  const engOk = engineRows.filter(x => x.ok).length;
+  const preOk = prereqRows.filter(x => x.ok).length;
+  const engSec = `<div class="setup-sec-hdr"><span>${fa ? 'هسته‌ها و موتورها' : 'Engines & Cores'}</span><span class="mono">${engOk}/${engineRows.length}</span></div>`;
+  const preSec = `<div class="setup-sec-hdr"><span>${fa ? 'پیش‌نیازها (curl, unzip, apt, jq, ...)' : 'Prerequisites (curl, unzip, apt, jq, ...)'}</span><span class="mono">${preOk}/${prereqRows.length}</span></div>`;
+
+  box.innerHTML = head + engSec + engineRows.map(renderRow).join('') + preSec + prereqRows.map(renderRow).join('');
 }
 
 async function loadSetupBundleManifest() {
@@ -36445,16 +36514,21 @@ function renderM4BinTipContent(id) {
   }
 
   const outSet = new Set((st && st.outdated) || []);
-  const items = [
+  const engineItems = [
     ['backhaul', 'Backhaul'],
     ['xray', 'Xray Core'],
     ['rathole', 'Rathole'],
     ['paqet', 'Paqet'],
     ['realm', 'Realm'],
+    ['agent', 'Peer Agent']
+  ];
+  const prereqItems = [
+    ['curl', 'curl'],
+    ['unzip', 'unzip'],
+    ['apt', 'APT'],
     ['jq', 'jq'],
     ['iperf3', 'iperf3'],
-    ['speedtest', 'Speedtest'],
-    ['agent', 'Peer Agent']
+    ['speedtest', 'Speedtest']
   ];
 
   const liveEngMap = (isRun && !isCleanRun && job.engines) ? job.engines : {};
@@ -36467,7 +36541,7 @@ function renderM4BinTipContent(id) {
     : '';
 
   let installableCnt = 0;
-  const rows = items.map(([k, lbl]) => {
+  const renderTipRow = ([k, lbl]) => {
     const lState = liveEngMap[k];
     if (isRun && lState) {
       let dotCls = 'miss';
@@ -36493,8 +36567,8 @@ function renderM4BinTipContent(id) {
     const lv = lat[k] || '';
     const isOld = outSet.has(k) || (k === 'backhaul' && !inst);
     const dotCls = isOld ? 'old' : (inst ? 'ok' : 'miss');
-    const canInstallOne = (!isRun && (!inst || isOld));
-    if (canInstallOne && k !== 'agent') installableCnt++;
+    const canInstallOne = (!isRun && (!inst || isOld || k === 'apt'));
+    if ((!isRun && (!inst || isOld)) && k !== 'agent') installableCnt++;
 
     let verHtml = '';
     if (!inst) {
@@ -36503,6 +36577,8 @@ function renderM4BinTipContent(id) {
       verHtml = `<span class="is-old">${esc(cur || 'old')} ➔ ${esc(lv)}</span><span class="m4-bt-act-pill">⬆ ${fa ? 'آپدیت' : 'Update'}</span>`;
     } else if (isOld) {
       verHtml = `<span class="is-old">${esc(cur || 'old')}</span><span class="m4-bt-act-pill">⬆ ${fa ? 'آپدیت' : 'Update'}</span>`;
+    } else if (k === 'apt') {
+      verHtml = `<span class="is-ok">${esc(cur || 'OK')}</span><span class="m4-bt-act-pill">↻ ${fa ? 'آپدیت' : 'Update'}</span>`;
     } else {
       verHtml = `<span class="is-ok">${esc(cur || 'OK')}</span>`;
     }
@@ -36513,11 +36589,19 @@ function renderM4BinTipContent(id) {
         : `event.stopPropagation(); m4InstallSingleEngine(${id}, '${k}')`;
       const rowTip = !inst
         ? (fa ? `کلیک برای نصب ${lbl}` : `Click to install ${lbl}`)
-        : (fa ? `کلیک برای آپدیت ${lbl}` : `Click to update ${lbl}`);
+        : (k === 'apt'
+            ? (fa ? 'کلیک برای apt-get update و بررسی پیش‌نیازها' : 'Click to run apt-get update & verify prerequisites')
+            : (fa ? `کلیک برای آپدیت ${lbl}` : `Click to update ${lbl}`));
       return `<div class="m4-bt-row is-clickable${!inst ? ' is-miss' : ''}" title="${rowTip}" onclick="${clickJs}"><span class="m4-bt-l"><span class="m4-bt-dot ${dotCls}"></span><span>${lbl}</span></span><span class="m4-bt-ver">${verHtml}</span></div>`;
     }
     return `<div class="m4-bt-row"><span class="m4-bt-l"><span class="m4-bt-dot ${dotCls}"></span><span>${lbl}</span></span><span class="m4-bt-ver">${verHtml}</span></div>`;
-  }).join('');
+  };
+
+  const engOkCnt = engineItems.filter(([k]) => !!(st && st.installed && st.installed[k])).length;
+  const preOkCnt = prereqItems.filter(([k]) => !!(st && st.installed && st.installed[k])).length;
+  const engHdr = `<div class="m4-bt-sec-hdr"><span>${fa ? 'هسته‌ها و موتورها' : 'Engines & Cores'}</span><span class="m4-bt-sec-cnt ${engOkCnt === engineItems.length ? 'is-ok' : 'is-warn'}">${engOkCnt}/${engineItems.length}</span></div>`;
+  const preHdr = `<div class="m4-bt-sec-hdr"><span>${fa ? 'پیش‌نیازها' : 'Prerequisites'}</span><span class="m4-bt-sec-cnt ${preOkCnt === prereqItems.length ? 'is-ok' : 'is-warn'}">${preOkCnt}/${prereqItems.length}</span></div>`;
+  const rows = engHdr + engineItems.map(renderTipRow).join('') + preHdr + prereqItems.map(renderTipRow).join('');
 
   tip.classList.toggle('has-upd', !isRun && !!(st && st.needs_update));
   const badge = isRun
@@ -36529,7 +36613,7 @@ function renderM4BinTipContent(id) {
   const footerNote = isRun
     ? ''
     : ((st && st.needs_update) || installableCnt > 0
-        ? `<button type="button" class="m4-bt-upd-all-btn" onclick="event.stopPropagation(); m4UpdateSingleServerBinaries(${id})">⚡ ${fa ? 'نصب و آپدیت همه موتورها' : 'Install / Update All Engines'}</button>`
+        ? `<button type="button" class="m4-bt-upd-all-btn" onclick="event.stopPropagation(); m4UpdateSingleServerBinaries(${id})">⚡ ${fa ? 'نصب و آپدیت موتورها و پیش‌نیازها' : 'Install / Update Engines & Prerequisites'}</button>`
         : '');
 
   tip.innerHTML = `<div class="m4-bt-head"><strong style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc(s ? s.name : ('Server #' + id))}</strong>${badge}</div>` +

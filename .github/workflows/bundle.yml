@@ -35,6 +35,8 @@ jobs:
       realm_ver: ${{ steps.chk.outputs.realm_ver }}
       jq_ver: ${{ steps.chk.outputs.jq_ver }}
       iperf3_ver: ${{ steps.chk.outputs.iperf3_ver }}
+      curl_ver: ${{ steps.chk.outputs.curl_ver }}
+      unzip_ver: ${{ steps.chk.outputs.unzip_ver }}
     steps:
       - name: Check upstream repository releases vs current bundle manifest
         id: chk
@@ -72,6 +74,8 @@ jobs:
               "realm": latest_tag("zhboner/realm", "latest"),
               "jq": latest_tag("jqlang/jq", "jq-1.7.1"),
               "iperf3": latest_tag("esnet/iperf", "3.17.1"),
+              "curl": latest_tag("stunnel/static-curl", "8.11.1"),
+              "unzip": "6.00",
           }
           if not cur["backhaul"] or cur["backhaul"] == "latest":
               cur["backhaul"] = latest_tag("Musixal/Backhaul", "latest")
@@ -94,6 +98,8 @@ jobs:
               f.write(f"realm_ver={cur['realm']}\n")
               f.write(f"jq_ver={cur['jq']}\n")
               f.write(f"iperf3_ver={cur['iperf3']}\n")
+              f.write(f"curl_ver={cur['curl']}\n")
+              f.write(f"unzip_ver={cur['unzip']}\n")
           PYEOF
 
   build-bundle:
@@ -115,6 +121,8 @@ jobs:
           REALM_VER: ${{ needs.check-upstream.outputs.realm_ver }}
           JQ_VER: ${{ needs.check-upstream.outputs.jq_ver }}
           IPERF3_VER: ${{ needs.check-upstream.outputs.iperf3_ver }}
+          CURL_VER: ${{ needs.check-upstream.outputs.curl_ver }}
+          UNZIP_VER: ${{ needs.check-upstream.outputs.unzip_ver }}
         run: |
           set -euo pipefail
           mkdir -p bundle/bin tmp_dl dist
@@ -123,6 +131,164 @@ jobs:
           curl -fsSL "https://github.com/jqlang/jq/releases/latest/download/jq-linux-amd64" -o bundle/bin/jq \
             || curl -fsSL "https://github.com/jqlang/jq/releases/download/jq-1.7.1/jq-linux-amd64" -o bundle/bin/jq
           chmod 755 bundle/bin/jq
+
+          # 1b. Static curl (auto-synced from stunnel/static-curl — 100% static musl, zero GLIBC dep)
+          (
+            CURL_URL=$(curl -fsSL -H "Authorization: Bearer ${GH_TOKEN}" "https://api.github.com/repos/stunnel/static-curl/releases/latest" | python3 -c '
+import json, sys
+d = json.load(sys.stdin)
+assets = d.get("assets", [])
+for pat in ("curl-linux-x86_64-musl", "curl-linux-x86_64-glibc", "curl-linux-x86_64"):
+    u = next((a["browser_download_url"] for a in assets if pat in a.get("name", "").lower() and a.get("name", "").lower().endswith((".tar.xz", ".tar.gz", ".tgz"))), "")
+    if u:
+        print(u); break
+' || true)
+            if [ -n "$CURL_URL" ]; then
+              echo "Synced static curl from $CURL_URL"
+              mkdir -p tmp_dl/curl_ex
+              curl -fsSL "$CURL_URL" -o tmp_dl/curl.pkg
+              tar -xf tmp_dl/curl.pkg -C tmp_dl/curl_ex
+              CBIN=$(find tmp_dl/curl_ex -maxdepth 3 -type f -name 'curl' | head -n1)
+              if [ -n "$CBIN" ] && "$CBIN" --version >/dev/null 2>&1; then
+                install -m 755 "$CBIN" bundle/bin/curl
+                install -m 755 "$CBIN" dist/curl-linux-amd64
+                bundle/bin/curl --version | head -n 1
+              fi
+            fi
+          ) || echo "Static curl fetch skipped (will use OS fallback)"
+
+          # 1c. Static unzip (100% static musl Info-ZIP with pure-Go static fallback)
+          UZ_GOT=0
+          (
+            sudo apt-get update -qq && sudo apt-get install -y -qq musl-tools >/dev/null 2>&1 || true
+            mkdir -p tmp_dl/uz_src
+            if curl -fsSL "https://github.com/madler/unzip/archive/refs/heads/master.tar.gz" -o tmp_dl/uz.tgz && tar -xzf tmp_dl/uz.tgz -C tmp_dl/uz_src --strip-components=1; then
+              cd tmp_dl/uz_src
+              make -f unix/Makefile generic CC="musl-gcc" CF="-O2 -I. -DUNIX -DNO_LCHMOD -DLARGE_FILE_SUPPORT" LF2="-static" unzip >/dev/null 2>&1 \
+                && strip unzip 2>/dev/null || true
+              if [ -x ./unzip ] && ./unzip -v >/dev/null 2>&1; then
+                install -m 755 ./unzip "$GITHUB_WORKSPACE/bundle/bin/unzip"
+                install -m 755 ./unzip "$GITHUB_WORKSPACE/dist/unzip-linux-amd64"
+                "$GITHUB_WORKSPACE/bundle/bin/unzip" -v | head -n 1
+              fi
+            fi
+          ) && [ -x bundle/bin/unzip ] && UZ_GOT=1 || true
+          if [ "$UZ_GOT" -eq 0 ]; then
+            echo "Building pure-Go static unzip fallback (CGO_ENABLED=0)..."
+            mkdir -p tmp_dl/gounzip
+            cat > tmp_dl/gounzip/main.go <<'GOUZEOF'
+package main
+
+import (
+	"archive/zip"
+	"fmt"
+	"io"
+	"os"
+	"path/filepath"
+	"strings"
+)
+
+func main() {
+	quiet, listOnly := false, false
+	dest := "."
+	var zipPath string
+	var filters []string
+	args := os.Args[1:]
+	for i := 0; i < len(args); i++ {
+		a := args[i]
+		if a == "-v" || a == "--version" {
+			fmt.Println("UnZip 6.00 (MControl static)")
+			return
+		}
+		if a == "-d" && i+1 < len(args) {
+			i++
+			dest = args[i]
+			continue
+		}
+		if strings.HasPrefix(a, "-") && zipPath == "" {
+			if strings.Contains(a, "q") { quiet = true }
+			if strings.Contains(a, "l") { listOnly = true }
+			continue
+		}
+		if zipPath == "" {
+			zipPath = a
+		} else {
+			filters = append(filters, a)
+		}
+	}
+	if zipPath == "" {
+		fmt.Fprintln(os.Stderr, "Usage: unzip [-qo] [-l] [-v] file.zip [-d dir]")
+		os.Exit(1)
+	}
+	r, err := zip.OpenReader(zipPath)
+	if err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		os.Exit(1)
+	}
+	defer r.Close()
+	absDest, _ := filepath.Abs(dest)
+	for _, f := range r.File {
+		if len(filters) > 0 {
+			ok := false
+			for _, fl := range filters {
+				if f.Name == fl || filepath.Base(f.Name) == fl { ok = true; break }
+			}
+			if !ok { continue }
+		}
+		if listOnly {
+			fmt.Printf("%9d  %s\n", f.UncompressedSize64, f.Name)
+			continue
+		}
+		out := filepath.Join(absDest, f.Name)
+		if !strings.HasPrefix(out, absDest+string(os.PathSeparator)) && out != absDest {
+			continue
+		}
+		if f.FileInfo().IsDir() {
+			_ = os.MkdirAll(out, 0755)
+			continue
+		}
+		_ = os.MkdirAll(filepath.Dir(out), 0755)
+		rc, err := f.Open()
+		if err != nil { os.Exit(1) }
+		w, err := os.OpenFile(out, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, f.Mode()|0600)
+		if err != nil { rc.Close(); os.Exit(1) }
+		_, err = io.Copy(w, rc)
+		w.Close()
+		rc.Close()
+		if err != nil { os.Exit(1) }
+		if !quiet { fmt.Println("  inflating:", f.Name) }
+	}
+}
+GOUZEOF
+            (cd tmp_dl/gounzip && CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -ldflags="-s -w" -o "$GITHUB_WORKSPACE/bundle/bin/unzip" main.go) \
+              && install -m 755 bundle/bin/unzip dist/unzip-linux-amd64 \
+              && bundle/bin/unzip -v
+          fi
+
+          # 1d. APT Prerequisite & Repair helper script (bundled for both GitHub & Iran Mirror)
+          cat > bundle/bin/mcontrol-apt-prereqs.sh <<'APTEOF'
+#!/usr/bin/env bash
+set -e
+export DEBIAN_FRONTEND=noninteractive
+if command -v apt-get >/dev/null 2>&1; then
+  dpkg --configure -a >/dev/null 2>&1 || true
+  apt-get -f install -y -qq >/dev/null 2>&1 || true
+  apt-get update -qq 2>&1 || true
+  apt-get install -y -qq ca-certificates curl unzip jq iproute2 iptables socat >/dev/null 2>&1 || true
+  apt-get --version | head -n 1
+elif command -v dnf >/dev/null 2>&1; then
+  dnf install -y -q ca-certificates curl unzip jq iproute iptables socat >/dev/null 2>&1 || true
+  dnf --version | head -n 1
+elif command -v yum >/dev/null 2>&1; then
+  yum install -y -q ca-certificates curl unzip jq iproute iptables socat >/dev/null 2>&1 || true
+  yum --version | head -n 1
+else
+  echo "ERR:NO_PKG_MGR" >&2
+  exit 1
+fi
+APTEOF
+          chmod 755 bundle/bin/mcontrol-apt-prereqs.sh
+          install -m 755 bundle/bin/mcontrol-apt-prereqs.sh dist/mcontrol-apt-prereqs.sh
 
           # 2. Ookla Speedtest & socat
           curl -fsSL "https://install.speedtest.net/app/cli/ookla-speedtest-1.2.0-linux-x86_64.tgz" -o tmp_dl/speedtest.tgz
@@ -233,8 +399,8 @@ PYRH
 
           # 8. Package bundle + generate bundle-manifest.json
           tar -czf dist/mcontrol-bundle-linux-amd64.tar.gz -C bundle bin
-          (cd dist && for f in mcontrol-bundle-linux-amd64.tar.gz xray-linux-amd64 xray-linux-arm64; do
-            sha256sum "$f" > "${f}.sha256"
+          (cd dist && for f in mcontrol-bundle-linux-amd64.tar.gz xray-linux-amd64 xray-linux-arm64 curl-linux-amd64 unzip-linux-amd64 mcontrol-apt-prereqs.sh; do
+            [ -f "$f" ] && sha256sum "$f" > "${f}.sha256"
           done)
 
           python3 - <<'PYEOF'
@@ -258,6 +424,8 @@ PYRH
                   "jq": os.environ.get("JQ_VER", ""),
                   "iperf3": os.environ.get("IPERF3_VER", ""),
                   "speedtest": "1.2.0",
+                  "curl": os.environ.get("CURL_VER", ""),
+                  "unzip": os.environ.get("UNZIP_VER", "6.00"),
               },
               "bundle_sha256": sha("dist/mcontrol-bundle-linux-amd64.tar.gz"),
               "xray_amd64_sha256": sha("dist/xray-linux-amd64"),
@@ -280,7 +448,8 @@ PYRH
           else
             gh release create "bundle-latest" --title "$TITLE" --notes "$NOTES" --latest=false
           fi
-          for f in dist/mcontrol-bundle-linux-amd64.tar.gz dist/mcontrol-bundle-linux-amd64.tar.gz.sha256 dist/xray-linux-amd64 dist/xray-linux-amd64.sha256 dist/xray-linux-arm64 dist/xray-linux-arm64.sha256 dist/bundle-manifest.json; do
+          for f in dist/mcontrol-bundle-linux-amd64.tar.gz dist/mcontrol-bundle-linux-amd64.tar.gz.sha256 dist/xray-linux-amd64 dist/xray-linux-amd64.sha256 dist/xray-linux-arm64 dist/xray-linux-arm64.sha256 dist/curl-linux-amd64 dist/curl-linux-amd64.sha256 dist/unzip-linux-amd64 dist/unzip-linux-amd64.sha256 dist/mcontrol-apt-prereqs.sh dist/mcontrol-apt-prereqs.sh.sha256 dist/bundle-manifest.json; do
+            [ -f "$f" ] || continue
             ok=0
             for attempt in 1 2 3; do
               if gh release upload "bundle-latest" "$f" --clobber; then ok=1; break; fi
@@ -318,7 +487,8 @@ PYRH
             return 1
           }
           echo "Auto-syncing prereqs bundle, Xray Core & manifest to ${EP}/${PP_BUCKET}/MControl/ ..."
-          for f in mcontrol-bundle-linux-amd64.tar.gz mcontrol-bundle-linux-amd64.tar.gz.sha256 xray-linux-amd64 xray-linux-amd64.sha256 bundle-manifest.json; do
+          for f in mcontrol-bundle-linux-amd64.tar.gz mcontrol-bundle-linux-amd64.tar.gz.sha256 xray-linux-amd64 xray-linux-amd64.sha256 curl-linux-amd64 curl-linux-amd64.sha256 unzip-linux-amd64 unzip-linux-amd64.sha256 mcontrol-apt-prereqs.sh mcontrol-apt-prereqs.sh.sha256 bundle-manifest.json; do
+            [ -f "dist/${f}" ] || continue
             cp_retry "dist/${f}" "s3://${PP_BUCKET}/MControl/${f}"
           done
           echo "ParsPack S3 Mirror auto-sync complete!"
