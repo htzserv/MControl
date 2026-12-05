@@ -1,3 +1,24 @@
+## v1.0.4.4 (Beta)
+- **Interactive Docs Tools & Natural Persian Polish (`docs-site/index.html` & `docs/`):**
+  - Added an **Interactive Install Command Builder** in `#/install` (toggle Mirror/Direct, Stable/Beta, Full/Bundle-Only, Wipe, custom port, and custom mirror URL with instant live copy).
+  - Added a **Live 217-Route API Search & HTTP Method Filter** (`ALL` / `GET` / `POST` / `PUT` / `DELETE`) with instant match counts in `#/api-full`.
+  - Upgraded `Ctrl+K` search to index both chapters and `h2` sub-headings, and enabled exact deep-link anchors (`#/chapter#section`) for sharing specific sections.
+  - Polished Persian copy across all 31 chapters for natural, fluent, non-translated phrasing and corrected SQLite security documentation (`bcrypt` login password hashes + `AES-GCM` encrypted recoverable secrets).
+  - Bumped 4-segment Beta version to `1.0.4.4` (Android `versionCode = 11`, PWA cache `mcontrol-pwa-v222`).
+
+## v1.0.4.3 (Beta)
+- **Unified 31-Chapter Enterprise Documentation Portal (`docs-site/index.html` & `docs/`):**
+  - Merged all 19 diagram-rich chapters from `v1.0.4.2` (SVG Control/Data Plane, 4-Tier Bundle Delivery, Xray-core 26+ LB diagrams, JSON reference, Production Blueprints, Diagnostic One-Liners, difficulty/reading-time badges, and Print/PDF export) with 12 deep-dive reference chapters (`cli-reference`, `quickstart`, `choose-protocol`, `tunnel-advanced`, `automation-settings`, `access-security`, `license`, `ui-guide`, `runbooks`, `faq`, `glossary`, and `api-full`).
+  - Upgraded `docs/API-REFERENCE.md` and `#/api-full` with the complete auto-inventoried **217 API routes**.
+  - Synced `docs/DOCS.fa.md` and `docs/DOCS.md` across all 31 chapters and bumped 4-segment Beta version to `1.0.4.3` (Android `versionCode = 10`, PWA cache `mcontrol-pwa-v221`).
+
+## v1.0.4.2 (Beta)
+- **Enterprise-Grade Documentation Portal (`docs-site/index.html` & `docs/`):**
+  - Added inline MDesign SVG architecture diagrams (Control/Data Plane topology, 4-Tier Bundle Delivery cascade, Mixed IPv4/IPv6 carrier vs forward plane, and Xray-core 26+ Load-Balance routing).
+  - Added dedicated **Production Recipes & Real-World Scenarios** (Iran Master + Outbound, Zero-Downtime Filtered IP Migration, High-Throughput GRE/IP6GRE + MikroTik + PMTU, and Air-Gapped Storage Box SSL distribution).
+  - Added exact diagnostic shell one-liners (`ss`, `journalctl`, `mtr`, `iperf3`, `tcpdump`, `sysctl`), Xray 26+ JSON config examples, chapter difficulty/reading-time badges, and clean Print/PDF export styling.
+  - Bumped 4-segment Beta version to `1.0.4.2` (Android `versionCode = 9`, PWA cache `mcontrol-pwa-v220`).
+
 ## v1.0.4.1 (Beta)
 - **4-Segment Versioning & Auto-Beta CI/CD Policy:**
   - Adopted `X.Y.Z.W` versioning where any 4th segment `W > 0` (e.g. `1.0.4.1`) is automatically detected as a **Beta** release in `release.yml`, `android-apk.yml`, and `version.IsBeta()`.

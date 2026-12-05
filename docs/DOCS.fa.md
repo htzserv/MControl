@@ -1,15 +1,13 @@
 <div dir="rtl">
 
-# مستندات جامع فنی و مهندسی MControl (نسخه v1.0.4.1 Beta)
-
-> نسخه تعاملی این مستندات با جست‌وجوی `Ctrl+K`، سایدبار آکاردئونی و کپی لینک مستقیم در `docs-site/index.html` و GitHub Pages در دسترس است.
+# مستندات جامع فنی، معماری و عملیاتی MControl (نسخه v1.0.4.4 Beta — ۳۱ فصل)
 
 
 ---
 
 ## 1. معماری فنی MControl، ساختار فایل‌ها و سیاست نسخه‌بندی
 
-*مرجع کامل مهندسی MControl v1.0.4.1: معماری اتاق فرمان مرکزی، واحدهای systemd، ساختار ذخیره‌سازی SQLite، مسیرهای دیسک و سیاست نسخه‌بندی ۴ عددی (Stable / Beta).*
+*مرجع کامل مهندسی MControl v1.0.4.4: معماری اتاق فرمان مرکزی، واحدهای systemd، ساختار ذخیره‌سازی SQLite، مسیرهای دیسک و سیاست نسخه‌بندی ۴ عددی (Stable / Beta).*
 
 > > **فلسفه طراحی MControl (Zero-Panel Nodes)**
 > >
@@ -30,7 +28,7 @@
 | مسیر / سرویس | نقش دقیق در سیستم | نکات امنیتی و نگهداری |
 | --- | --- | --- |
 | `/opt/mcontrol/mcontrol` | باینری اصلی سرور مستر (CGO_ENABLED=0) | جایگزینی اتمی در آپدیت؛ اجرا توسط `mcontrol.service` |
-| `/var/lib/mcontrol/` | دیتابیس SQLite، رمزنگاری‌شده با AES-256 برای پسوردها، کلیدهای SSH، توکن Cloudflare/Arvan و تلگرام | `umask 077`؛ پیش از هر تغییر بزرگ از طریق Backup دانلود شود |
+| `/var/lib/mcontrol/` | دیتابیس SQLite؛ رمزهای ورود کاربران با `bcrypt` هش می‌شوند و اطلاعات حساس قابل‌بازیابی (پسورد و کلید SSH، توکن Cloudflare/Arvan و تلگرام) با `AES-GCM` رمزنگاری می‌گردند | `umask 077`؛ پیش از هر تغییر بزرگ از طریق Backup دانلود شود |
 | `/var/lib/mcontrol/tls.crt` و `tls.key` | گواهی HTTPS بومی پنل مستر | با قرار دادن و ری‌استارت، پنل خودکار روی HTTPS بالا می‌آید |
 | `/var/lib/mcontrol/cache/bundle/` | کش محلی `mcontrol-bundle-linux-amd64.tar.gz` روی مستر | لایه ۳ و ۴ تحویل باندل برای سرورهای بدون دسترسی مستقیم |
 | `/var/lib/mcontrol/cache/storage-box/` | فضای ذخیره‌سازی فایل‌های SSL و اسکریپت‌های **Master Storage Box** | حداکثر ۵۰MB در آپلود؛ کلیدهای `.key/.pem` با پرمیشن `0600` پوش می‌شوند |
@@ -39,12 +37,12 @@
 
 ### ۳. سیاست نسخه‌بندی ۴ عددی (Stable در برابر Beta)
 
-از نسخه `v1.0.4.1` به بعد، MControl از ساختار دقیق **۴ عددی (`X.Y.Z.W`)** در کل پروژه و ورک‌فلوهای CI/CD (`release.yml` و `android-apk.yml`) پیروی می‌کند:
+از نسخه `v1.0.4.4` به بعد، MControl از ساختار دقیق **۴ عددی (`X.Y.Z.W`)** در کل پروژه و ورک‌فلوهای CI/CD (`release.yml` و `android-apk.yml`) پیروی می‌کند:
 
 | فرمت نسخه | مثال | کانال انتشار خودکار (Auto) | توضیح |
 | --- | --- | --- | --- |
 | `X.Y.Z` یا `X.Y.Z.0` | `1.0.4` یا `1.0.5.0` | **Stable (Official Release)** | وقتی عدد اول، دوم یا سوم تغییر کند و عدد چهارم صفر یا حذف باشد، ریلیز رسمی منتشر می‌شود. |
-| `X.Y.Z.W` (`W > 0`) | `1.0.4.1`، `1.0.4.2` | **Beta (`beta-latest`)** | تا زمانی که سه عدد اول ثابت باشند، هر بیلد جدید عدد چهارم را یک واحد بالا می‌برد و خودکار در کانال بتا منتشر می‌شود. |
+| `X.Y.Z.W` (`W > 0`) | `1.0.4.4`، `1.0.4.4` | **Beta (`beta-latest`)** | تا زمانی که سه عدد اول ثابت باشند، هر بیلد جدید عدد چهارم را یک واحد بالا می‌برد و خودکار در کانال بتا منتشر می‌شود. |
 
 ### ۴. پیش‌نیازهای دقیق سخت‌افزاری و هسته
 
@@ -111,12 +109,85 @@ journalctl -u mcontrol -f -n 80
 
 > > **معیار تایید سلامت نصب (Verification)**
 > >
-> خروجی `systemctl is-active mcontrol` باید `active` باشد، `ss -tulnp` پورت تنظیم‌شده را نشان دهد و پس از ورود به پنل، بج نسخه `v1.0.4.1` و نمودارهای زنده CPU/RAM در Overview بدون خطای کنسول رندر شوند.
+> خروجی `systemctl is-active mcontrol` باید `active` باشد، `ss -tulnp` پورت تنظیم‌شده را نشان دهد و پس از ورود به پنل، بج نسخه `v1.0.4.4` و نمودارهای زنده CPU/RAM در Overview بدون خطای کنسول رندر شوند.
 
 
 ---
 
-## 3. داشبورد Overview، تله‌متری و Master Toolbox
+## 3. مرجع کامل منوی CLI و منابع آپدیت
+
+*تمام گزینه‌های ۰ تا ۱۴ منوی mcontrol و ۴ منبع آپدیت.*
+
+### ۱. منوی تعاملی `mcontrol`
+
+| گزینه | عملکرد |
+| --- | --- |
+| 1 / 2 / 3 | Restart / Start / Stop سرویس `mcontrol` |
+| 4 | نمایش ۴۰ خط آخر لاگ |
+| 5 | نمایش تنظیمات فعلی (پورت، Web Path و...) |
+| 6 | تغییر پورت (۱ تا ۶۵۵۳۵) |
+| 7 | تغییر Web Path (۳ تا ۴۸ کاراکتر) |
+| 8 | غیرفعال کردن 2FA |
+| 9 | حذف گواهی HTTPS و بازگشت به HTTP |
+| 10 | بکاپ کامل پوشه داده به `/root/mcontrol-backup-زمان.tar.gz` |
+| 11 | ریست اطلاعات ورود |
+| 12 | ریست تنظیمات پنل |
+| 13 | آپدیت پنل با تایید SHA-256 (انتخاب Stable/Beta و میرور/GitHub) |
+| 14 | حذف کامل MControl |
+| 0 | خروج |
+
+### ۲. منابع آپدیت در منوی ۱۳
+
+| شماره | منبع |
+| --- | --- |
+| 1 | Stable — میرور ایران (ParsPack) |
+| 2 | Stable — GitHub |
+| 3 | Beta — میرور ایران |
+| 4 | Beta — GitHub |
+
+> > **نکته**
+> >اگر آپدیت با خطای `SHA-256 mismatch` متوقف شد، فایل دانلودشده خراب یا دستکاری شده است؛ منبع دیگری را امتحان کنید.
+
+
+---
+
+## 4. شروع سریع: از نصب تا اولین تانل پایدار در ۱۰ مرحله
+
+*مسیر عملی و قدم‌به‌قدم برای شروع سریع و بی‌خطا؛ هر مرحله یک معیار تایید دارد تا بدانید درست پیش می‌روید.*
+
+> > **مسیر پیشنهادی برای شروع سریع و بی‌خطا**
+> >این فصل یک مسیر خطی و آزمون‌پذیر است: بعد از هر مرحله یک «معیار تایید» دارد. اگر در هر مرحله نتیجه مورد انتظار را نگرفتید، قبل از رفتن به مرحله بعد به فصل **عیب‌یابی** سر بزنید.
+
+### ۰. پیش از شروع (۲ دقیقه)
+- یک سرور **مستر** (Ubuntu 20.04/22.04/24.04 یا Debian 11/12، حداقل 1 vCPU و 512MB RAM).
+- یک سرور **ایران** و یک سرور **خارج** با دسترسی SSH (رمز یا کلید).
+- مشخص کنید مستر داخل ایران است یا خارج: اگر داخل ایران است از میرور پارس‌پک نصب کنید و در صورت نیاز Outbound را فعال کنید.
+
+### ۱. ده مرحله تا اولین تانل پایدار
+
+1. **نصب مستر:** دستور نصب مناسب موقعیت سرور را از فصل «نصب حرفه‌ای» اجرا کنید.
+  *معیار تایید:* `systemctl is-active mcontrol` مقدار `active` بدهد.
+2. **ایمن‌سازی اولیه:** رمز ۱۴ کاراکتری، Web Path تصادفی و سپس HTTPS و 2FA.
+  *معیار تایید:* مسیر ریشه سایت `404` بدهد و فقط `/webpath/` باز شود.
+3. **افزودن سرور ایران:** Servers ➔ **+ Add server** با نقش `Iran` ➔ **Test** ➔ Save.
+  *معیار تایید:* Test موفق و فینگرپرینت تایید شود.
+4. **افزودن سرور خارج:** همین روند با نقش `Foreign`. اگر مستر ایران است و SSH مستقیم مشکل دارد، مسیر را روی **Via Master Outbound** بگذارید.
+5. **جفت‌سازی Peer Agent:** روی هر دو سرور **Pair** بزنید.
+  *معیار تایید:* وضعیت Agent آنلاین و CPU/RAM زنده نمایش داده شود.
+6. **نصب موتورها:** روی پاپ‌اور `ⓘ` هر سرور، **Update** یا **Fresh Install** بزنید.
+  *معیار تایید:* `Engines 5/5` و `Prerequisites 6/6`.
+7. **انتخاب پروتکل:** اگر مطمئن نیستید، ابتدا **MSmart** را روی همین جفت سرور اجرا کنید (فصل «راهنمای انتخاب پروتکل»).
+8. **ساخت تانل:** Tunnels ➔ جفت سرور، موتور و ترنسپورت را انتخاب، **Check Ports** بزنید و سپس ایجاد کنید.
+  *معیار تایید:* وضعیت `CONNECTED` و RTT زنده.
+9. **تایید عبور واقعی ترافیک:** «CONNECTED» به‌تنهایی کافی نیست؛ سرویس مقصد باید روی پورت Forward گوش دهد و برای GRE/IP6GRE/WireGuard حتماً **PMTU Measure & Apply** را اجرا کنید.
+10. **پایش و بکاپ:** یک مانیتور Tunnel، ربات تلگرام و بکاپ زمان‌بندی‌شده بسازید و یک بکاپ را بیرون از مستر نگه دارید.
+> > **پایان مسیر**
+> >وقتی هر ۱۰ معیار برقرار شد، چک‌لیست ۱۰ مرحله‌ای Production (فصل آخر) را کامل کنید. فایروال را فقط با **Safe Mode** اعمال کنید.
+
+
+---
+
+## 5. داشبورد Overview، تله‌متری و Master Toolbox
 
 *تحلیل زنده منابع سرور مستر، تاریخچه ۲۴ ساعته و ۷ روزه SQLite، تایم‌لاین رویدادها و جزئیات دقیق ابزارهای Master Controls.*
 
@@ -126,7 +197,7 @@ journalctl -u mcontrol -f -n 80
 
             - **تغییر نام پنل:** با کلیک روی نام مستر (`Control Server`) می‌توانید نام اختصاصی برای این نمونه پنل ثبت کنید (در عنوان صفحه و پیام‌های تلگرام هم استفاده می‌شود).
 
-            - **بج نسخه و دکمه‌های سریع:** نسخه جاری (`v1.0.4.1`)، دکمه `Android APK` (پرش مستقیم به کارت دانلود اپ اندروید) و دکمه `Storage Box` (باز کردن کشوی فایل‌های مستر).
+            - **بج نسخه و دکمه‌های سریع:** نسخه جاری (`v1.0.4.4`)، دکمه `Android APK` (پرش مستقیم به کارت دانلود اپ اندروید) و دکمه `Storage Box` (باز کردن کشوی فایل‌های مستر).
 
             - **نشانگرهای شبکه و دیسک:** کلیک روی `IPv4` یا `IPv6` آدرس را فوری کپی می‌کند؛ `Disk` درصد و حجم مصرفی پارتیشن ریشه مستر را نشان می‌دهد.
 
@@ -152,7 +223,7 @@ journalctl -u mcontrol -f -n 80
 
 ---
 
-## 4. مدیریت سرورها، Peer Agent v4.1 و جایگزینی زنده
+## 6. مدیریت سرورها، Peer Agent v4.1 و جایگزینی زنده
 
 *نکات دقیق ثبت سرور (Direct/Outbound)، پروتکل Peer Agent v4.1 و Fallback خودکار SSH، جایگزینی زنده آی‌پی، بازیابی سرور ریبیلدشده و مدیریت گروه‌ها.*
 
@@ -195,7 +266,7 @@ journalctl -u mcontrol -f -n 80
 
 ---
 
-## 5. باندل استاتیک، تحویل ۴ لایه و حالت‌های حذف امن
+## 7. باندل استاتیک، تحویل ۴ لایه و حالت‌های حذف امن
 
 *کالبدشکافی کامل پاپ‌اور هوشمند ⓘ، بیلد استاتیک musl برای Rathole/curl/unzip، بهینه‌سازی APT روی سرورهای ایران، نصب اتمی .mcnew و حذف فقط هسته‌ها.*
 
@@ -234,7 +305,7 @@ journalctl -u mcontrol -f -n 80
 
 ---
 
-## 6. ساخت، بهینه‌سازی و پایش ضدپرش تانل‌ها
+## 8. ساخت، بهینه‌سازی و پایش ضدپرش تانل‌ها
 
 *جزئیات کامل تمام موتورها و ترنسپورت‌ها، مکانیزم داخلی IPv4/IPv6 ترکیبی (IPV6_V6ONLY)، چک تداخل پورت ۴۰۹، تست ایزوله پروتکل و پایش ۲۵ ثانیه‌ای ضدپرش.*
 
@@ -279,7 +350,98 @@ journalctl -u mcontrol -f -n 80
 
 ---
 
-## 7. Smart Tunnel (MSmart)، Multi-Hop، PMTU و میکروتیک
+## 9. راهنمای انتخاب موتور و پروتکل بر اساس سناریو
+
+*ماتریس تصمیم‌گیری، درخت انتخاب سریع و تله‌های رایج برای انتخاب بین Backhaul، Rathole، تانل‌های کرنل و Multi-Hop.*
+
+### ۱. جدول انتخاب سریع بر اساس شرایط شبکه
+
+| سناریو / نیاز | پیشنهاد اول | جایگزین | دلیل فنی |
+| --- | --- | --- | --- |
+| شبکه با DPI یا فیلترینگ فعال | Backhaul `WSS` یا `TLS` (SNI معتبر) | Backhaul MUX (`WSSMUX`) | ترافیک دقیقاً شبیه اتصال عادی HTTPS/TLS عبور می‌کند |
+| تعداد اتصال هم‌زمان بالا | Backhaul MUX (`TCPMUX`/`WSMUX`) | — | مالتی‌پلکس روی یک کانال، کاهش زمان ایجاد اتصال |
+| سرور کم‌منبع (رم کم) | Rathole `TCP` | Realm / Paqet | مصرف رم حدود ۵MB و تاخیر کم |
+| حداکثر پهنای باند و کمترین jitter | کرنل: `GRE` / `WireGuard` | `IPIP` / `VXLAN` | L3 کرنل؛ نیازمند باز بودن IP 47/4 یا UDP و تنظیم MTU |
+| فوروارد ساده TCP/UDP بدون سربار | Realm / Xray / Paqet | Backhaul `TCP` | پیکربندی سبک و سربار پردازشی کم |
+| مسیر مستقیم ایران به مقصد افت دارد | **Multi-Hop** با Relay میانی | — | عبور از سرور میانی با کیفیت (Iran ➔ Relay ➔ Exit) |
+| نمی‌دانید کدام بهتر است | **MSmart** Benchmark | Auto-Switch (Watchdog) | انتخاب داده‌محور بر اساس RTT، Loss و پایداری |
+
+### ۲. درخت تصمیم سریع
+
+1. آیا شبکه شما DPI/فیلترینگ شدید دارد؟ **بله** ➔ WSS/TLS یا MUX؛ **خیر** ➔ مرحله بعد.
+2. آیا پروتکل IP 47/4 یا UDP بین دو سرور باز است و می‌توانید MTU را تنظیم کنید؟ **بله** ➔ تانل کرنل برای بیشترین کارایی؛ **خیر** ➔ مرحله بعد.
+3. آیا منابع سرور محدود است؟ **بله** ➔ Rathole؛ **خیر** ➔ Backhaul `TCP`/`TLS`.
+4. در هر حالت، ۲۴ ساعت اول را با مانیتور Tunnel و MSmart بسنجید و در صورت افت، پروتکل را عوض کنید.
+> > **قاعده طلایی**
+> >پروتکل را حدسی انتخاب نکنید. یک بنچمارک ۵ دقیقه‌ای MSmart روی همان جفت سرور واقعی از ساعت‌ها آزمون و خطا ارزان‌تر است.
+
+> > **تله‌های رایج**
+> >• تانل‌های کرنل بدون PMTU معمولاً در Handshake TLS گیر می‌کنند.
+  • پورت SSH و پورت Peer Agent رزرو شده‌اند؛ برای Forward از **Free Port Finder** استفاده کنید.
+  • در حالت‌های IPv4/IPv6 ترکیبی (`v64`/`v46`) کانال کنترلی همیشه روی IPv4 است.
+
+
+---
+
+## 10. مرجع گزینه‌های پیشرفته تانل (Backhaul، کرنل، LB، Rollback)
+
+*پریست‌ها، Forwarder، LB Mode، گزینه‌های TLS/REALITY/XHTTP/KCP/gRPC، Game Mode، Port Hop و Commit-Confirmed.*
+
+### ۱. تنظیمات آماده (Preset) موتور Backhaul
+
+| Preset | Conn Pool | MUX Con | Chan Size | Heartbeat / Keepalive | Recv Buf | Stream Buf |
+| --- | --- | --- | --- | --- | --- | --- |
+| پیش‌فرض | 8 | 8 | 2048 | 10s / 20s | 4MB | 2MB |
+| `many_users` | 12 | 16 | 4096 | — | 8MB | 2MB |
+| `gaming` | 4 | 4 | 1024 | 5s / 10s | — | 1MB |
+| `streaming` | 10 | 8 | 4096 | — | 8MB | 4MB |
+| `max_capacity` | 16 | 24 | 8192 | — | 16MB | 4MB |
+
+«—» یعنی مقدار پیش‌فرض ستون اول اعمال می‌شود. برای گیم کم‌تاخیر `gaming`، برای کاربران زیاد `many_users` و برای حداکثر ظرفیت `max_capacity` را بسنجید.
+
+### ۲. Forwarder، حالت آی‌پی و Load-Balance
+
+| گزینه | مقادیر | توضیح |
+| --- | --- | --- |
+| Forwarder | `iptables`، `realm`، `internal` | موتور فوروارد پورت‌های کاربران؛ پیش‌فرض iptables |
+| حالت آی‌پی | `v4`، `v6`، `v64`، `v46` | گزینه `dual` به v4 نگاشت می‌شود؛ جزئیات در فصل تانل‌ها |
+| LB Mode (چند Foreign) | `port_split`، `roundrobin`، `random`، `lowest_ping`، `lightest`، `least_traffic` | مقدار نامعتبر به `none` برمی‌گردد |
+
+### ۳. گزینه‌های پیشرفته Backhaul (Extra Options)
+
+| گروه | فیلدها |
+| --- | --- |
+| TLS / استتار | `sni`، `utls_fingerprint`، `edge_ip`، `tls_fragment`، `fallback_addr` |
+| XHTTP | `xhttp_path`، `xhttp_host`، `xhttp_mode` |
+| gRPC | `grpc_service_name`، `grpc_authority` |
+| REALITY | `reality_dest`، `reality_short_id`، `reality_secret`، `reality_server_names` |
+| OBFS | `obfs_pad_max` |
+| KCP | `kcp_mode`، `kcp_crypt`، `kcp_nofec` |
+| پایداری | `failover_transports`، `failover_restore_sec`، `rate_limit_mbps` |
+| Game Mode | `game_mode`، `game_copies`، `game_ports` |
+| Port Hopping | `port_hop_range`، `port_hop_interval` |
+| VIP | `vip_port_map` و فیلد `vip_targets` تانل |
+
+### ۴. گزینه‌های تانل‌های کرنل
+- `kernel_encap` (نوع کپسوله‌سازی)، `kernel_ipsec`: `aes-gcm-128` | `aes-gcm-256` | `chacha20`.
+- `forward_mode`: `nat` یا `transparent`.
+- `mtu`: دستی یا با PMTU Measure & Apply.
+- Subnet هر تانل خودکار و بدون تداخل تخصیص می‌یابد.
+
+### ۵. Commit-Confirmed: بازگشت خودکار ۶۰ ثانیه‌ای
+
+هنگام ویرایش تانل زنده با گزینه `commit_confirmed`، پنل پیکربندی قبلی را نگه می‌دارد و یک `confirm_token` برمی‌گرداند. اگر ظرف **۶۰ ثانیه** تایید (`POST /api/tunnels/{id}/confirm`) نکنید، تنظیمات قبلی خودکار بازگردانده می‌شود؛ همان ایده Safe Mode فایروال برای تانل.
+
+### ۶. چرخش پورت و ابزارهای تست
+- **Rotate Port:** یک پورت تصادفی آزاد در بازه `20000–55000` که روی هیچ‌کدام از دو سرور اشغال نباشد انتخاب و تانل با آن بازسازی می‌شود.
+- **Link Test:** تست لینک بین دو سرور (پورت پیش‌فرض `5201` برای iperf3).
+- **Ping8 / Pair Ping:** پینگ سریع هشت‌بسته‌ای و پینگ جفت‌سرور با انتخاب جهت و نسخه IP.
+- **Protocol Test، Speedtest و Reset Traffic** برای هر تانل در منوی عملیات.
+
+
+---
+
+## 11. Smart Tunnel (MSmart)، Multi-Hop، PMTU و میکروتیک
 
 *بنچمارک علمی پروتکل‌ها با MSmart و سوییچ خودکار، زنجیره چندپله‌ای Multi-Hop، کشف و تنظیم دقیق PMTU، پورت‌یاب آزاد و تولید اسکریپت RouterOS.*
 
@@ -309,7 +471,7 @@ journalctl -u mcontrol -f -n 80
 
 ---
 
-## 8. Cloudflare و ArvanCloud، جایگزینی دامنه‌ها و انقضای دامنه
+## 12. Cloudflare و ArvanCloud، جایگزینی دامنه‌ها و انقضای دامنه
 
 *آموزش دقیق دریافت API از Cloudflare و ArvanCloud، سه روش جایگزینی آی‌پی دامنه‌ها، Smart DNS Failover و موتور RDAP/WHOIS چک تاریخ انقضا.*
 
@@ -359,7 +521,7 @@ journalctl -u mcontrol -f -n 80
 
 ---
 
-## 9. مانیتورینگ آپتایم، Auto-Heal و Public Status Page
+## 13. مانیتورینگ آپتایم، Auto-Heal و Public Status Page
 
 *پیکربندی دقیق مانیتورهای HTTP/HTTPS، TCP، Ping، DNS و Tunnel، پروب از چند لوکیشن، Auto-Heal و انتشار صفحه وضعیت عمومی.*
 
@@ -384,7 +546,7 @@ journalctl -u mcontrol -f -n 80
 
 ---
 
-## 10. اوتباند مستر (Xray-core 26+) و جزئیات لودبالانس
+## 14. اوتباند مستر (Xray-core 26+) و جزئیات لودبالانس
 
 *معماری SOCKS5 ایزوله 127.0.0.1:10808، تفاوت استراتژی‌های Load-Balancing در Xray 26+، رفع خودکار Trojan TLS و نمایش زنده کانفیگ فعال.*
 
@@ -402,7 +564,7 @@ journalctl -u mcontrol -f -n 80
 
 ### ۳. جزئیات فنی Load-Balancing در Xray-core 26+
 
-در نسخه `v1.0.4.1` روشن کردن سوییچ Load Balance، تغییر استراتژی، بازه پروب یا تیک نودها بلافاصله ذخیره و روی Xray اعمال می‌شود:
+در نسخه `v1.0.4.4` روشن کردن سوییچ Load Balance، تغییر استراتژی، بازه پروب یا تیک نودها بلافاصله ذخیره و روی Xray اعمال می‌شود:
 
 | استراتژی | ماژول پروب در JSON خروجی | نکته مهندسی |
 | --- | --- | --- |
@@ -415,10 +577,37 @@ journalctl -u mcontrol -f -n 80
 > >
 > دکمه **Test** از طریق `curl --socks5-hostname 127.0.0.1:10808` هم‌زمان Exit IP، اتصال به `GitHub` و `Telegram API` را تست می‌کند. با `Ping All ➔ Disable Dead` نیز نودهای ازکارافتاده را پیش از Load Balance حذف کنید.
 
+### ۴. نمونه واقعی JSON تولیدشده در `/etc/mcontrol/xray-outbound.json`
+
+```bash
+{
+  "routing": {
+    "domainStrategy": "AsIs",
+    "balancers": [{
+      "tag": "mc-balancer",
+      "selector": ["proxy-"],
+      "strategy": { "type": "leastPing" },
+      "fallbackTag": "proxy-0"
+    }],
+    "rules": [{
+      "type": "field",
+      "inboundTag": ["mc-local-socks"],
+      "balancerTag": "mc-balancer"
+    }]
+  },
+  "observatory": {
+    "subjectSelector": ["proxy-"],
+    "probeURL": "https://www.gstatic.com/generate_204",
+    "probeInterval": "30s",
+    "enableConcurrency": true
+  }
+}
+```
+
 
 ---
 
-## 11. Master Storage Box، ترمینال Split Broadcast و SFTP
+## 15. Master Storage Box، ترمینال Split Broadcast و SFTP
 
 *جزئیات فنی استوریج باکس مستر (تکه‌بندی base64 اتمی و پرمیشن 0600 کلیدها)، ترمینال وب‌سوکت چندتبه با Split Broadcast و انتقال فایل S2S.*
 
@@ -449,7 +638,7 @@ journalctl -u mcontrol -f -n 80
 
 ---
 
-## 12. ربات تلگرام، Scheduler، Fleet Exec و Activity Center
+## 16. ربات تلگرام، Scheduler، Fleet Exec و Activity Center
 
 *اتصال امن ربات تلگرام (چت خصوصی و سوپرگروه با Topic)، بکاپ رمزنگاری‌شده زمان‌بندی‌شده، اجرای موازی دستورات روی ناوگان و مرکز فعالیت.*
 
@@ -476,7 +665,56 @@ journalctl -u mcontrol -f -n 80
 
 ---
 
-## 13. Firewall Guard (Safe Mode)، مدیریت پورت و ایمن‌سازی
+## 17. اتوماسیون، پروفایل‌ها و نقشه کامل Settings
+
+*Scheduler، Ops Automation و Failover DNS، پروفایل‌های SSH/Port، زیرتب‌های Settings و ابزارهای عملیاتی سرور.*
+
+### ۱. Scheduler (وظایف زمان‌بندی‌شده)
+
+| فیلد | توضیح |
+| --- | --- |
+| `task` | یکی از: `clean_ram`، `reboot`، `restart_tunnels` یا فرمان دلخواه |
+| `target_id` | شناسه سرور؛ مقدار ۰ یعنی خود Master |
+| `interval_min` | فاصله اجرا به دقیقه؛ کمتر از ۵ به ۶۰ تبدیل می‌شود |
+| `enabled` / `last_run` | وضعیت و آخرین اجرا |
+
+وظایف روی Master فقط برای SuperAdmin مجازند. این قابلیت جزو `fleet_ops` است.
+
+### ۲. Ops Automation: هشدار منابع و Failover DNS
+- هشدار تلگرام وقتی CPU یا RAM از آستانه بگذرد (`cpu_threshold`، `ram_threshold`).
+- قوانین Failover: سرور Primary و Backup، رکورد DNS (Zone/Record/نام/نوع)، وضعیت `active_on_backup`؛ سوییچ رکورد در Cloudflare و ArvanCloud انجام می‌شود و تست دستی با `/api/pro/failover/test` ممکن است.
+
+### ۳. پروفایل‌ها و پیش‌فرض‌ها
+- **SSH Profiles:** ذخیره رمز/کلید در Keychain رمزنگاری‌شده برای استفاده مجدد هنگام افزودن سرور.
+- **Port Profiles:** مجموعه پورت‌های آماده برای ساخت تانل.
+- **Defaults:** نام‌کاربری، پورت و رمز پیش‌فرض SSH و لیست `saved_ports` که خودکار نرمال‌سازی می‌شود.
+
+### ۴. نقشه تب Settings
+
+| زیرتب | کاربرد |
+| --- | --- |
+| General | حساب مدیر، 2FA، Viewer/Operator، Domain SSL، آدرس پنل، نام پنل |
+| Profiles & Backup | SSH/Port Profiles، پیش‌فرض‌ها، بکاپ، Inspect و Restore |
+| Cloud DNS (cf) | Cloudflare و ArvanCloud |
+| Outbound | Xray Master Outbound |
+| Telegram | ربات، بکاپ و اعلان‌ها |
+| Ops | Scheduler، آستانه‌ها و Failover |
+| Themes | انتخاب تم |
+| Sections | نمایش/ترتیب تب‌ها (Nav Tabs و Tab Prefs) و گروه‌بندی سرورها |
+
+### ۵. ابزارهای عملیاتی سرور
+- **Port Kill:** بستن پروسه روی پورت از پنل Ports.
+- **Lock Master:** محدود کردن دسترسی سرور مقصد (SSH و Agent پیش‌فرض ۲۲۴۴۳) فقط به آی‌پی مستر.
+- **Host Key Reset:** پاک کردن فینگرپرینت قدیمی بعد از تغییر کلید.
+- **Iran Check:** بررسی دسترس‌پذیری سرور از دید ایران.
+- **Panel Sync:** همگام‌سازی پورت‌ها با پنل‌های 3x-ui و Marzban.
+- **Cache Upload/Delete:** مدیریت دستی باندل موتورها روی مستر برای شبکه‌های ایزوله.
+- **Update:** از میرور/GitHub یا آپلود ZIP (`/api/update/remote` و `/api/update/upload`).
+
+
+---
+
+## 18. Firewall Guard (Safe Mode)، مدیریت پورت و ایمن‌سازی
 
 *مکانیزم Rollback خودکار Safe Mode برای جلوگیری از قفل شدن SSH، مدیریت زنده سوکت‌ها و سرویس‌های systemd و قفل آی‌پی سرور مستر.*
 
@@ -507,7 +745,87 @@ journalctl -u mcontrol -f -n 80
 
 ---
 
-## 14. دیتاسنترهای ابری، ابزارهای Pro و معماری SaaS
+## 19. کنترل دسترسی: نقش‌های کاربری، نشست‌ها، HTTPS خودکار، Audit و حالت چندکاربره
+
+*SuperAdmin، Viewer، Operator و Tenant؛ طول نشست، 2FA، Let’s Encrypt، Audit Log و محدودیت‌های هر نقش.*
+
+### ۱. نقش‌های کاربری و دسترسی
+
+| نقش | دسترسی | محدودیت‌ها |
+| --- | --- | --- |
+| **SuperAdmin** | کنترل کامل پنل، تنظیمات، Exec، حذف و Master Host | — |
+| **Viewer** (فقط مشاهده (Read-Only)) | مشاهده داشبورد، سرورها، تانل‌ها، مانیتورها | هر درخواست غیر GET با خطای `403` رد می‌شود |
+| **Operator** | Probe، Ping، ری‌استارت و چرخش پورت تانل‌ها | بدون حذف، Exec، تغییر تنظیمات و بدون وظایف زمان‌بندی روی Master |
+| **Tenant** (مستاجر SaaS) | پنل ایزوله با دیتابیس اختصاصی | سقف سرور/تانل/مانیتور و تاریخ انقضا؛ کنترل‌های سطح هاست مخفی |
+
+حساب Viewer/Operator را در **Settings ➔ General** فعال کنید: نام کاربری، رمز و نقش (`viewer` یا `operator`) ذخیره و با AES-256 در دیتابیس رمزنگاری می‌شود (کلید `viewer_auth_enc`). فعال‌سازی بدون نام کاربری و رمز رد می‌شود. ورود این حساب‌ها در Audit Log با پیشوند `viewer:` یا `operator:` ثبت می‌شود.
+
+### ۲. نشست، 2FA و تغییر نام کاربری
+- **طول عمر توکن نشست:** ۱۲ ساعت.
+- **2FA (TOTP):** با روشن کردن، یک Secret تصادفی Base32 ساخته می‌شود که در Google Authenticator اسکن می‌کنید.
+- **تغییر نام کاربری مدیر:** در همان بخش امنیت؛ توکن جدید خودکار صادر می‌شود تا نشست قطع نشود.
+- **رمز فراموش‌شده یا 2FA قفل‌شده:** از منوی CLI گزینه‌های ۱۱ و ۸ (فصل مرجع CLI).
+
+### ۳. HTTPS: Let’s Encrypt خودکار یا گواهی دستی
+
+1. دامنه پنل را روی آی‌پی مستر تنظیم کنید و پورت `80` را موقتاً آزاد بگذارید.
+2. در **Settings ➔ General ➔ Domain SSL** دامنه و ایمیل را وارد و **Issue** بزنید (`/api/settings/tls/acme`). اگر ایمیل خالی باشد `admin@دامنه` استفاده می‌شود.
+3. پنل در صورت نبودن `certbot` آن را با `apt-get`/`dnf`/`yum` نصب و گواهی را در `/var/lib/mcontrol/tls.crt` و `tls.key` قرار می‌دهد.
+4. برای گواهی دستی، همین دو فایل را کپی کنید و `systemctl restart mcontrol` بزنید. حذف گواهی: `DELETE /api/settings/tls` یا گزینه ۹ منوی CLI.
+### ۴. Audit Log
+
+تمام درخواست‌های مدیریتی با کاربر، متد، مسیر و توضیح در جدول Audit ثبت و از `/api/audit` قابل مشاهده است؛ برای بررسی حادثه و پیگیری تغییرات تیمی استفاده کنید.
+
+### ۵. مستاجرها (Multi-Tenant)
+- ساخت مستاجر با: نام کاربری، رمز، `max_servers`، `max_tunnels`، `max_monitors` و تعداد روز انقضا.
+- ویرایش: فعال/غیرفعال کردن، تغییر رمز، تغییر سقف‌ها و تمدید انقضا؛ حذف کامل مستاجر.
+- هر مستاجر دیتابیس SQLite جدا دارد و توکن مخصوص (`tenant:`) می‌گیرد؛ SuperAdmin می‌تواند با **Impersonate** وارد پنل او شود و در توکن، هویت انتقال‌دهنده ثبت می‌شود.
+
+> > **توصیه امنیتی**
+> >برای کاربران غیرمدیر از Viewer/Operator استفاده کنید و حساب SuperAdmin را فقط با Web Path مخفی + 2FA + HTTPS در دسترس بگذارید. رمز Viewer/Operator را مجزا از رمز مدیر انتخاب کنید.
+
+
+---
+
+## 20. لایسنس (MLicense)، محدودیت پلن‌ها و امکانات Pro
+
+*Feature Flags، سیاست رایگان/آزمایشی، فعال‌سازی و Sync، قفل مجوز و Owner Hub.*
+
+> > **خلاصه**
+> >MControl یک سیستم مجوز (MLicense) دارد که می‌تواند سقف سرور/تانل/مانیتور و دسترسی به ماژول‌های Pro را کنترل کند. سقف دقیق هر پلن از سرور لایسنس دریافت می‌شود و می‌تواند در هر زمان به‌روزرسانی شود.
+
+### ۱. قابلیت‌های قابل‌کنترل با مجوز
+
+| Feature Flag | ماژول مرتبط |
+| --- | --- |
+| `msmart` | Smart Tunnel (MSmart) و بنچمارک |
+| `backhaul_pro` | گزینه‌های پیشرفته Backhaul |
+| `multihop` | زنجیره Multi-Hop |
+| `domains` | Cloudflare / ArvanCloud و دامنه‌ها |
+| `monitor` | مانیتورینگ آپتایم |
+| `peer_agent` | Peer Agent |
+| `fleet_ops` | اتوماسیون ناوگان، Scheduler و Failover |
+
+### ۲. سیاست رایگان/آزمایشی (Free Policy)
+- فیلدهای سیاست: `trial_hours` (پیش‌فرض ۱۲ ساعت)، `max_servers`، `max_tunnels`، `max_monitors`، `grace_hours` و یک بنر اطلاعیه.
+- عبور از سقف یا استفاده از ماژول غیرمجاز پیام خطای واضح می‌دهد (برای قابلیت‌های قفل‌شده کد `402 Payment Required`).
+
+### ۳. فعال‌سازی و همگام‌سازی
+
+1. توکن احراز هویت را در بخش License پنل وارد و **Activate** بزنید (`/api/license/activate`).
+2. با **Sync** وضعیت و تمدید را بگیرید؛ پنل به‌صورت دوره‌ای هم Sync می‌کند.
+3. در صورت قفل بودن پنل یا قطع تانل‌ها، حذف توکن مجاز نیست؛ توکن تمدید معتبر وارد کنید.
+> > **قفل مجوز**
+> >وقتی مجوز منقضی شود و مهلت (Grace) تمام شود، ممکن است پنل قفل یا تانل‌ها قطع شوند. پیش از انقضا Sync کنید و از دیتابیس بکاپ بیرون از مستر نگه دارید.
+
+### ۴. Owner Hub
+
+`web/owner-hub.html` پنل مالک مجوز (MLicense Owner Control Hub) است و فقط روی سروری فعال می‌شود که مالک آن را مجاز کرده باشد؛ در غیر این صورت `/api/license/owner/rpc` خطای «owner license control panel is not enabled» می‌دهد.
+
+
+---
+
+## 21. دیتاسنترهای ابری، ابزارهای Pro و معماری SaaS
 
 *یکپارچه‌سازی Hetzner، DigitalOcean، Linode و OVH، نقشه توپولوژی، ماتریس دسترس‌پذیری، اسکنر Edge IP و ایزوله‌سازی Multi-Tenant در Owner Hub.*
 
@@ -531,7 +849,7 @@ journalctl -u mcontrol -f -n 80
 
 ---
 
-## 15. بکاپ/ریستور، یکپارچه‌سازی UI، اپ اندروید و آپدیت
+## 22. بکاپ/ریستور، یکپارچه‌سازی UI، اپ اندروید و آپدیت
 
 *سیاست بکاپ کامل و انتخابی + Inspect پیش از Restore، معماری رابط تک‌فایله MDesign، دکمه‌های Help درون هر بخش، PWA و اپلیکیشن اندروید.*
 
@@ -556,7 +874,48 @@ journalctl -u mcontrol -f -n 80
 
 ---
 
-## 16. انتشار مستندات روی GitHub Pages و اتصال دامنه پارس‌پک
+## 23. راهنمای رابط کاربری: حالت‌ها، تم‌ها، میانبرها و موبایل
+
+*رابط پیشرفته و ساده، شش تم، Ctrl+K، اتصال Help به مستندات اختصاصی، PWA و اپ اندروید.*
+
+### ۱. دو رابط: پیشرفته و ساده
+
+| رابط | فایل | مناسب برای |
+| --- | --- | --- |
+| پیشرفته (MDesign) | `web/index.html` | مدیریت کامل ناوگان، تانل‌ها، DNS، امنیت و ابزارهای Pro |
+| ساده | `web/simple.html` | کارهای روزمره با صفحه سبک‌تر و ساده‌تر |
+
+انتخاب رابط روی سرور ذخیره می‌شود (`/api/ui/mode`) و مسیرهای قدیمی مانند `/advanced-2.html` ریدایرکت می‌شوند.
+
+### ۲. تم‌ها
+
+شش تم آماده وجود دارد: `termius`، `amoled`، `dracula`، `nord`، `monokai` و `matrix`. انتخاب تم روی سرور ذخیره می‌شود (`/api/ui/theme`) تا در همه دستگاه‌ها یکسان باشد؛ صفحه وضعیت عمومی نیز تم روشن/تاریک جداگانه دارد.
+
+### ۳. میانبرها و ناوبری سریع
+
+| عمل | نحوه انجام |
+| --- | --- |
+| پالت فرمان و جست‌وجوی سریع در پنل | `Ctrl + K` (در macOS: `⌘ + K`) |
+| باز کردن آموزش همان بخش | دکمه **Help / آموزش** داخل هر تب یا گزینه «Open Documentation» در پالت فرمان |
+| جست‌وجو در همین مستندات | `Ctrl + K` داخل سایت مستندات |
+| دیدن تغییرات ظاهری بعد از آپدیت | `Ctrl + Shift + R` (به‌دلیل کش PWA) |
+
+### ۴. اتصال دکمه Help به دامنه مستندات اختصاصی
+
+به‌طور پیش‌فرض دکمه‌های Help به `https://htzserv.github.io/MControl/` می‌روند. برای دامنه خودتان در کنسول مرورگر اجرا کنید:
+
+```bash
+localStorage.setItem('mc_docs_url', 'https://docs.yourdomain.com')
+```
+
+### ۵. موبایل: PWA و اپلیکیشن اندروید
+- **PWA:** پنل را به صفحه اصلی اضافه کنید؛ در iOS یک راهنمای متحرک مراحل Add to Home Screen را نشان می‌دهد.
+- **Android APK:** هشدار قطعی سرورها در پس‌زمینه و ترمینال موبایلی را فراهم می‌کند.
+
+
+---
+
+## 24. انتشار مستندات روی GitHub Pages و اتصال دامنه پارس‌پک
 
 *راهنمای کامل CI/CD انتشار سایت مستندات، رفع خطای آرتیفکت تکراری GitHub Pages، ثبت CNAME/A در پارس‌پک و اتصال به دکمه‌های Help داخل پنل.*
 
@@ -590,7 +949,98 @@ journalctl -u mcontrol -f -n 80
 
 ---
 
-## 17. دفترچه جامع عیب‌یابی مهندسی (Playbook)
+## 25. سناریوهای واقعی پروداکشن (Blueprints & Recipes)
+
+*۴ الگوی عملیاتی آماده برای سناریوهای واقعی: مستر داخل ایران، مهاجرت بدون قطعی هنگام فیلتر آی‌پی، تانل IPv6 GRE میکروتیک-هتزنر و توزیع SSL با Storage Box.*
+
+### سناریو ۱: سرور مستر داخل ایران + مدیریت سرورهای خارج و کلودفلر
+
+1. پنل را با `install.sh --mirror --full` روی سرور مستر ایران نصب کنید تا باندل موتورها از پارس‌پک کش شود.
+
+2. در تب **Outbound (Xray)** دو یا سه کانفیگ سالم اضافه کنید، سوییچ **Load Balance** را روی `leastPing` (یا در صورت محدودیت پروب روی `roundRobin`) بگذارید و تیک `GitHub`، `Telegram`، `Foreign Nodes`، `Cloudflare` و `GeoIP` را بزنید.
+
+3. سرورهای ایران را با مسیر **Direct** و سرورهای خارج را با مسیر **Outbound** اضافه و Peer Agent v4.1 را جفت کنید.
+
+### سناریو ۲: مهاجرت سریع هنگام فیلتر شدن آی‌پی سرور (Zero-Downtime Replace)
+
+1. سرور جایگزین را آماده کنید (یا مستقیم از تب **Datacenter** بسازید).
+
+2. در تب **Servers** روی سرور فیلترشده دکمه **Edit** بزنید، آی‌پی جدید را وارد و هر دو تیک **Update Domains** و **Rebuild Tunnels** را روشن کنید.
+
+3. پس از ذخیره، مدال زنده به‌صورت خودکار کلیدهای قدیمی را ریست، رکوردهای A/AAAA را در کلودفلر/آروان آپدیت و تمام تانل‌ها را روی آی‌پی جدید بازسازی می‌کند.
+
+### سناریو ۳: تانل پرسرعت IPv6 GRE بین روتر میکروتیک ایران و Hetzner خارج
+
+1. در **Server Setup** سرور خارج، ماژول‌های کرنل را تایید و IPv6 سرور را در کارت سرور بررسی کنید.
+
+2. از ابزار **MikroTik RouterOS Script** در تب تانل‌ها اسکریپت آماده اینترفیس `ip6gre` و قانون `clamp-tcp-mss` را تولید و در ترمینال میکروتیک پیست کنید.
+
+3. پس از برقراری پینگ، ابزار **PMTU Measure & Apply** را اجرا کنید تا MTU دقیق مسیر روی اینترفیس اعمال شود و افت سرعت در دانلود/TLS به صفر برسد.
+
+### سناریو ۴: توزیع متمرکز سرتیفیکیت SSL روی ۱۰ سرور با Master Storage Box
+
+1. در تب **Overview** روی **Storage Box** کلیک کرده و فایل‌های `fullchain.pem` و `privkey.pem` را آپلود کنید.
+
+2. هر دو فایل را تیک بزنید، فیلتر سریع **All** (یا **Foreign**) را انتخاب کرده، مسیر مقصد را روی `/root` (یا `/etc/ssl/mcontrol`) بگذارید و **Copy to Servers** بزنید.
+
+3. فایل‌ها به‌صورت موازی و اتمی روی همه سرورها کپی شده و `privkey.pem` خودکار پرمیشن امن `0600` می‌گیرد.
+
+
+---
+
+## 26. راهنمای عملیات سریع (Runbooks) و خلاصه دستورات پرکاربرد
+
+*رویه‌های آماده برای تعویض آی‌پی، بازیابی بعد از ریبیلد، انتقال پنل، فایروال امن و آپدیت آفلاین.*
+
+> > **قبل از هر Runbook**
+> >یک بکاپ کامل بگیرید (**Settings ➔ Profiles & Backup**) و نسخه‌ای از آن را بیرون از مستر نگه دارید.
+
+### ۱. تعویض آی‌پی یک سرور بدون قطع طولانی
+
+1. در **Servers ➔ Edit Server** آی‌پی جدید را وارد کنید.
+2. گزینه‌های **Reset pins**، **Update Domains** و **Rebuild Tunnels** را فعال و Replace را اجرا کنید.
+3. *معیار تایید:* رکوردهای A/AAAA به آی‌پی جدید تغییر کرده، تانل‌ها `CONNECTED` و مانیتورها سبز باشند.
+### ۲. بازیابی سروری که سیستم‌عاملش دوباره نصب شده
+
+1. **Server Setup** همان سرور را باز کنید و بخش **Rebuilt / Re-pair** را ببینید.
+2. رمز جدید را وارد و کلید SSH تازه را تایید کنید؛ Peer Agent دوباره جفت می‌شود.
+3. موتورها را با **Fresh Install** نصب کنید؛ تانل‌های قبلی بازیابی می‌شوند.
+### ۳. انتقال کل پنل به مستر جدید
+
+1. روی مستر قدیم بکاپ کامل بگیرید.
+2. روی مستر جدید پنل را نصب کنید (همان کانال Stable/Beta).
+3. فایل بکاپ را ابتدا با **Inspect** بررسی کنید (تعداد سرورها، تانل‌ها و تنظیمات DNS).
+4. Restore کنید؛ Outbound و Monitor خودکار همگام می‌شوند. سپس دامنه/SSL و ربات تلگرام را تست کنید.
+### ۴. تغییر امن فایروال
+
+همیشه ترتیب **Scan ➔ بازبینی Allowlist ➔ Apply (Safe Mode) ➔ نشست SSH جدید ➔ Confirm** را رعایت کنید. اگر Confirm نکنید، قوانین خودکار برمی‌گردند.
+
+### ۵. آپدیت پنل در شبکه محدود
+
+از بج نسخه بالای پنل یکی از سه مسیر را انتخاب کنید: میرور ایران، گیت‌هاب یا **آپلود آفلاین ZIP**. پس از آپدیت یک‌بار Hard Reload بزنید.
+
+### ۶. خلاصه دستورات دستورات عیب‌یابی
+
+```bash
+# مستر
+systemctl status mcontrol --no-pager
+journalctl -u mcontrol -n 80 --no-pager
+ss -tulnp | grep mcontrol
+
+# Outbound
+journalctl -u mcontrol-outbound -n 40 --no-pager
+curl --socks5-hostname 127.0.0.1:10808 https://api.github.com
+
+# سرور زیرمجموعه
+systemctl status mcontrol-agent
+systemctl list-units "mcontrol-tun-*"
+ss -tulnp
+```
+
+
+---
+
+## 27. دفترچه جامع عیب‌یابی مهندسی (Playbook)
 
 *تشخیص ریشه‌ای و دستور رفع ۱۲ خطای واقعی در سیستم‌عامل، SSH، Peer Agent، Rathole، APT، تانل‌ها، Xray 26+، DNS و کش PWA.*
 
@@ -630,10 +1080,102 @@ journalctl -u mcontrol -f -n 80
 
 به دلیل کش Service Worker (PWA)، یک بار `Ctrl + Shift + R` (Hard Reload) بزنید یا در DevTools ➔ Application ➔ Service Workers گزینه **Unregister** را کلیک کنید.
 
+### ۷. جعبه ابزار دستورات عیب‌یابی سریع (Diagnostic One-Liners)
+
+```bash
+# بررسی تمام پورت‌های در حال شنود (تشخیص تداخل 409)
+ss -tulnp | sort -k5
+
+# بررسی وضعیت تمام تانل‌های MControl روی سرور
+systemctl list-units 'mcontrol-tun-*.service' --all --no-pager
+
+# تست مسیر و پکت‌لاس بین سرور ایران و خارج
+mtr -rwzc 20 <FOREIGN_IP>
+
+# تست سریع MTU مسیر (برای GRE/IP6GRE/WireGuard)
+ping -M do -s 1372 -c 3 <FOREIGN_IP>
+
+# بررسی لاگ‌های زنده اوتباند و مستر
+journalctl -u mcontrol -u mcontrol-outbound -f -n 60
+```
+
 
 ---
 
-## 18. چک‌لیست Production، مرجع API و خط لوله CI/CD
+## 28. پرسش‌های متداول (FAQ)
+
+*پاسخ کوتاه و دقیق به ده سوال پرتکرار.*
+
+### آیا باید روی سرورهای ایران/خارج پنل نصب کنم؟
+
+خیر. پنل فقط روی مستر اجرا می‌شود؛ سرورهای زیرمجموعه فقط باینری موتورها و در صورت جفت‌سازی `mcontrol-agent` دارند.
+
+### اگر Peer Agent قطع شود چه می‌شود؟
+
+پنل به‌صورت خودکار به مسیر SSH برمی‌گردد و دستور را اجرا می‌کند؛ فقط سرعت پاسخ‌دهی کمی کمتر می‌شود.
+
+### تفاوت Stable و Beta چیست؟
+
+نسخه با عدد چهارم صفر (مثل `1.0.5`) Stable است و نسخه با عدد چهارم بزرگ‌تر از صفر (مثل `1.0.4.4`) در کانال `beta-latest` منتشر می‌شود.
+
+### تانل CONNECTED است ولی ترافیک رد نمی‌شود؟
+
+پورت و آدرس شنود سرویس مقصد، فایروال دیتاسنتر دو سمت و (برای تانل‌های کرنل) PMTU را بررسی کنید.
+
+### چرا خطای 409 Conflict می‌گیرم؟
+
+پورت در دیتابیس یا روی سوکت‌های زنده اشغال است؛ از Free Port Finder استفاده کنید.
+
+### آیا کلیدها و توکن‌ها امن ذخیره می‌شوند؟
+
+پسوردها، کلیدهای SSH و توکن‌ها با AES-256 در SQLite رمزنگاری می‌شوند و پوشه داده با `umask 077` محافظت شده است.
+
+### مستر داخل ایران است و GitHub/Cloudflare/Telegram باز نمی‌شود؟
+
+در تب Outbound یک کانفیگ فعال کنید و تیک ماژول‌های لازم را بزنید؛ سپس با Test سلامت را بسنجید.
+
+### بعد از آپدیت ظاهر پنل عوض نشده است
+
+کش PWA است؛ `Ctrl + Shift + R` بزنید یا Service Worker را Unregister کنید.
+
+### چطور از قفل شدن SSH بعد از فایروال جلوگیری کنم؟
+
+فقط با Safe Mode اعمال کنید، نشست جدید را تست و سپس Confirm بزنید.
+
+### آیا می‌توانم تانل‌های موجود روی سرور را وارد پنل کنم؟
+
+بله، با Adopt سرویس‌های `mcontrol-tun-*.service` کشف و با یک کلیک وارد می‌شوند.
+
+
+---
+
+## 29. واژه‌نامه
+
+*تعریف کوتاه اصطلاحات فنی استفاده‌شده در مستندات.*
+
+### اصطلاحات کلیدی
+
+| اصطلاح | معنی |
+| --- | --- |
+| **Master** | سرور مرکزی که پنل روی آن اجرا می‌شود |
+| **Peer Agent** | ایجنت سبک `mcontrol-agent` برای اجرای سریع و رمزنگاری‌شده دستورات |
+| **Master Outbound** | پروکسی Xray ایزوله روی `127.0.0.1:10808` برای عبور ماژول‌های مستر |
+| **Web Path** | مسیر مخفی پنل؛ بقیه مسیرها 404 می‌دهند |
+| **Engine / Core** | باینری موتور تانل (Backhaul، Rathole، Xray، Paqet، Realm) |
+| **Transport** | پروتکل حمل (TCP، TLS، WS، WSS، KCP، QUIC، MUX…) |
+| **MSmart** | ماژول بنچمارک و سوییچ خودکار پروتکل |
+| **PMTU** | بیشینه MTU بدون تکه‌تکه شدن مسیر |
+| **Multi-Hop** | زنجیره Iran ➔ Relay ➔ Exit |
+| **Safe Mode** | اعمال فایروال با بازگشت خودکار تا زمان Confirm |
+| **Fresh Install** | بازخوانی کش و نصب مجدد همه موتورها بدون حذف تانل‌ها |
+| **Storage Box** | فضای فایل مستر برای SSL و اسکریپت‌ها (حداکثر ۵۰MB) |
+| **Canary Rollout** | آپدیت مرحله‌ای ایجنت روی درصدی از سرورها |
+| **Beta / Stable** | کانال‌های انتشار بر اساس عدد چهارم نسخه |
+
+
+---
+
+## 30. چک‌لیست Production، مرجع API و خط لوله CI/CD
 
 *چک‌لیست تعاملی ۱۰ مرحله‌ای پیش از تحویل سرویس، فهرست کامل مسیرهای API بک‌اند Go، دستورات بیلد از سورس و نقشه ۵ ورک‌فلو گیت‌هاب.*
 
@@ -667,7 +1209,7 @@ journalctl -u mcontrol -f -n 80
 
 | ورک‌فلو | وظیفه خودکار |
 | --- | --- |
-| `release.yml` | بیلد موازی `amd64/arm64` مستر و Peer Agent؛ اگر عدد چهارم `VERSION` بیشتر از ۰ باشد (مثل `1.0.4.1`) خودکار در `beta-latest` و در غیر این صورت ریلیز رسمی منتشر و به پارس‌پک سینک می‌شود. |
+| `release.yml` | بیلد موازی `amd64/arm64` مستر و Peer Agent؛ اگر عدد چهارم `VERSION` بیشتر از ۰ باشد (مثل `1.0.4.4`) خودکار در `beta-latest` و در غیر این صورت ریلیز رسمی منتشر و به پارس‌پک سینک می‌شود. |
 | `bundle.yml` | ساخت باندل استاتیک (شامل Rathole با Rust 1.77.2 musl، curl و unzip استاتیک) و آپلود روی `bundle-latest` و میرور پارس‌پک. |
 | `android-apk.yml` | بیلد و امضای APK اندروید با همان قانون ۴ عددی بتا/استیبل. |
 | `parspack-resync.yml` | همگام‌سازی مجدد فایل‌های ریلیز و باندل روی میرور ایران پارس‌پک. |
@@ -681,6 +1223,393 @@ CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -ldflags="-s -w" -o mco
 # بیلد اپلیکیشن اندروید (APK)
 ./gradlew assembleRelease
 ```
+
+
+---
+
+## 31. فهرست کامل و قابل جست‌وجوی API (۲۱۷ مسیر)
+
+*همه مسیرهای ثبت‌شده در سورس، گروه‌بندی‌شده بر اساس ماژول.*
+
+> > **فهرست کامل و خودکار**
+> >این فهرست به‌صورت خودکار از سورس بک‌اند استخراج شده و شامل تمام **۲۱۷ مسیر API** پنل است. با کادر جست‌وجو و فیلتر متد در زیر می‌توانید در لحظه مسیر مورد نظرتان را پیدا کنید. توجه داشته باشید که این مسیرها ممکن است در نسخه‌های بعدی تغییر کنند؛ هرگز توکن یا Ticket را در لاگ‌ها ذخیره نکنید.
+
+### /api/agents (1)
+
+| Method | Path |
+| --- | --- |
+| `POST` | `/api/agents/canary-rollout` |
+
+### /api/audit (1)
+
+| Method | Path |
+| --- | --- |
+| `GET` | `/api/audit` |
+
+### /api/backup (3)
+
+| Method | Path |
+| --- | --- |
+| `GET` | `/api/backup/db` |
+| `POST` | `/api/backup/inspect` |
+| `POST` | `/api/backup/restore` |
+
+### /api/cache (3)
+
+| Method | Path |
+| --- | --- |
+| `POST` | `/api/cache/delete` |
+| `GET` | `/api/cache/list` |
+| `POST` | `/api/cache/upload` |
+
+### /api/cloudflare (9)
+
+| Method | Path |
+| --- | --- |
+| `POST` | `/api/cloudflare/bulk-delete` |
+| `POST` | `/api/cloudflare/bulk-proxy` |
+| `GET` | `/api/cloudflare/expiry` |
+| `DELETE` | `/api/cloudflare/record` |
+| `POST` | `/api/cloudflare/record` |
+| `PUT` | `/api/cloudflare/record` |
+| `POST` | `/api/cloudflare/save` |
+| `GET` | `/api/cloudflare/status` |
+| `POST` | `/api/cloudflare/sync` |
+
+### /api/custom (1)
+
+| Method | Path |
+| --- | --- |
+| `GET` | `/api/custom/ws-term` |
+
+### /api/datacenters (7)
+
+| Method | Path |
+| --- | --- |
+| `POST` | `/api/datacenters/action` |
+| `POST` | `/api/datacenters/config` |
+| `POST` | `/api/datacenters/create` |
+| `POST` | `/api/datacenters/import` |
+| `GET` | `/api/datacenters/options` |
+| `GET` | `/api/datacenters/servers` |
+| `GET` | `/api/datacenters/status` |
+
+### /api/files (1)
+
+| Method | Path |
+| --- | --- |
+| `POST` | `/api/files/copy-between` |
+
+### /api/fleet (1)
+
+| Method | Path |
+| --- | --- |
+| `POST` | `/api/fleet/exec` |
+
+### /api/license (5)
+
+| Method | Path |
+| --- | --- |
+| `POST` | `/api/license/activate` |
+| `POST` | `/api/license/clear` |
+| `POST` | `/api/license/owner/rpc` |
+| `GET` | `/api/license/status` |
+| `POST` | `/api/license/sync` |
+
+### /api/local (12)
+
+| Method | Path |
+| --- | --- |
+| `POST` | `/api/local/clean-cache` |
+| `POST` | `/api/local/exec` |
+| `POST` | `/api/local/files` |
+| `GET` | `/api/local/files/download` |
+| `POST` | `/api/local/files/upload` |
+| `GET` | `/api/local/logs` |
+| `POST` | `/api/local/restart` |
+| `POST` | `/api/local/speedtest` |
+| `GET` | `/api/local/stats` |
+| `POST` | `/api/local/tweak` |
+| `GET` | `/api/local/tweak/status` |
+| `GET` | `/api/local/ws-term` |
+
+### /api/login (1)
+
+| Method | Path |
+| --- | --- |
+| `POST` | `/api/login` |
+
+### /api/logout (1)
+
+| Method | Path |
+| --- | --- |
+| `POST` | `/api/logout` |
+
+### /api/monitors (10)
+
+| Method | Path |
+| --- | --- |
+| `GET` | `/api/monitors` |
+| `POST` | `/api/monitors` |
+| `GET` | `/api/monitors/config` |
+| `POST` | `/api/monitors/config` |
+| `POST` | `/api/monitors/import` |
+| `GET` | `/api/monitors/incidents` |
+| `POST` | `/api/monitors/test-notify` |
+| `DELETE` | `/api/monitors/{id}` |
+| `PUT` | `/api/monitors/{id}` |
+| `POST` | `/api/monitors/{id}/check` |
+
+### /api/ops (2)
+
+| Method | Path |
+| --- | --- |
+| `GET` | `/api/ops/automation` |
+| `POST` | `/api/ops/automation` |
+
+### /api/outbound (8)
+
+| Method | Path |
+| --- | --- |
+| `POST` | `/api/outbound/install` |
+| `GET` | `/api/outbound/logs` |
+| `POST` | `/api/outbound/realdelay` |
+| `POST` | `/api/outbound/save` |
+| `GET` | `/api/outbound/status` |
+| `POST` | `/api/outbound/stop` |
+| `POST` | `/api/outbound/sub/fetch` |
+| `POST` | `/api/outbound/test` |
+
+### /api/password (1)
+
+| Method | Path |
+| --- | --- |
+| `POST` | `/api/password` |
+
+### /api/pro (14)
+
+| Method | Path |
+| --- | --- |
+| `POST` | `/api/pro/edge-scan` |
+| `POST` | `/api/pro/failover/test` |
+| `POST` | `/api/pro/matrix` |
+| `GET` | `/api/pro/metrics` |
+| `POST` | `/api/pro/panel-sync` |
+| `GET` | `/api/pro/quotas` |
+| `POST` | `/api/pro/quotas` |
+| `DELETE` | `/api/pro/scripts` |
+| `GET` | `/api/pro/scripts` |
+| `POST` | `/api/pro/scripts` |
+| `POST` | `/api/pro/ssl-sync` |
+| `GET` | `/api/pro/tags` |
+| `POST` | `/api/pro/tags` |
+| `GET` | `/api/pro/topology` |
+
+### /api/profiles (8)
+
+| Method | Path |
+| --- | --- |
+| `GET` | `/api/profiles/ports` |
+| `POST` | `/api/profiles/ports` |
+| `DELETE` | `/api/profiles/ports/{id}` |
+| `PUT` | `/api/profiles/ports/{id}` |
+| `GET` | `/api/profiles/ssh` |
+| `POST` | `/api/profiles/ssh` |
+| `DELETE` | `/api/profiles/ssh/{id}` |
+| `PUT` | `/api/profiles/ssh/{id}` |
+
+### /api/scheduler (3)
+
+| Method | Path |
+| --- | --- |
+| `DELETE` | `/api/scheduler` |
+| `GET` | `/api/scheduler` |
+| `POST` | `/api/scheduler` |
+
+### /api/servers (52)
+
+| Method | Path |
+| --- | --- |
+| `GET` | `/api/servers` |
+| `POST` | `/api/servers` |
+| `GET` | `/api/servers/binaries-status` |
+| `POST` | `/api/servers/ping-all` |
+| `POST` | `/api/servers/probe-all` |
+| `GET` | `/api/servers/resolve-ipv6` |
+| `POST` | `/api/servers/test` |
+| `DELETE` | `/api/servers/{id}` |
+| `PUT` | `/api/servers/{id}` |
+| `POST` | `/api/servers/{id}/agent/rotate-key` |
+| `POST` | `/api/servers/{id}/agent/update` |
+| `POST` | `/api/servers/{id}/exec` |
+| `POST` | `/api/servers/{id}/files` |
+| `GET` | `/api/servers/{id}/files/download` |
+| `POST` | `/api/servers/{id}/files/upload` |
+| `POST` | `/api/servers/{id}/firewall` |
+| `POST` | `/api/servers/{id}/firewall/confirm` |
+| `POST` | `/api/servers/{id}/fw/lock-master` |
+| `POST` | `/api/servers/{id}/geo` |
+| `POST` | `/api/servers/{id}/guard/apply` |
+| `POST` | `/api/servers/{id}/guard/confirm` |
+| `POST` | `/api/servers/{id}/guard/disable` |
+| `POST` | `/api/servers/{id}/guard/scan` |
+| `POST` | `/api/servers/{id}/hostkey/reset` |
+| `POST` | `/api/servers/{id}/iran-check` |
+| `POST` | `/api/servers/{id}/mcontrol/adopt` |
+| `POST` | `/api/servers/{id}/mcontrol/delete` |
+| `GET` | `/api/servers/{id}/mcontrol/scan` |
+| `POST` | `/api/servers/{id}/outbound` |
+| `POST` | `/api/servers/{id}/pair` |
+| `POST` | `/api/servers/{id}/ping` |
+| `GET` | `/api/servers/{id}/ports` |
+| `POST` | `/api/servers/{id}/ports/kill` |
+| `POST` | `/api/servers/{id}/probe` |
+| `POST` | `/api/servers/{id}/rebuild-recover` |
+| `POST` | `/api/servers/{id}/replace` |
+| `GET` | `/api/servers/{id}/replace/live` |
+| `POST` | `/api/servers/{id}/replace/live` |
+| `POST` | `/api/servers/{id}/service` |
+| `GET` | `/api/servers/{id}/services` |
+| `POST` | `/api/servers/{id}/services` |
+| `GET` | `/api/servers/{id}/setup/live` |
+| `POST` | `/api/servers/{id}/setup/live` |
+| `POST` | `/api/servers/{id}/setup/run` |
+| `GET` | `/api/servers/{id}/setup/status` |
+| `POST` | `/api/servers/{id}/speedtest` |
+| `GET` | `/api/servers/{id}/term-auth` |
+| `POST` | `/api/servers/{id}/term-auth` |
+| `POST` | `/api/servers/{id}/tweak` |
+| `GET` | `/api/servers/{id}/tweak/status` |
+| `POST` | `/api/servers/{id}/unpair` |
+| `GET` | `/api/servers/{id}/ws-term` |
+
+### /api/settings (10)
+
+| Method | Path |
+| --- | --- |
+| `GET` | `/api/settings` |
+| `POST` | `/api/settings` |
+| `POST` | `/api/settings/address` |
+| `POST` | `/api/settings/defaults` |
+| `POST` | `/api/settings/panel-name` |
+| `POST` | `/api/settings/security` |
+| `DELETE` | `/api/settings/tls` |
+| `GET` | `/api/settings/tls` |
+| `POST` | `/api/settings/tls` |
+| `POST` | `/api/settings/tls/acme` |
+
+### /api/setup (4)
+
+| Method | Path |
+| --- | --- |
+| `GET` | `/api/setup/bundle-manifest` |
+| `POST` | `/api/setup/complete` |
+| `GET` | `/api/setup/status` |
+| `POST` | `/api/setup/sync-master` |
+
+### /api/storage-box (5)
+
+| Method | Path |
+| --- | --- |
+| `GET` | `/api/storage-box/download` |
+| `DELETE` | `/api/storage-box/file` |
+| `GET` | `/api/storage-box/list` |
+| `POST` | `/api/storage-box/push` |
+| `POST` | `/api/storage-box/upload` |
+
+### /api/telegram (4)
+
+| Method | Path |
+| --- | --- |
+| `POST` | `/api/telegram/backup` |
+| `POST` | `/api/telegram/save` |
+| `GET` | `/api/telegram/status` |
+| `POST` | `/api/telegram/test` |
+
+### /api/tunnels (31)
+
+| Method | Path |
+| --- | --- |
+| `GET` | `/api/tunnels` |
+| `POST` | `/api/tunnels` |
+| `POST` | `/api/tunnels/benchmark` |
+| `POST` | `/api/tunnels/benchmark/clear` |
+| `GET` | `/api/tunnels/benchmark/history` |
+| `GET` | `/api/tunnels/benchmark/status` |
+| `POST` | `/api/tunnels/benchmark/stop` |
+| `POST` | `/api/tunnels/check-ports` |
+| `GET` | `/api/tunnels/free-port` |
+| `POST` | `/api/tunnels/linktest` |
+| `GET` | `/api/tunnels/live-pings` |
+| `POST` | `/api/tunnels/msmart-test` |
+| `POST` | `/api/tunnels/multihop` |
+| `POST` | `/api/tunnels/pair-ping` |
+| `POST` | `/api/tunnels/ping8` |
+| `GET` | `/api/tunnels/smart/autofailover` |
+| `POST` | `/api/tunnels/smart/autofailover` |
+| `POST` | `/api/tunnels/smart/start` |
+| `GET` | `/api/tunnels/smart/status` |
+| `POST` | `/api/tunnels/smart/stop` |
+| `DELETE` | `/api/tunnels/{id}` |
+| `PUT` | `/api/tunnels/{id}` |
+| `POST` | `/api/tunnels/{id}/action` |
+| `POST` | `/api/tunnels/{id}/confirm` |
+| `GET` | `/api/tunnels/{id}/metrics` |
+| `GET` | `/api/tunnels/{id}/mikrotik` |
+| `POST` | `/api/tunnels/{id}/pmtu` |
+| `POST` | `/api/tunnels/{id}/rotate-port` |
+| `POST` | `/api/tunnels/{id}/speedtest` |
+| `POST` | `/api/tunnels/{id}/test-protocol` |
+| `POST` | `/api/tunnels/{id}/traffic/reset` |
+
+### /api/ui (10)
+
+| Method | Path |
+| --- | --- |
+| `GET` | `/api/ui/mode` |
+| `POST` | `/api/ui/mode` |
+| `GET` | `/api/ui/nav-tabs` |
+| `POST` | `/api/ui/nav-tabs` |
+| `GET` | `/api/ui/server-groups` |
+| `POST` | `/api/ui/server-groups` |
+| `GET` | `/api/ui/tab-prefs` |
+| `POST` | `/api/ui/tab-prefs` |
+| `GET` | `/api/ui/theme` |
+| `POST` | `/api/ui/theme` |
+
+### /api/update (4)
+
+| Method | Path |
+| --- | --- |
+| `GET` | `/api/update/check` |
+| `POST` | `/api/update/remote` |
+| `GET` | `/api/update/status` |
+| `POST` | `/api/update/upload` |
+
+### /api/users (2)
+
+| Method | Path |
+| --- | --- |
+| `GET` | `/api/users/viewer` |
+| `POST` | `/api/users/viewer` |
+
+### /api/ws-custom-ticket (1)
+
+| Method | Path |
+| --- | --- |
+| `POST` | `/api/ws-custom-ticket` |
+
+### /api/ws-term (1)
+
+| Method | Path |
+| --- | --- |
+| `POST` | `/api/ws-term/close` |
+
+### /api/ws-ticket (1)
+
+| Method | Path |
+| --- | --- |
+| `POST` | `/api/ws-ticket` |
 
 
 </div>
