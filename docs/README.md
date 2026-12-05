@@ -1,4 +1,4 @@
-# MControl Documentation (v1.0.4.4 Beta)
+# MControl Documentation (v1.0.4.5 Beta)
 
 - [Interactive Docs Site (GitHub Pages)](../docs-site/index.html)
 - [Complete Engineering Guide (EN)](./DOCS.md)

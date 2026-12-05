@@ -1,3 +1,10 @@
+## v1.0.4.5 (Beta)
+- **Mobile-First Responsive Overhaul for Docs Portal (`docs-site/index.html`):**
+  - Redesigned mobile topbar with icon-only search trigger, zero horizontal overflow on 320px–430px viewports, and GitHub/Print actions tucked cleanly into the mobile sidebar drawer footer.
+  - Added collapsible inline **"On this page" (TOC)** accordion on mobile/tablet (`<= 1140px`) plus a floating Back-to-Top button.
+  - Auto-wrapped all tables in touch-scrollable `.tbl-wrap` containers, prevented copy-button overlap on code blocks, added body-scroll locking + swipe-friendly mobile drawer with iOS safe-area insets, and enlarged touch targets for Install Builder & API Filter controls.
+  - Bumped 4-segment Beta version to `1.0.4.5` (Android `versionCode = 12`, PWA cache `mcontrol-pwa-v223`).
+
 ## v1.0.4.4 (Beta)
 - **Interactive Docs Tools & Natural Persian Polish (`docs-site/index.html` & `docs/`):**
   - Added an **Interactive Install Command Builder** in `#/install` (toggle Mirror/Direct, Stable/Beta, Full/Bundle-Only, Wipe, custom port, and custom mirror URL with instant live copy).
