@@ -13595,6 +13595,7 @@ body[data-palette="amoled"]:not(.light-mode) #mc-cmd-box {
     <div class="util" id="util-bar">
       <div class="util-items" id="util-items">
         <button type="button" class="icon-btn" id="btn-mc-cmdk" title="Quick Search (Ctrl+K)" onclick="openMcCmdPalette()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg></button>
+        <button type="button" class="icon-btn" id="btn-mc-docs" title="Help &amp; Docs for this section" onclick="openContextDocs()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg></button>
         <button type="button" class="icon-btn" id="btn-mc-act-center" title="Activity &amp; Notification Center" onclick="toggleMcActCenter()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg><span id="mc-act-badge">0</span></button>
         <button class="icon-btn" id="btn-pwa-install" title="Install App (PWA)" onclick="triggerPwaInstall()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg></button>
         <button class="icon-btn" id="btn-theme-quick" data-i18n-title="nav_themes" title="Themes" onclick="openThemesQuick()">
@@ -39290,6 +39291,7 @@ function buildMcCmdResults(q) {
   const actions = [
     { ic: 'addCircle', en: 'Add New Server', fa: 'افزودن سرور جدید', sub: 'Servers', fn: () => openSrvModal(0) },
     { ic: 'copy', en: 'Open Master Storage Box (Certs & Files)', fa: 'باز کردن استوریج باکس سرور مستر', sub: 'Storage Box', fn: () => openStorageBoxModal() },
+    { ic: 'globe', en: 'Open Documentation for Current Section', fa: 'باز کردن راهنمای آموزشی همین بخش', sub: 'Docs', fn: () => openContextDocs() },
     { ic: 'addCircle', en: 'Create New Tunnel', fa: 'ساخت تانل جدید', sub: 'Tunnels', fn: () => openNewTunnelModal() },
     { ic: 'terminal', en: 'Open Terminal Workspace', fa: 'رفتن به ترمینال', sub: 'Navigation', fn: () => switchTab('terminal') },
     { ic: 'server', en: 'Go to Servers', fa: 'رفتن به بخش سرورها', sub: 'Navigation', fn: () => switchTab('servers') },
@@ -39955,5 +39957,33 @@ setInterval(() => {
 })();
 
 </script>
+
+<script>
+/* ═════════ CONTEXTUAL DOCS / HELP BUTTON (OPENS EXACT CHAPTER FOR CURRENT TAB) ═════════ */
+function openContextDocs(explicitSection) {
+  const base = (ls.get('mc_docs_url', '') || 'https://htzserv.github.io/MControl/').replace(/\/+$/, '');
+  const tab = String(explicitSection || (typeof curTab !== 'undefined' ? curTab : '') || 'intro').toLowerCase();
+  const map = {
+    overview: 'overview',
+    servers: 'servers',
+    tunnels: 'tunnels',
+    domains: 'domains',
+    cf: 'domains',
+    monitor: 'monitor',
+    outbound: 'outbound',
+    terminal: 'storage-terminal',
+    telegram: 'telegram-ops',
+    ops: 'telegram-ops',
+    datacenter: 'datacenter-pro',
+    settings: 'backup-settings',
+    profiles: 'backup-settings',
+    themes: 'backup-settings',
+    sections: 'intro'
+  };
+  const slug = map[tab] || 'intro';
+  window.open(base + '/#/' + slug, '_blank', 'noopener');
+}
+</script>
+
 </body>
 </html>

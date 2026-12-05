@@ -1,62 +1,61 @@
-# MControl Complete & Beginner-Friendly Guide (v1.0.4)
+# MControl Complete Professional Guide (v1.0.4)
 
-> An interactive bilingual version of this documentation with `Ctrl+K` search is included in `docs-site/` for GitHub Pages.
+> Interactive bilingual documentation with `Ctrl+K` search is available in `docs-site/index.html` and GitHub Pages.
 
 
 ---
 
-## 1. What is MControl & How It Works
+## 1. Introduction & Architecture
 
-*Brand new to MControl? This 2-minute beginner guide explains everything in plain, simple language.*
+*Everything you need to know before starting: what MControl does, how Master communicates with nodes, core terminology, and the complete roadmap.*
 
-> > **In Plain English**
+> > **At a Glance: Why MControl?**
 > >
-> Imagine managing 10 Linux servers every day — logging into each one, creating tunnels, updating DNS records, and checking if anything went down. **MControl is a central control room** installed on one server that lets you control all your servers, tunnels, domains, and files from one clean web interface.
+> Managing multiple entry (Iran) and exit (Foreign) Linux servers manually via terminal — installing tunnel cores, avoiding port conflicts, updating DNS records, and watching for outages — is slow and error-prone. **MControl is a self-hosted central Control Plane** installed on a single **Master Server** that orchestrates your entire fleet, tunnels, Cloud DNS, files, and uptime monitors from one fast web UI, PWA, and Android app.
 
-### How It Works
+### System Architecture (Master vs Managed Nodes)
 
-- **1. Master Server (Control Room):**
+- **1. Master Server:**
 
-The single server running the MControl panel. You open it in your browser or Android app to manage everything.
+Hosts the lightweight Go binary, SQLite database, Master Bundle Cache, **Master Storage Box**, and optional isolated **Master Outbound** (Xray SOCKS5).
 
-- **2. Managed Nodes (Entry & Exit):**
+- **2. Managed Nodes (Iran & Foreign):**
 
-No panel installation needed on these servers. Master connects remotely over SSH or Peer Agent to deploy engines and tunnels.
+Require zero web panel software. Master controls them remotely via **SSH** or the encrypted **Peer Agent v4.1**, deploying static engines and systemd tunnel units.
 
-### Simple Glossary
+### Core Terminology
 
-| Term | Plain Meaning |
+| Term | Plain Definition |
 | --- | --- |
-| **SSH vs Peer Agent** | Two ways Master talks to servers. `SSH` is the standard key; `Peer Agent v4.1` is a fast, always-ready encrypted direct line. |
-| **Tunnel** | A dedicated private lane between your entry (Iran) server and exit (Foreign) server. |
-| **Engine vs Transport** | The Engine is the car (`Backhaul`, `Rathole`, `Xray`, `Paqet`, `Realm`, `GRE/WG`); the Transport is how it drives (`TCP`, `TLS`, `WS`, `QUIC`, `MUX`). |
-| **Master Outbound** | A private proxy (`127.0.0.1:10808`) strictly for Master itself so it can reach GitHub, Telegram, and Cloudflare reliably. |
-| **Storage Box** | A file drawer on Master where you keep SSL certs or scripts and copy them to `/root` on any server in one click. |
+| **SSH vs Peer Agent** | SSH is used for initial onboarding and automatic fallback; Peer Agent v4.1 provides instant, encrypted remote execution without SSH handshake lag. |
+| **Engine & Transport** | Engine is the tunnel software (`Backhaul`, `Rathole`, `Xray`, `Paqet`, `Realm`, `GRE/IP6GRE/IPIP/VXLAN/WireGuard`); Transport is the carrier protocol (`TCP`, `TLS`, `WS/WSS`, `KCP`, `QUIC`, `MUX`). |
+| **Master Outbound** | Isolated local SOCKS5 proxy (`127.0.0.1:10808`) strictly for Master's own calls (GitHub, Telegram, Cloudflare, GeoIP, Foreign SSH). |
+| **Storage Box** | File vault on Master for storing SSL certs/scripts and pushing them to `/root` on any server. |
 
-### 5-Step Quick Learning Path
+### End-to-End Setup Roadmap
 
-1. **Install Master:** Run the one-line installer and create your admin login.
+1. Install MControl on Master and secure it with HTTPS and 2FA.
 
-2. **Add Servers:** Register an entry & exit node and pair Peer Agent v4.1.
+2. Add your Iran & Foreign servers and pair Peer Agent v4.1.
 
-3. **Install Cores:** Click `ⓘ` on each server to install tunnel engines & prerequisites in the background.
+3. Install all 5 Engines & 6 Prerequisites from the `ⓘ` popover.
 
-4. **Create Your First Tunnel:** Connect two servers in Tunnels and watch live latency.
+4. Deploy your first tunnel, verify live RTT, and test real forwarded traffic.
 
-5. **Automate:** Enable Cloud DNS, Uptime Monitor, Telegram backups, and Firewall Guard.
+5. Connect Cloud DNS, Uptime Monitors, Telegram Backups, and Firewall Guard (Safe Mode).
 
 
 ---
 
-## 2. Quick Install & First Login
+## 2. Installation, First Setup & CLI
 
-*Install MControl on your Master Server in under 2 minutes with a single copy-paste command.*
+*Complete interactive and non-interactive installation for Iran or Foreign Master servers, first-run browser setup, HTTPS/2FA, and CLI management.*
 
-> > **Which command should I pick?**
+> > **Prerequisites**
 > >
-> If your Master Server is **outside Iran**, use the GitHub tab. If it is **inside Iran**, use the ParsPack Mirror tab for fast, unrestricted downloads.
+> You only need `root` access to your Master Server (Ubuntu 20.04+ or Debian 11+) and `curl`. Use the **ParsPack Iran Mirror** tab for Iran Master servers and **GitHub** for Foreign Master servers.
 
-### One-Line Install
+### 1. Interactive One-Line Install
 
 ```bash
 bash <(curl -fsSL https://raw.githubusercontent.com/htzserv/MControl/main/install.sh)
@@ -66,406 +65,422 @@ bash <(curl -fsSL https://raw.githubusercontent.com/htzserv/MControl/main/instal
 bash <(curl -fsSL https://c107328.parspack.net/c107328/MControl/install.sh) --mirror
 ```
 
-### Non-Interactive Flags
+### 2. Non-Interactive CLI Flags
 
-```bash
-# Stable + full static engine bundle from Iran Mirror on port 8443
-bash <(curl -fsSL https://c107328.parspack.net/c107328/MControl/install.sh) --mirror --full 8443
+| Flag | Effect |
+| --- | --- |
+| `--mirror` / `--direct` | Download from ParsPack Iran Mirror or GitHub Releases |
+| `--stable` / `--beta` | Install official Stable release or rolling Beta build |
+| `--full` / `--full-beta` | Install panel + pre-cache the static engine bundle on Master |
+| `--wipe` | Remove existing install & DB cleanly before installing |
+| `[port]` | Custom panel HTTP/HTTPS port (e.g. `8443`) |
 
-# Clean wipe & fresh reinstall
-bash <(curl -fsSL https://raw.githubusercontent.com/htzserv/MControl/main/install.sh) --wipe
-```
+### 3. First-Run Setup & Verification
 
-### First Browser Setup
+            - Open the printed URL in your browser and create your admin credentials + optional secret **Web Path**.
 
-1. Open the printed URL (`http://IP:PORT`) in your browser.
+            - Enable **HTTPS (tls.crt/tls.key)** and **2FA (TOTP)** under **Settings ➔ General**.
 
-2. Create your admin username and a strong password.
+            - Use `mcontrol` in SSH anytime for port changes, password resets, or live logs (`journalctl -u mcontrol -f`).
 
-3. Optionally set a custom **Web Path** (e.g. `/mysecret`) to hide the login page.
-
-4. Go to **Settings ➔ General** to enable **HTTPS (SSL)** and **2FA (TOTP)**.
+> > **How to Verify**
+> >
+> Confirm `systemctl status mcontrol` shows `active (running)` and that Master CPU/RAM sparklines animate live on the **Overview** tab.
 
 
 ---
 
-## 3. Overview Dashboard & Master Controls
+## 3. Overview Dashboard & Master Toolbox
 
-*Real-time telemetry of your Master Server and entire fleet, plus one-click Master toolbox utilities.*
+*Master the main dashboard: real-time Master telemetry, 1-click Master Controls Toolbox, 24h/7d metrics history, and the Fleet Radar.*
 
-> > **Your Fleet Dashboard**
-> >
-> Overview works like a car dashboard: at one glance you see online servers, Master CPU/RAM/Network sparklines, recent incidents, and quick Master utilities.
+### 1. Master Control Strip
 
-### Master Control Strip
+Provides one-click access to rename your panel, check the running version (`v1.0.4`), jump to **Android APK** downloads, open **Storage Box**, and copy Master's IPv4/IPv6 addresses.
 
-            - **Panel Name & Version:** Click the edit icon to rename your panel instance.
+### 2. Master Controls Toolbox
 
-            - **Android APK & Storage Box:** Instant access to the native Android app download and Master's Storage Box file drawer.
+| Tool | What It Does |
+| --- | --- |
+| **Speedtest** | Measures Master Server internet throughput and latency. |
+| **Tweak** | Applies BBR congestion control and sysctl network tuning on Master. |
+| **Clean RAM** | Drops reclaimable Linux kernel caches without interrupting services. |
+| **MSmart & Storage Box** | Launches Smart Tunnel benchmarking or Master's SSL/file Storage Box. |
+| **Restart Panel** | Cleanly restarts `mcontrol.service`. |
 
-            - **IPv4 / IPv6 / Disk Badges:** Click any IP badge to copy it immediately.
+### 3. Metrics History, Incidents & Fleet Radar
 
-### Master Controls Toolbox
-
-Inside the **Master Controls** card you have one-click buttons for **Speedtest**, **Tweak** (BBR & sysctl tuning), **Clean RAM**, **MSmart**, **Storage Box**, and **Restart Panel**.
-
-### Metrics History & Incident Timeline
-
-View 24-hour or 7-day SQLite snapshots of CPU, RAM, and ping alongside a live timeline of outages, auto-heals, and failovers.
+Inspect 5-minute SQLite snapshots (24h / 7d) per server, follow real-time outage and recovery events in the Incident Timeline, and trigger fleet-wide `Ping All`, `SSL Sync`, or `Fresh Install Engines` from the Fleet Radar.
 
 
 ---
 
-## 4. Servers & Peer Agent v4.1
+## 4. Servers, Peer Agent & Live Replace
 
-*How to add Iran & Foreign nodes, pair Peer Agent v4.1, organize server groups, and handle live server IP replacements.*
+*Step-by-step guide to onboarding nodes, pairing Peer Agent v4.1, grouping, live IP replacement, and recovering rebuilt OS servers.*
 
-> > **Adding a Server Takes 30 Seconds**
+### 1. Adding a New Server
+
+            - Open **Servers ➔ + Add server**.
+
+            - Set a descriptive name and role (**Iran** or **Foreign**).
+
+            - Enter IP, SSH port, username, and password/Keychain profile.
+
+            - Pick route: **Direct** or **Outbound** (routes SSH via Master Xray SOCKS5).
+
+            - Click **Test** to verify SSH reachability, then **Save**.
+
+### 2. Peer Agent v4.1
+
+Click **Pair** on any server to install the encrypted Peer Agent. It eliminates SSH handshake latency and automatically falls back to SSH on timeout.
+
+### 3. Live Server Replace & Rebuild Recovery
+
+            - **Live Replace (Edit Server):** Change a node's IP with *Rebuild Tunnels* and *Update Domains* checked to migrate DNS records and tunnels automatically.
+
+            - **Rebuilt OS Recovery:** Open **Server Setup** on a reinstalled server to trust the new SSH host key, re-pair Peer Agent, and restore linked tunnels in one click.
+
+> > **How to Verify**
 > >
-> Just enter the IP, SSH port (usually 22), username (`root`), and password or SSH profile. MControl automatically detects the country flag, CPU, RAM, IPv6, and offers 1-click Peer Agent pairing.
-
-### Adding a Managed Node
-
-1. Open **Servers** and click **+ Add server**.
-
-2. Give it a clear name and choose its role: **Iran (Entry)** or **Foreign (Exit)**.
-
-3. Enter SSH credentials (or pick a saved Keychain profile) and choose **Direct** or **Outbound** route.
-
-4. Click **Test** to verify connectivity, then **Save**.
-
-### Peer Agent v4.1
-
-Pairing **Peer Agent v4.1** replaces slow per-command SSH handshakes with an encrypted, ultra-fast control link — while automatically falling back to SSH if Peer is temporarily unreachable.
-
-### Live Server Replace & Rebuild Recovery
-
-Changing a node's IP in **Edit Server** can automatically update linked Cloudflare/ArvanCloud DNS records and rebuild attached tunnels. If an OS reinstall changes the SSH host key, **Server Setup ➔ Rebuilt / Re-pair** trusts the new fingerprint, re-pairs Peer Agent, and restores tunnels in one step.
+> The server badge turns green (Online), live CPU/RAM/Ping metrics populate, and Peer Agent displays active.
 
 
 ---
 
 ## 5. Engines, Prerequisites & Safe Uninstall
 
-*Background installation of all static tunnel engines and system prerequisites, plus safe core-only removal.*
+*Complete guide to the ⓘ status popover, 4-tier bundle delivery, static musl Rathole, Fresh Install, and Remove Cores Only (Keep Tunnels).*
 
-> > **Everything Installs in the Background**
+> > **Zero GLIBC / OpenSSL Errors**
 > >
-> Click `ⓘ` on any server card to see two organized sections: **Engines & Cores (5/5)** and **Prerequisites (6/6)**. Clicking any Install/Update button runs cleanly in the background with live progress in the Activity Center.
+> In `v1.0.4`, Rathole (compiled via Rust 1.77.2 musl), `curl`, and `unzip` are shipped as 100% static binaries on both **GitHub Releases** and the **ParsPack Iran Mirror**.
 
-### Engines vs Prerequisites
+### 1. The Smart ⓘ Popover
 
-            - **Engines & Cores (5/5):** `Backhaul`, `Xray Core`, `Rathole` (pure static `musl` build with zero `libssl.so.3`/GLIBC errors), `Paqet`, and `Realm`.
+            - **Engines & Cores (5/5):** Backhaul, Xray Core, Rathole, Paqet, Realm (expanded by default).
 
-            - **Prerequisites (6/6):** Static `curl`, static `unzip`, `APT`, `jq`, `iperf3`, and `Speedtest`. Automatically stays collapsed when 6/6 are healthy and opens automatically if anything is missing or outdated.
+            - **Prerequisites (6/6):** curl, unzip, APT, jq, iperf3, Speedtest (auto-collapsed when 6/6 healthy; auto-expanded if updates are needed).
 
-### Uninstall Options
+### 2. 4-Tier Delivery & Atomic Replacement
 
-            - **Remove Cores Only (Keep Tunnels):** Separate yellow card in the Uninstall tab that deletes only selected core binaries without touching any tunnel service, config, or firewall rule.
+Downloads automatically cascade through: 1) Regional primary (Iran Mirror / GitHub) → 2) Alternate remote → 3) Master HTTP Cache → 4) Direct SSH/Peer chunked push. Binaries are installed atomically (`.mcnew` + `mv -f`) to avoid `Text file busy`.
 
-            - **Fresh Install:** Force-refreshes Master Cache, atomically replaces all binaries (`mv -f`), and restarts active tunnels.
+### 3. Fresh Install vs Remove Cores Only vs Clean Uninstall
 
-            - **Clean Uninstall:** Wipes tunnels, firewall rules, and binaries while keeping the server registered in the panel.
+            - **Fresh Install:** Force-refreshes Master Cache, reinstalls all binaries, and restarts active tunnels.
+
+            - **Remove Cores Only (Keep Tunnels):** Deletes only checked core binaries while leaving all tunnel units, configs, and firewall rules untouched.
+
+            - **Uninstall All:** Wipes selected bundles, tunnels, firewall rules, and optional panels while keeping the server record in MControl.
 
 
 ---
 
-## 6. Creating & Managing Tunnels
+## 6. Creating, Editing & Monitoring Tunnels
 
-*Step-by-step guide to creating Iran ⇄ Foreign tunnels, picking the right engine & transport, and understanding anti-flap health checks.*
+*Complete guide to deploying multi-engine tunnels, mixed IPv4/IPv6 stacks, port conflict checks, isolated protocol testing, and 25s anti-flap monitoring.*
 
-> > **How a Tunnel Works**
+### 1. Step-by-Step Tunnel Creation
+
+            - Open **Tunnels ➔ + New Tunnel**, set a unique name, and pick your Iran & Foreign servers.
+
+            - Choose an **Engine** (Backhaul, Backhaul MUX, Rathole, Xray, Paqet, Realm, or kernel GRE/IP6GRE/IPIP/VXLAN/WireGuard) and compatible **Transport**.
+
+            - Select the **IP Mode** (`v4`, `v6`, `v64`, or `v46`).
+
+            - Set the carrier port, forwarded service ports, and a strong random Token.
+
+            - Click **Check Ports** to verify zero collision against DB and live `ss -tulnp` sockets, then click **Create**.
+
+### 2. Live Editor, Isolated Protocol Test, Clone & Anti-Flap
+
+            - **Isolated Protocol Test:** Test alternative transports inside the Live Tunnel Editor without dropping active traffic.
+
+            - **1-Click Clone:** Duplicate any tunnel configuration onto new ports or server pairs.
+
+            - **25s Background Checker & Anti-Flap:** Periodic probing with 2-packet checks and 2-strike hysteresis eliminates false disconnect flaps while immediately reporting real systemd stops.
+
+> > **How to Verify**
 > >
-> Users connect to a port (e.g. 443) on your **Entry (Iran) server**; the tunnel forwards their traffic through a fast private link to port 443 on your **Exit (Foreign) server**.
-
-### Creating a Tunnel in 6 Steps
-
-1. Go to **Tunnels** and click **+ New Tunnel**.
-
-2. Enter a unique name and pick your **Iran** and **Foreign** servers.
-
-3. Select an **Engine** (Backhaul, Backhaul MUX, Rathole, Xray, Paqet, Realm, GRE/IP6GRE/IPIP/VXLAN/WireGuard) and compatible **Transport**.
-
-4. Pick the **IP Mode** (`v4`, `v6`, `v64`, or `v46`).
-
-5. Set the tunnel carrier port and forwarded service ports, then click **Check Ports** to avoid `409 Conflict`.
-
-6. Click **Create** — MControl configures both ends, starts services, and displays live RTT.
-
-### Built-in Reliability Features
-
-            - **25s Anti-Flap Checker:** Background probing with 2-packet ping and 2-strike hysteresis prevents false disconnect alerts on brief packet loss.
-
-            - **Isolated Protocol Test & 1-Click Clone:** Safely test new transports in Live Tunnel Editor or duplicate existing tunnels instantly.
-
-            - **Management Port Guard:** Blocks accidental overwrite of SSH or Peer Agent ports.
+> Confirm the status pill shows **CONNECTED** with live RTT, run a Link Test, and verify RX/TX counters increment under real traffic.
 
 
 ---
 
 ## 7. Smart Tunnel, Multi-Hop & Network Tools
 
-*Automated protocol benchmarking (MSmart), chained Multi-Hop routes, Free Port Finder, PMTU tuning, and MikroTik scripts.*
+*Automated protocol benchmarking with MSmart, chained Multi-Hop routes, PMTU tuning, Free Port Finder, and MikroTik RouterOS script generation.*
 
-> > **Not Sure Which Protocol Works Best Today?**
-> >
-> Let **Smart Tunnel (MSmart)** test candidate protocols for you. It measures RTT, packet loss, and throughput between your nodes and deploys the winner automatically.
+### 1. MSmart Benchmark & Auto-Switch
 
-### Smart Tunnel & MSmart Benchmark
+Select your Iran and Foreign nodes plus candidate protocols, click **Start**, and compare real RTT, packet loss, and stability scores. Deploy the winning candidate in one click or enable **Auto-Switch / Watchdog** for hands-free failover.
 
-Select your Iran & Foreign servers and candidate protocols, start the benchmark, and inspect live RTT/Loss scores. Enable **Auto-Switch / Watchdog** for hands-free failover when a link degrades.
+### 2. Multi-Hop Chaining
 
-### Multi-Hop Chaining
+Route through an intermediate relay node (`Entry ➔ Relay ➔ Exit`) when direct paths suffer packet loss or throttling.
 
-Chain traffic through an intermediate relay node (`Entry ➔ Relay ➔ Exit`) whenever direct routing suffers high latency or packet loss.
+### 3. Specialized Network Utilities
 
-### Specialized Network Tools
+            - **Free Port Finder:** Scans active sockets to suggest conflict-free ports.
 
-            - **Free Port Finder:** Discovers unused ports across live sockets.
+            - **PMTU Measure & Apply:** Computes optimal path MTU and applies it to prevent packet fragmentation stalls.
 
-            - **PMTU Measure & Apply:** Detects optimal path MTU to eliminate fragmentation stalls.
+            - **MikroTik RouterOS Script:** Generates ready-to-paste RouterOS commands for GRE/IP6GRE tunnels.
 
-            - **MikroTik RouterOS Script Generator:** Outputs ready-to-paste GRE/IP6GRE RouterOS commands.
-
-            - **Adopt Existing Tunnels:** Discovers existing MControl tunnels on newly added servers to import or remove cleanly.
+            - **Adopt Existing Tunnels:** Discovers pre-existing MControl tunnels on any server for 1-click import or server-side deletion.
 
 
 ---
 
-## 8. Domains, Expire Date & DNS Failover
+## 8. Domains, Cloudflare/Arvan API, Replacement & Expiry
 
-*Manage Cloudflare & ArvanCloud DNS records together, track domain expiry dates with 60d/30d alerts, and automate DNS failover.*
+*Step-by-step Cloudflare & ArvanCloud API setup, automatic domain IP replacement, bulk actions, Smart Failover, and 60d/30d expiry alerts.*
 
-> > **All Your Domains in One Place**
-> >
-> Connect Cloudflare and ArvanCloud once to manage records, bulk-toggle proxy status, track domain expiration dates, and enable automatic DNS failover.
+### 1. Getting a Cloudflare API Token
 
-### 1. Connecting Cloudflare & ArvanCloud
+            - Log in to Cloudflare → Profile icon → **My Profile → API Tokens → Create Token**.
 
-Provide a Cloudflare API Token (`Zone:DNS:Edit`) and/or an ArvanCloud API Key. Each provider syncs independently and auto-matches records to your registered servers.
+            - Click **Use template** next to **Edit zone DNS**.
 
-### 2. Domain Expire Date Alerts (60d Yellow / 30d Red)
+            - Set **Zone Resources** to `Include → All zones`.
 
-MControl checks RDAP and WHOIS port 43 (including `whois.nic.ir` for `.ir` domains) and displays expiry pills beside every zone:
+            - Click **Continue to summary → Create Token**, copy the token, paste it in MControl's **Domains / Cloud DNS** settings, and click **Save & Sync**.
 
-            - **> 60 days:** Green badge.
+### 2. Getting an ArvanCloud API Key
 
-            - **31–60 days (≤ 2 months):** Yellow warning + renewal reminder.
+            - Log in to ArvanCloud → **Profile → API Keys → Create New API Key**.
 
-            - **≤ 30 days (≤ 1 month) or Expired:** Red critical alert.
+            - Grant **DNS / CDN** scope, copy the key, paste it in MControl's ArvanCloud card, and click **Save & Sync**.
 
-### 3. Smart DNS Auto-Failover
+### 3. Domain IP Replacement & Smart Failover
 
-Bind a DNS record to a Primary and Backup server; if the Primary goes down, MControl updates the record automatically and fails back on recovery.
+            - **Auto-Update on Server Replace:** Enable *Update Domains* when changing a server's IP to rewrite all linked `A`/`AAAA` records automatically.
 
+            - **Bulk Actions:** Select multiple records to toggle `Proxy ON / DNS Only` or bulk-delete.
 
----
+            - **Smart DNS Auto-Failover:** Define Primary and Backup servers per record for automatic outage switching and failback.
 
-## 9. Uptime Monitor & Public Status Page
+### 4. Domain Expire Date Tracking (60d / 30d)
 
-*24/7 monitoring for websites, TCP ports, DNS, and tunnels with Auto-Heal and a clean public Status Page.*
-
-> > **Your 24/7 Watchguard**
-> >
-> Monitors continuously check your websites, ports, DNS, and tunnels — alerting you in the panel and Telegram and optionally auto-restarting failed services.
-
-### Supported Monitor Types
-
-Supports **HTTP/HTTPS** (with SSL checks), **TCP Port**, **Ping**, **DNS**, and **MControl Tunnels** (bulk importable via *Import Tunnels*). You can choose which node runs the probe (Master, Iran, or Foreign).
-
-### Controls & Public Status Page
-
-Each monitor features an individual pause/resume toggle, automatic country flag, Auto-Heal triggers, and optional inclusion in your themed **Public Status Page**.
+Queries RDAP and WHOIS port 43 (including `whois.nic.ir`) and flags domains **Green** (>60d), **Yellow** (31–60d), or **Red** (≤30d / Expired).
 
 
 ---
 
-## 10. Master Outbound (Xray) & Load Balancing
+## 9. Uptime Monitor, Auto-Heal & Status Page
 
-*Unrestricted outbound proxy for Master traffic (GitHub, Telegram, Cloudflare, Foreign SSH) with live Active Banner and Xray 26+ Load-Balancing.*
+*Create HTTP, TCP, Ping, DNS, and Tunnel monitors, configure Auto-Heal restarts, and publish a themed Public Status Page.*
 
-> > **A Private Proxy Just for Master**
-> >
-> Master Outbound runs an isolated SOCKS5 proxy (`127.0.0.1:10808`) strictly for panel traffic (GitHub updates, Telegram bot, Cloudflare API, Foreign SSH) — completely separate from user tunnels.
+### 1. Creating a Monitor
 
-### Quick Setup & Live Active Banner
+Open **Uptime ➔ + Add Monitor** (or click **Import Tunnels** to add all tunnels at once). Choose from `HTTP/HTTPS` (with SSL expiry check), `TCP`, `Ping`, `DNS`, or `Tunnel`, set Interval/Timeout/Retries and which node runs the probe, then save.
 
-Paste any `vless://`, `vmess://`, `trojan://`, `ss://`, or `socks5://` URI (or enable **Subscriptions**), check which Master modules should route through it, and click **Start / Save**. The live **Active Outbound** banner shows running state, protocol, address, latency, or active LB pool.
+### 2. Pause Toggle, Auto-Heal & Public Status Page
 
-### Xray-core 26+ Load Balancing
-
-Toggle **Load Balance & Auto-Failover** and pick `leastPing`, `leastLoad`, `roundRobin`, or `random`. Changes save and reload Xray automatically, and public `trojan://` links auto-enforce TLS for Xray 26+ compatibility.
+Pause individual monitors during maintenance without deleting them, enable **Auto-Heal** to auto-restart failed services, and publish a themed **Public Status Page** with uptime bars for end users.
 
 
 ---
 
-## 11. Storage Box, Terminal & SFTP
+## 10. Master Outbound (Xray Core) & Load Balancing
 
-*Store SSL certs on Master and push to /root across servers, run multi-tab Split Broadcast terminals, and transfer files directly via SFTP.*
+*Set up Master's isolated SOCKS5 proxy (127.0.0.1:10808), manage subscriptions, inspect the Active Outbound banner, and run Xray-core 26+ Load-Balancing.*
+
+### 1. Setting Up Master Outbound
+
+            - Open the **Outbound (Xray)** tab and click **Install Xray** if not installed.
+
+            - Paste a `vless://`, `vmess://`, `trojan://`, `ss://`, or `socks5://` URI in **Quick Single Config** and click **Set & Start** (or toggle on **Subscriptions** to import subscription URLs).
+
+            - Check which Master subsystems should route through Outbound (GitHub, Telegram, Foreign Nodes, Datacenter, Cloudflare, GeoIP).
+
+            - Inspect the live **Active Outbound** banner at the top of the card to confirm the active config, protocol, address, and latency.
+
+### 2. Xray-core 26+ Load Balancing
+
+Toggle **Load Balance & Auto-Failover** and pick `leastPing`, `leastLoad`, `roundRobin`, or `random`. Changes auto-save and reload Xray immediately; `roundRobin`/`random` omit observatory blocking, and public `trojan://` URIs auto-enforce TLS for Xray 26+ compatibility.
+
+> > **How to Verify**
+> >
+> Click **Test** — the output should return your exit IP alongside successful GitHub and Telegram API checks.
+
+
+---
+
+## 11. Master Storage Box, Terminal & SFTP
+
+*Store SSL certs on Master and copy to /root across servers, operate Split Broadcast terminals, manage SSH Keychains, and transfer files S2S.*
 
 ### 1. Master Storage Box
 
-Open **Storage Box** from the Overview Master Control Strip, Master Controls Toolbox, or `Ctrl+K`. Upload SSL certificates or scripts (up to 50MB/file), check target servers (including local Master), confirm the destination path (default `/root`), and copy in one click. Private keys automatically receive `0600` permissions.
+Open **Storage Box** from Overview's Master Control Strip, Master Controls Toolbox, or `Ctrl+K`. Drag-and-drop SSL certs or scripts (max 50MB/file), pick target servers (including local Master Server, Iran, Foreign, or All), confirm `/root` (or any path), and push atomically with automatic `0600` permissions on private keys.
 
 ### 2. Multi-Tab Terminal & Split Broadcast
 
-Connect to saved servers or arbitrary IPs via Quick Connect, open draggable side-by-side Split panes, toggle **Split Broadcast** to type into both terminals simultaneously, and reuse saved **Snippets** and **SSH Keychain** profiles.
+Open multiple SSH tabs or Quick Connect to any IP, split panes side-by-side with a draggable divider, toggle **Split Broadcast** to type into both panes simultaneously, and reuse saved **Snippets** and **SSH Profiles**.
 
 ### 3. SFTP Manager & Server-to-Server Copy
 
-Browse remote paths, upload files or whole folders, edit text configs inline, download directories as `.tar.gz`, and copy files directly between two servers.
+Browse directories, upload whole folders, edit files inline, download entire folders as `.tar.gz`, and copy files directly from Server A to Server B.
 
 
 ---
 
-## 12. Telegram Bot, Scheduler & Fleet Ops
+## 12. Telegram Bot, Scheduler, Fleet Exec & Audit Log
 
-*Receive instant alerts and scheduled backups on Telegram, run commands across your entire fleet, and review audit logs.*
+*Configure Telegram alerts and automated backups, schedule recurring jobs, execute fleet-wide scripts, and inspect Audit Logs.*
 
-### 1. Telegram Bot & Backups
+### 1. Telegram Bot & Scheduled Backups
 
-Create a bot via `@BotFather`, enter your **Bot Token**, **Chat ID**, and optional **Topic ID** in **Settings ➔ Telegram Bot**, then click **Test**. Uptime notifications and scheduled database backups can be routed independently.
+            - Create a bot via `@BotFather` and copy the **Bot Token**.
 
-### 2. Scheduler, Fleet Exec & Audit Log
+            - Retrieve your personal **Chat ID** or supergroup `-100...` ID (plus optional **Topic ID**).
 
-            - **Scheduler / Cron:** Automate recurring restarts, cleanup tasks, or custom scripts.
+            - Enter them in **Settings ➔ Telegram Bot**, click **Save** and **Test**, and enable scheduled database backups. (If Master is in Iran, check `Telegram Bot` in Outbound.)
 
-            - **Fleet Exec & Script Vault:** Execute saved scripts across multiple servers at once and inspect per-node outputs.
+### 2. Scheduler, Fleet Exec, Script Vault & Audit Log
 
-            - **Audit Log:** Track every administrative action for accountability.
+Schedule recurring cron jobs, run one-click commands across multiple nodes with **Fleet Exec** and **Script Vault**, and review all administrative actions in **Audit Log**.
 
 
 ---
 
 ## 13. Firewall Guard & Server Security
 
-*Lock down server ports safely with automatic SSH allowlists, Safe Mode rollback, and Master access lock.*
+*Harden server ports with rollback-protected Safe Mode, inspect live ports & systemd units, and enable Master IP Lock & 2FA.*
 
-> > **Zero Lockout Risk with Safe Mode**
+> > **Always Keep Safe Mode Enabled**
 > >
-> Firewall Guard scans active ports first and applies rules in **Safe Mode** — if you don't confirm connectivity within the safety window, it automatically rolls back so you never lock yourself out of SSH.
+> **Firewall Guard Safe Mode** automatically rolls back nftables/iptables rules if you fail to click **Confirm** within the safety window — guaranteeing you never lock yourself out of SSH.
 
-### Safe Workflow
+### 1. Safe Firewall Workflow
 
-Run **Scan** → verify SSH and tunnel ports in the **Allowlist** → apply with **Safe Mode** → test a new SSH connection → click **Confirm**.
+            - Click **Scan** to detect active SSH, Peer Agent, panel, and tunnel ports.
 
-### Additional Security Controls
+            - Verify all required ports are in the **Allowlist**.
 
-Includes **Master Lock** IP allowlisting, live **Port & Service Manager**, encrypted credential storage, HTTPS/TLS, and TOTP **2FA**.
+            - Click **Apply** with **Safe Mode** enabled.
+
+            - Open a fresh SSH session to verify access, then click **Confirm**.
+
+### 2. Panel Hardening
+
+Combine **Master Lock**, **Port & Service Manager**, **TOTP 2FA**, custom **Web Path**, and native **HTTPS/TLS** for full production security.
 
 
 ---
 
-## 14. Datacenter Providers, Topology & Pro Tools
+## 14. Datacenter Providers, Pro Tools & Multi-Tenant SaaS
 
-*Provision and manage Hetzner, DigitalOcean, Linode, and OVH servers directly, plus Topology Map, Reachability Matrix, and Edge IP Scanner.*
+*Manage Hetzner, DigitalOcean, Linode & OVH instances, Topology Map, Reachability Matrix, Clean Edge IP Scanner, and Multi-Tenant SaaS.*
 
-### 1. Cloud Datacenter Providers
+### 1. Cloud Datacenter Integration
 
-Connect **Hetzner**, **DigitalOcean**, **Linode**, and **OVH** APIs to list, create, reboot, power-cycle, and import VPS instances directly (optionally routed through Master Outbound).
+Add API tokens for **Hetzner**, **DigitalOcean**, **Linode**, and **OVH** to create, reboot, power-cycle, and 1-click import servers directly from the **Datacenter** tab (with optional Master Outbound routing).
 
-### 2. Pro Fleet Utilities
+### 2. Pro Fleet Tools
 
-            - **Topology Map:** Interactive visual map of all nodes and live tunnel routes.
+            - **Topology Map:** Visual graph of all nodes and live tunnel links.
 
-            - **Reachability Matrix:** Full Iran-to-Foreign latency & reachability grid.
+            - **Reachability Matrix:** Full Iran-to-Foreign latency matrix.
 
-            - **Clean Edge IP Scanner:** Scan Cloudflare, ArvanCloud, or custom IP ranges.
+            - **Clean Edge IP Scanner:** Scan Cloudflare, ArvanCloud, or custom IP lists.
 
-            - **SSL Sync & Canary Agent Rollout:** Sync certs across fleets and roll out agent updates safely.
+            - **SSL Sync & Canary Agent Rollout:** Sync certs across fleets and roll out agent updates gradually.
 
 ### 3. Multi-Tenant SaaS & Owner Hub
 
-SuperAdmins can provision isolated tenant accounts with per-tenant SQLite databases, server/tunnel quotas, and 1-click support impersonation.
+Provision isolated tenant accounts with dedicated SQLite databases, server/tunnel quotas, hidden host-level controls, and 1-click SuperAdmin impersonation.
 
 
 ---
 
-## 15. Backup, Restore, Themes & Mobile App
+## 15. Backup, Restore, Themes, Mobile App & Updates
 
-*Full & selective backup/restore with pre-restore inspection, UI modes & Theme Studio, PWA, Android APK, and panel updates.*
+*Complete guide to full/selective backups, pre-restore inspection, Theme Studio, PWA & Android APK, and safe panel updates.*
 
-### 1. Backup & Inspect Before Restore
+### 1. Backup & Pre-Restore Inspection
 
-Under **Settings ➔ Profiles & Backup**, download full or selective backups (servers, tunnels, DNS, Telegram, Outbound, snippets). Before restoring, **Inspect** previews the exact contents of the backup file.
+Download full or selective backups under **Settings ➔ Profiles & Backup**. Always run **Inspect** before clicking **Restore** to preview exact server/tunnel counts inside the archive.
 
-### 2. UI Modes, Theme Studio & Ctrl+K
+### 2. UI Modes, Theme Studio & Shortcuts
 
-Version `v1.0.4` streamlines the UI into unified **Advanced** (with minimal MDesign SVG vectors) and lightweight **Simple** modes, paired with full **Theme Studio** customization and the global `Ctrl+K` Command Palette.
+Switch seamlessly between unified **Advanced** (minimal SVG MDesign) and lightweight **Simple** modes, customize colors/nav layouts in **Theme Studio**, press `Ctrl+K` for global search, or click `?` in the top bar for contextual docs.
 
 ### 3. PWA, Android APK & Updates
 
-Install MControl as a PWA on any phone, download the native **Android APK** with background outage alerts from Overview, or update the panel online/offline via the top-bar version pill.
+Install as a PWA on any phone, download the native **Android APK** with background outage monitoring from Overview, or update online (Iran Mirror / GitHub) or via offline ZIP upload.
 
 
 ---
 
 ## 16. GitHub Pages & ParsPack Custom Domain
 
-*Host this documentation site for free on GitHub Pages and link your custom domain via ParsPack or any DNS provider.*
+*Complete guide to hosting this documentation site for free on GitHub Pages and connecting a custom domain via ParsPack, ArvanCloud, or Cloudflare.*
 
-### Step 1: Enable GitHub Pages
+### 1. Enable GitHub Pages
 
-Push `docs-site/` and `.github/workflows/docs-pages.yml` to `main`, then open **Repository Settings ➔ Pages** and set **Source** to **GitHub Actions**.
+Push `docs-site/` and `.github/workflows/docs-pages.yml` to `main`, open **Settings ➔ Pages**, and set **Source** to **GitHub Actions**.
 
-### Step 2: Add DNS Record (ParsPack / Cloudflare / Arvan)
+### 2. Configure DNS (ParsPack / Cloudflare / ArvanCloud)
 
-For a subdomain (`docs.yourdomain.com`), add a `CNAME` record pointing to `htzserv.github.io`. For an apex domain, point four `A` records to `185.199.108.153` – `185.199.111.153`.
+Add a `CNAME` record for `docs` pointing to `htzserv.github.io` (or four `A` records `185.199.108.153`–`185.199.111.153` for an apex domain).
 
-### Step 3: Save Custom Domain & HTTPS
+### 3. Custom Domain & HTTPS
 
-Set **Custom domain** in GitHub Pages settings (and optionally add Actions Variable `DOCS_CUSTOM_DOMAIN`), keep CDN proxy off until TLS issues, then check **Enforce HTTPS**.
+Save your domain under **Settings ➔ Pages ➔ Custom domain** and set Actions Variable `DOCS_CUSTOM_DOMAIN`. Keep CDN proxy off until TLS issues, then check **Enforce HTTPS**.
 
 
 ---
 
-## 17. Step-by-Step Troubleshooting
+## 17. Complete Step-by-Step Troubleshooting
 
-*Quick, plain-language fixes for the 12 most common issues.*
+*Concrete step-by-step fixes for the 12 most common issues across install, SSH, Peer Agent, Rathole, tunnels, Outbound, DNS, SFTP, and PWA cache.*
 
-### 1. Panel Won't Open
+### 1. Panel Unreachable or Login Fails
 
-Check `systemctl status mcontrol`, verify firewall port rules, and include your configured **Web Path** in the URL.
+Run `systemctl status mcontrol` and `journalctl -u mcontrol -n 40`, verify firewall port rules and your custom Web Path, or run `mcontrol` via SSH to reset the password.
 
 ### 2. SSH Fails or Host Key Changed
 
-Try routing Foreign nodes via **Outbound** if Master is in Iran. After an OS reinstall, open **Server Setup ➔ Rebuilt / Re-pair** to trust the new fingerprint.
+Route Foreign nodes via **Master Outbound** when Master is in Iran. After an OS rebuild, open **Server Setup ➔ Rebuilt / Re-pair** to trust the new fingerprint and restore tunnels.
 
-### 3. Rathole `libssl.so.3` Error
+### 3. Rathole `libssl.so.3` or Slow APT
 
-Run **Actions ➔ Bundle** with `force: true` to build the 100% static musl Rathole binary, then run **Fresh Install** on the node.
+Run **Actions ➔ Bundle** with `force: true` to publish the 100% static musl Rathole/curl/unzip bundle, then run **Fresh Install** on the node.
 
-### 4. `409 Conflict` or No Traffic Through Tunnel
+### 4. `409 Conflict` or No Forwarded Traffic
 
-Use **Free Port Finder** to resolve port collisions. If the tunnel is active with no traffic, verify the destination app on the Foreign server listens on the exact forwarded port and datacenter firewalls allow it.
+Use **Free Port Finder** to avoid port collisions. If CONNECTED with no traffic, verify the destination service listens on the forwarded port, check datacenter firewalls, and run **PMTU Measure & Apply**.
 
-### 5. Old UI Still Shows After Update
+### 5. Stale UI After Update
 
-Press `Ctrl + Shift + R` to force-refresh the PWA Service Worker.
+Press `Ctrl + Shift + R` to refresh the PWA Service Worker cache.
 
 
 ---
 
-## 18. Production Checklist, API & Build from Source
+## 18. Production Checklist, API Reference & Build from Source
 
-*Interactive production readiness checklist, API route inventory, and commands to compile MControl from source.*
+*Interactive production readiness checklist, full API route inventory, and commands to compile Master, Peer Agent, and Android APK from source.*
 
-### Interactive Production Checklist
+### 1. Interactive Production Checklist
 
-            Strong password & 2FA enabled on Master
-            HTTPS (SSL) & custom Web Path configured
-            All managed servers paired with Peer Agent v4.1
-            Engines (5/5) & Prerequisites (6/6) green on every node
-            End-to-end tunnel traffic verified
-            DNS synced & domain expiry dates checked
-            Telegram alerts & off-server backups verified
-            Firewall Guard applied & confirmed via Safe Mode
+            Strong password, custom Web Path & 2FA enabled on Master
+            HTTPS (`tls.crt`/`tls.key`) active and verified
+            All managed nodes paired with Peer Agent v4.1
+            Engines (5/5) & Prerequisites (6/6) green on every server
+            End-to-end tunnel traffic & live RTT verified
+            Cloud DNS synced & domain expiry dates checked
+            Uptime Monitor, Telegram alerts & off-server backups verified
+            Firewall Guard applied & confirmed with Safe Mode
 
-### API Route Families
+### 2. API Route Inventory
 
-Routes are registered in `internal/api/api.go`: `/api/setup/*`, `/api/servers/*`, `/api/tunnels/*`, `/api/cloudflare/expiry`, `/api/storage-box/*`, `/api/outbound/*`, `/api/monitors/*`, `/api/backup/*`, and `/api/guard/*`.
+All routes are registered in `internal/api/api.go`: `/api/setup/*`, `/api/servers/*`, `/api/tunnels/*`, `/api/cloudflare/expiry`, `/api/storage-box/*`, `/api/outbound/*`, `/api/monitors/*`, `/api/backup/*`, `/api/guard/*`, and `/api/datacenter/*`.
 
-### Build from Source
+### 3. Build from Source
 
 ```bash
 CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -ldflags="-s -w" -o mcontrol .
