@@ -12,7 +12,8 @@ This page is a route inventory, not a public API stability promise. Routes are r
 | Remote operations | SSH/Agent exec, services, ports, firewall, server setup, tweaks and rebuild recovery |
 | Terminal & files | WebSocket terminal tickets, local/remote terminal, local files, server upload/download, SFTP and server-to-server copy |
 | Tunnels | CRUD, actions, live pings, metrics, traffic reset, port checks, protocol tests, link tests, speedtests, benchmarks, multi-hop and Smart Tunnel |
-| DNS | Cloudflare and ArvanCloud configuration, sync, record CRUD and bulk actions |
+| DNS & Expiry | Cloudflare and ArvanCloud configuration, sync, record CRUD, bulk actions, and `/api/cloudflare/expiry` (RDAP/WHOIS) |
+| Storage Box | `/api/storage-box/list`, `upload`, `download`, `file`, and `push` (Master local + multi-server `/root` copy) |
 | Monitoring | monitor management, checks, incidents, uptime notification settings and public status options |
 | Outbound | Xray install, config save, subscription fetch, test, stop, logs and real delay |
 | Telegram | bot status, save, test and backup notification |
