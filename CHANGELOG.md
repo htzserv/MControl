@@ -1,3 +1,12 @@
+## v1.0.4.10 (Beta)
+- **Real-Time 2-Line Streaming Ping & Speed Protocol Test (`internal/api/tunnels.go`, `web/index.html`):**
+  - Fixed Foreign test sink termination under Peer Agent/SSH (`nohup` exit bug) by running the dual-stack sink in a live concurrent goroutine — restoring accurate real-time Speed (Mbps) measurement on all engines including `Backhaul MUX` (`v4`, `v6`, `v46`, `v64`) and Kernel tunnels.
+  - Added real-time NDJSON streaming (`stream: true`) to `POST /api/tunnels/{id}/test-protocol`:
+    - **Line 1 (Ping):** Streams and displays immediately in ~2–3s as soon as connectivity is verified; on failure, aborts immediately and marks Speed as skipped without waiting.
+    - **Line 2 (Speed):** Starts automatically only after Ping passes and streams live in-tunnel throughput (`Mbps`).
+  - Redesigned the Live Tunnel Editor test result box into two distinct live rows (Ping row + Speed row) and wired live streaming updates into Tunnel Switch pre-test as well.
+  - Bumped 4-segment Beta version to `1.0.4.10` (Android `versionCode = 17`, PWA cache `mcontrol-pwa-v228`).
+
 ## v1.0.4.9 (Beta)
 - **Official Pre-built Rathole Binary & `libssl3` Prerequisite Integration:**
   - Replaced Rust/musl source compilation in `.github/workflows/bundle.yml` with direct download of the official pre-built `rathole-x86_64-unknown-linux-gnu.zip` release (matching MRathole & Rathole-v2 for full glibc throughput and zero Cargo/Rust build errors).

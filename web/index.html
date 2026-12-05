@@ -5316,7 +5316,7 @@ body.tp-srv-grid #tab-servers .srv-row-wrap.open {
 }
 
 /* ═══════════════════════════════════════════════════════════════════════════
-   MControl v1.0.4.9 — Comprehensive Responsive & Mobile-First Layout System
+   MControl v1.0.4.10 — Comprehensive Responsive & Mobile-First Layout System
    ═══════════════════════════════════════════════════════════════════════════ */
 html, body {
   max-width: 100%;
@@ -13129,6 +13129,39 @@ body[data-palette="amoled"]:not(.light-mode) #mc-cmd-box {
   flex-shrink: 0;
 }
 
+
+/* ═════════ 2-LINE LIVE PROTOCOL TEST CARD (PING ROW + SPEED ROW) ═════════ */
+.te-test-res.is-2line {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 7px;
+  padding: 10px 13px;
+}
+.te-trow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 6px 10px;
+  border-radius: 9px;
+  background: color-mix(in srgb, var(--surface) 65%, transparent);
+  border: 1px solid color-mix(in srgb, var(--border) 85%, transparent);
+  font-size: .77rem;
+}
+.te-trow-l {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  font-weight: 700;
+}
+.te-trow.st-ok { border-color: rgba(16, 185, 129, .45); color: #34d399; }
+.te-trow.st-err { border-color: rgba(239, 68, 68, .48); color: #f87171; }
+.te-trow.st-run { border-color: color-mix(in srgb, var(--accent) 50%, var(--border)); color: var(--accent); }
+.te-trow.st-wait { opacity: .68; color: var(--muted); }
+body.light-mode .te-trow.st-ok { color: #059669; }
+body.light-mode .te-trow.st-err { color: #dc2626; }
+
 </style>
 </head>
 <body data-mc-advanced2="true" data-theme="mdesign" data-navx="dock" data-card="glass" data-btn="pill" data-bg="aurora" data-font="sans" data-den="cozy" data-srv="grid" data-stat="tiles">
@@ -13645,7 +13678,7 @@ body[data-palette="amoled"]:not(.light-mode) #mc-cmd-box {
       <div class="login-theme-drawer" id="login-apk-drawer" style="text-align:start;">
         <div class="flexw" style="justify-content:space-between; margin-bottom:8px;">
           <span style="font-size:.75rem; font-weight:800; color:var(--accent);" id="login-apk-title"><span class="mc-vi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="2" width="14" height="20" rx="2"/><line x1="12" y1="18" x2="12.01" y2="18"/></svg></span> Download MControl Android App</span>
-          <span class="badge b-ok mono" style="font-size:.64rem;">v1.0.4.9</span>
+          <span class="badge b-ok mono" style="font-size:.64rem;">v1.0.4.10</span>
         </div>
         <div style="display:grid; grid-template-columns:1fr 1fr; gap:6px;">
           <a id="lapk-stable-ir" class="btn btn-sky btn-sm" style="text-align:center; text-decoration:none; font-size:.72rem; padding:7px 8px;" href="https://c107328.parspack.net/c107328/MControl/MControl-Android-latest.apk" target="_blank" rel="noopener">🇮🇷 Stable (Iran)</a>
@@ -13687,7 +13720,7 @@ body[data-palette="amoled"]:not(.light-mode) #mc-cmd-box {
     </div>
     <button type="button" class="ver-bubble" id="nav-ver-bubble" onclick="openUpdateModal()" title="Version &amp; Updates">
       <span class="ver-dot" id="nav-ver-dot"></span>
-      <span class="mono" id="nav-ver-lbl">v1.0.4.9</span>
+      <span class="mono" id="nav-ver-lbl">v1.0.4.10</span>
       <span class="ver-upd-drawer" id="nav-ver-drawer">
         <span class="ver-upd-sep">•</span>
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5"/><path d="m5 12 7-7 7 7"/></svg>
@@ -14948,7 +14981,7 @@ body[data-palette="amoled"]:not(.light-mode) #mc-cmd-box {
                 <h4 style="color:var(--accent); margin:0;" id="apk-card-title"><span class="mc-vi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="2" width="14" height="20" rx="2"/><line x1="12" y1="18" x2="12.01" y2="18"/></svg></span> MControl Android App (APK)</h4>
                 <div class="hint" style="margin:3px 0 0;" id="apk-card-sub">Download native MControl Android app — Stable &amp; Rolling Beta from Iran Mirror or GitHub.</div>
               </div>
-              <span class="badge b-ok mono" id="apk-card-ver">v1.0.4.9</span>
+              <span class="badge b-ok mono" id="apk-card-ver">v1.0.4.10</span>
             </div>
             <div class="row2" style="gap:12px;">
               <!-- Stable Channel -->
@@ -27258,10 +27291,17 @@ async function saveEditedTunnel(forceSkipPretest) {
           }
         }, 450);
         try {
-          testR = await api('api/tunnels/' + id + '/test-protocol', 'POST', {
+          testR = await streamProtocolTest(id, {
             engine: selEng,
             transport: selTrans,
             ip_mode: selIpMode
+          }, (ev) => {
+            if (ev.event === 'ping' && ev.ok) {
+              fakePct = Math.max(fakePct, 40);
+              setTeSwitchProgress(fakePct, fa ? `✔ پینگ: ${ev.ping_ms || 'OK'} — در حال تست سرعت ${newProtoLbl}...` : `✔ Ping: ${ev.ping_ms || 'OK'} — measuring speed for ${newProtoLbl}...`);
+              steps[0].txt = fa ? `✔ پینگ: ${ev.ping_ms || 'OK'} · ● در حال تست سرعت...` : `✔ Ping: ${ev.ping_ms || 'OK'} · ● Measuring speed...`;
+              renderTeSwitchSteps(steps);
+            }
           });
         } finally {
           clearInterval(creep);
@@ -39207,6 +39247,63 @@ function clearTeTestResult() {
   }
 }
 
+async function streamProtocolTest(id, payload, onEvent) {
+  const hdrs = { 'Content-Type': 'application/json' };
+  if (typeof token !== 'undefined' && token) hdrs['Authorization'] = 'Bearer ' + token;
+  const resp = await fetch('api/tunnels/' + id + '/test-protocol', {
+    method: 'POST',
+    headers: hdrs,
+    body: JSON.stringify(Object.assign({}, payload, { stream: true }))
+  });
+  if (!resp.ok) {
+    let errMsg = 'HTTP ' + resp.status;
+    try { const j = await resp.json(); if (j && j.error) errMsg = j.error; } catch (e) {}
+    return { ok: false, error: errMsg };
+  }
+  const ct = (resp.headers.get('content-type') || '').toLowerCase();
+  if (!resp.body || !ct.includes('ndjson')) {
+    const j = await resp.json();
+    if (onEvent) {
+      if (j && j.ok) {
+        onEvent({ event: 'ping', ok: true, ping_ms: j.ping_ms });
+        onEvent({ event: 'speed', ok: !!(j.speed_mbps), speed_mbps: j.speed_mbps, speed_val: j.speed_val });
+      } else {
+        onEvent({ event: 'ping', ok: false, error: (j && j.error) || 'Failed' });
+      }
+      onEvent(Object.assign({ event: 'done' }, j || {}));
+    }
+    return j || { ok: false, error: 'Empty response' };
+  }
+  const reader = resp.body.getReader();
+  const dec = new TextDecoder();
+  let buf = '';
+  let finalRes = null;
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    buf += dec.decode(value, { stream: true });
+    let nl;
+    while ((nl = buf.indexOf('\n')) >= 0) {
+      const line = buf.slice(0, nl).trim();
+      buf = buf.slice(nl + 1);
+      if (!line) continue;
+      try {
+        const ev = JSON.parse(line);
+        if (ev.event === 'done') finalRes = ev;
+        if (onEvent) onEvent(ev);
+      } catch (e) {}
+    }
+  }
+  if (buf.trim()) {
+    try {
+      const ev = JSON.parse(buf.trim());
+      if (ev.event === 'done') finalRes = ev;
+      if (onEvent) onEvent(ev);
+    } catch (e) {}
+  }
+  return finalRes || { ok: false, error: 'Stream ended unexpectedly' };
+}
+
 async function testEditedTunnelProtocol() {
   const id = +($('te-id') && $('te-id').value);
   if (!id) return;
@@ -39226,42 +39323,101 @@ async function testEditedTunnelProtocol() {
     btn.classList.add('is-busy');
     btn.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-6.219-8.56"/></svg><span>${fa ? 'در حال تست...' : 'Testing...'}</span>`;
   }
-  if (box) {
-    box.className = 'te-test-res show is-run';
-    box.innerHTML = `<span>${fa ? `مرحله ۱: تست سریع پینگ ➔ مرحله ۲: تست سرعت ${esc(protoLbl)} (بدون قطع تانل فعلی)...` : `Stage 1: Fast Ping ➔ Stage 2: Speed test for ${esc(protoLbl)} (active tunnel untouched)...`}</span>`;
-  }
+
+  const render2Lines = (pState, pTxt, pBadge, sState, sTxt, sBadge, boxState) => {
+    if (!box) return;
+    box.className = 'te-test-res show is-2line ' + (boxState || 'is-run');
+    box.innerHTML = `
+      <div class="te-trow ${pState}">
+        <span class="te-trow-l">${pTxt}</span>
+        ${pBadge || ''}
+      </div>
+      <div class="te-trow ${sState}">
+        <span class="te-trow-l">${sTxt}</span>
+        ${sBadge || ''}
+      </div>`;
+  };
+
+  let curPingBadge = `<span class="badge b-foreign mono">${fa ? 'در حال تست...' : 'Testing...'}</span>`;
+  let curPingTxt = `● ${fa ? `پینگ (${esc(protoLbl)})` : `Ping (${esc(protoLbl)})`}`;
+  let curPingState = 'st-run';
+
+  render2Lines(
+    curPingState, curPingTxt, curPingBadge,
+    'st-wait', `○ ${fa ? 'سرعت داخل تانل (Speed)' : 'In-Tunnel Speed'}`,
+    `<span class="badge mono" style="opacity:.7;">${fa ? 'در انتظار پینگ...' : 'Waiting for ping...'}</span>`,
+    'is-run'
+  );
 
   try {
-    const r = await api('api/tunnels/' + id + '/test-protocol', 'POST', {
+    const r = await streamProtocolTest(id, {
       engine: selEng,
       transport: selTrans,
       ip_mode: selIpMode
+    }, (ev) => {
+      if (ev.event === 'ping') {
+        if (ev.ok) {
+          const ms = ev.ping_ms || 'OK';
+          curPingState = 'st-ok';
+          curPingTxt = `✔ ${fa ? `پینگ (${esc(protoLbl)})` : `Ping (${esc(protoLbl)})`}`;
+          curPingBadge = `<span class="badge b-iran mono">${esc(ms)}</span>`;
+          // Immediately show Ping on Line 1 and start Speed on Line 2!
+          render2Lines(
+            curPingState, curPingTxt, curPingBadge,
+            'st-run', `● ${fa ? 'سرعت داخل تانل (Speed)' : 'In-Tunnel Speed'}`,
+            `<span class="badge b-foreign mono">${fa ? 'در حال اندازه‌گیری...' : 'Measuring...'}</span>`,
+            'is-run'
+          );
+        } else {
+          const err = ev.error || (fa ? 'اتصال برقرار نشد' : 'Ping failed');
+          curPingState = 'st-err';
+          curPingTxt = `✖ ${fa ? 'پینگ ناموفق:' : 'Ping failed:'} ${esc(err)}`;
+          curPingBadge = `<span class="badge b-foreign mono">FAIL</span>`;
+          render2Lines(
+            curPingState, curPingTxt, curPingBadge,
+            'st-wait', `— ${fa ? 'سرعت داخل تانل (Speed)' : 'In-Tunnel Speed'}`,
+            `<span class="badge mono" style="opacity:.75;">${fa ? 'لغو شد (پینگ نداشت)' : 'Skipped (no ping)'}</span>`,
+            'is-err'
+          );
+        }
+      } else if (ev.event === 'speed') {
+        const spd = ev.speed_mbps || '';
+        const spdVal = Number(ev.speed_val || 0);
+        if (spd && spdVal > 0) {
+          const spdCls = spdVal >= 50 ? 'b-ok' : (spdVal >= 15 ? 'b-warn' : 'b-foreign');
+          render2Lines(
+            curPingState, curPingTxt, curPingBadge,
+            'st-ok', `✔ ${fa ? 'سرعت داخل تانل (Speed)' : 'In-Tunnel Speed'}`,
+            `<span class="badge ${spdCls} mono">${esc(spd)}</span>`,
+            'is-ok'
+          );
+        } else {
+          render2Lines(
+            curPingState, curPingTxt, curPingBadge,
+            'st-wait', `⚠ ${fa ? 'سرعت داخل تانل (Speed)' : 'In-Tunnel Speed'}`,
+            `<span class="badge b-warn mono">${fa ? 'نامشخص (بدون python3)' : 'N/A'}</span>`,
+            'is-ok'
+          );
+        }
+      }
     });
+
     if (r && r.ok) {
       const ms = r.ping_ms || 'OK';
       const spd = r.speed_mbps || '';
-      const spdVal = Number(r.speed_val || 0);
-      const spdCls = spdVal >= 50 ? 'b-ok' : (spdVal >= 15 ? 'b-warn' : 'b-foreign');
-      const spdBadge = spd ? `<span class="badge ${spdCls} mono">${fa ? 'سرعت:' : 'Speed:'} ${esc(spd)}</span>` : '';
-      if (box) {
-        box.className = 'te-test-res show is-ok';
-        box.innerHTML = `<span>✔ ${fa ? `پروتکل ${esc(protoLbl)} سالم است` : `${esc(protoLbl)} passed live test`}</span><span style="display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap;"><span class="badge b-iran mono">${fa ? 'پینگ:' : 'Ping:'} ${esc(ms)}</span>${spdBadge}</span>`;
-      }
       toast(fa ? `✔ تست ${protoLbl} موفق — پینگ: ${ms}${spd ? ' · سرعت: ' + spd : ''}` : `✔ ${protoLbl} passed — Ping: ${ms}${spd ? ' · Speed: ' + spd : ''}`);
     } else {
       const err = (r && r.error) || (fa ? 'اتصال برقرار نشد' : 'Test failed');
-      if (box) {
-        box.className = 'te-test-res show is-err';
-        box.innerHTML = `<span>✖ ${esc(err)}</span>`;
-      }
       toast(err, true);
     }
   } catch (e) {
     const err = fa ? 'خطای شبکه هنگام تست پروتکل' : 'Network error during protocol test';
-    if (box) {
-      box.className = 'te-test-res show is-err';
-      box.innerHTML = `<span>✖ ${esc(err)}</span>`;
-    }
+    render2Lines(
+      'st-err', `✖ ${esc(err)}`, '',
+      'st-wait', `— ${fa ? 'سرعت داخل تانل (Speed)' : 'In-Tunnel Speed'}`,
+      `<span class="badge mono">${fa ? 'لغو شد' : 'Skipped'}</span>`,
+      'is-err'
+    );
     toast(err, true);
   } finally {
     if (btn) {

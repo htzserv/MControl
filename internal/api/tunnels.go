@@ -755,6 +755,7 @@ func (h *Handler) handleTestTunnelProtocol(w http.ResponseWriter, r *http.Reques
 		Engine    string `json:"engine"`
 		Transport string `json:"transport"`
 		IPMode    string `json:"ip_mode"`
+		Stream    bool   `json:"stream"`
 	}
 	if !readJSON(w, r, &req) {
 		return
@@ -800,6 +801,40 @@ func (h *Handler) handleTestTunnelProtocol(w http.ResponseWriter, r *http.Reques
 	if (ipMode == "v6" || ipMode == "v64" || ipMode == "v46" || ipMode == "6to4" || ipMode == "6to6") && !strings.Contains(trans, "@") {
 		trans = trans + "@" + ipMode
 	}
+
+	// Real-time NDJSON streaming helper (backwards-compatible when req.Stream == false)
+	flusher, _ := w.(http.Flusher)
+	if req.Stream {
+		w.Header().Set("Content-Type", "application/x-ndjson; charset=utf-8")
+		w.Header().Set("Cache-Control", "no-cache, no-transform")
+		w.Header().Set("X-Accel-Buffering", "no")
+		w.WriteHeader(http.StatusOK)
+	}
+	emit := func(ev map[string]any) {
+		if !req.Stream {
+			return
+		}
+		if b, jerr := json.Marshal(ev); jerr == nil {
+			_, _ = w.Write(b)
+			_, _ = w.Write([]byte("\n"))
+			if flusher != nil {
+				flusher.Flush()
+			}
+		}
+	}
+	finish := func(payload map[string]any) {
+		if req.Stream {
+			ev := make(map[string]any, len(payload)+1)
+			for k, v := range payload {
+				ev[k] = v
+			}
+			ev["event"] = "done"
+			emit(ev)
+		} else {
+			writeJSON(w, http.StatusOK, payload)
+		}
+	}
+
 	if ipMode == "v6" || ipMode == "v64" || ipMode == "v46" || ipMode == "6to6" || eng == "ip6gre" {
 		var wg6 sync.WaitGroup
 		var v6I, v6F string
@@ -827,7 +862,7 @@ func (h *Handler) handleTestTunnelProtocol(w http.ResponseWriter, r *http.Reques
 
 	cleanupSide := fmt.Sprintf(`systemctl stop %s.service 2>/dev/null || true
 systemctl disable %s.service 2>/dev/null || true
-rm -f /etc/systemd/system/%s.service /etc/mcontrol/tunnels/%s.* /tmp/mc-pt-sink-%d.pid 2>/dev/null || true
+rm -f /etc/systemd/system/%s.service /etc/mcontrol/tunnels/%s.* 2>/dev/null || true
 ip link del %s 2>/dev/null || true
 ip tunnel del %s 2>/dev/null || true
 ip link del %s 2>/dev/null || true
@@ -841,16 +876,18 @@ for tbl in nat raw mangle filter; do
   done
 done
 systemctl daemon-reload 2>/dev/null || true`,
-		testUnit, testUnit, testUnit, testUnit, dataPort, testIf, testIf, testSit, testSit, testTag, testTag)
+		testUnit, testUnit, testUnit, testUnit, testIf, testIf, testSit, testSit, testTag, testTag)
 
-	cleanupBoth := func() {
-		var cwg sync.WaitGroup
-		cwg.Add(2)
-		go func() { defer cwg.Done(); _ = h.runOnServer(iranSrv, cleanupSide, 12*time.Second) }()
-		go func() { defer cwg.Done(); _ = h.runOnServer(forSrv, cleanupSide, 12*time.Second) }()
-		cwg.Wait()
-	}
-	defer cleanupBoth()
+	// Run cleanup asynchronously after response flushes so the user never waits on teardown!
+	defer func() {
+		go func() {
+			var cwg sync.WaitGroup
+			cwg.Add(2)
+			go func() { defer cwg.Done(); _ = h.runOnServer(iranSrv, cleanupSide, 12*time.Second) }()
+			go func() { defer cwg.Done(); _ = h.runOnServer(forSrv, cleanupSide, 12*time.Second) }()
+			cwg.Wait()
+		}()
+	}()
 
 	testTun := &db.Tunnel{
 		ID:              testID,
@@ -891,11 +928,9 @@ ip6tables -w 2 -I INPUT -p udp --dport %d -m comment --comment %s -j ACCEPT 2>/d
 		if rF.Err != nil {
 			errs = append(errs, formatTunnelSideErr("Foreign", rF))
 		}
-		writeJSON(w, http.StatusOK, map[string]any{
-			"ok":    false,
-			"stage": "deploy",
-			"error": strings.Join(errs, " | "),
-		})
+		errMsg := strings.Join(errs, " | ")
+		emit(map[string]any{"event": "ping", "ok": false, "error": errMsg})
+		finish(map[string]any{"ok": false, "stage": "deploy", "error": errMsg})
 		return
 	}
 
@@ -924,8 +959,8 @@ ip6tables -w 2 -I INPUT -p udp --dport %d -m comment --comment %s -j ACCEPT 2>/d
 
 	isKernel := eng == "gre" || eng == "ip6gre" || eng == "ipip" || eng == "vxlan" || eng == "wireguard"
 	if isKernel {
-		// ── STAGE 1 (Fast-Fail Ping): fails in ~2s if kernel protocol is blocked ──
-		time.Sleep(600 * time.Millisecond)
+		// ── STAGE 1 (Fast-Fail Ping): shows IMMEDIATELY ──
+		time.Sleep(550 * time.Millisecond)
 		peerIP := testSub + ".2"
 		pingCmd := fmt.Sprintf(`RES=$(ping -4 -c 2 -i 0.2 -W 1 %s 2>&1 || true)
 AVG=$(printf '%%s\n' "$RES" | awk -F'/' '/min\/avg\/max/{print $5; exit}')
@@ -936,7 +971,7 @@ if [ -z "$AVG" ]; then
   [ -z "$AVG" ] && AVG=$(printf '%%s\n' "$RES" | sed -n 's/.*time=\([0-9.]*\).*/\1/p' | head -n1)
 fi
 echo "AVG=${AVG:-FAIL}"`, sshclient.ShQuote(peerIP), testIf, sshclient.ShQuote(peerIP))
-		pRes := h.runOnServer(iranSrv, pingCmd, 8*time.Second)
+		pRes := h.runOnServer(iranSrv, pingCmd, 7*time.Second)
 		avgStr := ""
 		for _, ln := range strings.Split(pRes.Output, "\n") {
 			if strings.HasPrefix(strings.TrimSpace(ln), "AVG=") {
@@ -944,16 +979,16 @@ echo "AVG=${AVG:-FAIL}"`, sshclient.ShQuote(peerIP), testIf, sshclient.ShQuote(p
 			}
 		}
 		if avgStr == "" || avgStr == "FAIL" {
-			writeJSON(w, http.StatusOK, map[string]any{
-				"ok":    false,
-				"stage": "ping",
-				"error": fmt.Sprintf("Kernel tunnel (%s) started, but ping to peer %s failed (protocol blocked or firewall drop).", strings.ToUpper(eng), peerIP),
-			})
+			errMsg := fmt.Sprintf("Kernel tunnel (%s) started, but ping to peer %s failed (protocol blocked or firewall drop).", strings.ToUpper(eng), peerIP)
+			emit(map[string]any{"event": "ping", "ok": false, "error": errMsg})
+			finish(map[string]any{"ok": false, "stage": "ping", "error": errMsg})
 			return
 		}
+		msLbl := fmtPing(avgStr)
+		emit(map[string]any{"event": "ping", "ok": true, "ping_ms": msLbl})
 
-		// ── STAGE 2 (In-Tunnel Speed Test — only runs because Stage 1 passed!) ──
-		kSink := fmt.Sprintf(`nohup python3 -c "
+		// ── STAGE 2 (In-Tunnel Speed Test — live concurrent Foreign sink!) ──
+		kSink := fmt.Sprintf(`python3 -c "
 import socket, time
 s=socket.socket(socket.AF_INET, socket.SOCK_STREAM)
 s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
@@ -967,8 +1002,9 @@ try:
 except Exception:
   pass
 s.close()
-" >/dev/null 2>&1 & sleep 0.25`, dataPort)
-		_ = h.runOnServer(forSrv, kSink, 5*time.Second)
+" 2>/dev/null || true`, dataPort)
+		go func() { _ = h.runOnServer(forSrv, kSink, 8*time.Second) }()
+		time.Sleep(350 * time.Millisecond)
 
 		kSpeed := fmt.Sprintf(`python3 -c "
 import socket, time
@@ -996,10 +1032,11 @@ except Exception:
 			}
 		}
 		spdLbl, spdVal := fmtSpeed(spdStr)
-		writeJSON(w, http.StatusOK, map[string]any{
+		emit(map[string]any{"event": "speed", "ok": spdVal > 0, "speed_mbps": spdLbl, "speed_val": spdVal})
+		finish(map[string]any{
 			"ok":         true,
 			"stage":      "ping+speed",
-			"ping_ms":    fmtPing(avgStr),
+			"ping_ms":    msLbl,
 			"speed_mbps": spdLbl,
 			"speed_val":  spdVal,
 		})
@@ -1007,11 +1044,10 @@ except Exception:
 	}
 
 	// ── Userspace Tunnel (Backhaul / Rathole / Paqet) ──
-	time.Sleep(900 * time.Millisecond)
+	time.Sleep(850 * time.Millisecond)
 	baseT, _ := splitTransportIPMode(trans)
 	if eng == "backhaul" && baseT == "udp" {
-		// Background UDP sink: replies OK to PING and counts bytes for SPEED
-		udpSink := fmt.Sprintf(`nohup python3 -c "
+		udpSink := fmt.Sprintf(`python3 -c "
 import socket, time
 try:
   s=socket.socket(socket.AF_INET6, socket.SOCK_DGRAM)
@@ -1023,7 +1059,7 @@ except Exception:
   s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
   s.bind(('0.0.0.0', %d))
 s.settimeout(1.0)
-end=time.time()+7.5
+end=time.time()+9.0
 rx=0
 while time.time()<end:
   try:
@@ -1040,13 +1076,15 @@ while time.time()<end:
   except Exception:
     break
 s.close()
-" >/dev/null 2>&1 & sleep 0.25`, dataPort, dataPort)
-		_ = h.runOnServer(forSrv, udpSink, 5*time.Second)
+" 2>/dev/null || true`, dataPort, dataPort)
+		go func() { _ = h.runOnServer(forSrv, udpSink, 11*time.Second) }()
+		time.Sleep(350 * time.Millisecond)
 
-		udpProbe := fmt.Sprintf(`python3 -c "
+		// Stage 1: Fast UDP Ping
+		udpPing := fmt.Sprintf(`python3 -c "
 import socket, time
-rtts=[]; fam_ok=None; addr_ok=None
-for fam, addr in [(socket.AF_INET, ('127.0.0.1', %d)), (socket.AF_INET6, ('::1', %d))]:
+rtts=[]; fam_ok=''
+for lbl, fam, addr in [('4', socket.AF_INET, ('127.0.0.1', %d)), ('6', socket.AF_INET6, ('::1', %d))]:
   if rtts: break
   for _ in range(2):
     try:
@@ -1057,64 +1095,76 @@ for fam, addr in [(socket.AF_INET, ('127.0.0.1', %d)), (socket.AF_INET6, ('::1',
       d, _ = s.recvfrom(64)
       dt=(time.time()-t0)*1000.0
       s.close()
-      if d:
-        rtts.append(dt); fam_ok=fam; addr_ok=addr
+      if d: rtts.append(dt); fam_ok=lbl
     except Exception:
       pass
     time.sleep(0.1)
-if not rtts:
-  print('AVG=FAIL')
-else:
-  print(f'AVG={sum(rtts)/len(rtts):.1f}')
-  s=socket.socket(fam_ok, socket.SOCK_DGRAM)
-  s.settimeout(1.2)
-  pkt=b'U'*1350
-  t0=time.time(); sent=0
-  while time.time()-t0 < 1.8:
-    s.sendto(pkt, addr_ok); sent += len(pkt)
-  dt=max(time.time()-t0, 0.05)
-  rx=sent
-  try:
-    s.sendto(b'DONE', addr_ok)
-    rep, _ = s.recvfrom(64)
-    if rep.startswith(b'RX='): rx=int(rep[3:])
-  except Exception:
-    pass
-  s.close()
-  print(f'SPEED={(rx*8.0)/(dt*1000000.0):.2f}')
+print(f'AVG={sum(rtts)/len(rtts):.1f}|FAM={fam_ok}' if rtts else 'AVG=FAIL')
 " 2>&1`, dataPort, dataPort)
-		pRes := h.runOnServer(iranSrv, udpProbe, 8*time.Second)
-		avgStr, spdStr := "", ""
+		pRes := h.runOnServer(iranSrv, udpPing, 5*time.Second)
+		avgStr, famOk := "", "4"
 		for _, ln := range strings.Split(pRes.Output, "\n") {
 			ln = strings.TrimSpace(ln)
 			if strings.HasPrefix(ln, "AVG=") {
-				avgStr = strings.TrimSpace(strings.TrimPrefix(ln, "AVG="))
-			} else if strings.HasPrefix(ln, "SPEED=") {
-				spdStr = strings.TrimSpace(strings.TrimPrefix(ln, "SPEED="))
+				parts := strings.Split(ln, "|")
+				avgStr = strings.TrimPrefix(parts[0], "AVG=")
+				if len(parts) > 1 && strings.HasPrefix(parts[1], "FAM=") {
+					famOk = strings.TrimPrefix(parts[1], "FAM=")
+				}
 			}
 		}
 		if avgStr == "" || avgStr == "FAIL" {
-			writeJSON(w, http.StatusOK, map[string]any{
-				"ok":    false,
-				"stage": "ping",
-				"error": "Protocol BACKHAUL (UDP) failed fast ping check between Iran and Foreign servers.",
-			})
+			errMsg := "Protocol BACKHAUL (UDP) failed fast ping check between Iran and Foreign servers."
+			emit(map[string]any{"event": "ping", "ok": false, "error": errMsg})
+			finish(map[string]any{"ok": false, "stage": "ping", "error": errMsg})
 			return
 		}
+		msLbl := fmtPing(avgStr)
+		emit(map[string]any{"event": "ping", "ok": true, "ping_ms": msLbl})
+
+		// Stage 2: UDP Speed
+		udpSpeed := fmt.Sprintf(`python3 -c "
+import socket, time
+fam = socket.AF_INET6 if %q == '6' else socket.AF_INET
+addr = ('::1', %d) if %q == '6' else ('127.0.0.1', %d)
+s=socket.socket(fam, socket.SOCK_DGRAM)
+s.settimeout(1.2)
+pkt=b'U'*1350
+t0=time.time(); sent=0
+while time.time()-t0 < 1.8:
+  s.sendto(pkt, addr); sent += len(pkt)
+dt=max(time.time()-t0, 0.05)
+rx=sent
+try:
+  s.sendto(b'DONE', addr)
+  rep, _ = s.recvfrom(64)
+  if rep.startswith(b'RX='): rx=int(rep[3:])
+except Exception:
+  pass
+s.close()
+print(f'SPEED={(rx*8.0)/(dt*1000000.0):.2f}')
+" 2>&1`, famOk, dataPort, famOk, dataPort)
+		spRes := h.runOnServer(iranSrv, udpSpeed, 5*time.Second)
+		spdStr := ""
+		for _, ln := range strings.Split(spRes.Output, "\n") {
+			if strings.HasPrefix(strings.TrimSpace(ln), "SPEED=") {
+				spdStr = strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(ln), "SPEED="))
+			}
+		}
 		spdLbl, spdVal := fmtSpeed(spdStr)
-		writeJSON(w, http.StatusOK, map[string]any{
+		emit(map[string]any{"event": "speed", "ok": spdVal > 0, "speed_mbps": spdLbl, "speed_val": spdVal})
+		finish(map[string]any{
 			"ok":         true,
 			"stage":      "ping+speed",
-			"ping_ms":    fmtPing(avgStr),
+			"ping_ms":    msLbl,
 			"speed_mbps": spdLbl,
 			"speed_val":  spdVal,
 		})
 		return
 	}
 
-	// Background dual-stack TCP sink on Foreign: handles both 'P' (fast ping) and 'S' (2.2s speed sink)
-	// Returns immediately (~0.25s) so a failed ping on Iran NEVER waits for Foreign!
-	sinkCmd := fmt.Sprintf(`nohup python3 -c "
+	// Live concurrent dual-stack TCP sink on Foreign (stays alive during Stage 1 + Stage 2, exits right after 'S' completes!)
+	sinkCmd := fmt.Sprintf(`python3 -c "
 import socket, time
 try:
   s=socket.socket(socket.AF_INET6, socket.SOCK_STREAM)
@@ -1126,44 +1176,49 @@ except Exception:
   s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
   s.bind(('0.0.0.0', %d))
 s.listen(16); s.settimeout(1.0)
-end=time.time()+8.5
+end=time.time()+11.0
 while time.time()<end:
   try:
     c, _ = s.accept()
-    c.settimeout(2.8)
+    c.settimeout(3.2)
     cmd = c.recv(1)
     if cmd == b'P':
       c.sendall(b'OK')
+      c.close()
     elif cmd == b'S':
       while c.recv(65536): pass
-    c.close()
+      c.close()
+      break
+    else:
+      c.close()
   except socket.timeout:
     continue
   except Exception:
     continue
 s.close()
-" >/dev/null 2>&1 & sleep 0.25`, dataPort, dataPort)
-	_ = h.runOnServer(forSrv, sinkCmd, 5*time.Second)
+" 2>/dev/null || true`, dataPort, dataPort)
+	go func() { _ = h.runOnServer(forSrv, sinkCmd, 13*time.Second) }()
+	time.Sleep(350 * time.Millisecond)
 
-	// Stage 1 (Fast-Fail Ping ~2.5s max) -> Stage 2 (2.2s Speed Test only if Stage 1 succeeded!)
+	// ── STAGE 1: Fast-Fail TCP Ping (~2-3s max) ──
 	primaryHost := "127.0.0.1"
 	fallbackHost := "::1"
 	if ipMode == "v6" || ipMode == "v64" || ipMode == "6to6" {
 		primaryHost = "::1"
 		fallbackHost = "127.0.0.1"
 	}
-	probeCmd := fmt.Sprintf(`if command -v python3 >/dev/null 2>&1; then
+	pingCmd := fmt.Sprintf(`if command -v python3 >/dev/null 2>&1; then
   python3 -c "
 import socket, time
-rtts=[]; ok_host=None
+rtts=[]; ok_host=''
 for host in (%q, %q):
   if ok_host: break
   for attempt in range(2):
     try:
       t0=time.time()
-      s=socket.create_connection((host, %d), 1.2)
+      s=socket.create_connection((host, %d), 1.3)
       s.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
-      s.settimeout(1.2)
+      s.settimeout(1.3)
       s.sendall(b'P')
       data=s.recv(4)
       dt=(time.time()-t0)*1000.0
@@ -1176,9 +1231,9 @@ if ok_host:
   for _ in range(2):
     try:
       t0=time.time()
-      s=socket.create_connection((ok_host, %d), 1.2)
+      s=socket.create_connection((ok_host, %d), 1.3)
       s.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
-      s.settimeout(1.2)
+      s.settimeout(1.3)
       s.sendall(b'P')
       data=s.recv(4)
       dt=(time.time()-t0)*1000.0
@@ -1186,49 +1241,32 @@ if ok_host:
       if data: rtts.append(dt)
     except Exception:
       pass
-if not rtts:
-  print('AVG=FAIL')
-else:
-  print(f'AVG={sum(rtts)/len(rtts):.1f}')
-  try:
-    s=socket.create_connection((ok_host, %d), 1.8)
-    s.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
-    s.settimeout(2.8)
-    s.sendall(b'S')
-    buf=b'M'*65536
-    t0=time.time(); sent=0
-    while time.time()-t0 < 2.2:
-      n=s.send(buf)
-      if n <= 0: break
-      sent += n
-    dt=max(time.time()-t0, 0.05)
-    s.close()
-    print(f'SPEED={(sent*8.0)/(dt*1000000.0):.2f}')
-  except Exception:
-    print('SPEED=0')
+print(f'AVG={sum(rtts)/len(rtts):.1f}|HOST={ok_host}' if rtts else 'AVG=FAIL')
 " 2>&1
 else
   EST=$(ss -Htn state established "( sport = :%d or dport = :%d )" 2>/dev/null | wc -l | tr -d '[:space:]')
   if [ "${EST:-0}" -gt 0 ] 2>/dev/null; then
     RTT=$(ss -Hti state established "( sport = :%d or dport = :%d )" 2>/dev/null | sed -nE 's/.*rtt:([0-9.]+).*/\1/p' | head -n1)
-    echo "AVG=${RTT:-10.0}"
+    echo "AVG=${RTT:-10.0}|HOST="
   else
     echo "AVG=FAIL"
   fi
-fi`, primaryHost, fallbackHost, dataPort, dataPort, dataPort, ctrlPort, ctrlPort, ctrlPort, ctrlPort)
+fi`, primaryHost, fallbackHost, dataPort, dataPort, ctrlPort, ctrlPort, ctrlPort, ctrlPort)
 
-	pRes := h.runOnServer(iranSrv, probeCmd, 9*time.Second)
-	avgStr, spdStr := "", ""
+	pRes := h.runOnServer(iranSrv, pingCmd, 6*time.Second)
+	avgStr, okHost := "", ""
 	for _, ln := range strings.Split(pRes.Output, "\n") {
 		ln = strings.TrimSpace(ln)
 		if strings.HasPrefix(ln, "AVG=") {
-			avgStr = strings.TrimSpace(strings.TrimPrefix(ln, "AVG="))
-		} else if strings.HasPrefix(ln, "SPEED=") {
-			spdStr = strings.TrimSpace(strings.TrimPrefix(ln, "SPEED="))
+			parts := strings.Split(ln, "|")
+			avgStr = strings.TrimSpace(strings.TrimPrefix(parts[0], "AVG="))
+			if len(parts) > 1 && strings.HasPrefix(parts[1], "HOST=") {
+				okHost = strings.TrimSpace(strings.TrimPrefix(parts[1], "HOST="))
+			}
 		}
 	}
 
-	// Fallback if python3 is unavailable on Foreign: check live established TCP control socket
+	// Fallback if python3 is missing on Foreign: verify established TCP control socket
 	if (avgStr == "" || avgStr == "FAIL") && eng != "paqet" {
 		estCheck := fmt.Sprintf(`EST=$(ss -Htn state established "( sport = :%d or dport = :%d )" 2>/dev/null | wc -l | tr -d '[:space:]')
 RTT=$(ss -Hti state established "( sport = :%d or dport = :%d )" 2>/dev/null | sed -nE 's/.*rtt:([0-9.]+).*/\1/p' | head -n1)
@@ -1254,19 +1292,50 @@ echo "EST=${EST:-0}|RTT=${RTT:-}"`, ctrlPort, ctrlPort, ctrlPort, ctrlPort)
 	}
 
 	if avgStr == "" || avgStr == "FAIL" {
-		writeJSON(w, http.StatusOK, map[string]any{
-			"ok":    false,
-			"stage": "ping",
-			"error": fmt.Sprintf("Protocol %s (%s) failed fast ping check (handshake failed or test port blocked).", strings.ToUpper(eng), strings.ToUpper(trans)),
-		})
+		errMsg := fmt.Sprintf("Protocol %s (%s) failed fast ping check (handshake failed or test port blocked).", strings.ToUpper(eng), strings.ToUpper(trans))
+		emit(map[string]any{"event": "ping", "ok": false, "error": errMsg})
+		finish(map[string]any{"ok": false, "stage": "ping", "error": errMsg})
 		return
 	}
 
-	spdLbl, spdVal := fmtSpeed(spdStr)
-	writeJSON(w, http.StatusOK, map[string]any{
+	// Immediately stream Line 1 (Ping) to the UI!
+	msLbl := fmtPing(avgStr)
+	emit(map[string]any{"event": "ping", "ok": true, "ping_ms": msLbl})
+
+	// ── STAGE 2: In-Tunnel TCP Speed Test (~2.2s) — ONLY runs because Stage 1 passed! ──
+	spdLbl, spdVal := "", 0.0
+	if okHost != "" {
+		speedCmd := fmt.Sprintf(`python3 -c "
+import socket, time
+try:
+  s=socket.create_connection((%q, %d), 1.8)
+  s.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
+  s.settimeout(2.8)
+  s.sendall(b'S')
+  buf=b'M'*65536
+  t0=time.time(); sent=0
+  while time.time()-t0 < 2.2:
+    n=s.send(buf)
+    if n <= 0: break
+    sent += n
+  dt=max(time.time()-t0, 0.05)
+  s.close()
+  print(f'SPEED={(sent*8.0)/(dt*1000000.0):.2f}')
+except Exception:
+  print('SPEED=0')
+" 2>&1`, okHost, dataPort)
+		spRes := h.runOnServer(iranSrv, speedCmd, 6*time.Second)
+		for _, ln := range strings.Split(spRes.Output, "\n") {
+			if strings.HasPrefix(strings.TrimSpace(ln), "SPEED=") {
+				spdLbl, spdVal = fmtSpeed(strings.TrimPrefix(strings.TrimSpace(ln), "SPEED="))
+			}
+		}
+	}
+	emit(map[string]any{"event": "speed", "ok": spdVal > 0, "speed_mbps": spdLbl, "speed_val": spdVal})
+	finish(map[string]any{
 		"ok":         true,
 		"stage":      "ping+speed",
-		"ping_ms":    fmtPing(avgStr),
+		"ping_ms":    msLbl,
 		"speed_mbps": spdLbl,
 		"speed_val":  spdVal,
 	})
