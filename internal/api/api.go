@@ -2620,27 +2620,77 @@ func (h *Handler) handleLocalSpeedtest(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "speed": sr})
 }
 
+func mergeServerSpeedParts(existing, target, newPart string) string {
+	irPart, glPart := "", ""
+	for _, seg := range strings.Split(existing, "||") {
+		seg = strings.TrimSpace(seg)
+		if strings.HasPrefix(seg, "IR:") {
+			irPart = seg
+		} else if strings.HasPrefix(seg, "GL:") {
+			glPart = seg
+		}
+	}
+	if target == "iran" {
+		irPart = "IR:" + newPart
+	} else if target == "foreign" {
+		glPart = "GL:" + newPart
+	} else {
+		return newPart
+	}
+	var out []string
+	if irPart != "" {
+		out = append(out, irPart)
+	}
+	if glPart != "" {
+		out = append(out, glPart)
+	}
+	return strings.Join(out, "||")
+}
+
 func (h *Handler) handleServerSpeedtest(w http.ResponseWriter, r *http.Request) {
 	id, ok := pathID(w, r)
 	if !ok {
 		return
+	}
+	var req struct {
+		Target string `json:"target"`
+	}
+	if r.Body != nil {
+		_ = json.NewDecoder(io.LimitReader(r.Body, 4096)).Decode(&req)
+	}
+	target := strings.ToLower(strings.TrimSpace(req.Target))
+	if target != "iran" && target != "foreign" {
+		target = ""
 	}
 	srv, err := h.store.GetServerWithSecret(id)
 	if err != nil {
 		fail(w, http.StatusNotFound, "server not found")
 		return
 	}
+
+	cmd := sshclient.BuildServerSpeedtestCmd(target)
+	res := h.runOnServer(srv, cmd, 55*time.Second)
 	var sr sshclient.SpeedResult
-	if srv.AuthMode == "peer" && srv.PeerCode != "" {
-		sr = sshclient.RunPeerSpeedtest(srv.Host, srv.AgentPort, srv.PeerCode)
+	if res.Err != nil && strings.TrimSpace(res.Output) == "" {
+		sr = sshclient.SpeedResult{Target: target, PingMs: "N/A", DownloadMB: "0.0", UploadMB: "0.0", Error: res.Err.Error()}
 	} else {
-		sr = sshclient.RunSpeedtest(targetOf(srv))
+		sr = sshclient.ParseSpeedOutput(res.Output)
+		sr.Target = target
 	}
+
+	mergedSpeed := srv.LastSpeed
 	if sr.Error == "" {
-		speedTxt := fmt.Sprintf("↓ %s Mbps • ↑ %s Mbps • %s ms", sr.DownloadMB, sr.UploadMB, sr.PingMs)
-		_ = h.store.SetServerSpeed(id, speedTxt)
+		part := fmt.Sprintf("↓ %s · ↑ %s Mbps · %s ms", sr.DownloadMB, sr.UploadMB, sr.PingMs)
+		if sr.Server != "" {
+			part += " (" + sr.Server + ")"
+		}
+		if target == "" {
+			part = fmt.Sprintf("↓ %s Mbps • ↑ %s Mbps • %s ms", sr.DownloadMB, sr.UploadMB, sr.PingMs)
+		}
+		mergedSpeed = mergeServerSpeedParts(srv.LastSpeed, target, part)
+		_ = h.store.SetServerSpeed(id, mergedSpeed)
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "speed": sr})
+	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "speed": sr, "last_speed": mergedSpeed})
 }
 
 func (h *Handler) loadAgentCertPins() {

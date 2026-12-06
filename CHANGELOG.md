@@ -1,3 +1,11 @@
+## v1.0.5.4 (Beta)
+- **Inline Dual Server Speedtest (Iran + Foreign) inside Server Card (`internal/sshclient/ssh.go`, `internal/api/api.go`, `web/index.html`):**
+  - Added a direct **Speedtest** button inside every server card's **MControl Status** box right alongside the speed display, running two separate Ookla `speedtest` CLI measurements per server: one against an **Iran** server (`target: "iran"`) and one against a **Foreign (Global/EU)** server (`target: "foreign"`), with individual clickable rows to re-test either side on demand.
+  - Upgraded `POST /api/servers/{id}/speedtest` to execute through `h.runOnServer` (full Peer Agent + Master Outbound SOCKS5 + SSH support), dynamically resolve live Iran and Foreign Ookla server IDs (with curated fallbacks and Cloudflare curl fallback for Foreign), and persist both `IR:` and `GL:` speed results cleanly in SQLite (`last_speed`).
+- **Tools Menu Cleanup (`web/index.html`):**
+  - Removed standalone **Link Test (iperf3)** from the Tunnels top Tools menu while keeping the in-tunnel speedtest and 2-phase protocol test intact.
+  - Bumped 4-segment Beta version to `1.0.5.4` (Android `versionCode = 34`, PWA cache `mcontrol-pwa-v245`).
+
 ## v1.0.5.3 (Beta)
 - **Fix Link Test (`Ping + iperf3`) Hanging & DPI Port Blocking (`internal/api/tunnels.go`, `web/index.html`):**
   - Replaced hardcoded port `5201` with a fresh random high port (`20000–59999`) on every Link Test run so DPI rules targeting port `5201` never stall or drop traffic.

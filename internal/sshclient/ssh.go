@@ -521,9 +521,11 @@ func IsExitError(err error) bool {
 }
 
 type SpeedResult struct {
+	Target     string `json:"target,omitempty"`
 	PingMs     string `json:"ping_ms"`
 	DownloadMB string `json:"download_mbps"`
 	UploadMB   string `json:"upload_mbps"`
+	Server     string `json:"server,omitempty"`
 	Error      string `json:"error,omitempty"`
 }
 
@@ -630,12 +632,165 @@ func MeasureOutboundPing(host string, sshPort, agentPort int, peerCode, socksPro
 
 func ParseSpeedOutput(out string) SpeedResult {
 	lines := strings.Split(strings.TrimSpace(out), "\n")
+	for i := len(lines) - 1; i >= 0; i-- {
+		ln := strings.TrimSpace(lines[i])
+		if strings.HasPrefix(ln, "MC_SPD_ERR|") {
+			return SpeedResult{PingMs: "N/A", DownloadMB: "0.0", UploadMB: "0.0", Error: strings.TrimPrefix(ln, "MC_SPD_ERR|")}
+		}
+		if strings.HasPrefix(ln, "MC_SPD_OK|") {
+			parts := strings.Split(strings.TrimPrefix(ln, "MC_SPD_OK|"), "|")
+			if len(parts) >= 3 {
+				sr := SpeedResult{PingMs: strings.TrimSpace(parts[0]), DownloadMB: strings.TrimSpace(parts[1]), UploadMB: strings.TrimSpace(parts[2])}
+				if len(parts) >= 4 {
+					sr.Server = strings.TrimSpace(parts[3])
+				}
+				return sr
+			}
+		}
+	}
 	last := strings.TrimSpace(lines[len(lines)-1])
 	parts := strings.Split(last, "|")
 	if len(parts) < 3 {
 		return SpeedResult{PingMs: "N/A", DownloadMB: "0.0", UploadMB: "0.0", Error: "speedtest failed"}
 	}
-	return SpeedResult{PingMs: parts[0], DownloadMB: parts[1], UploadMB: parts[2]}
+	sr := SpeedResult{PingMs: strings.TrimSpace(parts[0]), DownloadMB: strings.TrimSpace(parts[1]), UploadMB: strings.TrimSpace(parts[2])}
+	if len(parts) >= 4 {
+		sr.Server = strings.TrimSpace(parts[3])
+	}
+	return sr
+}
+
+// BuildServerSpeedtestCmd builds a self-contained shell script that runs Ookla speedtest
+// against an Iran ("iran") or Foreign/Global ("foreign") server, with smart fallback.
+func BuildServerSpeedtestCmd(target string) string {
+	t := strings.ToLower(strings.TrimSpace(target))
+	if t != "iran" && t != "foreign" {
+		return SpeedtestCmd
+	}
+	return fmt.Sprintf(`TARGET="%s"
+SPD_BIN=$(command -v speedtest 2>/dev/null || true)
+[ -z "$SPD_BIN" ] && [ -x /usr/local/bin/speedtest ] && SPD_BIN="/usr/local/bin/speedtest"
+
+parse_ookla_json() {
+  local raw="$1"
+  if command -v python3 >/dev/null 2>&1; then
+    printf '%%s' "$raw" | python3 -c '
+import sys, json
+try:
+  d = json.load(sys.stdin)
+  if d.get("type") != "result": sys.exit(1)
+  p = float(d.get("ping", {}).get("latency", 0) or 0)
+  dl = float(d.get("download", {}).get("bandwidth", 0) or 0) * 8.0 / 1000000.0
+  ul = float(d.get("upload", {}).get("bandwidth", 0) or 0) * 8.0 / 1000000.0
+  sv = d.get("server", {}) or {}
+  name = (sv.get("name") or sv.get("location") or "").replace("|", " ").strip()
+  loc = (sv.get("location") or "").replace("|", " ").strip()
+  lbl = (name + (" · " + loc if loc and loc.lower() not in name.lower() else "")).strip()
+  if dl <= 0 and ul <= 0: sys.exit(1)
+  print("MC_SPD_OK|{:.1f}|{:.1f}|{:.1f}|{}".format(p, dl, ul, lbl))
+except Exception:
+  sys.exit(1)
+' 2>/dev/null
+    return $?
+  elif command -v jq >/dev/null 2>&1; then
+    printf '%%s' "$raw" | jq -r 'select(.type=="result") | "MC_SPD_OK|\((.ping.latency // 0)*10|round/10)|\(((.download.bandwidth // 0)*8/1000000)*10|round/10)|\(((.upload.bandwidth // 0)*8/1000000)*10|round/10)|\(.server.name // "")"' 2>/dev/null
+    return $?
+  fi
+  return 1
+}
+
+run_ookla_id() {
+  local sid="$1"
+  local out=""
+  if [ -n "$sid" ]; then
+    out=$(timeout 24 "$SPD_BIN" --accept-license --accept-gdpr -s "$sid" -f json --progress=no 2>/dev/null || true)
+  else
+    out=$(timeout 24 "$SPD_BIN" --accept-license --accept-gdpr -f json --progress=no 2>/dev/null || true)
+  fi
+  [ -z "$out" ] && return 1
+  local parsed
+  parsed=$(parse_ookla_json "$out" || true)
+  if echo "$parsed" | grep -q '^MC_SPD_OK|'; then
+    echo "$parsed"
+    return 0
+  fi
+  return 1
+}
+
+if [ -n "$SPD_BIN" ]; then
+  IDS=""
+  # 1. Inspect node's local Ookla nearest server list first (fastest when node is in the same region)
+  NEAR=$(timeout 8 "$SPD_BIN" --accept-license --accept-gdpr --servers -f json 2>/dev/null || true)
+  if [ -n "$NEAR" ] && command -v python3 >/dev/null 2>&1; then
+    LOCAL_IDS=$(printf '%%s' "$NEAR" | python3 -c '
+import sys, json
+tgt = sys.argv[1]
+try:
+  d = json.load(sys.stdin)
+  for s in d.get("servers", []):
+    c = str(s.get("country", "")).lower()
+    is_ir = ("iran" in c)
+    if (tgt == "iran" and is_ir) or (tgt == "foreign" and not is_ir):
+      sid = str(s.get("id", "")).strip()
+      if sid.isdigit(): print(sid)
+except Exception:
+  pass
+' "$TARGET" 2>/dev/null | head -n 4 | tr '\n' ' ')
+    IDS="$IDS $LOCAL_IDS"
+  elif [ -n "$NEAR" ] && command -v jq >/dev/null 2>&1; then
+    if [ "$TARGET" = "iran" ]; then
+      LOCAL_IDS=$(printf '%%s' "$NEAR" | jq -r '.servers[]? | select((.country // "" | ascii_downcase) | contains("iran")) | .id' 2>/dev/null | head -n 4 | tr '\n' ' ')
+    else
+      LOCAL_IDS=$(printf '%%s' "$NEAR" | jq -r '.servers[]? | select((.country // "" | ascii_downcase) | contains("iran") | not) | .id' 2>/dev/null | head -n 4 | tr '\n' ' ')
+    fi
+    IDS="$IDS $LOCAL_IDS"
+  fi
+
+  # 2. Query Ookla live server directory for cross-region targets (Foreign->Iran or Iran->Foreign)
+  if [ -z "$(echo "$IDS" | tr -d '[:space:]')" ]; then
+    if [ "$TARGET" = "iran" ]; then
+      API_RAW=$(curl -4 -fsS --max-time 4 "https://www.speedtest.net/api/js/servers?engine=js&search=Tehran&limit=6" 2>/dev/null || true)
+      [ -z "$API_RAW" ] && API_RAW=$(curl -4 -fsS --max-time 4 "https://www.speedtest.net/api/js/servers?engine=js&search=Iran&limit=6" 2>/dev/null || true)
+      API_IDS=$(printf '%%s' "$API_RAW" | grep -oE '"id":"[0-9]+"' | grep -oE '[0-9]+' | head -n 4 | tr '\n' ' ')
+      IDS="$IDS $API_IDS 4317 18512 36220 25335 31489 54379 50666 10076"
+    else
+      API_RAW=$(curl -4 -fsS --max-time 4 "https://www.speedtest.net/api/js/servers?engine=js&search=Frankfurt&limit=6" 2>/dev/null || true)
+      [ -z "$API_RAW" ] && API_RAW=$(curl -4 -fsS --max-time 4 "https://www.speedtest.net/api/js/servers?engine=js&search=Amsterdam&limit=6" 2>/dev/null || true)
+      API_IDS=$(printf '%%s' "$API_RAW" | grep -oE '"id":"[0-9]+"' | grep -oE '[0-9]+' | head -n 4 | tr '\n' ' ')
+      IDS="$IDS $API_IDS 30907 40504 3587 22059 17392 29076 13623 31120"
+    fi
+  fi
+
+  TRIED=""
+  CNT=0
+  for sid in $IDS; do
+    [ -z "$sid" ] && continue
+    case " $TRIED " in *" $sid "*) continue ;; esac
+    TRIED="$TRIED $sid"
+    CNT=$((CNT + 1))
+    [ "$CNT" -gt 4 ] && break
+    if run_ookla_id "$sid"; then
+      exit 0
+    fi
+  done
+fi
+
+# 3. Fallback if Ookla binary is missing or all target IDs failed
+if [ "$TARGET" = "foreign" ]; then
+  ping_ms=$(ping -c 2 -W 2 1.1.1.1 2>/dev/null | awk -F'/' 'END{if(NF>=5) printf "%%.1f", $5; else print "N/A"}')
+  [ -z "$ping_ms" ] && ping_ms="N/A"
+  dl_bps=$(curl -4 -s -o /dev/null --max-time 10 -w '%%{speed_download}' https://speed.cloudflare.com/__down?bytes=10000000 2>/dev/null || echo 0)
+  dl_mbps=$(awk -v b="$dl_bps" 'BEGIN{printf "%%.1f", (b*8)/1000000}')
+  ul_bps=$(dd if=/dev/zero bs=1M count=4 2>/dev/null | curl -4 -s -o /dev/null --max-time 10 -X POST --data-binary @- -w '%%{speed_upload}' https://speed.cloudflare.com/__up 2>/dev/null || echo 0)
+  ul_mbps=$(awk -v b="$ul_bps" 'BEGIN{printf "%%.1f", (b*8)/1000000}')
+  if [ "$dl_mbps" != "0.0" ] || [ "$ul_mbps" != "0.0" ]; then
+    echo "MC_SPD_OK|${ping_ms}|${dl_mbps}|${ul_mbps}|Cloudflare"
+    exit 0
+  fi
+fi
+
+echo "MC_SPD_ERR|Speedtest ($TARGET) failed — ensure Ookla speedtest is installed (Setup -> Fresh Install)"
+`, t)
 }
 
 func RunSpeedtest(t Target) SpeedResult {
