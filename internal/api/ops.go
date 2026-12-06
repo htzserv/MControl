@@ -312,6 +312,10 @@ func (h *Handler) handleUpdateTunnel(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
+	if rMsg := checkReservedManagementPorts(iranSrv, forSrv, tun.TunnelPort, ports); rMsg != "" {
+		fail(w, http.StatusConflict, rMsg)
+		return
+	}
 	if err := h.store.UpdateTunnelFull(tun); err != nil {
 		fail(w, http.StatusInternalServerError, err.Error())
 		return
@@ -328,36 +332,6 @@ func (h *Handler) handleUpdateTunnel(w http.ResponseWriter, r *http.Request) {
 		}
 		if v6F != "" {
 			forSrv.IPv6 = v6F
-		}
-	}
-	if rMsg := checkReservedManagementPorts(iranSrv, forSrv, tun.TunnelPort, ports); rMsg != "" {
-		fail(w, http.StatusConflict, rMsg)
-		return
-	}
-	if existingList, lerr := h.store.ListTunnels(); lerr == nil {
-		newSet := map[int]bool{}
-		for _, p := range ports {
-			newSet[p] = true
-		}
-		var conflicts []string
-		for _, ex := range existingList {
-			if ex.ID == tun.ID || (ex.Status != "active" && ex.Status != "deploying") || ex.IranServerID != tun.IranServerID {
-				continue
-			}
-			if _, epList, perr := normalizePorts(ex.Ports); perr == nil {
-				for _, ep := range epList {
-					if newSet[ep] {
-						conflicts = append(conflicts, fmt.Sprintf("port %d (used by active tunnel %q)", ep, ex.Name))
-					}
-				}
-			}
-			if ex.TunnelPort > 0 && ex.TunnelPort == tun.TunnelPort && (tun.Engine == "backhaul" || tun.Engine == "rathole" || tun.Engine == "paqet") {
-				conflicts = append(conflicts, fmt.Sprintf("control port %d (used by active tunnel %q)", tun.TunnelPort, ex.Name))
-			}
-		}
-		if len(conflicts) > 0 {
-			fail(w, http.StatusConflict, "Port conflict on Iran server: "+strings.Join(conflicts, ", "))
-			return
 		}
 	}
 	// If server(s) were reassigned, clean up the old unit on removed server(s) in background (never blocks if old server is dead/reinstalled)
@@ -416,7 +390,7 @@ systemctl daemon-reload 2>/dev/null || true`, oldUnit, oldUnit, oldUnit, oldIf, 
 	confirmTok := ""
 	if req.CommitConfirmed {
 		confirmTok = fmt.Sprintf("tun_%d_%d", id, time.Now().UnixNano())
-		storePendingTunRollback(confirmTok, prevTun, h)
+		storePendingTunRollback(confirmTok, prevTun, *tun, h)
 	}
 	writeJSON(w, http.StatusOK, map[string]any{
 		"ok":               true,
@@ -427,18 +401,23 @@ systemctl daemon-reload 2>/dev/null || true`, oldUnit, oldUnit, oldUnit, oldIf, 
 	})
 }
 
+type pendingTunRollback struct {
+	prev    db.Tunnel
+	applied db.Tunnel
+}
+
 var (
 	pendingTunMu        sync.Mutex
-	pendingTunRollbacks = map[string]db.Tunnel{}
+	pendingTunRollbacks = map[string]pendingTunRollback{}
 )
 
-func storePendingTunRollback(tok string, prev db.Tunnel, h *Handler) {
+func storePendingTunRollback(tok string, prev, applied db.Tunnel, h *Handler) {
 	pendingTunMu.Lock()
-	pendingTunRollbacks[tok] = prev
+	pendingTunRollbacks[tok] = pendingTunRollback{prev: prev, applied: applied}
 	pendingTunMu.Unlock()
 	time.AfterFunc(60*time.Second, func() {
 		pendingTunMu.Lock()
-		saved, exists := pendingTunRollbacks[tok]
+		entry, exists := pendingTunRollbacks[tok]
 		if exists {
 			delete(pendingTunRollbacks, tok)
 		}
@@ -446,7 +425,33 @@ func storePendingTunRollback(tok string, prev db.Tunnel, h *Handler) {
 		if !exists {
 			return
 		}
+		saved := entry.prev
 		_ = h.store.UpdateTunnelFull(&saved)
+		if entry.applied.IranServerID != saved.IranServerID || entry.applied.ForeignServerID != saved.ForeignServerID {
+			u := fmt.Sprintf("mcontrol-tun-%d", saved.ID)
+			ifN := fmt.Sprintf("mctun%d", saved.ID)
+			sitN := fmt.Sprintf("sit_%s", ifN)
+			tg := fmt.Sprintf("mc_tun_%d", saved.ID)
+			cln := fmt.Sprintf(`systemctl disable --now %s.service 2>/dev/null || true
+rm -f /etc/systemd/system/%s.service /etc/mcontrol/tunnels/%s.* 2>/dev/null || true
+ip link del %s 2>/dev/null || true
+ip tunnel del %s 2>/dev/null || true
+ip link del %s 2>/dev/null || true
+ip tunnel del %s 2>/dev/null || true
+for tbl in nat raw mangle filter; do
+  if iptables-save -t "$tbl" 2>/dev/null | grep -q "%s"; then
+    iptables-save -t "$tbl" 2>/dev/null | grep -v "%s" | iptables-restore -w 5 -T "$tbl" 2>/dev/null || true
+  fi
+done
+systemctl daemon-reload 2>/dev/null || true`, u, u, u, ifN, ifN, sitN, sitN, tg, tg)
+			for _, nid := range []int64{entry.applied.IranServerID, entry.applied.ForeignServerID} {
+				if nid != saved.IranServerID && nid != saved.ForeignServerID {
+					if ns, nerr := h.store.GetServerWithSecret(nid); nerr == nil && ns != nil {
+						go func(srv *db.Server) { _ = h.runOnServer(srv, cln, 12*time.Second) }(ns)
+					}
+				}
+			}
+		}
 		ports := parseOpsPorts(saved.Ports)
 		if len(ports) == 0 {
 			ports = []int{443}

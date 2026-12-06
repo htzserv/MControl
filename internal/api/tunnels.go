@@ -846,54 +846,70 @@ func (h *Handler) handleTestTunnelProtocol(w http.ResponseWriter, r *http.Reques
 
 		spdLbl, spdVal := "", 0.0
 		if sess.isKernel {
-			kSpeed := fmt.Sprintf(`python3 -c "
+			kSpeed := fmt.Sprintf(`python3 -c '
 import socket, time
+mbps = 0.0
 try:
-  s=socket.create_connection((%q, %d), 1.8)
+  s = socket.create_connection(("%s", %d), 2.5)
   s.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
-  s.settimeout(2.5)
-  s.sendall(b'S')
-  buf=b'M'*65536
-  t0=time.time(); sent=0
-  while time.time()-t0 < 1.8:
-    n=s.send(buf)
-    if n <= 0: break
-    sent += n
-  dt=max(time.time()-t0, 0.05)
+  s.settimeout(3.5)
+  s.sendall(b"D")
+  first = s.recv(65536)
+  if first:
+    t0 = time.time()
+    rx = len(first)
+    while time.time() - t0 < 2.2:
+      try:
+        chunk = s.recv(65536)
+        if not chunk:
+          break
+        rx += len(chunk)
+      except socket.timeout:
+        break
+    dt = max(time.time() - t0, 0.08)
+    mbps = (rx * 8.0) / (dt * 1000000.0)
   s.close()
-  print(f'SPEED={(sent*8.0)/(dt*1000000.0):.2f}')
 except Exception:
-  print('SPEED=0')
-" 2>&1`, sess.peerIP, sess.dataPort)
-			spRes := h.runOnServer(sess.iranSrv, kSpeed, 6*time.Second)
+  pass
+print("SPEED=%.2f" % mbps)
+' 2>&1`, sess.peerIP, sess.dataPort)
+			spRes := h.runOnServer(sess.iranSrv, kSpeed, 9*time.Second)
 			for _, ln := range strings.Split(spRes.Output, "\n") {
 				if strings.HasPrefix(strings.TrimSpace(ln), "SPEED=") {
 					spdLbl, spdVal = fmtSpeed(strings.TrimPrefix(strings.TrimSpace(ln), "SPEED="))
 				}
 			}
 		} else if sess.eng == "backhaul" && sess.baseT == "udp" {
-			udpSpeed := fmt.Sprintf(`python3 -c "
+			uHost := sess.okHost
+			if uHost == "" {
+				uHost = "127.0.0.1"
+			}
+			udpSpeed := fmt.Sprintf(`python3 -c '
 import socket, time
-fam = socket.AF_INET6 if %q == '::1' else socket.AF_INET
-addr = (%q, %d)
-s=socket.socket(fam, socket.SOCK_DGRAM)
-s.settimeout(1.2)
-pkt=b'U'*1350
-t0=time.time(); sent=0
-while time.time()-t0 < 1.8:
-  s.sendto(pkt, addr); sent += len(pkt)
-dt=max(time.time()-t0, 0.05)
-rx=sent
+h = "%s"
+fam = socket.AF_INET6 if h == "::1" else socket.AF_INET
+addr = (h, %d)
+s = socket.socket(fam, socket.SOCK_DGRAM)
+s.settimeout(1.5)
+pkt = b"U" * 1350
+t0 = time.time()
+sent = 0
+while time.time() - t0 < 1.8:
+  s.sendto(pkt, addr)
+  sent += len(pkt)
+dt = max(time.time() - t0, 0.05)
+rx = sent
 try:
-  s.sendto(b'DONE', addr)
+  s.sendto(b"DONE", addr)
   rep, _ = s.recvfrom(64)
-  if rep.startswith(b'RX='): rx=int(rep[3:])
+  if rep.startswith(b"RX="):
+    rx = int(rep[3:])
 except Exception:
   pass
 s.close()
-print(f'SPEED={(rx*8.0)/(dt*1000000.0):.2f}')
-" 2>&1`, sess.okHost, sess.okHost, sess.dataPort)
-			spRes := h.runOnServer(sess.iranSrv, udpSpeed, 6*time.Second)
+print("SPEED=%.2f" % ((rx * 8.0) / (dt * 1000000.0)))
+' 2>&1`, uHost, sess.dataPort)
+			spRes := h.runOnServer(sess.iranSrv, udpSpeed, 9*time.Second)
 			for _, ln := range strings.Split(spRes.Output, "\n") {
 				if strings.HasPrefix(strings.TrimSpace(ln), "SPEED=") {
 					spdLbl, spdVal = fmtSpeed(strings.TrimPrefix(strings.TrimSpace(ln), "SPEED="))
@@ -904,31 +920,41 @@ print(f'SPEED={(rx*8.0)/(dt*1000000.0):.2f}')
 			if targetHost == "" {
 				targetHost = "127.0.0.1"
 			}
-			tcpSpeed := fmt.Sprintf(`python3 -c "
+			fallbackHost := "::1"
+			if targetHost == "::1" {
+				fallbackHost = "127.0.0.1"
+			}
+			tcpSpeed := fmt.Sprintf(`python3 -c '
 import socket, time
-sent_mbps = 0.0
-for h in (%q, '::1', '127.0.0.1'):
-  if sent_mbps > 0: break
+mbps = 0.0
+for h in ("%s", "%s"):
+  if mbps > 0:
+    break
   try:
-    s=socket.create_connection((h, %d), 1.8)
+    s = socket.create_connection((h, %d), 2.5)
     s.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
-    s.settimeout(2.5)
-    s.sendall(b'S')
-    buf=b'M'*65536
-    t0=time.time(); sent=0
-    while time.time()-t0 < 1.8:
-      n=s.send(buf)
-      if n <= 0: break
-      sent += n
-    dt=max(time.time()-t0, 0.05)
+    s.settimeout(3.5)
+    s.sendall(b"D")
+    first = s.recv(65536)
+    if first:
+      t0 = time.time()
+      rx = len(first)
+      while time.time() - t0 < 2.2:
+        try:
+          chunk = s.recv(65536)
+          if not chunk:
+            break
+          rx += len(chunk)
+        except socket.timeout:
+          break
+      dt = max(time.time() - t0, 0.08)
+      mbps = (rx * 8.0) / (dt * 1000000.0)
     s.close()
-    if sent > 0:
-      sent_mbps = (sent*8.0)/(dt*1000000.0)
   except Exception:
     pass
-print(f'SPEED={sent_mbps:.2f}')
-" 2>&1`, targetHost, sess.dataPort)
-			spRes := h.runOnServer(sess.iranSrv, tcpSpeed, 6*time.Second)
+print("SPEED=%.2f" % mbps)
+' 2>&1`, targetHost, fallbackHost, sess.dataPort)
+			spRes := h.runOnServer(sess.iranSrv, tcpSpeed, 9*time.Second)
 			for _, ln := range strings.Split(spRes.Output, "\n") {
 				if strings.HasPrefix(strings.TrimSpace(ln), "SPEED=") {
 					spdLbl, spdVal = fmtSpeed(strings.TrimPrefix(strings.TrimSpace(ln), "SPEED="))
@@ -960,6 +986,10 @@ print(f'SPEED={sent_mbps:.2f}')
 	effForID := tun.ForeignServerID
 	if req.ForeignServerID > 0 {
 		effForID = req.ForeignServerID
+	}
+	if effIranID == effForID {
+		fail(w, http.StatusBadRequest, "entry (Iran) and exit (Foreign) servers must be different")
+		return
 	}
 	iranSrv, err := h.store.GetServerWithSecret(effIranID)
 	if err != nil {
@@ -1081,80 +1111,103 @@ done`,
 	iranCmd = strings.ReplaceAll(iranCmd, "sleep 1.4", "sleep 0.45")
 	forCmd = strings.ReplaceAll(forCmd, "sleep 1.4", "sleep 0.45")
 
-	openTestPort := fmt.Sprintf(`iptables -w 2 -I INPUT -p tcp --dport %d -m comment --comment %s -j ACCEPT 2>/dev/null || true
-iptables -w 2 -I INPUT -p udp --dport %d -m comment --comment %s -j ACCEPT 2>/dev/null || true
-ip6tables -w 2 -I INPUT -p tcp --dport %d -m comment --comment %s -j ACCEPT 2>/dev/null || true
-ip6tables -w 2 -I INPUT -p udp --dport %d -m comment --comment %s -j ACCEPT 2>/dev/null || true
-`, ctrlPort, sshclient.ShQuote(testTag), ctrlPort, sshclient.ShQuote(testTag), ctrlPort, sshclient.ShQuote(testTag), ctrlPort, sshclient.ShQuote(testTag))
+	openTestPort := fmt.Sprintf(`for _p in %d %d; do
+  iptables -w 2 -I INPUT -p tcp --dport "$_p" -m comment --comment %s -j ACCEPT 2>/dev/null || true
+  iptables -w 2 -I INPUT -p udp --dport "$_p" -m comment --comment %s -j ACCEPT 2>/dev/null || true
+  ip6tables -w 2 -I INPUT -p tcp --dport "$_p" -m comment --comment %s -j ACCEPT 2>/dev/null || true
+  ip6tables -w 2 -I INPUT -p udp --dport "$_p" -m comment --comment %s -j ACCEPT 2>/dev/null || true
+done
+`, ctrlPort, dataPort, sshclient.ShQuote(testTag), sshclient.ShQuote(testTag), sshclient.ShQuote(testTag), sshclient.ShQuote(testTag))
 
 	baseT, _ := splitTransportIPMode(trans)
 	isKernel := eng == "gre" || eng == "ip6gre" || eng == "ipip" || eng == "vxlan" || eng == "wireguard"
 
-	// Embed the detached Foreign sink directly inside forCmd (all 3 FDs closed so SSH/Peer returns immediately!)
-	// This guarantees Foreign is ALREADY listening before Iran even starts Phase 1 Ping!
+	// Embed the detached Foreign dual-stack sink directly inside forCmd (single-quoted Python, all 3 FDs closed).
+	// Supports 'P' (fast ping), 'D' (1.8s Foreign -> Iran download speed stream), and 'S' (legacy upload sink).
 	var sinkLaunch string
 	if eng == "backhaul" && baseT == "udp" {
 		sinkLaunch = fmt.Sprintf(`
 if command -v python3 >/dev/null 2>&1; then
-  setsid python3 -c "
-import socket, time, os
+  setsid python3 -c '
+import socket, time
 try:
-  s=socket.socket(socket.AF_INET6, socket.SOCK_DGRAM)
+  s = socket.socket(socket.AF_INET6, socket.SOCK_DGRAM)
   s.setsockopt(socket.IPPROTO_IPV6, socket.IPV6_V6ONLY, 0)
   s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
-  s.bind(('::', %d))
+  s.bind(("::", %d))
 except Exception:
-  s=socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+  s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
   s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
-  s.bind(('0.0.0.0', %d))
+  s.bind(("0.0.0.0", %d))
 s.settimeout(1.0)
-end=time.time()+16.0; rx=0
-while time.time()<end:
+end = time.time() + 25.0
+rx = 0
+while time.time() < end:
   try:
     d, addr = s.recvfrom(2048)
-    if d == b'PING': s.sendto(b'OK', addr)
-    elif d == b'DONE': s.sendto(f'RX={rx}'.encode(), addr); break
-    elif d: rx += len(d)
-  except socket.timeout: continue
-  except Exception: break
+    if d == b"PING":
+      s.sendto(b"OK", addr)
+    elif d == b"DONE":
+      s.sendto(("RX=%d" % rx).encode(), addr)
+      break
+    elif d:
+      rx += len(d)
+  except socket.timeout:
+    continue
+  except Exception:
+    break
 s.close()
-" </dev/null >/dev/null 2>&1 &
+' </dev/null >/dev/null 2>&1 &
   echo $! > %s
 fi`, dataPort, dataPort, sinkPidFile)
 	} else {
 		sinkLaunch = fmt.Sprintf(`
 if command -v python3 >/dev/null 2>&1; then
-  setsid python3 -c "
+  setsid python3 -c '
 import socket, time
 try:
-  s=socket.socket(socket.AF_INET6, socket.SOCK_STREAM)
+  s = socket.socket(socket.AF_INET6, socket.SOCK_STREAM)
   s.setsockopt(socket.IPPROTO_IPV6, socket.IPV6_V6ONLY, 0)
   s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
-  s.bind(('::', %d))
+  s.bind(("::", %d))
 except Exception:
-  s=socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+  s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
   s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
-  s.bind(('0.0.0.0', %d))
-s.listen(16); s.settimeout(1.0)
-end=time.time()+16.0
-while time.time()<end:
+  s.bind(("0.0.0.0", %d))
+s.listen(16)
+s.settimeout(1.0)
+end = time.time() + 25.0
+buf = b"M" * 65536
+while time.time() < end:
   try:
     c, _ = s.accept()
-    c.settimeout(3.0)
+    c.settimeout(3.5)
     cmd = c.recv(1)
-    if cmd == b'P':
-      c.sendall(b'OK')
+    if cmd == b"P":
+      c.sendall(b"OK")
       c.close()
-    elif cmd == b'S':
-      while c.recv(65536): pass
+    elif cmd == b"D":
+      t0 = time.time()
+      while time.time() - t0 < 1.8:
+        try:
+          c.sendall(buf)
+        except Exception:
+          break
+      c.close()
+      break
+    elif cmd == b"S":
+      while c.recv(65536):
+        pass
       c.close()
       break
     else:
       c.close()
-  except socket.timeout: continue
-  except Exception: continue
+  except socket.timeout:
+    continue
+  except Exception:
+    continue
 s.close()
-" </dev/null >/dev/null 2>&1 &
+' </dev/null >/dev/null 2>&1 &
   echo $! > %s
 fi`, dataPort, dataPort, sinkPidFile)
 	}
@@ -1194,7 +1247,7 @@ if [ -z "$AVG" ]; then
   [ -z "$AVG" ] && AVG=$(printf '%%s\n' "$RES" | sed -n 's/.*time=\([0-9.]*\).*/\1/p' | head -n1)
 fi
 echo "AVG=${AVG:-FAIL}"`, sshclient.ShQuote(peerIP), testIf, sshclient.ShQuote(peerIP))
-		pRes := h.runOnServer(iranSrv, pingCmd, 6*time.Second)
+		pRes := h.runOnServer(iranSrv, pingCmd, 7*time.Second)
 		for _, ln := range strings.Split(pRes.Output, "\n") {
 			if strings.HasPrefix(strings.TrimSpace(ln), "AVG=") {
 				avgStr = strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(ln), "AVG="))
@@ -1211,26 +1264,31 @@ echo "AVG=${AVG:-FAIL}"`, sshclient.ShQuote(peerIP), testIf, sshclient.ShQuote(p
 		}
 	} else if eng == "backhaul" && baseT == "udp" {
 		time.Sleep(450 * time.Millisecond)
-		udpPing := fmt.Sprintf(`python3 -c "
+		udpPing := fmt.Sprintf(`python3 -c '
 import socket, time
-rtts=[]; ok_h=''
-for h, fam in [('127.0.0.1', socket.AF_INET), ('::1', socket.AF_INET6)]:
-  if rtts: break
+rtts = []
+ok_h = ""
+for h, fam in (("127.0.0.1", socket.AF_INET), ("::1", socket.AF_INET6)):
+  if rtts:
+    break
   for _ in range(2):
     try:
-      s=socket.socket(fam, socket.SOCK_DGRAM)
-      s.settimeout(1.0)
-      t0=time.time()
-      s.sendto(b'PING', (h, %d))
+      s = socket.socket(fam, socket.SOCK_DGRAM)
+      s.settimeout(1.5)
+      t0 = time.time()
+      s.sendto(b"PING", (h, %d))
       d, _ = s.recvfrom(64)
-      dt=(time.time()-t0)*1000.0
+      dt = (time.time() - t0) * 1000.0
       s.close()
-      if d: rtts.append(dt); ok_h=h
-    except Exception: pass
+      if d:
+        rtts.append(dt)
+        ok_h = h
+    except Exception:
+      pass
     time.sleep(0.08)
-print(f'AVG={sum(rtts)/len(rtts):.1f}|HOST={ok_h}' if rtts else 'AVG=FAIL')
-" 2>&1`, dataPort)
-		pRes := h.runOnServer(iranSrv, udpPing, 5*time.Second)
+print(("AVG=%.1f|HOST=%s" % (sum(rtts)/len(rtts), ok_h)) if rtts else "AVG=FAIL")
+' 2>&1`, dataPort)
+		pRes := h.runOnServer(iranSrv, udpPing, 7*time.Second)
 		for _, ln := range strings.Split(pRes.Output, "\n") {
 			ln = strings.TrimSpace(ln)
 			if strings.HasPrefix(ln, "AVG=") {
@@ -1253,39 +1311,47 @@ print(f'AVG={sum(rtts)/len(rtts):.1f}|HOST={ok_h}' if rtts else 'AVG=FAIL')
 			primaryHost, fallbackHost = "::1", "127.0.0.1"
 		}
 		pingCmd := fmt.Sprintf(`if command -v python3 >/dev/null 2>&1; then
-  python3 -c "
+  python3 -c '
 import socket, time
-rtts=[]; ok_h=''
-for h in (%q, %q):
-  if ok_h: break
+rtts = []
+ok_h = ""
+for h in ("%s", "%s"):
+  if ok_h:
+    break
   for att in range(3):
     try:
-      t0=time.time()
-      s=socket.create_connection((h, %d), 1.0)
+      t0 = time.time()
+      s = socket.create_connection((h, %d), 1.8)
       s.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
-      s.settimeout(1.0)
-      s.sendall(b'P')
-      d=s.recv(4)
-      dt=(time.time()-t0)*1000.0
+      s.settimeout(1.8)
+      s.sendall(b"P")
+      d = s.recv(4)
+      dt = (time.time() - t0) * 1000.0
       s.close()
-      if d: rtts.append(dt); ok_h=h; break
+      if d:
+        rtts.append(dt)
+        ok_h = h
+        break
     except Exception:
-      if att < 2: time.sleep(0.25)
+      if att < 2:
+        time.sleep(0.25)
 if ok_h:
   for _ in range(2):
     try:
-      t0=time.time()
-      s=socket.create_connection((ok_h, %d), 1.0)
+      t0 = time.time()
+      s = socket.create_connection((ok_h, %d), 1.8)
       s.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
-      s.settimeout(1.0)
-      s.sendall(b'P')
-      d=s.recv(4)
-      dt=(time.time()-t0)*1000.0
+      s.settimeout(1.8)
+      s.sendall(b"P")
+      d = s.recv(4)
+      dt = (time.time() - t0) * 1000.0
       s.close()
-      if d: rtts.append(dt)
-    except Exception: pass
-print(f'AVG={sum(rtts)/len(rtts):.1f}|HOST={ok_h}' if rtts else 'AVG=FAIL')
-" 2>&1
+      if d:
+        rtts.append(dt)
+    except Exception:
+      pass
+print(("AVG=%.1f|HOST=%s" % (sum(rtts)/len(rtts), ok_h)) if rtts else "AVG=FAIL")
+' 2>&1
 else
   EST=$(ss -Htn state established "( sport = :%d or dport = :%d )" 2>/dev/null | wc -l | tr -d '[:space:]')
   if [ "${EST:-0}" -gt 0 ] 2>/dev/null; then
@@ -1295,7 +1361,7 @@ else
     echo "AVG=FAIL"
   fi
 fi`, primaryHost, fallbackHost, dataPort, dataPort, ctrlPort, ctrlPort, ctrlPort, ctrlPort, primaryHost)
-		pRes := h.runOnServer(iranSrv, pingCmd, 6*time.Second)
+		pRes := h.runOnServer(iranSrv, pingCmd, 9*time.Second)
 		for _, ln := range strings.Split(pRes.Output, "\n") {
 			ln = strings.TrimSpace(ln)
 			if strings.HasPrefix(ln, "AVG=") {
@@ -1342,7 +1408,7 @@ echo "EST=${EST:-0}|RTT=${RTT:-}"`, ctrlPort, ctrlPort, ctrlPort, ctrlPort)
 	}
 
 	msLbl := fmtPing(avgStr)
-	// If caller requested 2-phase mode (phase == "ping"), save warm session with 16s auto-cleanup and return Ping IMMEDIATELY!
+	// If caller requested 2-phase mode (phase == "ping"), save warm session with 25s auto-cleanup and return Ping IMMEDIATELY!
 	if phase == "ping" {
 		sid := fmt.Sprintf("pt-%d-%d", id, time.Now().UnixNano())
 		sess := &protoTestSession{
@@ -1356,7 +1422,7 @@ echo "EST=${EST:-0}|RTT=${RTT:-}"`, ctrlPort, ctrlPort, ctrlPort, ctrlPort)
 			peerIP:      peerIP,
 			cleanupSide: cleanupSide,
 		}
-		sess.timer = time.AfterFunc(16*time.Second, func() { h.cleanupProtoSession(sid, sess) })
+		sess.timer = time.AfterFunc(25*time.Second, func() { h.cleanupProtoSession(sid, sess) })
 		protoTestMu.Lock()
 		protoTestSess[sid] = sess
 		protoTestMu.Unlock()

@@ -28,7 +28,7 @@
       }
       if (c && c.light) document.documentElement.classList.add('mc-pre-light');
     }
-    if (window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true) { location.replace('./?pwa=1'); return; }
+    if ((window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true) && !/[?&]pwa=1(?:&|$)/.test(location.search)) { history.replaceState(null, '', location.pathname + (location.search ? location.search + '&pwa=1' : '?pwa=1')); }
     if (location.search.indexOf('mode=') !== -1 || location.hash === '#dashboard') {
       history.replaceState(null, '', location.pathname);
     }
@@ -5316,7 +5316,7 @@ body.tp-srv-grid #tab-servers .srv-row-wrap.open {
 }
 
 /* ═══════════════════════════════════════════════════════════════════════════
-   MControl v1.0.4.19 — Comprehensive Responsive & Mobile-First Layout System
+   MControl v1.0.5 — Comprehensive Responsive & Mobile-First Layout System
    ═══════════════════════════════════════════════════════════════════════════ */
 html, body {
   max-width: 100%;
@@ -13161,6 +13161,15 @@ body.light-mode .te-trow.st-ok { color: #059669; }
 body.light-mode .te-trow.st-err { color: #dc2626; }
 
 
+/* Hide bottom floating pills whenever #app is hidden (Login / Initial Setup screens) */
+body:has(#app[style*="display:none"]) #btn-mc-act-center,
+body:has(#app[style*="display: none"]) #btn-mc-act-center,
+body:has(#app[style*="display:none"]) #tab-settings-fab,
+body:has(#app[style*="display: none"]) #tab-settings-fab,
+body:has(#app[style*="display:none"]) #mc-act-center,
+body:has(#app[style*="display: none"]) #mc-act-center {
+  display: none !important;
+}
 /* ═════════ BOTTOM-LEFT NOTIFICATION CENTER PILL & UPWARD SLIDE DRAWER ═════════ */
 /* Uniform pill identical to .tab-settings-fab; clean 10px gap above button; smooth upward slide-out drawer */
 #btn-mc-act-center.mc-notif-fab {
@@ -13424,6 +13433,151 @@ body.light-mode .srv-vbtn.v-reinstalled {
 .ri-choice-btn.is-del:hover { border-color: #ef4444; }
 .ri-choice-btn strong { font-size: .84rem; }
 .ri-choice-btn span { font-size: .74rem; color: var(--muted); line-height: 1.45; }
+
+
+/* ═════════ v1.0.5 WEB-APP & PWA LAYERING, RTL, SAFE-AREA & LIGHT-MODE POLISH ═════════ */
+/* 1. Harmonized z-index hierarchy:
+      #chrome = 1000 < floating pills/drawer/toasts (1040-1060) < ALL modals & sidebars (1120-2000) < Login/Setup (3000) */
+#btn-mc-act-center.mc-notif-fab {
+  z-index: 1045 !important;
+  bottom: calc(16px + env(safe-area-inset-bottom, 0px)) !important;
+}
+#mc-act-center {
+  z-index: 1050 !important;
+  bottom: calc(64px + env(safe-area-inset-bottom, 0px)) !important;
+  height: min(520px, calc(100dvh - 150px - env(safe-area-inset-bottom, 0px))) !important;
+}
+#mc-act-center.show {
+  max-height: min(520px, calc(100dvh - 150px - env(safe-area-inset-bottom, 0px))) !important;
+}
+#mc-task-toasts {
+  z-index: 1040 !important;
+  bottom: calc(66px + env(safe-area-inset-bottom, 0px)) !important;
+}
+
+/* 2. Physical right-locking for .tab-settings-fab, .fab-tun & #m4-srv-rep-dock so RTL Persian NEVER collides with bottom-left Notification Center */
+.tab-settings-fab {
+  inset-inline-start: auto !important;
+  inset-inline-end: auto !important;
+  left: auto !important;
+  right: 18px !important;
+  bottom: calc(16px + env(safe-area-inset-bottom, 0px)) !important;
+  z-index: 1045 !important;
+}
+.fab-tun {
+  inset-inline-start: auto !important;
+  inset-inline-end: auto !important;
+  left: auto !important;
+  right: 20px !important;
+  bottom: calc(66px + env(safe-area-inset-bottom, 0px)) !important;
+  z-index: 1040 !important;
+}
+#m4-srv-rep-dock {
+  inset-inline-start: auto !important;
+  inset-inline-end: auto !important;
+  left: auto !important;
+  right: 18px !important;
+  bottom: calc(64px + env(safe-area-inset-bottom, 0px)) !important;
+  z-index: 1060 !important;
+}
+
+/* 3. Unify #mc-float-alerts on the LEFT side & respect safe-area-inset-top */
+#mc-float-alerts {
+  inset-inline-start: auto !important;
+  inset-inline-end: auto !important;
+  left: 18px !important;
+  right: auto !important;
+  top: calc(74px + env(safe-area-inset-top, 0px)) !important;
+  z-index: 1055 !important;
+}
+
+/* 4. Prevent #pwa-install-banner from overlapping bottom pills or appearing on Login/Setup */
+#pwa-install-banner {
+  bottom: calc(64px + env(safe-area-inset-bottom, 0px)) !important;
+}
+body:has(#app[style*="display:none"]) #pwa-install-banner,
+body:has(#app[style*="display: none"]) #pwa-install-banner,
+body:has(#app[style*="display:none"]) #m4-srv-rep-dock,
+body:has(#app[style*="display: none"]) #m4-srv-rep-dock {
+  display: none !important;
+}
+
+/* 5. High-contrast Light Mode glass surfaces for drawers, toasts, popovers & reinstall choices */
+body.light-mode #mc-act-center,
+body.light-mode .mc-tt-card,
+body.light-mode #m4-bin-tip,
+body.light-mode #m4-dom-tip,
+body.light-mode #mc-tun-tip,
+body.light-mode .mc-fa-card {
+  background: color-mix(in srgb, var(--surface, #ffffff) 96%, #f8fafc) !important;
+  box-shadow: 0 18px 42px -12px rgba(15, 23, 42, .18), 0 2px 8px rgba(15, 23, 42, .06) !important;
+}
+body.light-mode .mc-ac-head {
+  background: rgba(15, 23, 42, .025);
+}
+.ri-fix-lbl { color: #34d399; }
+.ri-del-lbl { color: #f87171; }
+body.light-mode .ri-fix-lbl { color: #059669; }
+body.light-mode .ri-del-lbl { color: #dc2626; }
+
+/* 6. Mobile & Standalone PWA Safe-Area + 100dvh Responsive Refinements */
+@media (max-width: 860px) {
+  #btn-mc-act-center.mc-notif-fab {
+    bottom: calc(78px + env(safe-area-inset-bottom, 0px)) !important;
+    left: 12px !important;
+  }
+  .tab-settings-fab {
+    bottom: calc(78px + env(safe-area-inset-bottom, 0px)) !important;
+    right: 12px !important;
+  }
+  .fab-tun {
+    bottom: calc(126px + env(safe-area-inset-bottom, 0px)) !important;
+    right: 14px !important;
+  }
+  #m4-srv-rep-dock {
+    bottom: calc(124px + env(safe-area-inset-bottom, 0px)) !important;
+    right: 12px !important;
+  }
+  #mc-act-center {
+    left: 12px !important;
+    bottom: calc(124px + env(safe-area-inset-bottom, 0px)) !important;
+    height: min(440px, calc(100dvh - 200px - env(safe-area-inset-bottom, 0px))) !important;
+  }
+  #mc-act-center.show {
+    max-height: min(440px, calc(100dvh - 200px - env(safe-area-inset-bottom, 0px))) !important;
+  }
+  #mc-task-toasts {
+    left: 12px !important;
+    bottom: calc(124px + env(safe-area-inset-bottom, 0px)) !important;
+  }
+  #pwa-install-banner {
+    bottom: calc(126px + env(safe-area-inset-bottom, 0px)) !important;
+  }
+}
+@media (max-width: 640px) {
+  #mc-float-alerts {
+    top: calc(62px + env(safe-area-inset-top, 0px)) !important;
+    left: 10px !important;
+    right: 10px !important;
+    width: auto !important;
+  }
+  #mc-act-center {
+    left: 10px !important;
+    right: 10px !important;
+    bottom: calc(124px + env(safe-area-inset-bottom, 0px)) !important;
+    width: auto !important;
+    height: min(400px, calc(100dvh - 196px - env(safe-area-inset-bottom, 0px))) !important;
+  }
+  #mc-act-center.show {
+    max-height: min(400px, calc(100dvh - 196px - env(safe-area-inset-bottom, 0px))) !important;
+  }
+  #mc-task-toasts {
+    left: 10px !important;
+    right: 10px !important;
+    width: auto !important;
+    bottom: calc(124px + env(safe-area-inset-bottom, 0px)) !important;
+  }
+}
 
 </style>
 </head>
@@ -13948,7 +14102,7 @@ body.light-mode .srv-vbtn.v-reinstalled {
       <div class="login-theme-drawer" id="login-apk-drawer" style="text-align:start;">
         <div class="flexw" style="justify-content:space-between; margin-bottom:8px;">
           <span style="font-size:.75rem; font-weight:800; color:var(--accent);" id="login-apk-title"><span class="mc-vi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="2" width="14" height="20" rx="2"/><line x1="12" y1="18" x2="12.01" y2="18"/></svg></span> Download MControl Android App</span>
-          <span class="badge b-ok mono" style="font-size:.64rem;">v1.0.4.19</span>
+          <span class="badge b-ok mono" style="font-size:.64rem;">v1.0.5</span>
         </div>
         <div style="display:grid; grid-template-columns:1fr 1fr; gap:6px;">
           <a id="lapk-stable-ir" class="btn btn-sky btn-sm" style="text-align:center; text-decoration:none; font-size:.72rem; padding:7px 8px;" href="https://c107328.parspack.net/c107328/MControl/MControl-Android-latest.apk" target="_blank" rel="noopener">🇮🇷 Stable (Iran)</a>
@@ -13990,7 +14144,7 @@ body.light-mode .srv-vbtn.v-reinstalled {
     </div>
     <button type="button" class="ver-bubble" id="nav-ver-bubble" onclick="openUpdateModal()" title="Version &amp; Updates">
       <span class="ver-dot" id="nav-ver-dot"></span>
-      <span class="mono" id="nav-ver-lbl">v1.0.4.19</span>
+      <span class="mono" id="nav-ver-lbl">v1.0.5</span>
       <span class="ver-upd-drawer" id="nav-ver-drawer">
         <span class="ver-upd-sep">•</span>
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5"/><path d="m5 12 7-7 7 7"/></svg>
@@ -15245,7 +15399,7 @@ body.light-mode .srv-vbtn.v-reinstalled {
                 <h4 style="color:var(--accent); margin:0;" id="apk-card-title"><span class="mc-vi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="2" width="14" height="20" rx="2"/><line x1="12" y1="18" x2="12.01" y2="18"/></svg></span> MControl Android App (APK)</h4>
                 <div class="hint" style="margin:3px 0 0;" id="apk-card-sub">Download native MControl Android app — Stable &amp; Rolling Beta from Iran Mirror or GitHub.</div>
               </div>
-              <span class="badge b-ok mono" id="apk-card-ver">v1.0.4.19</span>
+              <span class="badge b-ok mono" id="apk-card-ver">v1.0.5</span>
             </div>
             <div class="row2" style="gap:12px;">
               <!-- Stable Channel -->
@@ -19503,6 +19657,7 @@ function switchTab(name) {
     openTabSettings(name);
   }
 }
+function openModal(id) { const el = $(id); if (el) el.classList.add('active'); }
 function closeModal(id) { if (id === 'term-modal' && typeof closePtyTerm === 'function') closePtyTerm(); const el = $(id); if (el) el.classList.remove('active'); }
 
 /* ═══════════════ servers ═══════════════ */
@@ -27212,9 +27367,12 @@ function showPwaNetPill(online) {
 window.addEventListener('offline', () => showPwaNetPill(false));
 window.addEventListener('online', () => {
   showPwaNetPill(true);
-  if (typeof loadServers === 'function' && token) syncNavTabsFromServer();
-  syncTabPrefsFromServer(); if (typeof syncSrvGroupsFromServer === "function") syncSrvGroupsFromServer();
-  loadServers();
+  if (token) {
+    if (typeof syncNavTabsFromServer === 'function') syncNavTabsFromServer();
+    if (typeof syncTabPrefsFromServer === 'function') syncTabPrefsFromServer();
+    if (typeof syncSrvGroupsFromServer === 'function') syncSrvGroupsFromServer();
+    if (typeof loadServers === 'function') loadServers();
+  }
 });
 
 // Service Worker Registration + Live Update Prompt
@@ -27241,9 +27399,10 @@ if ('serviceWorker' in navigator) {
       });
     });
   }).catch(() => {});
+  const _hadSwCtrl = !!navigator.serviceWorker.controller;
   let _swReloaded = false;
   navigator.serviceWorker.addEventListener('controllerchange', () => {
-    if (_swReloaded) return;
+    if (!_hadSwCtrl || _swReloaded) return;
     _swReloaded = true;
     location.reload();
   });
@@ -27254,13 +27413,21 @@ if ('serviceWorker' in navigator) {
   let startY = 0, pulling = false, dy = 0;
   const ptr = $('pwa-ptr');
   if (!ptr) return;
+  const _ptrReset = () => {
+    pulling = false; dy = 0;
+    ptr.classList.remove('pulling', 'refreshing');
+    ptr.style.opacity = '0';
+    ptr.style.transform = 'translate(-50%, -70px) scale(.7)';
+  };
   window.addEventListener('touchstart', e => {
-    if (window.scrollY > 2 || document.querySelector('.modal-bg.active')) return;
+    if (window.scrollY > 2 || document.querySelector('.modal-bg.active, .tp-drawer-wrap.active, #mc-act-center.show, #mc-cmd-bg.show')) return;
+    if (e.target && e.target.closest && e.target.closest('.modal-box, .mc-ac-body, .tm-shell, .pty-screen, .fm-list, .tp-drawer-box, textarea, pre, select, input')) return;
     if (e.touches && e.touches.length === 1) {
       startY = e.touches[0].clientY;
       pulling = true; dy = 0;
     }
   }, { passive: true });
+  window.addEventListener('touchcancel', _ptrReset, { passive: true });
   window.addEventListener('touchmove', e => {
     if (!pulling || !e.touches || !e.touches.length) return;
     dy = e.touches[0].clientY - startY;
@@ -27297,10 +27464,7 @@ if ('serviceWorker' in navigator) {
   }, { passive: true });
 })();
 document.addEventListener('keydown', e => {
-  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
-    e.preventDefault();
-    openCmdPalette();
-  } else if (e.key === 'Escape' && $('cmdk-modal') && $('cmdk-modal').classList.contains('active')) {
+  if (e.key === 'Escape' && $('cmdk-modal') && $('cmdk-modal').classList.contains('active')) {
     closeModal('cmdk-modal');
   }
 });
@@ -27517,6 +27681,11 @@ async function saveEditedTunnel(forceSkipPretest) {
   const isKernel = ['gre','ip6gre','ipip','vxlan','wireguard'].includes(selEng);
   const selTrans = isBH ? (($('te-trans') && $('te-trans').value) || 'tcp') : 'raw';
   const selIpMode = (($('te-ipmode') && $('te-ipmode').value) || (_teOrigMeta ? _teOrigMeta.ipMode : 'v4')).toLowerCase();
+  const _chkEp = (typeof getTeEndpointPayload === 'function') ? getTeEndpointPayload() : null;
+  if (_chkEp && _chkEp.iran_server_id > 0 && _chkEp.iran_server_id === _chkEp.foreign_server_id) {
+    toast((typeof lang !== 'undefined' && lang === 'fa') ? 'سرور ورودی و خروجی نمی‌توانند یکسان باشند' : 'Entry and Exit servers must be different', true);
+    return;
+  }
   const switchingProto = isEditProtoSwitched();
 
   const btn = $('btn-te-save');
@@ -39584,6 +39753,11 @@ async function testEditedTunnelProtocol() {
   const id = +($('te-id') && $('te-id').value);
   if (!id) return;
   const fa = (typeof lang !== 'undefined' && lang === 'fa');
+  const _chkTestEp = (typeof getTeEndpointPayload === 'function') ? getTeEndpointPayload() : null;
+  if (_chkTestEp && _chkTestEp.iran_server_id > 0 && _chkTestEp.iran_server_id === _chkTestEp.foreign_server_id) {
+    toast(fa ? 'سرور ورودی و خروجی نمی‌توانند یکسان باشند' : 'Entry and Exit servers must be different', true);
+    return;
+  }
   const selEng = ($('te-engine') && $('te-engine').value) || (_teOrigMeta ? _teOrigMeta.engine : 'backhaul');
   const selTrans = ($('te-trans') && $('te-trans').value) || 'tcp';
   const selIpMode = ($('te-ipmode') && $('te-ipmode').value) || 'v4';
@@ -40644,10 +40818,10 @@ async function refreshOverviewStorageBoxCard() {
 
 
 <!-- SERVER REINSTALLED / HOST KEY CHANGED 2-STEP RECOVERY MODAL -->
-<div class="modal-bg" id="mc-reinstall-modal" onclick="if(event.target===this) closeModal('mc-reinstall-modal')">
-  <div class="modal-box" style="max-width:500px;">
-    <div class="modal-head">
-      <h3 id="ri-title" style="color:#fb923c; display:flex; align-items:center; gap:8px;">
+<div class="modal-bg" id="mc-reinstall-modal" style="z-index:1195;" onclick="if(event.target===this) closeModal('mc-reinstall-modal')">
+  <div class="card modal-box" style="max-width:500px;">
+    <div class="toolbar" style="margin-bottom:12px;">
+      <h3 id="ri-title" style="color:#f97316; display:flex; align-items:center; gap:8px; margin:0;">
         <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M21 2l-2 2m-7.61 7.61a5.5 5.5 0 1 1-7.778 7.778 5.5 5.5 0 0 1 7.777-7.777zm0 0L15.5 7.5m0 0l3 3L22 7l-3-3m-3.5 3.5L19 4"/></svg>
         <span id="ri-title-txt">Server Reinstalled</span>
       </h3>
@@ -40673,7 +40847,7 @@ async function refreshOverviewStorageBoxCard() {
         <input type="password" id="ri-pass" autocomplete="new-password" placeholder="Enter new SSH password...">
       </div>
       <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap; border-top:1px solid var(--border); padding-top:12px;">
-        <button type="button" class="btn btn-bad btn-sm" id="btn-ri-wipe" onclick="wipeReinstalledServer()">
+        <button type="button" class="btn btn-danger btn-sm" id="btn-ri-wipe" onclick="wipeReinstalledServer()">
           <span id="ri-wipe-lbl">Delete Server &amp; All Data</span>
         </button>
         <button type="button" class="btn btn-sky" id="btn-ri-next" onclick="advanceReinstallStep()">
@@ -40688,11 +40862,11 @@ async function refreshOverviewStorageBoxCard() {
       <div class="ri-tun-chips mono" id="ri-tun-chips"></div>
       <div style="display:flex; flex-direction:column; gap:10px; margin-bottom:14px;">
         <button type="button" class="ri-choice-btn is-fix" id="btn-ri-fix-tuns" onclick="reconfigureReinstalledServer('rebuild')">
-          <strong id="ri-fix-title" style="color:#34d399;">✔ Fix &amp; Rebuild Tunnels on This Server</strong>
+          <strong id="ri-fix-title" class="ri-fix-lbl">✔ Fix &amp; Rebuild Tunnels on This Server</strong>
           <span id="ri-fix-sub">Reset SSH key, install Peer Agent &amp; cores, and automatically rebuild all linked tunnels with this server.</span>
         </button>
         <button type="button" class="ri-choice-btn is-del" id="btn-ri-del-tuns" onclick="reconfigureReinstalledServer('delete')">
-          <strong id="ri-del-title" style="color:#f87171;">✖ Delete All Linked Tunnels</strong>
+          <strong id="ri-del-title" class="ri-del-lbl">✖ Delete All Linked Tunnels</strong>
           <span id="ri-del-sub">Reconnect server cleanly, install Peer Agent &amp; cores, and remove all old tunnels attached to this server (both sides).</span>
         </button>
       </div>
@@ -40700,7 +40874,7 @@ async function refreshOverviewStorageBoxCard() {
         <button type="button" class="btn btn-ghost btn-sm" onclick="showReinstallStep(1)">
           <span id="ri-back-lbl">↩ Back</span>
         </button>
-        <button type="button" class="btn btn-bad btn-sm" onclick="wipeReinstalledServer()">
+        <button type="button" class="btn btn-danger btn-sm" onclick="wipeReinstalledServer()">
           <span id="ri-wipe-lbl2">Delete Server Completely</span>
         </button>
       </div>
@@ -40912,9 +41086,10 @@ function renderSrvReinstalledBtn(s, collapsedMode) {
     const msg = fa
       ? `سرور «${s.name || s.host}» ری‌اینستال شده و کلید SSH آن تغییر کرده است. برای اتصال و تصمیم‌گیری درباره تانل‌ها کلیک کنید.`
       : `Server "${s.name || s.host}" was reinstalled (SSH host key changed). Click to reconnect and choose what to do with tunnels.`;
-    if (typeof mcNotifyAdd === 'function') {
-      try { mcNotifyAdd({ title: lbl, detail: msg, kind: 'warn' }); } catch (e) {}
-    } else if (typeof toast === 'function') {
+    if (typeof mcPushCenterNotif === 'function') {
+      try { mcPushCenterNotif('offline', lbl, msg, () => openServerReinstalledModal(id)); } catch (e) {}
+    }
+    if (typeof toast === 'function') {
       toast(msg, true);
     }
   }
@@ -41057,7 +41232,11 @@ async function wipeReinstalledServer() {
   const btn = $('btn-ri-wipe');
   if (btn) btn.disabled = true;
   try {
-    const r = await api('api/servers/' + id, 'DELETE');
+    const linked = getLinkedTunnelsForServer(id);
+    for (const tu of linked) {
+      try { await api('api/tunnels/' + tu.id, 'DELETE'); } catch (e) {}
+    }
+    const r = await api('api/servers/' + id + '?mode=uninstall_all', 'DELETE');
     if (r && r.ok) {
       delete _mcNotifiedReinstalled[id];
       closeModal('mc-reinstall-modal');

@@ -2,15 +2,15 @@
 
 # MControl
 
-**Unified Multi-Server, Multi-Engine Tunnel & DNS Control Plane**  
-*Designed with MDesign • Go Backend • PWA Web UI • Android Companion App*
+**Unified Multi-Server, Multi-Engine Tunnel, DNS & Fleet Control Plane**  
+*MDesign Web App & Standalone PWA • Single-Binary Go Backend • Android Companion App*
 
-[![Version](https://img.shields.io/badge/version-v1.0.4.19-2563eb?style=for-the-badge)](./VERSION)
-[![Go](https://img.shields.io/badge/Go-1.22+-00ADD8?style=for-the-badge&logo=go&logoColor=white)](https://go.dev)
-[![PWA](https://img.shields.io/badge/PWA-Ready-10b981?style=for-the-badge)](./web/manifest.json)
+[![Version](https://img.shields.io/badge/version-v1.0.5_Stable-2563eb?style=for-the-badge)](./VERSION)
+[![Go](https://img.shields.io/badge/Go-1.23+-00ADD8?style=for-the-badge&logo=go&logoColor=white)](https://go.dev)
+[![PWA](https://img.shields.io/badge/PWA-Standalone_Ready-10b981?style=for-the-badge)](./web/manifest.json)
 [![Android](https://img.shields.io/badge/Android-APK-3DDC84?style=for-the-badge&logo=android&logoColor=white)](./app)
 
-[فارسی (Persian README)](./README.fa.md) • [Full Documentation (EN)](./docs/DOCS.md) • [مستندات کامل (FA)](./docs/DOCS.fa.md) • [Changelog](./CHANGELOG.md)
+[Full Engineering Documentation (EN)](./docs/DOCS.md) • [API Reference (217 Routes)](./docs/API-REFERENCE.md) • [Interactive Docs Site](./docs-site/index.html) • [Changelog](./CHANGELOG.md) • [فارسی](./README.fa.md)
 
 </div>
 
@@ -18,19 +18,20 @@
 
 ## Overview
 
-**MControl** is a self-hosted control plane built for managing fleets of Linux servers, deploying high-stability tunnels between entry (Iran) and exit (Foreign) nodes, automating Cloudflare & ArvanCloud DNS records, and operating SSH/Peer sessions from a single fast interface.
+**MControl** is a self-hosted Go control plane running on a single central **Master Server** with zero web panels installed on managed nodes. It orchestrates Iran and Foreign Linux servers over **SSH** or the encrypted **Peer Agent v4.1**, deploys high-throughput multi-engine tunnels, automates Cloudflare & ArvanCloud DNS records, monitors uptime, and provides a built-in WebSocket PTY terminal & SFTP file manager—packaged as a responsive **MDesign** Progressive Web App (PWA) and native Android companion app.
 
-## Core Capabilities
+## Key Capabilities (v1.0.5)
 
 | Module | Highlights |
 | :--- | :--- |
-| **Tunnel Orchestration** | Backhaul (standard & MUX with distinct electric-blue badges), Rathole, Xray Core, Paqet, and Realm. Full IPv4, IPv6, and mixed `IPv6 ⇄ IPv4` / `IPv4 ⇄ IPv6` support with per-side stack badges. |
-| **Port Conflict Guard** | Real-time pre-deploy, edit, and start checks combining database state and live `ss -tulnp` inspection to prevent port collisions (`409 Conflict`). |
-| **Fault-Tolerant Engine Setup** | One-by-one binary installation with ELF header & exit-code (`126/127`) verification, instant Master Cache fallback, live progress popover (`ⓘ`), **Fresh Install** (preserves & restarts active tunnels), and **Clean Uninstall**. |
-| **Live Server Replacement** | Replace a server IP from **Edit Server** with one-click automatic DNS (`A`/`AAAA`) IP swapping across Cloudflare & ArvanCloud and full tunnel redeployment inside a minimizable live progress modal. |
-| **Cloudflare & ArvanCloud DNS** | Instant subdomain/record creation, independent auto-sync intervals, automatic server IP matching, 3-row domain filtering (`All` / `Cloudflare` / `ArvanCloud`), and direct API setup guides. |
-| **Termius-Style Terminal** | Built-in web SSH terminal with unified `+` quick-connect bar (`user@ip:port`) and saved SSH Keychain profiles. |
-| **Adaptive MDesign UI** | Advanced v2, Classic, and Simple PWA modes; 4 curated navigation layouts (`Island dock`, `Floating glass bar`, `Floating top`, `Floating left`); persistent theme sync; smart `>5` tab icon compaction. |
+| **Multi-Engine Tunnels** | **Backhaul** & **Backhaul MUX**, official pre-built **Rathole** (`glibc` + `libssl3`/`libssl3t64` + BBR/16MB TCP tuning), **Paqet**, **Xray Core**, **Realm**, and Kernel tunnels (**GRE / IP6GRE / VXLAN / WireGuard**). Full IPv4, IPv6, `v64`, and `v46` support. |
+| **Live Tunnel Editor & 2-Phase Test** | Instant 2-phase isolated **Ping ➔ Speed** protocol tester (zero buffering, embedded detached Foreign sink), role-filtered **Iran/Foreign server swap**, per-side **IPv4/IPv6** selectors, port-conflict (`409`) & reserved-port guards, and **60s Commit-Confirmed** auto-rollback. |
+| **OS Reinstall & Live Replace** | Automatic `HOST KEY CHANGED` detection on both SSH and offline Peer Agent nodes, amber-orange **Server Reinstalled** recovery button, 2-step **Fix & Rebuild Tunnels** vs. **Delete All Linked Tunnels** workflow, and fail-fast **Live Server Replacement** with automatic DNS IP swapping. |
+| **Fault-Tolerant Core Delivery** | 4-tier atomic binary delivery (Master Cache ➔ ParsPack Iran Mirror ➔ GitHub Bundle ➔ OS package fallback), live `ⓘ` version popover, **Fresh Install**, and **Remove Cores Only**. |
+| **Cloudflare & ArvanCloud DNS** | Multi-provider DNS CRUD, automatic server IP matching, zero-touch DNS IP replacement, Smart DNS Failover, and live RDAP/WHOIS domain expiry tracking. |
+| **Master Outbound (Xray 26+)** | Isolated `mcontrol-outbound.service` (`127.0.0.1:10808`) with multi-node subscription import and `leastPing` load balancing so Iran Master nodes reach Foreign VPSs, GitHub, Cloudflare, and Telegram reliably. |
+| **Terminal, SFTP & Storage Box** | Multi-tab WebSocket PTY terminal, draggable split-pane broadcast, SSH Keychain, SFTP editor, Server-to-Server copy, and **Master Storage Box** for fleet-wide `/root` SSL & file pushes. |
+| **MDesign Web App & PWA** | Advanced v2 and Simple modes, clean top-right utility bar, bottom-left slide-up **Notification Center**, bottom-right **Tab Settings**, `Ctrl+K` Command Palette, Service Worker v2 offline fallback, controlled updates, and mobile safe-area / `100dvh` standalone polish. |
 
 ## Quick Installation
 
@@ -38,16 +39,15 @@
 bash <(curl -fsSL https://raw.githubusercontent.com/htzserv/MControl/main/install.sh)
 ```
 
-After installation, open the panel URL printed in your terminal and sign in with your configured credentials.
+For Iran Master hosts using the ParsPack mirror directly:
 
-## Architecture
-
-- **Master Panel (`main.go`, `internal/`):** Single static Go binary with embedded web assets, SQLite storage, SSH/Peer client, and SaaS multi-tenant router.
-- **Peer Agent (`cmd/mcontrol-agent`):** Lightweight encrypted agent for fast metrics, tunnel control, and reduced SSH overhead.
-- **Web & PWA (`web/`):** Zero-build-step responsive frontend with Service Worker caching (`sw.js`).
-- **Android App (`app/`):** Native Kotlin/Jetpack Compose client with background outage monitoring.
+```bash
+MC_SOURCE=mirror bash <(curl -fsSL https://raw.githubusercontent.com/htzserv/MControl/main/install.sh)
+```
 
 ## Documentation
 
-- [English Technical & User Guide](./docs/DOCS.md)
-- [راهنمای کامل فارسی](./docs/DOCS.fa.md)
+- **[Complete Engineering Guide (31 Chapters, EN)](./docs/DOCS.md)** — Architecture, installation, Peer Agent v4.1, Rathole/Backhaul/Kernel tuning, 2-phase testing, Live Replace, OS reinstall recovery, DNS, Outbound, Firewall Guard, PWA, recipes, and troubleshooting.
+- **[API Reference (EN)](./docs/API-REFERENCE.md)** — Complete inventory of all 217 HTTP/WebSocket routes and v1.0.5 payload contracts.
+- **[Interactive Docs Site](./docs-site/index.html)** — Searchable GitHub Pages documentation portal with interactive install command builder and 10-point production checklist.
+- **[Changelog](./CHANGELOG.md)** — Complete release history.

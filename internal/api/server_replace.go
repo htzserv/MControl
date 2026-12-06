@@ -367,7 +367,7 @@ func (h *Handler) executeServerReplaceLiveJob(
 		_ = h.store.SetGeo(id, newGeo.Country, newGeo.CountryCode, newGeo.Datacenter)
 	}
 
-	probeRes, _ := h.probeServer(id)
+	probeRes, probeErr := h.probeServer(id)
 	updatedSrv, _ := h.store.GetServerWithSecret(id)
 	newV4 := strings.TrimSpace(req.Host)
 	newV6 := ""
@@ -379,8 +379,16 @@ func (h *Handler) executeServerReplaceLiveJob(
 			newV6 = strings.TrimSpace(updatedSrv.IPv6)
 		}
 	}
-	if probeRes != nil && probeRes.Error != "" {
-		setStep("srv_update", "failed", "SSH/connection failed: "+probeRes.Error)
+	probeErrMsg := ""
+	if probeErr != nil {
+		probeErrMsg = probeErr.Error()
+	} else if probeRes == nil {
+		probeErrMsg = "empty probe response"
+	} else if probeRes.Error != "" {
+		probeErrMsg = probeRes.Error
+	}
+	if probeErrMsg != "" {
+		setStep("srv_update", "failed", "SSH/connection failed: "+probeErrMsg)
 		updJob(func(j *ServerReplaceJob) {
 			for i := range j.Steps {
 				if j.Steps[i].Key != "srv_update" && j.Steps[i].State == "pending" {
@@ -392,9 +400,9 @@ func (h *Handler) executeServerReplaceLiveJob(
 			j.Done = true
 			j.OK = false
 			j.Percent = 100
-			j.Error = "Server connection failed: " + probeRes.Error
-			j.Stage = "Stopped: cannot connect to server (" + probeRes.Error + ")"
-			j.StageFa = "توقف عملیات: اتصال به سرور برقرار نشد (" + probeRes.Error + ")"
+			j.Error = "Server connection failed: " + probeErrMsg
+			j.Stage = "Stopped: cannot connect to server (" + probeErrMsg + ")"
+			j.StageFa = "توقف عملیات: اتصال به سرور برقرار نشد (" + probeErrMsg + ")"
 		})
 		return
 	}

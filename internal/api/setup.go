@@ -2164,11 +2164,11 @@ if command -v apt-get >/dev/null 2>&1; then
   for pkg in ca-certificates curl unzip jq iproute2 iptables socat; do
     dpkg -s "$pkg" >/dev/null 2>&1 || MISSING="$MISSING $pkg"
   done
-  if ! ldconfig -p 2>/dev/null | grep -q 'libssl\.so\.3'; then
-    MISSING="$MISSING libssl3"
-  fi
   if [ -n "$MISSING" ]; then
     timeout 25 apt-get $APT_OPTS install -y -qq $MISSING >/dev/null 2>&1 || true
+  fi
+  if ! ldconfig -p 2>/dev/null | grep -q 'libssl\.so\.3'; then
+    timeout 20 apt-get $APT_OPTS install -y -qq libssl3 >/dev/null 2>&1 || timeout 20 apt-get $APT_OPTS install -y -qq libssl3t64 >/dev/null 2>&1 || true
   fi
   VER=$(apt-get --version 2>&1 | head -n 1 | grep -oE '[0-9]+\.[0-9]+(\.[0-9]+)?' | head -n 1)
   echo "MC_ENG_OK|${VER:-OK}"

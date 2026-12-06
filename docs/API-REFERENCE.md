@@ -1,58 +1,47 @@
-# API and Feature Inventory (Developer Reference)
+# MControl API Reference (v1.0.5 Stable)
 
-This page is a route inventory, not a public API stability promise. Routes are registered in `internal/api/api.go`; authenticated routes use the panel authentication middleware unless noted. Request/response schemas should be read from the corresponding handler before writing an external client.
+Complete HTTP and WebSocket route inventory auto-extracted from `internal/api/api.go` (**217 routes** across **32 route groups**). Authenticated endpoints require either the session cookie or `Authorization: Bearer <token>`.
 
-| Area | Route families / capabilities |
-|---|---|
-| Setup & Auth | `/api/setup/*`, `/api/login`, `/api/logout`, password and 2FA-related settings |
-| Local Master | local stats, logs, speedtest, tweaks, cache cleanup, restart and local terminal/files |
-| Backup | `/api/backup/db`, `/api/backup/inspect`, `/api/backup/restore` |
-| Servers | CRUD, test, probe, ping, geo, replace-live, IPv6 resolution, Iran reachability, pair/unpair, Agent update/key rotation |
-| UI preferences | navigation tabs, tab preferences, server groups, theme and UI mode |
-| Remote operations | SSH/Agent exec, services, ports, firewall, server setup, tweaks and rebuild recovery |
-| Terminal & files | WebSocket terminal tickets, local/remote terminal, local files, server upload/download, SFTP and server-to-server copy |
-| Tunnels | CRUD, actions, live pings, metrics, traffic reset, port checks, protocol tests, link tests, speedtests, benchmarks, multi-hop and Smart Tunnel |
-| DNS & Expiry | Cloudflare and ArvanCloud configuration, sync, record CRUD, bulk actions, and `/api/cloudflare/expiry` (RDAP/WHOIS) |
-| Storage Box | `/api/storage-box/list`, `upload`, `download`, `file`, and `push` (Master local + multi-server `/root` copy) |
-| Monitoring | monitor management, checks, incidents, uptime notification settings and public status options |
-| Outbound | Xray install, config save, subscription fetch, test, stop, logs and real delay |
-| Telegram | bot status, save, test and backup notification |
-| Operations | scheduler, fleet execution, audit, services and automation |
-| Security | Guard scan/apply/confirm/disable, firewall confirmation and master lock |
-| Pro / fleet | topology, reachability matrix, script vault, tags, quotas, edge scan, failover test, SSL sync, panel sync and metrics history |
-| Datacenter | provider config, server listing/options, create, action and import |
-| Updates/cache | update check/install/status, bundle manifest, binary status, master bundle sync and cache management |
+## Key v1.0.5 Endpoint Contracts
 
-## Integration cautions
+| Endpoint | Purpose | Key Request / Response Fields |
+| :--- | :--- | :--- |
+| `POST /api/tunnels/{id}/test-protocol` | Instant 2-phase isolated Ping ➔ Speed protocol test | Phase 1: `{"engine","transport","ip_mode","phase":"ping","iran_server_id","foreign_server_id"}` ➔ `{"ok","ping_ms","session_id"}`. Phase 2: `{"phase":"speed","session_id"}` ➔ `{"ok","speed_mbps","speed_val"}`. |
+| `PUT /api/tunnels/{id}` | Live edit, server reassignment & IPv4/IPv6 mode swap | Supports `iran_server_id`, `foreign_server_id`, `transport`, `ip_mode`, `ports`, `tunnel_port`, `token`, `commit_confirmed` (60s auto-rollback with cleanup of swapped servers). Pre-validates reserved management ports and returns `409 Conflict` before mutating SQLite. |
+| `POST /api/servers/{id}/replace/live` | Fail-fast Live Server Replace & 2-Step OS Reinstall recovery | Supports `force_reinstall`, `rebuild_tunnels`, `delete_tunnels`, `update_domains`, `username`, `port`, `secret`. Polled via `GET /api/servers/{id}/replace/live`. |
+| `POST /api/servers/{id}/hostkey/reset` | Reset pinned SSH host key & unpair stale Peer state | Clears `host_key`, unpairs dead `peer` mode, clears TLS pin & binary cache, then probes SSH immediately. |
+| `DELETE /api/servers/{id}?mode=...` | Remove server (`panel_only` / `unpair_only` / `unpair_keep_tunnels` / `uninstall_all`) | `uninstall_all` removes Peer Agent, tunnel units, interfaces, iptables rules, and DB records. |
+| `GET/POST /api/storage-box/*` | Master Storage Box file vault & fleet `/root` push | `list`, `upload`, `download`, `file` (DELETE), and `push` (multi-server copy). |
 
-- Do not assume routes are stable across releases without checking the matching source version.
-- Never expose API tokens, session tickets, Agent keys, passwords or private keys in logs.
-- WebSocket terminal ticket routes have different authentication flow from ordinary JSON endpoints; follow the UI implementation.
-- Destructive endpoints require explicit confirmation and should not be called by unattended automation without safeguards.
+## Integration Cautions
 
-## Complete route inventory (auto-generated)
+- Never log SSH passwords, private keys, API tokens, Peer codes, or WebSocket tickets.
+- Destructive endpoints (`DELETE /api/servers/{id}`, `delete_tunnels: true`, Firewall Guard apply) require explicit user confirmation.
+- WebSocket terminal sessions require a short-lived ticket from `POST /api/ws-ticket` or `POST /api/ws-custom-ticket`.
 
-### /api/agents
+## Complete Route Inventory (217 Routes)
+
+### `/api/agents` (1)
 
 - `POST /api/agents/canary-rollout`
 
-### /api/audit
+### `/api/audit` (1)
 
 - `GET /api/audit`
 
-### /api/backup
+### `/api/backup` (3)
 
 - `GET /api/backup/db`
 - `POST /api/backup/inspect`
 - `POST /api/backup/restore`
 
-### /api/cache
+### `/api/cache` (3)
 
 - `POST /api/cache/delete`
 - `GET /api/cache/list`
 - `POST /api/cache/upload`
 
-### /api/cloudflare
+### `/api/cloudflare` (9)
 
 - `POST /api/cloudflare/bulk-delete`
 - `POST /api/cloudflare/bulk-proxy`
@@ -64,11 +53,11 @@ This page is a route inventory, not a public API stability promise. Routes are r
 - `GET /api/cloudflare/status`
 - `POST /api/cloudflare/sync`
 
-### /api/custom
+### `/api/custom` (1)
 
 - `GET /api/custom/ws-term`
 
-### /api/datacenters
+### `/api/datacenters` (7)
 
 - `POST /api/datacenters/action`
 - `POST /api/datacenters/config`
@@ -78,15 +67,15 @@ This page is a route inventory, not a public API stability promise. Routes are r
 - `GET /api/datacenters/servers`
 - `GET /api/datacenters/status`
 
-### /api/files
+### `/api/files` (1)
 
 - `POST /api/files/copy-between`
 
-### /api/fleet
+### `/api/fleet` (1)
 
 - `POST /api/fleet/exec`
 
-### /api/license
+### `/api/license` (5)
 
 - `POST /api/license/activate`
 - `POST /api/license/clear`
@@ -94,7 +83,7 @@ This page is a route inventory, not a public API stability promise. Routes are r
 - `GET /api/license/status`
 - `POST /api/license/sync`
 
-### /api/local
+### `/api/local` (12)
 
 - `POST /api/local/clean-cache`
 - `POST /api/local/exec`
@@ -109,15 +98,15 @@ This page is a route inventory, not a public API stability promise. Routes are r
 - `GET /api/local/tweak/status`
 - `GET /api/local/ws-term`
 
-### /api/login
+### `/api/login` (1)
 
 - `POST /api/login`
 
-### /api/logout
+### `/api/logout` (1)
 
 - `POST /api/logout`
 
-### /api/monitors
+### `/api/monitors` (10)
 
 - `GET /api/monitors`
 - `POST /api/monitors`
@@ -130,12 +119,12 @@ This page is a route inventory, not a public API stability promise. Routes are r
 - `PUT /api/monitors/{id}`
 - `POST /api/monitors/{id}/check`
 
-### /api/ops
+### `/api/ops` (2)
 
 - `GET /api/ops/automation`
 - `POST /api/ops/automation`
 
-### /api/outbound
+### `/api/outbound` (8)
 
 - `POST /api/outbound/install`
 - `GET /api/outbound/logs`
@@ -146,11 +135,11 @@ This page is a route inventory, not a public API stability promise. Routes are r
 - `POST /api/outbound/sub/fetch`
 - `POST /api/outbound/test`
 
-### /api/password
+### `/api/password` (1)
 
 - `POST /api/password`
 
-### /api/pro
+### `/api/pro` (14)
 
 - `POST /api/pro/edge-scan`
 - `POST /api/pro/failover/test`
@@ -167,7 +156,7 @@ This page is a route inventory, not a public API stability promise. Routes are r
 - `POST /api/pro/tags`
 - `GET /api/pro/topology`
 
-### /api/profiles
+### `/api/profiles` (8)
 
 - `GET /api/profiles/ports`
 - `POST /api/profiles/ports`
@@ -178,13 +167,13 @@ This page is a route inventory, not a public API stability promise. Routes are r
 - `DELETE /api/profiles/ssh/{id}`
 - `PUT /api/profiles/ssh/{id}`
 
-### /api/scheduler
+### `/api/scheduler` (3)
 
 - `DELETE /api/scheduler`
 - `GET /api/scheduler`
 - `POST /api/scheduler`
 
-### /api/servers
+### `/api/servers` (52)
 
 - `GET /api/servers`
 - `POST /api/servers`
@@ -239,7 +228,7 @@ This page is a route inventory, not a public API stability promise. Routes are r
 - `POST /api/servers/{id}/unpair`
 - `GET /api/servers/{id}/ws-term`
 
-### /api/settings
+### `/api/settings` (10)
 
 - `GET /api/settings`
 - `POST /api/settings`
@@ -252,14 +241,14 @@ This page is a route inventory, not a public API stability promise. Routes are r
 - `POST /api/settings/tls`
 - `POST /api/settings/tls/acme`
 
-### /api/setup
+### `/api/setup` (4)
 
 - `GET /api/setup/bundle-manifest`
 - `POST /api/setup/complete`
 - `GET /api/setup/status`
 - `POST /api/setup/sync-master`
 
-### /api/storage-box
+### `/api/storage-box` (5)
 
 - `GET /api/storage-box/download`
 - `DELETE /api/storage-box/file`
@@ -267,14 +256,14 @@ This page is a route inventory, not a public API stability promise. Routes are r
 - `POST /api/storage-box/push`
 - `POST /api/storage-box/upload`
 
-### /api/telegram
+### `/api/telegram` (4)
 
 - `POST /api/telegram/backup`
 - `POST /api/telegram/save`
 - `GET /api/telegram/status`
 - `POST /api/telegram/test`
 
-### /api/tunnels
+### `/api/tunnels` (31)
 
 - `GET /api/tunnels`
 - `POST /api/tunnels`
@@ -308,7 +297,7 @@ This page is a route inventory, not a public API stability promise. Routes are r
 - `POST /api/tunnels/{id}/test-protocol`
 - `POST /api/tunnels/{id}/traffic/reset`
 
-### /api/ui
+### `/api/ui` (10)
 
 - `GET /api/ui/mode`
 - `POST /api/ui/mode`
@@ -321,27 +310,26 @@ This page is a route inventory, not a public API stability promise. Routes are r
 - `GET /api/ui/theme`
 - `POST /api/ui/theme`
 
-### /api/update
+### `/api/update` (4)
 
 - `GET /api/update/check`
 - `POST /api/update/remote`
 - `GET /api/update/status`
 - `POST /api/update/upload`
 
-### /api/users
+### `/api/users` (2)
 
 - `GET /api/users/viewer`
 - `POST /api/users/viewer`
 
-### /api/ws-custom-ticket
+### `/api/ws-custom-ticket` (1)
 
 - `POST /api/ws-custom-ticket`
 
-### /api/ws-term
+### `/api/ws-term` (1)
 
 - `POST /api/ws-term/close`
 
-### /api/ws-ticket
+### `/api/ws-ticket` (1)
 
 - `POST /api/ws-ticket`
-
