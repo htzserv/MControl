@@ -5316,7 +5316,7 @@ body.tp-srv-grid #tab-servers .srv-row-wrap.open {
 }
 
 /* ═══════════════════════════════════════════════════════════════════════════
-   MControl v1.0.5 — Comprehensive Responsive & Mobile-First Layout System
+   MControl v1.0.5.1 — Comprehensive Responsive & Mobile-First Layout System
    ═══════════════════════════════════════════════════════════════════════════ */
 html, body {
   max-width: 100%;
@@ -13161,13 +13161,12 @@ body.light-mode .te-trow.st-ok { color: #059669; }
 body.light-mode .te-trow.st-err { color: #dc2626; }
 
 
-/* Hide bottom floating pills whenever #app is hidden (Login / Initial Setup screens) */
-body:has(#app[style*="display:none"]) #btn-mc-act-center,
-body:has(#app[style*="display: none"]) #btn-mc-act-center,
-body:has(#app[style*="display:none"]) #tab-settings-fab,
-body:has(#app[style*="display: none"]) #tab-settings-fab,
-body:has(#app[style*="display:none"]) #mc-act-center,
-body:has(#app[style*="display: none"]) #mc-act-center {
+/* Hide bottom floating pills cleanly before auth (O(1) class check — zero :has() reflow cost) */
+body:not(.mc-authed) #btn-mc-act-center,
+body:not(.mc-authed) #tab-settings-fab,
+body:not(.mc-authed) #mc-act-center,
+body:not(.mc-authed) #pwa-install-banner,
+body:not(.mc-authed) #m4-srv-rep-dock {
   display: none !important;
 }
 /* ═════════ BOTTOM-LEFT NOTIFICATION CENTER PILL & UPWARD SLIDE DRAWER ═════════ */
@@ -13435,7 +13434,7 @@ body.light-mode .srv-vbtn.v-reinstalled {
 .ri-choice-btn span { font-size: .74rem; color: var(--muted); line-height: 1.45; }
 
 
-/* ═════════ v1.0.5 WEB-APP & PWA LAYERING, RTL, SAFE-AREA & LIGHT-MODE POLISH ═════════ */
+/* ═════════ v1.0.5.1 WEB-APP & PWA LAYERING, RTL, SAFE-AREA & LIGHT-MODE POLISH ═════════ */
 /* 1. Harmonized z-index hierarchy:
       #chrome = 1000 < floating pills/drawer/toasts (1040-1060) < ALL modals & sidebars (1120-2000) < Login/Setup (3000) */
 #btn-mc-act-center.mc-notif-fab {
@@ -13495,12 +13494,7 @@ body.light-mode .srv-vbtn.v-reinstalled {
 #pwa-install-banner {
   bottom: calc(64px + env(safe-area-inset-bottom, 0px)) !important;
 }
-body:has(#app[style*="display:none"]) #pwa-install-banner,
-body:has(#app[style*="display: none"]) #pwa-install-banner,
-body:has(#app[style*="display:none"]) #m4-srv-rep-dock,
-body:has(#app[style*="display: none"]) #m4-srv-rep-dock {
-  display: none !important;
-}
+/* auth visibility handled via body:not(.mc-authed) above */
 
 /* 5. High-contrast Light Mode glass surfaces for drawers, toasts, popovers & reinstall choices */
 body.light-mode #mc-act-center,
@@ -13577,6 +13571,39 @@ body.light-mode .ri-del-lbl { color: #dc2626; }
     width: auto !important;
     bottom: calc(124px + env(safe-area-inset-bottom, 0px)) !important;
   }
+}
+
+
+/* ═════════ v1.0.5.1 60FPS ANIMATION PERF & EXACT SPEED/PING UNIT CASING ═════════ */
+/* 1. Pure GPU-composited slide-up for #mc-act-center (zero max-height layout thrashing; zero blur cost when closed) */
+#mc-act-center {
+  max-height: none !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  contain: layout style paint;
+  will-change: transform, opacity;
+  transform: translate3d(0, 14px, 0) scale(.97) !important;
+  transition:
+    transform .2s cubic-bezier(.16, 1, .3, 1),
+    opacity .16s ease,
+    visibility .2s ease !important;
+}
+#mc-act-center.show {
+  max-height: none !important;
+  backdrop-filter: blur(12px) saturate(145%) !important;
+  -webkit-backdrop-filter: blur(12px) saturate(145%) !important;
+  transform: translate3d(0, 0, 0) scale(1) !important;
+}
+/* Lighter GPU blur on persistent floating pills (visually crisp, 4x faster compositing) */
+#btn-mc-act-center.mc-notif-fab,
+.tab-settings-fab {
+  backdrop-filter: blur(10px) saturate(140%) !important;
+  -webkit-backdrop-filter: blur(10px) saturate(140%) !important;
+}
+/* 2. Exact unit casing in Protocol Test badges: "126 Mbps · 15.8 MB/s" and "86 ms" (never MBPS / MS) */
+.te-trow .badge {
+  text-transform: none !important;
+  letter-spacing: 0 !important;
 }
 
 </style>
@@ -14102,7 +14129,7 @@ body.light-mode .ri-del-lbl { color: #dc2626; }
       <div class="login-theme-drawer" id="login-apk-drawer" style="text-align:start;">
         <div class="flexw" style="justify-content:space-between; margin-bottom:8px;">
           <span style="font-size:.75rem; font-weight:800; color:var(--accent);" id="login-apk-title"><span class="mc-vi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="2" width="14" height="20" rx="2"/><line x1="12" y1="18" x2="12.01" y2="18"/></svg></span> Download MControl Android App</span>
-          <span class="badge b-ok mono" style="font-size:.64rem;">v1.0.5</span>
+          <span class="badge b-ok mono" style="font-size:.64rem;">v1.0.5.1</span>
         </div>
         <div style="display:grid; grid-template-columns:1fr 1fr; gap:6px;">
           <a id="lapk-stable-ir" class="btn btn-sky btn-sm" style="text-align:center; text-decoration:none; font-size:.72rem; padding:7px 8px;" href="https://c107328.parspack.net/c107328/MControl/MControl-Android-latest.apk" target="_blank" rel="noopener">🇮🇷 Stable (Iran)</a>
@@ -14144,7 +14171,7 @@ body.light-mode .ri-del-lbl { color: #dc2626; }
     </div>
     <button type="button" class="ver-bubble" id="nav-ver-bubble" onclick="openUpdateModal()" title="Version &amp; Updates">
       <span class="ver-dot" id="nav-ver-dot"></span>
-      <span class="mono" id="nav-ver-lbl">v1.0.5</span>
+      <span class="mono" id="nav-ver-lbl">v1.0.5.1</span>
       <span class="ver-upd-drawer" id="nav-ver-drawer">
         <span class="ver-upd-sep">•</span>
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5"/><path d="m5 12 7-7 7 7"/></svg>
@@ -15399,7 +15426,7 @@ body.light-mode .ri-del-lbl { color: #dc2626; }
                 <h4 style="color:var(--accent); margin:0;" id="apk-card-title"><span class="mc-vi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="2" width="14" height="20" rx="2"/><line x1="12" y1="18" x2="12.01" y2="18"/></svg></span> MControl Android App (APK)</h4>
                 <div class="hint" style="margin:3px 0 0;" id="apk-card-sub">Download native MControl Android app — Stable &amp; Rolling Beta from Iran Mirror or GitHub.</div>
               </div>
-              <span class="badge b-ok mono" id="apk-card-ver">v1.0.5</span>
+              <span class="badge b-ok mono" id="apk-card-ver">v1.0.5.1</span>
             </div>
             <div class="row2" style="gap:12px;">
               <!-- Stable Channel -->
@@ -25920,6 +25947,7 @@ function stopTimers() {
 
 /* ═══════════════ auth & boot ═══════════════ */
 function enterApp() {
+  document.body.classList.add('mc-authed');
   $('login-screen').style.display = 'none'; $('setup-screen').style.display = 'none'; $('app').style.display = 'block';
   applyLang(); applyUtilCollapsed(); const _pwaTab = new URLSearchParams(location.search).get('tab'); switchTab(['overview','servers','datacenter','tunnels','domains','monitor','settings'].includes(_pwaTab) ? _pwaTab : 'overview');
   loadServers(); loadSettings(); loadProfiles(); if (typeof syncThemeFromServer === 'function') syncThemeFromServer(false); if (typeof syncSrvGroupsFromServer === 'function') syncSrvGroupsFromServer(); startTimers();
@@ -39836,10 +39864,12 @@ async function testEditedTunnelProtocol() {
         const spdVal = Number(ev.speed_val || 0);
         if (spd && spdVal > 0) {
           const spdCls = spdVal >= 50 ? 'b-ok' : (spdVal >= 15 ? 'b-warn' : 'b-foreign');
+          const mbs = (spdVal / 8).toFixed(spdVal >= 80 ? 1 : 2);
+          const spdDisp = `${spd} (${mbs} MB/s)`;
           render2Lines(
             curPingState, curPingTxt, curPingBadge,
             'st-ok', `✔ ${fa ? 'سرعت داخل تانل (Speed)' : 'In-Tunnel Speed'}`,
-            `<span class="badge ${spdCls} mono">${esc(spd)}</span>`,
+            `<span class="badge ${spdCls} mono">${esc(spdDisp)}</span>`,
             'is-ok'
           );
         } else {

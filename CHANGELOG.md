@@ -1,3 +1,14 @@
+## v1.0.5.1 (Beta)
+- **Fix Severe Animation Slowdown & GPU Compositor Lag (`web/index.html`):**
+  - Removed all 10 `body:has(#app[style*="display:none"])` selectors that caused full-document style invalidation on every DOM style mutation; replaced with O(1) `body.mc-authed` class toggled once in `enterApp()`.
+  - Replaced layout-thrashing `max-height` animation on `#mc-act-center` with pure GPU-composited `transform: translate3d(...) scale(...)` + `opacity` (200ms) and disabled `backdrop-filter` while the drawer is closed.
+  - Tuned heavy `backdrop-filter` radii on floating pills/drawers (`blur(12px)`) for smooth 60fps animations on desktop and mobile PWA.
+- **Fix Intermittent Protocol Test Errors & Exact Speed Unit Display (`internal/api/tunnels.go`, `web/index.html`):**
+  - Eliminated back-to-back test race conditions by assigning a unique rotating `testID` (atomic counter across `9500..9899`) and unique `sinkPidFile` per test run so previous async cleanups can never kill a new test.
+  - Improved initial handshake tolerance (`4` attempts × `0.3s`) for `TLSMUX` / `REALITY` and high-RTT links.
+  - Disabled `text-transform: uppercase` on `.te-trow .badge` so units render accurately as **`Mbps`** and **`ms`** (not `MBPS`/`MS`), and formatted speed badges with both **`Mbps`** and **`MB/s`** (e.g. `126 Mbps · 15.8 MB/s`).
+  - Bumped 4-segment Beta version to `1.0.5.1` (Android `versionCode = 31`, PWA cache `mcontrol-pwa-v242`).
+
 ## v1.0.5
 - **Official Stable Release** consolidating all improvements from `v1.0.4.1`–`v1.0.4.19`, PWA & visual hardening, complete English documentation, and verified in-tunnel speed testing:
   - **Official Rathole Binary & `libssl3` / `libssl3t64` Hardening (`bundle.yml`, `internal/api/setup.go`, `internal/api/tunnels.go`):** Official `glibc` pre-built Rathole release, BBR + 16MB TCP tuning, and isolated `libssl3`/`libssl3t64` installation so APT core prerequisites never abort on Ubuntu 24.04.

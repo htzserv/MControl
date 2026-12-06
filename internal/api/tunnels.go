@@ -762,6 +762,7 @@ type protoTestSession struct {
 
 var (
 	protoTestMu   sync.Mutex
+	protoTestSeq  int64
 	protoTestSess = map[string]*protoTestSession{}
 )
 
@@ -1042,15 +1043,19 @@ print("SPEED={:.2f}".format(mbps))
 		}
 	}
 
-	testID := int64(9900 + (id % 80))
-	ctrlPort := 45200 + int((time.Now().UnixNano()/1000)%3500)
-	dataPort := 51200 + int((time.Now().UnixNano()/1000)%3500)
-	testSub := fmt.Sprintf("10.10.%d", 242+int(id%8))
+	protoTestMu.Lock()
+	protoTestSeq++
+	seq := protoTestSeq
+	protoTestMu.Unlock()
+	testID := int64(9500 + ((id*7 + seq) % 390))
+	ctrlPort := 45200 + int((time.Now().UnixNano()/1000+seq*37)%3500)
+	dataPort := 51200 + int((time.Now().UnixNano()/1000+seq*53)%3500)
+	testSub := fmt.Sprintf("10.10.%d", 240+int(seq%12))
 	testUnit := fmt.Sprintf("mcontrol-tun-%d", testID)
 	testIf := fmt.Sprintf("mctun%d", testID)
 	testSit := fmt.Sprintf("sit_%s", testIf)
 	testTag := fmt.Sprintf("mc_tun_%d", testID)
-	sinkPidFile := fmt.Sprintf("/tmp/mc-ptsink-%d.pid", testID)
+	sinkPidFile := fmt.Sprintf("/tmp/mc-ptsink-%d-%d.pid", testID, seq)
 
 	cleanupSide := fmt.Sprintf(`if [ -f %s ]; then kill $(cat %s) 2>/dev/null || true; rm -f %s; fi
 systemctl stop %s.service 2>/dev/null || true
@@ -1318,12 +1323,12 @@ ok_h = ""
 for h in ("%s", "%s"):
   if ok_h:
     break
-  for att in range(3):
+  for att in range(4):
     try:
       t0 = time.time()
-      s = socket.create_connection((h, %d), 1.8)
+      s = socket.create_connection((h, %d), 2.0)
       s.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
-      s.settimeout(1.8)
+      s.settimeout(2.0)
       s.sendall(b"P")
       d = s.recv(4)
       dt = (time.time() - t0) * 1000.0
@@ -1333,8 +1338,8 @@ for h in ("%s", "%s"):
         ok_h = h
         break
     except Exception:
-      if att < 2:
-        time.sleep(0.25)
+      if att < 3:
+        time.sleep(0.32)
 if ok_h:
   for _ in range(2):
     try:
