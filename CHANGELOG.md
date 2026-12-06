@@ -1,3 +1,11 @@
+## v1.0.5.2 (Beta)
+- **Fix Servers Tab Lag & 60fps GPU Optimization (`web/index.html`):**
+  - Eliminated 100+ nested `backdrop-filter: blur(18px)` layers inside `#tab-servers` by removing redundant `backdrop-filter` from `.srv-vbtn` action buttons (already 94% opaque) and `.srv-row-wrap` cards, and tuning `.srv-country-dock` blur to `8px`.
+  - Removed the redundant `.srv-list:has(.srv-row-wrap.open)` selector and added CSS layout/style containment (`contain: layout style`) to `.srv-row-wrap` so hovering or expanding one server card never triggers reflow on sibling cards.
+  - Made `.srv-detail-body` expand/collapse snappy (`0.18s` instead of sluggish `0.4s` max-height + padding thrashing).
+  - Optimized `renderServers()` to avoid building and replacing `#overview-grid` while on the Servers tab (and vice versa), and added HTML diff-skipping (`_lastSrvHtml` / `_lastOvHtml`) so live polling never wipes/rebuilds unchanged server cards or re-triggers `MutationObserver` unnecessarily.
+  - Bumped 4-segment Beta version to `1.0.5.2` (Android `versionCode = 32`, PWA cache `mcontrol-pwa-v243`).
+
 ## v1.0.5.1 (Beta)
 - **Fix Severe Animation Slowdown & GPU Compositor Lag (`web/index.html`):**
   - Removed all 10 `body:has(#app[style*="display:none"])` selectors that caused full-document style invalidation on every DOM style mutation; replaced with O(1) `body.mc-authed` class toggled once in `enterApp()`.

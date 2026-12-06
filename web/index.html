@@ -4587,9 +4587,7 @@ body.tp-srv-ob-badge .srv-ob-badge { display: none !important; }
   margin-inline: auto;
   transition: width .2s ease;
 }
-.srv-list:has(.srv-row-wrap.open) {
-  width: 100%;
-}
+/* .srv-list already width: 100% — removed redundant :has() selector */
 .srv-list > .srv-row-wrap {
   width: 100%;
 }
@@ -5316,7 +5314,7 @@ body.tp-srv-grid #tab-servers .srv-row-wrap.open {
 }
 
 /* ═══════════════════════════════════════════════════════════════════════════
-   MControl v1.0.5.1 — Comprehensive Responsive & Mobile-First Layout System
+   MControl v1.0.5.2 — Comprehensive Responsive & Mobile-First Layout System
    ═══════════════════════════════════════════════════════════════════════════ */
 html, body {
   max-width: 100%;
@@ -13434,7 +13432,7 @@ body.light-mode .srv-vbtn.v-reinstalled {
 .ri-choice-btn span { font-size: .74rem; color: var(--muted); line-height: 1.45; }
 
 
-/* ═════════ v1.0.5.1 WEB-APP & PWA LAYERING, RTL, SAFE-AREA & LIGHT-MODE POLISH ═════════ */
+/* ═════════ v1.0.5.2 WEB-APP & PWA LAYERING, RTL, SAFE-AREA & LIGHT-MODE POLISH ═════════ */
 /* 1. Harmonized z-index hierarchy:
       #chrome = 1000 < floating pills/drawer/toasts (1040-1060) < ALL modals & sidebars (1120-2000) < Login/Setup (3000) */
 #btn-mc-act-center.mc-notif-fab {
@@ -13574,7 +13572,7 @@ body.light-mode .ri-del-lbl { color: #dc2626; }
 }
 
 
-/* ═════════ v1.0.5.1 60FPS ANIMATION PERF & EXACT SPEED/PING UNIT CASING ═════════ */
+/* ═════════ v1.0.5.2 60FPS ANIMATION PERF & EXACT SPEED/PING UNIT CASING ═════════ */
 /* 1. Pure GPU-composited slide-up for #mc-act-center (zero max-height layout thrashing; zero blur cost when closed) */
 #mc-act-center {
   max-height: none !important;
@@ -13604,6 +13602,54 @@ body.light-mode .ri-del-lbl { color: #dc2626; }
 .te-trow .badge {
   text-transform: none !important;
   letter-spacing: 0 !important;
+}
+
+
+/* ═════════ v1.0.5.2 SERVERS TAB 60FPS GPU & LAYOUT CONTAINMENT ═════════ */
+/* 1. Eliminate 100+ nested backdrop-filter layers on server cards & action buttons */
+.srv-row-wrap {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  background: color-mix(in srgb, var(--surface, #0f172a) 92%, var(--bg, #090f1d)) !important;
+  contain: layout style;
+  transition: border-color .15s ease, box-shadow .16s ease !important;
+}
+.srv-vbtn {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  transition: border-color .14s ease, background .14s ease, color .14s ease !important;
+}
+.srv-country-dock {
+  backdrop-filter: blur(8px) saturate(135%) !important;
+  -webkit-backdrop-filter: blur(8px) saturate(135%) !important;
+}
+/* 2. Snappy expand/collapse without sluggish 0.4s max-height + padding thrashing */
+.srv-row-head .chev {
+  transition: transform .18s cubic-bezier(.22, 1, .36, 1) !important;
+}
+.srv-detail-body {
+  transition: opacity .16s ease !important;
+}
+.srv-row-wrap:not(.open) .srv-detail-body {
+  display: none;
+}
+.srv-row-wrap.open .srv-detail-body {
+  display: block;
+  max-height: none;
+  opacity: 1;
+}
+body:not(.tp-srv-noanim).mc-srv-auto4 #tab-servers .srv-row-wrap.srv-anim-open,
+body:not(.tp-srv-noanim).tp-srv-grid #tab-servers .srv-row-wrap.srv-anim-open {
+  animation-duration: .18s !important;
+}
+body:not(.tp-srv-noanim).mc-srv-auto4 #tab-servers .srv-row-wrap.srv-anim-open .srv-detail-body,
+body:not(.tp-srv-noanim).tp-srv-grid #tab-servers .srv-row-wrap.srv-anim-open .srv-detail-body {
+  animation-duration: .15s !important;
+  animation-delay: 0s !important;
+}
+body:not(.tp-srv-noanim).mc-srv-auto4 #tab-servers .srv-row-wrap.srv-anim-close,
+body:not(.tp-srv-noanim).tp-srv-grid #tab-servers .srv-row-wrap.srv-anim-close {
+  animation-duration: .14s !important;
 }
 
 </style>
@@ -14129,7 +14175,7 @@ body.light-mode .ri-del-lbl { color: #dc2626; }
       <div class="login-theme-drawer" id="login-apk-drawer" style="text-align:start;">
         <div class="flexw" style="justify-content:space-between; margin-bottom:8px;">
           <span style="font-size:.75rem; font-weight:800; color:var(--accent);" id="login-apk-title"><span class="mc-vi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="2" width="14" height="20" rx="2"/><line x1="12" y1="18" x2="12.01" y2="18"/></svg></span> Download MControl Android App</span>
-          <span class="badge b-ok mono" style="font-size:.64rem;">v1.0.5.1</span>
+          <span class="badge b-ok mono" style="font-size:.64rem;">v1.0.5.2</span>
         </div>
         <div style="display:grid; grid-template-columns:1fr 1fr; gap:6px;">
           <a id="lapk-stable-ir" class="btn btn-sky btn-sm" style="text-align:center; text-decoration:none; font-size:.72rem; padding:7px 8px;" href="https://c107328.parspack.net/c107328/MControl/MControl-Android-latest.apk" target="_blank" rel="noopener">🇮🇷 Stable (Iran)</a>
@@ -14171,7 +14217,7 @@ body.light-mode .ri-del-lbl { color: #dc2626; }
     </div>
     <button type="button" class="ver-bubble" id="nav-ver-bubble" onclick="openUpdateModal()" title="Version &amp; Updates">
       <span class="ver-dot" id="nav-ver-dot"></span>
-      <span class="mono" id="nav-ver-lbl">v1.0.5.1</span>
+      <span class="mono" id="nav-ver-lbl">v1.0.5.2</span>
       <span class="ver-upd-drawer" id="nav-ver-drawer">
         <span class="ver-upd-sep">•</span>
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5"/><path d="m5 12 7-7 7 7"/></svg>
@@ -15426,7 +15472,7 @@ body.light-mode .ri-del-lbl { color: #dc2626; }
                 <h4 style="color:var(--accent); margin:0;" id="apk-card-title"><span class="mc-vi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="2" width="14" height="20" rx="2"/><line x1="12" y1="18" x2="12.01" y2="18"/></svg></span> MControl Android App (APK)</h4>
                 <div class="hint" style="margin:3px 0 0;" id="apk-card-sub">Download native MControl Android app — Stable &amp; Rolling Beta from Iran Mirror or GitHub.</div>
               </div>
-              <span class="badge b-ok mono" id="apk-card-ver">v1.0.5.1</span>
+              <span class="badge b-ok mono" id="apk-card-ver">v1.0.5.2</span>
             </div>
             <div class="row2" style="gap:12px;">
               <!-- Stable Channel -->
@@ -20358,7 +20404,8 @@ function renderServers() {
   else if (sortBy === 'ping') list.sort((a, b) => _parsePingNum(a.ping_ms) - _parsePingNum(b.ping_ms));
   else if (sortBy === 'cpu') list.sort((a, b) => _parsePctNum(b.cpu) - _parsePctNum(a.cpu));
 
-  const ovHtml = list.length ? list.map(renderServerCard).join('') : `<div class="card" style="color:var(--muted);">${t('no_servers')}</div>`;
+  const _needOv = (typeof curTab === 'undefined' || curTab === 'overview');
+  const ovHtml = _needOv ? (list.length ? list.map(renderServerCard).join('') : `<div class="card" style="color:var(--muted);">${t('no_servers')}</div>`) : null;
   const groupedIds = getCustomGroupedServerIds();
   const grpBar = $('srv-grp-bar');
   const fa = (typeof lang !== 'undefined' && lang === 'fa');
@@ -20398,8 +20445,14 @@ function renderServers() {
   const srvHtml = srvList.length ? srvList.map(renderServerCard).join('') : `<div class="card" style="color:var(--muted);">${emptyMsg}</div>`;
   const _manualSrvCols = String((typeof TAB_PREFS !== 'undefined' && TAB_PREFS.srv_cols) || ''); const useAuto4 = ((!_manualSrvCols || _manualSrvCols === 'auto') && _srvCountryFilter === 'ALL' && srvList.length >= 6);
   document.body.classList.toggle('mc-srv-auto4', useAuto4);
-  $('overview-grid').innerHTML = ovHtml;
-  $('servers-grid').innerHTML = srvHtml;
+  if (ovHtml !== null && window._lastOvSrvHtml !== ovHtml) {
+    window._lastOvSrvHtml = ovHtml;
+    $('overview-grid').innerHTML = ovHtml;
+  }
+  if (window._lastSrvGridHtml !== srvHtml) {
+    window._lastSrvGridHtml = srvHtml;
+    $('servers-grid').innerHTML = srvHtml;
+  }
 }
 async function loadServers() {
   const res = await api('api/servers');
