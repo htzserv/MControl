@@ -5314,7 +5314,7 @@ body.tp-srv-grid #tab-servers .srv-row-wrap.open {
 }
 
 /* ═══════════════════════════════════════════════════════════════════════════
-   MControl v1.0.5.4 — Comprehensive Responsive & Mobile-First Layout System
+   MControl v1.0.5.5 — Comprehensive Responsive & Mobile-First Layout System
    ═══════════════════════════════════════════════════════════════════════════ */
 html, body {
   max-width: 100%;
@@ -13432,7 +13432,7 @@ body.light-mode .srv-vbtn.v-reinstalled {
 .ri-choice-btn span { font-size: .74rem; color: var(--muted); line-height: 1.45; }
 
 
-/* ═════════ v1.0.5.4 WEB-APP & PWA LAYERING, RTL, SAFE-AREA & LIGHT-MODE POLISH ═════════ */
+/* ═════════ v1.0.5.5 WEB-APP & PWA LAYERING, RTL, SAFE-AREA & LIGHT-MODE POLISH ═════════ */
 /* 1. Harmonized z-index hierarchy:
       #chrome = 1000 < floating pills/drawer/toasts (1040-1060) < ALL modals & sidebars (1120-2000) < Login/Setup (3000) */
 #btn-mc-act-center.mc-notif-fab {
@@ -13572,7 +13572,7 @@ body.light-mode .ri-del-lbl { color: #dc2626; }
 }
 
 
-/* ═════════ v1.0.5.4 60FPS ANIMATION PERF & EXACT SPEED/PING UNIT CASING ═════════ */
+/* ═════════ v1.0.5.5 60FPS ANIMATION PERF & EXACT SPEED/PING UNIT CASING ═════════ */
 /* 1. Pure GPU-composited slide-up for #mc-act-center (zero max-height layout thrashing; zero blur cost when closed) */
 #mc-act-center {
   max-height: none !important;
@@ -13605,7 +13605,7 @@ body.light-mode .ri-del-lbl { color: #dc2626; }
 }
 
 
-/* ═════════ v1.0.5.4 SERVERS TAB 60FPS GPU & LAYOUT CONTAINMENT ═════════ */
+/* ═════════ v1.0.5.5 SERVERS TAB 60FPS GPU & LAYOUT CONTAINMENT ═════════ */
 /* 1. Eliminate 100+ nested backdrop-filter layers on server cards & action buttons */
 .srv-row-wrap {
   backdrop-filter: none !important;
@@ -13653,7 +13653,7 @@ body:not(.tp-srv-noanim).tp-srv-grid #tab-servers .srv-row-wrap.srv-anim-close {
 }
 
 
-/* ═════════ v1.0.5.4 INLINE DUAL SPEEDTEST (IRAN + FOREIGN) IN SERVER CARD ═════════ */
+/* ═════════ v1.0.5.5 INLINE DUAL SPEEDTEST (IRAN + FOREIGN) IN SERVER CARD ═════════ */
 .srv-spd-head {
   display: flex;
   align-items: center;
@@ -13694,15 +13694,15 @@ body:not(.tp-srv-noanim).tp-srv-grid #tab-servers .srv-row-wrap.srv-anim-close {
 }
 .srv-spd-row {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   gap: 6px;
-  padding: 4px 8px;
+  padding: 5px 8px;
   border-radius: 8px;
   background: color-mix(in srgb, var(--text) 4.5%, transparent);
   border: 1px solid transparent;
   font-family: var(--ff-m);
-  font-size: .71rem;
-  line-height: 1.3;
+  font-size: .70rem;
+  line-height: 1.32;
   color: var(--text);
   cursor: pointer;
   transition: border-color .14s ease, background .14s ease;
@@ -13717,20 +13717,33 @@ body:not(.tp-srv-noanim).tp-srv-grid #tab-servers .srv-row-wrap.srv-anim-close {
   gap: 4px;
   font-family: var(--ff);
   font-weight: 800;
-  font-size: .67rem;
+  font-size: .66rem;
   color: var(--muted);
-  min-width: 58px;
+  min-width: 52px;
   flex-shrink: 0;
+  padding-top: 1px;
 }
-.srv-spd-tag svg { width: 13px; height: 13px; flex-shrink: 0; }
-.srv-spd-val {
+.srv-spd-tag svg { width: 12px; height: 12px; flex-shrink: 0; }
+.srv-spd-val-wrap {
   flex: 1 1 auto;
   min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+.srv-spd-val {
   color: var(--accent);
   font-weight: 700;
+  white-space: normal;
+  word-break: break-word;
+}
+.srv-spd-srv {
+  font-family: var(--ff);
+  font-size: .63rem;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .srv-spd-val.is-empty { color: var(--muted); font-weight: 500; }
 .srv-spd-val.is-err { color: var(--red, #ef4444); }
@@ -14259,7 +14272,7 @@ body:not(.tp-srv-noanim).tp-srv-grid #tab-servers .srv-row-wrap.srv-anim-close {
       <div class="login-theme-drawer" id="login-apk-drawer" style="text-align:start;">
         <div class="flexw" style="justify-content:space-between; margin-bottom:8px;">
           <span style="font-size:.75rem; font-weight:800; color:var(--accent);" id="login-apk-title"><span class="mc-vi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="2" width="14" height="20" rx="2"/><line x1="12" y1="18" x2="12.01" y2="18"/></svg></span> Download MControl Android App</span>
-          <span class="badge b-ok mono" style="font-size:.64rem;">v1.0.5.4</span>
+          <span class="badge b-ok mono" style="font-size:.64rem;">v1.0.5.5</span>
         </div>
         <div style="display:grid; grid-template-columns:1fr 1fr; gap:6px;">
           <a id="lapk-stable-ir" class="btn btn-sky btn-sm" style="text-align:center; text-decoration:none; font-size:.72rem; padding:7px 8px;" href="https://c107328.parspack.net/c107328/MControl/MControl-Android-latest.apk" target="_blank" rel="noopener">🇮🇷 Stable (Iran)</a>
@@ -14301,7 +14314,7 @@ body:not(.tp-srv-noanim).tp-srv-grid #tab-servers .srv-row-wrap.srv-anim-close {
     </div>
     <button type="button" class="ver-bubble" id="nav-ver-bubble" onclick="openUpdateModal()" title="Version &amp; Updates">
       <span class="ver-dot" id="nav-ver-dot"></span>
-      <span class="mono" id="nav-ver-lbl">v1.0.5.4</span>
+      <span class="mono" id="nav-ver-lbl">v1.0.5.5</span>
       <span class="ver-upd-drawer" id="nav-ver-drawer">
         <span class="ver-upd-sep">•</span>
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5"/><path d="m5 12 7-7 7 7"/></svg>
@@ -15556,7 +15569,7 @@ body:not(.tp-srv-noanim).tp-srv-grid #tab-servers .srv-row-wrap.srv-anim-close {
                 <h4 style="color:var(--accent); margin:0;" id="apk-card-title"><span class="mc-vi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="2" width="14" height="20" rx="2"/><line x1="12" y1="18" x2="12.01" y2="18"/></svg></span> MControl Android App (APK)</h4>
                 <div class="hint" style="margin:3px 0 0;" id="apk-card-sub">Download native MControl Android app — Stable &amp; Rolling Beta from Iran Mirror or GitHub.</div>
               </div>
-              <span class="badge b-ok mono" id="apk-card-ver">v1.0.5.4</span>
+              <span class="badge b-ok mono" id="apk-card-ver">v1.0.5.5</span>
             </div>
             <div class="row2" style="gap:12px;">
               <!-- Stable Channel -->
@@ -20089,9 +20102,9 @@ function renderServerCard(s) {
         <div class="srv-mini-box">
           <div class="srv-spd-head">
             <div class="srv-mini-lbl" style="margin:0;">MControl Status</div>
-            <button type="button" class="srv-spd-btn" data-spd-btn="${id}" title="Run Speedtest (Iran + Foreign)" onclick="event.stopPropagation(); runServerSpeedtest(${id})">
+            <button type="button" class="srv-spd-btn${(typeof _srvSpdBusy !== 'undefined' && _srvSpdBusy[id]) ? ' is-busy' : ''}" ${(typeof _srvSpdBusy !== 'undefined' && _srvSpdBusy[id]) ? 'disabled' : ''} data-spd-btn="${id}" title="Run Speedtest (Iran + Foreign)" onclick="event.stopPropagation(); runServerSpeedtest(${id})">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
-              <span>Speedtest</span>
+              <span>${(typeof _srvSpdBusy !== 'undefined' && _srvSpdBusy[id]) ? ((typeof lang !== 'undefined' && lang === 'fa') ? 'در حال تست...' : 'Testing...') : 'Speedtest'}</span>
             </button>
           </div>
           <div class="srv-mini-val">${s.auth_mode === 'peer' ? '<span style="color:var(--green);">MControl Installed (Peer)</span>' : ((s.core_installed || bhItem || (typeof M4_BIN_STATUS !== 'undefined' && M4_BIN_STATUS[String(id)] && M4_BIN_STATUS[String(id)].installed && M4_BIN_STATUS[String(id)].installed.backhaul)) ? '<span style="color:var(--green);">MControl Installed (SSH)</span>' : '<span style="color:var(--yellow);">MControl Not Installed</span>')}</div>
@@ -21309,75 +21322,100 @@ function parseServerDualSpeed(raw) {
   return { ir, gl };
 }
 
+function splitSpeedMetricsAndSrv(txt) {
+  const s = String(txt || '').trim();
+  const m = s.match(/^(.*?)\s*\(([^()]+)\)\s*$/);
+  if (m && m[1] && m[2] && (s.includes('Mbps') || s.includes('ms'))) {
+    return { main: m[1].trim(), srv: m[2].trim() };
+  }
+  return { main: s, srv: '' };
+}
+
+const _srvSpdBusy = {};
+const _srvSpdState = {};
+
 function renderServerSpeedRows(id, rawSpeed, stateOverride) {
   const fa = (typeof lang !== 'undefined' && lang === 'fa');
   const parsed = parseServerDualSpeed(rawSpeed);
-  const st = stateOverride || {};
-  const irTxt = st.ir !== undefined ? st.ir : parsed.ir;
-  const glTxt = st.gl !== undefined ? st.gl : parsed.gl;
-  const irCls = st.irCls || (irTxt ? '' : 'is-empty');
-  const glCls = st.glCls || (glTxt ? '' : 'is-empty');
+  const st = stateOverride || _srvSpdState[id] || {};
+  const irRaw = st.ir !== undefined ? st.ir : parsed.ir;
+  const glRaw = st.gl !== undefined ? st.gl : parsed.gl;
+  const irCls = st.irCls !== undefined ? st.irCls : (irRaw ? '' : 'is-empty');
+  const glCls = st.glCls !== undefined ? st.glCls : (glRaw ? '' : 'is-empty');
+  const irParts = splitSpeedMetricsAndSrv(irRaw);
+  const glParts = splitSpeedMetricsAndSrv(glRaw);
   const globeSvg = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>';
   const irFlag = (typeof flagSVG === 'function') ? flagSVG('IR') : '🇮🇷';
   const irLbl = fa ? 'ایران' : 'Iran';
   const glLbl = fa ? 'خارج' : 'Foreign';
   const emptyLbl = fa ? 'تست نشده' : 'Not tested';
-  return `<div class="srv-spd-row" title="${esc(irTxt || (fa ? 'کلیک برای تست سرعت با ایران' : 'Click to test speed with Iran'))}" onclick="event.stopPropagation(); runServerSpeedtest(${id}, 'iran')">
+  return `<div class="srv-spd-row" title="${esc(irRaw || (fa ? 'کلیک برای تست سرعت با نزدیک‌ترین سرور ایران' : 'Click to run Speedtest against nearest Iran server'))}" onclick="event.stopPropagation(); runServerSpeedtest(${id}, 'iran')">
       <span class="srv-spd-tag">${irFlag}<span>${irLbl}</span></span>
-      <span class="srv-spd-val ${irCls}">${esc(irTxt || emptyLbl)}</span>
+      <span class="srv-spd-val-wrap">
+        <span class="srv-spd-val ${irCls}">${esc(irParts.main || emptyLbl)}</span>
+        ${irParts.srv ? `<span class="srv-spd-srv">${esc(irParts.srv)}</span>` : ''}
+      </span>
     </div>
-    <div class="srv-spd-row" title="${esc(glTxt || (fa ? 'کلیک برای تست سرعت با خارج' : 'Click to test speed with Foreign'))}" onclick="event.stopPropagation(); runServerSpeedtest(${id}, 'foreign')">
+    <div class="srv-spd-row" title="${esc(glRaw || (fa ? 'کلیک برای تست سرعت با نزدیک‌ترین سرور خارج' : 'Click to run Speedtest against nearest Foreign server'))}" onclick="event.stopPropagation(); runServerSpeedtest(${id}, 'foreign')">
       <span class="srv-spd-tag">${globeSvg}<span>${glLbl}</span></span>
-      <span class="srv-spd-val ${glCls}">${esc(glTxt || emptyLbl)}</span>
+      <span class="srv-spd-val-wrap">
+        <span class="srv-spd-val ${glCls}">${esc(glParts.main || emptyLbl)}</span>
+        ${glParts.srv ? `<span class="srv-spd-srv">${esc(glParts.srv)}</span>` : ''}
+      </span>
     </div>`;
 }
 
-const _srvSpdBusy = {};
 async function runServerSpeedtest(id, onlyTarget) {
   if (_srvSpdBusy[id]) return;
   _srvSpdBusy[id] = true;
   const fa = (typeof lang !== 'undefined' && lang === 'fa');
   const sv = (SERVERS || []).find(x => +x.id === +id);
-  const btns = document.querySelectorAll(`[data-spd-btn="${id}"]`);
-  btns.forEach(b => {
-    b.disabled = true;
-    b.classList.add('is-busy');
-    const sp = b.querySelector('span');
-    if (sp) sp.textContent = fa ? 'در حال تست...' : 'Testing...';
-  });
+
+  const syncBtns = (busy) => {
+    document.querySelectorAll(`[data-spd-btn="${id}"]`).forEach(b => {
+      b.disabled = !!busy;
+      b.classList.toggle('is-busy', !!busy);
+      const sp = b.querySelector('span');
+      if (sp) sp.textContent = busy ? (fa ? 'در حال تست...' : 'Testing...') : 'Speedtest';
+    });
+  };
+  syncBtns(true);
 
   const targets = (onlyTarget === 'iran' || onlyTarget === 'foreign') ? [onlyTarget] : ['iran', 'foreign'];
-  const curState = {};
+  if (!_srvSpdState[id]) _srvSpdState[id] = {};
+  const curState = _srvSpdState[id];
   const paintRows = () => {
-    const raw = sv ? sv.last_speed : '';
+    const curSrv = (SERVERS || []).find(x => +x.id === +id) || sv;
+    const raw = curSrv ? curSrv.last_speed : '';
     const html = renderServerSpeedRows(id, raw, curState);
     document.querySelectorAll(`[data-spd-srv="${id}"]`).forEach(el => { el.innerHTML = html; });
   };
 
   try {
     if (targets.includes('iran')) {
-      curState.ir = fa ? 'در حال تست با سرور ایران...' : 'Testing Iran...';
+      curState.ir = fa ? 'جستجوی نزدیک‌ترین سرور ایران و تست...' : 'Finding nearest Iran server...';
       curState.irCls = 'is-run';
     }
     if (targets.includes('foreign')) {
       curState.gl = targets.length > 1
-        ? (fa ? 'در صف تست خارج...' : 'Queued (Foreign)...')
-        : (fa ? 'در حال تست با سرور خارج...' : 'Testing Foreign...');
+        ? (fa ? 'در صف تست نزدیک‌ترین سرور خارج...' : 'Queued (nearest Foreign)...')
+        : (fa ? 'جستجوی نزدیک‌ترین سرور خارج و تست...' : 'Finding nearest Foreign server...');
       curState.glCls = 'is-run';
     }
     paintRows();
 
     for (const tgt of targets) {
       if (tgt === 'foreign') {
-        curState.gl = fa ? 'در حال تست با سرور خارج...' : 'Testing Foreign...';
+        curState.gl = fa ? 'جستجوی نزدیک‌ترین سرور خارج و تست...' : 'Finding nearest Foreign server...';
         curState.glCls = 'is-run';
         paintRows();
       }
       const res = await api('api/servers/' + id + '/speedtest', 'POST', { target: tgt });
+      const curSrv = (SERVERS || []).find(x => +x.id === +id) || sv;
       if (res && res.ok && res.speed && !res.speed.error) {
         const sp = res.speed;
-        const txt = `↓ ${sp.download_mbps} · ↑ ${sp.upload_mbps} Mbps · ${sp.ping_ms} ms` + (sp.server ? ` (${sp.server})` : '');
-        if (sv && res.last_speed) sv.last_speed = res.last_speed;
+        const txt = `↓${sp.download_mbps} ↑${sp.upload_mbps} Mbps · ${sp.ping_ms}ms` + (sp.server ? ` (${sp.server})` : '');
+        if (curSrv && res.last_speed) curSrv.last_speed = res.last_speed;
         if (tgt === 'iran') { curState.ir = txt; curState.irCls = ''; }
         else { curState.gl = txt; curState.glCls = ''; }
       } else {
@@ -21389,22 +21427,17 @@ async function runServerSpeedtest(id, onlyTarget) {
     }
     window._lastSrvGridHtml = '';
     window._lastOvSrvHtml = '';
-    const okMsg = [curState.ir && curState.irCls !== 'is-err' ? 'IR: ' + curState.ir : '', curState.gl && curState.glCls !== 'is-err' ? 'Foreign: ' + curState.gl : ''].filter(Boolean).join(' | ');
-    if (okMsg) toast(okMsg);
+    const okParts = [];
+    if (targets.includes('iran') && curState.ir && curState.irCls !== 'is-err') okParts.push('IR: ' + curState.ir);
+    if (targets.includes('foreign') && curState.gl && curState.glCls !== 'is-err') okParts.push('Foreign: ' + curState.gl);
+    if (okParts.length) toast(okParts.join(' | '));
     else toast(fa ? 'تست سرعت ناموفق بود' : 'Speedtest failed', true);
   } finally {
     delete _srvSpdBusy[id];
-    btns.forEach(b => {
-      b.disabled = false;
-      b.classList.remove('is-busy');
-      const sp = b.querySelector('span');
-      if (sp) sp.textContent = 'Speedtest';
-    });
+    syncBtns(false);
+    paintRows();
   }
 }
-
-
-
 
 let TUNNELS = [];
 

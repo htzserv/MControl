@@ -1,3 +1,11 @@
+## v1.0.5.5 (Beta)
+- **Fix Dual Server Speedtest (True Nearest Ookla Discovery for Iran & Foreign + Persistent Live UI State) (`internal/sshclient/ssh.go`, `internal/api/api.go`, `web/index.html`):**
+  - Added Master-side live Ookla directory discovery (`DiscoverOoklaServers` with 30-min cache + Outbound SOCKS5 & direct fallback) so both Iran and Foreign nodes always receive fresh, active Ookla server candidates.
+  - Upgraded `BuildServerSpeedtestCmd` to auto-install official Ookla `speedtest` CLI if missing, run true auto-nearest Ookla (`speedtest -f json` without `-s`) for same-region tests (Iran node ➔ Iran, Foreign node ➔ Foreign), and run a 1.5s parallel TCP RTT probe across live candidates to pick the truly nearest reachable server for cross-region tests (with resilient multi-line JSON + CSV parsing).
+  - Fixed `renderServers()` live-polling race (`_srvSpdState` + `_srvSpdBusy`) so in-progress status (`Testing Iran...` / `Queued Foreign...`), spinning button state, and error diagnostics are never wiped back to `Not tested` mid-test.
+  - Compacted dual speed rows (`↓65.3 ↑33.0 Mbps · 42ms` + server subtitle) so download, upload, and ping never get truncated with `...`.
+  - Bumped 4-segment Beta version to `1.0.5.5` (Android `versionCode = 35`, PWA cache `mcontrol-pwa-v246`).
+
 ## v1.0.5.4 (Beta)
 - **Inline Dual Server Speedtest (Iran + Foreign) inside Server Card (`internal/sshclient/ssh.go`, `internal/api/api.go`, `web/index.html`):**
   - Added a direct **Speedtest** button inside every server card's **MControl Status** box right alongside the speed display, running two separate Ookla `speedtest` CLI measurements per server: one against an **Iran** server (`target: "iran"`) and one against a **Foreign (Global/EU)** server (`target: "foreign"`), with individual clickable rows to re-test either side on demand.

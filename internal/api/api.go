@@ -2668,8 +2668,21 @@ func (h *Handler) handleServerSpeedtest(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 
-	cmd := sshclient.BuildServerSpeedtestCmd(target)
-	res := h.runOnServer(srv, cmd, 55*time.Second)
+	srvRole := "foreign"
+	if strings.EqualFold(srv.Role, "iran") || strings.EqualFold(srv.CountryCode, "IR") {
+		srvRole = "iran"
+	}
+	dirProxy := h.geoSocksProxy()
+	if dirProxy == "" && isOutboundActive() {
+		dirProxy = fmt.Sprintf("127.0.0.1:%d", outboundSocksPort)
+	}
+	var cands []sshclient.OoklaCandidate
+	if target == "iran" || target == "foreign" {
+		cands = sshclient.DiscoverOoklaServers(target, dirProxy)
+	}
+
+	cmd := sshclient.BuildServerSpeedtestCmd(target, srvRole, cands)
+	res := h.runOnServer(srv, cmd, 65*time.Second)
 	var sr sshclient.SpeedResult
 	if res.Err != nil && strings.TrimSpace(res.Output) == "" {
 		sr = sshclient.SpeedResult{Target: target, PingMs: "N/A", DownloadMB: "0.0", UploadMB: "0.0", Error: res.Err.Error()}
@@ -2680,12 +2693,12 @@ func (h *Handler) handleServerSpeedtest(w http.ResponseWriter, r *http.Request) 
 
 	mergedSpeed := srv.LastSpeed
 	if sr.Error == "" {
-		part := fmt.Sprintf("↓ %s · ↑ %s Mbps · %s ms", sr.DownloadMB, sr.UploadMB, sr.PingMs)
+		part := fmt.Sprintf("↓%s ↑%s Mbps · %sms", sr.DownloadMB, sr.UploadMB, sr.PingMs)
 		if sr.Server != "" {
 			part += " (" + sr.Server + ")"
 		}
 		if target == "" {
-			part = fmt.Sprintf("↓ %s Mbps • ↑ %s Mbps • %s ms", sr.DownloadMB, sr.UploadMB, sr.PingMs)
+			part = fmt.Sprintf("↓%s ↑%s Mbps · %sms", sr.DownloadMB, sr.UploadMB, sr.PingMs)
 		}
 		mergedSpeed = mergeServerSpeedParts(srv.LastSpeed, target, part)
 		_ = h.store.SetServerSpeed(id, mergedSpeed)
