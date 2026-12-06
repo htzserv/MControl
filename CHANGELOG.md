@@ -1,3 +1,9 @@
+## v1.0.5.6 (Beta)
+- **Fix Ookla Speedtest Failing Under Peer Agent (`HOME=/root` Missing in systemd) (`internal/sshclient/ssh.go`, `cmd/mcontrol-agent/main.go`):**
+  - Exported `HOME=/root` and `XDG_CONFIG_HOME=/root/.config` (creating `$XDG_CONFIG_HOME/ookla`) at the start of `BuildServerSpeedtestCmd`, `SpeedtestCmd`, and inside `cmd/mcontrol-agent` (`/exec` & `/speedtest`), fixing Ookla CLI immediately on all existing and new Peer Agent nodes without requiring agent reinstall.
+  - Added plain-text `speedtest -L` table parser fallback alongside `-L -f json`, verified active Tehran/Global fallback server IDs, removed redundant `--progress=no` on JSON/CSV runs, and surfaced real Ookla `stderr` error details on failure.
+  - Bumped 4-segment Beta version to `1.0.5.6` (Android `versionCode = 36`, PWA cache `mcontrol-pwa-v247`).
+
 ## v1.0.5.5 (Beta)
 - **Fix Dual Server Speedtest (True Nearest Ookla Discovery for Iran & Foreign + Persistent Live UI State) (`internal/sshclient/ssh.go`, `internal/api/api.go`, `web/index.html`):**
   - Added Master-side live Ookla directory discovery (`DiscoverOoklaServers` with 30-min cache + Outbound SOCKS5 & direct fallback) so both Iran and Foreign nodes always receive fresh, active Ookla server candidates.

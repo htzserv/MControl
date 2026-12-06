@@ -530,6 +530,9 @@ type SpeedResult struct {
 }
 
 const SpeedtestCmd = `
+export HOME="${HOME:-/root}"
+export XDG_CONFIG_HOME="${XDG_CONFIG_HOME:-$HOME/.config}"
+mkdir -p "$XDG_CONFIG_HOME/ookla" 2>/dev/null || true
 if command -v speedtest >/dev/null 2>&1 && speedtest --accept-license --accept-gdpr -f csv >/tmp/.mc_spd 2>/dev/null; then
   awk -F',' '{gsub(/"/,""); printf "%.1f|%.1f|%.1f\n", $3, ($6*8)/1000000, ($7*8)/1000000}' /tmp/.mc_spd
   rm -f /tmp/.mc_spd
@@ -812,9 +815,14 @@ func BuildServerSpeedtestCmd(target, serverRole string, candidates []OoklaCandid
 	}
 	candStr := strings.Join(candLines, " ")
 
-	return fmt.Sprintf(`TARGET="%s"
+	return fmt.Sprintf(`export HOME="${HOME:-/root}"
+export XDG_CONFIG_HOME="${XDG_CONFIG_HOME:-$HOME/.config}"
+mkdir -p "$XDG_CONFIG_HOME/ookla" 2>/dev/null || true
+
+TARGET="%s"
 NODE_ROLE="%s"
 MASTER_CANDS="%s"
+LAST_ERR=""
 
 SPD_BIN=$(command -v speedtest 2>/dev/null || true)
 [ -z "$SPD_BIN" ] && [ -x /usr/local/bin/speedtest ] && SPD_BIN="/usr/local/bin/speedtest"
@@ -895,12 +903,19 @@ print("MC_SPD_OK|{:.1f}|{:.1f}|{:.1f}|{}".format(p, dl, ul, lbl))
 run_ookla_test() {
   local sid="$1"
   local want="$2"
+  local errf="/tmp/.mc_spd_err_$$"
   local out=""
   if [ -n "$sid" ]; then
-    out=$(timeout 26 "$SPD_BIN" --accept-license --accept-gdpr -s "$sid" -f json --progress=no 2>/dev/null || true)
+    out=$(timeout 28 "$SPD_BIN" --accept-license --accept-gdpr -s "$sid" -f json 2>"$errf" || true)
   else
-    out=$(timeout 26 "$SPD_BIN" --accept-license --accept-gdpr -f json --progress=no 2>/dev/null || true)
+    out=$(timeout 28 "$SPD_BIN" --accept-license --accept-gdpr -f json 2>"$errf" || true)
   fi
+  if [ -s "$errf" ]; then
+    local e1
+    e1=$(grep -iE 'error|failed|timeout|unable|denied' "$errf" | head -n 1 | tr -d '\r' | cut -c1-110 || true)
+    [ -n "$e1" ] && LAST_ERR="$e1"
+  fi
+  rm -f "$errf"
   if [ -n "$out" ]; then
     local parsed
     parsed=$(parse_ookla_out "$out" "$want" || true)
@@ -915,7 +930,7 @@ run_ookla_test() {
   # CSV fallback if JSON output failed for a specific server ID
   if [ -n "$sid" ]; then
     local csv=""
-    csv=$(timeout 26 "$SPD_BIN" --accept-license --accept-gdpr -s "$sid" -f csv --progress=no 2>/dev/null | tail -n 1 || true)
+    csv=$(timeout 28 "$SPD_BIN" --accept-license --accept-gdpr -s "$sid" -f csv 2>/dev/null | tail -n 1 || true)
     if [ -n "$csv" ]; then
       local c_res
       c_res=$(printf '%%s\n' "$csv" | awk -F',' '{gsub(/"/,""); if (NF>=7 && ($6+0>0 || $7+0>0)) printf "MC_SPD_OK|%%.1f|%%.1f|%%.1f|%%s\n", $3+0, ($6*8)/1000000, ($7*8)/1000000, $1}')
@@ -936,11 +951,11 @@ if [ -n "$SPD_BIN" ]; then
     fi
   fi
 
-  # 2. Collect live candidates (local Ookla -L + Master-discovered live directory + node-side API fallback)
+  # 2. Collect live candidates (local Ookla -L JSON + plain-text -L fallback + Master-discovered live directory)
   CAND_LIST="$MASTER_CANDS"
-  NEAR=$(timeout 9 "$SPD_BIN" --accept-license --accept-gdpr -L -f json 2>/dev/null || true)
-  if [ -n "$NEAR" ] && command -v python3 >/dev/null 2>&1; then
-    LOCAL_CANDS=$(printf '%%s' "$NEAR" | python3 -c '
+  NEAR_JSON=$(timeout 9 "$SPD_BIN" --accept-license --accept-gdpr -L -f json 2>/dev/null || true)
+  if [ -n "$NEAR_JSON" ] && command -v python3 >/dev/null 2>&1; then
+    LOCAL_CANDS=$(printf '%%s' "$NEAR_JSON" | python3 -c '
 import sys, json
 want = sys.argv[1]
 txt = sys.stdin.read()
@@ -969,6 +984,20 @@ while i < n:
     CAND_LIST="$LOCAL_CANDS $CAND_LIST"
   fi
 
+  # Plain-text -L parser fallback (handles servers where -L -f json returns empty or extra lines)
+  if [ -z "$(echo "$CAND_LIST" | tr -d '[:space:]')" ] && [ "$TARGET" = "$NODE_ROLE" ]; then
+    NEAR_TXT=$(timeout 9 "$SPD_BIN" --accept-license --accept-gdpr -L 2>/dev/null || true)
+    if [ -n "$NEAR_TXT" ]; then
+      if [ "$TARGET" = "iran" ]; then
+        TXT_IDS=$(printf '%%s\n' "$NEAR_TXT" | awk 'tolower($0) ~ /iran/ && $1 ~ /^[0-9]+$/ {print $1"|"}' | head -n 6 | tr '\n' ' ')
+      else
+        TXT_IDS=$(printf '%%s\n' "$NEAR_TXT" | awk 'tolower($0) !~ /iran/ && $1 ~ /^[0-9]+$/ {print $1"|"}' | head -n 6 | tr '\n' ' ')
+      fi
+      CAND_LIST="$TXT_IDS $CAND_LIST"
+    fi
+  fi
+
+  # Node-side Ookla live directory API fallback
   if [ -z "$(echo "$CAND_LIST" | tr -d '[:space:]')" ]; then
     Q1="Frankfurt"; Q2="Amsterdam"
     [ "$TARGET" = "iran" ] && Q1="Tehran" && Q2="Iran"
@@ -993,6 +1022,13 @@ except Exception:
 ' "$TARGET" 2>/dev/null | tr '\n' ' ')
       CAND_LIST="$CAND_LIST $API_CANDS"
     fi
+  fi
+
+  # Verified active Tehran & EU/Global backup IDs if all directory lookups returned empty
+  if [ "$TARGET" = "iran" ]; then
+    CAND_LIST="$CAND_LIST 61326| 18512| 57696| 32500| 69708| 69821| 4317| 67065| 76912| 37703|"
+  else
+    CAND_LIST="$CAND_LIST 30907| 40504| 3587| 22059| 17392| 29076| 13623| 31120|"
   fi
 
   # 3. Rank candidates by real parallel TCP RTT (1.5s) to pick the truly nearest reachable server!
@@ -1040,8 +1076,8 @@ th = [threading.Thread(target=probe, args=(sid, hp)) for sid, hp in cands[:14]]
 for t in th: t.start()
 for t in th: t.join(2.0)
 results.sort(key=lambda x: x[0])
-out = [sid for _, sid in results] + fallback[:2]
-print(" ".join(out[:5]))
+out = [sid for _, sid in results] + fallback[:4]
+print(" ".join(out[:6]))
 ' "$CAND_LIST" 2>/dev/null || true)
   fi
 
@@ -1079,6 +1115,8 @@ fi
 
 if [ -z "$SPD_BIN" ]; then
   echo "MC_SPD_ERR|Ookla speedtest CLI missing (run Fresh Install)"
+elif [ -n "$LAST_ERR" ]; then
+  echo "MC_SPD_ERR|${LAST_ERR}"
 else
   echo "MC_SPD_ERR|No reachable ${TARGET} Ookla server"
 fi

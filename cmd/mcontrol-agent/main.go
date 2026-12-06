@@ -353,6 +353,9 @@ func writeJSON(w http.ResponseWriter, code int, v any) {
 
 func runSpeedtest() map[string]any {
 	script := `
+export HOME="${HOME:-/root}"
+export XDG_CONFIG_HOME="${XDG_CONFIG_HOME:-$HOME/.config}"
+mkdir -p "$XDG_CONFIG_HOME/ookla" 2>/dev/null || true
 if command -v speedtest >/dev/null 2>&1 && speedtest --accept-license --accept-gdpr -f csv >/tmp/.mc_spd 2>/dev/null; then
   awk -F',' '{gsub(/"/,""); printf "%.1f|%.1f|%.1f\n", $3, ($6*8)/1000000, ($7*8)/1000000}' /tmp/.mc_spd
   rm -f /tmp/.mc_spd; exit 0
@@ -580,7 +583,11 @@ func main() {
 			ctx, cancel := context.WithTimeout(context.Background(), time.Duration(tout)*time.Second)
 			defer cancel()
 			proc := exec.CommandContext(ctx, "bash", "-c", cmdStr)
-			proc.Env = append(os.Environ(), "TERM=xterm-256color", "COLORTERM=truecolor", "CLICOLOR_FORCE=1")
+			env := os.Environ()
+			if os.Getenv("HOME") == "" {
+				env = append(env, "HOME=/root", "XDG_CONFIG_HOME=/root/.config")
+			}
+			proc.Env = append(env, "TERM=xterm-256color", "COLORTERM=truecolor", "CLICOLOR_FORCE=1")
 			out, err := proc.CombinedOutput()
 			if len(out) > 200000 {
 				out = out[:200000]
