@@ -898,22 +898,55 @@ print("MC_SPD_OK|{:.1f}|{:.1f}|{:.1f}|{}".format(p, dl, ul, lbl))
   return 1
 }
 
+extract_ookla_err() {
+  local blob="$1"
+  if command -v python3 >/dev/null 2>&1; then
+    printf '%%s' "$blob" | python3 -c '
+import sys, json
+txt = sys.stdin.read().strip()
+if not txt: sys.exit(0)
+dec = json.JSONDecoder()
+i = 0; n = len(txt); msg = ""
+while i < n:
+  j = txt.find("{", i)
+  if j < 0: break
+  try:
+    obj, end = dec.raw_decode(txt, j)
+    if isinstance(obj, dict) and (obj.get("type") == "error" or obj.get("level") == "error" or obj.get("error")):
+      m = str(obj.get("message") or obj.get("error") or "").strip()
+      if m: msg = m
+    i = end
+  except Exception:
+    i = j + 1
+if not msg:
+  for ln in reversed(txt.splitlines()):
+    s = ln.strip()
+    if s and not s.startswith("{"):
+      msg = s
+      break
+if msg:
+  print(msg.replace("|", " ")[:110])
+' 2>/dev/null
+  else
+    printf '%%s\n' "$blob" | grep -iE 'error|failed|timeout|unable|denied' | head -n 1 | tr -d '\r|' | cut -c1-110
+  fi
+}
+
 run_ookla_test() {
   local sid="$1"
   local want="$2"
   local errf="/tmp/.mc_spd_err_$$"
   local out=""
+  local rc=0
   if [ -n "$sid" ]; then
-    out=$(timeout 18 "$SPD_BIN" --accept-license --accept-gdpr -s "$sid" -f json 2>"$errf" || true)
+    out=$(timeout 35 "$SPD_BIN" --accept-license --accept-gdpr -s "$sid" -f json 2>"$errf") || rc=$?
   else
-    out=$(timeout 18 "$SPD_BIN" --accept-license --accept-gdpr -f json 2>"$errf" || true)
+    out=$(timeout 35 "$SPD_BIN" --accept-license --accept-gdpr -f json 2>"$errf") || rc=$?
   fi
-  if [ -s "$errf" ]; then
-    local e1
-    e1=$(grep -iE 'error|failed|timeout|unable|denied' "$errf" | head -n 1 | tr -d '\r' | cut -c1-110 || true)
-    [ -n "$e1" ] && LAST_ERR="$e1"
-  fi
+  local err_raw=""
+  [ -s "$errf" ] && err_raw=$(cat "$errf" 2>/dev/null || true)
   rm -f "$errf"
+
   if [ -n "$out" ]; then
     local parsed
     parsed=$(parse_ookla_out "$out" "$want" || true)
@@ -925,21 +958,34 @@ run_ookla_test() {
       return 2
     fi
   fi
+
+  if [ "$rc" -eq 124 ]; then
+    LAST_ERR="Ookla timed out (35s)"
+  else
+    local emsg=""
+    [ -n "$err_raw" ] && emsg=$(extract_ookla_err "$err_raw" || true)
+    [ -z "$emsg" ] && [ -n "$out" ] && emsg=$(extract_ookla_err "$out" || true)
+    [ -n "$emsg" ] && LAST_ERR="$emsg"
+  fi
   return 1
 }
 
 if [ -n "$SPD_BIN" ]; then
-  # 1. Same-region: run native auto-nearest Ookla ONCE and finish (no multi-server retries!)
+  # 1. Same-region: run native auto-nearest Ookla ONCE (only fall through on GeoIP WRONG_REGION)
   if [ "$TARGET" = "$NODE_ROLE" ]; then
-    if run_ookla_test "" "$TARGET"; then
+    same_rc=0
+    run_ookla_test "" "$TARGET" || same_rc=$?
+    if [ "$same_rc" -eq 0 ]; then
       exit 0
     fi
-    if [ -n "$LAST_ERR" ]; then
-      echo "MC_SPD_ERR|${LAST_ERR}"
-    else
-      echo "MC_SPD_ERR|Ookla speedtest failed (${TARGET})"
+    if [ "$same_rc" -ne 2 ]; then
+      if [ -n "$LAST_ERR" ]; then
+        echo "MC_SPD_ERR|${LAST_ERR}"
+      else
+        echo "MC_SPD_ERR|Ookla speedtest failed (${TARGET})"
+      fi
+      exit 0
     fi
-    exit 0
   fi
 
   # 2. Collect candidates (skip -L on cross-region where -L only lists local servers!)

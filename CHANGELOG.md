@@ -1,3 +1,10 @@
+## v1.0.5.9 (Beta)
+- **Fix Single-Shot Ookla Speedtest Premature Timeout (`timeout 18` -> `35s`) & Real Error Diagnostics (`internal/sshclient/ssh.go`, `internal/api/api.go`):**
+  - Raised single-shot Ookla CLI timeout from `18s` (which killed normal 20–26s download+upload runs mid-upload with empty stdout/stderr) to `35s` and `handleServerSpeedtest` exec timeout to `48s`, while keeping strict single-server execution (no multi-server retries).
+  - Captured exact exit codes (`124` ➔ `Ookla timed out (35s)`) and JSON/plain-text error messages from both stdout and stderr so failures always report the exact cause instead of generic `Ookla speedtest failed`.
+  - Handled GeoIP region mismatches (`WRONG_REGION`) cleanly by falling through once to select the #1 server in the requested region.
+  - Bumped 4-segment Beta version to `1.0.5.9` (Android `versionCode = 39`, PWA cache `mcontrol-pwa-v250`).
+
 ## v1.0.5.8 (Beta)
 - **Strict Single-Shot Server Speedtest (`internal/sshclient/ssh.go`, `internal/api/api.go`):**
   - Eliminated multi-server retry loops in `BuildServerSpeedtestCmd`: each target (`iran` or `foreign`) now picks **exactly ONE** nearest reachable Ookla server and executes `speedtest` **once** (no 2x–4x repeated runs).

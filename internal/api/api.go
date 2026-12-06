@@ -2682,7 +2682,7 @@ func (h *Handler) handleServerSpeedtest(w http.ResponseWriter, r *http.Request) 
 	}
 
 	cmd := sshclient.BuildServerSpeedtestCmd(target, srvRole, cands)
-	res := h.runOnServer(srv, cmd, 28*time.Second)
+	res := h.runOnServer(srv, cmd, 48*time.Second)
 	var sr sshclient.SpeedResult
 	if res.Err != nil && strings.TrimSpace(res.Output) == "" {
 		sr = sshclient.SpeedResult{Target: target, PingMs: "N/A", DownloadMB: "0.0", UploadMB: "0.0", Error: res.Err.Error()}
