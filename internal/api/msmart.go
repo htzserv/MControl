@@ -1562,11 +1562,18 @@ echo "SINK_ERR=$(tail -n 2 %[1]s/sink.log 2>/dev/null | tr '\n' ' ')"
 			}
 			iranDeploy, forDeploy := buildTunnelDeployScripts(tun, iran, foreign, []int{candDataPort})
 			fwOpen := benchFwOpenScript(candCtrlPort, fwTag, true)
-			var wg sync.WaitGroup
-			wg.Add(2)
-			go func() { defer wg.Done(); rI = h.runOnServer(iran, benchBasePrep+fwOpen+iranDeploy, 35*time.Second) }()
-			go func() { defer wg.Done(); rF = h.runOnServer(foreign, benchBasePrep+fwOpen+forDeploy, 35*time.Second) }()
-			wg.Wait()
+			if c.Engine == "gost" {
+				rF = h.runOnServer(foreign, benchBasePrep+fwOpen+forDeploy, 35*time.Second)
+				if rF.Err == nil {
+					rI = h.runOnServer(iran, benchBasePrep+fwOpen+iranDeploy, 35*time.Second)
+				}
+			} else {
+				var wg sync.WaitGroup
+				wg.Add(2)
+				go func() { defer wg.Done(); rI = h.runOnServer(iran, benchBasePrep+fwOpen+iranDeploy, 35*time.Second) }()
+				go func() { defer wg.Done(); rF = h.runOnServer(foreign, benchBasePrep+fwOpen+forDeploy, 35*time.Second) }()
+				wg.Wait()
+			}
 		}
 
 		if rI.Err != nil || rF.Err != nil {

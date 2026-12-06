@@ -5314,7 +5314,7 @@ body.tp-srv-grid #tab-servers .srv-row-wrap.open {
 }
 
 /* ═══════════════════════════════════════════════════════════════════════════
-   MControl v1.0.5.12 — Comprehensive Responsive & Mobile-First Layout System
+   MControl v1.0.5.14 — Comprehensive Responsive & Mobile-First Layout System
    ═══════════════════════════════════════════════════════════════════════════ */
 html, body {
   max-width: 100%;
@@ -13433,7 +13433,7 @@ body.light-mode .srv-vbtn.v-reinstalled {
 .ri-choice-btn span { font-size: .74rem; color: var(--muted); line-height: 1.45; }
 
 
-/* ═════════ v1.0.5.12 WEB-APP & PWA LAYERING, RTL, SAFE-AREA & LIGHT-MODE POLISH ═════════ */
+/* ═════════ v1.0.5.14 WEB-APP & PWA LAYERING, RTL, SAFE-AREA & LIGHT-MODE POLISH ═════════ */
 /* 1. Harmonized z-index hierarchy:
       #chrome = 1000 < floating pills/drawer/toasts (1040-1060) < ALL modals & sidebars (1120-2000) < Login/Setup (3000) */
 #btn-mc-act-center.mc-notif-fab {
@@ -13573,7 +13573,7 @@ body.light-mode .ri-del-lbl { color: #dc2626; }
 }
 
 
-/* ═════════ v1.0.5.12 60FPS ANIMATION PERF & EXACT SPEED/PING UNIT CASING ═════════ */
+/* ═════════ v1.0.5.14 60FPS ANIMATION PERF & EXACT SPEED/PING UNIT CASING ═════════ */
 /* 1. Pure GPU-composited slide-up for #mc-act-center (zero max-height layout thrashing; zero blur cost when closed) */
 #mc-act-center {
   max-height: none !important;
@@ -13606,7 +13606,7 @@ body.light-mode .ri-del-lbl { color: #dc2626; }
 }
 
 
-/* ═════════ v1.0.5.12 SERVERS TAB 60FPS GPU & LAYOUT CONTAINMENT ═════════ */
+/* ═════════ v1.0.5.14 SERVERS TAB 60FPS GPU & LAYOUT CONTAINMENT ═════════ */
 /* 1. Eliminate 100+ nested backdrop-filter layers on server cards & action buttons */
 .srv-row-wrap {
   backdrop-filter: none !important;
@@ -13654,7 +13654,7 @@ body:not(.tp-srv-noanim).tp-srv-grid #tab-servers .srv-row-wrap.srv-anim-close {
 }
 
 
-/* ═════════ v1.0.5.12 INLINE DUAL SPEEDTEST (IRAN + FOREIGN) IN SERVER CARD ═════════ */
+/* ═════════ v1.0.5.14 INLINE DUAL SPEEDTEST (IRAN + FOREIGN) IN SERVER CARD ═════════ */
 .srv-spd-head {
   display: flex;
   align-items: center;
@@ -13744,6 +13744,132 @@ body:not(.tp-srv-noanim).tp-srv-grid #tab-servers .srv-row-wrap.srv-anim-close {
 .srv-spd-val.is-empty { color: var(--muted); font-weight: 500; }
 .srv-spd-val.is-err { color: var(--red, #ef4444); }
 .srv-spd-val.is-run { color: var(--yellow, #f59e0b); }
+
+
+/* ═════════ v1.0.5.14 EDIT SERVER: ALL / CUSTOM A-RECORD DOMAIN PICKER ═════════ */
+.m4-rep-dom-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.m4-dom-seg {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--text) 7%, transparent);
+  border: 1px solid var(--border);
+  flex-shrink: 0;
+}
+.m4-dom-seg-btn {
+  height: 22px;
+  padding: 0 9px;
+  border-radius: 999px;
+  border: none;
+  background: transparent;
+  color: var(--muted);
+  font-family: inherit;
+  font-size: .68rem;
+  font-weight: 800;
+  cursor: pointer;
+  transition: background .14s ease, color .14s ease;
+}
+.m4-dom-seg-btn.active {
+  background: var(--accent);
+  color: #fff;
+}
+.m4-dom-custom-box {
+  margin-top: 8px;
+  padding: 8px 10px;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--surface, #0f172a) 75%, var(--bg, #090f1d));
+  border: 1px solid var(--border);
+}
+.m4-dom-custom-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 6px;
+  font-size: .69rem;
+  color: var(--muted);
+}
+.m4-dom-custom-acts {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.m4-dom-mini-lnk {
+  border: none;
+  background: transparent;
+  color: var(--accent);
+  font-family: inherit;
+  font-size: .68rem;
+  font-weight: 700;
+  cursor: pointer;
+  padding: 1px 4px;
+  border-radius: 6px;
+}
+.m4-dom-mini-lnk:hover { background: color-mix(in srgb, var(--accent) 14%, transparent); }
+.m4-dom-custom-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-height: 155px;
+  overflow-y: auto;
+}
+.m4-dom-rec-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 8px;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--text) 4%, transparent);
+  border: 1px solid transparent;
+  cursor: pointer;
+  font-size: .74rem;
+  transition: border-color .14s ease, background .14s ease;
+}
+.m4-dom-rec-item:hover {
+  border-color: color-mix(in srgb, var(--accent) 42%, var(--border));
+  background: color-mix(in srgb, var(--accent) 8%, transparent);
+}
+.m4-dom-rec-item input[type="checkbox"] {
+  width: 15px;
+  height: 15px;
+  accent-color: var(--accent);
+  flex-shrink: 0;
+  cursor: pointer;
+}
+.m4-dom-rec-name {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-family: var(--ff-m);
+  font-weight: 700;
+  color: var(--text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.m4-dom-rec-type {
+  padding: 1px 6px;
+  border-radius: 999px;
+  font-family: var(--ff-m);
+  font-size: .63rem;
+  font-weight: 800;
+  background: color-mix(in srgb, var(--accent) 18%, transparent);
+  color: var(--accent);
+  flex-shrink: 0;
+}
+.m4-dom-rec-ip {
+  font-family: var(--ff-m);
+  font-size: .66rem;
+  color: var(--muted);
+  flex-shrink: 0;
+}
 
 </style>
 </head>
@@ -14268,7 +14394,7 @@ body:not(.tp-srv-noanim).tp-srv-grid #tab-servers .srv-row-wrap.srv-anim-close {
       <div class="login-theme-drawer" id="login-apk-drawer" style="text-align:start;">
         <div class="flexw" style="justify-content:space-between; margin-bottom:8px;">
           <span style="font-size:.75rem; font-weight:800; color:var(--accent);" id="login-apk-title"><span class="mc-vi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="2" width="14" height="20" rx="2"/><line x1="12" y1="18" x2="12.01" y2="18"/></svg></span> Download MControl Android App</span>
-          <span class="badge b-ok mono" style="font-size:.64rem;">v1.0.5.12</span>
+          <span class="badge b-ok mono" style="font-size:.64rem;">v1.0.5.14</span>
         </div>
         <div style="display:grid; grid-template-columns:1fr 1fr; gap:6px;">
           <a id="lapk-stable-ir" class="btn btn-sky btn-sm" style="text-align:center; text-decoration:none; font-size:.72rem; padding:7px 8px;" href="https://c107328.parspack.net/c107328/MControl/MControl-Android-latest.apk" target="_blank" rel="noopener">🇮🇷 Stable (Iran)</a>
@@ -14310,7 +14436,7 @@ body:not(.tp-srv-noanim).tp-srv-grid #tab-servers .srv-row-wrap.srv-anim-close {
     </div>
     <button type="button" class="ver-bubble" id="nav-ver-bubble" onclick="openUpdateModal()" title="Version &amp; Updates">
       <span class="ver-dot" id="nav-ver-dot"></span>
-      <span class="mono" id="nav-ver-lbl">v1.0.5.12</span>
+      <span class="mono" id="nav-ver-lbl">v1.0.5.14</span>
       <span class="ver-upd-drawer" id="nav-ver-drawer">
         <span class="ver-upd-sep">•</span>
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5"/><path d="m5 12 7-7 7 7"/></svg>
@@ -15566,7 +15692,7 @@ body:not(.tp-srv-noanim).tp-srv-grid #tab-servers .srv-row-wrap.srv-anim-close {
                 <h4 style="color:var(--accent); margin:0;" id="apk-card-title"><span class="mc-vi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="2" width="14" height="20" rx="2"/><line x1="12" y1="18" x2="12.01" y2="18"/></svg></span> MControl Android App (APK)</h4>
                 <div class="hint" style="margin:3px 0 0;" id="apk-card-sub">Download native MControl Android app — Stable &amp; Rolling Beta from Iran Mirror or GitHub.</div>
               </div>
-              <span class="badge b-ok mono" id="apk-card-ver">v1.0.5.12</span>
+              <span class="badge b-ok mono" id="apk-card-ver">v1.0.5.14</span>
             </div>
             <div class="row2" style="gap:12px;">
               <!-- Stable Channel -->
@@ -16953,6 +17079,10 @@ body:not(.tp-srv-noanim).tp-srv-grid #tab-servers .srv-row-wrap.srv-anim-close {
           <div class="ms-cat-opts">
             <label class="check"><input type="checkbox" value="rathole:tcp:v4:ip:Rathole TCP" checked><span>Rathole TCP</span></label>
             <label class="check"><input type="checkbox" value="paqet:raw:v4:ip:Paqet Raw"><span>Paqet Raw</span></label>
+            <label class="check"><input type="checkbox" value="gost:mwss:v4:ip:GOST mWSS"><span>GOST mWSS</span></label>
+            <label class="check"><input type="checkbox" value="gost:mtls:v4:ip:GOST mTLS"><span>GOST mTLS</span></label>
+            <label class="check"><input type="checkbox" value="gost:grpc:v4:ip:GOST gRPC"><span>GOST gRPC</span></label>
+            <label class="check"><input type="checkbox" value="gost:quic:v4:ip:GOST QUIC"><span>GOST QUIC</span></label>
           </div>
         </div>
 
@@ -33964,13 +34094,31 @@ async function runM4BackgroundSetup(sid, role, setupMode, customEngs, customKern
           <small id="m4-es-chk-tuns-d">—</small>
         </span>
       </label>
-      <label class="m4-rep-chk">
-        <input type="checkbox" id="m4-es-chk-domains" checked>
-        <span>
-          <span id="m4-es-chk-doms-t"><span class="mc-vi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg></span> Auto-replace IP in linked Cloudflare / ArvanCloud domains</span>
-          <small id="m4-es-chk-doms-d">—</small>
-        </span>
-      </label>
+      <div>
+        <div class="m4-rep-dom-head">
+          <label class="m4-rep-chk" style="flex:1; min-width:200px;">
+            <input type="checkbox" id="m4-es-chk-domains" onchange="onM4EditDomToggle()">
+            <span>
+              <span id="m4-es-chk-doms-t">🌐 Auto-replace IP in linked A domains</span>
+              <small id="m4-es-chk-doms-d">—</small>
+            </span>
+          </label>
+          <div class="m4-dom-seg" id="m4-es-dom-mode-seg" style="display:none;">
+            <button type="button" class="m4-dom-seg-btn active" id="m4-es-dm-all" onclick="setM4EditDomMode('all')">All</button>
+            <button type="button" class="m4-dom-seg-btn" id="m4-es-dm-custom" onclick="setM4EditDomMode('custom')">Custom</button>
+          </div>
+        </div>
+        <div class="m4-dom-custom-box" id="m4-es-dom-custom-box" style="display:none;">
+          <div class="m4-dom-custom-bar">
+            <span id="m4-es-dom-cnt">0 / 0 selected (A records only)</span>
+            <span class="m4-dom-custom-acts">
+              <button type="button" class="m4-dom-mini-lnk" id="m4-es-dom-sel-all" onclick="m4EditDomSelectAll(true)">Select all</button>
+              <button type="button" class="m4-dom-mini-lnk" id="m4-es-dom-sel-none" onclick="m4EditDomSelectAll(false)">Clear</button>
+            </span>
+          </div>
+          <div class="m4-dom-custom-list" id="m4-es-dom-list"></div>
+        </div>
+      </div>
     </div>
 
     <div class="flexw" style="justify-content:space-between; gap:8px; margin-top:14px;">
@@ -34062,8 +34210,17 @@ async function openM4EditSrvModal(id) {
   const linkedTuns = (typeof TUNNELS !== 'undefined' && Array.isArray(TUNNELS))
     ? TUNNELS.filter(tu => tu.status !== 'deleted' && (+tu.iran_server_id === +id || +tu.foreign_server_id === +id))
     : [];
-  const linkedDoms = (typeof CF_SERVER_DOMAINS !== 'undefined' && Array.isArray(CF_SERVER_DOMAINS[id]))
-    ? CF_SERVER_DOMAINS[id] : [];
+  // Collect ONLY linked primary A records for this server (never AAAA / CNAME / unrelated subdomains)
+  const oldV4Set = new Set([s.host, s.ipv4].map(x => String(x || '').trim().toLowerCase()).filter(x => x && x !== 'n/a' && !x.includes(':')));
+  const allCF = (typeof CF_RECORDS !== 'undefined' && Array.isArray(CF_RECORDS)) ? CF_RECORDS : [];
+  const linkedARecs = allCF.filter(rec => {
+    if (String(rec.type || '').toUpperCase() !== 'A') return false;
+    if (+rec.server_id === +id) return true;
+    const ips = String(rec.content || '').split(',').map(p => p.trim().toLowerCase());
+    return ips.some(ip => oldV4Set.has(ip));
+  });
+  window._m4EditSrvARecs = linkedARecs;
+  window._m4EditSrvDomMode = 'all';
 
   if ($('m4-es-chk-tuns-t')) {
     $('m4-es-chk-tuns-t').textContent = fa
@@ -34077,18 +34234,83 @@ async function openM4EditSrvModal(id) {
   }
   if ($('m4-es-chk-doms-t')) {
     $('m4-es-chk-doms-t').textContent = fa
-      ? `🌐 جایگزینی خودکار آی‌پی جدید در دامنه‌های مرتبط (${linkedDoms.length})`
-      : `🌐 Auto-replace IP in linked domains (${linkedDoms.length})`;
+      ? `🌐 جایگزینی آی‌پی در دامنه‌های اصلی A (${linkedARecs.length})`
+      : `🌐 Replace IP in linked A domains (${linkedARecs.length})`;
   }
   if ($('m4-es-chk-doms-d')) {
-    $('m4-es-chk-doms-d').textContent = linkedDoms.length
-      ? linkedDoms.join(' • ')
-      : (fa ? 'دامنه‌ای با این آی‌پی در Cloudflare/Arvan ثبت نشده' : 'No Cloudflare/Arvan domains pointing to this IP');
+    $('m4-es-chk-doms-d').textContent = linkedARecs.length
+      ? linkedARecs.map(r => r.name).join(' • ')
+      : (fa ? 'رکورد A مرتبط با این آی‌پی در Cloudflare/Arvan ثبت نشده' : 'No Cloudflare/Arvan A records pointing to this IP');
   }
+  if ($('m4-es-dm-all')) $('m4-es-dm-all').textContent = fa ? 'همه' : 'All';
+  if ($('m4-es-dm-custom')) $('m4-es-dm-custom').textContent = fa ? 'کاستوم' : 'Custom';
+  if ($('m4-es-dom-sel-all')) $('m4-es-dom-sel-all').textContent = fa ? 'انتخاب همه' : 'Select all';
+  if ($('m4-es-dom-sel-none')) $('m4-es-dom-sel-none').textContent = fa ? 'پاک کردن' : 'Clear';
+
   if ($('m4-es-chk-tunnels')) $('m4-es-chk-tunnels').checked = linkedTuns.length > 0;
-  if ($('m4-es-chk-domains')) $('m4-es-chk-domains').checked = linkedDoms.length > 0;
+  // Default unchecked so linked domains are NEVER replaced accidentally
+  if ($('m4-es-chk-domains')) {
+    $('m4-es-chk-domains').checked = false;
+    $('m4-es-chk-domains').disabled = (linkedARecs.length === 0);
+  }
+  if (typeof renderM4EditDomCustomList === 'function') renderM4EditDomCustomList();
+  if (typeof onM4EditDomToggle === 'function') onM4EditDomToggle();
   setTimeout(() => $('m4-es-host') && $('m4-es-host').focus(), 40);
 }
+function renderM4EditDomCustomList() {
+  const listEl = $('m4-es-dom-list');
+  if (!listEl) return;
+  const fa = m4IsFa();
+  const recs = Array.isArray(window._m4EditSrvARecs) ? window._m4EditSrvARecs : [];
+  if (!recs.length) {
+    listEl.innerHTML = `<div class="hint" style="margin:2px 0; font-size:.72rem;">${fa ? 'هیچ رکورد A یافت نشد.' : 'No A records found.'}</div>`;
+    updateM4EditDomSelectedCount();
+    return;
+  }
+  listEl.innerHTML = recs.map(r => {
+    const prov = (String(r.provider || '').toLowerCase() === 'arvan' || String(r.zone_id || '').startsWith('arvan:')) ? 'ARVAN' : 'CF';
+    return `<label class="m4-dom-rec-item">
+      <input type="checkbox" class="m4-es-dom-rec-chk" value="${esc(r.id)}" onchange="updateM4EditDomSelectedCount()">
+      <span class="m4-dom-rec-type">A</span>
+      <span class="m4-dom-rec-name" title="${esc(r.name)} (${prov})">${esc(r.name)}</span>
+      <span class="m4-dom-rec-ip">${esc(r.content || '')}</span>
+    </label>`;
+  }).join('');
+  updateM4EditDomSelectedCount();
+}
+
+function updateM4EditDomSelectedCount() {
+  const el = $('m4-es-dom-cnt');
+  if (!el) return;
+  const fa = m4IsFa();
+  const total = document.querySelectorAll('#m4-es-dom-list .m4-es-dom-rec-chk').length;
+  const sel = document.querySelectorAll('#m4-es-dom-list .m4-es-dom-rec-chk:checked').length;
+  el.textContent = fa
+    ? `${sel} از ${total} دامنه A انتخاب شده`
+    : `${sel} / ${total} A records selected`;
+}
+
+function m4EditDomSelectAll(flag) {
+  document.querySelectorAll('#m4-es-dom-list .m4-es-dom-rec-chk').forEach(ch => { ch.checked = !!flag; });
+  updateM4EditDomSelectedCount();
+}
+
+function setM4EditDomMode(mode) {
+  window._m4EditSrvDomMode = (mode === 'custom') ? 'custom' : 'all';
+  const isCustom = window._m4EditSrvDomMode === 'custom';
+  if ($('m4-es-dm-all')) $('m4-es-dm-all').classList.toggle('active', !isCustom);
+  if ($('m4-es-dm-custom')) $('m4-es-dm-custom').classList.toggle('active', isCustom);
+  const checked = !!($('m4-es-chk-domains') && $('m4-es-chk-domains').checked);
+  if ($('m4-es-dom-custom-box')) $('m4-es-dom-custom-box').style.display = (checked && isCustom) ? 'block' : 'none';
+}
+
+function onM4EditDomToggle() {
+  const checked = !!($('m4-es-chk-domains') && $('m4-es-chk-domains').checked);
+  const recs = Array.isArray(window._m4EditSrvARecs) ? window._m4EditSrvARecs : [];
+  if ($('m4-es-dom-mode-seg')) $('m4-es-dom-mode-seg').style.display = (checked && recs.length > 0) ? 'inline-flex' : 'none';
+  setM4EditDomMode(window._m4EditSrvDomMode || 'all');
+}
+
 function onM4EditHostInput() {
   const warn = $('m4-es-ip-warn');
   if (!warn || !_m4EditSrvObj) return;
@@ -34128,10 +34350,18 @@ async function submitM4EditServer() {
   const useOb = ($('m4-es-outbound').value === '1');
   const rebuildTunnels = !!($('m4-es-chk-tunnels') && $('m4-es-chk-tunnels').checked);
   const updateDomains = !!($('m4-es-chk-domains') && $('m4-es-chk-domains').checked);
+  const domMode = (window._m4EditSrvDomMode === 'custom') ? 'custom' : 'all';
+  const domRecordIds = (updateDomains && domMode === 'custom')
+    ? Array.from(document.querySelectorAll('#m4-es-dom-list .m4-es-dom-rec-chk:checked')).map(ch => ch.value).filter(Boolean)
+    : [];
   const hostChanged = host !== (s.host || '');
 
   if (!id || !host) { toast(fa ? 'آی‌پی سرور را وارد کنید' : 'Enter server IP', true); return; }
   if (isSaved && !profId) { toast(fa ? 'یک پروفایل ذخیره‌شده انتخاب کنید' : 'Select a saved SSH profile', true); return; }
+  if (updateDomains && domMode === 'custom' && domRecordIds.length === 0) {
+    toast(fa ? 'در حالت کاستوم حداقل یک دامنه A انتخاب کنید یا تیک جایگزینی دامنه را بردارید' : 'Select at least one A record in Custom mode, or uncheck domain replacement', true);
+    return;
+  }
 
   const payload = {
     name,
@@ -34144,7 +34374,9 @@ async function submitM4EditServer() {
     ssh_profile_id: profId,
     use_outbound: useOb,
     rebuild_tunnels: rebuildTunnels,
-    update_domains: updateDomains
+    update_domains: updateDomains,
+    domain_mode: domMode,
+    domain_record_ids: domRecordIds
   };
 
   // If replacing IP or rebuilding tunnels/domains -> run full Live Replace Job with minimizable progress modal!
@@ -36275,6 +36507,10 @@ async function m4RunModularRestore() {
             <label class="m4-chk"><input type="checkbox" class="m4-st-mc" data-eng="backhaul" data-tr="tcp" data-ipm="auto" data-lbl="Backhaul TCP" onchange="syncM4SmartEst()"><span>TCP</span></label>
             <label class="m4-chk"><input type="checkbox" class="m4-st-mc" data-eng="backhaul" data-tr="ws" data-ipm="auto" data-lbl="Backhaul WS" onchange="syncM4SmartEst()"><span>WS</span></label>
             <label class="m4-chk"><input type="checkbox" class="m4-st-mc" data-eng="rathole" data-tr="tcp" data-ipm="auto" data-lbl="Rathole TCP" onchange="syncM4SmartEst()"><span>Rathole TCP</span></label>
+            <label class="m4-chk"><input type="checkbox" class="m4-st-mc" data-eng="gost" data-tr="mwss" data-ipm="auto" data-lbl="GOST mWSS" onchange="syncM4SmartEst()"><span>GOST mWSS</span></label>
+            <label class="m4-chk"><input type="checkbox" class="m4-st-mc" data-eng="gost" data-tr="mtls" data-ipm="auto" data-lbl="GOST mTLS" onchange="syncM4SmartEst()"><span>GOST mTLS</span></label>
+            <label class="m4-chk"><input type="checkbox" class="m4-st-mc" data-eng="gost" data-tr="grpc" data-ipm="auto" data-lbl="GOST gRPC" onchange="syncM4SmartEst()"><span>GOST gRPC</span></label>
+            <label class="m4-chk"><input type="checkbox" class="m4-st-mc" data-eng="gost" data-tr="quic" data-ipm="auto" data-lbl="GOST QUIC" onchange="syncM4SmartEst()"><span>GOST QUIC</span></label>
             <label class="m4-chk"><input type="checkbox" class="m4-st-mc" data-eng="wireguard" data-tr="raw" data-ipm="v4" data-lbl="WireGuard" onchange="syncM4SmartEst()"><span>WireGuard</span></label>
           </div>
         </div>
@@ -37546,11 +37782,15 @@ async function openM4UpdateBinariesModal() {
     toast(fa ? 'هیچ سروری برای آپدیت وجود ندارد' : 'No servers found to update', true);
     return;
   }
-  // Prefer updating only outdated servers if we already scanned them and some need update; otherwise all
+  // Only update servers that actually have outdated/missing components (NEVER fresh-install all servers!)
   const outdated = list.filter(s => typeof m4SrvHasBinUpd === 'function' && m4SrvHasBinUpd(s.id));
-  const targets = outdated.length ? outdated : list;
-  toast(fa ? `⬇ آپدیت ${targets.length} سرور در پس‌زمینه شروع شد` : `⬇ Updating ${targets.length} server(s) in background`);
-  runM4UpdateBinariesBatch(targets);
+  if (!outdated.length) {
+    toast(fa ? '✔ همه سرورها به‌روز هستند — آپدیت جدیدی وجود ندارد' : '✔ All servers are already up to date — no updates pending');
+    if (typeof loadM4BinStatuses === 'function') loadM4BinStatuses(true);
+    return;
+  }
+  toast(fa ? `⬇ آپدیت هوشمند هسته‌های تغییرکرده روی ${outdated.length} سرور شروع شد` : `⬇ Smart-updating changed components on ${outdated.length} server(s)`);
+  runM4UpdateBinariesBatch(outdated, 'update');
 }
 
 function closeM4UpdateBinariesModal() {
@@ -37571,15 +37811,29 @@ function retryM4FailedBinaries() {
 async function m4RunOneServerBgUpdate(s, rowRef, modeAction, singleEngine) {
   const fa = (typeof lang !== 'undefined' && lang === 'fa');
   const sid = String(s.id);
-  const runAction = singleEngine ? 'engine' : ((modeAction === 'fresh') ? 'fresh' : 'bundle');
+  const runAction = singleEngine
+    ? 'engine'
+    : ((modeAction === 'fresh') ? 'fresh' : ((modeAction === 'update') ? 'update' : 'bundle'));
   if (M4_BIN_JOBS[sid] && M4_BIN_JOBS[sid].running) return true;
+
+  let diffEngines = [];
+  if (runAction === 'update' && typeof M4_BIN_STATUS !== 'undefined' && M4_BIN_STATUS[sid]) {
+    const st = M4_BIN_STATUS[sid];
+    const seenE = new Set();
+    [].concat(st.outdated || [], st.missing || []).forEach(k => {
+      const ek = String(k || '').trim().toLowerCase();
+      if (ek && !seenE.has(ek)) { seenE.add(ek); diffEngines.push(ek); }
+    });
+  }
 
   M4_BIN_JOBS[sid] = {
     running: true,
     isFresh: (runAction === 'fresh'),
     action: runAction,
     pct: 5,
-    stage: fa ? 'آماده‌سازی دانلود باندل...' : 'Preparing bundle download...',
+    stage: (runAction === 'update' && diffEngines.length)
+      ? (fa ? `آپدیت هوشمند (${diffEngines.join(', ')})...` : `Updating (${diffEngines.join(', ')})...`)
+      : (fa ? 'آماده‌سازی دانلود باندل...' : 'Preparing bundle download...'),
     sourceUsed: '',
     currentEngine: singleEngine || '',
     engines: {}
@@ -37589,7 +37843,9 @@ async function m4RunOneServerBgUpdate(s, rowRef, modeAction, singleEngine) {
     ? (fa ? `نصب ${singleEngine} روی ${s.name}` : `Install ${singleEngine} on ${s.name}`)
     : (runAction === 'fresh'
         ? (fa ? `فرش اینستال ${s.name}` : `Fresh Install: ${s.name}`)
-        : (fa ? `نصب/آپدیت هسته‌های ${s.name}` : `Update Cores: ${s.name}`));
+        : (runAction === 'update' && diffEngines.length
+            ? (fa ? `آپدیت ${diffEngines.join('، ')} روی ${s.name}` : `Update ${diffEngines.join(', ')}: ${s.name}`)
+            : (fa ? `نصب/آپدیت هسته‌های ${s.name}` : `Update Cores: ${s.name}`)));
   if (typeof mcTaskUpsert === 'function') {
     mcTaskUpsert(_actTaskId, { kind: 'install', title: _actTitle, sub: M4_BIN_JOBS[sid].stage, pct: 5, state: 'running' });
   }
@@ -37605,9 +37861,20 @@ async function m4RunOneServerBgUpdate(s, rowRef, modeAction, singleEngine) {
     const startRes = await api('api/servers/' + s.id + '/setup/live', 'POST', {
       action: runAction,
       engine: singleEngine || '',
+      engines: diffEngines,
       source: 'auto',
       restart_tunnels: runAction !== 'engine'
     });
+    if (startRes && startRes.ok && startRes.up_to_date) {
+      ok = true;
+      delete M4_BIN_JOBS[sid];
+      if (rowRef) { rowRef.state = 'ok'; rowRef.subPct = 1; }
+      if (typeof mcTaskUpsert === 'function') {
+        mcTaskUpsert(_actTaskId, { kind: 'install', title: _actTitle, sub: fa ? 'به‌روز است' : 'Already up to date', pct: 100, state: 'done' });
+      }
+      renderM4UpdBinsUI();
+      return true;
+    }
     if (!startRes || !startRes.ok) {
       errMsg = (startRes && startRes.error) || (fa ? 'خطا در شروع نصب' : 'Failed to start live setup');
     } else {
@@ -37691,8 +37958,9 @@ async function m4RunOneServerBgUpdate(s, rowRef, modeAction, singleEngine) {
   }
   return ok;
 }
-async function runM4UpdateBinariesBatch(targetServers) {
+async function runM4UpdateBinariesBatch(targetServers, modeAction) {
   const fa = (typeof lang !== 'undefined' && lang === 'fa');
+  const batchMode = modeAction || 'update';
   _m4UpdBinsRunning = true;
   _m4UpdBinsStop = false;
   _m4UpdBinsRows = targetServers.map(srv => ({ srv, state: 'wait', subPct: 0, msg: '' }));
@@ -37706,7 +37974,7 @@ async function runM4UpdateBinariesBatch(targetServers) {
       const myIdx = nextIdx++;
       if (myIdx >= _m4UpdBinsRows.length) return;
       const row = _m4UpdBinsRows[myIdx];
-      await m4RunOneServerBgUpdate(row.srv, row);
+      await m4RunOneServerBgUpdate(row.srv, row, batchMode);
     }
   };
 
@@ -37837,7 +38105,7 @@ function m4SyncFleetUpdBtn() {
     btn.title = fa ? `نصب همه آپدیت‌ها (${outIds.length} سرور)` : `Install All Updates (${outIds.length} servers)`;
     if (bdg) { bdg.style.display = 'inline-flex'; bdg.textContent = String(outIds.length); }
   } else {
-    btn.title = fa ? 'نصب همه آپدیت‌ها (استانداردسازی باینری‌ها)' : 'Install All Updates (Standardize Binaries)';
+    btn.title = fa ? 'همه سرورها به‌روز هستند (کلیک برای بررسی مجدد)' : 'All servers up to date (click to re-check)';
     if (bdg) bdg.style.display = 'none';
   }
 }
@@ -37884,7 +38152,8 @@ async function m4UpdateSingleServerBinaries(id) {
   const s = (SERVERS || []).find(x => +x.id === +id);
   if (!s) return;
   if (M4_BIN_JOBS[String(id)] && M4_BIN_JOBS[String(id)].running) return;
-  await m4RunOneServerBgUpdate(s, null);
+  const mode = (typeof m4SrvHasBinUpd === 'function' && m4SrvHasBinUpd(id)) ? 'update' : 'bundle';
+  await m4RunOneServerBgUpdate(s, null, mode);
 }
 
 function renderM4FreshBtn(id) {

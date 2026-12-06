@@ -89,10 +89,12 @@ func (h *Handler) handleServerReplaceLiveStart(w http.ResponseWriter, r *http.Re
 
 	var req struct {
 		serverReq
-		RebuildTunnels bool `json:"rebuild_tunnels"`
-		DeleteTunnels  bool `json:"delete_tunnels"`
-		UpdateDomains  bool `json:"update_domains"`
-		ForceReinstall bool `json:"force_reinstall"`
+		RebuildTunnels  bool     `json:"rebuild_tunnels"`
+		DeleteTunnels   bool     `json:"delete_tunnels"`
+		UpdateDomains   bool     `json:"update_domains"`
+		DomainMode      string   `json:"domain_mode"`       // "all" | "custom"
+		DomainRecordIDs []string `json:"domain_record_ids"` // selected A record IDs when domain_mode == "custom"
+		ForceReinstall  bool     `json:"force_reinstall"`
 	}
 	if !readJSON(w, r, &req) {
 		return
@@ -135,12 +137,24 @@ func (h *Handler) handleServerReplaceLiveStart(w http.ResponseWriter, r *http.Re
 		return
 	}
 
-	// Pre-collect linked domains and linked tunnels so the modal shows exact step list immediately
+	// Pre-collect linked primary A-record domains only (never touch AAAA, CNAME, or unrelated subdomains)
 	oldIPSet := map[string]bool{}
-	for _, cand := range []string{oldSrv.Host, oldSrv.IPv4, oldSrv.IPv6} {
+	for _, cand := range []string{oldSrv.Host, oldSrv.IPv4} {
 		c := strings.ToLower(strings.TrimSpace(cand))
-		if c != "" && c != "n/a" {
+		if c != "" && c != "n/a" && !strings.Contains(c, ":") {
 			oldIPSet[c] = true
+		}
+	}
+
+	domMode := strings.ToLower(strings.TrimSpace(req.DomainMode))
+	if domMode != "custom" {
+		domMode = "all"
+	}
+	selectedDomIDs := map[string]bool{}
+	for _, rid := range req.DomainRecordIDs {
+		rClean := strings.TrimSpace(rid)
+		if rClean != "" {
+			selectedDomIDs[rClean] = true
 		}
 	}
 
@@ -158,7 +172,7 @@ func (h *Handler) handleServerReplaceLiveStart(w http.ResponseWriter, r *http.Re
 			cache = h.loadCFCache()
 		}
 		for _, rec := range cache.Records {
-			if rec.Type != "A" && rec.Type != "AAAA" {
+			if !strings.EqualFold(strings.TrimSpace(rec.Type), "A") {
 				continue
 			}
 			hit := (rec.ServerID == id)
@@ -170,9 +184,13 @@ func (h *Handler) handleServerReplaceLiveStart(w http.ResponseWriter, r *http.Re
 					}
 				}
 			}
-			if hit {
-				matchedRecs = append(matchedRecs, rec)
+			if !hit {
+				continue
 			}
+			if domMode == "custom" && !selectedDomIDs[rec.ID] {
+				continue
+			}
+			matchedRecs = append(matchedRecs, rec)
 		}
 	}
 
@@ -522,16 +540,12 @@ func (h *Handler) executeServerReplaceLiveJob(
 					j.StageFa = fmt.Sprintf("جایگزینی آی‌پی در دامنه %s (%d از %d)...", rec.Name, idx+1, len(matchedRecs))
 				})
 
-				targetContent := newV4
-				if rec.Type == "AAAA" {
-					if newV6 == "" {
-						setStep(stepKey, "failed", "New server has no IPv6 address for AAAA record")
-						warnErrs = append(warnErrs, fmt.Sprintf("DNS %s: no IPv6 on new server", rec.Name))
-						updJob(func(j *ServerReplaceJob) { j.Percent = pct })
-						continue
-					}
-					targetContent = newV6
+				if !strings.EqualFold(strings.TrimSpace(rec.Type), "A") {
+					setStep(stepKey, "skipped", "Only primary A records are updated")
+					updJob(func(j *ServerReplaceJob) { j.Percent = pct })
+					continue
 				}
+				targetContent := replaceIPInCSV(rec.Content, oldSrv.Host, oldSrv.IPv4, newV4)
 
 				var dnsErr error
 				if strings.HasPrefix(rec.ZoneID, "arvan:") || rec.Provider == "arvan" {
@@ -734,4 +748,45 @@ systemctl daemon-reload 2>/dev/null || true`, unit, unit, unit, ifName, ifName, 
 			j.StageFa = fmt.Sprintf("تموم شد (با %d هشدار)", len(warnErrs))
 		}
 	})
+}
+
+// replaceIPInCSV replaces only the old server IPv4 inside a single or comma-separated A record content,
+// preserving any additional IPs configured on multi-IP records (e.g. ArvanCloud round-robin A records).
+func replaceIPInCSV(content, oldHost, oldIPv4, newIPv4 string) string {
+	newIPv4 = strings.TrimSpace(newIPv4)
+	if newIPv4 == "" {
+		return strings.TrimSpace(content)
+	}
+	parts := strings.Split(content, ",")
+	if len(parts) <= 1 {
+		return newIPv4
+	}
+	oldSet := map[string]bool{}
+	for _, cand := range []string{oldHost, oldIPv4} {
+		c := strings.ToLower(strings.TrimSpace(cand))
+		if c != "" && c != "n/a" && !strings.Contains(c, ":") {
+			oldSet[c] = true
+		}
+	}
+	seen := map[string]bool{}
+	var out []string
+	replaced := false
+	for _, p := range parts {
+		ip := strings.TrimSpace(p)
+		if ip == "" {
+			continue
+		}
+		if oldSet[strings.ToLower(ip)] {
+			ip = newIPv4
+			replaced = true
+		}
+		if !seen[strings.ToLower(ip)] {
+			seen[strings.ToLower(ip)] = true
+			out = append(out, ip)
+		}
+	}
+	if !replaced {
+		return newIPv4
+	}
+	return strings.Join(out, ",")
 }

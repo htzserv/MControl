@@ -112,18 +112,21 @@ func (h *Handler) handleReplaceServer(w http.ResponseWriter, r *http.Request) {
 	if req.MigrateDNS {
 		cache := h.loadCFCache()
 		for _, rec := range cache.Records {
-			matchV4 := rec.Type == "A" && (rec.Content == oldSrv.Host || (oldSrv.IPv4 != "" && rec.Content == oldSrv.IPv4))
-			matchV6 := rec.Type == "AAAA" && oldSrv.IPv6 != "" && oldSrv.IPv6 != "N/A" && rec.Content == oldSrv.IPv6
-			if !matchV4 && !matchV6 {
+			if !strings.EqualFold(strings.TrimSpace(rec.Type), "A") {
 				continue
 			}
-			newIP := newSrv.Host
-			if matchV6 {
-				if newSrv.IPv6 == "" || newSrv.IPv6 == "N/A" {
-					continue
+			matchV4 := false
+			for _, part := range strings.Split(rec.Content, ",") {
+				ip := strings.TrimSpace(part)
+				if ip == oldSrv.Host || (oldSrv.IPv4 != "" && ip == oldSrv.IPv4) {
+					matchV4 = true
+					break
 				}
-				newIP = newSrv.IPv6
 			}
+			if !matchV4 {
+				continue
+			}
+			newIP := replaceIPInCSV(rec.Content, oldSrv.Host, oldSrv.IPv4, newSrv.Host)
 			if err := h.switchDNSRecordIP(rec.ZoneID, rec.ID, rec.Type, rec.Name, newIP); err == nil {
 				dnsUpdated++
 				logs = append(logs, fmt.Sprintf("✔ Updated DNS %s (%s) -> %s", rec.Name, rec.Type, newIP))

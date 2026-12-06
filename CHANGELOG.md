@@ -1,3 +1,19 @@
+## v1.0.5.14 (Beta)
+- **Add Full GOST v3 Support in MSmart, Smart Tunnel & `+ New Tunnel` Protocol Test (`internal/api/smart_tunnel.go`, `internal/api/msmart.go`, `web/index.html`):**
+  - Fixed `unsupported engine: gost` in `POST /api/smart-tunnel/test-proto` (`handleTestSingleProto`): whitelisted `gost` with `mwss`, `mtls`, `grpc`, and `quic` transports, starting Foreign relay listener before Iran forwarder for clean zero-race handshakes.
+  - Added GOST v3 (`mWSS`, `mTLS`, `gRPC`, `QUIC`) to Smart Tunnel auto-benchmark candidate pool (when `gost` is installed on both nodes), Smart Tunnel manual checkboxes (`.m4-st-mc`), and the MSmart Benchmark modal (`#ms-cands`).
+  - Bumped 4-segment Beta version to `1.0.5.14` (Android `versionCode = 44`, PWA cache `mcontrol-pwa-v255`).
+
+## v1.0.5.13 (Beta)
+- **Smart Differential Fleet Update (`internal/api/setup.go`, `web/index.html`):**
+  - Added surgical `action: "update"` mode to `POST /api/servers/{id}/setup/live` accepting an explicit `engines` list (or auto-resolving only `outdated` + `missing` components), skipping `APT`, kernel module reloads, and full bundle reinstalls.
+  - Made tunnel restarts strictly surgical during differential updates: only active tunnels whose engine was actually updated are restarted (e.g., installing `GOST v3` or `jq` never interrupts live `Backhaul` / `Rathole` tunnels).
+  - Updated the top-bar Fleet Update button (`btn-m4-upd-bins`) and per-server Update action to update ONLY outdated/missing binaries on outdated servers — and report `All servers are already up to date` when nothing needs updating instead of triggering a full reinstall across all servers.
+- **Scoped `A`-Record Domain Replacement with `All / Custom` Picker (`internal/api/server_replace.go`, `internal/api/pro.go`, `web/index.html`):**
+  - Restricted automatic server IP domain replacement strictly to primary **`A`** records (never modifying `AAAA`, `CNAME`, or unrelated subdomains) and preserved extra IPs in multi-IP ArvanCloud `A` records (`replaceIPInCSV`).
+  - Made the linked-domain replacement checkbox unchecked by default in `#m4-edit-srv-modal`, added an inline **`All / Custom`** selector when checked, and rendered a selectable **`A`-record checklist** in Custom mode (`domain_mode`, `domain_record_ids`) so you choose exactly which `A` records to update.
+  - Bumped 4-segment Beta version to `1.0.5.13` (Android `versionCode = 43`, PWA cache `mcontrol-pwa-v254`).
+
 ## v1.0.5.12 (Beta)
 - **Add GOST v3 Direct Encrypted Tunnel Engine (`mwss`, `mtls`, `grpc`, `quic`) (`.github/workflows/bundle.yml`, `internal/api/setup.go`, `internal/api/tunnels.go`, `internal/api/ops.go`, `web/index.html`):**
   - Added automated upstream syncing of official **`go-gost/gost` v3** (`linux_amd64`) into `bundle.yml`, `bundle-manifest.json`, standalone `gost-linux-amd64` release/ParsPack mirror assets, Master Local Cache (`engines/gost`), and `setup.go` (`gost -V` inspection, single-engine install/uninstall, Fresh Install, and Remove Cores Only).

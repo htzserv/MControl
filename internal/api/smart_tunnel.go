@@ -589,6 +589,8 @@ func (h *Handler) runSmartTunnelJob(iran, foreign *db.Server, customName, normPo
 			if tr == "" {
 				if eng == "gre" || eng == "ip6gre" || eng == "wireguard" {
 					tr = "raw"
+				} else if eng == "gost" {
+					tr = "mwss"
 				} else {
 					tr = "tcp"
 				}
@@ -630,6 +632,13 @@ func (h *Handler) runSmartTunnelJob(iran, foreign *db.Server, customName, normPo
 		if strings.Contains(strings.ToLower(iran.InstalledTools), "rathole") &&
 			strings.Contains(strings.ToLower(foreign.InstalledTools), "rathole") {
 			userspacePool = append(userspacePool, BenchCandidate{Engine: "rathole", Transport: "tcp", IPMode: stack, Underlay: "ip", Label: "Rathole TCP (" + stackTag + ")"})
+		}
+		if strings.Contains(strings.ToLower(iran.InstalledTools), "gost") &&
+			strings.Contains(strings.ToLower(foreign.InstalledTools), "gost") {
+			userspacePool = append(userspacePool,
+				BenchCandidate{Engine: "gost", Transport: "mwss", IPMode: stack, Underlay: "ip", Label: "GOST mWSS (" + stackTag + ")"},
+				BenchCandidate{Engine: "gost", Transport: "mtls", IPMode: stack, Underlay: "ip", Label: "GOST mTLS (" + stackTag + ")"},
+			)
 		}
 		smartShuffleCandidates(userspacePool)
 		needExtra := testCount - len(cands)
@@ -1418,7 +1427,7 @@ func (h *Handler) handleMSmartSingleTest(w http.ResponseWriter, r *http.Request)
 		eng = "backhaul"
 	}
 	switch eng {
-	case "backhaul", "rathole", "paqet", "gre", "ip6gre", "vxlan", "wireguard":
+	case "backhaul", "rathole", "paqet", "gost", "gre", "ip6gre", "vxlan", "wireguard":
 	default:
 		fail(w, http.StatusBadRequest, "unsupported engine: "+eng)
 		return
@@ -1431,6 +1440,8 @@ func (h *Handler) handleMSmartSingleTest(w http.ResponseWriter, r *http.Request)
 			trans = "tcp"
 		} else if eng == "paqet" {
 			trans = "kcp"
+		} else if eng == "gost" {
+			trans = "mwss"
 		} else {
 			trans = "raw"
 		}
@@ -1461,10 +1472,11 @@ func (h *Handler) handleMSmartSingleTest(w http.ResponseWriter, r *http.Request)
 	isUDPCarrier := isRawUDP || trans == "kcp" || trans == "kcpmux" || trans == "quic" || trans == "quicmux" || eng == "paqet"
 	isTLSBased := trans == "tls" || trans == "tlsmux" || trans == "wss" || trans == "wssmux" ||
 		trans == "xhttps" || trans == "xhttpsmux" || trans == "reality" || trans == "realitymux" ||
-		trans == "grpc" || trans == "quic" || trans == "quicmux" || trans == "failover"
+		trans == "grpc" || trans == "quic" || trans == "quicmux" || trans == "failover" ||
+		trans == "mwss" || trans == "mtls"
 
 	label := strings.ToUpper(eng)
-	if isEphemDirect || eng == "paqet" {
+	if isEphemDirect || eng == "paqet" || eng == "gost" {
 		label += " " + strings.ToUpper(trans)
 	}
 	label += " (" + strings.ToUpper(ipMode) + ")"
@@ -1660,11 +1672,19 @@ echo "SINK_OK"`, dir, benchSinkPy, candDataPort, cliLabel)
 		}
 		iranDeploy, forDeploy := buildTunnelDeployScripts(tun, iran, foreign, []int{candDataPort})
 		fwOpen := benchFwOpenScript(candCtrlPort, fwTag, true)
-		var kwg sync.WaitGroup
-		kwg.Add(2)
-		go func() { defer kwg.Done(); rI = h.runOnServer(iran, benchBasePrep+fwOpen+iranDeploy, 25*time.Second) }()
-		go func() { defer kwg.Done(); rF = h.runOnServer(foreign, benchBasePrep+fwOpen+forDeploy, 25*time.Second) }()
-		kwg.Wait()
+		if eng == "gost" {
+			// Start Foreign GOST relay listener FIRST so Iran entry forwarder connects cleanly
+			rF = h.runOnServer(foreign, benchBasePrep+fwOpen+forDeploy, 25*time.Second)
+			if rF.Err == nil {
+				rI = h.runOnServer(iran, benchBasePrep+fwOpen+iranDeploy, 25*time.Second)
+			}
+		} else {
+			var kwg sync.WaitGroup
+			kwg.Add(2)
+			go func() { defer kwg.Done(); rI = h.runOnServer(iran, benchBasePrep+fwOpen+iranDeploy, 25*time.Second) }()
+			go func() { defer kwg.Done(); rF = h.runOnServer(foreign, benchBasePrep+fwOpen+forDeploy, 25*time.Second) }()
+			kwg.Wait()
+		}
 	}
 
 	if rI.Err != nil || rF.Err != nil {

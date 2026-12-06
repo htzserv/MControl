@@ -783,7 +783,7 @@ fi`, srcLbl, sshclient.ShQuote(inlineMasterURL))
 		if isFresh {
 			wipeBlock = `
 echo "=== Fresh Clean Install: Removing all old engine & prerequisite binaries (tunnels preserved) ==="
-for b in bh backhaul rathole paqet realm iperf3 speedtest jq socat xray; do
+for b in bh backhaul rathole paqet realm gost iperf3 speedtest jq socat xray; do
   rm -f "/usr/local/bin/$b" 2>/dev/null || true
   if [ -f "$TMPD/bin/$b" ] && [ -f "/usr/bin/$b" ]; then
     rm -f "/usr/bin/$b" 2>/dev/null || true
@@ -1834,10 +1834,11 @@ func (h *Handler) handleServerSetupLiveStart(w http.ResponseWriter, r *http.Requ
 		return
 	}
 	var req struct {
-		Action         string `json:"action"` // bundle | fresh | engine
-		Engine         string `json:"engine"`
-		Source         string `json:"source"`
-		RestartTunnels bool   `json:"restart_tunnels"`
+		Action         string   `json:"action"` // bundle | fresh | engine | update
+		Engine         string   `json:"engine"`
+		Engines        []string `json:"engines"`
+		Source         string   `json:"source"`
+		RestartTunnels bool     `json:"restart_tunnels"`
 	}
 	if !readJSON(w, r, &req) {
 		return
@@ -1856,8 +1857,8 @@ func (h *Handler) handleServerSetupLiveStart(w http.ResponseWriter, r *http.Requ
 	if action == "" || action == "all" {
 		action = "bundle"
 	}
-	if action != "bundle" && action != "fresh" && action != "engine" {
-		fail(w, http.StatusBadRequest, "live setup action must be bundle, fresh, or engine")
+	if action != "bundle" && action != "fresh" && action != "engine" && action != "update" {
+		fail(w, http.StatusBadRequest, "live setup action must be bundle, fresh, update, or engine")
 		return
 	}
 
@@ -1875,6 +1876,51 @@ func (h *Handler) handleServerSetupLiveStart(w http.ResponseWriter, r *http.Requ
 		}
 		if len(specs) == 0 {
 			fail(w, http.StatusBadRequest, "unsupported engine: "+req.Engine)
+			return
+		}
+	} else if action == "update" {
+		want := map[string]bool{}
+		for _, rawE := range req.Engines {
+			ek := strings.ToLower(strings.TrimSpace(rawE))
+			if ek == "bh" {
+				ek = "backhaul"
+			}
+			if ek != "" {
+				want[ek] = true
+			}
+		}
+		if len(want) == 0 {
+			// Auto-detect only outdated + missing components from cache or quick probe
+			h.binCacheMu.RLock()
+			bi, okB := h.binStatusCache[id]
+			h.binCacheMu.RUnlock()
+			if !okB || !bi.Checked {
+				latest := h.fetchManifestVersionsCached(false)
+				bi = h.inspectOneServerBins(srv, latest)
+				if bi.Checked {
+					h.binCacheMu.Lock()
+					h.binStatusCache[id] = bi
+					h.binCacheMu.Unlock()
+				}
+			}
+			for _, k := range bi.Outdated {
+				want[strings.ToLower(strings.TrimSpace(k))] = true
+			}
+			for _, k := range bi.Missing {
+				want[strings.ToLower(strings.TrimSpace(k))] = true
+			}
+		}
+		for _, sp := range allLiveEngineSpecs {
+			if want[sp.Key] {
+				specs = append(specs, sp)
+			}
+		}
+		if len(specs) == 0 {
+			writeJSON(w, http.StatusOK, map[string]any{
+				"ok":         true,
+				"up_to_date": true,
+				"message":    "All engines are already up to date",
+			})
 			return
 		}
 	} else {
@@ -2123,6 +2169,7 @@ hash -r 2>/dev/null || true`, stageDir)
 	// Step 3: Install EACH engine truly ONE BY ONE with live status & independent fault tolerance!
 	total := len(specs)
 	okCnt, failCnt := 0, 0
+	updatedEngines := map[string]bool{}
 	for i, sp := range specs {
 		startPct := 24 + int(float64(i)/float64(total)*62)
 		endPct := 24 + int(float64(i+1)/float64(total)*62)
@@ -2216,6 +2263,7 @@ fi`
 			}
 			if engOK {
 				okCnt++
+				updatedEngines[sp.Key] = true
 			} else {
 				failCnt++
 			}
@@ -2358,6 +2406,7 @@ fi
 
 		if engOK {
 			okCnt++
+			updatedEngines[sp.Key] = true
 		} else {
 			failCnt++
 		}
@@ -2379,7 +2428,7 @@ fi
 	}
 
 	// Step 4: Kernel modules & sysctl
-	if action != "engine" {
+	if action != "engine" && action != "update" {
 		updateJob(func(j *ServerLiveSetupJob) {
 			j.Percent = 89
 			j.CurrentEngine = ""
@@ -2389,21 +2438,52 @@ fi
 		_ = h.runOnServer(srv, kernelModulesCmd+"\nsysctl -w net.ipv6.bindv6only=0 >/dev/null 2>&1 || true", 20*time.Second)
 	}
 
-	// Step 5: Restart active tunnels if needed
+	// Step 5: Restart active tunnels if needed (surgical for differential "update" — never interrupt unrelated tunnels!)
 	if restartTuns {
-		updateJob(func(j *ServerLiveSetupJob) {
-			j.Percent = 93
-			j.Stage = "Restarting active tunnels..."
-			j.StageFa = "در حال ری‌استارت تانل‌های فعال..."
-		})
-		rstCmd := `for u in /etc/systemd/system/mcontrol-tun-*.service; do
+		if action == "update" {
+			var unitsToRestart []string
+			if allTuns, terr := h.store.ListTunnels(); terr == nil {
+				for _, tu := range allTuns {
+					if tu.Status != "active" {
+						continue
+					}
+					if tu.IranServerID != srv.ID && tu.ForeignServerID != srv.ID {
+						continue
+					}
+					engLow := strings.ToLower(strings.TrimSpace(tu.Engine))
+					fwdLow := strings.ToLower(strings.TrimSpace(tu.Forwarder))
+					if updatedEngines[engLow] || (fwdLow == "realm" && updatedEngines["realm"]) {
+						unitsToRestart = append(unitsToRestart, fmt.Sprintf("mcontrol-tun-%d.service", tu.ID))
+					}
+				}
+			}
+			if len(unitsToRestart) > 0 {
+				updateJob(func(j *ServerLiveSetupJob) {
+					j.Percent = 93
+					j.Stage = fmt.Sprintf("Restarting %d affected tunnel(s)...", len(unitsToRestart))
+					j.StageFa = fmt.Sprintf("در حال ری‌استارت %d تانل مرتبط با هسته آپدیت‌شده...", len(unitsToRestart))
+				})
+				var sb strings.Builder
+				for _, u := range unitsToRestart {
+					fmt.Fprintf(&sb, "if systemctl is-active --quiet %s 2>/dev/null; then systemctl restart %s 2>/dev/null || true; fi\n", u, u)
+				}
+				_ = h.runOnServer(srv, sb.String(), 25*time.Second)
+			}
+		} else {
+			updateJob(func(j *ServerLiveSetupJob) {
+				j.Percent = 93
+				j.Stage = "Restarting active tunnels..."
+				j.StageFa = "در حال ری‌استارت تانل‌های فعال..."
+			})
+			rstCmd := `for u in /etc/systemd/system/mcontrol-tun-*.service; do
   [ -f "$u" ] || continue
   bn=$(basename "$u")
   if systemctl is-active --quiet "$bn" 2>/dev/null; then
     systemctl restart "$bn" 2>/dev/null || true
   fi
 done`
-		_ = h.runOnServer(srv, rstCmd, 25*time.Second)
+			_ = h.runOnServer(srv, rstCmd, 25*time.Second)
+		}
 	}
 
 	// Step 5b (Fresh Install): Auto-install & pair MControl Peer Agent if not paired yet
