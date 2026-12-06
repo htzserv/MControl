@@ -2377,17 +2377,20 @@ func buildTunnelDeployScriptsCore(t *db.Tunnel, iran, foreign *db.Server, ports 
 		if strings.TrimSpace(t.ExtraJSON) != "" {
 			_ = json.Unmarshal([]byte(t.ExtraJSON), &ex)
 		}
-		// Apply hardware/traffic performance preset
-		connPool, muxCon, chSize, hbSec, kaSec, rcvBuf, strBuf := 8, 8, 2048, 10, 20, 4194304, 2097152
+		// Apply Gigabit Max-Speed hardware/traffic performance presets
+		// Large 16MB stream / 32MB receive buffers + 65535 frame size eliminate the ~250 Mbps BDP ceiling on 80-150ms links
+		connPool, muxCon, chSize, hbSec, kaSec, rcvBuf, strBuf, muxFrame := 16, 16, 16384, 10, 20, 33554432, 16777216, 65535
 		switch ex.Preset {
+		case "balanced":
+			connPool, muxCon, chSize, rcvBuf, strBuf, muxFrame = 16, 16, 8192, 33554432, 16777216, 65535
 		case "many_users":
-			connPool, muxCon, chSize, rcvBuf, strBuf = 12, 16, 4096, 8388608, 2097152
+			connPool, muxCon, chSize, rcvBuf, strBuf, muxFrame = 20, 24, 16384, 33554432, 8388608, 65535
 		case "gaming":
-			connPool, muxCon, chSize, hbSec, kaSec, strBuf = 4, 4, 1024, 5, 10, 1048576
+			connPool, muxCon, chSize, hbSec, kaSec, rcvBuf, strBuf, muxFrame = 8, 8, 4096, 5, 10, 16777216, 8388608, 32768
 		case "streaming":
-			connPool, muxCon, chSize, rcvBuf, strBuf = 10, 8, 4096, 8388608, 4194304
-		case "max_capacity":
-			connPool, muxCon, chSize, rcvBuf, strBuf = 16, 24, 8192, 16777216, 4194304
+			connPool, muxCon, chSize, rcvBuf, strBuf, muxFrame = 16, 16, 16384, 33554432, 16777216, 65535
+		case "max_capacity", "max_speed":
+			connPool, muxCon, chSize, rcvBuf, strBuf, muxFrame = 16, 16, 16384, 33554432, 16777216, 65535
 		}
 
 		var portLines []string
@@ -2407,8 +2410,8 @@ func buildTunnelDeployScriptsCore(t *db.Tunnel, iran, foreign *db.Server, ports 
 		}
 		var srvExtra, cliExtra strings.Builder
 		if strings.HasSuffix(baseTrans, "mux") {
-			fmt.Fprintf(&srvExtra, "mux_con = %d\nmux_version = 2\nmux_framesize = 32768\nmux_recievebuffer = %d\nmux_streambuffer = %d\n", muxCon, rcvBuf, strBuf)
-			fmt.Fprintf(&cliExtra, "mux_version = 2\nmux_framesize = 32768\nmux_recievebuffer = %d\nmux_streambuffer = %d\n", rcvBuf, strBuf)
+			fmt.Fprintf(&srvExtra, "mux_con = %d\nmux_version = 2\nmux_framesize = %d\nmux_recievebuffer = %d\nmux_streambuffer = %d\n", muxCon, muxFrame, rcvBuf, strBuf)
+			fmt.Fprintf(&cliExtra, "mux_version = 2\nmux_framesize = %d\nmux_recievebuffer = %d\nmux_streambuffer = %d\n", muxFrame, rcvBuf, strBuf)
 		}
 		isTLS := baseTrans == "tls" || baseTrans == "tlsmux" || baseTrans == "wss" || baseTrans == "wssmux" || baseTrans == "xhttps" || baseTrans == "xhttpsmux" || baseTrans == "reality" || baseTrans == "realitymux" || baseTrans == "grpc" || baseTrans == "grpcmux" || baseTrans == "quic" || baseTrans == "quicmux"
 		if isTLS {
@@ -2636,6 +2639,9 @@ keepalive_period = %d
 			return fmt.Sprintf(`set -e
 BIN=$(command -v bh 2>/dev/null || command -v backhaul 2>/dev/null || true)
 [ -n "$BIN" ] || { echo "Backhaul binary (bh) not installed! Run Setup -> Install Static Bundle first." >&2; exit 1; }
+modprobe tcp_bbr 2>/dev/null || true
+sysctl -w net.core.default_qdisc=fq net.ipv4.tcp_congestion_control=bbr net.ipv4.tcp_slow_start_after_idle=0 net.ipv4.tcp_mtu_probing=1 net.ipv4.tcp_fastopen=3 net.core.somaxconn=65535 net.core.netdev_max_backlog=65536 net.core.rmem_max=33554432 net.core.wmem_max=33554432 net.core.rmem_default=1048576 net.core.wmem_default=1048576 net.ipv4.tcp_window_scaling=1 net.ipv4.tcp_no_metrics_save=1 >/dev/null 2>&1 || true
+sysctl -w "net.ipv4.tcp_rmem=4096 1048576 33554432" "net.ipv4.tcp_wmem=4096 1048576 33554432" >/dev/null 2>&1 || true
 %smkdir -p %s
 cat <<'EOF' > %s/%s.toml
 %sEOF
@@ -2778,7 +2784,8 @@ echo "active"
 
 	case "gost":
 		// GOST v3 Direct Encrypted Tunnel (Iran Entry Forwarder -> Foreign Exit Relay Listener)
-		// Supports obfuscated transports: mwss (Multiplexed WSS), mtls (Multiplexed TLS), grpc (HTTP/2 gRPC), quic (QUIC/UDP).
+		// Supports obfuscated transports: mwss, mtls, grpc, quic
+		// + Full Virtual IP Architecture (multi-range dummy interface mcvip<id> on Foreign + Port Split / Round-Robin / Random forwarder selector)
 		trType := strings.ToLower(strings.TrimSpace(baseTrans))
 		switch trType {
 		case "mwss", "mtls", "grpc", "quic":
@@ -2793,9 +2800,40 @@ echo "active"
 		sniClean = strings.NewReplacer("\"", "", "'", "", "\n", "", "\r", "", " ", "").Replace(sniClean)
 
 		tag := fmt.Sprintf("mc_tun_%d", t.ID)
+		vipIface := fmt.Sprintf("mcvip%d", t.ID)
 		yamlPath := fmt.Sprintf("%s/%s.yaml", cfgDir, unit)
 
-		// Foreign exit target host for forwarded ports (IPv4 127.0.0.1 or IPv6 [::1])
+		// Collect validated multi-range Virtual IPs & per-port VIP bindings
+		var vipTargets []string
+		seenVIP := map[string]bool{}
+		addVIP := func(raw string) {
+			ip := strings.TrimSpace(raw)
+			if isValidIPv4Addr(ip) && !seenVIP[ip] {
+				seenVIP[ip] = true
+				vipTargets = append(vipTargets, ip)
+			}
+		}
+		if strings.TrimSpace(t.VIPTargets) != "" {
+			for _, raw := range strings.Split(t.VIPTargets, ",") {
+				addVIP(raw)
+			}
+		}
+		portPinnedVIP := map[int]string{}
+		if len(exGost.VIPPortMap) > 0 {
+			for vip, pStr := range exGost.VIPPortMap {
+				if !isValidIPv4Addr(vip) {
+					continue
+				}
+				addVIP(vip)
+				if _, pList, perr := normalizePorts(pStr); perr == nil {
+					for _, pp := range pList {
+						portPinnedVIP[pp] = vip
+					}
+				}
+			}
+		}
+
+		// Foreign exit default target host when no Virtual IPs are configured
 		cliTarget := "127.0.0.1"
 		if ipMode == "v46" || ipMode == "v6" || ipMode == "6to6" {
 			cliTarget = "[::1]"
@@ -2806,13 +2844,26 @@ echo "active"
 			irBindPrefix = "0.0.0.0"
 		}
 
-		var dialerTls strings.Builder
+		var dialerExtra strings.Builder
 		if sniClean != "" {
-			fmt.Fprintf(&dialerTls, "          tls:\n            serverName: %q\n", sniClean)
+			fmt.Fprintf(&dialerExtra, "              tls:\n                serverName: %q\n", sniClean)
+		}
+		var listenerMeta string
+		if trType == "mwss" || trType == "mtls" {
+			dialerExtra.WriteString("              metadata:\n                keepAlive: true\n                ttl: 30s\n")
+			listenerMeta = "      metadata:\n        keepAlive: true\n        ttl: 30s\n"
+		} else if trType == "quic" {
+			dialerExtra.WriteString("              metadata:\n                keepAlive: true\n                maxIdleTimeout: 30s\n")
+			listenerMeta = "      metadata:\n        keepAlive: true\n        maxIdleTimeout: 30s\n"
+		}
+
+		lbStrategy := "round"
+		if t.LBMode == "random" {
+			lbStrategy = "random"
 		}
 
 		var irSvcs strings.Builder
-		for _, p := range ports {
+		for idxP, p := range ports {
 			fmt.Fprintf(&irSvcs, `  - name: fwd-tcp-%d
     addr: "%s:%d"
     handler:
@@ -2821,10 +2872,22 @@ echo "active"
     listener:
       type: tcp
     forwarder:
-      nodes:
-        - name: target-%d
-          addr: "%s:%d"
-`, p, irBindPrefix, p, p, cliTarget, p)
+`, p, irBindPrefix, p)
+			if pinned, ok := portPinnedVIP[p]; ok {
+				fmt.Fprintf(&irSvcs, "      nodes:\n        - name: vip-pin-%d\n          addr: \"%s:%d\"\n", p, pinned, p)
+			} else if len(vipTargets) == 0 {
+				fmt.Fprintf(&irSvcs, "      nodes:\n        - name: target-%d\n          addr: \"%s:%d\"\n", p, cliTarget, p)
+			} else if len(vipTargets) == 1 || t.LBMode == "" || t.LBMode == "none" {
+				fmt.Fprintf(&irSvcs, "      nodes:\n        - name: vip-0-%d\n          addr: \"%s:%d\"\n", p, vipTargets[0], p)
+			} else if t.LBMode == "port_split" {
+				dst := vipTargets[idxP%len(vipTargets)]
+				fmt.Fprintf(&irSvcs, "      nodes:\n        - name: vip-split-%d\n          addr: \"%s:%d\"\n", p, dst, p)
+			} else {
+				fmt.Fprintf(&irSvcs, "      selector:\n        strategy: %s\n        maxFails: 1\n        failTimeout: 10s\n      nodes:\n", lbStrategy)
+				for vi, dst := range vipTargets {
+					fmt.Fprintf(&irSvcs, "        - name: vip-%d-%d\n          addr: \"%s:%d\"\n", vi, p, dst, p)
+				}
+			}
 		}
 
 		iranYaml := fmt.Sprintf(`chains:
@@ -2842,7 +2905,7 @@ echo "active"
             dialer:
               type: %s
 %sservices:
-%s`, formatHostPort(forAddr, t.TunnelPort), t.Token, trType, dialerTls.String(), irSvcs.String())
+%s`, formatHostPort(forAddr, t.TunnelPort), t.Token, trType, dialerExtra.String(), irSvcs.String())
 
 		forYaml := fmt.Sprintf(`services:
   - name: mc-relay
@@ -2854,7 +2917,7 @@ echo "active"
         password: %q
     listener:
       type: %s
-`, t.TunnelPort, t.Token, trType)
+%s`, t.TunnelPort, t.Token, trType, listenerMeta)
 
 		cleanGostIpt := fmt.Sprintf(`for ipt in iptables ip6tables; do
   command -v "$ipt" >/dev/null 2>&1 || continue
@@ -2864,11 +2927,23 @@ echo "active"
 done
 `, tag, tag)
 
-		openForPort := fmt.Sprintf(`%siptables -w 2 -I INPUT -p tcp --dport %d -m comment --comment %s -j ACCEPT 2>/dev/null || true
+		// Mount dedicated dummy Virtual IP interface mcvip<id> on Foreign when Virtual IPs are configured
+		var forVipPrep strings.Builder
+		fmt.Fprintf(&forVipPrep, "ip link del %s 2>/dev/null || true\n", vipIface)
+		if len(vipTargets) > 0 {
+			forVipPrep.WriteString("modprobe dummy 2>/dev/null || true\n")
+			fmt.Fprintf(&forVipPrep, "ip link add %s type dummy 2>/dev/null || true\nip link set %s up 2>/dev/null || true\n", vipIface, vipIface)
+			forVipPrep.WriteString("sysctl -w net.ipv4.conf.all.route_localnet=1 >/dev/null 2>&1 || true\n")
+			for _, vip := range vipTargets {
+				fmt.Fprintf(&forVipPrep, "ip addr replace %s/32 dev %s 2>/dev/null || ip addr replace %s/32 dev lo 2>/dev/null || true\n", vip, vipIface, vip)
+			}
+		}
+
+		openForPort := fmt.Sprintf(`%s%siptables -w 2 -I INPUT -p tcp --dport %d -m comment --comment %s -j ACCEPT 2>/dev/null || true
 iptables -w 2 -I INPUT -p udp --dport %d -m comment --comment %s -j ACCEPT 2>/dev/null || true
 ip6tables -w 2 -I INPUT -p tcp --dport %d -m comment --comment %s -j ACCEPT 2>/dev/null || true
 ip6tables -w 2 -I INPUT -p udp --dport %d -m comment --comment %s -j ACCEPT 2>/dev/null || true
-`, cleanGostIpt, t.TunnelPort, sshclient.ShQuote(tag), t.TunnelPort, sshclient.ShQuote(tag), t.TunnelPort, sshclient.ShQuote(tag), t.TunnelPort, sshclient.ShQuote(tag))
+`, cleanGostIpt, forVipPrep.String(), t.TunnelPort, sshclient.ShQuote(tag), t.TunnelPort, sshclient.ShQuote(tag), t.TunnelPort, sshclient.ShQuote(tag), t.TunnelPort, sshclient.ShQuote(tag))
 
 		makeGost := func(yml, extraPrep string) string {
 			return fmt.Sprintf(`set -e
@@ -2877,7 +2952,8 @@ BIN=$(command -v gost 2>/dev/null || true)
 [ -n "$BIN" ] || { echo "GOST v3 binary not installed! Run Setup -> Install Static Bundle (or install GOST) first." >&2; exit 1; }
 sysctl -w net.ipv6.conf.all.disable_ipv6=0 net.ipv6.conf.default.disable_ipv6=0 net.ipv6.bindv6only=0 >/dev/null 2>&1 || true
 modprobe tcp_bbr 2>/dev/null || true
-sysctl -w net.core.default_qdisc=fq net.ipv4.tcp_congestion_control=bbr net.core.rmem_max=16777216 net.core.wmem_max=16777216 net.core.somaxconn=65535 >/dev/null 2>&1 || true
+sysctl -w net.core.default_qdisc=fq net.ipv4.tcp_congestion_control=bbr net.ipv4.tcp_slow_start_after_idle=0 net.ipv4.tcp_mtu_probing=1 net.ipv4.tcp_fastopen=3 net.core.rmem_max=33554432 net.core.wmem_max=33554432 net.core.somaxconn=65535 net.core.netdev_max_backlog=65536 >/dev/null 2>&1 || true
+sysctl -w "net.ipv4.tcp_rmem=4096 1048576 33554432" "net.ipv4.tcp_wmem=4096 1048576 33554432" >/dev/null 2>&1 || true
 %s%smkdir -p %s
 cat <<'EOF' > %s
 %s
@@ -3679,6 +3755,7 @@ func (h *Handler) handleDeleteTunnel(w http.ResponseWriter, r *http.Request) {
 
 	unit := fmt.Sprintf("mcontrol-tun-%d", id)
 	ifName := fmt.Sprintf("mctun%d", id)
+	vipName := fmt.Sprintf("mcvip%d", id)
 	sitName := fmt.Sprintf("sit_%s", ifName)
 	tag := fmt.Sprintf("mc_tun_%d", id)
 	cleanCmd := fmt.Sprintf(`systemctl disable --now %s.service 2>/dev/null || true
@@ -3687,13 +3764,14 @@ ip link del %s 2>/dev/null || true
 ip tunnel del %s 2>/dev/null || true
 ip link del %s 2>/dev/null || true
 ip tunnel del %s 2>/dev/null || true
+ip link del %s 2>/dev/null || true
 for tbl in nat raw mangle filter; do
   if iptables-save -t "$tbl" 2>/dev/null | grep -q "%s"; then
     iptables-save -t "$tbl" 2>/dev/null | grep -v "%s" | iptables-restore -w 5 -T "$tbl" 2>/dev/null || true
   fi
 done
 systemctl daemon-reload 2>/dev/null || true
-echo "Cleaned."`, unit, unit, unit, ifName, ifName, sitName, sitName, tag, tag)
+echo "Cleaned."`, unit, unit, unit, ifName, ifName, sitName, sitName, vipName, tag, tag)
 
 	var wg sync.WaitGroup
 	if iranSrv != nil {

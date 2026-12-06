@@ -982,14 +982,14 @@ local_addr = "127.0.0.1:%d"
 	isQUIC := baseTrans == "quic" || baseTrans == "quicmux"
 
 	var srvExtra, cliExtra strings.Builder
-	connPool := 8
+	connPool := 12
 	aggrPool := true
 
 	if isMux {
-		connPool = 4
-		aggrPool = false
-		srvExtra.WriteString("mux_con = 4\nmux_version = 2\nmux_framesize = 32768\nmux_recievebuffer = 4194304\nmux_streambuffer = 2097152\n")
-		cliExtra.WriteString("mux_version = 2\nmux_framesize = 32768\nmux_recievebuffer = 4194304\nmux_streambuffer = 2097152\n")
+		connPool = 8
+		aggrPool = true
+		srvExtra.WriteString("mux_con = 8\nmux_version = 2\nmux_framesize = 65535\nmux_recievebuffer = 33554432\nmux_streambuffer = 16777216\n")
+		cliExtra.WriteString("mux_version = 2\nmux_framesize = 65535\nmux_recievebuffer = 33554432\nmux_streambuffer = 16777216\n")
 	}
 	if isTLS {
 		srvExtra.WriteString("sni = \"www.cloudflare.com\"\n")
@@ -1041,7 +1041,7 @@ token = "%s"
 nodelay = true
 keepalive_period = 20
 heartbeat = 10
-channel_size = 2048
+channel_size = 8192
 sniffer = false
 %sports = ["%d=127.0.0.1:%d"]
 `, ep.bind, ctrlPort, baseTrans, token, srvExtra.String(), dataPort, dataPort)

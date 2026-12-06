@@ -1038,7 +1038,7 @@ fi`, dir), 5*time.Second)
 		fwdMode = "iptables"
 	}
 
-	extraBytes, _ := json.Marshal(backhaulExtraOpts{Preset: "balanced"})
+	extraBytes, _ := json.Marshal(backhaulExtraOpts{Preset: "max_capacity"})
 	tun := &db.Tunnel{
 		Name:            tName,
 		Engine:          winner.Engine,

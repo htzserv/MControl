@@ -1,3 +1,15 @@
+## v1.0.5.15 (Beta)
+- **GOST v3 Virtual IP Architecture (`internal/api/tunnels.go`, `internal/api/setup.go`, `web/index.html`):**
+  - Added full Multi-Range Virtual IP support (`10.x` / `172.16-31.x` / `192.168.x`) for **GOST v3** tunnels across `+ New Tunnel` (Pro drawer), Tunnel Wizard, and Live Tunnel Editor (`vip_targets`, `vip_port_map`, `lb_mode`).
+  - Foreign GOST nodes automatically mount a dedicated `mcvip<id>` dummy interface with every configured Virtual IP (`/32`) and clean it up on delete/uninstall, while Iran GOST YAML routes ports via per-IP `Port Split`, pinned port maps, or native GOST v3 `forwarder.selector` (`round` / `random`) load balancing.
+  - Added GOST v3 transport keepAlive metadata and full 32 MB BBR kernel TCP tuning on both ends.
+- **Distinct Electric-Lime Color for GOST v3 Tunnels (`web/index.html`):**
+  - Replaced GOST's teal badge with a high-contrast **Electric Lime** (`#a3e635` dark / `#4d7c0f` light) badge and subtle accent highlight on GOST tunnel cards so GOST is unmistakably distinct from GRE (Cyan) and WireGuard (Green).
+- **Backhaul Max-Speed Gigabit Overhaul (`internal/api/tunnels.go`, `internal/api/msmart.go`, `internal/api/smart_tunnel.go`, `web/index.html`):**
+  - Eliminated the ~250 Mbps Backhaul bottleneck caused by missing kernel TCP/BBR sysctl tuning and tiny 2 MB `mux_streambuffer` / 4 MB `mux_recievebuffer` windows.
+  - Applied full 32 MB BBR + `fq` + `tcp_rmem`/`tcp_wmem` + `tcp_mtu_probing` + `tcp_fastopen` tuning inside `makeBH`, raised default & Max Speed buffers (`mux_framesize = 65535`, `mux_streambuffer = 16 MB`, `mux_recievebuffer = 32 MB`, `channel_size = 16384`, `connection_pool = 16`, `mux_con = 16`), upgraded MSmart Backhaul benchmark buffers to match, and made **Max Speed (Gigabit)** the default Backhaul preset.
+  - Bumped 4-segment Beta version to `1.0.5.15` (Android `versionCode = 45`, PWA cache `mcontrol-pwa-v256`).
+
 ## v1.0.5.14 (Beta)
 - **Add Full GOST v3 Support in MSmart, Smart Tunnel & `+ New Tunnel` Protocol Test (`internal/api/smart_tunnel.go`, `internal/api/msmart.go`, `web/index.html`):**
   - Fixed `unsupported engine: gost` in `POST /api/smart-tunnel/test-proto` (`handleTestSingleProto`): whitelisted `gost` with `mwss`, `mtls`, `grpc`, and `quic` transports, starting Foreign relay listener before Iran forwarder for clean zero-race handshakes.

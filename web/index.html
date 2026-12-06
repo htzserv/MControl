@@ -5314,7 +5314,7 @@ body.tp-srv-grid #tab-servers .srv-row-wrap.open {
 }
 
 /* ═══════════════════════════════════════════════════════════════════════════
-   MControl v1.0.5.14 — Comprehensive Responsive & Mobile-First Layout System
+   MControl v1.0.5.15 — Comprehensive Responsive & Mobile-First Layout System
    ═══════════════════════════════════════════════════════════════════════════ */
 html, body {
   max-width: 100%;
@@ -6562,7 +6562,7 @@ body.tp-dc-cols-4 .dc-srv-grid { grid-template-columns: repeat(4, minmax(0, 1fr)
 .tun-eng-badge.eng-wireguard { --tun-c: #10e88a; }
 .tun-eng-badge.eng-rathole   { --tun-c: #ff3864; }
 .tun-eng-badge.eng-paqet     { --tun-c: #a78bfa; }
-.tun-eng-badge.eng-gost      { --tun-c: #14b8a6; }
+.tun-eng-badge.eng-gost      { --tun-c: #a3e635; }
 
 /* Readable High-Contrast Palette (Light Mode) */
 body.light-mode .tun-eng-badge.eng-gre,
@@ -13433,7 +13433,7 @@ body.light-mode .srv-vbtn.v-reinstalled {
 .ri-choice-btn span { font-size: .74rem; color: var(--muted); line-height: 1.45; }
 
 
-/* ═════════ v1.0.5.14 WEB-APP & PWA LAYERING, RTL, SAFE-AREA & LIGHT-MODE POLISH ═════════ */
+/* ═════════ v1.0.5.15 WEB-APP & PWA LAYERING, RTL, SAFE-AREA & LIGHT-MODE POLISH ═════════ */
 /* 1. Harmonized z-index hierarchy:
       #chrome = 1000 < floating pills/drawer/toasts (1040-1060) < ALL modals & sidebars (1120-2000) < Login/Setup (3000) */
 #btn-mc-act-center.mc-notif-fab {
@@ -13573,7 +13573,7 @@ body.light-mode .ri-del-lbl { color: #dc2626; }
 }
 
 
-/* ═════════ v1.0.5.14 60FPS ANIMATION PERF & EXACT SPEED/PING UNIT CASING ═════════ */
+/* ═════════ v1.0.5.15 60FPS ANIMATION PERF & EXACT SPEED/PING UNIT CASING ═════════ */
 /* 1. Pure GPU-composited slide-up for #mc-act-center (zero max-height layout thrashing; zero blur cost when closed) */
 #mc-act-center {
   max-height: none !important;
@@ -13606,7 +13606,7 @@ body.light-mode .ri-del-lbl { color: #dc2626; }
 }
 
 
-/* ═════════ v1.0.5.14 SERVERS TAB 60FPS GPU & LAYOUT CONTAINMENT ═════════ */
+/* ═════════ v1.0.5.15 SERVERS TAB 60FPS GPU & LAYOUT CONTAINMENT ═════════ */
 /* 1. Eliminate 100+ nested backdrop-filter layers on server cards & action buttons */
 .srv-row-wrap {
   backdrop-filter: none !important;
@@ -13654,7 +13654,7 @@ body:not(.tp-srv-noanim).tp-srv-grid #tab-servers .srv-row-wrap.srv-anim-close {
 }
 
 
-/* ═════════ v1.0.5.14 INLINE DUAL SPEEDTEST (IRAN + FOREIGN) IN SERVER CARD ═════════ */
+/* ═════════ v1.0.5.15 INLINE DUAL SPEEDTEST (IRAN + FOREIGN) IN SERVER CARD ═════════ */
 .srv-spd-head {
   display: flex;
   align-items: center;
@@ -13746,7 +13746,7 @@ body:not(.tp-srv-noanim).tp-srv-grid #tab-servers .srv-row-wrap.srv-anim-close {
 .srv-spd-val.is-run { color: var(--yellow, #f59e0b); }
 
 
-/* ═════════ v1.0.5.14 EDIT SERVER: ALL / CUSTOM A-RECORD DOMAIN PICKER ═════════ */
+/* ═════════ v1.0.5.15 EDIT SERVER: ALL / CUSTOM A-RECORD DOMAIN PICKER ═════════ */
 .m4-rep-dom-head {
   display: flex;
   align-items: center;
@@ -14394,7 +14394,7 @@ body:not(.tp-srv-noanim).tp-srv-grid #tab-servers .srv-row-wrap.srv-anim-close {
       <div class="login-theme-drawer" id="login-apk-drawer" style="text-align:start;">
         <div class="flexw" style="justify-content:space-between; margin-bottom:8px;">
           <span style="font-size:.75rem; font-weight:800; color:var(--accent);" id="login-apk-title"><span class="mc-vi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="2" width="14" height="20" rx="2"/><line x1="12" y1="18" x2="12.01" y2="18"/></svg></span> Download MControl Android App</span>
-          <span class="badge b-ok mono" style="font-size:.64rem;">v1.0.5.14</span>
+          <span class="badge b-ok mono" style="font-size:.64rem;">v1.0.5.15</span>
         </div>
         <div style="display:grid; grid-template-columns:1fr 1fr; gap:6px;">
           <a id="lapk-stable-ir" class="btn btn-sky btn-sm" style="text-align:center; text-decoration:none; font-size:.72rem; padding:7px 8px;" href="https://c107328.parspack.net/c107328/MControl/MControl-Android-latest.apk" target="_blank" rel="noopener">🇮🇷 Stable (Iran)</a>
@@ -14436,7 +14436,7 @@ body:not(.tp-srv-noanim).tp-srv-grid #tab-servers .srv-row-wrap.srv-anim-close {
     </div>
     <button type="button" class="ver-bubble" id="nav-ver-bubble" onclick="openUpdateModal()" title="Version &amp; Updates">
       <span class="ver-dot" id="nav-ver-dot"></span>
-      <span class="mono" id="nav-ver-lbl">v1.0.5.14</span>
+      <span class="mono" id="nav-ver-lbl">v1.0.5.15</span>
       <span class="ver-upd-drawer" id="nav-ver-drawer">
         <span class="ver-upd-sep">•</span>
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5"/><path d="m5 12 7-7 7 7"/></svg>
@@ -15692,7 +15692,7 @@ body:not(.tp-srv-noanim).tp-srv-grid #tab-servers .srv-row-wrap.srv-anim-close {
                 <h4 style="color:var(--accent); margin:0;" id="apk-card-title"><span class="mc-vi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="2" width="14" height="20" rx="2"/><line x1="12" y1="18" x2="12.01" y2="18"/></svg></span> MControl Android App (APK)</h4>
                 <div class="hint" style="margin:3px 0 0;" id="apk-card-sub">Download native MControl Android app — Stable &amp; Rolling Beta from Iran Mirror or GitHub.</div>
               </div>
-              <span class="badge b-ok mono" id="apk-card-ver">v1.0.5.14</span>
+              <span class="badge b-ok mono" id="apk-card-ver">v1.0.5.15</span>
             </div>
             <div class="row2" style="gap:12px;">
               <!-- Stable Channel -->
@@ -16712,11 +16712,11 @@ body:not(.tp-srv-noanim).tp-srv-grid #tab-servers .srv-row-wrap.srv-anim-close {
               <div class="field" style="margin-bottom:0;">
                 <label>Performance Preset</label>
                 <select id="t-bh-preset">
-                  <option value="balanced">Balanced (Recommended)</option>
+                  <option value="max_capacity" selected>Max Speed / Gigabit (Recommended)</option>
+                  <option value="balanced">Balanced (High Speed)</option>
                   <option value="many_users">Many Users (High Concurrency)</option>
-                  <option value="gaming">Gaming / Low Delay (Fast Heartbeat)</option>
                   <option value="streaming">Streaming / Big Downloads</option>
-                  <option value="max_capacity">Max Capacity (Dedicated Server)</option>
+                  <option value="gaming">Gaming / Low Delay (Fast Heartbeat)</option>
                 </select>
               </div>
               <div class="field" style="margin-bottom:0;">
@@ -22051,7 +22051,7 @@ function onTunnelEngineChange() {
   $('t-trans-wrap').style.display = (isBH || isGost) ? 'block' : 'none';
   if ($('t-bh-v9-wrap')) $('t-bh-v9-wrap').style.display = isBH ? 'block' : 'none';
   if (typeof onBackhaulTransportChange === 'function') onBackhaulTransportChange();
-  const vw = $('t-vip-wrap'); if (vw) vw.style.display = isKernel ? 'block' : 'none';
+  const vw = $('t-vip-wrap'); if (vw) vw.style.display = (isKernel || isGost) ? 'block' : 'none';
   const ipw = $('t-ipmode-wrap'); if (ipw) ipw.style.display = isKernel ? 'block' : 'none';
   const kp2 = $('t-kern-p2-wrap'); if (kp2) kp2.style.display = isKernel ? 'block' : 'none';
   const irIp = $('t-iran-ipver'), frIp = $('t-for-ipver');
@@ -27995,7 +27995,7 @@ function onEditTunnelEngineChange(presetTrans, presetIpMode) {
   const isKernel = ['gre','ip6gre','vxlan','wireguard'].includes(eng);
   if ($('te-trans-wrap')) $('te-trans-wrap').style.display = (isBH || isGost) ? 'block' : 'none';
   if ($('te-ipmode-wrap')) $('te-ipmode-wrap').style.display = 'block';
-  if ($('te-vip-wrap')) $('te-vip-wrap').style.display = isKernel ? 'block' : 'none';
+  if ($('te-vip-wrap')) $('te-vip-wrap').style.display = (isKernel || isGost) ? 'block' : 'none';
 
   if (isGost && $('te-trans')) {
     const cur = presetTrans || $('te-trans').value;
@@ -28108,7 +28108,8 @@ function openEditTunnelModal(id) {
   onEditTunnelEngineChange(baseTr, ipMode);
 
   const isKernel = ['gre','ip6gre','ipip','vxlan','wireguard'].includes(normEng);
-  if (isKernel) {
+  const supportsVip = isKernel || normEng === 'gost';
+  if (supportsVip) {
     if ($('te-lbmode')) $('te-lbmode').value = t.lb_mode || 'none';
     let portMap = {};
     try {
@@ -28302,9 +28303,9 @@ async function saveEditedTunnel(forceSkipPretest) {
         foreign_ip_ver: (selIpMode === 'v6' || selIpMode === '6to6' || selIpMode === 'v46') ? 'v6' : 'v4',
         underlay: 'ip',
         underlay_tunnel_id: 0,
-        lb_mode: isKernel && $('te-lbmode') ? $('te-lbmode').value : 'none',
-        vip_targets: isKernel ? getVipTargetsCsv('edit') : '',
-        vip_port_map: isKernel ? getVipPortMapObj('edit') : {}
+        lb_mode: (isKernel || selEng === 'gost') && $('te-lbmode') ? $('te-lbmode').value : 'none',
+        vip_targets: (isKernel || selEng === 'gost') ? getVipTargetsCsv('edit') : '',
+        vip_port_map: (isKernel || selEng === 'gost') ? getVipPortMapObj('edit') : {}
       };
       const cr = await api('api/tunnels', 'POST', newPayload);
       if (!cr || !cr.ok) {
@@ -28381,7 +28382,7 @@ async function saveEditedTunnel(forceSkipPretest) {
     }, _epPut);
     teBody.ip_mode = selIpMode || 'v4';
     teBody.transport = (selIpMode && selIpMode !== 'v4') ? (selTrans + '@' + selIpMode) : selTrans;
-    if (isKernel) {
+    if (isKernel || selEng === 'gost') {
       teBody.lb_mode = $('te-lbmode') ? $('te-lbmode').value : 'none';
       teBody.vip_targets = getVipTargetsCsv('edit');
       teBody.vip_port_map = getVipPortMapObj('edit');
@@ -31431,7 +31432,7 @@ document.addEventListener('click', (e) => {
 
 
 /* ═══ MULTI-RANGE RANDOM VIRTUAL IP GENERATOR & PORT SPLITTER (MGRE Style) ═══ */
-const _vipPools = { create: [], edit: [] };
+const _vipPools = { create: [], edit: [], m4: [] };
 
 function _vipRangeLabel(ip) {
   if (ip.startsWith('10.')) return '10.x';
@@ -31477,11 +31478,11 @@ function onVipLbModeChange(ctx) {
 }
 
 function renderVipPool(ctx) {
-  const listEl = $(ctx === 'edit' ? 'te-vip-list' : 't-vip-list');
-  const sumEl = $(ctx === 'edit' ? 'te-vip-summary' : 't-vip-summary');
-  const splitBtn = $(ctx === 'edit' ? 'te-vip-split-btn' : 't-vip-split-btn');
-  const lbSel = $(ctx === 'edit' ? 'te-lbmode' : 't-lbmode');
-  const hidEl = $(ctx === 'edit' ? 'te-viptargets' : 't-viptargets');
+  const listEl = $(ctx === 'edit' ? 'te-vip-list' : (ctx === 'm4' ? 'm4-vip-list' : 't-vip-list'));
+  const sumEl = $(ctx === 'edit' ? 'te-vip-summary' : (ctx === 'm4' ? 'm4-vip-summary' : 't-vip-summary'));
+  const splitBtn = $(ctx === 'edit' ? 'te-vip-split-btn' : (ctx === 'm4' ? 'm4-vip-split-btn' : 't-vip-split-btn'));
+  const lbSel = $(ctx === 'edit' ? 'te-lbmode' : (ctx === 'm4' ? 'm4-vip-lbmode' : 't-lbmode'));
+  const hidEl = $(ctx === 'edit' ? 'te-viptargets' : (ctx === 'm4' ? 'm4-viptargets' : 't-viptargets'));
   const pool = _vipPools[ctx] || [];
   const lbMode = (lbSel && lbSel.value) || 'none';
   const showChart = (lbMode === 'port_split');
@@ -31539,13 +31540,13 @@ function clearVipPool(ctx, silent) {
 }
 
 function quickGenVip(ctx, n) {
-  const inp = $(ctx === 'edit' ? 'te-vip-count' : 't-vip-count');
+  const inp = $(ctx === 'edit' ? 'te-vip-count' : (ctx === 'm4' ? 'm4-vip-count' : 't-vip-count'));
   if (inp) inp.value = String(n);
   generateRandomVips(ctx);
 }
 
 function generateRandomVips(ctx) {
-  const inp = $(ctx === 'edit' ? 'te-vip-count' : 't-vip-count');
+  const inp = $(ctx === 'edit' ? 'te-vip-count' : (ctx === 'm4' ? 'm4-vip-count' : 't-vip-count'));
   const n = Math.max(0, Math.min(64, parseInt((inp && inp.value) || '0', 10) || 0));
   if (n === 0) {
     clearVipPool(ctx);
@@ -31569,7 +31570,7 @@ function generateRandomVips(ctx) {
     if (ip) pool.push({ ip, ports: '' });
   }
   _vipPools[ctx] = pool;
-  const lbSel = $(ctx === 'edit' ? 'te-lbmode' : 't-lbmode');
+  const lbSel = $(ctx === 'edit' ? 'te-lbmode' : (ctx === 'm4' ? 'm4-vip-lbmode' : 't-lbmode'));
   if (lbSel && (!lbSel.value || lbSel.value === 'none') && pool.length > 1) {
     lbSel.value = 'roundrobin';
   }
@@ -31585,7 +31586,7 @@ function autoSplitVipPorts(ctx) {
     toast(fa ? 'ابتدا Virtual IP تولید کنید' : 'Generate Virtual IPs first', true);
     return;
   }
-  const rawPorts = ($(ctx === 'edit' ? 'te-ports' : 't-ports') && $(ctx === 'edit' ? 'te-ports' : 't-ports').value) || '';
+  const rawPorts = ($(ctx === 'edit' ? 'te-ports' : (ctx === 'm4' ? 'm4-nt-ports' : 't-ports')) && $(ctx === 'edit' ? 'te-ports' : (ctx === 'm4' ? 'm4-nt-ports' : 't-ports')).value) || '';
   const tokens = rawPorts.split(/[\s,;]+/).map(s => s.trim()).filter(Boolean);
   if (!tokens.length) {
     toast(fa ? 'ابتدا پورت‌های فوروارد را وارد کنید' : 'Enter Forwarded Ports first', true);
@@ -31594,7 +31595,7 @@ function autoSplitVipPorts(ctx) {
   const buckets = pool.map(() => []);
   tokens.forEach((p, idx) => buckets[idx % pool.length].push(p));
   pool.forEach((item, idx) => { item.ports = buckets[idx].join(','); });
-  const lbSel = $(ctx === 'edit' ? 'te-lbmode' : 't-lbmode');
+  const lbSel = $(ctx === 'edit' ? 'te-lbmode' : (ctx === 'm4' ? 'm4-vip-lbmode' : 't-lbmode'));
   if (lbSel) lbSel.value = 'port_split';
   renderVipPool(ctx);
   toast(fa ? `⚡ ${tokens.length} پورت روی ${pool.length} آی‌پی مجازی تقسیم شد` : `⚡ Split ${tokens.length} port(s) evenly across ${pool.length} Virtual IPs`);
@@ -31614,7 +31615,7 @@ function loadVipPoolFromTunnel(ctx, targetsCsv, portMap) {
     Object.keys(portMap).forEach(addIp);
   }
   _vipPools[ctx] = pool;
-  const cntInp = $(ctx === 'edit' ? 'te-vip-count' : 't-vip-count');
+  const cntInp = $(ctx === 'edit' ? 'te-vip-count' : (ctx === 'm4' ? 'm4-vip-count' : 't-vip-count'));
   if (cntInp) cntInp.value = String(pool.length || 4);
   renderVipPool(ctx);
 }
@@ -31624,7 +31625,7 @@ function getVipTargetsCsv(ctx) {
 }
 
 function getVipPortMapObj(ctx) {
-  const lbSel = $(ctx === 'edit' ? 'te-lbmode' : 't-lbmode');
+  const lbSel = $(ctx === 'edit' ? 'te-lbmode' : (ctx === 'm4' ? 'm4-vip-lbmode' : 't-lbmode'));
   if (lbSel && lbSel.value !== 'port_split') return {};
   const map = {};
   (_vipPools[ctx] || []).forEach(x => {
@@ -37042,11 +37043,11 @@ function renderM4SmartState(j) {
         <div class="field" id="m4-nt-preset-wrap">
           <label>Tuning Preset</label>
           <select id="m4-nt-preset" class="m4-bubble-sel" style="width:100% !important;">
-            <option value="balanced">Balanced</option>
-            <option value="many_users">Many Users</option>
+            <option value="max_capacity" selected>Max Speed / Gigabit (Recommended)</option>
+            <option value="balanced">Balanced (High Speed)</option>
+            <option value="many_users">Many Users (High Concurrency)</option>
+            <option value="streaming">Streaming / Big Downloads</option>
             <option value="gaming">Gaming (Low Latency)</option>
-            <option value="streaming">Streaming</option>
-            <option value="max_capacity">Max Capacity</option>
           </select>
         </div>
         <div class="field" id="m4-nt-fwd-wrap" style="display:none;">
@@ -37060,6 +37061,37 @@ function renderM4SmartState(j) {
       <div class="row2">
         <div class="field" id="m4-nt-sni-wrap" style="margin-bottom:0;"><label>SNI / Host (optional)</label><input id="m4-nt-sni" type="text" class="mono m4-bubble-inp" placeholder="e.g. www.cloudflare.com"></div>
         <div class="field" id="m4-nt-mtu-wrap" style="margin-bottom:0;"><label>MTU (0 = Auto)</label><input id="m4-nt-mtu" type="number" class="mono m4-bubble-inp" value="0"></div>
+      </div>
+      <div id="m4-nt-vip-wrap" style="display:none; margin-top:10px; padding-top:10px; border-top:1px solid var(--border);">
+        <div class="field" style="margin-bottom:8px;">
+          <label>Virtual IP Load-Balance / Port Distribution</label>
+          <select id="m4-vip-lbmode" class="m4-bubble-sel" style="width:100% !important;" onchange="onVipLbModeChange('m4')">
+            <option value="none">Single Primary Virtual IP (Off)</option>
+            <option value="port_split">Port Split (Assign Ports per vIP)</option>
+            <option value="roundrobin">Round-Robin Load Balance</option>
+            <option value="random">Random Load Balance</option>
+          </select>
+        </div>
+        <div class="vip-mgr-box">
+          <div class="vip-mgr-hd">
+            <strong>Virtual IPs (10.x / 172.16–31.x / 192.168.x)</strong>
+            <div class="flexw" style="gap:5px;">
+              <button type="button" id="m4-vip-split-btn" class="btn btn-sky btn-sm" style="display:none; padding:3px 9px; font-size:.71rem;" onclick="autoSplitVipPorts('m4')">⚡ Auto-Split Ports</button>
+              <button type="button" class="btn btn-ghost btn-sm" style="padding:3px 8px; font-size:.71rem;" onclick="clearVipPool('m4')">Clear</button>
+            </div>
+          </div>
+          <div class="vip-gen-bar">
+            <span style="font-size:.74rem; color:var(--muted);">Count:</span>
+            <input id="m4-vip-count" type="number" min="0" max="64" value="4" class="mono vip-cnt-inp">
+            <button type="button" class="btn btn-ghost btn-sm" style="padding:3px 7px; font-size:.7rem;" onclick="quickGenVip('m4',3)">3</button>
+            <button type="button" class="btn btn-ghost btn-sm" style="padding:3px 7px; font-size:.7rem;" onclick="quickGenVip('m4',5)">5</button>
+            <button type="button" class="btn btn-ghost btn-sm" style="padding:3px 7px; font-size:.7rem;" onclick="quickGenVip('m4',8)">8</button>
+            <button type="button" class="btn btn-warn btn-sm" style="padding:4px 10px; font-size:.73rem;" onclick="generateRandomVips('m4')">🎲 Generate Random vIPs</button>
+          </div>
+          <input type="hidden" id="m4-viptargets" value="">
+          <div id="m4-vip-summary" class="hint mono" style="display:none; margin:6px 0 0; font-size:.73rem; color:var(--green, #10b981);"></div>
+          <div id="m4-vip-list" class="vip-list" style="display:none;"></div>
+        </div>
       </div>
     </div>
 
@@ -37248,6 +37280,7 @@ function m4SyncTunDynamicFields() {
   if ($('m4-nt-preset-wrap')) $('m4-nt-preset-wrap').style.display = isBH ? '' : 'none';
   if ($('m4-nt-sni-wrap')) $('m4-nt-sni-wrap').style.display = (isBH || apiEng === 'gost') ? '' : 'none';
   if ($('m4-nt-fwd-wrap')) $('m4-nt-fwd-wrap').style.display = isKernel ? '' : 'none';
+  if ($('m4-nt-vip-wrap')) $('m4-nt-vip-wrap').style.display = (isKernel || apiEng === 'gost') ? '' : 'none';
 }
 
 function onM4TunEngChange() {
@@ -37534,9 +37567,12 @@ async function deployM4NewTunnel() {
     token: ($('m4-nt-token').value || '').trim(),
     ports,
     forwarder: isKernel ? ($('m4-nt-fwd').value || 'iptables') : 'internal',
-    preset: $('m4-nt-preset').value || 'balanced',
+    preset: $('m4-nt-preset').value || 'max_capacity',
     sni: ($('m4-nt-sni').value || '').trim(),
-    mtu: parseInt($('m4-nt-mtu').value || '0', 10) || 0
+    mtu: parseInt($('m4-nt-mtu').value || '0', 10) || 0,
+    lb_mode: (isKernel || apiEng === 'gost') && $('m4-vip-lbmode') ? $('m4-vip-lbmode').value : 'none',
+    vip_targets: (isKernel || apiEng === 'gost') ? getVipTargetsCsv('m4') : '',
+    vip_port_map: (isKernel || apiEng === 'gost') ? getVipPortMapObj('m4') : {}
   };
 
   const btn = $('m4-nt-deploy');

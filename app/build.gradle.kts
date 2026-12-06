@@ -12,8 +12,8 @@ android {
         applicationId = "com.mdesign.mcontrol"
         minSdk = 26
         targetSdk = 35
-        versionCode = 44
-        versionName = "1.0.5.14"
+        versionCode = 45
+        versionName = "1.0.5.15"
         vectorDrawables { useSupportLibrary = true }
     }
 
