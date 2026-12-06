@@ -1,3 +1,10 @@
+## v1.0.5.3 (Beta)
+- **Fix Link Test (`Ping + iperf3`) Hanging & DPI Port Blocking (`internal/api/tunnels.go`, `web/index.html`):**
+  - Replaced hardcoded port `5201` with a fresh random high port (`20000–59999`) on every Link Test run so DPI rules targeting port `5201` never stall or drop traffic.
+  - Detached `iperf3 -s` properly with `setsid ... </dev/null >/dev/null 2>&1 &`, added temporary `iptables`/`ip6tables` port opening with automatic post-test cleanup, and bounded client execution with `timeout 14` + `--connect-timeout 3000` so Link Test never hangs.
+  - Added a direction selector (`Download -R` default vs `Upload`) inside `#linktest-modal` and displayed the randomly chosen port in the test header.
+  - Bumped 4-segment Beta version to `1.0.5.3` (Android `versionCode = 33`, PWA cache `mcontrol-pwa-v244`).
+
 ## v1.0.5.2 (Beta)
 - **Fix Servers Tab Lag & 60fps GPU Optimization (`web/index.html`):**
   - Eliminated 100+ nested `backdrop-filter: blur(18px)` layers inside `#tab-servers` by removing redundant `backdrop-filter` from `.srv-vbtn` action buttons (already 94% opaque) and `.srv-row-wrap` cards, and tuning `.srv-country-dock` blur to `8px`.

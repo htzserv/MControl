@@ -3550,13 +3550,23 @@ func (h *Handler) handleLinkTest(w http.ResponseWriter, r *http.Request) {
 		IranServerID    int64 `json:"iran_server_id"`
 		ForeignServerID int64 `json:"foreign_server_id"`
 		Port            int   `json:"port"`
+		Reverse         *bool `json:"reverse"`
 	}
 	if !readJSON(w, r, &req) {
 		return
 	}
+	// Always pick a fresh random high port (20000..59999) unless caller explicitly specifies a valid custom port
 	if req.Port <= 0 || req.Port > 65535 {
-		req.Port = 5201
+		var rb [2]byte
+		_, _ = rand.Read(rb[:])
+		rVal := (int(rb[0]) << 8) | int(rb[1])
+		req.Port = 20000 + (rVal % 40000)
 	}
+	reverseMode := true
+	if req.Reverse != nil {
+		reverseMode = *req.Reverse
+	}
+
 	iranSrv, err := h.store.GetServerWithSecret(req.IranServerID)
 	if err != nil {
 		fail(w, http.StatusNotFound, "Iran server not found")
@@ -3568,28 +3578,64 @@ func (h *Handler) handleLinkTest(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	ltTag := fmt.Sprintf("mc_lt_%d", req.Port)
+	ltPid := fmt.Sprintf("/tmp/mc-lt-%d.pid", req.Port)
+
 	srvCmd := fmt.Sprintf(`command -v iperf3 >/dev/null 2>&1 || { echo "iperf3 missing on Foreign"; exit 1; }
-nohup timeout 22 iperf3 -s -1 -p %d >/dev/null 2>&1 &
-sleep 0.5
-echo "iperf3 listener ready on :%d"`, req.Port, req.Port)
+iptables -w 2 -I INPUT -p tcp --dport %d -m comment --comment %s -j ACCEPT 2>/dev/null || true
+iptables -w 2 -I INPUT -p udp --dport %d -m comment --comment %s -j ACCEPT 2>/dev/null || true
+ip6tables -w 2 -I INPUT -p tcp --dport %d -m comment --comment %s -j ACCEPT 2>/dev/null || true
+ip6tables -w 2 -I INPUT -p udp --dport %d -m comment --comment %s -j ACCEPT 2>/dev/null || true
+setsid timeout 20 iperf3 -s -1 -p %d </dev/null >/dev/null 2>&1 &
+echo $! > %s
+sleep 0.35
+echo "iperf3 listener ready on :%d"`,
+		req.Port, sshclient.ShQuote(ltTag),
+		req.Port, sshclient.ShQuote(ltTag),
+		req.Port, sshclient.ShQuote(ltTag),
+		req.Port, sshclient.ShQuote(ltTag),
+		req.Port, ltPid, req.Port)
 	rFor := h.runOnServer(forSrv, srvCmd, 10*time.Second)
+
+	cleanupFor := fmt.Sprintf(`if [ -f %s ]; then kill $(cat %s) 2>/dev/null || true; rm -f %s; fi
+for ipt in iptables ip6tables; do
+  command -v "$ipt" >/dev/null 2>&1 || continue
+  if "$ipt"-save -t filter 2>/dev/null | grep -q "%s"; then
+    "$ipt"-save -t filter 2>/dev/null | grep -v "%s" | "$ipt"-restore -w 5 -T filter 2>/dev/null || true
+  fi
+done`, ltPid, ltPid, ltPid, ltTag, ltTag)
+	defer func() {
+		go func() { _ = h.runOnServer(forSrv, cleanupFor, 10*time.Second) }()
+	}()
+
+	dirFlag := "-R"
+	dirLabel := "Download: Target -> Source"
+	if !reverseMode {
+		dirFlag = ""
+		dirLabel = "Upload: Source -> Target"
+	}
 
 	cliCmd := fmt.Sprintf(`echo "=== PING (%s -> %s) ==="
 ping -c 4 -W 2 %s 2>&1 | tail -n 2 || true
 echo ""
-echo "=== IPERF3 BANDWIDTH TEST (5s) ==="
+echo "=== IPERF3 BANDWIDTH TEST (5s · Port :%d · %s) ==="
 if command -v iperf3 >/dev/null 2>&1; then
-  iperf3 -c %s -p %d -t 5 -P 4 2>&1 | tail -n 6
+  timeout 14 iperf3 -c %s -p %d -t 5 -P 4 --connect-timeout 3000 %s 2>&1 | tail -n 8
 else
-  echo "iperf3 not installed on Iran node! Run Setup -> Install Static Bundle first."
-fi`, iranSrv.Name, forSrv.Name, sshclient.ShQuote(forSrv.Host), sshclient.ShQuote(forSrv.Host), req.Port)
+  echo "iperf3 not installed on Source node! Run Setup -> Install Static Bundle first."
+fi`, iranSrv.Name, forSrv.Name, sshclient.ShQuote(forSrv.Host), req.Port, dirLabel, sshclient.ShQuote(forSrv.Host), req.Port, dirFlag)
 
-	rIran := h.runOnServer(iranSrv, cliCmd, 35*time.Second)
-	out := rIran.Output
-	if rFor.Err != nil {
-		out = "[Foreign listener warning: " + rFor.Output + "]\n\n" + out
+	rIran := h.runOnServer(iranSrv, cliCmd, 22*time.Second)
+	out := strings.TrimSpace(rIran.Output)
+	if out == "" && rIran.Err != nil {
+		out = "Source node error: " + rIran.Err.Error()
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "output": out})
+	if rFor.Err != nil {
+		out = "[Target listener warning: " + strings.TrimSpace(rFor.Output) + "]
+
+" + out
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "port": req.Port, "output": out})
 }
 
 func (h *Handler) handleTunnelSpeedtest(w http.ResponseWriter, r *http.Request) {

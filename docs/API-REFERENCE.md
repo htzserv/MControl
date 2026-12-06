@@ -1,8 +1,8 @@
-# MControl API Reference (v1.0.5.2 Stable)
+# MControl API Reference (v1.0.5.3 Stable)
 
 Complete HTTP and WebSocket route inventory auto-extracted from `internal/api/api.go` (**217 routes** across **32 route groups**). Authenticated endpoints require either the session cookie or `Authorization: Bearer <token>`.
 
-## Key v1.0.5.2 Endpoint Contracts
+## Key v1.0.5.3 Endpoint Contracts
 
 | Endpoint | Purpose | Key Request / Response Fields |
 | :--- | :--- | :--- |
