@@ -1,3 +1,22 @@
+## v1.0.4.17 (Beta)
+- **Live Tunnel Editor — Change Servers & Custom IP Overrides (`internal/db/db.go`, `internal/api/ops.go`, `internal/api/tunnels.go`, `web/index.html`):**
+  - Added a **"Change Tunnel Servers / IPs"** toggle inside `#tun-edit-modal` allowing you to reassign Entry (Iran) and Exit (Foreign) servers from the list and/or specify optional custom IP overrides without deleting the tunnel or losing ports/tokens.
+  - Updated `UpdateTunnelFull`, `PUT /api/tunnels/{id}`, `POST /api/tunnels`, `POST /api/tunnels/{id}/test-protocol`, and `buildTunnelDeployScriptsCore` to support server reassignment, manual IP overrides, live pre-testing on new endpoints, and non-blocking background cleanup of removed old servers.
+- **Server Reinstalled 2-Step Recovery Flow — Keep & Rebuild vs. Delete Tunnels (`internal/api/server_replace.go`, `web/index.html`):**
+  - Fixed `#mc-reinstall-modal` endpoint URL (`/api/servers/{id}/replace/live`) and wired live progress monitor (`startM4ServerReplaceMonitor`).
+  - Upgraded `#mc-reinstall-modal` into a clear 2-step flow: Step 1 notifies that the server was reinstalled and collects SSH credentials; clicking Connect opens Step 2 showing all linked tunnels and explicitly asking whether to **Fix & Rebuild Tunnels on This Server** (`rebuild_tunnels: true`) or **Delete All Linked Tunnels** (`delete_tunnels: true`, cleaning both DB and opposite peer servers).
+  - Bumped 4-segment Beta version to `1.0.4.17` (Android `versionCode = 24`, PWA cache `mcontrol-pwa-v235`).
+
+## v1.0.4.16 (Beta)
+- **Fix Rebuilt/Reinstalled Server SSH Auth & Key Reset (`internal/api/api.go`, `internal/api/server_replace.go`, `web/index.html`):**
+  - Fixed `reconfigureReinstalledServer()` sending `user` instead of `username` (which silently reset non-root usernames to `root`), and added editable **SSH Username** & **SSH Port** inputs right inside the `Server Reinstalled` modal.
+  - Fixed `POST /api/servers/{id}/hostkey/reset` (`handleResetHostKey`) to also unpair stale `peer` mode (`auth_mode='ssh'`, `peer_code=''`), clear stale TLS pins, and invalidate binary cache so probing immediately connects over SSH and trusts the new host key.
+  - Fixed `PUT /api/servers/{id}` (`handleUpdateServer`) and `POST /api/servers/{id}/replace-live` to automatically clear stale host keys and exit dead `peer` mode whenever the server had `HOST KEY CHANGED` or was offline in `peer` mode — even when the IP and port did not change.
+- **Top-Right Utility Bar Cleanup + Always-Accessible Bottom-Left Notification Center (`web/index.html`):**
+  - Restored `#util-bar` cleanly to the **top-right** and removed the search magnifying glass (`#btn-mc-cmdk`) and bell icon from inside `#util-bar` (`Ctrl+K` shortcut remains active).
+  - Added a dedicated, always-visible floating **Notification Center** pill button (`#btn-mc-act-center.mc-notif-fab`) in the **bottom-left** corner (symmetric to `Tab Settings` on bottom-right) with live unread/running counter badge, opening `#mc-act-center` drawer directly above it.
+  - Bumped 4-segment Beta version to `1.0.4.16` (Android `versionCode = 23`, PWA cache `mcontrol-pwa-v234`).
+
 ## v1.0.4.15 (Beta)
 - **Detect Reinstalled Servers in Peer Agent Mode (`internal/api/api.go`):**
   - When a `peer`-mode server fails `ProbePeer` (e.g. `connection refused` because the OS was reinstalled and `mcontrol-agent` is gone) and has a pinned SSH host key, `probeServer` now performs a fast SSH host-key check.

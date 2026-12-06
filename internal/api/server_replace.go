@@ -90,6 +90,7 @@ func (h *Handler) handleServerReplaceLiveStart(w http.ResponseWriter, r *http.Re
 	var req struct {
 		serverReq
 		RebuildTunnels bool `json:"rebuild_tunnels"`
+		DeleteTunnels  bool `json:"delete_tunnels"`
 		UpdateDomains  bool `json:"update_domains"`
 		ForceReinstall bool `json:"force_reinstall"`
 	}
@@ -120,7 +121,7 @@ func (h *Handler) handleServerReplaceLiveStart(w http.ResponseWriter, r *http.Re
 		}
 	}
 
-	endpointChanged := req.ForceReinstall || req.Host != oldSrv.Host || req.Port != oldSrv.Port
+	endpointChanged := req.ForceReinstall || req.Host != oldSrv.Host || req.Port != oldSrv.Port || strings.Contains(oldSrv.LastError, "HOST KEY CHANGED") || (oldSrv.AuthMode == "peer" && oldSrv.Status != "online")
 	if endpointChanged && req.Secret == "" && strings.TrimSpace(oldSrv.Password) == "" {
 		fail(w, http.StatusBadRequest, "SSH password (or Saved Profile) is required when changing the server IP")
 		return
@@ -176,7 +177,7 @@ func (h *Handler) handleServerReplaceLiveStart(w http.ResponseWriter, r *http.Re
 	}
 
 	var linkedTuns []db.Tunnel
-	if req.RebuildTunnels {
+	if req.RebuildTunnels || req.DeleteTunnels {
 		if allTuns, terr := h.store.ListTunnels(); terr == nil {
 			for _, tu := range allTuns {
 				if tu.Status == "deleted" {
@@ -233,7 +234,7 @@ func (h *Handler) handleServerReplaceLiveStart(w http.ResponseWriter, r *http.Re
 			}
 		}
 	}
-	if req.RebuildTunnels {
+	if req.RebuildTunnels || req.DeleteTunnels {
 		if len(linkedTuns) == 0 {
 			steps = append(steps, ServerReplaceStep{
 				Key:     "tun_none",
@@ -242,6 +243,16 @@ func (h *Handler) handleServerReplaceLiveStart(w http.ResponseWriter, r *http.Re
 				TitleFa: "تانل‌های سرور (تانلی روی این سرور ثبت نشده است)",
 				State:   "pending",
 			})
+		} else if req.DeleteTunnels && !req.RebuildTunnels {
+			for _, tu := range linkedTuns {
+				steps = append(steps, ServerReplaceStep{
+					Key:     fmt.Sprintf("tun_%d", tu.ID),
+					Kind:    "tunnel",
+					Title:   fmt.Sprintf("Delete tunnel %s (%s)", tu.Name, strings.ToUpper(tu.Engine)),
+					TitleFa: fmt.Sprintf("حذف کامل تانل %s (%s)", tu.Name, strings.ToUpper(tu.Engine)),
+					State:   "pending",
+				})
+			}
 		} else {
 			for _, tu := range linkedTuns {
 				steps = append(steps, ServerReplaceStep{
@@ -276,7 +287,7 @@ func (h *Handler) handleServerReplaceLiveStart(w http.ResponseWriter, r *http.Re
 	snap := cloneServerReplaceJob(job)
 	h.srvReplaceMu.Unlock()
 
-	go h.executeServerReplaceLiveJob(id, oldSrv, req.serverReq, endpointChanged, req.UpdateDomains, matchedRecs, req.RebuildTunnels, linkedTuns, job)
+	go h.executeServerReplaceLiveJob(id, oldSrv, req.serverReq, endpointChanged, req.UpdateDomains, matchedRecs, req.RebuildTunnels, req.DeleteTunnels, linkedTuns, job)
 
 	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "job": snap})
 }
@@ -289,6 +300,7 @@ func (h *Handler) executeServerReplaceLiveJob(
 	updateDomains bool,
 	matchedRecs []cfDNSRecord,
 	rebuildTunnels bool,
+	deleteTunnels bool,
 	linkedTuns []db.Tunnel,
 	job *ServerReplaceJob,
 ) {
@@ -572,7 +584,65 @@ func (h *Handler) executeServerReplaceLiveJob(
 		}
 	}
 
-	// Step 3: Rebuild & redeploy all tunnels attached to this server with the new IP
+	// Step 3a: Delete all tunnels attached to this server (when user chooses "Delete Tunnels" on Reinstall)
+	if deleteTunnels && !rebuildTunnels {
+		if len(linkedTuns) == 0 {
+			setStep("tun_none", "skipped", "No linked tunnels")
+			updJob(func(j *ServerReplaceJob) { j.Percent = 96 })
+		} else {
+			delDone := 0
+			for idx, tu := range linkedTuns {
+				pct := 55 + int(float64(idx+1)/float64(len(linkedTuns))*41)
+				stepKey := fmt.Sprintf("tun_%d", tu.ID)
+				setStep(stepKey, "running", "")
+				updJob(func(j *ServerReplaceJob) {
+					j.Stage = fmt.Sprintf("Deleting tunnel %s (%d/%d)...", tu.Name, idx+1, len(linkedTuns))
+					j.StageFa = fmt.Sprintf("در حال حذف تانل %s (%d از %d)...", tu.Name, idx+1, len(linkedTuns))
+				})
+				iranSrv, _ := h.store.GetServerWithSecret(tu.IranServerID)
+				forSrv, _ := h.store.GetServerWithSecret(tu.ForeignServerID)
+				unit := fmt.Sprintf("mcontrol-tun-%d", tu.ID)
+				ifName := fmt.Sprintf("mctun%d", tu.ID)
+				sitName := fmt.Sprintf("sit_%s", ifName)
+				tag := fmt.Sprintf("mc_tun_%d", tu.ID)
+				cleanCmd := fmt.Sprintf(`systemctl disable --now %s.service 2>/dev/null || true
+rm -f /etc/systemd/system/%s.service /etc/mcontrol/tunnels/%s.* 2>/dev/null || true
+ip link del %s 2>/dev/null || true
+ip tunnel del %s 2>/dev/null || true
+ip link del %s 2>/dev/null || true
+ip tunnel del %s 2>/dev/null || true
+for tbl in nat raw mangle filter; do
+  if iptables-save -t "$tbl" 2>/dev/null | grep -q "%s"; then
+    iptables-save -t "$tbl" 2>/dev/null | grep -v "%s" | iptables-restore -w 5 -T "$tbl" 2>/dev/null || true
+  fi
+done
+systemctl daemon-reload 2>/dev/null || true`, unit, unit, unit, ifName, ifName, sitName, sitName, tag, tag)
+				var dwg sync.WaitGroup
+				if iranSrv != nil {
+					dwg.Add(1)
+					go func(s *db.Server) { defer dwg.Done(); _ = h.runOnServer(s, cleanCmd, 15*time.Second) }(iranSrv)
+				}
+				if forSrv != nil {
+					dwg.Add(1)
+					go func(s *db.Server) { defer dwg.Done(); _ = h.runOnServer(s, cleanCmd, 15*time.Second) }(forSrv)
+				}
+				dwg.Wait()
+				h.tunTrafficMu.Lock()
+				delete(h.tunTrafficCache, tu.ID)
+				h.tunTrafficMu.Unlock()
+				h.deleteSmartFailoverPolicy(tu.ID)
+				_ = h.store.DeleteTunnel(tu.ID)
+				delDone++
+				setStep(stepKey, "done", "Removed from panel & peer server")
+				updJob(func(j *ServerReplaceJob) {
+					j.TunnelsRebuilt = delDone
+					j.Percent = pct
+				})
+			}
+		}
+	}
+
+	// Step 3b: Rebuild & redeploy all tunnels attached to this server with the new IP
 	if rebuildTunnels {
 		if len(linkedTuns) == 0 {
 			setStep("tun_none", "skipped", "No linked tunnels")

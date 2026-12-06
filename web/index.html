@@ -5316,7 +5316,7 @@ body.tp-srv-grid #tab-servers .srv-row-wrap.open {
 }
 
 /* ═══════════════════════════════════════════════════════════════════════════
-   MControl v1.0.4.15 — Comprehensive Responsive & Mobile-First Layout System
+   MControl v1.0.4.17 — Comprehensive Responsive & Mobile-First Layout System
    ═══════════════════════════════════════════════════════════════════════════ */
 html, body {
   max-width: 100%;
@@ -13163,55 +13163,86 @@ body.light-mode .te-trow.st-ok { color: #059669; }
 body.light-mode .te-trow.st-err { color: #dc2626; }
 
 
-/* ═════════ LEFT-SIDE UTILITY BAR, NOTIFICATION CENTER & UNIFIED LEFT TOASTS ═════════ */
-body:is([data-navx="dock"],[data-navx="float-b"]) #util-bar {
-  inset-inline-start: auto !important;
+/* ═════════ BOTTOM-LEFT NOTIFICATION CENTER PILL & LEFT-ANCHORED DRAWER/TOASTS ═════════ */
+/* (#util-bar stays in its default TOP-RIGHT corner cleanly without search & bell icons) */
+.mc-notif-fab {
+  position: fixed;
+  bottom: 16px;
+  left: 18px;
+  z-index: 960;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 15px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--surface) 88%, transparent);
+  backdrop-filter: blur(20px) saturate(165%);
+  -webkit-backdrop-filter: blur(20px) saturate(165%);
+  border: 1.4px solid color-mix(in srgb, var(--accent) 42%, var(--border));
+  color: var(--text);
+  font-weight: 700;
+  font-size: .78rem;
+  font-family: inherit;
+  box-shadow: 0 12px 32px -8px var(--shadow);
+  cursor: pointer;
+  transition: transform .18s cubic-bezier(.22, 1, .36, 1), border-color .18s ease, box-shadow .18s ease;
+}
+.mc-notif-fab svg {
+  width: 16px;
+  height: 16px;
+  color: var(--accent);
+  flex-shrink: 0;
+  transition: transform .22s ease;
+}
+.mc-notif-fab:hover {
+  transform: translateY(-2px);
+  border-color: var(--accent);
+  box-shadow: 0 16px 36px -8px color-mix(in srgb, var(--accent) 45%, transparent);
+}
+.mc-notif-fab:hover svg { transform: rotate(-12deg) scale(1.06); }
+.mc-notif-fab #mc-act-badge {
+  position: static !important;
+  top: auto !important;
   inset-inline-end: auto !important;
-  left: 16px !important;
-  right: auto !important;
-  flex-direction: row-reverse;
-  order: -1;
+  min-width: 19px;
+  height: 19px;
+  line-height: 19px;
+  padding: 0 6px;
+  font-size: .64rem;
+  box-shadow: none !important;
 }
-body[data-navx="bottom"] #util-bar {
-  inset-inline-start: auto !important;
-  inset-inline-end: auto !important;
-  left: 12px !important;
-  right: auto !important;
-  flex-direction: row-reverse;
-  order: -1;
-}
-body:is([data-navx="top"],[data-navx="top-glass"],[data-navx="bubble-bar"]) #util-bar {
-  order: -1;
-  justify-self: start !important;
-  flex-direction: row-reverse;
-}
-/* Flip chevron so collapsed points right (>) and expanded points left (<) when anchored on left */
-body:is([data-navx="dock"],[data-navx="float-b"],[data-navx="bottom"],[data-navx="top"],[data-navx="top-glass"],[data-navx="bubble-bar"]) #util-bar .util-toggle svg {
-  transform: rotate(180deg);
-}
-body:is([data-navx="dock"],[data-navx="float-b"],[data-navx="bottom"],[data-navx="top"],[data-navx="top-glass"],[data-navx="bubble-bar"]) #util-bar.collapsed .util-toggle svg {
-  transform: rotate(0deg);
-}
-/* Activity & Notification Center Drawer + Live Task Toasts + Standard Toasts ALL unified on LEFT */
+/* Drawer opens directly above the bottom-left Notification Center pill */
 #mc-act-center {
   inset-inline-start: auto !important;
   inset-inline-end: auto !important;
   left: 18px !important;
   right: auto !important;
+  top: auto !important;
+  bottom: 66px !important;
+  height: min(560px, calc(100vh - 148px)) !important;
+  max-height: calc(100vh - 148px) !important;
 }
 #mc-task-toasts {
   inset-inline-start: auto !important;
   inset-inline-end: auto !important;
   left: 18px !important;
   right: auto !important;
-  bottom: 18px !important;
+  bottom: 66px !important;
 }
 #toast {
   inset-inline-start: auto !important;
   inset-inline-end: auto !important;
   left: 18px !important;
   right: auto !important;
-  bottom: 92px !important;
+  bottom: 126px !important;
+}
+@media (max-width: 860px) {
+  .mc-notif-fab {
+    bottom: 78px !important;
+    left: 12px !important;
+    padding: 8px 12px;
+    font-size: .74rem;
+  }
 }
 @media (max-width: 640px) {
   #mc-act-center {
@@ -13219,6 +13250,9 @@ body:is([data-navx="dock"],[data-navx="float-b"],[data-navx="bottom"],[data-navx
     inset-inline-end: auto !important;
     left: 10px !important;
     right: 10px !important;
+    top: 62px !important;
+    bottom: 126px !important;
+    height: auto !important;
     width: auto !important;
   }
   #mc-task-toasts {
@@ -13227,7 +13261,7 @@ body:is([data-navx="dock"],[data-navx="float-b"],[data-navx="bottom"],[data-navx
     left: 10px !important;
     right: 10px !important;
     width: auto !important;
-    bottom: 76px !important;
+    bottom: 126px !important;
   }
   #toast {
     inset-inline-start: auto !important;
@@ -13235,10 +13269,9 @@ body:is([data-navx="dock"],[data-navx="float-b"],[data-navx="bottom"],[data-navx
     left: 10px !important;
     right: 10px !important;
     max-width: calc(100vw - 20px) !important;
-    bottom: 84px !important;
+    bottom: 132px !important;
   }
 }
-
 /* ═════════ SERVER REINSTALLED / HOST KEY CHANGED BUTTON (LIKE TUNNEL FOUND, DISTINCT AMBER-ORANGE) ═════════ */
 .srv-vbtn.v-reinstalled {
   border-color: rgba(249, 115, 22, .78);
@@ -13255,6 +13288,76 @@ body.light-mode .srv-vbtn.v-reinstalled {
   color: #c2410c;
   background: linear-gradient(135deg, rgba(249, 115, 22, .16), rgba(239, 68, 68, .10)), var(--surface);
 }
+
+
+/* ═════════ LIVE TUNNEL EDITOR: CHANGE SERVERS / IP OVERRIDE & REINSTALL 2-STEP CARDS ═════════ */
+.te-ep-toggle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 11px;
+  margin: 4px 0 10px;
+  border-radius: 11px;
+  background: color-mix(in srgb, var(--accent) 8%, var(--row));
+  border: 1px solid color-mix(in srgb, var(--accent) 30%, var(--border));
+  font-size: .78rem;
+  font-weight: 700;
+  color: var(--text);
+  cursor: pointer;
+}
+.te-ep-toggle input { width: 15px; height: 15px; accent-color: var(--accent); cursor: pointer; }
+.te-ep-box {
+  display: none;
+  padding: 11px 12px;
+  margin-bottom: 12px;
+  border-radius: 13px;
+  background: var(--row);
+  border: 1.2px solid color-mix(in srgb, var(--accent) 36%, var(--border));
+}
+.te-ep-box.show { display: block; }
+.ri-tun-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 8px 0 12px;
+}
+.ri-tun-chip {
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: var(--row);
+  border: 1px solid var(--border);
+  font-size: .72rem;
+  font-weight: 700;
+  color: var(--text);
+}
+.ri-choice-btn {
+  width: 100%;
+  text-align: start;
+  padding: 12px 14px;
+  border-radius: 13px;
+  border: 1.4px solid var(--border);
+  background: var(--row);
+  color: var(--text);
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-family: inherit;
+  transition: border-color .16s ease, background .16s ease, transform .14s ease;
+}
+.ri-choice-btn:hover { transform: translateY(-1px); }
+.ri-choice-btn.is-fix {
+  border-color: rgba(16, 185, 129, .55);
+  background: linear-gradient(135deg, rgba(16, 185, 129, .14), var(--row));
+}
+.ri-choice-btn.is-fix:hover { border-color: #10b981; }
+.ri-choice-btn.is-del {
+  border-color: rgba(239, 68, 68, .55);
+  background: linear-gradient(135deg, rgba(239, 68, 68, .14), var(--row));
+}
+.ri-choice-btn.is-del:hover { border-color: #ef4444; }
+.ri-choice-btn strong { font-size: .84rem; }
+.ri-choice-btn span { font-size: .74rem; color: var(--muted); line-height: 1.45; }
 
 </style>
 </head>
@@ -13530,6 +13633,13 @@ body.light-mode .srv-vbtn.v-reinstalled {
   </div>
 </div>
 
+<!-- Floating Bottom-Left Notification Center Pill (symmetric to Tab Settings) -->
+<button type="button" class="mc-notif-fab" id="btn-mc-act-center" onclick="toggleMcActCenter()" title="Notification Center">
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+  <span id="mc-notif-fab-lbl">Notification Center</span>
+  <span id="mc-act-badge">0</span>
+</button>
+
 <!-- Floating Bottom-Right Tab Settings Pill -->
 <button type="button" class="tab-settings-fab" id="tab-settings-fab" onclick="openActiveTabSettings()" title="Tab Settings">
   <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/></svg>
@@ -13772,7 +13882,7 @@ body.light-mode .srv-vbtn.v-reinstalled {
       <div class="login-theme-drawer" id="login-apk-drawer" style="text-align:start;">
         <div class="flexw" style="justify-content:space-between; margin-bottom:8px;">
           <span style="font-size:.75rem; font-weight:800; color:var(--accent);" id="login-apk-title"><span class="mc-vi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="2" width="14" height="20" rx="2"/><line x1="12" y1="18" x2="12.01" y2="18"/></svg></span> Download MControl Android App</span>
-          <span class="badge b-ok mono" style="font-size:.64rem;">v1.0.4.15</span>
+          <span class="badge b-ok mono" style="font-size:.64rem;">v1.0.4.17</span>
         </div>
         <div style="display:grid; grid-template-columns:1fr 1fr; gap:6px;">
           <a id="lapk-stable-ir" class="btn btn-sky btn-sm" style="text-align:center; text-decoration:none; font-size:.72rem; padding:7px 8px;" href="https://c107328.parspack.net/c107328/MControl/MControl-Android-latest.apk" target="_blank" rel="noopener">🇮🇷 Stable (Iran)</a>
@@ -13814,7 +13924,7 @@ body.light-mode .srv-vbtn.v-reinstalled {
     </div>
     <button type="button" class="ver-bubble" id="nav-ver-bubble" onclick="openUpdateModal()" title="Version &amp; Updates">
       <span class="ver-dot" id="nav-ver-dot"></span>
-      <span class="mono" id="nav-ver-lbl">v1.0.4.15</span>
+      <span class="mono" id="nav-ver-lbl">v1.0.4.17</span>
       <span class="ver-upd-drawer" id="nav-ver-drawer">
         <span class="ver-upd-sep">•</span>
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5"/><path d="m5 12 7-7 7 7"/></svg>
@@ -13832,8 +13942,6 @@ body.light-mode .srv-vbtn.v-reinstalled {
     </button>
     <div class="util" id="util-bar">
       <div class="util-items" id="util-items">
-        <button type="button" class="icon-btn" id="btn-mc-cmdk" title="Quick Search (Ctrl+K)" onclick="openMcCmdPalette()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg></button>
-        <button type="button" class="icon-btn" id="btn-mc-act-center" title="Activity &amp; Notification Center" onclick="toggleMcActCenter()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg><span id="mc-act-badge">0</span></button>
         <button class="icon-btn" id="btn-pwa-install" title="Install App (PWA)" onclick="triggerPwaInstall()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg></button>
         <button class="icon-btn" id="btn-theme-quick" data-i18n-title="nav_themes" title="Themes" onclick="openThemesQuick()">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><circle cx="8" cy="10" r="1.2"/><circle cx="12" cy="7" r="1.2"/><circle cx="16" cy="10" r="1.2"/><path d="M12 22c-1.5 0-2-1.5-1-2.6.8-.9.4-2.4-1-2.4H8a4 4 0 0 1-4-4"/></svg>
@@ -15071,7 +15179,7 @@ body.light-mode .srv-vbtn.v-reinstalled {
                 <h4 style="color:var(--accent); margin:0;" id="apk-card-title"><span class="mc-vi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="2" width="14" height="20" rx="2"/><line x1="12" y1="18" x2="12.01" y2="18"/></svg></span> MControl Android App (APK)</h4>
                 <div class="hint" style="margin:3px 0 0;" id="apk-card-sub">Download native MControl Android app — Stable &amp; Rolling Beta from Iran Mirror or GitHub.</div>
               </div>
-              <span class="badge b-ok mono" id="apk-card-ver">v1.0.4.15</span>
+              <span class="badge b-ok mono" id="apk-card-ver">v1.0.4.17</span>
             </div>
             <div class="row2" style="gap:12px;">
               <!-- Stable Channel -->
@@ -19091,6 +19199,8 @@ function applyLang() {
   if (typeof syncPwaLabels === 'function') syncPwaLabels();
   const _fa = (lang === 'fa');
   if ($('tab-settings-fab')) $('tab-settings-fab').title = _fa ? 'تنظیمات تب' : 'Tab Settings';
+    if ($('mc-notif-fab-lbl')) $('mc-notif-fab-lbl').textContent = _fa ? 'مرکز اعلان‌ها' : 'Notification Center';
+    if ($('btn-mc-act-center')) $('btn-mc-act-center').title = _fa ? 'مرکز اعلان‌ها' : 'Notification Center';
   document.querySelectorAll('[data-dns-guide="cf-txt"]').forEach(el => {
     el.innerHTML = _fa ? '📘 <b>راهنما:</b> Create Token ➔ Edit zone DNS ➔ All zones' : '📘 <b>Guide:</b> Create Token ➔ Edit zone DNS ➔ All zones';
   });
@@ -27261,6 +27371,7 @@ function openEditTunnelModal(id) {
     subnet: t.subnet || ''
   };
 
+  if (typeof populateTeEndpointFields === 'function') populateTeEndpointFields(t);
   if (typeof clearTeTestResult === 'function') clearTeTestResult();
   if ($('btn-te-test-lbl')) $('btn-te-test-lbl').textContent = (typeof lang !== 'undefined' && lang === 'fa') ? 'تست پروتکل' : 'Test';
   if ($('te-engine')) $('te-engine').value = uiEng;
@@ -27381,11 +27492,12 @@ async function saveEditedTunnel(forceSkipPretest) {
           }
         }, 450);
         try {
-          testR = await streamProtocolTest(id, {
+          const _epSw = (typeof getTeEndpointPayload === 'function') ? getTeEndpointPayload() : {};
+          testR = await streamProtocolTest(id, Object.assign({
             engine: selEng,
             transport: selTrans,
             ip_mode: selIpMode
-          }, (ev) => {
+          }, _epSw), (ev) => {
             if (ev.event === 'ping' && ev.ok) {
               fakePct = Math.max(fakePct, 40);
               setTeSwitchProgress(fakePct, fa ? `✔ پینگ: ${ev.ping_ms || 'OK'} — در حال تست سرعت ${newProtoLbl}...` : `✔ Ping: ${ev.ping_ms || 'OK'} — measuring speed for ${newProtoLbl}...`);
@@ -27443,8 +27555,10 @@ async function saveEditedTunnel(forceSkipPretest) {
         name: $('te-name').value.trim() || ('tun-' + Math.floor(1000 + Math.random() * 9000)),
         engine: selEng,
         transport: selTrans,
-        iran_server_id: _teOrigMeta.iran_server_id,
-        foreign_server_id: _teOrigMeta.foreign_server_id,
+        iran_server_id: (typeof getTeEndpointPayload === 'function' ? getTeEndpointPayload().iran_server_id : _teOrigMeta.iran_server_id),
+        foreign_server_id: (typeof getTeEndpointPayload === 'function' ? getTeEndpointPayload().foreign_server_id : _teOrigMeta.foreign_server_id),
+        iran_ip_override: (typeof getTeEndpointPayload === 'function' ? getTeEndpointPayload().iran_ip_override : ''),
+        foreign_ip_override: (typeof getTeEndpointPayload === 'function' ? getTeEndpointPayload().foreign_ip_override : ''),
         tunnel_port: parseInt($('te-tport').value || '0', 10) || pickRandomTunnelPort(),
         token: $('te-tok').value.trim(),
         ports: $('te-ports').value.trim(),
@@ -27522,13 +27636,14 @@ async function saveEditedTunnel(forceSkipPretest) {
       return;
     }
 
-    const teBody = {
+    const _epPut = (typeof getTeEndpointPayload === 'function') ? getTeEndpointPayload() : {};
+    const teBody = Object.assign({
       name: $('te-name').value.trim(),
       tunnel_port: parseInt($('te-tport').value || '0', 10),
       token: $('te-tok').value.trim(),
       ports: $('te-ports').value.trim(),
       commit_confirmed
-    };
+    }, _epPut);
     teBody.ip_mode = selIpMode || 'v4';
     teBody.transport = (selIpMode && selIpMode !== 'v4') ? (selTrans + '@' + selIpMode) : selTrans;
     if (isKernel) {
@@ -31762,6 +31877,32 @@ window.addEventListener('message', (ev) => {
     <div id="te-form-body">
     <input type="hidden" id="te-id">
     <div class="field"><label>Tunnel Name</label><input id="te-name"></div>
+    <label class="te-ep-toggle" for="te-change-ep">
+      <input type="checkbox" id="te-change-ep" onchange="onTeChangeEpToggle()">
+      <span id="te-change-ep-lbl">Change Tunnel Servers / IPs (for reinstalled or replaced servers)</span>
+    </label>
+    <div class="te-ep-box" id="te-ep-box">
+      <div class="row2">
+        <div class="field" style="margin-bottom:8px;">
+          <label id="te-iran-srv-lbl">Entry Server (Iran)</label>
+          <select id="te-iran-srv" onchange="onTeEndpointChanged()"></select>
+        </div>
+        <div class="field" style="margin-bottom:8px;">
+          <label id="te-for-srv-lbl">Exit Server (Foreign)</label>
+          <select id="te-for-srv" onchange="onTeEndpointChanged()"></select>
+        </div>
+      </div>
+      <div class="row2">
+        <div class="field" style="margin-bottom:0;">
+          <label id="te-iran-ip-lbl">Iran Custom IP Override (Optional)</label>
+          <input id="te-iran-ip" class="mono" placeholder="Blank = selected server IP" oninput="onTeEndpointChanged()">
+        </div>
+        <div class="field" style="margin-bottom:0;">
+          <label id="te-for-ip-lbl">Foreign Custom IP Override (Optional)</label>
+          <input id="te-for-ip" class="mono" placeholder="Blank = selected server IP" oninput="onTeEndpointChanged()">
+        </div>
+      </div>
+    </div>
     <div class="row2">
       <div class="field">
         <label>Protocol / Engine</label>
@@ -39417,11 +39558,12 @@ async function testEditedTunnelProtocol() {
   );
 
   try {
-    const r = await streamProtocolTest(id, {
+    const _epTst = (typeof getTeEndpointPayload === 'function') ? getTeEndpointPayload() : {};
+    const r = await streamProtocolTest(id, Object.assign({
       engine: selEng,
       transport: selTrans,
       ip_mode: selIpMode
-    }, (ev) => {
+    }, _epTst), (ev) => {
       if (ev.event === 'ping') {
         if (ev.ok) {
           const ms = ev.ping_ms || 'OK';
@@ -40433,9 +40575,9 @@ async function refreshOverviewStorageBoxCard() {
 </script>
 
 
-<!-- SERVER REINSTALLED / HOST KEY CHANGED RECOVERY MODAL -->
+<!-- SERVER REINSTALLED / HOST KEY CHANGED 2-STEP RECOVERY MODAL -->
 <div class="modal-bg" id="mc-reinstall-modal" onclick="if(event.target===this) closeModal('mc-reinstall-modal')">
-  <div class="modal-box" style="max-width:480px;">
+  <div class="modal-box" style="max-width:500px;">
     <div class="modal-head">
       <h3 id="ri-title" style="color:#fb923c; display:flex; align-items:center; gap:8px;">
         <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M21 2l-2 2m-7.61 7.61a5.5 5.5 0 1 1-7.778 7.778 5.5 5.5 0 0 1 7.777-7.777zm0 0L15.5 7.5m0 0l3 3L22 7l-3-3m-3.5 3.5L19 4"/></svg>
@@ -40444,30 +40586,140 @@ async function refreshOverviewStorageBoxCard() {
       <button type="button" class="btn btn-ghost btn-sm" onclick="closeModal('mc-reinstall-modal')">Close</button>
     </div>
     <input type="hidden" id="ri-srv-id" value="">
-    <div id="ri-desc" style="padding:11px 13px; border-radius:12px; background:rgba(249,115,22,.12); border:1px solid rgba(249,115,22,.42); font-size:.8rem; line-height:1.65; margin-bottom:14px; color:var(--text);"></div>
-    <div class="field" style="margin-bottom:10px;">
-      <label id="ri-pass-lbl" for="ri-pass">New SSH Password (leave blank to keep current)</label>
-      <input type="password" id="ri-pass" autocomplete="new-password" placeholder="Enter new root password...">
+
+    <!-- STEP 1: Reinstalled notice + SSH credentials -->
+    <div id="ri-step1">
+      <div id="ri-desc" style="padding:11px 13px; border-radius:12px; background:rgba(249,115,22,.12); border:1px solid rgba(249,115,22,.42); font-size:.8rem; line-height:1.65; margin-bottom:14px; color:var(--text);"></div>
+      <div style="display:grid; grid-template-columns:1fr 110px; gap:10px; margin-bottom:10px;">
+        <div class="field" style="margin:0;">
+          <label id="ri-user-lbl" for="ri-user">SSH Username</label>
+          <input type="text" id="ri-user" autocomplete="off" placeholder="root">
+        </div>
+        <div class="field" style="margin:0;">
+          <label id="ri-port-lbl" for="ri-port">SSH Port</label>
+          <input type="number" id="ri-port" min="1" max="65535" placeholder="22">
+        </div>
+      </div>
+      <div class="field" style="margin-bottom:14px;">
+        <label id="ri-pass-lbl" for="ri-pass">New SSH Password (leave blank to keep current)</label>
+        <input type="password" id="ri-pass" autocomplete="new-password" placeholder="Enter new SSH password...">
+      </div>
+      <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap; border-top:1px solid var(--border); padding-top:12px;">
+        <button type="button" class="btn btn-bad btn-sm" id="btn-ri-wipe" onclick="wipeReinstalledServer()">
+          <span id="ri-wipe-lbl">Delete Server &amp; All Data</span>
+        </button>
+        <button type="button" class="btn btn-sky" id="btn-ri-next" onclick="advanceReinstallStep()">
+          <span id="ri-next-lbl">Connect to Server ➔</span>
+        </button>
+      </div>
     </div>
-    <div style="display:flex; flex-direction:column; gap:7px; margin-bottom:16px; font-size:.8rem;">
-      <label style="display:flex; align-items:center; gap:8px; cursor:pointer;">
-        <input type="checkbox" id="ri-rebuild-tuns" checked>
-        <span id="ri-rebuild-lbl">Reinstall Peer Agent, tunnel cores &amp; rebuild linked tunnels</span>
-      </label>
-    </div>
-    <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap; border-top:1px solid var(--border); padding-top:12px;">
-      <button type="button" class="btn btn-bad btn-sm" id="btn-ri-wipe" onclick="wipeReinstalledServer()">
-        <span id="ri-wipe-lbl">Delete Server &amp; All Data</span>
-      </button>
-      <button type="button" class="btn btn-sky" id="btn-ri-setup" onclick="reconfigureReinstalledServer()">
-        <span id="ri-setup-lbl">Reset Key &amp; Re-Setup</span>
-      </button>
+
+    <!-- STEP 2: Explicit Tunnel Decision (Fix & Rebuild vs. Delete All Linked Tunnels) -->
+    <div id="ri-step2" style="display:none;">
+      <div id="ri-step2-desc" style="padding:11px 13px; border-radius:12px; background:color-mix(in srgb, var(--accent) 11%, var(--row)); border:1px solid color-mix(in srgb, var(--accent) 38%, var(--border)); font-size:.8rem; line-height:1.6; color:var(--text);"></div>
+      <div class="ri-tun-chips mono" id="ri-tun-chips"></div>
+      <div style="display:flex; flex-direction:column; gap:10px; margin-bottom:14px;">
+        <button type="button" class="ri-choice-btn is-fix" id="btn-ri-fix-tuns" onclick="reconfigureReinstalledServer('rebuild')">
+          <strong id="ri-fix-title" style="color:#34d399;">✔ Fix &amp; Rebuild Tunnels on This Server</strong>
+          <span id="ri-fix-sub">Reset SSH key, install Peer Agent &amp; cores, and automatically rebuild all linked tunnels with this server.</span>
+        </button>
+        <button type="button" class="ri-choice-btn is-del" id="btn-ri-del-tuns" onclick="reconfigureReinstalledServer('delete')">
+          <strong id="ri-del-title" style="color:#f87171;">✖ Delete All Linked Tunnels</strong>
+          <span id="ri-del-sub">Reconnect server cleanly, install Peer Agent &amp; cores, and remove all old tunnels attached to this server (both sides).</span>
+        </button>
+      </div>
+      <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; border-top:1px solid var(--border); padding-top:10px;">
+        <button type="button" class="btn btn-ghost btn-sm" onclick="showReinstallStep(1)">
+          <span id="ri-back-lbl">↩ Back</span>
+        </button>
+        <button type="button" class="btn btn-bad btn-sm" onclick="wipeReinstalledServer()">
+          <span id="ri-wipe-lbl2">Delete Server Completely</span>
+        </button>
+      </div>
     </div>
   </div>
 </div>
 
 <script>
-/* ═════════ SERVER REINSTALLED / HOST KEY CHANGED DETECTION & RECOVERY ═════════ */
+/* ═════════ LIVE TUNNEL EDITOR: CHANGE SERVERS / IP OVERRIDES HELPERS ═════════ */
+function populateTeEndpointFields(t) {
+  const fa = (typeof lang !== 'undefined' && lang === 'fa');
+  const chk = $('te-change-ep');
+  const box = $('te-ep-box');
+  const irSel = $('te-iran-srv');
+  const frSel = $('te-for-srv');
+  const irIp = $('te-iran-ip');
+  const frIp = $('te-for-ip');
+  if ($('te-change-ep-lbl')) $('te-change-ep-lbl').textContent = fa
+    ? 'تغییر سرور / آی‌پی تانل (مناسب سرورهای ری‌اینستال یا تعویض‌شده)'
+    : 'Change Tunnel Servers / IPs (for reinstalled or replaced servers)';
+  if ($('te-iran-srv-lbl')) $('te-iran-srv-lbl').textContent = fa ? 'سرور ورودی (ایران)' : 'Entry Server (Iran)';
+  if ($('te-for-srv-lbl')) $('te-for-srv-lbl').textContent = fa ? 'سرور خروجی (خارج)' : 'Exit Server (Foreign)';
+  if ($('te-iran-ip-lbl')) $('te-iran-ip-lbl').textContent = fa ? 'آی‌پی دستی ایران (اختیاری)' : 'Iran Custom IP Override (Optional)';
+  if ($('te-for-ip-lbl')) $('te-for-ip-lbl').textContent = fa ? 'آی‌پی دستی خارج (اختیاری)' : 'Foreign Custom IP Override (Optional)';
+  if (irIp) irIp.placeholder = fa ? 'خالی = آی‌پی سرور انتخاب‌شده' : 'Blank = selected server IP';
+  if (frIp) frIp.placeholder = fa ? 'خالی = آی‌پی سرور انتخاب‌شده' : 'Blank = selected server IP';
+
+  const allSrvs = (typeof sortServersAlpha === 'function')
+    ? sortServersAlpha(SERVERS || [])
+    : (Array.isArray(SERVERS) ? SERVERS.slice() : []);
+  const optsHtml = allSrvs.map(s => `<option value="${s.id}">${esc(s.name || s.host)} — ${esc(s.host)}</option>`).join('');
+  if (irSel) {
+    irSel.innerHTML = optsHtml || `<option value="${t.iran_server_id}">Server #${t.iran_server_id}</option>`;
+    irSel.value = String(t.iran_server_id || '');
+  }
+  if (frSel) {
+    frSel.innerHTML = optsHtml || `<option value="${t.foreign_server_id}">Server #${t.foreign_server_id}</option>`;
+    frSel.value = String(t.foreign_server_id || '');
+  }
+  let ovI = '', ovF = '';
+  try {
+    const ex = t.extra_json ? JSON.parse(t.extra_json) : {};
+    if (ex) {
+      ovI = String(ex.iran_ip_override || '');
+      ovF = String(ex.foreign_ip_override || '');
+    }
+  } catch (e) {}
+  if (irIp) irIp.value = ovI;
+  if (frIp) frIp.value = ovF;
+  const hasOv = !!(ovI || ovF);
+  if (chk) chk.checked = hasOv;
+  if (box) box.classList.toggle('show', hasOv);
+}
+
+function onTeChangeEpToggle() {
+  const on = !!($('te-change-ep') && $('te-change-ep').checked);
+  if ($('te-ep-box')) $('te-ep-box').classList.toggle('show', on);
+  if (typeof clearTeTestResult === 'function') clearTeTestResult();
+}
+
+function onTeEndpointChanged() {
+  if (typeof clearTeTestResult === 'function') clearTeTestResult();
+}
+
+function getTeEndpointPayload() {
+  const on = !!($('te-change-ep') && $('te-change-ep').checked);
+  const origI = (_teOrigMeta && _teOrigMeta.iran_server_id) || 0;
+  const origF = (_teOrigMeta && _teOrigMeta.foreign_server_id) || 0;
+  if (!on) {
+    return {
+      iran_server_id: origI,
+      foreign_server_id: origF,
+      iran_ip_override: '',
+      foreign_ip_override: '',
+      override_ips_set: false
+    };
+  }
+  return {
+    iran_server_id: parseInt(($('te-iran-srv') && $('te-iran-srv').value) || origI, 10) || origI,
+    foreign_server_id: parseInt(($('te-for-srv') && $('te-for-srv').value) || origF, 10) || origF,
+    iran_ip_override: (($('te-iran-ip') && $('te-iran-ip').value) || '').trim(),
+    foreign_ip_override: (($('te-for-ip') && $('te-for-ip').value) || '').trim(),
+    override_ips_set: true
+  };
+}
+
+/* ═════════ SERVER REINSTALLED / HOST KEY CHANGED 2-STEP RECOVERY ═════════ */
 const _mcNotifiedReinstalled = {};
 
 function renderSrvReinstalledBtn(s, collapsedMode) {
@@ -40481,8 +40733,8 @@ function renderSrvReinstalledBtn(s, collapsedMode) {
   if (!_mcNotifiedReinstalled[id]) {
     _mcNotifiedReinstalled[id] = true;
     const msg = fa
-      ? `سرور «${s.name || s.host}» ری‌اینستال شده و کلید SSH آن تغییر کرده است. برای تنظیم مجدد یا حذف کلیک کنید.`
-      : `Server "${s.name || s.host}" was reinstalled (SSH host key changed). Click to re-setup or delete.`;
+      ? `سرور «${s.name || s.host}» ری‌اینستال شده و کلید SSH آن تغییر کرده است. برای اتصال و تصمیم‌گیری درباره تانل‌ها کلیک کنید.`
+      : `Server "${s.name || s.host}" was reinstalled (SSH host key changed). Click to reconnect and choose what to do with tunnels.`;
     if (typeof mcNotifyAdd === 'function') {
       try { mcNotifyAdd({ title: lbl, detail: msg, kind: 'warn' }); } catch (e) {}
     } else if (typeof toast === 'function') {
@@ -40492,62 +40744,119 @@ function renderSrvReinstalledBtn(s, collapsedMode) {
   return `<span class="srv-vbtn-slot${smCls}"><button type="button" class="srv-vbtn v-reinstalled" data-reinst-btn="${id}" aria-label="${esc(lbl)}" onclick="event.stopPropagation(); openServerReinstalledModal(${id})">${srvVBtnInner('reinstalled', lbl)}</button></span>`;
 }
 
+function getLinkedTunnelsForServer(id) {
+  const list = (typeof TUNNELS !== 'undefined' && Array.isArray(TUNNELS)) ? TUNNELS : [];
+  return list.filter(t => t && t.status !== 'deleted' && (+t.iran_server_id === +id || +t.foreign_server_id === +id));
+}
+
+function showReinstallStep(stepNum) {
+  if ($('ri-step1')) $('ri-step1').style.display = (stepNum === 1) ? '' : 'none';
+  if ($('ri-step2')) $('ri-step2').style.display = (stepNum === 2) ? '' : 'none';
+}
+
 function openServerReinstalledModal(id) {
   const s = (typeof SERVERS !== 'undefined' && Array.isArray(SERVERS)) ? SERVERS.find(x => +x.id === +id) : null;
   if (!s) return;
   const fa = (typeof lang !== 'undefined' && lang === 'fa');
   if ($('ri-srv-id')) $('ri-srv-id').value = String(id);
+  if ($('ri-user')) $('ri-user').value = s.username || 'root';
+  if ($('ri-port')) $('ri-port').value = String(s.port || 22);
   if ($('ri-pass')) $('ri-pass').value = '';
-  if ($('ri-rebuild-tuns')) $('ri-rebuild-tuns').checked = true;
+  if ($('ri-user-lbl')) $('ri-user-lbl').textContent = fa ? 'نام کاربری SSH' : 'SSH Username';
+  if ($('ri-port-lbl')) $('ri-port-lbl').textContent = fa ? 'پورت SSH' : 'SSH Port';
   if ($('ri-title-txt')) $('ri-title-txt').textContent = fa
     ? `سرور ری‌اینستال شده: ${s.name || s.host}`
     : `Server Reinstalled: ${s.name || s.host}`;
   if ($('ri-desc')) $('ri-desc').innerHTML = fa
-    ? `کلید SSH سرور <b>${esc(s.name || s.host)}</b> (<code class="mono">${esc(s.host)}</code>) تغییر کرده است؛ این یعنی سرور احتمالاً <b>ری‌اینستال</b> شده است.<br>اگر می‌خواهید دوباره تنظیمش کنیم، پسورد جدید SSH را وارد کنید؛ در غیر این صورت می‌توانید سرور و تمام تانل‌های مرتبط با آن را پاک کنید.`
-    : `The SSH Host Key for <b>${esc(s.name || s.host)}</b> (<code class="mono">${esc(s.host)}</code>) has changed, indicating the server was likely <b>reinstalled</b>.<br>Enter the new SSH password to reset the key and re-setup everything automatically, or delete the server and all its linked data.`;
+    ? `سرور <b>${esc(s.name || s.host)}</b> (<code class="mono">${esc(s.host)}</code>) <b>ری‌اینستال شده</b> و کلید SSH آن تغییر کرده است.<br>برای اتصال مجدد، اطلاعات SSH جدید را وارد کرده و روی <b>اتصال به سرور</b> بزنید (در مرحله بعد درباره تانل‌های این سرور تصمیم می‌گیرید).`
+    : `Server <b>${esc(s.name || s.host)}</b> (<code class="mono">${esc(s.host)}</code>) was <b>reinstalled</b> and its SSH host key changed.<br>Enter the new SSH credentials and click <b>Connect to Server</b> (next step lets you rebuild or delete linked tunnels).`;
   if ($('ri-pass-lbl')) $('ri-pass-lbl').textContent = fa
     ? 'پسورد جدید SSH (اگر تغییر نکرده خالی بگذارید)'
     : 'New SSH Password (leave blank to keep current)';
-  if ($('ri-pass')) $('ri-pass').placeholder = fa ? 'پسورد جدید root را وارد کنید...' : 'Enter new root password...';
-  if ($('ri-rebuild-lbl')) $('ri-rebuild-lbl').textContent = fa
-    ? 'نصب مجدد Peer Agent، هسته‌های تانل و بازسازی تانل‌های متصل'
-    : 'Reinstall Peer Agent, tunnel cores & rebuild linked tunnels';
+  if ($('ri-pass')) $('ri-pass').placeholder = fa ? 'پسورد جدید root را وارد کنید...' : 'Enter new SSH password...';
   if ($('ri-wipe-lbl')) $('ri-wipe-lbl').textContent = fa ? 'حذف کامل سرور و تانل‌ها' : 'Delete Server & All Data';
-  if ($('ri-setup-lbl')) $('ri-setup-lbl').textContent = fa ? 'ریست کلید و تنظیم مجدد' : 'Reset Key & Re-Setup';
+  if ($('ri-next-lbl')) $('ri-next-lbl').textContent = fa ? 'اتصال به سرور ➔' : 'Connect to Server ➔';
+  if ($('ri-back-lbl')) $('ri-back-lbl').textContent = fa ? '↩ بازگشت' : '↩ Back';
+  if ($('ri-wipe-lbl2')) $('ri-wipe-lbl2').textContent = fa ? 'حذف کامل سرور' : 'Delete Server Completely';
+  showReinstallStep(1);
   openModal('mc-reinstall-modal');
 }
 
-async function reconfigureReinstalledServer() {
+function advanceReinstallStep() {
+  const id = +($('ri-srv-id') && $('ri-srv-id').value);
+  const s = (typeof SERVERS !== 'undefined' && Array.isArray(SERVERS)) ? SERVERS.find(x => +x.id === +id) : null;
+  if (!s) return;
+  const linked = getLinkedTunnelsForServer(id);
+  if (!linked.length) {
+    // No linked tunnels: reconnect server directly without extra question
+    reconfigureReinstalledServer('none');
+    return;
+  }
+  const fa = (typeof lang !== 'undefined' && lang === 'fa');
+  if ($('ri-step2-desc')) $('ri-step2-desc').innerHTML = fa
+    ? `تعداد <b>${linked.length} تانل</b> به سرور <b>${esc(s.name || s.host)}</b> متصل است. بعد از اتصال مجدد، می‌خواهید تانل‌ها را با همین سرور اوکی کنیم یا پاکشان کنیم؟`
+    : `<b>${linked.length} tunnel(s)</b> are attached to <b>${esc(s.name || s.host)}</b>. After reconnecting, do you want to fix &amp; rebuild them on this server or delete them?`;
+  if ($('ri-tun-chips')) {
+    $('ri-tun-chips').innerHTML = linked.map(t => `<span class="ri-tun-chip">${esc(t.name || ('#' + t.id))} (${esc(String(t.engine || '').toUpperCase())})</span>`).join('');
+  }
+  if ($('ri-fix-title')) $('ri-fix-title').textContent = fa
+    ? '✔ اوکی کردن و بازسازی تانل‌ها با همین سرور'
+    : '✔ Fix & Rebuild Tunnels on This Server';
+  if ($('ri-fix-sub')) $('ri-fix-sub').textContent = fa
+    ? 'کلید SSH ریست می‌شود، Peer Agent و هسته‌ها نصب می‌شوند و تمام تانل‌های بالا به‌صورت خودکار روی این سرور بازسازی و وصل می‌شوند.'
+    : 'Reset SSH key, install Peer Agent & cores, and automatically rebuild all linked tunnels on this server.';
+  if ($('ri-del-title')) $('ri-del-title').textContent = fa
+    ? '✖ پاک کردن تمام تانل‌های این سرور'
+    : '✖ Delete All Linked Tunnels';
+  if ($('ri-del-sub')) $('ri-del-sub').textContent = fa
+    ? 'سرور دوباره وصل و آماده می‌شود، اما تمام تانل‌های متصل به آن هم از پنل و هم از سرور مقابل به‌طور کامل پاک می‌شوند.'
+    : 'Reconnect server cleanly, install Peer Agent & cores, and remove all old tunnels attached to this server (both sides).';
+  showReinstallStep(2);
+}
+
+async function reconfigureReinstalledServer(tunnelAction) {
   const id = +($('ri-srv-id') && $('ri-srv-id').value);
   const s = (typeof SERVERS !== 'undefined' && Array.isArray(SERVERS)) ? SERVERS.find(x => +x.id === +id) : null;
   if (!s) return;
   const fa = (typeof lang !== 'undefined' && lang === 'fa');
   const newPass = ($('ri-pass') && $('ri-pass').value) || '';
-  const rebuildTuns = !!($('ri-rebuild-tuns') && $('ri-rebuild-tuns').checked);
-  const btn = $('btn-ri-setup');
-  if (btn) btn.disabled = true;
+  const newUser = (($('ri-user') && $('ri-user').value) || s.username || 'root').trim();
+  const newPort = parseInt(($('ri-port') && $('ri-port').value) || s.port || '22', 10) || 22;
+  const rebuildTuns = (tunnelAction === 'rebuild');
+  const deleteTuns = (tunnelAction === 'delete');
+
+  if (deleteTuns) {
+    const okDel = confirm(fa
+      ? 'آیا مطمئن هستید که تمام تانل‌های متصل به این سرور پاک شوند؟'
+      : 'Are you sure you want to delete all tunnels linked to this server?');
+    if (!okDel) return;
+  }
+
+  const btns = [$('btn-ri-next'), $('btn-ri-fix-tuns'), $('btn-ri-del-tuns')].filter(Boolean);
+  btns.forEach(b => b.disabled = true);
   try {
     closeModal('mc-reinstall-modal');
     const payload = {
       name: s.name || '',
       role: s.role || 'auto',
       host: s.host || '',
-      port: +(s.port || 22),
-      user: s.user || 'root',
+      port: newPort,
+      username: newUser,
       auth_type: newPass ? 'password' : (s.auth_type || 'password'),
       secret: newPass,
       use_outbound: !!s.use_outbound,
       update_domains: false,
       rebuild_tunnels: rebuildTuns,
+      delete_tunnels: deleteTuns,
       force_reinstall: true
     };
-    const r = await api('api/servers/' + id + '/replace-live', 'POST', payload);
+    const r = await api('api/servers/' + id + '/replace/live', 'POST', payload);
     if (r && r.ok) {
       delete _mcNotifiedReinstalled[id];
-      if (typeof openServerReplaceLiveModal === 'function') {
-        openServerReplaceLiveModal(id, r.job || null);
+      if (typeof startM4ServerReplaceMonitor === 'function') {
+        startM4ServerReplaceMonitor(id, s.name || s.host, r.job || null);
       } else {
-        toast(fa ? 'تنظیم مجدد سرور آغاز شد' : 'Server re-setup started');
+        toast(fa ? 'اتصال و تنظیم مجدد سرور آغاز شد' : 'Server reconnect & setup started');
       }
     } else {
       toast((r && r.error) || (fa ? 'خطا در شروع تنظیم مجدد' : 'Failed to start re-setup'), true);
@@ -40555,7 +40864,7 @@ async function reconfigureReinstalledServer() {
   } catch (e) {
     toast(fa ? 'خطای شبکه هنگام تنظیم مجدد' : 'Network error during re-setup', true);
   } finally {
-    if (btn) btn.disabled = false;
+    btns.forEach(b => b.disabled = false);
   }
 }
 

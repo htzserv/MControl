@@ -792,11 +792,15 @@ func (h *Handler) handleTestTunnelProtocol(w http.ResponseWriter, r *http.Reques
 		return
 	}
 	var req struct {
-		Engine    string `json:"engine"`
-		Transport string `json:"transport"`
-		IPMode    string `json:"ip_mode"`
-		Phase     string `json:"phase"`
-		SessionID string `json:"session_id"`
+		Engine            string `json:"engine"`
+		Transport         string `json:"transport"`
+		IPMode            string `json:"ip_mode"`
+		Phase             string `json:"phase"`
+		SessionID         string `json:"session_id"`
+		IranServerID      int64  `json:"iran_server_id"`
+		ForeignServerID   int64  `json:"foreign_server_id"`
+		IranIPOverride    string `json:"iran_ip_override"`
+		ForeignIPOverride string `json:"foreign_ip_override"`
 	}
 	if !readJSON(w, r, &req) {
 		return
@@ -949,12 +953,20 @@ print(f'SPEED={sent_mbps:.2f}')
 		fail(w, http.StatusNotFound, "tunnel not found")
 		return
 	}
-	iranSrv, err := h.store.GetServerWithSecret(tun.IranServerID)
+	effIranID := tun.IranServerID
+	if req.IranServerID > 0 {
+		effIranID = req.IranServerID
+	}
+	effForID := tun.ForeignServerID
+	if req.ForeignServerID > 0 {
+		effForID = req.ForeignServerID
+	}
+	iranSrv, err := h.store.GetServerWithSecret(effIranID)
 	if err != nil {
 		fail(w, http.StatusNotFound, "Iran server not found")
 		return
 	}
-	forSrv, err := h.store.GetServerWithSecret(tun.ForeignServerID)
+	forSrv, err := h.store.GetServerWithSecret(effForID)
 	if err != nil {
 		fail(w, http.StatusNotFound, "Foreign server not found")
 		return
@@ -1037,19 +1049,29 @@ done`,
 		}()
 	}
 
+	testExtra := ""
+	if strings.TrimSpace(req.IranIPOverride) != "" || strings.TrimSpace(req.ForeignIPOverride) != "" {
+		if eb, merr := json.Marshal(backhaulExtraOpts{
+			IranIPOverride:    strings.TrimSpace(req.IranIPOverride),
+			ForeignIPOverride: strings.TrimSpace(req.ForeignIPOverride),
+		}); merr == nil {
+			testExtra = string(eb)
+		}
+	}
 	testTun := &db.Tunnel{
 		ID:              testID,
 		Name:            "proto-test-" + eng,
 		Engine:          eng,
 		Transport:       trans,
-		IranServerID:    tun.IranServerID,
-		ForeignServerID: tun.ForeignServerID,
+		IranServerID:    effIranID,
+		ForeignServerID: effForID,
 		TunnelPort:      ctrlPort,
 		Token:           "mctest" + randTunnelToken()[:10],
 		Ports:           strconv.Itoa(dataPort),
 		Forwarder:       "iptables",
 		Subnet:          testSub,
 		LBMode:          "none",
+		ExtraJSON:       testExtra,
 	}
 
 	iranCmd, forCmd := buildTunnelDeployScripts(testTun, iranSrv, forSrv, []int{dataPort})
@@ -1563,8 +1585,10 @@ func (h *Handler) handleCreateTunnel(w http.ResponseWriter, r *http.Request) {
 		Underlay         string `json:"underlay"`           // "" | "ip" | "gre" | "vxlan"
 		UnderlayTunnelID int64  `json:"underlay_tunnel_id"` // 0 = auto-create, >0 = existing GRE/VXLAN tunnel ID
 		Subnet           string `json:"subnet"`
-		VIPTargets       string            `json:"vip_targets"`
-		VIPPortMap       map[string]string `json:"vip_port_map"`
+		VIPTargets        string            `json:"vip_targets"`
+		VIPPortMap        map[string]string `json:"vip_port_map"`
+		IranIPOverride    string            `json:"iran_ip_override"`
+		ForeignIPOverride string            `json:"foreign_ip_override"`
 		LBMode           string            `json:"lb_mode"` // none | port_split | roundrobin | random | lowest_ping | lightest | least_traffic
 		// Backhaul v0.9.3 advanced tuning & Anti-DPI options
 		Preset          string `json:"preset"`           // balanced | many_users | gaming | streaming | max_capacity
@@ -1770,7 +1794,9 @@ func (h *Handler) handleCreateTunnel(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	extraObj := backhaulExtraOpts{
-		Preset:          strings.TrimSpace(req.Preset),
+		Preset:            strings.TrimSpace(req.Preset),
+		IranIPOverride:    strings.TrimSpace(req.IranIPOverride),
+		ForeignIPOverride: strings.TrimSpace(req.ForeignIPOverride),
 		SNI:             strings.TrimSpace(req.SNI),
 		UTLSFingerprint: strings.TrimSpace(req.UTLSFingerprint),
 		EdgeIP:          strings.TrimSpace(req.EdgeIP),
@@ -2152,6 +2178,31 @@ func buildTunnelDeployScriptsCore(t *db.Tunnel, iran, foreign *db.Server, ports 
 	unit := fmt.Sprintf("mcontrol-tun-%d", t.ID)
 	cfgDir := "/etc/mcontrol/tunnels"
 	baseTrans, ipMode := splitTransportIPMode(t.Transport)
+	if strings.TrimSpace(t.ExtraJSON) != "" {
+		var epEx backhaulExtraOpts
+		if json.Unmarshal([]byte(t.ExtraJSON), &epEx) == nil {
+			if ovI := strings.TrimSpace(epEx.IranIPOverride); ovI != "" && iran != nil {
+				c := *iran
+				if strings.Contains(ovI, ":") {
+					c.IPv6 = ovI
+				} else {
+					c.Host = ovI
+					c.IPv4 = ovI
+				}
+				iran = &c
+			}
+			if ovF := strings.TrimSpace(epEx.ForeignIPOverride); ovF != "" && foreign != nil {
+				c := *foreign
+				if strings.Contains(ovF, ":") {
+					c.IPv6 = ovF
+				} else {
+					c.Host = ovF
+					c.IPv4 = ovF
+				}
+				foreign = &c
+			}
+		}
+	}
 	iranHasV6 := iran != nil && strings.Contains(iran.IPv6, ":") && iran.IPv6 != "N/A"
 	forHasV6 := foreign != nil && strings.Contains(foreign.IPv6, ":") && foreign.IPv6 != "N/A"
 	iranV4 := strings.TrimSpace(iran.Host)
@@ -3725,6 +3776,8 @@ type backhaulExtraOpts struct {
 	VIPPortMap         map[string]string `json:"vip_port_map,omitempty"`
 	TrafficRxBase      uint64            `json:"traffic_rx_base,omitempty"`
 	TrafficTxBase      uint64            `json:"traffic_tx_base,omitempty"`
+	IranIPOverride     string            `json:"iran_ip_override,omitempty"`
+	ForeignIPOverride  string            `json:"foreign_ip_override,omitempty"`
 }
 
 func (h *Handler) StartTunnelWatchdog() {

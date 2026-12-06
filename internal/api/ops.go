@@ -163,16 +163,21 @@ func (h *Handler) handleUpdateTunnel(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var req struct {
-		Name            string `json:"name"`
-		Transport       string `json:"transport"`
-		IPMode          string `json:"ip_mode"`
-		TunnelPort      int    `json:"tunnel_port"`
-		Token           string `json:"token"`
-		Ports           string `json:"ports"`
-		LBMode          string            `json:"lb_mode"`
-		VIPTargets      string            `json:"vip_targets"`
-		VIPPortMap      map[string]string `json:"vip_port_map"`
-		CommitConfirmed bool              `json:"commit_confirmed"`
+		Name              string            `json:"name"`
+		Transport         string            `json:"transport"`
+		IPMode            string            `json:"ip_mode"`
+		TunnelPort        int               `json:"tunnel_port"`
+		Token             string            `json:"token"`
+		Ports             string            `json:"ports"`
+		LBMode            string            `json:"lb_mode"`
+		VIPTargets        string            `json:"vip_targets"`
+		VIPPortMap        map[string]string `json:"vip_port_map"`
+		CommitConfirmed   bool              `json:"commit_confirmed"`
+		IranServerID      int64             `json:"iran_server_id"`
+		ForeignServerID   int64             `json:"foreign_server_id"`
+		IranIPOverride    string            `json:"iran_ip_override"`
+		ForeignIPOverride string            `json:"foreign_ip_override"`
+		OverrideIPsSet    bool              `json:"override_ips_set"`
 	}
 	if !readJSON(w, r, &req) {
 		return
@@ -229,12 +234,35 @@ func (h *Handler) handleUpdateTunnel(w http.ResponseWriter, r *http.Request) {
 	if req.VIPTargets != "" || req.LBMode != "" {
 		tun.VIPTargets = strings.TrimSpace(req.VIPTargets)
 	}
-	if req.VIPPortMap != nil {
+	if req.IranServerID > 0 {
+		tun.IranServerID = req.IranServerID
+	}
+	if req.ForeignServerID > 0 {
+		tun.ForeignServerID = req.ForeignServerID
+	}
+	if tun.IranServerID == tun.ForeignServerID {
+		fail(w, http.StatusBadRequest, "entry (Iran) and exit (Foreign) servers must be different")
+		return
+	}
+	if req.VIPPortMap != nil || req.OverrideIPsSet || strings.TrimSpace(req.IranIPOverride) != "" || strings.TrimSpace(req.ForeignIPOverride) != "" {
 		var ex backhaulExtraOpts
 		if strings.TrimSpace(tun.ExtraJSON) != "" {
 			_ = json.Unmarshal([]byte(tun.ExtraJSON), &ex)
 		}
-		ex.VIPPortMap = sanitizeVIPPortMap(req.VIPPortMap)
+		if req.VIPPortMap != nil {
+			ex.VIPPortMap = sanitizeVIPPortMap(req.VIPPortMap)
+		}
+		if req.OverrideIPsSet {
+			ex.IranIPOverride = strings.TrimSpace(req.IranIPOverride)
+			ex.ForeignIPOverride = strings.TrimSpace(req.ForeignIPOverride)
+		} else {
+			if strings.TrimSpace(req.IranIPOverride) != "" {
+				ex.IranIPOverride = strings.TrimSpace(req.IranIPOverride)
+			}
+			if strings.TrimSpace(req.ForeignIPOverride) != "" {
+				ex.ForeignIPOverride = strings.TrimSpace(req.ForeignIPOverride)
+			}
+		}
 		if b, mErr := json.Marshal(ex); mErr == nil {
 			tun.ExtraJSON = string(b)
 		}
@@ -330,6 +358,37 @@ func (h *Handler) handleUpdateTunnel(w http.ResponseWriter, r *http.Request) {
 		if len(conflicts) > 0 {
 			fail(w, http.StatusConflict, "Port conflict on Iran server: "+strings.Join(conflicts, ", "))
 			return
+		}
+	}
+	// If server(s) were reassigned, clean up the old unit on removed server(s) in background (never blocks if old server is dead/reinstalled)
+	if prevTun.IranServerID != tun.IranServerID || prevTun.ForeignServerID != tun.ForeignServerID {
+		oldUnit := fmt.Sprintf("mcontrol-tun-%d", tun.ID)
+		oldIf := fmt.Sprintf("mctun%d", tun.ID)
+		oldSit := fmt.Sprintf("sit_%s", oldIf)
+		oldTag := fmt.Sprintf("mc_tun_%d", tun.ID)
+		oldClean := fmt.Sprintf(`systemctl disable --now %s.service 2>/dev/null || true
+rm -f /etc/systemd/system/%s.service /etc/mcontrol/tunnels/%s.* 2>/dev/null || true
+ip link del %s 2>/dev/null || true
+ip tunnel del %s 2>/dev/null || true
+ip link del %s 2>/dev/null || true
+ip tunnel del %s 2>/dev/null || true
+for tbl in nat raw mangle filter; do
+  if iptables-save -t "$tbl" 2>/dev/null | grep -q "%s"; then
+    iptables-save -t "$tbl" 2>/dev/null | grep -v "%s" | iptables-restore -w 5 -T "$tbl" 2>/dev/null || true
+  fi
+done
+systemctl daemon-reload 2>/dev/null || true`, oldUnit, oldUnit, oldUnit, oldIf, oldIf, oldSit, oldSit, oldTag, oldTag)
+		var rmIDs []int64
+		if prevTun.IranServerID != tun.IranServerID && prevTun.IranServerID != tun.ForeignServerID {
+			rmIDs = append(rmIDs, prevTun.IranServerID)
+		}
+		if prevTun.ForeignServerID != tun.ForeignServerID && prevTun.ForeignServerID != tun.IranServerID {
+			rmIDs = append(rmIDs, prevTun.ForeignServerID)
+		}
+		for _, rid := range rmIDs {
+			if oldS, oerr := h.store.GetServerWithSecret(rid); oerr == nil && oldS != nil {
+				go func(srv *db.Server) { _ = h.runOnServer(srv, oldClean, 12*time.Second) }(oldS)
+			}
 		}
 	}
 	iranCmd, forCmd := buildTunnelDeployScripts(tun, iranSrv, forSrv, ports, h.panelInstanceID())

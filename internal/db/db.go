@@ -1208,9 +1208,9 @@ func (s *Store) UpdateTunnelEngineTransport(id int64, engine, transport string) 
 func (s *Store) UpdateTunnelFull(t *Tunnel) error {
 	_, err := s.db.Exec(`
 		UPDATE tunnels
-		SET name = ?, transport = ?, tunnel_port = ?, token = ?, ports = ?, lb_mode = ?, vip_targets = ?, extra_json = ?, status = ?
+		SET name = ?, iran_server_id = ?, foreign_server_id = ?, transport = ?, tunnel_port = ?, token = ?, ports = ?, lb_mode = ?, vip_targets = ?, extra_json = ?, status = ?
 		WHERE id = ?`,
-		t.Name, t.Transport, t.TunnelPort, t.Token, t.Ports, t.LBMode, t.VIPTargets, t.ExtraJSON, t.Status, t.ID)
+		t.Name, t.IranServerID, t.ForeignServerID, t.Transport, t.TunnelPort, t.Token, t.Ports, t.LBMode, t.VIPTargets, t.ExtraJSON, t.Status, t.ID)
 	return err
 }
 

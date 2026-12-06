@@ -1549,18 +1549,21 @@ func (h *Handler) handleUpdateServer(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	endpointChanged := req.Host != old.Host || req.Port != old.Port
+	reinstallReset := endpointChanged ||
+		strings.Contains(old.LastError, "HOST KEY CHANGED") ||
+		(old.AuthMode == "peer" && old.Status != "online" && (req.Secret != "" || req.Username != old.Username))
 	if endpointChanged && req.Secret == "" && strings.TrimSpace(old.Password) == "" {
 		fail(w, http.StatusBadRequest, "SSH password (or Saved Profile) is required when changing the server IP")
 		return
 	}
-	if endpointChanged {
+	if reinstallReset {
 		if old.AgentPort > 0 {
 			sshclient.SetAgentCertPin(old.Host, old.AgentPort, "")
 			h.saveAgentCertPin(old.Host, old.AgentPort, "")
 		}
 		h.invalidateServerBinCache(id)
 	}
-	if err := h.store.UpdateServer(id, req.Name, req.Role, req.Host, req.Port, req.Username, req.AuthType, req.Secret, endpointChanged, req.UseOutbound); err != nil {
+	if err := h.store.UpdateServer(id, req.Name, req.Role, req.Host, req.Port, req.Username, req.AuthType, req.Secret, reinstallReset, req.UseOutbound); err != nil {
 		fail(w, http.StatusInternalServerError, err.Error())
 		return
 	}
@@ -1822,6 +1825,16 @@ func (h *Handler) handleResetHostKey(w http.ResponseWriter, r *http.Request) {
 	id, ok := pathID(w, r)
 	if !ok {
 		return
+	}
+	if oldSrv, gerr := h.store.GetServerWithSecret(id); gerr == nil && oldSrv != nil {
+		if oldSrv.AgentPort > 0 {
+			sshclient.SetAgentCertPin(oldSrv.Host, oldSrv.AgentPort, "")
+			h.saveAgentCertPin(oldSrv.Host, oldSrv.AgentPort, "")
+		}
+		if oldSrv.AuthMode == "peer" {
+			_ = h.store.UnpairServer(id)
+		}
+		h.invalidateServerBinCache(id)
 	}
 	if err := h.store.SetHostKey(id, ""); err != nil {
 		fail(w, http.StatusInternalServerError, err.Error())
