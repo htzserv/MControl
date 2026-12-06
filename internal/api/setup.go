@@ -1891,9 +1891,9 @@ func (h *Handler) handleServerSetupLiveStart(w http.ResponseWriter, r *http.Requ
 		}
 		if len(want) == 0 {
 			// Auto-detect only outdated + missing components from cache or quick probe
-			h.binCacheMu.RLock()
+			h.binCacheMu.Lock()
 			bi, okB := h.binStatusCache[id]
-			h.binCacheMu.RUnlock()
+			h.binCacheMu.Unlock()
 			if !okB || !bi.Checked {
 				latest := h.fetchManifestVersionsCached(false)
 				bi = h.inspectOneServerBins(srv, latest)
