@@ -1115,15 +1115,16 @@ ip link del %s 2>/dev/null || true
 ip tunnel del %s 2>/dev/null || true
 ip link del %s 2>/dev/null || true
 ip tunnel del %s 2>/dev/null || true
+ip link del mcvip%d 2>/dev/null || true
 for tbl in nat raw mangle filter; do
   for ipt in iptables ip6tables; do
     command -v "$ipt" >/dev/null 2>&1 || continue
-    if "$ipt"-save -t "$tbl" 2>/dev/null | grep -q "%s"; then
-      "$ipt"-save -t "$tbl" 2>/dev/null | grep -v "%s" | "$ipt"-restore -w 5 -T "$tbl" 2>/dev/null || true
+    if "$ipt"-save -t "$tbl" 2>/dev/null | grep -qE "%s([^0-9]|$)"; then
+      "$ipt"-save -t "$tbl" 2>/dev/null | grep -vE "%s([^0-9]|$)" | "$ipt"-restore -w 5 -T "$tbl" 2>/dev/null || true
     fi
   done
 done`,
-		sinkPidFile, sinkPidFile, sinkPidFile, testUnit, testUnit, testUnit, testIf, testIf, testSit, testSit, testTag, testTag)
+		sinkPidFile, sinkPidFile, sinkPidFile, testUnit, testUnit, testUnit, testIf, testIf, testSit, testSit, testID, testTag, testTag)
 
 	cleanupNow := func() {
 		go func() {
@@ -1271,12 +1272,20 @@ fi`, dataPort, dataPort, sinkPidFile)
 	iranCmd = openTestPort + iranCmd
 	forCmd = openTestPort + sinkLaunch + "\n" + forCmd
 
-	var wg sync.WaitGroup
 	var rI, rF sshclient.Result
-	wg.Add(2)
-	go func() { defer wg.Done(); rI = h.runOnServer(iranSrv, iranCmd, 22*time.Second) }()
-	go func() { defer wg.Done(); rF = h.runOnServer(forSrv, forCmd, 22*time.Second) }()
-	wg.Wait()
+	if eng == "gost" || eng == "xray" || eng == "realm" {
+		// Direct Iran -> Foreign tunnels: start Foreign listener FIRST to avoid handshake race
+		rF = h.runOnServer(forSrv, forCmd, 22*time.Second)
+		if rF.Err == nil {
+			rI = h.runOnServer(iranSrv, iranCmd, 22*time.Second)
+		}
+	} else {
+		var wg sync.WaitGroup
+		wg.Add(2)
+		go func() { defer wg.Done(); rI = h.runOnServer(iranSrv, iranCmd, 22*time.Second) }()
+		go func() { defer wg.Done(); rF = h.runOnServer(forSrv, forCmd, 22*time.Second) }()
+		wg.Wait()
+	}
 
 	if rI.Err != nil || rF.Err != nil {
 		cleanupNow()
@@ -2116,18 +2125,25 @@ func (h *Handler) handleCreateTunnel(w http.ResponseWriter, r *http.Request) {
 
 	iranCmd, forCmd := buildTunnelDeployScripts(tun, iranSrv, forSrv, portList, h.panelInstanceID())
 
-	var wg sync.WaitGroup
 	var resIran, resFor sshclient.Result
-	wg.Add(2)
-	go func() {
-		defer wg.Done()
-		resIran = h.runOnServer(iranSrv, iranCmd, 60*time.Second)
-	}()
-	go func() {
-		defer wg.Done()
+	if tun.Engine == "gost" || tun.Engine == "xray" || tun.Engine == "realm" {
 		resFor = h.runOnServer(forSrv, forCmd, 60*time.Second)
-	}()
-	wg.Wait()
+		if resFor.Err == nil {
+			resIran = h.runOnServer(iranSrv, iranCmd, 60*time.Second)
+		}
+	} else {
+		var wg sync.WaitGroup
+		wg.Add(2)
+		go func() {
+			defer wg.Done()
+			resIran = h.runOnServer(iranSrv, iranCmd, 60*time.Second)
+		}()
+		go func() {
+			defer wg.Done()
+			resFor = h.runOnServer(forSrv, forCmd, 60*time.Second)
+		}()
+		wg.Wait()
+	}
 
 	var errs []string
 	if resIran.Err != nil {
@@ -2972,6 +2988,15 @@ ip6tables -w 2 -I INPUT -p udp --dport %d -m comment --comment %s -j ACCEPT 2>/d
 `, cleanGostIpt, forVipPrep.String(), t.TunnelPort, sshclient.ShQuote(tag), t.TunnelPort, sshclient.ShQuote(tag), t.TunnelPort, sshclient.ShQuote(tag), t.TunnelPort, sshclient.ShQuote(tag))
 
 		makeGost := func(yml, extraPrep string) string {
+			prepPath := fmt.Sprintf("%s/%s-prep.sh", cfgDir, unit)
+			prepUnitLine := ""
+			stopVipLine := ""
+			prepWrite := ""
+			if strings.TrimSpace(extraPrep) != "" {
+				prepWrite = fmt.Sprintf("cat <<'MC_PREPEOF' > %s\n#!/usr/bin/env bash\n%sMC_PREPEOF\nchmod 755 %s\n", prepPath, extraPrep, prepPath)
+				prepUnitLine = "ExecStartPre=" + prepPath + "\n"
+				stopVipLine = fmt.Sprintf("ExecStopPost=-/bin/sh -c 'ip link del %s 2>/dev/null || true'\n", vipIface)
+			}
 			return fmt.Sprintf(`set -e
 BIN=$(command -v gost 2>/dev/null || true)
 [ -z "$BIN" ] && [ -x /usr/local/bin/gost ] && BIN="/usr/local/bin/gost"
@@ -2980,8 +3005,8 @@ sysctl -w net.ipv6.conf.all.disable_ipv6=0 net.ipv6.conf.default.disable_ipv6=0 
 modprobe tcp_bbr 2>/dev/null || true
 sysctl -w net.core.default_qdisc=fq net.ipv4.tcp_congestion_control=bbr net.ipv4.tcp_slow_start_after_idle=0 net.ipv4.tcp_mtu_probing=1 net.ipv4.tcp_fastopen=3 net.core.rmem_max=33554432 net.core.wmem_max=33554432 net.core.somaxconn=65535 net.core.netdev_max_backlog=65536 >/dev/null 2>&1 || true
 sysctl -w "net.ipv4.tcp_rmem=4096 1048576 33554432" "net.ipv4.tcp_wmem=4096 1048576 33554432" >/dev/null 2>&1 || true
-%s%smkdir -p %s
-cat <<'EOF' > %s
+%smkdir -p %s
+%scat <<'EOF' > %s
 %s
 EOF
 cat <<EOF > /etc/systemd/system/%s.service
@@ -2994,8 +3019,8 @@ StartLimitIntervalSec=0
 [Service]
 Type=simple
 IPAccounting=yes
-ExecStart=$BIN -C %s
-Restart=always
+%sExecStart=$BIN -C %s
+%sRestart=always
 RestartSec=1
 LimitNOFILE=1048576
 
@@ -3011,7 +3036,7 @@ if ! systemctl is-active --quiet %s.service; then
   exit 1
 fi
 echo "active"
-`, dualStackPrep, extraPrep, cfgDir, yamlPath, yml, unit, t.ID, t.Name, yamlPath, unit, unit, unit, unit)
+`, dualStackPrep, cfgDir, prepWrite, yamlPath, yml, unit, t.ID, t.Name, prepUnitLine, yamlPath, stopVipLine, unit, unit, unit, unit)
 		}
 		return makeGost(iranYaml, ""), makeGost(forYaml, openForPort)
 
@@ -3091,7 +3116,7 @@ echo "active"
 
 		cliTarget := "127.0.0.1"
 		if ipMode == "v46" {
-			cliTarget = "[::1]"
+			cliTarget = "::1"
 		}
 		irListenAddr := "0.0.0.0"
 		if ipMode == "v6" || ipMode == "6to6" || (ipMode == "v64" && iranHasV6) {
@@ -3351,6 +3376,15 @@ ip6tables -w 2 -I INPUT -p udp --dport %d -m comment --comment %s -j ACCEPT 2>/d
 `, cleanXrIpt, forVipPrepXr.String(), t.TunnelPort, sshclient.ShQuote(tag), t.TunnelPort, sshclient.ShQuote(tag), t.TunnelPort, sshclient.ShQuote(tag), t.TunnelPort, sshclient.ShQuote(tag))
 
 		makeXray := func(cfgJson, extraPrep string) string {
+			prepPath := fmt.Sprintf("%s/%s-prep.sh", cfgDir, unit)
+			prepUnitLine := ""
+			stopVipLine := ""
+			prepWrite := ""
+			if strings.TrimSpace(extraPrep) != "" {
+				prepWrite = fmt.Sprintf("cat <<'MC_PREPEOF' > %s\n#!/usr/bin/env bash\n%sMC_PREPEOF\nchmod 755 %s\n", prepPath, extraPrep, prepPath)
+				prepUnitLine = "ExecStartPre=" + prepPath + "\n"
+				stopVipLine = fmt.Sprintf("ExecStopPost=-/bin/sh -c 'ip link del %s 2>/dev/null || true'\n", vipIface)
+			}
 			return fmt.Sprintf(`set -e
 BIN=$(command -v xray 2>/dev/null || true)
 [ -z "$BIN" ] && [ -x /usr/local/bin/xray ] && BIN="/usr/local/bin/xray"
@@ -3359,8 +3393,8 @@ sysctl -w net.ipv6.conf.all.disable_ipv6=0 net.ipv6.conf.default.disable_ipv6=0 
 modprobe tcp_bbr 2>/dev/null || true
 sysctl -w net.core.default_qdisc=fq net.ipv4.tcp_congestion_control=bbr net.ipv4.tcp_slow_start_after_idle=0 net.ipv4.tcp_mtu_probing=1 net.ipv4.tcp_fastopen=3 net.core.rmem_max=33554432 net.core.wmem_max=33554432 net.core.rmem_default=1048576 net.core.wmem_default=1048576 net.core.somaxconn=65535 net.core.netdev_max_backlog=65536 net.ipv4.tcp_window_scaling=1 net.ipv4.tcp_no_metrics_save=1 >/dev/null 2>&1 || true
 sysctl -w "net.ipv4.tcp_rmem=4096 1048576 33554432" "net.ipv4.tcp_wmem=4096 1048576 33554432" >/dev/null 2>&1 || true
-%s%smkdir -p %s
-cat <<'EOF' > %s
+%smkdir -p %s
+%scat <<'EOF' > %s
 %s
 EOF
 cat <<EOF > /etc/systemd/system/%s.service
@@ -3373,8 +3407,8 @@ StartLimitIntervalSec=0
 [Service]
 Type=simple
 IPAccounting=yes
-ExecStart=$BIN run -c %s
-Restart=always
+%sExecStart=$BIN run -c %s
+%sRestart=always
 RestartSec=1
 LimitNOFILE=1048576
 
@@ -3390,7 +3424,7 @@ if ! systemctl is-active --quiet %s.service; then
   exit 1
 fi
 echo "active"
-`, dualStackPrep, extraPrep, cfgDir, jsonPath, cfgJson, unit, t.ID, t.Name, jsonPath, unit, unit, unit, unit)
+`, dualStackPrep, cfgDir, prepWrite, jsonPath, cfgJson, unit, t.ID, t.Name, prepUnitLine, jsonPath, stopVipLine, unit, unit, unit, unit)
 		}
 		return makeXray(string(irJsonB), ""), makeXray(string(frJsonB), openForPortXr)
 
@@ -3568,6 +3602,15 @@ ip6tables -w 2 -I INPUT -p udp --dport %s -m comment --comment %s -j ACCEPT 2>/d
 `, cleanRlIpt, forVipPrepRl.String(), portSpec, sshclient.ShQuote(tag), portSpec, sshclient.ShQuote(tag), portSpec, sshclient.ShQuote(tag), portSpec, sshclient.ShQuote(tag))
 
 		makeRealm := func(toml, extraPrep string) string {
+			prepPath := fmt.Sprintf("%s/%s-prep.sh", cfgDir, unit)
+			prepUnitLine := ""
+			stopVipLine := ""
+			prepWrite := ""
+			if strings.TrimSpace(extraPrep) != "" {
+				prepWrite = fmt.Sprintf("cat <<'MC_PREPEOF' > %s\n#!/usr/bin/env bash\n%sMC_PREPEOF\nchmod 755 %s\n", prepPath, extraPrep, prepPath)
+				prepUnitLine = "ExecStartPre=" + prepPath + "\n"
+				stopVipLine = fmt.Sprintf("ExecStopPost=-/bin/sh -c 'ip link del %s 2>/dev/null || true'\n", vipIface)
+			}
 			return fmt.Sprintf(`set -e
 BIN=$(command -v realm 2>/dev/null || true)
 [ -z "$BIN" ] && [ -x /usr/local/bin/realm ] && BIN="/usr/local/bin/realm"
@@ -3576,8 +3619,8 @@ sysctl -w net.ipv6.conf.all.disable_ipv6=0 net.ipv6.conf.default.disable_ipv6=0 
 modprobe tcp_bbr 2>/dev/null || true
 sysctl -w net.core.default_qdisc=fq net.ipv4.tcp_congestion_control=bbr net.ipv4.tcp_slow_start_after_idle=0 net.ipv4.tcp_mtu_probing=1 net.ipv4.tcp_fastopen=3 net.core.rmem_max=33554432 net.core.wmem_max=33554432 net.core.rmem_default=1048576 net.core.wmem_default=1048576 net.core.somaxconn=65535 net.core.netdev_max_backlog=65536 net.ipv4.tcp_window_scaling=1 net.ipv4.tcp_no_metrics_save=1 >/dev/null 2>&1 || true
 sysctl -w "net.ipv4.tcp_rmem=4096 1048576 33554432" "net.ipv4.tcp_wmem=4096 1048576 33554432" >/dev/null 2>&1 || true
-%s%smkdir -p %s
-cat <<'EOF' > %s
+%smkdir -p %s
+%scat <<'EOF' > %s
 %s
 EOF
 cat <<EOF > /etc/systemd/system/%s.service
@@ -3590,8 +3633,8 @@ StartLimitIntervalSec=0
 [Service]
 Type=simple
 IPAccounting=yes
-ExecStart=$BIN -c %s
-Restart=always
+%sExecStart=$BIN -c %s
+%sRestart=always
 RestartSec=1
 LimitNOFILE=1048576
 
@@ -3607,7 +3650,7 @@ if ! systemctl is-active --quiet %s.service; then
   exit 1
 fi
 echo "active"
-`, dualStackPrep, extraPrep, cfgDir, tomlPath, toml, unit, t.ID, t.Name, tomlPath, unit, unit, unit, unit)
+`, dualStackPrep, cfgDir, prepWrite, tomlPath, toml, unit, t.ID, t.Name, prepUnitLine, tomlPath, stopVipLine, unit, unit, unit, unit)
 		}
 		return makeRealm(iranToml, ""), makeRealm(forToml, openForPortRl)
 
@@ -4300,12 +4343,19 @@ func (h *Handler) handleTunnelAction(w http.ResponseWriter, r *http.Request) {
 						portList = []int{443}
 					}
 					iranCmd, forCmd := buildTunnelDeployScripts(tun, iranSrv, forSrv, portList, h.panelInstanceID())
-					var dwg sync.WaitGroup
 					var dIr, dFr sshclient.Result
-					dwg.Add(2)
-					go func() { defer dwg.Done(); dIr = h.runOnServer(iranSrv, iranCmd, 60*time.Second) }()
-					go func() { defer dwg.Done(); dFr = h.runOnServer(forSrv, forCmd, 60*time.Second) }()
-					dwg.Wait()
+					if tun.Engine == "gost" || tun.Engine == "xray" || tun.Engine == "realm" {
+						dFr = h.runOnServer(forSrv, forCmd, 60*time.Second)
+						if dFr.Err == nil {
+							dIr = h.runOnServer(iranSrv, iranCmd, 60*time.Second)
+						}
+					} else {
+						var dwg sync.WaitGroup
+						dwg.Add(2)
+						go func() { defer dwg.Done(); dIr = h.runOnServer(iranSrv, iranCmd, 60*time.Second) }()
+						go func() { defer dwg.Done(); dFr = h.runOnServer(forSrv, forCmd, 60*time.Second) }()
+						dwg.Wait()
+					}
 					var dErrs []string
 					if dIr.Err != nil {
 						dErrs = append(dErrs, formatTunnelSideErr("Iran", dIr))

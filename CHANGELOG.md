@@ -1,3 +1,25 @@
+## v1.0.5.19 (Beta)
+- **Fix MSmart & `+ New Tunnel` Protocol Test for Xray Direct, Realm Direct & GOST v3 (`internal/api/smart_tunnel.go`, `internal/api/msmart.go`):**
+  - Fixed a bug in `smart_tunnel.go` where manual Smart Tunnel candidates for `xray` and `realm` accidentally received `tr = "mwss"` instead of `reality` / `tcp`.
+  - Enforced **Foreign-first** listener startup for all direct engines (`gost`, `xray`, `realm`) in both `handleMSmartSingleTest` (`+ New Tunnel` Test button) and `runSmartTunnelJob` (Smart Tunnel auto/manual benchmark), eliminating startup race failures.
+  - Added readiness port-wait (`ss -tln` check on Iran forwarded port) and systemd `journalctl` diagnostic capture when `gost`/`xray`/`realm` fail end-to-end tests, so exact errors are surfaced instead of generic `No end-to-end response`.
+  - Tightened `smartClientTcpPy` probe retry budget (`5` attempts × `1.8s`, max ~19s < `24s` exec timeout) so `WORK_ERR=` is always printed cleanly before timeout.
+  - Added `Xray REALITY`, `Xray XHTTP`, `Realm WSS`, `Realm TCP`, and `GOST mWSS` to the default MSmart Benchmark candidate list in `internal/api/msmart.go`.
+  - Bumped 4-segment Beta version to `1.0.5.19` (Android `versionCode = 49`, PWA cache `mcontrol-pwa-v260`).
+
+## v1.0.5.18 (Beta)
+- **Deep Bug Hunt & Reliability Fixes (`internal/api/tunnels.go`, `internal/api/ops.go`, `internal/api/smart_tunnel.go`, `internal/api/msmart.go`, `internal/api/server_replace.go`):**
+  - **Fix Xray Direct `v46` Invalid JSON Address:** Removed illegal brackets around `"::1"` in `dokodemo-door` `"address"` (previously `"[::1]"` caused Xray to fail parsing in `v46` mode).
+  - **Fix Reboot Persistence for GOST v3, Xray Direct & Realm Direct:** Moved Foreign `mcvip<id>` dummy Virtual IP interface setup and `iptables`/`ip6tables` port ACCEPT rules into persistent `/etc/mcontrol/tunnels/<unit>-prep.sh` invoked via systemd `ExecStartPre=` (with clean `ExecStopPost=` teardown), so Virtual IPs and firewall rules survive server reboots.
+  - **Fix Direct Tunnel Startup Race (`gost` / `xray` / `realm`):** Ordered Foreign listener deployment strictly BEFORE Iran forwarder in `handleCreateTunnel`, `handleTestTunnelProtocol`, `handleTunnelAction`, and `ops.go:handleUpdateTunnel`.
+  - **Fix Orphaned `mcvip<id>` & Unanchored Firewall Cleanup:** Added `ip link del mcvip<id>` cleanup across `handleTestTunnelProtocol`, `ops.go` (old-server & rollback), `server_replace.go`, `smart_tunnel.go`, and `msmart.go`, and fixed `handleTestTunnelProtocol` to use exact boundary regex `grep -vE 'mc_tun_<id>([^0-9]|$)'`.
+  - **Fix Smart Tunnel TLS/REALITY Settle Time:** Added `mwss`, `mtls`, `reality`, `realitymux`, `xhttp`, `xhttpmux`, `grpc`, and `grpcmux` to `isTLSBased` in `smart_tunnel.go` so auto-benchmarks allow proper TLS/REALITY handshakes instead of premature `0.35s` timeouts.
+- **Maximally Distinct 11-Color Engine Palette (`web/index.html`):**
+  - Re-engineered the entire tunnel engine color system around the 360° color wheel (Dark & Light modes) so no two engines share similar hues, and applied color-matched left accent borders on every tunnel card in the Tunnels tab.
+- **Iran-Optimized Tunnel & Protocol Rankings (`web/index.html`):**
+  - Re-ranked all 9 engines and every engine's transports specifically for Iranian networks & DPI reality (TCP/REALITY/XHTTP/MUX/Direct Encrypted at the top; IP6GRE above GRE4; UDP Protocols moved to #9 with Paqet ranked #1 inside UDP).
+  - Bumped 4-segment Beta version to `1.0.5.18` (Android `versionCode = 48`, PWA cache `mcontrol-pwa-v259`).
+
 ## v1.0.5.17 (Beta)
 - **Add Xray Direct Tunnel Engine (`reality`, `xhttp`, `grpc`, `tcp`) + Virtual IP Architecture (`internal/api/tunnels.go`, `internal/api/ops.go`, `internal/api/smart_tunnel.go`, `internal/api/msmart.go`, `web/index.html`):**
   - Zero extra binaries — uses the existing installed `xray` core to build direct Iran ➔ Foreign VLESS tunnels (`dokodemo-door` ➔ `vless` ➔ `freedom`) with deterministic X25519 REALITY keys (`crypto/ecdh`), UUIDv4, ShortID, XTLS Vision, XHTTP+REALITY, gRPC+REALITY, and lightweight raw TCP.

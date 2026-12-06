@@ -633,6 +633,7 @@ ip link del %s 2>/dev/null || true
 ip tunnel del %s 2>/dev/null || true
 ip link del %s 2>/dev/null || true
 ip tunnel del %s 2>/dev/null || true
+ip link del mcvip%d 2>/dev/null || true
 for tbl in nat raw mangle filter; do
   for ipt in iptables ip6tables; do
     command -v "$ipt" >/dev/null 2>&1 || continue
@@ -641,7 +642,7 @@ for tbl in nat raw mangle filter; do
     fi
   done
 done
-systemctl daemon-reload 2>/dev/null || true`, unit, unit, unit, ifName, ifName, sitName, sitName, tag, tag)
+systemctl daemon-reload 2>/dev/null || true`, unit, unit, unit, ifName, ifName, sitName, sitName, tu.ID, tag, tag)
 				var dwg sync.WaitGroup
 				if iranSrv != nil {
 					dwg.Add(1)

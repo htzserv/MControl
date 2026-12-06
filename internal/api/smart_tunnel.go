@@ -93,11 +93,11 @@ def dial(tmo):
 
 ready_sock = None
 last_err = ''
-for _ in range(10):
+for _ in range(5):
     s = None
     try:
-        s = dial(2.8)
-        s.settimeout(2.5)
+        s = dial(1.8)
+        s.settimeout(1.8)
         try:
             s.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
         except Exception:
@@ -589,12 +589,12 @@ func (h *Handler) runSmartTunnelJob(iran, foreign *db.Server, customName, normPo
 			if tr == "" {
 				if eng == "gre" || eng == "ip6gre" || eng == "wireguard" {
 					tr = "raw"
-				} else if eng == "gost" || eng == "xray" || eng == "realm" {
+				} else if eng == "gost" {
 					tr = "mwss"
 				} else if eng == "xray" {
 					tr = "reality"
 				} else if eng == "realm" {
-					tr = "tcp"
+					tr = "wss"
 				} else {
 					tr = "tcp"
 				}
@@ -726,7 +726,7 @@ func (h *Handler) runSmartTunnelJob(iran, foreign *db.Server, customName, normPo
 		isKernelCand := c.Engine == "gre" || c.Engine == "ip6gre" || c.Engine == "ipip" || c.Engine == "vxlan" || c.Engine == "wireguard"
 		isEphemDirect := c.Engine == "backhaul" || c.Engine == "rathole"
 		lowTr := strings.ToLower(c.Transport)
-		isTLSBased := lowTr == "tls" || lowTr == "tlsmux" || lowTr == "wss" || lowTr == "wssmux" || lowTr == "xhttps" || lowTr == "xhttpsmux"
+		isTLSBased := lowTr == "tls" || lowTr == "tlsmux" || lowTr == "wss" || lowTr == "wssmux" || lowTr == "xhttps" || lowTr == "xhttpsmux" || lowTr == "reality" || lowTr == "realitymux" || lowTr == "xhttp" || lowTr == "xhttpmux" || lowTr == "grpc" || lowTr == "grpcmux" || lowTr == "mwss" || lowTr == "mtls"
 
 		// MSmart bidirectional network preflight (once per target outer address)
 		effCtrlPort := 0
@@ -803,6 +803,7 @@ rm -rf %[1]s 2>/dev/null || true
 systemctl disable --now mcontrol-tun-%[2]d.service 2>/dev/null || true
 rm -f /etc/systemd/system/mcontrol-tun-%[2]d.service /etc/mcontrol/tunnels/mcontrol-tun-%[2]d.* 2>/dev/null || true
 ip link del mctun%[2]d 2>/dev/null || true
+ip link del mcvip%[2]d 2>/dev/null || true
 ip tunnel del mctun%[2]d 2>/dev/null || true
 ip link del sit_mctun%[2]d 2>/dev/null || true
 ip tunnel del sit_mctun%[2]d 2>/dev/null || true
@@ -867,11 +868,19 @@ echo "SINK_OK"`, dir, benchSinkPy, candDataPort, cliLabel)
 			}
 			iranDeploy, forDeploy := buildTunnelDeployScripts(tun, iran, foreign, []int{candDataPort})
 			fwOpen := benchFwOpenScript(candCtrlPort, fwTag, true)
-			var kwg sync.WaitGroup
-			kwg.Add(2)
-			go func() { defer kwg.Done(); rI = h.runOnServer(iran, benchBasePrep+fwOpen+iranDeploy, 22*time.Second) }()
-			go func() { defer kwg.Done(); rF = h.runOnServer(foreign, benchBasePrep+fwOpen+forDeploy, 22*time.Second) }()
-			kwg.Wait()
+			if c.Engine == "gost" || c.Engine == "xray" || c.Engine == "realm" {
+				// Direct Iran -> Foreign tunnels: start Foreign listener FIRST to avoid handshake race
+				rF = h.runOnServer(foreign, benchBasePrep+fwOpen+forDeploy, 25*time.Second)
+				if rF.Err == nil {
+					rI = h.runOnServer(iran, benchBasePrep+fwOpen+iranDeploy, 25*time.Second)
+				}
+			} else {
+				var kwg sync.WaitGroup
+				kwg.Add(2)
+				go func() { defer kwg.Done(); rI = h.runOnServer(iran, benchBasePrep+fwOpen+iranDeploy, 22*time.Second) }()
+				go func() { defer kwg.Done(); rF = h.runOnServer(foreign, benchBasePrep+fwOpen+forDeploy, 22*time.Second) }()
+				kwg.Wait()
+			}
 		}
 
 		if rI.Err != nil || rF.Err != nil {
@@ -1631,6 +1640,7 @@ rm -rf %[1]s 2>/dev/null || true
 systemctl disable --now mcontrol-tun-%[2]d.service 2>/dev/null || true
 rm -f /etc/systemd/system/mcontrol-tun-%[2]d.service /etc/mcontrol/tunnels/mcontrol-tun-%[2]d.* 2>/dev/null || true
 ip link del mctun%[2]d 2>/dev/null || true
+ip link del mcvip%[2]d 2>/dev/null || true
 ip tunnel del mctun%[2]d 2>/dev/null || true
 ip link del sit_mctun%[2]d 2>/dev/null || true
 ip tunnel del sit_mctun%[2]d 2>/dev/null || true
@@ -1694,8 +1704,8 @@ echo "SINK_OK"`, dir, benchSinkPy, candDataPort, cliLabel)
 		}
 		iranDeploy, forDeploy := buildTunnelDeployScripts(tun, iran, foreign, []int{candDataPort})
 		fwOpen := benchFwOpenScript(candCtrlPort, fwTag, true)
-		if eng == "gost" {
-			// Start Foreign GOST relay listener FIRST so Iran entry forwarder connects cleanly
+		if eng == "gost" || eng == "xray" || eng == "realm" {
+			// Start Foreign direct listener FIRST so Iran entry forwarder connects cleanly
 			rF = h.runOnServer(foreign, benchBasePrep+fwOpen+forDeploy, 25*time.Second)
 			if rF.Err == nil {
 				rI = h.runOnServer(iran, benchBasePrep+fwOpen+iranDeploy, 25*time.Second)
@@ -1824,6 +1834,15 @@ fi`, dir), 5*time.Second)
 			lowC := strings.ToLower(cleaned)
 			if strings.Contains(lowC, "err") || strings.Contains(lowC, "fatal") || strings.Contains(lowC, "fail") || strings.Contains(lowC, "tls") {
 				errMsg = cleaned
+			}
+		} else if eng == "gost" || eng == "xray" || eng == "realm" {
+			uName := fmt.Sprintf("mcontrol-tun-%d.service", ephemID)
+			jIr := h.runOnServer(iran, fmt.Sprintf("journalctl -u %s -n 6 --no-pager -o cat 2>/dev/null || true", uName), 4*time.Second)
+			jFr := h.runOnServer(foreign, fmt.Sprintf("journalctl -u %s -n 6 --no-pager -o cat 2>/dev/null || true", uName), 4*time.Second)
+			if dIr := cleanSmartSideErr("Iran", jIr); strings.Contains(strings.ToLower(dIr), "err") || strings.Contains(strings.ToLower(dIr), "fail") || strings.Contains(strings.ToLower(dIr), "refused") || strings.Contains(strings.ToLower(dIr), "tls") {
+				errMsg = dIr
+			} else if dFr := cleanSmartSideErr("Foreign", jFr); strings.Contains(strings.ToLower(dFr), "err") || strings.Contains(strings.ToLower(dFr), "fail") || strings.Contains(strings.ToLower(dFr), "refused") || strings.Contains(strings.ToLower(dFr), "tls") {
+				errMsg = dFr
 			}
 		}
 		writeJSON(w, http.StatusOK, map[string]any{

@@ -352,6 +352,7 @@ ip link del %s 2>/dev/null || true
 ip tunnel del %s 2>/dev/null || true
 ip link del %s 2>/dev/null || true
 ip tunnel del %s 2>/dev/null || true
+ip link del mcvip%d 2>/dev/null || true
 for tbl in nat raw mangle filter; do
   for ipt in iptables ip6tables; do
     command -v "$ipt" >/dev/null 2>&1 || continue
@@ -360,7 +361,7 @@ for tbl in nat raw mangle filter; do
     fi
   done
 done
-systemctl daemon-reload 2>/dev/null || true`, oldUnit, oldUnit, oldUnit, oldIf, oldIf, oldSit, oldSit, oldTag, oldTag)
+systemctl daemon-reload 2>/dev/null || true`, oldUnit, oldUnit, oldUnit, oldIf, oldIf, oldSit, oldSit, id, oldTag, oldTag)
 		var rmIDs []int64
 		if prevTun.IranServerID != tun.IranServerID && prevTun.IranServerID != tun.ForeignServerID {
 			rmIDs = append(rmIDs, prevTun.IranServerID)
@@ -375,12 +376,19 @@ systemctl daemon-reload 2>/dev/null || true`, oldUnit, oldUnit, oldUnit, oldIf, 
 		}
 	}
 	iranCmd, forCmd := buildTunnelDeployScripts(tun, iranSrv, forSrv, ports, h.panelInstanceID())
-	var wg sync.WaitGroup
 	var rIran, rFor sshclient.Result
-	wg.Add(2)
-	go func() { defer wg.Done(); rIran = h.runOnServer(iranSrv, iranCmd, 45*time.Second) }()
-	go func() { defer wg.Done(); rFor = h.runOnServer(forSrv, forCmd, 45*time.Second) }()
-	wg.Wait()
+	if tun.Engine == "gost" || tun.Engine == "xray" || tun.Engine == "realm" {
+		rFor = h.runOnServer(forSrv, forCmd, 45*time.Second)
+		if rFor.Err == nil {
+			rIran = h.runOnServer(iranSrv, iranCmd, 45*time.Second)
+		}
+	} else {
+		var wg sync.WaitGroup
+		wg.Add(2)
+		go func() { defer wg.Done(); rIran = h.runOnServer(iranSrv, iranCmd, 45*time.Second) }()
+		go func() { defer wg.Done(); rFor = h.runOnServer(forSrv, forCmd, 45*time.Second) }()
+		wg.Wait()
+	}
 
 	if rIran.Err != nil || rFor.Err != nil {
 		var errs []string
@@ -447,6 +455,7 @@ ip link del %s 2>/dev/null || true
 ip tunnel del %s 2>/dev/null || true
 ip link del %s 2>/dev/null || true
 ip tunnel del %s 2>/dev/null || true
+ip link del mcvip%d 2>/dev/null || true
 for tbl in nat raw mangle filter; do
   for ipt in iptables ip6tables; do
     command -v "$ipt" >/dev/null 2>&1 || continue
@@ -455,7 +464,7 @@ for tbl in nat raw mangle filter; do
     fi
   done
 done
-systemctl daemon-reload 2>/dev/null || true`, u, u, u, ifN, ifN, sitN, sitN, tg, tg)
+systemctl daemon-reload 2>/dev/null || true`, u, u, u, ifN, ifN, sitN, sitN, saved.ID, tg, tg)
 			for _, nid := range []int64{entry.applied.IranServerID, entry.applied.ForeignServerID} {
 				if nid != saved.IranServerID && nid != saved.ForeignServerID {
 					if ns, nerr := h.store.GetServerWithSecret(nid); nerr == nil && ns != nil {

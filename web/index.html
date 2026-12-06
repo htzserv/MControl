@@ -5314,7 +5314,7 @@ body.tp-srv-grid #tab-servers .srv-row-wrap.open {
 }
 
 /* ═══════════════════════════════════════════════════════════════════════════
-   MControl v1.0.5.17 — Comprehensive Responsive & Mobile-First Layout System
+   MControl v1.0.5.19 — Comprehensive Responsive & Mobile-First Layout System
    ═══════════════════════════════════════════════════════════════════════════ */
 html, body {
   max-width: 100%;
@@ -6552,39 +6552,63 @@ body.tp-dc-cols-4 .dc-srv-grid { grid-template-columns: repeat(4, minmax(0, 1fr)
   box-shadow: 0 2px 8px color-mix(in srgb, var(--tun-c) 16%, transparent);
   transition: box-shadow .2s ease, background .2s ease, border-color .2s ease, transform .15s ease;
 }
-/* Distinct Protocol Color Palette (Dark Mode) */
+/* Maximally Distinct 11-Engine Color Wheel Palette (Dark Mode) */
+.tun-eng-badge.eng-backhaul-mux { --tun-c: #3b82f6; } /* Cobalt Blue */
+.tun-eng-badge.eng-backhaul     { --tun-c: #ff7a18; } /* Vivid Tangerine Orange */
+.tun-eng-badge.eng-xray         { --tun-c: #14f1d9; } /* Cyber Mint Teal */
+.tun-eng-badge.eng-gost         { --tun-c: #a3e635; } /* Electric Lime */
+.tun-eng-badge.eng-realm        { --tun-c: #facc15; } /* Bright Gold Yellow */
+.tun-eng-badge.eng-rathole      { --tun-c: #fb3765; } /* Crimson Rose Red */
 .tun-eng-badge.eng-gre,
-.tun-eng-badge.eng-ip6gre    { --tun-c: #00e5ff; }
-.tun-eng-badge.eng-backhaul  { --tun-c: #ff9100; }
-.tun-eng-badge.eng-backhaul-mux { --tun-c: #60a5fa; }
-.tun-eng-badge.eng-vxlan     { --tun-c: #f43fff; }
-.tun-eng-badge.eng-ipip      { --tun-c: #facc15; }
-.tun-eng-badge.eng-wireguard { --tun-c: #10e88a; }
-.tun-eng-badge.eng-rathole   { --tun-c: #ff3864; }
-.tun-eng-badge.eng-paqet     { --tun-c: #a78bfa; }
-.tun-eng-badge.eng-gost      { --tun-c: #a3e635; }
-.tun-eng-badge.eng-xray      { --tun-c: #2dd4bf; }
-.tun-eng-badge.eng-realm     { --tun-c: #fbbf24; }
-.srv-row-wrap.is-eng-gost  { border-color: color-mix(in srgb, #a3e635 42%, var(--border)) !important; box-shadow: inset 3px 0 0 #a3e635; }
-.srv-row-wrap.is-eng-xray  { border-color: color-mix(in srgb, #2dd4bf 42%, var(--border)) !important; box-shadow: inset 3px 0 0 #2dd4bf; }
-.srv-row-wrap.is-eng-realm { border-color: color-mix(in srgb, #fbbf24 42%, var(--border)) !important; box-shadow: inset 3px 0 0 #fbbf24; }
+.tun-eng-badge.eng-ip6gre       { --tun-c: #00d4ff; } /* Pure Ice Cyan */
+.tun-eng-badge.eng-vxlan        { --tun-c: #e838f5; } /* Neon Magenta Fuchsia */
+.tun-eng-badge.eng-wireguard    { --tun-c: #22c55e; } /* Pure Emerald Green */
+.tun-eng-badge.eng-paqet        { --tun-c: #a855f7; } /* Vivid Royal Violet */
+.tun-eng-badge.eng-ipip         { --tun-c: #f97360; } /* Coral Terracotta */
 
-/* Readable High-Contrast Palette (Light Mode) */
+/* Color-matched subtle left edge stripe for every tunnel engine card */
+.srv-row-wrap.is-eng-backhaul-mux { --ec: #3b82f6; }
+.srv-row-wrap.is-eng-backhaul     { --ec: #ff7a18; }
+.srv-row-wrap.is-eng-xray         { --ec: #14f1d9; }
+.srv-row-wrap.is-eng-gost         { --ec: #a3e635; }
+.srv-row-wrap.is-eng-realm        { --ec: #facc15; }
+.srv-row-wrap.is-eng-rathole      { --ec: #fb3765; }
+.srv-row-wrap.is-eng-gre,
+.srv-row-wrap.is-eng-ip6gre       { --ec: #00d4ff; }
+.srv-row-wrap.is-eng-vxlan        { --ec: #e838f5; }
+.srv-row-wrap.is-eng-wireguard    { --ec: #22c55e; }
+.srv-row-wrap.is-eng-paqet        { --ec: #a855f7; }
+.srv-row-wrap.is-eng-ipip         { --ec: #f97360; }
+.srv-row-wrap[class*="is-eng-"] {
+  border-color: color-mix(in srgb, var(--ec) 36%, var(--border)) !important;
+  box-shadow: inset 3.5px 0 0 var(--ec);
+}
+
+/* Readable High-Contrast 11-Engine Palette (Light Mode) */
+body.light-mode .tun-eng-badge.eng-backhaul-mux,
+body.light-mode .srv-row-wrap.is-eng-backhaul-mux { --tun-c: #1d4ed8; --ec: #1d4ed8; }
+body.light-mode .tun-eng-badge.eng-backhaul,
+body.light-mode .srv-row-wrap.is-eng-backhaul     { --tun-c: #c2410c; --ec: #c2410c; }
+body.light-mode .tun-eng-badge.eng-xray,
+body.light-mode .srv-row-wrap.is-eng-xray         { --tun-c: #0f766e; --ec: #0f766e; }
+body.light-mode .tun-eng-badge.eng-gost,
+body.light-mode .srv-row-wrap.is-eng-gost         { --tun-c: #4d7c0f; --ec: #4d7c0f; }
+body.light-mode .tun-eng-badge.eng-realm,
+body.light-mode .srv-row-wrap.is-eng-realm        { --tun-c: #a16207; --ec: #a16207; }
+body.light-mode .tun-eng-badge.eng-rathole,
+body.light-mode .srv-row-wrap.is-eng-rathole      { --tun-c: #be123c; --ec: #be123c; }
 body.light-mode .tun-eng-badge.eng-gre,
-body.light-mode .tun-eng-badge.eng-ip6gre    { --tun-c: #007791; }
-body.light-mode .tun-eng-badge.eng-backhaul  { --tun-c: #c25100; }
-body.light-mode .tun-eng-badge.eng-backhaul-mux { --tun-c: #2563eb; }
-body.light-mode .tun-eng-badge.eng-vxlan     { --tun-c: #a800a8; }
-body.light-mode .tun-eng-badge.eng-ipip      { --tun-c: #9a6b00; }
-body.light-mode .tun-eng-badge.eng-wireguard { --tun-c: #047857; }
-body.light-mode .tun-eng-badge.eng-rathole   { --tun-c: #be123c; }
-body.light-mode .tun-eng-badge.eng-paqet     { --tun-c: #5b21b6; }
-body.light-mode .tun-eng-badge.eng-gost      { --tun-c: #4d7c0f; }
-body.light-mode .tun-eng-badge.eng-xray      { --tun-c: #0f766e; }
-body.light-mode .tun-eng-badge.eng-realm     { --tun-c: #b45309; }
-body.light-mode .srv-row-wrap.is-eng-gost  { border-color: color-mix(in srgb, #4d7c0f 38%, var(--border)) !important; box-shadow: inset 3px 0 0 #4d7c0f; }
-body.light-mode .srv-row-wrap.is-eng-xray  { border-color: color-mix(in srgb, #0f766e 38%, var(--border)) !important; box-shadow: inset 3px 0 0 #0f766e; }
-body.light-mode .srv-row-wrap.is-eng-realm { border-color: color-mix(in srgb, #b45309 38%, var(--border)) !important; box-shadow: inset 3px 0 0 #b45309; }
+body.light-mode .tun-eng-badge.eng-ip6gre,
+body.light-mode .srv-row-wrap.is-eng-gre,
+body.light-mode .srv-row-wrap.is-eng-ip6gre       { --tun-c: #0369a1; --ec: #0369a1; }
+body.light-mode .tun-eng-badge.eng-vxlan,
+body.light-mode .srv-row-wrap.is-eng-vxlan        { --tun-c: #a21caf; --ec: #a21caf; }
+body.light-mode .tun-eng-badge.eng-wireguard,
+body.light-mode .srv-row-wrap.is-eng-wireguard    { --tun-c: #15803d; --ec: #15803d; }
+body.light-mode .tun-eng-badge.eng-paqet,
+body.light-mode .srv-row-wrap.is-eng-paqet        { --tun-c: #6d28d9; --ec: #6d28d9; }
+body.light-mode .tun-eng-badge.eng-ipip,
+body.light-mode .srv-row-wrap.is-eng-ipip         { --tun-c: #b91c1c; --ec: #b91c1c; }
 
 /* Live Ping, Status & Speed Pills — Base Theme-Neutral Styling */
 .tun-ping-pill {
@@ -13444,7 +13468,7 @@ body.light-mode .srv-vbtn.v-reinstalled {
 .ri-choice-btn span { font-size: .74rem; color: var(--muted); line-height: 1.45; }
 
 
-/* ═════════ v1.0.5.17 WEB-APP & PWA LAYERING, RTL, SAFE-AREA & LIGHT-MODE POLISH ═════════ */
+/* ═════════ v1.0.5.19 WEB-APP & PWA LAYERING, RTL, SAFE-AREA & LIGHT-MODE POLISH ═════════ */
 /* 1. Harmonized z-index hierarchy:
       #chrome = 1000 < floating pills/drawer/toasts (1040-1060) < ALL modals & sidebars (1120-2000) < Login/Setup (3000) */
 #btn-mc-act-center.mc-notif-fab {
@@ -13584,7 +13608,7 @@ body.light-mode .ri-del-lbl { color: #dc2626; }
 }
 
 
-/* ═════════ v1.0.5.17 60FPS ANIMATION PERF & EXACT SPEED/PING UNIT CASING ═════════ */
+/* ═════════ v1.0.5.19 60FPS ANIMATION PERF & EXACT SPEED/PING UNIT CASING ═════════ */
 /* 1. Pure GPU-composited slide-up for #mc-act-center (zero max-height layout thrashing; zero blur cost when closed) */
 #mc-act-center {
   max-height: none !important;
@@ -13617,7 +13641,7 @@ body.light-mode .ri-del-lbl { color: #dc2626; }
 }
 
 
-/* ═════════ v1.0.5.17 SERVERS TAB 60FPS GPU & LAYOUT CONTAINMENT ═════════ */
+/* ═════════ v1.0.5.19 SERVERS TAB 60FPS GPU & LAYOUT CONTAINMENT ═════════ */
 /* 1. Eliminate 100+ nested backdrop-filter layers on server cards & action buttons */
 .srv-row-wrap {
   backdrop-filter: none !important;
@@ -13665,7 +13689,7 @@ body:not(.tp-srv-noanim).tp-srv-grid #tab-servers .srv-row-wrap.srv-anim-close {
 }
 
 
-/* ═════════ v1.0.5.17 INLINE DUAL SPEEDTEST (IRAN + FOREIGN) IN SERVER CARD ═════════ */
+/* ═════════ v1.0.5.19 INLINE DUAL SPEEDTEST (IRAN + FOREIGN) IN SERVER CARD ═════════ */
 .srv-spd-head {
   display: flex;
   align-items: center;
@@ -13757,7 +13781,7 @@ body:not(.tp-srv-noanim).tp-srv-grid #tab-servers .srv-row-wrap.srv-anim-close {
 .srv-spd-val.is-run { color: var(--yellow, #f59e0b); }
 
 
-/* ═════════ v1.0.5.17 EDIT SERVER: ALL / CUSTOM A-RECORD DOMAIN PICKER ═════════ */
+/* ═════════ v1.0.5.19 EDIT SERVER: ALL / CUSTOM A-RECORD DOMAIN PICKER ═════════ */
 .m4-rep-dom-head {
   display: flex;
   align-items: center;
@@ -14405,7 +14429,7 @@ body:not(.tp-srv-noanim).tp-srv-grid #tab-servers .srv-row-wrap.srv-anim-close {
       <div class="login-theme-drawer" id="login-apk-drawer" style="text-align:start;">
         <div class="flexw" style="justify-content:space-between; margin-bottom:8px;">
           <span style="font-size:.75rem; font-weight:800; color:var(--accent);" id="login-apk-title"><span class="mc-vi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="2" width="14" height="20" rx="2"/><line x1="12" y1="18" x2="12.01" y2="18"/></svg></span> Download MControl Android App</span>
-          <span class="badge b-ok mono" style="font-size:.64rem;">v1.0.5.17</span>
+          <span class="badge b-ok mono" style="font-size:.64rem;">v1.0.5.19</span>
         </div>
         <div style="display:grid; grid-template-columns:1fr 1fr; gap:6px;">
           <a id="lapk-stable-ir" class="btn btn-sky btn-sm" style="text-align:center; text-decoration:none; font-size:.72rem; padding:7px 8px;" href="https://c107328.parspack.net/c107328/MControl/MControl-Android-latest.apk" target="_blank" rel="noopener">🇮🇷 Stable (Iran)</a>
@@ -14447,7 +14471,7 @@ body:not(.tp-srv-noanim).tp-srv-grid #tab-servers .srv-row-wrap.srv-anim-close {
     </div>
     <button type="button" class="ver-bubble" id="nav-ver-bubble" onclick="openUpdateModal()" title="Version &amp; Updates">
       <span class="ver-dot" id="nav-ver-dot"></span>
-      <span class="mono" id="nav-ver-lbl">v1.0.5.17</span>
+      <span class="mono" id="nav-ver-lbl">v1.0.5.19</span>
       <span class="ver-upd-drawer" id="nav-ver-drawer">
         <span class="ver-upd-sep">•</span>
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5"/><path d="m5 12 7-7 7 7"/></svg>
@@ -15703,7 +15727,7 @@ body:not(.tp-srv-noanim).tp-srv-grid #tab-servers .srv-row-wrap.srv-anim-close {
                 <h4 style="color:var(--accent); margin:0;" id="apk-card-title"><span class="mc-vi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="2" width="14" height="20" rx="2"/><line x1="12" y1="18" x2="12.01" y2="18"/></svg></span> MControl Android App (APK)</h4>
                 <div class="hint" style="margin:3px 0 0;" id="apk-card-sub">Download native MControl Android app — Stable &amp; Rolling Beta from Iran Mirror or GitHub.</div>
               </div>
-              <span class="badge b-ok mono" id="apk-card-ver">v1.0.5.17</span>
+              <span class="badge b-ok mono" id="apk-card-ver">v1.0.5.19</span>
             </div>
             <div class="row2" style="gap:12px;">
               <!-- Stable Channel -->
@@ -16667,18 +16691,17 @@ body:not(.tp-srv-noanim).tp-srv-grid #tab-servers .srv-row-wrap.srv-anim-close {
       <div class="tun-step-pane" id="tun-step-3">
         <div class="tun-sec-title" style="margin-bottom:6px;"><span>Tunnel Engine</span></div>
         <input type="hidden" id="t-engine" value="backhaul">
-        <div class="eng-pills" id="t-eng-pills" style="grid-template-columns:repeat(4, minmax(0, 1fr));">
-          <button type="button" class="eng-pill active" data-eng="backhaul" onclick="pickTunnelEngine('backhaul')">Backhaul</button>
-          <button type="button" class="eng-pill" data-eng="backhaul_mux" onclick="pickTunnelEngine('backhaul_mux')">Backhaul MUX</button>
-          <button type="button" class="eng-pill" data-eng="gre" onclick="pickTunnelEngine('gre')">GRE</button>
-          
-          <button type="button" class="eng-pill" data-eng="xray" onclick="pickTunnelEngine('xray')">Xray Direct</button>
-          <button type="button" class="eng-pill" data-eng="realm" onclick="pickTunnelEngine('realm')">Realm Direct</button>
-          <button type="button" class="eng-pill" data-eng="gost" onclick="pickTunnelEngine('gost')">GOST v3</button>
-          <button type="button" class="eng-pill" data-eng="paqet" onclick="pickTunnelEngine('paqet')">Paqet</button>
-          <button type="button" class="eng-pill" data-eng="rathole" onclick="pickTunnelEngine('rathole')">Rathole</button>
-          <button type="button" class="eng-pill" data-eng="vxlan" onclick="pickTunnelEngine('vxlan')">VXLAN</button>
-          <button type="button" class="eng-pill" data-eng="wireguard" onclick="pickTunnelEngine('wireguard')">WireGuard</button>
+        <div class="eng-pills" id="t-eng-pills" style="grid-template-columns:repeat(5, minmax(0, 1fr));">
+          <button type="button" class="eng-pill" data-eng="backhaul_mux" onclick="pickTunnelEngine('backhaul_mux')">#1 BH MUX</button>
+          <button type="button" class="eng-pill" data-eng="xray" onclick="pickTunnelEngine('xray')">#2 Xray Direct</button>
+          <button type="button" class="eng-pill" data-eng="rathole" onclick="pickTunnelEngine('rathole')">#3 Rathole</button>
+          <button type="button" class="eng-pill active" data-eng="backhaul" onclick="pickTunnelEngine('backhaul')">#4 Backhaul</button>
+          <button type="button" class="eng-pill" data-eng="gost" onclick="pickTunnelEngine('gost')">#5 GOST v3</button>
+          <button type="button" class="eng-pill" data-eng="realm" onclick="pickTunnelEngine('realm')">#6 Realm Direct</button>
+          <button type="button" class="eng-pill" data-eng="gre" onclick="pickTunnelEngine('gre')">#7 GRE / v6</button>
+          <button type="button" class="eng-pill" data-eng="paqet" onclick="pickTunnelEngine('paqet')">#8 Paqet</button>
+          <button type="button" class="eng-pill" data-eng="wireguard" onclick="pickTunnelEngine('wireguard')">#9 WireGuard</button>
+          <button type="button" class="eng-pill" data-eng="vxlan" onclick="pickTunnelEngine('vxlan')">#10 VXLAN</button>
         </div>
 
         <div class="tun-sec" style="margin-bottom:0;">
@@ -21792,7 +21815,7 @@ async function loadTunnels() {
     const destCC = (forSrvObj && forSrvObj.country_code) ? forSrvObj.country_code : '';
     const destFlagHtml = destCC ? `<span class="tun-dest-flag" title="${esc(forSrvObj.country || destCC)}">${flagSVG(destCC)}</span>` : '';
     const isTunOpen = (typeof openTunnelIds !== 'undefined' && openTunnelIds.has(+tu.id)) ? ' open' : '';
-    return `<div class="srv-row-wrap role-${dotCls === 'online' ? 'iran' : 'foreign'}${isTunOpen}${['gost','xray','realm'].includes(engRaw) ? (' is-eng-' + engRaw) : ''}" data-tun-id="${tu.id}" data-tun-active="${ok ? '1' : '0'}">
+    return `<div class="srv-row-wrap role-${dotCls === 'online' ? 'iran' : 'foreign'}${isTunOpen} is-${engCls}" data-tun-id="${tu.id}" data-tun-active="${ok ? '1' : '0'}">
       <div class="tun-card">
         <div class="tun-card-top" onclick="toggleTunnelRow(${tu.id}, this)">
           <div class="tun-card-title">
@@ -28051,7 +28074,7 @@ function onEditTunnelEngineChange(presetTrans, presetIpMode) {
   } else if (isRealm && $('te-trans')) {
     const cur = presetTrans || $('te-trans').value;
     if ($('te-trans-lbl')) $('te-trans-lbl').textContent = 'Transport (Realm Direct)';
-    const rOpts = [['tcp','TCP + UDP (Zero-Copy)'],['wss','WSS (WebSocket + TLS)'],['tls','TLS (Direct TLS 1.3)'],['ws','WS (WebSocket)']];
+    const rOpts = [['wss','WSS (WebSocket + TLS · Iran)'],['tls','TLS (Direct TLS 1.3)'],['tcp','TCP + UDP (Zero-Copy)'],['ws','WS (WebSocket)']];
     $('te-trans').innerHTML = rOpts.map(([v, l]) => `<option value="${v}">${l}</option>`).join('');
     $('te-trans').value = rOpts.some(([v]) => v === cur) ? cur : 'tcp';
   } else if (isBH && $('te-trans')) {
@@ -28059,8 +28082,8 @@ function onEditTunnelEngineChange(presetTrans, presetIpMode) {
     const cur = presetTrans || $('te-trans').value;
     if ($('te-trans-lbl')) $('te-trans-lbl').textContent = isMux ? 'Transport (MUX)' : 'Transport';
     const opts = isMux
-      ? [['tcpmux','TCPMUX'],['tlsmux','TLSMUX'],['wsmux','WSMUX'],['wssmux','WSSMUX'],['xhttpmux','XHTTPMUX'],['xhttpsmux','XHTTPSMUX'],['kcpmux','KCPMUX'],['quicmux','QUICMUX'],['realitymux','REALITYMUX'],['obfsmux','OBFSMUX']]
-      : [['tcp','TCP'],['tls','TLS'],['ws','WS'],['wss','WSS'],['xhttp','XHTTP'],['xhttps','XHTTPS'],['kcp','KCP'],['quic','QUIC'],['reality','REALITY'],['obfs','OBFS'],['grpc','gRPC'],['udp','UDP'],['failover','Failover']];
+      ? [['realitymux','REALITYMUX ★'],['xhttpsmux','XHTTPSMUX ★'],['tlsmux','TLSMUX ★'],['tcpmux','TCPMUX'],['wssmux','WSSMUX'],['obfsmux','OBFSMUX'],['wsmux','WSMUX'],['xhttpmux','XHTTPMUX'],['kcpmux','KCPMUX'],['quicmux','QUICMUX']]
+      : [['failover','Failover ★'],['reality','REALITY ★'],['xhttps','XHTTPS ★'],['tls','TLS'],['tcp','TCP'],['grpc','gRPC'],['obfs','OBFS'],['wss','WSS'],['ws','WS'],['xhttp','XHTTP'],['kcp','KCP'],['quic','QUIC'],['udp','UDP']];
     $('te-trans').innerHTML = opts.map(([v, l]) => `<option value="${v}">${l}</option>`).join('');
     $('te-trans').value = opts.some(([v]) => v === cur) ? cur : opts[0][0];
   }
@@ -32693,16 +32716,16 @@ window.addEventListener('message', (ev) => {
       <div class="field">
         <label>Protocol / Engine</label>
         <select id="te-engine" onchange="onEditTunnelEngineChange()">
-          <option value="backhaul">Backhaul</option>
-          <option value="backhaul_mux">Backhaul MUX</option>
-          <option value="xray">Xray Direct</option>
-          <option value="realm">Realm Direct</option>
-          <option value="gost">GOST v3</option>
-          <option value="gre">GRE</option>
-          <option value="paqet">Paqet</option>
-          <option value="rathole">Rathole</option>
-          <option value="vxlan">VXLAN</option>
-          <option value="wireguard">WireGuard</option>
+          <option value="backhaul_mux">#1 ★ Backhaul MUX</option>
+          <option value="xray">#2 ★ Xray Direct (REALITY / XHTTP)</option>
+          <option value="rathole">#3 ★ Rathole (Rust)</option>
+          <option value="backhaul">#4 ★ Backhaul (Direct / Failover)</option>
+          <option value="gost">#5 ★ GOST v3 (mWSS / mTLS)</option>
+          <option value="realm">#6 ★ Realm Direct (WSS / TLS / TCP)</option>
+          <option value="gre">#7 GRE / IP6GRE</option>
+          <option value="paqet">#8 Paqet (Raw KCP)</option>
+          <option value="wireguard">#9 WireGuard (UDP)</option>
+          <option value="vxlan">#10 VXLAN (UDP)</option>
         </select>
       </div>
       <div class="field" id="te-trans-wrap">
@@ -37051,15 +37074,15 @@ function renderM4SmartState(j) {
       <div class="field">
         <label id="m4-nt-lbl-eng">Engine (Ranked #1–#9)</label>
         <select id="m4-nt-eng" class="m4-bubble-sel" style="width:100% !important;" onchange="onM4TunEngChange()">
-          <option value="backhaul_mux">#1 ★ Backhaul MUX</option>
-          <option value="gre">#2 ★ GRE (Kernel IPv4 / 6to4)</option>
-          <option value="ip6gre">#3 ★ IP6GRE (Kernel IPv6)</option>
-          <option value="backhaul">#4 Backhaul (Direct TCP/TLS)</option>
-          <option value="udp_group">#5 UDP Protocols (WG / KCP / QUIC / Paqet / VXLAN)</option>
-          <option value="xray">#6 ★ Xray Direct (VLESS REALITY / XHTTP / gRPC / TCP)</option>
-          <option value="realm">#7 ★ Realm Direct (Rust Zero-Copy TCP / WSS / TLS / WS)</option>
-          <option value="gost">#8 GOST v3 (Direct Encrypted: mWSS / mTLS / gRPC / QUIC)</option>
-          <option value="rathole">#9 Rathole (Rust)</option>
+          <option value="backhaul_mux">#1 ★ Backhaul MUX (Best Overall for Iran · Anti-DPI + smux)</option>
+          <option value="xray">#2 ★ Xray Direct (Best Direct Iran→Foreign · REALITY / XHTTP)</option>
+          <option value="rathole">#3 ★ Rathole (Rust ~1 Gbps · Fastest Reverse TCP)</option>
+          <option value="backhaul">#4 ★ Backhaul Direct / Failover (Multi-Carrier TCP/TLS)</option>
+          <option value="gost">#5 ★ GOST v3 (Direct Encrypted · mWSS / mTLS / gRPC + vIP)</option>
+          <option value="realm">#6 ★ Realm Direct (Rust Zero-Copy · WSS / TLS / TCP + vIP)</option>
+          <option value="ip6gre">#7 IP6GRE (Kernel IPv6 · Fast When IPv6 Is Open)</option>
+          <option value="gre">#8 GRE (Kernel IPv4 / 6to4 · Clean Routes Only)</option>
+          <option value="udp_group">#9 UDP Protocols (Paqet / KCP / WG / QUIC — If UDP Open)</option>
         </select>
       </div>
       <div class="field">
@@ -37198,76 +37221,76 @@ function renderM4SmartState(j) {
 <script>
 /* ═════════ MODE 4 — QUICK/PRO NEW TUNNEL + PAIR-PING + S2S COPY + CTRL+K ═════════ */
 const M4_TUN_TRANSPORTS = {
-  // #1 Engine: Backhaul MUX (TCP/TLS/HTTP only — all UDP moved to #5 UDP Protocols)
+  // #1 Engine for Iran: Backhaul MUX (Anti-DPI TLS 1.3 / HTTP2 + smux Gigabit)
   backhaul_mux: [
-    ['tlsmux',     '#1 ★ TLSMUX (uTLS + smux)'],
-    ['tcpmux',     '#2 ★ TCPMUX (Fastest Clean Route)'],
-    ['xhttpsmux',  '#3 XHTTPSMUX (HTTP/2 + smux)'],
-    ['realitymux', '#4 REALITYMUX (Anti-Probe TLS 1.3)'],
-    ['wssmux',     '#5 WSSMUX (CDN + uTLS + smux)'],
-    ['obfsmux',    '#6 OBFSMUX (AEAD + smux)'],
-    ['wsmux',      '#7 WSMUX (CDN + smux)'],
-    ['xhttpmux',   '#8 XHTTPMUX (HTTP/2 smux)']
+    ['realitymux', '#1 ★ REALITYMUX (Best Anti-DPI for Iran · TLS 1.3 + smux)'],
+    ['xhttpsmux',  '#2 ★ XHTTPSMUX (HTTP/2 Anti-DPI + smux)'],
+    ['tlsmux',     '#3 ★ TLSMUX (uTLS + smux · Balanced Speed & Stealth)'],
+    ['tcpmux',     '#4 TCPMUX (Max Speed on Clean Iran Routes)'],
+    ['wssmux',     '#5 WSSMUX (CDN / WebSocket + uTLS + smux)'],
+    ['obfsmux',    '#6 OBFSMUX (Obfuscated AEAD TCP + smux)'],
+    ['wsmux',      '#7 WSMUX (WebSocket + smux)'],
+    ['xhttpmux',   '#8 XHTTPMUX (Plain HTTP/2 + smux)']
   ],
-  // #2 Engine: GRE
-  gre: [
-    ['raw', '#1 ★ GRE (Kernel Raw — Max Speed)']
+  // #2 Engine for Iran: Xray Direct (Direct Iran -> Foreign Anti-DPI + Virtual IP)
+  xray: [
+    ['reality', '#1 ★ REALITY (TCP Vision · Strongest Anti-DPI TLS 1.3)'],
+    ['xhttp',   '#2 ★ XHTTP + REALITY (HTTP/2/3 · Best Under Heavy Filtering)'],
+    ['grpc',    '#3 gRPC + REALITY (Multiplexed HTTP/2)'],
+    ['tcp',     '#4 TCP (Raw Lightweight VLESS · Clean Routes Only)']
   ],
-  // #3 Engine: IP6GRE
-  ip6gre: [
-    ['raw', '#1 ★ IP6GRE (Native IPv6 Kernel)']
+  // #3 Engine for Iran: Rathole (Rust ~1 Gbps Reverse Tunnel)
+  rathole: [
+    ['tcp',       '#1 ★ TCP (Rust ~1 Gbps · Lowest CPU on Clean Routes)'],
+    ['websocket', '#2 WebSocket (DPI-Friendly HTTP Upgrade)'],
+    ['noise',     '#3 Noise (Encrypted)'],
+    ['tls',       '#4 TLS']
   ],
-  // #4 Engine: Backhaul Non-MUX (TCP/TLS/HTTP only — all UDP moved to #5 UDP Protocols)
+  // #4 Engine for Iran: Backhaul Direct / Failover (No smux overhead)
   backhaul: [
-    ['failover', '#1 ★ Failover (Multi-Carrier Auto)'],
-    ['tls',      '#2 ★ TLS (Auto-TLS + uTLS)'],
-    ['tcp',      '#3 TCP (Direct Low Overhead)'],
-    ['xhttps',   '#4 XHTTPS (HTTP/2 + uTLS)'],
-    ['reality',  '#5 REALITY (Anti-Probe TLS 1.3)'],
-    ['obfs',     '#6 OBFS (Obfuscated AEAD TCP)'],
-    ['grpc',     '#7 gRPC (HTTP/2 + uTLS)'],
+    ['failover', '#1 ★ Failover (Auto Multi-Carrier Switch for Iran)'],
+    ['reality',  '#2 ★ REALITY (Anti-Probe TLS 1.3 · Direct)'],
+    ['xhttps',   '#3 ★ XHTTPS (HTTP/2 + uTLS · Anti-DPI)'],
+    ['tls',      '#4 TLS (Auto-TLS + uTLS)'],
+    ['tcp',      '#5 TCP (Max Raw Speed on Clean Routes)'],
+    ['grpc',     '#6 gRPC (HTTP/2 + uTLS)'],
+    ['obfs',     '#7 OBFS (Obfuscated AEAD TCP)'],
     ['wss',      '#8 WSS (WebSocket + uTLS)'],
     ['ws',       '#9 WS (WebSocket)'],
     ['xhttp',    '#10 XHTTP (Plain H2)']
   ],
-  // #5 Engine: Unified UDP Protocols (ALL UDP-based tunnels ranked #1..#8)
-  udp_group: [
-    ['wireguard:raw',    '#1 ★ WireGuard (Kernel Encrypted UDP)'],
-    ['backhaul:kcpmux',  '#2 ★ Backhaul KCPMUX (UDP + FEC + smux)'],
-    ['backhaul:quicmux', '#3 Backhaul QUICMUX (HTTP/3 + smux)'],
-    ['backhaul:kcp',     '#4 Backhaul KCP (UDP + FEC Gaming)'],
-    ['backhaul:quic',    '#5 Backhaul QUIC (HTTP/3 TLS 1.3)'],
-    ['paqet:kcp',        '#6 Paqet (Raw Packet KCP UDP)'],
-    ['vxlan:raw',        '#7 VXLAN (Kernel L2 over UDP)'],
-    ['backhaul:udp',     '#8 Backhaul Raw UDP (Direct UDP)']
+  // #5 Engine for Iran: GOST v3 (Direct Encrypted Relay + Virtual IP)
+  gost: [
+    ['mwss', '#1 ★ mWSS (Multiplexed WebSocket + TLS · Best for Iran DPI)'],
+    ['mtls', '#2 ★ mTLS (Multiplexed TLS · Fast & Stable)'],
+    ['grpc', '#3 gRPC (HTTP/2 + TLS)'],
+    ['quic', '#4 QUIC (UDP TLS 1.3 · Only if UDP is Open)']
   ],
-  // #6 Engine: Xray Direct (VLESS Anti-DPI — Zero Extra Binary)
-  xray: [
-    ['reality', '#1 ★ REALITY (TCP Vision · Anti-Probe TLS 1.3)'],
-    ['xhttp',   '#2 ★ XHTTP + REALITY (HTTP/2/3 Anti-DPI)'],
-    ['grpc',    '#3 gRPC + REALITY (Multiplexed HTTP/2)'],
-    ['tcp',     '#4 TCP (Raw Lightweight VLESS)']
-  ],
-  // #7 Engine: Realm Direct (Rust Zero-Copy — Zero Extra Binary)
+  // #6 Engine for Iran: Realm Direct (Rust Zero-Copy + Virtual IP)
   realm: [
-    ['tcp', '#1 ★ TCP + UDP (Zero-Copy Wire Speed)'],
-    ['wss', '#2 ★ WSS (WebSocket + TLS Encrypted)'],
-    ['tls', '#3 TLS (Direct TLS 1.3 Encrypted)'],
+    ['wss', '#1 ★ WSS (WebSocket + TLS · Encrypted for Iran)'],
+    ['tls', '#2 ★ TLS (Direct TLS 1.3 Encrypted)'],
+    ['tcp', '#3 TCP + UDP (Zero-Copy Wire Speed · Clean Routes Only)'],
     ['ws',  '#4 WS (WebSocket Obfuscation)']
   ],
-  // #8 Engine: GOST v3 (Direct Encrypted Iran -> Foreign)
-  gost: [
-    ['mwss', '#1 ★ mWSS (Multiplexed WebSocket + TLS)'],
-    ['mtls', '#2 ★ mTLS (Multiplexed TLS)'],
-    ['grpc', '#3 gRPC (HTTP/2 + TLS)'],
-    ['quic', '#4 QUIC (UDP + TLS 1.3)']
+  // #7 Engine for Iran: IP6GRE (Kernel IPv6 — Often Unfiltered vs IPv4 GRE)
+  ip6gre: [
+    ['raw', '#1 ★ IP6GRE (Native IPv6 Kernel · Max Speed)']
   ],
-  // #7 Engine: Rathole
-  rathole: [
-    ['tcp',       '#1 ★ TCP (Lightweight Rust)'],
-    ['noise',     '#2 Noise (Encrypted)'],
-    ['tls',       '#3 TLS'],
-    ['websocket', '#4 WebSocket']
+  // #8 Engine for Iran: GRE (Kernel IPv4 / 6to4)
+  gre: [
+    ['raw', '#1 ★ GRE (Kernel Raw · Max Speed on Clean IPv4 / 6to4)']
+  ],
+  // #9 Engine for Iran: UDP Protocols (Use only when UDP is open — Paqet ranked #1)
+  udp_group: [
+    ['paqet:kcp',        '#1 ★ Paqet (Raw TCP-Flag KCP · Bypasses UDP Blocks)'],
+    ['backhaul:kcpmux',  '#2 Backhaul KCPMUX (UDP + FEC + smux)'],
+    ['wireguard:raw',    '#3 WireGuard (Kernel Encrypted UDP)'],
+    ['backhaul:kcp',     '#4 Backhaul KCP (UDP + FEC Gaming)'],
+    ['backhaul:quicmux', '#5 Backhaul QUICMUX (HTTP/3 + smux)'],
+    ['backhaul:quic',    '#6 Backhaul QUIC (HTTP/3 TLS 1.3)'],
+    ['vxlan:raw',        '#7 VXLAN (Kernel L2 over UDP)'],
+    ['backhaul:udp',     '#8 Backhaul Raw UDP (Direct UDP)']
   ]
 };
 
@@ -37287,7 +37310,7 @@ function resolveM4TunnelSelection() {
   }
   const isBH = (apiEng === 'backhaul');
   const isKernel = ['gre','ip6gre','ipip','vxlan','wireguard'].includes(apiEng);
-  if (!tr) tr = isKernel ? 'raw' : (isBH ? 'tlsmux' : (apiEng === 'gost' ? 'mwss' : (apiEng === 'xray' ? 'reality' : 'tcp')));
+  if (!tr) tr = isKernel ? 'raw' : (isBH ? 'realitymux' : (apiEng === 'gost' ? 'mwss' : (apiEng === 'xray' ? 'reality' : (apiEng === 'realm' ? 'wss' : 'tcp'))));
   return { uiEng, apiEng, tr, isBH, isKernel };
 }
 
@@ -37303,7 +37326,7 @@ function applyM4TunModalLang() {
   setT('m4-pp-btn', '⚡ Ping Pair', '⚡ تست پینگ');
   setT('m4-pt-lbl', '🧪 MSmart Protocol Test (Live Check)', '🧪 تست پروتکل انتخابی با MSmart');
   setT('m4-pt-btn', '🧪 Test', '🧪 تست');
-  setT('m4-nt-lbl-eng', 'Engine (Ranked #1–#9)', 'موتور تانل (رتبه‌بندی #۱ تا #۹)');
+  setT('m4-nt-lbl-eng', 'Engine (Ranked #1–#9 for Iran)', 'موتور تانل (رتبه‌بندی #۱ تا #۹ برای ایران)');
   setT('m4-nt-lbl-ipm', 'IP Version', 'نسخه IP');
   setT('m4-nt-lbl-name', 'Tunnel Name *', 'نام تانل *'); if ($('m4-nt-name')) $('m4-nt-name').placeholder = fa ? 'نام تانل را وارد کنید...' : 'Enter tunnel name...';
   setT('m4-nt-lbl-ports', 'Forward Ports', 'پورت‌های فوروارد');
