@@ -677,7 +677,7 @@ var (
 )
 
 // DiscoverOoklaServers queries Ookla's live server directory from Master (using SOCKS5 proxy if configured,
-// with direct fallback) and caches active Iran or Foreign server ID+Host pairs for 30 minutes.
+// with fast 3s timeout and 30-min cache) and stops immediately once >=5 active servers are found.
 func DiscoverOoklaServers(target, socksProxy string) []OoklaCandidate {
 	t := strings.ToLower(strings.TrimSpace(target))
 	if t != "iran" && t != "foreign" {
@@ -691,9 +691,9 @@ func DiscoverOoklaServers(target, socksProxy string) []OoklaCandidate {
 	}
 	ooklaDirMu.Unlock()
 
-	queries := []string{"Frankfurt", "Amsterdam", "Istanbul", "Dubai"}
+	queries := []string{"Frankfurt", "Amsterdam"}
 	if t == "iran" {
-		queries = []string{"Tehran", "Iran", "Mashhad", "Isfahan", "Shiraz"}
+		queries = []string{"Tehran", "Iran"}
 	}
 
 	makeClient := func(px string) *http.Client {
@@ -702,13 +702,13 @@ func DiscoverOoklaServers(target, socksProxy string) []OoklaCandidate {
 		}
 		if px != "" {
 			tr.DialContext = func(ctx context.Context, network, addr string) (net.Conn, error) {
-				return dialViaSOCKS5(px, addr, 5*time.Second)
+				return dialViaSOCKS5(px, addr, 2500*time.Millisecond)
 			}
 		} else {
-			d := &net.Dialer{Timeout: 5 * time.Second}
+			d := &net.Dialer{Timeout: 2500 * time.Millisecond}
 			tr.DialContext = d.DialContext
 		}
-		return &http.Client{Transport: tr, Timeout: 6 * time.Second}
+		return &http.Client{Transport: tr, Timeout: 3 * time.Second}
 	}
 
 	clients := []*http.Client{}
@@ -722,7 +722,7 @@ func DiscoverOoklaServers(target, socksProxy string) []OoklaCandidate {
 
 	for _, cl := range clients {
 		for _, q := range queries {
-			u := "https://www.speedtest.net/api/js/servers?engine=js&https_functional=true&search=" + q + "&limit=10"
+			u := "https://www.speedtest.net/api/js/servers?engine=js&https_functional=true&search=" + q + "&limit=8"
 			req, err := http.NewRequest("GET", u, nil)
 			if err != nil {
 				continue
@@ -733,7 +733,7 @@ func DiscoverOoklaServers(target, socksProxy string) []OoklaCandidate {
 			if err != nil {
 				continue
 			}
-			body, _ := io.ReadAll(io.LimitReader(resp.Body, 256*1024))
+			body, _ := io.ReadAll(io.LimitReader(resp.Body, 128*1024))
 			resp.Body.Close()
 			if resp.StatusCode != http.StatusOK || len(body) == 0 {
 				continue
@@ -772,11 +772,11 @@ func DiscoverOoklaServers(target, socksProxy string) []OoklaCandidate {
 				hostClean = strings.ReplaceAll(hostClean, " ", "")
 				seen[idStr] = true
 				res = append(res, OoklaCandidate{ID: idStr, Host: hostClean})
-				if len(res) >= 12 {
+				if len(res) >= 8 {
 					break
 				}
 			}
-			if len(res) >= 12 {
+			if len(res) >= 5 {
 				break
 			}
 		}
@@ -796,7 +796,7 @@ func DiscoverOoklaServers(target, socksProxy string) []OoklaCandidate {
 	return res
 }
 
-// BuildServerSpeedtestCmd builds a self-contained shell script that finds the nearest live Ookla
+// BuildServerSpeedtestCmd builds a fast, self-contained shell script that finds the nearest live Ookla
 // server for the requested region ("iran" or "foreign") and runs an official Ookla speedtest.
 func BuildServerSpeedtestCmd(target, serverRole string, candidates []OoklaCandidate) string {
 	t := strings.ToLower(strings.TrimSpace(target))
@@ -827,20 +827,18 @@ LAST_ERR=""
 SPD_BIN=$(command -v speedtest 2>/dev/null || true)
 [ -z "$SPD_BIN" ] && [ -x /usr/local/bin/speedtest ] && SPD_BIN="/usr/local/bin/speedtest"
 
-# Ensure official Ookla speedtest binary (not legacy python speedtest-cli)
 if [ -n "$SPD_BIN" ]; then
   if ! "$SPD_BIN" --accept-license --accept-gdpr --version 2>&1 | grep -qi "Ookla"; then
     SPD_BIN=""
   fi
 fi
 
-# Auto-install official Ookla speedtest CLI if missing on this node
 if [ -z "$SPD_BIN" ]; then
   ARCH=$(uname -m 2>/dev/null || echo x86_64)
   OOKLA_ARCH="x86_64"
   case "$ARCH" in aarch64|arm64) OOKLA_ARCH="aarch64" ;; esac
   TMP_SP="/tmp/.mc_ookla_$$.tgz"
-  if curl -4 -fsSL --max-time 12 "https://install.speedtest.net/app/cli/ookla-speedtest-1.2.0-linux-${OOKLA_ARCH}.tgz" -o "$TMP_SP" 2>/dev/null; then
+  if curl -4 -fsSL --max-time 10 "https://install.speedtest.net/app/cli/ookla-speedtest-1.2.0-linux-${OOKLA_ARCH}.tgz" -o "$TMP_SP" 2>/dev/null; then
     tar -xzf "$TMP_SP" -C /usr/local/bin speedtest 2>/dev/null && chmod 755 /usr/local/bin/speedtest && SPD_BIN="/usr/local/bin/speedtest"
   fi
   rm -f "$TMP_SP"
@@ -906,9 +904,9 @@ run_ookla_test() {
   local errf="/tmp/.mc_spd_err_$$"
   local out=""
   if [ -n "$sid" ]; then
-    out=$(timeout 28 "$SPD_BIN" --accept-license --accept-gdpr -s "$sid" -f json 2>"$errf" || true)
+    out=$(timeout 18 "$SPD_BIN" --accept-license --accept-gdpr -s "$sid" -f json 2>"$errf" || true)
   else
-    out=$(timeout 28 "$SPD_BIN" --accept-license --accept-gdpr -f json 2>"$errf" || true)
+    out=$(timeout 18 "$SPD_BIN" --accept-license --accept-gdpr -f json 2>"$errf" || true)
   fi
   if [ -s "$errf" ]; then
     local e1
@@ -927,82 +925,35 @@ run_ookla_test() {
       return 2
     fi
   fi
-  # CSV fallback if JSON output failed for a specific server ID
-  if [ -n "$sid" ]; then
-    local csv=""
-    csv=$(timeout 28 "$SPD_BIN" --accept-license --accept-gdpr -s "$sid" -f csv 2>/dev/null | tail -n 1 || true)
-    if [ -n "$csv" ]; then
-      local c_res
-      c_res=$(printf '%%s\n' "$csv" | awk -F',' '{gsub(/"/,""); if (NF>=7 && ($6+0>0 || $7+0>0)) printf "MC_SPD_OK|%%.1f|%%.1f|%%.1f|%%s\n", $3+0, ($6*8)/1000000, ($7*8)/1000000, $1}')
-      if echo "$c_res" | grep -q '^MC_SPD_OK|'; then
-        echo "$c_res"
-        return 0
-      fi
-    fi
-  fi
   return 1
 }
 
 if [ -n "$SPD_BIN" ]; then
-  # 1. Same-region fast path: let Ookla natively auto-pick the nearest lowest-latency server!
+  # 1. Same-region fast path: native auto-nearest Ookla (zero discovery overhead!)
   if [ "$TARGET" = "$NODE_ROLE" ]; then
     if run_ookla_test "" "$TARGET"; then
       exit 0
     fi
   fi
 
-  # 2. Collect live candidates (local Ookla -L JSON + plain-text -L fallback + Master-discovered live directory)
+  # 2. Collect candidates (skip -L on cross-region where -L only lists local servers!)
   CAND_LIST="$MASTER_CANDS"
-  NEAR_JSON=$(timeout 9 "$SPD_BIN" --accept-license --accept-gdpr -L -f json 2>/dev/null || true)
-  if [ -n "$NEAR_JSON" ] && command -v python3 >/dev/null 2>&1; then
-    LOCAL_CANDS=$(printf '%%s' "$NEAR_JSON" | python3 -c '
-import sys, json
-want = sys.argv[1]
-txt = sys.stdin.read()
-dec = json.JSONDecoder()
-i = 0; n = len(txt)
-while i < n:
-  j = txt.find("{", i)
-  if j < 0: break
-  try:
-    obj, end = dec.raw_decode(txt, j)
-    if isinstance(obj, dict) and isinstance(obj.get("servers"), list):
-      for s in obj["servers"]:
-        c = str(s.get("country", "")).lower()
-        is_ir = ("iran" in c)
-        if (want == "iran" and is_ir) or (want == "foreign" and not is_ir):
-          sid = str(s.get("id", "")).strip()
-          h = str(s.get("host", "")).strip()
-          p = str(s.get("port", 8080) or 8080).strip()
-          if sid.isdigit():
-            print("{}|{}:{}".format(sid, h, p) if h else sid + "|")
-      break
-    i = end
-  except Exception:
-    i = j + 1
-' "$TARGET" 2>/dev/null | tr '\n' ' ')
-    CAND_LIST="$LOCAL_CANDS $CAND_LIST"
-  fi
-
-  # Plain-text -L parser fallback (handles servers where -L -f json returns empty or extra lines)
-  if [ -z "$(echo "$CAND_LIST" | tr -d '[:space:]')" ] && [ "$TARGET" = "$NODE_ROLE" ]; then
-    NEAR_TXT=$(timeout 9 "$SPD_BIN" --accept-license --accept-gdpr -L 2>/dev/null || true)
+  if [ "$TARGET" = "$NODE_ROLE" ]; then
+    NEAR_TXT=$(timeout 5 "$SPD_BIN" --accept-license --accept-gdpr -L 2>/dev/null || true)
     if [ -n "$NEAR_TXT" ]; then
       if [ "$TARGET" = "iran" ]; then
-        TXT_IDS=$(printf '%%s\n' "$NEAR_TXT" | awk 'tolower($0) ~ /iran/ && $1 ~ /^[0-9]+$/ {print $1"|"}' | head -n 6 | tr '\n' ' ')
+        TXT_IDS=$(printf '%%s\n' "$NEAR_TXT" | awk 'tolower($0) ~ /iran/ && $1 ~ /^[0-9]+$/ {print $1"|"}' | head -n 4 | tr '\n' ' ')
       else
-        TXT_IDS=$(printf '%%s\n' "$NEAR_TXT" | awk 'tolower($0) !~ /iran/ && $1 ~ /^[0-9]+$/ {print $1"|"}' | head -n 6 | tr '\n' ' ')
+        TXT_IDS=$(printf '%%s\n' "$NEAR_TXT" | awk 'tolower($0) !~ /iran/ && $1 ~ /^[0-9]+$/ {print $1"|"}' | head -n 4 | tr '\n' ' ')
       fi
       CAND_LIST="$TXT_IDS $CAND_LIST"
     fi
   fi
 
-  # Node-side Ookla live directory API fallback
   if [ -z "$(echo "$CAND_LIST" | tr -d '[:space:]')" ]; then
-    Q1="Frankfurt"; Q2="Amsterdam"
-    [ "$TARGET" = "iran" ] && Q1="Tehran" && Q2="Iran"
-    API_RAW=$(curl -4 -fsS --max-time 5 -A "Mozilla/5.0" "https://www.speedtest.net/api/js/servers?engine=js&https_functional=true&search=${Q1}&limit=10" 2>/dev/null || true)
-    [ -z "$API_RAW" ] && API_RAW=$(curl -4 -fsS --max-time 5 -A "Mozilla/5.0" "https://www.speedtest.net/api/js/servers?engine=js&https_functional=true&search=${Q2}&limit=10" 2>/dev/null || true)
+    Q1="Frankfurt"
+    [ "$TARGET" = "iran" ] && Q1="Tehran"
+    API_RAW=$(curl -4 -fsS --max-time 3 -A "Mozilla/5.0" "https://www.speedtest.net/api/js/servers?engine=js&https_functional=true&search=${Q1}&limit=8" 2>/dev/null || true)
     if [ -n "$API_RAW" ] && command -v python3 >/dev/null 2>&1; then
       API_CANDS=$(printf '%%s' "$API_RAW" | python3 -c '
 import sys, json
@@ -1024,14 +975,14 @@ except Exception:
     fi
   fi
 
-  # Verified active Tehran & EU/Global backup IDs if all directory lookups returned empty
+  # Verified active backup IDs
   if [ "$TARGET" = "iran" ]; then
-    CAND_LIST="$CAND_LIST 61326| 18512| 57696| 32500| 69708| 69821| 4317| 67065| 76912| 37703|"
+    CAND_LIST="$CAND_LIST 61326| 18512| 57696| 32500| 4317| 69708|"
   else
-    CAND_LIST="$CAND_LIST 30907| 40504| 3587| 22059| 17392| 29076| 13623| 31120|"
+    CAND_LIST="$CAND_LIST 30907| 40504| 3587| 22059| 17392| 29076|"
   fi
 
-  # 3. Rank candidates by real parallel TCP RTT (1.5s) to pick the truly nearest reachable server!
+  # 3. Fast 1.2s parallel TCP RTT probe to pick the nearest reachable candidate
   SORTED_IDS=""
   if [ -n "$(echo "$CAND_LIST" | tr -d '[:space:]')" ] && command -v python3 >/dev/null 2>&1; then
     SORTED_IDS=$(python3 -c '
@@ -1058,26 +1009,20 @@ def probe(sid, hp):
   if ":" in hp and not hp.startswith("["):
     h0, p0 = hp.rsplit(":", 1)
     if p0.isdigit(): host, port = h0, int(p0)
-  best = None
-  for pt in (port, 443):
-    try:
-      t0 = time.time()
-      s = socket.create_connection((host, pt), 1.4)
-      dt = (time.time() - t0) * 1000.0
-      s.close()
-      best = dt
-      break
-    except Exception:
-      pass
-  with lock:
-    if best is not None: results.append((best, sid))
-    else: fallback.append(sid)
-th = [threading.Thread(target=probe, args=(sid, hp)) for sid, hp in cands[:14]]
+  try:
+    t0 = time.time()
+    s = socket.create_connection((host, port), 0.9)
+    dt = (time.time() - t0) * 1000.0
+    s.close()
+    with lock: results.append((dt, sid))
+  except Exception:
+    with lock: fallback.append(sid)
+th = [threading.Thread(target=probe, args=(sid, hp)) for sid, hp in cands[:8]]
 for t in th: t.start()
-for t in th: t.join(2.0)
+for t in th: t.join(1.2)
 results.sort(key=lambda x: x[0])
-out = [sid for _, sid in results] + fallback[:4]
-print(" ".join(out[:6]))
+out = [sid for _, sid in results] + fallback[:2]
+print(" ".join(out[:3]))
 ' "$CAND_LIST" 2>/dev/null || true)
   fi
 
@@ -1087,25 +1032,25 @@ print(" ".join(out[:6]))
     done
   fi
 
-  # 4. Run official Ookla speedtest against top 3 nearest reachable servers
+  # 4. Run official Ookla speedtest against top 2 nearest reachable servers
   CNT=0
   for sid in $SORTED_IDS; do
     [ -z "$sid" ] && continue
     CNT=$((CNT + 1))
-    [ "$CNT" -gt 3 ] && break
+    [ "$CNT" -gt 2 ] && break
     if run_ookla_test "$sid" "$TARGET"; then
       exit 0
     fi
   done
 fi
 
-# 5. Fallback for Foreign if Ookla could not complete
+# 5. Fast Cloudflare fallback for Foreign (5MB down / 2MB up, 6s max)
 if [ "$TARGET" = "foreign" ]; then
-  ping_ms=$(ping -c 2 -W 2 1.1.1.1 2>/dev/null | awk -F'/' 'END{if(NF>=5) printf "%%.1f", $5; else print "N/A"}')
+  ping_ms=$(ping -c 1 -W 2 1.1.1.1 2>/dev/null | awk -F'/' 'END{if(NF>=5) printf "%%.1f", $5; else print "N/A"}')
   [ -z "$ping_ms" ] && ping_ms="N/A"
-  dl_bps=$(curl -4 -s -o /dev/null --max-time 10 -w '%%{speed_download}' https://speed.cloudflare.com/__down?bytes=10000000 2>/dev/null || echo 0)
+  dl_bps=$(curl -4 -s -o /dev/null --max-time 6 -w '%%{speed_download}' https://speed.cloudflare.com/__down?bytes=5000000 2>/dev/null || echo 0)
   dl_mbps=$(awk -v b="$dl_bps" 'BEGIN{printf "%%.1f", (b*8)/1000000}')
-  ul_bps=$(dd if=/dev/zero bs=1M count=4 2>/dev/null | curl -4 -s -o /dev/null --max-time 10 -X POST --data-binary @- -w '%%{speed_upload}' https://speed.cloudflare.com/__up 2>/dev/null || echo 0)
+  ul_bps=$(dd if=/dev/zero bs=1M count=2 2>/dev/null | curl -4 -s -o /dev/null --max-time 6 -X POST --data-binary @- -w '%%{speed_upload}' https://speed.cloudflare.com/__up 2>/dev/null || echo 0)
   ul_mbps=$(awk -v b="$ul_bps" 'BEGIN{printf "%%.1f", (b*8)/1000000}')
   if [ "$dl_mbps" != "0.0" ] || [ "$ul_mbps" != "0.0" ]; then
     echo "MC_SPD_OK|${ping_ms}|${dl_mbps}|${ul_mbps}|Cloudflare"

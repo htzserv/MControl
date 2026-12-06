@@ -2677,12 +2677,12 @@ func (h *Handler) handleServerSpeedtest(w http.ResponseWriter, r *http.Request) 
 		dirProxy = fmt.Sprintf("127.0.0.1:%d", outboundSocksPort)
 	}
 	var cands []sshclient.OoklaCandidate
-	if target == "iran" || target == "foreign" {
+	if (target == "iran" || target == "foreign") && target != srvRole {
 		cands = sshclient.DiscoverOoklaServers(target, dirProxy)
 	}
 
 	cmd := sshclient.BuildServerSpeedtestCmd(target, srvRole, cands)
-	res := h.runOnServer(srv, cmd, 65*time.Second)
+	res := h.runOnServer(srv, cmd, 42*time.Second)
 	var sr sshclient.SpeedResult
 	if res.Err != nil && strings.TrimSpace(res.Output) == "" {
 		sr = sshclient.SpeedResult{Target: target, PingMs: "N/A", DownloadMB: "0.0", UploadMB: "0.0", Error: res.Err.Error()}

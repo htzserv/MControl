@@ -1,3 +1,10 @@
+## v1.0.5.7 (Beta)
+- **Make Dual Server Speedtest 2–3x Faster (`internal/sshclient/ssh.go`, `internal/api/api.go`, `web/index.html`):**
+  - Removed redundant 28s CSV retry on failed Ookla server IDs (previously doubled worst-case failure time to 56s per server) and tightened per-server test timeout to `18s` with max `2` candidate retries.
+  - Skipped unnecessary Master-side `DiscoverOoklaServers` calls for same-region tests (where Ookla natively auto-picks the nearest server), reduced cross-region discovery timeout to `3s` (stopping as soon as 5 live servers are found), and skipped useless local `speedtest -L` calls on cross-region tests.
+  - Sped up parallel TCP RTT candidate ranking (`0.9s` socket timeout, `1.2s` join cap) and added a live elapsed-seconds counter (`Testing Iran... 4s`) in the server card UI.
+  - Bumped 4-segment Beta version to `1.0.5.7` (Android `versionCode = 37`, PWA cache `mcontrol-pwa-v248`).
+
 ## v1.0.5.6 (Beta)
 - **Fix Ookla Speedtest Failing Under Peer Agent (`HOME=/root` Missing in systemd) (`internal/sshclient/ssh.go`, `cmd/mcontrol-agent/main.go`):**
   - Exported `HOME=/root` and `XDG_CONFIG_HOME=/root/.config` (creating `$XDG_CONFIG_HOME/ookla`) at the start of `BuildServerSpeedtestCmd`, `SpeedtestCmd`, and inside `cmd/mcontrol-agent` (`/exec` & `/speedtest`), fixing Ookla CLI immediately on all existing and new Peer Agent nodes without requiring agent reinstall.
