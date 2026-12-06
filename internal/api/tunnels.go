@@ -871,7 +871,7 @@ try:
   s.close()
 except Exception:
   pass
-print("SPEED=%.2f" % mbps)
+print("SPEED={:.2f}".format(mbps))
 ' 2>&1`, sess.peerIP, sess.dataPort)
 			spRes := h.runOnServer(sess.iranSrv, kSpeed, 9*time.Second)
 			for _, ln := range strings.Split(spRes.Output, "\n") {
@@ -907,7 +907,7 @@ try:
 except Exception:
   pass
 s.close()
-print("SPEED=%.2f" % ((rx * 8.0) / (dt * 1000000.0)))
+print("SPEED={:.2f}".format((rx * 8.0) / (dt * 1000000.0)))
 ' 2>&1`, uHost, sess.dataPort)
 			spRes := h.runOnServer(sess.iranSrv, udpSpeed, 9*time.Second)
 			for _, ln := range strings.Split(spRes.Output, "\n") {
@@ -952,7 +952,7 @@ for h in ("%s", "%s"):
     s.close()
   except Exception:
     pass
-print("SPEED=%.2f" % mbps)
+print("SPEED={:.2f}".format(mbps))
 ' 2>&1`, targetHost, fallbackHost, sess.dataPort)
 			spRes := h.runOnServer(sess.iranSrv, tcpSpeed, 9*time.Second)
 			for _, ln := range strings.Split(spRes.Output, "\n") {
@@ -1148,7 +1148,7 @@ while time.time() < end:
     if d == b"PING":
       s.sendto(b"OK", addr)
     elif d == b"DONE":
-      s.sendto(("RX=%d" % rx).encode(), addr)
+      s.sendto("RX={}".format(rx).encode(), addr)
       break
     elif d:
       rx += len(d)
@@ -1286,7 +1286,7 @@ for h, fam in (("127.0.0.1", socket.AF_INET), ("::1", socket.AF_INET6)):
     except Exception:
       pass
     time.sleep(0.08)
-print(("AVG=%.1f|HOST=%s" % (sum(rtts)/len(rtts), ok_h)) if rtts else "AVG=FAIL")
+print("AVG={:.1f}|HOST={}".format(sum(rtts)/len(rtts), ok_h) if rtts else "AVG=FAIL")
 ' 2>&1`, dataPort)
 		pRes := h.runOnServer(iranSrv, udpPing, 7*time.Second)
 		for _, ln := range strings.Split(pRes.Output, "\n") {
@@ -1350,7 +1350,7 @@ if ok_h:
         rtts.append(dt)
     except Exception:
       pass
-print(("AVG=%.1f|HOST=%s" % (sum(rtts)/len(rtts), ok_h)) if rtts else "AVG=FAIL")
+print("AVG={:.1f}|HOST={}".format(sum(rtts)/len(rtts), ok_h) if rtts else "AVG=FAIL")
 ' 2>&1
 else
   EST=$(ss -Htn state established "( sport = :%d or dport = :%d )" 2>/dev/null | wc -l | tr -d '[:space:]')
