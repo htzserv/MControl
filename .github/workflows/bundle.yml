@@ -33,6 +33,7 @@ jobs:
       rathole_ver: ${{ steps.chk.outputs.rathole_ver }}
       paqet_ver: ${{ steps.chk.outputs.paqet_ver }}
       realm_ver: ${{ steps.chk.outputs.realm_ver }}
+      gost_ver: ${{ steps.chk.outputs.gost_ver }}
       jq_ver: ${{ steps.chk.outputs.jq_ver }}
       iperf3_ver: ${{ steps.chk.outputs.iperf3_ver }}
       curl_ver: ${{ steps.chk.outputs.curl_ver }}
@@ -72,6 +73,7 @@ jobs:
               "rathole": latest_tag("rapiz1/rathole", "latest"),
               "paqet": latest_tag("hanselime/paqet", "latest"),
               "realm": latest_tag("zhboner/realm", "latest"),
+              "gost": latest_tag("go-gost/gost", "v3.0.0"),
               "jq": latest_tag("jqlang/jq", "jq-1.7.1"),
               "iperf3": latest_tag("esnet/iperf", "3.17.1"),
               "curl": latest_tag("stunnel/static-curl", "8.11.1"),
@@ -96,6 +98,7 @@ jobs:
               f.write(f"rathole_ver={cur['rathole']}\n")
               f.write(f"paqet_ver={cur['paqet']}\n")
               f.write(f"realm_ver={cur['realm']}\n")
+              f.write(f"gost_ver={cur['gost']}\n")
               f.write(f"jq_ver={cur['jq']}\n")
               f.write(f"iperf3_ver={cur['iperf3']}\n")
               f.write(f"curl_ver={cur['curl']}\n")
@@ -119,6 +122,7 @@ jobs:
           RATHOLE_VER: ${{ needs.check-upstream.outputs.rathole_ver }}
           PAQET_VER: ${{ needs.check-upstream.outputs.paqet_ver }}
           REALM_VER: ${{ needs.check-upstream.outputs.realm_ver }}
+          GOST_VER: ${{ needs.check-upstream.outputs.gost_ver }}
           JQ_VER: ${{ needs.check-upstream.outputs.jq_ver }}
           IPERF3_VER: ${{ needs.check-upstream.outputs.iperf3_ver }}
           CURL_VER: ${{ needs.check-upstream.outputs.curl_ver }}
@@ -381,9 +385,30 @@ jobs:
           tar -xzf tmp_dl/realm.tar.gz -C tmp_dl
           install -m 755 tmp_dl/realm bundle/bin/realm
 
+          # 7b. GOST v3 (auto-synced from go-gost/gost official releases)
+          GOST_URL=$(curl -fsSL -H "Authorization: Bearer ${GH_TOKEN}" "https://api.github.com/repos/go-gost/gost/releases/latest" | python3 -c "import sys,json; d=json.load(sys.stdin); print(next((a['browser_download_url'] for a in d.get('assets',[]) if 'linux' in a['name'].lower() and ('amd64' in a['name'].lower() or 'x86_64' in a['name'].lower()) and a['name'].lower().endswith('.tar.gz')), ''))")
+          if [ -z "$GOST_URL" ]; then
+            GOST_CLEAN="${GOST_VER#v}"
+            GOST_URL="https://github.com/go-gost/gost/releases/download/${GOST_VER:-v3.0.0}/gost_${GOST_CLEAN:-3.0.0}_linux_amd64.tar.gz"
+          fi
+          echo "Downloading official GOST v3 (${GOST_VER}) from $GOST_URL ..."
+          mkdir -p tmp_dl/gost
+          curl -fsSL "$GOST_URL" -o tmp_dl/gost/gost.tar.gz
+          tar -xzf tmp_dl/gost/gost.tar.gz -C tmp_dl/gost
+          GOST_BIN=$(find tmp_dl/gost -maxdepth 3 -type f -name 'gost' | head -n1)
+          if [ -n "$GOST_BIN" ]; then
+            install -m 755 "$GOST_BIN" bundle/bin/gost
+            install -m 755 "$GOST_BIN" dist/gost-linux-amd64
+            bundle/bin/gost -V || true
+            echo "Synced Official GOST v3 (${GOST_VER})"
+          else
+            echo "::error::Official GOST v3 binary not found in archive!"
+            exit 1
+          fi
+
           # 8. Package bundle + generate bundle-manifest.json
           tar -czf dist/mcontrol-bundle-linux-amd64.tar.gz -C bundle bin
-          (cd dist && for f in mcontrol-bundle-linux-amd64.tar.gz xray-linux-amd64 xray-linux-arm64 curl-linux-amd64 unzip-linux-amd64 rathole-linux-amd64 mcontrol-apt-prereqs.sh; do
+          (cd dist && for f in mcontrol-bundle-linux-amd64.tar.gz xray-linux-amd64 xray-linux-arm64 curl-linux-amd64 unzip-linux-amd64 rathole-linux-amd64 gost-linux-amd64 mcontrol-apt-prereqs.sh; do
             [ -f "$f" ] && sha256sum "$f" > "${f}.sha256"
           done)
 
@@ -405,6 +430,7 @@ jobs:
                   "rathole": os.environ.get("RATHOLE_VER", ""),
                   "paqet": os.environ.get("PAQET_VER", ""),
                   "realm": os.environ.get("REALM_VER", ""),
+                  "gost": os.environ.get("GOST_VER", ""),
                   "jq": os.environ.get("JQ_VER", ""),
                   "iperf3": os.environ.get("IPERF3_VER", ""),
                   "speedtest": "1.2.0",
@@ -426,13 +452,13 @@ jobs:
         run: |
           set -euo pipefail
           TITLE="MControl Auto-Synced Prereqs & Engines Bundle"
-          NOTES="Auto-synced from upstream repos (Backhaul ${{ needs.check-upstream.outputs.bh_ver }}, Xray ${{ needs.check-upstream.outputs.xray_ver }}, Rathole ${{ needs.check-upstream.outputs.rathole_ver }}, Paqet ${{ needs.check-upstream.outputs.paqet_ver }}, Realm ${{ needs.check-upstream.outputs.realm_ver }})."
+          NOTES="Auto-synced from upstream repos (Backhaul ${{ needs.check-upstream.outputs.bh_ver }}, Xray ${{ needs.check-upstream.outputs.xray_ver }}, Rathole ${{ needs.check-upstream.outputs.rathole_ver }}, Paqet ${{ needs.check-upstream.outputs.paqet_ver }}, Realm ${{ needs.check-upstream.outputs.realm_ver }}, GOST ${{ needs.check-upstream.outputs.gost_ver }})."
           if gh release view "bundle-latest" >/dev/null 2>&1; then
             gh release edit "bundle-latest" --title "$TITLE" --notes "$NOTES" --latest=false
           else
             gh release create "bundle-latest" --title "$TITLE" --notes "$NOTES" --latest=false
           fi
-          for f in dist/mcontrol-bundle-linux-amd64.tar.gz dist/mcontrol-bundle-linux-amd64.tar.gz.sha256 dist/xray-linux-amd64 dist/xray-linux-amd64.sha256 dist/xray-linux-arm64 dist/xray-linux-arm64.sha256 dist/curl-linux-amd64 dist/curl-linux-amd64.sha256 dist/unzip-linux-amd64 dist/unzip-linux-amd64.sha256 dist/rathole-linux-amd64 dist/rathole-linux-amd64.sha256 dist/mcontrol-apt-prereqs.sh dist/mcontrol-apt-prereqs.sh.sha256 dist/bundle-manifest.json; do
+          for f in dist/mcontrol-bundle-linux-amd64.tar.gz dist/mcontrol-bundle-linux-amd64.tar.gz.sha256 dist/xray-linux-amd64 dist/xray-linux-amd64.sha256 dist/xray-linux-arm64 dist/xray-linux-arm64.sha256 dist/curl-linux-amd64 dist/curl-linux-amd64.sha256 dist/unzip-linux-amd64 dist/unzip-linux-amd64.sha256 dist/rathole-linux-amd64 dist/rathole-linux-amd64.sha256 dist/gost-linux-amd64 dist/gost-linux-amd64.sha256 dist/mcontrol-apt-prereqs.sh dist/mcontrol-apt-prereqs.sh.sha256 dist/bundle-manifest.json; do
             [ -f "$f" ] || continue
             ok=0
             for attempt in 1 2 3; do
@@ -471,7 +497,7 @@ jobs:
             return 1
           }
           echo "Auto-syncing prereqs bundle, Xray Core & manifest to ${EP}/${PP_BUCKET}/MControl/ ..."
-          for f in mcontrol-bundle-linux-amd64.tar.gz mcontrol-bundle-linux-amd64.tar.gz.sha256 xray-linux-amd64 xray-linux-amd64.sha256 curl-linux-amd64 curl-linux-amd64.sha256 unzip-linux-amd64 unzip-linux-amd64.sha256 rathole-linux-amd64 rathole-linux-amd64.sha256 mcontrol-apt-prereqs.sh mcontrol-apt-prereqs.sh.sha256 bundle-manifest.json; do
+          for f in mcontrol-bundle-linux-amd64.tar.gz mcontrol-bundle-linux-amd64.tar.gz.sha256 xray-linux-amd64 xray-linux-amd64.sha256 curl-linux-amd64 curl-linux-amd64.sha256 unzip-linux-amd64 unzip-linux-amd64.sha256 rathole-linux-amd64 rathole-linux-amd64.sha256 gost-linux-amd64 gost-linux-amd64.sha256 mcontrol-apt-prereqs.sh mcontrol-apt-prereqs.sh.sha256 bundle-manifest.json; do
             [ -f "dist/${f}" ] || continue
             cp_retry "dist/${f}" "s3://${PP_BUCKET}/MControl/${f}"
           done

@@ -407,6 +407,19 @@ mc_check_conn() {
     echo "0|0|no active udp peer"
     return
   fi
+  # GOST v3 direct tunnel (Iran -> Foreign): healthy when active socket exists OR Foreign listener probe succeeded
+  if [ "$eng" = "gost" ]; then
+    if [ "${est_in:-0}" -gt 0 ] 2>/dev/null; then
+      echo "1|${est_in}|gost active"
+      return
+    fi
+    if [ -n "$ms" ] && [ "$ms" != "N/A" ]; then
+      echo "1|1|gost listener reachable"
+      return
+    fi
+    echo "0|0|gost exit unreachable"
+    return
+  fi
   # TCP userspace tunnels (Backhaul / Rathole): require at least 1 healthy non-stalled established socket!
   if [ "${est_in:-0}" -gt 0 ] 2>/dev/null; then
     echo "1|${est_in}|healthy established"
@@ -511,6 +524,25 @@ mc_check_conn() {
     [ -z "$MS" ] && [ -n %[4]s ] && MS=$(mc_ping_avg -6 "$DEV" %[4]s 1)
   fi`, sshclient.ShQuote(iface), sshclient.ShQuote(remotePub), sshclient.ShQuote(target), sshclient.ShQuote(v6Inner))
 				}
+			} else if t.Engine == "gost" && !isUDPLike && t.TunnelPort > 0 {
+				// GOST v3 direct TCP/TLS tunnel (mwss / mtls / grpc): check established sockets; if idle, probe Foreign listener TCP RTT
+				probeBlock = fmt.Sprintf(`IFS='|' read -r EST_CNT MS < <(mc_tcp_health %d)
+  EST_CNT="${EST_CNT:-0}"
+  if [ "$EST_CNT" -eq 0 ] 2>/dev/null && [ "$ST" = "active" ] && [ -n %s ]; then
+    if command -v python3 >/dev/null 2>&1; then
+      MS=$(python3 -c 'import socket,time,sys
+try:
+  t0=time.time()
+  s=socket.create_connection((sys.argv[1], int(sys.argv[2])), 1.2)
+  dt=(time.time()-t0)*1000.0
+  s.close()
+  print("{:.1f}".format(dt))
+except Exception:
+  pass' %s %d 2>/dev/null || true)
+    fi
+  elif [ "$EST_CNT" -gt 0 ] 2>/dev/null && [ -z "$MS" ] && [ -n %s ]; then
+    MS=$(mc_ping_avg %s "" %s 1)
+  fi`, t.TunnelPort, sshclient.ShQuote(fbTarget), sshclient.ShQuote(fbTarget), t.TunnelPort, sshclient.ShQuote(fbTarget), fbFlag, sshclient.ShQuote(fbTarget))
 			} else if !isUDPLike && t.TunnelPort > 0 {
 				// TCP userspace tunnel (Backhaul / Rathole): check healthy established sockets FIRST!
 				// If EST_CNT == 0, skip ICMP fallback completely -> instant <100ms DISCONNECTED detection.
@@ -1008,7 +1040,7 @@ print("SPEED={:.2f}".format(mbps))
 		eng = "backhaul"
 	}
 	switch eng {
-	case "backhaul", "rathole", "paqet", "gre", "ip6gre", "vxlan", "wireguard":
+	case "backhaul", "rathole", "paqet", "gost", "gre", "ip6gre", "vxlan", "wireguard":
 	default:
 		fail(w, http.StatusBadRequest, "unsupported protocol engine: "+eng)
 		return
@@ -1017,6 +1049,8 @@ print("SPEED={:.2f}".format(mbps))
 	if trans == "" {
 		if eng == "backhaul" {
 			trans = "tcp"
+		} else if eng == "gost" {
+			trans = "mwss"
 		} else {
 			trans = "raw"
 		}
@@ -1725,9 +1759,9 @@ func (h *Handler) handleCreateTunnel(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	switch req.Engine {
-	case "backhaul", "rathole", "paqet", "gre", "ip6gre", "vxlan", "wireguard":
+	case "backhaul", "rathole", "paqet", "gost", "gre", "ip6gre", "vxlan", "wireguard":
 	default:
-		fail(w, http.StatusBadRequest, "unsupported engine (backhaul, rathole, paqet, gre, ip6gre, vxlan, wireguard)")
+		fail(w, http.StatusBadRequest, "unsupported engine (backhaul, rathole, paqet, gost, gre, ip6gre, vxlan, wireguard)")
 		return
 	}
 	if req.TunnelPort <= 0 || req.TunnelPort > 65535 {
@@ -1745,7 +1779,7 @@ func (h *Handler) handleCreateTunnel(w http.ResponseWriter, r *http.Request) {
 	if req.IPMode == "dual" {
 		req.IPMode = "v4"
 	}
-	if req.Engine == "backhaul" || req.Engine == "rathole" || req.Engine == "paqet" {
+	if req.Engine == "backhaul" || req.Engine == "rathole" || req.Engine == "paqet" || req.Engine == "gost" {
 		irV6 := strings.EqualFold(strings.TrimSpace(req.IranIPVer), "v6")
 		frV6 := strings.EqualFold(strings.TrimSpace(req.ForeignIPVer), "v6")
 		if req.IPMode == "v64" {
@@ -1807,7 +1841,7 @@ func (h *Handler) handleCreateTunnel(w http.ResponseWriter, r *http.Request) {
 		if v6F != "" {
 			forSrv.IPv6 = v6F
 		}
-		if req.Engine == "backhaul" || req.Engine == "rathole" || req.Engine == "paqet" {
+		if req.Engine == "backhaul" || req.Engine == "rathole" || req.Engine == "paqet" || req.Engine == "gost" {
 			irHasV4 := isValidIPv4Addr(iranSrv.Host) || isPublicIPv4Addr(iranSrv.IPv4)
 			frHasV4 := isValidIPv4Addr(forSrv.Host) || isPublicIPv4Addr(forSrv.IPv4)
 			switch req.IPMode {
@@ -1952,7 +1986,7 @@ func (h *Handler) handleCreateTunnel(w http.ResponseWriter, r *http.Request) {
 							}
 						}
 					}
-					if ex.TunnelPort > 0 && ex.TunnelPort == req.TunnelPort && (req.Engine == "backhaul" || req.Engine == "rathole" || req.Engine == "paqet") {
+					if ex.TunnelPort > 0 && ex.TunnelPort == req.TunnelPort && (req.Engine == "backhaul" || req.Engine == "rathole" || req.Engine == "paqet" || req.Engine == "gost") {
 						conflicts = append(conflicts, fmt.Sprintf("control port %d (used by active tunnel %q)", req.TunnelPort, ex.Name))
 					}
 				}
@@ -1963,7 +1997,7 @@ func (h *Handler) handleCreateTunnel(w http.ResponseWriter, r *http.Request) {
 			}
 			// Live listening-port check on Iran server via ss -tulnp
 			checkPorts := append([]int{}, portList...)
-			if (req.Engine == "backhaul" || req.Engine == "rathole" || req.Engine == "paqet") && req.TunnelPort > 0 {
+			if (req.Engine == "backhaul" || req.Engine == "rathole" || req.Engine == "paqet" || req.Engine == "gost") && req.TunnelPort > 0 {
 				checkPorts = append(checkPorts, req.TunnelPort)
 			}
 			if liveBusy := h.probeBusyListeningPorts(iranSrv, checkPorts); len(liveBusy) > 0 {
@@ -2295,7 +2329,7 @@ func buildTunnelDeployScriptsCore(t *db.Tunnel, iran, foreign *db.Server, ports 
 			bindWild = "[::]"
 		}
 		dualStackPrep = "sysctl -w net.ipv6.conf.all.disable_ipv6=0 net.ipv6.conf.default.disable_ipv6=0 net.ipv6.bindv6only=0 >/dev/null 2>&1 || true\n"
-		if iranHasV6 && forHasV6 && (t.Engine == "backhaul" || t.Engine == "rathole") {
+		if iranHasV6 && forHasV6 && (t.Engine == "backhaul" || t.Engine == "rathole" || t.Engine == "gost") {
 			iranAddr = iran.IPv6
 			forAddr = foreign.IPv6
 		} else {
@@ -2741,6 +2775,141 @@ echo "active"
 `, dualStackPrep, cfgDir, cfgDir, unit, toml, unit, t.ID, t.Name, cfgDir, unit, unit, unit, unit, unit)
 		}
 		return makeRH(iranToml), makeRH(forToml)
+
+	case "gost":
+		// GOST v3 Direct Encrypted Tunnel (Iran Entry Forwarder -> Foreign Exit Relay Listener)
+		// Supports obfuscated transports: mwss (Multiplexed WSS), mtls (Multiplexed TLS), grpc (HTTP/2 gRPC), quic (QUIC/UDP).
+		trType := strings.ToLower(strings.TrimSpace(baseTrans))
+		switch trType {
+		case "mwss", "mtls", "grpc", "quic":
+		default:
+			trType = "mwss"
+		}
+		var exGost backhaulExtraOpts
+		if strings.TrimSpace(t.ExtraJSON) != "" {
+			_ = json.Unmarshal([]byte(t.ExtraJSON), &exGost)
+		}
+		sniClean := strings.TrimSpace(exGost.SNI)
+		sniClean = strings.NewReplacer("\"", "", "'", "", "\n", "", "\r", "", " ", "").Replace(sniClean)
+
+		tag := fmt.Sprintf("mc_tun_%d", t.ID)
+		yamlPath := fmt.Sprintf("%s/%s.yaml", cfgDir, unit)
+
+		// Foreign exit target host for forwarded ports (IPv4 127.0.0.1 or IPv6 [::1])
+		cliTarget := "127.0.0.1"
+		if ipMode == "v46" || ipMode == "v6" || ipMode == "6to6" {
+			cliTarget = "[::1]"
+		}
+		// Iran entry bind prefix: empty (":<port>") binds dual-stack IPv4+IPv6 with bindv6only=0
+		irBindPrefix := ""
+		if ipMode == "v46" {
+			irBindPrefix = "0.0.0.0"
+		}
+
+		var dialerTls strings.Builder
+		if sniClean != "" {
+			fmt.Fprintf(&dialerTls, "          tls:\n            serverName: %q\n", sniClean)
+		}
+
+		var irSvcs strings.Builder
+		for _, p := range ports {
+			fmt.Fprintf(&irSvcs, `  - name: fwd-tcp-%d
+    addr: "%s:%d"
+    handler:
+      type: tcp
+      chain: mc-chain
+    listener:
+      type: tcp
+    forwarder:
+      nodes:
+        - name: target-%d
+          addr: "%s:%d"
+`, p, irBindPrefix, p, p, cliTarget, p)
+		}
+
+		iranYaml := fmt.Sprintf(`chains:
+  - name: mc-chain
+    hops:
+      - name: hop-0
+        nodes:
+          - name: exit-0
+            addr: %q
+            connector:
+              type: relay
+              auth:
+                username: "mcontrol"
+                password: %q
+            dialer:
+              type: %s
+%sservices:
+%s`, formatHostPort(forAddr, t.TunnelPort), t.Token, trType, dialerTls.String(), irSvcs.String())
+
+		forYaml := fmt.Sprintf(`services:
+  - name: mc-relay
+    addr: ":%d"
+    handler:
+      type: relay
+      auth:
+        username: "mcontrol"
+        password: %q
+    listener:
+      type: %s
+`, t.TunnelPort, t.Token, trType)
+
+		cleanGostIpt := fmt.Sprintf(`for ipt in iptables ip6tables; do
+  command -v "$ipt" >/dev/null 2>&1 || continue
+  if "$ipt"-save -t filter 2>/dev/null | grep -q "%s"; then
+    "$ipt"-save -t filter 2>/dev/null | grep -v "%s" | "$ipt"-restore -w 5 -T filter 2>/dev/null || true
+  fi
+done
+`, tag, tag)
+
+		openForPort := fmt.Sprintf(`%siptables -w 2 -I INPUT -p tcp --dport %d -m comment --comment %s -j ACCEPT 2>/dev/null || true
+iptables -w 2 -I INPUT -p udp --dport %d -m comment --comment %s -j ACCEPT 2>/dev/null || true
+ip6tables -w 2 -I INPUT -p tcp --dport %d -m comment --comment %s -j ACCEPT 2>/dev/null || true
+ip6tables -w 2 -I INPUT -p udp --dport %d -m comment --comment %s -j ACCEPT 2>/dev/null || true
+`, cleanGostIpt, t.TunnelPort, sshclient.ShQuote(tag), t.TunnelPort, sshclient.ShQuote(tag), t.TunnelPort, sshclient.ShQuote(tag), t.TunnelPort, sshclient.ShQuote(tag))
+
+		makeGost := func(yml, extraPrep string) string {
+			return fmt.Sprintf(`set -e
+BIN=$(command -v gost 2>/dev/null || true)
+[ -z "$BIN" ] && [ -x /usr/local/bin/gost ] && BIN="/usr/local/bin/gost"
+[ -n "$BIN" ] || { echo "GOST v3 binary not installed! Run Setup -> Install Static Bundle (or install GOST) first." >&2; exit 1; }
+sysctl -w net.ipv6.conf.all.disable_ipv6=0 net.ipv6.conf.default.disable_ipv6=0 net.ipv6.bindv6only=0 >/dev/null 2>&1 || true
+modprobe tcp_bbr 2>/dev/null || true
+sysctl -w net.core.default_qdisc=fq net.ipv4.tcp_congestion_control=bbr net.core.rmem_max=16777216 net.core.wmem_max=16777216 net.core.somaxconn=65535 >/dev/null 2>&1 || true
+%s%smkdir -p %s
+cat <<'EOF' > %s
+%s
+EOF
+cat <<EOF > /etc/systemd/system/%s.service
+[Unit]
+Description=MControl GOST v3 Tunnel #%d (%s)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+ExecStart=$BIN -C %s
+Restart=always
+RestartSec=3
+LimitNOFILE=1048576
+
+[Install]
+WantedBy=multi-user.target
+EOF
+systemctl daemon-reload
+systemctl enable %s.service
+systemctl restart %s.service
+sleep 1.4
+if ! systemctl is-active --quiet %s.service; then
+  journalctl -u %s.service -n 15 --no-pager -o cat >&2 || true
+  exit 1
+fi
+echo "active"
+`, dualStackPrep, extraPrep, cfgDir, yamlPath, yml, unit, t.ID, t.Name, yamlPath, unit, unit, unit, unit)
+		}
+		return makeGost(iranYaml, ""), makeGost(forYaml, openForPort)
 
 	case "paqet":
 		// Real Paqet uses YAML configs + `paqet run -c <file.yaml>` + raw NOTRACK & mangle RST DROP rules
@@ -3403,7 +3572,7 @@ func (h *Handler) handleTunnelAction(w http.ResponseWriter, r *http.Request) {
 							}
 						}
 					}
-					if tun.TunnelPort > 0 && ex.TunnelPort == tun.TunnelPort && (tun.Engine == "backhaul" || tun.Engine == "rathole" || tun.Engine == "paqet") {
+					if tun.TunnelPort > 0 && ex.TunnelPort == tun.TunnelPort && (tun.Engine == "backhaul" || tun.Engine == "rathole" || tun.Engine == "paqet" || tun.Engine == "gost") {
 						confs = append(confs, fmt.Sprintf("control port %d (active tunnel %q)", tun.TunnelPort, ex.Name))
 					}
 				}
@@ -3941,7 +4110,7 @@ fi`, unit, unit, t.TunnelPort, unit)
 fi`, unit, unit, ifName, unit)
 					}
 					forHeal := fmt.Sprintf(`if [ -f /etc/systemd/system/%s ]; then systemctl is-active --quiet %s || systemctl restart %s; fi`, unit, unit, unit)
-					if t.Engine == "paqet" {
+					if t.Engine == "paqet" || t.Engine == "gost" {
 						forHeal = fmt.Sprintf(`if [ -f /etc/systemd/system/%s ]; then
   if ! systemctl is-active --quiet %s || ! ss -H -tuln "sport = :%d" 2>/dev/null | grep -q .; then
     systemctl restart %s

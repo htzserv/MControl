@@ -5,7 +5,7 @@
 **Unified Multi-Server, Multi-Engine Tunnel, DNS & Fleet Control Plane**  
 *MDesign Web App & Standalone PWA • Single-Binary Go Backend • Android Companion App*
 
-[![Version](https://img.shields.io/badge/version-v1.0.5.11_Stable-2563eb?style=for-the-badge)](./VERSION)
+[![Version](https://img.shields.io/badge/version-v1.0.5.12_Stable-2563eb?style=for-the-badge)](./VERSION)
 [![Go](https://img.shields.io/badge/Go-1.23+-00ADD8?style=for-the-badge&logo=go&logoColor=white)](https://go.dev)
 [![PWA](https://img.shields.io/badge/PWA-Standalone_Ready-10b981?style=for-the-badge)](./web/manifest.json)
 [![Android](https://img.shields.io/badge/Android-APK-3DDC84?style=for-the-badge&logo=android&logoColor=white)](./app)
@@ -20,7 +20,7 @@
 
 **MControl** is a self-hosted Go control plane running on a single central **Master Server** with zero web panels installed on managed nodes. It orchestrates Iran and Foreign Linux servers over **SSH** or the encrypted **Peer Agent v4.1**, deploys high-throughput multi-engine tunnels, automates Cloudflare & ArvanCloud DNS records, monitors uptime, and provides a built-in WebSocket PTY terminal & SFTP file manager—packaged as a responsive **MDesign** Progressive Web App (PWA) and native Android companion app.
 
-## Key Capabilities (v1.0.5.11)
+## Key Capabilities (v1.0.5.12)
 
 | Module | Highlights |
 | :--- | :--- |
@@ -48,6 +48,6 @@ MC_SOURCE=mirror bash <(curl -fsSL https://raw.githubusercontent.com/htzserv/MCo
 ## Documentation
 
 - **[Complete Engineering Guide (31 Chapters, EN)](./docs/DOCS.md)** — Architecture, installation, Peer Agent v4.1, Rathole/Backhaul/Kernel tuning, 2-phase testing, Live Replace, OS reinstall recovery, DNS, Outbound, Firewall Guard, PWA, recipes, and troubleshooting.
-- **[API Reference (EN)](./docs/API-REFERENCE.md)** — Complete inventory of all 217 HTTP/WebSocket routes and v1.0.5.11 payload contracts.
+- **[API Reference (EN)](./docs/API-REFERENCE.md)** — Complete inventory of all 217 HTTP/WebSocket routes and v1.0.5.12 payload contracts.
 - **[Interactive Docs Site](./docs-site/index.html)** — Searchable GitHub Pages documentation portal with interactive install command builder and 10-point production checklist.
 - **[Changelog](./CHANGELOG.md)** — Complete release history.

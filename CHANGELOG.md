@@ -1,3 +1,11 @@
+## v1.0.5.12 (Beta)
+- **Add GOST v3 Direct Encrypted Tunnel Engine (`mwss`, `mtls`, `grpc`, `quic`) (`.github/workflows/bundle.yml`, `internal/api/setup.go`, `internal/api/tunnels.go`, `internal/api/ops.go`, `web/index.html`):**
+  - Added automated upstream syncing of official **`go-gost/gost` v3** (`linux_amd64`) into `bundle.yml`, `bundle-manifest.json`, standalone `gost-linux-amd64` release/ParsPack mirror assets, Master Local Cache (`engines/gost`), and `setup.go` (`gost -V` inspection, single-engine install/uninstall, Fresh Install, and Remove Cores Only).
+  - Implemented full two-sided **GOST v3** YAML orchestration in `internal/api/tunnels.go`: Foreign exit runs an authenticated `relay` listener (`mwss`, `mtls`, `grpc`, or `quic`) with automatic tagged `iptables`/`ip6tables` port rules and BBR/16MB socket tuning; Iran entry chains `mc-chain` over the selected encrypted transport (with optional custom SNI) and forwards all configured ports with full `v4`, `v6`, `v64`, and `v46` support.
+  - Wired GOST v3 into Live Tunnel Editor (`PUT /api/tunnels/{id}`), 2-phase isolated Ping ➔ Speed protocol testing, auto-heal Foreign listener checks, and idle-aware live health probing (`handleTunnelLivePing`).
+  - Added GOST v3 with dedicated teal engine badge (`.eng-gost`) across New Tunnel modals (`#m4-new-tun-modal`, `#tun-modal`), Live Tunnel Editor (`#tun-edit-modal`), Server `ⓘ` version popover, Server Setup Studio, and Master Package Cache.
+  - Bumped 4-segment Beta version to `1.0.5.12` (Android `versionCode = 42`, PWA cache `mcontrol-pwa-v253`).
+
 ## v1.0.5.11 (Beta)
 - **Compact Single-Line Dual Speedtest Rows in Server Card (`web/index.html`):**
   - Removed the `Iran` / `Foreign` text labels and extra server-name subtitle line from inside the `MControl Status` speed rows (keeping full server name & metrics in the hover tooltip) so the card stays compact and matches sibling status boxes.
