@@ -5,7 +5,7 @@ import (
 	"strings"
 )
 
-const Current = "1.0.4.18"
+const Current = "1.0.4.19"
 
 // IsBeta returns true when the 4th version segment is greater than 0 (e.g. "1.0.4.1").
 // Stable releases use 3 segments (e.g. "1.0.4") or a 0 fourth segment ("1.0.4.0").

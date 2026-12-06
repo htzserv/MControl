@@ -5316,7 +5316,7 @@ body.tp-srv-grid #tab-servers .srv-row-wrap.open {
 }
 
 /* ═══════════════════════════════════════════════════════════════════════════
-   MControl v1.0.4.18 — Comprehensive Responsive & Mobile-First Layout System
+   MControl v1.0.4.19 — Comprehensive Responsive & Mobile-First Layout System
    ═══════════════════════════════════════════════════════════════════════════ */
 html, body {
   max-width: 100%;
@@ -13162,7 +13162,7 @@ body.light-mode .te-trow.st-err { color: #dc2626; }
 
 
 /* ═════════ BOTTOM-LEFT NOTIFICATION CENTER PILL & UPWARD SLIDE DRAWER ═════════ */
-/* Exact size match with .tab-settings-fab; anchored strictly bottom-left; drawer expands upward out of its top edge */
+/* Uniform pill identical to .tab-settings-fab; clean 10px gap above button; smooth upward slide-out drawer */
 #btn-mc-act-center.mc-notif-fab {
   position: fixed !important;
   top: auto !important;
@@ -13178,8 +13178,8 @@ body.light-mode .te-trow.st-err { color: #dc2626; }
   height: 38px;
   padding: 0 15px;
   box-sizing: border-box;
-  border-radius: 999px;
-  background: color-mix(in srgb, var(--surface) 88%, transparent);
+  border-radius: 999px !important;
+  background: color-mix(in srgb, var(--surface) 90%, transparent);
   backdrop-filter: blur(20px) saturate(165%);
   -webkit-backdrop-filter: blur(20px) saturate(165%);
   border: 1.4px solid color-mix(in srgb, var(--accent) 42%, var(--border));
@@ -13189,14 +13189,16 @@ body.light-mode .te-trow.st-err { color: #dc2626; }
   line-height: 1;
   font-family: inherit;
   box-shadow: 0 12px 32px -8px var(--shadow);
+  outline: none !important;
   cursor: pointer;
-  transition: transform .18s cubic-bezier(.22, 1, .36, 1), border-color .18s ease, box-shadow .18s ease, border-radius .24s ease;
+  transition: transform .18s cubic-bezier(.22, 1, .36, 1), border-color .18s ease, box-shadow .18s ease, background .18s ease;
 }
 .tab-settings-fab {
   height: 38px;
   padding: 0 15px;
   box-sizing: border-box;
   line-height: 1;
+  outline: none !important;
 }
 #btn-mc-act-center.mc-notif-fab svg {
   width: 16px;
@@ -13214,9 +13216,13 @@ body.light-mode .te-trow.st-err { color: #dc2626; }
 #btn-mc-act-center.mc-notif-fab.is-open {
   transform: none;
   border-color: var(--accent);
-  border-top-left-radius: 8px;
-  border-top-right-radius: 14px;
-  box-shadow: 0 14px 34px -8px color-mix(in srgb, var(--accent) 48%, transparent);
+  background: color-mix(in srgb, var(--accent) 14%, var(--surface));
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 18%, transparent), 0 12px 30px -8px var(--shadow);
+}
+#btn-mc-act-center.mc-notif-fab:focus-visible,
+.tab-settings-fab:focus-visible {
+  outline: none !important;
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 26%, transparent), 0 12px 30px -8px var(--shadow);
 }
 #btn-mc-act-center.mc-notif-fab #mc-act-badge {
   position: static !important;
@@ -13229,7 +13235,7 @@ body.light-mode .te-trow.st-err { color: #dc2626; }
   font-size: .63rem;
   box-shadow: none !important;
 }
-/* Slide-up drawer anchored directly to the top edge of #btn-mc-act-center */
+/* Upward slide-out drawer cleanly positioned 10px above the bottom-left pill (zero overlap) */
 #mc-act-center {
   position: fixed !important;
   inset-inline-start: auto !important;
@@ -13237,10 +13243,10 @@ body.light-mode .te-trow.st-err { color: #dc2626; }
   left: 18px !important;
   right: auto !important;
   top: auto !important;
-  bottom: 53px !important;
+  bottom: 64px !important;
   width: 378px;
   max-width: calc(100vw - 24px);
-  height: min(520px, calc(100vh - 140px)) !important;
+  height: min(520px, calc(100vh - 150px)) !important;
   max-height: 0 !important;
   z-index: 1360 !important;
   display: flex !important;
@@ -13248,30 +13254,41 @@ body.light-mode .te-trow.st-err { color: #dc2626; }
   opacity: 0;
   visibility: hidden;
   pointer-events: none;
-  border-radius: 20px 20px 20px 8px;
+  border-radius: 20px !important;
   transform-origin: bottom left;
-  transform: translateY(10px) scaleY(.82);
+  transform: translateY(14px) scale(.96);
   animation: none !important;
   transition:
-    max-height .32s cubic-bezier(.16, 1, .3, 1),
+    max-height .3s cubic-bezier(.16, 1, .3, 1),
     opacity .22s ease,
-    transform .32s cubic-bezier(.16, 1, .3, 1),
-    visibility .32s ease;
+    transform .3s cubic-bezier(.16, 1, .3, 1),
+    visibility .3s ease;
 }
 #mc-act-center.show {
-  max-height: min(520px, calc(100vh - 140px)) !important;
+  max-height: min(520px, calc(100vh - 150px)) !important;
   opacity: 1;
   visibility: visible;
   pointer-events: auto;
-  transform: translateY(0) scaleY(1);
+  transform: translateY(0) scale(1);
 }
-/* Live incoming notification cards stay strictly ABOVE the button (never overlap!) */
+#mc-act-center .mc-ac-head .btn {
+  height: 28px;
+  padding: 0 10px !important;
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: .72rem !important;
+  line-height: 1;
+  outline: none !important;
+}
+/* Live incoming notification cards stay strictly ABOVE the pill (never overlap!) */
 #mc-task-toasts {
   inset-inline-start: auto !important;
   inset-inline-end: auto !important;
   left: 18px !important;
   right: auto !important;
-  bottom: 68px !important;
+  bottom: 66px !important;
   z-index: 1350 !important;
 }
 @media (max-width: 860px) {
@@ -13288,15 +13305,15 @@ body.light-mode .te-trow.st-err { color: #dc2626; }
   }
   #mc-act-center {
     left: 12px !important;
-    bottom: 113px !important;
-    height: min(460px, calc(100vh - 190px)) !important;
+    bottom: 124px !important;
+    height: min(460px, calc(100vh - 200px)) !important;
   }
   #mc-act-center.show {
-    max-height: min(460px, calc(100vh - 190px)) !important;
+    max-height: min(460px, calc(100vh - 200px)) !important;
   }
   #mc-task-toasts {
     left: 12px !important;
-    bottom: 126px !important;
+    bottom: 124px !important;
   }
 }
 @media (max-width: 640px) {
@@ -13305,12 +13322,12 @@ body.light-mode .te-trow.st-err { color: #dc2626; }
     inset-inline-end: auto !important;
     left: 10px !important;
     right: 10px !important;
-    bottom: 113px !important;
+    bottom: 124px !important;
     width: auto !important;
-    height: min(420px, calc(100vh - 185px)) !important;
+    height: min(420px, calc(100vh - 196px)) !important;
   }
   #mc-act-center.show {
-    max-height: min(420px, calc(100vh - 185px)) !important;
+    max-height: min(420px, calc(100vh - 196px)) !important;
   }
   #mc-task-toasts {
     inset-inline-start: auto !important;
@@ -13318,7 +13335,7 @@ body.light-mode .te-trow.st-err { color: #dc2626; }
     left: 10px !important;
     right: 10px !important;
     width: auto !important;
-    bottom: 126px !important;
+    bottom: 124px !important;
   }
 }
 /* ═════════ SERVER REINSTALLED / HOST KEY CHANGED BUTTON (LIKE TUNNEL FOUND, DISTINCT AMBER-ORANGE) ═════════ */
@@ -13931,7 +13948,7 @@ body.light-mode .srv-vbtn.v-reinstalled {
       <div class="login-theme-drawer" id="login-apk-drawer" style="text-align:start;">
         <div class="flexw" style="justify-content:space-between; margin-bottom:8px;">
           <span style="font-size:.75rem; font-weight:800; color:var(--accent);" id="login-apk-title"><span class="mc-vi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="2" width="14" height="20" rx="2"/><line x1="12" y1="18" x2="12.01" y2="18"/></svg></span> Download MControl Android App</span>
-          <span class="badge b-ok mono" style="font-size:.64rem;">v1.0.4.18</span>
+          <span class="badge b-ok mono" style="font-size:.64rem;">v1.0.4.19</span>
         </div>
         <div style="display:grid; grid-template-columns:1fr 1fr; gap:6px;">
           <a id="lapk-stable-ir" class="btn btn-sky btn-sm" style="text-align:center; text-decoration:none; font-size:.72rem; padding:7px 8px;" href="https://c107328.parspack.net/c107328/MControl/MControl-Android-latest.apk" target="_blank" rel="noopener">🇮🇷 Stable (Iran)</a>
@@ -13973,7 +13990,7 @@ body.light-mode .srv-vbtn.v-reinstalled {
     </div>
     <button type="button" class="ver-bubble" id="nav-ver-bubble" onclick="openUpdateModal()" title="Version &amp; Updates">
       <span class="ver-dot" id="nav-ver-dot"></span>
-      <span class="mono" id="nav-ver-lbl">v1.0.4.18</span>
+      <span class="mono" id="nav-ver-lbl">v1.0.4.19</span>
       <span class="ver-upd-drawer" id="nav-ver-drawer">
         <span class="ver-upd-sep">•</span>
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5"/><path d="m5 12 7-7 7 7"/></svg>
@@ -15228,7 +15245,7 @@ body.light-mode .srv-vbtn.v-reinstalled {
                 <h4 style="color:var(--accent); margin:0;" id="apk-card-title"><span class="mc-vi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="2" width="14" height="20" rx="2"/><line x1="12" y1="18" x2="12.01" y2="18"/></svg></span> MControl Android App (APK)</h4>
                 <div class="hint" style="margin:3px 0 0;" id="apk-card-sub">Download native MControl Android app — Stable &amp; Rolling Beta from Iran Mirror or GitHub.</div>
               </div>
-              <span class="badge b-ok mono" id="apk-card-ver">v1.0.4.18</span>
+              <span class="badge b-ok mono" id="apk-card-ver">v1.0.4.19</span>
             </div>
             <div class="row2" style="gap:12px;">
               <!-- Stable Channel -->

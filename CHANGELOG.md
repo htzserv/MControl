@@ -1,3 +1,10 @@
+## v1.0.4.19 (Beta)
+- **Fix Notification Center Pill Geometry, Focus Ring & Drawer Gap (`web/index.html`):**
+  - Removed the asymmetric `border-top-left-radius` / `border-top-right-radius` override on `#btn-mc-act-center.mc-notif-fab.is-open` that distorted the pill into a bowl shape, keeping a clean, uniform `999px` pill identical to `Tab Settings` at all times.
+  - Removed the harsh double focus outline on `.mc-notif-fab` and `.tab-settings-fab`, replacing it with a subtle accent highlight.
+  - Separated `#mc-act-center` cleanly above the button (`bottom: 64px` with uniform `20px` corners, zero overlap) with a smooth upward slide-out animation and crisp uniform header action buttons (`Clear` / `✕`).
+  - Bumped 4-segment Beta version to `1.0.4.19` (Android `versionCode = 26`, PWA cache `mcontrol-pwa-v237`).
+
 ## v1.0.4.18 (Beta)
 - **Live Tunnel Editor — Role-Filtered Servers & Per-Side IPv4/IPv6 Selectors (`web/index.html`):**
   - Restricted **Entry Server (Iran)** strictly to Iran servers and **Exit Server (Foreign)** strictly to Foreign servers, while ALWAYS keeping both current tunnel servers pre-selected by default (even if one was deleted) so switching one side can never accidentally alter the other.
