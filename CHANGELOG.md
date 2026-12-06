@@ -1,3 +1,10 @@
+## v1.0.5.8 (Beta)
+- **Strict Single-Shot Server Speedtest (`internal/sshclient/ssh.go`, `internal/api/api.go`):**
+  - Eliminated multi-server retry loops in `BuildServerSpeedtestCmd`: each target (`iran` or `foreign`) now picks **exactly ONE** nearest reachable Ookla server and executes `speedtest` **once** (no 2x–4x repeated runs).
+  - For same-region tests (Iran node ➔ Iran, Foreign node ➔ Foreign), executes a single native `speedtest -f json` call and returns immediately.
+  - For cross-region tests, picks the single lowest-RTT reachable candidate via 1.2s parallel TCP probe and runs `speedtest -s <best_id> -f json` exactly once.
+  - Bumped 4-segment Beta version to `1.0.5.8` (Android `versionCode = 38`, PWA cache `mcontrol-pwa-v249`).
+
 ## v1.0.5.7 (Beta)
 - **Make Dual Server Speedtest 2–3x Faster (`internal/sshclient/ssh.go`, `internal/api/api.go`, `web/index.html`):**
   - Removed redundant 28s CSV retry on failed Ookla server IDs (previously doubled worst-case failure time to 56s per server) and tightened per-server test timeout to `18s` with max `2` candidate retries.

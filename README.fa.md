@@ -5,7 +5,7 @@
 **پنل یکپارچه مدیریت سرورها، تانل‌های چندموتوره و DNS (کلودفلر و آروان‌کلود)**  
 *طراحی‌شده با زبان طراحی MDesign • بک‌اند Go • وب‌اپلیکیشن PWA • اپلیکیشن اندروید*
 
-[![Version](https://img.shields.io/badge/version-v1.0.5.7-2563eb?style=for-the-badge)](./VERSION)
+[![Version](https://img.shields.io/badge/version-v1.0.5.8-2563eb?style=for-the-badge)](./VERSION)
 [![Go](https://img.shields.io/badge/Go-1.22+-00ADD8?style=for-the-badge&logo=go&logoColor=white)](https://go.dev)
 [![PWA](https://img.shields.io/badge/PWA-Ready-10b981?style=for-the-badge)](./web/manifest.json)
 [![Android](https://img.shields.io/badge/Android-APK-3DDC84?style=for-the-badge&logo=android&logoColor=white)](./app)
@@ -22,7 +22,7 @@
 
 **MControl** یک پنل مدیریتی سریع و خودمیزبان (Self-Hosted) برای مدیریت ناوگان سرورهای لینوکسی، ساخت و پایش تانل‌های پایدار بین سرورهای ایران و خارج، مدیریت خودکار دامنه‌ها روی **Cloudflare** و **ArvanCloud** و اتصال سریع ترمینال است.
 
-## امکانات کلیدی نسخه `v1.0.5.7`
+## امکانات کلیدی نسخه `v1.0.5.8`
 
 | بخش | قابلیت‌ها |
 | :--- | :--- |

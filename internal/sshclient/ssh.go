@@ -929,11 +929,17 @@ run_ookla_test() {
 }
 
 if [ -n "$SPD_BIN" ]; then
-  # 1. Same-region fast path: native auto-nearest Ookla (zero discovery overhead!)
+  # 1. Same-region: run native auto-nearest Ookla ONCE and finish (no multi-server retries!)
   if [ "$TARGET" = "$NODE_ROLE" ]; then
     if run_ookla_test "" "$TARGET"; then
       exit 0
     fi
+    if [ -n "$LAST_ERR" ]; then
+      echo "MC_SPD_ERR|${LAST_ERR}"
+    else
+      echo "MC_SPD_ERR|Ookla speedtest failed (${TARGET})"
+    fi
+    exit 0
   fi
 
   # 2. Collect candidates (skip -L on cross-region where -L only lists local servers!)
@@ -1032,16 +1038,13 @@ print(" ".join(out[:3]))
     done
   fi
 
-  # 4. Run official Ookla speedtest against top 2 nearest reachable servers
-  CNT=0
-  for sid in $SORTED_IDS; do
-    [ -z "$sid" ] && continue
-    CNT=$((CNT + 1))
-    [ "$CNT" -gt 2 ] && break
-    if run_ookla_test "$sid" "$TARGET"; then
+  # 4. Run official Ookla speedtest ONCE against the single nearest reachable server
+  BEST_ID=$(echo "$SORTED_IDS" | awk '{print $1}')
+  if [ -n "$BEST_ID" ]; then
+    if run_ookla_test "$BEST_ID" "$TARGET"; then
       exit 0
     fi
-  done
+  fi
 fi
 
 # 5. Fast Cloudflare fallback for Foreign (5MB down / 2MB up, 6s max)
