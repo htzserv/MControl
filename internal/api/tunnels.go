@@ -3631,9 +3631,7 @@ fi`, iranSrv.Name, forSrv.Name, sshclient.ShQuote(forSrv.Host), req.Port, dirLab
 		out = "Source node error: " + rIran.Err.Error()
 	}
 	if rFor.Err != nil {
-		out = "[Target listener warning: " + strings.TrimSpace(rFor.Output) + "]
-
-" + out
+		out = "[Target listener warning: " + strings.TrimSpace(rFor.Output) + "]\n\n" + out
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "port": req.Port, "output": out})
 }
