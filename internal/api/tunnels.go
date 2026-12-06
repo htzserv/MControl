@@ -1,6 +1,7 @@
 package api
 
 import (
+	"crypto/ecdh"
 	"crypto/rand"
 	"crypto/sha256"
 	"encoding/base64"
@@ -390,6 +391,31 @@ mc_check_conn() {
     return
   fi
   local tr_low="${tr,,}"
+  # Direct encrypted tunnels (GOST v3 / Xray Direct / Realm Direct — Iran -> Foreign): healthy when active socket/UDP peer exists, traffic flows, OR Foreign listener/host is reachable
+  if [ "$eng" = "gost" ] || [ "$eng" = "xray" ] || [ "$eng" = "realm" ]; then
+    if [ "${est_in:-0}" -gt 0 ] 2>/dev/null; then
+      echo "1|${est_in}|gost active"
+      return
+    fi
+    if [[ "$tr_low" == *"quic"* ]] && [ -n "$port" ] && [ "$port" -gt 0 ] 2>/dev/null; then
+      local gucnt
+      gucnt=$(ss -Hun "( sport = :$port or dport = :$port )" 2>/dev/null | awk '$5 !~ /^(\*|0\.0\.0\.0|\[::\]|::):/ {c++} END{print c+0}')
+      if [[ "$gucnt" =~ ^[0-9]+$ ]] && [ "$gucnt" -gt 0 ]; then
+        echo "1|${gucnt}|gost quic active"
+        return
+      fi
+    fi
+    if [ "${drx:-0}" -gt 0 ] 2>/dev/null; then
+      echo "1|1|gost rx active"
+      return
+    fi
+    if [ -n "$ms" ] && [ "$ms" != "N/A" ]; then
+      echo "1|1|gost listener reachable"
+      return
+    fi
+    echo "0|0|gost exit unreachable"
+    return
+  fi
   if [ "$eng" = "paqet" ] || [[ "$tr_low" == *"udp"* ]] || [[ "$tr_low" == *"quic"* ]] || [[ "$tr_low" == *"kcp"* ]]; then
     local ucnt=0
     if [ -n "$port" ] && [ "$port" -gt 0 ] 2>/dev/null; then
@@ -405,19 +431,6 @@ mc_check_conn() {
       return
     fi
     echo "0|0|no active udp peer"
-    return
-  fi
-  # GOST v3 direct tunnel (Iran -> Foreign): healthy when active socket exists OR Foreign listener probe succeeded
-  if [ "$eng" = "gost" ]; then
-    if [ "${est_in:-0}" -gt 0 ] 2>/dev/null; then
-      echo "1|${est_in}|gost active"
-      return
-    fi
-    if [ -n "$ms" ] && [ "$ms" != "N/A" ]; then
-      echo "1|1|gost listener reachable"
-      return
-    fi
-    echo "0|0|gost exit unreachable"
     return
   fi
   # TCP userspace tunnels (Backhaul / Rathole): require at least 1 healthy non-stalled established socket!
@@ -524,7 +537,7 @@ mc_check_conn() {
     [ -z "$MS" ] && [ -n %[4]s ] && MS=$(mc_ping_avg -6 "$DEV" %[4]s 1)
   fi`, sshclient.ShQuote(iface), sshclient.ShQuote(remotePub), sshclient.ShQuote(target), sshclient.ShQuote(v6Inner))
 				}
-			} else if t.Engine == "gost" && !isUDPLike && t.TunnelPort > 0 {
+			} else if (t.Engine == "gost" || t.Engine == "xray" || t.Engine == "realm") && !isUDPLike && t.TunnelPort > 0 {
 				// GOST v3 direct TCP/TLS tunnel (mwss / mtls / grpc): check established sockets; if idle, probe Foreign listener TCP RTT
 				probeBlock = fmt.Sprintf(`IFS='|' read -r EST_CNT MS < <(mc_tcp_health %d)
   EST_CNT="${EST_CNT:-0}"
@@ -1040,7 +1053,7 @@ print("SPEED={:.2f}".format(mbps))
 		eng = "backhaul"
 	}
 	switch eng {
-	case "backhaul", "rathole", "paqet", "gost", "gre", "ip6gre", "vxlan", "wireguard":
+	case "backhaul", "rathole", "paqet", "gost", "xray", "realm", "gre", "ip6gre", "vxlan", "wireguard":
 	default:
 		fail(w, http.StatusBadRequest, "unsupported protocol engine: "+eng)
 		return
@@ -1051,6 +1064,10 @@ print("SPEED={:.2f}".format(mbps))
 			trans = "tcp"
 		} else if eng == "gost" {
 			trans = "mwss"
+		} else if eng == "xray" {
+			trans = "reality"
+		} else if eng == "realm" {
+			trans = "tcp"
 		} else {
 			trans = "raw"
 		}
@@ -1759,9 +1776,9 @@ func (h *Handler) handleCreateTunnel(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	switch req.Engine {
-	case "backhaul", "rathole", "paqet", "gost", "gre", "ip6gre", "vxlan", "wireguard":
+	case "backhaul", "rathole", "paqet", "gost", "xray", "realm", "gre", "ip6gre", "vxlan", "wireguard":
 	default:
-		fail(w, http.StatusBadRequest, "unsupported engine (backhaul, rathole, paqet, gost, gre, ip6gre, vxlan, wireguard)")
+		fail(w, http.StatusBadRequest, "unsupported engine (backhaul, rathole, paqet, gost, xray, realm, gre, ip6gre, vxlan, wireguard)")
 		return
 	}
 	if req.TunnelPort <= 0 || req.TunnelPort > 65535 {
@@ -1779,7 +1796,7 @@ func (h *Handler) handleCreateTunnel(w http.ResponseWriter, r *http.Request) {
 	if req.IPMode == "dual" {
 		req.IPMode = "v4"
 	}
-	if req.Engine == "backhaul" || req.Engine == "rathole" || req.Engine == "paqet" || req.Engine == "gost" {
+	if req.Engine == "backhaul" || req.Engine == "rathole" || req.Engine == "paqet" || req.Engine == "gost" || req.Engine == "xray" || req.Engine == "realm" {
 		irV6 := strings.EqualFold(strings.TrimSpace(req.IranIPVer), "v6")
 		frV6 := strings.EqualFold(strings.TrimSpace(req.ForeignIPVer), "v6")
 		if req.IPMode == "v64" {
@@ -1841,7 +1858,7 @@ func (h *Handler) handleCreateTunnel(w http.ResponseWriter, r *http.Request) {
 		if v6F != "" {
 			forSrv.IPv6 = v6F
 		}
-		if req.Engine == "backhaul" || req.Engine == "rathole" || req.Engine == "paqet" || req.Engine == "gost" {
+		if req.Engine == "backhaul" || req.Engine == "rathole" || req.Engine == "paqet" || req.Engine == "gost" || req.Engine == "xray" || req.Engine == "realm" {
 			irHasV4 := isValidIPv4Addr(iranSrv.Host) || isPublicIPv4Addr(iranSrv.IPv4)
 			frHasV4 := isValidIPv4Addr(forSrv.Host) || isPublicIPv4Addr(forSrv.IPv4)
 			switch req.IPMode {
@@ -1986,7 +2003,7 @@ func (h *Handler) handleCreateTunnel(w http.ResponseWriter, r *http.Request) {
 							}
 						}
 					}
-					if ex.TunnelPort > 0 && ex.TunnelPort == req.TunnelPort && (req.Engine == "backhaul" || req.Engine == "rathole" || req.Engine == "paqet" || req.Engine == "gost") {
+					if ex.TunnelPort > 0 && ex.TunnelPort == req.TunnelPort && (req.Engine == "backhaul" || req.Engine == "rathole" || req.Engine == "paqet" || req.Engine == "gost" || req.Engine == "xray" || req.Engine == "realm") {
 						conflicts = append(conflicts, fmt.Sprintf("control port %d (used by active tunnel %q)", req.TunnelPort, ex.Name))
 					}
 				}
@@ -1997,7 +2014,7 @@ func (h *Handler) handleCreateTunnel(w http.ResponseWriter, r *http.Request) {
 			}
 			// Live listening-port check on Iran server via ss -tulnp
 			checkPorts := append([]int{}, portList...)
-			if (req.Engine == "backhaul" || req.Engine == "rathole" || req.Engine == "paqet" || req.Engine == "gost") && req.TunnelPort > 0 {
+			if (req.Engine == "backhaul" || req.Engine == "rathole" || req.Engine == "paqet" || req.Engine == "gost" || req.Engine == "xray" || req.Engine == "realm") && req.TunnelPort > 0 {
 				checkPorts = append(checkPorts, req.TunnelPort)
 			}
 			if liveBusy := h.probeBusyListeningPorts(iranSrv, checkPorts); len(liveBusy) > 0 {
@@ -2329,7 +2346,7 @@ func buildTunnelDeployScriptsCore(t *db.Tunnel, iran, foreign *db.Server, ports 
 			bindWild = "[::]"
 		}
 		dualStackPrep = "sysctl -w net.ipv6.conf.all.disable_ipv6=0 net.ipv6.conf.default.disable_ipv6=0 net.ipv6.bindv6only=0 >/dev/null 2>&1 || true\n"
-		if iranHasV6 && forHasV6 && (t.Engine == "backhaul" || t.Engine == "rathole" || t.Engine == "gost") {
+		if iranHasV6 && forHasV6 && (t.Engine == "backhaul" || t.Engine == "rathole" || t.Engine == "gost" || t.Engine == "xray" || t.Engine == "realm") {
 			iranAddr = iran.IPv6
 			forAddr = foreign.IPv6
 		} else {
@@ -2714,17 +2731,25 @@ echo "active"
 			srvSvcs.WriteString(fmt.Sprintf("\n[server.services.%s_%d]\ntype = %q\nbind_addr = \"%s:%d\"\n", svcType, p, svcType, svcBind, p))
 			cliSvcs.WriteString(fmt.Sprintf("\n[client.services.%s_%d]\ntype = %q\nlocal_addr = \"%s:%d\"\n", svcType, p, svcType, cliTarget, p))
 		}
+		rhTransType := "tcp"
+		rhExtraSecSrv := ""
+		rhExtraSecCli := ""
+		if baseTrans == "websocket" || baseTrans == "ws" {
+			rhTransType = "websocket"
+			rhExtraSecSrv = "\n[server.transport.websocket]\ntls = false\n"
+			rhExtraSecCli = "\n[client.transport.websocket]\ntls = false\n"
+		}
 		iranToml := fmt.Sprintf(`[server]
 bind_addr = "%s:%d"
 default_token = "%s"
 heartbeat_interval = %d
 
 [server.transport]
-type = "tcp"
+type = %q
 
 [server.transport.tcp]
 nodelay = %v
-%s`, bindWild, t.TunnelPort, t.Token, rhHB, rhNodelay, srvSvcs.String())
+%s%s`, bindWild, t.TunnelPort, t.Token, rhHB, rhTransType, rhNodelay, rhExtraSecSrv, srvSvcs.String())
 
 		forToml := fmt.Sprintf(`[client]
 remote_addr = "%s"
@@ -2733,11 +2758,11 @@ heartbeat_timeout = %d
 retry_interval = %d
 
 [client.transport]
-type = "tcp"
+type = %q
 
 [client.transport.tcp]
 nodelay = %v
-%s`, formatHostPort(iranAddr, t.TunnelPort), t.Token, rhTO, rhRetry, rhNodelay, cliSvcs.String())
+%s%s`, formatHostPort(iranAddr, t.TunnelPort), t.Token, rhTO, rhRetry, rhTransType, rhNodelay, rhExtraSecCli, cliSvcs.String())
 
 		makeRH := func(toml string) string {
 			return fmt.Sprintf(`set -e
@@ -2747,7 +2772,8 @@ BIN=$(command -v rathole 2>/dev/null || true)
 # Apply non-destructive runtime TCP tuning for high-throughput Rathole streams (matches MRathole/Hawshemi best defaults)
 modprobe tcp_bbr 2>/dev/null || true
 sysctl -w net.core.default_qdisc=fq net.ipv4.tcp_congestion_control=bbr >/dev/null 2>&1 || true
-sysctl -w net.ipv4.tcp_slow_start_after_idle=0 net.ipv4.tcp_mtu_probing=1 net.ipv4.tcp_fastopen=3 net.core.somaxconn=65535 net.core.rmem_max=16777216 net.core.wmem_max=16777216 >/dev/null 2>&1 || true
+sysctl -w net.ipv4.tcp_slow_start_after_idle=0 net.ipv4.tcp_mtu_probing=1 net.ipv4.tcp_fastopen=3 net.core.somaxconn=65535 net.core.netdev_max_backlog=65536 net.core.rmem_max=33554432 net.core.wmem_max=33554432 net.core.rmem_default=1048576 net.core.wmem_default=1048576 net.ipv4.tcp_window_scaling=1 net.ipv4.tcp_no_metrics_save=1 >/dev/null 2>&1 || true
+sysctl -w "net.ipv4.tcp_rmem=4096 1048576 33554432" "net.ipv4.tcp_wmem=4096 1048576 33554432" >/dev/null 2>&1 || true
 cat <<'EOF' > %s/%s.toml
 %s
 EOF
@@ -2833,9 +2859,9 @@ echo "active"
 			}
 		}
 
-		// Foreign exit default target host when no Virtual IPs are configured
+		// Foreign exit default target host when no Virtual IPs are configured (matches Backhaul/Rathole: [::1] only for v46!)
 		cliTarget := "127.0.0.1"
-		if ipMode == "v46" || ipMode == "v6" || ipMode == "6to6" {
+		if ipMode == "v46" {
 			cliTarget = "[::1]"
 		}
 		// Iran entry bind prefix: empty (":<port>") binds dual-stack IPv4+IPv6 with bindv6only=0
@@ -2921,8 +2947,8 @@ echo "active"
 
 		cleanGostIpt := fmt.Sprintf(`for ipt in iptables ip6tables; do
   command -v "$ipt" >/dev/null 2>&1 || continue
-  if "$ipt"-save -t filter 2>/dev/null | grep -q "%s"; then
-    "$ipt"-save -t filter 2>/dev/null | grep -v "%s" | "$ipt"-restore -w 5 -T filter 2>/dev/null || true
+  if "$ipt"-save -t filter 2>/dev/null | grep -qE "%s([^0-9]|$)"; then
+    "$ipt"-save -t filter 2>/dev/null | grep -vE "%s([^0-9]|$)" | "$ipt"-restore -w 5 -T filter 2>/dev/null || true
   fi
 done
 `, tag, tag)
@@ -2963,12 +2989,14 @@ cat <<EOF > /etc/systemd/system/%s.service
 Description=MControl GOST v3 Tunnel #%d (%s)
 After=network-online.target
 Wants=network-online.target
+StartLimitIntervalSec=0
 
 [Service]
 Type=simple
+IPAccounting=yes
 ExecStart=$BIN -C %s
 Restart=always
-RestartSec=3
+RestartSec=1
 LimitNOFILE=1048576
 
 [Install]
@@ -2987,6 +3015,602 @@ echo "active"
 		}
 		return makeGost(iranYaml, ""), makeGost(forYaml, openForPort)
 
+	case "xray":
+		// Xray Direct Tunnel (Iran Dokodemo-Door -> VLESS [REALITY / XHTTP / gRPC / TCP] -> Foreign Freedom)
+		// Zero extra binary (reuses installed xray core) + deterministic X25519 REALITY keys + full Virtual IP Architecture (mcvip<id> + Freedom Balancers)
+		trType := strings.ToLower(strings.TrimSpace(baseTrans))
+		switch trType {
+		case "reality", "xhttp", "grpc", "tcp":
+		default:
+			trType = "reality"
+		}
+		var exXr backhaulExtraOpts
+		if strings.TrimSpace(t.ExtraJSON) != "" {
+			_ = json.Unmarshal([]byte(t.ExtraJSON), &exXr)
+		}
+		sniClean := strings.TrimSpace(exXr.SNI)
+		sniClean = strings.NewReplacer("\"", "", "'", "", "\n", "", "\r", "", " ", "").Replace(sniClean)
+		if sniClean == "" {
+			sniClean = "www.cloudflare.com"
+		}
+		fpClean := strings.TrimSpace(exXr.UTLSFingerprint)
+		if fpClean == "" {
+			fpClean = "chrome"
+		}
+
+		// Deterministic UUIDv4, ShortID, and RFC7748 X25519 REALITY keypair derived from tunnel Token+ID
+		uh := sha256.Sum256([]byte("mc-xray-uuid:" + t.Token + ":" + strconv.FormatInt(t.ID, 10)))
+		uh[6] = (uh[6] & 0x0f) | 0x40
+		uh[8] = (uh[8] & 0x3f) | 0x80
+		xrUUID := fmt.Sprintf("%08x-%04x-%04x-%04x-%012x", uh[0:4], uh[4:6], uh[6:8], uh[8:10], uh[10:16])
+
+		sh := sha256.Sum256([]byte("mc-xray-sid:" + t.Token + ":" + strconv.FormatInt(t.ID, 10)))
+		xrShortID := hex.EncodeToString(sh[:4])
+
+		kSeed := sha256.Sum256([]byte("mc-xray-reality:" + t.Token + ":" + strconv.FormatInt(t.ID, 10)))
+		kSeed[0] &= 248
+		kSeed[31] &= 127
+		kSeed[31] |= 64
+		privObj, _ := ecdh.X25519().NewPrivateKey(kSeed[:])
+		xrPrivKey := base64.RawURLEncoding.EncodeToString(privObj.Bytes())
+		xrPubKey := base64.RawURLEncoding.EncodeToString(privObj.PublicKey().Bytes())
+
+		tag := fmt.Sprintf("mc_tun_%d", t.ID)
+		vipIface := fmt.Sprintf("mcvip%d", t.ID)
+		jsonPath := fmt.Sprintf("%s/%s.json", cfgDir, unit)
+
+		// Collect validated multi-range Virtual IPs & per-port VIP bindings
+		var vipTargets []string
+		seenVIP := map[string]bool{}
+		addVIP := func(raw string) {
+			ip := strings.TrimSpace(raw)
+			if isValidIPv4Addr(ip) && !seenVIP[ip] {
+				seenVIP[ip] = true
+				vipTargets = append(vipTargets, ip)
+			}
+		}
+		if strings.TrimSpace(t.VIPTargets) != "" {
+			for _, raw := range strings.Split(t.VIPTargets, ",") {
+				addVIP(raw)
+			}
+		}
+		portPinnedVIP := map[int]string{}
+		if len(exXr.VIPPortMap) > 0 {
+			for vip, pStr := range exXr.VIPPortMap {
+				if !isValidIPv4Addr(vip) {
+					continue
+				}
+				addVIP(vip)
+				if _, pList, perr := normalizePorts(pStr); perr == nil {
+					for _, pp := range pList {
+						portPinnedVIP[pp] = vip
+					}
+				}
+			}
+		}
+
+		cliTarget := "127.0.0.1"
+		if ipMode == "v46" {
+			cliTarget = "[::1]"
+		}
+		irListenAddr := "0.0.0.0"
+		if ipMode == "v6" || ipMode == "6to6" || (ipMode == "v64" && iranHasV6) {
+			irListenAddr = "::"
+		}
+		useForBalancer := len(vipTargets) > 1 && (t.LBMode == "roundrobin" || t.LBMode == "random" || t.LBMode == "lowest_ping" || t.LBMode == "lightest" || t.LBMode == "least_traffic")
+
+		// Build Iran Dokodemo-Door inbounds
+		irInbounds := make([]map[string]any, 0, len(ports))
+		for idxP, p := range ports {
+			dstHost := cliTarget
+			if pinned, ok := portPinnedVIP[p]; ok {
+				dstHost = pinned
+			} else if len(vipTargets) > 0 && !useForBalancer {
+				if t.LBMode == "port_split" {
+					dstHost = vipTargets[idxP%len(vipTargets)]
+				} else {
+					dstHost = vipTargets[0]
+				}
+			}
+			irInbounds = append(irInbounds, map[string]any{
+				"tag":      fmt.Sprintf("in-%d", p),
+				"listen":   irListenAddr,
+				"port":     p,
+				"protocol": "dokodemo-door",
+				"settings": map[string]any{
+					"address": dstHost,
+					"port":    p,
+					"network": "tcp,udp",
+				},
+			})
+		}
+
+		// Build streamSettings for Iran outbound & Foreign inbound
+		xrSockOpt := map[string]any{
+			"tcpFastOpen":          true,
+			"tcpNoDelay":           true,
+			"tcpKeepAliveInterval": 15,
+			"tcpKeepAliveIdle":     60,
+		}
+		irStream := map[string]any{"sockopt": xrSockOpt}
+		forStream := map[string]any{"sockopt": xrSockOpt}
+		vlessFlow := ""
+
+		switch trType {
+		case "reality":
+			vlessFlow = "xtls-rprx-vision"
+			irStream["network"] = "tcp"
+			irStream["security"] = "reality"
+			irStream["realitySettings"] = map[string]any{
+				"serverName":  sniClean,
+				"fingerprint": fpClean,
+				"publicKey":   xrPubKey,
+				"shortId":     xrShortID,
+				"spiderX":     "/",
+			}
+			forStream["network"] = "tcp"
+			forStream["security"] = "reality"
+			forStream["realitySettings"] = map[string]any{
+				"show":        false,
+				"dest":        sniClean + ":443",
+				"xver":        0,
+				"serverNames": []string{sniClean},
+				"privateKey":  xrPrivKey,
+				"shortIds":    []string{xrShortID},
+			}
+		case "xhttp":
+			xp := strings.TrimSpace(exXr.XHTTPPath)
+			if xp == "" {
+				xp = "/api/v1/stream"
+			}
+			if !strings.HasPrefix(xp, "/") {
+				xp = "/" + xp
+			}
+			irStream["network"] = "xhttp"
+			irStream["security"] = "reality"
+			irStream["xhttpSettings"] = map[string]any{"path": xp, "mode": "auto"}
+			irStream["realitySettings"] = map[string]any{
+				"serverName":  sniClean,
+				"fingerprint": fpClean,
+				"publicKey":   xrPubKey,
+				"shortId":     xrShortID,
+				"spiderX":     "/",
+			}
+			forStream["network"] = "xhttp"
+			forStream["security"] = "reality"
+			forStream["xhttpSettings"] = map[string]any{"path": xp, "mode": "auto"}
+			forStream["realitySettings"] = map[string]any{
+				"show":        false,
+				"dest":        sniClean + ":443",
+				"xver":        0,
+				"serverNames": []string{sniClean},
+				"privateKey":  xrPrivKey,
+				"shortIds":    []string{xrShortID},
+			}
+		case "grpc":
+			gs := strings.TrimSpace(exXr.GRPCServiceName)
+			if gs == "" {
+				gs = "mcgrpc"
+			}
+			irStream["network"] = "grpc"
+			irStream["security"] = "reality"
+			irStream["grpcSettings"] = map[string]any{"serviceName": gs, "multiMode": true}
+			irStream["realitySettings"] = map[string]any{
+				"serverName":  sniClean,
+				"fingerprint": fpClean,
+				"publicKey":   xrPubKey,
+				"shortId":     xrShortID,
+				"spiderX":     "/",
+			}
+			forStream["network"] = "grpc"
+			forStream["security"] = "reality"
+			forStream["grpcSettings"] = map[string]any{"serviceName": gs}
+			forStream["realitySettings"] = map[string]any{
+				"show":        false,
+				"dest":        sniClean + ":443",
+				"xver":        0,
+				"serverNames": []string{sniClean},
+				"privateKey":  xrPrivKey,
+				"shortIds":    []string{xrShortID},
+			}
+		default: // "tcp"
+			irStream["network"] = "tcp"
+			irStream["security"] = "none"
+			forStream["network"] = "tcp"
+			forStream["security"] = "none"
+		}
+
+		xrPolicy := map[string]any{
+			"levels": map[string]any{
+				"0": map[string]any{
+					"handshake":    4,
+					"connIdle":     300,
+					"uplinkOnly":   2,
+					"downlinkOnly": 5,
+					"bufferSize":   10240,
+				},
+			},
+		}
+
+		vlessUserCli := map[string]any{"id": xrUUID, "encryption": "none"}
+		vlessUserSrv := map[string]any{"id": xrUUID}
+		if vlessFlow != "" {
+			vlessUserCli["flow"] = vlessFlow
+			vlessUserSrv["flow"] = vlessFlow
+		}
+
+		iranCfgObj := map[string]any{
+			"log":      map[string]any{"loglevel": "warning"},
+			"policy":   xrPolicy,
+			"inbounds": irInbounds,
+			"outbounds": []map[string]any{
+				{
+					"tag":      "vless-out",
+					"protocol": "vless",
+					"settings": map[string]any{
+						"vnext": []map[string]any{
+							{
+								"address": forAddr,
+								"port":    t.TunnelPort,
+								"users":   []map[string]any{vlessUserCli},
+							},
+						},
+					},
+					"streamSettings": irStream,
+				},
+			},
+		}
+
+		forOutbounds := []map[string]any{
+			{
+				"tag":      "direct",
+				"protocol": "freedom",
+				"settings": map[string]any{"domainStrategy": "AsIs"},
+			},
+		}
+		forCfgObj := map[string]any{
+			"log":    map[string]any{"loglevel": "warning"},
+			"policy": xrPolicy,
+			"inbounds": []map[string]any{
+				{
+					"tag":      "vless-in",
+					"listen":   "::",
+					"port":     t.TunnelPort,
+					"protocol": "vless",
+					"settings": map[string]any{
+						"clients":    []map[string]any{vlessUserSrv},
+						"decryption": "none",
+					},
+					"streamSettings": forStream,
+				},
+			},
+		}
+		if useForBalancer {
+			for vi, vip := range vipTargets {
+				forOutbounds = append(forOutbounds, map[string]any{
+					"tag":      fmt.Sprintf("vip-%d", vi),
+					"protocol": "freedom",
+					"settings": map[string]any{"redirect": vip + ":0"},
+				})
+			}
+			balType := "roundRobin"
+			if t.LBMode == "random" {
+				balType = "random"
+			}
+			forCfgObj["routing"] = map[string]any{
+				"balancers": []map[string]any{
+					{
+						"tag":      "vip-lb",
+						"selector": []string{"vip-"},
+						"strategy": map[string]any{"type": balType},
+					},
+				},
+				"rules": []map[string]any{
+					{
+						"type":        "field",
+						"inboundTag":  []string{"vless-in"},
+						"ip":          []string{"127.0.0.1", "::1"},
+						"balancerTag": "vip-lb",
+					},
+					{
+						"type":        "field",
+						"inboundTag":  []string{"vless-in"},
+						"outboundTag": "direct",
+					},
+				},
+			}
+		}
+		forCfgObj["outbounds"] = forOutbounds
+
+		irJsonB, _ := json.MarshalIndent(iranCfgObj, "", "  ")
+		frJsonB, _ := json.MarshalIndent(forCfgObj, "", "  ")
+
+		cleanXrIpt := fmt.Sprintf(`for ipt in iptables ip6tables; do
+  command -v "$ipt" >/dev/null 2>&1 || continue
+  if "$ipt"-save -t filter 2>/dev/null | grep -qE "%s([^0-9]|$)"; then
+    "$ipt"-save -t filter 2>/dev/null | grep -vE "%s([^0-9]|$)" | "$ipt"-restore -w 5 -T filter 2>/dev/null || true
+  fi
+done
+`, tag, tag)
+
+		var forVipPrepXr strings.Builder
+		fmt.Fprintf(&forVipPrepXr, "ip link del %s 2>/dev/null || true\n", vipIface)
+		if len(vipTargets) > 0 {
+			forVipPrepXr.WriteString("modprobe dummy 2>/dev/null || true\n")
+			fmt.Fprintf(&forVipPrepXr, "ip link add %s type dummy 2>/dev/null || true\nip link set %s up 2>/dev/null || true\n", vipIface, vipIface)
+			forVipPrepXr.WriteString("sysctl -w net.ipv4.conf.all.route_localnet=1 >/dev/null 2>&1 || true\n")
+			for _, vip := range vipTargets {
+				fmt.Fprintf(&forVipPrepXr, "ip addr replace %s/32 dev %s 2>/dev/null || ip addr replace %s/32 dev lo 2>/dev/null || true\n", vip, vipIface, vip)
+			}
+		}
+
+		openForPortXr := fmt.Sprintf(`%s%siptables -w 2 -I INPUT -p tcp --dport %d -m comment --comment %s -j ACCEPT 2>/dev/null || true
+iptables -w 2 -I INPUT -p udp --dport %d -m comment --comment %s -j ACCEPT 2>/dev/null || true
+ip6tables -w 2 -I INPUT -p tcp --dport %d -m comment --comment %s -j ACCEPT 2>/dev/null || true
+ip6tables -w 2 -I INPUT -p udp --dport %d -m comment --comment %s -j ACCEPT 2>/dev/null || true
+`, cleanXrIpt, forVipPrepXr.String(), t.TunnelPort, sshclient.ShQuote(tag), t.TunnelPort, sshclient.ShQuote(tag), t.TunnelPort, sshclient.ShQuote(tag), t.TunnelPort, sshclient.ShQuote(tag))
+
+		makeXray := func(cfgJson, extraPrep string) string {
+			return fmt.Sprintf(`set -e
+BIN=$(command -v xray 2>/dev/null || true)
+[ -z "$BIN" ] && [ -x /usr/local/bin/xray ] && BIN="/usr/local/bin/xray"
+[ -n "$BIN" ] || { echo "Xray Core binary not installed! Run Setup -> Install Static Bundle first." >&2; exit 1; }
+sysctl -w net.ipv6.conf.all.disable_ipv6=0 net.ipv6.conf.default.disable_ipv6=0 net.ipv6.bindv6only=0 >/dev/null 2>&1 || true
+modprobe tcp_bbr 2>/dev/null || true
+sysctl -w net.core.default_qdisc=fq net.ipv4.tcp_congestion_control=bbr net.ipv4.tcp_slow_start_after_idle=0 net.ipv4.tcp_mtu_probing=1 net.ipv4.tcp_fastopen=3 net.core.rmem_max=33554432 net.core.wmem_max=33554432 net.core.rmem_default=1048576 net.core.wmem_default=1048576 net.core.somaxconn=65535 net.core.netdev_max_backlog=65536 net.ipv4.tcp_window_scaling=1 net.ipv4.tcp_no_metrics_save=1 >/dev/null 2>&1 || true
+sysctl -w "net.ipv4.tcp_rmem=4096 1048576 33554432" "net.ipv4.tcp_wmem=4096 1048576 33554432" >/dev/null 2>&1 || true
+%s%smkdir -p %s
+cat <<'EOF' > %s
+%s
+EOF
+cat <<EOF > /etc/systemd/system/%s.service
+[Unit]
+Description=MControl Xray Direct Tunnel #%d (%s)
+After=network-online.target
+Wants=network-online.target
+StartLimitIntervalSec=0
+
+[Service]
+Type=simple
+IPAccounting=yes
+ExecStart=$BIN run -c %s
+Restart=always
+RestartSec=1
+LimitNOFILE=1048576
+
+[Install]
+WantedBy=multi-user.target
+EOF
+systemctl daemon-reload
+systemctl enable %s.service
+systemctl restart %s.service
+sleep 1.4
+if ! systemctl is-active --quiet %s.service; then
+  journalctl -u %s.service -n 15 --no-pager -o cat >&2 || true
+  exit 1
+fi
+echo "active"
+`, dualStackPrep, extraPrep, cfgDir, jsonPath, cfgJson, unit, t.ID, t.Name, jsonPath, unit, unit, unit, unit)
+		}
+		return makeXray(string(irJsonB), ""), makeXray(string(frJsonB), openForPortXr)
+
+	case "realm":
+		// Realm Direct Tunnel (Rust ultra-lightweight zero-copy TCP+UDP / WS / TLS / WSS)
+		// Zero extra binary (reuses installed realm core) + full Virtual IP Architecture (mcvip<id> + Realm native extra_remotes & balance)
+		trType := strings.ToLower(strings.TrimSpace(baseTrans))
+		switch trType {
+		case "tcp", "ws", "tls", "wss":
+		default:
+			trType = "tcp"
+		}
+		var exRl backhaulExtraOpts
+		if strings.TrimSpace(t.ExtraJSON) != "" {
+			_ = json.Unmarshal([]byte(t.ExtraJSON), &exRl)
+		}
+		sniClean := strings.TrimSpace(exRl.SNI)
+		sniClean = strings.NewReplacer("\"", "", "'", "", "\n", "", "\r", "", " ", "", ";", "").Replace(sniClean)
+		if sniClean == "" {
+			sniClean = "www.cloudflare.com"
+		}
+
+		tag := fmt.Sprintf("mc_tun_%d", t.ID)
+		vipIface := fmt.Sprintf("mcvip%d", t.ID)
+		tomlPath := fmt.Sprintf("%s/%s.toml", cfgDir, unit)
+
+		var vipTargets []string
+		seenVIP := map[string]bool{}
+		addVIP := func(raw string) {
+			ip := strings.TrimSpace(raw)
+			if isValidIPv4Addr(ip) && !seenVIP[ip] {
+				seenVIP[ip] = true
+				vipTargets = append(vipTargets, ip)
+			}
+		}
+		if strings.TrimSpace(t.VIPTargets) != "" {
+			for _, raw := range strings.Split(t.VIPTargets, ",") {
+				addVIP(raw)
+			}
+		}
+		portPinnedVIP := map[int]string{}
+		if len(exRl.VIPPortMap) > 0 {
+			for vip, pStr := range exRl.VIPPortMap {
+				if !isValidIPv4Addr(vip) {
+					continue
+				}
+				addVIP(vip)
+				if _, pList, perr := normalizePorts(pStr); perr == nil {
+					for _, pp := range pList {
+						portPinnedVIP[pp] = vip
+					}
+				}
+			}
+		}
+
+		cliTarget := "127.0.0.1"
+		if ipMode == "v46" {
+			cliTarget = "[::1]"
+		}
+		irBindHost := "0.0.0.0"
+		if ipMode == "v6" || ipMode == "6to6" || (ipMode == "v64" && iranHasV6) {
+			irBindHost = "[::]"
+		}
+		forBindHost := "0.0.0.0"
+		if ipMode == "v6" || ipMode == "6to6" || forHasV6 {
+			forBindHost = "[::]"
+		}
+
+		useUDP := (trType == "tcp")
+		zeroCopyLine := ""
+		if trType == "tcp" {
+			zeroCopyLine = "zero_copy = true\n"
+		}
+		irTransLine, forTransLine := "", ""
+		switch trType {
+		case "ws":
+			irTransLine = fmt.Sprintf("remote_transport = \"ws;host=%s;path=/mcws\"\n", sniClean)
+			forTransLine = fmt.Sprintf("listen_transport = \"ws;host=%s;path=/mcws\"\n", sniClean)
+		case "tls":
+			irTransLine = fmt.Sprintf("remote_transport = \"tls;sni=%s;insecure\"\n", sniClean)
+			forTransLine = fmt.Sprintf("listen_transport = \"tls;servername=%s\"\n", sniClean)
+		case "wss":
+			irTransLine = fmt.Sprintf("remote_transport = \"ws;host=%s;path=/mcws;tls;sni=%s;insecure\"\n", sniClean, sniClean)
+			forTransLine = fmt.Sprintf("listen_transport = \"ws;host=%s;path=/mcws;tls;servername=%s\"\n", sniClean, sniClean)
+		}
+
+		// Map each forwarded port p[i] to a dedicated Foreign relay port (TunnelPort + i)
+		baseRelayPort := t.TunnelPort
+		if baseRelayPort+len(ports)-1 > 65535 {
+			baseRelayPort = 65535 - len(ports)
+			if baseRelayPort < 1024 {
+				baseRelayPort = 30000
+			}
+		}
+
+		var irEps, forEps strings.Builder
+		for idxP, p := range ports {
+			relayPort := baseRelayPort + idxP
+			fmt.Fprintf(&irEps, "\n[[endpoints]]\nlisten = \"%s:%d\"\nremote = %q\n%s", irBindHost, p, formatHostPort(forAddr, relayPort), irTransLine)
+
+			fmt.Fprintf(&forEps, "\n[[endpoints]]\nlisten = \"%s:%d\"\n", forBindHost, relayPort)
+			if pinned, ok := portPinnedVIP[p]; ok {
+				fmt.Fprintf(&forEps, "remote = \"%s:%d\"\n%s", pinned, p, forTransLine)
+			} else if len(vipTargets) == 0 {
+				fmt.Fprintf(&forEps, "remote = \"%s:%d\"\n%s", cliTarget, p, forTransLine)
+			} else if len(vipTargets) == 1 || t.LBMode == "" || t.LBMode == "none" {
+				fmt.Fprintf(&forEps, "remote = \"%s:%d\"\n%s", vipTargets[0], p, forTransLine)
+			} else if t.LBMode == "port_split" {
+				dst := vipTargets[idxP%len(vipTargets)]
+				fmt.Fprintf(&forEps, "remote = \"%s:%d\"\n%s", dst, p, forTransLine)
+			} else {
+				var extras []string
+				var weights []string
+				weights = append(weights, "1")
+				for _, dst := range vipTargets[1:] {
+					extras = append(extras, fmt.Sprintf("\"%s:%d\"", dst, p))
+					weights = append(weights, "1")
+				}
+				balAlgo := "roundrobin"
+				if t.LBMode == "random" {
+					balAlgo = "iphash"
+				}
+				fmt.Fprintf(&forEps, "remote = \"%s:%d\"\nextra_remotes = [%s]\nbalance = \"%s: %s\"\n%s",
+					vipTargets[0], p, strings.Join(extras, ", "), balAlgo, strings.Join(weights, ", "), forTransLine)
+			}
+		}
+
+		iranToml := fmt.Sprintf(`[log]
+level = "warn"
+
+[network]
+no_tcp = false
+use_udp = %v
+%stcp_timeout = 300
+udp_timeout = 30
+%s`, useUDP, zeroCopyLine, irEps.String())
+
+		forToml := fmt.Sprintf(`[log]
+level = "warn"
+
+[network]
+no_tcp = false
+use_udp = %v
+%stcp_timeout = 300
+udp_timeout = 30
+%s`, useUDP, zeroCopyLine, forEps.String())
+
+		cleanRlIpt := fmt.Sprintf(`for ipt in iptables ip6tables; do
+  command -v "$ipt" >/dev/null 2>&1 || continue
+  if "$ipt"-save -t filter 2>/dev/null | grep -qE "%s([^0-9]|$)"; then
+    "$ipt"-save -t filter 2>/dev/null | grep -vE "%s([^0-9]|$)" | "$ipt"-restore -w 5 -T filter 2>/dev/null || true
+  fi
+done
+`, tag, tag)
+
+		var forVipPrepRl strings.Builder
+		fmt.Fprintf(&forVipPrepRl, "ip link del %s 2>/dev/null || true\n", vipIface)
+		if len(vipTargets) > 0 {
+			forVipPrepRl.WriteString("modprobe dummy 2>/dev/null || true\n")
+			fmt.Fprintf(&forVipPrepRl, "ip link add %s type dummy 2>/dev/null || true\nip link set %s up 2>/dev/null || true\n", vipIface, vipIface)
+			forVipPrepRl.WriteString("sysctl -w net.ipv4.conf.all.route_localnet=1 >/dev/null 2>&1 || true\n")
+			for _, vip := range vipTargets {
+				fmt.Fprintf(&forVipPrepRl, "ip addr replace %s/32 dev %s 2>/dev/null || ip addr replace %s/32 dev lo 2>/dev/null || true\n", vip, vipIface, vip)
+			}
+		}
+
+		portSpec := strconv.Itoa(baseRelayPort)
+		if len(ports) > 1 {
+			portSpec = fmt.Sprintf("%d:%d", baseRelayPort, baseRelayPort+len(ports)-1)
+		}
+		openForPortRl := fmt.Sprintf(`%s%siptables -w 2 -I INPUT -p tcp --dport %s -m comment --comment %s -j ACCEPT 2>/dev/null || true
+iptables -w 2 -I INPUT -p udp --dport %s -m comment --comment %s -j ACCEPT 2>/dev/null || true
+ip6tables -w 2 -I INPUT -p tcp --dport %s -m comment --comment %s -j ACCEPT 2>/dev/null || true
+ip6tables -w 2 -I INPUT -p udp --dport %s -m comment --comment %s -j ACCEPT 2>/dev/null || true
+`, cleanRlIpt, forVipPrepRl.String(), portSpec, sshclient.ShQuote(tag), portSpec, sshclient.ShQuote(tag), portSpec, sshclient.ShQuote(tag), portSpec, sshclient.ShQuote(tag))
+
+		makeRealm := func(toml, extraPrep string) string {
+			return fmt.Sprintf(`set -e
+BIN=$(command -v realm 2>/dev/null || true)
+[ -z "$BIN" ] && [ -x /usr/local/bin/realm ] && BIN="/usr/local/bin/realm"
+[ -n "$BIN" ] || { echo "Realm binary not installed! Run Setup -> Install Static Bundle first." >&2; exit 1; }
+sysctl -w net.ipv6.conf.all.disable_ipv6=0 net.ipv6.conf.default.disable_ipv6=0 net.ipv6.bindv6only=0 >/dev/null 2>&1 || true
+modprobe tcp_bbr 2>/dev/null || true
+sysctl -w net.core.default_qdisc=fq net.ipv4.tcp_congestion_control=bbr net.ipv4.tcp_slow_start_after_idle=0 net.ipv4.tcp_mtu_probing=1 net.ipv4.tcp_fastopen=3 net.core.rmem_max=33554432 net.core.wmem_max=33554432 net.core.rmem_default=1048576 net.core.wmem_default=1048576 net.core.somaxconn=65535 net.core.netdev_max_backlog=65536 net.ipv4.tcp_window_scaling=1 net.ipv4.tcp_no_metrics_save=1 >/dev/null 2>&1 || true
+sysctl -w "net.ipv4.tcp_rmem=4096 1048576 33554432" "net.ipv4.tcp_wmem=4096 1048576 33554432" >/dev/null 2>&1 || true
+%s%smkdir -p %s
+cat <<'EOF' > %s
+%s
+EOF
+cat <<EOF > /etc/systemd/system/%s.service
+[Unit]
+Description=MControl Realm Direct Tunnel #%d (%s)
+After=network-online.target
+Wants=network-online.target
+StartLimitIntervalSec=0
+
+[Service]
+Type=simple
+IPAccounting=yes
+ExecStart=$BIN -c %s
+Restart=always
+RestartSec=1
+LimitNOFILE=1048576
+
+[Install]
+WantedBy=multi-user.target
+EOF
+systemctl daemon-reload
+systemctl enable %s.service
+systemctl restart %s.service
+sleep 1.4
+if ! systemctl is-active --quiet %s.service; then
+  journalctl -u %s.service -n 15 --no-pager -o cat >&2 || true
+  exit 1
+fi
+echo "active"
+`, dualStackPrep, extraPrep, cfgDir, tomlPath, toml, unit, t.ID, t.Name, tomlPath, unit, unit, unit, unit)
+		}
+		return makeRealm(iranToml, ""), makeRealm(forToml, openForPortRl)
+
 	case "paqet":
 		// Real Paqet uses YAML configs + `paqet run -c <file.yaml>` + raw NOTRACK & mangle RST DROP rules
 		// specifically on the raw-socket Paqet control link (TunnelPort), NOT on user forwarded TCP ports!
@@ -3003,8 +3627,8 @@ echo "active"
 			paqetServerHost = t.Subnet + ".2"
 		}
 		cleanPaqetIpt := fmt.Sprintf(`for tbl in raw mangle; do
-  if iptables-save -t "$tbl" 2>/dev/null | grep -q "%s"; then
-    iptables-save -t "$tbl" 2>/dev/null | grep -v "%s" | iptables-restore -w 5 -T "$tbl" 2>/dev/null || true
+  if iptables-save -t "$tbl" 2>/dev/null | grep -qE "%s([^0-9]|$)"; then
+    iptables-save -t "$tbl" 2>/dev/null | grep -vE "%s([^0-9]|$)" | iptables-restore -w 5 -T "$tbl" 2>/dev/null || true
   fi
 done
 `, tag, tag)
@@ -3012,6 +3636,9 @@ done
 		forCmd := fmt.Sprintf(`set -e
 BIN=$(command -v paqet 2>/dev/null || true)
 [ -n "$BIN" ] || { echo "Paqet binary not installed! Run Setup -> Install Static Bundle first." >&2; exit 1; }
+modprobe tcp_bbr 2>/dev/null || true
+sysctl -w net.core.default_qdisc=fq net.ipv4.tcp_congestion_control=bbr net.core.rmem_max=33554432 net.core.wmem_max=33554432 net.core.rmem_default=1048576 net.core.wmem_default=1048576 net.core.netdev_max_backlog=65536 >/dev/null 2>&1 || true
+sysctl -w "net.ipv4.tcp_rmem=4096 1048576 33554432" "net.ipv4.tcp_wmem=4096 1048576 33554432" >/dev/null 2>&1 || true
 mkdir -p %s
 IFACE=$(ip -4 route get 1.1.1.1 2>/dev/null | awk '{for(i=1;i<=NF;i++) if($i=="dev"){print $(i+1);exit}}')
 LIP=$(ip -4 route get 1.1.1.1 2>/dev/null | awk '{for(i=1;i<=NF;i++) if($i=="src"){print $(i+1);exit}}')
@@ -3035,10 +3662,10 @@ network:
     local_flag: ["PA"]
 transport:
   protocol: "kcp"
-  conn: 4
+  conn: 8
   kcp:
     key: "%s"
-    mode: "fast"
+    mode: "fast2"
     block: "aes-128-gcm"
     mtu: 1350
 EOF
@@ -3081,6 +3708,9 @@ echo "active"
 		iranCmd := fmt.Sprintf(`set -e
 BIN=$(command -v paqet 2>/dev/null || true)
 [ -n "$BIN" ] || { echo "Paqet binary not installed! Run Setup -> Install Static Bundle first." >&2; exit 1; }
+modprobe tcp_bbr 2>/dev/null || true
+sysctl -w net.core.default_qdisc=fq net.ipv4.tcp_congestion_control=bbr net.core.rmem_max=33554432 net.core.wmem_max=33554432 net.core.rmem_default=1048576 net.core.wmem_default=1048576 net.core.netdev_max_backlog=65536 >/dev/null 2>&1 || true
+sysctl -w "net.ipv4.tcp_rmem=4096 1048576 33554432" "net.ipv4.tcp_wmem=4096 1048576 33554432" >/dev/null 2>&1 || true
 mkdir -p %s
 PAQ_SRV=%s
 if ! [[ "$PAQ_SRV" =~ ^([0-9]{1,3}\.){3}[0-9]{1,3}$ ]]; then
@@ -3110,10 +3740,10 @@ server:
   addr: "${PAQ_SRV}:%d"
 transport:
   protocol: "kcp"
-  conn: 4
+  conn: 8
   kcp:
     key: "%s"
-    mode: "fast"
+    mode: "fast2"
     block: "aes-128-gcm"
     mtu: 1350
 EOF
@@ -3518,6 +4148,9 @@ sysctl -w net.ipv6.conf.default.disable_ipv6=0 >/dev/null 2>&1 || true
 sysctl -w net.ipv6.conf.all.forwarding=1 >/dev/null 2>&1 || true
 sysctl -w net.ipv4.conf.all.rp_filter=0 >/dev/null 2>&1 || true
 sysctl -w net.ipv4.conf.default.rp_filter=0 >/dev/null 2>&1 || true
+modprobe tcp_bbr 2>/dev/null || true
+sysctl -w net.core.default_qdisc=fq net.ipv4.tcp_congestion_control=bbr net.ipv4.tcp_slow_start_after_idle=0 net.ipv4.tcp_mtu_probing=1 net.ipv4.tcp_fastopen=3 net.core.somaxconn=65535 net.core.netdev_max_backlog=65536 net.core.rmem_max=33554432 net.core.wmem_max=33554432 net.core.rmem_default=1048576 net.core.wmem_default=1048576 net.ipv4.tcp_window_scaling=1 net.ipv4.tcp_no_metrics_save=1 >/dev/null 2>&1 || true
+sysctl -w "net.ipv4.tcp_rmem=4096 1048576 33554432" "net.ipv4.tcp_wmem=4096 1048576 33554432" >/dev/null 2>&1 || true
 modprobe ip_gre 2>/dev/null || true
 modprobe ip6_gre 2>/dev/null || true
 modprobe ipip 2>/dev/null || true
@@ -3531,6 +4164,7 @@ ip tunnel del %s 2>/dev/null || true
 %s%s
 ip addr replace %s dev %s
 ip link set %s mtu %d up
+ip link set %s txqueuelen 10000 2>/dev/null || true
 sysctl -w net.ipv4.conf.%s.rp_filter=0 >/dev/null 2>&1 || true
 %sfor tbl in nat raw mangle filter; do
   for ipt in iptables ip6tables; do
@@ -3561,7 +4195,7 @@ systemctl daemon-reload
 systemctl enable %s.service
 if ! systemctl restart %s.service 2>/dev/null; then journalctl -u %s.service -n 12 --no-pager -o cat >&2; exit 1; fi
 ip -br addr show %s
-`, cfgDir, cfgDir, unit, ifName, ifName, sitName, sitName, preCmd, linkCmd, cidr, ifName, ifName, mtuVal, ifName, vipCmd, tag, tag, extraRules, postCmd, cfgDir, unit, unit, t.ID, t.Name, cfgDir, unit, ifName, sitName, unit, unit, unit, ifName)
+`, cfgDir, cfgDir, unit, ifName, ifName, sitName, sitName, preCmd, linkCmd, cidr, ifName, ifName, mtuVal, ifName, ifName, vipCmd, tag, tag, extraRules, postCmd, cfgDir, unit, unit, t.ID, t.Name, cfgDir, unit, ifName, sitName, unit, unit, unit, ifName)
 		}
 		if ipMode == "dual" {
 			v6Ir := fmt.Sprintf("fd10:%x::1/64", t.ID)
@@ -3572,8 +4206,8 @@ ip -br addr show %s
 			fmt.Fprintf(&fr6, "\nip -6 addr replace %s dev %s 2>/dev/null || true\n", v6Fr, ifName)
 			fmt.Fprintf(&ir6, `if command -v ip6tables >/dev/null 2>&1; then
   for tbl in nat filter; do
-    if ip6tables-save -t "$tbl" 2>/dev/null | grep -q "%s"; then
-      ip6tables-save -t "$tbl" 2>/dev/null | grep -v "%s" | ip6tables-restore -w 5 -T "$tbl" 2>/dev/null || true
+    if ip6tables-save -t "$tbl" 2>/dev/null | grep -qE "%s([^0-9]|$)"; then
+      ip6tables-save -t "$tbl" 2>/dev/null | grep -vE "%s([^0-9]|$)" | ip6tables-restore -w 5 -T "$tbl" 2>/dev/null || true
     fi
   done
 `, tag, tag)
@@ -3648,7 +4282,7 @@ func (h *Handler) handleTunnelAction(w http.ResponseWriter, r *http.Request) {
 							}
 						}
 					}
-					if tun.TunnelPort > 0 && ex.TunnelPort == tun.TunnelPort && (tun.Engine == "backhaul" || tun.Engine == "rathole" || tun.Engine == "paqet" || tun.Engine == "gost") {
+					if tun.TunnelPort > 0 && ex.TunnelPort == tun.TunnelPort && (tun.Engine == "backhaul" || tun.Engine == "rathole" || tun.Engine == "paqet" || tun.Engine == "gost" || tun.Engine == "xray" || tun.Engine == "realm") {
 						confs = append(confs, fmt.Sprintf("control port %d (active tunnel %q)", tun.TunnelPort, ex.Name))
 					}
 				}
@@ -3766,9 +4400,12 @@ ip link del %s 2>/dev/null || true
 ip tunnel del %s 2>/dev/null || true
 ip link del %s 2>/dev/null || true
 for tbl in nat raw mangle filter; do
-  if iptables-save -t "$tbl" 2>/dev/null | grep -q "%s"; then
-    iptables-save -t "$tbl" 2>/dev/null | grep -v "%s" | iptables-restore -w 5 -T "$tbl" 2>/dev/null || true
-  fi
+  for ipt in iptables ip6tables; do
+    command -v "$ipt" >/dev/null 2>&1 || continue
+    if "$ipt"-save -t "$tbl" 2>/dev/null | grep -qE "%s([^0-9]|$)"; then
+      "$ipt"-save -t "$tbl" 2>/dev/null | grep -vE "%s([^0-9]|$)" | "$ipt"-restore -w 5 -T "$tbl" 2>/dev/null || true
+    fi
+  done
 done
 systemctl daemon-reload 2>/dev/null || true
 echo "Cleaned."`, unit, unit, unit, ifName, ifName, sitName, sitName, vipName, tag, tag)
@@ -3847,8 +4484,8 @@ echo "iperf3 listener ready on :%d"`,
 	cleanupFor := fmt.Sprintf(`if [ -f %s ]; then kill $(cat %s) 2>/dev/null || true; rm -f %s; fi
 for ipt in iptables ip6tables; do
   command -v "$ipt" >/dev/null 2>&1 || continue
-  if "$ipt"-save -t filter 2>/dev/null | grep -q "%s"; then
-    "$ipt"-save -t filter 2>/dev/null | grep -v "%s" | "$ipt"-restore -w 5 -T filter 2>/dev/null || true
+  if "$ipt"-save -t filter 2>/dev/null | grep -qE "%s([^0-9]|$)"; then
+    "$ipt"-save -t filter 2>/dev/null | grep -vE "%s([^0-9]|$)" | "$ipt"-restore -w 5 -T filter 2>/dev/null || true
   fi
 done`, ltPid, ltPid, ltPid, ltTag, ltTag)
 	defer func() {
@@ -4188,7 +4825,7 @@ fi`, unit, unit, t.TunnelPort, unit)
 fi`, unit, unit, ifName, unit)
 					}
 					forHeal := fmt.Sprintf(`if [ -f /etc/systemd/system/%s ]; then systemctl is-active --quiet %s || systemctl restart %s; fi`, unit, unit, unit)
-					if t.Engine == "paqet" || t.Engine == "gost" {
+					if t.Engine == "paqet" || t.Engine == "gost" || t.Engine == "xray" || t.Engine == "realm" {
 						forHeal = fmt.Sprintf(`if [ -f /etc/systemd/system/%s ]; then
   if ! systemctl is-active --quiet %s || ! ss -H -tuln "sport = :%d" 2>/dev/null | grep -q .; then
     systemctl restart %s

@@ -217,6 +217,10 @@ func (h *Handler) handleUpdateTunnel(w http.ResponseWriter, r *http.Request) {
 				baseTr = "tcp"
 			} else if tun.Engine == "gost" {
 				baseTr = "mwss"
+			} else if tun.Engine == "xray" {
+				baseTr = "reality"
+			} else if tun.Engine == "realm" {
+				baseTr = "tcp"
 			} else {
 				baseTr = "raw"
 			}
@@ -304,7 +308,7 @@ func (h *Handler) handleUpdateTunnel(w http.ResponseWriter, r *http.Request) {
 					}
 				}
 			}
-			if tun.TunnelPort > 0 && ex.TunnelPort == tun.TunnelPort && (tun.Engine == "backhaul" || tun.Engine == "rathole" || tun.Engine == "paqet" || tun.Engine == "gost") {
+			if tun.TunnelPort > 0 && ex.TunnelPort == tun.TunnelPort && (tun.Engine == "backhaul" || tun.Engine == "rathole" || tun.Engine == "paqet" || tun.Engine == "gost" || tun.Engine == "xray" || tun.Engine == "realm") {
 				confs = append(confs, fmt.Sprintf("control port %d (active tunnel %q)", tun.TunnelPort, ex.Name))
 			}
 		}
@@ -349,9 +353,12 @@ ip tunnel del %s 2>/dev/null || true
 ip link del %s 2>/dev/null || true
 ip tunnel del %s 2>/dev/null || true
 for tbl in nat raw mangle filter; do
-  if iptables-save -t "$tbl" 2>/dev/null | grep -q "%s"; then
-    iptables-save -t "$tbl" 2>/dev/null | grep -v "%s" | iptables-restore -w 5 -T "$tbl" 2>/dev/null || true
-  fi
+  for ipt in iptables ip6tables; do
+    command -v "$ipt" >/dev/null 2>&1 || continue
+    if "$ipt"-save -t "$tbl" 2>/dev/null | grep -qE "%s([^0-9]|$)"; then
+      "$ipt"-save -t "$tbl" 2>/dev/null | grep -vE "%s([^0-9]|$)" | "$ipt"-restore -w 5 -T "$tbl" 2>/dev/null || true
+    fi
+  done
 done
 systemctl daemon-reload 2>/dev/null || true`, oldUnit, oldUnit, oldUnit, oldIf, oldIf, oldSit, oldSit, oldTag, oldTag)
 		var rmIDs []int64
@@ -441,9 +448,12 @@ ip tunnel del %s 2>/dev/null || true
 ip link del %s 2>/dev/null || true
 ip tunnel del %s 2>/dev/null || true
 for tbl in nat raw mangle filter; do
-  if iptables-save -t "$tbl" 2>/dev/null | grep -q "%s"; then
-    iptables-save -t "$tbl" 2>/dev/null | grep -v "%s" | iptables-restore -w 5 -T "$tbl" 2>/dev/null || true
-  fi
+  for ipt in iptables ip6tables; do
+    command -v "$ipt" >/dev/null 2>&1 || continue
+    if "$ipt"-save -t "$tbl" 2>/dev/null | grep -qE "%s([^0-9]|$)"; then
+      "$ipt"-save -t "$tbl" 2>/dev/null | grep -vE "%s([^0-9]|$)" | "$ipt"-restore -w 5 -T "$tbl" 2>/dev/null || true
+    fi
+  done
 done
 systemctl daemon-reload 2>/dev/null || true`, u, u, u, ifN, ifN, sitN, sitN, tg, tg)
 			for _, nid := range []int64{entry.applied.IranServerID, entry.applied.ForeignServerID} {

@@ -834,7 +834,7 @@ func (h *Handler) deleteTunnelInternal(id int64) string {
 rm -f /etc/systemd/system/%s.service /etc/mcontrol/tunnels/%s.toml /etc/mcontrol/tunnels/%s.sh /etc/mcontrol/tunnels/%s.yaml
 ip link del %s 2>/dev/null || true
 ip tunnel del %s 2>/dev/null || true
-for tbl in nat raw mangle; do iptables-save -t "$tbl" | grep -v "%s" | iptables-restore -T "$tbl" 2>/dev/null || true; done
+TAG_DEL="%s"; for tbl in nat raw mangle filter; do for ipt in iptables ip6tables; do command -v "$ipt" >/dev/null 2>&1 || continue; if "$ipt"-save -t "$tbl" 2>/dev/null | grep -qE "${TAG_DEL}([^0-9]|$)"; then "$ipt"-save -t "$tbl" 2>/dev/null | grep -vE "${TAG_DEL}([^0-9]|$)" | "$ipt"-restore -w 5 -T "$tbl" 2>/dev/null || true; fi; done; done
 systemctl daemon-reload`, unit, unit, unit, unit, unit, ifName, ifName, tag)
 	if iranSrv != nil {
 		_ = h.runOnServer(iranSrv, cleanCmd, 15*time.Second)

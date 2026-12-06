@@ -1,3 +1,26 @@
+## v1.0.5.17 (Beta)
+- **Add Xray Direct Tunnel Engine (`reality`, `xhttp`, `grpc`, `tcp`) + Virtual IP Architecture (`internal/api/tunnels.go`, `internal/api/ops.go`, `internal/api/smart_tunnel.go`, `internal/api/msmart.go`, `web/index.html`):**
+  - Zero extra binaries — uses the existing installed `xray` core to build direct Iran ➔ Foreign VLESS tunnels (`dokodemo-door` ➔ `vless` ➔ `freedom`) with deterministic X25519 REALITY keys (`crypto/ecdh`), UUIDv4, ShortID, XTLS Vision, XHTTP+REALITY, gRPC+REALITY, and lightweight raw TCP.
+  - Full **Virtual IP Architecture** (`mcvip<id>` dummy interface on Foreign + per-port `Port Split` / pinned VIP maps + native Xray `routing.balancers` `roundRobin`/`random` with `freedom` redirect outbounds) + 32 MB BBR tuning and 10 MB Xray connection buffers.
+- **Add Realm Direct Tunnel Engine (`tcp`, `ws`, `tls`, `wss`) + Virtual IP Architecture (`internal/api/tunnels.go`, `internal/api/ops.go`, `internal/api/smart_tunnel.go`, `internal/api/msmart.go`, `web/index.html`):**
+  - Zero extra binaries — uses the existing installed Rust `realm` binary for near wire-speed zero-copy (`splice()`) TCP+UDP forwarding and encrypted `ws` / `tls` / `wss` direct tunnels with automatic port-range firewall rules and 32 MB BBR tuning.
+  - Full **Virtual IP Architecture** (`mcvip<id>` dummy interface on Foreign + `Port Split`, pinned VIP maps, and native Realm `extra_remotes` + `balance` load balancing).
+- **Distinct Protocol Colors & Full MSmart / Smart Tunnel Integration (`web/index.html`, `internal/api/smart_tunnel.go`, `internal/api/msmart.go`):**
+  - Added distinct Mint-Teal (`#2dd4bf` / `#0f766e`) styling for **Xray Direct**, Amber-Gold (`#fbbf24` / `#b45309`) styling for **Realm Direct**, and fixed Light-Mode + card-edge accent styling for **GOST v3** (`#a3e635` / `#4d7c0f`).
+  - Wired both `xray` and `realm` into `+ New Tunnel` (Ranked #1–#9 + Pro Virtual IP drawer), Tunnel Wizard, Live Tunnel Editor, MSmart Benchmark, Smart Tunnel auto/manual tester, live idle-aware health probing, and `.json` config inspection (`internal/api/setup.go`).
+  - Bumped 4-segment Beta version to `1.0.5.17` (Android `versionCode = 47`, PWA cache `mcontrol-pwa-v258`).
+
+## v1.0.5.16 (Beta)
+- **Full-Fleet Tunnel Speed Audit & Gigabit Tuning (`internal/api/tunnels.go`):**
+  - **Kernel Tunnels (`GRE` / `IP6GRE` / `VXLAN` / `WireGuard` / `IPIP`):** Added full 32 MB BBR (`fq` + `bbr`, `rmem_max`/`wmem_max=32MB`, `tcp_rmem`/`tcp_wmem`, `tcp_mtu_probing=1`, `tcp_slow_start_after_idle=0`, `netdev_max_backlog=65536`) plus `txqueuelen 10000` on tunnel interfaces to eliminate burst drops on fresh VPSes.
+  - **Rathole:** Upgraded socket buffers from 16 MB to full 32 MB BBR tuning (`tcp_rmem`/`tcp_wmem` + `netdev_max_backlog=65536`) and fixed real `websocket` transport generation when selected (previously hardcoded to `tcp`).
+  - **Paqet:** Added 32 MB BBR/UDP socket buffer tuning (`rmem_max`/`wmem_max=32MB`, `netdev_max_backlog=65536`) and increased KCP parallel connections (`conn: 8`, `mode: "fast2"`).
+- **Critical Multi-File Bug Fixes (`internal/api/tunnels.go`, `internal/api/ops.go`, `internal/api/server_replace.go`, `internal/api/adopt.go`, `internal/api/telegram.go`, `web/index.html`):**
+  - **Fix Firewall Prefix-Collision Outage (`mc_tun_1` wiping `mc_tun_10`–`19`):** Replaced all plain `grep -v "mc_tun_<id>"` rules across 5 Go files with exact word-boundary regex `grep -vE 'mc_tun_<id>([^0-9]|$)'` and added `ip6tables` + `mcvip<id>` cleanup on tunnel delete/update/replace.
+  - **Fix GOST v3 Live Traffic, IPv6 Exit & QUIC Health:** Added `IPAccounting=yes` and `StartLimitIntervalSec=0` to GOST systemd units so live `↓/↑` speed renders accurately; fixed GOST IPv6 (`v6`) exit target from `[::1]` to `127.0.0.1` (using `[::1]` only in `v46` mode like Backhaul/Rathole); fixed false `DISCONNECTED` status on idle GOST QUIC tunnels.
+  - **Fix GOST v3 Card Accent Rendering (`web/index.html`):** Applied `.is-eng-gost` onto the actual `.srv-row-wrap` tunnel card container so the Electric-Lime border/stripe displays on GOST tunnels.
+  - Bumped 4-segment Beta version to `1.0.5.16` (Android `versionCode = 46`, PWA cache `mcontrol-pwa-v257`).
+
 ## v1.0.5.15 (Beta)
 - **GOST v3 Virtual IP Architecture (`internal/api/tunnels.go`, `internal/api/setup.go`, `web/index.html`):**
   - Added full Multi-Range Virtual IP support (`10.x` / `172.16-31.x` / `192.168.x`) for **GOST v3** tunnels across `+ New Tunnel` (Pro drawer), Tunnel Wizard, and Live Tunnel Editor (`vip_targets`, `vip_port_map`, `lb_mode`).

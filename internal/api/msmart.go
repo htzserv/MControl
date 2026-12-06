@@ -1562,7 +1562,7 @@ echo "SINK_ERR=$(tail -n 2 %[1]s/sink.log 2>/dev/null | tr '\n' ' ')"
 			}
 			iranDeploy, forDeploy := buildTunnelDeployScripts(tun, iran, foreign, []int{candDataPort})
 			fwOpen := benchFwOpenScript(candCtrlPort, fwTag, true)
-			if c.Engine == "gost" {
+			if c.Engine == "gost" || c.Engine == "xray" || c.Engine == "realm" {
 				rF = h.runOnServer(foreign, benchBasePrep+fwOpen+forDeploy, 35*time.Second)
 				if rF.Err == nil {
 					rI = h.runOnServer(iran, benchBasePrep+fwOpen+iranDeploy, 35*time.Second)

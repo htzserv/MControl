@@ -589,8 +589,12 @@ func (h *Handler) runSmartTunnelJob(iran, foreign *db.Server, customName, normPo
 			if tr == "" {
 				if eng == "gre" || eng == "ip6gre" || eng == "wireguard" {
 					tr = "raw"
-				} else if eng == "gost" {
+				} else if eng == "gost" || eng == "xray" || eng == "realm" {
 					tr = "mwss"
+				} else if eng == "xray" {
+					tr = "reality"
+				} else if eng == "realm" {
+					tr = "tcp"
 				} else {
 					tr = "tcp"
 				}
@@ -638,6 +642,20 @@ func (h *Handler) runSmartTunnelJob(iran, foreign *db.Server, customName, normPo
 			userspacePool = append(userspacePool,
 				BenchCandidate{Engine: "gost", Transport: "mwss", IPMode: stack, Underlay: "ip", Label: "GOST mWSS (" + stackTag + ")"},
 				BenchCandidate{Engine: "gost", Transport: "mtls", IPMode: stack, Underlay: "ip", Label: "GOST mTLS (" + stackTag + ")"},
+			)
+		}
+		if strings.Contains(strings.ToLower(iran.InstalledTools), "xray") &&
+			strings.Contains(strings.ToLower(foreign.InstalledTools), "xray") {
+			userspacePool = append(userspacePool,
+				BenchCandidate{Engine: "xray", Transport: "reality", IPMode: stack, Underlay: "ip", Label: "Xray REALITY (" + stackTag + ")"},
+				BenchCandidate{Engine: "xray", Transport: "xhttp", IPMode: stack, Underlay: "ip", Label: "Xray XHTTP (" + stackTag + ")"},
+			)
+		}
+		if strings.Contains(strings.ToLower(iran.InstalledTools), "realm") &&
+			strings.Contains(strings.ToLower(foreign.InstalledTools), "realm") {
+			userspacePool = append(userspacePool,
+				BenchCandidate{Engine: "realm", Transport: "tcp", IPMode: stack, Underlay: "ip", Label: "Realm TCP (" + stackTag + ")"},
+				BenchCandidate{Engine: "realm", Transport: "wss", IPMode: stack, Underlay: "ip", Label: "Realm WSS (" + stackTag + ")"},
 			)
 		}
 		smartShuffleCandidates(userspacePool)
@@ -1427,7 +1445,7 @@ func (h *Handler) handleMSmartSingleTest(w http.ResponseWriter, r *http.Request)
 		eng = "backhaul"
 	}
 	switch eng {
-	case "backhaul", "rathole", "paqet", "gost", "gre", "ip6gre", "vxlan", "wireguard":
+	case "backhaul", "rathole", "paqet", "gost", "xray", "realm", "gre", "ip6gre", "vxlan", "wireguard":
 	default:
 		fail(w, http.StatusBadRequest, "unsupported engine: "+eng)
 		return
@@ -1442,6 +1460,10 @@ func (h *Handler) handleMSmartSingleTest(w http.ResponseWriter, r *http.Request)
 			trans = "kcp"
 		} else if eng == "gost" {
 			trans = "mwss"
+		} else if eng == "xray" {
+			trans = "reality"
+		} else if eng == "realm" {
+			trans = "tcp"
 		} else {
 			trans = "raw"
 		}
@@ -1476,7 +1498,7 @@ func (h *Handler) handleMSmartSingleTest(w http.ResponseWriter, r *http.Request)
 		trans == "mwss" || trans == "mtls"
 
 	label := strings.ToUpper(eng)
-	if isEphemDirect || eng == "paqet" || eng == "gost" {
+	if isEphemDirect || eng == "paqet" || eng == "gost" || eng == "xray" || eng == "realm" {
 		label += " " + strings.ToUpper(trans)
 	}
 	label += " (" + strings.ToUpper(ipMode) + ")"

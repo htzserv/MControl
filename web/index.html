@@ -5314,7 +5314,7 @@ body.tp-srv-grid #tab-servers .srv-row-wrap.open {
 }
 
 /* ═══════════════════════════════════════════════════════════════════════════
-   MControl v1.0.5.15 — Comprehensive Responsive & Mobile-First Layout System
+   MControl v1.0.5.17 — Comprehensive Responsive & Mobile-First Layout System
    ═══════════════════════════════════════════════════════════════════════════ */
 html, body {
   max-width: 100%;
@@ -6563,6 +6563,11 @@ body.tp-dc-cols-4 .dc-srv-grid { grid-template-columns: repeat(4, minmax(0, 1fr)
 .tun-eng-badge.eng-rathole   { --tun-c: #ff3864; }
 .tun-eng-badge.eng-paqet     { --tun-c: #a78bfa; }
 .tun-eng-badge.eng-gost      { --tun-c: #a3e635; }
+.tun-eng-badge.eng-xray      { --tun-c: #2dd4bf; }
+.tun-eng-badge.eng-realm     { --tun-c: #fbbf24; }
+.srv-row-wrap.is-eng-gost  { border-color: color-mix(in srgb, #a3e635 42%, var(--border)) !important; box-shadow: inset 3px 0 0 #a3e635; }
+.srv-row-wrap.is-eng-xray  { border-color: color-mix(in srgb, #2dd4bf 42%, var(--border)) !important; box-shadow: inset 3px 0 0 #2dd4bf; }
+.srv-row-wrap.is-eng-realm { border-color: color-mix(in srgb, #fbbf24 42%, var(--border)) !important; box-shadow: inset 3px 0 0 #fbbf24; }
 
 /* Readable High-Contrast Palette (Light Mode) */
 body.light-mode .tun-eng-badge.eng-gre,
@@ -6574,6 +6579,12 @@ body.light-mode .tun-eng-badge.eng-ipip      { --tun-c: #9a6b00; }
 body.light-mode .tun-eng-badge.eng-wireguard { --tun-c: #047857; }
 body.light-mode .tun-eng-badge.eng-rathole   { --tun-c: #be123c; }
 body.light-mode .tun-eng-badge.eng-paqet     { --tun-c: #5b21b6; }
+body.light-mode .tun-eng-badge.eng-gost      { --tun-c: #4d7c0f; }
+body.light-mode .tun-eng-badge.eng-xray      { --tun-c: #0f766e; }
+body.light-mode .tun-eng-badge.eng-realm     { --tun-c: #b45309; }
+body.light-mode .srv-row-wrap.is-eng-gost  { border-color: color-mix(in srgb, #4d7c0f 38%, var(--border)) !important; box-shadow: inset 3px 0 0 #4d7c0f; }
+body.light-mode .srv-row-wrap.is-eng-xray  { border-color: color-mix(in srgb, #0f766e 38%, var(--border)) !important; box-shadow: inset 3px 0 0 #0f766e; }
+body.light-mode .srv-row-wrap.is-eng-realm { border-color: color-mix(in srgb, #b45309 38%, var(--border)) !important; box-shadow: inset 3px 0 0 #b45309; }
 
 /* Live Ping, Status & Speed Pills — Base Theme-Neutral Styling */
 .tun-ping-pill {
@@ -13433,7 +13444,7 @@ body.light-mode .srv-vbtn.v-reinstalled {
 .ri-choice-btn span { font-size: .74rem; color: var(--muted); line-height: 1.45; }
 
 
-/* ═════════ v1.0.5.15 WEB-APP & PWA LAYERING, RTL, SAFE-AREA & LIGHT-MODE POLISH ═════════ */
+/* ═════════ v1.0.5.17 WEB-APP & PWA LAYERING, RTL, SAFE-AREA & LIGHT-MODE POLISH ═════════ */
 /* 1. Harmonized z-index hierarchy:
       #chrome = 1000 < floating pills/drawer/toasts (1040-1060) < ALL modals & sidebars (1120-2000) < Login/Setup (3000) */
 #btn-mc-act-center.mc-notif-fab {
@@ -13573,7 +13584,7 @@ body.light-mode .ri-del-lbl { color: #dc2626; }
 }
 
 
-/* ═════════ v1.0.5.15 60FPS ANIMATION PERF & EXACT SPEED/PING UNIT CASING ═════════ */
+/* ═════════ v1.0.5.17 60FPS ANIMATION PERF & EXACT SPEED/PING UNIT CASING ═════════ */
 /* 1. Pure GPU-composited slide-up for #mc-act-center (zero max-height layout thrashing; zero blur cost when closed) */
 #mc-act-center {
   max-height: none !important;
@@ -13606,7 +13617,7 @@ body.light-mode .ri-del-lbl { color: #dc2626; }
 }
 
 
-/* ═════════ v1.0.5.15 SERVERS TAB 60FPS GPU & LAYOUT CONTAINMENT ═════════ */
+/* ═════════ v1.0.5.17 SERVERS TAB 60FPS GPU & LAYOUT CONTAINMENT ═════════ */
 /* 1. Eliminate 100+ nested backdrop-filter layers on server cards & action buttons */
 .srv-row-wrap {
   backdrop-filter: none !important;
@@ -13654,7 +13665,7 @@ body:not(.tp-srv-noanim).tp-srv-grid #tab-servers .srv-row-wrap.srv-anim-close {
 }
 
 
-/* ═════════ v1.0.5.15 INLINE DUAL SPEEDTEST (IRAN + FOREIGN) IN SERVER CARD ═════════ */
+/* ═════════ v1.0.5.17 INLINE DUAL SPEEDTEST (IRAN + FOREIGN) IN SERVER CARD ═════════ */
 .srv-spd-head {
   display: flex;
   align-items: center;
@@ -13746,7 +13757,7 @@ body:not(.tp-srv-noanim).tp-srv-grid #tab-servers .srv-row-wrap.srv-anim-close {
 .srv-spd-val.is-run { color: var(--yellow, #f59e0b); }
 
 
-/* ═════════ v1.0.5.15 EDIT SERVER: ALL / CUSTOM A-RECORD DOMAIN PICKER ═════════ */
+/* ═════════ v1.0.5.17 EDIT SERVER: ALL / CUSTOM A-RECORD DOMAIN PICKER ═════════ */
 .m4-rep-dom-head {
   display: flex;
   align-items: center;
@@ -14394,7 +14405,7 @@ body:not(.tp-srv-noanim).tp-srv-grid #tab-servers .srv-row-wrap.srv-anim-close {
       <div class="login-theme-drawer" id="login-apk-drawer" style="text-align:start;">
         <div class="flexw" style="justify-content:space-between; margin-bottom:8px;">
           <span style="font-size:.75rem; font-weight:800; color:var(--accent);" id="login-apk-title"><span class="mc-vi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="2" width="14" height="20" rx="2"/><line x1="12" y1="18" x2="12.01" y2="18"/></svg></span> Download MControl Android App</span>
-          <span class="badge b-ok mono" style="font-size:.64rem;">v1.0.5.15</span>
+          <span class="badge b-ok mono" style="font-size:.64rem;">v1.0.5.17</span>
         </div>
         <div style="display:grid; grid-template-columns:1fr 1fr; gap:6px;">
           <a id="lapk-stable-ir" class="btn btn-sky btn-sm" style="text-align:center; text-decoration:none; font-size:.72rem; padding:7px 8px;" href="https://c107328.parspack.net/c107328/MControl/MControl-Android-latest.apk" target="_blank" rel="noopener">🇮🇷 Stable (Iran)</a>
@@ -14436,7 +14447,7 @@ body:not(.tp-srv-noanim).tp-srv-grid #tab-servers .srv-row-wrap.srv-anim-close {
     </div>
     <button type="button" class="ver-bubble" id="nav-ver-bubble" onclick="openUpdateModal()" title="Version &amp; Updates">
       <span class="ver-dot" id="nav-ver-dot"></span>
-      <span class="mono" id="nav-ver-lbl">v1.0.5.15</span>
+      <span class="mono" id="nav-ver-lbl">v1.0.5.17</span>
       <span class="ver-upd-drawer" id="nav-ver-drawer">
         <span class="ver-upd-sep">•</span>
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5"/><path d="m5 12 7-7 7 7"/></svg>
@@ -15692,7 +15703,7 @@ body:not(.tp-srv-noanim).tp-srv-grid #tab-servers .srv-row-wrap.srv-anim-close {
                 <h4 style="color:var(--accent); margin:0;" id="apk-card-title"><span class="mc-vi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="2" width="14" height="20" rx="2"/><line x1="12" y1="18" x2="12.01" y2="18"/></svg></span> MControl Android App (APK)</h4>
                 <div class="hint" style="margin:3px 0 0;" id="apk-card-sub">Download native MControl Android app — Stable &amp; Rolling Beta from Iran Mirror or GitHub.</div>
               </div>
-              <span class="badge b-ok mono" id="apk-card-ver">v1.0.5.15</span>
+              <span class="badge b-ok mono" id="apk-card-ver">v1.0.5.17</span>
             </div>
             <div class="row2" style="gap:12px;">
               <!-- Stable Channel -->
@@ -16661,6 +16672,8 @@ body:not(.tp-srv-noanim).tp-srv-grid #tab-servers .srv-row-wrap.srv-anim-close {
           <button type="button" class="eng-pill" data-eng="backhaul_mux" onclick="pickTunnelEngine('backhaul_mux')">Backhaul MUX</button>
           <button type="button" class="eng-pill" data-eng="gre" onclick="pickTunnelEngine('gre')">GRE</button>
           
+          <button type="button" class="eng-pill" data-eng="xray" onclick="pickTunnelEngine('xray')">Xray Direct</button>
+          <button type="button" class="eng-pill" data-eng="realm" onclick="pickTunnelEngine('realm')">Realm Direct</button>
           <button type="button" class="eng-pill" data-eng="gost" onclick="pickTunnelEngine('gost')">GOST v3</button>
           <button type="button" class="eng-pill" data-eng="paqet" onclick="pickTunnelEngine('paqet')">Paqet</button>
           <button type="button" class="eng-pill" data-eng="rathole" onclick="pickTunnelEngine('rathole')">Rathole</button>
@@ -17083,6 +17096,12 @@ body:not(.tp-srv-noanim).tp-srv-grid #tab-servers .srv-row-wrap.srv-anim-close {
             <label class="check"><input type="checkbox" value="gost:mtls:v4:ip:GOST mTLS"><span>GOST mTLS</span></label>
             <label class="check"><input type="checkbox" value="gost:grpc:v4:ip:GOST gRPC"><span>GOST gRPC</span></label>
             <label class="check"><input type="checkbox" value="gost:quic:v4:ip:GOST QUIC"><span>GOST QUIC</span></label>
+            <label class="check"><input type="checkbox" value="xray:reality:v4:ip:Xray REALITY"><span>Xray REALITY</span></label>
+            <label class="check"><input type="checkbox" value="xray:xhttp:v4:ip:Xray XHTTP"><span>Xray XHTTP</span></label>
+            <label class="check"><input type="checkbox" value="xray:grpc:v4:ip:Xray gRPC"><span>Xray gRPC</span></label>
+            <label class="check"><input type="checkbox" value="realm:tcp:v4:ip:Realm TCP"><span>Realm TCP</span></label>
+            <label class="check"><input type="checkbox" value="realm:wss:v4:ip:Realm WSS"><span>Realm WSS</span></label>
+            <label class="check"><input type="checkbox" value="realm:tls:v4:ip:Realm TLS"><span>Realm TLS</span></label>
           </div>
         </div>
 
@@ -21711,8 +21730,8 @@ async function loadTunnels() {
     const engRaw = String(tu.engine || 'gre').toLowerCase();
     const trBaseLow = String(tu.transport || '').split('@')[0].toLowerCase();
     const isBhMux = (engRaw === 'backhaul' && /mux$/i.test(trBaseLow));
-    const engCls = isBhMux ? 'eng-backhaul-mux' : ('eng-' + (['gre','ip6gre','vxlan','wireguard','backhaul','rathole','paqet','gost'].includes(engRaw) ? engRaw : 'gre'));
-    const engBadge = esc(engRaw.toUpperCase()) + (tu.transport && (engRaw === 'backhaul' || engRaw === 'gost') ? ':' + esc(String(tu.transport).split('@')[0].toUpperCase()) : '');
+    const engCls = isBhMux ? 'eng-backhaul-mux' : ('eng-' + (['gre','ip6gre','vxlan','wireguard','backhaul','rathole','paqet','gost','xray','realm'].includes(engRaw) ? engRaw : 'gre'));
+    const engBadge = esc(engRaw.toUpperCase()) + (tu.transport && ['backhaul','gost','xray','realm'].includes(engRaw) ? ':' + esc(String(tu.transport).split('@')[0].toUpperCase()) : '');
     const cachedPing = (typeof TUN_LIVE_PINGS !== 'undefined' && TUN_LIVE_PINGS[String(tu.id)] && TUN_LIVE_PINGS[String(tu.id)].ping_ms) ? TUN_LIVE_PINGS[String(tu.id)].ping_ms : '...';
     const pCls = pingBadgeClass(cachedPing);
     const vips = getTunnelVipList(tu);
@@ -21773,7 +21792,7 @@ async function loadTunnels() {
     const destCC = (forSrvObj && forSrvObj.country_code) ? forSrvObj.country_code : '';
     const destFlagHtml = destCC ? `<span class="tun-dest-flag" title="${esc(forSrvObj.country || destCC)}">${flagSVG(destCC)}</span>` : '';
     const isTunOpen = (typeof openTunnelIds !== 'undefined' && openTunnelIds.has(+tu.id)) ? ' open' : '';
-    return `<div class="srv-row-wrap role-${dotCls === 'online' ? 'iran' : 'foreign'}${isTunOpen}" data-tun-id="${tu.id}" data-tun-active="${ok ? '1' : '0'}">
+    return `<div class="srv-row-wrap role-${dotCls === 'online' ? 'iran' : 'foreign'}${isTunOpen}${['gost','xray','realm'].includes(engRaw) ? (' is-eng-' + engRaw) : ''}" data-tun-id="${tu.id}" data-tun-active="${ok ? '1' : '0'}">
       <div class="tun-card">
         <div class="tun-card-top" onclick="toggleTunnelRow(${tu.id}, this)">
           <div class="tun-card-title">
@@ -22037,6 +22056,9 @@ function onTunnelEngineChange() {
   const eng = $('t-engine').value;
   const isBH = (eng === 'backhaul' || eng === 'backhaul_mux');
   const isGost = (eng === 'gost');
+  const isXray = (eng === 'xray');
+  const isRealm = (eng === 'realm');
+  const isDirectVip = (isGost || isXray || isRealm);
   const isKernel = (eng === 'gre' || eng === 'ip6gre' || eng === 'ipip' || eng === 'vxlan' || eng === 'wireguard');
   if (isBH) syncBackhaulTransportOptions(eng === 'backhaul_mux');
   if (isGost && $('t-trans')) {
@@ -22046,12 +22068,26 @@ function onTunnelEngineChange() {
       <option value="mtls">mTLS (Multiplexed TLS)</option>
       <option value="grpc">gRPC (HTTP/2 + TLS)</option>
       <option value="quic">QUIC (UDP + TLS 1.3)</option>`;
+  } else if (isXray && $('t-trans')) {
+    if ($('t-trans-lbl')) $('t-trans-lbl').textContent = 'Transport (Xray Direct — VLESS Anti-DPI)';
+    $('t-trans').innerHTML = `
+      <option value="reality">REALITY (TCP Vision · Anti-Probe TLS 1.3)</option>
+      <option value="xhttp">XHTTP + REALITY (HTTP/2/3 Anti-DPI)</option>
+      <option value="grpc">gRPC + REALITY (Multiplexed HTTP/2)</option>
+      <option value="tcp">TCP (Raw Lightweight VLESS)</option>`;
+  } else if (isRealm && $('t-trans')) {
+    if ($('t-trans-lbl')) $('t-trans-lbl').textContent = 'Transport (Realm Direct — Rust Zero-Copy)';
+    $('t-trans').innerHTML = `
+      <option value="tcp">TCP + UDP (Zero-Copy Wire Speed)</option>
+      <option value="wss">WSS (WebSocket + TLS Encrypted)</option>
+      <option value="tls">TLS (Direct TLS 1.3 Encrypted)</option>
+      <option value="ws">WS (WebSocket Obfuscation)</option>`;
   }
   if (isKernel) syncKernelIPModeOptions(eng);
-  $('t-trans-wrap').style.display = (isBH || isGost) ? 'block' : 'none';
+  $('t-trans-wrap').style.display = (isBH || isDirectVip) ? 'block' : 'none';
   if ($('t-bh-v9-wrap')) $('t-bh-v9-wrap').style.display = isBH ? 'block' : 'none';
   if (typeof onBackhaulTransportChange === 'function') onBackhaulTransportChange();
-  const vw = $('t-vip-wrap'); if (vw) vw.style.display = (isKernel || isGost) ? 'block' : 'none';
+  const vw = $('t-vip-wrap'); if (vw) vw.style.display = (isKernel || isDirectVip) ? 'block' : 'none';
   const ipw = $('t-ipmode-wrap'); if (ipw) ipw.style.display = isKernel ? 'block' : 'none';
   const kp2 = $('t-kern-p2-wrap'); if (kp2) kp2.style.display = isKernel ? 'block' : 'none';
   const irIp = $('t-iran-ipver'), frIp = $('t-for-ipver');
@@ -27992,10 +28028,13 @@ function onEditTunnelEngineChange(presetTrans, presetIpMode) {
   const eng = ($('te-engine') && $('te-engine').value) || 'backhaul';
   const isBH = (eng === 'backhaul' || eng === 'backhaul_mux');
   const isGost = (eng === 'gost');
+  const isXray = (eng === 'xray');
+  const isRealm = (eng === 'realm');
+  const isDirectVip = (isGost || isXray || isRealm);
   const isKernel = ['gre','ip6gre','vxlan','wireguard'].includes(eng);
-  if ($('te-trans-wrap')) $('te-trans-wrap').style.display = (isBH || isGost) ? 'block' : 'none';
+  if ($('te-trans-wrap')) $('te-trans-wrap').style.display = (isBH || isDirectVip) ? 'block' : 'none';
   if ($('te-ipmode-wrap')) $('te-ipmode-wrap').style.display = 'block';
-  if ($('te-vip-wrap')) $('te-vip-wrap').style.display = (isKernel || isGost) ? 'block' : 'none';
+  if ($('te-vip-wrap')) $('te-vip-wrap').style.display = (isKernel || isDirectVip) ? 'block' : 'none';
 
   if (isGost && $('te-trans')) {
     const cur = presetTrans || $('te-trans').value;
@@ -28003,6 +28042,18 @@ function onEditTunnelEngineChange(presetTrans, presetIpMode) {
     const gOpts = [['mwss','mWSS (Multiplexed WSS)'],['mtls','mTLS (Multiplexed TLS)'],['grpc','gRPC (HTTP/2 TLS)'],['quic','QUIC (UDP TLS 1.3)']];
     $('te-trans').innerHTML = gOpts.map(([v, l]) => `<option value="${v}">${l}</option>`).join('');
     $('te-trans').value = gOpts.some(([v]) => v === cur) ? cur : 'mwss';
+  } else if (isXray && $('te-trans')) {
+    const cur = presetTrans || $('te-trans').value;
+    if ($('te-trans-lbl')) $('te-trans-lbl').textContent = 'Transport (Xray Direct)';
+    const xOpts = [['reality','REALITY (TCP Vision)'],['xhttp','XHTTP + REALITY'],['grpc','gRPC + REALITY'],['tcp','TCP (Raw VLESS)']];
+    $('te-trans').innerHTML = xOpts.map(([v, l]) => `<option value="${v}">${l}</option>`).join('');
+    $('te-trans').value = xOpts.some(([v]) => v === cur) ? cur : 'reality';
+  } else if (isRealm && $('te-trans')) {
+    const cur = presetTrans || $('te-trans').value;
+    if ($('te-trans-lbl')) $('te-trans-lbl').textContent = 'Transport (Realm Direct)';
+    const rOpts = [['tcp','TCP + UDP (Zero-Copy)'],['wss','WSS (WebSocket + TLS)'],['tls','TLS (Direct TLS 1.3)'],['ws','WS (WebSocket)']];
+    $('te-trans').innerHTML = rOpts.map(([v, l]) => `<option value="${v}">${l}</option>`).join('');
+    $('te-trans').value = rOpts.some(([v]) => v === cur) ? cur : 'tcp';
   } else if (isBH && $('te-trans')) {
     const isMux = (eng === 'backhaul_mux');
     const cur = presetTrans || $('te-trans').value;
@@ -28087,7 +28138,7 @@ function openEditTunnelModal(id) {
   const normEng = (rawEng === 'ip6gre') ? 'gre' : rawEng;
   const rawTr = String(t.transport || '').toLowerCase();
   const trParts = rawTr.split('@');
-  const baseTr = trParts[0] || (normEng === 'backhaul' ? 'tcp' : (normEng === 'gost' ? 'mwss' : 'raw'));
+  const baseTr = trParts[0] || (normEng === 'backhaul' ? 'tcp' : (normEng === 'gost' ? 'mwss' : (normEng === 'xray' ? 'reality' : (normEng === 'realm' ? 'tcp' : 'raw'))));
   const ipMode = trParts[1] || (rawEng === 'ip6gre' ? '6to6' : 'v4');
   const uiEng = (normEng === 'backhaul' && baseTr.endsWith('mux')) ? 'backhaul_mux' : normEng;
 
@@ -28108,7 +28159,7 @@ function openEditTunnelModal(id) {
   onEditTunnelEngineChange(baseTr, ipMode);
 
   const isKernel = ['gre','ip6gre','ipip','vxlan','wireguard'].includes(normEng);
-  const supportsVip = isKernel || normEng === 'gost';
+  const supportsVip = isKernel || ['gost','xray','realm'].includes(normEng);
   if (supportsVip) {
     if ($('te-lbmode')) $('te-lbmode').value = t.lb_mode || 'none';
     let portMap = {};
@@ -28303,9 +28354,9 @@ async function saveEditedTunnel(forceSkipPretest) {
         foreign_ip_ver: (selIpMode === 'v6' || selIpMode === '6to6' || selIpMode === 'v46') ? 'v6' : 'v4',
         underlay: 'ip',
         underlay_tunnel_id: 0,
-        lb_mode: (isKernel || selEng === 'gost') && $('te-lbmode') ? $('te-lbmode').value : 'none',
-        vip_targets: (isKernel || selEng === 'gost') ? getVipTargetsCsv('edit') : '',
-        vip_port_map: (isKernel || selEng === 'gost') ? getVipPortMapObj('edit') : {}
+        lb_mode: (isKernel || ['gost','xray','realm'].includes(selEng)) && $('te-lbmode') ? $('te-lbmode').value : 'none',
+        vip_targets: (isKernel || ['gost','xray','realm'].includes(selEng)) ? getVipTargetsCsv('edit') : '',
+        vip_port_map: (isKernel || ['gost','xray','realm'].includes(selEng)) ? getVipPortMapObj('edit') : {}
       };
       const cr = await api('api/tunnels', 'POST', newPayload);
       if (!cr || !cr.ok) {
@@ -28382,7 +28433,7 @@ async function saveEditedTunnel(forceSkipPretest) {
     }, _epPut);
     teBody.ip_mode = selIpMode || 'v4';
     teBody.transport = (selIpMode && selIpMode !== 'v4') ? (selTrans + '@' + selIpMode) : selTrans;
-    if (isKernel || selEng === 'gost') {
+    if (isKernel || ['gost','xray','realm'].includes(selEng)) {
       teBody.lb_mode = $('te-lbmode') ? $('te-lbmode').value : 'none';
       teBody.vip_targets = getVipTargetsCsv('edit');
       teBody.vip_port_map = getVipPortMapObj('edit');
@@ -32644,6 +32695,8 @@ window.addEventListener('message', (ev) => {
         <select id="te-engine" onchange="onEditTunnelEngineChange()">
           <option value="backhaul">Backhaul</option>
           <option value="backhaul_mux">Backhaul MUX</option>
+          <option value="xray">Xray Direct</option>
+          <option value="realm">Realm Direct</option>
           <option value="gost">GOST v3</option>
           <option value="gre">GRE</option>
           <option value="paqet">Paqet</option>
@@ -36512,6 +36565,10 @@ async function m4RunModularRestore() {
             <label class="m4-chk"><input type="checkbox" class="m4-st-mc" data-eng="gost" data-tr="mtls" data-ipm="auto" data-lbl="GOST mTLS" onchange="syncM4SmartEst()"><span>GOST mTLS</span></label>
             <label class="m4-chk"><input type="checkbox" class="m4-st-mc" data-eng="gost" data-tr="grpc" data-ipm="auto" data-lbl="GOST gRPC" onchange="syncM4SmartEst()"><span>GOST gRPC</span></label>
             <label class="m4-chk"><input type="checkbox" class="m4-st-mc" data-eng="gost" data-tr="quic" data-ipm="auto" data-lbl="GOST QUIC" onchange="syncM4SmartEst()"><span>GOST QUIC</span></label>
+            <label class="m4-chk"><input type="checkbox" class="m4-st-mc" data-eng="xray" data-tr="reality" data-ipm="auto" data-lbl="Xray REALITY" onchange="syncM4SmartEst()"><span>Xray REALITY</span></label>
+            <label class="m4-chk"><input type="checkbox" class="m4-st-mc" data-eng="xray" data-tr="xhttp" data-ipm="auto" data-lbl="Xray XHTTP" onchange="syncM4SmartEst()"><span>Xray XHTTP</span></label>
+            <label class="m4-chk"><input type="checkbox" class="m4-st-mc" data-eng="realm" data-tr="tcp" data-ipm="auto" data-lbl="Realm TCP" onchange="syncM4SmartEst()"><span>Realm TCP</span></label>
+            <label class="m4-chk"><input type="checkbox" class="m4-st-mc" data-eng="realm" data-tr="wss" data-ipm="auto" data-lbl="Realm WSS" onchange="syncM4SmartEst()"><span>Realm WSS</span></label>
             <label class="m4-chk"><input type="checkbox" class="m4-st-mc" data-eng="wireguard" data-tr="raw" data-ipm="v4" data-lbl="WireGuard" onchange="syncM4SmartEst()"><span>WireGuard</span></label>
           </div>
         </div>
@@ -36992,15 +37049,17 @@ function renderM4SmartState(j) {
 
     <div class="row2">
       <div class="field">
-        <label id="m4-nt-lbl-eng">Engine (Ranked #1–#7)</label>
+        <label id="m4-nt-lbl-eng">Engine (Ranked #1–#9)</label>
         <select id="m4-nt-eng" class="m4-bubble-sel" style="width:100% !important;" onchange="onM4TunEngChange()">
           <option value="backhaul_mux">#1 ★ Backhaul MUX</option>
           <option value="gre">#2 ★ GRE (Kernel IPv4 / 6to4)</option>
           <option value="ip6gre">#3 ★ IP6GRE (Kernel IPv6)</option>
           <option value="backhaul">#4 Backhaul (Direct TCP/TLS)</option>
           <option value="udp_group">#5 UDP Protocols (WG / KCP / QUIC / Paqet / VXLAN)</option>
-          <option value="gost">#6 ★ GOST v3 (Direct Encrypted: mWSS / mTLS / gRPC / QUIC)</option>
-          <option value="rathole">#7 Rathole (Rust)</option>
+          <option value="xray">#6 ★ Xray Direct (VLESS REALITY / XHTTP / gRPC / TCP)</option>
+          <option value="realm">#7 ★ Realm Direct (Rust Zero-Copy TCP / WSS / TLS / WS)</option>
+          <option value="gost">#8 GOST v3 (Direct Encrypted: mWSS / mTLS / gRPC / QUIC)</option>
+          <option value="rathole">#9 Rathole (Rust)</option>
         </select>
       </div>
       <div class="field">
@@ -37182,7 +37241,21 @@ const M4_TUN_TRANSPORTS = {
     ['vxlan:raw',        '#7 VXLAN (Kernel L2 over UDP)'],
     ['backhaul:udp',     '#8 Backhaul Raw UDP (Direct UDP)']
   ],
-  // #6 Engine: GOST v3 (Direct Encrypted Iran -> Foreign)
+  // #6 Engine: Xray Direct (VLESS Anti-DPI — Zero Extra Binary)
+  xray: [
+    ['reality', '#1 ★ REALITY (TCP Vision · Anti-Probe TLS 1.3)'],
+    ['xhttp',   '#2 ★ XHTTP + REALITY (HTTP/2/3 Anti-DPI)'],
+    ['grpc',    '#3 gRPC + REALITY (Multiplexed HTTP/2)'],
+    ['tcp',     '#4 TCP (Raw Lightweight VLESS)']
+  ],
+  // #7 Engine: Realm Direct (Rust Zero-Copy — Zero Extra Binary)
+  realm: [
+    ['tcp', '#1 ★ TCP + UDP (Zero-Copy Wire Speed)'],
+    ['wss', '#2 ★ WSS (WebSocket + TLS Encrypted)'],
+    ['tls', '#3 TLS (Direct TLS 1.3 Encrypted)'],
+    ['ws',  '#4 WS (WebSocket Obfuscation)']
+  ],
+  // #8 Engine: GOST v3 (Direct Encrypted Iran -> Foreign)
   gost: [
     ['mwss', '#1 ★ mWSS (Multiplexed WebSocket + TLS)'],
     ['mtls', '#2 ★ mTLS (Multiplexed TLS)'],
@@ -37214,7 +37287,7 @@ function resolveM4TunnelSelection() {
   }
   const isBH = (apiEng === 'backhaul');
   const isKernel = ['gre','ip6gre','ipip','vxlan','wireguard'].includes(apiEng);
-  if (!tr) tr = isKernel ? 'raw' : (isBH ? 'tlsmux' : (apiEng === 'gost' ? 'mwss' : 'tcp'));
+  if (!tr) tr = isKernel ? 'raw' : (isBH ? 'tlsmux' : (apiEng === 'gost' ? 'mwss' : (apiEng === 'xray' ? 'reality' : 'tcp')));
   return { uiEng, apiEng, tr, isBH, isKernel };
 }
 
@@ -37230,7 +37303,7 @@ function applyM4TunModalLang() {
   setT('m4-pp-btn', '⚡ Ping Pair', '⚡ تست پینگ');
   setT('m4-pt-lbl', '🧪 MSmart Protocol Test (Live Check)', '🧪 تست پروتکل انتخابی با MSmart');
   setT('m4-pt-btn', '🧪 Test', '🧪 تست');
-  setT('m4-nt-lbl-eng', 'Engine (Ranked #1–#7)', 'موتور تانل (رتبه‌بندی #۱ تا #۷)');
+  setT('m4-nt-lbl-eng', 'Engine (Ranked #1–#9)', 'موتور تانل (رتبه‌بندی #۱ تا #۹)');
   setT('m4-nt-lbl-ipm', 'IP Version', 'نسخه IP');
   setT('m4-nt-lbl-name', 'Tunnel Name *', 'نام تانل *'); if ($('m4-nt-name')) $('m4-nt-name').placeholder = fa ? 'نام تانل را وارد کنید...' : 'Enter tunnel name...';
   setT('m4-nt-lbl-ports', 'Forward Ports', 'پورت‌های فوروارد');
@@ -37248,6 +37321,8 @@ function m4UpdateTunTrLabel() {
   if (curEng === 'backhaul_mux') $('m4-nt-lbl-tr').textContent = fa ? 'ترنسپورت Backhaul MUX (رتبه‌بندی)' : 'Backhaul MUX Transport (Ranked)';
   else if (curEng === 'udp_group') $('m4-nt-lbl-tr').textContent = fa ? 'پروتکل UDP (رتبه‌بندی #۱ تا #۸)' : 'UDP Protocol (Ranked #1–#8)';
   else if (curEng === 'backhaul') $('m4-nt-lbl-tr').textContent = fa ? 'ترنسپورت Backhaul (رتبه‌بندی)' : 'Backhaul Transport (Ranked)';
+  else if (curEng === 'xray') $('m4-nt-lbl-tr').textContent = fa ? 'ترنسپورت Xray Direct (ضد فیلترینگ REALITY)' : 'Xray Direct Transport (VLESS REALITY)';
+  else if (curEng === 'realm') $('m4-nt-lbl-tr').textContent = fa ? 'ترنسپورت Realm Direct (سرعت خط Rust)' : 'Realm Direct Transport (Rust Zero-Copy)';
   else if (curEng === 'gost') $('m4-nt-lbl-tr').textContent = fa ? 'ترنسپورت GOST v3 (تانل مستقیم مخفی)' : 'GOST v3 Transport (Direct Encrypted)';
   else $('m4-nt-lbl-tr').textContent = fa ? 'ترنسپورت' : 'Transport';
 }
@@ -37278,9 +37353,9 @@ function m4SyncTunDynamicFields() {
     if (ipOpts.some(([v]) => v === prev)) ipmSel.value = prev;
   }
   if ($('m4-nt-preset-wrap')) $('m4-nt-preset-wrap').style.display = isBH ? '' : 'none';
-  if ($('m4-nt-sni-wrap')) $('m4-nt-sni-wrap').style.display = (isBH || apiEng === 'gost') ? '' : 'none';
+  if ($('m4-nt-sni-wrap')) $('m4-nt-sni-wrap').style.display = (isBH || ['gost','xray','realm'].includes(apiEng)) ? '' : 'none';
   if ($('m4-nt-fwd-wrap')) $('m4-nt-fwd-wrap').style.display = isKernel ? '' : 'none';
-  if ($('m4-nt-vip-wrap')) $('m4-nt-vip-wrap').style.display = (isKernel || apiEng === 'gost') ? '' : 'none';
+  if ($('m4-nt-vip-wrap')) $('m4-nt-vip-wrap').style.display = (isKernel || ['gost','xray','realm'].includes(apiEng)) ? '' : 'none';
 }
 
 function onM4TunEngChange() {
@@ -37570,9 +37645,9 @@ async function deployM4NewTunnel() {
     preset: $('m4-nt-preset').value || 'max_capacity',
     sni: ($('m4-nt-sni').value || '').trim(),
     mtu: parseInt($('m4-nt-mtu').value || '0', 10) || 0,
-    lb_mode: (isKernel || apiEng === 'gost') && $('m4-vip-lbmode') ? $('m4-vip-lbmode').value : 'none',
-    vip_targets: (isKernel || apiEng === 'gost') ? getVipTargetsCsv('m4') : '',
-    vip_port_map: (isKernel || apiEng === 'gost') ? getVipPortMapObj('m4') : {}
+    lb_mode: (isKernel || ['gost','xray','realm'].includes(apiEng)) && $('m4-vip-lbmode') ? $('m4-vip-lbmode').value : 'none',
+    vip_targets: (isKernel || ['gost','xray','realm'].includes(apiEng)) ? getVipTargetsCsv('m4') : '',
+    vip_port_map: (isKernel || ['gost','xray','realm'].includes(apiEng)) ? getVipPortMapObj('m4') : {}
   };
 
   const btn = $('m4-nt-deploy');
