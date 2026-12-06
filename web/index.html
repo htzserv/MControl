@@ -5316,7 +5316,7 @@ body.tp-srv-grid #tab-servers .srv-row-wrap.open {
 }
 
 /* ═══════════════════════════════════════════════════════════════════════════
-   MControl v1.0.4.17 — Comprehensive Responsive & Mobile-First Layout System
+   MControl v1.0.4.18 — Comprehensive Responsive & Mobile-First Layout System
    ═══════════════════════════════════════════════════════════════════════════ */
 html, body {
   max-width: 100%;
@@ -11399,9 +11399,7 @@ body.tm-full-lock {
 }
 
 /* ═════════ WINDOWS-STYLE ACTIVITY & NOTIFICATION CENTER ═════════ */
-#btn-mc-act-center {
-  position: relative !important;
-}
+/* #btn-mc-act-center positioned via .mc-notif-fab fixed bottom-left */
 #mc-act-badge {
   position: absolute;
   top: -3px;
@@ -13163,17 +13161,23 @@ body.light-mode .te-trow.st-ok { color: #059669; }
 body.light-mode .te-trow.st-err { color: #dc2626; }
 
 
-/* ═════════ BOTTOM-LEFT NOTIFICATION CENTER PILL & LEFT-ANCHORED DRAWER/TOASTS ═════════ */
-/* (#util-bar stays in its default TOP-RIGHT corner cleanly without search & bell icons) */
-.mc-notif-fab {
-  position: fixed;
-  bottom: 16px;
-  left: 18px;
-  z-index: 960;
+/* ═════════ BOTTOM-LEFT NOTIFICATION CENTER PILL & UPWARD SLIDE DRAWER ═════════ */
+/* Exact size match with .tab-settings-fab; anchored strictly bottom-left; drawer expands upward out of its top edge */
+#btn-mc-act-center.mc-notif-fab {
+  position: fixed !important;
+  top: auto !important;
+  right: auto !important;
+  inset-inline-start: auto !important;
+  inset-inline-end: auto !important;
+  bottom: 16px !important;
+  left: 18px !important;
+  z-index: 1365 !important;
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  padding: 9px 15px;
+  height: 38px;
+  padding: 0 15px;
+  box-sizing: border-box;
   border-radius: 999px;
   background: color-mix(in srgb, var(--surface) 88%, transparent);
   backdrop-filter: blur(20px) saturate(165%);
@@ -13182,66 +13186,117 @@ body.light-mode .te-trow.st-err { color: #dc2626; }
   color: var(--text);
   font-weight: 700;
   font-size: .78rem;
+  line-height: 1;
   font-family: inherit;
   box-shadow: 0 12px 32px -8px var(--shadow);
   cursor: pointer;
-  transition: transform .18s cubic-bezier(.22, 1, .36, 1), border-color .18s ease, box-shadow .18s ease;
+  transition: transform .18s cubic-bezier(.22, 1, .36, 1), border-color .18s ease, box-shadow .18s ease, border-radius .24s ease;
 }
-.mc-notif-fab svg {
+.tab-settings-fab {
+  height: 38px;
+  padding: 0 15px;
+  box-sizing: border-box;
+  line-height: 1;
+}
+#btn-mc-act-center.mc-notif-fab svg {
   width: 16px;
   height: 16px;
   color: var(--accent);
   flex-shrink: 0;
   transition: transform .22s ease;
 }
-.mc-notif-fab:hover {
+#btn-mc-act-center.mc-notif-fab:hover {
   transform: translateY(-2px);
   border-color: var(--accent);
   box-shadow: 0 16px 36px -8px color-mix(in srgb, var(--accent) 45%, transparent);
 }
-.mc-notif-fab:hover svg { transform: rotate(-12deg) scale(1.06); }
-.mc-notif-fab #mc-act-badge {
+#btn-mc-act-center.mc-notif-fab:hover svg { transform: rotate(-12deg) scale(1.06); }
+#btn-mc-act-center.mc-notif-fab.is-open {
+  transform: none;
+  border-color: var(--accent);
+  border-top-left-radius: 8px;
+  border-top-right-radius: 14px;
+  box-shadow: 0 14px 34px -8px color-mix(in srgb, var(--accent) 48%, transparent);
+}
+#btn-mc-act-center.mc-notif-fab #mc-act-badge {
   position: static !important;
   top: auto !important;
   inset-inline-end: auto !important;
-  min-width: 19px;
-  height: 19px;
-  line-height: 19px;
-  padding: 0 6px;
-  font-size: .64rem;
+  min-width: 18px;
+  height: 18px;
+  line-height: 18px;
+  padding: 0 5px;
+  font-size: .63rem;
   box-shadow: none !important;
 }
-/* Drawer opens directly above the bottom-left Notification Center pill */
+/* Slide-up drawer anchored directly to the top edge of #btn-mc-act-center */
 #mc-act-center {
+  position: fixed !important;
   inset-inline-start: auto !important;
   inset-inline-end: auto !important;
   left: 18px !important;
   right: auto !important;
   top: auto !important;
-  bottom: 66px !important;
-  height: min(560px, calc(100vh - 148px)) !important;
-  max-height: calc(100vh - 148px) !important;
+  bottom: 53px !important;
+  width: 378px;
+  max-width: calc(100vw - 24px);
+  height: min(520px, calc(100vh - 140px)) !important;
+  max-height: 0 !important;
+  z-index: 1360 !important;
+  display: flex !important;
+  flex-direction: column;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  border-radius: 20px 20px 20px 8px;
+  transform-origin: bottom left;
+  transform: translateY(10px) scaleY(.82);
+  animation: none !important;
+  transition:
+    max-height .32s cubic-bezier(.16, 1, .3, 1),
+    opacity .22s ease,
+    transform .32s cubic-bezier(.16, 1, .3, 1),
+    visibility .32s ease;
 }
+#mc-act-center.show {
+  max-height: min(520px, calc(100vh - 140px)) !important;
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+  transform: translateY(0) scaleY(1);
+}
+/* Live incoming notification cards stay strictly ABOVE the button (never overlap!) */
 #mc-task-toasts {
   inset-inline-start: auto !important;
   inset-inline-end: auto !important;
   left: 18px !important;
   right: auto !important;
-  bottom: 66px !important;
-}
-#toast {
-  inset-inline-start: auto !important;
-  inset-inline-end: auto !important;
-  left: 18px !important;
-  right: auto !important;
-  bottom: 126px !important;
+  bottom: 68px !important;
+  z-index: 1350 !important;
 }
 @media (max-width: 860px) {
-  .mc-notif-fab {
+  #btn-mc-act-center.mc-notif-fab {
     bottom: 78px !important;
     left: 12px !important;
-    padding: 8px 12px;
+    height: 36px;
+    padding: 0 12px;
     font-size: .74rem;
+  }
+  .tab-settings-fab {
+    height: 36px;
+    padding: 0 12px;
+  }
+  #mc-act-center {
+    left: 12px !important;
+    bottom: 113px !important;
+    height: min(460px, calc(100vh - 190px)) !important;
+  }
+  #mc-act-center.show {
+    max-height: min(460px, calc(100vh - 190px)) !important;
+  }
+  #mc-task-toasts {
+    left: 12px !important;
+    bottom: 126px !important;
   }
 }
 @media (max-width: 640px) {
@@ -13250,10 +13305,12 @@ body.light-mode .te-trow.st-err { color: #dc2626; }
     inset-inline-end: auto !important;
     left: 10px !important;
     right: 10px !important;
-    top: 62px !important;
-    bottom: 126px !important;
-    height: auto !important;
+    bottom: 113px !important;
     width: auto !important;
+    height: min(420px, calc(100vh - 185px)) !important;
+  }
+  #mc-act-center.show {
+    max-height: min(420px, calc(100vh - 185px)) !important;
   }
   #mc-task-toasts {
     inset-inline-start: auto !important;
@@ -13262,14 +13319,6 @@ body.light-mode .te-trow.st-err { color: #dc2626; }
     right: 10px !important;
     width: auto !important;
     bottom: 126px !important;
-  }
-  #toast {
-    inset-inline-start: auto !important;
-    inset-inline-end: auto !important;
-    left: 10px !important;
-    right: 10px !important;
-    max-width: calc(100vw - 20px) !important;
-    bottom: 132px !important;
   }
 }
 /* ═════════ SERVER REINSTALLED / HOST KEY CHANGED BUTTON (LIKE TUNNEL FOUND, DISTINCT AMBER-ORANGE) ═════════ */
@@ -13882,7 +13931,7 @@ body.light-mode .srv-vbtn.v-reinstalled {
       <div class="login-theme-drawer" id="login-apk-drawer" style="text-align:start;">
         <div class="flexw" style="justify-content:space-between; margin-bottom:8px;">
           <span style="font-size:.75rem; font-weight:800; color:var(--accent);" id="login-apk-title"><span class="mc-vi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="2" width="14" height="20" rx="2"/><line x1="12" y1="18" x2="12.01" y2="18"/></svg></span> Download MControl Android App</span>
-          <span class="badge b-ok mono" style="font-size:.64rem;">v1.0.4.17</span>
+          <span class="badge b-ok mono" style="font-size:.64rem;">v1.0.4.18</span>
         </div>
         <div style="display:grid; grid-template-columns:1fr 1fr; gap:6px;">
           <a id="lapk-stable-ir" class="btn btn-sky btn-sm" style="text-align:center; text-decoration:none; font-size:.72rem; padding:7px 8px;" href="https://c107328.parspack.net/c107328/MControl/MControl-Android-latest.apk" target="_blank" rel="noopener">🇮🇷 Stable (Iran)</a>
@@ -13924,7 +13973,7 @@ body.light-mode .srv-vbtn.v-reinstalled {
     </div>
     <button type="button" class="ver-bubble" id="nav-ver-bubble" onclick="openUpdateModal()" title="Version &amp; Updates">
       <span class="ver-dot" id="nav-ver-dot"></span>
-      <span class="mono" id="nav-ver-lbl">v1.0.4.17</span>
+      <span class="mono" id="nav-ver-lbl">v1.0.4.18</span>
       <span class="ver-upd-drawer" id="nav-ver-drawer">
         <span class="ver-upd-sep">•</span>
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5"/><path d="m5 12 7-7 7 7"/></svg>
@@ -15179,7 +15228,7 @@ body.light-mode .srv-vbtn.v-reinstalled {
                 <h4 style="color:var(--accent); margin:0;" id="apk-card-title"><span class="mc-vi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="2" width="14" height="20" rx="2"/><line x1="12" y1="18" x2="12.01" y2="18"/></svg></span> MControl Android App (APK)</h4>
                 <div class="hint" style="margin:3px 0 0;" id="apk-card-sub">Download native MControl Android app — Stable &amp; Rolling Beta from Iran Mirror or GitHub.</div>
               </div>
-              <span class="badge b-ok mono" id="apk-card-ver">v1.0.4.17</span>
+              <span class="badge b-ok mono" id="apk-card-ver">v1.0.4.18</span>
             </div>
             <div class="row2" style="gap:12px;">
               <!-- Stable Channel -->
@@ -27304,6 +27353,7 @@ function onEditTunnelEngineChange(presetTrans, presetIpMode) {
     $('te-ipmode').innerHTML = opts.map(([v, l]) => `<option value="${v}">${l}</option>`).join('');
     $('te-ipmode').value = opts.some(([v]) => v === cur) ? cur : opts[0][0];
   }
+  if (typeof syncTeSideIpVersFromMode === 'function') syncTeSideIpVersFromMode();
   updateEditProtoWarn();
 }
 
@@ -31885,21 +31935,21 @@ window.addEventListener('message', (ev) => {
       <div class="row2">
         <div class="field" style="margin-bottom:8px;">
           <label id="te-iran-srv-lbl">Entry Server (Iran)</label>
-          <select id="te-iran-srv" onchange="onTeEndpointChanged()"></select>
+          <select id="te-iran-srv" onchange="onTeServerSelectChange('iran')"></select>
         </div>
         <div class="field" style="margin-bottom:8px;">
           <label id="te-for-srv-lbl">Exit Server (Foreign)</label>
-          <select id="te-for-srv" onchange="onTeEndpointChanged()"></select>
+          <select id="te-for-srv" onchange="onTeServerSelectChange('foreign')"></select>
         </div>
       </div>
       <div class="row2">
         <div class="field" style="margin-bottom:0;">
-          <label id="te-iran-ip-lbl">Iran Custom IP Override (Optional)</label>
-          <input id="te-iran-ip" class="mono" placeholder="Blank = selected server IP" oninput="onTeEndpointChanged()">
+          <label id="te-iran-ipver-lbl">Iran IP Version</label>
+          <select id="te-iran-ipver" onchange="onTeSideIpVerChange('iran')"></select>
         </div>
         <div class="field" style="margin-bottom:0;">
-          <label id="te-for-ip-lbl">Foreign Custom IP Override (Optional)</label>
-          <input id="te-for-ip" class="mono" placeholder="Blank = selected server IP" oninput="onTeEndpointChanged()">
+          <label id="te-for-ipver-lbl">Foreign IP Version</label>
+          <select id="te-for-ipver" onchange="onTeSideIpVerChange('foreign')"></select>
         </div>
       </div>
     </div>
@@ -31922,7 +31972,7 @@ window.addEventListener('message', (ev) => {
       </div>
       <div class="field" id="te-ipmode-wrap">
         <label>IP Version / Mode</label>
-        <select id="te-ipmode" onchange="updateEditProtoWarn()"></select>
+        <select id="te-ipmode" onchange="onTeGlobalIpModeChange()"></select>
       </div>
     </div>
     <div id="te-proto-warn" class="te-proto-warn"></div>
@@ -38960,6 +39010,7 @@ function toggleMcActCenter(forceState) {
   if (!panel) return;
   const open = (typeof forceState === 'boolean') ? forceState : !panel.classList.contains('show');
   panel.classList.toggle('show', open);
+  if ($('btn-mc-act-center')) $('btn-mc-act-center').classList.toggle('is-open', open);
   if (open) _mcActUnread = 0;
   mcRenderActivityCenter();
 }
@@ -40641,59 +40692,169 @@ async function refreshOverviewStorageBoxCard() {
 </div>
 
 <script>
-/* ═════════ LIVE TUNNEL EDITOR: CHANGE SERVERS / IP OVERRIDES HELPERS ═════════ */
+/* ═════════ LIVE TUNNEL EDITOR: ROLE-FILTERED SERVERS & IPv4/IPv6 SELECTORS ═════════ */
+function teIsIranServer(s) {
+  if (!s) return false;
+  return String(s.role || '').toLowerCase() === 'iran' || String(s.country_code || '').toUpperCase() === 'IR';
+}
+
+function teParseModeSides(ipMode) {
+  const m = String(ipMode || 'v4').toLowerCase();
+  if (m === 'v6' || m === '6to6') return { ir: 'v6', fr: 'v6' };
+  if (m === 'v64' || m === '6to4') return { ir: 'v6', fr: 'v4' };
+  if (m === 'v46') return { ir: 'v4', fr: 'v6' };
+  return { ir: 'v4', fr: 'v4' };
+}
+
+function renderTeSideIpVerOptions(side, keepVer) {
+  const isIr = (side === 'iran');
+  const srvSel = $(isIr ? 'te-iran-srv' : 'te-for-srv');
+  const verSel = $(isIr ? 'te-iran-ipver' : 'te-for-ipver');
+  if (!verSel) return;
+  const fa = (typeof lang !== 'undefined' && lang === 'fa');
+  const srvId = parseInt((srvSel && srvSel.value) || '0', 10);
+  const srv = (Array.isArray(SERVERS) ? SERVERS : []).find(s => +s.id === srvId);
+  const v4 = srv ? (srv.ipv4 && srv.ipv4 !== 'N/A' ? srv.ipv4 : (srv.host || '')) : '';
+  const v6Raw = srv ? String(srv.ipv6 || '').trim() : '';
+  const hasV6 = !!(v6Raw && v6Raw !== 'N/A' && v6Raw.includes(':'));
+  const cur = (keepVer === 'v4' || keepVer === 'v6') ? keepVer : (verSel.value || 'v4');
+  const v4Lbl = v4 ? `IPv4 (${v4})` : 'IPv4';
+  const v6Lbl = hasV6 ? `IPv6 (${v6Raw})` : (fa ? 'IPv6 (ثبت نشده)' : 'IPv6 (N/A)');
+  verSel.innerHTML = `<option value="v4">${esc(v4Lbl)}</option><option value="v6">${esc(v6Lbl)}</option>`;
+  verSel.value = (cur === 'v6') ? 'v6' : 'v4';
+}
+
+function syncTeSideIpVersFromMode() {
+  const mode = ($('te-ipmode') && $('te-ipmode').value) || (_teOrigMeta ? _teOrigMeta.ipMode : 'v4');
+  const sides = teParseModeSides(mode);
+  renderTeSideIpVerOptions('iran', sides.ir);
+  renderTeSideIpVerOptions('foreign', sides.fr);
+}
+
+function onTeGlobalIpModeChange() {
+  syncTeSideIpVersFromMode();
+  updateEditProtoWarn();
+}
+
+function onTeServerSelectChange(side) {
+  // Keep the side's current IPv4/IPv6 selection intact when swapping servers!
+  const verSel = $(side === 'iran' ? 'te-iran-ipver' : 'te-for-ipver');
+  const keepVer = verSel ? verSel.value : 'v4';
+  renderTeSideIpVerOptions(side, keepVer);
+  if (typeof clearTeTestResult === 'function') clearTeTestResult();
+}
+
+function onTeSideIpVerChange(changedSide) {
+  const irVer = ($('te-iran-ipver') && $('te-iran-ipver').value) || 'v4';
+  const frVer = ($('te-for-ipver') && $('te-for-ipver').value) || 'v4';
+  const ipmSel = $('te-ipmode');
+  if (ipmSel) {
+    const eng = (($('te-engine') && $('te-engine').value) || 'backhaul').toLowerCase();
+    const isGre = (eng === 'gre' || eng === 'ip6gre');
+    const isSymOnly = (eng === 'vxlan' || eng === 'wireguard');
+    let targetMode = 'v4';
+    if (isSymOnly) {
+      // VXLAN & WireGuard are symmetric IPv4 or IPv6
+      const picked = (changedSide === 'foreign') ? frVer : irVer;
+      targetMode = (picked === 'v6') ? 'v6' : 'v4';
+    } else if (isGre) {
+      if (irVer === 'v6' && frVer === 'v6') targetMode = '6to6';
+      else if (irVer === 'v6' && frVer === 'v4') targetMode = '6to4';
+      else if (irVer === 'v4' && frVer === 'v6') targetMode = '6to6';
+      else targetMode = 'v4';
+    } else {
+      if (irVer === 'v6' && frVer === 'v6') targetMode = 'v6';
+      else if (irVer === 'v6' && frVer === 'v4') targetMode = 'v64';
+      else if (irVer === 'v4' && frVer === 'v6') targetMode = 'v46';
+      else targetMode = 'v4';
+    }
+    const opts = Array.from(ipmSel.options).map(o => o.value);
+    if (opts.includes(targetMode)) {
+      ipmSel.value = targetMode;
+    }
+    // Re-sync both side dropdowns if engine enforces symmetric/GRE pairing
+    syncTeSideIpVersFromMode();
+  }
+  updateEditProtoWarn();
+}
+
 function populateTeEndpointFields(t) {
   const fa = (typeof lang !== 'undefined' && lang === 'fa');
   const chk = $('te-change-ep');
   const box = $('te-ep-box');
   const irSel = $('te-iran-srv');
   const frSel = $('te-for-srv');
-  const irIp = $('te-iran-ip');
-  const frIp = $('te-for-ip');
   if ($('te-change-ep-lbl')) $('te-change-ep-lbl').textContent = fa
-    ? 'تغییر سرور / آی‌پی تانل (مناسب سرورهای ری‌اینستال یا تعویض‌شده)'
-    : 'Change Tunnel Servers / IPs (for reinstalled or replaced servers)';
-  if ($('te-iran-srv-lbl')) $('te-iran-srv-lbl').textContent = fa ? 'سرور ورودی (ایران)' : 'Entry Server (Iran)';
-  if ($('te-for-srv-lbl')) $('te-for-srv-lbl').textContent = fa ? 'سرور خروجی (خارج)' : 'Exit Server (Foreign)';
-  if ($('te-iran-ip-lbl')) $('te-iran-ip-lbl').textContent = fa ? 'آی‌پی دستی ایران (اختیاری)' : 'Iran Custom IP Override (Optional)';
-  if ($('te-for-ip-lbl')) $('te-for-ip-lbl').textContent = fa ? 'آی‌پی دستی خارج (اختیاری)' : 'Foreign Custom IP Override (Optional)';
-  if (irIp) irIp.placeholder = fa ? 'خالی = آی‌پی سرور انتخاب‌شده' : 'Blank = selected server IP';
-  if (frIp) frIp.placeholder = fa ? 'خالی = آی‌پی سرور انتخاب‌شده' : 'Blank = selected server IP';
+    ? 'تغییر سرور / نسخه آی‌پی تانل (مناسب سرورهای ری‌اینستال یا تعویض‌شده)'
+    : 'Change Tunnel Servers / IP Version (for reinstalled or replaced servers)';
+  if ($('te-iran-srv-lbl')) $('te-iran-srv-lbl').textContent = fa ? 'سرور ورودی (فقط سرورهای ایران)' : 'Entry Server (Iran Only)';
+  if ($('te-for-srv-lbl')) $('te-for-srv-lbl').textContent = fa ? 'سرور خروجی (سرورهای خارج)' : 'Exit Server (Foreign Only)';
+  if ($('te-iran-ipver-lbl')) $('te-iran-ipver-lbl').textContent = fa ? 'نسخه آی‌پی سرور ایران' : 'Iran Server IP Version';
+  if ($('te-for-ipver-lbl')) $('te-for-ipver-lbl').textContent = fa ? 'نسخه آی‌پی سرور خارج' : 'Foreign Server IP Version';
 
   const allSrvs = (typeof sortServersAlpha === 'function')
     ? sortServersAlpha(SERVERS || [])
     : (Array.isArray(SERVERS) ? SERVERS.slice() : []);
-  const optsHtml = allSrvs.map(s => `<option value="${s.id}">${esc(s.name || s.host)} — ${esc(s.host)}</option>`).join('');
+
+  const iranList = allSrvs.filter(teIsIranServer);
+  const foreignList = allSrvs.filter(s => !teIsIranServer(s));
+
+  const curIrId = +t.iran_server_id;
+  const curFrId = +t.foreign_server_id;
+  const mkOpt = (s, tag) => `<option value="${s.id}">${esc(s.name || s.host)} — ${esc(s.host)}${tag ? ' ' + tag : ''}</option>`;
+
+  // Entry Server (Iran): ONLY Iran servers, ALWAYS keeping current tunnel's Iran server selected by default
   if (irSel) {
-    irSel.innerHTML = optsHtml || `<option value="${t.iran_server_id}">Server #${t.iran_server_id}</option>`;
-    irSel.value = String(t.iran_server_id || '');
-  }
-  if (frSel) {
-    frSel.innerHTML = optsHtml || `<option value="${t.foreign_server_id}">Server #${t.foreign_server_id}</option>`;
-    frSel.value = String(t.foreign_server_id || '');
-  }
-  let ovI = '', ovF = '';
-  try {
-    const ex = t.extra_json ? JSON.parse(t.extra_json) : {};
-    if (ex) {
-      ovI = String(ex.iran_ip_override || '');
-      ovF = String(ex.foreign_ip_override || '');
+    let irOpts = iranList.map(s => mkOpt(s, ''));
+    if (curIrId && !iranList.some(s => +s.id === curIrId)) {
+      const existing = allSrvs.find(s => +s.id === curIrId);
+      if (existing) {
+        irOpts.unshift(mkOpt(existing, fa ? '(فعلی)' : '(Current)'));
+      } else {
+        const curLbl = `${t.iran_name || ('Server #' + curIrId)}${t.iran_host ? ' — ' + t.iran_host : ''}`;
+        irOpts.unshift(`<option value="${curIrId}">${esc(curLbl)} (${fa ? 'فعلی / حذف‌شده' : 'Current / Deleted'})</option>`);
+      }
     }
-  } catch (e) {}
-  if (irIp) irIp.value = ovI;
-  if (frIp) frIp.value = ovF;
-  const hasOv = !!(ovI || ovF);
-  if (chk) chk.checked = hasOv;
-  if (box) box.classList.toggle('show', hasOv);
+    irSel.innerHTML = irOpts.length ? irOpts.join('') : `<option value="${curIrId}">${esc(t.iran_name || ('Server #' + curIrId))}</option>`;
+    if (curIrId) irSel.value = String(curIrId);
+  }
+
+  // Exit Server (Foreign): ONLY Foreign servers, ALWAYS keeping current tunnel's Foreign server selected by default
+  if (frSel) {
+    let frOpts = foreignList.map(s => mkOpt(s, ''));
+    if (curFrId && !foreignList.some(s => +s.id === curFrId)) {
+      const existing = allSrvs.find(s => +s.id === curFrId);
+      if (existing) {
+        frOpts.unshift(mkOpt(existing, fa ? '(فعلی)' : '(Current)'));
+      } else {
+        const curLbl = `${t.foreign_name || ('Server #' + curFrId)}${t.foreign_host ? ' — ' + t.foreign_host : ''}`;
+        frOpts.unshift(`<option value="${curFrId}">${esc(curLbl)} (${fa ? 'فعلی / حذف‌شده' : 'Current / Deleted'})</option>`);
+      }
+    }
+    frSel.innerHTML = frOpts.length ? frOpts.join('') : `<option value="${curFrId}">${esc(t.foreign_name || ('Server #' + curFrId))}</option>`;
+    if (curFrId) frSel.value = String(curFrId);
+  }
+
+  const sides = teParseModeSides(_teOrigMeta ? _teOrigMeta.ipMode : 'v4');
+  renderTeSideIpVerOptions('iran', sides.ir);
+  renderTeSideIpVerOptions('foreign', sides.fr);
+
+  if (chk) chk.checked = false;
+  if (box) box.classList.remove('show');
 }
 
 function onTeChangeEpToggle() {
   const on = !!($('te-change-ep') && $('te-change-ep').checked);
   if ($('te-ep-box')) $('te-ep-box').classList.toggle('show', on);
-  if (typeof clearTeTestResult === 'function') clearTeTestResult();
-}
-
-function onTeEndpointChanged() {
+  if (on) {
+    // Re-sync IPv4/IPv6 labels with current tunnel mode & current servers
+    syncTeSideIpVersFromMode();
+  } else if (_teOrigMeta) {
+    // Unchecking restores original tunnel servers safely so nothing changes accidentally
+    if ($('te-iran-srv') && _teOrigMeta.iran_server_id) $('te-iran-srv').value = String(_teOrigMeta.iran_server_id);
+    if ($('te-for-srv') && _teOrigMeta.foreign_server_id) $('te-for-srv').value = String(_teOrigMeta.foreign_server_id);
+    syncTeSideIpVersFromMode();
+  }
   if (typeof clearTeTestResult === 'function') clearTeTestResult();
 }
 
@@ -40713,12 +40874,11 @@ function getTeEndpointPayload() {
   return {
     iran_server_id: parseInt(($('te-iran-srv') && $('te-iran-srv').value) || origI, 10) || origI,
     foreign_server_id: parseInt(($('te-for-srv') && $('te-for-srv').value) || origF, 10) || origF,
-    iran_ip_override: (($('te-iran-ip') && $('te-iran-ip').value) || '').trim(),
-    foreign_ip_override: (($('te-for-ip') && $('te-for-ip').value) || '').trim(),
+    iran_ip_override: '',
+    foreign_ip_override: '',
     override_ips_set: true
   };
 }
-
 /* ═════════ SERVER REINSTALLED / HOST KEY CHANGED 2-STEP RECOVERY ═════════ */
 const _mcNotifiedReinstalled = {};
 

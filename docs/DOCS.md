@@ -1,11 +1,11 @@
-# MControl Complete Engineering Documentation (v1.0.4.17 Beta — 31 Chapters)
+# MControl Complete Engineering Documentation (v1.0.4.18 Beta — 31 Chapters)
 
 
 ---
 
 ## 1. Architecture, File Layout & Versioning Policy
 
-*Complete engineering reference for MControl v1.0.4.17: central control plane architecture, systemd units, SQLite storage layout, disk paths, and 4-segment Stable/Beta versioning.*
+*Complete engineering reference for MControl v1.0.4.18: central control plane architecture, systemd units, SQLite storage layout, disk paths, and 4-segment Stable/Beta versioning.*
 
 > > **Zero-Panel Managed Nodes Architecture**
 > >
@@ -22,7 +22,7 @@
 
 ### 2. 4-Segment Versioning Policy (`X.Y.Z.W`)
 
-MControl enforces deterministic 4-segment versioning in `version.IsBeta()`, `release.yml`, and `android-apk.yml`: any build where the 4th segment `W > 0` (e.g. `1.0.4.17`, `1.0.4.17`) automatically publishes to the rolling **Beta (`beta-latest`)** channel; incrementing segments 1–3 with `W = 0` (e.g. `1.0.5`) publishes an official **Stable** release.
+MControl enforces deterministic 4-segment versioning in `version.IsBeta()`, `release.yml`, and `android-apk.yml`: any build where the 4th segment `W > 0` (e.g. `1.0.4.18`, `1.0.4.18`) automatically publishes to the rolling **Beta (`beta-latest`)** channel; incrementing segments 1–3 with `W = 0` (e.g. `1.0.5`) publishes an official **Stable** release.
 
 
 ---
@@ -735,7 +735,7 @@ The panel transparently falls back to SSH; only latency increases.
 
 ### Stable vs Beta?
 
-A zero 4th segment (e.g. `1.0.5`) is Stable; a non-zero one (e.g. `1.0.4.17`) ships on `beta-latest`.
+A zero 4th segment (e.g. `1.0.5`) is Stable; a non-zero one (e.g. `1.0.4.18`) ships on `beta-latest`.
 
 ### Tunnel is CONNECTED but no traffic passes?
 

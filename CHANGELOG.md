@@ -1,3 +1,12 @@
+## v1.0.4.18 (Beta)
+- **Live Tunnel Editor — Role-Filtered Servers & Per-Side IPv4/IPv6 Selectors (`web/index.html`):**
+  - Restricted **Entry Server (Iran)** strictly to Iran servers and **Exit Server (Foreign)** strictly to Foreign servers, while ALWAYS keeping both current tunnel servers pre-selected by default (even if one was deleted) so switching one side can never accidentally alter the other.
+  - Replaced manual Custom IP Override text fields with clean selectable **IPv4 / IPv6** selectors underneath each server showing that server's real IPv4/IPv6 addresses, automatically initialized from the tunnel's current IP mode, preserved when swapping servers, and two-way synced with `#te-ipmode`.
+- **Bottom-Left Notification Center Pill & Upward Slide Drawer (`web/index.html`):**
+  - Removed the conflicting `#btn-mc-act-center { position: relative !important; }` rule that clipped the Notification Center pill at the top-left of the viewport.
+  - Matched `#btn-mc-act-center.mc-notif-fab` pixel-for-pixel to bottom-right `Tab Settings` (`bottom: 16px`, `left: 18px`, same height/padding/typography), ensured live toasts (`#mc-task-toasts`) always stack cleanly above the button (`bottom: 68px`) without ever overlapping it, and added a smooth upward slide/expand drawer animation directly out of the button's top edge.
+  - Bumped 4-segment Beta version to `1.0.4.18` (Android `versionCode = 25`, PWA cache `mcontrol-pwa-v236`).
+
 ## v1.0.4.17 (Beta)
 - **Live Tunnel Editor — Change Servers & Custom IP Overrides (`internal/db/db.go`, `internal/api/ops.go`, `internal/api/tunnels.go`, `web/index.html`):**
   - Added a **"Change Tunnel Servers / IPs"** toggle inside `#tun-edit-modal` allowing you to reassign Entry (Iran) and Exit (Foreign) servers from the list and/or specify optional custom IP overrides without deleting the tunnel or losing ports/tokens.
