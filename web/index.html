@@ -5314,7 +5314,7 @@ body.tp-srv-grid #tab-servers .srv-row-wrap.open {
 }
 
 /* ═══════════════════════════════════════════════════════════════════════════
-   MControl v1.0.5.9 — Comprehensive Responsive & Mobile-First Layout System
+   MControl v1.0.5.10 — Comprehensive Responsive & Mobile-First Layout System
    ═══════════════════════════════════════════════════════════════════════════ */
 html, body {
   max-width: 100%;
@@ -13432,7 +13432,7 @@ body.light-mode .srv-vbtn.v-reinstalled {
 .ri-choice-btn span { font-size: .74rem; color: var(--muted); line-height: 1.45; }
 
 
-/* ═════════ v1.0.5.9 WEB-APP & PWA LAYERING, RTL, SAFE-AREA & LIGHT-MODE POLISH ═════════ */
+/* ═════════ v1.0.5.10 WEB-APP & PWA LAYERING, RTL, SAFE-AREA & LIGHT-MODE POLISH ═════════ */
 /* 1. Harmonized z-index hierarchy:
       #chrome = 1000 < floating pills/drawer/toasts (1040-1060) < ALL modals & sidebars (1120-2000) < Login/Setup (3000) */
 #btn-mc-act-center.mc-notif-fab {
@@ -13572,7 +13572,7 @@ body.light-mode .ri-del-lbl { color: #dc2626; }
 }
 
 
-/* ═════════ v1.0.5.9 60FPS ANIMATION PERF & EXACT SPEED/PING UNIT CASING ═════════ */
+/* ═════════ v1.0.5.10 60FPS ANIMATION PERF & EXACT SPEED/PING UNIT CASING ═════════ */
 /* 1. Pure GPU-composited slide-up for #mc-act-center (zero max-height layout thrashing; zero blur cost when closed) */
 #mc-act-center {
   max-height: none !important;
@@ -13605,7 +13605,7 @@ body.light-mode .ri-del-lbl { color: #dc2626; }
 }
 
 
-/* ═════════ v1.0.5.9 SERVERS TAB 60FPS GPU & LAYOUT CONTAINMENT ═════════ */
+/* ═════════ v1.0.5.10 SERVERS TAB 60FPS GPU & LAYOUT CONTAINMENT ═════════ */
 /* 1. Eliminate 100+ nested backdrop-filter layers on server cards & action buttons */
 .srv-row-wrap {
   backdrop-filter: none !important;
@@ -13653,7 +13653,7 @@ body:not(.tp-srv-noanim).tp-srv-grid #tab-servers .srv-row-wrap.srv-anim-close {
 }
 
 
-/* ═════════ v1.0.5.9 INLINE DUAL SPEEDTEST (IRAN + FOREIGN) IN SERVER CARD ═════════ */
+/* ═════════ v1.0.5.10 INLINE DUAL SPEEDTEST (IRAN + FOREIGN) IN SERVER CARD ═════════ */
 .srv-spd-head {
   display: flex;
   align-items: center;
@@ -14272,7 +14272,7 @@ body:not(.tp-srv-noanim).tp-srv-grid #tab-servers .srv-row-wrap.srv-anim-close {
       <div class="login-theme-drawer" id="login-apk-drawer" style="text-align:start;">
         <div class="flexw" style="justify-content:space-between; margin-bottom:8px;">
           <span style="font-size:.75rem; font-weight:800; color:var(--accent);" id="login-apk-title"><span class="mc-vi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="2" width="14" height="20" rx="2"/><line x1="12" y1="18" x2="12.01" y2="18"/></svg></span> Download MControl Android App</span>
-          <span class="badge b-ok mono" style="font-size:.64rem;">v1.0.5.9</span>
+          <span class="badge b-ok mono" style="font-size:.64rem;">v1.0.5.10</span>
         </div>
         <div style="display:grid; grid-template-columns:1fr 1fr; gap:6px;">
           <a id="lapk-stable-ir" class="btn btn-sky btn-sm" style="text-align:center; text-decoration:none; font-size:.72rem; padding:7px 8px;" href="https://c107328.parspack.net/c107328/MControl/MControl-Android-latest.apk" target="_blank" rel="noopener">🇮🇷 Stable (Iran)</a>
@@ -14314,7 +14314,7 @@ body:not(.tp-srv-noanim).tp-srv-grid #tab-servers .srv-row-wrap.srv-anim-close {
     </div>
     <button type="button" class="ver-bubble" id="nav-ver-bubble" onclick="openUpdateModal()" title="Version &amp; Updates">
       <span class="ver-dot" id="nav-ver-dot"></span>
-      <span class="mono" id="nav-ver-lbl">v1.0.5.9</span>
+      <span class="mono" id="nav-ver-lbl">v1.0.5.10</span>
       <span class="ver-upd-drawer" id="nav-ver-drawer">
         <span class="ver-upd-sep">•</span>
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5"/><path d="m5 12 7-7 7 7"/></svg>
@@ -15569,7 +15569,7 @@ body:not(.tp-srv-noanim).tp-srv-grid #tab-servers .srv-row-wrap.srv-anim-close {
                 <h4 style="color:var(--accent); margin:0;" id="apk-card-title"><span class="mc-vi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="2" width="14" height="20" rx="2"/><line x1="12" y1="18" x2="12.01" y2="18"/></svg></span> MControl Android App (APK)</h4>
                 <div class="hint" style="margin:3px 0 0;" id="apk-card-sub">Download native MControl Android app — Stable &amp; Rolling Beta from Iran Mirror or GitHub.</div>
               </div>
-              <span class="badge b-ok mono" id="apk-card-ver">v1.0.5.9</span>
+              <span class="badge b-ok mono" id="apk-card-ver">v1.0.5.10</span>
             </div>
             <div class="row2" style="gap:12px;">
               <!-- Stable Channel -->
@@ -21390,59 +21390,98 @@ async function runServerSpeedtest(id, onlyTarget) {
     const html = renderServerSpeedRows(id, raw, curState);
     document.querySelectorAll(`[data-spd-srv="${id}"]`).forEach(el => { el.innerHTML = html; });
   };
+  const fmtSp = (sp) => `↓${sp.download_mbps} ↑${sp.upload_mbps} Mbps · ${sp.ping_ms}ms` + (sp.server ? ` (${sp.server})` : '');
 
   try {
     if (targets.includes('iran')) {
-      curState.ir = fa ? 'جستجوی نزدیک‌ترین سرور ایران و تست...' : 'Finding nearest Iran server...';
+      curState.ir = fa ? 'شروع تست سرعت ایران...' : 'Starting Iran speedtest...';
       curState.irCls = 'is-run';
     }
     if (targets.includes('foreign')) {
       curState.gl = targets.length > 1
-        ? (fa ? 'در صف تست نزدیک‌ترین سرور خارج...' : 'Queued (nearest Foreign)...')
-        : (fa ? 'جستجوی نزدیک‌ترین سرور خارج و تست...' : 'Finding nearest Foreign server...');
+        ? (fa ? 'در صف تست سرعت خارج...' : 'Queued (Foreign)...')
+        : (fa ? 'شروع تست سرعت خارج...' : 'Starting Foreign speedtest...');
       curState.glCls = 'is-run';
     }
     paintRows();
 
-    for (const tgt of targets) {
-      let _sec = 0;
-      const _baseMsg = tgt === 'iran'
-        ? (fa ? 'در حال تست سرعت ایران' : 'Testing Iran')
-        : (fa ? 'در حال تست سرعت خارج' : 'Testing Foreign');
-      if (tgt === 'iran') { curState.ir = _baseMsg + '... 0s'; curState.irCls = 'is-run'; }
-      else { curState.gl = _baseMsg + '... 0s'; curState.glCls = 'is-run'; }
+    // Start non-blocking server-side job (returns in <50ms, never dropped by proxy/bandwidth saturation)
+    const startRes = await api('api/servers/' + id + '/speedtest', 'POST', {
+      target: (onlyTarget === 'iran' || onlyTarget === 'foreign') ? onlyTarget : 'both',
+      async: true
+    });
+    if (!startRes || !startRes.ok || !startRes.job) {
+      const err = (startRes && startRes.error) || (fa ? 'خطا در شروع تست سرعت' : 'Failed to start speedtest');
+      if (targets.includes('iran')) { curState.ir = err; curState.irCls = 'is-err'; }
+      if (targets.includes('foreign')) { curState.gl = err; curState.glCls = 'is-err'; }
       paintRows();
-      const _tick = setInterval(() => {
-        _sec++;
-        if (tgt === 'iran') curState.ir = `${_baseMsg}... ${_sec}s`;
-        else curState.gl = `${_baseMsg}... ${_sec}s`;
-        paintRows();
-      }, 1000);
-      let res = null;
-      try {
-        res = await api('api/servers/' + id + '/speedtest', 'POST', { target: tgt });
-      } finally {
-        clearInterval(_tick);
-      }
-      const curSrv = (SERVERS || []).find(x => +x.id === +id) || sv;
-      if (res && res.ok && res.speed && !res.speed.error) {
-        const sp = res.speed;
-        const txt = `↓${sp.download_mbps} ↑${sp.upload_mbps} Mbps · ${sp.ping_ms}ms` + (sp.server ? ` (${sp.server})` : '');
-        if (curSrv && res.last_speed) curSrv.last_speed = res.last_speed;
-        if (tgt === 'iran') { curState.ir = txt; curState.irCls = ''; }
-        else { curState.gl = txt; curState.glCls = ''; }
-      } else {
-        const err = (res && res.speed && res.speed.error) || (res && res.error) || 'Failed';
-        if (tgt === 'iran') { curState.ir = err; curState.irCls = 'is-err'; }
-        else { curState.gl = err; curState.glCls = 'is-err'; }
-      }
-      paintRows();
+      toast(err, true);
+      return;
     }
+
+    const jobId = startRes.job.job_id;
+    let pollErrs = 0;
+    const startedMs = Date.now();
+    let finalJob = startRes.job;
+
+    while ((Date.now() - startedMs) < 115000) {
+      await new Promise(r => setTimeout(r, 1500));
+      const stRes = await api('api/servers/' + id + '/speedtest', 'GET');
+      if (!stRes || !stRes.ok) {
+        // Resilient retry during bandwidth saturation or brief proxy hiccup
+        pollErrs++;
+        if (pollErrs >= 12) {
+          const err = (stRes && stRes.error) || (fa ? 'ارتباط با پنل قطع شد؛ صفحه را رفرش کنید' : 'Connection interrupted; refresh to check result');
+          if (targets.includes('iran') && curState.irCls === 'is-run') { curState.ir = err; curState.irCls = 'is-err'; }
+          if (targets.includes('foreign') && curState.glCls === 'is-run') { curState.gl = err; curState.glCls = 'is-err'; }
+          paintRows();
+          toast(err, true);
+          return;
+        }
+        continue;
+      }
+      pollErrs = 0;
+      const curSrv = (SERVERS || []).find(x => +x.id === +id) || sv;
+      const jb = stRes.job;
+      if (curSrv && stRes.last_speed) curSrv.last_speed = stRes.last_speed;
+      if (!jb) break;
+      finalJob = jb;
+      const sec = Math.max(1, jb.elapsed_sec || Math.floor((Date.now() - startedMs) / 1000));
+
+      if (jb.iran) {
+        if (!jb.iran.error) { curState.ir = fmtSp(jb.iran); curState.irCls = ''; }
+        else { curState.ir = jb.iran.error; curState.irCls = 'is-err'; }
+      } else if (jb.current === 'iran') {
+        curState.ir = (fa ? 'در حال تست سرعت ایران' : 'Testing Iran') + `... ${sec}s`;
+        curState.irCls = 'is-run';
+      }
+
+      if (jb.foreign) {
+        if (!jb.foreign.error) { curState.gl = fmtSp(jb.foreign); curState.glCls = ''; }
+        else { curState.gl = jb.foreign.error; curState.glCls = 'is-err'; }
+      } else if (jb.current === 'foreign') {
+        curState.gl = (fa ? 'در حال تست سرعت خارج' : 'Testing Foreign') + `... ${sec}s`;
+        curState.glCls = 'is-run';
+      }
+
+      paintRows();
+      if (jb.status === 'done' || (jobId && jb.job_id && jb.job_id !== jobId && jb.status !== 'running')) {
+        break;
+      }
+    }
+
+    // Clear successful entries from transient override map so DB last_speed stays authoritative
+    if (curState.irCls === '') delete curState.ir;
+    if (curState.irCls === '') delete curState.irCls;
+    if (curState.glCls === '') delete curState.gl;
+    if (curState.glCls === '') delete curState.glCls;
+    if (!Object.keys(curState).length) delete _srvSpdState[id];
+
     window._lastSrvGridHtml = '';
     window._lastOvSrvHtml = '';
     const okParts = [];
-    if (targets.includes('iran') && curState.ir && curState.irCls !== 'is-err') okParts.push('IR: ' + curState.ir);
-    if (targets.includes('foreign') && curState.gl && curState.glCls !== 'is-err') okParts.push('Foreign: ' + curState.gl);
+    if (finalJob && finalJob.iran && !finalJob.iran.error) okParts.push('IR: ' + fmtSp(finalJob.iran));
+    if (finalJob && finalJob.foreign && !finalJob.foreign.error) okParts.push('Foreign: ' + fmtSp(finalJob.foreign));
     if (okParts.length) toast(okParts.join(' | '));
     else toast(fa ? 'تست سرعت ناموفق بود' : 'Speedtest failed', true);
   } finally {

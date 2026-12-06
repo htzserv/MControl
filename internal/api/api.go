@@ -910,6 +910,7 @@ func (h *Handler) Register(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/servers/{id}/agent/rotate-key", h.auth(h.handleRotatePeerKey))
 	mux.HandleFunc("POST /api/agents/canary-rollout", h.auth(h.handleCanaryAgentRollout))
 	mux.HandleFunc("POST /api/servers/{id}/speedtest", h.auth(h.handleServerSpeedtest))
+	mux.HandleFunc("GET /api/servers/{id}/speedtest", h.auth(h.handleServerSpeedtestStatus))
 	mux.HandleFunc("POST /api/servers/{id}/service", h.auth(h.handleService))
 	mux.HandleFunc("POST /api/servers/{id}/exec", h.auth(h.handleExec))
 	mux.HandleFunc("POST /api/local/exec", h.auth(h.handleLocalExec))
@@ -2647,6 +2648,102 @@ func mergeServerSpeedParts(existing, target, newPart string) string {
 	return strings.Join(out, "||")
 }
 
+type srvSpeedJob struct {
+	ID         string                 `json:"job_id"`
+	ServerID   int64                  `json:"server_id"`
+	Status     string                 `json:"status"`
+	Current    string                 `json:"current"`
+	Targets    []string               `json:"targets"`
+	StartedAt  time.Time              `json:"-"`
+	ElapsedSec int                    `json:"elapsed_sec"`
+	Iran       *sshclient.SpeedResult `json:"iran,omitempty"`
+	Foreign    *sshclient.SpeedResult `json:"foreign,omitempty"`
+	LastSpeed  string                 `json:"last_speed"`
+}
+
+var (
+	srvSpeedJobsMu sync.Mutex
+	srvSpeedJobs   = map[int64]*srvSpeedJob{}
+)
+
+func (h *Handler) runOneServerSpeedTarget(srv *db.Server, srvRole, dirProxy, target string) (sshclient.SpeedResult, string) {
+	var cands []sshclient.OoklaCandidate
+	if (target == "iran" || target == "foreign") && target != srvRole {
+		cands = sshclient.DiscoverOoklaServers(target, dirProxy)
+	}
+	cmd := sshclient.BuildServerSpeedtestCmd(target, srvRole, cands)
+	res := h.runOnServer(srv, cmd, 48*time.Second)
+	var sr sshclient.SpeedResult
+	if res.Err != nil && strings.TrimSpace(res.Output) == "" {
+		sr = sshclient.SpeedResult{Target: target, PingMs: "N/A", DownloadMB: "0.0", UploadMB: "0.0", Error: res.Err.Error()}
+	} else {
+		sr = sshclient.ParseSpeedOutput(res.Output)
+		sr.Target = target
+	}
+
+	latestLast := srv.LastSpeed
+	if freshSrv, gerr := h.store.GetServerWithSecret(srv.ID); gerr == nil && freshSrv != nil {
+		latestLast = freshSrv.LastSpeed
+	}
+	mergedSpeed := latestLast
+	if sr.Error == "" {
+		part := fmt.Sprintf("↓%s ↑%s Mbps · %sms", sr.DownloadMB, sr.UploadMB, sr.PingMs)
+		if sr.Server != "" {
+			part += " (" + sr.Server + ")"
+		}
+		if target == "" {
+			part = fmt.Sprintf("↓%s ↑%s Mbps · %sms", sr.DownloadMB, sr.UploadMB, sr.PingMs)
+		}
+		mergedSpeed = mergeServerSpeedParts(latestLast, target, part)
+		_ = h.store.SetServerSpeed(srv.ID, mergedSpeed)
+	}
+	return sr, mergedSpeed
+}
+
+func snapshotSpeedJob(j *srvSpeedJob) srvSpeedJob {
+	cp := *j
+	cp.Targets = append([]string(nil), j.Targets...)
+	if j.Iran != nil {
+		ir := *j.Iran
+		cp.Iran = &ir
+	}
+	if j.Foreign != nil {
+		gl := *j.Foreign
+		cp.Foreign = &gl
+	}
+	if j.Status == "running" {
+		cp.ElapsedSec = int(time.Since(j.StartedAt).Seconds())
+	}
+	return cp
+}
+
+func (h *Handler) handleServerSpeedtestStatus(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(w, r)
+	if !ok {
+		return
+	}
+	srvSpeedJobsMu.Lock()
+	job := srvSpeedJobs[id]
+	var snap *srvSpeedJob
+	if job != nil {
+		s := snapshotSpeedJob(job)
+		snap = &s
+	}
+	srvSpeedJobsMu.Unlock()
+
+	lastSpeed := ""
+	if snap != nil && snap.LastSpeed != "" {
+		lastSpeed = snap.LastSpeed
+	} else if srv, err := h.store.GetServerWithSecret(id); err == nil && srv != nil {
+		lastSpeed = srv.LastSpeed
+	}
+	writeJSON(w, http.StatusOK, map[string]any{
+		"ok":         true,
+		"job":        snap,
+		"last_speed": lastSpeed,
+	})
+}
+
 func (h *Handler) handleServerSpeedtest(w http.ResponseWriter, r *http.Request) {
 	id, ok := pathID(w, r)
 	if !ok {
@@ -2654,14 +2751,12 @@ func (h *Handler) handleServerSpeedtest(w http.ResponseWriter, r *http.Request) 
 	}
 	var req struct {
 		Target string `json:"target"`
+		Async  bool   `json:"async"`
 	}
 	if r.Body != nil {
 		_ = json.NewDecoder(io.LimitReader(r.Body, 4096)).Decode(&req)
 	}
-	target := strings.ToLower(strings.TrimSpace(req.Target))
-	if target != "iran" && target != "foreign" {
-		target = ""
-	}
+	rawTarget := strings.ToLower(strings.TrimSpace(req.Target))
 	srv, err := h.store.GetServerWithSecret(id)
 	if err != nil {
 		fail(w, http.StatusNotFound, "server not found")
@@ -2676,33 +2771,69 @@ func (h *Handler) handleServerSpeedtest(w http.ResponseWriter, r *http.Request) 
 	if dirProxy == "" && isOutboundActive() {
 		dirProxy = fmt.Sprintf("127.0.0.1:%d", outboundSocksPort)
 	}
-	var cands []sshclient.OoklaCandidate
-	if (target == "iran" || target == "foreign") && target != srvRole {
-		cands = sshclient.DiscoverOoklaServers(target, dirProxy)
+
+	if req.Async {
+		targets := []string{"iran", "foreign"}
+		if rawTarget == "iran" || rawTarget == "foreign" {
+			targets = []string{rawTarget}
+		}
+		srvSpeedJobsMu.Lock()
+		if existing := srvSpeedJobs[id]; existing != nil && existing.Status == "running" && time.Since(existing.StartedAt) < 110*time.Second {
+			snap := snapshotSpeedJob(existing)
+			srvSpeedJobsMu.Unlock()
+			writeJSON(w, http.StatusOK, map[string]any{"ok": true, "job": snap, "last_speed": snap.LastSpeed})
+			return
+		}
+		job := &srvSpeedJob{
+			ID:        fmt.Sprintf("spd-%d-%d", id, time.Now().UnixNano()),
+			ServerID:  id,
+			Status:    "running",
+			Current:   targets[0],
+			Targets:   targets,
+			StartedAt: time.Now(),
+			LastSpeed: srv.LastSpeed,
+		}
+		srvSpeedJobs[id] = job
+		snap := snapshotSpeedJob(job)
+		srvSpeedJobsMu.Unlock()
+
+		go func() {
+			for _, tgt := range targets {
+				srvSpeedJobsMu.Lock()
+				job.Current = tgt
+				srvSpeedJobsMu.Unlock()
+
+				sr, merged := h.runOneServerSpeedTarget(srv, srvRole, dirProxy, tgt)
+
+				srvSpeedJobsMu.Lock()
+				resCopy := sr
+				if tgt == "iran" {
+					job.Iran = &resCopy
+				} else if tgt == "foreign" {
+					job.Foreign = &resCopy
+				}
+				if merged != "" {
+					job.LastSpeed = merged
+				}
+				srvSpeedJobsMu.Unlock()
+			}
+			srvSpeedJobsMu.Lock()
+			job.Status = "done"
+			job.Current = ""
+			job.ElapsedSec = int(time.Since(job.StartedAt).Seconds())
+			srvSpeedJobsMu.Unlock()
+		}()
+
+		writeJSON(w, http.StatusOK, map[string]any{"ok": true, "job": snap, "last_speed": snap.LastSpeed})
+		return
 	}
 
-	cmd := sshclient.BuildServerSpeedtestCmd(target, srvRole, cands)
-	res := h.runOnServer(srv, cmd, 48*time.Second)
-	var sr sshclient.SpeedResult
-	if res.Err != nil && strings.TrimSpace(res.Output) == "" {
-		sr = sshclient.SpeedResult{Target: target, PingMs: "N/A", DownloadMB: "0.0", UploadMB: "0.0", Error: res.Err.Error()}
-	} else {
-		sr = sshclient.ParseSpeedOutput(res.Output)
-		sr.Target = target
+	// Synchronous fallback for legacy callers
+	target := rawTarget
+	if target != "iran" && target != "foreign" {
+		target = ""
 	}
-
-	mergedSpeed := srv.LastSpeed
-	if sr.Error == "" {
-		part := fmt.Sprintf("↓%s ↑%s Mbps · %sms", sr.DownloadMB, sr.UploadMB, sr.PingMs)
-		if sr.Server != "" {
-			part += " (" + sr.Server + ")"
-		}
-		if target == "" {
-			part = fmt.Sprintf("↓%s ↑%s Mbps · %sms", sr.DownloadMB, sr.UploadMB, sr.PingMs)
-		}
-		mergedSpeed = mergeServerSpeedParts(srv.LastSpeed, target, part)
-		_ = h.store.SetServerSpeed(id, mergedSpeed)
-	}
+	sr, mergedSpeed := h.runOneServerSpeedTarget(srv, srvRole, dirProxy, target)
 	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "speed": sr, "last_speed": mergedSpeed})
 }
 

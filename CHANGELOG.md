@@ -1,3 +1,10 @@
+## v1.0.5.10 (Beta)
+- **Fix `Network error (Failed to fetch)` on Server Speedtest via Async Job + Resilient Polling (`internal/api/api.go`, `web/index.html`):**
+  - Converted Server Speedtest into a non-blocking background job (`POST /api/servers/{id}/speedtest` with `async: true` returns immediately in `<50ms`) paired with short status polling (`GET /api/servers/{id}/speedtest` every `1.5s`), completely eliminating long-lived silent HTTP connections dropped by reverse proxies, VPNs, mobile NAT, or bandwidth saturation during Ookla runs.
+  - Added transient poll-retry resilience in `runServerSpeedtest()` so temporary connection blips while the server's line is saturated never abort the display or overwrite results with `Failed to fetch`.
+  - Fixed `_srvSpdState` stale-error masking so saved `last_speed` from SQLite is always rendered cleanly once tests complete.
+  - Bumped 4-segment Beta version to `1.0.5.10` (Android `versionCode = 40`, PWA cache `mcontrol-pwa-v251`).
+
 ## v1.0.5.9 (Beta)
 - **Fix Single-Shot Ookla Speedtest Premature Timeout (`timeout 18` -> `35s`) & Real Error Diagnostics (`internal/sshclient/ssh.go`, `internal/api/api.go`):**
   - Raised single-shot Ookla CLI timeout from `18s` (which killed normal 20–26s download+upload runs mid-upload with empty stdout/stderr) to `35s` and `handleServerSpeedtest` exec timeout to `48s`, while keeping strict single-server execution (no multi-server retries).
