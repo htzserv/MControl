@@ -1,3 +1,9 @@
+## v1.0.5.11 (Beta)
+- **Compact Single-Line Dual Speedtest Rows in Server Card (`web/index.html`):**
+  - Removed the `Iran` / `Foreign` text labels and extra server-name subtitle line from inside the `MControl Status` speed rows (keeping full server name & metrics in the hover tooltip) so the card stays compact and matches sibling status boxes.
+  - Enlarged the Iran flag (`20×14px`) and Globe icon (`18×18px`) as clean, centered icon badges next to the live single-line metrics.
+  - Bumped 4-segment Beta version to `1.0.5.11` (Android `versionCode = 41`, PWA cache `mcontrol-pwa-v252`).
+
 ## v1.0.5.10 (Beta)
 - **Fix `Network error (Failed to fetch)` on Server Speedtest via Async Job + Resilient Polling (`internal/api/api.go`, `web/index.html`):**
   - Converted Server Speedtest into a non-blocking background job (`POST /api/servers/{id}/speedtest` with `async: true` returns immediately in `<50ms`) paired with short status polling (`GET /api/servers/{id}/speedtest` every `1.5s`), completely eliminating long-lived silent HTTP connections dropped by reverse proxies, VPNs, mobile NAT, or bandwidth saturation during Ookla runs.
