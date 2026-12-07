@@ -1,3 +1,10 @@
+## v1.0.6.6 (Beta)
+- **Repeat DOWN Alerts for Uptime Monitors (`internal/api/monitor.go`, `internal/api/api.go`, `web/index.html`):**
+  - Added `repeat_alert_min` (`Repeat DOWN Alert`, default every `5` minutes; configurable `Off / 1m / 2m / 5m / 10m / 15m / 30m / 60m` in Uptime Bot Config) so DOWN monitors keep sending clean flagged Telegram reminders with total downtime duration until they recover.
+- **Streamlined Create / Edit Monitor Modal (`web/index.html`):**
+  - Removed cluttered fields from `#mon-edit-modal`: removed `Expected (Keyword)`, `Auto-Heal Linked Tunnel`, and `Public Status Display Name`, and hid `Monitoring Port` for `HTTP/HTTPS` monitors (showing it only for `TCP Port`).
+  - Bumped Beta version to `1.0.6.6` (Android `versionCode = 70`, PWA cache `mcontrol-pwa-v281`).
+
 ## v1.0.6.5 (Beta)
 - **Monitor Clone Button, Default `http://` Targets & Minimal Flagged Telegram Alerts (`internal/api/monitor.go`, `web/index.html`):**
   - Added a one-click **Clone** (`cloneMonitor`) button on every Uptime Monitor card to duplicate all settings into a new monitor immediately.

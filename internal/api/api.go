@@ -76,8 +76,9 @@ type Handler struct {
 	benchStop     bool
 	monMu         sync.Mutex
 	monInFlight   map[int64]bool
-	monSSLAlerted map[int64]time.Time
-	monLatAlerted map[int64]time.Time
+	monSSLAlerted  map[int64]time.Time
+	monLatAlerted  map[int64]time.Time
+	monDownAlerted map[int64]time.Time
 	lic             *license.Client
 	licTunMu        sync.Mutex
 	binCacheMu      sync.Mutex

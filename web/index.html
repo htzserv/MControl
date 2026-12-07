@@ -14019,7 +14019,7 @@ body:not(.tp-srv-noanim).tp-srv-grid #tab-servers .srv-row-wrap.srv-anim-close {
 }
 
 
-/* ═════════ CLEAN TABLE-FIRST OUTBOUND MENU (v1.0.6.5 — PASARGUARD / MDESIGN STYLE) ═════════ */
+/* ═════════ CLEAN TABLE-FIRST OUTBOUND MENU (v1.0.6.6 — PASARGUARD / MDESIGN STYLE) ═════════ */
 .ob-bar {
   display: flex;
   align-items: center;
@@ -30250,7 +30250,7 @@ function setMonIntervalPreset(val, unit) {
 function updateMonPortVisibility() {
   const mType = ($('mn-type') && $('mn-type').value) || 'http';
   const pw = $('mn-port-wrap');
-  if (pw) pw.style.display = (mType === 'http' || mType === 'tcp') ? 'block' : 'none';
+  if (pw) pw.style.display = (mType === 'tcp') ? 'block' : 'none';
 }
 
 function extractPortFromTarget(target, type) {
@@ -30307,9 +30307,7 @@ function formatMonitorTargetForType(addr, type, prevTarget) {
   if (type === 'http') {
     const prev = String(prevTarget || '').trim();
     const scheme = prev.startsWith('https://') ? 'https://' : 'http://';
-    if (port === 80 && scheme === 'http://') return `http://${hostFmt}`;
-    if (port === 443 && scheme === 'https://') return `https://${hostFmt}`;
-    return `${scheme}${hostFmt}:${port}`;
+    return `${scheme}${hostFmt}`;
   }
   if (type === 'tcp') {
     return `${hostFmt}:${port}`;
@@ -30564,7 +30562,7 @@ function openMonEditModal(id) {
   $('mn-name').value = m ? m.name : '';
   $('mn-type').value = m ? m.type : 'http';
   $('mn-target').value = m ? m.target : 'http://';
-  $('mn-exp').value = m ? (m.expected || '') : '';
+  if ($('mn-exp')) $('mn-exp').value = m ? (m.expected || '') : '';
   const ivSec = m ? (parseInt(m.interval_sec, 10) || 60) : 10;
   if ($('mn-int-unit')) {
     if (ivSec >= 60 && ivSec % 60 === 0) {
@@ -30580,7 +30578,7 @@ function openMonEditModal(id) {
   $('mn-ret').value = m ? Math.min(20, Math.max(1, parseInt(m.retries, 10) || 2)) : 3;
   if ($('mn-port')) $('mn-port').value = m ? extractPortFromTarget(m.target, m.type) : '443';
   $('mn-lat').value = m ? (m.latency_warn_ms || 0) : 0;
-  $('mn-pubname').value = m ? (m.public_name || '') : '';
+  if ($('mn-pubname')) $('mn-pubname').value = m ? (m.public_name || '') : '';
   $('mn-pub').checked = m ? !!m.is_public : true;
   $('mn-probe').innerHTML = buildProbeSelectOptions();
   $('mn-probe').value = m ? (m.probe_from || 'master') : 'master';
@@ -30631,7 +30629,7 @@ function cloneMonitor(id) {
 async function saveMonitor() {
   const id = parseInt($('mn-id').value || '0', 10);
   if ($('mn-type') && $('mn-type').value === 'tunnel') onMonTunnelPick();
-  const tid = parseInt($('mn-tun').value || '0', 10);
+  const tid = ($('mn-type') && $('mn-type').value === 'tunnel' && $('mn-tun-pick')) ? (parseInt($('mn-tun-pick').value || '0', 10) || 0) : ($('mn-tun') ? (parseInt($('mn-tun').value || '0', 10) || 0) : 0);
   const intRaw = Math.max(1, parseInt($('mn-int').value || '10', 10) || 10);
   const intUnit = ($('mn-int-unit') && $('mn-int-unit').value) || 'sec';
   const intervalSec = Math.min(86400, Math.max(1, intUnit === 'min' ? intRaw * 60 : intRaw));
@@ -30641,16 +30639,16 @@ async function saveMonitor() {
     name: $('mn-name').value.trim(),
     type: $('mn-type').value,
     target: ($('mn-type').value === 'http' && $('mn-target').value.trim() && !/^https?:\/\//i.test($('mn-target').value.trim())) ? ('http://' + $('mn-target').value.trim()) : $('mn-target').value.trim(),
-    expected: $('mn-exp').value.trim(),
+    expected: $('mn-exp') ? $('mn-exp').value.trim() : '',
     interval_sec: intervalSec,
     timeout_sec: timeoutSec,
     retries: retries,
     latency_warn_ms: parseInt($('mn-lat').value || '0', 10),
     probe_from: $('mn-probe').value,
     linked_tunnel_id: tid,
-    auto_heal: tid > 0 ? 'restart_tunnel' : 'none',
+    auto_heal: 'none',
     is_public: $('mn-pub').checked,
-    public_name: $('mn-pubname').value.trim(),
+    public_name: $('mn-pubname') ? $('mn-pubname').value.trim() : '',
     enabled: true
   };
   const r = id ? await api('api/monitors/' + id, 'PUT', payload) : await api('api/monitors', 'POST', payload);
@@ -30731,6 +30729,7 @@ async function openMonConfigModal() {
     $('mc-ssl').checked = !!c.notify_ssl;
     $('mc-ssld').value = c.ssl_warn_days || 7;
     $('mc-lat').checked = !!c.notify_latency;
+    if ($('mc-repeat')) $('mc-repeat').value = String(c.repeat_alert_min ?? 5);
     $('mc-puben').checked = !!c.public_status_enabled;
     $('mc-pubtitle').value = c.public_status_title || 'MControl Service Status';
     if ($('mc-pubtheme')) $('mc-pubtheme').value = c.public_status_theme || 'mdesign-dark';
@@ -30746,6 +30745,7 @@ async function saveMonConfig() {
     notify_ssl: $('mc-ssl').checked,
     ssl_warn_days: parseInt($('mc-ssld').value || '7', 10),
     notify_latency: $('mc-lat').checked,
+    repeat_alert_min: $('mc-repeat') ? (parseInt($('mc-repeat').value || '0', 10) || 0) : 5,
     public_status_enabled: $('mc-puben').checked,
     public_status_title: $('mc-pubtitle').value.trim(),
     public_status_theme: ($('mc-pubtheme') && $('mc-pubtheme').value) || 'mdesign-dark'
@@ -34197,58 +34197,55 @@ window.addEventListener('message', (ev) => {
       </div>
     </div>
 
-    <div class="row2">
-      <div class="field" id="mn-port-wrap">
-        <label id="mn-port-lbl">Monitoring Port</label>
-        <input id="mn-port" type="number" min="1" max="65535" value="443" placeholder="443" class="mono" oninput="onMonPortChange()">
-        <div class="mn-preset-row">
-          <button type="button" class="mn-preset-chip mono" onclick="setMonPortPreset(443)">443</button>
-          <button type="button" class="mn-preset-chip mono" onclick="setMonPortPreset(8443)">8443</button>
-          <button type="button" class="mn-preset-chip mono" onclick="setMonPortPreset(2053)">2053</button>
-          <button type="button" class="mn-preset-chip mono" onclick="setMonPortPreset(2083)">2083</button>
-          <button type="button" class="mn-preset-chip mono" onclick="setMonPortPreset(80)">80</button>
-        </div>
-      </div>
-      <div class="field">
-        <label id="mn-int-lbl">Check Interval (sec / min)</label>
-        <div style="display:grid; grid-template-columns:1fr 108px; gap:6px;">
-          <input id="mn-int" type="number" value="10" min="1" max="86400" class="mono" title="Check interval">
-          <select id="mn-int-unit">
-            <option value="sec">Seconds (sec)</option>
-            <option value="min">Minutes (min)</option>
-          </select>
-        </div>
-        <div class="mn-preset-row">
-          <button type="button" class="mn-preset-chip mono" onclick="setMonIntervalPreset(3,'sec')">3s</button>
-          <button type="button" class="mn-preset-chip mono" onclick="setMonIntervalPreset(5,'sec')">5s</button>
-          <button type="button" class="mn-preset-chip mono" onclick="setMonIntervalPreset(10,'sec')">10s</button>
-          <button type="button" class="mn-preset-chip mono" onclick="setMonIntervalPreset(30,'sec')">30s</button>
-          <button type="button" class="mn-preset-chip mono" onclick="setMonIntervalPreset(1,'min')">1m</button>
-          <button type="button" class="mn-preset-chip mono" onclick="setMonIntervalPreset(5,'min')">5m</button>
-        </div>
+    <div class="field" id="mn-tun-pick-wrap" style="display:none; margin-bottom:10px;">
+      <label id="mn-tun-pick-lbl"><span class="mc-vi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg></span> Select Tunnel to Monitor</label>
+      <select id="mn-tun-pick" onchange="onMonTunnelPick()"></select>
+    </div>
+
+    <div class="field" id="mn-target-row">
+      <label>Target (URL / host:port / IP / domain)</label>
+      <input id="mn-target" class="mono" placeholder="http://example.com:8080 or 1.2.3.4:443">
+    </div>
+
+    <div class="field" id="mn-port-wrap" style="display:none;">
+      <label id="mn-port-lbl">Monitoring Port (TCP)</label>
+      <input id="mn-port" type="number" min="1" max="65535" value="443" placeholder="443" class="mono" oninput="onMonPortChange()">
+      <div class="mn-preset-row">
+        <button type="button" class="mn-preset-chip mono" onclick="setMonPortPreset(443)">443</button>
+        <button type="button" class="mn-preset-chip mono" onclick="setMonPortPreset(8443)">8443</button>
+        <button type="button" class="mn-preset-chip mono" onclick="setMonPortPreset(2053)">2053</button>
+        <button type="button" class="mn-preset-chip mono" onclick="setMonPortPreset(2083)">2083</button>
+        <button type="button" class="mn-preset-chip mono" onclick="setMonPortPreset(80)">80</button>
       </div>
     </div>
 
-    <div class="field" id="mn-tun-pick-wrap" style="display:none; margin-bottom:10px;">
-      <label id="mn-tun-pick-lbl"><span class="mc-vi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg></span> Select Tunnel to Monitor (Live Status + RTT + Auto-Heal)</label>
-      <select id="mn-tun-pick" onchange="onMonTunnelPick()"></select>
+    <div class="field">
+      <label id="mn-int-lbl">Check Interval (sec / min)</label>
+      <div style="display:grid; grid-template-columns:1fr 112px; gap:6px;">
+        <input id="mn-int" type="number" value="10" min="1" max="86400" class="mono" title="Check interval">
+        <select id="mn-int-unit">
+          <option value="sec">Seconds (sec)</option>
+          <option value="min">Minutes (min)</option>
+        </select>
+      </div>
+      <div class="mn-preset-row">
+        <button type="button" class="mn-preset-chip mono" onclick="setMonIntervalPreset(3,'sec')">3s</button>
+        <button type="button" class="mn-preset-chip mono" onclick="setMonIntervalPreset(5,'sec')">5s</button>
+        <button type="button" class="mn-preset-chip mono" onclick="setMonIntervalPreset(10,'sec')">10s</button>
+        <button type="button" class="mn-preset-chip mono" onclick="setMonIntervalPreset(30,'sec')">30s</button>
+        <button type="button" class="mn-preset-chip mono" onclick="setMonIntervalPreset(1,'min')">1m</button>
+        <button type="button" class="mn-preset-chip mono" onclick="setMonIntervalPreset(5,'min')">5m</button>
+      </div>
     </div>
-    <div class="row2" id="mn-target-row">
-      <div class="field"><label>Target (URL / host:port / IP / domain)</label><input id="mn-target" class="mono" placeholder="http://example.com:8080 or 1.2.3.4:443"></div>
-      <div class="field"><label>Expected (Keyword / Status / IP — optional)</label><input id="mn-exp" class="mono" placeholder="200 or keyword"></div>
-    </div>
+
     <div class="row2">
       <div class="field"><label>Probe From (Multi-Point)</label><select id="mn-probe"></select></div>
       <div class="field"><label id="mn-ret-lbl">Retries (1–20) / Ping Alert (ms)</label>
         <div style="display:grid; grid-template-columns:1fr 1fr; gap:6px;">
-          <input id="mn-ret" type="number" value="3" min="1" max="20" class="mono" title="Retries (1-20) — fast re-check <=10s on fail">
+          <input id="mn-ret" type="number" value="3" min="1" max="20" class="mono" title="Retries (1-20)">
           <input id="mn-lat" type="number" value="0" min="0" class="mono" title="Latency warn ms (0=off)">
         </div>
       </div>
-    </div>
-    <div class="row2">
-      <div class="field"><label>Auto-Heal Linked Tunnel (on DOWN)</label><select id="mn-tun"></select></div>
-      <div class="field"><label>Public Status Display Name</label><input id="mn-pubname" placeholder="EU Node #1 (hides IP)"></div>
     </div>
     <label class="check"><input type="checkbox" id="mn-pub" checked><span>Show on Public Status Page (/status)</span></label>
     <div class="flexw" style="justify-content:flex-end; gap:8px; margin-top:10px;">
@@ -34277,7 +34274,22 @@ window.addEventListener('message', (ev) => {
       <label class="check"><input type="checkbox" id="mc-ssl" checked><span>Warn before SSL expiry</span></label>
       <div class="field" style="margin:0;"><label>SSL Warn Days</label><input id="mc-ssld" type="number" value="7" min="1"></div>
     </div>
-    <label class="check" style="margin-top:6px;"><input type="checkbox" id="mc-lat" checked><span>Alert on High Latency Spikes</span></label>
+    <div class="row2" style="margin-top:6px; align-items:center;">
+      <label class="check" style="margin:0;"><input type="checkbox" id="mc-lat" checked><span>Alert on High Latency Spikes</span></label>
+      <div class="field" style="margin:0;">
+        <label>Repeat DOWN Alert (Telegram)</label>
+        <select id="mc-repeat">
+          <option value="0">Off (Once on DOWN)</option>
+          <option value="1">Every 1 minute</option>
+          <option value="2">Every 2 minutes</option>
+          <option value="5" selected>Every 5 minutes (Recommended)</option>
+          <option value="10">Every 10 minutes</option>
+          <option value="15">Every 15 minutes</option>
+          <option value="30">Every 30 minutes</option>
+          <option value="60">Every 60 minutes</option>
+        </select>
+      </div>
+    </div>
     <hr style="margin:12px 0;">
     <label class="check"><input type="checkbox" id="mc-puben"><span>Enable Public Status Page (no login required at <code>/status</code>)</span></label>
     <div class="row2">

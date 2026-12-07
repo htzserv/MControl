@@ -30,6 +30,7 @@ type UptimeNotifyConfig struct {
 	NotifySSL           bool   `json:"notify_ssl"`
 	SSLWarnDays         int    `json:"ssl_warn_days"`
 	NotifyLatency       bool   `json:"notify_latency"`
+	RepeatAlertMin      int    `json:"repeat_alert_min"` // 0 = off, else repeat DOWN Telegram alert every N minutes
 	DailySummary        bool   `json:"daily_summary"`
 	PublicStatusEnabled bool   `json:"public_status_enabled"`
 	PublicStatusTitle   string `json:"public_status_title"`
@@ -46,6 +47,7 @@ func (h *Handler) loadUptimeCfg() UptimeNotifyConfig {
 		NotifySSL:           true,
 		SSLWarnDays:         7,
 		NotifyLatency:       true,
+		RepeatAlertMin:      5,
 		PublicStatusEnabled: false,
 		PublicStatusTitle:   "MControl Service Status",
 	}
@@ -57,6 +59,14 @@ func (h *Handler) loadUptimeCfg() UptimeNotifyConfig {
 		return cfg
 	}
 	_ = json.Unmarshal([]byte(plain), &cfg)
+	if !strings.Contains(plain, "repeat_alert_min") {
+		cfg.RepeatAlertMin = 5
+	}
+	if cfg.RepeatAlertMin < 0 {
+		cfg.RepeatAlertMin = 0
+	} else if cfg.RepeatAlertMin > 1440 {
+		cfg.RepeatAlertMin = 1440
+	}
 	if cfg.SSLWarnDays <= 0 {
 		cfg.SSLWarnDays = 7
 	}
@@ -657,14 +667,45 @@ func (h *Handler) executeMonitorCheck(m *db.Monitor) {
 			h.monitorTitleWithFlag(m), html.EscapeString(m.Target))
 		_ = h.sendUptimeTelegram(msg)
 
+		h.monMu.Lock()
+		if h.monDownAlerted == nil {
+			h.monDownAlerted = map[int64]time.Time{}
+		}
+		h.monDownAlerted[m.ID] = time.Now()
+		h.monMu.Unlock()
+
 		// Optional Auto-Heal: restart linked tunnel
 		if m.AutoHeal == "restart_tunnel" && m.LinkedTunnelID > 0 {
 			go h.autoHealLinkedTunnel(m.ID, m.Name, m.LinkedTunnelID)
+		}
+	} else if newStatus == "down" && prevStatus == "down" && cfg.RepeatAlertMin > 0 {
+		// Repeat DOWN reminder every cfg.RepeatAlertMin minutes until recovered
+		h.monMu.Lock()
+		if h.monDownAlerted == nil {
+			h.monDownAlerted = map[int64]time.Time{}
+		}
+		lastAlert := h.monDownAlerted[m.ID]
+		due := lastAlert.IsZero() || time.Since(lastAlert) >= time.Duration(cfg.RepeatAlertMin)*time.Minute
+		if due {
+			h.monDownAlerted[m.ID] = time.Now()
+		}
+		h.monMu.Unlock()
+		if due {
+			dur := int64(0)
+			if downSince > 0 && now > downSince {
+				dur = now - downSince
+			}
+			msg := fmt.Sprintf("🔴 <b>MONITOR STILL DOWN — %s</b>\n• Target: <code>%s</code>\n• Down For: <b>%s</b>",
+				h.monitorTitleWithFlag(m), html.EscapeString(m.Target), formatDurationHuman(dur))
+			_ = h.sendUptimeTelegram(msg)
 		}
 	}
 
 	// Transition: DOWN -> UP (Recovered!)
 	if newStatus == "up" && prevStatus == "down" {
+		h.monMu.Lock()
+		delete(h.monDownAlerted, m.ID)
+		h.monMu.Unlock()
 		dur := int64(0)
 		if downSince > 0 && now > downSince {
 			dur = now - downSince
