@@ -124,7 +124,7 @@ func (h *Handler) sendUptimeTelegramWithCfg(cfg UptimeNotifyConfig, msg string) 
 	}
 
 	if isOutboundActive() {
-		if err := trySend(fmt.Sprintf("127.0.0.1:%d", outboundSocksPort)); err == nil {
+		if err := trySend(primaryOutboundProxy()); err == nil {
 			return nil
 		}
 	}
@@ -369,7 +369,7 @@ fi`, sshclient.ShQuote(unit), p, p, p, p, p, p, p)
 	// Local Master or Master Outbound probe
 	proxy := ""
 	if m.ProbeFrom == "outbound" && isOutboundActive() {
-		proxy = fmt.Sprintf("127.0.0.1:%d", outboundSocksPort)
+		proxy = primaryOutboundProxy()
 	}
 
 	switch m.Type {

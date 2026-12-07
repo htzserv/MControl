@@ -421,8 +421,12 @@ func (h *Handler) buildStatusText() string {
 		}
 	}
 	obState := "STOPPED"
-	if isOutboundActive() {
-		obState = "ACTIVE (127.0.0.1:10808)"
+	if isTunnelProxyActive() && isXrayOutboundActive() {
+		obState = "Tunnel Proxy (:10809) + Xray (:10808)"
+	} else if isTunnelProxyActive() {
+		obState = "Tunnel Proxy (127.0.0.1:10809)"
+	} else if isXrayOutboundActive() {
+		obState = "Xray Core (127.0.0.1:10808)"
 	}
 	return fmt.Sprintf(
 		"⚡ <b>MControl v%s — Live Status</b>\n\n"+

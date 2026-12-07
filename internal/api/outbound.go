@@ -73,8 +73,6 @@ func parseSubUserinfo(hdr string) (up, down, total, expire int64) {
 
 type outboundConfig struct {
 	Enabled       bool           `json:"enabled"`
-	Engine        string         `json:"engine"`         // "xray" (default) | "tunnel" (Native Go SOCKS5 over active tunnels)
-	TunnelIDs     []int64        `json:"tunnel_ids"`     // empty = Auto-Failover across all active tunnels with proxy_port
 	Mode          string         `json:"mode"`           // "single" (default) | "loadbalance"
 	ActiveNodeID  string         `json:"active_node_id"` // selected node ID when Mode == "single"
 	Link          string         `json:"link"`           // legacy single-link field
@@ -114,12 +112,6 @@ func (h *Handler) loadOutboundCfg() outboundConfig {
 	var cfg outboundConfig
 	if raw != "" {
 		_ = json.Unmarshal([]byte(raw), &cfg)
-	}
-	if cfg.Engine != "xray" && cfg.Engine != "tunnel" {
-		cfg.Engine = "xray"
-	}
-	if cfg.TunnelIDs == nil {
-		cfg.TunnelIDs = []int64{}
 	}
 	if cfg.Mode != "single" && cfg.Mode != "loadbalance" {
 		cfg.Mode = "single"
@@ -179,53 +171,89 @@ func (h *Handler) saveOutboundCfg(cfg outboundConfig) error {
 	return h.store.SetSetting("master_outbound_json", string(b))
 }
 
+func isXrayOutboundActive() bool {
+	conn, err := net.DialTimeout("tcp", fmt.Sprintf("127.0.0.1:%d", outboundSocksPort), 350*time.Millisecond)
+	if err != nil {
+		return false
+	}
+	_ = conn.Close()
+	return true
+}
+
+// isOutboundActive returns true when EITHER Native Tunnel Proxy (:10809) or Xray Core (:10808) is active.
+func isOutboundActive() bool {
+	return isTunnelProxyActive() || isXrayOutboundActive()
+}
+
+// primaryOutboundProxy returns the active SOCKS5 proxy address (prefers Native Tunnel Proxy :10809, else Xray :10808).
+func primaryOutboundProxy() string {
+	if isTunnelProxyActive() {
+		return fmt.Sprintf("127.0.0.1:%d", tunnelProxySocksPort)
+	}
+	if isXrayOutboundActive() {
+		return fmt.Sprintf("127.0.0.1:%d", outboundSocksPort)
+	}
+	return ""
+}
+
 func (h *Handler) telegramSocksProxy() string {
+	tp := h.loadTunnelProxyCfg()
+	if tp.Enabled && tp.UseTelegram && isTunnelProxyActive() {
+		return fmt.Sprintf("127.0.0.1:%d", tunnelProxySocksPort)
+	}
 	cfg := h.loadOutboundCfg()
-	if cfg.Enabled && cfg.UseTelegram && isOutboundActive() {
+	if cfg.Enabled && cfg.UseTelegram && isXrayOutboundActive() {
 		return fmt.Sprintf("127.0.0.1:%d", outboundSocksPort)
 	}
 	return ""
 }
 
 func (h *Handler) githubSocksProxy() string {
+	tp := h.loadTunnelProxyCfg()
+	if tp.Enabled && tp.UseGitHub && isTunnelProxyActive() {
+		return fmt.Sprintf("127.0.0.1:%d", tunnelProxySocksPort)
+	}
 	cfg := h.loadOutboundCfg()
-	if cfg.Enabled && cfg.UseGitHub && isOutboundActive() {
+	if cfg.Enabled && cfg.UseGitHub && isXrayOutboundActive() {
 		return fmt.Sprintf("127.0.0.1:%d", outboundSocksPort)
 	}
 	return ""
 }
 
 func (h *Handler) datacenterSocksProxy() string {
+	tp := h.loadTunnelProxyCfg()
+	if tp.Enabled && tp.UseDatacenter && isTunnelProxyActive() {
+		return fmt.Sprintf("127.0.0.1:%d", tunnelProxySocksPort)
+	}
 	cfg := h.loadOutboundCfg()
-	if cfg.Enabled && cfg.UseDatacenter && isOutboundActive() {
+	if cfg.Enabled && cfg.UseDatacenter && isXrayOutboundActive() {
 		return fmt.Sprintf("127.0.0.1:%d", outboundSocksPort)
 	}
 	return ""
 }
 
 func (h *Handler) cloudflareSocksProxy() string {
+	tp := h.loadTunnelProxyCfg()
+	if tp.Enabled && tp.UseCloudflare && isTunnelProxyActive() {
+		return fmt.Sprintf("127.0.0.1:%d", tunnelProxySocksPort)
+	}
 	cfg := h.loadOutboundCfg()
-	if cfg.Enabled && cfg.UseCloudflare && isOutboundActive() {
+	if cfg.Enabled && cfg.UseCloudflare && isXrayOutboundActive() {
 		return fmt.Sprintf("127.0.0.1:%d", outboundSocksPort)
 	}
 	return ""
 }
 
 func (h *Handler) geoSocksProxy() string {
+	tp := h.loadTunnelProxyCfg()
+	if tp.Enabled && tp.UseGeoIP && isTunnelProxyActive() {
+		return fmt.Sprintf("127.0.0.1:%d", tunnelProxySocksPort)
+	}
 	cfg := h.loadOutboundCfg()
-	if cfg.Enabled && cfg.UseGeoIP && isOutboundActive() {
+	if cfg.Enabled && cfg.UseGeoIP && isXrayOutboundActive() {
 		return fmt.Sprintf("127.0.0.1:%d", outboundSocksPort)
 	}
 	return ""
-}
-
-func isOutboundActive() bool {
-	conn, err := net.DialTimeout("tcp", fmt.Sprintf("127.0.0.1:%d", outboundSocksPort), 450*time.Millisecond)
-	if err != nil {
-		return false
-	}
-	_ = conn.Close()
-	return true
 }
 
 func xrayBinPath() string {
@@ -377,7 +405,7 @@ func (h *Handler) handleOutboundStatus(w http.ResponseWriter, r *http.Request) {
 	if installed {
 		ver = xrayVersionString()
 	}
-	running := isOutboundActive()
+	running := isXrayOutboundActive()
 	activeSummary := map[string]any{
 		"mode":         cfg.Mode,
 		"lb_strategy":  cfg.LBStrategy,
@@ -405,43 +433,18 @@ func (h *Handler) handleOutboundStatus(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 	}
-	tp := h.nativeTunnelProxy()
-	tp.mu.Lock()
-	tpRun, tpActiveID, tpActiveName, tpActiveVia := tp.running, tp.activeTunID, tp.activeTunName, tp.activeVia
-	tp.mu.Unlock()
-	allTunnelEps := h.collectTunnelProxyEndpoints(nil, false)
-	if cfg.Engine == "tunnel" {
-		readyCnt := 0
-		for _, ep := range allTunnelEps {
-			if ep.ProxyPort > 0 {
-				readyCnt++
-			}
-		}
-		activeSummary["mode"] = "tunnel"
-		activeSummary["active_count"] = readyCnt
-		activeSummary["name"] = tpActiveName
-		activeSummary["address"] = tpActiveVia
-		activeSummary["tunnel_id"] = tpActiveID
-	}
 	writeJSON(w, http.StatusOK, map[string]any{
-		"ok":                true,
-		"config":            cfg,
-		"xray_installed":    installed,
-		"xray_version":      ver,
-		"running":           running,
-		"tunnel_running":    tpRun,
-		"active_summary":    activeSummary,
-		"tunnel_endpoints":  allTunnelEps,
-		"socks_addr":        fmt.Sprintf("127.0.0.1:%d", outboundSocksPort),
+		"ok":             true,
+		"config":         cfg,
+		"xray_installed": installed,
+		"xray_version":   ver,
+		"running":        running,
+		"active_summary": activeSummary,
+		"socks_addr":     fmt.Sprintf("127.0.0.1:%d", outboundSocksPort),
 	})
 }
 
 func (h *Handler) handleOutboundLogs(w http.ResponseWriter, r *http.Request) {
-	cfg := h.loadOutboundCfg()
-	if cfg.Engine == "tunnel" {
-		writeJSON(w, http.StatusOK, map[string]any{"ok": true, "logs": h.nativeTunnelProxyLogs()})
-		return
-	}
 	out, _ := exec.Command("journalctl", "-u", outboundUnit, "-n", "40", "--no-pager").CombinedOutput()
 	txt := strings.TrimSpace(string(out))
 	if txt == "" {
@@ -529,7 +532,7 @@ func (h *Handler) handleOutboundFetchSub(w http.ResponseWriter, r *http.Request)
 	var bodyStr, subUserInfo string
 	client := &http.Client{Timeout: 14 * time.Second}
 	httpReq, _ := http.NewRequest("GET", req.URL, nil)
-	httpReq.Header.Set("User-Agent", "MControl/1.0.6.2 v2rayN/6.0")
+	httpReq.Header.Set("User-Agent", "MControl/1.0.6.3 v2rayN/6.0")
 	resp, err := client.Do(httpReq)
 	if err == nil && resp.StatusCode == http.StatusOK {
 		subUserInfo = resp.Header.Get("Subscription-Userinfo")
@@ -548,7 +551,7 @@ func (h *Handler) handleOutboundFetchSub(w http.ResponseWriter, r *http.Request)
 				_ = hdrFile.Close()
 				defer os.Remove(hdrPath)
 			}
-			args := []string{"-fsSL", "--max-time", "14", "--socks5-hostname", fmt.Sprintf("127.0.0.1:%d", outboundSocksPort), "-A", "MControl/1.0.6.2 v2rayN/6.0"}
+			args := []string{"-fsSL", "--max-time", "14", "--socks5-hostname", px, "-A", "MControl/1.0.6.3 v2rayN/6.0"}
 			if hdrPath != "" {
 				args = append(args, "-D", hdrPath)
 			}
@@ -1022,8 +1025,8 @@ func installOrUpdateXray(mirrorURL string) (string, error) {
 		mirrorBase = "https://c107328.parspack.net/c107328/MControl"
 	}
 	proxyFlag := ""
-	if isOutboundActive() {
-		proxyFlag = fmt.Sprintf("--socks5-hostname 127.0.0.1:%d", outboundSocksPort)
+	if px := primaryOutboundProxy(); px != "" {
+		proxyFlag = "--socks5-hostname " + px
 	}
 	script := fmt.Sprintf(`set -e
 TMPD=$(mktemp -d)
@@ -1384,28 +1387,13 @@ WantedBy=multi-user.target
 
 // StartOutboundAutoRestore reconciles Master Outbound (Xray) on startup / after DB restore.
 func (h *Handler) StartOutboundAutoRestore() {
+	h.StartTunnelProxyAutoRestore()
 	go func() {
 		cfg := h.loadOutboundCfg()
-		if !cfg.Enabled {
+		if !cfg.Enabled || len(cfg.Nodes) == 0 {
 			return
 		}
-		if cfg.Engine == "tunnel" {
-			time.Sleep(3 * time.Second)
-			for attempt := 1; attempt <= 3; attempt++ {
-				n, desc, err := h.startNativeTunnelProxy(cfg.TunnelIDs)
-				if err == nil {
-					log.Printf("[outbound-tunnel] auto-restored successfully (%d tunnel(s) • %s)", n, desc)
-					return
-				}
-				log.Printf("[outbound-tunnel] auto-restore attempt %d failed: %v", attempt, err)
-				time.Sleep(time.Duration(attempt*6) * time.Second)
-			}
-			return
-		}
-		if len(cfg.Nodes) == 0 {
-			return
-		}
-		if _, err := os.Stat(outboundCfgPath); err == nil && isOutboundActive() {
+		if _, err := os.Stat(outboundCfgPath); err == nil && isXrayOutboundActive() {
 			return
 		}
 		log.Printf("[outbound] auto-restoring Master Outbound (Xray) from database config...")
@@ -1464,40 +1452,18 @@ func (h *Handler) handleOutboundSave(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusOK, map[string]any{
 			"ok":      true,
 			"config":  req,
-			"running": isOutboundActive(),
+			"running": isXrayOutboundActive(),
 			"message": "Outbound config saved.",
 		})
 		return
 	}
 
-	if req.Engine != "xray" && req.Engine != "tunnel" {
-		req.Engine = "xray"
-	}
 	if !req.Enabled {
-		h.stopNativeTunnelProxy()
 		_ = exec.Command("systemctl", "disable", "--now", outboundUnit).Run()
-		writeJSON(w, http.StatusOK, map[string]any{"ok": true, "running": false, "message": "Master Outbound disabled & saved."})
+		writeJSON(w, http.StatusOK, map[string]any{"ok": true, "running": false, "message": "Xray Core Outbound disabled & saved."})
 		return
 	}
 
-	if req.Engine == "tunnel" {
-		n, desc, err := h.startNativeTunnelProxy(req.TunnelIDs)
-		if err != nil {
-			fail(w, http.StatusBadRequest, err.Error())
-			return
-		}
-		writeJSON(w, http.StatusOK, map[string]any{
-			"ok":           true,
-			"running":      true,
-			"engine":       "tunnel",
-			"active_nodes": n,
-			"socks_addr":   fmt.Sprintf("127.0.0.1:%d", outboundSocksPort),
-			"message":      fmt.Sprintf("Native Tunnel Proxy active on 127.0.0.1:%d • %s", outboundSocksPort, desc),
-		})
-		return
-	}
-
-	h.stopNativeTunnelProxy()
 	activeNodes, modeDesc, code, err := h.applyAndStartOutbound(req)
 	if err != nil {
 		fail(w, code, err.Error())
@@ -1518,14 +1484,13 @@ func (h *Handler) handleOutboundStop(w http.ResponseWriter, r *http.Request) {
 	cfg := h.loadOutboundCfg()
 	cfg.Enabled = false
 	h.saveOutboundCfg(cfg)
-	h.stopNativeTunnelProxy()
 	_ = exec.Command("systemctl", "disable", "--now", outboundUnit).Run()
 	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "running": false})
 }
 
 func (h *Handler) handleOutboundTest(w http.ResponseWriter, r *http.Request) {
-	if !isOutboundActive() {
-		fail(w, http.StatusBadRequest, "Master Outbound service is not running on 127.0.0.1:10808. Save & Start it first.")
+	if !isXrayOutboundActive() {
+		fail(w, http.StatusBadRequest, "Xray Core Outbound is not running on 127.0.0.1:10808. Save & Start it first.")
 		return
 	}
 	cmd := exec.Command("bash", "-c", fmt.Sprintf(`

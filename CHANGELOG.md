@@ -1,3 +1,15 @@
+## v1.0.6.3 (Beta)
+- **Full Separation of Native Tunnel Proxy & Xray Core Outbounds (`internal/api/outbound_tunnel.go`, `internal/api/outbound.go`, `internal/api/api.go`, `internal/api/datacenter.go`, `internal/api/monitor.go`, `internal/api/telegram.go`, `internal/api/terminal.go`, `internal/saas/router.go`, `web/index.html`):**
+  - **100% Independent Cores, Configs, Ports & APIs:**
+    - **Native Tunnel Proxy** now runs on its own dedicated SOCKS5 port **`127.0.0.1:10809`**, stores its own independent config (`tunnel_proxy_outbound_json`), and exposes dedicated routes (`/api/tunnel-proxy/status`, `/save`, `/stop`, `/test`, `/logs`, `/ping`, `/enable-ports`) — never interfering with or stopping Xray Core.
+    - **Xray Core** remains 100% isolated on **`127.0.0.1:10808`** (`mcontrol-outbound.service`, `master_outbound_json`, `/api/outbound/*`).
+    - All Master consumers (GitHub, Telegram, Foreign SSH/Peer, Cloudflare, Datacenter, GeoIP, Monitors, Terminal) automatically route via whichever core is enabled & active for that feature (preferring Native Tunnel Proxy `:10809` when active, falling back seamlessly to Xray Core `:10808`).
+  - **Real End-to-End Proxy Ping (`POST /api/tunnel-proxy/ping`):**
+    - Added per-tunnel **`⚡ Ping`** and **`⚡ Ping All`** for Native Tunnel Proxies measuring real HTTP 204 round-trip latency through `Iran:<ProxyPort>` ➔ Foreign SSH ➔ `gstatic.com/generate_204`, caching live ping results (`ms` / `TIMEOUT`), and automatically prioritizing the lowest-ping tunnel in Auto-Failover mode.
+  - **Completely Separate Outbound Sub-Menus (`web/index.html`):**
+    - Split `#sub-outbound` into two completely independent menus (**`⚡ Tunnel Proxy (Native) :10809`** and **`⚡ Xray Core :10808`**) with live status dots, separate toolbars, separate Start/Stop/Test/Logs buttons, separate routing checkboxes, separate banners, separate log consoles, and dedicated Tunnel Proxy ping/failover controls.
+  - Bumped Beta version to `1.0.6.3` (Android `versionCode = 67`, PWA cache `mcontrol-pwa-v278`).
+
 ## v1.0.6.2 (Beta)
 - **Built-in Per-Tunnel Proxy Port (Auto `+1` Conflict Resolution) (`internal/api/tunnels.go`, `internal/api/ops.go`, `internal/api/smart_tunnel.go`, `internal/api/adopt.go`):**
   - Every newly created or Smart-deployed tunnel automatically provisions a dedicated encrypted **Proxy Port** (`proxy_port`, starting at `10810`) forwarding `Iran:<ProxyPort>` ➔ `Foreign:127.0.0.1:<ForeignSSHPort>` across **all tunnel engines** (`Backhaul`, `Rathole`, `GOST v3`, `Paqet`, `GRE`, `IP6GRE`, `VXLAN`, `WireGuard`).

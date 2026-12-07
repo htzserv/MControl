@@ -411,8 +411,14 @@ func (h *Handler) serverWantsOutbound(srv *db.Server, cfg *outboundConfig) bool 
 		return true
 	}
 	isForeign := srv.Role == "foreign" || (srv.Role != "iran" && !strings.EqualFold(srv.CountryCode, "IR"))
-	if isForeign && cfg != nil && cfg.UseForeign {
-		return true
+	if isForeign {
+		tp := h.loadTunnelProxyCfg()
+		if tp.Enabled && tp.UseForeign {
+			return true
+		}
+		if cfg != nil && cfg.Enabled && cfg.UseForeign {
+			return true
+		}
 	}
 	return false
 }
@@ -431,8 +437,13 @@ func (h *Handler) serverSocksProxy(srv *db.Server) string {
 	if srv == nil {
 		return ""
 	}
+	isForeign := srv.Role == "foreign" || (srv.Role != "iran" && !strings.EqualFold(srv.CountryCode, "IR"))
+	tp := h.loadTunnelProxyCfg()
+	if isTunnelProxyActive() && (srv.UseOutbound || (isForeign && tp.Enabled && tp.UseForeign)) {
+		return fmt.Sprintf("127.0.0.1:%d", tunnelProxySocksPort)
+	}
 	cfg := h.loadOutboundCfg()
-	if h.serverWantsOutbound(srv, &cfg) && isOutboundActive() {
+	if isXrayOutboundActive() && (srv.UseOutbound || (isForeign && cfg.Enabled && cfg.UseForeign)) {
 		return fmt.Sprintf("127.0.0.1:%d", outboundSocksPort)
 	}
 	return ""
@@ -1045,6 +1056,13 @@ func (h *Handler) Register(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/outbound/install", h.auth(h.handleOutboundInstallCore))
 	mux.HandleFunc("POST /api/outbound/reinstall", h.auth(h.handleOutboundReinstallCore))
 	mux.HandleFunc("POST /api/outbound/tunnel-proxy/enable", h.auth(h.handleEnableTunnelProxy))
+	mux.HandleFunc("GET /api/tunnel-proxy/status", h.auth(h.handleTunnelProxyStatus))
+	mux.HandleFunc("POST /api/tunnel-proxy/save", h.auth(h.handleTunnelProxySave))
+	mux.HandleFunc("POST /api/tunnel-proxy/stop", h.auth(h.handleTunnelProxyStop))
+	mux.HandleFunc("POST /api/tunnel-proxy/test", h.auth(h.handleTunnelProxyTest))
+	mux.HandleFunc("GET /api/tunnel-proxy/logs", h.auth(h.handleTunnelProxyLogs))
+	mux.HandleFunc("POST /api/tunnel-proxy/ping", h.auth(h.handleTunnelProxyPing))
+	mux.HandleFunc("POST /api/tunnel-proxy/enable-ports", h.auth(h.handleEnableTunnelProxy))
 	mux.HandleFunc("POST /api/outbound/sub/fetch", h.auth(h.handleOutboundFetchSub))
 	mux.HandleFunc("POST /api/outbound/realdelay", h.auth(h.handleOutboundRealDelay))
 	mux.HandleFunc("GET /api/telegram/status", h.auth(h.handleTelegramStatus))
@@ -1426,14 +1444,14 @@ func (h *Handler) handleAddServer(w http.ResponseWriter, r *http.Request) {
 	obCfg := h.loadOutboundCfg()
 	obActive := isOutboundActive()
 	if req.UseOutbound && !obActive {
-		fail(w, http.StatusBadRequest, "Master Outbound (Xray) is not running on 127.0.0.1:10808 — start Outbound first or select Direct Connection")
+		fail(w, http.StatusBadRequest, "No Master Outbound (Tunnel Proxy :10809 or Xray :10808) is running — start Outbound first or select Direct Connection")
 		return
 	}
 	reqProxy := ""
 	if req.UseOutbound && obActive {
-		reqProxy = fmt.Sprintf("127.0.0.1:%d", outboundSocksPort)
+		reqProxy = primaryOutboundProxy()
 	} else if !req.UseOutbound && req.Role == "foreign" && obCfg.UseForeign && obActive {
-		reqProxy = fmt.Sprintf("127.0.0.1:%d", outboundSocksPort)
+		reqProxy = primaryOutboundProxy()
 	}
 	var (
 		g      geo.Info
@@ -1451,7 +1469,7 @@ func (h *Handler) handleAddServer(w http.ResponseWriter, r *http.Request) {
 	addWG.Wait()
 	// If role was auto-detected as foreign and global Foreign Outbound is active, retry via Outbound if Direct failed
 	if authR.Err != nil && reqProxy == "" && obActive && obCfg.UseForeign && !strings.EqualFold(g.CountryCode, "IR") {
-		reqProxy = fmt.Sprintf("127.0.0.1:%d", outboundSocksPort)
+		reqProxy = primaryOutboundProxy()
 		authR = sshclient.Run(sshclient.Target{Host: req.Host, Port: req.Port, User: req.Username, Secret: req.Secret, AuthType: req.AuthType, SocksProxy: reqProxy}, "true", 8*time.Second, 8*time.Second)
 	}
 	if req.Role == "" || req.Role == "auto" {
@@ -3319,7 +3337,7 @@ func (h *Handler) handleServerSpeedtest(w http.ResponseWriter, r *http.Request) 
 	}
 	dirProxy := h.geoSocksProxy()
 	if dirProxy == "" && isOutboundActive() {
-		dirProxy = fmt.Sprintf("127.0.0.1:%d", outboundSocksPort)
+		dirProxy = primaryOutboundProxy()
 	}
 
 	if req.Async {
@@ -3574,7 +3592,7 @@ func (h *Handler) handleToggleServerOutbound(w http.ResponseWriter, r *http.Requ
 	}
 	obActive := isOutboundActive()
 	if req.UseOutbound && !obActive {
-		fail(w, http.StatusBadRequest, "Master Outbound (Xray) is not running on 127.0.0.1:10808 — start Outbound first")
+		fail(w, http.StatusBadRequest, "No Master Outbound (Tunnel Proxy :10809 or Xray :10808) is running — start Outbound first")
 		return
 	}
 	if err := h.store.SetServerUseOutbound(id, req.UseOutbound); err != nil {
@@ -3597,7 +3615,7 @@ func (h *Handler) handleToggleServerOutbound(w http.ResponseWriter, r *http.Requ
 
 	msg := "Switched server to Direct connection"
 	if eff {
-		msg = "Switched server to Master Outbound (Xray 127.0.0.1:10808)"
+		msg = "Switched server to Master Outbound"
 	}
 	writeJSON(w, http.StatusOK, map[string]any{
 		"ok":                  true,
@@ -3662,7 +3680,7 @@ func (h *Handler) pairServerInternal(srv *db.Server) (*pairPeerOutcome, error) {
 			}
 		}
 		if socksPx == "" && isOutboundActive() {
-			obPx := fmt.Sprintf("127.0.0.1:%d", outboundSocksPort)
+			obPx := primaryOutboundProxy()
 			if pr2 := sshclient.ProbePeer(srv.Host, port, code, obPx); pr2.Online {
 				socksPx = obPx
 				autoSwitchedOutbound = true
@@ -3862,12 +3880,12 @@ func (h *Handler) handleTestServer(w http.ResponseWriter, r *http.Request) {
 	obCfg := h.loadOutboundCfg()
 	obActive := isOutboundActive()
 	if req.UseOutbound && !obActive {
-		fail(w, http.StatusBadRequest, "Master Outbound (Xray) is not running on 127.0.0.1:10808 — start Outbound first or switch to Direct")
+		fail(w, http.StatusBadRequest, "No Master Outbound (Tunnel Proxy :10809 or Xray :10808) is running — start Outbound first or switch to Direct")
 		return
 	}
 	reqProxy := ""
 	if (req.UseOutbound || (req.Role == "foreign" && obCfg.UseForeign)) && obActive {
-		reqProxy = fmt.Sprintf("127.0.0.1:%d", outboundSocksPort)
+		reqProxy = primaryOutboundProxy()
 	}
 	p := sshclient.Probe(sshclient.Target{Host: req.Host, Port: req.Port, User: req.Username, Secret: req.Secret, AuthType: req.AuthType, SocksProxy: reqProxy})
 	if !p.Online {

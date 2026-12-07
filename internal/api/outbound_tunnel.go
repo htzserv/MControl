@@ -1,6 +1,8 @@
 package api
 
 import (
+	"context"
+	"crypto/tls"
 	"encoding/binary"
 	"encoding/json"
 	"fmt"
@@ -9,6 +11,7 @@ import (
 	"net"
 	"net/http"
 	"os/exec"
+	"sort"
 	"strconv"
 	"strings"
 	"sync"
@@ -20,16 +23,89 @@ import (
 )
 
 // ─────────────────────────────────────────────────────────────────────────────
-//  Native Go Tunnel-Proxy Outbound (SOCKS5 on 127.0.0.1:10808 — Zero Xray)
-//  Dials through each active tunnel's dedicated ProxyPort (Iran:<ProxyPort> ->
-//  Foreign SSH) with authenticated SSH encryption and instant Multi-Tunnel Failover.
+//  Independent Native Go Tunnel-Proxy Core (SOCKS5 on 127.0.0.1:10809 — Zero Xray)
+//  Completely decoupled from Xray Core (127.0.0.1:10808): separate config, port,
+//  lifecycle, logs, tests, real end-to-end proxy ping, and Auto-Failover pool.
 // ─────────────────────────────────────────────────────────────────────────────
+
+const tunnelProxySocksPort = 10809
+
+type tunnelProxyConfig struct {
+	Enabled        bool           `json:"enabled"`
+	Mode           string         `json:"mode"`             // "auto" (Auto-Failover by lowest ping) | "single" (pinned tunnel)
+	ActiveTunnelID int64          `json:"active_tunnel_id"` // used when mode == "single"
+	TunnelIDs      []int64        `json:"tunnel_ids"`       // empty = all active tunnels with proxy_port
+	UseGitHub      bool           `json:"use_github"`
+	UseTelegram    bool           `json:"use_telegram"`
+	UseForeign     bool           `json:"use_foreign"`
+	UseDatacenter  bool           `json:"use_datacenter"`
+	UseCloudflare  bool           `json:"use_cloudflare"`
+	UseGeoIP       bool           `json:"use_geoip"`
+	PingCache      map[string]int `json:"ping_cache,omitempty"` // tunnelID -> ms (-1 = timeout)
+}
+
+func (h *Handler) loadTunnelProxyCfg() tunnelProxyConfig {
+	cfg := tunnelProxyConfig{
+		Enabled:       false,
+		Mode:          "auto",
+		TunnelIDs:     []int64{},
+		UseGitHub:     true,
+		UseTelegram:   true,
+		UseForeign:    false,
+		UseDatacenter: false,
+		UseCloudflare: false,
+		UseGeoIP:      false,
+		PingCache:     map[string]int{},
+	}
+	raw := strings.TrimSpace(h.store.GetSetting("tunnel_proxy_outbound_json"))
+	if raw != "" {
+		_ = json.Unmarshal([]byte(raw), &cfg)
+	}
+	if cfg.Mode != "single" && cfg.Mode != "auto" {
+		cfg.Mode = "auto"
+	}
+	if cfg.TunnelIDs == nil {
+		cfg.TunnelIDs = []int64{}
+	}
+	if cfg.PingCache == nil {
+		cfg.PingCache = map[string]int{}
+	}
+	return cfg
+}
+
+func (h *Handler) saveTunnelProxyCfg(cfg tunnelProxyConfig) error {
+	if cfg.Mode != "single" && cfg.Mode != "auto" {
+		cfg.Mode = "auto"
+	}
+	if cfg.TunnelIDs == nil {
+		cfg.TunnelIDs = []int64{}
+	}
+	if cfg.PingCache == nil {
+		cfg.PingCache = map[string]int{}
+	}
+	b, err := json.Marshal(cfg)
+	if err != nil {
+		return err
+	}
+	return h.store.SetSetting("tunnel_proxy_outbound_json", string(b))
+}
+
+func isTunnelProxyActive() bool {
+	conn, err := net.DialTimeout("tcp", fmt.Sprintf("127.0.0.1:%d", tunnelProxySocksPort), 350*time.Millisecond)
+	if err != nil {
+		return false
+	}
+	_ = conn.Close()
+	return true
+}
 
 type nativeTunnelProxy struct {
 	mu            sync.Mutex
 	ln            net.Listener
 	stopCh        chan struct{}
 	running       bool
+	mode          string
+	activePinID   int64
 	tunnelIDs     []int64
 	conns         map[int64]*ssh.Client
 	activeTunID   int64
@@ -41,6 +117,7 @@ type nativeTunnelProxy struct {
 func newNativeTunnelProxy() *nativeTunnelProxy {
 	return &nativeTunnelProxy{
 		conns: map[int64]*ssh.Client{},
+		mode:  "auto",
 	}
 }
 
@@ -76,7 +153,7 @@ func (h *Handler) nativeTunnelProxyLogs() string {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	if len(p.logs) == 0 {
-		return "No Native Tunnel Proxy logs yet."
+		return "No Native Tunnel Proxy logs recorded yet."
 	}
 	return strings.Join(p.logs, "\n")
 }
@@ -119,6 +196,7 @@ type tunnelProxyEndpoint struct {
 	IranName    string `json:"iran_name"`
 	ForeignName string `json:"foreign_name"`
 	ProxyPort   int    `json:"proxy_port"`
+	LastPingMs  int    `json:"last_ping_ms"`
 	iranSrv     *db.Server
 	forSrv      *db.Server
 }
@@ -139,6 +217,7 @@ func (h *Handler) collectTunnelProxyEndpoints(selectedIDs []int64, onlyReady boo
 	if err != nil {
 		return nil
 	}
+	cfg := h.loadTunnelProxyCfg()
 	selMap := map[int64]bool{}
 	for _, id := range selectedIDs {
 		if id > 0 {
@@ -166,6 +245,10 @@ func (h *Handler) collectTunnelProxyEndpoints(selectedIDs []int64, onlyReady boo
 		if !isValidIPv4Addr(irHost) && isPublicIPv4Addr(irSrv.IPv4) {
 			irHost = strings.TrimSpace(irSrv.IPv4)
 		}
+		pingVal := 0
+		if v, ok := cfg.PingCache[strconv.FormatInt(t.ID, 10)]; ok {
+			pingVal = v
+		}
 		out = append(out, tunnelProxyEndpoint{
 			TunnelID:    t.ID,
 			TunnelName:  t.Name,
@@ -176,6 +259,7 @@ func (h *Handler) collectTunnelProxyEndpoints(selectedIDs []int64, onlyReady boo
 			IranName:    irSrv.Name,
 			ForeignName: frSrv.Name,
 			ProxyPort:   pp,
+			LastPingMs:  pingVal,
 			iranSrv:     irSrv,
 			forSrv:      frSrv,
 		})
@@ -280,23 +364,43 @@ func (h *Handler) dropTunnelSSH(p *nativeTunnelProxy, tid int64, cl *ssh.Client)
 func (h *Handler) dialViaTunnelPool(p *nativeTunnelProxy, targetAddr string) (net.Conn, error) {
 	p.mu.Lock()
 	selIDs := append([]int64(nil), p.tunnelIDs...)
+	mode := p.mode
+	pinID := p.activePinID
 	prefID := p.activeTunID
 	p.mu.Unlock()
 
-	eps := h.collectTunnelProxyEndpoints(selIDs, true)
-	if len(eps) == 0 && len(selIDs) > 0 {
-		eps = h.collectTunnelProxyEndpoints(nil, true)
+	var eps []tunnelProxyEndpoint
+	if mode == "single" && pinID > 0 {
+		eps = h.collectTunnelProxyEndpoints([]int64{pinID}, true)
+	} else {
+		eps = h.collectTunnelProxyEndpoints(selIDs, true)
+		if len(eps) == 0 && len(selIDs) > 0 {
+			eps = h.collectTunnelProxyEndpoints(nil, true)
+		}
+		// Sort by best cached ping (lowest positive ms first, unknown next, timeout last)
+		sort.SliceStable(eps, func(i, j int) bool {
+			rank := func(ms int) int {
+				if ms > 0 {
+					return ms
+				}
+				if ms == 0 {
+					return 50000
+				}
+				return 99999
+			}
+			return rank(eps[i].LastPingMs) < rank(eps[j].LastPingMs)
+		})
+		if prefID > 0 {
+			for i := range eps {
+				if eps[i].TunnelID == prefID && i > 0 && eps[i].LastPingMs >= 0 {
+					eps[0], eps[i] = eps[i], eps[0]
+					break
+				}
+			}
+		}
 	}
 	if len(eps) == 0 {
 		return nil, fmt.Errorf("no active tunnel with proxy_port ready")
-	}
-	if prefID > 0 {
-		for i := range eps {
-			if eps[i].TunnelID == prefID && i > 0 {
-				eps[0], eps[i] = eps[i], eps[0]
-				break
-			}
-		}
 	}
 
 	var lastErr error
@@ -339,24 +443,20 @@ func (h *Handler) serveSocks5Conn(p *nativeTunnelProxy, clientConn net.Conn) {
 	defer clientConn.Close()
 	_ = clientConn.SetDeadline(time.Now().Add(15 * time.Second))
 
-	// 1. Greeting: VER(1) NMETHODS(1) METHODS(N)
 	hdr := make([]byte, 2)
 	if _, err := io.ReadFull(clientConn, hdr); err != nil || hdr[0] != 0x05 {
 		return
 	}
-	nMethods := int(hdr[1])
-	if nMethods > 0 {
+	if nMethods := int(hdr[1]); nMethods > 0 {
 		methods := make([]byte, nMethods)
 		if _, err := io.ReadFull(clientConn, methods); err != nil {
 			return
 		}
 	}
-	// Reply: VER=5, METHOD=0x00 (No Auth — strictly bound to 127.0.0.1)
 	if _, err := clientConn.Write([]byte{0x05, 0x00}); err != nil {
 		return
 	}
 
-	// 2. Request: VER(1) CMD(1) RSV(1) ATYP(1) DST.ADDR DST.PORT(2)
 	reqHdr := make([]byte, 4)
 	if _, err := io.ReadFull(clientConn, reqHdr); err != nil || reqHdr[0] != 0x05 {
 		return
@@ -418,13 +518,70 @@ func (h *Handler) serveSocks5Conn(p *nativeTunnelProxy, clientConn net.Conn) {
 	<-done
 }
 
-func (h *Handler) startNativeTunnelProxy(tunnelIDs []int64) (int, string, error) {
-	_ = exec.Command("systemctl", "disable", "--now", outboundUnit).Run()
+// measureSingleTunnelProxyDelay performs a real end-to-end HTTP 204 latency probe
+// through Iran:<ProxyPort> -> SSH to Foreign -> https://www.gstatic.com/generate_204.
+func (h *Handler) measureSingleTunnelProxyDelay(ep tunnelProxyEndpoint) int {
+	if ep.ProxyPort <= 0 || ep.forSrv == nil || ep.IranHost == "" {
+		return -1
+	}
+	sshCfg, err := buildForeignSSHConfig(ep.forSrv)
+	if err != nil {
+		return -1
+	}
+	dialAddr := net.JoinHostPort(ep.IranHost, strconv.Itoa(ep.ProxyPort))
+	rawConn, err := net.DialTimeout("tcp", dialAddr, 5*time.Second)
+	if err != nil {
+		return -1
+	}
+	_ = rawConn.SetDeadline(time.Now().Add(7 * time.Second))
+	c, chans, reqs, err := ssh.NewClientConn(rawConn, dialAddr, sshCfg)
+	if err != nil {
+		_ = rawConn.Close()
+		return -1
+	}
+	_ = rawConn.SetDeadline(time.Time{})
+	client := ssh.NewClient(c, chans, reqs)
+	defer client.Close()
+
+	tr := &http.Transport{
+		DialContext: func(ctx context.Context, network, addr string) (net.Conn, error) {
+			return client.Dial(network, addr)
+		},
+		TLSClientConfig:       &tls.Config{MinVersion: tls.VersionTLS12},
+		TLSHandshakeTimeout:   6 * time.Second,
+		DisableKeepAlives:     true,
+		ResponseHeaderTimeout: 6 * time.Second,
+	}
+	hc := &http.Client{Transport: tr, Timeout: 8 * time.Second}
+	t0 := time.Now()
+	resp, err := hc.Get("https://www.gstatic.com/generate_204")
+	if err != nil {
+		// Fallback to Cloudflare 204 if gstatic is blocked on exit
+		t0 = time.Now()
+		resp, err = hc.Get("https://cp.cloudflare.com/generate_204")
+		if err != nil {
+			return -1
+		}
+	}
+	_ = resp.Body.Close()
+	ms := int(time.Since(t0).Milliseconds())
+	if ms <= 0 {
+		ms = 1
+	}
+	return ms
+}
+
+func (h *Handler) startNativeTunnelProxy(cfg tunnelProxyConfig) (int, string, error) {
 	h.stopNativeTunnelProxy()
 
-	eps := h.collectTunnelProxyEndpoints(tunnelIDs, true)
+	var eps []tunnelProxyEndpoint
+	if cfg.Mode == "single" && cfg.ActiveTunnelID > 0 {
+		eps = h.collectTunnelProxyEndpoints([]int64{cfg.ActiveTunnelID}, true)
+	} else {
+		eps = h.collectTunnelProxyEndpoints(cfg.TunnelIDs, true)
+	}
 	if len(eps) == 0 {
-		return 0, "", fmt.Errorf("no active tunnel has a Proxy Port yet — click 'Enable Proxy on All Active Tunnels' first or create a tunnel")
+		return 0, "", fmt.Errorf("no active tunnel has a Proxy Port yet — click 'Enable Proxy on All Active Tunnels' first")
 	}
 
 	p := h.nativeTunnelProxy()
@@ -442,22 +599,24 @@ func (h *Handler) startNativeTunnelProxy(tunnelIDs []int64) (int, string, error)
 		return 0, "", fmt.Errorf("could not connect through any selected tunnel proxy: %v", firstErr)
 	}
 
-	ln, err := net.Listen("tcp", fmt.Sprintf("127.0.0.1:%d", outboundSocksPort))
+	ln, err := net.Listen("tcp", fmt.Sprintf("127.0.0.1:%d", tunnelProxySocksPort))
 	if err != nil {
 		h.stopNativeTunnelProxy()
-		return 0, "", fmt.Errorf("bind 127.0.0.1:%d failed: %w", outboundSocksPort, err)
+		return 0, "", fmt.Errorf("bind 127.0.0.1:%d failed: %w", tunnelProxySocksPort, err)
 	}
 	stopCh := make(chan struct{})
 	p.mu.Lock()
 	p.ln = ln
 	p.stopCh = stopCh
 	p.running = true
-	p.tunnelIDs = append([]int64(nil), tunnelIDs...)
+	p.mode = cfg.Mode
+	p.activePinID = cfg.ActiveTunnelID
+	p.tunnelIDs = append([]int64(nil), cfg.TunnelIDs...)
 	p.mu.Unlock()
 
-	p.appendLog(fmt.Sprintf("Native Tunnel Proxy started on 127.0.0.1:%d (%d tunnel(s) in failover pool)", outboundSocksPort, len(eps)))
-	log.Printf("[outbound-tunnel] Native SOCKS5 proxy listening on 127.0.0.1:%d via %s (%d tunnel(s))",
-		outboundSocksPort, connectedEP.TunnelName, len(eps))
+	p.appendLog(fmt.Sprintf("Native Tunnel Proxy started on 127.0.0.1:%d (%s · %d tunnel(s))", tunnelProxySocksPort, cfg.Mode, len(eps)))
+	log.Printf("[tunnel-proxy] Native SOCKS5 listening on 127.0.0.1:%d via %s (%d tunnel(s))",
+		tunnelProxySocksPort, connectedEP.TunnelName, len(eps))
 
 	go func() {
 		for {
@@ -517,12 +676,192 @@ func (h *Handler) startNativeTunnelProxy(tunnelIDs []int64) (int, string, error)
 		}
 	}()
 
-	desc := fmt.Sprintf("Tunnel Proxy (%s · %d tunnel failover pool)", connectedEP.TunnelName, len(eps))
+	desc := fmt.Sprintf("%s (%d tunnel pool)", connectedEP.TunnelName, len(eps))
 	return len(eps), desc, nil
 }
 
-// handleEnableTunnelProxy enables & deploys a dedicated auto-allocated (+1) ProxyPort on one or all active tunnels
-// that do not yet have one, without disturbing user forwarded ports.
+func (h *Handler) StartTunnelProxyAutoRestore() {
+	go func() {
+		cfg := h.loadTunnelProxyCfg()
+		if !cfg.Enabled {
+			return
+		}
+		time.Sleep(3 * time.Second)
+		for attempt := 1; attempt <= 3; attempt++ {
+			n, desc, err := h.startNativeTunnelProxy(cfg)
+			if err == nil {
+				log.Printf("[tunnel-proxy] auto-restored on 127.0.0.1:%d (%d tunnel(s) • %s)", tunnelProxySocksPort, n, desc)
+				return
+			}
+			log.Printf("[tunnel-proxy] auto-restore attempt %d failed: %v", attempt, err)
+			time.Sleep(time.Duration(attempt*6) * time.Second)
+		}
+	}()
+}
+
+// ── Independent HTTP Handlers for Native Tunnel Proxy Core ───────────────────
+
+func (h *Handler) handleTunnelProxyStatus(w http.ResponseWriter, r *http.Request) {
+	cfg := h.loadTunnelProxyCfg()
+	tp := h.nativeTunnelProxy()
+	tp.mu.Lock()
+	tpRun, tpActiveID, tpActiveName, tpActiveVia := tp.running, tp.activeTunID, tp.activeTunName, tp.activeVia
+	tp.mu.Unlock()
+	eps := h.collectTunnelProxyEndpoints(nil, false)
+	readyCnt := 0
+	for _, ep := range eps {
+		if ep.ProxyPort > 0 {
+			readyCnt++
+		}
+	}
+	writeJSON(w, http.StatusOK, map[string]any{
+		"ok":          true,
+		"config":      cfg,
+		"running":     tpRun && isTunnelProxyActive(),
+		"socks_addr":  fmt.Sprintf("127.0.0.1:%d", tunnelProxySocksPort),
+		"ready_count": readyCnt,
+		"active": map[string]any{
+			"tunnel_id": tpActiveID,
+			"name":      tpActiveName,
+			"via":       tpActiveVia,
+		},
+		"endpoints": eps,
+	})
+}
+
+func (h *Handler) handleTunnelProxySave(w http.ResponseWriter, r *http.Request) {
+	var payload struct {
+		tunnelProxyConfig
+		SaveOnly bool `json:"save_only"`
+	}
+	if !readJSON(w, r, &payload) {
+		return
+	}
+	prev := h.loadTunnelProxyCfg()
+	req := payload.tunnelProxyConfig
+	if req.PingCache == nil || len(req.PingCache) == 0 {
+		req.PingCache = prev.PingCache
+	}
+	if err := h.saveTunnelProxyCfg(req); err != nil {
+		fail(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	if payload.SaveOnly {
+		writeJSON(w, http.StatusOK, map[string]any{
+			"ok":      true,
+			"config":  req,
+			"running": isTunnelProxyActive(),
+			"message": "Tunnel Proxy settings saved.",
+		})
+		return
+	}
+	if !req.Enabled {
+		h.stopNativeTunnelProxy()
+		writeJSON(w, http.StatusOK, map[string]any{
+			"ok":      true,
+			"running": false,
+			"message": "Native Tunnel Proxy stopped & saved.",
+		})
+		return
+	}
+	n, desc, err := h.startNativeTunnelProxy(req)
+	if err != nil {
+		fail(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{
+		"ok":           true,
+		"running":      true,
+		"active_count": n,
+		"socks_addr":   fmt.Sprintf("127.0.0.1:%d", tunnelProxySocksPort),
+		"message":      fmt.Sprintf("Native Tunnel Proxy active on 127.0.0.1:%d • %s", tunnelProxySocksPort, desc),
+	})
+}
+
+func (h *Handler) handleTunnelProxyStop(w http.ResponseWriter, r *http.Request) {
+	cfg := h.loadTunnelProxyCfg()
+	cfg.Enabled = false
+	_ = h.saveTunnelProxyCfg(cfg)
+	h.stopNativeTunnelProxy()
+	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "running": false})
+}
+
+func (h *Handler) handleTunnelProxyLogs(w http.ResponseWriter, r *http.Request) {
+	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "logs": h.nativeTunnelProxyLogs()})
+}
+
+func (h *Handler) handleTunnelProxyTest(w http.ResponseWriter, r *http.Request) {
+	if !isTunnelProxyActive() {
+		fail(w, http.StatusBadRequest, fmt.Sprintf("Native Tunnel Proxy is not running on 127.0.0.1:%d. Start it first.", tunnelProxySocksPort))
+		return
+	}
+	cmd := exec.Command("bash", "-c", fmt.Sprintf(`
+t_ip=$(curl -sS --max-time 10 --socks5-hostname 127.0.0.1:%d https://api.ipify.org 2>&1 || echo "FAILED")
+t_gh=$(curl -sS -o /dev/null -w "HTTP %%{http_code} (%%{time_total}s)" --max-time 10 --socks5-hostname 127.0.0.1:%d https://api.github.com 2>&1 || echo "FAILED")
+t_tg=$(curl -sS -o /dev/null -w "HTTP %%{http_code} (%%{time_total}s)" --max-time 10 --socks5-hostname 127.0.0.1:%d https://api.telegram.org 2>&1 || echo "FAILED")
+echo "Exit IP (via Tunnel Proxy :%d) : $t_ip"
+echo "GitHub API                     : $t_gh"
+echo "Telegram API                   : $t_tg"
+`, tunnelProxySocksPort, tunnelProxySocksPort, tunnelProxySocksPort, tunnelProxySocksPort))
+	out, err := cmd.CombinedOutput()
+	writeJSON(w, http.StatusOK, map[string]any{
+		"ok":     err == nil,
+		"output": strings.TrimSpace(string(out)),
+	})
+}
+
+func (h *Handler) handleTunnelProxyPing(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		TunnelID int64 `json:"tunnel_id"` // 0 = ping ALL active ready tunnel proxies
+	}
+	_ = json.NewDecoder(r.Body).Decode(&req)
+
+	var sel []int64
+	if req.TunnelID > 0 {
+		sel = []int64{req.TunnelID}
+	}
+	eps := h.collectTunnelProxyEndpoints(sel, true)
+	if len(eps) == 0 {
+		fail(w, http.StatusBadRequest, "no active tunnel with Proxy Port found to ping")
+		return
+	}
+
+	results := map[string]int{}
+	var rmu sync.Mutex
+	var wg sync.WaitGroup
+	sem := make(chan struct{}, 5)
+
+	for _, ep := range eps {
+		item := ep
+		wg.Add(1)
+		sem <- struct{}{}
+		go func() {
+			defer wg.Done()
+			defer func() { <-sem }()
+			ms := h.measureSingleTunnelProxyDelay(item)
+			rmu.Lock()
+			results[strconv.FormatInt(item.TunnelID, 10)] = ms
+			rmu.Unlock()
+		}()
+	}
+	wg.Wait()
+
+	cfg := h.loadTunnelProxyCfg()
+	if cfg.PingCache == nil {
+		cfg.PingCache = map[string]int{}
+	}
+	for k, v := range results {
+		cfg.PingCache[k] = v
+	}
+	_ = h.saveTunnelProxyCfg(cfg)
+
+	writeJSON(w, http.StatusOK, map[string]any{
+		"ok":      true,
+		"results": results,
+		"count":   len(results),
+	})
+}
+
 func (h *Handler) handleEnableTunnelProxy(w http.ResponseWriter, r *http.Request) {
 	var req struct {
 		TunnelID  int64 `json:"tunnel_id"`

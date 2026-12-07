@@ -123,7 +123,10 @@ var (
 		MaxIdleConnsPerHost: 4,
 		IdleConnTimeout:     45 * time.Second,
 		DialContext: func(ctx context.Context, network, addr string) (net.Conn, error) {
-			px := fmt.Sprintf("127.0.0.1:%d", outboundSocksPort)
+			px := primaryOutboundProxy()
+			if px == "" {
+				px = fmt.Sprintf("127.0.0.1:%d", outboundSocksPort)
+			}
 			return sshclient.DialViaSOCKS5(px, addr, 15*time.Second)
 		},
 	}

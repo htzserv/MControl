@@ -15688,7 +15688,7 @@ body:not(.tp-srv-noanim).tp-srv-grid #tab-servers .srv-row-wrap.srv-anim-close {
           <div class="sub-tab" id="stab-sections" onclick="switchSubTab('sections', this)">All Sections &amp; Tabs</div>
           <div class="sub-tab" id="stab-profiles" onclick="switchSubTab('profiles', this)">Profiles &amp; Backup</div>
           <div class="sub-tab" id="stab-cf" onclick="switchSubTab('cf', this)">Cloud DNS</div>
-          <div class="sub-tab" id="stab-outbound" onclick="switchSubTab('outbound', this)">Outbound (Xray)</div>
+          <div class="sub-tab" id="stab-outbound" onclick="switchSubTab('outbound', this)">Outbound</div>
           <div class="sub-tab" id="stab-telegram" onclick="switchSubTab('telegram', this)">Telegram Bot</div>
           <div class="sub-tab" id="stab-ops" onclick="switchSubTab('ops', this)">Automation &amp; Ops</div>
           <div class="sub-tab" id="stab-themes" onclick="switchSubTab('themes', this)" data-i18n="nav_themes">Themes</div>
@@ -16071,22 +16071,96 @@ body:not(.tp-srv-noanim).tp-srv-grid #tab-servers .srv-row-wrap.srv-anim-close {
           </div>
         </div>
 
-        <!-- 5. Outbound (Xray Core) -->
+        <!-- 5. Master Outbound (2 Completely Separate Menus: Native Tunnel Proxy & Xray Core) -->
         <div id="sub-outbound" class="sub-pane">
-      <div style="display:flex; flex-direction:column; gap:12px;">
-        <!-- Card 1: Xray Core Engine + Quick Single Config + Active Servers -->
-        <div class="card sp ob-hub-card">
-          <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; padding-bottom:10px; border-bottom:1px solid var(--border); margin-bottom:2px;">
-            <div class="m4-seg" style="display:inline-flex;">
-              <button type="button" class="m4-seg-btn" id="ob-eng-tunnel" onclick="pickOutboundEngine('tunnel')">⚡ Tunnel Proxy (Native)</button>
-              <button type="button" class="m4-seg-btn active" id="ob-eng-xray" onclick="pickOutboundEngine('xray')">Xray Core</button>
-            </div>
-            <span class="hint mono" id="ob-eng-hint" style="margin:0; font-size:.72rem;">SOCKS5 127.0.0.1:10808</span>
+      <!-- Dedicated 2-Menu Navigation Switcher -->
+      <div class="card sp" style="padding:10px 14px; margin-bottom:12px;">
+        <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap;">
+          <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+            <button type="button" class="btn btn-sky btn-sm" id="ob-menu-btn-tunnel" onclick="switchOutboundMenu('tunnel')" style="gap:7px;">
+              <span id="ob-dot-tunnel" style="width:8px; height:8px; border-radius:50%; background:var(--muted); display:inline-block;"></span>
+              <span id="ob-menu-lbl-tunnel">⚡ Tunnel Proxy (Native)</span>
+              <span class="badge mono" style="font-size:.66rem; padding:1px 6px;">:10809</span>
+            </button>
+            <button type="button" class="btn btn-ghost btn-sm" id="ob-menu-btn-xray" onclick="switchOutboundMenu('xray')" style="gap:7px;">
+              <span id="ob-dot-xray" style="width:8px; height:8px; border-radius:50%; background:var(--muted); display:inline-block;"></span>
+              <span id="ob-menu-lbl-xray">⚡ Xray Core</span>
+              <span class="badge mono" style="font-size:.66rem; padding:1px 6px;">:10808</span>
+            </button>
           </div>
+          <span class="hint mono" id="ob-sep-note" style="margin:0; font-size:.71rem;">Independent Cores • Zero Conflict</span>
+        </div>
+      </div>
 
+      <!-- ════════════════════ MENU 1: NATIVE TUNNEL PROXY (:10809) ════════════════════ -->
+      <div id="ob-pane-tunnel" style="display:flex; flex-direction:column; gap:12px;">
+        <div class="card sp ob-hub-card">
           <div class="toolbar" style="margin:0; gap:10px;">
             <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
-              <strong style="color:var(--accent);" id="ob-eng-title"><span class="mc-vi is-accent" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg></span> Xray Core</strong>
+              <strong style="color:var(--accent);" id="tp-core-title">⚡ Native Tunnel Proxy Core</strong>
+              <span class="badge b-foreign mono" id="tp-badge">STOPPED</span>
+              <span class="badge b-ok mono" id="tp-ready-badge">0 Ready</span>
+              <span class="badge b-iran mono" id="tp-active-pill" style="display:none;"></span>
+            </div>
+            <div class="flexw" style="gap:6px;">
+              <button type="button" class="btn btn-ghost btn-sm" onclick="loadTunnelProxyOutbound()" title="Refresh">↻</button>
+              <button type="button" class="btn btn-sky btn-sm" id="btn-tp-save" onclick="saveTunnelProxyOutbound()">▶ Start / Save</button>
+              <button type="button" class="btn btn-danger btn-sm" onclick="stopTunnelProxyOutbound()">■ Stop</button>
+              <button type="button" class="btn btn-warn btn-sm" id="btn-tp-test" onclick="testTunnelProxyOutbound()">Test</button>
+              <button type="button" class="btn btn-ghost btn-sm" onclick="viewTunnelProxyLogs()">Logs</button>
+            </div>
+          </div>
+
+          <div class="flexw" style="gap:14px; align-items:center;">
+            <label class="check" style="margin:0;"><input type="checkbox" id="tp-en"><span>Enable Tunnel Proxy</span></label>
+            <label class="check" style="margin:0;"><input type="checkbox" id="tp-gh" checked onchange="persistTunnelProxyConfigOnly()"><span>GitHub &amp; Updates</span></label>
+            <label class="check" style="margin:0;"><input type="checkbox" id="tp-tg" checked onchange="persistTunnelProxyConfigOnly()"><span>Telegram Bot</span></label>
+            <label class="check" style="margin:0;"><input type="checkbox" id="tp-fr" onchange="persistTunnelProxyConfigOnly().then(()=>{if(typeof loadServers==='function')loadServers();})"><span>Foreign Nodes</span></label>
+            <label class="check" style="margin:0;"><input type="checkbox" id="tp-dc" onchange="persistTunnelProxyConfigOnly()"><span>Datacenter</span></label>
+            <label class="check" style="margin:0;"><input type="checkbox" id="tp-cf" onchange="persistTunnelProxyConfigOnly()"><span>Cloudflare</span></label>
+            <label class="check" style="margin:0;"><input type="checkbox" id="tp-geo" onchange="persistTunnelProxyConfigOnly()"><span>GeoIP (Location &amp; DC)</span></label>
+          </div>
+
+          <div class="ob-active-banner is-stopped" id="tp-active-banner">
+            <div class="ob-ab-main">
+              <span class="ob-ab-dot" id="tp-ab-dot"></span>
+              <div class="ob-ab-info">
+                <div class="ob-ab-top" id="tp-ab-title">Native Tunnel Proxy Stopped</div>
+                <div class="ob-ab-sub mono" id="tp-ab-sub">Independent Go SOCKS5 on 127.0.0.1:10809 — Zero Xray</div>
+              </div>
+            </div>
+            <div class="ob-ab-pills" id="tp-ab-pills"></div>
+          </div>
+
+          <pre class="term" id="tp-out" style="height:110px; margin:0; display:none;"></pre>
+        </div>
+
+        <div class="card sp">
+          <div class="toolbar" style="margin-bottom:10px; gap:8px;">
+            <div>
+              <strong style="font-size:.86rem; color:var(--accent);" id="tp-pool-title">⚡ Tunnel Proxies &amp; Live Ping</strong>
+              <div class="hint" id="tp-pool-sub" style="margin:2px 0 0; font-size:.72rem;">Each tunnel carries its own SSH-encrypted Proxy Port (10810+ auto +1). Ping all proxies or pick a pool for automatic lowest-ping failover.</div>
+            </div>
+            <div class="flexw" style="gap:6px; align-items:center;">
+              <select id="tp-mode" class="m4-bubble-sel" style="padding:4px 9px; font-size:.74rem;" onchange="onTunnelProxyModeChange()">
+                <option value="auto">Auto-Failover (Lowest Ping)</option>
+                <option value="single">Single Selected Tunnel</option>
+              </select>
+              <button type="button" class="btn btn-warn btn-sm" id="btn-tp-ping-all" onclick="pingTunnelProxy(0)">⚡ Ping All</button>
+              <button type="button" class="btn btn-ok btn-sm" id="btn-tp-enable-all" onclick="enableTunnelProxyPorts(0)">+ Enable Proxy on All Active Tunnels</button>
+            </div>
+          </div>
+          <div id="tp-list" style="display:flex; flex-direction:column; gap:7px;"></div>
+        </div>
+      </div>
+
+      <!-- ════════════════════ MENU 2: XRAY CORE (:10808) ════════════════════ -->
+      <div id="ob-pane-xray" style="display:none; flex-direction:column; gap:12px;">
+        <!-- Card 1: Xray Core Engine + Quick Single Config + Active Servers -->
+        <div class="card sp ob-hub-card">
+          <div class="toolbar" style="margin:0; gap:10px;">
+            <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+              <strong style="color:var(--accent);"><span class="mc-vi is-accent" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg></span> Xray Core</strong>
               <span class="badge b-miss mono" id="ob-core-status">CHECKING...</span>
               <span class="badge b-ok mono" id="ob-core-ver" style="display:none;"></span>
               <span class="badge b-foreign mono" id="ob-badge">STOPPED</span>
@@ -16104,7 +16178,7 @@ body:not(.tp-srv-noanim).tp-srv-grid #tab-servers .srv-row-wrap.srv-anim-close {
           </div>
 
           <div class="flexw" style="gap:14px; align-items:center;">
-            <label class="check" style="margin:0;"><input type="checkbox" id="ob-en"><span>Enable Outbound</span></label>
+            <label class="check" style="margin:0;"><input type="checkbox" id="ob-en"><span>Enable Xray Outbound</span></label>
             <label class="check" style="margin:0;"><input type="checkbox" id="ob-gh" checked onchange="persistOutboundConfigOnly()"><span>GitHub &amp; Updates</span></label>
             <label class="check" style="margin:0;"><input type="checkbox" id="ob-tg" checked onchange="persistOutboundConfigOnly()"><span>Telegram Bot</span></label>
             <label class="check" style="margin:0;"><input type="checkbox" id="ob-fr" onchange="persistOutboundConfigOnly().then(()=>{if(typeof loadServers==='function')loadServers();})"><span>Foreign Nodes</span></label>
@@ -16126,18 +16200,6 @@ body:not(.tp-srv-noanim).tp-srv-grid #tab-servers .srv-row-wrap.srv-anim-close {
 
           <pre class="term" id="ob-out" style="height:110px; margin:0; display:none;"></pre>
 
-                    <div id="ob-tunnel-panel" style="display:none; padding:12px; border-radius:14px; background:color-mix(in srgb, var(--accent) 6%, var(--row)); border:1px solid color-mix(in srgb, var(--accent) 30%, var(--border));">
-            <div class="toolbar" style="margin:0 0 8px;">
-              <div>
-                <strong style="font-size:.82rem; color:var(--accent);" id="ob-tp-title">⚡ Active Tunnel Proxy Pool (Zero Xray · Auto Failover)</strong>
-                <div class="hint" id="ob-tp-sub" style="margin:2px 0 0; font-size:.72rem;">Every tunnel includes a dedicated encrypted Proxy Port (10810+ auto +1). Check tunnels below (or leave all unchecked for Auto-Failover across all active tunnels).</div>
-              </div>
-              <button type="button" class="btn btn-ok btn-sm" id="btn-ob-tp-enable-all" onclick="enableTunnelProxyPorts(0)">+ Enable Proxy on All Active Tunnels</button>
-            </div>
-            <div id="ob-tp-list" style="display:flex; flex-direction:column; gap:6px; max-height:260px; overflow-y:auto;"></div>
-          </div>
-
-          <div id="ob-xray-only-wrap" style="display:flex; flex-direction:column; gap:12px;">
           <div class="ob-sec-div"></div>
 
           <div>
@@ -16164,9 +16226,8 @@ body:not(.tp-srv-noanim).tp-srv-grid #tab-servers .srv-row-wrap.srv-anim-close {
             <div id="ob-unified-groups" style="display:flex; flex-direction:column; gap:9px;"></div>
           </div>
         </div>
-        </div>
 
-        <!-- Card 2: Separate Subscriptions Section (OFF by default with ON/OFF toggle switch) -->
+        <!-- Card 2: Separate Subscriptions Section -->
         <div class="ob-feat-card is-off" id="ob-sub-card">
           <div class="ob-feat-head">
             <div class="ob-feat-info">
@@ -16187,7 +16248,7 @@ body:not(.tp-srv-noanim).tp-srv-grid #tab-servers .srv-row-wrap.srv-anim-close {
           </div>
         </div>
 
-        <!-- Card 3: Separate Load Balance Section (OFF by default with ON/OFF toggle switch) -->
+        <!-- Card 3: Separate Load Balance Section -->
         <div class="ob-feat-card is-off" id="ob-lb-card">
           <input type="hidden" id="ob-mode" value="single">
           <div class="ob-feat-head">
@@ -23921,12 +23982,11 @@ async function loadMasterOutbound() {
   if ($('ob-dc')) $('ob-dc').checked = !!OB_CFG.use_datacenter;
   if ($('ob-cf')) $('ob-cf').checked = !!OB_CFG.use_cloudflare;
   if ($('ob-geo')) $('ob-geo').checked = !!OB_CFG.use_geoip;
-  OB_CFG.engine = (OB_CFG.engine === 'tunnel') ? 'tunnel' : 'xray';
-  if (!Array.isArray(OB_CFG.tunnel_ids)) OB_CFG.tunnel_ids = [];
-  window._OB_TUNNEL_ENDPOINTS = Array.isArray(r.tunnel_endpoints) ? r.tunnel_endpoints : [];
-  window._OB_ACTIVE_SUMMARY = r.active_summary || {};
-  if (typeof pickOutboundEngine === 'function') pickOutboundEngine(OB_CFG.engine, true);
-  if (typeof renderOutboundTunnelPool === 'function') renderOutboundTunnelPool();
+  if ($('ob-dot-xray')) $('ob-dot-xray').style.background = r.running ? '#10b981' : 'var(--muted)';
+  if (!window._tpBootLoaded && typeof loadTunnelProxyOutbound === 'function') {
+    window._tpBootLoaded = true;
+    loadTunnelProxyOutbound();
+  }
   if ($('ob-lb')) $('ob-lb').value = OB_CFG.lb_strategy || 'leastPing';
   if ($('ob-int')) $('ob-int').value = OB_CFG.probe_interval || '30s';
   pickOutboundMode(OB_CFG.mode === 'loadbalance' ? 'loadbalance' : 'single');
@@ -23970,78 +24030,297 @@ async function installXrayCore() {
 }
 
 
-function pickOutboundEngine(eng, skipRenderPool) {
-  const isTun = (eng === 'tunnel');
-  OB_CFG.engine = isTun ? 'tunnel' : 'xray';
-  const fa = (typeof lang !== 'undefined' && lang === 'fa');
-  if ($('ob-eng-tunnel')) $('ob-eng-tunnel').classList.toggle('active', isTun);
-  if ($('ob-eng-xray')) $('ob-eng-xray').classList.toggle('active', !isTun);
-  if ($('ob-eng-title')) $('ob-eng-title').textContent = isTun
-    ? (fa ? '⚡ پروکسی بومی روی تانل‌ها (بدون Xray)' : '⚡ Native Tunnel Proxy (No Xray)')
-    : '⚡ Xray Core';
-  if ($('ob-eng-hint')) $('ob-eng-hint').textContent = isTun
-    ? (fa ? 'پروکسی SOCKS5 داخلی 127.0.0.1:10808 با Failover خودکار تانل‌ها' : 'Built-in Go SOCKS5 127.0.0.1:10808 with Multi-Tunnel Failover')
-    : 'SOCKS5 127.0.0.1:10808 (Xray Core)';
-  if ($('ob-tunnel-panel')) $('ob-tunnel-panel').style.display = isTun ? 'block' : 'none';
-  if ($('ob-xray-only-wrap')) $('ob-xray-only-wrap').style.display = isTun ? 'none' : 'flex';
-  if ($('ob-sub-card')) $('ob-sub-card').style.display = isTun ? 'none' : '';
-  if ($('btn-ob-install')) $('btn-ob-install').style.display = isTun ? 'none' : '';
-  if ($('btn-ob-reinstall')) $('btn-ob-reinstall').style.display = isTun ? 'none' : '';
-  if ($('ob-core-status')) $('ob-core-status').style.display = isTun ? 'none' : '';
-  if ($('ob-core-ver')) $('ob-core-ver').style.display = isTun ? 'none' : ($('ob-core-ver').textContent ? '' : 'none');
-  if (!skipRenderPool) {
-    if (isTun) renderOutboundTunnelPool();
-    if (typeof renderOutboundLists === 'function') renderOutboundLists();
+let TP_CFG = {
+  enabled: false,
+  mode: 'auto',
+  active_tunnel_id: 0,
+  tunnel_ids: [],
+  use_github: true,
+  use_telegram: true,
+  use_foreign: false,
+  use_datacenter: false,
+  use_cloudflare: false,
+  use_geoip: false,
+  ping_cache: {}
+};
+let TP_ENDPOINTS = [];
+let TP_ACTIVE_INFO = {};
+let _tpRunning = false;
+let _obActiveMenu = ls.get('mc_ob_menu', 'tunnel');
+
+function switchOutboundMenu(menu) {
+  const isTun = (menu !== 'xray');
+  _obActiveMenu = isTun ? 'tunnel' : 'xray';
+  ls.set('mc_ob_menu', _obActiveMenu);
+  if ($('ob-pane-tunnel')) $('ob-pane-tunnel').style.display = isTun ? 'flex' : 'none';
+  if ($('ob-pane-xray')) $('ob-pane-xray').style.display = isTun ? 'none' : 'flex';
+  if ($('ob-menu-btn-tunnel')) {
+    $('ob-menu-btn-tunnel').classList.toggle('btn-sky', isTun);
+    $('ob-menu-btn-tunnel').classList.toggle('btn-ghost', !isTun);
   }
+  if ($('ob-menu-btn-xray')) {
+    $('ob-menu-btn-xray').classList.toggle('btn-sky', !isTun);
+    $('ob-menu-btn-xray').classList.toggle('btn-ghost', isTun);
+  }
+  if (isTun) loadTunnelProxyOutbound();
 }
 
-function renderOutboundTunnelPool() {
-  const box = $('ob-tp-list');
-  if (!box) return;
-  const fa = (typeof lang !== 'undefined' && lang === 'fa');
-  if ($('ob-tp-title')) $('ob-tp-title').textContent = fa
-    ? '⚡ استخر پروکسی تانل‌های فعال (بدون Xray · Failover خودکار)'
-    : '⚡ Active Tunnel Proxy Pool (Zero Xray · Auto Failover)';
-  if ($('ob-tp-sub')) $('ob-tp-sub').textContent = fa
-    ? 'هر تانل یک پورت پروکسی رمزنگاری‌شده اختصاصی (از 10810 با افزایش خودکار +1) دارد. تانل‌های دلخواه را تیک بزنید یا همه را خالی بگذارید تا Failover خودکار روی کل تانل‌های آماده انجام شود.'
-    : 'Every tunnel includes a dedicated encrypted Proxy Port (10810+ auto +1). Check specific tunnels or leave all unchecked for Auto-Failover across all ready tunnels.';
-  if ($('btn-ob-tp-enable-all')) $('btn-ob-tp-enable-all').textContent = fa
-    ? '+ فعال‌سازی پورت پروکسی روی همه تانل‌های فعال'
-    : '+ Enable Proxy on All Active Tunnels';
+function fmtTpPingBadge(tid, ms) {
+  const v = Number(ms || 0);
+  if (v > 0) {
+    const cls = v < 350 ? 'b-iran' : (v < 900 ? 'b-ok' : 'b-miss');
+    return `<span class="badge ${cls} mono" id="tp-ping-${tid}">${v} ms</span>`;
+  }
+  if (v < 0) {
+    return `<span class="badge b-miss mono" id="tp-ping-${tid}">TIMEOUT</span>`;
+  }
+  return `<span class="badge b-foreign mono" id="tp-ping-${tid}">---</span>`;
+}
 
-  const eps = Array.isArray(window._OB_TUNNEL_ENDPOINTS) ? window._OB_TUNNEL_ENDPOINTS : [];
-  const selSet = new Set((OB_CFG.tunnel_ids || []).map(Number));
-  if (!eps.length) {
-    box.innerHTML = `<div class="hint" style="padding:10px; text-align:center;">${fa ? 'هیچ تانل فعالی وجود ندارد — ابتدا یک تانل بسازید.' : 'No active tunnels found — deploy a tunnel first.'}</div>`;
+function renderTunnelProxyUI() {
+  const fa = (typeof lang !== 'undefined' && lang === 'fa');
+  if ($('ob-menu-lbl-tunnel')) $('ob-menu-lbl-tunnel').textContent = fa ? '⚡ پروکسی تانل (بومی)' : '⚡ Tunnel Proxy (Native)';
+  if ($('ob-menu-lbl-xray')) $('ob-menu-lbl-xray').textContent = fa ? '⚡ هسته Xray' : '⚡ Xray Core';
+  if ($('ob-sep-note')) $('ob-sep-note').textContent = fa ? 'دو هسته کاملاً مجزا • بدون تداخل' : 'Independent Cores • Zero Conflict';
+  if ($('tp-core-title')) $('tp-core-title').textContent = fa ? '⚡ هسته پروکسی بومی روی تانل‌ها (بدون Xray)' : '⚡ Native Tunnel Proxy Core';
+  if ($('tp-pool-title')) $('tp-pool-title').textContent = fa ? '⚡ لیست پروکسی تانل‌ها و پینگ زنده' : '⚡ Tunnel Proxies & Live Ping';
+  if ($('tp-pool-sub')) $('tp-pool-sub').textContent = fa
+    ? 'هر تانل پورت پروکسی رمزنگاری‌شده اختصاصی (از 10810 با افزایش خودکار +1) دارد. می‌توانید از هر پروکسی پینگ واقعی بگیرید و در حالت Auto-Failover کمترین پینگ خودکار انتخاب می‌شود.'
+    : 'Each tunnel carries its own SSH-encrypted Proxy Port (10810+ auto +1). Ping proxies anytime — Auto-Failover automatically picks the lowest-ping tunnel.';
+  if ($('btn-tp-ping-all')) $('btn-tp-ping-all').textContent = fa ? '⚡ پینگ همه' : '⚡ Ping All';
+  if ($('btn-tp-enable-all')) $('btn-tp-enable-all').textContent = fa ? '+ فعال‌سازی پورت پروکسی روی همه تانل‌ها' : '+ Enable Proxy on All Active Tunnels';
+
+  if ($('ob-dot-tunnel')) $('ob-dot-tunnel').style.background = _tpRunning ? '#10b981' : 'var(--muted)';
+
+  const readyEps = TP_ENDPOINTS.filter(e => e.proxy_port > 0);
+  if ($('tp-badge')) {
+    $('tp-badge').textContent = _tpRunning ? 'ACTIVE (127.0.0.1:10809)' : 'STOPPED';
+    $('tp-badge').className = 'badge mono ' + (_tpRunning ? 'b-iran' : 'b-foreign');
+  }
+  if ($('tp-ready-badge')) {
+    $('tp-ready-badge').textContent = readyEps.length + ' ' + (fa ? 'آماده' : 'Ready');
+    $('tp-ready-badge').className = 'badge mono ' + (readyEps.length > 0 ? 'b-ok' : 'b-miss');
+  }
+  if ($('tp-active-pill')) {
+    if (_tpRunning && TP_ACTIVE_INFO && TP_ACTIVE_INFO.name) {
+      $('tp-active-pill').style.display = 'inline-block';
+      $('tp-active-pill').textContent = '⇄ ' + TP_ACTIVE_INFO.name;
+    } else {
+      $('tp-active-pill').style.display = 'none';
+    }
+  }
+
+  const ab = $('tp-active-banner');
+  if (ab) {
+    ab.classList.toggle('is-stopped', !_tpRunning);
+    const tEl = $('tp-ab-title'), sEl = $('tp-ab-sub'), pEl = $('tp-ab-pills');
+    const stPill = _tpRunning
+      ? `<span class="badge b-iran mono">${fa ? 'فعال' : 'RUNNING'}</span>`
+      : `<span class="badge b-miss mono">${fa ? 'متوقف' : 'STOPPED'}</span>`;
+    if (tEl) {
+      tEl.innerHTML = (_tpRunning
+        ? (fa ? '⚡ پروکسی بومی تانل فعال است' : '⚡ Native Tunnel Proxy Active')
+        : (fa ? 'پروکسی بومی تانل متوقف است' : 'Native Tunnel Proxy Stopped'))
+        + ` <span class="badge b-ok mono">${TP_CFG.mode === 'single' ? (fa ? 'تک‌تانل' : 'SINGLE') : (fa ? 'Failover خودکار' : 'AUTO-FAILOVER')}</span>`;
+    }
+    if (sEl) {
+      sEl.textContent = _tpRunning && TP_ACTIVE_INFO && TP_ACTIVE_INFO.name
+        ? `${fa ? 'مسیر فعال:' : 'Active route:'} ${TP_ACTIVE_INFO.name} (${TP_ACTIVE_INFO.via || ''}) • SOCKS5 127.0.0.1:10809`
+        : (fa ? 'برای راه‌اندازی پروکسی SOCKS5 مستقل روی 127.0.0.1:10809 روی Start / Save بزنید' : 'Click Start / Save to launch independent SOCKS5 on 127.0.0.1:10809');
+    }
+    if (pEl) pEl.innerHTML = stPill + ' <span class="badge b-foreign mono">127.0.0.1:10809</span>';
+  }
+
+  const box = $('tp-list');
+  if (!box) return;
+  if (!TP_ENDPOINTS.length) {
+    box.innerHTML = `<div class="hint" style="padding:14px; text-align:center;">${fa ? 'هیچ تانل فعالی وجود ندارد — ابتدا یک تانل بسازید.' : 'No active tunnels found — deploy a tunnel first.'}</div>`;
     return;
   }
-  box.innerHTML = eps.map(ep => {
+  const selSet = new Set((TP_CFG.tunnel_ids || []).map(Number));
+  const isSingle = (TP_CFG.mode === 'single');
+  box.innerHTML = TP_ENDPOINTS.map(ep => {
     const ready = ep.proxy_port > 0;
-    const chk = ready && selSet.has(+ep.tunnel_id) ? 'checked' : '';
-    return `<div style="display:flex; align-items:center; justify-content:space-between; gap:8px; padding:8px 10px; border-radius:10px; background:var(--surface); border:1px solid var(--border); flex-wrap:wrap;">
-      <label style="display:flex; align-items:center; gap:8px; margin:0; cursor:${ready ? 'pointer' : 'default'}; min-width:0; flex:1;">
-        <input type="checkbox" class="ob-tp-chk" value="${ep.tunnel_id}" ${chk} ${ready ? '' : 'disabled'}>
+    const isPinned = isSingle && +TP_CFG.active_tunnel_id === +ep.tunnel_id;
+    const isInPool = !isSingle && selSet.has(+ep.tunnel_id);
+    const isLiveNow = _tpRunning && TP_ACTIVE_INFO && +TP_ACTIVE_INFO.tunnel_id === +ep.tunnel_id;
+    const pingBadge = ready ? fmtTpPingBadge(ep.tunnel_id, ep.last_ping_ms) : '';
+    return `<div style="display:flex; align-items:center; justify-content:space-between; gap:10px; padding:10px 12px; border-radius:12px; background:var(--surface); border:1.2px solid ${isLiveNow ? 'rgba(16,185,129,.65)' : (isPinned ? 'var(--accent)' : 'var(--border)')}; flex-wrap:wrap;">
+      <label style="display:flex; align-items:center; gap:9px; margin:0; cursor:${ready ? 'pointer' : 'default'}; min-width:0; flex:1;">
+        ${isSingle
+          ? `<input type="radio" name="tp-single-rad" class="tp-rad" value="${ep.tunnel_id}" ${isPinned ? 'checked' : ''} ${ready ? '' : 'disabled'} onchange="selectSingleTunnelProxy(${ep.tunnel_id})">`
+          : `<input type="checkbox" class="tp-chk" value="${ep.tunnel_id}" ${isInPool ? 'checked' : ''} ${ready ? '' : 'disabled'} onchange="persistTunnelProxyConfigOnly()">`}
         <div style="min-width:0;">
-          <div style="font-weight:800; font-size:.8rem;">${esc(ep.tunnel_name)} <span class="badge mono" style="font-size:.66rem;">${esc(String(ep.engine || '').toUpperCase())}</span></div>
-          <div class="mono hint" style="font-size:.69rem; margin:2px 0 0;">${esc(ep.iran_name)} (${esc(ep.iran_host)}) ⇄ ${esc(ep.foreign_name)}</div>
+          <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+            <strong style="font-size:.82rem;">${esc(ep.tunnel_name)}</strong>
+            <span class="badge mono" style="font-size:.66rem;">${esc(String(ep.engine || '').toUpperCase())}</span>
+            ${isLiveNow ? `<span class="badge b-iran mono" style="font-size:.64rem;">● ${fa ? 'در حال استفاده' : 'IN USE'}</span>` : ''}
+          </div>
+          <div class="mono hint" style="font-size:.7rem; margin:2px 0 0;">${esc(ep.iran_name)} (${esc(ep.iran_host)}) ⇄ ${esc(ep.foreign_name)}</div>
         </div>
       </label>
       <div class="flexw" style="gap:6px; align-items:center;">
+        ${ready ? `<span class="badge b-ok mono" style="font-size:.71rem;">Proxy :${ep.proxy_port}</span>` : ''}
+        ${pingBadge}
         ${ready
-          ? `<span class="badge b-ok mono" style="font-size:.7rem;">Proxy :${ep.proxy_port}</span>`
+          ? `<button type="button" class="btn btn-warn btn-sm" id="btn-tp-ping-${ep.tunnel_id}" style="padding:3px 9px; font-size:.7rem;" onclick="pingTunnelProxy(${ep.tunnel_id})">⚡ ${fa ? 'پینگ' : 'Ping'}</button>`
           : `<button type="button" class="btn btn-sky btn-sm" style="padding:3px 9px; font-size:.7rem;" onclick="enableTunnelProxyPorts(${ep.tunnel_id})">${fa ? '+ ساخت پورت پروکسی' : '+ Enable Proxy Port'}</button>`}
       </div>
     </div>`;
   }).join('');
 }
 
+async function loadTunnelProxyOutbound() {
+  const r = await api('api/tunnel-proxy/status');
+  if (!r || !r.ok) return;
+  TP_CFG = r.config || TP_CFG;
+  if (!Array.isArray(TP_CFG.tunnel_ids)) TP_CFG.tunnel_ids = [];
+  TP_ENDPOINTS = Array.isArray(r.endpoints) ? r.endpoints : [];
+  TP_ACTIVE_INFO = r.active || {};
+  _tpRunning = !!r.running;
+
+  if ($('tp-en')) $('tp-en').checked = !!TP_CFG.enabled;
+  if ($('tp-gh')) $('tp-gh').checked = TP_CFG.use_github !== false;
+  if ($('tp-tg')) $('tp-tg').checked = TP_CFG.use_telegram !== false;
+  if ($('tp-fr')) $('tp-fr').checked = !!TP_CFG.use_foreign;
+  if ($('tp-dc')) $('tp-dc').checked = !!TP_CFG.use_datacenter;
+  if ($('tp-cf')) $('tp-cf').checked = !!TP_CFG.use_cloudflare;
+  if ($('tp-geo')) $('tp-geo').checked = !!TP_CFG.use_geoip;
+  if ($('tp-mode')) $('tp-mode').value = TP_CFG.mode === 'single' ? 'single' : 'auto';
+  renderTunnelProxyUI();
+}
+
+function collectTunnelProxyFormCfg(forceEnable) {
+  TP_CFG.enabled = forceEnable ? true : !!($('tp-en') && $('tp-en').checked);
+  TP_CFG.mode = ($('tp-mode') && $('tp-mode').value === 'single') ? 'single' : 'auto';
+  TP_CFG.use_github = !!($('tp-gh') && $('tp-gh').checked);
+  TP_CFG.use_telegram = !!($('tp-tg') && $('tp-tg').checked);
+  TP_CFG.use_foreign = !!($('tp-fr') && $('tp-fr').checked);
+  TP_CFG.use_datacenter = !!($('tp-dc') && $('tp-dc').checked);
+  TP_CFG.use_cloudflare = !!($('tp-cf') && $('tp-cf').checked);
+  TP_CFG.use_geoip = !!($('tp-geo') && $('tp-geo').checked);
+  if (TP_CFG.mode === 'auto') {
+    TP_CFG.tunnel_ids = Array.from(document.querySelectorAll('#tp-list .tp-chk:checked')).map(c => parseInt(c.value, 10)).filter(n => n > 0);
+  } else {
+    const rad = document.querySelector('#tp-list .tp-rad:checked');
+    if (rad) TP_CFG.active_tunnel_id = parseInt(rad.value, 10) || 0;
+  }
+  return TP_CFG;
+}
+
+function onTunnelProxyModeChange() {
+  TP_CFG.mode = ($('tp-mode') && $('tp-mode').value === 'single') ? 'single' : 'auto';
+  if (TP_CFG.mode === 'single' && !TP_CFG.active_tunnel_id) {
+    const firstReady = TP_ENDPOINTS.find(e => e.proxy_port > 0);
+    if (firstReady) TP_CFG.active_tunnel_id = firstReady.tunnel_id;
+  }
+  renderTunnelProxyUI();
+  persistTunnelProxyConfigOnly();
+}
+
+function selectSingleTunnelProxy(tid) {
+  TP_CFG.active_tunnel_id = +tid;
+  renderTunnelProxyUI();
+  persistTunnelProxyConfigOnly();
+}
+
+async function persistTunnelProxyConfigOnly() {
+  const payload = Object.assign({}, collectTunnelProxyFormCfg(false), { save_only: true });
+  await api('api/tunnel-proxy/save', 'POST', payload).catch(() => {});
+}
+
+async function saveTunnelProxyOutbound() {
+  const fa = (typeof lang !== 'undefined' && lang === 'fa');
+  const btn = $('btn-tp-save');
+  const out = $('tp-out');
+  if (btn) { btn.disabled = true; btn.textContent = fa ? 'در حال شروع...' : 'Starting...'; }
+  try {
+    if ($('tp-en')) $('tp-en').checked = true;
+    const payload = collectTunnelProxyFormCfg(true);
+    const r = await api('api/tunnel-proxy/save', 'POST', payload, 45000);
+    if (r && r.ok) {
+      toast(r.message || (fa ? '✔ پروکسی بومی تانل فعال شد' : '✔ Native Tunnel Proxy started'));
+      if (out) { out.style.display = 'block'; out.textContent = r.message || 'Running on 127.0.0.1:10809'; }
+      await loadTunnelProxyOutbound();
+      if (typeof loadServers === 'function') loadServers();
+    } else {
+      toast((r && r.error) || (fa ? 'خطا در شروع پروکسی تانل' : 'Failed to start Tunnel Proxy'), true);
+      if (out) { out.style.display = 'block'; out.textContent = (r && r.error) || 'Failed'; }
+    }
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = '▶ Start / Save'; }
+  }
+}
+
+async function stopTunnelProxyOutbound() {
+  const fa = (typeof lang !== 'undefined' && lang === 'fa');
+  const r = await api('api/tunnel-proxy/stop', 'POST');
+  if (r && r.ok) {
+    toast(fa ? 'پروکسی بومی تانل متوقف شد' : 'Native Tunnel Proxy stopped');
+    loadTunnelProxyOutbound();
+    if (typeof loadServers === 'function') loadServers();
+  }
+}
+
+async function testTunnelProxyOutbound() {
+  const btn = $('btn-tp-test');
+  const out = $('tp-out');
+  if (btn) { btn.disabled = true; btn.textContent = 'Testing...'; }
+  if (out) { out.style.display = 'block'; out.textContent = 'Testing Native Tunnel Proxy (127.0.0.1:10809)...'; }
+  try {
+    const r = await api('api/tunnel-proxy/test', 'POST', {}, 30000);
+    if (out) out.textContent = (r && (r.output || r.error)) || 'Done';
+    if (r && !r.ok && r.error) toast(r.error, true);
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = 'Test'; }
+  }
+}
+
+async function viewTunnelProxyLogs() {
+  const out = $('tp-out');
+  if (out) { out.style.display = 'block'; out.textContent = 'Loading Tunnel Proxy logs...'; }
+  const r = await api('api/tunnel-proxy/logs');
+  if (out) out.textContent = (r && r.logs) || 'No logs';
+}
+
+async function pingTunnelProxy(tunnelId) {
+  const fa = (typeof lang !== 'undefined' && lang === 'fa');
+  const isAll = !tunnelId;
+  const btn = isAll ? $('btn-tp-ping-all') : $('btn-tp-ping-' + tunnelId);
+  const oldLbl = btn ? btn.textContent : '';
+  if (btn) { btn.disabled = true; btn.textContent = '...'; }
+  if (!isAll && $('tp-ping-' + tunnelId)) {
+    $('tp-ping-' + tunnelId).textContent = '...';
+    $('tp-ping-' + tunnelId).className = 'badge b-foreign mono';
+  }
+  try {
+    const r = await api('api/tunnel-proxy/ping', 'POST', { tunnel_id: tunnelId || 0 }, 45000);
+    if (r && r.ok && r.results) {
+      let okCnt = 0;
+      Object.entries(r.results).forEach(([tidStr, ms]) => {
+        const ep = TP_ENDPOINTS.find(x => String(x.tunnel_id) === String(tidStr));
+        if (ep) ep.last_ping_ms = ms;
+        if (ms > 0) okCnt++;
+      });
+      renderTunnelProxyUI();
+      if (isAll) {
+        toast(fa ? `✔ تست پینگ انجام شد (${okCnt} از ${r.count} پروکسی سالم)` : `✔ Ping complete (${okCnt}/${r.count} proxies reachable)`);
+      }
+    } else {
+      toast((r && r.error) || (fa ? 'خطا در تست پینگ پروکسی' : 'Proxy ping failed'), true);
+    }
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = oldLbl || (isAll ? (fa ? '⚡ پینگ همه' : '⚡ Ping All') : (fa ? '⚡ پینگ' : '⚡ Ping')); }
+  }
+}
+
 async function enableTunnelProxyPorts(tunnelId) {
   const fa = (typeof lang !== 'undefined' && lang === 'fa');
-  const btn = $('btn-ob-tp-enable-all');
+  const btn = $('btn-tp-enable-all');
   if (btn) btn.disabled = true;
   toast(fa ? '⏳ در حال اختصاص پورت پروکسی و آپدیت تانل...' : '⏳ Allocating Proxy Port (+1 if busy) & updating tunnel...');
   try {
-    const r = await api('api/outbound/tunnel-proxy/enable', 'POST', { tunnel_id: tunnelId || 0 }, 120000);
+    const r = await api('api/tunnel-proxy/enable-ports', 'POST', { tunnel_id: tunnelId || 0 }, 120000);
     if (r && r.ok) {
       let msg = r.message || (fa ? '✔ پورت پروکسی فعال شد' : '✔ Proxy Port enabled');
       if (Array.isArray(r.results)) {
@@ -24049,7 +24328,7 @@ async function enableTunnelProxyPorts(tunnelId) {
         if (notices.length) msg += ' • ' + notices.join(' | ');
       }
       toast(msg);
-      await loadMasterOutbound();
+      await loadTunnelProxyOutbound();
       if (typeof loadTunnels === 'function') loadTunnels();
     } else {
       toast((r && r.error) || (fa ? 'خطا در فعال‌سازی پورت پروکسی' : 'Failed to enable proxy port'), true);
@@ -24058,6 +24337,25 @@ async function enableTunnelProxyPorts(tunnelId) {
     if (btn) btn.disabled = false;
   }
 }
+
+(function initOutboundMenuChoice() {
+  setTimeout(() => {
+    const saved = ls.get('mc_ob_menu', 'tunnel');
+    if (typeof switchOutboundMenu === 'function') {
+      const isTun = saved !== 'xray';
+      if ($('ob-pane-tunnel')) $('ob-pane-tunnel').style.display = isTun ? 'flex' : 'none';
+      if ($('ob-pane-xray')) $('ob-pane-xray').style.display = isTun ? 'none' : 'flex';
+      if ($('ob-menu-btn-tunnel')) {
+        $('ob-menu-btn-tunnel').classList.toggle('btn-sky', isTun);
+        $('ob-menu-btn-tunnel').classList.toggle('btn-ghost', !isTun);
+      }
+      if ($('ob-menu-btn-xray')) {
+        $('ob-menu-btn-xray').classList.toggle('btn-sky', !isTun);
+        $('ob-menu-btn-xray').classList.toggle('btn-ghost', isTun);
+      }
+    }
+  }, 150);
+})();
 
 async function reinstallXrayCore() {
   const fa = (typeof lang !== 'undefined' && lang === 'fa');
@@ -24141,17 +24439,8 @@ function renderOutboundLists() {
   const isLB = (OB_CFG.mode === 'loadbalance');
   const strat = OB_CFG.lb_strategy || 'leastPing';
   const actBadge = $('ob-single-active-badge');
-  const isTunEng = (OB_CFG.engine === 'tunnel');
-  const tpSum = window._OB_ACTIVE_SUMMARY || {};
-  const tpEps = Array.isArray(window._OB_TUNNEL_ENDPOINTS) ? window._OB_TUNNEL_ENDPOINTS : [];
-  const tpReadyCnt = tpEps.filter(x => x.proxy_port > 0).length;
   if (actBadge) {
-    if (isTunEng) {
-      actBadge.textContent = tpSum.name
-        ? ('⚡ ' + tpSum.name + ` (${tpReadyCnt} pool)`)
-        : (fa ? `⚡ پروکسی تانل (${tpReadyCnt} آماده)` : `⚡ Tunnel Pool (${tpReadyCnt} ready)`);
-      actBadge.className = 'badge mono ' + (tpReadyCnt > 0 ? 'b-ok' : 'b-miss');
-    } else if (isLB) {
+    if (isLB) {
       actBadge.textContent = `LB: ${enabledCount} nodes (${strat})`;
       actBadge.className = 'badge mono b-ok';
     } else {
@@ -24167,14 +24456,7 @@ function renderOutboundLists() {
     const stPill = _obRunning
       ? `<span class="badge b-iran mono">${fa ? 'فعال' : 'RUNNING'}</span>`
       : `<span class="badge b-miss mono">${fa ? 'متوقف' : 'STOPPED'}</span>`;
-    if (isTunEng) {
-      if (tEl) tEl.innerHTML = (fa ? '⚡ پروکسی بومی روی تانل‌ها (بدون Xray)' : '⚡ Native Tunnel Proxy (Zero Xray)') +
-        ` <span class="badge b-ok mono">${tpReadyCnt} ${fa ? 'تانل آماده' : 'READY'}</span>`;
-      if (sEl) sEl.textContent = _obRunning && tpSum.name
-        ? `${fa ? 'مسیر فعال:' : 'Active route:'} ${tpSum.name} (${tpSum.address || 'Auto-Failover'}) • SOCKS5 127.0.0.1:10808`
-        : (fa ? 'روی Start / Save بزنید تا پروکسی SOCKS5 روی تانل‌های فعال شروع شود' : 'Click Start / Save to launch SOCKS5 over your active tunnels');
-      if (pEl) pEl.innerHTML = stPill + ' <span class="badge b-foreign mono">127.0.0.1:10808</span>';
-    } else if (isLB) {
+    if (isLB) {
       const enNodes = nodes.filter(n => n.enabled);
       const preview = enNodes.slice(0, 4).map(n => n.name).join(' · ') + (enNodes.length > 4 ? ` (+${enNodes.length - 4})` : '');
       if (tEl) tEl.innerHTML = `<span>${fa ? 'حالت Load Balance فعال' : 'Load Balance Pool'}</span><span class="badge b-ok mono">${esc(strat)}</span><span class="badge b-iran mono">${enNodes.length} ${fa ? 'کانفیگ فعال' : 'active'}</span>`;
@@ -24522,9 +24804,7 @@ async function saveMasterOutbound() {
     if ($('ob-en')) $('ob-en').checked = true;
     OB_CFG.enabled = true;
     OB_CFG.mode = ($('ob-mode') && $('ob-mode').value) || 'single';
-    if (OB_CFG.engine === 'tunnel') {
-      OB_CFG.tunnel_ids = Array.from(document.querySelectorAll('#ob-tp-list .ob-tp-chk:checked')).map(c => parseInt(c.value, 10)).filter(n => n > 0);
-    }
+
     OB_CFG.use_github = $('ob-gh').checked;
     OB_CFG.use_telegram = $('ob-tg').checked;
     OB_CFG.use_foreign = $('ob-fr').checked;
