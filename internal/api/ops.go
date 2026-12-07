@@ -343,7 +343,7 @@ func (h *Handler) handleUpdateTunnel(w http.ResponseWriter, r *http.Request) {
 		oldSit := fmt.Sprintf("sit_%s", oldIf)
 		oldTag := fmt.Sprintf("mc_tun_%d", tun.ID)
 		oldClean := fmt.Sprintf(`systemctl disable --now %s.service 2>/dev/null || true
-rm -f /etc/systemd/system/%s.service /etc/mcontrol/tunnels/%s.* 2>/dev/null || true
+rm -f /etc/systemd/system/%s.service /etc/mcontrol/tunnels/%s[.-]* 2>/dev/null || true
 ip link del %s 2>/dev/null || true
 ip tunnel del %s 2>/dev/null || true
 ip link del %s 2>/dev/null || true
@@ -446,7 +446,7 @@ func storePendingTunRollback(tok string, prev, applied db.Tunnel, h *Handler) {
 			sitN := fmt.Sprintf("sit_%s", ifN)
 			tg := fmt.Sprintf("mc_tun_%d", saved.ID)
 			cln := fmt.Sprintf(`systemctl disable --now %s.service 2>/dev/null || true
-rm -f /etc/systemd/system/%s.service /etc/mcontrol/tunnels/%s.* 2>/dev/null || true
+rm -f /etc/systemd/system/%s.service /etc/mcontrol/tunnels/%s[.-]* 2>/dev/null || true
 ip link del %s 2>/dev/null || true
 ip tunnel del %s 2>/dev/null || true
 ip link del %s 2>/dev/null || true

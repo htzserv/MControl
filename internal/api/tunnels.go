@@ -1130,7 +1130,7 @@ print("SPEED={:.2f}".format(mbps))
 
 	cleanupSide := fmt.Sprintf(`if [ -f %s ]; then kill $(cat %s) 2>/dev/null || true; rm -f %s; fi
 systemctl stop %s.service 2>/dev/null || true
-rm -f /etc/systemd/system/%s.service /etc/mcontrol/tunnels/%s.* 2>/dev/null || true
+rm -f /etc/systemd/system/%s.service /etc/mcontrol/tunnels/%s[.-]* 2>/dev/null || true
 ip link del %s 2>/dev/null || true
 ip tunnel del %s 2>/dev/null || true
 ip link del %s 2>/dev/null || true
@@ -3841,17 +3841,36 @@ func (h *Handler) handleTunnelAction(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	var wg sync.WaitGroup
 	var rIran, rFor sshclient.Result
-	if iranSrv != nil {
-		wg.Add(1)
-		go func() { defer wg.Done(); rIran = h.runOnServer(iranSrv, cmd, 25*time.Second) }()
+	if (req.Action == "start" || req.Action == "restart") && (tun.Engine == "gost" || tun.Engine == "paqet") {
+		if forSrv != nil {
+			rFor = h.runOnServer(forSrv, cmd, 25*time.Second)
+		}
+		if iranSrv != nil {
+			rIran = h.runOnServer(iranSrv, cmd, 25*time.Second)
+		}
+	} else {
+		var wg sync.WaitGroup
+		if iranSrv != nil {
+			wg.Add(1)
+			go func() { defer wg.Done(); rIran = h.runOnServer(iranSrv, cmd, 25*time.Second) }()
+		}
+		if forSrv != nil {
+			wg.Add(1)
+			go func() { defer wg.Done(); rFor = h.runOnServer(forSrv, cmd, 25*time.Second) }()
+		}
+		wg.Wait()
 	}
-	if forSrv != nil {
-		wg.Add(1)
-		go func() { defer wg.Done(); rFor = h.runOnServer(forSrv, cmd, 25*time.Second) }()
+
+	if req.Action == "stop" || req.Action == "start" || req.Action == "restart" {
+		h.tunLiveCacheMu.Lock()
+		h.tunFailStreak[id] = 0
+		if req.Action == "stop" {
+			delete(h.tunLiveCache, id)
+			delete(h.tunLiveCacheAt, id)
+		}
+		h.tunLiveCacheMu.Unlock()
 	}
-	wg.Wait()
 
 	if req.Action == "stop" {
 		_ = h.store.UpdateTunnelStatus(id, "stopped", "")
@@ -3900,7 +3919,7 @@ func (h *Handler) handleDeleteTunnel(w http.ResponseWriter, r *http.Request) {
 	sitName := fmt.Sprintf("sit_%s", ifName)
 	tag := fmt.Sprintf("mc_tun_%d", id)
 	cleanCmd := fmt.Sprintf(`systemctl disable --now %s.service 2>/dev/null || true
-rm -f /etc/systemd/system/%s.service /etc/mcontrol/tunnels/%s.* 2>/dev/null || true
+rm -f /etc/systemd/system/%s.service /etc/mcontrol/tunnels/%s[.-]* 2>/dev/null || true
 ip link del %s 2>/dev/null || true
 ip tunnel del %s 2>/dev/null || true
 ip link del %s 2>/dev/null || true
@@ -3931,6 +3950,16 @@ echo "Cleaned."`, unit, unit, unit, ifName, ifName, sitName, sitName, vipName, t
 	h.tunTrafficMu.Lock()
 	delete(h.tunTrafficCache, id)
 	h.tunTrafficMu.Unlock()
+	h.tunLiveCacheMu.Lock()
+	delete(h.tunLiveCache, id)
+	delete(h.tunLiveCacheAt, id)
+	delete(h.tunFailStreak, id)
+	h.tunLiveCacheMu.Unlock()
+	h.tunHealerMu.Lock()
+	delete(h.tunHealerLast, id)
+	delete(h.tunHealerPeriodic, id)
+	delete(h.tunHealerInFlight, id)
+	h.tunHealerMu.Unlock()
 	h.deleteSmartFailoverPolicy(id)
 	_ = h.store.DeleteTunnel(id)
 	writeJSON(w, http.StatusOK, map[string]any{"ok": true})
@@ -4118,7 +4147,7 @@ except OSError:
 				LBMode:          "none",
 			}
 			teardownSpd := fmt.Sprintf(`systemctl disable --now %[1]s.service 2>/dev/null || true
-rm -f /etc/systemd/system/%[1]s.service /etc/mcontrol/tunnels/%[1]s.* 2>/dev/null || true
+rm -f /etc/systemd/system/%[1]s.service /etc/mcontrol/tunnels/%[1]s[.-]* 2>/dev/null || true
 ip link del mcvip%[2]d 2>/dev/null || true
 for tbl in nat raw mangle filter; do
   for ipt in iptables ip6tables; do

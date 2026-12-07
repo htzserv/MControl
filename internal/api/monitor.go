@@ -590,11 +590,20 @@ func (h *Handler) autoHealLinkedTunnel(monID int64, monName string, tunnelID int
 	}
 	unit := fmt.Sprintf("mcontrol-tun-%d.service", tunnelID)
 	cmd := fmt.Sprintf("systemctl restart %s 2>&1 || true", unit)
-	if s1, err := h.store.GetServerWithSecret(tun.IranServerID); err == nil {
-		_ = h.runOnServer(s1, cmd, 20*time.Second)
-	}
-	if s2, err := h.store.GetServerWithSecret(tun.ForeignServerID); err == nil {
-		_ = h.runOnServer(s2, cmd, 20*time.Second)
+	if tun.Engine == "gost" || tun.Engine == "paqet" {
+		if s2, err := h.store.GetServerWithSecret(tun.ForeignServerID); err == nil {
+			_ = h.runOnServer(s2, cmd, 20*time.Second)
+		}
+		if s1, err := h.store.GetServerWithSecret(tun.IranServerID); err == nil {
+			_ = h.runOnServer(s1, cmd, 20*time.Second)
+		}
+	} else {
+		if s1, err := h.store.GetServerWithSecret(tun.IranServerID); err == nil {
+			_ = h.runOnServer(s1, cmd, 20*time.Second)
+		}
+		if s2, err := h.store.GetServerWithSecret(tun.ForeignServerID); err == nil {
+			_ = h.runOnServer(s2, cmd, 20*time.Second)
+		}
 	}
 	_ = h.store.AddIncident(monID, monName, "heal", "Auto-Healed linked tunnel: "+tun.Name, 0)
 	_ = h.sendUptimeTelegram(fmt.Sprintf("🛠 <b>AUTO-HEAL TRIGGERED</b>\nMonitor <b>%s</b> restarted linked tunnel <b>%s</b> on both nodes.", html.EscapeString(monName), html.EscapeString(tun.Name)))

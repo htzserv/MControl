@@ -783,7 +783,7 @@ func (h *Handler) runSmartTunnelJob(iran, foreign *db.Server, customName, normPo
 if [ -f %[1]s/tun.pid ]; then kill -9 "$(cat %[1]s/tun.pid 2>/dev/null)" 2>/dev/null || true; fi
 rm -rf %[1]s 2>/dev/null || true
 systemctl disable --now mcontrol-tun-%[2]d.service 2>/dev/null || true
-rm -f /etc/systemd/system/mcontrol-tun-%[2]d.service /etc/mcontrol/tunnels/mcontrol-tun-%[2]d.* 2>/dev/null || true
+rm -f /etc/systemd/system/mcontrol-tun-%[2]d.service /etc/mcontrol/tunnels/mcontrol-tun-%[2]d[.-]* 2>/dev/null || true
 ip link del mctun%[2]d 2>/dev/null || true
 ip link del mcvip%[2]d 2>/dev/null || true
 ip tunnel del mctun%[2]d 2>/dev/null || true
@@ -1622,7 +1622,7 @@ func (h *Handler) handleMSmartSingleTest(w http.ResponseWriter, r *http.Request)
 if [ -f %[1]s/tun.pid ]; then kill -9 "$(cat %[1]s/tun.pid 2>/dev/null)" 2>/dev/null || true; fi
 rm -rf %[1]s 2>/dev/null || true
 systemctl disable --now mcontrol-tun-%[2]d.service 2>/dev/null || true
-rm -f /etc/systemd/system/mcontrol-tun-%[2]d.service /etc/mcontrol/tunnels/mcontrol-tun-%[2]d.* 2>/dev/null || true
+rm -f /etc/systemd/system/mcontrol-tun-%[2]d.service /etc/mcontrol/tunnels/mcontrol-tun-%[2]d[.-]* 2>/dev/null || true
 ip link del mctun%[2]d 2>/dev/null || true
 ip link del mcvip%[2]d 2>/dev/null || true
 ip tunnel del mctun%[2]d 2>/dev/null || true

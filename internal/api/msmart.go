@@ -180,7 +180,7 @@ for u in /etc/systemd/system/mcontrol-tun-9[0-9][0-9][0-9][0-9][0-9].service; do
   [ -f "$u" ] || continue
   bn=$(basename "$u")
   systemctl disable --now "$bn" 2>/dev/null || true
-  rm -f "$u" "/etc/mcontrol/tunnels/${bn%.service}".* 2>/dev/null || true
+  rm -f "$u" "/etc/mcontrol/tunnels/${bn%.service}"[.-]* 2>/dev/null || true
 done
 for dev in $(ip -o link show 2>/dev/null | awk -F': ' '{sub(/@.*/,"",$2); if($2 ~ /^(mctun9[0-9][0-9][0-9][0-9][0-9]|sit_mctun9[0-9][0-9][0-9][0-9][0-9]|mcb[a-z0-9]+|sit_mcb[a-z0-9]+)$/) print $2}'); do
   ip link del "$dev" 2>/dev/null || true
@@ -1502,7 +1502,7 @@ func (h *Handler) runBenchmarkJob(iran, foreign *db.Server, profile string, fixe
 if [ -f %[1]s/tun.pid ]; then kill -9 "$(cat %[1]s/tun.pid 2>/dev/null)" 2>/dev/null || true; fi
 rm -rf %[1]s 2>/dev/null || true
 systemctl disable --now mcontrol-tun-%[2]d.service 2>/dev/null || true
-rm -f /etc/systemd/system/mcontrol-tun-%[2]d.service /etc/mcontrol/tunnels/mcontrol-tun-%[2]d.* 2>/dev/null || true
+rm -f /etc/systemd/system/mcontrol-tun-%[2]d.service /etc/mcontrol/tunnels/mcontrol-tun-%[2]d[.-]* 2>/dev/null || true
 ip link del mctun%[2]d 2>/dev/null || true
 ip link del mcvip%[2]d 2>/dev/null || true
 ip tunnel del mctun%[2]d 2>/dev/null || true

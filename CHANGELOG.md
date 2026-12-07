@@ -1,3 +1,16 @@
+## v1.0.5.27 (Beta)
+- **Deep Multi-Subsystem Bug Fixes (`internal/api/tunnels.go`, `internal/api/ops.go`, `internal/api/setup.go`, `internal/api/server_replace.go`, `internal/api/monitor.go`, `internal/api/smart_tunnel.go`, `internal/api/msmart.go`, `internal/api/adopt.go`, `internal/api/telegram.go`, `internal/updater/updater.go`, `install.sh`):**
+  - **Fix Orphaned `-prep.sh` Scripts on Tunnel Delete/Update/Test:** Updated all tunnel teardown scripts across 7 Go files (`tunnels.go`, `ops.go`, `server_replace.go`, `smart_tunnel.go`, `msmart.go`, `adopt.go`, `telegram.go`) to remove `/etc/mcontrol/tunnels/<unit>-*` alongside `<unit>.*` so GOST v3 `-prep.sh` scripts never linger on remote servers.
+  - **Fix Stale In-Memory Cache & Healer State on Deleted/Stopped Tunnels (`internal/api/tunnels.go`):** Cleaned `tunLiveCache`, `tunLiveCacheAt`, `tunFailStreak`, `tunHealerLast`, and `tunHealerPeriodic` in `handleDeleteTunnel`, and reset `tunFailStreak` on manual `stop`/`start`/`restart` in `handleTunnelAction`.
+  - **Fix Direct Tunnel (`GOST v3` / `Paqet`) Restart Ordering (`internal/api/tunnels.go`, `internal/api/monitor.go`):** Restarted Foreign listener strictly before Iran forwarder in `handleTunnelAction` (`start`/`restart`) and `autoHealLinkedTunnel` to eliminate transient handshake errors.
+  - **Fix `stageDir` Overlap Race & Missing `gost` in Fresh Install Wipe (`internal/api/setup.go`):** Added nanosecond nonce to `/tmp/mc-live-setup-<id>-<ns>` so Stage 1 cleanup can never delete Stage 2 background extraction, and added `gost` to `wipeCmd` during Fresh Install.
+  - **Fix Missing `realm` Forwarder Detection in Stage 1 Server Replace (`internal/api/server_replace.go`):** Added `"realm"` to `neededEngines` when a kernel tunnel uses `Forwarder == "realm"`.
+  - **Fix Empty Beta Changelog When Only Iran Mirror Is Reachable (`internal/updater/updater.go`):** Updated `CheckAll()` to read Beta changelog from `res.BetaMirror` when `res.Beta` (GitHub) is unavailable on Iran Master servers.
+  - **Fix `install.sh` Interactive Menu Hardcoding Beta/Direct:** Added interactive Source (`Foreign GitHub` / `Iran ParsPack Mirror`) and Channel (`Stable` / `Beta`) selection inside Option 1 (Install) and Option 2 (Update) while keeping all CLI flags unchanged.
+- **Complete Ground-Up Rewrite of `README.md` & `README.fa.md`:**
+  - Rebuilt both English and Persian READMEs from scratch with one-click copyable install commands for **Stable**, **Stable + Engines**, **Beta**, **Beta + Engines**, and **Interactive Menu** from both **GitHub Main** and **Iran ParsPack Mirror**, plus updated architecture, 8-engine comparison, Smart Tunnel / Auto-Healer / Storage Box / Backup docs, and CLI reference.
+  - Bumped 4-segment Beta version to `1.0.5.27` (Android `versionCode = 57`, PWA cache `mcontrol-pwa-v268`).
+
 ## v1.0.5.26 (Beta)
 - **Unified Fast Left-Side Task Popups (`web/index.html`):**
   - Pinned both `#m4-srv-rep-dock` and `#mc-task-toasts` physically to the **left side only** (`left: 18px !important; right: auto !important;`) and suppressed duplicate `#mc-task-toasts` cards (`noToast: true`) while `#m4-srv-rep-dock` tracks a server job — eliminating dual left+right popups.

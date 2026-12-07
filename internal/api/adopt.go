@@ -842,7 +842,7 @@ func (h *Handler) handleDeleteDetectedMControl(w http.ResponseWriter, r *http.Re
 		tag := "mc_tun_" + num
 		ifName := "mctun" + num
 		fmt.Fprintf(&sb, `systemctl disable --now %[1]s.service 2>/dev/null || true
-rm -f /etc/systemd/system/%[1]s.service /etc/mcontrol/tunnels/%[1]s.* 2>/dev/null || true
+rm -f /etc/systemd/system/%[1]s.service /etc/mcontrol/tunnels/%[1]s[.-]* 2>/dev/null || true
 ip link del %[2]s 2>/dev/null || true
 ip tunnel del %[2]s 2>/dev/null || true
 for tbl in nat raw mangle filter; do

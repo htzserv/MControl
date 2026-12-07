@@ -218,6 +218,10 @@ func (h *Handler) handleServerReplaceLiveStart(w http.ResponseWriter, r *http.Re
 						}
 					case "gre", "ip6gre", "ipip", "vxlan", "wireguard":
 						needKernel = true
+						if strings.EqualFold(strings.TrimSpace(tu.Forwarder), "realm") && !neededEngSet["realm"] {
+							neededEngSet["realm"] = true
+							neededEngines = append(neededEngines, "realm")
+						}
 					}
 				}
 			}
@@ -684,7 +688,7 @@ func (h *Handler) executeServerReplaceLiveJob(
 				sitName := fmt.Sprintf("sit_%s", ifName)
 				tag := fmt.Sprintf("mc_tun_%d", tu.ID)
 				cleanCmd := fmt.Sprintf(`systemctl disable --now %s.service 2>/dev/null || true
-rm -f /etc/systemd/system/%s.service /etc/mcontrol/tunnels/%s.* 2>/dev/null || true
+rm -f /etc/systemd/system/%s.service /etc/mcontrol/tunnels/%s[.-]* 2>/dev/null || true
 ip link del %s 2>/dev/null || true
 ip tunnel del %s 2>/dev/null || true
 ip link del %s 2>/dev/null || true

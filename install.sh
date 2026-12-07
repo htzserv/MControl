@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# MControl v1.0.5.26 — 2-Step MDesign Interactive Installer (Step 1: Iran/Foreign -> Step 2: Stable/Beta ± Engines)
-MODULE_VERSION="1.0.5.26"
+# MControl v1.0.5.27 — 2-Step MDesign Interactive Installer (Step 1: Iran/Foreign -> Step 2: Stable/Beta ± Engines)
+MODULE_VERSION="1.0.5.27"
 set -euo pipefail
 umask 077
 
@@ -284,13 +284,21 @@ if [[ "$INTERACTIVE" -eq 1 ]] && [[ -r /dev/tty ]]; then
         printf "  ${C}Select [1-7, 0] ❯❯ ${NC}"
         read -r menu_opt < /dev/tty || exit 0
         case "$menu_opt" in
-            1)
-                CHANNEL="beta"
-                SOURCE="direct"
-                break ;;
-            2)
-                CHANNEL="beta"
-                SOURCE="direct"
+            1|2)
+                echo ""
+                echo -e "  ${C}Select Download Source:${NC}"
+                echo -e "    ${G}1)${NC} Foreign / GitHub Direct (Main)"
+                echo -e "    ${Y}2)${NC} Iran Mirror (ParsPack S3)"
+                printf "  ${C}Source [1-2, default=1] ❯❯ ${NC}"
+                read -r src_opt < /dev/tty || src_opt="1"
+                if [[ "$src_opt" == "2" ]]; then SOURCE="mirror"; else SOURCE="direct"; fi
+                echo ""
+                echo -e "  ${C}Select Release Channel:${NC}"
+                echo -e "    ${G}1)${NC} Stable (Production)"
+                echo -e "    ${Y}2)${NC} Beta (Latest Rolling)"
+                printf "  ${C}Channel [1-2, default=1] ❯❯ ${NC}"
+                read -r ch_opt < /dev/tty || ch_opt="1"
+                if [[ "$ch_opt" == "2" ]]; then CHANNEL="beta"; else CHANNEL="stable"; fi
                 break ;;
             3)
                 mc_full_uninstall ;;

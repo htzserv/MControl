@@ -2008,7 +2008,7 @@ func (h *Handler) executeServerLiveSetupJob(srv *db.Server, job *ServerLiveSetup
 		src = "github"
 	}
 
-	stageDir := fmt.Sprintf("/tmp/mc-live-setup-%d", srv.ID)
+	stageDir := fmt.Sprintf("/tmp/mc-live-setup-%d-%d", srv.ID, time.Now().UnixNano())
 	defer func() {
 		_ = h.runOnServer(srv, fmt.Sprintf("rm -rf %s 2>/dev/null || true", stageDir), 10*time.Second)
 	}()
@@ -2173,7 +2173,7 @@ curl -kfsSL --connect-timeout 8 --max-time 60 %[2]s -o "%[1]s/bundle.tar.gz" && 
 			j.Stage = "Fresh Install: removing old engine binaries (tunnels kept)..."
 			j.StageFa = "فرش اینستال: حذف موتورهای قدیمی (تانل‌ها حفظ می‌شوند)..."
 		})
-		wipeCmd := fmt.Sprintf(`for b in bh backhaul rathole paqet realm iperf3 speedtest jq socat xray; do
+		wipeCmd := fmt.Sprintf(`for b in bh backhaul rathole paqet realm gost iperf3 speedtest jq socat xray; do
   rm -f "/usr/local/bin/$b" 2>/dev/null || true
   if [ -f "%s/bin/$b" ] && [ -f "/usr/bin/$b" ]; then
     rm -f "/usr/bin/$b" 2>/dev/null || true

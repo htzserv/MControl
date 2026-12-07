@@ -462,12 +462,16 @@ func CheckAll(githubURL, mirrorURL, socksProxy string, betaEnabled bool, install
 		res.ChangelogKind = "release"
 		res.ChangelogTitle = fmt.Sprintf("Release Changelog (v%s → v%s)", version.Current, targetVer)
 		res.Changelog = fetchReleaseChangelog(githubURL, mirrorURL, socksProxy, version.Current, targetVer)
-	} else if betaEnabled && res.Beta.Available {
+	} else if betaEnabled && (res.Beta.Available || res.BetaMirror.Available) {
+		bSrc := res.Beta
+		if !bSrc.Available {
+			bSrc = res.BetaMirror
+		}
 		res.ChangelogKind = "beta"
-		res.ChangelogTitle = fmt.Sprintf("Beta #%d Changelog (%s)", res.Beta.Build, res.Beta.Commit)
-		res.Changelog = res.Beta.Changelog
+		res.ChangelogTitle = fmt.Sprintf("Beta #%d Changelog (%s)", bSrc.Build, bSrc.Commit)
+		res.Changelog = bSrc.Changelog
 		if res.Changelog == "" {
-			res.Changelog = fmt.Sprintf("Rolling Beta build #%d (%s)", res.Beta.Build, res.Beta.Tag)
+			res.Changelog = fmt.Sprintf("Rolling Beta build #%d (%s)", bSrc.Build, bSrc.Tag)
 		}
 	}
 	return res
