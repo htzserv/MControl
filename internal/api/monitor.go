@@ -136,7 +136,10 @@ var monCountryRules = []struct {
 	{"BR", regexp.MustCompile(`(?i)\b(brazil|br)\b|برزیل`)},
 }
 
-func (h *Handler) monitorTitleWithFlag(m db.Monitor) string {
+func (h *Handler) monitorTitleWithFlag(m *db.Monitor) string {
+	if m == nil {
+		return ""
+	}
 	name := strings.TrimSpace(m.Name)
 	if hasFlagEmoji(name) {
 		return html.EscapeString(name)
