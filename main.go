@@ -236,7 +236,14 @@ func main() {
 	if setupDone && webPath != "" {
 		baseScope = "/" + strings.Trim(webPath, "/") + "/"
 	}
+	// Feature flag: Web App (PWA manifest + Simple Mode) disabled on v1.0.6 while rebuilding UI from scratch
+	const enableWebAppPWA = false
+
 	innerMux.HandleFunc("/manifest.json", func(w http.ResponseWriter, r *http.Request) {
+		if !enableWebAppPWA {
+			http.NotFound(w, r)
+			return
+		}
 		raw, err := fs.ReadFile(subFS, "manifest.json")
 		if err != nil {
 			http.NotFound(w, r)
@@ -251,6 +258,9 @@ func main() {
 	})
 	redirectCleanMode := func(modeVal string) http.HandlerFunc {
 		return func(w http.ResponseWriter, r *http.Request) {
+			if !enableWebAppPWA && modeVal == "simple" {
+				modeVal = "advanced"
+			}
 			if modeVal != "" {
 				http.SetCookie(w, &http.Cookie{
 					Name:     "mc_ui_mode",
@@ -269,7 +279,7 @@ func main() {
 	innerMux.HandleFunc("/index.html", redirectCleanMode("advanced"))
 
 	resolveRootFile := func(r *http.Request) string {
-		if !store.IsSetupDone() {
+		if !enableWebAppPWA || !store.IsSetupDone() {
 			return "index.html"
 		}
 		if r.URL.Query().Get("pwa") == "1" {

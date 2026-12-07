@@ -5176,12 +5176,13 @@ func (d discardResponseWriter) WriteHeader(int)             {}
 // ── Smart Automatic Tunnel Healer (Real DISCONNECTED + Periodic Scheduler) ───
 
 type TunnelHealerConfig struct {
-	Enabled       bool    `json:"enabled"`
-	FailThreshold int     `json:"fail_threshold"` // consecutive DISCONNECTED checks before healing (default 2)
-	CooldownSec   int     `json:"cooldown_sec"`   // min seconds between auto-heals per tunnel (default 180)
-	PeriodicHours int     `json:"periodic_hours"` // 0 = off, else scheduled restart every N hours
-	TelegramAlert bool    `json:"telegram_alert"`
-	DisabledIDs   []int64 `json:"disabled_ids"`
+	Enabled          bool    `json:"enabled"`
+	FailThreshold    int     `json:"fail_threshold"`     // consecutive DISCONNECTED checks before healing (default 2)
+	CooldownSec      int     `json:"cooldown_sec"`       // min seconds between auto-heals per tunnel (default 180)
+	PeriodicHours    int     `json:"periodic_hours"`     // 0 = off, else scheduled restart every N hours
+	TelegramAlert    bool    `json:"telegram_alert"`
+	MSmartAutoSwitch bool    `json:"msmart_auto_switch"` // if restart doesn't restore tunnel, benchmark via MSmart & auto-switch protocol keeping exact same ports
+	DisabledIDs      []int64 `json:"disabled_ids"`
 }
 
 type TunnelHealEvent struct {
@@ -5196,16 +5197,20 @@ type TunnelHealEvent struct {
 
 func (h *Handler) loadTunnelHealerConfig() TunnelHealerConfig {
 	cfg := TunnelHealerConfig{
-		Enabled:       true,
-		FailThreshold: 2,
-		CooldownSec:   180,
-		PeriodicHours: 0,
-		TelegramAlert: true,
-		DisabledIDs:   []int64{},
+		Enabled:          true,
+		FailThreshold:    2,
+		CooldownSec:      180,
+		PeriodicHours:    0,
+		TelegramAlert:    true,
+		MSmartAutoSwitch: true,
+		DisabledIDs:      []int64{},
 	}
 	raw := strings.TrimSpace(h.store.GetSetting("tunnel_healer_cfg"))
 	if raw != "" {
 		_ = json.Unmarshal([]byte(raw), &cfg)
+		if !strings.Contains(raw, "msmart_auto_switch") {
+			cfg.MSmartAutoSwitch = true
+		}
 	}
 	if cfg.FailThreshold < 1 {
 		cfg.FailThreshold = 1
@@ -5364,6 +5369,40 @@ fi`, unit)
 	okIr := rIr.Err == nil && strings.Contains(rIr.Output, "HEAL_OK")
 	okFr := rFr.Err == nil && strings.Contains(rFr.Output, "HEAL_OK")
 	okBoth := okIr && okFr
+	isScheduled := strings.HasPrefix(strings.ToLower(strings.TrimSpace(reason)), "scheduled")
+
+	// After restarting a genuinely failing tunnel, wait briefly & verify real end-to-end connectivity!
+	if okBoth && !isScheduled && cfg.MSmartAutoSwitch {
+		time.Sleep(4500 * time.Millisecond)
+		if !h.verifyTunnelConnectedNow(tun.ID) {
+			okBoth = false
+		}
+	}
+
+	// Advanced Auto-Healer: if restart did NOT restore connectivity, run fast MSmart alternative probe
+	// and automatically replace the tunnel with a working protocol keeping the EXACT SAME ports!
+	if !okBoth && !isScheduled && cfg.MSmartAutoSwitch {
+		if swOK, newEng, newTr, swDetail := h.autoHealReplaceViaMSmart(tun, iranSrv, forSrv, reason); swOK {
+			h.tunLiveCacheMu.Lock()
+			h.tunFailStreak[tun.ID] = 0
+			h.tunLiveCacheMu.Unlock()
+			h.recordTunnelHealEvent(TunnelHealEvent{
+				Time:       time.Now().Unix(),
+				TunnelID:   tun.ID,
+				TunnelName: tun.Name,
+				Engine:     newEng,
+				Reason:     reason + " -> MSmart Auto-Switch",
+				OK:         true,
+				Detail:     swDetail,
+			})
+			_ = h.store.AddIncident(0, tun.Name, "heal", fmt.Sprintf("Auto-Healer MSmart switched %s -> %s:%s (%s)", tun.Name, newEng, newTr, swDetail), 0)
+			if cfg.TelegramAlert {
+				h.sendOpsAlert(fmt.Sprintf("⚡ <b>Tunnel Auto-Healer (MSmart Switch)</b>\n• Tunnel: <b>%s</b> (Ports: <code>%s</code>)\n• Old: <code>%s:%s</code>\n• New: <b><code>%s:%s</code></b>\n• Result: %s",
+					tun.Name, tun.Ports, strings.ToUpper(tun.Engine), tun.Transport, strings.ToUpper(newEng), newTr, swDetail))
+			}
+			return true
+		}
+	}
 
 	detail := "Restarted Foreign + Iran cleanly"
 	if !okBoth {
@@ -5374,9 +5413,13 @@ fi`, unit)
 		if !okIr {
 			errs = append(errs, "Iran: "+strings.TrimSpace(rIr.Output))
 		}
-		detail = strings.Join(errs, " | ")
-		if len(detail) > 220 {
-			detail = detail[:220]
+		if len(errs) == 0 {
+			detail = "Restarted but still DISCONNECTED (MSmart auto-switch found no working alternative)"
+		} else {
+			detail = strings.Join(errs, " | ")
+			if len(detail) > 220 {
+				detail = detail[:220]
+			}
 		}
 	}
 
@@ -5403,6 +5446,203 @@ fi`, unit)
 			icon, tun.Name, strings.ToUpper(tun.Engine), reason, detail))
 	}
 	return okBoth
+}
+
+type captureResponseWriter struct {
+	h   http.Header
+	buf strings.Builder
+}
+
+func (c *captureResponseWriter) Header() http.Header         { return c.h }
+func (c *captureResponseWriter) Write(p []byte) (int, error) { return c.buf.Write(p) }
+func (c *captureResponseWriter) WriteHeader(int)             {}
+
+// verifyTunnelConnectedNow probes a single tunnel directly via handleTunnelLivePings and returns true if genuinely CONNECTED.
+func (h *Handler) verifyTunnelConnectedNow(tunnelID int64) bool {
+	req, err := http.NewRequest("GET", fmt.Sprintf("/api/tunnels/live-pings?id=%d", tunnelID), nil)
+	if err != nil {
+		return false
+	}
+	rec := &captureResponseWriter{h: make(http.Header)}
+	h.handleTunnelLivePings(rec, req)
+	var resp struct {
+		OK    bool                      `json:"ok"`
+		Pings map[string]tunnelLivePing `json:"pings"`
+	}
+	if err := json.Unmarshal([]byte(rec.buf.String()), &resp); err == nil {
+		if p, ok := resp.Pings[strconv.FormatInt(tunnelID, 10)]; ok {
+			return p.Connected
+		}
+	}
+	return false
+}
+
+// autoHealReplaceViaMSmart benchmarks top Iran-optimized alternative protocols via MSmart
+// and seamlessly replaces the failing tunnel in-place while keeping the EXACT same forwarded ports & ID.
+func (h *Handler) autoHealReplaceViaMSmart(tun *db.Tunnel, iranSrv, forSrv *db.Server, reason string) (bool, string, string, string) {
+	if tun == nil || iranSrv == nil || forSrv == nil || h.isStopped() {
+		return false, "", "", ""
+	}
+	_, portList, perr := normalizePorts(tun.Ports)
+	if perr != nil || len(portList) == 0 {
+		return false, "", "", ""
+	}
+
+	curEng := strings.ToLower(strings.TrimSpace(tun.Engine))
+	curBaseTr, curIPMode := splitTransportIPMode(tun.Transport)
+	if curIPMode == "" || curIPMode == "dual" {
+		curIPMode = "v4"
+	}
+	bothHaveV6 := strings.Contains(iranSrv.IPv6, ":") && iranSrv.IPv6 != "N/A" &&
+		strings.Contains(forSrv.IPv6, ":") && forSrv.IPv6 != "N/A"
+	stack := "v4"
+	if curIPMode == "v6" || curIPMode == "6to6" {
+		if bothHaveV6 {
+			stack = "v6"
+		}
+	}
+
+	irTools := strings.ToLower(iranSrv.InstalledTools)
+	frTools := strings.ToLower(forSrv.InstalledTools)
+	hasBH := (strings.Contains(irTools, "bh") || strings.Contains(irTools, "backhaul")) && (strings.Contains(frTools, "bh") || strings.Contains(frTools, "backhaul"))
+	hasRH := strings.Contains(irTools, "rathole") && strings.Contains(frTools, "rathole")
+	hasGost := strings.Contains(irTools, "gost") && strings.Contains(frTools, "gost")
+
+	var cands []BenchCandidate
+	addCand := func(eng, tr, ipm, lbl string) {
+		if strings.EqualFold(eng, curEng) && strings.EqualFold(tr, curBaseTr) && strings.EqualFold(ipm, curIPMode) {
+			return // skip the exact broken combination!
+		}
+		cands = append(cands, BenchCandidate{Engine: eng, Transport: tr, IPMode: ipm, Underlay: "ip", Label: lbl})
+	}
+
+	// Prioritized Iran-optimized alternative protocols
+	if hasBH {
+		irBHVer := h.smartProbeBHVer(iranSrv)
+		frBHVer := h.smartProbeBHVer(forSrv)
+		modernBH := smartBHSupportsModern(irBHVer) && smartBHSupportsModern(frBHVer) && irBHVer == frBHVer
+		if modernBH {
+			addCand("backhaul", "realitymux", stack, "Backhaul REALITYMUX")
+			addCand("backhaul", "xhttpsmux", stack, "Backhaul XHTTPSMUX")
+			addCand("backhaul", "tlsmux", stack, "Backhaul TLSMUX")
+		}
+		addCand("backhaul", "tcpmux", stack, "Backhaul TCPMUX")
+		addCand("backhaul", "wssmux", stack, "Backhaul WSSMUX")
+	}
+	if hasRH {
+		addCand("rathole", "tcp", stack, "Rathole TCP")
+	}
+	if hasGost {
+		addCand("gost", "tls", stack, "GOST TLS")
+		addCand("gost", "wss", stack, "GOST WSS")
+	}
+	if bothHaveV6 {
+		addCand("ip6gre", "raw", "v6", "IP6GRE")
+	}
+	addCand("gre", "raw", "v4", "GRE IPv4")
+
+	// Fallback if InstalledTools string was empty on older servers: try Backhaul TCPMUX, Rathole, GRE
+	if len(cands) == 0 {
+		addCand("backhaul", "tcpmux", "v4", "Backhaul TCPMUX")
+		addCand("rathole", "tcp", "v4", "Rathole TCP")
+		addCand("gre", "raw", "v4", "GRE IPv4")
+	}
+	if len(cands) > 7 {
+		cands = cands[:7]
+	}
+
+	var bestCand *BenchCandidate
+	var bestMbps, bestPing float64
+	passCount := 0
+	for i := range cands {
+		if h.isStopped() {
+			return false, "", "", ""
+		}
+		c := cands[i]
+		ok, mbps, pingMs := h.quickProbeMSmartCandidate(iranSrv, forSrv, c)
+		if !ok {
+			continue
+		}
+		passCount++
+		if bestCand == nil || mbps > bestMbps || (mbps == bestMbps && pingMs > 0 && (bestPing == 0 || pingMs < bestPing)) {
+			cp := c
+			bestCand = &cp
+			bestMbps = mbps
+			bestPing = pingMs
+		}
+		// Fast-win exit: if we found a strong candidate (>= 25 Mbps) or tested 2 working alternatives, switch immediately!
+		if bestMbps >= 25.0 || passCount >= 2 {
+			break
+		}
+	}
+	if bestCand == nil {
+		return false, "", "", ""
+	}
+
+	newTransport := bestCand.Transport
+	if bestCand.IPMode != "" && bestCand.IPMode != "v4" && !strings.Contains(newTransport, "@") {
+		newTransport += "@" + bestCand.IPMode
+	}
+
+	// Clean old engine unit, interfaces & iptables cleanly before deploying replacement on same ID & ports
+	oldU := fmt.Sprintf("mcontrol-tun-%d", tun.ID)
+	oldIf := fmt.Sprintf("mctun%d", tun.ID)
+	oldVip := fmt.Sprintf("mcvip%d", tun.ID)
+	oldTag := fmt.Sprintf("mc_tun_%d", tun.ID)
+	cleanOld := fmt.Sprintf(`systemctl disable --now %[1]s.service 2>/dev/null || true
+rm -f /etc/systemd/system/%[1]s.service /etc/mcontrol/tunnels/%[1]s[.-]* 2>/dev/null || true
+ip link del %[2]s 2>/dev/null || true
+ip tunnel del %[2]s 2>/dev/null || true
+ip link del sit_%[2]s 2>/dev/null || true
+ip tunnel del sit_%[2]s 2>/dev/null || true
+ip link del %[3]s 2>/dev/null || true
+for tbl in nat raw mangle filter; do
+  for ipt in iptables ip6tables; do
+    command -v "$ipt" >/dev/null 2>&1 || continue
+    if "$ipt"-save -t "$tbl" 2>/dev/null | grep -qE "%[4]s([^0-9]|$)"; then
+      "$ipt"-save -t "$tbl" 2>/dev/null | grep -vE "%[4]s([^0-9]|$)" | "$ipt"-restore -w 5 -T "$tbl" 2>/dev/null || true
+    fi
+  done
+done
+`, oldU, oldIf, oldVip, oldTag)
+	var cwg sync.WaitGroup
+	cwg.Add(2)
+	go func() { defer cwg.Done(); _ = h.runOnServer(iranSrv, cleanOld, 15*time.Second) }()
+	go func() { defer cwg.Done(); _ = h.runOnServer(forSrv, cleanOld, 15*time.Second) }()
+	cwg.Wait()
+
+	updated := *tun
+	updated.Engine = bestCand.Engine
+	updated.Transport = newTransport
+	if updated.Engine == "gre" || updated.Engine == "ip6gre" || updated.Engine == "ipip" || updated.Engine == "vxlan" || updated.Engine == "wireguard" {
+		updated.Forwarder = "iptables"
+	} else {
+		updated.Forwarder = "internal"
+	}
+
+	iranCmd, forCmd := buildTunnelDeployScripts(&updated, iranSrv, forSrv, portList, h.panelInstanceID())
+	var rIr, rFr sshclient.Result
+	if updated.Engine == "gost" || updated.Engine == "paqet" {
+		rFr = h.runOnServer(forSrv, forCmd, 45*time.Second)
+		if rFr.Err == nil {
+			rIr = h.runOnServer(iranSrv, iranCmd, 45*time.Second)
+		}
+	} else {
+		var dwg sync.WaitGroup
+		dwg.Add(2)
+		go func() { defer dwg.Done(); rIr = h.runOnServer(iranSrv, iranCmd, 45*time.Second) }()
+		go func() { defer dwg.Done(); rFr = h.runOnServer(forSrv, forCmd, 45*time.Second) }()
+		dwg.Wait()
+	}
+	if rIr.Err != nil || rFr.Err != nil {
+		return false, "", "", ""
+	}
+	_ = h.store.UpdateTunnelEngineTransport(updated.ID, updated.Engine, updated.Transport)
+	_ = h.store.UpdateTunnelStatus(updated.ID, "active", "")
+	detail := fmt.Sprintf("Switched %s:%s -> %s (%.1f Mbps, %.0fms) · same ports preserved",
+		strings.ToUpper(tun.Engine), tun.Transport, bestCand.Label, bestMbps, bestPing)
+	log.Printf("[auto-healer-msmart] tunnel #%d (%s) auto-replaced: %s", tun.ID, tun.Name, detail)
+	return true, updated.Engine, updated.Transport, detail
 }
 
 func (h *Handler) handleGetTunnelHealer(w http.ResponseWriter, r *http.Request) {

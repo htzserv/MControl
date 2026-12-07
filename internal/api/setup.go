@@ -330,14 +330,26 @@ for _f in /etc/systemd/system/mcontrol-tun-*.service; do
   [ "$_id" -ge 9000 ] 2>/dev/null && continue
   systemctl is-active --quiet "$_bn.service" 2>/dev/null || continue
   _pid=$(sed -n 's/^# *MControl-Panel-ID: *//p' "$_f" 2>/dev/null | head -n1 | tr -d '[:space:]')
-  _pt=""
+  _pt=""; _fp=""
   for _cf in "/etc/mcontrol/tunnels/${_bn}.toml" "/etc/mcontrol/tunnels/${_bn}.yaml" "/etc/mcontrol/tunnels/${_bn}.json" "/etc/mcontrol/tunnels/${_bn}.sh"; do
     if [ -f "$_cf" ]; then
       _pt=$(grep -Eo '(bind_addr|remote_addr|addr|listen|dstport|listen-port)[[:space:]]*[:=]?[[:space:]]*"?[^"[:space:]]*:?[0-9]{2,5}' "$_cf" 2>/dev/null | grep -Eo '[0-9]{2,5}$' | head -n1)
-      [ -n "$_pt" ] && break
+      case "$_cf" in
+        *.toml)
+          if grep -q 'ports *= *\[' "$_cf" 2>/dev/null; then
+            _fp=$(sed -n '/ports *= *\[/,/\]/p' "$_cf" 2>/dev/null | grep -Eo '"[^"]+"' | sed -E 's/"//g; s/=.*//; s/.*://' | grep -Eo '^[0-9]{1,5}$' | sort -nu | paste -sd- -)
+          elif grep -qE '\[(server|client)\.services\.' "$_cf" 2>/dev/null; then
+            _fp=$(grep -Eo '\[(server|client)\.services\.[^]]+\]' "$_cf" 2>/dev/null | grep -Eo '[0-9]{1,5}' | sort -nu | paste -sd- -)
+          fi ;;
+        *.yaml)
+          _fp=$(grep -Eo '(fwd-(tcp|udp)-|listen:[[:space:]]*"?[^"#[:space:]]*:)[0-9]{1,5}' "$_cf" 2>/dev/null | grep -Eo '[0-9]{1,5}$' | sort -nu | paste -sd- -) ;;
+        *.sh)
+          _fp=$(grep -E 'PREROUTING|DNAT' "$_cf" 2>/dev/null | grep -Eo -- '--dport[[:space:]]+[0-9]{1,5}' | grep -Eo '[0-9]{1,5}$' | sort -nu | paste -sd- -) ;;
+      esac
+      break
     fi
   done
-  mc_tuns="${mc_tuns:+${mc_tuns},}${_id}:${_pid}:${_pt}"
+  mc_tuns="${mc_tuns:+${mc_tuns},}${_id}:${_pid}:${_pt}:${_fp}"
 done
 printf '%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s\n' \
   "$arch" "$os_name" "$ip3" "$sp" "$jqo" "$bh" "$rh" "$pq" "$rl" "$km" "$ag" "$xr" \
@@ -1607,13 +1619,19 @@ func countUnadoptedTuns(srvID int64, myPanelID string, detEntries []string, dbTu
 	}
 	knownAnyID := map[string]bool{}
 	knownSrvPorts := map[string]bool{}
+	var knownSrvFwdCSV []string
 	for _, dt := range dbTuns {
 		if dt.Status == "deleted" {
 			continue
 		}
 		knownAnyID[strconv.FormatInt(dt.ID, 10)] = true
-		if (dt.IranServerID == srvID || dt.ForeignServerID == srvID) && dt.TunnelPort > 0 {
-			knownSrvPorts[strconv.Itoa(dt.TunnelPort)] = true
+		if dt.IranServerID == srvID || dt.ForeignServerID == srvID {
+			if dt.TunnelPort > 0 {
+				knownSrvPorts[strconv.Itoa(dt.TunnelPort)] = true
+			}
+			if strings.TrimSpace(dt.Ports) != "" {
+				knownSrvFwdCSV = append(knownSrvFwdCSV, dt.Ports)
+			}
 		}
 	}
 	cnt := 0
@@ -1626,11 +1644,15 @@ func countUnadoptedTuns(srvID int64, myPanelID string, detEntries []string, dbTu
 		idStr := strings.TrimSpace(parts[0])
 		pid := ""
 		portStr := ""
+		fwdDash := ""
 		if len(parts) >= 2 {
 			pid = strings.TrimSpace(parts[1])
 		}
 		if len(parts) >= 3 {
 			portStr = strings.TrimSpace(parts[2])
+		}
+		if len(parts) >= 4 {
+			fwdDash = strings.TrimSpace(parts[3])
 		}
 		if idStr == "" {
 			continue
@@ -1646,9 +1668,23 @@ func countUnadoptedTuns(srvID int64, myPanelID string, detEntries []string, dbTu
 		if knownAnyID[idStr] {
 			continue
 		}
-		// 3) Port matches a non-deleted tunnel on this server in THIS panel's DB -> already ours
+		// 3) Control port matches a non-deleted tunnel on this server in THIS panel's DB -> already ours
 		if portStr != "" && knownSrvPorts[portStr] {
 			continue
+		}
+		// 4) Forwarded ports already match an existing non-deleted tunnel on this server -> already ours
+		if fwdDash != "" && len(knownSrvFwdCSV) > 0 {
+			fwdCSV := strings.ReplaceAll(fwdDash, "-", ",")
+			matchedFwd := false
+			for _, exCSV := range knownSrvFwdCSV {
+				if portsOverlapOrEqual(fwdCSV, exCSV) {
+					matchedFwd = true
+					break
+				}
+			}
+			if matchedFwd {
+				continue
+			}
 		}
 		cnt++
 	}

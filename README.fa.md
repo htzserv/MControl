@@ -5,7 +5,7 @@
 **پنل یکپارچه مدیریت سرورها، تانل‌های چندموتوره، DNS کلودفلر/آروان و ترمینال**  
 *بک‌اند تک‌فایل Go • وب‌اپلیکیشن و PWA با طراحی MDesign • اپلیکیشن بومی اندروید*
 
-[![Version](https://img.shields.io/badge/version-v1.0.5.32-2563eb?style=for-the-badge)](./VERSION)
+[![Version](https://img.shields.io/badge/version-v1.0.6_Stable-10b981?style=for-the-badge)](./VERSION)
 [![Go](https://img.shields.io/badge/Go-1.22+-00ADD8?style=for-the-badge&logo=go&logoColor=white)](https://go.dev)
 [![PWA](https://img.shields.io/badge/PWA-Standalone_Ready-10b981?style=for-the-badge)](./web/manifest.json)
 [![Android](https://img.shields.io/badge/Android-APK-3DDC84?style=for-the-badge&logo=android&logoColor=white)](./app)

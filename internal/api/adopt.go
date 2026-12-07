@@ -43,9 +43,21 @@ for f in /etc/systemd/system/mcontrol-tun-*.service; do
 done
 if command -v ss >/dev/null 2>&1; then
   echo "@@SS"
-  ss -tnH state established 2>/dev/null | awk '{print $4" "$5}' | head -n 400
+  PORTS=$(grep -hoE '(bind_addr|remote_addr|addr)[[:space:]]*[:=][[:space:]]*"?[^"#[:space:]]+:[0-9]{1,5}' /etc/mcontrol/tunnels/mcontrol-tun-*.toml /etc/mcontrol/tunnels/mcontrol-tun-*.yaml 2>/dev/null | grep -oE '[0-9]{1,5}$' | sort -u | head -n 80)
+  for p in $PORTS; do
+    ss -tnH state established "( sport = :$p or dport = :$p )" 2>/dev/null | awk 'NF>=4 {print $(NF-1), $NF}' | head -n 8
+    ss -unH "( sport = :$p or dport = :$p )" 2>/dev/null | awk 'NF>=4 {print $(NF-1), $NF}' | head -n 6
+  done
+  ss -tnH state established 2>/dev/null | awk 'NF>=4 {print $(NF-1), $NF}' | head -n 250
   echo "@@END"
 fi
+echo "@@IPTUN"
+ip -o tunnel show 2>/dev/null | grep -E '^(mctun|sit_mctun)[0-9]+' || true
+ip -o -d link show 2>/dev/null | grep -E ' (mctun|sit_mctun)[0-9]+[@:]' || true
+if command -v wg >/dev/null 2>&1; then
+  wg show all endpoints 2>/dev/null | grep -E '^mctun[0-9]+' || true
+fi
+echo "@@END"
 echo "@@DONE"
 `
 
@@ -96,6 +108,7 @@ var (
 	mcGostFwdNameRe   = regexp.MustCompile(`(?m)^\s*-\s*name:\s*fwd-(?:tcp|udp)-(\d{1,5})\b`)
 	mcGostTransRe     = regexp.MustCompile(`(?m)^\s*type:\s*"?(tls|wss|mtls|mwss|grpc|quic)"?\s*$`)
 	mcShRemoteRe      = regexp.MustCompile(`\bremote\s+([0-9a-fA-F.:]+)`)
+	mcShCfgRRe        = regexp.MustCompile(`(?m)^\s*CFG_R=['"]?([^'"\s#]+)['"]?`)
 	mcShEndptRe       = regexp.MustCompile(`\bendpoint\s+(\[[^\]]+\]:\d+|[^:\s]+:\d+)`)
 	mcShSubnetRe      = regexp.MustCompile(`(10\.\d{1,3}\.\d{1,3})\.(1|2)/30`)
 	mcShDportRe       = regexp.MustCompile(`--dport\s+(\d{1,5})`)
@@ -103,16 +116,28 @@ var (
 	mcShLstPortRe     = regexp.MustCompile(`\blisten-port\s+(\d{1,5})`)
 )
 
+func cleanPeerIP(raw string) string {
+	h := strings.Trim(strings.TrimSpace(raw), "[]")
+	if i := strings.Index(h, "%"); i > 0 {
+		h = h[:i]
+	}
+	low := strings.ToLower(h)
+	if strings.HasPrefix(low, "::ffff:") {
+		h = h[7:]
+	}
+	return h
+}
+
 func splitHostPortLoose(raw string) (string, int) {
 	s := strings.TrimSpace(strings.Trim(raw, `"'`))
 	if s == "" {
 		return "", 0
 	}
 	if h, p, err := net.SplitHostPort(s); err == nil {
-		return strings.Trim(h, "[]"), atoiSafe(p)
+		return cleanPeerIP(h), atoiSafe(p)
 	}
 	if idx := strings.LastIndex(s, ":"); idx > 0 {
-		h := strings.Trim(s[:idx], "[]")
+		h := cleanPeerIP(s[:idx])
 		p := atoiSafe(s[idx+1:])
 		if p > 0 {
 			return h, p
@@ -123,7 +148,7 @@ func splitHostPortLoose(raw string) (string, int) {
 			return "", p
 		}
 	}
-	return strings.Trim(s, "[]"), 0
+	return cleanPeerIP(s), 0
 }
 
 func isUsableRemoteIP(ipStr string) bool {
@@ -237,6 +262,7 @@ func parseMControlScan(out string, srv *db.Server) []DetectedMCTunnel {
 	units := map[string]*rawMCUnit{}
 	var order []string
 	var ssLines []string
+	var ipTunLines []string
 
 	lines := strings.Split(out, "\n")
 	mode := ""
@@ -294,6 +320,9 @@ func parseMControlScan(out string, srv *db.Server) []DetectedMCTunnel {
 		case ln == "@@SS":
 			flush()
 			mode = "ss"
+		case ln == "@@IPTUN":
+			flush()
+			mode = "iptun"
 		case ln == "@@END":
 			flush()
 		case strings.HasPrefix(ln, "@@DONE"):
@@ -303,12 +332,14 @@ func parseMControlScan(out string, srv *db.Server) []DetectedMCTunnel {
 				buf.WriteString(strings.TrimSpace(ln))
 			} else if mode == "ss" && strings.TrimSpace(ln) != "" {
 				ssLines = append(ssLines, strings.TrimSpace(ln))
+			} else if mode == "iptun" && strings.TrimSpace(ln) != "" {
+				ipTunLines = append(ipTunLines, strings.TrimSpace(ln))
 			}
 		}
 	}
 	flush()
 
-	// Build localPort -> remote peer IP map from live ss output
+	// Build controlPort -> remote peer IP map from live ss output (works for both Iran listener & Foreign dialer)
 	livePeerByPort := map[int]string{}
 	for _, sl := range ssLines {
 		f := strings.Fields(sl)
@@ -316,10 +347,45 @@ func parseMControlScan(out string, srv *db.Server) []DetectedMCTunnel {
 			continue
 		}
 		_, lport := splitHostPortLoose(f[0])
-		rhost, _ := splitHostPortLoose(f[1])
-		if lport > 0 && isUsableRemoteIP(rhost) && !hostMatches(rhost, srv) {
-			if _, exists := livePeerByPort[lport]; !exists {
-				livePeerByPort[lport] = rhost
+		rhost, rport := splitHostPortLoose(f[1])
+		if isUsableRemoteIP(rhost) && !hostMatches(rhost, srv) {
+			if lport > 0 {
+				if _, exists := livePeerByPort[lport]; !exists {
+					livePeerByPort[lport] = rhost
+				}
+			}
+			if rport > 0 {
+				if _, exists := livePeerByPort[rport]; !exists {
+					livePeerByPort[rport] = rhost
+				}
+			}
+		}
+	}
+	// Build kernel tunnel origID -> live remote peer IP from ip tunnel / ip link / wg show
+	liveKernelPeerByID := map[int64]string{}
+	mcLiveIfRe := regexp.MustCompile(`(?:sit_)?mctun(\d+)`)
+	for _, il := range ipTunLines {
+		im := mcLiveIfRe.FindStringSubmatch(il)
+		if len(im) != 2 {
+			continue
+		}
+		tid, err := strconv.ParseInt(im[1], 10, 64)
+		if err != nil || tid <= 0 {
+			continue
+		}
+		if _, exists := liveKernelPeerByID[tid]; exists {
+			continue
+		}
+		if rm := mcShRemoteRe.FindStringSubmatch(il); len(rm) == 2 && isUsableRemoteIP(rm[1]) && !hostMatches(rm[1], srv) {
+			liveKernelPeerByID[tid] = cleanPeerIP(rm[1])
+			continue
+		}
+		// wg show all endpoints format: mctun<id>	<pubkey>	<ip>:<port>
+		f := strings.Fields(il)
+		if len(f) >= 3 {
+			ph, _ := splitHostPortLoose(f[len(f)-1])
+			if isUsableRemoteIP(ph) && !hostMatches(ph, srv) {
+				liveKernelPeerByID[tid] = ph
 			}
 		}
 	}
@@ -587,8 +653,21 @@ func parseMControlScan(out string, srv *db.Server) []DetectedMCTunnel {
 					dt.Transport = "raw"
 				}
 			}
-			if m := mcShRemoteRe.FindStringSubmatch(cfg); len(m) == 2 && isUsableRemoteIP(m[1]) && !hostMatches(m[1], srv) {
-				dt.PeerHost = m[1]
+			if m := mcShCfgRRe.FindStringSubmatch(cfg); len(m) == 2 {
+				cand := cleanPeerIP(m[1])
+				if cand != "" && !hostMatches(cand, srv) && (isUsableRemoteIP(cand) || strings.Contains(cand, ".")) {
+					dt.PeerHost = cand
+				}
+			}
+			if dt.PeerHost == "" {
+				if m := mcShRemoteRe.FindStringSubmatch(cfg); len(m) == 2 && isUsableRemoteIP(m[1]) && !hostMatches(m[1], srv) {
+					dt.PeerHost = cleanPeerIP(m[1])
+				}
+			}
+			if dt.PeerHost == "" && origID > 0 {
+				if kp, ok := liveKernelPeerByID[origID]; ok {
+					dt.PeerHost = kp
+				}
 			}
 			if m := mcShEndptRe.FindStringSubmatch(cfg); len(m) == 2 {
 				ph, pp := splitHostPortLoose(m[1])
@@ -683,6 +762,85 @@ func enrichDetectedFromPeer(dt *DetectedMCTunnel, peerTuns []DetectedMCTunnel) {
 	}
 }
 
+// portsOverlapOrEqual returns true when both port lists are non-empty and either identical
+// or every port of one side is already covered by the other.
+func portsOverlapOrEqual(portsA, portsB string) bool {
+	_, listA, errA := normalizePorts(portsA)
+	_, listB, errB := normalizePorts(portsB)
+	if errA != nil || errB != nil || len(listA) == 0 || len(listB) == 0 {
+		return false
+	}
+	setA := make(map[int]bool, len(listA))
+	for _, p := range listA {
+		setA[p] = true
+	}
+	setB := make(map[int]bool, len(listB))
+	for _, p := range listB {
+		setB[p] = true
+	}
+	allAInB := true
+	for p := range setA {
+		if !setB[p] {
+			allAInB = false
+			break
+		}
+	}
+	if allAInB {
+		return true
+	}
+	allBInA := true
+	for p := range setB {
+		if !setA[p] {
+			allBInA = false
+			break
+		}
+	}
+	return allBInA
+}
+
+// detectedMatchesExistingTunnel returns true if a detected tunnel on srv already exists in the panel DB
+// by ID, control port, token, subnet, or matching (source server + destination server + forwarded ports).
+func detectedMatchesExistingTunnel(t *DetectedMCTunnel, srvID int64, et db.Tunnel, srvByID map[int64]*db.Server) bool {
+	if et.Status == "deleted" {
+		return false
+	}
+	if et.IranServerID != srvID && et.ForeignServerID != srvID {
+		return false
+	}
+	if t.OrigID > 0 && et.ID == t.OrigID {
+		return true
+	}
+	if strings.EqualFold(et.Engine, t.Engine) && t.TunnelPort > 0 && et.TunnelPort == t.TunnelPort {
+		return true
+	}
+	etPeerID := et.ForeignServerID
+	if et.ForeignServerID == srvID {
+		etPeerID = et.IranServerID
+	}
+	samePeer := t.PeerServerID > 0 && t.PeerServerID == etPeerID
+	if !samePeer && t.PeerHost != "" {
+		if pSrv := srvByID[etPeerID]; pSrv != nil && hostMatches(t.PeerHost, pSrv) {
+			samePeer = true
+		}
+	}
+	if samePeer {
+		if t.Ports != "" && et.Ports != "" && portsOverlapOrEqual(t.Ports, et.Ports) {
+			return true
+		}
+		if t.Token != "" && et.Token != "" && t.Token == et.Token {
+			return true
+		}
+		if t.Subnet != "" && et.Subnet != "" && t.Subnet == et.Subnet {
+			return true
+		}
+	}
+	// On the same entry (Iran) server, identical forwarded port sets cannot belong to a separate tunnel
+	if t.Side == "iran" && et.IranServerID == srvID && t.Ports != "" && et.Ports != "" && portsOverlapOrEqual(t.Ports, et.Ports) {
+		return true
+	}
+	return false
+}
+
 func (h *Handler) scanMControlOnServer(srv *db.Server) ([]DetectedMCTunnel, []MissingMCPeer, error) {
 	res := h.runOnServer(srv, mcTunnelScanScript, 25*time.Second)
 	if res.Err != nil && res.Output == "" {
@@ -691,6 +849,10 @@ func (h *Handler) scanMControlOnServer(srv *db.Server) ([]DetectedMCTunnel, []Mi
 	tuns := parseMControlScan(res.Output, srv)
 	existingSrvs, _ := h.store.ListServers()
 	existingTuns, _ := h.store.ListTunnels()
+	srvByID := make(map[int64]*db.Server, len(existingSrvs))
+	for j := range existingSrvs {
+		srvByID[existingSrvs[j].ID] = &existingSrvs[j]
+	}
 
 	missingMap := map[string]*MissingMCPeer{}
 	needPeerEnrich := map[int64]bool{}
@@ -702,11 +864,7 @@ func (h *Handler) scanMControlOnServer(srv *db.Server) ([]DetectedMCTunnel, []Mi
 			t.AlreadyInPanel = true
 		}
 		for _, et := range existingTuns {
-			if et.IranServerID != srv.ID && et.ForeignServerID != srv.ID {
-				continue
-			}
-			if (t.OrigID > 0 && et.ID == t.OrigID) ||
-				(strings.EqualFold(et.Engine, t.Engine) && t.TunnelPort > 0 && et.TunnelPort == t.TunnelPort) {
+			if detectedMatchesExistingTunnel(t, srv.ID, et, srvByID) {
 				t.AlreadyInPanel = true
 				break
 			}
@@ -735,6 +893,109 @@ func (h *Handler) scanMControlOnServer(srv *db.Server) ([]DetectedMCTunnel, []Mi
 		}
 		if !t.AlreadyInPanel && t.Ports == "" && t.PeerServerID > 0 {
 			needPeerEnrich[t.PeerServerID] = true
+		}
+	}
+
+	// Cross-server peer resolution: if any unadopted tunnel (especially on an Iran server where
+	// Backhaul/Rathole [server] configs don't store Foreign IP and sockets may be momentarily idle)
+	// still has PeerServerID == 0, check opposite-role servers in the panel by matching Token or TunnelPort+Engine!
+	needPeerResolve := false
+	for i := range tuns {
+		if !tuns[i].AlreadyInPanel && tuns[i].PeerServerID == 0 {
+			needPeerResolve = true
+			break
+		}
+	}
+	if needPeerResolve && len(existingSrvs) > 1 {
+		srvIsIran := strings.EqualFold(srv.Role, "iran") || strings.EqualFold(srv.CountryCode, "IR")
+		var oppSrvs []db.Server
+		for _, es := range existingSrvs {
+			if es.ID == srv.ID {
+				continue
+			}
+			esIsIran := strings.EqualFold(es.Role, "iran") || strings.EqualFold(es.CountryCode, "IR")
+			if esIsIran != srvIsIran {
+				oppSrvs = append(oppSrvs, es)
+			}
+		}
+		if len(oppSrvs) > 14 {
+			oppSrvs = oppSrvs[:14]
+		}
+		if len(oppSrvs) > 0 {
+			type oppScanRes struct {
+				srv  db.Server
+				tuns []DetectedMCTunnel
+			}
+			oppResults := make([]oppScanRes, len(oppSrvs))
+			var owg sync.WaitGroup
+			osem := make(chan struct{}, 5)
+			for idxO, osrv := range oppSrvs {
+				iO, sO := idxO, osrv
+				owg.Add(1)
+				osem <- struct{}{}
+				go func() {
+					defer owg.Done()
+					defer func() { <-osem }()
+					fullSrv, ferr := h.store.GetServerWithSecret(sO.ID)
+					if ferr != nil || fullSrv == nil {
+						return
+					}
+					oRes := h.runOnServer(fullSrv, mcTunnelScanScript, 12*time.Second)
+					if oRes.Err != nil && oRes.Output == "" {
+						return
+					}
+					oppResults[iO] = oppScanRes{srv: sO, tuns: parseMControlScan(oRes.Output, fullSrv)}
+				}()
+			}
+			owg.Wait()
+
+			for i := range tuns {
+				t := &tuns[i]
+				if t.AlreadyInPanel || t.PeerServerID > 0 {
+					continue
+				}
+				for _, or := range oppResults {
+					if or.srv.ID == 0 || len(or.tuns) == 0 {
+						continue
+					}
+					matched := false
+					for _, pt := range or.tuns {
+						if !strings.EqualFold(pt.Engine, t.Engine) {
+							continue
+						}
+						// Strong match 1: identical tunnel Token
+						if t.Token != "" && pt.Token != "" && t.Token == pt.Token {
+							matched = true
+						}
+						// Strong match 2: opposite side explicitly points to this server + same TunnelPort or Subnet
+						if !matched && pt.PeerHost != "" && hostMatches(pt.PeerHost, srv) {
+							if (t.TunnelPort > 0 && pt.TunnelPort == t.TunnelPort) ||
+								(t.Subnet != "" && pt.Subnet == t.Subnet) ||
+								(t.OrigID > 0 && pt.OrigID == t.OrigID) {
+								matched = true
+							}
+						}
+						if matched {
+							t.PeerServerID = or.srv.ID
+							t.PeerServerName = or.srv.Name
+							if t.PeerHost == "" {
+								t.PeerHost = or.srv.Host
+							}
+							if t.Ports == "" && pt.Ports != "" {
+								t.Ports = pt.Ports
+							}
+							if t.Token == "" && pt.Token != "" {
+								t.Token = pt.Token
+							}
+							delete(missingMap, t.PeerHost)
+							break
+						}
+					}
+					if matched {
+						break
+					}
+				}
+			}
 		}
 	}
 
@@ -770,8 +1031,35 @@ func (h *Handler) scanMControlOnServer(srv *db.Server) ([]DetectedMCTunnel, []Mi
 		}
 	}
 
+	// Final post-enrichment dedup pass: now that PeerServerID & Ports have been resolved from peer servers,
+	// suppress any tunnel that matches an existing panel tunnel by (source server, destination server, forwarded ports).
+	finalMissingMap := map[string]*MissingMCPeer{}
+	for i := range tuns {
+		t := &tuns[i]
+		if !t.AlreadyInPanel {
+			for _, et := range existingTuns {
+				if detectedMatchesExistingTunnel(t, srv.ID, et, srvByID) {
+					t.AlreadyInPanel = true
+					break
+				}
+			}
+		}
+		if !t.AlreadyInPanel && t.PeerServerID == 0 && t.PeerHost != "" {
+			mp, ok := finalMissingMap[t.PeerHost]
+			if !ok {
+				sRole := "foreign"
+				if t.Side == "foreign" {
+					sRole = "iran"
+				}
+				mp = &MissingMCPeer{Host: t.PeerHost, SuggestedRole: sRole}
+				finalMissingMap[t.PeerHost] = mp
+			}
+			mp.TunnelCount++
+		}
+	}
+
 	var missing []MissingMCPeer
-	for _, mp := range missingMap {
+	for _, mp := range finalMissingMap {
 		missing = append(missing, *mp)
 	}
 	sort.Slice(missing, func(i, j int) bool { return missing[i].Host < missing[j].Host })

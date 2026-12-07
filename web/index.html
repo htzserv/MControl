@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<link rel="manifest" href="manifest.json">
+<!-- Web App (PWA) disabled on v1.0.6 while rebuilding UI from scratch -->
 <meta name="theme-color" id="meta-theme-color" content="#1B2E4B">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <meta name="mobile-web-app-capable" content="yes">
@@ -28,7 +28,9 @@
       }
       if (c && c.light) document.documentElement.classList.add('mc-pre-light');
     }
-    if ((window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true) && !/[?&]pwa=1(?:&|$)/.test(location.search)) { history.replaceState(null, '', location.pathname + (location.search ? location.search + '&pwa=1' : '?pwa=1')); }
+    window.MC_WEBAPP_ENABLED = false;
+    window.MC_ANDROID_APP_ENABLED = false;
+    if (/[?&]pwa=1(?:&|$)/.test(location.search)) { history.replaceState(null, '', location.pathname); }
     if (location.search.indexOf('mode=') !== -1 || location.hash === '#dashboard') {
       history.replaceState(null, '', location.pathname);
     }
@@ -4549,8 +4551,8 @@ body.tp-tun-tools #tab-tunnels .toolbar #btn-open-msmart { display: none !import
 .tun-heal-pill {
   display: inline-flex;
   align-items: center;
-  gap: 3px;
-  padding: 2px 7px;
+  gap: 4px;
+  padding: 2px 8px;
   border-radius: 999px;
   font-size: .64rem;
   font-weight: 800;
@@ -4566,6 +4568,12 @@ body.tp-tun-tools #tab-tunnels .toolbar #btn-open-msmart { display: none !import
   background: color-mix(in srgb, var(--muted) 10%, transparent);
   color: var(--muted);
   opacity: .72;
+}
+.tun-heal-ico {
+  width: 12px;
+  height: 12px;
+  flex-shrink: 0;
+  display: inline-block;
 }
 .tun-smart-pill {
   display: inline-flex;
@@ -5383,7 +5391,7 @@ body.tp-srv-grid #tab-servers .srv-row-wrap.open {
 }
 
 /* ═══════════════════════════════════════════════════════════════════════════
-   MControl v1.0.5.32 — Comprehensive Responsive & Mobile-First Layout System
+   MControl v1.0.6 — Comprehensive Responsive & Mobile-First Layout System
    ═══════════════════════════════════════════════════════════════════════════ */
 html, body {
   max-width: 100%;
@@ -13540,7 +13548,7 @@ body.light-mode .srv-vbtn.v-reinstalled {
 .ri-choice-btn span { font-size: .74rem; color: var(--muted); line-height: 1.45; }
 
 
-/* ═════════ v1.0.5.32 WEB-APP & PWA LAYERING, RTL, SAFE-AREA & LIGHT-MODE POLISH ═════════ */
+/* ═════════ v1.0.6 WEB-APP & PWA LAYERING, RTL, SAFE-AREA & LIGHT-MODE POLISH ═════════ */
 /* 1. Harmonized z-index hierarchy:
       #chrome = 1000 < floating pills/drawer/toasts (1040-1060) < ALL modals & sidebars (1120-2000) < Login/Setup (3000) */
 #btn-mc-act-center.mc-notif-fab {
@@ -13712,7 +13720,7 @@ body.light-mode .ri-del-lbl { color: #dc2626; }
 }
 
 
-/* ═════════ v1.0.5.32 60FPS ANIMATION PERF & EXACT SPEED/PING UNIT CASING ═════════ */
+/* ═════════ v1.0.6 60FPS ANIMATION PERF & EXACT SPEED/PING UNIT CASING ═════════ */
 /* 1. Pure GPU-composited slide-up for #mc-act-center (zero max-height layout thrashing; zero blur cost when closed) */
 #mc-act-center {
   max-height: none !important;
@@ -13745,7 +13753,7 @@ body.light-mode .ri-del-lbl { color: #dc2626; }
 }
 
 
-/* ═════════ v1.0.5.32 SERVERS TAB 60FPS GPU & LAYOUT CONTAINMENT ═════════ */
+/* ═════════ v1.0.6 SERVERS TAB 60FPS GPU & LAYOUT CONTAINMENT ═════════ */
 /* 1. Eliminate 100+ nested backdrop-filter layers on server cards & action buttons */
 .srv-row-wrap {
   backdrop-filter: none !important;
@@ -13793,7 +13801,7 @@ body:not(.tp-srv-noanim).tp-srv-grid #tab-servers .srv-row-wrap.srv-anim-close {
 }
 
 
-/* ═════════ v1.0.5.32 INLINE DUAL SPEEDTEST (IRAN + FOREIGN) IN SERVER CARD ═════════ */
+/* ═════════ v1.0.6 INLINE DUAL SPEEDTEST (IRAN + FOREIGN) IN SERVER CARD ═════════ */
 .srv-spd-head {
   display: flex;
   align-items: center;
@@ -13885,7 +13893,7 @@ body:not(.tp-srv-noanim).tp-srv-grid #tab-servers .srv-row-wrap.srv-anim-close {
 .srv-spd-val.is-run { color: var(--yellow, #f59e0b); }
 
 
-/* ═════════ v1.0.5.32 EDIT SERVER: ALL / CUSTOM A-RECORD DOMAIN PICKER ═════════ */
+/* ═════════ v1.0.6 EDIT SERVER: ALL / CUSTOM A-RECORD DOMAIN PICKER ═════════ */
 .m4-rep-dom-head {
   display: flex;
   align-items: center;
@@ -14032,7 +14040,7 @@ body:not(.tp-srv-noanim).tp-srv-grid #tab-servers .srv-row-wrap.srv-anim-close {
   </filter>
 </defs></svg>
 <!-- PWA Animated Launch Splash Screen -->
-<div id="pwa-splash" aria-hidden="true">
+<div id="pwa-splash" class="done" style="display:none !important;" aria-hidden="true">
   <div class="pwa-sp-logo-wrap">
     <div class="mc-logo-slot mc-logo-slot-splash" data-logo-slot="splash"><svg class="mc-typo-logo" viewBox="0 0 420 235" fill="none" xmlns="http://www.w3.org/2000/svg" onclick="replayTypoLogo(this)" role="img" aria-label="M. MControl">
 
@@ -14068,7 +14076,7 @@ body:not(.tp-srv-noanim).tp-srv-grid #tab-servers .srv-row-wrap.srv-anim-close {
   <button type="button" class="btn btn-sky btn-sm" style="padding:4px 11px; font-size:.72rem;" onclick="applyPwaSwUpdate()">↻ Reload</button>
 </div>
 <!-- PWA Floating Install App Banner -->
-<div id="pwa-install-banner" role="dialog" aria-label="Install MControl App">
+<div id="pwa-install-banner" style="display:none !important;" role="dialog" aria-label="Install MControl App">
   <div class="pwa-ib-left">
     <img class="pwa-ib-ico" src="icon-192.png" alt="MControl">
     <div class="pwa-ib-txt">
@@ -14512,7 +14520,7 @@ body:not(.tp-srv-noanim).tp-srv-grid #tab-servers .srv-row-wrap.srv-anim-close {
 
       <div class="login-dock">
         <button class="chip" id="login-theme-btn" type="button" onclick="toggleLoginThemeDrawer()">Themes</button>
-        <button class="chip" id="login-apk-btn" type="button" onclick="toggleLoginApkDrawer()"><span class="mc-vi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="2" width="14" height="20" rx="2"/><line x1="12" y1="18" x2="12.01" y2="18"/></svg></span> Android APK</button>
+        <button class="chip" id="login-apk-btn" style="display:none !important;" type="button" onclick="toggleLoginApkDrawer()"><span class="mc-vi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="2" width="14" height="20" rx="2"/><line x1="12" y1="18" x2="12.01" y2="18"/></svg></span> Android APK</button>
         <button class="chip" id="login-mode" type="button" data-i18n="theme_toggle">Dark / Light</button>
         <button class="chip" id="login-lang" type="button">FA</button>
       </div>
@@ -14541,10 +14549,10 @@ body:not(.tp-srv-noanim).tp-srv-grid #tab-servers .srv-row-wrap.srv-anim-close {
         <div class="login-swatches" id="login-swatches"></div>
       </div>
 
-      <div class="login-theme-drawer" id="login-apk-drawer" style="text-align:start;">
+      <div class="login-theme-drawer" id="login-apk-drawer" style="display:none !important; text-align:start;">
         <div class="flexw" style="justify-content:space-between; margin-bottom:8px;">
           <span style="font-size:.75rem; font-weight:800; color:var(--accent);" id="login-apk-title"><span class="mc-vi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="2" width="14" height="20" rx="2"/><line x1="12" y1="18" x2="12.01" y2="18"/></svg></span> Download MControl Android App</span>
-          <span class="badge b-ok mono" style="font-size:.64rem;">v1.0.5.32</span>
+          <span class="badge b-ok mono" style="font-size:.64rem;">v1.0.6</span>
         </div>
         <div style="display:grid; grid-template-columns:1fr 1fr; gap:6px;">
           <a id="lapk-stable-ir" class="btn btn-sky btn-sm" style="text-align:center; text-decoration:none; font-size:.72rem; padding:7px 8px;" href="https://c107328.parspack.net/c107328/MControl/MControl-Android-latest.apk" target="_blank" rel="noopener">🇮🇷 Stable (Iran)</a>
@@ -14586,7 +14594,7 @@ body:not(.tp-srv-noanim).tp-srv-grid #tab-servers .srv-row-wrap.srv-anim-close {
     </div>
     <button type="button" class="ver-bubble" id="nav-ver-bubble" onclick="openUpdateModal()" title="Version &amp; Updates">
       <span class="ver-dot" id="nav-ver-dot"></span>
-      <span class="mono" id="nav-ver-lbl">v1.0.5.32</span>
+      <span class="mono" id="nav-ver-lbl">v1.0.6</span>
       <span class="ver-upd-drawer" id="nav-ver-drawer">
         <span class="ver-upd-sep">•</span>
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5"/><path d="m5 12 7-7 7 7"/></svg>
@@ -14604,7 +14612,7 @@ body:not(.tp-srv-noanim).tp-srv-grid #tab-servers .srv-row-wrap.srv-anim-close {
     </button>
     <div class="util" id="util-bar">
       <div class="util-items" id="util-items">
-        <button class="icon-btn" id="btn-pwa-install" title="Install App (PWA)" onclick="triggerPwaInstall()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg></button>
+        <button class="icon-btn" id="btn-pwa-install" style="display:none !important;" title="Install App (PWA)" onclick="triggerPwaInstall()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg></button>
         <button class="icon-btn" id="btn-theme-quick" data-i18n-title="nav_themes" title="Themes" onclick="openThemesQuick()">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><circle cx="8" cy="10" r="1.2"/><circle cx="12" cy="7" r="1.2"/><circle cx="16" cy="10" r="1.2"/><path d="M12 22c-1.5 0-2-1.5-1-2.6.8-.9.4-2.4-1-2.4H8a4 4 0 0 1-4-4"/></svg>
         </button>
@@ -15703,7 +15711,7 @@ body:not(.tp-srv-noanim).tp-srv-grid #tab-servers .srv-row-wrap.srv-anim-close {
 
         <!-- 1. General & Security (Address/Port + Domain SSL + 2FA + Password) -->
         <div id="sub-general" class="sub-pane active">
-          <div class="card" id="adv-uimode-card" style="margin-bottom:16px; border-color:color-mix(in srgb, var(--accent) 46%, var(--border)); background:linear-gradient(135deg, color-mix(in srgb, var(--accent) 10%, var(--surface)), var(--surface));">
+          <div class="card" id="adv-uimode-card" style="display:none !important; margin-bottom:16px; border-color:color-mix(in srgb, var(--accent) 46%, var(--border)); background:linear-gradient(135deg, color-mix(in srgb, var(--accent) 10%, var(--surface)), var(--surface));">
             <div class="toolbar" style="margin-bottom:10px;">
               <div>
                 <h4 id="adv-um-title" style="margin:0 0 4px; color:var(--accent);"><span class="mc-vi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/></svg></span> Panel Interface Mode</h4>
@@ -15855,13 +15863,13 @@ body:not(.tp-srv-noanim).tp-srv-grid #tab-servers .srv-row-wrap.srv-anim-close {
             <div id="master-cache-list" style="margin-top:14px; display:flex; flex-direction:column; gap:7px;"></div>
           </div>
         
-          <div class="card" id="android-apk-card">
+          <div class="card" id="android-apk-card" style="display:none !important;">
             <div class="toolbar" style="margin-bottom:10px;">
               <div>
                 <h4 style="color:var(--accent); margin:0;" id="apk-card-title"><span class="mc-vi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="2" width="14" height="20" rx="2"/><line x1="12" y1="18" x2="12.01" y2="18"/></svg></span> MControl Android App (APK)</h4>
                 <div class="hint" style="margin:3px 0 0;" id="apk-card-sub">Download native MControl Android app — Stable &amp; Rolling Beta from Iran Mirror or GitHub.</div>
               </div>
-              <span class="badge b-ok mono" id="apk-card-ver">v1.0.5.32</span>
+              <span class="badge b-ok mono" id="apk-card-ver">v1.0.6</span>
             </div>
             <div class="row2" style="gap:12px;">
               <!-- Stable Channel -->
@@ -22021,7 +22029,11 @@ async function loadTunnels() {
               const hc = (typeof TUN_HEALER_CFG !== 'undefined' && TUN_HEALER_CFG) ? TUN_HEALER_CFG : { enabled: true, disabled_ids: [] };
               const dis = new Set((hc.disabled_ids || []).map(Number));
               const hOn = !!hc.enabled && !dis.has(+tu.id);
-              return `<span class="tun-heal-pill ${hOn ? '' : 'is-off'} mono" data-tun-heal="${tu.id}" onclick="event.stopPropagation(); openTunnelHealerModal()" title="${fa ? (hOn ? 'هیلر اتوماتیک فعال است — کلیک برای تنظیمات' : 'هیلر اتوماتیک غیرفعال است — کلیک برای فعال‌سازی') : (hOn ? 'Auto-Healer active — click to configure' : 'Auto-Healer disabled — click to enable')}">🛡️${hOn ? '' : ' OFF'}</span>`;
+              const hIco = hOn
+                ? '<svg class="tun-heal-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="M9 12l2 2 4-4"/></svg>'
+                : '<svg class="tun-heal-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>';
+              const hLbl = hOn ? (fa ? 'روشن' : 'ON') : (fa ? 'خاموش' : 'OFF');
+              return `<span class="tun-heal-pill ${hOn ? '' : 'is-off'} mono" data-tun-heal="${tu.id}" onclick="event.stopPropagation(); openTunnelHealerModal()" title="${fa ? (hOn ? 'هیلر اتوماتیک هوشمند فعال است — کلیک برای تنظیمات' : 'هیلر اتوماتیک غیرفعال است — کلیک برای فعال‌سازی') : (hOn ? 'Smart Auto-Healer ON — click to configure' : 'Auto-Healer OFF — click to enable')}">${hIco}<span>${hLbl}</span></span>`;
             })() : ''}
           </div>
           <span class="tun-chev">▾</span>
@@ -26146,6 +26158,7 @@ function copyApkLink(key) {
 }
 
 function toggleLoginApkDrawer() {
+  if (!window.MC_ANDROID_APP_ENABLED) return;
   const d = $('login-apk-drawer');
   const td = $('login-theme-drawer');
   if (td) td.classList.remove('open');
@@ -26260,6 +26273,7 @@ async function loadServerMetricsRange(rng) {
 }
 
 function openAndroidDownloadCard() {
+  if (!window.MC_ANDROID_APP_ENABLED) return;
   switchTab('settings');
   switchSubTab('general', $('stab-general'));
   refreshAndroidApkLinks();
@@ -27855,7 +27869,7 @@ function mcWriteUIModeCookie(m) {
 
 async function setPanelUIMode(mode) {
   if (mode === 'advanced_v2' || mode === 'advanced_2') mode = 'advanced';
-  if (mode !== 'simple' && mode !== 'advanced') mode = 'advanced';
+  if (!window.MC_WEBAPP_ENABLED || (mode !== 'simple' && mode !== 'advanced')) mode = 'advanced';
   ls.set('mc_ui_mode', mode);
   mcWriteUIModeCookie(mode);
   if (token) {
@@ -27873,7 +27887,7 @@ async function boot() {
   refreshAdvUIModeLabels();
   const _uModeParam = new URLSearchParams(location.search).get('mode');
   if (_uModeParam === 'simple' || _uModeParam === 'advanced' || _uModeParam === 'advanced_2' || _uModeParam === 'advanced_v2') {
-    const _normM = (_uModeParam === 'simple') ? 'simple' : 'advanced';
+    const _normM = (window.MC_WEBAPP_ENABLED && _uModeParam === 'simple') ? 'simple' : 'advanced';
     ls.set('mc_ui_mode', _normM);
     mcWriteUIModeCookie(_normM);
     if (token) api('api/ui/mode', 'POST', { mode: _normM }).catch(() => {});
@@ -27886,7 +27900,7 @@ async function boot() {
     const _savedM = ls.get('mc_ui_mode', '');
     const _normSaved = (_savedM === 'simple') ? 'simple' : 'advanced';
     const _hasCookie = /(?:^|;\s*)mc_ui_mode=/.test(document.cookie || '');
-    if (!_hasCookie && _normSaved === 'simple' && !sessionStorage.getItem('mc_ui_boot_sync')) {
+    if (window.MC_WEBAPP_ENABLED && !_hasCookie && _normSaved === 'simple' && !sessionStorage.getItem('mc_ui_boot_sync')) {
       const _stChk = await api('api/setup/status').catch(() => null);
       if (_stChk && _stChk.ok && _stChk.setup_done) {
         sessionStorage.setItem('mc_ui_boot_sync', '1');
@@ -28071,7 +28085,7 @@ function dismissPwaBanner() {
 }
 
 function showPwaBannerIfAllowed() {
-  if (_pwaIsStandalone) return;
+  if (!window.MC_WEBAPP_ENABLED || _pwaIsStandalone) return;
   const lastDis = parseInt(ls.get('mc_pwa_dismiss_at', '0'), 10) || 0;
   if (Date.now() - lastDis < 7 * 86400 * 1000) return;
   syncPwaLabels();
@@ -28080,6 +28094,7 @@ function showPwaBannerIfAllowed() {
 
 window.addEventListener('beforeinstallprompt', e => {
   e.preventDefault();
+  if (!window.MC_WEBAPP_ENABLED) return;
   _pwaDeferredPrompt = e;
   if ($('btn-pwa-install')) $('btn-pwa-install').classList.add('avail');
   setTimeout(showPwaBannerIfAllowed, 2400);
@@ -28115,7 +28130,7 @@ async function triggerPwaInstall() {
 }
 
 // Show iOS install button & subtle banner if on iOS Safari outside standalone
-if (_pwaIsIOS && !_pwaIsStandalone) {
+if (window.MC_WEBAPP_ENABLED && _pwaIsIOS && !_pwaIsStandalone) {
   if ($('btn-pwa-install')) $('btn-pwa-install').classList.add('avail');
   setTimeout(showPwaBannerIfAllowed, 3200);
 }
@@ -28154,7 +28169,12 @@ function applyPwaSwUpdate() {
     location.reload();
   }
 }
-if ('serviceWorker' in navigator) {
+if ('serviceWorker' in navigator && !window.MC_WEBAPP_ENABLED) {
+  navigator.serviceWorker.getRegistrations().then(regs => regs.forEach(r => r.unregister().catch(() => {}))).catch(() => {});
+  if (window.caches && typeof caches.keys === 'function') {
+    caches.keys().then(ks => ks.filter(k => k.indexOf('mcontrol-pwa') === 0).forEach(k => caches.delete(k).catch(() => {}))).catch(() => {});
+  }
+} else if ('serviceWorker' in navigator && window.MC_WEBAPP_ENABLED) {
   navigator.serviceWorker.register('sw.js').then(reg => {
     const promptSw = sw => {
       _pwaWaitingWorker = sw;
@@ -41558,6 +41578,11 @@ async function tmSftpDownloadDir(fullPath) {
         <input type="checkbox" id="th-enabled" checked>
       </label>
 
+      <label class="m4-bak-full-row" style="margin:0; padding:10px 12px; border-radius:12px; background:color-mix(in srgb, var(--accent, #38bdf8) 10%, var(--row)); border:1px solid color-mix(in srgb, var(--accent, #38bdf8) 38%, var(--border));">
+        <span id="th-msmart-lbl" style="font-weight:800;">⚡ MSmart Auto-Switch Protocol on Failure (Keeps Same Ports)</span>
+        <input type="checkbox" id="th-msmart" checked>
+      </label>
+
       <div class="row2">
         <div class="field" style="margin-bottom:0;">
           <label id="th-thresh-lbl">Restart After Consecutive Fails</label>
@@ -41624,7 +41649,7 @@ async function tmSftpDownloadDir(fullPath) {
 </div>
 
 <script>
-let TUN_HEALER_CFG = { enabled: true, fail_threshold: 2, cooldown_sec: 180, periodic_hours: 0, telegram_alert: true, disabled_ids: [] };
+let TUN_HEALER_CFG = { enabled: true, fail_threshold: 2, cooldown_sec: 180, periodic_hours: 0, telegram_alert: true, msmart_auto_switch: true, disabled_ids: [] };
 let TUN_HEALER_EVENTS = [];
 
 function paintTunnelHealerBtn() {
@@ -41640,11 +41665,13 @@ function paintTunnelHealerBtn() {
       : (fa ? 'هیلر: خاموش' : 'Healer: OFF');
   }
   const dis = new Set(((TUN_HEALER_CFG && TUN_HEALER_CFG.disabled_ids) || []).map(Number));
+  const svgOn = '<svg class="tun-heal-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="M9 12l2 2 4-4"/></svg>';
+  const svgOff = '<svg class="tun-heal-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>';
   document.querySelectorAll('[data-tun-heal]').forEach(el => {
     const tid = +el.getAttribute('data-tun-heal');
     const hOn = on && !dis.has(tid);
     el.classList.toggle('is-off', !hOn);
-    el.textContent = hOn ? '🛡️' : '🛡️ OFF';
+    el.innerHTML = (hOn ? svgOn : svgOff) + '<span>' + (hOn ? (fa ? 'روشن' : 'ON') : (fa ? 'خاموش' : 'OFF')) + '</span>';
   });
 }
 
@@ -41683,6 +41710,7 @@ function renderTunnelHealerModalBody() {
     ? 'به‌صورت خودکار تانل‌های قطع‌شده یا هنگ‌کرده (GOST، Backhaul، Rathole، GRE، WireGuard...) را شناسایی و هر دو سمت را ریستارت می‌کند.'
     : 'Automatically detects DISCONNECTED or frozen tunnels (GOST, Backhaul, Rathole, GRE, WireGuard...) and restarts both nodes cleanly.';
   if ($('th-en-lbl')) $('th-en-lbl').textContent = fa ? 'فعال بودن هیلر اتوماتیک تانل‌ها' : 'Enable Automatic Tunnel Healer';
+  if ($('th-msmart-lbl')) $('th-msmart-lbl').textContent = fa ? '⚡ جایگزینی هوشمند پروتکل با MSmart در صورت عدم رفع قطعی (با حفظ دقیق همان پورت‌ها)' : '⚡ MSmart Auto-Switch Protocol on Failure (Keeps Exact Same Ports)';
   if ($('th-thresh-lbl')) $('th-thresh-lbl').textContent = fa ? 'ریستارت پس از چند قطعی پیاپی' : 'Restart After Consecutive Fails';
   if ($('th-cd-lbl')) $('th-cd-lbl').textContent = fa ? 'فاصله حداقل بین دو ریستارت (کول‌داون)' : 'Cooldown Between Restarts';
   if ($('th-per-lbl')) $('th-per-lbl').textContent = fa ? 'ریستارت دوره‌ای زمان‌بندی‌شده (اختیاری)' : 'Scheduled Periodic Restart (Preventative)';
@@ -41693,6 +41721,7 @@ function renderTunnelHealerModalBody() {
   if ($('btn-th-save')) $('btn-th-save').textContent = fa ? '💾 ذخیره تنظیمات' : '💾 Save Settings';
 
   if ($('th-enabled')) $('th-enabled').checked = !!c.enabled;
+  if ($('th-msmart')) $('th-msmart').checked = c.msmart_auto_switch !== false;
   if ($('th-thresh')) $('th-thresh').value = String(c.fail_threshold || 2);
   if ($('th-cooldown')) $('th-cooldown').value = String(c.cooldown_sec || 180);
   if ($('th-periodic')) $('th-periodic').value = String(c.periodic_hours || 0);
@@ -41747,6 +41776,7 @@ async function saveTunnelHealerConfig() {
     cooldown_sec: parseInt(($('th-cooldown') && $('th-cooldown').value) || '180', 10) || 180,
     periodic_hours: parseInt(($('th-periodic') && $('th-periodic').value) || '0', 10) || 0,
     telegram_alert: !!($('th-tg') && $('th-tg').checked),
+    msmart_auto_switch: $('th-msmart') ? !!$('th-msmart').checked : true,
     disabled_ids
   };
   const r = await api('api/tunnels/healer', 'POST', payload);

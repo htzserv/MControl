@@ -17,7 +17,11 @@ func atoiSafe(s string) int {
 
 func hostMatches(peer string, srv *db.Server) bool {
 	norm := func(s string) string {
-		return strings.ToLower(strings.Trim(strings.TrimSpace(s), "[]"))
+		v := strings.ToLower(strings.Trim(strings.TrimSpace(s), "[]"))
+		if i := strings.Index(v, "%"); i > 0 {
+			v = v[:i]
+		}
+		return strings.TrimPrefix(v, "::ffff:")
 	}
 	p := norm(peer)
 	if p == "" {

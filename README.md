@@ -5,7 +5,7 @@
 **Unified Multi-Server, Multi-Engine Tunnel, DNS & Fleet Control Plane**  
 *Single-Binary Go Backend • MDesign Web App & Standalone PWA • Native Android Companion App*
 
-[![Version](https://img.shields.io/badge/version-v1.0.5.32-2563eb?style=for-the-badge)](./VERSION)
+[![Version](https://img.shields.io/badge/version-v1.0.6_Stable-10b981?style=for-the-badge)](./VERSION)
 [![Go](https://img.shields.io/badge/Go-1.22+-00ADD8?style=for-the-badge&logo=go&logoColor=white)](https://go.dev)
 [![PWA](https://img.shields.io/badge/PWA-Standalone_Ready-10b981?style=for-the-badge)](./web/manifest.json)
 [![Android](https://img.shields.io/badge/Android-APK-3DDC84?style=for-the-badge&logo=android&logoColor=white)](./app)

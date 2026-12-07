@@ -1,3 +1,30 @@
+## v1.0.6 (Stable)
+- **Web App (PWA / Simple Mode) & Android App Temporarily Disabled (`main.go`, `web/index.html`):**
+  - Turned OFF Web App (`enableWebAppPWA = false` in `main.go`, `window.MC_WEBAPP_ENABLED = false` in `web/index.html` — manifest disabled, old Service Workers automatically unregistered & caches cleared, Simple Mode switcher hidden) and Android App download UI (`window.MC_ANDROID_APP_ENABLED = false` — hidden on Login & Settings) while keeping all underlying files (`web/simple.html`, `web/sw.js`, `web/manifest.json`, `app/`) intact for a clean UI redesign from scratch.
+- **Suppress Duplicate "Tunnel Found" Detections When Same Source, Destination & Ports Already Exist (`internal/api/adopt.go`, `internal/api/setup.go`):**
+  - Added post-enrichment matching (`detectedMatchesExistingTunnel`) in `scanMControlOnServer` so any on-server tunnel whose source server, destination server, and forwarded ports (or identical token/subnet) already exist in the panel database is automatically treated as `AlreadyInPanel = true` and hidden from Tunnel Found and Missing Peers.
+  - Upgraded `setupInspectScript` and `countUnadoptedTuns` in `internal/api/setup.go` to extract and compare forwarded ports against existing panel tunnels on each server, preventing duplicate blue "Tunnel Found" server-card badges.
+- **v1.0.6 Stable Consolidation Highlights (all verified changes from `v1.0.5.14`–`v1.0.5.33`):**
+  - **Gigabit Tunnel Overhaul:** Full 32 MB BBR/`fq`/`tcp_rmem`/`tcp_wmem` tuning across all engines, Backhaul Gigabit smux (`Max Speed` default + fixed `WS`/`WSMUX` framing), GOST v3 parallel **`TLS`** / **`WSS`** + 16 MB/32 MB smux + Virtual IP Architecture (`mcvip<id>` + reboot-persistent `ExecStartPre`) + dynamic `GOMEMLIMIT`, Iran-optimized `#1–#7` engine rankings, and distinct 11-engine color palette.
+  - **Smart Tunnel (`✦ SMART`) & Advanced MSmart Auto-Healer:** Glowing `✦ SMART` badge with 1-click Auto-Switch toggle, dedicated **Auto-Healer** toolbar/modal & `[🛡️✓] ON` card badge, and automatic MSmart protocol replacement preserving exact forwarded ports when a restart fails to recover connectivity.
+  - **Two-Stage Fast Server Setup & Instant Server Edit/Replace:** Stage 1 (required tunnel engine only) ➔ immediate DNS & tunnel rebuild ➔ Stage 2 (remaining engines & prerequisites in background), Enter-key submit with seamless previous-password reuse, left-only fast stackable multi-server minimize dock, and anti-freeze non-overlapping polling.
+  - **Complete 1:1 Master Server Clone Backup & Restore:** Fixed SHA-256 AES-GCM key derivation, SQLite `PRAGMA quick_check` verification, Panel SSL + full Storage Box folder preservation, automatic host firewall & systemd port reconciliation, smart post-restore URL redirect, and 1-click First-Time Setup server clone.
+  - **Storage Box, Terminal, SFTP, Adopt & Login Polish:** Full folder upload/download/push in Storage Box, SFTP root `/` with symlink directory resolution, persistent Terminal Custom IP History & Saved Credentials, full Rathole/Backhaul/GOST/Iran-side Tunnel Found detection, visible inline login errors (`z-index: 4200`), and Multi-Tenant UI cleanly gated behind feature flag.
+  - Official 3-segment Stable release **`v1.0.6`** (Android `versionCode = 64`, PWA cache `mcontrol-pwa-v275`).
+
+## v1.0.5.33 (Beta)
+- **Upgraded Healer Shield-Check Badge (`[🛡️✓] ON` / `[🛡️] OFF`) (`web/index.html`):**
+  - Replaced the emoji shield on tunnel cards with an explicit crisp inline SVG **Shield-with-Checkmark** icon plus **`ON`** (green) when enabled and outline shield plus **`OFF`** when disabled.
+- **Advanced MSmart Auto-Switch Tunnel Healer (`internal/api/tunnels.go`, `internal/api/smart_tunnel.go`, `web/index.html`):**
+  - Upgraded `tryAutoHealTunnel` with post-restart live end-to-end connectivity verification (`verifyTunnelConnectedNow`): if a disconnected tunnel fails to recover after restart (and `msmart_auto_switch` is enabled — ON by default), the Healer immediately runs a fast isolated **MSmart** protocol probe across Iran-optimized alternative engines/transports (`Backhaul MUX`, `Rathole`, `GOST v3`, `GRE`/`IP6GRE`).
+  - Automatically replaces the broken tunnel in-place with the fastest working alternative while preserving the **exact same forwarded ports**, tunnel ID, name, servers, and Virtual IPs, cleaning old engine configs/interfaces/iptables, recording the heal event, and sending a detailed Telegram alert.
+  - Added the **MSmart Auto-Switch** toggle (`#th-msmart`) inside the Tunnel Auto-Healer modal.
+- **Fix Tunnel Found Destination (`PeerHost` / `PeerServerID`) Detection on Iran Servers (`internal/api/adopt.go`, `internal/api/helpers.go`):**
+  - Fixed `ss -tnH state established` column mismatch (`$4`/`$5` was always empty because `state established` drops the State column) by using `$(NF-1)` / `$NF` and querying `ss` directly per tunnel control port (preventing thousands of user VPN connections from crowding out control ports).
+  - Added `CFG_R='...'` parsing for kernel tunnel `.sh` scripts (`GRE`/`IP6GRE`/`VXLAN`/`WireGuard`/`IPIP`), live `ip tunnel`/`wg show` fallback, and `::ffff:` IPv4-mapped IPv6 stripping in both `splitHostPortLoose` and `hostMatches`.
+  - Added cross-server opposite-role matching (`Token` / `TunnelPort` + `Engine`) so even idle or temporarily disconnected Iran tunnels automatically resolve their Foreign peer server.
+  - Bumped Beta version to `1.0.5.33` (Android `versionCode = 63`, PWA cache `mcontrol-pwa-v274`).
+
 ## v1.0.5.32 (Pre-Stable Final Debug)
 - **Final Deep Pre-Stable Audit & 9 Critical/High Bug Fixes:**
   - **Fix Broken `sed` Panel-ID Stamping & Kernel/GOST Unit Rename (`internal/api/adopt.go`):** Fixed literal-newline `sed` syntax error in `renameMCUnitScript()` (using proper `\n`) so adopted tunnels are reliably stamped with `# MControl-Panel-ID:`, and synchronized `mctun<id>`, `mcvip<id>`, and `mc_tun_<id>` inside renamed `.sh`, `-prep.sh`, and `.service` files with old interface/iptables cleanup.

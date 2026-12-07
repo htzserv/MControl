@@ -1894,3 +1894,171 @@ fi`, dir), 5*time.Second)
 		"score":     r0.Score,
 	})
 }
+
+// quickProbeMSmartCandidate runs a fast, completely isolated MSmart end-to-end probe for ONE candidate
+// protocol between iran & foreign (used by the Advanced Auto-Healer to find a working replacement quickly).
+func (h *Handler) quickProbeMSmartCandidate(iran, foreign *db.Server, cand BenchCandidate) (bool, float64, float64) {
+	if iran == nil || foreign == nil || h.isStopped() {
+		return false, 0, 0
+	}
+	eng := strings.ToLower(strings.TrimSpace(cand.Engine))
+	trans := strings.ToLower(strings.TrimSpace(cand.Transport))
+	modeEff := strings.ToLower(strings.TrimSpace(cand.IPMode))
+	if modeEff == "" {
+		modeEff = "v4"
+	}
+	isKernelCand := eng == "gre" || eng == "ip6gre" || eng == "ipip" || eng == "vxlan" || eng == "wireguard"
+	isEphemDirect := eng == "backhaul" || eng == "rathole"
+	isTLSBased := trans == "tls" || trans == "tlsmux" || trans == "ws" || trans == "wsmux" ||
+		trans == "wss" || trans == "wssmux" || trans == "xhttps" || trans == "xhttpsmux" ||
+		trans == "reality" || trans == "realitymux" || trans == "grpc" || trans == "grpcmux" ||
+		trans == "mwss" || trans == "mtls"
+
+	usedPorts := map[int]bool{}
+	candCtrlPort, candDataPort, perr := h.benchPickPorts(iran, foreign, usedPorts, 0, true, true)
+	if perr != nil {
+		return false, 0, 0
+	}
+
+	ephemTag := benchRandHex(3)
+	ephemID := int64(benchIDBase + benchRandInt(1, 65000))
+	ephemSub := fmt.Sprintf("10.%d.%d", benchRandInt(241, 249), benchRandInt(10, 240))
+	ephemTok := "mh_" + benchRandHex(6)
+	dir := "/tmp/mc-bench-" + ephemTag
+	fwTag := "mc_bench_" + ephemTag
+
+	teardownCand := fmt.Sprintf(`if [ -f %[1]s/sink.pid ]; then kill -9 "$(cat %[1]s/sink.pid 2>/dev/null)" 2>/dev/null || true; fi
+if [ -f %[1]s/tun.pid ]; then kill -9 "$(cat %[1]s/tun.pid 2>/dev/null)" 2>/dev/null || true; fi
+rm -rf %[1]s 2>/dev/null || true
+systemctl disable --now mcontrol-tun-%[2]d.service 2>/dev/null || true
+rm -f /etc/systemd/system/mcontrol-tun-%[2]d.service /etc/mcontrol/tunnels/mcontrol-tun-%[2]d[.-]* 2>/dev/null || true
+ip link del mctun%[2]d 2>/dev/null || true
+ip link del mcvip%[2]d 2>/dev/null || true
+ip tunnel del mctun%[2]d 2>/dev/null || true
+ip link del sit_mctun%[2]d 2>/dev/null || true
+ip tunnel del sit_mctun%[2]d 2>/dev/null || true
+for tbl in nat raw mangle filter; do
+  for ipt in iptables ip6tables; do
+    command -v "$ipt" >/dev/null 2>&1 || continue
+    if "$ipt"-save -t "$tbl" 2>/dev/null | grep -qE 'mc_tun_%[2]d([^0-9]|$)'; then
+      "$ipt"-save -t "$tbl" 2>/dev/null | grep -vE 'mc_tun_%[2]d([^0-9]|$)' | "$ipt"-restore -w 5 -T "$tbl" 2>/dev/null || true
+    fi
+  done
+done
+`, dir, ephemID) + benchFwCloseScript(fwTag)
+
+	defer func() {
+		var cwg sync.WaitGroup
+		cwg.Add(2)
+		go func() { defer cwg.Done(); _ = h.runOnServer(iran, teardownCand, 12*time.Second) }()
+		go func() { defer cwg.Done(); _ = h.runOnServer(foreign, teardownCand, 12*time.Second) }()
+		cwg.Wait()
+	}()
+
+	// Step A: Start dual-stack sink on Foreign
+	srvSink := fmt.Sprintf(`command -v python3 >/dev/null 2>&1 || { echo "SINK_ERR=python3 missing"; exit 0; }
+rm -rf %[1]s && mkdir -p %[1]s
+cat <<'PYEOF' > %[1]s/sink.py
+%[2]sPYEOF
+nohup python3 %[1]s/sink.py %[3]d 35 %[1]s </dev/null >%[1]s/sink.log 2>&1 &
+echo $! > %[1]s/sink.pid
+sleep 0.25
+echo "SINK_OK"`, dir, benchSinkPy, candDataPort)
+	sinkRes := h.runOnServer(foreign, srvSink, 10*time.Second)
+	if strings.Contains(sinkRes.Output, "SINK_ERR=") || sinkRes.Err != nil {
+		return false, 0, 0
+	}
+
+	// Step B: Start ephemeral tunnel
+	var rI, rF sshclient.Result
+	if isEphemDirect {
+		srvStart, cliStart := buildEphemeralUserspaceBench(ephemTag, eng, trans, modeEff, ephemTok, candCtrlPort, candDataPort, iran, foreign)
+		rI = h.runOnServer(iran, srvStart, 18*time.Second)
+		if rI.Err == nil {
+			rF = h.runOnServer(foreign, cliStart, 18*time.Second)
+		}
+	} else {
+		transMode := trans
+		if modeEff != "" && modeEff != "v4" {
+			transMode = trans + "@" + modeEff
+		}
+		tmpTun := &db.Tunnel{
+			ID:         ephemID,
+			Name:       "heal-" + ephemTag,
+			Engine:     eng,
+			Transport:  transMode,
+			TunnelPort: candCtrlPort,
+			Token:      ephemTok,
+			Forwarder:  "iptables",
+			Subnet:     ephemSub,
+		}
+		iranDeploy, forDeploy := buildTunnelDeployScripts(tmpTun, iran, foreign, []int{candDataPort})
+		fwOpen := benchFwOpenScript(candCtrlPort, fwTag, true)
+		if eng == "gost" {
+			rF = h.runOnServer(foreign, benchBasePrep+fwOpen+forDeploy, 22*time.Second)
+			if rF.Err == nil {
+				rI = h.runOnServer(iran, benchBasePrep+fwOpen+iranDeploy, 22*time.Second)
+			}
+		} else {
+			var kwg sync.WaitGroup
+			kwg.Add(2)
+			go func() { defer kwg.Done(); rI = h.runOnServer(iran, benchBasePrep+fwOpen+iranDeploy, 22*time.Second) }()
+			go func() { defer kwg.Done(); rF = h.runOnServer(foreign, benchBasePrep+fwOpen+forDeploy, 22*time.Second) }()
+			kwg.Wait()
+		}
+	}
+	if rI.Err != nil || rF.Err != nil {
+		return false, 0, 0
+	}
+
+	// Step C: Brief settle window
+	if isEphemDirect {
+		settle := "0.35"
+		if isTLSBased {
+			settle = "1.0"
+		}
+		waitEst := fmt.Sprintf(`if command -v ss >/dev/null 2>&1; then
+  for _ in 1 2 3 4 5 6; do
+    if [ -f %[1]s/tun.pid ] && ! kill -0 "$(cat %[1]s/tun.pid 2>/dev/null)" 2>/dev/null; then break; fi
+    ss -tln 2>/dev/null | awk 'NR>1{print $4}' | grep -Eq '(:|\.)%[2]d$' && break
+    sleep 0.35
+  done
+fi
+sleep %[3]s`, dir, candDataPort, settle)
+		_ = h.runOnServer(iran, waitEst, 8*time.Second)
+	} else {
+		time.Sleep(1100 * time.Millisecond)
+	}
+
+	// Step D: End-to-end RTT + throughput test
+	targetHost := "127.0.0.1"
+	if isKernelCand {
+		targetHost = ephemSub + ".2"
+	}
+	workers := 3
+	if strings.HasPrefix(trans, "xhttp") || strings.HasPrefix(trans, "quic") {
+		workers = 2
+	}
+	cliTest := "command -v python3 >/dev/null 2>&1 || { echo 'WORK_ERR=python3 not installed'; exit 0; }\n" +
+		"python3 - " + sshclient.ShQuote(targetHost) + " " + strconv.Itoa(candDataPort) + " " + strconv.Itoa(workers) + " <<'PYEOF' 2>&1\n" +
+		smartClientTcpPy + "PYEOF\n"
+	tOut := h.runOnServer(iran, cliTest, 22*time.Second)
+	mbps := parseIperfMbps(tOut.Output)
+	pingMs, lossPct := 0.0, 100.0
+	if m := tcpPingRe.FindStringSubmatch(tOut.Output); len(m) == 2 {
+		pingMs, _ = strconv.ParseFloat(m[1], 64)
+	}
+	if m := tcpLossRe.FindStringSubmatch(tOut.Output); len(m) == 2 {
+		lossPct, _ = strconv.ParseFloat(m[1], 64)
+	}
+	if mbps == 0 {
+		stRes := h.runOnServer(foreign, fmt.Sprintf("sleep 0.2; cat %s/sink_stats.txt 2>/dev/null || true", dir), 5*time.Second)
+		if m := sinkTcpRxRe.FindStringSubmatch(stRes.Output); len(m) == 2 {
+			if rx, e := strconv.ParseInt(m[1], 10, 64); e == nil && rx > 0 {
+				mbps = math.Round(((float64(rx)*8.0)/(2.0*1e6))*10) / 10
+			}
+		}
+	}
+	ok := mbps > 0 || (pingMs > 0 && lossPct < 100)
+	return ok, math.Round(mbps*10) / 10, math.Round(pingMs*10) / 10
+}
