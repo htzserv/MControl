@@ -78,6 +78,135 @@ func (h *Handler) saveUptimeCfg(cfg UptimeNotifyConfig) error {
 	return h.store.SetSetting("uptime_notify_cfg_enc", enc)
 }
 
+func countryCodeToFlagEmoji(cc string) string {
+	s := strings.ToUpper(strings.TrimSpace(cc))
+	if len(s) != 2 || s[0] < 'A' || s[0] > 'Z' || s[1] < 'A' || s[1] > 'Z' {
+		return ""
+	}
+	return string([]rune{rune(0x1F1E6 + int(s[0]-'A')), rune(0x1F1E6 + int(s[1]-'A'))})
+}
+
+func hasFlagEmoji(s string) bool {
+	for _, r := range s {
+		if r >= 0x1F1E6 && r <= 0x1F1FF {
+			return true
+		}
+	}
+	return false
+}
+
+var monCountryRules = []struct {
+	cc string
+	re *regexp.Regexp
+}{
+	{"US", regexp.MustCompile(`(?i)\b(usa|united states|america|us|new york|dallas|miami|ashburn|los angeles|chicago)\b|آمریکا|امریکا`)},
+	{"DE", regexp.MustCompile(`(?i)\b(germany|german|ger|de|frankfurt|falkenstein|nuremberg|berlin)\b|آلمان|المان`)},
+	{"NL", regexp.MustCompile(`(?i)\b(holland|netherlands|dutch|nl|amsterdam)\b|هلند`)},
+	{"TR", regexp.MustCompile(`(?i)\b(turkey|turkiye|türkiye|turk|tr|istanbul|ankara)\b|ترکیه`)},
+	{"SE", regexp.MustCompile(`(?i)\b(sweden|swe|se|stockholm)\b|سوئد`)},
+	{"GB", regexp.MustCompile(`(?i)\b(uk|united kingdom|britain|england|london|gb)\b|انگلیس|بریتانیا`)},
+	{"FR", regexp.MustCompile(`(?i)\b(france|french|paris|fr)\b|فرانسه`)},
+	{"FI", regexp.MustCompile(`(?i)\b(finland|helsinki|fi)\b|فنلاند`)},
+	{"AE", regexp.MustCompile(`(?i)\b(uae|dubai|emirates|ae)\b|امارات|دبی`)},
+	{"RU", regexp.MustCompile(`(?i)\b(russia|moscow|ru)\b|روسیه`)},
+	{"AT", regexp.MustCompile(`(?i)\b(austria|vienna|at)\b|اتریش`)},
+	{"CH", regexp.MustCompile(`(?i)\b(switzerland|swiss|zurich|ch)\b|سوئیس|سوییس`)},
+	{"PL", regexp.MustCompile(`(?i)\b(poland|warsaw|pl)\b|لهستان`)},
+	{"CA", regexp.MustCompile(`(?i)\b(canada|toronto|montreal|ca)\b|کانادا`)},
+	{"JP", regexp.MustCompile(`(?i)\b(japan|tokyo|jp)\b|ژاپن`)},
+	{"SG", regexp.MustCompile(`(?i)\b(singapore|sg)\b|سنگاپور`)},
+	{"IR", regexp.MustCompile(`(?i)\b(iran|tehran|ir)\b|ایران`)},
+	{"IT", regexp.MustCompile(`(?i)\b(italy|milan|rome|it)\b|ایتالیا`)},
+	{"ES", regexp.MustCompile(`(?i)\b(spain|madrid|es)\b|اسپانیا`)},
+	{"RO", regexp.MustCompile(`(?i)\b(romania|bucharest|ro)\b|رومانی`)},
+	{"BG", regexp.MustCompile(`(?i)\b(bulgaria|sofia|bg)\b|بلغارستان`)},
+	{"NO", regexp.MustCompile(`(?i)\b(norway|oslo|no)\b|نروژ`)},
+	{"DK", regexp.MustCompile(`(?i)\b(denmark|copenhagen|dk)\b|دانمارک`)},
+	{"BE", regexp.MustCompile(`(?i)\b(belgium|brussels|be)\b|بلژیک`)},
+	{"CZ", regexp.MustCompile(`(?i)\b(czech|prague|cz)\b|چک`)},
+	{"HU", regexp.MustCompile(`(?i)\b(hungary|budapest|hu)\b|مجارستان`)},
+	{"IE", regexp.MustCompile(`(?i)\b(ireland|dublin|ie)\b|ایرلند`)},
+	{"UA", regexp.MustCompile(`(?i)\b(ukraine|kyiv|ua)\b|اوکراین`)},
+	{"AM", regexp.MustCompile(`(?i)\b(armenia|yerevan|am)\b|ارمنستان`)},
+	{"GE", regexp.MustCompile(`(?i)\b(georgia|tbilisi|ge)\b|گرجستان`)},
+	{"IN", regexp.MustCompile(`(?i)\b(india|mumbai|in)\b|هند`)},
+	{"HK", regexp.MustCompile(`(?i)\b(hong kong|hk)\b|هنگ کنگ`)},
+	{"KR", regexp.MustCompile(`(?i)\b(korea|seoul|kr)\b|کره`)},
+	{"AU", regexp.MustCompile(`(?i)\b(australia|sydney|au)\b|استرالیا`)},
+	{"BR", regexp.MustCompile(`(?i)\b(brazil|br)\b|برزیل`)},
+}
+
+func (h *Handler) monitorTitleWithFlag(m db.Monitor) string {
+	name := strings.TrimSpace(m.Name)
+	if hasFlagEmoji(name) {
+		return html.EscapeString(name)
+	}
+	cc := ""
+	// 1. Linked server country
+	if m.LinkedServerID > 0 {
+		if srv, err := h.store.GetServerWithSecret(m.LinkedServerID); err == nil && srv != nil && srv.CountryCode != "" {
+			cc = srv.CountryCode
+		}
+	}
+	// 2. Linked tunnel's foreign server country
+	if cc == "" && (m.LinkedTunnelID > 0 || m.Type == "tunnel") {
+		tid := m.LinkedTunnelID
+		if tid == 0 && strings.HasPrefix(strings.ToLower(m.Target), "tunnel:") {
+			tid, _ = strconv.ParseInt(strings.TrimSpace(m.Target[7:]), 10, 64)
+		}
+		if tid > 0 {
+			if tu, err := h.store.GetTunnel(tid); err == nil && tu != nil {
+				if fs, err := h.store.GetServerWithSecret(tu.ForeignServerID); err == nil && fs != nil && fs.CountryCode != "" {
+					cc = fs.CountryCode
+				}
+			}
+		}
+	}
+	// 3. Name / PublicName keyword match
+	if cc == "" {
+		txt := strings.TrimSpace(m.Name + " " + m.PublicName)
+		for _, rule := range monCountryRules {
+			if rule.re.MatchString(txt) {
+				cc = rule.cc
+				break
+			}
+		}
+	}
+	// 4. Target host match against panel servers or subdomain country prefix (e.g. us.domain.com)
+	if cc == "" && m.Target != "" {
+		rawHost := strings.TrimSpace(m.Target)
+		if u, err := url.Parse(rawHost); err == nil && u.Hostname() != "" {
+			rawHost = u.Hostname()
+		} else {
+			rawHost, _ = splitHostPortLoose(rawHost)
+		}
+		if srvs, err := h.store.ListServers(); err == nil {
+			for i := range srvs {
+				if hostMatches(rawHost, &srvs[i]) && srvs[i].CountryCode != "" {
+					cc = srvs[i].CountryCode
+					break
+				}
+			}
+		}
+		if cc == "" && strings.Contains(rawHost, ".") {
+			sub := strings.ToUpper(strings.SplitN(rawHost, ".", 2)[0])
+			if len(sub) == 2 {
+				for _, rule := range monCountryRules {
+					if rule.cc == sub {
+						cc = sub
+						break
+					}
+				}
+			}
+		}
+	}
+	flag := countryCodeToFlagEmoji(cc)
+	if flag != "" {
+		return flag + " " + html.EscapeString(name)
+	}
+	return html.EscapeString(name)
+}
+
 func (h *Handler) sendUptimeTelegram(msg string) error {
 	cfg := h.loadUptimeCfg()
 	if !cfg.Enabled || strings.TrimSpace(cfg.BotToken) == "" || strings.TrimSpace(cfg.ChatID) == "" {
@@ -274,7 +403,7 @@ fi`, sshclient.ShQuote(unit), p, p, p, p, p, p, p)
 		default: // http
 			targetURL := strings.TrimSpace(m.Target)
 			if !strings.HasPrefix(targetURL, "http://") && !strings.HasPrefix(targetURL, "https://") {
-				targetURL = "https://" + targetURL
+				targetURL = "http://" + targetURL
 			}
 			exp := strings.TrimSpace(m.Expected)
 			if exp != "" {
@@ -431,7 +560,7 @@ fi`, sshclient.ShQuote(unit), p, p, p, p, p, p, p)
 	default: // http / https
 		targetURL := m.Target
 		if !strings.HasPrefix(targetURL, "http://") && !strings.HasPrefix(targetURL, "https://") {
-			targetURL = "https://" + targetURL
+			targetURL = "http://" + targetURL
 		}
 		client := updater.MakeHTTPClient(timeout, proxy)
 		if tr, ok := client.Transport.(*http.Transport); ok && tr != nil {
@@ -518,16 +647,11 @@ func (h *Handler) executeMonitorCheck(m *db.Monitor) {
 	}())
 
 	cfg := h.loadUptimeCfg()
-	probeLbl := m.ProbeFrom
-	if probeLbl == "" {
-		probeLbl = "master"
-	}
-
 	// Transition: UP/pending -> DOWN
 	if newStatus == "down" && prevStatus != "down" {
 		_ = h.store.AddIncident(m.ID, m.Name, "down", res.Msg, 0)
-		msg := fmt.Sprintf("🔴 <b>MONITOR DOWN — %s</b>\n• Type: <code>%s</code> (%s)\n• Target: <code>%s</code>\n• Probe: <code>%s</code>\n• Reason: <code>%s</code>\n• Failed Checks: %d",
-			html.EscapeString(m.Name), html.EscapeString(strings.ToUpper(m.Type)), html.EscapeString(m.PublicName), html.EscapeString(m.Target), html.EscapeString(probeLbl), html.EscapeString(res.Msg), failStreak)
+		msg := fmt.Sprintf("🔴 <b>MONITOR DOWN — %s</b>\n• Target: <code>%s</code>",
+			h.monitorTitleWithFlag(m), html.EscapeString(m.Target))
 		_ = h.sendUptimeTelegram(msg)
 
 		// Optional Auto-Heal: restart linked tunnel
@@ -544,7 +668,7 @@ func (h *Handler) executeMonitorCheck(m *db.Monitor) {
 		}
 		_ = h.store.AddIncident(m.ID, m.Name, "up", fmt.Sprintf("Recovered after %s (%dms)", formatDurationHuman(dur), res.LatencyMs), dur)
 		msg := fmt.Sprintf("🟢 <b>MONITOR RECOVERED — %s</b>\n• Target: <code>%s</code>\n• Latency: <b>%d ms</b>\n• Downtime Duration: <b>%s</b>",
-			html.EscapeString(m.Name), html.EscapeString(m.Target), res.LatencyMs, formatDurationHuman(dur))
+			h.monitorTitleWithFlag(m), html.EscapeString(m.Target), res.LatencyMs, formatDurationHuman(dur))
 		_ = h.sendUptimeTelegram(msg)
 	}
 
@@ -775,6 +899,9 @@ func (h *Handler) handleMonitorCreate(w http.ResponseWriter, r *http.Request) {
 	}
 	m.Name = strings.TrimSpace(m.Name)
 	m.Target = strings.TrimSpace(m.Target)
+	if m.Type == "http" && m.Target != "" && !strings.HasPrefix(strings.ToLower(m.Target), "http://") && !strings.HasPrefix(strings.ToLower(m.Target), "https://") {
+		m.Target = "http://" + m.Target
+	}
 	if m.Name == "" || m.Target == "" {
 		fail(w, http.StatusBadRequest, "monitor name and target are required")
 		return

@@ -1,3 +1,10 @@
+## v1.0.6.5 (Beta)
+- **Monitor Clone Button, Default `http://` Targets & Minimal Flagged Telegram Alerts (`internal/api/monitor.go`, `web/index.html`):**
+  - Added a one-click **Clone** (`cloneMonitor`) button on every Uptime Monitor card to duplicate all settings into a new monitor immediately.
+  - Made **`http://`** the default URL scheme for HTTP monitors across both the frontend modal (`#mn-target`, `formatMonitorTargetForType`, `applyPortToCustomTarget`, `saveMonitor`) and backend probing/saving (`internal/api/monitor.go`).
+  - Streamlined Uptime Monitor Telegram alerts: automatically prepends the country **flag emoji** (resolved from linked server, linked tunnel, monitor name/country keywords, or target server match) next to the monitor name, and removed `Type`, `Probe`, `Reason` (error), and `Failed Checks` lines for clean, noise-free notifications.
+  - Bumped Beta version to `1.0.6.5` (Android `versionCode = 69`, PWA cache `mcontrol-pwa-v280`).
+
 ## v1.0.6.4 (Beta)
 - **Complete Table-First Redesign of Outbound Menus (`web/index.html`, `internal/api/outbound.go`, `internal/api/outbound_tunnel.go`):**
   - Redesigned both **Native Tunnel Proxy (`:10809`)** and **Xray Core (`:10808`)** menus into a sleek, ultra-accessible table layout with clean top action bars (`+ Outbounds` / `+ Enable Proxy`, `☁ Subscriptions`, `⋮ more` popover, segmented **`TCP` | `HTTP` | `Real delay`** probe switcher, **`▶ Test all`**, and `↻` refresh).

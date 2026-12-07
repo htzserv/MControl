@@ -262,11 +262,11 @@ func (h *Handler) collectTunnelProxyEndpoints(selectedIDs []int64, onlyReady boo
 		rxStr, txStr := "0 B", "0 B"
 		h.tunLiveCacheMu.RLock()
 		if lv, ok := h.tunLiveCache[t.ID]; ok {
-			if lv.TotalRx != "" {
-				rxStr = lv.TotalRx
+			if lv.RxTotal != "" {
+				rxStr = lv.RxTotal
 			}
-			if lv.TotalTx != "" {
-				txStr = lv.TotalTx
+			if lv.TxTotal != "" {
+				txStr = lv.TxTotal
 			}
 		}
 		h.tunLiveCacheMu.RUnlock()

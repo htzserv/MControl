@@ -14019,7 +14019,7 @@ body:not(.tp-srv-noanim).tp-srv-grid #tab-servers .srv-row-wrap.srv-anim-close {
 }
 
 
-/* ═════════ CLEAN TABLE-FIRST OUTBOUND MENU (v1.0.6.4 — PASARGUARD / MDESIGN STYLE) ═════════ */
+/* ═════════ CLEAN TABLE-FIRST OUTBOUND MENU (v1.0.6.5 — PASARGUARD / MDESIGN STYLE) ═════════ */
 .ob-bar {
   display: flex;
   align-items: center;
@@ -30150,6 +30150,7 @@ async function loadMonitorsTab() {
             <span class="mono" style="font-size:.76rem; color:var(--accent); font-weight:800;">${m.last_latency_ms || 0} ms</span>
             <span class="srv-vbtn-slot"><button type="button" class="srv-vbtn ${pwrCls}" aria-label="${esc(pwrLbl)}" onclick="event.stopPropagation(); toggleMonitorEnabled(${m.id})">${srvVBtnInner('power', pwrLbl)}</button></span>
             <span class="srv-vbtn-slot"><button type="button" class="srv-vbtn v-ghost" aria-label="${faM?'بررسی فوری':'Check Now'}" onclick="event.stopPropagation(); checkMonitorNow(${m.id})">${srvVBtnInner('check', faM?'بررسی فوری':'Check Now')}</button></span>
+            <span class="srv-vbtn-slot"><button type="button" class="srv-vbtn v-ghost" aria-label="${faM?'کلون':'Clone'}" onclick="event.stopPropagation(); cloneMonitor(${m.id})">${srvVBtnInner('clone', faM?'کلون':'Clone')}</button></span>
             <span class="srv-vbtn-slot"><button type="button" class="srv-vbtn v-sky" aria-label="${faM?'ویرایش':'Edit'}" onclick="event.stopPropagation(); openMonEditModal(${m.id})">${srvVBtnInner('edit', faM?'ویرایش':'Edit')}</button></span>
             <span class="srv-vbtn-slot"><button type="button" class="srv-vbtn v-danger" aria-label="${faM?'حذف':'Delete'}" onclick="event.stopPropagation(); deleteMonitor(${m.id})">${srvVBtnInner('del', faM?'حذف':'Delete')}</button></span>
           </div>
@@ -30257,7 +30258,7 @@ function extractPortFromTarget(target, type) {
   if (!raw) return type === 'tcp' ? '443' : '443';
   if (type === 'http') {
     try {
-      const u = new URL(raw.includes('://') ? raw : ('https://' + raw));
+      const u = new URL(raw.includes('://') ? raw : ('http://' + raw));
       if (u.port) return u.port;
       return u.protocol === 'http:' ? '80' : '443';
     } catch (e) {}
@@ -30304,10 +30305,10 @@ function formatMonitorTargetForType(addr, type, prevTarget) {
   const pRaw = parseInt(($('mn-port') && $('mn-port').value) || '0', 10);
   const port = (pRaw >= 1 && pRaw <= 65535) ? pRaw : 443;
   if (type === 'http') {
-    if (port === 80) return `http://${hostFmt}`;
-    if (port === 443) return `https://${hostFmt}`;
     const prev = String(prevTarget || '').trim();
-    const scheme = prev.startsWith('http://') ? 'http://' : 'https://';
+    const scheme = prev.startsWith('https://') ? 'https://' : 'http://';
+    if (port === 80 && scheme === 'http://') return `http://${hostFmt}`;
+    if (port === 443 && scheme === 'https://') return `https://${hostFmt}`;
     return `${scheme}${hostFmt}:${port}`;
   }
   if (type === 'tcp') {
@@ -30538,9 +30539,16 @@ async function openMonForTunnel(tunId) {
 function onMonTypeChange() {
   updateMonPortVisibility();
   syncMonTunnelUI();
-  if ($('mn-type') && $('mn-type').value === 'tunnel') {
+  const curType = ($('mn-type') && $('mn-type').value) || 'http';
+  if (curType === 'tunnel') {
     onMonTunnelPick();
     return;
+  }
+  const tEl = $('mn-target');
+  if (tEl) {
+    const v = tEl.value.trim();
+    if (curType === 'http' && !v) tEl.value = 'http://';
+    else if (curType !== 'http' && (v === 'http://' || v === 'https://')) tEl.value = '';
   }
   if (_mnUseOwnSrv) syncMonServerTarget();
   else applyPortToCustomTarget($('mn-port') ? $('mn-port').value : '');
@@ -30555,7 +30563,7 @@ function openMonEditModal(id) {
   $('mon-modal-title').textContent = m ? (fa ? 'ویرایش مانیتور' : 'Edit Monitor') : (fa ? '+ ساخت مانیتور جدید' : '+ Add Uptime Monitor');
   $('mn-name').value = m ? m.name : '';
   $('mn-type').value = m ? m.type : 'http';
-  $('mn-target').value = m ? m.target : '';
+  $('mn-target').value = m ? m.target : 'http://';
   $('mn-exp').value = m ? (m.expected || '') : '';
   const ivSec = m ? (parseInt(m.interval_sec, 10) || 60) : 10;
   if ($('mn-int-unit')) {
@@ -30607,6 +30615,19 @@ function openMonEditModal(id) {
   $('mon-edit-modal').classList.add('active');
 }
 
+
+function cloneMonitor(id) {
+  const m = (MONITORS || []).find(x => +x.id === +id);
+  if (!m) return;
+  const fa = (typeof lang !== 'undefined' && lang === 'fa');
+  openMonEditModal(id);
+  $('mn-id').value = 0;
+  $('mon-modal-title').textContent = fa ? '📋 کلون مانیتور (ساخت نسخه کپی)' : '📋 Clone Monitor';
+  $('mn-name').value = (m.name || 'Monitor') + (fa ? ' (کپی)' : ' (Copy)');
+  if ($('mn-src-ask')) $('mn-src-ask').style.display = 'flex';
+  setTimeout(() => { if ($('mn-name')) { $('mn-name').focus(); $('mn-name').select(); } }, 60);
+}
+
 async function saveMonitor() {
   const id = parseInt($('mn-id').value || '0', 10);
   if ($('mn-type') && $('mn-type').value === 'tunnel') onMonTunnelPick();
@@ -30619,7 +30640,7 @@ async function saveMonitor() {
   const payload = {
     name: $('mn-name').value.trim(),
     type: $('mn-type').value,
-    target: $('mn-target').value.trim(),
+    target: ($('mn-type').value === 'http' && $('mn-target').value.trim() && !/^https?:\/\//i.test($('mn-target').value.trim())) ? ('http://' + $('mn-target').value.trim()) : $('mn-target').value.trim(),
     expected: $('mn-exp').value.trim(),
     interval_sec: intervalSec,
     timeout_sec: timeoutSec,
@@ -34213,7 +34234,7 @@ window.addEventListener('message', (ev) => {
       <select id="mn-tun-pick" onchange="onMonTunnelPick()"></select>
     </div>
     <div class="row2" id="mn-target-row">
-      <div class="field"><label>Target (URL / host:port / IP / domain)</label><input id="mn-target" class="mono" placeholder="https://example.com or 1.2.3.4:443"></div>
+      <div class="field"><label>Target (URL / host:port / IP / domain)</label><input id="mn-target" class="mono" placeholder="http://example.com:8080 or 1.2.3.4:443"></div>
       <div class="field"><label>Expected (Keyword / Status / IP — optional)</label><input id="mn-exp" class="mono" placeholder="200 or keyword"></div>
     </div>
     <div class="row2">
@@ -39464,6 +39485,7 @@ function m4SrvHasBinUpd(id) {
 
 
 const SRV_VBTN_SVGS = {
+  clone: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>`,
   reinstalled: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M21 2l-2 2m-7.61 7.61a5.5 5.5 0 1 1-7.778 7.778 5.5 5.5 0 0 1 7.777-7.777zm0 0L15.5 7.5m0 0l3 3L22 7l-3-3m-3.5 3.5L19 4"/></svg>',
   info:    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.15" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9.2"/><line x1="12" y1="11.2" x2="12" y2="16.4"/><circle cx="12" cy="7.6" r="1.05" fill="currentColor" stroke="none"/></svg>',
   fresh:   '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round"><path d="M11.5 3.2 4 7.4v9.2l7.5 4.2 7.5-4.2V7.4L11.5 3.2Z"/><path d="M11.5 12 4 7.4"/><path d="M11.5 12 19 7.4"/><path d="M11.5 12v8.8"/><path d="M19.5 2.4v3.4M17.8 4.1h3.4" stroke-width="2.15"/></svg>',

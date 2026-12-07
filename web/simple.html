@@ -1832,7 +1832,7 @@ async function checkSimpleUpdates(showToast) {
   try {
     const r = await api('api/update/check');
     if (r && r.ok) {
-      const cur = r.current || '1.0.6.4';
+      const cur = r.current || '1.0.6.5';
       const lat = r.latest || cur;
       if (chip) chip.textContent = 'v' + cur;
       if (r.update_available) {
