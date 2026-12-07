@@ -44,7 +44,9 @@ func isHostOnlyEndpoint(method, path string) bool {
 		path == "/api/setup/sync-master" ||
 		path == "/api/settings/address" ||
 		path == "/api/users/viewer" ||
-		path == "/api/backup/restore" {
+		path == "/api/backup/restore" ||
+		path == "/api/setup/restore" ||
+		path == "/api/setup/inspect-backup" {
 		return true
 	}
 	if strings.HasPrefix(path, "/api/local/") && path != "/api/local/stats" {

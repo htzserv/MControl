@@ -316,3 +316,83 @@ func (s *Store) SelectiveRestore(srcDBPath string, srcKey []byte, secs map[strin
 	}
 	return restored, nil
 }
+
+// BackupDBSummary contains verified integrity & inventory metadata extracted directly from a SQLite backup.
+type BackupDBSummary struct {
+	IntegrityOK   bool   `json:"integrity_ok"`
+	Servers       int    `json:"servers"`
+	Tunnels       int    `json:"tunnels"`
+	Monitors      int    `json:"monitors"`
+	SSHProfiles   int    `json:"ssh_profiles"`
+	PortProfiles  int    `json:"port_profiles"`
+	Users         int    `json:"users"`
+	PanelName     string `json:"panel_name,omitempty"`
+	PanelPort     string `json:"panel_port,omitempty"`
+	WebPath       string `json:"web_path,omitempty"`
+	ListenDomain  string `json:"listen_domain,omitempty"`
+	StrictDomain  bool   `json:"strict_domain,omitempty"`
+	HasOutbound   bool   `json:"has_outbound,omitempty"`
+	HasTelegram   bool   `json:"has_telegram,omitempty"`
+}
+
+// SnapshotFile creates a clean, WAL-free SQLite snapshot of any SQLite database file using VACUUM INTO.
+func SnapshotFile(srcDBPath, dstDBPath string) error {
+	src, err := sql.Open("sqlite", srcDBPath)
+	if err != nil {
+		return err
+	}
+	defer src.Close()
+	_, _ = src.Exec("PRAGMA busy_timeout=5000;")
+	q := "VACUUM INTO '" + strings.ReplaceAll(dstDBPath, "'", "''") + "'"
+	_, err = src.Exec(q)
+	return err
+}
+
+// InspectSQLiteBackup runs PRAGMA quick_check and reads exact table counts and panel endpoint settings.
+func InspectSQLiteBackup(dbPath string) (BackupDBSummary, error) {
+	var out BackupDBSummary
+	conn, err := sql.Open("sqlite", dbPath)
+	if err != nil {
+		return out, fmt.Errorf("open sqlite backup: %w", err)
+	}
+	defer conn.Close()
+
+	var qc string
+	if err := conn.QueryRow("PRAGMA quick_check").Scan(&qc); err != nil {
+		return out, fmt.Errorf("sqlite integrity check failed: %w", err)
+	}
+	if !strings.EqualFold(strings.TrimSpace(qc), "ok") {
+		return out, fmt.Errorf("corrupt sqlite database: %s", qc)
+	}
+	out.IntegrityOK = true
+
+	countTbl := func(tbl string) int {
+		var c int
+		_ = conn.QueryRow("SELECT COUNT(*) FROM " + tbl).Scan(&c)
+		return c
+	}
+	out.Servers = countTbl("servers")
+	out.Tunnels = countTbl("tunnels")
+	out.Monitors = countTbl("monitors")
+	out.SSHProfiles = countTbl("ssh_profiles")
+	out.PortProfiles = countTbl("port_profiles")
+	out.Users = countTbl("users")
+
+	getSet := func(k string) string {
+		var v string
+		_ = conn.QueryRow("SELECT value FROM settings WHERE key=?", k).Scan(&v)
+		return strings.TrimSpace(v)
+	}
+	out.PanelName = getSet("panel_name")
+	out.PanelPort = getSet("panel_port")
+	out.WebPath = strings.Trim(getSet("web_path"), "/")
+	out.ListenDomain = strings.ToLower(getSet("listen_domain"))
+	out.StrictDomain = getSet("strict_domain") == "1"
+	if ob := getSet("master_outbound_json"); ob != "" && strings.Contains(ob, `"enabled":true`) {
+		out.HasOutbound = true
+	}
+	if tg := getSet("telegram_bot_json"); tg != "" && strings.Contains(tg, `"enabled":true`) {
+		out.HasTelegram = true
+	}
+	return out, nil
+}

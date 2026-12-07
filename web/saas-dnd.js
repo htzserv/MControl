@@ -2,6 +2,8 @@
 (function () {
   'use strict';
 
+  // Feature flag: keep all Multi-Tenant / SaaS code intact, hidden from UI until re-enabled
+  if (typeof window.MC_SHOW_MULTI_TENANT_UI === 'undefined') window.MC_SHOW_MULTI_TENANT_UI = false;
   var SAAS_ME = null;
   var SAAS_ORDER = { servers: [], tunnels: [] };
   var dndDraggingEl = null;
@@ -101,7 +103,7 @@
 
     if (!SAAS_ME) return;
     var isSuper = SAAS_ME.role === 'superadmin' && !SAAS_ME.impersonating;
-    var tenantsOn = SAAS_ME.tenants_enabled !== false;
+    var tenantsOn = !!window.MC_SHOW_MULTI_TENANT_UI && (SAAS_ME.tenants_enabled !== false);
     if (saasBtn) saasBtn.style.display = (isSuper && tenantsOn) ? 'inline-flex' : 'none';
     var defThBtn = document.getElementById('btn-set-default-theme');
     if (defThBtn) defThBtn.style.display = (isSuper && tenantsOn) ? 'inline-flex' : 'none';

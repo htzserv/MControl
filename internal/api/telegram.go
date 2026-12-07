@@ -275,27 +275,45 @@ func (h *Handler) buildBackupZipBytes() ([]byte, string, error) {
 		name string
 		data []byte
 	}{{"mcontrol.db", dbBytes}, {".secret.key", keyBytes}}
-	hasCerts := false
-	if b, err := os.ReadFile(filepath.Join(h.store.DataDir(), "tls.crt")); err == nil {
-		entries = append(entries, struct{ name string; data []byte }{"tls.crt", b})
-		hasCerts = true
+	hasPanelSSL := false
+	sbCnt := 0
+	if bCrt, e1 := os.ReadFile(filepath.Join(h.store.DataDir(), "tls.crt")); e1 == nil && len(bCrt) > 0 {
+		if bKey, e2 := os.ReadFile(filepath.Join(h.store.DataDir(), "tls.key")); e2 == nil && len(bKey) > 0 {
+			entries = append(entries, struct{ name string; data []byte }{"tls.crt", bCrt})
+			entries = append(entries, struct{ name string; data []byte }{"tls.key", bKey})
+			hasPanelSSL = true
+		}
 	}
-	if b, err := os.ReadFile(filepath.Join(h.store.DataDir(), "tls.key")); err == nil {
-		entries = append(entries, struct{ name string; data []byte }{"tls.key", b})
-	}
-	for _, sbEnt := range h.collectStorageBoxZipEntries(24 << 20) {
+	for _, sbEnt := range h.collectStorageBoxZipEntries(20 << 20) {
 		entries = append(entries, struct{ name string; data []byte }{sbEnt.name, sbEnt.data})
-		hasCerts = true
+		sbCnt++
+	}
+	tBlobs, tCnt := h.collectSaaSTenantZipEntries(16 << 20)
+	for _, tb := range tBlobs {
+		entries = append(entries, struct{ name string; data []byte }{tb.name, tb.data})
 	}
 	secsList := []string{"servers", "tunnels", "monitors", "settings"}
-	if hasCerts {
+	if hasPanelSSL || sbCnt > 0 {
 		secsList = append(secsList, "ssl")
 	}
+	if len(tBlobs) > 0 {
+		secsList = append(secsList, "tenants")
+	}
+	var sumPtr *db.BackupDBSummary
+	if s, serr := db.InspectSQLiteBackup(snap); serr == nil {
+		sumPtr = &s
+	}
 	if metaB, merr := json.MarshalIndent(backupMeta{
-		Version:   version.Current,
-		Full:      true,
-		Sections:  secsList,
-		CreatedAt: time.Now().Unix(),
+		Version:         version.Current,
+		Full:            true,
+		Sections:        secsList,
+		CreatedAt:       time.Now().Unix(),
+		SHA256DB:        sha256HexBytes(dbBytes),
+		SHA256Key:       sha256HexBytes(keyBytes),
+		HasPanelSSL:     hasPanelSSL,
+		StorageBoxFiles: sbCnt,
+		TenantsCount:    tCnt,
+		Summary:         sumPtr,
 	}, "", "  "); merr == nil {
 		entries = append(entries, struct{ name string; data []byte }{"backup-meta.json", metaB})
 	}
@@ -986,11 +1004,11 @@ func (h *Handler) applyRestoreZipFromPath(zipPath string) error {
 		return err
 	}
 	var dbData, keyData, certData, tlsKeyData []byte
-	var sbBlobs []backupZipBlob
+	var sbBlobs, saasBlobs []backupZipBlob
 	for _, f := range zr.File {
 		switch {
 		case f.Name == "mcontrol.db":
-			dbData, err = readZipEntry(f, 64<<20)
+			dbData, err = readZipEntry(f, 128<<20)
 		case f.Name == ".secret.key":
 			keyData, err = readZipEntry(f, 4096)
 		case f.Name == "tls.crt":
@@ -999,9 +1017,15 @@ func (h *Handler) applyRestoreZipFromPath(zipPath string) error {
 			tlsKeyData, err = readZipEntry(f, 256<<10)
 		case strings.HasPrefix(f.Name, "storage-box/") && !strings.HasSuffix(f.Name, "/"):
 			var b []byte
-			b, err = readZipEntry(f, 25<<20)
+			b, err = readZipEntry(f, 50<<20)
 			if err == nil {
 				sbBlobs = append(sbBlobs, backupZipBlob{name: f.Name, data: b})
+			}
+		case strings.HasPrefix(f.Name, "saas/") && !strings.HasSuffix(f.Name, "/"):
+			var b []byte
+			b, err = readZipEntry(f, 64<<20)
+			if err == nil {
+				saasBlobs = append(saasBlobs, backupZipBlob{name: f.Name, data: b})
 			}
 		}
 		if err != nil {
@@ -1019,12 +1043,23 @@ func (h *Handler) applyRestoreZipFromPath(zipPath string) error {
 	if err := os.WriteFile(tmpDB, dbData, 0600); err != nil {
 		return err
 	}
+	sum, qerr := db.InspectSQLiteBackup(tmpDB)
+	if qerr != nil {
+		_ = os.Remove(tmpDB)
+		return fmt.Errorf("backup DB integrity check failed: %w", qerr)
+	}
 	if len(certData) > 0 && len(tlsKeyData) > 0 {
 		_ = os.WriteFile(filepath.Join(h.store.DataDir(), "tls.crt"), certData, 0600)
 		_ = os.WriteFile(filepath.Join(h.store.DataDir(), "tls.key"), tlsKeyData, 0600)
 	}
 	if len(sbBlobs) > 0 {
-		_ = h.restoreStorageBoxZipEntries(sbBlobs)
+		_ = h.restoreStorageBoxZipEntries(sbBlobs, true)
+	}
+	if len(saasBlobs) > 0 {
+		_ = h.restoreSaaSTenantZipEntries(saasBlobs, true)
+	}
+	if sum.PanelPort != "" {
+		reconcileRestoredMasterHost(sum.PanelPort)
 	}
 	return h.store.ReplaceFiles(tmpDB, keyData)
 }

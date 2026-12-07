@@ -5383,7 +5383,7 @@ body.tp-srv-grid #tab-servers .srv-row-wrap.open {
 }
 
 /* ═══════════════════════════════════════════════════════════════════════════
-   MControl v1.0.5.27 — Comprehensive Responsive & Mobile-First Layout System
+   MControl v1.0.5.31 — Comprehensive Responsive & Mobile-First Layout System
    ═══════════════════════════════════════════════════════════════════════════ */
 html, body {
   max-width: 100%;
@@ -13540,7 +13540,7 @@ body.light-mode .srv-vbtn.v-reinstalled {
 .ri-choice-btn span { font-size: .74rem; color: var(--muted); line-height: 1.45; }
 
 
-/* ═════════ v1.0.5.27 WEB-APP & PWA LAYERING, RTL, SAFE-AREA & LIGHT-MODE POLISH ═════════ */
+/* ═════════ v1.0.5.31 WEB-APP & PWA LAYERING, RTL, SAFE-AREA & LIGHT-MODE POLISH ═════════ */
 /* 1. Harmonized z-index hierarchy:
       #chrome = 1000 < floating pills/drawer/toasts (1040-1060) < ALL modals & sidebars (1120-2000) < Login/Setup (3000) */
 #btn-mc-act-center.mc-notif-fab {
@@ -13560,8 +13560,35 @@ body.light-mode .srv-vbtn.v-reinstalled {
   inset-inline-end: auto !important;
   left: 18px !important;
   right: auto !important;
-  z-index: 1060 !important;
+  z-index: 4200 !important;
   bottom: calc(64px + env(safe-area-inset-bottom, 0px)) !important;
+}
+.login-err-box {
+  display: none;
+  margin: 0 0 11px;
+  padding: 9px 12px;
+  border-radius: 12px;
+  font-size: .78rem;
+  font-weight: 700;
+  text-align: start;
+  color: #fecaca;
+  background: rgba(239, 68, 68, .16);
+  border: 1.3px solid rgba(239, 68, 68, .55);
+}
+body.light-mode .login-err-box {
+  color: #b91c1c;
+  background: rgba(239, 68, 68, .10);
+  border-color: rgba(220, 38, 38, .45);
+}
+.login-err-box.show {
+  display: block;
+  animation: mcLoginShake .28s ease;
+}
+@keyframes mcLoginShake {
+  0%, 100% { transform: translateX(0); }
+  25% { transform: translateX(-5px); }
+  50% { transform: translateX(5px); }
+  75% { transform: translateX(-3px); }
 }
 
 /* 2. Physical right-locking for .tab-settings-fab, .fab-tun & #m4-srv-rep-dock so RTL Persian NEVER collides with bottom-left Notification Center */
@@ -13685,7 +13712,7 @@ body.light-mode .ri-del-lbl { color: #dc2626; }
 }
 
 
-/* ═════════ v1.0.5.27 60FPS ANIMATION PERF & EXACT SPEED/PING UNIT CASING ═════════ */
+/* ═════════ v1.0.5.31 60FPS ANIMATION PERF & EXACT SPEED/PING UNIT CASING ═════════ */
 /* 1. Pure GPU-composited slide-up for #mc-act-center (zero max-height layout thrashing; zero blur cost when closed) */
 #mc-act-center {
   max-height: none !important;
@@ -13718,7 +13745,7 @@ body.light-mode .ri-del-lbl { color: #dc2626; }
 }
 
 
-/* ═════════ v1.0.5.27 SERVERS TAB 60FPS GPU & LAYOUT CONTAINMENT ═════════ */
+/* ═════════ v1.0.5.31 SERVERS TAB 60FPS GPU & LAYOUT CONTAINMENT ═════════ */
 /* 1. Eliminate 100+ nested backdrop-filter layers on server cards & action buttons */
 .srv-row-wrap {
   backdrop-filter: none !important;
@@ -13766,7 +13793,7 @@ body:not(.tp-srv-noanim).tp-srv-grid #tab-servers .srv-row-wrap.srv-anim-close {
 }
 
 
-/* ═════════ v1.0.5.27 INLINE DUAL SPEEDTEST (IRAN + FOREIGN) IN SERVER CARD ═════════ */
+/* ═════════ v1.0.5.31 INLINE DUAL SPEEDTEST (IRAN + FOREIGN) IN SERVER CARD ═════════ */
 .srv-spd-head {
   display: flex;
   align-items: center;
@@ -13858,7 +13885,7 @@ body:not(.tp-srv-noanim).tp-srv-grid #tab-servers .srv-row-wrap.srv-anim-close {
 .srv-spd-val.is-run { color: var(--yellow, #f59e0b); }
 
 
-/* ═════════ v1.0.5.27 EDIT SERVER: ALL / CUSTOM A-RECORD DOMAIN PICKER ═════════ */
+/* ═════════ v1.0.5.31 EDIT SERVER: ALL / CUSTOM A-RECORD DOMAIN PICKER ═════════ */
 .m4-rep-dom-head {
   display: flex;
   align-items: center;
@@ -14404,6 +14431,16 @@ body:not(.tp-srv-noanim).tp-srv-grid #tab-servers .srv-row-wrap.srv-anim-close {
     </div>
     <button type="submit" class="btn btn-sky" id="btn-setup-go" style="width:100%; justify-content:center;" data-i18n="btn_setup">Save &amp; launch panel</button>
     </form>
+
+    <div id="setup-clone-box" style="margin-top:16px; padding-top:14px; border-top:1px solid var(--border);">
+      <div style="font-size:.78rem; font-weight:800; color:var(--green, #10b981); margin-bottom:6px; text-align:center;" id="su-clone-hdr">📦 Migrating from Another Server? Restore Full Backup (.zip)</div>
+      <input type="file" id="su-clone-file" accept=".zip,.db" style="display:none;" onchange="suOnCloneFilePicked(this)">
+      <div class="m4-dropzone" id="su-clone-drop" onclick="$('su-clone-file').click()" style="padding:10px 12px;">
+        <div style="font-size:.78rem; font-weight:800; color:var(--accent);" id="su-clone-fname">⬆ Select Previous Server Backup (.zip)</div>
+        <div class="hint mono" id="su-clone-meta" style="margin:3px 0 0; font-size:.69rem;">Clones DB, Passwords, Tunnels, SSL, Storage Box, Port &amp; Web Path 1:1</div>
+      </div>
+      <button type="button" class="btn btn-ok" id="btn-su-clone-go" style="display:none; width:100%; justify-content:center; margin-top:8px;" onclick="suRunFullCloneRestore()">🚀 Restore &amp; Clone Entire Server</button>
+    </div>
     <div id="setup-result" style="display:none; margin-top:16px; text-align:center;">
       <div class="b-ok badge" style="margin-bottom:8px;" data-i18n="setup_done">Setup complete! Restarting panel...</div>
       <div class="hint" style="margin-bottom:6px;" data-i18n="setup_url">Your permanent MControl URL:</div>
@@ -14453,12 +14490,12 @@ body:not(.tp-srv-noanim).tp-srv-grid #tab-servers .srv-row-wrap.srv-anim-close {
         <div class="field in-ico-wrap">
           <label class="sr-only" for="l-user">Username</label>
           <svg class="in-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
-          <input id="l-user" name="username" type="text" data-i18n-ph="ph_user" placeholder="Username" value="" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" required>
+          <input id="l-user" name="username" type="text" oninput="if($('login-err'))$('login-err').classList.remove('show')" data-i18n-ph="ph_user" placeholder="Username" value="" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" required>
         </div>
         <div class="field in-ico-wrap">
           <label class="sr-only" for="l-pass">Password</label>
           <svg class="in-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
-          <input id="l-pass" name="password" type="password" data-i18n-ph="ph_pass" placeholder="Password" autocomplete="current-password" required>
+          <input id="l-pass" name="password" type="password" oninput="if($('login-err'))$('login-err').classList.remove('show')" data-i18n-ph="ph_pass" placeholder="Password" autocomplete="current-password" required>
           <button type="button" class="in-eye" aria-label="Toggle password visibility" title="Show / Hide Password" onclick="const i=$('l-pass'); i.type=i.type==='password'?'text':'password';">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
           </button>
@@ -14469,6 +14506,7 @@ body:not(.tp-srv-noanim).tp-srv-grid #tab-servers .srv-row-wrap.srv-anim-close {
           <input id="l-2fa" name="one-time-code" class="mono" placeholder="6-digit 2FA Code" inputmode="numeric" maxlength="6" autocomplete="one-time-code" disabled>
         </div>
 
+        <div id="login-err" class="login-err-box" role="alert"></div>
         <button type="submit" class="btn btn-sky btn-login-go" id="btn-login" data-i18n="btn_login">Sign in</button>
       </form>
 
@@ -14506,7 +14544,7 @@ body:not(.tp-srv-noanim).tp-srv-grid #tab-servers .srv-row-wrap.srv-anim-close {
       <div class="login-theme-drawer" id="login-apk-drawer" style="text-align:start;">
         <div class="flexw" style="justify-content:space-between; margin-bottom:8px;">
           <span style="font-size:.75rem; font-weight:800; color:var(--accent);" id="login-apk-title"><span class="mc-vi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="2" width="14" height="20" rx="2"/><line x1="12" y1="18" x2="12.01" y2="18"/></svg></span> Download MControl Android App</span>
-          <span class="badge b-ok mono" style="font-size:.64rem;">v1.0.5.27</span>
+          <span class="badge b-ok mono" style="font-size:.64rem;">v1.0.5.31</span>
         </div>
         <div style="display:grid; grid-template-columns:1fr 1fr; gap:6px;">
           <a id="lapk-stable-ir" class="btn btn-sky btn-sm" style="text-align:center; text-decoration:none; font-size:.72rem; padding:7px 8px;" href="https://c107328.parspack.net/c107328/MControl/MControl-Android-latest.apk" target="_blank" rel="noopener">🇮🇷 Stable (Iran)</a>
@@ -14548,7 +14586,7 @@ body:not(.tp-srv-noanim).tp-srv-grid #tab-servers .srv-row-wrap.srv-anim-close {
     </div>
     <button type="button" class="ver-bubble" id="nav-ver-bubble" onclick="openUpdateModal()" title="Version &amp; Updates">
       <span class="ver-dot" id="nav-ver-dot"></span>
-      <span class="mono" id="nav-ver-lbl">v1.0.5.27</span>
+      <span class="mono" id="nav-ver-lbl">v1.0.5.31</span>
       <span class="ver-upd-drawer" id="nav-ver-drawer">
         <span class="ver-upd-sep">•</span>
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5"/><path d="m5 12 7-7 7 7"/></svg>
@@ -15203,6 +15241,10 @@ body:not(.tp-srv-noanim).tp-srv-grid #tab-servers .srv-row-wrap.srv-anim-close {
                 <span class="m4-bak-item-l"><input type="checkbox" class="m4-bk-sec" value="ssl" checked onchange="m4BakSyncFull('bk')"><span><span class="mc-vi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg></span> <span id="m4-bk-i-ssl">SSL Certificate</span></span></span>
                 <span class="m4-bak-sub mono">tls.crt + tls.key + Storage Box</span>
               </label>
+              <label class="m4-bak-item" id="m4-bk-row-tenants" style="display:none;">
+                <span class="m4-bak-item-l"><input type="checkbox" class="m4-bk-sec" value="tenants" checked onchange="m4BakSyncFull('bk')"><span>👥 <span id="m4-bk-i-ten">SaaS Tenants</span></span></span>
+                <span class="m4-bak-sub mono">Multi-Tenant DBs &amp; Keys</span>
+              </label>
             </div>
 
             <button type="button" class="btn btn-sky" id="m4-btn-do-bak" style="width:100%; justify-content:center; margin-top:auto;" onclick="m4RunModularBackup()">⬇ Download Backup (.zip)</button>
@@ -15246,6 +15288,10 @@ body:not(.tp-srv-noanim).tp-srv-grid #tab-servers .srv-row-wrap.srv-anim-close {
               <label class="m4-bak-item" id="m4-rs-row-ssl">
                 <span class="m4-bak-item-l"><input type="checkbox" class="m4-rs-sec" value="ssl" checked onchange="m4BakSyncFull('rs')"><span><span class="mc-vi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg></span> <span id="m4-rs-i-ssl">SSL Certificate</span></span></span>
                 <span class="m4-bak-sub" id="m4-rs-st-ssl">—</span>
+              </label>
+              <label class="m4-bak-item" id="m4-rs-row-tenants" style="display:none;">
+                <span class="m4-bak-item-l"><input type="checkbox" class="m4-rs-sec" value="tenants" checked onchange="m4BakSyncFull('rs')"><span>👥 <span id="m4-rs-i-ten">SaaS Tenants</span></span></span>
+                <span class="m4-bak-sub" id="m4-rs-st-tenants">—</span>
               </label>
             </div>
 
@@ -15774,7 +15820,7 @@ body:not(.tp-srv-noanim).tp-srv-grid #tab-servers .srv-row-wrap.srv-anim-close {
               <div class="field"><label data-i18n="set_probe">Auto-probe every N minutes (0 = off)</label><input id="set-probe" type="number" min="0" max="1440" value="0"></div>
             </div>
             <label class="check"><input type="checkbox" id="set-beta"><span>Enable Beta Builds (Rolling GitHub Actions Pre-Releases)</span></label>
-            <label class="check"><input type="checkbox" id="set-tenants"><span>Enable Multi-Tenant (Tenants / SaaS Mode)</span></label>
+            <label class="check" id="set-tenants-wrap" style="display:none;"><input type="checkbox" id="set-tenants"><span>Enable Multi-Tenant (Tenants / SaaS Mode)</span></label>
             <label class="check"><input type="checkbox" id="set-unv"><span data-i18n="set_unverified">Allow updates without a .sha256 file (not recommended)</span></label>
             <button class="btn btn-sky" id="btn-save-settings" data-i18n="btn_save_settings">Save settings</button>
           </div>
@@ -15815,7 +15861,7 @@ body:not(.tp-srv-noanim).tp-srv-grid #tab-servers .srv-row-wrap.srv-anim-close {
                 <h4 style="color:var(--accent); margin:0;" id="apk-card-title"><span class="mc-vi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="2" width="14" height="20" rx="2"/><line x1="12" y1="18" x2="12.01" y2="18"/></svg></span> MControl Android App (APK)</h4>
                 <div class="hint" style="margin:3px 0 0;" id="apk-card-sub">Download native MControl Android app — Stable &amp; Rolling Beta from Iran Mirror or GitHub.</div>
               </div>
-              <span class="badge b-ok mono" id="apk-card-ver">v1.0.5.27</span>
+              <span class="badge b-ok mono" id="apk-card-ver">v1.0.5.31</span>
             </div>
             <div class="row2" style="gap:12px;">
               <!-- Stable Channel -->
@@ -26262,7 +26308,7 @@ async function restoreBackupFromOverview() {
     const fd = new FormData(); fd.append('file', inp.files[0]);
     const r = await fetch('api/backup/restore', { method: 'POST', headers: { Authorization: 'Bearer ' + token }, body: fd });
     const res = await r.json();
-    if (res.ok) { toast(res.message || 'OK'); setTimeout(() => location.reload(), 3000); }
+    if (res.ok) { toast(res.message || 'OK'); if (typeof mcHandlePostRestoreRedirect === 'function') mcHandlePostRestoreRedirect(res); else setTimeout(() => location.reload(), 3000); }
     else { toast(res.error || 'Restore failed', true); btn.disabled = false; btn.textContent = label; }
   } catch (e) { toast(t('err_network'), true); btn.disabled = false; btn.textContent = label; }
 }
@@ -26276,7 +26322,7 @@ async function restoreBackup() {
     const fd = new FormData(); fd.append('file', inp.files[0]);
     const r = await fetch('api/backup/restore', { method: 'POST', headers: { Authorization: 'Bearer ' + token }, body: fd });
     const res = await r.json();
-    if (res.ok) { toast(res.message || 'OK'); setTimeout(() => location.reload(), 3000); }
+    if (res.ok) { toast(res.message || 'OK'); if (typeof mcHandlePostRestoreRedirect === 'function') mcHandlePostRestoreRedirect(res); else setTimeout(() => location.reload(), 3000); }
     else { toast(res.error || 'Restore failed', true); btn.disabled = false; btn.textContent = label; }
   } catch (e) { toast(t('err_network'), true); btn.disabled = false; btn.textContent = label; }
 }
@@ -26625,6 +26671,7 @@ function enterApp() {
 }
 async function login() {
   const btn = $('btn-login'); btn.disabled = true;
+  if ($('login-err')) $('login-err').classList.remove('show');
   const passEl = $('l-pass');
   if (passEl && passEl.type !== 'password') passEl.type = 'password';
   const uVal = ($('l-user') ? $('l-user').value : '').trim();
@@ -26653,11 +26700,39 @@ async function login() {
       } catch (e) {}
       setTimeout(() => { if ($('l-pass')) $('l-pass').value = ''; }, 1500);
     } else {
+      const fa = (typeof lang !== 'undefined' && lang === 'fa');
+      const rawErr = String(res.error || '').trim();
+      const lowErr = rawErr.toLowerCase();
+      let dispErr = rawErr || (fa ? 'ورود ناموفق بود' : 'Login failed');
+      if (lowErr === 'invalid credentials') {
+        dispErr = fa ? '✖ نام کاربری یا رمز عبور اشتباه است' : '✖ Invalid username or password';
+      } else if (lowErr.includes('too many failed attempts')) {
+        dispErr = fa ? ('⏳ تلاش‌های ناموفق زیاد — ' + rawErr) : ('⏳ ' + rawErr);
+      } else if (lowErr.includes('invalid 2fa')) {
+        dispErr = fa ? '✖ کد تایید دو مرحله‌ای (2FA) اشتباه است' : '✖ Invalid 2FA code';
+      } else if (lowErr.includes('suspended')) {
+        dispErr = fa ? '✖ حساب کاربری شما غیرفعال شده است' : '✖ Account suspended by administrator';
+      } else if (lowErr.includes('expired')) {
+        dispErr = fa ? '✖ اعتبار اشتراک شما به پایان رسیده است' : '✖ Subscription expired';
+      }
       if (res.require_2fa && $('l-2fa-wrap')) {
         $('l-2fa-wrap').style.display = 'block';
         if ($('l-2fa')) { $('l-2fa').disabled = false; $('l-2fa').focus(); }
+        if (!rawErr || lowErr.includes('2fa')) {
+          dispErr = fa ? '🔐 کد ۶ رقمی تایید دو مرحله‌ای (2FA) را وارد کنید' : '🔐 Enter your 6-digit 2FA code';
+        }
+      } else if (passEl) {
+        passEl.focus();
+        passEl.select();
       }
-      toast(res.error || 'Login failed', true);
+      const errBox = $('login-err');
+      if (errBox) {
+        errBox.textContent = dispErr;
+        errBox.classList.remove('show');
+        void errBox.offsetWidth;
+        errBox.classList.add('show');
+      }
+      toast(dispErr, true);
     }
   } finally { btn.disabled = false; }
 }
@@ -36647,7 +36722,10 @@ function m4BakToggleFull(side, checked) {
 let _m4RestoreArchiveFull = false;
 
 function m4BakSyncFull(side) {
-  const boxes = [...document.querySelectorAll('.m4-' + side + '-sec')];
+  const boxes = [...document.querySelectorAll('.m4-' + side + '-sec')].filter(b => {
+    const row = b.closest('.m4-bak-item');
+    return !row || row.style.display !== 'none';
+  });
   const enabled = boxes.filter(b => !b.disabled);
   const picked = enabled.filter(b => b.checked);
   const fullEl = $('m4-' + side + '-full');
@@ -36723,11 +36801,21 @@ async function m4OnRestoreFilePicked(inp) {
     }
     const avail = new Set(r.sections || []);
     _m4RestoreAvail = avail;
-    $('m4-rs-fmeta').textContent = (r.full ? (fa ? 'فول بکاپ' : 'Full Backup') : (fa ? 'بکاپ انتخابی' : 'Partial Backup'))
+    const sm = r.summary || {};
+    const parts = [];
+    if (sm.servers) parts.push(`${sm.servers} ${fa ? 'سرور' : 'Srv'}`);
+    if (sm.tunnels) parts.push(`${sm.tunnels} ${fa ? 'تانل' : 'Tun'}`);
+    if (sm.monitors) parts.push(`${sm.monitors} ${fa ? 'مانیتور' : 'Mon'}`);
+    if (sm.ssh_profiles) parts.push(`${sm.ssh_profiles} SSH`);
+    if (r.has_panel_ssl) parts.push('SSL ✔');
+    if (r.storage_box_files) parts.push(`${r.storage_box_files} Box`);
+    if (window.MC_SHOW_MULTI_TENANT_UI && r.tenants_count) parts.push(`${r.tenants_count} ${fa ? 'کاربر SaaS' : 'Tenants'}`);
+    if (sm.panel_port) parts.push(`:${sm.panel_port}${sm.web_path ? '/' + sm.web_path : ''}`);
+    $('m4-rs-fmeta').textContent = (r.full ? (fa ? '✔ کلون کامل سرور' : '✔ Full Server Clone') : (fa ? 'بکاپ انتخابی' : 'Partial Backup'))
       + (r.version ? (' • v' + r.version) : '')
-      + ' • ' + (r.sections || []).join(', ');
+      + (parts.length ? (' • ' + parts.join(' · ')) : (' • ' + (r.sections || []).join(', ')));
 
-    ['servers', 'tunnels', 'monitors', 'settings', 'ssl'].forEach(sec => {
+    ['servers', 'tunnels', 'monitors', 'settings', 'ssl', 'tenants'].forEach(sec => {
       const has = avail.has(sec);
       const row = $('m4-rs-row-' + sec);
       const st = $('m4-rs-st-' + sec);
@@ -36781,7 +36869,7 @@ async function m4RunModularRestore() {
     if (r && r.ok) {
       toast('✔ ' + (r.message || 'Restored'));
       if (r.restarting) {
-        setTimeout(() => location.reload(), 2800);
+        mcHandlePostRestoreRedirect(r);
       } else {
         closeModal('backup-modal');
         if (typeof loadServers === 'function') loadServers();
@@ -36797,6 +36885,108 @@ async function m4RunModularRestore() {
     if (btn) { btn.disabled = false; btn.textContent = oldLbl; }
   }
 }
+
+function mcBuildRestoredUrl(r) {
+  try {
+    const proto = r.restored_https ? 'https:' : 'http:';
+    let host = location.hostname;
+    if (r.restored_domain && r.restored_strict_domain) {
+      host = r.restored_domain;
+    }
+    const port = r.restored_port ? String(r.restored_port).trim() : location.port;
+    const wp = r.restored_web_path ? ('/' + String(r.restored_web_path).replace(/^\/+|\/+$/g, '') + '/') : '/';
+    const stdPort = (proto === 'https:' && port === '443') || (proto === 'http:' && port === '80');
+    const portPart = (port && !stdPort) ? (':' + port) : '';
+    return `${proto}//${host}${portPart}${wp}`;
+  } catch (e) {
+    return location.href;
+  }
+}
+
+function mcHandlePostRestoreRedirect(r) {
+  const targetUrl = mcBuildRestoredUrl(r || {});
+  const fa = (typeof lang !== 'undefined' && lang === 'fa');
+  const box = $('setup-result');
+  if (box && $('setup-screen') && $('setup-screen').style.display !== 'none') {
+    box.style.display = 'block';
+    const a = $('setup-new-url');
+    if (a) { a.href = targetUrl; a.textContent = targetUrl; }
+  }
+  toast(fa
+    ? `✔ کلون کامل شد — انتقال خودکار به ${targetUrl}`
+    : `✔ Full server restored — redirecting to ${targetUrl}`);
+  setTimeout(() => { location.href = targetUrl; }, 3400);
+}
+
+let _suCloneFile = null;
+
+async function suOnCloneFilePicked(inp) {
+  const fa = (typeof lang !== 'undefined' && lang === 'fa');
+  if (!inp || !inp.files || !inp.files[0]) return;
+  const f = inp.files[0];
+  _suCloneFile = f;
+  if ($('su-clone-fname')) $('su-clone-fname').textContent = '📦 ' + f.name;
+  if ($('su-clone-meta')) $('su-clone-meta').textContent = fa ? 'در حال بررسی و تست سلامت دیتابیس...' : 'Inspecting archive & verifying SQLite integrity...';
+  if ($('btn-su-clone-go')) $('btn-su-clone-go').style.display = 'none';
+
+  const fd = new FormData();
+  fd.append('file', f);
+  try {
+    const res = await fetch('api/setup/inspect-backup', { method: 'POST', body: fd });
+    const r = await res.json().catch(() => ({ ok: false }));
+    if (!r || !r.ok || !r.has_db) {
+      if ($('su-clone-meta')) $('su-clone-meta').textContent = (r && r.error) || (fa ? 'فایل بکاپ معتبر نیست' : 'Invalid backup archive');
+      _suCloneFile = null;
+      return;
+    }
+    const sm = r.summary || {};
+    const parts = [];
+    if (sm.servers) parts.push(`${sm.servers} ${fa ? 'سرور' : 'Servers'}`);
+    if (sm.tunnels) parts.push(`${sm.tunnels} ${fa ? 'تانل' : 'Tunnels'}`);
+    if (sm.monitors) parts.push(`${sm.monitors} ${fa ? 'مانیتور' : 'Monitors'}`);
+    if (r.has_panel_ssl) parts.push('SSL ✔');
+    if (r.storage_box_files) parts.push(`${r.storage_box_files} Storage Box`);
+    if (window.MC_SHOW_MULTI_TENANT_UI && r.tenants_count) parts.push(`${r.tenants_count} SaaS`);
+    if (sm.panel_port) parts.push(`Port ${sm.panel_port}${sm.web_path ? ' /' + sm.web_path : ''}`);
+    if ($('su-clone-meta')) {
+      $('su-clone-meta').textContent = (fa ? '✔ تایید شد: ' : '✔ Verified: ') + (parts.join(' · ') || 'Full Backup');
+    }
+    if ($('btn-su-clone-go')) {
+      $('btn-su-clone-go').style.display = 'inline-flex';
+      $('btn-su-clone-go').textContent = fa ? '🚀 ریستور و کلون کامل سرور قبلی' : '🚀 Restore & Clone Entire Server';
+    }
+  } catch (e) {
+    if ($('su-clone-meta')) $('su-clone-meta').textContent = fa ? 'خطا در بررسی فایل' : 'Inspection failed';
+    _suCloneFile = null;
+  }
+}
+
+async function suRunFullCloneRestore() {
+  const fa = (typeof lang !== 'undefined' && lang === 'fa');
+  if (!_suCloneFile) return;
+  const btn = $('btn-su-clone-go');
+  if (btn) { btn.disabled = true; btn.textContent = fa ? '⏳ در حال کلون کردن سرور...' : '⏳ Cloning server...'; }
+  try {
+    const fd = new FormData();
+    fd.append('file', _suCloneFile);
+    fd.append('full', '1');
+    fd.append('sections', 'full');
+    const res = await fetch('api/setup/restore', { method: 'POST', body: fd });
+    const r = await res.json().catch(() => ({ ok: false }));
+    if (r && r.ok) {
+      if ($('setup-form')) $('setup-form').style.display = 'none';
+      if ($('setup-clone-box')) $('setup-clone-box').style.display = 'none';
+      mcHandlePostRestoreRedirect(r);
+    } else {
+      toast((r && r.error) || (fa ? 'خطا در ریستور بکاپ' : 'Restore failed'), true);
+      if (btn) { btn.disabled = false; btn.textContent = fa ? '🚀 ریستور و کلون کامل سرور قبلی' : '🚀 Restore & Clone Entire Server'; }
+    }
+  } catch (e) {
+    toast(fa ? 'خطای شبکه در ریستور' : 'Network error during restore', true);
+    if (btn) { btn.disabled = false; btn.textContent = fa ? '🚀 ریستور و کلون کامل سرور قبلی' : '🚀 Restore & Clone Entire Server'; }
+  }
+}
+
 </script>
 
 

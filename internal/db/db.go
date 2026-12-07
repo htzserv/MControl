@@ -311,6 +311,7 @@ func (s *Store) migrate() error {
 		"ALTER TABLE tunnels ADD COLUMN vip_targets TEXT NOT NULL DEFAULT ''",
 		"ALTER TABLE tunnels ADD COLUMN lb_mode TEXT NOT NULL DEFAULT 'none'",
 		"ALTER TABLE tunnels ADD COLUMN extra_json TEXT NOT NULL DEFAULT ''",
+		"UPDATE tunnels SET status='active' WHERE status='running'",
 	} {
 		_, _ = s.db.Exec(stmt)
 	}

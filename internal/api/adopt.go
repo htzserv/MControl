@@ -83,20 +83,24 @@ type rawMCUnit struct {
 }
 
 var (
-	mcUnitNumRe   = regexp.MustCompile(`mcontrol-tun-(\d+)`)
-	mcDescRe      = regexp.MustCompile(`(?i)Description=MControl\s+([A-Za-z0-9_+-]+)\s+Tunnel\s+\d+\s*\(([^)]+)\)`)
-	mcKVQuoteRe   = regexp.MustCompile(`(?m)^\s*([a-zA-Z0-9_]+)\s*=\s*"([^"]*)"`)
-	mcPortPairRe  = regexp.MustCompile(`"(\d{1,5})(?:=\d{1,5})?"`)
-	mcRHServiceRe = regexp.MustCompile(`\[(?:server|client)\.services\.p(\d{1,5})\]`)
-	mcPaqetAddrRe = regexp.MustCompile(`(?m)^\s*addr:\s*"?([^"\s#]+)"?`)
-	mcPaqetKeyRe  = regexp.MustCompile(`(?m)^\s*key:\s*"?([^"\s#]+)"?`)
-	mcPaqetLstRe  = regexp.MustCompile(`(?m)^\s*listen:\s*"?[^"\s:]*:(\d{1,5})"?`)
-	mcShRemoteRe  = regexp.MustCompile(`\bremote\s+([0-9a-fA-F.:]+)`)
-	mcShEndptRe   = regexp.MustCompile(`\bendpoint\s+(\[[^\]]+\]:\d+|[^:\s]+:\d+)`)
-	mcShSubnetRe  = regexp.MustCompile(`(10\.\d{1,3}\.\d{1,3})\.(1|2)/30`)
-	mcShDportRe   = regexp.MustCompile(`--dport\s+(\d{1,5})`)
-	mcShDstPortRe = regexp.MustCompile(`\bdstport\s+(\d{1,5})`)
-	mcShLstPortRe = regexp.MustCompile(`\blisten-port\s+(\d{1,5})`)
+	mcUnitNumRe       = regexp.MustCompile(`mcontrol-tun-(\d+)`)
+	mcDescRe          = regexp.MustCompile(`(?i)Description=MControl\s+([A-Za-z0-9_+-]+)(?:\s+v\d+)?\s+(?:Tunnel|Server|Client)\s+#?\d+\s*\(([^)]+)\)`)
+	mcKVQuoteRe       = regexp.MustCompile(`^\s*([a-zA-Z0-9_]+)\s*=\s*"([^"]*)"`)
+	mcTomlSectionRe   = regexp.MustCompile(`^\s*\[([^\]]+)\]`)
+	mcPortsStartRe    = regexp.MustCompile(`(?m)^\s*ports\s*=\s*\[`)
+	mcRHServiceRe     = regexp.MustCompile(`(?i)\[(?:server|client)\.services\.(?:(?:tcp|udp)[_-]|p)?(\d{1,5})\]`)
+	mcPaqetAddrRe     = regexp.MustCompile(`(?m)^\s*addr:\s*"?([^"\s#]+)"?`)
+	mcPaqetKeyRe      = regexp.MustCompile(`(?m)^\s*key:\s*"?([^"\s#]+)"?`)
+	mcPaqetLstRe      = regexp.MustCompile(`(?m)^\s*listen:\s*"?[^"\s:]*:(\d{1,5})"?`)
+	mcGostPwdRe       = regexp.MustCompile(`(?m)^\s*password:\s*"?([^"\s#]+)"?`)
+	mcGostFwdNameRe   = regexp.MustCompile(`(?m)^\s*-\s*name:\s*fwd-(?:tcp|udp)-(\d{1,5})\b`)
+	mcGostTransRe     = regexp.MustCompile(`(?m)^\s*type:\s*"?(tls|wss|mtls|mwss|grpc|quic)"?\s*$`)
+	mcShRemoteRe      = regexp.MustCompile(`\bremote\s+([0-9a-fA-F.:]+)`)
+	mcShEndptRe       = regexp.MustCompile(`\bendpoint\s+(\[[^\]]+\]:\d+|[^:\s]+:\d+)`)
+	mcShSubnetRe      = regexp.MustCompile(`(10\.\d{1,3}\.\d{1,3})\.(1|2)/30`)
+	mcShDportRe       = regexp.MustCompile(`--dport\s+(\d{1,5})`)
+	mcShDstPortRe     = regexp.MustCompile(`\bdstport\s+(\d{1,5})`)
+	mcShLstPortRe     = regexp.MustCompile(`\blisten-port\s+(\d{1,5})`)
 )
 
 func splitHostPortLoose(raw string) (string, int) {
@@ -107,12 +111,16 @@ func splitHostPortLoose(raw string) (string, int) {
 	if h, p, err := net.SplitHostPort(s); err == nil {
 		return strings.Trim(h, "[]"), atoiSafe(p)
 	}
-	// Fallback if no brackets or single colon
 	if idx := strings.LastIndex(s, ":"); idx > 0 {
 		h := strings.Trim(s[:idx], "[]")
 		p := atoiSafe(s[idx+1:])
 		if p > 0 {
 			return h, p
+		}
+	}
+	if idx := strings.Index(s, ":"); idx == 0 {
+		if p := atoiSafe(s[1:]); p > 0 {
+			return "", p
 		}
 	}
 	return strings.Trim(s, "[]"), 0
@@ -131,6 +139,98 @@ func isUsableRemoteIP(ipStr string) bool {
 		return false
 	}
 	return true
+}
+
+func formatPortSet(portSet map[int]bool) string {
+	if len(portSet) == 0 {
+		return ""
+	}
+	ps := make([]int, 0, len(portSet))
+	for p := range portSet {
+		if p > 0 && p <= 65535 {
+			ps = append(ps, p)
+		}
+	}
+	sort.Ints(ps)
+	ss := make([]string, len(ps))
+	for i, p := range ps {
+		ss[i] = strconv.Itoa(p)
+	}
+	return strings.Join(ss, ",")
+}
+
+// extractTomlArrayItems extracts all quoted string items from a TOML array (e.g. `ports = [...]`)
+// while properly ignoring `]` characters inside quoted strings such as "[::]:443=127.0.0.1:443".
+func extractTomlArrayItems(cfg string, startIdx int) []string {
+	var items []string
+	inQuote := false
+	escaped := false
+	var cur strings.Builder
+	for i := startIdx; i < len(cfg); i++ {
+		c := cfg[i]
+		if inQuote {
+			if escaped {
+				cur.WriteByte(c)
+				escaped = false
+				continue
+			}
+			if c == '\\' {
+				escaped = true
+				continue
+			}
+			if c == '"' {
+				inQuote = false
+				items = append(items, cur.String())
+				cur.Reset()
+				continue
+			}
+			cur.WriteByte(c)
+		} else {
+			if c == '"' {
+				inQuote = true
+				cur.Reset()
+			} else if c == ']' {
+				break
+			}
+		}
+	}
+	return items
+}
+
+// extractBackhaulPortToken parses any Backhaul port mapping entry such as:
+// "443", "443=443", "443=127.0.0.1:443", "[::]:443=127.0.0.1:443", "0.0.0.0:8443=[::1]:8443", "8000-8002=8000-8002"
+func extractBackhaulPortToken(raw string, portSet map[int]bool) {
+	s := strings.TrimSpace(raw)
+	if s == "" {
+		return
+	}
+	left := s
+	if eq := strings.Index(s, "="); eq >= 0 {
+		left = strings.TrimSpace(s[:eq])
+	}
+	if left == "" {
+		return
+	}
+	// Strip host prefix if present (e.g. "[::]:443" -> "443", "0.0.0.0:8443" -> "8443")
+	portPart := left
+	if colon := strings.LastIndex(left, ":"); colon >= 0 {
+		portPart = strings.TrimSpace(left[colon+1:])
+	}
+	if dash := strings.Index(portPart, "-"); dash > 0 {
+		a := atoiSafe(strings.TrimSpace(portPart[:dash]))
+		b := atoiSafe(strings.TrimSpace(portPart[dash+1:]))
+		if a > 0 && b >= a && (b-a) <= 256 {
+			for p := a; p <= b; p++ {
+				portSet[p] = true
+			}
+		} else if a > 0 {
+			portSet[a] = true
+		}
+		return
+	}
+	if p := atoiSafe(portPart); p > 0 && p <= 65535 {
+		portSet[p] = true
+	}
 }
 
 func parseMControlScan(out string, srv *db.Server) []DetectedMCTunnel {
@@ -250,7 +350,7 @@ func parseMControlScan(out string, srv *db.Server) []DetectedMCTunnel {
 			}
 		}
 
-		// Parse Description & ExecStart from systemd service
+		// Parse Panel-ID & Description from systemd service
 		for _, sln := range strings.Split(ru.Service, "\n") {
 			sln = strings.TrimSpace(sln)
 			if strings.HasPrefix(sln, "# MControl-Panel-ID:") {
@@ -259,7 +359,10 @@ func parseMControlScan(out string, srv *db.Server) []DetectedMCTunnel {
 			}
 		}
 		if m := mcDescRe.FindStringSubmatch(ru.Service); len(m) == 3 {
-			dt.Engine = strings.ToLower(strings.TrimSpace(m[1]))
+			engTok := strings.ToLower(strings.TrimSpace(m[1]))
+			if engTok != "kernel" {
+				dt.Engine = engTok
+			}
 			dt.Name = strings.TrimSpace(m[2])
 		}
 		lowSvc := strings.ToLower(ru.Service)
@@ -267,12 +370,18 @@ func parseMControlScan(out string, srv *db.Server) []DetectedMCTunnel {
 			switch {
 			case strings.Contains(lowSvc, "rathole"):
 				dt.Engine = "rathole"
+			case strings.Contains(lowSvc, "gost"):
+				dt.Engine = "gost"
 			case strings.Contains(lowSvc, "paqet"):
 				dt.Engine = "paqet"
 			case strings.Contains(lowSvc, "backhaul") || strings.Contains(lowSvc, "/bh ") || strings.Contains(lowSvc, "bh -c"):
 				dt.Engine = "backhaul"
 			case ru.CfgExt == "yaml":
-				dt.Engine = "paqet"
+				if strings.Contains(ru.CfgBody, "chains:") || strings.Contains(ru.CfgBody, "mc-relay") || strings.Contains(ru.CfgBody, "forwarder:") {
+					dt.Engine = "gost"
+				} else {
+					dt.Engine = "paqet"
+				}
 			case ru.CfgExt == "sh":
 				dt.Engine = "gre"
 			default:
@@ -288,24 +397,84 @@ func parseMControlScan(out string, srv *db.Server) []DetectedMCTunnel {
 			} else if strings.Contains(cfg, "[client]") {
 				dt.Side = "foreign"
 			}
-			kvs := map[string]string{}
-			for _, m := range mcKVQuoteRe.FindAllStringSubmatch(cfg, -1) {
-				if len(m) == 3 {
-					kvs[strings.ToLower(m[1])] = m[2]
+			// Section-aware TOML parser so [server.services.*] bind_addr NEVER overwrites [server] bind_addr!
+			portSet := map[int]bool{}
+			curSec := ""
+			var rootBindAddr, rootRemoteAddr, rootTransport, rootToken, rhTransportType string
+
+			for _, rawLine := range strings.Split(cfg, "\n") {
+				line := strings.TrimSpace(rawLine)
+				if line == "" || strings.HasPrefix(line, "#") {
+					continue
+				}
+				if sm := mcTomlSectionRe.FindStringSubmatch(line); len(sm) == 2 {
+					curSec = strings.ToLower(strings.TrimSpace(sm[1]))
+					// Extract Rathole service port from section header: [server.services.tcp_6431] / [client.services.udp_443] / [server.services.p443]
+					if rm := mcRHServiceRe.FindStringSubmatch(line); len(rm) == 2 {
+						if p := atoiSafe(rm[1]); p > 0 {
+							portSet[p] = true
+						}
+					}
+					continue
+				}
+				km := mcKVQuoteRe.FindStringSubmatch(line)
+				if len(km) != 3 {
+					continue
+				}
+				k := strings.ToLower(km[1])
+				v := km[2]
+
+				isSvcSec := strings.HasPrefix(curSec, "server.services.") || strings.HasPrefix(curSec, "client.services.")
+				isTransSec := curSec == "server.transport" || curSec == "client.transport"
+				isRootSec := curSec == "" || curSec == "server" || curSec == "client"
+
+				if isSvcSec {
+					if k == "bind_addr" || k == "local_addr" {
+						_, sp := splitHostPortLoose(v)
+						if sp > 0 {
+							portSet[sp] = true
+						}
+					}
+					continue
+				}
+				if isTransSec && k == "type" && v != "" {
+					rhTransportType = strings.ToLower(v)
+					continue
+				}
+				if isRootSec {
+					switch k {
+					case "transport":
+						if rootTransport == "" {
+							rootTransport = strings.ToLower(v)
+						}
+					case "token", "default_token":
+						if rootToken == "" {
+							rootToken = v
+						}
+					case "remote_addr":
+						if rootRemoteAddr == "" {
+							rootRemoteAddr = v
+						}
+					case "bind_addr":
+						if rootBindAddr == "" {
+							rootBindAddr = v
+						}
+					}
 				}
 			}
-			if tr := kvs["transport"]; tr != "" {
-				dt.Transport = tr
+
+			if rootTransport != "" {
+				dt.Transport = rootTransport
+			} else if rhTransportType != "" {
+				dt.Transport = rhTransportType
 			} else if dt.Engine == "rathole" {
 				dt.Transport = "tcp"
 			}
-			if tok := kvs["token"]; tok != "" {
-				dt.Token = tok
-			} else if tok := kvs["default_token"]; tok != "" {
-				dt.Token = tok
+			if rootToken != "" {
+				dt.Token = rootToken
 			}
-			if ra := kvs["remote_addr"]; ra != "" {
-				ph, pp := splitHostPortLoose(ra)
+			if rootRemoteAddr != "" {
+				ph, pp := splitHostPortLoose(rootRemoteAddr)
 				if ph != "" && !hostMatches(ph, srv) {
 					dt.PeerHost = ph
 				}
@@ -313,79 +482,86 @@ func parseMControlScan(out string, srv *db.Server) []DetectedMCTunnel {
 					dt.TunnelPort = pp
 				}
 			}
-			if ba := kvs["bind_addr"]; ba != "" && dt.TunnelPort == 0 {
-				_, bp := splitHostPortLoose(ba)
+			if rootBindAddr != "" && dt.TunnelPort == 0 {
+				_, bp := splitHostPortLoose(rootBindAddr)
 				if bp > 0 {
 					dt.TunnelPort = bp
 				}
 			}
-			// Extract forwarded ports
-			portSet := map[int]bool{}
-			if idx := strings.Index(cfg, "ports = ["); idx >= 0 {
-				end := strings.Index(cfg[idx:], "]")
-				if end > 0 {
-					for _, pm := range mcPortPairRe.FindAllStringSubmatch(cfg[idx:idx+end], -1) {
-						if p := atoiSafe(pm[1]); p > 0 {
-							portSet[p] = true
-						}
-					}
+
+			// Extract Backhaul `ports = [...]` (quote-aware so "[::]:443=127.0.0.1:443" never truncates at `]`!)
+			if loc := mcPortsStartRe.FindStringIndex(cfg); loc != nil {
+				for _, item := range extractTomlArrayItems(cfg, loc[1]) {
+					extractBackhaulPortToken(item, portSet)
 				}
 			}
-			for _, pm := range mcRHServiceRe.FindAllStringSubmatch(cfg, -1) {
-				if p := atoiSafe(pm[1]); p > 0 {
-					portSet[p] = true
-				}
-			}
-			if len(portSet) > 0 {
-				var ps []int
-				for p := range portSet {
-					ps = append(ps, p)
-				}
-				sort.Ints(ps)
-				var ss []string
-				for _, p := range ps {
-					ss = append(ss, strconv.Itoa(p))
-				}
-				dt.Ports = strings.Join(ss, ",")
-			}
+			// Safety: never include the control TunnelPort itself if it was only a control bind_addr
+			dt.Ports = formatPortSet(portSet)
 
 		case "yaml":
-			dt.Engine = "paqet"
-			dt.Transport = "raw"
-			if strings.Contains(cfg, `role: "server"`) || strings.Contains(cfg, "role: server") {
-				dt.Side = "foreign"
-			} else if strings.Contains(cfg, `role: "client"`) || strings.Contains(cfg, "role: client") {
-				dt.Side = "iran"
-			}
-			if m := mcPaqetKeyRe.FindStringSubmatch(cfg); len(m) == 2 {
-				dt.Token = m[1]
-			}
-			for _, m := range mcPaqetAddrRe.FindAllStringSubmatch(cfg, -1) {
-				ph, pp := splitHostPortLoose(m[1])
-				if pp > 0 && dt.TunnelPort == 0 {
-					dt.TunnelPort = pp
+			isGost := dt.Engine == "gost" || strings.Contains(cfg, "chains:") || strings.Contains(cfg, "mc-relay") || strings.Contains(cfg, "forwarder:")
+			if isGost {
+				dt.Engine = "gost"
+				if strings.Contains(cfg, "chains:") || strings.Contains(cfg, "fwd-tcp-") {
+					dt.Side = "iran"
+				} else if strings.Contains(cfg, "mc-relay") {
+					dt.Side = "foreign"
 				}
-				if isUsableRemoteIP(ph) && !hostMatches(ph, srv) && dt.PeerHost == "" {
-					dt.PeerHost = ph
+				if m := mcGostTransRe.FindStringSubmatch(cfg); len(m) == 2 {
+					dt.Transport = strings.ToLower(m[1])
+				} else {
+					dt.Transport = "tls"
 				}
-			}
-			portSet := map[int]bool{}
-			for _, m := range mcPaqetLstRe.FindAllStringSubmatch(cfg, -1) {
-				if p := atoiSafe(m[1]); p > 0 {
-					portSet[p] = true
+				if m := mcGostPwdRe.FindStringSubmatch(cfg); len(m) == 2 {
+					dt.Token = m[1]
 				}
-			}
-			if len(portSet) > 0 {
-				var ps []int
-				for p := range portSet {
-					ps = append(ps, p)
+				portSet := map[int]bool{}
+				for _, m := range mcGostFwdNameRe.FindAllStringSubmatch(cfg, -1) {
+					if p := atoiSafe(m[1]); p > 0 {
+						portSet[p] = true
+					}
 				}
-				sort.Ints(ps)
-				var ss []string
-				for _, p := range ps {
-					ss = append(ss, strconv.Itoa(p))
+				for _, m := range mcPaqetAddrRe.FindAllStringSubmatch(cfg, -1) {
+					ph, pp := splitHostPortLoose(m[1])
+					if isUsableRemoteIP(ph) && !hostMatches(ph, srv) && dt.PeerHost == "" {
+						dt.PeerHost = ph
+						if pp > 0 {
+							dt.TunnelPort = pp
+						}
+					} else if dt.Side == "foreign" && pp > 0 && dt.TunnelPort == 0 {
+						dt.TunnelPort = pp
+					} else if dt.Side == "iran" && pp > 0 && ph == "" && pp != dt.TunnelPort {
+						portSet[pp] = true
+					}
 				}
-				dt.Ports = strings.Join(ss, ",")
+				dt.Ports = formatPortSet(portSet)
+			} else {
+				dt.Engine = "paqet"
+				dt.Transport = "kcp"
+				if strings.Contains(cfg, `role: "server"`) || strings.Contains(cfg, "role: server") {
+					dt.Side = "foreign"
+				} else if strings.Contains(cfg, `role: "client"`) || strings.Contains(cfg, "role: client") {
+					dt.Side = "iran"
+				}
+				if m := mcPaqetKeyRe.FindStringSubmatch(cfg); len(m) == 2 {
+					dt.Token = m[1]
+				}
+				for _, m := range mcPaqetAddrRe.FindAllStringSubmatch(cfg, -1) {
+					ph, pp := splitHostPortLoose(m[1])
+					if pp > 0 && dt.TunnelPort == 0 {
+						dt.TunnelPort = pp
+					}
+					if isUsableRemoteIP(ph) && !hostMatches(ph, srv) && dt.PeerHost == "" {
+						dt.PeerHost = ph
+					}
+				}
+				portSet := map[int]bool{}
+				for _, m := range mcPaqetLstRe.FindAllStringSubmatch(cfg, -1) {
+					if p := atoiSafe(m[1]); p > 0 {
+						portSet[p] = true
+					}
+				}
+				dt.Ports = formatPortSet(portSet)
 			}
 
 		case "sh":
@@ -393,16 +569,23 @@ func parseMControlScan(out string, srv *db.Server) []DetectedMCTunnel {
 			switch {
 			case strings.Contains(lowCfg, "type wireguard") || strings.Contains(lowCfg, "wg set"):
 				dt.Engine = "wireguard"
-				dt.Transport = "udp"
+				dt.Transport = "raw"
 			case strings.Contains(lowCfg, "type vxlan"):
 				dt.Engine = "vxlan"
-				dt.Transport = "udp"
+				dt.Transport = "raw"
 			case strings.Contains(lowCfg, "mode ipip"):
 				dt.Engine = "ipip"
-				dt.Transport = "ipip"
+				dt.Transport = "raw"
+			case strings.Contains(lowCfg, "mode ip6gre") && !strings.Contains(lowCfg, "mode sit"):
+				dt.Engine = "ip6gre"
+				dt.Transport = "raw@v6"
 			default:
 				dt.Engine = "gre"
-				dt.Transport = "gre"
+				if strings.Contains(lowCfg, "mode sit") {
+					dt.Transport = "raw@6to4"
+				} else {
+					dt.Transport = "raw"
+				}
 			}
 			if m := mcShRemoteRe.FindStringSubmatch(cfg); len(m) == 2 && isUsableRemoteIP(m[1]) && !hostMatches(m[1], srv) {
 				dt.PeerHost = m[1]
@@ -430,24 +613,19 @@ func parseMControlScan(out string, srv *db.Server) []DetectedMCTunnel {
 					dt.Side = "foreign"
 				}
 			}
+			// Extract forwarded ports specifically from PREROUTING/DNAT rules (never mix in INPUT control ports for WG/VXLAN!)
 			portSet := map[int]bool{}
-			for _, m := range mcShDportRe.FindAllStringSubmatch(cfg, -1) {
-				if p := atoiSafe(m[1]); p > 0 {
-					portSet[p] = true
+			for _, ln := range strings.Split(cfg, "\n") {
+				if !strings.Contains(ln, "PREROUTING") && !strings.Contains(ln, "DNAT") {
+					continue
+				}
+				for _, m := range mcShDportRe.FindAllStringSubmatch(ln, -1) {
+					if p := atoiSafe(m[1]); p > 0 {
+						portSet[p] = true
+					}
 				}
 			}
-			if len(portSet) > 0 {
-				var ps []int
-				for p := range portSet {
-					ps = append(ps, p)
-				}
-				sort.Ints(ps)
-				var ss []string
-				for _, p := range ps {
-					ss = append(ss, strconv.Itoa(p))
-				}
-				dt.Ports = strings.Join(ss, ",")
-			}
+			dt.Ports = formatPortSet(portSet)
 		}
 
 		// Live socket fallback for server-side tunnels where remote IP isn't stored in config
@@ -464,6 +642,47 @@ func parseMControlScan(out string, srv *db.Server) []DetectedMCTunnel {
 	return result
 }
 
+// enrichDetectedFromPeer fills missing Ports / Token / Subnet / Transport on a detected tunnel
+// by matching against parsed tunnels from the opposite peer server (crucial when adopting from Foreign side,
+// where Backhaul [client], Kernel .2, and GOST relay configs do not list forwarded ports).
+func enrichDetectedFromPeer(dt *DetectedMCTunnel, peerTuns []DetectedMCTunnel) {
+	if dt == nil || len(peerTuns) == 0 {
+		return
+	}
+	var best *DetectedMCTunnel
+	for i := range peerTuns {
+		pt := &peerTuns[i]
+		if dt.OrigID > 0 && pt.OrigID == dt.OrigID && strings.EqualFold(pt.Engine, dt.Engine) {
+			best = pt
+			break
+		}
+		if best == nil && strings.EqualFold(pt.Engine, dt.Engine) && dt.TunnelPort > 0 && pt.TunnelPort == dt.TunnelPort {
+			best = pt
+		}
+		if best == nil && strings.EqualFold(pt.Engine, dt.Engine) && dt.Subnet != "" && pt.Subnet == dt.Subnet {
+			best = pt
+		}
+	}
+	if best == nil {
+		return
+	}
+	if dt.Ports == "" && best.Ports != "" {
+		dt.Ports = best.Ports
+	}
+	if dt.Token == "" && best.Token != "" {
+		dt.Token = best.Token
+	}
+	if dt.Subnet == "" && best.Subnet != "" {
+		dt.Subnet = best.Subnet
+	}
+	if (dt.Transport == "" || dt.Transport == "tcp") && best.Transport != "" {
+		dt.Transport = best.Transport
+	}
+	if dt.TunnelPort == 0 && best.TunnelPort > 0 {
+		dt.TunnelPort = best.TunnelPort
+	}
+}
+
 func (h *Handler) scanMControlOnServer(srv *db.Server) ([]DetectedMCTunnel, []MissingMCPeer, error) {
 	res := h.runOnServer(srv, mcTunnelScanScript, 25*time.Second)
 	if res.Err != nil && res.Output == "" {
@@ -474,6 +693,7 @@ func (h *Handler) scanMControlOnServer(srv *db.Server) ([]DetectedMCTunnel, []Mi
 	existingTuns, _ := h.store.ListTunnels()
 
 	missingMap := map[string]*MissingMCPeer{}
+	needPeerEnrich := map[int64]bool{}
 	for i := range tuns {
 		t := &tuns[i]
 		// Check if created by THIS panel instance or already tracked in this panel's database
@@ -511,6 +731,41 @@ func (h *Handler) scanMControlOnServer(srv *db.Server) ([]DetectedMCTunnel, []Mi
 					missingMap[t.PeerHost] = mp
 				}
 				mp.TunnelCount++
+			}
+		}
+		if !t.AlreadyInPanel && t.Ports == "" && t.PeerServerID > 0 {
+			needPeerEnrich[t.PeerServerID] = true
+		}
+	}
+
+	// Enrich missing forwarded ports from known peer servers (e.g. scanning Foreign Backhaul/Kernel/GOST)
+	if len(needPeerEnrich) > 0 {
+		peerCache := map[int64][]DetectedMCTunnel{}
+		var pmu sync.Mutex
+		var pwg sync.WaitGroup
+		for pid := range needPeerEnrich {
+			peerID := pid
+			pwg.Add(1)
+			go func() {
+				defer pwg.Done()
+				pSrv, perr := h.store.GetServerWithSecret(peerID)
+				if perr != nil || pSrv == nil {
+					return
+				}
+				pRes := h.runOnServer(pSrv, mcTunnelScanScript, 18*time.Second)
+				if pRes.Err != nil && pRes.Output == "" {
+					return
+				}
+				parsed := parseMControlScan(pRes.Output, pSrv)
+				pmu.Lock()
+				peerCache[peerID] = parsed
+				pmu.Unlock()
+			}()
+		}
+		pwg.Wait()
+		for i := range tuns {
+			if tuns[i].Ports == "" && tuns[i].PeerServerID > 0 {
+				enrichDetectedFromPeer(&tuns[i], peerCache[tuns[i].PeerServerID])
 			}
 		}
 	}
@@ -592,12 +847,13 @@ fi`, newU, newU, pid, newU)
   for ext in toml yaml sh key; do
     [ -f "/etc/mcontrol/tunnels/%s.$ext" ] && mv -f "/etc/mcontrol/tunnels/%s.$ext" "/etc/mcontrol/tunnels/%s.$ext"
   done
+  [ -f "/etc/mcontrol/tunnels/%s-prep.sh" ] && mv -f "/etc/mcontrol/tunnels/%s-prep.sh" "/etc/mcontrol/tunnels/%s-prep.sh"
   sed "s/%s/%s/g" "/etc/systemd/system/%s.service" > "/etc/systemd/system/%s.service"
   rm -f "/etc/systemd/system/%s.service"
   systemctl daemon-reload
   systemctl enable %s.service 2>/dev/null || true
   [ "$was_active" = "1" ] && systemctl restart %s.service 2>/dev/null || true
-fi%s`, oldU, newU, oldU, oldU, oldU, oldU, newU, oldU, newU, oldU, newU, oldU, newU, newU, stamp)
+fi%s`, oldU, newU, oldU, oldU, oldU, oldU, newU, oldU, oldU, newU, oldU, newU, oldU, newU, oldU, newU, newU, stamp)
 }
 
 func (h *Handler) handleAdoptMControl(w http.ResponseWriter, r *http.Request) {
@@ -728,6 +984,30 @@ func (h *Handler) handleAdoptMControl(w http.ResponseWriter, r *http.Request) {
 		want[strings.TrimSpace(u)] = true
 	}
 
+	// Cache opposite peer scans so any tunnel missing Ports (e.g. adopted from Foreign via peer_map) pulls Ports from Iran!
+	peerScanCache := map[int64][]DetectedMCTunnel{}
+	loadPeerTuns := func(pid int64) []DetectedMCTunnel {
+		if pid <= 0 {
+			return nil
+		}
+		if cached, ok := peerScanCache[pid]; ok {
+			return cached
+		}
+		pSrv, perr := h.store.GetServerWithSecret(pid)
+		if perr != nil || pSrv == nil {
+			peerScanCache[pid] = nil
+			return nil
+		}
+		pRes := h.runOnServer(pSrv, mcTunnelScanScript, 18*time.Second)
+		if pRes.Err != nil && pRes.Output == "" {
+			peerScanCache[pid] = nil
+			return nil
+		}
+		parsed := parseMControlScan(pRes.Output, pSrv)
+		peerScanCache[pid] = parsed
+		return parsed
+	}
+
 	var adopted []map[string]any
 	for _, dt := range detected {
 		if !want[dt.Unit] || dt.AlreadyInPanel {
@@ -741,6 +1021,10 @@ func (h *Handler) handleAdoptMControl(w http.ResponseWriter, r *http.Request) {
 			warnings = append(warnings, fmt.Sprintf("%s skipped: peer server (%s) is not in panel", dt.Unit, dt.PeerHost))
 			continue
 		}
+		// If Ports/Token/Subnet are still missing (e.g. adopted from Foreign node via manual Peer dropdown), pull from peer server!
+		if dt.Ports == "" || dt.Token == "" {
+			enrichDetectedFromPeer(&dt, loadPeerTuns(peerID))
+		}
 		var iranID, forID int64
 		if dt.Side == "foreign" {
 			forID = srv.ID
@@ -751,7 +1035,11 @@ func (h *Handler) handleAdoptMControl(w http.ResponseWriter, r *http.Request) {
 		}
 		status := "stopped"
 		if dt.Active {
-			status = "running"
+			status = "active"
+		}
+		fwd := "internal"
+		if dt.Engine == "gre" || dt.Engine == "ip6gre" || dt.Engine == "ipip" || dt.Engine == "vxlan" || dt.Engine == "wireguard" {
+			fwd = "iptables"
 		}
 		tRec := &db.Tunnel{
 			Name:            dt.Name,
@@ -762,7 +1050,7 @@ func (h *Handler) handleAdoptMControl(w http.ResponseWriter, r *http.Request) {
 			TunnelPort:      dt.TunnelPort,
 			Token:           dt.Token,
 			Ports:           dt.Ports,
-			Forwarder:       "internal",
+			Forwarder:       fwd,
 			Subnet:          dt.Subnet,
 			Status:          status,
 		}
@@ -792,6 +1080,7 @@ func (h *Handler) handleAdoptMControl(w http.ResponseWriter, r *http.Request) {
 			"id":     newID,
 			"name":   dt.Name,
 			"engine": dt.Engine,
+			"ports":  dt.Ports,
 			"unit":   fmt.Sprintf("mcontrol-tun-%d", newID),
 			"status": status,
 		})
@@ -808,7 +1097,7 @@ func (h *Handler) handleAdoptMControl(w http.ResponseWriter, r *http.Request) {
 var validAdoptUnitRe = regexp.MustCompile(`^mcontrol-tun-([0-9]+)$`)
 
 // handleDeleteDetectedMControl permanently stops and removes unwanted MControl tunnel units
-// directly from the remote server (systemd service, config files, kernel iface, and iptables rules).
+// directly from the remote server (systemd service, config files, kernel/vip iface, and iptables rules).
 func (h *Handler) handleDeleteDetectedMControl(w http.ResponseWriter, r *http.Request) {
 	id, ok := pathID(w, r)
 	if !ok {
@@ -841,19 +1130,21 @@ func (h *Handler) handleDeleteDetectedMControl(w http.ResponseWriter, r *http.Re
 		num := mm[1]
 		tag := "mc_tun_" + num
 		ifName := "mctun" + num
+		vipName := "mcvip" + num
 		fmt.Fprintf(&sb, `systemctl disable --now %[1]s.service 2>/dev/null || true
 rm -f /etc/systemd/system/%[1]s.service /etc/mcontrol/tunnels/%[1]s[.-]* 2>/dev/null || true
 ip link del %[2]s 2>/dev/null || true
 ip tunnel del %[2]s 2>/dev/null || true
+ip link del %[4]s 2>/dev/null || true
 for tbl in nat raw mangle filter; do
   for ipt in iptables ip6tables; do
     command -v "$ipt" >/dev/null 2>&1 || continue
-    if "$ipt"-save -t "$tbl" 2>/dev/null | grep -q "%[3]s"; then
-      "$ipt"-save -t "$tbl" 2>/dev/null | grep -v "%[3]s" | "$ipt"-restore -w 5 -T "$tbl" 2>/dev/null || true
+    if "$ipt"-save -t "$tbl" 2>/dev/null | grep -qE "%[3]s([^0-9]|$)"; then
+      "$ipt"-save -t "$tbl" 2>/dev/null | grep -vE "%[3]s([^0-9]|$)" | "$ipt"-restore -w 5 -T "$tbl" 2>/dev/null || true
     fi
   done
 done
-`, u, ifName, tag)
+`, u, ifName, tag, vipName)
 		deleted = append(deleted, u)
 	}
 	if len(deleted) == 0 {

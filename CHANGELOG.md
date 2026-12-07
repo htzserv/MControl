@@ -1,3 +1,33 @@
+## v1.0.5.31 (Beta)
+- **Hide Multi-Tenant / SaaS UI Behind Feature Flag (Code Preserved Intact) (`web/saas-dnd.js`, `web/index.html`):**
+  - Added `window.MC_SHOW_MULTI_TENANT_UI = false` feature flag in `web/saas-dnd.js` to hide the navbar Tenants button (`#nav-saas-bubble`), SuperAdmin Multi-Tenant modal (`#saas-modal`), Default Tenant Theme button, Settings Multi-Tenant checkbox (`#set-tenants`), and Backup/Restore `SaaS Tenants` rows — while keeping the entire backend (`internal/saas/*`), Drag & Drop order persistence, and backup/restore compatibility 100% intact for future re-enabling.
+  - Bumped Beta version to `1.0.5.31` (Android `versionCode = 61`, PWA cache `mcontrol-pwa-v272`).
+
+## v1.0.5.30 (Beta)
+- **Fix Silent Login Error on Wrong Password (`web/index.html`):**
+  - Raised `#mc-task-toasts` `z-index` from `1060` to `4200` so error toasts are no longer hidden behind `#login-screen` and `#setup-screen` (`z-index: 3000`).
+  - Added a dedicated high-contrast inline error banner (`#login-err`) inside `#login-form` with bilingual Persian/English messages, subtle shake feedback on wrong password, automatic password re-focus/select, and instant clear-on-type.
+  - Bumped Beta version to `1.0.5.30` (Android `versionCode = 60`, PWA cache `mcontrol-pwa-v271`).
+
+## v1.0.5.29 (Final Beta)
+- **Complete 1:1 Master Server Clone Backup & Restore Architecture (`internal/db/backup.go`, `internal/api/api.go`, `internal/api/telegram.go`, `internal/saas/router.go`, `web/index.html`):**
+  - **100% Complete Server Snapshot:** Full backups (both Web UI and Telegram) now package `mcontrol.db` (`VACUUM INTO`), `.secret.key`, Panel SSL (`tls.crt` + `tls.key`), all **Storage Box** files & nested folders (up to 128 MB), **SaaS Multi-Tenant** databases/keys/SSL/storage (`saas/saas_master.db` + `saas/tenants/u_<id>/*`), and a rich `backup-meta.json` with SHA-256 checksums and exact item counts.
+  - **Zero-Brick Integrity Verification & 256 MB Upload Support:** Every restore verifies ZIP structure, optional `SHA-256` checksums, and runs SQLite `PRAGMA quick_check` before touching live files (while preserving `.bak` rollback copies).
+  - **Automatic New-Server Port/Firewall/Systemd Reconciliation:** On Full Restore (or `settings`/`ssl` restore), MControl automatically opens the restored `panel_port` in `iptables`/`ip6tables`/`ufw`/`firewall-cmd`, updates `-port <port>` in `/etc/systemd/system/mcontrol.service`, and reloads `systemd` so migrating to a brand-new server never causes firewall lockouts.
+  - **Smart Post-Restore Redirect:** Restore responses return `restored_port`, `restored_web_path`, `restored_https`, and `restored_domain` so the browser automatically redirects to the exact restored panel URL (`http/https`, new port, secret web path) with a clear clickable link.
+  - **One-Click First-Time Setup Clone (`POST /api/setup/inspect-backup`, `POST /api/setup/restore`):** Added a **Clone From Previous Server Backup (.zip)** box directly on the First-Time Setup screen (`#setup-screen`, strictly locked to `!IsSetupDone()`) so a brand-new server clones the entire old server in one upload before creating dummy credentials.
+  - **Rich Inspect Preview & `tenants` Section:** Added the **SaaS Tenants** section to modular Backup/Restore and upgraded Inspect to show exact counts (Servers, Tunnels, Monitors, SSH Profiles, SSL, Storage Box files, Tenants, Port & Web Path).
+  - Bumped 4-segment Final Beta version to `1.0.5.29` (Android `versionCode = 59`, PWA cache `mcontrol-pwa-v270`).
+
+## v1.0.5.28 (Beta)
+- **Fix Tunnel Found / Auto-Adoption Forwarded Ports Detection for All Engines (`internal/api/adopt.go`, `internal/db/db.go`):**
+  - **Fix Rathole Forwarded Ports & Control Port Bug:** Replaced flat TOML key overwrites with section-aware TOML parsing (`[server]` vs `[server.services.*]` / `[client.services.*]`) and fixed `mcRHServiceRe` to match `tcp_<port>`, `udp_<port>`, `p<port>`, and explicit `bind_addr`/`local_addr` ports — eliminating the bug where Rathole's last forwarded port overwrote the tunnel control port and left `Fwd:` empty.
+  - **Fix Backhaul Port Parsing (`IPv4`, `v64`, `v46`, Ranges & Multi-Line):** Replaced narrow `mcPortPairRe` with full multi-line `ports = [...]` parsing supporting `"[::]:443=127.0.0.1:443"`, `"0.0.0.0:443=[::1]:443"`, `"443=127.0.0.1:443"`, `"443=443"`, and port ranges.
+  - **Cross-Peer Port Enrichment (Fixes `Ports: —` When Adopting from Foreign):** Automatically inspects the peer Iran server when adopting from a Foreign node (e.g., Backhaul `[client]` or Kernel `.2` or GOST relay) so all forwarded ports are recovered both in the scan preview and during adoption.
+  - **Add Full GOST v3 & IP6GRE Support in Tunnel Found:** Distinguished GOST v3 YAML (`chains:` / `mc-relay` / `fwd-tcp-*`) from Paqet YAML, extracted GOST transports (`tls`/`wss`/`mtls`/`mwss`/`grpc`/`quic`) and forwarded ports, prevented VXLAN/WireGuard control `--dport` rules from leaking into forwarded ports, synced `-prep.sh` in `renameMCUnitScript`, and hardened `handleDeleteDetectedMControl` with exact boundary iptables regex + `mcvip` cleanup.
+  - **Fix Adopted Tunnel Status (`running` ➔ `active`):** Fixed `handleAdoptMControl` saving adopted active tunnels with `"running"` instead of `"active"` (which caused Auto-Healer and Watchdog to skip them) and added an automatic SQLite migration (`UPDATE tunnels SET status='active' WHERE status='running'`) for previously adopted tunnels.
+  - Bumped 4-segment Beta version to `1.0.5.28` (Android `versionCode = 58`, PWA cache `mcontrol-pwa-v269`).
+
 ## v1.0.5.27 (Beta)
 - **Deep Multi-Subsystem Bug Fixes (`internal/api/tunnels.go`, `internal/api/ops.go`, `internal/api/setup.go`, `internal/api/server_replace.go`, `internal/api/monitor.go`, `internal/api/smart_tunnel.go`, `internal/api/msmart.go`, `internal/api/adopt.go`, `internal/api/telegram.go`, `internal/updater/updater.go`, `install.sh`):**
   - **Fix Orphaned `-prep.sh` Scripts on Tunnel Delete/Update/Test:** Updated all tunnel teardown scripts across 7 Go files (`tunnels.go`, `ops.go`, `server_replace.go`, `smart_tunnel.go`, `msmart.go`, `adopt.go`, `telegram.go`) to remove `/etc/mcontrol/tunnels/<unit>-*` alongside `<unit>.*` so GOST v3 `-prep.sh` scripts never linger on remote servers.
