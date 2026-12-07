@@ -92,9 +92,14 @@ type Handler struct {
 	tunLiveCache    map[int64]tunnelLivePing
 	tunLiveCacheAt  map[int64]time.Time
 	tunFailStreak   map[int64]int
-	peerCodeCacheMu sync.RWMutex
-	peerCodeCache   map[int64]string
-	peerCodeCacheAt time.Time
+	peerCodeCacheMu   sync.RWMutex
+	peerCodeCache     map[int64]string
+	peerCodeCacheAt   time.Time
+	tunHealerMu       sync.Mutex
+	tunHealerLast     map[int64]time.Time
+	tunHealerPeriodic map[int64]time.Time
+	tunHealerInFlight map[int64]bool
+	tunHealerLog      []TunnelHealEvent
 }
 
 func New(store *db.Store, currentPort string) *Handler {
@@ -116,7 +121,10 @@ func New(store *db.Store, currentPort string) *Handler {
 		tunLiveCache:    map[int64]tunnelLivePing{},
 		tunLiveCacheAt:  map[int64]time.Time{},
 		tunFailStreak:   map[int64]int{},
-		peerCodeCache:   map[int64]string{},
+		peerCodeCache:     map[int64]string{},
+		tunHealerLast:     map[int64]time.Time{},
+		tunHealerPeriodic: map[int64]time.Time{},
+		tunHealerInFlight: map[int64]bool{},
 	}
 	h.loadAgentCertPins()
 	return h
@@ -1053,6 +1061,12 @@ func (h *Handler) Register(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/storage-box/push", h.auth(h.handleStorageBoxPush))
 	mux.HandleFunc("GET /api/tunnels", h.auth(h.handleListTunnels))
 	mux.HandleFunc("GET /api/tunnels/live-pings", h.auth(h.handleTunnelLivePings))
+	mux.HandleFunc("GET /api/tunnels/healer", h.auth(h.handleGetTunnelHealer))
+	mux.HandleFunc("POST /api/tunnels/healer", h.auth(h.handleSaveTunnelHealer))
+	mux.HandleFunc("POST /api/tunnels/healer/run", h.auth(h.handleRunTunnelHealerNow))
+	mux.HandleFunc("GET /api/terminal/hosts", h.auth(h.handleListTermCustomHosts))
+	mux.HandleFunc("POST /api/terminal/hosts", h.auth(h.handleSaveTermCustomHost))
+	mux.HandleFunc("DELETE /api/terminal/hosts", h.auth(h.handleDeleteTermCustomHost))
 	mux.HandleFunc("POST /api/tunnels/{id}/traffic/reset", h.auth(h.handleTunnelTrafficReset))
 	mux.HandleFunc("POST /api/tunnels/{id}/test-protocol", h.auth(h.handleTestTunnelProtocol))
 	mux.HandleFunc("POST /api/tunnels", h.auth(h.handleCreateTunnel))

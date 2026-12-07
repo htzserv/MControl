@@ -780,7 +780,32 @@ except Exception:
 				}
 			}
 		}
+		var healCands []struct {
+			id     int64
+			detail string
+		}
+		healerCfg := h.loadTunnelHealerConfig()
+		if healerCfg.Enabled {
+			for tidStr, val := range results {
+				if val.Connected {
+					continue
+				}
+				tidInt, err := strconv.ParseInt(tidStr, 10, 64)
+				if err != nil || tidInt <= 0 {
+					continue
+				}
+				if h.tunFailStreak[tidInt] >= healerCfg.FailThreshold {
+					healCands = append(healCands, struct {
+						id     int64
+						detail string
+					}{id: tidInt, detail: val.ConnDetail})
+				}
+			}
+		}
 		h.tunLiveCacheMu.Unlock()
+		for _, hc := range healCands {
+			go h.tryAutoHealTunnel(hc.id, "disconnected: "+hc.detail, false)
+		}
 	}
 
 	writeJSON(w, http.StatusOK, map[string]any{
@@ -2892,11 +2917,14 @@ echo "active"
 		}
 		var listenerMeta string
 		if trType == "mwss" || trType == "mtls" {
-			dialerExtra.WriteString("              metadata:\n                keepAlive: true\n                ttl: 30s\n")
-			listenerMeta = "      metadata:\n        keepAlive: true\n        ttl: 30s\n"
+			dialerExtra.WriteString("              metadata:\n                keepAlive: true\n                ttl: 30s\n                mux.keepaliveInterval: 15s\n                mux.keepaliveTimeout: 45s\n                mux.maxFrameSize: 32768\n                mux.maxReceiveBuffer: 4194304\n                mux.maxStreamBuffer: 1048576\n")
+			listenerMeta = "      metadata:\n        keepAlive: true\n        ttl: 30s\n        mux.keepaliveInterval: 15s\n        mux.keepaliveTimeout: 45s\n        mux.maxFrameSize: 32768\n        mux.maxReceiveBuffer: 4194304\n        mux.maxStreamBuffer: 1048576\n"
 		} else if trType == "quic" {
-			dialerExtra.WriteString("              metadata:\n                keepAlive: true\n                maxIdleTimeout: 30s\n")
-			listenerMeta = "      metadata:\n        keepAlive: true\n        maxIdleTimeout: 30s\n"
+			dialerExtra.WriteString("              metadata:\n                keepAlive: true\n                keepAlivePeriod: 15s\n                maxIdleTimeout: 30s\n")
+			listenerMeta = "      metadata:\n        keepAlive: true\n        keepAlivePeriod: 15s\n        maxIdleTimeout: 30s\n"
+		} else if trType == "grpc" {
+			dialerExtra.WriteString("              metadata:\n                keepAlive: true\n                keepAlivePeriod: 15s\n")
+			listenerMeta = "      metadata:\n        keepAlive: true\n        keepAlivePeriod: 15s\n"
 		}
 
 		lbStrategy := "round"
@@ -2911,8 +2939,12 @@ echo "active"
     handler:
       type: tcp
       chain: mc-chain
+      metadata:
+        readTimeout: 60s
     listener:
       type: tcp
+      metadata:
+        readTimeout: 60s
     forwarder:
 `, p, irBindPrefix, p)
 			if pinned, ok := portPinnedVIP[p]; ok {
@@ -2932,7 +2964,9 @@ echo "active"
 			}
 		}
 
-		iranYaml := fmt.Sprintf(`chains:
+		iranYaml := fmt.Sprintf(`log:
+  level: error
+chains:
   - name: mc-chain
     hops:
       - name: hop-0
@@ -2949,7 +2983,9 @@ echo "active"
 %sservices:
 %s`, formatHostPort(forAddr, t.TunnelPort), t.Token, trType, dialerExtra.String(), irSvcs.String())
 
-		forYaml := fmt.Sprintf(`services:
+		forYaml := fmt.Sprintf(`log:
+  level: error
+services:
   - name: mc-relay
     addr: ":%d"
     handler:
@@ -2957,6 +2993,9 @@ echo "active"
       auth:
         username: "mcontrol"
         password: %q
+      metadata:
+        readTimeout: 60s
+        nodelay: true
     listener:
       type: %s
 %s`, t.TunnelPort, t.Token, trType, listenerMeta)
@@ -3009,6 +3048,10 @@ sysctl -w "net.ipv4.tcp_rmem=4096 1048576 33554432" "net.ipv4.tcp_wmem=4096 1048
 %scat <<'EOF' > %s
 %s
 EOF
+MEM_KB=$(awk '/MemTotal:/ {print $2; exit}' /proc/meminfo 2>/dev/null || echo 1048576)
+MEM_LIM_MB=$(( (MEM_KB / 1024) * 55 / 100 ))
+[ "$MEM_LIM_MB" -lt 256 ] && MEM_LIM_MB=256
+[ "$MEM_LIM_MB" -gt 3072 ] && MEM_LIM_MB=3072
 cat <<EOF > /etc/systemd/system/%s.service
 [Unit]
 Description=MControl GOST v3 Tunnel #%d (%s)
@@ -3019,9 +3062,13 @@ StartLimitIntervalSec=0
 [Service]
 Type=simple
 IPAccounting=yes
+Environment=GOGC=50
+Environment=GOMEMLIMIT=${MEM_LIM_MB}MiB
+OOMScoreAdjust=-500
+TasksMax=infinity
 %sExecStart=$BIN -C %s
 %sRestart=always
-RestartSec=1
+RestartSec=2
 LimitNOFILE=1048576
 
 [Install]
@@ -4905,6 +4952,7 @@ fi`, unit, unit, ifName, unit)
 					if errIr == nil && errFr == nil {
 						healthy := rIr.Err == nil && rFr.Err == nil && strings.Contains(rIr.Output, "WD_OK") && strings.Contains(rFr.Output, "WD_OK")
 						h.checkSmartAutoSwitch(t, iranSrv, forSrv, healthy)
+						h.checkPeriodicTunnelHeal(t)
 					}
 				}()
 			}
@@ -5510,3 +5558,328 @@ type discardResponseWriter struct{ h http.Header }
 func (d discardResponseWriter) Header() http.Header         { return d.h }
 func (d discardResponseWriter) Write(p []byte) (int, error) { return len(p), nil }
 func (d discardResponseWriter) WriteHeader(int)             {}
+
+// ── Smart Automatic Tunnel Healer (Real DISCONNECTED + Periodic Scheduler) ───
+
+type TunnelHealerConfig struct {
+	Enabled       bool    `json:"enabled"`
+	FailThreshold int     `json:"fail_threshold"` // consecutive DISCONNECTED checks before healing (default 2)
+	CooldownSec   int     `json:"cooldown_sec"`   // min seconds between auto-heals per tunnel (default 180)
+	PeriodicHours int     `json:"periodic_hours"` // 0 = off, else scheduled restart every N hours
+	TelegramAlert bool    `json:"telegram_alert"`
+	DisabledIDs   []int64 `json:"disabled_ids"`
+}
+
+type TunnelHealEvent struct {
+	Time       int64  `json:"time"`
+	TunnelID   int64  `json:"tunnel_id"`
+	TunnelName string `json:"tunnel_name"`
+	Engine     string `json:"engine"`
+	Reason     string `json:"reason"`
+	OK         bool   `json:"ok"`
+	Detail     string `json:"detail,omitempty"`
+}
+
+func (h *Handler) loadTunnelHealerConfig() TunnelHealerConfig {
+	cfg := TunnelHealerConfig{
+		Enabled:       true,
+		FailThreshold: 2,
+		CooldownSec:   180,
+		PeriodicHours: 0,
+		TelegramAlert: true,
+		DisabledIDs:   []int64{},
+	}
+	raw := strings.TrimSpace(h.store.GetSetting("tunnel_healer_cfg"))
+	if raw != "" {
+		_ = json.Unmarshal([]byte(raw), &cfg)
+	}
+	if cfg.FailThreshold < 1 {
+		cfg.FailThreshold = 1
+	} else if cfg.FailThreshold > 10 {
+		cfg.FailThreshold = 10
+	}
+	if cfg.CooldownSec < 30 {
+		cfg.CooldownSec = 30
+	} else if cfg.CooldownSec > 3600 {
+		cfg.CooldownSec = 3600
+	}
+	if cfg.PeriodicHours < 0 {
+		cfg.PeriodicHours = 0
+	} else if cfg.PeriodicHours > 168 {
+		cfg.PeriodicHours = 168
+	}
+	if cfg.DisabledIDs == nil {
+		cfg.DisabledIDs = []int64{}
+	}
+	return cfg
+}
+
+func (h *Handler) saveTunnelHealerConfig(cfg TunnelHealerConfig) {
+	if b, err := json.Marshal(cfg); err == nil {
+		_ = h.store.SetSetting("tunnel_healer_cfg", string(b))
+	}
+}
+
+func (h *Handler) loadTunnelHealerEventsLocked() []TunnelHealEvent {
+	if len(h.tunHealerLog) > 0 {
+		return h.tunHealerLog
+	}
+	raw := strings.TrimSpace(h.store.GetSetting("tunnel_healer_log"))
+	if raw != "" {
+		var evs []TunnelHealEvent
+		if json.Unmarshal([]byte(raw), &evs) == nil {
+			h.tunHealerLog = evs
+		}
+	}
+	if h.tunHealerLog == nil {
+		h.tunHealerLog = []TunnelHealEvent{}
+	}
+	return h.tunHealerLog
+}
+
+func (h *Handler) recordTunnelHealEvent(ev TunnelHealEvent) {
+	h.tunHealerMu.Lock()
+	cur := h.loadTunnelHealerEventsLocked()
+	cur = append([]TunnelHealEvent{ev}, cur...)
+	if len(cur) > 40 {
+		cur = cur[:40]
+	}
+	h.tunHealerLog = cur
+	h.tunHealerMu.Unlock()
+	if b, err := json.Marshal(cur); err == nil {
+		_ = h.store.SetSetting("tunnel_healer_log", string(b))
+	}
+}
+
+func (h *Handler) isTunnelHealerDisabled(cfg TunnelHealerConfig, tid int64) bool {
+	for _, id := range cfg.DisabledIDs {
+		if id == tid {
+			return true
+		}
+	}
+	return false
+}
+
+func (h *Handler) checkPeriodicTunnelHeal(t db.Tunnel) {
+	cfg := h.loadTunnelHealerConfig()
+	if !cfg.Enabled || cfg.PeriodicHours <= 0 || h.isTunnelHealerDisabled(cfg, t.ID) {
+		return
+	}
+	interval := time.Duration(cfg.PeriodicHours) * time.Hour
+	now := time.Now()
+	h.tunHealerMu.Lock()
+	lastP, ok := h.tunHealerPeriodic[t.ID]
+	if !ok {
+		h.tunHealerPeriodic[t.ID] = now
+		h.tunHealerMu.Unlock()
+		return
+	}
+	if now.Sub(lastP) < interval {
+		h.tunHealerMu.Unlock()
+		return
+	}
+	h.tunHealerPeriodic[t.ID] = now
+	h.tunHealerMu.Unlock()
+	go h.tryAutoHealTunnel(t.ID, fmt.Sprintf("scheduled every %dh", cfg.PeriodicHours), true)
+}
+
+func (h *Handler) tryAutoHealTunnel(tunnelID int64, reason string, bypassCooldown bool) bool {
+	if h.isStopped() || h.isLicenseTunnelsCut() {
+		return false
+	}
+	cfg := h.loadTunnelHealerConfig()
+	if !bypassCooldown && (!cfg.Enabled || h.isTunnelHealerDisabled(cfg, tunnelID)) {
+		return false
+	}
+
+	now := time.Now()
+	h.tunHealerMu.Lock()
+	if h.tunHealerInFlight[tunnelID] {
+		h.tunHealerMu.Unlock()
+		return false
+	}
+	if !bypassCooldown {
+		if last, ok := h.tunHealerLast[tunnelID]; ok && now.Sub(last) < time.Duration(cfg.CooldownSec)*time.Second {
+			h.tunHealerMu.Unlock()
+			return false
+		}
+	}
+	h.tunHealerInFlight[tunnelID] = true
+	h.tunHealerLast[tunnelID] = now
+	h.tunHealerMu.Unlock()
+
+	defer func() {
+		h.tunHealerMu.Lock()
+		delete(h.tunHealerInFlight, tunnelID)
+		h.tunHealerMu.Unlock()
+	}()
+
+	tun, err := h.store.GetTunnel(tunnelID)
+	if err != nil || tun == nil || tun.Status != "active" {
+		return false
+	}
+	iranSrv, errIr := h.store.GetServerWithSecret(tun.IranServerID)
+	forSrv, errFr := h.store.GetServerWithSecret(tun.ForeignServerID)
+	if errIr != nil || errFr != nil || iranSrv == nil || forSrv == nil {
+		return false
+	}
+
+	unit := fmt.Sprintf("mcontrol-tun-%d.service", tun.ID)
+	restartCmd := fmt.Sprintf(`if [ -f /etc/systemd/system/%[1]s ]; then
+  systemctl restart %[1]s 2>&1
+  sleep 1
+  systemctl is-active --quiet %[1]s && echo HEAL_OK || { journalctl -u %[1]s -n 4 --no-pager -o cat 2>/dev/null; echo HEAL_FAIL; }
+else
+  echo HEAL_NO_UNIT
+fi`, unit)
+
+	var rIr, rFr sshclient.Result
+	engLow := strings.ToLower(strings.TrimSpace(tun.Engine))
+	if engLow == "gost" || engLow == "xray" || engLow == "realm" || engLow == "paqet" {
+		// Direct Iran -> Foreign tunnels: restart Foreign listener FIRST, then Iran entry
+		rFr = h.runOnServer(forSrv, restartCmd, 25*time.Second)
+		rIr = h.runOnServer(iranSrv, restartCmd, 25*time.Second)
+	} else {
+		var wg sync.WaitGroup
+		wg.Add(2)
+		go func() { defer wg.Done(); rIr = h.runOnServer(iranSrv, restartCmd, 25*time.Second) }()
+		go func() { defer wg.Done(); rFr = h.runOnServer(forSrv, restartCmd, 25*time.Second) }()
+		wg.Wait()
+	}
+
+	okIr := rIr.Err == nil && strings.Contains(rIr.Output, "HEAL_OK")
+	okFr := rFr.Err == nil && strings.Contains(rFr.Output, "HEAL_OK")
+	okBoth := okIr && okFr
+
+	detail := "Restarted Foreign + Iran cleanly"
+	if !okBoth {
+		var errs []string
+		if !okFr {
+			errs = append(errs, "Foreign: "+strings.TrimSpace(rFr.Output))
+		}
+		if !okIr {
+			errs = append(errs, "Iran: "+strings.TrimSpace(rIr.Output))
+		}
+		detail = strings.Join(errs, " | ")
+		if len(detail) > 220 {
+			detail = detail[:220]
+		}
+	}
+
+	h.tunLiveCacheMu.Lock()
+	h.tunFailStreak[tun.ID] = 0
+	h.tunLiveCacheMu.Unlock()
+
+	h.recordTunnelHealEvent(TunnelHealEvent{
+		Time:       time.Now().Unix(),
+		TunnelID:   tun.ID,
+		TunnelName: tun.Name,
+		Engine:     tun.Engine,
+		Reason:     reason,
+		OK:         okBoth,
+		Detail:     detail,
+	})
+	_ = h.store.AddIncident(0, tun.Name, "heal", fmt.Sprintf("Auto-Healer restarted %s (%s): %s", tun.Name, reason, detail), 0)
+	if cfg.TelegramAlert {
+		icon := "🛠"
+		if !okBoth {
+			icon = "⚠️"
+		}
+		h.sendOpsAlert(fmt.Sprintf("%s <b>Tunnel Auto-Healer</b>\n• Tunnel: <b>%s</b> (<code>%s</code>)\n• Reason: <code>%s</code>\n• Result: %s",
+			icon, tun.Name, strings.ToUpper(tun.Engine), reason, detail))
+	}
+	return okBoth
+}
+
+func (h *Handler) handleGetTunnelHealer(w http.ResponseWriter, r *http.Request) {
+	cfg := h.loadTunnelHealerConfig()
+	h.tunHealerMu.Lock()
+	evs := append([]TunnelHealEvent(nil), h.loadTunnelHealerEventsLocked()...)
+	h.tunHealerMu.Unlock()
+	writeJSON(w, http.StatusOK, map[string]any{
+		"ok":     true,
+		"config": cfg,
+		"events": evs,
+	})
+}
+
+func (h *Handler) handleSaveTunnelHealer(w http.ResponseWriter, r *http.Request) {
+	var req TunnelHealerConfig
+	if !readJSON(w, r, &req) {
+		return
+	}
+	if req.FailThreshold < 1 {
+		req.FailThreshold = 1
+	} else if req.FailThreshold > 10 {
+		req.FailThreshold = 10
+	}
+	if req.CooldownSec < 30 {
+		req.CooldownSec = 30
+	} else if req.CooldownSec > 3600 {
+		req.CooldownSec = 3600
+	}
+	if req.PeriodicHours < 0 {
+		req.PeriodicHours = 0
+	} else if req.PeriodicHours > 168 {
+		req.PeriodicHours = 168
+	}
+	if req.DisabledIDs == nil {
+		req.DisabledIDs = []int64{}
+	}
+	h.saveTunnelHealerConfig(req)
+	writeJSON(w, http.StatusOK, map[string]any{
+		"ok":      true,
+		"config":  req,
+		"message": "Tunnel Auto-Healer settings saved",
+	})
+}
+
+func (h *Handler) handleRunTunnelHealerNow(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		TunnelID int64 `json:"tunnel_id"`
+	}
+	_ = json.NewDecoder(r.Body).Decode(&req)
+	if req.TunnelID > 0 {
+		ok := h.tryAutoHealTunnel(req.TunnelID, "manual heal", true)
+		writeJSON(w, http.StatusOK, map[string]any{"ok": ok, "healed": 1, "message": "Heal completed"})
+		return
+	}
+	tuns, _ := h.store.ListTunnels()
+	var targets []int64
+	h.tunLiveCacheMu.RLock()
+	for _, t := range tuns {
+		if t.Status != "active" {
+			continue
+		}
+		if st, ok := h.tunLiveCache[t.ID]; ok && !st.Connected {
+			targets = append(targets, t.ID)
+		}
+	}
+	h.tunLiveCacheMu.RUnlock()
+	if len(targets) == 0 {
+		writeJSON(w, http.StatusOK, map[string]any{"ok": true, "healed": 0, "message": "All active tunnels are currently CONNECTED"})
+		return
+	}
+	healed := 0
+	var wg sync.WaitGroup
+	var mu sync.Mutex
+	for _, tid := range targets {
+		id := tid
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			if h.tryAutoHealTunnel(id, "manual heal (disconnected)", true) {
+				mu.Lock()
+				healed++
+				mu.Unlock()
+			}
+		}()
+	}
+	wg.Wait()
+	writeJSON(w, http.StatusOK, map[string]any{
+		"ok":      true,
+		"healed":  healed,
+		"total":   len(targets),
+		"message": fmt.Sprintf("Healed %d/%d disconnected tunnel(s)", healed, len(targets)),
+	})
+}

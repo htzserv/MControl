@@ -17,26 +17,63 @@ import (
 )
 
 type storageBoxFile struct {
-	Name    string `json:"name"`
-	Size    int64  `json:"size"`
-	ModTime int64  `json:"mod_time"`
-	Ext     string `json:"ext"`
+	Name      string `json:"name"`
+	Size      int64  `json:"size"`
+	ModTime   int64  `json:"mod_time"`
+	Ext       string `json:"ext"`
+	IsDir     bool   `json:"is_dir,omitempty"`
+	FileCount int    `json:"file_count,omitempty"`
 }
 
 func (h *Handler) storageBoxDir() string {
 	return filepath.Join(h.cacheDir(), "storage-box")
 }
 
-func sanitizeStorageBoxName(raw string) (string, error) {
-	base := filepath.Base(strings.TrimSpace(raw))
-	base = strings.ReplaceAll(base, "\x00", "")
-	if base == "" || base == "." || base == ".." || strings.ContainsAny(base, `/\`) {
-		return "", fmt.Errorf("invalid file name")
+// sanitizeStorageBoxPath validates a single filename or nested relative path (e.g. "certs/site/fullchain.pem")
+// while strictly preventing path traversal, absolute paths, or NUL bytes.
+func sanitizeStorageBoxPath(raw string) (string, error) {
+	s := strings.ReplaceAll(strings.TrimSpace(raw), "\\", "/")
+	s = strings.ReplaceAll(s, "\x00", "")
+	s = strings.TrimLeft(s, "/")
+	if s == "" || len(s) > 420 {
+		return "", fmt.Errorf("invalid path")
 	}
-	if len(base) > 180 {
-		return "", fmt.Errorf("file name too long")
+	parts := strings.Split(s, "/")
+	cleanParts := make([]string, 0, len(parts))
+	for _, seg := range parts {
+		seg = strings.TrimSpace(seg)
+		if seg == "" || seg == "." {
+			continue
+		}
+		if seg == ".." || len(seg) > 180 {
+			return "", fmt.Errorf("invalid path segment")
+		}
+		cleanParts = append(cleanParts, seg)
 	}
-	return base, nil
+	if len(cleanParts) == 0 || len(cleanParts) > 16 {
+		return "", fmt.Errorf("invalid path")
+	}
+	return strings.Join(cleanParts, "/"), nil
+}
+
+func storageBoxDirStats(dirPath string) (int64, int, int64) {
+	var total int64
+	var cnt int
+	var latest int64
+	_ = filepath.Walk(dirPath, func(p string, info os.FileInfo, err error) error {
+		if err != nil || info == nil {
+			return nil
+		}
+		if info.ModTime().Unix() > latest {
+			latest = info.ModTime().Unix()
+		}
+		if !info.IsDir() && !strings.HasSuffix(info.Name(), ".tmp") {
+			total += info.Size()
+			cnt++
+		}
+		return nil
+	})
+	return total, cnt, latest
 }
 
 func (h *Handler) handleStorageBoxList(w http.ResponseWriter, r *http.Request) {
@@ -50,22 +87,42 @@ func (h *Handler) handleStorageBoxList(w http.ResponseWriter, r *http.Request) {
 	files := make([]storageBoxFile, 0, len(entries))
 	var totalBytes int64
 	for _, e := range entries {
-		if e.IsDir() || strings.HasPrefix(e.Name(), ".") || strings.HasSuffix(e.Name(), ".tmp") {
+		nm := e.Name()
+		if strings.HasPrefix(nm, ".") || strings.HasSuffix(nm, ".tmp") {
 			continue
 		}
 		info, ierr := e.Info()
 		if ierr != nil {
 			continue
 		}
+		if e.IsDir() {
+			sz, cnt, latest := storageBoxDirStats(filepath.Join(dir, nm))
+			if latest == 0 {
+				latest = info.ModTime().Unix()
+			}
+			totalBytes += sz
+			files = append(files, storageBoxFile{
+				Name:      nm,
+				Size:      sz,
+				ModTime:   latest,
+				Ext:       "dir",
+				IsDir:     true,
+				FileCount: cnt,
+			})
+			continue
+		}
 		totalBytes += info.Size()
 		files = append(files, storageBoxFile{
-			Name:    e.Name(),
+			Name:    nm,
 			Size:    info.Size(),
 			ModTime: info.ModTime().Unix(),
-			Ext:     strings.ToLower(strings.TrimPrefix(filepath.Ext(e.Name()), ".")),
+			Ext:     strings.ToLower(strings.TrimPrefix(filepath.Ext(nm), ".")),
 		})
 	}
 	sort.Slice(files, func(i, j int) bool {
+		if files[i].IsDir != files[j].IsDir {
+			return files[i].IsDir
+		}
 		return files[i].ModTime > files[j].ModTime
 	})
 	writeJSON(w, http.StatusOK, map[string]any{
@@ -77,8 +134,8 @@ func (h *Handler) handleStorageBoxList(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) handleStorageBoxUpload(w http.ResponseWriter, r *http.Request) {
-	if err := r.ParseMultipartForm(64 << 20); err != nil {
-		fail(w, http.StatusBadRequest, "failed to parse upload (max 64MB): "+err.Error())
+	if err := r.ParseMultipartForm(128 << 20); err != nil {
+		fail(w, http.StatusBadRequest, "failed to parse upload (max 128MB per batch): "+err.Error())
 		return
 	}
 	dir := h.storageBoxDir()
@@ -90,19 +147,49 @@ func (h *Handler) handleStorageBoxUpload(w http.ResponseWriter, r *http.Request)
 	if len(fhs) == 0 {
 		fhs = r.MultipartForm.File["file"]
 	}
-	if len(fhs) == 0 {
-		fail(w, http.StatusBadRequest, "no files provided")
+	relPaths := r.MultipartForm.Value["rel_paths"]
+	emptyDirs := r.MultipartForm.Value["empty_dirs"]
+
+	if len(fhs) == 0 && len(emptyDirs) == 0 {
+		fail(w, http.StatusBadRequest, "no files or folders provided")
 		return
 	}
+
+	baseAbs, _ := filepath.Abs(dir)
+	for _, ed := range emptyDirs {
+		cleanDir, err := sanitizeStorageBoxPath(ed)
+		if err != nil {
+			continue
+		}
+		destDir := filepath.Join(dir, filepath.FromSlash(cleanDir))
+		if absD, aerr := filepath.Abs(destDir); aerr == nil && strings.HasPrefix(absD, baseAbs+string(filepath.Separator)) {
+			_ = os.MkdirAll(destDir, 0750)
+		}
+	}
+
 	uploaded := []string{}
-	for _, fh := range fhs {
-		if fh.Size > 50<<20 {
-			fail(w, http.StatusRequestEntityTooLarge, fmt.Sprintf("file %q exceeds 50MB Storage Box limit", fh.Filename))
+	for i, fh := range fhs {
+		if fh.Size > 100<<20 {
+			fail(w, http.StatusRequestEntityTooLarge, fmt.Sprintf("file %q exceeds 100MB Storage Box limit", fh.Filename))
 			return
 		}
-		clean, err := sanitizeStorageBoxName(fh.Filename)
+		rawRel := fh.Filename
+		if i < len(relPaths) && strings.TrimSpace(relPaths[i]) != "" {
+			rawRel = relPaths[i]
+		}
+		clean, err := sanitizeStorageBoxPath(rawRel)
 		if err != nil {
-			fail(w, http.StatusBadRequest, "invalid filename: "+fh.Filename)
+			fail(w, http.StatusBadRequest, "invalid path: "+rawRel)
+			return
+		}
+		dest := filepath.Join(dir, filepath.FromSlash(clean))
+		absDest, aerr := filepath.Abs(dest)
+		if aerr != nil || !strings.HasPrefix(absDest, baseAbs+string(filepath.Separator)) {
+			fail(w, http.StatusBadRequest, "unsafe destination path")
+			return
+		}
+		if err := os.MkdirAll(filepath.Dir(dest), 0750); err != nil {
+			fail(w, http.StatusInternalServerError, err.Error())
 			return
 		}
 		src, err := fh.Open()
@@ -110,7 +197,6 @@ func (h *Handler) handleStorageBoxUpload(w http.ResponseWriter, r *http.Request)
 			fail(w, http.StatusInternalServerError, err.Error())
 			return
 		}
-		dest := filepath.Join(dir, clean)
 		tmp := dest + ".tmp"
 		dst, err := os.OpenFile(tmp, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0640)
 		if err != nil {
@@ -118,7 +204,7 @@ func (h *Handler) handleStorageBoxUpload(w http.ResponseWriter, r *http.Request)
 			fail(w, http.StatusInternalServerError, err.Error())
 			return
 		}
-		_, copyErr := io.Copy(dst, io.LimitReader(src, 50<<20))
+		_, copyErr := io.Copy(dst, io.LimitReader(src, 100<<20))
 		dst.Close()
 		src.Close()
 		if copyErr != nil {
@@ -136,37 +222,68 @@ func (h *Handler) handleStorageBoxUpload(w http.ResponseWriter, r *http.Request)
 	writeJSON(w, http.StatusOK, map[string]any{
 		"ok":       true,
 		"uploaded": uploaded,
-		"message":  fmt.Sprintf("Uploaded %d file(s) to Storage Box", len(uploaded)),
+		"message":  fmt.Sprintf("Uploaded %d item(s) to Storage Box", len(uploaded)+len(emptyDirs)),
 	})
 }
 
 func (h *Handler) handleStorageBoxDownload(w http.ResponseWriter, r *http.Request) {
-	clean, err := sanitizeStorageBoxName(r.URL.Query().Get("name"))
+	clean, err := sanitizeStorageBoxPath(r.URL.Query().Get("name"))
 	if err != nil {
 		fail(w, http.StatusBadRequest, err.Error())
 		return
 	}
-	p := filepath.Join(h.storageBoxDir(), clean)
+	dir := h.storageBoxDir()
+	p := filepath.Join(dir, filepath.FromSlash(clean))
+	info, err := os.Stat(p)
+	if err != nil {
+		fail(w, http.StatusNotFound, "file or folder not found")
+		return
+	}
+	if info.IsDir() {
+		raw, err := tarGzDirBytes(p, 100<<20)
+		if err != nil {
+			fail(w, http.StatusInternalServerError, err.Error())
+			return
+		}
+		dlName := strings.ReplaceAll(filepath.Base(clean), `"`, "") + ".tar.gz"
+		w.Header().Set("Content-Type", "application/gzip")
+		w.Header().Set("Content-Disposition", fmt.Sprintf(`attachment; filename="%s"`, dlName))
+		w.Header().Set("Content-Length", strconv.Itoa(len(raw)))
+		_, _ = w.Write(raw)
+		return
+	}
 	raw, err := os.ReadFile(p)
 	if err != nil {
 		fail(w, http.StatusNotFound, "file not found")
 		return
 	}
+	dlName := strings.ReplaceAll(filepath.Base(clean), `"`, "")
 	w.Header().Set("Content-Type", "application/octet-stream")
-	w.Header().Set("Content-Disposition", fmt.Sprintf(`attachment; filename="%s"`, strings.ReplaceAll(clean, `"`, "")))
+	w.Header().Set("Content-Disposition", fmt.Sprintf(`attachment; filename="%s"`, dlName))
 	w.Header().Set("Content-Length", strconv.Itoa(len(raw)))
 	_, _ = w.Write(raw)
 }
 
 func (h *Handler) handleStorageBoxDelete(w http.ResponseWriter, r *http.Request) {
-	clean, err := sanitizeStorageBoxName(r.URL.Query().Get("name"))
+	clean, err := sanitizeStorageBoxPath(r.URL.Query().Get("name"))
 	if err != nil {
 		fail(w, http.StatusBadRequest, err.Error())
 		return
 	}
-	p := filepath.Join(h.storageBoxDir(), clean)
-	if err := os.Remove(p); err != nil {
-		fail(w, http.StatusNotFound, "file not found")
+	dir := h.storageBoxDir()
+	baseAbs, _ := filepath.Abs(dir)
+	p := filepath.Join(dir, filepath.FromSlash(clean))
+	absP, aerr := filepath.Abs(p)
+	if aerr != nil || !strings.HasPrefix(absP, baseAbs+string(filepath.Separator)) {
+		fail(w, http.StatusBadRequest, "invalid path")
+		return
+	}
+	if _, err := os.Stat(p); err != nil {
+		fail(w, http.StatusNotFound, "item not found")
+		return
+	}
+	if err := os.RemoveAll(p); err != nil {
+		fail(w, http.StatusInternalServerError, err.Error())
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "deleted": clean})
@@ -182,7 +299,7 @@ func (h *Handler) handleStorageBoxPush(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if len(req.Files) == 0 {
-		fail(w, http.StatusBadRequest, "select at least one file")
+		fail(w, http.StatusBadRequest, "select at least one file or folder")
 		return
 	}
 	if len(req.ServerIDs) == 0 {
@@ -199,33 +316,82 @@ func (h *Handler) handleStorageBoxPush(w http.ResponseWriter, r *http.Request) {
 	destDir = filepath.ToSlash(filepath.Clean(destDir))
 
 	type loadedFile struct {
-		Name string
-		Data []byte
-		Mode string
+		RelPath string
+		Data    []byte
+		Mode    string
 	}
 	dir := h.storageBoxDir()
 	loaded := make([]loadedFile, 0, len(req.Files))
-	for _, fn := range req.Files {
-		clean, err := sanitizeStorageBoxName(fn)
-		if err != nil {
-			fail(w, http.StatusBadRequest, "invalid file: "+fn)
-			return
+	emptyDirs := []string{}
+	seenRel := map[string]bool{}
+
+	addOneFile := func(relPath, absPath string) error {
+		if seenRel[relPath] {
+			return nil
 		}
-		raw, err := os.ReadFile(filepath.Join(dir, clean))
+		raw, err := os.ReadFile(absPath)
 		if err != nil {
-			fail(w, http.StatusNotFound, "file not found in Storage Box: "+clean)
-			return
+			return fmt.Errorf("file not found in Storage Box: %s", relPath)
 		}
 		if len(raw) > 25<<20 {
-			fail(w, http.StatusRequestEntityTooLarge, fmt.Sprintf("file %q exceeds 25MB direct push limit", clean))
-			return
+			return fmt.Errorf("file %q exceeds 25MB direct push limit", relPath)
 		}
 		mode := "0644"
-		ext := strings.ToLower(filepath.Ext(clean))
-		if ext == ".key" || ext == ".pem" || strings.Contains(strings.ToLower(clean), "privkey") {
+		ext := strings.ToLower(filepath.Ext(relPath))
+		if ext == ".key" || ext == ".pem" || strings.Contains(strings.ToLower(relPath), "privkey") {
 			mode = "0600"
 		}
-		loaded = append(loaded, loadedFile{Name: clean, Data: raw, Mode: mode})
+		seenRel[relPath] = true
+		loaded = append(loaded, loadedFile{RelPath: relPath, Data: raw, Mode: mode})
+		return nil
+	}
+
+	for _, fn := range req.Files {
+		clean, err := sanitizeStorageBoxPath(fn)
+		if err != nil {
+			fail(w, http.StatusBadRequest, "invalid item: "+fn)
+			return
+		}
+		fullP := filepath.Join(dir, filepath.FromSlash(clean))
+		info, serr := os.Stat(fullP)
+		if serr != nil {
+			fail(w, http.StatusNotFound, "item not found in Storage Box: "+clean)
+			return
+		}
+		if info.IsDir() {
+			emptyDirs = append(emptyDirs, clean)
+			var walkErr error
+			_ = filepath.Walk(fullP, func(cur string, fi os.FileInfo, werr error) error {
+				if werr != nil || fi == nil || walkErr != nil {
+					return nil
+				}
+				rel, rerr := filepath.Rel(dir, cur)
+				if rerr != nil {
+					return nil
+				}
+				relSlash := filepath.ToSlash(rel)
+				if fi.IsDir() {
+					emptyDirs = append(emptyDirs, relSlash)
+					return nil
+				}
+				if strings.HasSuffix(fi.Name(), ".tmp") {
+					return nil
+				}
+				if aerr := addOneFile(relSlash, cur); aerr != nil {
+					walkErr = aerr
+				}
+				return nil
+			})
+			if walkErr != nil {
+				fail(w, http.StatusRequestEntityTooLarge, walkErr.Error())
+				return
+			}
+		} else {
+			if aerr := addOneFile(clean, fullP); aerr != nil {
+				fail(w, http.StatusRequestEntityTooLarge, aerr.Error())
+				return
+			}
+		}
 	}
 
 	type pushResult struct {
@@ -254,22 +420,26 @@ func (h *Handler) handleStorageBoxPush(w http.ResponseWriter, r *http.Request) {
 					results[idx] = resOut
 					return
 				}
+				for _, ed := range emptyDirs {
+					_ = os.MkdirAll(filepath.Join(destDir, filepath.FromSlash(ed)), 0755)
+				}
 				for _, lf := range loaded {
 					perm := os.FileMode(0644)
 					if lf.Mode == "0600" {
 						perm = 0600
 					}
-					dstPath := filepath.Join(destDir, lf.Name)
+					dstPath := filepath.Join(destDir, filepath.FromSlash(lf.RelPath))
+					_ = os.MkdirAll(filepath.Dir(dstPath), 0755)
 					tmpPath := dstPath + ".mcpush.tmp"
 					if err := os.WriteFile(tmpPath, lf.Data, perm); err != nil {
 						resOut.OK = false
-						resOut.Error = lf.Name + ": " + err.Error()
+						resOut.Error = lf.RelPath + ": " + err.Error()
 						break
 					}
 					if err := os.Rename(tmpPath, dstPath); err != nil {
 						_ = os.Remove(tmpPath)
 						resOut.OK = false
-						resOut.Error = lf.Name + ": " + err.Error()
+						resOut.Error = lf.RelPath + ": " + err.Error()
 						break
 					}
 					resOut.Copied++
@@ -283,7 +453,27 @@ func (h *Handler) handleStorageBoxPush(w http.ResponseWriter, r *http.Request) {
 				return
 			}
 			resOut := pushResult{ServerID: srv.ID, ServerName: srv.Name, OK: true}
-			if r0 := h.runOnServer(srv, fmt.Sprintf("mkdir -p %s", sshclient.ShQuote(destDir)), 15*time.Second); r0.Err != nil {
+			var mkCmd strings.Builder
+			fmt.Fprintf(&mkCmd, "mkdir -p %s", sshclient.ShQuote(destDir))
+			dirSeen := map[string]bool{}
+			for _, ed := range emptyDirs {
+				dp := strings.TrimRight(destDir, "/") + "/" + ed
+				if !dirSeen[dp] {
+					dirSeen[dp] = true
+					fmt.Fprintf(&mkCmd, " %s", sshclient.ShQuote(dp))
+				}
+			}
+			for _, lf := range loaded {
+				sub := filepath.ToSlash(filepath.Dir(lf.RelPath))
+				if sub != "." && sub != "" {
+					dp := strings.TrimRight(destDir, "/") + "/" + sub
+					if !dirSeen[dp] {
+						dirSeen[dp] = true
+						fmt.Fprintf(&mkCmd, " %s", sshclient.ShQuote(dp))
+					}
+				}
+			}
+			if r0 := h.runOnServer(srv, mkCmd.String(), 20*time.Second); r0.Err != nil {
 				resOut.OK = false
 				resOut.Error = "mkdir failed: " + r0.Err.Error()
 				results[idx] = resOut
@@ -291,13 +481,13 @@ func (h *Handler) handleStorageBoxPush(w http.ResponseWriter, r *http.Request) {
 			}
 			const chunkRaw = 36 * 1024
 			for _, lf := range loaded {
-				remotePath := strings.TrimRight(destDir, "/") + "/" + lf.Name
+				remotePath := strings.TrimRight(destDir, "/") + "/" + lf.RelPath
 				tmpPath := remotePath + ".mcpush.tmp"
 				if len(lf.Data) == 0 {
 					rEmpty := h.runOnServer(srv, fmt.Sprintf(": > %s && chmod %s %s", sshclient.ShQuote(remotePath), lf.Mode, sshclient.ShQuote(remotePath)), 15*time.Second)
 					if rEmpty.Err != nil {
 						resOut.OK = false
-						resOut.Error = lf.Name + ": " + rEmpty.Err.Error()
+						resOut.Error = lf.RelPath + ": " + rEmpty.Err.Error()
 						break
 					}
 					resOut.Copied++
@@ -305,7 +495,7 @@ func (h *Handler) handleStorageBoxPush(w http.ResponseWriter, r *http.Request) {
 				}
 				if rInit := h.runOnServer(srv, fmt.Sprintf(": > %s", sshclient.ShQuote(tmpPath)), 15*time.Second); rInit.Err != nil {
 					resOut.OK = false
-					resOut.Error = lf.Name + ": " + rInit.Err.Error()
+					resOut.Error = lf.RelPath + ": " + rInit.Err.Error()
 					break
 				}
 				failed := false
@@ -319,7 +509,7 @@ func (h *Handler) handleStorageBoxPush(w http.ResponseWriter, r *http.Request) {
 					if rc := h.runOnServer(srv, cmd, 30*time.Second); rc.Err != nil {
 						_ = h.runOnServer(srv, fmt.Sprintf("rm -f %s", sshclient.ShQuote(tmpPath)), 8*time.Second)
 						resOut.OK = false
-						resOut.Error = lf.Name + ": " + rc.Err.Error()
+						resOut.Error = lf.RelPath + ": " + rc.Err.Error()
 						failed = true
 						break
 					}
@@ -331,7 +521,7 @@ func (h *Handler) handleStorageBoxPush(w http.ResponseWriter, r *http.Request) {
 				if rFin := h.runOnServer(srv, finCmd, 15*time.Second); rFin.Err != nil {
 					_ = h.runOnServer(srv, fmt.Sprintf("rm -f %s", sshclient.ShQuote(tmpPath)), 8*time.Second)
 					resOut.OK = false
-					resOut.Error = lf.Name + ": " + rFin.Err.Error()
+					resOut.Error = lf.RelPath + ": " + rFin.Err.Error()
 					break
 				}
 				resOut.Copied++

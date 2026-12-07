@@ -5314,7 +5314,7 @@ body.tp-srv-grid #tab-servers .srv-row-wrap.open {
 }
 
 /* ═══════════════════════════════════════════════════════════════════════════
-   MControl v1.0.5.19 — Comprehensive Responsive & Mobile-First Layout System
+   MControl v1.0.5.20 — Comprehensive Responsive & Mobile-First Layout System
    ═══════════════════════════════════════════════════════════════════════════ */
 html, body {
   max-width: 100%;
@@ -13468,7 +13468,7 @@ body.light-mode .srv-vbtn.v-reinstalled {
 .ri-choice-btn span { font-size: .74rem; color: var(--muted); line-height: 1.45; }
 
 
-/* ═════════ v1.0.5.19 WEB-APP & PWA LAYERING, RTL, SAFE-AREA & LIGHT-MODE POLISH ═════════ */
+/* ═════════ v1.0.5.20 WEB-APP & PWA LAYERING, RTL, SAFE-AREA & LIGHT-MODE POLISH ═════════ */
 /* 1. Harmonized z-index hierarchy:
       #chrome = 1000 < floating pills/drawer/toasts (1040-1060) < ALL modals & sidebars (1120-2000) < Login/Setup (3000) */
 #btn-mc-act-center.mc-notif-fab {
@@ -13608,7 +13608,7 @@ body.light-mode .ri-del-lbl { color: #dc2626; }
 }
 
 
-/* ═════════ v1.0.5.19 60FPS ANIMATION PERF & EXACT SPEED/PING UNIT CASING ═════════ */
+/* ═════════ v1.0.5.20 60FPS ANIMATION PERF & EXACT SPEED/PING UNIT CASING ═════════ */
 /* 1. Pure GPU-composited slide-up for #mc-act-center (zero max-height layout thrashing; zero blur cost when closed) */
 #mc-act-center {
   max-height: none !important;
@@ -13641,7 +13641,7 @@ body.light-mode .ri-del-lbl { color: #dc2626; }
 }
 
 
-/* ═════════ v1.0.5.19 SERVERS TAB 60FPS GPU & LAYOUT CONTAINMENT ═════════ */
+/* ═════════ v1.0.5.20 SERVERS TAB 60FPS GPU & LAYOUT CONTAINMENT ═════════ */
 /* 1. Eliminate 100+ nested backdrop-filter layers on server cards & action buttons */
 .srv-row-wrap {
   backdrop-filter: none !important;
@@ -13689,7 +13689,7 @@ body:not(.tp-srv-noanim).tp-srv-grid #tab-servers .srv-row-wrap.srv-anim-close {
 }
 
 
-/* ═════════ v1.0.5.19 INLINE DUAL SPEEDTEST (IRAN + FOREIGN) IN SERVER CARD ═════════ */
+/* ═════════ v1.0.5.20 INLINE DUAL SPEEDTEST (IRAN + FOREIGN) IN SERVER CARD ═════════ */
 .srv-spd-head {
   display: flex;
   align-items: center;
@@ -13781,7 +13781,7 @@ body:not(.tp-srv-noanim).tp-srv-grid #tab-servers .srv-row-wrap.srv-anim-close {
 .srv-spd-val.is-run { color: var(--yellow, #f59e0b); }
 
 
-/* ═════════ v1.0.5.19 EDIT SERVER: ALL / CUSTOM A-RECORD DOMAIN PICKER ═════════ */
+/* ═════════ v1.0.5.20 EDIT SERVER: ALL / CUSTOM A-RECORD DOMAIN PICKER ═════════ */
 .m4-rep-dom-head {
   display: flex;
   align-items: center;
@@ -14429,7 +14429,7 @@ body:not(.tp-srv-noanim).tp-srv-grid #tab-servers .srv-row-wrap.srv-anim-close {
       <div class="login-theme-drawer" id="login-apk-drawer" style="text-align:start;">
         <div class="flexw" style="justify-content:space-between; margin-bottom:8px;">
           <span style="font-size:.75rem; font-weight:800; color:var(--accent);" id="login-apk-title"><span class="mc-vi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="2" width="14" height="20" rx="2"/><line x1="12" y1="18" x2="12.01" y2="18"/></svg></span> Download MControl Android App</span>
-          <span class="badge b-ok mono" style="font-size:.64rem;">v1.0.5.19</span>
+          <span class="badge b-ok mono" style="font-size:.64rem;">v1.0.5.20</span>
         </div>
         <div style="display:grid; grid-template-columns:1fr 1fr; gap:6px;">
           <a id="lapk-stable-ir" class="btn btn-sky btn-sm" style="text-align:center; text-decoration:none; font-size:.72rem; padding:7px 8px;" href="https://c107328.parspack.net/c107328/MControl/MControl-Android-latest.apk" target="_blank" rel="noopener">🇮🇷 Stable (Iran)</a>
@@ -14471,7 +14471,7 @@ body:not(.tp-srv-noanim).tp-srv-grid #tab-servers .srv-row-wrap.srv-anim-close {
     </div>
     <button type="button" class="ver-bubble" id="nav-ver-bubble" onclick="openUpdateModal()" title="Version &amp; Updates">
       <span class="ver-dot" id="nav-ver-dot"></span>
-      <span class="mono" id="nav-ver-lbl">v1.0.5.19</span>
+      <span class="mono" id="nav-ver-lbl">v1.0.5.20</span>
       <span class="ver-upd-drawer" id="nav-ver-drawer">
         <span class="ver-upd-sep">•</span>
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5"/><path d="m5 12 7-7 7 7"/></svg>
@@ -14786,6 +14786,7 @@ body:not(.tp-srv-noanim).tp-srv-grid #tab-servers .srv-row-wrap.srv-anim-close {
           <button type="button" class="mc-mini-btn" id="btn-sort-tunnels" title="Sort" onclick="openMiniPop(event, 'tunnels', 'sort', this)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M6 12h12"/><path d="M10 18h4"/></svg></button>
           <button type="button" class="mc-mini-btn" id="btn-tun-notify" title="Browser tunnel alerts" onclick="toggleTunBrowserNotify()"></button>
           <button type="button" class="btn btn-ghost srv-dd-btn" id="btn-tun-top-tools" onclick="openTunTopToolsMenu(event, this)"><span class="mc-vi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg></span> Tools <span class="dd-caret">▾</span></button>
+          <button type="button" class="btn btn-ok" id="btn-tun-healer" onclick="openTunnelHealerModal()" title="Automatic Tunnel Healer (Restart DISCONNECTED / Scheduled)"><span class="mc-vi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="M9 12l2 2 4-4"/></svg></span> <span id="btn-tun-healer-lbl">Healer: ON</span></button>
           <button class="btn btn-ok" id="btn-open-m4-smart" onclick="openM4SmartModal()"><span class="mc-vi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="2"/><rect x="9" y="9" width="6" height="6"/><line x1="9" y1="1" x2="9" y2="4"/><line x1="15" y1="1" x2="15" y2="4"/><line x1="9" y1="20" x2="9" y2="23"/><line x1="15" y1="20" x2="15" y2="23"/><line x1="20" y1="9" x2="23" y2="9"/><line x1="20" y1="14" x2="23" y2="14"/><line x1="1" y1="9" x2="4" y2="9"/><line x1="1" y1="14" x2="4" y2="14"/></svg></span> Smart Tunnel</button>
           <button class="btn btn-warn" id="btn-open-msmart" onclick="openMSmartModal()"><span class="mc-vi is-accent" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg></span> MSmart Benchmark</button>
           <button class="btn btn-ghost" onclick="loadTunnels()">Refresh</button>
@@ -15419,10 +15420,12 @@ body:not(.tp-srv-noanim).tp-srv-grid #tab-servers .srv-row-wrap.srv-anim-close {
                   </div>
                   <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap;">
                     <select id="tm-ic-prof" class="tm-search" style="flex:1; min-width:160px; padding:7px 10px !important;"></select>
+                    <label style="display:inline-flex; align-items:center; gap:5px; font-size:.73rem; color:#34d399; cursor:pointer;" title="Save IP, username & password for 1-click reconnect"><input type="checkbox" id="tm-ic-save" checked><span>Save User/Pass</span></label>
                     <label style="display:inline-flex; align-items:center; gap:5px; font-size:.73rem; color:#94a3b8; cursor:pointer;"><input type="checkbox" id="tm-ic-ob"><span>Outbound</span></label>
                     <button type="button" class="btn btn-sky btn-sm" id="tm-ic-go" style="height:34px; padding:0 16px;" onclick="tmSubmitInlineCred()"><span class="mc-vi is-accent" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg></span> Connect</button>
                   </div>
                 </div>
+                <div id="tm-recent-ips-bar" style="display:none; width:100%; max-width:740px; flex-wrap:wrap; gap:6px; justify-content:center; align-items:center;"></div>
                 <div class="tm-flag-dock" id="tm-flag-dock"></div>
                 <div class="tm-welcome-grid" id="tm-welcome-grid"></div>
               </div>
@@ -15434,7 +15437,7 @@ body:not(.tp-srv-noanim).tp-srv-grid #tab-servers .srv-row-wrap.srv-anim-close {
                 <div class="row2" style="margin-bottom:10px;">
                   <div class="field" style="margin:0;">
                     <label style="color:#94a3b8;">Host / IP</label>
-                    <input id="tm-qc-host" type="text" class="tm-search mono" style="width:100%; padding:9px 12px !important;" placeholder="1.2.3.4">
+                    <input id="tm-qc-host" type="text" class="tm-search mono" style="width:100%; padding:9px 12px !important;" placeholder="1.2.3.4" oninput="tmOnQcHostInput()">
                   </div>
                   <div class="field" style="margin:0;">
                     <label style="color:#94a3b8;">SSH Port</label>
@@ -15464,9 +15467,15 @@ body:not(.tp-srv-noanim).tp-srv-grid #tab-servers .srv-row-wrap.srv-anim-close {
                 <div id="tm-qc-sav-box" style="display:none; margin-bottom:10px;">
                   <select id="tm-qc-prof" class="tm-search" style="width:100%; padding:9px 12px !important;"></select>
                 </div>
+                <div id="tm-qc-saved-hint" style="display:none; font-size:.72rem; color:#34d399; margin:-4px 0 8px;"></div>
+                <div id="tm-qc-recent-wrap" style="display:none; margin-bottom:10px;">
+                  <div style="font-size:.71rem; color:#94a3b8; font-weight:700; margin-bottom:5px;" id="tm-qc-recent-lbl">🕒 Recent &amp; Saved IPs</div>
+                  <div id="tm-qc-recent-list" style="display:flex; flex-wrap:wrap; gap:6px;"></div>
+                </div>
 
                 <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; margin-top:12px; flex-wrap:wrap;">
                   <div class="tm-launch-tabs" style="padding:2px;">
+                    <label style="display:inline-flex; align-items:center; gap:5px; font-size:.73rem; color:#34d399; cursor:pointer; margin-inline-end:6px;" title="Remember IP, username & password"><input type="checkbox" id="tm-qc-save" checked><span>Save User/Pass</span></label>
                     <button type="button" class="tm-ltab active" id="tm-qc-rt-dir" style="padding:4px 11px; font-size:.73rem;" onclick="tmSetQcRoute(0)"><span class="mc-vi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg></span> Direct</button>
                     <button type="button" class="tm-ltab" id="tm-qc-rt-ob" style="padding:4px 11px; font-size:.73rem;" onclick="tmSetQcRoute(1)"><span class="mc-vi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 16.5c-1.5 1.26-2 5-2 5s3.74-.5 5-2c.71-.84.7-2.13-.09-2.91a2.18 2.18 0 0 0-2.91-.09z"/><path d="m12 15-3-3a22 22 0 0 1 2-3.95A12.88 12.88 0 0 1 22 2c0 2.72-.78 7.5-6 11a22.35 22.35 0 0 1-4 2z"/><path d="M9 12H4s.55-3.03 2-4c1.62-1.08 5 0 5 0"/><path d="M12 15v5s3.03-.55 4-2c1.08-1.62 0-5 0-5"/></svg></span> Outbound</button>
                   </div>
@@ -15498,9 +15507,11 @@ body:not(.tp-srv-noanim).tp-srv-grid #tab-servers .srv-row-wrap.srv-anim-close {
           <!-- Embedded SFTP File Manager View (Full or Side-by-Side Split) -->
           <div class="tm-sftp-pane" id="tm-sftp-pane">
             <div class="tm-sftp-bar">
-              <select id="tm-sftp-srv" class="tm-search" style="max-width:210px; flex:0 0 auto;" onchange="tmSftpLoad('/root')"></select>
+              <select id="tm-sftp-srv" class="tm-search" style="max-width:210px; flex:0 0 auto;" onchange="tmSftpLoad('/')"></select>
+              <button type="button" class="tm-new-btn" onclick="tmSftpLoad('/')" title="Filesystem Root (/)">/</button>
+              <button type="button" class="tm-new-btn" onclick="tmSftpLoad('/root')" title="Root Home (/root)">~</button>
               <button type="button" class="tm-new-btn" onclick="tmSftpUp()" title="Parent folder">⬆ ..</button>
-              <input type="text" id="tm-sftp-path" class="tm-search mono" value="/root" onkeydown="if(event.key==='Enter') tmSftpLoad()">
+              <input type="text" id="tm-sftp-path" class="tm-search mono" value="/" onkeydown="if(event.key==='Enter') tmSftpLoad()">
               <button type="button" class="tm-new-btn" onclick="tmSftpLoad()">↻</button>
               <button type="button" class="tm-new-btn" onclick="tmSftpMkdir()">+ <span class="mc-vi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg></span></button>
               <label class="tm-new-btn" style="cursor:pointer;" title="Upload one or more files">⬆ File<input type="file" id="tm-sftp-up" multiple style="display:none;" onchange="tmSftpUpload(this)"></label>
@@ -15727,7 +15738,7 @@ body:not(.tp-srv-noanim).tp-srv-grid #tab-servers .srv-row-wrap.srv-anim-close {
                 <h4 style="color:var(--accent); margin:0;" id="apk-card-title"><span class="mc-vi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="2" width="14" height="20" rx="2"/><line x1="12" y1="18" x2="12.01" y2="18"/></svg></span> MControl Android App (APK)</h4>
                 <div class="hint" style="margin:3px 0 0;" id="apk-card-sub">Download native MControl Android app — Stable &amp; Rolling Beta from Iran Mirror or GitHub.</div>
               </div>
-              <span class="badge b-ok mono" id="apk-card-ver">v1.0.5.19</span>
+              <span class="badge b-ok mono" id="apk-card-ver">v1.0.5.20</span>
             </div>
             <div class="row2" style="gap:12px;">
               <!-- Stable Channel -->
@@ -19996,7 +20007,7 @@ function switchTab(name) {
   if (name === 'tunnels') fillCoreSelect();
   if (name === 'overview') { pollLocalStats(); loadMetricsHistory(); loadOverviewIncidents(); syncServersQuiet(); }
   if (name === 'servers') { syncServersQuiet(); backgroundProbeServers(); }
-  if (name === 'tunnels') { loadTunnels(); loadProfiles(); pollMSmartStatus(); if (typeof startTunnelLivePingPoll === 'function') startTunnelLivePingPoll(); } else if (typeof stopTunnelLivePingPoll === 'function') { stopTunnelLivePingPoll(); }
+  if (name === 'tunnels') { loadTunnels(); loadProfiles(); pollMSmartStatus(); if (typeof loadTunnelHealerStatus === 'function') loadTunnelHealerStatus(true); if (typeof startTunnelLivePingPoll === 'function') startTunnelLivePingPoll(); } else if (typeof stopTunnelLivePingPoll === 'function') { stopTunnelLivePingPoll(); }
   if (name === 'domains') { loadCloudflareStatus(); loadFailoverUI(); }
   if (name === 'monitor') { loadMonitorsTab(); startMonitorLivePoll(); } else { stopMonitorLivePoll(); }
   if (name === 'datacenter') { loadDatacenterTab(); }
@@ -34744,6 +34755,7 @@ function tmOpenLauncher(defaultMode) {
   if ($('tm-launch-q')) $('tm-launch-q').value = '';
   tmHideInlineCred();
   tmSwitchLauncher(defaultMode || 'hosts');
+  if (typeof tmLoadSavedHosts === 'function') tmLoadSavedHosts();
   tmRenderLauncher();
   tmRenderTabsBar();
   if ((defaultMode || 'hosts') === 'hosts') setTimeout(() => $('tm-launch-q') && $('tm-launch-q').focus(), 40);
@@ -34910,9 +34922,16 @@ function tmTriggerQuickBarConnect() {
   const box = $('tm-inline-cred');
   if (!box) return;
   if ($('tm-ic-title')) $('tm-ic-title').textContent = (fa ? '⚡ اتصال به ' : '⚡ Connect to ') + parsed.host;
-  if ($('tm-ic-user')) $('tm-ic-user').value = parsed.user || 'root';
-  if ($('tm-ic-port')) $('tm-ic-port').value = String(parsed.port || 22);
-  if ($('tm-ic-pass')) $('tm-ic-pass').value = '';
+  const savedMatch = (typeof tmFindSavedCustomHost === 'function') ? tmFindSavedCustomHost(parsed.host) : null;
+  if ($('tm-ic-user')) $('tm-ic-user').value = (parsed.user && parsed.user !== 'root') ? parsed.user : ((savedMatch && savedMatch.username) || parsed.user || 'root');
+  if ($('tm-ic-port')) $('tm-ic-port').value = String((parsed.port && parsed.port !== 22) ? parsed.port : ((savedMatch && savedMatch.port) || parsed.port || 22));
+  if ($('tm-ic-pass')) {
+    $('tm-ic-pass').value = '';
+    $('tm-ic-pass').placeholder = (savedMatch && savedMatch.has_password)
+      ? (fa ? '🔑 رمز ذخیره شده — خالی بگذارید یا رمز جدید بزنید' : '🔑 Saved password — leave blank to reuse')
+      : 'SSH Password';
+  }
+  if ($('tm-ic-ob') && savedMatch) $('tm-ic-ob').checked = !!savedMatch.use_outbound;
   const fillProfs = () => {
     const psel = $('tm-ic-prof');
     if (!psel) return;
@@ -34942,7 +34961,10 @@ async function tmSubmitInlineCred() {
   const pass = $('tm-ic-pass') ? $('tm-ic-pass').value : '';
   const profId = parseInt(($('tm-ic-prof') && $('tm-ic-prof').value) || '0', 10) || 0;
   const useOb = !!($('tm-ic-ob') && $('tm-ic-ob').checked);
-  if (!profId && !pass) {
+  const saveCred = $('tm-ic-save') ? !!$('tm-ic-save').checked : true;
+  const savedMatch = (typeof tmFindSavedCustomHost === 'function' && t.host) ? tmFindSavedCustomHost(t.host) : null;
+  const hasSavedPass = !!(savedMatch && savedMatch.has_password);
+  if (!profId && !pass && !(t.host && hasSavedPass)) {
     toast(fa ? 'رمز SSH را وارد کنید یا یک پروفایل ذخیره انتخاب کنید' : 'Enter SSH password or select a Saved Profile', true);
     if ($('tm-ic-pass')) $('tm-ic-pass').focus();
     return;
@@ -34970,14 +34992,15 @@ async function tmSubmitInlineCred() {
 
     const r = await api('api/ws-custom-ticket', 'POST', {
       host: t.host, port, username: user, password: profId ? '' : pass,
-      ssh_profile_id: profId, use_outbound: useOb
+      ssh_profile_id: profId, use_outbound: useOb, save_cred: saveCred
     });
     if (!r || !r.ok || !r.ticket) {
       toast((r && r.error) || (fa ? 'خطا در اتصال SSH' : 'Failed to start SSH session'), true);
       return;
     }
+    if (typeof tmLoadSavedHosts === 'function') tmLoadSavedHosts();
     tmHideInlineCred();
-    tmOpenCustomSession(t.host, r.ticket, { host: t.host, port, username: user, password: profId ? '' : pass, ssh_profile_id: profId, use_outbound: useOb });
+    tmOpenCustomSession(t.host, r.ticket, { host: t.host, port, username: user, password: profId ? '' : pass, ssh_profile_id: profId, use_outbound: useOb, save_cred: saveCred });
   } finally {
     if (btn) btn.disabled = false;
   }
@@ -35006,6 +35029,120 @@ function tmSetQcRoute(ob) {
   $('tm-qc-rt-dir').classList.toggle('active', !ob);
   $('tm-qc-rt-ob').classList.toggle('active', !!ob);
 }
+let TM_SAVED_HOSTS = [];
+
+function tmFindSavedCustomHost(host) {
+  const h = String(host || '').trim().toLowerCase();
+  if (!h) return null;
+  return (TM_SAVED_HOSTS || []).find(x => String(x.host || '').trim().toLowerCase() === h) || null;
+}
+
+async function tmLoadSavedHosts() {
+  try {
+    const r = await api('api/terminal/hosts');
+    if (r && r.ok && Array.isArray(r.hosts)) {
+      TM_SAVED_HOSTS = r.hosts;
+      ls.set('m4_tm_saved_hosts', JSON.stringify(TM_SAVED_HOSTS));
+    }
+  } catch (e) {
+    try { TM_SAVED_HOSTS = JSON.parse(ls.get('m4_tm_saved_hosts', '[]') || '[]'); } catch (_) {}
+  }
+  tmRenderSavedCustomHosts();
+  if (typeof tmRenderHistory === 'function') tmRenderHistory();
+}
+
+function tmOnQcHostInput() {
+  const host = ($('tm-qc-host') && $('tm-qc-host').value || '').trim();
+  const match = tmFindSavedCustomHost(host);
+  const hint = $('tm-qc-saved-hint');
+  const fa = (typeof lang !== 'undefined' && lang === 'fa');
+  if (match) {
+    if ($('tm-qc-port')) $('tm-qc-port').value = String(match.port || 22);
+    if ($('tm-qc-user')) $('tm-qc-user').value = match.username || 'root';
+    tmSetQcRoute(!!match.use_outbound);
+    if (hint) {
+      hint.style.display = match.has_password ? 'block' : 'none';
+      hint.textContent = fa ? '🔑 رمز این آی‌پی ذخیره شده — می‌توانید بدون وارد کردن مجدد رمز متصل شوید.' : '🔑 Saved credentials found — leave password blank to connect immediately.';
+    }
+  } else if (hint) {
+    hint.style.display = 'none';
+  }
+}
+
+async function tmQuickReconnectSaved(host, port) {
+  const fa = (typeof lang !== 'undefined' && lang === 'fa');
+  const it = (TM_SAVED_HOSTS || []).find(x => String(x.host) === String(host) && (+x.port || 22) === (+port || 22)) || tmFindSavedCustomHost(host);
+  if (!it) return;
+  if (!it.has_password) {
+    tmSwitchLauncher('custom');
+    if ($('tm-qc-host')) $('tm-qc-host').value = it.host;
+    if ($('tm-qc-port')) $('tm-qc-port').value = String(it.port || 22);
+    if ($('tm-qc-user')) $('tm-qc-user').value = it.username || 'root';
+    tmSetQcRoute(!!it.use_outbound);
+    if ($('tm-qc-pass')) $('tm-qc-pass').focus();
+    return;
+  }
+  const r = await api('api/ws-custom-ticket', 'POST', {
+    host: it.host,
+    port: it.port || 22,
+    username: it.username || 'root',
+    password: '',
+    ssh_profile_id: it.ssh_profile_id || 0,
+    use_outbound: !!it.use_outbound,
+    save_cred: true
+  });
+  if (!r || !r.ok || !r.ticket) {
+    toast((r && r.error) || (fa ? 'خطا در اتصال مجدد' : 'Failed to reconnect'), true);
+    return;
+  }
+  tmLoadSavedHosts();
+  tmOpenCustomSession(it.host, r.ticket, {
+    host: it.host, port: it.port || 22, username: it.username || 'root',
+    password: '', ssh_profile_id: it.ssh_profile_id || 0, use_outbound: !!it.use_outbound, save_cred: true
+  });
+}
+
+async function tmDeleteSavedCustomHost(ev, host, port) {
+  if (ev) ev.stopPropagation();
+  await api('api/terminal/hosts?host=' + encodeURIComponent(host) + '&port=' + encodeURIComponent(port || 22), 'DELETE');
+  await tmLoadSavedHosts();
+}
+
+function tmRenderSavedCustomHosts() {
+  const fa = (typeof lang !== 'undefined' && lang === 'fa');
+  const list = Array.isArray(TM_SAVED_HOSTS) ? TM_SAVED_HOSTS : [];
+  const bar = $('tm-recent-ips-bar');
+  if (bar) {
+    if (!list.length) {
+      bar.style.display = 'none';
+      bar.innerHTML = '';
+    } else {
+      bar.style.display = 'flex';
+      bar.innerHTML = `<span style="font-size:.71rem; color:#94a3b8; font-weight:700;">🕒 ${fa ? 'آی‌پی‌های اخیر:' : 'Recent IPs:'}</span>` +
+        list.slice(0, 8).map(it => {
+          const sh = esc(it.host).replace(/'/g, "\\'");
+          const p = it.port || 22;
+          return `<span class="tm-new-btn mono" style="padding:3px 9px; font-size:.71rem; cursor:pointer; gap:5px;" onclick="tmQuickReconnectSaved('${sh}', ${p})" title="${esc(it.username || 'root')}@${esc(it.host)}:${p}${it.has_password ? ' (Saved)' : ''}">${it.has_password ? '🔑' : '⚡'} ${esc(it.username || 'root')}@${esc(it.host)}${p !== 22 ? ':' + p : ''}<span style="opacity:.55; margin-inline-start:3px;" onclick="tmDeleteSavedCustomHost(event,'${sh}',${p})">✕</span></span>`;
+        }).join('');
+    }
+  }
+  const qcWrap = $('tm-qc-recent-wrap');
+  const qcList = $('tm-qc-recent-list');
+  if (qcWrap && qcList) {
+    if (!list.length) {
+      qcWrap.style.display = 'none';
+      qcList.innerHTML = '';
+    } else {
+      qcWrap.style.display = 'block';
+      qcList.innerHTML = list.slice(0, 12).map(it => {
+        const sh = esc(it.host).replace(/'/g, "\\'");
+        const p = it.port || 22;
+        return `<span class="tm-new-btn mono" style="padding:3px 9px; font-size:.71rem; cursor:pointer; gap:5px;" onclick="tmQuickReconnectSaved('${sh}', ${p})">${it.has_password ? '🔑' : '⚡'} ${esc(it.username || 'root')}@${esc(it.host)}${p !== 22 ? ':' + p : ''}<span style="opacity:.55; margin-inline-start:3px;" onclick="tmDeleteSavedCustomHost(event,'${sh}',${p})">✕</span></span>`;
+      }).join('');
+    }
+  }
+}
+
 async function tmConnectCustomIP() {
   const host = ($('tm-qc-host').value || '').trim();
   const port = parseInt($('tm-qc-port').value || '22', 10) || 22;
@@ -35014,22 +35151,25 @@ async function tmConnectCustomIP() {
   const user = ($('tm-qc-user').value || '').trim() || 'root';
   const pass = $('tm-qc-pass').value;
   const useOb = ($('tm-qc-ob').value === '1');
+  const saveCred = $('tm-qc-save') ? !!$('tm-qc-save').checked : true;
+  const savedMatch = tmFindSavedCustomHost(host);
 
   if (!host) { toast('Enter Host / IP', true); return; }
   if (isSav && !profId) { toast('Select a saved SSH profile', true); return; }
-  if (!isSav && !pass) { toast('Enter SSH password', true); return; }
+  if (!isSav && !pass && !(savedMatch && savedMatch.has_password)) { toast('Enter SSH password', true); return; }
 
   const btn = $('tm-qc-go'); if (btn) btn.disabled = true;
   try {
     const r = await api('api/ws-custom-ticket', 'POST', {
       host, port, username: user, password: isSav ? '' : pass,
-      ssh_profile_id: profId, use_outbound: useOb
+      ssh_profile_id: profId, use_outbound: useOb, save_cred: saveCred
     });
     if (!r || !r.ok || !r.ticket) {
       toast((r && r.error) || 'Failed to start custom SSH', true);
       return;
     }
-    tmOpenCustomSession(host, r.ticket, { host, port, username: user, password: isSav ? '' : pass, ssh_profile_id: profId, use_outbound: useOb });
+    tmLoadSavedHosts();
+    tmOpenCustomSession(host, r.ticket, { host, port, username: user, password: isSav ? '' : pass, ssh_profile_id: profId, use_outbound: useOb, save_cred: saveCred });
   } finally { if (btn) btn.disabled = false; }
 }
 
@@ -35283,7 +35423,7 @@ function tmOpenSplitWithSftp(srvId) {
   TM_SPLIT_TAB = '';
   tmFillSftpServerSelect();
   tmSyncSplitLayout();
-  tmSftpLoad('/root');
+  tmSftpLoad('/');
 }
 
 function tmToggleSftpSplit() {
@@ -36007,12 +36147,31 @@ function tmClearHistory() { TM_HISTORY = []; ls.set('m4_tm_hist', '[]'); tmRende
 function tmRenderHistory() {
   const box = $('tm-hist-list');
   if (!box) return;
-  if (!TM_HISTORY.length) { box.innerHTML = `<div class="hint" style="padding:14px; text-align:center;">No commands run yet.</div>`; return; }
-  box.innerHTML = TM_HISTORY.map((h, i) => `
-    <div class="tm-snip-item" onclick="tmRunHist(${i})">
-      <div class="tm-snip-top"><span class="tm-snip-name">🕒 ${esc(h.name || 'Command')}</span><span style="font-size:.66rem; color:#64748b;">${esc(h.at || '')}</span></div>
-      <div class="tm-snip-cmd">${esc(h.cmd)}</div>
-    </div>`).join('');
+  const fa = (typeof lang !== 'undefined' && lang === 'fa');
+  const ips = (typeof TM_SAVED_HOSTS !== 'undefined' && Array.isArray(TM_SAVED_HOSTS)) ? TM_SAVED_HOSTS : [];
+  let html = '';
+  if (ips.length) {
+    html += `<div style="font-size:.69rem; font-weight:800; color:#34d399; padding:4px 6px;">🔑 ${fa ? 'آی‌پی‌های متصل‌شده اخیر' : 'Recent Custom IPs'} (${ips.length})</div>`;
+    html += ips.slice(0, 15).map(it => {
+      const sh = esc(it.host).replace(/'/g, "\\'");
+      const p = it.port || 22;
+      const dt = it.last_used ? new Date(it.last_used * 1000).toLocaleDateString() : '';
+      return `<div class="tm-snip-item" onclick="tmQuickReconnectSaved('${sh}', ${p})">
+        <div class="tm-snip-top"><span class="tm-snip-name">${it.has_password ? '🔑' : '⚡'} ${esc(it.host)}:${p}</span><span style="font-size:.64rem; color:#64748b;">${esc(dt)}</span></div>
+        <div class="tm-snip-cmd">${esc(it.username || 'root')}${it.has_password ? ' · saved credentials' : ''}</div>
+      </div>`;
+    }).join('');
+  }
+  if (TM_HISTORY.length) {
+    html += `<div style="font-size:.69rem; font-weight:800; color:#94a3b8; padding:8px 6px 4px;">🕒 ${fa ? 'دستورات اخیر' : 'Recent Commands'}</div>`;
+    html += TM_HISTORY.map((h, i) => `
+      <div class="tm-snip-item" onclick="tmRunHist(${i})">
+        <div class="tm-snip-top"><span class="tm-snip-name">🕒 ${esc(h.name || 'Command')}</span><span style="font-size:.66rem; color:#64748b;">${esc(h.at || '')}</span></div>
+        <div class="tm-snip-cmd">${esc(h.cmd)}</div>
+      </div>`).join('');
+  }
+  if (!html) html = `<div class="hint" style="padding:14px; text-align:center;">${fa ? 'هنوز تاریخچه‌ای ثبت نشده است.' : 'No IP or command history yet.'}</div>`;
+  box.innerHTML = html;
 }
 function tmRunHist(idx) {
   const h = TM_HISTORY[idx]; if (!h) return;
@@ -36041,17 +36200,23 @@ function tmOpenSftpFor(srvId) {
   TM_SFTP_CUR_SRV = String(srvId);
   tmFillSftpServerSelect();
   tmToggleSftpView(true, true);
-  tmSftpLoad('/root');
+  tmSftpLoad('/');
 }
 
 function tmToggleSftpView(forceState, skipLoad) {
   TM_SFTP_OPEN = (typeof forceState === 'boolean') ? forceState : !TM_SFTP_OPEN;
   if (!TM_SFTP_OPEN && TM_SPLIT_MODE === 'sftp') TM_SPLIT_MODE = '';
   if (TM_SFTP_OPEN && TM_SPLIT_MODE === 'term') { TM_SPLIT_MODE = ''; TM_SPLIT_TAB = ''; }
+  if (TM_SFTP_OPEN && !skipLoad) {
+    // Sync SFTP server with currently active terminal tab (if panel server or local) & open on root '/'
+    if (TM_ACTIVE_TAB && TM_SESSIONS[TM_ACTIVE_TAB] && TM_SESSIONS[TM_ACTIVE_TAB].srvId && TM_SESSIONS[TM_ACTIVE_TAB].srvId !== 'custom') {
+      TM_SFTP_CUR_SRV = String(TM_SESSIONS[TM_ACTIVE_TAB].srvId);
+    }
+  }
   tmSyncSplitLayout();
   if (TM_SFTP_OPEN) {
     tmFillSftpServerSelect();
-    if (!skipLoad) tmSftpLoad();
+    if (!skipLoad) tmSftpLoad('/');
   } else {
     setTimeout(tmResizeActive, 40);
   }
@@ -36064,7 +36229,7 @@ function tmSftpBase() {
 
 async function tmSftpLoad(pathOverride) {
   if (pathOverride && $('tm-sftp-path')) $('tm-sftp-path').value = pathOverride;
-  const p = ($('tm-sftp-path') && $('tm-sftp-path').value.trim()) || '/root';
+  const p = ($('tm-sftp-path') && $('tm-sftp-path').value.trim()) || '/';
   const box = $('tm-sftp-list');
   if (!box) return;
   box.innerHTML = '<div class="hint" style="padding:12px;">Loading...</div>';
@@ -41018,6 +41183,222 @@ async function tmSftpDownloadDir(fullPath) {
 </script>
 
 <!-- MASTER STORAGE BOX MODAL (UPLOAD CERTS/FILES & COPY TO ANY SERVER) -->
+
+<!-- SMART AUTOMATIC TUNNEL HEALER MODAL -->
+<div class="modal-bg" id="tun-healer-modal" style="z-index:1192;">
+  <div class="card modal-box" style="max-width:600px;">
+    <div class="toolbar" style="margin-bottom:10px;">
+      <div>
+        <h3 style="color:var(--green, #10b981); margin:0;" id="th-title">🛡️ Smart Automatic Tunnel Healer</h3>
+        <div class="hint" id="th-sub" style="margin:2px 0 0;">Automatically detects DISCONNECTED or frozen tunnels (GOST, Backhaul, Xray, Realm, GRE...) and restarts both nodes cleanly.</div>
+      </div>
+      <button type="button" class="btn btn-danger btn-sm" onclick="closeModal('tun-healer-modal')">✕</button>
+    </div>
+
+    <div style="display:flex; flex-direction:column; gap:10px;">
+      <label class="m4-bak-full-row" style="margin:0; padding:10px 12px; border-radius:12px; background:color-mix(in srgb, var(--green, #10b981) 10%, var(--row)); border:1px solid color-mix(in srgb, var(--green, #10b981) 36%, var(--border));">
+        <span id="th-en-lbl" style="font-weight:800;">Enable Automatic Tunnel Healer</span>
+        <input type="checkbox" id="th-enabled" checked>
+      </label>
+
+      <div class="row2">
+        <div class="field" style="margin-bottom:0;">
+          <label id="th-thresh-lbl">Restart After Consecutive Fails</label>
+          <select id="th-thresh" class="m4-bubble-sel" style="width:100% !important;">
+            <option value="1">1 check (~25s — Instant)</option>
+            <option value="2" selected>2 checks (~50s — Recommended)</option>
+            <option value="3">3 checks (~75s — Conservative)</option>
+            <option value="4">4 checks (~100s)</option>
+          </select>
+        </div>
+        <div class="field" style="margin-bottom:0;">
+          <label id="th-cd-lbl">Cooldown Between Restarts</label>
+          <select id="th-cooldown" class="m4-bubble-sel" style="width:100% !important;">
+            <option value="60">1 minute (60s)</option>
+            <option value="120">2 minutes (120s)</option>
+            <option value="180" selected>3 minutes (180s — Recommended)</option>
+            <option value="300">5 minutes (300s)</option>
+            <option value="600">10 minutes (600s)</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="row2">
+        <div class="field" style="margin-bottom:0;">
+          <label id="th-per-lbl">Scheduled Periodic Restart (Preventative)</label>
+          <select id="th-periodic" class="m4-bubble-sel" style="width:100% !important;">
+            <option value="0" selected>Off (Only restart when DISCONNECTED)</option>
+            <option value="3">Every 3 hours</option>
+            <option value="6">Every 6 hours</option>
+            <option value="12">Every 12 hours</option>
+            <option value="24">Every 24 hours</option>
+          </select>
+        </div>
+        <div class="field" style="margin-bottom:0; display:flex; align-items:flex-end;">
+          <label class="check" style="margin:0 0 8px;">
+            <input type="checkbox" id="th-tg" checked>
+            <span id="th-tg-lbl">Send Telegram alert on Auto-Heal</span>
+          </label>
+        </div>
+      </div>
+
+      <div>
+        <div style="font-size:.76rem; font-weight:800; color:var(--muted); margin-bottom:5px;" id="th-tuns-hdr">Protected Active Tunnels (uncheck to exclude)</div>
+        <div id="th-tuns-list" style="display:flex; flex-wrap:wrap; gap:6px; max-height:110px; overflow-y:auto; padding:6px; border-radius:10px; background:var(--row); border:1px solid var(--border);"></div>
+      </div>
+
+      <div>
+        <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:5px;">
+          <strong style="font-size:.76rem; color:var(--muted);" id="th-log-hdr">Recent Auto-Heal History</strong>
+          <button type="button" class="btn btn-ghost btn-sm" style="padding:2px 8px; font-size:.69rem;" onclick="loadTunnelHealerStatus(false)">↻ Refresh</button>
+        </div>
+        <div id="th-events-list" style="display:flex; flex-direction:column; gap:5px; max-height:150px; overflow-y:auto; padding:6px; border-radius:10px; background:var(--row); border:1px solid var(--border);"></div>
+      </div>
+    </div>
+
+    <div class="flexw" style="justify-content:space-between; gap:8px; margin-top:14px;">
+      <button type="button" class="btn btn-warn btn-sm" id="btn-th-run" onclick="runTunnelHealerNow()">⚡ Heal Disconnected Now</button>
+      <div class="flexw" style="gap:8px;">
+        <button type="button" class="btn btn-ghost btn-sm" onclick="closeModal('tun-healer-modal')">Close</button>
+        <button type="button" class="btn btn-sky btn-sm" id="btn-th-save" onclick="saveTunnelHealerConfig()">💾 Save Settings</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+let TUN_HEALER_CFG = { enabled: true, fail_threshold: 2, cooldown_sec: 180, periodic_hours: 0, telegram_alert: true, disabled_ids: [] };
+let TUN_HEALER_EVENTS = [];
+
+function paintTunnelHealerBtn() {
+  const btn = $('btn-tun-healer');
+  const lbl = $('btn-tun-healer-lbl');
+  if (!btn || !lbl) return;
+  const fa = (typeof lang !== 'undefined' && lang === 'fa');
+  const on = !!(TUN_HEALER_CFG && TUN_HEALER_CFG.enabled);
+  btn.classList.toggle('btn-ok', on);
+  btn.classList.toggle('btn-ghost', !on);
+  lbl.textContent = on
+    ? (fa ? 'هیلر: روشن' : 'Healer: ON')
+    : (fa ? 'هیلر: خاموش' : 'Healer: OFF');
+}
+
+async function loadTunnelHealerStatus(silent) {
+  try {
+    const r = await api('api/tunnels/healer');
+    if (r && r.ok) {
+      if (r.config) TUN_HEALER_CFG = r.config;
+      TUN_HEALER_EVENTS = Array.isArray(r.events) ? r.events : [];
+      paintTunnelHealerBtn();
+      if (!silent) renderTunnelHealerModalBody();
+    }
+  } catch (e) {}
+}
+
+function renderTunnelHealerModalBody() {
+  const fa = (typeof lang !== 'undefined' && lang === 'fa');
+  const c = TUN_HEALER_CFG || {};
+  if ($('th-title')) $('th-title').textContent = fa ? '🛡️ هیلر اتوماتیک هوشمند تانل‌ها' : '🛡️ Smart Automatic Tunnel Healer';
+  if ($('th-sub')) $('th-sub').textContent = fa
+    ? 'به‌صورت خودکار تانل‌های قطع‌شده یا هنگ‌کرده (GOST، Backhaul، Xray، Realm، GRE...) را شناسایی و هر دو سمت را ریستارت می‌کند.'
+    : 'Automatically detects DISCONNECTED or frozen tunnels (GOST, Backhaul, Xray, Realm, GRE...) and restarts both nodes cleanly.';
+  if ($('th-en-lbl')) $('th-en-lbl').textContent = fa ? 'فعال بودن هیلر اتوماتیک تانل‌ها' : 'Enable Automatic Tunnel Healer';
+  if ($('th-thresh-lbl')) $('th-thresh-lbl').textContent = fa ? 'ریستارت پس از چند قطعی پیاپی' : 'Restart After Consecutive Fails';
+  if ($('th-cd-lbl')) $('th-cd-lbl').textContent = fa ? 'فاصله حداقل بین دو ریستارت (کول‌داون)' : 'Cooldown Between Restarts';
+  if ($('th-per-lbl')) $('th-per-lbl').textContent = fa ? 'ریستارت دوره‌ای زمان‌بندی‌شده (اختیاری)' : 'Scheduled Periodic Restart (Preventative)';
+  if ($('th-tg-lbl')) $('th-tg-lbl').textContent = fa ? 'ارسال گزارش تلگرام هنگام هیل خودکار' : 'Send Telegram alert on Auto-Heal';
+  if ($('th-tuns-hdr')) $('th-tuns-hdr').textContent = fa ? 'تانل‌های تحت پوشش (تیک را بردارید تا مستثنی شود)' : 'Protected Active Tunnels (uncheck to exclude)';
+  if ($('th-log-hdr')) $('th-log-hdr').textContent = fa ? 'گزارش ریستارت‌های خودکار اخیر' : 'Recent Auto-Heal History';
+  if ($('btn-th-run')) $('btn-th-run').textContent = fa ? '⚡ هیل تانل‌های قطع‌شده همین الان' : '⚡ Heal Disconnected Now';
+  if ($('btn-th-save')) $('btn-th-save').textContent = fa ? '💾 ذخیره تنظیمات' : '💾 Save Settings';
+
+  if ($('th-enabled')) $('th-enabled').checked = !!c.enabled;
+  if ($('th-thresh')) $('th-thresh').value = String(c.fail_threshold || 2);
+  if ($('th-cooldown')) $('th-cooldown').value = String(c.cooldown_sec || 180);
+  if ($('th-periodic')) $('th-periodic').value = String(c.periodic_hours || 0);
+  if ($('th-tg')) $('th-tg').checked = c.telegram_alert !== false;
+
+  const disSet = new Set((c.disabled_ids || []).map(Number));
+  const tBox = $('th-tuns-list');
+  if (tBox) {
+    const activeTuns = (typeof TUNNELS !== 'undefined' && Array.isArray(TUNNELS))
+      ? TUNNELS.filter(t => t.status === 'active') : [];
+    tBox.innerHTML = activeTuns.length
+      ? activeTuns.map(t => `<label class="setup-un-core-chip" style="padding:4px 9px; font-size:.73rem;"><input type="checkbox" class="th-tun-chk" value="${t.id}" ${disSet.has(+t.id) ? '' : 'checked'}><span>${esc(t.name)} <span class="mono" style="opacity:.65;">(${esc(String(t.engine || '').toUpperCase())})</span></span></label>`).join('')
+      : `<div class="hint" style="margin:2px; font-size:.74rem;">${fa ? 'هیچ تانل فعالی ثبت نشده است.' : 'No active tunnels found.'}</div>`;
+  }
+
+  const evBox = $('th-events-list');
+  if (evBox) {
+    if (!TUN_HEALER_EVENTS.length) {
+      evBox.innerHTML = `<div class="hint" style="margin:4px; font-size:.73rem; text-align:center;">${fa ? 'هنوز هیچ ریستارت خودکاری ثبت نشده است.' : 'No auto-heal events recorded yet.'}</div>`;
+    } else {
+      evBox.innerHTML = TUN_HEALER_EVENTS.slice(0, 20).map(ev => {
+        const dt = ev.time ? new Date(ev.time * 1000).toLocaleString() : '';
+        const stClr = ev.ok ? 'var(--green, #10b981)' : 'var(--red, #ef4444)';
+        return `<div style="display:flex; justify-content:space-between; gap:8px; padding:5px 8px; border-radius:8px; background:color-mix(in srgb, var(--text) 4%, transparent); font-size:.72rem;">
+          <div style="min-width:0;">
+            <strong style="color:${stClr};">${ev.ok ? '✔' : '✖'} ${esc(ev.tunnel_name || ('#' + ev.tunnel_id))}</strong>
+            <span class="mono" style="opacity:.7;">(${esc(String(ev.engine || '').toUpperCase())})</span>
+            <div style="color:var(--muted); font-size:.67rem; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;" title="${esc(ev.detail || '')}">${esc(ev.reason || '')}${ev.detail ? ' — ' + esc(ev.detail) : ''}</div>
+          </div>
+          <span class="mono" style="color:var(--muted); font-size:.66rem; flex-shrink:0;">${esc(dt)}</span>
+        </div>`;
+      }).join('');
+    }
+  }
+}
+
+async function openTunnelHealerModal() {
+  if ($('tun-healer-modal')) $('tun-healer-modal').classList.add('active');
+  renderTunnelHealerModalBody();
+  await loadTunnelHealerStatus(false);
+}
+
+async function saveTunnelHealerConfig() {
+  const fa = (typeof lang !== 'undefined' && lang === 'fa');
+  const disabled_ids = [];
+  document.querySelectorAll('#th-tuns-list .th-tun-chk').forEach(ch => {
+    if (!ch.checked) disabled_ids.push(parseInt(ch.value, 10));
+  });
+  const payload = {
+    enabled: !!($('th-enabled') && $('th-enabled').checked),
+    fail_threshold: parseInt(($('th-thresh') && $('th-thresh').value) || '2', 10) || 2,
+    cooldown_sec: parseInt(($('th-cooldown') && $('th-cooldown').value) || '180', 10) || 180,
+    periodic_hours: parseInt(($('th-periodic') && $('th-periodic').value) || '0', 10) || 0,
+    telegram_alert: !!($('th-tg') && $('th-tg').checked),
+    disabled_ids
+  };
+  const r = await api('api/tunnels/healer', 'POST', payload);
+  if (r && r.ok) {
+    TUN_HEALER_CFG = r.config || payload;
+    paintTunnelHealerBtn();
+    toast(fa ? '✔ تنظیمات هیلر اتوماتیک ذخیره شد' : '✔ Tunnel Auto-Healer settings saved');
+    closeModal('tun-healer-modal');
+  } else {
+    toast((r && r.error) || 'Failed to save healer config', true);
+  }
+}
+
+async function runTunnelHealerNow() {
+  const fa = (typeof lang !== 'undefined' && lang === 'fa');
+  const btn = $('btn-th-run');
+  if (btn) btn.disabled = true;
+  try {
+    const r = await api('api/tunnels/healer/run', 'POST', {});
+    if (r && r.ok) {
+      toast(r.message || (fa ? '✔ بررسی و هیل انجام شد' : '✔ Heal run finished'));
+      await loadTunnelHealerStatus(false);
+      if (typeof loadTunnels === 'function') loadTunnels();
+    } else {
+      toast((r && r.error) || 'Heal failed', true);
+    }
+  } finally {
+    if (btn) btn.disabled = false;
+  }
+}
+</script>
+
 <div class="modal-bg" id="storage-box-modal" style="z-index:1190;">
   <div class="card modal-box" style="max-width:660px;">
     <div class="toolbar" style="margin-bottom:10px;">
@@ -41033,8 +41414,13 @@ async function tmSftpDownloadDir(fullPath) {
 
     <div class="sb-dropzone" id="sb-dropzone" onclick="$('sb-file-inp').click()" ondragover="event.preventDefault(); this.classList.add('is-drag')" ondragleave="this.classList.remove('is-drag')" ondrop="onStorageBoxDrop(event)">
       <input type="file" id="sb-file-inp" multiple style="display:none;" onchange="uploadStorageBoxFiles(this.files); this.value='';">
-      <div style="font-size:.84rem; font-weight:800; color:var(--accent);" id="sb-drop-title">⬆ Click or Drag &amp; Drop Files Here</div>
-      <div class="hint" style="margin:3px 0 0; font-size:.71rem;" id="sb-drop-sub">SSL certificates (.crt, .key, .pem), configs, scripts — max 50MB per file</div>
+      <input type="file" id="sb-dir-inp" webkitdirectory directory multiple style="display:none;" onchange="uploadStorageBoxFolder(this.files); this.value='';">
+      <div style="font-size:.84rem; font-weight:800; color:var(--accent);" id="sb-drop-title">⬆ Click or Drag &amp; Drop Files / Folders Here</div>
+      <div class="hint" style="margin:3px 0 8px; font-size:.71rem;" id="sb-drop-sub">SSL certificates, configs, scripts, or full folders — max 100MB per file</div>
+      <div class="flexw" style="justify-content:center; gap:8px;" onclick="event.stopPropagation()">
+        <button type="button" class="btn btn-sky btn-sm" id="sb-btn-up-files" onclick="$('sb-file-inp').click()">📄 Upload Files</button>
+        <button type="button" class="btn btn-ok btn-sm" id="sb-btn-up-dir" onclick="$('sb-dir-inp').click()">📁 Upload Folder</button>
+      </div>
     </div>
 
     <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:6px;">
@@ -41135,58 +41521,148 @@ async function loadStorageBoxFiles() {
     return;
   }
   listEl.innerHTML = SB_FILES.map(f => {
-    const ico = ['crt','pem','key','cer','pub'].includes(f.ext) ? '🔐' : (['sh','py','go'].includes(f.ext) ? '📜' : '📄');
+    const isDir = !!f.is_dir;
+    const ico = isDir ? '📁' : (['crt','pem','key','cer','pub'].includes(f.ext) ? '🔐' : (['sh','py','go'].includes(f.ext) ? '📜' : '📄'));
     const safeJs = esc(f.name).replace(/'/g, "\\'");
     const dt = f.mod_time ? new Date(f.mod_time * 1000).toLocaleDateString() : '';
+    const metaExtra = isDir ? `${f.file_count || 0} ${fa ? 'فایل' : 'files'} · ` : '';
     return `<div class="sb-file-row">` +
-      `<label class="sb-file-l" style="cursor:pointer; margin:0;"><input type="checkbox" class="sb-file-chk" value="${esc(f.name)}" checked><span>${ico}</span><span class="sb-file-nm" title="${esc(f.name)}">${esc(f.name)}</span></label>` +
+      `<label class="sb-file-l" style="cursor:pointer; margin:0;"><input type="checkbox" class="sb-file-chk" value="${esc(f.name)}" checked><span>${ico}</span><span class="sb-file-nm" title="${esc(f.name)}">${esc(f.name)}${isDir ? '/' : ''}</span></label>` +
       `<div class="flexw" style="gap:5px; align-items:center; flex-shrink:0;">` +
-        `<span class="mono" style="font-size:.69rem; color:var(--muted);">${sbFmtSize(f.size)}${dt ? ' · ' + dt : ''}</span>` +
-        `<button type="button" class="btn btn-ghost btn-sm" style="padding:2px 7px; font-size:.68rem;" title="${fa ? 'دانلود' : 'Download'}" onclick="downloadStorageBoxFile('${safeJs}')">⬇</button>` +
+        `<span class="mono" style="font-size:.69rem; color:var(--muted);">${metaExtra}${sbFmtSize(f.size)}${dt ? ' · ' + dt : ''}</span>` +
+        `<button type="button" class="btn btn-ghost btn-sm" style="padding:2px 7px; font-size:.68rem;" title="${fa ? (isDir ? 'دانلود tar.gz' : 'دانلود') : (isDir ? 'Download .tar.gz' : 'Download')}" onclick="downloadStorageBoxFile('${safeJs}', ${isDir ? 'true' : 'false'})">⬇</button>` +
         `<button type="button" class="btn btn-danger btn-sm" style="padding:2px 7px; font-size:.68rem;" title="${fa ? 'حذف' : 'Delete'}" onclick="deleteStorageBoxFile('${safeJs}')">✕</button>` +
       `</div>` +
     `</div>`;
   }).join('');
 }
 
-function onStorageBoxDrop(ev) {
+async function _sbTraverseEntry(entry, prefix, outFiles, outEmptyDirs) {
+  if (!entry) return;
+  if (entry.isFile) {
+    const file = await new Promise((res, rej) => entry.file(res, rej)).catch(() => null);
+    if (file) outFiles.push({ file, rel: prefix ? (prefix + '/' + file.name) : file.name });
+  } else if (entry.isDirectory) {
+    const dirRel = prefix ? (prefix + '/' + entry.name) : entry.name;
+    const reader = entry.createReader();
+    const children = [];
+    while (true) {
+      const batch = await new Promise((res, rej) => reader.readEntries(res, rej)).catch(() => []);
+      if (!batch || !batch.length) break;
+      children.push(...batch);
+    }
+    if (!children.length) {
+      outEmptyDirs.push(dirRel);
+    } else {
+      for (const ch of children) await _sbTraverseEntry(ch, dirRel, outFiles, outEmptyDirs);
+    }
+  }
+}
+
+async function onStorageBoxDrop(ev) {
   ev.preventDefault();
   if ($('sb-dropzone')) $('sb-dropzone').classList.remove('is-drag');
-  if (ev.dataTransfer && ev.dataTransfer.files && ev.dataTransfer.files.length) {
-    uploadStorageBoxFiles(ev.dataTransfer.files);
+  const dt = ev.dataTransfer;
+  if (!dt) return;
+  if (dt.items && dt.items.length && typeof dt.items[0].webkitGetAsEntry === 'function') {
+    const outFiles = [], outEmptyDirs = [];
+    for (let i = 0; i < dt.items.length; i++) {
+      const en = dt.items[i].webkitGetAsEntry();
+      if (en) await _sbTraverseEntry(en, '', outFiles, outEmptyDirs);
+    }
+    if (outFiles.length || outEmptyDirs.length) {
+      await uploadStorageBoxEntries(outFiles, outEmptyDirs);
+      return;
+    }
   }
+  if (dt.files && dt.files.length) {
+    uploadStorageBoxFiles(dt.files);
+  }
+}
+
+async function uploadStorageBoxFolder(fileList) {
+  if (!fileList || !fileList.length) return;
+  const entries = [];
+  for (let i = 0; i < fileList.length; i++) {
+    const f = fileList[i];
+    const rel = f.webkitRelativePath || f.name;
+    entries.push({ file: f, rel });
+  }
+  await uploadStorageBoxEntries(entries, []);
 }
 
 async function uploadStorageBoxFiles(fileList) {
   if (!fileList || !fileList.length) return;
-  const fa = (typeof lang !== 'undefined' && lang === 'fa');
-  const fd = new FormData();
-  for (let i = 0; i < fileList.length; i++) fd.append('files', fileList[i]);
-  const tid = 'sb_up_' + Date.now();
-  if (typeof mcTaskUpsert === 'function') {
-    mcTaskUpsert(tid, { kind: 'upload', title: fa ? `آپلود ${fileList.length} فایل در استوریج باکس` : `Uploading ${fileList.length} file(s) to Storage Box`, sub: fa ? 'در حال ذخیره...' : 'Saving...', pct: 45, state: 'running' });
+  const entries = [];
+  for (let i = 0; i < fileList.length; i++) {
+    const f = fileList[i];
+    entries.push({ file: f, rel: f.webkitRelativePath || f.name });
   }
-  try {
-    const res = await fetch('api/storage-box/upload', {
-      method: 'POST',
-      headers: token ? { 'Authorization': 'Bearer ' + token } : {},
-      body: fd
-    });
-    const r = await res.json();
-    if (r && r.ok) {
-      if (typeof mcTaskUpsert === 'function') mcTaskUpsert(tid, { sub: fa ? '✔ فایل‌ها ذخیره شدند' : (r.message || 'Uploaded'), pct: 100, state: 'done' });
-      loadStorageBoxFiles();
-    } else {
-      const err = (r && r.error) || (fa ? 'خطا در آپلود' : 'Upload failed');
-      if (typeof mcTaskUpsert === 'function') mcTaskUpsert(tid, { sub: err, pct: 100, state: 'error' });
-      else toast(err, true);
+  await uploadStorageBoxEntries(entries, []);
+}
+
+async function uploadStorageBoxEntries(entries, emptyDirs) {
+  const list = Array.isArray(entries) ? entries : [];
+  const dirs = Array.isArray(emptyDirs) ? emptyDirs : [];
+  if (!list.length && !dirs.length) return;
+  const fa = (typeof lang !== 'undefined' && lang === 'fa');
+
+  const batches = [];
+  let cur = [], curBytes = 0;
+  for (const it of list) {
+    const sz = (it.file && it.file.size) || 0;
+    if (cur.length && (cur.length >= 25 || curBytes + sz > 40 * 1024 * 1024)) {
+      batches.push(cur);
+      cur = [];
+      curBytes = 0;
     }
+    cur.push(it);
+    curBytes += sz;
+  }
+  if (cur.length || (!batches.length && dirs.length)) batches.push(cur);
+
+  const tid = 'sb_up_' + Date.now();
+  const totalCnt = list.length + dirs.length;
+  if (typeof mcTaskUpsert === 'function') {
+    mcTaskUpsert(tid, { kind: 'upload', title: fa ? `آپلود ${totalCnt} مورد در استوریج باکس` : `Uploading ${totalCnt} item(s) to Storage Box`, sub: fa ? 'در حال ذخیره...' : 'Saving...', pct: 15, state: 'running' });
+  }
+  let uploadedCnt = 0;
+  try {
+    for (let bi = 0; bi < batches.length; bi++) {
+      const fd = new FormData();
+      for (const it of batches[bi]) {
+        fd.append('files', it.file);
+        fd.append('rel_paths', it.rel || it.file.name);
+      }
+      if (bi === 0) {
+        for (const d of dirs) fd.append('empty_dirs', d);
+      }
+      const res = await fetch('api/storage-box/upload', {
+        method: 'POST',
+        headers: token ? { 'Authorization': 'Bearer ' + token } : {},
+        body: fd
+      });
+      const r = await res.json();
+      if (!r || !r.ok) {
+        const err = (r && r.error) || (fa ? 'خطا در آپلود' : 'Upload failed');
+        if (typeof mcTaskUpsert === 'function') mcTaskUpsert(tid, { sub: err, pct: 100, state: 'error' });
+        else toast(err, true);
+        return;
+      }
+      uploadedCnt += batches[bi].length;
+      const pct = Math.min(95, Math.round(((bi + 1) / batches.length) * 90));
+      if (typeof mcTaskUpsert === 'function') {
+        mcTaskUpsert(tid, { sub: `${uploadedCnt}/${list.length}`, pct, state: 'running' });
+      }
+    }
+    if (typeof mcTaskUpsert === 'function') mcTaskUpsert(tid, { sub: fa ? '✔ با موفقیت ذخیره شد' : `Uploaded ${totalCnt} item(s)`, pct: 100, state: 'done' });
+    loadStorageBoxFiles();
   } catch (e) {
     if (typeof mcTaskUpsert === 'function') mcTaskUpsert(tid, { sub: fa ? 'خطای شبکه' : 'Network error', pct: 100, state: 'error' });
   }
 }
 
-async function downloadStorageBoxFile(name) {
+async function downloadStorageBoxFile(name, isDir) {
   try {
     const res = await fetch('api/storage-box/download?name=' + encodeURIComponent(name), {
       headers: token ? { 'Authorization': 'Bearer ' + token } : {}
@@ -41195,7 +41671,7 @@ async function downloadStorageBoxFile(name) {
     const blob = await res.blob();
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
-    a.download = name;
+    a.download = isDir ? (name + '.tar.gz') : name;
     document.body.appendChild(a);
     a.click();
     a.remove();

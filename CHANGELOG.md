@@ -1,3 +1,19 @@
+## v1.0.5.20 (Beta)
+- **Smart Automatic Tunnel Healer in `Tunnels` Tab (`internal/api/tunnels.go`, `internal/api/api.go`, `web/index.html`):**
+  - Added a persistent, configurable **Auto-Healer** engine (`GET/POST /api/tunnels/healer`, `POST /api/tunnels/healer/run`) hooked directly into `handleTunnelLivePings` (`StartTunnelLiveChecker`) and `StartTunnelWatchdog`.
+  - Automatically restarts frozen or `DISCONNECTED` tunnels on both nodes (Foreign-first for direct engines `gost`/`xray`/`realm`/`paqet`) after configurable consecutive failures (default `2`) with per-tunnel cooldown (`180s`), optional periodic scheduled restarts (`3h`/`6h`/`12h`/`24h`), per-tunnel opt-out toggles, incident logging, and Telegram alerts.
+  - Added an **Auto-Healer** button & management modal directly inside the `#tab-tunnels` toolbar with live status indicator, heal count, instant "Heal Disconnected Now" action, and recent heal history.
+- **Storage Box Full Folder Upload, Display, Archive Download & Recursive Push (`internal/api/storagebox.go`, `web/index.html`):**
+  - Added safe relative-path storage (`sanitizeStorageBoxPath`), **`📁 Upload Folder`** (`webkitdirectory`), recursive drag-and-drop folder upload, folder display with file count & total size, `.tar.gz` folder download, recursive deletion, and directory-preserving multi-server Push.
+- **Terminal SFTP Root Path & Active-Tab Sync (`web/index.html`):**
+  - Synced top-bar `SFTP` toggle with the currently active terminal server tab, set SFTP default path to filesystem root **`/`**, and added one-click **`/`** (Root) and **`/root`** (Home) quick-jump buttons in the SFTP toolbar.
+- **Terminal Custom IP History & Saved SSH Credentials (`internal/api/terminal.go`, `internal/api/api.go`, `web/index.html`):**
+  - Added persistent server-side Custom IP History & Saved Credentials (`GET/POST/DELETE /api/terminal/hosts`) integrated with `handleWSCustomTicket` and Keychain (`ssh_profiles`).
+  - Added checked-by-default **Save Username & Password** checkboxes to both Custom IP and Quick-Connect inline forms, automatic credential prefill/1-click reconnect chips in the Terminal Launcher, Custom IP form, and History sidebar.
+- **Fix GOST v3 Frequent Crashes & Memory Leaks (`internal/api/tunnels.go`):**
+  - Added `log.level: error`, bounded smux/keepalive metadata (`mux.keepaliveInterval: 15s`, `mux.keepaliveTimeout: 45s`, `mux.maxReceiveBuffer`, `mux.maxStreamBuffer`), `readTimeout: 60s` socket reaping, `GOGC=50`, dynamic `GOMEMLIMIT` (60% of server RAM, preventing OOM kills), `OOMScoreAdjust=-500`, and `TasksMax=infinity` on both Iran and Foreign GOST v3 units.
+  - Bumped 4-segment Beta version to `1.0.5.20` (Android `versionCode = 50`, PWA cache `mcontrol-pwa-v261`).
+
 ## v1.0.5.19 (Beta)
 - **Fix MSmart & `+ New Tunnel` Protocol Test for Xray Direct, Realm Direct & GOST v3 (`internal/api/smart_tunnel.go`, `internal/api/msmart.go`):**
   - Fixed a bug in `smart_tunnel.go` where manual Smart Tunnel candidates for `xray` and `realm` accidentally received `tr = "mwss"` instead of `reality` / `tcp`.

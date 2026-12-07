@@ -1063,6 +1063,7 @@ func (h *Handler) handleWSCustomTicket(w http.ResponseWriter, r *http.Request) {
 		Password     string `json:"password"`
 		SSHProfileID int64  `json:"ssh_profile_id"`
 		UseOutbound  bool   `json:"use_outbound"`
+		SaveCred     *bool  `json:"save_cred"`
 	}
 	if !readJSON(w, r, &req) {
 		return
@@ -1088,9 +1089,32 @@ func (h *Handler) handleWSCustomTicket(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	if strings.TrimSpace(req.Password) == "" {
+		// Automatically resolve saved password from Terminal Custom Host history if present
+		if saved := h.findSavedTermCustomHost(req.Host, req.Port, req.Username); saved != nil {
+			if saved.SSHProfileID > 0 {
+				if prof, err := h.store.GetSSHProfileWithSecret(saved.SSHProfileID); err == nil && strings.TrimSpace(prof.Password) != "" {
+					req.Password = prof.Password
+					req.Username = prof.Username
+					if req.Port == 22 && prof.Port > 0 {
+						req.Port = prof.Port
+					}
+					req.SSHProfileID = saved.SSHProfileID
+				}
+			}
+			if strings.TrimSpace(req.Password) == "" && strings.TrimSpace(saved.Password) != "" {
+				req.Password = saved.Password
+			}
+		}
+	}
+	if strings.TrimSpace(req.Password) == "" {
 		fail(w, http.StatusBadRequest, "SSH password or saved profile is required")
 		return
 	}
+	saveCred := true
+	if req.SaveCred != nil {
+		saveCred = *req.SaveCred
+	}
+	h.recordTermCustomHost(req.Host, req.Port, req.Username, req.Password, req.SSHProfileID, req.UseOutbound, saveCred)
 	proxyAddr := ""
 	if req.UseOutbound && isOutboundActive() {
 		proxyAddr = fmt.Sprintf("127.0.0.1:%d", outboundSocksPort)
@@ -1169,4 +1193,186 @@ func (h *Handler) handleCustomWSTerm(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	startSSHPersistentPTY(sid, ent.user, "custom", ent.target.Host, ent.target, cols, rows, ws, nil)
+}
+
+// ── Persistent Terminal Custom IP History & Saved Credentials ────────────────
+
+type termCustomHostEntry struct {
+	Host         string `json:"host"`
+	Port         int    `json:"port"`
+	Username     string `json:"username"`
+	Password     string `json:"password,omitempty"`
+	SSHProfileID int64  `json:"ssh_profile_id,omitempty"`
+	UseOutbound  bool   `json:"use_outbound,omitempty"`
+	LastUsed     int64  `json:"last_used"`
+}
+
+var termCustomHostsMu sync.Mutex
+
+func (h *Handler) loadTermCustomHostsLocked() []termCustomHostEntry {
+	raw := strings.TrimSpace(h.store.GetSetting("term_custom_hosts"))
+	if raw == "" {
+		return []termCustomHostEntry{}
+	}
+	var list []termCustomHostEntry
+	if err := json.Unmarshal([]byte(raw), &list); err != nil {
+		return []termCustomHostEntry{}
+	}
+	return list
+}
+
+func (h *Handler) saveTermCustomHostsLocked(list []termCustomHostEntry) {
+	if len(list) > 40 {
+		list = list[:40]
+	}
+	if b, err := json.Marshal(list); err == nil {
+		_ = h.store.SetSetting("term_custom_hosts", string(b))
+	}
+}
+
+func (h *Handler) findSavedTermCustomHost(host string, port int, username string) *termCustomHostEntry {
+	host = strings.ToLower(strings.TrimSpace(host))
+	username = strings.TrimSpace(username)
+	termCustomHostsMu.Lock()
+	defer termCustomHostsMu.Unlock()
+	list := h.loadTermCustomHostsLocked()
+	var fallback *termCustomHostEntry
+	for i := range list {
+		if strings.ToLower(strings.TrimSpace(list[i].Host)) != host {
+			continue
+		}
+		if fallback == nil {
+			cp := list[i]
+			fallback = &cp
+		}
+		if (port <= 0 || list[i].Port == port) && (username == "" || list[i].Username == username) {
+			cp := list[i]
+			return &cp
+		}
+	}
+	return fallback
+}
+
+func (h *Handler) recordTermCustomHost(host string, port int, username, password string, profID int64, useOb, saveCred bool) {
+	host = strings.TrimSpace(host)
+	if host == "" {
+		return
+	}
+	if port <= 0 || port > 65535 {
+		port = 22
+	}
+	if strings.TrimSpace(username) == "" {
+		username = "root"
+	}
+	termCustomHostsMu.Lock()
+	defer termCustomHostsMu.Unlock()
+	list := h.loadTermCustomHostsLocked()
+	now := time.Now().Unix()
+
+	existingPass := ""
+	existingProf := int64(0)
+	filtered := make([]termCustomHostEntry, 0, len(list)+1)
+	for _, item := range list {
+		if strings.EqualFold(strings.TrimSpace(item.Host), host) && item.Port == port {
+			existingPass = item.Password
+			existingProf = item.SSHProfileID
+			continue
+		}
+		filtered = append(filtered, item)
+	}
+
+	entry := termCustomHostEntry{
+		Host:         host,
+		Port:         port,
+		Username:     username,
+		SSHProfileID: profID,
+		UseOutbound:  useOb,
+		LastUsed:     now,
+	}
+	if saveCred {
+		if profID > 0 {
+			entry.SSHProfileID = profID
+		} else if strings.TrimSpace(password) != "" {
+			entry.Password = password
+		} else {
+			entry.Password = existingPass
+			entry.SSHProfileID = existingProf
+		}
+	} else {
+		entry.Password = existingPass
+		if entry.SSHProfileID == 0 {
+			entry.SSHProfileID = existingProf
+		}
+	}
+	out := append([]termCustomHostEntry{entry}, filtered...)
+	h.saveTermCustomHostsLocked(out)
+}
+
+func (h *Handler) handleListTermCustomHosts(w http.ResponseWriter, r *http.Request) {
+	termCustomHostsMu.Lock()
+	list := h.loadTermCustomHostsLocked()
+	termCustomHostsMu.Unlock()
+	type publicEntry struct {
+		Host         string `json:"host"`
+		Port         int    `json:"port"`
+		Username     string `json:"username"`
+		SSHProfileID int64  `json:"ssh_profile_id,omitempty"`
+		UseOutbound  bool   `json:"use_outbound,omitempty"`
+		HasPassword  bool   `json:"has_password"`
+		LastUsed     int64  `json:"last_used"`
+	}
+	out := make([]publicEntry, 0, len(list))
+	for _, it := range list {
+		out = append(out, publicEntry{
+			Host:         it.Host,
+			Port:         it.Port,
+			Username:     it.Username,
+			SSHProfileID: it.SSHProfileID,
+			UseOutbound:  it.UseOutbound,
+			HasPassword:  strings.TrimSpace(it.Password) != "" || it.SSHProfileID > 0,
+			LastUsed:     it.LastUsed,
+		})
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "hosts": out})
+}
+
+func (h *Handler) handleSaveTermCustomHost(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		Host         string `json:"host"`
+		Port         int    `json:"port"`
+		Username     string `json:"username"`
+		Password     string `json:"password"`
+		SSHProfileID int64  `json:"ssh_profile_id"`
+		UseOutbound  bool   `json:"use_outbound"`
+	}
+	if !readJSON(w, r, &req) {
+		return
+	}
+	if strings.TrimSpace(req.Host) == "" {
+		fail(w, http.StatusBadRequest, "host is required")
+		return
+	}
+	h.recordTermCustomHost(req.Host, req.Port, req.Username, req.Password, req.SSHProfileID, req.UseOutbound, true)
+	writeJSON(w, http.StatusOK, map[string]any{"ok": true})
+}
+
+func (h *Handler) handleDeleteTermCustomHost(w http.ResponseWriter, r *http.Request) {
+	host := strings.TrimSpace(r.URL.Query().Get("host"))
+	port, _ := strconv.Atoi(strings.TrimSpace(r.URL.Query().Get("port")))
+	if host == "" {
+		fail(w, http.StatusBadRequest, "host is required")
+		return
+	}
+	termCustomHostsMu.Lock()
+	list := h.loadTermCustomHostsLocked()
+	out := make([]termCustomHostEntry, 0, len(list))
+	for _, it := range list {
+		if strings.EqualFold(strings.TrimSpace(it.Host), host) && (port <= 0 || it.Port == port) {
+			continue
+		}
+		out = append(out, it)
+	}
+	h.saveTermCustomHostsLocked(out)
+	termCustomHostsMu.Unlock()
+	writeJSON(w, http.StatusOK, map[string]any{"ok": true})
 }
