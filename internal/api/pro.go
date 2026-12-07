@@ -313,9 +313,17 @@ func (h *Handler) handleServerFiles(w http.ResponseWriter, r *http.Request) {
 		res := h.runOnServer(srv, cmd, 20*time.Second)
 		writeJSON(w, http.StatusOK, map[string]any{"ok": res.Err == nil, "message": strings.TrimSpace(res.Output)})
 	default: // list
-		cmd := fmt.Sprintf(`if [ ! -d %s ]; then exit 1; fi
-find %s -mindepth 1 -maxdepth 1 -printf '%%y\t%%s\t%%f\n' 2>/dev/null | awk -F'\t' '{t=($1=="d"?"dir":"file"); print (t=="dir"?"0":"1")"\t"t"\t"$2"\t"$3}' | sort -t$'\t' -k1,1 -k4,4f | cut -f2-4 | head -n 200`, sshclient.ShQuote(p), sshclient.ShQuote(p))
+		cmd := fmt.Sprintf(`if [ ! -d %s ]; then echo "DIR_NOT_FOUND" >&2; exit 1; fi
+find %s -mindepth 1 -maxdepth 1 -printf '%%y\t%%Y\t%%s\t%%f\n' 2>/dev/null | awk -F'\t' '{t=(($1=="d"||$2=="d")?"dir":"file"); print (t=="dir"?"0":"1")"\t"t"\t"$3"\t"$4}' | sort -t$'\t' -k1,1 -k4,4f | cut -f2-4 | head -n 300`, sshclient.ShQuote(p), sshclient.ShQuote(p))
 		res := h.runOnServer(srv, cmd, 15*time.Second)
+		if res.Err != nil && strings.TrimSpace(res.Output) == "" {
+			fail(w, http.StatusBadRequest, "failed to list directory "+p+": "+res.Err.Error())
+			return
+		}
+		if strings.Contains(res.Output, "DIR_NOT_FOUND") {
+			fail(w, http.StatusNotFound, "directory not found: "+p)
+			return
+		}
 		type entry struct {
 			Type string `json:"type"`
 			Size string `json:"size"`
@@ -680,6 +688,14 @@ func (h *Handler) handleLocalFiles(w http.ResponseWriter, r *http.Request) {
 			sz := int64(0)
 			if e.IsDir() {
 				typ = "dir"
+			} else if e.Type()&os.ModeSymlink != 0 {
+				if st, serr := os.Stat(filepath.Join(p, e.Name())); serr == nil {
+					if st.IsDir() {
+						typ = "dir"
+					} else {
+						sz = st.Size()
+					}
+				}
 			} else if info, err := e.Info(); err == nil {
 				sz = info.Size()
 			}

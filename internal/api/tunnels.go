@@ -2940,11 +2940,11 @@ echo "active"
       type: tcp
       chain: mc-chain
       metadata:
-        readTimeout: 60s
+        readTimeout: 300s
     listener:
       type: tcp
       metadata:
-        readTimeout: 60s
+        readTimeout: 300s
     forwarder:
 `, p, irBindPrefix, p)
 			if pinned, ok := portPinnedVIP[p]; ok {
@@ -2994,7 +2994,7 @@ services:
         username: "mcontrol"
         password: %q
       metadata:
-        readTimeout: 60s
+        readTimeout: 300s
         nodelay: true
     listener:
       type: %s

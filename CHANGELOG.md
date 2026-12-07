@@ -1,3 +1,22 @@
+## v1.0.5.21 (Beta)
+- **Fix Storage Box Folder Upload Event-Bubbling Bug & Localization (`web/index.html`):**
+  - Moved `<input id="sb-file-inp">` and `<input id="sb-dir-inp">` outside `#sb-dropzone` so clicking **📁 Upload Folder** opens the real OS folder picker instead of bubbling into `#sb-dropzone` and reverting to the `All Files (*.*)` picker.
+  - Updated `openStorageBoxModal()` and `syncOverviewStorageBoxUI()` to preserve folder upload hints (100 MB), localize both upload buttons, and render `📁` icons on Overview Storage Box folder chips.
+- **Permanent Tunnel Auto-Healer Visibility, Per-Tunnel Shield Badge & Language Sync (`web/index.html`):**
+  - Prevented `body.tp-tun-tools` from ever hiding `#btn-tun-healer` when Healer is toggled OFF (replaced `btn-ghost` swap with dedicated `.is-healer-off` styling + `:not(#btn-tun-healer)` CSS guard).
+  - Added **🛡️ Tunnel Auto-Healer** to the `Tools ▾` dropdown menu, added a clickable **🛡️ Healer** status pill onto every active tunnel card, synced button labels with `applyLang()`, and preloaded healer state on panel boot.
+- **Fix Command Palette (`Ctrl + K`) Tunnel Restart Crash (`web/index.html`):**
+  - Fixed undefined `tunAct(...)` call on tunnel Restart buttons in `#cmdk-modal` → `tunnelAction(...)`.
+- **Fix SFTP Root `/` Symlink Directories & Error Reporting (`internal/api/pro.go`):**
+  - Resolved symlinks pointing to directories (`/bin`, `/lib`, `/lib64`, `/sbin`) as `"dir"` in both `handleServerFiles` (`find -printf '%y	%Y	%s	%f
+'`) and `handleLocalFiles` (`os.Stat`), and returned real HTTP errors instead of silent empty lists when remote `list` fails.
+- **Fix Terminal History Sidebar Auto-Load (`web/index.html`):**
+  - Loaded saved Custom IPs immediately inside `tmSwitchSide('history')` and `initM4TermiusWorkspace()` so the History panel never appears empty before opening `+`.
+- **Tune GOST v3 `readTimeout` & Service Worker Activation (`internal/api/tunnels.go`, `web/sw.js`):**
+  - Raised GOST v3 `readTimeout` from `60s` to `300s` on TCP forwarders and Foreign relay so healthy idle SSH/proxy sessions aren't dropped early.
+  - Enabled immediate `self.skipWaiting()` in `web/sw.js` so browser sessions always pick up new panel builds without stale UI caches.
+  - Bumped 4-segment Beta version to `1.0.5.21` (Android `versionCode = 51`, PWA cache `mcontrol-pwa-v262`).
+
 ## v1.0.5.20 (Beta)
 - **Smart Automatic Tunnel Healer in `Tunnels` Tab (`internal/api/tunnels.go`, `internal/api/api.go`, `web/index.html`):**
   - Added a persistent, configurable **Auto-Healer** engine (`GET/POST /api/tunnels/healer`, `POST /api/tunnels/healer/run`) hooked directly into `handleTunnelLivePings` (`StartTunnelLiveChecker`) and `StartTunnelWatchdog`.

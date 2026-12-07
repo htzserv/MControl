@@ -1,5 +1,5 @@
 /* MControl MDesign PWA Service Worker v2 */
-const CACHE_NAME = 'mcontrol-pwa-v261';
+const CACHE_NAME = 'mcontrol-pwa-v262';
 const PRECACHE_URLS = [
   './manifest.json',
   './saas-dnd.js',
@@ -38,11 +38,8 @@ const OFFLINE_HTML = `<!DOCTYPE html>
 </html>`;
 
 self.addEventListener('install', event => {
-  // Wait for user confirmation via SKIP_WAITING when an older controller is active;
-  // activate immediately only on fresh first-time install.
-  if (!self.registration || !self.registration.active) {
-    self.skipWaiting();
-  }
+  // Activate updated service worker immediately so new panel builds never serve stale UI
+  self.skipWaiting();
   event.waitUntil(
     caches.open(CACHE_NAME).then(cache =>
       Promise.allSettled(PRECACHE_URLS.map(u => cache.add(new Request(u, { cache: 'reload' }))))

@@ -4539,8 +4539,34 @@ body.tp-srv-compact .srv-list { gap: 8px !important; }
 body.tp-dc-provs #dc-prov-cards { display: none !important; }
 body.tp-dc-compact #dc-servers-list .srv-row-head { padding: 9px 14px !important; min-height: 48px !important; }
 
-body.tp-tun-tools #tab-tunnels .toolbar .btn-ghost:not([onclick*="loadTunnels"]),
+body.tp-tun-tools #tab-tunnels .toolbar .btn-ghost:not([onclick*="loadTunnels"]):not(#btn-tun-healer),
 body.tp-tun-tools #tab-tunnels .toolbar #btn-open-msmart { display: none !important; }
+#btn-tun-healer.is-healer-off {
+  background: color-mix(in srgb, var(--muted) 16%, var(--surface)) !important;
+  color: var(--muted) !important;
+  border-color: var(--border) !important;
+}
+.tun-heal-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-size: .64rem;
+  font-weight: 800;
+  cursor: pointer;
+  border: 1px solid color-mix(in srgb, var(--green, #10b981) 45%, var(--border));
+  background: color-mix(in srgb, var(--green, #10b981) 14%, transparent);
+  color: var(--green, #10b981);
+  transition: transform .12s ease, background .14s ease;
+}
+.tun-heal-pill:hover { transform: translateY(-1px); background: color-mix(in srgb, var(--green, #10b981) 24%, transparent); }
+.tun-heal-pill.is-off {
+  border-color: var(--border);
+  background: color-mix(in srgb, var(--muted) 10%, transparent);
+  color: var(--muted);
+  opacity: .72;
+}
 body.tp-tun-stopped #tunnels-list .srv-row-wrap[data-tun-active="0"] { display: none !important; }
 body.tp-tun-compact #tunnels-list .srv-row-head { padding: 9px 14px !important; min-height: 50px !important; }
 
@@ -5314,7 +5340,7 @@ body.tp-srv-grid #tab-servers .srv-row-wrap.open {
 }
 
 /* ═══════════════════════════════════════════════════════════════════════════
-   MControl v1.0.5.20 — Comprehensive Responsive & Mobile-First Layout System
+   MControl v1.0.5.21 — Comprehensive Responsive & Mobile-First Layout System
    ═══════════════════════════════════════════════════════════════════════════ */
 html, body {
   max-width: 100%;
@@ -13468,7 +13494,7 @@ body.light-mode .srv-vbtn.v-reinstalled {
 .ri-choice-btn span { font-size: .74rem; color: var(--muted); line-height: 1.45; }
 
 
-/* ═════════ v1.0.5.20 WEB-APP & PWA LAYERING, RTL, SAFE-AREA & LIGHT-MODE POLISH ═════════ */
+/* ═════════ v1.0.5.21 WEB-APP & PWA LAYERING, RTL, SAFE-AREA & LIGHT-MODE POLISH ═════════ */
 /* 1. Harmonized z-index hierarchy:
       #chrome = 1000 < floating pills/drawer/toasts (1040-1060) < ALL modals & sidebars (1120-2000) < Login/Setup (3000) */
 #btn-mc-act-center.mc-notif-fab {
@@ -13608,7 +13634,7 @@ body.light-mode .ri-del-lbl { color: #dc2626; }
 }
 
 
-/* ═════════ v1.0.5.20 60FPS ANIMATION PERF & EXACT SPEED/PING UNIT CASING ═════════ */
+/* ═════════ v1.0.5.21 60FPS ANIMATION PERF & EXACT SPEED/PING UNIT CASING ═════════ */
 /* 1. Pure GPU-composited slide-up for #mc-act-center (zero max-height layout thrashing; zero blur cost when closed) */
 #mc-act-center {
   max-height: none !important;
@@ -13641,7 +13667,7 @@ body.light-mode .ri-del-lbl { color: #dc2626; }
 }
 
 
-/* ═════════ v1.0.5.20 SERVERS TAB 60FPS GPU & LAYOUT CONTAINMENT ═════════ */
+/* ═════════ v1.0.5.21 SERVERS TAB 60FPS GPU & LAYOUT CONTAINMENT ═════════ */
 /* 1. Eliminate 100+ nested backdrop-filter layers on server cards & action buttons */
 .srv-row-wrap {
   backdrop-filter: none !important;
@@ -13689,7 +13715,7 @@ body:not(.tp-srv-noanim).tp-srv-grid #tab-servers .srv-row-wrap.srv-anim-close {
 }
 
 
-/* ═════════ v1.0.5.20 INLINE DUAL SPEEDTEST (IRAN + FOREIGN) IN SERVER CARD ═════════ */
+/* ═════════ v1.0.5.21 INLINE DUAL SPEEDTEST (IRAN + FOREIGN) IN SERVER CARD ═════════ */
 .srv-spd-head {
   display: flex;
   align-items: center;
@@ -13781,7 +13807,7 @@ body:not(.tp-srv-noanim).tp-srv-grid #tab-servers .srv-row-wrap.srv-anim-close {
 .srv-spd-val.is-run { color: var(--yellow, #f59e0b); }
 
 
-/* ═════════ v1.0.5.20 EDIT SERVER: ALL / CUSTOM A-RECORD DOMAIN PICKER ═════════ */
+/* ═════════ v1.0.5.21 EDIT SERVER: ALL / CUSTOM A-RECORD DOMAIN PICKER ═════════ */
 .m4-rep-dom-head {
   display: flex;
   align-items: center;
@@ -14429,7 +14455,7 @@ body:not(.tp-srv-noanim).tp-srv-grid #tab-servers .srv-row-wrap.srv-anim-close {
       <div class="login-theme-drawer" id="login-apk-drawer" style="text-align:start;">
         <div class="flexw" style="justify-content:space-between; margin-bottom:8px;">
           <span style="font-size:.75rem; font-weight:800; color:var(--accent);" id="login-apk-title"><span class="mc-vi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="2" width="14" height="20" rx="2"/><line x1="12" y1="18" x2="12.01" y2="18"/></svg></span> Download MControl Android App</span>
-          <span class="badge b-ok mono" style="font-size:.64rem;">v1.0.5.20</span>
+          <span class="badge b-ok mono" style="font-size:.64rem;">v1.0.5.21</span>
         </div>
         <div style="display:grid; grid-template-columns:1fr 1fr; gap:6px;">
           <a id="lapk-stable-ir" class="btn btn-sky btn-sm" style="text-align:center; text-decoration:none; font-size:.72rem; padding:7px 8px;" href="https://c107328.parspack.net/c107328/MControl/MControl-Android-latest.apk" target="_blank" rel="noopener">🇮🇷 Stable (Iran)</a>
@@ -14471,7 +14497,7 @@ body:not(.tp-srv-noanim).tp-srv-grid #tab-servers .srv-row-wrap.srv-anim-close {
     </div>
     <button type="button" class="ver-bubble" id="nav-ver-bubble" onclick="openUpdateModal()" title="Version &amp; Updates">
       <span class="ver-dot" id="nav-ver-dot"></span>
-      <span class="mono" id="nav-ver-lbl">v1.0.5.20</span>
+      <span class="mono" id="nav-ver-lbl">v1.0.5.21</span>
       <span class="ver-upd-drawer" id="nav-ver-drawer">
         <span class="ver-upd-sep">•</span>
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5"/><path d="m5 12 7-7 7 7"/></svg>
@@ -15738,7 +15764,7 @@ body:not(.tp-srv-noanim).tp-srv-grid #tab-servers .srv-row-wrap.srv-anim-close {
                 <h4 style="color:var(--accent); margin:0;" id="apk-card-title"><span class="mc-vi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="2" width="14" height="20" rx="2"/><line x1="12" y1="18" x2="12.01" y2="18"/></svg></span> MControl Android App (APK)</h4>
                 <div class="hint" style="margin:3px 0 0;" id="apk-card-sub">Download native MControl Android app — Stable &amp; Rolling Beta from Iran Mirror or GitHub.</div>
               </div>
-              <span class="badge b-ok mono" id="apk-card-ver">v1.0.5.20</span>
+              <span class="badge b-ok mono" id="apk-card-ver">v1.0.5.21</span>
             </div>
             <div class="row2" style="gap:12px;">
               <!-- Stable Channel -->
@@ -21837,6 +21863,12 @@ async function loadTunnels() {
             <span class="tun-conn-pill ${connCls} mono" data-tun-conn-wrap="${tu.id}" onclick="event.stopPropagation(); refreshTunnelLivePings(${tu.id})" title="${esc(connTip)}"><span class="tc-dot"></span><span data-tun-conn="${tu.id}">${esc(connTxt)}</span></span>
             <span class="badge tun-ping-pill ${pCls} mono" data-tun-ping-wrap="${tu.id}" onclick="event.stopPropagation(); refreshTunnelLivePings(${tu.id})" title="${fa ? 'پینگ لحظه‌ای تانل — برای بروزرسانی کلیک کنید' : 'Live Tunnel Ping — click to refresh'}">⚡ <span data-tun-ping="${tu.id}">${esc(cachedPing)}</span></span>
             <span class="badge ${bCls} tun-status-pill${isErr ? ' tun-err-trigger' : ''}" data-tun-st="${tu.id}"${errAttrs} onclick="event.stopPropagation()">${esc(tu.status.toUpperCase())}${isErr ? ' ⓘ' : ''}</span>
+            ${ok ? (() => {
+              const hc = (typeof TUN_HEALER_CFG !== 'undefined' && TUN_HEALER_CFG) ? TUN_HEALER_CFG : { enabled: true, disabled_ids: [] };
+              const dis = new Set((hc.disabled_ids || []).map(Number));
+              const hOn = !!hc.enabled && !dis.has(+tu.id);
+              return `<span class="tun-heal-pill ${hOn ? '' : 'is-off'} mono" data-tun-heal="${tu.id}" onclick="event.stopPropagation(); openTunnelHealerModal()" title="${fa ? (hOn ? 'هیلر اتوماتیک فعال است — کلیک برای تنظیمات' : 'هیلر اتوماتیک غیرفعال است — کلیک برای فعال‌سازی') : (hOn ? 'Auto-Healer active — click to configure' : 'Auto-Healer disabled — click to enable')}">🛡️${hOn ? '' : ' OFF'}</span>`;
+            })() : ''}
           </div>
           <span class="tun-chev">▾</span>
         </div>
@@ -32068,6 +32100,7 @@ function openTunTopToolsMenu(ev, btn) {
   closeSrvDropdown();
   const fa = (typeof lang !== 'undefined' && lang === 'fa');
   const items = [
+    { lbl: fa ? '🛡️ هیلر اتوماتیک تانل‌ها (Auto-Healer)' : '🛡️ Tunnel Auto-Healer', fn: () => openTunnelHealerModal() },
     { lbl: fa ? '🗺 نقشه توپولوژی شبکه (Topology)' : '🗺 Topology Map', fn: () => openTopologyModal() },
     { lbl: fa ? '🌐 اسکنر آی‌پی تمیز (IP Scanner)' : '🌐 Clean IP Scanner', fn: () => openEdgeScanModal() },
     { lbl: fa ? '📡 ماتریس v4 / v6 (Matrix)' : '📡 v4/v6 Matrix', fn: () => openMatrixModal() },
@@ -34742,7 +34775,7 @@ function tmSwitchSide(panel) {
   if (panel === 'snippets') tmRenderSnippets();
   if (panel === 'sftp') tmRenderSftpHosts();
   if (panel === 'keys') tmRenderKeys();
-  if (panel === 'history') tmRenderHistory();
+  if (panel === 'history') { if (typeof tmLoadSavedHosts === 'function') tmLoadSavedHosts(); tmRenderHistory(); }
   if (panel === 'theme') tmRenderThemes();
 }
 
@@ -37940,7 +37973,7 @@ let _m4CmdkSel = 0;
         grp: 'Tunnel',
         label: `${tu.name} [${tu.engine} • ${tu.transport}]`,
         fn: () => { closeModal('cmdk-modal'); switchTab('tunnels'); },
-        acts: `<button type="button" class="btn btn-warn btn-sm" style="padding:2px 8px; font-size:.7rem;" onclick="event.stopPropagation(); closeModal('cmdk-modal'); tunAct(${tu.id},'restart')">↻ Restart</button>`
+        acts: `<button type="button" class="btn btn-warn btn-sm" style="padding:2px 8px; font-size:.7rem;" onclick="event.stopPropagation(); closeModal('cmdk-modal'); tunnelAction(${tu.id},'restart')">↻ Restart</button>`
             + `<button type="button" class="btn btn-ghost btn-sm" style="padding:2px 8px; font-size:.7rem;" onclick="event.stopPropagation(); closeModal('cmdk-modal'); openEditTunnelModal(${tu.id})">✎</button>`
       });
     });
@@ -41273,15 +41306,38 @@ let TUN_HEALER_EVENTS = [];
 function paintTunnelHealerBtn() {
   const btn = $('btn-tun-healer');
   const lbl = $('btn-tun-healer-lbl');
-  if (!btn || !lbl) return;
   const fa = (typeof lang !== 'undefined' && lang === 'fa');
   const on = !!(TUN_HEALER_CFG && TUN_HEALER_CFG.enabled);
-  btn.classList.toggle('btn-ok', on);
-  btn.classList.toggle('btn-ghost', !on);
-  lbl.textContent = on
-    ? (fa ? 'هیلر: روشن' : 'Healer: ON')
-    : (fa ? 'هیلر: خاموش' : 'Healer: OFF');
+  if (btn && lbl) {
+    btn.classList.toggle('btn-ok', on);
+    btn.classList.toggle('is-healer-off', !on);
+    lbl.textContent = on
+      ? (fa ? 'هیلر: روشن' : 'Healer: ON')
+      : (fa ? 'هیلر: خاموش' : 'Healer: OFF');
+  }
+  const dis = new Set(((TUN_HEALER_CFG && TUN_HEALER_CFG.disabled_ids) || []).map(Number));
+  document.querySelectorAll('[data-tun-heal]').forEach(el => {
+    const tid = +el.getAttribute('data-tun-heal');
+    const hOn = on && !dis.has(tid);
+    el.classList.toggle('is-off', !hOn);
+    el.textContent = hOn ? '🛡️' : '🛡️ OFF';
+  });
 }
+
+(function hookTunnelHealerBoot() {
+  const _origAL_hl = window.applyLang;
+  if (typeof _origAL_hl === 'function') {
+    window.applyLang = function() {
+      const r = _origAL_hl.apply(this, arguments);
+      paintTunnelHealerBtn();
+      return r;
+    };
+  }
+  setTimeout(() => {
+    paintTunnelHealerBtn();
+    if (typeof token !== 'undefined' && token) loadTunnelHealerStatus(true);
+  }, 450);
+})();
 
 async function loadTunnelHealerStatus(silent) {
   try {
@@ -41412,14 +41468,14 @@ async function runTunnelHealerNow() {
       </div>
     </div>
 
-    <div class="sb-dropzone" id="sb-dropzone" onclick="$('sb-file-inp').click()" ondragover="event.preventDefault(); this.classList.add('is-drag')" ondragleave="this.classList.remove('is-drag')" ondrop="onStorageBoxDrop(event)">
-      <input type="file" id="sb-file-inp" multiple style="display:none;" onchange="uploadStorageBoxFiles(this.files); this.value='';">
-      <input type="file" id="sb-dir-inp" webkitdirectory directory multiple style="display:none;" onchange="uploadStorageBoxFolder(this.files); this.value='';">
+    <input type="file" id="sb-file-inp" multiple style="display:none;" onchange="uploadStorageBoxFiles(this.files); this.value='';">
+    <input type="file" id="sb-dir-inp" webkitdirectory directory multiple style="display:none;" onchange="uploadStorageBoxFolder(this.files); this.value='';">
+    <div class="sb-dropzone" id="sb-dropzone" onclick="if(!event.target.closest('button')) $('sb-file-inp').click()" ondragover="event.preventDefault(); this.classList.add('is-drag')" ondragleave="this.classList.remove('is-drag')" ondrop="onStorageBoxDrop(event)">
       <div style="font-size:.84rem; font-weight:800; color:var(--accent);" id="sb-drop-title">⬆ Click or Drag &amp; Drop Files / Folders Here</div>
       <div class="hint" style="margin:3px 0 8px; font-size:.71rem;" id="sb-drop-sub">SSL certificates, configs, scripts, or full folders — max 100MB per file</div>
-      <div class="flexw" style="justify-content:center; gap:8px;" onclick="event.stopPropagation()">
-        <button type="button" class="btn btn-sky btn-sm" id="sb-btn-up-files" onclick="$('sb-file-inp').click()">📄 Upload Files</button>
-        <button type="button" class="btn btn-ok btn-sm" id="sb-btn-up-dir" onclick="$('sb-dir-inp').click()">📁 Upload Folder</button>
+      <div class="flexw" style="justify-content:center; gap:8px;">
+        <button type="button" class="btn btn-sky btn-sm" id="sb-btn-up-files" onclick="event.stopPropagation(); $('sb-file-inp').click()">📄 Upload Files</button>
+        <button type="button" class="btn btn-ok btn-sm" id="sb-btn-up-dir" onclick="event.stopPropagation(); $('sb-dir-inp').click()">📁 Upload Folder</button>
       </div>
     </div>
 
@@ -41467,9 +41523,11 @@ function openStorageBoxModal() {
   const fa = (typeof lang !== 'undefined' && lang === 'fa');
   if ($('sb-title')) $('sb-title').textContent = fa ? '📦 استوریج باکس سرور مستر (Storage Box)' : '📦 Master Storage Box';
   if ($('sb-sub')) $('sb-sub').textContent = fa ? 'ذخیره فایل‌های سرت SSL و فایل‌های کاربردی روی مستر و کپی مستقیم به پوشه /root سرورها' : 'Store SSL certs & files on Master Server and copy them to /root of any server';
-  if ($('sb-drop-title')) $('sb-drop-title').textContent = fa ? '⬆ کلیک کنید یا فایل‌ها را اینجا بکشید و رها کنید' : '⬆ Click or Drag & Drop Files Here';
-  if ($('sb-drop-sub')) $('sb-drop-sub').textContent = fa ? 'فایل‌های SSL (.crt, .key, .pem)، کانفیگ یا اسکریپت — حداکثر ۵۰ مگابایت' : 'SSL certificates (.crt, .key, .pem), configs, scripts — max 50MB per file';
-  if ($('sb-files-hdr')) $('sb-files-hdr').textContent = fa ? 'فایل‌های ذخیره‌شده' : 'Stored Files';
+  if ($('sb-drop-title')) $('sb-drop-title').textContent = fa ? '⬆ فایل یا پوشه را اینجا بکشید یا از دکمه‌های زیر انتخاب کنید' : '⬆ Drag & Drop Files / Folders Here or Choose Below';
+  if ($('sb-drop-sub')) $('sb-drop-sub').textContent = fa ? 'فایل‌های SSL، کانفیگ، اسکریپت یا پوشه کامل (با زیرپوشه‌ها) — حداکثر ۱۰۰ مگابایت برای هر فایل' : 'SSL certificates, configs, scripts, or full folders (with subfolders) — max 100MB per file';
+  if ($('sb-btn-up-files')) $('sb-btn-up-files').textContent = fa ? '📄 آپلود فایل' : '📄 Upload Files';
+  if ($('sb-btn-up-dir')) $('sb-btn-up-dir').textContent = fa ? '📁 آپلود پوشه' : '📁 Upload Folder';
+  if ($('sb-files-hdr')) $('sb-files-hdr').textContent = fa ? 'فایل‌ها و پوشه‌های ذخیره‌شده' : 'Stored Files & Folders';
   if ($('sb-push-hdr')) $('sb-push-hdr').textContent = fa ? '🚀 کپی فایل‌های انتخاب‌شده به سرور(ها)' : '🚀 Copy Selected Files to Server(s)';
   if ($('sb-dest-lbl')) $('sb-dest-lbl').textContent = fa ? 'مسیر مقصد:' : 'Destination:';
   if ($('btn-sb-push')) $('btn-sb-push').textContent = fa ? '📋 کپی به سرورها' : '📋 Copy to Servers';
@@ -42028,7 +42086,7 @@ function syncOverviewStorageBoxUI(files, totalBytes) {
       chips.style.display = 'none';
       chips.innerHTML = '';
     } else {
-      const top = list.slice(0, 4).map(f => `<span class="ov-sb-chip" title="${esc(f.name)}">${esc(f.name)}</span>`).join('');
+      const top = list.slice(0, 4).map(f => `<span class="ov-sb-chip" title="${esc(f.name)}">${f.is_dir ? '📁 ' : ''}${esc(f.name)}</span>`).join('');
       const more = list.length > 4 ? `<span class="ov-sb-chip" style="color:var(--accent);">+${list.length - 4}</span>` : '';
       chips.innerHTML = top + more;
       chips.style.display = 'flex';
