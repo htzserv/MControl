@@ -1046,7 +1046,8 @@ fi`, dir), 5*time.Second)
 		fwdMode = "iptables"
 	}
 
-	extraBytes, _ := json.Marshal(backhaulExtraOpts{Preset: "max_capacity", SmartTunnel: true})
+	stProxyPort, _, _ := h.pickTunnelProxyPort(iran, foreign, 0, 0, applyPort, portList)
+	extraBytes, _ := json.Marshal(backhaulExtraOpts{Preset: "max_capacity", SmartTunnel: true, ProxyPort: stProxyPort})
 	tun := &db.Tunnel{
 		Name:            tName,
 		Engine:          winner.Engine,

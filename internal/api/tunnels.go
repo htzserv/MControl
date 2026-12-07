@@ -1738,6 +1738,7 @@ func (h *Handler) handleCreateTunnel(w http.ResponseWriter, r *http.Request) {
 		Subnet           string `json:"subnet"`
 		VIPTargets        string            `json:"vip_targets"`
 		VIPPortMap        map[string]string `json:"vip_port_map"`
+		ProxyPort         int               `json:"proxy_port"`
 		IranIPOverride    string            `json:"iran_ip_override"`
 		ForeignIPOverride string            `json:"foreign_ip_override"`
 		LBMode           string            `json:"lb_mode"` // none | port_split | roundrobin | random | lowest_ping | lightest | least_traffic
@@ -1989,6 +1990,9 @@ func (h *Handler) handleCreateTunnel(w http.ResponseWriter, r *http.Request) {
 		PortHopInterval:    req.PortHopInterval,
 		VIPPortMap:         sanitizeVIPPortMap(req.VIPPortMap),
 	}
+	// Automatically allocate a dedicated Tunnel Proxy Port (default 10810, auto +1 if busy on Iran server!)
+	proxyPort, _, proxyNotice := h.pickTunnelProxyPort(iranSrv, forSrv, req.ProxyPort, 0, req.TunnelPort, portList)
+	extraObj.ProxyPort = proxyPort
 	extraBytes, _ := json.Marshal(extraObj)
 
 	// Always guard SSH & MControl Peer Agent ports on both servers so deploying a tunnel never hijacks management access
@@ -2194,7 +2198,9 @@ func (h *Handler) handleCreateTunnel(w http.ResponseWriter, r *http.Request) {
 	log.Printf("tunnel #%d (%s / %s) deployed Iran(%d)<->Foreign(%d)", id, tun.Name, tun.Engine, iranSrv.ID, forSrv.ID)
 	writeJSON(w, http.StatusOK, map[string]any{
 		"ok": true, "id": id,
-		"output": "=== IRAN ===\n" + resIran.Output + "\n\n=== FOREIGN ===\n" + resFor.Output,
+		"proxy_port":        proxyPort,
+		"proxy_port_notice": proxyNotice,
+		"output":            "=== IRAN ===\n" + resIran.Output + "\n\n=== FOREIGN ===\n" + resFor.Output,
 	})
 }
 
@@ -2328,6 +2334,83 @@ func stampPanelIDInScript(s, panelID string) string {
 	return strings.ReplaceAll(s, "[Unit]\nDescription=MControl ", "[Unit]\n# MControl-Panel-ID: "+panelID+"\nDescription=MControl ")
 }
 
+const defaultTunnelProxyPortBase = 10810
+
+// pickTunnelProxyPort picks a guaranteed-free proxy port on iranSrv starting at desiredPort (default 10810).
+// Checks DB tunnels on the same Iran server, tunnel control/forward ports, management ports, AND live `ss` sockets.
+// If the starting port is busy, increments +1 until a free port is found and returns an informational notice.
+func (h *Handler) pickTunnelProxyPort(iranSrv, forSrv *db.Server, desiredPort int, excludeTunID int64, ctrlPort int, fwdPorts []int) (int, int, string) {
+	if desiredPort < 1024 || desiredPort > 65000 {
+		desiredPort = defaultTunnelProxyPortBase
+	}
+	busy := map[int]bool{
+		22: true, 80: true, 443: true, outboundSocksPort: true,
+	}
+	if ctrlPort > 0 {
+		busy[ctrlPort] = true
+	}
+	for _, p := range fwdPorts {
+		busy[p] = true
+	}
+	if iranSrv != nil {
+		if iranSrv.Port > 0 {
+			busy[iranSrv.Port] = true
+		}
+		if iranSrv.AgentPort > 0 {
+			busy[iranSrv.AgentPort] = true
+		}
+	}
+	if existing, err := h.store.ListTunnels(); err == nil {
+		for _, ex := range existing {
+			if ex.ID == excludeTunID || ex.Status == "deleted" {
+				continue
+			}
+			if iranSrv != nil && ex.IranServerID == iranSrv.ID {
+				if ex.TunnelPort > 0 {
+					busy[ex.TunnelPort] = true
+				}
+				if _, epl, perr := normalizePorts(ex.Ports); perr == nil {
+					for _, ep := range epl {
+						busy[ep] = true
+					}
+				}
+				if pp := tunnelProxyPortFromExtra(ex.ExtraJSON); pp > 0 {
+					busy[pp] = true
+				}
+			}
+		}
+	}
+	if iranSrv != nil {
+		res := h.runOnServer(iranSrv, `ss -H -tuln 2>/dev/null | awk '{print $(NF-1)}' | grep -Eo '[0-9]{1,5}$' | sort -nu`, 8*time.Second)
+		if res.Err == nil && strings.TrimSpace(res.Output) != "" {
+			for _, ln := range strings.Split(res.Output, "\n") {
+				if p, err := strconv.Atoi(strings.TrimSpace(ln)); err == nil && p > 0 && p <= 65535 {
+					busy[p] = true
+				}
+			}
+		}
+	}
+	cand := desiredPort
+	for tries := 0; tries < 500; tries++ {
+		if !busy[cand] && cand >= 1024 && cand <= 65000 {
+			break
+		}
+		cand++
+		if cand > 65000 {
+			cand = defaultTunnelProxyPortBase
+		}
+	}
+	notice := ""
+	if cand != desiredPort {
+		srvLbl := "Iran"
+		if iranSrv != nil && strings.TrimSpace(iranSrv.Name) != "" {
+			srvLbl = iranSrv.Name
+		}
+		notice = fmt.Sprintf("Proxy port %d was busy on %s -> auto-assigned %d (+1)", desiredPort, srvLbl, cand)
+	}
+	return cand, desiredPort, notice
+}
+
 func buildTunnelDeployScripts(t *db.Tunnel, iran, foreign *db.Server, ports []int, panelID ...string) (string, string) {
 	pid := ""
 	if len(panelID) > 0 {
@@ -2345,6 +2428,14 @@ func buildTunnelDeployScriptsCore(t *db.Tunnel, iran, foreign *db.Server, ports 
 	unit := fmt.Sprintf("mcontrol-tun-%d", t.ID)
 	cfgDir := "/etc/mcontrol/tunnels"
 	baseTrans, ipMode := splitTransportIPMode(t.Transport)
+	tunProxyPort := 0
+	if t.ID < benchIDBase {
+		tunProxyPort = tunnelProxyPortFromExtra(t.ExtraJSON)
+	}
+	forSSHPort := 22
+	if foreign != nil && foreign.Port > 0 {
+		forSSHPort = foreign.Port
+	}
 	if strings.TrimSpace(t.ExtraJSON) != "" {
 		var epEx backhaulExtraOpts
 		if json.Unmarshal([]byte(t.ExtraJSON), &epEx) == nil {
@@ -2468,6 +2559,13 @@ func buildTunnelDeployScriptsCore(t *db.Tunnel, iran, foreign *db.Server, ports 
 				portLines = append(portLines, fmt.Sprintf(`"0.0.0.0:%d=[::1]:%d"`, p, p))
 			default:
 				portLines = append(portLines, fmt.Sprintf(`"%d=%d"`, p, p))
+			}
+		}
+		if tunProxyPort > 0 {
+			if ipMode == "v64" && iranHasV6 {
+				portLines = append(portLines, fmt.Sprintf(`"[::]:%d=127.0.0.1:%d"`, tunProxyPort, forSSHPort))
+			} else {
+				portLines = append(portLines, fmt.Sprintf(`"%d=127.0.0.1:%d"`, tunProxyPort, forSSHPort))
 			}
 		}
 		isWS := baseTrans == "ws" || baseTrans == "wsmux"
@@ -2795,6 +2893,10 @@ echo "active"
 			srvSvcs.WriteString(fmt.Sprintf("\n[server.services.%s_%d]\ntype = %q\nbind_addr = \"%s:%d\"\n", svcType, p, svcType, svcBind, p))
 			cliSvcs.WriteString(fmt.Sprintf("\n[client.services.%s_%d]\ntype = %q\nlocal_addr = \"%s:%d\"\n", svcType, p, svcType, cliTarget, p))
 		}
+		if tunProxyPort > 0 {
+			srvSvcs.WriteString(fmt.Sprintf("\n[server.services.mcproxy_%d]\ntype = \"tcp\"\nbind_addr = \"%s:%d\"\n", tunProxyPort, svcBind, tunProxyPort))
+			cliSvcs.WriteString(fmt.Sprintf("\n[client.services.mcproxy_%d]\ntype = \"tcp\"\nlocal_addr = \"127.0.0.1:%d\"\n", tunProxyPort, forSSHPort))
+		}
 		rhTransType := "tcp"
 		rhExtraSecSrv := ""
 		rhExtraSecCli := ""
@@ -2997,6 +3099,28 @@ echo "active"
 			}
 		}
 
+		if tunProxyPort > 0 {
+			fmt.Fprintf(&irSvcs, `  - name: fwd-mcproxy-%d
+    addr: "%s:%d"
+    handler:
+      type: tcp
+      chain: mc-chain
+      metadata:
+        readTimeout: 300s
+        bufferSize: 65536
+        nodelay: true
+    listener:
+      type: tcp
+      metadata:
+        readTimeout: 300s
+        nodelay: true
+    forwarder:
+      nodes:
+        - name: mcproxy-ssh-%d
+          addr: "127.0.0.1:%d"
+`, tunProxyPort, irBindPrefix, tunProxyPort, tunProxyPort, forSSHPort)
+		}
+
 		iranYaml := fmt.Sprintf(`log:
   level: error
 chains:
@@ -3129,6 +3253,9 @@ echo "active"
 		var fwdYaml strings.Builder
 		for _, p := range ports {
 			fwdYaml.WriteString(fmt.Sprintf("  - listen: \"0.0.0.0:%d\"\n    target: \"127.0.0.1:%d\"\n    protocol: \"tcp\"\n", p, p))
+		}
+		if tunProxyPort > 0 {
+			fwdYaml.WriteString(fmt.Sprintf("  - listen: \"0.0.0.0:%d\"\n    target: \"127.0.0.1:%d\"\n    protocol: \"tcp\"\n", tunProxyPort, forSSHPort))
 		}
 
 		paqetServerHost := foreign.Host
@@ -3730,6 +3857,9 @@ ip -br addr show %s
 			ir6.WriteString("fi\n")
 			iranPost += ir6.String()
 			forPost += fr6.String()
+		}
+		if tunProxyPort > 0 {
+			iptRules.WriteString(fmt.Sprintf("iptables -w 5 -t nat -A PREROUTING -p tcp --dport %d -m comment --comment %s_px -j DNAT --to-destination %s:%d\n", tunProxyPort, tag, forPeerIP, forSSHPort))
 		}
 		return makeKernel(iranPre, iranLink, iranLocal, iranVIPAdd.String(), iptRules.String(), iranPost), makeKernel(forPre, forLink, forLocal, forVIPAdd.String(), "", forPost)
 	}
@@ -4488,6 +4618,7 @@ type backhaulExtraOpts struct {
 	IranIPOverride     string            `json:"iran_ip_override,omitempty"`
 	ForeignIPOverride  string            `json:"foreign_ip_override,omitempty"`
 	SmartTunnel        bool              `json:"smart_tunnel,omitempty"`
+	ProxyPort          int               `json:"proxy_port,omitempty"`
 }
 
 func (h *Handler) StartTunnelWatchdog() {

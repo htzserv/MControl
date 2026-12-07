@@ -172,6 +172,7 @@ func (h *Handler) handleUpdateTunnel(w http.ResponseWriter, r *http.Request) {
 		LBMode            string            `json:"lb_mode"`
 		VIPTargets        string            `json:"vip_targets"`
 		VIPPortMap        map[string]string `json:"vip_port_map"`
+		ProxyPort         int               `json:"proxy_port"`
 		CommitConfirmed   bool              `json:"commit_confirmed"`
 		IranServerID      int64             `json:"iran_server_id"`
 		ForeignServerID   int64             `json:"foreign_server_id"`
@@ -368,6 +369,25 @@ systemctl daemon-reload 2>/dev/null || true`, oldUnit, oldUnit, oldUnit, oldIf, 
 		for _, rid := range rmIDs {
 			if oldS, oerr := h.store.GetServerWithSecret(rid); oerr == nil && oldS != nil {
 				go func(srv *db.Server) { _ = h.runOnServer(srv, oldClean, 12*time.Second) }(oldS)
+			}
+		}
+	}
+	// Ensure tunnel keeps or allocates a conflict-free ProxyPort (+1 if busy on Iran)
+	{
+		var exPx backhaulExtraOpts
+		if strings.TrimSpace(tun.ExtraJSON) != "" {
+			_ = json.Unmarshal([]byte(tun.ExtraJSON), &exPx)
+		}
+		desiredPP := req.ProxyPort
+		if desiredPP <= 0 {
+			desiredPP = exPx.ProxyPort
+		}
+		finalPP, _, _ := h.pickTunnelProxyPort(iranSrv, forSrv, desiredPP, tun.ID, tun.TunnelPort, ports)
+		if finalPP != exPx.ProxyPort {
+			exPx.ProxyPort = finalPP
+			if b, merr := json.Marshal(exPx); merr == nil {
+				tun.ExtraJSON = string(b)
+				_ = h.store.UpdateTunnelFull(tun)
 			}
 		}
 	}

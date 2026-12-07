@@ -73,6 +73,8 @@ func parseSubUserinfo(hdr string) (up, down, total, expire int64) {
 
 type outboundConfig struct {
 	Enabled       bool           `json:"enabled"`
+	Engine        string         `json:"engine"`         // "xray" (default) | "tunnel" (Native Go SOCKS5 over active tunnels)
+	TunnelIDs     []int64        `json:"tunnel_ids"`     // empty = Auto-Failover across all active tunnels with proxy_port
 	Mode          string         `json:"mode"`           // "single" (default) | "loadbalance"
 	ActiveNodeID  string         `json:"active_node_id"` // selected node ID when Mode == "single"
 	Link          string         `json:"link"`           // legacy single-link field
@@ -112,6 +114,12 @@ func (h *Handler) loadOutboundCfg() outboundConfig {
 	var cfg outboundConfig
 	if raw != "" {
 		_ = json.Unmarshal([]byte(raw), &cfg)
+	}
+	if cfg.Engine != "xray" && cfg.Engine != "tunnel" {
+		cfg.Engine = "xray"
+	}
+	if cfg.TunnelIDs == nil {
+		cfg.TunnelIDs = []int64{}
 	}
 	if cfg.Mode != "single" && cfg.Mode != "loadbalance" {
 		cfg.Mode = "single"
@@ -397,18 +405,43 @@ func (h *Handler) handleOutboundStatus(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 	}
+	tp := h.nativeTunnelProxy()
+	tp.mu.Lock()
+	tpRun, tpActiveID, tpActiveName, tpActiveVia := tp.running, tp.activeTunID, tp.activeTunName, tp.activeVia
+	tp.mu.Unlock()
+	allTunnelEps := h.collectTunnelProxyEndpoints(nil, false)
+	if cfg.Engine == "tunnel" {
+		readyCnt := 0
+		for _, ep := range allTunnelEps {
+			if ep.ProxyPort > 0 {
+				readyCnt++
+			}
+		}
+		activeSummary["mode"] = "tunnel"
+		activeSummary["active_count"] = readyCnt
+		activeSummary["name"] = tpActiveName
+		activeSummary["address"] = tpActiveVia
+		activeSummary["tunnel_id"] = tpActiveID
+	}
 	writeJSON(w, http.StatusOK, map[string]any{
-		"ok":             true,
-		"config":         cfg,
-		"xray_installed": installed,
-		"xray_version":   ver,
-		"running":        running,
-		"active_summary": activeSummary,
-		"socks_addr":     fmt.Sprintf("127.0.0.1:%d", outboundSocksPort),
+		"ok":                true,
+		"config":            cfg,
+		"xray_installed":    installed,
+		"xray_version":      ver,
+		"running":           running,
+		"tunnel_running":    tpRun,
+		"active_summary":    activeSummary,
+		"tunnel_endpoints":  allTunnelEps,
+		"socks_addr":        fmt.Sprintf("127.0.0.1:%d", outboundSocksPort),
 	})
 }
 
 func (h *Handler) handleOutboundLogs(w http.ResponseWriter, r *http.Request) {
+	cfg := h.loadOutboundCfg()
+	if cfg.Engine == "tunnel" {
+		writeJSON(w, http.StatusOK, map[string]any{"ok": true, "logs": h.nativeTunnelProxyLogs()})
+		return
+	}
 	out, _ := exec.Command("journalctl", "-u", outboundUnit, "-n", "40", "--no-pager").CombinedOutput()
 	txt := strings.TrimSpace(string(out))
 	if txt == "" {
@@ -429,6 +462,44 @@ func (h *Handler) handleOutboundInstallCore(w http.ResponseWriter, r *http.Reque
 		"xray_installed": bin != "",
 		"xray_version":   ver,
 		"message":        "Xray Core installed: " + ver,
+	})
+}
+
+// handleOutboundReinstallCore completely removes existing Xray binaries & config on the Master server
+// and performs a clean fresh download (preferring online mirror/GitHub before local bundle cache),
+// then restarts Master Outbound if it was enabled.
+func (h *Handler) handleOutboundReinstallCore(w http.ResponseWriter, r *http.Request) {
+	_ = exec.Command("systemctl", "stop", outboundUnit).Run()
+	_ = exec.Command("bash", "-c", "rm -f /usr/local/bin/xray /usr/bin/xray /etc/mcontrol/xray-outbound.json /var/lib/mcontrol/cache/engines/xray 2>/dev/null || true; hash -r 2>/dev/null || true").Run()
+
+	bin, err := reinstallFreshXray(h.store.GetSettings().PanelMirrorURL)
+	if err != nil {
+		fail(w, http.StatusBadGateway, err.Error())
+		return
+	}
+	ver := xrayVersionString()
+	restarted := false
+	restartErr := ""
+	cfg := h.loadOutboundCfg()
+	if cfg.Enabled && len(cfg.Nodes) > 0 {
+		if _, _, _, aerr := h.applyAndStartOutbound(cfg); aerr != nil {
+			restartErr = aerr.Error()
+		} else {
+			restarted = true
+		}
+	}
+	msg := "Xray Core wiped & reinstalled cleanly: " + ver
+	if restarted {
+		msg += " (Outbound restarted)"
+	} else if restartErr != "" {
+		msg += " (Outbound restart warning: " + restartErr + ")"
+	}
+	writeJSON(w, http.StatusOK, map[string]any{
+		"ok":             true,
+		"xray_installed": bin != "",
+		"xray_version":   ver,
+		"restarted":      restarted,
+		"message":        msg,
 	})
 }
 
@@ -458,7 +529,7 @@ func (h *Handler) handleOutboundFetchSub(w http.ResponseWriter, r *http.Request)
 	var bodyStr, subUserInfo string
 	client := &http.Client{Timeout: 14 * time.Second}
 	httpReq, _ := http.NewRequest("GET", req.URL, nil)
-	httpReq.Header.Set("User-Agent", "MControl/1.0.6 v2rayN/6.0")
+	httpReq.Header.Set("User-Agent", "MControl/1.0.6.2 v2rayN/6.0")
 	resp, err := client.Do(httpReq)
 	if err == nil && resp.StatusCode == http.StatusOK {
 		subUserInfo = resp.Header.Get("Subscription-Userinfo")
@@ -477,7 +548,7 @@ func (h *Handler) handleOutboundFetchSub(w http.ResponseWriter, r *http.Request)
 				_ = hdrFile.Close()
 				defer os.Remove(hdrPath)
 			}
-			args := []string{"-fsSL", "--max-time", "14", "--socks5-hostname", fmt.Sprintf("127.0.0.1:%d", outboundSocksPort), "-A", "MControl/1.0.6 v2rayN/6.0"}
+			args := []string{"-fsSL", "--max-time", "14", "--socks5-hostname", fmt.Sprintf("127.0.0.1:%d", outboundSocksPort), "-A", "MControl/1.0.6.2 v2rayN/6.0"}
 			if hdrPath != "" {
 				args = append(args, "-D", hdrPath)
 			}
@@ -569,7 +640,7 @@ func (h *Handler) handleOutboundFetchSub(w http.ResponseWriter, r *http.Request)
 	})
 }
 
-func buildStreamSettings(netType, sec, sni, fp, alpn, pbk, sid, spx, host, path, serviceName, headerType string, allowInsecure bool) map[string]any {
+func buildStreamSettings(netType, sec, sni, fp, alpn, pbk, sid, spx, host, path, serviceName, headerType, pcs, vcn string) map[string]any {
 	if netType == "" || netType == "raw" {
 		netType = "tcp"
 	}
@@ -579,7 +650,14 @@ func buildStreamSettings(netType, sec, sni, fp, alpn, pbk, sid, spx, host, path,
 	stream := map[string]any{"network": netType, "security": sec}
 
 	if sec == "tls" {
-		tlsSet := map[string]any{"allowInsecure": allowInsecure}
+		// Xray-core 26.11+ completely removed "allowInsecure" and hard-fails if present; use pcs/vcn when provided.
+		tlsSet := map[string]any{}
+		if strings.TrimSpace(pcs) != "" {
+			tlsSet["pinnedPeerCertSha256"] = strings.TrimSpace(pcs)
+		}
+		if strings.TrimSpace(vcn) != "" {
+			tlsSet["verifyPeerCertByName"] = strings.TrimSpace(vcn)
+		}
 		if sni != "" {
 			tlsSet["serverName"] = sni
 		}
@@ -709,12 +787,19 @@ func parseLinkToXrayOutbound(link, tag string) (map[string]any, error) {
 				sni = u.Hostname()
 			}
 		}
-		allowIns := q.Get("allowInsecure") == "1" || q.Get("insecure") == "1" || strings.EqualFold(q.Get("allowInsecure"), "true")
+		pcs := q.Get("pcs")
+		if pcs == "" {
+			pcs = q.Get("pinnedPeerCertSha256")
+		}
+		vcn := q.Get("vcn")
+		if vcn == "" {
+			vcn = q.Get("verifyPeerCertByName")
+		}
 		stream := buildStreamSettings(
 			netType, sec, sni, q.Get("fp"), q.Get("alpn"),
 			q.Get("pbk"), q.Get("sid"), q.Get("spx"),
 			q.Get("host"), q.Get("path"), q.Get("serviceName"), q.Get("headerType"),
-			allowIns,
+			pcs, vcn,
 		)
 		enc := q.Get("encryption")
 		if enc == "" {
@@ -751,12 +836,8 @@ func parseLinkToXrayOutbound(link, tag string) (map[string]any, error) {
 		}
 		q := u.Query()
 		sec := strings.ToLower(strings.TrimSpace(q.Get("security")))
-		allowIns := q.Get("allowInsecure") == "1" || q.Get("insecure") == "1" || strings.EqualFold(q.Get("allowInsecure"), "true")
 		// Xray-core 26+ strictly forbids trojan without TLS/Reality on public IPs or domains
 		if sec == "" || sec == "none" || (sec != "tls" && sec != "reality") {
-			if sec == "none" && !isPrivateOrLocalHost(u.Hostname()) {
-				allowIns = true
-			}
 			if sec != "none" || !isPrivateOrLocalHost(u.Hostname()) {
 				sec = "tls"
 			}
@@ -772,11 +853,19 @@ func parseLinkToXrayOutbound(link, tag string) (map[string]any, error) {
 		if netType == "" {
 			netType = "tcp"
 		}
+		pcs := q.Get("pcs")
+		if pcs == "" {
+			pcs = q.Get("pinnedPeerCertSha256")
+		}
+		vcn := q.Get("vcn")
+		if vcn == "" {
+			vcn = q.Get("verifyPeerCertByName")
+		}
 		stream := buildStreamSettings(
 			netType, sec, sni, q.Get("fp"), q.Get("alpn"),
 			q.Get("pbk"), q.Get("sid"), q.Get("spx"),
 			q.Get("host"), q.Get("path"), q.Get("serviceName"), q.Get("headerType"),
-			allowIns,
+			pcs, vcn,
 		)
 		pass := u.User.Username()
 		if dec, err := url.QueryUnescape(pass); err == nil && dec != "" {
@@ -838,7 +927,7 @@ func parseLinkToXrayOutbound(link, tag string) (map[string]any, error) {
 		stream := buildStreamSettings(
 			netType, sec, sni, mapStr(vm, "fp"), mapStr(vm, "alpn"),
 			"", "", "", host, mapStr(vm, "path"), mapStr(vm, "path"), mapStr(vm, "type"),
-			true,
+			mapStr(vm, "pcs"), mapStr(vm, "vcn"),
 		)
 		return map[string]any{
 			"tag":      tag,
@@ -992,6 +1081,81 @@ install -m 755 "$TMPD/xray" /usr/local/bin/xray`, mirrorBase, proxyFlag, proxyFl
 	out, err := cmd.CombinedOutput()
 	if err != nil {
 		return "", fmt.Errorf("failed to install xray (mirror & github): %s (%w)", strings.TrimSpace(string(out)), err)
+	}
+	return "/usr/local/bin/xray", nil
+}
+
+
+func reinstallFreshXray(mirrorURL string) (string, error) {
+	mirrorBase := strings.TrimRight(strings.TrimSpace(mirrorURL), "/")
+	if mirrorBase == "" {
+		mirrorBase = "https://c107328.parspack.net/c107328/MControl"
+	}
+	script := fmt.Sprintf(`set -e
+TMPD=$(mktemp -d)
+trap 'rm -rf "$TMPD"' EXIT
+ARCH=$(uname -m)
+GOARCH="amd64"
+ASSET="Xray-linux-64.zip"
+if [ "$ARCH" = "aarch64" ] || [ "$ARCH" = "arm64" ]; then
+  GOARCH="arm64"
+  ASSET="Xray-linux-arm64-v8a.zip"
+fi
+MIRROR="%s"
+BUNDLE_CACHE="/var/lib/mcontrol/cache/bundle/mcontrol-bundle-linux-amd64.tar.gz"
+
+# 1) Fresh direct download from Iran Mirror (ParsPack)
+if curl -fsSL --connect-timeout 8 --max-time 60 "${MIRROR}/xray-linux-${GOARCH}" -o "$TMPD/xray" 2>/dev/null && [ -s "$TMPD/xray" ]; then
+  chmod 755 "$TMPD/xray"
+  if "$TMPD/xray" version >/dev/null 2>&1; then
+    install -m 755 "$TMPD/xray" /usr/local/bin/xray
+    exit 0
+  fi
+fi
+
+# 2) Fresh download from GitHub MControl bundle-latest
+GH_BIN="https://github.com/htzserv/MControl/releases/download/bundle-latest/xray-linux-${GOARCH}"
+if curl -fsSL --connect-timeout 10 --max-time 60 "$GH_BIN" -o "$TMPD/xray" 2>/dev/null && [ -s "$TMPD/xray" ]; then
+  chmod 755 "$TMPD/xray"
+  if "$TMPD/xray" version >/dev/null 2>&1; then
+    install -m 755 "$TMPD/xray" /usr/local/bin/xray
+    exit 0
+  fi
+fi
+
+# 3) Official XTLS/Xray-core GitHub release zip
+URL="https://github.com/XTLS/Xray-core/releases/latest/download/${ASSET}"
+if curl -fsSL --connect-timeout 10 --max-time 60 "$URL" -o "$TMPD/xray.zip" 2>/dev/null && [ -s "$TMPD/xray.zip" ]; then
+  if command -v unzip >/dev/null 2>&1; then
+    unzip -qo "$TMPD/xray.zip" xray -d "$TMPD"
+  else
+    python3 -c "import zipfile; zipfile.ZipFile('$TMPD/xray.zip').extract('xray', '$TMPD')"
+  fi
+  if [ -s "$TMPD/xray" ]; then
+    chmod 755 "$TMPD/xray"
+    if "$TMPD/xray" version >/dev/null 2>&1; then
+      install -m 755 "$TMPD/xray" /usr/local/bin/xray
+      exit 0
+    fi
+  fi
+fi
+
+# 4) Offline fallback to local cached bundle if network is unreachable
+if [ "$GOARCH" = "amd64" ] && [ -f "$BUNDLE_CACHE" ]; then
+  if tar -xzf "$BUNDLE_CACHE" -C "$TMPD" bin/xray 2>/dev/null && [ -s "$TMPD/bin/xray" ]; then
+    chmod 755 "$TMPD/bin/xray"
+    if "$TMPD/bin/xray" version >/dev/null 2>&1; then
+      install -m 755 "$TMPD/bin/xray" /usr/local/bin/xray
+      exit 0
+    fi
+  fi
+fi
+echo "failed to download or extract fresh xray binary" >&2
+exit 1`, mirrorBase)
+	cmd := exec.Command("bash", "-c", script)
+	out, err := cmd.CombinedOutput()
+	if err != nil {
+		return "", fmt.Errorf("failed to reinstall xray: %s (%w)", strings.TrimSpace(string(out)), err)
 	}
 	return "/usr/local/bin/xray", nil
 }
@@ -1222,7 +1386,23 @@ WantedBy=multi-user.target
 func (h *Handler) StartOutboundAutoRestore() {
 	go func() {
 		cfg := h.loadOutboundCfg()
-		if !cfg.Enabled || len(cfg.Nodes) == 0 {
+		if !cfg.Enabled {
+			return
+		}
+		if cfg.Engine == "tunnel" {
+			time.Sleep(3 * time.Second)
+			for attempt := 1; attempt <= 3; attempt++ {
+				n, desc, err := h.startNativeTunnelProxy(cfg.TunnelIDs)
+				if err == nil {
+					log.Printf("[outbound-tunnel] auto-restored successfully (%d tunnel(s) • %s)", n, desc)
+					return
+				}
+				log.Printf("[outbound-tunnel] auto-restore attempt %d failed: %v", attempt, err)
+				time.Sleep(time.Duration(attempt*6) * time.Second)
+			}
+			return
+		}
+		if len(cfg.Nodes) == 0 {
 			return
 		}
 		if _, err := os.Stat(outboundCfgPath); err == nil && isOutboundActive() {
@@ -1290,12 +1470,34 @@ func (h *Handler) handleOutboundSave(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	if req.Engine != "xray" && req.Engine != "tunnel" {
+		req.Engine = "xray"
+	}
 	if !req.Enabled {
+		h.stopNativeTunnelProxy()
 		_ = exec.Command("systemctl", "disable", "--now", outboundUnit).Run()
 		writeJSON(w, http.StatusOK, map[string]any{"ok": true, "running": false, "message": "Master Outbound disabled & saved."})
 		return
 	}
 
+	if req.Engine == "tunnel" {
+		n, desc, err := h.startNativeTunnelProxy(req.TunnelIDs)
+		if err != nil {
+			fail(w, http.StatusBadRequest, err.Error())
+			return
+		}
+		writeJSON(w, http.StatusOK, map[string]any{
+			"ok":           true,
+			"running":      true,
+			"engine":       "tunnel",
+			"active_nodes": n,
+			"socks_addr":   fmt.Sprintf("127.0.0.1:%d", outboundSocksPort),
+			"message":      fmt.Sprintf("Native Tunnel Proxy active on 127.0.0.1:%d • %s", outboundSocksPort, desc),
+		})
+		return
+	}
+
+	h.stopNativeTunnelProxy()
 	activeNodes, modeDesc, code, err := h.applyAndStartOutbound(req)
 	if err != nil {
 		fail(w, code, err.Error())
@@ -1316,6 +1518,7 @@ func (h *Handler) handleOutboundStop(w http.ResponseWriter, r *http.Request) {
 	cfg := h.loadOutboundCfg()
 	cfg.Enabled = false
 	h.saveOutboundCfg(cfg)
+	h.stopNativeTunnelProxy()
 	_ = exec.Command("systemctl", "disable", "--now", outboundUnit).Run()
 	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "running": false})
 }

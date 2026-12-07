@@ -1,3 +1,23 @@
+## v1.0.6.2 (Beta)
+- **Built-in Per-Tunnel Proxy Port (Auto `+1` Conflict Resolution) (`internal/api/tunnels.go`, `internal/api/ops.go`, `internal/api/smart_tunnel.go`, `internal/api/adopt.go`):**
+  - Every newly created or Smart-deployed tunnel automatically provisions a dedicated encrypted **Proxy Port** (`proxy_port`, starting at `10810`) forwarding `Iran:<ProxyPort>` ➔ `Foreign:127.0.0.1:<ForeignSSHPort>` across **all tunnel engines** (`Backhaul`, `Rathole`, `GOST v3`, `Paqet`, `GRE`, `IP6GRE`, `VXLAN`, `WireGuard`).
+  - Automatically checks both panel DB tunnels AND live `ss -H -tuln` listening ports on the Iran server; if the port is busy, increments **`+1`** (`10810 → 10811 → 10812...`) and returns the assigned port & shift notice.
+  - Added `POST /api/outbound/tunnel-proxy/enable` so existing tunnels created on earlier versions can enable a dedicated proxy port (with automatic `+1` resolution) in one click.
+- **Native Go Tunnel-Proxy Master Outbound — Zero Xray, Multi-Tunnel Failover (`internal/api/outbound_tunnel.go`, `internal/api/outbound.go`, `internal/api/api.go`, `web/index.html`):**
+  - Added an in-process pure-Go RFC 1928 **SOCKS5** server on `127.0.0.1:10808` that routes Master Panel traffic (GitHub, Telegram, Foreign SSH/Peer, Cloudflare, Datacenter, GeoIP, Monitors) directly through your active tunnels' SSH-encrypted proxy ports — **zero Xray binary, zero subscriptions, automatic Multi-Tunnel Failover**, and Foreign-side DNS resolution.
+  - Added a 2-mode Engine Switcher in the **Outbound** tab (**`⚡ Tunnel Proxy (Native)`** | **`Xray Core`**), Tunnel Pool selector, 1-click proxy-port enablement for older tunnels, live Tunnel Proxy active banner, and `Proxy :<port>` pills on tunnel cards.
+  - Bumped Beta version to `1.0.6.2` (Android `versionCode = 66`, PWA cache `mcontrol-pwa-v277`).
+
+## v1.0.6.1 (Beta)
+- **Fix Xray-core 26.11+ `allowInsecure` Validation Error (`internal/api/outbound.go`):**
+  - Removed deprecated `"allowInsecure"` key from `tlsSettings` in `buildStreamSettings()` (which caused Xray `26.11.9+` to fail with `The feature "allowInsecure" has been removed`) and added native support for Xray 26+ `pcs` (`pinnedPeerCertSha256`) and `vcn` (`verifyPeerCertByName`) URI parameters.
+- **Add Clean Wipe & Reinstall Xray Core Action (`internal/api/outbound.go`, `internal/api/api.go`, `web/index.html`):**
+  - Added `POST /api/outbound/reinstall` (`handleOutboundReinstallCore`) and the **`↺ Reinstall Xray`** button in the Outbound toolbar to stop `mcontrol-outbound.service`, delete old Xray binaries/configs, download a fresh Xray Core cleanly, and auto-restart Outbound if enabled.
+- **Clean Up Outbound & Settings Header UI (`web/index.html`):**
+  - Removed the `Help` button from the Settings sub-tabs bar (`#tab-settings .sub-tabs`).
+  - Removed the redundant `Master Outbound (Xray Core)` header block above Card 1 and moved the compact `↻` Refresh button and status badge cleanly into Card 1's toolbar.
+  - Bumped Beta version to `1.0.6.1` (Android `versionCode = 65`, PWA cache `mcontrol-pwa-v276`).
+
 ## v1.0.6 (Stable)
 - **Web App (PWA / Simple Mode) & Android App Temporarily Disabled (`main.go`, `web/index.html`):**
   - Turned OFF Web App (`enableWebAppPWA = false` in `main.go`, `window.MC_WEBAPP_ENABLED = false` in `web/index.html` — manifest disabled, old Service Workers automatically unregistered & caches cleared, Simple Mode switcher hidden) and Android App download UI (`window.MC_ANDROID_APP_ENABLED = false` — hidden on Login & Settings) while keeping all underlying files (`web/simple.html`, `web/sw.js`, `web/manifest.json`, `app/`) intact for a clean UI redesign from scratch.

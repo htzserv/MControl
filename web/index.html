@@ -15684,7 +15684,6 @@ body:not(.tp-srv-noanim).tp-srv-grid #tab-servers .srv-row-wrap.srv-anim-close {
         </div>
 
         <div class="sub-tabs" style="justify-content:center;">
-          <button type="button" class="sub-tab mc-help-btn" style="display:inline-flex;align-items:center;gap:5px;" title="Open documentation guide" onclick="openContextDocs()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg><span class="mc-help-lbl">Help</span></button>
           <div class="sub-tab active" id="stab-general" onclick="switchSubTab('general', this)">General &amp; System</div>
           <div class="sub-tab" id="stab-sections" onclick="switchSubTab('sections', this)">All Sections &amp; Tabs</div>
           <div class="sub-tab" id="stab-profiles" onclick="switchSubTab('profiles', this)">Profiles &amp; Backup</div>
@@ -16074,31 +16073,29 @@ body:not(.tp-srv-noanim).tp-srv-grid #tab-servers .srv-row-wrap.srv-anim-close {
 
         <!-- 5. Outbound (Xray Core) -->
         <div id="sub-outbound" class="sub-pane">
-      <div class="toolbar">
-        <div>
-          <h3>Master Outbound (Xray Core)</h3>
-          <div class="hint" style="margin:2px 0 0;">Isolated local SOCKS5 (<span class="mono">127.0.0.1:10808</span>) strictly for the Master Panel — completely separate from user tunnels.</div>
-        </div>
-        <div class="flexw" style="gap:8px;">
-          <span class="badge b-foreign mono" id="ob-badge">STOPPED</span>
-          <button class="btn btn-ghost btn-sm" onclick="loadMasterOutbound()">↻ Refresh</button>
-          <button type="button" class="btn btn-ghost btn-sm mc-help-btn" title="Open documentation guide" onclick="openContextDocs('outbound')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg><span class="mc-help-lbl">Help</span></button>
-          <button type="button" class="btn btn-ghost btn-sm tab-cfg-btn" title="Tab Settings" onclick="openTabSettings('outbound')"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/></svg></button>
-        </div>
-      </div>
-
       <div style="display:flex; flex-direction:column; gap:12px;">
         <!-- Card 1: Xray Core Engine + Quick Single Config + Active Servers -->
         <div class="card sp ob-hub-card">
+          <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; padding-bottom:10px; border-bottom:1px solid var(--border); margin-bottom:2px;">
+            <div class="m4-seg" style="display:inline-flex;">
+              <button type="button" class="m4-seg-btn" id="ob-eng-tunnel" onclick="pickOutboundEngine('tunnel')">⚡ Tunnel Proxy (Native)</button>
+              <button type="button" class="m4-seg-btn active" id="ob-eng-xray" onclick="pickOutboundEngine('xray')">Xray Core</button>
+            </div>
+            <span class="hint mono" id="ob-eng-hint" style="margin:0; font-size:.72rem;">SOCKS5 127.0.0.1:10808</span>
+          </div>
+
           <div class="toolbar" style="margin:0; gap:10px;">
             <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
-              <strong style="color:var(--accent);"><span class="mc-vi is-accent" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg></span> Xray Core</strong>
+              <strong style="color:var(--accent);" id="ob-eng-title"><span class="mc-vi is-accent" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg></span> Xray Core</strong>
               <span class="badge b-miss mono" id="ob-core-status">CHECKING...</span>
               <span class="badge b-ok mono" id="ob-core-ver" style="display:none;"></span>
+              <span class="badge b-foreign mono" id="ob-badge">STOPPED</span>
               <span class="badge b-iran mono" id="ob-single-active-badge">None Selected</span>
             </div>
             <div class="flexw" style="gap:6px;">
+              <button type="button" class="btn btn-ghost btn-sm" onclick="loadMasterOutbound()" title="Refresh">↻</button>
               <button type="button" class="btn btn-ghost btn-sm" id="btn-ob-install" onclick="installXrayCore()">⬇ Install Xray</button>
+              <button type="button" class="btn btn-warn btn-sm" id="btn-ob-reinstall" onclick="reinstallXrayCore()" title="Delete Xray Core binary &amp; reinstall fresh">↺ Reinstall Xray</button>
               <button type="button" class="btn btn-sky btn-sm" id="btn-ob-save" onclick="saveMasterOutbound()"><span class="mc-vi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round"><polygon points="5 3 19 12 5 21 5 3"/></svg></span> Start / Save</button>
               <button type="button" class="btn btn-danger btn-sm" onclick="stopMasterOutbound()">■ Stop</button>
               <button type="button" class="btn btn-warn btn-sm" id="btn-ob-test" onclick="testMasterOutbound()">Test</button>
@@ -16129,6 +16126,18 @@ body:not(.tp-srv-noanim).tp-srv-grid #tab-servers .srv-row-wrap.srv-anim-close {
 
           <pre class="term" id="ob-out" style="height:110px; margin:0; display:none;"></pre>
 
+                    <div id="ob-tunnel-panel" style="display:none; padding:12px; border-radius:14px; background:color-mix(in srgb, var(--accent) 6%, var(--row)); border:1px solid color-mix(in srgb, var(--accent) 30%, var(--border));">
+            <div class="toolbar" style="margin:0 0 8px;">
+              <div>
+                <strong style="font-size:.82rem; color:var(--accent);" id="ob-tp-title">⚡ Active Tunnel Proxy Pool (Zero Xray · Auto Failover)</strong>
+                <div class="hint" id="ob-tp-sub" style="margin:2px 0 0; font-size:.72rem;">Every tunnel includes a dedicated encrypted Proxy Port (10810+ auto +1). Check tunnels below (or leave all unchecked for Auto-Failover across all active tunnels).</div>
+              </div>
+              <button type="button" class="btn btn-ok btn-sm" id="btn-ob-tp-enable-all" onclick="enableTunnelProxyPorts(0)">+ Enable Proxy on All Active Tunnels</button>
+            </div>
+            <div id="ob-tp-list" style="display:flex; flex-direction:column; gap:6px; max-height:260px; overflow-y:auto;"></div>
+          </div>
+
+          <div id="ob-xray-only-wrap" style="display:flex; flex-direction:column; gap:12px;">
           <div class="ob-sec-div"></div>
 
           <div>
@@ -16154,6 +16163,7 @@ body:not(.tp-srv-noanim).tp-srv-grid #tab-servers .srv-row-wrap.srv-anim-close {
             </div>
             <div id="ob-unified-groups" style="display:flex; flex-direction:column; gap:9px;"></div>
           </div>
+        </div>
         </div>
 
         <!-- Card 2: Separate Subscriptions Section (OFF by default with ON/OFF toggle switch) -->
@@ -21953,6 +21963,10 @@ async function loadTunnels() {
     const stackLbl = (irIsV6 !== frIsV6) ? `${irVerTag} ⇄ ${frVerTag}` : irVerTag;
 
     const descParts = [`Tunnel Port :${tu.tunnel_port}`, stackLbl];
+    try {
+      const _exP = tu.extra_json ? JSON.parse(tu.extra_json) : null;
+      if (_exP && _exP.proxy_port > 0) descParts.push(`Proxy :${_exP.proxy_port}`);
+    } catch (e) {}
     if (tu.subnet) descParts.push(`Core ${esc(tu.subnet)}.1⇄.2`);
     if (tu.lb_mode && tu.lb_mode !== 'none') descParts.push(`LB ${esc(tu.lb_mode.toUpperCase())}`);
     const cleanDC = v => {
@@ -23907,6 +23921,12 @@ async function loadMasterOutbound() {
   if ($('ob-dc')) $('ob-dc').checked = !!OB_CFG.use_datacenter;
   if ($('ob-cf')) $('ob-cf').checked = !!OB_CFG.use_cloudflare;
   if ($('ob-geo')) $('ob-geo').checked = !!OB_CFG.use_geoip;
+  OB_CFG.engine = (OB_CFG.engine === 'tunnel') ? 'tunnel' : 'xray';
+  if (!Array.isArray(OB_CFG.tunnel_ids)) OB_CFG.tunnel_ids = [];
+  window._OB_TUNNEL_ENDPOINTS = Array.isArray(r.tunnel_endpoints) ? r.tunnel_endpoints : [];
+  window._OB_ACTIVE_SUMMARY = r.active_summary || {};
+  if (typeof pickOutboundEngine === 'function') pickOutboundEngine(OB_CFG.engine, true);
+  if (typeof renderOutboundTunnelPool === 'function') renderOutboundTunnelPool();
   if ($('ob-lb')) $('ob-lb').value = OB_CFG.lb_strategy || 'leastPing';
   if ($('ob-int')) $('ob-int').value = OB_CFG.probe_interval || '30s';
   pickOutboundMode(OB_CFG.mode === 'loadbalance' ? 'loadbalance' : 'single');
@@ -23947,6 +23967,118 @@ async function installXrayCore() {
     if (r.ok) { toast(r.message || 'Xray Core installed!'); loadMasterOutbound(); }
     else toast(r.error || 'Install failed', true);
   } finally { btn.disabled = false; }
+}
+
+
+function pickOutboundEngine(eng, skipRenderPool) {
+  const isTun = (eng === 'tunnel');
+  OB_CFG.engine = isTun ? 'tunnel' : 'xray';
+  const fa = (typeof lang !== 'undefined' && lang === 'fa');
+  if ($('ob-eng-tunnel')) $('ob-eng-tunnel').classList.toggle('active', isTun);
+  if ($('ob-eng-xray')) $('ob-eng-xray').classList.toggle('active', !isTun);
+  if ($('ob-eng-title')) $('ob-eng-title').textContent = isTun
+    ? (fa ? '⚡ پروکسی بومی روی تانل‌ها (بدون Xray)' : '⚡ Native Tunnel Proxy (No Xray)')
+    : '⚡ Xray Core';
+  if ($('ob-eng-hint')) $('ob-eng-hint').textContent = isTun
+    ? (fa ? 'پروکسی SOCKS5 داخلی 127.0.0.1:10808 با Failover خودکار تانل‌ها' : 'Built-in Go SOCKS5 127.0.0.1:10808 with Multi-Tunnel Failover')
+    : 'SOCKS5 127.0.0.1:10808 (Xray Core)';
+  if ($('ob-tunnel-panel')) $('ob-tunnel-panel').style.display = isTun ? 'block' : 'none';
+  if ($('ob-xray-only-wrap')) $('ob-xray-only-wrap').style.display = isTun ? 'none' : 'flex';
+  if ($('ob-sub-card')) $('ob-sub-card').style.display = isTun ? 'none' : '';
+  if ($('btn-ob-install')) $('btn-ob-install').style.display = isTun ? 'none' : '';
+  if ($('btn-ob-reinstall')) $('btn-ob-reinstall').style.display = isTun ? 'none' : '';
+  if ($('ob-core-status')) $('ob-core-status').style.display = isTun ? 'none' : '';
+  if ($('ob-core-ver')) $('ob-core-ver').style.display = isTun ? 'none' : ($('ob-core-ver').textContent ? '' : 'none');
+  if (!skipRenderPool) {
+    if (isTun) renderOutboundTunnelPool();
+    if (typeof renderOutboundLists === 'function') renderOutboundLists();
+  }
+}
+
+function renderOutboundTunnelPool() {
+  const box = $('ob-tp-list');
+  if (!box) return;
+  const fa = (typeof lang !== 'undefined' && lang === 'fa');
+  if ($('ob-tp-title')) $('ob-tp-title').textContent = fa
+    ? '⚡ استخر پروکسی تانل‌های فعال (بدون Xray · Failover خودکار)'
+    : '⚡ Active Tunnel Proxy Pool (Zero Xray · Auto Failover)';
+  if ($('ob-tp-sub')) $('ob-tp-sub').textContent = fa
+    ? 'هر تانل یک پورت پروکسی رمزنگاری‌شده اختصاصی (از 10810 با افزایش خودکار +1) دارد. تانل‌های دلخواه را تیک بزنید یا همه را خالی بگذارید تا Failover خودکار روی کل تانل‌های آماده انجام شود.'
+    : 'Every tunnel includes a dedicated encrypted Proxy Port (10810+ auto +1). Check specific tunnels or leave all unchecked for Auto-Failover across all ready tunnels.';
+  if ($('btn-ob-tp-enable-all')) $('btn-ob-tp-enable-all').textContent = fa
+    ? '+ فعال‌سازی پورت پروکسی روی همه تانل‌های فعال'
+    : '+ Enable Proxy on All Active Tunnels';
+
+  const eps = Array.isArray(window._OB_TUNNEL_ENDPOINTS) ? window._OB_TUNNEL_ENDPOINTS : [];
+  const selSet = new Set((OB_CFG.tunnel_ids || []).map(Number));
+  if (!eps.length) {
+    box.innerHTML = `<div class="hint" style="padding:10px; text-align:center;">${fa ? 'هیچ تانل فعالی وجود ندارد — ابتدا یک تانل بسازید.' : 'No active tunnels found — deploy a tunnel first.'}</div>`;
+    return;
+  }
+  box.innerHTML = eps.map(ep => {
+    const ready = ep.proxy_port > 0;
+    const chk = ready && selSet.has(+ep.tunnel_id) ? 'checked' : '';
+    return `<div style="display:flex; align-items:center; justify-content:space-between; gap:8px; padding:8px 10px; border-radius:10px; background:var(--surface); border:1px solid var(--border); flex-wrap:wrap;">
+      <label style="display:flex; align-items:center; gap:8px; margin:0; cursor:${ready ? 'pointer' : 'default'}; min-width:0; flex:1;">
+        <input type="checkbox" class="ob-tp-chk" value="${ep.tunnel_id}" ${chk} ${ready ? '' : 'disabled'}>
+        <div style="min-width:0;">
+          <div style="font-weight:800; font-size:.8rem;">${esc(ep.tunnel_name)} <span class="badge mono" style="font-size:.66rem;">${esc(String(ep.engine || '').toUpperCase())}</span></div>
+          <div class="mono hint" style="font-size:.69rem; margin:2px 0 0;">${esc(ep.iran_name)} (${esc(ep.iran_host)}) ⇄ ${esc(ep.foreign_name)}</div>
+        </div>
+      </label>
+      <div class="flexw" style="gap:6px; align-items:center;">
+        ${ready
+          ? `<span class="badge b-ok mono" style="font-size:.7rem;">Proxy :${ep.proxy_port}</span>`
+          : `<button type="button" class="btn btn-sky btn-sm" style="padding:3px 9px; font-size:.7rem;" onclick="enableTunnelProxyPorts(${ep.tunnel_id})">${fa ? '+ ساخت پورت پروکسی' : '+ Enable Proxy Port'}</button>`}
+      </div>
+    </div>`;
+  }).join('');
+}
+
+async function enableTunnelProxyPorts(tunnelId) {
+  const fa = (typeof lang !== 'undefined' && lang === 'fa');
+  const btn = $('btn-ob-tp-enable-all');
+  if (btn) btn.disabled = true;
+  toast(fa ? '⏳ در حال اختصاص پورت پروکسی و آپدیت تانل...' : '⏳ Allocating Proxy Port (+1 if busy) & updating tunnel...');
+  try {
+    const r = await api('api/outbound/tunnel-proxy/enable', 'POST', { tunnel_id: tunnelId || 0 }, 120000);
+    if (r && r.ok) {
+      let msg = r.message || (fa ? '✔ پورت پروکسی فعال شد' : '✔ Proxy Port enabled');
+      if (Array.isArray(r.results)) {
+        const notices = r.results.map(x => x.notice).filter(Boolean);
+        if (notices.length) msg += ' • ' + notices.join(' | ');
+      }
+      toast(msg);
+      await loadMasterOutbound();
+      if (typeof loadTunnels === 'function') loadTunnels();
+    } else {
+      toast((r && r.error) || (fa ? 'خطا در فعال‌سازی پورت پروکسی' : 'Failed to enable proxy port'), true);
+    }
+  } finally {
+    if (btn) btn.disabled = false;
+  }
+}
+
+async function reinstallXrayCore() {
+  const fa = (typeof lang !== 'undefined' && lang === 'fa');
+  const msg = fa
+    ? 'هسته فعلی Xray Core پاک شده و نسخه تازه دوباره دانلود و نصب شود؟'
+    : 'Remove the current Xray Core binary and perform a clean reinstall?';
+  if (!confirm(msg)) return;
+  const btn = $('btn-ob-reinstall');
+  const oldTxt = btn ? btn.textContent : '';
+  if (btn) { btn.disabled = true; btn.textContent = fa ? 'در حال نصب مجدد...' : 'Reinstalling...'; }
+  try {
+    const r = await api('api/outbound/reinstall', 'POST', {}, 120000);
+    if (r && r.ok) {
+      toast(r.message || (fa ? '✔ هسته Xray پاک و مجدداً نصب شد' : '✔ Xray Core wiped & reinstalled!'));
+      loadMasterOutbound();
+    } else {
+      toast((r && r.error) || (fa ? 'خطا در نصب مجدد Xray' : 'Reinstall failed'), true);
+    }
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = oldTxt || '↺ Reinstall Xray'; }
+  }
 }
 
 const _obOpenGroups = new Set(['manual']);
@@ -24009,8 +24141,17 @@ function renderOutboundLists() {
   const isLB = (OB_CFG.mode === 'loadbalance');
   const strat = OB_CFG.lb_strategy || 'leastPing';
   const actBadge = $('ob-single-active-badge');
+  const isTunEng = (OB_CFG.engine === 'tunnel');
+  const tpSum = window._OB_ACTIVE_SUMMARY || {};
+  const tpEps = Array.isArray(window._OB_TUNNEL_ENDPOINTS) ? window._OB_TUNNEL_ENDPOINTS : [];
+  const tpReadyCnt = tpEps.filter(x => x.proxy_port > 0).length;
   if (actBadge) {
-    if (isLB) {
+    if (isTunEng) {
+      actBadge.textContent = tpSum.name
+        ? ('⚡ ' + tpSum.name + ` (${tpReadyCnt} pool)`)
+        : (fa ? `⚡ پروکسی تانل (${tpReadyCnt} آماده)` : `⚡ Tunnel Pool (${tpReadyCnt} ready)`);
+      actBadge.className = 'badge mono ' + (tpReadyCnt > 0 ? 'b-ok' : 'b-miss');
+    } else if (isLB) {
       actBadge.textContent = `LB: ${enabledCount} nodes (${strat})`;
       actBadge.className = 'badge mono b-ok';
     } else {
@@ -24026,7 +24167,14 @@ function renderOutboundLists() {
     const stPill = _obRunning
       ? `<span class="badge b-iran mono">${fa ? 'فعال' : 'RUNNING'}</span>`
       : `<span class="badge b-miss mono">${fa ? 'متوقف' : 'STOPPED'}</span>`;
-    if (isLB) {
+    if (isTunEng) {
+      if (tEl) tEl.innerHTML = (fa ? '⚡ پروکسی بومی روی تانل‌ها (بدون Xray)' : '⚡ Native Tunnel Proxy (Zero Xray)') +
+        ` <span class="badge b-ok mono">${tpReadyCnt} ${fa ? 'تانل آماده' : 'READY'}</span>`;
+      if (sEl) sEl.textContent = _obRunning && tpSum.name
+        ? `${fa ? 'مسیر فعال:' : 'Active route:'} ${tpSum.name} (${tpSum.address || 'Auto-Failover'}) • SOCKS5 127.0.0.1:10808`
+        : (fa ? 'روی Start / Save بزنید تا پروکسی SOCKS5 روی تانل‌های فعال شروع شود' : 'Click Start / Save to launch SOCKS5 over your active tunnels');
+      if (pEl) pEl.innerHTML = stPill + ' <span class="badge b-foreign mono">127.0.0.1:10808</span>';
+    } else if (isLB) {
       const enNodes = nodes.filter(n => n.enabled);
       const preview = enNodes.slice(0, 4).map(n => n.name).join(' · ') + (enNodes.length > 4 ? ` (+${enNodes.length - 4})` : '');
       if (tEl) tEl.innerHTML = `<span>${fa ? 'حالت Load Balance فعال' : 'Load Balance Pool'}</span><span class="badge b-ok mono">${esc(strat)}</span><span class="badge b-iran mono">${enNodes.length} ${fa ? 'کانفیگ فعال' : 'active'}</span>`;
@@ -24374,6 +24522,9 @@ async function saveMasterOutbound() {
     if ($('ob-en')) $('ob-en').checked = true;
     OB_CFG.enabled = true;
     OB_CFG.mode = ($('ob-mode') && $('ob-mode').value) || 'single';
+    if (OB_CFG.engine === 'tunnel') {
+      OB_CFG.tunnel_ids = Array.from(document.querySelectorAll('#ob-tp-list .ob-tp-chk:checked')).map(c => parseInt(c.value, 10)).filter(n => n > 0);
+    }
     OB_CFG.use_github = $('ob-gh').checked;
     OB_CFG.use_telegram = $('ob-tg').checked;
     OB_CFG.use_foreign = $('ob-fr').checked;

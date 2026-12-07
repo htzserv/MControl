@@ -100,6 +100,8 @@ type Handler struct {
 	tunHealerPeriodic map[int64]time.Time
 	tunHealerInFlight map[int64]bool
 	tunHealerLog      []TunnelHealEvent
+	tunProxyMu        sync.Mutex
+	tunProxy          *nativeTunnelProxy
 }
 
 func New(store *db.Store, currentPort string) *Handler {
@@ -150,7 +152,7 @@ func (h *Handler) Stop() {
 	if h.stopCh == nil {
 		return
 	}
-	h.stopOnce.Do(func() { close(h.stopCh) })
+	h.stopOnce.Do(func() { close(h.stopCh); h.stopNativeTunnelProxy() })
 }
 
 func (h *Handler) isStopped() bool {
@@ -1041,6 +1043,8 @@ func (h *Handler) Register(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/outbound/test", h.auth(h.handleOutboundTest))
 	mux.HandleFunc("GET /api/outbound/logs", h.auth(h.handleOutboundLogs))
 	mux.HandleFunc("POST /api/outbound/install", h.auth(h.handleOutboundInstallCore))
+	mux.HandleFunc("POST /api/outbound/reinstall", h.auth(h.handleOutboundReinstallCore))
+	mux.HandleFunc("POST /api/outbound/tunnel-proxy/enable", h.auth(h.handleEnableTunnelProxy))
 	mux.HandleFunc("POST /api/outbound/sub/fetch", h.auth(h.handleOutboundFetchSub))
 	mux.HandleFunc("POST /api/outbound/realdelay", h.auth(h.handleOutboundRealDelay))
 	mux.HandleFunc("GET /api/telegram/status", h.auth(h.handleTelegramStatus))

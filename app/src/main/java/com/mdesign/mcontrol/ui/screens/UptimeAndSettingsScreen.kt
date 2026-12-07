@@ -421,7 +421,7 @@ fun SettingsScreen(
                 }
                 if (panelUpdate != null) {
                     Text(
-                        "Current: v${panelUpdate.currentVersion.ifBlank { "1.0.6" }}" +
+                        "Current: v${panelUpdate.currentVersion.ifBlank { "1.0.6.2" }}" +
                             (if (panelUpdate.stableAvailable) " • Stable: v${panelUpdate.stableVersion}" else "") +
                             (if (panelUpdate.betaAvailable) " • Beta: ${panelUpdate.betaTag}" else ""),
                         fontSize = 12.sp,
