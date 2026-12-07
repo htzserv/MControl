@@ -1,3 +1,9 @@
+## v1.0.6.8 (Beta)
+- **Heartbeat-Based Repeat DOWN Alerts (`internal/api/monitor.go`, `internal/db/monitor.go`, `internal/api/api.go`, `web/index.html`):**
+  - Switched per-monitor Repeat DOWN Alerts from minutes to **consecutive failed heartbeats** (default: **Every 3 heartbeats**; options: `Off / 1 / 2 / 3 / 5 / 10 / 15 / 30` heartbeats).
+  - Driven directly by persisted SQLite `fail_streak` (`(failStreak - m.Retries) % repBeats == 0`), so repeat reminders stay exact even across panel restarts.
+  - Bumped Beta version to `1.0.6.8` (Android `versionCode = 72`, PWA cache `mcontrol-pwa-v283`).
+
 ## v1.0.6.7 (Beta)
 - **Per-Monitor Repeat DOWN Alert, No Port on HTTP & Zero Ping Sensitivity (`internal/db/monitor.go`, `internal/api/monitor.go`, `web/index.html`):**
   - Moved **`Repeat DOWN Alert`** (`repeat_alert_min`, default `5m`, options `Off / 1m / 2m / 5m / 10m / 15m / 30m / 60m`) directly into **each individual Monitor** (`monitors` SQLite table with automatic `ALTER TABLE` migration + `#mon-edit-modal`) so every monitor controls its own Telegram reminder schedule.

@@ -14019,7 +14019,7 @@ body:not(.tp-srv-noanim).tp-srv-grid #tab-servers .srv-row-wrap.srv-anim-close {
 }
 
 
-/* ═════════ CLEAN TABLE-FIRST OUTBOUND MENU (v1.0.6.7 — PASARGUARD / MDESIGN STYLE) ═════════ */
+/* ═════════ CLEAN TABLE-FIRST OUTBOUND MENU (v1.0.6.8 — PASARGUARD / MDESIGN STYLE) ═════════ */
 .ob-bar {
   display: flex;
   align-items: center;
@@ -30577,7 +30577,7 @@ function openMonEditModal(id) {
   }
   $('mn-ret').value = m ? Math.min(20, Math.max(1, parseInt(m.retries, 10) || 2)) : 3;
   if ($('mn-port')) $('mn-port').value = m ? extractPortFromTarget(m.target, m.type) : '443';
-  if ($('mn-repeat')) $('mn-repeat').value = String(m ? (m.repeat_alert_min ?? 5) : 5);
+  if ($('mn-repeat')) $('mn-repeat').value = String(m ? (m.repeat_alert_min ?? 3) : 3);
   if ($('mn-pubname')) $('mn-pubname').value = m ? (m.public_name || '') : '';
   $('mn-pub').checked = m ? !!m.is_public : true;
   $('mn-probe').innerHTML = buildProbeSelectOptions();
@@ -30605,7 +30605,7 @@ function openMonEditModal(id) {
   if ($('mn-port-lbl')) $('mn-port-lbl').textContent = fa ? 'پورت مانیتورینگ (Port)' : 'Monitoring Port';
   if ($('mn-int-lbl')) $('mn-int-lbl').textContent = fa ? 'بازه بررسی (ثانیه / دقیقه — کمتر از ۱۰ ثانیه مجاز)' : 'Check Interval (sec / min — sub-10s supported)';
   if ($('mn-ret-lbl')) $('mn-ret-lbl').textContent = fa ? 'تعداد Retry (۱ تا ۲۰)' : 'Retries (1–20)';
-  if ($('mn-rep-lbl')) $('mn-rep-lbl').textContent = fa ? 'تکرار هشدار قطعی در تلگرام (تا زمان وصل شدن)' : 'Repeat DOWN Alert (Telegram)';
+  if ($('mn-rep-lbl')) $('mn-rep-lbl').textContent = fa ? 'تکرار هشدار قطعی در تلگرام (بر اساس تعداد هارت‌بیت)' : 'Repeat DOWN Alert (Every N Heartbeats)';
   if ($('mn-dom-wrap')) $('mn-dom-wrap').style.display = 'none';
   setMonUseOwnServer(false);
   updateMonPortVisibility();
@@ -30645,7 +30645,7 @@ async function saveMonitor() {
     timeout_sec: timeoutSec,
     retries: retries,
     latency_warn_ms: 0,
-    repeat_alert_min: $('mn-repeat') ? (parseInt($('mn-repeat').value || '0', 10) || 0) : 5,
+    repeat_alert_min: $('mn-repeat') ? (parseInt($('mn-repeat').value || '0', 10) || 0) : 3,
     probe_from: $('mn-probe').value,
     linked_tunnel_id: tid,
     auto_heal: 'none',
@@ -34241,16 +34241,16 @@ window.addEventListener('message', (ev) => {
       </div>
     </div>
     <div class="field">
-      <label id="mn-rep-lbl">Repeat DOWN Alert (Telegram)</label>
+      <label id="mn-rep-lbl">Repeat DOWN Alert (Every N Heartbeats)</label>
       <select id="mn-repeat">
         <option value="0">Off (Once on DOWN)</option>
-        <option value="1">Every 1 minute</option>
-        <option value="2">Every 2 minutes</option>
-        <option value="5" selected>Every 5 minutes (Recommended)</option>
-        <option value="10">Every 10 minutes</option>
-        <option value="15">Every 15 minutes</option>
-        <option value="30">Every 30 minutes</option>
-        <option value="60">Every 60 minutes</option>
+        <option value="1">Every 1 heartbeat</option>
+        <option value="2">Every 2 heartbeats</option>
+        <option value="3" selected>Every 3 heartbeats (Recommended)</option>
+        <option value="5">Every 5 heartbeats</option>
+        <option value="10">Every 10 heartbeats</option>
+        <option value="15">Every 15 heartbeats</option>
+        <option value="30">Every 30 heartbeats</option>
       </select>
     </div>
     <label class="check"><input type="checkbox" id="mn-pub" checked><span>Show on Public Status Page (/status)</span></label>

@@ -555,7 +555,7 @@ func (h *Handler) handleOutboundFetchSub(w http.ResponseWriter, r *http.Request)
 	var bodyStr, subUserInfo string
 	client := &http.Client{Timeout: 14 * time.Second}
 	httpReq, _ := http.NewRequest("GET", req.URL, nil)
-	httpReq.Header.Set("User-Agent", "MControl/1.0.6.7 v2rayN/6.0")
+	httpReq.Header.Set("User-Agent", "MControl/1.0.6.8 v2rayN/6.0")
 	resp, err := client.Do(httpReq)
 	if err == nil && resp.StatusCode == http.StatusOK {
 		subUserInfo = resp.Header.Get("Subscription-Userinfo")
@@ -574,7 +574,7 @@ func (h *Handler) handleOutboundFetchSub(w http.ResponseWriter, r *http.Request)
 				_ = hdrFile.Close()
 				defer os.Remove(hdrPath)
 			}
-			args := []string{"-fsSL", "--max-time", "14", "--socks5-hostname", px, "-A", "MControl/1.0.6.7 v2rayN/6.0"}
+			args := []string{"-fsSL", "--max-time", "14", "--socks5-hostname", px, "-A", "MControl/1.0.6.8 v2rayN/6.0"}
 			if hdrPath != "" {
 				args = append(args, "-D", hdrPath)
 			}

@@ -78,7 +78,7 @@ func (s *Store) migrateMonitor() error {
 		linked_tunnel_id INTEGER NOT NULL DEFAULT 0,
 		auto_heal TEXT NOT NULL DEFAULT 'none',
 		latency_warn_ms INTEGER NOT NULL DEFAULT 0,
-		repeat_alert_min INTEGER NOT NULL DEFAULT 5,
+		repeat_alert_min INTEGER NOT NULL DEFAULT 3,
 		is_public INTEGER NOT NULL DEFAULT 0,
 		public_name TEXT NOT NULL DEFAULT '',
 		enabled INTEGER NOT NULL DEFAULT 1,
@@ -126,7 +126,7 @@ func (s *Store) migrateMonitor() error {
 	if err != nil {
 		return err
 	}
-	_, _ = s.db.Exec(`ALTER TABLE monitors ADD COLUMN repeat_alert_min INTEGER NOT NULL DEFAULT 5`)
+	_, _ = s.db.Exec(`ALTER TABLE monitors ADD COLUMN repeat_alert_min INTEGER NOT NULL DEFAULT 3`)
 	return nil
 }
 

@@ -665,34 +665,18 @@ func (h *Handler) executeMonitorCheck(m *db.Monitor) {
 			h.monitorTitleWithFlag(m), html.EscapeString(m.Target))
 		_ = h.sendUptimeTelegram(msg)
 
-		h.monMu.Lock()
-		if h.monDownAlerted == nil {
-			h.monDownAlerted = map[int64]time.Time{}
-		}
-		h.monDownAlerted[m.ID] = time.Now()
-		h.monMu.Unlock()
-
 		// Optional Auto-Heal: restart linked tunnel
 		if m.AutoHeal == "restart_tunnel" && m.LinkedTunnelID > 0 {
 			go h.autoHealLinkedTunnel(m.ID, m.Name, m.LinkedTunnelID)
 		}
 	} else if newStatus == "down" && prevStatus == "down" && m.RepeatAlertMin > 0 {
-		// Per-monitor repeat DOWN reminder every m.RepeatAlertMin minutes until recovered
-		repMin := m.RepeatAlertMin
-		if repMin > 1440 {
-			repMin = 1440
+		// Heartbeat-based repeat DOWN alert: resend every N consecutive failed heartbeats while DOWN
+		repBeats := m.RepeatAlertMin
+		if repBeats > 1000 {
+			repBeats = 1000
 		}
-		h.monMu.Lock()
-		if h.monDownAlerted == nil {
-			h.monDownAlerted = map[int64]time.Time{}
-		}
-		lastAlert := h.monDownAlerted[m.ID]
-		due := lastAlert.IsZero() || time.Since(lastAlert) >= time.Duration(repMin)*time.Minute
-		if due {
-			h.monDownAlerted[m.ID] = time.Now()
-		}
-		h.monMu.Unlock()
-		if due {
+		beatsSinceDown := failStreak - m.Retries
+		if beatsSinceDown > 0 && beatsSinceDown%repBeats == 0 {
 			dur := int64(0)
 			if downSince > 0 && now > downSince {
 				dur = now - downSince
@@ -705,9 +689,6 @@ func (h *Handler) executeMonitorCheck(m *db.Monitor) {
 
 	// Transition: DOWN -> UP (Recovered!)
 	if newStatus == "up" && prevStatus == "down" {
-		h.monMu.Lock()
-		delete(h.monDownAlerted, m.ID)
-		h.monMu.Unlock()
 		dur := int64(0)
 		if downSince > 0 && now > downSince {
 			dur = now - downSince
