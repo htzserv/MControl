@@ -981,15 +981,27 @@ local_addr = "127.0.0.1:%d"
 	isXHTTP := strings.HasPrefix(baseTrans, "xhttp")
 	isQUIC := baseTrans == "quic" || baseTrans == "quicmux"
 
+	isWS := baseTrans == "ws" || baseTrans == "wsmux"
 	var srvExtra, cliExtra strings.Builder
 	connPool := 12
 	aggrPool := true
+	if isWS {
+		connPool = 4
+		aggrPool = false
+	}
 
 	if isMux {
-		connPool = 8
-		aggrPool = true
-		srvExtra.WriteString("mux_con = 8\nmux_version = 2\nmux_framesize = 65535\nmux_recievebuffer = 33554432\nmux_streambuffer = 16777216\n")
-		cliExtra.WriteString("mux_version = 2\nmux_framesize = 65535\nmux_recievebuffer = 33554432\nmux_streambuffer = 16777216\n")
+		if isWS {
+			connPool = 4
+			aggrPool = false
+			srvExtra.WriteString("mux_con = 4\nmux_version = 2\nmux_framesize = 32768\nmux_recievebuffer = 8388608\nmux_streambuffer = 4194304\n")
+			cliExtra.WriteString("mux_version = 2\nmux_framesize = 32768\nmux_recievebuffer = 8388608\nmux_streambuffer = 4194304\n")
+		} else {
+			connPool = 8
+			aggrPool = true
+			srvExtra.WriteString("mux_con = 8\nmux_version = 2\nmux_framesize = 65535\nmux_recievebuffer = 33554432\nmux_streambuffer = 16777216\n")
+			cliExtra.WriteString("mux_version = 2\nmux_framesize = 65535\nmux_recievebuffer = 33554432\nmux_streambuffer = 16777216\n")
+		}
 	}
 	if isTLS {
 		srvExtra.WriteString("sni = \"www.cloudflare.com\"\n")
@@ -1190,11 +1202,9 @@ func (h *Handler) handleBenchmarkStart(w http.ResponseWriter, r *http.Request) {
 			{Engine: "backhaul", Transport: "kcp", IPMode: "v4", Underlay: "ip", Label: "Backhaul KCP (FEC)"},
 			{Engine: "backhaul", Transport: "quic", IPMode: "v4", Underlay: "ip", Label: "Backhaul QUIC (H3)"},
 			{Engine: "rathole", Transport: "tcp", IPMode: "v4", Underlay: "ip", Label: "Rathole TCP"},
-			{Engine: "xray", Transport: "reality", IPMode: "v4", Underlay: "ip", Label: "Xray REALITY"},
-			{Engine: "xray", Transport: "xhttp", IPMode: "v4", Underlay: "ip", Label: "Xray XHTTP"},
-			{Engine: "realm", Transport: "wss", IPMode: "v4", Underlay: "ip", Label: "Realm WSS"},
-			{Engine: "realm", Transport: "tcp", IPMode: "v4", Underlay: "ip", Label: "Realm TCP"},
-			{Engine: "gost", Transport: "mwss", IPMode: "v4", Underlay: "ip", Label: "GOST mWSS"},
+			{Engine: "gost", Transport: "tls", IPMode: "v4", Underlay: "ip", Label: "GOST TLS"},
+			{Engine: "gost", Transport: "wss", IPMode: "v4", Underlay: "ip", Label: "GOST WSS"},
+			{Engine: "gost", Transport: "mtls", IPMode: "v4", Underlay: "ip", Label: "GOST mTLS"},
 			{Engine: "gre", Transport: "raw", IPMode: "v4", Underlay: "ip", Label: "GRE 4-to-4"},
 			{Engine: "wireguard", Transport: "raw", IPMode: "v4", Underlay: "ip", Label: "WireGuard"},
 		}
@@ -1568,7 +1578,7 @@ echo "SINK_ERR=$(tail -n 2 %[1]s/sink.log 2>/dev/null | tr '\n' ' ')"
 			}
 			iranDeploy, forDeploy := buildTunnelDeployScripts(tun, iran, foreign, []int{candDataPort})
 			fwOpen := benchFwOpenScript(candCtrlPort, fwTag, true)
-			if c.Engine == "gost" || c.Engine == "xray" || c.Engine == "realm" {
+			if c.Engine == "gost" {
 				rF = h.runOnServer(foreign, benchBasePrep+fwOpen+forDeploy, 35*time.Second)
 				if rF.Err == nil {
 					rI = h.runOnServer(iran, benchBasePrep+fwOpen+iranDeploy, 35*time.Second)

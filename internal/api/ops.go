@@ -216,11 +216,7 @@ func (h *Handler) handleUpdateTunnel(w http.ResponseWriter, r *http.Request) {
 			if tun.Engine == "backhaul" {
 				baseTr = "tcp"
 			} else if tun.Engine == "gost" {
-				baseTr = "mwss"
-			} else if tun.Engine == "xray" {
-				baseTr = "reality"
-			} else if tun.Engine == "realm" {
-				baseTr = "tcp"
+				baseTr = "tls"
 			} else {
 				baseTr = "raw"
 			}
@@ -308,7 +304,7 @@ func (h *Handler) handleUpdateTunnel(w http.ResponseWriter, r *http.Request) {
 					}
 				}
 			}
-			if tun.TunnelPort > 0 && ex.TunnelPort == tun.TunnelPort && (tun.Engine == "backhaul" || tun.Engine == "rathole" || tun.Engine == "paqet" || tun.Engine == "gost" || tun.Engine == "xray" || tun.Engine == "realm") {
+			if tun.TunnelPort > 0 && ex.TunnelPort == tun.TunnelPort && (tun.Engine == "backhaul" || tun.Engine == "rathole" || tun.Engine == "paqet" || tun.Engine == "gost") {
 				confs = append(confs, fmt.Sprintf("control port %d (active tunnel %q)", tun.TunnelPort, ex.Name))
 			}
 		}
@@ -377,7 +373,7 @@ systemctl daemon-reload 2>/dev/null || true`, oldUnit, oldUnit, oldUnit, oldIf, 
 	}
 	iranCmd, forCmd := buildTunnelDeployScripts(tun, iranSrv, forSrv, ports, h.panelInstanceID())
 	var rIran, rFor sshclient.Result
-	if tun.Engine == "gost" || tun.Engine == "xray" || tun.Engine == "realm" {
+	if tun.Engine == "gost" {
 		rFor = h.runOnServer(forSrv, forCmd, 45*time.Second)
 		if rFor.Err == nil {
 			rIran = h.runOnServer(iranSrv, iranCmd, 45*time.Second)

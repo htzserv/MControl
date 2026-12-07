@@ -1,3 +1,23 @@
+## v1.0.5.24 (Beta)
+- **Remove Xray Direct Tunnel Engine Completely (`internal/api/tunnels.go`, `internal/api/ops.go`, `internal/api/smart_tunnel.go`, `internal/api/msmart.go`, `web/index.html`):**
+  - Removed the `xray` tunnel engine from backend deployment, Live Tunnel Editor, Smart Tunnel, MSmart Benchmark, `+ New Tunnel` (re-ranked `#1–#7`), Wizard, and tunnel badge styles while keeping `xray` Core intact for Master Outbound.
+- **GOST v3 Gigabit Speed Overhaul (`internal/api/tunnels.go`, `internal/api/smart_tunnel.go`, `internal/api/msmart.go`, `web/index.html`):**
+  - Eliminated the ~50–90 Mbps GOST v3 bottleneck caused by the 1 MB `mux.maxStreamBuffer` / 4 MB `mux.maxReceiveBuffer` BDP cap and single-connection smux Head-of-Line blocking.
+  - Added parallel non-multiplexed **`tls`** (ranked `#1 ★`) and **`wss`** (`#2 ★`) transports to GOST v3 so every stream gets its own independent TLS/WSS BBR connection with zero smux overhead or Head-of-Line blocking.
+  - Upgraded `mtls` and `mwss` smux buffers to `mux.maxStreamBuffer: 16 MB`, `mux.maxReceiveBuffer: 32 MB`, `mux.maxFrameSize: 65535`, added `nodelay: true` + `bufferSize: 65536` on forwarder/relay handlers, and raised `GOGC` from `50` to `100` (with 60% RAM `GOMEMLIMIT` OOM protection intact).
+  - Bumped 4-segment Beta version to `1.0.5.24` (Android `versionCode = 54`, PWA cache `mcontrol-pwa-v265`).
+
+## v1.0.5.23 (Beta)
+- **Fix Backhaul `WS` / `WSMUX` Failures & False `[INFO]` Error Masking (`internal/api/tunnels.go`, `internal/api/msmart.go`, `internal/api/smart_tunnel.go`):**
+  - Fixed WebSocket data-pool stalls on `ws` and `wsmux` by disabling `aggressive_pool`, capping `mux_framesize` to `32768` (preventing 64 KB WebSocket frame overflow) and tuning pool/buffer sizes safely in both `tunnels.go` and `msmart.go`, plus extending settle time for `ws`/`wsmux` in `smart_tunnel.go`.
+  - Fixed a log-parser bug in `smart_tunnel.go` where bare `"tls"` matched `uTLS=chrome` inside `[INFO] ws control channel established successfully` lines and overwrote real error messages.
+- **Fix Xray Direct Speed Tests (`internal/api/tunnels.go`):**
+  - Removed `xtls-rprx-vision` flow from `xray:reality` (keeping full VLESS + REALITY + uTLS Chrome TLS 1.3 encryption & anti-probe without Vision's TLS-only filter stalling raw TCP/speedtest streams or clashing with inner REALITY), switched `xray:xhttp` from `"auto"` (`packet-up`) to `"stream-up"`, and removed `tcpFastOpen` from `xrSockOpt` to eliminate handshake stalls.
+  - Upgraded `POST /api/tunnels/{id}/speedtest` with dual-stack `127.0.0.1` ➔ `::1` fallback and automatic isolated ephemeral speed testing whenever all live forwarded ports are busy on Foreign (e.g. 3x-ui/Xray active), so clicking **Speedtest** on Xray (and all userspace tunnels) always reports real RTT + Mbps throughput without disturbing live traffic.
+- **Remove Realm Direct Tunnel Engine Completely (`internal/api/tunnels.go`, `internal/api/ops.go`, `internal/api/smart_tunnel.go`, `internal/api/msmart.go`, `web/index.html`):**
+  - Removed the `realm` tunnel engine from backend orchestration, Live Tunnel Editor, Smart Tunnel, MSmart Benchmark, `+ New Tunnel` (re-ranked `#1–#8`), Wizard, and tunnel badge styles.
+  - Bumped 4-segment Beta version to `1.0.5.23` (Android `versionCode = 53`, PWA cache `mcontrol-pwa-v264`).
+
 ## v1.0.5.22 (Beta)
 - **Smart Tunnel Badge (`✦ SMART`) & Interactive Auto-Switch Control on Tunnel Cards (`internal/api/tunnels.go`, `internal/api/smart_tunnel.go`, `web/index.html`):**
   - Added persistent `smart_tunnel: true` marker to `backhaulExtraOpts` for all tunnels deployed by Smart Tunnel (while also auto-detecting existing Smart Tunnels that already have `smart_autofailover_json` policies).

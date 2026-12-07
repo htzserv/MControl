@@ -590,11 +590,7 @@ func (h *Handler) runSmartTunnelJob(iran, foreign *db.Server, customName, normPo
 				if eng == "gre" || eng == "ip6gre" || eng == "wireguard" {
 					tr = "raw"
 				} else if eng == "gost" {
-					tr = "mwss"
-				} else if eng == "xray" {
-					tr = "reality"
-				} else if eng == "realm" {
-					tr = "wss"
+					tr = "tls"
 				} else {
 					tr = "tcp"
 				}
@@ -640,22 +636,8 @@ func (h *Handler) runSmartTunnelJob(iran, foreign *db.Server, customName, normPo
 		if strings.Contains(strings.ToLower(iran.InstalledTools), "gost") &&
 			strings.Contains(strings.ToLower(foreign.InstalledTools), "gost") {
 			userspacePool = append(userspacePool,
-				BenchCandidate{Engine: "gost", Transport: "mwss", IPMode: stack, Underlay: "ip", Label: "GOST mWSS (" + stackTag + ")"},
-				BenchCandidate{Engine: "gost", Transport: "mtls", IPMode: stack, Underlay: "ip", Label: "GOST mTLS (" + stackTag + ")"},
-			)
-		}
-		if strings.Contains(strings.ToLower(iran.InstalledTools), "xray") &&
-			strings.Contains(strings.ToLower(foreign.InstalledTools), "xray") {
-			userspacePool = append(userspacePool,
-				BenchCandidate{Engine: "xray", Transport: "reality", IPMode: stack, Underlay: "ip", Label: "Xray REALITY (" + stackTag + ")"},
-				BenchCandidate{Engine: "xray", Transport: "xhttp", IPMode: stack, Underlay: "ip", Label: "Xray XHTTP (" + stackTag + ")"},
-			)
-		}
-		if strings.Contains(strings.ToLower(iran.InstalledTools), "realm") &&
-			strings.Contains(strings.ToLower(foreign.InstalledTools), "realm") {
-			userspacePool = append(userspacePool,
-				BenchCandidate{Engine: "realm", Transport: "tcp", IPMode: stack, Underlay: "ip", Label: "Realm TCP (" + stackTag + ")"},
-				BenchCandidate{Engine: "realm", Transport: "wss", IPMode: stack, Underlay: "ip", Label: "Realm WSS (" + stackTag + ")"},
+				BenchCandidate{Engine: "gost", Transport: "tls", IPMode: stack, Underlay: "ip", Label: "GOST TLS (" + stackTag + ")"},
+				BenchCandidate{Engine: "gost", Transport: "wss", IPMode: stack, Underlay: "ip", Label: "GOST WSS (" + stackTag + ")"},
 			)
 		}
 		smartShuffleCandidates(userspacePool)
@@ -726,7 +708,7 @@ func (h *Handler) runSmartTunnelJob(iran, foreign *db.Server, customName, normPo
 		isKernelCand := c.Engine == "gre" || c.Engine == "ip6gre" || c.Engine == "ipip" || c.Engine == "vxlan" || c.Engine == "wireguard"
 		isEphemDirect := c.Engine == "backhaul" || c.Engine == "rathole"
 		lowTr := strings.ToLower(c.Transport)
-		isTLSBased := lowTr == "tls" || lowTr == "tlsmux" || lowTr == "wss" || lowTr == "wssmux" || lowTr == "xhttps" || lowTr == "xhttpsmux" || lowTr == "reality" || lowTr == "realitymux" || lowTr == "xhttp" || lowTr == "xhttpmux" || lowTr == "grpc" || lowTr == "grpcmux" || lowTr == "mwss" || lowTr == "mtls"
+		isTLSBased := lowTr == "tls" || lowTr == "tlsmux" || lowTr == "ws" || lowTr == "wsmux" || lowTr == "wss" || lowTr == "wssmux" || lowTr == "xhttps" || lowTr == "xhttpsmux" || lowTr == "reality" || lowTr == "realitymux" || lowTr == "xhttp" || lowTr == "xhttpmux" || lowTr == "grpc" || lowTr == "grpcmux" || lowTr == "mwss" || lowTr == "mtls"
 
 		// MSmart bidirectional network preflight (once per target outer address)
 		effCtrlPort := 0
@@ -868,7 +850,7 @@ echo "SINK_OK"`, dir, benchSinkPy, candDataPort, cliLabel)
 			}
 			iranDeploy, forDeploy := buildTunnelDeployScripts(tun, iran, foreign, []int{candDataPort})
 			fwOpen := benchFwOpenScript(candCtrlPort, fwTag, true)
-			if c.Engine == "gost" || c.Engine == "xray" || c.Engine == "realm" {
+			if c.Engine == "gost" {
 				// Direct Iran -> Foreign tunnels: start Foreign listener FIRST to avoid handshake race
 				rF = h.runOnServer(foreign, benchBasePrep+fwOpen+forDeploy, 25*time.Second)
 				if rF.Err == nil {
@@ -966,10 +948,9 @@ fi`, dir), 5*time.Second)
 		// If data plane failed on userspace, grab last real error from client run.log if any
 		var failHint string
 		if !(mbps > 0 || (pingMs > 0 && lossPct < 100)) && isEphemDirect {
-			clLog := h.runOnServer(cliNode, fmt.Sprintf("tail -n 6 %s/run.log 2>/dev/null || true", dir), 4*time.Second)
-			cleaned := cleanSmartSideErr(cliLabel, sshclient.Result{Output: clLog.Output})
-			if strings.Contains(strings.ToLower(cleaned), "err") || strings.Contains(strings.ToLower(cleaned), "fatal") || strings.Contains(strings.ToLower(cleaned), "fail") || strings.Contains(strings.ToLower(cleaned), "tls") {
-				failHint = cleaned
+			clLog := h.runOnServer(cliNode, fmt.Sprintf("grep -iE 'error|fatal|panic|fail|refused|reset|eof|invalid|denied|handshake' %s/run.log 2>/dev/null | grep -vi 'established successfully' | tail -n 3 || true", dir), 4*time.Second)
+			if strings.TrimSpace(clLog.Output) != "" {
+				failHint = cleanSmartSideErr(cliLabel, sshclient.Result{Output: clLog.Output})
 			}
 		}
 
@@ -1091,7 +1072,7 @@ fi`, dir), 5*time.Second)
 
 	iranCmd, forCmd := buildTunnelDeployScripts(tun, iran, foreign, portList, h.panelInstanceID())
 	var resIran, resFor sshclient.Result
-	if tun.Engine == "gost" || tun.Engine == "xray" || tun.Engine == "realm" {
+	if tun.Engine == "gost" {
 		resFor = h.runOnServer(foreign, forCmd, 45*time.Second)
 		if resFor.Err == nil {
 			resIran = h.runOnServer(iran, iranCmd, 45*time.Second)
@@ -1461,7 +1442,7 @@ func (h *Handler) handleMSmartSingleTest(w http.ResponseWriter, r *http.Request)
 		eng = "backhaul"
 	}
 	switch eng {
-	case "backhaul", "rathole", "paqet", "gost", "xray", "realm", "gre", "ip6gre", "vxlan", "wireguard":
+	case "backhaul", "rathole", "paqet", "gost", "gre", "ip6gre", "vxlan", "wireguard":
 	default:
 		fail(w, http.StatusBadRequest, "unsupported engine: "+eng)
 		return
@@ -1475,11 +1456,7 @@ func (h *Handler) handleMSmartSingleTest(w http.ResponseWriter, r *http.Request)
 		} else if eng == "paqet" {
 			trans = "kcp"
 		} else if eng == "gost" {
-			trans = "mwss"
-		} else if eng == "xray" {
-			trans = "reality"
-		} else if eng == "realm" {
-			trans = "tcp"
+			trans = "tls"
 		} else {
 			trans = "raw"
 		}
@@ -1508,13 +1485,13 @@ func (h *Handler) handleMSmartSingleTest(w http.ResponseWriter, r *http.Request)
 	isEphemDirect := eng == "backhaul" || eng == "rathole"
 	isRawUDP := eng == "backhaul" && trans == "udp"
 	isUDPCarrier := isRawUDP || trans == "kcp" || trans == "kcpmux" || trans == "quic" || trans == "quicmux" || eng == "paqet"
-	isTLSBased := trans == "tls" || trans == "tlsmux" || trans == "wss" || trans == "wssmux" ||
+	isTLSBased := trans == "tls" || trans == "tlsmux" || trans == "ws" || trans == "wsmux" || trans == "wss" || trans == "wssmux" ||
 		trans == "xhttps" || trans == "xhttpsmux" || trans == "reality" || trans == "realitymux" ||
 		trans == "grpc" || trans == "quic" || trans == "quicmux" || trans == "failover" ||
 		trans == "mwss" || trans == "mtls"
 
 	label := strings.ToUpper(eng)
-	if isEphemDirect || eng == "paqet" || eng == "gost" || eng == "xray" || eng == "realm" {
+	if isEphemDirect || eng == "paqet" || eng == "gost" {
 		label += " " + strings.ToUpper(trans)
 	}
 	label += " (" + strings.ToUpper(ipMode) + ")"
@@ -1711,7 +1688,7 @@ echo "SINK_OK"`, dir, benchSinkPy, candDataPort, cliLabel)
 		}
 		iranDeploy, forDeploy := buildTunnelDeployScripts(tun, iran, foreign, []int{candDataPort})
 		fwOpen := benchFwOpenScript(candCtrlPort, fwTag, true)
-		if eng == "gost" || eng == "xray" || eng == "realm" {
+		if eng == "gost" {
 			// Start Foreign direct listener FIRST so Iran entry forwarder connects cleanly
 			rF = h.runOnServer(foreign, benchBasePrep+fwOpen+forDeploy, 25*time.Second)
 			if rF.Err == nil {
@@ -1836,13 +1813,11 @@ fi`, dir), 5*time.Second)
 			}
 		}
 		if isEphemDirect {
-			clLog := h.runOnServer(cliNode, fmt.Sprintf("tail -n 6 %s/run.log 2>/dev/null || true", dir), 4*time.Second)
-			cleaned := cleanSmartSideErr(cliLabel, sshclient.Result{Output: clLog.Output})
-			lowC := strings.ToLower(cleaned)
-			if strings.Contains(lowC, "err") || strings.Contains(lowC, "fatal") || strings.Contains(lowC, "fail") || strings.Contains(lowC, "tls") {
-				errMsg = cleaned
+			clLog := h.runOnServer(cliNode, fmt.Sprintf("grep -iE 'error|fatal|panic|fail|refused|reset|eof|invalid|denied|handshake' %s/run.log 2>/dev/null | grep -vi 'established successfully' | tail -n 3 || true", dir), 4*time.Second)
+			if strings.TrimSpace(clLog.Output) != "" {
+				errMsg = cleanSmartSideErr(cliLabel, sshclient.Result{Output: clLog.Output})
 			}
-		} else if eng == "gost" || eng == "xray" || eng == "realm" {
+		} else if eng == "gost" {
 			uName := fmt.Sprintf("mcontrol-tun-%d.service", ephemID)
 			jIr := h.runOnServer(iran, fmt.Sprintf("journalctl -u %s -n 6 --no-pager -o cat 2>/dev/null || true", uName), 4*time.Second)
 			jFr := h.runOnServer(foreign, fmt.Sprintf("journalctl -u %s -n 6 --no-pager -o cat 2>/dev/null || true", uName), 4*time.Second)
