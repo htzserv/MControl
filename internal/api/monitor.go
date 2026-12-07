@@ -630,9 +630,7 @@ func (h *Handler) executeMonitorCheck(m *db.Monitor) {
 	if res.Up {
 		failStreak = 0
 		newStatus = "up"
-		if m.LatencyWarnMs > 0 && res.LatencyMs >= m.LatencyWarnMs {
-			beatStatus = "warn"
-		}
+		// Ping/latency sensitivity disabled: reachable monitors are always UP
 	} else {
 		failStreak++
 		beatStatus = "down"
@@ -678,14 +676,18 @@ func (h *Handler) executeMonitorCheck(m *db.Monitor) {
 		if m.AutoHeal == "restart_tunnel" && m.LinkedTunnelID > 0 {
 			go h.autoHealLinkedTunnel(m.ID, m.Name, m.LinkedTunnelID)
 		}
-	} else if newStatus == "down" && prevStatus == "down" && cfg.RepeatAlertMin > 0 {
-		// Repeat DOWN reminder every cfg.RepeatAlertMin minutes until recovered
+	} else if newStatus == "down" && prevStatus == "down" && m.RepeatAlertMin > 0 {
+		// Per-monitor repeat DOWN reminder every m.RepeatAlertMin minutes until recovered
+		repMin := m.RepeatAlertMin
+		if repMin > 1440 {
+			repMin = 1440
+		}
 		h.monMu.Lock()
 		if h.monDownAlerted == nil {
 			h.monDownAlerted = map[int64]time.Time{}
 		}
 		lastAlert := h.monDownAlerted[m.ID]
-		due := lastAlert.IsZero() || time.Since(lastAlert) >= time.Duration(cfg.RepeatAlertMin)*time.Minute
+		due := lastAlert.IsZero() || time.Since(lastAlert) >= time.Duration(repMin)*time.Minute
 		if due {
 			h.monDownAlerted[m.ID] = time.Now()
 		}
@@ -732,20 +734,8 @@ func (h *Handler) executeMonitorCheck(m *db.Monitor) {
 		}
 	}
 
-	// High Latency Spike Alert (once per 30m)
-	if res.Up && cfg.NotifyLatency && m.LatencyWarnMs > 0 && res.LatencyMs >= m.LatencyWarnMs {
-		h.monMu.Lock()
-		if h.monLatAlerted == nil { h.monLatAlerted = map[int64]time.Time{} }
-		last := h.monLatAlerted[m.ID]
-		shouldSend := time.Since(last) > 30*time.Minute
-		if shouldSend {
-			h.monLatAlerted[m.ID] = time.Now()
-		}
-		h.monMu.Unlock()
-		if shouldSend {
-			_ = h.sendUptimeTelegram(fmt.Sprintf("⚠️ <b>HIGH LATENCY — %s</b>\n• Target: <code>%s</code>\n• Current: <b>%d ms</b> (threshold: %d ms)", html.EscapeString(m.Name), html.EscapeString(m.Target), res.LatencyMs, m.LatencyWarnMs))
-		}
-	}
+	// High-latency / ping alerts disabled (pure UP/DOWN reachability only)
+
 }
 
 func (h *Handler) autoHealLinkedTunnel(monID int64, monName string, tunnelID int64) {
@@ -1065,7 +1055,7 @@ func (h *Handler) handleMonitorImport(w http.ResponseWriter, r *http.Request) {
 			if p == 443 {
 				return "http", "https://" + urlHost
 			}
-			return "http", fmt.Sprintf("https://%s:%d", urlHost, p)
+			return "http", "https://" + urlHost
 		case "http":
 			if p <= 0 || p > 65535 {
 				p = 80
@@ -1073,7 +1063,7 @@ func (h *Handler) handleMonitorImport(w http.ResponseWriter, r *http.Request) {
 			if p == 80 {
 				return "http", "http://" + urlHost
 			}
-			return "http", fmt.Sprintf("http://%s:%d", urlHost, p)
+			return "http", "http://" + urlHost
 		case "tcp":
 			if p <= 0 || p > 65535 {
 				p = fallbackPort

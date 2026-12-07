@@ -19,6 +19,7 @@ type Monitor struct {
 	LinkedTunnelID int64  `json:"linked_tunnel_id"`
 	AutoHeal       string `json:"auto_heal"` // none | restart_tunnel
 	LatencyWarnMs  int    `json:"latency_warn_ms"`
+	RepeatAlertMin int    `json:"repeat_alert_min"`
 	IsPublic       bool   `json:"is_public"`
 	PublicName     string `json:"public_name"`
 	Enabled        bool   `json:"enabled"`
@@ -77,6 +78,7 @@ func (s *Store) migrateMonitor() error {
 		linked_tunnel_id INTEGER NOT NULL DEFAULT 0,
 		auto_heal TEXT NOT NULL DEFAULT 'none',
 		latency_warn_ms INTEGER NOT NULL DEFAULT 0,
+		repeat_alert_min INTEGER NOT NULL DEFAULT 5,
 		is_public INTEGER NOT NULL DEFAULT 0,
 		public_name TEXT NOT NULL DEFAULT '',
 		enabled INTEGER NOT NULL DEFAULT 1,
@@ -121,7 +123,11 @@ func (s *Store) migrateMonitor() error {
 	CREATE INDEX IF NOT EXISTS idx_metrics_history_tgt ON metrics_history(target, created_at DESC);
 	`
 	_, err := s.db.Exec(schema)
-	return err
+	if err != nil {
+		return err
+	}
+	_, _ = s.db.Exec(`ALTER TABLE monitors ADD COLUMN repeat_alert_min INTEGER NOT NULL DEFAULT 5`)
+	return nil
 }
 
 func scanMonitor(row interface{ Scan(...any) error }) (*Monitor, error) {
@@ -130,7 +136,7 @@ func scanMonitor(row interface{ Scan(...any) error }) (*Monitor, error) {
 	err := row.Scan(
 		&m.ID, &m.Name, &m.Type, &m.Target, &m.Expected,
 		&m.IntervalSec, &m.TimeoutSec, &m.Retries, &m.ProbeFrom,
-		&m.LinkedServerID, &m.LinkedTunnelID, &m.AutoHeal, &m.LatencyWarnMs,
+		&m.LinkedServerID, &m.LinkedTunnelID, &m.AutoHeal, &m.LatencyWarnMs, &m.RepeatAlertMin,
 		&isPub, &m.PublicName, &en, &m.Status, &m.FailStreak,
 		&m.LastLatencyMs, &m.LastError, &m.SSLExpiryDays,
 		&m.LastCheckAt, &m.DownSince, &m.CreatedAt,
@@ -144,7 +150,7 @@ func scanMonitor(row interface{ Scan(...any) error }) (*Monitor, error) {
 }
 
 const monitorCols = `id, name, type, target, expected, interval_sec, timeout_sec, retries, probe_from,
-	linked_server_id, linked_tunnel_id, auto_heal, latency_warn_ms, is_public, public_name, enabled,
+	linked_server_id, linked_tunnel_id, auto_heal, latency_warn_ms, repeat_alert_min, is_public, public_name, enabled,
 	status, fail_streak, last_latency_ms, last_error, ssl_expiry_days, last_check_at, down_since, created_at`
 
 func (s *Store) ListMonitors() ([]Monitor, error) {
@@ -203,11 +209,11 @@ func (s *Store) AddMonitor(m *Monitor) (int64, error) {
 	}
 	res, err := s.db.Exec(`
 		INSERT INTO monitors (name, type, target, expected, interval_sec, timeout_sec, retries, probe_from,
-			linked_server_id, linked_tunnel_id, auto_heal, latency_warn_ms, is_public, public_name, enabled,
+			linked_server_id, linked_tunnel_id, auto_heal, latency_warn_ms, repeat_alert_min, is_public, public_name, enabled,
 			status, ssl_expiry_days, created_at)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, -1, ?)`,
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, -1, ?)`,
 		m.Name, m.Type, m.Target, m.Expected, m.IntervalSec, m.TimeoutSec, m.Retries, m.ProbeFrom,
-		m.LinkedServerID, m.LinkedTunnelID, m.AutoHeal, m.LatencyWarnMs, isPub, m.PublicName, en,
+		m.LinkedServerID, m.LinkedTunnelID, m.AutoHeal, m.LatencyWarnMs, m.RepeatAlertMin, isPub, m.PublicName, en,
 		m.Status, now,
 	)
 	if err != nil {
@@ -241,10 +247,10 @@ func (s *Store) UpdateMonitor(m *Monitor) error {
 	_, err := s.db.Exec(`
 		UPDATE monitors
 		SET name=?, type=?, target=?, expected=?, interval_sec=?, timeout_sec=?, retries=?, probe_from=?,
-		    linked_server_id=?, linked_tunnel_id=?, auto_heal=?, latency_warn_ms=?, is_public=?, public_name=?, enabled=?
+		    linked_server_id=?, linked_tunnel_id=?, auto_heal=?, latency_warn_ms=?, repeat_alert_min=?, is_public=?, public_name=?, enabled=?
 		WHERE id=?`,
 		m.Name, m.Type, m.Target, m.Expected, m.IntervalSec, m.TimeoutSec, m.Retries, m.ProbeFrom,
-		m.LinkedServerID, m.LinkedTunnelID, m.AutoHeal, m.LatencyWarnMs, isPub, m.PublicName, en, m.ID,
+		m.LinkedServerID, m.LinkedTunnelID, m.AutoHeal, m.LatencyWarnMs, m.RepeatAlertMin, isPub, m.PublicName, en, m.ID,
 	)
 	return err
 }

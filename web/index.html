@@ -14019,7 +14019,7 @@ body:not(.tp-srv-noanim).tp-srv-grid #tab-servers .srv-row-wrap.srv-anim-close {
 }
 
 
-/* ═════════ CLEAN TABLE-FIRST OUTBOUND MENU (v1.0.6.6 — PASARGUARD / MDESIGN STYLE) ═════════ */
+/* ═════════ CLEAN TABLE-FIRST OUTBOUND MENU (v1.0.6.7 — PASARGUARD / MDESIGN STYLE) ═════════ */
 .ob-bar {
   display: flex;
   align-items: center;
@@ -30577,7 +30577,7 @@ function openMonEditModal(id) {
   }
   $('mn-ret').value = m ? Math.min(20, Math.max(1, parseInt(m.retries, 10) || 2)) : 3;
   if ($('mn-port')) $('mn-port').value = m ? extractPortFromTarget(m.target, m.type) : '443';
-  $('mn-lat').value = m ? (m.latency_warn_ms || 0) : 0;
+  if ($('mn-repeat')) $('mn-repeat').value = String(m ? (m.repeat_alert_min ?? 5) : 5);
   if ($('mn-pubname')) $('mn-pubname').value = m ? (m.public_name || '') : '';
   $('mn-pub').checked = m ? !!m.is_public : true;
   $('mn-probe').innerHTML = buildProbeSelectOptions();
@@ -30604,7 +30604,8 @@ function openMonEditModal(id) {
   if ($('mn-srv-pick')) $('mn-srv-pick').value = '0';
   if ($('mn-port-lbl')) $('mn-port-lbl').textContent = fa ? 'پورت مانیتورینگ (Port)' : 'Monitoring Port';
   if ($('mn-int-lbl')) $('mn-int-lbl').textContent = fa ? 'بازه بررسی (ثانیه / دقیقه — کمتر از ۱۰ ثانیه مجاز)' : 'Check Interval (sec / min — sub-10s supported)';
-  if ($('mn-ret-lbl')) $('mn-ret-lbl').textContent = fa ? 'تعداد Retry (۱ تا ۲۰) / هشدار پینگ (ms)' : 'Retries (1–20, fast ≤10s on fail) / Latency Warn (ms)';
+  if ($('mn-ret-lbl')) $('mn-ret-lbl').textContent = fa ? 'تعداد Retry (۱ تا ۲۰)' : 'Retries (1–20)';
+  if ($('mn-rep-lbl')) $('mn-rep-lbl').textContent = fa ? 'تکرار هشدار قطعی در تلگرام (تا زمان وصل شدن)' : 'Repeat DOWN Alert (Telegram)';
   if ($('mn-dom-wrap')) $('mn-dom-wrap').style.display = 'none';
   setMonUseOwnServer(false);
   updateMonPortVisibility();
@@ -30643,7 +30644,8 @@ async function saveMonitor() {
     interval_sec: intervalSec,
     timeout_sec: timeoutSec,
     retries: retries,
-    latency_warn_ms: parseInt($('mn-lat').value || '0', 10),
+    latency_warn_ms: 0,
+    repeat_alert_min: $('mn-repeat') ? (parseInt($('mn-repeat').value || '0', 10) || 0) : 5,
     probe_from: $('mn-probe').value,
     linked_tunnel_id: tid,
     auto_heal: 'none',
@@ -30669,13 +30671,9 @@ async function deleteMonitor(id) {
 let _monImportKind = 'tunnels';
 
 function onMonImportTypeChange() {
-  const ct = $('mi-type') ? $('mi-type').value : 'https';
+  const ct = $('mi-type') ? $('mi-type').value : 'http';
   const pw = $('mi-port-wrap');
-  if (pw) pw.style.display = (ct === 'ping') ? 'none' : 'block';
-  if ($('mi-port')) {
-    if (ct === 'https' && (!$('mi-port').value || $('mi-port').value === '80')) $('mi-port').value = '443';
-    else if (ct === 'http' && (!$('mi-port').value || $('mi-port').value === '443')) $('mi-port').value = '80';
-  }
+  if (pw) pw.style.display = (ct === 'tcp') ? 'block' : 'none';
 }
 
 function importMonitors(kind) {
@@ -30728,8 +30726,7 @@ async function openMonConfigModal() {
     $('mc-topic').value = c.topic_id || 0;
     $('mc-ssl').checked = !!c.notify_ssl;
     $('mc-ssld').value = c.ssl_warn_days || 7;
-    $('mc-lat').checked = !!c.notify_latency;
-    if ($('mc-repeat')) $('mc-repeat').value = String(c.repeat_alert_min ?? 5);
+    if ($('mc-lat')) $('mc-lat').checked = false;
     $('mc-puben').checked = !!c.public_status_enabled;
     $('mc-pubtitle').value = c.public_status_title || 'MControl Service Status';
     if ($('mc-pubtheme')) $('mc-pubtheme').value = c.public_status_theme || 'mdesign-dark';
@@ -30744,8 +30741,7 @@ async function saveMonConfig() {
     topic_id: parseInt($('mc-topic').value || '0', 10),
     notify_ssl: $('mc-ssl').checked,
     ssl_warn_days: parseInt($('mc-ssld').value || '7', 10),
-    notify_latency: $('mc-lat').checked,
-    repeat_alert_min: $('mc-repeat') ? (parseInt($('mc-repeat').value || '0', 10) || 0) : 5,
+    notify_latency: false,
     public_status_enabled: $('mc-puben').checked,
     public_status_title: $('mc-pubtitle').value.trim(),
     public_status_theme: ($('mc-pubtheme') && $('mc-pubtheme').value) || 'mdesign-dark'
@@ -34021,8 +34017,8 @@ window.addEventListener('message', (ev) => {
     <div class="field">
       <label>Check Type / Protocol</label>
       <select id="mi-type" onchange="onMonImportTypeChange()">
-        <option value="https">HTTPS (SSL / Web Port)</option>
-        <option value="http">HTTP (Web Port)</option>
+        <option value="http" selected>HTTP (Default — No Port)</option>
+        <option value="https">HTTPS (SSL Check — No Port)</option>
         <option value="tcp">TCP Port</option>
         <option value="ping">ICMP Ping (No Port)</option>
       </select>
@@ -34240,12 +34236,22 @@ window.addEventListener('message', (ev) => {
 
     <div class="row2">
       <div class="field"><label>Probe From (Multi-Point)</label><select id="mn-probe"></select></div>
-      <div class="field"><label id="mn-ret-lbl">Retries (1–20) / Ping Alert (ms)</label>
-        <div style="display:grid; grid-template-columns:1fr 1fr; gap:6px;">
-          <input id="mn-ret" type="number" value="3" min="1" max="20" class="mono" title="Retries (1-20)">
-          <input id="mn-lat" type="number" value="0" min="0" class="mono" title="Latency warn ms (0=off)">
-        </div>
+      <div class="field"><label id="mn-ret-lbl">Retries (1–20)</label>
+        <input id="mn-ret" type="number" value="3" min="1" max="20" class="mono" title="Retries (1-20)">
       </div>
+    </div>
+    <div class="field">
+      <label id="mn-rep-lbl">Repeat DOWN Alert (Telegram)</label>
+      <select id="mn-repeat">
+        <option value="0">Off (Once on DOWN)</option>
+        <option value="1">Every 1 minute</option>
+        <option value="2">Every 2 minutes</option>
+        <option value="5" selected>Every 5 minutes (Recommended)</option>
+        <option value="10">Every 10 minutes</option>
+        <option value="15">Every 15 minutes</option>
+        <option value="30">Every 30 minutes</option>
+        <option value="60">Every 60 minutes</option>
+      </select>
     </div>
     <label class="check"><input type="checkbox" id="mn-pub" checked><span>Show on Public Status Page (/status)</span></label>
     <div class="flexw" style="justify-content:flex-end; gap:8px; margin-top:10px;">
@@ -34274,22 +34280,7 @@ window.addEventListener('message', (ev) => {
       <label class="check"><input type="checkbox" id="mc-ssl" checked><span>Warn before SSL expiry</span></label>
       <div class="field" style="margin:0;"><label>SSL Warn Days</label><input id="mc-ssld" type="number" value="7" min="1"></div>
     </div>
-    <div class="row2" style="margin-top:6px; align-items:center;">
-      <label class="check" style="margin:0;"><input type="checkbox" id="mc-lat" checked><span>Alert on High Latency Spikes</span></label>
-      <div class="field" style="margin:0;">
-        <label>Repeat DOWN Alert (Telegram)</label>
-        <select id="mc-repeat">
-          <option value="0">Off (Once on DOWN)</option>
-          <option value="1">Every 1 minute</option>
-          <option value="2">Every 2 minutes</option>
-          <option value="5" selected>Every 5 minutes (Recommended)</option>
-          <option value="10">Every 10 minutes</option>
-          <option value="15">Every 15 minutes</option>
-          <option value="30">Every 30 minutes</option>
-          <option value="60">Every 60 minutes</option>
-        </select>
-      </div>
-    </div>
+
     <hr style="margin:12px 0;">
     <label class="check"><input type="checkbox" id="mc-puben"><span>Enable Public Status Page (no login required at <code>/status</code>)</span></label>
     <div class="row2">

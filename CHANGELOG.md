@@ -1,3 +1,10 @@
+## v1.0.6.7 (Beta)
+- **Per-Monitor Repeat DOWN Alert, No Port on HTTP & Zero Ping Sensitivity (`internal/db/monitor.go`, `internal/api/monitor.go`, `web/index.html`):**
+  - Moved **`Repeat DOWN Alert`** (`repeat_alert_min`, default `5m`, options `Off / 1m / 2m / 5m / 10m / 15m / 30m / 60m`) directly into **each individual Monitor** (`monitors` SQLite table with automatic `ALTER TABLE` migration + `#mon-edit-modal`) so every monitor controls its own Telegram reminder schedule.
+  - Completely removed Port inputs and automatic `:port` attachment for **`HTTP`/`HTTPS`** monitors across both Create/Edit Monitor and Import Monitors (`#mon-import-modal` now shows Port strictly for `TCP`).
+  - Removed Ping/Latency sensitivity (`LatencyWarnMs` / `Ping Alert (ms)` / `HIGH LATENCY` warnings & alerts) from both the monitor UI (`#mon-edit-modal`, `#mon-cfg-modal`) and backend (`internal/api/monitor.go`) so monitors and tunnels are evaluated purely on live reachability/connection status, never penalized for high ping.
+  - Bumped Beta version to `1.0.6.7` (Android `versionCode = 71`, PWA cache `mcontrol-pwa-v282`).
+
 ## v1.0.6.6 (Beta)
 - **Repeat DOWN Alerts for Uptime Monitors (`internal/api/monitor.go`, `internal/api/api.go`, `web/index.html`):**
   - Added `repeat_alert_min` (`Repeat DOWN Alert`, default every `5` minutes; configurable `Off / 1m / 2m / 5m / 10m / 15m / 30m / 60m` in Uptime Bot Config) so DOWN monitors keep sending clean flagged Telegram reminders with total downtime duration until they recover.
