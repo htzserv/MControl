@@ -5383,7 +5383,7 @@ body.tp-srv-grid #tab-servers .srv-row-wrap.open {
 }
 
 /* ═══════════════════════════════════════════════════════════════════════════
-   MControl v1.0.5.24 — Comprehensive Responsive & Mobile-First Layout System
+   MControl v1.0.5.26 — Comprehensive Responsive & Mobile-First Layout System
    ═══════════════════════════════════════════════════════════════════════════ */
 html, body {
   max-width: 100%;
@@ -10098,40 +10098,49 @@ body:is([data-navx="side"],[data-navx="side-r"],[data-navx="side-float"],[data-n
 /* Bottom-Right Corner Minimized Dock Pill (گوشه سمت راست) */
 #m4-srv-rep-dock {
   position: fixed;
-  right: 18px;
-  bottom: 18px;
-  left: auto;
-  z-index: 3550;
+  left: 18px;
+  right: auto;
+  bottom: 64px;
+  z-index: 1065;
   display: none;
-  align-items: center;
-  gap: 11px;
-  min-width: 265px;
+  flex-direction: column;
+  gap: 7px;
+  max-height: 55vh;
+  overflow-y: auto;
   max-width: calc(100vw - 32px);
-  padding: 11px 14px;
-  border-radius: 18px;
-  background: color-mix(in srgb, var(--card, #111c33) 95%, #060b16);
-  backdrop-filter: blur(20px) saturate(165%);
-  -webkit-backdrop-filter: blur(20px) saturate(165%);
-  border: 1.5px solid color-mix(in srgb, var(--accent) 55%, var(--border));
-  border-inline-start: 4px solid var(--accent);
-  box-shadow: 0 18px 42px -12px rgba(0, 0, 0, .68);
-  color: var(--text);
-  cursor: pointer;
-  animation: mcFaIn .26s cubic-bezier(.16, 1, .3, 1);
-  transition: transform .18s ease, border-color .28s ease, box-shadow .28s ease, background .28s ease;
 }
 #m4-srv-rep-dock.show {
   display: flex;
 }
-#m4-srv-rep-dock:hover {
-  transform: translateY(-2px);
+.m4-rd-card {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  min-width: 268px;
+  max-width: 340px;
+  padding: 10px 13px;
+  border-radius: 16px;
+  background: color-mix(in srgb, var(--card, #111c33) 95%, #060b16);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  border: 1.4px solid color-mix(in srgb, var(--accent) 55%, var(--border));
+  border-inline-start: 4px solid var(--accent);
+  box-shadow: 0 12px 26px -10px rgba(0, 0, 0, .55);
+  color: var(--text);
+  cursor: pointer;
+  animation: mcFaIn .11s ease-out;
+  transition: transform .11s ease, border-color .14s ease;
 }
-/* Finished State: Online Server Green Corner & Glow + "تموم شد" */
-#m4-srv-rep-dock.is-done {
+.m4-rd-card:hover { transform: translateY(-2px); }
+.m4-rd-card.is-done {
   border-color: rgba(16, 185, 129, .82) !important;
   border-inline-start: 4px solid #10b981 !important;
   background: linear-gradient(135deg, rgba(16, 185, 129, .22), color-mix(in srgb, var(--card, #111c33) 94%, #060b16) 58%) !important;
-  box-shadow: 0 18px 42px -10px rgba(0, 0, 0, .65), 0 0 24px -4px rgba(16, 185, 129, .52) !important;
+  box-shadow: 0 16px 36px -10px rgba(0, 0, 0, .62), 0 0 20px -4px rgba(16, 185, 129, .48) !important;
+}
+.m4-rd-card.is-err {
+  border-color: rgba(239, 68, 68, .75) !important;
+  border-inline-start: 4px solid #ef4444 !important;
 }
 .m4-rd-dot {
   width: 10px;
@@ -10142,9 +10151,14 @@ body:is([data-navx="side"],[data-navx="side-r"],[data-navx="side-float"],[data-n
   flex-shrink: 0;
   animation: verPulse 1.2s ease-in-out infinite;
 }
-#m4-srv-rep-dock.is-done .m4-rd-dot {
+.m4-rd-card.is-done .m4-rd-dot {
   background: #10b981;
   box-shadow: 0 0 11px rgba(16, 185, 129, .9);
+  animation: none;
+}
+.m4-rd-card.is-err .m4-rd-dot {
+  background: #ef4444;
+  box-shadow: 0 0 10px rgba(239, 68, 68, .85);
   animation: none;
 }
 .m4-rd-body {
@@ -10156,15 +10170,11 @@ body:is([data-navx="side"],[data-navx="side-r"],[data-navx="side-float"],[data-n
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  font-size: .80rem;
+  font-size: .79rem;
   font-weight: 900;
 }
-#m4-srv-rep-dock.is-done .m4-rd-top {
-  color: #6ee7b7;
-}
-body.light-mode #m4-srv-rep-dock.is-done .m4-rd-top {
-  color: #047857;
-}
+.m4-rd-card.is-done .m4-rd-top { color: #6ee7b7; }
+body.light-mode .m4-rd-card.is-done .m4-rd-top { color: #047857; }
 .m4-rd-sub {
   font-size: .71rem;
   color: var(--muted);
@@ -11526,8 +11536,9 @@ body.tm-full-lock {
 /* Live Progress Floating Toasts (Bottom-End Corner, above taskbar) */
 #mc-task-toasts {
   position: fixed;
-  bottom: 18px;
-  inset-inline-end: 18px;
+  bottom: 64px;
+  left: 18px;
+  right: auto;
   z-index: 1340;
   display: flex;
   flex-direction: column;
@@ -11541,14 +11552,14 @@ body.tm-full-lock {
   padding: 11px 13px;
   border-radius: 16px;
   background: color-mix(in srgb, var(--card, #111c33) 94%, #060b16);
-  backdrop-filter: blur(20px) saturate(160%);
-  -webkit-backdrop-filter: blur(20px) saturate(160%);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
   border: 1.4px solid color-mix(in srgb, var(--accent, #38bdf8) 45%, var(--border));
   border-inline-start: 4px solid var(--accent, #38bdf8);
-  box-shadow: 0 16px 38px -10px rgba(0, 0, 0, .65);
+  box-shadow: 0 12px 26px -10px rgba(0, 0, 0, .55);
   color: var(--text, #f1f5f9);
   cursor: pointer;
-  animation: mcFaIn .22s cubic-bezier(.16, 1, .3, 1);
+  animation: mcFaIn .11s ease-out;
 }
 .mc-tt-card.is-done { border-inline-start-color: #10b981; border-color: rgba(16, 185, 129, .55); }
 .mc-tt-card.is-err  { border-inline-start-color: #ef4444; border-color: rgba(239, 68, 68, .65); }
@@ -11580,7 +11591,7 @@ body.tm-full-lock {
   height: 100%;
   border-radius: 999px;
   background: linear-gradient(90deg, var(--accent, #38bdf8), #10b981);
-  transition: width .28s ease;
+  transition: width .12s linear;
 }
 .mc-tt-card.is-err .mc-tt-fill { background: #ef4444; }
 .mc-tt-card.is-done .mc-tt-fill { background: #10b981; }
@@ -13529,7 +13540,7 @@ body.light-mode .srv-vbtn.v-reinstalled {
 .ri-choice-btn span { font-size: .74rem; color: var(--muted); line-height: 1.45; }
 
 
-/* ═════════ v1.0.5.24 WEB-APP & PWA LAYERING, RTL, SAFE-AREA & LIGHT-MODE POLISH ═════════ */
+/* ═════════ v1.0.5.26 WEB-APP & PWA LAYERING, RTL, SAFE-AREA & LIGHT-MODE POLISH ═════════ */
 /* 1. Harmonized z-index hierarchy:
       #chrome = 1000 < floating pills/drawer/toasts (1040-1060) < ALL modals & sidebars (1120-2000) < Login/Setup (3000) */
 #btn-mc-act-center.mc-notif-fab {
@@ -13545,8 +13556,12 @@ body.light-mode .srv-vbtn.v-reinstalled {
   max-height: min(520px, calc(100dvh - 150px - env(safe-area-inset-bottom, 0px))) !important;
 }
 #mc-task-toasts {
-  z-index: 1040 !important;
-  bottom: calc(66px + env(safe-area-inset-bottom, 0px)) !important;
+  inset-inline-start: auto !important;
+  inset-inline-end: auto !important;
+  left: 18px !important;
+  right: auto !important;
+  z-index: 1060 !important;
+  bottom: calc(64px + env(safe-area-inset-bottom, 0px)) !important;
 }
 
 /* 2. Physical right-locking for .tab-settings-fab, .fab-tun & #m4-srv-rep-dock so RTL Persian NEVER collides with bottom-left Notification Center */
@@ -13569,10 +13584,10 @@ body.light-mode .srv-vbtn.v-reinstalled {
 #m4-srv-rep-dock {
   inset-inline-start: auto !important;
   inset-inline-end: auto !important;
-  left: auto !important;
-  right: 18px !important;
+  left: 18px !important;
+  right: auto !important;
   bottom: calc(64px + env(safe-area-inset-bottom, 0px)) !important;
-  z-index: 1060 !important;
+  z-index: 1065 !important;
 }
 
 /* 3. Unify #mc-float-alerts on the LEFT side & respect safe-area-inset-top */
@@ -13625,7 +13640,8 @@ body.light-mode .ri-del-lbl { color: #dc2626; }
   }
   #m4-srv-rep-dock {
     bottom: calc(124px + env(safe-area-inset-bottom, 0px)) !important;
-    right: 12px !important;
+    left: 12px !important;
+    right: auto !important;
   }
   #mc-act-center {
     left: 12px !important;
@@ -13669,7 +13685,7 @@ body.light-mode .ri-del-lbl { color: #dc2626; }
 }
 
 
-/* ═════════ v1.0.5.24 60FPS ANIMATION PERF & EXACT SPEED/PING UNIT CASING ═════════ */
+/* ═════════ v1.0.5.26 60FPS ANIMATION PERF & EXACT SPEED/PING UNIT CASING ═════════ */
 /* 1. Pure GPU-composited slide-up for #mc-act-center (zero max-height layout thrashing; zero blur cost when closed) */
 #mc-act-center {
   max-height: none !important;
@@ -13702,7 +13718,7 @@ body.light-mode .ri-del-lbl { color: #dc2626; }
 }
 
 
-/* ═════════ v1.0.5.24 SERVERS TAB 60FPS GPU & LAYOUT CONTAINMENT ═════════ */
+/* ═════════ v1.0.5.26 SERVERS TAB 60FPS GPU & LAYOUT CONTAINMENT ═════════ */
 /* 1. Eliminate 100+ nested backdrop-filter layers on server cards & action buttons */
 .srv-row-wrap {
   backdrop-filter: none !important;
@@ -13750,7 +13766,7 @@ body:not(.tp-srv-noanim).tp-srv-grid #tab-servers .srv-row-wrap.srv-anim-close {
 }
 
 
-/* ═════════ v1.0.5.24 INLINE DUAL SPEEDTEST (IRAN + FOREIGN) IN SERVER CARD ═════════ */
+/* ═════════ v1.0.5.26 INLINE DUAL SPEEDTEST (IRAN + FOREIGN) IN SERVER CARD ═════════ */
 .srv-spd-head {
   display: flex;
   align-items: center;
@@ -13842,7 +13858,7 @@ body:not(.tp-srv-noanim).tp-srv-grid #tab-servers .srv-row-wrap.srv-anim-close {
 .srv-spd-val.is-run { color: var(--yellow, #f59e0b); }
 
 
-/* ═════════ v1.0.5.24 EDIT SERVER: ALL / CUSTOM A-RECORD DOMAIN PICKER ═════════ */
+/* ═════════ v1.0.5.26 EDIT SERVER: ALL / CUSTOM A-RECORD DOMAIN PICKER ═════════ */
 .m4-rep-dom-head {
   display: flex;
   align-items: center;
@@ -14490,7 +14506,7 @@ body:not(.tp-srv-noanim).tp-srv-grid #tab-servers .srv-row-wrap.srv-anim-close {
       <div class="login-theme-drawer" id="login-apk-drawer" style="text-align:start;">
         <div class="flexw" style="justify-content:space-between; margin-bottom:8px;">
           <span style="font-size:.75rem; font-weight:800; color:var(--accent);" id="login-apk-title"><span class="mc-vi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="2" width="14" height="20" rx="2"/><line x1="12" y1="18" x2="12.01" y2="18"/></svg></span> Download MControl Android App</span>
-          <span class="badge b-ok mono" style="font-size:.64rem;">v1.0.5.24</span>
+          <span class="badge b-ok mono" style="font-size:.64rem;">v1.0.5.26</span>
         </div>
         <div style="display:grid; grid-template-columns:1fr 1fr; gap:6px;">
           <a id="lapk-stable-ir" class="btn btn-sky btn-sm" style="text-align:center; text-decoration:none; font-size:.72rem; padding:7px 8px;" href="https://c107328.parspack.net/c107328/MControl/MControl-Android-latest.apk" target="_blank" rel="noopener">🇮🇷 Stable (Iran)</a>
@@ -14532,7 +14548,7 @@ body:not(.tp-srv-noanim).tp-srv-grid #tab-servers .srv-row-wrap.srv-anim-close {
     </div>
     <button type="button" class="ver-bubble" id="nav-ver-bubble" onclick="openUpdateModal()" title="Version &amp; Updates">
       <span class="ver-dot" id="nav-ver-dot"></span>
-      <span class="mono" id="nav-ver-lbl">v1.0.5.24</span>
+      <span class="mono" id="nav-ver-lbl">v1.0.5.26</span>
       <span class="ver-upd-drawer" id="nav-ver-drawer">
         <span class="ver-upd-sep">•</span>
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5"/><path d="m5 12 7-7 7 7"/></svg>
@@ -15185,7 +15201,7 @@ body:not(.tp-srv-noanim).tp-srv-grid #tab-servers .srv-row-wrap.srv-anim-close {
               </label>
               <label class="m4-bak-item">
                 <span class="m4-bak-item-l"><input type="checkbox" class="m4-bk-sec" value="ssl" checked onchange="m4BakSyncFull('bk')"><span><span class="mc-vi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg></span> <span id="m4-bk-i-ssl">SSL Certificate</span></span></span>
-                <span class="m4-bak-sub mono">tls.crt + tls.key</span>
+                <span class="m4-bak-sub mono">tls.crt + tls.key + Storage Box</span>
               </label>
             </div>
 
@@ -15799,7 +15815,7 @@ body:not(.tp-srv-noanim).tp-srv-grid #tab-servers .srv-row-wrap.srv-anim-close {
                 <h4 style="color:var(--accent); margin:0;" id="apk-card-title"><span class="mc-vi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="2" width="14" height="20" rx="2"/><line x1="12" y1="18" x2="12.01" y2="18"/></svg></span> MControl Android App (APK)</h4>
                 <div class="hint" style="margin:3px 0 0;" id="apk-card-sub">Download native MControl Android app — Stable &amp; Rolling Beta from Iran Mirror or GitHub.</div>
               </div>
-              <span class="badge b-ok mono" id="apk-card-ver">v1.0.5.24</span>
+              <span class="badge b-ok mono" id="apk-card-ver">v1.0.5.26</span>
             </div>
             <div class="row2" style="gap:12px;">
               <!-- Stable Channel -->
@@ -19078,15 +19094,28 @@ function toast(msg, err) {
     mcPushSimpleToast(String(msg), !!err);
   }
 }
-async function api(path, method, body) {
-  const opt = { method: method || 'GET', headers: {} };
+async function api(path, method, body, timeoutMs) {
+  const meth = method || 'GET';
+  const opt = { method: meth, headers: {} };
   if (token) opt.headers['Authorization'] = 'Bearer ' + token;
   if (body !== undefined && body !== null) { opt.headers['Content-Type'] = 'application/json'; opt.body = JSON.stringify(body); }
+  const isLongOp = /replace|setup|speedtest|benchmark|smart|tunnels|probe-all|backup|restore|update|push|upload|install/i.test(String(path || ''));
+  const tmo = timeoutMs || (isLongOp ? 95000 : (meth === 'GET' ? 20000 : 60000));
+  let ctrl = null, tmr = null;
+  if (typeof AbortController !== 'undefined' && tmo > 0) {
+    ctrl = new AbortController();
+    opt.signal = ctrl.signal;
+    tmr = setTimeout(() => { try { ctrl.abort(); } catch (_) {} }, tmo);
+  }
   let r;
   try { r = await fetch(path, opt); } catch (e) {
-    const em = (e && e.message) ? (t('err_network') + ' (' + e.message + ')') : t('err_network');
+    if (tmr) clearTimeout(tmr);
+    const em = (e && e.name === 'AbortError')
+      ? 'Request timeout'
+      : ((e && e.message) ? (t('err_network') + ' (' + e.message + ')') : t('err_network'));
     return { ok: false, error: em };
   }
+  if (tmr) clearTimeout(tmr);
   let txt = '';
   try { txt = await r.text(); } catch (e) {
     return { ok: false, error: 'HTTP ' + r.status + ' (response read error / EOF)' };
@@ -26519,9 +26548,17 @@ function toggleLiveServers() {
 let liveProbeStartedAt = 0;
 let srvSyncTimer = null;
 
+let _syncSrvQuietBusy = false;
+function isAnyServerJobBusy() {
+  if (typeof _m4UpdBinsRunning !== 'undefined' && _m4UpdBinsRunning) return true;
+  if (typeof M4_BIN_JOBS !== 'undefined' && Object.values(M4_BIN_JOBS).some(j => j && j.running)) return true;
+  if (typeof _m4SrvRepJobs !== 'undefined' && Object.values(_m4SrvRepJobs).some(x => x && x.job && x.job.running && !x.job.done)) return true;
+  return false;
+}
 async function syncServersQuiet() {
-  if (!token || !liveServers) return;
+  if (!token || !liveServers || _syncSrvQuietBusy || isAnyServerJobBusy()) return;
   if (document.querySelector('.modal-bg.active')) return;
+  _syncSrvQuietBusy = true;
   try {
     const r = await api('api/servers');
     if (r && r.ok && Array.isArray(r.servers)) {
@@ -26529,12 +26566,12 @@ async function syncServersQuiet() {
       if (typeof mcCheckSrvOfflineAlerts === 'function') mcCheckSrvOfflineAlerts(SERVERS);
       if (curTab === 'overview' || curTab === 'servers') renderServers();
     }
-  } catch (e) {}
+  } catch (e) {} finally { _syncSrvQuietBusy = false; }
 }
 
 let _bgProbeTick = 0;
 async function backgroundProbeServers() {
-  if (!token || !liveServers || SERVERS.length === 0) return;
+  if (!token || !liveServers || SERVERS.length === 0 || (typeof isAnyServerJobBusy === 'function' && isAnyServerJobBusy())) return;
   // Probe on every tick on overview/servers, and every 2nd tick on other tabs for background status sync
   _bgProbeTick++;
   if (curTab !== 'overview' && curTab !== 'servers' && (_bgProbeTick % 2 !== 0)) return;
@@ -32500,8 +32537,8 @@ function startLiveLicensePoll() {
   stopLiveLicensePoll();
   loadLicenseStatus();
   _licPollTimer = setInterval(() => {
-    if (token) loadLicenseStatus();
-  }, 4000);
+    if (token && !document.hidden && !(typeof isAnyServerJobBusy === 'function' && isAnyServerJobBusy())) loadLicenseStatus();
+  }, 15000);
 }
 
 function stopLiveLicensePoll() {
@@ -34210,11 +34247,11 @@ async function runM4BackgroundSetup(sid, role, setupMode, customEngs, customKern
     <div class="row2">
       <div class="field">
         <label id="m4-es-lbl-name">Server Name</label>
-        <input id="m4-es-name" type="text">
+        <input id="m4-es-name" type="text" onkeydown="if(event.key==='Enter'){event.preventDefault();submitM4EditServer();}">
       </div>
       <div class="field">
         <label id="m4-es-lbl-ip">Server IP</label>
-        <input id="m4-es-host" type="text" class="mono" placeholder="1.2.3.4" oninput="onM4EditHostInput()">
+        <input id="m4-es-host" type="text" class="mono" placeholder="1.2.3.4" oninput="onM4EditHostInput()" onkeydown="if(event.key==='Enter'){event.preventDefault();submitM4EditServer();}">
       </div>
     </div>
 
@@ -34230,16 +34267,16 @@ async function runM4BackgroundSetup(sid, role, setupMode, customEngs, customKern
       <div id="m4-ecred-manual" class="row2">
         <div class="field" style="margin-bottom:0;">
           <label id="m4-es-lbl-user">Username</label>
-          <input id="m4-es-user" type="text" class="mono m4-bubble-inp" value="root">
+          <input id="m4-es-user" type="text" class="mono m4-bubble-inp" value="root" onkeydown="if(event.key==='Enter'){event.preventDefault();submitM4EditServer();}">
         </div>
         <div class="field" style="margin-bottom:0;">
           <label id="m4-es-lbl-pass">New Password (optional)</label>
-          <input id="m4-es-pass" type="password" class="m4-bubble-inp" placeholder="Leave empty to keep">
+          <input id="m4-es-pass" type="password" class="m4-bubble-inp" placeholder="Leave empty = keep previous password (Enter to save)" onkeydown="if(event.key==='Enter'){event.preventDefault();submitM4EditServer();}">
         </div>
       </div>
 
       <div id="m4-ecred-saved" style="display:none;">
-        <select id="m4-es-prof-sel" class="m4-bubble-sel"></select>
+        <select id="m4-es-prof-sel" class="m4-bubble-sel" onkeydown="if(event.key==='Enter'){event.preventDefault();submitM4EditServer();}"></select>
         <div id="m4-eprof-empty" class="hint" style="display:none; margin-top:6px; color:var(--yellow);"></div>
       </div>
     </div>
@@ -34507,7 +34544,9 @@ function openM4OsPassFromEdit() {
   if (id && typeof openQuickPassModal === 'function') openQuickPassModal(id);
 }
 
+let _m4EditSrvSubmitting = false;
 async function submitM4EditServer() {
+  if (_m4EditSrvSubmitting) return;
   const fa = m4IsFa();
   const id = parseInt($('m4-es-id').value || '0', 10);
   const s = _m4EditSrvObj || (SERVERS || []).find(x => +x.id === +id) || {};
@@ -34552,6 +34591,7 @@ async function submitM4EditServer() {
   // If replacing IP or rebuilding tunnels/domains -> run full Live Replace Job with minimizable progress modal!
   if (hostChanged || rebuildTunnels || updateDomains) {
     const btn = $('m4-es-save');
+    _m4EditSrvSubmitting = true;
     if (btn) btn.disabled = true;
     try {
       const r = await api('api/servers/' + id + '/replace/live', 'POST', payload);
@@ -34562,6 +34602,7 @@ async function submitM4EditServer() {
       closeM4EditSrvModal();
       startM4ServerReplaceMonitor(id, name, r.job || null);
     } finally {
+      _m4EditSrvSubmitting = false;
       if (btn) btn.disabled = false;
     }
     return;
@@ -34569,6 +34610,7 @@ async function submitM4EditServer() {
 
   // Simple metadata-only edit (same IP, no tunnel/domain rebuild)
   const btn = $('m4-es-save');
+  _m4EditSrvSubmitting = true;
   if (btn) btn.disabled = true;
   try {
     const r = await api('api/servers/' + id, 'PUT', payload);
@@ -34579,7 +34621,7 @@ async function submitM4EditServer() {
     } else {
       toast((r && r.error) || (fa ? 'خطا در ذخیره تغییرات' : 'Failed to update server'), true);
     }
-  } finally {
+  } finally { _m4EditSrvSubmitting = false;
     if (btn) btn.disabled = false;
   }
 }
@@ -36602,17 +36644,21 @@ function m4BakToggleFull(side, checked) {
   m4BakSyncFull(side);
 }
 
+let _m4RestoreArchiveFull = false;
+
 function m4BakSyncFull(side) {
   const boxes = [...document.querySelectorAll('.m4-' + side + '-sec')];
   const enabled = boxes.filter(b => !b.disabled);
   const picked = enabled.filter(b => b.checked);
   const fullEl = $('m4-' + side + '-full');
-  const isAll = (boxes.length > 0 && picked.length === boxes.length);
-  if (fullEl) fullEl.checked = isAll;
+  const isAll = (side === 'rs')
+    ? (enabled.length > 0 && picked.length === enabled.length && _m4RestoreArchiveFull)
+    : (boxes.length > 0 && picked.length === boxes.length);
+  if (fullEl && !fullEl.disabled) fullEl.checked = isAll;
   const badge = $('m4-' + side + '-sel-cnt');
   if (badge) {
     const fa = (typeof lang !== 'undefined' && lang === 'fa');
-    badge.textContent = isAll ? (fa ? 'کامل' : 'Full') : (picked.length + ' / ' + boxes.length);
+    badge.textContent = isAll ? (fa ? 'کامل' : 'Full') : (picked.length + ' / ' + enabled.length);
   }
 }
 
@@ -36690,9 +36736,10 @@ async function m4OnRestoreFilePicked(inp) {
       if (chk) { chk.disabled = !has; chk.checked = has; }
       if (st) st.textContent = has ? (fa ? '✔ موجود' : '✔ Included') : (fa ? 'ندارد' : 'Not in file');
     });
+    _m4RestoreArchiveFull = !!(r.full || r.has_db);
     if ($('m4-rs-full')) {
-      $('m4-rs-full').disabled = !r.full;
-      $('m4-rs-full').checked = !!r.full;
+      $('m4-rs-full').disabled = !_m4RestoreArchiveFull;
+      $('m4-rs-full').checked = _m4RestoreArchiveFull;
     }
     m4BakSyncFull('rs');
   } catch (e) {
@@ -36723,6 +36770,7 @@ async function m4RunModularRestore() {
   try {
     const fd = new FormData();
     fd.append('file', _m4RestoreFile);
+    fd.append('full', full ? '1' : '0');
     fd.append('sections', full ? 'full' : picked.join(','));
     const res = await fetch('api/backup/restore', {
       method: 'POST',
@@ -38279,7 +38327,7 @@ async function m4RunOneServerBgUpdate(s, rowRef, modeAction, singleEngine) {
 
       const maxPolls = 260; // up to ~3.5 minutes
       for (let i = 0; i < maxPolls; i++) {
-        await new Promise(res => setTimeout(res, 850));
+        await new Promise(res => setTimeout(res, 450));
         const stRes = await api('api/servers/' + s.id + '/setup/live').catch(() => null);
         if (!stRes || !stRes.ok || !stRes.job) continue;
         const j = stRes.job;
@@ -39323,7 +39371,7 @@ function toggleTunnelRow(id, el) {
         <div class="mono hint" id="m4-srp-sub" style="margin:3px 0 0; font-size:.74rem;"></div>
       </div>
       <div class="flexw" style="gap:6px; flex-shrink:0;">
-        <button type="button" class="btn btn-ghost btn-sm" id="m4-srp-min" title="Minimize to bottom-right corner" onclick="minimizeM4SrvReplaceModal()">—</button>
+        <button type="button" class="btn btn-ghost btn-sm" id="m4-srp-min" title="Minimize to bottom-left corner" onclick="minimizeM4SrvReplaceModal()">—</button>
         <button type="button" class="btn btn-danger btn-sm" id="m4-srp-close" style="display:none;" onclick="closeM4SrvReplaceAll()">✕</button>
       </div>
     </div>
@@ -39347,176 +39395,231 @@ function toggleTunnelRow(id, el) {
   </div>
 </div>
 
-<!-- BOTTOM-RIGHT CORNER MINIMIZED PROGRESS CARD (گوشه سمت راست) -->
-<div id="m4-srv-rep-dock" onclick="restoreM4SrvReplaceModal()" title="Click to open details">
-  <span class="m4-rd-dot" id="m4-srd-dot"></span>
-  <div class="m4-rd-body">
-    <div class="m4-rd-top">
-      <span id="m4-srd-title" style="overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">Replacing Server...</span>
-      <span class="mono" id="m4-srd-pct">0%</span>
-    </div>
-    <div class="m4-rd-sub" id="m4-srd-sub">...</div>
-    <div class="m4-rd-mini-track">
-      <div class="m4-rd-mini-fill" id="m4-srd-fill" style="width:0%;"></div>
-    </div>
-  </div>
-  <button type="button" class="m4-rd-x" id="m4-srd-close" style="display:none;" onclick="event.stopPropagation(); closeM4SrvReplaceAll()" title="Dismiss">✕</button>
-</div>
+<!-- BOTTOM-RIGHT CORNER MULTI-SERVER MINIMIZED PROGRESS DOCK -->
+<div id="m4-srv-rep-dock"></div>
 
 <script>
-/* ═════════ MINIMIZABLE LIVE SERVER REPLACEMENT MODAL + BOTTOM-RIGHT DOCK CONTROLLER ═════════ */
-let _m4SrvRepJob = null;
-let _m4SrvRepMinimized = false;
+/* ═════════ MULTI-SERVER MINIMIZABLE LIVE REPLACE / REINSTALL MODAL + STACKABLE DOCK ═════════ */
+const _m4SrvRepJobs = {};   // sid -> { id, job, minimized, doneNotified }
+let _m4SrvRepOpenId = null; // sid currently expanded in #m4-srv-rep-modal
 let _m4SrvRepPollTimer = null;
+let _m4SrvRepPollBusy = false;
 
 function renderM4SrvReplaceUI() {
-  const j = _m4SrvRepJob;
-  if (!j) return;
   const fa = (typeof lang !== 'undefined' && lang === 'fa');
-  const pct = Math.max(0, Math.min(100, parseInt(j.percent || 0, 10) || 0));
-  const isDone = !!j.done;
-  const isOK = !!(isDone && j.ok);
-  const stageTxt = isDone
-    ? (isOK ? (fa ? '✔ تموم شد' : '✔ Completed') : (fa ? '⚠️ تموم شد (با هشدار)' : '⚠️ Completed with warnings'))
-    : ((fa && j.stage_fa) ? j.stage_fa : (j.stage || '...'));
-
   const modal = $('m4-srv-rep-modal');
   const dock = $('m4-srv-rep-dock');
-  if (modal) modal.classList.toggle('is-done', isOK);
-  if (dock) dock.classList.toggle('is-done', isOK);
 
-  if ($('m4-srp-title')) {
-    $('m4-srp-title').textContent = isDone
-      ? (fa ? `✔ جایگزینی سرور ${j.server_name || ''} تموم شد` : `✔ ${j.server_name || 'Server'} Replacement Completed`)
-      : (fa ? `🔄 در حال جایگزینی سرور ${j.server_name || ''}` : `🔄 Replacing ${j.server_name || 'Server'}`);
-  }
-  if ($('m4-srp-sub')) {
-    $('m4-srp-sub').textContent = `${j.old_host || ''} ➔ ${j.new_host || ''}`;
-  }
-  if ($('m4-srp-stage')) $('m4-srp-stage').textContent = stageTxt;
-  if ($('m4-srp-pct')) {
-    $('m4-srp-pct').textContent = isDone ? (fa ? 'تموم شد • 100%' : 'Done • 100%') : (pct + '%');
-    $('m4-srp-pct').style.color = isOK ? 'var(--green, #10b981)' : 'var(--accent)';
-  }
-  if ($('m4-srp-fill')) $('m4-srp-fill').style.width = pct + '%';
-  if ($('m4-srp-close')) $('m4-srp-close').style.display = isDone ? 'inline-flex' : 'none';
-  if ($('m4-srp-done-btn')) {
-    $('m4-srp-done-btn').style.display = isDone ? 'inline-flex' : 'none';
-    $('m4-srp-done-btn').textContent = fa ? '✔ بستن' : '✔ Done';
-  }
-  if ($('m4-srp-min2')) {
-    $('m4-srp-min2').style.display = isDone ? 'none' : 'inline-flex';
-    $('m4-srp-min2').textContent = fa ? '🗕 مینیمایز به گوشه صفحه' : '🗕 Minimize';
+  // 1. Render active expanded modal if _m4SrvRepOpenId is open
+  const openEntry = (_m4SrvRepOpenId && _m4SrvRepJobs[String(_m4SrvRepOpenId)]) ? _m4SrvRepJobs[String(_m4SrvRepOpenId)] : null;
+  if (openEntry && !openEntry.minimized && openEntry.job) {
+    const j = openEntry.job;
+    const pct = Math.max(0, Math.min(100, parseInt(j.percent || 0, 10) || 0));
+    const isDone = !!j.done;
+    const isOK = !!(isDone && j.ok);
+    const stageTxt = isDone
+      ? (isOK ? (fa ? '✔ تموم شد' : '✔ Completed') : (fa ? '⚠️ تموم شد (با هشدار)' : '⚠️ Completed with warnings'))
+      : ((fa && j.stage_fa) ? j.stage_fa : (j.stage || '...'));
+
+    if (modal) {
+      modal.classList.add('active');
+      modal.classList.toggle('is-done', isOK);
+    }
+    if ($('m4-srp-title')) {
+      $('m4-srp-title').textContent = isDone
+        ? (fa ? `✔ جایگزینی سرور ${j.server_name || ''} تموم شد` : `✔ ${j.server_name || 'Server'} Completed`)
+        : (fa ? `🔄 در حال پردازش سرور ${j.server_name || ''}` : `🔄 Processing ${j.server_name || 'Server'}`);
+    }
+    if ($('m4-srp-sub')) $('m4-srp-sub').textContent = `${j.old_host || ''} ➔ ${j.new_host || ''}`;
+    if ($('m4-srp-stage')) $('m4-srp-stage').textContent = stageTxt;
+    if ($('m4-srp-pct')) {
+      $('m4-srp-pct').textContent = isDone ? (fa ? 'تموم شد • 100%' : 'Done • 100%') : (pct + '%');
+      $('m4-srp-pct').style.color = isOK ? 'var(--green, #10b981)' : 'var(--accent)';
+    }
+    if ($('m4-srp-fill')) $('m4-srp-fill').style.width = pct + '%';
+    if ($('m4-srp-close')) $('m4-srp-close').style.display = isDone ? 'inline-flex' : 'none';
+    if ($('m4-srp-done-btn')) {
+      $('m4-srp-done-btn').style.display = isDone ? 'inline-flex' : 'none';
+      $('m4-srp-done-btn').textContent = fa ? '✔ بستن' : '✔ Done';
+    }
+    if ($('m4-srp-min2')) {
+      $('m4-srp-min2').style.display = isDone ? 'none' : 'inline-flex';
+      $('m4-srp-min2').textContent = fa ? '🗕 مینیمایز به گوشه چپ' : '🗕 Minimize';
+    }
+    const stepsBox = $('m4-srp-steps');
+    if (stepsBox && Array.isArray(j.steps)) {
+      stepsBox.innerHTML = j.steps.map(st => {
+        const ico = st.state === 'done' ? '✔' : (st.state === 'failed' ? '✖' : (st.state === 'running' ? '⏳' : (st.state === 'skipped' ? '—' : '•')));
+        const stLbl = st.state === 'done' ? (fa ? 'انجام شد' : 'DONE')
+          : (st.state === 'failed' ? (fa ? 'خطا' : 'FAILED')
+          : (st.state === 'running' ? (fa ? 'در حال اجرا...' : 'RUNNING')
+          : (st.state === 'skipped' ? (fa ? 'رد شد' : 'SKIPPED') : (fa ? 'در صف' : 'PENDING'))));
+        const badgeCls = st.state === 'done' ? 'b-iran' : (st.state === 'failed' ? 'b-miss' : (st.state === 'running' ? 'b-foreign' : 'b-miss'));
+        const title = (fa && st.title_fa) ? st.title_fa : (st.title || '');
+        return `<div class="m4-rep-step is-${esc(st.state || 'pending')}">` +
+          `<div style="min-width:0; flex:1;">` +
+            `<div style="font-weight:800;">${ico} ${esc(title)}</div>` +
+            (st.detail ? `<div class="mono hint" style="margin:3px 0 0; font-size:.69rem; word-break:break-all;">${esc(st.detail)}</div>` : '') +
+          `</div>` +
+          `<span class="badge ${badgeCls} mono" style="flex-shrink:0;">${stLbl}</span>` +
+        `</div>`;
+      }).join('');
+    }
+  } else if (modal) {
+    modal.classList.remove('active', 'is-done');
   }
 
-  // Render step-by-step details list
-  const stepsBox = $('m4-srp-steps');
-  if (stepsBox && Array.isArray(j.steps)) {
-    stepsBox.innerHTML = j.steps.map(st => {
-      const ico = st.state === 'done' ? '✔'
-        : (st.state === 'failed' ? '✖'
-        : (st.state === 'running' ? '⏳'
-        : (st.state === 'skipped' ? '—' : '•')));
-      const stLbl = st.state === 'done' ? (fa ? 'انجام شد' : 'DONE')
-        : (st.state === 'failed' ? (fa ? 'خطا' : 'FAILED')
-        : (st.state === 'running' ? (fa ? 'در حال اجرا...' : 'RUNNING')
-        : (st.state === 'skipped' ? (fa ? 'رد شد' : 'SKIPPED') : (fa ? 'در صف' : 'PENDING'))));
-      const badgeCls = st.state === 'done' ? 'b-iran'
-        : (st.state === 'failed' ? 'b-miss'
-        : (st.state === 'running' ? 'b-foreign' : 'b-miss'));
-      const title = (fa && st.title_fa) ? st.title_fa : (st.title || '');
-      return `<div class="m4-rep-step is-${esc(st.state || 'pending')}">` +
-        `<div style="min-width:0; flex:1;">` +
-          `<div style="font-weight:800;">${ico} ${esc(title)}</div>` +
-          (st.detail ? `<div class="mono hint" style="margin:3px 0 0; font-size:.69rem; word-break:break-all;">${esc(st.detail)}</div>` : '') +
-        `</div>` +
-        `<span class="badge ${badgeCls} mono" style="flex-shrink:0;">${stLbl}</span>` +
-      `</div>`;
-    }).join('');
+  // 2. Render stackable bottom-right dock cards for ALL minimized jobs (multiple servers simultaneously!)
+  if (dock) {
+    const minEntries = Object.values(_m4SrvRepJobs).filter(en => en && en.job && (en.minimized || String(en.id) !== String(_m4SrvRepOpenId)));
+    if (!minEntries.length) {
+      dock.classList.remove('show');
+      dock.innerHTML = '';
+      if ($('mc-task-toasts')) $('mc-task-toasts').style.marginBottom = '0px';
+    } else {
+      dock.classList.add('show');
+      if ($('mc-task-toasts')) $('mc-task-toasts').style.marginBottom = (minEntries.length * 76 + 8) + 'px';
+      dock.innerHTML = minEntries.map(en => {
+        const j = en.job;
+        const pct = Math.max(0, Math.min(100, parseInt(j.percent || 0, 10) || 0));
+        const isDone = !!j.done;
+        const isOK = !!(isDone && j.ok);
+        const isErr = !!(isDone && !j.ok);
+        const stageTxt = isDone
+          ? (fa ? 'برای مشاهده جزئیات کلیک کنید' : 'Click to inspect details')
+          : ((fa && j.stage_fa) ? j.stage_fa : (j.stage || '...'));
+        const title = isDone
+          ? (isOK ? `✔ ${j.server_name || 'Server'} • ${fa ? 'تموم شد' : 'Done'}` : `⚠️ ${j.server_name || 'Server'}`)
+          : (j.server_name || ('Server #' + en.id));
+        const pctTxt = isDone ? (fa ? 'تموم شد' : '100%') : (pct + '%');
+        return `<div class="m4-rd-card ${isOK ? 'is-done' : (isErr ? 'is-err' : '')}" onclick="restoreM4SrvReplaceModal('${esc(String(en.id))}')" title="${fa ? 'کلیک برای باز کردن جزئیات' : 'Click to open details'}">
+          <span class="m4-rd-dot"></span>
+          <div class="m4-rd-body">
+            <div class="m4-rd-top">
+              <span style="overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${esc(title)}</span>
+              <span class="mono">${esc(pctTxt)}</span>
+            </div>
+            <div class="m4-rd-sub">${esc(stageTxt)}</div>
+            <div class="m4-rd-mini-track"><div class="m4-rd-mini-fill" style="width:${pct}%;"></div></div>
+          </div>
+          ${isDone ? `<button type="button" class="m4-rd-x" onclick="event.stopPropagation(); closeM4SrvReplaceAll('${esc(String(en.id))}')" title="Dismiss">✕</button>` : ''}
+        </div>`;
+      }).join('');
+    }
   }
-
-  // Update Bottom-Right Corner Dock Card
-  if ($('m4-srd-title')) {
-    $('m4-srd-title').textContent = isDone
-      ? (fa ? `✔ ${j.server_name || 'سرور'} • تموم شد` : `✔ ${j.server_name || 'Server'} • Completed`)
-      : `${j.server_name || 'Server'}`;
-  }
-  if ($('m4-srd-pct')) {
-    $('m4-srd-pct').textContent = isDone ? (fa ? 'تموم شد' : '100%') : (pct + '%');
-  }
-  if ($('m4-srd-sub')) {
-    $('m4-srd-sub').textContent = isDone
-      ? (fa ? 'برای مشاهده جزئیات کلیک کنید' : 'Click to inspect details')
-      : stageTxt;
-  }
-  if ($('m4-srd-fill')) $('m4-srd-fill').style.width = pct + '%';
-  if ($('m4-srd-close')) $('m4-srd-close').style.display = isDone ? 'inline-block' : 'none';
-
-  if (modal) modal.classList.toggle('active', !_m4SrvRepMinimized);
-  if (dock) dock.classList.toggle('show', _m4SrvRepMinimized);
 }
 
 function minimizeM4SrvReplaceModal() {
-  _m4SrvRepMinimized = true;
+  if (_m4SrvRepOpenId && _m4SrvRepJobs[String(_m4SrvRepOpenId)]) {
+    _m4SrvRepJobs[String(_m4SrvRepOpenId)].minimized = true;
+  }
+  _m4SrvRepOpenId = null;
   renderM4SrvReplaceUI();
 }
 
-function restoreM4SrvReplaceModal() {
-  _m4SrvRepMinimized = false;
+function restoreM4SrvReplaceModal(sid) {
+  const key = sid ? String(sid) : Object.keys(_m4SrvRepJobs)[0];
+  if (!key || !_m4SrvRepJobs[key]) return;
+  Object.keys(_m4SrvRepJobs).forEach(k => {
+    _m4SrvRepJobs[k].minimized = (k !== key);
+  });
+  _m4SrvRepOpenId = key;
   renderM4SrvReplaceUI();
 }
 
-function closeM4SrvReplaceAll() {
-  if (_m4SrvRepPollTimer) { clearInterval(_m4SrvRepPollTimer); _m4SrvRepPollTimer = null; }
-  _m4SrvRepJob = null;
-  _m4SrvRepMinimized = false;
-  if ($('m4-srv-rep-modal')) $('m4-srv-rep-modal').classList.remove('active', 'is-done');
-  if ($('m4-srv-rep-dock')) $('m4-srv-rep-dock').classList.remove('show', 'is-done');
+function closeM4SrvReplaceAll(sid) {
+  const key = sid ? String(sid) : (_m4SrvRepOpenId ? String(_m4SrvRepOpenId) : '');
+  if (key && _m4SrvRepJobs[key]) {
+    delete _m4SrvRepJobs[key];
+    if (String(_m4SrvRepOpenId) === key) _m4SrvRepOpenId = null;
+  } else if (!key) {
+    Object.keys(_m4SrvRepJobs).forEach(k => {
+      if (_m4SrvRepJobs[k] && _m4SrvRepJobs[k].job && _m4SrvRepJobs[k].job.done) delete _m4SrvRepJobs[k];
+    });
+    _m4SrvRepOpenId = null;
+  }
+  renderM4SrvReplaceUI();
+  const hasRunning = Object.values(_m4SrvRepJobs).some(en => en && en.job && en.job.running && !en.job.done);
+  if (!hasRunning && _m4SrvRepPollTimer) {
+    clearTimeout(_m4SrvRepPollTimer);
+    _m4SrvRepPollTimer = null;
+  }
+}
+
+function _m4ScheduleSrvRepPoll() {
+  if (_m4SrvRepPollTimer) return;
+  const activeKeys = Object.keys(_m4SrvRepJobs).filter(k => _m4SrvRepJobs[k] && _m4SrvRepJobs[k].job && _m4SrvRepJobs[k].job.running && !_m4SrvRepJobs[k].job.done);
+  if (!activeKeys.length) return;
+  _m4SrvRepPollTimer = setTimeout(async () => {
+    _m4SrvRepPollTimer = null;
+    if (_m4SrvRepPollBusy) { _m4ScheduleSrvRepPoll(); return; }
+    _m4SrvRepPollBusy = true;
+    let anyFinished = false;
+    try {
+      const keys = Object.keys(_m4SrvRepJobs).filter(k => _m4SrvRepJobs[k] && _m4SrvRepJobs[k].job && _m4SrvRepJobs[k].job.running && !_m4SrvRepJobs[k].job.done);
+      for (const sid of keys) {
+        const en = _m4SrvRepJobs[sid];
+        if (!en) continue;
+        const r = await api('api/servers/' + sid + '/replace/live', 'GET', null, 12000).catch(() => null);
+        if (!r || !r.ok || !r.job) continue;
+        en.job = r.job;
+        if (typeof mcTaskUpsert === 'function') {
+          const faR = (typeof lang !== 'undefined' && lang === 'fa');
+          mcTaskUpsert('rep_' + sid, {
+            kind: 'replace',
+            noToast: true,
+            title: (faR ? 'پردازش سرور: ' : 'Server Task: ') + (r.job.server_name || ('#' + sid)),
+            sub: (faR && r.job.stage_fa) ? r.job.stage_fa : (r.job.stage || ''),
+            pct: r.job.percent || 0,
+            state: r.job.running ? 'running' : (r.job.ok ? 'done' : 'error')
+          });
+        }
+        if ((r.job.done || !r.job.running) && !en.doneNotified) {
+          en.doneNotified = true;
+          anyFinished = true;
+          const fa = (typeof lang !== 'undefined' && lang === 'fa');
+          toast(r.job.ok
+            ? (fa ? `✔ عملیات سرور ${r.job.server_name || ''} تموم شد` : `✔ Server ${r.job.server_name || ''} completed`)
+            : (fa ? `⚠️ عملیات سرور ${r.job.server_name || ''} با هشدار تموم شد` : `⚠️ Server ${r.job.server_name || ''} finished with warnings`), !r.job.ok);
+        }
+      }
+      renderM4SrvReplaceUI();
+      if (anyFinished) {
+        if (typeof loadServers === 'function') loadServers();
+        if (typeof loadTunnels === 'function') loadTunnels();
+        if (typeof loadCloudflareStatus === 'function') loadCloudflareStatus(true);
+      }
+    } finally {
+      _m4SrvRepPollBusy = false;
+      _m4ScheduleSrvRepPoll();
+    }
+  }, 500);
 }
 
 function startM4ServerReplaceMonitor(serverId, serverName, initialJob) {
-  if (_m4SrvRepPollTimer) { clearInterval(_m4SrvRepPollTimer); _m4SrvRepPollTimer = null; }
-  _m4SrvRepMinimized = false;
-  _m4SrvRepJob = initialJob || {
-    server_id: serverId,
-    server_name: serverName,
-    running: true,
-    done: false,
-    percent: 5,
-    stage: 'Starting...',
-    stage_fa: 'در حال شروع...',
-    steps: []
+  const sid = String(serverId);
+  // Minimize any previously open server modal into its own dock card (never overwrite it!)
+  if (_m4SrvRepOpenId && _m4SrvRepOpenId !== sid && _m4SrvRepJobs[_m4SrvRepOpenId]) {
+    _m4SrvRepJobs[_m4SrvRepOpenId].minimized = true;
+  }
+  _m4SrvRepJobs[sid] = {
+    id: sid,
+    minimized: false,
+    doneNotified: false,
+    job: initialJob || {
+      server_id: +serverId,
+      server_name: serverName,
+      running: true,
+      done: false,
+      percent: 5,
+      stage: 'Starting...',
+      stage_fa: 'در حال شروع...',
+      steps: []
+    }
   };
+  _m4SrvRepOpenId = sid;
   renderM4SrvReplaceUI();
-
-  _m4SrvRepPollTimer = setInterval(async () => {
-    const r = await api('api/servers/' + serverId + '/replace/live').catch(() => null);
-    if (!r || !r.ok || !r.job) return;
-    _m4SrvRepJob = r.job;
-    renderM4SrvReplaceUI();
-    if (typeof mcTaskUpsert === 'function') {
-      const faR = (typeof lang !== 'undefined' && lang === 'fa');
-      mcTaskUpsert('rep_' + serverId, {
-        kind: 'replace',
-        title: (faR ? 'جایگزینی سرور: ' : 'Replace Server: ') + (r.job.server_name || serverName || ('#' + serverId)),
-        sub: (faR && r.job.stage_fa) ? r.job.stage_fa : (r.job.stage || ''),
-        pct: r.job.percent || 0,
-        state: r.job.running ? 'running' : (r.job.ok ? 'done' : 'error')
-      });
-    }
-    if (r.job.done || !r.job.running) {
-      clearInterval(_m4SrvRepPollTimer);
-      _m4SrvRepPollTimer = null;
-      const fa = (typeof lang !== 'undefined' && lang === 'fa');
-      toast(r.job.ok
-        ? (fa ? `✔ جایگزینی سرور ${r.job.server_name || ''} تموم شد` : `✔ Server ${r.job.server_name || ''} replacement completed`)
-        : (fa ? `⚠️ جایگزینی سرور با هشدار تموم شد` : `⚠️ Server replacement finished with warnings`), !r.job.ok);
-      if (typeof loadServers === 'function') loadServers();
-      if (typeof loadTunnels === 'function') loadTunnels();
-      if (typeof loadCloudflareStatus === 'function') loadCloudflareStatus(true);
-      if (typeof loadM4BinariesStatus === 'function') loadM4BinariesStatus(true, serverId);
-    }
-  }, 850);
+  _m4ScheduleSrvRepPoll();
 }
 </script>
 
@@ -39640,7 +39743,7 @@ function mcNotifyUnadoptedTunnels() {
 
 async function mcBgCheckServersMeta(onlyId, forceRefresh) {
   if (typeof token === 'undefined' || !token) return;
-  if (!onlyId && _mcBgBinBusy) return;
+  if (!onlyId && (_mcBgBinBusy || (typeof isAnyServerJobBusy === 'function' && isAnyServerJobBusy()))) return;
   if (!onlyId) _mcBgBinBusy = true;
   try {
     if (typeof loadM4BinariesStatus === 'function') {
@@ -40150,8 +40253,8 @@ function mcTaskUpsert(id, patch) {
   if (typeof next.pct === 'number') next.pct = Math.max(0, Math.min(100, Math.round(next.pct)));
   if (next.state === 'done' || next.state === 'error') {
     if (next.state === 'done' && next.pct < 100) next.pct = 100;
-    if (!next.hideToastAt) next.hideToastAt = now + (next.state === 'error' ? 7500 : 3800);
-    setTimeout(() => mcRenderActivityCenter(), (next.state === 'error' ? 7700 : 4000));
+    if (!next.hideToastAt) next.hideToastAt = now + (next.state === 'error' ? 4800 : 2000);
+    setTimeout(() => mcRenderActivityCenter(), (next.state === 'error' ? 5000 : 2200));
   } else {
     next.hideToastAt = 0;
   }
@@ -40351,7 +40454,7 @@ function mcRenderActivityCenter() {
   if (toastHost) {
     const keepKeys = new Set();
     if (!drawerOpen) {
-      const visible = allEntries.filter(t => t.state === 'running' || (t.hideToastAt && now < t.hideToastAt));
+      const visible = allEntries.filter(t => !t.noToast && (t.state === 'running' || (t.hideToastAt && now < t.hideToastAt)));
       const visTasks = visible.filter(t => !t.isNote);
       const visNotes = visible.filter(t => t.isNote).slice(0, 2);
 

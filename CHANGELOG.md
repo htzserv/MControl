@@ -1,3 +1,28 @@
+## v1.0.5.26 (Beta)
+- **Unified Fast Left-Side Task Popups (`web/index.html`):**
+  - Pinned both `#m4-srv-rep-dock` and `#mc-task-toasts` physically to the **left side only** (`left: 18px !important; right: auto !important;`) and suppressed duplicate `#mc-task-toasts` cards (`noToast: true`) while `#m4-srv-rep-dock` tracks a server job — eliminating dual left+right popups.
+  - Made task popups significantly faster and snappier: light GPU-friendly blur, `110ms` transitions, faster live polling (`500ms` replace / `450ms` setup), and faster post-completion dismissal (`2.0s`).
+- **Two-Stage Setup & Prerequisites Pipeline (`internal/api/setup.go`):**
+  - Split server installation cleanly into **Stage 1: Tunnel Engines** (`Backhaul`, `Rathole`, `GOST v3`, `Paqet`, `Xray Core`, `Realm` + kernel modules + immediate tunnel restart) and **Stage 2: Prerequisites & Tools** (`curl`, `unzip`, `jq`, `iperf3`, `speedtest`, `APT` — skipping `apt-get update` when OS packages are already present).
+  - Added `engines_only` and `prereqs_only` actions to `POST /api/servers/{id}/setup/live`, plus surgical `ensureSpecificEnginesInstalled` and non-blocking `startBackgroundServerRestSetup` helpers.
+- **Ultra-Fast Smart Server Edit / Replace (`internal/api/server_replace.go`):**
+  - Detects the exact tunnel engine(s) actively used on the edited/replaced server and downloads **ONLY those required engine(s)** in Stage 1 (via direct single-binary/Master cache or targeted extract) before updating DNS and rebuilding tunnels immediately — cutting edit/replace duration from minutes to seconds.
+  - Automatically downloads remaining engines (Stage 1b) and prerequisites (Stage 2) asynchronously in the background after tunnels are back online, and applies Foreign-first deployment order for `gost` tunnels.
+  - Bumped 4-segment Beta version to `1.0.5.26` (Android `versionCode = 56`, PWA cache `mcontrol-pwa-v267`).
+
+## v1.0.5.25 (Beta)
+- **Fix Backup & Restore Credentials, Complete Data & Certificates (`internal/db/backup.go`, `internal/api/api.go`, `internal/api/telegram.go`, `web/index.html`):**
+  - Fixed critical AES-GCM key derivation bug in `decryptWithKey()` (`internal/db/backup.go`): now hashes `.secret.key` with `sha256.Sum256(srcKey)` (matching `db.Open()`), restoring all server passwords, SSH profiles, Cloudflare/Arvan keys, Telegram bot tokens, and Terminal saved hosts cleanly across servers.
+  - Fixed `m4BakSyncFull('rs')` silently downgrading Full Backups without optional `tls.crt` into Partial Restore; added explicit `full=1` flag and restored `users` table + section-specific settings (`ui_server_groups_json`, `term_custom_hosts`, `smart_autofailover_json`, `tunnel_healer_cfg`, `tunnel_healer_log`) in Selective Restore.
+  - Included both Panel SSL certificates (`tls.crt` + `tls.key`) AND all Storage Box certificates/files (`storage-box/...`) in manual and Telegram backups, with full atomic restore (also fixing Telegram restore to use `ReplaceFiles` and clear stale SQLite `-wal`/`-shm` files).
+- **Multi-Server Stackable Minimize Dock & Fix Panel UI Freeze (`web/index.html`):**
+  - Replaced single-job `#m4-srv-rep-dock` state with a multi-server `_m4SrvRepJobs` map + stackable bottom-right dock cards so multiple concurrent server replacements/reinstalls can be minimized, tracked, restored, or dismissed independently without getting stuck.
+  - Replaced overlapping `setInterval` polling with a single non-overlapping coalesced poller, paused heavy background probes (`backgroundProbeServers`, `syncServersQuiet`, `mcBgCheckServersMeta`) while server jobs are active, throttled license polling (`4s` → `15s`), and added safe `AbortController` timeouts so the browser's 6-connection pool never freezes.
+- **Edit Server `Enter` Key & Seamless Previous-Password Reuse (`web/index.html`, `internal/api/server_replace.go`, `internal/api/api.go`):**
+  - Added `Enter` key submission across all fields in `#m4-edit-srv-modal` (`Name`, `IP`, `Username`, `Password`, `Saved Profile`) with double-submit protection.
+  - Leaving the password field blank and pressing `Enter` seamlessly reuses the server's existing stored SSH password without requiring re-entry.
+  - Bumped 4-segment Beta version to `1.0.5.25` (Android `versionCode = 55`, PWA cache `mcontrol-pwa-v266`).
+
 ## v1.0.5.24 (Beta)
 - **Remove Xray Direct Tunnel Engine Completely (`internal/api/tunnels.go`, `internal/api/ops.go`, `internal/api/smart_tunnel.go`, `internal/api/msmart.go`, `web/index.html`):**
   - Removed the `xray` tunnel engine from backend deployment, Live Tunnel Editor, Smart Tunnel, MSmart Benchmark, `+ New Tunnel` (re-ranked `#1–#7`), Wizard, and tunnel badge styles while keeping `xray` Core intact for Master Outbound.

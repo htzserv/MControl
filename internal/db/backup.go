@@ -3,21 +3,22 @@ package db
 import (
 	"crypto/aes"
 	"crypto/cipher"
+	"crypto/sha256"
 	"database/sql"
 	"encoding/base64"
 	"fmt"
 	"strings"
 )
 
-func decryptWithKey(key []byte, encoded string) (string, error) {
-	if len(key) < 32 || encoded == "" {
+func decryptWithRawKey32(key32 []byte, encoded string) (string, error) {
+	if len(key32) < 32 || encoded == "" {
 		return "", fmt.Errorf("invalid key or empty ciphertext")
 	}
 	raw, err := base64.StdEncoding.DecodeString(encoded)
 	if err != nil {
 		return "", err
 	}
-	block, err := aes.NewCipher(key[:32])
+	block, err := aes.NewCipher(key32[:32])
 	if err != nil {
 		return "", err
 	}
@@ -36,6 +37,19 @@ func decryptWithKey(key []byte, encoded string) (string, error) {
 	return string(pt), nil
 }
 
+// decryptWithKey derives the exact SHA-256 AES key used by Store.Open() from raw .secret.key bytes,
+// falling back to raw key[:32] for legacy compatibility.
+func decryptWithKey(key []byte, encoded string) (string, error) {
+	if len(key) < 32 || encoded == "" {
+		return "", fmt.Errorf("invalid key or empty ciphertext")
+	}
+	derived := sha256.Sum256(key)
+	if pt, err := decryptWithRawKey32(derived[:], encoded); err == nil {
+		return pt, nil
+	}
+	return decryptWithRawKey32(key[:32], encoded)
+}
+
 // PruneSnapshotForSections opens a temporary snapshot SQLite file and deletes
 // rows from tables that do NOT belong to the requested backup sections.
 func PruneSnapshotForSections(snapPath string, secs map[string]bool) error {
@@ -45,10 +59,11 @@ func PruneSnapshotForSections(snapPath string, secs map[string]bool) error {
 	}
 	defer tmp.Close()
 
-	// Always remove users table from partial backups for safety
-	_, _ = tmp.Exec(`DELETE FROM users`)
 	_, _ = tmp.Exec(`DELETE FROM metrics_history`)
 
+	if !secs["settings"] {
+		_, _ = tmp.Exec(`DELETE FROM users`)
+	}
 	if !secs["servers"] {
 		_, _ = tmp.Exec(`DELETE FROM servers`)
 		_, _ = tmp.Exec(`DELETE FROM ssh_profiles`)
@@ -64,8 +79,15 @@ func PruneSnapshotForSections(snapPath string, secs map[string]bool) error {
 		_, _ = tmp.Exec(`DELETE FROM monitor_incidents`)
 	}
 	if !secs["settings"] {
+		var keepKeys []string
 		if secs["servers"] {
-			_, _ = tmp.Exec(`DELETE FROM settings WHERE key != 'ui_server_groups_json'`)
+			keepKeys = append(keepKeys, "'ui_server_groups_json'", "'term_custom_hosts'", "'agent_cert_pins_json'")
+		}
+		if secs["tunnels"] {
+			keepKeys = append(keepKeys, "'smart_autofailover_json'", "'tunnel_healer_cfg'", "'tunnel_healer_log'")
+		}
+		if len(keepKeys) > 0 {
+			_, _ = tmp.Exec(`DELETE FROM settings WHERE key NOT IN (` + strings.Join(keepKeys, ",") + `)`)
 		} else {
 			_, _ = tmp.Exec(`DELETE FROM settings`)
 		}
@@ -86,15 +108,35 @@ func (s *Store) SelectiveRestore(srcDBPath string, srcKey []byte, secs map[strin
 	}
 	defer src.Close()
 
-	needReencrypt := len(srcKey) >= 32 && string(srcKey[:32]) != string(s.encKey)
+	needReencrypt := false
+	if len(srcKey) >= 32 {
+		srcHash := sha256.Sum256(srcKey)
+		needReencrypt = string(srcHash[:]) != string(s.encKey)
+	}
 
-	copyTable := func(tx *sql.Tx, table string) error {
-		// Check table exists in source DB
+	reencryptVal := func(v string) string {
+		if !needReencrypt || v == "" {
+			return v
+		}
+		if plain, derr := decryptWithKey(srcKey, v); derr == nil {
+			if reenc, eerr := s.Encrypt(plain); eerr == nil {
+				return reenc
+			}
+		}
+		return v
+	}
+
+	copyTable := func(tx *sql.Tx, table string, skipIfEmpty bool) error {
 		var name string
 		if err := src.QueryRow(`SELECT name FROM sqlite_master WHERE type='table' AND name=?`, table).Scan(&name); err != nil {
 			return nil
 		}
-		// Intersect source columns and destination columns so schema upgrades stay compatible
+		if skipIfEmpty {
+			var cnt int
+			if err := src.QueryRow(`SELECT COUNT(*) FROM ` + table).Scan(&cnt); err != nil || cnt == 0 {
+				return nil
+			}
+		}
 		srcCols := map[string]bool{}
 		rows, err := src.Query(`PRAGMA table_info(` + table + `)`)
 		if err != nil {
@@ -164,16 +206,11 @@ func (s *Store) SelectiveRestore(srcDBPath string, srcKey []byte, secs map[strin
 			if err := sRows.Scan(ptrs...); err != nil {
 				return err
 			}
-			// Re-encrypt *_enc columns if migrating from another master key
 			if needReencrypt {
 				for i, c := range cols {
 					if strings.HasSuffix(c, "_enc") {
 						if str, ok := vals[i].(string); ok && str != "" {
-							if plain, derr := decryptWithKey(srcKey, str); derr == nil {
-								if reenc, eerr := s.Encrypt(plain); eerr == nil {
-									vals[i] = reenc
-								}
-							}
+							vals[i] = reencryptVal(str)
 						}
 					}
 				}
@@ -185,6 +222,14 @@ func (s *Store) SelectiveRestore(srcDBPath string, srcKey []byte, secs map[strin
 		return sRows.Err()
 	}
 
+	copySettingKey := func(tx *sql.Tx, key string) {
+		var val string
+		if err := src.QueryRow(`SELECT value FROM settings WHERE key=?`, key).Scan(&val); err == nil && val != "" {
+			val = reencryptVal(val)
+			_, _ = tx.Exec(`INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)`, key, val)
+		}
+	}
+
 	tx, err := s.db.Begin()
 	if err != nil {
 		return nil, err
@@ -194,37 +239,38 @@ func (s *Store) SelectiveRestore(srcDBPath string, srcKey []byte, secs map[strin
 	restored := []string{}
 
 	if secs["servers"] {
-		if err := copyTable(tx, "servers"); err != nil {
+		if err := copyTable(tx, "servers", false); err != nil {
 			return nil, fmt.Errorf("restore servers: %w", err)
 		}
-		if err := copyTable(tx, "ssh_profiles"); err != nil {
+		if err := copyTable(tx, "ssh_profiles", false); err != nil {
 			return nil, fmt.Errorf("restore ssh_profiles: %w", err)
 		}
-		// Also restore custom server flag-dock groups alongside servers
-		var grpVal string
-		if err := src.QueryRow(`SELECT value FROM settings WHERE key='ui_server_groups_json'`).Scan(&grpVal); err == nil && grpVal != "" {
-			_, _ = tx.Exec(`INSERT OR REPLACE INTO settings (key, value) VALUES ('ui_server_groups_json', ?)`, grpVal)
-		}
+		copySettingKey(tx, "ui_server_groups_json")
+		copySettingKey(tx, "term_custom_hosts")
+		copySettingKey(tx, "agent_cert_pins_json")
 		restored = append(restored, "servers")
 	}
 
 	if secs["tunnels"] {
-		if err := copyTable(tx, "tunnels"); err != nil {
+		if err := copyTable(tx, "tunnels", false); err != nil {
 			return nil, fmt.Errorf("restore tunnels: %w", err)
 		}
-		if err := copyTable(tx, "port_profiles"); err != nil {
+		if err := copyTable(tx, "port_profiles", false); err != nil {
 			return nil, fmt.Errorf("restore port_profiles: %w", err)
 		}
-		_ = copyTable(tx, "benchmark_runs")
+		_ = copyTable(tx, "benchmark_runs", false)
+		copySettingKey(tx, "smart_autofailover_json")
+		copySettingKey(tx, "tunnel_healer_cfg")
+		copySettingKey(tx, "tunnel_healer_log")
 		restored = append(restored, "tunnels")
 	}
 
 	if secs["monitors"] {
-		if err := copyTable(tx, "monitors"); err != nil {
+		if err := copyTable(tx, "monitors", false); err != nil {
 			return nil, fmt.Errorf("restore monitors: %w", err)
 		}
-		_ = copyTable(tx, "monitor_beats")
-		_ = copyTable(tx, "monitor_incidents")
+		_ = copyTable(tx, "monitor_beats", false)
+		_ = copyTable(tx, "monitor_incidents", false)
 		restored = append(restored, "monitors")
 	}
 
@@ -252,19 +298,15 @@ func (s *Store) SelectiveRestore(srcDBPath string, srcKey []byte, secs map[strin
 				if skipKeys[k] {
 					continue
 				}
-				if needReencrypt && v != "" {
-					if plain, derr := decryptWithKey(srcKey, v); derr == nil {
-						if reenc, eerr := s.Encrypt(plain); eerr == nil {
-							v = reenc
-						}
-					}
-				}
+				v = reencryptVal(v)
 				if _, err := tx.Exec(`INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)`, k, v); err != nil {
 					rows.Close()
 					return nil, fmt.Errorf("restore setting %s: %w", k, err)
 				}
 			}
 			rows.Close()
+			// Also restore panel login users if present in backup (skipIfEmpty=true so we never lock out admin)
+			_ = copyTable(tx, "users", true)
 			restored = append(restored, "settings")
 		}
 	}

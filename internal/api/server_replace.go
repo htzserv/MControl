@@ -194,18 +194,49 @@ func (h *Handler) handleServerReplaceLiveStart(w http.ResponseWriter, r *http.Re
 		}
 	}
 
+	// Inspect all non-deleted tunnels attached to this server to determine which engine(s) are ACTUALLY needed in Stage 1
 	var linkedTuns []db.Tunnel
-	if req.RebuildTunnels || req.DeleteTunnels {
-		if allTuns, terr := h.store.ListTunnels(); terr == nil {
-			for _, tu := range allTuns {
-				if tu.Status == "deleted" {
-					continue
-				}
-				if tu.IranServerID == id || tu.ForeignServerID == id {
+	neededEngSet := map[string]bool{}
+	var neededEngines []string
+	needKernel := false
+	if allTuns, terr := h.store.ListTunnels(); terr == nil {
+		for _, tu := range allTuns {
+			if tu.Status == "deleted" {
+				continue
+			}
+			if tu.IranServerID == id || tu.ForeignServerID == id {
+				if req.RebuildTunnels || req.DeleteTunnels {
 					linkedTuns = append(linkedTuns, tu)
+				}
+				if !req.DeleteTunnels || req.RebuildTunnels {
+					engLow := strings.ToLower(strings.TrimSpace(tu.Engine))
+					switch engLow {
+					case "backhaul", "rathole", "gost", "paqet":
+						if !neededEngSet[engLow] {
+							neededEngSet[engLow] = true
+							neededEngines = append(neededEngines, engLow)
+						}
+					case "gre", "ip6gre", "ipip", "vxlan", "wireguard":
+						needKernel = true
+					}
 				}
 			}
 		}
+	}
+
+	coresTitleEn := "Stage 1: Required tunnel engine(s) — rest in background"
+	coresTitleFa := "مرحله ۱: نصب موتور(های) مورد نیاز تانل — بقیه در پس‌زمینه"
+	if len(neededEngines) > 0 {
+		upperList := make([]string, len(neededEngines))
+		for i, k := range neededEngines {
+			upperList[i] = strings.ToUpper(k)
+		}
+		joined := strings.Join(upperList, ", ")
+		coresTitleEn = fmt.Sprintf("Stage 1: Install needed engine (%s) — rest in background", joined)
+		coresTitleFa = fmt.Sprintf("مرحله ۱: نصب سریع موتور مورد نیاز (%s) — بقیه در پس‌زمینه", joined)
+	} else if needKernel {
+		coresTitleEn = "Stage 1: Enable kernel tunnel modules — rest in background"
+		coresTitleFa = "مرحله ۱: فعال‌سازی ماژول‌های کرنل — بقیه در پس‌زمینه"
 	}
 
 	steps := []ServerReplaceStep{
@@ -226,8 +257,8 @@ func (h *Handler) handleServerReplaceLiveStart(w http.ResponseWriter, r *http.Re
 		{
 			Key:     "srv_cores",
 			Kind:    "server",
-			Title:   "Install & verify tunnel cores (Backhaul, Rathole, Paqet, Xray, Kernel)",
-			TitleFa: "نصب و تایید هسته‌های تانل (Backhaul, Rathole, Paqet, Xray, Kernel)",
+			Title:   coresTitleEn,
+			TitleFa: coresTitleFa,
 			State:   "pending",
 		},
 	}
@@ -305,7 +336,7 @@ func (h *Handler) handleServerReplaceLiveStart(w http.ResponseWriter, r *http.Re
 	snap := cloneServerReplaceJob(job)
 	h.srvReplaceMu.Unlock()
 
-	go h.executeServerReplaceLiveJob(id, oldSrv, req.serverReq, endpointChanged, req.UpdateDomains, matchedRecs, req.RebuildTunnels, req.DeleteTunnels, linkedTuns, job)
+	go h.executeServerReplaceLiveJob(id, oldSrv, req.serverReq, endpointChanged, neededEngines, needKernel, req.UpdateDomains, matchedRecs, req.RebuildTunnels, req.DeleteTunnels, linkedTuns, job)
 
 	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "job": snap})
 }
@@ -315,6 +346,8 @@ func (h *Handler) executeServerReplaceLiveJob(
 	oldSrv *db.Server,
 	req serverReq,
 	endpointChanged bool,
+	neededEngines []string,
+	needKernel bool,
 	updateDomains bool,
 	matchedRecs []cfDNSRecord,
 	rebuildTunnels bool,
@@ -464,37 +497,57 @@ func (h *Handler) executeServerReplaceLiveJob(
 		}
 	}
 
-	// Step 1c (ALWAYS FORCED when replacing server or any core is missing): Install & verify all tunnel cores + kernel tweaks!
+	// Step 1c (FAST STAGE 1): Install ONLY the engine(s) actively used on this server; queue remaining engines & prereqs in background!
 	setStep("srv_cores", "running", "")
-	updJob(func(j *ServerReplaceJob) {
-		j.Percent = 26
-		j.Stage = "Checking & installing tunnel cores on new server..."
-		j.StageFa = "در حال بررسی و نصب هسته‌های تانل روی سرور جدید..."
-	})
 	if updatedSrv == nil {
 		updatedSrv, _ = h.store.GetServerWithSecret(id)
 	}
-	needCores := endpointChanged
-	if !needCores && updatedSrv != nil {
-		latest := h.fetchManifestVersionsCached(false)
-		bi := h.inspectOneServerBins(updatedSrv, latest)
-		if !bi.Checked || bi.NeedsUpdate || len(bi.Missing) > 0 || !bi.Installed["backhaul"] || !bi.Installed["rathole"] || !bi.Installed["paqet"] || !bi.Installed["kernel"] {
-			needCores = true
+	stage1Installed := map[string]bool{}
+	triggerBgStage2 := endpointChanged
+
+	var missingNeeded []string
+	if updatedSrv != nil && (len(neededEngines) > 0 || needKernel) {
+		if endpointChanged {
+			missingNeeded = append([]string(nil), neededEngines...)
+		} else {
+			latest := h.fetchManifestVersionsCached(false)
+			bi := h.inspectOneServerBins(updatedSrv, latest)
+			for _, ek := range neededEngines {
+				if !bi.Checked || !bi.Installed[ek] {
+					missingNeeded = append(missingNeeded, ek)
+				} else {
+					stage1Installed[ek] = true
+				}
+			}
+			if !bi.Checked || len(bi.Missing) > 0 || bi.NeedsUpdate {
+				triggerBgStage2 = true
+			}
 		}
 	}
-	if !needCores {
-		setStep("srv_cores", "done", "All tunnel cores already up to date")
-	} else if updatedSrv != nil {
-		okCnt, failCnt, usedSrc, coreErr := h.ensureServerCoresInstalled(updatedSrv, func(st, stFa string) {
+
+	if updatedSrv == nil {
+		setStep("srv_cores", "skipped", "Server record unavailable")
+	} else if len(missingNeeded) == 0 && !needKernel {
+		if triggerBgStage2 {
+			setStep("srv_cores", "done", "Ready — remaining engines & prerequisites queued in background")
+		} else {
+			setStep("srv_cores", "done", "Required tunnel engine(s) already installed")
+		}
+	} else {
+		updJob(func(j *ServerReplaceJob) {
+			j.Percent = 28
+			j.Stage = "Stage 1: Installing required tunnel engine(s)..."
+			j.StageFa = "مرحله ۱: نصب سریع موتور(های) مورد نیاز تانل..."
+		})
+		okCnt, failCnt, usedSrc, coreErr := h.ensureSpecificEnginesInstalled(updatedSrv, missingNeeded, needKernel, func(st, stFa string) {
 			updJob(func(j *ServerReplaceJob) {
 				j.Stage = st
 				j.StageFa = stFa
 			})
 		})
-		// One automatic retry if the first pass failed (e.g. fresh VPS apt lock or transient network blip)
-		if (coreErr != nil || okCnt == 0) {
-			time.Sleep(1500 * time.Millisecond)
-			okCnt, failCnt, usedSrc, coreErr = h.ensureServerCoresInstalled(updatedSrv, func(st, stFa string) {
+		if coreErr != nil || okCnt == 0 {
+			time.Sleep(1200 * time.Millisecond)
+			okCnt, failCnt, usedSrc, coreErr = h.ensureSpecificEnginesInstalled(updatedSrv, missingNeeded, needKernel, func(st, stFa string) {
 				updJob(func(j *ServerReplaceJob) {
 					j.Stage = "Retry: " + st
 					j.StageFa = "تلاش مجدد: " + stFa
@@ -503,16 +556,19 @@ func (h *Handler) executeServerReplaceLiveJob(
 		}
 		h.invalidateServerBinCache(id)
 		if coreErr != nil || okCnt == 0 {
-			errMsg := "failed to install tunnel cores"
+			errMsg := "failed to install required engine(s)"
 			if coreErr != nil {
 				errMsg = coreErr.Error()
 			}
 			setStep("srv_cores", "failed", errMsg)
-			warnErrs = append(warnErrs, "Tunnel Cores: "+errMsg)
+			warnErrs = append(warnErrs, "Stage 1 Engine: "+errMsg)
 		} else {
-			det := fmt.Sprintf("%d/%d cores installed (%s)", okCnt, okCnt+failCnt, usedSrc)
-			if failCnt > 0 {
-				warnErrs = append(warnErrs, fmt.Sprintf("Tunnel Cores: %d engine(s) had warnings", failCnt))
+			for _, ek := range missingNeeded {
+				stage1Installed[ek] = true
+			}
+			det := fmt.Sprintf("Stage 1 ready (%s) — remaining engines & prereqs in background", usedSrc)
+			if len(missingNeeded) > 0 {
+				det = fmt.Sprintf("%d/%d needed engine(s) ready (%s) — rest in background", okCnt, okCnt+failCnt, usedSrc)
 			}
 			setStep("srv_cores", "done", det)
 		}
@@ -702,12 +758,19 @@ systemctl daemon-reload 2>/dev/null || true`, unit, unit, unit, ifName, ifName, 
 				_ = h.store.UpdateTunnelStatus(tu.ID, "deploying", "")
 				iranCmd, forCmd := buildTunnelDeployScripts(&tu, iranSrv, forSrv, portList, h.panelInstanceID())
 
-				var wg sync.WaitGroup
 				var resIran, resFor sshclient.Result
-				wg.Add(2)
-				go func() { defer wg.Done(); resIran = h.runOnServer(iranSrv, iranCmd, 60*time.Second) }()
-				go func() { defer wg.Done(); resFor = h.runOnServer(forSrv, forCmd, 60*time.Second) }()
-				wg.Wait()
+				if tu.Engine == "gost" {
+					resFor = h.runOnServer(forSrv, forCmd, 60*time.Second)
+					if resFor.Err == nil {
+						resIran = h.runOnServer(iranSrv, iranCmd, 60*time.Second)
+					}
+				} else {
+					var wg sync.WaitGroup
+					wg.Add(2)
+					go func() { defer wg.Done(); resIran = h.runOnServer(iranSrv, iranCmd, 60*time.Second) }()
+					go func() { defer wg.Done(); resFor = h.runOnServer(forSrv, forCmd, 60*time.Second) }()
+					wg.Wait()
+				}
 
 				var tErrs []string
 				if resIran.Err != nil {
@@ -734,8 +797,11 @@ systemctl daemon-reload 2>/dev/null || true`, unit, unit, unit, ifName, ifName, 
 		}
 	}
 
-	log.Printf("server #%d replaced (%s -> %s): tunnels=%d/%d domains=%d/%d",
-		id, oldSrv.Host, req.Host, job.TunnelsRebuilt, job.TunnelsTotal, job.DomainsUpdated, job.DomainsTotal)
+	if triggerBgStage2 && updatedSrv != nil {
+		h.startBackgroundServerRestSetup(updatedSrv, stage1Installed)
+	}
+	log.Printf("server #%d replaced (%s -> %s): tunnels=%d/%d domains=%d/%d (bg_stage2=%v)",
+		id, oldSrv.Host, req.Host, job.TunnelsRebuilt, job.TunnelsTotal, job.DomainsUpdated, job.DomainsTotal, triggerBgStage2)
 
 	errSummary := strings.Join(warnErrs, " | ")
 	updJob(func(j *ServerReplaceJob) {

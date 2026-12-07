@@ -1778,19 +1778,32 @@ type liveEngineSpec struct {
 	Label string
 }
 
-var allLiveEngineSpecs = []liveEngineSpec{
+var stage1EngineSpecs = []liveEngineSpec{
 	{Key: "backhaul", Bin: "bh", Label: "Backhaul"},
-	{Key: "xray", Bin: "xray", Label: "Xray Core"},
 	{Key: "rathole", Bin: "rathole", Label: "Rathole"},
-	{Key: "paqet", Bin: "paqet", Label: "Paqet"},
-	{Key: "realm", Bin: "realm", Label: "Realm"},
 	{Key: "gost", Bin: "gost", Label: "GOST v3"},
+	{Key: "paqet", Bin: "paqet", Label: "Paqet"},
+	{Key: "xray", Bin: "xray", Label: "Xray Core"},
+	{Key: "realm", Bin: "realm", Label: "Realm"},
+}
+
+var stage2PrereqSpecs = []liveEngineSpec{
 	{Key: "curl", Bin: "curl", Label: "curl"},
 	{Key: "unzip", Bin: "unzip", Label: "unzip"},
-	{Key: "apt", Bin: "apt", Label: "APT"},
 	{Key: "jq", Bin: "jq", Label: "jq"},
 	{Key: "iperf3", Bin: "iperf3", Label: "iperf3"},
 	{Key: "speedtest", Bin: "speedtest", Label: "Speedtest"},
+	{Key: "apt", Bin: "apt", Label: "APT"},
+}
+
+var allLiveEngineSpecs = append(append([]liveEngineSpec(nil), stage1EngineSpecs...), stage2PrereqSpecs...)
+
+func isStage1TunnelEngine(key string) bool {
+	switch strings.ToLower(strings.TrimSpace(key)) {
+	case "backhaul", "bh", "rathole", "gost", "paqet", "xray", "realm":
+		return true
+	}
+	return false
 }
 
 func cloneLiveSetupJob(src *ServerLiveSetupJob) *ServerLiveSetupJob {
@@ -1857,8 +1870,8 @@ func (h *Handler) handleServerSetupLiveStart(w http.ResponseWriter, r *http.Requ
 	if action == "" || action == "all" {
 		action = "bundle"
 	}
-	if action != "bundle" && action != "fresh" && action != "engine" && action != "update" {
-		fail(w, http.StatusBadRequest, "live setup action must be bundle, fresh, update, or engine")
+	if action != "bundle" && action != "fresh" && action != "engine" && action != "update" && action != "engines_only" && action != "prereqs_only" {
+		fail(w, http.StatusBadRequest, "live setup action must be bundle, fresh, update, engines_only, prereqs_only, or engine")
 		return
 	}
 
@@ -1923,6 +1936,10 @@ func (h *Handler) handleServerSetupLiveStart(w http.ResponseWriter, r *http.Requ
 			})
 			return
 		}
+	} else if action == "engines_only" {
+		specs = append(specs, stage1EngineSpecs...)
+	} else if action == "prereqs_only" {
+		specs = append(specs, stage2PrereqSpecs...)
 	} else {
 		specs = append(specs, allLiveEngineSpecs...)
 	}
@@ -2166,18 +2183,50 @@ hash -r 2>/dev/null || true`, stageDir)
 		_ = h.runOnServer(srv, wipeCmd, 20*time.Second)
 	}
 
-	// Step 3: Install EACH engine truly ONE BY ONE with live status & independent fault tolerance!
+	// Step 3: Two-Stage Installation — Stage 1: Tunnel Engines (priority), Stage 2: Prerequisites & Tools
+	hasStage1, hasStage2 := false, false
+	for _, sp := range specs {
+		if isStage1TunnelEngine(sp.Key) {
+			hasStage1 = true
+		} else {
+			hasStage2 = true
+		}
+	}
+	twoStage := hasStage1 && hasStage2
+	kernelDoneEarly := false
+
 	total := len(specs)
 	okCnt, failCnt := 0, 0
 	updatedEngines := map[string]bool{}
 	for i, sp := range specs {
+		// Transition from Stage 1 (Tunnel Engines) to Stage 2 (Prerequisites): enable kernel modules immediately so tunnels are ready!
+		if twoStage && !kernelDoneEarly && !isStage1TunnelEngine(sp.Key) {
+			kernelDoneEarly = true
+			if action != "engine" && action != "update" && action != "prereqs_only" {
+				updateJob(func(j *ServerLiveSetupJob) {
+					j.Stage = "Stage 1/2 complete — configuring kernel modules..."
+					j.StageFa = "مرحله ۱/۲ (موتورها) تمام شد — تنظیم ماژول‌های کرنل..."
+				})
+				_ = h.runOnServer(srv, kernelModulesCmd+"\nsysctl -w net.ipv6.bindv6only=0 >/dev/null 2>&1 || true", 20*time.Second)
+			}
+		}
 		startPct := 24 + int(float64(i)/float64(total)*62)
 		endPct := 24 + int(float64(i+1)/float64(total)*62)
+		stPrefixEn, stPrefixFa := "", ""
+		if twoStage {
+			if isStage1TunnelEngine(sp.Key) {
+				stPrefixEn = "Stage 1/2 (Engines): "
+				stPrefixFa = "مرحله ۱/۲ (موتورها): "
+			} else {
+				stPrefixEn = "Stage 2/2 (Prerequisites): "
+				stPrefixFa = "مرحله ۲/۲ (پیش‌نیازها): "
+			}
+		}
 		updateJob(func(j *ServerLiveSetupJob) {
 			j.Percent = startPct
 			j.CurrentEngine = sp.Key
-			j.Stage = fmt.Sprintf("Installing %s (%d/%d)...", sp.Label, i+1, total)
-			j.StageFa = fmt.Sprintf("در حال نصب %s (%d از %d)...", sp.Label, i+1, total)
+			j.Stage = fmt.Sprintf("%sInstalling %s (%d/%d)...", stPrefixEn, sp.Label, i+1, total)
+			j.StageFa = fmt.Sprintf("%sدر حال نصب %s (%d از %d)...", stPrefixFa, sp.Label, i+1, total)
 			if es := j.Engines[sp.Key]; es != nil {
 				es.State = "installing"
 			}
@@ -2218,17 +2267,21 @@ fi`, sshclient.ShQuote(secU))
 			aptCmd := `export DEBIAN_FRONTEND=noninteractive
 APT_OPTS="-o Acquire::ForceIPv4=true -o Acquire::http::Timeout=8 -o Acquire::https::Timeout=8 -o Acquire::Retries=1 -o Dpkg::Options::=--force-confold"
 if command -v apt-get >/dev/null 2>&1; then
-  timeout 12 dpkg --configure -a >/dev/null 2>&1 || true
-  timeout 18 apt-get $APT_OPTS update -qq >/dev/null 2>&1 || true
   MISSING=""
   for pkg in ca-certificates curl unzip jq iproute2 iptables socat; do
     dpkg -s "$pkg" >/dev/null 2>&1 || MISSING="$MISSING $pkg"
   done
-  if [ -n "$MISSING" ]; then
-    timeout 25 apt-get $APT_OPTS install -y -qq $MISSING >/dev/null 2>&1 || true
-  fi
-  if ! ldconfig -p 2>/dev/null | grep -q 'libssl\.so\.3'; then
-    timeout 20 apt-get $APT_OPTS install -y -qq libssl3 >/dev/null 2>&1 || timeout 20 apt-get $APT_OPTS install -y -qq libssl3t64 >/dev/null 2>&1 || true
+  NEED_SSL=0
+  ldconfig -p 2>/dev/null | grep -q 'libssl\.so\.3' || NEED_SSL=1
+  if [ -n "$MISSING" ] || [ "$NEED_SSL" = "1" ]; then
+    timeout 12 dpkg --configure -a >/dev/null 2>&1 || true
+    timeout 18 apt-get $APT_OPTS update -qq >/dev/null 2>&1 || true
+    if [ -n "$MISSING" ]; then
+      timeout 25 apt-get $APT_OPTS install -y -qq $MISSING >/dev/null 2>&1 || true
+    fi
+    if [ "$NEED_SSL" = "1" ]; then
+      timeout 20 apt-get $APT_OPTS install -y -qq libssl3 >/dev/null 2>&1 || timeout 20 apt-get $APT_OPTS install -y -qq libssl3t64 >/dev/null 2>&1 || true
+    fi
   fi
   VER=$(apt-get --version 2>&1 | head -n 1 | grep -oE '[0-9]+\.[0-9]+(\.[0-9]+)?' | head -n 1)
   echo "MC_ENG_OK|${VER:-OK}"
@@ -2427,8 +2480,8 @@ fi
 		})
 	}
 
-	// Step 4: Kernel modules & sysctl
-	if action != "engine" && action != "update" {
+	// Step 4: Kernel modules & sysctl (skip if already applied right after Stage 1 engines)
+	if !kernelDoneEarly && action != "engine" && action != "update" && action != "prereqs_only" {
 		updateJob(func(j *ServerLiveSetupJob) {
 			j.Percent = 89
 			j.CurrentEngine = ""
@@ -2633,3 +2686,144 @@ func (h *Handler) ensureServerCoresInstalled(srv *db.Server, onStage func(stage,
 	}
 	return okCnt, failCnt, usedSrc, nil
 }
+
+// ensureSpecificEnginesInstalled installs ONLY the active tunnel engine(s) needed by a server right now (Stage 1 fast path),
+// avoiding slow full-bundle APT/prereqs installs during Edit/Replace Server.
+func (h *Handler) ensureSpecificEnginesInstalled(srv *db.Server, engineKeys []string, needKernel bool, onStage func(stage, stageFa string)) (int, int, string, error) {
+	if srv == nil {
+		return 0, 0, "", fmt.Errorf("server is nil")
+	}
+	want := map[string]bool{}
+	for _, k := range engineKeys {
+		ek := strings.ToLower(strings.TrimSpace(k))
+		if ek == "bh" {
+			ek = "backhaul"
+		}
+		if ek != "" {
+			want[ek] = true
+		}
+	}
+	var specs []liveEngineSpec
+	for _, sp := range stage1EngineSpecs {
+		if want[sp.Key] {
+			specs = append(specs, sp)
+		}
+	}
+
+	if len(specs) == 0 {
+		if needKernel {
+			if onStage != nil {
+				onStage("Stage 1: Loading kernel tunnel modules...", "مرحله ۱: فعال‌سازی ماژول‌های کرنل تانل...")
+			}
+			_ = h.runOnServer(srv, kernelModulesCmd+"\nsysctl -w net.ipv6.bindv6only=0 >/dev/null 2>&1 || true", 20*time.Second)
+		}
+		return 1, 0, "kernel", nil
+	}
+
+	order := make([]string, 0, len(specs))
+	engMap := make(map[string]*LiveEngineState, len(specs))
+	for _, sp := range specs {
+		order = append(order, sp.Key)
+		engMap[sp.Key] = &LiveEngineState{Key: sp.Key, Label: sp.Label, State: "pending"}
+	}
+	now := time.Now().Unix()
+	tmpJob := &ServerLiveSetupJob{
+		ServerID:     srv.ID,
+		Action:       "update",
+		Running:      true,
+		Percent:      10,
+		Stage:        "Stage 1: Installing required tunnel engine(s)...",
+		StageFa:      "مرحله ۱: نصب سریع موتور(های) مورد نیاز تانل...",
+		EnginesOrder: order,
+		Engines:      engMap,
+		StartedAt:    now,
+		UpdatedAt:    now,
+	}
+
+	stopPoll := make(chan struct{})
+	if onStage != nil {
+		go func() {
+			tk := time.NewTicker(450 * time.Millisecond)
+			defer tk.Stop()
+			last := ""
+			for {
+				select {
+				case <-stopPoll:
+					return
+				case <-tk.C:
+					h.liveSetupMu.Lock()
+					st, stFa := tmpJob.Stage, tmpJob.StageFa
+					h.liveSetupMu.Unlock()
+					if st != "" && st != last {
+						last = st
+						onStage(st, stFa)
+					}
+				}
+			}
+		}()
+	}
+
+	// Execute only the required Stage 1 engine specs (no APT, no unused engines, no prereqs!)
+	h.executeServerLiveSetupJob(srv, tmpJob, specs, "update", "auto", false)
+	close(stopPoll)
+
+	if needKernel {
+		_ = h.runOnServer(srv, kernelModulesCmd+"\nsysctl -w net.ipv6.bindv6only=0 >/dev/null 2>&1 || true", 20*time.Second)
+	}
+
+	h.liveSetupMu.Lock()
+	okCnt, failCnt, usedSrc, errTxt := tmpJob.OKCount, tmpJob.FailCount, tmpJob.SourceUsed, tmpJob.Error
+	h.liveSetupMu.Unlock()
+	if errTxt != "" && okCnt == 0 {
+		return okCnt, failCnt, usedSrc, fmt.Errorf("%s", errTxt)
+	}
+	return okCnt, failCnt, usedSrc, nil
+}
+
+// startBackgroundServerRestSetup runs Stage 1b (remaining tunnel engines) + Stage 2 (prerequisites)
+// asynchronously in the background after fast Server Edit/Replace has already brought tunnels back online.
+func (h *Handler) startBackgroundServerRestSetup(srv *db.Server, skipKeys map[string]bool) {
+	if srv == nil || h.isStopped() {
+		return
+	}
+	var specs []liveEngineSpec
+	for _, sp := range allLiveEngineSpecs {
+		if skipKeys != nil && skipKeys[sp.Key] {
+			continue
+		}
+		specs = append(specs, sp)
+	}
+	if len(specs) == 0 {
+		return
+	}
+	h.liveSetupMu.Lock()
+	if existing := h.liveSetupJobs[srv.ID]; existing != nil && existing.Running {
+		h.liveSetupMu.Unlock()
+		return
+	}
+	now := time.Now().Unix()
+	h.pruneLiveSetupJobsLocked(now)
+	order := make([]string, 0, len(specs))
+	engMap := make(map[string]*LiveEngineState, len(specs))
+	for _, sp := range specs {
+		order = append(order, sp.Key)
+		engMap[sp.Key] = &LiveEngineState{Key: sp.Key, Label: sp.Label, State: "pending"}
+	}
+	job := &ServerLiveSetupJob{
+		ServerID:     srv.ID,
+		Action:       "bundle",
+		Running:      true,
+		Percent:      5,
+		Stage:        "Background Stage 2: Installing remaining engines & prerequisites...",
+		StageFa:      "پس‌زمینه (مرحله ۲): نصب سایر موتورها و پیش‌نیازها...",
+		EnginesOrder: order,
+		Engines:      engMap,
+		StartedAt:    now,
+		UpdatedAt:    now,
+	}
+	h.liveSetupJobs[srv.ID] = job
+	h.liveSetupMu.Unlock()
+
+	go h.executeServerLiveSetupJob(srv, job, specs, "bundle", "auto", false)
+}
+

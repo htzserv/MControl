@@ -2222,6 +2222,74 @@ func parseBackupSections(raw string) (map[string]bool, []string, bool) {
 	return m, list, isFull
 }
 
+type backupZipBlob struct {
+	name string
+	data []byte
+}
+
+func (h *Handler) collectStorageBoxZipEntries(maxTotalBytes int64) []backupZipBlob {
+	sbDir := h.storageBoxDir()
+	info, err := os.Stat(sbDir)
+	if err != nil || !info.IsDir() {
+		return nil
+	}
+	var out []backupZipBlob
+	var acc int64
+	_ = filepath.Walk(sbDir, func(p string, fi os.FileInfo, werr error) error {
+		if werr != nil || fi == nil || fi.IsDir() {
+			return nil
+		}
+		if strings.HasPrefix(fi.Name(), ".") || strings.HasSuffix(fi.Name(), ".tmp") {
+			return nil
+		}
+		if fi.Size() > 25<<20 || acc+fi.Size() > maxTotalBytes {
+			return nil
+		}
+		rel, rerr := filepath.Rel(sbDir, p)
+		if rerr != nil {
+			return nil
+		}
+		raw, err := os.ReadFile(p)
+		if err != nil {
+			return nil
+		}
+		acc += int64(len(raw))
+		out = append(out, backupZipBlob{
+			name: "storage-box/" + filepath.ToSlash(rel),
+			data: raw,
+		})
+		return nil
+	})
+	return out
+}
+
+func (h *Handler) restoreStorageBoxZipEntries(blobs []backupZipBlob) int {
+	if len(blobs) == 0 {
+		return 0
+	}
+	sbDir := h.storageBoxDir()
+	_ = os.MkdirAll(sbDir, 0750)
+	baseAbs, _ := filepath.Abs(sbDir)
+	restored := 0
+	for _, b := range blobs {
+		rel := strings.TrimPrefix(filepath.ToSlash(b.name), "storage-box/")
+		clean, err := sanitizeStorageBoxPath(rel)
+		if err != nil {
+			continue
+		}
+		dest := filepath.Join(sbDir, filepath.FromSlash(clean))
+		absDest, aerr := filepath.Abs(dest)
+		if aerr != nil || !strings.HasPrefix(absDest, baseAbs+string(filepath.Separator)) {
+			continue
+		}
+		_ = os.MkdirAll(filepath.Dir(dest), 0750)
+		if err := os.WriteFile(dest, b.data, 0640); err == nil {
+			restored++
+		}
+	}
+	return restored
+}
+
 func (h *Handler) handleBackupDB(w http.ResponseWriter, r *http.Request) {
 	secs, secList, isFull := parseBackupSections(r.URL.Query().Get("sections"))
 	needDB := isFull || secs["servers"] || secs["tunnels"] || secs["monitors"] || secs["settings"]
@@ -2274,8 +2342,12 @@ func (h *Handler) handleBackupDB(w http.ResponseWriter, r *http.Request) {
 			entries = append(entries, zipEntry{"tls.key", b})
 			sslFound++
 		}
+		for _, sbEnt := range h.collectStorageBoxZipEntries(48 << 20) {
+			entries = append(entries, zipEntry{sbEnt.name, sbEnt.data})
+			sslFound++
+		}
 		if !needDB && sslFound == 0 {
-			fail(w, http.StatusBadRequest, "no SSL certificate (tls.crt / tls.key) found on this panel")
+			fail(w, http.StatusBadRequest, "no SSL certificate (tls.crt / tls.key) or Storage Box certificates found on this panel")
 			return
 		}
 	}
@@ -2357,22 +2429,24 @@ func (h *Handler) handleInspectBackup(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var meta backupMeta
-	hasMeta, hasDB, hasCert, hasKey := false, false, false, false
+	hasMeta, hasDB, hasCert, hasKey, hasStorageBox := false, false, false, false, false
 	for _, f := range zr.File {
-		switch f.Name {
-		case "backup-meta.json":
+		switch {
+		case f.Name == "backup-meta.json":
 			if b, e := readZipEntry(f, 65536); e == nil && json.Unmarshal(b, &meta) == nil {
 				hasMeta = true
 			}
-		case "mcontrol.db":
+		case f.Name == "mcontrol.db":
 			hasDB = true
-		case "tls.crt":
+		case f.Name == "tls.crt":
 			hasCert = true
-		case "tls.key":
+		case f.Name == "tls.key":
 			hasKey = true
+		case strings.HasPrefix(f.Name, "storage-box/") && !strings.HasSuffix(f.Name, "/"):
+			hasStorageBox = true
 		}
 	}
-	hasSSL := hasCert && hasKey
+	hasSSL := (hasCert && hasKey) || hasStorageBox
 	sections := meta.Sections
 	isFull := meta.Full
 	if !hasMeta || len(sections) == 0 {
@@ -2385,8 +2459,29 @@ func (h *Handler) handleInspectBackup(w http.ResponseWriter, r *http.Request) {
 			sections = append(sections, "ssl")
 		}
 	}
+	if !hasSSL {
+		filtered := make([]string, 0, len(sections))
+		for _, s := range sections {
+			if s != "ssl" {
+				filtered = append(filtered, s)
+			}
+		}
+		sections = filtered
+	} else {
+		foundSSL := false
+		for _, s := range sections {
+			if s == "ssl" {
+				foundSSL = true
+				break
+			}
+		}
+		if !foundSSL {
+			sections = append(sections, "ssl")
+		}
+	}
 	writeJSON(w, http.StatusOK, map[string]any{
-		"ok": true, "full": isFull, "has_db": hasDB, "has_ssl": hasSSL,
+		"ok": true, "full": isFull || hasDB, "has_db": hasDB, "has_ssl": hasSSL,
+		"has_panel_ssl": hasCert && hasKey, "has_storage_box": hasStorageBox,
 		"sections": sections, "version": meta.Version, "created_at": meta.CreatedAt,
 	})
 }
@@ -2411,8 +2506,12 @@ func (h *Handler) handleRestoreDB(w http.ResponseWriter, r *http.Request) {
 	}
 
 	secs, _, isFull := parseBackupSections(r.FormValue("sections"))
+	if strings.EqualFold(strings.TrimSpace(r.FormValue("full")), "1") || strings.EqualFold(strings.TrimSpace(r.FormValue("full")), "true") {
+		isFull = true
+	}
 
 	var dbData, keyData, certData, tlsKeyData []byte
+	var sbBlobs []backupZipBlob
 	legacy := false
 	if bytes.HasPrefix(data, []byte("PK")) {
 		zr, err := zip.NewReader(bytes.NewReader(data), int64(len(data)))
@@ -2421,15 +2520,21 @@ func (h *Handler) handleRestoreDB(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		for _, f := range zr.File {
-			switch f.Name {
-			case "mcontrol.db":
+			switch {
+			case f.Name == "mcontrol.db":
 				dbData, err = readZipEntry(f, 64<<20)
-			case ".secret.key":
+			case f.Name == ".secret.key":
 				keyData, err = readZipEntry(f, 4096)
-			case "tls.crt":
-				certData, err = readZipEntry(f, 65536)
-			case "tls.key":
-				tlsKeyData, err = readZipEntry(f, 65536)
+			case f.Name == "tls.crt":
+				certData, err = readZipEntry(f, 256<<10)
+			case f.Name == "tls.key":
+				tlsKeyData, err = readZipEntry(f, 256<<10)
+			case strings.HasPrefix(f.Name, "storage-box/") && !strings.HasSuffix(f.Name, "/"):
+				var b []byte
+				b, err = readZipEntry(f, 25<<20)
+				if err == nil {
+					sbBlobs = append(sbBlobs, backupZipBlob{name: f.Name, data: b})
+				}
 			}
 			if err != nil {
 				fail(w, http.StatusBadRequest, "corrupt backup archive")
@@ -2475,20 +2580,32 @@ func (h *Handler) handleRestoreDB(w http.ResponseWriter, r *http.Request) {
 		}
 
 		if secs["ssl"] {
-			if len(certData) == 0 || len(tlsKeyData) == 0 {
-				fail(w, http.StatusBadRequest, "backup archive does not contain SSL certificate/key (tls.crt & tls.key)")
-				return
+			sslRestoredAny := false
+			if len(certData) > 0 && len(tlsKeyData) > 0 {
+				if err := os.WriteFile(filepath.Join(h.store.DataDir(), "tls.crt"), certData, 0600); err != nil {
+					fail(w, http.StatusInternalServerError, err.Error())
+					return
+				}
+				if err := os.WriteFile(filepath.Join(h.store.DataDir(), "tls.key"), tlsKeyData, 0600); err != nil {
+					fail(w, http.StatusInternalServerError, err.Error())
+					return
+				}
+				sslRestoredAny = true
+				needRestart = true
 			}
-			if err := os.WriteFile(filepath.Join(h.store.DataDir(), "tls.crt"), certData, 0600); err != nil {
-				fail(w, http.StatusInternalServerError, err.Error())
-				return
+			if len(sbBlobs) > 0 {
+				if h.restoreStorageBoxZipEntries(sbBlobs) > 0 {
+					sslRestoredAny = true
+				}
 			}
-			if err := os.WriteFile(filepath.Join(h.store.DataDir(), "tls.key"), tlsKeyData, 0600); err != nil {
-				fail(w, http.StatusInternalServerError, err.Error())
+			if !sslRestoredAny {
+				fail(w, http.StatusBadRequest, "backup archive does not contain SSL certificates or Storage Box files")
 				return
 			}
 			restored = append(restored, "ssl")
-			needRestart = true
+		}
+		if secs["servers"] || secs["settings"] {
+			h.loadAgentCertPins()
 		}
 
 		if len(restored) == 0 {
@@ -2552,6 +2669,9 @@ func (h *Handler) handleRestoreDB(w http.ResponseWriter, r *http.Request) {
 		if len(certData) > 0 && len(tlsKeyData) > 0 {
 			_ = os.WriteFile(filepath.Join(h.store.DataDir(), "tls.crt"), certData, 0600)
 			_ = os.WriteFile(filepath.Join(h.store.DataDir(), "tls.key"), tlsKeyData, 0600)
+		}
+		if len(sbBlobs) > 0 {
+			_ = h.restoreStorageBoxZipEntries(sbBlobs)
 		}
 		if err := h.store.ReplaceFiles(tmpPath, keyData); err != nil {
 			log.Printf("restore failed: %v", err)

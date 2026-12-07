@@ -275,11 +275,29 @@ func (h *Handler) buildBackupZipBytes() ([]byte, string, error) {
 		name string
 		data []byte
 	}{{"mcontrol.db", dbBytes}, {".secret.key", keyBytes}}
+	hasCerts := false
 	if b, err := os.ReadFile(filepath.Join(h.store.DataDir(), "tls.crt")); err == nil {
 		entries = append(entries, struct{ name string; data []byte }{"tls.crt", b})
+		hasCerts = true
 	}
 	if b, err := os.ReadFile(filepath.Join(h.store.DataDir(), "tls.key")); err == nil {
 		entries = append(entries, struct{ name string; data []byte }{"tls.key", b})
+	}
+	for _, sbEnt := range h.collectStorageBoxZipEntries(24 << 20) {
+		entries = append(entries, struct{ name string; data []byte }{sbEnt.name, sbEnt.data})
+		hasCerts = true
+	}
+	secsList := []string{"servers", "tunnels", "monitors", "settings"}
+	if hasCerts {
+		secsList = append(secsList, "ssl")
+	}
+	if metaB, merr := json.MarshalIndent(backupMeta{
+		Version:   version.Current,
+		Full:      true,
+		Sections:  secsList,
+		CreatedAt: time.Now().Unix(),
+	}, "", "  "); merr == nil {
+		entries = append(entries, struct{ name string; data []byte }{"backup-meta.json", metaB})
 	}
 	for _, f := range entries {
 		fw, err := zw.Create(f.name)
@@ -968,16 +986,23 @@ func (h *Handler) applyRestoreZipFromPath(zipPath string) error {
 		return err
 	}
 	var dbData, keyData, certData, tlsKeyData []byte
+	var sbBlobs []backupZipBlob
 	for _, f := range zr.File {
-		switch f.Name {
-		case "mcontrol.db":
+		switch {
+		case f.Name == "mcontrol.db":
 			dbData, err = readZipEntry(f, 64<<20)
-		case ".secret.key":
+		case f.Name == ".secret.key":
 			keyData, err = readZipEntry(f, 4096)
-		case "tls.crt":
-			certData, err = readZipEntry(f, 65536)
-		case "tls.key":
-			tlsKeyData, err = readZipEntry(f, 65536)
+		case f.Name == "tls.crt":
+			certData, err = readZipEntry(f, 256<<10)
+		case f.Name == "tls.key":
+			tlsKeyData, err = readZipEntry(f, 256<<10)
+		case strings.HasPrefix(f.Name, "storage-box/") && !strings.HasSuffix(f.Name, "/"):
+			var b []byte
+			b, err = readZipEntry(f, 25<<20)
+			if err == nil {
+				sbBlobs = append(sbBlobs, backupZipBlob{name: f.Name, data: b})
+			}
 		}
 		if err != nil {
 			return err
@@ -998,10 +1023,10 @@ func (h *Handler) applyRestoreZipFromPath(zipPath string) error {
 		_ = os.WriteFile(filepath.Join(h.store.DataDir(), "tls.crt"), certData, 0600)
 		_ = os.WriteFile(filepath.Join(h.store.DataDir(), "tls.key"), tlsKeyData, 0600)
 	}
-	if err := os.WriteFile(h.store.KeyPath(), keyData, 0600); err != nil {
-		return err
+	if len(sbBlobs) > 0 {
+		_ = h.restoreStorageBoxZipEntries(sbBlobs)
 	}
-	return os.Rename(tmpDB, dbPath)
+	return h.store.ReplaceFiles(tmpDB, keyData)
 }
 
 func (h *Handler) canSendAlert(key string) bool {
