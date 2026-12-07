@@ -4874,6 +4874,7 @@ type backhaulExtraOpts struct {
 	TrafficTxBase      uint64            `json:"traffic_tx_base,omitempty"`
 	IranIPOverride     string            `json:"iran_ip_override,omitempty"`
 	ForeignIPOverride  string            `json:"foreign_ip_override,omitempty"`
+	SmartTunnel        bool              `json:"smart_tunnel,omitempty"`
 }
 
 func (h *Handler) StartTunnelWatchdog() {

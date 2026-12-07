@@ -1,3 +1,10 @@
+## v1.0.5.22 (Beta)
+- **Smart Tunnel Badge (`✦ SMART`) & Interactive Auto-Switch Control on Tunnel Cards (`internal/api/tunnels.go`, `internal/api/smart_tunnel.go`, `web/index.html`):**
+  - Added persistent `smart_tunnel: true` marker to `backhaulExtraOpts` for all tunnels deployed by Smart Tunnel (while also auto-detecting existing Smart Tunnels that already have `smart_autofailover_json` policies).
+  - Rendered a distinct glowing **`✦ SMART`** badge next to the engine badge on Smart Tunnel cards (with backup protocol count & auto-switch status in tooltip, plus one-click toggle for Smart Auto-Switch ON/OFF via `POST /api/tunnels/smart/autofailover`).
+  - Added Foreign-first deployment ordering for direct engines (`gost`, `xray`, `realm`) when auto-deployed as the Smart Tunnel winner.
+  - Bumped 4-segment Beta version to `1.0.5.22` (Android `versionCode = 52`, PWA cache `mcontrol-pwa-v263`).
+
 ## v1.0.5.21 (Beta)
 - **Fix Storage Box Folder Upload Event-Bubbling Bug & Localization (`web/index.html`):**
   - Moved `<input id="sb-file-inp">` and `<input id="sb-dir-inp">` outside `#sb-dropzone` so clicking **📁 Upload Folder** opens the real OS folder picker instead of bubbling into `#sb-dropzone` and reverting to the `All Files (*.*)` picker.

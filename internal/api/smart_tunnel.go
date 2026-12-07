@@ -1065,7 +1065,7 @@ fi`, dir), 5*time.Second)
 		fwdMode = "iptables"
 	}
 
-	extraBytes, _ := json.Marshal(backhaulExtraOpts{Preset: "max_capacity"})
+	extraBytes, _ := json.Marshal(backhaulExtraOpts{Preset: "max_capacity", SmartTunnel: true})
 	tun := &db.Tunnel{
 		Name:            tName,
 		Engine:          winner.Engine,
@@ -1089,13 +1089,20 @@ fi`, dir), 5*time.Second)
 	tun.Subnet = fmt.Sprintf("10.10.%d", (tid%240)+10)
 	_ = h.store.UpdateTunnelSubnet(tid, tun.Subnet)
 
-	iranCmd, forCmd := buildTunnelDeployScripts(tun, iran, foreign, portList)
-	var dwg sync.WaitGroup
+	iranCmd, forCmd := buildTunnelDeployScripts(tun, iran, foreign, portList, h.panelInstanceID())
 	var resIran, resFor sshclient.Result
-	dwg.Add(2)
-	go func() { defer dwg.Done(); resIran = h.runOnServer(iran, iranCmd, 45*time.Second) }()
-	go func() { defer dwg.Done(); resFor = h.runOnServer(foreign, forCmd, 45*time.Second) }()
-	dwg.Wait()
+	if tun.Engine == "gost" || tun.Engine == "xray" || tun.Engine == "realm" {
+		resFor = h.runOnServer(foreign, forCmd, 45*time.Second)
+		if resFor.Err == nil {
+			resIran = h.runOnServer(iran, iranCmd, 45*time.Second)
+		}
+	} else {
+		var dwg sync.WaitGroup
+		dwg.Add(2)
+		go func() { defer dwg.Done(); resIran = h.runOnServer(iran, iranCmd, 45*time.Second) }()
+		go func() { defer dwg.Done(); resFor = h.runOnServer(foreign, forCmd, 45*time.Second) }()
+		dwg.Wait()
+	}
 
 	if resIran.Err != nil || resFor.Err != nil {
 		var errs []string
