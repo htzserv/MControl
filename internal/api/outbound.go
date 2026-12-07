@@ -31,7 +31,11 @@ type outboundNode struct {
 	Name        string `json:"name"`
 	URI         string `json:"uri"`
 	Proto       string `json:"proto"`
+	Network     string `json:"network,omitempty"`
+	Security    string `json:"security,omitempty"`
 	Address     string `json:"address"`
+	EgressIP    string `json:"egress_ip,omitempty"`
+	CountryCode string `json:"country_code,omitempty"`
 	Source      string `json:"source"` // "manual" or subscription ID
 	Enabled     bool   `json:"enabled"`
 	LastDelayMs int    `json:"last_delay_ms"` // 0=untested, -1=timeout/error, >0=ms
@@ -292,7 +296,7 @@ func xrayVersionString() string {
 func parseNodeSummary(uri, source string) (outboundNode, bool) {
 	uri = strings.TrimSpace(uri)
 	low := strings.ToLower(uri)
-	var proto, name, addr string
+	var proto, name, addr, netType, secType string
 
 	switch {
 	case strings.HasPrefix(low, "vless://"):
@@ -300,12 +304,21 @@ func parseNodeSummary(uri, source string) (outboundNode, bool) {
 		if u, err := url.Parse(uri); err == nil {
 			addr = u.Host
 			name = u.Fragment
+			q := u.Query()
+			netType = strings.ToLower(strings.TrimSpace(q.Get("type")))
+			secType = strings.ToLower(strings.TrimSpace(q.Get("security")))
 		}
 	case strings.HasPrefix(low, "trojan://"):
 		proto = "TROJAN"
 		if u, err := url.Parse(uri); err == nil {
 			addr = u.Host
 			name = u.Fragment
+			q := u.Query()
+			netType = strings.ToLower(strings.TrimSpace(q.Get("type")))
+			secType = strings.ToLower(strings.TrimSpace(q.Get("security")))
+			if secType == "" {
+				secType = "tls"
+			}
 		}
 	case strings.HasPrefix(low, "vmess://"):
 		proto = "VMESS"
@@ -319,6 +332,8 @@ func parseNodeSummary(uri, source string) (outboundNode, bool) {
 					addr = add + ":" + port
 				}
 				name = mapStr(vm, "ps")
+				netType = strings.ToLower(strings.TrimSpace(mapStr(vm, "net")))
+				secType = strings.ToLower(strings.TrimSpace(mapStr(vm, "tls")))
 			}
 		}
 	case strings.HasPrefix(low, "ss://"):
@@ -348,14 +363,22 @@ func parseNodeSummary(uri, source string) (outboundNode, bool) {
 			name = proto + " Node"
 		}
 	}
+	if netType == "" || netType == "raw" {
+		netType = "tcp"
+	}
+	if secType == "none" {
+		secType = ""
+	}
 	return outboundNode{
-		ID:      shortRandID(),
-		Name:    name,
-		URI:     uri,
-		Proto:   proto,
-		Address: addr,
-		Source:  source,
-		Enabled: true,
+		ID:       shortRandID(),
+		Name:     name,
+		URI:      uri,
+		Proto:    proto,
+		Network:  netType,
+		Security: secType,
+		Address:  addr,
+		Source:   source,
+		Enabled:  true,
 	}, true
 }
 
@@ -532,7 +555,7 @@ func (h *Handler) handleOutboundFetchSub(w http.ResponseWriter, r *http.Request)
 	var bodyStr, subUserInfo string
 	client := &http.Client{Timeout: 14 * time.Second}
 	httpReq, _ := http.NewRequest("GET", req.URL, nil)
-	httpReq.Header.Set("User-Agent", "MControl/1.0.6.3 v2rayN/6.0")
+	httpReq.Header.Set("User-Agent", "MControl/1.0.6.4 v2rayN/6.0")
 	resp, err := client.Do(httpReq)
 	if err == nil && resp.StatusCode == http.StatusOK {
 		subUserInfo = resp.Header.Get("Subscription-Userinfo")
@@ -543,7 +566,7 @@ func (h *Handler) handleOutboundFetchSub(w http.ResponseWriter, r *http.Request)
 		if resp != nil {
 			resp.Body.Close()
 		}
-		if isOutboundActive() {
+		if px := primaryOutboundProxy(); px != "" {
 			hdrFile, _ := os.CreateTemp("", "mc-sub-hdr-*")
 			hdrPath := ""
 			if hdrFile != nil {
@@ -551,7 +574,7 @@ func (h *Handler) handleOutboundFetchSub(w http.ResponseWriter, r *http.Request)
 				_ = hdrFile.Close()
 				defer os.Remove(hdrPath)
 			}
-			args := []string{"-fsSL", "--max-time", "14", "--socks5-hostname", px, "-A", "MControl/1.0.6.3 v2rayN/6.0"}
+			args := []string{"-fsSL", "--max-time", "14", "--socks5-hostname", px, "-A", "MControl/1.0.6.4 v2rayN/6.0"}
 			if hdrPath != "" {
 				args = append(args, "-D", hdrPath)
 			}
@@ -1515,14 +1538,55 @@ func freeLocalPort() (int, error) {
 	return port, nil
 }
 
-func measureSingleOutboundDelay(bin, uri, probeURL string) int {
-	outObj, err := parseLinkToXrayOutbound(uri, "tout-0")
+func measureTCPAddressDelay(addr string) int {
+	addr = strings.TrimSpace(addr)
+	if addr == "" {
+		return -1
+	}
+	t0 := time.Now()
+	c, err := net.DialTimeout("tcp", addr, 3500*time.Millisecond)
 	if err != nil {
 		return -1
 	}
+	_ = c.Close()
+	ms := int(time.Since(t0).Milliseconds())
+	if ms < 1 {
+		ms = 1
+	}
+	return ms
+}
+
+func probeEgressViaSocks5(proxy string) (string, string) {
+	// Lightweight ip-api / ipify probe over local SOCKS5 to discover exit IP & ISO country code
+	out, err := exec.Command("curl", "-sS", "--max-time", "4", "--socks5-hostname", proxy, "http://ip-api.com/json/?fields=status,query,countryCode").Output()
+	if err == nil && len(out) > 0 {
+		var r struct {
+			Status      string `json:"status"`
+			Query       string `json:"query"`
+			CountryCode string `json:"countryCode"`
+		}
+		if json.Unmarshal(out, &r) == nil && r.Query != "" {
+			return strings.TrimSpace(r.Query), strings.ToUpper(strings.TrimSpace(r.CountryCode))
+		}
+	}
+	out2, err2 := exec.Command("curl", "-sS", "--max-time", "4", "--socks5-hostname", proxy, "https://api.ipify.org").Output()
+	if err2 == nil {
+		ip := strings.TrimSpace(string(out2))
+		if net.ParseIP(ip) != nil {
+			return ip, ""
+		}
+	}
+	return "", ""
+}
+
+func measureSingleOutboundDelay(bin, uri, probeURL, mode string) (int, string, string) {
+	outObj, err := parseLinkToXrayOutbound(uri, "tout-0")
+	if err != nil {
+		return -1, "", ""
+	}
 	p, err := freeLocalPort()
 	if err != nil {
-		return -1
+		return -1, "", ""
 	}
 	tmpCfg := map[string]any{
 		"log": map[string]any{"loglevel": "none"},
@@ -1548,7 +1612,7 @@ func measureSingleOutboundDelay(bin, uri, probeURL string) int {
 	}
 	tmpFile, err := os.CreateTemp("", "mc-xray-one-*.json")
 	if err != nil {
-		return -1
+		return -1, "", ""
 	}
 	tmpPath := tmpCfgPath(tmpFile)
 	b, _ := json.Marshal(tmpCfg)
@@ -1558,7 +1622,7 @@ func measureSingleOutboundDelay(bin, uri, probeURL string) int {
 
 	cmd := exec.Command(bin, "run", "-c", tmpPath)
 	if err := cmd.Start(); err != nil {
-		return -1
+		return -1, "", ""
 	}
 	defer func() {
 		if cmd.Process != nil {
@@ -1577,17 +1641,21 @@ func measureSingleOutboundDelay(bin, uri, probeURL string) int {
 		}
 	}
 	if !ready {
-		return -1
+		return -1, "", ""
 	}
 
 	proxy := fmt.Sprintf("127.0.0.1:%d", p)
-	out, err := exec.Command("curl", "-sS", "--max-time", "5", "--socks5-hostname", proxy, "-o", "/dev/null", "-w", "%{http_code} %{time_total}", probeURL).Output()
+	targetURL := probeURL
+	if mode == "http" {
+		targetURL = "http://cp.cloudflare.com/generate_204"
+	}
+	out, err := exec.Command("curl", "-sS", "--max-time", "5", "--socks5-hostname", proxy, "-o", "/dev/null", "-w", "%{http_code} %{time_total}", targetURL).Output()
 	if err != nil {
-		return -1
+		return -1, "", ""
 	}
 	parts := strings.Fields(strings.TrimSpace(string(out)))
 	if len(parts) != 2 {
-		return -1
+		return -1, "", ""
 	}
 	code, _ := strconv.Atoi(parts[0])
 	sec, _ := strconv.ParseFloat(parts[1], 64)
@@ -1596,21 +1664,31 @@ func measureSingleOutboundDelay(bin, uri, probeURL string) int {
 		if ms < 1 {
 			ms = 1
 		}
-		return ms
+		egressIP, cc := "", ""
+		if mode == "real_delay" || mode == "" {
+			egressIP, cc = probeEgressViaSocks5(proxy)
+		}
+		return ms, egressIP, cc
 	}
-	return -1
+	return -1, "", ""
 }
 
 func (h *Handler) handleOutboundRealDelay(w http.ResponseWriter, r *http.Request) {
 	var req struct {
 		NodeID string `json:"node_id"` // optional: test single node
 		SubID  string `json:"sub_id"`  // optional: test all nodes in a subscription (or "manual")
+		Mode   string `json:"mode"`    // "tcp" | "http" | "real_delay" (default)
 	}
 	_ = json.NewDecoder(http.MaxBytesReader(w, r.Body, 4096)).Decode(&req)
 
+	mode := strings.ToLower(strings.TrimSpace(req.Mode))
+	if mode != "tcp" && mode != "http" {
+		mode = "real_delay"
+	}
+
 	bin := xrayBinPath()
-	if bin == "" {
-		fail(w, http.StatusBadRequest, "Xray Core is not installed. Click Install Xray Core first.")
+	if mode != "tcp" && bin == "" {
+		fail(w, http.StatusBadRequest, "Xray Core is not installed. Click Install Xray Core first (or switch test mode to TCP).")
 		return
 	}
 
@@ -1657,12 +1735,21 @@ func (h *Handler) handleOutboundRealDelay(w http.ResponseWriter, r *http.Request
 
 			uri := strings.TrimSpace(cfg.Nodes[i].URI)
 			delayMs := -1
-			if uri != "" {
-				delayMs = measureSingleOutboundDelay(bin, uri, probeURL)
+			egressIP, cc := "", ""
+			if mode == "tcp" {
+				delayMs = measureTCPAddressDelay(cfg.Nodes[i].Address)
+			} else if uri != "" {
+				delayMs, egressIP, cc = measureSingleOutboundDelay(bin, uri, probeURL, mode)
 			}
 
 			mu.Lock()
 			cfg.Nodes[i].LastDelayMs = delayMs
+			if egressIP != "" {
+				cfg.Nodes[i].EgressIP = egressIP
+			}
+			if cc != "" {
+				cfg.Nodes[i].CountryCode = cc
+			}
 			if delayMs > 0 {
 				okCount++
 				if bestMs == 0 || delayMs < bestMs {
@@ -1679,6 +1766,7 @@ func (h *Handler) handleOutboundRealDelay(w http.ResponseWriter, r *http.Request
 	_ = h.saveOutboundCfg(cfg)
 	writeJSON(w, http.StatusOK, map[string]any{
 		"ok":           true,
+		"mode":         mode,
 		"config":       cfg,
 		"ok_count":     okCount,
 		"failed_count": failCount,

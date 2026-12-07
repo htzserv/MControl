@@ -194,7 +194,13 @@ type tunnelProxyEndpoint struct {
 	Status      string `json:"status"`
 	IranHost    string `json:"iran_host"`
 	IranName    string `json:"iran_name"`
+	ForeignHost string `json:"foreign_host"`
 	ForeignName string `json:"foreign_name"`
+	CountryCode string `json:"country_code"`
+	Country     string `json:"country"`
+	EgressIP    string `json:"egress_ip,omitempty"`
+	TrafficRx   string `json:"traffic_rx,omitempty"`
+	TrafficTx   string `json:"traffic_tx,omitempty"`
 	ProxyPort   int    `json:"proxy_port"`
 	LastPingMs  int    `json:"last_ping_ms"`
 	iranSrv     *db.Server
@@ -249,6 +255,21 @@ func (h *Handler) collectTunnelProxyEndpoints(selectedIDs []int64, onlyReady boo
 		if v, ok := cfg.PingCache[strconv.FormatInt(t.ID, 10)]; ok {
 			pingVal = v
 		}
+		frHost := strings.TrimSpace(frSrv.Host)
+		if !isValidIPv4Addr(frHost) && isPublicIPv4Addr(frSrv.IPv4) {
+			frHost = strings.TrimSpace(frSrv.IPv4)
+		}
+		rxStr, txStr := "0 B", "0 B"
+		h.tunLiveCacheMu.RLock()
+		if lv, ok := h.tunLiveCache[t.ID]; ok {
+			if lv.TotalRx != "" {
+				rxStr = lv.TotalRx
+			}
+			if lv.TotalTx != "" {
+				txStr = lv.TotalTx
+			}
+		}
+		h.tunLiveCacheMu.RUnlock()
 		out = append(out, tunnelProxyEndpoint{
 			TunnelID:    t.ID,
 			TunnelName:  t.Name,
@@ -257,7 +278,13 @@ func (h *Handler) collectTunnelProxyEndpoints(selectedIDs []int64, onlyReady boo
 			Status:      t.Status,
 			IranHost:    irHost,
 			IranName:    irSrv.Name,
+			ForeignHost: frHost,
 			ForeignName: frSrv.Name,
+			CountryCode: strings.ToUpper(strings.TrimSpace(frSrv.CountryCode)),
+			Country:     strings.TrimSpace(frSrv.Country),
+			EgressIP:    frHost,
+			TrafficRx:   rxStr,
+			TrafficTx:   txStr,
 			ProxyPort:   pp,
 			LastPingMs:  pingVal,
 			iranSrv:     irSrv,
@@ -520,15 +547,18 @@ func (h *Handler) serveSocks5Conn(p *nativeTunnelProxy, clientConn net.Conn) {
 
 // measureSingleTunnelProxyDelay performs a real end-to-end HTTP 204 latency probe
 // through Iran:<ProxyPort> -> SSH to Foreign -> https://www.gstatic.com/generate_204.
-func (h *Handler) measureSingleTunnelProxyDelay(ep tunnelProxyEndpoint) int {
+func (h *Handler) measureSingleTunnelProxyDelay(ep tunnelProxyEndpoint, mode string) int {
 	if ep.ProxyPort <= 0 || ep.forSrv == nil || ep.IranHost == "" {
 		return -1
+	}
+	dialAddr := net.JoinHostPort(ep.IranHost, strconv.Itoa(ep.ProxyPort))
+	if mode == "tcp" {
+		return measureTCPAddressDelay(dialAddr)
 	}
 	sshCfg, err := buildForeignSSHConfig(ep.forSrv)
 	if err != nil {
 		return -1
 	}
-	dialAddr := net.JoinHostPort(ep.IranHost, strconv.Itoa(ep.ProxyPort))
 	rawConn, err := net.DialTimeout("tcp", dialAddr, 5*time.Second)
 	if err != nil {
 		return -1
@@ -553,10 +583,13 @@ func (h *Handler) measureSingleTunnelProxyDelay(ep tunnelProxyEndpoint) int {
 		ResponseHeaderTimeout: 6 * time.Second,
 	}
 	hc := &http.Client{Transport: tr, Timeout: 8 * time.Second}
+	urlPrimary := "https://www.gstatic.com/generate_204"
+	if mode == "http" {
+		urlPrimary = "http://cp.cloudflare.com/generate_204"
+	}
 	t0 := time.Now()
-	resp, err := hc.Get("https://www.gstatic.com/generate_204")
+	resp, err := hc.Get(urlPrimary)
 	if err != nil {
-		// Fallback to Cloudflare 204 if gstatic is blocked on exit
 		t0 = time.Now()
 		resp, err = hc.Get("https://cp.cloudflare.com/generate_204")
 		if err != nil {
@@ -812,9 +845,14 @@ echo "Telegram API                   : $t_tg"
 
 func (h *Handler) handleTunnelProxyPing(w http.ResponseWriter, r *http.Request) {
 	var req struct {
-		TunnelID int64 `json:"tunnel_id"` // 0 = ping ALL active ready tunnel proxies
+		TunnelID int64  `json:"tunnel_id"` // 0 = ping ALL active ready tunnel proxies
+		Mode     string `json:"mode"`      // "tcp" | "http" | "real_delay"
 	}
 	_ = json.NewDecoder(r.Body).Decode(&req)
+	mode := strings.ToLower(strings.TrimSpace(req.Mode))
+	if mode != "tcp" && mode != "http" {
+		mode = "real_delay"
+	}
 
 	var sel []int64
 	if req.TunnelID > 0 {
@@ -838,7 +876,7 @@ func (h *Handler) handleTunnelProxyPing(w http.ResponseWriter, r *http.Request) 
 		go func() {
 			defer wg.Done()
 			defer func() { <-sem }()
-			ms := h.measureSingleTunnelProxyDelay(item)
+			ms := h.measureSingleTunnelProxyDelay(item, mode)
 			rmu.Lock()
 			results[strconv.FormatInt(item.TunnelID, 10)] = ms
 			rmu.Unlock()

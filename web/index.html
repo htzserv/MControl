@@ -14018,6 +14018,304 @@ body:not(.tp-srv-noanim).tp-srv-grid #tab-servers .srv-row-wrap.srv-anim-close {
   flex-shrink: 0;
 }
 
+
+/* ═════════ CLEAN TABLE-FIRST OUTBOUND MENU (v1.0.6.4 — PASARGUARD / MDESIGN STYLE) ═════════ */
+.ob-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+}
+.ob-bar-left, .ob-bar-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.ob-btn-primary {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 14px;
+  border-radius: 9px;
+  border: none;
+  background: #2563eb;
+  color: #ffffff;
+  font-size: .8rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: filter .15s ease, transform .12s ease;
+}
+.ob-btn-primary:hover { filter: brightness(1.12); transform: translateY(-1px); }
+.ob-btn-primary:disabled { opacity: .55; cursor: not-allowed; transform: none; }
+.ob-btn-outline {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 13px;
+  border-radius: 9px;
+  border: 1px solid color-mix(in srgb, var(--border) 95%, rgba(255,255,255,.15));
+  background: color-mix(in srgb, var(--surface) 75%, transparent);
+  color: var(--text);
+  font-size: .8rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: border-color .15s ease, background .15s ease;
+}
+.ob-btn-outline:hover {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 10%, var(--surface));
+}
+.ob-btn-sq {
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  justify-content: center;
+}
+.ob-seg-mode {
+  display: inline-flex;
+  align-items: center;
+  border-radius: 9px;
+  overflow: hidden;
+  border: 1px solid color-mix(in srgb, var(--border) 95%, rgba(255,255,255,.14));
+  background: color-mix(in srgb, var(--surface) 70%, transparent);
+}
+.ob-seg-mode button {
+  border: none;
+  background: transparent;
+  color: var(--muted);
+  padding: 6px 11px;
+  font-size: .76rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background .14s ease, color .14s ease;
+}
+.ob-seg-mode button + button {
+  border-inline-start: 1px solid color-mix(in srgb, var(--border) 85%, transparent);
+}
+.ob-seg-mode button.active {
+  background: #2563eb;
+  color: #ffffff;
+}
+.ob-more-wrap {
+  position: relative;
+  display: inline-flex;
+}
+.ob-more-menu {
+  position: absolute;
+  top: calc(100% + 6px);
+  inset-inline-start: 0;
+  z-index: 980;
+  min-width: 270px;
+  max-width: min(340px, 92vw);
+  padding: 12px;
+  border-radius: 14px;
+  background: var(--card, var(--surface));
+  border: 1.2px solid color-mix(in srgb, var(--accent) 32%, var(--border));
+  box-shadow: 0 20px 48px -12px rgba(0, 0, 0, .65);
+  display: none;
+  flex-direction: column;
+  gap: 8px;
+}
+.ob-more-menu.open { display: flex; }
+.ob-more-sec {
+  font-size: .69rem;
+  font-weight: 800;
+  letter-spacing: .4px;
+  text-transform: uppercase;
+  color: var(--muted);
+  margin-top: 2px;
+}
+.ob-more-div {
+  height: 1px;
+  background: var(--border);
+  margin: 2px 0;
+}
+.ob-tbl-wrap {
+  width: 100%;
+  overflow-x: auto;
+  border-radius: 14px;
+  border: 1px solid var(--border);
+  background: color-mix(in srgb, var(--surface) 92%, #070b14);
+}
+.ob-tbl {
+  width: 100%;
+  border-collapse: collapse;
+  min-width: 780px;
+}
+.ob-tbl thead th {
+  text-align: start;
+  padding: 11px 14px;
+  font-size: .74rem;
+  font-weight: 700;
+  color: var(--muted);
+  border-bottom: 1px solid var(--border);
+  background: color-mix(in srgb, var(--row) 65%, transparent);
+  white-space: nowrap;
+}
+.ob-tbl thead th + th {
+  border-inline-start: 1px solid color-mix(in srgb, var(--border) 55%, transparent);
+}
+.ob-tbl tbody td {
+  padding: 12px 14px;
+  vertical-align: middle;
+  border-bottom: 1px solid color-mix(in srgb, var(--border) 68%, transparent);
+  font-size: .82rem;
+}
+.ob-tbl tbody tr:last-child td { border-bottom: none; }
+.ob-tbl tbody tr { transition: background .13s ease; }
+.ob-tbl tbody tr:hover { background: color-mix(in srgb, var(--accent) 5%, transparent); }
+.ob-tbl tbody tr.is-row-active {
+  background: color-mix(in srgb, #10b981 8%, transparent);
+}
+.ob-tbl tbody tr.is-row-off { opacity: .52; }
+.ob-row-num {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 700;
+  color: var(--muted);
+  font-size: .78rem;
+}
+.ob-ico-circle {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  border: 1px solid color-mix(in srgb, var(--border) 95%, rgba(255,255,255,.15));
+  background: transparent;
+  color: var(--muted);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  padding: 0;
+  transition: border-color .14s ease, color .14s ease, background .14s ease;
+}
+.ob-ico-circle:hover {
+  border-color: var(--accent);
+  color: var(--text);
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+}
+.ob-tag-name {
+  font-weight: 800;
+  font-size: .84rem;
+  color: var(--text);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  line-height: 1.25;
+}
+.ob-tag-chips {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: wrap;
+  margin-top: 5px;
+}
+.ob-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 1.5px 7px;
+  border-radius: 5px;
+  font-size: .68rem;
+  font-weight: 700;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  line-height: 1.35;
+}
+.ob-chip-proto   { background: rgba(16, 185, 129, .18); color: #34d399; }
+.ob-chip-net     { background: rgba(148, 163, 184, .18); color: #cbd5e1; }
+.ob-chip-sec     { background: rgba(168, 85, 247, .22); color: #c084fc; }
+.ob-chip-proxy   { background: rgba(56, 189, 248, .18); color: #38bdf8; }
+body.light-mode .ob-chip-proto { background: rgba(5, 150, 105, .13); color: #047857; }
+body.light-mode .ob-chip-net   { background: rgba(100, 116, 139, .14); color: #334155; }
+body.light-mode .ob-chip-sec   { background: rgba(126, 34, 206, .13); color: #7e22ce; }
+body.light-mode .ob-chip-proxy { background: rgba(2, 132, 199, .13); color: #0369a1; }
+.ob-addr-pill {
+  display: inline-block;
+  padding: 4px 10px;
+  border-radius: 7px;
+  background: color-mix(in srgb, var(--row) 85%, #000000);
+  border: 1px solid color-mix(in srgb, var(--border) 85%, transparent);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: .76rem;
+  color: var(--text);
+  cursor: pointer;
+  white-space: nowrap;
+}
+.ob-addr-pill:hover { border-color: var(--accent); }
+.ob-traffic-cell {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: .75rem;
+  white-space: nowrap;
+}
+.ob-tr-up { color: #10b981; font-weight: 700; }
+.ob-tr-dn { color: #38bdf8; font-weight: 700; margin-inline-start: 6px; }
+.ob-chk-bolt {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  border: none;
+  background: #2563eb;
+  color: #ffffff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: transform .13s ease, filter .14s ease, background .14s ease;
+  box-shadow: 0 4px 14px -4px rgba(37, 99, 235, .65);
+}
+.ob-chk-bolt:hover { transform: scale(1.07); filter: brightness(1.12); }
+.ob-chk-bolt.is-muted {
+  background: color-mix(in srgb, var(--muted) 16%, var(--row));
+  color: var(--muted);
+  box-shadow: none;
+}
+.ob-chk-bolt.is-busy { opacity: .6; pointer-events: none; }
+.ob-eye-btn {
+  border: none;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+  padding: 0 3px;
+  vertical-align: middle;
+  display: inline-flex;
+  align-items: center;
+}
+.ob-eye-btn:hover { color: var(--accent); }
+.ob-row-pop {
+  position: fixed;
+  z-index: 1260;
+  min-width: 175px;
+  padding: 6px;
+  border-radius: 11px;
+  background: var(--card, var(--surface));
+  border: 1.2px solid color-mix(in srgb, var(--accent) 35%, var(--border));
+  box-shadow: 0 18px 40px -10px rgba(0, 0, 0, .65);
+  display: none;
+  flex-direction: column;
+  gap: 3px;
+}
+.ob-row-pop.open { display: flex; }
+.ob-row-pop button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  text-align: start;
+  padding: 7px 10px;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text);
+  font-size: .78rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+.ob-row-pop button:hover { background: color-mix(in srgb, var(--accent) 14%, transparent); }
+.ob-row-pop button.is-danger { color: #f87171; }
+.ob-row-pop button.is-danger:hover { background: rgba(239, 68, 68, .15); }
 </style>
 </head>
 <body data-mc-advanced2="true" data-theme="mdesign" data-navx="dock" data-card="glass" data-btn="pill" data-bg="aurora" data-font="sans" data-den="cozy" data-srv="grid" data-stat="tiles">
@@ -16071,217 +16369,222 @@ body:not(.tp-srv-noanim).tp-srv-grid #tab-servers .srv-row-wrap.srv-anim-close {
           </div>
         </div>
 
-        <!-- 5. Master Outbound (2 Completely Separate Menus: Native Tunnel Proxy & Xray Core) -->
+        <!-- 5. Master Outbound (Clean Table-First 2-Core Architecture: Tunnel Proxy :10809 & Xray Core :10808) -->
         <div id="sub-outbound" class="sub-pane">
-      <!-- Dedicated 2-Menu Navigation Switcher -->
-      <div class="card sp" style="padding:10px 14px; margin-bottom:12px;">
-        <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap;">
-          <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
-            <button type="button" class="btn btn-sky btn-sm" id="ob-menu-btn-tunnel" onclick="switchOutboundMenu('tunnel')" style="gap:7px;">
-              <span id="ob-dot-tunnel" style="width:8px; height:8px; border-radius:50%; background:var(--muted); display:inline-block;"></span>
-              <span id="ob-menu-lbl-tunnel">⚡ Tunnel Proxy (Native)</span>
-              <span class="badge mono" style="font-size:.66rem; padding:1px 6px;">:10809</span>
-            </button>
-            <button type="button" class="btn btn-ghost btn-sm" id="ob-menu-btn-xray" onclick="switchOutboundMenu('xray')" style="gap:7px;">
-              <span id="ob-dot-xray" style="width:8px; height:8px; border-radius:50%; background:var(--muted); display:inline-block;"></span>
-              <span id="ob-menu-lbl-xray">⚡ Xray Core</span>
-              <span class="badge mono" style="font-size:.66rem; padding:1px 6px;">:10808</span>
-            </button>
-          </div>
-          <span class="hint mono" id="ob-sep-note" style="margin:0; font-size:.71rem;">Independent Cores • Zero Conflict</span>
+      <!-- Core Switcher Tabs -->
+      <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; margin-bottom:12px;">
+        <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+          <button type="button" class="ob-btn-primary" id="ob-menu-btn-tunnel" onclick="switchOutboundMenu('tunnel')">
+            <span id="ob-dot-tunnel" style="width:8px; height:8px; border-radius:50%; background:rgba(255,255,255,.5); display:inline-block;"></span>
+            <span id="ob-menu-lbl-tunnel">Tunnel Proxy</span>
+            <span class="mono" style="font-size:.69rem; opacity:.88;">:10809</span>
+          </button>
+          <button type="button" class="ob-btn-outline" id="ob-menu-btn-xray" onclick="switchOutboundMenu('xray')">
+            <span id="ob-dot-xray" style="width:8px; height:8px; border-radius:50%; background:var(--muted); display:inline-block;"></span>
+            <span id="ob-menu-lbl-xray">Xray Core</span>
+            <span class="mono" style="font-size:.69rem; opacity:.82;">:10808</span>
+          </button>
+        </div>
+        <div class="flexw" style="gap:6px; align-items:center;">
+          <span class="badge b-foreign mono" id="tp-badge" style="display:inline-flex;">STOPPED</span>
+          <span class="badge b-foreign mono" id="ob-badge" style="display:none;">STOPPED</span>
+          <span class="badge b-ok mono" id="ob-core-ver" style="display:none;"></span>
         </div>
       </div>
 
       <!-- ════════════════════ MENU 1: NATIVE TUNNEL PROXY (:10809) ════════════════════ -->
-      <div id="ob-pane-tunnel" style="display:flex; flex-direction:column; gap:12px;">
-        <div class="card sp ob-hub-card">
-          <div class="toolbar" style="margin:0; gap:10px;">
-            <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
-              <strong style="color:var(--accent);" id="tp-core-title">⚡ Native Tunnel Proxy Core</strong>
-              <span class="badge b-foreign mono" id="tp-badge">STOPPED</span>
-              <span class="badge b-ok mono" id="tp-ready-badge">0 Ready</span>
-              <span class="badge b-iran mono" id="tp-active-pill" style="display:none;"></span>
-            </div>
-            <div class="flexw" style="gap:6px;">
-              <button type="button" class="btn btn-ghost btn-sm" onclick="loadTunnelProxyOutbound()" title="Refresh">↻</button>
-              <button type="button" class="btn btn-sky btn-sm" id="btn-tp-save" onclick="saveTunnelProxyOutbound()">▶ Start / Save</button>
-              <button type="button" class="btn btn-danger btn-sm" onclick="stopTunnelProxyOutbound()">■ Stop</button>
-              <button type="button" class="btn btn-warn btn-sm" id="btn-tp-test" onclick="testTunnelProxyOutbound()">Test</button>
-              <button type="button" class="btn btn-ghost btn-sm" onclick="viewTunnelProxyLogs()">Logs</button>
-            </div>
-          </div>
-
-          <div class="flexw" style="gap:14px; align-items:center;">
-            <label class="check" style="margin:0;"><input type="checkbox" id="tp-en"><span>Enable Tunnel Proxy</span></label>
-            <label class="check" style="margin:0;"><input type="checkbox" id="tp-gh" checked onchange="persistTunnelProxyConfigOnly()"><span>GitHub &amp; Updates</span></label>
-            <label class="check" style="margin:0;"><input type="checkbox" id="tp-tg" checked onchange="persistTunnelProxyConfigOnly()"><span>Telegram Bot</span></label>
-            <label class="check" style="margin:0;"><input type="checkbox" id="tp-fr" onchange="persistTunnelProxyConfigOnly().then(()=>{if(typeof loadServers==='function')loadServers();})"><span>Foreign Nodes</span></label>
-            <label class="check" style="margin:0;"><input type="checkbox" id="tp-dc" onchange="persistTunnelProxyConfigOnly()"><span>Datacenter</span></label>
-            <label class="check" style="margin:0;"><input type="checkbox" id="tp-cf" onchange="persistTunnelProxyConfigOnly()"><span>Cloudflare</span></label>
-            <label class="check" style="margin:0;"><input type="checkbox" id="tp-geo" onchange="persistTunnelProxyConfigOnly()"><span>GeoIP (Location &amp; DC)</span></label>
-          </div>
-
-          <div class="ob-active-banner is-stopped" id="tp-active-banner">
-            <div class="ob-ab-main">
-              <span class="ob-ab-dot" id="tp-ab-dot"></span>
-              <div class="ob-ab-info">
-                <div class="ob-ab-top" id="tp-ab-title">Native Tunnel Proxy Stopped</div>
-                <div class="ob-ab-sub mono" id="tp-ab-sub">Independent Go SOCKS5 on 127.0.0.1:10809 — Zero Xray</div>
+      <div id="ob-pane-tunnel" style="display:flex; flex-direction:column; gap:10px;">
+        <div class="ob-bar">
+          <div class="ob-bar-left">
+            <button type="button" class="ob-btn-primary" id="btn-tp-enable-all" onclick="enableTunnelProxyPorts(0)">+ Enable Proxy</button>
+            <button type="button" class="ob-btn-outline" id="btn-tp-save" onclick="saveTunnelProxyOutbound()">▶ Start / Save</button>
+            <button type="button" class="ob-btn-outline" id="btn-tp-stop" onclick="stopTunnelProxyOutbound()" style="color:#f87171;">■ Stop</button>
+            <div class="ob-more-wrap">
+              <button type="button" class="ob-btn-outline" onclick="toggleObMoreMenu(event, 'tp-more-menu')">⋮ <span id="tp-more-lbl">more</span></button>
+              <div class="ob-more-menu" id="tp-more-menu" onclick="event.stopPropagation()">
+                <div class="ob-more-sec">Failover Mode</div>
+                <select id="tp-mode" class="m4-bubble-sel" style="width:100% !important; font-size:.76rem;" onchange="onTunnelProxyModeChange()">
+                  <option value="auto">Auto-Failover (Lowest Ping)</option>
+                  <option value="single">Single Pinned Tunnel</option>
+                </select>
+                <div class="ob-more-div"></div>
+                <div class="ob-more-sec">Routing via Tunnel Proxy (:10809)</div>
+                <label class="check" style="margin:0;"><input type="checkbox" id="tp-en"><span>Enable Tunnel Proxy</span></label>
+                <label class="check" style="margin:0;"><input type="checkbox" id="tp-gh" checked onchange="persistTunnelProxyConfigOnly()"><span>GitHub &amp; Updates</span></label>
+                <label class="check" style="margin:0;"><input type="checkbox" id="tp-tg" checked onchange="persistTunnelProxyConfigOnly()"><span>Telegram Bot</span></label>
+                <label class="check" style="margin:0;"><input type="checkbox" id="tp-fr" onchange="persistTunnelProxyConfigOnly().then(()=>{if(typeof loadServers==='function')loadServers();})"><span>Foreign Nodes</span></label>
+                <label class="check" style="margin:0;"><input type="checkbox" id="tp-dc" onchange="persistTunnelProxyConfigOnly()"><span>Datacenter</span></label>
+                <label class="check" style="margin:0;"><input type="checkbox" id="tp-cf" onchange="persistTunnelProxyConfigOnly()"><span>Cloudflare</span></label>
+                <label class="check" style="margin:0;"><input type="checkbox" id="tp-geo" onchange="persistTunnelProxyConfigOnly()"><span>GeoIP (Location &amp; DC)</span></label>
+                <div class="ob-more-div"></div>
+                <div class="flexw" style="gap:6px;">
+                  <button type="button" class="btn btn-warn btn-sm" id="btn-tp-test" style="flex:1;" onclick="closeObMoreMenus(); testTunnelProxyOutbound()">Test SOCKS5</button>
+                  <button type="button" class="btn btn-ghost btn-sm" style="flex:1;" onclick="closeObMoreMenus(); viewTunnelProxyLogs()">Logs</button>
+                </div>
               </div>
             </div>
-            <div class="ob-ab-pills" id="tp-ab-pills"></div>
           </div>
 
-          <pre class="term" id="tp-out" style="height:110px; margin:0; display:none;"></pre>
+          <div class="ob-bar-right">
+            <div class="ob-seg-mode" id="tp-probe-mode-seg">
+              <button type="button" data-pm="tcp" onclick="setTpProbeMode('tcp')">TCP</button>
+              <button type="button" data-pm="http" onclick="setTpProbeMode('http')">HTTP</button>
+              <button type="button" data-pm="real_delay" class="active" onclick="setTpProbeMode('real_delay')">Real delay</button>
+            </div>
+            <button type="button" class="ob-btn-primary" id="btn-tp-ping-all" onclick="pingTunnelProxy(0)">▶ Test all</button>
+            <button type="button" class="ob-btn-outline ob-btn-sq" onclick="loadTunnelProxyOutbound()" title="Refresh">↻</button>
+          </div>
         </div>
 
-        <div class="card sp">
-          <div class="toolbar" style="margin-bottom:10px; gap:8px;">
-            <div>
-              <strong style="font-size:.86rem; color:var(--accent);" id="tp-pool-title">⚡ Tunnel Proxies &amp; Live Ping</strong>
-              <div class="hint" id="tp-pool-sub" style="margin:2px 0 0; font-size:.72rem;">Each tunnel carries its own SSH-encrypted Proxy Port (10810+ auto +1). Ping all proxies or pick a pool for automatic lowest-ping failover.</div>
-            </div>
-            <div class="flexw" style="gap:6px; align-items:center;">
-              <select id="tp-mode" class="m4-bubble-sel" style="padding:4px 9px; font-size:.74rem;" onchange="onTunnelProxyModeChange()">
-                <option value="auto">Auto-Failover (Lowest Ping)</option>
-                <option value="single">Single Selected Tunnel</option>
-              </select>
-              <button type="button" class="btn btn-warn btn-sm" id="btn-tp-ping-all" onclick="pingTunnelProxy(0)">⚡ Ping All</button>
-              <button type="button" class="btn btn-ok btn-sm" id="btn-tp-enable-all" onclick="enableTunnelProxyPorts(0)">+ Enable Proxy on All Active Tunnels</button>
-            </div>
-          </div>
-          <div id="tp-list" style="display:flex; flex-direction:column; gap:7px;"></div>
+        <pre class="term" id="tp-out" style="height:110px; margin:0; display:none;"></pre>
+
+        <div class="ob-tbl-wrap">
+          <table class="ob-tbl">
+            <thead>
+              <tr>
+                <th style="width:110px;">#</th>
+                <th>Tag</th>
+                <th>Address</th>
+                <th>Egress <button type="button" class="ob-eye-btn" onclick="toggleObEgressMask()" title="Show / Hide Egress IPs"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"/><path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"/><line x1="1" y1="1" x2="23" y2="23"/></svg></button></th>
+                <th>Country</th>
+                <th>Traffic</th>
+                <th>Latency</th>
+                <th style="width:74px; text-align:center;">Check</th>
+              </tr>
+            </thead>
+            <tbody id="tp-list"></tbody>
+          </table>
         </div>
       </div>
 
       <!-- ════════════════════ MENU 2: XRAY CORE (:10808) ════════════════════ -->
-      <div id="ob-pane-xray" style="display:none; flex-direction:column; gap:12px;">
-        <!-- Card 1: Xray Core Engine + Quick Single Config + Active Servers -->
-        <div class="card sp ob-hub-card">
-          <div class="toolbar" style="margin:0; gap:10px;">
-            <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
-              <strong style="color:var(--accent);"><span class="mc-vi is-accent" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg></span> Xray Core</strong>
-              <span class="badge b-miss mono" id="ob-core-status">CHECKING...</span>
-              <span class="badge b-ok mono" id="ob-core-ver" style="display:none;"></span>
-              <span class="badge b-foreign mono" id="ob-badge">STOPPED</span>
-              <span class="badge b-iran mono" id="ob-single-active-badge">None Selected</span>
-            </div>
-            <div class="flexw" style="gap:6px;">
-              <button type="button" class="btn btn-ghost btn-sm" onclick="loadMasterOutbound()" title="Refresh">↻</button>
-              <button type="button" class="btn btn-ghost btn-sm" id="btn-ob-install" onclick="installXrayCore()">⬇ Install Xray</button>
-              <button type="button" class="btn btn-warn btn-sm" id="btn-ob-reinstall" onclick="reinstallXrayCore()" title="Delete Xray Core binary &amp; reinstall fresh">↺ Reinstall Xray</button>
-              <button type="button" class="btn btn-sky btn-sm" id="btn-ob-save" onclick="saveMasterOutbound()"><span class="mc-vi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round"><polygon points="5 3 19 12 5 21 5 3"/></svg></span> Start / Save</button>
-              <button type="button" class="btn btn-danger btn-sm" onclick="stopMasterOutbound()">■ Stop</button>
-              <button type="button" class="btn btn-warn btn-sm" id="btn-ob-test" onclick="testMasterOutbound()">Test</button>
-              <button type="button" class="btn btn-ghost btn-sm" onclick="viewMasterOutboundLogs()">Logs</button>
-            </div>
-          </div>
-
-          <div class="flexw" style="gap:14px; align-items:center;">
-            <label class="check" style="margin:0;"><input type="checkbox" id="ob-en"><span>Enable Xray Outbound</span></label>
-            <label class="check" style="margin:0;"><input type="checkbox" id="ob-gh" checked onchange="persistOutboundConfigOnly()"><span>GitHub &amp; Updates</span></label>
-            <label class="check" style="margin:0;"><input type="checkbox" id="ob-tg" checked onchange="persistOutboundConfigOnly()"><span>Telegram Bot</span></label>
-            <label class="check" style="margin:0;"><input type="checkbox" id="ob-fr" onchange="persistOutboundConfigOnly().then(()=>{if(typeof loadServers==='function')loadServers();})"><span>Foreign Nodes</span></label>
-            <label class="check" style="margin:0;"><input type="checkbox" id="ob-dc" onchange="persistOutboundConfigOnly()"><span>Datacenter</span></label>
-            <label class="check" style="margin:0;"><input type="checkbox" id="ob-cf" onchange="persistOutboundConfigOnly()"><span>Cloudflare</span></label>
-            <label class="check" style="margin:0;"><input type="checkbox" id="ob-geo" onchange="persistOutboundConfigOnly()"><span>GeoIP (Location &amp; DC)</span></label>
-          </div>
-
-          <div class="ob-active-banner is-stopped" id="ob-active-banner">
-            <div class="ob-ab-main">
-              <span class="ob-ab-dot" id="ob-ab-dot"></span>
-              <div class="ob-ab-info">
-                <div class="ob-ab-top" id="ob-ab-title">No Active Config</div>
-                <div class="ob-ab-sub mono" id="ob-ab-sub">Select or add a config below and click Start / Save</div>
+      <div id="ob-pane-xray" style="display:none; flex-direction:column; gap:10px;">
+        <div class="ob-bar">
+          <div class="ob-bar-left">
+            <button type="button" class="ob-btn-primary" onclick="openObAddModal()">+ Outbounds</button>
+            <button type="button" class="ob-btn-outline" onclick="openObSubsModal()">☁ Subscriptions <span class="badge mono" id="ob-subs-cnt-pill" style="font-size:.66rem; padding:1px 5px; display:none;">0</span></button>
+            <button type="button" class="ob-btn-outline" id="btn-ob-save" onclick="saveMasterOutbound()">▶ Start / Save</button>
+            <button type="button" class="ob-btn-outline" onclick="stopMasterOutbound()" style="color:#f87171;">■ Stop</button>
+            <div class="ob-more-wrap">
+              <button type="button" class="ob-btn-outline" onclick="toggleObMoreMenu(event, 'ob-more-menu')">⋮ <span id="ob-more-lbl">more</span></button>
+              <div class="ob-more-menu" id="ob-more-menu" onclick="event.stopPropagation()">
+                <div class="ob-more-sec">Xray Core Engine</div>
+                <div class="flexw" style="gap:6px; align-items:center;">
+                  <span class="badge b-miss mono" id="ob-core-status">CHECKING...</span>
+                  <span class="badge b-iran mono" id="ob-single-active-badge" style="max-width:160px; overflow:hidden; text-overflow:ellipsis;">None</span>
+                </div>
+                <div class="flexw" style="gap:6px;">
+                  <button type="button" class="btn btn-ghost btn-sm" id="btn-ob-install" style="flex:1;" onclick="closeObMoreMenus(); installXrayCore()">⬇ Install Xray</button>
+                  <button type="button" class="btn btn-warn btn-sm" id="btn-ob-reinstall" style="flex:1;" onclick="closeObMoreMenus(); reinstallXrayCore()">↺ Reinstall</button>
+                </div>
+                <div class="ob-more-div"></div>
+                <div class="ob-more-sec">Routing via Xray (:10808)</div>
+                <label class="check" style="margin:0;"><input type="checkbox" id="ob-en"><span>Enable Xray Outbound</span></label>
+                <label class="check" style="margin:0;"><input type="checkbox" id="ob-gh" checked onchange="persistOutboundConfigOnly()"><span>GitHub &amp; Updates</span></label>
+                <label class="check" style="margin:0;"><input type="checkbox" id="ob-tg" checked onchange="persistOutboundConfigOnly()"><span>Telegram Bot</span></label>
+                <label class="check" style="margin:0;"><input type="checkbox" id="ob-fr" onchange="persistOutboundConfigOnly().then(()=>{if(typeof loadServers==='function')loadServers();})"><span>Foreign Nodes</span></label>
+                <label class="check" style="margin:0;"><input type="checkbox" id="ob-dc" onchange="persistOutboundConfigOnly()"><span>Datacenter</span></label>
+                <label class="check" style="margin:0;"><input type="checkbox" id="ob-cf" onchange="persistOutboundConfigOnly()"><span>Cloudflare</span></label>
+                <label class="check" style="margin:0;"><input type="checkbox" id="ob-geo" onchange="persistOutboundConfigOnly()"><span>GeoIP (Location &amp; DC)</span></label>
+                <div class="ob-more-div"></div>
+                <div class="ob-more-sec">Load Balance &amp; Failover</div>
+                <input type="hidden" id="ob-mode" value="single">
+                <label class="check" style="margin:0;"><input type="checkbox" id="ob-lb-toggle" onchange="onOutboundLBToggle(this.checked)"><span>Enable Load Balance Pool</span></label>
+                <div class="row2" style="gap:6px;">
+                  <select id="ob-lb" style="font-size:.73rem; padding:4px 6px;" onchange="onOutboundLBParamChange()">
+                    <option value="leastPing">Least Ping</option>
+                    <option value="leastLoad">Least Load</option>
+                    <option value="roundRobin">Round-Robin</option>
+                    <option value="random">Random</option>
+                  </select>
+                  <select id="ob-int" style="font-size:.73rem; padding:4px 6px;" onchange="onOutboundLBParamChange()">
+                    <option value="15s">15s</option>
+                    <option value="30s" selected>30s</option>
+                    <option value="60s">60s</option>
+                  </select>
+                </div>
+                <div class="ob-more-div"></div>
+                <div class="flexw" style="gap:6px;">
+                  <button type="button" class="btn btn-warn btn-sm" id="btn-ob-test" style="flex:1;" onclick="closeObMoreMenus(); testMasterOutbound()">Test</button>
+                  <button type="button" class="btn btn-ghost btn-sm" style="flex:1;" onclick="closeObMoreMenus(); viewMasterOutboundLogs()">Logs</button>
+                </div>
+                <div class="flexw" style="gap:6px;">
+                  <button type="button" class="btn btn-ghost btn-sm" style="flex:1;" onclick="closeObMoreMenus(); disableDeadOutboundNodes()">Disable Dead</button>
+                  <button type="button" class="btn btn-ghost btn-sm" style="flex:1;" onclick="closeObMoreMenus(); toggleAllOutboundNodes(true)">Enable All</button>
+                  <button type="button" class="btn btn-danger btn-sm" style="flex:1;" onclick="closeObMoreMenus(); clearOutboundNodes()">Clear</button>
+                </div>
               </div>
             </div>
-            <div class="ob-ab-pills" id="ob-ab-pills"></div>
           </div>
 
-          <pre class="term" id="ob-out" style="height:110px; margin:0; display:none;"></pre>
-
-          <div class="ob-sec-div"></div>
-
-          <div>
-            <div style="font-size:.78rem; font-weight:800; color:var(--accent); margin-bottom:7px;"><span class="mc-vi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg></span> Quick Single Config (vless / vmess / trojan / ss / socks5)</div>
-            <div class="ob-uri-bar">
-              <input id="ob-quick-single-uri" class="ob-uri-input" placeholder="Paste single URI here (vless://, vmess://, trojan://, ss://, socks5://)">
-              <button type="button" class="btn btn-sky btn-sm" onclick="applyQuickSingleOutbound()"><span class="mc-vi is-accent" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg></span> Set &amp; Start</button>
-              <button type="button" class="btn btn-ghost btn-sm" onclick="addManualFromQuickBar()">+ Add Only</button>
+          <div class="ob-bar-right">
+            <div class="ob-seg-mode" id="ob-probe-mode-seg">
+              <button type="button" data-pm="tcp" onclick="setObProbeMode('tcp')">TCP</button>
+              <button type="button" data-pm="http" onclick="setObProbeMode('http')">HTTP</button>
+              <button type="button" data-pm="real_delay" class="active" onclick="setObProbeMode('real_delay')">Real delay</button>
             </div>
-          </div>
-
-          <div class="ob-sec-div"></div>
-
-          <div>
-            <div class="toolbar" style="margin-bottom:8px;">
-              <strong style="font-size:.86rem; color:var(--text);">Servers &amp; Configs <span class="badge b-ok mono" id="ob-nodes-cnt">0</span></strong>
-              <div class="flexw" style="gap:6px;">
-                <button type="button" class="btn btn-warn btn-sm" id="btn-ob-delay-all" onclick="testOutboundRealDelay('','')"><span class="mc-vi is-accent" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg></span> Ping All</button>
-                <button type="button" class="btn btn-ghost btn-sm" onclick="disableDeadOutboundNodes()">Disable Dead</button>
-                <button type="button" class="btn btn-ghost btn-sm" onclick="toggleAllOutboundNodes(true)">Enable All</button>
-                <button type="button" class="btn btn-danger btn-sm" onclick="clearOutboundNodes()">Clear All</button>
-              </div>
-            </div>
-            <div id="ob-unified-groups" style="display:flex; flex-direction:column; gap:9px;"></div>
+            <button type="button" class="ob-btn-primary" id="btn-ob-delay-all" onclick="testOutboundRealDelay('','')">▶ Test all</button>
+            <button type="button" class="ob-btn-outline ob-btn-sq" onclick="loadMasterOutbound()" title="Refresh">↻</button>
           </div>
         </div>
 
-        <!-- Card 2: Separate Subscriptions Section -->
-        <div class="ob-feat-card is-off" id="ob-sub-card">
-          <div class="ob-feat-head">
-            <div class="ob-feat-info">
-              <strong><span class="mc-vi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round"><path d="M4.9 19.1C1 15.2 1 8.8 4.9 4.9"/><path d="M7.8 16.2c-2.3-2.3-2.3-6.1 0-8.5"/><circle cx="12" cy="12" r="2"/><path d="M16.2 7.8c2.3 2.3 2.3 6.1 0 8.5"/><path d="M19.1 4.9C23 8.8 23 15.1 19.1 19"/></svg></span> Subscriptions</strong>
-              <span>Import subscription URLs with auto-expanding server list, traffic usage &amp; per-sub ping.</span>
-            </div>
-            <label class="etab-switch" title="Enable / Disable Subscriptions">
-              <input type="checkbox" id="ob-sub-toggle" onchange="toggleObSubSection(this.checked)">
-              <span class="etab-slider"></span>
-            </label>
+        <pre class="term" id="ob-out" style="height:110px; margin:0; display:none;"></pre>
+
+        <div class="ob-tbl-wrap">
+          <table class="ob-tbl">
+            <thead>
+              <tr>
+                <th style="width:110px;">#</th>
+                <th>Tag</th>
+                <th>Address</th>
+                <th>Egress <button type="button" class="ob-eye-btn" onclick="toggleObEgressMask()" title="Show / Hide Egress IPs"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"/><path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"/><line x1="1" y1="1" x2="23" y2="23"/></svg></button></th>
+                <th>Country</th>
+                <th>Traffic</th>
+                <th>Latency</th>
+                <th style="width:74px; text-align:center;">Check</th>
+              </tr>
+            </thead>
+            <tbody id="ob-unified-groups"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Floating Row Action Popover -->
+      <div class="ob-row-pop" id="ob-row-pop" onclick="event.stopPropagation()"></div>
+
+      <!-- Modal: + Outbounds (Add / Edit Xray Config URI) -->
+      <div class="modal-bg" id="ob-add-modal" style="z-index:1210;">
+        <div class="card modal-box" style="max-width:540px;">
+          <div class="toolbar" style="margin-bottom:10px;">
+            <h3 style="margin:0; color:var(--accent);" id="ob-add-modal-title">+ Add Outbound Config</h3>
+            <button type="button" class="btn btn-danger btn-sm" onclick="closeModal('ob-add-modal')">✕</button>
           </div>
-          <div class="ob-feat-body">
-            <div class="ob-uri-bar">
-              <input id="ob-sub-name" class="ob-uri-input" style="flex:0.45 1 150px;" placeholder="Sub Name (e.g. Main)">
-              <input id="ob-sub-url" class="ob-uri-input" style="flex:1.5 1 260px;" placeholder="https://example.com/sub/...">
-              <button type="button" class="btn btn-sky btn-sm" id="btn-ob-sub-add" onclick="addOutboundSub()">+ Add &amp; Fetch Sub</button>
-            </div>
+          <input type="hidden" id="ob-edit-idx" value="-1">
+          <div class="field">
+            <label>Config URI (vless:// · vmess:// · trojan:// · ss:// · socks5://)</label>
+            <textarea id="ob-quick-single-uri" class="mono" rows="3" placeholder="vless://... or trojan://... or vmess://..."></textarea>
+          </div>
+          <div class="flexw" style="justify-content:flex-end; gap:8px; margin-top:10px;">
+            <button type="button" class="btn btn-ghost btn-sm" onclick="closeModal('ob-add-modal')">Cancel</button>
+            <button type="button" class="btn btn-ghost btn-sm" id="btn-ob-modal-addonly" onclick="saveObAddModal(false)">+ Add Only</button>
+            <button type="button" class="btn btn-sky btn-sm" id="btn-ob-modal-setstart" onclick="saveObAddModal(true)">⚡ Set &amp; Start</button>
           </div>
         </div>
+      </div>
 
-        <!-- Card 3: Separate Load Balance Section -->
-        <div class="ob-feat-card is-off" id="ob-lb-card">
-          <input type="hidden" id="ob-mode" value="single">
-          <div class="ob-feat-head">
-            <div class="ob-feat-info">
-              <strong><span class="mc-vi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round"><path d="M16 16l3-8 3 8c-.87.65-1.92 1-3 1s-2.13-.35-3-1Z"/><path d="M2 16l3-8 3 8c-.87.65-1.92 1-3 1s-2.13-.35-3-1Z"/><path d="M7 21h10"/><path d="M12 3v18"/><path d="M3 7h2c2 0 5-1 7-2 2 1 5 2 7 2h2"/></svg></span> Load Balance &amp; Auto-Failover</strong>
-              <span>Distribute traffic across multiple enabled configs with automatic health probing.</span>
-            </div>
-            <label class="etab-switch" title="Enable / Disable Load Balancing">
-              <input type="checkbox" id="ob-lb-toggle" onchange="onOutboundLBToggle(this.checked)">
-              <span class="etab-slider"></span>
-            </label>
+      <!-- Modal: ☁ Subscriptions -->
+      <div class="modal-bg" id="ob-subs-modal" style="z-index:1210;">
+        <div class="card modal-box" style="max-width:620px;">
+          <div class="toolbar" style="margin-bottom:10px;">
+            <h3 style="margin:0; color:var(--accent);">☁ Outbound Subscriptions</h3>
+            <button type="button" class="btn btn-danger btn-sm" onclick="closeModal('ob-subs-modal')">✕</button>
           </div>
-          <div class="ob-feat-body">
-            <div class="row2">
-              <div class="field" style="margin:0;">
-                <label>Load Balancing Strategy</label>
-                <select id="ob-lb" onchange="onOutboundLBParamChange()">
-                  <option value="leastPing">Least Ping + Auto-Failover (Recommended)</option>
-                  <option value="leastLoad">Least Load + Auto-Failover (Balanced)</option>
-                  <option value="roundRobin">Round-Robin + Auto-Failover</option>
-                  <option value="random">Random + Auto-Failover</option>
-                </select>
-              </div>
-              <div class="field" style="margin:0;">
-                <label>Health Probe Interval</label>
-                <select id="ob-int" onchange="onOutboundLBParamChange()">
-                  <option value="15s">Every 15s (Fast Failover)</option>
-                  <option value="30s" selected>Every 30s (Balanced)</option>
-                  <option value="60s">Every 60s (Light)</option>
-                </select>
-              </div>
-            </div>
+          <div class="ob-uri-bar" style="margin-bottom:12px;">
+            <input id="ob-sub-name" class="ob-uri-input" style="flex:0.45 1 130px;" placeholder="Name (e.g. Main)">
+            <input id="ob-sub-url" class="ob-uri-input" style="flex:1.5 1 240px;" placeholder="https://example.com/sub/...">
+            <button type="button" class="btn btn-sky btn-sm" id="btn-ob-sub-add" onclick="addOutboundSub()">+ Add &amp; Fetch</button>
           </div>
+          <div id="ob-subs-modal-list" style="display:flex; flex-direction:column; gap:8px; max-height:300px; overflow-y:auto;"></div>
         </div>
       </div>
         </div>
@@ -24048,126 +24351,263 @@ let TP_ACTIVE_INFO = {};
 let _tpRunning = false;
 let _obActiveMenu = ls.get('mc_ob_menu', 'tunnel');
 
+let _obProbeMode = ls.get('mc_ob_pmode', 'real_delay');
+let _tpProbeMode = ls.get('mc_tp_pmode', 'real_delay');
+let _obShowEgress = false;
+
+function obFlagEmoji(cc) {
+  const s = String(cc || '').trim().toUpperCase();
+  if (!/^[A-Z]{2}$/.test(s)) return '';
+  return String.fromCodePoint(0x1F1E6 + (s.charCodeAt(0) - 65), 0x1F1E6 + (s.charCodeAt(1) - 65));
+}
+
+function obFormatEgress(ip) {
+  const s = String(ip || '').trim();
+  if (!s) return '<span style="color:var(--muted);">—</span>';
+  if (!_obShowEgress) return '<span class="mono" style="color:var(--muted); letter-spacing:1px;">•••.•••.•••</span>';
+  return `<span class="ob-addr-pill" onclick="copyText('${esc(s)}','Exit IP')">${esc(s)}</span>`;
+}
+
+function toggleObEgressMask() {
+  _obShowEgress = !_obShowEgress;
+  renderTunnelProxyUI();
+  renderOutboundLists();
+}
+
+function toggleObMoreMenu(ev, menuId) {
+  if (ev) ev.stopPropagation();
+  const el = $(menuId);
+  if (!el) return;
+  const wasOpen = el.classList.contains('open');
+  closeObMoreMenus();
+  if (!wasOpen) el.classList.add('open');
+}
+
+function closeObMoreMenus() {
+  document.querySelectorAll('.ob-more-menu.open, .ob-row-pop.open').forEach(el => el.classList.remove('open'));
+}
+if (!window._obMoreDocHook) {
+  window._obMoreDocHook = true;
+  document.addEventListener('click', () => closeObMoreMenus());
+}
+
+function setTpProbeMode(m) {
+  _tpProbeMode = (m === 'tcp' || m === 'http') ? m : 'real_delay';
+  ls.set('mc_tp_pmode', _tpProbeMode);
+  document.querySelectorAll('#tp-probe-mode-seg button').forEach(b => {
+    b.classList.toggle('active', b.dataset.pm === _tpProbeMode);
+  });
+}
+
+function setObProbeMode(m) {
+  _obProbeMode = (m === 'tcp' || m === 'http') ? m : 'real_delay';
+  ls.set('mc_ob_pmode', _obProbeMode);
+  document.querySelectorAll('#ob-probe-mode-seg button').forEach(b => {
+    b.classList.toggle('active', b.dataset.pm === _obProbeMode);
+  });
+}
+
+function openObAddModal(editIdx) {
+  const idxVal = (typeof editIdx === 'number' && editIdx >= 0) ? editIdx : -1;
+  if ($('ob-edit-idx')) $('ob-edit-idx').value = String(idxVal);
+  const fa = (typeof lang !== 'undefined' && lang === 'fa');
+  if (idxVal >= 0 && OB_CFG.nodes && OB_CFG.nodes[idxVal]) {
+    if ($('ob-add-modal-title')) $('ob-add-modal-title').textContent = fa ? '✏️ ویرایش کانفیگ اوتباند' : '✏️ Edit Outbound Config';
+    if ($('ob-quick-single-uri')) $('ob-quick-single-uri').value = OB_CFG.nodes[idxVal].uri || '';
+  } else {
+    if ($('ob-add-modal-title')) $('ob-add-modal-title').textContent = fa ? '+ افزودن کانفیگ اوتباند' : '+ Add Outbound Config';
+    if ($('ob-quick-single-uri')) $('ob-quick-single-uri').value = '';
+  }
+  if ($('ob-add-modal')) $('ob-add-modal').classList.add('active');
+  setTimeout(() => { if ($('ob-quick-single-uri')) $('ob-quick-single-uri').focus(); }, 60);
+}
+
+async function saveObAddModal(startNow) {
+  const editIdx = parseInt(($('ob-edit-idx') && $('ob-edit-idx').value) || '-1', 10);
+  const raw = ($('ob-quick-single-uri') ? $('ob-quick-single-uri').value : '').trim();
+  if (!raw) { toast('Paste a valid URI first', true); return; }
+  if (editIdx >= 0 && OB_CFG.nodes && OB_CFG.nodes[editIdx]) {
+    OB_CFG.nodes[editIdx].uri = raw;
+    try {
+      const u = new URL(raw);
+      OB_CFG.nodes[editIdx].address = u.host || OB_CFG.nodes[editIdx].address;
+      if (u.hash) OB_CFG.nodes[editIdx].name = decodeURIComponent(u.hash.slice(1)).trim() || OB_CFG.nodes[editIdx].name;
+    } catch (e) {}
+    closeModal('ob-add-modal');
+    if (startNow) {
+      OB_CFG.active_node_id = OB_CFG.nodes[editIdx].id;
+      OB_CFG.mode = 'single';
+      await saveMasterOutbound();
+    } else {
+      await persistOutboundConfigOnly();
+      toast('✔ Outbound config updated');
+    }
+    return;
+  }
+  closeModal('ob-add-modal');
+  if (startNow) await applyQuickSingleOutbound();
+  else await addManualFromQuickBar();
+}
+
+function openObSubsModal() {
+  renderObSubsModalList();
+  if ($('ob-subs-modal')) $('ob-subs-modal').classList.add('active');
+}
+
+function renderObSubsModalList() {
+  const box = $('ob-subs-modal-list');
+  if (!box) return;
+  const subs = OB_CFG.subs || [];
+  const fa = (typeof lang !== 'undefined' && lang === 'fa');
+  if (!subs.length) {
+    box.innerHTML = `<div class="hint" style="text-align:center; padding:14px;">${fa ? 'هنوز سابسکریپشنی اضافه نشده است.' : 'No subscriptions added yet.'}</div>`;
+    return;
+  }
+  box.innerHTML = subs.map(s => {
+    const used = (s.upload_bytes || 0) + (s.download_bytes || 0);
+    const usageTxt = s.total_bytes > 0 ? `${fmtObBytes(used)} / ${fmtObBytes(s.total_bytes)}` : (used > 0 ? fmtObBytes(used) : '');
+    return `<div style="display:flex; align-items:center; justify-content:space-between; gap:8px; padding:9px 11px; border-radius:10px; background:var(--row); border:1px solid var(--border); flex-wrap:wrap;">
+      <div style="min-width:0; flex:1;">
+        <div style="font-weight:800; font-size:.82rem;">${esc(s.name || 'Sub')} <span class="badge b-ok mono" style="font-size:.66rem;">${s.node_count || 0}</span></div>
+        <div class="mono hint" style="font-size:.69rem; margin:2px 0 0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${esc(s.url || '')}</div>
+        ${usageTxt ? `<div class="mono hint" style="font-size:.68rem; color:var(--accent); margin:2px 0 0;">${usageTxt}</div>` : ''}
+      </div>
+      <div class="flexw" style="gap:5px;">
+        <button type="button" class="btn btn-ghost btn-sm" onclick="refreshOutboundSub('${esc(s.id)}')">↻ Sync</button>
+        <button type="button" class="btn btn-warn btn-sm" onclick="closeModal('ob-subs-modal'); testOutboundRealDelay('','${esc(s.id)}')">⚡ Ping</button>
+        <button type="button" class="btn btn-danger btn-sm" onclick="deleteOutboundSub('${esc(s.id)}')">✕</button>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function openObRowPop(ev, itemsHtml) {
+  if (ev) ev.stopPropagation();
+  const pop = $('ob-row-pop');
+  if (!pop) return;
+  closeObMoreMenus();
+  pop.innerHTML = itemsHtml;
+  pop.classList.add('open');
+  const rect = ev.currentTarget.getBoundingClientRect();
+  const pw = pop.offsetWidth || 180;
+  const ph = pop.offsetHeight || 130;
+  let left = rect.left;
+  if (left + pw > window.innerWidth - 12) left = window.innerWidth - pw - 12;
+  if (left < 10) left = 10;
+  let top = rect.bottom + 5;
+  if (top + ph > window.innerHeight - 12) top = rect.top - ph - 5;
+  pop.style.left = left + 'px';
+  pop.style.top = top + 'px';
+}
+
 function switchOutboundMenu(menu) {
   const isTun = (menu !== 'xray');
   _obActiveMenu = isTun ? 'tunnel' : 'xray';
   ls.set('mc_ob_menu', _obActiveMenu);
+  closeObMoreMenus();
   if ($('ob-pane-tunnel')) $('ob-pane-tunnel').style.display = isTun ? 'flex' : 'none';
   if ($('ob-pane-xray')) $('ob-pane-xray').style.display = isTun ? 'none' : 'flex';
-  if ($('ob-menu-btn-tunnel')) {
-    $('ob-menu-btn-tunnel').classList.toggle('btn-sky', isTun);
-    $('ob-menu-btn-tunnel').classList.toggle('btn-ghost', !isTun);
-  }
-  if ($('ob-menu-btn-xray')) {
-    $('ob-menu-btn-xray').classList.toggle('btn-sky', !isTun);
-    $('ob-menu-btn-xray').classList.toggle('btn-ghost', isTun);
-  }
+  if ($('tp-badge')) $('tp-badge').style.display = isTun ? 'inline-flex' : 'none';
+  if ($('ob-badge')) $('ob-badge').style.display = isTun ? 'none' : 'inline-flex';
+  if ($('ob-core-ver')) $('ob-core-ver').style.display = (!isTun && $('ob-core-ver').textContent) ? 'inline-flex' : 'none';
+  if ($('ob-menu-btn-tunnel')) $('ob-menu-btn-tunnel').className = isTun ? 'ob-btn-primary' : 'ob-btn-outline';
+  if ($('ob-menu-btn-xray')) $('ob-menu-btn-xray').className = isTun ? 'ob-btn-outline' : 'ob-btn-primary';
+  setTpProbeMode(_tpProbeMode);
+  setObProbeMode(_obProbeMode);
   if (isTun) loadTunnelProxyOutbound();
+  else renderOutboundLists();
 }
 
-function fmtTpPingBadge(tid, ms) {
+function fmtObLatencyCell(idPrefix, idVal, ms) {
   const v = Number(ms || 0);
   if (v > 0) {
-    const cls = v < 350 ? 'b-iran' : (v < 900 ? 'b-ok' : 'b-miss');
-    return `<span class="badge ${cls} mono" id="tp-ping-${tid}">${v} ms</span>`;
+    const col = v < 350 ? '#10b981' : (v < 900 ? '#f59e0b' : '#f87171');
+    return `<span class="mono" id="${idPrefix}-${esc(String(idVal))}" style="font-weight:800; color:${col};">${v} ms</span>`;
   }
   if (v < 0) {
-    return `<span class="badge b-miss mono" id="tp-ping-${tid}">TIMEOUT</span>`;
+    return `<span class="mono" id="${idPrefix}-${esc(String(idVal))}" style="font-weight:800; color:#f87171;">TIMEOUT</span>`;
   }
-  return `<span class="badge b-foreign mono" id="tp-ping-${tid}">---</span>`;
+  return `<span class="mono" id="${idPrefix}-${esc(String(idVal))}" style="color:var(--muted);">—</span>`;
 }
 
 function renderTunnelProxyUI() {
   const fa = (typeof lang !== 'undefined' && lang === 'fa');
-  if ($('ob-menu-lbl-tunnel')) $('ob-menu-lbl-tunnel').textContent = fa ? '⚡ پروکسی تانل (بومی)' : '⚡ Tunnel Proxy (Native)';
-  if ($('ob-menu-lbl-xray')) $('ob-menu-lbl-xray').textContent = fa ? '⚡ هسته Xray' : '⚡ Xray Core';
-  if ($('ob-sep-note')) $('ob-sep-note').textContent = fa ? 'دو هسته کاملاً مجزا • بدون تداخل' : 'Independent Cores • Zero Conflict';
-  if ($('tp-core-title')) $('tp-core-title').textContent = fa ? '⚡ هسته پروکسی بومی روی تانل‌ها (بدون Xray)' : '⚡ Native Tunnel Proxy Core';
-  if ($('tp-pool-title')) $('tp-pool-title').textContent = fa ? '⚡ لیست پروکسی تانل‌ها و پینگ زنده' : '⚡ Tunnel Proxies & Live Ping';
-  if ($('tp-pool-sub')) $('tp-pool-sub').textContent = fa
-    ? 'هر تانل پورت پروکسی رمزنگاری‌شده اختصاصی (از 10810 با افزایش خودکار +1) دارد. می‌توانید از هر پروکسی پینگ واقعی بگیرید و در حالت Auto-Failover کمترین پینگ خودکار انتخاب می‌شود.'
-    : 'Each tunnel carries its own SSH-encrypted Proxy Port (10810+ auto +1). Ping proxies anytime — Auto-Failover automatically picks the lowest-ping tunnel.';
-  if ($('btn-tp-ping-all')) $('btn-tp-ping-all').textContent = fa ? '⚡ پینگ همه' : '⚡ Ping All';
-  if ($('btn-tp-enable-all')) $('btn-tp-enable-all').textContent = fa ? '+ فعال‌سازی پورت پروکسی روی همه تانل‌ها' : '+ Enable Proxy on All Active Tunnels';
+  if ($('ob-menu-lbl-tunnel')) $('ob-menu-lbl-tunnel').textContent = fa ? 'پروکسی تانل' : 'Tunnel Proxy';
+  if ($('ob-menu-lbl-xray')) $('ob-menu-lbl-xray').textContent = fa ? 'هسته Xray' : 'Xray Core';
+  if ($('ob-dot-tunnel')) $('ob-dot-tunnel').style.background = _tpRunning ? '#10b981' : 'rgba(148,163,184,.55)';
 
-  if ($('ob-dot-tunnel')) $('ob-dot-tunnel').style.background = _tpRunning ? '#10b981' : 'var(--muted)';
-
-  const readyEps = TP_ENDPOINTS.filter(e => e.proxy_port > 0);
   if ($('tp-badge')) {
-    $('tp-badge').textContent = _tpRunning ? 'ACTIVE (127.0.0.1:10809)' : 'STOPPED';
+    $('tp-badge').textContent = _tpRunning ? 'ACTIVE · 127.0.0.1:10809' : 'STOPPED';
     $('tp-badge').className = 'badge mono ' + (_tpRunning ? 'b-iran' : 'b-foreign');
   }
-  if ($('tp-ready-badge')) {
-    $('tp-ready-badge').textContent = readyEps.length + ' ' + (fa ? 'آماده' : 'Ready');
-    $('tp-ready-badge').className = 'badge mono ' + (readyEps.length > 0 ? 'b-ok' : 'b-miss');
-  }
-  if ($('tp-active-pill')) {
-    if (_tpRunning && TP_ACTIVE_INFO && TP_ACTIVE_INFO.name) {
-      $('tp-active-pill').style.display = 'inline-block';
-      $('tp-active-pill').textContent = '⇄ ' + TP_ACTIVE_INFO.name;
-    } else {
-      $('tp-active-pill').style.display = 'none';
-    }
-  }
 
-  const ab = $('tp-active-banner');
-  if (ab) {
-    ab.classList.toggle('is-stopped', !_tpRunning);
-    const tEl = $('tp-ab-title'), sEl = $('tp-ab-sub'), pEl = $('tp-ab-pills');
-    const stPill = _tpRunning
-      ? `<span class="badge b-iran mono">${fa ? 'فعال' : 'RUNNING'}</span>`
-      : `<span class="badge b-miss mono">${fa ? 'متوقف' : 'STOPPED'}</span>`;
-    if (tEl) {
-      tEl.innerHTML = (_tpRunning
-        ? (fa ? '⚡ پروکسی بومی تانل فعال است' : '⚡ Native Tunnel Proxy Active')
-        : (fa ? 'پروکسی بومی تانل متوقف است' : 'Native Tunnel Proxy Stopped'))
-        + ` <span class="badge b-ok mono">${TP_CFG.mode === 'single' ? (fa ? 'تک‌تانل' : 'SINGLE') : (fa ? 'Failover خودکار' : 'AUTO-FAILOVER')}</span>`;
-    }
-    if (sEl) {
-      sEl.textContent = _tpRunning && TP_ACTIVE_INFO && TP_ACTIVE_INFO.name
-        ? `${fa ? 'مسیر فعال:' : 'Active route:'} ${TP_ACTIVE_INFO.name} (${TP_ACTIVE_INFO.via || ''}) • SOCKS5 127.0.0.1:10809`
-        : (fa ? 'برای راه‌اندازی پروکسی SOCKS5 مستقل روی 127.0.0.1:10809 روی Start / Save بزنید' : 'Click Start / Save to launch independent SOCKS5 on 127.0.0.1:10809');
-    }
-    if (pEl) pEl.innerHTML = stPill + ' <span class="badge b-foreign mono">127.0.0.1:10809</span>';
-  }
-
-  const box = $('tp-list');
-  if (!box) return;
+  const tbody = $('tp-list');
+  if (!tbody) return;
   if (!TP_ENDPOINTS.length) {
-    box.innerHTML = `<div class="hint" style="padding:14px; text-align:center;">${fa ? 'هیچ تانل فعالی وجود ندارد — ابتدا یک تانل بسازید.' : 'No active tunnels found — deploy a tunnel first.'}</div>`;
+    tbody.innerHTML = `<tr><td colspan="8" style="text-align:center; padding:26px; color:var(--muted);">${fa ? 'هیچ تانل فعالی وجود ندارد — ابتدا از تب Tunnels یک تانل بسازید.' : 'No active tunnels found — deploy a tunnel first.'}</td></tr>`;
     return;
   }
+
   const selSet = new Set((TP_CFG.tunnel_ids || []).map(Number));
   const isSingle = (TP_CFG.mode === 'single');
-  box.innerHTML = TP_ENDPOINTS.map(ep => {
+  const boltSvg = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>';
+  const dotsSvg = '<svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="5" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="12" cy="19" r="2"/></svg>';
+
+  tbody.innerHTML = TP_ENDPOINTS.map((ep, idx) => {
     const ready = ep.proxy_port > 0;
     const isPinned = isSingle && +TP_CFG.active_tunnel_id === +ep.tunnel_id;
-    const isInPool = !isSingle && selSet.has(+ep.tunnel_id);
+    const isInPool = !isSingle && (selSet.size === 0 || selSet.has(+ep.tunnel_id));
     const isLiveNow = _tpRunning && TP_ACTIVE_INFO && +TP_ACTIVE_INFO.tunnel_id === +ep.tunnel_id;
-    const pingBadge = ready ? fmtTpPingBadge(ep.tunnel_id, ep.last_ping_ms) : '';
-    return `<div style="display:flex; align-items:center; justify-content:space-between; gap:10px; padding:10px 12px; border-radius:12px; background:var(--surface); border:1.2px solid ${isLiveNow ? 'rgba(16,185,129,.65)' : (isPinned ? 'var(--accent)' : 'var(--border)')}; flex-wrap:wrap;">
-      <label style="display:flex; align-items:center; gap:9px; margin:0; cursor:${ready ? 'pointer' : 'default'}; min-width:0; flex:1;">
-        ${isSingle
-          ? `<input type="radio" name="tp-single-rad" class="tp-rad" value="${ep.tunnel_id}" ${isPinned ? 'checked' : ''} ${ready ? '' : 'disabled'} onchange="selectSingleTunnelProxy(${ep.tunnel_id})">`
-          : `<input type="checkbox" class="tp-chk" value="${ep.tunnel_id}" ${isInPool ? 'checked' : ''} ${ready ? '' : 'disabled'} onchange="persistTunnelProxyConfigOnly()">`}
-        <div style="min-width:0;">
-          <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
-            <strong style="font-size:.82rem;">${esc(ep.tunnel_name)}</strong>
-            <span class="badge mono" style="font-size:.66rem;">${esc(String(ep.engine || '').toUpperCase())}</span>
-            ${isLiveNow ? `<span class="badge b-iran mono" style="font-size:.64rem;">● ${fa ? 'در حال استفاده' : 'IN USE'}</span>` : ''}
-          </div>
-          <div class="mono hint" style="font-size:.7rem; margin:2px 0 0;">${esc(ep.iran_name)} (${esc(ep.iran_host)}) ⇄ ${esc(ep.foreign_name)}</div>
+    const baseTr = String(ep.transport || 'raw').split('@')[0].toLowerCase();
+    const addrTxt = ready ? `${ep.iran_host}:${ep.proxy_port}` : '';
+    const cc = String(ep.country_code || '').toUpperCase();
+    const countryCell = cc ? `${obFlagEmoji(cc)} <span class="mono" style="font-size:.76rem; font-weight:700;">${esc(cc)}</span>` : '<span style="color:var(--muted);">—</span>';
+    const rowMenu = ready
+      ? `<button type="button" onclick="closeObMoreMenus(); selectAndStartTunnelProxy(${ep.tunnel_id})">⚡ ${fa ? 'استفاده از این تانل' : 'Use This Tunnel'}</button>` +
+        `<button type="button" onclick="closeObMoreMenus(); pingTunnelProxy(${ep.tunnel_id})">📶 ${fa ? 'تست پینگ' : 'Test Latency'}</button>` +
+        `<button type="button" onclick="closeObMoreMenus(); copyText('${esc(addrTxt)}','Proxy Address')">📋 ${fa ? 'کپی آدرس' : 'Copy Address'}</button>`
+      : `<button type="button" onclick="closeObMoreMenus(); enableTunnelProxyPorts(${ep.tunnel_id})">+ ${fa ? 'ساخت پورت پروکسی' : 'Enable Proxy Port'}</button>`;
+
+    return `<tr class="${isLiveNow ? 'is-row-active' : (ready ? '' : 'is-row-off')}">
+      <td>
+        <div class="ob-row-num">
+          <span style="min-width:16px;">${idx + 1}</span>
+          ${isSingle
+            ? `<input type="radio" name="tp-single-rad" class="tp-rad" value="${ep.tunnel_id}" ${isPinned ? 'checked' : ''} ${ready ? '' : 'disabled'} onchange="selectSingleTunnelProxy(${ep.tunnel_id})" title="Pin tunnel">`
+            : `<input type="checkbox" class="tp-chk" value="${ep.tunnel_id}" ${ready && selSet.has(+ep.tunnel_id) ? 'checked' : ''} ${ready ? '' : 'disabled'} onchange="persistTunnelProxyConfigOnly()" title="Include in failover pool">`}
+          <button type="button" class="ob-ico-circle" onclick="openObRowPop(event, '${esc(rowMenu).replace(/'/g, '&#39;')}')" title="Actions">${dotsSvg}</button>
         </div>
-      </label>
-      <div class="flexw" style="gap:6px; align-items:center;">
-        ${ready ? `<span class="badge b-ok mono" style="font-size:.71rem;">Proxy :${ep.proxy_port}</span>` : ''}
-        ${pingBadge}
-        ${ready
-          ? `<button type="button" class="btn btn-warn btn-sm" id="btn-tp-ping-${ep.tunnel_id}" style="padding:3px 9px; font-size:.7rem;" onclick="pingTunnelProxy(${ep.tunnel_id})">⚡ ${fa ? 'پینگ' : 'Ping'}</button>`
-          : `<button type="button" class="btn btn-sky btn-sm" style="padding:3px 9px; font-size:.7rem;" onclick="enableTunnelProxyPorts(${ep.tunnel_id})">${fa ? '+ ساخت پورت پروکسی' : '+ Enable Proxy Port'}</button>`}
-      </div>
-    </div>`;
+      </td>
+      <td>
+        <div class="ob-tag-name">
+          ${isLiveNow ? '<span style="width:7px;height:7px;border-radius:50%;background:#10b981;display:inline-block;"></span>' : ''}
+          <span>${esc(ep.tunnel_name)}</span>
+        </div>
+        <div class="ob-tag-chips">
+          <span class="ob-chip ob-chip-proto">${esc(String(ep.engine || '').toLowerCase())}</span>
+          <span class="ob-chip ob-chip-net">${esc(baseTr)}</span>
+          ${ready
+            ? `<span class="ob-chip ob-chip-sec">proxy:${ep.proxy_port}</span>`
+            : `<button type="button" class="ob-chip ob-chip-proxy" style="border:none; cursor:pointer;" onclick="enableTunnelProxyPorts(${ep.tunnel_id})">+ ${fa ? 'ساخت پروکسی' : 'Enable Proxy'}</button>`}
+        </div>
+      </td>
+      <td>${addrTxt ? `<span class="ob-addr-pill" onclick="copyText('${esc(addrTxt)}','Address')">${esc(addrTxt)}</span>` : '<span style="color:var(--muted);">—</span>'}</td>
+      <td>${obFormatEgress(ep.egress_ip || ep.foreign_host)}</td>
+      <td>${countryCell}</td>
+      <td class="ob-traffic-cell"><span class="ob-tr-up">↑ ${esc(ep.traffic_tx || '0 B')}</span><span class="ob-tr-dn">↓ ${esc(ep.traffic_rx || '0 B')}</span></td>
+      <td>${ready ? fmtObLatencyCell('tp-ping', ep.tunnel_id, ep.last_ping_ms) : '<span style="color:var(--muted);">—</span>'}</td>
+      <td style="text-align:center;">
+        <button type="button" class="ob-chk-bolt ${ready ? '' : 'is-muted'}" id="btn-tp-ping-${ep.tunnel_id}" ${ready ? `onclick="pingTunnelProxy(${ep.tunnel_id})"` : `onclick="enableTunnelProxyPorts(${ep.tunnel_id})"`} title="${ready ? 'Check Latency' : 'Enable Proxy Port first'}">${boltSvg}</button>
+      </td>
+    </tr>`;
   }).join('');
+}
+
+async function selectAndStartTunnelProxy(tid) {
+  TP_CFG.mode = 'single';
+  TP_CFG.active_tunnel_id = +tid;
+  if ($('tp-mode')) $('tp-mode').value = 'single';
+  await saveTunnelProxyOutbound();
 }
 
 async function loadTunnelProxyOutbound() {
@@ -24240,7 +24680,7 @@ async function saveTunnelProxyOutbound() {
     const r = await api('api/tunnel-proxy/save', 'POST', payload, 45000);
     if (r && r.ok) {
       toast(r.message || (fa ? '✔ پروکسی بومی تانل فعال شد' : '✔ Native Tunnel Proxy started'));
-      if (out) { out.style.display = 'block'; out.textContent = r.message || 'Running on 127.0.0.1:10809'; }
+      if (out) { out.style.display = 'none'; }
       await loadTunnelProxyOutbound();
       if (typeof loadServers === 'function') loadServers();
     } else {
@@ -24263,17 +24703,11 @@ async function stopTunnelProxyOutbound() {
 }
 
 async function testTunnelProxyOutbound() {
-  const btn = $('btn-tp-test');
   const out = $('tp-out');
-  if (btn) { btn.disabled = true; btn.textContent = 'Testing...'; }
   if (out) { out.style.display = 'block'; out.textContent = 'Testing Native Tunnel Proxy (127.0.0.1:10809)...'; }
-  try {
-    const r = await api('api/tunnel-proxy/test', 'POST', {}, 30000);
-    if (out) out.textContent = (r && (r.output || r.error)) || 'Done';
-    if (r && !r.ok && r.error) toast(r.error, true);
-  } finally {
-    if (btn) { btn.disabled = false; btn.textContent = 'Test'; }
-  }
+  const r = await api('api/tunnel-proxy/test', 'POST', {}, 30000);
+  if (out) out.textContent = (r && (r.output || r.error)) || 'Done';
+  if (r && !r.ok && r.error) toast(r.error, true);
 }
 
 async function viewTunnelProxyLogs() {
@@ -24287,14 +24721,14 @@ async function pingTunnelProxy(tunnelId) {
   const fa = (typeof lang !== 'undefined' && lang === 'fa');
   const isAll = !tunnelId;
   const btn = isAll ? $('btn-tp-ping-all') : $('btn-tp-ping-' + tunnelId);
-  const oldLbl = btn ? btn.textContent : '';
-  if (btn) { btn.disabled = true; btn.textContent = '...'; }
+  if (btn) btn.classList.add('is-busy');
+  if (isAll && btn) { btn.disabled = true; btn.textContent = '...'; }
   if (!isAll && $('tp-ping-' + tunnelId)) {
     $('tp-ping-' + tunnelId).textContent = '...';
-    $('tp-ping-' + tunnelId).className = 'badge b-foreign mono';
+    $('tp-ping-' + tunnelId).style.color = 'var(--muted)';
   }
   try {
-    const r = await api('api/tunnel-proxy/ping', 'POST', { tunnel_id: tunnelId || 0 }, 45000);
+    const r = await api('api/tunnel-proxy/ping', 'POST', { tunnel_id: tunnelId || 0, mode: _tpProbeMode }, 45000);
     if (r && r.ok && r.results) {
       let okCnt = 0;
       Object.entries(r.results).forEach(([tidStr, ms]) => {
@@ -24304,13 +24738,14 @@ async function pingTunnelProxy(tunnelId) {
       });
       renderTunnelProxyUI();
       if (isAll) {
-        toast(fa ? `✔ تست پینگ انجام شد (${okCnt} از ${r.count} پروکسی سالم)` : `✔ Ping complete (${okCnt}/${r.count} proxies reachable)`);
+        toast(fa ? `✔ تست (${_tpProbeMode.toUpperCase()}) کامل شد: ${okCnt} از ${r.count} سالم` : `✔ ${_tpProbeMode.toUpperCase()} test complete (${okCnt}/${r.count} reachable)`);
       }
     } else {
       toast((r && r.error) || (fa ? 'خطا در تست پینگ پروکسی' : 'Proxy ping failed'), true);
     }
   } finally {
-    if (btn) { btn.disabled = false; btn.textContent = oldLbl || (isAll ? (fa ? '⚡ پینگ همه' : '⚡ Ping All') : (fa ? '⚡ پینگ' : '⚡ Ping')); }
+    if (btn) btn.classList.remove('is-busy');
+    if (isAll && btn) { btn.disabled = false; btn.textContent = '▶ Test all'; }
   }
 }
 
@@ -24318,7 +24753,7 @@ async function enableTunnelProxyPorts(tunnelId) {
   const fa = (typeof lang !== 'undefined' && lang === 'fa');
   const btn = $('btn-tp-enable-all');
   if (btn) btn.disabled = true;
-  toast(fa ? '⏳ در حال اختصاص پورت پروکسی و آپدیت تانل...' : '⏳ Allocating Proxy Port (+1 if busy) & updating tunnel...');
+  toast(fa ? '⏳ در حال اختصاص پورت پروکسی (+1 خودکار) و آپدیت تانل...' : '⏳ Allocating Proxy Port (+1 if busy) & updating tunnel...');
   try {
     const r = await api('api/tunnel-proxy/enable-ports', 'POST', { tunnel_id: tunnelId || 0 }, 120000);
     if (r && r.ok) {
@@ -24340,20 +24775,16 @@ async function enableTunnelProxyPorts(tunnelId) {
 
 (function initOutboundMenuChoice() {
   setTimeout(() => {
+    setTpProbeMode(_tpProbeMode);
+    setObProbeMode(_obProbeMode);
     const saved = ls.get('mc_ob_menu', 'tunnel');
-    if (typeof switchOutboundMenu === 'function') {
-      const isTun = saved !== 'xray';
-      if ($('ob-pane-tunnel')) $('ob-pane-tunnel').style.display = isTun ? 'flex' : 'none';
-      if ($('ob-pane-xray')) $('ob-pane-xray').style.display = isTun ? 'none' : 'flex';
-      if ($('ob-menu-btn-tunnel')) {
-        $('ob-menu-btn-tunnel').classList.toggle('btn-sky', isTun);
-        $('ob-menu-btn-tunnel').classList.toggle('btn-ghost', !isTun);
-      }
-      if ($('ob-menu-btn-xray')) {
-        $('ob-menu-btn-xray').classList.toggle('btn-sky', !isTun);
-        $('ob-menu-btn-xray').classList.toggle('btn-ghost', isTun);
-      }
-    }
+    const isTun = saved !== 'xray';
+    if ($('ob-pane-tunnel')) $('ob-pane-tunnel').style.display = isTun ? 'flex' : 'none';
+    if ($('ob-pane-xray')) $('ob-pane-xray').style.display = isTun ? 'none' : 'flex';
+    if ($('tp-badge')) $('tp-badge').style.display = isTun ? 'inline-flex' : 'none';
+    if ($('ob-badge')) $('ob-badge').style.display = isTun ? 'none' : 'inline-flex';
+    if ($('ob-menu-btn-tunnel')) $('ob-menu-btn-tunnel').className = isTun ? 'ob-btn-primary' : 'ob-btn-outline';
+    if ($('ob-menu-btn-xray')) $('ob-menu-btn-xray').className = isTun ? 'ob-btn-outline' : 'ob-btn-primary';
   }, 150);
 })();
 
@@ -24397,157 +24828,110 @@ function toggleObGroup(gid) {
   if (el) el.classList.toggle('open', _obOpenGroups.has(gid));
 }
 
-function renderObNodeRow(n, idx) {
-  const d = n.last_delay_ms || 0;
-  let dBadge = `<span class="badge b-foreign mono" id="ob-d-${esc(n.id)}">---</span>`;
-  if (d > 0) {
-    const cls = d < 350 ? 'b-iran' : (d < 900 ? 'b-ok' : 'b-miss');
-    dBadge = `<span class="badge ${cls} mono" id="ob-d-${esc(n.id)}">${d} ms</span>`;
-  } else if (d < 0) {
-    dBadge = `<span class="badge b-miss mono" id="ob-d-${esc(n.id)}">TIMEOUT</span>`;
+function parseObUriChips(n) {
+  let proto = String(n.proto || 'node').toLowerCase();
+  let net = String(n.network || '').toLowerCase();
+  let sec = String(n.security || '').toLowerCase();
+  if ((!net || !sec) && n.uri) {
+    try {
+      if (String(n.uri).toLowerCase().startsWith('vmess://')) {
+        const j = JSON.parse(atob(String(n.uri).slice(8).trim()));
+        if (!net && j.net) net = String(j.net).toLowerCase();
+        if (!sec && j.tls) sec = String(j.tls).toLowerCase();
+      } else {
+        const u = new URL(n.uri);
+        if (!net) net = (u.searchParams.get('type') || 'tcp').toLowerCase();
+        if (!sec) sec = (u.searchParams.get('security') || '').toLowerCase();
+      }
+    } catch (e) {}
   }
+  if (!net || net === 'raw') net = 'tcp';
+  if (sec === 'none') sec = '';
+  return { proto, net, sec };
+}
+
+function renderObNodeRow(n, idx) {
+  const fa = (typeof lang !== 'undefined' && lang === 'fa');
   const isLB = (OB_CFG.mode === 'loadbalance');
   const isAct = !isLB && (n.id === OB_CFG.active_node_id);
-  const isLbAct = isLB && !!n.enabled;
-  const rowStateCls = isAct ? ' is-active' : (isLbAct ? ' is-lb-active' : '');
-  return `<div class="ob-node-row${rowStateCls}" style="opacity:${n.enabled ? '1' : '.52'};">
-    <label class="ob-node-main" style="cursor:pointer;">
-      <input type="checkbox" ${n.enabled ? 'checked' : ''} onchange="toggleOutboundNode(${idx}, this.checked)">
-      <span class="badge b-iran mono" style="font-size:.66rem;">${esc(n.proto || 'NODE')}</span>
-      <strong style="font-size:.82rem;">${esc(n.name)}</strong>
-      <span class="mono" style="font-size:.71rem; color:var(--muted);">${esc(n.address || '')}</span>
-    </label>
-    <div class="flexw" style="gap:5px; flex-shrink:0;">
-      ${dBadge}
-      <button type="button" class="btn btn-ghost btn-sm" title="Ping node" onclick="testOutboundRealDelay('${esc(n.id)}','')">⚡</button>
-      <button type="button" class="btn ${isAct ? 'btn-sky' : 'btn-ghost'} btn-sm" style="padding:4px 9px; font-size:.7rem;" onclick="activateSingleOutboundNode('${esc(n.id)}')">${isAct ? '✔ Active' : 'Use'}</button>
-      <button type="button" class="btn btn-danger btn-sm" title="Remove" onclick="deleteOutboundNode(${idx})">✕</button>
-    </div>
-  </div>`;
+  const isLive = _obRunning && (isAct || (isLB && n.enabled));
+  const chips = parseObUriChips(n);
+  const cc = String(n.country_code || '').toUpperCase();
+  const countryCell = cc ? `${obFlagEmoji(cc)} <span class="mono" style="font-size:.76rem; font-weight:700;">${esc(cc)}</span>` : '<span style="color:var(--muted);">—</span>';
+  const editSvg = '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>';
+  const dotsSvg = '<svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="5" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="12" cy="19" r="2"/></svg>';
+  const boltSvg = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>';
+
+  const rowMenu =
+    `<button type="button" onclick="closeObMoreMenus(); activateSingleOutboundNode('${esc(n.id)}')">⚡ ${fa ? 'انتخاب و فعال‌سازی' : 'Use &amp; Start'}</button>` +
+    `<button type="button" onclick="closeObMoreMenus(); toggleOutboundNode(${idx}, ${!n.enabled})">${n.enabled ? '⏸ ' + (fa ? 'غیرفعال کردن' : 'Disable') : '▶ ' + (fa ? 'فعال کردن' : 'Enable')}</button>` +
+    `<button type="button" onclick="closeObMoreMenus(); openObAddModal(${idx})">✏️ ${fa ? 'ویرایش لینک' : 'Edit Config'}</button>` +
+    `<button type="button" onclick="closeObMoreMenus(); copyText('${esc(n.uri || '')}','Config URI')">📋 ${fa ? 'کپی لینک' : 'Copy URI'}</button>` +
+    `<button type="button" class="is-danger" onclick="closeObMoreMenus(); deleteOutboundNode(${idx})">✕ ${fa ? 'حذف' : 'Delete'}</button>`;
+
+  return `<tr class="${isLive ? 'is-row-active' : ''}${n.enabled ? '' : ' is-row-off'}">
+    <td>
+      <div class="ob-row-num">
+        <span style="min-width:16px;">${idx + 1}</span>
+        <button type="button" class="ob-ico-circle" onclick="openObAddModal(${idx})" title="Edit">${editSvg}</button>
+        <button type="button" class="ob-ico-circle" onclick="openObRowPop(event, '${esc(rowMenu).replace(/'/g, '&#39;')}')" title="More">${dotsSvg}</button>
+      </div>
+    </td>
+    <td>
+      <div class="ob-tag-name">
+        ${isLive ? '<span style="width:7px;height:7px;border-radius:50%;background:#10b981;display:inline-block;"></span>' : (isAct ? '<span style="width:7px;height:7px;border-radius:50%;background:#38bdf8;display:inline-block;"></span>' : '')}
+        <span>${esc(n.name || 'Node')}</span>
+      </div>
+      <div class="ob-tag-chips">
+        <span class="ob-chip ob-chip-proto">${esc(chips.proto)}</span>
+        <span class="ob-chip ob-chip-net">${esc(chips.net)}</span>
+        ${chips.sec ? `<span class="ob-chip ob-chip-sec">${esc(chips.sec)}</span>` : ''}
+      </div>
+    </td>
+    <td>${n.address ? `<span class="ob-addr-pill" onclick="copyText('${esc(n.address)}','Address')">${esc(n.address)}</span>` : '<span style="color:var(--muted);">—</span>'}</td>
+    <td>${obFormatEgress(n.egress_ip)}</td>
+    <td>${countryCell}</td>
+    <td class="ob-traffic-cell"><span class="ob-tr-up">↑ 0 B</span><span class="ob-tr-dn">↓ 0 B</span></td>
+    <td>${fmtObLatencyCell('ob-d', n.id, n.last_delay_ms)}</td>
+    <td style="text-align:center;">
+      <button type="button" class="ob-chk-bolt ${n.enabled ? '' : 'is-muted'}" id="btn-ob-chk-${esc(n.id)}" onclick="testOutboundRealDelay('${esc(n.id)}','')" title="Test Node">${boltSvg}</button>
+    </td>
+  </tr>`;
 }
 
 function renderOutboundLists() {
-  const box = $('ob-unified-groups');
+  const tbody = $('ob-unified-groups');
   const nodes = OB_CFG.nodes || [];
   const subs = OB_CFG.subs || [];
   const enabledCount = nodes.filter(n => n.enabled).length;
-  if ($('ob-nodes-cnt')) $('ob-nodes-cnt').textContent = enabledCount + ' / ' + nodes.length + ' active';
-
-  const curNode = nodes.find(n => n.id === OB_CFG.active_node_id) || nodes[0];
-  if (curNode && !OB_CFG.active_node_id) OB_CFG.active_node_id = curNode.id;
   const fa = (typeof lang !== 'undefined' && lang === 'fa');
   const isLB = (OB_CFG.mode === 'loadbalance');
   const strat = OB_CFG.lb_strategy || 'leastPing';
+  const curNode = nodes.find(n => n.id === OB_CFG.active_node_id) || nodes[0];
+  if (curNode && !OB_CFG.active_node_id) OB_CFG.active_node_id = curNode.id;
+
+  const subPill = $('ob-subs-cnt-pill');
+  if (subPill) {
+    subPill.textContent = String(subs.length);
+    subPill.style.display = subs.length > 0 ? 'inline-block' : 'none';
+  }
   const actBadge = $('ob-single-active-badge');
   if (actBadge) {
     if (isLB) {
-      actBadge.textContent = `LB: ${enabledCount} nodes (${strat})`;
+      actBadge.textContent = `LB: ${enabledCount} (${strat})`;
       actBadge.className = 'badge mono b-ok';
     } else {
-      actBadge.textContent = curNode ? (curNode.proto + ' • ' + curNode.name) : (fa ? 'کانفیگ فعال انتخاب نشده' : 'No Active Config');
+      actBadge.textContent = curNode ? curNode.name : (fa ? 'انتخاب نشده' : 'None');
       actBadge.className = 'badge mono ' + (curNode ? 'b-iran' : 'b-miss');
     }
   }
-  const ab = $('ob-active-banner');
-  if (ab) {
-    ab.classList.toggle('is-stopped', !_obRunning);
-    ab.classList.toggle('is-lb', isLB);
-    const tEl = $('ob-ab-title'), sEl = $('ob-ab-sub'), pEl = $('ob-ab-pills');
-    const stPill = _obRunning
-      ? `<span class="badge b-iran mono">${fa ? 'فعال' : 'RUNNING'}</span>`
-      : `<span class="badge b-miss mono">${fa ? 'متوقف' : 'STOPPED'}</span>`;
-    if (isLB) {
-      const enNodes = nodes.filter(n => n.enabled);
-      const preview = enNodes.slice(0, 4).map(n => n.name).join(' · ') + (enNodes.length > 4 ? ` (+${enNodes.length - 4})` : '');
-      if (tEl) tEl.innerHTML = `<span>${fa ? 'حالت Load Balance فعال' : 'Load Balance Pool'}</span><span class="badge b-ok mono">${esc(strat)}</span><span class="badge b-iran mono">${enNodes.length} ${fa ? 'کانفیگ فعال' : 'active'}</span>`;
-      if (sEl) sEl.textContent = enNodes.length
-        ? (preview + (OB_CFG.probe_interval ? ` • Probe: ${OB_CFG.probe_interval}` : ''))
-        : (fa ? 'هیچ کانفیگی تیک نخورده — حداقل ۲ کانفیگ را فعال کنید' : 'No nodes enabled — check 2+ configs below');
-      if (pEl) pEl.innerHTML = stPill + `<span class="badge b-foreign mono">127.0.0.1:10808</span>`;
-    } else if (curNode) {
-      const ms = curNode.last_delay_ms || 0;
-      const msPill = ms > 0
-        ? `<span class="badge ${ms < 350 ? 'b-iran' : (ms < 900 ? 'b-ok' : 'b-miss')} mono">${ms} ms</span>`
-        : '';
-      if (tEl) tEl.innerHTML = `<span class="badge b-iran mono">${esc(curNode.proto || 'PROXY')}</span><span>${esc(curNode.name)}</span>`;
-      if (sEl) sEl.textContent = (curNode.address || 'SOCKS5 Outbound') + ' • 127.0.0.1:10808';
-      if (pEl) pEl.innerHTML = stPill + msPill;
-    } else {
-      if (tEl) tEl.textContent = fa ? 'کانفیگ فعالی انتخاب نشده است' : 'No Active Outbound Config';
-      if (sEl) sEl.textContent = fa ? 'یک کانفیگ اضافه کنید یا روی Use کنار یکی از سرورها بزنید' : 'Add a config above or click Use on any server below';
-      if (pEl) pEl.innerHTML = stPill;
-    }
+  renderObSubsModalList();
+  if (!tbody) return;
+  if (!nodes.length) {
+    tbody.innerHTML = `<tr><td colspan="8" style="text-align:center; padding:26px; color:var(--muted);">${fa ? 'هیچ کانفیگ Xray ثبت نشده — روی «+ Outbounds» یا «☁ Subscriptions» کلیک کنید.' : 'No Xray outbounds yet — click "+ Outbounds" or "☁ Subscriptions" above.'}</td></tr>`;
+    return;
   }
-
-  if (!box) return;
-  let htmlOut = '';
-
-  // 1. Render each Subscription as a collapsible accordion with traffic usage, Update & Ping buttons
-  subs.forEach((s, sIdx) => {
-    const subNodes = [];
-    nodes.forEach((n, nIdx) => { if (n.source === s.id) subNodes.push({ n, nIdx }); });
-    const isOpen = _obOpenGroups.has(s.id);
-    const used = (s.upload_bytes || 0) + (s.download_bytes || 0);
-    const total = s.total_bytes || 0;
-    let usageHtml = '';
-    if (total > 0 || used > 0 || (s.expire && s.expire > 0)) {
-      const pct = total > 0 ? Math.min(100, Math.round((used / total) * 100)) : 0;
-      let expTxt = '';
-      if (s.expire && s.expire > 0) {
-        const days = Math.ceil((s.expire * 1000 - Date.now()) / 86400000);
-        expTxt = days >= 0 ? `• ⏳ ${days}d left` : '• ⚠️ Expired';
-      }
-      const trafTxt = total > 0 ? `${fmtObBytes(used)} / ${fmtObBytes(total)} (${pct}%)` : (used > 0 ? `Used: ${fmtObBytes(used)}` : '');
-      usageHtml = `<div class="ob-sub-usage mono">
-        ${trafTxt ? `<span>📊 ${esc(trafTxt)}</span><span class="ob-usage-bar"><i style="width:${pct}%; ${pct > 85 ? 'background:var(--red);' : ''}"></i></span>` : ''}
-        ${expTxt ? `<span>${esc(expTxt)}</span>` : ''}
-      </div>`;
-    }
-    htmlOut += `<div class="ob-sub-acc ${isOpen ? 'open' : ''}" data-ob-grp="${esc(s.id)}">
-      <div class="ob-sub-head" onclick="toggleObGroup('${esc(s.id)}')">
-        <div style="min-width:0; flex:1;">
-          <div style="display:flex; align-items:center; gap:7px; flex-wrap:wrap;">
-            <span class="ob-sub-chev">▾</span>
-            <strong style="font-size:.86rem;">📡 ${esc(s.name)}</strong>
-            <span class="badge b-ok mono" style="font-size:.66rem;">${subNodes.length} servers</span>
-          </div>
-          ${usageHtml}
-        </div>
-        <div class="flexw" style="gap:5px; flex-shrink:0;" onclick="event.stopPropagation()">
-          <button type="button" class="btn btn-sky btn-sm" onclick="refreshOutboundSub(${sIdx})">↻ Update</button>
-          <button type="button" class="btn btn-warn btn-sm" onclick="testOutboundRealDelay('','${esc(s.id)}')">⚡ Ping</button>
-          <button type="button" class="btn btn-danger btn-sm" onclick="deleteOutboundSub(${sIdx})">🗑️</button>
-        </div>
-      </div>
-      <div class="ob-sub-body">
-        ${subNodes.length ? subNodes.map(x => renderObNodeRow(x.n, x.nIdx)).join('') : '<div class="hint" style="margin:0;">No nodes in this subscription. Click Update to fetch.</div>'}
-      </div>
-    </div>`;
-  });
-
-  // 2. Render Manual / Single Configs accordion
-  const manualNodes = [];
-  nodes.forEach((n, nIdx) => { if (!n.source || n.source === 'manual') manualNodes.push({ n, nIdx }); });
-  if (manualNodes.length || !subs.length) {
-    const isOpen = _obOpenGroups.has('manual');
-    htmlOut += `<div class="ob-sub-acc ${isOpen ? 'open' : ''}" data-ob-grp="manual">
-      <div class="ob-sub-head" onclick="toggleObGroup('manual')">
-        <div style="display:flex; align-items:center; gap:7px;">
-          <span class="ob-sub-chev">▾</span>
-          <strong style="font-size:.86rem;">🔗 Manual &amp; Single Configs</strong>
-          <span class="badge b-foreign mono" style="font-size:.66rem;">${manualNodes.length} configs</span>
-        </div>
-        <div class="flexw" style="gap:5px;" onclick="event.stopPropagation()">
-          ${manualNodes.length ? `<button type="button" class="btn btn-warn btn-sm" onclick="testOutboundRealDelay('','manual')">⚡ Ping</button>` : ''}
-        </div>
-      </div>
-      <div class="ob-sub-body">
-        ${manualNodes.length ? manualNodes.map(x => renderObNodeRow(x.n, x.nIdx)).join('') : '<div class="hint" style="margin:0;">No configs yet. Paste a single URI or add a Subscription URL above.</div>'}
-      </div>
-    </div>`;
-  }
-
-  box.innerHTML = htmlOut;
+  tbody.innerHTML = nodes.map((n, idx) => renderObNodeRow(n, idx)).join('');
 }
 
 async function addOutboundSub() {
@@ -24662,7 +25046,7 @@ async function testOutboundRealDelay(nodeId, subId) {
     });
   }
   try {
-    const r = await api('api/outbound/realdelay', 'POST', { node_id: nodeId || '', sub_id: subId || '' });
+    const r = await api('api/outbound/realdelay', 'POST', { node_id: nodeId || '', sub_id: subId || '', mode: _obProbeMode || 'real_delay' }, 90000);
     if (r.ok) {
       OB_CFG = r.config || OB_CFG;
       renderOutboundLists();

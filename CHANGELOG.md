@@ -1,3 +1,11 @@
+## v1.0.6.4 (Beta)
+- **Complete Table-First Redesign of Outbound Menus (`web/index.html`, `internal/api/outbound.go`, `internal/api/outbound_tunnel.go`):**
+  - Redesigned both **Native Tunnel Proxy (`:10809`)** and **Xray Core (`:10808`)** menus into a sleek, ultra-accessible table layout with clean top action bars (`+ Outbounds` / `+ Enable Proxy`, `☁ Subscriptions`, `⋮ more` popover, segmented **`TCP` | `HTTP` | `Real delay`** probe switcher, **`▶ Test all`**, and `↻` refresh).
+  - Unified table columns: `#` (row index + circular Edit/More actions), `Tag` (name + colored protocol/transport/security mini-badges), `Address` (click-to-copy monospace pill), `Egress` (with one-click header eye toggle to mask/reveal exit IPs), `Country` (flag + ISO code), `Traffic` (`↑ / ↓`), `Latency`, and circular lightning **`⚡ Check`** buttons.
+  - Added clean modals for **Add / Edit Outbound URI**, **Subscriptions Management**, and **Logs / Diagnostics** to eliminate visual clutter while keeping all controls one click away.
+  - Upgraded both `POST /api/outbound/realdelay` and `POST /api/tunnel-proxy/ping` to support all 3 probe modes (`tcp`, `http`, `real_delay`) and automatically capture live **Egress IP** & **Country Code**.
+  - Bumped Beta version to `1.0.6.4` (Android `versionCode = 68`, PWA cache `mcontrol-pwa-v279`).
+
 ## v1.0.6.3 (Beta)
 - **Full Separation of Native Tunnel Proxy & Xray Core Outbounds (`internal/api/outbound_tunnel.go`, `internal/api/outbound.go`, `internal/api/api.go`, `internal/api/datacenter.go`, `internal/api/monitor.go`, `internal/api/telegram.go`, `internal/api/terminal.go`, `internal/saas/router.go`, `web/index.html`):**
   - **100% Independent Cores, Configs, Ports & APIs:**
