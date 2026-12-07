@@ -830,30 +830,54 @@ func renameMCUnitScript(oldID, newID int64, panelID string) string {
 	stamp := ""
 	if pid := strings.TrimSpace(panelID); pid != "" {
 		stamp = fmt.Sprintf(`
-if [ -f "/etc/systemd/system/%s.service" ]; then
-  sed -i '/^# *MControl-Panel-ID:/d' "/etc/systemd/system/%s.service" 2>/dev/null || true
-  sed -i 's/^\[Unit\]$/[Unit]
-# MControl-Panel-ID: %s/' "/etc/systemd/system/%s.service" 2>/dev/null || true
+if [ -f "/etc/systemd/system/%[1]s.service" ]; then
+  sed -i '/^# *MControl-Panel-ID:/d' "/etc/systemd/system/%[1]s.service" 2>/dev/null || true
+  sed -i 's/^\[Unit\]$/[Unit]\n# MControl-Panel-ID: %[2]s/' "/etc/systemd/system/%[1]s.service" 2>/dev/null || true
   systemctl daemon-reload 2>/dev/null || true
-fi`, newU, newU, pid, newU)
+fi`, newU, pid)
 	}
 	if oldID <= 0 || oldID == newID {
 		return stamp
 	}
-	return fmt.Sprintf(`if [ -f /etc/systemd/system/%s.service ] && [ ! -f /etc/systemd/system/%s.service ]; then
+	oldIf := fmt.Sprintf("mctun%d", oldID)
+	newIf := fmt.Sprintf("mctun%d", newID)
+	oldVip := fmt.Sprintf("mcvip%d", oldID)
+	newVip := fmt.Sprintf("mcvip%d", newID)
+	oldTag := fmt.Sprintf("mc_tun_%d", oldID)
+	newTag := fmt.Sprintf("mc_tun_%d", newID)
+	return fmt.Sprintf(`if [ -f "/etc/systemd/system/%[1]s.service" ] && [ ! -f "/etc/systemd/system/%[2]s.service" ]; then
   was_active=0
-  systemctl is-active --quiet %s.service && was_active=1
-  systemctl disable --now %s.service 2>/dev/null || true
-  for ext in toml yaml sh key; do
-    [ -f "/etc/mcontrol/tunnels/%s.$ext" ] && mv -f "/etc/mcontrol/tunnels/%s.$ext" "/etc/mcontrol/tunnels/%s.$ext"
+  systemctl is-active --quiet "%[1]s.service" && was_active=1
+  systemctl disable --now "%[1]s.service" 2>/dev/null || true
+  ip link del "%[3]s" 2>/dev/null || true
+  ip tunnel del "%[3]s" 2>/dev/null || true
+  ip link del "sit_%[3]s" 2>/dev/null || true
+  ip tunnel del "sit_%[3]s" 2>/dev/null || true
+  ip link del "%[5]s" 2>/dev/null || true
+  for tbl in nat raw mangle filter; do
+    for ipt in iptables ip6tables; do
+      command -v "$ipt" >/dev/null 2>&1 || continue
+      if "$ipt"-save -t "$tbl" 2>/dev/null | grep -qE "%[7]s([^0-9]|$)"; then
+        "$ipt"-save -t "$tbl" 2>/dev/null | grep -vE "%[7]s([^0-9]|$)" | "$ipt"-restore -w 5 -T "$tbl" 2>/dev/null || true
+      fi
+    done
   done
-  [ -f "/etc/mcontrol/tunnels/%s-prep.sh" ] && mv -f "/etc/mcontrol/tunnels/%s-prep.sh" "/etc/mcontrol/tunnels/%s-prep.sh"
-  sed "s/%s/%s/g" "/etc/systemd/system/%s.service" > "/etc/systemd/system/%s.service"
-  rm -f "/etc/systemd/system/%s.service"
+  for ext in toml yaml sh key; do
+    [ -f "/etc/mcontrol/tunnels/%[1]s.$ext" ] && mv -f "/etc/mcontrol/tunnels/%[1]s.$ext" "/etc/mcontrol/tunnels/%[2]s.$ext"
+  done
+  [ -f "/etc/mcontrol/tunnels/%[1]s-prep.sh" ] && mv -f "/etc/mcontrol/tunnels/%[1]s-prep.sh" "/etc/mcontrol/tunnels/%[2]s-prep.sh"
+  for sf in "/etc/mcontrol/tunnels/%[2]s.sh" "/etc/mcontrol/tunnels/%[2]s-prep.sh"; do
+    if [ -f "$sf" ]; then
+      sed -i -E "s/%[1]s([^0-9]|$)/%[2]s\1/g; s/%[3]s([^0-9]|$)/%[4]s\1/g; s/%[5]s([^0-9]|$)/%[6]s\1/g; s/%[7]s([^0-9]|$)/%[8]s\1/g" "$sf" 2>/dev/null || true
+      chmod 755 "$sf" 2>/dev/null || true
+    fi
+  done
+  sed -E "s/%[1]s([^0-9]|$)/%[2]s\1/g; s/%[3]s([^0-9]|$)/%[4]s\1/g; s/%[5]s([^0-9]|$)/%[6]s\1/g; s/%[7]s([^0-9]|$)/%[8]s\1/g" "/etc/systemd/system/%[1]s.service" > "/etc/systemd/system/%[2]s.service"
+  rm -f "/etc/systemd/system/%[1]s.service"
   systemctl daemon-reload
-  systemctl enable %s.service 2>/dev/null || true
-  [ "$was_active" = "1" ] && systemctl restart %s.service 2>/dev/null || true
-fi%s`, oldU, newU, oldU, oldU, oldU, oldU, newU, oldU, oldU, newU, oldU, newU, oldU, newU, oldU, newU, newU, stamp)
+  systemctl enable "%[2]s.service" 2>/dev/null || true
+  [ "$was_active" = "1" ] && systemctl restart "%[2]s.service" 2>/dev/null || true
+fi%[9]s`, oldU, newU, oldIf, newIf, oldVip, newVip, oldTag, newTag, stamp)
 }
 
 func (h *Handler) handleAdoptMControl(w http.ResponseWriter, r *http.Request) {

@@ -847,7 +847,7 @@ body.light-mode .mc-fa-card.is-on  .mc-fa-title { color: #047857; }
         <div>
           <div class="between" style="margin-bottom:8px;">
             <h3 style="margin:0;" data-t="maint_title"><span class="mc-vi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg></span> بروزرسانی و بکاپ</h3>
-            <span class="chip mono" id="s-upd-ver-chip">v1.0.5.31</span>
+            <span class="chip mono" id="s-upd-ver-chip">v1.0.5.32</span>
           </div>
           <div class="hint" id="s-upd-status" style="margin-bottom:12px;" data-t="maint_sub">وضعیت آپدیت پنل و نسخه PWA را بررسی یا بروزرسانی کنید.</div>
           <div class="flexw" style="gap:7px;">
@@ -1474,11 +1474,22 @@ async function doSimpleLogout() { try { await api('api/logout', 'POST'); } catch
 
 async function doSimpleLogin() {
   const btn = $('sl-btn'); btn.disabled = true;
+  const errEl = $('sl-err');
+  if (errEl) { errEl.style.display = 'none'; errEl.textContent = ''; }
   try {
     const r = await api('api/login', 'POST', { username: $('sl-user').value.trim(), password: $('sl-pass').value, totp_code: $('sl-2fa').value.trim() });
     if (r && r.require_2fa) { $('sl-2fa-wrap').classList.remove('hidden'); $('sl-2fa').focus(); toast(t('twofa_code')); return; }
     if (r && r.ok && r.token) { token = r.token; ls.set('mc_token', token); $('sl-pass').value = ''; enterSimpleApp(); }
-    else toast((r && r.error) || 'Login failed', true);
+    else {
+      const fa = (typeof lang !== 'undefined' && lang === 'fa');
+      const raw = String((r && r.error) || '').trim();
+      const msg = raw.toLowerCase() === 'invalid credentials'
+        ? (fa ? '✖ نام کاربری یا رمز عبور اشتباه است' : '✖ Invalid username or password')
+        : (raw || (fa ? 'ورود ناموفق بود' : 'Login failed'));
+      if (errEl) { errEl.textContent = msg; errEl.style.display = 'block'; }
+      if ($('sl-pass')) { $('sl-pass').focus(); $('sl-pass').select(); }
+      toast(msg, true);
+    }
   } finally { btn.disabled = false; }
 }
 
@@ -1487,7 +1498,7 @@ function enterSimpleApp() {
   $('s-login-screen').classList.remove('active'); $('s-app').classList.remove('hidden'); stopAllTimers();
   loadPanelName(); loadLocalStats(); loadServers(); loadTunnels().then(() => refreshSimpleTunnelsLive()); loadLicense();
   _timers.push(setInterval(tickLicenseUI, 1000));
-  _timers.push(setInterval(() => { if (token) loadLicense(); }, 4000));
+  _timers.push(setInterval(() => { if (token && !document.hidden) loadLicense(); }, 15000));
   _timers.push(setInterval(() => { if (token) loadLocalStats(); }, 5000));
   _timers.push(setInterval(() => { if (token) loadServers(); }, 6000));
   _timers.push(setInterval(() => { if (token && SERVERS.length) api('api/servers/probe-all', 'POST').then(r => { if (r && r.ok && r.servers) { SERVERS = r.servers; if (typeof checkSimpleSrvOfflineAlerts === 'function') checkSimpleSrvOfflineAlerts(SERVERS); renderServers(); renderHome(); } }); }, 14000));
@@ -1821,7 +1832,7 @@ async function checkSimpleUpdates(showToast) {
   try {
     const r = await api('api/update/check');
     if (r && r.ok) {
-      const cur = r.current || '1.0.5.31';
+      const cur = r.current || '1.0.5.32';
       const lat = r.latest || cur;
       if (chip) chip.textContent = 'v' + cur;
       if (r.update_available) {

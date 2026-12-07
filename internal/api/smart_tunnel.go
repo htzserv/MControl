@@ -1389,13 +1389,49 @@ func (h *Handler) checkSmartAutoSwitch(t db.Tunnel, iranSrv, forSrv *db.Server, 
 	if err := h.store.UpdateTunnelEngineTransport(updated.ID, updated.Engine, updated.Transport); err != nil {
 		return
 	}
-	iranCmd, forCmd := buildTunnelDeployScripts(&updated, iranSrv, forSrv, portList)
-	var wg sync.WaitGroup
+	// Clean previous engine unit/interfaces/iptables when switching across different engines
+	if !strings.EqualFold(t.Engine, updated.Engine) {
+		oldU := fmt.Sprintf("mcontrol-tun-%d", t.ID)
+		oldIf := fmt.Sprintf("mctun%d", t.ID)
+		oldVip := fmt.Sprintf("mcvip%d", t.ID)
+		oldTag := fmt.Sprintf("mc_tun_%d", t.ID)
+		cleanOld := fmt.Sprintf(`systemctl disable --now %[1]s.service 2>/dev/null || true
+rm -f /etc/systemd/system/%[1]s.service /etc/mcontrol/tunnels/%[1]s[.-]* 2>/dev/null || true
+ip link del %[2]s 2>/dev/null || true
+ip tunnel del %[2]s 2>/dev/null || true
+ip link del sit_%[2]s 2>/dev/null || true
+ip tunnel del sit_%[2]s 2>/dev/null || true
+ip link del %[3]s 2>/dev/null || true
+for tbl in nat raw mangle filter; do
+  for ipt in iptables ip6tables; do
+    command -v "$ipt" >/dev/null 2>&1 || continue
+    if "$ipt"-save -t "$tbl" 2>/dev/null | grep -qE "%[4]s([^0-9]|$)"; then
+      "$ipt"-save -t "$tbl" 2>/dev/null | grep -vE "%[4]s([^0-9]|$)" | "$ipt"-restore -w 5 -T "$tbl" 2>/dev/null || true
+    fi
+  done
+done
+`, oldU, oldIf, oldVip, oldTag)
+		var cwg sync.WaitGroup
+		cwg.Add(2)
+		go func() { defer cwg.Done(); _ = h.runOnServer(iranSrv, cleanOld, 15*time.Second) }()
+		go func() { defer cwg.Done(); _ = h.runOnServer(forSrv, cleanOld, 15*time.Second) }()
+		cwg.Wait()
+	}
+
+	iranCmd, forCmd := buildTunnelDeployScripts(&updated, iranSrv, forSrv, portList, h.panelInstanceID())
 	var rIr, rFr sshclient.Result
-	wg.Add(2)
-	go func() { defer wg.Done(); rIr = h.runOnServer(iranSrv, iranCmd, 45*time.Second) }()
-	go func() { defer wg.Done(); rFr = h.runOnServer(forSrv, forCmd, 45*time.Second) }()
-	wg.Wait()
+	if updated.Engine == "gost" {
+		rFr = h.runOnServer(forSrv, forCmd, 45*time.Second)
+		if rFr.Err == nil {
+			rIr = h.runOnServer(iranSrv, iranCmd, 45*time.Second)
+		}
+	} else {
+		var wg sync.WaitGroup
+		wg.Add(2)
+		go func() { defer wg.Done(); rIr = h.runOnServer(iranSrv, iranCmd, 45*time.Second) }()
+		go func() { defer wg.Done(); rFr = h.runOnServer(forSrv, forCmd, 45*time.Second) }()
+		wg.Wait()
+	}
 
 	statusTxt := "Active"
 	if rIr.Err != nil || rFr.Err != nil {

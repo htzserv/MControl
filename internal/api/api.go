@@ -1261,7 +1261,8 @@ fi`, sshclient.ShQuote(domain), sshclient.ShQuote(mail), sshclient.ShQuote(certP
 		"token":       h.makeToken(req.Username),
 	})
 
-	// Exit cleanly so systemd (Restart=always) immediately relaunches MControl on the new port, web_path & TLS.
+	// Reconcile host firewall & systemd -port before relaunching MControl on the configured port.
+	reconcileRestoredMasterHost(strconv.Itoa(req.Port))
 	go func() {
 		time.Sleep(1200 * time.Millisecond)
 		os.Exit(0)
@@ -2428,12 +2429,17 @@ func (h *Handler) restoreSaaSTenantZipEntries(blobs []backupZipBlob, cleanFirst 
 		if strings.Contains(rel, "/cache/storage-box/") {
 			perm = 0640
 		}
-		if err := os.WriteFile(dest, b.data, perm); err == nil {
+		tmpDest := dest + ".restore.tmp"
+		if err := os.WriteFile(tmpDest, b.data, perm); err == nil {
 			if strings.HasSuffix(dest, ".db") {
 				_ = os.Remove(dest + "-wal")
 				_ = os.Remove(dest + "-shm")
 			}
-			restored++
+			if os.Rename(tmpDest, dest) == nil {
+				restored++
+			} else {
+				_ = os.Remove(tmpDest)
+			}
 		}
 	}
 	return restored
@@ -3108,6 +3114,7 @@ func (h *Handler) handleSaveAddress(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusBadRequest, err.Error())
 		return
 	}
+	reconcileRestoredMasterHost(strconv.Itoa(req.Port))
 	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "web_path": req.WebPath, "port": req.Port, "listen_domain": req.ListenDomain, "message": "Address & Listen Domain updated! Restarting panel..."})
 	go func() {
 		time.Sleep(1200 * time.Millisecond)

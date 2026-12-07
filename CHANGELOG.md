@@ -1,3 +1,16 @@
+## v1.0.5.32 (Pre-Stable Final Debug)
+- **Final Deep Pre-Stable Audit & 9 Critical/High Bug Fixes:**
+  - **Fix Broken `sed` Panel-ID Stamping & Kernel/GOST Unit Rename (`internal/api/adopt.go`):** Fixed literal-newline `sed` syntax error in `renameMCUnitScript()` (using proper `\n`) so adopted tunnels are reliably stamped with `# MControl-Panel-ID:`, and synchronized `mctun<id>`, `mcvip<id>`, and `mc_tun_<id>` inside renamed `.sh`, `-prep.sh`, and `.service` files with old interface/iptables cleanup.
+  - **Fix Non-Atomic SQLite Write on Live SaaS Restore (`internal/api/api.go`):** Updated `restoreSaaSTenantZipEntries()` to write `.restore.tmp` + `os.Rename()` atomically and purge stale `-wal`/`-shm` files so open SQLite handles cannot corrupt restored databases before restart.
+  - **Fix Port Lockout Risk on Setup & Address Port Change (`internal/api/api.go`):** Invoked `reconcileRestoredMasterHost()` inside both `handleSetupComplete()` and `handleSaveAddress()` to automatically open the new port in `ufw`/`firewalld`/`iptables`/`ip6tables` and sync `-port` in `mcontrol.service`.
+  - **Fix Smart Tunnel Auto-Switch Teardown, GOST Order & Panel-ID Stamp (`internal/api/smart_tunnel.go`):** Passed `h.panelInstanceID()`, cleaned old-engine configs/interfaces/iptables before switching engines, and enforced Foreign-first deployment order when auto-switching to `GOST v3`.
+  - **Fix Default Transport in `handleCreateTunnel` (`internal/api/tunnels.go`):** Set engine-accurate default transports (`tls` for `gost`, `kcp` for `paqet`, `raw` for kernel engines) when `transport` is omitted.
+  - **Fix Hidden Tenants Checkbox Leaking into Partial Backup/Restore (`web/index.html`):** Filtered `.m4-bk-sec:checked` and `.m4-rs-sec:checked` by visible rows in `m4RunModularBackup()` and `m4RunModularRestore()` (Full Backup/Restore remains 100% complete).
+  - **Fix SFTP Root `/` Fallback Consistency (`web/index.html`):** Aligned `tmSftpMkdir()` and `tmSftpUploadEntries()` empty-path fallback from `/root` to `/`.
+  - **Upgrade Simple Mode Login Feedback & Throttling (`web/simple.html`):** Added inline `#sl-err` alert banner with localized error messages & password re-focus/select, throttled license polling (`4s` → `15s`), and added `GOST v3` to Simple Mode tunnel creation.
+  - **Sync Android App Tunnel Creator (`app/.../TunnelsScreen.kt`):** Added `gost` engine & transport selector (`tls`, `wss`, `mtls`, `mwss`, `grpc`, `quic`) for full parity with the backend.
+  - Bumped Pre-Stable version to `1.0.5.32` (Android `versionCode = 62`, PWA cache `mcontrol-pwa-v273`).
+
 ## v1.0.5.31 (Beta)
 - **Hide Multi-Tenant / SaaS UI Behind Feature Flag (Code Preserved Intact) (`web/saas-dnd.js`, `web/index.html`):**
   - Added `window.MC_SHOW_MULTI_TENANT_UI = false` feature flag in `web/saas-dnd.js` to hide the navbar Tenants button (`#nav-saas-bubble`), SuperAdmin Multi-Tenant modal (`#saas-modal`), Default Tenant Theme button, Settings Multi-Tenant checkbox (`#set-tenants`), and Backup/Restore `SaaS Tenants` rows — while keeping the entire backend (`internal/saas/*`), Drag & Drop order persistence, and backup/restore compatibility 100% intact for future re-enabling.

@@ -127,7 +127,7 @@ fun TunnelsScreen(
                                 ) {
                                     val protoLbl = buildString {
                                         append(tu.engine.uppercase())
-                                        if (tu.transport.isNotBlank() && tu.engine == "backhaul") {
+                                        if (tu.transport.isNotBlank() && (tu.engine == "backhaul" || tu.engine == "gost")) {
                                             append(":").append(tu.transport)
                                         }
                                     }
@@ -221,7 +221,7 @@ fun TunnelsScreen(
         var tPort by remember { mutableStateOf("3080") }
         var fwdPorts by remember { mutableStateOf("443, 8443") }
 
-        val engines = listOf("backhaul", "rathole", "paqet", "gre", "vxlan", "wireguard")
+        val engines = listOf("backhaul", "rathole", "gost", "paqet", "gre", "vxlan", "wireguard")
         val bhTransports = listOf("tcp", "tcpmux", "tls", "tlsmux", "ws", "wss", "xhttp", "xhttps", "xhttpsmux", "kcp", "kcpmux", "udp", "failover")
 
         AlertDialog(
@@ -284,7 +284,7 @@ fun TunnelsScreen(
                 Button(
                     onClick = {
                         if (iranId > 0 && foreignId > 0 && iranId != foreignId && fwdPorts.isNotBlank()) {
-                            onCreateTunnel(tName, engine, if (engine == "backhaul") transport else "raw", iranId, foreignId, tPort.toIntOrNull() ?: 3080, fwdPorts)
+                            onCreateTunnel(tName, engine, if (engine == "backhaul") transport else if (engine == "gost") "tls" else "raw", iranId, foreignId, tPort.toIntOrNull() ?: 3080, fwdPorts)
                             showCreate = false
                         }
                     }

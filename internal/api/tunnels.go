@@ -1820,7 +1820,16 @@ func (h *Handler) handleCreateTunnel(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if req.Transport == "" {
-		req.Transport = "tcp"
+		switch req.Engine {
+		case "gost":
+			req.Transport = "tls"
+		case "paqet":
+			req.Transport = "kcp"
+		case "gre", "ip6gre", "ipip", "vxlan", "wireguard":
+			req.Transport = "raw"
+		default:
+			req.Transport = "tcp"
+		}
 	}
 	if req.IPMode == "dual" {
 		req.IPMode = "v4"
