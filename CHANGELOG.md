@@ -1,3 +1,6 @@
+## v1.0.6.14 (Beta)
+- **Outbound Table Cleanup:** Removed the `Country` and `Traffic` columns from the Outbound connections table (`web/index.html`) for a cleaner, more focused layout.
+
 ## v1.0.6.13 (Beta)
 - **Outbound Table & Layout:** Renamed the masked exit IP column header from `Egress` to `Address` (and server host column to `Server`) and expanded the Outbound desktop container width up to `1720px` (`96vw`).
 
