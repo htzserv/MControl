@@ -14019,7 +14019,7 @@ body:not(.tp-srv-noanim).tp-srv-grid #tab-servers .srv-row-wrap.srv-anim-close {
 }
 
 
-/* ═════════ CLEAN 2-TAB OUTBOUND UI (v1.0.6.15 — NATIVE MDESIGN STYLE) ═════════ */
+/* ═════════ CLEAN 2-TAB OUTBOUND UI (v1.0.6.16 — NATIVE MDESIGN STYLE) ═════════ */
 .ob-subnav {
   display: inline-flex;
   align-items: center;
@@ -14171,19 +14171,25 @@ body:not(.tp-srv-noanim).tp-srv-grid #tab-servers .srv-row-wrap.srv-anim-close {
   border: 1px solid var(--border);
   background: var(--surface);
 }
-/* Responsive Outbound Layout */
-#sub-outbound.active {
+/* Clean Responsive Outbound Layout (strictly contained inside native #settings-shell width) */
+#sub-outbound,
+#sub-outbound.active,
+#ob-pane-settings,
+#ob-pane-conns {
   width: 100%;
   max-width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
 }
-body:has(#sub-outbound.active) .main-inner,
-body:has(#sub-outbound.active) #settings-shell {
-  max-width: min(1100px, 100%) !important;
+.ob-tbl-wrap {
+  max-width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
 }
 .ob-tbl {
   width: 100%;
   border-collapse: collapse;
-  min-width: 640px;
+  min-width: 0;
 }
 .ob-tbl thead th:nth-child(1),
 .ob-tbl tbody td:nth-child(1) {
@@ -14192,18 +14198,19 @@ body:has(#sub-outbound.active) #settings-shell {
 }
 .ob-tbl thead th:nth-child(2),
 .ob-tbl tbody td:nth-child(2) {
-  min-width: 180px;
+  min-width: 150px;
   width: auto;
 }
 .ob-tbl thead th:nth-child(n+3),
 .ob-tbl tbody td:nth-child(n+3) {
+  width: 1%;
   white-space: nowrap;
 }
-@media (max-width: 720px) {
-  .ob-tbl { min-width: 580px; }
+@media (max-width: 768px) {
   .ob-tbl thead th,
-  .ob-tbl tbody td { padding: 8px 9px; }
-  .ob-tag-name { max-width: 200px; font-size: .83rem; }
+  .ob-tbl tbody td { padding: 8px 8px; font-size: .78rem; }
+  .ob-tag-name { max-width: 165px; font-size: .82rem; }
+  .ob-addr-pill { max-width: 145px; overflow: hidden; text-overflow: ellipsis; vertical-align: middle; }
 }
 .ob-tbl thead th {
   text-align: start;
@@ -14279,7 +14286,7 @@ body:has(#sub-outbound.active) #settings-shell {
   gap: 7px;
   line-height: 1.35;
   white-space: nowrap;
-  max-width: clamp(160px, 28vw, 340px);
+  max-width: clamp(140px, 24vw, 280px);
   overflow: hidden;
   text-overflow: ellipsis;
 }
@@ -14308,7 +14315,11 @@ body.light-mode .ob-chip-net   { background: rgba(100, 116, 139, .14); color: #3
 body.light-mode .ob-chip-sec   { background: rgba(126, 34, 206, .13); color: #7e22ce; }
 .ob-addr-pill {
   display: inline-block;
-  padding: 4px 10px;
+  max-width: 210px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  vertical-align: middle;
+  padding: 4px 9px;
   border-radius: 7px;
   background: var(--row);
   border: 1px solid var(--border);

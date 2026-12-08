@@ -1,3 +1,6 @@
+## v1.0.6.16 (Beta)
+- **Fix Global Width Leak & Responsive Tables:** Removed the `body:has(#sub-outbound.active)` override that was unintentionally stretching `.main-inner` and `#settings-shell` across tabs, restored native `960px` Settings shell alignment, removed forced `min-width` on `.ob-tbl`, and added clean ellipsis truncation for long outbound tags and server addresses on desktop and mobile.
+
 ## v1.0.6.15 (Beta)
 - **Responsive Outbound Width:** Replaced the fixed ultrawide `1720px` Outbound container cap with a balanced responsive width (`min(1100px, 100%)`), lowered table `min-width` to `640px` (`580px` on mobile), and made the `#` and `Tag` columns adapt fluidly across desktop, tablet, and mobile viewports.
 
