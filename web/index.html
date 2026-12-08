@@ -14019,7 +14019,7 @@ body:not(.tp-srv-noanim).tp-srv-grid #tab-servers .srv-row-wrap.srv-anim-close {
 }
 
 
-/* ═════════ CLEAN 2-TAB OUTBOUND UI (v1.0.6.11 — NATIVE MDESIGN STYLE) ═════════ */
+/* ═════════ CLEAN 2-TAB OUTBOUND UI (v1.0.6.12 — NATIVE MDESIGN STYLE) ═════════ */
 .ob-subnav {
   display: inline-flex;
   align-items: center;
@@ -24675,19 +24675,33 @@ function parseObUriChips(n) {
   let sec = String(n.security || '').toLowerCase();
   if ((!net || !sec) && n.uri) {
     try {
-      if (String(n.uri).toLowerCase().startsWith('vmess://')) {
-        const j = JSON.parse(atob(String(n.uri).slice(8).trim()));
-        if (!net && j.net) net = String(j.net).toLowerCase();
-        if (!sec && j.tls) sec = String(j.tls).toLowerCase();
+      const rawUri = String(n.uri).trim();
+      if (rawUri.toLowerCase().startsWith('vmess://')) {
+        let parsed = false;
+        try {
+          let b64 = rawUri.slice(8).split('#')[0].trim().replace(/-/g, '+').replace(/_/g, '/');
+          while (b64.length % 4) b64 += '=';
+          const j = JSON.parse(atob(b64));
+          if (j && typeof j === 'object') {
+            if (!net && j.net) net = String(j.net).toLowerCase();
+            if (!sec) sec = String(j.tls || 'none').toLowerCase();
+            parsed = true;
+          }
+        } catch (e) {}
+        if (!parsed) {
+          const u = new URL(rawUri);
+          if (!net) net = (u.searchParams.get('type') || 'tcp').toLowerCase();
+          if (!sec) sec = (u.searchParams.get('security') || 'none').toLowerCase();
+        }
       } else {
-        const u = new URL(n.uri);
+        const u = new URL(rawUri);
         if (!net) net = (u.searchParams.get('type') || 'tcp').toLowerCase();
         if (!sec) sec = (u.searchParams.get('security') || '').toLowerCase();
       }
     } catch (e) {}
   }
   if (!net || net === 'raw') net = 'tcp';
-  if (sec === 'none') sec = '';
+  if (!sec && (proto === 'vmess' || proto === 'vless')) sec = 'none';
   return { proto, net, sec };
 }
 

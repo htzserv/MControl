@@ -286,7 +286,8 @@ func parseNodeSummary(uri, source string) (outboundNode, bool) {
 		}
 	case strings.HasPrefix(low, "vmess://"):
 		proto = "VMESS"
-		b64 := strings.TrimSpace(uri[8:])
+		b64 := strings.TrimSpace(strings.SplitN(uri[8:], "#", 2)[0])
+		parsedVMess := false
 		if raw, err := decodeFlexibleBase64(b64); err == nil {
 			var vm map[string]any
 			if json.Unmarshal(raw, &vm) == nil {
@@ -298,7 +299,20 @@ func parseNodeSummary(uri, source string) (outboundNode, bool) {
 				name = mapStr(vm, "ps")
 				netType = strings.ToLower(strings.TrimSpace(mapStr(vm, "net")))
 				secType = strings.ToLower(strings.TrimSpace(mapStr(vm, "tls")))
+				parsedVMess = true
 			}
+		}
+		if !parsedVMess {
+			if u, err := url.Parse(uri); err == nil {
+				addr = u.Host
+				name = u.Fragment
+				q := u.Query()
+				netType = strings.ToLower(strings.TrimSpace(q.Get("type")))
+				secType = strings.ToLower(strings.TrimSpace(q.Get("security")))
+			}
+		}
+		if secType == "" {
+			secType = "none"
 		}
 	case strings.HasPrefix(low, "ss://"):
 		proto = "SS"
@@ -338,8 +352,8 @@ func parseNodeSummary(uri, source string) (outboundNode, bool) {
 	if netType == "" || netType == "raw" {
 		netType = "tcp"
 	}
-	if secType == "none" {
-		secType = ""
+	if secType == "" && (proto == "VMESS" || proto == "VLESS") {
+		secType = "none"
 	}
 	return outboundNode{
 		ID:       shortRandID(),

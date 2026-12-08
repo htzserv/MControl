@@ -1,3 +1,6 @@
+## v1.0.6.12 (Beta)
+- **VMess Chip & URI Parsing:** Fixed VMess transport (`net`) and security (`tls`/`none`) detection in both `web/index.html` (`parseObUriChips`) and `internal/api/outbound.go` (supports URL-safe/unpadded Base64 JSON and URI-style `vmess://` links, and consistently displays `net` and `none`/`tls` chips like VLESS).
+
 ## v1.0.6.11 (Beta)
 - **Outbound Table UI:** Expanded `Tag` column width (`min-width: 240px`, responsive `clamp`), larger tag typography, single-line ellipsis with full-name hover tooltip, and single-row protocol chips.
 - **Direct Delete Action:** Added a dedicated delete button (`trash` icon with danger hover) directly next to the edit button on each outbound row and widened the `#` column to `152px`.
