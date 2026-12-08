@@ -14019,7 +14019,7 @@ body:not(.tp-srv-noanim).tp-srv-grid #tab-servers .srv-row-wrap.srv-anim-close {
 }
 
 
-/* ═════════ CLEAN 2-TAB OUTBOUND UI (v1.0.6.10 — NATIVE MDESIGN STYLE) ═════════ */
+/* ═════════ CLEAN 2-TAB OUTBOUND UI (v1.0.6.11 — NATIVE MDESIGN STYLE) ═════════ */
 .ob-subnav {
   display: inline-flex;
   align-items: center;
@@ -14174,7 +14174,17 @@ body:not(.tp-srv-noanim).tp-srv-grid #tab-servers .srv-row-wrap.srv-anim-close {
 .ob-tbl {
   width: 100%;
   border-collapse: collapse;
-  min-width: 780px;
+  min-width: 880px;
+}
+.ob-tbl thead th:nth-child(1),
+.ob-tbl tbody td:nth-child(1) {
+  width: 152px;
+  white-space: nowrap;
+}
+.ob-tbl thead th:nth-child(2),
+.ob-tbl tbody td:nth-child(2) {
+  min-width: 240px;
+  width: auto;
 }
 .ob-tbl thead th {
   text-align: start;
@@ -14236,28 +14246,37 @@ body:not(.tp-srv-noanim).tp-srv-grid #tab-servers .srv-row-wrap.srv-anim-close {
   color: var(--text);
   background: color-mix(in srgb, var(--accent) 14%, transparent);
 }
+.ob-ico-circle.is-danger:hover {
+  border-color: rgba(239, 68, 68, .55);
+  color: #f87171;
+  background: rgba(239, 68, 68, .15);
+}
 .ob-tag-name {
   font-weight: 800;
-  font-size: .84rem;
+  font-size: .88rem;
   color: var(--text);
   display: flex;
   align-items: center;
-  gap: 6px;
-  line-height: 1.25;
+  gap: 7px;
+  line-height: 1.35;
+  white-space: nowrap;
+  max-width: clamp(220px, 32vw, 520px);
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .ob-tag-chips {
   display: flex;
   align-items: center;
-  gap: 4px;
-  flex-wrap: wrap;
-  margin-top: 5px;
+  gap: 5px;
+  flex-wrap: nowrap;
+  margin-top: 6px;
 }
 .ob-chip {
   display: inline-flex;
   align-items: center;
-  padding: 1.5px 7px;
+  padding: 2px 8px;
   border-radius: 5px;
-  font-size: .68rem;
+  font-size: .71rem;
   font-weight: 700;
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   line-height: 1.35;
@@ -16560,7 +16579,7 @@ body.light-mode .ob-chip-sec   { background: rgba(126, 34, 206, .13); color: #7e
           <table class="ob-tbl">
             <thead>
               <tr>
-                <th style="width:128px;">#</th>
+                <th style="width:152px;">#</th>
                 <th>Tag</th>
                 <th>Address</th>
                 <th>Egress <button type="button" class="ob-eye-btn" onclick="toggleObEgressMask()" title="Show / Hide Egress IPs"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"/><path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"/><line x1="1" y1="1" x2="23" y2="23"/></svg></button></th>
@@ -24682,6 +24701,7 @@ function renderObNodeRow(n, idx) {
   const cc = String(n.country_code || '').toUpperCase();
   const countryCell = cc ? `${obFlagEmoji(cc)} <span class="mono" style="font-size:.76rem; font-weight:700;">${esc(cc)}</span>` : '<span style="color:var(--muted);">—</span>';
   const editSvg = '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>';
+  const trashSvg = '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg>';
   const dotsSvg = '<svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="5" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="12" cy="19" r="2"/></svg>';
   const boltSvg = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>';
 
@@ -24696,13 +24716,14 @@ function renderObNodeRow(n, idx) {
       <div class="ob-row-num">
         <input type="checkbox" class="ob-sel-chk" ${isChecked ? 'checked' : ''} onchange="onObRowCheckboxChange(${idx}, '${esc(n.id)}', this.checked)" title="${isLB ? (fa ? 'فعال در لودبالانس' : 'Include in Load Balance') : (fa ? 'انتخاب به‌عنوان کانفیگ فعال' : 'Select as Active Config')}">
         <span style="min-width:14px;">${idx + 1}</span>
-        <button type="button" class="ob-ico-circle" onclick="openObAddModal(${idx})" title="Edit">${editSvg}</button>
+        <button type="button" class="ob-ico-circle" onclick="openObAddModal(${idx})" title="${fa ? 'ویرایش' : 'Edit'}">${editSvg}</button>
+        <button type="button" class="ob-ico-circle is-danger" onclick="deleteOutboundNode(${idx})" title="${fa ? 'حذف' : 'Delete'}">${trashSvg}</button>
         <button type="button" class="ob-ico-circle" onclick="openObRowPop(event, '${esc(rowMenu).replace(/'/g, '&#39;')}')" title="More">${dotsSvg}</button>
       </div>
     </td>
     <td>
-      <div class="ob-tag-name">
-        ${isLive ? '<span style="width:7px;height:7px;border-radius:50%;background:#10b981;display:inline-block;"></span>' : (isChecked ? '<span style="width:7px;height:7px;border-radius:50%;background:#38bdf8;display:inline-block;"></span>' : '')}
+      <div class="ob-tag-name" title="${esc(n.name || 'Node')}">
+        ${isLive ? '<span style="width:7px;height:7px;border-radius:50%;background:#10b981;display:inline-block;flex-shrink:0;"></span>' : (isChecked ? '<span style="width:7px;height:7px;border-radius:50%;background:#38bdf8;display:inline-block;flex-shrink:0;"></span>' : '')}
         <span>${esc(n.name || 'Node')}</span>
       </div>
       <div class="ob-tag-chips">
