@@ -1,3 +1,7 @@
+## v1.0.6.11 (Beta)
+- **Outbound Table UI:** Expanded `Tag` column width (`min-width: 240px`, responsive `clamp`), larger tag typography, single-line ellipsis with full-name hover tooltip, and single-row protocol chips.
+- **Direct Delete Action:** Added a dedicated delete button (`trash` icon with danger hover) directly next to the edit button on each outbound row and widened the `#` column to `152px`.
+
 ## v1.0.6.10 (Beta)
 - **Deep Codebase Bug-Fix Sweep (`internal/api/monitor.go`, `internal/api/outbound.go`, `web/index.html`):**
   - Fixed `toggleMonitorEnabled()` silently resetting `repeat_alert_min` to `0` when pausing/resuming a monitor.
