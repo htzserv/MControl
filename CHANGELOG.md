@@ -1,3 +1,13 @@
+## v1.0.6.17 (Beta)
+- **Web App (`web/simple.html`) Overhaul:**
+  - **100% Unified Localization:** Eliminated mixed FA/EN strings across dashboard cards, server/tunnel/monitor actions, modals, placeholders, and toast notifications.
+  - **Smart Tunnel Creation:** Added a `✦ Smart Tunnel` mode inside the New Tunnel modal (`/api/tunnels/smart/start`, `/status`, `/stop`) with live scan progress and auto-failover toggle.
+  - **MSmart Benchmark in Right Drawer:** Added `Benchmark` (`/api/tunnels/benchmark`, `/status`, `/stop`, `/clear`, `/history`) with live progress, ranked results, and one-tap tunnel deployment from top results.
+  - **IRANSansX Typography:** Applied `IRANSansX` / `IRANSans` across the Web App while keeping monospace for IPs, ports, and logs.
+  - **Device Theme & Color Tint Sync:** Added `Auto (Device)` theme mode syncing with `prefers-color-scheme` and system `AccentColor` (Material You / OS accent tint) with live updates.
+  - **Truly Live Overview Dashboard:** Upgraded Overview polling to a 3-second `LIVE` loop reading real-time `net_rx_speed` / `net_tx_speed`, CPU/RAM/Disk metrics, TCP/UDP connections, and live tunnel pings/traffic.
+  - **Official MControl Logo:** Replaced placeholder line icons on login and top bar with the signature MControl waveform "M" & cyan dot emblem.
+
 ## v1.0.6.16 (Beta)
 - **Fix Global Width Leak & Responsive Tables:** Removed the `body:has(#sub-outbound.active)` override that was unintentionally stretching `.main-inner` and `#settings-shell` across tabs, restored native `960px` Settings shell alignment, removed forced `min-width` on `.ob-tbl`, and added clean ellipsis truncation for long outbound tags and server addresses on desktop and mobile.
 

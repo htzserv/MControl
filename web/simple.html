@@ -4,80 +4,85 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" id="wa-meta-theme" content="#080d1a">
+<meta name="color-scheme" content="dark light">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="MControl">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
-<link rel="icon" type="image/svg+xml" href="favicon.svg?v=6">
-<link rel="alternate icon" type="image/png" sizes="192x192" href="favicon.png?v=6">
+<link rel="icon" type="image/svg+xml" href="favicon.svg?v=7">
+<link rel="alternate icon" type="image/png" sizes="192x192" href="favicon.png?v=7">
+<link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/rastikerdar/iransansx@master/dist/font-face.css">
 <title>MControl — Web App</title>
 <style>
 :root {
-  --bg: #080d1a;
-  --bg2: #0d1527;
-  --surface: #111b31;
-  --surface2: #172440;
-  --border: rgba(148, 163, 184, 0.16);
-  --border-hi: rgba(56, 189, 248, 0.42);
+  --sys-accent: #00e5ff;
+  --accent: #00e5ff;
+  --accent2: #6366f1;
+  --bg: color-mix(in srgb, var(--accent) 6%, #070c18);
+  --bg2: color-mix(in srgb, var(--accent) 9%, #0c1426);
+  --surface: color-mix(in srgb, var(--accent) 8%, #101b30);
+  --surface2: color-mix(in srgb, var(--accent) 12%, #16243f);
+  --border: color-mix(in srgb, var(--accent) 18%, rgba(148, 163, 184, 0.16));
+  --border-hi: color-mix(in srgb, var(--accent) 46%, rgba(148, 163, 184, 0.25));
   --text: #eef4ff;
   --muted: #8ea1c0;
-  --accent: #38bdf8;
-  --accent2: #818cf8;
   --green: #10b981;
   --yellow: #f59e0b;
   --red: #f43f5e;
   --purple: #a855f7;
   --orange: #fb923c;
-  --glass: rgba(13, 21, 39, 0.84);
+  --glass: color-mix(in srgb, var(--bg2) 84%, transparent);
   --shadow: 0 14px 36px -12px rgba(0, 0, 0, 0.65);
   --r-sm: 10px;
   --r-md: 14px;
   --r-lg: 18px;
-  --ff: system-ui, -apple-system, "Segoe UI", Tahoma, Roboto, sans-serif;
+  --ff: "IRANSansX", "IRANSans", -apple-system, BlinkMacSystemFont, "Segoe UI", Tahoma, Roboto, sans-serif;
   --ff-m: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   --top-h: 58px;
   --bot-h: 66px;
 }
 body.light {
-  --bg: #f1f5fb;
-  --bg2: #e7eef8;
-  --surface: #ffffff;
-  --surface2: #f4f7fc;
-  --border: rgba(15, 23, 42, 0.11);
-  --border-hi: rgba(2, 132, 199, 0.45);
+  --accent: color-mix(in srgb, var(--sys-accent) 78%, #0284c7);
+  --accent2: color-mix(in srgb, var(--sys-accent) 45%, #4f46e5);
+  --bg: color-mix(in srgb, var(--accent) 6%, #f2f6fc);
+  --bg2: color-mix(in srgb, var(--accent) 10%, #e7eef8);
+  --surface: color-mix(in srgb, var(--accent) 3%, #ffffff);
+  --surface2: color-mix(in srgb, var(--accent) 8%, #f1f5fb);
+  --border: color-mix(in srgb, var(--accent) 16%, rgba(15, 23, 42, 0.10));
+  --border-hi: color-mix(in srgb, var(--accent) 45%, rgba(15, 23, 42, 0.16));
   --text: #0f172a;
-  --muted: #5b6b84;
-  --accent: #0284c7;
-  --accent2: #4f46e5;
+  --muted: #566782;
   --green: #059669;
   --yellow: #d97706;
   --red: #e11d48;
   --purple: #7c3aed;
   --orange: #ea580c;
-  --glass: rgba(255, 255, 255, 0.88);
-  --shadow: 0 10px 28px -12px rgba(15, 23, 42, 0.16);
+  --glass: color-mix(in srgb, #ffffff 88%, var(--bg2));
+  --shadow: 0 10px 28px -12px rgba(15, 23, 42, 0.14);
 }
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 html, body {
   margin: 0; padding: 0;
   min-height: 100dvh;
   background:
-    radial-gradient(circle at 85% 6%, color-mix(in srgb, var(--accent) 13%, transparent), transparent 40%),
-    radial-gradient(circle at 12% 88%, color-mix(in srgb, var(--accent2) 11%, transparent), transparent 42%),
+    radial-gradient(circle at 86% 6%, color-mix(in srgb, var(--accent) 16%, transparent), transparent 42%),
+    radial-gradient(circle at 12% 88%, color-mix(in srgb, var(--accent2) 13%, transparent), transparent 44%),
     var(--bg);
   color: var(--text);
   font-family: var(--ff);
   font-size: 14px;
-  line-height: 1.45;
+  line-height: 1.5;
   overflow-x: hidden;
+  font-feature-settings: "ss02";
 }
 .mono { font-family: var(--ff-m); }
 .hidden { display: none !important; }
 button, input, select, textarea { font-family: inherit; color: inherit; }
 
-/* ── Top App Bar (Deterministic Right Corner for 3-Line Menu) ── */
+/* ── Top App Bar ── */
 .wa-top {
   position: fixed; top: 0; left: 0; right: 0; z-index: 900;
   height: calc(var(--top-h) + env(safe-area-inset-top));
@@ -89,27 +94,32 @@ button, input, select, textarea { font-family: inherit; color: inherit; }
   border-bottom: 1px solid var(--border);
 }
 .wa-brand {
-  display: flex; align-items: center; gap: 9px; min-width: 0; cursor: pointer;
+  display: flex; align-items: center; gap: 10px; min-width: 0; cursor: pointer;
 }
 .wa-logo {
-  width: 34px; height: 34px; border-radius: 11px; flex-shrink: 0;
+  width: 36px; height: 36px; border-radius: 11px; flex-shrink: 0;
   display: grid; place-items: center;
-  background: linear-gradient(135deg, color-mix(in srgb, var(--accent) 24%, var(--surface2)), color-mix(in srgb, var(--accent2) 22%, var(--surface)));
-  border: 1px solid var(--border-hi);
-  box-shadow: 0 0 18px -6px color-mix(in srgb, var(--accent) 55%, transparent);
+  background: #0B1E38;
+  border: 1px solid color-mix(in srgb, var(--accent) 48%, rgba(255,255,255,.14));
+  box-shadow: 0 0 18px -5px color-mix(in srgb, var(--accent) 60%, transparent);
 }
 .wa-brand-txt { min-width: 0; }
 .wa-brand-name {
-  font-weight: 800; font-size: .95rem; letter-spacing: -.01em;
-  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 170px;
+  font-weight: 900; font-size: .96rem; letter-spacing: -.01em;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 175px;
 }
 .wa-brand-sub {
-  font-size: .67rem; color: var(--muted); display: flex; align-items: center; gap: 5px;
+  font-size: .66rem; color: var(--muted); display: flex; align-items: center; gap: 5px;
 }
 .wa-dot { width: 7px; height: 7px; border-radius: 50%; display: inline-block; flex-shrink: 0; }
 .wa-dot.on { background: var(--green); box-shadow: 0 0 8px var(--green); }
 .wa-dot.off { background: var(--red); }
 .wa-dot.warn { background: var(--yellow); }
+.wa-dot.pulse { animation: waPulse 1.6s infinite; }
+@keyframes waPulse {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: .45; transform: scale(.82); }
+}
 
 .wa-top-right {
   display: flex; align-items: center; gap: 7px; flex-shrink: 0;
@@ -119,7 +129,7 @@ button, input, select, textarea { font-family: inherit; color: inherit; }
   border: 1px solid var(--border); background: var(--surface);
   color: var(--text); cursor: pointer;
   display: inline-flex; align-items: center; justify-content: center;
-  font-size: .76rem; font-weight: 800;
+  font-size: .75rem; font-weight: 800;
   transition: border-color .15s ease, background .15s ease, transform .12s ease;
 }
 .wa-ico-btn:active { transform: scale(.94); }
@@ -127,7 +137,7 @@ button, input, select, textarea { font-family: inherit; color: inherit; }
 .wa-burger {
   width: 40px; height: 40px; border-radius: 12px;
   border: 1px solid color-mix(in srgb, var(--accent) 44%, var(--border));
-  background: linear-gradient(135deg, color-mix(in srgb, var(--accent) 16%, var(--surface)), var(--surface));
+  background: linear-gradient(135deg, color-mix(in srgb, var(--accent) 18%, var(--surface)), var(--surface));
   color: var(--accent); cursor: pointer;
   display: inline-flex; align-items: center; justify-content: center;
   transition: transform .14s ease, box-shadow .16s ease;
@@ -147,7 +157,7 @@ button, input, select, textarea { font-family: inherit; color: inherit; }
 .wa-view.active { display: block; }
 @keyframes waFade { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
 
-/* ── Bottom Navigation Bar (3 Core Tabs ONLY: Overview, Servers, Tunnels) ── */
+/* ── Bottom Navigation Bar ── */
 .wa-bnav {
   position: fixed; bottom: 0; left: 0; right: 0; z-index: 900;
   height: calc(var(--bot-h) + env(safe-area-inset-bottom));
@@ -162,24 +172,24 @@ button, input, select, textarea { font-family: inherit; color: inherit; }
   border: 1px solid transparent; background: transparent;
   color: var(--muted); border-radius: 14px; cursor: pointer;
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
-  font-size: .72rem; font-weight: 700; position: relative;
+  font-size: .73rem; font-weight: 700; position: relative;
   transition: color .15s ease, background .15s ease, border-color .15s ease;
 }
 .wa-btab svg { width: 21px; height: 21px; }
 .wa-btab.active {
   color: var(--accent);
-  background: color-mix(in srgb, var(--accent) 13%, var(--surface));
-  border-color: color-mix(in srgb, var(--accent) 34%, transparent);
+  background: color-mix(in srgb, var(--accent) 14%, var(--surface));
+  border-color: color-mix(in srgb, var(--accent) 36%, transparent);
 }
 .wa-btab-cnt {
   position: absolute; top: 4px; inset-inline-end: calc(50% - 26px);
   min-width: 17px; height: 17px; padding: 0 5px; border-radius: 999px;
-  background: color-mix(in srgb, var(--accent) 20%, var(--surface2));
+  background: color-mix(in srgb, var(--accent) 22%, var(--surface2));
   color: var(--accent); font-size: .62rem; font-weight: 800;
   display: inline-flex; align-items: center; justify-content: center;
 }
 
-/* ── Right-Side Slide-Out Drawer (Always Opens From Right Edge!) ── */
+/* ── Right-Side Slide-Out Drawer ── */
 .wa-backdrop {
   position: fixed; inset: 0; z-index: 1200;
   background: rgba(3, 7, 18, 0.62);
@@ -191,9 +201,9 @@ button, input, select, textarea { font-family: inherit; color: inherit; }
 
 .wa-drawer {
   position: fixed; top: 0; right: 0; bottom: 0; z-index: 1250;
-  width: min(312px, 84vw);
+  width: min(314px, 85vw);
   background: linear-gradient(180deg, var(--surface) 0%, var(--bg2) 100%);
-  border-left: 1px solid color-mix(in srgb, var(--accent) 30%, var(--border));
+  border-left: 1px solid color-mix(in srgb, var(--accent) 32%, var(--border));
   box-shadow: -18px 0 48px rgba(0, 0, 0, 0.55);
   transform: translateX(105%);
   transition: transform .26s cubic-bezier(.22, 1, .36, 1);
@@ -215,15 +225,15 @@ button, input, select, textarea { font-family: inherit; color: inherit; }
   display: flex; flex-direction: column; gap: 5px;
 }
 .wa-dr-grp {
-  font-size: .67rem; font-weight: 800; letter-spacing: .5px; text-transform: uppercase;
+  font-size: .68rem; font-weight: 800; letter-spacing: .3px;
   color: var(--muted); padding: 10px 10px 4px;
 }
 .wa-dr-grp:first-child { padding-top: 2px; }
 .wa-dr-item {
   width: 100%; border: 1px solid transparent; background: transparent;
-  color: var(--text); border-radius: 12px; padding: 11px 12px;
+  color: var(--text); border-radius: 12px; padding: 10px 12px;
   display: flex; align-items: center; justify-content: space-between; gap: 10px;
-  cursor: pointer; text-align: start; font-size: .84rem; font-weight: 700;
+  cursor: pointer; text-align: start; font-size: .83rem; font-weight: 700;
   transition: background .15s ease, border-color .15s ease, color .15s ease;
 }
 .wa-dr-item-l { display: flex; align-items: center; gap: 11px; min-width: 0; }
@@ -232,10 +242,10 @@ button, input, select, textarea { font-family: inherit; color: inherit; }
   display: grid; place-items: center;
   background: var(--surface2); border: 1px solid var(--border); color: var(--accent);
 }
-.wa-dr-item:hover { background: color-mix(in srgb, var(--accent) 8%, transparent); }
+.wa-dr-item:hover { background: color-mix(in srgb, var(--accent) 9%, transparent); }
 .wa-dr-item.active {
-  background: color-mix(in srgb, var(--accent) 15%, var(--surface2));
-  border-color: color-mix(in srgb, var(--accent) 42%, transparent);
+  background: color-mix(in srgb, var(--accent) 16%, var(--surface2));
+  border-color: color-mix(in srgb, var(--accent) 44%, transparent);
   color: var(--accent);
 }
 .wa-dr-item.active .wa-dr-ico {
@@ -269,9 +279,9 @@ button, input, select, textarea { font-family: inherit; color: inherit; }
 }
 .wa-kpi:active { transform: scale(.98); }
 .wa-kpi:hover { border-color: var(--border-hi); }
-.wa-kpi-lbl { font-size: .71rem; color: var(--muted); font-weight: 700; }
-.wa-kpi-val { font-size: 1.32rem; font-weight: 900; letter-spacing: -.02em; }
-.wa-kpi-sub { font-size: .69rem; color: var(--muted); }
+.wa-kpi-lbl { font-size: .72rem; color: var(--muted); font-weight: 700; }
+.wa-kpi-val { font-size: 1.3rem; font-weight: 900; letter-spacing: -.02em; }
+.wa-kpi-sub { font-size: .7rem; color: var(--muted); }
 
 .wa-bar-track {
   height: 7px; border-radius: 999px; background: var(--surface2); overflow: hidden; margin-top: 5px;
@@ -279,7 +289,7 @@ button, input, select, textarea { font-family: inherit; color: inherit; }
 .wa-bar-fill {
   height: 100%; border-radius: 999px;
   background: linear-gradient(90deg, var(--accent), var(--accent2));
-  transition: width .4s ease;
+  transition: width .35s ease;
 }
 .wa-bar-fill.ok { background: linear-gradient(90deg, #10b981, #34d399); }
 .wa-bar-fill.warn { background: linear-gradient(90deg, #f59e0b, #fbbf24); }
@@ -298,7 +308,7 @@ button, input, select, textarea { font-family: inherit; color: inherit; }
 .wa-pill.warn { color: var(--yellow); border-color: color-mix(in srgb, var(--yellow) 42%, transparent); background: color-mix(in srgb, var(--yellow) 13%, transparent); }
 .wa-pill.pur { color: var(--purple); border-color: color-mix(in srgb, var(--purple) 42%, transparent); background: color-mix(in srgb, var(--purple) 14%, transparent); }
 
-/* Distinct Tunnel Engine Colors (MDesign Palette) */
+/* Distinct Tunnel Engine Colors */
 .eng-backhaul { color: #fb923c; border-color: rgba(251,146,60,.45); background: rgba(251,146,60,.13); }
 .eng-rathole  { color: #f43f5e; border-color: rgba(244,63,94,.45); background: rgba(244,63,94,.13); }
 .eng-gost     { color: #a855f7; border-color: rgba(168,85,247,.48); background: rgba(168,85,247,.14); }
@@ -329,8 +339,8 @@ button, input, select, textarea { font-family: inherit; color: inherit; }
 
 .wa-chips { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 11px; }
 .wa-chip {
-  padding: 5px 12px; border-radius: 999px; border: 1px solid var(--border);
-  background: var(--surface); color: var(--muted); font-size: .74rem; font-weight: 700; cursor: pointer;
+  padding: 6px 12px; border-radius: 999px; border: 1px solid var(--border);
+  background: var(--surface); color: var(--muted); font-size: .75rem; font-weight: 700; cursor: pointer;
 }
 .wa-chip.active {
   background: color-mix(in srgb, var(--accent) 16%, var(--surface));
@@ -340,11 +350,11 @@ button, input, select, textarea { font-family: inherit; color: inherit; }
 .wa-inp, .wa-sel, .wa-ta {
   width: 100%; padding: 9px 12px; border-radius: 11px;
   border: 1px solid var(--border); background: var(--bg2);
-  color: var(--text); font-size: .84rem; outline: none;
+  color: var(--text); font-size: .83rem; outline: none;
 }
 .wa-inp:focus, .wa-sel:focus, .wa-ta:focus { border-color: var(--accent); }
 .wa-field { margin-bottom: 10px; }
-.wa-field label { display: block; font-size: .73rem; font-weight: 700; color: var(--muted); margin-bottom: 4px; }
+.wa-field label { display: block; font-size: .74rem; font-weight: 700; color: var(--muted); margin-bottom: 4px; }
 .wa-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .wa-between { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
 
@@ -425,11 +435,11 @@ body.light .wa-err-box { color: #be123c; background: rgba(225, 29, 72, 0.1); }
 #wa-toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
 #wa-toast.err { border-color: var(--red); color: var(--red); }
 
-/* Sub-view Header Banner (for Drawer modules) */
+/* Sub-view Header Banner */
 .wa-sub-hdr {
   display: flex; align-items: center; justify-content: space-between; gap: 10px;
   padding: 10px 13px; border-radius: var(--r-md); margin-bottom: 12px;
-  background: linear-gradient(135deg, color-mix(in srgb, var(--accent) 12%, var(--surface)), var(--surface));
+  background: linear-gradient(135deg, color-mix(in srgb, var(--accent) 13%, var(--surface)), var(--surface));
   border: 1px solid var(--border-hi);
 }
 .wa-check-row {
@@ -439,6 +449,23 @@ body.light .wa-err-box { color: #be123c; background: rgba(225, 29, 72, 0.1); }
 }
 .wa-check-row input[type="checkbox"] { width: 17px; height: 17px; accent-color: var(--accent); margin: 0; }
 .wa-empty { text-align: center; padding: 28px 16px; color: var(--muted); font-size: .84rem; }
+
+/* ── Benchmark & Smart Tunnel Cards ── */
+.wa-bench-row {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  padding: 10px 12px; border-radius: 12px; background: var(--bg2);
+  border: 1px solid var(--border); margin-bottom: 7px;
+}
+.wa-bench-row.top1 {
+  border-color: color-mix(in srgb, var(--green) 55%, var(--border));
+  background: color-mix(in srgb, var(--green) 10%, var(--bg2));
+}
+.wa-smart-box {
+  padding: 11px 12px; border-radius: 13px;
+  background: color-mix(in srgb, var(--accent) 9%, var(--bg2));
+  border: 1px solid var(--border-hi);
+  margin-bottom: 10px;
+}
 </style>
 </head>
 <body>
@@ -447,23 +474,28 @@ body.light .wa-err-box { color: #be123c; background: rgba(225, 29, 72, 0.1); }
 <div id="wa-login" class="wa-login">
   <div class="wa-login-card">
     <div style="display:flex; flex-direction:column; align-items:center; text-align:center; margin-bottom:18px;">
-      <div class="wa-logo" style="width:52px; height:52px; border-radius:16px; margin-bottom:10px;">
-        <svg width="28" height="28" viewBox="0 0 32 32" fill="none"><path d="M5 23V10l6.5 9L16 12l4.5 7L27 10v13" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" style="color:var(--accent)"/></svg>
+      <div class="wa-logo" style="width:56px; height:56px; border-radius:16px; margin-bottom:10px;">
+        <svg width="36" height="36" viewBox="0 0 512 512" fill="none">
+          <g transform="translate(48, 108) scale(1.95)" fill="none">
+            <path d="M 36 62 C 42 40, 62 24, 72 28 C 80 31, 66 86, 56 116 C 66 84, 92 22, 108 24 C 120 26, 100 84, 94 106 C 104 82, 132 38, 148 44 C 160 49, 134 94, 140 116 C 143 126, 152 128, 158 124" stroke="#FFFFFF" stroke-width="18" stroke-linecap="round" stroke-linejoin="round"/>
+            <circle cx="182" cy="116" r="15.5" fill="#00E5FF"/>
+          </g>
+        </svg>
       </div>
       <div style="font-weight:900; font-size:1.25rem;" id="wl-title">MControl</div>
-      <div style="font-size:.78rem; color:var(--muted); margin-top:3px;" id="wl-sub">ورود به وب‌اپ مدیریت</div>
+      <div style="font-size:.78rem; color:var(--muted); margin-top:3px;" data-i="login_sub">ورود به وب‌اپ مدیریت</div>
     </div>
     <form onsubmit="event.preventDefault(); waDoLogin();">
-      <div class="wa-field"><label id="wl-u-lbl">نام کاربری</label><input id="wl-user" class="wa-inp" value="admin" autocomplete="username" required></div>
-      <div class="wa-field"><label id="wl-p-lbl">رمز عبور</label><input id="wl-pass" type="password" class="wa-inp" autocomplete="current-password" required></div>
-      <div class="wa-field hidden" id="wl-2fa-wrap"><label id="wl-2fa-lbl">کد تایید دو مرحله‌ای (2FA)</label><input id="wl-2fa" class="wa-inp mono" inputmode="numeric" maxlength="6" placeholder="123456"></div>
+      <div class="wa-field"><label data-i="login_user">نام کاربری</label><input id="wl-user" class="wa-inp" value="admin" autocomplete="username" required></div>
+      <div class="wa-field"><label data-i="login_pass">رمز عبور</label><input id="wl-pass" type="password" class="wa-inp" autocomplete="current-password" required></div>
+      <div class="wa-field hidden" id="wl-2fa-wrap"><label data-i="login_2fa">کد تایید دو مرحله‌ای (2FA)</label><input id="wl-2fa" class="wa-inp mono" inputmode="numeric" maxlength="6" placeholder="123456"></div>
       <div id="wl-err" class="wa-err-box" role="alert"></div>
-      <button type="submit" id="wl-btn" class="wa-btn pri" style="width:100%; padding:11px; font-size:.88rem;">ورود به پنل</button>
+      <button type="submit" id="wl-btn" class="wa-btn pri" style="width:100%; padding:11px; font-size:.88rem;" data-i="login_btn">ورود به پنل</button>
     </form>
     <div class="wa-between" style="margin-top:14px;">
       <button type="button" class="wa-btn sm" onclick="waToggleLang()" id="wl-lang-btn">EN</button>
-      <button type="button" class="wa-btn sm" onclick="waToggleTheme()" id="wl-theme-btn">☀ / 🌙</button>
-      <button type="button" class="wa-btn sm" onclick="waSwitchToDesktop()" id="wl-desk-btn">نسخه دسکتاپ</button>
+      <button type="button" class="wa-btn sm" onclick="waCycleTheme()" id="wl-theme-btn">Auto</button>
+      <button type="button" class="wa-btn sm" onclick="waSwitchToDesktop()" data-i="desk_short">نسخه دسکتاپ</button>
     </div>
   </div>
 </div>
@@ -471,40 +503,47 @@ body.light .wa-err-box { color: #be123c; background: rgba(225, 29, 72, 0.1); }
 <!-- ════════════════════ APP SHELL ════════════════════ -->
 <div id="wa-app" class="hidden">
 
-  <!-- Top Bar (Always has 3-Line Menu Button on the RIGHT!) -->
+  <!-- Top Bar -->
   <header class="wa-top">
     <div class="wa-brand" onclick="waGo('overview')">
       <div class="wa-logo">
-        <svg width="20" height="20" viewBox="0 0 32 32" fill="none"><path d="M5 23V10l6.5 9L16 12l4.5 7L27 10v13" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" style="color:var(--accent)"/></svg>
+        <svg width="24" height="24" viewBox="0 0 512 512" fill="none">
+          <g transform="translate(48, 108) scale(1.95)" fill="none">
+            <path d="M 36 62 C 42 40, 62 24, 72 28 C 80 31, 66 86, 56 116 C 66 84, 92 22, 108 24 C 120 26, 100 84, 94 106 C 104 82, 132 38, 148 44 C 160 49, 134 94, 140 116 C 143 126, 152 128, 158 124" stroke="#FFFFFF" stroke-width="18" stroke-linecap="round" stroke-linejoin="round"/>
+            <circle cx="182" cy="116" r="15.5" fill="#00E5FF"/>
+          </g>
+        </svg>
       </div>
       <div class="wa-brand-txt">
         <div class="wa-brand-name" id="wa-panel-name">MControl</div>
-        <div class="wa-brand-sub"><span class="wa-dot on" id="wa-live-dot"></span><span class="mono">v1.0.6.16</span></div>
+        <div class="wa-brand-sub"><span class="wa-dot on pulse" id="wa-live-dot"></span><span class="mono">v1.0.6.17</span><span id="wa-live-ts" class="mono" style="opacity:.8;">• LIVE</span></div>
       </div>
     </div>
     <div class="wa-top-right">
       <button type="button" class="wa-ico-btn" id="wa-lang-btn" onclick="waToggleLang()" title="Language">EN</button>
-      <button type="button" class="wa-ico-btn" id="wa-theme-btn" onclick="waToggleTheme()" title="Theme">
-        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32 1.41 1.41M2 12h2m16 0h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
-      </button>
+      <button type="button" class="wa-ico-btn" id="wa-theme-btn" onclick="waCycleTheme()" title="Theme (Auto / Light / Dark)">A</button>
       <button type="button" class="wa-burger" id="wa-burger" onclick="waToggleDrawer()" aria-label="Menu">
         <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"><line x1="4" y1="6" x2="20" y2="6"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="18" x2="20" y2="18"/></svg>
       </button>
     </div>
   </header>
 
-  <!-- Right-Side Slide-Out Drawer Backdrop & Vertical Menu -->
+  <!-- Right-Side Slide-Out Drawer -->
   <div id="wa-backdrop" class="wa-backdrop" onclick="waCloseDrawer()"></div>
-  <aside id="wa-drawer" class="wa-drawer" aria-label="More Options">
+  <aside id="wa-drawer" class="wa-drawer" aria-label="Menu">
     <div class="wa-dr-head">
       <div class="wa-dr-title">
-        <span id="wa-dr-heading">امکانات و تنظیمات</span>
-        <span class="wa-dr-ver mono">v1.0.6.16</span>
+        <span data-i="dr_heading">امکانات و تنظیمات</span>
+        <span class="wa-dr-ver mono">v1.0.6.17</span>
       </div>
       <button type="button" class="wa-ico-btn" style="width:32px;height:32px;" onclick="waCloseDrawer()">✕</button>
     </div>
     <div class="wa-dr-scroll" id="wa-drawer-items">
       <div class="wa-dr-grp" data-i="dr_net">شبکه و پایش</div>
+      <button type="button" class="wa-dr-item" data-view="benchmark" onclick="waGoDrawer('benchmark')">
+        <span class="wa-dr-item-l"><span class="wa-dr-ico"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M12 14l4-4"/><path d="M3.34 19a10 10 0 1 1 17.32 0"/></svg></span><span data-i="m_benchmark">بنچمارک و تست سرعت</span></span>
+        <span class="wa-pill sky mono" id="dr-bench-st">MSmart</span>
+      </button>
       <button type="button" class="wa-dr-item" data-view="monitors" onclick="waGoDrawer('monitors')">
         <span class="wa-dr-item-l"><span class="wa-dr-ico"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg></span><span data-i="m_monitors">مانیتورینگ و آپتایم</span></span>
         <span class="wa-pill mono" id="dr-cnt-mon">0</span>
@@ -548,26 +587,26 @@ body.light .wa-err-box { color: #be123c; background: rgba(225, 29, 72, 0.1); }
   <!-- ════════════════════ MAIN VIEWS ════════════════════ -->
   <main class="wa-main">
 
-    <!-- ─── TAB 1: OVERVIEW ─── -->
+    <!-- ─── TAB 1: OVERVIEW (LIVE DASHBOARD) ─── -->
     <section id="view-overview" class="wa-view active">
       <div class="wa-grid4" style="margin-bottom:12px;">
         <div class="wa-kpi" onclick="waGo('servers')">
           <span class="wa-kpi-lbl" data-i="t_servers">سرورها</span>
           <span class="wa-kpi-val" id="ov-srv-val" style="color:var(--accent);">0 / 0</span>
-          <span class="wa-kpi-sub" id="ov-srv-sub">آنلاین</span>
+          <span class="wa-kpi-sub" data-i="kpi_online">آنلاین</span>
         </div>
         <div class="wa-kpi" onclick="waGo('tunnels')">
           <span class="wa-kpi-lbl" data-i="t_tunnels">تانل‌ها</span>
           <span class="wa-kpi-val" id="ov-tun-val" style="color:var(--green);">0 / 0</span>
-          <span class="wa-kpi-sub" id="ov-tun-sub">فعال</span>
+          <span class="wa-kpi-sub" id="ov-tun-sub" data-i="kpi_active">فعال</span>
         </div>
         <div class="wa-kpi" onclick="waGoDrawer('monitors')">
-          <span class="wa-kpi-lbl" data-i="m_monitors">مانیتورها</span>
+          <span class="wa-kpi-lbl" data-i="kpi_monitors">مانیتورها</span>
           <span class="wa-kpi-val" id="ov-mon-val" style="color:var(--purple);">0 / 0</span>
-          <span class="wa-kpi-sub" id="ov-mon-sub">آپتایم</span>
+          <span class="wa-kpi-sub" data-i="kpi_uptime">آپتایم</span>
         </div>
         <div class="wa-kpi" onclick="waGoDrawer('outbound')">
-          <span class="wa-kpi-lbl">Outbound</span>
+          <span class="wa-kpi-lbl" data-i="kpi_outbound">اوتباند</span>
           <span class="wa-kpi-val" id="ov-ob-val" style="font-size:1rem;">OFF</span>
           <span class="wa-kpi-sub mono" id="ov-ob-sub">127.0.0.1:10808</span>
         </div>
@@ -575,27 +614,42 @@ body.light .wa-err-box { color: #be123c; background: rgba(225, 29, 72, 0.1); }
 
       <div class="wa-card">
         <div class="wa-between" style="margin-bottom:10px;">
-          <strong id="ov-master-title">🖥️ وضعیت سرور مستر</strong>
+          <div class="wa-row" style="gap:7px;">
+            <span class="wa-dot on pulse" id="ov-live-dot"></span>
+            <strong data-i="ov_master">وضعیت زنده سرور مستر</strong>
+          </div>
           <span class="wa-pill sky mono" id="ov-master-ip">---</span>
         </div>
         <div class="wa-grid2" style="gap:12px;">
           <div>
             <div class="wa-between" style="font-size:.75rem;"><span style="color:var(--muted);">CPU</span><b class="mono" id="ov-cpu">0%</b></div>
             <div class="wa-bar-track"><div class="wa-bar-fill" id="ov-cpu-b" style="width:0%"></div></div>
+            <div style="font-size:.67rem; color:var(--muted); margin-top:3px;" class="mono" id="ov-load">Load: —</div>
           </div>
           <div>
             <div class="wa-between" style="font-size:.75rem;"><span style="color:var(--muted);">RAM</span><b class="mono" id="ov-ram">0%</b></div>
             <div class="wa-bar-track"><div class="wa-bar-fill ok" id="ov-ram-b" style="width:0%"></div></div>
+            <div style="font-size:.67rem; color:var(--muted); margin-top:3px;" class="mono" id="ov-ram-mb">0 / 0 MB</div>
           </div>
           <div>
-            <div class="wa-between" style="font-size:.75rem;"><span style="color:var(--muted);">Disk</span><b class="mono" id="ov-disk">0%</b></div>
+            <div class="wa-between" style="font-size:.75rem;"><span style="color:var(--muted);" data-i="ov_disk">فضای دیسک</span><b class="mono" id="ov-disk">0%</b></div>
             <div class="wa-bar-track"><div class="wa-bar-fill warn" id="ov-disk-b" style="width:0%"></div></div>
+            <div style="font-size:.67rem; color:var(--muted); margin-top:3px;" class="mono" id="ov-disk-gb">0 / 0 GB</div>
           </div>
           <div>
-            <div class="wa-between" style="font-size:.75rem;"><span style="color:var(--muted);">Uptime</span><b class="mono" id="ov-up">---</b></div>
-            <div style="font-size:.7rem; color:var(--muted); margin-top:4px;" class="mono" id="ov-net">↓ 0 · ↑ 0</div>
+            <div class="wa-between" style="font-size:.75rem;"><span style="color:var(--muted);" data-i="ov_uptime">آپتایم و شبکه</span><b class="mono" id="ov-up">---</b></div>
+            <div style="font-size:.72rem; color:var(--accent); font-weight:700; margin-top:4px;" class="mono" id="ov-net">↓ 0 B/s · ↑ 0 B/s</div>
+            <div style="font-size:.67rem; color:var(--muted); margin-top:2px;" class="mono" id="ov-conns">TCP: 0 · UDP: 0</div>
           </div>
         </div>
+      </div>
+
+      <div class="wa-card">
+        <div class="wa-between" style="margin-bottom:8px;">
+          <strong style="font-size:.85rem;" data-i="ov_live_tuns">وضعیت لحظه‌ای تانل‌ها</strong>
+          <button type="button" class="wa-btn sm" onclick="waGo('tunnels')" data-i="see_all">مشاهده همه</button>
+        </div>
+        <div id="ov-tun-mini" style="font-size:.78rem; color:var(--muted);">---</div>
       </div>
 
       <div class="wa-card">
@@ -603,16 +657,16 @@ body.light .wa-err-box { color: #be123c; background: rgba(225, 29, 72, 0.1); }
         <div class="wa-grid2">
           <button type="button" class="wa-btn pri" onclick="waOpenServerModal()">+ <span data-i="add_srv">افزودن سرور</span></button>
           <button type="button" class="wa-btn ok" onclick="waOpenTunnelModal()">+ <span data-i="add_tun">ساخت تانل</span></button>
-          <button type="button" class="wa-btn" onclick="waGoDrawer('terminal')">⚡ <span data-i="m_terminal">ترمینال سریع</span></button>
-          <button type="button" class="wa-btn" onclick="waDownloadBackup()">📦 <span data-i="dl_backup">دانلود بکاپ</span></button>
+          <button type="button" class="wa-btn" onclick="waGoDrawer('benchmark')">⚡ <span data-i="m_benchmark">بنچمارک و تست سرعت</span></button>
+          <button type="button" class="wa-btn" onclick="waGoDrawer('terminal')">⌨ <span data-i="quick_term">ترمینال سریع</span></button>
         </div>
       </div>
 
       <div class="wa-card" id="ov-lic-card">
         <div class="wa-between">
           <div>
-            <div style="font-weight:800; font-size:.84rem;" id="ov-lic-title">لایسنس پنل</div>
-            <div style="font-size:.74rem; color:var(--muted); margin-top:2px;" id="ov-lic-sub">در حال بررسی...</div>
+            <div style="font-weight:800; font-size:.84rem;" data-i="lic_title">لایسنس پنل</div>
+            <div style="font-size:.74rem; color:var(--muted); margin-top:2px;" id="ov-lic-sub">...</div>
           </div>
           <span class="wa-pill ok mono" id="ov-lic-badge">---</span>
         </div>
@@ -624,7 +678,7 @@ body.light .wa-err-box { color: #be123c; background: rgba(225, 29, 72, 0.1); }
       <div class="wa-sec-bar">
         <div class="wa-sec-title" data-i="t_servers">سرورها</div>
         <div class="wa-row">
-          <button type="button" class="wa-btn sm" onclick="waProbeAllServers()">↻ Probe</button>
+          <button type="button" class="wa-btn sm" onclick="waProbeAllServers()">↻ <span data-i="btn_probe">بررسی همه</span></button>
           <button type="button" class="wa-btn pri sm" onclick="waOpenServerModal()">+ <span data-i="add_srv">افزودن سرور</span></button>
         </div>
       </div>
@@ -633,7 +687,7 @@ body.light .wa-err-box { color: #be123c; background: rgba(225, 29, 72, 0.1); }
         <button type="button" class="wa-chip" data-sf="iran" onclick="waSetSrvFilter('iran')" data-i="f_iran">🇮🇷 ایران</button>
         <button type="button" class="wa-chip" data-sf="foreign" onclick="waSetSrvFilter('foreign')" data-i="f_for">🌍 خارج</button>
       </div>
-      <div class="wa-field"><input id="srv-search" class="wa-inp" placeholder="جستجوی نام یا IP سرور..." oninput="waRenderServers()"></div>
+      <div class="wa-field"><input id="srv-search" class="wa-inp" data-ph="ph_srv_search" placeholder="جستجوی نام یا IP سرور..." oninput="waRenderServers()"></div>
       <div id="srv-list"></div>
     </section>
 
@@ -642,12 +696,76 @@ body.light .wa-err-box { color: #be123c; background: rgba(225, 29, 72, 0.1); }
       <div class="wa-sec-bar">
         <div class="wa-sec-title" data-i="t_tunnels">تانل‌ها</div>
         <div class="wa-row">
-          <button type="button" class="wa-btn sm" onclick="waRefreshTunnelPings()">↻ Ping</button>
-          <button type="button" class="wa-btn pri sm" onclick="waOpenTunnelModal()">+ <span data-i="add_tun">تانل جدید</span></button>
+          <button type="button" class="wa-btn sm" onclick="waRefreshTunnelPings()">↻ <span data-i="btn_ping">تست پینگ</span></button>
+          <button type="button" class="wa-btn pri sm" onclick="waOpenTunnelModal()">+ <span data-i="add_tun_short">تانل جدید</span></button>
         </div>
       </div>
-      <div class="wa-field"><input id="tun-search" class="wa-inp" placeholder="جستجوی نام، موتور یا پورت تانل..." oninput="waRenderTunnels()"></div>
+      <div class="wa-field"><input id="tun-search" class="wa-inp" data-ph="ph_tun_search" placeholder="جستجوی نام، موتور یا پورت تانل..." oninput="waRenderTunnels()"></div>
       <div id="tun-list"></div>
+    </section>
+
+    <!-- ─── DRAWER MODULE: BENCHMARK (MSMART) ─── -->
+    <section id="view-benchmark" class="wa-view">
+      <div class="wa-sub-hdr">
+        <strong data-i="m_benchmark">بنچمارک و تست سرعت</strong>
+        <div class="wa-row">
+          <button type="button" class="wa-btn sm" onclick="waClearBenchmark()" data-i="btn_clear">پاک‌سازی</button>
+        </div>
+      </div>
+      <div class="wa-card">
+        <div class="wa-grid2">
+          <div class="wa-field">
+            <label data-i="lbl_iran_srv">سرور مبدا (ایران)</label>
+            <select id="wb-iran" class="wa-sel"></select>
+          </div>
+          <div class="wa-field">
+            <label data-i="lbl_for_srv">سرور مقصد (خارج)</label>
+            <select id="wb-for" class="wa-sel"></select>
+          </div>
+        </div>
+        <div class="wa-grid2">
+          <div class="wa-field">
+            <label data-i="bn_profile">اولویت تست</label>
+            <select id="wb-prof" class="wa-sel">
+              <option value="balanced" data-i="bn_bal">متعادل (سرعت + پینگ)</option>
+              <option value="speed" data-i="bn_spd">حداکثر سرعت (Throughput)</option>
+              <option value="ping" data-i="bn_png">کمترین پینگ و جیتر</option>
+            </select>
+          </div>
+          <div class="wa-field">
+            <label data-i="bn_cport">پورت کنترل آزمایشی</label>
+            <input id="wb-cport" type="number" class="wa-inp mono" value="24080">
+          </div>
+        </div>
+        <div class="wa-row">
+          <button type="button" class="wa-btn pri" style="flex:1;" id="wb-start-btn" onclick="waStartBenchmark()">⚡ <span data-i="bn_start">شروع بنچمارک</span></button>
+          <button type="button" class="wa-btn bad hidden" id="wb-stop-btn" onclick="waStopBenchmark()">■ <span data-i="btn_stop">توقف</span></button>
+        </div>
+
+        <div id="wb-prog-box" class="hidden" style="margin-top:12px;">
+          <div class="wa-between" style="font-size:.76rem; margin-bottom:4px;">
+            <span id="wb-cur" style="color:var(--accent); font-weight:700;">---</span>
+            <b class="mono" id="wb-pct">0%</b>
+          </div>
+          <div class="wa-bar-track"><div class="wa-bar-fill" id="wb-bar" style="width:0%"></div></div>
+        </div>
+      </div>
+
+      <div id="wb-res-card" class="wa-card hidden">
+        <div class="wa-between" style="margin-bottom:10px;">
+          <strong style="font-size:.86rem;" data-i="bn_results">نتایج و رتبه‌بندی موتورها</strong>
+          <span class="wa-pill sky mono" id="wb-cnt-badge">0</span>
+        </div>
+        <div id="wb-res-list"></div>
+      </div>
+
+      <div class="wa-card">
+        <div class="wa-between" style="margin-bottom:8px;">
+          <strong style="font-size:.84rem;" data-i="bn_history">تاریخچه بنچمارک‌ها</strong>
+          <button type="button" class="wa-btn sm" onclick="waLoadBenchmarkHistory()">↻</button>
+        </div>
+        <div id="wb-hist-list" style="font-size:.76rem; color:var(--muted);">---</div>
+      </div>
     </section>
 
     <!-- ─── DRAWER MODULE: MONITORS ─── -->
@@ -682,33 +800,33 @@ body.light .wa-err-box { color: #be123c; background: rgba(225, 29, 72, 0.1); }
       <div id="wob-pane-set">
         <div class="wa-card">
           <div class="wa-between" style="margin-bottom:8px;">
-            <strong style="font-size:.86rem;" id="wob-act-name">کانفیگ فعال</strong>
+            <strong style="font-size:.86rem;" id="wob-act-name" data-i="ob_no_cfg">کانفیگ انتخاب نشده</strong>
             <span class="wa-pill sky mono" id="wob-core-ver">Xray</span>
           </div>
           <div class="mono" style="font-size:.74rem; color:var(--muted); margin-bottom:10px;" id="wob-act-addr">127.0.0.1:10808</div>
           <div class="wa-row">
-            <button type="button" class="wa-btn pri sm" onclick="waObSave(true)">▶ Start / Save</button>
-            <button type="button" class="wa-btn bad sm" onclick="waObStop()">■ Stop</button>
-            <button type="button" class="wa-btn warn sm" onclick="waObTest()">⚡ Test</button>
-            <button type="button" class="wa-btn sm" onclick="waObLogs()">Logs</button>
+            <button type="button" class="wa-btn pri sm" onclick="waObSave(true)">▶ <span data-i="ob_start_save">اجرا و ذخیره</span></button>
+            <button type="button" class="wa-btn bad sm" onclick="waObStop()">■ <span data-i="btn_stop">توقف</span></button>
+            <button type="button" class="wa-btn warn sm" onclick="waObTest()">⚡ <span data-i="btn_test">تست</span></button>
+            <button type="button" class="wa-btn sm" onclick="waObLogs()" data-i="btn_logs">لاگ‌ها</button>
           </div>
           <pre id="wob-out" class="wa-term hidden" style="margin-top:10px; max-height:140px;"></pre>
         </div>
         <div class="wa-card">
           <div style="font-weight:800; font-size:.84rem; margin-bottom:8px;" data-i="ob_routing">مسیرهای تحت پوشش اوتباند</div>
-          <label class="wa-check-row"><span>GitHub &amp; Updates</span><input type="checkbox" id="wob-gh" onchange="waObSave(false)"></label>
-          <label class="wa-check-row"><span>Telegram Bot</span><input type="checkbox" id="wob-tg" onchange="waObSave(false)"></label>
-          <label class="wa-check-row"><span>Foreign Nodes</span><input type="checkbox" id="wob-fr" onchange="waObSave(false)"></label>
+          <label class="wa-check-row"><span data-i="ob_r_gh">گیت‌هاب و بروزرسانی‌ها</span><input type="checkbox" id="wob-gh" onchange="waObSave(false)"></label>
+          <label class="wa-check-row"><span data-i="ob_r_tg">ربات تلگرام</span><input type="checkbox" id="wob-tg" onchange="waObSave(false)"></label>
+          <label class="wa-check-row"><span data-i="ob_r_fr">سرورهای خارج</span><input type="checkbox" id="wob-fr" onchange="waObSave(false)"></label>
           <label class="wa-check-row"><span>Cloudflare / DNS</span><input type="checkbox" id="wob-cf" onchange="waObSave(false)"></label>
-          <label class="wa-check-row"><span>Datacenter</span><input type="checkbox" id="wob-dc" onchange="waObSave(false)"></label>
+          <label class="wa-check-row"><span data-i="ob_r_dc">دیتاسنترها</span><input type="checkbox" id="wob-dc" onchange="waObSave(false)"></label>
           <label class="wa-check-row"><span>GeoIP</span><input type="checkbox" id="wob-geo" onchange="waObSave(false)"></label>
         </div>
         <div class="wa-card">
-          <div style="font-weight:800; font-size:.84rem; margin-bottom:8px;">Xray Core</div>
+          <div style="font-weight:800; font-size:.84rem; margin-bottom:8px;" data-i="ob_core_box">مدیریت هسته Xray</div>
           <div class="wa-row">
-            <button type="button" class="wa-btn pri sm" onclick="waObInstallCore()">⬇ Install / Update</button>
-            <button type="button" class="wa-btn warn sm" onclick="waObReinstallCore()">↺ Reinstall</button>
-            <button type="button" class="wa-btn bad sm" onclick="waObUninstallCore()">🗑 Uninstall</button>
+            <button type="button" class="wa-btn pri sm" onclick="waObInstallCore()">⬇ <span data-i="ob_inst">نصب / آپدیت</span></button>
+            <button type="button" class="wa-btn warn sm" onclick="waObReinstallCore()">↺ <span data-i="ob_reinst">نصب مجدد</span></button>
+            <button type="button" class="wa-btn bad sm" onclick="waObUninstallCore()">🗑 <span data-i="ob_uninst">حذف هسته</span></button>
           </div>
         </div>
       </div>
@@ -716,8 +834,8 @@ body.light .wa-err-box { color: #be123c; background: rgba(225, 29, 72, 0.1); }
         <div class="wa-card" style="padding:10px;">
           <div class="wa-between">
             <div class="wa-row">
-              <button type="button" class="wa-btn pri sm" onclick="waOpenObAddModal()">+ Outbound</button>
-              <button type="button" class="wa-btn sm" onclick="waOpenObSubModal()">☁ Subs</button>
+              <button type="button" class="wa-btn pri sm" onclick="waOpenObAddModal()">+ <span data-i="ob_add_btn">افزودن کانفیگ</span></button>
+              <button type="button" class="wa-btn sm" onclick="waOpenObSubModal()">☁ <span data-i="ob_subs_btn">سابسکریپشن</span></button>
             </div>
             <div class="wa-row">
               <select id="wob-pmode" class="wa-sel" style="width:auto; padding:5px 8px; font-size:.72rem;">
@@ -725,7 +843,7 @@ body.light .wa-err-box { color: #be123c; background: rgba(225, 29, 72, 0.1); }
                 <option value="http">HTTP</option>
                 <option value="tcp">TCP</option>
               </select>
-              <button type="button" class="wa-btn warn sm" onclick="waObPing('')">▶ Test all</button>
+              <button type="button" class="wa-btn warn sm" onclick="waObPing('')">▶ <span data-i="ob_test_all">تست همه</span></button>
             </div>
           </div>
         </div>
@@ -737,9 +855,9 @@ body.light .wa-err-box { color: #be123c; background: rgba(225, 29, 72, 0.1); }
     <section id="view-domains" class="wa-view">
       <div class="wa-sub-hdr">
         <strong data-i="m_domains">دامنه‌ها و Cloud DNS</strong>
-        <button type="button" class="wa-btn pri sm" onclick="waSyncDNS()">↻ Sync DNS</button>
+        <button type="button" class="wa-btn pri sm" onclick="waSyncDNS()">↻ <span data-i="btn_sync_dns">همگام‌سازی DNS</span></button>
       </div>
-      <div id="dom-summary" class="wa-card" style="font-size:.8rem; color:var(--muted);">در حال بارگذاری...</div>
+      <div id="dom-summary" class="wa-card" style="font-size:.8rem; color:var(--muted);">...</div>
       <div id="dom-list"></div>
     </section>
 
@@ -747,15 +865,15 @@ body.light .wa-err-box { color: #be123c; background: rgba(225, 29, 72, 0.1); }
     <section id="view-healer" class="wa-view">
       <div class="wa-sub-hdr">
         <strong data-i="m_healer">هیلر هوشمند تانل‌ها</strong>
-        <button type="button" class="wa-btn pri sm" onclick="waSaveHealer()">ذخیره</button>
+        <button type="button" class="wa-btn pri sm" onclick="waSaveHealer()" data-i="btn_save">ذخیره</button>
       </div>
       <div class="wa-card">
         <label class="wa-check-row"><span data-i="hl_en">فعال بودن هیلر اتوماتیک</span><input type="checkbox" id="whl-en"></label>
         <label class="wa-check-row"><span data-i="hl_ms">⚡ جایگزینی هوشمند با MSmart در قطعی</span><input type="checkbox" id="whl-ms"></label>
         <label class="wa-check-row"><span data-i="hl_tg">ارسال هشدار تلگرام</span><input type="checkbox" id="whl-tg"></label>
         <div class="wa-grid2" style="margin-top:8px;">
-          <div class="wa-field"><label>Fail Threshold</label><select id="whl-th" class="wa-sel"><option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4</option></select></div>
-          <div class="wa-field"><label>Cooldown (sec)</label><select id="whl-cd" class="wa-sel"><option value="60">60s</option><option value="120">120s</option><option value="180">180s</option><option value="300">300s</option></select></div>
+          <div class="wa-field"><label data-i="hl_th">آستانه خطا (Fail Threshold)</label><select id="whl-th" class="wa-sel"><option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4</option></select></div>
+          <div class="wa-field"><label data-i="hl_cd">زمان انتظار (ثانیه)</label><select id="whl-cd" class="wa-sel"><option value="60">60s</option><option value="120">120s</option><option value="180">180s</option><option value="300">300s</option></select></div>
         </div>
       </div>
       <div class="wa-card">
@@ -768,7 +886,7 @@ body.light .wa-err-box { color: #be123c; background: rgba(225, 29, 72, 0.1); }
     <section id="view-terminal" class="wa-view">
       <div class="wa-sub-hdr">
         <strong data-i="m_terminal">ترمینال و اجرای دستور</strong>
-        <button type="button" class="wa-btn sm" onclick="$('wtm-out').textContent=''">پاک‌سازی</button>
+        <button type="button" class="wa-btn sm" onclick="$('wtm-out').textContent=''" data-i="btn_clear">پاک‌سازی</button>
       </div>
       <div class="wa-card">
         <div class="wa-field">
@@ -782,8 +900,8 @@ body.light .wa-err-box { color: #be123c; background: rgba(225, 29, 72, 0.1); }
           <button type="button" class="wa-chip mono" onclick="waQuickCmd('ss -tulpn | head -n 25')">Ports</button>
         </div>
         <div class="wa-row" style="flex-wrap:nowrap;">
-          <input id="wtm-cmd" class="wa-inp mono" placeholder="command..." onkeydown="if(event.key==='Enter')waRunCmd()">
-          <button type="button" class="wa-btn pri" id="wtm-run-btn" onclick="waRunCmd()">Run</button>
+          <input id="wtm-cmd" class="wa-inp mono" data-ph="ph_cmd" placeholder="دستور لینوکس را وارد کنید..." onkeydown="if(event.key==='Enter')waRunCmd()">
+          <button type="button" class="wa-btn pri" id="wtm-run-btn" onclick="waRunCmd()" data-i="btn_run">اجرا</button>
         </div>
         <pre id="wtm-out" class="wa-term" style="margin-top:10px; min-height:140px;">Ready.</pre>
       </div>
@@ -795,7 +913,7 @@ body.light .wa-err-box { color: #be123c; background: rgba(225, 29, 72, 0.1); }
         <strong data-i="m_storage">استوریج باکس</strong>
         <div class="wa-row">
           <input type="file" id="wsb-file" class="hidden" onchange="waUploadStorage(this)">
-          <button type="button" class="wa-btn pri sm" onclick="$('wsb-file').click()">+ آپلود فایل</button>
+          <button type="button" class="wa-btn pri sm" onclick="$('wsb-file').click()">+ <span data-i="btn_upload">آپلود فایل</span></button>
           <button type="button" class="wa-btn sm" onclick="waLoadStorage()">↻</button>
         </div>
       </div>
@@ -816,7 +934,7 @@ body.light .wa-err-box { color: #be123c; background: rgba(225, 29, 72, 0.1); }
         <div style="font-weight:800; margin-bottom:6px;" data-i="rs_full_t">ریستور فایل بکاپ</div>
         <div style="font-size:.76rem; color:var(--muted); margin-bottom:10px;" data-i="rs_full_d">فایل ZIP بکاپ را انتخاب کنید تا پنل بازیابی و ریستارت شود.</div>
         <input type="file" id="wrs-file" accept=".zip" class="wa-inp" style="margin-bottom:10px;">
-        <button type="button" class="wa-btn warn" style="width:100%;" id="wrs-btn" onclick="waRestoreBackup()">♻️ ریستور کامل بکاپ</button>
+        <button type="button" class="wa-btn warn" style="width:100%;" id="wrs-btn" onclick="waRestoreBackup()">♻️ <span data-i="btn_restore">ریستور کامل بکاپ</span></button>
       </div>
     </section>
 
@@ -827,25 +945,25 @@ body.light .wa-err-box { color: #be123c; background: rgba(225, 29, 72, 0.1); }
       </div>
       <div class="wa-card">
         <div class="wa-between" style="margin-bottom:8px;">
-          <strong style="font-size:.86rem;">لایسنس MControl</strong>
+          <strong style="font-size:.86rem;" data-i="lic_mc">لایسنس MControl</strong>
           <span class="wa-pill ok mono" id="wlic-status">---</span>
         </div>
         <div style="font-size:.76rem; color:var(--muted); margin-bottom:10px;" id="wlic-detail">---</div>
         <div class="wa-row" style="flex-wrap:nowrap; margin-bottom:8px;">
-          <input id="wlic-tok" class="wa-inp mono" placeholder="License token...">
-          <button type="button" class="wa-btn pri" onclick="waActivateLic()">ثبت</button>
+          <input id="wlic-tok" class="wa-inp mono" data-ph="ph_lic" placeholder="کد لایسنس...">
+          <button type="button" class="wa-btn pri" onclick="waActivateLic()" data-i="btn_activate">ثبت</button>
         </div>
-        <button type="button" class="wa-btn sm" onclick="waSyncLic()">↻ Sync License</button>
+        <button type="button" class="wa-btn sm" onclick="waSyncLic()">↻ <span data-i="btn_sync_lic">همگام‌سازی لایسنس</span></button>
       </div>
       <div class="wa-card">
         <div class="wa-between" style="margin-bottom:8px;">
-          <strong style="font-size:.86rem;">بروزرسانی پنل</strong>
-          <span class="wa-pill sky mono">v1.0.6.16</span>
+          <strong style="font-size:.86rem;" data-i="upd_panel">بروزرسانی پنل</strong>
+          <span class="wa-pill sky mono">v1.0.6.17</span>
         </div>
-        <div style="font-size:.76rem; color:var(--muted); margin-bottom:10px;" id="wupd-info">برای بررسی آخرین نسخه روی دکمه زیر بزنید.</div>
+        <div style="font-size:.76rem; color:var(--muted); margin-bottom:10px;" id="wupd-info" data-i="upd_hint">برای بررسی آخرین نسخه روی دکمه زیر بزنید.</div>
         <div class="wa-row">
-          <button type="button" class="wa-btn sm" onclick="waCheckUpdate()">🔍 بررسی نسخه جدید</button>
-          <button type="button" class="wa-btn pri sm hidden" id="wupd-apply-btn" onclick="waApplyUpdate()">⬇ نصب آپدیت</button>
+          <button type="button" class="wa-btn sm" onclick="waCheckUpdate()">🔍 <span data-i="btn_chk_upd">بررسی نسخه جدید</span></button>
+          <button type="button" class="wa-btn pri sm hidden" id="wupd-apply-btn" onclick="waApplyUpdate()">⬇ <span data-i="btn_inst_upd">نصب آپدیت</span></button>
         </div>
       </div>
     </section>
@@ -856,34 +974,43 @@ body.light .wa-err-box { color: #be123c; background: rgba(225, 29, 72, 0.1); }
         <strong data-i="m_settings">تنظیمات و امنیت</strong>
       </div>
       <div class="wa-card">
+        <div style="font-weight:800; font-size:.84rem; margin-bottom:8px;" data-i="thm_title">ظاهر و تم رنگی (هماهنگ با گوشی)</div>
+        <div class="wa-chips" id="wset-theme-chips">
+          <button type="button" class="wa-chip" data-th="auto" onclick="waSetThemeMode('auto')" data-i="thm_auto">📱 خودکار (سیستم)</button>
+          <button type="button" class="wa-chip" data-th="dark" onclick="waSetThemeMode('dark')" data-i="thm_dark">🌙 تیره</button>
+          <button type="button" class="wa-chip" data-th="light" onclick="waSetThemeMode('light')" data-i="thm_light">☀️ روشن</button>
+        </div>
+        <div style="font-size:.73rem; color:var(--muted);" data-i="thm_desc">در حالت خودکار، حالت تیره/روشن و تون رنگی اصلی از تنظیمات گوشی شما دریافت می‌شود.</div>
+      </div>
+      <div class="wa-card">
         <div class="wa-field"><label data-i="panel_name">نام نمایشی پنل</label><input id="wset-pname" class="wa-inp" placeholder="MControl"></div>
-        <button type="button" class="wa-btn pri sm" onclick="waSavePanelName()">ذخیره نام</button>
+        <button type="button" class="wa-btn pri sm" onclick="waSavePanelName()" data-i="btn_save_name">ذخیره نام</button>
       </div>
       <div class="wa-card">
         <div style="font-weight:800; font-size:.84rem; margin-bottom:8px;" data-i="chg_pass">تغییر رمز عبور</div>
-        <div class="wa-field"><label>رمز فعلی</label><input id="wset-pcur" type="password" class="wa-inp"></div>
-        <div class="wa-field"><label>رمز جدید (حداقل ۸ کاراکتر)</label><input id="wset-pnew" type="password" class="wa-inp"></div>
-        <button type="button" class="wa-btn warn sm" onclick="waChangePass()">بروزرسانی رمز</button>
+        <div class="wa-field"><label data-i="cur_pass">رمز فعلی</label><input id="wset-pcur" type="password" class="wa-inp"></div>
+        <div class="wa-field"><label data-i="new_pass">رمز جدید (حداقل ۸ کاراکتر)</label><input id="wset-pnew" type="password" class="wa-inp"></div>
+        <button type="button" class="wa-btn warn sm" onclick="waChangePass()" data-i="btn_upd_pass">بروزرسانی رمز</button>
       </div>
       <div class="wa-card">
         <div class="wa-between" style="margin-bottom:8px;">
-          <span style="font-weight:700;">رابط کاربری کامل (دسکتاپ)</span>
-          <button type="button" class="wa-btn sm" onclick="waSwitchToDesktop()">باز کردن دسکتاپ</button>
+          <span style="font-weight:700;" data-i="ui_desk_lbl">رابط کاربری کامل (دسکتاپ)</span>
+          <button type="button" class="wa-btn sm" onclick="waSwitchToDesktop()" data-i="desk_short">نسخه دسکتاپ</button>
         </div>
         <div class="wa-between">
-          <span style="font-weight:700;">پاک‌سازی کش وب‌اپ (PWA)</span>
-          <button type="button" class="wa-btn sm" onclick="waForceRefreshPWA()">↻ Refresh Cache</button>
+          <span style="font-weight:700;" data-i="pwa_cache_lbl">پاک‌سازی کش وب‌اپ (PWA)</span>
+          <button type="button" class="wa-btn sm" onclick="waForceRefreshPWA()" data-i="btn_ref_cache">بروزرسانی کش</button>
         </div>
       </div>
     </section>
 
   </main>
 
-  <!-- ════════════════════ BOTTOM NAVIGATION BAR (3 MAIN TABS ONLY) ════════════════════ -->
+  <!-- ════════════════════ BOTTOM NAVIGATION BAR ════════════════════ -->
   <nav class="wa-bnav" aria-label="Primary Tabs">
     <button type="button" class="wa-btab active" data-btab="overview" onclick="waGo('overview')">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/></svg>
-      <span data-i="t_overview">اورویو</span>
+      <span data-i="t_overview">داشبورد</span>
     </button>
     <button type="button" class="wa-btab" data-btab="servers" onclick="waGo('servers')">
       <span class="wa-btab-cnt mono" id="bt-cnt-srv">0</span>
@@ -898,41 +1025,57 @@ body.light .wa-err-box { color: #be123c; background: rgba(225, 29, 72, 0.1); }
   </nav>
 </div>
 
-<!-- ════════════════════ MODALS (BOTTOM SHEETS ON MOBILE) ════════════════════ -->
+<!-- ════════════════════ MODALS ════════════════════ -->
 <!-- Modal: Add / Edit Server -->
 <div id="m-srv" class="wa-modal-bg" onclick="if(event.target===this)waCloseM('m-srv')">
   <div class="wa-modal">
     <div class="wa-between" style="margin-bottom:12px;">
-      <strong id="ms-title">افزودن سرور</strong>
+      <strong id="ms-title" data-i="add_srv">افزودن سرور</strong>
       <button type="button" class="wa-btn bad sm" onclick="waCloseM('m-srv')">✕</button>
     </div>
     <input type="hidden" id="ms-id" value="0">
     <div class="wa-grid2">
-      <div class="wa-field"><label>نام سرور</label><input id="ms-name" class="wa-inp" placeholder="Germany-1"></div>
-      <div class="wa-field"><label>نقش</label><select id="ms-role" class="wa-sel"><option value="iran">Iran</option><option value="foreign">Foreign</option></select></div>
+      <div class="wa-field"><label data-i="srv_name">نام سرور</label><input id="ms-name" class="wa-inp" placeholder="Germany-1"></div>
+      <div class="wa-field"><label data-i="srv_role">نقش سرور</label>
+        <select id="ms-role" class="wa-sel">
+          <option value="iran" data-i="role_iran">ایران (Iran)</option>
+          <option value="foreign" data-i="role_for">خارج (Foreign)</option>
+        </select>
+      </div>
     </div>
     <div class="wa-grid2">
-      <div class="wa-field"><label>IP / Host</label><input id="ms-host" class="wa-inp mono" placeholder="1.2.3.4"></div>
-      <div class="wa-field"><label>SSH Port</label><input id="ms-port" type="number" class="wa-inp mono" value="22"></div>
+      <div class="wa-field"><label data-i="srv_host">آی‌پی یا دامنه (IP / Host)</label><input id="ms-host" class="wa-inp mono" placeholder="1.2.3.4"></div>
+      <div class="wa-field"><label data-i="srv_port">پورت SSH</label><input id="ms-port" type="number" class="wa-inp mono" value="22"></div>
     </div>
     <div class="wa-grid2">
-      <div class="wa-field"><label>Username</label><input id="ms-user" class="wa-inp mono" value="root"></div>
-      <div class="wa-field"><label>Password</label><input id="ms-pass" type="password" class="wa-inp" placeholder="SSH Password"></div>
+      <div class="wa-field"><label data-i="login_user">نام کاربری</label><input id="ms-user" class="wa-inp mono" value="root"></div>
+      <div class="wa-field"><label data-i="login_pass">رمز عبور</label><input id="ms-pass" type="password" class="wa-inp" placeholder="••••••••"></div>
     </div>
-    <button type="button" id="ms-save" class="wa-btn pri" style="width:100%; padding:10px;" onclick="waSaveServer()">ذخیره سرور</button>
+    <button type="button" id="ms-save" class="wa-btn pri" style="width:100%; padding:10px;" onclick="waSaveServer()" data-i="btn_save_srv">ذخیره سرور</button>
   </div>
 </div>
 
-<!-- Modal: New Tunnel -->
+<!-- Modal: New Tunnel (Manual + Smart Tunnel!) -->
 <div id="m-tun" class="wa-modal-bg" onclick="if(event.target===this)waCloseM('m-tun')">
   <div class="wa-modal">
-    <div class="wa-between" style="margin-bottom:12px;">
-      <strong>ساخت تانل جدید</strong>
+    <div class="wa-between" style="margin-bottom:10px;">
+      <strong data-i="tun_new_title">ساخت تانل جدید</strong>
       <button type="button" class="wa-btn bad sm" onclick="waCloseM('m-tun')">✕</button>
     </div>
+
+    <div class="wa-chips" style="margin-bottom:10px;">
+      <button type="button" class="wa-chip active" id="mt-mode-man" onclick="waSetTunCreateMode('manual')" data-i="tun_mode_man">⚙️ انتخاب دستی موتور</button>
+      <button type="button" class="wa-chip" id="mt-mode-smt" onclick="waSetTunCreateMode('smart')" data-i="tun_mode_smt">✦ تانل هوشمند (Smart)</button>
+    </div>
+
+    <div id="mt-smart-hint" class="wa-smart-box hidden">
+      <div style="font-size:.77rem; font-weight:700; color:var(--accent); margin-bottom:3px;" data-i="smt_box_t">انتخاب خودکار بهترین موتور و پروتکل</div>
+      <div style="font-size:.72rem; color:var(--muted);" data-i="smt_box_d">پینگ IPv4/IPv6 و سرعت واقعی بین دو سرور تست شده و بهترین تانل به‌طور خودکار ساخته می‌شود.</div>
+    </div>
+
     <div class="wa-grid2">
-      <div class="wa-field"><label>نام تانل</label><input id="mt-name" class="wa-inp" placeholder="Germany-Main"></div>
-      <div class="wa-field"><label>موتور</label>
+      <div class="wa-field"><label data-i="tun_name">نام تانل</label><input id="mt-name" class="wa-inp" placeholder="Germany-Main"></div>
+      <div class="wa-field" id="mt-eng-wrap"><label data-i="tun_eng">موتور</label>
         <select id="mt-eng" class="wa-sel" onchange="waOnTunEngChange()">
           <option value="backhaul">Backhaul</option>
           <option value="rathole">Rathole</option>
@@ -944,17 +1087,41 @@ body.light .wa-err-box { color: #be123c; background: rgba(225, 29, 72, 0.1); }
           <option value="wireguard">WireGuard</option>
         </select>
       </div>
+      <div class="wa-field hidden" id="mt-smt-cnt-wrap"><label data-i="smt_cnt">تعداد موتورهای تست</label>
+        <select id="mt-smt-cnt" class="wa-sel">
+          <option value="3">3 (سریع)</option>
+          <option value="5" selected>5 (پیشنهادی)</option>
+          <option value="8">8 (کامل)</option>
+        </select>
+      </div>
     </div>
     <div class="wa-grid2">
-      <div class="wa-field"><label>سرور مبدا (ایران)</label><select id="mt-iran" class="wa-sel"></select></div>
-      <div class="wa-field"><label>سرور مقصد (خارج)</label><select id="mt-for" class="wa-sel"></select></div>
+      <div class="wa-field"><label data-i="lbl_iran_srv">سرور مبدا (ایران)</label><select id="mt-iran" class="wa-sel"></select></div>
+      <div class="wa-field"><label data-i="lbl_for_srv">سرور مقصد (خارج)</label><select id="mt-for" class="wa-sel"></select></div>
     </div>
-    <div class="wa-grid2">
-      <div class="wa-field" id="mt-tr-wrap"><label>Transport</label><select id="mt-tr" class="wa-sel"></select></div>
-      <div class="wa-field"><label>Control Port</label><input id="mt-cport" type="number" class="wa-inp mono" value="3080"></div>
+    <div class="wa-grid2" id="mt-man-row">
+      <div class="wa-field" id="mt-tr-wrap"><label data-i="tun_tr">پروتکل انتقال (Transport)</label><select id="mt-tr" class="wa-sel"></select></div>
+      <div class="wa-field"><label data-i="tun_cport">پورت کنترل</label><input id="mt-cport" type="number" class="wa-inp mono" value="3080"></div>
     </div>
-    <div class="wa-field"><label>پورت‌های فوروارد (با کاما جدا کنید)</label><input id="mt-ports" class="wa-inp mono" placeholder="443, 8443, 2053"></div>
-    <button type="button" id="mt-save" class="wa-btn pri" style="width:100%; padding:10px;" onclick="waCreateTunnel()">ساخت و اجرا</button>
+    <div class="wa-field"><label data-i="tun_ports">پورت‌های فوروارد (با کاما جدا کنید)</label><input id="mt-ports" class="wa-inp mono" placeholder="443, 8443, 2053"></div>
+
+    <label class="wa-check-row hidden" id="mt-smt-af-wrap">
+      <span data-i="smt_af">تعویض خودکار در صورت اختلال (Auto-Failover)</span>
+      <input type="checkbox" id="mt-smt-af" checked>
+    </label>
+
+    <div id="mt-smt-prog" class="hidden" style="margin:10px 0; padding:10px; border-radius:12px; background:var(--bg2); border:1px solid var(--border);">
+      <div class="wa-between" style="font-size:.75rem; margin-bottom:4px;">
+        <span id="mt-smt-msg" style="color:var(--accent); font-weight:700;">...</span>
+        <b class="mono" id="mt-smt-pct">0%</b>
+      </div>
+      <div class="wa-bar-track"><div class="wa-bar-fill" id="mt-smt-bar" style="width:0%"></div></div>
+    </div>
+
+    <div class="wa-row">
+      <button type="button" id="mt-save" class="wa-btn pri" style="flex:1; padding:10px;" onclick="waCreateTunnel()" data-i="btn_deploy_tun">ساخت و اجرا</button>
+      <button type="button" id="mt-smt-stop" class="wa-btn bad hidden" style="padding:10px;" onclick="waStopSmartTunnel()" data-i="btn_stop">توقف</button>
+    </div>
   </div>
 </div>
 
@@ -962,13 +1129,13 @@ body.light .wa-err-box { color: #be123c; background: rgba(225, 29, 72, 0.1); }
 <div id="m-mon" class="wa-modal-bg" onclick="if(event.target===this)waCloseM('m-mon')">
   <div class="wa-modal">
     <div class="wa-between" style="margin-bottom:12px;">
-      <strong id="mm-title">مانیتور جدید</strong>
+      <strong id="mm-title" data-i="add_mon">مانیتور جدید</strong>
       <button type="button" class="wa-btn bad sm" onclick="waCloseM('m-mon')">✕</button>
     </div>
     <input type="hidden" id="mm-id" value="0">
     <div class="wa-grid2">
-      <div class="wa-field"><label>نام مانیتور</label><input id="mm-name" class="wa-inp" placeholder="USA"></div>
-      <div class="wa-field"><label>نوع</label>
+      <div class="wa-field"><label data-i="mon_name">نام مانیتور</label><input id="mm-name" class="wa-inp" placeholder="USA"></div>
+      <div class="wa-field"><label data-i="mon_type">نوع مانیتور</label>
         <select id="mm-type" class="wa-sel" onchange="waOnMonTypeChange()">
           <option value="http">HTTP / HTTPS</option>
           <option value="tcp">TCP Port</option>
@@ -977,25 +1144,25 @@ body.light .wa-err-box { color: #be123c; background: rgba(225, 29, 72, 0.1); }
         </select>
       </div>
     </div>
-    <div class="wa-field"><label>آدرس هدف (Target)</label><input id="mm-target" class="wa-inp mono" value="http://" placeholder="http://example.com:8080"></div>
+    <div class="wa-field"><label data-i="mon_target">آدرس هدف (Target)</label><input id="mm-target" class="wa-inp mono" value="http://" placeholder="http://example.com:8080"></div>
     <div class="wa-grid2">
-      <div class="wa-field"><label>بازه چک (ثانیه)</label><input id="mm-int" type="number" class="wa-inp mono" value="15" min="3"></div>
-      <div class="wa-field"><label>تعداد Retry</label><input id="mm-ret" type="number" class="wa-inp mono" value="3" min="1" max="20"></div>
+      <div class="wa-field"><label data-i="mon_int">بازه چک (ثانیه)</label><input id="mm-int" type="number" class="wa-inp mono" value="15" min="3"></div>
+      <div class="wa-field"><label data-i="mon_ret">تعداد تلاش مجدد</label><input id="mm-ret" type="number" class="wa-inp mono" value="3" min="1" max="20"></div>
     </div>
     <div class="wa-grid2">
-      <div class="wa-field"><label>سرور پروب</label><select id="mm-probe" class="wa-sel"></select></div>
-      <div class="wa-field"><label>تکرار هشدار (هارت‌بیت)</label>
+      <div class="wa-field"><label data-i="mon_probe">سرور بررسی‌کننده</label><select id="mm-probe" class="wa-sel"></select></div>
+      <div class="wa-field"><label data-i="mon_rep">تکرار هشدار</label>
         <select id="mm-rep" class="wa-sel">
-          <option value="0">خاموش (فقط یکبار)</option>
-          <option value="1">هر ۱ هارت‌بیت</option>
-          <option value="2">هر ۲ هارت‌بیت</option>
-          <option value="3" selected>هر ۳ هارت‌بیت</option>
-          <option value="5">هر ۵ هارت‌بیت</option>
-          <option value="10">هر ۱۰ هارت‌بیت</option>
+          <option value="0" data-i="rep_0">خاموش (فقط یکبار)</option>
+          <option value="1" data-i="rep_1">هر ۱ هارت‌بیت</option>
+          <option value="2" data-i="rep_2">هر ۲ هارت‌بیت</option>
+          <option value="3" selected data-i="rep_3">هر ۳ هارت‌بیت</option>
+          <option value="5" data-i="rep_5">هر ۵ هارت‌بیت</option>
+          <option value="10" data-i="rep_10">هر ۱۰ هارت‌بیت</option>
         </select>
       </div>
     </div>
-    <button type="button" id="mm-save" class="wa-btn pri" style="width:100%; padding:10px;" onclick="waSaveMonitor()">ذخیره مانیتور</button>
+    <button type="button" id="mm-save" class="wa-btn pri" style="width:100%; padding:10px;" onclick="waSaveMonitor()" data-i="btn_save_mon">ذخیره مانیتور</button>
   </div>
 </div>
 
@@ -1003,13 +1170,13 @@ body.light .wa-err-box { color: #be123c; background: rgba(225, 29, 72, 0.1); }
 <div id="m-ob-add" class="wa-modal-bg" onclick="if(event.target===this)waCloseM('m-ob-add')">
   <div class="wa-modal">
     <div class="wa-between" style="margin-bottom:10px;">
-      <strong>+ افزودن کانفیگ Outbound</strong>
+      <strong data-i="ob_add_title">+ افزودن کانفیگ Outbound</strong>
       <button type="button" class="wa-btn bad sm" onclick="waCloseM('m-ob-add')">✕</button>
     </div>
-    <div class="wa-field"><label>لینک (vless:// · vmess:// · trojan:// · ss:// · socks5://)</label><textarea id="wob-uri" class="wa-ta mono" rows="3" placeholder="vless://..."></textarea></div>
+    <div class="wa-field"><label data-i="ob_uri_lbl">لینک کانفیگ (vless · vmess · trojan · ss · socks5)</label><textarea id="wob-uri" class="wa-ta mono" rows="3" placeholder="vless://..."></textarea></div>
     <div class="wa-grid2">
-      <button type="button" class="wa-btn" onclick="waObAddUri(false)">+ فقط افزودن</button>
-      <button type="button" class="wa-btn pri" onclick="waObAddUri(true)">⚡ افزودن و اجرا</button>
+      <button type="button" class="wa-btn" onclick="waObAddUri(false)" data-i="ob_only_add">+ فقط افزودن</button>
+      <button type="button" class="wa-btn pri" onclick="waObAddUri(true)" data-i="ob_add_run">⚡ افزودن و اجرا</button>
     </div>
   </div>
 </div>
@@ -1018,12 +1185,12 @@ body.light .wa-err-box { color: #be123c; background: rgba(225, 29, 72, 0.1); }
 <div id="m-ob-sub" class="wa-modal-bg" onclick="if(event.target===this)waCloseM('m-ob-sub')">
   <div class="wa-modal">
     <div class="wa-between" style="margin-bottom:10px;">
-      <strong>☁ سابسکریپشن‌ها</strong>
+      <strong data-i="ob_sub_title">☁ سابسکریپشن‌ها</strong>
       <button type="button" class="wa-btn bad sm" onclick="waCloseM('m-ob-sub')">✕</button>
     </div>
-    <div class="wa-field"><label>نام</label><input id="wob-sname" class="wa-inp" placeholder="Main Sub"></div>
-    <div class="wa-field"><label>لینک سابسکریپشن</label><input id="wob-surl" class="wa-inp mono" placeholder="https://..."></div>
-    <button type="button" class="wa-btn pri" style="width:100%; margin-bottom:12px;" id="wob-sbtn" onclick="waObAddSub()">+ دریافت سابسکریپشن</button>
+    <div class="wa-field"><label data-i="ob_sub_name">نام سابسکریپشن</label><input id="wob-sname" class="wa-inp" placeholder="Main Sub"></div>
+    <div class="wa-field"><label data-i="ob_sub_url">لینک سابسکریپشن</label><input id="wob-surl" class="wa-inp mono" placeholder="https://..."></div>
+    <button type="button" class="wa-btn pri" style="width:100%; margin-bottom:12px;" id="wob-sbtn" onclick="waObAddSub()" data-i="ob_sub_fetch">+ دریافت سابسکریپشن</button>
     <div id="wob-subs-list"></div>
   </div>
 </div>
@@ -1084,9 +1251,11 @@ function copyText(txt, lbl) {
 
 let token = ls.get('mc_token', '');
 let lang = ls.get('mc_lang', 'fa') === 'en' ? 'en' : 'fa';
-let isLight = ls.get('mc_simple_theme', 'dark') === 'light';
+let themeMode = ls.get('mc_simple_theme_mode', 'auto'); // 'auto' | 'light' | 'dark'
+if (!['auto', 'light', 'dark'].includes(themeMode)) themeMode = 'auto';
 let curView = 'overview';
 let srvFilter = 'all';
+let tunCreateMode = 'manual';
 let SERVERS = [];
 let TUNNELS = [];
 let TUN_PINGS = {};
@@ -1095,53 +1264,160 @@ let OB_CFG = { enabled: false, mode: 'single', nodes: [], subs: [] };
 let OB_RUN = false;
 let HEALER_CFG = { enabled: true, msmart_auto_switch: true, telegram_alert: true, fail_threshold: 2, cooldown_sec: 180, disabled_ids: [] };
 let _timers = [];
+let _benchPoll = null;
+let _smartPoll = null;
 let _latestUpd = null;
 
 const I18N = {
   fa: {
-    t_overview: 'اورویو', t_servers: 'سرورها', t_tunnels: 'تانل‌ها',
-    dr_net: 'شبکه و پایش', dr_tools: 'ابزارها و فایل‌ها', dr_sys: 'سیستم و حساب کاربری',
-    m_monitors: 'مانیتورینگ و آپتایم', m_outbound: 'اوتباند (Xray Core)', m_domains: 'دامنه‌ها و Cloud DNS',
+    t_overview: 'داشبورد', t_servers: 'سرورها', t_tunnels: 'تانل‌ها',
+    dr_heading: 'امکانات و تنظیمات', dr_net: 'شبکه و پایش', dr_tools: 'ابزارها و فایل‌ها', dr_sys: 'سیستم و حساب کاربری',
+    m_benchmark: 'بنچمارک و تست سرعت', m_monitors: 'مانیتورینگ و آپتایم', m_outbound: 'اوتباند (Xray Core)', m_domains: 'دامنه‌ها و Cloud DNS',
     m_healer: 'هیلر هوشمند تانل‌ها', m_terminal: 'ترمینال و اجرای دستور', m_storage: 'استوریج باکس',
     m_backup: 'بکاپ و ریستور', m_updates: 'لایسنس و بروزرسانی', m_settings: 'تنظیمات و امنیت',
-    sw_desktop: '🖥️ باز کردن نسخه کامل دسکتاپ', logout: 'خروج از حساب',
-    quick_acts: 'دسترسی سریع', add_srv: 'افزودن سرور', add_tun: 'ساخت تانل', dl_backup: 'دانلود بکاپ',
+    sw_desktop: '🖥️ باز کردن نسخه کامل دسکتاپ', desk_short: 'نسخه دسکتاپ', logout: 'خروج از حساب',
+    login_sub: 'ورود به وب‌اپ مدیریت', login_user: 'نام کاربری', login_pass: 'رمز عبور', login_2fa: 'کد تایید دو مرحله‌ای (2FA)', login_btn: 'ورود به پنل',
+    kpi_online: 'آنلاین', kpi_active: 'فعال', kpi_monitors: 'مانیتورها', kpi_uptime: 'آپتایم', kpi_outbound: 'اوتباند',
+    ov_master: 'وضعیت زنده سرور مستر', ov_disk: 'فضای دیسک', ov_uptime: 'آپتایم و شبکه',
+    ov_live_tuns: 'وضعیت لحظه‌ای تانل‌ها', see_all: 'مشاهده همه',
+    quick_acts: 'دسترسی سریع', add_srv: 'افزودن سرور', add_tun: 'ساخت تانل', add_tun_short: 'تانل جدید', quick_term: 'ترمینال سریع', dl_backup: 'دانلود بکاپ',
+    lic_title: 'لایسنس پنل', lic_mc: 'لایسنس MControl', upd_panel: 'بروزرسانی پنل', upd_hint: 'برای بررسی آخرین نسخه روی دکمه زیر بزنید.',
+    btn_probe: 'بررسی همه', btn_ping: 'تست پینگ', btn_clear: 'پاک‌سازی', btn_stop: 'توقف', btn_test: 'تست', btn_logs: 'لاگ‌ها',
+    btn_sync_dns: 'همگام‌سازی DNS', btn_save: 'ذخیره', btn_run: 'اجرا', btn_upload: 'آپلود فایل', btn_restore: 'ریستور کامل بکاپ',
+    btn_activate: 'ثبت', btn_sync_lic: 'همگام‌سازی لایسنس', btn_chk_upd: 'بررسی نسخه جدید', btn_inst_upd: 'نصب آپدیت',
+    btn_save_name: 'ذخیره نام', btn_upd_pass: 'بروزرسانی رمز', btn_ref_cache: 'بروزرسانی کش',
+    btn_save_srv: 'ذخیره سرور', btn_deploy_tun: 'ساخت و اجرا', btn_save_mon: 'ذخیره مانیتور',
     f_all: 'همه', f_iran: '🇮🇷 ایران', f_for: '🌍 خارج',
+    lbl_iran_srv: 'سرور مبدا (ایران)', lbl_for_srv: 'سرور مقصد (خارج)',
+    bn_profile: 'اولویت تست', bn_bal: 'متعادل (سرعت + پینگ)', bn_spd: 'حداکثر سرعت (Throughput)', bn_png: 'کمترین پینگ و جیتر',
+    bn_cport: 'پورت کنترل آزمایشی', bn_start: 'شروع بنچمارک', bn_results: 'نتایج و رتبه‌بندی موتورها', bn_history: 'تاریخچه بنچمارک‌ها',
     add_mon: 'مانیتور جدید', recent_inc: 'رویدادهای اخیر',
-    ob_settings: 'تنظیمات', ob_conns: 'لیست کانکشن‌ها', ob_routing: 'مسیرهای تحت پوشش اوتباند',
-    hl_en: 'فعال بودن هیلر اتوماتیک', hl_ms: '⚡ جایگزینی هوشمند با MSmart در قطعی', hl_tg: 'ارسال هشدار تلگرام', hl_hist: 'تاریخچه هیلر',
+    mon_name: 'نام مانیتور', mon_type: 'نوع مانیتور', mon_target: 'آدرس هدف (Target)', mon_int: 'بازه چک (ثانیه)', mon_ret: 'تعداد تلاش مجدد', mon_probe: 'سرور بررسی‌کننده', mon_rep: 'تکرار هشدار',
+    rep_0: 'خاموش (فقط یکبار)', rep_1: 'هر ۱ هارت‌بیت', rep_2: 'هر ۲ هارت‌بیت', rep_3: 'هر ۳ هارت‌بیت', rep_5: 'هر ۵ هارت‌بیت', rep_10: 'هر ۱۰ هارت‌بیت',
+    ob_settings: 'تنظیمات', ob_conns: 'لیست کانکشن‌ها', ob_no_cfg: 'کانفیگ انتخاب نشده', ob_start_save: 'اجرا و ذخیره',
+    ob_routing: 'مسیرهای تحت پوشش اوتباند', ob_r_gh: 'گیت‌هاب و بروزرسانی‌ها', ob_r_tg: 'ربات تلگرام', ob_r_fr: 'سرورهای خارج', ob_r_dc: 'دیتاسنترها',
+    ob_core_box: 'مدیریت هسته Xray', ob_inst: 'نصب / آپدیت', ob_reinst: 'نصب مجدد', ob_uninst: 'حذف هسته',
+    ob_add_btn: 'افزودن کانفیگ', ob_subs_btn: 'سابسکریپشن', ob_test_all: 'تست همه',
+    ob_add_title: '+ افزودن کانفیگ Outbound', ob_uri_lbl: 'لینک کانفیگ (vless · vmess · trojan · ss · socks5)', ob_only_add: '+ فقط افزودن', ob_add_run: '⚡ افزودن و اجرا',
+    ob_sub_title: '☁ سابسکریپشن‌ها', ob_sub_name: 'نام سابسکریپشن', ob_sub_url: 'لینک سابسکریپشن', ob_sub_fetch: '+ دریافت سابسکریپشن',
+    hl_en: 'فعال بودن هیلر اتوماتیک', hl_ms: '⚡ جایگزینی هوشمند با MSmart در قطعی', hl_tg: 'ارسال هشدار تلگرام', hl_th: 'آستانه خطا (Fail Threshold)', hl_cd: 'زمان انتظار (ثانیه)', hl_hist: 'تاریخچه هیلر',
     tm_target: 'سرور مقصد', bk_full_t: 'کلون کامل ۱:۱ سرور مستر', bk_full_d: 'شامل دیتابیس، کلید رمزنگاری، گواهی SSL و فایل‌های Storage Box.',
     rs_full_t: 'ریستور فایل بکاپ', rs_full_d: 'فایل ZIP بکاپ را انتخاب کنید تا پنل بازیابی و ریستارت شود.',
-    panel_name: 'نام نمایشی پنل', chg_pass: 'تغییر رمز عبور'
+    thm_title: 'ظاهر و تم رنگی (هماهنگ با گوشی)', thm_auto: '📱 خودکار (سیستم)', thm_dark: '🌙 تیره', thm_light: '☀️ روشن',
+    thm_desc: 'در حالت خودکار، حالت تیره/روشن و تون رنگی اصلی از تنظیمات گوشی شما دریافت می‌شود.',
+    panel_name: 'نام نمایشی پنل', chg_pass: 'تغییر رمز عبور', cur_pass: 'رمز فعلی', new_pass: 'رمز جدید (حداقل ۸ کاراکتر)',
+    ui_desk_lbl: 'رابط کاربری کامل (دسکتاپ)', pwa_cache_lbl: 'پاک‌سازی کش وب‌اپ (PWA)',
+    srv_name: 'نام سرور', srv_role: 'نقش سرور', role_iran: 'ایران (Iran)', role_for: 'خارج (Foreign)', srv_host: 'آی‌پی یا دامنه (IP / Host)', srv_port: 'پورت SSH',
+    tun_new_title: 'ساخت تانل جدید', tun_mode_man: '⚙️ انتخاب دستی موتور', tun_mode_smt: '✦ تانل هوشمند (Smart)',
+    smt_box_t: 'انتخاب خودکار بهترین موتور و پروتکل', smt_box_d: 'پینگ IPv4/IPv6 و سرعت واقعی بین دو سرور تست شده و بهترین تانل به‌طور خودکار ساخته می‌شود.',
+    tun_name: 'نام تانل', tun_eng: 'موتور', smt_cnt: 'تعداد موتورهای تست', tun_tr: 'پروتکل انتقال (Transport)', tun_cport: 'پورت کنترل',
+    tun_ports: 'پورت‌های فوروارد (با کاما جدا کنید)', smt_af: 'تعویض خودکار در صورت اختلال (Auto-Failover)',
+    ph_srv_search: 'جستجوی نام یا IP سرور...', ph_tun_search: 'جستجوی نام، موتور یا پورت تانل...', ph_cmd: 'دستور لینوکس را وارد کنید...', ph_lic: 'کد لایسنس...'
   },
   en: {
     t_overview: 'Overview', t_servers: 'Servers', t_tunnels: 'Tunnels',
-    dr_net: 'Network & Monitoring', dr_tools: 'Tools & Storage', dr_sys: 'System & Account',
-    m_monitors: 'Uptime & Monitors', m_outbound: 'Outbound (Xray Core)', m_domains: 'Domains & Cloud DNS',
+    dr_heading: 'Features & Settings', dr_net: 'Network & Monitoring', dr_tools: 'Tools & Storage', dr_sys: 'System & Account',
+    m_benchmark: 'Speed & Engine Benchmark', m_monitors: 'Uptime & Monitors', m_outbound: 'Outbound (Xray Core)', m_domains: 'Domains & Cloud DNS',
     m_healer: 'Tunnel Auto-Healer', m_terminal: 'Terminal & Exec', m_storage: 'Storage Box',
     m_backup: 'Backup & Restore', m_updates: 'License & Updates', m_settings: 'Settings & Security',
-    sw_desktop: '🖥️ Switch to Desktop Panel', logout: 'Sign Out',
-    quick_acts: 'Quick Actions', add_srv: 'Add Server', add_tun: 'New Tunnel', dl_backup: 'Download Backup',
+    sw_desktop: '🖥️ Open Full Desktop Panel', desk_short: 'Desktop UI', logout: 'Sign Out',
+    login_sub: 'Sign in to Web App', login_user: 'Username', login_pass: 'Password', login_2fa: 'Two-Factor Code (2FA)', login_btn: 'Sign In',
+    kpi_online: 'Online', kpi_active: 'Active', kpi_monitors: 'Monitors', kpi_uptime: 'Uptime', kpi_outbound: 'Outbound',
+    ov_master: 'Master Server Live Status', ov_disk: 'Disk Usage', ov_uptime: 'Uptime & Network',
+    ov_live_tuns: 'Live Tunnels Status', see_all: 'View All',
+    quick_acts: 'Quick Actions', add_srv: 'Add Server', add_tun: 'New Tunnel', add_tun_short: 'New Tunnel', quick_term: 'Quick Terminal', dl_backup: 'Download Backup',
+    lic_title: 'Panel License', lic_mc: 'MControl License', upd_panel: 'Panel Update', upd_hint: 'Tap below to check for the latest release.',
+    btn_probe: 'Probe All', btn_ping: 'Ping All', btn_clear: 'Clear', btn_stop: 'Stop', btn_test: 'Test', btn_logs: 'Logs',
+    btn_sync_dns: 'Sync DNS', btn_save: 'Save', btn_run: 'Run', btn_upload: 'Upload File', btn_restore: 'Restore Full Backup',
+    btn_activate: 'Activate', btn_sync_lic: 'Sync License', btn_chk_upd: 'Check for Updates', btn_inst_upd: 'Install Update',
+    btn_save_name: 'Save Name', btn_upd_pass: 'Update Password', btn_ref_cache: 'Refresh Cache',
+    btn_save_srv: 'Save Server', btn_deploy_tun: 'Deploy Tunnel', btn_save_mon: 'Save Monitor',
     f_all: 'All', f_iran: '🇮🇷 Iran', f_for: '🌍 Foreign',
+    lbl_iran_srv: 'Source Server (Iran)', lbl_for_srv: 'Target Server (Foreign)',
+    bn_profile: 'Test Profile', bn_bal: 'Balanced (Speed + Ping)', bn_spd: 'Max Throughput (Speed)', bn_png: 'Lowest Latency & Jitter',
+    bn_cport: 'Test Control Port', bn_start: 'Start Benchmark', bn_results: 'Engine Ranking & Results', bn_history: 'Benchmark History',
     add_mon: 'New Monitor', recent_inc: 'Recent Incidents',
-    ob_settings: 'Settings', ob_conns: 'Connections', ob_routing: 'Outbound Routing',
-    hl_en: 'Enable Auto-Healer', hl_ms: '⚡ MSmart Auto-Switch on Failure', hl_tg: 'Telegram Alerts', hl_hist: 'Heal History',
+    mon_name: 'Monitor Name', mon_type: 'Monitor Type', mon_target: 'Target Address', mon_int: 'Check Interval (sec)', mon_ret: 'Retries', mon_probe: 'Probe From', mon_rep: 'Repeat Alert',
+    rep_0: 'Off (Once only)', rep_1: 'Every 1 heartbeat', rep_2: 'Every 2 heartbeats', rep_3: 'Every 3 heartbeats', rep_5: 'Every 5 heartbeats', rep_10: 'Every 10 heartbeats',
+    ob_settings: 'Settings', ob_conns: 'Connections', ob_no_cfg: 'No Active Config', ob_start_save: 'Start & Save',
+    ob_routing: 'Outbound Covered Routes', ob_r_gh: 'GitHub & Updates', ob_r_tg: 'Telegram Bot', ob_r_fr: 'Foreign Servers', ob_r_dc: 'Datacenters',
+    ob_core_box: 'Xray Core Management', ob_inst: 'Install / Update', ob_reinst: 'Reinstall', ob_uninst: 'Uninstall',
+    ob_add_btn: 'Add Config', ob_subs_btn: 'Subscriptions', ob_test_all: 'Test All',
+    ob_add_title: '+ Add Outbound Config', ob_uri_lbl: 'Config URI (vless · vmess · trojan · ss · socks5)', ob_only_add: '+ Add Only', ob_add_run: '⚡ Add & Start',
+    ob_sub_title: '☁ Subscriptions', ob_sub_name: 'Subscription Name', ob_sub_url: 'Subscription URL', ob_sub_fetch: '+ Fetch Subscription',
+    hl_en: 'Enable Auto-Healer', hl_ms: '⚡ MSmart Auto-Switch on Failure', hl_tg: 'Telegram Alerts', hl_th: 'Fail Threshold', hl_cd: 'Cooldown (sec)', hl_hist: 'Heal History',
     tm_target: 'Target Server', bk_full_t: 'Full 1:1 Master Backup', bk_full_d: 'Includes database, encryption key, Panel SSL & Storage Box files.',
     rs_full_t: 'Restore Backup Archive', rs_full_d: 'Pick a MControl backup .zip to restore and restart.',
-    panel_name: 'Panel Display Name', chg_pass: 'Change Password'
+    thm_title: 'Appearance & Phone Color Sync', thm_auto: '📱 Auto (Device)', thm_dark: '🌙 Dark', thm_light: '☀️ Light',
+    thm_desc: 'In Auto mode, dark/light mode and primary accent tint adapt to your phone system settings.',
+    panel_name: 'Panel Display Name', chg_pass: 'Change Password', cur_pass: 'Current Password', new_pass: 'New Password (min 8 chars)',
+    ui_desk_lbl: 'Full Desktop Interface', pwa_cache_lbl: 'Clear Web App Cache (PWA)',
+    srv_name: 'Server Name', srv_role: 'Server Role', role_iran: 'Iran', role_for: 'Foreign', srv_host: 'IP / Hostname', srv_port: 'SSH Port',
+    tun_new_title: 'Deploy New Tunnel', tun_mode_man: '⚙️ Manual Engine', tun_mode_smt: '✦ Smart Tunnel',
+    smt_box_t: 'Automatic Best Engine & Protocol Selection', smt_box_d: 'Tests IPv4/IPv6 ping & real throughput between both servers and deploys the top performer automatically.',
+    tun_name: 'Tunnel Name', tun_eng: 'Engine', smt_cnt: 'Candidates to Test', tun_tr: 'Transport Protocol', tun_cport: 'Control Port',
+    tun_ports: 'Forward Ports (comma-separated)', smt_af: 'Auto-Failover on Degradation',
+    ph_srv_search: 'Search server name or IP...', ph_tun_search: 'Search tunnel name, engine or port...', ph_cmd: 'Enter command...', ph_lic: 'License token...'
   }
 };
 
-function applyTheme() {
-  document.body.classList.toggle('light', isLight);
-  const mt = $('wa-meta-theme');
-  if (mt) mt.setAttribute('content', isLight ? '#f1f5fb' : '#080d1a');
+function syncDeviceAccent() {
+  try {
+    const probe = document.createElement('span');
+    probe.style.cssText = 'position:fixed;left:-9999px;color:AccentColor;';
+    document.body.appendChild(probe);
+    const c = getComputedStyle(probe).color;
+    probe.remove();
+    if (c && c !== 'rgb(0, 0, 0)' && c !== 'rgba(0, 0, 0, 0)' && c !== 'CanvasText') {
+      document.documentElement.style.setProperty('--sys-accent', c);
+    }
+  } catch (e) {}
 }
-function waToggleTheme() {
-  isLight = !isLight;
-  ls.set('mc_simple_theme', isLight ? 'light' : 'dark');
+
+const _sysDarkMQ = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
+function isEffectiveLight() {
+  if (themeMode === 'light') return true;
+  if (themeMode === 'dark') return false;
+  return _sysDarkMQ ? !_sysDarkMQ.matches : false;
+}
+function applyTheme() {
+  syncDeviceAccent();
+  const light = isEffectiveLight();
+  document.body.classList.toggle('light', light);
+  const mt = $('wa-meta-theme');
+  if (mt) mt.setAttribute('content', light ? '#f2f6fc' : '#070c18');
+  const lblMap = { auto: 'A', light: '☀', dark: '🌙' };
+  const fullMap = {
+    auto: lang === 'fa' ? '📱 خودکار' : '📱 Auto',
+    light: lang === 'fa' ? '☀️ روشن' : '☀️ Light',
+    dark: lang === 'fa' ? '🌙 تیره' : '🌙 Dark'
+  };
+  if ($('wa-theme-btn')) $('wa-theme-btn').textContent = lblMap[themeMode] || 'A';
+  if ($('wl-theme-btn')) $('wl-theme-btn').textContent = fullMap[themeMode] || 'Auto';
+  document.querySelectorAll('#wset-theme-chips .wa-chip').forEach(b => {
+    b.classList.toggle('active', b.getAttribute('data-th') === themeMode);
+  });
+}
+function waSetThemeMode(m) {
+  themeMode = ['auto', 'light', 'dark'].includes(m) ? m : 'auto';
+  ls.set('mc_simple_theme_mode', themeMode);
   applyTheme();
 }
+function waCycleTheme() {
+  const order = ['auto', 'light', 'dark'];
+  const next = order[(order.indexOf(themeMode) + 1) % order.length];
+  waSetThemeMode(next);
+  const names = {
+    auto: lang === 'fa' ? 'تم خودکار (هماهنگ با گوشی)' : 'Theme: Auto (Device)',
+    light: lang === 'fa' ? 'تم روشن فعال شد' : 'Theme: Light',
+    dark: lang === 'fa' ? 'تم تیره فعال شد' : 'Theme: Dark'
+  };
+  toast(names[next]);
+}
+if (_sysDarkMQ && _sysDarkMQ.addEventListener) {
+  _sysDarkMQ.addEventListener('change', () => { if (themeMode === 'auto') applyTheme(); });
+}
+
 function applyLang() {
   const d = I18N[lang] || I18N.fa;
   document.documentElement.lang = lang;
@@ -1150,14 +1426,13 @@ function applyLang() {
     const k = el.getAttribute('data-i');
     if (d[k]) el.textContent = d[k];
   });
+  document.querySelectorAll('[data-ph]').forEach(el => {
+    const k = el.getAttribute('data-ph');
+    if (d[k]) el.setAttribute('placeholder', d[k]);
+  });
   if ($('wa-lang-btn')) $('wa-lang-btn').textContent = lang === 'fa' ? 'EN' : 'FA';
   if ($('wl-lang-btn')) $('wl-lang-btn').textContent = lang === 'fa' ? 'EN' : 'FA';
-  if ($('wa-dr-heading')) $('wa-dr-heading').textContent = lang === 'fa' ? 'امکانات و تنظیمات' : 'All Options';
-  if ($('wl-sub')) $('wl-sub').textContent = lang === 'fa' ? 'ورود به وب‌اپ مدیریت' : 'Sign in to Web App';
-  if ($('wl-btn')) $('wl-btn').textContent = lang === 'fa' ? 'ورود به پنل' : 'Sign In';
-  if ($('wl-u-lbl')) $('wl-u-lbl').textContent = lang === 'fa' ? 'نام کاربری' : 'Username';
-  if ($('wl-p-lbl')) $('wl-p-lbl').textContent = lang === 'fa' ? 'رمز عبور' : 'Password';
-  if ($('wl-desk-btn')) $('wl-desk-btn').textContent = lang === 'fa' ? 'نسخه دسکتاپ' : 'Desktop UI';
+  applyTheme();
 }
 function waToggleLang() {
   lang = lang === 'fa' ? 'en' : 'fa';
@@ -1165,7 +1440,9 @@ function waToggleLang() {
   applyLang();
   waRenderServers();
   waRenderTunnels();
+  waRenderOverviewTunnels();
   waRenderMonitors();
+  waRenderOutboundList();
 }
 
 async function api(path, method, body, timeoutMs) {
@@ -1188,7 +1465,7 @@ async function api(path, method, body, timeoutMs) {
     try { return txt ? JSON.parse(txt) : { ok: res.ok }; }
     catch (e) { return { ok: false, error: 'HTTP ' + res.status }; }
   } catch (e) {
-    return { ok: false, error: e.name === 'AbortError' ? 'Request timeout' : (e.message || 'Network error') };
+    return { ok: false, error: e.name === 'AbortError' ? (lang === 'fa' ? 'زمان درخواست تمام شد' : 'Request timeout') : (e.message || 'Network error') };
   } finally {
     clearTimeout(tm);
   }
@@ -1227,9 +1504,10 @@ function waGo(view) {
   document.querySelectorAll('.wa-btab').forEach(b => b.classList.toggle('active', b.getAttribute('data-btab') === view));
   document.querySelectorAll('.wa-dr-item').forEach(b => b.classList.toggle('active', b.getAttribute('data-view') === view));
   window.scrollTo({ top: 0, behavior: 'instant' });
-  if (view === 'overview') { waLoadLocalStats(); waLoadServers(); waLoadTunnels(); waLoadMonitors(); waLoadOutbound(); waLoadLicense(); }
+  if (view === 'overview') { waRefreshOverviewLive(true); }
   else if (view === 'servers') waLoadServers();
   else if (view === 'tunnels') waLoadTunnels().then(waRefreshTunnelPings);
+  else if (view === 'benchmark') waInitBenchmarkView();
   else if (view === 'monitors') waLoadMonitors();
   else if (view === 'outbound') waLoadOutbound();
   else if (view === 'domains') waLoadDomains();
@@ -1237,6 +1515,7 @@ function waGo(view) {
   else if (view === 'terminal') waFillTermServers();
   else if (view === 'storage') waLoadStorage();
   else if (view === 'updates') waLoadLicense();
+  else if (view === 'settings') applyTheme();
 }
 function waGoDrawer(view) {
   waCloseDrawer();
@@ -1271,7 +1550,7 @@ async function waDoLogin() {
     } else {
       const msg = (r && r.error && r.error.toLowerCase() === 'invalid credentials')
         ? (lang === 'fa' ? '✖ نام کاربری یا رمز عبور اشتباه است' : '✖ Invalid username or password')
-        : ((r && r.error) || 'Login failed');
+        : ((r && r.error) || (lang === 'fa' ? 'خطا در ورود' : 'Login failed'));
       errEl.textContent = msg; errEl.style.display = 'block';
       $('wl-pass').focus(); $('wl-pass').select();
     }
@@ -1288,20 +1567,31 @@ async function waSwitchToDesktop() {
   if (token) { try { await api('api/ui/mode', 'POST', { mode: 'advanced' }); } catch (e) {} }
   window.location.replace('./?mode=advanced');
 }
-function waStopTimers() { _timers.forEach(t => clearInterval(t)); _timers = []; }
+function waStopTimers() {
+  _timers.forEach(t => clearInterval(t));
+  _timers = [];
+  if (_benchPoll) { clearInterval(_benchPoll); _benchPoll = null; }
+  if (_smartPoll) { clearInterval(_smartPoll); _smartPoll = null; }
+}
 function waEnterApp() {
   $('wa-login').classList.remove('open');
   $('wa-app').classList.remove('hidden');
   waStopTimers();
   waLoadPanelMeta();
   waGo('overview');
+  // Fast 3s live telemetry loop for Dashboard & active views
   _timers.push(setInterval(() => {
     if (!token || document.hidden) return;
-    if (curView === 'overview') waLoadLocalStats();
-    if (curView === 'servers' || curView === 'overview') waLoadServers();
-    if (curView === 'tunnels') waRefreshTunnelPings();
-    if (curView === 'monitors') waLoadMonitors();
-  }, 12000));
+    if (curView === 'overview') waRefreshOverviewLive(false);
+    else if (curView === 'tunnels') waRefreshTunnelPings();
+  }, 3000));
+  // Secondary 10s sync loop for servers / monitors / outbound status
+  _timers.push(setInterval(() => {
+    if (!token || document.hidden) return;
+    if (curView === 'overview') { waLoadServers(); waLoadMonitors(); waLoadOutbound(); }
+    else if (curView === 'servers') waLoadServers();
+    else if (curView === 'monitors') waLoadMonitors();
+  }, 10000));
 }
 
 async function waLoadPanelMeta() {
@@ -1314,21 +1604,70 @@ async function waLoadPanelMeta() {
   }
 }
 
-/* ── Overview ── */
+/* ── Overview (Live Dashboard) ── */
+async function waRefreshOverviewLive(full) {
+  waLoadLocalStats();
+  if (full) {
+    await Promise.all([waLoadServers(), waLoadTunnels(), waLoadMonitors(), waLoadOutbound(), waLoadLicense()]);
+    await waRefreshTunnelPings();
+    waRenderOverviewTunnels();
+  } else {
+    await waRefreshTunnelPings();
+    waRenderOverviewTunnels();
+  }
+}
 async function waLoadLocalStats() {
   const r = await api('api/local/stats');
-  if (!r || !r.ok || !r.stats) return;
+  if (!r || !r.ok || !r.stats) {
+    if ($('wa-live-dot')) $('wa-live-dot').className = 'wa-dot warn';
+    return;
+  }
   const s = r.stats;
   const cpu = Math.round(s.cpu_percent || 0), ram = Math.round(s.ram_percent || 0), dsk = Math.round(s.disk_percent || 0);
   if ($('ov-cpu')) $('ov-cpu').textContent = cpu + '%';
   if ($('ov-cpu-b')) $('ov-cpu-b').style.width = Math.min(100, cpu) + '%';
+  if ($('ov-load')) $('ov-load').textContent = 'Load: ' + (s.load_avg || '—') + (s.cores ? ` (${s.cores}c)` : '');
   if ($('ov-ram')) $('ov-ram').textContent = ram + '%';
   if ($('ov-ram-b')) $('ov-ram-b').style.width = Math.min(100, ram) + '%';
+  if ($('ov-ram-mb')) $('ov-ram-mb').textContent = `${s.ram_used_mb || 0} / ${s.ram_total_mb || 0} MB`;
   if ($('ov-disk')) $('ov-disk').textContent = dsk + '%';
   if ($('ov-disk-b')) $('ov-disk-b').style.width = Math.min(100, dsk) + '%';
+  if ($('ov-disk-gb')) $('ov-disk-gb').textContent = `${Number(s.disk_used_gb || 0).toFixed(1)} / ${Number(s.disk_total_gb || 0).toFixed(1)} GB`;
   if ($('ov-up')) $('ov-up').textContent = s.uptime || '---';
   if ($('ov-master-ip')) $('ov-master-ip').textContent = s.ipv4 || s.hostname || 'Master';
-  if ($('ov-net')) $('ov-net').textContent = `↓ ${s.net_rx || '0 B/s'} · ↑ ${s.net_tx || '0 B/s'}`;
+  const rxSpd = fmtBytes(s.net_rx_speed || 0) + '/s';
+  const txSpd = fmtBytes(s.net_tx_speed || 0) + '/s';
+  if ($('ov-net')) $('ov-net').textContent = `↓ ${rxSpd} · ↑ ${txSpd}`;
+  if ($('ov-conns')) $('ov-conns').textContent = `TCP: ${s.tcp_conns || 0} · UDP: ${s.udp_conns || 0}`;
+  if ($('wa-live-dot')) $('wa-live-dot').className = 'wa-dot on pulse';
+  if ($('ov-live-dot')) $('ov-live-dot').className = 'wa-dot on pulse';
+  const nowStr = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false });
+  if ($('wa-live-ts')) $('wa-live-ts').textContent = '• LIVE ' + nowStr;
+}
+function waRenderOverviewTunnels() {
+  const box = $('ov-tun-mini');
+  if (!box) return;
+  if (!TUNNELS.length) {
+    box.textContent = lang === 'fa' ? 'تانل فعالی ثبت نشده است.' : 'No active tunnels deployed.';
+    return;
+  }
+  box.innerHTML = TUNNELS.slice(0, 5).map(t => {
+    const lp = TUN_PINGS[String(t.id)] || null;
+    const conn = lp ? !!lp.connected : (t.status === 'active');
+    const ping = lp && lp.ping_ms ? lp.ping_ms : '---';
+    const traf = lp && (lp.rx_total || lp.tx_total) ? `↓${lp.rx_total || '0B'} ↑${lp.tx_total || '0B'}` : '';
+    return `<div class="wa-between" style="padding:7px 0; border-bottom:1px solid var(--border);">
+      <div class="wa-row" style="gap:7px;">
+        <span class="wa-dot ${t.status === 'active' ? (conn ? 'on' : 'warn') : 'off'}"></span>
+        <strong style="color:var(--text);">${esc(t.name)}</strong>
+        <span class="wa-pill mono">${esc(String(t.engine || '').toUpperCase())}</span>
+      </div>
+      <div class="wa-row" style="gap:6px;">
+        ${traf ? `<span class="mono" style="font-size:.69rem;">${esc(traf)}</span>` : ''}
+        <span class="wa-pill ${conn && t.status === 'active' ? 'ok' : 'bad'} mono">${esc(ping)}</span>
+      </div>
+    </div>`;
+  }).join('');
 }
 
 /* ── Servers ── */
@@ -1359,6 +1698,8 @@ function waRenderServers() {
     box.innerHTML = `<div class="wa-empty">${lang === 'fa' ? 'سروری یافت نشد.' : 'No servers found.'}</div>`;
     return;
   }
+  const lblProbe = lang === 'fa' ? 'بررسی' : 'Probe';
+  const lblSetup = lang === 'fa' ? 'نصب' : 'Setup';
   box.innerHTML = list.map(s => {
     const on = s.status === 'online';
     const ip = s.ipv4 || s.host || '';
@@ -1369,7 +1710,7 @@ function waRenderServers() {
           <span class="wa-dot ${on ? 'on' : 'off'}"></span>
           <span>${ccFlag(s.country_code)}</span>
           <strong style="font-size:.88rem;">${esc(s.name)}</strong>
-          <span class="wa-pill ${s.role === 'iran' ? 'ok' : 'sky'}">${s.role === 'iran' ? 'IR' : 'FR'}</span>
+          <span class="wa-pill ${s.role === 'iran' ? 'ok' : 'sky'}">${s.role === 'iran' ? (lang === 'fa' ? 'ایران' : 'IR') : (lang === 'fa' ? 'خارج' : 'FR')}</span>
         </div>
         <span class="wa-pill mono">${esc(s.ping_ms || '---')}</span>
       </div>
@@ -1378,8 +1719,8 @@ function waRenderServers() {
         <span class="mono">CPU ${esc(s.cpu || '0%')} · RAM ${esc(s.ram || '0%')}</span>
       </div>
       <div class="wa-row" style="gap:6px;">
-        <button type="button" class="wa-btn sm" onclick="waProbeServer(${s.id})">↻ Probe</button>
-        <button type="button" class="wa-btn sm ok" onclick="waSetupServer(${s.id}, '${esc(s.role)}')">📦 Setup</button>
+        <button type="button" class="wa-btn sm" onclick="waProbeServer(${s.id})">↻ ${lblProbe}</button>
+        <button type="button" class="wa-btn sm ok" onclick="waSetupServer(${s.id}, '${esc(s.role)}')">📦 ${lblSetup}</button>
         <button type="button" class="wa-btn sm" onclick="waOpenTermFor(${s.id})">⚡ SSH</button>
         <button type="button" class="wa-btn sm" onclick="waOpenServerModal(${s.id})">✏️</button>
         <button type="button" class="wa-btn sm bad" onclick="waDeleteServer(${s.id}, '${esc(s.name)}')">✕</button>
@@ -1415,32 +1756,32 @@ async function waSaveServer() {
   const btn = $('ms-save'); btn.disabled = true;
   try {
     const r = id ? await api('api/servers/' + id, 'PUT', payload) : await api('api/servers', 'POST', payload);
-    if (r && r.ok) { toast('✔ ' + (lang === 'fa' ? 'ذخیره شد' : 'Saved')); waCloseM('m-srv'); waLoadServers(); }
-    else toast((r && r.error) || 'Failed', true);
+    if (r && r.ok) { toast('✔ ' + (lang === 'fa' ? 'سرور ذخیره شد' : 'Server saved')); waCloseM('m-srv'); waLoadServers(); }
+    else toast((r && r.error) || (lang === 'fa' ? 'خطا در ذخیره' : 'Failed'), true);
   } finally { btn.disabled = false; }
 }
 async function waProbeServer(id) {
-  toast('↻ Probing...');
+  toast(lang === 'fa' ? '↻ در حال بررسی سرور...' : '↻ Probing...');
   const r = await api('api/servers/' + id + '/probe', 'POST');
-  if (r && r.ok) { toast('✔ Online'); waLoadServers(); } else toast((r && r.error) || 'Failed', true);
+  if (r && r.ok) { toast(lang === 'fa' ? '✔ سرور آنلاین است' : '✔ Online'); waLoadServers(); } else toast((r && r.error) || (lang === 'fa' ? 'خطا' : 'Failed'), true);
 }
 async function waProbeAllServers() {
-  toast('↻ Probing all...');
+  toast(lang === 'fa' ? '↻ در حال بررسی همه سرورها...' : '↻ Probing all...');
   await api('api/servers/probe-all', 'POST');
   waLoadServers();
 }
 async function waSetupServer(id, role) {
   toast(lang === 'fa' ? '📦 در حال نصب موتورها و پیش‌نیازها...' : '📦 Running server setup...');
   const r = await api('api/servers/' + id + '/setup/run', 'POST', { action: 'all', source: role === 'iran' ? 'mirror' : 'direct' }, 120000);
-  if (r && r.ok) toast('✔ Setup completed'); else toast((r && r.error) || 'Setup failed', true);
+  if (r && r.ok) toast(lang === 'fa' ? '✔ نصب پیش‌نیازها تکمیل شد' : '✔ Setup completed'); else toast((r && r.error) || (lang === 'fa' ? 'نصب ناموفق بود' : 'Setup failed'), true);
 }
 async function waDeleteServer(id, name) {
   if (!confirm((lang === 'fa' ? 'حذف سرور ' : 'Delete server ') + name + '?')) return;
   const r = await api('api/servers/' + id, 'DELETE');
-  if (r && r.ok) { toast('✔ Deleted'); waLoadServers(); } else toast((r && r.error) || 'Failed', true);
+  if (r && r.ok) { toast(lang === 'fa' ? '✔ حذف شد' : '✔ Deleted'); waLoadServers(); } else toast((r && r.error) || (lang === 'fa' ? 'خطا' : 'Failed'), true);
 }
 
-/* ── Tunnels ── */
+/* ── Tunnels (Manual + Smart Tunnel) ── */
 async function waLoadTunnels() {
   const r = await api('api/tunnels');
   if (!r || !r.ok) return;
@@ -1449,6 +1790,7 @@ async function waLoadTunnels() {
   if ($('ov-tun-val')) $('ov-tun-val').textContent = `${act} / ${TUNNELS.length}`;
   if ($('bt-cnt-tun')) $('bt-cnt-tun').textContent = String(TUNNELS.length);
   waRenderTunnels();
+  waRenderOverviewTunnels();
 }
 async function waRefreshTunnelPings() {
   if (!TUNNELS.length) return;
@@ -1456,6 +1798,7 @@ async function waRefreshTunnelPings() {
   if (r && r.ok && r.pings) {
     TUN_PINGS = r.pings;
     waRenderTunnels();
+    waRenderOverviewTunnels();
   }
 }
 function waEngColor(eng) {
@@ -1472,6 +1815,11 @@ function waRenderTunnels() {
     box.innerHTML = `<div class="wa-empty">${lang === 'fa' ? 'تانلی وجود ندارد.' : 'No tunnels deployed yet.'}</div>`;
     return;
   }
+  const lblRest = lang === 'fa' ? 'ریستارت' : 'Restart';
+  const lblStop = lang === 'fa' ? 'توقف' : 'Stop';
+  const lblStart = lang === 'fa' ? 'شروع' : 'Start';
+  const lblLogs = lang === 'fa' ? 'لاگ‌ها' : 'Logs';
+  const lblPorts = lang === 'fa' ? 'پورت‌ها:' : 'Ports:';
   box.innerHTML = list.map(t => {
     const eng = String(t.engine || 'backhaul').toLowerCase();
     const tr = String(t.transport || '').split('@')[0];
@@ -1481,6 +1829,9 @@ function waRenderTunnels() {
     const traf = lp && (lp.rx_total || lp.tx_total) ? `↓${lp.rx_total || '0B'} ↑${lp.tx_total || '0B'}` : '';
     let isSmart = false;
     try { const ex = t.extra_json ? JSON.parse(t.extra_json) : null; isSmart = !!(ex && ex.smart_tunnel); } catch (e) {}
+    const stText = t.status === 'active'
+      ? (conn ? (lang === 'fa' ? 'متصل' : 'CONNECTED') : (lang === 'fa' ? 'قطع' : 'DOWN'))
+      : (lang === 'fa' ? 'متوقف' : 'STOPPED');
     return `<div class="wa-item-card stripe" style="--stripe:${waEngColor(eng)}">
       <div class="wa-between" style="margin-bottom:6px;">
         <div class="wa-row" style="gap:6px;">
@@ -1489,24 +1840,38 @@ function waRenderTunnels() {
           <span class="wa-pill eng-${esc(eng)} mono">${esc(eng.toUpperCase())}${tr && tr !== 'raw' ? ':' + esc(tr.toUpperCase()) : ''}</span>
           ${isSmart ? '<span class="wa-pill sky">✦ SMART</span>' : ''}
         </div>
-        <span class="wa-pill ${conn && t.status === 'active' ? 'ok' : 'bad'} mono">${t.status === 'active' ? (conn ? 'CONNECTED' : 'DOWN') : esc(String(t.status || '').toUpperCase())}</span>
+        <span class="wa-pill ${conn && t.status === 'active' ? 'ok' : 'bad'} mono">${stText}</span>
       </div>
       <div class="wa-between" style="font-size:.73rem; color:var(--muted); margin-bottom:6px;">
         <span>${esc(t.iran_name || ('#' + t.iran_server_id))} ⇄ ${esc(t.foreign_name || ('#' + t.foreign_server_id))}</span>
         <span class="mono" style="color:var(--accent);">⚡ ${esc(ping)}</span>
       </div>
       <div class="wa-between" style="font-size:.71rem; color:var(--muted); margin-bottom:9px;">
-        <span class="mono">Ports: ${esc(t.ports || '—')}</span>
+        <span class="mono">${lblPorts} ${esc(t.ports || '—')}</span>
         <span class="mono">${esc(traf)}</span>
       </div>
       <div class="wa-row" style="gap:6px;">
-        <button type="button" class="wa-btn sm ok" onclick="waTunAct(${t.id},'restart')">↻ Restart</button>
-        <button type="button" class="wa-btn sm ${t.status === 'active' ? 'warn' : 'pri'}" onclick="waTunAct(${t.id},'${t.status === 'active' ? 'stop' : 'start'}')">${t.status === 'active' ? '■ Stop' : '▶ Start'}</button>
-        <button type="button" class="wa-btn sm" onclick="waTunLogs(${t.id},'${esc(t.name)}')">Logs</button>
+        <button type="button" class="wa-btn sm ok" onclick="waTunAct(${t.id},'restart')">↻ ${lblRest}</button>
+        <button type="button" class="wa-btn sm ${t.status === 'active' ? 'warn' : 'pri'}" onclick="waTunAct(${t.id},'${t.status === 'active' ? 'stop' : 'start'}')">${t.status === 'active' ? '■ ' + lblStop : '▶ ' + lblStart}</button>
+        <button type="button" class="wa-btn sm" onclick="waTunLogs(${t.id},'${esc(t.name)}')">${lblLogs}</button>
         <button type="button" class="wa-btn sm bad" onclick="waDelTunnel(${t.id},'${esc(t.name)}')">✕</button>
       </div>
     </div>`;
   }).join('');
+}
+function waSetTunCreateMode(mode) {
+  tunCreateMode = mode === 'smart' ? 'smart' : 'manual';
+  const isSmt = tunCreateMode === 'smart';
+  $('mt-mode-man').classList.toggle('active', !isSmt);
+  $('mt-mode-smt').classList.toggle('active', isSmt);
+  $('mt-smart-hint').classList.toggle('hidden', !isSmt);
+  $('mt-eng-wrap').classList.toggle('hidden', isSmt);
+  $('mt-smt-cnt-wrap').classList.toggle('hidden', !isSmt);
+  $('mt-man-row').classList.toggle('hidden', isSmt);
+  $('mt-smt-af-wrap').classList.toggle('hidden', !isSmt);
+  $('mt-save').textContent = isSmt
+    ? (lang === 'fa' ? '✦ شروع اسکن و ساخت هوشمند' : '✦ Scan & Deploy Smart Tunnel')
+    : (lang === 'fa' ? 'ساخت و اجرا' : 'Deploy Tunnel');
 }
 function waOnTunEngChange() {
   const eng = $('mt-eng').value;
@@ -1531,10 +1896,17 @@ function waOpenTunnelModal() {
   $('mt-for').innerHTML = fr.map(s => `<option value="${s.id}">${esc(s.name)} (${esc(s.host)})</option>`).join('');
   $('mt-name').value = '';
   $('mt-ports').value = '443, 8443';
+  $('mt-smt-prog').classList.add('hidden');
+  $('mt-smt-stop').classList.add('hidden');
+  waSetTunCreateMode('manual');
   waOnTunEngChange();
   waOpenM('m-tun');
 }
 async function waCreateTunnel() {
+  if (tunCreateMode === 'smart') {
+    await waStartSmartTunnel();
+    return;
+  }
   const btn = $('mt-save'); btn.disabled = true;
   try {
     const r = await api('api/tunnels', 'POST', {
@@ -1546,24 +1918,210 @@ async function waCreateTunnel() {
       tunnel_port: parseInt($('mt-cport').value || '3080', 10) || 3080,
       ports: $('mt-ports').value.trim()
     }, 90000);
-    if (r && r.ok) { toast('✔ Tunnel deployed!'); waCloseM('m-tun'); waLoadTunnels().then(waRefreshTunnelPings); }
-    else toast((r && r.error) || 'Deploy failed', true);
+    if (r && r.ok) {
+      toast(lang === 'fa' ? '✔ تانل با موفقیت ساخته و اجرا شد' : '✔ Tunnel deployed!');
+      waCloseM('m-tun');
+      waLoadTunnels().then(waRefreshTunnelPings);
+    } else {
+      toast((r && r.error) || (lang === 'fa' ? 'ساخت تانل ناموفق بود' : 'Deploy failed'), true);
+    }
   } finally { btn.disabled = false; }
+}
+async function waStartSmartTunnel() {
+  const btn = $('mt-save'), stopBtn = $('mt-smt-stop'), prog = $('mt-smt-prog');
+  btn.disabled = true;
+  prog.classList.remove('hidden');
+  stopBtn.classList.remove('hidden');
+  $('mt-smt-msg').textContent = lang === 'fa' ? 'در حال آماده‌سازی تست هوشمند...' : 'Starting Smart Tunnel scan...';
+  $('mt-smt-pct').textContent = '4%';
+  $('mt-smt-bar').style.width = '4%';
+
+  const r = await api('api/tunnels/smart/start', 'POST', {
+    iran_server_id: parseInt($('mt-iran').value, 10),
+    foreign_server_id: parseInt($('mt-for').value, 10),
+    ports: $('mt-ports').value.trim(),
+    name: $('mt-name').value.trim(),
+    auto_switch: $('mt-smt-af').checked,
+    count: parseInt($('mt-smt-cnt').value || '5', 10) || 5
+  }, 30000);
+
+  if (!r || !r.ok) {
+    btn.disabled = false;
+    stopBtn.classList.add('hidden');
+    toast((r && r.error) || (lang === 'fa' ? 'خطا در شروع تانل هوشمند' : 'Smart Tunnel failed'), true);
+    return;
+  }
+
+  if (_smartPoll) clearInterval(_smartPoll);
+  _smartPoll = setInterval(async () => {
+    const st = await api('api/tunnels/smart/status');
+    if (!st || !st.ok || !st.job) return;
+    const j = st.job;
+    const pct = Math.min(100, Math.max(0, j.percent || 0));
+    $('mt-smt-pct').textContent = pct + '%';
+    $('mt-smt-bar').style.width = pct + '%';
+    $('mt-smt-msg').textContent = j.message || j.phase || '...';
+    if (!j.running && j.done) {
+      clearInterval(_smartPoll); _smartPoll = null;
+      btn.disabled = false;
+      stopBtn.classList.add('hidden');
+      if (j.error) {
+        toast('✖ ' + j.error, true);
+      } else {
+        const w = j.winner ? ` (${j.winner.label})` : '';
+        toast((lang === 'fa' ? '✔ تانل هوشمند ساخته شد' : '✔ Smart Tunnel deployed') + w);
+        waCloseM('m-tun');
+        waLoadTunnels().then(waRefreshTunnelPings);
+      }
+    }
+  }, 1500);
+}
+async function waStopSmartTunnel() {
+  await api('api/tunnels/smart/stop', 'POST');
+  toast(lang === 'fa' ? 'درخواست توقف ارسال شد...' : 'Stopping Smart Tunnel...');
 }
 async function waTunAct(id, action) {
   toast('⏳ ' + action + '...');
   const r = await api('api/tunnels/' + id + '/action', 'POST', { action }, 45000);
-  if (r && r.ok) { toast('✔ Done'); waLoadTunnels().then(waRefreshTunnelPings); } else toast((r && r.error) || 'Failed', true);
+  if (r && r.ok) { toast(lang === 'fa' ? '✔ انجام شد' : '✔ Done'); waLoadTunnels().then(waRefreshTunnelPings); } else toast((r && r.error) || (lang === 'fa' ? 'خطا' : 'Failed'), true);
 }
 async function waTunLogs(id, name) {
-  waShowOut('Logs — ' + name, 'Loading...');
+  waShowOut((lang === 'fa' ? 'لاگ‌ها — ' : 'Logs — ') + name, lang === 'fa' ? 'در حال بارگذاری...' : 'Loading...');
   const r = await api('api/tunnels/' + id + '/logs');
-  $('mo-body').textContent = (r && (r.output || r.error)) || 'No logs';
+  $('mo-body').textContent = (r && (r.output || r.error)) || (lang === 'fa' ? 'لاگی موجود نیست' : 'No logs');
 }
 async function waDelTunnel(id, name) {
   if (!confirm((lang === 'fa' ? 'حذف تانل ' : 'Delete tunnel ') + name + '?')) return;
   const r = await api('api/tunnels/' + id, 'DELETE');
-  if (r && r.ok) { toast('✔ Deleted'); waLoadTunnels(); } else toast((r && r.error) || 'Failed', true);
+  if (r && r.ok) { toast(lang === 'fa' ? '✔ حذف شد' : '✔ Deleted'); waLoadTunnels(); } else toast((r && r.error) || (lang === 'fa' ? 'خطا' : 'Failed'), true);
+}
+
+/* ── Drawer: Benchmark (MSmart) ── */
+async function waInitBenchmarkView() {
+  if (!SERVERS.length) await waLoadServers();
+  const ir = SERVERS.filter(s => s.role === 'iran');
+  const fr = SERVERS.filter(s => s.role !== 'iran');
+  $('wb-iran').innerHTML = ir.length
+    ? ir.map(s => `<option value="${s.id}">${esc(s.name)} (${esc(s.host)})</option>`).join('')
+    : `<option value="0">${lang === 'fa' ? 'سرور ایران ثبت نشده' : 'No Iran server'}</option>`;
+  $('wb-for').innerHTML = fr.length
+    ? fr.map(s => `<option value="${s.id}">${esc(s.name)} (${esc(s.host)})</option>`).join('')
+    : `<option value="0">${lang === 'fa' ? 'سرور خارج ثبت نشده' : 'No Foreign server'}</option>`;
+  await waPollBenchmarkStatus();
+  await waLoadBenchmarkHistory();
+}
+async function waStartBenchmark() {
+  const irId = parseInt($('wb-iran').value || '0', 10);
+  const frId = parseInt($('wb-for').value || '0', 10);
+  if (!irId || !frId || irId === frId) {
+    toast(lang === 'fa' ? 'دو سرور مجزای ایران و خارج انتخاب کنید' : 'Select distinct Iran & Foreign servers', true);
+    return;
+  }
+  const r = await api('api/tunnels/benchmark', 'POST', {
+    iran_server_id: irId,
+    foreign_server_id: frId,
+    profile: $('wb-prof').value || 'balanced',
+    ctrl_port: parseInt($('wb-cport').value || '24080', 10) || 24080
+  }, 30000);
+  if (!r || !r.ok) {
+    toast((r && r.error) || (lang === 'fa' ? 'خطا در شروع بنچمارک' : 'Benchmark failed to start'), true);
+    return;
+  }
+  toast(lang === 'fa' ? '⚡ بنچمارک شروع شد...' : '⚡ Benchmark started...');
+  waStartBenchmarkPolling();
+}
+function waStartBenchmarkPolling() {
+  if (_benchPoll) clearInterval(_benchPoll);
+  waPollBenchmarkStatus();
+  _benchPoll = setInterval(waPollBenchmarkStatus, 1800);
+}
+async function waPollBenchmarkStatus() {
+  const r = await api('api/tunnels/benchmark/status');
+  if (!r || !r.ok || !r.job) return;
+  const j = r.job;
+  const running = !!j.running;
+  $('wb-start-btn').disabled = running;
+  $('wb-stop-btn').classList.toggle('hidden', !running);
+  if ($('dr-bench-st')) $('dr-bench-st').textContent = running ? `${j.percent || 0}%` : 'MSmart';
+
+  if (running || j.done || (j.results && j.results.length)) {
+    $('wb-prog-box').classList.remove('hidden');
+    const pct = Math.min(100, Math.max(0, j.percent || (j.done ? 100 : 0)));
+    $('wb-pct').textContent = pct + '%';
+    $('wb-bar').style.width = pct + '%';
+    $('wb-cur').textContent = running
+      ? `${j.current || '...'} (${j.done_count || 0}/${j.total_count || 0})`
+      : (j.stopped ? (lang === 'fa' ? 'متوقف شد' : 'Stopped') : (lang === 'fa' ? 'تکمیل شد ✔' : 'Completed ✔'));
+  }
+
+  const res = j.results || [];
+  if (res.length) {
+    $('wb-res-card').classList.remove('hidden');
+    $('wb-cnt-badge').textContent = String(res.length);
+    const sorted = [...res].sort((a, b) => (b.score || 0) - (a.score || 0));
+    $('wb-res-list').innerHTML = sorted.map((x, idx) => {
+      const ok = !!x.ok;
+      const spd = ok ? `${Number(x.mbps || 0).toFixed(1)} Mbps` : (x.error || 'FAIL');
+      const png = ok ? `${Math.round(x.ping_ms || 0)} ms` : '—';
+      return `<div class="wa-bench-row ${idx === 0 && ok ? 'top1' : ''}">
+        <div style="min-width:0; flex:1;">
+          <div class="wa-row" style="gap:6px;">
+            <span class="wa-pill ${idx === 0 && ok ? 'ok' : ''} mono">#${idx + 1}</span>
+            <strong style="font-size:.82rem;">${esc(x.label || (x.engine + ' ' + x.transport))}</strong>
+          </div>
+          <div class="mono" style="font-size:.7rem; color:var(--muted); margin-top:3px;">${esc(spd)} · Ping: ${esc(png)} · Loss: ${Number(x.loss_pct || 0).toFixed(0)}%</div>
+        </div>
+        <div class="wa-row" style="gap:6px;">
+          <span class="wa-pill ${ok ? 'sky' : 'bad'} mono">${ok ? ('Score ' + (x.score || 0)) : 'ERR'}</span>
+          ${ok ? `<button type="button" class="wa-btn sm ok" onclick="waDeployFromBench('${esc(x.engine)}','${esc(x.transport)}')">+ ${lang === 'fa' ? 'ساخت' : 'Deploy'}</button>` : ''}
+        </div>
+      </div>`;
+    }).join('');
+  }
+
+  if (!running && _benchPoll) {
+    clearInterval(_benchPoll);
+    _benchPoll = null;
+    waLoadBenchmarkHistory();
+  }
+}
+function waDeployFromBench(eng, tr) {
+  waOpenTunnelModal();
+  waSetTunCreateMode('manual');
+  if ($('wb-iran').value) $('mt-iran').value = $('wb-iran').value;
+  if ($('wb-for').value) $('mt-for').value = $('wb-for').value;
+  $('mt-eng').value = eng;
+  waOnTunEngChange();
+  if (tr && $('mt-tr')) $('mt-tr').value = tr;
+}
+async function waStopBenchmark() {
+  await api('api/tunnels/benchmark/stop', 'POST');
+  toast(lang === 'fa' ? 'در حال توقف بنچمارک...' : 'Stopping benchmark...');
+}
+async function waClearBenchmark() {
+  await api('api/tunnels/benchmark/clear', 'POST');
+  $('wb-prog-box').classList.add('hidden');
+  $('wb-res-card').classList.add('hidden');
+  $('wb-res-list').innerHTML = '';
+  toast(lang === 'fa' ? '✔ نتایج پاک شد' : '✔ Cleared');
+}
+async function waLoadBenchmarkHistory() {
+  const r = await api('api/tunnels/benchmark/history');
+  const box = $('wb-hist-list');
+  if (!box) return;
+  const runs = (r && r.ok && r.runs) ? r.runs : [];
+  if (!runs.length) {
+    box.textContent = lang === 'fa' ? 'هنوز تاریخچه‌ای ثبت نشده است.' : 'No benchmark history yet.';
+    return;
+  }
+  box.innerHTML = runs.slice(0, 8).map(run => `
+    <div class="wa-between" style="padding:7px 0; border-bottom:1px solid var(--border);">
+      <div>
+        <strong style="color:var(--text);">${esc(run.iran_name || 'IR')} ⇄ ${esc(run.foreign_name || 'FR')}</strong>
+        <div style="font-size:.69rem;">${esc(run.winner_label || run.profile || '')}</div>
+      </div>
+      <span class="wa-pill ok mono">${run.winner_mbps ? Number(run.winner_mbps).toFixed(1) + ' Mbps' : (run.profile || 'DONE')}</span>
+    </div>`).join('');
 }
 
 /* ── Drawer: Uptime & Monitors ── */
@@ -1593,6 +2151,7 @@ function waRenderMonitors() {
   box.innerHTML = MONITORS.map(m => {
     const en = m.enabled !== false;
     const stCls = !en ? '' : (m.status === 'up' ? 'ok' : (m.status === 'down' ? 'bad' : 'warn'));
+    const stLbl = !en ? (lang === 'fa' ? 'متوقف' : 'PAUSED') : (m.status === 'up' ? (lang === 'fa' ? 'آنلاین' : 'UP') : (m.status === 'down' ? (lang === 'fa' ? 'قطع' : 'DOWN') : '...'));
     const beats = m.beats || [];
     const bars = '<span class="wa-hb"></span>'.repeat(Math.max(0, 24 - beats.length)) + beats.slice(-24).map(b => `<span class="wa-hb ${esc(b.status)}"></span>`).join('');
     return `<div class="wa-item-card">
@@ -1600,7 +2159,7 @@ function waRenderMonitors() {
         <div class="wa-row" style="gap:6px;">
           <span class="wa-dot ${!en ? '' : (m.status === 'up' ? 'on' : 'off')}"></span>
           <strong>${esc(m.name)}</strong>
-          <span class="wa-pill ${stCls} mono">${!en ? 'PAUSED' : esc(String(m.status || 'pending').toUpperCase())}</span>
+          <span class="wa-pill ${stCls} mono">${stLbl}</span>
         </div>
         <span class="mono" style="font-size:.75rem; color:var(--accent);">${m.last_latency_ms || 0} ms</span>
       </div>
@@ -1635,8 +2194,8 @@ function waOpenMonModal(id) {
   $('mm-int').value = m ? (m.interval_sec || 15) : 15;
   $('mm-ret').value = m ? (m.retries || 3) : 3;
   $('mm-rep').value = String(m ? (m.repeat_alert_min ?? 3) : 3);
-  $('mm-probe').innerHTML = '<option value="master">Master</option><option value="outbound">Master Outbound</option>' +
-    SERVERS.map(s => `<option value="server:${s.id}">${esc(s.name)} (${esc(s.role)})</option>`).join('');
+  $('mm-probe').innerHTML = `<option value="master">${lang === 'fa' ? 'سرور مستر' : 'Master'}</option><option value="outbound">${lang === 'fa' ? 'اوتباند مستر' : 'Master Outbound'}</option>` +
+    SERVERS.map(s => `<option value="server:${s.id}">${esc(s.name)} (${s.role === 'iran' ? (lang === 'fa' ? 'ایران' : 'IR') : (lang === 'fa' ? 'خارج' : 'FR')})</option>`).join('');
   $('mm-probe').value = m ? (m.probe_from || 'master') : 'master';
   waOpenM('m-mon');
 }
@@ -1668,7 +2227,7 @@ async function waSaveMonitor() {
   };
   if (!payload.name || !payload.target) { toast(lang === 'fa' ? 'نام و آدرس الزامی است' : 'Name & target required', true); return; }
   const r = id ? await api('api/monitors/' + id, 'PUT', payload) : await api('api/monitors', 'POST', payload);
-  if (r && r.ok) { toast('✔ Saved'); waCloseM('m-mon'); waLoadMonitors(); } else toast((r && r.error) || 'Failed', true);
+  if (r && r.ok) { toast(lang === 'fa' ? '✔ مانیتور ذخیره شد' : '✔ Saved'); waCloseM('m-mon'); waLoadMonitors(); } else toast((r && r.error) || (lang === 'fa' ? 'خطا' : 'Failed'), true);
 }
 async function waToggleMon(id) {
   const m = MONITORS.find(x => +x.id === +id);
@@ -1677,12 +2236,12 @@ async function waToggleMon(id) {
   if (r && r.ok) waLoadMonitors();
 }
 async function waCheckMon(id) {
-  toast('↻ Checking...');
+  toast(lang === 'fa' ? '↻ در حال بررسی...' : '↻ Checking...');
   await api('api/monitors/' + id + '/check', 'POST');
   waLoadMonitors();
 }
 async function waDelMon(id) {
-  if (!confirm('Delete monitor?')) return;
+  if (!confirm(lang === 'fa' ? 'این مانیتور حذف شود؟' : 'Delete monitor?')) return;
   await api('api/monitors/' + id, 'DELETE');
   waLoadMonitors();
 }
@@ -1706,7 +2265,7 @@ async function waLoadOutbound() {
   if ($('wob-badge')) { $('wob-badge').textContent = stTxt; $('wob-badge').className = 'wa-pill mono ' + (OB_RUN ? 'ok' : 'bad'); }
   if ($('dr-ob-st')) { $('dr-ob-st').textContent = OB_RUN ? 'ON' : 'OFF'; $('dr-ob-st').className = 'wa-pill mono ' + (OB_RUN ? 'ok' : ''); }
   if ($('ov-ob-val')) { $('ov-ob-val').textContent = OB_RUN ? 'ACTIVE' : 'OFF'; $('ov-ob-val').style.color = OB_RUN ? 'var(--green)' : 'var(--muted)'; }
-  if ($('wob-core-ver')) $('wob-core-ver').textContent = r.xray_installed ? ('Xray ' + (r.xray_version || '')) : 'Not Installed';
+  if ($('wob-core-ver')) $('wob-core-ver').textContent = r.xray_installed ? ('Xray ' + (r.xray_version || '')) : (lang === 'fa' ? 'نصب نشده' : 'Not Installed');
   if ($('wob-gh')) $('wob-gh').checked = OB_CFG.use_github !== false;
   if ($('wob-tg')) $('wob-tg').checked = OB_CFG.use_telegram !== false;
   if ($('wob-fr')) $('wob-fr').checked = !!OB_CFG.use_foreign;
@@ -1763,27 +2322,27 @@ async function waObSave(startNow) {
   OB_CFG.use_datacenter = $('wob-dc').checked;
   OB_CFG.use_geoip = $('wob-geo').checked;
   const r = await api('api/outbound/save', 'POST', { ...OB_CFG, save_only: !startNow });
-  if (r && r.ok) { toast(r.message || '✔ Saved'); waLoadOutbound(); } else toast((r && r.error) || 'Failed', true);
+  if (r && r.ok) { toast(r.message || (lang === 'fa' ? '✔ ذخیره شد' : '✔ Saved')); waLoadOutbound(); } else toast((r && r.error) || (lang === 'fa' ? 'خطا' : 'Failed'), true);
 }
 async function waObStop() {
   const r = await api('api/outbound/stop', 'POST');
-  if (r && r.ok) { toast('■ Stopped'); waLoadOutbound(); }
+  if (r && r.ok) { toast(lang === 'fa' ? '■ متوقف شد' : '■ Stopped'); waLoadOutbound(); }
 }
 async function waObTest() {
-  const out = $('wob-out'); out.classList.remove('hidden'); out.textContent = 'Testing...';
+  const out = $('wob-out'); out.classList.remove('hidden'); out.textContent = lang === 'fa' ? 'در حال تست اتصال...' : 'Testing...';
   const r = await api('api/outbound/test', 'POST');
   out.textContent = (r && (r.output || r.error)) || 'Done';
 }
 async function waObLogs() {
-  const out = $('wob-out'); out.classList.remove('hidden'); out.textContent = 'Loading...';
+  const out = $('wob-out'); out.classList.remove('hidden'); out.textContent = lang === 'fa' ? 'در حال بارگذاری...' : 'Loading...';
   const r = await api('api/outbound/logs');
-  out.textContent = (r && (r.logs || r.error)) || 'No logs';
+  out.textContent = (r && (r.logs || r.error)) || (lang === 'fa' ? 'لاگی موجود نیست' : 'No logs');
 }
 async function waObPing(nodeId) {
-  toast('⚡ Testing...');
+  toast(lang === 'fa' ? '⚡ در حال تست تاخیر...' : '⚡ Testing...');
   const r = await api('api/outbound/realdelay', 'POST', { node_id: nodeId || '', mode: $('wob-pmode').value || 'real_delay' }, 90000);
   if (r && r.ok) { OB_CFG = r.config || OB_CFG; waRenderOutboundList(); toast(`✔ OK: ${r.ok_count}, Fail: ${r.failed_count}`); }
-  else toast((r && r.error) || 'Failed', true);
+  else toast((r && r.error) || (lang === 'fa' ? 'خطا' : 'Failed'), true);
 }
 async function waObDel(idx) {
   OB_CFG.nodes.splice(idx, 1);
@@ -1792,7 +2351,7 @@ async function waObDel(idx) {
 function waOpenObAddModal() { $('wob-uri').value = ''; waOpenM('m-ob-add'); }
 async function waObAddUri(startNow) {
   const uri = $('wob-uri').value.trim();
-  if (!uri || !uri.includes('://')) { toast('Invalid URI', true); return; }
+  if (!uri || !uri.includes('://')) { toast(lang === 'fa' ? 'لینک نامعتبر است' : 'Invalid URI', true); return; }
   const proto = uri.split('://')[0].toUpperCase();
   let name = proto + ' Node', addr = '';
   try {
@@ -1811,7 +2370,7 @@ function waOpenObSubModal() {
       <div style="min-width:0; flex:1;"><b style="font-size:.8rem;">${esc(s.name)}</b> <span class="wa-pill mono">${s.node_count || 0}</span></div>
       <div class="wa-row"><button type="button" class="wa-btn sm" onclick="waObSyncSub(${i})">↻</button><button type="button" class="wa-btn sm bad" onclick="waObDelSub(${i})">✕</button></div>
     </div>`
-  ).join('') || '<div class="wa-empty" style="padding:12px;">No subscriptions</div>';
+  ).join('') || `<div class="wa-empty" style="padding:12px;">${lang === 'fa' ? 'سابسکریپشنی ثبت نشده است' : 'No subscriptions'}</div>`;
   waOpenM('m-ob-sub');
 }
 async function waObAddSub() {
@@ -1820,14 +2379,14 @@ async function waObAddSub() {
   $('wob-sbtn').disabled = true;
   try {
     const r = await api('api/outbound/sub/fetch', 'POST', { name, url });
-    if (r && r.ok) { OB_CFG = r.config || OB_CFG; $('wob-surl').value = ''; waOpenObSubModal(); waRenderOutboundList(); toast('✔ Synced'); }
-    else toast((r && r.error) || 'Failed', true);
+    if (r && r.ok) { OB_CFG = r.config || OB_CFG; $('wob-surl').value = ''; waOpenObSubModal(); waRenderOutboundList(); toast(lang === 'fa' ? '✔ همگام‌سازی شد' : '✔ Synced'); }
+    else toast((r && r.error) || (lang === 'fa' ? 'خطا' : 'Failed'), true);
   } finally { $('wob-sbtn').disabled = false; }
 }
 async function waObSyncSub(i) {
   const s = OB_CFG.subs[i]; if (!s) return;
   const r = await api('api/outbound/sub/fetch', 'POST', { id: s.id, name: s.name, url: s.url });
-  if (r && r.ok) { OB_CFG = r.config || OB_CFG; waOpenObSubModal(); waRenderOutboundList(); toast('✔ Updated'); }
+  if (r && r.ok) { OB_CFG = r.config || OB_CFG; waOpenObSubModal(); waRenderOutboundList(); toast(lang === 'fa' ? '✔ بروزرسانی شد' : '✔ Updated'); }
 }
 async function waObDelSub(i) {
   const s = OB_CFG.subs[i]; if (!s) return;
@@ -1837,20 +2396,20 @@ async function waObDelSub(i) {
   waOpenObSubModal();
 }
 async function waObInstallCore() {
-  toast('⬇ Installing Xray...');
+  toast(lang === 'fa' ? '⬇ در حال نصب Xray...' : '⬇ Installing Xray...');
   const r = await api('api/outbound/install', 'POST', {}, 120000);
   toast((r && (r.message || r.error)) || 'Done', !(r && r.ok));
   waLoadOutbound();
 }
 async function waObReinstallCore() {
-  if (!confirm('Wipe & reinstall Xray Core?')) return;
-  toast('↺ Reinstalling Xray...');
+  if (!confirm(lang === 'fa' ? 'هسته Xray پاک و مجدداً نصب شود؟' : 'Wipe & reinstall Xray Core?')) return;
+  toast(lang === 'fa' ? '↺ در حال نصب مجدد Xray...' : '↺ Reinstalling Xray...');
   const r = await api('api/outbound/reinstall', 'POST', {}, 120000);
   toast((r && (r.message || r.error)) || 'Done', !(r && r.ok));
   waLoadOutbound();
 }
 async function waObUninstallCore() {
-  if (!confirm('Uninstall Xray Core?')) return;
+  if (!confirm(lang === 'fa' ? 'هسته Xray حذف شود؟' : 'Uninstall Xray Core?')) return;
   const r = await api('api/outbound/uninstall', 'POST');
   toast((r && (r.message || r.error)) || 'Done', !(r && r.ok));
   waLoadOutbound();
@@ -1861,7 +2420,9 @@ async function waLoadDomains() {
   const r = await api('api/cloudflare/status');
   if (!r || !r.ok) return;
   const zones = r.zones || [], recs = r.records || [];
-  $('dom-summary').innerHTML = `<div class="wa-between"><span>Zones: <b>${zones.length}</b> · Records: <b>${recs.length}</b></span><span class="wa-pill ok mono">${r.config && r.config.enabled ? 'CONNECTED' : 'OFF'}</span></div>`;
+  const zLbl = lang === 'fa' ? 'دامنه‌ها:' : 'Zones:';
+  const rLbl = lang === 'fa' ? 'رکوردها:' : 'Records:';
+  $('dom-summary').innerHTML = `<div class="wa-between"><span>${zLbl} <b>${zones.length}</b> · ${rLbl} <b>${recs.length}</b></span><span class="wa-pill ok mono">${r.config && r.config.enabled ? 'CONNECTED' : 'OFF'}</span></div>`;
   $('dom-list').innerHTML = recs.slice(0, 60).map(rec => `
     <div class="wa-item-card">
       <div class="wa-between">
@@ -1869,12 +2430,12 @@ async function waLoadDomains() {
         <span class="wa-pill ${rec.proxied ? 'warn' : 'sky'} mono">${esc(rec.type)} ${rec.proxied ? '☁' : ''}</span>
       </div>
       <div class="mono" style="font-size:.72rem; color:var(--muted); margin-top:4px; cursor:pointer;" onclick="copyText('${esc(rec.content)}','IP')">${esc(rec.content)}</div>
-    </div>`).join('') || '<div class="wa-empty">No DNS records synced.</div>';
+    </div>`).join('') || `<div class="wa-empty">${lang === 'fa' ? 'رکورد DNS ثبت نشده است.' : 'No DNS records synced.'}</div>`;
 }
 async function waSyncDNS() {
-  toast('↻ Syncing DNS...');
+  toast(lang === 'fa' ? '↻ در حال همگام‌سازی DNS...' : '↻ Syncing DNS...');
   const r = await api('api/cloudflare/sync', 'POST', {}, 45000);
-  if (r && r.ok) { toast('✔ Synced'); waLoadDomains(); } else toast((r && r.error) || 'Failed', true);
+  if (r && r.ok) { toast(lang === 'fa' ? '✔ همگام‌سازی شد' : '✔ Synced'); waLoadDomains(); } else toast((r && r.error) || (lang === 'fa' ? 'خطا' : 'Failed'), true);
 }
 
 /* ── Drawer: Tunnel Auto-Healer ── */
@@ -1899,7 +2460,7 @@ async function waSaveHealer() {
   HEALER_CFG.fail_threshold = parseInt($('whl-th').value || '2', 10);
   HEALER_CFG.cooldown_sec = parseInt($('whl-cd').value || '180', 10);
   const r = await api('api/tunnels/healer', 'POST', HEALER_CFG);
-  if (r && r.ok) toast('✔ Healer saved'); else toast((r && r.error) || 'Failed', true);
+  if (r && r.ok) toast(lang === 'fa' ? '✔ تنظیمات هیلر ذخیره شد' : '✔ Healer saved'); else toast((r && r.error) || (lang === 'fa' ? 'خطا' : 'Failed'), true);
 }
 
 /* ── Drawer: Terminal ── */
@@ -1907,7 +2468,8 @@ function waFillTermServers() {
   const sel = $('wtm-srv');
   if (!sel) return;
   const prev = sel.value || 'local';
-  sel.innerHTML = `<option value="local">🖥️ Master Panel (Local)</option>` +
+  const mstLbl = lang === 'fa' ? '🖥️ سرور مستر (لوکال)' : '🖥️ Master Panel (Local)';
+  sel.innerHTML = `<option value="local">${mstLbl}</option>` +
     SERVERS.map(s => `<option value="${s.id}">${ccFlag(s.country_code)} ${esc(s.name)} (${esc(s.host)})</option>`).join('');
   sel.value = prev;
 }
@@ -1947,50 +2509,50 @@ async function waLoadStorage() {
           <button type="button" class="wa-btn sm bad" onclick="waDelStorage('${esc(f.name)}')">✕</button>
         </div>
       </div>
-    </div>`).join('') : '<div class="wa-empty">Storage Box is empty.</div>';
+    </div>`).join('') : `<div class="wa-empty">${lang === 'fa' ? 'استوریج باکس خالی است.' : 'Storage Box is empty.'}</div>`;
 }
 async function waUploadStorage(inp) {
   if (!inp.files || !inp.files[0]) return;
   const fd = new FormData(); fd.append('file', inp.files[0]);
-  toast('⏳ Uploading...');
+  toast(lang === 'fa' ? '⏳ در حال آپلود...' : '⏳ Uploading...');
   const res = await fetch('api/storage-box/upload', { method: 'POST', headers: token ? { Authorization: 'Bearer ' + token } : {}, body: fd });
   const r = await res.json().catch(() => ({ ok: false }));
   inp.value = '';
-  if (r && r.ok) { toast('✔ Uploaded'); waLoadStorage(); } else toast((r && r.error) || 'Upload failed', true);
+  if (r && r.ok) { toast(lang === 'fa' ? '✔ آپلود شد' : '✔ Uploaded'); waLoadStorage(); } else toast((r && r.error) || (lang === 'fa' ? 'خطا در آپلود' : 'Upload failed'), true);
 }
 async function waDlStorage(name) {
   const res = await fetch('api/storage-box/download?name=' + encodeURIComponent(name), { headers: token ? { Authorization: 'Bearer ' + token } : {} });
-  if (!res.ok) { toast('Download failed', true); return; }
+  if (!res.ok) { toast(lang === 'fa' ? 'خطا در دانلود' : 'Download failed', true); return; }
   const b = await res.blob(), a = document.createElement('a');
   a.href = URL.createObjectURL(b); a.download = name; document.body.appendChild(a); a.click(); a.remove();
 }
 async function waDelStorage(name) {
-  if (!confirm('Delete ' + name + '?')) return;
+  if (!confirm((lang === 'fa' ? 'حذف فایل ' : 'Delete ') + name + '?')) return;
   const r = await api('api/storage-box/delete', 'POST', { name });
-  if (r && r.ok) { toast('✔ Deleted'); waLoadStorage(); }
+  if (r && r.ok) { toast(lang === 'fa' ? '✔ حذف شد' : '✔ Deleted'); waLoadStorage(); }
 }
 
 /* ── Drawer: Backup & Restore ── */
 async function waDownloadBackup() {
-  toast('📦 Preparing full backup...');
+  toast(lang === 'fa' ? '📦 در حال آماده‌سازی بکاپ کامل...' : '📦 Preparing full backup...');
   const res = await fetch('api/backup/db', { headers: token ? { Authorization: 'Bearer ' + token } : {} });
-  if (!res.ok) { toast('Backup failed', true); return; }
+  if (!res.ok) { toast(lang === 'fa' ? 'خطا در تهیه بکاپ' : 'Backup failed', true); return; }
   const b = await res.blob(), a = document.createElement('a');
   a.href = URL.createObjectURL(b); a.download = 'mcontrol-full-backup-' + new Date().toISOString().slice(0, 10) + '.zip';
   document.body.appendChild(a); a.click(); a.remove();
-  toast('✔ Backup downloaded');
+  toast(lang === 'fa' ? '✔ بکاپ دانلود شد' : '✔ Backup downloaded');
 }
 async function waRestoreBackup() {
   const inp = $('wrs-file');
-  if (!inp || !inp.files || !inp.files[0]) { toast('Select a backup .zip first', true); return; }
+  if (!inp || !inp.files || !inp.files[0]) { toast(lang === 'fa' ? 'ابتدا فایل ZIP بکاپ را انتخاب کنید' : 'Select a backup .zip first', true); return; }
   if (!confirm(lang === 'fa' ? 'پنل با این بکاپ جایگزین و ریستارت شود؟' : 'Restore full backup and restart panel?')) return;
   const fd = new FormData(); fd.append('file', inp.files[0]);
   $('wrs-btn').disabled = true;
   try {
     const res = await fetch('api/backup/restore', { method: 'POST', headers: token ? { Authorization: 'Bearer ' + token } : {}, body: fd });
     const r = await res.json().catch(() => ({ ok: false }));
-    if (r && r.ok) { toast('✔ Restored! Restarting...'); setTimeout(() => location.reload(), 4000); }
-    else toast((r && r.error) || 'Restore failed', true);
+    if (r && r.ok) { toast(lang === 'fa' ? '✔ بازیابی شد! در حال ریستارت...' : '✔ Restored! Restarting...'); setTimeout(() => location.reload(), 4000); }
+    else toast((r && r.error) || (lang === 'fa' ? 'بازیابی ناموفق بود' : 'Restore failed'), true);
   } finally { $('wrs-btn').disabled = false; }
 }
 
@@ -1999,7 +2561,7 @@ async function waLoadLicense() {
   const r = await api('api/license/status');
   if (!r || !r.ok) return;
   const st = r.status || (r.valid ? 'ACTIVE' : 'FREE');
-  const txt = `${r.tier || 'Standard'}${r.days_left ? ' • ' + r.days_left + 'd' : ''}`;
+  const txt = `${r.tier || 'Standard'}${r.days_left ? ' • ' + r.days_left + (lang === 'fa' ? ' روز' : 'd') : ''}`;
   if ($('ov-lic-badge')) $('ov-lic-badge').textContent = String(st).toUpperCase();
   if ($('ov-lic-sub')) $('ov-lic-sub').textContent = txt;
   if ($('wlic-status')) $('wlic-status').textContent = String(st).toUpperCase();
@@ -2008,47 +2570,47 @@ async function waLoadLicense() {
 async function waActivateLic() {
   const tok = $('wlic-tok').value.trim(); if (!tok) return;
   const r = await api('api/license/activate', 'POST', { token: tok });
-  if (r && r.ok) { toast('✔ Activated'); $('wlic-tok').value = ''; waLoadLicense(); } else toast((r && r.error) || 'Failed', true);
+  if (r && r.ok) { toast(lang === 'fa' ? '✔ لایسنس فعال شد' : '✔ Activated'); $('wlic-tok').value = ''; waLoadLicense(); } else toast((r && r.error) || (lang === 'fa' ? 'خطا' : 'Failed'), true);
 }
 async function waSyncLic() {
   const r = await api('api/license/sync', 'POST');
-  if (r && r.ok) { toast('✔ Synced'); waLoadLicense(); } else toast((r && r.error) || 'Failed', true);
+  if (r && r.ok) { toast(lang === 'fa' ? '✔ همگام‌سازی شد' : '✔ Synced'); waLoadLicense(); } else toast((r && r.error) || (lang === 'fa' ? 'خطا' : 'Failed'), true);
 }
 async function waCheckUpdate() {
-  $('wupd-info').textContent = 'Checking...';
+  $('wupd-info').textContent = lang === 'fa' ? 'در حال بررسی نسخه جدید...' : 'Checking...';
   const r = await api('api/update/check');
   if (r && r.ok) {
     _latestUpd = r;
     if (r.update_available) {
-      $('wupd-info').textContent = `New version available: v${r.latest_version}`;
+      $('wupd-info').textContent = (lang === 'fa' ? 'نسخه جدید موجود است: v' : 'New version available: v') + r.latest_version;
       $('wupd-apply-btn').classList.remove('hidden');
     } else {
       $('wupd-info').textContent = lang === 'fa' ? '✔ پنل کاملاً به‌روز است' : '✔ Panel is up to date';
       $('wupd-apply-btn').classList.add('hidden');
     }
-  } else $('wupd-info').textContent = (r && r.error) || 'Check failed';
+  } else $('wupd-info').textContent = (r && r.error) || (lang === 'fa' ? 'خطا در بررسی' : 'Check failed');
 }
 async function waApplyUpdate() {
   if (!_latestUpd || !_latestUpd.download_url) return;
   const r = await api('api/update/remote', 'POST', { url: _latestUpd.download_url, channel: _latestUpd.channel || 'beta' });
-  if (r && r.ok) { toast('✔ Updating panel...'); setTimeout(() => location.reload(), 6000); } else toast((r && r.error) || 'Update failed', true);
+  if (r && r.ok) { toast(lang === 'fa' ? '✔ در حال بروزرسانی پنل...' : '✔ Updating panel...'); setTimeout(() => location.reload(), 6000); } else toast((r && r.error) || (lang === 'fa' ? 'بروزرسانی ناموفق بود' : 'Update failed'), true);
 }
 
 /* ── Drawer: Settings & Security ── */
 async function waSavePanelName() {
   const nm = $('wset-pname').value.trim(); if (!nm) return;
   const r = await api('api/settings', 'POST', { panel_name: nm });
-  if (r && r.ok) { toast('✔ Saved'); waLoadPanelMeta(); } else toast((r && r.error) || 'Failed', true);
+  if (r && r.ok) { toast(lang === 'fa' ? '✔ نام پنل ذخیره شد' : '✔ Saved'); waLoadPanelMeta(); } else toast((r && r.error) || (lang === 'fa' ? 'خطا' : 'Failed'), true);
 }
 async function waChangePass() {
   const cur = $('wset-pcur').value, nw = $('wset-pnew').value;
   if (nw.length < 8) { toast(lang === 'fa' ? 'رمز جدید حداقل ۸ کاراکتر باشد' : 'Min 8 characters', true); return; }
   const r = await api('api/password', 'POST', { current_password: cur, new_password: nw });
-  if (r && r.ok) { toast('✔ Password changed'); $('wset-pcur').value = ''; $('wset-pnew').value = ''; }
-  else toast((r && r.error) || 'Failed', true);
+  if (r && r.ok) { toast(lang === 'fa' ? '✔ رمز عبور تغییر کرد' : '✔ Password changed'); $('wset-pcur').value = ''; $('wset-pnew').value = ''; }
+  else toast((r && r.error) || (lang === 'fa' ? 'خطا' : 'Failed'), true);
 }
 async function waForceRefreshPWA() {
-  toast('↻ Refreshing cache...');
+  toast(lang === 'fa' ? '↻ در حال پاک‌سازی کش...' : '↻ Refreshing cache...');
   if ('serviceWorker' in navigator) {
     const regs = await navigator.serviceWorker.getRegistrations();
     await Promise.all(regs.map(r => r.unregister()));
