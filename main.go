@@ -236,8 +236,8 @@ func main() {
 	if setupDone && webPath != "" {
 		baseScope = "/" + strings.Trim(webPath, "/") + "/"
 	}
-	// Feature flag: Web App (PWA manifest + Simple Mode) disabled on v1.0.6 while rebuilding UI from scratch
-	const enableWebAppPWA = false
+	// Feature flag: Ground-up MDesign Web App (PWA manifest + Mobile Web App UI) enabled
+	const enableWebAppPWA = true
 
 	innerMux.HandleFunc("/manifest.json", func(w http.ResponseWriter, r *http.Request) {
 		if !enableWebAppPWA {

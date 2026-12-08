@@ -266,7 +266,7 @@ func (h *Handler) sendUptimeTelegramWithCfg(cfg UptimeNotifyConfig, msg string) 
 	}
 
 	if isOutboundActive() {
-		if err := trySend(primaryOutboundProxy()); err == nil {
+		if err := trySend(fmt.Sprintf("127.0.0.1:%d", outboundSocksPort)); err == nil {
 			return nil
 		}
 	}
@@ -511,7 +511,7 @@ fi`, sshclient.ShQuote(unit), p, p, p, p, p, p, p)
 	// Local Master or Master Outbound probe
 	proxy := ""
 	if m.ProbeFrom == "outbound" && isOutboundActive() {
-		proxy = primaryOutboundProxy()
+		proxy = fmt.Sprintf("127.0.0.1:%d", outboundSocksPort)
 	}
 
 	switch m.Type {
@@ -675,7 +675,11 @@ func (h *Handler) executeMonitorCheck(m *db.Monitor) {
 		if repBeats > 1000 {
 			repBeats = 1000
 		}
-		beatsSinceDown := failStreak - m.Retries
+		minRet := m.Retries
+		if minRet < 1 {
+			minRet = 1
+		}
+		beatsSinceDown := failStreak - minRet
 		if beatsSinceDown > 0 && beatsSinceDown%repBeats == 0 {
 			dur := int64(0)
 			if downSince > 0 && now > downSince {
@@ -914,15 +918,20 @@ func (h *Handler) handleMonitorCreate(w http.ResponseWriter, r *http.Request) {
 	}
 	m.Name = strings.TrimSpace(m.Name)
 	m.Target = strings.TrimSpace(m.Target)
+	if m.Type == "" {
+		m.Type = "http"
+	}
 	if m.Type == "http" && m.Target != "" && !strings.HasPrefix(strings.ToLower(m.Target), "http://") && !strings.HasPrefix(strings.ToLower(m.Target), "https://") {
 		m.Target = "http://" + m.Target
+	}
+	if m.RepeatAlertMin < 0 {
+		m.RepeatAlertMin = 0
+	} else if m.RepeatAlertMin > 1000 {
+		m.RepeatAlertMin = 1000
 	}
 	if m.Name == "" || m.Target == "" {
 		fail(w, http.StatusBadRequest, "monitor name and target are required")
 		return
-	}
-	if m.Type == "" {
-		m.Type = "http"
 	}
 	if err := validateMonitorTarget(m.Type, m.Target); err != nil {
 		fail(w, http.StatusBadRequest, err.Error())
@@ -954,14 +963,24 @@ func (h *Handler) handleMonitorUpdate(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	req.ID = id
-	if strings.TrimSpace(req.Name) == "" {
+	req.Name = strings.TrimSpace(req.Name)
+	req.Target = strings.TrimSpace(req.Target)
+	if req.Name == "" {
 		req.Name = cur.Name
 	}
-	if strings.TrimSpace(req.Target) == "" {
+	if req.Target == "" {
 		req.Target = cur.Target
 	}
 	if req.Type == "" {
 		req.Type = cur.Type
+	}
+	if req.Type == "http" && req.Target != "" && !strings.HasPrefix(strings.ToLower(req.Target), "http://") && !strings.HasPrefix(strings.ToLower(req.Target), "https://") {
+		req.Target = "http://" + req.Target
+	}
+	if req.RepeatAlertMin < 0 {
+		req.RepeatAlertMin = 0
+	} else if req.RepeatAlertMin > 1000 {
+		req.RepeatAlertMin = 1000
 	}
 	if req.ProbeFrom == "" {
 		req.ProbeFrom = cur.ProbeFrom

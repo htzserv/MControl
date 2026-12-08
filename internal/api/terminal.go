@@ -1117,7 +1117,7 @@ func (h *Handler) handleWSCustomTicket(w http.ResponseWriter, r *http.Request) {
 	h.recordTermCustomHost(req.Host, req.Port, req.Username, req.Password, req.SSHProfileID, req.UseOutbound, saveCred)
 	proxyAddr := ""
 	if req.UseOutbound && isOutboundActive() {
-		proxyAddr = primaryOutboundProxy()
+		proxyAddr = fmt.Sprintf("127.0.0.1:%d", outboundSocksPort)
 	}
 	var b [24]byte
 	if _, err := rand.Read(b[:]); err != nil {

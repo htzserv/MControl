@@ -37,7 +37,6 @@ func isHostOnlyEndpoint(method, path string) bool {
 	if strings.HasPrefix(path, "/api/update/") ||
 		strings.HasPrefix(path, "/api/cache/") ||
 		strings.HasPrefix(path, "/api/outbound/") ||
-		strings.HasPrefix(path, "/api/tunnel-proxy/") ||
 		strings.HasPrefix(path, "/api/settings/tls") ||
 		strings.HasPrefix(path, "/api/scheduler") ||
 		strings.HasPrefix(path, "/api/ops/") ||

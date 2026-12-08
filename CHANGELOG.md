@@ -1,3 +1,26 @@
+## v1.0.6.10 (Beta)
+- **Deep Codebase Bug-Fix Sweep (`internal/api/monitor.go`, `internal/api/outbound.go`, `web/index.html`):**
+  - Fixed `toggleMonitorEnabled()` silently resetting `repeat_alert_min` to `0` when pausing/resuming a monitor.
+  - Fixed `handleMonitorCreate()` / `handleMonitorUpdate()` ordering so omitted `type` defaults to `http` BEFORE prepending `http://`, trimmed/normalized edited HTTP monitor targets, clamped `repeat_alert_min` (`0..1000`), and guarded `m.Retries < 1` in heartbeat repeat calculations.
+  - Fixed `parseNodeSummary()` in `internal/api/outbound.go` to extract `host:port` from legacy Base64-encoded `ss://` links.
+  - Fixed `vmess://` URI decoding & field refresh in `applyQuickSingleOutbound()` and `saveObAddModal()`, removed duplicated `ob-geo` assignment in `syncObCfgFromInputs()`, preserved clean latency cell styling during single-node tests, and wired `#ob-en` toggle to immediately start/stop Outbound cleanly.
+- **Brand-New MControl Web App (PWA) Built From Scratch (`web/simple.html`, `main.go`, `web/index.html`, `web/sw.js`):**
+  - Re-enabled Web App / PWA (`enableWebAppPWA = true` in `main.go`, `window.MC_WEBAPP_ENABLED = true` in `web/index.html`, manifest & Service Worker restored) while keeping Android APK UI disabled.
+  - Designed a fresh, ultra-clean **MDesign** Web App from zero featuring:
+    - **3-Tab Bottom Navigation Bar:** `Overview`, `Servers`, and `Tunnels`.
+    - **Top-Right 3-Line Menu (`☰`) + Right-Side Slide-Out Vertical Drawer:** Smoothly slides from the right edge (with swipe-to-close) holding all remaining modules cleanly stacked vertically: `Uptime & Monitors`, `Outbound (Xray Core)`, `Domains & DNS`, `Tunnel Auto-Healer`, `Terminal`, `Storage Box`, `Backup & Restore`, `License & Updates`, and `Settings & Security` (+ 1-click switch to Desktop Panel).
+    - Full **Dark & Light Mode** + **Bilingual Persian (RTL) & English (LTR)** support.
+  - Bumped Beta version to `1.0.6.10` (Android `versionCode = 74`, PWA cache `mcontrol-pwa-v285`).
+
+## v1.0.6.9 (Beta)
+- **Removed Native Internal Tunnel Proxy Completely (`internal/api/outbound_tunnel.go`, `tunnels.go`, `ops.go`, `smart_tunnel.go`, `adopt.go`, `api.go`, `outbound.go`, `saas/router.go`, `web/index.html`):**
+  - Removed the experimental Native Tunnel Proxy (`:10809`) core, routes, per-tunnel `ProxyPort` provisioning, and UI completely to keep tunnel configs and Master Outbound lean and clean.
+- **Clean 2-Tab Outbound Architecture + Active Config Checkboxes + Uninstall Xray (`internal/api/outbound.go`, `internal/api/api.go`, `web/index.html`):**
+  - Reorganized the **Outbound** section into two clean native tabs:
+    - **Tab 1 — Settings (`تنظیمات`):** Prominent **Active Config Card** (live status, protocol/transport/security chips, address, egress IP, latency, Start/Stop/Test/Logs), **Routing & Usage** checkboxes (GitHub, Telegram, Foreign Nodes, Datacenter, Cloudflare, GeoIP + Load Balance controls), and **Xray Core Management** (version, Install/Update, Reinstall, and new **`POST /api/outbound/uninstall`** Uninstall Xray action).
+    - **Tab 2 — Connections (`لیست کانکشن‌ها`):** Polished 8-column connections table with **selection checkboxes** to pick/activate configs cleanly, consistent MControl native buttons (`+ Outbounds`, `☁ Subscriptions`, `⋮ More`, `TCP | HTTP | Real delay`, `▶ Test all`, `↻`), and fixed Subscription sync/delete indexing.
+  - Bumped Beta version to `1.0.6.9` (Android `versionCode = 73`, PWA cache `mcontrol-pwa-v284`).
+
 ## v1.0.6.8 (Beta)
 - **Heartbeat-Based Repeat DOWN Alerts (`internal/api/monitor.go`, `internal/db/monitor.go`, `internal/api/api.go`, `web/index.html`):**
   - Switched per-monitor Repeat DOWN Alerts from minutes to **consecutive failed heartbeats** (default: **Every 3 heartbeats**; options: `Off / 1 / 2 / 3 / 5 / 10 / 15 / 30` heartbeats).

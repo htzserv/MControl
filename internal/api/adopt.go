@@ -490,7 +490,7 @@ func parseMControlScan(out string, srv *db.Server) []DetectedMCTunnel {
 				k := strings.ToLower(km[1])
 				v := km[2]
 
-				isSvcSec := (strings.HasPrefix(curSec, "server.services.") || strings.HasPrefix(curSec, "client.services.")) && !strings.Contains(curSec, "mcproxy_")
+				isSvcSec := strings.HasPrefix(curSec, "server.services.") || strings.HasPrefix(curSec, "client.services.")
 				isTransSec := curSec == "server.transport" || curSec == "client.transport"
 				isRootSec := curSec == "" || curSec == "server" || curSec == "client"
 
@@ -695,7 +695,7 @@ func parseMControlScan(out string, srv *db.Server) []DetectedMCTunnel {
 			// Extract forwarded ports specifically from PREROUTING/DNAT rules (never mix in INPUT control ports for WG/VXLAN!)
 			portSet := map[int]bool{}
 			for _, ln := range strings.Split(cfg, "\n") {
-				if (!strings.Contains(ln, "PREROUTING") && !strings.Contains(ln, "DNAT")) || strings.Contains(ln, "_px") {
+				if !strings.Contains(ln, "PREROUTING") && !strings.Contains(ln, "DNAT") {
 					continue
 				}
 				for _, m := range mcShDportRe.FindAllStringSubmatch(ln, -1) {

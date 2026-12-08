@@ -175,7 +175,7 @@ func (h *Handler) saveOutboundCfg(cfg outboundConfig) error {
 	return h.store.SetSetting("master_outbound_json", string(b))
 }
 
-func isXrayOutboundActive() bool {
+func isOutboundActive() bool {
 	conn, err := net.DialTimeout("tcp", fmt.Sprintf("127.0.0.1:%d", outboundSocksPort), 350*time.Millisecond)
 	if err != nil {
 		return false
@@ -184,77 +184,41 @@ func isXrayOutboundActive() bool {
 	return true
 }
 
-// isOutboundActive returns true when EITHER Native Tunnel Proxy (:10809) or Xray Core (:10808) is active.
-func isOutboundActive() bool {
-	return isTunnelProxyActive() || isXrayOutboundActive()
-}
-
-// primaryOutboundProxy returns the active SOCKS5 proxy address (prefers Native Tunnel Proxy :10809, else Xray :10808).
-func primaryOutboundProxy() string {
-	if isTunnelProxyActive() {
-		return fmt.Sprintf("127.0.0.1:%d", tunnelProxySocksPort)
-	}
-	if isXrayOutboundActive() {
-		return fmt.Sprintf("127.0.0.1:%d", outboundSocksPort)
-	}
-	return ""
-}
-
 func (h *Handler) telegramSocksProxy() string {
-	tp := h.loadTunnelProxyCfg()
-	if tp.Enabled && tp.UseTelegram && isTunnelProxyActive() {
-		return fmt.Sprintf("127.0.0.1:%d", tunnelProxySocksPort)
-	}
 	cfg := h.loadOutboundCfg()
-	if cfg.Enabled && cfg.UseTelegram && isXrayOutboundActive() {
+	if cfg.Enabled && cfg.UseTelegram && isOutboundActive() {
 		return fmt.Sprintf("127.0.0.1:%d", outboundSocksPort)
 	}
 	return ""
 }
 
 func (h *Handler) githubSocksProxy() string {
-	tp := h.loadTunnelProxyCfg()
-	if tp.Enabled && tp.UseGitHub && isTunnelProxyActive() {
-		return fmt.Sprintf("127.0.0.1:%d", tunnelProxySocksPort)
-	}
 	cfg := h.loadOutboundCfg()
-	if cfg.Enabled && cfg.UseGitHub && isXrayOutboundActive() {
+	if cfg.Enabled && cfg.UseGitHub && isOutboundActive() {
 		return fmt.Sprintf("127.0.0.1:%d", outboundSocksPort)
 	}
 	return ""
 }
 
 func (h *Handler) datacenterSocksProxy() string {
-	tp := h.loadTunnelProxyCfg()
-	if tp.Enabled && tp.UseDatacenter && isTunnelProxyActive() {
-		return fmt.Sprintf("127.0.0.1:%d", tunnelProxySocksPort)
-	}
 	cfg := h.loadOutboundCfg()
-	if cfg.Enabled && cfg.UseDatacenter && isXrayOutboundActive() {
+	if cfg.Enabled && cfg.UseDatacenter && isOutboundActive() {
 		return fmt.Sprintf("127.0.0.1:%d", outboundSocksPort)
 	}
 	return ""
 }
 
 func (h *Handler) cloudflareSocksProxy() string {
-	tp := h.loadTunnelProxyCfg()
-	if tp.Enabled && tp.UseCloudflare && isTunnelProxyActive() {
-		return fmt.Sprintf("127.0.0.1:%d", tunnelProxySocksPort)
-	}
 	cfg := h.loadOutboundCfg()
-	if cfg.Enabled && cfg.UseCloudflare && isXrayOutboundActive() {
+	if cfg.Enabled && cfg.UseCloudflare && isOutboundActive() {
 		return fmt.Sprintf("127.0.0.1:%d", outboundSocksPort)
 	}
 	return ""
 }
 
 func (h *Handler) geoSocksProxy() string {
-	tp := h.loadTunnelProxyCfg()
-	if tp.Enabled && tp.UseGeoIP && isTunnelProxyActive() {
-		return fmt.Sprintf("127.0.0.1:%d", tunnelProxySocksPort)
-	}
 	cfg := h.loadOutboundCfg()
-	if cfg.Enabled && cfg.UseGeoIP && isXrayOutboundActive() {
+	if cfg.Enabled && cfg.UseGeoIP && isOutboundActive() {
 		return fmt.Sprintf("127.0.0.1:%d", outboundSocksPort)
 	}
 	return ""
@@ -342,6 +306,14 @@ func parseNodeSummary(uri, source string) (outboundNode, bool) {
 			addr = u.Host
 			name = u.Fragment
 		}
+		if addr == "" {
+			rawPart := strings.SplitN(uri[5:], "#", 2)[0]
+			if dec, derr := decodeFlexibleBase64(rawPart); derr == nil {
+				if u2, uerr := url.Parse("ss://" + string(dec)); uerr == nil {
+					addr = u2.Host
+				}
+			}
+		}
 	case strings.HasPrefix(low, "socks://") || strings.HasPrefix(low, "socks5://"):
 		proto = "SOCKS5"
 		if u, err := url.Parse(uri); err == nil {
@@ -428,7 +400,7 @@ func (h *Handler) handleOutboundStatus(w http.ResponseWriter, r *http.Request) {
 	if installed {
 		ver = xrayVersionString()
 	}
-	running := isXrayOutboundActive()
+	running := isOutboundActive()
 	activeSummary := map[string]any{
 		"mode":         cfg.Mode,
 		"lb_strategy":  cfg.LBStrategy,
@@ -529,6 +501,27 @@ func (h *Handler) handleOutboundReinstallCore(w http.ResponseWriter, r *http.Req
 	})
 }
 
+
+// handleOutboundUninstallCore stops mcontrol-outbound.service and removes Xray binaries, systemd unit, and config cleanly.
+func (h *Handler) handleOutboundUninstallCore(w http.ResponseWriter, r *http.Request) {
+	cfg := h.loadOutboundCfg()
+	cfg.Enabled = false
+	_ = h.saveOutboundCfg(cfg)
+	_ = exec.Command("bash", "-c", `
+systemctl disable --now mcontrol-outbound.service 2>/dev/null || true
+rm -f /etc/systemd/system/mcontrol-outbound.service /etc/mcontrol/xray-outbound.json /usr/local/bin/xray /usr/bin/xray /var/lib/mcontrol/cache/engines/xray 2>/dev/null || true
+systemctl daemon-reload 2>/dev/null || true
+hash -r 2>/dev/null || true
+`).Run()
+	writeJSON(w, http.StatusOK, map[string]any{
+		"ok":             true,
+		"running":        false,
+		"xray_installed": xrayBinPath() != "",
+		"xray_version":   "",
+		"message":        "Xray Core uninstalled cleanly.",
+	})
+}
+
 func (h *Handler) handleOutboundFetchSub(w http.ResponseWriter, r *http.Request) {
 	var req struct {
 		ID   string `json:"id"`
@@ -555,7 +548,7 @@ func (h *Handler) handleOutboundFetchSub(w http.ResponseWriter, r *http.Request)
 	var bodyStr, subUserInfo string
 	client := &http.Client{Timeout: 14 * time.Second}
 	httpReq, _ := http.NewRequest("GET", req.URL, nil)
-	httpReq.Header.Set("User-Agent", "MControl/1.0.6.8 v2rayN/6.0")
+	httpReq.Header.Set("User-Agent", "MControl/1.0.6.10 v2rayN/6.0")
 	resp, err := client.Do(httpReq)
 	if err == nil && resp.StatusCode == http.StatusOK {
 		subUserInfo = resp.Header.Get("Subscription-Userinfo")
@@ -566,7 +559,8 @@ func (h *Handler) handleOutboundFetchSub(w http.ResponseWriter, r *http.Request)
 		if resp != nil {
 			resp.Body.Close()
 		}
-		if px := primaryOutboundProxy(); px != "" {
+		if isOutboundActive() {
+			px := fmt.Sprintf("127.0.0.1:%d", outboundSocksPort)
 			hdrFile, _ := os.CreateTemp("", "mc-sub-hdr-*")
 			hdrPath := ""
 			if hdrFile != nil {
@@ -574,7 +568,7 @@ func (h *Handler) handleOutboundFetchSub(w http.ResponseWriter, r *http.Request)
 				_ = hdrFile.Close()
 				defer os.Remove(hdrPath)
 			}
-			args := []string{"-fsSL", "--max-time", "14", "--socks5-hostname", px, "-A", "MControl/1.0.6.8 v2rayN/6.0"}
+			args := []string{"-fsSL", "--max-time", "14", "--socks5-hostname", px, "-A", "MControl/1.0.6.10 v2rayN/6.0"}
 			if hdrPath != "" {
 				args = append(args, "-D", hdrPath)
 			}
@@ -1048,8 +1042,8 @@ func installOrUpdateXray(mirrorURL string) (string, error) {
 		mirrorBase = "https://c107328.parspack.net/c107328/MControl"
 	}
 	proxyFlag := ""
-	if px := primaryOutboundProxy(); px != "" {
-		proxyFlag = "--socks5-hostname " + px
+	if isOutboundActive() {
+		proxyFlag = fmt.Sprintf("--socks5-hostname 127.0.0.1:%d", outboundSocksPort)
 	}
 	script := fmt.Sprintf(`set -e
 TMPD=$(mktemp -d)
@@ -1410,13 +1404,12 @@ WantedBy=multi-user.target
 
 // StartOutboundAutoRestore reconciles Master Outbound (Xray) on startup / after DB restore.
 func (h *Handler) StartOutboundAutoRestore() {
-	h.StartTunnelProxyAutoRestore()
 	go func() {
 		cfg := h.loadOutboundCfg()
 		if !cfg.Enabled || len(cfg.Nodes) == 0 {
 			return
 		}
-		if _, err := os.Stat(outboundCfgPath); err == nil && isXrayOutboundActive() {
+		if _, err := os.Stat(outboundCfgPath); err == nil && isOutboundActive() {
 			return
 		}
 		log.Printf("[outbound] auto-restoring Master Outbound (Xray) from database config...")
@@ -1475,7 +1468,7 @@ func (h *Handler) handleOutboundSave(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusOK, map[string]any{
 			"ok":      true,
 			"config":  req,
-			"running": isXrayOutboundActive(),
+			"running": isOutboundActive(),
 			"message": "Outbound config saved.",
 		})
 		return
@@ -1512,7 +1505,7 @@ func (h *Handler) handleOutboundStop(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) handleOutboundTest(w http.ResponseWriter, r *http.Request) {
-	if !isXrayOutboundActive() {
+	if !isOutboundActive() {
 		fail(w, http.StatusBadRequest, "Xray Core Outbound is not running on 127.0.0.1:10808. Save & Start it first.")
 		return
 	}
