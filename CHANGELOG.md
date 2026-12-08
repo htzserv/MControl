@@ -1,3 +1,6 @@
+## v1.0.6.15 (Beta)
+- **Responsive Outbound Width:** Replaced the fixed ultrawide `1720px` Outbound container cap with a balanced responsive width (`min(1100px, 100%)`), lowered table `min-width` to `640px` (`580px` on mobile), and made the `#` and `Tag` columns adapt fluidly across desktop, tablet, and mobile viewports.
+
 ## v1.0.6.14 (Beta)
 - **Outbound Table Cleanup:** Removed the `Country` and `Traffic` columns from the Outbound connections table (`web/index.html`) for a cleaner, more focused layout.
 
