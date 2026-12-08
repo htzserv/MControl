@@ -14019,7 +14019,7 @@ body:not(.tp-srv-noanim).tp-srv-grid #tab-servers .srv-row-wrap.srv-anim-close {
 }
 
 
-/* ═════════ CLEAN 2-TAB OUTBOUND UI (v1.0.6.12 — NATIVE MDESIGN STYLE) ═════════ */
+/* ═════════ CLEAN 2-TAB OUTBOUND UI (v1.0.6.13 — NATIVE MDESIGN STYLE) ═════════ */
 .ob-subnav {
   display: inline-flex;
   align-items: center;
@@ -14170,6 +14170,18 @@ body:not(.tp-srv-noanim).tp-srv-grid #tab-servers .srv-row-wrap.srv-anim-close {
   border-radius: 14px;
   border: 1px solid var(--border);
   background: var(--surface);
+}
+/* Wide Outbound Layout */
+#sub-outbound.active {
+  width: 100%;
+  max-width: 100%;
+}
+body:has(#sub-outbound.active) .main-inner,
+body:has(#sub-outbound.active) #settings-shell {
+  max-width: min(1720px, 96vw) !important;
+}
+#sub-outbound .ob-tbl {
+  min-width: 1040px;
 }
 .ob-tbl {
   width: 100%;
@@ -16581,8 +16593,8 @@ body.light-mode .ob-chip-sec   { background: rgba(126, 34, 206, .13); color: #7e
               <tr>
                 <th style="width:152px;">#</th>
                 <th>Tag</th>
-                <th>Address</th>
-                <th>Egress <button type="button" class="ob-eye-btn" onclick="toggleObEgressMask()" title="Show / Hide Egress IPs"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"/><path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"/><line x1="1" y1="1" x2="23" y2="23"/></svg></button></th>
+                <th>Server</th>
+                <th>Address <button type="button" class="ob-eye-btn" onclick="toggleObEgressMask()" title="Show / Hide Addresses"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"/><path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"/><line x1="1" y1="1" x2="23" y2="23"/></svg></button></th>
                 <th>Country</th>
                 <th>Traffic</th>
                 <th>Latency</th>

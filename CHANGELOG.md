@@ -1,3 +1,6 @@
+## v1.0.6.13 (Beta)
+- **Outbound Table & Layout:** Renamed the masked exit IP column header from `Egress` to `Address` (and server host column to `Server`) and expanded the Outbound desktop container width up to `1720px` (`96vw`).
+
 ## v1.0.6.12 (Beta)
 - **VMess Chip & URI Parsing:** Fixed VMess transport (`net`) and security (`tls`/`none`) detection in both `web/index.html` (`parseObUriChips`) and `internal/api/outbound.go` (supports URL-safe/unpadded Base64 JSON and URI-style `vmess://` links, and consistently displays `net` and `none`/`tls` chips like VLESS).
 
