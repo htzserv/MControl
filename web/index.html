@@ -15442,6 +15442,7 @@ body.light-mode .ob-chip-sec   { background: rgba(126, 34, 206, .13); color: #7e
               </select>
               <input id="cf-search" class="cf-ctrl-inp" style="width:210px;" placeholder="Search domain, IP or server..." oninput="renderCFRecords()">
               <label class="check" style="margin:0; font-size:.78rem;"><input type="checkbox" id="cf-matched-only" onchange="renderCFRecords()"><span>Matched Only</span></label>
+              <button type="button" class="btn btn-primary btn-sm" id="btn-cf-get-ssl" onclick="openMasterCertModal()">Get SSL (.zip)</button>
             </div>
           </div>
           <div class="cf-bulk-bar" id="cf-bulk-bar">
@@ -43696,6 +43697,161 @@ async function wipeReinstalledServer() {
   } finally {
     if (btn) btn.disabled = false;
   }
+}
+</script>
+
+
+<!-- Master SSL Certificate Modal -->
+<div class="modal-backdrop" id="mc-cert-modal" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,.65); z-index:9999; align-items:center; justify-content:center; padding:16px;">
+  <div class="card" style="width:100%; max-width:540px; max-height:90vh; overflow:auto; padding:18px;">
+    <div class="toolbar" style="margin-bottom:12px;">
+      <div>
+        <h4 style="margin:0; color:var(--accent);">Master SSL Certificate</h4>
+        <div class="hint" style="margin:2px 0 0; font-size:.74rem;">Issue on Master • Auto fallback to Outbound if direct ACME is blocked • Download .zip</div>
+      </div>
+      <button type="button" class="btn btn-ghost btn-sm" onclick="closeMasterCertModal()">✕</button>
+    </div>
+    <div style="display:flex; flex-direction:column; gap:10px;">
+      <div>
+        <label class="hint" style="display:block; margin-bottom:4px;">Domain / Subdomain</label>
+        <input id="mc-cert-domain" class="cf-ctrl-inp" style="width:100%;" placeholder="example.com or sub.example.com">
+      </div>
+      <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
+        <div>
+          <label class="hint" style="display:block; margin-bottom:4px;">Challenge Method</label>
+          <select id="mc-cert-mode" class="cf-ctrl-sel" style="width:100%;">
+            <option value="auto">Auto (DNS-01 then HTTP-01)</option>
+            <option value="dns">DNS-01 (CF / Arvan API)</option>
+            <option value="http">HTTP-01 (Port 80)</option>
+          </select>
+        </div>
+        <div>
+          <label class="hint" style="display:block; margin-bottom:4px;">Email (optional)</label>
+          <input id="mc-cert-email" class="cf-ctrl-inp" style="width:100%;" placeholder="admin@example.com">
+        </div>
+      </div>
+      <label class="check" style="margin:2px 0; font-size:.78rem;">
+        <input type="checkbox" id="mc-cert-force-ob">
+        <span>Force Master Outbound proxy</span>
+      </label>
+      <div class="flexw" style="gap:8px; justify-content:flex-end;">
+        <button type="button" class="btn btn-primary btn-sm" id="btn-mc-cert-start" onclick="startMasterCertIssue()">Issue Certificate</button>
+        <button type="button" class="btn btn-ok btn-sm" id="btn-mc-cert-dl" style="display:none;" onclick="downloadMasterCertZip()">Download Cert (.zip)</button>
+      </div>
+      <pre id="mc-cert-log" class="mono" style="background:rgba(0,0,0,.35); padding:10px; border-radius:8px; font-size:.73rem; max-height:220px; overflow:auto; white-space:pre-wrap; margin:0;"></pre>
+    </div>
+  </div>
+</div>
+
+<script>
+let _mcCertPollTimer = null;
+let _mcCertLastDomain = '';
+
+function getSelectedCertDomainCandidate() {
+  if (typeof CF_ACTIVE_ZONE !== 'undefined' && CF_ACTIVE_ZONE && CF_ACTIVE_ZONE !== 'ALL' && typeof CF_ZONES !== 'undefined') {
+    const z = CF_ZONES.find(x => x.id === CF_ACTIVE_ZONE);
+    if (z && z.name) return z.name;
+  }
+  if (typeof CF_ZONES !== 'undefined' && CF_ZONES.length) return CF_ZONES[0].name;
+  return '';
+}
+
+function openMasterCertModal() {
+  const m = $('mc-cert-modal');
+  if (!m) return;
+  const cand = getSelectedCertDomainCandidate();
+  if ($('mc-cert-domain') && !$('mc-cert-domain').value.trim() && cand) {
+    $('mc-cert-domain').value = cand;
+  }
+  if ($('mc-cert-log')) $('mc-cert-log').textContent = 'Ready to issue certificate on Master server...';
+  if ($('btn-mc-cert-dl')) $('btn-mc-cert-dl').style.display = 'none';
+  m.style.display = 'flex';
+  pollMasterCertStatus(true);
+}
+
+function closeMasterCertModal() {
+  const m = $('mc-cert-modal');
+  if (m) m.style.display = 'none';
+  if (_mcCertPollTimer) { clearInterval(_mcCertPollTimer); _mcCertPollTimer = null; }
+}
+
+async function startMasterCertIssue() {
+  const dom = ($('mc-cert-domain') && $('mc-cert-domain').value.trim()) || '';
+  const mode = ($('mc-cert-mode') && $('mc-cert-mode').value) || 'auto';
+  const email = ($('mc-cert-email') && $('mc-cert-email').value.trim()) || '';
+  const forceOb = !!($('mc-cert-force-ob') && $('mc-cert-force-ob').checked);
+  if (!dom) {
+    toast('Enter a domain name first', true);
+    return;
+  }
+  _mcCertLastDomain = dom;
+  const btn = $('btn-mc-cert-start');
+  if (btn) btn.disabled = true;
+  if ($('btn-mc-cert-dl')) $('btn-mc-cert-dl').style.display = 'none';
+  try {
+    const r = await api('api/cloudflare/cert/issue', 'POST', {
+      domain: dom,
+      email: email,
+      challenge: mode,
+      force_outbound: forceOb
+    });
+    if (!r.ok) {
+      toast(r.error || 'Failed to start certificate issuance', true);
+      if (btn) btn.disabled = false;
+      return;
+    }
+    if ($('mc-cert-log') && r.job && r.job.log) $('mc-cert-log').textContent = r.job.log;
+    if (!_mcCertPollTimer) {
+      _mcCertPollTimer = setInterval(() => pollMasterCertStatus(false), 1500);
+    }
+  } catch (e) {
+    toast('Network error starting SSL job', true);
+    if (btn) btn.disabled = false;
+  }
+}
+
+async function pollMasterCertStatus(initialOnly) {
+  try {
+    const r = await api('api/cloudflare/cert/status');
+    if (!r.ok || !r.job) return;
+    const j = r.job;
+    if (j.domain) _mcCertLastDomain = j.domain;
+    if ($('mc-cert-log') && j.log) {
+      $('mc-cert-log').textContent = j.log + (j.error ? '\n[error] ' + j.error : '');
+      $('mc-cert-log').scrollTop = $('mc-cert-log').scrollHeight;
+    }
+    if (j.running) {
+      if ($('btn-mc-cert-start')) $('btn-mc-cert-start').disabled = true;
+      if (!initialOnly && !_mcCertPollTimer) {
+        _mcCertPollTimer = setInterval(() => pollMasterCertStatus(false), 1500);
+      }
+    } else {
+      if ($('btn-mc-cert-start')) $('btn-mc-cert-start').disabled = false;
+      if (_mcCertPollTimer) { clearInterval(_mcCertPollTimer); _mcCertPollTimer = null; }
+      if (j.done && j.ok) {
+        if ($('btn-mc-cert-dl')) $('btn-mc-cert-dl').style.display = 'inline-flex';
+        toast('Certificate issued for ' + (j.domain || 'domain'));
+      } else if (j.done && !j.ok && !initialOnly) {
+        toast(j.error || 'Certificate issuance failed', true);
+      }
+    }
+  } catch (e) {}
+}
+
+function downloadMasterCertZip() {
+  const dom = (($('mc-cert-domain') && $('mc-cert-domain').value.trim()) || _mcCertLastDomain || '').trim();
+  if (!dom) {
+    toast('Domain is missing', true);
+    return;
+  }
+  const token = localStorage.getItem('mc_token') || sessionStorage.getItem('mc_token') || '';
+  const url = 'api/cloudflare/cert/download?domain=' + encodeURIComponent(dom) + (token ? '&token=' + encodeURIComponent(token) : '');
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = dom + '-cert.zip';
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
 }
 </script>
 
