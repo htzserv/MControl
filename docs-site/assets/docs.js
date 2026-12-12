@@ -1,4 +1,5 @@
 (function () {
+  var UI = window.DOCS_UI || { copy: 'Copy', copied: 'Copied', noResults: 'No matches for' };
   var input = document.getElementById('search-input');
   var nav = document.getElementById('nav');
   var results = document.getElementById('search-results');
@@ -53,7 +54,7 @@
         if (score > 0) hits.push({ d: d, score: score, pos: x.indexOf(q) });
       });
       hits.sort(function (a, b) { return b.score - a.score; });
-      if (!hits.length) { results.innerHTML = '<div class="no-results">No matches for “' + esc(q) + '”.</div>'; return; }
+      if (!hits.length) { results.innerHTML = '<div class="no-results">' + UI.noResults + ' “' + esc(q) + '”.</div>'; return; }
       results.innerHTML = hits.slice(0, 12).map(function (h) {
         var body = h.pos >= 0 ? snippet(h.d.text, q) : esc(h.d.text.substr(0, 120)) + '…';
         return '<a class="result" href="' + base + h.d.url + '"><strong>' + esc(h.d.title) + '</strong><small>' + body + '</small></a>';
@@ -89,10 +90,10 @@
     var btn = document.createElement('button');
     btn.className = 'copy';
     btn.type = 'button';
-    btn.textContent = 'Copy';
+    btn.textContent = UI.copy;
     btn.addEventListener('click', function () {
       var code = pre.querySelector('code') || pre;
-      var done = function () { btn.textContent = 'Copied'; setTimeout(function () { btn.textContent = 'Copy'; }, 1400); };
+      var done = function () { btn.textContent = UI.copied; setTimeout(function () { btn.textContent = UI.copy; }, 1400); };
       if (navigator.clipboard) navigator.clipboard.writeText(code.innerText).then(done, done);
       else done();
     });

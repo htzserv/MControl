@@ -10,7 +10,7 @@
 [![PWA](https://img.shields.io/badge/PWA-Standalone_Ready-10b981?style=for-the-badge)](./web/manifest.json)
 [![Android](https://img.shields.io/badge/Android-APK-3DDC84?style=for-the-badge&logo=android&logoColor=white)](./app)
 
-[🇮🇷 نسخه فارسی (Persian README)](./README.fa.md) • [Documentation](./docs/README.md) • [Changelog](./CHANGELOG.md)
+[🇮🇷 نسخه فارسی (Persian README)](./README.fa.md) • [Documentation](./docs/README.md) • [مستندات فارسی](./docs/fa/README.md) • [Changelog](./CHANGELOG.md)
 
 </div>
 

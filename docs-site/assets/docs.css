@@ -146,3 +146,29 @@ main hr { border: 0; border-top: 1px solid var(--border); margin: 2em 0; }
   main h1 { font-size: 1.6rem; }
   .topbar .ext { display: none; }
 }
+
+/* ---- Persian (right-to-left) ---- */
+.lang {
+  color: var(--accent); font-size: .88rem; padding: 4px 10px; border-radius: 8px;
+  border: 1px solid var(--border); background: var(--surface);
+}
+.lang:hover { text-decoration: none; border-color: var(--accent); }
+html[dir="rtl"] body { font-family: Vazirmatn, Tahoma, "Segoe UI", system-ui, sans-serif; line-height: 1.9; }
+html[dir="rtl"] .sidebar { border-right: 0; border-left: 1px solid var(--border); }
+html[dir="rtl"] .search .hint { right: auto; left: 10px; }
+html[dir="rtl"] .search input { text-align: right; }
+html[dir="rtl"] main ul, html[dir="rtl"] main ol { padding-left: 0; padding-right: 1.3em; }
+html[dir="rtl"] main blockquote { border-left: 0; border-right: 3px solid var(--accent); border-radius: 10px 0 0 10px; }
+html[dir="rtl"] .toc a { border-left: 0; border-right: 2px solid transparent; }
+html[dir="rtl"] .toc { padding: 34px 6px 40px 18px; }
+html[dir="rtl"] .copy { right: auto; left: 8px; }
+html[dir="rtl"] main h1 { line-height: 1.5; }
+html[dir="rtl"] .pager .next { text-align: left; }
+html[dir="rtl"] .pager .prev { text-align: right; }
+pre, code, .mono, .search input[type="search"] { direction: ltr; text-align: left; }
+html[dir="rtl"] pre { text-align: left; }
+html[dir="rtl"] th, html[dir="rtl"] td { text-align: right; }
+@media (max-width: 820px) {
+  html[dir="rtl"] .sidebar { left: auto; right: 0; border-left: 1px solid var(--border); transform: translateX(100%); }
+  html[dir="rtl"] .sidebar.open { transform: translateX(0); }
+}

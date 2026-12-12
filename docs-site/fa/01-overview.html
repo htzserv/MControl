@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl" data-root="./">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>۱. نمای کلی و قابلیت‌ها · مستندات MControl</title>
+<meta name="description" content="MControl روی یک سرور اجرا می‌شود که به آن مستر می‌گوییم. از روی مستر می‌توانید:">
+<link rel="icon" type="image/svg+xml" href="../favicon.svg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../assets/docs.css">
+</head>
+<body>
+<header class="topbar">
+  <button class="menu-btn" id="menu-btn" type="button" aria-label="باز کردن منو">☰</button>
+  <a class="brand" href="index.html">MControl <span>مستندات</span></a>
+  <div class="spacer"></div>
+  <a class="lang" href="../01-overview.html" hreflang="en">English</a>
+  <span class="ext">پنل مدیریت خودمیزبان سرور، تانل و DNS</span>
+</header>
+<div class="layout">
+  <nav class="sidebar" id="sidebar">
+    <div class="search">
+      <input id="search-input" type="search" placeholder="جستجو در مستندات" autocomplete="off" aria-label="جستجو در مستندات">
+      <span class="hint">/</span>
+    </div>
+    <div class="nav" id="nav">
+<a href="index.html">خانه</a>
+<div class="nav-group">شروع کار</div>
+<a href="01-overview.html" class="active">نمای کلی و قابلیت‌ها</a>
+<a href="02-installation.html">نصب و ورود</a>
+<a href="03-adding-servers.html">افزودن سرور</a>
+<a href="04-building-tunnels.html">ساخت تانل</a>
+<div class="nav-group">کار روزمره</div>
+<a href="05-monitoring.html">پایش</a>
+<a href="06-domains-and-dns.html">دامنه‌ها و DNS</a>
+<a href="07-ssl-certificates.html">گواهی SSL</a>
+<div class="nav-group">مرجع</div>
+<a href="08-troubleshooting.html">عیب‌یابی</a>
+    </div>
+    <div class="results" id="search-results"></div>
+  </nav>
+  <div class="backdrop" id="backdrop" hidden></div>
+  <main>
+<h1 id="۱-نمای-کلی-و-قابلیتها">۱. نمای کلی و قابلیت‌ها</h1>
+<h2 id="mcontrol-چه-کاری-انجام-میدهد">MControl چه کاری انجام می‌دهد؟</h2>
+<p>MControl روی یک سرور اجرا می‌شود که به آن <strong>مستر</strong> می‌گوییم. از روی مستر می‌توانید:</p>
+<ul>
+<li>سرورهای دیگر (نودها) را از طریق SSH یا یک عامل سبک اضافه و مدیریت کنید.</li>
+<li>بین یک نود ایرانی و یک نود خارجی با چند موتور مختلف تانل بسازید.</li>
+<li>سرورها، تانل‌ها و دامنه‌ها را پایش کنید و هشدار دریافت کنید.</li>
+<li>رکوردهای DNS را در Cloudflare و ArvanCloud مدیریت کنید و ببینید کدام رکورد به کدام سرور وصل است.</li>
+<li>برای هر دامنه گواهی SSL بگیرید و آن را به‌صورت فایل zip دانلود کنید.</li>
+</ul>
+<h2 id="قابلیتهای-اصلی">قابلیت‌های اصلی</h2>
+<table>
+<thead>
+<tr>
+<th>بخش</th>
+<th>امکانات</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>داشبورد</td>
+<td>نمایش زنده CPU، RAM، بار سیستم، شبکه و دیسک مستر، به‌همراه تاریخچهٔ ۲۴ ساعت و ۷ روز که هر ۵ دقیقه ثبت می‌شود.</td>
+</tr>
+<tr>
+<td>سرورها</td>
+<td>اتصال از طریق SSH، تشخیص خودکار کشور و دیتاسنتر، قفل کردن کلید میزبان، جفت‌کردن Peer Agent، و جایگزینی زندهٔ سرور.</td>
+</tr>
+<tr>
+<td>تانل‌ها</td>
+<td>موتورهای Backhaul، Rathole، Paqet و تانل‌های کرنلی (GRE، IP6GRE، VXLAN و WireGuard)، حالت‌های IPv4 و IPv6، و تست دو مرحله‌ای پروتکل.</td>
+</tr>
+<tr>
+<td>پایش</td>
+<td>بررسی HTTP/HTTPS، TCP، ICMP و DNS، ترمیم خودکار، هشدار تلگرام و صفحهٔ وضعیت عمومی.</td>
+</tr>
+<tr>
+<td>DNS</td>
+<td>مدیریت رکورد در Cloudflare و ArvanCloud، عملیات گروهی، جایگزینی خودکار IP هنگام جابه‌جایی سرور و پیگیری تاریخ انقضای دامنه.</td>
+</tr>
+<tr>
+<td>SSL</td>
+<td>گواهی برای دامنهٔ پنل و برای هر نام DNS، صدور با DNS-01 یا HTTP-01 از Let's Encrypt، و دانلود یک‌کلیکی به‌صورت zip.</td>
+</tr>
+<tr>
+<td>Storage Box</td>
+<td>فضای ذخیرهٔ فایل روی مستر برای گواهی‌ها، کانفیگ‌ها و اسکریپت‌ها، همراه با قابلیت کپی به سرورها.</td>
+</tr>
+<tr>
+<td>امنیت</td>
+<td>احراز هویت دومرحله‌ای TOTP، نقش‌های کاربری (SuperAdmin، Operator و Viewer)، گزارش فعالیت و رمزگذاری اطلاعات حساس.</td>
+</tr>
+</tbody>
+</table>
+<h2 id="پیشنیازها">پیش‌نیازها</h2>
+<ul>
+<li><strong>مستر:</strong> Ubuntu نسخهٔ ۲۰.۰۴، ۲۲.۰۴ یا ۲۴.۰۴، یا Debian نسخهٔ ۱۱ یا ۱۲. حداقل ۱ هسته CPU و ۵۱۲ مگابایت RAM. برای نتیجهٔ بهتر، Ubuntu ۲۲.۰۴ به بالا یا Debian ۱۲ توصیه می‌شود.</li>
+<li><strong>نودها:</strong> لینوکس با دسترسی SSH از مستر (یا از طریق پراکسی خروجی مستر).</li>
+<li><strong>شبکه:</strong> اگر از HTTP-01 برای تأیید دامنه استفاده می‌کنید، پورت ۸۰ روی مستر باید آزاد باشد.</li>
+</ul>
+<h2 id="ساختار-کلی">ساختار کلی</h2>
+<pre><code>مرورگر ──HTTPS──&gt; مستر (پنل MControl)
+                     │
+                     ├── SSH / Peer Agent ──&gt; نود ایرانی
+                     ├── SSH / Peer Agent ──&gt; نود خارجی
+                     ├── APIهای Cloudflare / ArvanCloud
+                     └── Let's Encrypt (گواهی‌ها)
+</code></pre>
+<p>ادامه: <a href="02-installation.html">نصب و اولین ورود</a>.</p>
+<nav class="pager"><a class="prev" href="index.html"><span class="label">قبلی</span><span class="title">خانه</span></a><a class="next" href="02-installation.html"><span class="label">بعدی</span><span class="title">نصب و ورود</span></a></nav>
+  </main>
+  <aside class="toc"><div class="label">در این صفحه</div><div class="toc">
+<ul>
+<li><a href="#mcontrol-چه-کاری-انجام-میدهد">MControl چه کاری انجام می‌دهد؟</a></li>
+<li><a href="#قابلیتهای-اصلی">قابلیت‌های اصلی</a></li>
+<li><a href="#پیشنیازها">پیش‌نیازها</a></li>
+<li><a href="#ساختار-کلی">ساختار کلی</a></li>
+</ul>
+</div>
+</aside>
+</div>
+<script>window.DOCS_UI={copy:"کپی",copied:"کپی شد",noResults:"نتیجه‌ای برای"};</script>
+<script src="../assets/docs.js"></script>
+</body>
+</html>

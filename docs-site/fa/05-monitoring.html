@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl" data-root="./">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>۵. پایش · مستندات MControl</title>
+<meta name="description" content="MControl سرورها، تانل‌ها و دامنه‌ها را بدون نیاز به Prometheus یا Grafana پایش می‌کند.">
+<link rel="icon" type="image/svg+xml" href="../favicon.svg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../assets/docs.css">
+</head>
+<body>
+<header class="topbar">
+  <button class="menu-btn" id="menu-btn" type="button" aria-label="باز کردن منو">☰</button>
+  <a class="brand" href="index.html">MControl <span>مستندات</span></a>
+  <div class="spacer"></div>
+  <a class="lang" href="../05-monitoring.html" hreflang="en">English</a>
+  <span class="ext">پنل مدیریت خودمیزبان سرور، تانل و DNS</span>
+</header>
+<div class="layout">
+  <nav class="sidebar" id="sidebar">
+    <div class="search">
+      <input id="search-input" type="search" placeholder="جستجو در مستندات" autocomplete="off" aria-label="جستجو در مستندات">
+      <span class="hint">/</span>
+    </div>
+    <div class="nav" id="nav">
+<a href="index.html">خانه</a>
+<div class="nav-group">شروع کار</div>
+<a href="01-overview.html">نمای کلی و قابلیت‌ها</a>
+<a href="02-installation.html">نصب و ورود</a>
+<a href="03-adding-servers.html">افزودن سرور</a>
+<a href="04-building-tunnels.html">ساخت تانل</a>
+<div class="nav-group">کار روزمره</div>
+<a href="05-monitoring.html" class="active">پایش</a>
+<a href="06-domains-and-dns.html">دامنه‌ها و DNS</a>
+<a href="07-ssl-certificates.html">گواهی SSL</a>
+<div class="nav-group">مرجع</div>
+<a href="08-troubleshooting.html">عیب‌یابی</a>
+    </div>
+    <div class="results" id="search-results"></div>
+  </nav>
+  <div class="backdrop" id="backdrop" hidden></div>
+  <main>
+<h1 id="۵-پایش">۵. پایش</h1>
+<p>MControl سرورها، تانل‌ها و دامنه‌ها را بدون نیاز به Prometheus یا Grafana پایش می‌کند.</p>
+<h2 id="داشبورد">داشبورد</h2>
+<p>تب <strong>Overview</strong> وضعیت کلی ناوگان را نشان می‌دهد: تعداد کل سرورها، نودهای ایرانی، نودهای خارجی و تعداد آنلاین‌ها. کارت <strong>MLocal</strong> مصرف CPU، RAM، بار سیستم، شبکه و دیسک مستر را به‌صورت زنده نشان می‌دهد.</p>
+<p>زیر کارت MLocal چند دکمهٔ سریع هست:</p>
+<table>
+<thead>
+<tr>
+<th>دکمه</th>
+<th>کاری که انجام می‌دهد</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Speedtest</strong></td>
+<td>تست سرعت و تأخیر را از روی مستر اجرا می‌کند</td>
+</tr>
+<tr>
+<td><strong>Tweak</strong></td>
+<td>تنظیمات امن کرنل را اعمال می‌کند (BBR، FQ qdisc، conntrack و حد توصیفگرهای فایل)</td>
+</tr>
+<tr>
+<td><strong>Clean RAM</strong></td>
+<td>حافظهٔ کش را بدون متوقف‌کردن سرویس‌ها پاک می‌کند</td>
+</tr>
+<tr>
+<td><strong>MSmart</strong></td>
+<td>بنچمارک پروتکل‌ها را باز می‌کند</td>
+</tr>
+<tr>
+<td><strong>Restart Panel</strong></td>
+<td>سرویس <code>mcontrol</code> را ری‌استارت می‌کند</td>
+</tr>
+</tbody>
+</table>
+<p>داده‌ها هر ۵ دقیقه در پایگاه داده محلی ذخیره می‌شوند. با گزینهٔ <strong>24h</strong> یا <strong>7d</strong> می‌توانید تاریخچهٔ مستر و هر نود را ببینید.</p>
+<h2 id="مانیتورهای-آپتایم">مانیتورهای آپتایم</h2>
+<p>وارد تب <strong>Monitors</strong> شوید و روی <strong>+ Add Monitor</strong> بزنید. نوع بررسی را انتخاب کنید:</p>
+<table>
+<thead>
+<tr>
+<th>نوع</th>
+<th>چه چیزی را بررسی می‌کند</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>HTTP / HTTPS</strong></td>
+<td>کد وضعیت و در صورت تعیین، یک کلیدواژه در پاسخ</td>
+</tr>
+<tr>
+<td><strong>TCP port</strong></td>
+<td>اینکه پورت اتصال می‌پذیرد یا نه</td>
+</tr>
+<tr>
+<td><strong>ICMP ping</strong></td>
+<td>اینکه میزبان به پینگ جواب می‌دهد یا نه</td>
+</tr>
+<tr>
+<td><strong>DNS resolution</strong></td>
+<td>اینکه یک نام حل می‌شود و در صورت تعیین، به آدرس مورد انتظار</td>
+</tr>
+</tbody>
+</table>
+<p>هدف مانیتور را می‌توانید دستی وارد کنید یا با انتخاب‌گرهای سریع از روی سرورها و دامنه‌های همگام‌شده انتخاب کنید.</p>
+<p>برای هر مانیتور تاریخچهٔ تأخیر، درصد آپتایم و زمان‌بندی خرابی‌ها نگه داشته می‌شود.</p>
+<h2 id="توقف-موقت-مانیتور">توقف موقت مانیتور</h2>
+<p>وقتی کار برنامه‌ریزی‌شده دارید، از دکمهٔ توقف (pause) استفاده کنید. بررسی‌ها و هشدارهای آن مانیتور متوقف می‌شوند و تاریخچه‌اش حفظ می‌شود.</p>
+<h2 id="ترمیم-خودکار">ترمیم خودکار</h2>
+<p>ترمیم خودکار وقتی فعال است که چند بررسی پشت‌سرهم شکست بخورند. سرویس systemd یا تانل مرتبط را دوباره راه می‌اندازد. حد شکست را روی مانیتور تنظیم کنید. برای سرویس‌هایی که با ری‌استارت حل نمی‌شوند، ترمیم خودکار را فعال نکنید، چون ری‌استارت‌های مکرر علت واقعی خرابی را پنهان می‌کند.</p>
+<h2 id="هشدار">هشدار</h2>
+<p>ربات تلگرام را در بخش Telegram از <strong>Settings</strong> وصل کنید. می‌توانید هشدارهای قطعی و بازگشت سرویس را به یک گروه یا تاپیک جدا بفرستید تا از پیام‌های بکاپ جدا بماند.</p>
+<h2 id="صفحه-وضعیت-عمومی">صفحهٔ وضعیت عمومی</h2>
+<p>صفحهٔ وضعیت عمومی را فعال کنید تا نمای فقط‌خواندنی از مانیتورهای انتخاب‌شده به دیگران نشان داده شود. این صفحه هیچ دسترسی به پنل یا کنترل‌هایش نمی‌دهد.</p>
+<h2 id="مانیتور-تانل">مانیتور تانل</h2>
+<p>یک مانیتور تانل اضافه کنید تا وقتی تانل <code>DISCONNECTED</code> می‌شود هشدار بگیرید. اگر تانل بعد از تغییر شبکه معمولاً گیر می‌کند، آن را همراه با ترمیم خودکار استفاده کنید.</p>
+<p>ادامه: <a href="06-domains-and-dns.html">دامنه‌ها و DNS</a>.</p>
+<nav class="pager"><a class="prev" href="04-building-tunnels.html"><span class="label">قبلی</span><span class="title">ساخت تانل</span></a><a class="next" href="06-domains-and-dns.html"><span class="label">بعدی</span><span class="title">دامنه‌ها و DNS</span></a></nav>
+  </main>
+  <aside class="toc"><div class="label">در این صفحه</div><div class="toc">
+<ul>
+<li><a href="#داشبورد">داشبورد</a></li>
+<li><a href="#مانیتورهای-آپتایم">مانیتورهای آپتایم</a></li>
+<li><a href="#توقف-موقت-مانیتور">توقف موقت مانیتور</a></li>
+<li><a href="#ترمیم-خودکار">ترمیم خودکار</a></li>
+<li><a href="#هشدار">هشدار</a></li>
+<li><a href="#صفحه-وضعیت-عمومی">صفحهٔ وضعیت عمومی</a></li>
+<li><a href="#مانیتور-تانل">مانیتور تانل</a></li>
+</ul>
+</div>
+</aside>
+</div>
+<script>window.DOCS_UI={copy:"کپی",copied:"کپی شد",noResults:"نتیجه‌ای برای"};</script>
+<script src="../assets/docs.js"></script>
+</body>
+</html>

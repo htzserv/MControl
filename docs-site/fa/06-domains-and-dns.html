@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl" data-root="./">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>۶. دامنه‌ها و DNS · مستندات MControl</title>
+<meta name="description" content="MControl رکوردهای DNS را در Cloudflare و ArvanCloud مدیریت می‌کند. تب Domains همهٔ زون‌ها و رکوردها را نشان می‌دهد.">
+<link rel="icon" type="image/svg+xml" href="../favicon.svg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../assets/docs.css">
+</head>
+<body>
+<header class="topbar">
+  <button class="menu-btn" id="menu-btn" type="button" aria-label="باز کردن منو">☰</button>
+  <a class="brand" href="index.html">MControl <span>مستندات</span></a>
+  <div class="spacer"></div>
+  <a class="lang" href="../06-domains-and-dns.html" hreflang="en">English</a>
+  <span class="ext">پنل مدیریت خودمیزبان سرور، تانل و DNS</span>
+</header>
+<div class="layout">
+  <nav class="sidebar" id="sidebar">
+    <div class="search">
+      <input id="search-input" type="search" placeholder="جستجو در مستندات" autocomplete="off" aria-label="جستجو در مستندات">
+      <span class="hint">/</span>
+    </div>
+    <div class="nav" id="nav">
+<a href="index.html">خانه</a>
+<div class="nav-group">شروع کار</div>
+<a href="01-overview.html">نمای کلی و قابلیت‌ها</a>
+<a href="02-installation.html">نصب و ورود</a>
+<a href="03-adding-servers.html">افزودن سرور</a>
+<a href="04-building-tunnels.html">ساخت تانل</a>
+<div class="nav-group">کار روزمره</div>
+<a href="05-monitoring.html">پایش</a>
+<a href="06-domains-and-dns.html" class="active">دامنه‌ها و DNS</a>
+<a href="07-ssl-certificates.html">گواهی SSL</a>
+<div class="nav-group">مرجع</div>
+<a href="08-troubleshooting.html">عیب‌یابی</a>
+    </div>
+    <div class="results" id="search-results"></div>
+  </nav>
+  <div class="backdrop" id="backdrop" hidden></div>
+  <main>
+<h1 id="۶-دامنهها-و-dns">۶. دامنه‌ها و DNS</h1>
+<p>MControl رکوردهای DNS را در <strong>Cloudflare</strong> و <strong>ArvanCloud</strong> مدیریت می‌کند. تب <strong>Domains</strong> همهٔ زون‌ها و رکوردها را نشان می‌دهد.</p>
+<h2 id="اتصال-به-ارائهدهنده">اتصال به ارائه‌دهنده</h2>
+<ol>
+<li>وارد <strong>Settings</strong> شوید و بخش Cloudflare یا ArvanCloud را پیدا کنید.</li>
+<li>برای Cloudflare، یک توکن API با دسترسی <code>Zone:DNS:Edit</code> را بدهید (توصیه می‌شود). یا کلید Global API به‌همراه ایمیل حساب.</li>
+<li>برای ArvanCloud کلید API را وارد کنید.</li>
+<li>ذخیره کنید. پنل زون‌ها و رکوردها را در پس‌زمینه همگام می‌کند.</li>
+</ol>
+<p>اطلاعات ورود در پایگاه داده محلی با AES-256-GCM رمز می‌شوند. اگر مستر در ایران است و API ارائه‌دهنده مسدود است، درخواست‌ها از طریق Master Outbound می‌روند.</p>
+<h2 id="فیلتر-رکوردها">فیلتر رکوردها</h2>
+<p>تب <strong>Domains</strong> سه نمای زون دارد: <strong>All</strong>، <strong>Cloudflare</strong> و <strong>ArvanCloud</strong>. هر زون با تعداد رکوردهایش به‌صورت یک حباب نشان داده می‌شود.</p>
+<p>از فیلترهای بالای لیست استفاده کنید:</p>
+<ul>
+<li><strong>Type:</strong> نمایش فقط <code>A</code>، <code>AAAA</code>، <code>CNAME</code> یا نوع دیگر.</li>
+<li><strong>Search:</strong> جستجو در نام، آدرس یا نام سرور.</li>
+<li><strong>Matched Only:</strong> فقط رکوردهایی که به یکی از سرورهای شما وصل‌اند.</li>
+</ul>
+<p>اگر رکوردی با یکی از نودها تطابق داشته باشد، برچسب سرور کنارش نمایش داده می‌شود، مثلاً <code>IRAN • &lt;نام سرور&gt;</code>.</p>
+<h2 id="مدیریت-رکوردها">مدیریت رکوردها</h2>
+<ul>
+<li><strong>Edit</strong> نام، مقدار، TTL یا نوع رکورد را تغییر می‌دهد.</li>
+<li><strong>✕</strong> رکورد را بعد از تأیید حذف می‌کند.</li>
+<li><strong>DNS Only / Proxied</strong> ابر نارنجی Cloudflare را روشن یا خاموش می‌کند. برای صدور گواهی با HTTP-01 یا وقتی تانل به IP واقعی نیاز دارد، <strong>DNS Only</strong> را انتخاب کنید.</li>
+<li>چند رکورد را تیک بزنید و از عملیات گروهی برای روشن یا خاموش کردن پروکسی، یا حذف همزمان استفاده کنید.</li>
+</ul>
+<h2 id="گرفتن-گواهی-ssl-از-روی-یک-رکورد">گرفتن گواهی SSL از روی یک رکورد</h2>
+<p>هر رکورد <code>A</code>، <code>AAAA</code> و <code>CNAME</code> دکمهٔ <strong>🔒 Get SSL</strong> دارد. با کلیک روی آن، گواهی برای همان نام صادر می‌شود و وقتی کار تمام شد فایل zip دانلود می‌شود. جزئیات در <a href="07-ssl-certificates.html">گواهی SSL</a> آمده است.</p>
+<h2 id="دامنههای-یک-سرور">دامنه‌های یک سرور</h2>
+<p>روی نشان <strong>Domains</strong> کارت سرور کلیک کنید تا همهٔ رکوردهایی را ببینید که به IPv4 یا IPv6 آن سرور اشاره می‌کنند.</p>
+<h2 id="تاریخ-انقضای-دامنه">تاریخ انقضای دامنه</h2>
+<p>MControl تاریخ انقضای هر دامنهٔ اصلی را از طریق RDAP بررسی می‌کند و اگر لازم باشد از WHOIS کمک می‌گیرد. دامنه‌هایی که نزدیک انقضا هستند با نشان زرد یا قرمز و شمارش معکوس مشخص می‌شوند.</p>
+<h2 id="جایگزینی-خودکار-ip">جایگزینی خودکار IP</h2>
+<p>وقتی یک سرور را جایگزین می‌کنید (بخش <a href="03-adding-servers.html#جایگزینی-سرور">افزودن سرور</a>)، گزینهٔ به‌روزرسانی دامنه‌های مرتبط را فعال کنید. همهٔ رکوردهای <code>A</code> و <code>AAAA</code> مطابق در هر دو ارائه‌دهنده به آدرس جدید تغییر می‌کنند و کش به‌روز می‌شود.</p>
+<h2 id="failover-هوشمند-dns">Failover هوشمند DNS</h2>
+<p>اگر یک مانیتور قطعی مداوم سرور اصلی را تأیید کند، پنل می‌تواند رکوردها را به یک نود پشتیبان سالم منتقل کند. این گزینه را روی مانیتور و روی رکوردهایی که باید منتقل شوند تنظیم کنید. جزئیات در <a href="05-monitoring.html">پایش</a> آمده است.</p>
+<p>ادامه: <a href="07-ssl-certificates.html">گواهی SSL</a>.</p>
+<nav class="pager"><a class="prev" href="05-monitoring.html"><span class="label">قبلی</span><span class="title">پایش</span></a><a class="next" href="07-ssl-certificates.html"><span class="label">بعدی</span><span class="title">گواهی SSL</span></a></nav>
+  </main>
+  <aside class="toc"><div class="label">در این صفحه</div><div class="toc">
+<ul>
+<li><a href="#اتصال-به-ارائهدهنده">اتصال به ارائه‌دهنده</a></li>
+<li><a href="#فیلتر-رکوردها">فیلتر رکوردها</a></li>
+<li><a href="#مدیریت-رکوردها">مدیریت رکوردها</a></li>
+<li><a href="#گرفتن-گواهی-ssl-از-روی-یک-رکورد">گرفتن گواهی SSL از روی یک رکورد</a></li>
+<li><a href="#دامنههای-یک-سرور">دامنه‌های یک سرور</a></li>
+<li><a href="#تاریخ-انقضای-دامنه">تاریخ انقضای دامنه</a></li>
+<li><a href="#جایگزینی-خودکار-ip">جایگزینی خودکار IP</a></li>
+<li><a href="#failover-هوشمند-dns">Failover هوشمند DNS</a></li>
+</ul>
+</div>
+</aside>
+</div>
+<script>window.DOCS_UI={copy:"کپی",copied:"کپی شد",noResults:"نتیجه‌ای برای"};</script>
+<script src="../assets/docs.js"></script>
+</body>
+</html>
