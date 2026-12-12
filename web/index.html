@@ -25414,6 +25414,7 @@ function renderSingleCFRecordRow(r) {
     </div>
     <div class="flexw" style="gap:6px; flex-shrink:0;">
       ${canProxy ? `<button class="cf-proxy-btn ${r.proxied ? 'on' : ''}" onclick="toggleCFProxy('${esc(r.zone_id)}','${esc(r.id)}')">${r.proxied ? '☁ Proxied' : 'DNS Only'}</button>` : ''}
+      ${canProxy ? `<button class="btn btn-sky btn-sm" title="Issue an SSL certificate for ${esc(r.name)} and download it as a zip" onclick="quickGetSSL('${esc(r.name)}')">🔒 Get SSL</button>` : ''}
       <button class="btn btn-ghost btn-sm" onclick="openCFRecordModalById('${esc(r.id)}')">Edit</button>
       <button class="btn btn-danger btn-sm" onclick="deleteCFRecord('${esc(r.zone_id)}','${esc(r.id)}','${esc(r.name)}')">✕</button>
     </div>
@@ -43756,9 +43757,12 @@ function getSelectedCertDomainCandidate() {
   return '';
 }
 
+let _mcCertAutoDownload = false;
+
 function openMasterCertModal() {
   const m = $('mc-cert-modal');
   if (!m) return;
+  _mcCertAutoDownload = false;
   const cand = getSelectedCertDomainCandidate();
   if ($('mc-cert-domain') && !$('mc-cert-domain').value.trim() && cand) {
     $('mc-cert-domain').value = cand;
@@ -43798,6 +43802,7 @@ async function startMasterCertIssue() {
     if (!r.ok) {
       toast(r.error || 'Failed to start certificate issuance', true);
       if (btn) btn.disabled = false;
+      _mcCertAutoDownload = false;
       return;
     }
     if ($('mc-cert-log') && r.job && r.job.log) $('mc-cert-log').textContent = r.job.log;
@@ -43831,11 +43836,41 @@ async function pollMasterCertStatus(initialOnly) {
       if (j.done && j.ok) {
         if ($('btn-mc-cert-dl')) $('btn-mc-cert-dl').style.display = 'inline-flex';
         toast('Certificate issued for ' + (j.domain || 'domain'));
+        if (_mcCertAutoDownload) {
+          _mcCertAutoDownload = false;
+          downloadMasterCertZip();
+        }
       } else if (j.done && !j.ok && !initialOnly) {
+        _mcCertAutoDownload = false;
         toast(j.error || 'Certificate issuance failed', true);
       }
     }
   } catch (e) {}
+}
+
+// One-click path from a DNS record row: issue for that exact name, then download the zip.
+function quickGetSSL(name) {
+  const dom = sanitizeCertDomainUI(name);
+  if (!dom) {
+    toast('Invalid domain name', true);
+    return;
+  }
+  const m = $('mc-cert-modal');
+  if (!m) return;
+  if ($('mc-cert-domain')) $('mc-cert-domain').value = dom;
+  if ($('mc-cert-log')) $('mc-cert-log').textContent = 'Starting SSL issuance for ' + dom + '...';
+  if ($('btn-mc-cert-dl')) $('btn-mc-cert-dl').style.display = 'none';
+  m.style.display = 'flex';
+  _mcCertAutoDownload = true;
+  startMasterCertIssue();
+}
+
+function sanitizeCertDomainUI(raw) {
+  let d = String(raw || '').trim().toLowerCase();
+  d = d.replace(/^https?:\/\//, '');
+  d = d.split(/[\/:]/)[0];
+  d = d.replace(/^\*\./, '');
+  return /^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)+$/.test(d) ? d : '';
 }
 
 function downloadMasterCertZip() {

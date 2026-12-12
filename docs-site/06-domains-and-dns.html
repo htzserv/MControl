@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr" data-root="./">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>6. Domains and DNS · MControl Docs</title>
+<meta name="description" content="MControl manages DNS records in Cloudflare and ArvanCloud. Open the Domains tab to see every zone and record.">
+<link rel="icon" type="image/svg+xml" href="favicon.svg">
+<link rel="stylesheet" href="assets/docs.css">
+</head>
+<body>
+<header class="topbar">
+  <button class="menu-btn" id="menu-btn" type="button" aria-label="Open navigation">☰</button>
+  <a class="brand" href="index.html">MControl <span>Docs</span></a>
+  <div class="spacer"></div>
+  <span class="ext">Self-hosted server, tunnel &amp; DNS control panel</span>
+</header>
+<div class="layout">
+  <nav class="sidebar" id="sidebar">
+    <div class="search">
+      <input id="search-input" type="search" placeholder="Search the docs" autocomplete="off" aria-label="Search the docs">
+      <span class="hint">/</span>
+    </div>
+    <div class="nav" id="nav">
+<a href="index.html">Home</a>
+<div class="nav-group">Getting started</div>
+<a href="01-overview.html">Overview &amp; features</a>
+<a href="02-installation.html">Installation</a>
+<a href="03-adding-servers.html">Adding servers</a>
+<a href="04-building-tunnels.html">Building tunnels</a>
+<div class="nav-group">Operations</div>
+<a href="05-monitoring.html">Monitoring</a>
+<a href="06-domains-and-dns.html" class="active">Domains &amp; DNS</a>
+<a href="07-ssl-certificates.html">SSL certificates</a>
+<div class="nav-group">Reference</div>
+<a href="08-troubleshooting.html">Troubleshooting</a>
+    </div>
+    <div class="results" id="search-results"></div>
+  </nav>
+  <div class="backdrop" id="backdrop" hidden></div>
+  <main>
+<h1 id="6-domains-and-dns">6. Domains and DNS</h1>
+<p>MControl manages DNS records in <strong>Cloudflare</strong> and <strong>ArvanCloud</strong>. Open the <strong>Domains</strong> tab to see every zone and record.</p>
+<h2 id="connect-a-provider">Connect a provider</h2>
+<ol>
+<li>Open <strong>Settings</strong> and find the Cloudflare or ArvanCloud section.</li>
+<li>For Cloudflare, use either a scoped API token with <code>Zone:DNS:Edit</code> permission (recommended), or a Global API Key with your account email.</li>
+<li>For ArvanCloud, enter the API key.</li>
+<li>Save. The panel syncs zones and records in the background.</li>
+</ol>
+<p>Credentials are encrypted in the local database with AES-256-GCM. If the Master is in Iran and the provider API is blocked, API calls go through Master Outbound.</p>
+<h2 id="filter-the-records">Filter the records</h2>
+<p>The <strong>Domains</strong> tab has three zone views: <strong>All</strong>, <strong>Cloudflare</strong>, and <strong>ArvanCloud</strong>. Each zone appears as a bubble with its record count.</p>
+<p>Use the filters above the list:</p>
+<ul>
+<li><strong>Type:</strong> show only <code>A</code>, <code>AAAA</code>, <code>CNAME</code>, and other types.</li>
+<li><strong>Search:</strong> match a name, address, or server name.</li>
+<li><strong>Matched Only:</strong> show only records that point to one of your servers.</li>
+</ul>
+<p>Each record shows its server tag when it matches a node, for example <code>IRAN • &lt;server name&gt;</code>.</p>
+<h2 id="manage-records">Manage records</h2>
+<ul>
+<li><strong>Edit</strong> changes the name, content, TTL, or type.</li>
+<li><strong>✕</strong> deletes the record after confirmation.</li>
+<li><strong>DNS Only / Proxied</strong> toggles the Cloudflare orange cloud. Use <strong>DNS Only</strong> when a certificate must be issued through HTTP-01 or when a tunnel needs the real IP.</li>
+<li>Check several records and use the bulk actions to set proxy on or off, or to delete them together.</li>
+</ul>
+<h2 id="get-an-ssl-certificate-from-a-record">Get an SSL certificate from a record</h2>
+<p>Every <code>A</code>, <code>AAAA</code>, and <code>CNAME</code> record has a <strong>🔒 Get SSL</strong> button. Click it to issue a certificate for that exact name. When issuance finishes, the zip downloads automatically. See <a href="07-ssl-certificates.html">SSL certificates</a>.</p>
+<h2 id="server-domains">Server domains</h2>
+<p>Click the <strong>Domains</strong> badge on a server card to see every DNS record that points to that server's IPv4 or IPv6 address.</p>
+<h2 id="domain-expiry">Domain expiry</h2>
+<p>MControl checks the registration expiry of each root domain through RDAP, with WHOIS as a fallback. Domains close to expiry get an amber or red countdown badge.</p>
+<h2 id="automatic-ip-swap">Automatic IP swap</h2>
+<p>When you replace a server (see <a href="03-adding-servers.html#replace-a-server">Adding servers</a>), enable the linked domains option. Every matching <code>A</code> and <code>AAAA</code> record in both providers is updated to the new address, and the cache is refreshed.</p>
+<h2 id="smart-dns-failover">Smart DNS failover</h2>
+<p>If an uptime monitor confirms sustained downtime on a primary node, the panel can move DNS records to a healthy standby node. Configure this on the monitor and on the records you want to move. See <a href="05-monitoring.html">Monitoring</a>.</p>
+<p>Next: <a href="07-ssl-certificates.html">SSL certificates</a>.</p>
+<nav class="pager"><a class="prev " href="05-monitoring.html"><span class="label">Previous</span><span class="title">Monitoring</span></a><a class="next next" href="07-ssl-certificates.html"><span class="label">Next</span><span class="title">SSL certificates</span></a></nav>
+  </main>
+  <aside class="toc"><div class="label">On this page</div><div class="toc">
+<ul>
+<li><a href="#connect-a-provider">Connect a provider</a></li>
+<li><a href="#filter-the-records">Filter the records</a></li>
+<li><a href="#manage-records">Manage records</a></li>
+<li><a href="#get-an-ssl-certificate-from-a-record">Get an SSL certificate from a record</a></li>
+<li><a href="#server-domains">Server domains</a></li>
+<li><a href="#domain-expiry">Domain expiry</a></li>
+<li><a href="#automatic-ip-swap">Automatic IP swap</a></li>
+<li><a href="#smart-dns-failover">Smart DNS failover</a></li>
+</ul>
+</div>
+</aside>
+</div>
+<script src="assets/docs.js"></script>
+</body>
+</html>

@@ -328,9 +328,10 @@ func (h *Handler) runMasterCertIssue(domain, email, mode string, forceOutbound b
 }
 
 func (h *Handler) issueCertViaHTTP01(domain, email, proxyURL string, useProxy bool) (bool, string) {
-	dir := h.store.DataDir()
-	certPath := filepath.Join(dir, "tls.crt")
-	keyPath := filepath.Join(dir, "tls.key")
+	certPath, keyPath, err := h.certWorkPaths(domain)
+	if err != nil {
+		return false, "cannot prepare certificate work directory: " + err.Error()
+	}
 	proxyEnv := ""
 	if useProxy && proxyURL != "" {
 		proxyEnv = fmt.Sprintf("export HTTPS_PROXY=%s HTTP_PROXY=%s ALL_PROXY=%s https_proxy=%s http_proxy=%s all_proxy=%s",
@@ -489,8 +490,10 @@ func (h *Handler) deleteACMETXTRecord(prov, zoneID, zoneName, recID string, cfg 
 
 func (h *Handler) issueCertViaDNS01(domain, email, prov, zoneID, zoneName string, cfg cfConfig, proxyURL string, useProxy bool) (bool, string) {
 	dir := h.store.DataDir()
-	certPath := filepath.Join(dir, "tls.crt")
-	keyPath := filepath.Join(dir, "tls.key")
+	certPath, keyPath, err := h.certWorkPaths(domain)
+	if err != nil {
+		return false, "cannot prepare certificate work directory: " + err.Error()
+	}
 
 	proxyEnv := ""
 	if useProxy && proxyURL != "" {
@@ -606,10 +609,22 @@ func listCertBundleFiles(domain string) []string {
 	return out
 }
 
+// certWorkPaths returns the per-domain scratch files that a fresh issuance writes to.
+// Issuance must never touch the panel's own tls.crt/tls.key in the data directory,
+// otherwise issuing a certificate for a subdomain would replace the panel's certificate.
+func (h *Handler) certWorkPaths(domain string) (string, string, error) {
+	dir := filepath.Join(h.store.DataDir(), "cert-work", filepath.Base(certBundleDir(domain)))
+	if err := os.MkdirAll(dir, 0700); err != nil {
+		return "", "", err
+	}
+	return filepath.Join(dir, "tls.crt"), filepath.Join(dir, "tls.key"), nil
+}
+
 func (h *Handler) finalizeCertBundle(domain string) error {
-	dir := h.store.DataDir()
-	certPath := filepath.Join(dir, "tls.crt")
-	keyPath := filepath.Join(dir, "tls.key")
+	certPath, keyPath, err := h.certWorkPaths(domain)
+	if err != nil {
+		return err
+	}
 	certPEM, err1 := os.ReadFile(certPath)
 	keyPEM, err2 := os.ReadFile(keyPath)
 	if err1 != nil || err2 != nil || len(certPEM) == 0 || len(keyPEM) == 0 {

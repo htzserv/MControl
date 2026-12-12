@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr" data-root="./">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>2. Installation and First Login · MControl Docs</title>
+<meta name="description" content="Run as root on the server that will host the panel:">
+<link rel="icon" type="image/svg+xml" href="favicon.svg">
+<link rel="stylesheet" href="assets/docs.css">
+</head>
+<body>
+<header class="topbar">
+  <button class="menu-btn" id="menu-btn" type="button" aria-label="Open navigation">☰</button>
+  <a class="brand" href="index.html">MControl <span>Docs</span></a>
+  <div class="spacer"></div>
+  <span class="ext">Self-hosted server, tunnel &amp; DNS control panel</span>
+</header>
+<div class="layout">
+  <nav class="sidebar" id="sidebar">
+    <div class="search">
+      <input id="search-input" type="search" placeholder="Search the docs" autocomplete="off" aria-label="Search the docs">
+      <span class="hint">/</span>
+    </div>
+    <div class="nav" id="nav">
+<a href="index.html">Home</a>
+<div class="nav-group">Getting started</div>
+<a href="01-overview.html">Overview &amp; features</a>
+<a href="02-installation.html" class="active">Installation</a>
+<a href="03-adding-servers.html">Adding servers</a>
+<a href="04-building-tunnels.html">Building tunnels</a>
+<div class="nav-group">Operations</div>
+<a href="05-monitoring.html">Monitoring</a>
+<a href="06-domains-and-dns.html">Domains &amp; DNS</a>
+<a href="07-ssl-certificates.html">SSL certificates</a>
+<div class="nav-group">Reference</div>
+<a href="08-troubleshooting.html">Troubleshooting</a>
+    </div>
+    <div class="results" id="search-results"></div>
+  </nav>
+  <div class="backdrop" id="backdrop" hidden></div>
+  <main>
+<h1 id="2-installation-and-first-login">2. Installation and First Login</h1>
+<h2 id="install-the-master">Install the Master</h2>
+<p>Run as <code>root</code> on the server that will host the panel:</p>
+<pre><code class="language-bash">bash &lt;(curl -fsSL https://raw.githubusercontent.com/htzserv/MControl/main/install.sh)
+</code></pre>
+<p>The installer detects the CPU architecture (<code>amd64</code> or <code>arm64</code>), creates the <code>mcontrol</code> systemd service, installs the <code>mcontrol</code> command, and falls back to a mirror if GitHub is slow or blocked.</p>
+<h3 id="non-interactive-install">Non-interactive install</h3>
+<p>Set variables before the command to choose the port, a secret web path, and the download source:</p>
+<pre><code class="language-bash">MC_PORT=8338 MC_WEB_PATH=/panel-x9k2 MC_SOURCE=mirror \
+  bash &lt;(curl -fsSL https://raw.githubusercontent.com/htzserv/MControl/main/install.sh)
+</code></pre>
+<table>
+<thead>
+<tr>
+<th>Variable</th>
+<th>Default</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>MC_PORT</code></td>
+<td><code>8338</code> (or random high port)</td>
+<td>Port the panel listens on</td>
+</tr>
+<tr>
+<td><code>MC_WEB_PATH</code></td>
+<td><code>/</code></td>
+<td>Secret URL prefix such as <code>/admin-7f2a</code>. Requests to the root return <code>404</code>.</td>
+</tr>
+<tr>
+<td><code>MC_SOURCE</code></td>
+<td><code>auto</code></td>
+<td><code>github</code>, <code>mirror</code>, or <code>beta</code></td>
+</tr>
+<tr>
+<td><code>MC_BIND</code></td>
+<td><code>0.0.0.0</code></td>
+<td>Bind address. Use <code>127.0.0.1</code> when a reverse proxy sits in front.</td>
+</tr>
+</tbody>
+</table>
+<h2 id="first-login-and-hardening">First login and hardening</h2>
+<ol>
+<li>Open <code>http(s)://&lt;master-ip&gt;:&lt;port&gt;&lt;web-path&gt;</code>.</li>
+<li>Set a strong admin password (14 characters or more).</li>
+<li>Enable <strong>TOTP 2FA</strong> under <strong>Settings ➔ Security</strong>.</li>
+<li>Keep the web path non-guessable.</li>
+<li>Issue HTTPS for the panel domain (see <a href="07-ssl-certificates.html">SSL certificates</a>).</li>
+</ol>
+<h2 id="check-the-service">Check the service</h2>
+<pre><code class="language-bash">systemctl status mcontrol
+journalctl -u mcontrol -f
+</code></pre>
+<h2 id="the-mcontrol-command">The <code>mcontrol</code> command</h2>
+<p>Run <code>mcontrol</code> to open the menu:</p>
+<table>
+<thead>
+<tr>
+<th>Option</th>
+<th>Action</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1 / 2 / 3</td>
+<td>Restart, start, stop the service</td>
+</tr>
+<tr>
+<td>4</td>
+<td>Show the last 40 log lines</td>
+</tr>
+<tr>
+<td>5</td>
+<td>Show current settings</td>
+</tr>
+<tr>
+<td>6</td>
+<td>Change the port</td>
+</tr>
+<tr>
+<td>7</td>
+<td>Change the web path</td>
+</tr>
+<tr>
+<td>8</td>
+<td>Disable 2FA</td>
+</tr>
+<tr>
+<td>9</td>
+<td>Remove HTTPS certificates and return to HTTP</td>
+</tr>
+<tr>
+<td>10</td>
+<td>Back up the data directory to <code>/root/mcontrol-backup-&lt;timestamp&gt;.tar.gz</code></td>
+</tr>
+<tr>
+<td>11</td>
+<td>Reset credentials</td>
+</tr>
+<tr>
+<td>12</td>
+<td>Reset panel settings</td>
+</tr>
+<tr>
+<td>13</td>
+<td>Update (SHA-256 verified)</td>
+</tr>
+<tr>
+<td>14</td>
+<td>Uninstall</td>
+</tr>
+</tbody>
+</table>
+<h3 id="update-sources-option-13">Update sources (option 13)</h3>
+<table>
+<thead>
+<tr>
+<th>#</th>
+<th>Source</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>Stable, Iran mirror</td>
+</tr>
+<tr>
+<td>2</td>
+<td>Stable, GitHub</td>
+</tr>
+<tr>
+<td>3</td>
+<td>Beta, Iran mirror</td>
+</tr>
+<tr>
+<td>4</td>
+<td>Beta, GitHub</td>
+</tr>
+</tbody>
+</table>
+<p>If an update fails with a <code>SHA-256 mismatch</code>, the file is not trusted. Choose a different source and try again.</p>
+<p>Next: <a href="03-adding-servers.html">Adding servers</a>.</p>
+<nav class="pager"><a class="prev " href="01-overview.html"><span class="label">Previous</span><span class="title">Overview &amp; features</span></a><a class="next next" href="03-adding-servers.html"><span class="label">Next</span><span class="title">Adding servers</span></a></nav>
+  </main>
+  <aside class="toc"><div class="label">On this page</div><div class="toc">
+<ul>
+<li><a href="#install-the-master">Install the Master</a><ul>
+<li><a href="#non-interactive-install">Non-interactive install</a></li>
+</ul>
+</li>
+<li><a href="#first-login-and-hardening">First login and hardening</a></li>
+<li><a href="#check-the-service">Check the service</a></li>
+<li><a href="#the-mcontrol-command">The mcontrol command</a><ul>
+<li><a href="#update-sources-option-13">Update sources (option 13)</a></li>
+</ul>
+</li>
+</ul>
+</div>
+</aside>
+</div>
+<script src="assets/docs.js"></script>
+</body>
+</html>

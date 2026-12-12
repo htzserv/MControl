@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr" data-root="./">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>7. SSL Certificates · MControl Docs</title>
+<meta name="description" content="MControl has two separate certificate flows. Knowing which one you need avoids mistakes.">
+<link rel="icon" type="image/svg+xml" href="favicon.svg">
+<link rel="stylesheet" href="assets/docs.css">
+</head>
+<body>
+<header class="topbar">
+  <button class="menu-btn" id="menu-btn" type="button" aria-label="Open navigation">☰</button>
+  <a class="brand" href="index.html">MControl <span>Docs</span></a>
+  <div class="spacer"></div>
+  <span class="ext">Self-hosted server, tunnel &amp; DNS control panel</span>
+</header>
+<div class="layout">
+  <nav class="sidebar" id="sidebar">
+    <div class="search">
+      <input id="search-input" type="search" placeholder="Search the docs" autocomplete="off" aria-label="Search the docs">
+      <span class="hint">/</span>
+    </div>
+    <div class="nav" id="nav">
+<a href="index.html">Home</a>
+<div class="nav-group">Getting started</div>
+<a href="01-overview.html">Overview &amp; features</a>
+<a href="02-installation.html">Installation</a>
+<a href="03-adding-servers.html">Adding servers</a>
+<a href="04-building-tunnels.html">Building tunnels</a>
+<div class="nav-group">Operations</div>
+<a href="05-monitoring.html">Monitoring</a>
+<a href="06-domains-and-dns.html">Domains &amp; DNS</a>
+<a href="07-ssl-certificates.html" class="active">SSL certificates</a>
+<div class="nav-group">Reference</div>
+<a href="08-troubleshooting.html">Troubleshooting</a>
+    </div>
+    <div class="results" id="search-results"></div>
+  </nav>
+  <div class="backdrop" id="backdrop" hidden></div>
+  <main>
+<h1 id="7-ssl-certificates">7. SSL Certificates</h1>
+<p>MControl has two separate certificate flows. Knowing which one you need avoids mistakes.</p>
+<table>
+<thead>
+<tr>
+<th>Flow</th>
+<th>Where</th>
+<th>Purpose</th>
+<th>Result</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Panel HTTPS</strong></td>
+<td><strong>Settings ➔ General ➔ Domain SSL</strong></td>
+<td>Secures the MControl panel itself</td>
+<td>Certificate is used by the panel after a restart</td>
+</tr>
+<tr>
+<td><strong>Get SSL</strong></td>
+<td><strong>Domains</strong> tab, the <strong>🔒 Get SSL</strong> button on a record, or <strong>Get SSL (.zip)</strong></td>
+<td>Issues a certificate for any DNS name, for example a node or a service</td>
+<td>Zip file downloaded to your computer</td>
+</tr>
+</tbody>
+</table>
+<p>Issuing a certificate through <strong>Get SSL</strong> does not change the panel's own certificate.</p>
+<h2 id="get-ssl-for-a-record-one-click">Get SSL for a record (one click)</h2>
+<ol>
+<li>Open the <strong>Domains</strong> tab.</li>
+<li>Find the record, for example <code>tr.example.com</code>.</li>
+<li>Click <strong>🔒 Get SSL</strong>.</li>
+<li>Wait for the log to finish. The zip downloads automatically.</li>
+</ol>
+<p>The zip contains:</p>
+<ul>
+<li><code>fullchain.pem</code>: the certificate chain.</li>
+<li><code>cert.pem</code>: the certificate.</li>
+<li><code>privkey.pem</code>: the private key. Keep this file private.</li>
+</ul>
+<p>The same files are also saved on the Master in <code>/root/cer/&lt;domain&gt;/</code> as <code>fullchain.key</code> and <code>pem.key</code>, for services such as Xray, 3x-ui, and Nginx.</p>
+<h2 id="get-ssl-for-any-domain">Get SSL for any domain</h2>
+<p>Click <strong>Get SSL (.zip)</strong> in the <strong>Domains</strong> tab to open the issuance window. Enter a domain, choose a challenge mode, and optionally enter an email. Use this for names that are not in your DNS list.</p>
+<h2 id="challenge-modes">Challenge modes</h2>
+<table>
+<thead>
+<tr>
+<th>Mode</th>
+<th>How it works</th>
+<th>Requirements</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>auto</strong> (default)</td>
+<td>Tries DNS-01 first when the domain is in a connected provider. Falls back to HTTP-01.</td>
+<td>Provider connected for DNS-01</td>
+</tr>
+<tr>
+<td><strong>dns</strong></td>
+<td>DNS-01 only. MControl creates and removes the <code>_acme-challenge</code> TXT record through the provider API.</td>
+<td>Provider connected and the zone managed in MControl</td>
+</tr>
+<tr>
+<td><strong>http</strong></td>
+<td>HTTP-01 with a standalone web server on port 80</td>
+<td>Port 80 free on the Master, and the name's A record pointing to the Master</td>
+</tr>
+</tbody>
+</table>
+<p>Use <strong>auto</strong> unless you have a reason not to. DNS-01 works without opening port 80, so it is the better choice when port 80 is busy.</p>
+<h2 id="routing-through-master-outbound">Routing through Master Outbound</h2>
+<p>If Let's Encrypt is blocked from the Master, enable <strong>Force Master Outbound proxy</strong> in the issuance window. Certificate requests then go through the outbound proxy. If the outbound service is not active, the request tries a direct connection.</p>
+<h2 id="where-files-are-stored">Where files are stored</h2>
+<table>
+<thead>
+<tr>
+<th>Item</th>
+<th>Location</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Downloadable bundle</td>
+<td><code>/root/cer/&lt;domain&gt;/</code> on the Master</td>
+</tr>
+<tr>
+<td>Work files during issuance</td>
+<td><code>&lt;data dir&gt;/cert-work/&lt;domain&gt;/</code>, overwritten by the next issuance for the same name</td>
+</tr>
+<tr>
+<td>Panel certificate</td>
+<td><code>&lt;data dir&gt;/tls.crt</code> and <code>tls.key</code> (used only by panel HTTPS)</td>
+</tr>
+</tbody>
+</table>
+<p>Issuing a certificate for a node or service never overwrites the panel's own certificate.</p>
+<h2 id="storage-box">Storage Box</h2>
+<p>Store certificates you need on other servers in the <strong>Storage Box</strong> on the Master. Upload the file, then use <strong>Copy to Servers</strong> to copy it to <code>/root</code> (or another path) on any number of nodes. The Storage Box limit is 50 MB per file.</p>
+<h2 id="panel-https">Panel HTTPS</h2>
+<ol>
+<li>Point the panel domain's DNS record at the Master.</li>
+<li>Keep port 80 free on the Master.</li>
+<li>Open <strong>Settings ➔ General ➔ Domain SSL</strong>, enter the domain and email, and click <strong>Issue</strong>. The email defaults to <code>admin@&lt;domain&gt;</code>.</li>
+<li>Restart the panel to use the new certificate.</li>
+</ol>
+<p>To use your own certificate, place <code>tls.crt</code> and <code>tls.key</code> in the data directory and restart. To go back to plain HTTP, use CLI option 9.</p>
+<h2 id="renewal">Renewal</h2>
+<p>Certificates from Let's Encrypt last 90 days. Re-run <strong>Get SSL</strong> for the same name before expiry. After renewal, download the zip again, or use <strong>Copy to Servers</strong>, to update the copies on your nodes.</p>
+<p>Next: <a href="08-troubleshooting.html">Troubleshooting</a>.</p>
+<nav class="pager"><a class="prev " href="06-domains-and-dns.html"><span class="label">Previous</span><span class="title">Domains &amp; DNS</span></a><a class="next next" href="08-troubleshooting.html"><span class="label">Next</span><span class="title">Troubleshooting</span></a></nav>
+  </main>
+  <aside class="toc"><div class="label">On this page</div><div class="toc">
+<ul>
+<li><a href="#get-ssl-for-a-record-one-click">Get SSL for a record (one click)</a></li>
+<li><a href="#get-ssl-for-any-domain">Get SSL for any domain</a></li>
+<li><a href="#challenge-modes">Challenge modes</a></li>
+<li><a href="#routing-through-master-outbound">Routing through Master Outbound</a></li>
+<li><a href="#where-files-are-stored">Where files are stored</a></li>
+<li><a href="#storage-box">Storage Box</a></li>
+<li><a href="#panel-https">Panel HTTPS</a></li>
+<li><a href="#renewal">Renewal</a></li>
+</ul>
+</div>
+</aside>
+</div>
+<script src="assets/docs.js"></script>
+</body>
+</html>
