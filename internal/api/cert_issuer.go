@@ -344,6 +344,20 @@ DOM=%s
 MAIL=%s
 CRT=%s
 KEY=%s
+# certbot talks to Let's Encrypt with python-requests. When traffic goes through
+# the SOCKS5 proxy, requests needs PySocks, otherwise it fails with
+# "InvalidSchema: Missing dependencies for SOCKS support".
+ensure_socks_support() {
+  python3 -c "import socks" >/dev/null 2>&1 && return 0
+  if command -v apt-get >/dev/null 2>&1; then
+    DEBIAN_FRONTEND=noninteractive apt-get install -y -qq python3-socks >/dev/null 2>&1 || true
+  elif command -v dnf >/dev/null 2>&1; then
+    dnf install -y -q python3-PySocks >/dev/null 2>&1 || true
+  elif command -v yum >/dev/null 2>&1; then
+    yum install -y -q python3-PySocks >/dev/null 2>&1 || true
+  fi
+  python3 -c "import socks" >/dev/null 2>&1 || python3 -m pip install -q --disable-pip-version-check --break-system-packages PySocks >/dev/null 2>&1 || true
+}
 if ! command -v certbot >/dev/null 2>&1; then
   if command -v apt-get >/dev/null 2>&1; then
     DEBIAN_FRONTEND=noninteractive apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq certbot >/dev/null
@@ -354,6 +368,7 @@ if ! command -v certbot >/dev/null 2>&1; then
   fi
 fi
 if command -v certbot >/dev/null 2>&1; then
+  ensure_socks_support
   certbot certonly --standalone --non-interactive --agree-tos --email "$MAIL" -d "$DOM" --keep-until-expiring --preferred-challenges http
   cp -f "/etc/letsencrypt/live/$DOM/fullchain.pem" "$CRT"
   cp -f "/etc/letsencrypt/live/$DOM/privkey.pem" "$KEY"
@@ -567,6 +582,20 @@ DOM=%s
 MAIL=%s
 CRT=%s
 KEY=%s
+# certbot talks to Let's Encrypt with python-requests. When traffic goes through
+# the SOCKS5 proxy, requests needs PySocks, otherwise it fails with
+# "InvalidSchema: Missing dependencies for SOCKS support".
+ensure_socks_support() {
+  python3 -c "import socks" >/dev/null 2>&1 && return 0
+  if command -v apt-get >/dev/null 2>&1; then
+    DEBIAN_FRONTEND=noninteractive apt-get install -y -qq python3-socks >/dev/null 2>&1 || true
+  elif command -v dnf >/dev/null 2>&1; then
+    dnf install -y -q python3-PySocks >/dev/null 2>&1 || true
+  elif command -v yum >/dev/null 2>&1; then
+    yum install -y -q python3-PySocks >/dev/null 2>&1 || true
+  fi
+  python3 -c "import socks" >/dev/null 2>&1 || python3 -m pip install -q --disable-pip-version-check --break-system-packages PySocks >/dev/null 2>&1 || true
+}
 if ! command -v certbot >/dev/null 2>&1; then
   if command -v apt-get >/dev/null 2>&1; then
     DEBIAN_FRONTEND=noninteractive apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq certbot >/dev/null
@@ -576,6 +605,7 @@ if ! command -v certbot >/dev/null 2>&1; then
     yum install -y -q certbot >/dev/null
   fi
 fi
+ensure_socks_support
 certbot certonly --manual --preferred-challenges dns --non-interactive --agree-tos --email "$MAIL" -d "$DOM" \
   --manual-auth-hook %s --manual-cleanup-hook %s
 cp -f "/etc/letsencrypt/live/$DOM/fullchain.pem" "$CRT"
