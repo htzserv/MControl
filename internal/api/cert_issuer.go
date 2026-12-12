@@ -12,7 +12,6 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -85,7 +84,7 @@ func certBundleDir(domain string) string {
 }
 
 func (h *Handler) outboundProxyActive() (bool, string) {
-	cfg := h.loadOutboundConfig()
+	cfg := h.loadOutboundCfg()
 	if !cfg.Enabled || cfg.ActiveNodeID == "" {
 		return false, ""
 	}
@@ -413,7 +412,7 @@ func (h *Handler) createACMETXTRecord(prov, zoneID, zoneName, fqdn, txtVal strin
 
 	zid := zoneID
 	if zid == "" {
-		rawZ, codeZ, errZ := h.cfHTTPDo("GET", "https://api.cloudflare.com/client/v4/zones?name="+url.QueryEscape(zoneName), cfg, nil)
+		rawZ, codeZ, errZ := h.cfHTTPDoCode("GET", "https://api.cloudflare.com/client/v4/zones?name="+url.QueryEscape(zoneName), cfg, nil)
 		if errZ != nil {
 			return "", errZ
 		}
@@ -439,7 +438,7 @@ func (h *Handler) createACMETXTRecord(prov, zoneID, zoneName, fqdn, txtVal strin
 		"ttl":     120,
 		"proxied": false,
 	}
-	raw, code, err := h.cfHTTPDo("POST", u, cfg, payload)
+	raw, code, err := h.cfHTTPDoCode("POST", u, cfg, payload)
 	if err != nil {
 		return "", err
 	}
@@ -469,7 +468,7 @@ func (h *Handler) deleteACMETXTRecord(prov, zoneID, zoneName, recID string, cfg 
 		return
 	}
 	if zoneID == "" && zoneName != "" {
-		rawZ, codeZ, errZ := h.cfHTTPDo("GET", "https://api.cloudflare.com/client/v4/zones?name="+url.QueryEscape(zoneName), cfg, nil)
+		rawZ, codeZ, errZ := h.cfHTTPDoCode("GET", "https://api.cloudflare.com/client/v4/zones?name="+url.QueryEscape(zoneName), cfg, nil)
 		if errZ == nil && codeZ >= 200 && codeZ < 300 {
 			var zRes struct {
 				Result []struct {
@@ -484,7 +483,7 @@ func (h *Handler) deleteACMETXTRecord(prov, zoneID, zoneName, recID string, cfg 
 	}
 	if zoneID != "" {
 		u := fmt.Sprintf("https://api.cloudflare.com/client/v4/zones/%s/dns_records/%s", url.PathEscape(zoneID), url.PathEscape(recID))
-		_, _, _ = h.cfHTTPDo("DELETE", u, cfg, nil)
+		_, _, _ = h.cfHTTPDoCode("DELETE", u, cfg, nil)
 	}
 }
 

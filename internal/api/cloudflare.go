@@ -165,6 +165,12 @@ func (h *Handler) saveCFCache(c cfCache) {
 }
 
 func (h *Handler) cfHTTPDo(method, urlStr string, cfg cfConfig, payload any) ([]byte, error) {
+	raw, _, err := h.cfHTTPDoCode(method, urlStr, cfg, payload)
+	return raw, err
+}
+
+// cfHTTPDoCode performs a Cloudflare API call and also returns the HTTP status code.
+func (h *Handler) cfHTTPDoCode(method, urlStr string, cfg cfConfig, payload any) ([]byte, int, error) {
 	var bodyBytes []byte
 	if payload != nil {
 		bodyBytes, _ = json.Marshal(payload)
@@ -194,22 +200,23 @@ func (h *Handler) cfHTTPDo(method, urlStr string, cfg cfConfig, payload any) ([]
 				raw, rerr := io.ReadAll(io.LimitReader(resp.Body, 10<<20))
 				resp.Body.Close()
 				if rerr == nil {
-					return raw, nil
+					return raw, resp.StatusCode, nil
 				}
 			}
 		}
 	}
 	req, err := buildReq()
 	if err != nil {
-		return nil, err
+		return nil, 0, err
 	}
 	client := updater.MakeHTTPClient(15*time.Second, "")
 	resp, err := client.Do(req)
 	if err != nil {
-		return nil, err
+		return nil, 0, err
 	}
 	defer resp.Body.Close()
-	return io.ReadAll(io.LimitReader(resp.Body, 10<<20))
+	raw, err := io.ReadAll(io.LimitReader(resp.Body, 10<<20))
+	return raw, resp.StatusCode, err
 }
 
 func (h *Handler) arvanHTTPDo(method, urlStr, apiKey string, payload any) ([]byte, int, error) {
