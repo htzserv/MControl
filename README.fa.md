@@ -10,7 +10,7 @@
 [![PWA](https://img.shields.io/badge/PWA-Standalone_Ready-10b981?style=for-the-badge)](./web/manifest.json)
 [![Android](https://img.shields.io/badge/Android-APK-3DDC84?style=for-the-badge&logo=android&logoColor=white)](./app)
 
-[🇺🇸 English README](./README.md) • [مستندات جامع فارسی](./docs/DOCS.fa.md) • [Full Docs (EN)](./docs/DOCS.md) • [مرجع API](./docs/API-REFERENCE.md) • [تغییرات نسخه‌ها](./CHANGELOG.md)
+[🇺🇸 English README](./README.md) • [Documentation (EN)](./docs/README.md) • [تغییرات نسخه‌ها](./CHANGELOG.md)
 
 </div>
 
@@ -176,10 +176,7 @@ bash <(curl -fsSL https://c107328.parspack.net/c107328/MControl/install.sh) --mi
 
 ## مستندات تکمیلی
 
-- [مستندات جامع فنی و کاربری (فارسی)](./docs/DOCS.fa.md)
-- [Full Technical & Operational Guide (English)](./docs/DOCS.md)
-- [مرجع کامل اندپوینت‌های API](./docs/API-REFERENCE.md)
-- [وب‌سایت تعاملی مستندات](./docs-site/index.html)
+- [Documentation (English)](./docs/README.md)
 - [تاریخچه تغییرات نسخه‌ها (Changelog)](./CHANGELOG.md)
 
 </div>

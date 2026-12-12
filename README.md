@@ -10,7 +10,7 @@
 [![PWA](https://img.shields.io/badge/PWA-Standalone_Ready-10b981?style=for-the-badge)](./web/manifest.json)
 [![Android](https://img.shields.io/badge/Android-APK-3DDC84?style=for-the-badge&logo=android&logoColor=white)](./app)
 
-[🇮🇷 نسخه فارسی (Persian README)](./README.fa.md) • [Full Engineering Docs (EN)](./docs/DOCS.md) • [مستندات جامع (FA)](./docs/DOCS.fa.md) • [API Reference](./docs/API-REFERENCE.md) • [Changelog](./CHANGELOG.md)
+[🇮🇷 نسخه فارسی (Persian README)](./README.fa.md) • [Documentation](./docs/README.md) • [Changelog](./CHANGELOG.md)
 
 </div>
 
@@ -145,8 +145,10 @@ All engines ship with full **32 MB BBR + `fq` + TCP/UDP kernel tuning** (`tcp_rm
 
 ## Documentation
 
-* [Full Technical & Operational Guide (English)](./docs/DOCS.md)
-* [مستندات جامع فنی و کاربری (فارسی)](./docs/DOCS.fa.md)
-* [REST API Reference](./docs/API-REFERENCE.md)
-* [Interactive Documentation Site](./docs-site/index.html)
+* [Documentation index](./docs/README.md)
+* [Overview](./docs/01-overview.md)
+* [Adding Servers](./docs/02-adding-servers.md)
+* [Creating Tunnels](./docs/03-creating-tunnels.md)
+* [Domains and DNS](./docs/04-domains-dns.md)
+* [Other Features](./docs/05-other-features.md)
 * [Release Changelog](./CHANGELOG.md)
