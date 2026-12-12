@@ -266,6 +266,20 @@ func (h *Handler) handleServerReplaceLiveStart(w http.ResponseWriter, r *http.Re
 			State:   "pending",
 		},
 	}
+	sbPushes := h.existingStorageBoxPushes(id)
+	if len(sbPushes) > 0 && oldSrv.Host != req.Host {
+		nItems := 0
+		for _, p := range sbPushes {
+			nItems += len(p.Files)
+		}
+		steps = append(steps, ServerReplaceStep{
+			Key:     "srv_files",
+			Kind:    "server",
+			Title:   fmt.Sprintf("Copy %d Storage Box item(s) previously pushed to this server", nItems),
+			TitleFa: fmt.Sprintf("کپی %d فایل/پوشه‌ی Storage Box که قبلاً به این سرور داده شده بود", nItems),
+			State:   "pending",
+		})
+	}
 	if req.UpdateDomains {
 		if len(matchedRecs) == 0 {
 			steps = append(steps, ServerReplaceStep{
@@ -499,6 +513,41 @@ func (h *Handler) executeServerReplaceLiveJob(
 				updatedSrv = freshSrv
 			}
 		}
+	}
+
+	// Step 1b2: re-send Storage Box files that master previously pushed to this server
+	if endpointChanged && updatedSrv != nil {
+		if pushes := h.existingStorageBoxPushes(id); len(pushes) > 0 {
+			setStep("srv_files", "running", "")
+			updJob(func(j *ServerReplaceJob) {
+				j.Stage = "Copying Storage Box files to the new server..."
+				j.StageFa = "در حال کپی فایل‌های Storage Box روی سرور جدید..."
+			})
+			copied, failMsg := 0, ""
+			for _, p := range pushes {
+				res, _, _, _, perr := h.storageBoxPush(p.Files, []int64{id}, p.DestDir)
+				if perr != nil {
+					failMsg = perr.Error()
+					continue
+				}
+				for _, r := range res {
+					copied += r.Copied
+					if !r.OK && failMsg == "" {
+						failMsg = r.Error
+					}
+				}
+			}
+			if failMsg != "" {
+				setStep("srv_files", "failed", fmt.Sprintf("%d file(s) copied; error: %s", copied, failMsg))
+				warnErrs = append(warnErrs, "Storage Box files: "+failMsg)
+			} else {
+				setStep("srv_files", "done", fmt.Sprintf("%d file(s) copied", copied))
+			}
+		} else {
+			setStep("srv_files", "skipped", "No Storage Box files to copy")
+		}
+	} else {
+		setStep("srv_files", "skipped", "")
 	}
 
 	// Step 1c (FAST STAGE 1): Install ONLY the engine(s) actively used on this server; queue remaining engines & prereqs in background!
