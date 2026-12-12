@@ -2,6 +2,7 @@ package api
 
 import (
 	"encoding/base64"
+	"encoding/json"
 	"fmt"
 	"io"
 	"net/http"
@@ -306,7 +307,37 @@ func (h *Handler) handleStorageBoxPush(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusBadRequest, "select at least one target server")
 		return
 	}
-	destDir := strings.TrimSpace(req.DestDir)
+	results, nFiles, destDir, status, perr := h.storageBoxPush(req.Files, req.ServerIDs, req.DestDir)
+	if perr != nil {
+		fail(w, status, perr.Error())
+		return
+	}
+	okSrvs := 0
+	for _, x := range results {
+		if x.OK {
+			okSrvs++
+		}
+	}
+	writeJSON(w, http.StatusOK, map[string]any{
+		"ok":       okSrvs > 0,
+		"dest_dir": destDir,
+		"ok_count": okSrvs,
+		"total":    len(results),
+		"results":  results,
+		"message":  fmt.Sprintf("Copied %d file(s) to %d/%d server(s) (%s)", nFiles, okSrvs, len(results), destDir),
+	})
+}
+
+type sbPushResult struct {
+	ServerID   int64  `json:"server_id"`
+	ServerName string `json:"server_name"`
+	OK         bool   `json:"ok"`
+	Copied     int    `json:"copied"`
+	Error      string `json:"error,omitempty"`
+}
+
+func (h *Handler) storageBoxPush(files []string, serverIDs []int64, rawDest string) ([]sbPushResult, int, string, int, error) {
+	destDir := strings.TrimSpace(rawDest)
 	if destDir == "" {
 		destDir = "/root"
 	}
@@ -321,7 +352,7 @@ func (h *Handler) handleStorageBoxPush(w http.ResponseWriter, r *http.Request) {
 		Mode    string
 	}
 	dir := h.storageBoxDir()
-	loaded := make([]loadedFile, 0, len(req.Files))
+	loaded := make([]loadedFile, 0, len(files))
 	emptyDirs := []string{}
 	seenRel := map[string]bool{}
 
@@ -346,17 +377,15 @@ func (h *Handler) handleStorageBoxPush(w http.ResponseWriter, r *http.Request) {
 		return nil
 	}
 
-	for _, fn := range req.Files {
+	for _, fn := range files {
 		clean, err := sanitizeStorageBoxPath(fn)
 		if err != nil {
-			fail(w, http.StatusBadRequest, "invalid item: "+fn)
-			return
+			return nil, 0, destDir, http.StatusBadRequest, fmt.Errorf("invalid item: %s", fn)
 		}
 		fullP := filepath.Join(dir, filepath.FromSlash(clean))
 		info, serr := os.Stat(fullP)
 		if serr != nil {
-			fail(w, http.StatusNotFound, "item not found in Storage Box: "+clean)
-			return
+			return nil, 0, destDir, http.StatusNotFound, fmt.Errorf("item not found in Storage Box: %s", clean)
 		}
 		if info.IsDir() {
 			emptyDirs = append(emptyDirs, clean)
@@ -383,29 +412,21 @@ func (h *Handler) handleStorageBoxPush(w http.ResponseWriter, r *http.Request) {
 				return nil
 			})
 			if walkErr != nil {
-				fail(w, http.StatusRequestEntityTooLarge, walkErr.Error())
-				return
+				return nil, 0, destDir, http.StatusRequestEntityTooLarge, walkErr
 			}
 		} else {
 			if aerr := addOneFile(clean, fullP); aerr != nil {
-				fail(w, http.StatusRequestEntityTooLarge, aerr.Error())
-				return
+				return nil, 0, destDir, http.StatusRequestEntityTooLarge, aerr
 			}
 		}
 	}
 
-	type pushResult struct {
-		ServerID   int64  `json:"server_id"`
-		ServerName string `json:"server_name"`
-		OK         bool   `json:"ok"`
-		Copied     int    `json:"copied"`
-		Error      string `json:"error,omitempty"`
-	}
+	type pushResult = sbPushResult
 
-	results := make([]pushResult, len(req.ServerIDs))
+	results := make([]pushResult, len(serverIDs))
 	var wg sync.WaitGroup
 	sem := make(chan struct{}, 6)
-	for i, sid := range req.ServerIDs {
+	for i, sid := range serverIDs {
 		idx, serverID := i, sid
 		wg.Add(1)
 		sem <- struct{}{}
@@ -531,18 +552,77 @@ func (h *Handler) handleStorageBoxPush(w http.ResponseWriter, r *http.Request) {
 	}
 	wg.Wait()
 
-	okSrvs := 0
 	for _, x := range results {
-		if x.OK {
-			okSrvs++
+		if x.OK && x.ServerID != 0 {
+			h.recordStorageBoxPush(x.ServerID, destDir, files)
 		}
 	}
-	writeJSON(w, http.StatusOK, map[string]any{
-		"ok":       okSrvs > 0,
-		"dest_dir": destDir,
-		"ok_count": okSrvs,
-		"total":    len(results),
-		"results":  results,
-		"message":  fmt.Sprintf("Copied %d file(s) to %d/%d server(s) (%s)", len(loaded), okSrvs, len(results), destDir),
-	})
+	return results, len(loaded), destDir, http.StatusOK, nil
+}
+
+type sbPushRecord struct {
+	DestDir string   `json:"dest_dir"`
+	Files   []string `json:"files"`
+}
+
+var sbHistoryMu sync.Mutex
+
+func sbHistoryKey(serverID int64) string { return "sb_push_" + strconv.FormatInt(serverID, 10) }
+
+func (h *Handler) loadStorageBoxPushes(serverID int64) []sbPushRecord {
+	var recs []sbPushRecord
+	if raw := h.store.GetSetting(sbHistoryKey(serverID)); raw != "" {
+		_ = json.Unmarshal([]byte(raw), &recs)
+	}
+	return recs
+}
+
+func (h *Handler) recordStorageBoxPush(serverID int64, destDir string, files []string) {
+	sbHistoryMu.Lock()
+	defer sbHistoryMu.Unlock()
+	recs := h.loadStorageBoxPushes(serverID)
+	idx := -1
+	for i := range recs {
+		if recs[i].DestDir == destDir {
+			idx = i
+			break
+		}
+	}
+	if idx < 0 {
+		recs = append(recs, sbPushRecord{DestDir: destDir})
+		idx = len(recs) - 1
+	}
+	have := map[string]bool{}
+	for _, f := range recs[idx].Files {
+		have[f] = true
+	}
+	for _, f := range files {
+		clean, err := sanitizeStorageBoxPath(f)
+		if err != nil || have[clean] {
+			continue
+		}
+		have[clean] = true
+		recs[idx].Files = append(recs[idx].Files, clean)
+	}
+	if b, err := json.Marshal(recs); err == nil {
+		_ = h.store.SetSetting(sbHistoryKey(serverID), string(b))
+	}
+}
+
+// existingStorageBoxPushes returns the recorded pushes for a server, dropping items that no longer exist in the Storage Box.
+func (h *Handler) existingStorageBoxPushes(serverID int64) []sbPushRecord {
+	dir := h.storageBoxDir()
+	var out []sbPushRecord
+	for _, rec := range h.loadStorageBoxPushes(serverID) {
+		kept := sbPushRecord{DestDir: rec.DestDir}
+		for _, f := range rec.Files {
+			if _, err := os.Stat(filepath.Join(dir, filepath.FromSlash(f))); err == nil {
+				kept.Files = append(kept.Files, f)
+			}
+		}
+		if len(kept.Files) > 0 {
+			out = append(out, kept)
+		}
+	}
+	return out
 }
