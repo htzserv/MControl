@@ -15044,10 +15044,10 @@ body[data-navx="bottom"] #nav-compact-gear {
 #nav-compact-menu {
   position: fixed;
   z-index: 1120;
-  width: 292px;
+  width: 246px;
   max-width: calc(100vw - 20px);
-  padding: 10px;
-  border-radius: min(var(--rc, 18px), 20px);
+  padding: 6px;
+  border-radius: min(var(--rc, 14px), 16px);
   background: color-mix(in srgb, var(--card) 93%, transparent);
   border: var(--bw, 1px) solid var(--border);
   backdrop-filter: blur(var(--blur, 18px)) saturate(150%);
@@ -15059,7 +15059,7 @@ body[data-navx="bottom"] #nav-compact-gear {
   transition: opacity .2s ease, transform .24s cubic-bezier(.22, 1, .36, 1);
   display: flex;
   flex-direction: column;
-  gap: 5px;
+  gap: 2px;
 }
 #nav-compact-menu.open {
   opacity: 1;
@@ -15071,15 +15071,15 @@ body[data-navx="bottom"] #nav-compact-gear {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
+  gap: 6px;
   width: 100%;
-  padding: 8px 10px;
-  border-radius: 12px;
+  padding: 5px 8px;
+  border-radius: 9px;
   border: 1px solid transparent;
   background: transparent;
   color: var(--text);
   font-family: inherit;
-  font-size: .78rem;
+  font-size: .73rem;
   font-weight: 700;
   text-align: start;
 }
@@ -15101,13 +15101,13 @@ body[data-navx="bottom"] #nav-compact-gear {
 .ncm-l {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
   min-width: 0;
 }
 .ncm-ico {
-  width: 24px;
-  height: 24px;
-  border-radius: 8px;
+  width: 20px;
+  height: 20px;
+  border-radius: 6px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -15115,21 +15115,21 @@ body[data-navx="bottom"] #nav-compact-gear {
   flex-shrink: 0;
 }
 .ncm-ico svg {
-  width: 14px;
-  height: 14px;
+  width: 12px;
+  height: 12px;
 }
 .ncm-r {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 4px;
   flex-shrink: 0;
-  font-size: .71rem;
+  font-size: .66rem;
   color: var(--muted);
 }
 .ncm-pill {
-  padding: 2px 7px;
+  padding: 1px 6px;
   border-radius: 999px;
-  font-size: .68rem;
+  font-size: .64rem;
   font-weight: 800;
   background: color-mix(in srgb, var(--row) 90%, transparent);
   border: 1px solid color-mix(in srgb, var(--border) 80%, transparent);
@@ -15154,9 +15154,9 @@ body[data-navx="bottom"] #nav-compact-gear {
 .ncm-seg {
   display: inline-flex;
   align-items: center;
-  gap: 3px;
+  gap: 2px;
   padding: 2px;
-  border-radius: 10px;
+  border-radius: 8px;
   background: color-mix(in srgb, var(--row) 92%, transparent);
   border: 1px solid color-mix(in srgb, var(--border) 78%, transparent);
 }
@@ -15165,10 +15165,10 @@ body[data-navx="bottom"] #nav-compact-gear {
   background: transparent;
   color: var(--muted);
   font-family: inherit;
-  font-size: .68rem;
+  font-size: .64rem;
   font-weight: 800;
-  padding: 4px 8px;
-  border-radius: 8px;
+  padding: 3px 6px;
+  border-radius: 6px;
   cursor: pointer;
   display: inline-flex;
   align-items: center;
@@ -15185,8 +15185,8 @@ body[data-navx="bottom"] #nav-compact-gear {
   box-shadow: 0 2px 8px color-mix(in srgb, var(--accent) 42%, transparent);
 }
 .ncm-switch {
-  width: 34px;
-  height: 19px;
+  width: 28px;
+  height: 16px;
   border-radius: 999px;
   background: color-mix(in srgb, var(--muted) 32%, var(--row));
   border: 1px solid color-mix(in srgb, var(--border) 85%, transparent);
@@ -15198,8 +15198,8 @@ body[data-navx="bottom"] #nav-compact-gear {
   position: absolute;
   top: 2px;
   inset-inline-start: 2px;
-  width: 13px;
-  height: 13px;
+  width: 10px;
+  height: 10px;
   border-radius: 50%;
   background: #fff;
   box-shadow: 0 1px 4px rgba(0, 0, 0, .35);
@@ -15210,10 +15210,10 @@ body[data-navx="bottom"] #nav-compact-gear {
   border-color: var(--accent);
 }
 .ncm-switch.on::after {
-  transform: translateX(15px);
+  transform: translateX(12px);
 }
 body[dir="rtl"] .ncm-switch.on::after {
-  transform: translateX(-15px);
+  transform: translateX(-12px);
 }
 </style>
 </head>
@@ -36406,8 +36406,8 @@ function positionNavCompactMenu(menu, gearBtn) {
   const rect = gearBtn.getBoundingClientRect();
   const vw = window.innerWidth;
   const vh = window.innerHeight;
-  const mw = menu.offsetWidth || 292;
-  const mh = menu.offsetHeight || 360;
+  const mw = menu.offsetWidth || 246;
+  const mh = menu.offsetHeight || 276;
   const navx = document.body.getAttribute('data-navx') || '';
   const rtl = (document.body.getAttribute('dir') === 'rtl');
 
