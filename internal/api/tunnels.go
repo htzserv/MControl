@@ -1,18 +1,24 @@
 package api
 
 import (
+	"crypto/ecdh"
 	"crypto/rand"
+	"crypto/rsa"
 	"crypto/sha256"
+	"crypto/x509"
+	"crypto/x509/pkix"
 	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
+	"encoding/pem"
 	"fmt"
-	"math"
-	"regexp"
-	"strconv"
 	"log"
+	"math"
+	"math/big"
 	"net"
 	"net/http"
+	"regexp"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -25,6 +31,56 @@ func randTunnelToken() string {
 	b := make([]byte, 12)
 	_, _ = rand.Read(b)
 	return hex.EncodeToString(b)
+}
+
+// ratholeNoiseKeypair derives a deterministic RFC 7748 X25519 keypair from the tunnel token
+// encoded in standard Base64 (matching `rathole --genkey` / Noise_NK_25519_ChaChaPoly_BLAKE2s).
+func ratholeNoiseKeypair(token string) (string, string) {
+	seed := sha256.Sum256([]byte("mc-rathole-noise-v1:" + token))
+	seed[0] &= 248
+	seed[31] &= 127
+	seed[31] |= 64
+	priv, err := ecdh.X25519().NewPrivateKey(seed[:])
+	if err != nil {
+		return "", ""
+	}
+	return base64.StdEncoding.EncodeToString(priv.Bytes()), base64.StdEncoding.EncodeToString(priv.PublicKey().Bytes())
+}
+
+// ratholeSelfSignedTLS generates a self-signed RSA-2048 CA/server certificate + key PEM pair
+// for Rathole TLS / WSS transports (compatible with both native-tls/OpenSSL and rustls/p12).
+func ratholeSelfSignedTLS(sni string) (certPEM, keyPEM string, err error) {
+	sni = strings.TrimSpace(sni)
+	if sni == "" {
+		sni = "www.cloudflare.com"
+	}
+	key, err := rsa.GenerateKey(rand.Reader, 2048)
+	if err != nil {
+		return "", "", err
+	}
+	serialLimit := new(big.Int).Lsh(big.NewInt(1), 128)
+	serial, err := rand.Int(rand.Reader, serialLimit)
+	if err != nil {
+		serial = big.NewInt(time.Now().UnixNano())
+	}
+	tmpl := &x509.Certificate{
+		SerialNumber:          serial,
+		Subject:               pkix.Name{CommonName: sni},
+		NotBefore:             time.Now().Add(-24 * time.Hour),
+		NotAfter:              time.Now().AddDate(10, 0, 0),
+		KeyUsage:              x509.KeyUsageDigitalSignature | x509.KeyUsageKeyEncipherment | x509.KeyUsageCertSign,
+		ExtKeyUsage:           []x509.ExtKeyUsage{x509.ExtKeyUsageServerAuth},
+		BasicConstraintsValid: true,
+		IsCA:                  true,
+		DNSNames:              []string{sni},
+	}
+	der, err := x509.CreateCertificate(rand.Reader, tmpl, tmpl, &key.PublicKey, key)
+	if err != nil {
+		return "", "", err
+	}
+	cPEM := pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: der})
+	kPEM := pem.EncodeToMemory(&pem.Block{Type: "RSA PRIVATE KEY", Bytes: x509.MarshalPKCS1PrivateKey(key)})
+	return string(cPEM), string(kPEM), nil
 }
 
 type tunnelLivePing struct {
@@ -209,20 +265,23 @@ mc_ping_avg() {
   echo "$ms"
 }
 mc_tcp_health() {
-  local port="$1"
-  [ -z "$port" ] || [ "$port" -le 0 ] 2>/dev/null && { echo "0|"; return 0; }
-  ss -Htin state established "( sport = :$port or dport = :$port )" 2>/dev/null | awk '
-    BEGIN { healthy=0; n=0; in_rec=0; rem=""; rtt=0; dead=0 }
+  local port="$1" max_idle="${2:-35000}"
+  [ -z "$port" ] || [ "$port" -le 0 ] 2>/dev/null && { echo "0||0"; return 0; }
+  ss -Htin state established "( sport = :$port or dport = :$port )" 2>/dev/null | awk -v max_idle="$max_idle" '
+    BEGIN { healthy=0; alive=0; n=0; in_rec=0; rem=""; rtt=0; dead=0; stale=0 }
     function flush() {
       if (!in_rec) return
       if (!dead) {
-        healthy++
+        alive++
         if (rtt > 0.05 && rtt < 5000) vals[++n] = rtt
+        if (!stale) {
+          healthy++
+        }
       }
     }
     /^[^ \t]/ {
       flush()
-      in_rec = 1; rtt = 0; dead = 0
+      in_rec = 1; rtt = 0; dead = 0; stale = 0
       rem = $5
       if (rem ~ /^(127\.|\[::1\]|::1:)/) dead = 1
       next
@@ -233,7 +292,7 @@ mc_tcp_health() {
           t = $i; sub(/^rtt:/, "", t); split(t, a, "/"); rtt = a[1] + 0
         } else if ($i ~ /^lastrcv:/) {
           t = $i; sub(/^lastrcv:/, "", t)
-          if ((t + 0) > 35000) dead = 1
+          if ((t + 0) > (max_idle + 0)) stale = 1
         } else if ($i ~ /^retrans:/) {
           t = $i; sub(/^retrans:/, "", t); split(t, a, "/")
           if ((a[1] + 0) >= 3) dead = 1
@@ -254,7 +313,7 @@ mc_tcp_health() {
         }
         med = sprintf("%.1f", vals[int((n + 1) / 2)])
       }
-      printf "%d|%s\n", healthy, med
+      printf "%d|%s|%d\n", healthy, med, alive
     }'
 }
 mc_kern_peer_ip() {
@@ -342,7 +401,7 @@ mc_read_uptime() {
   echo "$sec"
 }
 mc_check_conn() {
-  local st="$1" eng="$2" tr="$3" dev="$4" port="$5" tgt="$6" rhost="$7" ms="$8" drx="$9" dtx="${10}" est_in="${11:-0}"
+  local st="$1" eng="$2" tr="$3" dev="$4" port="$5" tgt="$6" rhost="$7" ms="$8" drx="$9" dtx="${10}" est_in="${11:-0}" rh_alive="${12:-0}" exp_ports="${13:-0}" rh_miss="${14:-0}" rh_cw="${15:-0}"
   if [ "$st" != "active" ]; then
     if [ "$eng" = "gre" ] || [ "$eng" = "ip6gre" ] || [ "$eng" = "ipip" ] || [ "$eng" = "vxlan" ] || [ "$eng" = "wireguard" ]; then
       [ ! -d "/sys/class/net/$dev" ] && dev=$(mc_find_kern_iface "$dev" "$rhost")
@@ -432,6 +491,30 @@ mc_check_conn() {
     echo "0|0|no active udp peer"
     return
   fi
+  if [ "$eng" = "rathole" ] && [[ "$tr_low" != *"udp"* ]]; then
+    if [ "${rh_miss:-0}" -gt 0 ] 2>/dev/null; then
+      echo "0|${rh_alive:-0}|rathole port missing (${rh_miss})"
+      return
+    fi
+    if [ "${rh_cw:-0}" -ge 1000 ] 2>/dev/null; then
+      echo "0|${rh_alive:-0}|rathole close_wait leak (${rh_cw})"
+      return
+    fi
+    if [ "${exp_ports:-0}" -gt 0 ] 2>/dev/null && [ "${rh_alive:-0}" -lt "${exp_ports:-0}" ] 2>/dev/null; then
+      echo "0|${rh_alive:-0}|rathole degraded (${rh_alive}/${exp_ports} ports)"
+      return
+    fi
+    if [ "${est_in:-0}" -gt 0 ] 2>/dev/null; then
+      echo "1|${est_in}|healthy established"
+      return
+    fi
+    if [ "${exp_ports:-0}" -gt 0 ] 2>/dev/null && [ "${rh_alive:-0}" -ge "${exp_ports:-0}" ] 2>/dev/null; then
+      echo "1|${rh_alive}|established (idle)"
+      return
+    fi
+    echo "0|0|no active peer"
+    return
+  fi
   # TCP userspace tunnels (Backhaul / Rathole): require at least 1 healthy non-stalled established socket!
   if [ "${est_in:-0}" -gt 0 ] 2>/dev/null; then
     echo "1|${est_in}|healthy established"
@@ -509,6 +592,7 @@ mc_check_conn() {
 			}
 
 			var probeBlock string
+			rhExpected := 0
 			if isKernel {
 				if t.Engine == "vxlan" {
 					// VXLAN (L2 over UDP): allow 2s wait for cold ARP resolution, try both routed & -I $DEV,
@@ -538,7 +622,7 @@ mc_check_conn() {
 				}
 			} else if t.Engine == "gost" && !isUDPLike && t.TunnelPort > 0 {
 				// GOST v3 direct TCP/TLS tunnel (mwss / mtls / grpc): check established sockets; if idle, probe Foreign listener TCP RTT
-				probeBlock = fmt.Sprintf(`IFS='|' read -r EST_CNT MS < <(mc_tcp_health %d)
+				probeBlock = fmt.Sprintf(`IFS='|' read -r EST_CNT MS _ALIVE < <(mc_tcp_health %d)
   EST_CNT="${EST_CNT:-0}"
   if [ "$EST_CNT" -eq 0 ] 2>/dev/null && [ "$ST" = "active" ] && [ -n %s ]; then
     if command -v python3 >/dev/null 2>&1; then
@@ -555,10 +639,34 @@ except Exception:
   elif [ "$EST_CNT" -gt 0 ] 2>/dev/null && [ -z "$MS" ] && [ -n %s ]; then
     MS=$(mc_ping_avg %s "" %s 1)
   fi`, t.TunnelPort, sshclient.ShQuote(fbTarget), sshclient.ShQuote(fbTarget), t.TunnelPort, sshclient.ShQuote(fbTarget), fbFlag, sshclient.ShQuote(fbTarget))
+			} else if t.Engine == "rathole" && !isUDPLike && t.TunnelPort > 0 {
+				// Rathole has one control channel per forwarded port; verify listeners, control connections, and CLOSE_WAIT leak count.
+				_, rhPortList, _ := normalizePorts(t.Ports)
+				rhExpected = len(rhPortList)
+				var rhP []string
+				for _, rp := range rhPortList {
+					rhP = append(rhP, strconv.Itoa(rp))
+				}
+				rhPortsCheck := strings.Join(rhP, " ")
+				probeBlock = fmt.Sprintf(`IFS='|' read -r EST_CNT MS RH_ALIVE < <(mc_tcp_health %d 45000)
+  EST_CNT="${EST_CNT:-0}"; RH_ALIVE="${RH_ALIVE:-0}"; RH_MISS=0; RH_CW=0
+  if [ "$ST" = "active" ]; then
+    for _rp in %s; do
+      ss -H -tln "sport = :$_rp" 2>/dev/null | grep -q . || RH_MISS=$((RH_MISS + 1))
+    done
+    _rpid=$(systemctl show %s -p MainPID --value 2>/dev/null || echo 0)
+    if [[ "$_rpid" =~ ^[0-9]+$ ]] && [ "$_rpid" -gt 1 ]; then
+      RH_CW=$(ss -Htp state close-wait 2>/dev/null | grep -c "pid=${_rpid}," || true)
+      [[ "$RH_CW" =~ ^[0-9]+$ ]] || RH_CW=0
+    fi
+  fi
+  if ( [ "$EST_CNT" -gt 0 ] 2>/dev/null || [ "$RH_ALIVE" -gt 0 ] 2>/dev/null ) && [ -z "$MS" ] && [ -n %s ]; then
+    MS=$(mc_ping_avg %s "" %s 1)
+  fi`, t.TunnelPort, rhPortsCheck, sshclient.ShQuote(unit), sshclient.ShQuote(fbTarget), fbFlag, sshclient.ShQuote(fbTarget))
 			} else if !isUDPLike && t.TunnelPort > 0 {
-				// TCP userspace tunnel (Backhaul / Rathole): check healthy established sockets FIRST!
+				// TCP userspace tunnel (Backhaul): check healthy established sockets FIRST!
 				// If EST_CNT == 0, skip ICMP fallback completely -> instant <100ms DISCONNECTED detection.
-				probeBlock = fmt.Sprintf(`IFS='|' read -r EST_CNT MS < <(mc_tcp_health %d)
+				probeBlock = fmt.Sprintf(`IFS='|' read -r EST_CNT MS _ALIVE < <(mc_tcp_health %d)
   EST_CNT="${EST_CNT:-0}"
   if [ "$EST_CNT" -gt 0 ] 2>/dev/null && [ -z "$MS" ] && [ -n %s ]; then
     MS=$(mc_ping_avg %s "" %s 1)
@@ -579,6 +687,7 @@ except Exception:
 
 			fmt.Fprintf(&sb, `(
   ST=$(systemctl is-active %s 2>/dev/null || echo inactive)
+  RH_ALIVE=0; RH_MISS=0; RH_CW=0
   read -r RX1 TX1 < <(mc_read_bytes %s %s %s %s)
   %s
   DRX=-1; DTX=-1
@@ -591,10 +700,10 @@ except Exception:
   fi
   %s
   UPSEC=$(mc_read_uptime %s %s %s %s)
-  CONN_INFO=$(mc_check_conn "$ST" %s %s %s %s %s %s "${MS:-N/A}" "${DRX:-0}" "${DTX:-0}" "${EST_CNT:-0}")
+  CONN_INFO=$(mc_check_conn "$ST" %s %s %s %s %s %s "${MS:-N/A}" "${DRX:-0}" "${DTX:-0}" "${EST_CNT:-0}" "${RH_ALIVE:-0}" "%d" "${RH_MISS:-0}" "${RH_CW:-0}")
   echo "TUN|%d|${MS:-N/A}|$ST|${RX1:-0}|${TX1:-0}|${DRX}|${DTX}|${UPSEC:--1}|${CONN_INFO}"
 ) &
-`, unit, bMode, sshclient.ShQuote(bKey), sshclient.ShQuote(bArg3), sshclient.ShQuote(bArg4), probeBlock, needBurst, bMode, sshclient.ShQuote(bKey), sshclient.ShQuote(bArg3), sshclient.ShQuote(bArg4), vxlanOuterFb, sshclient.ShQuote(unit), bMode, sshclient.ShQuote(bKey), sshclient.ShQuote(bArg4), sshclient.ShQuote(strings.ToLower(t.Engine)), sshclient.ShQuote(t.Transport), sshclient.ShQuote(iface), sshclient.ShQuote(strconv.Itoa(t.TunnelPort)), sshclient.ShQuote(target), sshclient.ShQuote(remotePub), t.ID)
+`, unit, bMode, sshclient.ShQuote(bKey), sshclient.ShQuote(bArg3), sshclient.ShQuote(bArg4), probeBlock, needBurst, bMode, sshclient.ShQuote(bKey), sshclient.ShQuote(bArg3), sshclient.ShQuote(bArg4), vxlanOuterFb, sshclient.ShQuote(unit), bMode, sshclient.ShQuote(bKey), sshclient.ShQuote(bArg4), sshclient.ShQuote(strings.ToLower(t.Engine)), sshclient.ShQuote(t.Transport), sshclient.ShQuote(iface), sshclient.ShQuote(strconv.Itoa(t.TunnelPort)), sshclient.ShQuote(target), sshclient.ShQuote(remotePub), rhExpected, t.ID)
 		}
 		sb.WriteString("wait\n")
 		cmd := sb.String()
@@ -2160,6 +2269,11 @@ func (h *Handler) handleCreateTunnel(w http.ResponseWriter, r *http.Request) {
 		if resFor.Err == nil {
 			resIran = h.runOnServer(iranSrv, iranCmd, 60*time.Second)
 		}
+	} else if tun.Engine == "rathole" {
+		resIran = h.runOnServer(iranSrv, iranCmd, 60*time.Second)
+		if resIran.Err == nil {
+			resFor = h.runOnServer(forSrv, forCmd, 60*time.Second)
+		}
 	} else {
 		var wg sync.WaitGroup
 		wg.Add(2)
@@ -2758,25 +2872,34 @@ echo "active"
 		return makeBH(iranToml), makeBH(forToml)
 
 	case "rathole":
-		// Match proven MRathole (BALANCED) & Rathole-v2 configuration:
-		// - No aggressive keepalive_secs/keepalive_interval overrides (prevents control-channel resets on jittery Iran links)
-		// - Clean transport-level nodelay only (no redundant per-service nodelay)
-		// - Preset-aware heartbeat_interval / heartbeat_timeout (30s/40s default; 0/0 for many_users high-connection mode)
+		// Resilient Rathole configuration:
+		// - Always keep application-layer heartbeat + TCP transport keepalive enabled (never 0/0, prevents silent per-port NAT/DPI drops)
+		// - Support real TCP, WebSocket, Noise (X25519 NK), TLS, and WSS transports
+		// - Right-size kernel TCP buffers (128KB/8MB instead of 1MB/32MB) + fast socket/conntrack cleanup to prevent multi-hour tcp_mem throttling
 		var exRh backhaulExtraOpts
 		if strings.TrimSpace(t.ExtraJSON) != "" {
 			_ = json.Unmarshal([]byte(t.ExtraJSON), &exRh)
 		}
-		rhHB, rhTO, rhRetry := 30, 40, 1
+		rhHB, rhTO, rhRetry := 15, 45, 1
+		rhKASecs, rhKAIntvl := 20, 8
 		rhNodelay := true
 		switch strings.ToLower(strings.TrimSpace(exRh.Preset)) {
 		case "many_users", "high_conn":
-			// Matches rathole_v2.sh tip: disable heartbeat under very high concurrent connections
-			rhHB, rhTO, rhRetry = 0, 0, 1
+			rhHB, rhTO, rhRetry = 20, 60, 1
+			rhKASecs, rhKAIntvl = 20, 8
+			rhNodelay = false
 		case "eco":
-			rhHB, rhTO, rhRetry = 60, 90, 3
+			rhHB, rhTO, rhRetry = 25, 75, 2
+			rhKASecs, rhKAIntvl = 25, 10
 			rhNodelay = false
 		case "low_latency", "gaming":
-			rhHB, rhTO, rhRetry = 15, 30, 1
+			rhHB, rhTO, rhRetry = 10, 30, 1
+			rhKASecs, rhKAIntvl = 15, 5
+			rhNodelay = true
+		case "streaming", "max_capacity", "max_speed":
+			rhHB, rhTO, rhRetry = 15, 45, 1
+			rhKASecs, rhKAIntvl = 20, 8
+			rhNodelay = false
 		}
 		svcType := "tcp"
 		if baseTrans == "udp" {
@@ -2798,10 +2921,54 @@ echo "active"
 		rhTransType := "tcp"
 		rhExtraSecSrv := ""
 		rhExtraSecCli := ""
+		srvTlsPrep := ""
+		cliTlsPrep := ""
 		if baseTrans == "websocket" || baseTrans == "ws" {
 			rhTransType = "websocket"
 			rhExtraSecSrv = "\n[server.transport.websocket]\ntls = false\n"
 			rhExtraSecCli = "\n[client.transport.websocket]\ntls = false\n"
+		} else if baseTrans == "noise" {
+			if privB64, pubB64 := ratholeNoiseKeypair(t.Token); privB64 != "" && pubB64 != "" {
+				rhTransType = "noise"
+				rhExtraSecSrv = fmt.Sprintf("\n[server.transport.noise]\npattern = \"Noise_NK_25519_ChaChaPoly_BLAKE2s\"\nlocal_private_key = %q\n", privB64)
+				rhExtraSecCli = fmt.Sprintf("\n[client.transport.noise]\npattern = \"Noise_NK_25519_ChaChaPoly_BLAKE2s\"\nremote_public_key = %q\n", pubB64)
+			}
+		} else if baseTrans == "tls" || baseTrans == "wss" {
+			sniClean := strings.TrimSpace(exRh.SNI)
+			sniClean = strings.NewReplacer("\"", "", "'", "", "\n", "", "\r", "", " ", "").Replace(sniClean)
+			if sniClean == "" {
+				sniClean = "www.cloudflare.com"
+			}
+			if certPEM, keyPEM, tlsErr := ratholeSelfSignedTLS(sniClean); tlsErr == nil {
+				pfxHash := sha256.Sum256([]byte("mc-rh-pfx:" + t.Token))
+				pfxPass := hex.EncodeToString(pfxHash[:8])
+				pfxPath := fmt.Sprintf("%s/%s-tls.pfx", cfgDir, unit)
+				srvCrtPath := fmt.Sprintf("%s/%s-tls.crt", cfgDir, unit)
+				srvKeyPath := fmt.Sprintf("%s/%s-tls.key", cfgDir, unit)
+				cliCaPath := fmt.Sprintf("%s/%s-ca.crt", cfgDir, unit)
+				srvTlsPrep = fmt.Sprintf(`cat <<'MC_TLSEOF' > %s
+%sMC_TLSEOF
+cat <<'MC_TLSEOF' > %s
+%sMC_TLSEOF
+openssl pkcs12 -export -out %s -inkey %s -in %s -passout pass:%s -legacy 2>/dev/null \
+  || openssl pkcs12 -export -out %s -inkey %s -in %s -passout pass:%s
+chmod 600 %s
+rm -f %s
+`, srvCrtPath, certPEM, srvKeyPath, keyPEM, pfxPath, srvKeyPath, srvCrtPath, pfxPass, pfxPath, srvKeyPath, srvCrtPath, pfxPass, pfxPath, srvKeyPath)
+				cliTlsPrep = fmt.Sprintf(`cat <<'MC_TLSEOF' > %s
+%sMC_TLSEOF
+chmod 600 %s
+`, cliCaPath, certPEM, cliCaPath)
+				if baseTrans == "wss" {
+					rhTransType = "websocket"
+					rhExtraSecSrv = fmt.Sprintf("\n[server.transport.websocket]\ntls = true\n\n[server.transport.tls]\npkcs12 = %q\npkcs12_password = %q\n", pfxPath, pfxPass)
+					rhExtraSecCli = fmt.Sprintf("\n[client.transport.websocket]\ntls = true\n\n[client.transport.tls]\ntrusted_root = %q\nhostname = %q\n", cliCaPath, sniClean)
+				} else {
+					rhTransType = "tls"
+					rhExtraSecSrv = fmt.Sprintf("\n[server.transport.tls]\npkcs12 = %q\npkcs12_password = %q\n", pfxPath, pfxPass)
+					rhExtraSecCli = fmt.Sprintf("\n[client.transport.tls]\ntrusted_root = %q\nhostname = %q\n", cliCaPath, sniClean)
+				}
+			}
 		}
 		iranToml := fmt.Sprintf(`[server]
 bind_addr = "%s:%d"
@@ -2813,7 +2980,9 @@ type = %q
 
 [server.transport.tcp]
 nodelay = %v
-%s%s`, bindWild, t.TunnelPort, t.Token, rhHB, rhTransType, rhNodelay, rhExtraSecSrv, srvSvcs.String())
+keepalive_secs = %d
+keepalive_interval = %d
+%s%s`, bindWild, t.TunnelPort, t.Token, rhHB, rhTransType, rhNodelay, rhKASecs, rhKAIntvl, rhExtraSecSrv, srvSvcs.String())
 
 		forToml := fmt.Sprintf(`[client]
 remote_addr = "%s"
@@ -2826,18 +2995,21 @@ type = %q
 
 [client.transport.tcp]
 nodelay = %v
-%s%s`, formatHostPort(iranAddr, t.TunnelPort), t.Token, rhTO, rhRetry, rhTransType, rhNodelay, rhExtraSecCli, cliSvcs.String())
+keepalive_secs = %d
+keepalive_interval = %d
+%s%s`, formatHostPort(iranAddr, t.TunnelPort), t.Token, rhTO, rhRetry, rhTransType, rhNodelay, rhKASecs, rhKAIntvl, rhExtraSecCli, cliSvcs.String())
 
-		makeRH := func(toml string) string {
+		makeRH := func(toml, extraPrep string) string {
 			return fmt.Sprintf(`set -e
 BIN=$(command -v rathole 2>/dev/null || true)
 [ -n "$BIN" ] || { echo "Rathole binary not installed! Run Setup -> Install Static Bundle first." >&2; exit 1; }
 %smkdir -p %s
-# Apply non-destructive runtime TCP tuning for high-throughput Rathole streams (matches MRathole/Hawshemi best defaults)
+%s# Apply non-destructive runtime TCP tuning optimized for Rathole (1-socket-per-connection; avoids 32MB/1MB bufferbloat & stale CLOSE_WAIT buildup)
 modprobe tcp_bbr 2>/dev/null || true
 sysctl -w net.core.default_qdisc=fq net.ipv4.tcp_congestion_control=bbr >/dev/null 2>&1 || true
-sysctl -w net.ipv4.tcp_slow_start_after_idle=0 net.ipv4.tcp_mtu_probing=1 net.ipv4.tcp_fastopen=3 net.core.somaxconn=65535 net.core.netdev_max_backlog=65536 net.core.rmem_max=33554432 net.core.wmem_max=33554432 net.core.rmem_default=1048576 net.core.wmem_default=1048576 net.ipv4.tcp_window_scaling=1 net.ipv4.tcp_no_metrics_save=1 >/dev/null 2>&1 || true
-sysctl -w "net.ipv4.tcp_rmem=4096 1048576 33554432" "net.ipv4.tcp_wmem=4096 1048576 33554432" >/dev/null 2>&1 || true
+sysctl -w net.ipv4.tcp_slow_start_after_idle=0 net.ipv4.tcp_mtu_probing=1 net.ipv4.tcp_window_scaling=1 net.ipv4.tcp_no_metrics_save=1 net.ipv4.tcp_tw_reuse=1 net.ipv4.tcp_fin_timeout=15 net.ipv4.tcp_keepalive_time=60 net.ipv4.tcp_keepalive_intvl=10 net.ipv4.tcp_keepalive_probes=4 net.ipv4.tcp_orphan_retries=2 net.ipv4.tcp_max_orphans=65536 net.ipv4.tcp_max_tw_buckets=262144 net.core.somaxconn=65535 net.core.netdev_max_backlog=65536 net.core.rmem_max=8388608 net.core.wmem_max=8388608 net.core.rmem_default=131072 net.core.wmem_default=131072 >/dev/null 2>&1 || true
+sysctl -w "net.ipv4.ip_local_port_range=10240 65535" "net.ipv4.tcp_rmem=4096 131072 8388608" "net.ipv4.tcp_wmem=4096 131072 8388608" >/dev/null 2>&1 || true
+sysctl -w net.netfilter.nf_conntrack_max=524288 net.netfilter.nf_conntrack_tcp_timeout_established=1800 net.netfilter.nf_conntrack_tcp_timeout_close_wait=30 net.netfilter.nf_conntrack_tcp_timeout_fin_wait=30 net.netfilter.nf_conntrack_tcp_timeout_time_wait=30 >/dev/null 2>&1 || true
 cat <<'EOF' > %s/%s.toml
 %s
 EOF
@@ -2851,9 +3023,12 @@ StartLimitIntervalSec=0
 [Service]
 Type=simple
 IPAccounting=yes
+Environment=RUST_LOG=warn
+OOMScoreAdjust=-500
+TasksMax=infinity
 ExecStart=$BIN %s/%s.toml
 Restart=always
-RestartSec=3
+RestartSec=2
 LimitNOFILE=1048576
 
 [Install]
@@ -2868,9 +3043,9 @@ if ! systemctl is-active --quiet %s.service; then
   exit 1
 fi
 echo "active"
-`, dualStackPrep, cfgDir, cfgDir, unit, toml, unit, t.ID, t.Name, cfgDir, unit, unit, unit, unit, unit)
+`, dualStackPrep, cfgDir, extraPrep, cfgDir, unit, toml, unit, t.ID, t.Name, cfgDir, unit, unit, unit, unit, unit)
 		}
-		return makeRH(iranToml), makeRH(forToml)
+		return makeRH(iranToml, srvTlsPrep), makeRH(forToml, cliTlsPrep)
 
 	case "gost":
 		// GOST v3 Direct Encrypted Tunnel (Iran Entry Forwarder -> Foreign Exit Relay Listener)
@@ -3815,6 +3990,11 @@ func (h *Handler) handleTunnelAction(w http.ResponseWriter, r *http.Request) {
 						if dFr.Err == nil {
 							dIr = h.runOnServer(iranSrv, iranCmd, 60*time.Second)
 						}
+					} else if tun.Engine == "rathole" {
+						dIr = h.runOnServer(iranSrv, iranCmd, 60*time.Second)
+						if dIr.Err == nil {
+							dFr = h.runOnServer(forSrv, forCmd, 60*time.Second)
+						}
 					} else {
 						var dwg sync.WaitGroup
 						dwg.Add(2)
@@ -3857,6 +4037,13 @@ func (h *Handler) handleTunnelAction(w http.ResponseWriter, r *http.Request) {
 		}
 		if iranSrv != nil {
 			rIran = h.runOnServer(iranSrv, cmd, 25*time.Second)
+		}
+	} else if (req.Action == "start" || req.Action == "restart") && tun.Engine == "rathole" {
+		if iranSrv != nil {
+			rIran = h.runOnServer(iranSrv, cmd, 25*time.Second)
+		}
+		if forSrv != nil {
+			rFor = h.runOnServer(forSrv, cmd, 25*time.Second)
 		}
 	} else {
 		var wg sync.WaitGroup
@@ -4521,12 +4708,41 @@ func (h *Handler) StartTunnelWatchdog() {
 					iranHeal := fmt.Sprintf(`if [ -f /etc/systemd/system/%s ]; then
   if ! systemctl is-active --quiet %s; then systemctl restart %s; fi
 fi`, unit, unit, unit)
-					if t.Engine == "backhaul" || t.Engine == "rathole" {
+					if t.Engine == "backhaul" {
 						iranHeal = fmt.Sprintf(`if [ -f /etc/systemd/system/%s ]; then
   if ! systemctl is-active --quiet %s || ! ss -H -tuln "sport = :%d" 2>/dev/null | grep -q .; then
     systemctl restart %s
   fi
 fi`, unit, unit, t.TunnelPort, unit)
+					} else if t.Engine == "rathole" {
+						_, rhPorts, _ := normalizePorts(t.Ports)
+						var rhPStrs []string
+						for _, rp := range rhPorts {
+							rhPStrs = append(rhPStrs, strconv.Itoa(rp))
+						}
+						if len(rhPStrs) > 0 {
+							iranHeal = fmt.Sprintf(`if [ -f /etc/systemd/system/%s ]; then
+  _rh_need=0
+  if ! systemctl is-active --quiet %s || ! ss -H -tuln "sport = :%d" 2>/dev/null | grep -q .; then
+    _rh_need=1
+  else
+    for _rp in %s; do
+      if ! ss -H -tuln "sport = :$_rp" 2>/dev/null | grep -q .; then _rh_need=1; break; fi
+    done
+  fi
+  if [ "$_rh_need" -eq 1 ]; then
+    systemctl restart %s
+    echo WD_IR_RESTARTED
+  fi
+fi`, unit, unit, t.TunnelPort, strings.Join(rhPStrs, " "), unit)
+						} else {
+							iranHeal = fmt.Sprintf(`if [ -f /etc/systemd/system/%s ]; then
+  if ! systemctl is-active --quiet %s || ! ss -H -tuln "sport = :%d" 2>/dev/null | grep -q .; then
+    systemctl restart %s
+    echo WD_IR_RESTARTED
+  fi
+fi`, unit, unit, t.TunnelPort, unit)
+						}
 					} else if t.Engine == "gre" || t.Engine == "ip6gre" || t.Engine == "ipip" || t.Engine == "vxlan" || t.Engine == "wireguard" {
 						ifName := fmt.Sprintf("mctun%d", t.ID)
 						iranHeal = fmt.Sprintf(`if [ -f /etc/systemd/system/%s ]; then
@@ -4553,16 +4769,29 @@ fi`, unit, unit, ifName, unit)
 					iranSrv, errIr := h.store.GetServerWithSecret(t.IranServerID)
 					forSrv, errFr := h.store.GetServerWithSecret(t.ForeignServerID)
 					var rIr, rFr sshclient.Result
-					var nwg sync.WaitGroup
-					if errIr == nil {
-						nwg.Add(1)
-						go func() { defer nwg.Done(); rIr = h.runOnServer(iranSrv, iranHeal+" ; systemctl is-active --quiet "+unit+" && echo WD_OK || echo WD_DOWN", 12*time.Second) }()
+					if t.Engine == "rathole" {
+						if errIr == nil {
+							rIr = h.runOnServer(iranSrv, iranHeal+" ; systemctl is-active --quiet "+unit+" && echo WD_OK || echo WD_DOWN", 15*time.Second)
+						}
+						if errFr == nil {
+							frCmd := forHeal
+							if errIr == nil && strings.Contains(rIr.Output, "WD_IR_RESTARTED") {
+								frCmd = fmt.Sprintf(`if [ -f /etc/systemd/system/%s ]; then systemctl restart %s; fi`, unit, unit)
+							}
+							rFr = h.runOnServer(forSrv, frCmd+" ; systemctl is-active --quiet "+unit+" && echo WD_OK || echo WD_DOWN", 15*time.Second)
+						}
+					} else {
+						var nwg sync.WaitGroup
+						if errIr == nil {
+							nwg.Add(1)
+							go func() { defer nwg.Done(); rIr = h.runOnServer(iranSrv, iranHeal+" ; systemctl is-active --quiet "+unit+" && echo WD_OK || echo WD_DOWN", 12*time.Second) }()
+						}
+						if errFr == nil {
+							nwg.Add(1)
+							go func() { defer nwg.Done(); rFr = h.runOnServer(forSrv, forHeal+" ; systemctl is-active --quiet "+unit+" && echo WD_OK || echo WD_DOWN", 12*time.Second) }()
+						}
+						nwg.Wait()
 					}
-					if errFr == nil {
-						nwg.Add(1)
-						go func() { defer nwg.Done(); rFr = h.runOnServer(forSrv, forHeal+" ; systemctl is-active --quiet "+unit+" && echo WD_OK || echo WD_DOWN", 12*time.Second) }()
-					}
-					nwg.Wait()
 					if errIr == nil && errFr == nil {
 						healthy := rIr.Err == nil && rFr.Err == nil && strings.Contains(rIr.Output, "WD_OK") && strings.Contains(rFr.Output, "WD_OK")
 						h.checkSmartAutoSwitch(t, iranSrv, forSrv, healthy)
@@ -4797,12 +5026,24 @@ func (h *Handler) handleTunnelRotatePort(w http.ResponseWriter, r *http.Request)
 
 	rotPorts := parseOpsPorts(tun.Ports)
 	iranScript, forScript := buildTunnelDeployScripts(tun, iranSrv, forSrv, rotPorts, h.panelInstanceID())
-	var wg sync.WaitGroup
 	var rI, rF sshclient.Result
-	wg.Add(2)
-	go func() { defer wg.Done(); rI = h.runOnServer(iranSrv, iranScript, 45*time.Second) }()
-	go func() { defer wg.Done(); rF = h.runOnServer(forSrv, forScript, 45*time.Second) }()
-	wg.Wait()
+	if tun.Engine == "gost" || tun.Engine == "paqet" {
+		rF = h.runOnServer(forSrv, forScript, 45*time.Second)
+		if rF.Err == nil {
+			rI = h.runOnServer(iranSrv, iranScript, 45*time.Second)
+		}
+	} else if tun.Engine == "rathole" {
+		rI = h.runOnServer(iranSrv, iranScript, 45*time.Second)
+		if rI.Err == nil {
+			rF = h.runOnServer(forSrv, forScript, 45*time.Second)
+		}
+	} else {
+		var wg sync.WaitGroup
+		wg.Add(2)
+		go func() { defer wg.Done(); rI = h.runOnServer(iranSrv, iranScript, 45*time.Second) }()
+		go func() { defer wg.Done(); rF = h.runOnServer(forSrv, forScript, 45*time.Second) }()
+		wg.Wait()
+	}
 
 	if rI.Err != nil || rF.Err != nil {
 		var errs []string
@@ -5358,6 +5599,10 @@ fi`, unit)
 		// Direct Iran -> Foreign tunnels: restart Foreign listener FIRST, then Iran entry
 		rFr = h.runOnServer(forSrv, restartCmd, 25*time.Second)
 		rIr = h.runOnServer(iranSrv, restartCmd, 25*time.Second)
+	} else if engLow == "rathole" {
+		// Rathole: restart Iran server FIRST, then Foreign client so per-service control channels reconnect cleanly
+		rIr = h.runOnServer(iranSrv, restartCmd, 25*time.Second)
+		rFr = h.runOnServer(forSrv, restartCmd, 25*time.Second)
 	} else {
 		var wg sync.WaitGroup
 		wg.Add(2)
@@ -5626,6 +5871,11 @@ done
 		rFr = h.runOnServer(forSrv, forCmd, 45*time.Second)
 		if rFr.Err == nil {
 			rIr = h.runOnServer(iranSrv, iranCmd, 45*time.Second)
+		}
+	} else if updated.Engine == "rathole" {
+		rIr = h.runOnServer(iranSrv, iranCmd, 45*time.Second)
+		if rIr.Err == nil {
+			rFr = h.runOnServer(forSrv, forCmd, 45*time.Second)
 		}
 	} else {
 		var dwg sync.WaitGroup

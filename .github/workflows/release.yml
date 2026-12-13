@@ -100,7 +100,7 @@ jobs:
 
           cp VERSION dist/VERSION
           cp mcontrol-cli.sh dist/mcontrol-cli.sh
-          cp main.sh dist/main.sh
+          cp mcontrol-cli.sh dist/main.sh
           cp install.sh dist/install.sh
           cp CHANGELOG.md dist/CHANGELOG.md
           python3 - <<'PYEOF'

@@ -931,13 +931,15 @@ func buildEphemeralUserspaceBench(tag, engine, transport, modeEff, token string,
 		srvToml := fmt.Sprintf(`[server]
 bind_addr = "%s:%d"
 default_token = "%s"
-heartbeat_interval = 30
+heartbeat_interval = 15
 
 [server.transport]
 type = "tcp"
 
 [server.transport.tcp]
 nodelay = true
+keepalive_secs = 20
+keepalive_interval = 8
 
 [server.services.tcp_%d]
 type = "tcp"
@@ -947,7 +949,7 @@ bind_addr = "%s:%d"
 		cliToml := fmt.Sprintf(`[client]
 remote_addr = "%s"
 default_token = "%s"
-heartbeat_timeout = 40
+heartbeat_timeout = 45
 retry_interval = 1
 
 [client.transport]
@@ -955,6 +957,8 @@ type = "tcp"
 
 [client.transport.tcp]
 nodelay = true
+keepalive_secs = 20
+keepalive_interval = 8
 
 [client.services.tcp_%d]
 type = "tcp"

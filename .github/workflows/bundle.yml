@@ -67,10 +67,15 @@ jobs:
               d = fetch_json(f"https://api.github.com/repos/{repo}/releases/latest")
               return (d.get("tag_name") or fallback).strip()
 
+          rh_base = latest_tag("rapiz1/rathole", "v0.5.0")
+          rh_main = fetch_json("https://api.github.com/repos/rathole-org/rathole/commits/main")
+          rh_sha = (rh_main.get("sha") or "")[:7]
+          rh_ver = f"{rh_base}+main-{rh_sha}" if rh_sha else rh_base
+
           cur = {
               "backhaul": latest_tag(bh_repo, "latest"),
               "xray": latest_tag("XTLS/Xray-core", "latest"),
-              "rathole": latest_tag("rapiz1/rathole", "latest"),
+              "rathole": rh_ver,
               "paqet": latest_tag("hanselime/paqet", "latest"),
               "realm": latest_tag("zhboner/realm", "latest"),
               "gost": latest_tag("go-gost/gost", "v3.0.0"),
@@ -343,24 +348,49 @@ jobs:
           chmod +x bundle/bin/bh bundle/bin/backhaul
           (bundle/bin/bh --version 2>&1 || bundle/bin/bh -v 2>&1 || true) | head -n 3
 
-          # 5. Rathole (Official pre-built x86_64-unknown-linux-gnu release — full glibc throughput, zero Rust compile issues)
-          RH_TAG="${RATHOLE_VER:-v0.5.0}"
-          [ "$RH_TAG" = "latest" ] && RH_TAG="v0.5.0"
-          echo "Downloading official Rathole release (${RH_TAG})..."
-          curl -fsSL "https://github.com/rapiz1/rathole/releases/download/${RH_TAG}/rathole-x86_64-unknown-linux-gnu.zip" -o tmp_dl/rathole.zip \
-            || curl -fsSL "https://github.com/rapiz1/rathole/releases/latest/download/rathole-x86_64-unknown-linux-gnu.zip" -o tmp_dl/rathole.zip \
-            || curl -fsSL "https://github.com/rathole-org/rathole/releases/download/v0.5.0/rathole-x86_64-unknown-linux-gnu.zip" -o tmp_dl/rathole.zip
-          unzip -qo tmp_dl/rathole.zip -d tmp_dl/rh
-          RH_BIN=$(find tmp_dl/rh -maxdepth 3 -type f -name 'rathole' | head -n1)
-          if [ -n "$RH_BIN" ]; then
-            install -m 755 "$RH_BIN" bundle/bin/rathole
-            install -m 755 "$RH_BIN" dist/rathole-linux-amd64
-            file bundle/bin/rathole
-            bundle/bin/rathole --version || true
-            echo "Synced Official Rathole (${RH_TAG})"
-          else
-            echo "::error::Official Rathole binary not found in archive!"
-            exit 1
+          # 5. Rathole (Static musl + rustls build from main with PR #690 half-close fix; falls back to official release)
+          RH_GOT=0
+          (
+            echo "Building static musl Rathole from rathole-org/rathole main (${RATHOLE_VER:-main}) with PR #690 half-close fix..."
+            command -v musl-gcc >/dev/null 2>&1 || (sudo apt-get update -qq && sudo apt-get install -y -qq musl-tools >/dev/null 2>&1)
+            rustup target add x86_64-unknown-linux-musl >/dev/null 2>&1
+            mkdir -p tmp_dl/rh_src
+            curl -fsSL "https://github.com/rathole-org/rathole/archive/refs/heads/main.tar.gz" -o tmp_dl/rh_main.tar.gz
+            tar -xzf tmp_dl/rh_main.tar.gz -C tmp_dl/rh_src --strip-components=1
+            cd tmp_dl/rh_src
+            export CC_x86_64_unknown_linux_musl=musl-gcc
+            export CARGO_TARGET_X86_64_UNKNOWN_LINUX_MUSL_LINKER=musl-gcc
+            export RUSTFLAGS="-C target-feature=+crt-static"
+            cargo build --release --target x86_64-unknown-linux-musl --no-default-features --features "server,client,rustls,noise,websocket-rustls,hot-reload"
+            strip target/x86_64-unknown-linux-musl/release/rathole 2>/dev/null || true
+            if [ -x target/x86_64-unknown-linux-musl/release/rathole ] && target/x86_64-unknown-linux-musl/release/rathole --version >/dev/null 2>&1; then
+              install -m 755 target/x86_64-unknown-linux-musl/release/rathole "$GITHUB_WORKSPACE/bundle/bin/rathole"
+              install -m 755 target/x86_64-unknown-linux-musl/release/rathole "$GITHUB_WORKSPACE/dist/rathole-linux-amd64"
+              file "$GITHUB_WORKSPACE/bundle/bin/rathole"
+              "$GITHUB_WORKSPACE/bundle/bin/rathole" --version || true
+              echo "Built static musl Rathole main (${RATHOLE_VER:-main})"
+            fi
+          ) && [ -x bundle/bin/rathole ] && RH_GOT=1 || true
+          if [ "$RH_GOT" -eq 0 ]; then
+            RH_TAG="${RATHOLE_VER%%+*}"
+            RH_TAG="${RH_TAG:-v0.5.0}"
+            [ "$RH_TAG" = "latest" ] && RH_TAG="v0.5.0"
+            echo "::warning::Static main build skipped/failed — falling back to official Rathole release (${RH_TAG})..."
+            curl -fsSL "https://github.com/rapiz1/rathole/releases/download/${RH_TAG}/rathole-x86_64-unknown-linux-gnu.zip" -o tmp_dl/rathole.zip \
+              || curl -fsSL "https://github.com/rapiz1/rathole/releases/latest/download/rathole-x86_64-unknown-linux-gnu.zip" -o tmp_dl/rathole.zip \
+              || curl -fsSL "https://github.com/rathole-org/rathole/releases/download/v0.5.0/rathole-x86_64-unknown-linux-gnu.zip" -o tmp_dl/rathole.zip
+            unzip -qo tmp_dl/rathole.zip -d tmp_dl/rh
+            RH_BIN=$(find tmp_dl/rh -maxdepth 3 -type f -name 'rathole' | head -n1)
+            if [ -n "$RH_BIN" ]; then
+              install -m 755 "$RH_BIN" bundle/bin/rathole
+              install -m 755 "$RH_BIN" dist/rathole-linux-amd64
+              file bundle/bin/rathole
+              bundle/bin/rathole --version || true
+              echo "Synced Official Rathole (${RH_TAG})"
+            else
+              echo "::error::Official Rathole binary not found in archive!"
+              exit 1
+            fi
           fi
 
           # 6. Paqet (auto-synced from hanselime/paqet)

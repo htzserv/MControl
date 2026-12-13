@@ -378,6 +378,11 @@ systemctl daemon-reload 2>/dev/null || true`, oldUnit, oldUnit, oldUnit, oldIf, 
 		if rFor.Err == nil {
 			rIran = h.runOnServer(iranSrv, iranCmd, 45*time.Second)
 		}
+	} else if tun.Engine == "rathole" {
+		rIran = h.runOnServer(iranSrv, iranCmd, 45*time.Second)
+		if rIran.Err == nil {
+			rFor = h.runOnServer(forSrv, forCmd, 45*time.Second)
+		}
 	} else {
 		var wg sync.WaitGroup
 		wg.Add(2)
