@@ -14928,13 +14928,16 @@ body.light-mode #mc-adopt-modal #mca-title {
 #nav-compact-gear {
   display: none !important;
   position: relative;
-  min-width: 38px !important;
-  width: 38px !important;
+  height: 50px !important;
+  min-width: 50px !important;
+  width: 50px !important;
   padding: 0 !important;
   justify-content: center !important;
   flex-shrink: 0;
 }
 #nav-compact-gear svg {
+  width: 21px;
+  height: 21px;
   transition: transform .35s cubic-bezier(.22, 1, .36, 1);
 }
 #nav-compact-gear:hover svg,
@@ -14949,10 +14952,10 @@ body.light-mode #mc-adopt-modal #mca-title {
 #nav-compact-gear .ncg-dot {
   display: none;
   position: absolute;
-  top: 7px;
-  inset-inline-end: 7px;
-  width: 7px;
-  height: 7px;
+  top: 10px;
+  inset-inline-end: 10px;
+  width: 8px;
+  height: 8px;
   border-radius: 50%;
   background: var(--green, #10b981);
   border: 1.5px solid var(--card);
@@ -14976,15 +14979,36 @@ body.mc-nav-compact:not(.mc-lic-urgent-24h) #chrome .lic-slot {
 body.mc-nav-compact.mc-lic-urgent-24h #chrome .lic-slot {
   display: inline-flex !important;
 }
-body[data-navx="top"] #nav-compact-gear {
-  height: 34px !important;
-  min-width: 34px !important;
-  width: 34px !important;
+body.mc-nav-compact:is([data-navx="dock"],[data-navx="float-b"]) #nav {
+  padding: 7px 9px !important;
+  gap: 6px !important;
 }
-body:is([data-navx="top-glass"],[data-navx="bubble-bar"]) #chrome #nav-compact-gear {
-  height: 32px !important;
-  min-width: 32px !important;
-  width: 32px !important;
+body.mc-nav-compact:is([data-navx="dock"],[data-navx="float-b"],[data-navx="top"],[data-navx="top-glass"],[data-navx="bubble-bar"]):not(.m4-nav-icons) #nav .nav-item {
+  padding: 10px 18px !important;
+  font-size: .92rem !important;
+  gap: 9px !important;
+}
+body.mc-nav-compact:is([data-navx="dock"],[data-navx="float-b"],[data-navx="top"],[data-navx="top-glass"],[data-navx="bubble-bar"]) #nav .nav-item svg {
+  width: 18px !important;
+  height: 18px !important;
+}
+body.mc-nav-compact:is([data-navx="top-glass"],[data-navx="bubble-bar"]) #chrome {
+  padding: 8px 10px !important;
+  gap: 8px !important;
+}
+body.mc-nav-compact:is([data-navx="top-glass"],[data-navx="bubble-bar"]) #chrome #nav-compact-gear {
+  height: 42px !important;
+  min-width: 42px !important;
+  width: 42px !important;
+}
+body.mc-nav-compact[data-navx="top"] #nav-compact-gear {
+  height: 40px !important;
+  min-width: 40px !important;
+  width: 40px !important;
+}
+body.mc-nav-compact.mc-lic-urgent-24h:is([data-navx="dock"],[data-navx="float-b"]) .lic-slot > .lic-bubble-btn {
+  height: 50px !important;
+  min-width: 50px !important;
 }
 body:is([data-navx="side"],[data-navx="side-r"],[data-navx="side-float"],[data-navx="rail"]) #nav-compact-gear {
   width: 100% !important;
@@ -15004,11 +15028,17 @@ body[data-navx="bottom"] #nav-compact-gear {
     max-width: calc(100vw - 16px) !important;
   }
 }
+@media (max-width: 900px) {
+  body.mc-nav-compact:is([data-navx="dock"],[data-navx="float-b"],[data-navx="top"],[data-navx="top-glass"],[data-navx="bubble-bar"]) #nav .nav-item {
+    padding: 9px 11px !important;
+    gap: 0 !important;
+  }
+}
 @media (max-width: 860px) {
   body.mc-nav-compact:is([data-navx="dock"],[data-navx="float-b"]) #nav-compact-gear {
-    height: 34px !important;
-    min-width: 34px !important;
-    width: 34px !important;
+    height: 40px !important;
+    min-width: 40px !important;
+    width: 40px !important;
   }
 }
 #nav-compact-menu {
@@ -15773,7 +15803,7 @@ body[dir="rtl"] .ncm-switch.on::after {
       <span class="bak-bubble-lbl nav-bub-drawer" data-i18n="nav_settings">Settings</span>
     </button>
     <button type="button" class="ver-bubble nav-compact-gear" id="nav-compact-gear" onclick="toggleNavCompactMenu(event)" title="Settings &amp; Quick Menu" aria-haspopup="menu" aria-expanded="false">
-      <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/></svg>
+      <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/></svg>
       <span class="ncg-dot" id="ncg-upd-dot"></span>
     </button>
     <div class="util" id="util-bar">
