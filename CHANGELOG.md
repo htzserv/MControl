@@ -1,3 +1,12 @@
+## v1.0.7 (Stable)
+- **Complete Mobile Web App (`web/simple.html`):**
+  - Fixed 4 Web App API bugs (`waTunLogs`, `waDelStorage`, `waSaveMonitor` field preservation, and `waSavePanelName`).
+  - Added full-panel parity features across Servers (SSH key auth, Test SSH, Speedtest, BBR tweak, Iran reachability check, Pair Peer, Listening Ports, Live Replace IP), Tunnels (Edit, 3-server Multi-Hop, full engine transports, IP Mode, Performance Preset, SNI, Free Port finder, Rotate Port, Speedtest, Traffic Reset, PMTU), Monitors (Bulk Import & Test Alert), Domains/DNS (Cloudflare & ArvanCloud API config, Add/Delete DNS records, SSL Certificate issuer + ZIP download), Cloud Datacenters (Hetzner, DigitalOcean, Linode management & import), Telegram Bot & Backup Alerts, Terminal Fleet Exec (`all`/`iran`/`foreign`), Storage Box Push-to-Server, Auto-Healer Run Now, and Settings (Viewer/Operator RBAC + Master Maintenance & Audit Logs).
+- **Compact Hover-Drawer Top Navbar (`web/index.html`):** Unified top bar height (`38px`) and converted Version/Update, Backup, and Settings pills into compact icon buttons with smooth hover sliding drawers.
+- **All-Protocol Tunnel Stability (`internal/api/tunnels.go`, `ops.go`, `server_replace.go`, `smart_tunnel.go`, `msmart.go`):**
+  - Extended Rathole's right-sized kernel sysctl tuning (`128KB/8MB` TCP buffers + fast FIN/TW/orphan/`nf_conntrack` cleanup), dynamic `GOMEMLIMIT`, `OOMScoreAdjust=-500`, `TasksMax=infinity`, server-first sequential deploy/restart ordering, and hardened `CLOSE_WAIT` / listener health checks to Backhaul, GOST v3, Paqet, and kernel tunnels.
+- **Monitor & Alert Upgrades (`internal/api/monitor.go`):** Compact Telegram Uptime alerts (`🔴`/`🟢 Name — DOWN/UP`) and 5-second fast-recovery polling while a monitor is DOWN.
+
 ## v1.0.6.17 (Beta)
 - **Web App (`web/simple.html`) Overhaul:**
   - **100% Unified Localization:** Eliminated mixed FA/EN strings across dashboard cards, server/tunnel/monitor actions, modals, placeholders, and toast notifications.

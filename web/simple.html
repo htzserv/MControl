@@ -516,7 +516,7 @@ body.light .wa-err-box { color: #be123c; background: rgba(225, 29, 72, 0.1); }
       </div>
       <div class="wa-brand-txt">
         <div class="wa-brand-name" id="wa-panel-name">MControl</div>
-        <div class="wa-brand-sub"><span class="wa-dot on pulse" id="wa-live-dot"></span><span class="mono">v1.0.6.17</span><span id="wa-live-ts" class="mono" style="opacity:.8;">• LIVE</span></div>
+        <div class="wa-brand-sub"><span class="wa-dot on pulse" id="wa-live-dot"></span><span class="mono">v1.0.7</span><span id="wa-live-ts" class="mono" style="opacity:.8;">• LIVE</span></div>
       </div>
     </div>
     <div class="wa-top-right">
@@ -534,7 +534,7 @@ body.light .wa-err-box { color: #be123c; background: rgba(225, 29, 72, 0.1); }
     <div class="wa-dr-head">
       <div class="wa-dr-title">
         <span data-i="dr_heading">امکانات و تنظیمات</span>
-        <span class="wa-dr-ver mono">v1.0.6.17</span>
+        <span class="wa-dr-ver mono">v1.0.7</span>
       </div>
       <button type="button" class="wa-ico-btn" style="width:32px;height:32px;" onclick="waCloseDrawer()">✕</button>
     </div>
@@ -558,6 +558,9 @@ body.light .wa-err-box { color: #be123c; background: rgba(225, 29, 72, 0.1); }
       <button type="button" class="wa-dr-item" data-view="healer" onclick="waGoDrawer('healer')">
         <span class="wa-dr-item-l"><span class="wa-dr-ico"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="M9 12l2 2 4-4"/></svg></span><span data-i="m_healer">هیلر هوشمند تانل‌ها</span></span>
       </button>
+      <button type="button" class="wa-dr-item" data-view="datacenters" onclick="waGoDrawer('datacenters')">
+        <span class="wa-dr-item-l"><span class="wa-dr-ico"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="6" rx="2"/><rect x="3" y="14" width="18" height="6" rx="2"/><line x1="7" y1="7" x2="7.01" y2="7"/><line x1="7" y1="17" x2="7.01" y2="17"/></svg></span><span data-i="m_datacenters">دیتاسنترها (Cloud API)</span></span>
+      </button>
 
       <div class="wa-dr-grp" data-i="dr_tools">ابزارها و فایل‌ها</div>
       <button type="button" class="wa-dr-item" data-view="terminal" onclick="waGoDrawer('terminal')">
@@ -571,6 +574,10 @@ body.light .wa-err-box { color: #be123c; background: rgba(225, 29, 72, 0.1); }
       </button>
 
       <div class="wa-dr-grp" data-i="dr_sys">سیستم و حساب کاربری</div>
+      <button type="button" class="wa-dr-item" data-view="telegram" onclick="waGoDrawer('telegram')">
+        <span class="wa-dr-item-l"><span class="wa-dr-ico"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M22 2L11 13"/><path d="M22 2l-7 20-4-9-9-4 20-7z"/></svg></span><span data-i="m_telegram">ربات تلگرام و هشدارها</span></span>
+        <span class="wa-pill mono" id="dr-tg-st">OFF</span>
+      </button>
       <button type="button" class="wa-dr-item" data-view="updates" onclick="waGoDrawer('updates')">
         <span class="wa-dr-item-l"><span class="wa-dr-ico"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M21 2v6h-6"/><path d="M3 12a9 9 0 0 1 15-6.7L21 8"/><path d="M3 22v-6h6"/><path d="M21 12a9 9 0 0 1-15 6.7L3 16"/></svg></span><span data-i="m_updates">لایسنس و بروزرسانی</span></span>
       </button>
@@ -773,6 +780,8 @@ body.light .wa-err-box { color: #be123c; background: rgba(225, 29, 72, 0.1); }
       <div class="wa-sub-hdr">
         <strong data-i="m_monitors">مانیتورینگ و آپتایم</strong>
         <div class="wa-row">
+          <button type="button" class="wa-btn sm" onclick="waOpenMonImport()" data-i="btn_import">ایمپورت</button>
+          <button type="button" class="wa-btn sm warn" onclick="waTestMonNotify()" data-i="btn_test_alert">تست هشدار</button>
           <button type="button" class="wa-btn sm" onclick="waLoadMonitors()">↻</button>
           <button type="button" class="wa-btn pri sm" onclick="waOpenMonModal()">+ <span data-i="add_mon">مانیتور جدید</span></button>
         </div>
@@ -855,17 +864,75 @@ body.light .wa-err-box { color: #be123c; background: rgba(225, 29, 72, 0.1); }
     <section id="view-domains" class="wa-view">
       <div class="wa-sub-hdr">
         <strong data-i="m_domains">دامنه‌ها و Cloud DNS</strong>
-        <button type="button" class="wa-btn pri sm" onclick="waSyncDNS()">↻ <span data-i="btn_sync_dns">همگام‌سازی DNS</span></button>
+        <div class="wa-row">
+          <button type="button" class="wa-btn sm" onclick="$('dom-cfg-card').classList.toggle('hidden')" data-i="btn_api_cfg">⚙ تنظیمات API</button>
+          <button type="button" class="wa-btn sm ok" onclick="waOpenDnsRecModal()">+ <span data-i="btn_add_rec">رکورد</span></button>
+          <button type="button" class="wa-btn pri sm" onclick="waSyncDNS()">↻ <span data-i="btn_sync_dns">همگام‌سازی DNS</span></button>
+        </div>
+      </div>
+      <div id="dom-cfg-card" class="wa-card hidden">
+        <div style="font-weight:800; font-size:.84rem; margin-bottom:8px;" data-i="dns_api_title">تنظیمات Cloudflare / ArvanCloud API</div>
+        <label class="wa-check-row"><span data-i="dns_cf_en">Cloudflare فعال</span><input type="checkbox" id="wdns-cf-en"></label>
+        <div class="wa-field"><label>Cloudflare API Token</label><input id="wdns-cf-tok" type="password" class="wa-inp mono" placeholder="Bearer API Token..."></div>
+        <label class="wa-check-row"><span data-i="dns_ar_en">ArvanCloud فعال</span><input type="checkbox" id="wdns-ar-en"></label>
+        <div class="wa-field"><label>ArvanCloud API Key</label><input id="wdns-ar-tok" type="password" class="wa-inp mono" placeholder="Apikey ..."></div>
+        <button type="button" class="wa-btn pri sm" onclick="waSaveDnsCfg()" data-i="btn_save">ذخیره</button>
       </div>
       <div id="dom-summary" class="wa-card" style="font-size:.8rem; color:var(--muted);">...</div>
+      <div class="wa-card">
+        <div class="wa-between" style="margin-bottom:8px;">
+          <strong style="font-size:.84rem;" data-i="ssl_title">🔐 صدور گواهی SSL (Let's Encrypt)</strong>
+          <a id="wcert-dl" class="wa-btn sm ok hidden" href="#" target="_blank" data-i="btn_dl_zip">⬇ دانلود ZIP</a>
+        </div>
+        <div class="wa-grid2">
+          <div class="wa-field"><label data-i="ssl_dom">دامنه</label><input id="wcert-dom" class="wa-inp mono" placeholder="sub.example.com"></div>
+          <div class="wa-field"><label data-i="ssl_method">روش احراز</label>
+            <select id="wcert-mode" class="wa-sel">
+              <option value="auto" data-i="ssl_m_auto">خودکار (Auto DNS / HTTP)</option>
+              <option value="dns">DNS-01 (Cloudflare / Arvan)</option>
+              <option value="http">HTTP-01 (Port 80)</option>
+            </select>
+          </div>
+        </div>
+        <div class="wa-row">
+          <button type="button" class="wa-btn pri sm" id="wcert-btn" onclick="waStartCertIssue()" data-i="ssl_issue_btn">صدور گواهی SSL</button>
+          <span class="mono" style="font-size:.72rem; color:var(--muted);" id="wcert-st"></span>
+        </div>
+      </div>
       <div id="dom-list"></div>
+    </section>
+
+    <!-- ─── DRAWER MODULE: DATACENTERS (CLOUD API) ─── -->
+    <section id="view-datacenters" class="wa-view">
+      <div class="wa-sub-hdr">
+        <strong data-i="m_datacenters">دیتاسنترها (Cloud API)</strong>
+        <div class="wa-row">
+          <button type="button" class="wa-btn sm" onclick="$('dc-cfg-card').classList.toggle('hidden')" data-i="btn_api_cfg">⚙ تنظیمات API</button>
+          <button type="button" class="wa-btn pri sm" onclick="waLoadDCServers()">↻ <span data-i="btn_refresh">بروزرسانی</span></button>
+        </div>
+      </div>
+      <div id="dc-cfg-card" class="wa-card hidden">
+        <div style="font-weight:800; font-size:.84rem; margin-bottom:8px;" data-i="dc_api_title">کلیدهای API دیتاسنتر</div>
+        <label class="wa-check-row"><span data-i="dc_use_ob">عبور از اوتباند Xray</span><input type="checkbox" id="wdc-ob"></label>
+        <label class="wa-check-row"><span>Hetzner Cloud</span><input type="checkbox" id="wdc-hz-en"></label>
+        <div class="wa-field"><input id="wdc-hz-tok" type="password" class="wa-inp mono" placeholder="Hetzner API Token..."></div>
+        <label class="wa-check-row"><span>DigitalOcean</span><input type="checkbox" id="wdc-do-en"></label>
+        <div class="wa-field"><input id="wdc-do-tok" type="password" class="wa-inp mono" placeholder="DigitalOcean API Token..."></div>
+        <label class="wa-check-row"><span>Linode / Akamai</span><input type="checkbox" id="wdc-ln-en"></label>
+        <div class="wa-field"><input id="wdc-ln-tok" type="password" class="wa-inp mono" placeholder="Linode API Token..."></div>
+        <button type="button" class="wa-btn pri sm" onclick="waSaveDCConfig()" data-i="btn_save">ذخیره</button>
+      </div>
+      <div id="dc-list"><div class="wa-empty">---</div></div>
     </section>
 
     <!-- ─── DRAWER MODULE: AUTO-HEALER ─── -->
     <section id="view-healer" class="wa-view">
       <div class="wa-sub-hdr">
         <strong data-i="m_healer">هیلر هوشمند تانل‌ها</strong>
-        <button type="button" class="wa-btn pri sm" onclick="waSaveHealer()" data-i="btn_save">ذخیره</button>
+        <div class="wa-row">
+          <button type="button" class="wa-btn sm warn" onclick="waRunHealerNow()" data-i="hl_run_now">⚡ اجرای دستی</button>
+          <button type="button" class="wa-btn pri sm" onclick="waSaveHealer()" data-i="btn_save">ذخیره</button>
+        </div>
       </div>
       <div class="wa-card">
         <label class="wa-check-row"><span data-i="hl_en">فعال بودن هیلر اتوماتیک</span><input type="checkbox" id="whl-en"></label>
@@ -938,6 +1005,44 @@ body.light .wa-err-box { color: #be123c; background: rgba(225, 29, 72, 0.1); }
       </div>
     </section>
 
+    <!-- ─── DRAWER MODULE: TELEGRAM BOT ─── -->
+    <section id="view-telegram" class="wa-view">
+      <div class="wa-sub-hdr">
+        <strong data-i="m_telegram">ربات تلگرام و هشدارها</strong>
+        <span class="wa-pill mono" id="wtg-status">OFF</span>
+      </div>
+      <div class="wa-card">
+        <label class="wa-check-row"><span data-i="tg_en">فعال‌سازی ربات تلگرام</span><input type="checkbox" id="wtg-en"></label>
+        <div class="wa-field"><label data-i="tg_tok">توکن ربات (Bot Token)</label><input id="wtg-tok" class="wa-inp mono" placeholder="123456:ABC..."></div>
+        <div class="wa-grid2">
+          <div class="wa-field"><label data-i="tg_admins">آیدی عددی ادمین‌ها (کاما)</label><input id="wtg-admins" class="wa-inp mono" placeholder="123456789"></div>
+          <div class="wa-field"><label data-i="tg_bak_id">چت‌آیدی بکاپ (اختیاری)</label><input id="wtg-bakid" class="wa-inp mono" placeholder="-100..."></div>
+        </div>
+        <div class="wa-grid2">
+          <div class="wa-field"><label data-i="tg_auto_bak">بکاپ خودکار</label>
+            <select id="wtg-abak" class="wa-sel">
+              <option value="0" data-i="tg_off">خاموش</option>
+              <option value="6">هر ۶ ساعت (6h)</option>
+              <option value="12">هر ۱۲ ساعت (12h)</option>
+              <option value="24">هر ۲۴ ساعت (24h)</option>
+              <option value="48">هر ۴۸ ساعت (48h)</option>
+            </select>
+          </div>
+          <div style="display:flex; flex-direction:column; justify-content:center;">
+            <label class="wa-check-row"><span data-i="tg_al_srv">هشدار سرورها</span><input type="checkbox" id="wtg-asrv"></label>
+            <label class="wa-check-row"><span data-i="tg_al_tun">هشدار تانل‌ها</span><input type="checkbox" id="wtg-atun"></label>
+          </div>
+        </div>
+        <label class="wa-check-row"><span data-i="tg_bak_upd">بکاپ قبل از آپدیت پنل</span><input type="checkbox" id="wtg-bupd"></label>
+        <label class="wa-check-row"><span data-i="tg_digest">گزارش روزانه ساعت ۰۰</span><input type="checkbox" id="wtg-dig"></label>
+        <div class="wa-row" style="margin-top:8px;">
+          <button type="button" class="wa-btn pri sm" onclick="waSaveTelegram()" data-i="btn_save">ذخیره</button>
+          <button type="button" class="wa-btn warn sm" onclick="waTestTelegram()" data-i="tg_test_btn">ارسال پیام تست</button>
+          <button type="button" class="wa-btn ok sm" onclick="waBackupTelegram()" data-i="tg_bak_btn">ارسال بکاپ الان</button>
+        </div>
+      </div>
+    </section>
+
     <!-- ─── DRAWER MODULE: LICENSE & UPDATES ─── -->
     <section id="view-updates" class="wa-view">
       <div class="wa-sub-hdr">
@@ -958,7 +1063,7 @@ body.light .wa-err-box { color: #be123c; background: rgba(225, 29, 72, 0.1); }
       <div class="wa-card">
         <div class="wa-between" style="margin-bottom:8px;">
           <strong style="font-size:.86rem;" data-i="upd_panel">بروزرسانی پنل</strong>
-          <span class="wa-pill sky mono">v1.0.6.17</span>
+          <span class="wa-pill sky mono">v1.0.7</span>
         </div>
         <div style="font-size:.76rem; color:var(--muted); margin-bottom:10px;" id="wupd-info" data-i="upd_hint">برای بررسی آخرین نسخه روی دکمه زیر بزنید.</div>
         <div class="wa-row">
@@ -991,6 +1096,30 @@ body.light .wa-err-box { color: #be123c; background: rgba(225, 29, 72, 0.1); }
         <div class="wa-field"><label data-i="cur_pass">رمز فعلی</label><input id="wset-pcur" type="password" class="wa-inp"></div>
         <div class="wa-field"><label data-i="new_pass">رمز جدید (حداقل ۸ کاراکتر)</label><input id="wset-pnew" type="password" class="wa-inp"></div>
         <button type="button" class="wa-btn warn sm" onclick="waChangePass()" data-i="btn_upd_pass">بروزرسانی رمز</button>
+      </div>
+      <div class="wa-card">
+        <div style="font-weight:800; font-size:.84rem; margin-bottom:8px;" data-i="rbac_title">حساب Viewer / Operator (دسترسی محدود)</div>
+        <label class="wa-check-row"><span data-i="rbac_en">فعال بودن حساب محدود</span><input type="checkbox" id="wvw-en"></label>
+        <div class="wa-grid2">
+          <div class="wa-field"><label data-i="rbac_role">سطح دسترسی</label>
+            <select id="wvw-role" class="wa-sel">
+              <option value="viewer">Viewer (فقط مشاهده)</option>
+              <option value="operator">Operator (عملیات مجاز)</option>
+            </select>
+          </div>
+          <div class="wa-field"><label data-i="login_user">نام کاربری</label><input id="wvw-user" class="wa-inp mono" placeholder="viewer"></div>
+        </div>
+        <div class="wa-field"><label data-i="login_pass">رمز عبور</label><input id="wvw-pass" type="password" class="wa-inp" placeholder="••••••••"></div>
+        <button type="button" class="wa-btn pri sm" onclick="waSaveViewer()" data-i="btn_save">ذخیره</button>
+      </div>
+      <div class="wa-card">
+        <div style="font-weight:800; font-size:.84rem; margin-bottom:8px;" data-i="mst_maint_title">نگهداری سرور مستر و لاگ سیستم</div>
+        <div class="wa-row">
+          <button type="button" class="wa-btn sm ok" onclick="waMasterTweak('bbr_on')">⚡ BBR</button>
+          <button type="button" class="wa-btn sm" onclick="waMasterCleanCache()" data-i="btn_clean_ram">پاک‌سازی کش RAM</button>
+          <button type="button" class="wa-btn sm" onclick="waShowAuditLogs()" data-i="btn_audit">لاگ فعالیت‌ها</button>
+          <button type="button" class="wa-btn sm bad" onclick="waRestartMaster()" data-i="btn_rest_panel">ریستارت پنل</button>
+        </div>
       </div>
       <div class="wa-card">
         <div class="wa-between" style="margin-bottom:8px;">
@@ -1049,22 +1178,56 @@ body.light .wa-err-box { color: #be123c; background: rgba(225, 29, 72, 0.1); }
     </div>
     <div class="wa-grid2">
       <div class="wa-field"><label data-i="login_user">نام کاربری</label><input id="ms-user" class="wa-inp mono" value="root"></div>
-      <div class="wa-field"><label data-i="login_pass">رمز عبور</label><input id="ms-pass" type="password" class="wa-inp" placeholder="••••••••"></div>
+      <div class="wa-field"><label data-i="srv_auth">نوع احراز هویت</label>
+        <select id="ms-auth" class="wa-sel" onchange="waOnSrvAuthChange()">
+          <option value="password" data-i="auth_pass">رمز عبور (Password)</option>
+          <option value="key" data-i="auth_key">کلید خصوصی (SSH Key)</option>
+        </select>
+      </div>
     </div>
-    <button type="button" id="ms-save" class="wa-btn pri" style="width:100%; padding:10px;" onclick="waSaveServer()" data-i="btn_save_srv">ذخیره سرور</button>
+    <div class="wa-field" id="ms-pass-wrap"><label data-i="login_pass">رمز عبور</label><input id="ms-pass" type="password" class="wa-inp" placeholder="••••••••"></div>
+    <div class="wa-field hidden" id="ms-key-wrap"><label data-i="srv_pkey">کلید خصوصی SSH (Private Key)</label><textarea id="ms-key" class="wa-ta mono" rows="3" placeholder="-----BEGIN OPENSSH PRIVATE KEY-----"></textarea></div>
+    <div class="wa-grid2">
+      <button type="button" id="ms-test" class="wa-btn warn" style="padding:10px;" onclick="waTestServerConn()" data-i="btn_test_ssh">⚡ تست اتصال SSH</button>
+      <button type="button" id="ms-save" class="wa-btn pri" style="padding:10px;" onclick="waSaveServer()" data-i="btn_save_srv">ذخیره سرور</button>
+    </div>
   </div>
 </div>
 
-<!-- Modal: New Tunnel (Manual + Smart Tunnel!) -->
+<!-- Modal: Replace Server Live IP -->
+<div id="m-srv-rep" class="wa-modal-bg" onclick="if(event.target===this)waCloseM('m-srv-rep')">
+  <div class="wa-modal">
+    <div class="wa-between" style="margin-bottom:10px;">
+      <strong data-i="srv_rep_title">🔄 جایگزینی IP سرور و انتقال تانل‌ها</strong>
+      <button type="button" class="wa-btn bad sm" onclick="waCloseM('m-srv-rep')">✕</button>
+    </div>
+    <input type="hidden" id="msr-id" value="0">
+    <div class="wa-grid2">
+      <div class="wa-field"><label data-i="srv_host">IP جدید</label><input id="msr-host" class="wa-inp mono" placeholder="1.2.3.4"></div>
+      <div class="wa-field"><label data-i="srv_port">پورت SSH</label><input id="msr-port" type="number" class="wa-inp mono" value="22"></div>
+    </div>
+    <div class="wa-grid2">
+      <div class="wa-field"><label data-i="login_user">نام کاربری</label><input id="msr-user" class="wa-inp mono" value="root"></div>
+      <div class="wa-field"><label data-i="login_pass">رمز عبور SSH</label><input id="msr-pass" type="password" class="wa-inp" placeholder="••••••••"></div>
+    </div>
+    <label class="wa-check-row"><span data-i="srv_rep_reb">بازسازی خودکار تانل‌ها روی IP جدید</span><input type="checkbox" id="msr-reb" checked></label>
+    <label class="wa-check-row"><span data-i="srv_rep_dns">آپدیت خودکار رکوردهای DNS متصل</span><input type="checkbox" id="msr-dns" checked></label>
+    <button type="button" id="msr-go" class="wa-btn pri" style="width:100%; padding:10px;" onclick="waStartReplaceServer()" data-i="srv_rep_go">شروع جایگزینی</button>
+  </div>
+</div>
+
+<!-- Modal: New / Edit / Multi-Hop / Smart Tunnel -->
 <div id="m-tun" class="wa-modal-bg" onclick="if(event.target===this)waCloseM('m-tun')">
   <div class="wa-modal">
     <div class="wa-between" style="margin-bottom:10px;">
-      <strong data-i="tun_new_title">ساخت تانل جدید</strong>
+      <strong id="mt-title" data-i="tun_new_title">ساخت تانل جدید</strong>
       <button type="button" class="wa-btn bad sm" onclick="waCloseM('m-tun')">✕</button>
     </div>
+    <input type="hidden" id="mt-id" value="0">
 
-    <div class="wa-chips" style="margin-bottom:10px;">
+    <div class="wa-chips" id="mt-mode-chips" style="margin-bottom:10px;">
       <button type="button" class="wa-chip active" id="mt-mode-man" onclick="waSetTunCreateMode('manual')" data-i="tun_mode_man">⚙️ انتخاب دستی موتور</button>
+      <button type="button" class="wa-chip" id="mt-mode-mh" onclick="waSetTunCreateMode('multihop')" data-i="tun_mode_mh">🔗 چندهاپ (Multi-Hop)</button>
       <button type="button" class="wa-chip" id="mt-mode-smt" onclick="waSetTunCreateMode('smart')" data-i="tun_mode_smt">✦ تانل هوشمند (Smart)</button>
     </div>
 
@@ -1083,6 +1246,7 @@ body.light .wa-err-box { color: #be123c; background: rgba(225, 29, 72, 0.1); }
           <option value="paqet">Paqet</option>
           <option value="gre">GRE</option>
           <option value="ip6gre">IP6GRE</option>
+          <option value="ipip">IPIP</option>
           <option value="vxlan">VXLAN</option>
           <option value="wireguard">WireGuard</option>
         </select>
@@ -1099,11 +1263,40 @@ body.light .wa-err-box { color: #be123c; background: rgba(225, 29, 72, 0.1); }
       <div class="wa-field"><label data-i="lbl_iran_srv">سرور مبدا (ایران)</label><select id="mt-iran" class="wa-sel"></select></div>
       <div class="wa-field"><label data-i="lbl_for_srv">سرور مقصد (خارج)</label><select id="mt-for" class="wa-sel"></select></div>
     </div>
+    <div class="wa-field hidden" id="mt-relay-wrap"><label data-i="tun_relay">سرور میانی (Relay)</label><select id="mt-relay" class="wa-sel"></select></div>
     <div class="wa-grid2" id="mt-man-row">
       <div class="wa-field" id="mt-tr-wrap"><label data-i="tun_tr">پروتکل انتقال (Transport)</label><select id="mt-tr" class="wa-sel"></select></div>
-      <div class="wa-field"><label data-i="tun_cport">پورت کنترل</label><input id="mt-cport" type="number" class="wa-inp mono" value="3080"></div>
+      <div class="wa-field"><label data-i="tun_cport">پورت کنترل</label>
+        <div class="wa-row" style="flex-wrap:nowrap;">
+          <input id="mt-cport" type="number" class="wa-inp mono" value="3080">
+          <button type="button" class="wa-btn sm" onclick="waFindFreePort()" title="Find Free Port">🎲</button>
+        </div>
+      </div>
     </div>
-    <div class="wa-field"><label data-i="tun_ports">پورت‌های فوروارد (با کاما جدا کنید)</label><input id="mt-ports" class="wa-inp mono" placeholder="443, 8443, 2053"></div>
+    <div class="wa-grid2" id="mt-adv-row">
+      <div class="wa-field"><label data-i="tun_ipmode">حالت IP</label>
+        <select id="mt-ipmode" class="wa-sel">
+          <option value="v4">IPv4</option>
+          <option value="v6">IPv6</option>
+          <option value="6to4">6to4</option>
+          <option value="6to6">6to6</option>
+          <option value="dual">Dual-Stack</option>
+        </select>
+      </div>
+      <div class="wa-field"><label data-i="tun_preset">پریست عملکرد</label>
+        <select id="mt-preset" class="wa-sel">
+          <option value="balanced">Balanced</option>
+          <option value="many_users">Many Users</option>
+          <option value="gaming">Gaming (Low Latency)</option>
+          <option value="streaming">Streaming</option>
+          <option value="max_speed">Max Speed</option>
+        </select>
+      </div>
+    </div>
+    <div class="wa-grid2">
+      <div class="wa-field"><label data-i="tun_ports">پورت‌های فوروارد (با کاما جدا کنید)</label><input id="mt-ports" class="wa-inp mono" placeholder="443, 8443, 2053"></div>
+      <div class="wa-field" id="mt-sni-wrap"><label>SNI <span style="opacity:.6;">(optional)</span></label><input id="mt-sni" class="wa-inp mono" placeholder="www.cloudflare.com"></div>
+    </div>
 
     <label class="wa-check-row hidden" id="mt-smt-af-wrap">
       <span data-i="smt_af">تعویض خودکار در صورت اختلال (Auto-Failover)</span>
@@ -1192,6 +1385,68 @@ body.light .wa-err-box { color: #be123c; background: rgba(225, 29, 72, 0.1); }
     <div class="wa-field"><label data-i="ob_sub_url">لینک سابسکریپشن</label><input id="wob-surl" class="wa-inp mono" placeholder="https://..."></div>
     <button type="button" class="wa-btn pri" style="width:100%; margin-bottom:12px;" id="wob-sbtn" onclick="waObAddSub()" data-i="ob_sub_fetch">+ دریافت سابسکریپشن</button>
     <div id="wob-subs-list"></div>
+  </div>
+</div>
+
+<!-- Modal: Import Monitors -->
+<div id="m-mon-imp" class="wa-modal-bg" onclick="if(event.target===this)waCloseM('m-mon-imp')">
+  <div class="wa-modal">
+    <div class="wa-between" style="margin-bottom:10px;">
+      <strong data-i="mon_imp_title">ایمپورت گروهی مانیتورها</strong>
+      <button type="button" class="wa-btn bad sm" onclick="waCloseM('m-mon-imp')">✕</button>
+    </div>
+    <div class="wa-grid2">
+      <div class="wa-field"><label data-i="mon_imp_kind">منبع</label>
+        <select id="mmi-kind" class="wa-sel">
+          <option value="servers" data-i="t_servers">سرورها</option>
+          <option value="tunnels" data-i="t_tunnels">تانل‌ها</option>
+        </select>
+      </div>
+      <div class="wa-field"><label data-i="mon_type">نوع چک</label>
+        <select id="mmi-type" class="wa-sel">
+          <option value="ping">ICMP Ping</option>
+          <option value="tcp">TCP Port</option>
+          <option value="http">HTTP</option>
+          <option value="https">HTTPS</option>
+        </select>
+      </div>
+    </div>
+    <div class="wa-field"><label data-i="mon_imp_port">پورت سفارشی (اختیاری)</label><input id="mmi-port" type="number" class="wa-inp mono" placeholder="0"></div>
+    <button type="button" class="wa-btn pri" style="width:100%; padding:10px;" onclick="waRunMonImport()" data-i="btn_import">ایمپورت</button>
+  </div>
+</div>
+
+<!-- Modal: Add DNS Record -->
+<div id="m-dns-rec" class="wa-modal-bg" onclick="if(event.target===this)waCloseM('m-dns-rec')">
+  <div class="wa-modal">
+    <div class="wa-between" style="margin-bottom:10px;">
+      <strong data-i="dns_add_title">+ افزودن رکورد DNS</strong>
+      <button type="button" class="wa-btn bad sm" onclick="waCloseM('m-dns-rec')">✕</button>
+    </div>
+    <div class="wa-grid2">
+      <div class="wa-field"><label data-i="dns_zone">دامنه (Zone)</label><select id="wdr-zone" class="wa-sel"></select></div>
+      <div class="wa-field"><label data-i="dns_rtype">نوع</label>
+        <select id="wdr-type" class="wa-sel"><option value="A">A</option><option value="AAAA">AAAA</option><option value="CNAME">CNAME</option><option value="TXT">TXT</option></select>
+      </div>
+    </div>
+    <div class="wa-field"><label data-i="dns_rname">نام (Subdomain / @)</label><input id="wdr-name" class="wa-inp mono" placeholder="sub.example.com"></div>
+    <div class="wa-field"><label data-i="dns_rval">مقدار (IP / Target)</label><input id="wdr-val" class="wa-inp mono" placeholder="1.2.3.4"></div>
+    <label class="wa-check-row"><span>Proxied ☁</span><input type="checkbox" id="wdr-prox"></label>
+    <button type="button" class="wa-btn pri" style="width:100%; padding:10px;" onclick="waAddDnsRecord()" data-i="btn_save">ذخیره</button>
+  </div>
+</div>
+
+<!-- Modal: Storage Box Push to Server -->
+<div id="m-sb-push" class="wa-modal-bg" onclick="if(event.target===this)waCloseM('m-sb-push')">
+  <div class="wa-modal">
+    <div class="wa-between" style="margin-bottom:10px;">
+      <strong data-i="sb_push_title">📤 ارسال فایل به سرور</strong>
+      <button type="button" class="wa-btn bad sm" onclick="waCloseM('m-sb-push')">✕</button>
+    </div>
+    <input type="hidden" id="wsbp-file">
+    <div class="wa-field"><label data-i="tm_target">سرور مقصد</label><select id="wsbp-srv" class="wa-sel"></select></div>
+    <div class="wa-field"><label data-i="sb_dest">مسیر مقصد روی سرور</label><input id="wsbp-dir" class="wa-inp mono" value="/root"></div>
+    <button type="button" class="wa-btn pri" style="width:100%; padding:10px;" onclick="waDoPushStorage()" data-i="sb_push_btn">ارسال فایل</button>
   </div>
 </div>
 
@@ -1312,7 +1567,25 @@ const I18N = {
     smt_box_t: 'انتخاب خودکار بهترین موتور و پروتکل', smt_box_d: 'پینگ IPv4/IPv6 و سرعت واقعی بین دو سرور تست شده و بهترین تانل به‌طور خودکار ساخته می‌شود.',
     tun_name: 'نام تانل', tun_eng: 'موتور', smt_cnt: 'تعداد موتورهای تست', tun_tr: 'پروتکل انتقال (Transport)', tun_cport: 'پورت کنترل',
     tun_ports: 'پورت‌های فوروارد (با کاما جدا کنید)', smt_af: 'تعویض خودکار در صورت اختلال (Auto-Failover)',
-    ph_srv_search: 'جستجوی نام یا IP سرور...', ph_tun_search: 'جستجوی نام، موتور یا پورت تانل...', ph_cmd: 'دستور لینوکس را وارد کنید...', ph_lic: 'کد لایسنس...'
+    ph_srv_search: 'جستجوی نام یا IP سرور...', ph_tun_search: 'جستجوی نام، موتور یا پورت تانل...', ph_cmd: 'دستور لینوکس را وارد کنید...', ph_lic: 'کد لایسنس...',
+    m_datacenters: 'دیتاسنترها (Cloud API)', m_telegram: 'ربات تلگرام و هشدارها',
+    btn_import: 'ایمپورت', btn_test_alert: 'تست هشدار', btn_api_cfg: '⚙ تنظیمات API', btn_add_rec: 'رکورد',
+    btn_dl_zip: '⬇ دانلود ZIP', btn_refresh: 'بروزرسانی',
+    dns_api_title: 'تنظیمات Cloudflare / ArvanCloud API', dns_cf_en: 'Cloudflare فعال', dns_ar_en: 'ArvanCloud فعال',
+    dns_add_title: '+ افزودن رکورد DNS', dns_zone: 'دامنه (Zone)', dns_rtype: 'نوع', dns_rname: 'نام (Subdomain / @)', dns_rval: 'مقدار (IP / Target)',
+    ssl_title: '🔐 صدور گواهی SSL (Let\'s Encrypt)', ssl_dom: 'دامنه', ssl_method: 'روش احراز', ssl_m_auto: 'خودکار (Auto DNS / HTTP)', ssl_issue_btn: 'صدور گواهی SSL',
+    dc_api_title: 'کلیدهای API دیتاسنتر', dc_use_ob: 'عبور از اوتباند Xray',
+    hl_run_now: '⚡ اجرای دستی',
+    tg_en: 'فعال‌سازی ربات تلگرام', tg_tok: 'توکن ربات (Bot Token)', tg_admins: 'آیدی عددی ادمین‌ها (کاما)', tg_bak_id: 'چت‌آیدی بکاپ (اختیاری)',
+    tg_auto_bak: 'بکاپ خودکار', tg_off: 'خاموش', tg_al_srv: 'هشدار سرورها', tg_al_tun: 'هشدار تانل‌ها',
+    tg_bak_upd: 'بکاپ قبل از آپدیت پنل', tg_digest: 'گزارش روزانه ساعت ۰۰', tg_test_btn: 'ارسال پیام تست', tg_bak_btn: 'ارسال بکاپ الان',
+    rbac_title: 'حساب Viewer / Operator (دسترسی محدود)', rbac_en: 'فعال بودن حساب محدود', rbac_role: 'سطح دسترسی',
+    mst_maint_title: 'نگهداری سرور مستر و لاگ سیستم', btn_clean_ram: 'پاک‌سازی کش RAM', btn_audit: 'لاگ فعالیت‌ها', btn_rest_panel: 'ریستارت پنل',
+    srv_auth: 'نوع احراز هویت', auth_pass: 'رمز عبور (Password)', auth_key: 'کلید خصوصی (SSH Key)', srv_pkey: 'کلید خصوصی SSH (Private Key)', btn_test_ssh: '⚡ تست اتصال SSH',
+    srv_rep_title: '🔄 جایگزینی IP سرور و انتقال تانل‌ها', srv_rep_reb: 'بازسازی خودکار تانل‌ها روی IP جدید', srv_rep_dns: 'آپدیت خودکار رکوردهای DNS متصل', srv_rep_go: 'شروع جایگزینی',
+    tun_mode_mh: '🔗 چندهاپ (Multi-Hop)', tun_relay: 'سرور میانی (Relay)', tun_ipmode: 'حالت IP', tun_preset: 'پریست عملکرد',
+    mon_imp_title: 'ایمپورت گروهی مانیتورها', mon_imp_kind: 'منبع', mon_imp_port: 'پورت سفارشی (اختیاری)',
+    sb_push_title: '📤 ارسال فایل به سرور', sb_dest: 'مسیر مقصد روی سرور', sb_push_btn: 'ارسال فایل'
   },
   en: {
     t_overview: 'Overview', t_servers: 'Servers', t_tunnels: 'Tunnels',
@@ -1357,7 +1630,25 @@ const I18N = {
     smt_box_t: 'Automatic Best Engine & Protocol Selection', smt_box_d: 'Tests IPv4/IPv6 ping & real throughput between both servers and deploys the top performer automatically.',
     tun_name: 'Tunnel Name', tun_eng: 'Engine', smt_cnt: 'Candidates to Test', tun_tr: 'Transport Protocol', tun_cport: 'Control Port',
     tun_ports: 'Forward Ports (comma-separated)', smt_af: 'Auto-Failover on Degradation',
-    ph_srv_search: 'Search server name or IP...', ph_tun_search: 'Search tunnel name, engine or port...', ph_cmd: 'Enter command...', ph_lic: 'License token...'
+    ph_srv_search: 'Search server name or IP...', ph_tun_search: 'Search tunnel name, engine or port...', ph_cmd: 'Enter command...', ph_lic: 'License token...',
+    m_datacenters: 'Datacenters (Cloud API)', m_telegram: 'Telegram Bot & Alerts',
+    btn_import: 'Import', btn_test_alert: 'Test Alert', btn_api_cfg: '⚙ API Config', btn_add_rec: 'Record',
+    btn_dl_zip: '⬇ Download ZIP', btn_refresh: 'Refresh',
+    dns_api_title: 'Cloudflare / ArvanCloud API Config', dns_cf_en: 'Enable Cloudflare', dns_ar_en: 'Enable ArvanCloud',
+    dns_add_title: '+ Add DNS Record', dns_zone: 'Domain (Zone)', dns_rtype: 'Type', dns_rname: 'Name (Subdomain / @)', dns_rval: 'Value (IP / Target)',
+    ssl_title: '🔐 Issue SSL Certificate (Let\'s Encrypt)', ssl_dom: 'Domain', ssl_method: 'Challenge Method', ssl_m_auto: 'Auto (DNS / HTTP)', ssl_issue_btn: 'Issue SSL Cert',
+    dc_api_title: 'Datacenter API Keys', dc_use_ob: 'Route via Xray Outbound',
+    hl_run_now: '⚡ Run Now',
+    tg_en: 'Enable Telegram Bot', tg_tok: 'Bot Token', tg_admins: 'Admin Chat IDs (comma)', tg_bak_id: 'Backup Chat ID (optional)',
+    tg_auto_bak: 'Auto Backup', tg_off: 'Off', tg_al_srv: 'Server Alerts', tg_al_tun: 'Tunnel Alerts',
+    tg_bak_upd: 'Backup Before Update', tg_digest: 'Daily Digest (00:00)', tg_test_btn: 'Send Test', tg_bak_btn: 'Backup Now',
+    rbac_title: 'Viewer / Operator Account (RBAC)', rbac_en: 'Enable Restricted Account', rbac_role: 'Access Role',
+    mst_maint_title: 'Master Maintenance & Audit Logs', btn_clean_ram: 'Clean RAM Cache', btn_audit: 'Audit Logs', btn_rest_panel: 'Restart Panel',
+    srv_auth: 'Auth Type', auth_pass: 'Password', auth_key: 'SSH Private Key', srv_pkey: 'SSH Private Key', btn_test_ssh: '⚡ Test SSH',
+    srv_rep_title: '🔄 Replace Server IP & Migrate Tunnels', srv_rep_reb: 'Rebuild tunnels on new IP', srv_rep_dns: 'Update linked DNS A records', srv_rep_go: 'Start Replace',
+    tun_mode_mh: '🔗 Multi-Hop (3-Server)', tun_relay: 'Relay Server', tun_ipmode: 'IP Mode', tun_preset: 'Performance Preset',
+    mon_imp_title: 'Bulk Import Monitors', mon_imp_kind: 'Source', mon_imp_port: 'Custom Port (optional)',
+    sb_push_title: '📤 Push File to Server', sb_dest: 'Remote Destination Path', sb_push_btn: 'Push File'
   }
 };
 
@@ -1511,11 +1802,13 @@ function waGo(view) {
   else if (view === 'monitors') waLoadMonitors();
   else if (view === 'outbound') waLoadOutbound();
   else if (view === 'domains') waLoadDomains();
+  else if (view === 'datacenters') waLoadDatacenters();
   else if (view === 'healer') waLoadHealer();
   else if (view === 'terminal') waFillTermServers();
   else if (view === 'storage') waLoadStorage();
+  else if (view === 'telegram') waLoadTelegram();
   else if (view === 'updates') waLoadLicense();
-  else if (view === 'settings') applyTheme();
+  else if (view === 'settings') { applyTheme(); waLoadViewer(); }
 }
 function waGoDrawer(view) {
   waCloseDrawer();
@@ -1608,7 +1901,7 @@ async function waLoadPanelMeta() {
 async function waRefreshOverviewLive(full) {
   waLoadLocalStats();
   if (full) {
-    await Promise.all([waLoadServers(), waLoadTunnels(), waLoadMonitors(), waLoadOutbound(), waLoadLicense()]);
+    await Promise.all([waLoadServers(), waLoadTunnels(), waLoadMonitors(), waLoadOutbound(), waLoadLicense(), waLoadTelegram(true)]);
     await waRefreshTunnelPings();
     waRenderOverviewTunnels();
   } else {
@@ -1721,12 +2014,23 @@ function waRenderServers() {
       <div class="wa-row" style="gap:6px;">
         <button type="button" class="wa-btn sm" onclick="waProbeServer(${s.id})">↻ ${lblProbe}</button>
         <button type="button" class="wa-btn sm ok" onclick="waSetupServer(${s.id}, '${esc(s.role)}')">📦 ${lblSetup}</button>
-        <button type="button" class="wa-btn sm" onclick="waOpenTermFor(${s.id})">⚡ SSH</button>
+        <button type="button" class="wa-btn sm" onclick="waServerSpeedtest(${s.id})">⚡ ${lang === 'fa' ? 'سرعت' : 'Speed'}</button>
+        <button type="button" class="wa-btn sm" onclick="waServerBBR(${s.id})">BBR</button>
+        ${s.role !== 'iran' ? `<button type="button" class="wa-btn sm" onclick="waServerIranCheck(${s.id})">🇮🇷</button>` : ''}
+        <button type="button" class="wa-btn sm" onclick="waServerPair(${s.id})" title="Pair Peer">🔗</button>
+        <button type="button" class="wa-btn sm" onclick="waServerPorts(${s.id})" title="Ports">🔌</button>
+        <button type="button" class="wa-btn sm" onclick="waOpenTermFor(${s.id})">SSH</button>
+        <button type="button" class="wa-btn sm warn" onclick="waOpenReplaceServer(${s.id})" title="Replace IP">🔄</button>
         <button type="button" class="wa-btn sm" onclick="waOpenServerModal(${s.id})">✏️</button>
         <button type="button" class="wa-btn sm bad" onclick="waDeleteServer(${s.id}, '${esc(s.name)}')">✕</button>
       </div>
     </div>`;
   }).join('');
+}
+function waOnSrvAuthChange() {
+  const isKey = $('ms-auth') && $('ms-auth').value === 'key';
+  if ($('ms-pass-wrap')) $('ms-pass-wrap').classList.toggle('hidden', isKey);
+  if ($('ms-key-wrap')) $('ms-key-wrap').classList.toggle('hidden', !isKey);
 }
 function waOpenServerModal(id) {
   const s = id ? SERVERS.find(x => +x.id === +id) : null;
@@ -1737,27 +2041,115 @@ function waOpenServerModal(id) {
   $('ms-host').value = s ? s.host : '';
   $('ms-port').value = s ? (s.port || 22) : 22;
   $('ms-user').value = s ? (s.username || 'root') : 'root';
+  if ($('ms-auth')) $('ms-auth').value = s && s.auth_type === 'key' ? 'key' : 'password';
   $('ms-pass').value = '';
+  if ($('ms-key')) $('ms-key').value = '';
+  waOnSrvAuthChange();
   waOpenM('m-srv');
 }
-async function waSaveServer() {
-  const id = parseInt($('ms-id').value || '0', 10);
-  const payload = {
+function waReadSrvPayload() {
+  const auth = ($('ms-auth') ? $('ms-auth').value : 'password') || 'password';
+  return {
     name: $('ms-name').value.trim(),
     role: $('ms-role').value,
     host: $('ms-host').value.trim(),
     port: parseInt($('ms-port').value || '22', 10) || 22,
     username: $('ms-user').value.trim() || 'root',
-    auth_type: 'password',
-    secret: $('ms-pass').value
+    auth_type: auth,
+    secret: auth === 'key' ? ($('ms-key') ? $('ms-key').value.trim() : '') : $('ms-pass').value
   };
+}
+async function waTestServerConn() {
+  const payload = waReadSrvPayload();
+  if (!payload.host || !payload.secret) { toast(lang === 'fa' ? 'آی‌پی و رمز/کلید SSH را وارد کنید' : 'Enter host and SSH secret', true); return; }
+  const btn = $('ms-test'); if (btn) btn.disabled = true;
+  toast(lang === 'fa' ? '⏳ در حال تست اتصال SSH...' : '⏳ Testing SSH...');
+  try {
+    const r = await api('api/servers/test', 'POST', payload, 25000);
+    if (r && r.ok) toast('✔ ' + (r.message || (lang === 'fa' ? 'اتصال SSH برقرار است' : 'SSH Connected')));
+    else toast((r && r.error) || (lang === 'fa' ? 'اتصال ناموفق بود' : 'SSH failed'), true);
+  } finally { if (btn) btn.disabled = false; }
+}
+async function waSaveServer() {
+  const id = parseInt($('ms-id').value || '0', 10);
+  const payload = waReadSrvPayload();
   if (!payload.host) { toast(lang === 'fa' ? 'آی‌پی سرور را وارد کنید' : 'Enter server IP', true); return; }
-  if (!id && !payload.secret) { toast(lang === 'fa' ? 'رمز SSH را وارد کنید' : 'Enter SSH password', true); return; }
+  if (!id && !payload.secret) { toast(lang === 'fa' ? 'رمز یا کلید SSH را وارد کنید' : 'Enter SSH password/key', true); return; }
   const btn = $('ms-save'); btn.disabled = true;
   try {
     const r = id ? await api('api/servers/' + id, 'PUT', payload) : await api('api/servers', 'POST', payload);
     if (r && r.ok) { toast('✔ ' + (lang === 'fa' ? 'سرور ذخیره شد' : 'Server saved')); waCloseM('m-srv'); waLoadServers(); }
     else toast((r && r.error) || (lang === 'fa' ? 'خطا در ذخیره' : 'Failed'), true);
+  } finally { btn.disabled = false; }
+}
+async function waServerSpeedtest(id) {
+  toast(lang === 'fa' ? '⚡ تست سرعت سرور شروع شد...' : '⚡ Server speedtest started...');
+  const r = await api('api/servers/' + id + '/speedtest', 'POST', { async: true }, 20000);
+  if (!r || !r.ok) { toast((r && r.error) || (lang === 'fa' ? 'خطا' : 'Failed'), true); return; }
+  for (let i = 0; i < 20; i++) {
+    await new Promise(res => setTimeout(res, 2000));
+    const st = await api('api/servers/' + id + '/speedtest');
+    if (st && st.ok && (!st.job || !st.job.running)) {
+      const spd = (st.job && st.job.last_speed) || st.last_speed || 'Done';
+      toast('⚡ Speed: ' + spd);
+      waLoadServers();
+      return;
+    }
+  }
+}
+async function waServerBBR(id) {
+  const r = await api('api/servers/' + id + '/tweak', 'POST', { action: 'bbr_on' }, 20000);
+  toast((r && (r.output || r.error)) || 'Done', !(r && r.ok));
+}
+async function waServerIranCheck(id) {
+  toast(lang === 'fa' ? '🇮🇷 در حال بررسی دسترسی از ایران...' : 'Checking reachability from Iran...');
+  const r = await api('api/servers/' + id + '/iran-check', 'POST', {}, 30000);
+  const rows = (r && r.results) || [];
+  const txt = rows.length
+    ? rows.map(x => `${x.reachable ? '🟢' : '🔴'} ${x.iran_name} (${x.iran_host}) — ${x.ping_ms || 'N/A'} [${x.tcp_status || ''}]`).join('\n')
+    : ((r && (r.message || r.error)) || 'No Iran nodes');
+  waShowOut(lang === 'fa' ? 'بررسی دسترسی از ایران' : 'Iran Reachability', txt);
+}
+async function waServerPair(id) {
+  toast(lang === 'fa' ? '🔗 در حال نصب و اتصال Peer Agent...' : '🔗 Pairing Peer Agent...');
+  const r = await api('api/servers/' + id + '/pair', 'POST', {}, 45000);
+  toast((r && (r.message || r.error)) || 'Done', !(r && r.ok));
+  if (r && r.ok) waLoadServers();
+}
+async function waServerPorts(id) {
+  waShowOut(lang === 'fa' ? 'پورت‌ها و فایروال' : 'Listening Ports & Firewall', 'Loading...');
+  const r = await api('api/servers/' + id + '/ports');
+  $('mo-body').textContent = (r && (r.output || r.error)) || 'Empty';
+}
+function waOpenReplaceServer(id) {
+  const s = SERVERS.find(x => +x.id === +id);
+  $('msr-id').value = id;
+  $('msr-host').value = '';
+  $('msr-port').value = s ? (s.port || 22) : 22;
+  $('msr-user').value = s ? (s.username || 'root') : 'root';
+  $('msr-pass').value = '';
+  waOpenM('m-srv-rep');
+}
+async function waStartReplaceServer() {
+  const id = parseInt($('msr-id').value || '0', 10);
+  const payload = {
+    host: $('msr-host').value.trim(),
+    port: parseInt($('msr-port').value || '22', 10) || 22,
+    username: $('msr-user').value.trim() || 'root',
+    auth_type: 'password',
+    secret: $('msr-pass').value,
+    rebuild_tunnels: $('msr-reb').checked,
+    update_domains: $('msr-dns').checked
+  };
+  if (!id || !payload.host || !payload.secret) { toast(lang === 'fa' ? 'IP جدید و رمز SSH الزامی است' : 'New IP & SSH password required', true); return; }
+  const btn = $('msr-go'); btn.disabled = true;
+  try {
+    const r = await api('api/servers/' + id + '/replace/live', 'POST', payload, 30000);
+    if (r && r.ok) {
+      toast(lang === 'fa' ? '🔄 فرآیند جایگزینی شروع شد' : '🔄 Replace started');
+      waCloseM('m-srv-rep');
+      setTimeout(waLoadServers, 5000);
+    } else toast((r && r.error) || 'Failed', true);
   } finally { btn.disabled = false; }
 }
 async function waProbeServer(id) {
@@ -1854,76 +2246,156 @@ function waRenderTunnels() {
         <button type="button" class="wa-btn sm ok" onclick="waTunAct(${t.id},'restart')">↻ ${lblRest}</button>
         <button type="button" class="wa-btn sm ${t.status === 'active' ? 'warn' : 'pri'}" onclick="waTunAct(${t.id},'${t.status === 'active' ? 'stop' : 'start'}')">${t.status === 'active' ? '■ ' + lblStop : '▶ ' + lblStart}</button>
         <button type="button" class="wa-btn sm" onclick="waTunLogs(${t.id},'${esc(t.name)}')">${lblLogs}</button>
+        <button type="button" class="wa-btn sm" onclick="waTunSpeedtest(${t.id})" title="Speedtest">⚡</button>
+        <button type="button" class="wa-btn sm" onclick="waRotateTunPort(${t.id})" title="Rotate Port">🎲</button>
+        <button type="button" class="wa-btn sm" onclick="waResetTunTraffic(${t.id})" title="Reset Traffic">0B</button>
+        ${['gre','ip6gre','ipip','vxlan','wireguard'].includes(eng) ? `<button type="button" class="wa-btn sm" onclick="waTunPMTU(${t.id})">MTU</button>` : ''}
+        <button type="button" class="wa-btn sm" onclick="waOpenTunnelModal(${t.id})">✏️</button>
         <button type="button" class="wa-btn sm bad" onclick="waDelTunnel(${t.id},'${esc(t.name)}')">✕</button>
       </div>
     </div>`;
   }).join('');
 }
 function waSetTunCreateMode(mode) {
-  tunCreateMode = mode === 'smart' ? 'smart' : 'manual';
+  tunCreateMode = ['smart', 'multihop'].includes(mode) ? mode : 'manual';
   const isSmt = tunCreateMode === 'smart';
-  $('mt-mode-man').classList.toggle('active', !isSmt);
+  const isMH = tunCreateMode === 'multihop';
+  const isEdit = parseInt(($('mt-id') && $('mt-id').value) || '0', 10) > 0;
+  $('mt-mode-man').classList.toggle('active', !isSmt && !isMH);
+  if ($('mt-mode-mh')) $('mt-mode-mh').classList.toggle('active', isMH);
   $('mt-mode-smt').classList.toggle('active', isSmt);
   $('mt-smart-hint').classList.toggle('hidden', !isSmt);
   $('mt-eng-wrap').classList.toggle('hidden', isSmt);
   $('mt-smt-cnt-wrap').classList.toggle('hidden', !isSmt);
+  if ($('mt-relay-wrap')) $('mt-relay-wrap').classList.toggle('hidden', !isMH);
   $('mt-man-row').classList.toggle('hidden', isSmt);
+  if ($('mt-adv-row')) $('mt-adv-row').classList.toggle('hidden', isSmt);
+  if ($('mt-sni-wrap')) $('mt-sni-wrap').classList.toggle('hidden', isSmt);
   $('mt-smt-af-wrap').classList.toggle('hidden', !isSmt);
-  $('mt-save').textContent = isSmt
-    ? (lang === 'fa' ? '✦ شروع اسکن و ساخت هوشمند' : '✦ Scan & Deploy Smart Tunnel')
-    : (lang === 'fa' ? 'ساخت و اجرا' : 'Deploy Tunnel');
+  $('mt-save').textContent = isEdit
+    ? (lang === 'fa' ? 'ذخیره و اعمال تغییرات' : 'Save & Redeploy')
+    : (isSmt
+      ? (lang === 'fa' ? '✦ شروع اسکن و ساخت هوشمند' : '✦ Scan & Deploy Smart Tunnel')
+      : (isMH ? (lang === 'fa' ? '🔗 ساخت تانل چندهاپ' : '🔗 Deploy Multi-Hop') : (lang === 'fa' ? 'ساخت و اجرا' : 'Deploy Tunnel')));
 }
 function waOnTunEngChange() {
   const eng = $('mt-eng').value;
   const map = {
-    backhaul: [['tcpmux','TCPMUX'],['tlsmux','TLSMUX'],['tls','TLS'],['tcp','TCP'],['wsmux','WSMUX'],['wssmux','WSSMUX'],['xhttpsmux','XHTTPSMUX']],
-    gost: [['tls','TLS (Fast)'],['wss','WSS'],['mtls','mTLS'],['mwss','mWSS'],['grpc','gRPC']],
-    rathole: [['tcp','TCP'],['websocket','WebSocket']],
+    backhaul: [['tcpmux','TCPMUX'],['tlsmux','TLSMUX'],['tls','TLS'],['tcp','TCP'],['wsmux','WSMUX'],['wssmux','WSSMUX'],['ws','WS'],['wss','WSS'],['xhttpmux','XHTTPMUX'],['xhttpsmux','XHTTPSMUX'],['realitymux','REALITYMUX'],['grpcmux','GRPCMUX'],['kcpmux','KCPMUX'],['quicmux','QUICMUX'],['obfsmux','OBFSMUX'],['failover','Failover'],['udp','UDP']],
+    rathole: [['tcp','TCP'],['tls','TLS'],['noise','Noise'],['websocket','WebSocket']],
+    gost: [['tls','TLS (Fast)'],['wss','WSS'],['mtls','mTLS'],['mwss','mWSS'],['grpc','gRPC'],['quic','QUIC']],
     paqet: [['kcp','KCP']]
   };
   const opts = map[eng] || [['raw','RAW']];
   $('mt-tr').innerHTML = opts.map(o => `<option value="${o[0]}">${o[1]}</option>`).join('');
   $('mt-tr-wrap').style.display = map[eng] ? 'block' : 'none';
 }
-function waOpenTunnelModal() {
+function waOpenTunnelModal(id) {
   const ir = SERVERS.filter(s => s.role === 'iran');
   const fr = SERVERS.filter(s => s.role !== 'iran');
   if (!ir.length || !fr.length) {
     toast(lang === 'fa' ? 'ابتدا حداقل یک سرور ایران و یک سرور خارج اضافه کنید' : 'Add Iran & Foreign servers first', true);
     waGo('servers'); return;
   }
+  const t = id ? TUNNELS.find(x => +x.id === +id) : null;
+  if ($('mt-id')) $('mt-id').value = t ? t.id : 0;
+  if ($('mt-title')) $('mt-title').textContent = t ? (lang === 'fa' ? 'ویرایش تانل' : 'Edit Tunnel') : (lang === 'fa' ? 'ساخت تانل جدید' : 'Deploy New Tunnel');
+  if ($('mt-mode-chips')) $('mt-mode-chips').classList.toggle('hidden', !!t);
   $('mt-iran').innerHTML = ir.map(s => `<option value="${s.id}">${esc(s.name)} (${esc(s.host)})</option>`).join('');
   $('mt-for').innerHTML = fr.map(s => `<option value="${s.id}">${esc(s.name)} (${esc(s.host)})</option>`).join('');
-  $('mt-name').value = '';
-  $('mt-ports').value = '443, 8443';
+  if ($('mt-relay')) $('mt-relay').innerHTML = SERVERS.map(s => `<option value="${s.id}">${esc(s.name)} (${esc(s.host)})</option>`).join('');
+  if (t) {
+    $('mt-name').value = t.name || '';
+    $('mt-eng').value = String(t.engine || 'backhaul').toLowerCase();
+    $('mt-eng').disabled = true;
+    waOnTunEngChange();
+    const parts = String(t.transport || '').split('@');
+    if (parts[0] && $('mt-tr')) $('mt-tr').value = parts[0];
+    if ($('mt-ipmode')) $('mt-ipmode').value = parts[1] || 'v4';
+    $('mt-iran').value = String(t.iran_server_id);
+    $('mt-for').value = String(t.foreign_server_id);
+    $('mt-cport').value = t.tunnel_port || 3080;
+    $('mt-ports').value = t.ports || '';
+    let ex = {}; try { ex = t.extra_json ? JSON.parse(t.extra_json) : {}; } catch (e) {}
+    if ($('mt-preset')) $('mt-preset').value = ex.preset || 'balanced';
+    if ($('mt-sni')) $('mt-sni').value = ex.sni || '';
+  } else {
+    $('mt-eng').disabled = false;
+    $('mt-name').value = '';
+    $('mt-cport').value = '3080';
+    $('mt-ports').value = '443, 8443';
+    if ($('mt-ipmode')) $('mt-ipmode').value = 'v4';
+    if ($('mt-preset')) $('mt-preset').value = 'balanced';
+    if ($('mt-sni')) $('mt-sni').value = '';
+    waOnTunEngChange();
+  }
   $('mt-smt-prog').classList.add('hidden');
   $('mt-smt-stop').classList.add('hidden');
   waSetTunCreateMode('manual');
-  waOnTunEngChange();
   waOpenM('m-tun');
 }
+async function waFindFreePort() {
+  const ir = $('mt-iran').value, fr = $('mt-for').value, pref = $('mt-cport').value || '3080';
+  const r = await api(`api/tunnels/free-port?iran_id=${ir}&foreign_id=${fr}&preferred=${pref}`);
+  if (r && r.ok && r.port) { $('mt-cport').value = r.port; toast(r.message || ('Port: ' + r.port)); }
+}
 async function waCreateTunnel() {
-  if (tunCreateMode === 'smart') {
+  const id = parseInt(($('mt-id') && $('mt-id').value) || '0', 10);
+  if (!id && tunCreateMode === 'smart') {
     await waStartSmartTunnel();
     return;
   }
   const btn = $('mt-save'); btn.disabled = true;
   try {
-    const r = await api('api/tunnels', 'POST', {
-      name: $('mt-name').value.trim(),
-      engine: $('mt-eng').value,
-      transport: $('mt-tr').value || 'tcp',
-      iran_server_id: parseInt($('mt-iran').value, 10),
-      foreign_server_id: parseInt($('mt-for').value, 10),
-      tunnel_port: parseInt($('mt-cport').value || '3080', 10) || 3080,
-      ports: $('mt-ports').value.trim()
-    }, 90000);
+    const ipMode = ($('mt-ipmode') && $('mt-ipmode').value) || 'v4';
+    const preset = ($('mt-preset') && $('mt-preset').value) || 'balanced';
+    const sni = ($('mt-sni') && $('mt-sni').value.trim()) || '';
+    let r;
+    if (id > 0) {
+      r = await api('api/tunnels/' + id, 'PUT', {
+        name: $('mt-name').value.trim(),
+        transport: $('mt-tr').value || 'tcp',
+        ip_mode: ipMode,
+        iran_server_id: parseInt($('mt-iran').value, 10),
+        foreign_server_id: parseInt($('mt-for').value, 10),
+        tunnel_port: parseInt($('mt-cport').value || '3080', 10) || 3080,
+        ports: $('mt-ports').value.trim(),
+        commit_confirmed: true
+      }, 90000);
+    } else if (tunCreateMode === 'multihop') {
+      r = await api('api/tunnels/multihop', 'POST', {
+        name: $('mt-name').value.trim(),
+        engine: $('mt-eng').value,
+        transport: $('mt-tr').value || 'tcp',
+        iran_server_id: parseInt($('mt-iran').value, 10),
+        relay_server_id: parseInt($('mt-relay').value, 10),
+        foreign_server_id: parseInt($('mt-for').value, 10),
+        tunnel_port: parseInt($('mt-cport').value || '3080', 10) || 3080,
+        ports: $('mt-ports').value.trim(),
+        ip_mode: ipMode,
+        preset,
+        sni
+      }, 90000);
+    } else {
+      r = await api('api/tunnels', 'POST', {
+        name: $('mt-name').value.trim(),
+        engine: $('mt-eng').value,
+        transport: $('mt-tr').value || 'tcp',
+        iran_server_id: parseInt($('mt-iran').value, 10),
+        foreign_server_id: parseInt($('mt-for').value, 10),
+        tunnel_port: parseInt($('mt-cport').value || '3080', 10) || 3080,
+        ports: $('mt-ports').value.trim(),
+        ip_mode: ipMode,
+        preset,
+        sni
+      }, 90000);
+    }
     if (r && r.ok) {
-      toast(lang === 'fa' ? '✔ تانل با موفقیت ساخته و اجرا شد' : '✔ Tunnel deployed!');
+      toast(lang === 'fa' ? '✔ تانل با موفقیت ذخیره/اجرا شد' : '✔ Tunnel deployed!');
       waCloseM('m-tun');
       waLoadTunnels().then(waRefreshTunnelPings);
     } else {
-      toast((r && r.error) || (lang === 'fa' ? 'ساخت تانل ناموفق بود' : 'Deploy failed'), true);
+      toast((r && r.error) || (lang === 'fa' ? 'عملیات ناموفق بود' : 'Operation failed'), true);
     }
   } finally { btn.disabled = false; }
 }
@@ -1987,8 +2459,29 @@ async function waTunAct(id, action) {
 }
 async function waTunLogs(id, name) {
   waShowOut((lang === 'fa' ? 'لاگ‌ها — ' : 'Logs — ') + name, lang === 'fa' ? 'در حال بارگذاری...' : 'Loading...');
-  const r = await api('api/tunnels/' + id + '/logs');
+  const r = await api('api/tunnels/' + id + '/action', 'POST', { action: 'logs' });
   $('mo-body').textContent = (r && (r.output || r.error)) || (lang === 'fa' ? 'لاگی موجود نیست' : 'No logs');
+}
+async function waTunSpeedtest(id) {
+  toast(lang === 'fa' ? '⚡ در حال تست سرعت تانل...' : '⚡ Testing tunnel speed...');
+  const r = await api('api/tunnels/' + id + '/speedtest', 'POST', {}, 60000);
+  if (r && r.ok) toast(`⚡ ${r.mbps ? r.mbps + ' Mbps' : (r.message || 'Done')}`);
+  else toast((r && r.error) || 'Speedtest failed', true);
+}
+async function waRotateTunPort(id) {
+  toast('🎲 ' + (lang === 'fa' ? 'در حال تغییر پورت...' : 'Rotating port...'));
+  const r = await api('api/tunnels/' + id + '/rotate-port', 'POST', {}, 60000);
+  if (r && r.ok) { toast(r.message || '✔ Port rotated'); waLoadTunnels().then(waRefreshTunnelPings); }
+  else toast((r && r.error) || 'Failed', true);
+}
+async function waResetTunTraffic(id) {
+  const r = await api('api/tunnels/' + id + '/traffic/reset', 'POST');
+  if (r && r.ok) { toast('✔ ' + (lang === 'fa' ? 'ترافیک ریست شد' : 'Traffic reset')); waRefreshTunnelPings(); }
+}
+async function waTunPMTU(id) {
+  toast(lang === 'fa' ? '⏳ در حال سنجش Path MTU...' : '⏳ Probing Path MTU...');
+  const r = await api('api/tunnels/' + id + '/pmtu', 'POST', {}, 35000);
+  toast((r && (r.message || r.error)) || 'Done', !(r && r.ok));
 }
 async function waDelTunnel(id, name) {
   if (!confirm((lang === 'fa' ? 'حذف تانل ' : 'Delete tunnel ') + name + '?')) return;
@@ -2208,6 +2701,7 @@ function waCloneMon(id) {
 }
 async function waSaveMonitor() {
   const id = parseInt($('mm-id').value || '0', 10);
+  const prev = id > 0 ? MONITORS.find(x => +x.id === id) : null;
   let target = $('mm-target').value.trim();
   const mType = $('mm-type').value;
   if (mType === 'http' && target && !/^https?:\/\//i.test(target)) target = 'http://' + target;
@@ -2216,18 +2710,37 @@ async function waSaveMonitor() {
     type: mType,
     target: target,
     interval_sec: Math.max(3, parseInt($('mm-int').value || '15', 10) || 15),
-    timeout_sec: 10,
+    timeout_sec: (prev && prev.timeout_sec) || 10,
     retries: Math.max(1, parseInt($('mm-ret').value || '3', 10) || 3),
     repeat_alert_min: parseInt($('mm-rep').value || '3', 10) || 0,
     probe_from: $('mm-probe').value || 'master',
-    latency_warn_ms: 0,
-    auto_heal: 'none',
-    is_public: true,
-    enabled: true
+    latency_warn_ms: (prev && prev.latency_warn_ms) || 0,
+    linked_server_id: (prev && prev.linked_server_id) || 0,
+    auto_heal: (prev && prev.auto_heal) || 'none',
+    is_public: prev ? prev.is_public !== false : true,
+    enabled: prev ? prev.enabled !== false : true
   };
   if (!payload.name || !payload.target) { toast(lang === 'fa' ? 'نام و آدرس الزامی است' : 'Name & target required', true); return; }
   const r = id ? await api('api/monitors/' + id, 'PUT', payload) : await api('api/monitors', 'POST', payload);
   if (r && r.ok) { toast(lang === 'fa' ? '✔ مانیتور ذخیره شد' : '✔ Saved'); waCloseM('m-mon'); waLoadMonitors(); } else toast((r && r.error) || (lang === 'fa' ? 'خطا' : 'Failed'), true);
+}
+function waOpenMonImport() { waOpenM('m-mon-imp'); }
+async function waRunMonImport() {
+  const r = await api('api/monitors/import', 'POST', {
+    kind: $('mmi-kind').value,
+    check_type: $('mmi-type').value,
+    port: parseInt($('mmi-port').value || '0', 10) || 0,
+    probe_from: 'master'
+  });
+  if (r && r.ok) {
+    toast(r.message || `✔ Imported ${r.added || 0}`);
+    waCloseM('m-mon-imp');
+    waLoadMonitors();
+  } else toast((r && r.error) || 'Import failed', true);
+}
+async function waTestMonNotify() {
+  const r = await api('api/monitors/test-notify', 'POST');
+  toast((r && (r.message || r.error)) || 'Sent', !(r && r.ok));
 }
 async function waToggleMon(id) {
   const m = MONITORS.find(x => +x.id === +id);
@@ -2415,27 +2928,167 @@ async function waObUninstallCore() {
   waLoadOutbound();
 }
 
-/* ── Drawer: Domains & DNS ── */
+/* ── Drawer: Domains, Cloud DNS & SSL Certs ── */
+let DOM_ZONES = [];
+let _certPoll = null;
 async function waLoadDomains() {
   const r = await api('api/cloudflare/status');
   if (!r || !r.ok) return;
   const zones = r.zones || [], recs = r.records || [];
+  DOM_ZONES = zones;
+  if (r.config) {
+    if ($('wdns-cf-en')) $('wdns-cf-en').checked = !!r.config.enabled;
+    if ($('wdns-ar-en')) $('wdns-ar-en').checked = !!r.config.arvan_enabled;
+  }
   const zLbl = lang === 'fa' ? 'دامنه‌ها:' : 'Zones:';
   const rLbl = lang === 'fa' ? 'رکوردها:' : 'Records:';
-  $('dom-summary').innerHTML = `<div class="wa-between"><span>${zLbl} <b>${zones.length}</b> · ${rLbl} <b>${recs.length}</b></span><span class="wa-pill ok mono">${r.config && r.config.enabled ? 'CONNECTED' : 'OFF'}</span></div>`;
+  $('dom-summary').innerHTML = `<div class="wa-between"><span>${zLbl} <b>${zones.length}</b> · ${rLbl} <b>${recs.length}</b></span><span class="wa-pill ok mono">${r.config && (r.config.enabled || r.config.arvan_enabled) ? 'CONNECTED' : 'OFF'}</span></div>`;
   $('dom-list').innerHTML = recs.slice(0, 60).map(rec => `
     <div class="wa-item-card">
       <div class="wa-between">
         <strong class="mono" style="font-size:.78rem;">${esc(rec.name)}</strong>
-        <span class="wa-pill ${rec.proxied ? 'warn' : 'sky'} mono">${esc(rec.type)} ${rec.proxied ? '☁' : ''}</span>
+        <div class="wa-row" style="gap:5px;">
+          <span class="wa-pill ${rec.proxied ? 'warn' : 'sky'} mono">${esc(rec.type)} ${rec.proxied ? '☁' : ''}</span>
+          <button type="button" class="wa-btn sm bad" onclick="waDeleteDnsRecord('${esc(rec.zone_id)}','${esc(rec.id)}')">✕</button>
+        </div>
       </div>
       <div class="mono" style="font-size:.72rem; color:var(--muted); margin-top:4px; cursor:pointer;" onclick="copyText('${esc(rec.content)}','IP')">${esc(rec.content)}</div>
     </div>`).join('') || `<div class="wa-empty">${lang === 'fa' ? 'رکورد DNS ثبت نشده است.' : 'No DNS records synced.'}</div>`;
+}
+async function waSaveDnsCfg() {
+  const r = await api('api/cloudflare/save', 'POST', {
+    provider: 'all',
+    enabled: $('wdns-cf-en').checked,
+    auth_mode: 'token',
+    api_token: $('wdns-cf-tok').value.trim(),
+    arvan_enabled: $('wdns-ar-en').checked,
+    arvan_api_key: $('wdns-ar-tok').value.trim()
+  });
+  if (r && r.ok) { toast('✔ ' + (lang === 'fa' ? 'تنظیمات API ذخیره شد' : 'API config saved')); $('dom-cfg-card').classList.add('hidden'); waSyncDNS(); }
+  else toast((r && r.error) || 'Failed', true);
+}
+function waOpenDnsRecModal() {
+  if (!DOM_ZONES.length) { toast(lang === 'fa' ? 'ابتدا DNS را همگام‌سازی کنید' : 'Sync DNS first', true); return; }
+  $('wdr-zone').innerHTML = DOM_ZONES.map(z => `<option value="${esc(z.id)}">${esc(z.name)} (${esc(z.provider || 'cf')})</option>`).join('');
+  $('wdr-name').value = '';
+  $('wdr-val').value = '';
+  waOpenM('m-dns-rec');
+}
+async function waAddDnsRecord() {
+  const r = await api('api/cloudflare/record', 'POST', {
+    zone_id: $('wdr-zone').value,
+    type: $('wdr-type').value,
+    name: $('wdr-name').value.trim(),
+    content: $('wdr-val').value.trim(),
+    ttl: 1,
+    proxied: $('wdr-prox').checked
+  });
+  if (r && r.ok) { toast('✔ Record added'); waCloseM('m-dns-rec'); waLoadDomains(); }
+  else toast((r && r.error) || 'Failed', true);
+}
+async function waDeleteDnsRecord(zoneId, recId) {
+  if (!confirm(lang === 'fa' ? 'این رکورد DNS حذف شود؟' : 'Delete DNS record?')) return;
+  const r = await api('api/cloudflare/record', 'DELETE', { zone_id: zoneId, record_id: recId });
+  if (r && r.ok) { toast('✔ Deleted'); waLoadDomains(); } else toast((r && r.error) || 'Failed', true);
+}
+async function waStartCertIssue() {
+  const dom = $('wcert-dom').value.trim();
+  if (!dom) { toast(lang === 'fa' ? 'نام دامنه را وارد کنید' : 'Enter domain', true); return; }
+  $('wcert-btn').disabled = true;
+  $('wcert-dl').classList.add('hidden');
+  $('wcert-st').textContent = lang === 'fa' ? 'در حال شروع...' : 'Starting...';
+  const r = await api('api/cloudflare/cert/issue', 'POST', { domain: dom, challenge: $('wcert-mode').value || 'auto' });
+  if (!r || !r.ok) {
+    $('wcert-btn').disabled = false;
+    $('wcert-st').textContent = (r && r.error) || 'Failed';
+    return;
+  }
+  if (_certPoll) clearInterval(_certPoll);
+  _certPoll = setInterval(async () => {
+    const st = await api('api/cloudflare/cert/status');
+    const j = st && st.job;
+    if (!j) return;
+    $('wcert-st').textContent = j.message || j.phase || (j.running ? 'Running...' : 'Done');
+    if (!j.running) {
+      clearInterval(_certPoll); _certPoll = null;
+      $('wcert-btn').disabled = false;
+      if (j.ok || !j.error) {
+        $('wcert-dl').href = 'api/cloudflare/cert/download?domain=' + encodeURIComponent(j.domain || dom);
+        $('wcert-dl').classList.remove('hidden');
+        toast('✔ SSL Issued!');
+      } else {
+        toast('✖ ' + j.error, true);
+      }
+    }
+  }, 2000);
 }
 async function waSyncDNS() {
   toast(lang === 'fa' ? '↻ در حال همگام‌سازی DNS...' : '↻ Syncing DNS...');
   const r = await api('api/cloudflare/sync', 'POST', {}, 45000);
   if (r && r.ok) { toast(lang === 'fa' ? '✔ همگام‌سازی شد' : '✔ Synced'); waLoadDomains(); } else toast((r && r.error) || (lang === 'fa' ? 'خطا' : 'Failed'), true);
+}
+
+/* ── Drawer: Datacenters (Cloud API) ── */
+async function waLoadDatacenters() {
+  const r = await api('api/datacenters/status');
+  if (r && r.ok && r.config) {
+    const c = r.config;
+    if ($('wdc-ob')) $('wdc-ob').checked = !!c.use_outbound;
+    if ($('wdc-hz-en') && c.hetzner) $('wdc-hz-en').checked = !!c.hetzner.enabled;
+    if ($('wdc-do-en') && c.digitalocean) $('wdc-do-en').checked = !!c.digitalocean.enabled;
+    if ($('wdc-ln-en') && c.linode) $('wdc-ln-en').checked = !!c.linode.enabled;
+  }
+  waLoadDCServers();
+}
+async function waSaveDCConfig() {
+  const r = await api('api/datacenters/config', 'POST', {
+    use_outbound: $('wdc-ob').checked,
+    hetzner: { enabled: $('wdc-hz-en').checked, token: $('wdc-hz-tok').value.trim() },
+    digitalocean: { enabled: $('wdc-do-en').checked, token: $('wdc-do-tok').value.trim() },
+    linode: { enabled: $('wdc-ln-en').checked, token: $('wdc-ln-tok').value.trim() }
+  });
+  if (r && r.ok) { toast('✔ ' + (r.message || 'Saved')); $('dc-cfg-card').classList.add('hidden'); waLoadDCServers(); }
+  else toast((r && r.error) || 'Failed', true);
+}
+async function waLoadDCServers() {
+  const box = $('dc-list');
+  if (!box) return;
+  box.innerHTML = `<div class="wa-empty">⏳ ...</div>`;
+  const r = await api('api/datacenters/servers', 'GET', undefined, 30000);
+  const list = (r && r.servers) || [];
+  if (!list.length) {
+    box.innerHTML = `<div class="wa-empty">${lang === 'fa' ? 'سروری از دیتاسنتر دریافت نشد (ابتدا کلید API را تنظیم کنید).' : 'No cloud servers found (configure API keys first).'}</div>`;
+    return;
+  }
+  box.innerHTML = list.map(s => `
+    <div class="wa-item-card">
+      <div class="wa-between" style="margin-bottom:5px;">
+        <div class="wa-row" style="gap:6px;">
+          <span class="wa-pill sky mono">${esc(String(s.provider || '').toUpperCase())}</span>
+          <strong>${esc(s.name)}</strong>
+        </div>
+        <span class="wa-pill ${String(s.status).toLowerCase() === 'running' || String(s.status).toLowerCase() === 'active' ? 'ok' : 'warn'} mono">${esc(s.status)}</span>
+      </div>
+      <div class="mono" style="font-size:.72rem; color:var(--muted); margin-bottom:8px;">${esc(s.ipv4 || '—')} · ${esc(s.region || '')} · ${esc(s.plan || '')}</div>
+      <div class="wa-row" style="gap:5px;">
+        <button type="button" class="wa-btn sm ok" onclick="waDCAct('${esc(s.provider)}','${esc(s.id)}','poweron')">▶ On</button>
+        <button type="button" class="wa-btn sm warn" onclick="waDCAct('${esc(s.provider)}','${esc(s.id)}','reboot')">↻ Reboot</button>
+        <button type="button" class="wa-btn sm bad" onclick="waDCAct('${esc(s.provider)}','${esc(s.id)}','poweroff')">■ Off</button>
+        ${s.ipv4 ? `<button type="button" class="wa-btn sm pri" onclick="waDCImport('${esc(s.provider)}','${esc(s.name)}','${esc(s.ipv4)}','${esc(s.region || '')}')">+ ${lang === 'fa' ? 'افزودن به سرورها' : 'Import'}</button>` : ''}
+      </div>
+    </div>`).join('');
+}
+async function waDCAct(provider, server_id, action) {
+  toast('⏳ ' + action + '...');
+  const r = await api('api/datacenters/action', 'POST', { provider, server_id, action }, 30000);
+  toast((r && (r.message || r.error)) || 'Done', !(r && r.ok));
+  if (r && r.ok) setTimeout(waLoadDCServers, 2000);
+}
+async function waDCImport(provider, name, host, region) {
+  const pass = prompt(lang === 'fa' ? `رمز SSH سرور ${name} (${host}) را وارد کنید:` : `SSH password for ${name} (${host}):`);
+  if (!pass) return;
+  const r = await api('api/datacenters/import', 'POST', { provider, name, host, port: 22, username: 'root', password: pass, region, role: 'foreign' });
+  if (r && r.ok) { toast('✔ Imported to Servers'); waLoadServers(); } else toast((r && r.error) || 'Failed', true);
 }
 
 /* ── Drawer: Tunnel Auto-Healer ── */
@@ -2462,14 +3115,26 @@ async function waSaveHealer() {
   const r = await api('api/tunnels/healer', 'POST', HEALER_CFG);
   if (r && r.ok) toast(lang === 'fa' ? '✔ تنظیمات هیلر ذخیره شد' : '✔ Healer saved'); else toast((r && r.error) || (lang === 'fa' ? 'خطا' : 'Failed'), true);
 }
+async function waRunHealerNow() {
+  toast(lang === 'fa' ? '⚡ هیلر دستی شروع شد...' : '⚡ Running Auto-Healer...');
+  const r = await api('api/tunnels/healer/run', 'POST', {}, 45000);
+  toast((r && (r.message || r.error)) || 'Done', !(r && r.ok));
+  waLoadHealer();
+}
 
-/* ── Drawer: Terminal ── */
+/* ── Drawer: Terminal (+ Fleet Exec) ── */
 function waFillTermServers() {
   const sel = $('wtm-srv');
   if (!sel) return;
   const prev = sel.value || 'local';
   const mstLbl = lang === 'fa' ? '🖥️ سرور مستر (لوکال)' : '🖥️ Master Panel (Local)';
+  const flAll = lang === 'fa' ? '🌐 همه سرورها (Fleet Exec)' : '🌐 All Servers (Fleet Exec)';
+  const flIr = lang === 'fa' ? '🇮🇷 همه سرورهای ایران (Fleet)' : '🇮🇷 All Iran Servers (Fleet)';
+  const flFr = lang === 'fa' ? '🌍 همه سرورهای خارج (Fleet)' : '🌍 All Foreign Servers (Fleet)';
   sel.innerHTML = `<option value="local">${mstLbl}</option>` +
+    `<option value="fleet:all">${flAll}</option>` +
+    `<option value="fleet:iran">${flIr}</option>` +
+    `<option value="fleet:foreign">${flFr}</option>` +
     SERVERS.map(s => `<option value="${s.id}">${ccFlag(s.country_code)} ${esc(s.name)} (${esc(s.host)})</option>`).join('');
   sel.value = prev;
 }
@@ -2486,9 +3151,20 @@ async function waRunCmd() {
   const btn = $('wtm-run-btn'); btn.disabled = true;
   $('wtm-out').textContent = '$ ' + cmd + '\n...';
   try {
-    const ep = tgt === 'local' ? 'api/local/exec' : ('api/servers/' + tgt + '/exec');
-    const r = await api(ep, 'POST', { command: cmd }, 35000);
-    $('wtm-out').textContent = '$ ' + cmd + '\n\n' + ((r && (r.output || r.error)) || '(empty)');
+    if (tgt.startsWith('fleet:')) {
+      const roleF = tgt.split(':')[1];
+      const ids = SERVERS.filter(s => roleF === 'all' || s.role === roleF).map(s => s.id);
+      if (!ids.length) { $('wtm-out').textContent = 'No servers in selected fleet.'; return; }
+      const r = await api('api/fleet/exec', 'POST', { server_ids: ids, command: cmd }, 60000);
+      const res = (r && r.results) || [];
+      $('wtm-out').textContent = res.length
+        ? res.map(x => `=== ${x.server_name} (${x.ok ? 'OK' : 'ERR'}) ===\n${x.output || x.error || ''}`).join('\n\n')
+        : ((r && r.error) || 'Empty');
+    } else {
+      const ep = tgt === 'local' ? 'api/local/exec' : ('api/servers/' + tgt + '/exec');
+      const r = await api(ep, 'POST', { command: cmd }, 35000);
+      $('wtm-out').textContent = '$ ' + cmd + '\n\n' + ((r && (r.output || r.error)) || '(empty)');
+    }
   } finally { btn.disabled = false; }
 }
 
@@ -2505,6 +3181,7 @@ async function waLoadStorage() {
           <div style="font-size:.7rem; color:var(--muted); margin-top:2px;">${fmtBytes(f.size)}${f.is_dir ? ` · ${f.file_count} files` : ''}</div>
         </div>
         <div class="wa-row" style="gap:5px;">
+          <button type="button" class="wa-btn sm ok" onclick="waOpenPushStorage('${esc(f.name)}')" title="Push to Server">📤</button>
           <button type="button" class="wa-btn sm" onclick="waDlStorage('${esc(f.name)}')">⬇</button>
           <button type="button" class="wa-btn sm bad" onclick="waDelStorage('${esc(f.name)}')">✕</button>
         </div>
@@ -2528,8 +3205,22 @@ async function waDlStorage(name) {
 }
 async function waDelStorage(name) {
   if (!confirm((lang === 'fa' ? 'حذف فایل ' : 'Delete ') + name + '?')) return;
-  const r = await api('api/storage-box/delete', 'POST', { name });
-  if (r && r.ok) { toast(lang === 'fa' ? '✔ حذف شد' : '✔ Deleted'); waLoadStorage(); }
+  const r = await api('api/storage-box/file?name=' + encodeURIComponent(name), 'DELETE');
+  if (r && r.ok) { toast(lang === 'fa' ? '✔ حذف شد' : '✔ Deleted'); waLoadStorage(); } else toast((r && r.error) || 'Delete failed', true);
+}
+function waOpenPushStorage(name) {
+  if (!SERVERS.length) { toast(lang === 'fa' ? 'سروری ثبت نشده است' : 'No servers available', true); return; }
+  $('wsbp-file').value = name;
+  $('wsbp-srv').innerHTML = SERVERS.map(s => `<option value="${s.id}">${esc(s.name)} (${esc(s.host)})</option>`).join('');
+  waOpenM('m-sb-push');
+}
+async function waDoPushStorage() {
+  const file = $('wsbp-file').value, sid = parseInt($('wsbp-srv').value || '0', 10), dest = $('wsbp-dir').value.trim() || '/root';
+  if (!file || !sid) return;
+  toast(lang === 'fa' ? '📤 در حال ارسال به سرور...' : '📤 Pushing...');
+  const r = await api('api/storage-box/push', 'POST', { files: [file], server_ids: [sid], dest_dir: dest }, 60000);
+  if (r && r.ok) { toast('✔ ' + (r.message || 'Pushed')); waCloseM('m-sb-push'); }
+  else toast((r && r.error) || 'Push failed', true);
 }
 
 /* ── Drawer: Backup & Restore ── */
@@ -2596,11 +3287,91 @@ async function waApplyUpdate() {
   if (r && r.ok) { toast(lang === 'fa' ? '✔ در حال بروزرسانی پنل...' : '✔ Updating panel...'); setTimeout(() => location.reload(), 6000); } else toast((r && r.error) || (lang === 'fa' ? 'بروزرسانی ناموفق بود' : 'Update failed'), true);
 }
 
+/* ── Drawer: Telegram Bot ── */
+async function waLoadTelegram(quiet) {
+  const r = await api('api/telegram/status');
+  if (!r || !r.ok) return;
+  const cfg = r.config || {};
+  const on = !!r.connected;
+  if ($('dr-tg-st')) { $('dr-tg-st').textContent = cfg.enabled ? (on ? 'ON' : 'ERR') : 'OFF'; $('dr-tg-st').className = 'wa-pill mono ' + (on ? 'ok' : ''); }
+  if (quiet) return;
+  if ($('wtg-status')) { $('wtg-status').textContent = on ? ('@' + (r.bot_username || 'CONNECTED')) : (cfg.enabled ? 'ERROR' : 'OFF'); $('wtg-status').className = 'wa-pill mono ' + (on ? 'ok' : (cfg.enabled ? 'bad' : '')); }
+  if ($('wtg-en')) $('wtg-en').checked = !!cfg.enabled;
+  if ($('wtg-tok')) $('wtg-tok').value = cfg.bot_token || '';
+  if ($('wtg-admins')) $('wtg-admins').value = cfg.admin_ids || '';
+  if ($('wtg-bakid')) $('wtg-bakid').value = cfg.backup_chat_id || '';
+  if ($('wtg-abak')) $('wtg-abak').value = String(cfg.auto_backup_hours || 0);
+  if ($('wtg-asrv')) $('wtg-asrv').checked = !!cfg.alert_servers;
+  if ($('wtg-atun')) $('wtg-atun').checked = !!cfg.alert_tunnels;
+  if ($('wtg-bupd')) $('wtg-bupd').checked = !!cfg.backup_before_update;
+  if ($('wtg-dig')) $('wtg-dig').checked = !!cfg.daily_digest;
+}
+async function waSaveTelegram() {
+  const r = await api('api/telegram/save', 'POST', {
+    enabled: $('wtg-en').checked,
+    bot_token: $('wtg-tok').value.trim(),
+    admin_ids: $('wtg-admins').value.trim(),
+    backup_chat_id: $('wtg-bakid').value.trim(),
+    auto_backup_hours: parseInt($('wtg-abak').value || '0', 10) || 0,
+    alert_servers: $('wtg-asrv').checked,
+    alert_tunnels: $('wtg-atun').checked,
+    backup_before_update: $('wtg-bupd').checked,
+    daily_digest: $('wtg-dig').checked
+  });
+  if (r && r.ok) { toast('✔ Telegram saved'); waLoadTelegram(); } else toast((r && r.error) || 'Failed', true);
+}
+async function waTestTelegram() {
+  const r = await api('api/telegram/test', 'POST');
+  toast((r && (r.message || r.error)) || 'Sent', !(r && r.ok));
+}
+async function waBackupTelegram() {
+  toast(lang === 'fa' ? '📦 در حال ارسال بکاپ به تلگرام...' : '📦 Sending backup to Telegram...');
+  const r = await api('api/telegram/backup', 'POST', {}, 60000);
+  toast((r && (r.message || r.error)) || 'Done', !(r && r.ok));
+}
+
 /* ── Drawer: Settings & Security ── */
 async function waSavePanelName() {
   const nm = $('wset-pname').value.trim(); if (!nm) return;
-  const r = await api('api/settings', 'POST', { panel_name: nm });
+  const r = await api('api/settings/panel-name', 'POST', { panel_name: nm });
   if (r && r.ok) { toast(lang === 'fa' ? '✔ نام پنل ذخیره شد' : '✔ Saved'); waLoadPanelMeta(); } else toast((r && r.error) || (lang === 'fa' ? 'خطا' : 'Failed'), true);
+}
+async function waLoadViewer() {
+  const r = await api('api/users/viewer');
+  if (!r || !r.ok) return;
+  if ($('wvw-en')) $('wvw-en').checked = !!r.enabled;
+  if ($('wvw-role')) $('wvw-role').value = r.role || 'viewer';
+  if ($('wvw-user')) $('wvw-user').value = r.username || '';
+}
+async function waSaveViewer() {
+  const r = await api('api/users/viewer', 'POST', {
+    enabled: $('wvw-en').checked,
+    role: $('wvw-role').value,
+    username: $('wvw-user').value.trim(),
+    password: $('wvw-pass').value
+  });
+  if (r && r.ok) { toast('✔ Saved'); $('wvw-pass').value = ''; } else toast((r && r.error) || 'Failed', true);
+}
+async function waMasterTweak(action) {
+  const r = await api('api/local/tweak', 'POST', { action }, 25000);
+  toast((r && (r.output || r.error)) || 'Done', !(r && r.ok));
+}
+async function waMasterCleanCache() {
+  const r = await api('api/local/clean-cache', 'POST');
+  toast((r && (r.message || r.error)) || 'Cleaned', !(r && r.ok));
+}
+async function waShowAuditLogs() {
+  waShowOut(lang === 'fa' ? 'لاگ فعالیت‌ها' : 'Audit Logs', 'Loading...');
+  const r = await api('api/audit');
+  const logs = (r && r.logs) || [];
+  $('mo-body').textContent = logs.length
+    ? logs.slice(0, 40).map(l => `[${l.time || ''}] ${l.user || ''} ${l.method || ''} ${l.path || ''} — ${l.detail || ''}`).join('\n')
+    : 'No audit logs.';
+}
+async function waRestartMaster() {
+  if (!confirm(lang === 'fa' ? 'سرویس پنل MControl ریستارت شود؟' : 'Restart MControl panel service?')) return;
+  const r = await api('api/local/restart', 'POST');
+  if (r && r.ok) { toast('↻ Restarting...'); setTimeout(() => location.reload(), 4500); }
 }
 async function waChangePass() {
   const cur = $('wset-pcur').value, nw = $('wset-pnew').value;
