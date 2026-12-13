@@ -378,12 +378,12 @@ systemctl daemon-reload 2>/dev/null || true`, oldUnit, oldUnit, oldUnit, oldIf, 
 	}
 	iranCmd, forCmd := buildTunnelDeployScripts(tun, iranSrv, forSrv, ports, h.panelInstanceID())
 	var rIran, rFor sshclient.Result
-	if tun.Engine == "gost" {
+	if tun.Engine == "gost" || tun.Engine == "paqet" {
 		rFor = h.runOnServer(forSrv, forCmd, 45*time.Second)
 		if rFor.Err == nil {
 			rIran = h.runOnServer(iranSrv, iranCmd, 45*time.Second)
 		}
-	} else if tun.Engine == "rathole" {
+	} else if tun.Engine == "rathole" || tun.Engine == "backhaul" {
 		rIran = h.runOnServer(iranSrv, iranCmd, 45*time.Second)
 		if rIran.Err == nil {
 			rFor = h.runOnServer(forSrv, forCmd, 45*time.Second)
@@ -487,8 +487,25 @@ systemctl daemon-reload 2>/dev/null || true`, u, u, u, ifN, ifN, sitN, sitN, sav
 		frS, e2 := h.store.GetServerWithSecret(saved.ForeignServerID)
 		if e1 == nil && e2 == nil {
 			ic, fc := buildTunnelDeployScripts(&saved, irS, frS, ports, h.panelInstanceID())
-			go h.runOnServer(irS, ic, 45*time.Second)
-			go h.runOnServer(frS, fc, 45*time.Second)
+			go func() {
+				if saved.Engine == "gost" || saved.Engine == "paqet" {
+					rF := h.runOnServer(frS, fc, 45*time.Second)
+					if rF.Err == nil {
+						_ = h.runOnServer(irS, ic, 45*time.Second)
+					}
+				} else if saved.Engine == "rathole" || saved.Engine == "backhaul" {
+					rI := h.runOnServer(irS, ic, 45*time.Second)
+					if rI.Err == nil {
+						_ = h.runOnServer(frS, fc, 45*time.Second)
+					}
+				} else {
+					var wg sync.WaitGroup
+					wg.Add(2)
+					go func() { defer wg.Done(); _ = h.runOnServer(irS, ic, 45*time.Second) }()
+					go func() { defer wg.Done(); _ = h.runOnServer(frS, fc, 45*time.Second) }()
+					wg.Wait()
+				}
+			}()
 		}
 	})
 }

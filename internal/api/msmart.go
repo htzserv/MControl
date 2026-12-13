@@ -1003,8 +1003,8 @@ local_addr = "127.0.0.1:%d"
 		} else {
 			connPool = 8
 			aggrPool = true
-			srvExtra.WriteString("mux_con = 8\nmux_version = 2\nmux_framesize = 65535\nmux_recievebuffer = 33554432\nmux_streambuffer = 16777216\n")
-			cliExtra.WriteString("mux_version = 2\nmux_framesize = 65535\nmux_recievebuffer = 33554432\nmux_streambuffer = 16777216\n")
+			srvExtra.WriteString("mux_con = 8\nmux_version = 2\nmux_framesize = 32768\nmux_recievebuffer = 8388608\nmux_streambuffer = 4194304\n")
+			cliExtra.WriteString("mux_version = 2\nmux_framesize = 32768\nmux_recievebuffer = 8388608\nmux_streambuffer = 4194304\n")
 		}
 	}
 	if isTLS {

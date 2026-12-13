@@ -1072,10 +1072,15 @@ fi`, dir), 5*time.Second)
 
 	iranCmd, forCmd := buildTunnelDeployScripts(tun, iran, foreign, portList, h.panelInstanceID())
 	var resIran, resFor sshclient.Result
-	if tun.Engine == "gost" {
+	if tun.Engine == "gost" || tun.Engine == "paqet" {
 		resFor = h.runOnServer(foreign, forCmd, 45*time.Second)
 		if resFor.Err == nil {
 			resIran = h.runOnServer(iran, iranCmd, 45*time.Second)
+		}
+	} else if tun.Engine == "rathole" || tun.Engine == "backhaul" {
+		resIran = h.runOnServer(iran, iranCmd, 45*time.Second)
+		if resIran.Err == nil {
+			resFor = h.runOnServer(foreign, forCmd, 45*time.Second)
 		}
 	} else {
 		var dwg sync.WaitGroup
@@ -1420,10 +1425,15 @@ done
 
 	iranCmd, forCmd := buildTunnelDeployScripts(&updated, iranSrv, forSrv, portList, h.panelInstanceID())
 	var rIr, rFr sshclient.Result
-	if updated.Engine == "gost" {
+	if updated.Engine == "gost" || updated.Engine == "paqet" {
 		rFr = h.runOnServer(forSrv, forCmd, 45*time.Second)
 		if rFr.Err == nil {
 			rIr = h.runOnServer(iranSrv, iranCmd, 45*time.Second)
+		}
+	} else if updated.Engine == "rathole" || updated.Engine == "backhaul" {
+		rIr = h.runOnServer(iranSrv, iranCmd, 45*time.Second)
+		if rIr.Err == nil {
+			rFr = h.runOnServer(forSrv, forCmd, 45*time.Second)
 		}
 	} else {
 		var wg sync.WaitGroup

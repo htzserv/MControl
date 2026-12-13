@@ -449,10 +449,22 @@ mc_check_conn() {
     return
   fi
   local tr_low="${tr,,}"
-  # Direct encrypted tunnel (GOST v3 — Iran -> Foreign): healthy when active socket/UDP peer exists, traffic flows, OR Foreign listener/host is reachable
+  # Direct encrypted tunnel (GOST v3 — Iran -> Foreign): verify listeners, CLOSE_WAIT leak count, active/idle sockets, traffic, or Foreign listener reachability
   if [ "$eng" = "gost" ]; then
+    if [ "${rh_miss:-0}" -gt 0 ] 2>/dev/null; then
+      echo "0|${rh_alive:-0}|gost port missing (${rh_miss})"
+      return
+    fi
+    if [ "${rh_cw:-0}" -ge 1000 ] 2>/dev/null; then
+      echo "0|${rh_alive:-0}|gost close_wait leak (${rh_cw})"
+      return
+    fi
     if [ "${est_in:-0}" -gt 0 ] 2>/dev/null; then
       echo "1|${est_in}|gost active"
+      return
+    fi
+    if [ "${rh_alive:-0}" -gt 0 ] 2>/dev/null; then
+      echo "1|${rh_alive}|gost established (idle)"
       return
     fi
     if [[ "$tr_low" == *"quic"* ]] && [ -n "$port" ] && [ "$port" -gt 0 ] 2>/dev/null; then
@@ -515,14 +527,50 @@ mc_check_conn() {
     echo "0|0|no active peer"
     return
   fi
-  # TCP userspace tunnels (Backhaul / Rathole): require at least 1 healthy non-stalled established socket!
+  # TCP userspace tunnels (Backhaul / others): verify forwarded ports, CLOSE_WAIT leak count, and healthy/idle control sockets!
+  if [ "${rh_miss:-0}" -gt 0 ] 2>/dev/null; then
+    echo "0|${rh_alive:-0}|backhaul port missing (${rh_miss})"
+    return
+  fi
+  if [ "${rh_cw:-0}" -ge 1000 ] 2>/dev/null; then
+    echo "0|${rh_alive:-0}|backhaul close_wait leak (${rh_cw})"
+    return
+  fi
   if [ "${est_in:-0}" -gt 0 ] 2>/dev/null; then
     echo "1|${est_in}|healthy established"
+    return
+  fi
+  if [ "${rh_alive:-0}" -gt 0 ] 2>/dev/null; then
+    echo "1|${rh_alive}|established (idle)"
     return
   fi
   echo "0|0|no active peer"
 }
 `
+
+	joinNormalizedPorts := func(raw string) (int, string) {
+		_, pList, _ := normalizePorts(raw)
+		pStrs := make([]string, 0, len(pList))
+		for _, rp := range pList {
+			pStrs = append(pStrs, strconv.Itoa(rp))
+		}
+		return len(pList), strings.Join(pStrs, " ")
+	}
+	mkTcpCtrlCheck := func(port int, portsCSV, unitName string) (int, string) {
+		cnt, pCheck := joinNormalizedPorts(portsCSV)
+		return cnt, fmt.Sprintf(`IFS='|' read -r EST_CNT MS RH_ALIVE < <(mc_tcp_health %d 45000)
+  EST_CNT="${EST_CNT:-0}"; RH_ALIVE="${RH_ALIVE:-0}"; RH_MISS=0; RH_CW=0
+  if [ "$ST" = "active" ]; then
+    for _rp in %s; do
+      ss -H -tuln "sport = :$_rp" 2>/dev/null | grep -q . || RH_MISS=$((RH_MISS + 1))
+    done
+    _rpid=$(systemctl show %s -p MainPID --value 2>/dev/null || echo 0)
+    if [[ "$_rpid" =~ ^[0-9]+$ ]] && [ "$_rpid" -gt 1 ]; then
+      RH_CW=$(ss -Htp state close-wait 2>/dev/null | grep -c "pid=${_rpid}," || true)
+      [[ "$RH_CW" =~ ^[0-9]+$ ]] || RH_CW=0
+    fi
+  fi`, port, pCheck, sshclient.ShQuote(unitName))
+	}
 
 	for iranID, group := range byIran {
 		iranSrv, err := h.store.GetServerWithSecret(iranID)
@@ -621,10 +669,10 @@ mc_check_conn() {
   fi`, sshclient.ShQuote(iface), sshclient.ShQuote(remotePub), sshclient.ShQuote(target), sshclient.ShQuote(v6Inner))
 				}
 			} else if t.Engine == "gost" && !isUDPLike && t.TunnelPort > 0 {
-				// GOST v3 direct TCP/TLS tunnel (mwss / mtls / grpc): check established sockets; if idle, probe Foreign listener TCP RTT
-				probeBlock = fmt.Sprintf(`IFS='|' read -r EST_CNT MS _ALIVE < <(mc_tcp_health %d)
-  EST_CNT="${EST_CNT:-0}"
-  if [ "$EST_CNT" -eq 0 ] 2>/dev/null && [ "$ST" = "active" ] && [ -n %s ]; then
+				// GOST v3 direct TCP/TLS tunnel (mwss / mtls / grpc): verify listeners, established/idle sockets, CLOSE_WAIT leak count; if idle, probe Foreign listener TCP RTT
+				_, ctrlChk := mkTcpCtrlCheck(t.TunnelPort, t.Ports, unit)
+				probeBlock = fmt.Sprintf(`%s
+  if [ "$EST_CNT" -eq 0 ] 2>/dev/null && [ "$RH_ALIVE" -eq 0 ] 2>/dev/null && [ "$ST" = "active" ] && [ -n %s ]; then
     if command -v python3 >/dev/null 2>&1; then
       MS=$(python3 -c 'import socket,time,sys
 try:
@@ -636,41 +684,24 @@ try:
 except Exception:
   pass' %s %d 2>/dev/null || true)
     fi
-  elif [ "$EST_CNT" -gt 0 ] 2>/dev/null && [ -z "$MS" ] && [ -n %s ]; then
+  elif ( [ "$EST_CNT" -gt 0 ] 2>/dev/null || [ "$RH_ALIVE" -gt 0 ] 2>/dev/null ) && [ -z "$MS" ] && [ -n %s ]; then
     MS=$(mc_ping_avg %s "" %s 1)
-  fi`, t.TunnelPort, sshclient.ShQuote(fbTarget), sshclient.ShQuote(fbTarget), t.TunnelPort, sshclient.ShQuote(fbTarget), fbFlag, sshclient.ShQuote(fbTarget))
+  fi`, ctrlChk, sshclient.ShQuote(fbTarget), sshclient.ShQuote(fbTarget), t.TunnelPort, sshclient.ShQuote(fbTarget), fbFlag, sshclient.ShQuote(fbTarget))
 			} else if t.Engine == "rathole" && !isUDPLike && t.TunnelPort > 0 {
 				// Rathole has one control channel per forwarded port; verify listeners, control connections, and CLOSE_WAIT leak count.
-				_, rhPortList, _ := normalizePorts(t.Ports)
-				rhExpected = len(rhPortList)
-				var rhP []string
-				for _, rp := range rhPortList {
-					rhP = append(rhP, strconv.Itoa(rp))
-				}
-				rhPortsCheck := strings.Join(rhP, " ")
-				probeBlock = fmt.Sprintf(`IFS='|' read -r EST_CNT MS RH_ALIVE < <(mc_tcp_health %d 45000)
-  EST_CNT="${EST_CNT:-0}"; RH_ALIVE="${RH_ALIVE:-0}"; RH_MISS=0; RH_CW=0
-  if [ "$ST" = "active" ]; then
-    for _rp in %s; do
-      ss -H -tln "sport = :$_rp" 2>/dev/null | grep -q . || RH_MISS=$((RH_MISS + 1))
-    done
-    _rpid=$(systemctl show %s -p MainPID --value 2>/dev/null || echo 0)
-    if [[ "$_rpid" =~ ^[0-9]+$ ]] && [ "$_rpid" -gt 1 ]; then
-      RH_CW=$(ss -Htp state close-wait 2>/dev/null | grep -c "pid=${_rpid}," || true)
-      [[ "$RH_CW" =~ ^[0-9]+$ ]] || RH_CW=0
-    fi
-  fi
+				var ctrlChk string
+				rhExpected, ctrlChk = mkTcpCtrlCheck(t.TunnelPort, t.Ports, unit)
+				probeBlock = fmt.Sprintf(`%s
   if ( [ "$EST_CNT" -gt 0 ] 2>/dev/null || [ "$RH_ALIVE" -gt 0 ] 2>/dev/null ) && [ -z "$MS" ] && [ -n %s ]; then
     MS=$(mc_ping_avg %s "" %s 1)
-  fi`, t.TunnelPort, rhPortsCheck, sshclient.ShQuote(unit), sshclient.ShQuote(fbTarget), fbFlag, sshclient.ShQuote(fbTarget))
+  fi`, ctrlChk, sshclient.ShQuote(fbTarget), fbFlag, sshclient.ShQuote(fbTarget))
 			} else if !isUDPLike && t.TunnelPort > 0 {
-				// TCP userspace tunnel (Backhaul): check healthy established sockets FIRST!
-				// If EST_CNT == 0, skip ICMP fallback completely -> instant <100ms DISCONNECTED detection.
-				probeBlock = fmt.Sprintf(`IFS='|' read -r EST_CNT MS _ALIVE < <(mc_tcp_health %d)
-  EST_CNT="${EST_CNT:-0}"
-  if [ "$EST_CNT" -gt 0 ] 2>/dev/null && [ -z "$MS" ] && [ -n %s ]; then
+				// TCP userspace tunnel (Backhaul): verify forwarded listeners, CLOSE_WAIT leak count, and idle-but-alive control/pool sockets!
+				_, ctrlChk := mkTcpCtrlCheck(t.TunnelPort, t.Ports, unit)
+				probeBlock = fmt.Sprintf(`%s
+  if ( [ "$EST_CNT" -gt 0 ] 2>/dev/null || [ "$RH_ALIVE" -gt 0 ] 2>/dev/null ) && [ -z "$MS" ] && [ -n %s ]; then
     MS=$(mc_ping_avg %s "" %s 1)
-  fi`, t.TunnelPort, sshclient.ShQuote(fbTarget), fbFlag, sshclient.ShQuote(fbTarget))
+  fi`, ctrlChk, sshclient.ShQuote(fbTarget), fbFlag, sshclient.ShQuote(fbTarget))
 			} else {
 				// UDP / KCP / QUIC / Paqet
 				probeBlock = fmt.Sprintf(`EST_CNT=0; MS=""
@@ -2264,12 +2295,12 @@ func (h *Handler) handleCreateTunnel(w http.ResponseWriter, r *http.Request) {
 	iranCmd, forCmd := buildTunnelDeployScripts(tun, iranSrv, forSrv, portList, h.panelInstanceID())
 
 	var resIran, resFor sshclient.Result
-	if tun.Engine == "gost" {
+	if tun.Engine == "gost" || tun.Engine == "paqet" {
 		resFor = h.runOnServer(forSrv, forCmd, 60*time.Second)
 		if resFor.Err == nil {
 			resIran = h.runOnServer(iranSrv, iranCmd, 60*time.Second)
 		}
-	} else if tun.Engine == "rathole" {
+	} else if tun.Engine == "rathole" || tun.Engine == "backhaul" {
 		resIran = h.runOnServer(iranSrv, iranCmd, 60*time.Second)
 		if resIran.Err == nil {
 			resFor = h.runOnServer(forSrv, forCmd, 60*time.Second)
@@ -2455,6 +2486,14 @@ func buildTunnelDeployScripts(t *db.Tunnel, iran, foreign *db.Server, ports []in
 	return irS, frS
 }
 
+// Right-sized kernel TCP buffers (128KB default / 8MB max instead of 1MB/32MB) + fast socket/conntrack cleanup
+// to prevent multi-hour tcp_mem throttling, orphan/CLOSE_WAIT buildup, and conntrack exhaustion across all tunnel engines.
+const tunnelKernelSysctlTuning = `modprobe tcp_bbr 2>/dev/null || true
+sysctl -w net.core.default_qdisc=fq net.ipv4.tcp_congestion_control=bbr >/dev/null 2>&1 || true
+sysctl -w net.ipv4.tcp_slow_start_after_idle=0 net.ipv4.tcp_mtu_probing=1 net.ipv4.tcp_window_scaling=1 net.ipv4.tcp_no_metrics_save=1 net.ipv4.tcp_tw_reuse=1 net.ipv4.tcp_fin_timeout=15 net.ipv4.tcp_keepalive_time=60 net.ipv4.tcp_keepalive_intvl=10 net.ipv4.tcp_keepalive_probes=4 net.ipv4.tcp_orphan_retries=2 net.ipv4.tcp_max_orphans=65536 net.ipv4.tcp_max_tw_buckets=262144 net.core.somaxconn=65535 net.core.netdev_max_backlog=65536 net.core.rmem_max=8388608 net.core.wmem_max=8388608 net.core.rmem_default=131072 net.core.wmem_default=131072 >/dev/null 2>&1 || true
+sysctl -w "net.ipv4.ip_local_port_range=10240 65535" "net.ipv4.tcp_rmem=4096 131072 8388608" "net.ipv4.tcp_wmem=4096 131072 8388608" >/dev/null 2>&1 || true
+sysctl -w net.netfilter.nf_conntrack_max=524288 net.netfilter.nf_conntrack_tcp_timeout_established=1800 net.netfilter.nf_conntrack_tcp_timeout_close_wait=30 net.netfilter.nf_conntrack_tcp_timeout_fin_wait=30 net.netfilter.nf_conntrack_tcp_timeout_time_wait=30 >/dev/null 2>&1 || true`
+
 func buildTunnelDeployScriptsCore(t *db.Tunnel, iran, foreign *db.Server, ports []int) (string, string) {
 	unit := fmt.Sprintf("mcontrol-tun-%d", t.ID)
 	cfgDir := "/etc/mcontrol/tunnels"
@@ -2553,20 +2592,19 @@ func buildTunnelDeployScriptsCore(t *db.Tunnel, iran, foreign *db.Server, ports 
 		if strings.TrimSpace(t.ExtraJSON) != "" {
 			_ = json.Unmarshal([]byte(t.ExtraJSON), &ex)
 		}
-		// Apply Gigabit Max-Speed hardware/traffic performance presets
-		// Large 16MB stream / 32MB receive buffers + 65535 frame size eliminate the ~250 Mbps BDP ceiling on 80-150ms links
-		connPool, muxCon, chSize, hbSec, kaSec, rcvBuf, strBuf, muxFrame := 16, 16, 16384, 10, 20, 33554432, 16777216, 65535
+		// Apply right-sized high-throughput presets (4-16MB smux buffers + bounded pool/channel sizes prevent OOM & GC stalls on 1-2GB VPSs)
+		connPool, muxCon, chSize, hbSec, kaSec, rcvBuf, strBuf, muxFrame := 8, 8, 4096, 10, 20, 8388608, 4194304, 32768
 		switch ex.Preset {
 		case "balanced":
-			connPool, muxCon, chSize, rcvBuf, strBuf, muxFrame = 16, 16, 8192, 33554432, 16777216, 65535
+			connPool, muxCon, chSize, rcvBuf, strBuf, muxFrame = 8, 8, 4096, 8388608, 4194304, 32768
 		case "many_users":
-			connPool, muxCon, chSize, rcvBuf, strBuf, muxFrame = 20, 24, 16384, 33554432, 8388608, 65535
+			connPool, muxCon, chSize, rcvBuf, strBuf, muxFrame = 12, 16, 8192, 8388608, 2097152, 32768
 		case "gaming":
-			connPool, muxCon, chSize, hbSec, kaSec, rcvBuf, strBuf, muxFrame = 8, 8, 4096, 5, 10, 16777216, 8388608, 32768
+			connPool, muxCon, chSize, hbSec, kaSec, rcvBuf, strBuf, muxFrame = 6, 6, 2048, 5, 10, 4194304, 2097152, 32768
 		case "streaming":
-			connPool, muxCon, chSize, rcvBuf, strBuf, muxFrame = 16, 16, 16384, 33554432, 16777216, 65535
+			connPool, muxCon, chSize, rcvBuf, strBuf, muxFrame = 12, 12, 8192, 16777216, 8388608, 65535
 		case "max_capacity", "max_speed":
-			connPool, muxCon, chSize, rcvBuf, strBuf, muxFrame = 16, 16, 16384, 33554432, 16777216, 65535
+			connPool, muxCon, chSize, rcvBuf, strBuf, muxFrame = 12, 12, 8192, 16777216, 8388608, 65535
 		}
 
 		var portLines []string
@@ -2834,12 +2872,14 @@ keepalive_period = %d
 			return fmt.Sprintf(`set -e
 BIN=$(command -v bh 2>/dev/null || command -v backhaul 2>/dev/null || true)
 [ -n "$BIN" ] || { echo "Backhaul binary (bh) not installed! Run Setup -> Install Static Bundle first." >&2; exit 1; }
-modprobe tcp_bbr 2>/dev/null || true
-sysctl -w net.core.default_qdisc=fq net.ipv4.tcp_congestion_control=bbr net.ipv4.tcp_slow_start_after_idle=0 net.ipv4.tcp_mtu_probing=1 net.ipv4.tcp_fastopen=3 net.core.somaxconn=65535 net.core.netdev_max_backlog=65536 net.core.rmem_max=33554432 net.core.wmem_max=33554432 net.core.rmem_default=1048576 net.core.wmem_default=1048576 net.ipv4.tcp_window_scaling=1 net.ipv4.tcp_no_metrics_save=1 >/dev/null 2>&1 || true
-sysctl -w "net.ipv4.tcp_rmem=4096 1048576 33554432" "net.ipv4.tcp_wmem=4096 1048576 33554432" >/dev/null 2>&1 || true
+%s
 %smkdir -p %s
 cat <<'EOF' > %s/%s.toml
 %sEOF
+MEM_KB=$(awk '/MemTotal:/ {print $2; exit}' /proc/meminfo 2>/dev/null || echo 1048576)
+MEM_LIM_MB=$(( (MEM_KB / 1024) * 60 / 100 ))
+[ "$MEM_LIM_MB" -lt 384 ] && MEM_LIM_MB=384
+[ "$MEM_LIM_MB" -gt 4096 ] && MEM_LIM_MB=4096
 cat <<EOF > /etc/systemd/system/%s.service
 [Unit]
 Description=MControl Backhaul Tunnel %d (%s)
@@ -2850,9 +2890,13 @@ StartLimitIntervalSec=0
 [Service]
 Type=simple
 IPAccounting=yes
+Environment=GOGC=100
+Environment=GOMEMLIMIT=${MEM_LIM_MB}MiB
+OOMScoreAdjust=-500
+TasksMax=infinity
 ExecStart=$BIN -c %s/%s.toml
 Restart=always
-RestartSec=1
+RestartSec=2
 LimitNOFILE=1048576
 
 [Install]
@@ -2867,7 +2911,7 @@ if ! systemctl is-active --quiet %s.service; then
   exit 1
 fi
 echo "active"
-`, dualStackPrep, cfgDir, cfgDir, unit, toml, unit, t.ID, t.Name, cfgDir, unit, unit, unit, unit, unit)
+`, tunnelKernelSysctlTuning, dualStackPrep, cfgDir, cfgDir, unit, toml, unit, t.ID, t.Name, cfgDir, unit, unit, unit, unit, unit)
 		}
 		return makeBH(iranToml), makeBH(forToml)
 
@@ -3005,11 +3049,7 @@ BIN=$(command -v rathole 2>/dev/null || true)
 [ -n "$BIN" ] || { echo "Rathole binary not installed! Run Setup -> Install Static Bundle first." >&2; exit 1; }
 %smkdir -p %s
 %s# Apply non-destructive runtime TCP tuning optimized for Rathole (1-socket-per-connection; avoids 32MB/1MB bufferbloat & stale CLOSE_WAIT buildup)
-modprobe tcp_bbr 2>/dev/null || true
-sysctl -w net.core.default_qdisc=fq net.ipv4.tcp_congestion_control=bbr >/dev/null 2>&1 || true
-sysctl -w net.ipv4.tcp_slow_start_after_idle=0 net.ipv4.tcp_mtu_probing=1 net.ipv4.tcp_window_scaling=1 net.ipv4.tcp_no_metrics_save=1 net.ipv4.tcp_tw_reuse=1 net.ipv4.tcp_fin_timeout=15 net.ipv4.tcp_keepalive_time=60 net.ipv4.tcp_keepalive_intvl=10 net.ipv4.tcp_keepalive_probes=4 net.ipv4.tcp_orphan_retries=2 net.ipv4.tcp_max_orphans=65536 net.ipv4.tcp_max_tw_buckets=262144 net.core.somaxconn=65535 net.core.netdev_max_backlog=65536 net.core.rmem_max=8388608 net.core.wmem_max=8388608 net.core.rmem_default=131072 net.core.wmem_default=131072 >/dev/null 2>&1 || true
-sysctl -w "net.ipv4.ip_local_port_range=10240 65535" "net.ipv4.tcp_rmem=4096 131072 8388608" "net.ipv4.tcp_wmem=4096 131072 8388608" >/dev/null 2>&1 || true
-sysctl -w net.netfilter.nf_conntrack_max=524288 net.netfilter.nf_conntrack_tcp_timeout_established=1800 net.netfilter.nf_conntrack_tcp_timeout_close_wait=30 net.netfilter.nf_conntrack_tcp_timeout_fin_wait=30 net.netfilter.nf_conntrack_tcp_timeout_time_wait=30 >/dev/null 2>&1 || true
+%s
 cat <<'EOF' > %s/%s.toml
 %s
 EOF
@@ -3043,7 +3083,7 @@ if ! systemctl is-active --quiet %s.service; then
   exit 1
 fi
 echo "active"
-`, dualStackPrep, cfgDir, extraPrep, cfgDir, unit, toml, unit, t.ID, t.Name, cfgDir, unit, unit, unit, unit, unit)
+`, dualStackPrep, cfgDir, extraPrep, tunnelKernelSysctlTuning, cfgDir, unit, toml, unit, t.ID, t.Name, cfgDir, unit, unit, unit, unit, unit)
 		}
 		return makeRH(iranToml, srvTlsPrep), makeRH(forToml, cliTlsPrep)
 
@@ -3120,9 +3160,9 @@ echo "active"
 			dialerExtra.WriteString("              metadata:\n                keepAlive: true\n                ttl: 30s\n                nodelay: true\n                readBufferSize: 65536\n                writeBufferSize: 65536\n")
 			listenerMeta = "      metadata:\n        keepAlive: true\n        ttl: 30s\n        nodelay: true\n        readBufferSize: 65536\n        writeBufferSize: 65536\n"
 		case "mwss", "mtls":
-			// Gigabit-tuned smux buffers (16MB stream / 32MB receive / 65535 frame) eliminating the ~80 Mbps 1MB BDP cap
-			dialerExtra.WriteString("              metadata:\n                keepAlive: true\n                ttl: 30s\n                nodelay: true\n                mux.version: 2\n                mux.keepaliveInterval: 15s\n                mux.keepaliveTimeout: 45s\n                mux.maxFrameSize: 65535\n                mux.maxReceiveBuffer: 33554432\n                mux.maxStreamBuffer: 16777216\n")
-			listenerMeta = "      metadata:\n        keepAlive: true\n        ttl: 30s\n        nodelay: true\n        mux.version: 2\n        mux.keepaliveInterval: 15s\n        mux.keepaliveTimeout: 45s\n        mux.maxFrameSize: 65535\n        mux.maxReceiveBuffer: 33554432\n        mux.maxStreamBuffer: 16777216\n"
+			// Right-sized smux buffers (4MB stream / 8MB receive / 65535 frame) prevent GC stalls & multi-hour OOM under heavy load
+			dialerExtra.WriteString("              metadata:\n                keepAlive: true\n                ttl: 30s\n                nodelay: true\n                mux.version: 2\n                mux.keepaliveInterval: 15s\n                mux.keepaliveTimeout: 45s\n                mux.maxFrameSize: 65535\n                mux.maxReceiveBuffer: 8388608\n                mux.maxStreamBuffer: 4194304\n")
+			listenerMeta = "      metadata:\n        keepAlive: true\n        ttl: 30s\n        nodelay: true\n        mux.version: 2\n        mux.keepaliveInterval: 15s\n        mux.keepaliveTimeout: 45s\n        mux.maxFrameSize: 65535\n        mux.maxReceiveBuffer: 8388608\n        mux.maxStreamBuffer: 4194304\n"
 		case "quic":
 			dialerExtra.WriteString("              metadata:\n                keepAlive: true\n                keepAlivePeriod: 15s\n                maxIdleTimeout: 30s\n")
 			listenerMeta = "      metadata:\n        keepAlive: true\n        keepAlivePeriod: 15s\n        maxIdleTimeout: 30s\n"
@@ -3249,9 +3289,7 @@ BIN=$(command -v gost 2>/dev/null || true)
 [ -z "$BIN" ] && [ -x /usr/local/bin/gost ] && BIN="/usr/local/bin/gost"
 [ -n "$BIN" ] || { echo "GOST v3 binary not installed! Run Setup -> Install Static Bundle (or install GOST) first." >&2; exit 1; }
 sysctl -w net.ipv6.conf.all.disable_ipv6=0 net.ipv6.conf.default.disable_ipv6=0 net.ipv6.bindv6only=0 >/dev/null 2>&1 || true
-modprobe tcp_bbr 2>/dev/null || true
-sysctl -w net.core.default_qdisc=fq net.ipv4.tcp_congestion_control=bbr net.ipv4.tcp_slow_start_after_idle=0 net.ipv4.tcp_mtu_probing=1 net.ipv4.tcp_fastopen=3 net.core.rmem_max=33554432 net.core.wmem_max=33554432 net.core.somaxconn=65535 net.core.netdev_max_backlog=65536 >/dev/null 2>&1 || true
-sysctl -w "net.ipv4.tcp_rmem=4096 1048576 33554432" "net.ipv4.tcp_wmem=4096 1048576 33554432" >/dev/null 2>&1 || true
+%s
 %smkdir -p %s
 %scat <<'EOF' > %s
 %s
@@ -3291,7 +3329,7 @@ if ! systemctl is-active --quiet %s.service; then
   exit 1
 fi
 echo "active"
-`, dualStackPrep, cfgDir, prepWrite, yamlPath, yml, unit, t.ID, t.Name, prepUnitLine, yamlPath, stopVipLine, unit, unit, unit, unit)
+`, tunnelKernelSysctlTuning, dualStackPrep, cfgDir, prepWrite, yamlPath, yml, unit, t.ID, t.Name, prepUnitLine, yamlPath, stopVipLine, unit, unit, unit, unit)
 		}
 		return makeGost(iranYaml, ""), makeGost(forYaml, openForPort)
 
@@ -3320,9 +3358,7 @@ done
 		forCmd := fmt.Sprintf(`set -e
 BIN=$(command -v paqet 2>/dev/null || true)
 [ -n "$BIN" ] || { echo "Paqet binary not installed! Run Setup -> Install Static Bundle first." >&2; exit 1; }
-modprobe tcp_bbr 2>/dev/null || true
-sysctl -w net.core.default_qdisc=fq net.ipv4.tcp_congestion_control=bbr net.core.rmem_max=33554432 net.core.wmem_max=33554432 net.core.rmem_default=1048576 net.core.wmem_default=1048576 net.core.netdev_max_backlog=65536 >/dev/null 2>&1 || true
-sysctl -w "net.ipv4.tcp_rmem=4096 1048576 33554432" "net.ipv4.tcp_wmem=4096 1048576 33554432" >/dev/null 2>&1 || true
+%s
 mkdir -p %s
 IFACE=$(ip -4 route get 1.1.1.1 2>/dev/null | awk '{for(i=1;i<=NF;i++) if($i=="dev"){print $(i+1);exit}}')
 LIP=$(ip -4 route get 1.1.1.1 2>/dev/null | awk '{for(i=1;i<=NF;i++) if($i=="src"){print $(i+1);exit}}')
@@ -3357,6 +3393,10 @@ chmod 600 %s
 %siptables -w 5 -t raw -A PREROUTING -p tcp --dport %d -j NOTRACK -m comment --comment %s 2>/dev/null || true
 iptables -w 5 -t raw -A OUTPUT -p tcp --sport %d -j NOTRACK -m comment --comment %s 2>/dev/null || true
 iptables -w 5 -t mangle -A OUTPUT -p tcp --sport %d --tcp-flags RST RST -j DROP -m comment --comment %s 2>/dev/null || true
+MEM_KB=$(awk '/MemTotal:/ {print $2; exit}' /proc/meminfo 2>/dev/null || echo 1048576)
+MEM_LIM_MB=$(( (MEM_KB / 1024) * 60 / 100 ))
+[ "$MEM_LIM_MB" -lt 384 ] && MEM_LIM_MB=384
+[ "$MEM_LIM_MB" -gt 4096 ] && MEM_LIM_MB=4096
 cat <<EOF > /etc/systemd/system/%s.service
 [Unit]
 Description=MControl Paqet Server %d (%s)
@@ -3368,9 +3408,13 @@ StartLimitIntervalSec=0
 Type=simple
 IPAccounting=yes
 User=root
+Environment=GOGC=100
+Environment=GOMEMLIMIT=${MEM_LIM_MB}MiB
+OOMScoreAdjust=-500
+TasksMax=infinity
 ExecStart=$BIN run -c %s
 Restart=always
-RestartSec=1
+RestartSec=2
 LimitNOFILE=1048576
 
 [Install]
@@ -3385,16 +3429,14 @@ if ! systemctl is-active --quiet %s.service; then
   exit 1
 fi
 echo "active"
-`, cfgDir, yamlPath, t.TunnelPort, t.TunnelPort, t.Token, yamlPath, cleanPaqetIpt,
+`, tunnelKernelSysctlTuning, cfgDir, yamlPath, t.TunnelPort, t.TunnelPort, t.Token, yamlPath, cleanPaqetIpt,
 			t.TunnelPort, tag, t.TunnelPort, tag, t.TunnelPort, tag,
 			unit, t.ID, t.Name, yamlPath, unit, unit, unit, unit)
 
 		iranCmd := fmt.Sprintf(`set -e
 BIN=$(command -v paqet 2>/dev/null || true)
 [ -n "$BIN" ] || { echo "Paqet binary not installed! Run Setup -> Install Static Bundle first." >&2; exit 1; }
-modprobe tcp_bbr 2>/dev/null || true
-sysctl -w net.core.default_qdisc=fq net.ipv4.tcp_congestion_control=bbr net.core.rmem_max=33554432 net.core.wmem_max=33554432 net.core.rmem_default=1048576 net.core.wmem_default=1048576 net.core.netdev_max_backlog=65536 >/dev/null 2>&1 || true
-sysctl -w "net.ipv4.tcp_rmem=4096 1048576 33554432" "net.ipv4.tcp_wmem=4096 1048576 33554432" >/dev/null 2>&1 || true
+%s
 mkdir -p %s
 PAQ_SRV=%s
 if ! [[ "$PAQ_SRV" =~ ^([0-9]{1,3}\.){3}[0-9]{1,3}$ ]]; then
@@ -3435,6 +3477,10 @@ chmod 600 %s
 %siptables -w 5 -t raw -A PREROUTING -s "$PAQ_SRV" -p tcp --sport %d -j NOTRACK -m comment --comment %s 2>/dev/null || true
 iptables -w 5 -t raw -A OUTPUT -d "$PAQ_SRV" -p tcp --dport %d -j NOTRACK -m comment --comment %s 2>/dev/null || true
 iptables -w 5 -t mangle -A OUTPUT -d "$PAQ_SRV" -p tcp --dport %d --tcp-flags RST RST -j DROP -m comment --comment %s 2>/dev/null || true
+MEM_KB=$(awk '/MemTotal:/ {print $2; exit}' /proc/meminfo 2>/dev/null || echo 1048576)
+MEM_LIM_MB=$(( (MEM_KB / 1024) * 60 / 100 ))
+[ "$MEM_LIM_MB" -lt 384 ] && MEM_LIM_MB=384
+[ "$MEM_LIM_MB" -gt 4096 ] && MEM_LIM_MB=4096
 cat <<EOF > /etc/systemd/system/%s.service
 [Unit]
 Description=MControl Paqet Client %d (%s)
@@ -3446,9 +3492,13 @@ StartLimitIntervalSec=0
 Type=simple
 IPAccounting=yes
 User=root
+Environment=GOGC=100
+Environment=GOMEMLIMIT=${MEM_LIM_MB}MiB
+OOMScoreAdjust=-500
+TasksMax=infinity
 ExecStart=$BIN run -c %s
 Restart=always
-RestartSec=1
+RestartSec=2
 LimitNOFILE=1048576
 
 [Install]
@@ -3463,7 +3513,7 @@ if ! systemctl is-active --quiet %s.service; then
   exit 1
 fi
 echo "active"
-`, cfgDir, sshclient.ShQuote(paqetServerHost), yamlPath, fwdYaml.String(), t.TunnelPort, t.Token, yamlPath, cleanPaqetIpt,
+`, tunnelKernelSysctlTuning, cfgDir, sshclient.ShQuote(paqetServerHost), yamlPath, fwdYaml.String(), t.TunnelPort, t.Token, yamlPath, cleanPaqetIpt,
 			t.TunnelPort, tag, t.TunnelPort, tag, t.TunnelPort, tag,
 			unit, t.ID, t.Name, yamlPath, unit, unit, unit, unit)
 		return iranCmd, forCmd
@@ -3832,9 +3882,7 @@ sysctl -w net.ipv6.conf.default.disable_ipv6=0 >/dev/null 2>&1 || true
 sysctl -w net.ipv6.conf.all.forwarding=1 >/dev/null 2>&1 || true
 sysctl -w net.ipv4.conf.all.rp_filter=0 >/dev/null 2>&1 || true
 sysctl -w net.ipv4.conf.default.rp_filter=0 >/dev/null 2>&1 || true
-modprobe tcp_bbr 2>/dev/null || true
-sysctl -w net.core.default_qdisc=fq net.ipv4.tcp_congestion_control=bbr net.ipv4.tcp_slow_start_after_idle=0 net.ipv4.tcp_mtu_probing=1 net.ipv4.tcp_fastopen=3 net.core.somaxconn=65535 net.core.netdev_max_backlog=65536 net.core.rmem_max=33554432 net.core.wmem_max=33554432 net.core.rmem_default=1048576 net.core.wmem_default=1048576 net.ipv4.tcp_window_scaling=1 net.ipv4.tcp_no_metrics_save=1 >/dev/null 2>&1 || true
-sysctl -w "net.ipv4.tcp_rmem=4096 1048576 33554432" "net.ipv4.tcp_wmem=4096 1048576 33554432" >/dev/null 2>&1 || true
+%s
 modprobe ip_gre 2>/dev/null || true
 modprobe ip6_gre 2>/dev/null || true
 modprobe ipip 2>/dev/null || true
@@ -3879,7 +3927,7 @@ systemctl daemon-reload
 systemctl enable %s.service
 if ! systemctl restart %s.service 2>/dev/null; then journalctl -u %s.service -n 12 --no-pager -o cat >&2; exit 1; fi
 ip -br addr show %s
-`, cfgDir, cfgDir, unit, ifName, ifName, sitName, sitName, preCmd, linkCmd, cidr, ifName, ifName, mtuVal, ifName, ifName, vipCmd, tag, tag, extraRules, postCmd, cfgDir, unit, unit, t.ID, t.Name, cfgDir, unit, ifName, sitName, unit, unit, unit, ifName)
+`, cfgDir, cfgDir, unit, tunnelKernelSysctlTuning, ifName, ifName, sitName, sitName, preCmd, linkCmd, cidr, ifName, ifName, mtuVal, ifName, ifName, vipCmd, tag, tag, extraRules, postCmd, cfgDir, unit, unit, t.ID, t.Name, cfgDir, unit, ifName, sitName, unit, unit, unit, ifName)
 		}
 		if ipMode == "dual" {
 			v6Ir := fmt.Sprintf("fd10:%x::1/64", t.ID)
@@ -3985,12 +4033,12 @@ func (h *Handler) handleTunnelAction(w http.ResponseWriter, r *http.Request) {
 					}
 					iranCmd, forCmd := buildTunnelDeployScripts(tun, iranSrv, forSrv, portList, h.panelInstanceID())
 					var dIr, dFr sshclient.Result
-					if tun.Engine == "gost" {
+					if tun.Engine == "gost" || tun.Engine == "paqet" {
 						dFr = h.runOnServer(forSrv, forCmd, 60*time.Second)
 						if dFr.Err == nil {
 							dIr = h.runOnServer(iranSrv, iranCmd, 60*time.Second)
 						}
-					} else if tun.Engine == "rathole" {
+					} else if tun.Engine == "rathole" || tun.Engine == "backhaul" {
 						dIr = h.runOnServer(iranSrv, iranCmd, 60*time.Second)
 						if dIr.Err == nil {
 							dFr = h.runOnServer(forSrv, forCmd, 60*time.Second)
@@ -4038,7 +4086,7 @@ func (h *Handler) handleTunnelAction(w http.ResponseWriter, r *http.Request) {
 		if iranSrv != nil {
 			rIran = h.runOnServer(iranSrv, cmd, 25*time.Second)
 		}
-	} else if (req.Action == "start" || req.Action == "restart") && tun.Engine == "rathole" {
+	} else if (req.Action == "start" || req.Action == "restart") && (tun.Engine == "rathole" || tun.Engine == "backhaul") {
 		if iranSrv != nil {
 			rIran = h.runOnServer(iranSrv, cmd, 25*time.Second)
 		}
@@ -4708,33 +4756,27 @@ func (h *Handler) StartTunnelWatchdog() {
 					iranHeal := fmt.Sprintf(`if [ -f /etc/systemd/system/%s ]; then
   if ! systemctl is-active --quiet %s; then systemctl restart %s; fi
 fi`, unit, unit, unit)
-					if t.Engine == "backhaul" {
-						iranHeal = fmt.Sprintf(`if [ -f /etc/systemd/system/%s ]; then
-  if ! systemctl is-active --quiet %s || ! ss -H -tuln "sport = :%d" 2>/dev/null | grep -q .; then
-    systemctl restart %s
-  fi
-fi`, unit, unit, t.TunnelPort, unit)
-					} else if t.Engine == "rathole" {
-						_, rhPorts, _ := normalizePorts(t.Ports)
-						var rhPStrs []string
-						for _, rp := range rhPorts {
-							rhPStrs = append(rhPStrs, strconv.Itoa(rp))
+					if t.Engine == "backhaul" || t.Engine == "rathole" {
+						_, fwdPorts, _ := normalizePorts(t.Ports)
+						var fwdPStrs []string
+						for _, rp := range fwdPorts {
+							fwdPStrs = append(fwdPStrs, strconv.Itoa(rp))
 						}
-						if len(rhPStrs) > 0 {
+						if len(fwdPStrs) > 0 {
 							iranHeal = fmt.Sprintf(`if [ -f /etc/systemd/system/%s ]; then
-  _rh_need=0
+  _ir_need=0
   if ! systemctl is-active --quiet %s || ! ss -H -tuln "sport = :%d" 2>/dev/null | grep -q .; then
-    _rh_need=1
+    _ir_need=1
   else
     for _rp in %s; do
-      if ! ss -H -tuln "sport = :$_rp" 2>/dev/null | grep -q .; then _rh_need=1; break; fi
+      if ! ss -H -tuln "sport = :$_rp" 2>/dev/null | grep -q .; then _ir_need=1; break; fi
     done
   fi
-  if [ "$_rh_need" -eq 1 ]; then
+  if [ "$_ir_need" -eq 1 ]; then
     systemctl restart %s
     echo WD_IR_RESTARTED
   fi
-fi`, unit, unit, t.TunnelPort, strings.Join(rhPStrs, " "), unit)
+fi`, unit, unit, t.TunnelPort, strings.Join(fwdPStrs, " "), unit)
 						} else {
 							iranHeal = fmt.Sprintf(`if [ -f /etc/systemd/system/%s ]; then
   if ! systemctl is-active --quiet %s || ! ss -H -tuln "sport = :%d" 2>/dev/null | grep -q .; then
@@ -4756,6 +4798,7 @@ fi`, unit, unit, ifName, unit)
 						forHeal = fmt.Sprintf(`if [ -f /etc/systemd/system/%s ]; then
   if ! systemctl is-active --quiet %s || ! ss -H -tuln "sport = :%d" 2>/dev/null | grep -q .; then
     systemctl restart %s
+    echo WD_FR_RESTARTED
   fi
 fi`, unit, unit, t.TunnelPort, unit)
 					} else if t.Engine == "gre" || t.Engine == "ip6gre" || t.Engine == "ipip" || t.Engine == "vxlan" || t.Engine == "wireguard" {
@@ -4769,7 +4812,7 @@ fi`, unit, unit, ifName, unit)
 					iranSrv, errIr := h.store.GetServerWithSecret(t.IranServerID)
 					forSrv, errFr := h.store.GetServerWithSecret(t.ForeignServerID)
 					var rIr, rFr sshclient.Result
-					if t.Engine == "rathole" {
+					if t.Engine == "rathole" || t.Engine == "backhaul" {
 						if errIr == nil {
 							rIr = h.runOnServer(iranSrv, iranHeal+" ; systemctl is-active --quiet "+unit+" && echo WD_OK || echo WD_DOWN", 15*time.Second)
 						}
@@ -4779,6 +4822,17 @@ fi`, unit, unit, ifName, unit)
 								frCmd = fmt.Sprintf(`if [ -f /etc/systemd/system/%s ]; then systemctl restart %s; fi`, unit, unit)
 							}
 							rFr = h.runOnServer(forSrv, frCmd+" ; systemctl is-active --quiet "+unit+" && echo WD_OK || echo WD_DOWN", 15*time.Second)
+						}
+					} else if t.Engine == "gost" || t.Engine == "paqet" {
+						if errFr == nil {
+							rFr = h.runOnServer(forSrv, forHeal+" ; systemctl is-active --quiet "+unit+" && echo WD_OK || echo WD_DOWN", 15*time.Second)
+						}
+						if errIr == nil {
+							irCmd := iranHeal
+							if errFr == nil && strings.Contains(rFr.Output, "WD_FR_RESTARTED") {
+								irCmd = fmt.Sprintf(`if [ -f /etc/systemd/system/%s ]; then systemctl restart %s; fi`, unit, unit)
+							}
+							rIr = h.runOnServer(iranSrv, irCmd+" ; systemctl is-active --quiet "+unit+" && echo WD_OK || echo WD_DOWN", 15*time.Second)
 						}
 					} else {
 						var nwg sync.WaitGroup
@@ -5032,7 +5086,7 @@ func (h *Handler) handleTunnelRotatePort(w http.ResponseWriter, r *http.Request)
 		if rF.Err == nil {
 			rI = h.runOnServer(iranSrv, iranScript, 45*time.Second)
 		}
-	} else if tun.Engine == "rathole" {
+	} else if tun.Engine == "rathole" || tun.Engine == "backhaul" {
 		rI = h.runOnServer(iranSrv, iranScript, 45*time.Second)
 		if rI.Err == nil {
 			rF = h.runOnServer(forSrv, forScript, 45*time.Second)
@@ -5600,8 +5654,8 @@ fi`, unit)
 		// Direct Iran -> Foreign tunnels: restart Foreign listener FIRST, then Iran entry
 		rFr = h.runOnServer(forSrv, restartCmd, 25*time.Second)
 		rIr = h.runOnServer(iranSrv, restartCmd, 25*time.Second)
-	} else if engLow == "rathole" {
-		// Rathole: restart Iran server FIRST, then Foreign client so per-service control channels reconnect cleanly
+	} else if engLow == "rathole" || engLow == "backhaul" {
+		// Reverse tunnels (Iran server -> Foreign client): restart Iran server FIRST, then Foreign client so control channels reconnect cleanly
 		rIr = h.runOnServer(iranSrv, restartCmd, 25*time.Second)
 		rFr = h.runOnServer(forSrv, restartCmd, 25*time.Second)
 	} else {
@@ -5873,7 +5927,7 @@ done
 		if rFr.Err == nil {
 			rIr = h.runOnServer(iranSrv, iranCmd, 45*time.Second)
 		}
-	} else if updated.Engine == "rathole" {
+	} else if updated.Engine == "rathole" || updated.Engine == "backhaul" {
 		rIr = h.runOnServer(iranSrv, iranCmd, 45*time.Second)
 		if rIr.Err == nil {
 			rFr = h.runOnServer(forSrv, forCmd, 45*time.Second)

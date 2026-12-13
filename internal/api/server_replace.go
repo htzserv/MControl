@@ -812,10 +812,15 @@ systemctl daemon-reload 2>/dev/null || true`, unit, unit, unit, ifName, ifName, 
 				iranCmd, forCmd := buildTunnelDeployScripts(&tu, iranSrv, forSrv, portList, h.panelInstanceID())
 
 				var resIran, resFor sshclient.Result
-				if tu.Engine == "gost" {
+				if tu.Engine == "gost" || tu.Engine == "paqet" {
 					resFor = h.runOnServer(forSrv, forCmd, 60*time.Second)
 					if resFor.Err == nil {
 						resIran = h.runOnServer(iranSrv, iranCmd, 60*time.Second)
+					}
+				} else if tu.Engine == "rathole" || tu.Engine == "backhaul" {
+					resIran = h.runOnServer(iranSrv, iranCmd, 60*time.Second)
+					if resIran.Err == nil {
+						resFor = h.runOnServer(forSrv, forCmd, 60*time.Second)
 					}
 				} else {
 					var wg sync.WaitGroup
