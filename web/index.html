@@ -9938,6 +9938,163 @@ body:is([data-navx="side"],[data-navx="side-r"],[data-navx="side-float"],[data-n
   .lic-slot > .lic-bubble-btn #nav-lic-ico { width: 32px; font-size: .9rem; }
 }
 
+/* ═════════ COMPACT UNIFORM TOP-BAR & SLIDING ICON DRAWERS (VERSION / BACKUP / SETTINGS) ═════════ */
+body[data-navx="dock"] #chrome,
+body[data-navx="float-b"] #chrome {
+  gap: 7px !important;
+}
+body[data-navx="dock"] #chrome { top: 12px; }
+body[data-navx="dock"] { --top: 72px; }
+body[data-navx="dock"] .nav,
+body[data-navx="float-b"] .nav {
+  padding: 3px !important;
+  gap: 2px;
+}
+body[data-navx="dock"] .nav-item,
+body[data-navx="float-b"] .nav-item {
+  height: 30px;
+  padding: 0 10px;
+  gap: 6px;
+  font-size: .78rem;
+}
+body[data-navx="dock"] .nav-item svg,
+body[data-navx="float-b"] .nav-item svg {
+  width: 15px;
+  height: 15px;
+}
+body[data-navx="dock"] .util,
+body[data-navx="float-b"] .util {
+  padding: 3px !important;
+  top: 12px;
+}
+body[data-navx="dock"] .util .icon-btn,
+body[data-navx="float-b"] .util .icon-btn {
+  width: 30px;
+  height: 30px;
+}
+body[data-navx="dock"] .util .icon-btn svg,
+body[data-navx="float-b"] .util .icon-btn svg {
+  width: 15px;
+  height: 15px;
+}
+body:is([data-navx="dock"],[data-navx="float-b"]) .ver-bubble,
+body:is([data-navx="dock"],[data-navx="float-b"]) .top-settings-bubble {
+  height: 38px !important;
+  font-size: .74rem;
+}
+body:is([data-navx="dock"],[data-navx="float-b"]) .lic-slot > .lic-bubble-btn {
+  min-width: 38px !important;
+  height: 38px !important;
+}
+body:is([data-navx="dock"],[data-navx="float-b"]) .lic-slot > .lic-bubble-btn #nav-lic-ico {
+  width: 36px;
+  font-size: .95rem;
+}
+.ver-bubble.nav-drawer-bub {
+  min-width: 38px !important;
+  width: auto !important;
+  padding: 0 !important;
+  gap: 0 !important;
+  justify-content: flex-start !important;
+  overflow: hidden !important;
+  transform: none !important;
+}
+.ver-bubble.nav-drawer-bub.has-upd {
+  padding: 0 !important;
+}
+.ver-bubble.nav-drawer-bub:hover,
+.ver-bubble.nav-drawer-bub:focus-visible {
+  transform: none !important;
+}
+.ver-bubble.nav-drawer-bub .nav-bub-ico {
+  position: relative;
+  width: 36px;
+  height: 100%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+.ver-bubble.nav-drawer-bub .ver-ico-wrap .ver-dot {
+  position: absolute;
+  top: 7px;
+  inset-inline-end: 7px;
+  width: 7px;
+  height: 7px;
+  border: 1.5px solid var(--card);
+}
+.ver-bubble.nav-drawer-bub .nav-bub-drawer {
+  display: inline-flex !important;
+  align-items: center;
+  gap: 6px;
+  max-width: 0;
+  opacity: 0;
+  padding-inline-end: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  transform: translateX(-6px);
+  transition: max-width .32s cubic-bezier(.22, 1, .36, 1),
+              padding-inline-end .32s cubic-bezier(.22, 1, .36, 1),
+              opacity .22s ease,
+              transform .30s cubic-bezier(.22, 1, .36, 1);
+}
+[dir="rtl"] .ver-bubble.nav-drawer-bub .nav-bub-drawer {
+  transform: translateX(6px);
+}
+.ver-bubble.nav-drawer-bub:hover .nav-bub-drawer,
+.ver-bubble.nav-drawer-bub:focus-visible .nav-bub-drawer {
+  max-width: 240px;
+  opacity: 1;
+  padding-inline-end: 12px;
+  transform: translateX(0);
+}
+body[data-navx="top"] .ver-bubble,
+body[data-navx="top"] .top-settings-bubble {
+  height: 34px !important;
+}
+body[data-navx="top"] .ver-bubble.nav-drawer-bub {
+  min-width: 34px !important;
+}
+body[data-navx="top"] .ver-bubble.nav-drawer-bub .nav-bub-ico {
+  width: 32px;
+}
+body:is([data-navx="top-glass"],[data-navx="bubble-bar"]) #chrome .ver-bubble.nav-drawer-bub {
+  min-width: 32px !important;
+  height: 32px !important;
+}
+body:is([data-navx="top-glass"],[data-navx="bubble-bar"]) #chrome .ver-bubble.nav-drawer-bub .nav-bub-ico {
+  width: 30px;
+}
+body:is([data-navx="side"],[data-navx="side-r"],[data-navx="side-float"],[data-navx="rail"]) .ver-bubble.nav-drawer-bub {
+  width: 100% !important;
+  justify-content: center !important;
+  padding: 0 10px !important;
+}
+body:is([data-navx="side"],[data-navx="side-r"],[data-navx="side-float"],[data-navx="rail"]) .ver-bubble.nav-drawer-bub .nav-bub-ico {
+  width: auto;
+}
+body:is([data-navx="side"],[data-navx="side-r"],[data-navx="side-float"],[data-navx="rail"]) .ver-bubble.nav-drawer-bub .nav-bub-drawer {
+  max-width: 180px;
+  opacity: 1;
+  padding-inline-start: 6px;
+  padding-inline-end: 0;
+  transform: none;
+}
+@media (max-width: 860px) {
+  body:is([data-navx="dock"],[data-navx="float-b"]) .ver-bubble,
+  body:is([data-navx="dock"],[data-navx="float-b"]) .top-settings-bubble,
+  body:is([data-navx="dock"],[data-navx="float-b"]) .lic-slot > .lic-bubble-btn {
+    height: 34px !important;
+  }
+  body:is([data-navx="dock"],[data-navx="float-b"]) .lic-slot > .lic-bubble-btn,
+  .ver-bubble.nav-drawer-bub {
+    min-width: 34px !important;
+  }
+  .ver-bubble.nav-drawer-bub .nav-bub-ico {
+    width: 32px;
+  }
+}
+
 /* ═════════ DIRECT API GUIDE BAR FOR CLOUDFLARE & ARVANCLOUD ═════════ */
 .dns-api-guide {
   display: flex;
@@ -14955,23 +15112,32 @@ body.light-mode .ob-chip-sec   { background: rgba(126, 34, 206, .13); color: #7e
         </span>
       </button>
     </div>
-    <button type="button" class="ver-bubble" id="nav-ver-bubble" onclick="openUpdateModal()" title="Version &amp; Updates">
-      <span class="ver-dot" id="nav-ver-dot"></span>
-      <span class="mono" id="nav-ver-lbl">v1.0.6</span>
-      <span class="ver-upd-drawer" id="nav-ver-drawer">
-        <span class="ver-upd-sep">•</span>
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5"/><path d="m5 12 7-7 7 7"/></svg>
-        <span data-i18n="nav_update">Update</span>
+    <button type="button" class="ver-bubble nav-drawer-bub" id="nav-ver-bubble" onclick="openUpdateModal()" title="Version &amp; Updates">
+      <span class="nav-bub-ico ver-ico-wrap">
+        <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5"/><path d="m5 12 7-7 7 7"/></svg>
+        <span class="ver-dot" id="nav-ver-dot"></span>
+      </span>
+      <span class="nav-bub-drawer ver-slide-drawer">
+        <span class="mono" id="nav-ver-lbl">v1.0.6</span>
+        <span class="ver-upd-drawer" id="nav-ver-drawer">
+          <span class="ver-upd-sep">•</span>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5"/><path d="m5 12 7-7 7 7"/></svg>
+          <span data-i18n="nav_update">Update</span>
+        </span>
       </span>
     </button>
     <nav class="nav" id="nav"></nav>
-    <button type="button" class="ver-bubble bak-bubble" id="nav-bak-bubble" onclick="openBackupModal()" title="Backup &amp; Restore">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" style="width:15px;height:15px;color:var(--purple);"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
-      <span class="bak-bubble-lbl" data-i18n="btn_bak_short">Backup</span>
+    <button type="button" class="ver-bubble bak-bubble nav-drawer-bub" id="nav-bak-bubble" onclick="openBackupModal()" title="Backup &amp; Restore">
+      <span class="nav-bub-ico">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" style="width:15px;height:15px;color:var(--purple);"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+      </span>
+      <span class="bak-bubble-lbl nav-bub-drawer" data-i18n="btn_bak_short">Backup</span>
     </button>
-    <button type="button" class="ver-bubble top-settings-bubble" id="nav-settings-bubble" onclick="switchTab('settings')" title="Settings">
-      <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" style="color:var(--accent);"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/></svg>
-      <span class="bak-bubble-lbl" data-i18n="nav_settings">Settings</span>
+    <button type="button" class="ver-bubble top-settings-bubble nav-drawer-bub" id="nav-settings-bubble" onclick="switchTab('settings')" title="Settings">
+      <span class="nav-bub-ico">
+        <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" style="color:var(--accent);"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/></svg>
+      </span>
+      <span class="bak-bubble-lbl nav-bub-drawer" data-i18n="nav_settings">Settings</span>
     </button>
     <div class="util" id="util-bar">
       <div class="util-items" id="util-items">
