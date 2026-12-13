@@ -10581,13 +10581,164 @@ body.light-mode .m4-tun-found-btn {
 body[data-mc-advanced2="true"] .m4-srv-foot-acts {
   display: flex;
   align-items: center;
-  justify-content: flex-end;
+  justify-content: space-between;
   flex-wrap: wrap;
-  gap: 9px;
+  gap: 10px 14px;
   margin-top: 12px;
   padding-top: 12px;
   border-top: 1px solid var(--border);
   overflow: visible !important;
+}
+.m4-srv-foot-tuns {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 7px;
+  flex: 1 1 240px;
+  min-width: 0;
+}
+.m4-srv-foot-btns {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 9px;
+  margin-inline-start: auto;
+  flex-shrink: 0;
+}
+.m4-st-empty {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: .71rem;
+  font-weight: 600;
+  color: var(--muted);
+  border: 1px dashed color-mix(in srgb, var(--border) 80%, transparent);
+  opacity: .75;
+}
+.m4-st-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 6px 4px 10px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--surface) 78%, var(--row));
+  border: 1px solid var(--border);
+  font-size: .72rem;
+  max-width: 100%;
+  transition: border-color .15s ease, background .15s ease, opacity .15s ease;
+}
+body[dir="rtl"] .m4-st-chip {
+  padding: 4px 10px 4px 6px;
+}
+.m4-st-chip:hover {
+  border-color: color-mix(in srgb, var(--accent, #38bdf8) 45%, var(--border));
+}
+.m4-st-chip.is-active {
+  border-color: color-mix(in srgb, var(--green, #10b981) 36%, var(--border));
+}
+.m4-st-chip.is-stopped {
+  opacity: .82;
+  border-color: color-mix(in srgb, var(--yellow, #f59e0b) 32%, var(--border));
+}
+.m4-st-chip.is-error {
+  border-color: color-mix(in srgb, var(--red, #ef4444) 45%, var(--border));
+}
+.m4-st-chip.is-busy {
+  opacity: .55;
+  pointer-events: none;
+}
+body.light-mode .m4-st-chip {
+  background: rgba(255, 255, 255, .86);
+  box-shadow: 0 2px 8px rgba(15, 23, 42, .06);
+}
+.m4-st-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  background: var(--muted);
+}
+.m4-st-dot.is-active {
+  background: var(--green, #10b981);
+  box-shadow: 0 0 7px color-mix(in srgb, var(--green, #10b981) 70%, transparent);
+}
+.m4-st-dot.is-stopped {
+  background: var(--yellow, #f59e0b);
+}
+.m4-st-dot.is-error {
+  background: var(--red, #ef4444);
+}
+.m4-st-name {
+  font-weight: 700;
+  color: var(--text);
+  max-width: 120px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.m4-st-eng {
+  font-size: .64rem;
+  font-weight: 800;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--accent, #38bdf8) 12%, transparent);
+  color: var(--accent, #38bdf8);
+  text-transform: uppercase;
+}
+.m4-st-peer {
+  font-size: .68rem;
+  color: var(--muted);
+  max-width: 110px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.m4-st-acts {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  margin-inline-start: 2px;
+  padding-inline-start: 5px;
+  border-inline-start: 1px solid color-mix(in srgb, var(--border) 85%, transparent);
+}
+.m4-st-act {
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border-radius: 50%;
+  border: 1px solid transparent;
+  background: color-mix(in srgb, var(--row) 85%, transparent);
+  color: var(--muted);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background .14s ease, color .14s ease, border-color .14s ease, transform .12s ease;
+}
+.m4-st-act svg {
+  width: 12px;
+  height: 12px;
+}
+.m4-st-act:hover {
+  transform: scale(1.08);
+}
+.m4-st-act.is-stop:hover {
+  color: var(--yellow, #f59e0b);
+  border-color: color-mix(in srgb, var(--yellow, #f59e0b) 50%, transparent);
+  background: color-mix(in srgb, var(--yellow, #f59e0b) 15%, transparent);
+}
+.m4-st-act.is-start:hover {
+  color: var(--green, #10b981);
+  border-color: color-mix(in srgb, var(--green, #10b981) 50%, transparent);
+  background: color-mix(in srgb, var(--green, #10b981) 15%, transparent);
+}
+.m4-st-act.is-del:hover {
+  color: var(--red, #ef4444);
+  border-color: color-mix(in srgb, var(--red, #ef4444) 50%, transparent);
+  background: color-mix(in srgb, var(--red, #ef4444) 15%, transparent);
 }
 .srv-act-bar {
   display: flex;
@@ -20695,7 +20846,7 @@ function switchTab(name) {
   }
   if (name === 'tunnels') fillCoreSelect();
   if (name === 'overview') { pollLocalStats(); loadMetricsHistory(); loadOverviewIncidents(); syncServersQuiet(); }
-  if (name === 'servers') { syncServersQuiet(); backgroundProbeServers(); }
+  if (name === 'servers') { syncServersQuiet(); backgroundProbeServers(); if (typeof loadTunnels === 'function') loadTunnels(); }
   if (name === 'tunnels') { loadTunnels(); loadProfiles(); pollMSmartStatus(); if (typeof loadTunnelHealerStatus === 'function') loadTunnelHealerStatus(true); if (typeof startTunnelLivePingPoll === 'function') startTunnelLivePingPoll(); } else if (typeof stopTunnelLivePingPoll === 'function') { stopTunnelLivePingPoll(); }
   if (name === 'domains') { loadCloudflareStatus(); loadFailoverUI(); }
   if (name === 'monitor') { loadMonitorsTab(); startMonitorLivePoll(); } else { stopMonitorLivePoll(); }
@@ -20987,13 +21138,16 @@ function renderServerCard(s) {
 
       
       <div class="m4-srv-foot-acts">
-        ${typeof renderSrvReinstalledBtn === 'function' ? renderSrvReinstalledBtn(s, false) : ''}${typeof renderM4TunnelFoundBtn === 'function' ? renderM4TunnelFoundBtn(id) : ''}
-        ${renderM4BinUpdBtn(id, false)}
-        ${renderM4FreshBtn(id)}
-        ${renderM4CleanUninstallBtn(id)}
-        <span class="srv-vbtn-slot"><button type="button" class="srv-vbtn v-warn" aria-label="${lang === 'fa' ? 'ریبوت' : 'Reboot'}" onclick="event.stopPropagation(); runInlineSrvTweak(${id}, 'reboot', lang === 'fa' ? 'این سرور همین الان ریبوت شود؟' : 'Reboot this server now?')">${srvVBtnInner('reboot', lang === 'fa' ? 'ریبوت' : 'Reboot')}</button></span>
-        <span class="srv-vbtn-slot"><button type="button" class="srv-vbtn v-sky" aria-label="${lang === 'fa' ? 'ویرایش' : 'Edit'}" onclick="event.stopPropagation(); openM4EditSrvModal(${id})">${srvVBtnInner('edit', lang === 'fa' ? 'ویرایش' : 'Edit')}</button></span>
-        <span class="srv-vbtn-slot"><button type="button" class="srv-vbtn v-danger" aria-label="${lang === 'fa' ? 'حذف' : 'Delete'}" onclick="event.stopPropagation(); delServer(${id})">${srvVBtnInner('del', lang === 'fa' ? 'حذف' : 'Delete')}</button></span>
+        <div class="m4-srv-foot-tuns" data-srv-tuns="${id}">${typeof renderSrvCardTunnels === 'function' ? renderSrvCardTunnels(id) : ''}</div>
+        <div class="m4-srv-foot-btns">
+          ${typeof renderSrvReinstalledBtn === 'function' ? renderSrvReinstalledBtn(s, false) : ''}${typeof renderM4TunnelFoundBtn === 'function' ? renderM4TunnelFoundBtn(id) : ''}
+          ${renderM4BinUpdBtn(id, false)}
+          ${renderM4FreshBtn(id)}
+          ${renderM4CleanUninstallBtn(id)}
+          <span class="srv-vbtn-slot"><button type="button" class="srv-vbtn v-warn" aria-label="${lang === 'fa' ? 'ریبوت' : 'Reboot'}" onclick="event.stopPropagation(); runInlineSrvTweak(${id}, 'reboot', lang === 'fa' ? 'این سرور همین الان ریبوت شود؟' : 'Reboot this server now?')">${srvVBtnInner('reboot', lang === 'fa' ? 'ریبوت' : 'Reboot')}</button></span>
+          <span class="srv-vbtn-slot"><button type="button" class="srv-vbtn v-sky" aria-label="${lang === 'fa' ? 'ویرایش' : 'Edit'}" onclick="event.stopPropagation(); openM4EditSrvModal(${id})">${srvVBtnInner('edit', lang === 'fa' ? 'ویرایش' : 'Edit')}</button></span>
+          <span class="srv-vbtn-slot"><button type="button" class="srv-vbtn v-danger" aria-label="${lang === 'fa' ? 'حذف' : 'Delete'}" onclick="event.stopPropagation(); delServer(${id})">${srvVBtnInner('del', lang === 'fa' ? 'حذف' : 'Delete')}</button></span>
+        </div>
       </div>
       ${err}
     </div>
@@ -22468,6 +22622,7 @@ async function loadTunnels() {
     SMART_FAILOVER_MAP = af.policies;
   }
   TUNNELS = r.tunnels || [];
+  if (typeof renderServers === 'function' && Array.isArray(SERVERS) && SERVERS.length) renderServers();
   const box = $('tunnels-list'), emp = $('tunnels-empty');
   if (!box) return;
   if (!TUNNELS.length) {
@@ -39495,6 +39650,102 @@ const SRV_VBTN_SVGS = {
 function srvVBtnInner(icoKey, lbl, badgeCnt) {
   const bdg = (badgeCnt && badgeCnt > 0) ? `<span class="srv-vbtn-cnt">${badgeCnt}</span>` : '';
   return `<span class="srv-vbtn-ico">${SRV_VBTN_SVGS[icoKey] || ''}${bdg}</span><span class="srv-vbtn-drawer">${esc(lbl)}</span>`;
+}
+
+function renderSrvCardTunnels(srvId) {
+  const fa = (typeof lang !== 'undefined' && lang === 'fa');
+  const linked = (typeof TUNNELS !== 'undefined' && Array.isArray(TUNNELS))
+    ? TUNNELS.filter(tu => tu && tu.status !== 'deleted' && (+tu.iran_server_id === +srvId || +tu.foreign_server_id === +srvId))
+    : [];
+  if (!linked.length) {
+    return `<span class="m4-st-empty">${fa ? 'بدون تانل' : 'No tunnels'}</span>`;
+  }
+  const stopSvg = '<svg viewBox="0 0 24 24" fill="currentColor" stroke="none"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>';
+  const playSvg = '<svg viewBox="0 0 24 24" fill="currentColor" stroke="none"><polygon points="7 4 20 12 7 20 7 4"/></svg>';
+  const delSvg = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/></svg>';
+
+  return linked.map(tu => {
+    const isActive = (tu.status === 'active');
+    const isErr = (tu.status === 'error');
+    const stCls = isActive ? 'is-active' : (isErr ? 'is-error' : 'is-stopped');
+    const peerName = (+tu.iran_server_id === +srvId)
+      ? (tu.foreign_name || ('#' + tu.foreign_server_id))
+      : (tu.iran_name || ('#' + tu.iran_server_id));
+    const engTxt = String(tu.engine || '').toUpperCase();
+    const togAct = isActive ? 'stop' : 'start';
+    const togCls = isActive ? 'is-stop' : 'is-start';
+    const togTitle = isActive ? (fa ? 'توقف تانل (Stop)' : 'Stop Tunnel') : (fa ? 'ادامه / شروع تانل (Resume)' : 'Resume Tunnel');
+    const delTitle = fa ? 'حذف کامل تانل' : 'Delete Tunnel';
+    const tipTitle = `${tu.name || ('#' + tu.id)} (${engTxt}) ⇄ ${peerName} · ${String(tu.status || '').toUpperCase()}`;
+
+    return `<div class="m4-st-chip ${stCls}" data-srv-tun-id="${tu.id}" title="${esc(tipTitle)}" onclick="event.stopPropagation()">` +
+      `<span class="m4-st-dot ${stCls}"></span>` +
+      `<span class="m4-st-name">${esc(tu.name || ('#' + tu.id))}</span>` +
+      `<span class="m4-st-eng mono">${esc(engTxt)}</span>` +
+      `<span class="m4-st-peer">⇄ ${esc(peerName)}</span>` +
+      `<span class="m4-st-acts">` +
+        `<button type="button" class="m4-st-act ${togCls}" title="${esc(togTitle)}" aria-label="${esc(togTitle)}" onclick="event.stopPropagation(); srvCardTunnelToggle(${tu.id}, '${togAct}', this)">${isActive ? stopSvg : playSvg}</button>` +
+        `<button type="button" class="m4-st-act is-del" title="${esc(delTitle)}" aria-label="${esc(delTitle)}" onclick="event.stopPropagation(); srvCardTunnelDelete(${tu.id}, this)">${delSvg}</button>` +
+      `</span>` +
+    `</div>`;
+  }).join('');
+}
+
+async function srvCardTunnelToggle(tid, action, btn) {
+  const fa = (typeof lang !== 'undefined' && lang === 'fa');
+  const chip = btn ? btn.closest('.m4-st-chip') : null;
+  const tu = (typeof TUNNELS !== 'undefined' && Array.isArray(TUNNELS)) ? TUNNELS.find(x => +x.id === +tid) : null;
+  const tName = (tu && tu.name) || ('#' + tid);
+  if (chip) chip.classList.add('is-busy');
+  toast(action === 'stop'
+    ? (fa ? `⏸ در حال توقف تانل ${tName}...` : `⏸ Stopping tunnel ${tName}...`)
+    : (fa ? `▶ در حال راه‌اندازی تانل ${tName}...` : `▶ Resuming tunnel ${tName}...`));
+  try {
+    const r = await api('api/tunnels/' + tid + '/action', 'POST', { action });
+    if (r && r.ok) {
+      if (tu) tu.status = (action === 'stop') ? 'stopped' : 'active';
+      toast(action === 'stop'
+        ? (fa ? `✔ تانل ${tName} متوقف شد` : `✔ Tunnel ${tName} stopped`)
+        : (fa ? `✔ تانل ${tName} دوباره فعال شد` : `✔ Tunnel ${tName} resumed`));
+      if (typeof renderServers === 'function') renderServers();
+      if (typeof loadTunnels === 'function') loadTunnels();
+    } else {
+      toast((r && r.error) || (fa ? 'خطا در تغییر وضعیت تانل' : 'Tunnel action failed'), true);
+      if (chip) chip.classList.remove('is-busy');
+    }
+  } catch (e) {
+    toast(fa ? 'خطای ارتباط در تغییر وضعیت تانل' : 'Network error updating tunnel', true);
+    if (chip) chip.classList.remove('is-busy');
+  }
+}
+
+async function srvCardTunnelDelete(tid, btn) {
+  const fa = (typeof lang !== 'undefined' && lang === 'fa');
+  const tu = (typeof TUNNELS !== 'undefined' && Array.isArray(TUNNELS)) ? TUNNELS.find(x => +x.id === +tid) : null;
+  const tName = (tu && tu.name) || ('#' + tid);
+  const msg = fa
+    ? `تانل «${tName}» به‌طور کامل از هر دو سرور ایران و خارج پاک شود؟`
+    : `Stop and completely delete tunnel "${tName}" from BOTH Iran & Foreign servers?`;
+  if (!confirm(msg)) return;
+  const chip = btn ? btn.closest('.m4-st-chip') : null;
+  if (chip) chip.classList.add('is-busy');
+  try {
+    const r = await api('api/tunnels/' + tid, 'DELETE');
+    if (r && r.ok) {
+      if (typeof TUNNELS !== 'undefined' && Array.isArray(TUNNELS)) {
+        TUNNELS = TUNNELS.filter(x => +x.id !== +tid);
+      }
+      toast(fa ? `✔ تانل ${tName} پاک شد` : `✔ Tunnel ${tName} deleted`);
+      if (typeof renderServers === 'function') renderServers();
+      if (typeof loadTunnels === 'function') loadTunnels();
+    } else {
+      toast((r && r.error) || (fa ? 'حذف تانل ناموفق بود' : 'Failed to delete tunnel'), true);
+      if (chip) chip.classList.remove('is-busy');
+    }
+  } catch (e) {
+    toast(fa ? 'خطای ارتباط هنگام حذف تانل' : 'Network error deleting tunnel', true);
+    if (chip) chip.classList.remove('is-busy');
+  }
 }
 
 function renderM4BinUpdBtn(id, collapsedMode) {

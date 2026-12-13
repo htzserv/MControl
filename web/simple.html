@@ -2029,6 +2029,25 @@ function waRenderServers() {
     const on = s.status === 'online';
     const ip = s.ipv4 || s.host || '';
     const stripe = s.role === 'iran' ? '#10b981' : '#38bdf8';
+    const linked = (typeof TUNNELS !== 'undefined' && Array.isArray(TUNNELS))
+      ? TUNNELS.filter(t => t && t.status !== 'deleted' && (+t.iran_server_id === +s.id || +t.foreign_server_id === +s.id))
+      : [];
+    const tunsHtml = linked.length
+      ? `<div style="display:flex; flex-wrap:wrap; gap:6px; margin-bottom:8px; padding-top:6px; border-top:1px solid var(--border);">` +
+        linked.map(t => {
+          const isAct = (t.status === 'active');
+          const peerNm = (+t.iran_server_id === +s.id) ? (t.foreign_name || ('#' + t.foreign_server_id)) : (t.iran_name || ('#' + t.iran_server_id));
+          return `<div class="wa-row" style="gap:5px; padding:3px 7px; border-radius:999px; background:var(--bg2); border:1px solid var(--border); font-size:.7rem;">` +
+            `<span class="wa-dot ${isAct ? 'on' : (t.status === 'error' ? 'bad' : 'warn')}"></span>` +
+            `<strong style="color:var(--text);">${esc(t.name)}</strong>` +
+            `<span class="mono" style="color:var(--accent); font-size:.64rem;">${esc(String(t.engine || '').toUpperCase())}</span>` +
+            `<span style="color:var(--muted);">⇄ ${esc(peerNm)}</span>` +
+            `<button type="button" class="wa-btn sm ${isAct ? 'warn' : 'ok'}" style="padding:2px 6px; font-size:.66rem;" onclick="waTunAct(${t.id},'${isAct ? 'stop' : 'start'}')" title="${isAct ? (lang === 'fa' ? 'توقف' : 'Stop') : (lang === 'fa' ? 'ادامه' : 'Resume')}">${isAct ? '■' : '▶'}</button>` +
+            `<button type="button" class="wa-btn sm bad" style="padding:2px 6px; font-size:.66rem;" onclick="waDelTunnel(${t.id},'${esc(t.name)}')" title="${lang === 'fa' ? 'حذف تانل' : 'Delete Tunnel'}">✕</button>` +
+          `</div>`;
+        }).join('') +
+        `</div>`
+      : '';
     return `<div class="wa-item-card stripe" style="--stripe:${stripe}">
       <div class="wa-between" style="margin-bottom:6px;">
         <div class="wa-row" style="gap:7px;">
@@ -2043,6 +2062,7 @@ function waRenderServers() {
         <span class="mono" style="cursor:pointer;" onclick="copyText('${esc(ip)}','IP')">${esc(ip)}:${s.port || 22}</span>
         <span class="mono">CPU ${esc(s.cpu || '0%')} · RAM ${esc(s.ram || '0%')}</span>
       </div>
+      ${tunsHtml}
       <div class="wa-row" style="gap:6px;">
         <button type="button" class="wa-btn sm" onclick="waProbeServer(${s.id})">↻ ${lblProbe}</button>
         <button type="button" class="wa-btn sm ok" onclick="waSetupServer(${s.id}, '${esc(s.role)}')">📦 ${lblSetup}</button>
@@ -2218,6 +2238,7 @@ async function waLoadTunnels() {
   if ($('bt-cnt-tun')) $('bt-cnt-tun').textContent = String(TUNNELS.length);
   waRenderTunnels();
   waRenderOverviewTunnels();
+  waRenderServers();
 }
 async function waRefreshTunnelPings() {
   if (!TUNNELS.length) return;
