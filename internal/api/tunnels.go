@@ -6034,6 +6034,7 @@ fi`, unit)
 	// automatically rotate to a fresh clean control port before switching protocols.
 	if !okBoth && !isScheduled && cfg.AutoRotatePort && !h.isTunnelRotateDisabled(cfg, tun.ID) && tunnelSupportsControlPort(tun) {
 		if oldP, newP, rErr := h.rotateTunnelControlPort(tun.ID, reason+" -> auto-rotate blocked port", true); rErr == nil {
+			tun.TunnelPort = newP
 			time.Sleep(4 * time.Second)
 			if h.verifyTunnelConnectedNow(tun.ID) {
 				h.tunLiveCacheMu.Lock()
@@ -6268,7 +6269,7 @@ func (h *Handler) autoHealReplaceViaMSmart(tun *db.Tunnel, iranSrv, forSrv *db.S
 	// Clean old engine unit, interfaces & iptables cleanly before deploying replacement on same ID & ports
 	h.cleanupTunnelOnServers(tun.ID, 15*time.Second, iranSrv, forSrv)
 
-	updated := *tun
+	updated := *curTun
 	updated.Engine = bestCand.Engine
 	updated.Transport = newTransport
 	if updated.Engine == "gre" || updated.Engine == "ip6gre" || updated.Engine == "ipip" || updated.Engine == "vxlan" || updated.Engine == "wireguard" {

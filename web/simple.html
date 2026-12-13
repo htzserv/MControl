@@ -972,7 +972,7 @@ body.light .wa-err-box { color: #be123c; background: rgba(225, 29, 72, 0.1); }
         <div class="wa-chips">
           <button type="button" class="wa-chip mono" onclick="waQuickCmd('uptime && free -h')">uptime + RAM</button>
           <button type="button" class="wa-chip mono" onclick="waQuickCmd('df -h /')">Disk</button>
-          <button type="button" class="wa-chip mono" onclick="waQuickCmd('systemctl list-units \"mcontrol-tun-*\" --no-pager')">Tunnels</button>
+          <button type="button" class="wa-chip mono" onclick="waQuickCmd('systemctl list-units &quot;mcontrol-tun-*&quot; --no-pager')">Tunnels</button>
           <button type="button" class="wa-chip mono" onclick="waQuickCmd('ss -tulpn | head -n 25')">Ports</button>
         </div>
         <div class="wa-row" style="flex-wrap:nowrap;">
@@ -2154,7 +2154,7 @@ async function waServerSpeedtest(id) {
   for (let i = 0; i < 20; i++) {
     await new Promise(res => setTimeout(res, 2000));
     const st = await api('api/servers/' + id + '/speedtest');
-    if (st && st.ok && (!st.job || !st.job.running)) {
+    if (st && st.ok && (!st.job || st.job.status !== 'running')) {
       const spd = (st.job && st.job.last_speed) || st.last_speed || 'Done';
       toast('⚡ Speed: ' + spd);
       waLoadServers();
@@ -2814,14 +2814,19 @@ async function waLoadBenchmarkHistory() {
     box.textContent = lang === 'fa' ? 'هنوز تاریخچه‌ای ثبت نشده است.' : 'No benchmark history yet.';
     return;
   }
-  box.innerHTML = runs.slice(0, 8).map(run => `
+  box.innerHTML = runs.slice(0, 8).map(run0 => {
+    let w = null;
+    try { const arr = JSON.parse(run0.results_json || '[]'); w = (Array.isArray(arr) ? arr : []).filter(x => x && x.ok).sort((a, b) => (b.mbps || 0) - (a.mbps || 0))[0] || null; } catch (e) {}
+    const run = Object.assign({}, run0, { winner_label: w ? w.label : '', winner_mbps: w ? w.mbps : 0 });
+    return `
     <div class="wa-between" style="padding:7px 0; border-bottom:1px solid var(--border);">
       <div>
         <strong style="color:var(--text);">${esc(run.iran_name || 'IR')} ⇄ ${esc(run.foreign_name || 'FR')}</strong>
         <div style="font-size:.69rem;">${esc(run.winner_label || run.profile || '')}</div>
       </div>
       <span class="wa-pill ok mono">${run.winner_mbps ? Number(run.winner_mbps).toFixed(1) + ' Mbps' : (run.profile || 'DONE')}</span>
-    </div>`).join('');
+    </div>`;
+  }).join('');
 }
 
 /* ── Drawer: Uptime & Monitors ── */
@@ -3220,7 +3225,18 @@ async function waStartCertIssue() {
       clearInterval(_certPoll); _certPoll = null;
       $('wcert-btn').disabled = false;
       if (j.ok || !j.error) {
-        $('wcert-dl').href = 'api/cloudflare/cert/download?domain=' + encodeURIComponent(j.domain || dom);
+        $('wcert-dl').removeAttribute('target');
+    const _dlUrl = 'api/cloudflare/cert/download?domain=' + encodeURIComponent(j.domain || dom);
+    $('wcert-dl').onclick = async (ev) => {
+      ev.preventDefault();
+      try {
+        const res = await fetch(_dlUrl, { headers: { Authorization: 'Bearer ' + token } });
+        if (!res.ok) { toast('HTTP ' + res.status, true); return; }
+        const blob = await res.blob(); const u = URL.createObjectURL(blob);
+        const a = document.createElement('a'); a.href = u; a.download = (j.domain || dom) + '.zip';
+        document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 4000);
+      } catch (e) { toast('Download failed', true); }
+    };
         $('wcert-dl').classList.remove('hidden');
         toast('✔ SSL Issued!');
       } else {
@@ -3465,8 +3481,10 @@ async function waRestoreBackup() {
 async function waLoadLicense() {
   const r = await api('api/license/status');
   if (!r || !r.ok) return;
-  const st = r.status || (r.valid ? 'ACTIVE' : 'FREE');
-  const txt = `${r.tier || 'Standard'}${r.days_left ? ' • ' + r.days_left + (lang === 'fa' ? ' روز' : 'd') : ''}`;
+  const L = (r && r.license) || {}; let dl = 0;
+  if (L.expires_at) { let e = +L.expires_at; if (e > 1e12) e /= 1000; dl = Math.max(0, Math.ceil((e - Date.now() / 1000) / 86400)); }
+  const st = L.locked ? 'LOCKED' : (L.tier || 'free');
+  const txt = `${L.plan_name || L.tier || 'Standard'}${dl ? ' • ' + dl + (lang === 'fa' ? ' روز' : 'd') : ''}`;
   if ($('ov-lic-badge')) $('ov-lic-badge').textContent = String(st).toUpperCase();
   if ($('ov-lic-sub')) $('ov-lic-sub').textContent = txt;
   if ($('wlic-status')) $('wlic-status').textContent = String(st).toUpperCase();
@@ -3485,9 +3503,14 @@ async function waCheckUpdate() {
   $('wupd-info').textContent = lang === 'fa' ? 'در حال بررسی نسخه جدید...' : 'Checking...';
   const r = await api('api/update/check');
   if (r && r.ok) {
-    _latestUpd = r;
-    if (r.update_available) {
-      $('wupd-info').textContent = (lang === 'fa' ? 'نسخه جدید موجود است: v' : 'New version available: v') + r.latest_version;
+    const c = r.check || {}; let src = '', ver = '';
+    if (c.github && c.github.available) { src = 'github'; ver = c.github.version; }
+    else if (c.mirror && c.mirror.available) { src = 'mirror'; ver = c.mirror.version; }
+    else if (c.beta && c.beta.enabled && c.beta.available) { src = 'beta'; ver = c.beta.tag; }
+    else if (c.beta_mirror && c.beta_mirror.available) { src = 'beta_mirror'; ver = c.beta_mirror.tag; }
+    _latestUpd = { source: src };
+    if (src) {
+      $('wupd-info').textContent = (lang === 'fa' ? 'نسخه جدید موجود است: v' : 'New version available: v') + ver;
       $('wupd-apply-btn').classList.remove('hidden');
     } else {
       $('wupd-info').textContent = lang === 'fa' ? '✔ پنل کاملاً به‌روز است' : '✔ Panel is up to date';
@@ -3496,8 +3519,8 @@ async function waCheckUpdate() {
   } else $('wupd-info').textContent = (r && r.error) || (lang === 'fa' ? 'خطا در بررسی' : 'Check failed');
 }
 async function waApplyUpdate() {
-  if (!_latestUpd || !_latestUpd.download_url) return;
-  const r = await api('api/update/remote', 'POST', { url: _latestUpd.download_url, channel: _latestUpd.channel || 'beta' });
+  if (!_latestUpd || !_latestUpd.source) return;
+  const r = await api('api/update/remote', 'POST', { source: _latestUpd.source });
   if (r && r.ok) { toast(lang === 'fa' ? '✔ در حال بروزرسانی پنل...' : '✔ Updating panel...'); setTimeout(() => location.reload(), 6000); } else toast((r && r.error) || (lang === 'fa' ? 'بروزرسانی ناموفق بود' : 'Update failed'), true);
 }
 
@@ -3590,7 +3613,7 @@ async function waRestartMaster() {
 async function waChangePass() {
   const cur = $('wset-pcur').value, nw = $('wset-pnew').value;
   if (nw.length < 8) { toast(lang === 'fa' ? 'رمز جدید حداقل ۸ کاراکتر باشد' : 'Min 8 characters', true); return; }
-  const r = await api('api/password', 'POST', { current_password: cur, new_password: nw });
+  const r = await api('api/password', 'POST', { current_password: cur, new_password: nw }); if (r && r.ok && r.token) { token = r.token; ls.set('mc_token', r.token); }
   if (r && r.ok) { toast(lang === 'fa' ? '✔ رمز عبور تغییر کرد' : '✔ Password changed'); $('wset-pcur').value = ''; $('wset-pnew').value = ''; }
   else toast((r && r.error) || (lang === 'fa' ? 'خطا' : 'Failed'), true);
 }

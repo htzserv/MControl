@@ -40,8 +40,8 @@ window.fetchMonitors = async function (quiet) {
 };
 
 window.renderMonitorsView = function (root) {
-  const up = TX.monitors.filter(m => m.last_status === 'up').length;
-  const dn = TX.monitors.filter(m => m.last_status === 'down').length;
+  const up = TX.monitors.filter(m => m.status === 'up').length;
+  const dn = TX.monitors.filter(m => m.status === 'down').length;
   root.innerHTML = `
     <div class="tx-hdr">
       <div>
@@ -65,7 +65,7 @@ window.renderMonitorsView = function (root) {
       <div class="tx-card">
         <div class="tx-card-hdr"><b>${isFa() ? 'لیست مانیتورها' : 'Configured Monitors'}</b><button type="button" class="tx-btn xs" onclick="fetchMonitors()">↻</button></div>
         ${TX.monitors.length ? TX.monitors.map(m => {
-          const isUp = m.last_status === 'up';
+          const isUp = m.status === 'up';
           const en = m.enabled !== false;
           return `<div class="tx-between" style="padding:9px 0; border-bottom:1px solid var(--border); gap:10px; flex-wrap:wrap;">
             <div style="min-width:0; flex:1;">
@@ -73,7 +73,7 @@ window.renderMonitorsView = function (root) {
                 <span class="tx-dot ${!en ? '' : (isUp ? 'ok pulse' : 'bad')}"></span>
                 <b>${esc(m.name)}</b>
                 <span class="tx-pill mono">${esc(String(m.type || 'http').toUpperCase())}</span>
-                <span class="tx-pill ${isUp ? 'ok' : 'bad'} mono">${m.last_latency_ms ? m.last_latency_ms + 'ms' : esc(String(m.last_status || 'WAIT').toUpperCase())}</span>
+                <span class="tx-pill ${isUp ? 'ok' : 'bad'} mono">${m.last_latency_ms ? m.last_latency_ms + 'ms' : esc(String(m.status || 'WAIT').toUpperCase())}</span>
               </div>
               <div class="mono" style="font-size:0.72rem; color:var(--muted); margin-top:3px;">${esc(m.target)} · ${m.interval_sec || 15}s</div>
             </div>
@@ -171,10 +171,10 @@ async function runMonImport() {
 function openMonConfigDrawer() {
   const c = TX.monCfg || {};
   openDrawer('Monitor Alert Config', 'Telegram & Public Status Settings', `
-    <label class="tx-check-row"><span>Telegram Alerts Enabled</span><input type="checkbox" id="mc-tg" ${c.tg_enabled !== false ? 'checked' : ''}></label>
-    <label class="tx-check-row"><span>Public Status Page (/status)</span><input type="checkbox" id="mc-pub" ${c.public_enabled !== false ? 'checked' : ''}></label>
-    <div class="tx-field"><label>Bot Token (Optional override)</label><input id="mc-tok" class="tx-inp mono" value="${esc(c.tg_bot_token || '')}"></div>
-    <div class="tx-field"><label>Chat ID</label><input id="mc-cid" class="tx-inp mono" value="${esc(c.tg_chat_id || '')}"></div>
+    <label class="tx-check-row"><span>Telegram Alerts Enabled</span><input type="checkbox" id="mc-tg" ${c.enabled !== false ? 'checked' : ''}></label>
+    <label class="tx-check-row"><span>Public Status Page (/status)</span><input type="checkbox" id="mc-pub" ${c.public_status_enabled !== false ? 'checked' : ''}></label>
+    <div class="tx-field"><label>Bot Token (Optional override)</label><input id="mc-tok" class="tx-inp mono" value="${esc(c.bot_token || '')}"></div>
+    <div class="tx-field"><label>Chat ID</label><input id="mc-cid" class="tx-inp mono" value="${esc(c.chat_id || '')}"></div>
     <div class="tx-row">
       <button type="button" class="tx-btn sm warn" onclick="api('api/monitors/test-notify','POST').then(r=>toast(r&&r.ok?'✔ Sent':'Failed',r&&r.ok?'ok':'bad'))">Test Alert</button>
       <button type="button" class="tx-btn sm pri" onclick="saveMonConfig()">${esc(t('save'))}</button>
@@ -183,8 +183,8 @@ function openMonConfigDrawer() {
 
 async function saveMonConfig() {
   const r = await api('api/monitors/config', 'POST', {
-    tg_enabled: !!$('mc-tg')?.checked, public_enabled: !!$('mc-pub')?.checked,
-    tg_bot_token: $('mc-tok')?.value.trim() || '', tg_chat_id: $('mc-cid')?.value.trim() || ''
+    enabled: !!$('mc-tg')?.checked, public_status_enabled: !!$('mc-pub')?.checked,
+    bot_token: $('mc-tok')?.value.trim() || '', chat_id: $('mc-cid')?.value.trim() || ''
   });
   toast(r && r.ok ? '✔ Saved' : ((r && r.error) || 'Failed'), r && r.ok ? 'ok' : 'bad');
   fetchMonitors();
@@ -697,7 +697,7 @@ window.renderTerminalView = function (root) {
           <div class="tx-between" style="padding:8px 0; border-bottom:1px solid var(--border); gap:8px;">
             <div style="min-width:0; flex:1;"><b>${esc(sc.name)}</b><div class="mono" style="font-size:0.72rem; color:var(--muted);">${esc(sc.command)}</div></div>
             <div class="tx-row" style="gap:5px;">
-              <button type="button" class="tx-btn xs ok" onclick="OPS_UI.termTab='exec'; renderCurrentView(); $('ex-cmd').value='${esc(sc.command)}'; runExecCmd();">▶ Run</button>
+              <button type="button" class="tx-btn xs ok" onclick="runVaultScript(${sc.id})">▶ Run</button>
               <button type="button" class="tx-btn xs bad" onclick="delVaultScript(${sc.id})">✕</button>
             </div>
           </div>`).join('') || `<div class="tx-empty">${esc(t('no_data'))}</div>`}
@@ -975,7 +975,7 @@ window.fetchSettingsData = async function () {
   OPS_UI.viewerCfg = rv || {};
   OPS_UI.sshProfs = (rp1 && rp1.profiles) || [];
   OPS_UI.portProfs = (rp2 && rp2.profiles) || [];
-  OPS_UI.cacheFiles = (rca && rca.files) || [];
+  OPS_UI.cacheFiles = (rca && rca.items) || [];
   OPS_UI.licStatus = rlic || {};
   if (TX.view === 'settings') renderCurrentView();
 };
@@ -1020,7 +1020,7 @@ window.renderSettingsView = function (root) {
           <div class="tx-card-hdr"><b>${isFa() ? 'آدرس، پورت و نام پنل' : 'Panel Identity & Network Binding'}</b></div>
           <div class="tx-field"><label>Panel Name</label><div class="tx-row" style="flex-wrap:nowrap;"><input id="st-pname" class="tx-inp" value="${esc(TX.panelName)}"><button type="button" class="tx-btn sm pri" onclick="savePanelName()">${esc(t('save'))}</button></div></div>
           <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
-            <div class="tx-field"><label>Port</label><input id="st-port" type="number" class="tx-inp mono" value="${esc(s.port || '')}"></div>
+            <div class="tx-field"><label>Port</label><input id="st-port" type="number" class="tx-inp mono" value="${esc(s.panel_port || s.port || '')}"></div>
             <div class="tx-field"><label>Web Path</label><input id="st-path" class="tx-inp mono" value="${esc(s.web_path || '')}"></div>
           </div>
           <div class="tx-field"><label>Listen Domain</label><input id="st-dom" class="tx-inp mono" value="${esc(s.listen_domain || '')}"></div>
@@ -1083,7 +1083,7 @@ window.renderSettingsView = function (root) {
         </div>
         <div class="tx-card">
           <div class="tx-card-hdr"><b>Master Bundle Cache (${OPS_UI.cacheFiles.length})</b><button type="button" class="tx-btn xs pri" onclick="api('api/setup/sync-master','POST',{},90000).then(r=>{toast(r&&r.ok?'✔ Synced':'Failed',r&&r.ok?'ok':'bad'); fetchSettingsData();})">Sync Master Bundle</button></div>
-          ${OPS_UI.cacheFiles.map(f => `<div class="tx-between" style="padding:6px 0; border-bottom:1px solid var(--border);"><span class="mono">${esc(f.name || f)}</span></div>`).join('') || `<div class="tx-sub">${esc(t('no_data'))}</div>`}
+          ${OPS_UI.cacheFiles.map(f => `<div class="tx-between" style="padding:6px 0; border-bottom:1px solid var(--border);"><span class="mono">${esc(f.path || f.name || f)}</span></div>`).join('') || `<div class="tx-sub">${esc(t('no_data'))}</div>`}
         </div>
       </div>` : ''}
 
@@ -1098,7 +1098,7 @@ window.renderSettingsView = function (root) {
           <label class="tx-btn sm warn" style="cursor:pointer;">Restore From ZIP<input type="file" accept=".zip" hidden onchange="restorePanelZip(this)"></label>
         </div>
         <div class="tx-card">
-          <div class="tx-card-hdr"><b>🔑 License & Updates</b><span class="tx-pill ok mono">${esc(lic.status || (lic.valid ? 'ACTIVE' : 'FREE'))}</span></div>
+          <div class="tx-card-hdr"><b>🔑 License & Updates</b><span class="tx-pill ok mono">${esc(((lic.license && lic.license.locked) ? 'LOCKED' : ((lic.license && (lic.license.plan_name || lic.license.tier)) || 'FREE')).toString().toUpperCase())}</span></div>
           <div class="tx-row" style="flex-wrap:nowrap; margin-bottom:10px;">
             <input id="lic-in" class="tx-inp mono" placeholder="License token...">
             <button type="button" class="tx-btn sm pri" onclick="api('api/license/activate','POST',{token:$('lic-in').value.trim()}).then(r=>{toast(r&&r.ok?'✔ Activated':'Failed',r&&r.ok?'ok':'bad'); fetchSettingsData();})">Activate</button>
@@ -1128,8 +1128,16 @@ async function issuePanelACME() {
   const r = await api('api/settings/tls/acme', 'POST', { domain: $('st-acmedom').value.trim(), email: $('st-acmeem').value.trim() }, 90000);
   toast((r && (r.message || r.error)) || 'Done', r && r.ok ? 'ok' : 'bad');
 }
+function runVaultScript(id) {
+  const sc = (OPS_UI.vaultScripts || []).find(x => +x.id === +id);
+  if (!sc) return;
+  OPS_UI.termTab = 'exec';
+  renderCurrentView();
+  if ($('ex-cmd')) $('ex-cmd').value = sc.command || '';
+  runExecCmd();
+}
 async function changeAdminPass() {
-  const r = await api('api/password', 'POST', { current_password: $('pw-cur').value, new_password: $('pw-new').value });
+  const r = await api('api/password', 'POST', { current_password: $('pw-cur').value, new_password: $('pw-new').value }); if (r && r.ok && r.token) { TX.token = r.token; ls.set('mc_token', r.token); }
   toast(r && r.ok ? '✔ Password updated' : ((r && r.error) || 'Failed'), r && r.ok ? 'ok' : 'bad');
 }
 async function saveViewerAcc() {
@@ -1155,17 +1163,22 @@ async function restorePanelZip(inp) {
 async function checkPanelUpd() {
   if ($('upd-msg')) $('upd-msg').textContent = 'Checking...';
   const r = await api('api/update/check');
-  OPS_UI.updInfo = r;
-  if (r && r.ok && r.update_available) {
-    if ($('upd-msg')) $('upd-msg').textContent = 'New version: v' + r.latest_version;
+  const c = (r && r.check) || {}; let src = '', ver = '';
+  if (c.github && c.github.available) { src = 'github'; ver = c.github.version; }
+  else if (c.mirror && c.mirror.available) { src = 'mirror'; ver = c.mirror.version; }
+  else if (c.beta && c.beta.enabled && c.beta.available) { src = 'beta'; ver = c.beta.tag; }
+  else if (c.beta_mirror && c.beta_mirror.available) { src = 'beta_mirror'; ver = c.beta_mirror.tag; }
+  OPS_UI.updInfo = { source: src };
+  if (r && r.ok && src) {
+    if ($('upd-msg')) $('upd-msg').textContent = 'New version: v' + ver;
     $('upd-go')?.classList.remove('hidden');
   } else {
     if ($('upd-msg')) $('upd-msg').textContent = (r && r.error) || '✔ Up to date';
   }
 }
 async function applyPanelUpd() {
-  if (!OPS_UI.updInfo || !OPS_UI.updInfo.download_url) return;
-  const r = await api('api/update/remote', 'POST', { url: OPS_UI.updInfo.download_url, channel: OPS_UI.updInfo.channel || 'beta' });
+  if (!OPS_UI.updInfo || !OPS_UI.updInfo.source) return;
+  const r = await api('api/update/remote', 'POST', { source: OPS_UI.updInfo.source });
   toast(r && r.ok ? '✔ Updating panel...' : ((r && r.error) || 'Failed'), r && r.ok ? 'ok' : 'bad');
   if (r && r.ok) setTimeout(() => location.reload(), 6000);
 }

@@ -33,8 +33,8 @@ function engBadgeColor(eng) {
 /* ════════════════════ 1. COMMAND CENTER (DASHBOARD) ════════════════════ */
 window.renderDashboardView = function (root) {
   const st = TX.localStats || {};
-  const cpu = Math.round(st.cpu_percent || 0);
-  const ram = Math.round(st.ram_percent || 0);
+  const cpu = Math.round(parseFloat(st.cpu) || 0);
+  const ram = Math.round(parseFloat(st.ram) || 0);
   const dsk = Math.round(st.disk_percent || 0);
   const srvOn = TX.servers.filter(s => s.status === 'online').length;
   const irCnt = TX.servers.filter(s => s.role === 'iran').length;
@@ -49,7 +49,7 @@ window.renderDashboardView = function (root) {
       txSum += Number(lp.tx_bps) || 0;
     } else tunConn++;
   });
-  const monUp = TX.monitors.filter(m => m.last_status === 'up').length;
+  const monUp = TX.monitors.filter(m => m.status === 'up').length;
   const hc = TX.healerCfg || {};
   const rotMin = parseInt(hc.port_rotate_minutes || 60, 10) || 60;
 
@@ -367,9 +367,9 @@ function renderServerCard(s) {
     </div>
 
     <div style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:8px; font-size:0.72rem;">
-      <div><div class="tx-tm-lbl">CPU ${Math.round(s.cpu_percent || 0)}%</div><div class="tx-bar-wrap"><div class="tx-bar" style="width:${Math.min(100, s.cpu_percent || 0)}%; background:var(--accent);"></div></div></div>
-      <div><div class="tx-tm-lbl">RAM ${Math.round(s.ram_percent || 0)}%</div><div class="tx-bar-wrap"><div class="tx-bar" style="width:${Math.min(100, s.ram_percent || 0)}%; background:var(--purple);"></div></div></div>
-      <div><div class="tx-tm-lbl">Traffic</div><div class="tx-tm-val" style="color:var(--ok);">↓${esc(s.rx_speed || '0')} ↑${esc(s.tx_speed || '0')}</div></div>
+      <div><div class="tx-tm-lbl">CPU ${Math.round(parseFloat(s.cpu) || 0)}%</div><div class="tx-bar-wrap"><div class="tx-bar" style="width:${Math.min(100, parseFloat(s.cpu) || 0)}%; background:var(--accent);"></div></div></div>
+      <div><div class="tx-tm-lbl">RAM ${Math.round(parseFloat(s.ram) || 0)}%</div><div class="tx-bar-wrap"><div class="tx-bar" style="width:${Math.min(100, parseFloat(s.ram) || 0)}%; background:var(--purple);"></div></div></div>
+      <div><div class="tx-tm-lbl">Traffic</div><div class="tx-tm-val" style="color:var(--ok);">↓${esc(s.net_rx || '0')} ↑${esc(s.net_tx || '0')}</div></div>
     </div>
 
     <div class="tx-between" style="flex-wrap:wrap; gap:6px;">
@@ -396,7 +396,7 @@ function renderServersTable(list) {
         return `<tr>
           <td><span class="tx-dot ${s.status === 'online' ? 'ok' : 'bad'}" style="margin-inline-end:6px;"></span>${ccFlag(s.country_code)} <b>${esc(s.name)}</b> <span class="tx-pill">${s.role === 'iran' ? 'IR' : 'FR'}</span></td>
           <td class="mono">${esc(s.ipv4 || s.host)}</td>
-          <td class="mono">${Math.round(s.cpu_percent || 0)}% / ${Math.round(s.ram_percent || 0)}%</td>
+          <td class="mono">${Math.round(parseFloat(s.cpu) || 0)}% / ${Math.round(parseFloat(s.ram) || 0)}%</td>
           <td class="mono">${cnt}</td>
           <td><div class="tx-row" style="gap:4px; justify-content:flex-end;">
             <button type="button" class="tx-btn xs pri" onclick="openNodeInspector(${s.id})">${isFa() ? 'مدیریت' : 'Inspect'}</button>
@@ -538,7 +538,7 @@ async function renderInspTab(s, tab) {
       api('api/servers/' + s.id + '/setup/status'),
       api('api/servers/' + s.id + '/mcontrol/scan')
     ]);
-    const units = (sc && sc.units) || [];
+    const units = ((sc && sc.tunnels) || []).filter(u => !u.already_in_panel);
     const stObj = (st && st.status && typeof st.status === 'object') ? st.status : {};
     const stPills = Object.entries(stObj).map(([k, v]) => {
       if (typeof v === 'boolean') return `<span class="tx-pill ${v ? 'ok' : ''}">${v ? '✔' : '○'} ${esc(k)}</span>`;
@@ -581,7 +581,7 @@ async function renderInspTab(s, tab) {
         </div>
         <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
           <div class="tx-field"><label>ICMP Ping Policy</label>
-            <select id="grd-ping" class="tx-sel"><option value="all">Allow All</option><option value="iran">Iran Only</option><option value="drop">Drop</option></select>
+            <select id="grd-ping" class="tx-sel"><option value="all">Allow All</option><option value="iran">Iran Only</option><option value="closed">Drop</option></select>
           </div>
           <div class="tx-field"><label>Allow IPs</label><input id="grd-ips" class="tx-inp mono" placeholder="1.2.3.4, 5.6.7.8"></div>
         </div>
@@ -678,7 +678,7 @@ async function renderInspTab(s, tab) {
         <pre class="tx-pre" id="insp-twk-out">Click an action to run diagnostics...</pre>
       </div>`;
   } else if (tab === 'peer') {
-    const obOn = !!s.outbound_enabled;
+    const obOn = !!(s.use_outbound || s.effective_outbound);
     pane.innerHTML = `
       <div class="tx-card" style="margin-bottom:10px;">
         <div class="tx-between" style="margin-bottom:10px;">
@@ -722,7 +722,7 @@ async function runNodeSetup(id, action) {
   const out = $('insp-setup-out');
   if (out) out.textContent = 'Running ' + action + '...';
   const s = TX.servers.find(x => +x.id === +id);
-  const r = await api('api/servers/' + id + '/setup/run', 'POST', { action, source: s && s.role === 'iran' ? 'cache' : 'github' }, 120000);
+  const r = await api('api/servers/' + id + '/setup/run', 'POST', { action, source: s && s.role === 'iran' ? 'master' : 'github' }, 120000);
   if (out) out.textContent = (r && (r.output || r.message || r.error)) || 'Done';
   toast(r && r.ok ? '✔ Setup complete' : ((r && r.error) || 'Failed'), r && r.ok ? 'ok' : 'bad');
   fetchServers();
@@ -850,7 +850,7 @@ async function nodePeerAct(id, ep) {
 }
 
 async function nodeToggleOutbound(id) {
-  const r = await api('api/servers/' + id + '/outbound', 'POST');
+  const r = await api('api/servers/' + id + '/outbound', 'POST', { use_outbound: !(((TX.servers.find(x => +x.id === +id)) || {}).use_outbound) });
   toast((r && (r.message || r.error)) || 'Toggled', r && r.ok ? 'ok' : 'bad');
   fetchServers();
   openNodeInspector(id, 'peer');
@@ -1046,7 +1046,7 @@ async function resetTunnelTraffic(id) {
 }
 
 async function toggleSmartFailover(id) {
-  const r = await api('api/tunnels/smart/autofailover', 'POST', { tunnel_id: id });
+  const r = await api('api/tunnels/smart/autofailover', 'POST', { tunnel_id: id, enabled: !!(TX.smartPolicies && TX.smartPolicies[String(id)] && !TX.smartPolicies[String(id)].enabled) });
   toast((r && (r.message || r.error)) || 'Toggled', r && r.ok ? 'ok' : 'bad');
   await fetchSmartPolicies();
   renderCurrentView();
@@ -1067,7 +1067,7 @@ function openTunnelModal(id = 0, mode = 'manual') {
   let ex = {};
   try { ex = tu && tu.extra_json ? JSON.parse(tu.extra_json) : {}; } catch (e) {}
   const [trCur, ipCur] = String(tu ? tu.transport : 'realitymux@v4').split('@');
-  const engines = ['backhaul', 'rathole', 'gost', 'paqet', 'gre', 'ip6gre', 'ipip', 'vxlan', 'wireguard'];
+  const engines = ['backhaul', 'rathole', 'gost', 'paqet', 'gre', 'ip6gre', 'vxlan', 'wireguard'];
   const irOpts = ir.map(s => `<option value="${s.id}" ${tu && +tu.iran_server_id === +s.id ? 'selected' : ''}>${ccFlag(s.country_code)} ${esc(s.name)} (${esc(s.host)})</option>`).join('') || '<option value="0">No Iran node</option>';
   const frOpts = fr.map(s => `<option value="${s.id}" ${tu && +tu.foreign_server_id === +s.id ? 'selected' : ''}>${ccFlag(s.country_code)} ${esc(s.name)} (${esc(s.host)})</option>`).join('') || '<option value="0">No Foreign node</option>';
   const allOpts = TX.servers.map(s => `<option value="${s.id}">${esc(s.name)} (${esc(s.host)})</option>`).join('');
@@ -1204,7 +1204,7 @@ function syncTunnelModalTr() {
 
 async function pickFreeControlPort() {
   const irId = $('tm-ir')?.value || 0;
-  const r = await api(`api/tunnels/free-port?iran_server_id=${irId}&foreign_server_id=${$('tm-fr')?.value || 0}`);
+  const r = await api(`api/tunnels/free-port?iran_id=${irId}&foreign_id=${$('tm-fr')?.value || 0}&preferred=${$('tm-cport')?.value || 3080}`);
   if (r && r.ok && r.port && $('tm-cport')) {
     $('tm-cport').value = r.port;
     toast('🎲 Free port: ' + r.port, 'ok');
@@ -1313,8 +1313,8 @@ async function startSmartDeploy() {
     foreign_server_id: parseInt($('tm-fr').value || '0', 10),
     ports: $('tm-ports').value.trim(),
     tunnel_port: parseInt($('tm-cport').value || '0', 10) || 0,
-    test_count: parseInt($('tm-smt-cnt').value || '5', 10) || 5,
-    auto_failover: !!$('tm-smt-af')?.checked
+    count: parseInt($('tm-smt-cnt').value || '5', 10) || 5,
+    auto_switch: !!$('tm-smt-af')?.checked
   }, 30000);
   if (!r || !r.ok) {
     toast((r && r.error) || 'Smart Tunnel failed', 'bad');
@@ -1556,7 +1556,7 @@ async function stopBenchmarkLab() {
 async function refreshBenchmarkLab() {
   const [st, hs] = await Promise.all([api('api/tunnels/benchmark/status'), api('api/tunnels/benchmark/history')]);
   const j = (st && st.job) || {};
-  if ($('bn-prog')) $('bn-prog').textContent = j.running ? `⏳ ${j.progress || 0}% — ${j.message || 'Running...'}` : (j.message || 'Idle');
+  if ($('bn-prog')) $('bn-prog').textContent = j.running ? `⏳ ${j.percent || 0}% — ${j.current || 'Running...'}` : (j.current || 'Idle');
   if (!j.running && NET_UI.benchPoll) { clearInterval(NET_UI.benchPoll); NET_UI.benchPoll = null; }
   const res = j.results || [];
   if ($('bn-results')) {
@@ -1573,7 +1573,11 @@ async function refreshBenchmarkLab() {
         </tr>`).join('')}</tbody>
       </table></div>` : `<div class="tx-sub">${esc(t('no_data'))}</div>`);
   }
-  const hist = (hs && hs.history) || [];
+  const hist = ((hs && (hs.runs || hs.history)) || []).map(h => {
+    let w = null;
+    try { const arr = JSON.parse(h.results_json || '[]'); w = (Array.isArray(arr) ? arr : []).filter(x => x && x.ok).sort((a, b) => (b.mbps || 0) - (a.mbps || 0))[0] || null; } catch (e) {}
+    return Object.assign({}, h, { winner_label: w ? (w.label + ' · ' + Number(w.mbps || 0).toFixed(1) + ' Mbps') : '' });
+  });
   if ($('bn-history')) {
     $('bn-history').innerHTML = `<div class="tx-card-hdr"><b>${isFa() ? 'تاریخچه تست‌ها' : 'Benchmark History'}</b></div>` + (hist.slice(0, 6).map(h => `
       <div class="tx-between" style="padding:6px 0; border-bottom:1px solid var(--border); font-size:0.76rem;">

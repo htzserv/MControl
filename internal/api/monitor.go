@@ -1277,7 +1277,7 @@ func (h *Handler) handleMonitorConfig(w http.ResponseWriter, r *http.Request) {
 
 func (h *Handler) handleMonitorTestNotify(w http.ResponseWriter, r *http.Request) {
 	var req UptimeNotifyConfig
-	_ = readJSON(w, r, &req)
+	_ = json.NewDecoder(http.MaxBytesReader(w, r.Body, 8192)).Decode(&req)
 	cfg := h.loadUptimeCfg()
 	if strings.TrimSpace(req.BotToken) != "" && !strings.Contains(req.BotToken, "••••") {
 		cfg.BotToken = strings.TrimSpace(req.BotToken)

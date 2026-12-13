@@ -144,7 +144,10 @@ func (h *Handler) handleViewerSave(w http.ResponseWriter, r *http.Request) {
 func parseOpsPorts(csv string) []int {
 	seen := map[int]bool{}
 	var out []int
-	for _, part := range strings.Split(csv, ",") {
+	parts := strings.FieldsFunc(csv, func(r rune) bool {
+		return r == ',' || r == ';' || r == ' ' || r == '\t' || r == '\n' || r == '\r'
+	})
+	for _, part := range parts {
 		part = strings.TrimSpace(part)
 		if part == "" {
 			continue
@@ -183,6 +186,13 @@ func (h *Handler) handleUpdateTunnel(w http.ResponseWriter, r *http.Request) {
 		IranIPOverride    string            `json:"iran_ip_override"`
 		ForeignIPOverride string            `json:"foreign_ip_override"`
 		OverrideIPsSet    bool              `json:"override_ips_set"`
+		Preset            *string           `json:"preset"`
+		SNI               *string           `json:"sni"`
+		UTLSFingerprint   *string           `json:"utls_fingerprint"`
+		TLSFragment       *bool             `json:"tls_fragment"`
+		AggressivePool    *bool             `json:"aggressive_pool"`
+		MTU               *int              `json:"mtu"`
+		PortHopRange      *string           `json:"port_hop_range"`
 	}
 	if !readJSON(w, r, &req) {
 		return
@@ -233,7 +243,12 @@ func (h *Handler) handleUpdateTunnel(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	if strings.TrimSpace(req.Ports) != "" {
-		tun.Ports = strings.TrimSpace(req.Ports)
+		normP, _, nerr := normalizePorts(req.Ports)
+		if nerr != nil {
+			fail(w, http.StatusBadRequest, nerr.Error())
+			return
+		}
+		tun.Ports = normP
 	}
 	if req.LBMode != "" {
 		tun.LBMode = req.LBMode
@@ -251,10 +266,32 @@ func (h *Handler) handleUpdateTunnel(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusBadRequest, "entry (Iran) and exit (Foreign) servers must be different")
 		return
 	}
-	if req.VIPPortMap != nil || req.OverrideIPsSet || strings.TrimSpace(req.IranIPOverride) != "" || strings.TrimSpace(req.ForeignIPOverride) != "" {
+	extraTouched := req.Preset != nil || req.SNI != nil || req.UTLSFingerprint != nil || req.TLSFragment != nil || req.AggressivePool != nil || req.MTU != nil || req.PortHopRange != nil
+	if extraTouched || req.VIPPortMap != nil || req.OverrideIPsSet || strings.TrimSpace(req.IranIPOverride) != "" || strings.TrimSpace(req.ForeignIPOverride) != "" {
 		var ex backhaulExtraOpts
 		if strings.TrimSpace(tun.ExtraJSON) != "" {
 			_ = json.Unmarshal([]byte(tun.ExtraJSON), &ex)
+		}
+		if req.Preset != nil {
+			ex.Preset = strings.TrimSpace(*req.Preset)
+		}
+		if req.SNI != nil {
+			ex.SNI = strings.TrimSpace(*req.SNI)
+		}
+		if req.UTLSFingerprint != nil {
+			ex.UTLSFingerprint = strings.TrimSpace(*req.UTLSFingerprint)
+		}
+		if req.TLSFragment != nil {
+			ex.TLSFragment = req.TLSFragment
+		}
+		if req.AggressivePool != nil {
+			ex.AggressivePool = *req.AggressivePool
+		}
+		if req.MTU != nil && *req.MTU >= 0 && *req.MTU <= 9000 {
+			ex.MTU = *req.MTU
+		}
+		if req.PortHopRange != nil {
+			ex.PortHopRange = strings.TrimSpace(*req.PortHopRange)
 		}
 		if req.VIPPortMap != nil {
 			ex.VIPPortMap = sanitizeVIPPortMap(req.VIPPortMap)
