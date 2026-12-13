@@ -1,11 +1,37 @@
 @import url('https://cdn.jsdelivr.net/gh/rastikerdar/vazirmatn@v33.003/Vazirmatn-font-face.css');
 
+/* IRANSans / IRANSansX for Persian (RTL) docs: uses local system font first, then optional self-hosted woff2 under docs/assets/fonts/ */
+@font-face {
+  font-family: 'IRANSansX';
+  src: local('IRANSansX Regular'), local('IRANSansX-Regular'), local('IRANSansX'), local('IRANSans'), local('IRANSansWeb'),
+       url('./fonts/IRANSansX-Regular.woff2') format('woff2');
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'IRANSansX';
+  src: local('IRANSansX Medium'), local('IRANSansX-Medium'), local('IRANSans Medium'), local('IRANSansWeb Medium'),
+       url('./fonts/IRANSansX-Medium.woff2') format('woff2');
+  font-weight: 500;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'IRANSansX';
+  src: local('IRANSansX Bold'), local('IRANSansX-Bold'), local('IRANSans Bold'), local('IRANSansWeb Bold'),
+       url('./fonts/IRANSansX-Bold.woff2') format('woff2');
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+
 /* ═══════════════════════════════════════════════════════════════════════════
    MControl Documentation Portal — MDesign System Stylesheet
    ═══════════════════════════════════════════════════════════════════════════ */
 
 html[dir="rtl"] {
-  --font-sans: "Vazirmatn", "IRANSansX", "IRANSans", Tahoma, system-ui, -apple-system, sans-serif;
+  --font-sans: "IRANSansX", "IRANSans", "IRANSansWeb", "Vazirmatn", Tahoma, system-ui, -apple-system, sans-serif;
 }
 
 :root {

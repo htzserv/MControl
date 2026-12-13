@@ -1,12 +1,44 @@
 <div align="center">
 
-# MControl `v1.0.7`
+<p>
+  <b>🇺🇸 English</b> &nbsp;•&nbsp;
+  <a href="README.fa.md">🇮🇷 فارسی</a>
+</p>
 
-**Unified Multi-Server, Multi-Engine Tunnel, Cloud DNS, SSL & Uptime Control Plane**
+<p>
+  <a href="https://htzserv.github.io/MControl/">
+    <img src="docs/favicon.svg" width="112" height="112" alt="MControl Logo" />
+  </a>
+</p>
 
-**English** · **[فارسی (Persian)](README.fa.md)**
+<h1>⚡ MControl (v1.0.7)</h1>
 
-[Documentation (EN)](https://htzserv.github.io/MControl/) · [مستندات فارسی (FA)](https://htzserv.github.io/MControl/fa/) · [Latest Releases](https://github.com/htzserv/MControl/releases) · [Changelog](CHANGELOG.md)
+<p>
+  <b>Unified Multi-Server, Multi-Engine Tunnel, Cloud DNS, SSL &amp; Uptime Control Plane<br/>
+  (Ubuntu / Debian / RHEL · amd64 &amp; arm64)</b>
+</p>
+
+<p>
+  <a href="https://github.com/htzserv/MControl/releases/latest"><img src="https://img.shields.io/github/v/release/htzserv/MControl?style=for-the-badge&label=RELEASE&color=007ec6" alt="Release" /></a>
+  <a href="https://github.com/htzserv/MControl/releases"><img src="https://img.shields.io/github/downloads/htzserv/MControl/total?style=for-the-badge&logo=github&label=DOWNLOADS&color=0ea5e9" alt="Downloads" /></a>
+  <img src="https://img.shields.io/badge/GO-1.22%2B-00ADD8?style=for-the-badge&logo=go&logoColor=white" alt="Go 1.22+" />
+  <a href="#official-iran-mirror-infrastructure-parspack-s3"><img src="https://img.shields.io/badge/IRAN_MIRROR-PARSPACK_S3-10b981?style=for-the-badge&logo=cloudflare&logoColor=white" alt="Iran Mirror ParsPack S3" /></a>
+</p>
+
+<p>
+  <a href="https://t.me/mcontrolchannel"><img src="https://img.shields.io/badge/TELEGRAM-%40MCONTROLCHANNEL-26A5E4?style=for-the-badge&logo=telegram&logoColor=white" alt="Telegram @mcontrolchannel" /></a>
+  <a href="https://htzserv.github.io/MControl/"><img src="https://img.shields.io/badge/DOCS-EN_%7C_FA-6366f1?style=for-the-badge&logo=readthedocs&logoColor=white" alt="Documentation EN / FA" /></a>
+  <a href="https://github.com/htzserv/MControl/wiki"><img src="https://img.shields.io/badge/WIKI-GUIDES-8b5cf6?style=for-the-badge&logo=bookstack&logoColor=white" alt="GitHub Wiki" /></a>
+  <img src="https://img.shields.io/badge/ENCRYPTION-AES--256--GCM-22c55e?style=for-the-badge&logo=letsencrypt&logoColor=white" alt="AES-256-GCM Encrypted" />
+</p>
+
+<p>
+  <a href="https://htzserv.github.io/MControl/">Documentation (EN)</a> &nbsp;·&nbsp;
+  <a href="https://htzserv.github.io/MControl/fa/">مستندات فارسی (FA)</a> &nbsp;·&nbsp;
+  <a href="https://github.com/htzserv/MControl/wiki">GitHub Wiki</a> &nbsp;·&nbsp;
+  <a href="https://t.me/mcontrolchannel">Telegram (@mcontrolchannel)</a> &nbsp;·&nbsp;
+  <a href="CHANGELOG.md">Changelog</a>
+</p>
 
 </div>
 
@@ -101,3 +133,11 @@ For private self-hosted mirrors, set `MCONTROL_MIRROR_BASE="https://mirror.examp
 - [Domains, DNS & SSL Certificates](https://htzserv.github.io/MControl/domains.html) ([فارسی](https://htzserv.github.io/MControl/fa/domains.html))
 - [Outbound, Web Terminal, SFTP & Storage Box](https://htzserv.github.io/MControl/operations.html) ([فارسی](https://htzserv.github.io/MControl/fa/operations.html))
 - [Security, CLI Reference & Troubleshooting](https://htzserv.github.io/MControl/troubleshooting.html) ([فارسی](https://htzserv.github.io/MControl/fa/troubleshooting.html))
+
+---
+
+## Community & Updates
+
+- **Telegram Channel:** [https://t.me/mcontrolchannel](https://t.me/mcontrolchannel) (`@mcontrolchannel` — releases, announcements & community updates)
+- **GitHub Wiki:** [https://github.com/htzserv/MControl/wiki](https://github.com/htzserv/MControl/wiki)
+- **Releases & Checksums:** [https://github.com/htzserv/MControl/releases](https://github.com/htzserv/MControl/releases)

@@ -1046,6 +1046,37 @@ fi`, dir), 5*time.Second)
 		fwdMode = "iptables"
 	}
 
+	// Clean up any previous Smart Tunnel on the exact same server pair & overlapping ports (or name)
+	if existingTuns, lerr := h.store.ListTunnels(); lerr == nil {
+		smartFailoverMu.Lock()
+		sfMap := h.loadSmartFailoverMapLocked()
+		smartFailoverMu.Unlock()
+		for _, ex := range existingTuns {
+			if ex.Status == "deleted" || ex.IranServerID != iran.ID || ex.ForeignServerID != foreign.ID {
+				continue
+			}
+			isPrevSmart := false
+			if _, hasPol := sfMap[strconv.FormatInt(ex.ID, 10)]; hasPol {
+				isPrevSmart = true
+			} else if strings.TrimSpace(ex.ExtraJSON) != "" {
+				var exOpts backhaulExtraOpts
+				if json.Unmarshal([]byte(ex.ExtraJSON), &exOpts) == nil && exOpts.SmartTunnel {
+					isPrevSmart = true
+				}
+			}
+			if !isPrevSmart {
+				continue
+			}
+			if strings.EqualFold(ex.Name, tName) || portsOverlapOrEqual(ex.Ports, normPorts) {
+				h.markTunnelDeleting(ex.ID, true)
+				h.cleanupTunnelOnServers(ex.ID, 15*time.Second, iran, foreign)
+				h.clearTunnelRuntimeState(ex.ID, true)
+				_ = h.store.DeleteTunnel(ex.ID)
+				h.markTunnelDeleting(ex.ID, false)
+			}
+		}
+	}
+
 	extraBytes, _ := json.Marshal(backhaulExtraOpts{Preset: "max_capacity", SmartTunnel: true})
 	tun := &db.Tunnel{
 		Name:            tName,
@@ -1296,6 +1327,28 @@ func (h *Handler) deleteSmartFailoverPolicy(tunnelID int64) {
 	}
 }
 
+func (h *Handler) resetSmartFailoverStreak(tunnelID, iranID, foreignID int64, tunnelName string) {
+	key := strconv.FormatInt(tunnelID, 10)
+	smartFailoverMu.Lock()
+	defer smartFailoverMu.Unlock()
+	m := h.loadSmartFailoverMapLocked()
+	if p, ok := m[key]; ok {
+		p.FailStreak = 0
+		p.LastSwitchAt = 0
+		if iranID > 0 {
+			p.IranID = iranID
+		}
+		if foreignID > 0 {
+			p.ForeignID = foreignID
+		}
+		if strings.TrimSpace(tunnelName) != "" {
+			p.TunnelName = strings.TrimSpace(tunnelName)
+		}
+		m[key] = p
+		h.saveSmartFailoverMapLocked(m)
+	}
+}
+
 func (h *Handler) handleSmartAutoFailoverList(w http.ResponseWriter, r *http.Request) {
 	smartFailoverMu.Lock()
 	m := h.loadSmartFailoverMapLocked()
@@ -1332,6 +1385,9 @@ func (h *Handler) handleSmartAutoFailoverToggle(w http.ResponseWriter, r *http.R
 }
 
 func (h *Handler) checkSmartAutoSwitch(t db.Tunnel, iranSrv, forSrv *db.Server, healthy bool) {
+	if h.isTunnelDeleting(t.ID) || h.isServerReplacing(t.IranServerID) || h.isServerReplacing(t.ForeignServerID) {
+		return
+	}
 	key := strconv.FormatInt(t.ID, 10)
 	smartFailoverMu.Lock()
 	m := h.loadSmartFailoverMapLocked()
@@ -1383,7 +1439,17 @@ func (h *Handler) checkSmartAutoSwitch(t db.Tunnel, iranSrv, forSrv *db.Server, 
 	if nextCand.IPMode != "" && nextCand.IPMode != "v4" && !strings.Contains(newTransport, "@") {
 		newTransport += "@" + nextCand.IPMode
 	}
-	updated := t
+	curTun, curErr := h.store.GetTunnel(t.ID)
+	if curErr != nil || curTun == nil || curTun.Status != "active" || h.isTunnelDeleting(t.ID) || h.isServerReplacing(curTun.IranServerID) || h.isServerReplacing(curTun.ForeignServerID) {
+		return
+	}
+	curIr, errI := h.store.GetServerWithSecret(curTun.IranServerID)
+	curFr, errF := h.store.GetServerWithSecret(curTun.ForeignServerID)
+	if errI != nil || errF != nil || curIr == nil || curFr == nil || curIr.Host != iranSrv.Host || curFr.Host != forSrv.Host {
+		return
+	}
+	iranSrv, forSrv = curIr, curFr
+	updated := *curTun
 	updated.Engine = nextCand.Engine
 	updated.Transport = newTransport
 	if updated.Engine == "gre" || updated.Engine == "ip6gre" || updated.Engine == "ipip" || updated.Engine == "vxlan" || updated.Engine == "wireguard" {
@@ -1394,34 +1460,8 @@ func (h *Handler) checkSmartAutoSwitch(t db.Tunnel, iranSrv, forSrv *db.Server, 
 	if err := h.store.UpdateTunnelEngineTransport(updated.ID, updated.Engine, updated.Transport); err != nil {
 		return
 	}
-	// Clean previous engine unit/interfaces/iptables when switching across different engines
-	if !strings.EqualFold(t.Engine, updated.Engine) {
-		oldU := fmt.Sprintf("mcontrol-tun-%d", t.ID)
-		oldIf := fmt.Sprintf("mctun%d", t.ID)
-		oldVip := fmt.Sprintf("mcvip%d", t.ID)
-		oldTag := fmt.Sprintf("mc_tun_%d", t.ID)
-		cleanOld := fmt.Sprintf(`systemctl disable --now %[1]s.service 2>/dev/null || true
-rm -f /etc/systemd/system/%[1]s.service /etc/mcontrol/tunnels/%[1]s[.-]* 2>/dev/null || true
-ip link del %[2]s 2>/dev/null || true
-ip tunnel del %[2]s 2>/dev/null || true
-ip link del sit_%[2]s 2>/dev/null || true
-ip tunnel del sit_%[2]s 2>/dev/null || true
-ip link del %[3]s 2>/dev/null || true
-for tbl in nat raw mangle filter; do
-  for ipt in iptables ip6tables; do
-    command -v "$ipt" >/dev/null 2>&1 || continue
-    if "$ipt"-save -t "$tbl" 2>/dev/null | grep -qE "%[4]s([^0-9]|$)"; then
-      "$ipt"-save -t "$tbl" 2>/dev/null | grep -vE "%[4]s([^0-9]|$)" | "$ipt"-restore -w 5 -T "$tbl" 2>/dev/null || true
-    fi
-  done
-done
-`, oldU, oldIf, oldVip, oldTag)
-		var cwg sync.WaitGroup
-		cwg.Add(2)
-		go func() { defer cwg.Done(); _ = h.runOnServer(iranSrv, cleanOld, 15*time.Second) }()
-		go func() { defer cwg.Done(); _ = h.runOnServer(forSrv, cleanOld, 15*time.Second) }()
-		cwg.Wait()
-	}
+	// Always clean previous unit/interfaces/iptables/processes cleanly before switching transport/engine
+	h.cleanupTunnelOnServers(t.ID, 15*time.Second, iranSrv, forSrv)
 
 	iranCmd, forCmd := buildTunnelDeployScripts(&updated, iranSrv, forSrv, portList, h.panelInstanceID())
 	var rIr, rFr sshclient.Result

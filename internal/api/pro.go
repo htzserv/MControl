@@ -89,15 +89,30 @@ func (h *Handler) handleReplaceServer(w http.ResponseWriter, r *http.Request) {
 				if len(ports) == 0 {
 					ports = []int{443}
 				}
-				irCmd, frCmd := buildTunnelDeployScripts(tun, irS, frS, ports)
-				var wg sync.WaitGroup
+				h.cleanupTunnelOnServers(tid, 12*time.Second, oldSrv, irS, frS)
+				irCmd, frCmd := buildTunnelDeployScripts(tun, irS, frS, ports, h.panelInstanceID())
 				var r1, r2 sshclient.Result
-				wg.Add(2)
-				go func() { defer wg.Done(); r1 = h.runOnServer(irS, irCmd, 45*time.Second) }()
-				go func() { defer wg.Done(); r2 = h.runOnServer(frS, frCmd, 45*time.Second) }()
-				wg.Wait()
+				if tun.Engine == "gost" || tun.Engine == "paqet" {
+					r2 = h.runOnServer(frS, frCmd, 45*time.Second)
+					if r2.Err == nil {
+						r1 = h.runOnServer(irS, irCmd, 45*time.Second)
+					}
+				} else if tun.Engine == "rathole" || tun.Engine == "backhaul" {
+					r1 = h.runOnServer(irS, irCmd, 45*time.Second)
+					if r1.Err == nil {
+						r2 = h.runOnServer(frS, frCmd, 45*time.Second)
+					}
+				} else {
+					var wg sync.WaitGroup
+					wg.Add(2)
+					go func() { defer wg.Done(); r1 = h.runOnServer(irS, irCmd, 45*time.Second) }()
+					go func() { defer wg.Done(); r2 = h.runOnServer(frS, frCmd, 45*time.Second) }()
+					wg.Wait()
+				}
 				if r1.Err == nil && r2.Err == nil {
 					_ = h.store.UpdateTunnelStatus(tid, "active", "")
+					h.clearTunnelRuntimeState(tid, false)
+					h.resetSmartFailoverStreak(tid, irS.ID, frS.ID, tun.Name)
 					tunnelsMigrated++
 					logs = append(logs, fmt.Sprintf("✔ Redeployed tunnel %s on %s ⇄ %s", tun.Name, irS.Name, frS.Name))
 				} else {

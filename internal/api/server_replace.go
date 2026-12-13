@@ -394,8 +394,16 @@ func (h *Handler) executeServerReplaceLiveJob(
 	}
 
 	// Step 1: Update server in DB, Geo lookup, reset stale Peer/TLS pin, probe new server
+	oldSrvCopy := *oldSrv
+	hostChanged := (oldSrv.Host != req.Host)
+	if hostChanged && oldSrvCopy.AgentPort > 0 {
+		defer func(oldHost string, oldPort int) {
+			sshclient.SetAgentCertPin(oldHost, oldPort, "")
+			h.saveAgentCertPin(oldHost, oldPort, "")
+		}(oldSrvCopy.Host, oldSrvCopy.AgentPort)
+	}
 	var newGeo *geo.Info
-	if req.Host != oldSrv.Host {
+	if hostChanged {
 		g := geo.LookupWithProxy(req.Host, h.geoSocksProxy())
 		newGeo = &g
 	}
@@ -413,7 +421,7 @@ func (h *Handler) executeServerReplaceLiveJob(
 		}
 	}
 	if endpointChanged {
-		if oldSrv.AgentPort > 0 {
+		if !hostChanged && oldSrv.AgentPort > 0 {
 			sshclient.SetAgentCertPin(oldSrv.Host, oldSrv.AgentPort, "")
 			h.saveAgentCertPin(oldSrv.Host, oldSrv.AgentPort, "")
 		}
@@ -730,43 +738,26 @@ func (h *Handler) executeServerReplaceLiveJob(
 					j.Stage = fmt.Sprintf("Deleting tunnel %s (%d/%d)...", tu.Name, idx+1, len(linkedTuns))
 					j.StageFa = fmt.Sprintf("در حال حذف تانل %s (%d از %d)...", tu.Name, idx+1, len(linkedTuns))
 				})
+				h.markTunnelDeleting(tu.ID, true)
 				iranSrv, _ := h.store.GetServerWithSecret(tu.IranServerID)
 				forSrv, _ := h.store.GetServerWithSecret(tu.ForeignServerID)
-				unit := fmt.Sprintf("mcontrol-tun-%d", tu.ID)
-				ifName := fmt.Sprintf("mctun%d", tu.ID)
-				sitName := fmt.Sprintf("sit_%s", ifName)
-				tag := fmt.Sprintf("mc_tun_%d", tu.ID)
-				cleanCmd := fmt.Sprintf(`systemctl disable --now %s.service 2>/dev/null || true
-rm -f /etc/systemd/system/%s.service /etc/mcontrol/tunnels/%s[.-]* 2>/dev/null || true
-ip link del %s 2>/dev/null || true
-ip tunnel del %s 2>/dev/null || true
-ip link del %s 2>/dev/null || true
-ip tunnel del %s 2>/dev/null || true
-ip link del mcvip%d 2>/dev/null || true
-for tbl in nat raw mangle filter; do
-  for ipt in iptables ip6tables; do
-    command -v "$ipt" >/dev/null 2>&1 || continue
-    if "$ipt"-save -t "$tbl" 2>/dev/null | grep -qE "%s([^0-9]|$)"; then
-      "$ipt"-save -t "$tbl" 2>/dev/null | grep -vE "%s([^0-9]|$)" | "$ipt"-restore -w 5 -T "$tbl" 2>/dev/null || true
-    fi
-  done
-done
-systemctl daemon-reload 2>/dev/null || true`, unit, unit, unit, ifName, ifName, sitName, sitName, tu.ID, tag, tag)
 				var dwg sync.WaitGroup
-				if iranSrv != nil {
+				dwg.Add(1)
+				go func(tid int64) {
+					defer dwg.Done()
+					h.cleanupTunnelOnServers(tid, 15*time.Second, iranSrv, forSrv)
+				}(tu.ID)
+				if hostChanged {
 					dwg.Add(1)
-					go func(s *db.Server) { defer dwg.Done(); _ = h.runOnServer(s, cleanCmd, 15*time.Second) }(iranSrv)
-				}
-				if forSrv != nil {
-					dwg.Add(1)
-					go func(s *db.Server) { defer dwg.Done(); _ = h.runOnServer(s, cleanCmd, 15*time.Second) }(forSrv)
+					go func(tid int64) {
+						defer dwg.Done()
+						h.cleanupTunnelOnServers(tid, 8*time.Second, &oldSrvCopy)
+					}(tu.ID)
 				}
 				dwg.Wait()
-				h.tunTrafficMu.Lock()
-				delete(h.tunTrafficCache, tu.ID)
-				h.tunTrafficMu.Unlock()
-				h.deleteSmartFailoverPolicy(tu.ID)
+				h.clearTunnelRuntimeState(tu.ID, true)
 				_ = h.store.DeleteTunnel(tu.ID)
+				h.markTunnelDeleting(tu.ID, false)
 				delDone++
 				setStep(stepKey, "done", "Removed from panel & peer server")
 				updJob(func(j *ServerReplaceJob) {
@@ -808,6 +799,37 @@ systemctl daemon-reload 2>/dev/null || true`, unit, unit, unit, ifName, ifName, 
 					portList = []int{443}
 				}
 
+				if _, ipmEff := splitTransportIPMode(tu.Transport); ipmEff == "v6" || ipmEff == "v64" || ipmEff == "v46" || ipmEff == "6to6" || tu.Engine == "ip6gre" {
+					var wg6 sync.WaitGroup
+					var v6I, v6F string
+					wg6.Add(2)
+					go func() { defer wg6.Done(); v6I = h.probeServerGlobalIPv6(iranSrv) }()
+					go func() { defer wg6.Done(); v6F = h.probeServerGlobalIPv6(forSrv) }()
+					wg6.Wait()
+					if v6I != "" {
+						iranSrv.IPv6 = v6I
+					}
+					if v6F != "" {
+						forSrv.IPv6 = v6F
+					}
+				}
+
+				// Clean old Smart Tunnel / stale units on old IP (if replaced) + both current endpoints BEFORE redeploying
+				var cwg sync.WaitGroup
+				cwg.Add(1)
+				go func(tid int64) {
+					defer cwg.Done()
+					h.cleanupTunnelOnServers(tid, 15*time.Second, iranSrv, forSrv)
+				}(tu.ID)
+				if hostChanged {
+					cwg.Add(1)
+					go func(tid int64) {
+						defer cwg.Done()
+						h.cleanupTunnelOnServers(tid, 8*time.Second, &oldSrvCopy)
+					}(tu.ID)
+				}
+				cwg.Wait()
+
 				_ = h.store.UpdateTunnelStatus(tu.ID, "deploying", "")
 				iranCmd, forCmd := buildTunnelDeployScripts(&tu, iranSrv, forSrv, portList, h.panelInstanceID())
 
@@ -844,6 +866,8 @@ systemctl daemon-reload 2>/dev/null || true`, unit, unit, unit, ifName, ifName, 
 					warnErrs = append(warnErrs, fmt.Sprintf("Tunnel %s: %s", tu.Name, errMsg))
 				} else {
 					_ = h.store.UpdateTunnelStatus(tu.ID, "active", "")
+					h.clearTunnelRuntimeState(tu.ID, false)
+					h.resetSmartFailoverStreak(tu.ID, iranSrv.ID, forSrv.ID, tu.Name)
 					tunDone++
 					setStep(stepKey, "done", fmt.Sprintf("%s ⇄ %s", iranSrv.Host, forSrv.Host))
 				}
@@ -852,6 +876,26 @@ systemctl daemon-reload 2>/dev/null || true`, unit, unit, unit, ifName, ifName, 
 					j.Percent = pct
 				})
 			}
+		}
+	}
+
+	if !rebuildTunnels && !deleteTunnels && hostChanged {
+		if allTuns, terr := h.store.ListTunnels(); terr == nil {
+			var owg sync.WaitGroup
+			for _, tu := range allTuns {
+				if tu.Status == "deleted" || (tu.IranServerID != id && tu.ForeignServerID != id) {
+					continue
+				}
+				tid := tu.ID
+				irID, frID, tnm := tu.IranServerID, tu.ForeignServerID, tu.Name
+				h.resetSmartFailoverStreak(tid, irID, frID, tnm)
+				owg.Add(1)
+				go func() {
+					defer owg.Done()
+					h.cleanupTunnelOnServers(tid, 8*time.Second, &oldSrvCopy)
+				}()
+			}
+			owg.Wait()
 		}
 	}
 

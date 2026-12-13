@@ -341,40 +341,26 @@ func (h *Handler) handleUpdateTunnel(w http.ResponseWriter, r *http.Request) {
 			forSrv.IPv6 = v6F
 		}
 	}
-	// If server(s) were reassigned, clean up the old unit on removed server(s) in background (never blocks if old server is dead/reinstalled)
+	// If server(s) were reassigned, clean up the old unit on removed server(s) in background
 	if prevTun.IranServerID != tun.IranServerID || prevTun.ForeignServerID != tun.ForeignServerID {
-		oldUnit := fmt.Sprintf("mcontrol-tun-%d", tun.ID)
-		oldIf := fmt.Sprintf("mctun%d", tun.ID)
-		oldSit := fmt.Sprintf("sit_%s", oldIf)
-		oldTag := fmt.Sprintf("mc_tun_%d", tun.ID)
-		oldClean := fmt.Sprintf(`systemctl disable --now %s.service 2>/dev/null || true
-rm -f /etc/systemd/system/%s.service /etc/mcontrol/tunnels/%s[.-]* 2>/dev/null || true
-ip link del %s 2>/dev/null || true
-ip tunnel del %s 2>/dev/null || true
-ip link del %s 2>/dev/null || true
-ip tunnel del %s 2>/dev/null || true
-ip link del mcvip%d 2>/dev/null || true
-for tbl in nat raw mangle filter; do
-  for ipt in iptables ip6tables; do
-    command -v "$ipt" >/dev/null 2>&1 || continue
-    if "$ipt"-save -t "$tbl" 2>/dev/null | grep -qE "%s([^0-9]|$)"; then
-      "$ipt"-save -t "$tbl" 2>/dev/null | grep -vE "%s([^0-9]|$)" | "$ipt"-restore -w 5 -T "$tbl" 2>/dev/null || true
-    fi
-  done
-done
-systemctl daemon-reload 2>/dev/null || true`, oldUnit, oldUnit, oldUnit, oldIf, oldIf, oldSit, oldSit, id, oldTag, oldTag)
-		var rmIDs []int64
+		var rmSrvs []*db.Server
 		if prevTun.IranServerID != tun.IranServerID && prevTun.IranServerID != tun.ForeignServerID {
-			rmIDs = append(rmIDs, prevTun.IranServerID)
-		}
-		if prevTun.ForeignServerID != tun.ForeignServerID && prevTun.ForeignServerID != tun.IranServerID {
-			rmIDs = append(rmIDs, prevTun.ForeignServerID)
-		}
-		for _, rid := range rmIDs {
-			if oldS, oerr := h.store.GetServerWithSecret(rid); oerr == nil && oldS != nil {
-				go func(srv *db.Server) { _ = h.runOnServer(srv, oldClean, 12*time.Second) }(oldS)
+			if oldS, oerr := h.store.GetServerWithSecret(prevTun.IranServerID); oerr == nil && oldS != nil {
+				rmSrvs = append(rmSrvs, oldS)
 			}
 		}
+		if prevTun.ForeignServerID != tun.ForeignServerID && prevTun.ForeignServerID != tun.IranServerID {
+			if oldS, oerr := h.store.GetServerWithSecret(prevTun.ForeignServerID); oerr == nil && oldS != nil {
+				rmSrvs = append(rmSrvs, oldS)
+			}
+		}
+		if len(rmSrvs) > 0 {
+			go h.cleanupTunnelOnServers(tun.ID, 12*time.Second, rmSrvs...)
+		}
+	}
+	if prevTun.IranServerID != tun.IranServerID || prevTun.ForeignServerID != tun.ForeignServerID ||
+		prevTun.TunnelPort != tun.TunnelPort || prevTun.Transport != tun.Transport || prevTun.ExtraJSON != tun.ExtraJSON {
+		h.cleanupTunnelOnServers(tun.ID, 15*time.Second, iranSrv, forSrv)
 	}
 	iranCmd, forCmd := buildTunnelDeployScripts(tun, iranSrv, forSrv, ports, h.panelInstanceID())
 	var rIran, rFor sshclient.Result
@@ -410,6 +396,8 @@ systemctl daemon-reload 2>/dev/null || true`, oldUnit, oldUnit, oldUnit, oldIf, 
 		return
 	}
 	_ = h.store.UpdateTunnelStatus(id, "active", "")
+	h.clearTunnelRuntimeState(id, false)
+	h.resetSmartFailoverStreak(id, tun.IranServerID, tun.ForeignServerID, tun.Name)
 	confirmTok := ""
 	if req.CommitConfirmed {
 		confirmTok = fmt.Sprintf("tun_%d_%d", id, time.Now().UnixNano())
@@ -451,32 +439,16 @@ func storePendingTunRollback(tok string, prev, applied db.Tunnel, h *Handler) {
 		saved := entry.prev
 		_ = h.store.UpdateTunnelFull(&saved)
 		if entry.applied.IranServerID != saved.IranServerID || entry.applied.ForeignServerID != saved.ForeignServerID {
-			u := fmt.Sprintf("mcontrol-tun-%d", saved.ID)
-			ifN := fmt.Sprintf("mctun%d", saved.ID)
-			sitN := fmt.Sprintf("sit_%s", ifN)
-			tg := fmt.Sprintf("mc_tun_%d", saved.ID)
-			cln := fmt.Sprintf(`systemctl disable --now %s.service 2>/dev/null || true
-rm -f /etc/systemd/system/%s.service /etc/mcontrol/tunnels/%s[.-]* 2>/dev/null || true
-ip link del %s 2>/dev/null || true
-ip tunnel del %s 2>/dev/null || true
-ip link del %s 2>/dev/null || true
-ip tunnel del %s 2>/dev/null || true
-ip link del mcvip%d 2>/dev/null || true
-for tbl in nat raw mangle filter; do
-  for ipt in iptables ip6tables; do
-    command -v "$ipt" >/dev/null 2>&1 || continue
-    if "$ipt"-save -t "$tbl" 2>/dev/null | grep -qE "%s([^0-9]|$)"; then
-      "$ipt"-save -t "$tbl" 2>/dev/null | grep -vE "%s([^0-9]|$)" | "$ipt"-restore -w 5 -T "$tbl" 2>/dev/null || true
-    fi
-  done
-done
-systemctl daemon-reload 2>/dev/null || true`, u, u, u, ifN, ifN, sitN, sitN, saved.ID, tg, tg)
+			var rmSrvs []*db.Server
 			for _, nid := range []int64{entry.applied.IranServerID, entry.applied.ForeignServerID} {
 				if nid != saved.IranServerID && nid != saved.ForeignServerID {
 					if ns, nerr := h.store.GetServerWithSecret(nid); nerr == nil && ns != nil {
-						go func(srv *db.Server) { _ = h.runOnServer(srv, cln, 12*time.Second) }(ns)
+						rmSrvs = append(rmSrvs, ns)
 					}
 				}
+			}
+			if len(rmSrvs) > 0 {
+				go h.cleanupTunnelOnServers(saved.ID, 12*time.Second, rmSrvs...)
 			}
 		}
 		ports := parseOpsPorts(saved.Ports)

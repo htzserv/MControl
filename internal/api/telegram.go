@@ -861,23 +861,13 @@ func (h *Handler) deleteTunnelInternal(id int64) string {
 	if err != nil {
 		return "Tunnel not found."
 	}
+	h.markTunnelDeleting(id, true)
+	defer h.markTunnelDeleting(id, false)
+
 	iranSrv, _ := h.store.GetServerWithSecret(tun.IranServerID)
 	forSrv, _ := h.store.GetServerWithSecret(tun.ForeignServerID)
-	unit := fmt.Sprintf("mcontrol-tun-%d", id)
-	ifName := fmt.Sprintf("mctun%d", id)
-	tag := fmt.Sprintf("mc_tun_%d", id)
-	cleanCmd := fmt.Sprintf(`systemctl disable --now %s.service 2>/dev/null || true
-rm -f /etc/systemd/system/%s.service /etc/mcontrol/tunnels/%s.toml /etc/mcontrol/tunnels/%s.sh /etc/mcontrol/tunnels/%s[.-]*
-ip link del %s 2>/dev/null || true
-ip tunnel del %s 2>/dev/null || true
-TAG_DEL="%s"; for tbl in nat raw mangle filter; do for ipt in iptables ip6tables; do command -v "$ipt" >/dev/null 2>&1 || continue; if "$ipt"-save -t "$tbl" 2>/dev/null | grep -qE "${TAG_DEL}([^0-9]|$)"; then "$ipt"-save -t "$tbl" 2>/dev/null | grep -vE "${TAG_DEL}([^0-9]|$)" | "$ipt"-restore -w 5 -T "$tbl" 2>/dev/null || true; fi; done; done
-systemctl daemon-reload`, unit, unit, unit, unit, unit, ifName, ifName, tag)
-	if iranSrv != nil {
-		_ = h.runOnServer(iranSrv, cleanCmd, 15*time.Second)
-	}
-	if forSrv != nil {
-		_ = h.runOnServer(forSrv, cleanCmd, 15*time.Second)
-	}
+	h.cleanupTunnelOnServers(id, 15*time.Second, iranSrv, forSrv)
+	h.clearTunnelRuntimeState(id, true)
 	_ = h.store.DeleteTunnel(id)
 	return fmt.Sprintf("Tunnel %s (#%d) deleted from both servers.", tun.Name, id)
 }

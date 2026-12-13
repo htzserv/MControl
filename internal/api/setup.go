@@ -621,8 +621,21 @@ TMPD=$(mktemp -d)
 trap 'rm -rf "$TMPD"' EXIT
 curl %s %s -o "$TMPD/bundle.tar.gz"
 tar -xzf "$TMPD/bundle.tar.gz" -C "$TMPD"
-cp -af "$TMPD/bin/"* /usr/local/bin/
-chmod +x /usr/local/bin/bh /usr/local/bin/backhaul /usr/local/bin/xray /usr/local/bin/rathole /usr/local/bin/paqet /usr/local/bin/realm /usr/local/bin/iperf3 /usr/local/bin/speedtest /usr/local/bin/jq /usr/local/bin/socat 2>/dev/null || true
+for f in "$TMPD/bin/"*; do
+  [ -f "$f" ] || continue
+  bn=$(basename "$f")
+  case "$bn" in
+    jq|iperf3|speedtest|curl|unzip|socat)
+      if command -v "$bn" >/dev/null 2>&1; then
+        echo "↷ Skipping $bn (already installed)"
+        continue
+      fi
+      ;;
+  esac
+  install -m 755 "$f" "/usr/local/bin/$bn" 2>/dev/null || true
+done
+if [ -x /usr/local/bin/bh ]; then ln -sf /usr/local/bin/bh /usr/local/bin/backhaul 2>/dev/null || true; fi
+chmod +x /usr/local/bin/bh /usr/local/bin/backhaul /usr/local/bin/xray /usr/local/bin/rathole /usr/local/bin/paqet /usr/local/bin/realm /usr/local/bin/gost /usr/local/bin/iperf3 /usr/local/bin/speedtest /usr/local/bin/jq /usr/local/bin/socat 2>/dev/null || true
 %s`, curlFlags, sshclient.ShQuote(dlURL), kernelModulesCmd)
 		bRes := h.runOnServer(srv, bundleCmd, 90*time.Second)
 		if bRes.Err != nil {
@@ -794,8 +807,8 @@ fi`, srcLbl, sshclient.ShQuote(inlineMasterURL))
 		wipeBlock := ""
 		if isFresh {
 			wipeBlock = `
-echo "=== Fresh Clean Install: Removing all old engine & prerequisite binaries (tunnels preserved) ==="
-for b in bh backhaul rathole paqet realm gost iperf3 speedtest jq socat xray; do
+echo "=== Fresh Clean Install: Removing all old tunnel engine binaries (tunnels & existing prerequisites preserved) ==="
+for b in bh backhaul rathole paqet realm gost xray; do
   rm -f "/usr/local/bin/$b" 2>/dev/null || true
   if [ -f "$TMPD/bin/$b" ] && [ -f "/usr/bin/$b" ]; then
     rm -f "/usr/bin/$b" 2>/dev/null || true
@@ -843,6 +856,14 @@ FAIL_LIST=""
 for f in "$TMPD/bin/"*; do
   [ -f "$f" ] || continue
   bn=$(basename "$f")
+  case "$bn" in
+    jq|iperf3|speedtest|curl|unzip|socat)
+      if command -v "$bn" >/dev/null 2>&1; then
+        echo "↷ Skipping prerequisite $bn (already installed)"
+        continue
+      fi
+      ;;
+  esac
   if [ ! -s "$f" ]; then
     FAIL_CNT=$((FAIL_CNT + 1))
     FAIL_LIST="${FAIL_LIST:+$FAIL_LIST, }$bn(empty)"
@@ -1237,6 +1258,23 @@ echo "✔ Peer Agent uninstall queued (server switched to SSH mode)."
 	}
 	if res.Err == nil {
 		if req.Action == "uninstall_tunnels" || (req.Action == "uninstall_all" && req.RemoveTunnels) {
+			if allTuns, terr := h.store.ListTunnels(); terr == nil {
+				for _, tu := range allTuns {
+					if tu.Status == "deleted" || (tu.IranServerID != id && tu.ForeignServerID != id) {
+						continue
+					}
+					h.markTunnelDeleting(tu.ID, true)
+					otherID := tu.ForeignServerID
+					if tu.ForeignServerID == id {
+						otherID = tu.IranServerID
+					}
+					if otherSrv, oerr := h.store.GetServerWithSecret(otherID); oerr == nil && otherSrv != nil {
+						h.cleanupTunnelOnServers(tu.ID, 12*time.Second, otherSrv)
+					}
+					h.clearTunnelRuntimeState(tu.ID, true)
+					h.markTunnelDeleting(tu.ID, false)
+				}
+			}
 			_ = h.store.DeleteTunnelsByServer(id)
 		}
 		if req.Action == "uninstall_all" && req.RemoveAgent {
@@ -1517,8 +1555,8 @@ func (h *Handler) fetchManifestVersionsCached(force bool) map[string]string {
 }
 
 func evaluateBinInfo(installed map[string]bool, versions, latest map[string]string) (bool, []string, []string) {
-	verCheckedKeys := []string{"backhaul", "xray", "rathole", "paqet", "realm", "gost", "jq"}
-	presencePrereqs := []string{"curl", "unzip", "apt"}
+	// Only check core tunnel engines for missing/outdated updates — prerequisites are never auto-flagged yellow.
+	verCheckedKeys := []string{"backhaul", "xray", "rathole", "paqet", "realm", "gost"}
 	outdated := []string{}
 	missing := []string{}
 	for _, k := range verCheckedKeys {
@@ -1530,12 +1568,6 @@ func evaluateBinInfo(installed map[string]bool, versions, latest map[string]stri
 			outdated = append(outdated, k)
 		}
 	}
-	for _, k := range presencePrereqs {
-		if !installed[k] {
-			missing = append(missing, k)
-		}
-	}
-	// Flag update needed whenever ANY core engine or required prerequisite is missing OR outdated
 	needs := len(outdated) > 0 || len(missing) > 0
 	return needs, outdated, missing
 }
@@ -2209,7 +2241,7 @@ curl -kfsSL --connect-timeout 8 --max-time 60 %[2]s -o "%[1]s/bundle.tar.gz" && 
 			j.Stage = "Fresh Install: removing old engine binaries (tunnels kept)..."
 			j.StageFa = "فرش اینستال: حذف موتورهای قدیمی (تانل‌ها حفظ می‌شوند)..."
 		})
-		wipeCmd := fmt.Sprintf(`for b in bh backhaul rathole paqet realm gost iperf3 speedtest jq socat xray; do
+		wipeCmd := fmt.Sprintf(`for b in bh backhaul rathole paqet realm gost xray; do
   rm -f "/usr/local/bin/$b" 2>/dev/null || true
   if [ -f "%s/bin/$b" ] && [ -f "/usr/bin/$b" ]; then
     rm -f "/usr/bin/$b" 2>/dev/null || true
@@ -2330,6 +2362,22 @@ elif command -v yum >/dev/null 2>&1; then
 else
   echo "MC_ENG_FAIL|no apt/dnf/yum found"
 fi`
+			if action != "engine" {
+				aptCmd = `if command -v apt-get >/dev/null 2>&1; then
+  VER=$(apt-get --version 2>&1 | head -n 1 | grep -oE '[0-9]+\.[0-9]+(\.[0-9]+)?' | head -n 1)
+  echo "MC_ENG_OK|${VER:-OK}"
+  exit 0
+elif command -v dnf >/dev/null 2>&1; then
+  VER=$(dnf --version 2>&1 | head -n 1 | grep -oE '[0-9]+\.[0-9]+(\.[0-9]+)?' | head -n 1)
+  echo "MC_ENG_OK|dnf ${VER:-OK}"
+  exit 0
+elif command -v yum >/dev/null 2>&1; then
+  VER=$(yum --version 2>&1 | head -n 1 | grep -oE '[0-9]+\.[0-9]+(\.[0-9]+)?' | head -n 1)
+  echo "MC_ENG_OK|yum ${VER:-OK}"
+  exit 0
+fi
+` + aptCmd
+			}
 			oneRes := h.runOnServer(srv, aptCmd, 60*time.Second)
 			engOK, engVer, engErr := false, "", ""
 			for _, ln := range strings.Split(oneRes.Output, "\n") {
@@ -2419,7 +2467,29 @@ raw="$rv"`
 			verExtract = `raw=$(timeout 2 "$TARGET" --version 2>&1 | head -n 1 || true)`
 		}
 
-		oneCmd := fmt.Sprintf(`SRC="%[1]s/bin/%[2]s"
+		skipPrereqBlock := ""
+		if !isStage1TunnelEngine(sp.Key) && action != "engine" {
+			skipPrereqBlock = fmt.Sprintf(`EX_TGT=$(command -v %[1]s 2>/dev/null || ([ -x "/usr/local/bin/%[1]s" ] && echo "/usr/local/bin/%[1]s") || ([ -x "/usr/bin/%[1]s" ] && echo "/usr/bin/%[1]s") || true)
+if [ -n "$EX_TGT" ]; then
+  EX_RC=0; EX_OUT=""
+  case "%[1]s" in
+    speedtest)   EX_OUT=$(timeout 2 "$EX_TGT" --accept-license --accept-gdpr --version 2>&1); EX_RC=$? ;;
+    unzip)       EX_OUT=$(timeout 2 "$EX_TGT" -v 2>&1); EX_RC=$? ;;
+    curl)        EX_OUT=$(timeout 2 "$EX_TGT" --version 2>&1); EX_RC=$? ;;
+    *)           EX_OUT=$(timeout 2 "$EX_TGT" --version 2>&1); EX_RC=$? ;;
+  esac
+  if [ "$EX_RC" -ne 126 ] && [ "$EX_RC" -ne 127 ]; then
+    TARGET="$EX_TGT"
+    %[2]s
+    VER=$(printf '%%s\n' "$raw" | head -n 6 | sed -E 's/\x1B\[[0-9;]*[mK]//g' | grep -oE 'v?[0-9]+\.[0-9]+(\.[0-9]+)?([-._][A-Za-z0-9]+)*' | head -n 1)
+    echo "MC_ENG_OK|${VER:-OK}"
+    exit 0
+  fi
+fi
+`, sp.Bin, verExtract)
+		}
+
+		oneCmd := fmt.Sprintf(`%[7]sSRC="%[1]s/bin/%[2]s"
 %[3]s
 INSTALLED=0
 ERR_MSG=""
@@ -2468,7 +2538,7 @@ if [ "$INSTALLED" = "1" ] && [ -n "$TARGET" ]; then
 else
   echo "MC_ENG_FAIL|${ERR_MSG:-install failed}"
 fi
-`, stageDir, sp.Bin, fallbackSingle, symLink, aptFallback, verExtract)
+`, stageDir, sp.Bin, fallbackSingle, symLink, aptFallback, verExtract, skipPrereqBlock)
 
 		oneRes := h.runOnServer(srv, oneCmd, 35*time.Second)
 		engOK := false
@@ -2816,14 +2886,14 @@ func (h *Handler) ensureSpecificEnginesInstalled(srv *db.Server, engineKeys []st
 	return okCnt, failCnt, usedSrc, nil
 }
 
-// startBackgroundServerRestSetup runs Stage 1b (remaining tunnel engines) + Stage 2 (prerequisites)
-// asynchronously in the background after fast Server Edit/Replace has already brought tunnels back online.
+// startBackgroundServerRestSetup runs Stage 1b (remaining tunnel engines only) asynchronously in the background
+// after fast Server Edit/Replace has already brought tunnels back online. Prerequisites are not auto-installed.
 func (h *Handler) startBackgroundServerRestSetup(srv *db.Server, skipKeys map[string]bool) {
 	if srv == nil || h.isStopped() {
 		return
 	}
 	var specs []liveEngineSpec
-	for _, sp := range allLiveEngineSpecs {
+	for _, sp := range stage1EngineSpecs {
 		if skipKeys != nil && skipKeys[sp.Key] {
 			continue
 		}

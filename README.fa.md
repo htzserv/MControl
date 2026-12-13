@@ -1,12 +1,44 @@
-<div dir="rtl" align="center">
+<div align="center">
 
-# MControl `v1.0.7`
+<p>
+  <a href="README.md">🇺🇸 English</a> &nbsp;•&nbsp;
+  <b>🇮🇷 فارسی</b>
+</p>
 
-**کنترل‌پلین متمرکز برای مدیریت سرورها، تانل‌های چندموتوره، Cloud DNS، گواهی SSL و مانیتورینگ آپتایم**
+<p>
+  <a href="https://htzserv.github.io/MControl/fa/">
+    <img src="docs/favicon.svg" width="112" height="112" alt="لوگوی MControl" />
+  </a>
+</p>
 
-**[English](README.md)** · **فارسی**
+<h1>⚡ MControl (v1.0.7)</h1>
 
-[مستندات فارسی (FA)](https://htzserv.github.io/MControl/fa/) · [مستندات انگلیسی (EN)](https://htzserv.github.io/MControl/) · [آخرین نسخه‌ها](https://github.com/htzserv/MControl/releases) · [تغییرات نسخه‌ها](CHANGELOG.md)
+<p dir="rtl">
+  <b>کنترل‌پلین متمرکز مدیریت سرورها، تانل‌های چندموتوره، Cloud DNS، گواهی SSL و مانیتورینگ آپتایم<br/>
+  (لینوکس Ubuntu / Debian / RHEL · معماری amd64 و arm64)</b>
+</p>
+
+<p dir="ltr" align="center">
+  <a href="https://github.com/htzserv/MControl/releases/latest"><img src="https://img.shields.io/github/v/release/htzserv/MControl?style=for-the-badge&label=RELEASE&color=007ec6" alt="Release" /></a>
+  <a href="https://github.com/htzserv/MControl/releases"><img src="https://img.shields.io/github/downloads/htzserv/MControl/total?style=for-the-badge&logo=github&label=DOWNLOADS&color=0ea5e9" alt="Downloads" /></a>
+  <img src="https://img.shields.io/badge/GO-1.22%2B-00ADD8?style=for-the-badge&logo=go&logoColor=white" alt="Go 1.22+" />
+  <a href="#لینکهای-رسمی-میرور-ایران-parspack-s3"><img src="https://img.shields.io/badge/IRAN_MIRROR-PARSPACK_S3-10b981?style=for-the-badge&logo=cloudflare&logoColor=white" alt="Iran Mirror ParsPack S3" /></a>
+</p>
+
+<p dir="ltr" align="center">
+  <a href="https://t.me/mcontrolchannel"><img src="https://img.shields.io/badge/TELEGRAM-%40MCONTROLCHANNEL-26A5E4?style=for-the-badge&logo=telegram&logoColor=white" alt="Telegram @mcontrolchannel" /></a>
+  <a href="https://htzserv.github.io/MControl/fa/"><img src="https://img.shields.io/badge/DOCS-FA_%7C_EN-6366f1?style=for-the-badge&logo=readthedocs&logoColor=white" alt="مستندات فارسی و انگلیسی" /></a>
+  <a href="https://github.com/htzserv/MControl/wiki"><img src="https://img.shields.io/badge/WIKI-GUIDES-8b5cf6?style=for-the-badge&logo=bookstack&logoColor=white" alt="GitHub Wiki" /></a>
+  <img src="https://img.shields.io/badge/ENCRYPTION-AES--256--GCM-22c55e?style=for-the-badge&logo=letsencrypt&logoColor=white" alt="AES-256-GCM Encrypted" />
+</p>
+
+<p dir="rtl">
+  <a href="https://htzserv.github.io/MControl/fa/">مستندات فارسی (FA)</a> &nbsp;·&nbsp;
+  <a href="https://htzserv.github.io/MControl/">مستندات انگلیسی (EN)</a> &nbsp;·&nbsp;
+  <a href="https://github.com/htzserv/MControl/wiki">ویکی گیتهاب (Wiki)</a> &nbsp;·&nbsp;
+  <a href="https://t.me/mcontrolchannel">تلگرام (@mcontrolchannel)</a> &nbsp;·&nbsp;
+  <a href="CHANGELOG.md">تغییرات نسخه‌ها</a>
+</p>
 
 </div>
 
@@ -111,5 +143,13 @@ bash <(curl -fsSL https://raw.githubusercontent.com/htzserv/MControl/main/instal
 - [دامنه‌ها، DNS و گواهی SSL](https://htzserv.github.io/MControl/fa/domains.html) ([EN](https://htzserv.github.io/MControl/domains.html))
 - [اوتباند، ترمینال، SFTP، Storage Box و بکاپ](https://htzserv.github.io/MControl/fa/operations.html) ([EN](https://htzserv.github.io/MControl/operations.html))
 - [امنیت، منوی CLI و عیب‌یابی](https://htzserv.github.io/MControl/fa/troubleshooting.html) ([EN](https://htzserv.github.io/MControl/troubleshooting.html))
+
+---
+
+## کانال تلگرام و ارتباط
+
+- **کانال تلگرام:** [https://t.me/mcontrolchannel](https://t.me/mcontrolchannel) (`@mcontrolchannel` — اطلاع‌رسانی آپدیت‌ها و انتشار نسخه‌های جدید)
+- **ویکی گیتهاب (GitHub Wiki):** [https://github.com/htzserv/MControl/wiki](https://github.com/htzserv/MControl/wiki)
+- **نسخه‌ها و فایل‌های انتشار (Releases):** [https://github.com/htzserv/MControl/releases](https://github.com/htzserv/MControl/releases)
 
 </div>

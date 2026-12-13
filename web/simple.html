@@ -708,6 +708,12 @@ body.light .wa-err-box { color: #be123c; background: rgba(225, 29, 72, 0.1); }
         </div>
       </div>
       <div class="wa-field"><input id="tun-search" class="wa-inp" data-ph="ph_tun_search" placeholder="جستجوی نام، موتور یا پورت تانل..." oninput="waRenderTunnels()"></div>
+      <div id="mt-conf-banner" class="wa-smart-box hidden" style="border-color:color-mix(in srgb,var(--yellow) 55%,var(--border)); background:color-mix(in srgb,var(--yellow) 10%,var(--bg2));">
+        <div class="wa-between" style="gap:8px; flex-wrap:wrap;">
+          <span id="mt-conf-lbl" style="font-size:.78rem; font-weight:700; color:var(--yellow);">⏳ 60s</span>
+          <button type="button" id="mt-conf-btn" class="wa-btn ok sm" onclick="waConfirmTunnelEdit()">✔ تایید تغییرات</button>
+        </div>
+      </div>
       <div id="tun-list"></div>
     </section>
 
@@ -1296,6 +1302,31 @@ body.light .wa-err-box { color: #be123c; background: rgba(225, 29, 72, 0.1); }
     <div class="wa-grid2">
       <div class="wa-field"><label data-i="tun_ports">پورت‌های فوروارد (با کاما جدا کنید)</label><input id="mt-ports" class="wa-inp mono" placeholder="443, 8443, 2053"></div>
       <div class="wa-field" id="mt-sni-wrap"><label>SNI <span style="opacity:.6;">(optional)</span></label><input id="mt-sni" class="wa-inp mono" placeholder="www.cloudflare.com"></div>
+    </div>
+
+    <div id="mt-edit-extra" class="hidden">
+      <div class="wa-field"><label id="mt-tok-lbl">Token <span style="opacity:.6;">(optional)</span></label><input id="mt-tok" class="wa-inp mono" placeholder="auto / keep existing"></div>
+      <div class="wa-grid2">
+        <div class="wa-field"><label id="mt-ir-ov-lbl">Iran IP Override <span style="opacity:.6;">(opt)</span></label><input id="mt-ir-ip-ov" class="wa-inp mono" placeholder="Auto / IP"></div>
+        <div class="wa-field"><label id="mt-fr-ov-lbl">Foreign IP Override <span style="opacity:.6;">(opt)</span></label><input id="mt-fr-ip-ov" class="wa-inp mono" placeholder="Auto / IP"></div>
+      </div>
+      <div class="wa-grid2 hidden" id="mt-vip-wrap">
+        <div class="wa-field"><label id="mt-lb-lbl">Load Balance</label>
+          <select id="mt-lbmode" class="wa-sel">
+            <option value="none">None (Default)</option>
+            <option value="round_robin">Round-Robin</option>
+            <option value="port_split">Port Split</option>
+            <option value="random">Random</option>
+            <option value="lowest_ping">Lowest Ping</option>
+            <option value="lightest">Lightest</option>
+          </select>
+        </div>
+        <div class="wa-field"><label id="mt-vip-lbl">Virtual IPs (comma)</label><input id="mt-viptargets" class="wa-inp mono" placeholder="10.10.20.2"></div>
+      </div>
+      <label class="wa-check-row">
+        <span id="mt-cc-lbl">تایید ۶۰ ثانیه‌ای (بازگشت خودکار در صورت عدم تایید)</span>
+        <input type="checkbox" id="mt-commit-conf">
+      </label>
     </div>
 
     <label class="wa-check-row hidden" id="mt-smt-af-wrap">
@@ -1958,6 +1989,7 @@ function waRenderOverviewTunnels() {
       <div class="wa-row" style="gap:6px;">
         ${traf ? `<span class="mono" style="font-size:.69rem;">${esc(traf)}</span>` : ''}
         <span class="wa-pill ${conn && t.status === 'active' ? 'ok' : 'bad'} mono">${esc(ping)}</span>
+        <button type="button" class="wa-btn sm" style="padding:3px 7px;" onclick="waOpenTunnelModal(${t.id})" title="Edit">✏️</button>
       </div>
     </div>`;
   }).join('');
@@ -2132,7 +2164,10 @@ function waOpenReplaceServer(id) {
 }
 async function waStartReplaceServer() {
   const id = parseInt($('msr-id').value || '0', 10);
+  const s = SERVERS.find(x => +x.id === +id);
   const payload = {
+    name: s ? (s.name || '') : '',
+    role: s ? (s.role || 'auto') : 'auto',
     host: $('msr-host').value.trim(),
     port: parseInt($('msr-port').value || '22', 10) || 22,
     username: $('msr-user').value.trim() || 'root',
@@ -2250,7 +2285,7 @@ function waRenderTunnels() {
         <button type="button" class="wa-btn sm" onclick="waRotateTunPort(${t.id})" title="Rotate Port">🎲</button>
         <button type="button" class="wa-btn sm" onclick="waResetTunTraffic(${t.id})" title="Reset Traffic">0B</button>
         ${['gre','ip6gre','ipip','vxlan','wireguard'].includes(eng) ? `<button type="button" class="wa-btn sm" onclick="waTunPMTU(${t.id})">MTU</button>` : ''}
-        <button type="button" class="wa-btn sm" onclick="waOpenTunnelModal(${t.id})">✏️</button>
+        <button type="button" class="wa-btn sm pri" onclick="waOpenTunnelModal(${t.id})">✏️ ${lang === 'fa' ? 'ویرایش' : 'Edit'}</button>
         <button type="button" class="wa-btn sm bad" onclick="waDelTunnel(${t.id},'${esc(t.name)}')">✕</button>
       </div>
     </div>`;
@@ -2278,6 +2313,62 @@ function waSetTunCreateMode(mode) {
       ? (lang === 'fa' ? '✦ شروع اسکن و ساخت هوشمند' : '✦ Scan & Deploy Smart Tunnel')
       : (isMH ? (lang === 'fa' ? '🔗 ساخت تانل چندهاپ' : '🔗 Deploy Multi-Hop') : (lang === 'fa' ? 'ساخت و اجرا' : 'Deploy Tunnel')));
 }
+let _waEditTunOrig = null;
+let _waTunConfirm = { id: 0, token: '', timer: null, left: 0 };
+
+function waStopTunConfirm() {
+  if (_waTunConfirm.timer) { clearInterval(_waTunConfirm.timer); _waTunConfirm.timer = null; }
+  _waTunConfirm.id = 0;
+  _waTunConfirm.token = '';
+  if ($('mt-conf-banner')) $('mt-conf-banner').classList.add('hidden');
+}
+
+function waStartTunConfirm(id, tok, secs) {
+  waStopTunConfirm();
+  _waTunConfirm.id = +id;
+  _waTunConfirm.token = tok || '';
+  _waTunConfirm.left = secs || 60;
+  const ban = $('mt-conf-banner'), lbl = $('mt-conf-lbl'), btn = $('mt-conf-btn');
+  if (!ban || !lbl) return;
+  ban.classList.remove('hidden');
+  if (btn) btn.textContent = lang === 'fa' ? '✔ تایید تغییرات' : '✔ Confirm Changes';
+  const updTxt = () => {
+    lbl.textContent = lang === 'fa'
+      ? `⏳ بازگشت خودکار در ${_waTunConfirm.left} ثانیه — برای تثبیت تایید کنید`
+      : `⏳ Auto-rollback in ${_waTunConfirm.left}s — tap Confirm to keep`;
+  };
+  updTxt();
+  _waTunConfirm.timer = setInterval(() => {
+    _waTunConfirm.left--;
+    if (_waTunConfirm.left <= 0) {
+      waStopTunConfirm();
+      toast(lang === 'fa' ? 'زمان تایید تمام شد — تنظیمات قبلی تانل برگردانده شد' : '60s elapsed — previous tunnel settings restored', true);
+      waLoadTunnels().then(waRefreshTunnelPings);
+    } else {
+      updTxt();
+    }
+  }, 1000);
+}
+
+async function waConfirmTunnelEdit() {
+  if (!_waTunConfirm.id || !_waTunConfirm.token) return;
+  const btn = $('mt-conf-btn');
+  if (btn) btn.disabled = true;
+  try {
+    const r = await api('api/tunnels/' + _waTunConfirm.id + '/confirm', 'POST', { token: _waTunConfirm.token });
+    if (r && r.ok) {
+      toast(lang === 'fa' ? '✔ تغییرات تانل تثبیت شد' : (r.message || '✔ Tunnel confirmed'));
+      waStopTunConfirm();
+    } else {
+      toast((r && r.error) || (lang === 'fa' ? 'مهلت تایید منقضی شده است' : 'Confirmation window expired'), true);
+      waStopTunConfirm();
+      waLoadTunnels();
+    }
+  } finally {
+    if (btn) btn.disabled = false;
+  }
+}
+
 function waOnTunEngChange() {
   const eng = $('mt-eng').value;
   const map = {
@@ -2289,29 +2380,41 @@ function waOnTunEngChange() {
   const opts = map[eng] || [['raw','RAW']];
   $('mt-tr').innerHTML = opts.map(o => `<option value="${o[0]}">${o[1]}</option>`).join('');
   $('mt-tr-wrap').style.display = map[eng] ? 'block' : 'none';
+  const isEdit = parseInt(($('mt-id') && $('mt-id').value) || '0', 10) > 0;
+  if ($('mt-vip-wrap')) {
+    $('mt-vip-wrap').classList.toggle('hidden', !(isEdit && ['gre','ip6gre','ipip','vxlan','wireguard','gost'].includes(eng)));
+  }
 }
 function waOpenTunnelModal(id) {
+  const t = id ? TUNNELS.find(x => +x.id === +id) : null;
   const ir = SERVERS.filter(s => s.role === 'iran');
   const fr = SERVERS.filter(s => s.role !== 'iran');
-  if (!ir.length || !fr.length) {
+  if (!t && (!ir.length || !fr.length)) {
     toast(lang === 'fa' ? 'ابتدا حداقل یک سرور ایران و یک سرور خارج اضافه کنید' : 'Add Iran & Foreign servers first', true);
     waGo('servers'); return;
   }
-  const t = id ? TUNNELS.find(x => +x.id === +id) : null;
   if ($('mt-id')) $('mt-id').value = t ? t.id : 0;
   if ($('mt-title')) $('mt-title').textContent = t ? (lang === 'fa' ? 'ویرایش تانل' : 'Edit Tunnel') : (lang === 'fa' ? 'ساخت تانل جدید' : 'Deploy New Tunnel');
   if ($('mt-mode-chips')) $('mt-mode-chips').classList.toggle('hidden', !!t);
-  $('mt-iran').innerHTML = ir.map(s => `<option value="${s.id}">${esc(s.name)} (${esc(s.host)})</option>`).join('');
-  $('mt-for').innerHTML = fr.map(s => `<option value="${s.id}">${esc(s.name)} (${esc(s.host)})</option>`).join('');
+  if ($('mt-edit-extra')) $('mt-edit-extra').classList.toggle('hidden', !t);
+  if ($('mt-cc-lbl')) $('mt-cc-lbl').textContent = lang === 'fa' ? 'تایید ۶۰ ثانیه‌ای (بازگشت خودکار در صورت عدم تایید)' : '60s Commit-Confirmed (auto-rollback if unconfirmed)';
+  const irList = t ? [...ir, ...fr] : ir;
+  const frList = t ? [...fr, ...ir] : fr;
+  $('mt-iran').innerHTML = irList.map(s => `<option value="${s.id}">${esc(s.name)} (${esc(s.host)})</option>`).join('');
+  $('mt-for').innerHTML = frList.map(s => `<option value="${s.id}">${esc(s.name)} (${esc(s.host)})</option>`).join('');
   if ($('mt-relay')) $('mt-relay').innerHTML = SERVERS.map(s => `<option value="${s.id}">${esc(s.name)} (${esc(s.host)})</option>`).join('');
   if (t) {
-    $('mt-name').value = t.name || '';
-    $('mt-eng').value = String(t.engine || 'backhaul').toLowerCase();
-    $('mt-eng').disabled = true;
-    waOnTunEngChange();
+    const rawEng = String(t.engine || 'backhaul').toLowerCase();
     const parts = String(t.transport || '').split('@');
-    if (parts[0] && $('mt-tr')) $('mt-tr').value = parts[0];
-    if ($('mt-ipmode')) $('mt-ipmode').value = parts[1] || 'v4';
+    const baseTr = parts[0] || '';
+    const ipM = parts[1] || (rawEng === 'ip6gre' ? '6to6' : 'v4');
+    _waEditTunOrig = { id: +t.id, engine: rawEng, transport: baseTr, ip_mode: ipM };
+    $('mt-name').value = t.name || '';
+    $('mt-eng').value = rawEng;
+    $('mt-eng').disabled = false;
+    waOnTunEngChange();
+    if (baseTr && $('mt-tr')) $('mt-tr').value = baseTr;
+    if ($('mt-ipmode')) $('mt-ipmode').value = ipM;
     $('mt-iran').value = String(t.iran_server_id);
     $('mt-for').value = String(t.foreign_server_id);
     $('mt-cport').value = t.tunnel_port || 3080;
@@ -2319,7 +2422,14 @@ function waOpenTunnelModal(id) {
     let ex = {}; try { ex = t.extra_json ? JSON.parse(t.extra_json) : {}; } catch (e) {}
     if ($('mt-preset')) $('mt-preset').value = ex.preset || 'balanced';
     if ($('mt-sni')) $('mt-sni').value = ex.sni || '';
+    if ($('mt-tok')) $('mt-tok').value = t.token || '';
+    if ($('mt-ir-ip-ov')) $('mt-ir-ip-ov').value = ex.iran_ip_override || '';
+    if ($('mt-fr-ip-ov')) $('mt-fr-ip-ov').value = ex.foreign_ip_override || '';
+    if ($('mt-lbmode')) $('mt-lbmode').value = t.lb_mode || 'none';
+    if ($('mt-viptargets')) $('mt-viptargets').value = t.vip_targets || '';
+    if ($('mt-commit-conf')) $('mt-commit-conf').checked = false;
   } else {
+    _waEditTunOrig = null;
     $('mt-eng').disabled = false;
     $('mt-name').value = '';
     $('mt-cport').value = '3080';
@@ -2327,6 +2437,12 @@ function waOpenTunnelModal(id) {
     if ($('mt-ipmode')) $('mt-ipmode').value = 'v4';
     if ($('mt-preset')) $('mt-preset').value = 'balanced';
     if ($('mt-sni')) $('mt-sni').value = '';
+    if ($('mt-tok')) $('mt-tok').value = '';
+    if ($('mt-ir-ip-ov')) $('mt-ir-ip-ov').value = '';
+    if ($('mt-fr-ip-ov')) $('mt-fr-ip-ov').value = '';
+    if ($('mt-lbmode')) $('mt-lbmode').value = 'none';
+    if ($('mt-viptargets')) $('mt-viptargets').value = '';
+    if ($('mt-commit-conf')) $('mt-commit-conf').checked = false;
     waOnTunEngChange();
   }
   $('mt-smt-prog').classList.add('hidden');
@@ -2347,51 +2463,108 @@ async function waCreateTunnel() {
   }
   const btn = $('mt-save'); btn.disabled = true;
   try {
+    const selEng = $('mt-eng').value;
     const ipMode = ($('mt-ipmode') && $('mt-ipmode').value) || 'v4';
     const preset = ($('mt-preset') && $('mt-preset').value) || 'balanced';
     const sni = ($('mt-sni') && $('mt-sni').value.trim()) || '';
+    const irId = parseInt($('mt-iran').value, 10);
+    const frId = parseInt($('mt-for').value, 10);
+    if (irId === frId) {
+      toast(lang === 'fa' ? 'سرور مبدا و مقصد نمی‌توانند یکسان باشند' : 'Iran and Foreign servers must differ', true);
+      return;
+    }
+    const tr = $('mt-tr').value || 'tcp';
+    const tPort = parseInt($('mt-cport').value || '3080', 10) || 3080;
+    const ports = $('mt-ports').value.trim();
+    const name = $('mt-name').value.trim();
     let r;
     if (id > 0) {
-      r = await api('api/tunnels/' + id, 'PUT', {
-        name: $('mt-name').value.trim(),
-        transport: $('mt-tr').value || 'tcp',
-        ip_mode: ipMode,
-        iran_server_id: parseInt($('mt-iran').value, 10),
-        foreign_server_id: parseInt($('mt-for').value, 10),
-        tunnel_port: parseInt($('mt-cport').value || '3080', 10) || 3080,
-        ports: $('mt-ports').value.trim(),
-        commit_confirmed: true
-      }, 90000);
+      const tok = ($('mt-tok') && $('mt-tok').value.trim()) || '';
+      const irOv = ($('mt-ir-ip-ov') && $('mt-ir-ip-ov').value.trim()) || '';
+      const frOv = ($('mt-fr-ip-ov') && $('mt-fr-ip-ov').value.trim()) || '';
+      const isKernelOrGost = ['gre','ip6gre','ipip','vxlan','wireguard','gost'].includes(selEng);
+      const lbMode = (isKernelOrGost && $('mt-lbmode')) ? $('mt-lbmode').value : 'none';
+      const vipTargets = (isKernelOrGost && $('mt-viptargets')) ? $('mt-viptargets').value.trim() : '';
+      const commitConf = !!($('mt-commit-conf') && $('mt-commit-conf').checked);
+      const engineChanged = !!(_waEditTunOrig && selEng !== _waEditTunOrig.engine);
+
+      if (engineChanged) {
+        const delR = await api('api/tunnels/' + id, 'DELETE');
+        if (!delR || !delR.ok) {
+          toast((delR && delR.error) || (lang === 'fa' ? 'خطا در حذف تانل قبلی برای تغییر موتور' : 'Failed to remove old tunnel for engine switch'), true);
+          return;
+        }
+        r = await api('api/tunnels', 'POST', {
+          name,
+          engine: selEng,
+          transport: tr,
+          iran_server_id: irId,
+          foreign_server_id: frId,
+          tunnel_port: tPort,
+          token: tok,
+          ports,
+          ip_mode: ipMode,
+          preset,
+          sni,
+          iran_ip_override: irOv,
+          foreign_ip_override: frOv,
+          lb_mode: lbMode,
+          vip_targets: vipTargets
+        }, 90000);
+      } else {
+        r = await api('api/tunnels/' + id, 'PUT', {
+          name,
+          transport: tr,
+          ip_mode: ipMode,
+          iran_server_id: irId,
+          foreign_server_id: frId,
+          tunnel_port: tPort,
+          token: tok,
+          ports,
+          lb_mode: lbMode,
+          vip_targets: vipTargets,
+          iran_ip_override: irOv,
+          foreign_ip_override: frOv,
+          override_ips_set: true,
+          commit_confirmed: commitConf
+        }, 90000);
+      }
     } else if (tunCreateMode === 'multihop') {
       r = await api('api/tunnels/multihop', 'POST', {
-        name: $('mt-name').value.trim(),
-        engine: $('mt-eng').value,
-        transport: $('mt-tr').value || 'tcp',
-        iran_server_id: parseInt($('mt-iran').value, 10),
+        name,
+        engine: selEng,
+        transport: tr,
+        iran_server_id: irId,
         relay_server_id: parseInt($('mt-relay').value, 10),
-        foreign_server_id: parseInt($('mt-for').value, 10),
-        tunnel_port: parseInt($('mt-cport').value || '3080', 10) || 3080,
-        ports: $('mt-ports').value.trim(),
+        foreign_server_id: frId,
+        tunnel_port: tPort,
+        ports,
         ip_mode: ipMode,
         preset,
         sni
       }, 90000);
     } else {
       r = await api('api/tunnels', 'POST', {
-        name: $('mt-name').value.trim(),
-        engine: $('mt-eng').value,
-        transport: $('mt-tr').value || 'tcp',
-        iran_server_id: parseInt($('mt-iran').value, 10),
-        foreign_server_id: parseInt($('mt-for').value, 10),
-        tunnel_port: parseInt($('mt-cport').value || '3080', 10) || 3080,
-        ports: $('mt-ports').value.trim(),
+        name,
+        engine: selEng,
+        transport: tr,
+        iran_server_id: irId,
+        foreign_server_id: frId,
+        tunnel_port: tPort,
+        ports,
         ip_mode: ipMode,
         preset,
         sni
       }, 90000);
     }
     if (r && r.ok) {
-      toast(lang === 'fa' ? '✔ تانل با موفقیت ذخیره/اجرا شد' : '✔ Tunnel deployed!');
+      if (id > 0 && r.confirm_token) {
+        toast(lang === 'fa' ? '✔ تغییرات اعمال شد — برای تثبیت تایید کنید' : '✔ Updated — confirm within 60s to keep');
+        waStartTunConfirm(id, r.confirm_token, r.rollback_seconds || 60);
+      } else {
+        waStopTunConfirm();
+        toast(lang === 'fa' ? '✔ تانل با موفقیت ذخیره/اجرا شد' : '✔ Tunnel deployed!');
+      }
       waCloseM('m-tun');
       waLoadTunnels().then(waRefreshTunnelPings);
     } else {

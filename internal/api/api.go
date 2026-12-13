@@ -101,6 +101,8 @@ type Handler struct {
 	tunHealerPeriodic map[int64]time.Time
 	tunHealerInFlight map[int64]bool
 	tunHealerLog      []TunnelHealEvent
+	tunDeletingMu     sync.RWMutex
+	tunDeleting       map[int64]bool
 }
 
 func New(store *db.Store, currentPort string) *Handler {
@@ -127,9 +129,47 @@ func New(store *db.Store, currentPort string) *Handler {
 		tunHealerLast:     map[int64]time.Time{},
 		tunHealerPeriodic: map[int64]time.Time{},
 		tunHealerInFlight: map[int64]bool{},
+		tunDeleting:       map[int64]bool{},
 	}
 	h.loadAgentCertPins()
 	return h
+}
+
+func (h *Handler) markTunnelDeleting(id int64, active bool) {
+	if h == nil || id <= 0 {
+		return
+	}
+	h.tunDeletingMu.Lock()
+	if h.tunDeleting == nil {
+		h.tunDeleting = map[int64]bool{}
+	}
+	if active {
+		h.tunDeleting[id] = true
+	} else {
+		delete(h.tunDeleting, id)
+	}
+	h.tunDeletingMu.Unlock()
+}
+
+func (h *Handler) isTunnelDeleting(id int64) bool {
+	if h == nil || id <= 0 {
+		return false
+	}
+	h.tunDeletingMu.RLock()
+	v := h.tunDeleting[id]
+	h.tunDeletingMu.RUnlock()
+	return v
+}
+
+func (h *Handler) isServerReplacing(serverID int64) bool {
+	if h == nil || serverID <= 0 {
+		return false
+	}
+	h.srvReplaceMu.Lock()
+	j := h.srvReplaceJobs[serverID]
+	running := j != nil && j.Running
+	h.srvReplaceMu.Unlock()
+	return running
 }
 
 
@@ -1607,7 +1647,8 @@ func (h *Handler) handleUpdateServer(w http.ResponseWriter, r *http.Request) {
 			req.Role = "foreign"
 		}
 	}
-	endpointChanged := req.Host != old.Host || req.Port != old.Port
+	hostChanged := req.Host != old.Host
+	endpointChanged := hostChanged || req.Port != old.Port
 	reinstallReset := endpointChanged ||
 		strings.Contains(old.LastError, "HOST KEY CHANGED") ||
 		(old.AuthMode == "peer" && old.Status != "online" && (req.Secret != "" || req.Username != old.Username))
@@ -1615,7 +1656,30 @@ func (h *Handler) handleUpdateServer(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusBadRequest, "SSH password (or Saved Profile) is required when changing the server IP")
 		return
 	}
-	if reinstallReset {
+	if hostChanged {
+		oldSnap := *old
+		if allTuns, terr := h.store.ListTunnels(); terr == nil {
+			var oldTIDs []int64
+			for _, tu := range allTuns {
+				if tu.Status != "deleted" && (tu.IranServerID == id || tu.ForeignServerID == id) {
+					oldTIDs = append(oldTIDs, tu.ID)
+				}
+			}
+			go func(srvSnap db.Server, tids []int64) {
+				for _, tid := range tids {
+					h.cleanupTunnelOnServers(tid, 8*time.Second, &srvSnap)
+				}
+				if srvSnap.AgentPort > 0 {
+					sshclient.SetAgentCertPin(srvSnap.Host, srvSnap.AgentPort, "")
+					h.saveAgentCertPin(srvSnap.Host, srvSnap.AgentPort, "")
+				}
+			}(oldSnap, oldTIDs)
+		} else if old.AgentPort > 0 {
+			sshclient.SetAgentCertPin(old.Host, old.AgentPort, "")
+			h.saveAgentCertPin(old.Host, old.AgentPort, "")
+		}
+		h.invalidateServerBinCache(id)
+	} else if reinstallReset {
 		if old.AgentPort > 0 {
 			sshclient.SetAgentCertPin(old.Host, old.AgentPort, "")
 			h.saveAgentCertPin(old.Host, old.AgentPort, "")
@@ -1741,6 +1805,23 @@ done`
 			remoteNote = " (server unreachable during remote uninstall)"
 		}
 		sshclient.SetAgentCertPin(srv.Host, agentPort, "")
+		if allTuns, terr := h.store.ListTunnels(); terr == nil {
+			for _, tu := range allTuns {
+				if tu.Status == "deleted" || (tu.IranServerID != id && tu.ForeignServerID != id) {
+					continue
+				}
+				h.markTunnelDeleting(tu.ID, true)
+				otherID := tu.ForeignServerID
+				if tu.ForeignServerID == id {
+					otherID = tu.IranServerID
+				}
+				if otherSrv, oerr := h.store.GetServerWithSecret(otherID); oerr == nil && otherSrv != nil {
+					h.cleanupTunnelOnServers(tu.ID, 12*time.Second, otherSrv)
+				}
+				h.clearTunnelRuntimeState(tu.ID, true)
+				h.markTunnelDeleting(tu.ID, false)
+			}
+		}
 		_ = h.store.DeleteTunnelsByServer(id)
 		if err := h.store.DeleteServer(id); err != nil {
 			fail(w, http.StatusInternalServerError, err.Error())

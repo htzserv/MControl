@@ -930,7 +930,10 @@ except Exception:
 					continue
 				}
 				tidInt, err := strconv.ParseInt(tidStr, 10, 64)
-				if err != nil || tidInt <= 0 {
+				if err != nil || tidInt <= 0 || h.isTunnelDeleting(tidInt) {
+					continue
+				}
+				if tu, terr := h.store.GetTunnel(tidInt); terr == nil && tu != nil && (h.isServerReplacing(tu.IranServerID) || h.isServerReplacing(tu.ForeignServerID)) {
 					continue
 				}
 				if h.tunFailStreak[tidInt] >= healerCfg.FailThreshold {
@@ -4144,53 +4147,46 @@ func (h *Handler) handleTunnelAction(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "output": out})
 }
 
-func (h *Handler) handleDeleteTunnel(w http.ResponseWriter, r *http.Request) {
-	id, ok := pathID(w, r)
-	if !ok {
-		return
-	}
-	tun, err := h.store.GetTunnel(id)
-	if err != nil {
-		fail(w, http.StatusNotFound, "tunnel not found")
-		return
-	}
-	iranSrv, _ := h.store.GetServerWithSecret(tun.IranServerID)
-	forSrv, _ := h.store.GetServerWithSecret(tun.ForeignServerID)
-
+func buildTunnelCleanupScript(id int64) string {
 	unit := fmt.Sprintf("mcontrol-tun-%d", id)
 	ifName := fmt.Sprintf("mctun%d", id)
 	vipName := fmt.Sprintf("mcvip%d", id)
 	sitName := fmt.Sprintf("sit_%s", ifName)
 	tag := fmt.Sprintf("mc_tun_%d", id)
-	cleanCmd := fmt.Sprintf(`systemctl disable --now %s.service 2>/dev/null || true
-rm -f /etc/systemd/system/%s.service /etc/mcontrol/tunnels/%s[.-]* 2>/dev/null || true
-ip link del %s 2>/dev/null || true
-ip tunnel del %s 2>/dev/null || true
-ip link del %s 2>/dev/null || true
-ip tunnel del %s 2>/dev/null || true
-ip link del %s 2>/dev/null || true
+	markID := int(100 + (id % 200))
+	return fmt.Sprintf(`systemctl stop %[1]s.service 2>/dev/null || true
+systemctl disable --now %[1]s.service 2>/dev/null || true
+systemctl kill -s SIGKILL %[1]s.service 2>/dev/null || true
+pkill -9 -f '%[1]s([^0-9]|$)' 2>/dev/null || true
+rm -f /etc/systemd/system/%[1]s.service /etc/systemd/system/multi-user.target.wants/%[1]s.service /etc/mcontrol/tunnels/%[1]s[._-]* 2>/dev/null || true
+systemctl daemon-reload 2>/dev/null || true
+systemctl reset-failed %[1]s.service 2>/dev/null || true
+tc qdisc del dev %[2]s root 2>/dev/null || true
+ip link del %[2]s 2>/dev/null || true
+ip tunnel del %[2]s 2>/dev/null || true
+ip -6 tunnel del %[2]s 2>/dev/null || true
+ip link del %[3]s 2>/dev/null || true
+ip tunnel del %[3]s 2>/dev/null || true
+ip -6 tunnel del %[3]s 2>/dev/null || true
+ip link del %[4]s 2>/dev/null || true
+ip rule del fwmark %[6]d table %[6]d 2>/dev/null || true
+ip route flush table %[6]d 2>/dev/null || true
+ip xfrm state deleteall reqid %[7]d 2>/dev/null || true
 for tbl in nat raw mangle filter; do
   for ipt in iptables ip6tables; do
     command -v "$ipt" >/dev/null 2>&1 || continue
-    if "$ipt"-save -t "$tbl" 2>/dev/null | grep -qE "%s([^0-9]|$)"; then
-      "$ipt"-save -t "$tbl" 2>/dev/null | grep -vE "%s([^0-9]|$)" | "$ipt"-restore -w 5 -T "$tbl" 2>/dev/null || true
+    if "$ipt"-save -t "$tbl" 2>/dev/null | grep -qE "%[5]s([^0-9]|$)"; then
+      "$ipt"-save -t "$tbl" 2>/dev/null | grep -vE "%[5]s([^0-9]|$)" | "$ipt"-restore -w 5 -T "$tbl" 2>/dev/null || "$ipt"-save -t "$tbl" 2>/dev/null | grep -vE "%[5]s([^0-9]|$)" | "$ipt"-restore -w 5 2>/dev/null || true
     fi
   done
 done
-systemctl daemon-reload 2>/dev/null || true
-echo "Cleaned."`, unit, unit, unit, ifName, ifName, sitName, sitName, vipName, tag, tag)
+echo "Cleaned."`, unit, ifName, sitName, vipName, tag, markID, id)
+}
 
-	var wg sync.WaitGroup
-	if iranSrv != nil {
-		wg.Add(1)
-		go func() { defer wg.Done(); _ = h.runOnServer(iranSrv, cleanCmd, 20*time.Second) }()
+func (h *Handler) clearTunnelRuntimeState(id int64, deleteSmartPolicy bool) {
+	if h == nil || id <= 0 {
+		return
 	}
-	if forSrv != nil {
-		wg.Add(1)
-		go func() { defer wg.Done(); _ = h.runOnServer(forSrv, cleanCmd, 20*time.Second) }()
-	}
-	wg.Wait()
-
 	h.tunTrafficMu.Lock()
 	delete(h.tunTrafficCache, id)
 	h.tunTrafficMu.Unlock()
@@ -4204,7 +4200,65 @@ echo "Cleaned."`, unit, unit, unit, ifName, ifName, sitName, sitName, vipName, t
 	delete(h.tunHealerPeriodic, id)
 	delete(h.tunHealerInFlight, id)
 	h.tunHealerMu.Unlock()
-	h.deleteSmartFailoverPolicy(id)
+	if deleteSmartPolicy {
+		h.deleteSmartFailoverPolicy(id)
+	}
+}
+
+func (h *Handler) cleanupTunnelOnServers(id int64, timeout time.Duration, servers ...*db.Server) {
+	if h == nil || id <= 0 {
+		return
+	}
+	if timeout <= 0 {
+		timeout = 15 * time.Second
+	}
+	cleanCmd := buildTunnelCleanupScript(id)
+	seen := map[string]bool{}
+	var targets []*db.Server
+	for _, s := range servers {
+		if s == nil {
+			continue
+		}
+		epKey := fmt.Sprintf("%s:%d", strings.ToLower(strings.TrimSpace(s.Host)), s.Port)
+		if epKey == ":0" || seen[epKey] {
+			continue
+		}
+		seen[epKey] = true
+		targets = append(targets, s)
+	}
+	if len(targets) == 0 {
+		return
+	}
+	var wg sync.WaitGroup
+	for _, s := range targets {
+		srv := s
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			_ = h.runOnServer(srv, cleanCmd, timeout)
+		}()
+	}
+	wg.Wait()
+}
+
+func (h *Handler) handleDeleteTunnel(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(w, r)
+	if !ok {
+		return
+	}
+	tun, err := h.store.GetTunnel(id)
+	if err != nil {
+		fail(w, http.StatusNotFound, "tunnel not found")
+		return
+	}
+	h.markTunnelDeleting(id, true)
+	defer h.markTunnelDeleting(id, false)
+
+	iranSrv, _ := h.store.GetServerWithSecret(tun.IranServerID)
+	forSrv, _ := h.store.GetServerWithSecret(tun.ForeignServerID)
+
+	h.cleanupTunnelOnServers(id, 20*time.Second, iranSrv, forSrv)
+	h.clearTunnelRuntimeState(id, true)
 	_ = h.store.DeleteTunnel(id)
 	writeJSON(w, http.StatusOK, map[string]any{"ok": true})
 }
@@ -4742,7 +4796,7 @@ func (h *Handler) StartTunnelWatchdog() {
 			sem := make(chan struct{}, 6)
 			var wg sync.WaitGroup
 			for _, tun := range list {
-				if tun.Status != "active" {
+				if tun.Status != "active" || h.isTunnelDeleting(tun.ID) || h.isServerReplacing(tun.IranServerID) || h.isServerReplacing(tun.ForeignServerID) {
 					continue
 				}
 				t := tun
@@ -5432,7 +5486,7 @@ func (h *Handler) StartTunnelLiveChecker() {
 				}
 				iranIDs := map[int64]bool{}
 				for _, t := range tuns {
-					if t.IranServerID > 0 && t.Status != "deleted" && t.Status != "stopped" {
+					if t.IranServerID > 0 && t.Status != "deleted" && t.Status != "stopped" && !h.isTunnelDeleting(t.ID) && !h.isServerReplacing(t.IranServerID) {
 						iranIDs[t.IranServerID] = true
 					}
 				}
@@ -5599,7 +5653,7 @@ func (h *Handler) checkPeriodicTunnelHeal(t db.Tunnel) {
 }
 
 func (h *Handler) tryAutoHealTunnel(tunnelID int64, reason string, bypassCooldown bool) bool {
-	if h.isStopped() || h.isLicenseTunnelsCut() {
+	if h.isStopped() || h.isLicenseTunnelsCut() || h.isTunnelDeleting(tunnelID) {
 		return false
 	}
 	cfg := h.loadTunnelHealerConfig()
@@ -5630,7 +5684,7 @@ func (h *Handler) tryAutoHealTunnel(tunnelID int64, reason string, bypassCooldow
 	}()
 
 	tun, err := h.store.GetTunnel(tunnelID)
-	if err != nil || tun == nil || tun.Status != "active" {
+	if err != nil || tun == nil || tun.Status != "active" || h.isTunnelDeleting(tunnelID) || h.isServerReplacing(tun.IranServerID) || h.isServerReplacing(tun.ForeignServerID) {
 		return false
 	}
 	iranSrv, errIr := h.store.GetServerWithSecret(tun.IranServerID)
@@ -5780,7 +5834,7 @@ func (h *Handler) verifyTunnelConnectedNow(tunnelID int64) bool {
 // autoHealReplaceViaMSmart benchmarks top Iran-optimized alternative protocols via MSmart
 // and seamlessly replaces the failing tunnel in-place while keeping the EXACT same forwarded ports & ID.
 func (h *Handler) autoHealReplaceViaMSmart(tun *db.Tunnel, iranSrv, forSrv *db.Server, reason string) (bool, string, string, string) {
-	if tun == nil || iranSrv == nil || forSrv == nil || h.isStopped() {
+	if tun == nil || iranSrv == nil || forSrv == nil || h.isStopped() || h.isTunnelDeleting(tun.ID) || h.isServerReplacing(tun.IranServerID) || h.isServerReplacing(tun.ForeignServerID) {
 		return false, "", "", ""
 	}
 	_, portList, perr := normalizePorts(tun.Ports)
@@ -5884,32 +5938,19 @@ func (h *Handler) autoHealReplaceViaMSmart(tun *db.Tunnel, iranSrv, forSrv *db.S
 		newTransport += "@" + bestCand.IPMode
 	}
 
+	// Re-verify tunnel wasn't deleted and server IPs weren't replaced during benchmark
+	curTun, curErr := h.store.GetTunnel(tun.ID)
+	if curErr != nil || curTun == nil || curTun.Status != "active" || h.isTunnelDeleting(tun.ID) || h.isServerReplacing(tun.IranServerID) || h.isServerReplacing(tun.ForeignServerID) {
+		return false, "", "", ""
+	}
+	curIr, _ := h.store.GetServerWithSecret(curTun.IranServerID)
+	curFr, _ := h.store.GetServerWithSecret(curTun.ForeignServerID)
+	if curIr == nil || curFr == nil || curIr.Host != iranSrv.Host || curFr.Host != forSrv.Host {
+		return false, "", "", ""
+	}
+
 	// Clean old engine unit, interfaces & iptables cleanly before deploying replacement on same ID & ports
-	oldU := fmt.Sprintf("mcontrol-tun-%d", tun.ID)
-	oldIf := fmt.Sprintf("mctun%d", tun.ID)
-	oldVip := fmt.Sprintf("mcvip%d", tun.ID)
-	oldTag := fmt.Sprintf("mc_tun_%d", tun.ID)
-	cleanOld := fmt.Sprintf(`systemctl disable --now %[1]s.service 2>/dev/null || true
-rm -f /etc/systemd/system/%[1]s.service /etc/mcontrol/tunnels/%[1]s[.-]* 2>/dev/null || true
-ip link del %[2]s 2>/dev/null || true
-ip tunnel del %[2]s 2>/dev/null || true
-ip link del sit_%[2]s 2>/dev/null || true
-ip tunnel del sit_%[2]s 2>/dev/null || true
-ip link del %[3]s 2>/dev/null || true
-for tbl in nat raw mangle filter; do
-  for ipt in iptables ip6tables; do
-    command -v "$ipt" >/dev/null 2>&1 || continue
-    if "$ipt"-save -t "$tbl" 2>/dev/null | grep -qE "%[4]s([^0-9]|$)"; then
-      "$ipt"-save -t "$tbl" 2>/dev/null | grep -vE "%[4]s([^0-9]|$)" | "$ipt"-restore -w 5 -T "$tbl" 2>/dev/null || true
-    fi
-  done
-done
-`, oldU, oldIf, oldVip, oldTag)
-	var cwg sync.WaitGroup
-	cwg.Add(2)
-	go func() { defer cwg.Done(); _ = h.runOnServer(iranSrv, cleanOld, 15*time.Second) }()
-	go func() { defer cwg.Done(); _ = h.runOnServer(forSrv, cleanOld, 15*time.Second) }()
-	cwg.Wait()
+	h.cleanupTunnelOnServers(tun.ID, 15*time.Second, iranSrv, forSrv)
 
 	updated := *tun
 	updated.Engine = bestCand.Engine

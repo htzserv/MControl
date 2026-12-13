@@ -12922,6 +12922,10 @@ body[data-palette="amoled"]:not(.light-mode) #mc-cmd-box {
   background: rgba(250, 204, 21, .18);
   color: #facc15;
 }
+.m4-bt-sec-cnt.is-muted {
+  background: rgba(148, 163, 184, .14);
+  color: var(--muted);
+}
 .setup-sec-hdr {
   display: flex;
   align-items: center;
@@ -24115,12 +24119,12 @@ function renderSetupVersionList() {
     { key: 'kernel', lbl: 'Kernel GRE', ok: !!st.kernel, cur: st.kernel ? (fa ? 'فعال' : 'Enabled') : '', lat: fa ? 'ماژول کرنل' : 'Kernel Module', cmpSkip: true, act: "runSetupAction('kernel')" }
   ];
   const prereqRows = [
-    { key: 'curl', lbl: 'curl', ok: !!st.curl, cur: sv.curl || '', lat: mv.curl || (fa ? 'استاتیک / سیستم' : 'Static / OS'), cmpSkip: !mv.curl, act: "runSetupAction('engine','curl')" },
-    { key: 'unzip', lbl: 'unzip', ok: !!st.unzip, cur: sv.unzip || '', lat: mv.unzip || '6.00', cmpSkip: !mv.unzip, act: "runSetupAction('engine','unzip')" },
+    { key: 'curl', lbl: 'curl', ok: !!st.curl, cur: sv.curl || '', lat: mv.curl || (fa ? 'استاتیک / سیستم' : 'Static / OS'), cmpSkip: true, act: "runSetupAction('engine','curl')" },
+    { key: 'unzip', lbl: 'unzip', ok: !!st.unzip, cur: sv.unzip || '', lat: mv.unzip || '6.00', cmpSkip: true, act: "runSetupAction('engine','unzip')" },
     { key: 'apt', lbl: 'APT', ok: !!st.apt, cur: sv.apt || '', lat: fa ? 'مدیر بسته سیستم' : 'OS Package Mgr', cmpSkip: true, act: "runSetupAction('engine','apt')" },
-    { key: 'jq', lbl: 'jq', ok: !!st.jq, cur: sv.jq || '', lat: mv.jq || '', act: "runSetupAction('engine','jq')" },
-    { key: 'iperf3', lbl: 'iperf3', ok: !!st.iperf3, cur: sv.iperf3 || '', lat: mv.iperf3 || (fa ? 'بسته سیستم' : 'OS / Bundle'), cmpSkip: !mv.iperf3, act: "runSetupAction('engine','iperf3')" },
-    { key: 'speedtest', lbl: 'Speedtest', ok: !!st.speedtest, cur: sv.speedtest || '', lat: mv.speedtest || '1.2.0', act: "runSetupAction('engine','speedtest')" }
+    { key: 'jq', lbl: 'jq', ok: !!st.jq, cur: sv.jq || '', lat: mv.jq || '', cmpSkip: true, act: "runSetupAction('engine','jq')" },
+    { key: 'iperf3', lbl: 'iperf3', ok: !!st.iperf3, cur: sv.iperf3 || '', lat: mv.iperf3 || (fa ? 'بسته سیستم' : 'OS / Bundle'), cmpSkip: true, act: "runSetupAction('engine','iperf3')" },
+    { key: 'speedtest', lbl: 'Speedtest', ok: !!st.speedtest, cur: sv.speedtest || '', lat: mv.speedtest || '1.2.0', cmpSkip: true, act: "runSetupAction('engine','speedtest')" }
   ];
 
   const head = `<div class="setup-ver-head">
@@ -39256,10 +39260,11 @@ async function m4RunOneServerBgUpdate(s, rowRef, modeAction, singleEngine) {
   let diffEngines = [];
   if (runAction === 'update' && typeof M4_BIN_STATUS !== 'undefined' && M4_BIN_STATUS[sid]) {
     const st = M4_BIN_STATUS[sid];
+    const coreSet = new Set(['backhaul', 'xray', 'rathole', 'paqet', 'realm', 'gost']);
     const seenE = new Set();
     [].concat(st.outdated || [], st.missing || []).forEach(k => {
       const ek = String(k || '').trim().toLowerCase();
-      if (ek && !seenE.has(ek)) { seenE.add(ek); diffEngines.push(ek); }
+      if (ek && coreSet.has(ek) && !seenE.has(ek)) { seenE.add(ek); diffEngines.push(ek); }
     });
   }
 
@@ -39777,6 +39782,7 @@ function renderM4BinTipContent(id) {
   }
 
   const outSet = new Set((st && st.outdated) || []);
+  const prereqSet = new Set(['curl', 'unzip', 'apt', 'jq', 'iperf3', 'speedtest']);
   const engineItems = [
     ['backhaul', 'Backhaul'],
     ['xray', 'Xray Core'],
@@ -39829,12 +39835,13 @@ function renderM4BinTipContent(id) {
     }
 
     const inst = !!(st && st.installed && st.installed[k]);
+    const isPrereq = prereqSet.has(k);
     const cur = (st && st.versions && st.versions[k]) ? st.versions[k] : '';
     const lv = lat[k] || '';
-    const isOld = outSet.has(k) || (k === 'backhaul' && !inst);
+    const isOld = !isPrereq && (outSet.has(k) || (k === 'backhaul' && !inst));
     const dotCls = isOld ? 'old' : (inst ? 'ok' : 'miss');
     const canInstallOne = (!isRun && (!inst || isOld));
-    if (canInstallOne && k !== 'agent') installableCnt++;
+    if (canInstallOne && !isPrereq && k !== 'agent') installableCnt++;
 
     let verHtml = '';
     if (!inst) {
@@ -39865,15 +39872,13 @@ function renderM4BinTipContent(id) {
   const preOkCnt = prereqItems.filter(([k]) => !!(st && st.installed && st.installed[k])).length;
   const preNeedsAction = prereqItems.some(([k]) => {
     const ls = liveEngMap[k];
-    if (isRun && ls && (ls.state === 'installing' || ls.state === 'failed')) return true;
-    const inst = !!(st && st.installed && st.installed[k]);
-    return !inst || outSet.has(k);
+    return !!(isRun && ls && (ls.state === 'installing' || ls.state === 'failed'));
   });
   const uSec = (window._m4BinSecUser && window._m4BinSecUser[sid]) ? window._m4BinSecUser[sid] : {};
   const engOpen = (typeof uSec.eng === 'boolean') ? uSec.eng : true;
   const preOpen = (typeof uSec.pre === 'boolean') ? uSec.pre : preNeedsAction;
   const engHdr = `<div class="m4-bt-sec-hdr is-tog${engOpen ? '' : ' is-collapsed'}" onclick="event.stopPropagation(); toggleM4BinTipSec('eng', ${id}, ${engOpen})"><span>${fa ? 'هسته‌ها و موتورها' : 'Engines & Cores'}</span><span class="m4-bt-sec-r"><span class="m4-bt-sec-cnt ${engOkCnt === engineItems.length ? 'is-ok' : 'is-warn'}">${engOkCnt}/${engineItems.length}</span><span class="m4-bt-chev">▾</span></span></div>`;
-  const preHdr = `<div class="m4-bt-sec-hdr is-tog${preOpen ? '' : ' is-collapsed'}" onclick="event.stopPropagation(); toggleM4BinTipSec('pre', ${id}, ${preOpen})"><span>${fa ? 'پیش‌نیازها' : 'Prerequisites'}</span><span class="m4-bt-sec-r"><span class="m4-bt-sec-cnt ${preOkCnt === prereqItems.length ? 'is-ok' : 'is-warn'}">${preOkCnt}/${prereqItems.length}</span><span class="m4-bt-chev">▾</span></span></div>`;
+  const preHdr = `<div class="m4-bt-sec-hdr is-tog${preOpen ? '' : ' is-collapsed'}" onclick="event.stopPropagation(); toggleM4BinTipSec('pre', ${id}, ${preOpen})"><span>${fa ? 'پیش‌نیازها' : 'Prerequisites'}</span><span class="m4-bt-sec-r"><span class="m4-bt-sec-cnt ${preOkCnt === prereqItems.length ? 'is-ok' : 'is-muted'}">${preOkCnt}/${prereqItems.length}</span><span class="m4-bt-chev">▾</span></span></div>`;
   const rows = engHdr + `<div class="m4-bt-sec-body${engOpen ? '' : ' is-collapsed'}">` + engineItems.map(renderTipRow).join('') + `</div>` +
     preHdr + `<div class="m4-bt-sec-body${preOpen ? '' : ' is-collapsed'}">` + prereqItems.map(renderTipRow).join('') + `</div>`;
 
