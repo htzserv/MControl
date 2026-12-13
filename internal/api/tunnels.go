@@ -5505,8 +5505,9 @@ func (h *Handler) recordTunnelHealEvent(ev TunnelHealEvent) {
 		cur = cur[:40]
 	}
 	h.tunHealerLog = cur
+	b, err := json.Marshal(cur)
 	h.tunHealerMu.Unlock()
-	if b, err := json.Marshal(cur); err == nil {
+	if err == nil {
 		_ = h.store.SetSetting("tunnel_healer_log", string(b))
 	}
 }

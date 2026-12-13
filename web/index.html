@@ -30435,8 +30435,12 @@ function cloneMonitor(id) {
 
 async function saveMonitor() {
   const id = parseInt($('mn-id').value || '0', 10);
+  const existing = id ? (MONITORS || []).find(x => +x.id === +id) : null;
   if ($('mn-type') && $('mn-type').value === 'tunnel') onMonTunnelPick();
   const tid = ($('mn-type') && $('mn-type').value === 'tunnel' && $('mn-tun-pick')) ? (parseInt($('mn-tun-pick').value || '0', 10) || 0) : ($('mn-tun') ? (parseInt($('mn-tun').value || '0', 10) || 0) : 0);
+  const linkedServerId = (!id && _mnUseOwnSrv && $('mn-srv-pick'))
+    ? (parseInt($('mn-srv-pick').value || '0', 10) || 0)
+    : (existing ? (existing.linked_server_id || 0) : 0);
   const intRaw = Math.max(1, parseInt($('mn-int').value || '10', 10) || 10);
   const intUnit = ($('mn-int-unit') && $('mn-int-unit').value) || 'sec';
   const intervalSec = Math.min(86400, Math.max(1, intUnit === 'min' ? intRaw * 60 : intRaw));
@@ -30453,11 +30457,12 @@ async function saveMonitor() {
     latency_warn_ms: 0,
     repeat_alert_min: $('mn-repeat') ? (parseInt($('mn-repeat').value || '0', 10) || 0) : 3,
     probe_from: $('mn-probe').value,
+    linked_server_id: linkedServerId,
     linked_tunnel_id: tid,
-    auto_heal: 'none',
+    auto_heal: (existing && existing.auto_heal) ? existing.auto_heal : 'none',
     is_public: $('mn-pub').checked,
     public_name: $('mn-pubname') ? $('mn-pubname').value.trim() : '',
-    enabled: true
+    enabled: existing ? !!existing.enabled : true
   };
   const r = id ? await api('api/monitors/' + id, 'PUT', payload) : await api('api/monitors', 'POST', payload);
   if (r.ok) { toast(r.message || 'Saved!'); closeModal('mon-edit-modal'); setTimeout(loadMonitorsTab, 400); }

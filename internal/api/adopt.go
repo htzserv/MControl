@@ -363,7 +363,7 @@ func parseMControlScan(out string, srv *db.Server) []DetectedMCTunnel {
 	}
 	// Build kernel tunnel origID -> live remote peer IP from ip tunnel / ip link / wg show
 	liveKernelPeerByID := map[int64]string{}
-	mcLiveIfRe := regexp.MustCompile(`(?:sit_)?mctun(\d+)`)
+	mcLiveIfRe := regexp.MustCompile(`\b(?:sit_)?mctun(\d+)\b`)
 	for _, il := range ipTunLines {
 		im := mcLiveIfRe.FindStringSubmatch(il)
 		if len(im) != 2 {

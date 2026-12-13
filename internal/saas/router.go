@@ -44,7 +44,8 @@ func isHostOnlyEndpoint(method, path string) bool {
 		path == "/api/setup/sync-master" ||
 		path == "/api/settings/address" ||
 		path == "/api/users/viewer" ||
-		path == "/api/backup/restore" ||
+		strings.HasPrefix(path, "/api/backup/restore") ||
+		strings.HasPrefix(path, "/api/cert/") ||
 		path == "/api/setup/restore" ||
 		path == "/api/setup/inspect-backup" {
 		return true
@@ -270,7 +271,7 @@ func (m *Manager) requireSuperAdmin(r *http.Request) (string, bool) {
 		return "", false
 	}
 	u, ok := m.primary.VerifyToken(tok)
-	if !ok || strings.HasPrefix(u, "viewer:") {
+	if !ok || strings.HasPrefix(u, "viewer:") || strings.HasPrefix(u, "operator:") {
 		return "", false
 	}
 	return u, true
@@ -331,6 +332,8 @@ func (m *Manager) handleSaaS(w http.ResponseWriter, r *http.Request) {
 		role := "superadmin"
 		if strings.HasPrefix(u, "viewer:") {
 			role = "viewer"
+		} else if strings.HasPrefix(u, "operator:") {
+			role = "operator"
 		}
 		writeJSON(w, http.StatusOK, map[string]any{
 			"ok":              true,

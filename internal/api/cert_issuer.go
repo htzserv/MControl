@@ -334,7 +334,7 @@ func (h *Handler) issueCertViaHTTP01(domain, email, proxyURL string, useProxy bo
 	}
 	proxyEnv := ""
 	if useProxy && proxyURL != "" {
-		proxyEnv = fmt.Sprintf("export HTTPS_PROXY=%s HTTP_PROXY=%s ALL_PROXY=%s https_proxy=%s http_proxy=%s all_proxy=%s",
+		proxyEnv = fmt.Sprintf("export HTTPS_PROXY=%s HTTP_PROXY=%s ALL_PROXY=%s https_proxy=%s http_proxy=%s all_proxy=%s NO_PROXY='127.0.0.1,localhost' no_proxy='127.0.0.1,localhost'",
 			sshclient.ShQuote(proxyURL), sshclient.ShQuote(proxyURL), sshclient.ShQuote(proxyURL),
 			sshclient.ShQuote(proxyURL), sshclient.ShQuote(proxyURL), sshclient.ShQuote(proxyURL))
 	}
@@ -512,7 +512,7 @@ func (h *Handler) issueCertViaDNS01(domain, email, prov, zoneID, zoneName string
 
 	proxyEnv := ""
 	if useProxy && proxyURL != "" {
-		proxyEnv = fmt.Sprintf("export HTTPS_PROXY=%s HTTP_PROXY=%s ALL_PROXY=%s https_proxy=%s http_proxy=%s all_proxy=%s",
+		proxyEnv = fmt.Sprintf("export HTTPS_PROXY=%s HTTP_PROXY=%s ALL_PROXY=%s https_proxy=%s http_proxy=%s all_proxy=%s NO_PROXY='127.0.0.1,localhost' no_proxy='127.0.0.1,localhost'",
 			sshclient.ShQuote(proxyURL), sshclient.ShQuote(proxyURL), sshclient.ShQuote(proxyURL),
 			sshclient.ShQuote(proxyURL), sshclient.ShQuote(proxyURL), sshclient.ShQuote(proxyURL))
 	}
@@ -564,11 +564,11 @@ func (h *Handler) issueCertViaDNS01(domain, email, prov, zoneID, zoneName string
 	cleanHook := filepath.Join(dir, "mc-acme-clean.sh")
 	authSh := fmt.Sprintf(`#!/usr/bin/env bash
 set -e
-curl -fsS -X POST "http://%s/hook" -H "Content-Type: application/json" \
+curl --noproxy '*' -fsS -X POST "http://%s/hook" -H "Content-Type: application/json" \
   -d "{\"action\":\"present\",\"domain\":\"${CERTBOT_DOMAIN}\",\"value\":\"${CERTBOT_VALIDATION}\"}"
 `, hookAddr)
 	cleanSh := fmt.Sprintf(`#!/usr/bin/env bash
-curl -fsS -X POST "http://%s/hook" -H "Content-Type: application/json" \
+curl --noproxy '*' -fsS -X POST "http://%s/hook" -H "Content-Type: application/json" \
   -d "{\"action\":\"cleanup\",\"domain\":\"${CERTBOT_DOMAIN}\",\"value\":\"${CERTBOT_VALIDATION}\"}" || true
 `, hookAddr)
 	_ = os.WriteFile(authHook, []byte(authSh), 0700)
@@ -606,7 +606,7 @@ if ! command -v certbot >/dev/null 2>&1; then
   fi
 fi
 ensure_socks_support
-certbot certonly --manual --preferred-challenges dns --non-interactive --agree-tos --email "$MAIL" -d "$DOM" \
+certbot certonly --manual --preferred-challenges dns --non-interactive --agree-tos --keep-until-expiring --email "$MAIL" -d "$DOM" \
   --manual-auth-hook %s --manual-cleanup-hook %s
 cp -f "/etc/letsencrypt/live/$DOM/fullchain.pem" "$CRT"
 cp -f "/etc/letsencrypt/live/$DOM/privkey.pem" "$KEY"

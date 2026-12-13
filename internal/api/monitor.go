@@ -298,6 +298,15 @@ func (h *Handler) runMonitorProbe(m *db.Monitor) probeOutcome {
 	if m.IntervalSec >= 2 && m.IntervalSec < timeoutSec {
 		timeoutSec = m.IntervalSec
 	}
+	if m.Status == "down" || (m.FailStreak > 0 && m.FailStreak < m.Retries) {
+		if !strings.HasPrefix(m.ProbeFrom, "server:") && !strings.EqualFold(strings.TrimSpace(m.Type), "tunnel") {
+			if timeoutSec > 4 {
+				timeoutSec = 4
+			}
+		} else if timeoutSec > 5 {
+			timeoutSec = 5
+		}
+	}
 	timeout := time.Duration(timeoutSec) * time.Second
 	start := time.Now()
 	out := probeOutcome{SSLDays: -1}
@@ -332,10 +341,8 @@ func (h *Handler) runMonitorProbe(m *db.Monitor) probeOutcome {
 			peerIP := strings.TrimSpace(tun.Subnet) + ".2"
 			probeCmd = fmt.Sprintf(`if ! systemctl is-active --quiet %s 2>/dev/null; then echo "TUN_DOWN|service inactive"; exit 0; fi
 OUT=$(ping -4 -I %s -c 2 -i 0.2 -W 2 %s 2>/dev/null || ping -4 -c 2 -i 0.2 -W 2 %s 2>/dev/null || true)
-MS=$(printf '%%s
-' "$OUT" | awk -F'/' '/min\/avg\/max/{print $5; exit}')
-[ -z "$MS" ] && MS=$(printf '%%s
-' "$OUT" | sed -n 's/.*time=\([0-9.]*\).*//p' | head -n1)
+MS=$(printf '%%s\n' "$OUT" | awk -F'/' '/min\/avg\/max/{print $5; exit}')
+[ -z "$MS" ] && MS=$(printf '%%s\n' "$OUT" | sed -n 's/.*time=\([0-9.]*\).*/\1/p' | head -n1)
 if [ -n "$MS" ]; then echo "TUN_UP|$MS"; else echo "TUN_DOWN|no peer reply (%s)"; fi`,
 				sshclient.ShQuote(unit), sshclient.ShQuote(ifName), sshclient.ShQuote(peerIP), sshclient.ShQuote(peerIP), peerIP)
 		} else {
@@ -343,7 +350,7 @@ if [ -n "$MS" ]; then echo "TUN_UP|$MS"; else echo "TUN_DOWN|no peer reply (%s)"
 			probeCmd = fmt.Sprintf(`if ! systemctl is-active --quiet %s 2>/dev/null; then echo "TUN_DOWN|service inactive"; exit 0; fi
 EST=$(ss -Htn state established "( sport = :%d or dport = :%d )" 2>/dev/null | wc -l | tr -d '[:space:]')
 if [ "${EST:-0}" -gt 0 ] 2>/dev/null; then
-  RTT=$(ss -Hti state established "( sport = :%d or dport = :%d )" 2>/dev/null | sed -nE 's/.*rtt:([0-9.]+).*//p' | head -n1)
+  RTT=$(ss -Hti state established "( sport = :%d or dport = :%d )" 2>/dev/null | sed -nE 's/.*rtt:([0-9.]+).*/\1/p' | head -n1)
   echo "TUN_UP|${RTT:-1}"
 else
   UDP_OK=$(ss -Hun "( sport = :%d or dport = :%d )" 2>/dev/null | wc -l | tr -d '[:space:]')
@@ -660,9 +667,14 @@ func (h *Handler) executeMonitorCheck(m *db.Monitor) {
 	cfg := h.loadUptimeCfg()
 	// Transition: UP/pending -> DOWN
 	if newStatus == "down" && prevStatus != "down" {
+		h.monMu.Lock()
+		if h.monDownLastAlert == nil {
+			h.monDownLastAlert = map[int64]int64{}
+		}
+		h.monDownLastAlert[m.ID] = now
+		h.monMu.Unlock()
 		_ = h.store.AddIncident(m.ID, m.Name, "down", res.Msg, 0)
-		msg := fmt.Sprintf("🔴 <b>MONITOR DOWN — %s</b>\n• Target: <code>%s</code>",
-			h.monitorTitleWithFlag(m), html.EscapeString(m.Target))
+		msg := fmt.Sprintf("🔴 <b>%s — DOWN</b>", h.monitorTitleWithFlag(m))
 		_ = h.sendUptimeTelegram(msg)
 
 		// Optional Auto-Heal: restart linked tunnel
@@ -670,36 +682,55 @@ func (h *Handler) executeMonitorCheck(m *db.Monitor) {
 			go h.autoHealLinkedTunnel(m.ID, m.Name, m.LinkedTunnelID)
 		}
 	} else if newStatus == "down" && prevStatus == "down" && m.RepeatAlertMin > 0 {
-		// Heartbeat-based repeat DOWN alert: resend every N consecutive failed heartbeats while DOWN
+		// Repeat DOWN alert spaced by configured interval * RepeatAlertMin heartbeats,
+		// while DOWN monitors keep probing every 5s for fast recovery detection.
 		repBeats := m.RepeatAlertMin
 		if repBeats > 1000 {
 			repBeats = 1000
 		}
-		minRet := m.Retries
-		if minRet < 1 {
-			minRet = 1
+		baseIv := int64(m.IntervalSec)
+		if baseIv < 5 {
+			baseIv = 5
 		}
-		beatsSinceDown := failStreak - minRet
-		if beatsSinceDown > 0 && beatsSinceDown%repBeats == 0 {
+		repeatEverySec := int64(repBeats) * baseIv
+		h.monMu.Lock()
+		if h.monDownLastAlert == nil {
+			h.monDownLastAlert = map[int64]int64{}
+		}
+		lastAlertAt := h.monDownLastAlert[m.ID]
+		if lastAlertAt == 0 {
+			lastAlertAt = downSince
+		}
+		shouldRepeat := lastAlertAt > 0 && now-lastAlertAt >= repeatEverySec
+		if shouldRepeat {
+			h.monDownLastAlert[m.ID] = now
+		}
+		h.monMu.Unlock()
+		if shouldRepeat {
 			dur := int64(0)
 			if downSince > 0 && now > downSince {
 				dur = now - downSince
 			}
-			msg := fmt.Sprintf("🔴 <b>MONITOR STILL DOWN — %s</b>\n• Target: <code>%s</code>\n• Down For: <b>%s</b>",
-				h.monitorTitleWithFlag(m), html.EscapeString(m.Target), formatDurationHuman(dur))
+			msg := fmt.Sprintf("🔴 <b>%s — DOWN</b>\n• Downtime: <b>%s</b>",
+				h.monitorTitleWithFlag(m), formatDurationHuman(dur))
 			_ = h.sendUptimeTelegram(msg)
 		}
 	}
 
 	// Transition: DOWN -> UP (Recovered!)
 	if newStatus == "up" && prevStatus == "down" {
+		h.monMu.Lock()
+		delete(h.monDownLastAlert, m.ID)
+		h.monMu.Unlock()
 		dur := int64(0)
 		if downSince > 0 && now > downSince {
 			dur = now - downSince
 		}
 		_ = h.store.AddIncident(m.ID, m.Name, "up", fmt.Sprintf("Recovered after %s (%dms)", formatDurationHuman(dur), res.LatencyMs), dur)
-		msg := fmt.Sprintf("🟢 <b>MONITOR RECOVERED — %s</b>\n• Target: <code>%s</code>\n• Latency: <b>%d ms</b>\n• Downtime Duration: <b>%s</b>",
-			h.monitorTitleWithFlag(m), html.EscapeString(m.Target), res.LatencyMs, formatDurationHuman(dur))
+		msg := fmt.Sprintf("🟢 <b>%s — UP</b>", h.monitorTitleWithFlag(m))
+		if dur > 0 {
+			msg += fmt.Sprintf("\n• Downtime: <b>%s</b>", formatDurationHuman(dur))
+		}
 		_ = h.sendUptimeTelegram(msg)
 	}
 
@@ -752,6 +783,25 @@ func (h *Handler) autoHealLinkedTunnel(monID int64, monName string, tunnelID int
 	_ = h.sendUptimeTelegram(fmt.Sprintf("🛠 <b>AUTO-HEAL TRIGGERED</b>\nMonitor <b>%s</b> restarted linked tunnel <b>%s</b> on both nodes.", html.EscapeString(monName), html.EscapeString(tun.Name)))
 }
 
+func (h *Handler) acquireMonitorFlight(id int64) bool {
+	h.monMu.Lock()
+	defer h.monMu.Unlock()
+	if h.monInFlight == nil {
+		h.monInFlight = map[int64]bool{}
+	}
+	if h.monInFlight[id] {
+		return false
+	}
+	h.monInFlight[id] = true
+	return true
+}
+
+func (h *Handler) releaseMonitorFlight(id int64) {
+	h.monMu.Lock()
+	delete(h.monInFlight, id)
+	h.monMu.Unlock()
+}
+
 func (h *Handler) StartMonitorDaemon() {
 	go func() {
 		lastPrune := time.Now()
@@ -773,23 +823,18 @@ func (h *Handler) StartMonitorDaemon() {
 					if waitSec < 1 {
 						waitSec = 10
 					}
-					// Fast re-check on failure: when a check fails and retries remain, re-probe promptly (<=10s)
-					if m.FailStreak > 0 && m.FailStreak < m.Retries && waitSec > 10 {
-						waitSec = 10
+					// Fast re-check during retries before DOWN and every <=5s while DOWN for instant UP recovery.
+					if (m.FailStreak > 0 && m.FailStreak < m.Retries) || m.Status == "down" {
+						if waitSec > 5 {
+							waitSec = 5
+						}
 					}
 					if now-m.LastCheckAt < waitSec {
 						continue
 					}
-					h.monMu.Lock()
-					if h.monInFlight == nil {
-						h.monInFlight = map[int64]bool{}
-					}
-					if h.monInFlight[m.ID] {
-						h.monMu.Unlock()
+					if !h.acquireMonitorFlight(m.ID) {
 						continue
 					}
-					h.monInFlight[m.ID] = true
-					h.monMu.Unlock()
 					monCopy := m
 					go func(mc db.Monitor) {
 						sem <- struct{}{}
@@ -798,9 +843,7 @@ func (h *Handler) StartMonitorDaemon() {
 								log.Printf("[monitor] panic on %s: %v", mc.Name, rec)
 							}
 							<-sem
-							h.monMu.Lock()
-							delete(h.monInFlight, mc.ID)
-							h.monMu.Unlock()
+							h.releaseMonitorFlight(mc.ID)
 						}()
 						h.executeMonitorCheck(&mc)
 					}(monCopy)
@@ -944,7 +987,13 @@ func (h *Handler) handleMonitorCreate(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	m.ID = id
-	go h.executeMonitorCheck(&m)
+	go func(mc db.Monitor) {
+		if !h.acquireMonitorFlight(mc.ID) {
+			return
+		}
+		defer h.releaseMonitorFlight(mc.ID)
+		h.executeMonitorCheck(&mc)
+	}(m)
 	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "id": id, "message": "Monitor created & probing started."})
 }
 
@@ -1005,6 +1054,10 @@ func (h *Handler) handleMonitorDelete(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusInternalServerError, err.Error())
 		return
 	}
+	h.monMu.Lock()
+	delete(h.monDownLastAlert, id)
+	delete(h.monSSLAlerted, id)
+	h.monMu.Unlock()
 	writeJSON(w, http.StatusOK, map[string]any{"ok": true})
 }
 
@@ -1018,7 +1071,20 @@ func (h *Handler) handleMonitorCheckNow(w http.ResponseWriter, r *http.Request) 
 		fail(w, http.StatusNotFound, "monitor not found")
 		return
 	}
-	h.executeMonitorCheck(m)
+	if h.acquireMonitorFlight(id) {
+		defer h.releaseMonitorFlight(id)
+		h.executeMonitorCheck(m)
+	} else {
+		for i := 0; i < 10; i++ {
+			time.Sleep(300 * time.Millisecond)
+			h.monMu.Lock()
+			busy := h.monInFlight[id]
+			h.monMu.Unlock()
+			if !busy {
+				break
+			}
+		}
+	}
 	updated, _ := h.store.GetMonitor(id)
 	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "monitor": updated})
 }
@@ -1055,7 +1121,7 @@ func (h *Handler) handleMonitorImport(w http.ResponseWriter, r *http.Request) {
 			if p == 443 {
 				return "http", "https://" + urlHost
 			}
-			return "http", "https://" + urlHost
+			return "http", fmt.Sprintf("https://%s:%d", urlHost, p)
 		case "http":
 			if p <= 0 || p > 65535 {
 				p = 80
@@ -1063,7 +1129,7 @@ func (h *Handler) handleMonitorImport(w http.ResponseWriter, r *http.Request) {
 			if p == 80 {
 				return "http", "http://" + urlHost
 			}
-			return "http", "http://" + urlHost
+			return "http", fmt.Sprintf("http://%s:%d", urlHost, p)
 		case "tcp":
 			if p <= 0 || p > 65535 {
 				p = fallbackPort
@@ -1123,7 +1189,13 @@ func (h *Handler) handleMonitorImport(w http.ResponseWriter, r *http.Request) {
 				if id, err := h.store.AddMonitor(m); err == nil {
 					m.ID = id
 					added++
-					go h.executeMonitorCheck(m)
+					go func(mc db.Monitor) {
+						if !h.acquireMonitorFlight(mc.ID) {
+							return
+						}
+						defer h.releaseMonitorFlight(mc.ID)
+						h.executeMonitorCheck(&mc)
+					}(*m)
 				}
 			}
 		}
@@ -1155,7 +1227,13 @@ func (h *Handler) handleMonitorImport(w http.ResponseWriter, r *http.Request) {
 			if id, err := h.store.AddMonitor(m); err == nil {
 				m.ID = id
 				added++
-				go h.executeMonitorCheck(m)
+				go func(mc db.Monitor) {
+					if !h.acquireMonitorFlight(mc.ID) {
+						return
+					}
+					defer h.releaseMonitorFlight(mc.ID)
+					h.executeMonitorCheck(&mc)
+				}(*m)
 			}
 		}
 	}

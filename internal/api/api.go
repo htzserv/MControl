@@ -74,10 +74,11 @@ type Handler struct {
 	benchMu       sync.Mutex
 	benchJob      BenchJob
 	benchStop     bool
-	monMu         sync.Mutex
-	monInFlight   map[int64]bool
-	monSSLAlerted  map[int64]time.Time
-	monLatAlerted  map[int64]time.Time
+	monMu            sync.Mutex
+	monInFlight      map[int64]bool
+	monSSLAlerted    map[int64]time.Time
+	monLatAlerted    map[int64]time.Time
+	monDownLastAlert map[int64]int64
 	lic             *license.Client
 	licTunMu        sync.Mutex
 	binCacheMu      sync.Mutex
@@ -110,9 +111,10 @@ func New(store *db.Store, currentPort string) *Handler {
 		stopCh:        make(chan struct{}),
 		tgRT:          newTgRuntime(),
 		benchJob:      BenchJob{Logs: []string{}, Results: []BenchResult{}},
-		monInFlight:   map[int64]bool{},
-		monSSLAlerted: map[int64]time.Time{},
-		monLatAlerted:   map[int64]time.Time{},
+		monInFlight:      map[int64]bool{},
+		monSSLAlerted:    map[int64]time.Time{},
+		monLatAlerted:    map[int64]time.Time{},
+		monDownLastAlert: map[int64]int64{},
 		lic:             license.NewClient(store),
 		binStatusCache:  map[int64]ServerBinInfo{},
 		liveSetupJobs:   map[int64]*ServerLiveSetupJob{},
@@ -268,8 +270,36 @@ func (h *Handler) sign(payload string) string {
 	return hex.EncodeToString(mac.Sum(nil))
 }
 
+func (h *Handler) rolePasswordTag(username string) (string, bool) {
+	role := ""
+	bareUser := ""
+	switch {
+	case strings.HasPrefix(username, "viewer:"):
+		role = "viewer"
+		bareUser = strings.TrimPrefix(username, "viewer:")
+	case strings.HasPrefix(username, "operator:"):
+		role = "operator"
+		bareUser = strings.TrimPrefix(username, "operator:")
+	default:
+		return h.store.PasswordTag(username)
+	}
+	vc := h.loadViewerCfg()
+	cfgRole := vc.Role
+	if cfgRole != "operator" {
+		cfgRole = "viewer"
+	}
+	if !vc.Enabled || vc.Password == "" || cfgRole != role {
+		return "", false
+	}
+	if !strings.EqualFold(strings.TrimSpace(vc.Username), strings.TrimSpace(bareUser)) {
+		return "", false
+	}
+	sum := sha256.Sum256([]byte(cfgRole + ":" + strings.ToLower(strings.TrimSpace(vc.Username)) + ":" + vc.Password))
+	return hex.EncodeToString(sum[:8]), true
+}
+
 func (h *Handler) makeToken(username string) string {
-	tag, _ := h.store.PasswordTag(username)
+	tag, _ := h.rolePasswordTag(username)
 	raw, _ := json.Marshal(claims{U: username, E: time.Now().Add(tokenTTL).Unix(), T: tag})
 	payload := base64.RawURLEncoding.EncodeToString(raw)
 	return payload + "." + h.sign(payload)
@@ -294,7 +324,7 @@ func (h *Handler) verifyToken(token string) (string, bool) {
 	if c.E < time.Now().Unix() {
 		return "", false
 	}
-	tag, ok := h.store.PasswordTag(c.U)
+	tag, ok := h.rolePasswordTag(c.U)
 	if !ok || subtle.ConstantTimeCompare([]byte(tag), []byte(c.T)) != 1 {
 		return "", false
 	}
@@ -1297,9 +1327,15 @@ func (h *Handler) handleLogin(w http.ResponseWriter, r *http.Request) {
 	if !h.store.VerifyUser(req.Username, req.Password) {
 		if h.verifyViewerLogin(req.Username, req.Password) {
 			h.limiter.ok(ip)
-			tok := h.makeToken("viewer:" + req.Username)
-			h.logAudit("viewer:"+req.Username, "POST", "/api/login", "viewer login")
-			writeJSON(w, http.StatusOK, map[string]any{"ok": true, "token": tok, "role": "viewer", "expires_in": int(tokenTTL.Seconds())})
+			vc := h.loadViewerCfg()
+			role := "viewer"
+			if vc.Role == "operator" {
+				role = "operator"
+			}
+			principal := role + ":" + req.Username
+			tok := h.makeToken(principal)
+			h.logAudit(principal, "POST", "/api/login", role+" login")
+			writeJSON(w, http.StatusOK, map[string]any{"ok": true, "token": tok, "role": role, "expires_in": int(tokenTTL.Seconds())})
 			return
 		}
 		h.limiter.fail(ip)

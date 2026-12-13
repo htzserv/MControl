@@ -96,9 +96,14 @@ func (h *Handler) verifyViewerLogin(user, pass string) bool {
 
 func (h *Handler) handleViewerGet(w http.ResponseWriter, r *http.Request) {
 	c := h.loadViewerCfg()
+	role := c.Role
+	if role != "operator" {
+		role = "viewer"
+	}
 	writeJSON(w, http.StatusOK, map[string]any{
 		"ok":       true,
 		"enabled":  c.Enabled,
+		"role":     role,
 		"username": c.Username,
 		"has_pass": c.Password != "",
 	})
@@ -1174,6 +1179,7 @@ func (h *Handler) StartOpsDaemon() {
 					srvMap[s.ID] = s
 				}
 				foChanged := false
+				updatedBackup := map[int64]bool{}
 				for i := range auto.FailoverRules {
 					rule := &auto.FailoverRules[i]
 					if !rule.Enabled {
@@ -1190,7 +1196,7 @@ func (h *Handler) StartOpsDaemon() {
 							newIP = bak.IPv6
 						}
 						if err := h.switchDNSRecordIP(rule.ZoneID, rule.RecordID, rule.RecordType, rule.RecordName, newIP); err == nil {
-							rule.ActiveOnBackup = true
+							updatedBackup[rule.ID] = true
 							foChanged = true
 							h.sendOpsAlert(fmt.Sprintf("🔄 <b>DNS Auto-Failover Triggered</b>\nPrimary <b>%s</b> went offline.\nSwitched <code>%s</code> (%s) ➔ <code>%s</code> (%s).", pri.Name, rule.RecordName, rule.RecordType, newIP, bak.Name))
 						}
@@ -1200,7 +1206,7 @@ func (h *Handler) StartOpsDaemon() {
 							newIP = pri.IPv6
 						}
 						if err := h.switchDNSRecordIP(rule.ZoneID, rule.RecordID, rule.RecordType, rule.RecordName, newIP); err == nil {
-							rule.ActiveOnBackup = false
+							updatedBackup[rule.ID] = false
 							foChanged = true
 							h.sendOpsAlert(fmt.Sprintf("✅ <b>DNS Failback Restored</b>\nPrimary <b>%s</b> is back online.\nRestored <code>%s</code> (%s) ➔ <code>%s</code>.", pri.Name, rule.RecordName, rule.RecordType, newIP))
 						}
@@ -1208,7 +1214,13 @@ func (h *Handler) StartOpsDaemon() {
 				}
 				if foChanged {
 					opsMu.Lock()
-					h.saveOpsAuto(auto)
+					fresh := h.loadOpsAuto()
+					for i := range fresh.FailoverRules {
+						if v, ok := updatedBackup[fresh.FailoverRules[i].ID]; ok {
+							fresh.FailoverRules[i].ActiveOnBackup = v
+						}
+					}
+					h.saveOpsAuto(fresh)
 					opsMu.Unlock()
 				}
 			}
