@@ -25,7 +25,7 @@
 19. [Access Control: Roles, Sessions, Auto-HTTPS, Audit & Tenants](#19-access-control-roles-sessions-auto-https-audit-tenants)
 20. [Licensing (MLicense), Limits & Pro Features](#20-licensing-mlicense-limits-pro-features)
 21. [Cloud Datacenters, Pro Fleet Suite & Multi-Tenant SaaS](#21-cloud-datacenters-pro-fleet-suite-multi-tenant-saas)
-22. [Backup & Restore, Unified MDesign UI, Android APK & Updates](#22-backup-restore-unified-mdesign-ui-android-apk-updates)
+22. [Backup & Restore, Unified MDesign UI & Updates](#22-backup-restore-unified-mdesign-ui-updates)
 23. [MDesign UI Guide: Spatial Layout, Themes, Shortcuts & PWA](#23-mdesign-ui-guide-spatial-layout-themes-shortcuts-pwa)
 24. [GitHub Pages Deployment & Custom Domain Setup](#24-github-pages-deployment-custom-domain-setup)
 25. [Real-World Production Recipes & Blueprints](#25-real-world-production-recipes-blueprints)
@@ -57,7 +57,7 @@
 | `/var/lib/mcontrol/` | SQLite DB (AES-256-GCM encrypted secrets), `tls.crt/key`, bundle cache, `storage-box/` | Protected with `umask 077` and strict `0600` permissions |
 | `/etc/mcontrol/xray-outbound.json` | Auto-generated Xray-core 26+ Outbound config (`0600`) | Managed by isolated `mcontrol-outbound.service` on `127.0.0.1:10808` |
 | `/usr/local/bin/mcontrol-agent` | Lightweight encrypted Peer Agent binary on managed nodes | Managed by `mcontrol-agent-
-.service` (ports `84, 847, 7483, 24819, 2054`) | | `/etc/mcontrol/tunnels/` & `mcontrol-tun-*.service` | Per-tunnel configs & systemd units on Iran & Foreign nodes | Preserved during `Remove Cores Only` and `Fresh Install` | ### 2. 4-Segment Versioning Policy (`X.Y.Z.W`) MControl enforces deterministic 4-segment versioning across `internal/version/version.go` (`version.IsBeta()`), `.github/workflows/release.yml`, and `android-apk.yml`:
+.service` (ports `84, 847, 7483, 24819, 2054`) | | `/etc/mcontrol/tunnels/` & `mcontrol-tun-*.service` | Per-tunnel configs & systemd units on Iran & Foreign nodes | Preserved during `Remove Cores Only` and `Fresh Install` | ### 2. 4-Segment Versioning Policy (`X.Y.Z.W`) MControl enforces deterministic 4-segment versioning across `internal/version/version.go` (`version.IsBeta()`) and `.github/workflows/release.yml`:
 
   
 - **Official Stable Releases (`W == 0` or 3 segments):** Versions such as `1.0.5` or `1.0.5.0` satisfy `IsBeta() == false` and publish automatically to the official GitHub Release (`Latest`) and the primary ParsPack S3 mirror.
@@ -749,20 +749,18 @@ MControl includes a built-in Multi-Tenant SaaS router (`internal/saas/`) allowin
 
 ---
 
-## 22. Backup & Restore, Unified MDesign UI, Android APK & Updates
+## 22. Backup & Restore, Unified MDesign UI & Updates
 
-*Encrypted full/selective backups with mandatory pre-restore inspection, unified MDesign Advanced & Simple PWA interfaces, native Android companion app, and multi-channel updates.*
+*Encrypted full/selective backups with mandatory pre-restore inspection, unified MDesign Advanced & Simple PWA interfaces, and multi-channel updates.*
 
 ### 1. Encrypted Backup & Mandatory Pre-Restore Inspection
 
 Create full or selective backups (Servers, Tunnels, Monitors, DNS configs, Settings) via `POST /api/backup/db`. Before restoring any archive, MControl executes `POST /api/backup/inspect` to validate archive integrity, display exact record counts, and confirm encryption compatibility so you never overwrite a live Master database blindly.
 
-### 2. Unified MDesign UI, Android Companion APK & Multi-Source Updates
+### 2. Unified MDesign UI & Multi-Source Updates
 
   
 - **Two Focused Interfaces:** **Advanced v2** (full desktop/mobile control plane with customizable themes and multi-column grids) and **Simple Mode** (streamlined mobile-first operational view)—both powered by the same MDesign design system and PWA Service Worker.
-  
-- **Native Android Companion App (`app/`):** Jetpack Compose APK built automatically via `android-apk.yml` with persistent foreground outage monitoring (`OutageMonitorService`), push notifications, server/tunnel controls, and embedded WebPanel view.
   
 - **Multi-Channel Updater:** Update Master directly from the panel or `mcontrol` CLI using **GitHub Stable**, **Iran ParsPack Mirror**, **Rolling Beta (`beta-latest`)**, or offline ZIP upload—every package is verified against its `.sha256` checksum before atomic binary swap.
 
@@ -1036,7 +1034,7 @@ Yes, Adopt discovers `mcontrol-tun-*.service` units for one-click import.
 
 ## 30. Production Checklist, API Overview & CI/CD Build Guide
 
-*Interactive 10-point production launch checklist, GitHub Actions CI/CD release pipelines, and building MControl v1.0.5 + Android APK from source.*
+*Interactive 10-point production launch checklist, GitHub Actions CI/CD release pipelines, and building MControl v1.0.5 from source.*
 
 ### 1. Interactive 10-Point Production Checklist
 
@@ -1068,7 +1066,6 @@ Yes, Adopt discovers `mcontrol-tun-*.service` units for one-click import.
 | --- | --- | --- |
 | `release.yml` | Push to `main` / manual dispatch | Static Linux `amd64` + `arm64` binaries, `MControl-latest.zip`, SHA-256 checksums, Stable Release (`W == 0`) or Rolling Beta (`W > 0`), and ParsPack S3 sync |
 | `bundle.yml` | Schedule / manual (`force: true`) | Official pre-built Rathole (`glibc`), Backhaul, Xray Core, Paqet, Realm, `jq`, `iperf3`, `mcontrol-apt-prereqs.sh` (with `libssl3`/`libssl3t64`) + ParsPack mirror sync |
-| `android-apk.yml` | Push / release / manual | Signed release APK for the MControl Android Companion app |
 | `docs-pages.yml` | Push to `docs-site/` | Deploys the interactive bilingual documentation site to GitHub Pages |
 | `parspack-resync.yml` | Manual dispatch | Force-resyncs release & bundle artifacts to the Iran ParsPack S3 mirror |
 
@@ -1080,9 +1077,6 @@ CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -ldflags="-s -w" -o mco
 # Run Go static analysis & tests
 go vet ./...
 go test ./...
-
-# Build Android Companion APK
-./gradlew assembleRelease
 ```
 
 ---

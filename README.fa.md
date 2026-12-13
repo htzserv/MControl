@@ -3,12 +3,11 @@
 # MControl — ام‌کنترل
 
 **پنل یکپارچه مدیریت سرورها، تانل‌های چندموتوره، DNS کلودفلر/آروان و ترمینال**  
-*بک‌اند تک‌فایل Go • وب‌اپلیکیشن و PWA با طراحی MDesign • اپلیکیشن بومی اندروید*
+*بک‌اند تک‌فایل Go • وب‌اپلیکیشن و PWA با طراحی MDesign*
 
 [![Version](https://img.shields.io/badge/version-v1.0.6_Stable-10b981?style=for-the-badge)](./VERSION)
 [![Go](https://img.shields.io/badge/Go-1.22+-00ADD8?style=for-the-badge&logo=go&logoColor=white)](https://go.dev)
 [![PWA](https://img.shields.io/badge/PWA-Standalone_Ready-10b981?style=for-the-badge)](./web/manifest.json)
-[![Android](https://img.shields.io/badge/Android-APK-3DDC84?style=for-the-badge&logo=android&logoColor=white)](./app)
 
 [🇺🇸 English README](./README.md) • [مستندات (فارسی)](./docs/fa/README.md) • [Documentation (English)](./docs/README.md) • [تغییرات نسخه‌ها](./CHANGELOG.md)
 
@@ -170,7 +169,7 @@ bash <(curl -fsSL https://c107328.parspack.net/c107328/MControl/install.sh) --mi
 | **ترمینال سبک Termius و SFTP** | ترمینال چندتبه WebSocket PTY، نمای دوقسمتی (Split)، ذخیره دائمی **تاریخچه آی‌پی‌ها و یوزر/پسوردهای Custom IP**، اسنیپت‌ها، Keychain و فایل‌منیجر SFTP با مسیر پیش‌فرض روت **`/`** و پشتیبانی کامل از Symlinkها. |
 | **بکاپ و ریستور رمزنگاری‌شده + سرتیفیکیت** | بکاپ و ریستور کامل یا انتخابی با بازرمزنگاری خودکار `SHA-256 AES-GCM` بین سرورهای مختلف، شامل **گواهی SSL پنل (`tls.crt` / `tls.key`)** و تمام سرتیفیکیت‌ها/فایل‌های **Storage Box** + بکاپ و ریستور خودکار تلگرام. |
 | **Outbound اختصاصی مستر (Xray Core)** | سرویس ایزوله `mcontrol-outbound` روی `127.0.0.1:10808` با سابسکریپشن و لودبالانسینگ `leastPing` تا سرور مستر ایران بدون محدودیت به سرورهای خارج، گیت‌هاب، کلودفلر و تلگرام وصل شود. |
-| **رابط کاربری MDesign، PWA و اپ اندروید** | رنگ‌بندی متمایز هر موتور تانل (تم تیره و روشن)، پالت دستورات `Ctrl+K`، پاپ‌آپ‌های سریع و یکپارچه سمت چپ، PWA آفلاین و اپلیکیشن اندروید Kotlin/Compose. |
+| **رابط کاربری MDesign و PWA** | رنگ‌بندی متمایز هر موتور تانل (تم تیره و روشن)، پالت دستورات `Ctrl+K`، پاپ‌آپ‌های سریع و یکپارچه سمت چپ و PWA آفلاین. |
 
 ---
 

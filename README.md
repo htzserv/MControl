@@ -3,12 +3,11 @@
 # MControl
 
 **Unified Multi-Server, Multi-Engine Tunnel, DNS & Fleet Control Plane**  
-*Single-Binary Go Backend • MDesign Web App & Standalone PWA • Native Android Companion App*
+*Single-Binary Go Backend • MDesign Web App & Standalone PWA*
 
 [![Version](https://img.shields.io/badge/version-v1.0.6_Stable-10b981?style=for-the-badge)](./VERSION)
 [![Go](https://img.shields.io/badge/Go-1.22+-00ADD8?style=for-the-badge&logo=go&logoColor=white)](https://go.dev)
 [![PWA](https://img.shields.io/badge/PWA-Standalone_Ready-10b981?style=for-the-badge)](./web/manifest.json)
-[![Android](https://img.shields.io/badge/Android-APK-3DDC84?style=for-the-badge&logo=android&logoColor=white)](./app)
 
 [🇮🇷 نسخه فارسی (Persian README)](./README.fa.md) • [Documentation](./docs/README.md) • [مستندات فارسی](./docs/fa/README.md) • [Changelog](./CHANGELOG.md)
 
@@ -133,7 +132,7 @@ All engines ship with full **32 MB BBR + `fq` + TCP/UDP kernel tuning** (`tcp_rm
 | **Termius-Style Terminal & SFTP** | Multi-tab WebSocket PTY terminal, split-pane view, persistent **Custom IP History & Saved Credentials**, categorized Snippets, SSH Keychain, and embedded SFTP browser defaulting to filesystem root `/` with symlink directory resolution. |
 | **Encrypted Backup & Modular Restore** | Full & Selective Backup/Restore with SHA-256 AES-GCM cross-server credential re-encryption, Panel SSL (`tls.crt` + `tls.key`) and **Storage Box** certificate preservation, plus automated Telegram backup & one-tap restore. |
 | **Master Outbound (Xray Core)** | Isolated `mcontrol-outbound.service` (`127.0.0.1:10808`) with subscription import & `leastPing` balancing so Iran Master servers reliably reach Foreign VPSs, GitHub, Cloudflare, and Telegram. |
-| **MDesign UI, PWA & Android App** | Responsive dark/light themes, 11-engine distinct color palette, `Ctrl+K` Command Palette, left-anchored fast task notifications, Service Worker v2 PWA, and native Kotlin/Compose Android APK. |
+| **MDesign UI & PWA** | Responsive dark/light themes, 11-engine distinct color palette, `Ctrl+K` Command Palette, left-anchored fast task notifications, and Service Worker v2 PWA. |
 
 ---
 

@@ -5528,9 +5528,6 @@ html, body {
     justify-content: center !important;
     gap: 6px !important;
   }
-  #login-apk-drawer > div[style*="grid-template-columns"] {
-    grid-template-columns: 1fr !important;
-  }
 }
 
 /* Extra-Small Phones (<= 480px) */
@@ -13393,7 +13390,6 @@ body[data-palette="amoled"]:not(.light-mode) #mc-cmd-box {
 
       <div class="login-dock">
         <button class="chip" id="login-theme-btn" type="button" onclick="toggleLoginThemeDrawer()">Themes</button>
-        <button class="chip" id="login-apk-btn" type="button" onclick="toggleLoginApkDrawer()">📱 Android APK</button>
         <button class="chip" id="login-mode" type="button" data-i18n="theme_toggle">Dark / Light</button>
         <button class="chip" id="login-lang" type="button">FA</button>
       </div>
@@ -13420,19 +13416,6 @@ body[data-palette="amoled"]:not(.light-mode) #mc-cmd-box {
         <div class="lt-sec-hd"><span id="lt-lbl-th">Theme &amp; Logo Style</span></div>
         <div class="lt-fam-row" id="lt-fam-row"></div>
         <div class="login-swatches" id="login-swatches"></div>
-      </div>
-
-      <div class="login-theme-drawer" id="login-apk-drawer" style="text-align:start;">
-        <div class="flexw" style="justify-content:space-between; margin-bottom:8px;">
-          <span style="font-size:.75rem; font-weight:800; color:var(--accent);" id="login-apk-title">📱 Download MControl Android App</span>
-          <span class="badge b-ok mono" style="font-size:.64rem;">v1.0.3.2</span>
-        </div>
-        <div style="display:grid; grid-template-columns:1fr 1fr; gap:6px;">
-          <a id="lapk-stable-ir" class="btn btn-sky btn-sm" style="text-align:center; text-decoration:none; font-size:.72rem; padding:7px 8px;" href="https://c107328.parspack.net/c107328/MControl/MControl-Android-latest.apk" target="_blank" rel="noopener">🇮🇷 Stable (Iran)</a>
-          <a id="lapk-stable-gh" class="btn btn-ghost btn-sm" style="text-align:center; text-decoration:none; font-size:.72rem; padding:7px 8px;" href="https://github.com/htzserv/MControl/releases/latest/download/MControl-Android-latest.apk" target="_blank" rel="noopener">🌍 Stable (GitHub)</a>
-          <a id="lapk-beta-ir" class="btn btn-sky btn-sm" style="text-align:center; text-decoration:none; font-size:.72rem; padding:7px 8px;" href="https://c107328.parspack.net/c107328/MControl/beta-latest/MControl-Android-beta.apk" target="_blank" rel="noopener">🇮🇷 Beta (Iran)</a>
-          <a id="lapk-beta-gh" class="btn btn-ghost btn-sm" style="text-align:center; text-decoration:none; font-size:.72rem; padding:7px 8px;" href="https://github.com/htzserv/MControl/releases/download/beta-latest/MControl-Android-beta.apk" target="_blank" rel="noopener">🌍 Beta (GitHub)</a>
-        </div>
       </div>
     </div>
   </div>
@@ -13542,7 +13525,6 @@ body[data-palette="amoled"]:not(.light-mode) #mc-cmd-box {
             <h3 id="loc-host" style="cursor:pointer;" title="Click to rename panel" onclick="renamePanelPrompt()">Control Server</h3>
             <button class="btn btn-ghost btn-sm" style="padding:3px 7px; font-size:.7rem;" title="Rename Panel" onclick="renamePanelPrompt()">✎</button>
             <span class="badge b-ok" id="loc-ver">v1.0.3.2</span>
-            <button type="button" class="btn btn-ghost btn-sm" style="padding:3px 9px; font-size:.72rem;" title="Download Android App (APK)" onclick="openAndroidDownloadCard()">📱 Android APK</button>
             <button type="button" class="btn btn-sky btn-sm" id="btn-open-storage-box" style="padding:3px 10px; font-size:.72rem;" title="Master Storage Box (Upload SSL certs/files &amp; copy to servers)" onclick="openStorageBoxModal()">📦 Storage Box</button>
           </div>
           <div class="flexw">
@@ -14697,52 +14679,6 @@ body[data-palette="amoled"]:not(.light-mode) #mc-cmd-box {
             </div>
             <button class="btn btn-sky btn-sm" id="btn-cache-up" onclick="uploadMasterCache()">Upload to Master Cache</button>
             <div id="master-cache-list" style="margin-top:14px; display:flex; flex-direction:column; gap:7px;"></div>
-          </div>
-        
-          <div class="card" id="android-apk-card">
-            <div class="toolbar" style="margin-bottom:10px;">
-              <div>
-                <h4 style="color:var(--accent); margin:0;" id="apk-card-title">📱 MControl Android App (APK)</h4>
-                <div class="hint" style="margin:3px 0 0;" id="apk-card-sub">Download native MControl Android app — Stable &amp; Rolling Beta from Iran Mirror or GitHub.</div>
-              </div>
-              <span class="badge b-ok mono" id="apk-card-ver">v1.0.3.2</span>
-            </div>
-            <div class="row2" style="gap:12px;">
-              <!-- Stable Channel -->
-              <div class="tun-sec" style="margin:0;">
-                <div class="tun-sec-title" style="display:flex; align-items:center; justify-content:space-between; margin-bottom:8px;">
-                  <span style="color:var(--green); font-weight:700;" id="apk-stable-lbl">✅ Stable Release</span>
-                  <span class="badge b-ok mono" style="font-size:.66rem;">OFFICIAL</span>
-                </div>
-                <div style="display:flex; flex-direction:column; gap:7px;">
-                  <div style="display:flex; gap:6px; align-items:center;">
-                    <a id="apk-dl-stable-ir" class="btn btn-sky btn-sm" style="flex:1; text-align:center; text-decoration:none;" href="https://c107328.parspack.net/c107328/MControl/MControl-Android-latest.apk" target="_blank" rel="noopener">🇮🇷 Iran Mirror (ParsPack)</a>
-                    <button type="button" class="btn btn-ghost btn-sm" title="Copy Link" onclick="copyApkLink('stable_ir')">📋</button>
-                  </div>
-                  <div style="display:flex; gap:6px; align-items:center;">
-                    <a id="apk-dl-stable-gh" class="btn btn-ghost btn-sm" style="flex:1; text-align:center; text-decoration:none;" href="https://github.com/htzserv/MControl/releases/latest/download/MControl-Android-latest.apk" target="_blank" rel="noopener">🌍 Foreign (GitHub)</a>
-                    <button type="button" class="btn btn-ghost btn-sm" title="Copy Link" onclick="copyApkLink('stable_gh')">📋</button>
-                  </div>
-                </div>
-              </div>
-              <!-- Beta Channel -->
-              <div class="tun-sec" style="margin:0;">
-                <div class="tun-sec-title" style="display:flex; align-items:center; justify-content:space-between; margin-bottom:8px;">
-                  <span style="color:var(--yellow); font-weight:700;" id="apk-beta-lbl">🧪 Rolling Beta</span>
-                  <span class="badge b-warn mono" style="font-size:.66rem;">BETA</span>
-                </div>
-                <div style="display:flex; flex-direction:column; gap:7px;">
-                  <div style="display:flex; gap:6px; align-items:center;">
-                    <a id="apk-dl-beta-ir" class="btn btn-sky btn-sm" style="flex:1; text-align:center; text-decoration:none;" href="https://c107328.parspack.net/c107328/MControl/beta-latest/MControl-Android-beta.apk" target="_blank" rel="noopener">🇮🇷 Beta — Iran Mirror</a>
-                    <button type="button" class="btn btn-ghost btn-sm" title="Copy Link" onclick="copyApkLink('beta_ir')">📋</button>
-                  </div>
-                  <div style="display:flex; gap:6px; align-items:center;">
-                    <a id="apk-dl-beta-gh" class="btn btn-ghost btn-sm" style="flex:1; text-align:center; text-decoration:none;" href="https://github.com/htzserv/MControl/releases/download/beta-latest/MControl-Android-beta.apk" target="_blank" rel="noopener">🌍 Beta — Foreign (GitHub)</a>
-                    <button type="button" class="btn btn-ghost btn-sm" title="Copy Link" onclick="copyApkLink('beta_gh')">📋</button>
-                  </div>
-                </div>
-              </div>
-            </div>
           </div>
 
           <div class="card">
@@ -18285,8 +18221,6 @@ function setLoginFX(fx) {
 let _loginThemeFam = 'All';
 function toggleLoginThemeDrawer() {
   const d = $('login-theme-drawer');
-  const apk = $('login-apk-drawer');
-  if (apk) apk.classList.remove('open');
   if (!d) return;
   const open = d.classList.toggle('open');
   if (open) renderLoginSwatches();
@@ -18707,7 +18641,6 @@ function applyLang() {
   if ($('lang-select')) $('lang-select').value = lang;
   if ($('login-lang')) $('login-lang').textContent = lang === 'fa' ? 'EN' : 'FA';
   $('srv-modal-title').textContent = editId ? t('modal_edit') : t('modal_add');
-  if (typeof refreshAndroidApkLinks === "function") refreshAndroidApkLinks();
   if (typeof syncPwaLabels === 'function') syncPwaLabels();
   const _fa = (lang === 'fa');
   if ($('tab-settings-fab')) $('tab-settings-fab').title = _fa ? 'تنظیمات تب' : 'Tab Settings';
@@ -23897,7 +23830,6 @@ async function checkUpdates(notify) {
     const curLbl = 'v' + c.current_version + (c.installed_beta_build > 0 ? (' • Beta #' + c.installed_beta_build) : '');
     if ($('upd-cur')) $('upd-cur').innerHTML = esc(curLbl) + (c.via_outbound ? ' <span class="badge b-iran mono" style="margin-inline-start:6px;">via Outbound</span>' : '');
     if ($('loc-ver')) $('loc-ver').textContent = curLbl;
-    if ($('apk-card-ver') && c.current_version) $('apk-card-ver').textContent = 'v' + c.current_version;
     const vb = $('nav-ver-bubble'), vLbl = $('nav-ver-lbl');
     if (vb && vLbl) {
       const shortLbl = 'v' + c.current_version + (c.installed_beta_build > 0 ? (' • B' + c.installed_beta_build) : '');
@@ -24585,54 +24517,6 @@ async function loadSettings() {
   $('set-2fa-sec').textContent = s.twofa_secret || '—';
 
   renderPresets();
-  refreshAndroidApkLinks();
-}
-
-function getAndroidApkUrls() {
-  const mir = String((SETTINGS && SETTINGS.panel_mirror_url) || 'https://c107328.parspack.net/c107328/MControl').trim().replace(/\/+$/, '');
-  const ghLatest = String((SETTINGS && SETTINGS.panel_github_url) || 'https://github.com/htzserv/MControl/releases/latest/download').trim().replace(/\/+$/, '');
-  const ghBeta = ghLatest.includes('/releases/latest/download')
-    ? ghLatest.replace('/releases/latest/download', '/releases/download/beta-latest')
-    : 'https://github.com/htzserv/MControl/releases/download/beta-latest';
-  return {
-    stable_ir: mir + '/MControl-Android-latest.apk',
-    stable_gh: ghLatest + '/MControl-Android-latest.apk',
-    beta_ir: mir + '/beta-latest/MControl-Android-beta.apk',
-    beta_gh: ghBeta + '/MControl-Android-beta.apk'
-  };
-}
-function refreshAndroidApkLinks() {
-  const u = getAndroidApkUrls();
-  if ($('apk-dl-stable-ir')) $('apk-dl-stable-ir').href = u.stable_ir;
-  if ($('apk-dl-stable-gh')) $('apk-dl-stable-gh').href = u.stable_gh;
-  if ($('apk-dl-beta-ir')) $('apk-dl-beta-ir').href = u.beta_ir;
-  if ($('apk-dl-beta-gh')) $('apk-dl-beta-gh').href = u.beta_gh;
-  const isFa = (typeof lang !== 'undefined' && lang === 'fa');
-  if ($('apk-card-title')) $('apk-card-title').textContent = isFa ? '📱 دانلود اپلیکیشن اندروید MControl (APK)' : '📱 MControl Android App (APK)';
-  if ($('apk-card-sub')) $('apk-card-sub').textContent = isFa ? 'دانلود مستقیم نسخه استیبل و بتا از میرور ایران (پارس‌پک) یا گیت‌هاب (خارج).' : 'Download native MControl Android app — Stable & Rolling Beta from Iran Mirror or GitHub.';
-  if ($('apk-stable-lbl')) $('apk-stable-lbl').textContent = isFa ? '✅ نسخه استیبل (Stable)' : '✅ Stable Release';
-  if ($('apk-beta-lbl')) $('apk-beta-lbl').textContent = isFa ? '🧪 نسخه بتا (Beta)' : '🧪 Rolling Beta';
-  if ($('apk-dl-stable-ir')) $('apk-dl-stable-ir').textContent = isFa ? '🇮🇷 دانلود مستقیم (ایران)' : '🇮🇷 Iran Mirror (ParsPack)';
-  if ($('apk-dl-stable-gh')) $('apk-dl-stable-gh').textContent = isFa ? '🌍 دانلود از گیت‌هاب (خارج)' : '🌍 Foreign (GitHub)';
-  if ($('apk-dl-beta-ir')) $('apk-dl-beta-ir').textContent = isFa ? '🇮🇷 دانلود بتا (ایران)' : '🇮🇷 Beta — Iran Mirror';
-  if ($('apk-dl-beta-gh')) $('apk-dl-beta-gh').textContent = isFa ? '🌍 دانلود بتا از گیت‌هاب (خارج)' : '🌍 Beta — Foreign (GitHub)';
-  if ($('lapk-stable-ir')) { $('lapk-stable-ir').href = u.stable_ir; $('lapk-stable-ir').textContent = isFa ? '🇮🇷 استیبل (ایران)' : '🇮🇷 Stable (Iran)'; }
-  if ($('lapk-stable-gh')) { $('lapk-stable-gh').href = u.stable_gh; $('lapk-stable-gh').textContent = isFa ? '🌍 استیبل (خارج)' : '🌍 Stable (GitHub)'; }
-  if ($('lapk-beta-ir')) { $('lapk-beta-ir').href = u.beta_ir; $('lapk-beta-ir').textContent = isFa ? '🇮🇷 بتا (ایران)' : '🇮🇷 Beta (Iran)'; }
-  if ($('lapk-beta-gh')) { $('lapk-beta-gh').href = u.beta_gh; $('lapk-beta-gh').textContent = isFa ? '🌍 بتا (خارج)' : '🌍 Beta (GitHub)'; }
-  if ($('login-apk-title')) $('login-apk-title').textContent = isFa ? '📱 دانلود اپلیکیشن اندروید MControl' : '📱 Download MControl Android App';
-  if ($('login-apk-btn')) $('login-apk-btn').textContent = isFa ? '📱 اپ اندروید' : '📱 Android APK';
-}
-function copyApkLink(key) {
-  const u = getAndroidApkUrls();
-  if (u[key]) copyText(u[key], 'APK URL');
-}
-
-function toggleLoginApkDrawer() {
-  const d = $('login-apk-drawer');
-  const td = $('login-theme-drawer');
-  if (td) td.classList.remove('open');
-  if (d) d.classList.toggle('open');
 }
 
 let _smSrvId = 0, _smRange = '24h', _smReqSeq = 0;
@@ -24740,16 +24624,6 @@ async function loadServerMetricsRange(rng) {
       _renderSvgMetricChart('RAM Usage (%)', '%', 'var(--pink)', pts, p => +p.ram || 0, 100) +
       _renderSvgMetricChart('Latency / Ping (ms)', ' ms', 'var(--green)', pts, p => +p.ping_ms || 0, 0);
   }
-}
-
-function openAndroidDownloadCard() {
-  switchTab('settings');
-  switchSubTab('general', $('stab-general'));
-  refreshAndroidApkLinks();
-  setTimeout(() => {
-    const el = $('android-apk-card');
-    if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
-  }, 120);
 }
 
 async function saveSettings() {
