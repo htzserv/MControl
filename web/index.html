@@ -14943,16 +14943,17 @@ body.light-mode #mc-adopt-modal #mca-title {
   position: relative;
   overflow: hidden;
   box-sizing: border-box !important;
-  height: 52px !important;
-  min-width: 52px !important;
-  width: 52px !important;
+  height: 44px !important;
+  min-width: 44px !important;
+  width: 44px !important;
   padding: 0 !important;
+  margin: 0 !important;
   justify-content: center !important;
   flex-shrink: 0;
 }
 #nav-compact-gear svg {
-  width: 21px;
-  height: 21px;
+  width: 19px;
+  height: 19px;
   position: relative;
   z-index: 2;
   transition: transform .35s cubic-bezier(.22, 1, .36, 1);
@@ -14969,10 +14970,10 @@ body.light-mode #mc-adopt-modal #mca-title {
 #nav-compact-gear .ncg-dot {
   display: none;
   position: absolute;
-  top: 10px;
-  inset-inline-end: 10px;
-  width: 8px;
-  height: 8px;
+  top: 8px;
+  inset-inline-end: 8px;
+  width: 7px;
+  height: 7px;
   border-radius: 50%;
   background: var(--green, #10b981);
   border: 1.5px solid var(--card);
@@ -15030,59 +15031,88 @@ body.mc-nav-compact:not(.mc-lic-urgent-24h) #chrome .lic-slot {
 body.mc-nav-compact.mc-lic-urgent-24h #chrome .lic-slot {
   display: inline-flex !important;
 }
-body.mc-nav-compact:is([data-navx="dock"],[data-navx="float-b"]) #nav {
+body.mc-nav-compact #nav .nav-badges {
+  top: -2px;
+}
+body.mc-nav-compact:not([data-navx="side"]):not([data-navx="side-r"]):not([data-navx="rail"]):not([data-navx="side-float"]):is([data-navx="dock"],[data-navx="float-b"]) #chrome #nav {
   box-sizing: border-box !important;
-  height: 52px !important;
-  padding: 5px 7px !important;
-  gap: 6px !important;
+  height: 44px !important;
+  padding: 4px 6px !important;
+  margin-top: 0 !important;
+  margin-bottom: 0 !important;
+  gap: 4px !important;
   align-items: center !important;
 }
-body.mc-nav-compact:is([data-navx="dock"],[data-navx="float-b"]):not(.m4-nav-icons) #nav .nav-item {
-  height: 40px !important;
-  padding: 0 16px !important;
-  font-size: .91rem !important;
-  gap: 9px !important;
+body.mc-nav-compact:not([data-navx="side"]):not([data-navx="side-r"]):not([data-navx="rail"]):not([data-navx="side-float"]):is([data-navx="dock"],[data-navx="float-b"]):not(.m4-nav-icons) #chrome #nav .nav-item {
+  box-sizing: border-box !important;
+  height: 34px !important;
+  padding: 0 13px !important;
+  font-size: .84rem !important;
+  gap: 7px !important;
 }
-body.mc-nav-compact:is([data-navx="top"],[data-navx="top-glass"],[data-navx="bubble-bar"]):not(.m4-nav-icons) #nav .nav-item {
-  height: 36px !important;
-  padding: 0 14px !important;
-  font-size: .89rem !important;
-  gap: 8px !important;
+body.mc-nav-compact:not([data-navx="side"]):not([data-navx="side-r"]):not([data-navx="rail"]):not([data-navx="side-float"]):is([data-navx="dock"],[data-navx="float-b"]) #chrome #nav-compact-gear,
+body.mc-nav-compact.mc-lic-urgent-24h:not([data-navx="side"]):not([data-navx="side-r"]):not([data-navx="rail"]):not([data-navx="side-float"]):is([data-navx="dock"],[data-navx="float-b"]) #chrome .lic-slot > .lic-bubble-btn {
+  box-sizing: border-box !important;
+  height: 44px !important;
+  min-width: 44px !important;
+  margin: 0 !important;
 }
-body.mc-nav-compact:is([data-navx="dock"],[data-navx="float-b"],[data-navx="top"],[data-navx="top-glass"],[data-navx="bubble-bar"]) #nav .nav-item svg {
+body.mc-nav-compact:not([data-navx="side"]):not([data-navx="side-r"]):not([data-navx="rail"]):not([data-navx="side-float"]):is([data-navx="dock"],[data-navx="float-b"]) #chrome #nav-compact-gear {
+  width: 44px !important;
+}
+body.mc-nav-compact:not([data-navx="side"]):not([data-navx="side-r"]):not([data-navx="rail"]):not([data-navx="side-float"]):is([data-navx="top-glass"],[data-navx="bubble-bar"]) #chrome {
+  padding: 5px 7px !important;
+  gap: 6px !important;
+}
+body.mc-nav-compact:not([data-navx="side"]):not([data-navx="side-r"]):not([data-navx="rail"]):not([data-navx="side-float"]):is([data-navx="top-glass"],[data-navx="bubble-bar"]) #chrome #nav {
+  box-sizing: border-box !important;
+  height: 38px !important;
+  padding: 0 2px !important;
+  margin-top: 0 !important;
+  margin-bottom: 0 !important;
+  gap: 4px !important;
+  align-items: center !important;
+}
+body.mc-nav-compact:not([data-navx="side"]):not([data-navx="side-r"]):not([data-navx="rail"]):not([data-navx="side-float"]):is([data-navx="top-glass"],[data-navx="bubble-bar"]):not(.m4-nav-icons) #chrome #nav .nav-item {
+  height: 32px !important;
+  padding: 0 12px !important;
+  font-size: .83rem !important;
+  gap: 7px !important;
+}
+body.mc-nav-compact:not([data-navx="side"]):not([data-navx="side-r"]):not([data-navx="rail"]):not([data-navx="side-float"]):is([data-navx="top-glass"],[data-navx="bubble-bar"]) #chrome #nav-compact-gear,
+body.mc-nav-compact.mc-lic-urgent-24h:not([data-navx="side"]):not([data-navx="side-r"]):not([data-navx="rail"]):not([data-navx="side-float"]):is([data-navx="top-glass"],[data-navx="bubble-bar"]) #chrome .lic-slot > .lic-bubble-btn {
+  box-sizing: border-box !important;
+  height: 38px !important;
+  min-width: 38px !important;
+  width: auto !important;
+}
+body.mc-nav-compact:not([data-navx="side"]):not([data-navx="side-r"]):not([data-navx="rail"]):not([data-navx="side-float"]):is([data-navx="top-glass"],[data-navx="bubble-bar"]) #chrome #nav-compact-gear {
+  width: 38px !important;
+}
+body.mc-nav-compact:not([data-navx="side"]):not([data-navx="side-r"]):not([data-navx="rail"]):not([data-navx="side-float"]):is([data-navx="top-glass"],[data-navx="bubble-bar"]) #chrome #nav-compact-gear svg {
   width: 18px !important;
   height: 18px !important;
 }
-body.mc-nav-compact:is([data-navx="top-glass"],[data-navx="bubble-bar"]) #chrome {
-  padding: 6px 8px !important;
-  gap: 8px !important;
+body.mc-nav-compact[data-navx="top"] #chrome #nav {
+  margin-top: 0 !important;
+  margin-bottom: 0 !important;
+  padding-top: 0 !important;
+  padding-bottom: 0 !important;
 }
-body.mc-nav-compact:is([data-navx="top-glass"],[data-navx="bubble-bar"]) #nav {
-  height: 42px !important;
-  align-items: center !important;
-}
-body.mc-nav-compact:is([data-navx="top-glass"],[data-navx="bubble-bar"]) #nav .nav-item {
+body.mc-nav-compact[data-navx="top"]:not(.m4-nav-icons) #chrome #nav .nav-item {
   height: 34px !important;
+  padding: 0 12px !important;
+  font-size: .83rem !important;
+  gap: 7px !important;
 }
-body.mc-nav-compact:is([data-navx="top-glass"],[data-navx="bubble-bar"]) #chrome #nav-compact-gear,
-body.mc-nav-compact.mc-lic-urgent-24h:is([data-navx="top-glass"],[data-navx="bubble-bar"]) #chrome .lic-slot > .lic-bubble-btn {
-  height: 42px !important;
-  min-width: 42px !important;
-  width: auto !important;
-  box-sizing: border-box !important;
+body.mc-nav-compact[data-navx="top"] #chrome #nav-compact-gear {
+  height: 36px !important;
+  min-width: 36px !important;
+  width: 36px !important;
 }
-body.mc-nav-compact:is([data-navx="top-glass"],[data-navx="bubble-bar"]) #chrome #nav-compact-gear {
-  width: 42px !important;
-}
-body.mc-nav-compact[data-navx="top"] #nav-compact-gear {
-  height: 40px !important;
-  min-width: 40px !important;
-  width: 40px !important;
-}
-body.mc-nav-compact.mc-lic-urgent-24h:is([data-navx="dock"],[data-navx="float-b"]) .lic-slot > .lic-bubble-btn {
-  height: 52px !important;
-  min-width: 52px !important;
-  box-sizing: border-box !important;
+body.mc-nav-compact:is([data-navx="dock"],[data-navx="float-b"],[data-navx="top"],[data-navx="top-glass"],[data-navx="bubble-bar"]) #chrome #nav .nav-item svg {
+  width: 16px !important;
+  height: 16px !important;
 }
 body:is([data-navx="side"],[data-navx="side-r"],[data-navx="side-float"],[data-navx="rail"]) #nav-compact-gear {
   width: 100% !important;
@@ -15103,26 +15133,27 @@ body[data-navx="bottom"] #nav-compact-gear {
   }
 }
 @media (max-width: 900px) {
-  body.mc-nav-compact:is([data-navx="dock"],[data-navx="float-b"],[data-navx="top"],[data-navx="top-glass"],[data-navx="bubble-bar"]) #nav .nav-item {
-    padding: 0 11px !important;
+  body.mc-nav-compact:not([data-navx="side"]):not([data-navx="side-r"]):not([data-navx="rail"]):not([data-navx="side-float"]):is([data-navx="dock"],[data-navx="float-b"],[data-navx="top"],[data-navx="top-glass"],[data-navx="bubble-bar"]) #chrome #nav .nav-item {
+    padding: 0 10px !important;
     gap: 0 !important;
   }
 }
 @media (max-width: 860px) {
-  body.mc-nav-compact:is([data-navx="dock"],[data-navx="float-b"]) #nav {
-    height: 44px !important;
+  body.mc-nav-compact:not([data-navx="side"]):not([data-navx="side-r"]):not([data-navx="rail"]):not([data-navx="side-float"]):is([data-navx="dock"],[data-navx="float-b"]) #chrome #nav {
+    height: 38px !important;
+    padding: 3px 5px !important;
   }
-  body.mc-nav-compact:is([data-navx="dock"],[data-navx="float-b"]) #nav .nav-item {
-    height: 32px !important;
-    padding: 0 10px !important;
+  body.mc-nav-compact:not([data-navx="side"]):not([data-navx="side-r"]):not([data-navx="rail"]):not([data-navx="side-float"]):is([data-navx="dock"],[data-navx="float-b"]) #chrome #nav .nav-item {
+    height: 30px !important;
+    padding: 0 9px !important;
   }
-  body.mc-nav-compact:is([data-navx="dock"],[data-navx="float-b"]) #nav-compact-gear,
-  body.mc-nav-compact.mc-lic-urgent-24h:is([data-navx="dock"],[data-navx="float-b"]) .lic-slot > .lic-bubble-btn {
-    height: 44px !important;
-    min-width: 44px !important;
+  body.mc-nav-compact:not([data-navx="side"]):not([data-navx="side-r"]):not([data-navx="rail"]):not([data-navx="side-float"]):is([data-navx="dock"],[data-navx="float-b"]) #chrome #nav-compact-gear,
+  body.mc-nav-compact.mc-lic-urgent-24h:not([data-navx="side"]):not([data-navx="side-r"]):not([data-navx="rail"]):not([data-navx="side-float"]):is([data-navx="dock"],[data-navx="float-b"]) #chrome .lic-slot > .lic-bubble-btn {
+    height: 38px !important;
+    min-width: 38px !important;
   }
-  body.mc-nav-compact:is([data-navx="dock"],[data-navx="float-b"]) #nav-compact-gear {
-    width: 44px !important;
+  body.mc-nav-compact:not([data-navx="side"]):not([data-navx="side-r"]):not([data-navx="rail"]):not([data-navx="side-float"]):is([data-navx="dock"],[data-navx="float-b"]) #chrome #nav-compact-gear {
+    width: 38px !important;
   }
 }
 #nav-compact-menu {
@@ -15922,7 +15953,7 @@ body[dir="rtl"] .ncm-switch.on::after {
       <span class="bak-bubble-lbl nav-bub-drawer" data-i18n="nav_settings">Settings</span>
     </button>
     <button type="button" class="ver-bubble nav-compact-gear" id="nav-compact-gear" onclick="toggleNavCompactMenu(event)" title="Settings &amp; Quick Menu" aria-haspopup="menu" aria-expanded="false">
-      <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/></svg>
+      <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/></svg>
       <span class="ncg-dot" id="ncg-upd-dot"></span>
     </button>
     <div class="util" id="util-bar">
