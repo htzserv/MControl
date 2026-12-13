@@ -14707,6 +14707,484 @@ body.light-mode .ob-chip-sec   { background: rgba(126, 34, 206, .13); color: #7e
 .ob-row-pop button:hover { background: color-mix(in srgb, var(--accent) 14%, transparent); }
 .ob-row-pop button.is-danger { color: #f87171; }
 .ob-row-pop button.is-danger:hover { background: rgba(239, 68, 68, .15); }
+
+/* ═════════ SERVER CARD TUNNELS DROPDOWN TRIGGER & FLOATING POPOVER ═════════ */
+.m4-st-bar {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  flex-wrap: wrap;
+}
+.m4-st-trig {
+  height: 30px;
+  padding: 0 11px;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--border) 82%, transparent);
+  background: color-mix(in srgb, var(--surface) 74%, var(--row));
+  color: var(--text);
+  font-family: inherit;
+  font-size: .74rem;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: transform .16s ease, border-color .18s ease, background .18s ease, color .18s ease, box-shadow .18s ease;
+}
+.m4-st-trig:hover {
+  transform: translateY(-1px);
+  border-color: color-mix(in srgb, var(--accent, #38bdf8) 52%, var(--border));
+  box-shadow: 0 6px 16px -8px var(--shadow);
+}
+.m4-st-trig.has-tuns {
+  border-color: color-mix(in srgb, var(--green, #10b981) 36%, var(--border));
+}
+.m4-st-trig.is-open {
+  border-color: var(--accent, #38bdf8);
+  background: var(--accent-soft, rgba(56, 189, 248, .14));
+  color: var(--accent, #38bdf8);
+}
+body.light-mode .m4-st-trig {
+  background: rgba(255, 255, 255, .88);
+  box-shadow: 0 2px 8px rgba(15, 23, 42, .06);
+}
+.m4-st-trig-ico {
+  width: 13px;
+  height: 13px;
+  flex-shrink: 0;
+  opacity: .86;
+}
+.m4-st-cnt {
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: .66rem;
+  font-weight: 800;
+  background: color-mix(in srgb, var(--accent, #38bdf8) 16%, var(--row));
+  color: var(--accent, #38bdf8);
+}
+.m4-st-trig:not(.has-tuns) .m4-st-cnt {
+  background: color-mix(in srgb, var(--muted) 16%, transparent);
+  color: var(--muted);
+}
+.m4-st-chev {
+  width: 12px;
+  height: 12px;
+  opacity: .72;
+  transition: transform .2s cubic-bezier(.22, 1, .36, 1);
+}
+.m4-st-trig.is-open .m4-st-chev {
+  transform: rotate(180deg);
+}
+.m4-st-found-btn {
+  height: 30px !important;
+  padding: 0 11px !important;
+  font-size: .72rem !important;
+}
+.m4-st-found-btn svg {
+  width: 13px;
+  height: 13px;
+  flex-shrink: 0;
+}
+.m4-st-found-cnt {
+  min-width: 17px;
+  height: 17px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: rgba(56, 189, 248, .28);
+  border: 1px solid rgba(56, 189, 248, .55);
+  color: inherit;
+  font-size: .64rem;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+#m4-st-pop {
+  position: fixed;
+  z-index: 1090;
+  min-width: 300px;
+  max-width: min(460px, calc(100vw - 24px));
+  padding: 10px;
+  border-radius: min(var(--rc, 16px), 18px);
+  background: color-mix(in srgb, var(--card) 94%, transparent);
+  border: 1px solid color-mix(in srgb, var(--accent, #38bdf8) 32%, var(--border));
+  backdrop-filter: blur(var(--blur, 18px)) saturate(150%);
+  -webkit-backdrop-filter: blur(var(--blur, 18px)) saturate(150%);
+  box-shadow: 0 18px 44px -10px var(--shadow), 0 0 0 1px color-mix(in srgb, var(--border) 45%, transparent);
+  opacity: 0;
+  transform: translateY(6px) scale(.97);
+  pointer-events: none;
+  transition: opacity .18s ease, transform .22s cubic-bezier(.22, 1, .36, 1);
+}
+#m4-st-pop.open {
+  opacity: 1;
+  transform: translateY(0) scale(1);
+  pointer-events: auto;
+}
+.m4-st-pop-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 2px 4px 8px;
+  margin-bottom: 8px;
+  border-bottom: 1px solid color-mix(in srgb, var(--border) 75%, transparent);
+}
+.m4-st-pop-title {
+  font-size: .78rem;
+  font-weight: 800;
+  color: var(--text);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.m4-st-pop-ip {
+  font-size: .68rem;
+  color: var(--muted);
+  font-weight: 600;
+}
+.m4-st-pop-close {
+  width: 24px;
+  height: 24px;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--border) 80%, transparent);
+  background: color-mix(in srgb, var(--row) 80%, transparent);
+  color: var(--muted);
+  font-size: .75rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+.m4-st-pop-close:hover {
+  color: var(--text);
+  border-color: var(--accent);
+}
+.m4-st-pop-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 280px;
+  overflow-y: auto;
+  padding-inline-end: 2px;
+}
+#m4-st-pop .m4-st-chip {
+  width: 100%;
+  justify-content: space-between;
+  border-radius: 12px;
+  padding: 6px 8px 6px 10px;
+}
+body[dir="rtl"] #m4-st-pop .m4-st-chip {
+  padding: 6px 10px 6px 8px;
+}
+.m4-st-chip-main {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  flex: 1;
+  flex-wrap: wrap;
+}
+.m4-st-via {
+  font-size: .63rem;
+  font-weight: 700;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--accent, #38bdf8) 12%, var(--row));
+  color: var(--muted);
+  border: 1px solid color-mix(in srgb, var(--accent, #38bdf8) 28%, transparent);
+}
+
+/* ═════════ BLUE ADOPT MODAL POPUP (#mc-adopt-modal) ═════════ */
+#mc-adopt-modal .modal-box {
+  border: 1.5px solid rgba(56, 189, 248, .58) !important;
+  background: linear-gradient(155deg, rgba(14, 165, 233, .15), var(--card) 46%, rgba(37, 99, 235, .11)) !important;
+  box-shadow: 0 24px 56px -12px rgba(14, 165, 233, .38), 0 0 0 1px rgba(56, 189, 248, .22) !important;
+}
+body.light-mode #mc-adopt-modal .modal-box {
+  border-color: rgba(2, 132, 199, .45) !important;
+  background: linear-gradient(155deg, rgba(14, 165, 233, .11), var(--card) 48%, rgba(56, 189, 248, .08)) !important;
+  box-shadow: 0 22px 48px -12px rgba(2, 132, 199, .24) !important;
+}
+#mc-adopt-modal #mca-title {
+  color: #38bdf8 !important;
+}
+body.light-mode #mc-adopt-modal #mca-title {
+  color: #0284c7 !important;
+}
+#mc-adopt-modal .mca-tun-item {
+  border-color: rgba(56, 189, 248, .34) !important;
+  background: color-mix(in srgb, rgba(14, 165, 233, .09) 65%, var(--row)) !important;
+}
+
+/* ═════════ COMPACT NAVIGATION MODE & SETTINGS GEAR POPOVER ═════════ */
+#nav-compact-gear {
+  display: none !important;
+  position: relative;
+  min-width: 38px !important;
+  width: 38px !important;
+  padding: 0 !important;
+  justify-content: center !important;
+  flex-shrink: 0;
+}
+#nav-compact-gear svg {
+  transition: transform .35s cubic-bezier(.22, 1, .36, 1);
+}
+#nav-compact-gear:hover svg,
+#nav-compact-gear.is-open svg {
+  transform: rotate(60deg);
+}
+#nav-compact-gear.is-open {
+  border-color: var(--accent) !important;
+  background: var(--accent-soft, color-mix(in srgb, var(--accent) 18%, var(--surface))) !important;
+  color: var(--accent) !important;
+}
+#nav-compact-gear .ncg-dot {
+  display: none;
+  position: absolute;
+  top: 7px;
+  inset-inline-end: 7px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--green, #10b981);
+  border: 1.5px solid var(--card);
+  box-shadow: 0 0 6px var(--green, #10b981);
+}
+#nav-compact-gear.has-upd .ncg-dot {
+  display: block;
+}
+body.mc-nav-compact #chrome #nav-compact-gear {
+  display: inline-flex !important;
+}
+body.mc-nav-compact #chrome #nav-ver-bubble,
+body.mc-nav-compact #chrome #nav-bak-bubble,
+body.mc-nav-compact #chrome #nav-settings-bubble,
+body.mc-nav-compact #chrome #util-bar {
+  display: none !important;
+}
+body.mc-nav-compact:not(.mc-lic-urgent-24h) #chrome .lic-slot {
+  display: none !important;
+}
+body.mc-nav-compact.mc-lic-urgent-24h #chrome .lic-slot {
+  display: inline-flex !important;
+}
+body[data-navx="top"] #nav-compact-gear {
+  height: 34px !important;
+  min-width: 34px !important;
+  width: 34px !important;
+}
+body:is([data-navx="top-glass"],[data-navx="bubble-bar"]) #chrome #nav-compact-gear {
+  height: 32px !important;
+  min-width: 32px !important;
+  width: 32px !important;
+}
+body:is([data-navx="side"],[data-navx="side-r"],[data-navx="side-float"],[data-navx="rail"]) #nav-compact-gear {
+  width: 100% !important;
+  margin-top: auto;
+}
+body[data-navx="bottom"] #nav-compact-gear {
+  position: fixed;
+  top: 10px;
+  inset-inline-end: 12px;
+  z-index: 60;
+}
+@media (max-width: 1150px) {
+  body.mc-nav-compact:is([data-navx="top-glass"],[data-navx="bubble-bar"]) #chrome {
+    display: flex !important;
+    flex-wrap: nowrap !important;
+    width: max-content !important;
+    max-width: calc(100vw - 16px) !important;
+  }
+}
+@media (max-width: 860px) {
+  body.mc-nav-compact:is([data-navx="dock"],[data-navx="float-b"]) #nav-compact-gear {
+    height: 34px !important;
+    min-width: 34px !important;
+    width: 34px !important;
+  }
+}
+#nav-compact-menu {
+  position: fixed;
+  z-index: 1120;
+  width: 292px;
+  max-width: calc(100vw - 20px);
+  padding: 10px;
+  border-radius: min(var(--rc, 18px), 20px);
+  background: color-mix(in srgb, var(--card) 93%, transparent);
+  border: var(--bw, 1px) solid var(--border);
+  backdrop-filter: blur(var(--blur, 18px)) saturate(150%);
+  -webkit-backdrop-filter: blur(var(--blur, 18px)) saturate(150%);
+  box-shadow: 0 20px 48px -12px var(--shadow), 0 0 0 1px color-mix(in srgb, var(--border) 42%, transparent);
+  opacity: 0;
+  transform: translateY(-8px) scale(.96);
+  pointer-events: none;
+  transition: opacity .2s ease, transform .24s cubic-bezier(.22, 1, .36, 1);
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+#nav-compact-menu.open {
+  opacity: 1;
+  transform: translateY(0) scale(1);
+  pointer-events: auto;
+}
+.ncm-row,
+.ncm-inline {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  padding: 8px 10px;
+  border-radius: 12px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--text);
+  font-family: inherit;
+  font-size: .78rem;
+  font-weight: 700;
+  text-align: start;
+}
+.ncm-row {
+  cursor: pointer;
+  transition: background .15s ease, border-color .15s ease, transform .14s ease;
+}
+.ncm-row:hover {
+  background: color-mix(in srgb, var(--accent) 12%, var(--row));
+  border-color: color-mix(in srgb, var(--accent) 28%, transparent);
+}
+.ncm-row.is-danger {
+  color: var(--red, #ef4444);
+}
+.ncm-row.is-danger:hover {
+  background: color-mix(in srgb, var(--red, #ef4444) 14%, transparent);
+  border-color: color-mix(in srgb, var(--red, #ef4444) 35%, transparent);
+}
+.ncm-l {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.ncm-ico {
+  width: 24px;
+  height: 24px;
+  border-radius: 8px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: color-mix(in srgb, var(--row) 85%, transparent);
+  flex-shrink: 0;
+}
+.ncm-ico svg {
+  width: 14px;
+  height: 14px;
+}
+.ncm-r {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+  font-size: .71rem;
+  color: var(--muted);
+}
+.ncm-pill {
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-size: .68rem;
+  font-weight: 800;
+  background: color-mix(in srgb, var(--row) 90%, transparent);
+  border: 1px solid color-mix(in srgb, var(--border) 80%, transparent);
+  color: var(--text);
+}
+.ncm-pill.is-upd {
+  background: color-mix(in srgb, var(--green, #10b981) 18%, transparent);
+  border-color: color-mix(in srgb, var(--green, #10b981) 48%, transparent);
+  color: var(--green, #10b981);
+}
+.ncm-lic-row.is-pro .ncm-pill,
+.ncm-lic-row.is-trial .ncm-pill { color: #fbbf24; border-color: rgba(251, 191, 36, .42); }
+.ncm-lic-row.is-admin .ncm-pill { color: #38bdf8; border-color: rgba(56, 189, 248, .42); }
+.ncm-lic-row.is-owner .ncm-pill { color: #c084fc; border-color: rgba(192, 132, 252, .42); }
+.ncm-lic-row.is-grace .ncm-pill { color: #f59e0b; border-color: rgba(245, 158, 11, .48); }
+.ncm-lic-row.is-locked .ncm-pill { color: #ef4444; border-color: rgba(239, 68, 68, .48); }
+.ncm-sep {
+  height: 1px;
+  background: color-mix(in srgb, var(--border) 75%, transparent);
+  margin: 2px 4px;
+}
+.ncm-seg {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 2px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--row) 92%, transparent);
+  border: 1px solid color-mix(in srgb, var(--border) 78%, transparent);
+}
+.ncm-seg button {
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  font-family: inherit;
+  font-size: .68rem;
+  font-weight: 800;
+  padding: 4px 8px;
+  border-radius: 8px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  transition: background .15s ease, color .15s ease;
+}
+.ncm-seg button svg {
+  width: 12px;
+  height: 12px;
+}
+.ncm-seg button.active {
+  background: var(--accent);
+  color: var(--on-accent, #fff);
+  box-shadow: 0 2px 8px color-mix(in srgb, var(--accent) 42%, transparent);
+}
+.ncm-switch {
+  width: 34px;
+  height: 19px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--muted) 32%, var(--row));
+  border: 1px solid color-mix(in srgb, var(--border) 85%, transparent);
+  position: relative;
+  transition: background .2s ease, border-color .2s ease;
+}
+.ncm-switch::after {
+  content: "";
+  position: absolute;
+  top: 2px;
+  inset-inline-start: 2px;
+  width: 13px;
+  height: 13px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, .35);
+  transition: transform .2s cubic-bezier(.22, 1, .36, 1);
+}
+.ncm-switch.on {
+  background: var(--accent);
+  border-color: var(--accent);
+}
+.ncm-switch.on::after {
+  transform: translateX(15px);
+}
+body[dir="rtl"] .ncm-switch.on::after {
+  transform: translateX(-15px);
+}
 </style>
 </head>
 <body data-mc-advanced2="true" data-theme="mdesign" data-navx="dock" data-card="glass" data-btn="pill" data-bg="aurora" data-font="sans" data-den="cozy" data-srv="grid" data-stat="tiles">
@@ -15294,9 +15772,16 @@ body.light-mode .ob-chip-sec   { background: rgba(126, 34, 206, .13); color: #7e
       </span>
       <span class="bak-bubble-lbl nav-bub-drawer" data-i18n="nav_settings">Settings</span>
     </button>
+    <button type="button" class="ver-bubble nav-compact-gear" id="nav-compact-gear" onclick="toggleNavCompactMenu(event)" title="Settings &amp; Quick Menu" aria-haspopup="menu" aria-expanded="false">
+      <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/></svg>
+      <span class="ncg-dot" id="ncg-upd-dot"></span>
+    </button>
     <div class="util" id="util-bar">
       <div class="util-items" id="util-items">
         <button class="icon-btn" id="btn-pwa-install" title="Install App (PWA)" onclick="triggerPwaInstall()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg></button>
+        <button type="button" class="icon-btn" id="btn-nav-compact" title="Compact Navigation Bar" onclick="toggleNavCompactMode()">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="4"/><line x1="8" y1="12" x2="13" y2="12"/><circle cx="16.5" cy="12" r="1.2" fill="currentColor"/></svg>
+        </button>
         <button class="icon-btn" id="btn-theme-quick" data-i18n-title="nav_themes" title="Themes" onclick="openThemesQuick()">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><circle cx="8" cy="10" r="1.2"/><circle cx="12" cy="7" r="1.2"/><circle cx="16" cy="10" r="1.2"/><path d="M12 22c-1.5 0-2-1.5-1-2.6.8-.9.4-2.4-1-2.4H8a4 4 0 0 1-4-4"/></svg>
         </button>
@@ -17116,6 +17601,7 @@ body.light-mode .ob-chip-sec   { background: rgba(126, 34, 206, .13); color: #7e
         <button class="chip" data-mode="light" id="m-light"><i class="mode-sample day"></i><span data-i18n="mode_light"></span></button>
         <button class="chip" data-mode="auto" id="m-auto"><i class="mode-sample auto"></i><span data-i18n="mode_auto"></span></button>
         <button type="button" class="chip" id="btn-eco-mode" onclick="toggleEcoMode()" title="Low-Power / Eco Mode (disable blur &amp; heavy animations)"><span class="mc-vi is-accent" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg></span> Eco Mode</button>
+        <button type="button" class="chip" id="btn-nav-compact-studio" onclick="toggleNavCompactMode()" aria-pressed="false" title="Compact Navigation Bar"><span class="mc-vi is-accent" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="4"/><line x1="8" y1="12" x2="13" y2="12"/><circle cx="16.5" cy="12" r="1.2" fill="currentColor"/></svg></span> <span id="btn-nav-compact-studio-lbl">Compact Nav</span></button>
       </div>
 
       <!-- Dedicated Accent Palette Bar (Instant Live Apply) -->
@@ -21144,7 +21630,7 @@ function renderServerCard(s) {
       <div class="m4-srv-foot-acts">
         <div class="m4-srv-foot-tuns" data-srv-tuns="${id}">${typeof renderSrvCardTunnels === 'function' ? renderSrvCardTunnels(id) : ''}</div>
         <div class="m4-srv-foot-btns">
-          ${typeof renderSrvReinstalledBtn === 'function' ? renderSrvReinstalledBtn(s, false) : ''}${typeof renderM4TunnelFoundBtn === 'function' ? renderM4TunnelFoundBtn(id) : ''}
+          ${typeof renderSrvReinstalledBtn === 'function' ? renderSrvReinstalledBtn(s, false) : ''}
           ${renderM4BinUpdBtn(id, false)}
           ${renderM4FreshBtn(id)}
           ${renderM4CleanUninstallBtn(id)}
@@ -21593,6 +22079,7 @@ function renderServers() {
     window._lastSrvGridHtml = srvHtml;
     $('servers-grid').innerHTML = srvHtml;
   }
+  if (typeof refreshOpenSrvTunnelsPop === 'function') refreshOpenSrvTunnelsPop();
 }
 async function loadServers() {
   const res = await api('api/servers');
@@ -32233,7 +32720,7 @@ let _obMCScan = null;
 async function openMControlAdoptModal(serverId, preloaded) {
   const fa = (typeof lang !== 'undefined' && lang === 'fa');
   const s = (SERVERS || []).find(x => +x.id === +serverId) || { id: serverId, name: 'Server #' + serverId, host: '' };
-  if ($('mca-title')) $('mca-title').textContent = fa ? '🔗 افزودن تانل‌های MControl قبلی' : '🔗 Adopt Existing MControl Tunnels';
+  if ($('mca-title')) $('mca-title').textContent = fa ? '🔗 تانل جدید پیدا شد' : '🔗 New Tunnel Found';
   if ($('mca-sub')) $('mca-sub').textContent = (s.name || '') + (s.host ? ' · ' + s.host : '');
   if ($('mca-cancel-btn')) $('mca-cancel-btn').textContent = fa ? 'انصراف' : 'Cancel';
   if ($('mca-submit-btn')) $('mca-submit-btn').textContent = fa ? '✔ اضافه کردن به پنل' : '✔ Import into Panel';
@@ -32283,7 +32770,7 @@ async function openMControlAdoptModal(serverId, preloaded) {
       ? `<span class="badge b-ok">${esc(t.peer_server_name)}</span>`
       : (t.peer_host ? `<span class="badge b-warn mono">${esc(t.peer_host)} (${fa ? 'سرور جدید' : 'New Peer'})</span>`
                      : `<select class="mca-peer-sel" data-unit="${esc(t.unit)}" style="padding:3px 6px; font-size:.72rem; border-radius:7px; background:var(--row); color:var(--text); border:1px solid var(--border);"><option value="0">${fa ? 'انتخاب سرور مقابل...' : 'Select peer server...'}</option>${peerOptsHtml}</select>`);
-    return `<label style="display:flex; align-items:flex-start; gap:10px; padding:10px; border-radius:11px; border:1px solid var(--border); background:var(--row); margin-bottom:7px; cursor:pointer;">
+    return `<label class="mca-tun-item" style="display:flex; align-items:flex-start; gap:10px; padding:10px; border-radius:11px; border:1px solid var(--border); background:var(--row); margin-bottom:7px; cursor:pointer;">
       <input type="checkbox" class="mca-tun-chk" value="${esc(t.unit)}" checked style="margin-top:3px;">
       <div style="flex:1; min-width:0;">
         <div class="flexw" style="justify-content:space-between; gap:6px; align-items:center;">
@@ -33589,6 +34076,10 @@ function renderLicBubbleLive() {
       tmr.style.display = 'none';
     }
   }
+
+  const isUrgent24h = !!(lic.locked || tier === 'grace' || (targetExp > 0 && rem >= 0 && rem <= 86400));
+  document.body.classList.toggle('mc-lic-urgent-24h', isUrgent24h);
+  if (typeof syncNavCompactMenu === 'function') syncNavCompactMenu();
 
   renderGraceBannerLive(lic, rem);
 }
@@ -35796,6 +36287,264 @@ function checkM4NavResponsive() {
   }
   window.addEventListener('resize', () => requestAnimationFrame(checkM4NavResponsive));
   setTimeout(checkM4NavResponsive, 120);
+})();
+
+/* ═════════ TOGGLEABLE COMPACT NAVIGATION MODE & SINGLE SETTINGS GEAR POPOVER ═════════ */
+let _navCompactOn = (function() {
+  try { return localStorage.getItem('mc_nav_compact') === '1'; } catch (e) { return false; }
+})();
+let _navCompactListenersInit = false;
+
+function ensureNavCompactMenu() {
+  let menu = $('nav-compact-menu');
+  if (!menu) {
+    menu = document.createElement('div');
+    menu.id = 'nav-compact-menu';
+    menu.setAttribute('role', 'menu');
+    menu.addEventListener('click', e => e.stopPropagation());
+    menu.innerHTML =
+      `<button type="button" class="ncm-row ncm-lic-row" id="ncm-lic-row" onclick="closeNavCompactMenu(); openLicenseModal()">` +
+        `<span class="ncm-l"><span class="ncm-ico" id="ncm-lic-ico"></span><span id="ncm-lic-txt">Account Type</span></span>` +
+        `<span class="ncm-r"><span class="ncm-pill" id="ncm-lic-badge">Free</span><span class="mono" id="ncm-lic-timer" style="display:none;"></span></span>` +
+      `</button>` +
+      `<button type="button" class="ncm-row" onclick="closeNavCompactMenu(); openBackupModal()">` +
+        `<span class="ncm-l"><span class="ncm-ico" style="color:var(--purple);"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg></span><span id="ncm-bak-txt">Backup &amp; Restore</span></span>` +
+        `<span class="ncm-r">›</span>` +
+      `</button>` +
+      `<button type="button" class="ncm-row" onclick="closeNavCompactMenu(); openUpdateModal()">` +
+        `<span class="ncm-l"><span class="ncm-ico" style="color:var(--accent);"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5"/><path d="m5 12 7-7 7 7"/></svg></span><span id="ncm-upd-txt">Update</span></span>` +
+        `<span class="ncm-r"><span class="ncm-pill" id="ncm-upd-badge" style="display:none;"></span><span class="ncm-pill mono" id="ncm-ver-pill">v1.0.7</span></span>` +
+      `</button>` +
+      `<div class="ncm-sep"></div>` +
+      `<div class="ncm-inline">` +
+        `<span class="ncm-l"><span class="ncm-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg></span><span id="ncm-lang-txt">Language</span></span>` +
+        `<span class="ncm-seg">` +
+          `<button type="button" data-ncm-lang="en" onclick="setLang('en'); syncNavCompactMenu();">EN</button>` +
+          `<button type="button" data-ncm-lang="fa" onclick="setLang('fa'); syncNavCompactMenu();">فارسی</button>` +
+        `</span>` +
+      `</div>` +
+      `<div class="ncm-inline">` +
+        `<span class="ncm-l"><span class="ncm-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 3v18a9 9 0 0 0 0-18z" fill="currentColor" fill-opacity=".28"/></svg></span><span id="ncm-mode-txt">Mode</span></span>` +
+        `<span class="ncm-seg">` +
+          `<button type="button" data-ncm-mode="auto" onclick="setMode('auto'); syncNavCompactMenu();"><span id="ncm-m-auto">Auto</span></button>` +
+          `<button type="button" data-ncm-mode="dark" onclick="setMode('dark'); syncNavCompactMenu();"><span id="ncm-m-dark">Dark</span></button>` +
+          `<button type="button" data-ncm-mode="light" onclick="setMode('light'); syncNavCompactMenu();"><span id="ncm-m-light">Light</span></button>` +
+        `</span>` +
+      `</div>` +
+      `<button type="button" class="ncm-row" onclick="closeNavCompactMenu(); openThemesQuick()">` +
+        `<span class="ncm-l"><span class="ncm-ico" style="color:var(--accent);"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><circle cx="8" cy="10" r="1.2"/><circle cx="12" cy="7" r="1.2"/><circle cx="16" cy="10" r="1.2"/><path d="M12 22c-1.5 0-2-1.5-1-2.6.8-.9.4-2.4-1-2.4H8a4 4 0 0 1-4-4"/></svg></span><span id="ncm-theme-txt">Theme</span></span>` +
+        `<span class="ncm-r"><span class="ncm-pill" id="ncm-theme-name">—</span></span>` +
+      `</button>` +
+      `<div class="ncm-sep"></div>` +
+      `<button type="button" class="ncm-row" onclick="closeNavCompactMenu(); switchTab('settings')">` +
+        `<span class="ncm-l"><span class="ncm-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/></svg></span><span id="ncm-allset-txt">All Settings</span></span>` +
+        `<span class="ncm-r">›</span>` +
+      `</button>` +
+      `<button type="button" class="ncm-row" onclick="toggleNavCompactMode()">` +
+        `<span class="ncm-l"><span class="ncm-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="4"/><line x1="8" y1="12" x2="13" y2="12"/><circle cx="16.5" cy="12" r="1.2" fill="currentColor"/></svg></span><span id="ncm-compact-txt">Compact Bar</span></span>` +
+        `<span class="ncm-r"><span class="ncm-switch" id="ncm-compact-sw"></span></span>` +
+      `</button>` +
+      `<button type="button" class="ncm-row is-danger" onclick="closeNavCompactMenu(); const b=$('btn-logout'); if(b) b.click();">` +
+        `<span class="ncm-l"><span class="ncm-ico" style="color:var(--red,#ef4444);"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg></span><span id="ncm-logout-txt">Logout</span></span>` +
+        `<span class="ncm-r">›</span>` +
+      `</button>`;
+    document.body.appendChild(menu);
+  }
+  if (!_navCompactListenersInit) {
+    _navCompactListenersInit = true;
+    document.addEventListener('click', e => {
+      const m = $('nav-compact-menu');
+      if (!m || !m.classList.contains('open')) return;
+      const t = e.target;
+      if (t && (t.closest('#nav-compact-menu') || t.closest('#nav-compact-gear'))) return;
+      closeNavCompactMenu();
+    });
+    document.addEventListener('keydown', e => {
+      if (e.key === 'Escape') closeNavCompactMenu();
+    });
+    window.addEventListener('resize', () => {
+      const m = $('nav-compact-menu');
+      const g = $('nav-compact-gear');
+      if (m && m.classList.contains('open') && g && _navCompactOn) positionNavCompactMenu(m, g);
+    });
+  }
+  return menu;
+}
+
+function positionNavCompactMenu(menu, gearBtn) {
+  if (!menu || !gearBtn) return;
+  const rect = gearBtn.getBoundingClientRect();
+  const vw = window.innerWidth;
+  const vh = window.innerHeight;
+  const mw = menu.offsetWidth || 292;
+  const mh = menu.offsetHeight || 360;
+  const navx = document.body.getAttribute('data-navx') || '';
+  const rtl = (document.body.getAttribute('dir') === 'rtl');
+
+  let left, top;
+  if (navx === 'side' || navx === 'side-float' || navx === 'rail') {
+    left = rtl ? (rect.left - mw - 10) : (rect.right + 10);
+    if (left < 12 || left + mw > vw - 12) left = Math.max(12, Math.min(vw - mw - 12, rect.left));
+    top = Math.max(12, Math.min(vh - mh - 12, rect.bottom - mh));
+  } else if (navx === 'side-r') {
+    left = rtl ? (rect.right + 10) : (rect.left - mw - 10);
+    if (left < 12 || left + mw > vw - 12) left = Math.max(12, Math.min(vw - mw - 12, rect.right - mw));
+    top = Math.max(12, Math.min(vh - mh - 12, rect.bottom - mh));
+  } else {
+    left = rtl ? rect.left : (rect.right - mw);
+    if (left < 12 || left + mw > vw - 12) left = Math.max(12, Math.min(vw - mw - 12, rect.left + (rect.width - mw) / 2));
+    const spaceBelow = vh - rect.bottom - 12;
+    const spaceAbove = rect.top - 12;
+    top = (spaceBelow >= mh || spaceBelow >= spaceAbove)
+      ? Math.min(vh - mh - 12, rect.bottom + 8)
+      : Math.max(12, rect.top - mh - 8);
+  }
+  menu.style.left = Math.round(left) + 'px';
+  menu.style.top = Math.round(top) + 'px';
+}
+
+function syncNavCompactMenu() {
+  const fa = (typeof lang !== 'undefined' && lang === 'fa');
+  const toggleBtn = $('btn-nav-compact');
+  if (toggleBtn) {
+    toggleBtn.title = fa ? 'نوار ناوبری کامپکت (فشرده)' : 'Compact Navigation Bar';
+    toggleBtn.setAttribute('aria-pressed', _navCompactOn ? 'true' : 'false');
+    toggleBtn.classList.toggle('active', !!_navCompactOn);
+  }
+  const stBtn = $('btn-nav-compact-studio');
+  if (stBtn) {
+    stBtn.setAttribute('aria-pressed', _navCompactOn ? 'true' : 'false');
+    stBtn.classList.toggle('active', !!_navCompactOn);
+  }
+  const stLbl = $('btn-nav-compact-studio-lbl');
+  if (stLbl) stLbl.textContent = fa ? 'نوار کامپکت' : 'Compact Nav';
+
+  const gear = $('nav-compact-gear');
+  const vb = $('nav-ver-bubble');
+  const hasUpd = !!(vb && vb.classList.contains('has-upd'));
+  if (gear) {
+    gear.classList.toggle('has-upd', hasUpd);
+    gear.title = fa ? 'تنظیمات سریع و حساب' : 'Settings & Quick Menu';
+  }
+
+  const menu = $('nav-compact-menu');
+  if (!menu) return;
+
+  if ($('ncm-lic-txt')) $('ncm-lic-txt').textContent = fa ? 'نوع اکانت' : 'Account Type';
+  if ($('ncm-bak-txt')) $('ncm-bak-txt').textContent = fa ? 'بکاپ و ریستور' : 'Backup & Restore';
+  if ($('ncm-upd-txt')) $('ncm-upd-txt').textContent = fa ? 'آپدیت پنل' : 'Update';
+  if ($('ncm-lang-txt')) $('ncm-lang-txt').textContent = fa ? 'زبان' : 'Language';
+  if ($('ncm-mode-txt')) $('ncm-mode-txt').textContent = fa ? 'حالت نمایش' : 'Appearance';
+  if ($('ncm-m-auto')) $('ncm-m-auto').textContent = fa ? 'خودکار' : 'Auto';
+  if ($('ncm-m-dark')) $('ncm-m-dark').textContent = fa ? 'دارک' : 'Dark';
+  if ($('ncm-m-light')) $('ncm-m-light').textContent = fa ? 'لایت' : 'Light';
+  if ($('ncm-theme-txt')) $('ncm-theme-txt').textContent = fa ? 'تم و استایل' : 'Theme';
+  if ($('ncm-allset-txt')) $('ncm-allset-txt').textContent = fa ? 'همه تنظیمات' : 'All Settings';
+  if ($('ncm-compact-txt')) $('ncm-compact-txt').textContent = fa ? 'نوار کامپکت' : 'Compact Bar';
+  if ($('ncm-logout-txt')) $('ncm-logout-txt').textContent = fa ? 'خروج از پنل' : 'Logout';
+
+  const lb = $('nav-lic-bubble'), lIco = $('nav-lic-ico'), lLbl = $('nav-lic-lbl'), lTmr = $('nav-lic-timer');
+  const licRow = $('ncm-lic-row');
+  if (licRow && lb) {
+    licRow.classList.remove('is-free', 'is-pro', 'is-trial', 'is-admin', 'is-owner', 'is-grace', 'is-locked');
+    ['is-free', 'is-pro', 'is-admin', 'is-owner', 'is-grace', 'is-locked'].forEach(c => {
+      if (lb.classList.contains(c)) licRow.classList.add(c);
+    });
+    if ($('ncm-lic-ico') && lIco) $('ncm-lic-ico').innerHTML = lIco.innerHTML;
+    if ($('ncm-lic-badge') && lLbl) $('ncm-lic-badge').textContent = lLbl.textContent;
+    if ($('ncm-lic-timer') && lTmr) {
+      const showT = lTmr.style.display !== 'none' && lTmr.textContent.trim();
+      $('ncm-lic-timer').textContent = showT ? lTmr.textContent : '';
+      $('ncm-lic-timer').style.display = showT ? 'inline' : 'none';
+    }
+  }
+
+  const vLbl = $('nav-ver-lbl');
+  if ($('ncm-ver-pill') && vLbl) $('ncm-ver-pill').textContent = vLbl.textContent || 'v1.0.7';
+  const uBdg = $('ncm-upd-badge');
+  if (uBdg) {
+    uBdg.classList.toggle('is-upd', hasUpd);
+    uBdg.textContent = fa ? 'جدید' : 'New';
+    uBdg.style.display = hasUpd ? 'inline-flex' : 'none';
+  }
+
+  const curL = (typeof lang !== 'undefined') ? lang : 'en';
+  menu.querySelectorAll('[data-ncm-lang]').forEach(b => b.classList.toggle('active', b.dataset.ncmLang === curL));
+  const curM = (typeof mode !== 'undefined') ? mode : 'auto';
+  menu.querySelectorAll('[data-ncm-mode]').forEach(b => b.classList.toggle('active', b.dataset.ncmMode === curM));
+
+  if ($('ncm-theme-name')) {
+    const thName = ($('atelier-current') && $('atelier-current').textContent)
+      || (typeof curTheme === 'function' && curTheme() && curTheme().n)
+      || '';
+    $('ncm-theme-name').textContent = thName || 'Theme';
+  }
+  if ($('ncm-compact-sw')) $('ncm-compact-sw').classList.toggle('on', !!_navCompactOn);
+}
+
+function closeNavCompactMenu() {
+  const menu = $('nav-compact-menu');
+  const gear = $('nav-compact-gear');
+  if (menu) menu.classList.remove('open');
+  if (gear) {
+    gear.classList.remove('is-open');
+    gear.setAttribute('aria-expanded', 'false');
+  }
+}
+
+function toggleNavCompactMenu(ev) {
+  if (ev) ev.stopPropagation();
+  const gear = $('nav-compact-gear');
+  const menu = ensureNavCompactMenu();
+  const willOpen = !menu.classList.contains('open');
+  if (!willOpen) {
+    closeNavCompactMenu();
+    return;
+  }
+  syncNavCompactMenu();
+  menu.classList.add('open');
+  if (gear) {
+    gear.classList.add('is-open');
+    gear.setAttribute('aria-expanded', 'true');
+  }
+  positionNavCompactMenu(menu, gear);
+}
+
+function applyNavCompactMode() {
+  document.body.classList.toggle('mc-nav-compact', !!_navCompactOn);
+  if (!_navCompactOn) closeNavCompactMenu();
+  syncNavCompactMenu();
+  requestAnimationFrame(() => {
+    if (typeof checkM4NavResponsive === 'function') checkM4NavResponsive();
+  });
+}
+
+function toggleNavCompactMode(forceVal) {
+  _navCompactOn = (typeof forceVal === 'boolean') ? forceVal : !_navCompactOn;
+  try { localStorage.setItem('mc_nav_compact', _navCompactOn ? '1' : '0'); } catch (e) {}
+  applyNavCompactMode();
+}
+
+(function hookNavCompactSync() {
+  ['applyLang', 'setMode', 'applyTheme'].forEach(fnName => {
+    const orig = window[fnName];
+    if (typeof orig === 'function') {
+      window[fnName] = function() {
+        const r = orig.apply(this, arguments);
+        syncNavCompactMenu();
+        return r;
+      };
+    }
+  });
+  const _origCheckUpdates = window.checkUpdates;
+  if (typeof _origCheckUpdates === 'function') {
+    window.checkUpdates = async function() {
+      const r = await _origCheckUpdates.apply(this, arguments);
+      syncNavCompactMenu();
+      return r;
+    };
+  }
+  applyNavCompactMode();
 })();
 
 /* ═════════ MODE 4 — TERMIUS-STYLE TERMINAL WORKSPACE ENGINE ═════════ */
@@ -39657,43 +40406,285 @@ function srvVBtnInner(icoKey, lbl, badgeCnt) {
   return `<span class="srv-vbtn-ico">${SRV_VBTN_SVGS[icoKey] || ''}${bdg}</span><span class="srv-vbtn-drawer">${esc(lbl)}</span>`;
 }
 
-function renderSrvCardTunnels(srvId) {
-  const fa = (typeof lang !== 'undefined' && lang === 'fa');
-  const linked = (typeof TUNNELS !== 'undefined' && Array.isArray(TUNNELS))
-    ? TUNNELS.filter(tu => tu && tu.status !== 'deleted' && (+tu.iran_server_id === +srvId || +tu.foreign_server_id === +srvId))
-    : [];
-  if (!linked.length) {
-    return `<span class="m4-st-empty">${fa ? 'بدون تانل' : 'No tunnels'}</span>`;
+let _m4OpenTunSrvId = 0;
+let _m4StPopListenersInit = false;
+
+function normSrvIpVal(v) {
+  let x = String(v || '').trim().toLowerCase();
+  if (x.startsWith('[') && x.endsWith(']')) x = x.slice(1, -1).trim();
+  if (!x || x === 'n/a' || x === '---' || x === '0.0.0.0' || x === '127.0.0.1' || x === '::1') return '';
+  return x;
+}
+
+function getServerSameIpPeers(srvId) {
+  const all = (typeof SERVERS !== 'undefined' && Array.isArray(SERVERS)) ? SERVERS : [];
+  const srv = all.find(x => +x.id === +srvId) || null;
+  const ids = new Set();
+  const ips = new Set();
+  const aliases = new Map();
+  if (+srvId > 0) ids.add(+srvId);
+  const addSrv = sv => {
+    if (!sv) return false;
+    let changed = false;
+    const sid = +sv.id;
+    if (sid > 0 && !ids.has(sid)) { ids.add(sid); changed = true; }
+    if (sid > 0 && sv.name) aliases.set(sid, String(sv.name));
+    [sv.host, sv.ipv4, sv.ipv6].forEach(raw => {
+      const k = normSrvIpVal(raw);
+      if (k && !ips.has(k)) { ips.add(k); changed = true; }
+    });
+    return changed;
+  };
+  addSrv(srv);
+  // Two passes merge any alias chains (e.g., matching ipv4 + host or ipv6)
+  for (let pass = 0; pass < 2; pass++) {
+    let any = false;
+    all.forEach(sv => {
+      const svIps = [sv.host, sv.ipv4, sv.ipv6].map(normSrvIpVal).filter(Boolean);
+      if (+sv.id === +srvId || svIps.some(k => ips.has(k))) {
+        if (addSrv(sv)) any = true;
+      }
+    });
+    if (!any) break;
   }
+  return { srv, ids, ips, aliases };
+}
+
+function getServerMatchedTunnels(srvId) {
+  const { ids, ips, aliases } = getServerSameIpPeers(srvId);
+  const list = (typeof TUNNELS !== 'undefined' && Array.isArray(TUNNELS)) ? TUNNELS : [];
+  const seen = new Set();
+  const out = [];
+  list.forEach(tu => {
+    if (!tu || tu.status === 'deleted') return;
+    const tid = +tu.id;
+    if (tid > 0 && seen.has(tid)) return;
+    let ex = {};
+    try {
+      ex = (typeof tu.extra_json === 'string' && tu.extra_json)
+        ? JSON.parse(tu.extra_json)
+        : ((tu.extra_json && typeof tu.extra_json === 'object') ? tu.extra_json : {});
+    } catch (e) { ex = {}; }
+    const irId = +tu.iran_server_id || 0;
+    const frId = +tu.foreign_server_id || 0;
+    const irHost = normSrvIpVal(tu.iran_host);
+    const frHost = normSrvIpVal(tu.foreign_host);
+    const irOv = normSrvIpVal(ex.iran_ip_override);
+    const frOv = normSrvIpVal(ex.foreign_ip_override);
+
+    const irMatch = ids.has(irId) || (irHost && ips.has(irHost)) || (irOv && ips.has(irOv));
+    const frMatch = ids.has(frId) || (frHost && ips.has(frHost)) || (frOv && ips.has(frOv));
+    if (!irMatch && !frMatch) return;
+    if (tid > 0) seen.add(tid);
+
+    const isIranSide = irMatch && (!frMatch || ids.has(irId));
+    const peerName = isIranSide
+      ? (tu.foreign_name || tu.foreign_host || (frId ? ('#' + frId) : '—'))
+      : (tu.iran_name || tu.iran_host || (irId ? ('#' + irId) : '—'));
+
+    let viaName = '';
+    if (irId !== +srvId && frId !== +srvId) {
+      const matchedSid = isIranSide
+        ? (ids.has(irId) ? irId : (ids.has(frId) ? frId : 0))
+        : (ids.has(frId) ? frId : (ids.has(irId) ? irId : 0));
+      viaName = (matchedSid && aliases.get(matchedSid))
+        || (isIranSide ? (tu.iran_name || irHost || irOv) : (tu.foreign_name || frHost || frOv))
+        || '';
+    }
+    out.push({ tu, peerName, viaName });
+  });
+  return out;
+}
+
+function getServerUnadoptedInfo(srvId) {
+  const binMap = (typeof M4_BIN_STATUS !== 'undefined' && M4_BIN_STATUS) ? M4_BIN_STATUS : (window.M4_BIN_STATUS || {});
+  const direct = binMap[String(srvId)];
+  const directCnt = (direct && direct.unadopted_tunnels > 0) ? (+direct.unadopted_tunnels || 0) : 0;
+  if (directCnt > 0) return { count: directCnt, scanSrvId: +srvId };
+  const { ids } = getServerSameIpPeers(srvId);
+  let bestCnt = 0;
+  let bestId = +srvId;
+  ids.forEach(sid => {
+    const st = binMap[String(sid)];
+    const cnt = (st && st.unadopted_tunnels > 0) ? (+st.unadopted_tunnels || 0) : 0;
+    if (cnt > bestCnt) {
+      bestCnt = cnt;
+      bestId = +sid;
+    }
+  });
+  return { count: bestCnt, scanSrvId: bestId };
+}
+
+function positionPopoverNear(pop, anchorBtn) {
+  if (!pop || !anchorBtn) return;
+  const rect = anchorBtn.getBoundingClientRect();
+  const vw = window.innerWidth;
+  const vh = window.innerHeight;
+  const pw = pop.offsetWidth || 320;
+  const ph = pop.offsetHeight || 220;
+  const rtl = (document.body.getAttribute('dir') === 'rtl');
+  let left = rtl ? (rect.right - pw) : rect.left;
+  left = Math.max(12, Math.min(vw - pw - 12, left));
+  const spaceBelow = vh - rect.bottom - 12;
+  const spaceAbove = rect.top - 12;
+  let top = (spaceBelow >= ph || spaceBelow >= spaceAbove)
+    ? Math.min(vh - ph - 12, rect.bottom + 8)
+    : Math.max(12, rect.top - ph - 8);
+  pop.style.left = Math.round(left) + 'px';
+  pop.style.top = Math.round(top) + 'px';
+}
+
+function ensureSrvTunnelsPop() {
+  let pop = $('m4-st-pop');
+  if (!pop) {
+    pop = document.createElement('div');
+    pop.id = 'm4-st-pop';
+    pop.setAttribute('role', 'dialog');
+    pop.addEventListener('click', e => e.stopPropagation());
+    document.body.appendChild(pop);
+  }
+  if (!_m4StPopListenersInit) {
+    _m4StPopListenersInit = true;
+    document.addEventListener('click', e => {
+      if (!_m4OpenTunSrvId) return;
+      const t = e.target;
+      if (t && (t.closest('#m4-st-pop') || t.closest('[data-st-trig]'))) return;
+      closeSrvTunnelsPop();
+    });
+    document.addEventListener('keydown', e => {
+      if (e.key === 'Escape' && _m4OpenTunSrvId) closeSrvTunnelsPop();
+    });
+    window.addEventListener('resize', () => {
+      if (_m4OpenTunSrvId) {
+        const btn = document.querySelector(`[data-st-trig="${_m4OpenTunSrvId}"]`);
+        const p = $('m4-st-pop');
+        if (btn && p && p.classList.contains('open')) positionPopoverNear(p, btn);
+        else closeSrvTunnelsPop();
+      }
+    });
+  }
+  return pop;
+}
+
+function renderSrvTunnelsPopBody(srvId) {
+  const pop = ensureSrvTunnelsPop();
+  const fa = (typeof lang !== 'undefined' && lang === 'fa');
+  const { srv } = getServerSameIpPeers(srvId);
+  const matched = getServerMatchedTunnels(srvId);
   const stopSvg = '<svg viewBox="0 0 24 24" fill="currentColor" stroke="none"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>';
   const playSvg = '<svg viewBox="0 0 24 24" fill="currentColor" stroke="none"><polygon points="7 4 20 12 7 20 7 4"/></svg>';
   const delSvg = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/></svg>';
 
-  return linked.map(tu => {
-    const isActive = (tu.status === 'active');
-    const isErr = (tu.status === 'error');
-    const stCls = isActive ? 'is-active' : (isErr ? 'is-error' : 'is-stopped');
-    const peerName = (+tu.iran_server_id === +srvId)
-      ? (tu.foreign_name || ('#' + tu.foreign_server_id))
-      : (tu.iran_name || ('#' + tu.iran_server_id));
-    const engTxt = String(tu.engine || '').toUpperCase();
-    const togAct = isActive ? 'stop' : 'start';
-    const togCls = isActive ? 'is-stop' : 'is-start';
-    const togTitle = isActive ? (fa ? 'توقف تانل (Stop)' : 'Stop Tunnel') : (fa ? 'ادامه / شروع تانل (Resume)' : 'Resume Tunnel');
-    const delTitle = fa ? 'حذف کامل تانل' : 'Delete Tunnel';
-    const tipTitle = `${tu.name || ('#' + tu.id)} (${engTxt}) ⇄ ${peerName} · ${String(tu.status || '').toUpperCase()}`;
+  const rowsHtml = matched.length
+    ? matched.map(({ tu, peerName, viaName }) => {
+        const isActive = (tu.status === 'active');
+        const isErr = (tu.status === 'error');
+        const stCls = isActive ? 'is-active' : (isErr ? 'is-error' : 'is-stopped');
+        const engTxt = String(tu.engine || '').toUpperCase();
+        const togAct = isActive ? 'stop' : 'start';
+        const togCls = isActive ? 'is-stop' : 'is-start';
+        const togTitle = isActive ? (fa ? 'توقف تانل (Stop)' : 'Stop Tunnel') : (fa ? 'ادامه / شروع تانل (Resume)' : 'Resume Tunnel');
+        const delTitle = fa ? 'حذف کامل تانل' : 'Delete Tunnel';
+        const tipTitle = `${tu.name || ('#' + tu.id)} (${engTxt}) ⇄ ${peerName} · ${String(tu.status || '').toUpperCase()}`;
+        const viaHtml = viaName ? `<span class="m4-st-via" title="${fa ? 'روی همین آی‌پی با نام دیگر' : 'Matched via shared IP'}">${esc(viaName)}</span>` : '';
 
-    return `<div class="m4-st-chip ${stCls}" data-srv-tun-id="${tu.id}" title="${esc(tipTitle)}" onclick="event.stopPropagation()">` +
-      `<span class="m4-st-dot ${stCls}"></span>` +
-      `<span class="m4-st-name">${esc(tu.name || ('#' + tu.id))}</span>` +
-      `<span class="m4-st-eng mono">${esc(engTxt)}</span>` +
-      `<span class="m4-st-peer">⇄ ${esc(peerName)}</span>` +
-      `<span class="m4-st-acts">` +
-        `<button type="button" class="m4-st-act ${togCls}" title="${esc(togTitle)}" aria-label="${esc(togTitle)}" onclick="event.stopPropagation(); srvCardTunnelToggle(${tu.id}, '${togAct}', this)">${isActive ? stopSvg : playSvg}</button>` +
-        `<button type="button" class="m4-st-act is-del" title="${esc(delTitle)}" aria-label="${esc(delTitle)}" onclick="event.stopPropagation(); srvCardTunnelDelete(${tu.id}, this)">${delSvg}</button>` +
-      `</span>` +
-    `</div>`;
-  }).join('');
+        return `<div class="m4-st-chip ${stCls}" data-srv-tun-id="${tu.id}" title="${esc(tipTitle)}" onclick="event.stopPropagation()">` +
+          `<span class="m4-st-chip-main">` +
+            `<span class="m4-st-dot ${stCls}"></span>` +
+            `<span class="m4-st-name">${esc(tu.name || ('#' + tu.id))}</span>` +
+            `<span class="m4-st-eng mono">${esc(engTxt)}</span>` +
+            `<span class="m4-st-peer">⇄ ${esc(peerName)}</span>` +
+            viaHtml +
+          `</span>` +
+          `<span class="m4-st-acts">` +
+            `<button type="button" class="m4-st-act ${togCls}" title="${esc(togTitle)}" aria-label="${esc(togTitle)}" onclick="event.stopPropagation(); srvCardTunnelToggle(${tu.id}, '${togAct}', this)">${isActive ? stopSvg : playSvg}</button>` +
+            `<button type="button" class="m4-st-act is-del" title="${esc(delTitle)}" aria-label="${esc(delTitle)}" onclick="event.stopPropagation(); srvCardTunnelDelete(${tu.id}, this)">${delSvg}</button>` +
+          `</span>` +
+        `</div>`;
+      }).join('')
+    : `<div class="m4-st-empty" style="width:100%; justify-content:center; padding:12px;">${fa ? 'تانلی روی این سرور یافت نشد' : 'No tunnels found on this server IP'}</div>`;
+
+  const srvName = (srv && srv.name) ? srv.name : ('Server #' + srvId);
+  const srvHost = (srv && srv.host) ? srv.host : '';
+  pop.innerHTML =
+    `<div class="m4-st-pop-head">` +
+      `<div class="m4-st-pop-title">` +
+        `<span>${fa ? 'تانل‌ها' : 'Tunnels'}</span>` +
+        `<span style="opacity:.65;">·</span>` +
+        `<span style="overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${esc(srvName)}</span>` +
+        (srvHost ? `<span class="m4-st-pop-ip mono">(${esc(srvHost)})</span>` : '') +
+        `<span class="m4-st-cnt">${matched.length}</span>` +
+      `</div>` +
+      `<button type="button" class="m4-st-pop-close" onclick="closeSrvTunnelsPop()" aria-label="Close">✕</button>` +
+    `</div>` +
+    `<div class="m4-st-pop-list">${rowsHtml}</div>`;
+  return pop;
+}
+
+function toggleSrvTunnelsPop(srvId, btn) {
+  const sid = +srvId || 0;
+  if (_m4OpenTunSrvId === sid) {
+    closeSrvTunnelsPop();
+    return;
+  }
+  closeSrvTunnelsPop();
+  _m4OpenTunSrvId = sid;
+  document.querySelectorAll(`[data-st-trig="${sid}"]`).forEach(el => el.classList.add('is-open'));
+  const pop = renderSrvTunnelsPopBody(sid);
+  pop.classList.add('open');
+  const anchor = btn || document.querySelector(`[data-st-trig="${sid}"]`);
+  positionPopoverNear(pop, anchor);
+}
+
+function closeSrvTunnelsPop() {
+  _m4OpenTunSrvId = 0;
+  document.querySelectorAll('[data-st-trig].is-open').forEach(el => el.classList.remove('is-open'));
+  const pop = $('m4-st-pop');
+  if (pop) pop.classList.remove('open');
+}
+
+function refreshOpenSrvTunnelsPop() {
+  if (!_m4OpenTunSrvId) return;
+  const pop = $('m4-st-pop');
+  const anchor = document.querySelector(`[data-st-trig="${_m4OpenTunSrvId}"]`);
+  if (!pop || !pop.classList.contains('open') || !anchor) {
+    closeSrvTunnelsPop();
+    return;
+  }
+  anchor.classList.add('is-open');
+  renderSrvTunnelsPopBody(_m4OpenTunSrvId);
+  positionPopoverNear(pop, anchor);
+}
+
+function renderSrvCardTunnels(srvId) {
+  const fa = (typeof lang !== 'undefined' && lang === 'fa');
+  const matched = getServerMatchedTunnels(srvId);
+  const unadopted = getServerUnadoptedInfo(srvId);
+  const hasActive = matched.some(x => x.tu && x.tu.status === 'active');
+  const hasErr = matched.some(x => x.tu && x.tu.status === 'error');
+  const dotCls = hasActive ? 'is-active' : (hasErr ? 'is-error' : (matched.length ? 'is-stopped' : ''));
+  const isOpen = (_m4OpenTunSrvId === +srvId);
+  const trigCls = 'm4-st-trig' + (matched.length ? ' has-tuns' : '') + (isOpen ? ' is-open' : '');
+  const tunSvg = '<svg class="m4-st-trig-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="6" r="2.5"/><circle cx="18" cy="18" r="2.5"/><path d="M8.5 6h5a4 4 0 0 1 0 8h-3a4 4 0 0 0 0 8h5"/></svg>';
+  const chevSvg = '<svg class="m4-st-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>';
+  const linkSvg = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>';
+
+  const trigBtn = `<button type="button" class="${trigCls}" data-st-trig="${srvId}" onclick="event.stopPropagation(); toggleSrvTunnelsPop(${srvId}, this)">` +
+    (dotCls ? `<span class="m4-st-dot ${dotCls}"></span>` : '') +
+    tunSvg +
+    `<span>${fa ? 'تانل‌ها' : 'Tunnels'}</span>` +
+    `<span class="m4-st-cnt">${matched.length}</span>` +
+    chevSvg +
+  `</button>`;
+
+  let foundBtn = '';
+  if (unadopted.count > 0) {
+    const fLbl = fa ? 'تانل جدید پیدا شد' : 'New Tunnel Found';
+    const cntPill = `<span class="m4-st-found-cnt">${unadopted.count > 99 ? '99+' : unadopted.count}</span>`;
+    foundBtn = `<button type="button" class="m4-tun-found-btn m4-st-found-btn" data-m4-tf-btn="${srvId}" onclick="event.stopPropagation(); openMControlAdoptModal(${unadopted.scanSrvId})">${linkSvg}<span>${fLbl}</span>${cntPill}</button>`;
+  }
+
+  return `<div class="m4-st-bar" onclick="event.stopPropagation()">${trigBtn}${foundBtn}</div>`;
 }
 
 async function srvCardTunnelToggle(tid, action, btn) {
@@ -39713,6 +40704,7 @@ async function srvCardTunnelToggle(tid, action, btn) {
         ? (fa ? `✔ تانل ${tName} متوقف شد` : `✔ Tunnel ${tName} stopped`)
         : (fa ? `✔ تانل ${tName} دوباره فعال شد` : `✔ Tunnel ${tName} resumed`));
       if (typeof renderServers === 'function') renderServers();
+      if (typeof refreshOpenSrvTunnelsPop === 'function') refreshOpenSrvTunnelsPop();
       if (typeof loadTunnels === 'function') loadTunnels();
     } else {
       toast((r && r.error) || (fa ? 'خطا در تغییر وضعیت تانل' : 'Tunnel action failed'), true);
@@ -39742,6 +40734,7 @@ async function srvCardTunnelDelete(tid, btn) {
       }
       toast(fa ? `✔ تانل ${tName} پاک شد` : `✔ Tunnel ${tName} deleted`);
       if (typeof renderServers === 'function') renderServers();
+      if (typeof refreshOpenSrvTunnelsPop === 'function') refreshOpenSrvTunnelsPop();
       if (typeof loadTunnels === 'function') loadTunnels();
     } else {
       toast((r && r.error) || (fa ? 'حذف تانل ناموفق بود' : 'Failed to delete tunnel'), true);
@@ -40973,14 +41966,19 @@ function updateNavBadges() {
 }
 
 function renderM4TunnelFoundBtn(id, collapsedMode) {
-  const st = (typeof M4_BIN_STATUS !== 'undefined') ? M4_BIN_STATUS[String(id)] : null;
-  const cnt = (st && st.unadopted_tunnels > 0) ? +st.unadopted_tunnels : 0;
+  const info = (typeof getServerUnadoptedInfo === 'function')
+    ? getServerUnadoptedInfo(id)
+    : (() => {
+        const st = (typeof M4_BIN_STATUS !== 'undefined') ? M4_BIN_STATUS[String(id)] : null;
+        return { count: (st && st.unadopted_tunnels > 0) ? +st.unadopted_tunnels : 0, scanSrvId: +id };
+      })();
+  const cnt = info.count;
   if (!cnt) return '';
   const fa = (typeof lang !== 'undefined' && lang === 'fa');
-  const lbl = fa ? `تانل پیدا شد (${cnt})` : (cnt > 1 ? `Tunnel Found (${cnt})` : 'Tunnel Found');
+  const lbl = fa ? `تانل جدید پیدا شد (${cnt})` : (cnt > 1 ? `New Tunnel Found (${cnt})` : 'New Tunnel Found');
   const smCls = collapsedMode ? ' is-sm' : '';
   const cntBdg = `<span class="srv-vbtn-cnt">${cnt > 99 ? '99+' : cnt}</span>`;
-  return `<span class="srv-vbtn-slot${smCls}"><button type="button" class="srv-vbtn v-found" data-m4-tf-btn="${id}" aria-label="${esc(lbl)}" onclick="event.stopPropagation(); openMControlAdoptModal(${id})">${srvVBtnInner('found', lbl)}</button>${cntBdg}</span>`;
+  return `<span class="srv-vbtn-slot${smCls}"><button type="button" class="srv-vbtn v-found" data-m4-tf-btn="${id}" aria-label="${esc(lbl)}" onclick="event.stopPropagation(); openMControlAdoptModal(${info.scanSrvId})">${srvVBtnInner('found', lbl)}</button>${cntBdg}</span>`;
 }
 
 
