@@ -1,0 +1,569 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>MControl Documentation — Overview, Features &amp; Mirror Infrastructure</title>
+  <meta name="description" content="Official English documentation for MControl: multi-server fleet control plane, multi-engine tunnels, Cloud DNS, SSL certificates, uptime monitoring, and Iran mirror links.">
+  <link rel="icon" type="image/svg+xml" href="favicon.svg">
+  <script>
+    (function(){try{if(localStorage.getItem('mc_docs_theme')==='light')document.documentElement.setAttribute('data-theme','light');}catch(e){}})();
+  </script>
+  <link rel="stylesheet" href="assets/docs.css">
+</head>
+<body>
+  <!-- Sticky Topbar -->
+  <header class="topbar">
+    <button type="button" class="menu-btn" id="menu-toggle" aria-label="Toggle navigation">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+    </button>
+    <a class="brand" href="index.html">
+      <img src="favicon.svg" alt="MControl Logo">
+      <span>MControl</span>
+      <span class="brand-sub">Docs</span>
+    </a>
+    <span class="ver-pill">v1.0.6</span>
+
+    <div class="topbar-spacer"></div>
+
+    <button type="button" class="search-trigger" id="search-open" aria-label="Search documentation">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+      <span>Search documentation...</span>
+      <kbd>Ctrl K</kbd>
+    </button>
+
+    <nav class="top-links" aria-label="External links">
+      <a class="top-link" href="#mirrors">Mirrors</a>
+      <a class="top-link" href="https://github.com/htzserv/MControl" target="_blank" rel="noopener">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 22v-4a4.8 4.8 0 0 0-1-3.5c3 0 6-2 6-5.5.08-1.25-.27-2.48-1-3.5.28-1.15.28-2.35 0-3.5 0 0-1 0-3 1.5-2.64-.5-5.36-.5-8 0C6 2 5 2 5 2c-.3 1.15-.3 2.35 0 3.5A5.403 5.403 0 0 0 4 9c0 3.5 3 5.5 6 5.5-.39.49-.68 1.05-.85 1.65-.17.6-.22 1.23-.15 1.85v4"/><path d="M9 18c-4.51 2-5-2-7-2"/></svg>
+        GitHub
+      </a>
+      <a class="top-link" href="https://github.com/htzserv/MControl/releases" target="_blank" rel="noopener">Releases</a>
+    </nav>
+
+    <button type="button" class="theme-btn" id="theme-toggle" title="Toggle Dark / Light theme" aria-label="Toggle theme">
+      <svg class="ico-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
+      <svg class="ico-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+    </button>
+  </header>
+
+  <div class="backdrop" id="backdrop" hidden></div>
+
+  <div class="layout">
+    <!-- Left Navigation Sidebar -->
+    <aside class="sidebar" id="sidebar" aria-label="Documentation sections">
+      <div class="nav-section">Getting Started</div>
+      <a class="nav-link active" href="index.html">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
+        Overview, Features &amp; Mirrors
+      </a>
+
+      <div class="nav-section">Core Modules</div>
+      <a class="nav-link" href="servers.html">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="2" width="20" height="8" rx="2"/><rect x="2" y="14" width="20" height="8" rx="2"/><line x1="6" y1="6" x2="6.01" y2="6"/><line x1="6" y1="18" x2="6.01" y2="18"/></svg>
+        Servers &amp; Adding Nodes
+      </a>
+      <a class="nav-link" href="tunnels.html">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 3 21 3 21 8"/><line x1="4" y1="20" x2="21" y2="3"/><polyline points="21 16 21 21 16 21"/><line x1="15" y1="15" x2="21" y2="21"/><line x1="4" y1="4" x2="9" y2="9"/></svg>
+        Tunnels &amp; Creating Routes
+      </a>
+      <a class="nav-link" href="monitoring.html">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+        Monitoring &amp; Uptime Alerts
+      </a>
+      <a class="nav-link" href="domains.html">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>
+        Domains, DNS &amp; SSL
+      </a>
+
+      <div class="nav-section">Operations &amp; Admin</div>
+      <a class="nav-link" href="operations.html">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/></svg>
+        Outbound, Terminal &amp; Tools
+      </a>
+      <a class="nav-link" href="troubleshooting.html">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+        Security, CLI &amp; Fixes
+      </a>
+
+      <div class="sidebar-box">
+        <div class="sidebar-box-title"><span class="pulse"></span> Domestic Mirror Active</div>
+        <p>Fast ParsPack S3 mirror synced automatically with every GitHub release &amp; bundle.</p>
+        <code>c107328.parspack.net/c107328/MControl</code>
+      </div>
+    </aside>
+
+    <!-- Main Article -->
+    <main class="doc-main">
+      <div class="hero-card">
+        <div class="hero-badges">
+          <span class="badge badge-cyan">Single-Binary Go Control Plane</span>
+          <span class="badge badge-iran">MDesign Web App &amp; PWA</span>
+          <span class="badge badge-purple">amd64 &amp; arm64</span>
+          <span class="badge badge-amber">Iran Mirror Ready</span>
+        </div>
+        <h1>MControl Documentation</h1>
+        <p class="lead" style="margin-bottom:0;">
+          MControl is a unified multi-server, multi-engine tunnel, Cloud DNS, SSL, and uptime orchestration control plane. Installed on a single <strong>Master Server</strong>, it provisions and coordinates an entire fleet of <strong>Iran (Entry)</strong> and <strong>Foreign (Exit)</strong> Linux nodes without ever installing a web panel or exposing management dashboards on your relay servers.
+        </p>
+        <div class="hero-actions">
+          <a class="btn btn-primary" href="#installation">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/></svg>
+            Quick Installation
+          </a>
+          <a class="btn btn-secondary" href="#mirrors">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+            Mirror Links &amp; Guide
+          </a>
+          <a class="btn btn-secondary" href="servers.html">Add Your First Server ➔</a>
+        </div>
+      </div>
+
+      <h2 id="how-mcontrol-works">How MControl Works</h2>
+      <p>
+        Traditional tunnel setups require logging into each Iran and Foreign VPS manually, editing TOML/YAML files, tuning sysctl buffers, writing firewall rules, and updating DNS records whenever an IP gets filtered. MControl replaces all of that with a centralized <strong>hub-and-spoke control plane</strong>:
+      </p>
+
+      <div class="arch-box">
+        <div class="arch-flow">
+          <div class="arch-node is-iran">
+            <div class="arch-node-title">
+              <span>Iran Nodes (Entry)</span>
+              <span class="badge badge-iran">IRAN</span>
+            </div>
+            <ul>
+              <li>Accept user ports (<code>443</code>, <code>8443</code>, etc.)</li>
+              <li>Run <code>mcontrol-agent</code> v4.1 (Veil)</li>
+              <li>Pull static cores from Iran Mirror or Master Cache</li>
+              <li>Forward traffic over encrypted or kernel tunnels</li>
+            </ul>
+          </div>
+
+          <div class="arch-arrow">
+            <span>⇄ Tunnel Data</span>
+            <span style="color:var(--muted); font-weight:500;">(Direct Node-to-Node)</span>
+          </div>
+
+          <div class="arch-node is-master">
+            <div class="arch-node-title">
+              <span>MControl Master</span>
+              <span class="badge badge-cyan">CONTROL</span>
+            </div>
+            <ul>
+              <li>Single Go binary + SQLite (<code>AES-256-GCM</code>)</li>
+              <li>Controls nodes via pinned TLS Peer Agent / SSH</li>
+              <li>Optional Xray Outbound (<code>127.0.0.1:10808</code>)</li>
+              <li>Syncs Cloudflare, ArvanCloud, ACME SSL &amp; Telegram</li>
+            </ul>
+          </div>
+
+          <div class="arch-arrow">
+            <span>⇄ Control RPC</span>
+            <span style="color:var(--muted); font-weight:500;">(TLS Pin + Veil)</span>
+          </div>
+
+          <div class="arch-node is-foreign">
+            <div class="arch-node-title">
+              <span>Foreign Nodes (Exit)</span>
+              <span class="badge badge-foreign">FOREIGN</span>
+            </div>
+            <ul>
+              <li>Host upstream services (<code>3x-ui</code>, <code>Marzban</code>, etc.)</li>
+              <li>Run <code>mcontrol-agent</code> v4.1 (Veil)</li>
+              <li>Pull static cores from GitHub or Master Cache</li>
+              <li>Terminate reverse, direct, or L3 VIP tunnels</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+
+      <div class="callout callout-tip">
+        <div class="callout-icon">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+        </div>
+        <div class="callout-body">
+          <div class="callout-title">Data Plane Is 100% Independent of the Master</div>
+          <p>User traffic flows <strong>directly</strong> between your Iran and Foreign servers. If you restart or update the MControl Master panel, every deployed tunnel continues forwarding traffic at full line rate with zero interruption.</p>
+        </div>
+      </div>
+
+      <h2 id="core-capabilities">Features &amp; Capabilities</h2>
+      <p>Every operational subsystem is built directly into the single <code>mcontrol</code> binary with zero external runtime dependencies:</p>
+
+      <div class="card-grid cols-2">
+        <a class="info-card" href="tunnels.html">
+          <div class="info-card-head">
+            <span class="info-card-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 3 21 3 21 8"/><line x1="4" y1="20" x2="21" y2="3"/><polyline points="21 16 21 21 16 21"/><line x1="15" y1="15" x2="21" y2="21"/><line x1="4" y1="4" x2="9" y2="9"/></svg></span>
+            <span class="badge badge-cyan">7 Engine Families</span>
+          </div>
+          <h3>Multi-Engine 2-Sided Tunnels</h3>
+          <p>Deploy <strong>Backhaul MUX</strong>, <strong>Rathole</strong> (static <code>musl</code> + <code>rustls</code>/<code>Noise</code>/<code>WS</code>), <strong>Backhaul Direct &amp; Failover</strong>, <strong>GOST v3</strong>, <strong>IP6GRE</strong>, <strong>GRE</strong>, <strong>Paqet</strong> (raw TCP-flag KCP), <strong>WireGuard</strong>, <strong>VXLAN</strong>, <strong>KCP</strong>, and <strong>QUIC</strong> with automatic 32 MB BBR + <code>fq</code> kernel tuning and Virtual IP (<code>vIP</code>) load balancing.</p>
+        </a>
+
+        <a class="info-card" href="tunnels.html#smart-tunnel">
+          <div class="info-card-head">
+            <span class="info-card-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg></span>
+            <span class="badge badge-iran">✦ SMART &amp; 🛡️ HEALER</span>
+          </div>
+          <h3>Smart Tunnel, MSmart &amp; Auto-Healer</h3>
+          <p>Benchmark real throughput, RTT, jitter, and packet loss between any server pair in under 60 seconds, deploy the highest-scoring protocol with <strong>Auto-Switch Failover</strong>, and let the <strong>Auto-Healer</strong> recover frozen or <code>DISCONNECTED</code> tunnels automatically.</p>
+        </a>
+
+        <a class="info-card" href="servers.html">
+          <div class="info-card-head">
+            <span class="info-card-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="2" width="20" height="8" rx="2"/><rect x="2" y="14" width="20" height="8" rx="2"/><line x1="6" y1="6" x2="6.01" y2="6"/><line x1="6" y1="18" x2="6.01" y2="18"/></svg></span>
+            <span class="badge badge-purple">Instant IP Swap</span>
+          </div>
+          <h3>Fleet Provisioning &amp; Live IP Replace</h3>
+          <p>Auto-detect GeoIP roles and IPv6, pair the encrypted <strong>Peer Agent v4.1 (Veil)</strong>, auto-adopt existing tunnels, and replace a filtered server IP in seconds—installing active tunnel engines in Stage 1, updating DNS, copying Storage Box files, and rebuilding tunnels automatically.</p>
+        </a>
+
+        <a class="info-card" href="domains.html">
+          <div class="info-card-head">
+            <span class="info-card-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg></span>
+            <span class="badge badge-amber">CF + Arvan + ACME</span>
+          </div>
+          <h3>Cloudflare, ArvanCloud &amp; 1-Click SSL</h3>
+          <p>Manage Cloudflare and ArvanCloud DNS zones in one tab with server IP matching, scoped <code>A</code>-record replacement (preserving sibling multi-IP records), Smart DNS Failover, RDAP expiry alerts, and 1-click <strong>Let's Encrypt <code>.zip</code> SSL issuance</strong> via <code>DNS-01</code> or <code>HTTP-01</code>.</p>
+        </a>
+
+        <a class="info-card" href="monitoring.html">
+          <div class="info-card-head">
+            <span class="info-card-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg></span>
+            <span class="badge badge-green">/status Ready</span>
+          </div>
+          <h3>Multi-Point Uptime &amp; Status Page</h3>
+          <p>Run <code>HTTP/HTTPS</code> (+ TLS expiry), <code>TCP</code>, <code>ICMP Ping</code>, <code>DNS</code>, and <code>Tunnel Health</code> checks from Master Direct, Master Outbound, or remotely from any managed node—backed by a dedicated Telegram alert bot (with Forum Topics) and a 6-theme public <code>/status</code> page.</p>
+        </a>
+
+        <a class="info-card" href="operations.html">
+          <div class="info-card-head">
+            <span class="info-card-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/></svg></span>
+            <span class="badge badge-cyan">Ops Suite</span>
+          </div>
+          <h3>Outbound, Web Terminal, SFTP &amp; Storage Box</h3>
+          <p>Built-in Xray Master Outbound (<code>127.0.0.1:10808</code>) with <code>leastPing</code> balancing, Termius-style multi-tab WebSocket SSH terminal with split-pane broadcast &amp; root <code>/</code> SFTP, Master Storage Box folder vault, and modular AES-256-GCM backups to Telegram.</p>
+        </a>
+      </div>
+
+      <h2 id="requirements">System Requirements</h2>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Component</th>
+              <th>Minimum Specification</th>
+              <th>Notes</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>Master Server</strong></td>
+              <td>1 vCPU, 512 MB+ RAM, 5 GB Disk</td>
+              <td>Can be hosted either outside Iran (Foreign VPS) or inside Iran (using Iran Mirror + Master Outbound).</td>
+            </tr>
+            <tr>
+              <td><strong>Managed Nodes</strong></td>
+              <td>1 vCPU, 512 MB+ RAM</td>
+              <td>Root SSH access (<code>port 22</code> or custom port). Zero web server or database installed on nodes.</td>
+            </tr>
+            <tr>
+              <td><strong>Supported Linux OS</strong></td>
+              <td>Ubuntu 20.04+, Debian 11+, AlmaLinux / Rocky / RHEL 9+</td>
+              <td>Requires <code>systemd</code> and <code>iptables</code> / <code>iproute2</code>. Static engine binaries avoid <code>GLIBC</code> version conflicts.</td>
+            </tr>
+            <tr>
+              <td><strong>CPU Architectures</strong></td>
+              <td><code>x86_64</code> (<code>amd64</code>) &amp; <code>aarch64</code> (<code>arm64</code>)</td>
+              <td>GitHub Releases publishes both <code>amd64</code> and <code>arm64</code>. The ParsPack Iran Mirror hosts <code>amd64</code> packages and static bundles.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h2 id="installation">Installation Guide</h2>
+      <p>
+        Connect to your <strong>Master Server</strong> as <code>root</code> via SSH and run one of the installation commands below. By default, if you do not specify a port number, MControl picks a random high port (<code>20000–55000</code>) and prints the exact panel URL at the end of setup.
+      </p>
+
+      <div class="code-tabs">
+        <div class="code-tablist" role="tablist">
+          <button type="button" class="code-tab active">Iran Mirror (ParsPack S3)</button>
+          <button type="button" class="code-tab">Foreign / GitHub Direct</button>
+          <button type="button" class="code-tab">Interactive Menu &amp; Flags</button>
+        </div>
+
+        <!-- Tab 1: Iran Mirror -->
+        <div class="code-pane active">
+<pre><code># Recommended for Iran-hosted Masters: Stable + Pre-Cached Static Engines Bundle
+bash &lt;(curl -fsSL https://c107328.parspack.net/c107328/MControl/install.sh) --mirror --full
+
+# Stable Panel Only (lightweight fastest install)
+bash &lt;(curl -fsSL https://c107328.parspack.net/c107328/MControl/install.sh) --mirror --stable
+
+# Rolling Beta (latest features)
+bash &lt;(curl -fsSL https://c107328.parspack.net/c107328/MControl/beta-latest/install.sh) --mirror --beta
+
+# Rolling Beta + Pre-Cached Static Engines Bundle
+bash &lt;(curl -fsSL https://c107328.parspack.net/c107328/MControl/beta-latest/install.sh) --mirror --full-beta</code></pre>
+        </div>
+
+        <!-- Tab 2: GitHub Direct -->
+        <div class="code-pane">
+<pre><code># Recommended for Foreign-hosted Masters: Stable (Production)
+bash &lt;(curl -fsSL https://raw.githubusercontent.com/htzserv/MControl/main/install.sh) --direct --stable
+
+# Stable + Pre-Cached Static Engines Bundle
+bash &lt;(curl -fsSL https://raw.githubusercontent.com/htzserv/MControl/main/install.sh) --direct --full
+
+# Rolling Beta (latest features)
+bash &lt;(curl -fsSL https://raw.githubusercontent.com/htzserv/MControl/main/install.sh) --direct --beta
+
+# Rolling Beta + Pre-Cached Static Engines Bundle
+bash &lt;(curl -fsSL https://raw.githubusercontent.com/htzserv/MControl/main/install.sh) --direct --full-beta</code></pre>
+        </div>
+
+        <!-- Tab 3: Interactive & Custom Flags -->
+        <div class="code-pane">
+<pre><code># Launch the 2-Step Interactive Terminal Installer (Foreign / GitHub)
+bash &lt;(curl -fsSL https://raw.githubusercontent.com/htzserv/MControl/main/install.sh)
+
+# Launch the 2-Step Interactive Terminal Installer (Iran Mirror)
+bash &lt;(curl -fsSL https://c107328.parspack.net/c107328/MControl/install.sh)
+
+# Install on a specific custom port (e.g. port 2053)
+bash &lt;(curl -fsSL https://raw.githubusercontent.com/htzserv/MControl/main/install.sh) --direct --stable 2053
+
+# Refresh / Download ONLY the Static Engines Bundle into Master Cache
+bash &lt;(curl -fsSL https://c107328.parspack.net/c107328/MControl/install.sh) --mirror --bundle
+
+# Clean Wipe &amp; Fresh Reinstall (WARNING: deletes existing SQLite DB &amp; settings)
+bash &lt;(curl -fsSL https://raw.githubusercontent.com/htzserv/MControl/main/install.sh) --wipe --direct --stable</code></pre>
+        </div>
+      </div>
+
+      <h3 id="first-time-setup">First-Time Web Setup &amp; Paths</h3>
+      <ol>
+        <li>Open the printed <code>Panel URL</code> (<code>http://&lt;MASTER_IP&gt;:&lt;PORT&gt;/</code>) in your browser.</li>
+        <li>Complete the <strong>First-Time Setup</strong> screen by creating your administrator username and password (minimum 8 characters), confirming the panel port, and optionally setting a <strong>Secret Web Path</strong> (for example <code>/mc_9f3a2c/</code>).</li>
+        <li>Once initialized, MControl runs under <code>mcontrol.service</code> (<code>/opt/mcontrol/mcontrol</code>) and stores its encrypted SQLite database and key inside <code>/var/lib/mcontrol/</code> (<code>chmod 700</code>).</li>
+        <li>At any time in SSH, run <code>sudo mcontrol</code> to open the 14-option MDesign CLI management menu.</li>
+      </ol>
+
+      <h3 id="release-channels">Release Channels Explained</h3>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Flag / Mode</th>
+              <th>What Gets Installed</th>
+              <th>When to Choose</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><code>--stable</code></td>
+              <td>Latest tagged official production binary (<code>mcontrol-linux-&lt;arch&gt;</code>) + <code>mcontrol</code> CLI menu.</td>
+              <td>Best default for production fleets where stability is top priority.</td>
+            </tr>
+            <tr>
+              <td><code>--full</code></td>
+              <td>Everything in <code>--stable</code> <strong>plus</strong> <code>mcontrol-bundle-linux-amd64.tar.gz</code> cached in <code>/var/lib/mcontrol/cache/bundle</code> and extracted to <code>/usr/local/bin</code>.</td>
+              <td>Ideal when your Master will push tunnel engines to restricted Iran nodes offline via Master Cache.</td>
+            </tr>
+            <tr>
+              <td><code>--beta</code> / <code>--full-beta</code></td>
+              <td>Rolling Beta build (<code>v1.0.6.x · Beta #&lt;build&gt;</code>) tracked via <code>beta-meta.json</code>, optionally paired with the static engines bundle.</td>
+              <td>Best when you want immediate access to new engines, UI refinements, and hotfixes between major tags.</td>
+            </tr>
+            <tr>
+              <td><code>--bundle</code></td>
+              <td>Downloads, SHA-256 verifies, caches, and extracts <strong>only</strong> the Static Engines &amp; Prerequisites Bundle without touching the panel service or database.</td>
+              <td>Useful to pre-warm or refresh Master Cache binaries on an existing installation.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <!-- ═════════════════════════════════════════════════════════════════════
+           DEDICATED MIRROR INFRASTRUCTURE & MIRROR LINKS SECTION
+           ═════════════════════════════════════════════════════════════════════ -->
+      <h2 id="mirrors">Mirror Infrastructure &amp; Official Mirror Links</h2>
+      <p>
+        Servers hosted inside Iran frequently suffer from international bandwidth throttling, TCP connection resets on <code>github.com</code> / <code>raw.githubusercontent.com</code>, sanctions on upstream repositories, or broken OS <code>apt</code> mirrors. MControl includes a first-class <strong>Domestic Mirror &amp; Master Cache Architecture</strong> so both your Master panel and every Iran node can install and update reliably in seconds—without needing a VPN or proxy during bootstrap.
+      </p>
+
+      <h3 id="how-mirror-sync-works">How the Mirror Ecosystem Works</h3>
+      <ul>
+        <li><strong>Automated CI Synchronization (ParsPack S3):</strong> Every time a Stable release or Rolling Beta build is compiled on GitHub Actions, the CI pipeline automatically uploads the binaries, installer scripts, CLI wrapper, <code>VERSION</code> / <code>beta-meta.json</code>, and <code>.sha256</code> checksum files directly to MControl's domestic <strong>ParsPack S3 Mirror</strong>.</li>
+        <li><strong>6-Hourly Upstream Static Bundle Sync:</strong> A dedicated scheduled workflow checks upstream releases every 6 hours—covering <strong>Backhaul</strong>, <strong>Xray Core</strong>, <strong>Rathole</strong> (static <code>musl</code> + <code>rustls</code> build with PR #690 half-close fix), <strong>Paqet</strong>, <strong>Realm</strong>, <strong>GOST v3</strong>, <strong>jq</strong>, static <strong>iperf3</strong>, <strong>Ookla Speedtest</strong>, <strong>socat</strong>, static <code>musl</code> <strong>curl</strong>, and static <strong>unzip</strong>—packs them into <code>mcontrol-bundle-linux-amd64.tar.gz</code> alongside <code>bundle-manifest.json</code>, and mirrors them to ParsPack S3.</li>
+        <li><strong>End-to-End SHA-256 Verification:</strong> Both <code>install.sh</code> and MControl's internal updater validate every file against its <code>.sha256</code> digest before execution or extraction. Corrupted or tampered downloads are rejected automatically.</li>
+        <li><strong>Automatic <code>gh-proxy</code> Fallback in Direct Mode:</strong> When running <code>install.sh --direct</code>, if a direct connection to GitHub times out, the installer automatically retries via <code>https://gh-proxy.com/&lt;github-url&gt;</code>.</li>
+        <li><strong>Master Local Distribution (<code>/_mc_dist/</code>):</strong> Once the Static Engines Bundle is cached on the Master (<code>/var/lib/mcontrol/cache/bundle/mcontrol-bundle-linux-amd64.tar.gz</code>), MControl can stream engines directly from the Master to any managed node using temporary signed tokens—even if that node has zero external internet access.</li>
+      </ul>
+
+      <div class="callout callout-info">
+        <div class="callout-icon">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>
+        </div>
+        <div class="callout-body">
+          <div class="callout-title">Automatic Database Persistence with <code>--mirror</code></div>
+          <p>When you install MControl with <code>--mirror</code>, the installer automatically writes the mirror base URL into SQLite (<code>panel_mirror_url</code> and <code>iran_mirror_url</code>) and sets <code>/var/lib/mcontrol/.source</code> to <code>mirror</code>. All future panel self-updates and Iran node engine deployments will use the domestic mirror automatically.</p>
+        </div>
+      </div>
+
+      <h3 id="mirror-base-urls">Base Mirror &amp; Repository Endpoints</h3>
+      <p>Use the one-click <strong>Copy</strong> buttons below whenever configuring mirror URLs in <strong>Settings</strong>, custom scripts, or air-gapped caches:</p>
+
+      <h4>1. Iran Mirror — Stable Release &amp; Static Bundle Base (ParsPack S3)</h4>
+      <div class="url-copy-row">
+        <code>https://c107328.parspack.net/c107328/MControl</code>
+        <button type="button" class="url-mini-copy" data-copy="https://c107328.parspack.net/c107328/MControl">Copy</button>
+      </div>
+
+      <h4>2. Iran Mirror — Rolling Beta Base (ParsPack S3)</h4>
+      <div class="url-copy-row">
+        <code>https://c107328.parspack.net/c107328/MControl/beta-latest</code>
+        <button type="button" class="url-mini-copy" data-copy="https://c107328.parspack.net/c107328/MControl/beta-latest">Copy</button>
+      </div>
+
+      <h4>3. Official GitHub — Stable, Beta &amp; Bundle Bases</h4>
+      <div class="url-copy-row">
+        <code>https://github.com/htzserv/MControl/releases/latest/download</code>
+        <button type="button" class="url-mini-copy" data-copy="https://github.com/htzserv/MControl/releases/latest/download">Copy</button>
+      </div>
+      <div class="url-copy-row">
+        <code>https://github.com/htzserv/MControl/releases/download/beta-latest</code>
+        <button type="button" class="url-mini-copy" data-copy="https://github.com/htzserv/MControl/releases/download/beta-latest">Copy</button>
+      </div>
+      <div class="url-copy-row">
+        <code>https://github.com/htzserv/MControl/releases/download/bundle-latest</code>
+        <button type="button" class="url-mini-copy" data-copy="https://github.com/htzserv/MControl/releases/download/bundle-latest">Copy</button>
+      </div>
+
+      <h3 id="direct-mirror-links">Direct Iran Mirror File Links (<code>amd64</code>)</h3>
+      <p>Every asset below is hosted on the domestic ParsPack S3 mirror alongside a matching <code>.sha256</code> checksum file (append <code>.sha256</code> to any binary or archive URL):</p>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Asset / Package</th>
+              <th>Direct Iran Mirror URL</th>
+              <th>Copy</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>Stable Installer</strong><br><span style="color:var(--muted); font-size:.78rem;">Interactive &amp; CLI flags</span></td>
+              <td><code>https://c107328.parspack.net/c107328/MControl/install.sh</code></td>
+              <td><button type="button" class="url-mini-copy" data-copy="https://c107328.parspack.net/c107328/MControl/install.sh">Copy</button></td>
+            </tr>
+            <tr>
+              <td><strong>Beta Installer</strong><br><span style="color:var(--muted); font-size:.78rem;">Rolling Beta branch</span></td>
+              <td><code>https://c107328.parspack.net/c107328/MControl/beta-latest/install.sh</code></td>
+              <td><button type="button" class="url-mini-copy" data-copy="https://c107328.parspack.net/c107328/MControl/beta-latest/install.sh">Copy</button></td>
+            </tr>
+            <tr>
+              <td><strong>Panel Binary (Stable)</strong><br><span style="color:var(--muted); font-size:.78rem;">Linux <code>x86_64</code> static Go</span></td>
+              <td><code>https://c107328.parspack.net/c107328/MControl/mcontrol-linux-amd64</code></td>
+              <td><button type="button" class="url-mini-copy" data-copy="https://c107328.parspack.net/c107328/MControl/mcontrol-linux-amd64">Copy</button></td>
+            </tr>
+            <tr>
+              <td><strong>Panel Binary (Beta)</strong><br><span style="color:var(--muted); font-size:.78rem;">Rolling Beta <code>x86_64</code></span></td>
+              <td><code>https://c107328.parspack.net/c107328/MControl/beta-latest/mcontrol-linux-amd64</code></td>
+              <td><button type="button" class="url-mini-copy" data-copy="https://c107328.parspack.net/c107328/MControl/beta-latest/mcontrol-linux-amd64">Copy</button></td>
+            </tr>
+            <tr>
+              <td><strong>Release Package ZIP</strong><br><span style="color:var(--muted); font-size:.78rem;">Panel + CLI + VERSION</span></td>
+              <td><code>https://c107328.parspack.net/c107328/MControl/MControl-linux-amd64.zip</code></td>
+              <td><button type="button" class="url-mini-copy" data-copy="https://c107328.parspack.net/c107328/MControl/MControl-linux-amd64.zip">Copy</button></td>
+            </tr>
+            <tr>
+              <td><strong>Peer Agent Binary</strong><br><span style="color:var(--muted); font-size:.78rem;"><code>mcontrol-agent</code> v4.1</span></td>
+              <td><code>https://c107328.parspack.net/c107328/MControl/mcontrol-agent-linux-amd64</code></td>
+              <td><button type="button" class="url-mini-copy" data-copy="https://c107328.parspack.net/c107328/MControl/mcontrol-agent-linux-amd64">Copy</button></td>
+            </tr>
+            <tr>
+              <td><strong>Terminal CLI Script</strong><br><span style="color:var(--muted); font-size:.78rem;">Installed to <code>/usr/local/bin/mcontrol</code></span></td>
+              <td><code>https://c107328.parspack.net/c107328/MControl/mcontrol-cli.sh</code></td>
+              <td><button type="button" class="url-mini-copy" data-copy="https://c107328.parspack.net/c107328/MControl/mcontrol-cli.sh">Copy</button></td>
+            </tr>
+            <tr>
+              <td><strong>Static Engines Bundle</strong><br><span style="color:var(--muted); font-size:.78rem;">All 6 cores + static tools</span></td>
+              <td><code>https://c107328.parspack.net/c107328/MControl/mcontrol-bundle-linux-amd64.tar.gz</code></td>
+              <td><button type="button" class="url-mini-copy" data-copy="https://c107328.parspack.net/c107328/MControl/mcontrol-bundle-linux-amd64.tar.gz">Copy</button></td>
+            </tr>
+            <tr>
+              <td><strong>Bundle Manifest JSON</strong><br><span style="color:var(--muted); font-size:.78rem;">Upstream versions &amp; SHA-256</span></td>
+              <td><code>https://c107328.parspack.net/c107328/MControl/bundle-manifest.json</code></td>
+              <td><button type="button" class="url-mini-copy" data-copy="https://c107328.parspack.net/c107328/MControl/bundle-manifest.json">Copy</button></td>
+            </tr>
+            <tr>
+              <td><strong>Standalone Static Cores</strong><br><span style="color:var(--muted); font-size:.78rem;">Individual direct binaries</span></td>
+              <td>
+                <code>.../MControl/xray-linux-amd64</code><br>
+                <code>.../MControl/rathole-linux-amd64</code><br>
+                <code>.../MControl/gost-linux-amd64</code><br>
+                <code>.../MControl/curl-linux-amd64</code> &amp; <code>unzip-linux-amd64</code>
+              </td>
+              <td><button type="button" class="url-mini-copy" data-copy="https://c107328.parspack.net/c107328/MControl/xray-linux-amd64">Copy Xray</button></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3 id="custom-mirrors">Using a Custom or Private Self-Hosted Mirror</h3>
+      <p>
+        If you operate a private enterprise mirror (on Nginx, MinIO, or domestic S3 storage), mirror the contents of <code>MControl/</code> (and optionally <code>MControl/beta-latest/</code>), then point MControl to your mirror in either of two ways:
+      </p>
+      <ul>
+        <li><strong>At installation time:</strong> Prefix the installer with <code>MCONTROL_MIRROR_BASE</code>:
+<pre><code>MCONTROL_MIRROR_BASE="https://mirror.example.com/MControl" \
+  bash &lt;(curl -fsSL https://mirror.example.com/MControl/install.sh) --mirror --full</code></pre>
+        </li>
+        <li><strong>Inside the Web Panel or CLI:</strong> Open <strong>Settings ➔ Panel &amp; Updates</strong> and update <strong>Panel Mirror URL</strong> and <strong>Iran Mirror URL</strong>, or set them from SSH via <code>/opt/mcontrol/mcontrol -data /var/lib/mcontrol -cli-set "iran_mirror_url=https://mirror.example.com/MControl"</code>.</li>
+      </ul>
+
+      <div class="callout callout-warn">
+        <div class="callout-icon">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+        </div>
+        <div class="callout-body">
+          <div class="callout-title">Note on <code>arm64</code> (<code>aarch64</code>) Nodes</div>
+          <p>The ParsPack S3 Iran Mirror distributes <code>linux-amd64</code> binaries and bundles (which cover 99%+ of domestic and European KVM VPS fleets). If you deploy MControl on an <code>arm64</code> server (such as Oracle Cloud Ampere or Raspberry Pi), install from <code>--direct</code> (GitHub Releases) or enable <a href="operations.html#outbound">Master Outbound</a>.</p>
+        </div>
+      </div>
+
+      <!-- Prev / Next Pager -->
+      <nav class="pager" aria-label="Page navigation">
+        <a class="empty" href="#" aria-hidden="true"></a>
+        <a class="next" href="servers.html">
+          <span class="pager-lbl">Next Guide ➔</span>
+          <span class="pager-title">Servers &amp; Adding Nodes</span>
+        </a>
+      </nav>
+    </main>
+
+    <!-- Right On This Page TOC -->
+    <aside class="toc" aria-label="On this page">
+      <div class="toc-title">On This Page</div>
+      <div id="toc-list"></div>
+    </aside>
+  </div>
+
+  <!-- Search Command-Palette Modal -->
+  <div class="search-modal" id="search-modal" role="dialog" aria-modal="true" aria-label="Search documentation">
+    <div class="search-dialog">
+      <div class="search-input-wrap">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+        <input type="search" class="search-input" id="search-input" placeholder="Search guides, tunnel engines, mirror links, CLI..." autocomplete="off">
+        <button type="button" class="search-esc" id="search-close">ESC</button>
+      </div>
+      <div class="search-results" id="search-results"></div>
+    </div>
+  </div>
+
+  <script src="assets/docs.js"></script>
+</body>
+</html>

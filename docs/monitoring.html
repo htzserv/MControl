@@ -1,0 +1,330 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Monitoring &amp; Uptime Alerts — MControl Documentation</title>
+  <meta name="description" content="Complete guide to MControl monitoring: Fleet Radar, MLocal telemetry, 24h/7d history, adding HTTP/TCP/Ping/DNS/Tunnel uptime monitors, multi-point probing, Telegram alerts, and public /status page.">
+  <link rel="icon" type="image/svg+xml" href="favicon.svg">
+  <script>
+    (function(){try{if(localStorage.getItem('mc_docs_theme')==='light')document.documentElement.setAttribute('data-theme','light');}catch(e){}})();
+  </script>
+  <link rel="stylesheet" href="assets/docs.css">
+</head>
+<body>
+  <!-- Sticky Topbar -->
+  <header class="topbar">
+    <button type="button" class="menu-btn" id="menu-toggle" aria-label="Toggle navigation">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+    </button>
+    <a class="brand" href="index.html">
+      <img src="favicon.svg" alt="MControl Logo">
+      <span>MControl</span>
+      <span class="brand-sub">Docs</span>
+    </a>
+    <span class="ver-pill">v1.0.6</span>
+
+    <div class="topbar-spacer"></div>
+
+    <button type="button" class="search-trigger" id="search-open" aria-label="Search documentation">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+      <span>Search documentation...</span>
+      <kbd>Ctrl K</kbd>
+    </button>
+
+    <nav class="top-links" aria-label="External links">
+      <a class="top-link" href="index.html#mirrors">Mirrors</a>
+      <a class="top-link" href="https://github.com/htzserv/MControl" target="_blank" rel="noopener">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 22v-4a4.8 4.8 0 0 0-1-3.5c3 0 6-2 6-5.5.08-1.25-.27-2.48-1-3.5.28-1.15.28-2.35 0-3.5 0 0-1 0-3 1.5-2.64-.5-5.36-.5-8 0C6 2 5 2 5 2c-.3 1.15-.3 2.35 0 3.5A5.403 5.403 0 0 0 4 9c0 3.5 3 5.5 6 5.5-.39.49-.68 1.05-.85 1.65-.17.6-.22 1.23-.15 1.85v4"/><path d="M9 18c-4.51 2-5-2-7-2"/></svg>
+        GitHub
+      </a>
+      <a class="top-link" href="https://github.com/htzserv/MControl/releases" target="_blank" rel="noopener">Releases</a>
+    </nav>
+
+    <button type="button" class="theme-btn" id="theme-toggle" title="Toggle Dark / Light theme" aria-label="Toggle theme">
+      <svg class="ico-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
+      <svg class="ico-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+    </button>
+  </header>
+
+  <div class="backdrop" id="backdrop" hidden></div>
+
+  <div class="layout">
+    <!-- Left Navigation Sidebar -->
+    <aside class="sidebar" id="sidebar" aria-label="Documentation sections">
+      <div class="nav-section">Getting Started</div>
+      <a class="nav-link" href="index.html">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
+        Overview, Features &amp; Mirrors
+      </a>
+
+      <div class="nav-section">Core Modules</div>
+      <a class="nav-link" href="servers.html">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="2" width="20" height="8" rx="2"/><rect x="2" y="14" width="20" height="8" rx="2"/><line x1="6" y1="6" x2="6.01" y2="6"/><line x1="6" y1="18" x2="6.01" y2="18"/></svg>
+        Servers &amp; Adding Nodes
+      </a>
+      <a class="nav-link" href="tunnels.html">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 3 21 3 21 8"/><line x1="4" y1="20" x2="21" y2="3"/><polyline points="21 16 21 21 16 21"/><line x1="15" y1="15" x2="21" y2="21"/><line x1="4" y1="4" x2="9" y2="9"/></svg>
+        Tunnels &amp; Creating Routes
+      </a>
+      <a class="nav-link active" href="monitoring.html">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+        Monitoring &amp; Uptime Alerts
+      </a>
+      <a class="nav-link" href="domains.html">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>
+        Domains, DNS &amp; SSL
+      </a>
+
+      <div class="nav-section">Operations &amp; Admin</div>
+      <a class="nav-link" href="operations.html">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/></svg>
+        Outbound, Terminal &amp; Tools
+      </a>
+      <a class="nav-link" href="troubleshooting.html">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+        Security, CLI &amp; Fixes
+      </a>
+
+      <div class="sidebar-box">
+        <div class="sidebar-box-title"><span class="pulse"></span> Domestic Mirror Active</div>
+        <p>Fast ParsPack S3 mirror synced automatically with every GitHub release &amp; bundle.</p>
+        <code>c107328.parspack.net/c107328/MControl</code>
+      </div>
+    </aside>
+
+    <!-- Main Article -->
+    <main class="doc-main">
+      <div class="eyebrow">Core Module • Observability &amp; Uptime</div>
+      <h1>Monitoring &amp; Uptime Alerts</h1>
+      <p class="lead">
+        MControl combines sub-second hardware telemetry, 7-day SQLite historical charts, and an Uptime-Kuma-grade multi-point synthetic monitor engine—complete with remote node probing, automated tunnel healing, an independent Telegram alert bot, and a branded <code>/status</code> page.
+      </p>
+
+      <h2 id="fleet-telemetry">Fleet Hardware Radar, MLocal &amp; Historical Metrics</h2>
+      <p>
+        The <strong>Overview</strong> tab gives you an immediate pulse of your entire infrastructure:
+      </p>
+      <ul>
+        <li><strong>KPI Summary Strip:</strong> Total managed servers, Iran nodes count, Foreign nodes count, and live online/offline breakdown.</li>
+        <li><strong>MLocal Master Card &amp; Quick Controls:</strong> Displays real-time CPU, RAM, swap, system load, disk usage, and live <code>RX/TX</code> bandwidth on the Master server, paired with five instant action buttons:
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Control</th>
+                  <th>Action Performed on Master</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td><strong>Speedtest</strong></td>
+                  <td>Runs an Ookla CLI bandwidth &amp; latency benchmark directly from the Master server.</td>
+                </tr>
+                <tr>
+                  <td><strong>Tweak</strong></td>
+                  <td>Applies production sysctl optimizations (<code>BBR</code>, <code>fq</code> qdisc, expanded conntrack &amp; file-descriptor limits).</td>
+                </tr>
+                <tr>
+                  <td><strong>Clean RAM</strong></td>
+                  <td>Flushes Linux page cache, dentries, and inodes safely (<code>drop_caches</code>) without interrupting running services.</td>
+                </tr>
+                <tr>
+                  <td><strong>MSmart</strong></td>
+                  <td>Jumps straight into the multi-protocol real-traffic benchmarker.</td>
+                </tr>
+                <tr>
+                  <td><strong>Restart Panel</strong></td>
+                  <td>Gracefully restarts <code>mcontrol.service</code> while active node tunnels remain online.</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </li>
+        <li><strong>Metrics History (<code>1h</code> / <code>6h</code> / <code>24h</code> / <code>7d</code>):</strong> MControl records CPU, RAM, Ping, and cumulative RX/TX snapshots to SQLite every 5 minutes for both the Master and every managed node. Click the chart icon on any server card (or use the Overview <em>Metrics History</em> card) to inspect trends across <code>1h</code>, <code>6h</code>, <code>24h</code>, or <code>7d</code>.</li>
+      </ul>
+
+      <h2 id="monitor-types">Supported Uptime Monitor Types</h2>
+      <p>
+        Switch to the <strong>Monitor (Uptime)</strong> tab to track websites, inbound proxy ports, servers, DNS records, and tunnels with heartbeat bars and 24-hour uptime percentages:
+      </p>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Monitor Type</th>
+              <th>What It Verifies</th>
+              <th>Extra Telemetry</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>HTTP / HTTPS (<code>+ SSL Check</code>)</strong></td>
+              <td>Performs an HTTP/HTTPS request, verifies a healthy status code, and optionally matches an expected response keyword.</td>
+              <td>Automatically inspects the remote TLS certificate and tracks remaining <strong>SSL Expiry Days</strong>.</td>
+            </tr>
+            <tr>
+              <td><strong>TCP Port</strong></td>
+              <td>Verifies full TCP 3-way handshake acceptance on any port (includes 1-click presets for <code>443</code>, <code>8443</code>, <code>2053</code>, <code>2083</code>, <code>80</code>).</td>
+              <td>Measures exact TCP connect latency (<code>ms</code>)—ideal for <code>3x-ui</code> / <code>Marzban</code> inbound ports.</td>
+            </tr>
+            <tr>
+              <td><strong>Ping (<code>ICMP v4/v6</code>)</strong></td>
+              <td>Sends ICMP echo probes to an IPv4/IPv6 address or hostname.</td>
+              <td>Tracks continuous network RTT (<code>ms</code>) and packet reachability.</td>
+            </tr>
+            <tr>
+              <td><strong>DNS Record</strong></td>
+              <td>Resolves a domain name and optionally asserts that the returned record matches an expected IP address.</td>
+              <td>Detects DNS hijacking, stale propagation, or accidental record changes.</td>
+            </tr>
+            <tr>
+              <td><strong>Tunnel Live Health</strong></td>
+              <td>Directly monitors any MControl tunnel's end-to-end <code>CONNECTED</code> carrier state and live RTT.</td>
+              <td>Alerts immediately if a tunnel drops or degrades, and can trigger Auto-Heal restarts.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h2 id="adding-monitors">How to Add Uptime Monitors</h2>
+
+      <h3>Fastest Option: 1-Click <code>Import Tunnels</code></h3>
+      <p>
+        Already built your tunnels? Click <strong><code>Import Tunnels</code></strong> in the <strong>Monitor</strong> toolbar. MControl lists all active tunnels and creates dedicated <strong>Tunnel Live Health</strong> monitors for them in one click—automatically tagging each monitor with its destination country flag!
+      </p>
+
+      <h3>Creating a Custom Monitor (<code>+ Add Monitor</code>)</h3>
+      <p>
+        Click <strong><code>+ Add Monitor</code></strong> in the <strong>Monitor</strong> toolbar and complete the guided fields:
+      </p>
+
+      <ol class="steps">
+        <li class="step">
+          <div class="step-num">1</div>
+          <div class="step-body">
+            <h4>Pick Source: Managed Server / Linked Domain vs Custom Host</h4>
+            <p>At the top of the modal, MControl asks: <strong><em>"Use one of your own servers?"</em></strong></p>
+            <ul>
+              <li><strong><code>Yes</code>:</strong> Pick any managed Iran or Foreign server from the dropdown. If that server has matching Cloudflare or ArvanCloud DNS records, a second dropdown (<em>"Use one of its linked domains?"</em>) appears automatically so you can monitor <code>https://sub.yourdomain.com:443</code> without typing a single IP or hostname!</li>
+              <li><strong><code>No (Custom Host)</code>:</strong> Type any external URL, <code>host:port</code>, IPv4/IPv6 address, or domain name manually.</li>
+            </ul>
+          </div>
+        </li>
+
+        <li class="step">
+          <div class="step-num">2</div>
+          <div class="step-body">
+            <h4>Set Monitor Name, Type &amp; Target</h4>
+            <ul>
+              <li><strong>Monitor Name:</strong> Enter a display name (e.g. <code>Germany Main Inbound</code>). MControl automatically prepends the matching country flag emoji (<code>🇩🇪</code>, <code>🇳🇱</code>, <code>🇮🇷</code>, etc.) based on the linked server, tunnel peer, or country/city keyword.</li>
+              <li><strong>Monitor Type &amp; Target:</strong> Select <code>HTTP / HTTPS</code>, <code>TCP Port</code>, <code>Ping</code>, <code>DNS Record</code>, or <code>Tunnel Live Health</code>, and confirm the target URL, port, or tunnel.</li>
+            </ul>
+          </div>
+        </li>
+
+        <li class="step">
+          <div class="step-num">3</div>
+          <div class="step-body">
+            <h4>Configure Check Interval, Retries &amp; Multi-Point Probe Origin</h4>
+            <ul>
+              <li><strong>Check Interval:</strong> Enter any interval in seconds or minutes, or click a quick preset chip (<code>3s</code>, <code>5s</code>, <code>10s</code>, <code>30s</code>, <code>1m</code>, <code>5m</code>).</li>
+              <li><strong>Probe From (Multi-Point):</strong> Choose <em>where</em> the check executes from (explained in detail below).</li>
+              <li><strong>Retries (<code>1–20</code>):</strong> Number of consecutive failed checks required before marking the monitor <code>DOWN</code> and firing an outage alert (prevents false alarms from single-packet blips).</li>
+            </ul>
+          </div>
+        </li>
+
+        <li class="step">
+          <div class="step-num">4</div>
+          <div class="step-body">
+            <h4>Set Repeat DOWN Alerts, Public Visibility &amp; Save</h4>
+            <ul>
+              <li><strong>Repeat DOWN Alert:</strong> Choose <code>Off (Once on DOWN)</code> or repeat the Telegram alert every <code>1</code>, <code>2</code>, <code>3</code> (recommended), <code>5</code>, <code>10</code>, <code>15</code>, or <code>30</code> heartbeats until the service recovers.</li>
+              <li><strong>Show on Public Status Page (<code>/status</code>):</strong> Keep checked if you want this monitor's heartbeat bar included on your public status page (you can also set a sanitized public alias so real IPs are never exposed).</li>
+              <li>Click <strong><code>Save Monitor</code></strong>.</li>
+            </ul>
+          </div>
+        </li>
+      </ol>
+
+      <h2 id="multi-point-probing">Multi-Point Probe Origins, Pause &amp; Auto-Heal</h2>
+      <p>
+        A service might look reachable from Europe while being completely blocked inside Iran! MControl's <strong>Probe From (Multi-Point)</strong> selector lets each monitor test reachability from the exact vantage point your users experience:
+      </p>
+      <ul>
+        <li><strong>Master Direct:</strong> Executes the probe directly from the MControl Master server's network interface.</li>
+        <li><strong>Master Outbound (<code>Xray 127.0.0.1:10808</code>):</strong> Routes HTTP/TCP probes through the Master's Xray outbound proxy—ideal when an Iran Master needs to verify an external international endpoint.</li>
+        <li><strong>Any Managed Server (<code>server:&lt;id&gt;</code>):</strong> Instructs a specific Iran node (e.g., <code>Iran-Irancell-01</code>) or Foreign node to execute the HTTP, TCP, or ICMP check locally via its Peer Agent / SSH channel and report real user-side latency back to the Master!</li>
+      </ul>
+
+      <div class="callout callout-tip">
+        <div class="callout-icon">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+        </div>
+        <div class="callout-body">
+          <div class="callout-title">Maintenance Pause &amp; Linked Tunnel Auto-Heal</div>
+          <p>During planned server maintenance, toggle <strong>Pause</strong> on a monitor card to suspend probing and alerts while keeping historical uptime percentages intact. For monitors linked to an MControl tunnel, enabling <strong>Auto-Heal (<code>Restart Tunnel</code>)</strong> automatically restarts the tunnel whenever consecutive probes confirm an outage, logging every recovery event to the <strong>Recent Incidents &amp; Auto-Heals</strong> timeline.</p>
+        </div>
+      </div>
+
+      <h2 id="telegram-and-status">Dedicated Telegram Alert Bot &amp; Public <code>/status</code> Page</h2>
+      <p>
+        Click <strong><code>Notify Bot &amp; Status Page</code></strong> in the <strong>Monitor</strong> toolbar to configure external alerting and your public status dashboard:
+      </p>
+
+      <h3>1. Dedicated Uptime Telegram Bot</h3>
+      <p>
+        MControl provides a <strong>completely separate Telegram bot configuration</strong> for Uptime Monitoring so high-priority <code>DOWN</code> / <code>UP</code> alerts never get buried inside automated database backup files:
+      </p>
+      <ol>
+        <li>Check <strong>Enable Dedicated Uptime Telegram Notifications</strong>.</li>
+        <li>Paste your <strong>Dedicated Bot Token</strong> (from <code>@BotFather</code>) and target <strong>Chat ID / Channel ID</strong> (e.g. <code>-1001234567890</code>).</li>
+        <li><strong>Forum Topic ID (Optional):</strong> If you use a Telegram Supergroup with Topics enabled, enter the numeric thread ID (leave <code>0</code> for standard chats/channels) to route all uptime, SSL expiry, and latency alerts cleanly into one topic.</li>
+        <li>Enable <strong>Warn before SSL expiry</strong> (default <code>7</code> days) and click <strong><code>Send Test Alert</code></strong> to verify delivery—if Telegram is blocked on an Iran Master, MControl automatically routes the message through Master Outbound.</li>
+      </ol>
+
+      <h3>2. Login-Free Public Status Page (<code>/status</code>)</h3>
+      <p>
+        Enable <strong>Public Status Page</strong> to publish a read-only live status portal at <code>http(s)://&lt;YOUR_PANEL_HOST&gt;:&lt;PORT&gt;/status</code> that customers or team members can view without logging into MControl:
+      </p>
+      <ul>
+        <li><strong>Zero Secret Exposure:</strong> Only monitors explicitly marked <em>"Show on Public Status Page"</em> appear, and administrative controls, server IPs, and secret web paths remain completely hidden.</li>
+        <li><strong>Custom Title &amp; 6 Built-in Themes:</strong> Customize your status header title and switch live between <code>MDesign Dark</code>, <code>Kuma Emerald</code>, <code>Prism Light</code>, <code>Neon Cyber</code>, <code>Obsidian Gold</code>, and <code>Minimal Slate</code> (you can also customize monitor card themes inside the panel using the <strong><code>Uptime Theme</code></strong> button).</li>
+      </ul>
+
+      <!-- Prev / Next Pager -->
+      <nav class="pager" aria-label="Page navigation">
+        <a class="prev" href="tunnels.html">
+          <span class="pager-lbl">← Previous Guide</span>
+          <span class="pager-title">Tunnels &amp; Creating Routes</span>
+        </a>
+        <a class="next" href="domains.html">
+          <span class="pager-lbl">Next Guide ➔</span>
+          <span class="pager-title">Domains, DNS &amp; SSL</span>
+        </a>
+      </nav>
+    </main>
+
+    <!-- Right On This Page TOC -->
+    <aside class="toc" aria-label="On this page">
+      <div class="toc-title">On This Page</div>
+      <div id="toc-list"></div>
+    </aside>
+  </div>
+
+  <!-- Search Command-Palette Modal -->
+  <div class="search-modal" id="search-modal" role="dialog" aria-modal="true" aria-label="Search documentation">
+    <div class="search-dialog">
+      <div class="search-input-wrap">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+        <input type="search" class="search-input" id="search-input" placeholder="Search guides, tunnel engines, mirror links, CLI..." autocomplete="off">
+        <button type="button" class="search-esc" id="search-close">ESC</button>
+      </div>
+      <div class="search-results" id="search-results"></div>
+    </div>
+  </div>
+
+  <script src="assets/docs.js"></script>
+</body>
+</html>

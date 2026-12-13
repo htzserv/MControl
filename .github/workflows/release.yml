@@ -7,6 +7,8 @@ on:
       - "README.md"
       - "README.fa.md"
       - "CHANGELOG.md"
+      - "docs/**"
+      - ".github/workflows/docs-pages.yml"
   workflow_dispatch:
     inputs:
       channel:

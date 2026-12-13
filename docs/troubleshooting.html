@@ -1,0 +1,276 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Security, CLI Menu &amp; Troubleshooting — MControl Documentation</title>
+  <meta name="description" content="Complete reference for MControl security hardening, Viewer/Operator RBAC, the 14-option sudo mcontrol SSH CLI menu, and step-by-step troubleshooting.">
+  <link rel="icon" type="image/svg+xml" href="favicon.svg">
+  <script>
+    (function(){try{if(localStorage.getItem('mc_docs_theme')==='light')document.documentElement.setAttribute('data-theme','light');}catch(e){}})();
+  </script>
+  <link rel="stylesheet" href="assets/docs.css">
+</head>
+<body>
+  <!-- Sticky Topbar -->
+  <header class="topbar">
+    <button type="button" class="menu-btn" id="menu-toggle" aria-label="Toggle navigation">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+    </button>
+    <a class="brand" href="index.html">
+      <img src="favicon.svg" alt="MControl Logo">
+      <span>MControl</span>
+      <span class="brand-sub">Docs</span>
+    </a>
+    <span class="ver-pill">v1.0.6</span>
+
+    <div class="topbar-spacer"></div>
+
+    <button type="button" class="search-trigger" id="search-open" aria-label="Search documentation">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+      <span>Search documentation...</span>
+      <kbd>Ctrl K</kbd>
+    </button>
+
+    <nav class="top-links" aria-label="External links">
+      <a class="top-link" href="index.html#mirrors">Mirrors</a>
+      <a class="top-link" href="https://github.com/htzserv/MControl" target="_blank" rel="noopener">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 22v-4a4.8 4.8 0 0 0-1-3.5c3 0 6-2 6-5.5.08-1.25-.27-2.48-1-3.5.28-1.15.28-2.35 0-3.5 0 0-1 0-3 1.5-2.64-.5-5.36-.5-8 0C6 2 5 2 5 2c-.3 1.15-.3 2.35 0 3.5A5.403 5.403 0 0 0 4 9c0 3.5 3 5.5 6 5.5-.39.49-.68 1.05-.85 1.65-.17.6-.22 1.23-.15 1.85v4"/><path d="M9 18c-4.51 2-5-2-7-2"/></svg>
+        GitHub
+      </a>
+      <a class="top-link" href="https://github.com/htzserv/MControl/releases" target="_blank" rel="noopener">Releases</a>
+    </nav>
+
+    <button type="button" class="theme-btn" id="theme-toggle" title="Toggle Dark / Light theme" aria-label="Toggle theme">
+      <svg class="ico-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
+      <svg class="ico-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+    </button>
+  </header>
+
+  <div class="backdrop" id="backdrop" hidden></div>
+
+  <div class="layout">
+    <!-- Left Navigation Sidebar -->
+    <aside class="sidebar" id="sidebar" aria-label="Documentation sections">
+      <div class="nav-section">Getting Started</div>
+      <a class="nav-link" href="index.html">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
+        Overview, Features &amp; Mirrors
+      </a>
+
+      <div class="nav-section">Core Modules</div>
+      <a class="nav-link" href="servers.html">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="2" width="20" height="8" rx="2"/><rect x="2" y="14" width="20" height="8" rx="2"/><line x1="6" y1="6" x2="6.01" y2="6"/><line x1="6" y1="18" x2="6.01" y2="18"/></svg>
+        Servers &amp; Adding Nodes
+      </a>
+      <a class="nav-link" href="tunnels.html">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 3 21 3 21 8"/><line x1="4" y1="20" x2="21" y2="3"/><polyline points="21 16 21 21 16 21"/><line x1="15" y1="15" x2="21" y2="21"/><line x1="4" y1="4" x2="9" y2="9"/></svg>
+        Tunnels &amp; Creating Routes
+      </a>
+      <a class="nav-link" href="monitoring.html">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+        Monitoring &amp; Uptime Alerts
+      </a>
+      <a class="nav-link" href="domains.html">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>
+        Domains, DNS &amp; SSL
+      </a>
+
+      <div class="nav-section">Operations &amp; Admin</div>
+      <a class="nav-link" href="operations.html">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/></svg>
+        Outbound, Terminal &amp; Tools
+      </a>
+      <a class="nav-link active" href="troubleshooting.html">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+        Security, CLI &amp; Fixes
+      </a>
+
+      <div class="sidebar-box">
+        <div class="sidebar-box-title"><span class="pulse"></span> Domestic Mirror Active</div>
+        <p>Fast ParsPack S3 mirror synced automatically with every GitHub release &amp; bundle.</p>
+        <code>c107328.parspack.net/c107328/MControl</code>
+      </div>
+    </aside>
+
+    <!-- Main Article -->
+    <main class="doc-main">
+      <div class="eyebrow">Administration • Hardening &amp; Diagnostics</div>
+      <h1>Security, CLI Menu &amp; Troubleshooting</h1>
+      <p class="lead">
+        Because MControl holds central command over your server fleet and DNS zones, harden the Master panel immediately after installation and use the built-in <code>mcontrol</code> SSH CLI menu and runbook below whenever diagnosing network faults.
+      </p>
+
+      <h2 id="security-hardening">Panel Security Hardening &amp; RBAC</h2>
+      <p>
+        MControl enforces strict Content-Security-Policy (<code>CSP</code>) headers, <code>X-Robots-Tag: noindex, nofollow</code>, bcrypt password hashing, password-bound 12-hour HMAC session tokens, and <code>AES-256-GCM</code> database encryption derived via <code>SHA-256(/var/lib/mcontrol/.secret.key)</code>. For production Masters, enable these five layers in <strong>Settings</strong>:
+      </p>
+      <ol>
+        <li><strong>Enable Panel HTTPS / TLS:</strong> Issue a domain certificate via <a href="domains.html#ssl-certificates">Domains ➔ Get SSL</a> (or upload/generate TLS certs in Settings) so <code>/var/lib/mcontrol/tls.crt</code> and <code>tls.key</code> activate native HTTPS encryption.</li>
+        <li><strong>Secret Web Path (<code>/mc_.../</code>):</strong> Configure a non-guessable 3–48 character path prefix (e.g. <code>/mc_a91f4e/</code>). Requests to <code>/</code> or any probe path outside your secret prefix immediately return <code>404 Not Found</code> to port scanners.</li>
+        <li><strong>Listen Domain &amp; Strict Domain Mode:</strong> Bind the panel to a hostname (e.g. <code>panel.yourdomain.com</code>) and enable <strong>Strict Domain</strong> so direct IP-address probes (<code>https://&lt;MASTER_IP&gt;:&lt;PORT&gt;/</code>) are dropped with <code>404</code>.</li>
+        <li><strong>TOTP Two-Factor Authentication (2FA):</strong> Scan the TOTP QR code with Google Authenticator, 2FAS, or Bitwarden. Combined with MControl's exponential login backoff limiter (activates after 5 failed attempts, scaling up to 15-minute IP lockouts), brute-force attacks are neutralized.</li>
+        <li><strong>Viewer &amp; Operator RBAC + Audit Log:</strong> Under <strong>Settings ➔ Operations</strong>, create a secondary account instead of sharing your root admin login:
+          <ul>
+            <li><strong><code>Viewer (Read-Only)</code>:</strong> Can view dashboards, server metrics, and tunnel health without modifying or executing anything.</li>
+            <li><strong><code>Operator</code>:</strong> Permitted to restart tunnels, ping nodes, and rotate operational states, while blocked from deleting servers, opening root Web Terminal sessions, or altering panel settings.</li>
+            <li>Every state-changing action is recorded in the built-in <strong>Audit Log</strong> with timestamp, username, HTTP method, and detail.</li>
+          </ul>
+        </li>
+      </ol>
+
+      <h2 id="cli-reference">The <code>mcontrol</code> SSH CLI Menu (14 Built-in Actions)</h2>
+      <p>
+        Connect to your Master server over SSH and run <code>sudo mcontrol</code> to launch the MDesign terminal administration menu. Every credential and database operation uses built-in Go commands inside <code>/opt/mcontrol/mcontrol</code>—zero Python or <code>htpasswd</code> packages required:
+      </p>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Option</th>
+              <th>Menu Action</th>
+              <th>What It Does</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><code>[1] – [3]</code></td>
+              <td><strong>Restart / Start / Stop Service</strong></td>
+              <td>Controls <code>mcontrol.service</code> via <code>systemd</code> without touching active tunnels on remote servers.</td>
+            </tr>
+            <tr>
+              <td><code>[4]</code></td>
+              <td><strong>View Service Logs</strong></td>
+              <td>Prints the latest 40 lines of <code>journalctl -u mcontrol.service</code>.</td>
+            </tr>
+            <tr>
+              <td><code>[5]</code></td>
+              <td><strong>Show Settings (No Secrets)</strong></td>
+              <td>Displays active channel (<code>Stable</code> / <code>Beta #</code>), full Panel URL, port, secret web path, listen domain, TLS state, 2FA state, and mirror URLs while hiding credentials.</td>
+            </tr>
+            <tr>
+              <td><code>[6]</code></td>
+              <td><strong>Change Panel Port</strong></td>
+              <td>Updates <code>panel_port</code> in SQLite <strong>and</strong> rewrites <code>-port</code> in <code>/etc/systemd/system/mcontrol.service</code>, then reloads and restarts the panel.</td>
+            </tr>
+            <tr>
+              <td><code>[7]</code></td>
+              <td><strong>Change Secret Web Path</strong></td>
+              <td>Sets a new <code>/&lt;web_path&gt;/</code> in SQLite (<code>3–48</code> alphanumeric/<code>_</code>/<code>-</code> chars) and restarts the service.</td>
+            </tr>
+            <tr>
+              <td><code>[8]</code></td>
+              <td><strong>Disable 2FA (Emergency Reset)</strong></td>
+              <td>Turns off TOTP 2FA immediately if you lose your authenticator phone.</td>
+            </tr>
+            <tr>
+              <td><code>[9]</code></td>
+              <td><strong>Disable HTTPS</strong></td>
+              <td>Removes <code>/var/lib/mcontrol/tls.crt</code> and <code>tls.key</code> and switches the panel back to plain HTTP.</td>
+            </tr>
+            <tr>
+              <td><code>[10]</code></td>
+              <td><strong>Backup All Databases</strong></td>
+              <td>Creates a timestamped <code>/root/mcontrol-backup-YYYYMMDD-HHMMSS.tar.gz</code> archive of <code>/var/lib/mcontrol</code>.</td>
+            </tr>
+            <tr>
+              <td><code>[11]</code></td>
+              <td><strong>Reset Username / Password</strong></td>
+              <td>Updates the admin username/password using built-in Go bcrypt and increments <code>token_version</code> to invalidate all active browser sessions immediately.</td>
+            </tr>
+            <tr>
+              <td><code>[12]</code></td>
+              <td><strong>Reset Panel Web Settings</strong></td>
+              <td>Clears <code>listen_domain</code>, <code>strict_domain</code>, <code>web_path</code>, <code>twofa_enabled</code>, and TLS certs in one step for instant lockout recovery.</td>
+            </tr>
+            <tr>
+              <td><code>[13]</code></td>
+              <td><strong>Update MControl (Stable / Beta)</strong></td>
+              <td>Lets you update or switch channels across <code>[1] Stable — Iran Mirror</code>, <code>[2] Stable — GitHub</code>, <code>[3] Beta — Iran Mirror</code>, or <code>[4] Beta — GitHub</code> with automatic SHA-256 verification and <code>.bak</code> auto-rollback on startup failure.</td>
+            </tr>
+            <tr>
+              <td><code>[14]</code></td>
+              <td><strong>Uninstall MControl</strong></td>
+              <td>Stops and removes <code>mcontrol.service</code>, <code>mcontrol-outbound.service</code>, <code>/opt/mcontrol</code>, and <code>/var/lib/mcontrol</code> after confirmation.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h2 id="runbook">Troubleshooting Runbook</h2>
+
+      <h3 id="fix-locked-out">1. Cannot Open or Log Into the Master Panel</h3>
+      <ul>
+        <li><strong>Forgot password or lost 2FA phone:</strong> SSH into the Master, run <code>sudo mcontrol</code>, and use <code>[11] Reset Panel Username / Password</code> or <code>[8] Disable 2FA</code>.</li>
+        <li><strong>Getting <code>404 Not Found</code> or TLS browser error:</strong> Run <code>sudo mcontrol</code> and select <code>[5] Show Settings</code> to check your exact <code>Panel URL</code> (including <code>Secret WebPath</code> and <code>Strict Domain</code>). If your domain's DNS changed or a certificate expired, run <code>[12] Reset Panel Settings</code> to restore direct <code>http://&lt;IP&gt;:&lt;PORT&gt;/</code> access.</li>
+        <li><strong>Connection timed out on panel port:</strong> Verify <code>systemctl is-active mcontrol.service</code> and open the port in your Master firewall (<code>ufw allow &lt;PORT&gt;/tcp</code> and cloud provider Security Group).</li>
+      </ul>
+
+      <h3 id="fix-iran-master-blocked">2. Iran-Hosted Master Cannot Add Foreign VPS, Sync Cloudflare, or Issue SSL</h3>
+      <ul>
+        <li><strong>Cause:</strong> Domestic ISP routing on the Master cannot directly reach the Foreign server's SSH port, <code>api.cloudflare.com</code>, <code>github.com</code>, or Let's Encrypt ACME.</li>
+        <li><strong>Fix:</strong>
+          <ol>
+            <li>For panel updates and static engine downloads, switch your Master to the <strong>ParsPack Iran Mirror</strong> (<code>sudo mcontrol</code> ➔ <code>[13]</code> ➔ option <code>1</code> or <code>3</code>, or install the offline bundle via <code>bash &lt;(curl -fsSL https://c107328.parspack.net/c107328/MControl/install.sh) --mirror --bundle</code>).</li>
+            <li>Configure <a href="operations.html#outbound">Master Outbound (<code>127.0.0.1:10808</code>)</a> with a working proxy link or subscription and enable routing toggles for <strong>Foreign Servers</strong>, <strong>GitHub</strong>, <strong>Cloudflare</strong>, and <strong>Telegram</strong>.</li>
+            <li>When adding the Foreign server in <strong>Servers ➔ <code>+ Add server</code></strong>, set <em>Connection Route from Master</em> to <strong><code>Via Master Outbound (Xray)</code></strong>.</li>
+          </ol>
+        </li>
+      </ul>
+
+      <h3 id="fix-host-key-changed">3. Server Card Shows <code>HOST KEY CHANGED</code></h3>
+      <ul>
+        <li><strong>Cause:</strong> The remote VPS operating system was reinstalled (generating a new <code>/etc/ssh/ssh_host_*</code> key) or its IP was moved to a different machine.</li>
+        <li><strong>Fix:</strong> Confirm that you initiated the reinstall, then open <strong>Setup</strong> on that server card ➔ click <strong><code>Rebuilt / Re-pair</code></strong> ➔ enter the new SSH password and click <strong><code>Trust Key, Re-pair &amp; Recover</code></strong>. MControl pins the new SSH and Peer Agent keys and automatically redeploys all tunnels attached to that node.</li>
+      </ul>
+
+      <h3 id="fix-tunnel-disconnected">4. Tunnel Shows <code>DISCONNECTED</code></h3>
+      <ul>
+        <li><strong>Control port blocked by firewall or DPI:</strong> Ensure the tunnel's control port is allowed inbound on the listener server (Foreign server for reverse/direct dialers; Check cloud Security Groups on Hetzner/AWS/Oracle). If ISP DPI blocks raw <code>TCP</code> or <code>UDP</code> on that route, open <strong>MSmart Benchmark</strong> and switch the tunnel to an anti-DPI transport such as <code>Backhaul XHTTPSMUX</code>, <code>Backhaul REALITYMUX</code>, <code>Backhaul TLSMUX</code>, <code>Rathole Noise / TLS</code>, or <code>Paqet</code>.</li>
+        <li><strong>Outdated or mismatched engine binary on one side:</strong> Open <strong>Overview ➔ <code>Fresh Install Engines</code></strong> (or click the fleet update button in <strong>Servers</strong>) so both the Iran and Foreign nodes run identical, up-to-date static engine builds.</li>
+        <li><strong>IPv6 selected on a node without global IPv6 routing:</strong> Run the Step-2 Pair-Ping test inside <strong>Edit Tunnel</strong>; if IPv6 shows <code>100% loss</code>, switch the carrier stack to <code>v4</code>.</li>
+      </ul>
+
+      <h3 id="fix-connected-no-traffic">5. Tunnel Shows <code>CONNECTED</code>, But Client Proxy Configs Do Not Pass Traffic</h3>
+      <ul>
+        <li><strong>Inbound service not listening on the forwarded port:</strong> On your Foreign server, verify that <code>3x-ui</code> / <code>Marzban</code> is actively listening on <code>0.0.0.0:&lt;PORT&gt;</code> (not bound exclusively to <code>127.0.0.1</code> when using Kernel L3 / Virtual IP <code>mcvip</code> forwarding, or vice-versa). Tip: use <strong><code>⚡ Sync 3x-ui / Marzban</code></strong> inside the tunnel editor so forwarded ports match your exact active inbounds!</li>
+        <li><strong>Client config still points to Foreign IP or orange-cloud CDN port mismatch:</strong> Point your client's connection address to the <strong>Iran Entry Server IP</strong> (or a <strong>DNS Only</strong> subdomain pointing to the Iran server) on the forwarded port. Note that Cloudflare's orange-cloud proxy only supports standard HTTP/HTTPS ports (<code>443</code>, <code>2053</code>, <code>2083</code>, <code>2087</code>, <code>2096</code>, <code>8443</code>).</li>
+        <li><strong>MTU fragmentation on Kernel <code>GRE</code> / <code>IP6GRE</code> / <code>VXLAN</code> / <code>WireGuard</code>:</strong> If pings work (<code>CONNECTED</code>) but TLS handshakes stall, edit the tunnel and lower Kernel <code>MTU</code> (for example <code>1380</code> or <code>1360</code>).</li>
+      </ul>
+
+      <!-- Prev / Next Pager -->
+      <nav class="pager" aria-label="Page navigation">
+        <a class="prev" href="operations.html">
+          <span class="pager-lbl">← Previous Guide</span>
+          <span class="pager-title">Outbound, Terminal &amp; Tools</span>
+        </a>
+        <a class="next" href="index.html">
+          <span class="pager-lbl">Back to Start ↺</span>
+          <span class="pager-title">Overview, Features &amp; Mirrors</span>
+        </a>
+      </nav>
+    </main>
+
+    <!-- Right On This Page TOC -->
+    <aside class="toc" aria-label="On this page">
+      <div class="toc-title">On This Page</div>
+      <div id="toc-list"></div>
+    </aside>
+  </div>
+
+  <!-- Search Command-Palette Modal -->
+  <div class="search-modal" id="search-modal" role="dialog" aria-modal="true" aria-label="Search documentation">
+    <div class="search-dialog">
+      <div class="search-input-wrap">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+        <input type="search" class="search-input" id="search-input" placeholder="Search guides, tunnel engines, mirror links, CLI..." autocomplete="off">
+        <button type="button" class="search-esc" id="search-close">ESC</button>
+      </div>
+      <div class="search-results" id="search-results"></div>
+    </div>
+  </div>
+
+  <script src="assets/docs.js"></script>
+</body>
+</html>

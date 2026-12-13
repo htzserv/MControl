@@ -1,0 +1,272 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Domains, DNS &amp; SSL Certificates — MControl Documentation</title>
+  <meta name="description" content="Complete guide to connecting Cloudflare and ArvanCloud in MControl, adding DNS records, matched server IP tags, Smart DNS Auto-Failover, RDAP expiry alerts, and 1-click Master SSL certificate (.zip) issuance.">
+  <link rel="icon" type="image/svg+xml" href="favicon.svg">
+  <script>
+    (function(){try{if(localStorage.getItem('mc_docs_theme')==='light')document.documentElement.setAttribute('data-theme','light');}catch(e){}})();
+  </script>
+  <link rel="stylesheet" href="assets/docs.css">
+</head>
+<body>
+  <!-- Sticky Topbar -->
+  <header class="topbar">
+    <button type="button" class="menu-btn" id="menu-toggle" aria-label="Toggle navigation">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+    </button>
+    <a class="brand" href="index.html">
+      <img src="favicon.svg" alt="MControl Logo">
+      <span>MControl</span>
+      <span class="brand-sub">Docs</span>
+    </a>
+    <span class="ver-pill">v1.0.6</span>
+
+    <div class="topbar-spacer"></div>
+
+    <button type="button" class="search-trigger" id="search-open" aria-label="Search documentation">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+      <span>Search documentation...</span>
+      <kbd>Ctrl K</kbd>
+    </button>
+
+    <nav class="top-links" aria-label="External links">
+      <a class="top-link" href="index.html#mirrors">Mirrors</a>
+      <a class="top-link" href="https://github.com/htzserv/MControl" target="_blank" rel="noopener">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 22v-4a4.8 4.8 0 0 0-1-3.5c3 0 6-2 6-5.5.08-1.25-.27-2.48-1-3.5.28-1.15.28-2.35 0-3.5 0 0-1 0-3 1.5-2.64-.5-5.36-.5-8 0C6 2 5 2 5 2c-.3 1.15-.3 2.35 0 3.5A5.403 5.403 0 0 0 4 9c0 3.5 3 5.5 6 5.5-.39.49-.68 1.05-.85 1.65-.17.6-.22 1.23-.15 1.85v4"/><path d="M9 18c-4.51 2-5-2-7-2"/></svg>
+        GitHub
+      </a>
+      <a class="top-link" href="https://github.com/htzserv/MControl/releases" target="_blank" rel="noopener">Releases</a>
+    </nav>
+
+    <button type="button" class="theme-btn" id="theme-toggle" title="Toggle Dark / Light theme" aria-label="Toggle theme">
+      <svg class="ico-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
+      <svg class="ico-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+    </button>
+  </header>
+
+  <div class="backdrop" id="backdrop" hidden></div>
+
+  <div class="layout">
+    <!-- Left Navigation Sidebar -->
+    <aside class="sidebar" id="sidebar" aria-label="Documentation sections">
+      <div class="nav-section">Getting Started</div>
+      <a class="nav-link" href="index.html">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
+        Overview, Features &amp; Mirrors
+      </a>
+
+      <div class="nav-section">Core Modules</div>
+      <a class="nav-link" href="servers.html">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="2" width="20" height="8" rx="2"/><rect x="2" y="14" width="20" height="8" rx="2"/><line x1="6" y1="6" x2="6.01" y2="6"/><line x1="6" y1="18" x2="6.01" y2="18"/></svg>
+        Servers &amp; Adding Nodes
+      </a>
+      <a class="nav-link" href="tunnels.html">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 3 21 3 21 8"/><line x1="4" y1="20" x2="21" y2="3"/><polyline points="21 16 21 21 16 21"/><line x1="15" y1="15" x2="21" y2="21"/><line x1="4" y1="4" x2="9" y2="9"/></svg>
+        Tunnels &amp; Creating Routes
+      </a>
+      <a class="nav-link" href="monitoring.html">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+        Monitoring &amp; Uptime Alerts
+      </a>
+      <a class="nav-link active" href="domains.html">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>
+        Domains, DNS &amp; SSL
+      </a>
+
+      <div class="nav-section">Operations &amp; Admin</div>
+      <a class="nav-link" href="operations.html">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/></svg>
+        Outbound, Terminal &amp; Tools
+      </a>
+      <a class="nav-link" href="troubleshooting.html">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+        Security, CLI &amp; Fixes
+      </a>
+
+      <div class="sidebar-box">
+        <div class="sidebar-box-title"><span class="pulse"></span> Domestic Mirror Active</div>
+        <p>Fast ParsPack S3 mirror synced automatically with every GitHub release &amp; bundle.</p>
+        <code>c107328.parspack.net/c107328/MControl</code>
+      </div>
+    </aside>
+
+    <!-- Main Article -->
+    <main class="doc-main">
+      <div class="eyebrow">Core Module • Cloud DNS &amp; ACME TLS</div>
+      <h1>Domains, DNS &amp; SSL Certificates</h1>
+      <p class="lead">
+        MControl unifies <strong>Cloudflare</strong> and <strong>ArvanCloud</strong> inside a single Cloud DNS workspace—automatically linking records to your managed Iran and Foreign servers, swapping <code>A</code> records during server replacements, failing over broken IPs, tracking RDAP domain expiration, and issuing Let's Encrypt <code>.zip</code> SSL bundles in one click.
+      </p>
+
+      <h2 id="connecting-providers">Connecting Cloudflare &amp; ArvanCloud</h2>
+      <p>
+        When you open the <strong>Domains</strong> tab for the first time (or click <strong><code>DNS Settings</code></strong> / <strong>Settings ➔ Cloud DNS</strong>), MControl displays two independent provider onboarding cards. You can connect Cloudflare, ArvanCloud, or <strong>both simultaneously</strong>:
+      </p>
+
+      <div class="card-grid cols-2">
+        <div class="info-card">
+          <div class="info-card-head">
+            <h4>Cloudflare Integration</h4>
+            <span class="badge badge-amber">CLOUDFLARE</span>
+          </div>
+          <p style="margin-bottom:10px;">Supports two authentication modes:</p>
+          <ul style="font-size:.86rem; color:var(--muted); margin-bottom:0;">
+            <li><strong>Scoped API Token (Recommended):</strong> Open Cloudflare <em>My Profile ➔ API Tokens ➔ Create Token</em>, pick the <strong>Edit zone DNS</strong> template across <strong>All zones</strong>, paste the token, and click <strong><code>Connect Cloudflare</code></strong>.</li>
+            <li><strong>Global API Key:</strong> Switch the mode selector to <code>Global Key</code> and enter your Cloudflare Account Email + Global API Key.</li>
+          </ul>
+        </div>
+
+        <div class="info-card">
+          <div class="info-card-head">
+            <h4>ArvanCloud Integration</h4>
+            <span class="badge badge-cyan">ARVANCLOUD</span>
+          </div>
+          <p style="margin-bottom:10px;">Uses an ArvanCloud Machine User API key:</p>
+          <ul style="font-size:.86rem; color:var(--muted); margin-bottom:0;">
+            <li>Open the ArvanCloud panel under <em>Profile ➔ Machine User ➔ Create API Key</em> with CDN/DNS permissions.</li>
+            <li>Paste the <code>Apikey xxxxxxxx-...</code> key (MControl automatically normalizes the <code>Apikey </code> prefix if omitted) and click <strong><code>Connect ArvanCloud</code></strong>.</li>
+          </ul>
+        </div>
+      </div>
+
+      <ul>
+        <li><strong>Encrypted Storage &amp; Outbound Routing:</strong> All API tokens and keys are encrypted at rest in SQLite using <code>AES-256-GCM</code>. If your Master is hosted in Iran and <code>api.cloudflare.com</code> is filtered, enable Cloudflare routing under <a href="operations.html#outbound">Master Outbound</a> so API syncs tunnel cleanly through <code>127.0.0.1:10808</code>.</li>
+        <li><strong>Independent Auto-Sync (<code>1 min – 24h</code>):</strong> Enable Auto-Sync on each provider (<code>1m</code>, <code>5m</code>, <code>15m</code>, <code>30m</code>, <code>1h</code>, <code>3h</code>, <code>6h</code>, <code>12h</code>, or <code>24h</code>) or click <code>↻ Sync</code> on the top provider status chips anytime for an immediate refresh.</li>
+      </ul>
+
+      <h2 id="adding-records">How to Add &amp; Manage DNS Records</h2>
+      <p>
+        Once a provider is connected, all zones load into the <strong>3-Row Domain Zone Bar</strong> (<code>All Domains</code> on Row 1, <code>Cloudflare</code> zones on Row 2, and <code>ArvanCloud</code> zones on Row 3, each showing its live record count). To add a new DNS record:
+      </p>
+
+      <ol class="steps">
+        <li class="step">
+          <div class="step-num">1</div>
+          <div class="step-body">
+            <h4>Click <code>+ Add DNS Record</code></h4>
+            <p>Click <strong><code>+ Add DNS Record</code></strong> at the top-left of the <strong>Domains</strong> tab to open the record editor.</p>
+          </div>
+        </li>
+        <li class="step">
+          <div class="step-num">2</div>
+          <div class="step-body">
+            <h4>Select Zone, Record Type &amp; Subdomain Name</h4>
+            <ul>
+              <li><strong>Zone (Domain):</strong> Choose any synced Cloudflare or ArvanCloud root domain.</li>
+              <li><strong>Type:</strong> Pick <code>A (IPv4)</code>, <code>AAAA (IPv6)</code>, <code>CNAME</code>, or <code>TXT</code>.</li>
+              <li><strong>Record Name:</strong> Enter <code>@</code> for the root apex domain or a subdomain name such as <code>ir1</code> / <code>ir1.yourdomain.com</code>.</li>
+            </ul>
+          </div>
+        </li>
+        <li class="step">
+          <div class="step-num">3</div>
+          <div class="step-body">
+            <h4>Quick-Fill from a Managed Server (or Enter Manual IP)</h4>
+            <p>Use the <strong>Quick-Fill IP from Managed Server</strong> dropdown to pick any Iran or Foreign node directly from your fleet—MControl fills its exact IPv4 (for <code>A</code>) or IPv6 (for <code>AAAA</code>) address automatically so typos are impossible—or enter a custom target IP/hostname.</p>
+          </div>
+        </li>
+        <li class="step">
+          <div class="step-num">4</div>
+          <div class="step-body">
+            <h4>Configure TTL, CDN Cloud Proxy &amp; Save</h4>
+            <p>Set <strong>TTL</strong> (<code>1 = Auto</code>), toggle <strong>Proxied (Orange Cloud / CDN)</strong> vs <strong>DNS Only</strong>, and click <strong><code>Save Record</code></strong>. Keep records on <strong>DNS Only</strong> whenever direct non-HTTP tunnel ports or standalone <code>HTTP-01</code> ACME checks need the server's real IP.</p>
+          </div>
+        </li>
+      </ol>
+
+      <h3 id="filtering-and-bulk">Server Matching, Filtering, Bulk Actions &amp; Edge Scanner</h3>
+      <ul>
+        <li><strong>Automatic Server Matching Badges:</strong> Every DNS record whose IP matches one of your managed servers automatically displays a live role badge (e.g., <span class="badge badge-iran">IRAN • Tehran-01</span> or <span class="badge badge-foreign">FOREIGN • Hetzner-DE</span>). Conversely, clicking the <strong>Domains</strong> badge on any card in the <strong>Servers</strong> tab shows every subdomain pointing to that server!</li>
+        <li><strong>Fast Filtering &amp; Views:</strong> Switch between <strong><code>Grouped by Domain</code></strong> and <strong><code>Unified List</code></strong>, filter by record type (<code>A</code>, <code>AAAA</code>, <code>CNAME</code>, <code>TXT</code>), search by subdomain/IP/server name, or check <strong><code>Matched Only</code></strong> to hide unrelated website/mail records.</li>
+        <li><strong>Bulk Operations:</strong> Select multiple records using the row checkboxes (or master select-all checkbox) to flip <strong><code>Proxy ON</code></strong>, switch to <strong><code>DNS Only</code></strong>, or <strong><code>Delete Selected</code></strong> in a single batch.</li>
+        <li><strong>Clean Edge IP Scanner:</strong> Use the built-in Cloudflare / ArvanCloud / Custom CIDR Edge Scanner to test and discover the lowest-latency clean CDN edge IPs directly from your Iran servers.</li>
+      </ul>
+
+      <h2 id="failover-and-expiry">Scoped IP Replacement, Auto-Failover &amp; Expiry Alerts</h2>
+      <h3>1. Scoped <code>A</code>-Record Picker on Server IP Replacement</h3>
+      <p>
+        When you replace a server's IP in <strong>Servers ➔ Edit Server</strong> with <em>Update Linked Domains</em> enabled, MControl strictly targets matching <code>A</code> records (never altering <code>AAAA</code>, <code>CNAME</code>, or TXT records). You can choose <strong>All Matching <code>A</code> Records</strong> or <strong>Custom Picker</strong> to update only selected subdomains—and on multi-IP ArvanCloud load-balanced records, MControl swaps <em>only</em> the replaced IP while preserving all sibling IPs in the set.
+      </p>
+
+      <h3>2. Smart DNS Auto-Failover Rules</h3>
+      <p>
+        At the bottom of the <strong>Domains</strong> tab, the <strong>Smart DNS Auto-Failover Rules</strong> card lets you pair any synced <strong>DNS Record</strong> with a <strong>Primary Server</strong> and a <strong>Backup Server</strong> (<code>+ Add Failover Rule</code>). Whenever uptime monitoring confirms sustained downtime on the Primary server, MControl automatically updates the DNS record in Cloudflare or ArvanCloud to the healthy Backup server's IP—and fails back automatically once the Primary recovers.
+      </p>
+
+      <h3>3. RDAP &amp; WHOIS Domain Expiration Tracking</h3>
+      <p>
+        MControl periodically queries RDAP (with WHOIS fallback) for every synced root domain and displays the <strong>Domain Expire Dates</strong> card—highlighting domains within <strong>60 days</strong> of expiration in amber and within <strong>30 days</strong> in red so a critical production domain never expires unexpectedly.
+      </p>
+
+      <h2 id="ssl-certificates">One-Click Master SSL Certificates (<code>Get SSL (.zip)</code>)</h2>
+      <p>
+        Need a valid Let's Encrypt TLS certificate (<code>fullchain.pem</code> + <code>privkey.pem</code>) for <code>3x-ui</code>, <code>Marzban</code>, WebSocket/XHTTPS tunnels, or the MControl panel itself—even when the target server has port <code>80</code> closed or blocked? MControl issues certificates <strong>centrally on the Master</strong> and packages them as a ready-to-use <code>.zip</code>:
+      </p>
+
+      <ol class="steps">
+        <li class="step">
+          <div class="step-num">1</div>
+          <div class="step-body">
+            <h4>Click <code>Get SSL (.zip)</code> in Domains (or <code>🔒</code> on Any Record)</h4>
+            <p>Click <strong><code>Get SSL (.zip)</code></strong> in the Domains toolbar (or the SSL button next to any <code>A</code>, <code>AAAA</code>, or <code>CNAME</code> record) to open the <strong>Master SSL Certificate</strong> modal with the domain pre-filled.</p>
+          </div>
+        </li>
+        <li class="step">
+          <div class="step-num">2</div>
+          <div class="step-body">
+            <h4>Choose Challenge Method &amp; Outbound Routing</h4>
+            <ul>
+              <li><strong><code>Auto (DNS-01 then HTTP-01)</code> (Recommended):</strong> If the domain belongs to a connected Cloudflare or ArvanCloud zone, MControl automatically creates the <code>_acme-challenge</code> <code>TXT</code> record via API, completes Let's Encrypt <code>DNS-01</code> validation (no open port <code>80</code> or IP pointing to Master needed!), and cleans up the <code>TXT</code> record afterwards. If no DNS API matches, it falls back to standalone <code>HTTP-01</code>.</li>
+              <li><strong><code>DNS-01 (CF / Arvan API)</code>:</strong> Strictly uses API <code>TXT</code> verification—works even for subdomains pointing to Iran servers or behind CDN proxy!</li>
+              <li><strong><code>HTTP-01 (Port 80)</code>:</strong> Uses <code>certbot</code> / <code>acme.sh</code> standalone HTTP verification (requires the domain's <code>A</code> record to point to the Master IP and TCP port <code>80</code> free).</li>
+              <li><strong>Outbound Fallback:</strong> Before contacting Let's Encrypt, MControl probes <code>acme-v02.api.letsencrypt.org</code>. If direct access is blocked (common on Iran Masters), it automatically routes ACME requests through your active <strong>Master Outbound</strong> SOCKS5 proxy (or check <em>Force Master Outbound proxy</em> explicitly).</li>
+            </ul>
+          </div>
+        </li>
+        <li class="step">
+          <div class="step-num">3</div>
+          <div class="step-body">
+            <h4>Download <code>&lt;domain&gt;-cert.zip</code> or Sync Across Nodes</h4>
+            <p>Click <strong><code>Issue Certificate</code></strong> and watch the live issuance log. Once complete, the certificate bundle is saved on the Master under <code>/root/cer/&lt;domain&gt;/</code> (<code>fullchain.pem</code> &amp; <code>privkey.pem</code>, <code>chmod 600</code>). Click <strong><code>Download Cert (.zip)</code></strong> to save <code>&lt;domain&gt;-cert.zip</code> to your computer, or push the certificate directly to your servers using <strong><code>SSL Sync</code></strong> / <strong>Master Storage Box</strong>!</p>
+          </div>
+        </li>
+      </ol>
+
+      <!-- Prev / Next Pager -->
+      <nav class="pager" aria-label="Page navigation">
+        <a class="prev" href="monitoring.html">
+          <span class="pager-lbl">← Previous Guide</span>
+          <span class="pager-title">Monitoring &amp; Uptime Alerts</span>
+        </a>
+        <a class="next" href="operations.html">
+          <span class="pager-lbl">Next Guide ➔</span>
+          <span class="pager-title">Outbound, Terminal &amp; Tools</span>
+        </a>
+      </nav>
+    </main>
+
+    <!-- Right On This Page TOC -->
+    <aside class="toc" aria-label="On this page">
+      <div class="toc-title">On This Page</div>
+      <div id="toc-list"></div>
+    </aside>
+  </div>
+
+  <!-- Search Command-Palette Modal -->
+  <div class="search-modal" id="search-modal" role="dialog" aria-modal="true" aria-label="Search documentation">
+    <div class="search-dialog">
+      <div class="search-input-wrap">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+        <input type="search" class="search-input" id="search-input" placeholder="Search guides, tunnel engines, mirror links, CLI..." autocomplete="off">
+        <button type="button" class="search-esc" id="search-close">ESC</button>
+      </div>
+      <div class="search-results" id="search-results"></div>
+    </div>
+  </div>
+
+  <script src="assets/docs.js"></script>
+</body>
+</html>

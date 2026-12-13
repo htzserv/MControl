@@ -1,0 +1,334 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Tunnels &amp; Creating Routes — MControl Documentation</title>
+  <meta name="description" content="Complete guide to building multi-engine 2-sided tunnels in MControl: Backhaul MUX, Rathole, GOST v3, GRE/IP6GRE, Paqet, WireGuard, Smart Tunnel, Virtual IPs, MSmart, and Auto-Healer.">
+  <link rel="icon" type="image/svg+xml" href="favicon.svg">
+  <script>
+    (function(){try{if(localStorage.getItem('mc_docs_theme')==='light')document.documentElement.setAttribute('data-theme','light');}catch(e){}})();
+  </script>
+  <link rel="stylesheet" href="assets/docs.css">
+</head>
+<body>
+  <!-- Sticky Topbar -->
+  <header class="topbar">
+    <button type="button" class="menu-btn" id="menu-toggle" aria-label="Toggle navigation">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+    </button>
+    <a class="brand" href="index.html">
+      <img src="favicon.svg" alt="MControl Logo">
+      <span>MControl</span>
+      <span class="brand-sub">Docs</span>
+    </a>
+    <span class="ver-pill">v1.0.6</span>
+
+    <div class="topbar-spacer"></div>
+
+    <button type="button" class="search-trigger" id="search-open" aria-label="Search documentation">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+      <span>Search documentation...</span>
+      <kbd>Ctrl K</kbd>
+    </button>
+
+    <nav class="top-links" aria-label="External links">
+      <a class="top-link" href="index.html#mirrors">Mirrors</a>
+      <a class="top-link" href="https://github.com/htzserv/MControl" target="_blank" rel="noopener">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 22v-4a4.8 4.8 0 0 0-1-3.5c3 0 6-2 6-5.5.08-1.25-.27-2.48-1-3.5.28-1.15.28-2.35 0-3.5 0 0-1 0-3 1.5-2.64-.5-5.36-.5-8 0C6 2 5 2 5 2c-.3 1.15-.3 2.35 0 3.5A5.403 5.403 0 0 0 4 9c0 3.5 3 5.5 6 5.5-.39.49-.68 1.05-.85 1.65-.17.6-.22 1.23-.15 1.85v4"/><path d="M9 18c-4.51 2-5-2-7-2"/></svg>
+        GitHub
+      </a>
+      <a class="top-link" href="https://github.com/htzserv/MControl/releases" target="_blank" rel="noopener">Releases</a>
+    </nav>
+
+    <button type="button" class="theme-btn" id="theme-toggle" title="Toggle Dark / Light theme" aria-label="Toggle theme">
+      <svg class="ico-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
+      <svg class="ico-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+    </button>
+  </header>
+
+  <div class="backdrop" id="backdrop" hidden></div>
+
+  <div class="layout">
+    <!-- Left Navigation Sidebar -->
+    <aside class="sidebar" id="sidebar" aria-label="Documentation sections">
+      <div class="nav-section">Getting Started</div>
+      <a class="nav-link" href="index.html">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
+        Overview, Features &amp; Mirrors
+      </a>
+
+      <div class="nav-section">Core Modules</div>
+      <a class="nav-link" href="servers.html">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="2" width="20" height="8" rx="2"/><rect x="2" y="14" width="20" height="8" rx="2"/><line x1="6" y1="6" x2="6.01" y2="6"/><line x1="6" y1="18" x2="6.01" y2="18"/></svg>
+        Servers &amp; Adding Nodes
+      </a>
+      <a class="nav-link active" href="tunnels.html">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 3 21 3 21 8"/><line x1="4" y1="20" x2="21" y2="3"/><polyline points="21 16 21 21 16 21"/><line x1="15" y1="15" x2="21" y2="21"/><line x1="4" y1="4" x2="9" y2="9"/></svg>
+        Tunnels &amp; Creating Routes
+      </a>
+      <a class="nav-link" href="monitoring.html">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+        Monitoring &amp; Uptime Alerts
+      </a>
+      <a class="nav-link" href="domains.html">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>
+        Domains, DNS &amp; SSL
+      </a>
+
+      <div class="nav-section">Operations &amp; Admin</div>
+      <a class="nav-link" href="operations.html">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/></svg>
+        Outbound, Terminal &amp; Tools
+      </a>
+      <a class="nav-link" href="troubleshooting.html">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+        Security, CLI &amp; Fixes
+      </a>
+
+      <div class="sidebar-box">
+        <div class="sidebar-box-title"><span class="pulse"></span> Domestic Mirror Active</div>
+        <p>Fast ParsPack S3 mirror synced automatically with every GitHub release &amp; bundle.</p>
+        <code>c107328.parspack.net/c107328/MControl</code>
+      </div>
+    </aside>
+
+    <!-- Main Article -->
+    <main class="doc-main">
+      <div class="eyebrow">Core Module • Multi-Engine Routing</div>
+      <h1>Tunnels &amp; Creating Routes</h1>
+      <p class="lead">
+        MControl orchestrates 2-sided tunnels across 7 specialized engine families—combining anti-DPI transports, Rust reverse relays, direct encrypted relays, raw-packet engines, and zero-overhead Linux kernel L3 tunnels with automated 32 MB BBR + <code>fq</code> sysctl tuning.
+      </p>
+
+      <h2 id="tunnel-engines">Supported Tunnel Engines (Ranked for Iran)</h2>
+      <p>
+        Every deployed tunnel unit (<code>mcontrol-tun-&lt;id&gt;.service</code>) automatically receives <code>32 MB</code> TCP/UDP socket buffers (<code>tcp_rmem</code>/<code>tcp_wmem</code>), BBR congestion control with <code>fq</code> qdisc, <code>tcp_mtu_probing</code>, <code>tcp_slow_start_after_idle=0</code>, boundary-safe <code>iptables</code>/<code>ip6tables</code> rules, and <code>IPAccounting=yes</code> live throughput tracking.
+      </p>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Rank</th>
+              <th>Engine Family</th>
+              <th>Supported Transports &amp; Modes</th>
+              <th>Best For &amp; Key Strengths</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><span class="badge badge-cyan">#1</span></td>
+              <td><strong>Backhaul MUX</strong></td>
+              <td><code>REALITYMUX</code>, <code>XHTTPSMUX</code>, <code>TLSMUX</code>, <code>TCPMUX</code>, <code>WSSMUX</code>, <code>OBFSMUX</code>, <code>WSMUX</code>, <code>XHTTPMUX</code>, <code>gRPCMUX</code></td>
+              <td><strong>Filtered &amp; high-concurrency routes.</strong> Multiplexes hundreds of user connections over persistent TLS 1.3 / uTLS / HTTP2 pools with <code>16 MB</code> stream and <code>32 MB</code> receive <code>smux</code> buffers.</td>
+            </tr>
+            <tr>
+              <td><span class="badge badge-cyan">#2</span></td>
+              <td><strong>Rathole (Rust)</strong></td>
+              <td><code>TCP</code>, <code>TLS</code> (<code>rustls</code>), <code>Noise</code> (<code>X25519_ChaChaPoly_BLAKE2s</code>), <code>WebSocket</code> (<code>WS</code> / <code>WSS</code>)</td>
+              <td><strong>Ultra-low CPU &amp; near-line-rate (~1 Gbps+).</strong> Bundled as a 100% static <code>musl</code> + <code>rustls</code> build from <code>main</code> including the PR #690 half-close fix and deterministic X25519 Noise keypair / self-signed TLS generation.</td>
+            </tr>
+            <tr>
+              <td><span class="badge badge-cyan">#3</span></td>
+              <td><strong>Backhaul Direct</strong></td>
+              <td><code>Failover</code>, <code>REALITY</code>, <code>XHTTPS</code>, <code>TLS</code>, <code>TCP</code>, <code>gRPC</code>, <code>OBFS</code>, <code>WSS</code>, <code>WS</code>, <code>XHTTP</code></td>
+              <td><strong>Single-stream peak throughput &amp; automatic carrier failover.</strong> <code>Failover</code> mode continuously shifts traffic across backup transports if DPI degrades the primary carrier.</td>
+            </tr>
+            <tr>
+              <td><span class="badge badge-cyan">#4</span></td>
+              <td><strong>GOST v3</strong></td>
+              <td><code>TLS</code> ★, <code>WSS</code> ★, <code>mTLS</code>, <code>mWSS</code>, <code>gRPC</code>, <code>QUIC</code></td>
+              <td><strong>Direct Iran ➔ Foreign encrypted relay.</strong> Supports dynamic <code>GOMEMLIMIT</code> and MControl's <strong>Virtual IP (<code>mcvip</code>) Architecture</strong> with Port Split or multi-IP load balancing.</td>
+            </tr>
+            <tr>
+              <td><span class="badge badge-iran">#5</span></td>
+              <td><strong>IP6GRE</strong></td>
+              <td>Native IPv6 Kernel (<code>6to6</code> &amp; <code>6to4</code>)</td>
+              <td><strong>Zero-overhead Kernel L3 over IPv6.</strong> Bypasses IPv4 congestion with <code>txqueuelen 10000</code>, optional CAKE smart queue cap, and multi-range Virtual IPs.</td>
+            </tr>
+            <tr>
+              <td><span class="badge badge-iran">#6</span></td>
+              <td><strong>GRE</strong></td>
+              <td>Native IPv4 Kernel (<code>4to4</code>)</td>
+              <td><strong>Lowest CPU &amp; latency on clean datacenter links.</strong> Pure kernel-space L3 routing (<code>mctun*</code>) with <code>iptables</code> / <code>Realm</code> forwarding and Virtual IP load balancing.</td>
+            </tr>
+            <tr>
+              <td><span class="badge badge-purple">#7</span></td>
+              <td><strong>UDP &amp; Raw Protocols</strong></td>
+              <td><code>Paqet</code> ★ (Raw TCP-Flag KCP), <code>WireGuard</code>, <code>VXLAN</code> (<code>v4</code>/<code>v6</code>), <code>KCP</code>, <code>KCPMUX</code>, <code>QUIC</code>, <code>QUICMUX</code>, <code>UDP</code></td>
+              <td><strong>Specialized FEC &amp; raw-socket links.</strong> <code>Paqet</code> disguises KCP frames inside raw TCP-flagged packets to traverse networks that drop standard TCP/UDP handshakes.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h2 id="smart-tunnel">Method 1: <code>✦ Smart Tunnel</code> (&lt;60s Auto-Optimizer)</h2>
+      <p>
+        Not sure which engine or IPv4/IPv6 stack performs best on a specific Iran ⇄ Foreign route right now? Use <strong><code>Smart Tunnel</code></strong> in the <strong>Tunnels</strong> toolbar to benchmark and deploy the optimal tunnel automatically:
+      </p>
+
+      <ol class="steps">
+        <li class="step">
+          <div class="step-num">1</div>
+          <div class="step-body">
+            <h4>Select Server Pair &amp; Forward Ports</h4>
+            <p>Open <strong>Tunnels ➔ <code>Smart Tunnel</code></strong>, choose your <strong>Iran (Entry)</strong> server and <strong>Foreign (Exit)</strong> server, and enter the comma-separated ports you want to forward (for example <code>443, 8443, 2053</code>).</p>
+          </div>
+        </li>
+        <li class="step">
+          <div class="step-num">2</div>
+          <div class="step-body">
+            <h4>Phase 1 — Bidirectional IPv4 &amp; IPv6 Preflight</h4>
+            <p>MControl automatically tests <code>Iran ➔ Foreign</code> and <code>Foreign ➔ Iran</code> reachability, latency, and packet loss across both IPv4 and IPv6 (detecting asymmetric filtering or ICMP blocks automatically).</p>
+          </div>
+        </li>
+        <li class="step">
+          <div class="step-num">3</div>
+          <div class="step-body">
+            <h4>Phase 2 &amp; 3 — Real-Traffic Benchmark, Deploy &amp; Auto-Switch Failover</h4>
+            <p>MControl spins up isolated test tunnels across top candidate protocols, measures real steady-state <code>Mbps</code> throughput, <code>RTT</code>, <code>Jitter</code>, and <code>Loss %</code>, deploys the #1 winner to both servers, and attaches <strong>Auto-Switch Failover</strong> runners-up. Deployed tunnels display a clickable <span class="badge badge-iran">✦ SMART</span> badge showing their ranked fallback stack.</p>
+          </div>
+        </li>
+      </ol>
+
+      <h2 id="creating-a-tunnel">Method 2: Manual Creation via <code>+ New Tunnel</code> (4-Step Wizard)</h2>
+      <p>
+        When you want full control over the engine, transport parameters, IP stack translation, and Virtual IPs, click <strong><code>+ New Tunnel</code></strong> in the <strong>Tunnels</strong> tab:
+      </p>
+
+      <ol class="steps">
+        <li class="step">
+          <div class="step-num">1</div>
+          <div class="step-body">
+            <h3>Step 1 — Tunnel Name &amp; Entry Server (Iran)</h3>
+            <ul>
+              <li><strong>Tunnel Name:</strong> Give the route an identifiable name (e.g. <code>IR-Tehran-to-DE-Hetzner</code>).</li>
+              <li><strong>Server 1 — Entry Server (Iran):</strong> Pick your Iran node and choose its transport address family (<code>IPv4</code> or <code>IPv6</code>).</li>
+              <li>As you select servers, a floating summary pill docks above the wizard so you always see your active route at a glance.</li>
+            </ul>
+          </div>
+        </li>
+
+        <li class="step">
+          <div class="step-num">2</div>
+          <div class="step-body">
+            <h3>Step 2 — Exit Server (Foreign), Cross-Stack Modes &amp; Auto-Ping</h3>
+            <ul>
+              <li><strong>Server 2 — Exit Server (Foreign):</strong> Pick your Foreign node and choose its IP stack (<code>IPv4</code> or <code>IPv6</code>).</li>
+              <li><strong>Single-Stack &amp; Cross-Stack Combinations:</strong>
+                <ul>
+                  <li><code>v4 ⇄ v4</code> or <code>v6 ⇄ v6</code>: Pure IPv4 or pure IPv6 carrier transport.</li>
+                  <li><code>v64</code> / <code>v46</code> translation: Forward IPv4 client traffic over an IPv6 carrier (or vice-versa) when IPv4 routes are congested while IPv6 peering remains clean.</li>
+                </ul>
+              </li>
+              <li><strong>Live Pair-Ping Box:</strong> MControl runs an instant bidirectional ping check right inside Step 2 so you can verify raw carrier latency and packet loss before choosing an engine.</li>
+            </ul>
+          </div>
+        </li>
+
+        <li class="step">
+          <div class="step-num">3</div>
+          <div class="step-body">
+            <h3>Step 3 — Engine, Transport Tuning &amp; 2-Phase Pre-Test</h3>
+            <ul>
+              <li><strong>Pick Engine &amp; Transport:</strong> Select any engine (<code>Backhaul</code>, <code>Rathole</code>, <code>GOST v3</code>, <code>GRE</code>, <code>IP6GRE</code>, <code>Paqet</code>, <code>WireGuard</code>, <code>VXLAN</code>) and transport (<code>TLSMUX</code>, <code>XHTTPSMUX</code>, <code>REALITYMUX</code>, <code>Noise</code>, <code>WSS</code>, etc.).</li>
+              <li><strong>Control Port &amp; SNI / Tuning:</strong> Set the tunnel control port (or let MControl assign a clean unused port automatically—MControl actively blocks reserved ports such as SSH, the panel port, and Peer Agent ports), configure custom TLS SNI (e.g., <code>www.cloudflare.com</code>), MUX concurrency, or Kernel <code>MTU</code> and <code>CAKE</code> smart-queue bandwidth cap (<code>Cap Mbps</code>).</li>
+              <li><strong>Isolated 2-Phase Tester (<code>Ping ➔ Speed</code>):</strong> Test your exact chosen engine and transport parameters with real traffic right inside the modal before committing to production.</li>
+            </ul>
+          </div>
+        </li>
+
+        <li class="step">
+          <div class="step-num">4</div>
+          <div class="step-body">
+            <h3>Step 4 — Forward Ports, Panel Sync, Virtual IPs &amp; Deploy</h3>
+            <ul>
+              <li><strong>Forward Ports:</strong> Enter comma-separated ports or mappings (e.g., <code>443, 8443, 2053</code>), apply a reusable <strong>Saved Port Profile</strong>, or click <strong><code>⚡ Sync 3x-ui / Marzban</code></strong> to automatically read active inbound ports directly from the Foreign server's proxy panel!</li>
+              <li><strong>Secret Token:</strong> Leave blank to generate a cryptographically random 24-hex token (for Rathole <code>Noise</code>, MControl deterministically derives matching RFC 7748 X25519 public/private keys from this token).</li>
+              <li><strong>Virtual IPs (<code>vIP</code>) &amp; Load Balancing (Optional):</strong> Configure multi-range <code>/30</code> Virtual IPs on supported engines (detailed below).</li>
+              <li>Click <strong><code>Deploy to Both Servers</code></strong>. MControl writes configs, reloads <code>systemd</code>, applies firewall rules on both nodes simultaneously, and verifies live socket connectivity.</li>
+            </ul>
+          </div>
+        </li>
+      </ol>
+
+      <h2 id="virtual-ips">Multi-Range Virtual IPs (<code>vIP</code>) &amp; Load Balancing</h2>
+      <p>
+        On <code>GOST v3</code>, <code>GRE</code>, <code>IP6GRE</code>, <code>VXLAN</code>, and <code>WireGuard</code> tunnels, routing heavy multi-port traffic over a single internal IP pair can trigger per-flow rate limiters or single-queue bottlenecks. In Step 4 of the wizard, MControl's <strong>Virtual IP Manager</strong> lets you generate <strong>1 to 64 random <code>/30</code> Virtual IP pairs</strong> spanning <code>10.x.x.x</code>, <code>172.16–31.x.x</code>, and <code>192.168.x.x</code> (<code>mcvip*</code>) on both servers automatically, with six distribution strategies:
+      </p>
+      <ul>
+        <li><strong>Port Split (<code>Auto-Split Ports</code>):</strong> Dedicates specific forwarded ports to distinct Virtual IPs so high-volume ports never contend on the same virtual endpoint.</li>
+        <li><strong>Round-Robin (<code>iptables nth</code>) &amp; Random (<code>iptables statistic</code>):</strong> Distributes new incoming connections evenly across every generated Virtual IP in kernel space.</li>
+        <li><strong>Lowest Ping, Lightest Load &amp; Least Traffic:</strong> Dynamically steers connections toward the Virtual IP path with the best RTT, fewest active sockets, or lowest bandwidth utilization.</li>
+      </ul>
+
+      <h2 id="msmart-benchmark">MSmart Standalone Protocol Tester</h2>
+      <p>
+        Want to run a deep comparative study across 20+ transports without deploying a tunnel yet? Click <strong><code>MSmart Benchmark</code></strong> in the <strong>Tunnels</strong> toolbar:
+      </p>
+      <ol>
+        <li>Select any <strong>Iran Server</strong> and <strong>Foreign Server</strong>, pick a default ranking profile (<strong><code>Balanced</code></strong>, <strong><code>Max Speed</code></strong>, or <strong><code>Low Ping</code></strong>), and optionally pin a specific <strong>Test Control Port</strong> (such as <code>443</code>) to see how DPI treats port <code>443</code> vs high ports.</li>
+        <li>Check any combination of <code>Backhaul Direct</code>, <code>Backhaul MUX</code>, <code>Backhaul UDP/KCP</code>, <code>Rathole</code>, <code>Paqet</code>, <code>GOST v3</code>, <code>GRE / IP6GRE</code>, <code>VXLAN</code>, and <code>WireGuard</code> (including <code>+ IPv6</code> variants), then click <strong><code>Test Selected Protocols</code></strong>.</li>
+        <li>MSmart tests each protocol sequentially using temporary isolated processes, streams live progress, lets you re-rank results on the fly between <code>Balanced</code>, <code>Max Speed</code>, and <code>Low Ping</code>, saves historical runs, and lets you deploy any winning row in 1 click or click <strong><code>Export Report</code></strong>.</li>
+      </ol>
+
+      <h2 id="auto-healer">Auto-Healer (<code>🛡️</code>), Live Telemetry &amp; 60s Safe Edit</h2>
+      <h3>Understanding <code>CONNECTED</code> vs <code>DISCONNECTED</code></h3>
+      <p>
+        Each tunnel card shows real-time <code>Ping (ms)</code>, <code>RX/TX Rate</code>, cumulative <code>Total Traffic</code>, <code>Uptime</code>, active <code>Connection Pool Count</code>, and socket state:
+      </p>
+      <ul>
+        <li><span class="badge badge-iran">CONNECTED</span> — Both <code>systemd</code> services are active <strong>and</strong> an established end-to-end carrier session / ping probe is verified between Iran and Foreign.</li>
+        <li><span class="badge badge-red">DISCONNECTED</span> — The carrier handshake is stalled, blocked, or broken even if the local process is still running.</li>
+      </ul>
+
+      <h3>Smart Tunnel Auto-Healer (<code>Healer: ON</code>)</h3>
+      <p>
+        Click <strong><code>Healer: ON</code></strong> in the <strong>Tunnels</strong> toolbar to configure automated recovery across your fleet (indicated by the <code>🛡️</code> shield badge on protected tunnel cards):
+      </p>
+      <ul>
+        <li><strong>Smart Restart Ordering:</strong> When a tunnel hits the consecutive failure streak threshold, the Healer restarts the tunnel cleanly (restarting the Foreign listener first for direct engines so the Iran dialer reconnects immediately) while enforcing a cooldown window to prevent restart storms.</li>
+        <li><strong>Scheduled Periodic Restarts:</strong> Optionally schedule preventative restarts every <code>3h</code>, <code>6h</code>, <code>12h</code>, or <code>24h</code> to clear ISP conntrack table aging on long-lived TCP/MUX pools, with optional Telegram heal notifications.</li>
+      </ul>
+
+      <h3>Live Tunnel Editor with 60-Second Commit-Confirmed Rollback</h3>
+      <p>
+        When you edit an active tunnel's transport, control port, or engine via <strong>Edit Tunnel</strong>, MControl activates a <strong>60-second Commit-Confirmed safety timer</strong>. If the new settings fail to establish connectivity or cut off the link, MControl automatically rolls both servers back to the previous working configuration so a bad tweak never leaves a production route offline.
+      </p>
+
+      <!-- Prev / Next Pager -->
+      <nav class="pager" aria-label="Page navigation">
+        <a class="prev" href="servers.html">
+          <span class="pager-lbl">← Previous Guide</span>
+          <span class="pager-title">Servers &amp; Adding Nodes</span>
+        </a>
+        <a class="next" href="monitoring.html">
+          <span class="pager-lbl">Next Guide ➔</span>
+          <span class="pager-title">Monitoring &amp; Uptime Alerts</span>
+        </a>
+      </nav>
+    </main>
+
+    <!-- Right On This Page TOC -->
+    <aside class="toc" aria-label="On this page">
+      <div class="toc-title">On This Page</div>
+      <div id="toc-list"></div>
+    </aside>
+  </div>
+
+  <!-- Search Command-Palette Modal -->
+  <div class="search-modal" id="search-modal" role="dialog" aria-modal="true" aria-label="Search documentation">
+    <div class="search-dialog">
+      <div class="search-input-wrap">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+        <input type="search" class="search-input" id="search-input" placeholder="Search guides, tunnel engines, mirror links, CLI..." autocomplete="off">
+        <button type="button" class="search-esc" id="search-close">ESC</button>
+      </div>
+      <div class="search-results" id="search-results"></div>
+    </div>
+  </div>
+
+  <script src="assets/docs.js"></script>
+</body>
+</html>

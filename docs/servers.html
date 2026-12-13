@@ -1,0 +1,334 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Servers &amp; Adding Nodes — MControl Documentation</title>
+  <meta name="description" content="Complete guide to adding Iran and Foreign servers in MControl, 3-step zero-APT provisioning, Peer Agent v4.1 (Veil), tunnel adoption, and instant live IP replacement.">
+  <link rel="icon" type="image/svg+xml" href="favicon.svg">
+  <script>
+    (function(){try{if(localStorage.getItem('mc_docs_theme')==='light')document.documentElement.setAttribute('data-theme','light');}catch(e){}})();
+  </script>
+  <link rel="stylesheet" href="assets/docs.css">
+</head>
+<body>
+  <!-- Sticky Topbar -->
+  <header class="topbar">
+    <button type="button" class="menu-btn" id="menu-toggle" aria-label="Toggle navigation">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+    </button>
+    <a class="brand" href="index.html">
+      <img src="favicon.svg" alt="MControl Logo">
+      <span>MControl</span>
+      <span class="brand-sub">Docs</span>
+    </a>
+    <span class="ver-pill">v1.0.6</span>
+
+    <div class="topbar-spacer"></div>
+
+    <button type="button" class="search-trigger" id="search-open" aria-label="Search documentation">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+      <span>Search documentation...</span>
+      <kbd>Ctrl K</kbd>
+    </button>
+
+    <nav class="top-links" aria-label="External links">
+      <a class="top-link" href="index.html#mirrors">Mirrors</a>
+      <a class="top-link" href="https://github.com/htzserv/MControl" target="_blank" rel="noopener">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 22v-4a4.8 4.8 0 0 0-1-3.5c3 0 6-2 6-5.5.08-1.25-.27-2.48-1-3.5.28-1.15.28-2.35 0-3.5 0 0-1 0-3 1.5-2.64-.5-5.36-.5-8 0C6 2 5 2 5 2c-.3 1.15-.3 2.35 0 3.5A5.403 5.403 0 0 0 4 9c0 3.5 3 5.5 6 5.5-.39.49-.68 1.05-.85 1.65-.17.6-.22 1.23-.15 1.85v4"/><path d="M9 18c-4.51 2-5-2-7-2"/></svg>
+        GitHub
+      </a>
+      <a class="top-link" href="https://github.com/htzserv/MControl/releases" target="_blank" rel="noopener">Releases</a>
+    </nav>
+
+    <button type="button" class="theme-btn" id="theme-toggle" title="Toggle Dark / Light theme" aria-label="Toggle theme">
+      <svg class="ico-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
+      <svg class="ico-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+    </button>
+  </header>
+
+  <div class="backdrop" id="backdrop" hidden></div>
+
+  <div class="layout">
+    <!-- Left Navigation Sidebar -->
+    <aside class="sidebar" id="sidebar" aria-label="Documentation sections">
+      <div class="nav-section">Getting Started</div>
+      <a class="nav-link" href="index.html">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
+        Overview, Features &amp; Mirrors
+      </a>
+
+      <div class="nav-section">Core Modules</div>
+      <a class="nav-link active" href="servers.html">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="2" width="20" height="8" rx="2"/><rect x="2" y="14" width="20" height="8" rx="2"/><line x1="6" y1="6" x2="6.01" y2="6"/><line x1="6" y1="18" x2="6.01" y2="18"/></svg>
+        Servers &amp; Adding Nodes
+      </a>
+      <a class="nav-link" href="tunnels.html">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 3 21 3 21 8"/><line x1="4" y1="20" x2="21" y2="3"/><polyline points="21 16 21 21 16 21"/><line x1="15" y1="15" x2="21" y2="21"/><line x1="4" y1="4" x2="9" y2="9"/></svg>
+        Tunnels &amp; Creating Routes
+      </a>
+      <a class="nav-link" href="monitoring.html">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+        Monitoring &amp; Uptime Alerts
+      </a>
+      <a class="nav-link" href="domains.html">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>
+        Domains, DNS &amp; SSL
+      </a>
+
+      <div class="nav-section">Operations &amp; Admin</div>
+      <a class="nav-link" href="operations.html">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/></svg>
+        Outbound, Terminal &amp; Tools
+      </a>
+      <a class="nav-link" href="troubleshooting.html">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+        Security, CLI &amp; Fixes
+      </a>
+
+      <div class="sidebar-box">
+        <div class="sidebar-box-title"><span class="pulse"></span> Domestic Mirror Active</div>
+        <p>Fast ParsPack S3 mirror synced automatically with every GitHub release &amp; bundle.</p>
+        <code>c107328.parspack.net/c107328/MControl</code>
+      </div>
+    </aside>
+
+    <!-- Main Article -->
+    <main class="doc-main">
+      <div class="eyebrow">Core Module • Fleet Management</div>
+      <h1>Servers &amp; Adding Nodes</h1>
+      <p class="lead">
+        Every 2-sided tunnel in MControl bridges an <strong>Iran (Entry)</strong> node and a <strong>Foreign (Exit)</strong> node. MControl's 3-step server wizard handles GeoIP classification, IPv6 discovery, reusable SSH profiles, zero-APT static engine installation, and encrypted Peer Agent pairing in under a minute.
+      </p>
+
+      <h2 id="roles-and-geoip">Server Roles &amp; Automatic GeoIP Detection</h2>
+      <p>
+        When you add a server, MControl automatically inspects its public IP against built-in GeoIP and ASN metadata to determine its country, flag, datacenter, and role—no manual role toggle is needed:
+      </p>
+      <div class="card-grid cols-2">
+        <div class="info-card">
+          <div class="info-card-head">
+            <h4>Entry Servers</h4>
+            <span class="badge badge-iran">IRAN</span>
+          </div>
+          <p>Nodes located inside Iran (<code>IR</code> GeoIP). They listen on public client-facing ports, pull binaries from the <strong>ParsPack Iran Mirror</strong> (or Master Cache), and forward user connections to Foreign exit servers.</p>
+        </div>
+        <div class="info-card">
+          <div class="info-card-head">
+            <h4>Exit Servers</h4>
+            <span class="badge badge-foreign">FOREIGN</span>
+          </div>
+          <p>Nodes located outside Iran (<code>DE</code>, <code>NL</code>, <code>FI</code>, <code>TR</code>, <code>US</code>, etc.). They run your upstream inbound services (such as <code>3x-ui</code> or <code>Marzban</code>), pull binaries from <strong>GitHub Releases</strong> (or Master Cache), and terminate tunnel traffic.</p>
+        </div>
+      </div>
+      <p>
+        In the <strong>Servers</strong> tab, nodes are automatically grouped into the left-side <strong>Country &amp; Group Dock</strong> so you can filter large fleets by country flag, custom tags, or health status in one click. You can also switch between 4 card/list/table density layouts from the toolbar view switcher.
+      </p>
+
+      <h2 id="adding-a-server">How to Add a Server (3-Step Wizard)</h2>
+      <p>
+        Open the <strong>Servers</strong> (or <strong>Overview</strong>) tab and click <strong><code>+ Add server</code></strong> to launch the MDesign paginated provisioning wizard:
+      </p>
+
+      <ol class="steps">
+        <li class="step">
+          <div class="step-num">1</div>
+          <div class="step-body">
+            <h3>Step 1 — Server Identity, Auto-IPv6 &amp; Connection Route</h3>
+            <ul>
+              <li><strong>Server name:</strong> Enter a clear label such as <code>Iran-Asiatech-01</code> or <code>Hetzner-DE-01</code>.</li>
+              <li><strong>IP address / host:</strong> Enter the node's public IPv4 address or hostname. As soon as you finish typing, MControl probes the server and slides open the <strong>IPv6 Address Drawer</strong> if global IPv6 connectivity is detected (you can also paste or edit a <code>2a01:...</code> IPv6 address manually for <code>v6</code> and <code>6to4</code> tunnels).</li>
+              <li><strong>Connection Route from Master:</strong>
+                <ul>
+                  <li>Select <strong>Direct Connection</strong> when your Master can reach the target server directly over TCP.</li>
+                  <li>Select <strong>Via Master Outbound (Xray)</strong> if your Master is hosted inside Iran and cannot reach a Foreign VPS's SSH port directly. All SSH, SFTP, and Peer Agent traffic for that server will route cleanly through <code>127.0.0.1:10808</code>.</li>
+                </ul>
+              </li>
+            </ul>
+            <p>Click <strong><code>Next ➔</code></strong> to continue.</p>
+          </div>
+        </li>
+
+        <li class="step">
+          <div class="step-num">2</div>
+          <div class="step-body">
+            <h3>Step 2 — SSH Credentials &amp; Saved SSH Profiles</h3>
+            <ul>
+              <li><strong>SSH port:</strong> Defaults to <code>22</code> (adjust if your VPS uses a custom SSH port).</li>
+              <li><strong>Authentication:</strong> Choose <strong>Password</strong> or <strong>SSH private key</strong> (paste an unencrypted OpenSSH or PEM private key).</li>
+              <li><strong>SSH user &amp; Saved Profiles (<code>▾</code>):</strong> Defaults to <code>root</code>. Click the <code>▾</code> dropdown inside the username input to autofill credentials from a previously saved <strong>SSH Profile</strong>—ideal when managing multiple VPSs that share a standard root password.</li>
+              <li><strong>Save Profile Prompt:</strong> When typing new credentials, MControl offers a one-click <em>"Save this username &amp; password to SSH Profiles?"</em> card so you never have to re-type them on future servers.</li>
+              <li>Click <strong><code>Test</code></strong> to verify SSH reachability, then click <strong><code>Connect &amp; save</code></strong>.</li>
+            </ul>
+          </div>
+        </li>
+
+        <li class="step">
+          <div class="step-num">3</div>
+          <div class="step-body">
+            <h3>Step 3 — Smart Setup &amp; Provisioning from 0</h3>
+            <p>Immediately after saving, MControl scans the node's OS, installed binaries, kernel modules, and any existing tunnels, then presents the <strong>Provisioning Selector</strong>:</p>
+            <ul>
+              <li><strong>Bundle Download Source:</strong> Leave on <strong><code>Auto (IR / Foreign)</code></strong> (automatically uses <strong>Iran Mirror</strong> for Iran servers and <strong>GitHub</strong> for Foreign servers), or explicitly pick <code>GitHub</code>, <code>Iran Mirror</code>, or <code>Master Cache</code>.</li>
+              <li><strong>Full Install / Update Bundles &amp; Engines from 0:</strong> Installs all 6 static tunnel engines and static CLI prerequisites directly without relying on slow or broken <code>apt</code> mirrors.</li>
+              <li><strong>Enable Kernel Modules &amp; IP Forwarding:</strong> Loads <code>ip_gre</code>, <code>ip6_gre</code>, and <code>vxlan</code> kernel modules and enables <code>net.ipv4.ip_forward=1</code> and <code>net.ipv6.conf.all.forwarding=1</code>.</li>
+              <li><strong>Install &amp; Pair MControl Peer Agent v4.1 (Veil):</strong> Installs the lightweight <code>mcontrol-agent</code> daemon, pins its TLS certificate, and securely wipes the plaintext/stored SSH password after pairing.</li>
+            </ul>
+            <p>Click <strong><code>Start Setup</code></strong> and watch the live progress bar complete each stage.</p>
+          </div>
+        </li>
+      </ol>
+
+      <h2 id="peer-agent">Peer Agent v4.1 (Veil) &amp; SSH Host-Key Pinning</h2>
+      <h3>Why Pair the Peer Agent?</h3>
+      <p>
+        Opening a fresh SSH handshake every few seconds across dozens of servers adds CPU load and fills <code>/var/log/auth.log</code>. Once <code>mcontrol-agent</code> v4.1 is paired:
+      </p>
+      <ul>
+        <li><strong>Sub-Second Live Telemetry:</strong> When <code>LIVE: ON</code> is enabled in the toolbar, CPU, RAM, load, uptime, and live <code>RX/TX</code> speeds stream instantaneously.</li>
+        <li><strong>Veil Stream Encryption + TLS Pinning:</strong> Every control frame between Master and Agent is protected by mutual certificate fingerprint pinning and a per-session stream cipher.</li>
+        <li><strong>Automatic Password Removal &amp; SSH Fallback:</strong> After successful pairing, MControl can remove the stored SSH password for zero-credential exposure—and if an agent is stopped manually, you can re-pair or fall back to SSH from the <strong>Server Setup</strong> modal at any time.</li>
+      </ul>
+
+      <h3 id="host-key-pinning">Handling <code>HOST KEY CHANGED</code> (Reinstalled VPS)</h3>
+      <p>
+        On the very first SSH connection, MControl records the server's cryptographic SSH host key fingerprint. If a VPS is reinstalled from your cloud provider's panel (or an IP is reassigned), MControl blocks automated logins and displays <code>HOST KEY CHANGED</code> to protect against Man-in-the-Middle attacks.
+      </p>
+      <div class="callout callout-info">
+        <div class="callout-icon">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg>
+        </div>
+        <div class="callout-body">
+          <div class="callout-title">1-Click Recovery After Reinstalling a Server OS</div>
+          <p>Open <strong>Setup</strong> on that server card and click <strong><code>Rebuilt / Re-pair</code></strong>. Enter the new SSH password, leave <em>"Install &amp; Pair Peer Agent v4.1 from scratch"</em> and <em>"Restore previous server tunnels &amp; engines"</em> checked, and click <strong><code>Trust Key, Re-pair &amp; Recover</code></strong>. MControl trusts the new fingerprint, reinstalls required cores, and redeploys every tunnel that was linked to that server automatically.</p>
+        </div>
+      </div>
+
+      <h2 id="engines-and-cores">Engines, Cores (6/6) &amp; Prerequisites</h2>
+      <p>
+        Click the status / <strong>Setup</strong> button on any server card to inspect exact installed versions against the latest upstream <code>bundle-manifest.json</code>:
+      </p>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Category</th>
+              <th>Tracked Components</th>
+              <th>Purpose</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>Engines &amp; Cores (<code>6/6</code>)</strong></td>
+              <td><code>Backhaul</code>, <code>Xray Core</code>, <code>Rathole</code>, <code>Paqet</code>, <code>Realm</code>, <code>GOST v3</code></td>
+              <td>Static <code>x86_64</code> tunnel &amp; relay binaries installed to <code>/usr/local/bin</code>. Checked continuously against upstream release versions.</td>
+            </tr>
+            <tr>
+              <td><strong>Prerequisites</strong></td>
+              <td><code>curl</code>, <code>unzip</code>, <code>jq</code>, <code>iperf3</code>, <code>speedtest</code>, <code>socat</code>, <code>libssl3</code>, OS package manager</td>
+              <td>Static <code>musl</code> utilities bundled inside <code>mcontrol-bundle-linux-amd64.tar.gz</code> so benchmarking, extraction, and diagnostics work even when <code>apt</code> is completely offline.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <ul>
+        <li><strong>Fleet Update Badge (<code>⬇</code>):</strong> Whenever an upstream core (for example a new Backhaul or Rathole build) is synced, an update badge lights up in the Servers toolbar. Click it to update outdated binaries across your entire fleet in parallel.</li>
+        <li><strong>Fresh Install Engines (From 0):</strong> Click <strong><code>Fresh Install Engines</code></strong> in the Overview toolbar (or <strong><code>Fresh Reinstall (0)</code></strong> inside a single server's Setup Studio) to cleanly wipe old engine binaries, pull fresh verified copies (Iran nodes via <strong>Iran Mirror</strong>, Foreign nodes via <strong>GitHub</strong>), and gracefully restart active tunnels.</li>
+      </ul>
+
+      <h2 id="adopt-tunnels">Auto-Adopting Existing Tunnels &amp; Peer Servers</h2>
+      <p>
+        Migrating to a fresh MControl Master or connecting a server that already runs tunnels created by another MControl instance? You do not need to delete and recreate active tunnels:
+      </p>
+      <ol>
+        <li>Add either the Iran or Foreign server to MControl (or open <strong>Setup ➔ <code>Adopt Tunnels</code></strong> on an existing card).</li>
+        <li>MControl scans <code>/etc/systemd/system/mcontrol-tun-*.service</code>, <code>/etc/mcontrol/tunnels/*</code>, active <code>ss</code> sockets, and <code>mctun*</code> kernel interfaces.</li>
+        <li>If the remote peer server is not in your panel yet, MControl prompts you for its SSH credentials (or Saved Profile) and imports <strong>both the missing peer server and all active tunnels</strong> into your dashboard with zero packet drop.</li>
+      </ol>
+
+      <h2 id="live-replace">Instant Live Server IP Replacement</h2>
+      <p>
+        When an Iran or Foreign server IP gets filtered or throttled, MControl's <strong>Live Server Edit &amp; Replace</strong> engine cuts migration downtime down to seconds:
+      </p>
+      <ol class="steps">
+        <li class="step">
+          <div class="step-num">1</div>
+          <div class="step-body">
+            <h4>Open Edit Server &amp; Enter the New IP</h4>
+            <p>Click <strong>Edit</strong> on the affected server card and replace the <strong>IP address / host</strong> with your new VPS IP. If the new VPS uses the same root password, leave the password box blank (or pick a Saved SSH Profile).</p>
+          </div>
+        </li>
+        <li class="step">
+          <div class="step-num">2</div>
+          <div class="step-body">
+            <h4>Choose Scoped <code>A</code>-Record DNS &amp; Tunnel Rebuild Options</h4>
+            <p>Enable <strong>Update Linked Domains</strong> and select either <strong>All Matching <code>A</code> Records</strong> or <strong>Custom Picker</strong> (letting you pick exact subdomains in Cloudflare and ArvanCloud while untouched sibling IPs on multi-IP records stay intact).</p>
+          </div>
+        </li>
+        <li class="step">
+          <div class="step-num">3</div>
+          <div class="step-body">
+            <h4>Stage-1 Fast Boot + Storage Box Sync + Background Dock</h4>
+            <p>MControl verifies SSH on the new IP, installs <strong>only the specific tunnel engine(s)</strong> required by that server's active tunnels in Stage 1, copies any files/folders previously pushed to that server from <strong>Master Storage Box</strong> (such as TLS certificates), swaps DNS <code>A</code> records, and rebuilds all linked tunnels immediately. Remaining secondary cores finish installing silently in the background via the stackable <strong>left-side multi-server minimize dock</strong>.</p>
+          </div>
+        </li>
+      </ol>
+
+      <div class="callout callout-tip">
+        <div class="callout-icon">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+        </div>
+        <div class="callout-body">
+          <div class="callout-title">Migrating Between Two Existing Server Cards</div>
+          <p>If your standby server is already added to MControl as a separate card, use the <strong>Replace Server (Disaster Recovery)</strong> action to reassign and redeploy all tunnels and matching DNS records from the old server card onto the standby card in one click.</p>
+        </div>
+      </div>
+
+      <h2 id="fleet-tools-cleanup">Quotas, Bulk Runner, Root Password &amp; Cleanup</h2>
+      <ul>
+        <li><strong>Remote OS Root Login &amp; Password Changer:</strong> Inside <strong>Edit Server</strong>, use the <em>Remote OS Root Login &amp; Password</em> section to enable <code>PermitRootLogin yes</code> or rotate the Linux OS password remotely—MControl updates both <code>/etc/ssh/sshd_config</code> on the VPS and its own encrypted vault simultaneously.</li>
+        <li><strong>Bulk Fleet Runner:</strong> Check the selection boxes on multiple server cards to open the <strong>Bulk Fleet Runner</strong> bar and execute any shell command or saved <strong>Script Vault</strong> snippet across all selected nodes concurrently.</li>
+        <li><strong>Bandwidth Quota Guard &amp; Custom Tags:</strong> In <strong>Settings ➔ Operations</strong>, assign comma-separated tags (<code>Iran-Main, Backup, EU</code>) and monthly GB bandwidth limits (with automatic alerts at <strong>80%</strong> and <strong>95%</strong> usage and configurable monthly reset day).</li>
+        <li><strong>Safe Cleanup (<code>Remove Cores Only</code> vs <code>Uninstall All</code>):</strong> Open <strong>Setup ➔ <code>Uninstall / Clean</code></strong> on any server card:
+          <ul>
+            <li><strong>Remove Selected Cores (Keep Tunnels):</strong> Deletes selected binaries from <code>/usr/local/bin</code> while keeping tunnel units, firewall rules, and panel records untouched.</li>
+            <li><strong>Uninstall All (Keep Server in Panel):</strong> Wipes engines, MControl tunnel units, kernel interfaces, firewall rules, and optional third-party panels (<code>3x-ui</code>, <code>Marzban</code>, <code>S-UI</code>) so you can re-provision the server cleanly from 0. To permanently delete the server card from MControl as well, click <strong>Delete</strong> on the server card afterwards.</li>
+          </ul>
+        </li>
+      </ul>
+
+      <!-- Prev / Next Pager -->
+      <nav class="pager" aria-label="Page navigation">
+        <a class="prev" href="index.html">
+          <span class="pager-lbl">← Previous Guide</span>
+          <span class="pager-title">Overview, Features &amp; Mirrors</span>
+        </a>
+        <a class="next" href="tunnels.html">
+          <span class="pager-lbl">Next Guide ➔</span>
+          <span class="pager-title">Tunnels &amp; Creating Routes</span>
+        </a>
+      </nav>
+    </main>
+
+    <!-- Right On This Page TOC -->
+    <aside class="toc" aria-label="On this page">
+      <div class="toc-title">On This Page</div>
+      <div id="toc-list"></div>
+    </aside>
+  </div>
+
+  <!-- Search Command-Palette Modal -->
+  <div class="search-modal" id="search-modal" role="dialog" aria-modal="true" aria-label="Search documentation">
+    <div class="search-dialog">
+      <div class="search-input-wrap">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+        <input type="search" class="search-input" id="search-input" placeholder="Search guides, tunnel engines, mirror links, CLI..." autocomplete="off">
+        <button type="button" class="search-esc" id="search-close">ESC</button>
+      </div>
+      <div class="search-results" id="search-results"></div>
+    </div>
+  </div>
+
+  <script src="assets/docs.js"></script>
+</body>
+</html>

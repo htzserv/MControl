@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Outbound, Web Terminal, Storage Box &amp; Backups — MControl Documentation</title>
+  <meta name="description" content="Operational guide to MControl Master Outbound (Xray 127.0.0.1:10808), Termius-style Web Terminal &amp; SFTP, Master Storage Box folder vault, and encrypted modular backups.">
+  <link rel="icon" type="image/svg+xml" href="favicon.svg">
+  <script>
+    (function(){try{if(localStorage.getItem('mc_docs_theme')==='light')document.documentElement.setAttribute('data-theme','light');}catch(e){}})();
+  </script>
+  <link rel="stylesheet" href="assets/docs.css">
+</head>
+<body>
+  <!-- Sticky Topbar -->
+  <header class="topbar">
+    <button type="button" class="menu-btn" id="menu-toggle" aria-label="Toggle navigation">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+    </button>
+    <a class="brand" href="index.html">
+      <img src="favicon.svg" alt="MControl Logo">
+      <span>MControl</span>
+      <span class="brand-sub">Docs</span>
+    </a>
+    <span class="ver-pill">v1.0.6</span>
+
+    <div class="topbar-spacer"></div>
+
+    <button type="button" class="search-trigger" id="search-open" aria-label="Search documentation">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+      <span>Search documentation...</span>
+      <kbd>Ctrl K</kbd>
+    </button>
+
+    <nav class="top-links" aria-label="External links">
+      <a class="top-link" href="index.html#mirrors">Mirrors</a>
+      <a class="top-link" href="https://github.com/htzserv/MControl" target="_blank" rel="noopener">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 22v-4a4.8 4.8 0 0 0-1-3.5c3 0 6-2 6-5.5.08-1.25-.27-2.48-1-3.5.28-1.15.28-2.35 0-3.5 0 0-1 0-3 1.5-2.64-.5-5.36-.5-8 0C6 2 5 2 5 2c-.3 1.15-.3 2.35 0 3.5A5.403 5.403 0 0 0 4 9c0 3.5 3 5.5 6 5.5-.39.49-.68 1.05-.85 1.65-.17.6-.22 1.23-.15 1.85v4"/><path d="M9 18c-4.51 2-5-2-7-2"/></svg>
+        GitHub
+      </a>
+      <a class="top-link" href="https://github.com/htzserv/MControl/releases" target="_blank" rel="noopener">Releases</a>
+    </nav>
+
+    <button type="button" class="theme-btn" id="theme-toggle" title="Toggle Dark / Light theme" aria-label="Toggle theme">
+      <svg class="ico-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
+      <svg class="ico-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+    </button>
+  </header>
+
+  <div class="backdrop" id="backdrop" hidden></div>
+
+  <div class="layout">
+    <!-- Left Navigation Sidebar -->
+    <aside class="sidebar" id="sidebar" aria-label="Documentation sections">
+      <div class="nav-section">Getting Started</div>
+      <a class="nav-link" href="index.html">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
+        Overview, Features &amp; Mirrors
+      </a>
+
+      <div class="nav-section">Core Modules</div>
+      <a class="nav-link" href="servers.html">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="2" width="20" height="8" rx="2"/><rect x="2" y="14" width="20" height="8" rx="2"/><line x1="6" y1="6" x2="6.01" y2="6"/><line x1="6" y1="18" x2="6.01" y2="18"/></svg>
+        Servers &amp; Adding Nodes
+      </a>
+      <a class="nav-link" href="tunnels.html">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 3 21 3 21 8"/><line x1="4" y1="20" x2="21" y2="3"/><polyline points="21 16 21 21 16 21"/><line x1="15" y1="15" x2="21" y2="21"/><line x1="4" y1="4" x2="9" y2="9"/></svg>
+        Tunnels &amp; Creating Routes
+      </a>
+      <a class="nav-link" href="monitoring.html">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+        Monitoring &amp; Uptime Alerts
+      </a>
+      <a class="nav-link" href="domains.html">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>
+        Domains, DNS &amp; SSL
+      </a>
+
+      <div class="nav-section">Operations &amp; Admin</div>
+      <a class="nav-link active" href="operations.html">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/></svg>
+        Outbound, Terminal &amp; Tools
+      </a>
+      <a class="nav-link" href="troubleshooting.html">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+        Security, CLI &amp; Fixes
+      </a>
+
+      <div class="sidebar-box">
+        <div class="sidebar-box-title"><span class="pulse"></span> Domestic Mirror Active</div>
+        <p>Fast ParsPack S3 mirror synced automatically with every GitHub release &amp; bundle.</p>
+        <code>c107328.parspack.net/c107328/MControl</code>
+      </div>
+    </aside>
+
+    <!-- Main Article -->
+    <main class="doc-main">
+      <div class="eyebrow">Operations &amp; Daily Tooling</div>
+      <h1>Outbound, Web Terminal, Storage Box &amp; Backups</h1>
+      <p class="lead">
+        Beyond fleet and tunnel orchestration, MControl embeds a local Xray outbound router for restricted networks, a Termius-class multi-tab SSH &amp; SFTP workspace, a centralized file/folder distribution vault, and encrypted cross-server backups.
+      </p>
+
+      <h2 id="outbound">Master Outbound Proxy (Xray Core <code>127.0.0.1:10808</code>)</h2>
+      <p>
+        When your MControl Master server is hosted inside Iran, direct connections to Foreign VPS SSH ports, <code>api.telegram.org</code>, <code>api.cloudflare.com</code>, <code>github.com</code>, or Let's Encrypt ACME may be throttled or blocked. <strong>Master Outbound</strong> runs an isolated systemd service (<code>mcontrol-outbound.service</code>) listening strictly on <code>127.0.0.1:10808</code> (remote domain-name SOCKS5 <code>ATYP=0x03</code>, preventing local DNS poisoning):
+      </p>
+      <ul>
+        <li><strong>Import Individual Links or Subscriptions:</strong> Open <strong>Settings ➔ Outbound</strong> (or the Outbound tab) and paste <code>vless://</code>, <code>vmess://</code>, <code>trojan://</code>, or <code>ss://</code> share links—or add a <strong>Subscription URL</strong> (MControl automatically parses <code>subscription-userinfo</code> headers to show upload, download, quota limit, and expiration date).</li>
+        <li><strong>Single Node vs Load-Balance (<code>leastPing</code>):</strong> Run in <strong>Single</strong> mode pinned to a tested outbound node, or switch to <strong>Load-Balance</strong> mode (<code>leastPing</code>, <code>leastLoad</code>, <code>roundRobin</code>, or <code>random</code>) with continuous background health probes (<code>https://www.gstatic.com/generate_204</code> every <code>30s</code>) so dead proxy links fail over transparently.</li>
+        <li><strong>Granular Subsystem Routing Toggles:</strong> Choose exactly which control-plane subsystems use the outbound proxy:
+          <ul>
+            <li><strong>GitHub Releases &amp; Manifests</strong> (<code>use_github</code>)</li>
+            <li><strong>Telegram Bots &amp; Backups</strong> (<code>use_telegram</code>)</li>
+            <li><strong>Foreign Server SSH / Peer Agent / SFTP</strong> (<code>use_foreign</code> or per-server toggle)</li>
+            <li><strong>Cloudflare API &amp; ACME SSL</strong> (<code>use_cloudflare</code>)</li>
+            <li><strong>Cloud Datacenter APIs &amp; GeoIP Lookups</strong> (<code>use_datacenter</code>, <code>use_geoip</code>)</li>
+          </ul>
+        </li>
+      </ul>
+
+      <h2 id="terminal-sftp">Termius-Style Web Terminal, Split Broadcast &amp; SFTP</h2>
+      <p>
+        Open the <strong>Terminal</strong> tab to access your entire fleet (or any external Linux host) directly in the browser over authenticated WebSocket PTY sessions:
+      </p>
+
+      <div class="card-grid cols-2">
+        <div class="info-card">
+          <h4>Multi-Tab PTY &amp; Quick-Connect</h4>
+          <p>Click any managed server card in the flag-filtered launcher—or type <code>root@203.0.113.10:22</code> directly into the Quick-Connect bar. Check <strong>Save User/Pass</strong> to store encrypted custom IP credentials and recent host pills for 1-click reconnects (with Direct vs Outbound routing per session).</p>
+        </div>
+        <div class="info-card">
+          <h4>Side-by-Side Split &amp; Broadcast Input</h4>
+          <p>Drag another server or SFTP session onto the active terminal stage to enter <strong>50/50 Resizable Split View</strong>. Toggle <strong><code>Broadcast</code></strong> to type commands simultaneously into both terminals at once—perfect for comparing or debugging an Iran and Foreign tunnel pair side-by-side.</p>
+        </div>
+        <div class="info-card">
+          <h4>Snippets, Script Vault &amp; Keychain</h4>
+          <p>The left sidebar opens directly on <strong><code>{}</code> Snippets</strong> so you can run saved multi-line shell scripts in one click, manage reusable passwords in <strong>Keychain</strong>, review <strong>Command History</strong>, or customize terminal color schemes and font size (<code>11px–18px</code>).</p>
+        </div>
+        <div class="info-card">
+          <h4>Embedded Root <code>/</code> SFTP Manager</h4>
+          <p>Click <strong><code>SFTP</code></strong> (or drag it into Split View) to browse any server starting from filesystem root <code>/</code> with symlink directory resolution, inline text/config editing, multi-file upload (<code>⬆ File</code>), and recursive folder drag-and-drop upload (<code>⬆ Folder</code>).</p>
+        </div>
+      </div>
+
+      <h2 id="storage-box">Master Storage Box (Files &amp; Folders Vault)</h2>
+      <p>
+        Need to distribute TLS certificates, custom Xray configs, GeoIP/GeoSite databases, or helper scripts to 15 servers without uploading them 15 separate times? Click <strong><code>Upload &amp; Copy to Servers</code></strong> on the <strong>Master Storage Box</strong> card in the Overview tab:
+      </p>
+      <ol>
+        <li><strong>Upload Files or Full Directory Trees:</strong> Upload individual files or entire nested folders (via folder picker or recursive drag-and-drop, up to <code>128 MB</code> per batch) into <code>/var/lib/mcontrol/cache/storage-box/</code>.</li>
+        <li><strong>1-Click Multi-Server Push:</strong> Select any stored file or folder, choose target servers across your fleet, specify the destination directory (e.g. <code>/root</code> or <code>/etc/ssl/certs</code>), and push across all nodes in parallel.</li>
+        <li><strong>Download Folders as <code>.tar.gz</code>:</strong> Download any stored directory back to your workstation as a compressed <code>.tar.gz</code> archive anytime.</li>
+        <li><strong>Automatic Re-Copy on Server IP Replacement:</strong> MControl remembers which Storage Box items were pushed to each server. When you replace a filtered server's IP via <a href="servers.html#live-replace">Live Server Edit &amp; Replace</a>, MControl automatically copies all previously pushed Storage Box files to their exact destination paths on the new VPS before rebuilding tunnels!</li>
+      </ol>
+
+      <h2 id="backups-telegram">Modular Encrypted Backups &amp; Telegram Automation</h2>
+      <p>
+        Click the <strong>Backup &amp; Restore</strong> icon in the top utility bar to open the 2-column modular snapshot studio:
+      </p>
+      <ul>
+        <li><strong>Full or Selective Export &amp; Restore:</strong> Export everything in a single snapshot or uncheck specific modules to export/restore only what you need:
+          <ul>
+            <li><strong>Servers</strong> (Nodes &amp; Saved SSH Profiles)</li>
+            <li><strong>Tunnels</strong> (Tunnel configs &amp; Saved Port Profiles)</li>
+            <li><strong>Monitors</strong> (Uptime monitors &amp; heartbeat history)</li>
+            <li><strong>Settings</strong> (Cloud DNS tokens, Outbound, Telegram &amp; panel preferences)</li>
+            <li><strong>Panel TLS + Storage Box</strong> (<code>tls.crt</code>, <code>tls.key</code>, and Master Storage Box files)</li>
+          </ul>
+        </li>
+        <li><strong>Cross-Server Credential Re-Encryption:</strong> Even though secrets are encrypted at rest with each Master's unique <code>.secret.key</code>, MControl's backup engine safely re-keys and re-encrypts every SSH password, private key, and API token during restore onto a brand-new Master server!</li>
+        <li><strong>Automated Telegram Backups &amp; 1-Tap Restore:</strong> In <strong>Settings ➔ Telegram</strong>, connect your operations Telegram bot to receive scheduled encrypted backup archives directly in your private Telegram chat or channel, trigger on-demand status checks, and restore snapshots cleanly.</li>
+      </ul>
+
+      <h2 id="scheduled-ops">Scheduled Maintenance Jobs &amp; Threshold Alerts</h2>
+      <p>
+        Under <strong>Settings ➔ Operations</strong>, automate routine fleet housekeeping without writing cron files on individual nodes:
+      </p>
+      <ul>
+        <li><strong>Scheduled Jobs:</strong> Run <code>Clean RAM Cache</code>, <code>Restart All Tunnels</code>, <code>Reboot Server</code>, or any <code>Custom Shell Command</code> on a recurring minute interval across either a specific node or the entire fleet.</li>
+        <li><strong>Smart CPU &amp; RAM Threshold Alerts:</strong> Enable Telegram resource alerts (with a 30-minute anti-spam cooldown) whenever any server exceeds your configured CPU % or RAM % threshold (default <code>90%</code>).</li>
+      </ul>
+
+      <!-- Prev / Next Pager -->
+      <nav class="pager" aria-label="Page navigation">
+        <a class="prev" href="domains.html">
+          <span class="pager-lbl">← Previous Guide</span>
+          <span class="pager-title">Domains, DNS &amp; SSL</span>
+        </a>
+        <a class="next" href="troubleshooting.html">
+          <span class="pager-lbl">Next Guide ➔</span>
+          <span class="pager-title">Security, CLI &amp; Fixes</span>
+        </a>
+      </nav>
+    </main>
+
+    <!-- Right On This Page TOC -->
+    <aside class="toc" aria-label="On this page">
+      <div class="toc-title">On This Page</div>
+      <div id="toc-list"></div>
+    </aside>
+  </div>
+
+  <!-- Search Command-Palette Modal -->
+  <div class="search-modal" id="search-modal" role="dialog" aria-modal="true" aria-label="Search documentation">
+    <div class="search-dialog">
+      <div class="search-input-wrap">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+        <input type="search" class="search-input" id="search-input" placeholder="Search guides, tunnel engines, mirror links, CLI..." autocomplete="off">
+        <button type="button" class="search-esc" id="search-close">ESC</button>
+      </div>
+      <div class="search-results" id="search-results"></div>
+    </div>
+  </div>
+
+  <script src="assets/docs.js"></script>
+</body>
+</html>
