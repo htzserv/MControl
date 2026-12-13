@@ -1,0 +1,333 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>تانل‌ها و ساخت مسیرها — مستندات MControl</title>
+  <meta name="description" content="راهنمای کامل ساخت و مدیریت تانل‌های دوطرفه در MControl: Backhaul، Rathole، GOST v3، GRE/IP6GRE، Paqet، WireGuard، تانل هوشمند، Virtual IP، بنچمارک MSmart و هیلر خودکار.">
+  <link rel="icon" type="image/svg+xml" href="../favicon.svg">
+  <script>
+    (function(){try{if(localStorage.getItem('mc_docs_theme')==='light')document.documentElement.setAttribute('data-theme','light');}catch(e){}})();
+  </script>
+  <link rel="stylesheet" href="../assets/docs.css">
+</head>
+<body>
+  <!-- Sticky Topbar -->
+  <header class="topbar">
+    <button type="button" class="menu-btn" id="menu-toggle" aria-label="باز کردن منو">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+    </button>
+    <a class="brand" href="index.html">
+      <img src="../favicon.svg" alt="لوگوی MControl">
+      <span>MControl</span>
+      <span class="brand-sub">مستندات</span>
+    </a>
+    <span class="ver-pill">v1.0.7</span>
+
+    <div class="topbar-spacer"></div>
+
+    <button type="button" class="search-trigger" id="search-open" aria-label="جستجو در مستندات">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+      <span>جستجو در مستندات...</span>
+      <kbd>Ctrl K</kbd>
+    </button>
+
+    <nav class="top-links" aria-label="لینک‌های خارجی">
+      <a class="top-link" href="index.html#mirrors">میرورها</a>
+      <a class="top-link" href="https://github.com/htzserv/MControl" target="_blank" rel="noopener">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 22v-4a4.8 4.8 0 0 0-1-3.5c3 0 6-2 6-5.5.08-1.25-.27-2.48-1-3.5.28-1.15.28-2.35 0-3.5 0 0-1 0-3 1.5-2.64-.5-5.36-.5-8 0C6 2 5 2 5 2c-.3 1.15-.3 2.35 0 3.5A5.403 5.403 0 0 0 4 9c0 3.5 3 5.5 6 5.5-.39.49-.68 1.05-.85 1.65-.17.6-.22 1.23-.15 1.85v4"/><path d="M9 18c-4.51 2-5-2-7-2"/></svg>
+        GitHub
+      </a>
+      <a class="top-link" href="https://github.com/htzserv/MControl/releases" target="_blank" rel="noopener">نسخه‌ها</a>
+    </nav>
+
+    <a class="lang-btn" href="../tunnels.html" title="English Version">EN</a>
+    <button type="button" class="theme-btn" id="theme-toggle" title="تغییر تم روشن / تیره" aria-label="تغییر تم">
+      <svg class="ico-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
+      <svg class="ico-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+    </button>
+  </header>
+
+  <div class="backdrop" id="backdrop" hidden></div>
+
+  <div class="layout">
+    <!-- Sidebar -->
+    <aside class="sidebar" id="sidebar" aria-label="بخش‌های مستندات">
+      <div class="nav-section">شروع کار</div>
+      <a class="nav-link" href="index.html">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
+        معرفی، قابلیت‌ها و میرورها
+      </a>
+
+      <div class="nav-section">بخش‌های اصلی</div>
+      <a class="nav-link" href="servers.html">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="2" width="20" height="8" rx="2"/><rect x="2" y="14" width="20" height="8" rx="2"/><line x1="6" y1="6" x2="6.01" y2="6"/><line x1="6" y1="18" x2="6.01" y2="18"/></svg>
+        سرورها و افزودن نودها
+      </a>
+      <a class="nav-link active" href="tunnels.html">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 3 21 3 21 8"/><line x1="4" y1="20" x2="21" y2="3"/><polyline points="21 16 21 21 16 21"/><line x1="15" y1="15" x2="21" y2="21"/><line x1="4" y1="4" x2="9" y2="9"/></svg>
+        تانل‌ها و ساخت مسیرها
+      </a>
+      <a class="nav-link" href="monitoring.html">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+        مانیتورینگ و هشدارهای آپتایم
+      </a>
+      <a class="nav-link" href="domains.html">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>
+        دامنه‌ها، DNS و گواهی SSL
+      </a>
+
+      <div class="nav-section">عملیات و مدیریت</div>
+      <a class="nav-link" href="operations.html">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/></svg>
+        اوتباند، ترمینال و بکاپ
+      </a>
+      <a class="nav-link" href="troubleshooting.html">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+        امنیت، منوی CLI و عیب‌یابی
+      </a>
+
+      <div class="sidebar-box">
+        <div class="sidebar-box-title"><span class="pulse"></span> میرور داخلی ایران فعال است</div>
+        <p>میرور پرسرعت ParsPack S3 که با هر ریلیز گیت‌هاب و باندل هسته‌ها به‌طور خودکار همگام می‌شود.</p>
+        <code>c107328.parspack.net/c107328/MControl</code>
+      </div>
+    </aside>
+
+    <!-- Main Article -->
+    <main class="doc-main">
+      <div class="eyebrow">بخش اصلی • مسیریابی و تانل‌زنی</div>
+      <h1>تانل‌ها و ساخت مسیرها</h1>
+      <p class="lead">
+        MControl تانل‌های دوطرفه را روی ۷ خانواده موتور تخصصی مدیریت می‌کند؛ از پروتکل‌های ضدفیلتر و ضد-DPI و تانل‌های معکوس Rust گرفته تا رله‌های رمزنگاری‌شده مستقیم، پروتکل‌های بسته خام و تانل‌های لایه ۳ کرنل لینوکس همراه با تنظیم خودکار بافرهای متعادل <code>128 KB / 8 MB</code> و کنترل ازدحام <code>BBR + fq</code>.
+      </p>
+
+      <h2 id="tunnel-engines">موتورهای تانل پشتیبانی‌شده (به ترتیب کارایی در مسیر ایران)</h2>
+      <p>
+        روی هر سرویس تانل (<code>mcontrol-tun-&lt;id&gt;.service</code>) به‌صورت خودکار بافرهای بهینه کرنل (<code>128 KB</code> پیش‌فرض / <code>8 MB</code> حداکثر برای جلوگیری از پرشدن <code>tcp_mem</code> و افت سرعت پس از چند ساعت)، الگوریتم <code>BBR</code> با <code>fq</code>، پاک‌سازی سریع سوکت‌های <code>FIN/TIME_WAIT/orphan</code> و جدول <code>nf_conntrack</code>، محدودیت حافظه پویا <code>GOMEMLIMIT</code> + <code>OOMScoreAdjust=-500</code> و ردیابی ترافیک <code>IPAccounting=yes</code> اعمال می‌شود.
+      </p>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>رتبه</th>
+              <th>خانواده موتور</th>
+              <th>ترنسپورت‌ها و حالت‌ها</th>
+              <th>بهترین کاربرد و نقاط قوت</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><span class="badge badge-cyan">#1</span></td>
+              <td><strong>Backhaul MUX</strong></td>
+              <td><code>REALITYMUX</code>، <code>XHTTPSMUX</code>، <code>TLSMUX</code>، <code>TCPMUX</code>، <code>WSSMUX</code>، <code>OBFSMUX</code>، <code>WSMUX</code>، <code>XHTTPMUX</code>، <code>gRPCMUX</code></td>
+              <td><strong>مسیرهای فیلترشده و پرکاربر.</strong> صدها اتصال هم‌زمان را روی یک استخر اتصال TLS 1.3 / uTLS / HTTP2 با بافرهای متعادل <code>smux</code> (<code>4 MB / 8 MB</code> در حالت عادی و تا <code>8 MB / 16 MB</code> در پریست Streaming/Max Speed) منتقل می‌کند.</td>
+            </tr>
+            <tr>
+              <td><span class="badge badge-cyan">#2</span></td>
+              <td><strong>Rathole (Rust)</strong></td>
+              <td><code>TCP</code>، <code>TLS</code> (<code>rustls</code>)، <code>Noise</code> (<code>X25519</code>)، <code>WebSocket</code> (<code>WS</code> / <code>WSS</code>)</td>
+              <td><strong>کمترین مصرف CPU و سرعت نزدیک به خط (~۱ گیگابیت).</strong> باینری استاتیک <code>musl + rustls</code> با رفع باگ half-close (PR #690) و تولید خودکار کلیدهای Noise X25519 و گواهی TLS.</td>
+            </tr>
+            <tr>
+              <td><span class="badge badge-cyan">#3</span></td>
+              <td><strong>Backhaul Direct</strong></td>
+              <td><code>Failover</code>، <code>REALITY</code>، <code>XHTTPS</code>، <code>TLS</code>، <code>TCP</code>، <code>gRPC</code>، <code>OBFS</code>، <code>WSS</code>، <code>WS</code>، <code>XHTTP</code></td>
+              <td><strong>حداکثر سرعت تک‌کانکشن و تعویض خودکار ترنسپورت.</strong> حالت <code>Failover</code> اگر ببیند مسیر اصلی دچار اختلال شده، ترافیک را بدون دخالت کاربر روی ترنسپورت پشتیبان می‌اندازد.</td>
+            </tr>
+            <tr>
+              <td><span class="badge badge-cyan">#4</span></td>
+              <td><strong>GOST v3</strong></td>
+              <td><code>TLS</code> ★، <code>WSS</code> ★، <code>mTLS</code>، <code>mWSS</code>، <code>gRPC</code>، <code>QUIC</code></td>
+              <td><strong>رله رمزنگاری‌شده مستقیم ایران به خارج.</strong> مجهز به <code>GOMEMLIMIT</code> پویا و معماری <strong>Virtual IP (<code>mcvip</code>)</strong> با تقسیم پورت یا لود بالانسینگ چند آی‌پی.</td>
+            </tr>
+            <tr>
+              <td><span class="badge badge-iran">#5</span></td>
+              <td><strong>IP6GRE</strong></td>
+              <td>کرنل بومی IPv6 (<code>6to6</code> و <code>6to4</code>)</td>
+              <td><strong>لایه ۳ کرنل بدون سربار روی IPv6.</strong> دور زدن شلوغی شبکه IPv4 با صف <code>txqueuelen 10000</code>، محدودکننده هوشمند CAKE و آی‌پی‌های مجازی.</td>
+            </tr>
+            <tr>
+              <td><span class="badge badge-iran">#6</span></td>
+              <td><strong>GRE</strong></td>
+              <td>کرنل بومی IPv4 (<code>4to4</code>)</td>
+              <td><strong>کمترین تاخیر و CPU روی لینک‌های تمیز دیتاسنتری.</strong> روتینگ خالص در کرنل (<code>mctun*</code>) همراه با فورواردینگ <code>iptables</code> یا <code>Realm</code> و Virtual IP.</td>
+            </tr>
+            <tr>
+              <td><span class="badge badge-purple">#7</span></td>
+              <td><strong>UDP و پروتکل‌های خام</strong></td>
+              <td><code>Paqet</code> ★ (KCP با فلگ خام TCP)، <code>WireGuard</code>، <code>VXLAN</code>، <code>KCP</code>، <code>KCPMUX</code>، <code>QUIC</code>، <code>QUICMUX</code>، <code>UDP</code></td>
+              <td><strong>شرایط خاص پکت‌لاس و شبکه محدود.</strong> موتور <code>Paqet</code> بسته‌های KCP را در قالب بسته‌های خام با فلگ‌های TCP (<code>PA</code>) ارسال می‌کند تا از محدودیت‌های هندشیک عادی عبور کند.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h2 id="smart-tunnel">روش اول: تانل هوشمند <code>✦ Smart Tunnel</code> (ساخت خودکار زیر ۶۰ ثانیه)</h2>
+      <p>
+        اگر مطمئن نیستید در این لحظه بین یک جفت سرور ایران و خارج کدام موتور یا نسخه IP (v4/v6) بهترین خروجی را می‌دهد، از دکمه <strong><code>Smart Tunnel</code></strong> استفاده کنید:
+      </p>
+
+      <ol class="steps">
+        <li class="step">
+          <div class="step-num">1</div>
+          <div class="step-body">
+            <h4>انتخاب دو سرور و پورت‌های فوروارد</h4>
+            <p>از نوار بالای بخش <strong>Tunnels</strong> روی <strong><code>Smart Tunnel</code></strong> کلیک کنید، سرور ایران، سرور خارج و پورت‌های موردنظرتان (مثل <code>443, 8443, 2053</code>) را وارد نمایید.</p>
+          </div>
+        </li>
+        <li class="step">
+          <div class="step-num">2</div>
+          <div class="step-body">
+            <h4>فاز ۱ — پیش‌آزمون دوطرفه IPv4 و IPv6</h4>
+            <p>پنل به‌صورت دوطرفه (ایران به خارج و خارج به ایران) پینگ، دسترسی و پکت‌لاس هر دو بستر IPv4 و IPv6 را می‌سنجد و اگر اختلال یک‌طرفه یا بلاک بودن ICMP وجود داشته باشد آن را تشخیص می‌دهد.</p>
+          </div>
+        </li>
+        <li class="step">
+          <div class="step-num">3</div>
+          <div class="step-body">
+            <h4>فاز ۲ و ۳ — تست ترافیک واقعی، ساخت تانل و Failover</h4>
+            <p>چند کاندیدای برتر به‌طور موقت و ایزوله اجرا می‌شوند، سرعت واقعی (<code>Mbps</code>)، تاخیر (<code>RTT</code>)، جیتر و پکت‌لاس اندازه گرفته می‌شود، برنده اول روی هر دو سرور مستقر شده و پروتکل‌های بعدی به عنوان پشتیبان (<strong>Auto-Switch Failover</strong>) کنار آن ذخیره می‌شوند.</p>
+          </div>
+        </li>
+      </ol>
+
+      <h2 id="creating-a-tunnel">روش دوم: ساخت دستی با <code>+ New Tunnel</code> (۴ مرحله)</h2>
+      <p>
+        وقتی می‌خواهید تمام جزئیات مثل نوع موتور، ترنسپورت، ترجمه IPv4/IPv6 و آی‌پی‌های مجازی را خودتان مشخص کنید، روی <strong><code>+ New Tunnel</code></strong> بزنید:
+      </p>
+
+      <ol class="steps">
+        <li class="step">
+          <div class="step-num">1</div>
+          <div class="step-body">
+            <h3>مرحله ۱ — نام تانل و سرور ورودی (ایران)</h3>
+            <ul>
+              <li><strong>نام تانل:</strong> یک نام مشخص (مثلاً <code>IR-Tehran-to-DE</code>) بنویسید.</li>
+              <li><strong>سرور مبدا (ایران):</strong> سرور ایران و نوع IP ارتباطی آن (<code>IPv4</code> یا <code>IPv6</code>) را انتخاب کنید.</li>
+            </ul>
+          </div>
+        </li>
+
+        <li class="step">
+          <div class="step-num">2</div>
+          <div class="step-body">
+            <h3>مرحله ۲ — سرور مقصد (خارج)، حالت‌های ترکیبی IP و تست پینگ</h3>
+            <ul>
+              <li><strong>سرور مقصد (خارج):</strong> سرور خارج و نوع IP آن (<code>IPv4</code> یا <code>IPv6</code>) را مشخص کنید.</li>
+              <li><strong>حالت‌های یکسان و کراس‌استک (Cross-Stack):</strong>
+                <ul>
+                  <li><code>v4 ⇄ v4</code> یا <code>v6 ⇄ v6</code>: تانل خالص روی IPv4 یا IPv6.</li>
+                  <li>حالت <code>v64</code> / <code>v46</code>: وقتی مسیر IPv4 بین دو سرور شلوغ یا مختل است ولی مسیر IPv6 تمیز کار می‌کند، ترافیک IPv4 کاربران را از بستر IPv6 عبور می‌دهد (یا برعکس).</li>
+                </ul>
+              </li>
+              <li><strong>باکس پینگ زنده:</strong> در همین مرحله پینگ دوطرفه لحظه‌ای بین دو سرور نمایش داده می‌شود تا قبل از انتخاب موتور، کیفیت بستر را ببینید.</li>
+            </ul>
+          </div>
+        </li>
+
+        <li class="step">
+          <div class="step-num">3</div>
+          <div class="step-body">
+            <h3>مرحله ۳ — انتخاب موتور، تنظیمات اختصاصی و پیش‌تست</h3>
+            <ul>
+              <li><strong>موتور و ترنسپورت:</strong> موتور دلخواه (<code>Backhaul</code>، <code>Rathole</code>، <code>GOST v3</code>، <code>GRE</code>، <code>IP6GRE</code>، <code>Paqet</code>، <code>WireGuard</code>، <code>VXLAN</code>) و ترنسپورت مناسب را برگزینید.</li>
+              <li><strong>پورت کنترل، SNI و بهینه‌سازی:</strong> پورت کنترل تانل را مشخص کنید (پنل به‌طور خودکار مانع تداخل با پورت SSH، پورت پنل و پورت Peer Agent می‌شود)، SNI دلخواه مثل <code>www.cloudflare.com</code>، پریست سرعت یا <code>MTU</code> و محدودیت <code>CAKE Mbps</code> را تنظیم کنید.</li>
+              <li><strong>تستر ایزوله (<code>Ping ➔ Speed</code>):</strong> قبل از ساخت نهایی، می‌توانید دقیقاً همین تنظیمات را با ترافیک واقعی تست بگیرید.</li>
+            </ul>
+          </div>
+        </li>
+
+        <li class="step">
+          <div class="step-num">4</div>
+          <div class="step-body">
+            <h3>مرحله ۴ — پورت‌های فوروارد، همگام‌سازی پنل و اجرا</h3>
+            <ul>
+              <li><strong>پورت‌های فوروارد:</strong> پورت‌ها را با کاما بنویسید (<code>443, 8443, 2053</code>)، از <strong>پروفایل پورت</strong> آماده استفاده کنید یا روی <strong><code>⚡ Sync 3x-ui / Marzban</code></strong> کلیک کنید تا پورت‌های فعال پنل سرور خارج خودکار خوانده شوند.</li>
+              <li><strong>توکن امنیتی:</strong> اگر خالی بگذارید، یک توکن تصادفی امن تولید می‌شود (برای <code>Noise</code> در Rathole، جفت‌کلید X25519 به‌طور خودکار از روی همین توکن ساخته می‌شود).</li>
+              <li><strong>اجرا روی هر دو سرور:</strong> با زدن <strong><code>Deploy to Both Servers</code></strong>، فایل‌های کانفیگ و سرویس <code>systemd</code> با ترتیب صحیح (ابتدا سرور و سپس کلاینت) روی هر دو سرور مستقر و فعال می‌شوند.</li>
+            </ul>
+          </div>
+        </li>
+      </ol>
+
+      <h2 id="virtual-ips">آی‌پی‌های مجازی چندبازه (<code>vIP</code>) و لود بالانسینگ</h2>
+      <p>
+        در تانل‌های <code>GOST v3</code>، <code>GRE</code>، <code>IP6GRE</code>، <code>VXLAN</code> و <code>WireGuard</code>، عبور تمام ترافیک کاربران از یک آی‌پی داخلی واحد ممکن است باعث گلوگاه تک‌صفی یا محدودیت per-flow شود. در مرحله چهارم می‌توانید <strong>۱ تا ۶۴ جفت آی‌پی مجازی <code>/30</code></strong> از رنج‌های <code>10.x.x.x</code>، <code>172.16–31.x.x</code> و <code>192.168.x.x</code> روی هر دو سرور بسازید و یکی از ۶ روش توزیع زیر را انتخاب کنید:
+      </p>
+      <ul>
+        <li><strong>Port Split (<code>Auto-Split Ports</code>):</strong> هر پورت فورواردشده را به یک آی‌پی مجازی مجزا اختصاص می‌دهد تا پورت‌های پرمصرف تداخلی نداشته باشند.</li>
+        <li><strong>Round-Robin و Random:</strong> توزیع مساوی یا تصادفی اتصالات جدید در سطح کرنل بین تمام مسیرهای مجازی.</li>
+        <li><strong>Lowest Ping، Lightest Load و Least Traffic:</strong> انتخاب هوشمند مسیر با کمترین پینگ، کمترین تعداد سوکت باز یا کمترین مصرف لحظه‌ای پهنای باند.</li>
+      </ul>
+
+      <h2 id="msmart-benchmark">بنچمارکر مستقل MSmart</h2>
+      <p>
+        اگر می‌خواهید پیش از تصمیم‌گیری بیش از ۲۰ پروتکل مختلف را با هم مقایسه کنید، از نوار ابزار تانل‌ها <strong><code>MSmart Benchmark</code></strong> را باز کنید:
+      </p>
+      <ol>
+        <li>سرور ایران و خارج را انتخاب کنید، پروفایل رتبه‌بندی (<strong><code>Balanced</code></strong>، <strong><code>Max Speed</code></strong> یا <strong><code>Low Ping</code></strong>) را تعیین کرده و در صورت نیاز پورت کنترل تست را (مثلاً روی <code>443</code>) قفل کنید تا رفتار DPI روی پورت‌های خاص مشخص شود.</li>
+        <li>پروتکل‌های دلخواه از جمله حالت‌های <code>+ IPv6</code> را تیک بزنید و <strong><code>Test Selected Protocols</code></strong> را بزنید.</li>
+        <li>MSmart همه را تک‌به‌تک در محیط ایزوله تست می‌گیرد، نتایج را به‌صورت زنده رتبه‌بندی می‌کند و می‌توانید برنده را با یک کلیک مستقیماً تبدیل به تانل عملیاتی کنید.</li>
+      </ol>
+
+      <h2 id="auto-healer">هیلر خودکار (<code>🛡️</code>)، مانیتورینگ زنده و ویرایش امن ۶۰ ثانیه‌ای</h2>
+      <h3>تفاوت وضعیت <code>CONNECTED</code> و <code>DISCONNECTED</code></h3>
+      <p>
+        روی کارت هر تانل اطلاعات زنده پینگ (<code>ms</code>)، سرعت لحظه‌ای <code>RX/TX</code>، ترافیک کل، آپتایم و تعداد سوکت‌های برقرار دیده می‌شود:
+      </p>
+      <ul>
+        <li><span class="badge badge-iran">CONNECTED</span> — سرویس هر دو سمت فعال است <strong>و</strong> اتصال واقعی بین سرور ایران و خارج (و باز بودن پورت‌های فوروارد بدون نشت <code>CLOSE_WAIT</code>) تایید شده است.</li>
+        <li><span class="badge badge-red">DISCONNECTED</span> — ارتباط کنترل‌پلین تانل قطع یا قفل شده است، پورت فوروارد باز نیست یا نشت سوکت رخ داده، حتی اگر سرویس سیستم همچنان در حال اجرا باشد.</li>
+      </ul>
+
+      <h3>هیلر هوشمند تانل‌ها (<code>Healer: ON</code>)</h3>
+      <p>
+        از دکمه <strong><code>Healer: ON</code></strong> در بخش تانل‌ها می‌توانید بازیابی خودکار را فعال کنید (تانل‌های تحت پوشش با نشان <code>🛡️</code> مشخص می‌شوند):
+      </p>
+      <ul>
+        <li><strong>ترتیب ریستارت هوشمند (Server-First):</strong> وقتی تعداد خطاهای متوالی از آستانه عبور کند، هیلر ابتدا سمت سرور (ایران برای Backhaul/Rathole و خارج برای GOST/Paqet) و بلافاصله سمت کلاینت را ریستارت می‌کند تا استخر اتصالات فوراً دوباره برقرار شود. با وجود تایمر Cooldown، از ریستارت‌های پی‌درپی بی‌مورد هم جلوگیری می‌شود.</li>
+        <li><strong>ریستارت دوره‌ای پیشگیرانه:</strong> می‌توانید تنظیم کنید تانل‌ها هر <code>3h</code>، <code>6h</code>، <code>12h</code> یا <code>24h</code> یک بار به‌آرامی رفرش شوند تا جداول conntrack قدیمی پاک گردند.</li>
+      </ul>
+
+      <h3>ویرایش زنده با محافظ ۶۰ ثانیه‌ای (Commit-Confirmed)</h3>
+      <p>
+        هنگام ویرایش پورت یا ترنسپورت یک تانل فعال در <strong>Edit Tunnel</strong>، تایمر ایمنی <strong>۶۰ ثانیه‌ای</strong> فعال می‌شود؛ اگر تنظیمات جدید نتوانند ارتباط را برقرار کنند یا دسترسی قطع شود، MControl هر دو سرور را به‌طور خودکار به تنظیمات سالم قبلی برمی‌گرداند.
+      </p>
+
+      <!-- Prev / Next Pager -->
+      <nav class="pager" aria-label="ناوبری صفحات">
+        <a class="prev" href="servers.html">
+          <span class="pager-lbl">→ راهنمای قبلی</span>
+          <span class="pager-title">سرورها و افزودن نودها</span>
+        </a>
+        <a class="next" href="monitoring.html">
+          <span class="pager-lbl">راهنمای بعدی ←</span>
+          <span class="pager-title">مانیتورینگ و هشدارهای آپتایم</span>
+        </a>
+      </nav>
+    </main>
+
+    <!-- Right On This Page TOC -->
+    <aside class="toc" aria-label="در این صفحه">
+      <div class="toc-title">در این صفحه</div>
+      <div id="toc-list"></div>
+    </aside>
+  </div>
+
+  <!-- Search Command-Palette Modal -->
+  <div class="search-modal" id="search-modal" role="dialog" aria-modal="true" aria-label="جستجو در مستندات">
+    <div class="search-dialog">
+      <div class="search-input-wrap">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+        <input type="search" class="search-input" id="search-input" placeholder="جستجو در راهنماها، موتورهای تانل، لینک‌های میرور، CLI..." autocomplete="off">
+        <button type="button" class="search-esc" id="search-close">ESC</button>
+      </div>
+      <div class="search-results" id="search-results"></div>
+    </div>
+  </div>
+
+  <script src="../assets/docs.js"></script>
+</body>
+</html>

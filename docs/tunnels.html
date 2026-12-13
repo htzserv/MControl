@@ -22,7 +22,7 @@
       <span>MControl</span>
       <span class="brand-sub">Docs</span>
     </a>
-    <span class="ver-pill">v1.0.6</span>
+    <span class="ver-pill">v1.0.7</span>
 
     <div class="topbar-spacer"></div>
 
@@ -41,6 +41,7 @@
       <a class="top-link" href="https://github.com/htzserv/MControl/releases" target="_blank" rel="noopener">Releases</a>
     </nav>
 
+    <a class="lang-btn" href="fa/tunnels.html" title="نسخه فارسی">فارسی</a>
     <button type="button" class="theme-btn" id="theme-toggle" title="Toggle Dark / Light theme" aria-label="Toggle theme">
       <svg class="ico-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
       <svg class="ico-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
@@ -98,12 +99,12 @@
       <div class="eyebrow">Core Module • Multi-Engine Routing</div>
       <h1>Tunnels &amp; Creating Routes</h1>
       <p class="lead">
-        MControl orchestrates 2-sided tunnels across 7 specialized engine families—combining anti-DPI transports, Rust reverse relays, direct encrypted relays, raw-packet engines, and zero-overhead Linux kernel L3 tunnels with automated 32 MB BBR + <code>fq</code> sysctl tuning.
+        MControl orchestrates 2-sided tunnels across 7 specialized engine families—combining anti-DPI transports, Rust reverse relays, direct encrypted relays, raw-packet engines, and zero-overhead Linux kernel L3 tunnels with automated right-sized <code>128 KB / 8 MB</code> BBR + <code>fq</code> sysctl tuning.
       </p>
 
       <h2 id="tunnel-engines">Supported Tunnel Engines (Ranked for Iran)</h2>
       <p>
-        Every deployed tunnel unit (<code>mcontrol-tun-&lt;id&gt;.service</code>) automatically receives <code>32 MB</code> TCP/UDP socket buffers (<code>tcp_rmem</code>/<code>tcp_wmem</code>), BBR congestion control with <code>fq</code> qdisc, <code>tcp_mtu_probing</code>, <code>tcp_slow_start_after_idle=0</code>, boundary-safe <code>iptables</code>/<code>ip6tables</code> rules, and <code>IPAccounting=yes</code> live throughput tracking.
+        Every deployed tunnel unit (<code>mcontrol-tun-&lt;id&gt;.service</code>) automatically receives right-sized <code>128 KB</code> default / <code>8 MB</code> max TCP/UDP socket buffers (preventing multi-hour <code>tcp_mem</code> throttling and OOM kills), BBR congestion control with <code>fq</code> qdisc, fast <code>FIN</code>/<code>TIME_WAIT</code>/orphan/<code>nf_conntrack</code> cleanup, dynamic <code>GOMEMLIMIT</code> + <code>OOMScoreAdjust=-500</code>, boundary-safe firewall rules, and <code>IPAccounting=yes</code> live throughput tracking.
       </p>
 
       <div class="table-wrap">
@@ -121,7 +122,7 @@
               <td><span class="badge badge-cyan">#1</span></td>
               <td><strong>Backhaul MUX</strong></td>
               <td><code>REALITYMUX</code>, <code>XHTTPSMUX</code>, <code>TLSMUX</code>, <code>TCPMUX</code>, <code>WSSMUX</code>, <code>OBFSMUX</code>, <code>WSMUX</code>, <code>XHTTPMUX</code>, <code>gRPCMUX</code></td>
-              <td><strong>Filtered &amp; high-concurrency routes.</strong> Multiplexes hundreds of user connections over persistent TLS 1.3 / uTLS / HTTP2 pools with <code>16 MB</code> stream and <code>32 MB</code> receive <code>smux</code> buffers.</td>
+              <td><strong>Filtered &amp; high-concurrency routes.</strong> Multiplexes hundreds of user connections over persistent TLS 1.3 / uTLS / HTTP2 pools with balanced <code>smux</code> buffers (<code>4 MB</code> stream / <code>8 MB</code> receive default, scaling up to <code>8 MB / 16 MB</code> in Streaming &amp; Max Speed presets).</td>
             </tr>
             <tr>
               <td><span class="badge badge-cyan">#2</span></td>
@@ -288,7 +289,7 @@
         Click <strong><code>Healer: ON</code></strong> in the <strong>Tunnels</strong> toolbar to configure automated recovery across your fleet (indicated by the <code>🛡️</code> shield badge on protected tunnel cards):
       </p>
       <ul>
-        <li><strong>Smart Restart Ordering:</strong> When a tunnel hits the consecutive failure streak threshold, the Healer restarts the tunnel cleanly (restarting the Foreign listener first for direct engines so the Iran dialer reconnects immediately) while enforcing a cooldown window to prevent restart storms.</li>
+        <li><strong>Smart Restart Ordering:</strong> When a tunnel hits the consecutive failure streak threshold, the Healer restarts it cleanly in server-first order (Iran server first for reverse engines like Backhaul/Rathole; Foreign server first for direct engines like GOST/Paqet) while enforcing a cooldown window to prevent restart storms and detecting <code>CLOSE_WAIT</code> socket leaks or dropped forward listeners.</li>
         <li><strong>Scheduled Periodic Restarts:</strong> Optionally schedule preventative restarts every <code>3h</code>, <code>6h</code>, <code>12h</code>, or <code>24h</code> to clear ISP conntrack table aging on long-lived TCP/MUX pools, with optional Telegram heal notifications.</li>
       </ul>
 

@@ -1,0 +1,330 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>سرورها و افزودن نودها — مستندات MControl</title>
+  <meta name="description" content="راهنمای کامل افزودن سرورهای ایران و خارج در MControl، نصب پیش‌نیازها از صفر بدون APT، جفت‌سازی Peer Agent v4.1 (Veil)، ایمپورت تانل‌های قبلی و تعویض فوری IP.">
+  <link rel="icon" type="image/svg+xml" href="../favicon.svg">
+  <script>
+    (function(){try{if(localStorage.getItem('mc_docs_theme')==='light')document.documentElement.setAttribute('data-theme','light');}catch(e){}})();
+  </script>
+  <link rel="stylesheet" href="../assets/docs.css">
+</head>
+<body>
+  <!-- Sticky Topbar -->
+  <header class="topbar">
+    <button type="button" class="menu-btn" id="menu-toggle" aria-label="باز کردن منو">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+    </button>
+    <a class="brand" href="index.html">
+      <img src="../favicon.svg" alt="لوگوی MControl">
+      <span>MControl</span>
+      <span class="brand-sub">مستندات</span>
+    </a>
+    <span class="ver-pill">v1.0.7</span>
+
+    <div class="topbar-spacer"></div>
+
+    <button type="button" class="search-trigger" id="search-open" aria-label="جستجو در مستندات">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+      <span>جستجو در مستندات...</span>
+      <kbd>Ctrl K</kbd>
+    </button>
+
+    <nav class="top-links" aria-label="لینک‌های خارجی">
+      <a class="top-link" href="index.html#mirrors">میرورها</a>
+      <a class="top-link" href="https://github.com/htzserv/MControl" target="_blank" rel="noopener">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 22v-4a4.8 4.8 0 0 0-1-3.5c3 0 6-2 6-5.5.08-1.25-.27-2.48-1-3.5.28-1.15.28-2.35 0-3.5 0 0-1 0-3 1.5-2.64-.5-5.36-.5-8 0C6 2 5 2 5 2c-.3 1.15-.3 2.35 0 3.5A5.403 5.403 0 0 0 4 9c0 3.5 3 5.5 6 5.5-.39.49-.68 1.05-.85 1.65-.17.6-.22 1.23-.15 1.85v4"/><path d="M9 18c-4.51 2-5-2-7-2"/></svg>
+        GitHub
+      </a>
+      <a class="top-link" href="https://github.com/htzserv/MControl/releases" target="_blank" rel="noopener">نسخه‌ها</a>
+    </nav>
+
+    <a class="lang-btn" href="../servers.html" title="English Version">EN</a>
+    <button type="button" class="theme-btn" id="theme-toggle" title="تغییر تم روشن / تیره" aria-label="تغییر تم">
+      <svg class="ico-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
+      <svg class="ico-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+    </button>
+  </header>
+
+  <div class="backdrop" id="backdrop" hidden></div>
+
+  <div class="layout">
+    <!-- Sidebar -->
+    <aside class="sidebar" id="sidebar" aria-label="بخش‌های مستندات">
+      <div class="nav-section">شروع کار</div>
+      <a class="nav-link" href="index.html">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
+        معرفی، قابلیت‌ها و میرورها
+      </a>
+
+      <div class="nav-section">بخش‌های اصلی</div>
+      <a class="nav-link active" href="servers.html">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="2" width="20" height="8" rx="2"/><rect x="2" y="14" width="20" height="8" rx="2"/><line x1="6" y1="6" x2="6.01" y2="6"/><line x1="6" y1="18" x2="6.01" y2="18"/></svg>
+        سرورها و افزودن نودها
+      </a>
+      <a class="nav-link" href="tunnels.html">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 3 21 3 21 8"/><line x1="4" y1="20" x2="21" y2="3"/><polyline points="21 16 21 21 16 21"/><line x1="15" y1="15" x2="21" y2="21"/><line x1="4" y1="4" x2="9" y2="9"/></svg>
+        تانل‌ها و ساخت مسیرها
+      </a>
+      <a class="nav-link" href="monitoring.html">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+        مانیتورینگ و هشدارهای آپتایم
+      </a>
+      <a class="nav-link" href="domains.html">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>
+        دامنه‌ها، DNS و گواهی SSL
+      </a>
+
+      <div class="nav-section">عملیات و مدیریت</div>
+      <a class="nav-link" href="operations.html">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/></svg>
+        اوتباند، ترمینال و بکاپ
+      </a>
+      <a class="nav-link" href="troubleshooting.html">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+        امنیت، منوی CLI و عیب‌یابی
+      </a>
+
+      <div class="sidebar-box">
+        <div class="sidebar-box-title"><span class="pulse"></span> میرور داخلی ایران فعال است</div>
+        <p>میرور پرسرعت ParsPack S3 که با هر ریلیز گیت‌هاب و باندل هسته‌ها به‌طور خودکار همگام می‌شود.</p>
+        <code>c107328.parspack.net/c107328/MControl</code>
+      </div>
+    </aside>
+
+    <!-- Main Article -->
+    <main class="doc-main">
+      <div class="eyebrow">بخش اصلی • مدیریت ناوگان سرورها</div>
+      <h1>سرورها و افزودن نودها</h1>
+      <p class="lead">
+        هر تانل در MControl بین یک سرور <strong>ایران (ورودی)</strong> و یک سرور <strong>خارج (خروجی)</strong> برقرار می‌شود. ویزارد سه‌مرحله‌ای افزودن سرور، کارهای تشخیص موقعیت (GeoIP)، یافتن IPv6، استفاده از پروفایل‌های آماده SSH، نصب بی‌نیاز از APT تمام هسته‌ها و جفت‌سازی رمزنگاری‌شده Peer Agent را در کمتر از یک دقیقه انجام می‌دهد.
+      </p>
+
+      <h2 id="roles-and-geoip">نقش سرورها و تشخیص خودکار GeoIP</h2>
+      <p>
+        وقتی سرور جدیدی ثبت می‌کنید، MControl به‌طور خودکار آی‌پی آن را بررسی می‌کند تا کشور، پرچم، دیتاسنتر و نقش آن را مشخص کند؛ بنابراین نیازی به تعیین دستی نقش نیست:
+      </p>
+      <div class="card-grid cols-2">
+        <div class="info-card">
+          <div class="info-card-head">
+            <h4>سرورهای ورودی</h4>
+            <span class="badge badge-iran">IRAN</span>
+          </div>
+          <p>نودهایی با موقعیت داخل ایران (<code>IR</code>). این سرورها روی پورت‌های کاربری گوش می‌دهند، فایل‌های هسته را از <strong>میرور داخلی ParsPack</strong> (یا کش مستر) می‌گیرند و ترافیک را به سرورهای خارج هدایت می‌کنند.</p>
+        </div>
+        <div class="info-card">
+          <div class="info-card-head">
+            <h4>سرورهای خروجی</h4>
+            <span class="badge badge-foreign">FOREIGN</span>
+          </div>
+          <p>نودهای خارج از ایران (مثل <code>DE</code>، <code>NL</code>، <code>FI</code>، <code>TR</code> و...). سرویس‌های اصلی شما (مثل <code>3x-ui</code> یا <code>Marzban</code>) روی این سرورها اجرا می‌شوند و ترافیک تانل در آن‌ها تحویل داده می‌شود.</p>
+        </div>
+      </div>
+      <p>
+        در تب <strong>Servers</strong>، سرورها به‌صورت خودکار در پنل کناری بر اساس کشور و گروه دسته‌بندی می‌شوند تا در تعداد بالا به‌سرعت بر اساس کشور، تگ اختصاصی یا وضعیت آنلاین/آفلاین فیلتر شوند. همچنین می‌توانید چیدمان کارت‌ها را بین ۴ نمای مختلف تغییر دهید.
+      </p>
+
+      <h2 id="adding-a-server">مراحل افزودن سرور جدید (۳ مرحله)</h2>
+      <p>
+        در تب <strong>Servers</strong> (یا <strong>Overview</strong>) روی <strong><code>+ Add server</code></strong> کلیک کنید تا مراحل ثبت و آماده‌سازی سرور باز شود:
+      </p>
+
+      <ol class="steps">
+        <li class="step">
+          <div class="step-num">1</div>
+          <div class="step-body">
+            <h3>مرحله ۱ — هویت سرور، کشف خودکار IPv6 و مسیر اتصال</h3>
+            <ul>
+              <li><strong>نام سرور:</strong> یک اسم خوانا مثل <code>Iran-Asiatech-01</code> یا <code>Hetzner-DE-01</code> انتخاب کنید.</li>
+              <li><strong>IP یا هاست‌نیم:</strong> آدرس IPv4 یا دامنه سرور را بنویسید. بلافاصله پس از وارد کردن، MControl وضعیت سرور را چک کرده و اگر آدرس IPv6 فعال روی آن باشد بخش <strong>IPv6 Address</strong> را به‌طور خودکار پر می‌کند (یا می‌توانید آدرس <code>2a01:...</code> را دستی وارد کنید تا برای تانل‌های <code>v6</code> و <code>6to4</code> استفاده شود).</li>
+              <li><strong>مسیر اتصال از سرور مستر:</strong>
+                <ul>
+                  <li>اگر سرور مستر مستقیماً به پورت SSH مقصد دسترسی دارد، گزینه <strong>Direct Connection</strong> را انتخاب کنید.</li>
+                  <li>اگر مستر شما داخل ایران است و به SSH سرور خارج دسترسی مستقیم ندارد، گزینه <strong>Via Master Outbound (Xray)</strong> را بزنید تا ارتباط SSH، SFTP و Peer Agent از طریق پروکسی <code>127.0.0.1:10808</code> انجام شود.</li>
+                </ul>
+              </li>
+            </ul>
+            <p>برای رفتن به گام بعد روی <strong><code>Next ➔</code></strong> کلیک کنید.</p>
+          </div>
+        </li>
+
+        <li class="step">
+          <div class="step-num">2</div>
+          <div class="step-body">
+            <h3>مرحله ۲ — اطلاعات SSH و پروفایل‌های ذخیره شده</h3>
+            <ul>
+              <li><strong>پورت SSH:</strong> به‌طور پیش‌فرض روی <code>22</code> است (در صورت تغییر پورت، شماره پورت جدید را وارد کنید).</li>
+              <li><strong>نوع احراز هویت:</strong> انتخاب بین <strong>Password</strong> یا <strong>SSH Private Key</strong> (کلید خصوصی بدون پسورد با فرمت OpenSSH یا PEM).</li>
+              <li><strong>نام کاربری و پروفایل‌های آماده (<code>▾</code>):</strong> پیش‌فرض <code>root</code> است. با زدن فلش کنار فیلد نام کاربری می‌توانید از بین <strong>SSH Profile</strong>های ذخیره‌شده انتخاب کنید تا اگر چندین سرور با رمز یکسان دارید، نیازی به تایپ مجدد نباشد.</li>
+              <li><strong>ذخیره پروفایل:</strong> هنگام وارد کردن اطلاعات جدید، پنل پیشنهاد ذخیره آن را به شما می‌دهد تا برای سرورهای بعدی فقط با یک کلیک فراخوانی شود.</li>
+              <li>برای اطمینان روی <strong><code>Test</code></strong> بزنید و سپس <strong><code>Connect &amp; save</code></strong> را کلیک کنید.</li>
+            </ul>
+          </div>
+        </li>
+
+        <li class="step">
+          <div class="step-num">3</div>
+          <div class="step-body">
+            <h3>مرحله ۳ — نصب هوشمند و راه‌اندازی کامل از صفر</h3>
+            <p>بلافاصله بعد از ذخیره سرور، سیستم‌عامل، هسته‌های نصب‌شده و ماژول‌های کرنل سرور اسکن می‌شوند و گزینه‌های زیر در اختیار شماست:</p>
+            <ul>
+              <li><strong>منبع دانلود باندل:</strong> روی حالت <strong><code>Auto (IR / Foreign)</code></strong> بگذارید (سرورهای ایران از <strong>میرور ایران</strong> و سرورهای خارج از <strong>GitHub</strong> دانلود می‌کنند) یا دستی یکی از گزینه‌های <code>GitHub</code>، <code>Iran Mirror</code> یا <code>Master Cache</code> را انتخاب کنید.</li>
+              <li><strong>نصب و آپدیت کامل از صفر:</strong> تمام ۶ هسته استاتیک تانل و ابزارهای پیش‌نیاز بدون اتکا به مخازن کند <code>apt</code> روی سرور نصب می‌شوند.</li>
+              <li><strong>فعال‌سازی ماژول‌های کرنل و Forwarding:</strong> ماژول‌های <code>ip_gre</code>، <code>ip6_gre</code> و <code>vxlan</code> لود شده و <code>net.ipv4.ip_forward=1</code> و <code>net.ipv6.conf.all.forwarding=1</code> فعال می‌گردند.</li>
+              <li><strong>نصب و جفت‌سازی Peer Agent v4.1 (Veil):</strong> سرویس سبک <code>mcontrol-agent</code> نصب و با گواهی TLS اختصاصی جفت می‌شود و پس از آن در صورت تمایل رمز SSH از دیتابیس حذف می‌گردد.</li>
+            </ul>
+            <p>روی <strong><code>Start Setup</code></strong> کلیک کنید تا مراحل با نوار پیشرفت زنده تکمیل شوند.</p>
+          </div>
+        </li>
+      </ol>
+
+      <h2 id="peer-agent">Peer Agent v4.1 (Veil) و امنیت کلید SSH</h2>
+      <h3>چرا بهتر است Peer Agent نصب شود؟</h3>
+      <p>
+        برقراری اتصال SSH جدید در هر چند ثانیه برای ده‌ها سرور هم بار CPU ایجاد می‌کند و هم فایل <code>/var/log/auth.log</code> را پر می‌کند. با نصب <code>mcontrol-agent</code> v4.1:
+      </p>
+      <ul>
+        <li><strong>مانیتورینگ لحظه‌ای زیر یک ثانیه:</strong> با روشن کردن <code>LIVE: ON</code> در نوار ابزار، مصرف CPU، رم، لود سیستم، آپتایم و سرعت لحظه‌ای <code>RX/TX</code> بدون تاخیر نمایش داده می‌شوند.</li>
+        <li><strong>رمزنگاری Veil و پین شدن TLS:</strong> تمام پیام‌های کنترلی با احراز هویت دوطرفه TLS و رمزنگاری جریانی منتقل می‌شوند.</li>
+        <li><strong>حذف خودکار رمز SSH:</strong> پس از جفت‌سازی موفق، MControl می‌تواند پسورد SSH را پاک کند تا ریسک نگهداری رمز از بین برود و در صورت توقف سرویس ایجنت هم همیشه می‌توانید از منوی <strong>Setup</strong> دوباره به SSH برگردید یا ری‌پیر کنید.</li>
+      </ul>
+
+      <h3 id="host-key-pinning">رفع خطای <code>HOST KEY CHANGED</code> (پس از ریبولد یا تعویض سیستم‌عامل)</h3>
+      <p>
+        در اولین اتصال SSH، اثر انگشت کلید سرور ثبت می‌شود. اگر سرور را در پنل دیتاسنتر ریبولد (Reinstall) کنید یا IP به ماشین دیگری منتقل شود، MControl برای جلوگیری از حمله Man-in-the-Middle اتصال خودکار را متوقف کرده و خطای <code>HOST KEY CHANGED</code> نمایش می‌دهد.
+      </p>
+      <div class="callout callout-info">
+        <div class="callout-icon">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg>
+        </div>
+        <div class="callout-body">
+          <div class="callout-title">بازیابی تک‌کلیکی بعد از تعویض سیستم‌عامل سرور</div>
+          <p>روی کارت سرور وارد <strong>Setup</strong> شوید و دکمه <strong><code>Rebuilt / Re-pair</code></strong> را بزنید. رمز جدید SSH را وارد کنید و تیک <em>«Install &amp; Pair Peer Agent v4.1»</em> و <em>«Restore previous server tunnels &amp; engines»</em> را فعال بگذارید و روی <strong><code>Trust Key, Re-pair &amp; Recover</code></strong> کلیک کنید. کلید جدید تایید می‌شود، هسته‌های لازم نصب و تمام تانل‌های قبلی آن سرور خودکار بازسازی می‌شوند.</p>
+        </div>
+      </div>
+
+      <h2 id="engines-and-cores">هسته‌ها (۶/۶) و ابزارهای پیش‌نیاز</h2>
+      <p>
+        در پنجره <strong>Setup</strong> هر سرور می‌توانید نسخه دقیق تمام هسته‌های نصب‌شده را با آخرین لیست <code>bundle-manifest.json</code> مقایسه کنید:
+      </p>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>دسته</th>
+              <th>اجزا و ابزارها</th>
+              <th>کاربرد</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>هسته‌های اصلی (<code>6/6</code>)</strong></td>
+              <td><code>Backhaul</code>، <code>Xray Core</code>، <code>Rathole</code>، <code>Paqet</code>، <code>Realm</code>، <code>GOST v3</code></td>
+              <td>باینری‌های استاتیک <code>x86_64</code> در مسیر <code>/usr/local/bin</code> که پیوسته با آخرین نسخه مخازن اصلی چک می‌شوند.</td>
+            </tr>
+            <tr>
+              <td><strong>ابزارهای پیش‌نیاز</strong></td>
+              <td><code>curl</code>، <code>unzip</code>، <code>jq</code>، <code>iperf3</code>، <code>speedtest</code>، <code>socat</code>، <code>libssl3</code></td>
+              <td>ابزارهای کامپایل‌شده با <code>musl</code> داخل <code>mcontrol-bundle-linux-amd64.tar.gz</code> تا بنچمارک و اسکریپت‌ها حتی بدون <code>apt</code> کار کنند.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <ul>
+        <li><strong>نشانگر آپدیت ناوگان (<code>⬇</code>):</strong> هر وقت نسخه جدیدی از یک هسته (مثل Backhaul یا Rathole) منتشر شود، آیکون آپدیت در نوار بالای صفحه سرورها روشن می‌شود و با یک کلیک می‌توانید همه سرورها را هم‌زمان آپدیت کنید.</li>
+        <li><strong>نصب تازه از صفر (Fresh Install Engines):</strong> با این گزینه در Overview یا داخل Setup هر سرور، باینری‌های قدیمی پاک شده، نسخه تاییدشده (ایران از میرور، خارج از گیت‌هاب) نصب می‌شود و تانل‌ها بدون اختلال ریستارت می‌گردند.</li>
+      </ul>
+
+      <h2 id="adopt-tunnels">ایمپورت خودکار تانل‌های قبلی و سرورهای همتا (Adopt)</h2>
+      <p>
+        اگر تازه مستر جدید نصب کرده‌اید یا می‌خواهید سروری را اضافه کنید که از قبل تانل‌های ساخته‌شده با MControl روی آن فعال هستند، نیازی به پاک کردن و ساخت مجدد تانل‌ها نیست:
+      </p>
+      <ol>
+        <li>یکی از دو سرور (ایران یا خارج) را اضافه کنید و در پنجره <strong>Setup</strong> گزینه <strong><code>Adopt Tunnels</code></strong> را بزنید.</li>
+        <li>پنل سرویس‌های <code>/etc/systemd/system/mcontrol-tun-*.service</code>، فایل‌های کانفیگ و اینترفیس‌های <code>mctun*</code> را اسکن می‌کند.</li>
+        <li>اگر سرور طرف مقابل هنوز در پنل ثبت نشده باشد، مشخصات SSH آن از شما گرفته شده و <strong>هم سرور دوم و هم تمام تانل‌های فعال</strong> بدون قطع شدن حتی یک بسته وارد پنل جدید می‌شوند.</li>
+      </ol>
+
+      <h2 id="live-replace">جایگزینی آنی IP سرور فیلترشده</h2>
+      <p>
+        وقتی آی‌پی سرور ایران یا خارج فیلتر یا کند شود، ابزار <strong>Live Server Edit &amp; Replace</strong> قطعی شما را به چند ثانیه کاهش می‌دهد:
+      </p>
+      <ol class="steps">
+        <li class="step">
+          <div class="step-num">1</div>
+          <div class="step-body">
+            <h4>وارد کردن IP جدید در ویرایش سرور</h4>
+            <p>روی کارت سرور دکمه <strong>Edit</strong> را بزنید و <strong>IP address / host</strong> را با آی‌پی سرور جدید جایگزین کنید. اگر رمز ریشه سرور جدید مثل قبلی است، فیلد رمز را خالی بگذارید یا پروفایل SSH انتخاب کنید.</p>
+          </div>
+        </li>
+        <li class="step">
+          <div class="step-num">2</div>
+          <div class="step-body">
+            <h4>انتخاب رکوردهای DNS و بازسازی تانل‌ها</h4>
+            <p>گزینه <strong>Update Linked Domains</strong> را فعال کنید و بین <strong>All Matching A Records</strong> یا <strong>Custom Picker</strong> انتخاب کنید تا فقط ساب‌دامین‌های دلخواه (در کلادفلر و آروان‌کلاد) روی آی‌پی جدید بنشینند، بدون اینکه به سایر IPهای رکوردهای چندتایی دست بخورد.</p>
+          </div>
+        </li>
+        <li class="step">
+          <div class="step-num">3</div>
+          <div class="step-body">
+            <h4>نصب سریع مرحله‌ای + انتقال Storage Box</h4>
+            <p>MControl اتصال SSH روی IP جدید را چک می‌کند، در مرحله اول <strong>فقط موتور(های) موردنیاز تانل‌های همان سرور</strong> را نصب می‌کند، فایل‌ها و پوشه‌های ارسال‌شده از <strong>Storage Box</strong> را در مسیر دقیق خود روی سرور جدید کپی می‌کند، DNS را تغییر می‌دهد و همه تانل‌ها را یک‌جا بالا می‌آورد. بقیه هسته‌ها هم به‌آرامی در پس‌زمینه نصب می‌شوند.</p>
+          </div>
+        </li>
+      </ol>
+
+      <div class="callout callout-tip">
+        <div class="callout-icon">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+        </div>
+        <div class="callout-body">
+          <div class="callout-title">جابه‌جایی بین دو سرور از قبل ثبت‌شده</div>
+          <p>اگر سرور رزرو شما از قبل به‌صورت یک کارت جداگانه در پنل اضافه شده است، با گزینه <strong>Replace Server (Disaster Recovery)</strong> می‌توانید تمام تانل‌ها و رکوردهای DNS متصل را با یک کلیک از سرور قدیم به سرور رزرو منتقل کنید.</p>
+        </div>
+      </div>
+
+      <h2 id="fleet-tools-cleanup">محدودیت حجم، اجرای دسته‌ای، تغییر رمز ریشه و پاک‌سازی</h2>
+      <ul>
+        <li><strong>تغییر دسترسی Root و رمز سرور لینوکسی:</strong> داخل پنجره <strong>Edit Server</strong> از بخش <em>Remote OS Root Login &amp; Password</em> می‌توانید <code>PermitRootLogin yes</code> را فعال کنید یا رمز لینوکس سرور را از راه دور عوض کنید تا هم روی سرور و هم در دیتابیس پنل همگام شود.</li>
+        <li><strong>اجرای دسته‌ای دستورات (Bulk Fleet Runner):</strong> با تیک زدن کارت چند سرور، نوار اجرای گروهی باز می‌شود و می‌توانید هر دستور یا اسنیپت ذخیره شده در <strong>Script Vault</strong> را هم‌زمان روی همه آن‌ها اجرا کنید.</li>
+        <li><strong>محدودیت ترافیک ماهانه و تگ‌ها (Quota Guard):</strong> در <strong>Settings ➔ Operations</strong> برای سرورها تگ و سقف گیگابایت ماهانه تعریف کنید تا در مصرف <strong>۸۰٪</strong> و <strong>۹۵٪</strong> هشدار دریافت کنید.</li>
+        <li><strong>پاک‌سازی امن (<code>Remove Cores Only</code> یا <code>Uninstall All</code>):</strong> در بخش <strong>Setup ➔ <code>Uninstall / Clean</code></strong> می‌توانید انتخاب کنید که فقط باینری‌ها از <code>/usr/local/bin</code> حذف شوند (بدون آسیب به تانل‌ها) یا تمام هسته‌ها، سرویس‌های تانل و قوانین فایروال پاک شوند تا سرور دوباره از صفر آماده نصب گردد.</li>
+      </ul>
+
+      <!-- Prev / Next Pager -->
+      <nav class="pager" aria-label="ناوبری صفحات">
+        <a class="prev" href="index.html">
+          <span class="pager-lbl">→ راهنمای قبلی</span>
+          <span class="pager-title">معرفی، قابلیت‌ها و میرورها</span>
+        </a>
+        <a class="next" href="tunnels.html">
+          <span class="pager-lbl">راهنمای بعدی ←</span>
+          <span class="pager-title">تانل‌ها و ساخت مسیرها</span>
+        </a>
+      </nav>
+    </main>
+
+    <!-- Right On This Page TOC -->
+    <aside class="toc" aria-label="در این صفحه">
+      <div class="toc-title">در این صفحه</div>
+      <div id="toc-list"></div>
+    </aside>
+  </div>
+
+  <!-- Search Command-Palette Modal -->
+  <div class="search-modal" id="search-modal" role="dialog" aria-modal="true" aria-label="جستجو در مستندات">
+    <div class="search-dialog">
+      <div class="search-input-wrap">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+        <input type="search" class="search-input" id="search-input" placeholder="جستجو در راهنماها، موتورهای تانل، لینک‌های میرور، CLI..." autocomplete="off">
+        <button type="button" class="search-esc" id="search-close">ESC</button>
+      </div>
+      <div class="search-results" id="search-results"></div>
+    </div>
+  </div>
+
+  <script src="../assets/docs.js"></script>
+</body>
+</html>

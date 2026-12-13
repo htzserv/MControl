@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>دامنه‌ها، DNS و گواهی SSL — مستندات MControl</title>
+  <meta name="description" content="راهنمای اتصال کلادفلر و آروان‌کلاد در MControl، افزودن و مدیریت رکوردهای DNS، تطبیق خودکار IP سرورها، تغییر خودکار DNS در قطعی، هشدار انقضای دامنه و صدور گواهی SSL.">
+  <link rel="icon" type="image/svg+xml" href="../favicon.svg">
+  <script>
+    (function(){try{if(localStorage.getItem('mc_docs_theme')==='light')document.documentElement.setAttribute('data-theme','light');}catch(e){}})();
+  </script>
+  <link rel="stylesheet" href="../assets/docs.css">
+</head>
+<body>
+  <!-- Sticky Topbar -->
+  <header class="topbar">
+    <button type="button" class="menu-btn" id="menu-toggle" aria-label="باز کردن منو">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+    </button>
+    <a class="brand" href="index.html">
+      <img src="../favicon.svg" alt="لوگوی MControl">
+      <span>MControl</span>
+      <span class="brand-sub">مستندات</span>
+    </a>
+    <span class="ver-pill">v1.0.7</span>
+
+    <div class="topbar-spacer"></div>
+
+    <button type="button" class="search-trigger" id="search-open" aria-label="جستجو در مستندات">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+      <span>جستجو در مستندات...</span>
+      <kbd>Ctrl K</kbd>
+    </button>
+
+    <nav class="top-links" aria-label="لینک‌های خارجی">
+      <a class="top-link" href="index.html#mirrors">میرورها</a>
+      <a class="top-link" href="https://github.com/htzserv/MControl" target="_blank" rel="noopener">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 22v-4a4.8 4.8 0 0 0-1-3.5c3 0 6-2 6-5.5.08-1.25-.27-2.48-1-3.5.28-1.15.28-2.35 0-3.5 0 0-1 0-3 1.5-2.64-.5-5.36-.5-8 0C6 2 5 2 5 2c-.3 1.15-.3 2.35 0 3.5A5.403 5.403 0 0 0 4 9c0 3.5 3 5.5 6 5.5-.39.49-.68 1.05-.85 1.65-.17.6-.22 1.23-.15 1.85v4"/><path d="M9 18c-4.51 2-5-2-7-2"/></svg>
+        GitHub
+      </a>
+      <a class="top-link" href="https://github.com/htzserv/MControl/releases" target="_blank" rel="noopener">نسخه‌ها</a>
+    </nav>
+
+    <a class="lang-btn" href="../domains.html" title="English Version">EN</a>
+    <button type="button" class="theme-btn" id="theme-toggle" title="تغییر تم روشن / تیره" aria-label="تغییر تم">
+      <svg class="ico-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
+      <svg class="ico-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+    </button>
+  </header>
+
+  <div class="backdrop" id="backdrop" hidden></div>
+
+  <div class="layout">
+    <!-- Sidebar -->
+    <aside class="sidebar" id="sidebar" aria-label="بخش‌های مستندات">
+      <div class="nav-section">شروع کار</div>
+      <a class="nav-link" href="index.html">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
+        معرفی، قابلیت‌ها و میرورها
+      </a>
+
+      <div class="nav-section">بخش‌های اصلی</div>
+      <a class="nav-link" href="servers.html">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="2" width="20" height="8" rx="2"/><rect x="2" y="14" width="20" height="8" rx="2"/><line x1="6" y1="6" x2="6.01" y2="6"/><line x1="6" y1="18" x2="6.01" y2="18"/></svg>
+        سرورها و افزودن نودها
+      </a>
+      <a class="nav-link" href="tunnels.html">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 3 21 3 21 8"/><line x1="4" y1="20" x2="21" y2="3"/><polyline points="21 16 21 21 16 21"/><line x1="15" y1="15" x2="21" y2="21"/><line x1="4" y1="4" x2="9" y2="9"/></svg>
+        تانل‌ها و ساخت مسیرها
+      </a>
+      <a class="nav-link" href="monitoring.html">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+        مانیتورینگ و هشدارهای آپتایم
+      </a>
+      <a class="nav-link active" href="domains.html">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>
+        دامنه‌ها، DNS و گواهی SSL
+      </a>
+
+      <div class="nav-section">عملیات و مدیریت</div>
+      <a class="nav-link" href="operations.html">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/></svg>
+        اوتباند، ترمینال و بکاپ
+      </a>
+      <a class="nav-link" href="troubleshooting.html">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+        امنیت، منوی CLI و عیب‌یابی
+      </a>
+
+      <div class="sidebar-box">
+        <div class="sidebar-box-title"><span class="pulse"></span> میرور داخلی ایران فعال است</div>
+        <p>میرور پرسرعت ParsPack S3 که با هر ریلیز گیت‌هاب و باندل هسته‌ها به‌طور خودکار همگام می‌شود.</p>
+        <code>c107328.parspack.net/c107328/MControl</code>
+      </div>
+    </aside>
+
+    <!-- Main Article -->
+    <main class="doc-main">
+      <div class="eyebrow">بخش اصلی • مدیریت DNS و گواهی TLS</div>
+      <h1>دامنه‌ها، DNS و گواهی SSL</h1>
+      <p class="lead">
+        MControl سرویس‌های <strong>کلادفلر (Cloudflare)</strong> و <strong>آروان‌کلاد (ArvanCloud)</strong> را در یک بخش یکپارچه جمع می‌کند؛ رکوردها را به‌طور خودکار به سرورهای ثبت‌شده متصل می‌نماید، هنگام تعویض IP سرور رکوردهای <code>A</code> را آپدیت می‌کند، در قطعی‌ها به‌شکل هوشمند IP را جایگزین می‌کند، تاریخ انقضای دامنه را چک کرده و با یک کلیک فایل گواهی <code>.zip</code> می‌سازد.
+      </p>
+
+      <h2 id="connecting-providers">اتصال کلادفلر و آروان‌کلاد</h2>
+      <p>
+        در اولین ورود به تب <strong>Domains</strong> (یا از مسیر <strong>Settings ➔ Cloud DNS</strong>) دو کارت مجزا برای کلادفلر و آروان می‌بینید و می‌توانید یکی یا <strong>هر دو را هم‌زمان</strong> متصل کنید:
+      </p>
+
+      <div class="card-grid cols-2">
+        <div class="info-card">
+          <div class="info-card-head">
+            <h4>اتصال به Cloudflare</h4>
+            <span class="badge badge-amber">CLOUDFLARE</span>
+          </div>
+          <p style="margin-bottom:10px;">از دو روش احراز هویت پشتیبانی می‌کند:</p>
+          <ul style="font-size:.86rem; color:var(--muted); margin-bottom:0;">
+            <li><strong>API Token محدودشده (پیشنهادی):</strong> در پنل کلادفلر از بخش <em>My Profile ➔ API Tokens ➔ Create Token</em> قالب <strong>Edit zone DNS</strong> را برای <strong>All zones</strong> بسازید، توکن را وارد کنید و روی <strong><code>Connect Cloudflare</code></strong> بزنید.</li>
+            <li><strong>Global API Key:</strong> حالت را روی <code>Global Key</code> بگذارید و ایمیل اکانت به‌علاوه کلید Global را وارد کنید.</li>
+          </ul>
+        </div>
+
+        <div class="info-card">
+          <div class="info-card-head">
+            <h4>اتصال به ArvanCloud</h4>
+            <span class="badge badge-cyan">ARVANCLOUD</span>
+          </div>
+          <p style="margin-bottom:10px;">با کلید API کاربر ماشینی (Machine User):</p>
+          <ul style="font-size:.86rem; color:var(--muted); margin-bottom:0;">
+            <li>در پنل آروان‌کلاد از بخش <em>پروفایل ➔ کاربر ماشینی ➔ ساخت API Key</em> یک کلید با دسترسی DNS/CDN بسازید.</li>
+            <li>رشته <code>Apikey xxxxxxxx-...</code> را وارد کرده (حتی بدون نوشتن کلمه Apikey خود پنل آن را تنظیم می‌کند) و <strong><code>Connect ArvanCloud</code></strong> را بزنید.</li>
+          </ul>
+        </div>
+      </div>
+
+      <ul>
+        <li><strong>ذخیره‌سازی رمزنگاری‌شده و عبور از اوتباند:</strong> تمام توکن‌ها با کلید <code>AES-256-GCM</code> در دیتابیس ذخیره می‌شوند. اگر سرور مستر داخل ایران است و به <code>api.cloudflare.com</code> دسترسی مستقیم ندارد، تیک عبور کلادفلر از <a href="operations.html#outbound">اوتباند مستر</a> را روشن کنید تا تمام درخواست‌ها از <code>127.0.0.1:10808</code> عبور کنند.</li>
+        <li><strong>همگام‌سازی خودکار (<code>۱ دقیقه تا ۲۴ ساعت</code>):</strong> برای هر سرویس می‌توانید بازه همگام‌سازی خودکار (<code>1m</code> تا <code>24h</code>) را فعال کنید یا هر لحظه دکمه <code>↻ Sync</code> را بزنید.</li>
+      </ul>
+
+      <h2 id="adding-records">نحوه افزودن و مدیریت رکوردهای DNS</h2>
+      <p>
+        پس از اتصال، تمام دامنه‌ها در نوار سه‌ردیفه بالای صفحه (ردیف اول کل دامنه‌ها، ردیف دوم دامنه‌های کلادفلر و ردیف سوم آروان‌کلاد همراه با تعداد رکوردها) بارگذاری می‌شوند. برای ساخت رکورد جدید:
+      </p>
+
+      <ol class="steps">
+        <li class="step">
+          <div class="step-num">1</div>
+          <div class="step-body">
+            <h4>روی <code>+ Add DNS Record</code> کلیک کنید</h4>
+            <p>دکمه <strong><code>+ Add DNS Record</code></strong> در بالای تب دامنه‌ها فرم ساخت رکورد را باز می‌کند.</p>
+          </div>
+        </li>
+        <li class="step">
+          <div class="step-num">2</div>
+          <div class="step-body">
+            <h4>انتخاب دامنه، نوع رکورد و نام ساب‌دامین</h4>
+            <ul>
+              <li><strong>Zone (دامنه):</strong> دامنه اصلی موردنظر از کلادفلر یا آروان را برگزینید.</li>
+              <li><strong>Type (نوع):</strong> یکی از رکوردهای <code>A (IPv4)</code>، <code>AAAA (IPv6)</code>، <code>CNAME</code> یا <code>TXT</code> را انتخاب کنید.</li>
+              <li><strong>نام رکورد:</strong> برای ریشه دامنه عبارت <code>@</code> و برای ساب‌دامین مثلاً <code>ir1</code> را بنویسید.</li>
+            </ul>
+          </div>
+        </li>
+        <li class="step">
+          <div class="step-num">3</div>
+          <div class="step-body">
+            <h4>انتخاب خودکار IP از سرورهای پنل (یا ورود دستی)</h4>
+            <p>با منوی <strong>Quick-Fill IP from Managed Server</strong> کافی است یکی از سرورهای ایران یا خارج خودتان را انتخاب کنید تا آی‌پی IPv4 یا IPv6 آن بی‌کم‌وکاست و بدون خطای تایپی پر شود؛ یا آدرس دلخواه را دستی بنویسید.</p>
+          </div>
+        </li>
+        <li class="step">
+          <div class="step-num">4</div>
+          <div class="step-body">
+            <h4>تنظیم TTL، وضعیت ابر (Proxy) و ذخیره</h4>
+            <p>مقدار <strong>TTL</strong> (<code>1 = Auto</code>) و وضعیت <strong>Proxied (ابر نارنجی / CDN)</strong> یا <strong>DNS Only</strong> را مشخص کرده و <strong><code>Save Record</code></strong> را بزنید. برای پورت‌های غیر-HTTP تانل یا بررسی <code>HTTP-01</code>، حالت <strong>DNS Only</strong> را نگه دارید.</p>
+          </div>
+        </li>
+      </ol>
+
+      <h3 id="filtering-and-bulk">تطبیق با سرورها، فیلترینگ، عملیات گروهی و اسکنر IP</h3>
+      <ul>
+        <li><strong>نشانگر سرور متصل:</strong> هر رکوردی که IP آن متعلق به یکی از سرورهای پنل باشد، برچسب نام و نقش آن سرور (مثلاً <span class="badge badge-iran">IRAN • Tehran-01</span> یا <span class="badge badge-foreign">FOREIGN • Hetzner-DE</span>) را می‌گیرد. روی کارت هر سرور هم می‌توانید ساب‌دامین‌های متصل به آن را ببینید.</li>
+        <li><strong>فیلتر سریع:</strong> بین نمای گروه‌بندی‌شده بر اساس دامنه و لیست یکپارچه جابه‌جا شوید، بر اساس نوع رکورد (<code>A/AAAA/CNAME/TXT</code>) یا نام فیلتر کنید و با تیک <strong><code>Matched Only</code></strong> فقط رکوردهای متصل به سرورهایتان را ببینید.</li>
+        <li><strong>عملیات گروهی:</strong> چند رکورد را تیک بزنید و با یک کلیک ابر آن‌ها را روشن یا خاموش کنید یا به‌صورت دسته‌ای حذفشان نمایید.</li>
+        <li><strong>اسکنر IP تمیز (Edge Scanner):</strong> آی‌پی‌های کلادفلر، آروان یا رنج‌های دلخواه CIDR را مستقیماً از سرور ایران تست بگیرید تا کم‌تاخیرترین IP تمیز پیدا شود.</li>
+      </ul>
+
+      <h2 id="failover-and-expiry">تغییر انتخابی IP، Auto-Failover و هشدار انقضای دامنه</h2>
+      <h3>۱. آپدیت هوشمند رکوردهای <code>A</code> هنگام تعویض IP سرور</h3>
+      <p>
+        وقتی در ویرایش سرور گزینه <em>Update Linked Domains</em> را می‌زنید، MControl فقط رکوردهای <code>A</code> منطبق را تغییر می‌دهد (بدون دست زدن به <code>AAAA</code>، <code>CNAME</code> یا <code>TXT</code>). می‌توانید انتخاب کنید همه ساب‌دامین‌ها یا فقط ساب‌دامین‌های دلخواه آپدیت شوند و در رکوردهای چندآی‌پی آروان‌کلاد هم فقط همان آی‌پی تعویض‌شده جایگزین می‌شود.
+      </p>
+
+      <h3>۲. تغییر خودکار DNS هنگام قطعی (Smart DNS Auto-Failover)</h3>
+      <p>
+        در پایین تب <strong>Domains</strong> می‌توانید با بخش <strong>Smart DNS Auto-Failover Rules</strong> یک رکورد DNS را به یک <strong>سرور اصلی</strong> و یک <strong>سرور رزرو</strong> وصل کنید. اگر مانیتورینگ تایید کند سرور اصلی از دسترس خارج شده، پنل رکورد DNS را به‌طور خودکار روی IP سرور رزرو می‌برد و پس از رفع مشکل دوباره به سرور اصلی برمی‌گرداند.
+      </p>
+
+      <h3>۳. ردیابی تاریخ انقضای دامنه‌ها (RDAP / WHOIS)</h3>
+      <p>
+        پنل به‌طور دوره‌ای وضعیت ثبت دامنه را از RDAP / WHOIS می‌خواند؛ دامنه‌هایی که کمتر از <strong>۶۰ روز</strong> به انقضایشان مانده زرد و کمتر از <strong>۳۰ روز</strong> قرمز می‌شوند تا هیچ دامنه‌ای به‌طور ناگهانی منقضی نشود.
+      </p>
+
+      <h2 id="ssl-certificates">صدور تک‌کلیکی گواهی SSL روی مستر (<code>Get SSL (.zip)</code>)</h2>
+      <p>
+        اگر برای پنل‌های <code>3x-ui</code>، <code>Marzban</code>، تانل‌های WS/XHTTPS یا خود MControl نیاز به گواهی معتبر Let's Encrypt دارید — حتی وقتی پورت ۸۰ روی سرور مقصد بسته است یا دامنه روی سرور ایران نشسته — MControl گواهی را مستقیماً روی سرور مستر صادر کرده و به‌صورت فایل <code>.zip</code> آماده دانلود به شما می‌دهد:
+      </p>
+
+      <ol class="steps">
+        <li class="step">
+          <div class="step-num">1</div>
+          <div class="step-body">
+            <h4>دکمه <code>Get SSL (.zip)</code> را بزنید</h4>
+            <p>از نوار بالای تب Domains (یا آیکون <code>🔒</code> کنار هر رکورد) پنجره صدور گواهی را باز کنید.</p>
+          </div>
+        </li>
+        <li class="step">
+          <div class="step-num">2</div>
+          <div class="step-body">
+            <h4>انتخاب روش احراز و عبور از اوتباند</h4>
+            <ul>
+              <li><strong><code>Auto (DNS-01 then HTTP-01)</code> (پیشنهادی):</strong> اگر دامنه داخل کلادفلر یا آروان متصل در پنل باشد، رکورد <code>_acme-challenge</code> به‌طور خودکار ثبت، گواهی بدون نیاز به پورت ۸۰ صادر و رکورد موقت پاک می‌شود. در غیر این صورت از <code>HTTP-01</code> استفاده می‌کند.</li>
+              <li><strong><code>DNS-01 (CF / Arvan API)</code>:</strong> فقط از طریق API رکورد <code>TXT</code> گواهی را می‌گیرد (عالی برای دامنه‌های پشت ابر یا متصل به سرور ایران).</li>
+              <li><strong><code>HTTP-01 (Port 80)</code>:</strong> با استفاده از <code>certbot</code> / <code>acme.sh</code> روی پورت ۸۰ (دامنه باید به IP مستر اشاره کند و پورت ۸۰ آزاد باشد).</li>
+              <li><strong>مسیر جایگزین Outbound:</strong> اگر مستر داخل ایران است و به سرورهای Let's Encrypt دسترسی مستقیم ندارد، پنل به‌طور خودکار درخواست صدور گواهی را از طریق <strong>Master Outbound</strong> ارسال می‌کند.</li>
+            </ul>
+          </div>
+        </li>
+        <li class="step">
+          <div class="step-num">3</div>
+          <div class="step-body">
+            <h4>دانلود فایل <code>.zip</code> یا ارسال مستقیم به سرورها</h4>
+            <p>روی <strong><code>Issue Certificate</code></strong> کلیک کنید. پس از پایان کار، فایل‌های <code>fullchain.pem</code> و <code>privkey.pem</code> در مسیر <code>/root/cer/&lt;domain&gt;/</code> ذخیره می‌شوند و می‌توانید فایل <code>&lt;domain&gt;-cert.zip</code> را دانلود کنید یا با <strong><code>SSL Sync</code></strong> / <strong>Storage Box</strong> روی سرورهایتان بفرستید.</p>
+          </div>
+        </li>
+      </ol>
+
+      <!-- Prev / Next Pager -->
+      <nav class="pager" aria-label="ناوبری صفحات">
+        <a class="prev" href="monitoring.html">
+          <span class="pager-lbl">→ راهنمای قبلی</span>
+          <span class="pager-title">مانیتورینگ و هشدارهای آپتایم</span>
+        </a>
+        <a class="next" href="operations.html">
+          <span class="pager-lbl">راهنمای بعدی ←</span>
+          <span class="pager-title">اوتباند، ترمینال و بکاپ</span>
+        </a>
+      </nav>
+    </main>
+
+    <!-- Right On This Page TOC -->
+    <aside class="toc" aria-label="در این صفحه">
+      <div class="toc-title">در این صفحه</div>
+      <div id="toc-list"></div>
+    </aside>
+  </div>
+
+  <!-- Search Command-Palette Modal -->
+  <div class="search-modal" id="search-modal" role="dialog" aria-modal="true" aria-label="جستجو در مستندات">
+    <div class="search-dialog">
+      <div class="search-input-wrap">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+        <input type="search" class="search-input" id="search-input" placeholder="جستجو در راهنماها، موتورهای تانل، لینک‌های میرور، CLI..." autocomplete="off">
+        <button type="button" class="search-esc" id="search-close">ESC</button>
+      </div>
+      <div class="search-results" id="search-results"></div>
+    </div>
+  </div>
+
+  <script src="../assets/docs.js"></script>
+</body>
+</html>

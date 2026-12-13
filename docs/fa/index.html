@@ -1,0 +1,570 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>مستندات MControl — معرفی کلی، قابلیت‌ها و لینک‌های میرور</title>
+  <meta name="description" content="راهنمای جامع فارسی MControl: کنترل‌پلین مدیریت سرورها، تانل‌های چندموتوره، Cloud DNS، گواهی SSL، مانیتورینگ آپتایم و لینک‌های میرور ایران.">
+  <link rel="icon" type="image/svg+xml" href="../favicon.svg">
+  <script>
+    (function(){try{if(localStorage.getItem('mc_docs_theme')==='light')document.documentElement.setAttribute('data-theme','light');}catch(e){}})();
+  </script>
+  <link rel="stylesheet" href="../assets/docs.css">
+</head>
+<body>
+  <!-- Sticky Topbar -->
+  <header class="topbar">
+    <button type="button" class="menu-btn" id="menu-toggle" aria-label="باز کردن منو">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+    </button>
+    <a class="brand" href="index.html">
+      <img src="../favicon.svg" alt="لوگوی MControl">
+      <span>MControl</span>
+      <span class="brand-sub">مستندات</span>
+    </a>
+    <span class="ver-pill">v1.0.7</span>
+
+    <div class="topbar-spacer"></div>
+
+    <button type="button" class="search-trigger" id="search-open" aria-label="جستجو در مستندات">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+      <span>جستجو در مستندات...</span>
+      <kbd>Ctrl K</kbd>
+    </button>
+
+    <nav class="top-links" aria-label="لینک‌های خارجی">
+      <a class="top-link" href="#mirrors">میرورها</a>
+      <a class="top-link" href="https://github.com/htzserv/MControl" target="_blank" rel="noopener">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 22v-4a4.8 4.8 0 0 0-1-3.5c3 0 6-2 6-5.5.08-1.25-.27-2.48-1-3.5.28-1.15.28-2.35 0-3.5 0 0-1 0-3 1.5-2.64-.5-5.36-.5-8 0C6 2 5 2 5 2c-.3 1.15-.3 2.35 0 3.5A5.403 5.403 0 0 0 4 9c0 3.5 3 5.5 6 5.5-.39.49-.68 1.05-.85 1.65-.17.6-.22 1.23-.15 1.85v4"/><path d="M9 18c-4.51 2-5-2-7-2"/></svg>
+        GitHub
+      </a>
+      <a class="top-link" href="https://github.com/htzserv/MControl/releases" target="_blank" rel="noopener">نسخه‌ها</a>
+    </nav>
+
+    <a class="lang-btn" href="../index.html" title="English Version">EN</a>
+    <button type="button" class="theme-btn" id="theme-toggle" title="تغییر تم روشن / تیره" aria-label="تغییر تم">
+      <svg class="ico-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
+      <svg class="ico-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+    </button>
+  </header>
+
+  <div class="backdrop" id="backdrop" hidden></div>
+
+  <div class="layout">
+    <!-- Sidebar -->
+    <aside class="sidebar" id="sidebar" aria-label="بخش‌های مستندات">
+      <div class="nav-section">شروع کار</div>
+      <a class="nav-link active" href="index.html">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
+        معرفی، قابلیت‌ها و میرورها
+      </a>
+
+      <div class="nav-section">بخش‌های اصلی</div>
+      <a class="nav-link" href="servers.html">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="2" width="20" height="8" rx="2"/><rect x="2" y="14" width="20" height="8" rx="2"/><line x1="6" y1="6" x2="6.01" y2="6"/><line x1="6" y1="18" x2="6.01" y2="18"/></svg>
+        سرورها و افزودن نودها
+      </a>
+      <a class="nav-link" href="tunnels.html">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 3 21 3 21 8"/><line x1="4" y1="20" x2="21" y2="3"/><polyline points="21 16 21 21 16 21"/><line x1="15" y1="15" x2="21" y2="21"/><line x1="4" y1="4" x2="9" y2="9"/></svg>
+        تانل‌ها و ساخت مسیرها
+      </a>
+      <a class="nav-link" href="monitoring.html">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+        مانیتورینگ و هشدارهای آپتایم
+      </a>
+      <a class="nav-link" href="domains.html">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>
+        دامنه‌ها، DNS و گواهی SSL
+      </a>
+
+      <div class="nav-section">عملیات و مدیریت</div>
+      <a class="nav-link" href="operations.html">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/></svg>
+        اوتباند، ترمینال و بکاپ
+      </a>
+      <a class="nav-link" href="troubleshooting.html">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+        امنیت، منوی CLI و عیب‌یابی
+      </a>
+
+      <div class="sidebar-box">
+        <div class="sidebar-box-title"><span class="pulse"></span> میرور داخلی ایران فعال است</div>
+        <p>میرور پرسرعت ParsPack S3 که با هر ریلیز گیت‌هاب و باندل هسته‌ها به‌طور خودکار همگام می‌شود.</p>
+        <code>c107328.parspack.net/c107328/MControl</code>
+      </div>
+    </aside>
+
+    <!-- Main Article -->
+    <main class="doc-main">
+      <div class="hero-card">
+        <div class="hero-badges">
+          <span class="badge badge-cyan">کنترل‌پلین تک‌فایل Go</span>
+          <span class="badge badge-iran">وب‌اپ و PWA کامل</span>
+          <span class="badge badge-purple">amd64 &amp; arm64</span>
+          <span class="badge badge-amber">مجهز به میرور ایران</span>
+        </div>
+        <h1>مستندات رسمی MControl</h1>
+        <p class="lead" style="margin-bottom:0;">
+          <strong>MControl</strong> یک کنترل‌پلین متمرکز برای مدیریت سرورها، ساخت و نگهداری تانل‌های چندموتوره، تنظیم رکوردهای DNS، صدور گواهی SSL و مانیتورینگ آپتایم است. این پنل تنها روی یک <strong>سرور مستر</strong> نصب می‌شود و تمام سرورهای <strong>ایران (ورودی)</strong> و <strong>خارج (خروجی)</strong> شما را بدون نیاز به نصب هیچ‌گونه پنل یا دیتابیسی روی آن‌ها مدیریت می‌کند.
+        </p>
+        <div class="hero-actions">
+          <a class="btn btn-primary" href="#installation">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/></svg>
+            نصب سریع
+          </a>
+          <a class="btn btn-secondary" href="#mirrors">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+            لینک‌های میرور ایران
+          </a>
+          <a class="btn btn-secondary" href="servers.html">افزودن اولین سرور ←</a>
+        </div>
+      </div>
+
+      <h2 id="how-mcontrol-works">MControl چطور کار می‌کند؟</h2>
+      <p>
+        در روش‌های قدیمی برای راه‌اندازی تانل باید تک‌تک به سرورهای ایران و خارج لاگین می‌کردید، فایل‌های کانفیگ TOML و YAML را دستی ویرایش می‌کردید، بافرهای کرنل و رول‌های فایروال را می‌نوشتید و هر بار با فیلتر شدن یک IP، تمام رکوردهای DNS را یکی‌یکی تغییر می‌دادید. MControl این چرخه را به یک ساختار متمرکز و خودکار تبدیل می‌کند:
+      </p>
+
+      <div class="arch-box">
+        <div class="arch-flow">
+          <div class="arch-node is-iran">
+            <div class="arch-node-title">
+              <span>سرورهای ایران (ورودی)</span>
+              <span class="badge badge-iran">IRAN</span>
+            </div>
+            <ul>
+              <li>پذیرش پورت کاربران (<code>443</code>، <code>8443</code> و...)</li>
+              <li>اجرای <code>mcontrol-agent</code> v4.1 (Veil)</li>
+              <li>دریافت هسته‌ها از میرور ایران یا کش مستر</li>
+              <li>انتقال ترافیک روی تانل‌های رمزنگاری‌شده یا کرنل</li>
+            </ul>
+          </div>
+
+          <div class="arch-arrow">
+            <span>⇄ ترافیک تانل</span>
+            <span style="color:var(--muted); font-weight:500;">(مستقیم بین دو نود)</span>
+          </div>
+
+          <div class="arch-node is-master">
+            <div class="arch-node-title">
+              <span>سرور مستر MControl</span>
+              <span class="badge badge-cyan">CONTROL</span>
+            </div>
+            <ul>
+              <li>تک‌فایل Go + دیتابیس SQLite رمزنگاری‌شده</li>
+              <li>ارتباط امن با نودها از طریق Peer Agent یا SSH</li>
+              <li>اوتباند داخلی Xray (<code>127.0.0.1:10808</code>)</li>
+              <li>اتصال مستقیم به Cloudflare، ArvanCloud و تلگرام</li>
+            </ul>
+          </div>
+
+          <div class="arch-arrow">
+            <span>⇄ دستورات کنترل</span>
+            <span style="color:var(--muted); font-weight:500;">(TLS Pin + Veil)</span>
+          </div>
+
+          <div class="arch-node is-foreign">
+            <div class="arch-node-title">
+              <span>سرورهای خارج (خروجی)</span>
+              <span class="badge badge-foreign">FOREIGN</span>
+            </div>
+            <ul>
+              <li>میزبانی سرویس‌ها (<code>3x-ui</code>، <code>Marzban</code> و...)</li>
+              <li>اجرای <code>mcontrol-agent</code> v4.1 (Veil)</li>
+              <li>دریافت هسته‌ها از GitHub یا کش مستر</li>
+              <li>پایان‌پذیری تانل‌های معکوس، مستقیم و L3</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+
+      <div class="callout callout-tip">
+        <div class="callout-icon">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+        </div>
+        <div class="callout-body">
+          <div class="callout-title">مسیر ترافیک کاربران کاملاً مستقل از سرور مستر است</div>
+          <p>ترافیک کاربران <strong>مستقیماً</strong> بین سرور ایران و سرور خارج جابه‌جا می‌شود. بنابراین اگر پنل مستر را ریستارت یا آپدیت کنید، تانل‌های فعال شما با تمام ظرفیت و بدون یک لحظه قطعی به کارشان ادامه می‌دهند.</p>
+        </div>
+      </div>
+
+      <h2 id="core-capabilities">قابلیت‌ها و بخش‌های اصلی</h2>
+      <p>تمام ابزارها و سرویس‌های زیر داخل همان تک‌فایل <code>mcontrol</code> قرار دارند و هیچ وابستگی اضافه‌ای روی سیستم تحمیل نمی‌کنند:</p>
+
+      <div class="card-grid cols-2">
+        <a class="info-card" href="tunnels.html">
+          <div class="info-card-head">
+            <span class="info-card-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 3 21 3 21 8"/><line x1="4" y1="20" x2="21" y2="3"/><polyline points="21 16 21 21 16 21"/><line x1="15" y1="15" x2="21" y2="21"/><line x1="4" y1="4" x2="9" y2="9"/></svg></span>
+            <span class="badge badge-cyan">۷ خانواده تانل</span>
+          </div>
+          <h3>تانل‌های چندموتوره دوطرفه</h3>
+          <p>راه‌اندازی <strong>Backhaul MUX</strong>، <strong>Rathole</strong> (بیلد استاتیک <code>musl</code> + <code>rustls</code>/<code>Noise</code>/<code>WS</code>)، <strong>Backhaul Direct &amp; Failover</strong>، <strong>GOST v3</strong>، <strong>IP6GRE</strong>، <strong>GRE</strong>، <strong>Paqet</strong>، <strong>WireGuard</strong>، <strong>VXLAN</strong>، <strong>KCP</strong> و <strong>QUIC</strong> همراه با تنظیمات متعادل کرنل (<code>128 KB / 8 MB</code>)، BBR + <code>fq</code>، محدودیت حافظه <code>GOMEMLIMIT</code>، ترتیب راه‌اندازی سرور-اول و لود بالانسینگ با Virtual IP.</p>
+        </a>
+
+        <a class="info-card" href="tunnels.html#smart-tunnel">
+          <div class="info-card-head">
+            <span class="info-card-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg></span>
+            <span class="badge badge-iran">✦ SMART &amp; 🛡️ HEALER</span>
+          </div>
+          <h3>تانل هوشمند، MSmart و Auto-Healer</h3>
+          <p>تست سرعت واقعی، پینگ، جیتر و پکت‌لاس بین دو سرور در کمتر از ۶۰ ثانیه، ساخت خودکار بهترین پروتکل همراه با <strong>Auto-Switch Failover</strong> و پایش مداوم با <strong>هیلر خودکار</strong> برای رفع فوری قطعی یا نشت سوکت <code>CLOSE_WAIT</code>.</p>
+        </a>
+
+        <a class="info-card" href="servers.html">
+          <div class="info-card-head">
+            <span class="info-card-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="2" width="20" height="8" rx="2"/><rect x="2" y="14" width="20" height="8" rx="2"/><line x1="6" y1="6" x2="6.01" y2="6"/><line x1="6" y1="18" x2="6.01" y2="18"/></svg></span>
+            <span class="badge badge-purple">تعویض فوری IP</span>
+          </div>
+          <h3>مدیریت ناوگان و جایگزینی آنی IP</h3>
+          <p>تشخیص خودکار GeoIP و IPv6، نصب <strong>Peer Agent v4.1 (Veil)</strong>، ایمپورت تانل‌های موجود (Adopt) و جایگزینی IP سرور فیلترشده در چند ثانیه؛ شامل نصب سریع هسته موردنیاز، آپدیت هوشمند رکوردهای DNS، کپی فایل‌های Storage Box و بازسازی تمام تانل‌ها.</p>
+        </a>
+
+        <a class="info-card" href="domains.html">
+          <div class="info-card-head">
+            <span class="info-card-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg></span>
+            <span class="badge badge-amber">CF + Arvan + ACME</span>
+          </div>
+          <h3>کلادفلر، آروان‌کلاد و SSL تک‌کلیکی</h3>
+          <p>مدیریت یکپارچه دامنه‌های Cloudflare و ArvanCloud همراه با تشخیص خودکار سرور متصل به هر رکورد، تغییر انتخابی رکوردهای <code>A</code> بدون خراب‌کردن سایر IPها، Smart DNS Failover، هشدار انقضای دامنه و صدور خودکار گواهی <strong>Let's Encrypt</strong> با دانلود <code>.zip</code>.</p>
+        </a>
+
+        <a class="info-card" href="monitoring.html">
+          <div class="info-card-head">
+            <span class="info-card-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg></span>
+            <span class="badge badge-green">صفحه عمومی /status</span>
+          </div>
+          <h3>مانیتورینگ چندنقطه‌ای و صفحه وضعیت</h3>
+          <p>بررسی پیوسته <code>HTTP/HTTPS</code> (همراه با انقضای SSL)، <code>TCP</code>، <code>ICMP Ping</code>، <code>DNS</code> و سلامت تانل‌ها از سرور مستر، اوتباند یا سرورهای راه دور؛ به‌همراه ربات تلگرام اختصاصی (با پشتیبانی از تاپیک‌ها)، تشخیص ۵ ثانیه‌ای بازگشت اتصال و صفحه وضعیت عمومی با ۶ تم.</p>
+        </a>
+
+        <a class="info-card" href="operations.html">
+          <div class="info-card-head">
+            <span class="info-card-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/></svg></span>
+            <span class="badge badge-cyan">ابزارهای عملیات</span>
+          </div>
+          <h3>اوتباند، ترمینال وب، SFTP و Storage Box</h3>
+          <p>پروکسی داخلی Xray مستر (<code>127.0.0.1:10808</code>) با انتخاب کمترین پینگ، ترمینال وب چندتب شبیه Termius با Split View و اجرای دسته‌ای، مدیرفایل SFTP از مسیر ریشه <code>/</code>، انبار فایل Storage Box و بکاپ‌های ماژولار رمزنگاری‌شده به تلگرام.</p>
+        </a>
+      </div>
+
+      <h2 id="requirements">پیش‌نیازهای سیستم</h2>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>بخش</th>
+              <th>حداقل مشخصات</th>
+              <th>توضیحات</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>سرور مستر</strong></td>
+              <td>1 vCPU، 512 MB+ رم، 5 GB دیسک</td>
+              <td>می‌تواند هم روی سرور خارج نصب شود و هم داخل ایران (با کمک میرور ایران و اوتباند مستر).</td>
+            </tr>
+            <tr>
+              <td><strong>نودهای تانل</strong></td>
+              <td>1 vCPU، 512 MB+ رم</td>
+              <td>فقط دسترسی root از طریق SSH (پورت ۲۲ یا پورت دلخواه)؛ هیچ وب‌سرور یا دیتابیسی روی آن‌ها نصب نمی‌شود.</td>
+            </tr>
+            <tr>
+              <td><strong>توزیع لینوکس</strong></td>
+              <td>Ubuntu 20.04+، Debian 11+، AlmaLinux / Rocky / RHEL 9+</td>
+              <td>نیازمند <code>systemd</code> و <code>iptables</code> / <code>iproute2</code>. فایل‌های هسته به‌شکل استاتیک هستند و تداخل نسخه <code>GLIBC</code> ندارند.</td>
+            </tr>
+            <tr>
+              <td><strong>معماری پردازنده</strong></td>
+              <td><code>x86_64</code> (<code>amd64</code>) و <code>aarch64</code> (<code>arm64</code>)</td>
+              <td>گیت‌هاب هر دو معماری را منتشر می‌کند و میرور داخلی ParsPack تمام پکیج‌ها و باندل <code>amd64</code> را میزبانی می‌کند.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h2 id="installation">آموزش نصب</h2>
+      <p>
+        با کاربر <code>root</code> به SSH <strong>سرور مستر</strong> وصل شوید و یکی از دستورهای زیر را اجرا کنید. اگر در انتهای دستور شماره پورتی نگذارید، اسکریپت به‌طور خودکار یک پورت تصادفی بین <code>20000–55000</code> انتخاب کرده و آدرس دقیق پنل را در پایان نصب چاپ می‌کند.
+      </p>
+
+      <div class="code-tabs">
+        <div class="code-tablist" role="tablist">
+          <button type="button" class="code-tab active">میرور ایران (ParsPack S3)</button>
+          <button type="button" class="code-tab">سرور خارج (GitHub مستقیم)</button>
+          <button type="button" class="code-tab">منوی تعاملی و سوئیچ‌ها</button>
+        </div>
+
+        <!-- Tab 1: Iran Mirror -->
+        <div class="code-pane active">
+<pre><code># پیشنهادی برای مستر داخل ایران: نسخه پایدار + باندل آماده تمام هسته‌ها
+bash &lt;(curl -fsSL https://c107328.parspack.net/c107328/MControl/install.sh) --mirror --full
+
+# فقط نسخه پایدار پنل (نصب سبک و سریع)
+bash &lt;(curl -fsSL https://c107328.parspack.net/c107328/MControl/install.sh) --mirror --stable
+
+# نسخه آزمایشی (Rolling Beta)
+bash &lt;(curl -fsSL https://c107328.parspack.net/c107328/MControl/beta-latest/install.sh) --mirror --beta
+
+# نسخه آزمایشی (Beta) + باندل آماده هسته‌ها
+bash &lt;(curl -fsSL https://c107328.parspack.net/c107328/MControl/beta-latest/install.sh) --mirror --full-beta</code></pre>
+        </div>
+
+        <!-- Tab 2: GitHub Direct -->
+        <div class="code-pane">
+<pre><code># پیشنهادی برای مستر خارج: نسخه پایدار (Production)
+bash &lt;(curl -fsSL https://raw.githubusercontent.com/htzserv/MControl/main/install.sh) --direct --stable
+
+# نسخه پایدار + باندل آماده تمام هسته‌ها
+bash &lt;(curl -fsSL https://raw.githubusercontent.com/htzserv/MControl/main/install.sh) --direct --full
+
+# نسخه آزمایشی (Rolling Beta)
+bash &lt;(curl -fsSL https://raw.githubusercontent.com/htzserv/MControl/main/install.sh) --direct --beta
+
+# نسخه آزمایشی + باندل آماده هسته‌ها
+bash &lt;(curl -fsSL https://raw.githubusercontent.com/htzserv/MControl/main/install.sh) --direct --full-beta</code></pre>
+        </div>
+
+        <!-- Tab 3: Interactive & Custom Flags -->
+        <div class="code-pane">
+<pre><code># اجرای منوی تعاملی ۲ مرحله‌ای (از GitHub)
+bash &lt;(curl -fsSL https://raw.githubusercontent.com/htzserv/MControl/main/install.sh)
+
+# اجرای منوی تعاملی ۲ مرحله‌ای (از میرور ایران)
+bash &lt;(curl -fsSL https://c107328.parspack.net/c107328/MControl/install.sh)
+
+# نصب با پورت دلخواه (مثلاً 2053)
+bash &lt;(curl -fsSL https://raw.githubusercontent.com/htzserv/MControl/main/install.sh) --direct --stable 2053
+
+# دانلود یا بروزرسانی فقط باندل هسته‌های استاتیک در کش مستر
+bash &lt;(curl -fsSL https://c107328.parspack.net/c107328/MControl/install.sh) --mirror --bundle
+
+# پاک‌سازی کامل پنل قبلی و نصب مجدد (هشدار: دیتابیس و تنظیمات فعلی حذف می‌شوند)
+bash &lt;(curl -fsSL https://raw.githubusercontent.com/htzserv/MControl/main/install.sh) --wipe --direct --stable</code></pre>
+        </div>
+      </div>
+
+      <h3 id="first-time-setup">تنظیم اولیه و مسیرهای مهم پنل</h3>
+      <ol>
+        <li>آدرس چاپ‌شده <code>Panel URL</code> (مثلاً <code>http://&lt;MASTER_IP&gt;:&lt;PORT&gt;/</code>) را در مرورگر باز کنید.</li>
+        <li>در صفحه راه‌اندازی اولیه، نام کاربری و رمز عبور ادمین (حداقل ۸ کاراکتر) را تعیین کرده، پورت پنل را تایید کنید و در صورت تمایل یک <strong>مسیر مخفی وب (Secret Web Path)</strong> مثل <code>/mc_9f3a2c/</code> بسازید.</li>
+        <li>پس از اتمام راه‌اندازی، پنل به‌عنوان سرویس <code>mcontrol.service</code> در مسیر <code>/opt/mcontrol/mcontrol</code> اجرا می‌شود و دیتابیس رمزنگاری‌شده آن داخل پوشه <code>/var/lib/mcontrol/</code> ذخیره می‌گردد.</li>
+        <li>هر زمان داخل SSH دستور <code>sudo mcontrol</code> را بزنید، منوی ۱۴ گزینه‌ای مدیریت ترمینال برایتان باز می‌شود.</li>
+      </ol>
+
+      <h3 id="release-channels">آشنایی با کانال‌های انتشار و سوئیچ‌ها</h3>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>سوئیچ / حالت</th>
+              <th>چه چیزهایی نصب می‌شود؟</th>
+              <th>چه زمانی مناسب است؟</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><code>--stable</code></td>
+              <td>آخرین باینری پایدار رسمی (<code>mcontrol-linux-&lt;arch&gt;</code>) + منوی CLI (<code>mcontrol</code>).</td>
+              <td>بهترین گزینه پیش‌فرض برای سرورهای عملیاتی که پایداری در اولویت است.</td>
+            </tr>
+            <tr>
+              <td><code>--full</code></td>
+              <td>تمام موارد <code>--stable</code> به‌علاوه دانلود و کش کردن <code>mcontrol-bundle-linux-amd64.tar.gz</code> در <code>/var/lib/mcontrol/cache/bundle</code> و نصب در <code>/usr/local/bin</code>.</td>
+              <td>وقتی می‌خواهید مستر به‌صورت آفلاین و از طریق کش داخلی خود، هسته‌ها را روی سرورهای ایران نصب کند.</td>
+            </tr>
+            <tr>
+              <td><code>--beta</code> / <code>--full-beta</code></td>
+              <td>بیلد Rolling Beta (رهگیری‌شده از طریق <code>beta-meta.json</code>)، به‌صورت تکی یا همراه با باندل هسته‌ها.</td>
+              <td>برای زمانی که می‌خواهید سریع‌ترین دسترسی را به قابلیت‌ها و بهینه‌سازی‌های جدید قبل از ریلیز رسمی داشته باشید.</td>
+            </tr>
+            <tr>
+              <td><code>--bundle</code></td>
+              <td><strong>فقط</strong> باندل هسته‌ها و ابزارهای پیش‌نیاز را دانلود، با SHA-256 بررسی و در کش مستر ذخیره می‌کند (بدون دست زدن به دیتابیس و سرویس پنل).</td>
+              <td>عالی برای آپدیت کردن هسته‌های کش مستر روی یک نصب قدیمی.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <!-- ═════════════════════════════════════════════════════════════════════
+           MIRROR INFRASTRUCTURE
+           ═════════════════════════════════════════════════════════════════════ -->
+      <h2 id="mirrors">زیرساخت میرور ایران و لینک‌های رسمی</h2>
+      <p>
+        سرورهای داخل ایران معمولاً با کندی اینترنت بین‌الملل، دراپ شدن اتصال به <code>github.com</code> / <code>raw.githubusercontent.com</code>، تحریم مخازن خارجی یا اختلال مخازن <code>apt</code> مواجه می‌شوند. برای حل کامل این موضوع، MControl یک ساختار اختصاصی <strong>میرور داخلی + کش مستر</strong> دارد تا هم سرور مستر و هم تمام نودهای ایران بدون نیاز به پروکسی در چند ثانیه نصب و آپدیت شوند.
+      </p>
+
+      <h3 id="how-mirror-sync-works">سازوکار همگام‌سازی میرور چطور کار می‌کند؟</h3>
+      <ul>
+        <li><strong>همگام‌سازی خودکار CI روی ParsPack S3:</strong> هر بار که یک نسخه Stable یا Beta در GitHub Actions بیلد می‌شود، تمام باینری‌ها، اسکریپت نصب، منوی CLI، فایل‌های <code>VERSION</code> / <code>beta-meta.json</code> و چک‌سام‌های <code>.sha256</code> هم‌زمان روی میرور داخلی <strong>ParsPack S3</strong> آپلود می‌شوند.</li>
+        <li><strong>آپدیت ۶ ساعته باندل هسته‌ها:</strong> یک ورک‌فلو زمان‌بندی‌شده هر ۶ ساعت تمام مخازن اصلی را چک می‌کند — شامل <strong>Backhaul</strong>، <strong>Xray Core</strong>، <strong>Rathole</strong> (نسخه استاتیک <code>musl</code> + <code>rustls</code> با رفع باگ half-close)، <strong>Paqet</strong>، <strong>Realm</strong>، <strong>GOST v3</strong>، <strong>jq</strong>، <strong>iperf3</strong> استاتیک، <strong>Speedtest</strong>، <strong>socat</strong>، <strong>curl</strong> و <strong>unzip</strong> — و آن‌ها را در فایل <code>mcontrol-bundle-linux-amd64.tar.gz</code> همراه با <code>bundle-manifest.json</code> روی میرور قرار می‌دهد.</li>
+        <li><strong>بررسی کامل یکپارچگی با SHA-256:</strong> چه اسکریپت <code>install.sh</code> و چه آپدیتر داخلی پنل، قبل از اجرای هر فایل، هش <code>.sha256</code> آن را چک می‌کنند تا هیچ فایل ناقصی اجرا نشود.</li>
+        <li><strong>استفاده خودکار از <code>gh-proxy</code> در حالت Direct:</strong> اگر در حالت <code>--direct</code> دانلود مستقیم از گیت‌هاب تایم‌اوت بخورد، اسکریپت به‌طور خودکار از <code>https://gh-proxy.com/&lt;github-url&gt;</code> کمک می‌گیرد.</li>
+        <li><strong>توزیع داخلی مستر (<code>/_mc_dist/</code>):</strong> وقتی باندل هسته‌ها روی مستر کش شده باشد، پنل می‌تواند از طریق لینک موقت و امضاشده، هسته‌ها را مستقیماً به نودهای متصل ارسال کند؛ حتی اگر آن نود هیچ دسترسی خارجی نداشته باشد.</li>
+      </ul>
+
+      <div class="callout callout-info">
+        <div class="callout-icon">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>
+        </div>
+        <div class="callout-body">
+          <div class="callout-title">ذخیره خودکار تنظیمات میرور با <code>--mirror</code></div>
+          <p>وقتی MControl را با فلگ <code>--mirror</code> نصب می‌کنید، آدرس پایه میرور به‌طور خودکار در دیتابیس (<code>panel_mirror_url</code> و <code>iran_mirror_url</code>) ثبت می‌شود و آپدیت‌های بعدی پنل و نصب هسته روی نودهای ایران بدون نیاز به تنظیم دستی از همین میرور استفاده می‌کنند.</p>
+        </div>
+      </div>
+
+      <h3 id="mirror-base-urls">آدرس‌های پایه میرور و مخزن</h3>
+      <p>برای وارد کردن آدرس میرور در بخش <strong>Settings</strong> یا اسکریپت‌های شخصی می‌توانید با دکمه‌های <strong>کپی</strong> زیر لینک را بردارید:</p>
+
+      <h4>۱. میرور ایران — نسخه پایدار و باندل هسته‌ها (ParsPack S3)</h4>
+      <div class="url-copy-row">
+        <code>https://c107328.parspack.net/c107328/MControl</code>
+        <button type="button" class="url-mini-copy" data-copy="https://c107328.parspack.net/c107328/MControl">کپی</button>
+      </div>
+
+      <h4>۲. میرور ایران — بیلد آزمایشی Beta (ParsPack S3)</h4>
+      <div class="url-copy-row">
+        <code>https://c107328.parspack.net/c107328/MControl/beta-latest</code>
+        <button type="button" class="url-mini-copy" data-copy="https://c107328.parspack.net/c107328/MControl/beta-latest">کپی</button>
+      </div>
+
+      <h4>۳. آدرس‌های رسمی گیت‌هاب (Stable، Beta و Bundle)</h4>
+      <div class="url-copy-row">
+        <code>https://github.com/htzserv/MControl/releases/latest/download</code>
+        <button type="button" class="url-mini-copy" data-copy="https://github.com/htzserv/MControl/releases/latest/download">کپی</button>
+      </div>
+      <div class="url-copy-row">
+        <code>https://github.com/htzserv/MControl/releases/download/beta-latest</code>
+        <button type="button" class="url-mini-copy" data-copy="https://github.com/htzserv/MControl/releases/download/beta-latest">کپی</button>
+      </div>
+      <div class="url-copy-row">
+        <code>https://github.com/htzserv/MControl/releases/download/bundle-latest</code>
+        <button type="button" class="url-mini-copy" data-copy="https://github.com/htzserv/MControl/releases/download/bundle-latest">کپی</button>
+      </div>
+
+      <h3 id="direct-mirror-links">لینک‌های مستقیم فایل‌ها روی میرور ایران (<code>amd64</code>)</h3>
+      <p>تمام فایل‌های زیر روی ParsPack S3 همراه با فایل چک‌سام <code>.sha256</code> هم‌نام خود قرار دارند:</p>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>فایل / بسته</th>
+              <th>لینک مستقیم میرور ایران</th>
+              <th>کپی</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>اسکریپت نصب (Stable)</strong><br><span style="color:var(--muted); font-size:.78rem;">تعاملی و فلگ‌دار</span></td>
+              <td><code>https://c107328.parspack.net/c107328/MControl/install.sh</code></td>
+              <td><button type="button" class="url-mini-copy" data-copy="https://c107328.parspack.net/c107328/MControl/install.sh">کپی</button></td>
+            </tr>
+            <tr>
+              <td><strong>اسکریپت نصب (Beta)</strong><br><span style="color:var(--muted); font-size:.78rem;">شاخه Rolling Beta</span></td>
+              <td><code>https://c107328.parspack.net/c107328/MControl/beta-latest/install.sh</code></td>
+              <td><button type="button" class="url-mini-copy" data-copy="https://c107328.parspack.net/c107328/MControl/beta-latest/install.sh">کپی</button></td>
+            </tr>
+            <tr>
+              <td><strong>فایل اجرایی پنل (Stable)</strong><br><span style="color:var(--muted); font-size:.78rem;">باینری استاتیک Go <code>x86_64</code></span></td>
+              <td><code>https://c107328.parspack.net/c107328/MControl/mcontrol-linux-amd64</code></td>
+              <td><button type="button" class="url-mini-copy" data-copy="https://c107328.parspack.net/c107328/MControl/mcontrol-linux-amd64">کپی</button></td>
+            </tr>
+            <tr>
+              <td><strong>فایل اجرایی پنل (Beta)</strong><br><span style="color:var(--muted); font-size:.78rem;">بیلد Rolling Beta <code>x86_64</code></span></td>
+              <td><code>https://c107328.parspack.net/c107328/MControl/beta-latest/mcontrol-linux-amd64</code></td>
+              <td><button type="button" class="url-mini-copy" data-copy="https://c107328.parspack.net/c107328/MControl/beta-latest/mcontrol-linux-amd64">کپی</button></td>
+            </tr>
+            <tr>
+              <td><strong>پکیج ZIP ریلیز</strong><br><span style="color:var(--muted); font-size:.78rem;">پنل + CLI + VERSION</span></td>
+              <td><code>https://c107328.parspack.net/c107328/MControl/MControl-linux-amd64.zip</code></td>
+              <td><button type="button" class="url-mini-copy" data-copy="https://c107328.parspack.net/c107328/MControl/MControl-linux-amd64.zip">کپی</button></td>
+            </tr>
+            <tr>
+              <td><strong>باینری Peer Agent</strong><br><span style="color:var(--muted); font-size:.78rem;"><code>mcontrol-agent</code> v4.1</span></td>
+              <td><code>https://c107328.parspack.net/c107328/MControl/mcontrol-agent-linux-amd64</code></td>
+              <td><button type="button" class="url-mini-copy" data-copy="https://c107328.parspack.net/c107328/MControl/mcontrol-agent-linux-amd64">کپی</button></td>
+            </tr>
+            <tr>
+              <td><strong>اسکریپت منوی CLI</strong><br><span style="color:var(--muted); font-size:.78rem;">مسیر نصب: <code>/usr/local/bin/mcontrol</code></span></td>
+              <td><code>https://c107328.parspack.net/c107328/MControl/mcontrol-cli.sh</code></td>
+              <td><button type="button" class="url-mini-copy" data-copy="https://c107328.parspack.net/c107328/MControl/mcontrol-cli.sh">کپی</button></td>
+            </tr>
+            <tr>
+              <td><strong>باندل هسته‌های استاتیک</strong><br><span style="color:var(--muted); font-size:.78rem;">تمام ۶ هسته + ابزارهای کمکی</span></td>
+              <td><code>https://c107328.parspack.net/c107328/MControl/mcontrol-bundle-linux-amd64.tar.gz</code></td>
+              <td><button type="button" class="url-mini-copy" data-copy="https://c107328.parspack.net/c107328/MControl/mcontrol-bundle-linux-amd64.tar.gz">کپی</button></td>
+            </tr>
+            <tr>
+              <td><strong>فایل Manifest باندل</strong><br><span style="color:var(--muted); font-size:.78rem;">نسخه هسته‌ها و SHA-256</span></td>
+              <td><code>https://c107328.parspack.net/c107328/MControl/bundle-manifest.json</code></td>
+              <td><button type="button" class="url-mini-copy" data-copy="https://c107328.parspack.net/c107328/MControl/bundle-manifest.json">کپی</button></td>
+            </tr>
+            <tr>
+              <td><strong>باینری‌های مجزای هسته‌ها</strong><br><span style="color:var(--muted); font-size:.78rem;">دانلود تکی مستقیم</span></td>
+              <td>
+                <code>.../MControl/xray-linux-amd64</code><br>
+                <code>.../MControl/rathole-linux-amd64</code><br>
+                <code>.../MControl/gost-linux-amd64</code><br>
+                <code>.../MControl/curl-linux-amd64</code> و <code>unzip-linux-amd64</code>
+              </td>
+              <td><button type="button" class="url-mini-copy" data-copy="https://c107328.parspack.net/c107328/MControl/xray-linux-amd64">کپی Xray</button></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3 id="custom-mirrors">استفاده از میرور اختصاصی یا سازمانی</h3>
+      <p>
+        اگر روی سرور خودتان (با Nginx، MinIO یا S3 داخلی) یک میرور اختصاصی بالا آورده‌اید، فایل‌های پوشه <code>MControl/</code> (و در صورت نیاز <code>beta-latest/</code>) را روی آن قرار دهید و به یکی از دو روش زیر آن را به MControl معرفی کنید:
+      </p>
+      <ul>
+        <li><strong>هنگام نصب اولیه:</strong> متغیر <code>MCONTROL_MIRROR_BASE</code> را قبل از اجرای دستور نصب قرار دهید:
+<pre><code>MCONTROL_MIRROR_BASE="https://mirror.example.com/MControl" \
+  bash &lt;(curl -fsSL https://mirror.example.com/MControl/install.sh) --mirror --full</code></pre>
+        </li>
+        <li><strong>از داخل پنل وب یا SSH:</strong> در بخش <strong>Settings ➔ Panel &amp; Updates</strong> آدرس‌های <strong>Panel Mirror URL</strong> و <strong>Iran Mirror URL</strong> را وارد کنید یا از طریق SSH دستور <code>/opt/mcontrol/mcontrol -data /var/lib/mcontrol -cli-set "iran_mirror_url=https://mirror.example.com/MControl"</code> را بزنید.</li>
+      </ul>
+
+      <div class="callout callout-warn">
+        <div class="callout-icon">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+        </div>
+        <div class="callout-body">
+          <div class="callout-title">نکته درباره سرورهای <code>arm64</code> (<code>aarch64</code>)</div>
+          <p>میرور داخلی ParsPack S3 باینری‌ها و باندل‌های <code>linux-amd64</code> را میزبانی می‌کند که بیش از ۹۹٪ سرورهای مجازی KVM را پوشش می‌دهد. اگر قصد نصب روی سرورهای <code>arm64</code> (مثل Oracle Ampere یا رزبری‌پای) را دارید، از <code>--direct</code> (گیت‌هاب) استفاده کنید یا <a href="operations.html#outbound">اوتباند مستر</a> را فعال نمایید.</p>
+        </div>
+      </div>
+
+      <!-- Prev / Next Pager -->
+      <nav class="pager" aria-label="ناوبری صفحات">
+        <a class="empty" href="#" aria-hidden="true"></a>
+        <a class="next" href="servers.html">
+          <span class="pager-lbl">راهنمای بعدی ←</span>
+          <span class="pager-title">سرورها و افزودن نودها</span>
+        </a>
+      </nav>
+    </main>
+
+    <!-- Right On This Page TOC -->
+    <aside class="toc" aria-label="در این صفحه">
+      <div class="toc-title">در این صفحه</div>
+      <div id="toc-list"></div>
+    </aside>
+  </div>
+
+  <!-- Search Command-Palette Modal -->
+  <div class="search-modal" id="search-modal" role="dialog" aria-modal="true" aria-label="جستجو در مستندات">
+    <div class="search-dialog">
+      <div class="search-input-wrap">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+        <input type="search" class="search-input" id="search-input" placeholder="جستجو در راهنماها، موتورهای تانل، لینک‌های میرور، CLI..." autocomplete="off">
+        <button type="button" class="search-esc" id="search-close">ESC</button>
+      </div>
+      <div class="search-results" id="search-results"></div>
+    </div>
+  </div>
+
+  <script src="../assets/docs.js"></script>
+</body>
+</html>

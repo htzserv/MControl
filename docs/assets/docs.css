@@ -1,6 +1,12 @@
+@import url('https://cdn.jsdelivr.net/gh/rastikerdar/vazirmatn@v33.003/Vazirmatn-font-face.css');
+
 /* ═══════════════════════════════════════════════════════════════════════════
    MControl Documentation Portal — MDesign System Stylesheet
    ═══════════════════════════════════════════════════════════════════════════ */
+
+html[dir="rtl"] {
+  --font-sans: "Vazirmatn", "IRANSansX", "IRANSans", Tahoma, system-ui, -apple-system, sans-serif;
+}
 
 :root {
   --bg: #060b14;
@@ -274,6 +280,27 @@ code, pre, .mono {
 }
 html[data-theme="light"] .theme-btn .ico-sun { display: none; }
 html:not([data-theme="light"]) .theme-btn .ico-moon { display: none; }
+
+.lang-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 36px;
+  padding: 0 11px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--strong);
+  font-size: 0.8rem;
+  font-weight: 700;
+  white-space: nowrap;
+  transition: border-color 0.15s, color 0.15s, background 0.15s;
+}
+.lang-btn:hover {
+  border-color: var(--border-strong);
+  color: var(--accent);
+  text-decoration: none;
+}
 
 /* ── Main 3-Column Layout ────────────────────────────────────────────────── */
 .layout {
@@ -1266,5 +1293,99 @@ tbody tr:hover td {
   }
   .pager a.next {
     text-align: left;
+  }
+}
+
+/* ── RTL (Persian / فارسی) Layout & Typography Support ─────────────────────── */
+html[dir="rtl"] body {
+  line-height: 1.82;
+}
+html[dir="rtl"] .search-trigger span {
+  text-align: right;
+}
+html[dir="rtl"] .sidebar {
+  border-right: 0;
+  border-left: 1px solid var(--border);
+}
+html[dir="rtl"] .doc-main h2 .anchor-link,
+html[dir="rtl"] .doc-main h3 .anchor-link {
+  margin-left: 0;
+  margin-right: 8px;
+}
+html[dir="rtl"] .doc-main ul,
+html[dir="rtl"] .doc-main ol {
+  padding-left: 0;
+  padding-right: 1.4em;
+}
+html[dir="rtl"] pre,
+html[dir="rtl"] code,
+html[dir="rtl"] .url-copy-row,
+html[dir="rtl"] .url-copy-row code,
+html[dir="rtl"] .sidebar-box code,
+html[dir="rtl"] .mono,
+html[dir="rtl"] .search-trigger kbd {
+  direction: ltr;
+  text-align: left;
+  unicode-bidi: isolate;
+}
+html[dir="rtl"] .copy-btn {
+  right: 9px;
+  left: auto;
+}
+html[dir="rtl"] .callout {
+  border-left: 1px solid var(--border);
+  border-right-width: 4px;
+}
+html[dir="rtl"] .callout-info { border-right-color: var(--accent); }
+html[dir="rtl"] .callout-tip { border-right-color: var(--green); }
+html[dir="rtl"] .callout-warn { border-right-color: var(--amber); }
+html[dir="rtl"] .callout-danger { border-right-color: var(--red); }
+html[dir="rtl"] .arch-node ul {
+  padding-left: 0;
+  padding-right: 16px;
+}
+html[dir="rtl"] th,
+html[dir="rtl"] td {
+  text-align: right;
+}
+html[dir="rtl"] .pager a.next {
+  text-align: left;
+}
+html[dir="rtl"] .toc {
+  padding: 38px 8px 40px 20px;
+}
+html[dir="rtl"] .toc-title {
+  padding-left: 0;
+  padding-right: 10px;
+}
+html[dir="rtl"] .toc ul {
+  border-left: 0;
+  border-right: 1px solid var(--border);
+}
+html[dir="rtl"] .toc a {
+  padding: 5px 12px 5px 10px;
+  margin-left: 0;
+  margin-right: -1px;
+  border-left: 0;
+  border-right: 2px solid transparent;
+}
+html[dir="rtl"] .toc a.toc-h3 {
+  padding-left: 10px;
+  padding-right: 22px;
+}
+html[dir="rtl"] .toc a.active {
+  border-right-color: var(--accent);
+}
+@media (max-width: 880px) {
+  html[dir="rtl"] .sidebar {
+    left: auto;
+    right: 0;
+    transform: translateX(100%);
+  }
+  html[dir="rtl"] .sidebar.open {
+    transform: translateX(0);
+  }
+  html[dir="rtl"] .pager a.next {
+    text-align: right;
   }
 }

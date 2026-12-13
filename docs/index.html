@@ -22,7 +22,7 @@
       <span>MControl</span>
       <span class="brand-sub">Docs</span>
     </a>
-    <span class="ver-pill">v1.0.6</span>
+    <span class="ver-pill">v1.0.7</span>
 
     <div class="topbar-spacer"></div>
 
@@ -41,6 +41,7 @@
       <a class="top-link" href="https://github.com/htzserv/MControl/releases" target="_blank" rel="noopener">Releases</a>
     </nav>
 
+    <a class="lang-btn" href="fa/index.html" title="نسخه فارسی">فارسی</a>
     <button type="button" class="theme-btn" id="theme-toggle" title="Toggle Dark / Light theme" aria-label="Toggle theme">
       <svg class="ico-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
       <svg class="ico-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
@@ -197,7 +198,7 @@
             <span class="badge badge-cyan">7 Engine Families</span>
           </div>
           <h3>Multi-Engine 2-Sided Tunnels</h3>
-          <p>Deploy <strong>Backhaul MUX</strong>, <strong>Rathole</strong> (static <code>musl</code> + <code>rustls</code>/<code>Noise</code>/<code>WS</code>), <strong>Backhaul Direct &amp; Failover</strong>, <strong>GOST v3</strong>, <strong>IP6GRE</strong>, <strong>GRE</strong>, <strong>Paqet</strong> (raw TCP-flag KCP), <strong>WireGuard</strong>, <strong>VXLAN</strong>, <strong>KCP</strong>, and <strong>QUIC</strong> with automatic 32 MB BBR + <code>fq</code> kernel tuning and Virtual IP (<code>vIP</code>) load balancing.</p>
+          <p>Deploy <strong>Backhaul MUX</strong>, <strong>Rathole</strong> (static <code>musl</code> + <code>rustls</code>/<code>Noise</code>/<code>WS</code>), <strong>Backhaul Direct &amp; Failover</strong>, <strong>GOST v3</strong>, <strong>IP6GRE</strong>, <strong>GRE</strong>, <strong>Paqet</strong> (raw TCP-flag KCP), <strong>WireGuard</strong>, <strong>VXLAN</strong>, <strong>KCP</strong>, and <strong>QUIC</strong> with right-sized <code>128 KB / 8 MB</code> BBR + <code>fq</code> kernel tuning, dynamic <code>GOMEMLIMIT</code>, server-first ordering, and Virtual IP (<code>vIP</code>) load balancing.</p>
         </a>
 
         <a class="info-card" href="tunnels.html#smart-tunnel">
@@ -373,7 +374,7 @@ bash &lt;(curl -fsSL https://raw.githubusercontent.com/htzserv/MControl/main/ins
             </tr>
             <tr>
               <td><code>--beta</code> / <code>--full-beta</code></td>
-              <td>Rolling Beta build (<code>v1.0.6.x · Beta #&lt;build&gt;</code>) tracked via <code>beta-meta.json</code>, optionally paired with the static engines bundle.</td>
+              <td>Rolling Beta build (<code>v1.0.7.x · Beta #&lt;build&gt;</code>) tracked via <code>beta-meta.json</code>, optionally paired with the static engines bundle.</td>
               <td>Best when you want immediate access to new engines, UI refinements, and hotfixes between major tags.</td>
             </tr>
             <tr>

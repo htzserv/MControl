@@ -1,0 +1,277 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>امنیت، منوی CLI و عیب‌یابی — مستندات MControl</title>
+  <meta name="description" content="راهنمای کامل امن‌سازی پنل MControl، حساب‌های محدود Viewer/Operator، منوی ۱۴ گزینه‌ای sudo mcontrol در SSH و راه‌حل مشکلات رایج.">
+  <link rel="icon" type="image/svg+xml" href="../favicon.svg">
+  <script>
+    (function(){try{if(localStorage.getItem('mc_docs_theme')==='light')document.documentElement.setAttribute('data-theme','light');}catch(e){}})();
+  </script>
+  <link rel="stylesheet" href="../assets/docs.css">
+</head>
+<body>
+  <!-- Sticky Topbar -->
+  <header class="topbar">
+    <button type="button" class="menu-btn" id="menu-toggle" aria-label="باز کردن منو">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+    </button>
+    <a class="brand" href="index.html">
+      <img src="../favicon.svg" alt="لوگوی MControl">
+      <span>MControl</span>
+      <span class="brand-sub">مستندات</span>
+    </a>
+    <span class="ver-pill">v1.0.7</span>
+
+    <div class="topbar-spacer"></div>
+
+    <button type="button" class="search-trigger" id="search-open" aria-label="جستجو در مستندات">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+      <span>جستجو در مستندات...</span>
+      <kbd>Ctrl K</kbd>
+    </button>
+
+    <nav class="top-links" aria-label="لینک‌های خارجی">
+      <a class="top-link" href="index.html#mirrors">میرورها</a>
+      <a class="top-link" href="https://github.com/htzserv/MControl" target="_blank" rel="noopener">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 22v-4a4.8 4.8 0 0 0-1-3.5c3 0 6-2 6-5.5.08-1.25-.27-2.48-1-3.5.28-1.15.28-2.35 0-3.5 0 0-1 0-3 1.5-2.64-.5-5.36-.5-8 0C6 2 5 2 5 2c-.3 1.15-.3 2.35 0 3.5A5.403 5.403 0 0 0 4 9c0 3.5 3 5.5 6 5.5-.39.49-.68 1.05-.85 1.65-.17.6-.22 1.23-.15 1.85v4"/><path d="M9 18c-4.51 2-5-2-7-2"/></svg>
+        GitHub
+      </a>
+      <a class="top-link" href="https://github.com/htzserv/MControl/releases" target="_blank" rel="noopener">نسخه‌ها</a>
+    </nav>
+
+    <a class="lang-btn" href="../troubleshooting.html" title="English Version">EN</a>
+    <button type="button" class="theme-btn" id="theme-toggle" title="تغییر تم روشن / تیره" aria-label="تغییر تم">
+      <svg class="ico-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
+      <svg class="ico-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+    </button>
+  </header>
+
+  <div class="backdrop" id="backdrop" hidden></div>
+
+  <div class="layout">
+    <!-- Sidebar -->
+    <aside class="sidebar" id="sidebar" aria-label="بخش‌های مستندات">
+      <div class="nav-section">شروع کار</div>
+      <a class="nav-link" href="index.html">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
+        معرفی، قابلیت‌ها و میرورها
+      </a>
+
+      <div class="nav-section">بخش‌های اصلی</div>
+      <a class="nav-link" href="servers.html">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="2" width="20" height="8" rx="2"/><rect x="2" y="14" width="20" height="8" rx="2"/><line x1="6" y1="6" x2="6.01" y2="6"/><line x1="6" y1="18" x2="6.01" y2="18"/></svg>
+        سرورها و افزودن نودها
+      </a>
+      <a class="nav-link" href="tunnels.html">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 3 21 3 21 8"/><line x1="4" y1="20" x2="21" y2="3"/><polyline points="21 16 21 21 16 21"/><line x1="15" y1="15" x2="21" y2="21"/><line x1="4" y1="4" x2="9" y2="9"/></svg>
+        تانل‌ها و ساخت مسیرها
+      </a>
+      <a class="nav-link" href="monitoring.html">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+        مانیتورینگ و هشدارهای آپتایم
+      </a>
+      <a class="nav-link" href="domains.html">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>
+        دامنه‌ها، DNS و گواهی SSL
+      </a>
+
+      <div class="nav-section">عملیات و مدیریت</div>
+      <a class="nav-link" href="operations.html">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/></svg>
+        اوتباند، ترمینال و بکاپ
+      </a>
+      <a class="nav-link active" href="troubleshooting.html">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+        امنیت، منوی CLI و عیب‌یابی
+      </a>
+
+      <div class="sidebar-box">
+        <div class="sidebar-box-title"><span class="pulse"></span> میرور داخلی ایران فعال است</div>
+        <p>میرور پرسرعت ParsPack S3 که با هر ریلیز گیت‌هاب و باندل هسته‌ها به‌طور خودکار همگام می‌شود.</p>
+        <code>c107328.parspack.net/c107328/MControl</code>
+      </div>
+    </aside>
+
+    <!-- Main Article -->
+    <main class="doc-main">
+      <div class="eyebrow">مدیریت سیستم • امنیت و عیب‌یابی</div>
+      <h1>امنیت، منوی CLI و عیب‌یابی</h1>
+      <p class="lead">
+        از آن‌جایی که سرور مستر به کل ناوگان سرورها و دامنه‌های شما دسترسی دارد، بهتر است بلافاصله پس از نصب لایه‌های امنیتی پنل را فعال کنید و در صورت بروز هرگونه خطای شبکه از منوی <code>mcontrol</code> در SSH و راهنمای عیب‌یابی زیر کمک بگیرید.
+      </p>
+
+      <h2 id="security-hardening">سخت‌سازی امنیتی پنل و سطوح دسترسی (RBAC)</h2>
+      <p>
+        MControl به‌طور پیش‌فرض هدرهای سخت‌گیرانه <code>CSP</code>، دستور <code>noindex, nofollow</code>، هش bcrypt برای رمزها، توکن‌های ۱۲ ساعته HMAC و رمزنگاری دیتابیس با <code>AES-256-GCM</code> (بر پایه <code>/var/lib/mcontrol/.secret.key</code>) را اعمال می‌کند. برای امنیت بیشتر روی سرورهای عملیاتی، این ۵ لایه را در <strong>Settings</strong> روشن کنید:
+      </p>
+      <ol>
+        <li><strong>فعال‌سازی HTTPS / TLS پنل:</strong> یک گواهی برای دامنه پنل از بخش <a href="domains.html#ssl-certificates">Domains ➔ Get SSL</a> بگیرید یا فایل گواهی را در تنظیمات آپلود کنید تا پنل روی HTTPS باز شود.</li>
+        <li><strong>مسیر مخفی وب (Secret Web Path — <code>/mc_.../</code>):</strong> یک پیشوند ۳ تا ۴۸ کاراکتری غیرقابل حدس (مثل <code>/mc_a91f4e/</code>) تنظیم کنید تا هر اسکنر یا درخواستی روی مسیر اصلی <code>/</code> مستقیماً با خطای <code>404 Not Found</code> روبه‌رو شود.</li>
+        <li><strong>محدودیت دامنه (Strict Listen Domain):</strong> پنل را به ساب‌دامین خودتان (مثلاً <code>panel.yourdomain.com</code>) ببندید و حالت <strong>Strict Domain</strong> را فعال کنید تا باز کردن مستقیم پنل با IP مسدود گردد.</li>
+        <li><strong>تایید دو مرحله‌ای (TOTP 2FA):</strong> بارکد را با Google Authenticator، 2FAS یا Bitwarden اسکن کنید. در کنار محدودکننده خودکار ورود (بعد از ۵ بار رمز اشتباه تا ۱۵ دقیقه بلاک می‌شود)، امنیت ورود در برابر حملات Brute-Force کامل می‌شود.</li>
+        <li><strong>حساب‌های محدود <code>Viewer / Operator</code> و Audit Log:</strong> در <strong>Settings ➔ Operations</strong> به جای دادن دسترسی ادمین اصلی به همکاران یا پشتیبان‌ها، یک حساب محدود بسازید:
+          <ul>
+            <li><strong><code>Viewer (فقط مشاهده)</code>:</strong> فقط می‌تواند داشبورد، وضعیت سرورها و تانل‌ها را ببیند و اجازه هیچ تغییری ندارد.</li>
+            <li><strong><code>Operator (اپراتور)</code>:</strong> می‌تواند تانل‌ها را ریستارت یا پینگ بگیرد و عملیات روتین انجام دهد، اما اجازه حذف سرور، ورود به ترمینال روت یا تغییر تنظیمات امنیتی را ندارد.</li>
+            <li>تمام تغییرات انجام‌شده در پنل همراه با نام کاربر و زمان دقیق در <strong>Audit Log</strong> ثبت می‌شوند.</li>
+          </ul>
+        </li>
+      </ol>
+
+      <h2 id="cli-reference">منوی ۱۴ گزینه‌ای <code>mcontrol</code> در ترمینال SSH</h2>
+      <p>
+        در SSH سرور مستر دستور <code>sudo mcontrol</code> را بزنید تا منوی مدیریتی باز شود. تمام عملیات تغییر رمز، تنظیمات دیتابیس و ریست امنیتی با دستورات بومی خود <code>/opt/mcontrol/mcontrol</code> انجام می‌شوند و نیازی به ابزار جانبی ندارند:
+      </p>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>شماره</th>
+              <th>عملکرد در منو</th>
+              <th>توضیح</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><code>[1] – [3]</code></td>
+              <td><strong>Restart / Start / Stop سرویس</strong></td>
+              <td>کنترل سرویس <code>mcontrol.service</code> بدون ایجاد کوچک‌ترین وقفه‌ای در تانل‌های فعال سرورها.</td>
+            </tr>
+            <tr>
+              <td><code>[4]</code></td>
+              <td><strong>مشاهده لاگ‌های سرویس</strong></td>
+              <td>نمایش ۴۰ خط آخر <code>journalctl -u mcontrol.service</code>.</td>
+            </tr>
+            <tr>
+              <td><code>[5]</code></td>
+              <td><strong>نمایش تنظیمات فعلی (بدون اطلاعات محرمانه)</strong></td>
+              <td>نمایش کانال فعال (<code>Stable</code> / <code>Beta #</code>)، آدرس دقیق پنل، پورت، مسیر مخفی، دامنه، وضعیت TLS/2FA و آدرس‌های میرور.</td>
+            </tr>
+            <tr>
+              <td><code>[6]</code></td>
+              <td><strong>تغییر پورت پنل</strong></td>
+              <td>آپدیت پورت هم در SQLite و هم در فایل <code>mcontrol.service</code> و ریستارت خودکار پنل.</td>
+            </tr>
+            <tr>
+              <td><code>[7]</code></td>
+              <td><strong>تغییر مسیر مخفی وب (Web Path)</strong></td>
+              <td>تعیین پیشوند جدید (۳ تا ۴۸ کاراکتر) و ریستارت سرویس.</td>
+            </tr>
+            <tr>
+              <td><code>[8]</code></td>
+              <td><strong>غیرفعال‌سازی اضطراری 2FA</strong></td>
+              <td>خاموش کردن آنی تایید دو مرحله‌ای در صورتی که گوشی یا اپ احراز هویت خود را گم کرده باشید.</td>
+            </tr>
+            <tr>
+              <td><code>[9]</code></td>
+              <td><strong>غیرفعال‌سازی HTTPS</strong></td>
+              <td>حذف فایل‌های <code>tls.crt</code> / <code>tls.key</code> و برگرداندن پنل به HTTP معمولی.</td>
+            </tr>
+            <tr>
+              <td><code>[10]</code></td>
+              <td><strong>بکاپ کامل دیتابیس در SSH</strong></td>
+              <td>ساخت فایل آرشیو زمان‌بندی‌شده در <code>/root/mcontrol-backup-YYYYMMDD-HHMMSS.tar.gz</code>.</td>
+            </tr>
+            <tr>
+              <td><code>[11]</code></td>
+              <td><strong>تغییر نام کاربری و رمز عبور ادمین</strong></td>
+              <td>آپدیت رمز با هش bcrypt و ابطال فوری تمام نشست‌های باز مرورگرها.</td>
+            </tr>
+            <tr>
+              <td><code>[12]</code></td>
+              <td><strong>ریست تنظیمات دسترسی وب</strong></td>
+              <td>پاک کردن <code>listen_domain</code>، <code>strict_domain</code>، <code>web_path</code>، <code>2FA</code> و TLS برای باز کردن فوری پنل روی IP مستقیم.</td>
+            </tr>
+            <tr>
+              <td><code>[13]</code></td>
+              <td><strong>آپدیت پنل (Stable / Beta)</strong></td>
+              <td>امکان انتخاب و آپدیت از <code>[1] Stable — میرور ایران</code>، <code>[2] Stable — گیت‌هاب</code>، <code>[3] Beta — میرور ایران</code> یا <code>[4] Beta — گیت‌هاب</code> همراه با چک SHA-256 و بازگشت خودکار در صورت خطا.</td>
+            </tr>
+            <tr>
+              <td><code>[14]</code></td>
+              <td><strong>حذف کامل MControl</strong></td>
+              <td>توقف و پاک‌سازی کامل سرویس‌ها، پوشه <code>/opt/mcontrol</code> و <code>/var/lib/mcontrol</code> پس از تایید شما.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h2 id="runbook">عیب‌یابی خطاهای متداول</h2>
+
+      <h3 id="fix-locked-out">۱. پنل باز نمی‌شود یا نمی‌توانید لاگین کنید</h3>
+      <ul>
+        <li><strong>فراموشی رمز عبور یا گم‌شدن گوشی 2FA:</strong> با SSH به مستر وصل شوید، <code>sudo mcontrol</code> بزنید و گزینه <code>[11]</code> (تغییر نام کاربری/رمز) یا <code>[8]</code> (غیرفعال کردن 2FA) را انتخاب کنید.</li>
+        <li><strong>خطای <code>404 Not Found</code> یا خطای گواهی مرورگر:</strong> با گزینه <code>[5] Show Settings</code> آدرس دقیق پنل و مسیر مخفی را ببینید. اگر DNS یا گواهی تغییر کرده، گزینه <code>[12] Reset Panel Settings</code> دسترسی عادی <code>http://&lt;IP&gt;:&lt;PORT&gt;/</code> را برمی‌گرداند.</li>
+        <li><strong>تایم‌اوت روی پورت پنل:</strong> وضعیت سرویس را با <code>systemctl is-active mcontrol.service</code> چک کرده و مطمئن شوید پورت در فایروال سرور یا پنل دیتاسنتر باز است.</li>
+      </ul>
+
+      <h3 id="fix-iran-master-blocked">۲. مستر داخل ایران نمی‌تواند سرور خارج اضافه کند، کلادفلر را سینک کند یا SSL بگیرد</h3>
+      <ul>
+        <li><strong>علت:</strong> محدودیت یا اختلال مسیر شبکه روی سرور ایران مانع ارتباط مستقیم با پورت SSH خارج، <code>api.cloudflare.com</code>، گیت‌هاب یا Let's Encrypt می‌شود.</li>
+        <li><strong>راه‌حل:</strong>
+          <ol>
+            <li>مستر را روی <strong>میرور داخلی ParsPack</strong> بگذارید (<code>sudo mcontrol</code> ➔ <code>[13]</code> ➔ گزینه <code>1</code> یا <code>3</code>؛ یا نصب آفلاین باندل با دستور <code>bash &lt;(curl -fsSL https://c107328.parspack.net/c107328/MControl/install.sh) --mirror --bundle</code>).</li>
+            <li>در بخش <a href="operations.html#outbound">Master Outbound (<code>127.0.0.1:10808</code>)</a> یک کانفیگ یا سابسکریپشن سالم ثبت کنید و تیک استفاده اوتباند را برای <strong>Foreign Servers</strong>، <strong>GitHub</strong>، <strong>Cloudflare</strong> و <strong>Telegram</strong> روشن کنید.</li>
+            <li>موقع افزودن سرور خارج، گزینه <em>Connection Route from Master</em> را روی <strong><code>Via Master Outbound (Xray)</code></strong> بگذارید.</li>
+          </ol>
+        </li>
+      </ul>
+
+      <h3 id="fix-host-key-changed">۳. روی کارت سرور خطای <code>HOST KEY CHANGED</code> نمایش داده می‌شود</h3>
+      <ul>
+        <li><strong>علت:</strong> سیستم‌عامل سرور مقصد ریبولد (Reinstall) شده یا IP آن به ماشین دیگری منتقل شده و کلید SSH تغییر کرده است.</li>
+        <li><strong>راه‌حل:</strong> اگر خودتان سرور را ریبولد کرده‌اید، روی کارت سرور وارد <strong>Setup ➔ <code>Rebuilt / Re-pair</code></strong> شوید، پسورد جدید SSH را وارد کنید و روی <strong><code>Trust Key, Re-pair &amp; Recover</code></strong> کلیک کنید. کلید جدید تایید و تمام هسته‌ها و تانل‌های قبلی آن سرور خودکار برمی‌گردند.</li>
+      </ul>
+
+      <h3 id="fix-tunnel-disconnected">۴. تانل روی وضعیت <code>DISCONNECTED</code> است</h3>
+      <ul>
+        <li><strong>بسته بودن پورت کنترل یا فیلترینگ DPI:</strong> مطمئن شوید پورت کنترل تانل روی سرور لیسنر (مثلاً در Security Group هتزنر، آروان یا فایروال UFW) باز است. اگر DPI ترافیک ساده <code>TCP</code> یا <code>UDP</code> را می‌بندد، با <strong>MSmart Benchmark</strong> تانل را روی ترنسپورت‌های ضد-DPI مثل <code>Backhaul XHTTPSMUX</code>، <code>Backhaul REALITYMUX</code>، <code>Backhaul TLSMUX</code>، <code>Rathole Noise / TLS</code> یا <code>Paqet</code> بگذارید.</li>
+        <li><strong>عدم تطابق نسخه هسته‌ها یا تنظیمات قدیمی:</strong> از تب Overview دکمه <strong><code>Fresh Install Engines</code></strong> را بزنید و سپس روی تانل یک بار <strong>Update / Restart</strong> بزنید تا باینری‌ها و تنظیمات ضدقطعی کرنل روی هر دو سرور یکسان بنشینند.</li>
+        <li><strong>انتخاب IPv6 روی سروری که روت IPv6 سالم ندارد:</strong> پینگ دوطرفه مرحله دوم ویرایش تانل را چک کنید؛ اگر IPv6 پکت‌لاس دارد حالت را روی <code>v4</code> بگذارید.</li>
+      </ul>
+
+      <h3 id="fix-connected-no-traffic">۵. تانل <code>CONNECTED</code> است اما اینترنت کاربران از آن رد نمی‌شود</h3>
+      <ul>
+        <li><strong>سرویس مقصد روی پورت فوروارد لیسن نمی‌کند:</strong> روی سرور خارج مطمئن شوید <code>3x-ui</code> یا <code>Marzban</code> دقیقاً روی همان پورت و IP موردانتظار گوش می‌دهد. بهتر است در تنظیمات تانل دکمه <strong><code>⚡ Sync 3x-ui / Marzban</code></strong> را بزنید تا پورت‌ها دقیقاً مطابق اینباندهای فعال تنظیم شوند.</li>
+        <li><strong>تنظیم نادرست آدرس کانفیگ کاربر یا پورت ابر کلادفلر:</strong> در کانفیگ کاربر باید <strong>IP سرور ایران</strong> (یا ساب‌دامین <strong>DNS Only</strong> متصل به ایران) همراه با پورت فورواردشده قرار بگیرد. اگر از ابر نارنجی کلادفلر استفاده می‌کنید، فقط پورت‌های استاندارد وب مثل <code>443</code>، <code>8443</code>، <code>2053</code>، <code>2083</code>، <code>2087</code> و <code>2096</code> کار می‌کنند.</li>
+        <li><strong>خطای MTU در تانل‌های کرنل (<code>GRE</code> / <code>IP6GRE</code> / <code>VXLAN</code> / <code>WireGuard</code>):</strong> اگر پینگ برقرار است اما صفحات وب یا TLS باز نمی‌شوند، وارد ویرایش تانل شوید و <strong>Kernel MTU</strong> را کمی پایین‌تر بیاورید (مثلاً <code>1380</code> یا <code>1360</code>) یا از دکمه <strong><code>PMTU</code></strong> استفاده کنید.</li>
+      </ul>
+
+      <!-- Prev / Next Pager -->
+      <nav class="pager" aria-label="ناوبری صفحات">
+        <a class="prev" href="operations.html">
+          <span class="pager-lbl">→ راهنمای قبلی</span>
+          <span class="pager-title">اوتباند، ترمینال و بکاپ</span>
+        </a>
+        <a class="next" href="index.html">
+          <span class="pager-lbl">بازگشت به ابتدا ↺</span>
+          <span class="pager-title">معرفی، قابلیت‌ها و میرورها</span>
+        </a>
+      </nav>
+    </main>
+
+    <!-- Right On This Page TOC -->
+    <aside class="toc" aria-label="در این صفحه">
+      <div class="toc-title">در این صفحه</div>
+      <div id="toc-list"></div>
+    </aside>
+  </div>
+
+  <!-- Search Command-Palette Modal -->
+  <div class="search-modal" id="search-modal" role="dialog" aria-modal="true" aria-label="جستجو در مستندات">
+    <div class="search-dialog">
+      <div class="search-input-wrap">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+        <input type="search" class="search-input" id="search-input" placeholder="جستجو در راهنماها، موتورهای تانل، لینک‌های میرور، CLI..." autocomplete="off">
+        <button type="button" class="search-esc" id="search-close">ESC</button>
+      </div>
+      <div class="search-results" id="search-results"></div>
+    </div>
+  </div>
+
+  <script src="../assets/docs.js"></script>
+</body>
+</html>

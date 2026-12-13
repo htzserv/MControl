@@ -22,7 +22,7 @@
       <span>MControl</span>
       <span class="brand-sub">Docs</span>
     </a>
-    <span class="ver-pill">v1.0.6</span>
+    <span class="ver-pill">v1.0.7</span>
 
     <div class="topbar-spacer"></div>
 
@@ -41,6 +41,7 @@
       <a class="top-link" href="https://github.com/htzserv/MControl/releases" target="_blank" rel="noopener">Releases</a>
     </nav>
 
+    <a class="lang-btn" href="fa/monitoring.html" title="نسخه فارسی">فارسی</a>
     <button type="button" class="theme-btn" id="theme-toggle" title="Toggle Dark / Light theme" aria-label="Toggle theme">
       <svg class="ico-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
       <svg class="ico-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
@@ -230,7 +231,7 @@
             <ul>
               <li><strong>Check Interval:</strong> Enter any interval in seconds or minutes, or click a quick preset chip (<code>3s</code>, <code>5s</code>, <code>10s</code>, <code>30s</code>, <code>1m</code>, <code>5m</code>).</li>
               <li><strong>Probe From (Multi-Point):</strong> Choose <em>where</em> the check executes from (explained in detail below).</li>
-              <li><strong>Retries (<code>1–20</code>):</strong> Number of consecutive failed checks required before marking the monitor <code>DOWN</code> and firing an outage alert (prevents false alarms from single-packet blips).</li>
+              <li><strong>Retries (<code>1–20</code>) &amp; 5s Fast Recovery:</strong> Number of consecutive failed checks required before marking the monitor <code>DOWN</code> and firing an outage alert (preventing false alarms from brief packet blips). Once a monitor goes <code>DOWN</code>, MControl automatically accelerates polling to <strong>5 seconds</strong> to notify you the moment it comes back online.</li>
             </ul>
           </div>
         </li>
@@ -281,6 +282,7 @@
         <li>Check <strong>Enable Dedicated Uptime Telegram Notifications</strong>.</li>
         <li>Paste your <strong>Dedicated Bot Token</strong> (from <code>@BotFather</code>) and target <strong>Chat ID / Channel ID</strong> (e.g. <code>-1001234567890</code>).</li>
         <li><strong>Forum Topic ID (Optional):</strong> If you use a Telegram Supergroup with Topics enabled, enter the numeric thread ID (leave <code>0</code> for standard chats/channels) to route all uptime, SSL expiry, and latency alerts cleanly into one topic.</li>
+        <li><strong>Compact Alert Format:</strong> Telegram notifications stay clean and scannable at a glance (<code>🔴 &lt;Flag + Name&gt; — DOWN</code> / <code>🟢 &lt;Flag + Name&gt; — UP</code>) without cluttering your channel with raw targets or latency noise.</li>
         <li>Enable <strong>Warn before SSL expiry</strong> (default <code>7</code> days) and click <strong><code>Send Test Alert</code></strong> to verify delivery—if Telegram is blocked on an Iran Master, MControl automatically routes the message through Master Outbound.</li>
       </ol>
 

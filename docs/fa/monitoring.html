@@ -1,0 +1,330 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>مانیتورینگ و هشدارهای آپتایم — مستندات MControl</title>
+  <meta name="description" content="راهنمای جامع مانیتورینگ در MControl: وضعیت زنده سرور مستر، نمودارهای ۱ ساعت تا ۷ روزه، مانیتورهای HTTP/TCP/Ping/DNS/Tunnel، تست چندنقطه‌ای، اعلان تلگرام و صفحه عمومی وضعیت.">
+  <link rel="icon" type="image/svg+xml" href="../favicon.svg">
+  <script>
+    (function(){try{if(localStorage.getItem('mc_docs_theme')==='light')document.documentElement.setAttribute('data-theme','light');}catch(e){}})();
+  </script>
+  <link rel="stylesheet" href="../assets/docs.css">
+</head>
+<body>
+  <!-- Sticky Topbar -->
+  <header class="topbar">
+    <button type="button" class="menu-btn" id="menu-toggle" aria-label="باز کردن منو">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+    </button>
+    <a class="brand" href="index.html">
+      <img src="../favicon.svg" alt="لوگوی MControl">
+      <span>MControl</span>
+      <span class="brand-sub">مستندات</span>
+    </a>
+    <span class="ver-pill">v1.0.7</span>
+
+    <div class="topbar-spacer"></div>
+
+    <button type="button" class="search-trigger" id="search-open" aria-label="جستجو در مستندات">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+      <span>جستجو در مستندات...</span>
+      <kbd>Ctrl K</kbd>
+    </button>
+
+    <nav class="top-links" aria-label="لینک‌های خارجی">
+      <a class="top-link" href="index.html#mirrors">میرورها</a>
+      <a class="top-link" href="https://github.com/htzserv/MControl" target="_blank" rel="noopener">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 22v-4a4.8 4.8 0 0 0-1-3.5c3 0 6-2 6-5.5.08-1.25-.27-2.48-1-3.5.28-1.15.28-2.35 0-3.5 0 0-1 0-3 1.5-2.64-.5-5.36-.5-8 0C6 2 5 2 5 2c-.3 1.15-.3 2.35 0 3.5A5.403 5.403 0 0 0 4 9c0 3.5 3 5.5 6 5.5-.39.49-.68 1.05-.85 1.65-.17.6-.22 1.23-.15 1.85v4"/><path d="M9 18c-4.51 2-5-2-7-2"/></svg>
+        GitHub
+      </a>
+      <a class="top-link" href="https://github.com/htzserv/MControl/releases" target="_blank" rel="noopener">نسخه‌ها</a>
+    </nav>
+
+    <a class="lang-btn" href="../monitoring.html" title="English Version">EN</a>
+    <button type="button" class="theme-btn" id="theme-toggle" title="تغییر تم روشن / تیره" aria-label="تغییر تم">
+      <svg class="ico-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
+      <svg class="ico-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+    </button>
+  </header>
+
+  <div class="backdrop" id="backdrop" hidden></div>
+
+  <div class="layout">
+    <!-- Sidebar -->
+    <aside class="sidebar" id="sidebar" aria-label="بخش‌های مستندات">
+      <div class="nav-section">شروع کار</div>
+      <a class="nav-link" href="index.html">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
+        معرفی، قابلیت‌ها و میرورها
+      </a>
+
+      <div class="nav-section">بخش‌های اصلی</div>
+      <a class="nav-link" href="servers.html">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="2" width="20" height="8" rx="2"/><rect x="2" y="14" width="20" height="8" rx="2"/><line x1="6" y1="6" x2="6.01" y2="6"/><line x1="6" y1="18" x2="6.01" y2="18"/></svg>
+        سرورها و افزودن نودها
+      </a>
+      <a class="nav-link" href="tunnels.html">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 3 21 3 21 8"/><line x1="4" y1="20" x2="21" y2="3"/><polyline points="21 16 21 21 16 21"/><line x1="15" y1="15" x2="21" y2="21"/><line x1="4" y1="4" x2="9" y2="9"/></svg>
+        تانل‌ها و ساخت مسیرها
+      </a>
+      <a class="nav-link active" href="monitoring.html">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+        مانیتورینگ و هشدارهای آپتایم
+      </a>
+      <a class="nav-link" href="domains.html">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>
+        دامنه‌ها، DNS و گواهی SSL
+      </a>
+
+      <div class="nav-section">عملیات و مدیریت</div>
+      <a class="nav-link" href="operations.html">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/></svg>
+        اوتباند، ترمینال و بکاپ
+      </a>
+      <a class="nav-link" href="troubleshooting.html">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+        امنیت، منوی CLI و عیب‌یابی
+      </a>
+
+      <div class="sidebar-box">
+        <div class="sidebar-box-title"><span class="pulse"></span> میرور داخلی ایران فعال است</div>
+        <p>میرور پرسرعت ParsPack S3 که با هر ریلیز گیت‌هاب و باندل هسته‌ها به‌طور خودکار همگام می‌شود.</p>
+        <code>c107328.parspack.net/c107328/MControl</code>
+      </div>
+    </aside>
+
+    <!-- Main Article -->
+    <main class="doc-main">
+      <div class="eyebrow">بخش اصلی • پایش و آپتایم</div>
+      <h1>مانیتورینگ و هشدارهای آپتایم</h1>
+      <p class="lead">
+        MControl مانیتورینگ لحظه‌ای منابع سرورها، تاریخچه ۷ روزه در SQLite و یک موتور پایش آپتایم چندنقطه‌ای (در سطح Uptime Kuma) را یک‌جا در اختیارتان می‌گذارد؛ همراه با تست از نودهای راه دور، هیلر خودکار، ربات تلگرام مستقل و صفحه وضعیت عمومی <code>/status</code>.
+      </p>
+
+      <h2 id="fleet-telemetry">رادار ناوگان، وضعیت زنده مستر و تاریخچه مصرف</h2>
+      <p>
+        تب <strong>Overview</strong> تصویر کاملی از وضعیت لحظه‌ای کل شبکه به شما می‌دهد:
+      </p>
+      <ul>
+        <li><strong>نوار خلاصه وضعیت:</strong> تعداد کل سرورها، تفکیک سرورهای ایران و خارج و آمار لحظه‌ای نودهای آنلاین و آفلاین.</li>
+        <li><strong>کارت سرور مستر (MLocal) و ابزارهای فوری:</strong> نمایش زنده CPU، رم، فضای دیسک و ترافیک شبکه مستر همراه با ۵ دکمه کاربردی:
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>دکمه</th>
+                  <th>عملکرد روی سرور مستر</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td><strong>Speedtest</strong></td>
+                  <td>اجرای تست سرعت واقعی و پینگ اینترنت مستر با Speedtest CLI.</td>
+                </tr>
+                <tr>
+                  <td><strong>Tweak</strong></td>
+                  <td>اعمال بهینه‌سازی‌های شبکه کرنل (<code>BBR</code>، <code>fq</code>، افزایش محدودیت conntrack و file descriptor).</td>
+                </tr>
+                <tr>
+                  <td><strong>Clean RAM</strong></td>
+                  <td>خالی کردن ایمن کش رم و فایل‌های موقت بدون هیچ اختلالی در سرویس‌های فعال.</td>
+                </tr>
+                <tr>
+                  <td><strong>MSmart</strong></td>
+                  <td>ورود مستقیم به بنچمارکر پروتکل‌های تانل.</td>
+                </tr>
+                <tr>
+                  <td><strong>Restart Panel</strong></td>
+                  <td>ریستارت سرویس <code>mcontrol.service</code> در حالی که تانل‌های سرورها بدون قطعی روشن می‌مانند.</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </li>
+        <li><strong>تاریخچه مصرف (<code>1h</code> / <code>6h</code> / <code>24h</code> / <code>7d</code>):</strong> هر ۵ دقیقه وضعیت CPU، رم، پینگ و ترافیک مستر و تمام سرورها ذخیره می‌شود تا با کلیک روی آیکون نمودار بتوانید روند ۱ ساعته تا ۷ روزه را ببینید.</li>
+      </ul>
+
+      <h2 id="monitor-types">انواع مانیتورهای آپتایم پشتیبانی‌شده</h2>
+      <p>
+        در تب <strong>Monitor (Uptime)</strong> می‌توانید وب‌سایت‌ها، پورت‌های ورودی پنل‌ها، سرورها، رکوردهای DNS و تانل‌ها را همراه با نوار هارت‌بیت و درصد آپتایم ۲۴ ساعته زیر نظر بگیرید:
+      </p>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>نوع مانیتور</th>
+              <th>چه چیزی را تست می‌کند؟</th>
+              <th>امکانات جانبی</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>HTTP / HTTPS (<code>+ چک SSL</code>)</strong></td>
+              <td>ارسال درخواست وب، بررسی کد پاسخ سالم و در صورت نیاز چک کردن یک عبارت مشخص در صفحه.</td>
+              <td>بررسی خودکار گواهی TLS دامنه و ردیابی <strong>تعداد روزهای باقیمانده تا انقضای SSL</strong>.</td>
+            </tr>
+            <tr>
+              <td><strong>TCP Port</strong></td>
+              <td>تست کامل هندشیک ۳ مرحله‌ای TCP روی هر پورت (همراه با پیش‌فرض‌های آماده برای <code>443</code>، <code>8443</code>، <code>2053</code>، <code>2083</code>، <code>80</code>).</td>
+              <td>سنجش دقیق تاخیر اتصال (<code>ms</code>)؛ مناسب برای پورت‌های اینباند <code>3x-ui</code> و <code>Marzban</code>.</td>
+            </tr>
+            <tr>
+              <td><strong>Ping (<code>ICMP v4/v6</code>)</strong></td>
+              <td>ارسال پکت ICMP به آی‌پی یا دامنه هدف.</td>
+              <td>پایش مداوم RTT شبکه (<code>ms</code>) و پکت‌لاس.</td>
+            </tr>
+            <tr>
+              <td><strong>DNS Record</strong></td>
+              <td>ریزالور دامنه را چک می‌کند و در صورت نیاز تطابق آن با IP موردانتظار را می‌سنجد.</td>
+              <td>تشخیص تغییر ناخواسته DNS یا اختلال در انتشار رکوردها.</td>
+            </tr>
+            <tr>
+              <td><strong>Tunnel Live Health</strong></td>
+              <td>پایش مستقیم وضعیت <code>CONNECTED</code> تانل‌های MControl و پینگ زنده آن‌ها.</td>
+              <td>اطلاع‌رسانی فوری هنگام قطع تانل و قابلیت فعال‌سازی Auto-Heal روی همان تانل.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h2 id="adding-monitors">نحوه افزودن مانیتور آپتایم</h2>
+
+      <h3>سریع‌ترین روش: ایمپورت تک‌کلیکی از سرورها و تانل‌ها</h3>
+      <p>
+        اگر قبلاً سرورها یا تانل‌هایتان را ساخته‌اید، در نوار ابزار <strong>Monitor</strong> روی دکمه <strong><code>Import Tunnels</code></strong> (یا ایمپورت سرورها) کلیک کنید تا تمام تانل‌ها یا سرورهای شما با یک کلیک، همراه با پرچم کشور مقصد به عنوان مانیتور اضافه شوند.
+      </p>
+
+      <h3>ساخت مانیتور سفارشی (<code>+ Add Monitor</code>)</h3>
+      <p>
+        روی <strong><code>+ Add Monitor</code></strong> کلیک کنید و این ۴ مرحله کوتاه را پر کنید:
+      </p>
+
+      <ol class="steps">
+        <li class="step">
+          <div class="step-num">1</div>
+          <div class="step-body">
+            <h4>انتخاب مبدا هدف: از سرورهای خودتان یا آدرس دستی؟</h4>
+            <p>در بالای پنجره پنل از شما می‌پرسد آیا هدف یکی از سرورهای خودتان است:</p>
+            <ul>
+              <li><strong><code>Yes</code>:</strong> سرور ایران یا خارج موردنظر را از لیست انتخاب کنید. اگر ساب‌دامینی در کلادفلر یا آروان به آن سرور وصل باشد، لیست دامنه‌ها هم برایتان باز می‌شود تا مثلاً <code>https://sub.domain.com:443</code> را بدون تایپ کردن انتخاب کنید.</li>
+              <li><strong><code>No (Custom Host)</code>:</strong> هر آدرس، IP، دامنه یا URL دلخواه را دستی وارد کنید.</li>
+            </ul>
+          </div>
+        </li>
+
+        <li class="step">
+          <div class="step-num">2</div>
+          <div class="step-body">
+            <h4>تعیین نام، نوع تست و آدرس هدف</h4>
+            <ul>
+              <li><strong>نام مانیتور:</strong> یک اسم مناسب (مثلاً <code>Germany Main</code>) وارد کنید. MControl پرچم کشور مربوطه را به‌طور خودکار تشخیص داده و کنار نام می‌گذارد.</li>
+              <li><strong>نوع و هدف:</strong> یکی از انواع <code>HTTP/HTTPS</code>، <code>TCP</code>، <code>Ping</code>، <code>DNS</code> یا <code>Tunnel Live Health</code> را انتخاب و آدرس یا پورت را وارد کنید.</li>
+            </ul>
+          </div>
+        </li>
+
+        <li class="step">
+          <div class="step-num">3</div>
+          <div class="step-body">
+            <h4>بازه زمانی، تعداد تلاش مجدد و تشخیص سریع ۵ ثانیه‌ای</h4>
+            <ul>
+              <li><strong>بازه چک (Interval):</strong> زمان دلخواه به ثانیه یا دقیقه را بزنید (<code>3s</code>، <code>5s</code>، <code>10s</code>، <code>30s</code>، <code>1m</code>، <code>5m</code>).</li>
+              <li><strong>تعداد تلاش پیش از اعلام قطعی (<code>Retries 1–20</code>) و ریکاوری ۵ ثانیه‌ای:</strong> مشخص کنید بعد از چند بار خطای متوالی مانیتور <code>DOWN</code> شود تا از هشدارهای کاذب لحظه‌ای جلوگیری گردد. به‌محض اینکه مانیتوری <code>DOWN</code> شد، MControl به‌طور خودکار سرعت چک کردن آن را به <strong>هر ۵ ثانیه</strong> افزایش می‌دهد تا لحظه برگشت اتصال درجا اعلان <code>UP</code> برایتان ارسال شود.</li>
+            </ul>
+          </div>
+        </li>
+
+        <li class="step">
+          <div class="step-num">4</div>
+          <div class="step-body">
+            <h4>تکرار هشدار قطعی و نمایش در صفحه عمومی</h4>
+            <ul>
+              <li><strong>تکرار هشدار DOWN:</strong> می‌توانید انتخاب کنید فقط یک بار اعلان بیاید یا هر <code>1</code>، <code>2</code>، <code>3</code> (پیشنهادی)، <code>5</code>، <code>10</code> یا <code>30</code> ضربان تا زمان رفع قطعی یادآوری ارسال شود.</li>
+              <li><strong>نمایش در صفحه عمومی (<code>/status</code>):</strong> با فعال کردن این گزینه (و در صورت نیاز تعریف نام مستعار عمومی برای مخفی ماندن IP واقعی) نوار وضعیت این مانیتور در صفحه عمومی نشان داده می‌شود.</li>
+            </ul>
+          </div>
+        </li>
+      </ol>
+
+      <h2 id="multi-point-probing">تست چندنقطه‌ای (Multi-Point)، توقف موقت و Auto-Heal</h2>
+      <p>
+        بعضی وقت‌ها یک سرور از اروپا کاملاً باز است اما از داخل ایران دچار اختلال یا فیلتر شده است. گزینه <strong>Probe From</strong> به شما اجازه می‌دهد محل اجرای تست را دقیقاً انتخاب کنید:
+      </p>
+      <ul>
+        <li><strong>Master Direct:</strong> تست مستقیم از کارت شبکه سرور مستر.</li>
+        <li><strong>Master Outbound (<code>127.0.0.1:10808</code>):</strong> عبور تست از پروکسی Xray مستر (مناسب وقتی مستر در ایران است و می‌خواهید یک آدرس بین‌المللی را چک کنید).</li>
+        <li><strong>هر سرور ثبت‌شده (<code>server:&lt;id&gt;</code>):</strong> دستور اجرای تست را مستقیماً به یک سرور ایران مشخص (مثلاً سرور همراه اول یا آسیاتک) می‌فرستد تا کیفیت واقعی اتصال از نگاه کاربران داخل ایران سنجیده شود.</li>
+      </ul>
+
+      <div class="callout callout-tip">
+        <div class="callout-icon">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+        </div>
+        <div class="callout-body">
+          <div class="callout-title">توقف موقت هنگام تعمیرات و ریستارت خودکار تانل</div>
+          <p>هنگام تعمیرات برنامه‌ریزی‌شده می‌توانید مانیتور را موقتاً <strong>Pause</strong> کنید تا هم هشدار ارسال نشود و هم آمار آپتایم خراب نگردد. برای مانیتورهای متصل به تانل هم با فعال‌کردن <strong>Auto-Heal (<code>Restart Tunnel</code>)</strong>، در صورت تایید قطعی، پنل تانل را خودکار ریستارت می‌کند.</p>
+        </div>
+      </div>
+
+      <h2 id="telegram-and-status">ربات تلگرام آپتایم و صفحه عمومی وضعیت (<code>/status</code>)</h2>
+      <p>
+        از دکمه <strong><code>Notify Bot &amp; Status Page</code></strong> در تب Monitor وارد تنظیمات اطلاع‌رسانی و صفحه وضعیت عمومی شوید:
+      </p>
+
+      <h3>۱. ربات تلگرام اختصاصی مانیتورینگ</h3>
+      <p>
+        MControl یک تنظیم ربات کاملاً مجزا برای آپتایم دارد تا پیام‌های مهم <code>DOWN</code> و <code>UP</code> بین فایل‌های بکاپ روزانه گم نشوند:
+      </p>
+      <ol>
+        <li>تیک فعال‌سازی نوتیفیکیشن تلگرام آپتایم را بزنید.</li>
+        <li>توکن ربات (از <code>@BotFather</code>) و <strong>Chat ID</strong> گروه یا کانال مقصد (مثلاً <code>-1001234567890</code>) را وارد کنید.</li>
+        <li><strong>آیدی تاپیک (اختیاری):</strong> اگر از سوپرگروه تاپیک‌دار استفاده می‌کنید، شماره تاپیک را بگذارید تا تمام گزارش‌ها مرتب در یک تاپیک بروند.</li>
+        <li><strong>ظاهر جمع‌وجور و خوانا:</strong> پیام‌های هشدار به‌شکل خلاصه و تمیز ارسال می‌شوند (<code>🔴 &lt;پرچم + نام&gt; — DOWN</code> و <code>🟢 &lt;پرچم + نام&gt; — UP</code>) و کانال را با آدرس یا جزئیات اضافه شلوغ نمی‌کنند.</li>
+        <li>هشدار انقضای SSL (پیش‌فرض ۷ روز قبل) را تنظیم کرده و با دکمه <strong><code>Send Test Alert</code></strong> ارسال را تست کنید.</li>
+      </ol>
+
+      <h3>۲. صفحه وضعیت عمومی بدون نیاز به لاگین (<code>/status</code>)</h3>
+      <p>
+        با فعال‌سازی <strong>Public Status Page</strong> یک آدرس فقط‌خواندنی در مسیر <code>http(s)://&lt;PANEL_HOST&gt;:&lt;PORT&gt;/status</code> ایجاد می‌شود تا کاربران یا همکارانتان بدون ورود به پنل وضعیت سرویس‌ها را ببینند:
+      </p>
+      <ul>
+        <li><strong>حفظ کامل حریم خصوصی:</strong> فقط مانیتورهایی که تیک نمایش عمومی دارند در این صفحه می‌آیند و هیچ IP واقعی، تنظیمات مدیریتی یا مسیر مخفی پنل فاش نمی‌شود.</li>
+        <li><strong>۶ تم آماده و عنوان دلخواه:</strong> می‌توانید عنوان صفحه را ویرایش کرده و بین تم‌های <code>MDesign Dark</code>، <code>Kuma Emerald</code>، <code>Prism Light</code>، <code>Neon Cyber</code>، <code>Obsidian Gold</code> و <code>Minimal Slate</code> انتخاب کنید.</li>
+      </ul>
+
+      <!-- Prev / Next Pager -->
+      <nav class="pager" aria-label="ناوبری صفحات">
+        <a class="prev" href="tunnels.html">
+          <span class="pager-lbl">→ راهنمای قبلی</span>
+          <span class="pager-title">تانل‌ها و ساخت مسیرها</span>
+        </a>
+        <a class="next" href="domains.html">
+          <span class="pager-lbl">راهنمای بعدی ←</span>
+          <span class="pager-title">دامنه‌ها، DNS و گواهی SSL</span>
+        </a>
+      </nav>
+    </main>
+
+    <!-- Right On This Page TOC -->
+    <aside class="toc" aria-label="در این صفحه">
+      <div class="toc-title">در این صفحه</div>
+      <div id="toc-list"></div>
+    </aside>
+  </div>
+
+  <!-- Search Command-Palette Modal -->
+  <div class="search-modal" id="search-modal" role="dialog" aria-modal="true" aria-label="جستجو در مستندات">
+    <div class="search-dialog">
+      <div class="search-input-wrap">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+        <input type="search" class="search-input" id="search-input" placeholder="جستجو در راهنماها، موتورهای تانل، لینک‌های میرور، CLI..." autocomplete="off">
+        <button type="button" class="search-esc" id="search-close">ESC</button>
+      </div>
+      <div class="search-results" id="search-results"></div>
+    </div>
+  </div>
+
+  <script src="../assets/docs.js"></script>
+</body>
+</html>
