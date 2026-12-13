@@ -613,21 +613,23 @@ func (h *Handler) runSmartTunnelJob(iran, foreign *db.Server, customName, normPo
 			gre6Cand,
 		}
 
+		// Modern Anti-DPI Backhaul transports (guaranteed priority when both servers have matching v0.9+/v1.x bh)
+		var antiDPIPool []BenchCandidate
+		if bothModernBH && irBHVer == frBHVer {
+			antiDPIPool = append(antiDPIPool,
+				BenchCandidate{Engine: "backhaul", Transport: "realitymux", IPMode: stack, Underlay: "ip", Label: "Backhaul REALITYMUX (" + stackTag + ")"},
+				BenchCandidate{Engine: "backhaul", Transport: "xhttpsmux", IPMode: stack, Underlay: "ip", Label: "Backhaul XHTTPSMUX (" + stackTag + ")"},
+				BenchCandidate{Engine: "backhaul", Transport: "tlsmux", IPMode: stack, Underlay: "ip", Label: "Backhaul TLSMUX (" + stackTag + ")"},
+				BenchCandidate{Engine: "backhaul", Transport: "wssmux", IPMode: stack, Underlay: "ip", Label: "Backhaul WSSMUX (" + stackTag + ")"},
+				BenchCandidate{Engine: "backhaul", Transport: "tls", IPMode: stack, Underlay: "ip", Label: "Backhaul TLS (" + stackTag + ")"},
+			)
+		}
 		// Universal Backhaul transports (work across ALL bh versions)
 		userspacePool := []BenchCandidate{
 			{Engine: "backhaul", Transport: "tcpmux", IPMode: stack, Underlay: "ip", Label: "Backhaul TCPMUX (" + stackTag + ")"},
 			{Engine: "backhaul", Transport: "tcp", IPMode: stack, Underlay: "ip", Label: "Backhaul TCP (" + stackTag + ")"},
 			{Engine: "backhaul", Transport: "wsmux", IPMode: stack, Underlay: "ip", Label: "Backhaul WSMUX (" + stackTag + ")"},
 			{Engine: "backhaul", Transport: "ws", IPMode: stack, Underlay: "ip", Label: "Backhaul WS (" + stackTag + ")"},
-		}
-		// Modern Backhaul transports (only include in Auto mode when BOTH servers have matching v0.9+/v1.x bh!)
-		if bothModernBH && irBHVer == frBHVer {
-			userspacePool = append(userspacePool,
-				BenchCandidate{Engine: "backhaul", Transport: "tlsmux", IPMode: stack, Underlay: "ip", Label: "Backhaul TLSMUX (" + stackTag + ")"},
-				BenchCandidate{Engine: "backhaul", Transport: "tls", IPMode: stack, Underlay: "ip", Label: "Backhaul TLS (" + stackTag + ")"},
-				BenchCandidate{Engine: "backhaul", Transport: "xhttpsmux", IPMode: stack, Underlay: "ip", Label: "Backhaul XHTTPSMUX (" + stackTag + ")"},
-				BenchCandidate{Engine: "backhaul", Transport: "wssmux", IPMode: stack, Underlay: "ip", Label: "Backhaul WSSMUX (" + stackTag + ")"},
-			)
 		}
 		if strings.Contains(strings.ToLower(iran.InstalledTools), "rathole") &&
 			strings.Contains(strings.ToLower(foreign.InstalledTools), "rathole") {
@@ -641,12 +643,13 @@ func (h *Handler) runSmartTunnelJob(iran, foreign *db.Server, customName, normPo
 			)
 		}
 		smartShuffleCandidates(userspacePool)
+		orderedPool := append(antiDPIPool, userspacePool...)
 		needExtra := testCount - len(cands)
 		if needExtra < 0 {
 			needExtra = 0
 		}
-		for i := 0; i < needExtra && i < len(userspacePool); i++ {
-			cands = append(cands, userspacePool[i])
+		for i := 0; i < needExtra && i < len(orderedPool); i++ {
+			cands = append(cands, orderedPool[i])
 		}
 	}
 
@@ -1077,7 +1080,7 @@ fi`, dir), 5*time.Second)
 		}
 	}
 
-	extraBytes, _ := json.Marshal(backhaulExtraOpts{Preset: "max_capacity", SmartTunnel: true})
+	extraBytes, _ := json.Marshal(backhaulExtraOpts{Preset: "balanced", SmartTunnel: true})
 	tun := &db.Tunnel{
 		Name:            tName,
 		Engine:          winner.Engine,

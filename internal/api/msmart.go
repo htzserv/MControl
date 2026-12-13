@@ -1001,15 +1001,18 @@ local_addr = "127.0.0.1:%d"
 			srvExtra.WriteString("mux_con = 4\nmux_version = 2\nmux_framesize = 32768\nmux_recievebuffer = 8388608\nmux_streambuffer = 4194304\n")
 			cliExtra.WriteString("mux_version = 2\nmux_framesize = 32768\nmux_recievebuffer = 8388608\nmux_streambuffer = 4194304\n")
 		} else {
-			connPool = 8
-			aggrPool = true
-			srvExtra.WriteString("mux_con = 8\nmux_version = 2\nmux_framesize = 32768\nmux_recievebuffer = 8388608\nmux_streambuffer = 4194304\n")
-			cliExtra.WriteString("mux_version = 2\nmux_framesize = 32768\nmux_recievebuffer = 8388608\nmux_streambuffer = 4194304\n")
+			connPool = 6
+			aggrPool = false
+			srvExtra.WriteString("mux_con = 6\nmux_version = 2\nmux_framesize = 32768\nmux_recievebuffer = 6291456\nmux_streambuffer = 3145728\n")
+			cliExtra.WriteString("mux_version = 2\nmux_framesize = 32768\nmux_recievebuffer = 6291456\nmux_streambuffer = 3145728\n")
 		}
 	}
 	if isTLS {
-		srvExtra.WriteString("sni = \"www.cloudflare.com\"\n")
-		cliExtra.WriteString("sni = \"www.cloudflare.com\"\nutls_fingerprint = \"chrome\"\n")
+		srvExtra.WriteString("sni = \"updates.cdn-apple.com\"\n")
+		cliExtra.WriteString("sni = \"updates.cdn-apple.com\"\nutls_fingerprint = \"chrome\"\n")
+		if baseTrans != "quic" && baseTrans != "quicmux" {
+			cliExtra.WriteString("tls_fragment = true\n")
+		}
 	}
 	if isXHTTP {
 		srvExtra.WriteString("xhttp_path = \"/api/v1/stream\"\nxhttp_mode = \"stream-up\"\n")
@@ -1036,18 +1039,18 @@ local_addr = "127.0.0.1:%d"
 		cliExtra.WriteString("obfs_pad_max = 48\n")
 	}
 	if baseTrans == "reality" || baseTrans == "realitymux" {
-		fmt.Fprintf(&srvExtra, "reality_dest = \"www.cloudflare.com:443\"\nreality_secret = %q\n", token)
+		fmt.Fprintf(&srvExtra, "reality_dest = \"updates.cdn-apple.com:443\"\nreality_secret = %q\n", token)
 		fmt.Fprintf(&cliExtra, "reality_secret = %q\n", token)
 	}
 	if baseTrans == "grpc" || baseTrans == "grpcmux" {
 		srvExtra.WriteString("grpc_service_name = \"backhaul.v1.Tunnel\"\n")
-		cliExtra.WriteString("grpc_service_name = \"backhaul.v1.Tunnel\"\ngrpc_authority = \"www.cloudflare.com\"\n")
+		cliExtra.WriteString("grpc_service_name = \"backhaul.v1.Tunnel\"\ngrpc_authority = \"updates.cdn-apple.com\"\n")
 	}
 	if baseTrans == "failover" {
 		aggrPool = false
 		connPool = 4
-		srvExtra.WriteString("failover_transports = [\"tlsmux\", \"xhttpsmux\"]\nfailover_probe_sec = 5\nfailover_restore_sec = 300\nsni = \"www.cloudflare.com\"\nxhttp_path = \"/api/v1/stream\"\nxhttp_mode = \"stream-up\"\n")
-		cliExtra.WriteString("failover_transports = [\"tlsmux\", \"xhttpsmux\"]\nsni = \"www.cloudflare.com\"\nutls_fingerprint = \"chrome\"\nxhttp_path = \"/api/v1/stream\"\nxhttp_mode = \"stream-up\"\n")
+		srvExtra.WriteString("failover_transports = [\"tlsmux\", \"xhttpsmux\"]\nfailover_probe_sec = 5\nfailover_restore_sec = 300\nsni = \"updates.cdn-apple.com\"\nxhttp_path = \"/api/v1/stream\"\nxhttp_mode = \"stream-up\"\n")
+		cliExtra.WriteString("failover_transports = [\"tlsmux\", \"xhttpsmux\"]\nsni = \"updates.cdn-apple.com\"\nutls_fingerprint = \"chrome\"\ntls_fragment = true\nxhttp_path = \"/api/v1/stream\"\nxhttp_mode = \"stream-up\"\n")
 	}
 
 	srvToml := fmt.Sprintf(`[server]
@@ -1871,7 +1874,24 @@ func rankBenchResults(results []BenchResult, profile string) {
 			pNorm = math.Min(1.0, minPing/results[i].PingMs)
 		}
 		stabNorm := math.Max(0.0, 1.0-(results[i].LossPct/100.0))
-		results[i].Score = int(math.Round((sNorm*wSpeed + pNorm*wPing + stabNorm*wStab) * 100))
+		sc := int(math.Round((sNorm*wSpeed + pNorm*wPing + stabNorm*wStab) * 100))
+		if profile == "balanced" {
+			trLow := strings.ToLower(strings.TrimSpace(results[i].Transport))
+			engLow := strings.ToLower(strings.TrimSpace(results[i].Engine))
+			switch trLow {
+			case "reality", "realitymux", "xhttps", "xhttpsmux", "tlsmux", "wssmux", "tls", "wss", "mtls", "mwss", "grpc", "grpcmux":
+				sc += 6
+			}
+			if engLow == "gre" || engLow == "ip6gre" || engLow == "ipip" || (engLow == "backhaul" && (trLow == "tcp" || trLow == "tcpmux")) || (engLow == "rathole" && trLow == "tcp") {
+				sc -= 4
+			}
+		}
+		if sc < 1 {
+			sc = 1
+		} else if sc > 100 {
+			sc = 100
+		}
+		results[i].Score = sc
 	}
 	sort.SliceStable(results, func(i, j int) bool {
 		if results[i].Score != results[j].Score {

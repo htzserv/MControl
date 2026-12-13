@@ -943,8 +943,10 @@ body.light .wa-err-box { color: #be123c; background: rgba(225, 29, 72, 0.1); }
       <div class="wa-card">
         <label class="wa-check-row"><span data-i="hl_en">فعال بودن هیلر اتوماتیک</span><input type="checkbox" id="whl-en"></label>
         <label class="wa-check-row"><span data-i="hl_ms">⚡ جایگزینی هوشمند با MSmart در قطعی</span><input type="checkbox" id="whl-ms"></label>
+        <label class="wa-check-row"><span data-i="hl_rot">🎲 تغییر خودکار پورت تانل (ضد کندی)</span><input type="checkbox" id="whl-rot" onchange="$('whl-rotm').disabled = !this.checked;"></label>
         <label class="wa-check-row"><span data-i="hl_tg">ارسال هشدار تلگرام</span><input type="checkbox" id="whl-tg"></label>
         <div class="wa-grid2" style="margin-top:8px;">
+          <div class="wa-field"><label data-i="hl_rotm">بازه تغییر پورت</label><select id="whl-rotm" class="wa-sel"><option value="30">30m</option><option value="60">1h</option><option value="120">2h</option><option value="180">3h</option><option value="360">6h</option><option value="720">12h</option><option value="1440">24h</option></select></div>
           <div class="wa-field"><label data-i="hl_th">آستانه خطا (Fail Threshold)</label><select id="whl-th" class="wa-sel"><option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4</option></select></div>
           <div class="wa-field"><label data-i="hl_cd">زمان انتظار (ثانیه)</label><select id="whl-cd" class="wa-sel"><option value="60">60s</option><option value="120">120s</option><option value="180">180s</option><option value="300">300s</option></select></div>
         </div>
@@ -1548,7 +1550,7 @@ let TUN_PINGS = {};
 let MONITORS = [];
 let OB_CFG = { enabled: false, mode: 'single', nodes: [], subs: [] };
 let OB_RUN = false;
-let HEALER_CFG = { enabled: true, msmart_auto_switch: true, telegram_alert: true, fail_threshold: 2, cooldown_sec: 180, disabled_ids: [] };
+let HEALER_CFG = { enabled: true, msmart_auto_switch: true, auto_rotate_port: true, port_rotate_minutes: 60, telegram_alert: true, fail_threshold: 2, cooldown_sec: 180, disabled_ids: [], rotate_disabled_ids: [] };
 let _timers = [];
 let _benchPoll = null;
 let _smartPoll = null;
@@ -1586,7 +1588,7 @@ const I18N = {
     ob_add_btn: 'افزودن کانفیگ', ob_subs_btn: 'سابسکریپشن', ob_test_all: 'تست همه',
     ob_add_title: '+ افزودن کانفیگ Outbound', ob_uri_lbl: 'لینک کانفیگ (vless · vmess · trojan · ss · socks5)', ob_only_add: '+ فقط افزودن', ob_add_run: '⚡ افزودن و اجرا',
     ob_sub_title: '☁ سابسکریپشن‌ها', ob_sub_name: 'نام سابسکریپشن', ob_sub_url: 'لینک سابسکریپشن', ob_sub_fetch: '+ دریافت سابسکریپشن',
-    hl_en: 'فعال بودن هیلر اتوماتیک', hl_ms: '⚡ جایگزینی هوشمند با MSmart در قطعی', hl_tg: 'ارسال هشدار تلگرام', hl_th: 'آستانه خطا (Fail Threshold)', hl_cd: 'زمان انتظار (ثانیه)', hl_hist: 'تاریخچه هیلر',
+    hl_en: 'فعال بودن هیلر اتوماتیک', hl_ms: '⚡ جایگزینی هوشمند با MSmart در قطعی', hl_rot: '🎲 تغییر خودکار پورت تانل (ضد کندی)', hl_rotm: 'بازه تغییر پورت', hl_tg: 'ارسال هشدار تلگرام', hl_th: 'آستانه خطا (Fail Threshold)', hl_cd: 'زمان انتظار (ثانیه)', hl_hist: 'تاریخچه هیلر',
     tm_target: 'سرور مقصد', bk_full_t: 'کلون کامل ۱:۱ سرور مستر', bk_full_d: 'شامل دیتابیس، کلید رمزنگاری، گواهی SSL و فایل‌های Storage Box.',
     rs_full_t: 'ریستور فایل بکاپ', rs_full_d: 'فایل ZIP بکاپ را انتخاب کنید تا پنل بازیابی و ریستارت شود.',
     thm_title: 'ظاهر و تم رنگی (هماهنگ با گوشی)', thm_auto: '📱 خودکار (سیستم)', thm_dark: '🌙 تیره', thm_light: '☀️ روشن',
@@ -1649,7 +1651,7 @@ const I18N = {
     ob_add_btn: 'Add Config', ob_subs_btn: 'Subscriptions', ob_test_all: 'Test All',
     ob_add_title: '+ Add Outbound Config', ob_uri_lbl: 'Config URI (vless · vmess · trojan · ss · socks5)', ob_only_add: '+ Add Only', ob_add_run: '⚡ Add & Start',
     ob_sub_title: '☁ Subscriptions', ob_sub_name: 'Subscription Name', ob_sub_url: 'Subscription URL', ob_sub_fetch: '+ Fetch Subscription',
-    hl_en: 'Enable Auto-Healer', hl_ms: '⚡ MSmart Auto-Switch on Failure', hl_tg: 'Telegram Alerts', hl_th: 'Fail Threshold', hl_cd: 'Cooldown (sec)', hl_hist: 'Heal History',
+    hl_en: 'Enable Auto-Healer', hl_ms: '⚡ MSmart Auto-Switch on Failure', hl_rot: '🎲 Auto-Rotate Tunnel Port (Anti-DPI)', hl_rotm: 'Port Rotation Interval', hl_tg: 'Telegram Alerts', hl_th: 'Fail Threshold', hl_cd: 'Cooldown (sec)', hl_hist: 'Heal History',
     tm_target: 'Target Server', bk_full_t: 'Full 1:1 Master Backup', bk_full_d: 'Includes database, encryption key, Panel SSL & Storage Box files.',
     rs_full_t: 'Restore Backup Archive', rs_full_d: 'Pick a MControl backup .zip to restore and restart.',
     thm_title: 'Appearance & Phone Color Sync', thm_auto: '📱 Auto (Device)', thm_dark: '🌙 Dark', thm_light: '☀️ Light',
@@ -3292,6 +3294,11 @@ async function waLoadHealer() {
   HEALER_CFG = r.config || HEALER_CFG;
   $('whl-en').checked = !!HEALER_CFG.enabled;
   $('whl-ms').checked = HEALER_CFG.msmart_auto_switch !== false;
+  if ($('whl-rot')) $('whl-rot').checked = HEALER_CFG.auto_rotate_port !== false;
+  if ($('whl-rotm')) {
+    $('whl-rotm').value = String(HEALER_CFG.port_rotate_minutes || 60);
+    $('whl-rotm').disabled = ($('whl-rot') ? !$('whl-rot').checked : false);
+  }
   $('whl-tg').checked = !!HEALER_CFG.telegram_alert;
   $('whl-th').value = String(HEALER_CFG.fail_threshold || 2);
   $('whl-cd').value = String(HEALER_CFG.cooldown_sec || 180);
@@ -3303,6 +3310,8 @@ async function waLoadHealer() {
 async function waSaveHealer() {
   HEALER_CFG.enabled = $('whl-en').checked;
   HEALER_CFG.msmart_auto_switch = $('whl-ms').checked;
+  HEALER_CFG.auto_rotate_port = $('whl-rot') ? !!$('whl-rot').checked : true;
+  HEALER_CFG.port_rotate_minutes = parseInt(($('whl-rotm') && $('whl-rotm').value) || '60', 10) || 60;
   HEALER_CFG.telegram_alert = $('whl-tg').checked;
   HEALER_CFG.fail_threshold = parseInt($('whl-th').value || '2', 10);
   HEALER_CFG.cooldown_sec = parseInt($('whl-cd').value || '180', 10);

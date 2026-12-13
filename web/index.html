@@ -17607,7 +17607,7 @@ body.light-mode .ob-chip-sec   { background: rgba(126, 34, 206, .13); color: #7e
             </div>
             <div id="t-bh-tls-opts" style="display:none; margin-top:6px;">
               <div class="row2" style="margin-bottom:6px;">
-                <div class="field" style="margin-bottom:0;"><label>TLS SNI</label><input id="t-bh-sni" class="mono" placeholder="www.cloudflare.com"></div>
+                <div class="field" style="margin-bottom:0;"><label>TLS SNI</label><input id="t-bh-sni" class="mono" placeholder="Auto (Clean Anti-DPI SNI)"></div>
                 <div class="field" style="margin-bottom:0;">
                   <label>uTLS Fingerprint</label>
                   <select id="t-bh-utls">
@@ -17622,7 +17622,7 @@ body.light-mode .ob-chip-sec   { background: rgba(126, 34, 206, .13); color: #7e
                 </div>
               </div>
               <label style="display:inline-flex; align-items:center; gap:7px; font-size:.76rem; color:var(--text); cursor:pointer;">
-                <input type="checkbox" id="t-bh-frag" style="width:auto;">
+                <input type="checkbox" id="t-bh-frag" checked style="width:auto;">
                 <span>Enable TLS ClientHello Record Fragmentation (Anti-SNI DPI)</span>
               </label>
             </div>
@@ -23577,7 +23577,7 @@ async function deployTunnel() {
       edge_ip: $('t-bh-edge') ? $('t-bh-edge').value.trim() : '',
       sni: $('t-bh-sni') ? $('t-bh-sni').value.trim() : '',
       utls_fingerprint: $('t-bh-utls') ? $('t-bh-utls').value : 'chrome',
-      tls_fragment: $('t-bh-frag') ? !!$('t-bh-frag').checked : false,
+      tls_fragment: $('t-bh-frag') ? !!$('t-bh-frag').checked : true,
       xhttp_path: $('t-bh-xpath') ? $('t-bh-xpath').value.trim() : '/api/v1/stream',
       xhttp_mode: $('t-bh-xmode') ? $('t-bh-xmode').value : 'auto',
       xhttp_host: $('t-bh-xhost') ? $('t-bh-xhost').value.trim() : '',
@@ -42657,6 +42657,25 @@ async function tmSftpDownloadDir(fullPath) {
         <input type="checkbox" id="th-msmart" checked>
       </label>
 
+      <div style="padding:10px 12px; border-radius:12px; background:color-mix(in srgb, #a855f7 10%, var(--row)); border:1px solid color-mix(in srgb, #a855f7 36%, var(--border)); display:flex; flex-direction:column; gap:8px;">
+        <label class="m4-bak-full-row" style="margin:0; padding:0; background:transparent; border:none;">
+          <span id="th-rot-lbl" style="font-weight:800;">🎲 Auto-Rotate Tunnel Control Port (Anti-DPI / Anti-Throttling)</span>
+          <input type="checkbox" id="th-auto-rot" checked onchange="if($('th-rot-min')) $('th-rot-min').disabled = !this.checked;">
+        </label>
+        <div class="field" style="margin:0;">
+          <label id="th-rot-min-lbl">Port Rotation Interval</label>
+          <select id="th-rot-min" class="m4-bubble-sel" style="width:100% !important;">
+            <option value="30">Every 30 minutes</option>
+            <option value="60" selected>Every 1 hour (Recommended)</option>
+            <option value="120">Every 2 hours</option>
+            <option value="180">Every 3 hours</option>
+            <option value="360">Every 6 hours</option>
+            <option value="720">Every 12 hours</option>
+            <option value="1440">Every 24 hours</option>
+          </select>
+        </div>
+      </div>
+
       <div class="row2">
         <div class="field" style="margin-bottom:0;">
           <label id="th-thresh-lbl">Restart After Consecutive Fails</label>
@@ -42704,6 +42723,11 @@ async function tmSftpDownloadDir(fullPath) {
       </div>
 
       <div>
+        <div style="font-size:.76rem; font-weight:800; color:var(--muted); margin-bottom:5px;" id="th-rot-tuns-hdr">Auto-Rotate Port Tunnels (uncheck to keep fixed port)</div>
+        <div id="th-rot-tuns-list" style="display:flex; flex-wrap:wrap; gap:6px; max-height:100px; overflow-y:auto; padding:6px; border-radius:10px; background:var(--row); border:1px solid var(--border);"></div>
+      </div>
+
+      <div>
         <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:5px;">
           <strong style="font-size:.76rem; color:var(--muted);" id="th-log-hdr">Recent Auto-Heal History</strong>
           <button type="button" class="btn btn-ghost btn-sm" style="padding:2px 8px; font-size:.69rem;" onclick="loadTunnelHealerStatus(false)">↻ Refresh</button>
@@ -42723,7 +42747,7 @@ async function tmSftpDownloadDir(fullPath) {
 </div>
 
 <script>
-let TUN_HEALER_CFG = { enabled: true, fail_threshold: 2, cooldown_sec: 180, periodic_hours: 0, telegram_alert: true, msmart_auto_switch: true, disabled_ids: [] };
+let TUN_HEALER_CFG = { enabled: true, fail_threshold: 2, cooldown_sec: 180, periodic_hours: 0, telegram_alert: true, msmart_auto_switch: true, auto_rotate_port: true, port_rotate_minutes: 60, disabled_ids: [], rotate_disabled_ids: [] };
 let TUN_HEALER_EVENTS = [];
 
 function paintTunnelHealerBtn() {
@@ -42731,12 +42755,15 @@ function paintTunnelHealerBtn() {
   const lbl = $('btn-tun-healer-lbl');
   const fa = (typeof lang !== 'undefined' && lang === 'fa');
   const on = !!(TUN_HEALER_CFG && TUN_HEALER_CFG.enabled);
+  const rotOn = !!(TUN_HEALER_CFG && TUN_HEALER_CFG.auto_rotate_port !== false);
+  const rotMin = parseInt((TUN_HEALER_CFG && TUN_HEALER_CFG.port_rotate_minutes) || 60, 10) || 60;
+  const rotTag = rotOn ? (rotMin >= 60 && rotMin % 60 === 0 ? ` · 🎲${rotMin / 60}h` : ` · 🎲${rotMin}m`) : '';
   if (btn && lbl) {
     btn.classList.toggle('btn-ok', on);
     btn.classList.toggle('is-healer-off', !on);
-    lbl.textContent = on
+    lbl.textContent = (on
       ? (fa ? 'هیلر: روشن' : 'Healer: ON')
-      : (fa ? 'هیلر: خاموش' : 'Healer: OFF');
+      : (fa ? 'هیلر: خاموش' : 'Healer: OFF')) + rotTag;
   }
   const dis = new Set(((TUN_HEALER_CFG && TUN_HEALER_CFG.disabled_ids) || []).map(Number));
   const svgOn = '<svg class="tun-heal-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="M9 12l2 2 4-4"/></svg>';
@@ -42785,30 +42812,55 @@ function renderTunnelHealerModalBody() {
     : 'Automatically detects DISCONNECTED or frozen tunnels (GOST, Backhaul, Rathole, GRE, WireGuard...) and restarts both nodes cleanly.';
   if ($('th-en-lbl')) $('th-en-lbl').textContent = fa ? 'فعال بودن هیلر اتوماتیک تانل‌ها' : 'Enable Automatic Tunnel Healer';
   if ($('th-msmart-lbl')) $('th-msmart-lbl').textContent = fa ? '⚡ جایگزینی هوشمند پروتکل با MSmart در صورت عدم رفع قطعی (با حفظ دقیق همان پورت‌ها)' : '⚡ MSmart Auto-Switch Protocol on Failure (Keeps Exact Same Ports)';
+  if ($('th-rot-lbl')) $('th-rot-lbl').textContent = fa ? '🎲 تغییر خودکار پورت کنترل تانل (ضد کندی، محدودیت سرعت و بسته شدن پورت)' : '🎲 Auto-Rotate Tunnel Control Port (Anti-DPI / Anti-Throttling)';
+  if ($('th-rot-min-lbl')) $('th-rot-min-lbl').textContent = fa ? 'بازه زمانی تغییر خودکار پورت' : 'Port Rotation Interval';
+  if ($('th-rot-min')) {
+    const opts = $('th-rot-min').options;
+    const faMap = { '30': 'هر ۳۰ دقیقه', '60': 'هر ۱ ساعت (پیشنهادی)', '120': 'هر ۲ ساعت', '180': 'هر ۳ ساعت', '360': 'هر ۶ ساعت', '720': 'هر ۱۲ ساعت', '1440': 'هر ۲۴ ساعت' };
+    const enMap = { '30': 'Every 30 minutes', '60': 'Every 1 hour (Recommended)', '120': 'Every 2 hours', '180': 'Every 3 hours', '360': 'Every 6 hours', '720': 'Every 12 hours', '1440': 'Every 24 hours' };
+    for (let i = 0; i < opts.length; i++) {
+      const m = fa ? faMap[opts[i].value] : enMap[opts[i].value];
+      if (m) opts[i].textContent = m;
+    }
+  }
   if ($('th-thresh-lbl')) $('th-thresh-lbl').textContent = fa ? 'ریستارت پس از چند قطعی پیاپی' : 'Restart After Consecutive Fails';
   if ($('th-cd-lbl')) $('th-cd-lbl').textContent = fa ? 'فاصله حداقل بین دو ریستارت (کول‌داون)' : 'Cooldown Between Restarts';
   if ($('th-per-lbl')) $('th-per-lbl').textContent = fa ? 'ریستارت دوره‌ای زمان‌بندی‌شده (اختیاری)' : 'Scheduled Periodic Restart (Preventative)';
   if ($('th-tg-lbl')) $('th-tg-lbl').textContent = fa ? 'ارسال گزارش تلگرام هنگام هیل خودکار' : 'Send Telegram alert on Auto-Heal';
-  if ($('th-tuns-hdr')) $('th-tuns-hdr').textContent = fa ? 'تانل‌های تحت پوشش (تیک را بردارید تا مستثنی شود)' : 'Protected Active Tunnels (uncheck to exclude)';
+  if ($('th-tuns-hdr')) $('th-tuns-hdr').textContent = fa ? 'تانل‌های تحت پوشش هیلر (تیک را بردارید تا مستثنی شود)' : 'Protected Active Tunnels (uncheck to exclude)';
+  if ($('th-rot-tuns-hdr')) $('th-rot-tuns-hdr').textContent = fa ? 'تانل‌های مشمول تغییر خودکار پورت (تیک را بردارید تا پورت ثابت بماند)' : 'Auto-Rotate Port Tunnels (uncheck to keep fixed port)';
   if ($('th-log-hdr')) $('th-log-hdr').textContent = fa ? 'گزارش ریستارت‌های خودکار اخیر' : 'Recent Auto-Heal History';
   if ($('btn-th-run')) $('btn-th-run').textContent = fa ? '⚡ هیل تانل‌های قطع‌شده همین الان' : '⚡ Heal Disconnected Now';
   if ($('btn-th-save')) $('btn-th-save').textContent = fa ? '💾 ذخیره تنظیمات' : '💾 Save Settings';
 
   if ($('th-enabled')) $('th-enabled').checked = !!c.enabled;
   if ($('th-msmart')) $('th-msmart').checked = c.msmart_auto_switch !== false;
+  if ($('th-auto-rot')) $('th-auto-rot').checked = c.auto_rotate_port !== false;
+  if ($('th-rot-min')) {
+    $('th-rot-min').value = String(c.port_rotate_minutes || 60);
+    $('th-rot-min').disabled = ($('th-auto-rot') ? !$('th-auto-rot').checked : false);
+  }
   if ($('th-thresh')) $('th-thresh').value = String(c.fail_threshold || 2);
   if ($('th-cooldown')) $('th-cooldown').value = String(c.cooldown_sec || 180);
   if ($('th-periodic')) $('th-periodic').value = String(c.periodic_hours || 0);
   if ($('th-tg')) $('th-tg').checked = c.telegram_alert !== false;
 
   const disSet = new Set((c.disabled_ids || []).map(Number));
+  const rotDisSet = new Set((c.rotate_disabled_ids || []).map(Number));
   const tBox = $('th-tuns-list');
+  const activeTuns = (typeof TUNNELS !== 'undefined' && Array.isArray(TUNNELS))
+    ? TUNNELS.filter(t => t.status === 'active') : [];
   if (tBox) {
-    const activeTuns = (typeof TUNNELS !== 'undefined' && Array.isArray(TUNNELS))
-      ? TUNNELS.filter(t => t.status === 'active') : [];
     tBox.innerHTML = activeTuns.length
       ? activeTuns.map(t => `<label class="setup-un-core-chip" style="padding:4px 9px; font-size:.73rem;"><input type="checkbox" class="th-tun-chk" value="${t.id}" ${disSet.has(+t.id) ? '' : 'checked'}><span>${esc(t.name)} <span class="mono" style="opacity:.65;">(${esc(String(t.engine || '').toUpperCase())})</span></span></label>`).join('')
       : `<div class="hint" style="margin:2px; font-size:.74rem;">${fa ? 'هیچ تانل فعالی ثبت نشده است.' : 'No active tunnels found.'}</div>`;
+  }
+  const rBox = $('th-rot-tuns-list');
+  if (rBox) {
+    const rotTuns = activeTuns.filter(t => ['backhaul', 'rathole', 'gost', 'paqet', 'vxlan', 'wireguard'].includes(String(t.engine || '').toLowerCase()));
+    rBox.innerHTML = rotTuns.length
+      ? rotTuns.map(t => `<label class="setup-un-core-chip" style="padding:4px 9px; font-size:.73rem;"><input type="checkbox" class="th-rot-chk" value="${t.id}" ${rotDisSet.has(+t.id) ? '' : 'checked'}><span>${esc(t.name)} <span class="mono" style="opacity:.65;">(:${esc(String(t.tunnel_port || '-'))})</span></span></label>`).join('')
+      : `<div class="hint" style="margin:2px; font-size:.74rem;">${fa ? 'تانل دارای پورت کنترل یافت نشد.' : 'No port-rotatable active tunnels.'}</div>`;
   }
 
   const evBox = $('th-events-list');
@@ -42844,6 +42896,10 @@ async function saveTunnelHealerConfig() {
   document.querySelectorAll('#th-tuns-list .th-tun-chk').forEach(ch => {
     if (!ch.checked) disabled_ids.push(parseInt(ch.value, 10));
   });
+  const rotate_disabled_ids = [];
+  document.querySelectorAll('#th-rot-tuns-list .th-rot-chk').forEach(ch => {
+    if (!ch.checked) rotate_disabled_ids.push(parseInt(ch.value, 10));
+  });
   const payload = {
     enabled: !!($('th-enabled') && $('th-enabled').checked),
     fail_threshold: parseInt(($('th-thresh') && $('th-thresh').value) || '2', 10) || 2,
@@ -42851,7 +42907,10 @@ async function saveTunnelHealerConfig() {
     periodic_hours: parseInt(($('th-periodic') && $('th-periodic').value) || '0', 10) || 0,
     telegram_alert: !!($('th-tg') && $('th-tg').checked),
     msmart_auto_switch: $('th-msmart') ? !!$('th-msmart').checked : true,
-    disabled_ids
+    auto_rotate_port: $('th-auto-rot') ? !!$('th-auto-rot').checked : true,
+    port_rotate_minutes: parseInt(($('th-rot-min') && $('th-rot-min').value) || '60', 10) || 60,
+    disabled_ids,
+    rotate_disabled_ids
   };
   const r = await api('api/tunnels/healer', 'POST', payload);
   if (r && r.ok) {
