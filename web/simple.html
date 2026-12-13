@@ -586,6 +586,7 @@ body.light .wa-err-box { color: #be123c; background: rgba(225, 29, 72, 0.1); }
       </button>
     </div>
     <div class="wa-dr-foot">
+      <button type="button" class="wa-btn pri" style="width:100%;" onclick="waSwitchUIMode('test')" data-i="sw_test">🧪 رابط جدید (تست)</button>
       <button type="button" class="wa-btn" style="width:100%;" onclick="waSwitchToDesktop()" data-i="sw_desktop">🖥️ باز کردن نسخه کامل دسکتاپ</button>
       <button type="button" class="wa-btn bad" style="width:100%;" onclick="waLogout()" data-i="logout">خروج از حساب</button>
     </div>
@@ -1131,6 +1132,10 @@ body.light .wa-err-box { color: #be123c; background: rgba(225, 29, 72, 0.1); }
       </div>
       <div class="wa-card">
         <div class="wa-between" style="margin-bottom:8px;">
+          <span style="font-weight:700;" data-i="ui_test_lbl">رابط کاربری جدید (تست)</span>
+          <button type="button" class="wa-btn pri sm" onclick="waSwitchUIMode('test')" data-i="test_short">🧪 تست</button>
+        </div>
+        <div class="wa-between" style="margin-bottom:8px;">
           <span style="font-weight:700;" data-i="ui_desk_lbl">رابط کاربری کامل (دسکتاپ)</span>
           <button type="button" class="wa-btn sm" onclick="waSwitchToDesktop()" data-i="desk_short">نسخه دسکتاپ</button>
         </div>
@@ -1563,6 +1568,7 @@ const I18N = {
     m_benchmark: 'بنچمارک و تست سرعت', m_monitors: 'مانیتورینگ و آپتایم', m_outbound: 'اوتباند (Xray Core)', m_domains: 'دامنه‌ها و Cloud DNS',
     m_healer: 'هیلر هوشمند تانل‌ها', m_terminal: 'ترمینال و اجرای دستور', m_storage: 'استوریج باکس',
     m_backup: 'بکاپ و ریستور', m_updates: 'لایسنس و بروزرسانی', m_settings: 'تنظیمات و امنیت',
+    sw_test: '🧪 رابط جدید (تست)', test_short: '🧪 تست', ui_test_lbl: 'رابط کاربری جدید (تست)',
     sw_desktop: '🖥️ باز کردن نسخه کامل دسکتاپ', desk_short: 'نسخه دسکتاپ', logout: 'خروج از حساب',
     login_sub: 'ورود به وب‌اپ مدیریت', login_user: 'نام کاربری', login_pass: 'رمز عبور', login_2fa: 'کد تایید دو مرحله‌ای (2FA)', login_btn: 'ورود به پنل',
     kpi_online: 'آنلاین', kpi_active: 'فعال', kpi_monitors: 'مانیتورها', kpi_uptime: 'آپتایم', kpi_outbound: 'اوتباند',
@@ -1626,6 +1632,7 @@ const I18N = {
     m_benchmark: 'Speed & Engine Benchmark', m_monitors: 'Uptime & Monitors', m_outbound: 'Outbound (Xray Core)', m_domains: 'Domains & Cloud DNS',
     m_healer: 'Tunnel Auto-Healer', m_terminal: 'Terminal & Exec', m_storage: 'Storage Box',
     m_backup: 'Backup & Restore', m_updates: 'License & Updates', m_settings: 'Settings & Security',
+    sw_test: '🧪 New Interface (Test)', test_short: '🧪 Test UI', ui_test_lbl: 'New Network UI (Test)',
     sw_desktop: '🖥️ Open Full Desktop Panel', desk_short: 'Desktop UI', logout: 'Sign Out',
     login_sub: 'Sign in to Web App', login_user: 'Username', login_pass: 'Password', login_2fa: 'Two-Factor Code (2FA)', login_btn: 'Sign In',
     kpi_online: 'Online', kpi_active: 'Active', kpi_monitors: 'Monitors', kpi_uptime: 'Uptime', kpi_outbound: 'Outbound',
@@ -1887,11 +1894,15 @@ async function waLogout() {
   token = ''; ls.del('mc_token'); waStopTimers(); waCloseDrawer();
   $('wa-app').classList.add('hidden'); $('wa-login').classList.add('open');
 }
+async function waSwitchUIMode(mode) {
+  const m = (mode === 'test') ? 'test' : 'advanced';
+  ls.set('mc_ui_mode', m);
+  document.cookie = 'mc_ui_mode=' + m + '; path=/; max-age=31536000; SameSite=Lax';
+  if (token) { try { await api('api/ui/mode', 'POST', { mode: m }); } catch (e) {} }
+  window.location.replace('./?mode=' + m);
+}
 async function waSwitchToDesktop() {
-  ls.set('mc_ui_mode', 'advanced');
-  document.cookie = 'mc_ui_mode=advanced; path=/; max-age=31536000; SameSite=Lax';
-  if (token) { try { await api('api/ui/mode', 'POST', { mode: 'advanced' }); } catch (e) {} }
-  window.location.replace('./?mode=advanced');
+  return waSwitchUIMode('advanced');
 }
 function waStopTimers() {
   _timers.forEach(t => clearInterval(t));

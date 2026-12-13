@@ -276,13 +276,14 @@ func main() {
 	innerMux.HandleFunc("/advanced-2.html", redirectCleanMode("advanced"))
 	innerMux.HandleFunc("/advanced-v2.html", redirectCleanMode("advanced"))
 	innerMux.HandleFunc("/simple.html", redirectCleanMode("simple"))
+	innerMux.HandleFunc("/test.html", redirectCleanMode("test"))
 	innerMux.HandleFunc("/index.html", redirectCleanMode("advanced"))
 
 	resolveRootFile := func(r *http.Request) string {
-		if !enableWebAppPWA || !store.IsSetupDone() {
+		if !store.IsSetupDone() {
 			return "index.html"
 		}
-		if r.URL.Query().Get("pwa") == "1" {
+		if enableWebAppPWA && r.URL.Query().Get("pwa") == "1" {
 			return "simple.html"
 		}
 		mode := ""
@@ -294,7 +295,10 @@ func main() {
 		if mode == "" {
 			mode = strings.ToLower(strings.TrimSpace(store.GetSetting("ui_mode")))
 		}
-		if mode == "simple" {
+		if mode == "test" {
+			return "test.html"
+		}
+		if enableWebAppPWA && mode == "simple" {
 			return "simple.html"
 		}
 		return "index.html"

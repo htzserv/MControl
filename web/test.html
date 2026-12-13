@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl" data-theme="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#070A0F">
+  <title>MControl — تست (NOC Control Plane)</title>
+  <link rel="icon" type="image/svg+xml" href="./favicon.svg">
+  <link rel="icon" type="image/png" href="./favicon.png">
+  <link rel="apple-touch-icon" href="./apple-touch-icon.png">
+  <link rel="stylesheet" href="./test.css">
+</head>
+<body>
+  <!-- ════════════════════ LOGIN SCREEN ════════════════════ -->
+  <section id="tx-login" class="tx-login">
+    <div class="tx-login-card">
+      <div class="tx-login-brand">
+        <div class="tx-brand-mark">
+          <div class="tx-logo-box"><img src="./favicon.svg" alt="MControl"></div>
+          <div>
+            <div style="display:flex; align-items:center; gap:7px;">
+              <strong id="lg-panel-name" style="font-size:1.05rem;">MControl</strong>
+              <span class="tx-pill sky" id="lg-ui-badge">تست</span>
+            </div>
+            <p class="tx-login-sub" id="lg-sub">کنترل‌پلن جامع مدیریت شبکه</p>
+          </div>
+        </div>
+        <div class="tx-row" style="gap:5px;">
+          <button type="button" class="tx-ico-btn" id="lg-lang-btn" onclick="toggleLang()" title="FA / EN">FA</button>
+          <button type="button" class="tx-ico-btn" id="lg-theme-btn" onclick="toggleTheme()" title="Theme"></button>
+        </div>
+      </div>
+
+      <form onsubmit="event.preventDefault(); doLogin();">
+        <div class="tx-field">
+          <label id="lg-user-lbl" for="lg-user">نام کاربری</label>
+          <input id="lg-user" class="tx-inp" autocomplete="username" required placeholder="admin">
+        </div>
+        <div class="tx-field">
+          <label id="lg-pass-lbl" for="lg-pass">رمز عبور</label>
+          <input id="lg-pass" type="password" class="tx-inp" autocomplete="current-password" required placeholder="••••••••">
+        </div>
+        <div class="tx-field">
+          <label id="lg-totp-lbl" for="lg-totp">کد تایید دو مرحله‌ای (اختیاری)</label>
+          <input id="lg-totp" class="tx-inp mono" inputmode="numeric" autocomplete="one-time-code" placeholder="000000">
+        </div>
+        <div id="lg-err" class="tx-pill bad hidden" style="width:100%; justify-content:center; padding:7px 10px; border-radius:8px; margin-bottom:10px;"></div>
+        <button type="submit" id="lg-btn" class="tx-btn pri" style="width:100%; padding:10px 14px;">ورود به پنل تست</button>
+      </form>
+
+      <div class="tx-between" style="margin-top:16px; padding-top:12px; border-top:1px solid var(--border); font-size:0.74rem; color:var(--muted);">
+        <span id="lg-switch-lbl">تغییر رابط کاربری:</span>
+        <div class="tx-row" style="gap:6px;">
+          <button type="button" class="tx-btn xs" onclick="switchUIMode('advanced')" id="lg-sw-adv">نسخه دسکتاپ</button>
+          <button type="button" class="tx-btn xs" onclick="switchUIMode('simple')" id="lg-sw-mob">وب‌اپ موبایل</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ════════════════════ APP SHELL ════════════════════ -->
+  <div id="tx-app" class="tx-app hidden">
+    <!-- Left / Right Rail -->
+    <aside id="tx-rail" class="tx-rail" aria-label="Primary Navigation">
+      <div class="tx-rail-hdr">
+        <div class="tx-brand-mark" style="min-width:0;">
+          <div class="tx-logo-box" style="width:32px; height:32px;"><img src="./favicon.svg" alt="MC" style="width:20px; height:20px;"></div>
+          <div class="tx-brand-txt" style="min-width:0;">
+            <div style="display:flex; align-items:center; gap:6px;">
+              <strong id="app-panel-name" style="font-size:0.92rem; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">MControl</strong>
+              <span class="tx-pill sky" style="font-size:0.62rem; padding:1px 6px;" id="app-ui-tag">تست</span>
+            </div>
+          </div>
+        </div>
+        <button type="button" class="tx-ico-btn" onclick="toggleRail()" title="Compact Sidebar" id="btn-rail-toggle"></button>
+      </div>
+
+      <div id="tx-nav-groups" class="tx-rail-scroll"></div>
+
+      <div class="tx-rail-foot">
+        <div class="tx-between" style="gap:6px;">
+          <button type="button" class="tx-btn sm ghost" style="flex:1;" onclick="switchUIMode('advanced')" id="rail-sw-adv"></button>
+          <button type="button" class="tx-btn sm ghost" style="flex:1;" onclick="switchUIMode('simple')" id="rail-sw-mob"></button>
+        </div>
+        <button type="button" class="tx-btn sm bad" style="width:100%;" onclick="doLogout()" id="rail-logout-btn"></button>
+      </div>
+    </aside>
+
+    <!-- Main Column -->
+    <div class="tx-main-wrap">
+      <header class="tx-topbar">
+        <div class="tx-top-l">
+          <button type="button" class="tx-ico-btn tx-mob-menu-btn" onclick="toggleMobRail()" id="btn-mob-menu"></button>
+          <span class="tx-dot ok pulse" id="top-live-dot"></span>
+          <div class="tx-view-crumb" id="top-crumb">مرکز فرماندهی</div>
+        </div>
+
+        <div class="tx-tel-strip" id="top-tel-strip"></div>
+
+        <div class="tx-top-r">
+          <button type="button" class="tx-cmd-btn" onclick="openCmdK()">
+            <span id="top-cmd-ico"></span>
+            <span id="top-cmd-lbl">جستجوی سریع</span>
+            <span class="tx-kbd">Ctrl+K</span>
+          </button>
+          <button type="button" class="tx-btn sm purple" id="top-healer-btn" onclick="openHealerDrawer()"></button>
+          <button type="button" class="tx-ico-btn" id="top-lang-btn" onclick="toggleLang()" title="FA / EN">FA</button>
+          <button type="button" class="tx-ico-btn" id="top-theme-btn" onclick="toggleTheme()" title="Theme"></button>
+        </div>
+      </header>
+
+      <main id="tx-stage" class="tx-stage"></main>
+    </div>
+
+    <!-- Mobile Bottom Bar -->
+    <nav id="tx-bnav" class="tx-bnav" aria-label="Mobile Navigation"></nav>
+  </div>
+
+  <!-- ════════════════════ OVERLAYS ════════════════════ -->
+  <div id="tx-backdrop" class="tx-backdrop" onclick="closeOverlays()"></div>
+
+  <aside id="tx-drawer" class="tx-drawer" aria-hidden="true">
+    <div class="tx-drawer-hdr">
+      <div style="min-width:0;">
+        <strong id="dr-title" style="font-size:0.96rem;">---</strong>
+        <div id="dr-sub" style="font-size:0.74rem; color:var(--muted);">---</div>
+      </div>
+      <button type="button" class="tx-ico-btn" onclick="closeDrawer()" id="dr-close-btn"></button>
+    </div>
+    <div id="dr-body" class="tx-drawer-body"></div>
+  </aside>
+
+  <div id="tx-modal" class="tx-modal-bg" onclick="if(event.target===this) closeModal()">
+    <div id="tx-modal-box" class="tx-modal-box">
+      <div class="tx-modal-hdr">
+        <strong id="md-title" style="font-size:0.95rem;">---</strong>
+        <button type="button" class="tx-ico-btn" onclick="closeModal()" id="md-close-btn"></button>
+      </div>
+      <div id="md-body" class="tx-modal-body"></div>
+      <div id="md-foot" class="tx-modal-foot hidden"></div>
+    </div>
+  </div>
+
+  <div id="tx-cmdk" class="tx-modal-bg" onclick="if(event.target===this) closeCmdK()">
+    <div class="tx-cmdk-box">
+      <div style="padding:12px 14px; border-bottom:1px solid var(--border); display:flex; align-items:center; gap:9px;">
+        <span id="cmdk-ico" style="color:var(--accent); display:inline-flex;"></span>
+        <input id="cmdk-inp" class="tx-inp" style="border:none; background:transparent; padding:4px;" oninput="renderCmdKResults()" onkeydown="onCmdKKey(event)">
+        <span class="tx-kbd">ESC</span>
+      </div>
+      <div id="cmdk-list" class="tx-cmdk-list"></div>
+    </div>
+  </div>
+
+  <div id="tx-toasts" class="tx-toasts"></div>
+
+  <script src="./test-core.js"></script>
+  <script src="./test-net.js"></script>
+  <script src="./test-ops.js"></script>
+</body>
+</html>

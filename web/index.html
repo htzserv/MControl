@@ -16412,6 +16412,10 @@ body.light-mode .ob-chip-sec   { background: rgba(126, 34, 206, .13); color: #7e
                 <span id="adv-um-b2"><span class="mc-vi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 16.5c-1.5 1.26-2 5-2 5s3.74-.5 5-2c.71-.84.7-2.13-.09-2.91a2.18 2.18 0 0 0-2.91-.09z"/><path d="m12 15-3-3a22 22 0 0 1 2-3.95A12.88 12.88 0 0 1 22 2c0 2.72-.78 7.5-6 11a22.35 22.35 0 0 1-4 2z"/><path d="M9 12H4s.55-3.03 2-4c1.62-1.08 5 0 5 0"/><path d="M12 15v5s3.03-.55 4-2c1.08-1.62 0-5 0-5"/></svg></span> Advanced v2</span>
                 <span id="adv-um-b2s" style="font-size:.74rem; opacity:.95;">✔ Active</span>
               </button>
+              <button type="button" class="btn btn-sky" style="justify-content:space-between; padding:12px 16px; border-radius:16px; background:linear-gradient(135deg, #06b6d4, #6366f1);" onclick="setPanelUIMode('test')">
+                <span id="adv-um-b3">🧪 تست (رابط جدید)</span>
+                <span style="font-size:.74rem; opacity:.9;">➔</span>
+              </button>
             </div>
           </div>
           <div class="settings-clean-grid">
@@ -28807,6 +28811,7 @@ function refreshAdvUIModeLabels() {
   if ($('adv-um-b1')) $('adv-um-b1').textContent = fa ? 'وب‌اپ (موبایل / PWA)' : 'Web App (Mobile UI)';
   if ($('adv-um-b2')) $('adv-um-b2').textContent = fa ? 'حالت پیشرفته' : 'Advanced Mode';
   if ($('adv-um-b2s')) $('adv-um-b2s').textContent = fa ? '✔ فعال' : '✔ Active';
+  if ($('adv-um-b3')) $('adv-um-b3').textContent = fa ? '🧪 تست (رابط جدید)' : '🧪 Test (New UI)';
 }
 
 function mcWriteUIModeCookie(m) {
@@ -28815,7 +28820,7 @@ function mcWriteUIModeCookie(m) {
 
 async function setPanelUIMode(mode) {
   if (mode === 'advanced_v2' || mode === 'advanced_2') mode = 'advanced';
-  if (!window.MC_WEBAPP_ENABLED || (mode !== 'simple' && mode !== 'advanced')) mode = 'advanced';
+  if (mode !== 'test' && (!window.MC_WEBAPP_ENABLED || (mode !== 'simple' && mode !== 'advanced'))) mode = 'advanced';
   ls.set('mc_ui_mode', mode);
   mcWriteUIModeCookie(mode);
   if (token) {
@@ -28825,32 +28830,32 @@ async function setPanelUIMode(mode) {
     toast(lang === 'fa' ? '✔ هم‌اکنون در حالت پیشرفته هستید' : '✔ Already in Advanced Mode');
     return;
   }
-  window.location.replace('./');
+  window.location.replace('./?mode=' + encodeURIComponent(mode));
 }
 
 async function boot() {
   applyLang();
   refreshAdvUIModeLabels();
   const _uModeParam = new URLSearchParams(location.search).get('mode');
-  if (_uModeParam === 'simple' || _uModeParam === 'advanced' || _uModeParam === 'advanced_2' || _uModeParam === 'advanced_v2') {
-    const _normM = (window.MC_WEBAPP_ENABLED && _uModeParam === 'simple') ? 'simple' : 'advanced';
+  if (_uModeParam === 'simple' || _uModeParam === 'test' || _uModeParam === 'advanced' || _uModeParam === 'advanced_2' || _uModeParam === 'advanced_v2') {
+    const _normM = (_uModeParam === 'test') ? 'test' : ((window.MC_WEBAPP_ENABLED && _uModeParam === 'simple') ? 'simple' : 'advanced');
     ls.set('mc_ui_mode', _normM);
     mcWriteUIModeCookie(_normM);
     if (token) api('api/ui/mode', 'POST', { mode: _normM }).catch(() => {});
-    if (_normM === 'simple') {
+    if (_normM === 'simple' || _normM === 'test') {
       window.location.replace('./');
       return;
     }
     try { history.replaceState(null, '', location.pathname); } catch (e) {}
   } else {
     const _savedM = ls.get('mc_ui_mode', '');
-    const _normSaved = (_savedM === 'simple') ? 'simple' : 'advanced';
+    const _normSaved = (_savedM === 'test') ? 'test' : ((_savedM === 'simple') ? 'simple' : 'advanced');
     const _hasCookie = /(?:^|;\s*)mc_ui_mode=/.test(document.cookie || '');
-    if (window.MC_WEBAPP_ENABLED && !_hasCookie && _normSaved === 'simple' && !sessionStorage.getItem('mc_ui_boot_sync')) {
+    if ((_normSaved === 'test' || (window.MC_WEBAPP_ENABLED && _normSaved === 'simple')) && !_hasCookie && !sessionStorage.getItem('mc_ui_boot_sync')) {
       const _stChk = await api('api/setup/status').catch(() => null);
       if (_stChk && _stChk.ok && _stChk.setup_done) {
         sessionStorage.setItem('mc_ui_boot_sync', '1');
-        mcWriteUIModeCookie('simple');
+        mcWriteUIModeCookie(_normSaved);
         window.location.replace('./');
         return;
       }
