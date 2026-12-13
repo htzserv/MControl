@@ -14925,12 +14925,27 @@ body.light-mode #mc-adopt-modal #mca-title {
 }
 
 /* ═════════ COMPACT NAVIGATION MODE & SETTINGS GEAR POPOVER ═════════ */
+@keyframes ncmGoldShimmer {
+  0%   { transform: translateX(-140%) skewX(-18deg); }
+  55%  { transform: translateX(260%) skewX(-18deg); }
+  100% { transform: translateX(260%) skewX(-18deg); }
+}
+@keyframes licUrgentRedRing {
+  0%, 100% {
+    box-shadow: 0 8px 22px -6px var(--shadow), 0 0 12px rgba(239, 68, 68, .42), inset 0 0 8px rgba(239, 68, 68, .14);
+  }
+  50% {
+    box-shadow: 0 10px 28px -4px var(--shadow), 0 0 24px rgba(239, 68, 68, .78), inset 0 0 14px rgba(239, 68, 68, .24);
+  }
+}
 #nav-compact-gear {
   display: none !important;
   position: relative;
-  height: 50px !important;
-  min-width: 50px !important;
-  width: 50px !important;
+  overflow: hidden;
+  box-sizing: border-box !important;
+  height: 52px !important;
+  min-width: 52px !important;
+  width: 52px !important;
   padding: 0 !important;
   justify-content: center !important;
   flex-shrink: 0;
@@ -14938,6 +14953,8 @@ body.light-mode #mc-adopt-modal #mca-title {
 #nav-compact-gear svg {
   width: 21px;
   height: 21px;
+  position: relative;
+  z-index: 2;
   transition: transform .35s cubic-bezier(.22, 1, .36, 1);
 }
 #nav-compact-gear:hover svg,
@@ -14960,9 +14977,43 @@ body.light-mode #mc-adopt-modal #mca-title {
   background: var(--green, #10b981);
   border: 1.5px solid var(--card);
   box-shadow: 0 0 6px var(--green, #10b981);
+  z-index: 3;
+}
+#nav-compact-gear.has-upd {
+  border: 2px solid #facc15 !important;
+  color: #facc15 !important;
+  background: linear-gradient(135deg, rgba(250, 204, 21, .22), color-mix(in srgb, var(--card) 92%, rgba(245, 158, 11, .22))) !important;
+  box-shadow: 0 10px 26px -6px var(--shadow), 0 0 22px rgba(250, 204, 21, .50), inset 0 0 12px rgba(250, 204, 21, .18) !important;
+  animation: updGlowRing 2.2s ease-in-out infinite;
+}
+body.light-mode #nav-compact-gear.has-upd {
+  color: #b45309 !important;
+  background: linear-gradient(135deg, rgba(250, 204, 21, .26), color-mix(in srgb, var(--card) 90%, rgba(245, 158, 11, .18))) !important;
+}
+#nav-compact-gear.has-upd::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  width: 55%;
+  background: linear-gradient(90deg, transparent, rgba(254, 240, 138, .48), transparent);
+  animation: ncmGoldShimmer 2.6s ease-in-out infinite;
+  pointer-events: none;
+  z-index: 1;
 }
 #nav-compact-gear.has-upd .ncg-dot {
   display: block;
+  background: #facc15;
+  box-shadow: 0 0 10px #facc15;
+  animation: verPulse 1.5s ease-in-out infinite;
+}
+body.mc-lic-urgent-24h #chrome .lic-slot > .lic-bubble-btn {
+  border: 2px solid #ef4444 !important;
+  background: linear-gradient(135deg, rgba(239, 68, 68, .20), color-mix(in srgb, var(--card) 92%, rgba(220, 38, 38, .18))) !important;
+  animation: licUrgentRedRing 1.9s ease-in-out infinite !important;
+}
+body.mc-lic-urgent-24h #nav-compact-gear:not(.has-upd) {
+  border: 2px solid #ef4444 !important;
+  animation: licUrgentRedRing 1.9s ease-in-out infinite !important;
 }
 body.mc-nav-compact #chrome #nav-compact-gear {
   display: inline-flex !important;
@@ -14980,25 +15031,47 @@ body.mc-nav-compact.mc-lic-urgent-24h #chrome .lic-slot {
   display: inline-flex !important;
 }
 body.mc-nav-compact:is([data-navx="dock"],[data-navx="float-b"]) #nav {
-  padding: 7px 9px !important;
+  box-sizing: border-box !important;
+  height: 52px !important;
+  padding: 5px 7px !important;
   gap: 6px !important;
+  align-items: center !important;
 }
-body.mc-nav-compact:is([data-navx="dock"],[data-navx="float-b"],[data-navx="top"],[data-navx="top-glass"],[data-navx="bubble-bar"]):not(.m4-nav-icons) #nav .nav-item {
-  padding: 10px 18px !important;
-  font-size: .92rem !important;
+body.mc-nav-compact:is([data-navx="dock"],[data-navx="float-b"]):not(.m4-nav-icons) #nav .nav-item {
+  height: 40px !important;
+  padding: 0 16px !important;
+  font-size: .91rem !important;
   gap: 9px !important;
+}
+body.mc-nav-compact:is([data-navx="top"],[data-navx="top-glass"],[data-navx="bubble-bar"]):not(.m4-nav-icons) #nav .nav-item {
+  height: 36px !important;
+  padding: 0 14px !important;
+  font-size: .89rem !important;
+  gap: 8px !important;
 }
 body.mc-nav-compact:is([data-navx="dock"],[data-navx="float-b"],[data-navx="top"],[data-navx="top-glass"],[data-navx="bubble-bar"]) #nav .nav-item svg {
   width: 18px !important;
   height: 18px !important;
 }
 body.mc-nav-compact:is([data-navx="top-glass"],[data-navx="bubble-bar"]) #chrome {
-  padding: 8px 10px !important;
+  padding: 6px 8px !important;
   gap: 8px !important;
 }
-body.mc-nav-compact:is([data-navx="top-glass"],[data-navx="bubble-bar"]) #chrome #nav-compact-gear {
+body.mc-nav-compact:is([data-navx="top-glass"],[data-navx="bubble-bar"]) #nav {
+  height: 42px !important;
+  align-items: center !important;
+}
+body.mc-nav-compact:is([data-navx="top-glass"],[data-navx="bubble-bar"]) #nav .nav-item {
+  height: 34px !important;
+}
+body.mc-nav-compact:is([data-navx="top-glass"],[data-navx="bubble-bar"]) #chrome #nav-compact-gear,
+body.mc-nav-compact.mc-lic-urgent-24h:is([data-navx="top-glass"],[data-navx="bubble-bar"]) #chrome .lic-slot > .lic-bubble-btn {
   height: 42px !important;
   min-width: 42px !important;
+  width: auto !important;
+  box-sizing: border-box !important;
+}
+body.mc-nav-compact:is([data-navx="top-glass"],[data-navx="bubble-bar"]) #chrome #nav-compact-gear {
   width: 42px !important;
 }
 body.mc-nav-compact[data-navx="top"] #nav-compact-gear {
@@ -15007,8 +15080,9 @@ body.mc-nav-compact[data-navx="top"] #nav-compact-gear {
   width: 40px !important;
 }
 body.mc-nav-compact.mc-lic-urgent-24h:is([data-navx="dock"],[data-navx="float-b"]) .lic-slot > .lic-bubble-btn {
-  height: 50px !important;
-  min-width: 50px !important;
+  height: 52px !important;
+  min-width: 52px !important;
+  box-sizing: border-box !important;
 }
 body:is([data-navx="side"],[data-navx="side-r"],[data-navx="side-float"],[data-navx="rail"]) #nav-compact-gear {
   width: 100% !important;
@@ -15030,15 +15104,25 @@ body[data-navx="bottom"] #nav-compact-gear {
 }
 @media (max-width: 900px) {
   body.mc-nav-compact:is([data-navx="dock"],[data-navx="float-b"],[data-navx="top"],[data-navx="top-glass"],[data-navx="bubble-bar"]) #nav .nav-item {
-    padding: 9px 11px !important;
+    padding: 0 11px !important;
     gap: 0 !important;
   }
 }
 @media (max-width: 860px) {
+  body.mc-nav-compact:is([data-navx="dock"],[data-navx="float-b"]) #nav {
+    height: 44px !important;
+  }
+  body.mc-nav-compact:is([data-navx="dock"],[data-navx="float-b"]) #nav .nav-item {
+    height: 32px !important;
+    padding: 0 10px !important;
+  }
+  body.mc-nav-compact:is([data-navx="dock"],[data-navx="float-b"]) #nav-compact-gear,
+  body.mc-nav-compact.mc-lic-urgent-24h:is([data-navx="dock"],[data-navx="float-b"]) .lic-slot > .lic-bubble-btn {
+    height: 44px !important;
+    min-width: 44px !important;
+  }
   body.mc-nav-compact:is([data-navx="dock"],[data-navx="float-b"]) #nav-compact-gear {
-    height: 40px !important;
-    min-width: 40px !important;
-    width: 40px !important;
+    width: 44px !important;
   }
 }
 #nav-compact-menu {
@@ -15073,6 +15157,8 @@ body[data-navx="bottom"] #nav-compact-gear {
   justify-content: space-between;
   gap: 6px;
   width: 100%;
+  min-height: 30px;
+  box-sizing: border-box;
   padding: 5px 8px;
   border-radius: 9px;
   border: 1px solid transparent;
@@ -15136,9 +15222,42 @@ body[data-navx="bottom"] #nav-compact-gear {
   color: var(--text);
 }
 .ncm-pill.is-upd {
-  background: color-mix(in srgb, var(--green, #10b981) 18%, transparent);
-  border-color: color-mix(in srgb, var(--green, #10b981) 48%, transparent);
-  color: var(--green, #10b981);
+  background: color-mix(in srgb, #facc15 20%, transparent);
+  border-color: color-mix(in srgb, #facc15 62%, transparent);
+  color: #facc15;
+}
+body.light-mode .ncm-pill.is-upd {
+  color: #a16207;
+  border-color: rgba(202, 138, 4, .55);
+}
+#ncm-upd-row.has-upd {
+  position: relative;
+  overflow: hidden;
+  border: 1.5px solid #facc15 !important;
+  background: linear-gradient(135deg, rgba(250, 204, 21, .18), color-mix(in srgb, var(--card) 90%, rgba(245, 158, 11, .18))) !important;
+  box-shadow: 0 0 16px rgba(250, 204, 21, .38), inset 0 0 10px rgba(250, 204, 21, .14);
+  animation: updGlowRing 2.2s ease-in-out infinite;
+}
+#ncm-upd-row.has-upd::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  width: 45%;
+  background: linear-gradient(90deg, transparent, rgba(254, 240, 138, .35), transparent);
+  animation: ncmGoldShimmer 2.6s ease-in-out infinite;
+  pointer-events: none;
+}
+#ncm-upd-row.has-upd .ncm-ico {
+  color: #facc15 !important;
+  background: rgba(250, 204, 21, .18);
+}
+body.light-mode #ncm-upd-row.has-upd .ncm-ico {
+  color: #b45309 !important;
+}
+body.mc-lic-urgent-24h #ncm-lic-row {
+  border: 1.5px solid #ef4444 !important;
+  background: linear-gradient(135deg, rgba(239, 68, 68, .18), color-mix(in srgb, var(--card) 90%, rgba(220, 38, 38, .15))) !important;
+  animation: licUrgentRedRing 1.9s ease-in-out infinite;
 }
 .ncm-lic-row.is-pro .ncm-pill,
 .ncm-lic-row.is-trial .ncm-pill { color: #fbbf24; border-color: rgba(251, 191, 36, .42); }
@@ -36341,7 +36460,7 @@ function ensureNavCompactMenu() {
         `<span class="ncm-l"><span class="ncm-ico" style="color:var(--purple);"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg></span><span id="ncm-bak-txt">Backup &amp; Restore</span></span>` +
         `<span class="ncm-r">›</span>` +
       `</button>` +
-      `<button type="button" class="ncm-row" onclick="closeNavCompactMenu(); openUpdateModal()">` +
+      `<button type="button" class="ncm-row" id="ncm-upd-row" onclick="closeNavCompactMenu(); openUpdateModal()">` +
         `<span class="ncm-l"><span class="ncm-ico" style="color:var(--accent);"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5"/><path d="m5 12 7-7 7 7"/></svg></span><span id="ncm-upd-txt">Update</span></span>` +
         `<span class="ncm-r"><span class="ncm-pill" id="ncm-upd-badge" style="display:none;"></span><span class="ncm-pill mono" id="ncm-ver-pill">v1.0.7</span></span>` +
       `</button>` +
@@ -36491,6 +36610,8 @@ function syncNavCompactMenu() {
 
   const vLbl = $('nav-ver-lbl');
   if ($('ncm-ver-pill') && vLbl) $('ncm-ver-pill').textContent = vLbl.textContent || 'v1.0.7';
+  const updRow = $('ncm-upd-row');
+  if (updRow) updRow.classList.toggle('has-upd', hasUpd);
   const uBdg = $('ncm-upd-badge');
   if (uBdg) {
     uBdg.classList.toggle('is-upd', hasUpd);
