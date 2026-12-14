@@ -2061,7 +2061,7 @@ function waRenderServers() {
             `<span class="mono" style="color:var(--accent); font-size:.64rem;">${esc(String(t.engine || '').toUpperCase())}</span>` +
             `<span style="color:var(--muted);">⇄ ${esc(peerNm)}</span>` +
             `<button type="button" class="wa-btn sm ${isAct ? 'warn' : 'ok'}" style="padding:2px 6px; font-size:.66rem;" onclick="waTunAct(${t.id},'${isAct ? 'stop' : 'start'}')" title="${isAct ? (lang === 'fa' ? 'توقف' : 'Stop') : (lang === 'fa' ? 'ادامه' : 'Resume')}">${isAct ? '■' : '▶'}</button>` +
-            `<button type="button" class="wa-btn sm bad" style="padding:2px 6px; font-size:.66rem;" onclick="waDelTunnel(${t.id},'${esc(t.name)}')" title="${lang === 'fa' ? 'حذف تانل' : 'Delete Tunnel'}">✕</button>` +
+            `<button type="button" class="wa-btn sm bad" style="padding:2px 6px; font-size:.66rem;" data-tname="${esc(t.name)}" onclick="waDelTunnel(${t.id}, this.dataset.tname)" title="${lang === 'fa' ? 'حذف تانل' : 'Delete Tunnel'}">✕</button>` +
           `</div>`;
         }).join('') +
         `</div>`
@@ -2077,15 +2077,15 @@ function waRenderServers() {
         <span class="wa-pill mono">${esc(s.ping_ms || '---')}</span>
       </div>
       <div class="wa-between" style="font-size:.73rem; color:var(--muted); margin-bottom:8px;">
-        <span class="mono" style="cursor:pointer;" onclick="copyText('${esc(ip)}','IP')">${esc(ip)}:${s.port || 22}</span>
+        <span class="mono" style="cursor:pointer;" data-val="${esc(ip)}" onclick="copyText(this.dataset.val,'IP')">${esc(ip)}:${s.port || 22}</span>
         <span class="mono">CPU ${esc(s.cpu || '0%')} · RAM ${esc(s.ram || '0%')}</span>
       </div>
       ${tunsHtml}
       <div class="wa-row" style="gap:6px;">
         <button type="button" class="wa-btn sm" onclick="waProbeServer(${s.id})">↻ ${lblProbe}</button>
-        <button type="button" class="wa-btn sm warn" onclick="waServerReboot(${s.id}, '${esc(s.name)}')">⏻ ${lang === 'fa' ? 'ریستارت' : 'Reboot'}</button>
+        <button type="button" class="wa-btn sm warn" data-sname="${esc(s.name)}" onclick="waServerReboot(${s.id}, this.dataset.sname)">⏻ ${lang === 'fa' ? 'ریستارت' : 'Reboot'}</button>
         <button type="button" class="wa-btn sm pri" onclick="waOpenServerModal(${s.id})">✏️ ${lang === 'fa' ? 'ویرایش' : 'Edit'}</button>
-        <button type="button" class="wa-btn sm bad" onclick="waDeleteServer(${s.id}, '${esc(s.name)}')">✕</button>
+        <button type="button" class="wa-btn sm bad" data-sname="${esc(s.name)}" onclick="waDeleteServer(${s.id}, this.dataset.sname)">✕</button>
       </div>
     </div>`;
   }).join('');
@@ -2320,7 +2320,7 @@ function waRenderTunnels() {
         <button type="button" class="wa-btn sm ok" onclick="waTunAct(${t.id},'restart')">↻ ${lblRest}</button>
         <button type="button" class="wa-btn sm ${t.status === 'active' ? 'warn' : 'pri'}" onclick="waTunAct(${t.id},'${t.status === 'active' ? 'stop' : 'start'}')">${t.status === 'active' ? '■ ' + lblStop : '▶ ' + lblStart}</button>
         <button type="button" class="wa-btn sm pri" onclick="waOpenTunnelModal(${t.id})">✏️ ${lang === 'fa' ? 'ویرایش' : 'Edit'}</button>
-        <button type="button" class="wa-btn sm bad" onclick="waDelTunnel(${t.id},'${esc(t.name)}')">✕</button>
+        <button type="button" class="wa-btn sm bad" data-tname="${esc(t.name)}" onclick="waDelTunnel(${t.id}, this.dataset.tname)">✕</button>
       </div>
     </div>`;
   }).join('');
@@ -2773,7 +2773,7 @@ async function waPollBenchmarkStatus() {
         </div>
         <div class="wa-row" style="gap:6px;">
           <span class="wa-pill ${ok ? 'sky' : 'bad'} mono">${ok ? ('Score ' + (x.score || 0)) : 'ERR'}</span>
-          ${ok ? `<button type="button" class="wa-btn sm ok" onclick="waDeployFromBench('${esc(x.engine)}','${esc(x.transport)}')">+ ${lang === 'fa' ? 'ساخت' : 'Deploy'}</button>` : ''}
+          ${ok ? `<button type="button" class="wa-btn sm ok" data-eng="${esc(x.engine)}" data-tr="${esc(x.transport)}" onclick="waDeployFromBench(this.dataset.eng, this.dataset.tr)">+ ${lang === 'fa' ? 'ساخت' : 'Deploy'}</button>` : ''}
         </div>
       </div>`;
     }).join('');
@@ -3025,7 +3025,7 @@ function waRenderOutboundList() {
       <div class="wa-between" style="font-size:.71rem; color:var(--muted);">
         <span class="mono">${esc(n.proto || '')} · ${esc(n.address || '—')}</span>
         <div class="wa-row" style="gap:5px;">
-          <button type="button" class="wa-btn sm warn" onclick="waObPing('${esc(n.id)}')">⚡</button>
+          <button type="button" class="wa-btn sm warn" data-nid="${esc(n.id)}" onclick="waObPing(this.dataset.nid)">⚡</button>
           <button type="button" class="wa-btn sm bad" onclick="waObDel(${i})">✕</button>
         </div>
       </div>
@@ -3162,10 +3162,10 @@ async function waLoadDomains() {
         <strong class="mono" style="font-size:.78rem;">${esc(rec.name)}</strong>
         <div class="wa-row" style="gap:5px;">
           <span class="wa-pill ${rec.proxied ? 'warn' : 'sky'} mono">${esc(rec.type)} ${rec.proxied ? '☁' : ''}</span>
-          <button type="button" class="wa-btn sm bad" onclick="waDeleteDnsRecord('${esc(rec.zone_id)}','${esc(rec.id)}')">✕</button>
+          <button type="button" class="wa-btn sm bad" data-zid="${esc(rec.zone_id)}" data-rid="${esc(rec.id)}" onclick="waDeleteDnsRecord(this.dataset.zid, this.dataset.rid)">✕</button>
         </div>
       </div>
-      <div class="mono" style="font-size:.72rem; color:var(--muted); margin-top:4px; cursor:pointer;" onclick="copyText('${esc(rec.content)}','IP')">${esc(rec.content)}</div>
+      <div class="mono" style="font-size:.72rem; color:var(--muted); margin-top:4px; cursor:pointer;" data-val="${esc(rec.content)}" onclick="copyText(this.dataset.val,'IP')">${esc(rec.content)}</div>
     </div>`).join('') || `<div class="wa-empty">${lang === 'fa' ? 'رکورد DNS ثبت نشده است.' : 'No DNS records synced.'}</div>`;
 }
 async function waSaveDnsCfg() {
@@ -3294,11 +3294,11 @@ async function waLoadDCServers() {
         <span class="wa-pill ${String(s.status).toLowerCase() === 'running' || String(s.status).toLowerCase() === 'active' ? 'ok' : 'warn'} mono">${esc(s.status)}</span>
       </div>
       <div class="mono" style="font-size:.72rem; color:var(--muted); margin-bottom:8px;">${esc(s.ipv4 || '—')} · ${esc(s.region || '')} · ${esc(s.plan || '')}</div>
-      <div class="wa-row" style="gap:5px;">
-        <button type="button" class="wa-btn sm ok" onclick="waDCAct('${esc(s.provider)}','${esc(s.id)}','poweron')">▶ On</button>
-        <button type="button" class="wa-btn sm warn" onclick="waDCAct('${esc(s.provider)}','${esc(s.id)}','reboot')">↻ Reboot</button>
-        <button type="button" class="wa-btn sm bad" onclick="waDCAct('${esc(s.provider)}','${esc(s.id)}','poweroff')">■ Off</button>
-        ${s.ipv4 ? `<button type="button" class="wa-btn sm pri" onclick="waDCImport('${esc(s.provider)}','${esc(s.name)}','${esc(s.ipv4)}','${esc(s.region || '')}')">+ ${lang === 'fa' ? 'افزودن به سرورها' : 'Import'}</button>` : ''}
+      <div class="wa-row" style="gap:5px;" data-prov="${esc(s.provider)}" data-sid="${esc(s.id)}" data-sname="${esc(s.name)}" data-ip="${esc(s.ipv4 || '')}" data-reg="${esc(s.region || '')}">
+        <button type="button" class="wa-btn sm ok" onclick="const d=this.parentElement.dataset; waDCAct(d.prov, d.sid, 'poweron')">▶ On</button>
+        <button type="button" class="wa-btn sm warn" onclick="const d=this.parentElement.dataset; waDCAct(d.prov, d.sid, 'reboot')">↻ Reboot</button>
+        <button type="button" class="wa-btn sm bad" onclick="const d=this.parentElement.dataset; waDCAct(d.prov, d.sid, 'poweroff')">■ Off</button>
+        ${s.ipv4 ? `<button type="button" class="wa-btn sm pri" onclick="const d=this.parentElement.dataset; waDCImport(d.prov, d.sname, d.ip, d.reg)">+ ${lang === 'fa' ? 'افزودن به سرورها' : 'Import'}</button>` : ''}
       </div>
     </div>`).join('');
 }
@@ -3411,10 +3411,10 @@ async function waLoadStorage() {
           <strong class="mono" style="font-size:.8rem;">${f.is_dir ? '📁 ' : '📄 '}${esc(f.name)}</strong>
           <div style="font-size:.7rem; color:var(--muted); margin-top:2px;">${fmtBytes(f.size)}${f.is_dir ? ` · ${f.file_count} files` : ''}</div>
         </div>
-        <div class="wa-row" style="gap:5px;">
-          <button type="button" class="wa-btn sm ok" onclick="waOpenPushStorage('${esc(f.name)}')" title="Push to Server">📤</button>
-          <button type="button" class="wa-btn sm" onclick="waDlStorage('${esc(f.name)}')">⬇</button>
-          <button type="button" class="wa-btn sm bad" onclick="waDelStorage('${esc(f.name)}')">✕</button>
+        <div class="wa-row" style="gap:5px;" data-fname="${esc(f.name)}">
+          <button type="button" class="wa-btn sm ok" onclick="waOpenPushStorage(this.parentElement.dataset.fname)" title="Push to Server">📤</button>
+          <button type="button" class="wa-btn sm" onclick="waDlStorage(this.parentElement.dataset.fname)">⬇</button>
+          <button type="button" class="wa-btn sm bad" onclick="waDelStorage(this.parentElement.dataset.fname)">✕</button>
         </div>
       </div>
     </div>`).join('') : `<div class="wa-empty">${lang === 'fa' ? 'استوریج باکس خالی است.' : 'Storage Box is empty.'}</div>`;

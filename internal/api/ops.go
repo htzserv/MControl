@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
-	"os/exec"
 	"regexp"
 	"strconv"
 	"strings"
@@ -1187,7 +1186,7 @@ func (h *Handler) StartOpsDaemon() {
 					continue
 				}
 				if j.TargetID == 0 {
-					go func(c string) { _ = exec.Command("sh", "-c", c).Run() }(cmd)
+					go func(c string) { _, _ = runBashWithTimeout(60*time.Second, c) }(cmd)
 				} else if srv, err := h.store.GetServerWithSecret(j.TargetID); err == nil {
 					go func(s *db.Server, c string) { _ = h.runOnServer(s, c, 30*time.Second) }(srv, cmd)
 				}
@@ -1289,7 +1288,7 @@ func parseTweakStatus(out string) map[string]any {
 }
 
 func (h *Handler) handleLocalTweakStatus(w http.ResponseWriter, r *http.Request) {
-	b, _ := exec.Command("sh", "-c", tweakStatusCmd).CombinedOutput()
+	b, _ := runBashWithTimeout(10*time.Second, tweakStatusCmd)
 	writeJSON(w, http.StatusOK, parseTweakStatus(string(b)))
 }
 

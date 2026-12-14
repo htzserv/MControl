@@ -307,6 +307,14 @@ func (h *Handler) handleStorageBoxPush(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusBadRequest, "select at least one target server")
 		return
 	}
+	if strings.HasPrefix(r.Header.Get("X-MC-User"), "tenant:") {
+		for _, sid := range req.ServerIDs {
+			if sid == 0 {
+				fail(w, http.StatusForbidden, "tenants cannot push files to Master host")
+				return
+			}
+		}
+	}
 	results, nFiles, destDir, status, perr := h.storageBoxPush(req.Files, req.ServerIDs, req.DestDir)
 	if perr != nil {
 		fail(w, status, perr.Error())

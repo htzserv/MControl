@@ -46,6 +46,10 @@ func isHostOnlyEndpoint(method, path string) bool {
 		path == "/api/users/viewer" ||
 		strings.HasPrefix(path, "/api/backup/restore") ||
 		strings.HasPrefix(path, "/api/cert/") ||
+		strings.HasPrefix(path, "/api/cloudflare/cert/") ||
+		strings.HasPrefix(path, "/api/license/") ||
+		path == "/api/agents/canary-rollout" ||
+		path == "/api/setup/complete" ||
 		path == "/api/setup/restore" ||
 		path == "/api/setup/inspect-backup" {
 		return true
@@ -79,6 +83,19 @@ func (m *Manager) Wrap(primaryMux http.Handler) http.Handler {
 		if strings.HasPrefix(tok, "sa.") && strings.HasPrefix(p, "/api/") {
 			m.handleTenantAPI(w, r, tok)
 			return
+		}
+		// 3b. Tenant WebSocket terminal connections authenticated via one-time ?ticket=
+		if tok == "" && strings.HasSuffix(p, "/ws-term") {
+			if ticket := strings.TrimSpace(r.URL.Query().Get("ticket")); ticket != "" {
+				if inst := m.findTenantByWSTicket(ticket); inst != nil {
+					if isHostOnlyEndpoint(r.Method, p) {
+						fail(w, http.StatusForbidden, "host-level action restricted to SuperAdmin")
+						return
+					}
+					inst.mux.ServeHTTP(w, r)
+					return
+				}
+			}
 		}
 
 		// 4. Default: SuperAdmin / Public static UI
@@ -261,8 +278,19 @@ func (m *Manager) handleTenantAPI(w http.ResponseWriter, r *http.Request, tok st
 	}
 
 	// Execute against tenant's completely isolated Handler & SQLite DB
-	req := api.WithSaasUser(r, claims.Username)
+	req := api.WithSaasUser(r, "tenant:"+claims.Username)
 	inst.mux.ServeHTTP(w, req)
+}
+
+func (m *Manager) findTenantByWSTicket(ticket string) *tenantInstance {
+	m.mu.RLock()
+	defer m.mu.RUnlock()
+	for _, inst := range m.instances {
+		if inst.handler != nil && inst.handler.HasWSTicket(ticket) {
+			return inst
+		}
+	}
+	return nil
 }
 
 func (m *Manager) requireSuperAdmin(r *http.Request) (string, bool) {

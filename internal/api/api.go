@@ -1360,10 +1360,7 @@ fi`, sshclient.ShQuote(domain), sshclient.ShQuote(mail), sshclient.ShQuote(certP
 
 	// Reconcile host firewall & systemd -port before relaunching MControl on the configured port.
 	reconcileRestoredMasterHost(strconv.Itoa(req.Port))
-	go func() {
-		time.Sleep(1200 * time.Millisecond)
-		os.Exit(0)
-	}()
+	h.triggerRestart(1200 * time.Millisecond)
 }
 
 func (h *Handler) handleLogin(w http.ResponseWriter, r *http.Request) {
@@ -2262,7 +2259,7 @@ func (h *Handler) handleUpdateRemote(w http.ResponseWriter, r *http.Request) {
 		_ = h.store.SetInstalledBetaBuild(build)
 	}, func() {
 		time.Sleep(1500 * time.Millisecond)
-		os.Exit(0)
+		h.requestShutdown()
 	})
 	if err != nil {
 		fail(w, http.StatusConflict, err.Error())
@@ -2302,7 +2299,7 @@ func (h *Handler) handleUpdateUpload(w http.ResponseWriter, r *http.Request) {
 	log.Printf("manual ZIP update uploaded by %s", r.Header.Get("X-MC-User"))
 	err = updater.StartZipUpdate(tmpPath, func() {
 		time.Sleep(1500 * time.Millisecond)
-		os.Exit(0)
+		h.requestShutdown()
 	})
 	if err != nil {
 		os.Remove(tmpPath)
@@ -3134,10 +3131,7 @@ func (h *Handler) executeBackupRestore(w http.ResponseWriter, r *http.Request, f
 			"message":                msg,
 		})
 		if needRestart {
-			go func() {
-				time.Sleep(700 * time.Millisecond)
-				os.Exit(0)
-			}()
+			h.triggerRestart(700 * time.Millisecond)
 		}
 		return
 	}
@@ -3230,7 +3224,7 @@ func (h *Handler) executeBackupRestore(w http.ResponseWriter, r *http.Request, f
 		if err := h.store.ReplaceFiles(tmpPath, keyData); err != nil {
 			log.Printf("restore failed: %v", err)
 		}
-		os.Exit(0)
+		h.requestShutdown()
 	}()
 }
 
@@ -3260,10 +3254,7 @@ func (h *Handler) handleSaveAddress(w http.ResponseWriter, r *http.Request) {
 	}
 	reconcileRestoredMasterHost(strconv.Itoa(req.Port))
 	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "web_path": req.WebPath, "port": req.Port, "listen_domain": req.ListenDomain, "message": "Address & Listen Domain updated! Restarting panel..."})
-	go func() {
-		time.Sleep(1200 * time.Millisecond)
-		os.Exit(0)
-	}()
+	h.triggerRestart(1200 * time.Millisecond)
 }
 
 func (h *Handler) handleSaveSecurity(w http.ResponseWriter, r *http.Request) {
@@ -4329,10 +4320,7 @@ func (h *Handler) handleSaveTLS(w http.ResponseWriter, r *http.Request) {
 	}
 	exportCertToRootCer(exportDom, certPEM, keyPEM)
 	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "message": "HTTPS enabled! Restarting panel..."})
-	go func() {
-		time.Sleep(1200 * time.Millisecond)
-		os.Exit(0)
-	}()
+	h.triggerRestart(1200 * time.Millisecond)
 }
 
 func (h *Handler) handleDeleteTLS(w http.ResponseWriter, r *http.Request) {
@@ -4340,10 +4328,7 @@ func (h *Handler) handleDeleteTLS(w http.ResponseWriter, r *http.Request) {
 	_ = os.Remove(filepath.Join(dir, "tls.crt"))
 	_ = os.Remove(filepath.Join(dir, "tls.key"))
 	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "message": "HTTPS disabled! Restarting on HTTP..."})
-	go func() {
-		time.Sleep(1200 * time.Millisecond)
-		os.Exit(0)
-	}()
+	h.triggerRestart(1200 * time.Millisecond)
 }
 
 func (h *Handler) handleSavePanelName(w http.ResponseWriter, r *http.Request) {
@@ -4690,22 +4675,7 @@ func (h *Handler) handleLocalTweak(w http.ResponseWriter, r *http.Request) {
 	case "ipv6_off":
 		cmd = `sysctl -w net.ipv6.conf.all.disable_ipv6=1 net.ipv6.conf.default.disable_ipv6=1 net.ipv6.conf.lo.disable_ipv6=1 && echo "IPv6 disabled on Master."`
 	case "net_opt":
-		cmd = `cat <<'EOF' > /etc/sysctl.d/99-mcontrol-opt.conf
-net.core.default_qdisc=fq
-net.ipv4.tcp_congestion_control=bbr
-net.ipv4.tcp_fastopen=0
-net.ipv4.tcp_mtu_probing=2
-net.core.somaxconn=65535
-net.ipv4.tcp_max_syn_backlog=65535
-net.core.rmem_default=131072
-net.core.wmem_default=131072
-net.core.rmem_max=8388608
-net.core.wmem_max=8388608
-net.ipv4.tcp_rmem=4096 131072 8388608
-net.ipv4.tcp_wmem=4096 131072 8388608
-net.ipv4.ip_forward=1
-EOF
-sysctl --system >/dev/null 2>&1 || sysctl -p /etc/sysctl.d/99-mcontrol-opt.conf; echo "Master kernel network optimized."`
+		cmd = buildNetOptScript(false)
 	case "clear_cache":
 		cmd = `sync; echo 3 > /proc/sys/vm/drop_caches 2>/dev/null || true; journalctl --vacuum-time=2d 2>/dev/null || true; echo "Master RAM cache & old logs cleaned."`
 	case "reboot":
@@ -4840,10 +4810,7 @@ fi
 		"output":   strings.TrimSpace(string(out)),
 		"message":  "Let's Encrypt SSL issued for " + domain + "! Restarting on HTTPS...",
 	})
-	go func() {
-		time.Sleep(1500 * time.Millisecond)
-		os.Exit(0)
-	}()
+	h.triggerRestart(1500 * time.Millisecond)
 }
 
 func (h *Handler) handleLocalCleanCache(w http.ResponseWriter, r *http.Request) {

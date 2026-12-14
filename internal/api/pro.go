@@ -1631,6 +1631,10 @@ func (h *Handler) handleCopyFileBetweenServers(w http.ResponseWriter, r *http.Re
 	if req.DstServer == "" {
 		req.DstServer = "local"
 	}
+	if strings.HasPrefix(r.Header.Get("X-MC-User"), "tenant:") && (req.SrcServer == "local" || req.DstServer == "local") {
+		fail(w, http.StatusForbidden, "tenants cannot access Master host filesystem")
+		return
+	}
 	if req.SrcServer == req.DstServer && req.SrcPath == req.DstPath {
 		fail(w, http.StatusBadRequest, "source and destination cannot be identical")
 		return

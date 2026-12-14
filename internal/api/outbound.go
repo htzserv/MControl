@@ -1,6 +1,7 @@
 package api
 
 import (
+	"context"
 	"crypto/rand"
 	"encoding/base64"
 	"encoding/hex"
@@ -442,9 +443,26 @@ func (h *Handler) handleOutboundStatus(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 	}
+	respCfg := cfg
+	u := r.Header.Get("X-MC-User")
+	if strings.HasPrefix(u, "viewer:") || strings.HasPrefix(u, "operator:") {
+		respCfg.Link = ""
+		nodes := make([]outboundNode, len(cfg.Nodes))
+		for i, n := range cfg.Nodes {
+			n.URI = ""
+			nodes[i] = n
+		}
+		respCfg.Nodes = nodes
+		subs := make([]outboundSub, len(cfg.Subs))
+		for i, s := range cfg.Subs {
+			s.URL = ""
+			subs[i] = s
+		}
+		respCfg.Subs = subs
+	}
 	writeJSON(w, http.StatusOK, map[string]any{
 		"ok":             true,
-		"config":         cfg,
+		"config":         respCfg,
 		"xray_installed": installed,
 		"xray_version":   ver,
 		"running":        running,
@@ -454,7 +472,9 @@ func (h *Handler) handleOutboundStatus(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) handleOutboundLogs(w http.ResponseWriter, r *http.Request) {
-	out, _ := exec.Command("journalctl", "-u", outboundUnit, "-n", "40", "--no-pager").CombinedOutput()
+	ctx, cancel := context.WithTimeout(r.Context(), 10*time.Second)
+	defer cancel()
+	out, _ := exec.CommandContext(ctx, "journalctl", "-u", outboundUnit, "-n", "40", "--no-pager").CombinedOutput()
 	txt := strings.TrimSpace(string(out))
 	if txt == "" {
 		txt = "No logs recorded yet for " + outboundUnit
@@ -587,7 +607,9 @@ func (h *Handler) handleOutboundFetchSub(w http.ResponseWriter, r *http.Request)
 				args = append(args, "-D", hdrPath)
 			}
 			args = append(args, req.URL)
-			out, cerr := exec.Command("curl", args...).Output()
+			cCtx, cCancel := context.WithTimeout(r.Context(), 20*time.Second)
+			out, cerr := exec.CommandContext(cCtx, "curl", args...).Output()
+			cCancel()
 			if cerr == nil {
 				bodyStr = string(out)
 				if hdrPath != "" {
@@ -1111,8 +1133,7 @@ else
   python3 -c "import zipfile; zipfile.ZipFile('$TMPD/xray.zip').extract('xray', '$TMPD')"
 fi
 install -m 755 "$TMPD/xray" /usr/local/bin/xray`, mirrorBase, proxyFlag, proxyFlag)
-	cmd := exec.Command("bash", "-c", script)
-	out, err := cmd.CombinedOutput()
+	out, err := runBashWithTimeout(120*time.Second, script)
 	if err != nil {
 		return "", fmt.Errorf("failed to install xray (mirror & github): %s (%w)", strings.TrimSpace(string(out)), err)
 	}
@@ -1186,8 +1207,7 @@ if [ "$GOARCH" = "amd64" ] && [ -f "$BUNDLE_CACHE" ]; then
 fi
 echo "failed to download or extract fresh xray binary" >&2
 exit 1`, mirrorBase)
-	cmd := exec.Command("bash", "-c", script)
-	out, err := cmd.CombinedOutput()
+	out, err := runBashWithTimeout(120*time.Second, script)
 	if err != nil {
 		return "", fmt.Errorf("failed to reinstall xray: %s (%w)", strings.TrimSpace(string(out)), err)
 	}
@@ -1360,7 +1380,10 @@ func (h *Handler) applyAndStartOutbound(req outboundConfig) (int, string, int, e
 		return 0, "", http.StatusInternalServerError, fmt.Errorf("write config failed: %w", err)
 	}
 
-	if testOut, testErr := exec.Command(bin, "run", "-test", "-c", outboundCfgPath).CombinedOutput(); testErr != nil {
+	tCtx, tCancel := context.WithTimeout(context.Background(), 15*time.Second)
+	testOut, testErr := exec.CommandContext(tCtx, bin, "run", "-test", "-c", outboundCfgPath).CombinedOutput()
+	tCancel()
+	if testErr != nil {
 		return 0, "", http.StatusBadRequest, fmt.Errorf("Xray config validation failed: %s", strings.TrimSpace(string(testOut)))
 	}
 
@@ -1385,7 +1408,10 @@ WantedBy=multi-user.target
 	}
 	_ = exec.Command("systemctl", "daemon-reload").Run()
 	_ = exec.Command("systemctl", "enable", outboundUnit).Run()
-	if out, err := exec.Command("systemctl", "restart", outboundUnit).CombinedOutput(); err != nil {
+	rCtx, rCancel := context.WithTimeout(context.Background(), 20*time.Second)
+	out, err := exec.CommandContext(rCtx, "systemctl", "restart", outboundUnit).CombinedOutput()
+	rCancel()
+	if err != nil {
 		return 0, "", http.StatusInternalServerError, fmt.Errorf("start outbound failed: %s", strings.TrimSpace(string(out)))
 	}
 
@@ -1523,7 +1549,7 @@ func (h *Handler) handleOutboundTest(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusBadRequest, "Xray Core Outbound is not running on 127.0.0.1:10808. Save & Start it first.")
 		return
 	}
-	cmd := exec.Command("bash", "-c", fmt.Sprintf(`
+	out, _ := runBashWithTimeout(30*time.Second, fmt.Sprintf(`
 t_ip=$(curl -sS --max-time 8 --socks5-hostname 127.0.0.1:%d https://api.ipify.org 2>&1 || echo "FAILED")
 t_gh=$(curl -sS --max-time 8 --socks5-hostname 127.0.0.1:%d -o /dev/null -w "HTTP %%{http_code} | %%{time_total}s" https://api.github.com/zen 2>&1 || echo "FAILED")
 t_tg=$(curl -sS --max-time 8 --socks5-hostname 127.0.0.1:%d -o /dev/null -w "HTTP %%{http_code} | %%{time_total}s" https://api.telegram.org 2>&1 || echo "FAILED")
@@ -1531,7 +1557,6 @@ echo "Exit IP     : $t_ip"
 echo "GitHub API  : $t_gh"
 echo "Telegram API: $t_tg"
 `, outboundSocksPort, outboundSocksPort, outboundSocksPort))
-	out, _ := cmd.CombinedOutput()
 	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "output": strings.TrimSpace(string(out))})
 }
 

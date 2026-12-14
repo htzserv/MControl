@@ -121,7 +121,7 @@ window.renderDashboardView = function (root) {
       <div class="tx-card">
         <div class="tx-card-hdr">
           <div class="tx-card-title">${ic('cpu', 16)}<span>${isFa() ? 'میزبان مستر و ترافیک شبکه' : 'Master Host & Live Bandwidth'}</span></div>
-          <span class="tx-ip-chip" onclick="copyText('${esc(st.ipv4 || '')}','IPv4')">${esc(st.ipv4 || 'Master')}</span>
+          <span class="tx-ip-chip" data-copy="${esc(st.ipv4 || '')}" data-copy-lbl="IPv4">${esc(st.ipv4 || 'Master')}</span>
         </div>
         <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:10px;">
           <div style="padding:8px 10px; border-radius:8px; background:var(--well); border:1px solid var(--border);">
@@ -237,7 +237,7 @@ function buildMiniTopologySVG(W = 660, H = 220) {
     const conn = tu.status === 'active' && (lp.connected !== false);
     const col = tu.status !== 'active' ? '#64748b' : (conn ? '#10B981' : '#F43F5E');
     const mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
-    return `<g style="cursor:pointer;" onclick="inspectTunnelMetrics(${tu.id}, '${esc(tu.name)}')">
+    return `<g style="cursor:pointer;" data-tname="${esc(tu.name)}" onclick="inspectTunnelMetrics(${tu.id}, this.dataset.tname)">
       <path d="M ${a.x + 76} ${a.y} C ${mx} ${a.y}, ${mx} ${b.y}, ${b.x - 76} ${b.y}" fill="none" stroke="${col}" stroke-width="2.3" stroke-dasharray="${conn ? '' : '5 4'}"/>
       <rect x="${mx - 48}" y="${my - 10}" width="96" height="20" rx="10" fill="var(--surface)" stroke="${col}" stroke-width="1.2"/>
       <text x="${mx}" y="${my + 3.5}" text-anchor="middle" fill="var(--text)" font-size="9.5" font-weight="700" font-family="var(--font-mono)">${esc(String(tu.engine || '').toUpperCase())} ${esc(lp.ping_ms || (':' + (tu.tunnel_port || '')))}</text>
@@ -340,7 +340,7 @@ function renderServerCard(s) {
           <span class="mono" style="color:var(--accent); font-size:0.66rem;">${esc(String(tu.engine || '').toUpperCase())}</span>
           <span style="color:var(--muted);">⇄ ${esc(peer)}</span>
           <button type="button" class="tx-btn xs ${isAct ? 'warn' : 'ok'}" onclick="tunnelAction(${tu.id},'${isAct ? 'stop' : 'start'}')" title="${isAct ? 'Stop' : 'Resume'}">${isAct ? '■' : '▶'}</button>
-          <button type="button" class="tx-btn xs bad" onclick="deleteTunnel(${tu.id},'${esc(tu.name)}')" title="Delete">✕</button>
+          <button type="button" class="tx-btn xs bad" data-tname="${esc(tu.name)}" onclick="deleteTunnel(${tu.id}, this.dataset.tname)" title="Delete">✕</button>
         </div>`;
       }).join('')}
     </div>` : '';
@@ -361,8 +361,8 @@ function renderServerCard(s) {
     </div>
 
     <div class="tx-row" style="gap:6px;">
-      <span class="tx-ip-chip" onclick="copyText('${esc(s.ipv4 || s.host)}','IPv4')">IPv4: ${esc(s.ipv4 || s.host)}</span>
-      ${s.ipv6 && s.ipv6 !== 'N/A' ? `<span class="tx-ip-chip" onclick="copyText('${esc(s.ipv6)}','IPv6')">IPv6: ${esc(s.ipv6)}</span>` : ''}
+      <span class="tx-ip-chip" data-copy="${esc(s.ipv4 || s.host)}" data-copy-lbl="IPv4">IPv4: ${esc(s.ipv4 || s.host)}</span>
+      ${s.ipv6 && s.ipv6 !== 'N/A' ? `<span class="tx-ip-chip" data-copy="${esc(s.ipv6)}" data-copy-lbl="IPv6">IPv6: ${esc(s.ipv6)}</span>` : ''}
       ${s.isp || s.datacenter ? `<span class="tx-pill">${esc(s.datacenter || s.isp)}</span>` : ''}
     </div>
 
@@ -380,7 +380,7 @@ function renderServerCard(s) {
       </div>
       <div class="tx-row" style="gap:5px;">
         <button type="button" class="tx-btn sm" onclick="openNodeModal(${s.id})">${ic('edit', 13)}</button>
-        <button type="button" class="tx-btn sm bad" onclick="deleteNode(${s.id},'${esc(s.name)}')">${ic('trash', 13)}</button>
+        <button type="button" class="tx-btn sm bad" data-sname="${esc(s.name)}" onclick="deleteNode(${s.id}, this.dataset.sname)">${ic('trash', 13)}</button>
       </div>
     </div>
     ${inlineHtml}
@@ -562,7 +562,7 @@ async function renderInspTab(s, tab) {
         ${units.length ? units.map(u => `
           <div class="tx-between" style="padding:6px 0; border-bottom:1px solid var(--border); font-size:0.76rem;">
             <div><b class="mono">${esc(u.unit || u.name)}</b> <span class="tx-pill">${esc(u.engine || '')}</span></div>
-            <button type="button" class="tx-btn xs ok" onclick="adoptDetectedUnit(${s.id}, '${esc(u.unit)}')">Adopt</button>
+            <button type="button" class="tx-btn xs ok" data-unit="${esc(u.unit)}" onclick="adoptDetectedUnit(${s.id}, this.dataset.unit)">Adopt</button>
           </div>`).join('') : `<div class="tx-sub">${isFa() ? 'تانل خارج از پنل یافت نشد.' : 'No unmanaged tunnel units found.'}</div>`}
       </div>`;
   } else if (tab === 'guard') {
@@ -629,7 +629,7 @@ async function renderInspTab(s, tab) {
           <div class="tx-between" style="padding:5px 0; border-bottom:1px solid var(--border); font-size:0.75rem;">
             <span class="mono"><b>${esc(p.proto)} :${p.port}</b> · ${esc(p.process || '-')}</span>
             <div class="tx-row" style="gap:4px;">
-              ${p.pid ? `<button type="button" class="tx-btn xs bad" onclick="killNodePid(${s.id}, ${p.pid}, '${esc(p.process || '')}')">Kill PID ${p.pid}</button>` : ''}
+              ${p.pid ? `<button type="button" class="tx-btn xs bad" data-proc="${esc(p.process || '')}" onclick="killNodePid(${s.id}, ${p.pid}, this.dataset.proc)">Kill PID ${p.pid}</button>` : ''}
             </div>
           </div>`).join('') || '<div class="tx-sub">No open sockets.</div>'}
       </div>
@@ -651,8 +651,8 @@ async function renderInspTab(s, tab) {
           <div class="tx-between" style="padding:7px 0; border-bottom:1px solid var(--border);">
             <div><span class="tx-dot ${x.status === 'active' ? 'ok' : 'bad'}" style="margin-inline-end:6px;"></span><b class="mono">${esc(x.name)}</b></div>
             <div class="tx-row" style="gap:5px;">
-              <button type="button" class="tx-btn xs ok" onclick="actNodeSvc(${s.id},'${esc(x.name)}','restart')">Restart</button>
-              <button type="button" class="tx-btn xs warn" onclick="actNodeSvc(${s.id},'${esc(x.name)}','stop')">Stop</button>
+              <button type="button" class="tx-btn xs ok" data-svc="${esc(x.name)}" onclick="actNodeSvc(${s.id}, this.dataset.svc, 'restart')">Restart</button>
+              <button type="button" class="tx-btn xs warn" data-svc="${esc(x.name)}" onclick="actNodeSvc(${s.id}, this.dataset.svc, 'stop')">Stop</button>
             </div>
           </div>`).join('') || '<div class="tx-sub">No services configured.</div>'}
       </div>`;
@@ -989,12 +989,12 @@ function renderTunnelCard(tu) {
       <button type="button" class="tx-btn xs ${isAct ? 'warn' : 'pri'}" onclick="tunnelAction(${tu.id},'${isAct ? 'stop' : 'start'}')">${isAct ? '■ ' + (isFa() ? 'توقف' : 'Stop') : '▶ ' + (isFa() ? 'شروع' : 'Start')}</button>
       ${canRot ? `<button type="button" class="tx-btn xs purple" onclick="rotateTunnelPort(${tu.id})" title="Rotate Port Now">🎲 ${isFa() ? 'چرخش پورت' : 'Rotate'}</button>` : ''}
       <button type="button" class="tx-btn xs" onclick="tunnelSpeedtest(${tu.id})">⚡ Speed</button>
-      <button type="button" class="tx-btn xs" onclick="tunnelLogs(${tu.id},'${esc(tu.name)}')">📜 Logs</button>
+      <button type="button" class="tx-btn xs" data-tname="${esc(tu.name)}" onclick="tunnelLogs(${tu.id}, this.dataset.tname)">📜 Logs</button>
       ${['gre', 'ip6gre', 'ipip', 'vxlan', 'wireguard'].includes(eng) ? `<button type="button" class="tx-btn xs" onclick="tunnelPMTU(${tu.id})">PMTU</button>` : ''}
       ${['gre', 'ip6gre', 'ipip'].includes(eng) ? `<button type="button" class="tx-btn xs" onclick="tunnelMikrotik(${tu.id})">MikroTik</button>` : ''}
       <button type="button" class="tx-btn xs" onclick="resetTunnelTraffic(${tu.id})" title="Reset Traffic">0B</button>
       <button type="button" class="tx-btn xs pri" onclick="openTunnelModal(${tu.id})">✏️ ${esc(t('edit'))}</button>
-      <button type="button" class="tx-btn xs bad" onclick="deleteTunnel(${tu.id},'${esc(tu.name)}')">✕</button>
+      <button type="button" class="tx-btn xs bad" data-tname="${esc(tu.name)}" onclick="deleteTunnel(${tu.id}, this.dataset.tname)">✕</button>
     </div>
   </div>`;
 }

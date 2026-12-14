@@ -36,6 +36,7 @@ const (
 )
 
 type wsTicketEntry struct {
+	handler *Handler
 	user    string
 	expires time.Time
 }
@@ -45,7 +46,7 @@ var (
 	wsTickets  = map[string]wsTicketEntry{}
 )
 
-func mintWSTicket(user string) (string, error) {
+func mintWSTicket(h *Handler, user string) (string, error) {
 	var b [24]byte
 	if _, err := rand.Read(b[:]); err != nil {
 		return "", err
@@ -58,12 +59,12 @@ func mintWSTicket(user string) (string, error) {
 			delete(wsTickets, k)
 		}
 	}
-	wsTickets[tok] = wsTicketEntry{user: user, expires: now.Add(25 * time.Second)}
+	wsTickets[tok] = wsTicketEntry{handler: h, user: user, expires: now.Add(25 * time.Second)}
 	wsTicketMu.Unlock()
 	return tok, nil
 }
 
-func consumeWSTicket(tok string) (string, bool) {
+func consumeWSTicket(h *Handler, tok string) (string, bool) {
 	tok = strings.TrimSpace(tok)
 	if tok == "" {
 		return "", false
@@ -72,7 +73,7 @@ func consumeWSTicket(tok string) (string, bool) {
 	wsTicketMu.Lock()
 	defer wsTicketMu.Unlock()
 	ent, ok := wsTickets[tok]
-	if !ok {
+	if !ok || ent.handler != h {
 		return "", false
 	}
 	delete(wsTickets, tok)
@@ -82,13 +83,32 @@ func consumeWSTicket(tok string) (string, bool) {
 	return ent.user, true
 }
 
+// HasWSTicket reports whether tok is a valid, unexpired WebSocket ticket owned by this Handler.
+func (h *Handler) HasWSTicket(tok string) bool {
+	tok = strings.TrimSpace(tok)
+	if h == nil || tok == "" {
+		return false
+	}
+	now := time.Now()
+	wsTicketMu.Lock()
+	ent, ok := wsTickets[tok]
+	wsTicketMu.Unlock()
+	if ok && ent.handler == h && !now.After(ent.expires) {
+		return true
+	}
+	wsCustomMu.Lock()
+	cent, cok := wsCustomTickets[tok]
+	wsCustomMu.Unlock()
+	return cok && cent.handler == h && !now.After(cent.expires)
+}
+
 func (h *Handler) handleWSTicket(w http.ResponseWriter, r *http.Request) {
 	user := r.Header.Get("X-MC-User")
 	if strings.HasPrefix(user, "viewer:") || strings.HasPrefix(user, "operator:") {
 		fail(w, http.StatusForbidden, "admin privileges required for interactive terminal")
 		return
 	}
-	ticket, err := mintWSTicket(user)
+	ticket, err := mintWSTicket(h, user)
 	if err != nil {
 		fail(w, http.StatusInternalServerError, "failed to issue terminal ticket")
 		return
@@ -260,7 +280,7 @@ func (h *Handler) wsAuthUser(r *http.Request) (string, bool) {
 		return su, true
 	}
 	if ticket := strings.TrimSpace(r.URL.Query().Get("ticket")); ticket != "" {
-		if u, ok := consumeWSTicket(ticket); ok {
+		if u, ok := consumeWSTicket(h, ticket); ok {
 			return u, true
 		}
 	}
@@ -1040,6 +1060,7 @@ func (h *Handler) handleLocalWSTerm(w http.ResponseWriter, r *http.Request) {
 // ── Ad-hoc Custom IP Interactive SSH PTY (resumable by sid + one-time ticket for new session) ──
 
 type wsCustomTicketEntry struct {
+	handler *Handler
 	user    string
 	target  sshclient.Target
 	expires time.Time
@@ -1133,7 +1154,8 @@ func (h *Handler) handleWSCustomTicket(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	wsCustomTickets[tok] = wsCustomTicketEntry{
-		user: user,
+		handler: h,
+		user:    user,
 		target: sshclient.Target{
 			Host:       req.Host,
 			Port:       req.Port,
@@ -1179,8 +1201,10 @@ func (h *Handler) handleCustomWSTerm(w http.ResponseWriter, r *http.Request) {
 	now := time.Now()
 	wsCustomMu.Lock()
 	ent, ok := wsCustomTickets[tok]
-	if ok {
+	if ok && ent.handler == h {
 		delete(wsCustomTickets, tok)
+	} else {
+		ok = false
 	}
 	wsCustomMu.Unlock()
 	if !ok || now.After(ent.expires) {
@@ -1214,8 +1238,14 @@ func (h *Handler) loadTermCustomHostsLocked() []termCustomHostEntry {
 	if raw == "" {
 		return []termCustomHostEntry{}
 	}
+	plain := raw
+	if !strings.HasPrefix(raw, "[") {
+		if dec, err := h.store.Decrypt(raw); err == nil {
+			plain = dec
+		}
+	}
 	var list []termCustomHostEntry
-	if err := json.Unmarshal([]byte(raw), &list); err != nil {
+	if err := json.Unmarshal([]byte(plain), &list); err != nil {
 		return []termCustomHostEntry{}
 	}
 	return list
@@ -1226,7 +1256,9 @@ func (h *Handler) saveTermCustomHostsLocked(list []termCustomHostEntry) {
 		list = list[:40]
 	}
 	if b, err := json.Marshal(list); err == nil {
-		_ = h.store.SetSetting("term_custom_hosts", string(b))
+		if enc, eerr := h.store.Encrypt(string(b)); eerr == nil {
+			_ = h.store.SetSetting("term_custom_hosts", enc)
+		}
 	}
 }
 
