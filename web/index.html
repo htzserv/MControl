@@ -2574,6 +2574,194 @@ body[data-navx="top"] .ver-bubble {
 }
 .mon-theme-bar.show { display: flex; }
 
+/* ═══ UPTIME KUMA MONITORING LAYOUT ═══ */
+.kuma-topbar {
+  display: flex; align-items: center; justify-content: space-between;
+  gap: 10px; flex-wrap: wrap; margin-bottom: 14px;
+}
+.kuma-topbar-left, .kuma-topbar-right {
+  display: flex; align-items: center; gap: 7px; flex-wrap: wrap;
+}
+.kuma-add-btn {
+  display: inline-flex; align-items: center; gap: 6px;
+  background: #5cdd8b; color: #07130d; font-weight: 800; font-size: .82rem;
+  padding: 8px 16px; border-radius: 999px; border: none; cursor: pointer;
+  box-shadow: 0 4px 14px rgba(92,221,139,.25); transition: filter .15s, transform .12s;
+}
+.kuma-add-btn:hover { filter: brightness(1.07); transform: translateY(-1px); }
+.kuma-dash-btn {
+  display: inline-flex; align-items: center; gap: 6px;
+  background: rgba(92,221,139,.14); color: #5cdd8b;
+  border: 1px solid rgba(92,221,139,.38); border-radius: 999px;
+  padding: 6px 13px; font-size: .78rem; font-weight: 700; cursor: pointer;
+  transition: background .15s;
+}
+.kuma-dash-btn.is-active, .kuma-dash-btn:hover {
+  background: #5cdd8b; color: #07130d; border-color: #5cdd8b;
+}
+.kuma-shell {
+  display: grid; grid-template-columns: 340px minmax(0, 1fr);
+  gap: 16px; align-items: start;
+}
+@media (max-width: 960px) {
+  .kuma-shell { grid-template-columns: 1fr; }
+}
+.kuma-sidebar {
+  background: var(--card); border: 1px solid var(--border); border-radius: 14px;
+  overflow: hidden; box-shadow: 0 10px 28px -14px var(--shadow);
+}
+.kuma-filters {
+  display: flex; align-items: center; gap: 6px; padding: 10px 10px;
+  border-bottom: 1px solid var(--border);
+  background: color-mix(in srgb, var(--surface) 72%, var(--card));
+}
+.kuma-filters select, .kuma-filters input {
+  background: var(--bg); color: var(--text); border: 1px solid var(--border);
+  border-radius: 999px; padding: 5px 10px; font-size: .75rem; outline: none; min-width: 0;
+}
+.kuma-filters select { flex-shrink: 0; cursor: pointer; }
+.kuma-filters input { flex: 1; }
+.kuma-filters input:focus, .kuma-filters select:focus {
+  border-color: #5cdd8b;
+}
+#tab-monitor .kuma-list {
+  display: flex !important; flex-direction: column !important;
+  grid-template-columns: none !important; gap: 2px;
+  padding: 6px; max-height: calc(100vh - 245px); overflow-y: auto;
+}
+@media (max-width: 960px) {
+  #tab-monitor .kuma-list { max-height: 360px; }
+}
+.kuma-item {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  padding: 9px 10px; border-radius: 10px; cursor: pointer;
+  border: 1px solid transparent; transition: background .14s, border-color .14s;
+}
+.kuma-item:hover {
+  background: color-mix(in srgb, var(--surface) 70%, transparent);
+}
+.kuma-item.active {
+  background: color-mix(in srgb, #5cdd8b 11%, var(--surface));
+  border-color: rgba(92,221,139,.4);
+}
+.kuma-item-l {
+  display: flex; align-items: center; gap: 9px; min-width: 0; flex: 1;
+}
+.kuma-pct-pill {
+  flex-shrink: 0; min-width: 52px; text-align: center;
+  padding: 3px 8px; border-radius: 999px; font-size: .72rem; font-weight: 800;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+.kuma-pct-pill.up { background: #5cdd8b; color: #07130d; }
+.kuma-pct-pill.down { background: #dc3545; color: #fff; }
+.kuma-pct-pill.pending { background: #f8a306; color: #161000; }
+.kuma-pct-pill.paused { background: rgba(148,163,184,.25); color: var(--muted); }
+.kuma-item-info { min-width: 0; flex: 1; }
+.kuma-item-name {
+  display: flex; align-items: center; gap: 5px;
+  font-size: .83rem; font-weight: 700; color: var(--text);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.kuma-item-meta {
+  display: flex; align-items: center; gap: 6px; margin-top: 2px;
+  font-size: .69rem; color: var(--muted);
+}
+.kuma-type-tag {
+  font-size: .63rem; font-weight: 800; padding: 1px 6px; border-radius: 999px;
+  background: rgba(148,163,184,.15); color: var(--muted); text-transform: uppercase;
+}
+.kuma-mini-hb {
+  display: flex; align-items: center; gap: 2px; height: 18px; flex-shrink: 0;
+}
+.kuma-hb-bar {
+  width: 4px; height: 100%; border-radius: 999px;
+  background: rgba(148,163,184,.18); transition: transform .12s;
+}
+.kuma-hb-bar.up { background: #5cdd8b; }
+.kuma-hb-bar.warn { background: #f8a306; }
+.kuma-hb-bar.down { background: #dc3545; }
+.kuma-hb-bar:hover { transform: scaleY(1.22); }
+.kuma-main { min-width: 0; display: flex; flex-direction: column; gap: 14px; }
+.kuma-section-title {
+  font-size: 1.35rem; font-weight: 800; color: var(--text); margin: 0 0 10px;
+  letter-spacing: -.01em;
+}
+.kuma-qs-card {
+  background: var(--card); border: 1px solid var(--border); border-radius: 14px;
+  padding: 18px 14px; box-shadow: 0 10px 28px -14px var(--shadow);
+}
+.kuma-qs-grid {
+  display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; text-align: center;
+}
+@media (max-width: 680px) {
+  .kuma-qs-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+.kuma-qs-item { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 6px 4px; }
+.kuma-qs-lbl { font-size: .92rem; font-weight: 700; color: var(--text); }
+.kuma-qs-val { font-size: 1.65rem; font-weight: 800; line-height: 1.1; }
+.kuma-qs-val.up { color: #5cdd8b; }
+.kuma-qs-val.down { color: #dc3545; }
+.kuma-qs-val.maint { color: #38bdf8; }
+.kuma-qs-val.unk { color: var(--muted); }
+.kuma-qs-val.pause { color: #94a3b8; }
+.kuma-events-card {
+  background: var(--card); border: 1px solid var(--border); border-radius: 14px;
+  padding: 14px 16px; box-shadow: 0 10px 28px -14px var(--shadow);
+}
+.kuma-events-hdr {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 10px;
+}
+.kuma-clear-btn {
+  background: transparent; color: #ef4444; border: 1.3px solid rgba(239,68,68,.55);
+  border-radius: 999px; padding: 5px 14px; font-size: .76rem; font-weight: 700; cursor: pointer;
+  transition: background .15s, color .15s;
+}
+.kuma-clear-btn:hover { background: #ef4444; color: #fff; }
+.kuma-table-wrap { overflow-x: auto; max-height: 360px; overflow-y: auto; }
+.kuma-table { width: 100%; border-collapse: collapse; font-size: .8rem; }
+.kuma-table th {
+  text-align: start; font-size: .74rem; font-weight: 700; color: var(--muted);
+  padding: 9px 10px; border-bottom: 1px solid var(--border);
+}
+.kuma-table td {
+  padding: 9px 10px; border-bottom: 1px solid color-mix(in srgb, var(--border) 55%, transparent);
+  vertical-align: middle; color: var(--text);
+}
+.kuma-table tr:last-child td { border-bottom: none; }
+.kuma-ev-pill {
+  display: inline-block; padding: 2px 9px; border-radius: 999px; font-size: .69rem; font-weight: 800;
+  text-transform: uppercase;
+}
+.kuma-ev-pill.up { background: rgba(92,221,139,.18); color: #5cdd8b; }
+.kuma-ev-pill.down { background: rgba(220,53,69,.2); color: #f87171; }
+.kuma-ev-pill.heal, .kuma-ev-pill.ssl { background: rgba(248,163,6,.18); color: #fbbf24; }
+.kuma-detail-head {
+  display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+}
+.kuma-detail-actions { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
+.kuma-hb-card {
+  background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 14px 16px;
+}
+.kuma-hb-large {
+  display: flex; align-items: center; gap: 4px; height: 34px; margin-bottom: 8px;
+}
+.kuma-hb-large .kuma-hb-bar { flex: 1; width: auto; height: 100%; border-radius: 5px; }
+.kuma-stat4 {
+  display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px;
+}
+@media (max-width: 760px) {
+  .kuma-stat4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+.kuma-stat-box {
+  background: var(--card); border: 1px solid var(--border); border-radius: 14px;
+  padding: 14px 12px; text-align: center;
+}
+.kuma-stat-box-lbl { font-size: .75rem; color: var(--muted); font-weight: 600; margin-bottom: 4px; }
+.kuma-stat-box-val { font-size: 1.25rem; font-weight: 800; color: var(--text); }
+.kuma-chart-card {
+  background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 14px 16px;
+}
+
 /* ── Eco / Low-Power Mode (Disables heavy blur, glows & continuous animations) ── */
 body[data-eco="1"], body[data-eco="1"] *, body[data-eco="1"] *::before, body[data-eco="1"] *::after {
   backdrop-filter: none !important;
@@ -16758,41 +16946,87 @@ body[dir="rtl"] .ncm-switch.on::after {
     </section>
 
     <section id="tab-monitor" class="page">
-      <div class="stats-strip">
-        <div class="stat-mini"><span class="stat-lbl">Total Monitors</span><span class="stat-val" style="color:var(--accent);" id="mon-st-total">0</span></div>
-        <div class="stat-mini"><span class="stat-lbl">Online (UP)</span><span class="stat-val" style="color:var(--green);" id="mon-st-up">0</span></div>
-        <div class="stat-mini"><span class="stat-lbl">Offline (DOWN)</span><span class="stat-val" style="color:var(--red);" id="mon-st-down">0</span></div>
-        <div class="stat-mini"><span class="stat-lbl">Avg Uptime (24h)</span><span class="stat-val" style="color:var(--purple);" id="mon-st-avg">100%</span></div>
-      </div>
-
-      <div class="toolbar" style="margin-bottom:14px; justify-content:center;">
-        <div class="flexw" style="gap:7px;">
-          <button type="button" class="mc-mini-btn" id="btn-sort-monitor" title="Sort" onclick="openMiniPop(event, 'monitor', 'sort', this)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M6 12h12"/><path d="M10 18h4"/></svg></button>
-          <button type="button" class="btn btn-ghost btn-sm mc-help-btn" title="Open documentation guide" onclick="openContextDocs('monitor')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg><span class="mc-help-lbl">Help</span></button>
-          <button class="btn btn-ghost btn-sm" aria-controls="mon-theme-bar" aria-expanded="false" onclick="toggleMonThemeBar()"><span class="mc-vi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round"><circle cx="13.5" cy="6.5" r=".5" fill="currentColor"/><circle cx="17.5" cy="10.5" r=".5" fill="currentColor"/><circle cx="8.5" cy="7.5" r=".5" fill="currentColor"/><circle cx="6.5" cy="12.5" r=".5" fill="currentColor"/><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.926 0 1.648-.746 1.648-1.688 0-.437-.18-.835-.437-1.125-.29-.289-.438-.652-.438-1.125a1.64 1.64 0 0 1 1.668-1.668h1.996c3.051 0 5.555-2.503 5.555-5.554C21.965 6.012 17.461 2 12 2z"/></svg></span> Uptime Theme</button>
-          <button class="btn btn-warn btn-sm" onclick="openMonConfigModal()"><span class="mc-vi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg></span> Notify Bot &amp; Status Page</button>
-          <button class="btn btn-ghost btn-sm" id="btn-desk-alerts" onclick="toggleDesktopAlerts()"><span class="mc-vi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg></span> Desktop Alerts</button>
-          <button class="btn btn-ghost btn-sm" onclick="loadMonitorsTab()">Refresh</button>
-          <button type="button" class="btn btn-ghost btn-sm" id="btn-mon-import-tuns" onclick="importAllTunnelsToMonitor()"><span class="mc-vi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg></span> Import Tunnels</button>
-          <button class="btn btn-sky btn-sm" onclick="openMonEditModal(0)">+ Add Monitor</button>
+      <div class="kuma-topbar">
+        <div class="kuma-topbar-left">
+          <button type="button" class="kuma-add-btn" onclick="openMonEditModal(0)">+ Add New Monitor</button>
+          <button type="button" class="kuma-dash-btn is-active" id="kuma-btn-dash" onclick="showKumaDashboard()">Dashboard</button>
+        </div>
+        <div class="kuma-topbar-right">
+          <button type="button" class="btn btn-ghost btn-sm" onclick="openMonConfigModal()"><span class="mc-vi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg></span> Status Pages &amp; Bot</button>
+          <button type="button" class="btn btn-ghost btn-sm" id="btn-mon-import-srvs" onclick="importAllServersToMonitor()">+ Import Servers</button>
+          <button type="button" class="btn btn-ghost btn-sm" id="btn-mon-import-tuns" onclick="importAllTunnelsToMonitor()">+ Import Tunnels</button>
+          <button type="button" class="btn btn-ghost btn-sm" id="btn-desk-alerts" onclick="toggleDesktopAlerts()">Desktop Alerts</button>
+          <button type="button" class="btn btn-ghost btn-sm" onclick="toggleMonThemeBar()">Theme</button>
+          <button type="button" class="btn btn-ghost btn-sm" onclick="loadMonitorsTab()">↻ Refresh</button>
         </div>
       </div>
 
-            <div class="mon-theme-bar" id="mon-theme-bar">
+      <div class="mon-theme-bar" id="mon-theme-bar"></div>
 
-      </div>
+      <div class="kuma-shell">
+        <aside class="kuma-sidebar">
+          <div class="kuma-filters">
+            <select id="kuma-filter-status" onchange="renderKumaMonitorUI()" title="Filter by Status">
+              <option value="all">Status</option>
+              <option value="up">Up</option>
+              <option value="down">Down</option>
+              <option value="paused">Paused</option>
+            </select>
+            <select id="kuma-filter-type" onchange="renderKumaMonitorUI()" title="Filter by Type">
+              <option value="all">Type</option>
+              <option value="server">Server</option>
+              <option value="tunnel">Tunnel</option>
+              <option value="http">HTTP</option>
+              <option value="tcp">TCP</option>
+              <option value="ping">Ping</option>
+              <option value="dns">DNS</option>
+            </select>
+            <input type="text" id="kuma-search" placeholder="Search..." oninput="renderKumaMonitorUI()">
+          </div>
+          <div id="mon-list" class="kuma-list"></div>
+          <div id="mon-empty" style="display:none; text-align:center; padding:32px 14px; color:var(--muted); font-size:.83rem;">
+            No Monitors, please add one
+          </div>
+        </aside>
 
-      <div id="mon-list" class="mon-grid"></div>
-      <div id="mon-empty" class="card" style="display:none; text-align:center; padding:30px; color:var(--muted);">
-        No monitors yet. Click <b>+ Add Monitor</b> to start tracking uptime.
-      </div>
+        <div class="kuma-main">
+          <div id="kuma-view-overview">
+            <h2 class="kuma-section-title">Quick Stats</h2>
+            <div class="kuma-qs-card">
+              <div class="kuma-qs-grid">
+                <div class="kuma-qs-item"><span class="kuma-qs-lbl">Up</span><span class="kuma-qs-val up" id="kuma-st-up">0</span></div>
+                <div class="kuma-qs-item"><span class="kuma-qs-lbl">Down</span><span class="kuma-qs-val down" id="kuma-st-down">0</span></div>
+                <div class="kuma-qs-item"><span class="kuma-qs-lbl">Maintenance</span><span class="kuma-qs-val maint" id="kuma-st-maint">0</span></div>
+                <div class="kuma-qs-item"><span class="kuma-qs-lbl">Unknown</span><span class="kuma-qs-val unk" id="kuma-st-unknown">0</span></div>
+                <div class="kuma-qs-item"><span class="kuma-qs-lbl">Pause</span><span class="kuma-qs-val pause" id="kuma-st-pause">0</span></div>
+              </div>
+            </div>
 
-      <div class="card mon-inc-card" style="margin-top:16px;">
-        <div class="toolbar" style="margin-bottom:10px;">
-          <h4 style="color:var(--accent);"><span class="mc-vi is-accent" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg></span> Recent Incidents &amp; Auto-Heals</h4>
-          <button class="btn btn-ghost btn-sm" onclick="loadMonitorIncidents()">Refresh</button>
+            <div class="kuma-events-card" style="margin-top:14px;">
+              <div class="kuma-events-hdr">
+                <span style="font-size:.92rem; font-weight:700; color:var(--text);">Important Events</span>
+                <button type="button" class="kuma-clear-btn" onclick="clearMonitorIncidents()">Clear All Events</button>
+              </div>
+              <div class="kuma-table-wrap">
+                <table class="kuma-table">
+                  <thead>
+                    <tr>
+                      <th>Name</th>
+                      <th>Status</th>
+                      <th>DateTime</th>
+                      <th>Message</th>
+                    </tr>
+                  </thead>
+                  <tbody id="mon-inc-list">
+                    <tr><td colspan="4" style="color:var(--muted);">No important events</td></tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+
+          <div id="kuma-view-detail" style="display:none;"></div>
         </div>
-        <div id="mon-inc-list" style="display:flex; flex-direction:column; gap:6px; max-height:260px; overflow:auto;"></div>
       </div>
     </section>
 
@@ -21529,8 +21763,8 @@ function switchTab(name) {
   }
   if (name === 'tunnels') fillCoreSelect();
   if (name === 'overview') { pollLocalStats(); loadMetricsHistory(); loadOverviewIncidents(); syncServersQuiet(); }
-  if (name === 'servers') { syncServersQuiet(); backgroundProbeServers(); if (typeof loadTunnels === 'function') loadTunnels(); }
-  if (name === 'tunnels') { loadTunnels(); loadProfiles(); pollMSmartStatus(); if (typeof loadTunnelHealerStatus === 'function') loadTunnelHealerStatus(true); if (typeof startTunnelLivePingPoll === 'function') startTunnelLivePingPoll(); } else if (typeof stopTunnelLivePingPoll === 'function') { stopTunnelLivePingPoll(); }
+  if (name === 'servers') { syncServersQuiet(); if (liveProbeBusy && (Date.now() - liveProbeStartedAt > 12000)) liveProbeBusy = false; backgroundProbeServers(); if (typeof loadTunnels === 'function') loadTunnels(); }
+  if (name === 'tunnels') { loadTunnels().then(() => { if (curTab === 'tunnels' && typeof startTunnelLivePingPoll === 'function') startTunnelLivePingPoll(); }); loadProfiles(); pollMSmartStatus(); if (typeof loadTunnelHealerStatus === 'function') loadTunnelHealerStatus(true); } else if (typeof stopTunnelLivePingPoll === 'function') { stopTunnelLivePingPoll(); }
   if (name === 'domains') { loadCloudflareStatus(); loadFailoverUI(); }
   if (name === 'monitor') { loadMonitorsTab(); startMonitorLivePoll(); } else { stopMonitorLivePoll(); }
   if (name === 'datacenter') { loadDatacenterTab(); }
@@ -30901,16 +31135,239 @@ function formatProbeLabel(pf) {
 
 
 let _monLiveTimer = null;
+let _kumaSelectedId = 0;
+let _kumaIncidents = [];
+let _kumaLastStats = { up: 0, down: 0, maintenance: 0, unknown: 0, paused: 0 };
+
 function startMonitorLivePoll() {
   stopMonitorLivePoll();
   _monLiveTimer = setInterval(() => {
     if (curTab === 'monitor' && !document.hidden && token && !document.querySelector('.modal-bg.active')) {
       loadMonitorsTab();
     }
-  }, 5000);
+  }, 4000);
 }
 function stopMonitorLivePoll() {
   if (_monLiveTimer) { clearInterval(_monLiveTimer); _monLiveTimer = null; }
+}
+
+function showKumaDashboard() {
+  _kumaSelectedId = 0;
+  renderKumaMonitorUI();
+}
+
+function selectKumaMonitor(id) {
+  _kumaSelectedId = +id || 0;
+  renderKumaMonitorUI();
+}
+
+function buildKumaLatencySvg(beats) {
+  const pts = (beats || []).filter(b => b && (+b.latency_ms > 0 || b.status === 'down'));
+  if (pts.length < 2) {
+    return '<div style="text-align:center; padding:26px 10px; color:var(--muted); font-size:.8rem;">Collecting response time data...</div>';
+  }
+  const W = 680, H = 150, padL = 36, padR = 12, padT = 14, padB = 22;
+  const maxVal = Math.max(20, ...pts.map(p => +p.latency_ms || 0));
+  const innerW = W - padL - padR, innerH = H - padT - padB;
+  const coords = pts.map((p, i) => {
+    const x = padL + (i / Math.max(1, pts.length - 1)) * innerW;
+    const v = Math.max(0, +p.latency_ms || 0);
+    const y = padT + innerH - (v / maxVal) * innerH;
+    return { x, y, v, st: p.status };
+  });
+  const linePts = coords.map(c => `${c.x.toFixed(1)},${c.y.toFixed(1)}`).join(' ');
+  const areaPts = `${padL},${padT + innerH} ${linePts} ${(padL + innerW).toFixed(1)},${padT + innerH}`;
+  const midVal = Math.round(maxVal / 2);
+  const dots = coords.map(c => `<circle cx="${c.x.toFixed(1)}" cy="${c.y.toFixed(1)}" r="2.6" fill="${c.st === 'down' ? '#dc3545' : '#5cdd8b'}"><title>${c.v} ms</title></circle>`).join('');
+  return `<svg viewBox="0 0 ${W} ${H}" style="width:100%; height:155px; display:block;">
+    <line x1="${padL}" y1="${padT}" x2="${W - padR}" y2="${padT}" stroke="rgba(148,163,184,.16)" stroke-dasharray="3,3"/>
+    <line x1="${padL}" y1="${(padT + innerH / 2).toFixed(1)}" x2="${W - padR}" y2="${(padT + innerH / 2).toFixed(1)}" stroke="rgba(148,163,184,.14)" stroke-dasharray="3,3"/>
+    <line x1="${padL}" y1="${padT + innerH}" x2="${W - padR}" y2="${padT + innerH}" stroke="rgba(148,163,184,.25)"/>
+    <text x="${padL - 6}" y="${padT + 4}" text-anchor="end" font-size="10" fill="#94a3b8">${maxVal}ms</text>
+    <text x="${padL - 6}" y="${(padT + innerH / 2 + 3).toFixed(1)}" text-anchor="end" font-size="10" fill="#94a3b8">${midVal}ms</text>
+    <text x="${padL - 6}" y="${padT + innerH + 3}" text-anchor="end" font-size="10" fill="#94a3b8">0</text>
+    <polygon points="${areaPts}" fill="rgba(92,221,139,.14)"/>
+    <polyline fill="none" stroke="#5cdd8b" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round" points="${linePts}"/>
+    ${dots}
+  </svg>`;
+}
+
+function renderKumaEventsRows(list, emptyMsg) {
+  if (!list || !list.length) {
+    return `<tr><td colspan="4" style="color:var(--muted);">${esc(emptyMsg || 'No important events')}</td></tr>`;
+  }
+  return list.map(inc => {
+    const kind = String(inc.kind || 'down').toLowerCase();
+    const pillCls = kind === 'up' ? 'up' : (kind === 'down' ? 'down' : 'heal');
+    const stLbl = kind === 'up' ? 'UP' : (kind === 'down' ? 'DOWN' : kind.toUpperCase());
+    const dt = inc.created_at ? new Date(inc.created_at * 1000).toLocaleString() : '—';
+    return `<tr>
+      <td><b>${esc(inc.monitor_name || 'System')}</b></td>
+      <td><span class="kuma-ev-pill ${pillCls}">${esc(stLbl)}</span></td>
+      <td class="mono" style="font-size:.74rem; color:var(--muted); white-space:nowrap;">${esc(dt)}</td>
+      <td style="font-size:.78rem;">${esc(inc.message || '')}</td>
+    </tr>`;
+  }).join('');
+}
+
+function renderKumaMonitorUI() {
+  const list = MONITORS || [];
+  const faM = (typeof lang !== 'undefined' && lang === 'fa');
+  const stF = ($('kuma-filter-status') && $('kuma-filter-status').value) || 'all';
+  const tpF = ($('kuma-filter-type') && $('kuma-filter-type').value) || 'all';
+  const qF = (($('kuma-search') && $('kuma-search').value) || '').trim().toLowerCase();
+
+  const filtered = list.filter(m => {
+    const isEn = m.enabled !== false;
+    if (stF === 'up' && (!isEn || m.status !== 'up')) return false;
+    if (stF === 'down' && (!isEn || m.status !== 'down')) return false;
+    if (stF === 'paused' && isEn) return false;
+    if (tpF !== 'all' && String(m.type || '').toLowerCase() !== tpF) return false;
+    if (qF) {
+      const hay = `${m.name || ''} ${m.target || ''} ${m.type || ''}`.toLowerCase();
+      if (!hay.includes(qF)) return false;
+    }
+    return true;
+  });
+
+  const box = $('mon-list'), emp = $('mon-empty');
+  if (emp) {
+    emp.style.display = filtered.length ? 'none' : 'block';
+    emp.textContent = list.length ? 'No matching monitors' : 'No Monitors, please add one';
+  }
+  if (box) {
+    box.innerHTML = filtered.map(m => {
+      const isEn = m.enabled !== false;
+      const pctCls = !isEn ? 'paused' : (m.status === 'up' ? 'up' : (m.status === 'down' ? 'down' : 'pending'));
+      const pctVal = (m.uptime_24h !== undefined && m.uptime_24h !== null) ? Number(m.uptime_24h).toFixed(m.uptime_24h === 100 ? 0 : 1) + '%' : '100%';
+      const beats = (m.beats || []).slice(-20);
+      const pad = Math.max(0, 20 - beats.length);
+      const miniBars = '<div class="kuma-hb-bar"></div>'.repeat(pad) + beats.map(b =>
+        `<div class="kuma-hb-bar ${esc(b.status)}" title="${new Date(b.created_at * 1000).toLocaleTimeString()} · ${b.latency_ms}ms"></div>`
+      ).join('');
+      const monCC = typeof detectMonitorCountryCode === 'function' ? detectMonitorCountryCode(m) : '';
+      const flagHtml = (monCC && typeof flagSVG === 'function') ? `<span class="mon-cc-flag" title="${esc(monCC)}">${flagSVG(monCC)}</span>` : '';
+      const actCls = (+_kumaSelectedId === +m.id) ? ' active' : '';
+      return `<div class="kuma-item${actCls}" onclick="selectKumaMonitor(${m.id})">
+        <div class="kuma-item-l">
+          <span class="kuma-pct-pill ${pctCls}">${esc(pctVal)}</span>
+          <div class="kuma-item-info">
+            <div class="kuma-item-name">${flagHtml}<span style="overflow:hidden;text-overflow:ellipsis;">${esc(m.name)}</span></div>
+            <div class="kuma-item-meta">
+              <span class="kuma-type-tag">${esc((m.type || 'http').toUpperCase())}</span>
+              <span class="mono">${isEn ? ((m.last_latency_ms || 0) + 'ms') : (faM ? 'متوقف' : 'Paused')}</span>
+            </div>
+          </div>
+        </div>
+        <div class="kuma-mini-hb">${miniBars}</div>
+      </div>`;
+    }).join('');
+  }
+
+  const dashBtn = $('kuma-btn-dash');
+  const ovEl = $('kuma-view-overview');
+  const detEl = $('kuma-view-detail');
+  const sel = _kumaSelectedId ? list.find(x => +x.id === +_kumaSelectedId) : null;
+  if (!sel) {
+    _kumaSelectedId = 0;
+    if (dashBtn) dashBtn.classList.add('is-active');
+    if (ovEl) ovEl.style.display = 'block';
+    if (detEl) detEl.style.display = 'none';
+    if ($('kuma-st-up')) $('kuma-st-up').textContent = _kumaLastStats.up || 0;
+    if ($('kuma-st-down')) $('kuma-st-down').textContent = _kumaLastStats.down || 0;
+    if ($('kuma-st-maint')) $('kuma-st-maint').textContent = _kumaLastStats.maintenance || 0;
+    if ($('kuma-st-unknown')) $('kuma-st-unknown').textContent = _kumaLastStats.unknown || 0;
+    if ($('kuma-st-pause')) $('kuma-st-pause').textContent = _kumaLastStats.paused || 0;
+    if ($('mon-inc-list')) {
+      $('mon-inc-list').innerHTML = renderKumaEventsRows(_kumaIncidents, 'No important events');
+    }
+    return;
+  }
+
+  if (dashBtn) dashBtn.classList.remove('is-active');
+  if (ovEl) ovEl.style.display = 'none';
+  if (detEl) {
+    detEl.style.display = 'flex';
+    detEl.style.flexDirection = 'column';
+    detEl.style.gap = '14px';
+    const isEn = sel.enabled !== false;
+    const stTxt = !isEn ? (faM ? 'PAUSED' : 'PAUSED') : (sel.status === 'up' ? 'Up' : (sel.status === 'down' ? 'Down' : 'Pending'));
+    const stPillCls = !isEn ? 'paused' : (sel.status === 'up' ? 'up' : (sel.status === 'down' ? 'down' : 'pending'));
+    const beats = (sel.beats || []).slice(-45);
+    const pad = Math.max(0, 45 - beats.length);
+    const largeBars = '<div class="kuma-hb-bar"></div>'.repeat(pad) + beats.map(b =>
+      `<div class="kuma-hb-bar ${esc(b.status)}" title="${new Date(b.created_at * 1000).toLocaleString()} · ${b.latency_ms}ms · ${esc(b.msg)}"></div>`
+    ).join('');
+    const monCC = typeof detectMonitorCountryCode === 'function' ? detectMonitorCountryCode(sel) : '';
+    const flagHtml = (monCC && typeof flagSVG === 'function') ? `<span class="mon-cc-flag" title="${esc(monCC)}">${flagSVG(monCC)}</span>` : '';
+    const avgLat = sel.avg_latency_24h || sel.last_latency_ms || 0;
+    const monInc = (_kumaIncidents || []).filter(i => +i.monitor_id === +sel.id);
+    detEl.innerHTML = `
+      <div class="kuma-detail-head">
+        <div>
+          <h2 class="kuma-section-title" style="display:flex;align-items:center;gap:8px;margin-bottom:4px;">${flagHtml}<span>${esc(sel.name)}</span></h2>
+          <div class="mono" style="font-size:.78rem; color:var(--muted);">${esc(formatMonitorTargetLabel(sel))}${sel.last_error ? ` · <span style="color:#f87171;">${esc(sel.last_error)}</span>` : ''}</div>
+        </div>
+        <div class="kuma-detail-actions">
+          <button type="button" class="btn btn-ghost btn-sm" onclick="toggleMonitorEnabled(${sel.id})">${isEn ? (faM ? '⏸ توقف' : '⏸ Pause') : (faM ? '▶ شروع' : '▶ Resume')}</button>
+          <button type="button" class="btn btn-ghost btn-sm" onclick="checkMonitorNow(${sel.id})">⚡ ${faM ? 'بررسی فوری' : 'Check Now'}</button>
+          <button type="button" class="btn btn-sky btn-sm" onclick="openMonEditModal(${sel.id})">✎ ${faM ? 'ویرایش' : 'Edit'}</button>
+          <button type="button" class="btn btn-ghost btn-sm" onclick="cloneMonitor(${sel.id})">📋 ${faM ? 'کلون' : 'Clone'}</button>
+          <button type="button" class="btn btn-danger btn-sm" onclick="deleteMonitor(${sel.id})">🗑 ${faM ? 'حذف' : 'Delete'}</button>
+        </div>
+      </div>
+
+      <div class="kuma-hb-card">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px;flex-wrap:wrap;">
+          <span style="font-size:.78rem;color:var(--muted);">Check every <b>${sel.interval_sec}s</b> · Retries: <b>${sel.retries}</b> · via <b>${esc(formatProbeLabel(sel.probe_from || 'master'))}</b></span>
+          <span class="kuma-pct-pill ${stPillCls}" style="font-size:.82rem;padding:4px 14px;">${esc(stTxt)}</span>
+        </div>
+        <div class="kuma-hb-large">${largeBars}</div>
+        <div style="display:flex;justify-content:space-between;font-size:.72rem;color:var(--muted);">
+          <span>${beats.length} heartbeats</span>
+          <span>${sel.last_check_at ? ('Last checked: ' + new Date(sel.last_check_at * 1000).toLocaleTimeString()) : 'Pending first check'}</span>
+        </div>
+      </div>
+
+      <div class="kuma-stat4">
+        <div class="kuma-stat-box">
+          <div class="kuma-stat-box-lbl">Response (Current)</div>
+          <div class="kuma-stat-box-val mono" style="color:#5cdd8b;">${sel.last_latency_ms || 0} ms</div>
+        </div>
+        <div class="kuma-stat-box">
+          <div class="kuma-stat-box-lbl">Avg. Response (24h)</div>
+          <div class="kuma-stat-box-val mono">${avgLat} ms</div>
+        </div>
+        <div class="kuma-stat-box">
+          <div class="kuma-stat-box-lbl">Uptime (24-hour)</div>
+          <div class="kuma-stat-box-val mono" style="color:#5cdd8b;">${sel.uptime_24h ?? 100}%</div>
+        </div>
+        <div class="kuma-stat-box">
+          <div class="kuma-stat-box-lbl">Uptime (30-day)</div>
+          <div class="kuma-stat-box-val mono">${sel.uptime_30d ?? 100}%</div>
+        </div>
+      </div>
+
+      <div class="kuma-chart-card">
+        <div style="font-size:.86rem;font-weight:700;margin-bottom:8px;color:var(--text);">Response Time (Recent Checks)</div>
+        ${buildKumaLatencySvg(beats)}
+      </div>
+
+      <div class="kuma-events-card">
+        <div class="kuma-events-hdr">
+          <span style="font-size:.9rem;font-weight:700;color:var(--text);">Important Events (${esc(sel.name)})</span>
+        </div>
+        <div class="kuma-table-wrap">
+          <table class="kuma-table">
+            <thead>
+              <tr><th>Name</th><th>Status</th><th>DateTime</th><th>Message</th></tr>
+            </thead>
+            <tbody>${renderKumaEventsRows(monInc, 'No events for this monitor')}</tbody>
+          </table>
+        </div>
+      </div>
+    `;
+  }
 }
 
 let _monLoading = false;
@@ -30918,79 +31375,87 @@ async function loadMonitorsTab() {
   if (_monLoading) return;
   _monLoading = true;
   try {
-  if ($('mon-import-probe')) { const curP = $('mon-import-probe').value || 'master'; $('mon-import-probe').innerHTML = buildProbeSelectOptions(); $('mon-import-probe').value = curP; }
-  if (!Array.isArray(TUNNELS) || !TUNNELS.length) { api('api/tunnels').then(tr => { if (tr && tr.ok && Array.isArray(tr.tunnels)) TUNNELS = tr.tunnels; }).catch(() => {}); }
-  const r = await api('api/monitors');
-  if (!r || !r.ok) return;
-  MONITORS = r.monitors || [];
-  if ($('mon-st-total')) $('mon-st-total').textContent = r.total || 0;
-  if ($('mon-st-up')) $('mon-st-up').textContent = r.up || 0;
-  if ($('mon-st-down')) $('mon-st-down').textContent = r.down || 0;
-  if ($('mon-st-avg')) $('mon-st-avg').textContent = (r.avg_uptime ?? 100) + '%';
-  const box = $('mon-list'), emp = $('mon-empty');
-  if (!MONITORS.length) {
-    if (box) box.innerHTML = '';
-    if (emp) emp.style.display = 'block';
-  } else {
-    if (emp) emp.style.display = 'none';
-    if (box) box.innerHTML = MONITORS.map(m => {
-      const beats = m.beats || [];
-      const pad = Math.max(0, 30 - beats.length);
-      const bars = '<div class="mon-hb"></div>'.repeat(pad) + beats.map(b =>
-        `<div class="mon-hb ${esc(b.status)}" title="${new Date(b.created_at*1000).toLocaleString()} · ${b.latency_ms}ms · ${esc(b.msg)}"></div>`
-      ).join('');
-      const isEn = m.enabled !== false;
-      const faM = (typeof lang !== 'undefined' && lang === 'fa');
-      const stCls = !isEn ? 'is-paused' : (m.status === 'down' ? 'is-down' : (m.status === 'up' ? 'is-up' : 'is-pending'));
-      const stBadge = !isEn ? 'b-foreign' : (m.status === 'down' ? 'b-miss' : (m.status === 'up' ? 'b-iran' : 'b-foreign'));
-      const stTxt = !isEn ? (faM ? 'خاموش' : 'PAUSED') : (m.status || 'pending').toUpperCase();
-      const sslBadge = m.ssl_expiry_days >= 0 ? `<span class="badge ${m.ssl_expiry_days<=7?'b-miss':'b-ok'} mono">SSL ${m.ssl_expiry_days}d</span>` : '';
-      const monCC = typeof detectMonitorCountryCode === 'function' ? detectMonitorCountryCode(m) : '';
-      const monFlagHtml = (monCC && typeof flagSVG === 'function') ? `<span class="mon-cc-flag" title="${esc(monCC)}">${flagSVG(monCC)}</span>` : '';
-      const pwrLbl = isEn ? (faM ? 'خاموش کردن' : 'Pause') : (faM ? 'روشن کردن' : 'Resume');
-      const pwrCls = isEn ? 'v-ok' : 'v-warn';
-      return `<div class="mon-card ${stCls}">
-        <div class="mon-head">
-          <div class="mon-title-row">
-            <span class="dot ${!isEn ? '' : (m.status==='up'?'online':'offline')}"></span>
-            ${monFlagHtml}
-            <strong>${esc(m.name)}</strong>
-            <span class="badge b-ok mono">${esc(m.type.toUpperCase())}</span>
-            <span class="badge ${stBadge} mono">${esc(stTxt)}</span>
-            <span class="badge ${(m.probe_from||'').startsWith('server:') ? 'b-ok' : 'b-foreign'} mono">via ${esc(formatProbeLabel(m.probe_from || 'master'))}</span>
-            ${sslBadge}
-            ${m.is_public ? '<span class="badge b-iran mono">PUBLIC</span>' : ''}
-            ${m.auto_heal === 'restart_tunnel' ? '<span class="badge b-ok mono">AUTO-HEAL</span>' : ''}
-          </div>
-          <div class="flexw" style="gap:8px; align-items:center;">
-            <span class="mono" style="font-size:.76rem; color:var(--accent); font-weight:800;">${m.last_latency_ms || 0} ms</span>
-            <span class="srv-vbtn-slot"><button type="button" class="srv-vbtn ${pwrCls}" aria-label="${esc(pwrLbl)}" onclick="event.stopPropagation(); toggleMonitorEnabled(${m.id})">${srvVBtnInner('power', pwrLbl)}</button></span>
-            <span class="srv-vbtn-slot"><button type="button" class="srv-vbtn v-ghost" aria-label="${faM?'بررسی فوری':'Check Now'}" onclick="event.stopPropagation(); checkMonitorNow(${m.id})">${srvVBtnInner('check', faM?'بررسی فوری':'Check Now')}</button></span>
-            <span class="srv-vbtn-slot"><button type="button" class="srv-vbtn v-ghost" aria-label="${faM?'کلون':'Clone'}" onclick="event.stopPropagation(); cloneMonitor(${m.id})">${srvVBtnInner('clone', faM?'کلون':'Clone')}</button></span>
-            <span class="srv-vbtn-slot"><button type="button" class="srv-vbtn v-sky" aria-label="${faM?'ویرایش':'Edit'}" onclick="event.stopPropagation(); openMonEditModal(${m.id})">${srvVBtnInner('edit', faM?'ویرایش':'Edit')}</button></span>
-            <span class="srv-vbtn-slot"><button type="button" class="srv-vbtn v-danger" aria-label="${faM?'حذف':'Delete'}" onclick="event.stopPropagation(); deleteMonitor(${m.id})">${srvVBtnInner('del', faM?'حذف':'Delete')}</button></span>
-          </div>
-        </div>
-        <div class="mono" style="font-size:.73rem; color:var(--muted);">${esc(formatMonitorTargetLabel(m))}${m.last_error ? ` · <span style="color:var(--red);">${esc(m.last_error)}</span>` : ''}</div>
-        ${uptimeRing(m.uptime_24h)}
-        <div class="mon-visual" data-mon-visual="${esc(m.id)}">${monitorVisual(m,document.body.dataset.uptime)}</div>
-        <div class="mon-hb-bars">${bars}</div>
-        <div class="mon-foot">
-          <span>24h: <b style="color:var(--green);">${m.uptime_24h}%</b> · 7d: <b>${m.uptime_7d}%</b> · 30d: <b>${m.uptime_30d}%</b></span>
-          <span class="mono">Every ${m.interval_sec}s · Retries: ${m.retries}</span>
-        </div>
-      </div>`;
-    }).join('');
-  }
-  loadMonitorIncidents();
+    if ($('mon-import-probe')) { const curP = $('mon-import-probe').value || 'master'; $('mon-import-probe').innerHTML = buildProbeSelectOptions(); $('mon-import-probe').value = curP; }
+    if (!Array.isArray(TUNNELS) || !TUNNELS.length) { api('api/tunnels').then(tr => { if (tr && tr.ok && Array.isArray(tr.tunnels)) TUNNELS = tr.tunnels; }).catch(() => {}); }
+    const [r, ri] = await Promise.all([
+      api('api/monitors'),
+      api('api/monitors/incidents').catch(() => null)
+    ]);
+    if (!r || !r.ok) return;
+    MONITORS = r.monitors || [];
+    _kumaLastStats = {
+      up: r.up || 0,
+      down: r.down || 0,
+      maintenance: r.maintenance || 0,
+      unknown: r.unknown || 0,
+      paused: r.paused || 0
+    };
+    if (ri && ri.ok) {
+      _kumaIncidents = ri.incidents || [];
+    }
+    renderKumaMonitorUI();
   } finally { _monLoading = false; }
 }
 
 async function loadMonitorIncidents() {
   const r = await api('api/monitors/incidents');
-  if (r.ok && $('mon-inc-list')) {
-    $('mon-inc-list').innerHTML = (r.incidents || []).map(renderIncidentRow).join('') || '<div class="hint">No incidents yet.</div>';
+  if (r && r.ok) {
+    _kumaIncidents = r.incidents || [];
+    renderKumaMonitorUI();
   }
+}
+
+async function clearMonitorIncidents() {
+  if (!confirm('Clear all important events?')) return;
+  const r = await api('api/monitors/incidents', 'DELETE');
+  if (r && r.ok) {
+    _kumaIncidents = [];
+    toast('All events cleared');
+    renderKumaMonitorUI();
+  } else {
+    toast((r && r.error) || 'Failed to clear events', true);
+  }
+}
+
+async function importAllServersToMonitor() {
+  const fa = (typeof lang !== 'undefined' && lang === 'fa');
+  if (!Array.isArray(SERVERS) || !SERVERS.length) {
+    try { const sr = await api('api/servers'); if (sr && sr.ok && Array.isArray(sr.servers)) SERVERS = sr.servers; } catch (e) {}
+  }
+  const srvs = (SERVERS || []).slice();
+  if (!srvs.length) {
+    toast(fa ? 'هیچ سروری در پنل ثبت نشده است' : 'No servers found in panel', true);
+    return;
+  }
+  const existingTargets = new Set((MONITORS || []).filter(x => x.type === 'server').map(x => String(x.target || '').toLowerCase()));
+  const existingLinked = new Set((MONITORS || []).filter(x => x.type === 'server' && +x.linked_server_id > 0).map(x => +x.linked_server_id));
+  const missing = srvs.filter(s => !existingTargets.has('server:' + s.id) && !existingLinked.has(+s.id));
+  if (!missing.length) {
+    toast(fa ? '✔ همه سرورها از قبل به مانیتور متصل هستند' : '✔ All servers are already connected to Monitor');
+    return;
+  }
+  let created = 0;
+  for (const s of missing) {
+    const r = await api('api/monitors', 'POST', {
+      name: 'Server: ' + s.name,
+      type: 'server',
+      target: 'server:' + s.id,
+      expected: '',
+      interval_sec: 15,
+      timeout_sec: 8,
+      retries: 2,
+      latency_warn_ms: 0,
+      probe_from: 'master',
+      linked_server_id: +s.id,
+      auto_heal: 'none',
+      is_public: true,
+      public_name: s.name,
+      enabled: true
+    });
+    if (r && r.ok) created++;
+  }
+  toast(fa ? `✔ ${created} سرور به مانیتور اضافه شد` : `✔ Connected ${created} server(s) to Monitor`);
+  await loadMonitorsTab();
 }
 
 let _mnUseOwnSrv = false;
@@ -31243,13 +31708,22 @@ function onMonDomainPickChange() {
 
 function formatMonitorTargetLabel(m) {
   if (!m) return '';
-  if (String(m.type || '').toLowerCase() === 'tunnel') {
+  const mType = String(m.type || '').toLowerCase();
+  if (mType === 'tunnel') {
     const tid = parseInt(String(m.target || '').replace(/^tunnel:/i, ''), 10) || (+m.linked_tunnel_id || 0);
     const tu = (typeof TUNNELS !== 'undefined' && Array.isArray(TUNNELS)) ? TUNNELS.find(x => +x.id === tid) : null;
     if (tu) {
       return `Tunnel #${tu.id}: ${tu.name} (${String(tu.engine || '').toUpperCase()} :${tu.tunnel_port} • ${tu.iran_name || 'Iran'} ⇄ ${tu.foreign_name || 'Foreign'})`;
     }
     return `Tunnel #${tid}`;
+  }
+  if (mType === 'server') {
+    const sid = parseInt(String(m.target || '').replace(/^server:/i, ''), 10) || (+m.linked_server_id || 0);
+    const sv = (typeof SERVERS !== 'undefined' && Array.isArray(SERVERS)) ? SERVERS.find(x => +x.id === sid) : null;
+    if (sv) {
+      return `Server #${sv.id}: ${sv.name} (${sv.host} • ${String(sv.auth_mode || 'ssh').toUpperCase()})`;
+    }
+    return `Server #${sid}`;
   }
   return String(m.target || '');
 }
@@ -31315,12 +31789,19 @@ function fillMonTunnelSelects(selectedHealId, selectedPickId) {
 }
 
 function syncMonTunnelUI() {
-  const isTun = ($('mn-type') && $('mn-type').value === 'tunnel');
+  const mType = ($('mn-type') && $('mn-type').value) || 'http';
+  const isTun = (mType === 'tunnel');
+  const isSrv = (mType === 'server');
   if ($('mn-tun-pick-wrap')) $('mn-tun-pick-wrap').style.display = isTun ? 'block' : 'none';
-  if ($('mn-target-row')) $('mn-target-row').style.display = isTun ? 'none' : '';
-  if ($('mn-port-wrap')) $('mn-port-wrap').style.display = isTun ? 'none' : '';
-  if ($('mn-src-ask') && isTun) $('mn-src-ask').style.display = 'none';
-  if ($('mn-srv-box') && isTun) $('mn-srv-box').style.display = 'none';
+  if ($('mn-target-row')) $('mn-target-row').style.display = (isTun || isSrv) ? 'none' : '';
+  if ($('mn-port-wrap')) $('mn-port-wrap').style.display = (isTun || isSrv) ? 'none' : '';
+  if ($('mn-src-ask') && (isTun || isSrv)) $('mn-src-ask').style.display = 'none';
+  if (isSrv) {
+    setMonUseOwnServer(true);
+    if ($('mn-dom-wrap')) $('mn-dom-wrap').style.display = 'none';
+  } else if (isTun && $('mn-srv-box')) {
+    $('mn-srv-box').style.display = 'none';
+  }
 }
 
 function onMonTunnelPick() {
@@ -31356,6 +31837,11 @@ function onMonTypeChange() {
   const curType = ($('mn-type') && $('mn-type').value) || 'http';
   if (curType === 'tunnel') {
     onMonTunnelPick();
+    return;
+  }
+  if (curType === 'server') {
+    const sid = parseInt(($('mn-srv-pick') && $('mn-srv-pick').value) || '0', 10);
+    if (sid > 0 && $('mn-target')) $('mn-target').value = 'server:' + sid;
     return;
   }
   const tEl = $('mn-target');
@@ -31424,6 +31910,11 @@ function openMonEditModal(id) {
   if ($('mn-rep-lbl')) $('mn-rep-lbl').textContent = fa ? 'تکرار هشدار قطعی در تلگرام (بر اساس تعداد هارت‌بیت)' : 'Repeat DOWN Alert (Every N Heartbeats)';
   if ($('mn-dom-wrap')) $('mn-dom-wrap').style.display = 'none';
   setMonUseOwnServer(false);
+  if (m && m.type === 'server') {
+    setMonUseOwnServer(true);
+    const sid = m.linked_server_id || parseInt(String(m.target || '').replace(/^server:/i, ''), 10) || 0;
+    if ($('mn-srv-pick') && sid > 0) $('mn-srv-pick').value = String(sid);
+  }
   updateMonPortVisibility();
   syncMonTunnelUI();
 
@@ -31446,11 +31937,16 @@ function cloneMonitor(id) {
 async function saveMonitor() {
   const id = parseInt($('mn-id').value || '0', 10);
   const existing = id ? (MONITORS || []).find(x => +x.id === +id) : null;
-  if ($('mn-type') && $('mn-type').value === 'tunnel') onMonTunnelPick();
-  const tid = ($('mn-type') && $('mn-type').value === 'tunnel' && $('mn-tun-pick')) ? (parseInt($('mn-tun-pick').value || '0', 10) || 0) : ($('mn-tun') ? (parseInt($('mn-tun').value || '0', 10) || 0) : 0);
-  const linkedServerId = (!id && _mnUseOwnSrv && $('mn-srv-pick'))
-    ? (parseInt($('mn-srv-pick').value || '0', 10) || 0)
-    : (existing ? (existing.linked_server_id || 0) : 0);
+  const mType = $('mn-type').value;
+  if (mType === 'tunnel') onMonTunnelPick();
+  const tid = (mType === 'tunnel' && $('mn-tun-pick')) ? (parseInt($('mn-tun-pick').value || '0', 10) || 0) : ($('mn-tun') ? (parseInt($('mn-tun').value || '0', 10) || 0) : 0);
+  const pickedSrvId = ($('mn-srv-pick') ? (parseInt($('mn-srv-pick').value || '0', 10) || 0) : 0);
+  const linkedServerId = (mType === 'server')
+    ? (pickedSrvId || (existing ? (existing.linked_server_id || 0) : 0))
+    : ((!id && _mnUseOwnSrv && pickedSrvId) ? pickedSrvId : (existing ? (existing.linked_server_id || 0) : 0));
+  const rawTarget = (mType === 'server' && linkedServerId > 0)
+    ? ('server:' + linkedServerId)
+    : ((mType === 'http' && $('mn-target').value.trim() && !/^https?:\/\//i.test($('mn-target').value.trim())) ? ('http://' + $('mn-target').value.trim()) : $('mn-target').value.trim());
   const intRaw = Math.max(1, parseInt($('mn-int').value || '10', 10) || 10);
   const intUnit = ($('mn-int-unit') && $('mn-int-unit').value) || 'sec';
   const intervalSec = Math.min(86400, Math.max(1, intUnit === 'min' ? intRaw * 60 : intRaw));
@@ -31458,8 +31954,8 @@ async function saveMonitor() {
   const timeoutSec = Math.max(2, Math.min(10, intervalSec));
   const payload = {
     name: $('mn-name').value.trim(),
-    type: $('mn-type').value,
-    target: ($('mn-type').value === 'http' && $('mn-target').value.trim() && !/^https?:\/\//i.test($('mn-target').value.trim())) ? ('http://' + $('mn-target').value.trim()) : $('mn-target').value.trim(),
+    type: mType,
+    target: rawTarget,
     expected: $('mn-exp') ? $('mn-exp').value.trim() : '',
     interval_sec: intervalSec,
     timeout_sec: timeoutSec,
@@ -35013,6 +35509,7 @@ window.addEventListener('message', (ev) => {
           <option value="tcp">TCP Port</option>
           <option value="ping">Ping (ICMP v4/v6)</option>
           <option value="dns">DNS Record</option>
+          <option value="server">Server Live Health (MControl Server)</option>
           <option value="tunnel"> Tunnel Live Health (MControl Tunnel)</option>
         </select>
       </div>
@@ -43194,6 +43691,7 @@ async function toggleMonitorEnabled(id) {
     latency_warn_ms: m.latency_warn_ms || 0,
     repeat_alert_min: m.repeat_alert_min ?? 3,
     probe_from: m.probe_from || 'master',
+    linked_server_id: m.linked_server_id || 0,
     linked_tunnel_id: m.linked_tunnel_id || 0,
     auto_heal: m.auto_heal || 'none',
     is_public: !!m.is_public,

@@ -919,22 +919,31 @@ func (h *Handler) probeAll() {
 	wg.Wait()
 }
 
-// StartAutoProbe refreshes every server on the interval chosen in Settings (0 = disabled).
+// StartAutoProbe refreshes every server periodically (default 30s, or on the interval chosen in Settings).
 func (h *Handler) StartAutoProbe() {
 	go func() {
-		var last time.Time
+		time.Sleep(5 * time.Second)
+		if h.isStopped() {
+			return
+		}
+		h.probeAll()
+		last := time.Now()
 		for {
-			time.Sleep(20 * time.Second)
+			time.Sleep(15 * time.Second)
 			if h.isStopped() {
 				return
 			}
 			iv := h.store.GetSettings().ProbeInterval
-			if iv > 0 && time.Since(last) >= time.Duration(iv)*time.Minute {
+			period := 30 * time.Second
+			if iv > 0 {
+				period = time.Duration(iv) * time.Minute
+			}
+			if time.Since(last) >= period {
 				last = time.Now()
 				h.probeAll()
 				continue
 			}
-			// Always auto-recover offline Peer Agent nodes (e.g. after server reboot) every 20s
+			// Always auto-recover offline Peer Agent nodes (e.g. after server reboot) every 15s
 			if list, err := h.store.ListServers(); err == nil {
 				for _, item := range list {
 					if item.AuthMode == "peer" && item.Status != "online" {
@@ -1076,6 +1085,8 @@ func (h *Handler) Register(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/monitors/{id}/check", h.auth(h.handleMonitorCheckNow))
 	mux.HandleFunc("POST /api/monitors/import", h.auth(h.handleMonitorImport))
 	mux.HandleFunc("GET /api/monitors/incidents", h.auth(h.handleMonitorIncidents))
+	mux.HandleFunc("DELETE /api/monitors/incidents", h.auth(h.handleMonitorIncidentsClear))
+	mux.HandleFunc("POST /api/monitors/incidents/clear", h.auth(h.handleMonitorIncidentsClear))
 	mux.HandleFunc("GET /api/monitors/config", h.auth(h.handleMonitorConfig))
 	mux.HandleFunc("POST /api/monitors/config", h.auth(h.handleMonitorConfig))
 	mux.HandleFunc("POST /api/monitors/test-notify", h.auth(h.handleMonitorTestNotify))

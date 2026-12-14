@@ -315,6 +315,16 @@ func (s *Store) GetMonitorUptimeStats(monitorID int64) (float64, float64, float6
 	return calc(now - 86400), calc(now - 7*86400), calc(now - 30*86400)
 }
 
+func (s *Store) GetMonitorAvgLatency24h(monitorID int64) int {
+	since := time.Now().Unix() - 86400
+	var avg float64
+	err := s.db.QueryRow(`SELECT COALESCE(AVG(latency_ms), 0) FROM monitor_beats WHERE monitor_id = ? AND status IN ('up','warn') AND latency_ms > 0 AND created_at >= ?`, monitorID, since).Scan(&avg)
+	if err != nil || avg <= 0 {
+		return 0
+	}
+	return int(avg + 0.5)
+}
+
 func (s *Store) PruneMonitorHistory(days int) {
 	if days < 1 {
 		days = 30
@@ -348,6 +358,11 @@ func (s *Store) ListIncidents(limit int) ([]MonitorIncident, error) {
 		out = append(out, inc)
 	}
 	return out, nil
+}
+
+func (s *Store) ClearIncidents() error {
+	_, err := s.db.Exec("DELETE FROM monitor_incidents")
+	return err
 }
 
 func (s *Store) AddMetricPoint(target string, cpu, ram, pingMs float64, rxBytes, txBytes int64) error {

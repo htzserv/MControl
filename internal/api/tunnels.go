@@ -5686,49 +5686,58 @@ func (h *Handler) handleCheckTunnelPorts(w http.ResponseWriter, r *http.Request)
 	})
 }
 
-// StartTunnelLiveChecker periodically probes all active tunnels in the background (every 25s)
+// StartTunnelLiveChecker periodically probes all active tunnels in the background (every 15s)
 // so live connection status & RTT stay fresh and accurate even before the user opens the Tunnels tab.
 func (h *Handler) StartTunnelLiveChecker() {
 	go func() {
-		time.Sleep(12 * time.Second)
-		ticker := time.NewTicker(25 * time.Second)
+		runOnce := func() {
+			tuns, err := h.store.ListTunnels()
+			if err != nil || len(tuns) == 0 {
+				return
+			}
+			iranIDs := map[int64]bool{}
+			for _, t := range tuns {
+				if t.IranServerID > 0 && t.Status != "deleted" && t.Status != "stopped" && !h.isTunnelDeleting(t.ID) && !h.isServerReplacing(t.IranServerID) {
+					iranIDs[t.IranServerID] = true
+				}
+			}
+			if len(iranIDs) == 0 {
+				return
+			}
+			// Re-use handleTunnelLivePings per Iran server via lightweight recorder
+			var wg sync.WaitGroup
+			sem := make(chan struct{}, 4)
+			for sid := range iranIDs {
+				srvID := sid
+				wg.Add(1)
+				sem <- struct{}{}
+				go func() {
+					defer wg.Done()
+					defer func() { <-sem }()
+					req, err := http.NewRequest("GET", fmt.Sprintf("/api/tunnels/live-pings?server_id=%d", srvID), nil)
+					if err != nil {
+						return
+					}
+					h.handleTunnelLivePings(discardResponseWriter{h: make(http.Header)}, req)
+				}()
+			}
+			wg.Wait()
+		}
+
+		time.Sleep(4 * time.Second)
+		if h.isStopped() {
+			return
+		}
+		runOnce()
+
+		ticker := time.NewTicker(15 * time.Second)
 		defer ticker.Stop()
 		for {
 			select {
 			case <-h.stopCh:
 				return
 			case <-ticker.C:
-				tuns, err := h.store.ListTunnels()
-				if err != nil || len(tuns) == 0 {
-					continue
-				}
-				iranIDs := map[int64]bool{}
-				for _, t := range tuns {
-					if t.IranServerID > 0 && t.Status != "deleted" && t.Status != "stopped" && !h.isTunnelDeleting(t.ID) && !h.isServerReplacing(t.IranServerID) {
-						iranIDs[t.IranServerID] = true
-					}
-				}
-				if len(iranIDs) == 0 {
-					continue
-				}
-				// Re-use handleTunnelLivePings per Iran server via lightweight recorder
-				var wg sync.WaitGroup
-				sem := make(chan struct{}, 4)
-				for sid := range iranIDs {
-					srvID := sid
-					wg.Add(1)
-					sem <- struct{}{}
-					go func() {
-						defer wg.Done()
-						defer func() { <-sem }()
-						req, err := http.NewRequest("GET", fmt.Sprintf("/api/tunnels/live-pings?server_id=%d", srvID), nil)
-						if err != nil {
-							return
-						}
-						h.handleTunnelLivePings(discardResponseWriter{h: make(http.Header)}, req)
-					}()
-				}
-				wg.Wait()
+				runOnce()
 			}
 		}
 	}()
@@ -6128,11 +6137,11 @@ func (c *captureResponseWriter) Header() http.Header         { return c.h }
 func (c *captureResponseWriter) Write(p []byte) (int, error) { return c.buf.Write(p) }
 func (c *captureResponseWriter) WriteHeader(int)             {}
 
-// verifyTunnelConnectedNow probes a single tunnel directly via handleTunnelLivePings and returns true if genuinely CONNECTED.
-func (h *Handler) verifyTunnelConnectedNow(tunnelID int64) bool {
+// probeTunnelLive probes a single tunnel directly via handleTunnelLivePings and returns its live status & metrics.
+func (h *Handler) probeTunnelLive(tunnelID int64) (tunnelLivePing, bool) {
 	req, err := http.NewRequest("GET", fmt.Sprintf("/api/tunnels/live-pings?id=%d", tunnelID), nil)
 	if err != nil {
-		return false
+		return tunnelLivePing{}, false
 	}
 	rec := &captureResponseWriter{h: make(http.Header)}
 	h.handleTunnelLivePings(rec, req)
@@ -6142,10 +6151,16 @@ func (h *Handler) verifyTunnelConnectedNow(tunnelID int64) bool {
 	}
 	if err := json.Unmarshal([]byte(rec.buf.String()), &resp); err == nil {
 		if p, ok := resp.Pings[strconv.FormatInt(tunnelID, 10)]; ok {
-			return p.Connected
+			return p, true
 		}
 	}
-	return false
+	return tunnelLivePing{}, false
+}
+
+// verifyTunnelConnectedNow probes a single tunnel directly via handleTunnelLivePings and returns true if genuinely CONNECTED.
+func (h *Handler) verifyTunnelConnectedNow(tunnelID int64) bool {
+	p, ok := h.probeTunnelLive(tunnelID)
+	return ok && p.Connected
 }
 
 // autoHealReplaceViaMSmart benchmarks top Iran-optimized alternative protocols via MSmart

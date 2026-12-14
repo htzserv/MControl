@@ -156,8 +156,12 @@ func (h *Handler) monitorTitleWithFlag(m *db.Monitor) string {
 	}
 	cc := ""
 	// 1. Linked server country
-	if m.LinkedServerID > 0 {
-		if srv, err := h.store.GetServerWithSecret(m.LinkedServerID); err == nil && srv != nil && srv.CountryCode != "" {
+	srvID := m.LinkedServerID
+	if srvID == 0 && strings.EqualFold(strings.TrimSpace(m.Type), "server") && strings.HasPrefix(strings.ToLower(strings.TrimSpace(m.Target)), "server:") {
+		srvID, _ = strconv.ParseInt(strings.TrimSpace(m.Target[7:]), 10, 64)
+	}
+	if srvID > 0 {
+		if srv, err := h.store.GetServerWithSecret(srvID); err == nil && srv != nil && srv.CountryCode != "" {
 			cc = srv.CountryCode
 		}
 	}
@@ -311,7 +315,7 @@ func (h *Handler) runMonitorProbe(m *db.Monitor) probeOutcome {
 	start := time.Now()
 	out := probeOutcome{SSLDays: -1}
 
-	// Native MControl Tunnel Live Health Probe (service active + real socket / kernel peer RTT)
+	// Native MControl Tunnel Live Health Probe (uses unified handleTunnelLivePings engine)
 	if strings.EqualFold(strings.TrimSpace(m.Type), "tunnel") {
 		tid := m.LinkedTunnelID
 		if tid <= 0 {
@@ -327,71 +331,106 @@ func (h *Handler) runMonitorProbe(m *db.Monitor) probeOutcome {
 			out.Msg = fmt.Sprintf("tunnel #%d not found", tid)
 			return out
 		}
-		iranSrv, err := h.store.GetServerWithSecret(tun.IranServerID)
-		if err != nil || iranSrv == nil {
-			out.Msg = "Iran server not found"
-			return out
-		}
-		unit := fmt.Sprintf("mcontrol-tun-%d.service", tun.ID)
-		eng := strings.ToLower(strings.TrimSpace(tun.Engine))
-		isKern := eng == "gre" || eng == "ip6gre" || eng == "ipip" || eng == "vxlan" || eng == "wireguard"
-		var probeCmd string
-		if isKern {
-			ifName := fmt.Sprintf("mctun%d", tun.ID)
-			peerIP := strings.TrimSpace(tun.Subnet) + ".2"
-			probeCmd = fmt.Sprintf(`if ! systemctl is-active --quiet %s 2>/dev/null; then echo "TUN_DOWN|service inactive"; exit 0; fi
-OUT=$(ping -4 -I %s -c 2 -i 0.2 -W 2 %s 2>/dev/null || ping -4 -c 2 -i 0.2 -W 2 %s 2>/dev/null || true)
-MS=$(printf '%%s\n' "$OUT" | awk -F'/' '/min\/avg\/max/{print $5; exit}')
-[ -z "$MS" ] && MS=$(printf '%%s\n' "$OUT" | sed -n 's/.*time=\([0-9.]*\).*/\1/p' | head -n1)
-if [ -n "$MS" ]; then echo "TUN_UP|$MS"; else echo "TUN_DOWN|no peer reply (%s)"; fi`,
-				sshclient.ShQuote(unit), sshclient.ShQuote(ifName), sshclient.ShQuote(peerIP), sshclient.ShQuote(peerIP), peerIP)
-		} else {
-			p := tun.TunnelPort
-			probeCmd = fmt.Sprintf(`if ! systemctl is-active --quiet %s 2>/dev/null; then echo "TUN_DOWN|service inactive"; exit 0; fi
-EST=$(ss -Htn state established "( sport = :%d or dport = :%d )" 2>/dev/null | wc -l | tr -d '[:space:]')
-if [ "${EST:-0}" -gt 0 ] 2>/dev/null; then
-  RTT=$(ss -Hti state established "( sport = :%d or dport = :%d )" 2>/dev/null | sed -nE 's/.*rtt:([0-9.]+).*/\1/p' | head -n1)
-  echo "TUN_UP|${RTT:-1}"
-else
-  UDP_OK=$(ss -Hun "( sport = :%d or dport = :%d )" 2>/dev/null | wc -l | tr -d '[:space:]')
-  if [ "${UDP_OK:-0}" -gt 0 ] 2>/dev/null; then
-    echo "TUN_UP|1"
-  else
-    echo "TUN_DOWN|not established on :%d"
-  fi
-fi`, sshclient.ShQuote(unit), p, p, p, p, p, p, p)
-		}
-		res := h.runOnServer(iranSrv, probeCmd, timeout+5*time.Second)
+		live, ok := h.probeTunnelLive(tid)
 		elapsed := int(time.Since(start).Milliseconds())
-		if res.Err != nil && strings.TrimSpace(res.Output) == "" {
-			out.LatencyMs = elapsed
-			out.Msg = "Iran server unreachable: " + res.Err.Error()
-			return out
+		if elapsed < 1 {
+			elapsed = 1
 		}
-		for _, ln := range strings.Split(res.Output, "\n") {
-			ln = strings.TrimSpace(ln)
-			if strings.HasPrefix(ln, "TUN_UP|") {
-				msStr := strings.TrimSpace(strings.TrimPrefix(ln, "TUN_UP|"))
-				if fv, perr := strconv.ParseFloat(msStr, 64); perr == nil && fv > 0 {
-					out.LatencyMs = int(fv + 0.5)
-					if out.LatencyMs < 1 {
-						out.LatencyMs = 1
-					}
-				} else {
-					out.LatencyMs = elapsed
-				}
-				out.Up = true
-				out.Msg = fmt.Sprintf("CONNECTED (%s) • %dms", strings.ToUpper(eng), out.LatencyMs)
-				return out
+		pingStr := strings.TrimSpace(strings.TrimSuffix(strings.ToLower(live.PingMs), "ms"))
+		ms := 0
+		if fv, perr := strconv.ParseFloat(strings.TrimSpace(pingStr), 64); perr == nil && fv > 0 {
+			ms = int(fv + 0.5)
+			if ms < 1 {
+				ms = 1
 			}
-			if strings.HasPrefix(ln, "TUN_DOWN|") {
-				out.LatencyMs = elapsed
-				out.Msg = strings.TrimSpace(strings.TrimPrefix(ln, "TUN_DOWN|"))
-				return out
+		}
+		if ok && live.Connected {
+			if ms <= 0 {
+				ms = elapsed
 			}
+			out.Up = true
+			out.LatencyMs = ms
+			eng := strings.ToUpper(strings.TrimSpace(tun.Engine))
+			if eng == "" {
+				eng = "TUNNEL"
+			}
+			if strings.TrimSpace(live.ConnDetail) != "" {
+				out.Msg = fmt.Sprintf("CONNECTED (%s) • %dms • %s", eng, ms, strings.TrimSpace(live.ConnDetail))
+			} else {
+				out.Msg = fmt.Sprintf("CONNECTED (%s) • %dms", eng, ms)
+			}
+			return out
 		}
 		out.LatencyMs = elapsed
-		out.Msg = "tunnel health check inconclusive"
+		if !ok {
+			out.Msg = "tunnel live probe returned no result"
+		} else if !live.ServiceActive {
+			if strings.TrimSpace(live.ConnDetail) != "" {
+				out.Msg = strings.TrimSpace(live.ConnDetail)
+			} else {
+				out.Msg = "service inactive"
+			}
+		} else if strings.TrimSpace(live.ConnDetail) != "" {
+			out.Msg = strings.TrimSpace(live.ConnDetail)
+		} else {
+			out.Msg = "DISCONNECTED"
+		}
+		return out
+	}
+
+	// Native MControl Server Live Health Probe (Peer Agent / SSH probe)
+	if strings.EqualFold(strings.TrimSpace(m.Type), "server") {
+		sid := m.LinkedServerID
+		if sid <= 0 {
+			sidStr := strings.TrimPrefix(strings.ToLower(strings.TrimSpace(m.Target)), "server:")
+			sid, _ = strconv.ParseInt(strings.TrimSpace(sidStr), 10, 64)
+		}
+		if sid <= 0 {
+			out.Msg = "invalid server ID"
+			return out
+		}
+		p, err := h.probeServer(sid)
+		elapsed := int(time.Since(start).Milliseconds())
+		if elapsed < 1 {
+			elapsed = 1
+		}
+		if err != nil || p == nil {
+			out.LatencyMs = elapsed
+			if err != nil {
+				out.Msg = "server probe failed: " + err.Error()
+			} else {
+				out.Msg = "server not found or probe failed"
+			}
+			return out
+		}
+		pingStr := strings.TrimSpace(strings.TrimSuffix(strings.ToLower(p.PingMs), "ms"))
+		ms := 0
+		if fv, perr := strconv.ParseFloat(strings.TrimSpace(pingStr), 64); perr == nil && fv > 0 {
+			ms = int(fv + 0.5)
+			if ms < 1 {
+				ms = 1
+			}
+		}
+		if ms <= 0 {
+			ms = elapsed
+		}
+		out.LatencyMs = ms
+		if p.Online {
+			out.Up = true
+			cpuTxt := strings.TrimSpace(p.CPU)
+			ramTxt := strings.TrimSpace(p.RAM)
+			if cpuTxt != "" && ramTxt != "" {
+				out.Msg = fmt.Sprintf("ONLINE • CPU %s • RAM %s • %dms", cpuTxt, ramTxt, ms)
+			} else {
+				out.Msg = fmt.Sprintf("ONLINE • %dms", ms)
+			}
+			return out
+		}
+		if strings.TrimSpace(p.Error) != "" {
+			out.Msg = strings.TrimSpace(p.Error)
+		} else {
+			out.Msg = "Server unreachable"
+		}
 		return out
 	}
 
@@ -861,10 +900,11 @@ func (h *Handler) StartMonitorDaemon() {
 
 type monitorView struct {
 	db.Monitor
-	Beats    []db.MonitorBeat `json:"beats"`
-	Uptime24 float64          `json:"uptime_24h"`
-	Uptime7d float64          `json:"uptime_7d"`
-	Uptime30 float64          `json:"uptime_30d"`
+	Beats        []db.MonitorBeat `json:"beats"`
+	Uptime24     float64          `json:"uptime_24h"`
+	Uptime7d     float64          `json:"uptime_7d"`
+	Uptime30     float64          `json:"uptime_30d"`
+	AvgLatency24 int              `json:"avg_latency_24h"`
 }
 
 func (h *Handler) handleMonitorsList(w http.ResponseWriter, r *http.Request) {
@@ -874,23 +914,29 @@ func (h *Handler) handleMonitorsList(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	views := make([]monitorView, 0, len(list))
-	upCnt, downCnt := 0, 0
+	upCnt, downCnt, maintCnt, unknownCnt, pausedCnt := 0, 0, 0, 0, 0
 	var avgSum float64
 	for _, m := range list {
-		beats, _ := h.store.ListMonitorBeats(m.ID, 30)
+		beats, _ := h.store.ListMonitorBeats(m.ID, 50)
 		u24, u7, u30 := h.store.GetMonitorUptimeStats(m.ID)
-		if m.Status == "up" {
+		avgLat := h.store.GetMonitorAvgLatency24h(m.ID)
+		if !m.Enabled {
+			pausedCnt++
+		} else if m.Status == "up" {
 			upCnt++
 		} else if m.Status == "down" {
 			downCnt++
+		} else {
+			unknownCnt++
 		}
 		avgSum += u24
 		views = append(views, monitorView{
-			Monitor:  m,
-			Beats:    beats,
-			Uptime24: u24,
-			Uptime7d: u7,
-			Uptime30: u30,
+			Monitor:      m,
+			Beats:        beats,
+			Uptime24:     u24,
+			Uptime7d:     u7,
+			Uptime30:     u30,
+			AvgLatency24: avgLat,
 		})
 	}
 	avgUptime := 100.0
@@ -898,12 +944,15 @@ func (h *Handler) handleMonitorsList(w http.ResponseWriter, r *http.Request) {
 		avgUptime = float64(int((avgSum/float64(len(views)))*100+0.5)) / 100.0
 	}
 	writeJSON(w, http.StatusOK, map[string]any{
-		"ok":         true,
-		"monitors":   views,
-		"total":      len(views),
-		"up":         upCnt,
-		"down":       downCnt,
-		"avg_uptime": avgUptime,
+		"ok":          true,
+		"monitors":    views,
+		"total":       len(views),
+		"up":          upCnt,
+		"down":        downCnt,
+		"maintenance": maintCnt,
+		"unknown":     unknownCnt,
+		"paused":      pausedCnt,
+		"avg_uptime":  avgUptime,
 	})
 }
 
@@ -927,6 +976,11 @@ func validateMonitorTarget(mType, target string) error {
 		tidStr := strings.TrimPrefix(strings.ToLower(target), "tunnel:")
 		if tid, err := strconv.ParseInt(strings.TrimSpace(tidStr), 10, 64); err != nil || tid <= 0 {
 			return fmt.Errorf("tunnel monitor target must be a valid tunnel:<id>")
+		}
+	case "server":
+		sidStr := strings.TrimPrefix(strings.ToLower(target), "server:")
+		if sid, err := strconv.ParseInt(strings.TrimSpace(sidStr), 10, 64); err != nil || sid <= 0 {
+			return fmt.Errorf("server monitor target must be a valid server:<id>")
 		}
 	case "tcp":
 		h, p, err := net.SplitHostPort(target)
@@ -1102,9 +1156,9 @@ func (h *Handler) handleMonitorImport(w http.ResponseWriter, r *http.Request) {
 	ct := strings.ToLower(strings.TrimSpace(req.CheckType))
 	if ct == "" {
 		if req.Kind == "tunnels" {
-			ct = "tcp"
+			ct = "tunnel"
 		} else {
-			ct = "ping"
+			ct = "server"
 		}
 	}
 	buildTarget := func(host string, fallbackPort int) (string, string) {
@@ -1151,70 +1205,62 @@ func (h *Handler) handleMonitorImport(w http.ResponseWriter, r *http.Request) {
 	added := 0
 	if req.Kind == "tunnels" {
 		tuns, _ := h.store.ListTunnels()
-		srvs, _ := h.store.ListServers()
-		srvMap := map[int64]db.Server{}
-		for _, s := range srvs {
-			srvMap[s.ID] = s
-		}
 		for _, t := range tuns {
-			if s, ok := srvMap[t.ForeignServerID]; ok {
-				isKernel := t.Engine == "gre" || t.Engine == "ip6gre" || t.Engine == "ipip" || t.Engine == "vxlan" || t.Engine == "wireguard"
-				var mType, tgt string
-				if isKernel && req.Port <= 0 {
-					sub := strings.TrimSpace(t.Subnet)
-					if sub == "" {
-						sub = fmt.Sprintf("10.10.%d", (t.ID%240)+10)
+			if t.Status == "deleted" {
+				continue
+			}
+			tgt := fmt.Sprintf("tunnel:%d", t.ID)
+			if hasTarget["tunnel|"+tgt] {
+				continue
+			}
+			m := &db.Monitor{
+				Name:           "Tunnel: " + t.Name,
+				Type:           "tunnel",
+				Target:         tgt,
+				IntervalSec:    15,
+				TimeoutSec:     10,
+				Retries:        2,
+				ProbeFrom:      "master",
+				LinkedTunnelID: t.ID,
+				AutoHeal:       "restart_tunnel",
+				IsPublic:       true,
+				PublicName:     t.Name,
+				Enabled:        true,
+			}
+			if id, err := h.store.AddMonitor(m); err == nil {
+				m.ID = id
+				added++
+				go func(mc db.Monitor) {
+					if !h.acquireMonitorFlight(mc.ID) {
+						return
 					}
-					mType, tgt = "ping", sub+".2"
-				} else {
-					mType, tgt = buildTarget(s.Host, t.TunnelPort)
-				}
-				if hasTarget[mType+"|"+tgt] {
-					continue
-				}
-				m := &db.Monitor{
-					Name:           "Tunnel: " + t.Name,
-					Type:           mType,
-					Target:         tgt,
-					IntervalSec:    60,
-					TimeoutSec:     8,
-					Retries:        2,
-					ProbeFrom:      fmt.Sprintf("server:%d", t.IranServerID),
-					LinkedTunnelID: t.ID,
-					AutoHeal:       "restart_tunnel",
-					IsPublic:       true,
-					PublicName:     t.Name,
-					Enabled:        true,
-				}
-				if id, err := h.store.AddMonitor(m); err == nil {
-					m.ID = id
-					added++
-					go func(mc db.Monitor) {
-						if !h.acquireMonitorFlight(mc.ID) {
-							return
-						}
-						defer h.releaseMonitorFlight(mc.ID)
-						h.executeMonitorCheck(&mc)
-					}(*m)
-				}
+					defer h.releaseMonitorFlight(mc.ID)
+					h.executeMonitorCheck(&mc)
+				}(*m)
 			}
 		}
 	} else {
 		srvs, _ := h.store.ListServers()
 		for _, s := range srvs {
-			mType, tgt := buildTarget(s.Host, s.Port)
+			var mType, tgt string
+			if ct == "server" {
+				mType = "server"
+				tgt = fmt.Sprintf("server:%d", s.ID)
+			} else {
+				mType, tgt = buildTarget(s.Host, s.Port)
+			}
 			if hasTarget[mType+"|"+tgt] {
 				continue
 			}
 			pf := strings.TrimSpace(req.ProbeFrom)
-			if pf == "" || pf == fmt.Sprintf("server:%d", s.ID) {
+			if pf == "" || pf == fmt.Sprintf("server:%d", s.ID) || mType == "server" {
 				pf = "master"
 			}
 			m := &db.Monitor{
 				Name:           "Server: " + s.Name,
 				Type:           mType,
 				Target:         tgt,
-				IntervalSec:    60,
+				IntervalSec:    15,
 				TimeoutSec:     8,
 				Retries:        2,
 				ProbeFrom:      pf,
@@ -1247,6 +1293,14 @@ func (h *Handler) handleMonitorIncidents(w http.ResponseWriter, r *http.Request)
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "incidents": list})
+}
+
+func (h *Handler) handleMonitorIncidentsClear(w http.ResponseWriter, r *http.Request) {
+	if err := h.store.ClearIncidents(); err != nil {
+		fail(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "message": "All events cleared."})
 }
 
 func (h *Handler) handleMonitorConfig(w http.ResponseWriter, r *http.Request) {
