@@ -106,6 +106,8 @@ type Handler struct {
 	tunDeletingMu     sync.RWMutex
 	tunDeleting       map[int64]bool
 	agentPinMu        sync.Mutex
+	shutdownMu        sync.Mutex
+	shutdownFn        func()
 }
 
 func New(store *db.Store, currentPort string) *Handler {
