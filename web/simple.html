@@ -161,8 +161,8 @@ button, input, select, textarea { font-family: inherit; color: inherit; }
 .wa-bnav {
   position: fixed; bottom: 0; left: 0; right: 0; z-index: 900;
   height: calc(var(--bot-h) + env(safe-area-inset-bottom));
-  padding: 6px 14px calc(6px + env(safe-area-inset-bottom));
-  display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px;
+  padding: 6px 10px calc(6px + env(safe-area-inset-bottom));
+  display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px;
   max-width: 100%;
   background: var(--glass);
   backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px);
@@ -1164,6 +1164,11 @@ body.light .wa-err-box { color: #be123c; background: rgba(225, 29, 72, 0.1); }
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
       <span data-i="t_tunnels">تانل‌ها</span>
     </button>
+    <button type="button" class="wa-btab" data-btab="monitors" onclick="waGo('monitors')">
+      <span class="wa-btab-cnt mono" id="bt-cnt-mon">0</span>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+      <span data-i="t_monitors">مانیتور</span>
+    </button>
   </nav>
 </div>
 
@@ -1563,7 +1568,7 @@ let _latestUpd = null;
 
 const I18N = {
   fa: {
-    t_overview: 'داشبورد', t_servers: 'سرورها', t_tunnels: 'تانل‌ها',
+    t_overview: 'داشبورد', t_servers: 'سرورها', t_tunnels: 'تانل‌ها', t_monitors: 'مانیتور',
     dr_heading: 'امکانات و تنظیمات', dr_net: 'شبکه و پایش', dr_tools: 'ابزارها و فایل‌ها', dr_sys: 'سیستم و حساب کاربری',
     m_benchmark: 'بنچمارک و تست سرعت', m_monitors: 'مانیتورینگ و آپتایم', m_outbound: 'اوتباند (Xray Core)', m_domains: 'دامنه‌ها و Cloud DNS',
     m_healer: 'هیلر هوشمند تانل‌ها', m_terminal: 'ترمینال و اجرای دستور', m_storage: 'استوریج باکس',
@@ -1627,7 +1632,7 @@ const I18N = {
     sb_push_title: '📤 ارسال فایل به سرور', sb_dest: 'مسیر مقصد روی سرور', sb_push_btn: 'ارسال فایل'
   },
   en: {
-    t_overview: 'Overview', t_servers: 'Servers', t_tunnels: 'Tunnels',
+    t_overview: 'Overview', t_servers: 'Servers', t_tunnels: 'Tunnels', t_monitors: 'Monitors',
     dr_heading: 'Features & Settings', dr_net: 'Network & Monitoring', dr_tools: 'Tools & Storage', dr_sys: 'System & Account',
     m_benchmark: 'Speed & Engine Benchmark', m_monitors: 'Uptime & Monitors', m_outbound: 'Outbound (Xray Core)', m_domains: 'Domains & Cloud DNS',
     m_healer: 'Tunnel Auto-Healer', m_terminal: 'Terminal & Exec', m_storage: 'Storage Box',
@@ -2078,19 +2083,19 @@ function waRenderServers() {
       ${tunsHtml}
       <div class="wa-row" style="gap:6px;">
         <button type="button" class="wa-btn sm" onclick="waProbeServer(${s.id})">↻ ${lblProbe}</button>
-        <button type="button" class="wa-btn sm ok" onclick="waSetupServer(${s.id}, '${esc(s.role)}')">📦 ${lblSetup}</button>
-        <button type="button" class="wa-btn sm" onclick="waServerSpeedtest(${s.id})">⚡ ${lang === 'fa' ? 'سرعت' : 'Speed'}</button>
-        <button type="button" class="wa-btn sm" onclick="waServerBBR(${s.id})">BBR</button>
-        ${s.role !== 'iran' ? `<button type="button" class="wa-btn sm" onclick="waServerIranCheck(${s.id})">🇮🇷</button>` : ''}
-        <button type="button" class="wa-btn sm" onclick="waServerPair(${s.id})" title="Pair Peer">🔗</button>
-        <button type="button" class="wa-btn sm" onclick="waServerPorts(${s.id})" title="Ports">🔌</button>
-        <button type="button" class="wa-btn sm" onclick="waOpenTermFor(${s.id})">SSH</button>
-        <button type="button" class="wa-btn sm warn" onclick="waOpenReplaceServer(${s.id})" title="Replace IP">🔄</button>
-        <button type="button" class="wa-btn sm" onclick="waOpenServerModal(${s.id})">✏️</button>
+        <button type="button" class="wa-btn sm warn" onclick="waServerReboot(${s.id}, '${esc(s.name)}')">⏻ ${lang === 'fa' ? 'ریستارت' : 'Reboot'}</button>
+        <button type="button" class="wa-btn sm pri" onclick="waOpenServerModal(${s.id})">✏️ ${lang === 'fa' ? 'ویرایش' : 'Edit'}</button>
         <button type="button" class="wa-btn sm bad" onclick="waDeleteServer(${s.id}, '${esc(s.name)}')">✕</button>
       </div>
     </div>`;
   }).join('');
+}
+async function waServerReboot(id, name) {
+  if (!confirm(lang === 'fa' ? `سرور «${name}» همین الان ریستارت (ریبوت) شود؟` : `Reboot server "${name}" now?`)) return;
+  toast(lang === 'fa' ? 'در حال ارسال دستور ریستارت...' : 'Sending reboot command...');
+  const r = await api('api/servers/' + id + '/tweak', 'POST', { action: 'reboot' }, 25000);
+  if (r && r.ok) toast(lang === 'fa' ? '✔ دستور ریستارت ارسال شد' : '✔ Reboot sent');
+  else toast((r && r.error) || (lang === 'fa' ? 'خطا در ریستارت سرور' : 'Reboot failed'), true);
 }
 function waOnSrvAuthChange() {
   const isKey = $('ms-auth') && $('ms-auth').value === 'key';
@@ -2314,11 +2319,6 @@ function waRenderTunnels() {
       <div class="wa-row" style="gap:6px;">
         <button type="button" class="wa-btn sm ok" onclick="waTunAct(${t.id},'restart')">↻ ${lblRest}</button>
         <button type="button" class="wa-btn sm ${t.status === 'active' ? 'warn' : 'pri'}" onclick="waTunAct(${t.id},'${t.status === 'active' ? 'stop' : 'start'}')">${t.status === 'active' ? '■ ' + lblStop : '▶ ' + lblStart}</button>
-        <button type="button" class="wa-btn sm" onclick="waTunLogs(${t.id},'${esc(t.name)}')">${lblLogs}</button>
-        <button type="button" class="wa-btn sm" onclick="waTunSpeedtest(${t.id})" title="Speedtest">⚡</button>
-        <button type="button" class="wa-btn sm" onclick="waRotateTunPort(${t.id})" title="Rotate Port">🎲</button>
-        <button type="button" class="wa-btn sm" onclick="waResetTunTraffic(${t.id})" title="Reset Traffic">0B</button>
-        ${['gre','ip6gre','ipip','vxlan','wireguard'].includes(eng) ? `<button type="button" class="wa-btn sm" onclick="waTunPMTU(${t.id})">MTU</button>` : ''}
         <button type="button" class="wa-btn sm pri" onclick="waOpenTunnelModal(${t.id})">✏️ ${lang === 'fa' ? 'ویرایش' : 'Edit'}</button>
         <button type="button" class="wa-btn sm bad" onclick="waDelTunnel(${t.id},'${esc(t.name)}')">✕</button>
       </div>
@@ -2837,6 +2837,7 @@ async function waLoadMonitors() {
     const up = rm.up || 0, tot = rm.total || MONITORS.length;
     if ($('ov-mon-val')) $('ov-mon-val').textContent = `${up} / ${tot}`;
     if ($('dr-cnt-mon')) $('dr-cnt-mon').textContent = String(tot);
+    if ($('bt-cnt-mon')) $('bt-cnt-mon').textContent = String(tot);
     waRenderMonitors();
   }
   if (ri && ri.ok && $('mon-inc-list')) {
