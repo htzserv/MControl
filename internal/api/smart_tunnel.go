@@ -327,6 +327,10 @@ func (h *Handler) handleSmartTunnelStart(w http.ResponseWriter, r *http.Request)
 		fail(w, http.StatusNotFound, "Foreign server not found")
 		return
 	}
+	if rMsg := checkReservedManagementPorts(iranSrv, forSrv, 0, portList); rMsg != "" {
+		fail(w, http.StatusConflict, rMsg)
+		return
+	}
 
 	cnt := req.Count
 	if len(req.Candidates) > 0 {
@@ -815,7 +819,7 @@ done
 rm -rf %[1]s && mkdir -p %[1]s
 cat <<'PYEOF' > %[1]s/sink.py
 %[2]sPYEOF
-nohup python3 %[1]s/sink.py %[3]d 45 %[1]s </dev/null >%[1]s/sink.log 2>&1 &
+setsid python3 %[1]s/sink.py %[3]d 45 %[1]s </dev/null >%[1]s/sink.log 2>&1 &
 echo $! > %[1]s/sink.pid
 sleep 0.25
 echo "SINK_OK"`, dir, benchSinkPy, candDataPort, cliLabel)
@@ -1741,7 +1745,7 @@ done
 rm -rf %[1]s && mkdir -p %[1]s
 cat <<'PYEOF' > %[1]s/sink.py
 %[2]sPYEOF
-nohup python3 %[1]s/sink.py %[3]d 45 %[1]s </dev/null >%[1]s/sink.log 2>&1 &
+setsid python3 %[1]s/sink.py %[3]d 45 %[1]s </dev/null >%[1]s/sink.log 2>&1 &
 echo $! > %[1]s/sink.pid
 sleep 0.25
 echo "SINK_OK"`, dir, benchSinkPy, candDataPort, cliLabel)
@@ -2013,7 +2017,7 @@ done
 rm -rf %[1]s && mkdir -p %[1]s
 cat <<'PYEOF' > %[1]s/sink.py
 %[2]sPYEOF
-nohup python3 %[1]s/sink.py %[3]d 35 %[1]s </dev/null >%[1]s/sink.log 2>&1 &
+setsid python3 %[1]s/sink.py %[3]d 35 %[1]s </dev/null >%[1]s/sink.log 2>&1 &
 echo $! > %[1]s/sink.pid
 sleep 0.25
 echo "SINK_OK"`, dir, benchSinkPy, candDataPort)

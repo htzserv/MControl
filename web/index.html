@@ -2600,24 +2600,24 @@ body[data-navx="top"] .ver-bubble {
   background: #5cdd8b; color: #07130d; border-color: #5cdd8b;
 }
 .kuma-shell {
-  display: grid; grid-template-columns: 365px minmax(0, 1fr);
-  gap: 16px; align-items: start;
+  display: grid; grid-template-columns: 440px minmax(0, 1fr);
+  gap: 18px; align-items: start;
 }
-@media (max-width: 960px) {
+@media (max-width: 1024px) {
   .kuma-shell { grid-template-columns: 1fr; }
 }
 .kuma-sidebar {
-  background: var(--card); border: 1px solid var(--border); border-radius: 14px;
+  background: var(--card); border: 1px solid var(--border); border-radius: 16px;
   overflow: hidden; box-shadow: 0 10px 28px -14px var(--shadow);
 }
 .kuma-filters {
-  display: flex; align-items: center; gap: 6px; padding: 10px 10px;
+  display: flex; align-items: center; gap: 8px; padding: 12px 12px;
   border-bottom: 1px solid var(--border);
   background: color-mix(in srgb, var(--surface) 72%, var(--card));
 }
 .kuma-filters select, .kuma-filters input {
   background: var(--bg); color: var(--text); border: 1px solid var(--border);
-  border-radius: 999px; padding: 5px 10px; font-size: .75rem; outline: none; min-width: 0;
+  border-radius: 999px; padding: 7px 12px; font-size: .84rem; outline: none; min-width: 0;
 }
 .kuma-filters select { flex-shrink: 0; cursor: pointer; }
 .kuma-filters input { flex: 1; }
@@ -2626,15 +2626,15 @@ body[data-navx="top"] .ver-bubble {
 }
 #tab-monitor .kuma-list {
   display: flex !important; flex-direction: column !important;
-  grid-template-columns: none !important; gap: 8px;
-  padding: 10px; max-height: calc(100vh - 245px); overflow-y: auto;
+  grid-template-columns: none !important; gap: 10px;
+  padding: 12px; max-height: calc(100vh - 235px); overflow-y: auto;
 }
-@media (max-width: 960px) {
-  #tab-monitor .kuma-list { max-height: 360px; }
+@media (max-width: 1024px) {
+  #tab-monitor .kuma-list { max-height: 420px; }
 }
 .kuma-item {
-  display: flex; align-items: center; justify-content: space-between; gap: 12px;
-  padding: 11px 12px; border-radius: 11px; cursor: pointer;
+  display: flex; align-items: center; justify-content: space-between; gap: 14px;
+  padding: 14px 15px; border-radius: 13px; cursor: pointer;
   border: 1px solid color-mix(in srgb, var(--border) 55%, transparent);
   background: color-mix(in srgb, var(--surface) 30%, transparent);
   transition: background .14s, border-color .14s;
@@ -2647,11 +2647,11 @@ body[data-navx="top"] .ver-bubble {
   border-color: rgba(92,221,139,.4);
 }
 .kuma-item-l {
-  display: flex; align-items: center; gap: 9px; min-width: 0; flex: 1;
+  display: flex; align-items: center; gap: 11px; min-width: 0; flex: 1;
 }
 .kuma-pct-pill {
-  flex-shrink: 0; min-width: 52px; text-align: center;
-  padding: 3px 8px; border-radius: 999px; font-size: .72rem; font-weight: 800;
+  flex-shrink: 0; min-width: 62px; text-align: center;
+  padding: 5px 10px; border-radius: 999px; font-size: .82rem; font-weight: 800;
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
 }
 .kuma-pct-pill.up { background: #5cdd8b; color: #07130d; }
@@ -2660,23 +2660,23 @@ body[data-navx="top"] .ver-bubble {
 .kuma-pct-pill.paused { background: rgba(148,163,184,.25); color: var(--muted); }
 .kuma-item-info { min-width: 0; flex: 1; }
 .kuma-item-name {
-  display: flex; align-items: center; gap: 5px;
-  font-size: .83rem; font-weight: 700; color: var(--text);
+  display: flex; align-items: center; gap: 6px;
+  font-size: .95rem; font-weight: 700; color: var(--text);
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
 .kuma-item-meta {
-  display: flex; align-items: center; gap: 6px; margin-top: 2px;
-  font-size: .69rem; color: var(--muted);
+  display: flex; align-items: center; gap: 8px; margin-top: 4px;
+  font-size: .78rem; color: var(--muted);
 }
 .kuma-type-tag {
-  font-size: .63rem; font-weight: 800; padding: 1px 6px; border-radius: 999px;
+  font-size: .7rem; font-weight: 800; padding: 2px 8px; border-radius: 999px;
   background: rgba(148,163,184,.15); color: var(--muted); text-transform: uppercase;
 }
 .kuma-mini-hb {
-  display: flex; align-items: center; gap: 2px; height: 18px; flex-shrink: 0;
+  display: flex; align-items: center; gap: 3px; height: 24px; flex-shrink: 0;
 }
 .kuma-hb-bar {
-  width: 4px; height: 100%; border-radius: 999px;
+  width: 5px; height: 100%; border-radius: 999px;
   background: rgba(148,163,184,.18); transition: transform .12s;
 }
 .kuma-hb-bar.up { background: #5cdd8b; }
@@ -20738,12 +20738,12 @@ function renderSettingsSectionsHub() {
       <div class="sec-bubble-desc">${esc(desc)}</div>
       <div class="sec-bubble-acts">
         <div style="display:flex; align-items:center; gap:5px;">
-          <button type="button" class="btn btn-sky btn-sm" onclick="openCatalogSection('${esc(it.id)}')">${fa ? 'باز کردن' : 'Open'}</button>
-          ${TAB_PREFS_SCHEMA[it.id] ? `<button type="button" class="btn btn-ghost btn-sm tab-cfg-btn" style="width:28px;height:28px;" title="${fa ? 'تنظیمات این تب' : 'Configure Tab'}" onclick="openTabSettings('${esc(it.id)}')">` + _GEAR_SVG + `</button>` : ''}
+          <button type="button" class="btn btn-sky btn-sm" data-sec-id="${esc(it.id)}" onclick="openCatalogSection(this.dataset.secId)">${fa ? 'باز کردن' : 'Open'}</button>
+          ${TAB_PREFS_SCHEMA[it.id] ? `<button type="button" class="btn btn-ghost btn-sm tab-cfg-btn" style="width:28px;height:28px;" title="${fa ? 'تنظیمات این تب' : 'Configure Tab'}" data-sec-id="${esc(it.id)}" onclick="openTabSettings(this.dataset.secId)">` + _GEAR_SVG + `</button>` : ''}
         </div>
         ${it.locked
           ? `<span class="hint" style="margin:0; font-size:.68rem;">${fa ? 'همیشه فعال' : 'Always pinned'}</span>`
-          : `<button type="button" class="btn ${pinned ? 'btn-ghost' : 'btn-warn'} btn-sm" onclick="toggleNavTabVisible('${esc(it.id)}', ${!pinned})">${pinned ? (fa ? 'حذف از بالا' : 'Hide Tab') : (fa ? '+ افزودن به بالا' : '+ Add to Bar')}</button>`
+          : `<button type="button" class="btn ${pinned ? 'btn-ghost' : 'btn-warn'} btn-sm" data-sec-id="${esc(it.id)}" onclick="toggleNavTabVisible(this.dataset.secId, ${!pinned})">${pinned ? (fa ? 'حذف از بالا' : 'Hide Tab') : (fa ? '+ افزودن به بالا' : '+ Add to Bar')}</button>`
         }
       </div>
     </div>`;
@@ -21809,7 +21809,7 @@ function renderNav() {
     const it = byId[x[0]] || {};
     const lbl = tabLabelOf(it) || t(x[1]);
     const rmBtn = (navEditMode && !it.locked)
-      ? `<span class="nav-tab-rm" title="${fa ? 'حذف تب' : 'Remove tab'}" onclick="navBarRemoveTab(event,'${esc(x[0])}')">−</span>`
+      ? `<span class="nav-tab-rm" title="${fa ? 'حذف تب' : 'Remove tab'}" data-tab="${esc(x[0])}" onclick="navBarRemoveTab(event, this.dataset.tab)">−</span>`
       : '';
     const dndAttrs = navEditMode
       ? `draggable="true" ondragstart="navBarDragStart(event,'${esc(x[0])}')" ondragover="navBarDragOver(event)" ondragleave="navBarDragLeave(event)" ondrop="navBarDrop(event,'${esc(x[0])}')"`
@@ -22115,7 +22115,7 @@ function renderServerCard(s) {
           ${(SRV_TAGS[String(id)]||[]).map(tg => `<span class="srv-tag-badge">#${esc(tg)}</span>`).join('')}
         </div>
         <div class="srv-mob-meta">
-          <span class="srv-ip-copy" title="Click to copy IP" onclick="event.stopPropagation(); copyText('${esc(s.host)}','IP')">${esc(s.host)}</span>
+          <span class="srv-ip-copy" title="Click to copy IP" data-ip="${esc(s.host)}" onclick="event.stopPropagation(); copyText(this.dataset.ip,'IP')">${esc(s.host)}</span>
           <span class="badge ${pingBadgeClass(s.ping_ms)} ping-pill-inline" data-srv-ping-wrap="${id}" style="padding:1px 6px; font-size:.62rem;">${flagSVG('IR')}<span data-srv-ping="${id}">${esc(s.ping_ms || '---')}</span></span>
           ${s.reverse_ping_ms ? `<span class="badge ${pingBadgeClass(s.reverse_ping_ms)} ping-pill-inline" data-srv-rev-ping-wrap="${id}" style="padding:1px 6px; font-size:.62rem;" title="Reverse Ping (Server → Master)">↩️<span data-srv-rev-ping="${id}">${esc(s.reverse_ping_ms)}</span></span>` : ''}
           <span>CPU <b style="color:var(--accent);">${esc(s.cpu || '0%')}</b> • RAM <b style="color:var(--pink);">${esc(s.ram || '0%')}</b></span>
@@ -22123,7 +22123,7 @@ function renderServerCard(s) {
       </div>
       <div class="srv-col-hide srv-head-pings mono">
         <span class="m4-ip-pipe" aria-hidden="true">|</span>
-        <span class="m4-ip-slot"><span class="srv-ip-copy" title="${esc(s.host)}" onclick="event.stopPropagation(); copyText('${esc(s.host)}','IP')">${esc(s.host)}</span></span>
+        <span class="m4-ip-slot"><span class="srv-ip-copy" title="${esc(s.host)}" data-ip="${esc(s.host)}" onclick="event.stopPropagation(); copyText(this.dataset.ip,'IP')">${esc(s.host)}</span></span>
         <span class="badge ${pingBadgeClass(s.ping_ms)} ping-pill-inline" data-srv-ping-wrap="${id}" title="Direct Ping (Master → Server)">${flagSVG('IR')}<span data-srv-ping="${id}">${esc(s.ping_ms || "---")}</span></span>
         ${(s.effective_outbound || s.use_outbound || s.outbound_ping_ms) ? `<span class="badge ${pingBadgeClass(s.outbound_ping_ms)} ping-pill-inline" data-srv-ob-ping-wrap="${id}" title="Outbound Ping (via Xray)">🚀<span data-srv-ob-ping="${id}">${esc(s.outbound_ping_ms || "---")}</span></span>` : ''}
         ${s.reverse_ping_ms ? `<span class="badge ${pingBadgeClass(s.reverse_ping_ms)} ping-pill-inline" data-srv-rev-ping-wrap="${id}" title="Reverse Ping (Server → Iran Master)">↩️<span data-srv-rev-ping="${id}">${esc(s.reverse_ping_ms)}</span></span>` : ''}
@@ -22378,7 +22378,7 @@ function renderSrvCountryDock(all) {
     const off = c.offline || 0, upd = c.updates || 0, tf = c.tfound || 0;
     const ico = c.cc === 'OTHER' ? '<span class="sc-all-ico">🌍</span>' : flagSVG(c.cc);
     const tip = `${c.name} (${c.count})` + mkTipExtra(off, upd, tf);
-    return `<button type="button" class="sc-bubble sc-cc-bub ${act}${mkStateCls(off, upd, tf)}" data-cc="${esc(c.cc)}" data-cc-name="${esc(c.name)}" style="--cc:${col};" title="${esc(tip)}" onclick="setSrvCountryFilter('${esc(c.cc)}')">${ico}${mkTopBadges(off, upd, tf)}<span class="sc-cnt">${c.count}</span></button>`;
+    return `<button type="button" class="sc-bubble sc-cc-bub ${act}${mkStateCls(off, upd, tf)}" data-cc="${esc(c.cc)}" data-cc-name="${esc(c.name)}" style="--cc:${col};" title="${esc(tip)}" onclick="setSrvCountryFilter(this.dataset.cc)">${ico}${mkTopBadges(off, upd, tf)}<span class="sc-cnt">${c.count}</span></button>`;
   }).join('');
 
   if (customGrps.length) {
@@ -22388,7 +22388,7 @@ function renderSrvCountryDock(all) {
       const act = _srvCountryFilter === key ? 'active' : '';
       const off = g.offline || 0, upd = g.updates || 0, tf = g.tfound || 0;
       const tip = `${g.name} (${g.count})` + mkTipExtra(off, upd, tf);
-      return `<button type="button" class="sc-bubble sc-custom-grp ${act}${mkStateCls(off, upd, tf)}" data-grp-id="${esc(g.id)}" style="--cc:${esc(g.color || '#a855f7')};" title="${esc(tip)}" onclick="setSrvCountryFilter('${esc(key)}')"><span>${esc(g.icon || '⭐')}</span>${mkTopBadges(off, upd, tf)}<span class="sc-cnt">${g.count}</span></button>`;
+      return `<button type="button" class="sc-bubble sc-custom-grp ${act}${mkStateCls(off, upd, tf)}" data-grp-id="${esc(g.id)}" data-flt-key="${esc(key)}" style="--cc:${esc(g.color || '#a855f7')};" title="${esc(tip)}" onclick="setSrvCountryFilter(this.dataset.fltKey)"><span>${esc(g.icon || '⭐')}</span>${mkTopBadges(off, upd, tf)}<span class="sc-cnt">${g.count}</span></button>`;
     }).join('');
   }
 
@@ -22427,7 +22427,7 @@ function openSrvGroupModal(editGrpId) {
   const curIco = $('sgm-icon') ? $('sgm-icon').value : '⭐';
   if ($('sgm-ico-presets')) {
     $('sgm-ico-presets').innerHTML = SRV_GRP_ICONS.map(ic =>
-      `<button type="button" class="srv-grp-ico-btn ${ic === curIco ? 'active' : ''}" onclick="pickSrvGrpIcon('${esc(ic)}', this)">${esc(ic)}</button>`
+      `<button type="button" class="srv-grp-ico-btn ${ic === curIco ? 'active' : ''}" data-ico="${esc(ic)}" onclick="pickSrvGrpIcon(this.dataset.ico, this)">${esc(ic)}</button>`
     ).join('');
   }
   const curCol = $('sgm-color') ? $('sgm-color').value : '#a855f7';
@@ -22593,9 +22593,9 @@ function renderServers() {
           <span class="badge b-ok mono">${srvList.length}</span>
         </div>
         <div class="flexw" style="gap:6px;">
-          <button type="button" class="btn btn-sky btn-sm" onclick="openSrvModal(0, '${esc(activeGrp.id)}')">+ ${fa ? 'افزودن سرور' : 'Add Server'}</button>
-          <button type="button" class="btn btn-ghost btn-sm" onclick="openSrvGroupModal('${esc(activeGrp.id)}')">✏️ ${fa ? 'ویرایش گروه' : 'Edit Group'}</button>
-          <button type="button" class="btn btn-danger btn-sm" onclick="deleteSrvCustomGroup('${esc(activeGrp.id)}')">🗑️ ${fa ? 'حذف' : 'Delete'}</button>
+          <button type="button" class="btn btn-sky btn-sm" data-gid="${esc(activeGrp.id)}" onclick="openSrvModal(0, this.dataset.gid)">+ ${fa ? 'افزودن سرور' : 'Add Server'}</button>
+          <button type="button" class="btn btn-ghost btn-sm" data-gid="${esc(activeGrp.id)}" onclick="openSrvGroupModal(this.dataset.gid)">✏️ ${fa ? 'ویرایش گروه' : 'Edit Group'}</button>
+          <button type="button" class="btn btn-danger btn-sm" data-gid="${esc(activeGrp.id)}" onclick="deleteSrvCustomGroup(this.dataset.gid)">🗑️ ${fa ? 'حذف' : 'Delete'}</button>
         </div>`;
     }
   } else {
@@ -24819,7 +24819,7 @@ function renderMSmartResults(results, iranId, forId) {
       </div>
       <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap; flex:1; justify-content:flex-end;">
         ${unifiedPill}
-        ${x.ok ? `<button class="btn btn-sky btn-sm" onclick="deployWinner('${esc(x.engine)}','${esc(x.transport)}','${esc(x.ip_mode || 'v4')}','${esc(x.underlay || 'ip')}',${iranId || 0},${forId || 0})">${msFromTunnelModal ? 'Select' : 'Deploy'}</button>` : ''}
+        ${x.ok ? `<button class="btn btn-sky btn-sm" data-eng="${esc(x.engine)}" data-tr="${esc(x.transport)}" data-ipm="${esc(x.ip_mode || 'v4')}" data-ul="${esc(x.underlay || 'ip')}" onclick="const d=this.dataset; deployWinner(d.eng,d.tr,d.ipm,d.ul,${iranId || 0},${forId || 0})">${msFromTunnelModal ? 'Select' : 'Deploy'}</button>` : ''}
       </div>
     </div>`;
   }).join('');
@@ -25718,7 +25718,7 @@ function obFormatEgress(ip) {
   const s = String(ip || '').trim();
   if (!s) return '<span style="color:var(--muted);">—</span>';
   if (!_obShowEgress) return '<span class="mono" style="color:var(--muted); letter-spacing:1px;">•••.•••.•••</span>';
-  return `<span class="ob-addr-pill" onclick="copyText('${esc(s)}','Exit IP')">${esc(s)}</span>`;
+  return `<span class="ob-addr-pill" data-val="${esc(s)}" onclick="copyText(this.dataset.val,'Exit IP')">${esc(s)}</span>`;
 }
 
 function toggleObEgressMask() {
@@ -25871,13 +25871,24 @@ function renderObSubsModalList() {
       </div>
       <div class="flexw" style="gap:5px;">
         <button type="button" class="btn btn-ghost btn-sm" onclick="refreshOutboundSub(${sIdx})">↻ Sync</button>
-        <button type="button" class="btn btn-warn btn-sm" onclick="closeModal('ob-subs-modal'); testOutboundRealDelay('','${esc(s.id)}')">⚡ Ping</button>
+        <button type="button" class="btn btn-warn btn-sm" data-sid="${esc(s.id)}" onclick="closeModal('ob-subs-modal'); testOutboundRealDelay('', this.dataset.sid)">⚡ Ping</button>
         <button type="button" class="btn btn-danger btn-sm" onclick="deleteOutboundSub(${sIdx})">✕</button>
       </div>
     </div>`;
   }).join('');
 }
 
+function openObRowMenuByIdx(ev, idx) {
+  const n = (OB_CFG && Array.isArray(OB_CFG.nodes)) ? OB_CFG.nodes[idx] : null;
+  if (!n) return;
+  const fa = (typeof lang !== 'undefined' && lang === 'fa');
+  const itemsHtml =
+    `<button type="button" data-nid="${esc(n.id)}" onclick="closeObMoreMenus(); activateSingleOutboundNode(this.dataset.nid)">⚡ ${fa ? 'انتخاب و اجرا' : 'Use &amp; Start'}</button>` +
+    `<button type="button" onclick="closeObMoreMenus(); openObAddModal(${idx})">✏️ ${fa ? 'ویرایش لینک' : 'Edit Config'}</button>` +
+    `<button type="button" data-uri="${esc(n.uri || '')}" onclick="closeObMoreMenus(); copyText(this.dataset.uri,'Config URI')">📋 ${fa ? 'کپی لینک' : 'Copy URI'}</button>` +
+    `<button type="button" class="is-danger" onclick="closeObMoreMenus(); deleteOutboundNode(${idx})">✕ ${fa ? 'حذف' : 'Delete'}</button>`;
+  openObRowPop(ev, itemsHtml);
+}
 function openObRowPop(ev, itemsHtml) {
   if (ev) ev.stopPropagation();
   const pop = $('ob-row-pop');
@@ -26045,20 +26056,14 @@ function renderObNodeRow(n, idx) {
   const dotsSvg = '<svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="5" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="12" cy="19" r="2"/></svg>';
   const boltSvg = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>';
 
-  const rowMenu =
-    `<button type="button" onclick="closeObMoreMenus(); activateSingleOutboundNode('${esc(n.id)}')">⚡ ${fa ? 'انتخاب و اجرا' : 'Use &amp; Start'}</button>` +
-    `<button type="button" onclick="closeObMoreMenus(); openObAddModal(${idx})">✏️ ${fa ? 'ویرایش لینک' : 'Edit Config'}</button>` +
-    `<button type="button" onclick="closeObMoreMenus(); copyText('${esc(n.uri || '')}','Config URI')">📋 ${fa ? 'کپی لینک' : 'Copy URI'}</button>` +
-    `<button type="button" class="is-danger" onclick="closeObMoreMenus(); deleteOutboundNode(${idx})">✕ ${fa ? 'حذف' : 'Delete'}</button>`;
-
   return `<tr class="${isChecked ? 'is-row-active' : ''}${(!n.enabled && isLB) ? ' is-row-off' : ''}">
     <td>
       <div class="ob-row-num">
-        <input type="checkbox" class="ob-sel-chk" ${isChecked ? 'checked' : ''} onchange="onObRowCheckboxChange(${idx}, '${esc(n.id)}', this.checked)" title="${isLB ? (fa ? 'فعال در لودبالانس' : 'Include in Load Balance') : (fa ? 'انتخاب به‌عنوان کانفیگ فعال' : 'Select as Active Config')}">
+        <input type="checkbox" class="ob-sel-chk" ${isChecked ? 'checked' : ''} data-nid="${esc(n.id)}" onchange="onObRowCheckboxChange(${idx}, this.dataset.nid, this.checked)" title="${isLB ? (fa ? 'فعال در لودبالانس' : 'Include in Load Balance') : (fa ? 'انتخاب به‌عنوان کانفیگ فعال' : 'Select as Active Config')}">
         <span style="min-width:14px;">${idx + 1}</span>
         <button type="button" class="ob-ico-circle" onclick="openObAddModal(${idx})" title="${fa ? 'ویرایش' : 'Edit'}">${editSvg}</button>
         <button type="button" class="ob-ico-circle is-danger" onclick="deleteOutboundNode(${idx})" title="${fa ? 'حذف' : 'Delete'}">${trashSvg}</button>
-        <button type="button" class="ob-ico-circle" onclick="openObRowPop(event, '${esc(rowMenu).replace(/'/g, '&#39;')}')" title="More">${dotsSvg}</button>
+        <button type="button" class="ob-ico-circle" onclick="openObRowMenuByIdx(event, ${idx})" title="More">${dotsSvg}</button>
       </div>
     </td>
     <td>
@@ -26072,11 +26077,11 @@ function renderObNodeRow(n, idx) {
         ${chips.sec ? `<span class="ob-chip ob-chip-sec">${esc(chips.sec)}</span>` : ''}
       </div>
     </td>
-    <td>${n.address ? `<span class="ob-addr-pill" onclick="copyText('${esc(n.address)}','Address')">${esc(n.address)}</span>` : '<span style="color:var(--muted);">—</span>'}</td>
+    <td>${n.address ? `<span class="ob-addr-pill" data-addr="${esc(n.address)}" onclick="copyText(this.dataset.addr,'Address')">${esc(n.address)}</span>` : '<span style="color:var(--muted);">—</span>'}</td>
     <td>${obFormatEgress(n.egress_ip)}</td>
     <td>${fmtObLatencyCell('ob-d', n.id, n.last_delay_ms)}</td>
     <td style="text-align:center;">
-      <button type="button" class="ob-chk-bolt ${n.enabled ? '' : 'is-muted'}" id="btn-ob-chk-${esc(n.id)}" onclick="testOutboundRealDelay('${esc(n.id)}','')" title="Test Node">${boltSvg}</button>
+      <button type="button" class="ob-chk-bolt ${n.enabled ? '' : 'is-muted'}" id="btn-ob-chk-${esc(n.id)}" data-nid="${esc(n.id)}" onclick="testOutboundRealDelay(this.dataset.nid,'')" title="Test Node">${boltSvg}</button>
     </td>
   </tr>`;
 }
@@ -26578,7 +26583,7 @@ function renderCFZoneBubbles() {
     const zRecs = CF_RECORDS.filter(r => r.zone_id === z.id);
     const zMatched = zRecs.filter(r => r.server_id).length;
     const pTag = z.provider === 'arvan' ? '<span class="cf-prov-tag cf-prov-arvan">ARVAN</span>' : '<span class="cf-prov-tag cf-prov-cf">CF</span>';
-    return `<button type="button" class="cf-bubble${CF_ACTIVE_ZONE === z.id ? ' active' : ''}" onclick="pickCFZone('${esc(z.id)}')">
+    return `<button type="button" class="cf-bubble${CF_ACTIVE_ZONE === z.id ? ' active' : ''}" data-zid="${esc(z.id)}" onclick="pickCFZone(this.dataset.zid)">
       ${pTag}<span>${esc(z.name)}</span>
       <span class="cf-bubble-cnt">${zRecs.length}</span>
       ${zMatched ? `<span class="badge b-iran mono" style="padding:1px 6px; font-size:.64rem;">${zMatched}</span>` : ''}
@@ -26704,10 +26709,10 @@ function renderSingleCFRecordRow(r) {
       ${srvTag}
     </div>
     <div class="flexw" style="gap:6px; flex-shrink:0;">
-      ${canProxy ? `<button class="cf-proxy-btn ${r.proxied ? 'on' : ''}" onclick="toggleCFProxy('${esc(r.zone_id)}','${esc(r.id)}')">${r.proxied ? '☁ Proxied' : 'DNS Only'}</button>` : ''}
-      ${canProxy ? `<button class="btn btn-sky btn-sm" title="Issue an SSL certificate for ${esc(r.name)} and download it as a zip" onclick="quickGetSSL('${esc(r.name)}')">🔒 Get SSL</button>` : ''}
-      <button class="btn btn-ghost btn-sm" onclick="openCFRecordModalById('${esc(r.id)}')">Edit</button>
-      <button class="btn btn-danger btn-sm" onclick="deleteCFRecord('${esc(r.zone_id)}','${esc(r.id)}','${esc(r.name)}')">✕</button>
+      ${canProxy ? `<button class="cf-proxy-btn ${r.proxied ? 'on' : ''}" data-zid="${esc(r.zone_id)}" data-rid="${esc(r.id)}" onclick="toggleCFProxy(this.dataset.zid, this.dataset.rid)">${r.proxied ? '☁ Proxied' : 'DNS Only'}</button>` : ''}
+      ${canProxy ? `<button class="btn btn-sky btn-sm" title="Issue an SSL certificate for ${esc(r.name)} and download it as a zip" data-rname="${esc(r.name)}" onclick="quickGetSSL(this.dataset.rname)">🔒 Get SSL</button>` : ''}
+      <button class="btn btn-ghost btn-sm" data-rid="${esc(r.id)}" onclick="openCFRecordModalById(this.dataset.rid)">Edit</button>
+      <button class="btn btn-danger btn-sm" data-zid="${esc(r.zone_id)}" data-rid="${esc(r.id)}" data-rname="${esc(r.name)}" onclick="deleteCFRecord(this.dataset.zid, this.dataset.rid, this.dataset.rname)">✕</button>
     </div>
   </div>`;
 }
@@ -26763,7 +26768,7 @@ function renderCFRecords() {
             <span class="badge b-ok mono">${grp.recs.length} subdomains</span>
             ${mCnt ? `<span class="badge b-iran mono">${mCnt} matched</span>` : ''}
           </div>
-          <button class="btn btn-ghost btn-sm" onclick="pickCFZone('${esc(zId)}')">Focus Domain</button>
+          <button class="btn btn-ghost btn-sm" data-zid="${esc(zId)}" onclick="pickCFZone(this.dataset.zid)">Focus Domain</button>
         </div>
         <div style="display:flex; flex-direction:column; gap:6px;">
           ${grp.recs.map(renderSingleCFRecordRow).join('')}
@@ -27019,7 +27024,7 @@ async function loadMasterCache() {
   box.innerHTML = list.length ? list.map(it => `
     <div class="kv" style="margin:0;">
       <span class="mono" style="font-size:.78rem;">${esc(it.path)} <span style="color:var(--muted);">(${fmtBytes(it.size)})</span></span>
-      <button class="btn btn-danger btn-sm" onclick="delMasterCache('${esc(it.path)}')">Delete</button>
+      <button class="btn btn-danger btn-sm" data-path="${esc(it.path)}" onclick="delMasterCache(this.dataset.path)">Delete</button>
     </div>`).join('') : '<div class="hint" style="margin:0;">Cache is empty — files are auto-cached on first "Direct from Master" install, or upload your custom binary above.</div>';
 }
 
@@ -27956,7 +27961,10 @@ function applySavedSSHProfile(pid) {
     $('s-auth').value = 'password';
     $('s-auth').dispatchEvent(new Event('change'));
   }
-  if ($('s-pass') && p.password) $('s-pass').value = p.password;
+  if ($('s-pass')) {
+    $('s-pass').value = '';
+    $('s-pass').placeholder = (typeof lang !== 'undefined' && lang === 'fa') ? `استفاده از رمز ذخیره‌شده پروفایل «${p.name}»` : `Using saved password from profile "${p.name}"`;
+  }
   if ($('s-prof-id')) $('s-prof-id').value = String(p.id);
   closeUserProfileDD();
   toast((typeof lang !== 'undefined' && lang === 'fa') ? `پروفایل «${p.name}» اعمال شد` : `Applied profile "${p.name}"`);
@@ -28004,7 +28012,7 @@ function renderPortProfiles() {
     <div class="kv" style="margin:0; flex-wrap:wrap;">
       <div>
         <strong>${esc(p.name)}</strong>
-        <div class="flexw" style="margin-top:5px;">${p.ports.split(',').map(x => x.trim()).filter(Boolean).map(pt => `<span class="badge b-ok mono" style="cursor:pointer;" onclick="copyText('${esc(pt)}','Port')">${esc(pt)}</span>`).join('')}</div>
+        <div class="flexw" style="margin-top:5px;">${p.ports.split(',').map(x => x.trim()).filter(Boolean).map(pt => `<span class="badge b-ok mono" style="cursor:pointer;" data-pt="${esc(pt)}" onclick="copyText(this.dataset.pt,'Port')">${esc(pt)}</span>`).join('')}</div>
       </div>
       <div class="flexw" style="gap:6px;"><button class="btn btn-ghost btn-sm" onclick="editPortProfile(${p.id})">Edit</button><button class="btn btn-danger btn-sm" onclick="delPortProfile(${p.id})">Delete</button></div>
     </div>`).join('') : '<div class="hint" style="margin:0;">No port profiles saved yet.</div>';
@@ -28937,10 +28945,10 @@ function renderDCServers() {
       <div class="dc-srv-acts">
         <button class="btn btn-sky btn-sm" onclick="importDCServer(${idx})">➕ Import</button>
         ${s.can_rebuild ? `<button class="btn btn-warn btn-sm" onclick="openDCRebuildModal(${idx})">🔄 Rebuild OS</button>` : ''}
-        ${s.can_fw ? `<button class="btn btn-ghost btn-sm" onclick="dcQuickAction('${esc(s.provider)}','${esc(s.id)}','open_peer_fw')">🛡️ Peer FW</button>` : ''}
-        <button class="btn btn-ghost btn-sm" onclick="dcQuickAction('${esc(s.provider)}','${esc(s.id)}','reboot')">↻ Reboot</button>
-        <button class="btn btn-ghost btn-sm" onclick="dcQuickAction('${esc(s.provider)}','${esc(s.id)}','${on ? 'poweroff' : 'poweron'}')">${on ? '⏻ Off' : '▶ On'}</button>
-        ${s.can_delete ? `<button class="btn btn-danger btn-sm" onclick="dcQuickAction('${esc(s.provider)}','${esc(s.id)}','delete')">🗑️</button>` : ''}
+        ${s.can_fw ? `<button class="btn btn-ghost btn-sm" data-prov="${esc(s.provider)}" data-sid="${esc(s.id)}" onclick="dcQuickAction(this.dataset.prov, this.dataset.sid, 'open_peer_fw')">🛡️ Peer FW</button>` : ''}
+        <button class="btn btn-ghost btn-sm" data-prov="${esc(s.provider)}" data-sid="${esc(s.id)}" onclick="dcQuickAction(this.dataset.prov, this.dataset.sid, 'reboot')">↻ Reboot</button>
+        <button class="btn btn-ghost btn-sm" data-prov="${esc(s.provider)}" data-sid="${esc(s.id)}" onclick="dcQuickAction(this.dataset.prov, this.dataset.sid, '${on ? 'poweroff' : 'poweron'}')">${on ? '⏻ Off' : '▶ On'}</button>
+        ${s.can_delete ? `<button class="btn btn-danger btn-sm" data-prov="${esc(s.provider)}" data-sid="${esc(s.id)}" onclick="dcQuickAction(this.dataset.prov, this.dataset.sid, 'delete')">🗑️</button>` : ''}
       </div>
     </div>`;
   }).join('');
@@ -30937,8 +30945,8 @@ function renderFwPortsList() {
         <span class="fw-proc-pill"><span>${esc(p.process || 'unknown')}</span>${p.pid > 0 ? `<span class="fw-proc-pid">PID ${p.pid}</span>` : ''}</span>
       </div>
       <div class="flexw" style="gap:5px; flex-shrink:0;">
-        <button type="button" class="btn btn-ghost btn-sm" style="padding:4px 8px; font-size:.7rem;" onclick="quickBlockPort(${p.port}, '${esc(p.proto)}')" title="Block this port in Firewall">✖ Block</button>
-        ${p.pid > 1 ? `<button type="button" class="btn btn-danger btn-sm" style="padding:4px 8px; font-size:.7rem;" ${isProtected ? 'disabled title="Protected system process"' : `onclick="killServerPortPid(${p.pid}, '${esc(p.process || '')}', ${p.port})"`}>☠ Kill</button>` : ''}
+        <button type="button" class="btn btn-ghost btn-sm" style="padding:4px 8px; font-size:.7rem;" data-proto="${esc(p.proto)}" onclick="quickBlockPort(${p.port}, this.dataset.proto)" title="Block this port in Firewall">✖ Block</button>
+        ${p.pid > 1 ? `<button type="button" class="btn btn-danger btn-sm" style="padding:4px 8px; font-size:.7rem;" data-proc="${esc(p.process || '')}" ${isProtected ? 'disabled title="Protected system process"' : `onclick="killServerPortPid(${p.pid}, this.dataset.proc, ${p.port})"`}>☠ Kill</button>` : ''}
       </div>
     </div>`;
   }).join('');
@@ -31040,7 +31048,7 @@ async function loadSvcStatuses() {
   const list = r.statuses || [];
   $('svc-list-inp').value = list.map(x => x.name).join(', ');
   $('svc-statuses').innerHTML = list.map(x =>
-    `<div class="cf-rec-row"><div class="cf-rec-main"><span class="dot ${x.status==='active'?'online':'offline'}"></span><strong class="mono">${esc(x.name)}</strong><span class="badge ${x.status==='active'?'b-iran':'b-miss'} mono">${esc(x.status)}</span></div><div class="flexw" style="gap:5px;"><button class="btn btn-sky btn-sm" onclick="actSvc('${esc(x.name)}','restart')">Restart</button><button class="btn btn-warn btn-sm" onclick="actSvc('${esc(x.name)}','stop')">Stop</button></div></div>`
+    `<div class="cf-rec-row"><div class="cf-rec-main"><span class="dot ${x.status==='active'?'online':'offline'}"></span><strong class="mono">${esc(x.name)}</strong><span class="badge ${x.status==='active'?'b-iran':'b-miss'} mono">${esc(x.status)}</span></div><div class="flexw" style="gap:5px;" data-svc="${esc(x.name)}"><button class="btn btn-sky btn-sm" onclick="actSvc(this.parentElement.dataset.svc,'restart')">Restart</button><button class="btn btn-warn btn-sm" onclick="actSvc(this.parentElement.dataset.svc,'stop')">Stop</button></div></div>`
   ).join('') || '<div class="hint">No services configured.</div>';
 }
 async function saveSvcList() {
@@ -31165,7 +31173,7 @@ function renderTagFilterBar() {
   Object.values(SRV_TAGS || {}).forEach(arr => (arr || []).forEach(t => allTags.add(t)));
   if (!allTags.size) { bar.innerHTML = ''; return; }
   const chips = ['ALL', ...Array.from(allTags)];
-  bar.innerHTML = chips.map(tg => `<span class="tag-chip ${activeTagFilter===tg?'active':''}" onclick="setTagFilter('${esc(tg)}')">${tg==='ALL'?'All Servers':'#'+esc(tg)}</span>`).join('');
+  bar.innerHTML = chips.map(tg => `<span class="tag-chip ${activeTagFilter===tg?'active':''}" data-tg="${esc(tg)}" onclick="setTagFilter(this.dataset.tg)">${tg==='ALL'?'All Servers':'#'+esc(tg)}</span>`).join('');
 }
 
 function setTagFilter(tg) {
@@ -32242,7 +32250,7 @@ async function renderTopologyMap() {
     if (!a || !b) return '';
     const col = tu.status === 'active' ? '#22c55e' : (tu.status === 'error' ? '#ef4444' : '#eab308');
     const mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2 - 14;
-    return `<g style="cursor:pointer;" onclick="closeModal('topo-modal'); checkTunnelMetrics(${tu.id},'${esc(tu.name)}')">
+    return `<g style="cursor:pointer;" data-tname="${esc(tu.name)}" onclick="closeModal('topo-modal'); checkTunnelMetrics(${tu.id}, this.dataset.tname)">
       <path d="M ${a.x+85} ${a.y} C ${mx} ${a.y}, ${mx} ${b.y}, ${b.x-85} ${b.y}" fill="none" stroke="${col}" stroke-width="3" stroke-dasharray="${tu.status==='active'?'':'6 4'}"/>
       <rect x="${mx-54}" y="${my-11}" width="108" height="22" rx="11" fill="var(--card)" stroke="${col}" stroke-width="1.3"/>
       <text x="${mx}" y="${my+4}" text-anchor="middle" fill="var(--text)" font-size="10.5" font-weight="800">${esc(tu.name)} [${esc(tu.engine)}]</text>
@@ -33624,7 +33632,7 @@ async function openMControlAdoptModal(serverId, preloaded) {
           <strong style="font-size:.82rem;">${esc(t.name)} <span class="mono" style="font-size:.7rem; color:var(--muted);">(${esc(t.unit)})</span></strong>
           <div class="flexw" style="gap:6px; align-items:center;">
             <span class="badge ${t.active ? 'b-ok' : 'b-err'}">${t.active ? (fa ? 'فعال' : 'Active') : (fa ? 'متوقف' : 'Stopped')}</span>
-            <button type="button" class="mca-del-one-btn" title="${fa ? 'پاک کردن این تانل از روی سرور' : 'Delete this tunnel from server'}" onclick="event.preventDefault(); event.stopPropagation(); deleteDetectedMControlUnits(['${esc(t.unit)}'])"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V9c0-1.1-.9-2-2-2H8c-1.1 0-2 .9-2 2v10ZM18 4h-2.5l-.71-.71c-.18-.18-.44-.29-.7-.29H9.91c-.26 0-.52.11-.7.29L8.5 4H6c-.55 0-1 .45-1 1s.45 1 1 1h12c.55 0 1-.45 1-1s-.45-1-1-1Z"/></svg></button>
+            <button type="button" class="mca-del-one-btn" title="${fa ? 'پاک کردن این تانل از روی سرور' : 'Delete this tunnel from server'}" data-unit="${esc(t.unit)}" onclick="event.preventDefault(); event.stopPropagation(); deleteDetectedMControlUnits([this.dataset.unit])"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V9c0-1.1-.9-2-2-2H8c-1.1 0-2 .9-2 2v10ZM18 4h-2.5l-.71-.71c-.18-.18-.44-.29-.7-.29H9.91c-.26 0-.52.11-.7.29L8.5 4H6c-.55 0-1 .45-1 1s.45 1 1 1h12c.55 0 1-.45 1-1s-.45-1-1-1Z"/></svg></button>
           </div>
         </div>
         <div class="flexw" style="gap:6px; margin-top:5px; font-size:.72rem; color:var(--muted);">
@@ -33821,7 +33829,7 @@ async function runEdgeIPScan() {
           <span class="mono" style="font-size:.82rem;">${esc(it.ip)}</span>
           <div class="flexw" style="gap:6px;">
             <span class="badge ${cls} mono">${it.ok ? it.latency_ms + ' ms' : 'TIMEOUT'}</span>
-            ${it.ok ? `<button type="button" class="btn btn-ghost btn-sm" onclick="copyText('${esc(it.ip)}','Edge IP')">Copy</button>` : ''}
+            ${it.ok ? `<button type="button" class="btn btn-ghost btn-sm" data-ip="${esc(it.ip)}" onclick="copyText(this.dataset.ip,'Edge IP')">Copy</button>` : ''}
           </div>
         </div>`;
       }).join('') || '<div class="hint">No results.</div>';
@@ -37626,13 +37634,13 @@ function tmRenderLauncher() {
     countries.forEach(c => {
       const col = (typeof countryColor === 'function') ? (countryColor(c.cc) || 'var(--accent)') : 'var(--accent)';
       const off = c.offline || 0, upd = c.updates || 0, tf = c.tfound || 0;
-      html += `<button type="button" class="sc-bubble ${TM_LAUNCH_FILTER === c.cc ? 'active' : ''}${off > 0 ? ' has-offline' : ''}" style="--cc:${col};" title="${esc(c.name || c.cc)}" onclick="tmSetLaunchFilter('${esc(c.cc)}')">${typeof flagSVG === 'function' ? flagSVG(c.cc) : esc(c.cc)}${mkMini(off, upd, tf)}<span class="sc-cnt">${c.count}</span></button>`;
+      html += `<button type="button" class="sc-bubble ${TM_LAUNCH_FILTER === c.cc ? 'active' : ''}${off > 0 ? ' has-offline' : ''}" style="--cc:${col};" title="${esc(c.name || c.cc)}" data-flt="${esc(c.cc)}" onclick="tmSetLaunchFilter(this.dataset.flt)">${typeof flagSVG === 'function' ? flagSVG(c.cc) : esc(c.cc)}${mkMini(off, upd, tf)}<span class="sc-cnt">${c.count}</span></button>`;
     });
     if (customGrps.length) {
       html += `<span class="sc-divider" style="width:1.5px;height:24px;margin:0 3px;"></span>`;
       customGrps.forEach(g => {
         const key = 'GRP:' + g.id;
-        html += `<button type="button" class="sc-bubble sc-custom-grp ${TM_LAUNCH_FILTER === key ? 'active' : ''}" style="--cc:${esc(g.color || '#a855f7')};" title="${esc(g.name)}" onclick="tmSetLaunchFilter('${esc(key)}')">${esc(g.icon || '⭐')}<span class="sc-cnt">${g.count}</span></button>`;
+        html += `<button type="button" class="sc-bubble sc-custom-grp ${TM_LAUNCH_FILTER === key ? 'active' : ''}" style="--cc:${esc(g.color || '#a855f7')};" title="${esc(g.name)}" data-flt="${esc(key)}" onclick="tmSetLaunchFilter(this.dataset.flt)">${esc(g.icon || '⭐')}<span class="sc-cnt">${g.count}</span></button>`;
       });
     }
     html += `<button type="button" class="sc-bubble" style="--cc:#38bdf8; border-style:dashed;" title="Connect to Custom IP" onclick="tmSwitchLauncher('custom')">+</button>`;
@@ -38905,7 +38913,7 @@ function tmRenderKeys() {
       <div class="tm-snip-top">
         <span class="tm-snip-name">🔑 ${esc(p.name)}</span>
         <div class="tm-item-acts">
-          <button type="button" class="tm-mini-ic" title="Copy User" onclick="event.stopPropagation(); copyText('${esc(p.username)}','Username')">📋</button>
+          <button type="button" class="tm-mini-ic" title="Copy User" data-user="${esc(p.username)}" onclick="event.stopPropagation(); copyText(this.dataset.user,'Username')">📋</button>
           <button type="button" class="tm-mini-ic del" title="Delete" onclick="event.stopPropagation(); tmDeleteKey(${p.id})">✕</button>
         </div>
       </div>
@@ -39884,7 +39892,7 @@ function populateM4SmartSelects() {
   const ppBox = $('m4-st-pprofs');
   if (ppBox) {
     const pps = (typeof PORT_PROFILES !== 'undefined' && Array.isArray(PORT_PROFILES)) ? PORT_PROFILES : [];
-    ppBox.innerHTML = pps.map(p => `<button type="button" class="btn btn-ghost btn-sm" style="border-radius:999px; font-size:.71rem; padding:3px 10px;" onclick="$('m4-st-ports').value='${esc(p.ports).replace(/'/g,"\\'")}'">🔌 ${esc(p.name)}</button>`).join('');
+    ppBox.innerHTML = pps.map(p => `<button type="button" class="btn btn-ghost btn-sm" style="border-radius:999px; font-size:.71rem; padding:3px 10px;" data-ports="${esc(p.ports)}" onclick="$('m4-st-ports').value=this.dataset.ports">🔌 ${esc(p.name)}</button>`).join('');
   }
 }
 
@@ -40623,7 +40631,7 @@ async function openM4NewTunModal() {
   const ppBox = $('m4-nt-pprofs');
   if (ppBox) {
     const pps = (typeof PORT_PROFILES !== 'undefined' && Array.isArray(PORT_PROFILES)) ? PORT_PROFILES : [];
-    ppBox.innerHTML = pps.map(p => `<button type="button" class="btn btn-ghost btn-sm" style="border-radius:999px; font-size:.71rem; padding:3px 10px;" onclick="$('m4-nt-ports').value='${esc(p.ports).replace(/'/g,"\\'")}'">🔌 ${esc(p.name)}</button>`).join('');
+    ppBox.innerHTML = pps.map(p => `<button type="button" class="btn btn-ghost btn-sm" style="border-radius:999px; font-size:.71rem; padding:3px 10px;" data-ports="${esc(p.ports)}" onclick="$('m4-nt-ports').value=this.dataset.ports">🔌 ${esc(p.name)}</button>`).join('');
   }
   $('m4-new-tun-modal').classList.add('active');
 }
@@ -42652,7 +42660,7 @@ function renderM4SrvReplaceUI() {
           ? (isOK ? `✔ ${j.server_name || 'Server'} • ${fa ? 'تموم شد' : 'Done'}` : `⚠️ ${j.server_name || 'Server'}`)
           : (j.server_name || ('Server #' + en.id));
         const pctTxt = isDone ? (fa ? 'تموم شد' : '100%') : (pct + '%');
-        return `<div class="m4-rd-card ${isOK ? 'is-done' : (isErr ? 'is-err' : '')}" onclick="restoreM4SrvReplaceModal('${esc(String(en.id))}')" title="${fa ? 'کلیک برای باز کردن جزئیات' : 'Click to open details'}">
+        return `<div class="m4-rd-card ${isOK ? 'is-done' : (isErr ? 'is-err' : '')}" data-eid="${esc(String(en.id))}" onclick="restoreM4SrvReplaceModal(this.dataset.eid)" title="${fa ? 'کلیک برای باز کردن جزئیات' : 'Click to open details'}">
           <span class="m4-rd-dot"></span>
           <div class="m4-rd-body">
             <div class="m4-rd-top">
@@ -42662,7 +42670,7 @@ function renderM4SrvReplaceUI() {
             <div class="m4-rd-sub">${esc(stageTxt)}</div>
             <div class="m4-rd-mini-track"><div class="m4-rd-mini-fill" style="width:${pct}%;"></div></div>
           </div>
-          ${isDone ? `<button type="button" class="m4-rd-x" onclick="event.stopPropagation(); closeM4SrvReplaceAll('${esc(String(en.id))}')" title="Dismiss">✕</button>` : ''}
+          ${isDone ? `<button type="button" class="m4-rd-x" data-eid="${esc(String(en.id))}" onclick="event.stopPropagation(); closeM4SrvReplaceAll(this.dataset.eid)" title="Dismiss">✕</button>` : ''}
         </div>`;
       }).join('');
     }

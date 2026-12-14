@@ -118,6 +118,14 @@ func (s *Store) SelectiveRestore(srcDBPath string, srcKey []byte, secs map[strin
 		if !needReencrypt || v == "" {
 			return v
 		}
+		if strings.HasPrefix(v, "enc:") {
+			if plain, derr := decryptWithKey(srcKey, strings.TrimPrefix(v, "enc:")); derr == nil {
+				if reenc, eerr := s.Encrypt(plain); eerr == nil {
+					return "enc:" + reenc
+				}
+			}
+			return v
+		}
 		if plain, derr := decryptWithKey(srcKey, v); derr == nil {
 			if reenc, eerr := s.Encrypt(plain); eerr == nil {
 				return reenc
@@ -208,7 +216,7 @@ func (s *Store) SelectiveRestore(srcDBPath string, srcKey []byte, secs map[strin
 			}
 			if needReencrypt {
 				for i, c := range cols {
-					if strings.HasSuffix(c, "_enc") {
+					if strings.HasSuffix(c, "_enc") || c == "peer_code" {
 						if str, ok := vals[i].(string); ok && str != "" {
 							vals[i] = reencryptVal(str)
 						}

@@ -250,6 +250,20 @@ func finishJob(success bool, stage, errMsg string) {
 	}
 }
 
+func getNoCache(client *http.Client, rawURL string) (*http.Response, error) {
+	sep := "?"
+	if strings.Contains(rawURL, "?") {
+		sep = "&"
+	}
+	req, err := http.NewRequest("GET", rawURL+sep+"t="+fmt.Sprint(time.Now().UnixNano()), nil)
+	if err != nil {
+		return nil, err
+	}
+	req.Header.Set("Cache-Control", "no-cache, no-store, max-age=0")
+	req.Header.Set("Pragma", "no-cache")
+	return client.Do(req)
+}
+
 func fetchRemoteVersion(baseURL, socksProxy string) SourceStatus {
 	baseURL = normalizeReleaseURL(baseURL)
 	if baseURL == "" {
@@ -258,8 +272,8 @@ func fetchRemoteVersion(baseURL, socksProxy string) SourceStatus {
 	if !validBase.MatchString(baseURL) {
 		return SourceStatus{Error: "invalid URL"}
 	}
-	client := MakeHTTPClient(8*time.Second, socksProxy)
-	resp, err := client.Get(baseURL + "/VERSION?t=" + fmt.Sprint(time.Now().Unix()))
+	client := MakeHTTPClient(5*time.Second, socksProxy)
+	resp, err := getNoCache(client, baseURL+"/VERSION")
 	if err != nil {
 		return SourceStatus{Error: "unreachable"}
 	}
@@ -306,8 +320,8 @@ func fetchBetaStatus(githubURL, mirrorURL, socksProxy string, installedBuild int
 		if idx == 0 {
 			proxy = socksProxy
 		}
-		client := MakeHTTPClient(8*time.Second, proxy)
-		resp, err := client.Get(u + "?t=" + fmt.Sprint(time.Now().Unix()))
+		client := MakeHTTPClient(5*time.Second, proxy)
+		resp, err := getNoCache(client, u)
 		if err != nil {
 			lastErr = "unreachable"
 			continue
@@ -404,8 +418,8 @@ func fetchReleaseChangelog(githubURL, mirrorURL, socksProxy, fromVer, toVer stri
 		if idx == len(urls)-1 && strings.HasPrefix(u, strings.TrimRight(strings.TrimSpace(mirrorURL), "/")) {
 			px = ""
 		}
-		client := MakeHTTPClient(7*time.Second, px)
-		resp, err := client.Get(u + "?t=" + fmt.Sprint(time.Now().Unix()))
+		client := MakeHTTPClient(6*time.Second, px)
+		resp, err := getNoCache(client, u)
 		if err != nil {
 			continue
 		}
@@ -445,7 +459,7 @@ func CheckAll(githubURL, mirrorURL, socksProxy string, betaEnabled bool, install
 		wg.Add(2)
 		go func() {
 			defer wg.Done()
-			res.Beta = fetchBetaStatus(githubURL, mirrorURL, socksProxy, installedBetaBuild)
+			res.Beta = fetchBetaStatus(githubURL, "", socksProxy, installedBetaBuild)
 		}()
 		go func() {
 			defer wg.Done()

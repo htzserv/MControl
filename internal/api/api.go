@@ -2609,7 +2609,7 @@ if [ -f /etc/systemd/system/mcontrol.service ]; then
   sed -i -E "s/-port [0-9]+/-port ${PORT}/" /etc/systemd/system/mcontrol.service 2>/dev/null || true
   systemctl daemon-reload 2>/dev/null || true
 fi`, p)
-	_ = exec.Command("bash", "-c", cmd).Run()
+	_, _ = runBashWithTimeout(20*time.Second, cmd)
 }
 
 func (h *Handler) handleBackupDB(w http.ResponseWriter, r *http.Request) {
@@ -4814,15 +4814,11 @@ fi
 }
 
 func (h *Handler) handleLocalCleanCache(w http.ResponseWriter, r *http.Request) {
-	cmd := exec.Command("sh", "-c", "sync; echo 3 > /proc/sys/vm/drop_caches 2>/dev/null || true; rm -rf /tmp/mcontrol-tmp-* 2>/dev/null || true")
-	_ = cmd.Run()
+	_, _ = runBashWithTimeout(20*time.Second, "sync; echo 3 > /proc/sys/vm/drop_caches 2>/dev/null || true; rm -rf /tmp/mcontrol-tmp-* 2>/dev/null || true")
 	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "message": "Master RAM & temp cache cleaned!"})
 }
 
 func (h *Handler) handleLocalRestart(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "message": "Restarting MControl panel..."})
-	go func() {
-		time.Sleep(500 * time.Millisecond)
-		_ = exec.Command("systemctl", "restart", "mcontrol.service").Run()
-	}()
+	h.triggerRestart(500 * time.Millisecond)
 }

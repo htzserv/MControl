@@ -852,7 +852,7 @@ func (h *Handler) benchPreflight(listener, dialer *db.Server, ep benchEndpoint, 
 command -v python3 >/dev/null 2>&1 || { echo "PF_ERR=python3 not installed"; exit 0; }
 cat <<'PYEOF' > %[1]s/pf.py
 %[2]sPYEOF
-nohup python3 %[1]s/pf.py %[3]s %[4]d </dev/null >%[1]s/pf.log 2>&1 &
+setsid python3 %[1]s/pf.py %[3]s %[4]d </dev/null >%[1]s/pf.log 2>&1 &
 echo $! > %[1]s/tun.pid
 command -v ss >/dev/null 2>&1 || { sleep 0.8; echo PF_LISTEN; exit 0; }
 for _ in 1 2 3 4 5 6 7 8 9 10 11 12; do
@@ -918,7 +918,7 @@ func buildEphemeralUserspaceBench(tag, engine, transport, modeEff, token string,
 			sb.WriteString(fwOpen)
 		}
 		fmt.Fprintf(&sb, "mkdir -p %[1]s\ncat <<'EOF' > %[1]s/cfg.toml\n%[2]sEOF\n", dir, toml)
-		fmt.Fprintf(&sb, "nohup \"$BIN\" %s </dev/null >%s/run.log 2>&1 &\nPID=$!\necho \"$PID\" > %s/tun.pid\nsleep 0.6\n", runArgs, dir, dir)
+		fmt.Fprintf(&sb, "setsid \"$BIN\" %s </dev/null >%s/run.log 2>&1 &\nPID=$!\necho \"$PID\" > %s/tun.pid\nsleep 0.6\n", runArgs, dir, dir)
 		fmt.Fprintf(&sb, "if ! kill -0 \"$PID\" 2>/dev/null; then\n  cat %s/run.log >&2 || true\n  exit 1\nfi\n", dir)
 		if waitListen {
 			fmt.Fprintf(&sb, benchWaitListenFmt, ctrlPort, dir)
@@ -1058,6 +1058,7 @@ bind_addr = "%s:%d"
 transport = "%s"
 token = "%s"
 nodelay = true
+skip_optz = true
 keepalive_period = 20
 heartbeat = 10
 channel_size = 8192
@@ -1074,6 +1075,7 @@ aggressive_pool = %v
 retry_interval = 1
 dial_timeout = 5
 nodelay = true
+skip_optz = true
 keepalive_period = 20
 %s`, formatHostPort(ep.addr, ctrlPort), baseTrans, token, connPool, aggrPool, cliExtra.String())
 
@@ -1540,7 +1542,7 @@ systemctl daemon-reload 2>/dev/null || true
 rm -rf %[1]s && mkdir -p %[1]s
 cat <<'PYEOF' > %[1]s/sink.py
 %[2]sPYEOF
-nohup python3 %[1]s/sink.py %[3]d 80 %[1]s </dev/null >%[1]s/sink.log 2>&1 &
+setsid python3 %[1]s/sink.py %[3]d 80 %[1]s </dev/null >%[1]s/sink.log 2>&1 &
 echo $! > %[1]s/sink.pid
 command -v ss >/dev/null 2>&1 || { sleep 0.5; echo SINK_OK; exit 0; }
 for _ in 1 2 3 4 5 6 7 8 9 10 11 12; do

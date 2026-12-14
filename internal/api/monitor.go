@@ -2,6 +2,7 @@ package api
 
 import (
 	"bytes"
+	"context"
 	"crypto/tls"
 	"encoding/json"
 	"fmt"
@@ -584,8 +585,10 @@ func (h *Handler) runMonitorProbe(m *db.Monitor) probeOutcome {
 		if strings.Contains(m.Target, ":") {
 			flag = "-6"
 		}
-		cmd := exec.Command("ping", flag, "-c", "1", "-W", strconv.Itoa(timeoutSec), "--", m.Target)
+		pCtx, pCancel := context.WithTimeout(context.Background(), time.Duration(timeoutSec+3)*time.Second)
+		cmd := exec.CommandContext(pCtx, "ping", flag, "-c", "1", "-W", strconv.Itoa(timeoutSec), "--", m.Target)
 		raw, err := cmd.CombinedOutput()
+		pCancel()
 		out.LatencyMs = int(time.Since(start).Milliseconds())
 		if err != nil {
 			out.Msg = "Ping timeout / unreachable"
@@ -1144,6 +1147,10 @@ func (h *Handler) handleMonitorCheckNow(w http.ResponseWriter, r *http.Request) 
 }
 
 func (h *Handler) handleMonitorImport(w http.ResponseWriter, r *http.Request) {
+	if err := h.checkLicenseFeature("monitor"); err != nil {
+		fail(w, http.StatusPaymentRequired, err.Error())
+		return
+	}
 	var req struct {
 		Kind      string `json:"kind"`       // servers | tunnels
 		ProbeFrom string `json:"probe_from"` // master | outbound | server:<id>
@@ -1213,6 +1220,9 @@ func (h *Handler) handleMonitorImport(w http.ResponseWriter, r *http.Request) {
 			if hasTarget["tunnel|"+tgt] {
 				continue
 			}
+			if err := h.checkLicenseQuota("monitors"); err != nil {
+				break
+			}
 			m := &db.Monitor{
 				Name:           "Tunnel: " + t.Name,
 				Type:           "tunnel",
@@ -1251,6 +1261,9 @@ func (h *Handler) handleMonitorImport(w http.ResponseWriter, r *http.Request) {
 			}
 			if hasTarget[mType+"|"+tgt] {
 				continue
+			}
+			if err := h.checkLicenseQuota("monitors"); err != nil {
+				break
 			}
 			pf := strings.TrimSpace(req.ProbeFrom)
 			if pf == "" || pf == fmt.Sprintf("server:%d", s.ID) || mType == "server" {

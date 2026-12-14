@@ -1,7 +1,8 @@
 /* MControl MDesign PWA Service Worker v2 */
-const CACHE_NAME = 'mcontrol-pwa-v286';
+const CACHE_NAME = 'mcontrol-pwa-v288';
 const PRECACHE_URLS = [
   './manifest.json',
+  './shared.js',
   './saas-dnd.js',
   './icon-192.png',
   './favicon.svg',
@@ -88,7 +89,21 @@ self.addEventListener('fetch', event => {
     return;
   }
 
-  // Static assets (icons, manifest, js): Stale-While-Revalidate
+  // Code assets (.js / .css): Network-First so panel updates immediately serve fresh scripts
+  if (/\.(?:js|css)$/i.test(url.pathname)) {
+    event.respondWith(
+      fetch(req, { cache: 'no-cache' }).then(resp => {
+        if (resp && resp.ok) {
+          const clone = resp.clone();
+          caches.open(CACHE_NAME).then(c => c.put(req, clone)).catch(() => {});
+        }
+        return resp;
+      }).catch(() => caches.match(req))
+    );
+    return;
+  }
+
+  // Static media/manifest assets (icons, manifest, svg): Stale-While-Revalidate
   event.respondWith(
     caches.match(req).then(cached => {
       const networkFetch = fetch(req).then(resp => {

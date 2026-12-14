@@ -275,25 +275,42 @@ jobs:
           aws configure set default.s3.addressing_style path
 
           FAIL_CNT=0
+          put_one() {
+            local f="$1" dest="$2" b cc_args=()
+            b=$(basename "$f")
+            case "$b" in
+              VERSION|beta-meta.json|CHANGELOG.md)
+                cc_args=(--cache-control "no-cache, no-store, must-revalidate, max-age=0")
+                ;;
+            esac
+            local ok=0 i
+            for i in 1 2 3; do
+              if aws --endpoint-url "$EP" s3 cp "$f" "${dest}${b}" --acl public-read "${cc_args[@]}" --no-progress 2>&1                  || aws --endpoint-url "$EP" s3 cp "$f" "${dest}${b}" "${cc_args[@]}" --no-progress 2>&1; then
+                ok=1; break
+              fi
+              echo "ParsPack upload attempt $i failed for $b, retrying in $((i * 4))s..."
+              sleep $((i * 4))
+            done
+            if [ "$ok" -ne 1 ]; then
+              echo "::error::Failed to upload $b to ParsPack (${dest}${b})"
+              FAIL_CNT=$((FAIL_CNT + 1))
+            fi
+          }
+
           put_each() {
             dest="$1"; skip_meta="${2:-}"
+            # Upload binaries/archives first, then metadata (VERSION / beta-meta.json) LAST with no-cache
             for f in dist/*; do
               [ -f "$f" ] || continue
               b=$(basename "$f")
-              case "$b" in *arm64*) continue ;; esac
+              case "$b" in *arm64*|VERSION|beta-meta.json) continue ;; esac
+              put_one "$f" "$dest"
+            done
+            for meta in dist/VERSION dist/beta-meta.json; do
+              [ -f "$meta" ] || continue
+              b=$(basename "$meta")
               if [ "$skip_meta" = "no-beta-meta" ] && [ "$b" = "beta-meta.json" ]; then continue; fi
-              ok=0
-              for i in 1 2 3; do
-                if aws --endpoint-url "$EP" s3 cp "$f" "${dest}${b}" --acl public-read --no-progress 2>&1                    || aws --endpoint-url "$EP" s3 cp "$f" "${dest}${b}" --no-progress 2>&1; then
-                  ok=1; break
-                fi
-                echo "ParsPack upload attempt $i failed for $b, retrying in $((i * 4))s..."
-                sleep $((i * 4))
-              done
-              if [ "$ok" -ne 1 ]; then
-                echo "::error::Failed to upload $b to ParsPack (${dest}${b})"
-                FAIL_CNT=$((FAIL_CNT + 1))
-              fi
+              put_one "$meta" "$dest"
             done
           }
 

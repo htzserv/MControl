@@ -2913,11 +2913,13 @@ bind_addr = "%s:%d"
 transport = "%s"
 token = "%s"
 nodelay = true
+skip_optz = true
 keepalive_period = %d
 heartbeat = %d
 channel_size = %d
 sniffer = false
 web_port = %d
+web_bind = "127.0.0.1"
 %sports = [%s]
 `, bindWild, t.TunnelPort, baseTrans, t.Token, kaSec, hbSec, chSize, healthWebPort, srvExtra.String(), strings.Join(portLines, ", "))
 
@@ -2931,6 +2933,7 @@ aggressive_pool = %v
 retry_interval = 1
 dial_timeout = 10
 nodelay = true
+skip_optz = true
 keepalive_period = %d
 %s`, formatHostPort(iranAddr, t.TunnelPort), baseTrans, t.Token, connPool, aggrPool, kaSec, cliExtra.String())
 

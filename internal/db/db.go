@@ -724,6 +724,11 @@ func (s *Store) GetServerWithSecret(id int64) (*Server, error) {
 			srv.Password = pass
 		}
 	}
+	if strings.HasPrefix(srv.PeerCode, "enc:") {
+		if dec, derr := s.Decrypt(strings.TrimPrefix(srv.PeerCode, "enc:")); derr == nil {
+			srv.PeerCode = dec
+		}
+	}
 	return &srv, nil
 }
 
@@ -786,7 +791,11 @@ func (s *Store) Set2FA(enabled bool, secret string) error {
 		return err
 	}
 	if secret != "" {
-		return s.setSetting("twofa_secret", secret)
+		enc, err := s.Encrypt(secret)
+		if err != nil {
+			return err
+		}
+		return s.setSetting("twofa_secret", "enc:"+enc)
 	}
 	return nil
 }
@@ -834,7 +843,13 @@ func (s *Store) GetSettings() Settings {
 	}
 	_ = s.db.QueryRow("SELECT username FROM users LIMIT 1").Scan(&st.Username)
 	st.TwoFAEnabled = s.getSetting("twofa_enabled") == "1"
-	st.TwoFASecret = s.getSetting("twofa_secret")
+	raw2FA := s.getSetting("twofa_secret")
+	if strings.HasPrefix(raw2FA, "enc:") {
+		if dec, derr := s.Decrypt(strings.TrimPrefix(raw2FA, "enc:")); derr == nil {
+			raw2FA = dec
+		}
+	}
+	st.TwoFASecret = raw2FA
 	st.DefaultSSHUser = s.getSetting("default_ssh_user")
 	if st.DefaultSSHUser == "" {
 		st.DefaultSSHUser = "root"
@@ -906,7 +921,13 @@ func (s *Store) IsTenantsEnabled() bool {
 }
 
 func (s *Store) SetServerPeerMode(id int64, peerCode string, agentPort int) error {
-	_, err := s.db.Exec("UPDATE servers SET auth_mode='peer', peer_code=?, agent_port=?, password_enc='', core_installed=1 WHERE id=?", peerCode, agentPort, id)
+	stored := peerCode
+	if peerCode != "" {
+		if enc, err := s.Encrypt(peerCode); err == nil {
+			stored = "enc:" + enc
+		}
+	}
+	_, err := s.db.Exec("UPDATE servers SET auth_mode='peer', peer_code=?, agent_port=?, password_enc='', core_installed=1 WHERE id=?", stored, agentPort, id)
 	return err
 }
 
@@ -970,7 +991,7 @@ func (s *Store) SetServerSpeed(id int64, speedStr string) error {
 }
 
 func (s *Store) ListSSHProfiles() ([]SSHProfile, error) {
-	rows, err := s.db.Query("SELECT id, name, username, password_enc, port, created_at FROM ssh_profiles ORDER BY id DESC")
+	rows, err := s.db.Query("SELECT id, name, username, port, created_at FROM ssh_profiles ORDER BY id DESC")
 	if err != nil {
 		return nil, err
 	}
@@ -978,14 +999,8 @@ func (s *Store) ListSSHProfiles() ([]SSHProfile, error) {
 	var list []SSHProfile
 	for rows.Next() {
 		var p SSHProfile
-		var enc string
-		if err := rows.Scan(&p.ID, &p.Name, &p.Username, &enc, &p.Port, &p.CreatedAt); err != nil {
+		if err := rows.Scan(&p.ID, &p.Name, &p.Username, &p.Port, &p.CreatedAt); err != nil {
 			return nil, err
-		}
-		if enc != "" {
-			if dec, err := s.Decrypt(enc); err == nil {
-				p.Password = dec
-			}
 		}
 		list = append(list, p)
 	}

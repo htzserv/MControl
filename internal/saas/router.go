@@ -244,12 +244,12 @@ func (m *Manager) handleTenantAPI(w http.ResponseWriter, r *http.Request, tok st
 				fail(w, http.StatusForbidden, "server quota limit reached for your plan")
 				return
 			}
-		case "/api/tunnels", "/api/tunnels/multihop":
+		case "/api/tunnels", "/api/tunnels/multihop", "/api/tunnels/smart/start":
 			if tuns, err := inst.store.ListTunnels(); err == nil && len(tuns) >= tenant.MaxTunnels {
 				fail(w, http.StatusForbidden, "tunnel quota limit reached for your plan")
 				return
 			}
-		case "/api/monitors":
+		case "/api/monitors", "/api/monitors/import":
 			if mons, err := inst.store.ListMonitors(); err == nil && len(mons) >= tenant.MaxMonitors {
 				fail(w, http.StatusForbidden, "monitor quota limit reached for your plan")
 				return
