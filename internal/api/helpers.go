@@ -30,6 +30,16 @@ func runBashWithTimeout(timeout time.Duration, script string) ([]byte, error) {
 	return exec.CommandContext(ctx, "bash", "-c", script).CombinedOutput()
 }
 
+// SetShutdownFunc registers the callback invoked when the handler requests a graceful shutdown.
+func (h *Handler) SetShutdownFunc(fn func()) {
+	if h == nil {
+		return
+	}
+	h.shutdownMu.Lock()
+	h.shutdownFn = fn
+	h.shutdownMu.Unlock()
+}
+
 // requestShutdown triggers the registered graceful shutdown callback (falling back to os.Exit(0)).
 func (h *Handler) requestShutdown() {
 	h.shutdownMu.Lock()
