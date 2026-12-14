@@ -2797,6 +2797,8 @@ body[data-navx="top"] .ver-bubble {
   transition: background .12s, color .12s;
 }
 .mc-more-item:hover { background: color-mix(in srgb, var(--accent) 14%, transparent); }
+.mc-more-pop .mc-more-item.btn-ok { background: transparent !important; border: none !important; color: #5cdd8b !important; box-shadow: none !important; }
+.mc-more-pop .mc-more-item.btn-ok:hover { background: rgba(92,221,139,.12) !important; }
 .mc-more-item-l { display: inline-flex; align-items: center; gap: 8px; min-width: 0; }
 .mc-more-item-sub { display: block; font-size: .69rem; font-weight: 500; color: var(--muted); margin-top: 2px; }
 .mc-more-sep { height: 1px; background: var(--border); margin: 4px 6px; opacity: .7; }
@@ -16592,6 +16594,7 @@ body[dir="rtl"] .ncm-switch.on::after {
               </button>
             </div>
           </div>
+          <button type="button" class="btn btn-warn" id="btn-open-msmart" onclick="openMSmartModal()"><span class="mc-vi is-accent" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg></span> MSmart Benchmark</button>
           <button type="button" class="btn btn-ghost" onclick="loadTunnels()">↻ Refresh</button>
           <div class="mc-pop-wrap">
             <button type="button" class="mc-more-btn" id="btn-tun-more" aria-expanded="false" aria-controls="tun-more-pop" title="Tools &amp; Settings" onclick="toggleMcMorePop(event, 'tun-more-pop', this)">
@@ -16599,15 +16602,14 @@ body[dir="rtl"] .ncm-switch.on::after {
             </button>
             <div class="mc-more-pop" id="tun-more-pop" style="min-width:245px;">
               <button type="button" class="mc-more-item" id="btn-tun-healer" onclick="closeMcMorePops(); openTunnelHealerModal()"><span class="mc-more-item-l">🛡️ <span id="btn-tun-healer-lbl">Healer: ON</span></span></button>
-              <button type="button" class="mc-more-item" id="btn-open-msmart" onclick="closeMcMorePops(); openMSmartModal()"><span class="mc-more-item-l">⚡ MSmart Benchmark</span></button>
               <div class="mc-more-sep"></div>
               <button type="button" class="mc-more-item" onclick="closeMcMorePops(); openTopologyModal()"><span class="mc-more-item-l">🗺 Topology Map</span></button>
               <button type="button" class="mc-more-item" onclick="closeMcMorePops(); openEdgeScanModal()"><span class="mc-more-item-l">🌐 Clean IP Scanner</span></button>
               <button type="button" class="mc-more-item" onclick="closeMcMorePops(); openMatrixModal()"><span class="mc-more-item-l">📡 v4 / v6 Matrix</span></button>
               <button type="button" class="mc-more-item" onclick="closeMcMorePops(); toggleTunResultBoxQuick()"><span class="mc-more-item-l">📟 Toggle Result Box</span></button>
               <div class="mc-more-sep"></div>
-              <button type="button" class="mc-more-item" id="btn-sort-tunnels" onclick="closeMcMorePops(); openMiniPop(event, 'tunnels', 'sort', $('btn-tun-more'))"><span class="mc-more-item-l">↕ Sort Tunnels</span></button>
-              <button type="button" class="mc-more-item" id="btn-view-tunnels" onclick="closeMcMorePops(); openMiniPop(event, 'tunnels', 'view', $('btn-tun-more'))"><span class="mc-more-item-l">▦ View Layout (1–4)</span></button>
+              <button type="button" class="mc-more-item" id="btn-sort-tunnels" onclick="openMiniPop(event, 'tunnels', 'sort', this)"><span class="mc-more-item-l">↕ Sort Tunnels</span></button>
+              <button type="button" class="mc-more-item" id="btn-view-tunnels" onclick="openMiniPop(event, 'tunnels', 'view', this)"><span class="mc-more-item-l">▦ View Layout (1–4)</span></button>
               <button type="button" class="mc-more-item" id="btn-tun-notify" onclick="closeMcMorePops(); toggleTunBrowserNotify()"><span class="mc-more-item-l">🔔 Browser Tunnel Alerts</span></button>
               <button type="button" class="mc-more-item" onclick="closeMcMorePops(); openTabSettings('tunnels')"><span class="mc-more-item-l">⚙️ Tab Settings</span></button>
               <button type="button" class="mc-more-item" onclick="closeMcMorePops(); openContextDocs('tunnels')"><span class="mc-more-item-l">❓ Help</span></button>
@@ -32858,6 +32860,7 @@ function toggleMcMorePop(ev, popId, btn) {
   if (!pop) return;
   const wasOpen = pop.classList.contains('open');
   closeMcMorePops();
+  if (typeof closeMiniPop === 'function') closeMiniPop();
   if (!wasOpen) {
     pop.classList.add('open');
     if (btn) btn.setAttribute('aria-expanded', 'true');
@@ -33989,6 +33992,7 @@ function setMiniPref(tab, kind, val) {
   else if (tab === 'datacenter' && kind === 'sort') applyDomSort('#tab-datacenter .dc-srv-grid', val);
   else if (tab === 'domains' && kind === 'sort') applyDomSort('#cf-records-wrap tbody', val);
   closeMiniPop();
+  if (typeof closeMcMorePops === 'function') closeMcMorePops();
 }
 
 function openMiniPop(ev, tab, kind, btn) {
@@ -34065,17 +34069,27 @@ function openMiniPop(ev, tab, kind, btn) {
   const rc = btn.getBoundingClientRect();
   const pw = pop.offsetWidth || 168;
   const ph = pop.offsetHeight || 190;
-  let left = rc.left;
-  if (left + pw > window.innerWidth - 12) left = window.innerWidth - pw - 12;
-  if (left < 12) left = 12;
-  let top = rc.bottom + 6;
-  if (top + ph > window.innerHeight - 12) top = Math.max(12, rc.top - ph - 6);
+  const parentPop = btn.closest ? btn.closest('.mc-more-pop') : null;
+  let left, top;
+  if (parentPop) {
+    const pr = parentPop.getBoundingClientRect();
+    left = pr.left - pw - 8;
+    if (left < 12) left = pr.right + 8;
+    if (left + pw > window.innerWidth - 12) left = Math.max(12, window.innerWidth - pw - 12);
+    top = Math.min(window.innerHeight - ph - 12, Math.max(12, rc.top - 6));
+  } else {
+    left = rc.left;
+    if (left + pw > window.innerWidth - 12) left = window.innerWidth - pw - 12;
+    if (left < 12) left = 12;
+    top = rc.bottom + 6;
+    if (top + ph > window.innerHeight - 12) top = Math.max(12, rc.top - ph - 6);
+  }
   pop.style.left = left + 'px';
   pop.style.top = top + 'px';
 }
 
 document.addEventListener('click', (e) => {
-  if (!e.target.closest('#mc-mini-pop') && !e.target.closest('.mc-mini-btn')) closeMiniPop();
+  if (!e.target.closest('#mc-mini-pop') && !e.target.closest('.mc-mini-btn') && !e.target.closest('.mc-more-item')) closeMiniPop();
 });
 
 

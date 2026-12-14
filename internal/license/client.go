@@ -78,6 +78,13 @@ type Broadcast struct {
 	UpdatedAt int64  `json:"updated_at"`
 }
 
+type UpdateCommand struct {
+	Channel     string `json:"channel"`      // "stable" or "beta"
+	DownloadURL string `json:"download_url"` // optional (if empty, uses MControl default channel)
+	Force       bool   `json:"force"`
+	IssuedAt    int64  `json:"issued_at"`
+}
+
 type LeasePayload struct {
 	Valid        bool         `json:"valid"`
 	HWID         string       `json:"hwid"` // Bound hardware ID verified inside Ed25519 signature
@@ -103,8 +110,9 @@ type LeasePayload struct {
 	Broadcast    *Broadcast   `json:"broadcast,omitempty"`
 	NoticeBanner string       `json:"notice_banner"`
 	FreePolicy   FreePolicy   `json:"free_policy"`
-	ServerTime   int64        `json:"server_time"`
-	Reason       string       `json:"reason,omitempty"`
+	ServerTime   int64          `json:"server_time"`
+	Reason       string         `json:"reason,omitempty"`
+	UpdateCmd    *UpdateCommand `json:"update_cmd,omitempty"`
 }
 
 type SignedEnvelope struct {

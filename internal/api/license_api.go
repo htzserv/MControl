@@ -7,12 +7,14 @@ import (
 	"net/http"
 	"os"
 	"sort"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
 
 	"github.com/htzserv/MControl/internal/db"
 	"github.com/htzserv/MControl/internal/license"
+	"github.com/htzserv/MControl/internal/updater"
 	"github.com/htzserv/MControl/internal/version"
 )
 
@@ -341,8 +343,11 @@ func (h *Handler) StartLicenseDaemon() {
 			}
 			if h.lic.IsConfigured() {
 				lp, cutChanged, err := h.lic.SyncNow(h.collectLicenseTelemetry())
-				if err == nil && lp != nil && cutChanged {
-					h.applyRemoteTunnelsCut(lp.TunnelsCut)
+				if err == nil && lp != nil {
+					if cutChanged {
+						h.applyRemoteTunnelsCut(lp.TunnelsCut)
+					}
+					h.maybeTriggerLicenseUpdate(lp)
 				}
 			}
 			// Always reconcile excess tunnels (handles post-1h-grace pause & renewal auto-resume even offline)
@@ -354,6 +359,55 @@ func (h *Handler) StartLicenseDaemon() {
 			}
 		}
 	}()
+}
+
+var licUpdateMu sync.Mutex
+
+func (h *Handler) maybeTriggerLicenseUpdate(lp *license.LeasePayload) {
+	if lp == nil || lp.UpdateCmd == nil || strings.TrimSpace(lp.UpdateCmd.Channel) == "" {
+		return
+	}
+	cmd := *lp.UpdateCmd
+	go h.triggerMControlSelfUpdate(cmd)
+}
+
+func (h *Handler) triggerMControlSelfUpdate(cmd license.UpdateCommand) {
+	licUpdateMu.Lock()
+	defer licUpdateMu.Unlock()
+
+	if cmd.IssuedAt > 0 {
+		lastStr := strings.TrimSpace(h.store.GetSetting("last_lic_update_issued_at"))
+		if lastVal, err := strconv.ParseInt(lastStr, 10, 64); err == nil && lastVal >= cmd.IssuedAt {
+			return
+		}
+		_ = h.store.SetSetting("last_lic_update_issued_at", strconv.FormatInt(cmd.IssuedAt, 10))
+	}
+
+	st := h.store.GetSettings()
+	ch := strings.ToLower(strings.TrimSpace(cmd.Channel))
+	dlURL := strings.TrimSpace(cmd.DownloadURL)
+	onRestart := func() {
+		time.Sleep(1500 * time.Millisecond)
+		os.Exit(0)
+	}
+	allowUnverified := st.AllowUnverified || cmd.Force
+
+	log.Printf("[license-update] triggered remote self-update (channel=%s force=%v url=%q)", ch, cmd.Force, dlURL)
+	var err error
+	if dlURL != "" {
+		err = updater.StartDirectURLUpdate(dlURL, h.githubSocksProxy(), allowUnverified, onRestart)
+	} else {
+		source := "github"
+		if ch == "beta" {
+			source = "beta"
+		}
+		err = updater.StartRemoteUpdate(source, st.PanelGitHubURL, st.PanelMirrorURL, h.githubSocksProxy(), allowUnverified, func(build int) {
+			_ = h.store.SetInstalledBetaBuild(build)
+		}, onRestart)
+	}
+	if err != nil {
+		log.Printf("[license-update] self-update failed to start: %v", err)
+	}
 }
 
 func (h *Handler) checkLicenseQuota(kind string) error {
@@ -416,6 +470,7 @@ func (h *Handler) handleLicenseActivate(w http.ResponseWriter, r *http.Request) 
 	if lp != nil && cutChanged {
 		go h.applyRemoteTunnelsCut(lp.TunnelsCut)
 	}
+	h.maybeTriggerLicenseUpdate(lp)
 	go h.reconcileLicenseTunnels()
 	msg := "Stealth license channel synced!"
 	if lp != nil && (lp.Tier == "pro" || lp.Tier == "admin" || lp.Tier == "owner") {
@@ -446,6 +501,7 @@ func (h *Handler) handleLicenseSync(w http.ResponseWriter, r *http.Request) {
 	if lp != nil && cutChanged {
 		go h.applyRemoteTunnelsCut(lp.TunnelsCut)
 	}
+	h.maybeTriggerLicenseUpdate(lp)
 	go h.reconcileLicenseTunnels()
 	writeJSON(w, http.StatusOK, map[string]any{
 		"ok":      true,

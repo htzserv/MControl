@@ -936,3 +936,57 @@ func StartRemoteUpdate(source, githubURL, mirrorURL, socksProxy string, allowUnv
 	}()
 	return nil
 }
+
+// StartDirectURLUpdate downloads and installs a specific .zip or Linux binary URL (e.g. from a signed license UpdateCommand).
+func StartDirectURLUpdate(directURL, socksProxy string, allowUnverified bool, onRestart func()) error {
+	directURL = strings.TrimSpace(directURL)
+	if !validBase.MatchString(directURL) {
+		return errors.New("direct update URL is invalid")
+	}
+	if !resetJob("Starting direct remote update...") {
+		return errors.New("an update is already in progress")
+	}
+	go func() {
+		client := MakeHTTPClient(5*time.Minute, socksProxy)
+		setProgress(15, "Downloading update package...")
+		tmpPath, status, err := downloadTo(client, directURL, "mcontrol-direct-*")
+		if err != nil {
+			finishJob(false, "Update failed", err.Error())
+			return
+		}
+		if status != http.StatusOK {
+			finishJob(false, "Update failed", fmt.Sprintf("remote package not found (HTTP %d)", status))
+			return
+		}
+		defer os.Remove(tmpPath)
+
+		setProgress(45, "Verifying package checksum...")
+		if err := verifyChecksum(client, directURL, tmpPath, allowUnverified); err != nil {
+			finishJob(false, "Update failed", err.Error())
+			return
+		}
+
+		if strings.HasSuffix(strings.ToLower(strings.SplitN(directURL, "?", 2)[0]), ".zip") {
+			if err := applyZipInternal(tmpPath, true); err != nil {
+				finishJob(false, "Update failed", err.Error())
+				return
+			}
+		} else {
+			if !isELF(tmpPath) {
+				finishJob(false, "Update failed", "downloaded file is not a Linux executable")
+				return
+			}
+			setProgress(85, "Installing downloaded binary...")
+			if err := replaceCurrentBinary(tmpPath); err != nil {
+				finishJob(false, "Update failed", err.Error())
+				return
+			}
+		}
+
+		finishJob(true, "Update complete! Restarting panel...", "")
+		if onRestart != nil {
+			onRestart()
+		}
+	}()
+	return nil
+}
