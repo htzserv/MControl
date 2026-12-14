@@ -4,7 +4,9 @@ import (
 	"bufio"
 	"bytes"
 	"compress/gzip"
+	"context"
 	"embed"
+	"errors"
 	"flag"
 	"fmt"
 	"io/fs"
@@ -12,10 +14,12 @@ import (
 	"mime"
 	"net/http"
 	"os"
+	"os/signal"
 	"path/filepath"
 	"strconv"
 	"strings"
 	"sync"
+	"syscall"
 	"time"
 
 	"github.com/htzserv/MControl/internal/api"
@@ -392,11 +396,52 @@ func main() {
 		ReadTimeout:       15 * time.Minute, // large update uploads
 		IdleTimeout:       2 * time.Minute,
 	}
-	if useTLS {
-		err = srv.ListenAndServeTLS(certPath, keyPath)
-	} else {
-		log.Printf("WARNING: serving plain HTTP. Put tls.crt/tls.key in %s (or use a reverse proxy) to protect passwords in transit.", *dataDir)
-		err = srv.ListenAndServe()
+
+	shutdownCh := make(chan struct{})
+	var shutdownOnce sync.Once
+	triggerShutdown := func() {
+		shutdownOnce.Do(func() { close(shutdownCh) })
 	}
-	log.Fatalf("server stopped: %v", err)
+	apiHandler.SetShutdownFunc(triggerShutdown)
+
+	sigCh := make(chan os.Signal, 2)
+	signal.Notify(sigCh, os.Interrupt, syscall.SIGTERM)
+	defer signal.Stop(sigCh)
+	go func() {
+		select {
+		case <-sigCh:
+			triggerShutdown()
+		case <-shutdownCh:
+		}
+	}()
+
+	srvErrCh := make(chan error, 1)
+	go func() {
+		var lerr error
+		if useTLS {
+			lerr = srv.ListenAndServeTLS(certPath, keyPath)
+		} else {
+			log.Printf("WARNING: serving plain HTTP. Put tls.crt/tls.key in %s (or use a reverse proxy) to protect passwords in transit.", *dataDir)
+			lerr = srv.ListenAndServe()
+		}
+		if lerr != nil && !errors.Is(lerr, http.ErrServerClosed) {
+			srvErrCh <- lerr
+		}
+		close(srvErrCh)
+	}()
+
+	select {
+	case lerr := <-srvErrCh:
+		if lerr != nil {
+			log.Fatalf("server stopped: %v", lerr)
+		}
+	case <-shutdownCh:
+		log.Printf("shutting down MControl cleanly...")
+		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		if serr := srv.Shutdown(ctx); serr != nil {
+			_ = srv.Close()
+		}
+		cancel()
+		apiHandler.Stop()
+	}
 }

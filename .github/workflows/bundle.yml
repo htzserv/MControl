@@ -300,13 +300,10 @@ jobs:
           chmod 755 bundle/bin/mcontrol-apt-prereqs.sh
           install -m 755 bundle/bin/mcontrol-apt-prereqs.sh dist/mcontrol-apt-prereqs.sh
 
-          # 2. Ookla Speedtest & socat
+          # 2. Ookla Speedtest (official release archive; socat is installed from OS packages via mcontrol-apt-prereqs.sh)
           curl -fsSL "https://install.speedtest.net/app/cli/ookla-speedtest-1.2.0-linux-x86_64.tgz" -o tmp_dl/speedtest.tgz
           tar -xzf tmp_dl/speedtest.tgz -C tmp_dl speedtest
           install -m 755 tmp_dl/speedtest bundle/bin/speedtest
-
-          curl -fsSL "https://github.com/andrew-d/static-binaries/raw/master/binaries/linux/x86_64/socat" -o bundle/bin/socat || true
-          [ -s bundle/bin/socat ] && chmod 755 bundle/bin/socat || rm -f bundle/bin/socat
 
           # 2b. Static iperf3 (built from esnet/iperf latest release, zero shared-lib dependency)
           (

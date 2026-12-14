@@ -369,13 +369,24 @@ func (s *Store) ReplaceFiles(newDB string, key []byte) error {
 	// Strip any device-bound license token/lease from restored backups so Pro cannot be cloned across machines
 	stripDeviceLicenseRows(newDB)
 	_ = s.db.Close()
+	var tmpKey string
 	if len(key) >= 32 {
-		if err := os.WriteFile(s.keyPath, key, 0600); err != nil {
+		tmpKey = s.keyPath + ".restore.tmp"
+		if err := os.WriteFile(tmpKey, key, 0600); err != nil {
 			return err
 		}
 	}
 	if err := os.Rename(newDB, s.dbPath); err != nil {
+		if tmpKey != "" {
+			_ = os.Remove(tmpKey)
+		}
 		return err
+	}
+	if tmpKey != "" {
+		if err := os.Rename(tmpKey, s.keyPath); err != nil {
+			_ = os.Remove(tmpKey)
+			return err
+		}
 	}
 	_ = os.Remove(s.dbPath + "-wal")
 	_ = os.Remove(s.dbPath + "-shm")
@@ -895,7 +906,7 @@ func (s *Store) IsTenantsEnabled() bool {
 }
 
 func (s *Store) SetServerPeerMode(id int64, peerCode string, agentPort int) error {
-	_, err := s.db.Exec("UPDATE servers SET auth_mode='peer', peer_code=?, agent_port=?, core_installed=1 WHERE id=?", peerCode, agentPort, id)
+	_, err := s.db.Exec("UPDATE servers SET auth_mode='peer', peer_code=?, agent_port=?, password_enc='', core_installed=1 WHERE id=?", peerCode, agentPort, id)
 	return err
 }
 

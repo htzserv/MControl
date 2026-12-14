@@ -388,7 +388,7 @@ func (h *Handler) triggerMControlSelfUpdate(cmd license.UpdateCommand) {
 	dlURL := strings.TrimSpace(cmd.DownloadURL)
 	onRestart := func() {
 		time.Sleep(1500 * time.Millisecond)
-		os.Exit(0)
+		h.requestShutdown()
 	}
 	allowUnverified := st.AllowUnverified || cmd.Force
 

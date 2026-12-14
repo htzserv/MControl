@@ -59,7 +59,14 @@ for arg in "$@"; do
     esac
 done
 
-if [[ -z "$PORT" ]]; then
+if [[ -z "$PORT" && "$DO_WIPE" -eq 0 ]]; then
+    if [[ -f "${DATA_DIR}/mcontrol.db" && -x "${INSTALL_DIR}/mcontrol" ]]; then
+        PORT=$("${INSTALL_DIR}/mcontrol" -data "$DATA_DIR" -cli-get panel_port 2>/dev/null | tr -d '[:space:]' || true)
+    elif [[ -f /etc/systemd/system/mcontrol.service ]]; then
+        PORT=$(grep -oE -- '-port[[:space:]]+[0-9]+' /etc/systemd/system/mcontrol.service 2>/dev/null | awk '{print $2; exit}' || true)
+    fi
+fi
+if [[ -z "$PORT" || ! "$PORT" =~ ^[0-9]+$ ]]; then
     PORT=$((20000 + RANDOM % 35000))
 fi
 
@@ -393,6 +400,10 @@ mc_dl() {
 }
 
 install_engines_bundle() {
+    if [[ "$ARCH" != "amd64" ]]; then
+        echo -e "  ${FR}├─${NC} ${Y}⚠ Static engines bundle (${BUNDLE_FILE}) is amd64-only; skipping extraction on ${ARCH}.${NC}"
+        return 0
+    fi
     mkdir -p "$CACHE_BUNDLE_DIR" /usr/local/bin
     local dst="${CACHE_BUNDLE_DIR}/${BUNDLE_FILE}"
     local tmp_b="${dst}.tmp"

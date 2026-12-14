@@ -1274,6 +1274,10 @@ func (h *Handler) handleAdoptMControl(w http.ResponseWriter, r *http.Request) {
 			IPv4:        host,
 			PingMs:      pingMs,
 		}
+		if qErr := h.checkLicenseQuota("servers"); qErr != nil {
+			warnings = append(warnings, fmt.Sprintf("peer %s skipped: %v", host, qErr))
+			continue
+		}
 		newSrvID, addErr := h.store.AddServer(newSrv)
 		if addErr != nil {
 			warnings = append(warnings, fmt.Sprintf("peer %s save failed: %v", host, addErr))
@@ -1352,6 +1356,10 @@ func (h *Handler) handleAdoptMControl(w http.ResponseWriter, r *http.Request) {
 		fwd := "internal"
 		if dt.Engine == "gre" || dt.Engine == "ip6gre" || dt.Engine == "ipip" || dt.Engine == "vxlan" || dt.Engine == "wireguard" {
 			fwd = "iptables"
+		}
+		if qErr := h.checkLicenseQuota("tunnels"); qErr != nil {
+			warnings = append(warnings, fmt.Sprintf("%s skipped: %v", dt.Unit, qErr))
+			continue
 		}
 		tRec := &db.Tunnel{
 			Name:            dt.Name,

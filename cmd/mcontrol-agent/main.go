@@ -10,6 +10,7 @@ import (
 	"crypto/elliptic"
 	"crypto/rand"
 	"crypto/sha256"
+	"crypto/subtle"
 	"crypto/tls"
 	"crypto/x509"
 	"crypto/x509/pkix"
@@ -18,6 +19,7 @@ import (
 	"encoding/pem"
 	"fmt"
 	"io"
+	"log"
 	"math/big"
 	"net/http"
 	"os"
@@ -88,7 +90,7 @@ func peerOK(code string) bool {
 		return false
 	}
 	for _, c := range loadPeerCodes() {
-		if c == code {
+		if subtle.ConstantTimeCompare([]byte(c), []byte(code)) == 1 {
 			return true
 		}
 	}
@@ -356,10 +358,12 @@ func runSpeedtest() map[string]any {
 export HOME="${HOME:-/root}"
 export XDG_CONFIG_HOME="${XDG_CONFIG_HOME:-$HOME/.config}"
 mkdir -p "$XDG_CONFIG_HOME/ookla" 2>/dev/null || true
-if command -v speedtest >/dev/null 2>&1 && speedtest --accept-license --accept-gdpr -f csv >/tmp/.mc_spd 2>/dev/null; then
-  awk -F',' '{gsub(/"/,""); printf "%.1f|%.1f|%.1f\n", $3, ($6*8)/1000000, ($7*8)/1000000}' /tmp/.mc_spd
-  rm -f /tmp/.mc_spd; exit 0
+_spd_tmp="/tmp/.mc_spd_$$"
+if command -v speedtest >/dev/null 2>&1 && speedtest --accept-license --accept-gdpr -f csv >"$_spd_tmp" 2>/dev/null; then
+  awk -F',' '{gsub(/"/,""); printf "%.1f|%.1f|%.1f\n", $3, ($6*8)/1000000, ($7*8)/1000000}' "$_spd_tmp"
+  rm -f "$_spd_tmp"; exit 0
 fi
+rm -f "$_spd_tmp"
 ping_ms=$(ping -c 2 -W 2 1.1.1.1 2>/dev/null | awk -F'/' 'END{if(NF>=5) printf "%.1f", $5; else print "N/A"}')
 [ -z "$ping_ms" ] && ping_ms="N/A"
 dl_bps=$(curl -4 -s -o /dev/null --max-time 8 -w '%{speed_download}' https://speed.cloudflare.com/__down?bytes=10000000 2>/dev/null || echo 0)
@@ -496,6 +500,7 @@ func newVeilTLSListener(ln net.Listener, tlsCfg *tls.Config) net.Listener {
 		connCh:   make(chan net.Conn, 64),
 		errCh:    make(chan error, 1),
 	}
+	sem := make(chan struct{}, 64)
 	go func() {
 		for {
 			raw, err := ln.Accept()
@@ -503,19 +508,25 @@ func newVeilTLSListener(ln net.Listener, tlsCfg *tls.Config) net.Listener {
 				vl.errCh <- err
 				return
 			}
-			go func(c net.Conn) {
-				unwrapped, uerr := unwrapAgentVeil(c)
-				if uerr != nil {
-					c.Close()
-					return
-				}
-				tc := tls.Server(unwrapped, tlsCfg)
-				select {
-				case vl.connCh <- tc:
-				default:
-					tc.Close()
-				}
-			}(raw)
+			select {
+			case sem <- struct{}{}:
+				go func(c net.Conn) {
+					defer func() { <-sem }()
+					unwrapped, uerr := unwrapAgentVeil(c)
+					if uerr != nil {
+						c.Close()
+						return
+					}
+					tc := tls.Server(unwrapped, tlsCfg)
+					select {
+					case vl.connCh <- tc:
+					default:
+						tc.Close()
+					}
+				}(raw)
+			default:
+				raw.Close()
+			}
 		}
 	}()
 	return vl
@@ -616,21 +627,19 @@ func main() {
 		Handler:           mux,
 		ReadHeaderTimeout: 10 * time.Second,
 	}
-	if err := ensureTLSCert(crtPath, keyPath); err == nil {
-		cert, cerr := tls.LoadX509KeyPair(crtPath, keyPath)
-		if cerr == nil {
-			rawLn, lerr := net.Listen("tcp", addr)
-			if lerr != nil {
-				os.Exit(1)
-			}
-			vLn := newVeilTLSListener(rawLn, &tls.Config{Certificates: []tls.Certificate{cert}, MinVersion: tls.VersionTLS12})
-			if err := srv.Serve(vLn); err != nil {
-				os.Exit(1)
-			}
-			return
-		}
+	if err := ensureTLSCert(crtPath, keyPath); err != nil {
+		log.Fatalf("mcontrol-agent TLS certificate initialization failed: %v", err)
 	}
-	if err := srv.ListenAndServe(); err != nil {
-		os.Exit(1)
+	cert, cerr := tls.LoadX509KeyPair(crtPath, keyPath)
+	if cerr != nil {
+		log.Fatalf("mcontrol-agent TLS keypair load failed: %v", cerr)
+	}
+	rawLn, lerr := net.Listen("tcp", addr)
+	if lerr != nil {
+		log.Fatalf("mcontrol-agent listen failed on %s: %v", addr, lerr)
+	}
+	vLn := newVeilTLSListener(rawLn, &tls.Config{Certificates: []tls.Certificate{cert}, MinVersion: tls.VersionTLS12})
+	if err := srv.Serve(vLn); err != nil {
+		log.Fatalf("mcontrol-agent serve failed: %v", err)
 	}
 }

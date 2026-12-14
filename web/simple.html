@@ -1326,7 +1326,7 @@ body.light .wa-err-box { color: #be123c; background: rgba(225, 29, 72, 0.1); }
         <div class="wa-field"><label id="mt-lb-lbl">Load Balance</label>
           <select id="mt-lbmode" class="wa-sel">
             <option value="none">None (Default)</option>
-            <option value="round_robin">Round-Robin</option>
+            <option value="roundrobin">Round-Robin</option>
             <option value="port_split">Port Split</option>
             <option value="random">Random</option>
             <option value="lowest_ping">Lowest Ping</option>
@@ -1841,7 +1841,7 @@ function waGo(view) {
   document.querySelectorAll('.wa-dr-item').forEach(b => b.classList.toggle('active', b.getAttribute('data-view') === view));
   window.scrollTo({ top: 0, behavior: 'instant' });
   if (view === 'overview') { waRefreshOverviewLive(true); }
-  else if (view === 'servers') waLoadServers();
+  else if (view === 'servers') { waLoadServers(); if (!TUNNELS.length) waLoadTunnels(); }
   else if (view === 'tunnels') waLoadTunnels().then(waRefreshTunnelPings);
   else if (view === 'benchmark') waInitBenchmarkView();
   else if (view === 'monitors') waLoadMonitors();
@@ -3081,7 +3081,7 @@ async function waObAddUri(startNow) {
   const proto = uri.split('://')[0].toUpperCase();
   let name = proto + ' Node', addr = '';
   try {
-    if (proto === 'VMESS') { const d = JSON.parse(atob(uri.slice(8).trim())); if (d.ps) name = d.ps; if (d.add) addr = d.add + ':' + d.port; }
+    if (proto === 'VMESS') { let b64 = uri.slice(8).trim().replace(/-/g, '+').replace(/_/g, '/'); while (b64.length % 4) b64 += '='; const bytes = Uint8Array.from(atob(b64), c => c.charCodeAt(0)); const d = JSON.parse(new TextDecoder().decode(bytes)); if (d.ps) name = d.ps; if (d.add) addr = d.add + ':' + d.port; }
     else { const u = new URL(uri); addr = u.host; if (u.hash) name = decodeURIComponent(u.hash.slice(1)); }
   } catch (e) {}
   const nid = 'w-' + Date.now();

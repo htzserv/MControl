@@ -743,7 +743,7 @@ func (h *Handler) handleTGCallback(token string, chatID int64, data string) {
 			_ = h.store.SetInstalledBetaBuild(build)
 		}, func() {
 			time.Sleep(1500 * time.Millisecond)
-			os.Exit(0)
+			h.requestShutdown()
 		})
 		if err != nil {
 			_ = h.tgSendMessage(token, chatID, "❌ Update failed to start: <code>"+tgEsc(err.Error())+"</code>", mainMenuKB())
@@ -768,10 +768,7 @@ func (h *Handler) handleTGCallback(token string, chatID int64, data string) {
 
 	case data == "mc:em:restart":
 		_ = h.tgSendMessage(token, chatID, "🔄 Restarting MControl service...", nil)
-		go func() {
-			time.Sleep(800 * time.Millisecond)
-			os.Exit(0)
-		}()
+		h.triggerRestart(800 * time.Millisecond)
 
 	case data == "mc:em:reset2fa":
 		_ = h.store.SetSetting("twofa_enabled", "0")
@@ -793,10 +790,7 @@ func (h *Handler) handleTGCallback(token string, chatID int64, data string) {
 		}
 		_ = os.Remove(path)
 		_ = h.tgSendMessage(token, chatID, "✅ <b>Backup restored successfully!</b> Restarting MControl now...", nil)
-		go func() {
-			time.Sleep(900 * time.Millisecond)
-			os.Exit(0)
-		}()
+		h.triggerRestart(900 * time.Millisecond)
 	}
 }
 

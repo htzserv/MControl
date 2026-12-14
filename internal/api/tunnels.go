@@ -296,7 +296,7 @@ mc_tcp_health() {
     /^[^ \t]/ {
       flush()
       in_rec = 1; rtt = 0; dead = 0; stale = 0
-      rem = $5
+      rem = $4
       if (rem ~ /^(127\.|\[::1\]|::1:)/) dead = 1
       next
     }
@@ -756,7 +756,7 @@ except Exception:
 		wg.Add(1)
 		go func(srv *db.Server, script string, grp []db.Tunnel) {
 			defer wg.Done()
-			res := h.runOnServer(srv, script, 5*time.Second)
+			res := h.runOnServer(srv, script, 12*time.Second)
 			sampleNow := time.Now()
 			seenIDs := map[int64]bool{}
 			for _, ln := range strings.Split(res.Output, "\n") {
@@ -1288,6 +1288,7 @@ print("SPEED={:.2f}".format(mbps))
 	testIf := fmt.Sprintf("mctun%d", testID)
 	testSit := fmt.Sprintf("sit_%s", testIf)
 	testTag := fmt.Sprintf("mc_tun_%d", testID)
+	ptTag := fmt.Sprintf("mc_pt_%d", testID)
 	sinkPidFile := fmt.Sprintf("/tmp/mc-ptsink-%d-%d.pid", testID, seq)
 
 	cleanupSide := fmt.Sprintf(`if [ -f %s ]; then kill $(cat %s) 2>/dev/null || true; rm -f %s; fi
@@ -1301,12 +1302,12 @@ ip link del mcvip%d 2>/dev/null || true
 for tbl in nat raw mangle filter; do
   for ipt in iptables ip6tables; do
     command -v "$ipt" >/dev/null 2>&1 || continue
-    if "$ipt"-save -t "$tbl" 2>/dev/null | grep -qE "%s([^0-9]|$)"; then
-      "$ipt"-save -t "$tbl" 2>/dev/null | grep -vE "%s([^0-9]|$)" | "$ipt"-restore -w 5 -T "$tbl" 2>/dev/null || true
+    if "$ipt"-save -t "$tbl" 2>/dev/null | grep -qE "(%s|%s)([^0-9]|$)"; then
+      "$ipt"-save -t "$tbl" 2>/dev/null | grep -vE "(%s|%s)([^0-9]|$)" | "$ipt"-restore -w 5 -T "$tbl" 2>/dev/null || true
     fi
   done
 done`,
-		sinkPidFile, sinkPidFile, sinkPidFile, testUnit, testUnit, testUnit, testIf, testIf, testSit, testSit, testID, testTag, testTag)
+		sinkPidFile, sinkPidFile, sinkPidFile, testUnit, testUnit, testUnit, testIf, testIf, testSit, testSit, testID, testTag, ptTag, testTag, ptTag)
 
 	cleanupNow := func() {
 		go func() {
@@ -1356,7 +1357,7 @@ done`,
   ip6tables -w 2 -I INPUT -p tcp --dport "$_p" -m comment --comment %s -j ACCEPT 2>/dev/null || true
   ip6tables -w 2 -I INPUT -p udp --dport "$_p" -m comment --comment %s -j ACCEPT 2>/dev/null || true
 done
-`, ctrlPort, dataPort, sshclient.ShQuote(testTag), sshclient.ShQuote(testTag), sshclient.ShQuote(testTag), sshclient.ShQuote(testTag))
+`, ctrlPort, dataPort, sshclient.ShQuote(ptTag), sshclient.ShQuote(ptTag), sshclient.ShQuote(ptTag), sshclient.ShQuote(ptTag))
 
 	baseT, _ := splitTransportIPMode(trans)
 	isKernel := eng == "gre" || eng == "ip6gre" || eng == "ipip" || eng == "vxlan" || eng == "wireguard"
@@ -2238,6 +2239,16 @@ func (h *Handler) handleCreateTunnel(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
+	normLB := strings.TrimSpace(req.LBMode)
+	if normLB == "round_robin" {
+		normLB = "roundrobin"
+	}
+	switch normLB {
+	case "port_split", "roundrobin", "random", "lowest_ping", "lightest", "least_traffic":
+	default:
+		normLB = "none"
+	}
+
 	tun := &db.Tunnel{
 		Name:            req.Name,
 		Engine:          req.Engine,
@@ -2251,7 +2262,7 @@ func (h *Handler) handleCreateTunnel(w http.ResponseWriter, r *http.Request) {
 		Forwarder:       req.Forwarder,
 		Subnet:          normalizeSubnet3(req.Subnet),
 		VIPTargets:      strings.TrimSpace(req.VIPTargets),
-		LBMode:          strings.TrimSpace(req.LBMode),
+		LBMode:          normLB,
 		Status:          "deploying",
 	}
 	id, err := h.store.AddTunnel(tun)
@@ -2263,11 +2274,6 @@ func (h *Handler) handleCreateTunnel(w http.ResponseWriter, r *http.Request) {
 	if tun.Subnet == "" {
 		tun.Subnet = fmt.Sprintf("10.10.%d", (id%240)+10)
 		_ = h.store.UpdateTunnelSubnet(id, tun.Subnet)
-	}
-	switch tun.LBMode {
-	case "port_split", "roundrobin", "random", "lowest_ping", "lightest", "least_traffic":
-	default:
-		tun.LBMode = "none"
 	}
 
 	// Prevent duplicate tunnel collisions from breaking an existing tunnel:
@@ -2939,12 +2945,19 @@ done
 `, bhTag, healthWebPort)
 
 		makeBH := func(toml, extraPrep string) string {
+			prepPath := fmt.Sprintf("%s/%s-prep.sh", cfgDir, unit)
+			prepWrite := ""
+			prepUnitLine := ""
+			if strings.TrimSpace(extraPrep) != "" {
+				prepWrite = fmt.Sprintf("cat <<'MC_PREPEOF' > %s\n#!/usr/bin/env bash\n%sMC_PREPEOF\nchmod 755 %s\n", prepPath, extraPrep, prepPath)
+				prepUnitLine = "ExecStartPre=" + prepPath + "\n"
+			}
 			return fmt.Sprintf(`set -e
 BIN=$(command -v bh 2>/dev/null || command -v backhaul 2>/dev/null || true)
 [ -n "$BIN" ] || { echo "Backhaul binary (bh) not installed! Run Setup -> Install Static Bundle first." >&2; exit 1; }
 %s
-%s%smkdir -p %s
-cat <<'EOF' > %s/%s.toml
+%smkdir -p %s
+%scat <<'EOF' > %s/%s.toml
 %sEOF
 MEM_KB=$(awk '/MemTotal:/ {print $2; exit}' /proc/meminfo 2>/dev/null || echo 1048576)
 MEM_LIM_MB=$(( (MEM_KB / 1024) * 60 / 100 ))
@@ -2964,7 +2977,7 @@ Environment=GOGC=100
 Environment=GOMEMLIMIT=${MEM_LIM_MB}MiB
 OOMScoreAdjust=-500
 TasksMax=infinity
-ExecStart=$BIN -c %s/%s.toml
+%sExecStart=$BIN -c %s/%s.toml
 Restart=always
 RestartSec=2
 LimitNOFILE=1048576
@@ -2981,7 +2994,7 @@ if ! systemctl is-active --quiet %s.service; then
   exit 1
 fi
 echo "active"
-`, tunnelKernelSysctlTuning, dualStackPrep, extraPrep, cfgDir, cfgDir, unit, toml, unit, t.ID, t.Name, cfgDir, unit, unit, unit, unit, unit)
+`, tunnelKernelSysctlTuning, dualStackPrep, cfgDir, prepWrite, cfgDir, unit, toml, unit, t.ID, t.Name, prepUnitLine, cfgDir, unit, unit, unit, unit, unit)
 		}
 		return makeBH(iranToml, iranWebGuard), makeBH(forToml, "")
 
@@ -3475,9 +3488,13 @@ transport:
     mtu: 1350
 EOF
 chmod 600 %s
+cat <<'MC_PAQ_PREP' > %s/%s-prep.sh
+#!/usr/bin/env bash
 %siptables -w 5 -t raw -A PREROUTING -p tcp --dport %d -j NOTRACK -m comment --comment %s 2>/dev/null || true
 iptables -w 5 -t raw -A OUTPUT -p tcp --sport %d -j NOTRACK -m comment --comment %s 2>/dev/null || true
 iptables -w 5 -t mangle -A OUTPUT -p tcp --sport %d --tcp-flags RST RST -j DROP -m comment --comment %s 2>/dev/null || true
+MC_PAQ_PREP
+chmod 755 %s/%s-prep.sh
 MEM_KB=$(awk '/MemTotal:/ {print $2; exit}' /proc/meminfo 2>/dev/null || echo 1048576)
 MEM_LIM_MB=$(( (MEM_KB / 1024) * 60 / 100 ))
 [ "$MEM_LIM_MB" -lt 384 ] && MEM_LIM_MB=384
@@ -3497,6 +3514,7 @@ Environment=GOGC=100
 Environment=GOMEMLIMIT=${MEM_LIM_MB}MiB
 OOMScoreAdjust=-500
 TasksMax=infinity
+ExecStartPre=%s/%s-prep.sh
 ExecStart=$BIN run -c %s
 Restart=always
 RestartSec=2
@@ -3514,9 +3532,11 @@ if ! systemctl is-active --quiet %s.service; then
   exit 1
 fi
 echo "active"
-`, tunnelKernelSysctlTuning, cfgDir, yamlPath, t.TunnelPort, t.TunnelPort, t.Token, yamlPath, cleanPaqetIpt,
+`, tunnelKernelSysctlTuning, cfgDir, yamlPath, t.TunnelPort, t.TunnelPort, t.Token, yamlPath,
+			cfgDir, unit, cleanPaqetIpt,
 			t.TunnelPort, tag, t.TunnelPort, tag, t.TunnelPort, tag,
-			unit, t.ID, t.Name, yamlPath, unit, unit, unit, unit)
+			cfgDir, unit,
+			unit, t.ID, t.Name, cfgDir, unit, yamlPath, unit, unit, unit, unit)
 
 		iranCmd := fmt.Sprintf(`set -e
 BIN=$(command -v paqet 2>/dev/null || true)
@@ -3559,9 +3579,16 @@ transport:
     mtu: 1350
 EOF
 chmod 600 %s
+cat <<MC_PAQ_PREP > %s/%s-prep.sh
+#!/usr/bin/env bash
+PAQ_SRV="${PAQ_SRV}"
+MC_PAQ_PREP
+cat <<'MC_PAQ_BODY' >> %s/%s-prep.sh
 %siptables -w 5 -t raw -A PREROUTING -s "$PAQ_SRV" -p tcp --sport %d -j NOTRACK -m comment --comment %s 2>/dev/null || true
 iptables -w 5 -t raw -A OUTPUT -d "$PAQ_SRV" -p tcp --dport %d -j NOTRACK -m comment --comment %s 2>/dev/null || true
 iptables -w 5 -t mangle -A OUTPUT -d "$PAQ_SRV" -p tcp --dport %d --tcp-flags RST RST -j DROP -m comment --comment %s 2>/dev/null || true
+MC_PAQ_BODY
+chmod 755 %s/%s-prep.sh
 MEM_KB=$(awk '/MemTotal:/ {print $2; exit}' /proc/meminfo 2>/dev/null || echo 1048576)
 MEM_LIM_MB=$(( (MEM_KB / 1024) * 60 / 100 ))
 [ "$MEM_LIM_MB" -lt 384 ] && MEM_LIM_MB=384
@@ -3581,6 +3608,7 @@ Environment=GOGC=100
 Environment=GOMEMLIMIT=${MEM_LIM_MB}MiB
 OOMScoreAdjust=-500
 TasksMax=infinity
+ExecStartPre=%s/%s-prep.sh
 ExecStart=$BIN run -c %s
 Restart=always
 RestartSec=2
@@ -3598,9 +3626,11 @@ if ! systemctl is-active --quiet %s.service; then
   exit 1
 fi
 echo "active"
-`, tunnelKernelSysctlTuning, cfgDir, sshclient.ShQuote(paqetServerHost), yamlPath, fwdYaml.String(), t.TunnelPort, t.Token, yamlPath, cleanPaqetIpt,
+`, tunnelKernelSysctlTuning, cfgDir, sshclient.ShQuote(paqetServerHost), yamlPath, fwdYaml.String(), t.TunnelPort, t.Token, yamlPath,
+			cfgDir, unit, cfgDir, unit, cleanPaqetIpt,
 			t.TunnelPort, tag, t.TunnelPort, tag, t.TunnelPort, tag,
-			unit, t.ID, t.Name, yamlPath, unit, unit, unit, unit)
+			cfgDir, unit,
+			unit, t.ID, t.Name, cfgDir, unit, yamlPath, unit, unit, unit, unit)
 		return iranCmd, forCmd
 
 	default:
@@ -4556,7 +4586,7 @@ done
 			forDep = strings.ReplaceAll(forDep, "systemctl enable "+ephemUnit+".service", "true")
 			fwOpen := benchFwOpenScript(candCtrlPort, fwTag, true)
 
-			startSinkIso := fmt.Sprintf(`nohup python3 -c "
+			startSinkIso := fmt.Sprintf(`setsid python3 -c "
 import socket, threading, time
 try:
   s=socket.socket(socket.AF_INET6, socket.SOCK_STREAM)
@@ -4579,7 +4609,7 @@ while time.time()<end:
     c,_=s.accept(); threading.Thread(target=h,args=(c,),daemon=True).start()
   except: break
 s.close()
-" >/dev/null 2>&1 &
+" </dev/null >/dev/null 2>&1 &
 `, candDataPort, candDataPort)
 
 			var rI, rF sshclient.Result
@@ -4645,7 +4675,7 @@ print(f'Throughput (4 streams): {mbps:.1f} Mbps')
 	}
 
 	if !portBusy {
-		startSink := fmt.Sprintf(`nohup python3 -c "
+		startSink := fmt.Sprintf(`setsid python3 -c "
 import socket, threading, time
 try:
   s=socket.socket(socket.AF_INET6, socket.SOCK_STREAM)
@@ -4668,7 +4698,7 @@ while time.time()<end:
     c,_=s.accept(); threading.Thread(target=h,args=(c,),daemon=True).start()
   except: break
 s.close()
-" >/dev/null 2>&1 & sleep 0.4`, testPort, testPort)
+" </dev/null >/dev/null 2>&1 & sleep 0.4`, testPort, testPort)
 		_ = h.runOnServer(forSrv, startSink, 8*time.Second)
 	}
 
@@ -5403,6 +5433,10 @@ func (h *Handler) handleCreateMultiHopTunnel(w http.ResponseWriter, r *http.Requ
 		fail(w, http.StatusPaymentRequired, err.Error())
 		return
 	}
+	if err := h.checkLicenseQuota("tunnels"); err != nil {
+		fail(w, http.StatusPaymentRequired, err.Error())
+		return
+	}
 	var req struct {
 		Name            string `json:"name"`
 		Engine          string `json:"engine"`
@@ -5444,6 +5478,12 @@ func (h *Handler) handleCreateMultiHopTunnel(w http.ResponseWriter, r *http.Requ
 	if eng == "" || eng == "backhaul_mux" {
 		eng = "backhaul"
 	}
+	switch eng {
+	case "backhaul", "rathole", "paqet", "gost", "gre", "ip6gre", "vxlan", "wireguard":
+	default:
+		fail(w, http.StatusBadRequest, "unsupported engine for multi-hop tunnel")
+		return
+	}
 	tr := strings.ToLower(strings.TrimSpace(req.Transport))
 	if tr == "" {
 		tr = "tcpmux"
@@ -5460,13 +5500,28 @@ func (h *Handler) handleCreateMultiHopTunnel(w http.ResponseWriter, r *http.Requ
 		fail(w, http.StatusBadRequest, "at least one valid forward port is required")
 		return
 	}
+	if rMsg := checkReservedManagementPorts(iranSrv, relaySrv, req.TunnelPort, mhPorts); rMsg != "" {
+		fail(w, http.StatusConflict, rMsg)
+		return
+	}
+	if rMsg := checkReservedManagementPorts(relaySrv, forSrv, req.TunnelPort+1, mhPorts); rMsg != "" {
+		fail(w, http.StatusConflict, rMsg)
+		return
+	}
 	tok := strings.TrimSpace(req.Token)
 	if tok == "" {
 		tok = randTunnelToken()
+	} else if !safeLegacyName.MatchString(tok) {
+		fail(w, http.StatusBadRequest, "tunnel token must contain only letters, numbers, dot, underscore, hyphen")
+		return
 	}
 	baseName := strings.TrimSpace(req.Name)
 	if baseName == "" {
 		baseName = fmt.Sprintf("%s-%s-%s", iranSrv.Name, relaySrv.Name, forSrv.Name)
+	}
+	if !safeLegacyName.MatchString(baseName) {
+		fail(w, http.StatusBadRequest, "tunnel name must be 1-64 chars: letters, numbers, dot, underscore, hyphen only")
+		return
 	}
 	exBytes, _ := json.Marshal(backhaulExtraOpts{
 		Preset:          req.Preset,
@@ -6383,7 +6438,11 @@ func (h *Handler) handleRunTunnelHealerNow(w http.ResponseWriter, r *http.Reques
 	_ = json.NewDecoder(r.Body).Decode(&req)
 	if req.TunnelID > 0 {
 		ok := h.tryAutoHealTunnel(req.TunnelID, "manual heal", true)
-		writeJSON(w, http.StatusOK, map[string]any{"ok": ok, "healed": 1, "message": "Heal completed"})
+		healedCnt := 0
+		if ok {
+			healedCnt = 1
+		}
+		writeJSON(w, http.StatusOK, map[string]any{"ok": ok, "healed": healedCnt, "message": "Heal completed"})
 		return
 	}
 	tuns, _ := h.store.ListTunnels()

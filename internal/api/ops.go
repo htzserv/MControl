@@ -66,10 +66,23 @@ func (h *Handler) handleAuditList(w http.ResponseWriter, r *http.Request) {
 }
 
 type viewerConfig struct {
-	Enabled  bool   `json:"enabled"`
-	Role     string `json:"role,omitempty"` // "viewer" (read-only) | "operator" (can restart/ping/rotate, no delete/exec/settings)
-	Username string `json:"username"`
-	Password string `json:"password,omitempty"`
+	Enabled      bool   `json:"enabled"`
+	Role         string `json:"role,omitempty"` // "viewer" (read-only) | "operator" (can restart/ping/rotate, no delete/exec/settings)
+	Username     string `json:"username"`
+	Password     string `json:"password,omitempty"`
+	TokenVersion int    `json:"token_version,omitempty"`
+}
+
+func (h *Handler) bumpViewerTokenVersion() {
+	cur := h.loadViewerCfg()
+	if !cur.Enabled || cur.Username == "" {
+		return
+	}
+	cur.TokenVersion++
+	b, _ := json.Marshal(cur)
+	if enc, err := h.store.Encrypt(string(b)); err == nil {
+		_ = h.store.SetSetting("viewer_auth_enc", enc)
+	}
 }
 
 func (h *Handler) loadViewerCfg() viewerConfig {

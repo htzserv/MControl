@@ -33,8 +33,8 @@ function engBadgeColor(eng) {
 /* ════════════════════ 1. COMMAND CENTER (DASHBOARD) ════════════════════ */
 window.renderDashboardView = function (root) {
   const st = TX.localStats || {};
-  const cpu = Math.round(parseFloat(st.cpu) || 0);
-  const ram = Math.round(parseFloat(st.ram) || 0);
+  const cpu = Math.round(parseFloat(st.cpu_percent ?? st.cpu) || 0);
+  const ram = Math.round(parseFloat(st.ram_percent ?? st.ram) || 0);
   const dsk = Math.round(st.disk_percent || 0);
   const srvOn = TX.servers.filter(s => s.status === 'online').length;
   const irCnt = TX.servers.filter(s => s.role === 'iran').length;

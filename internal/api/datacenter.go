@@ -1004,7 +1004,7 @@ func (h *Handler) handleDCCreateServer(w http.ResponseWriter, r *http.Request) {
 	}
 
 	importedID := int64(0)
-	if (req.AutoImport || req.AutoPair) && createdIP != "" {
+	if (req.AutoImport || req.AutoPair) && createdIP != "" && h.checkLicenseQuota("servers") == nil {
 		srv := &db.Server{
 			Name: req.Name, Role: "foreign", Host: createdIP, Port: 22, Username: "root",
 			Password: rootPass, AuthType: "password", Datacenter: strings.ToUpper(req.Provider),

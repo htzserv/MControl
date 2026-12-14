@@ -360,6 +360,10 @@ ver_of() {
       raw=$(timeout 2 "$p" version 2>&1 | head -n 2 || true)
       extract_semver "$raw"
       ;;
+    gost)
+      raw=$(timeout 2 "$p" -V 2>&1 || true)
+      extract_semver "$raw"
+      ;;
     rathole)
       raw=$(timeout 2 "$p" --version 2>&1 || timeout 2 "$p" -V 2>&1 || true)
       rv=$(printf '%s\n' "$raw" | grep -iE 'Build[[:space:]]+Version|Package[[:space:]]+Version|Semver' | head -n 1 || true)
@@ -376,7 +380,7 @@ ver_of() {
       ;;
   esac
 }
-for t in bh backhaul rathole paqet realm xray iperf3; do
+for t in bh backhaul rathole paqet gost realm xray iperf3; do
   tp=$(find_bin "$t" || true)
   if [ -n "$tp" ]; then
     [ "$t" = "backhaul" ] && (command -v bh >/dev/null 2>&1 || [ -x "/usr/local/bin/bh" ]) && continue
@@ -453,7 +457,7 @@ ver_of() {
   esac
 }
 tools=""; bhv=""
-for t in bh backhaul rathole paqet realm xray iperf3; do
+for t in bh backhaul rathole paqet gost realm xray iperf3; do
   tp=$(find_bin "$t" || true)
   if [ -n "$tp" ]; then
     [ "$t" = "backhaul" ] && find_bin bh >/dev/null 2>&1 && continue
@@ -533,11 +537,13 @@ const SpeedtestCmd = `
 export HOME="${HOME:-/root}"
 export XDG_CONFIG_HOME="${XDG_CONFIG_HOME:-$HOME/.config}"
 mkdir -p "$XDG_CONFIG_HOME/ookla" 2>/dev/null || true
-if command -v speedtest >/dev/null 2>&1 && speedtest --accept-license --accept-gdpr -f csv >/tmp/.mc_spd 2>/dev/null; then
-  awk -F',' '{gsub(/"/,""); printf "%.1f|%.1f|%.1f\n", $3, ($6*8)/1000000, ($7*8)/1000000}' /tmp/.mc_spd
-  rm -f /tmp/.mc_spd
+_spd_tmp="/tmp/.mc_spd_$$"
+if command -v speedtest >/dev/null 2>&1 && speedtest --accept-license --accept-gdpr -f csv >"$_spd_tmp" 2>/dev/null; then
+  awk -F',' '{gsub(/"/,""); printf "%.1f|%.1f|%.1f\n", $3, ($6*8)/1000000, ($7*8)/1000000}' "$_spd_tmp"
+  rm -f "$_spd_tmp"
   exit 0
 fi
+rm -f "$_spd_tmp"
 if command -v speedtest-cli >/dev/null 2>&1; then
   out=$(speedtest-cli --simple 2>/dev/null || true)
   p=$(echo "$out" | awk '/Ping:/{printf "%.1f", $2}')
@@ -698,7 +704,7 @@ func DiscoverOoklaServers(target, socksProxy string) []OoklaCandidate {
 
 	makeClient := func(px string) *http.Client {
 		tr := &http.Transport{
-			TLSClientConfig: &tls.Config{InsecureSkipVerify: true},
+			TLSClientConfig: &tls.Config{MinVersion: tls.VersionTLS12},
 		}
 		if px != "" {
 			tr.DialContext = func(ctx context.Context, network, addr string) (net.Conn, error) {
@@ -1171,7 +1177,7 @@ func peerClient(timeout time.Duration, socksProxy, expectedFP, veilPeerCode stri
 			return nil
 		}
 	}
-	tr := &http.Transport{TLSClientConfig: tlsCfg, DisableKeepAlives: veilPeerCode != ""}
+	tr := &http.Transport{TLSClientConfig: tlsCfg, DisableKeepAlives: true}
 	baseDial := func(ctx context.Context, network, addr string) (net.Conn, error) {
 		if socksProxy != "" {
 			return dialViaSOCKS5(socksProxy, addr, timeout)
@@ -1234,24 +1240,38 @@ func peerRequest(method, host string, agentPort int, path, peerCode string, body
 	veilCapMu.RLock()
 	skipVeil := time.Since(veilNoHosts[hostPort]) < 5*time.Minute
 	veilCapMu.RUnlock()
+	triedVeil := false
 	if peerCode != "" && !skipVeil {
+		triedVeil = true
 		resp, err := doReq(peerClient(timeout, px, pin, peerCode), "https")
 		if err == nil {
 			return resp, nil
 		}
-		veilCapMu.Lock()
-		veilNoHosts[hostPort] = time.Now()
-		veilCapMu.Unlock()
+		if strings.Contains(err.Error(), "pin mismatch") {
+			return nil, err
+		}
 	}
 
 	client := peerClient(timeout, px, pin, "")
+	schemes := []string{"https"}
+	if pin == "" {
+		schemes = append(schemes, "http")
+	}
 	var lastErr error
-	for _, scheme := range []string{"https", "http"} {
+	for _, scheme := range schemes {
 		resp, err := doReq(client, scheme)
 		if err == nil {
+			if triedVeil && scheme == "https" {
+				veilCapMu.Lock()
+				veilNoHosts[hostPort] = time.Now()
+				veilCapMu.Unlock()
+			}
 			return resp, nil
 		}
 		lastErr = err
+		if strings.Contains(err.Error(), "pin mismatch") {
+			return nil, err
+		}
 	}
 	return nil, lastErr
 }
@@ -1510,7 +1530,7 @@ if command -v openssl >/dev/null 2>&1; then
 fi
 cat <<'PYEOF' > /usr/local/bin/mcontrol-agent.py
 #!/usr/bin/env python3
-import http.server, json, os, ssl, subprocess, threading, time, urllib.request
+import hmac, http.server, json, os, ssl, subprocess, threading, time, urllib.request
 
 PEER = os.environ.get("MC_PEER", "")
 MASTER_IP = os.environ.get("MC_MASTER_IP", "")
@@ -1543,7 +1563,7 @@ def peer_ok(code):
     # v3 MASTER_IP_SYNC: multiple Master servers share one agent via master_ip|peer_code entries.
     if not code: return False
     for _, c in load_peer_entries():
-        if c == code:
+        if hmac.compare_digest(c, code):
             return True
     return False
 
@@ -1605,11 +1625,16 @@ def read_stats():
 
 def run_speed():
     c = """
-if command -v speedtest >/dev/null 2>&1 && speedtest --accept-license --accept-gdpr -f csv >/tmp/.mc_spd 2>/dev/null; then
-  awk -F',' '{gsub(/"/,""); printf "%%.1f|%%.1f|%%.1f\\n", $3, ($6*8)/1000000, ($7*8)/1000000}' /tmp/.mc_spd
-  rm -f /tmp/.mc_spd
+export HOME="${HOME:-/root}"
+export XDG_CONFIG_HOME="${XDG_CONFIG_HOME:-$HOME/.config}"
+mkdir -p "$XDG_CONFIG_HOME/ookla" 2>/dev/null || true
+_spd_tmp="/tmp/.mc_spd_$$"
+if command -v speedtest >/dev/null 2>&1 && speedtest --accept-license --accept-gdpr -f csv >"$_spd_tmp" 2>/dev/null; then
+  awk -F',' '{gsub(/"/,""); printf "%%.1f|%%.1f|%%.1f\\n", $3, ($6*8)/1000000, ($7*8)/1000000}' "$_spd_tmp"
+  rm -f "$_spd_tmp"
   exit 0
 fi
+rm -f "$_spd_tmp"
 if command -v speedtest-cli >/dev/null 2>&1; then
   out=$(speedtest-cli --simple 2>/dev/null || true)
   p=$(echo "$out" | awk '/Ping:/{printf "%%.1f", $2}')
@@ -1662,7 +1687,11 @@ class H(http.server.BaseHTTPRequestHandler):
         if not cmd:
             self._send_json(400, {"error": "empty command"}); return
         try:
-            proc = subprocess.run(["bash", "-c", cmd], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=tout)
+            env = os.environ.copy()
+            if not env.get("HOME"):
+                env["HOME"] = "/root"
+                env["XDG_CONFIG_HOME"] = "/root/.config"
+            proc = subprocess.run(["bash", "-c", cmd], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=tout, env=env)
             self._send_json(200, {"output": proc.stdout.decode(errors="replace")[:200000], "exit": proc.returncode})
         except subprocess.TimeoutExpired:
             self._send_json(200, {"output": "", "exit": 124, "error": "command timed out"})

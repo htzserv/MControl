@@ -146,8 +146,10 @@ func (h *Handler) handleCertIssueStatus(w http.ResponseWriter, r *http.Request) 
 
 func (h *Handler) handleCertDownloadZip(w http.ResponseWriter, r *http.Request) {
 	dom := sanitizeCertDomain(r.URL.Query().Get("domain"))
-	if dom == "" && certJobCur != nil {
-		dom = sanitizeCertDomain(certJobCur.Domain)
+	if dom == "" {
+		if cur := getCertJobCopy(); cur != nil {
+			dom = sanitizeCertDomain(cur.Domain)
+		}
 	}
 	if dom == "" {
 		fail(w, http.StatusBadRequest, "domain is required")
@@ -241,6 +243,11 @@ func (h *Handler) runMasterCertIssue(domain, email, mode string, forceOutbound b
 		}
 		certJobMu.Unlock()
 	}
+	defer func() {
+		if rec := recover(); rec != nil {
+			finish(false, fmt.Sprintf("internal panic: %v", rec))
+		}
+	}()
 
 	setCertJobLog(fmt.Sprintf("[master] Starting SSL issuance for %s (mode=%s)", domain, mode))
 
@@ -404,9 +411,9 @@ func (h *Handler) createACMETXTRecord(prov, zoneID, zoneName, fqdn, txtVal strin
 		sub := arvanSubName(fqdn, dom)
 		u := fmt.Sprintf("https://napi.arvancloud.ir/cdn/4.0/domains/%s/dns-records", url.PathEscape(dom))
 		payload := map[string]any{
-			"type":  "TXT",
+			"type":  "txt",
 			"name":  sub,
-			"value": []string{txtVal},
+			"value": map[string]any{"text": txtVal},
 			"ttl":   120,
 			"cloud": false,
 		}

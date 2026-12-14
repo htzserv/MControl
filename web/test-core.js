@@ -1,14 +1,6 @@
 /* MControl — "تست / Test" NOC Core Runtime, i18n, SVG Icons, Overlays & Live Telemetry */
 'use strict';
 
-const ls = {
-  get(k, d = '') { try { const v = localStorage.getItem(k); return v === null ? d : v; } catch (e) { return d; } },
-  set(k, v) { try { localStorage.setItem(k, String(v)); } catch (e) {} },
-  del(k) { try { localStorage.removeItem(k); } catch (e) {} }
-};
-
-const $ = id => document.getElementById(id);
-
 const TX = {
   token: ls.get('mc_token', ''),
   lang: ls.get('mc_lang', 'fa') === 'en' ? 'en' : 'fa',
@@ -192,31 +184,9 @@ function t(k) {
 }
 function isFa() { return TX.lang === 'fa'; }
 
-function esc(s) {
-  return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({
-    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
-  }[c]));
-}
-
-function fmtBytes(n) {
-  const v = Number(n) || 0;
-  if (v < 1024) return v.toFixed(0) + ' B';
-  if (v < 1048576) return (v / 1024).toFixed(1) + ' KB';
-  if (v < 1073741824) return (v / 1048576).toFixed(1) + ' MB';
-  return (v / 1073741824).toFixed(2) + ' GB';
-}
-
-function ccFlag(cc) {
-  const c = String(cc || '').trim().toUpperCase();
-  if (!/^[A-Z]{2}$/.test(c)) return '🌐';
-  return String.fromCodePoint(...[...c].map(ch => 127397 + ch.charCodeAt(0)));
-}
-
 function copyText(val, lbl) {
   if (!val) return;
-  navigator.clipboard?.writeText(String(val)).then(() => {
-    toast((lbl || 'Text') + (isFa() ? ' کپی شد' : ' copied'), 'ok');
-  }).catch(() => toast(String(val), 'ok'));
+  mcCopyRaw(val, () => toast((lbl || 'Text') + (isFa() ? ' کپی شد' : ' copied'), 'ok'), () => toast(String(val), 'ok'));
 }
 
 function toast(msg, kind = 'info') {

@@ -358,16 +358,13 @@ input:focus, select:focus, textarea:focus { border-color: var(--accent); }
 
 <div id="toast"></div>
 
+<script src="./shared.js"></script>
 <script>
-const $ = id => document.getElementById(id);
 let LICENSES = [];
 let INSTANCES = [];
 let OWNER_ID = 0;
 let OWNER_HWID = '';
 
-function esc(s) {
-  return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
-}
 let _tTimer = null;
 function toast(msg, err) {
   const el = $('toast');
@@ -379,24 +376,7 @@ function toast(msg, err) {
 function copyVal(text, label) {
   const val = String(text || '').trim();
   if (!val) { toast('Nothing to copy', true); return; }
-  const ok = () => toast('✔ Copied ' + (label || 'text'));
-  if (navigator.clipboard && window.isSecureContext) {
-    navigator.clipboard.writeText(val).then(ok).catch(() => fallbackCopy(val, label));
-    return;
-  }
-  fallbackCopy(val, label);
-}
-function fallbackCopy(val, label) {
-  try {
-    const ta = document.createElement('textarea');
-    ta.value = val; ta.setAttribute('readonly', '');
-    ta.style.position = 'fixed'; ta.style.top = '-9999px'; ta.style.left = '-9999px';
-    document.body.appendChild(ta); ta.focus(); ta.select(); ta.setSelectionRange(0, val.length);
-    const copied = document.execCommand('copy');
-    document.body.removeChild(ta);
-    if (copied) { toast('✔ Copied ' + (label || 'text')); return; }
-  } catch (e) {}
-  window.prompt('Copy ' + (label || 'value') + ' (Ctrl+C):', val);
+  mcCopyRaw(val, () => toast('✔ Copied ' + (label || 'text')), () => window.prompt('Copy ' + (label || 'value') + ' (Ctrl+C):', val));
 }
 function toggleTheme() {
   const cur = document.documentElement.getAttribute('data-theme') || 'dark';
@@ -541,7 +521,7 @@ function renderLicenses() {
 
       <div class="flexw" style="justify-content:space-between; font-size:.74rem;">
         <div class="flexw">
-          <span class="badge mono" style="cursor:pointer;" onclick="copyVal('${esc(l.token)}','Short Token')" title="Click to copy">🔑 ${esc(l.token)}</span>
+          <span class="badge mono" style="cursor:pointer;" data-copy="${esc(l.token)}" data-copy-lbl="Short Token" title="Click to copy">🔑 ${esc(l.token)}</span>
           ${l.last_ip ? `<span class="badge mono">IP: ${esc(l.last_ip)}</span>` : ''}
           ${l.last_version ? `<span class="badge mono">v${esc(l.last_version)}</span>` : ''}
           ${l.hwid ? `<span class="badge mono" title="${esc(l.hwid)}">HWID: ${esc(l.hwid.slice(0,10))}…</span>` : '<span class="badge">HWID: Unbound</span>'}
@@ -591,10 +571,10 @@ function renderInstances() {
         <div class="hint mono">HWID: ${esc(it.hwid.slice(0,10))}… • First seen: ${fmtDate(it.first_seen_at)} • Srv: ${it.servers_count} • Tun: ${it.tunnels_count}</div>
       </div>
       ${!isMe ? `<div class="flexw">
-        <button type="button" class="btn btn-sm ${it.locked ? 'btn-ok' : 'btn-danger'}" onclick="toggleInstLock('${esc(it.hwid)}', ${!it.locked})">${it.locked ? '🔓 Unlock Panel' : '🔒 Lock Panel'}</button>
-        <button type="button" class="btn btn-sm ${it.tunnels_cut ? 'btn-ok' : 'btn-warn'}" onclick="toggleInstCut('${esc(it.hwid)}', ${!it.tunnels_cut})">${it.tunnels_cut ? '▶ Restore Tunnels' : '⛔ Cut Tunnels'}</button>
+        <button type="button" class="btn btn-sm ${it.locked ? 'btn-ok' : 'btn-danger'}" data-hwid="${esc(it.hwid)}" onclick="toggleInstLock(this.dataset.hwid, ${!it.locked})">${it.locked ? '🔓 Unlock Panel' : '🔒 Lock Panel'}</button>
+        <button type="button" class="btn btn-sm ${it.tunnels_cut ? 'btn-ok' : 'btn-warn'}" data-hwid="${esc(it.hwid)}" onclick="toggleInstCut(this.dataset.hwid, ${!it.tunnels_cut})">${it.tunnels_cut ? '▶ Restore Tunnels' : '⛔ Cut Tunnels'}</button>
         ${!it.license_id ? `<button type="button" class="btn btn-sm btn-sky" onclick="promoteInstByIdx(${idx})">👑 Issue License</button>` : ''}
-        <button type="button" class="btn btn-sm btn-danger" onclick="deleteInst('${esc(it.hwid)}')">🗑️</button>
+        <button type="button" class="btn btn-sm btn-danger" data-hwid="${esc(it.hwid)}" onclick="deleteInst(this.dataset.hwid)">🗑️</button>
       </div>` : '<div class="hint">Current Owner Node</div>'}
     </div>`;
   }).join('');

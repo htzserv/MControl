@@ -159,10 +159,10 @@ reset_panel_credentials() {
 
     # Legacy fallback only if an older binary without -cli-reset-creds is still installed
     if command -v python3 >/dev/null 2>&1; then
-        python3 - "$DB_FILE" "$new_user" "$new_pass" <<'PY'
-import sqlite3, subprocess, sys
+        MC_NEW_PASS="$new_pass" python3 - "$DB_FILE" "$new_user" <<'PY'
+import os, sqlite3, subprocess, sys
 
-db_path, new_user, new_pass = sys.argv[1], sys.argv[2], sys.argv[3]
+db_path, new_user, new_pass = sys.argv[1], sys.argv[2], os.environ.get("MC_NEW_PASS", "")
 hashed = ""
 try:
     import bcrypt  # type: ignore
@@ -491,6 +491,18 @@ update_mcontrol() {
     mv -f "$tmp_bin" "$BIN"
     printf '%s\n' "$ch"  > "${CHANNEL_FILE}"
     printf '%s\n' "$src" > "${DATA_DIR}/.source"
+    if [[ "$ch" == "beta" ]]; then
+        local tmp_meta="${DATA_DIR}/beta-meta.json.tmp" bnum=""
+        if mc_http_get "${base_url}/beta-meta.json" "$tmp_meta" 15 2>/dev/null && [[ -s "$tmp_meta" ]]; then
+            mv -f "$tmp_meta" "${DATA_DIR}/beta-meta.json"
+            bnum=$(grep -oE '"build"[[:space:]]*:[[:space:]]*[0-9]+' "${DATA_DIR}/beta-meta.json" | grep -oE '[0-9]+' | head -n1 || true)
+            [[ -n "$bnum" ]] && printf '%s\n' "$bnum" > "${DATA_DIR}/.beta_build"
+        else
+            rm -f "$tmp_meta" 2>/dev/null || true
+        fi
+    else
+        rm -f "${DATA_DIR}/.beta_build" 2>/dev/null || true
+    fi
 
     # Also refresh CLI wrapper script at /usr/local/bin/mcontrol from the exact same source
     local tmp_cli="${CLI_BIN}.new"

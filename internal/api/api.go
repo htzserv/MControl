@@ -105,6 +105,7 @@ type Handler struct {
 	tunHealerLog      []TunnelHealEvent
 	tunDeletingMu     sync.RWMutex
 	tunDeleting       map[int64]bool
+	agentPinMu        sync.Mutex
 }
 
 func New(store *db.Store, currentPort string) *Handler {
@@ -338,7 +339,7 @@ func (h *Handler) rolePasswordTag(username string) (string, bool) {
 	if !strings.EqualFold(strings.TrimSpace(vc.Username), strings.TrimSpace(bareUser)) {
 		return "", false
 	}
-	sum := sha256.Sum256([]byte(cfgRole + ":" + strings.ToLower(strings.TrimSpace(vc.Username)) + ":" + vc.Password))
+	sum := sha256.Sum256([]byte(fmt.Sprintf("%s:%s:%s:%d", cfgRole, strings.ToLower(strings.TrimSpace(vc.Username)), vc.Password, vc.TokenVersion)))
 	return hex.EncodeToString(sum[:8]), true
 }
 
@@ -385,7 +386,9 @@ func isSensitiveAdminGet(path string) bool {
 		"/api/profiles/ssh",
 		"/api/outbound/logs",
 		"/api/audit",
-		"/api/telegram/status":
+		"/api/telegram/status",
+		"/api/cloudflare/cert/download",
+		"/api/storage-box/download":
 		return true
 	}
 	if strings.HasSuffix(path, "/files/download") || strings.HasSuffix(path, "/term-auth") {
@@ -428,7 +431,7 @@ func (h *Handler) auth(next http.HandlerFunc) http.HandlerFunc {
 		if strings.HasPrefix(user, "operator:") && r.Method != http.MethodGet && r.URL.Path != "/api/logout" {
 			p := r.URL.Path
 			opAllowed := strings.HasSuffix(p, "/probe") || strings.HasSuffix(p, "/ping") ||
-				strings.HasSuffix(p, "/action") || strings.HasSuffix(p, "/rotate-port") ||
+				(strings.HasPrefix(p, "/api/tunnels/") && strings.HasSuffix(p, "/action")) || strings.HasSuffix(p, "/rotate-port") ||
 				strings.HasSuffix(p, "/speedtest") || strings.HasSuffix(p, "/check") ||
 				strings.HasSuffix(p, "/edge-scan")
 			if !opAllowed {
@@ -1330,7 +1333,9 @@ else
   /root/.acme.sh/acme.sh --install-cert -d "$DOM" --fullchain-file "$CRT" --key-file "$KEY"
   chmod 600 "$CRT" "$KEY"
 fi`, sshclient.ShQuote(domain), sshclient.ShQuote(mail), sshclient.ShQuote(certPath), sshclient.ShQuote(keyPath))
-		cmd := exec.Command("bash", "-c", script)
+		sslCtx, sslCancel := context.WithTimeout(r.Context(), 180*time.Second)
+		defer sslCancel()
+		cmd := exec.CommandContext(sslCtx, "bash", "-c", script)
 		if out, err := cmd.CombinedOutput(); err != nil {
 			sslWarning = "SSL issuance failed (ensure port 80 is free & DNS points to this server): " + strings.TrimSpace(string(out))
 		} else {
@@ -3295,7 +3300,9 @@ func (h *Handler) handleSaveSecurity(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) handleLocalSpeedtest(w http.ResponseWriter, r *http.Request) {
-	out, err := exec.Command("bash", "-c", sshclient.SpeedtestCmd).CombinedOutput()
+	ctx, cancel := context.WithTimeout(r.Context(), 45*time.Second)
+	defer cancel()
+	out, err := exec.CommandContext(ctx, "bash", "-c", sshclient.SpeedtestCmd).CombinedOutput()
 	if err != nil && len(out) == 0 {
 		fail(w, http.StatusInternalServerError, "speedtest failed: "+err.Error())
 		return
@@ -3545,15 +3552,23 @@ func (h *Handler) loadAgentCertPins() {
 }
 
 func (h *Handler) saveAgentCertPin(host string, port int, fp string) {
-	if h.store == nil || host == "" || port <= 0 || fp == "" {
+	if h.store == nil || host == "" || port <= 0 {
 		return
 	}
+	fp = strings.ToLower(strings.TrimSpace(fp))
+	key := strings.ToLower(strings.TrimSpace(host)) + ":" + strconv.Itoa(port)
 	sshclient.SetAgentCertPin(host, port, fp)
+	h.agentPinMu.Lock()
+	defer h.agentPinMu.Unlock()
 	m := map[string]string{}
 	if raw := h.store.GetSetting("agent_cert_pins_json"); raw != "" {
 		_ = json.Unmarshal([]byte(raw), &m)
 	}
-	m[strings.ToLower(strings.TrimSpace(host))+":"+strconv.Itoa(port)] = strings.ToLower(strings.TrimSpace(fp))
+	if fp == "" {
+		delete(m, key)
+	} else {
+		m[key] = fp
+	}
 	if b, err := json.Marshal(m); err == nil {
 		_ = h.store.SetSetting("agent_cert_pins_json", string(b))
 	}
@@ -4498,7 +4513,11 @@ func (h *Handler) runOnServer(srv *db.Server, cmd string, timeout time.Duration)
 func (h *Handler) handleLogout(w http.ResponseWriter, r *http.Request) {
 	user := r.Header.Get("X-MC-User")
 	if user != "" {
-		_ = h.store.BumpTokenVersion(user)
+		if strings.HasPrefix(user, "viewer:") || strings.HasPrefix(user, "operator:") {
+			h.bumpViewerTokenVersion()
+		} else {
+			_ = h.store.BumpTokenVersion(user)
+		}
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"ok": true})
 }
@@ -4535,7 +4554,7 @@ func (h *Handler) handleUpdatePeerAgent(w http.ResponseWriter, r *http.Request) 
 	var res sshclient.Result
 	if srv.AuthMode == "peer" {
 		bgCmd := fmt.Sprintf("nohup bash -c %s >/tmp/mc-agent-upd.log 2>&1 & echo 'Agent v4.1 (Veil) upgrade triggered.'", sshclient.ShQuote(script))
-		res = sshclient.PeerExec(srv.Host, srv.AgentPort, srv.PeerCode, bgCmd, 15*time.Second)
+		res = sshclient.PeerExec(srv.Host, srv.AgentPort, srv.PeerCode, bgCmd, 15*time.Second, h.serverSocksProxy(srv))
 		if res.Err != nil && srv.Password != "" {
 			res = sshclient.Run(h.targetOfSrv(srv), script, 10*time.Second, 45*time.Second)
 		}
@@ -4577,7 +4596,7 @@ func (h *Handler) handleRotatePeerKey(w http.ResponseWriter, r *http.Request) {
 	isIran := srv.Role == "iran" || strings.EqualFold(srv.CountryCode, "IR")
 	script := sshclient.PeerAgentInstallScriptV4(h.masterPublicIP(), h.masterBaseURL(), newCode, srv.PeerCode, agentPort, stCfg.PanelMirrorURL, isIran, false)
 	bgCmd := fmt.Sprintf("nohup bash -c %s >/tmp/mc-agent-rot.log 2>&1 & echo 'ROTATE_STARTED'", sshclient.ShQuote("sleep 1\n"+script))
-	res := sshclient.PeerExec(srv.Host, agentPort, srv.PeerCode, bgCmd, 15*time.Second)
+	res := sshclient.PeerExec(srv.Host, agentPort, srv.PeerCode, bgCmd, 15*time.Second, h.serverSocksProxy(srv))
 	if res.Err != nil {
 		fail(w, http.StatusBadGateway, "failed to reach agent for key rotation: "+res.Err.Error())
 		return
@@ -4619,7 +4638,7 @@ func (h *Handler) handleCanaryAgentRollout(w http.ResponseWriter, r *http.Reques
 	isIranC := canary.Role == "iran" || strings.EqualFold(canary.CountryCode, "IR")
 	cScript := sshclient.PeerAgentInstallScriptV4(h.masterPublicIP(), h.masterBaseURL(), canary.PeerCode, "", canary.AgentPort, stCfg.PanelMirrorURL, isIranC, false)
 	cBg := fmt.Sprintf("nohup bash -c %s >/tmp/mc-agent-upd.log 2>&1 & echo 'CANARY_OK'", sshclient.ShQuote("sleep 1\n"+cScript))
-	if res := sshclient.PeerExec(canary.Host, canary.AgentPort, canary.PeerCode, cBg, 15*time.Second); res.Err != nil {
+	if res := sshclient.PeerExec(canary.Host, canary.AgentPort, canary.PeerCode, cBg, 15*time.Second, h.serverSocksProxy(&canary)); res.Err != nil {
 		fail(w, http.StatusBadGateway, fmt.Sprintf("Canary node %s failed before rollout: %s", canary.Name, res.Err.Error()))
 		return
 	}
@@ -4633,7 +4652,7 @@ func (h *Handler) handleCanaryAgentRollout(w http.ResponseWriter, r *http.Reques
 		isIran := s.Role == "iran" || strings.EqualFold(s.CountryCode, "IR")
 		sc := sshclient.PeerAgentInstallScriptV4(h.masterPublicIP(), h.masterBaseURL(), s.PeerCode, "", s.AgentPort, stCfg.PanelMirrorURL, isIran, false)
 		bg := fmt.Sprintf("nohup bash -c %s >/tmp/mc-agent-upd.log 2>&1 & echo 'OK'", sshclient.ShQuote("sleep 1\n"+sc))
-		if r2 := sshclient.PeerExec(s.Host, s.AgentPort, s.PeerCode, bg, 15*time.Second); r2.Err == nil {
+		if r2 := sshclient.PeerExec(s.Host, s.AgentPort, s.PeerCode, bg, 15*time.Second, h.serverSocksProxy(&s)); r2.Err == nil {
 			updated++
 		}
 	}
@@ -4672,11 +4691,16 @@ func (h *Handler) handleLocalTweak(w http.ResponseWriter, r *http.Request) {
 		cmd = `cat <<'EOF' > /etc/sysctl.d/99-mcontrol-opt.conf
 net.core.default_qdisc=fq
 net.ipv4.tcp_congestion_control=bbr
-net.ipv4.tcp_fastopen=3
+net.ipv4.tcp_fastopen=0
+net.ipv4.tcp_mtu_probing=2
 net.core.somaxconn=65535
 net.ipv4.tcp_max_syn_backlog=65535
-net.core.rmem_max=16777216
-net.core.wmem_max=16777216
+net.core.rmem_default=131072
+net.core.wmem_default=131072
+net.core.rmem_max=8388608
+net.core.wmem_max=8388608
+net.ipv4.tcp_rmem=4096 131072 8388608
+net.ipv4.tcp_wmem=4096 131072 8388608
 net.ipv4.ip_forward=1
 EOF
 sysctl --system >/dev/null 2>&1 || sysctl -p /etc/sysctl.d/99-mcontrol-opt.conf; echo "Master kernel network optimized."`
@@ -4689,7 +4713,9 @@ sysctl --system >/dev/null 2>&1 || sysctl -p /etc/sysctl.d/99-mcontrol-opt.conf;
 		return
 	}
 	log.Printf("master tweak %s by %s", req.Action, r.Header.Get("X-MC-User"))
-	out, err := exec.Command("bash", "-c", cmd).CombinedOutput()
+	ctx, cancel := context.WithTimeout(r.Context(), 60*time.Second)
+	defer cancel()
+	out, err := exec.CommandContext(ctx, "bash", "-c", cmd).CombinedOutput()
 	errStr := ""
 	if err != nil {
 		errStr = err.Error()
@@ -4790,7 +4816,9 @@ fi
 `, sshclient.ShQuote(domain), sshclient.ShQuote(email), sshclient.ShQuote(certPath), sshclient.ShQuote(keyPath))
 
 	log.Printf("issuing Let's Encrypt SSL for %s by %s", domain, r.Header.Get("X-MC-User"))
-	out, err := exec.Command("bash", "-c", script).CombinedOutput()
+	ctx, cancel := context.WithTimeout(r.Context(), 180*time.Second)
+	defer cancel()
+	out, err := exec.CommandContext(ctx, "bash", "-c", script).CombinedOutput()
 	if err != nil {
 		writeJSON(w, http.StatusBadGateway, map[string]any{
 			"ok":     false,

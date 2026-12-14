@@ -246,7 +246,7 @@ window.renderOutboundView = function (root) {
             </label>
             <div class="tx-row" style="gap:5px;">
               <span class="tx-pill ${d > 0 ? 'ok' : (d < 0 ? 'bad' : '')} mono">${d > 0 ? d + 'ms' : (d < 0 ? 'TIMEOUT' : '—')}</span>
-              <button type="button" class="tx-btn xs" onclick="obPingNode('${esc(n.id)}')">⚡</button>
+              <button type="button" class="tx-btn xs" data-node-id="${esc(n.id)}" onclick="obPingNode(this.dataset.nodeId)">⚡</button>
               <button type="button" class="tx-btn xs bad" onclick="obDeleteNode(${idx})">✕</button>
             </div>
           </div>`;
@@ -377,7 +377,7 @@ window.renderDomainsView = function (root) {
     <div class="tx-between" style="margin-bottom:12px; flex-wrap:wrap; gap:8px;">
       <div class="tx-chips">
         <button type="button" class="tx-chip ${!OPS_UI.domZone ? 'active' : ''}" onclick="OPS_UI.domZone=''; renderCurrentView();">${esc(t('all'))} (${records.length})</button>
-        ${zones.map(z => `<button type="button" class="tx-chip ${OPS_UI.domZone === z.id ? 'active' : ''}" onclick="OPS_UI.domZone='${esc(z.id)}'; renderCurrentView();">${esc(z.name)} <span style="opacity:.65;">(${esc(z.provider || 'cf')})</span></button>`).join('')}
+        ${zones.map(z => `<button type="button" class="tx-chip ${OPS_UI.domZone === z.id ? 'active' : ''}" data-zone-id="${esc(z.id)}" onclick="OPS_UI.domZone=this.dataset.zoneId; renderCurrentView();">${esc(z.name)} <span style="opacity:.65;">(${esc(z.provider || 'cf')})</span></button>`).join('')}
       </div>
       <input class="tx-inp" style="width:220px; padding:6px 10px;" value="${esc(OPS_UI.domSearch)}" placeholder="${esc(t('search'))}" oninput="OPS_UI.domSearch=this.value; renderCurrentView();">
     </div>
@@ -388,9 +388,9 @@ window.renderDomainsView = function (root) {
         ${list.length ? list.slice(0, 80).map(rec => `<tr>
           <td class="mono"><b>${esc(rec.name)}</b></td>
           <td><span class="tx-pill sky mono">${esc(rec.type)}</span></td>
-          <td class="mono" style="cursor:pointer;" onclick="copyText('${esc(rec.content)}','Value')">${esc(rec.content)}</td>
+          <td class="mono" style="cursor:pointer;" data-copy="${esc(rec.content)}" data-copy-lbl="Value">${esc(rec.content)}</td>
           <td><span class="tx-pill ${rec.proxied ? 'warn' : ''}">${rec.proxied ? '☁ Proxied' : 'Direct'}</span></td>
-          <td><button type="button" class="tx-btn xs bad" onclick="deleteDnsRec('${esc(rec.zone_id)}','${esc(rec.id)}')">✕</button></td>
+          <td><button type="button" class="tx-btn xs bad" data-zone-id="${esc(rec.zone_id)}" data-rec-id="${esc(rec.id)}" onclick="deleteDnsRec(this.dataset.zoneId, this.dataset.recId)">✕</button></td>
         </tr>`).join('') : `<tr><td colspan="5" style="text-align:center; color:var(--muted); padding:24px;">${esc(config.enabled || config.arvan_enabled ? t('no_data') : 'Configure Cloudflare or ArvanCloud API keys first')}</td></tr>`}
       </tbody>
     </table></div>`;
@@ -512,11 +512,11 @@ window.renderDatacentersView = function (root) {
         </div>
         <strong style="font-size:0.95rem;">${esc(s.name)}</strong>
         <div class="mono" style="font-size:0.74rem; color:var(--muted); margin:5px 0 10px;">${esc(s.ipv4 || '—')} · ${esc(s.region || '')} · ${esc(s.plan || '')}</div>
-        <div class="tx-row" style="gap:5px;">
-          <button type="button" class="tx-btn xs ok" onclick="dcPower('${esc(s.provider)}','${esc(s.id)}','poweron')">▶ On</button>
-          <button type="button" class="tx-btn xs warn" onclick="dcPower('${esc(s.provider)}','${esc(s.id)}','reboot')">↻</button>
-          <button type="button" class="tx-btn xs bad" onclick="dcPower('${esc(s.provider)}','${esc(s.id)}','poweroff')">■ Off</button>
-          ${s.ipv4 ? `<button type="button" class="tx-btn xs pri" onclick="dcImportNode('${esc(s.provider)}','${esc(s.name)}','${esc(s.ipv4)}','${esc(s.region || '')}')">+ Import</button>` : ''}
+        <div class="tx-row" style="gap:5px;" data-provider="${esc(s.provider)}" data-srv-id="${esc(s.id)}" data-srv-name="${esc(s.name)}" data-ipv4="${esc(s.ipv4 || '')}" data-region="${esc(s.region || '')}">
+          <button type="button" class="tx-btn xs ok" onclick="const d=this.parentElement.dataset; dcPower(d.provider, d.srvId, 'poweron')">▶ On</button>
+          <button type="button" class="tx-btn xs warn" onclick="const d=this.parentElement.dataset; dcPower(d.provider, d.srvId, 'reboot')">↻</button>
+          <button type="button" class="tx-btn xs bad" onclick="const d=this.parentElement.dataset; dcPower(d.provider, d.srvId, 'poweroff')">■ Off</button>
+          ${s.ipv4 ? `<button type="button" class="tx-btn xs pri" onclick="const d=this.parentElement.dataset; dcImportNode(d.provider, d.srvName, d.ipv4, d.region)">+ Import</button>` : ''}
         </div>
       </div>`).join('')}</div>` : `<div class="tx-empty">No cloud VMs found. Configure Datacenter API Keys or refresh.</div>`}`;
 };
@@ -668,12 +668,12 @@ window.renderTerminalView = function (root) {
               const isDir = !!(it.is_dir || it.type === 'dir');
               const fPath = it.path || ((OPS_UI.fmPath.replace(/\/+$/, '') || '') + '/' + it.name);
               return `
-              <div class="tx-fm-row">
-                <span class="mono" style="cursor:pointer; font-weight:700;" onclick="${isDir ? `OPS_UI.fmPath='${esc(fPath)}'; fmListFiles();` : `fmReadEdit('${esc(fPath)}')`}">${isDir ? '📁' : '📄'} ${esc(it.name)}</span>
+              <div class="tx-fm-row" data-path="${esc(fPath)}" data-name="${esc(it.name)}">
+                <span class="mono" style="cursor:pointer; font-weight:700;" onclick="const p=this.parentElement.dataset.path; ${isDir ? 'OPS_UI.fmPath=p; fmListFiles();' : 'fmReadEdit(p)'}">${isDir ? '📁' : '📄'} ${esc(it.name)}</span>
                 <div class="tx-row" style="gap:4px;">
                   <span class="mono" style="color:var(--muted); font-size:0.7rem;">${isDir ? '' : fmtBytes(it.size)}</span>
-                  ${!isDir ? `<button type="button" class="tx-btn xs" onclick="fmDownloadOne('${esc(fPath)}','${esc(it.name)}')">⬇</button>` : ''}
-                  <button type="button" class="tx-btn xs bad" onclick="fmDeleteOne('${esc(fPath)}')">✕</button>
+                  ${!isDir ? `<button type="button" class="tx-btn xs" onclick="const d=this.closest('.tx-fm-row').dataset; fmDownloadOne(d.path, d.name)">⬇</button>` : ''}
+                  <button type="button" class="tx-btn xs bad" onclick="fmDeleteOne(this.closest('.tx-fm-row').dataset.path)">✕</button>
                 </div>
               </div>`;
             }).join('') || '<div class="tx-empty" style="padding:18px;">Click Go to load directory...</div>'}
@@ -887,10 +887,10 @@ window.renderAutomationView = function (root) {
         ${OPS_UI.storageFiles.map(f => `
           <div class="tx-between" style="padding:6px 0; border-bottom:1px solid var(--border); font-size:0.78rem;">
             <span class="mono">${f.is_dir ? '📁' : '📄'} <b>${esc(f.name)}</b> <span style="color:var(--muted);">(${fmtBytes(f.size)})</span></span>
-            <div class="tx-row" style="gap:4px;">
-              <button type="button" class="tx-btn xs ok" onclick="sbPushModal('${esc(f.name)}')">📤 Push</button>
-              <button type="button" class="tx-btn xs" onclick="apiDownload('api/storage-box/download?name='+encodeURIComponent('${esc(f.name)}'),'${esc(f.name)}')">⬇</button>
-              <button type="button" class="tx-btn xs bad" onclick="sbDeleteFile('${esc(f.name)}')">✕</button>
+            <div class="tx-row" style="gap:4px;" data-fname="${esc(f.name)}">
+              <button type="button" class="tx-btn xs ok" onclick="sbPushModal(this.parentElement.dataset.fname)">📤 Push</button>
+              <button type="button" class="tx-btn xs" onclick="const n=this.parentElement.dataset.fname; apiDownload('api/storage-box/download?name='+encodeURIComponent(n), n)">⬇</button>
+              <button type="button" class="tx-btn xs bad" onclick="sbDeleteFile(this.parentElement.dataset.fname)">✕</button>
             </div>
           </div>`).join('') || `<div class="tx-empty">${esc(t('no_data'))}</div>`}
       </div>
@@ -944,7 +944,7 @@ function sbPushModal(file) {
   openModal('Push File to Node', `
     <div class="tx-field"><label>Server</label><select id="sbp-s" class="tx-sel">${TX.servers.map(s => `<option value="${s.id}">${esc(s.name)}</option>`).join('')}</select></div>
     <div class="tx-field"><label>Dest Dir</label><input id="sbp-d" class="tx-inp mono" value="/root"></div>`,
-    `<button type="button" class="tx-btn sm" onclick="closeModal()">${esc(t('cancel'))}</button><button type="button" class="tx-btn sm pri" onclick="doSbPush('${esc(file)}')">Push</button>`, 'sm');
+    `<button type="button" class="tx-btn sm" onclick="closeModal()">${esc(t('cancel'))}</button><button type="button" class="tx-btn sm pri" data-fname="${esc(file)}" onclick="doSbPush(this.dataset.fname)">Push</button>`, 'sm');
 }
 async function doSbPush(file) {
   const r = await api('api/storage-box/push', 'POST', { files: [file], server_ids: [parseInt($('sbp-s').value || '0', 10)], dest_dir: $('sbp-d').value.trim() || '/root' }, 60000);
