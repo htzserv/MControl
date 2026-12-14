@@ -2600,7 +2600,7 @@ body[data-navx="top"] .ver-bubble {
   background: #5cdd8b; color: #07130d; border-color: #5cdd8b;
 }
 .kuma-shell {
-  display: grid; grid-template-columns: 340px minmax(0, 1fr);
+  display: grid; grid-template-columns: 365px minmax(0, 1fr);
   gap: 16px; align-items: start;
 }
 @media (max-width: 960px) {
@@ -2761,6 +2761,131 @@ body[data-navx="top"] .ver-bubble {
 .kuma-chart-card {
   background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 14px 16px;
 }
+
+/* ═══ CLEAN 3-DOT ROUND MENU & NEW TUNNEL CHOOSER POPOVER ═══ */
+.mc-pop-wrap { position: relative; display: inline-flex; align-items: center; }
+.mc-more-btn {
+  width: 34px; height: 34px; border-radius: 50%;
+  display: inline-flex; align-items: center; justify-content: center;
+  background: color-mix(in srgb, var(--surface) 82%, var(--card));
+  color: var(--text); border: 1px solid var(--border);
+  cursor: pointer; transition: border-color .15s, background .15s, transform .12s;
+  padding: 0; flex-shrink: 0;
+}
+.mc-more-btn:hover, .mc-more-btn[aria-expanded="true"] {
+  border-color: var(--accent); background: color-mix(in srgb, var(--accent) 14%, var(--surface));
+}
+.mc-more-btn svg { width: 17px; height: 17px; }
+.mc-more-pop {
+  display: none; position: absolute; top: calc(100% + 8px); inset-inline-end: 0;
+  min-width: 230px; z-index: 980;
+  background: color-mix(in srgb, var(--card) 96%, #05080f);
+  border: 1px solid color-mix(in srgb, var(--accent) 30%, var(--border));
+  border-radius: 14px; padding: 6px;
+  box-shadow: 0 18px 42px -12px rgba(0,0,0,.65);
+  backdrop-filter: blur(16px);
+}
+.mc-more-pop.open { display: flex; flex-direction: column; gap: 2px; }
+.mc-more-pop.align-start { inset-inline-end: auto; inset-inline-start: 0; min-width: 265px; }
+.mc-more-item {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  width: 100%; text-align: start; padding: 8px 11px; border-radius: 9px;
+  background: transparent; border: none; color: var(--text);
+  font-size: .8rem; font-weight: 600; cursor: pointer;
+  transition: background .12s, color .12s;
+}
+.mc-more-item:hover { background: color-mix(in srgb, var(--accent) 14%, transparent); }
+.mc-more-item-l { display: inline-flex; align-items: center; gap: 8px; min-width: 0; }
+.mc-more-item-sub { display: block; font-size: .69rem; font-weight: 500; color: var(--muted); margin-top: 2px; }
+.mc-more-sep { height: 1px; background: var(--border); margin: 4px 6px; opacity: .7; }
+.mc-more-choice {
+  display: flex; align-items: flex-start; gap: 10px;
+  width: 100%; text-align: start; padding: 10px 12px; border-radius: 10px;
+  background: transparent; border: 1px solid transparent; color: var(--text);
+  cursor: pointer; transition: background .14s, border-color .14s;
+}
+.mc-more-choice:hover {
+  background: color-mix(in srgb, var(--accent) 12%, var(--surface));
+  border-color: color-mix(in srgb, var(--accent) 42%, var(--border));
+}
+.mc-more-choice-ic {
+  width: 32px; height: 32px; border-radius: 9px; flex-shrink: 0;
+  display: inline-flex; align-items: center; justify-content: center; font-size: 1rem;
+  background: color-mix(in srgb, var(--accent) 15%, var(--surface));
+}
+.mc-more-choice-ic.is-smart { background: rgba(92,221,139,.18); color: #5cdd8b; }
+
+/* ═══ UPTIME MONITOR THEMES APPLIED TO KUMA LAYOUT ═══ */
+body[data-uptime="neon"] .kuma-sidebar,
+body[data-uptime="neon"] .kuma-qs-card,
+body[data-uptime="neon"] .kuma-events-card,
+body[data-uptime="neon"] .kuma-hb-card,
+body[data-uptime="neon"] .kuma-stat-box,
+body[data-uptime="neon"] .kuma-chart-card {
+  border-color: rgba(34,211,238,.36);
+  box-shadow: 0 0 22px -10px rgba(34,211,238,.45);
+}
+body[data-uptime="neon"] .kuma-hb-bar.up { background: #22d3ee; box-shadow: 0 0 8px rgba(34,211,238,.8); }
+body[data-uptime="neon"] .kuma-hb-bar.warn { background: #facc15; box-shadow: 0 0 8px rgba(250,204,21,.8); }
+body[data-uptime="neon"] .kuma-hb-bar.down { background: #f43f5e; box-shadow: 0 0 9px rgba(244,63,94,.85); }
+body[data-uptime="neon"] .kuma-pct-pill.up { background: #22d3ee; color: #05131a; }
+
+body[data-uptime="dots"] .kuma-mini-hb { gap: 3px; }
+body[data-uptime="dots"] .kuma-hb-bar { width: 6px; height: 6px; border-radius: 50%; }
+body[data-uptime="dots"] .kuma-hb-large .kuma-hb-bar { flex: 0 0 11px; height: 11px; border-radius: 50%; }
+body[data-uptime="dots"] .kuma-hb-bar.up { box-shadow: 0 0 7px rgba(92,221,139,.7); }
+body[data-uptime="dots"] .kuma-hb-bar.down { box-shadow: 0 0 7px rgba(220,53,69,.8); }
+
+body[data-uptime="prism"] .kuma-item { border-radius: 14px; }
+body[data-uptime="prism"] .kuma-hb-bar { border-radius: 999px; }
+body[data-uptime="prism"] .kuma-hb-bar.up { background: linear-gradient(180deg, #34d399, #10b981); }
+body[data-uptime="prism"] .kuma-hb-bar.down { background: linear-gradient(180deg, #fb7185, #e11d48); }
+
+body[data-uptime="noc"] .kuma-sidebar,
+body[data-uptime="noc"] .kuma-qs-card,
+body[data-uptime="noc"] .kuma-events-card,
+body[data-uptime="noc"] .kuma-hb-card,
+body[data-uptime="noc"] .kuma-stat-box,
+body[data-uptime="noc"] .kuma-chart-card {
+  border-radius: 4px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  border-color: rgba(74,222,128,.32);
+}
+body[data-uptime="noc"] .kuma-hb-bar { border-radius: 1px; }
+body[data-uptime="noc"] .kuma-pct-pill { border-radius: 3px; }
+
+body[data-uptime="ledger"] .kuma-item {
+  border-radius: 0; border-bottom: 1px solid var(--border); padding: 7px 8px;
+}
+body[data-uptime="ledger"] .kuma-mini-hb { height: 7px; }
+body[data-uptime="ledger"] .kuma-hb-large { height: 12px; }
+
+body[data-uptime="mosaic"] .kuma-hb-large {
+  display: grid; grid-template-columns: repeat(15, minmax(0, 1fr)); gap: 4px; height: auto;
+}
+body[data-uptime="mosaic"] .kuma-hb-large .kuma-hb-bar { height: 14px; border-radius: 3px; }
+
+body[data-uptime="grid"] .kuma-shell,
+body[data-uptime="wall"] .kuma-shell { grid-template-columns: 1fr; }
+body[data-uptime="grid"] #tab-monitor .kuma-list,
+body[data-uptime="wall"] #tab-monitor .kuma-list {
+  display: grid !important; grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  gap: 8px; max-height: none;
+}
+@media (max-width: 820px) {
+  body[data-uptime="grid"] #tab-monitor .kuma-list,
+  body[data-uptime="wall"] #tab-monitor .kuma-list { grid-template-columns: 1fr !important; }
+}
+body[data-uptime="grid"] .kuma-item,
+body[data-uptime="wall"] .kuma-item {
+  border: 1px solid var(--border); background: color-mix(in srgb, var(--surface) 45%, var(--card));
+}
+
+body[data-beat="dots"] .kuma-hb-bar { width: 6px; height: 6px; border-radius: 50%; }
+body[data-beat="line"] .kuma-mini-hb { height: 6px; }
+body[data-beat="line"] .kuma-hb-large { height: 10px; }
+body[data-beat="block"] .kuma-hb-bar { border-radius: 2px; }
+body[data-beat="led"] .kuma-hb-bar.up { box-shadow: 0 0 7px rgba(92,221,139,.75); }
+body[data-beat="led"] .kuma-hb-bar.down { box-shadow: 0 0 7px rgba(220,53,69,.8); }
 
 /* ── Eco / Low-Power Mode (Disables heavy blur, glows & continuous animations) ── */
 body[data-eco="1"], body[data-eco="1"] *, body[data-eco="1"] *::before, body[data-eco="1"] *::after {
@@ -16454,19 +16579,48 @@ body[dir="rtl"] .ncm-switch.on::after {
 
     <!-- TUNNELS (Phase 2 Unified Tunnel Manager) -->
     <section id="tab-tunnels" class="page">
-      <div class="toolbar">
-        <div class="flexw">
-          <button type="button" class="mc-mini-btn" id="btn-sort-tunnels" title="Sort" onclick="openMiniPop(event, 'tunnels', 'sort', this)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M6 12h12"/><path d="M10 18h4"/></svg></button>
-          <button type="button" class="mc-mini-btn" id="btn-tun-notify" title="Browser tunnel alerts" onclick="toggleTunBrowserNotify()"></button>
-          <button type="button" class="btn btn-ghost srv-dd-btn" id="btn-tun-top-tools" onclick="openTunTopToolsMenu(event, this)"><span class="mc-vi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg></span> Tools <span class="dd-caret">▾</span></button>
-          <button type="button" class="btn btn-ok" id="btn-tun-healer" onclick="openTunnelHealerModal()" title="Automatic Tunnel Healer (Restart DISCONNECTED / Scheduled)"><span class="mc-vi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="M9 12l2 2 4-4"/></svg></span> <span id="btn-tun-healer-lbl">Healer: ON</span></button>
-          <button class="btn btn-ok" id="btn-open-m4-smart" onclick="openM4SmartModal()"><span class="mc-vi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="2"/><rect x="9" y="9" width="6" height="6"/><line x1="9" y1="1" x2="9" y2="4"/><line x1="15" y1="1" x2="15" y2="4"/><line x1="9" y1="20" x2="9" y2="23"/><line x1="15" y1="20" x2="15" y2="23"/><line x1="20" y1="9" x2="23" y2="9"/><line x1="20" y1="14" x2="23" y2="14"/><line x1="1" y1="9" x2="4" y2="9"/><line x1="1" y1="14" x2="4" y2="14"/></svg></span> Smart Tunnel</button>
-          <button class="btn btn-warn" id="btn-open-msmart" onclick="openMSmartModal()"><span class="mc-vi is-accent" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg></span> MSmart Benchmark</button>
-          <button class="btn btn-ghost" onclick="loadTunnels()">Refresh</button>
-          <button class="btn btn-sky" onclick="openNewTunnelModal()">+ New Tunnel</button>
-          <button type="button" class="mc-mini-btn" id="btn-view-tunnels" title="View Layout (1–4)" onclick="openMiniPop(event, 'tunnels', 'view', this)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg></button>
-          <button type="button" class="btn btn-ghost mc-help-btn" title="Open documentation guide" onclick="openContextDocs('tunnels')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg><span class="mc-help-lbl">Help</span></button>
-          <button type="button" class="btn btn-ghost btn-sm tab-cfg-btn" title="Tab Settings" onclick="openTabSettings('tunnels')"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/></svg></button>
+      <div class="toolbar" style="justify-content:flex-end;">
+        <div class="flexw" style="gap:8px; align-items:center;">
+          <div class="mc-pop-wrap">
+            <button type="button" class="btn btn-sky" data-mc-pop-btn aria-expanded="false" aria-controls="tun-create-pop" onclick="toggleMcMorePop(event, 'tun-create-pop', this)">+ New Tunnel ▾</button>
+            <div class="mc-more-pop" id="tun-create-pop" style="min-width:270px;">
+              <button type="button" class="mc-more-choice" onclick="closeMcMorePops(); openM4SmartModal()">
+                <span class="mc-more-choice-ic is-smart">🧠</span>
+                <span>
+                  <strong id="btn-open-m4-smart" style="display:block; font-size:.83rem;">Smart Tunnel</strong>
+                  <span class="mc-more-item-sub">Auto-benchmark &amp; pick fastest protocol (&lt;60s)</span>
+                </span>
+              </button>
+              <button type="button" class="mc-more-choice" onclick="closeMcMorePops(); openNewTunnelModal()">
+                <span class="mc-more-choice-ic">🛠</span>
+                <span>
+                  <strong style="display:block; font-size:.83rem;">Manual Tunnel</strong>
+                  <span class="mc-more-item-sub">Choose engine, transport &amp; ports manually</span>
+                </span>
+              </button>
+            </div>
+          </div>
+          <button type="button" class="btn btn-ghost" onclick="loadTunnels()">↻ Refresh</button>
+          <div class="mc-pop-wrap">
+            <button type="button" class="mc-more-btn" id="btn-tun-more" aria-expanded="false" aria-controls="tun-more-pop" title="Tools &amp; Settings" onclick="toggleMcMorePop(event, 'tun-more-pop', this)">
+              <svg viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg>
+            </button>
+            <div class="mc-more-pop" id="tun-more-pop" style="min-width:245px;">
+              <button type="button" class="mc-more-item" id="btn-tun-healer" onclick="closeMcMorePops(); openTunnelHealerModal()"><span class="mc-more-item-l">🛡️ <span id="btn-tun-healer-lbl">Healer: ON</span></span></button>
+              <button type="button" class="mc-more-item" id="btn-open-msmart" onclick="closeMcMorePops(); openMSmartModal()"><span class="mc-more-item-l">⚡ MSmart Benchmark</span></button>
+              <div class="mc-more-sep"></div>
+              <button type="button" class="mc-more-item" onclick="closeMcMorePops(); openTopologyModal()"><span class="mc-more-item-l">🗺 Topology Map</span></button>
+              <button type="button" class="mc-more-item" onclick="closeMcMorePops(); openEdgeScanModal()"><span class="mc-more-item-l">🌐 Clean IP Scanner</span></button>
+              <button type="button" class="mc-more-item" onclick="closeMcMorePops(); openMatrixModal()"><span class="mc-more-item-l">📡 v4 / v6 Matrix</span></button>
+              <button type="button" class="mc-more-item" onclick="closeMcMorePops(); toggleTunResultBoxQuick()"><span class="mc-more-item-l">📟 Toggle Result Box</span></button>
+              <div class="mc-more-sep"></div>
+              <button type="button" class="mc-more-item" id="btn-sort-tunnels" onclick="closeMcMorePops(); openMiniPop(event, 'tunnels', 'sort', $('btn-tun-more'))"><span class="mc-more-item-l">↕ Sort Tunnels</span></button>
+              <button type="button" class="mc-more-item" id="btn-view-tunnels" onclick="closeMcMorePops(); openMiniPop(event, 'tunnels', 'view', $('btn-tun-more'))"><span class="mc-more-item-l">▦ View Layout (1–4)</span></button>
+              <button type="button" class="mc-more-item" id="btn-tun-notify" onclick="closeMcMorePops(); toggleTunBrowserNotify()"><span class="mc-more-item-l">🔔 Browser Tunnel Alerts</span></button>
+              <button type="button" class="mc-more-item" onclick="closeMcMorePops(); openTabSettings('tunnels')"><span class="mc-more-item-l">⚙️ Tab Settings</span></button>
+              <button type="button" class="mc-more-item" onclick="closeMcMorePops(); openContextDocs('tunnels')"><span class="mc-more-item-l">❓ Help</span></button>
+            </div>
+          </div>
         </div>
       </div>
 
@@ -16952,12 +17106,21 @@ body[dir="rtl"] .ncm-switch.on::after {
           <button type="button" class="kuma-dash-btn is-active" id="kuma-btn-dash" onclick="showKumaDashboard()">Dashboard</button>
         </div>
         <div class="kuma-topbar-right">
-          <button type="button" class="btn btn-ghost btn-sm" onclick="openMonConfigModal()"><span class="mc-vi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg></span> Status Pages &amp; Bot</button>
-          <button type="button" class="btn btn-ghost btn-sm" id="btn-mon-import-srvs" onclick="importAllServersToMonitor()">+ Import Servers</button>
-          <button type="button" class="btn btn-ghost btn-sm" id="btn-mon-import-tuns" onclick="importAllTunnelsToMonitor()">+ Import Tunnels</button>
-          <button type="button" class="btn btn-ghost btn-sm" id="btn-desk-alerts" onclick="toggleDesktopAlerts()">Desktop Alerts</button>
-          <button type="button" class="btn btn-ghost btn-sm" onclick="toggleMonThemeBar()">Theme</button>
           <button type="button" class="btn btn-ghost btn-sm" onclick="loadMonitorsTab()">↻ Refresh</button>
+          <div class="mc-pop-wrap">
+            <button type="button" class="mc-more-btn" id="btn-mon-more" aria-expanded="false" aria-controls="mon-more-pop" title="More options" onclick="toggleMcMorePop(event, 'mon-more-pop', this)">
+              <svg viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg>
+            </button>
+            <div class="mc-more-pop" id="mon-more-pop">
+              <button type="button" class="mc-more-item" onclick="closeMcMorePops(); openMonConfigModal()"><span class="mc-more-item-l">🔔 Status Pages &amp; Bot</span></button>
+              <button type="button" class="mc-more-item" id="btn-mon-import-srvs" onclick="closeMcMorePops(); importAllServersToMonitor()"><span class="mc-more-item-l">🖥️ + Import Servers</span></button>
+              <button type="button" class="mc-more-item" id="btn-mon-import-tuns" onclick="closeMcMorePops(); importAllTunnelsToMonitor()"><span class="mc-more-item-l">🔗 + Import Tunnels</span></button>
+              <div class="mc-more-sep"></div>
+              <button type="button" class="mc-more-item" id="btn-desk-alerts" onclick="closeMcMorePops(); toggleDesktopAlerts()"><span class="mc-more-item-l">📣 Desktop Alerts</span></button>
+              <button type="button" class="mc-more-item" aria-controls="mon-theme-bar" aria-expanded="false" onclick="closeMcMorePops(); toggleMonThemeBar()"><span class="mc-more-item-l">🎨 Uptime Theme</span></button>
+              <button type="button" class="mc-more-item" onclick="closeMcMorePops(); openContextDocs('monitor')"><span class="mc-more-item-l">❓ Help</span></button>
+            </div>
+          </div>
         </div>
       </div>
 
@@ -21430,6 +21593,9 @@ function refreshMonitorVisuals() {
   const view = document.body.dataset.uptime;
   const preview = $('studio-monitor-visual');
   if (preview) preview.innerHTML = monitorVisual(monitorSample,view);
+  if (typeof renderKumaMonitorUI === 'function' && $('tab-monitor')) {
+    renderKumaMonitorUI();
+  }
   const boxes = document.querySelectorAll('#mon-list [data-mon-visual]');
   if (!boxes.length) return;
   const byId = new Map(MONITORS.map(m=>[String(m.id),m]));
@@ -31240,8 +31406,8 @@ function renderKumaMonitorUI() {
       const isEn = m.enabled !== false;
       const pctCls = !isEn ? 'paused' : (m.status === 'up' ? 'up' : (m.status === 'down' ? 'down' : 'pending'));
       const pctVal = (m.uptime_24h !== undefined && m.uptime_24h !== null) ? Number(m.uptime_24h).toFixed(m.uptime_24h === 100 ? 0 : 1) + '%' : '100%';
-      const beats = (m.beats || []).slice(-20);
-      const pad = Math.max(0, 20 - beats.length);
+      const beats = (m.beats || []).slice(-15);
+      const pad = Math.max(0, 15 - beats.length);
       const miniBars = '<div class="kuma-hb-bar"></div>'.repeat(pad) + beats.map(b =>
         `<div class="kuma-hb-bar ${esc(b.status)}" title="${new Date(b.created_at * 1000).toLocaleTimeString()} · ${b.latency_ms}ms"></div>`
       ).join('');
@@ -31322,6 +31488,8 @@ function renderKumaMonitorUI() {
           <span style="font-size:.78rem;color:var(--muted);">Check every <b>${sel.interval_sec}s</b> · Retries: <b>${sel.retries}</b> · via <b>${esc(formatProbeLabel(sel.probe_from || 'master'))}</b></span>
           <span class="kuma-pct-pill ${stPillCls}" style="font-size:.82rem;padding:4px 14px;">${esc(stTxt)}</span>
         </div>
+        ${(document.body.dataset.uptime === 'orbit' && typeof uptimeRing === 'function') ? `<div style="display:flex;justify-content:center;margin-bottom:10px;">${uptimeRing(sel.uptime_24h)}</div>` : ''}
+        ${(typeof monitorVisual === 'function' && monitorVisual(sel, document.body.dataset.uptime)) ? `<div class="mon-visual" style="margin-bottom:10px;">${monitorVisual(sel, document.body.dataset.uptime)}</div>` : ''}
         <div class="kuma-hb-large">${largeBars}</div>
         <div style="display:flex;justify-content:space-between;font-size:.72rem;color:var(--muted);">
           <span>${beats.length} heartbeats</span>
@@ -32665,10 +32833,50 @@ function fmCloseEditor() {
   if ($('fm-split')) $('fm-split').classList.remove('has-editor');
 }
 function toggleMonThemeBar() {
-  const shown=$('mon-theme-bar').classList.toggle('show');
-  document.querySelector('[aria-controls="mon-theme-bar"]').setAttribute('aria-expanded',String(shown));
-  if(shown) renderStudio();
+  const bar = $('mon-theme-bar');
+  if (!bar) return;
+  const shown = bar.classList.toggle('show');
+  const trg = document.querySelector('[aria-controls="mon-theme-bar"]');
+  if (trg) trg.setAttribute('aria-expanded', String(shown));
+  if (shown) renderStudio();
 }
+
+function toggleTunResultBoxQuick() {
+  const fa = (typeof lang !== 'undefined' && lang === 'fa');
+  const cur = (typeof TAB_PREFS !== 'undefined' && TAB_PREFS.tun_result === true);
+  if (typeof setTabPref === 'function') setTabPref('tun_result', !cur);
+  if (!cur && $('tun-term-card')) {
+    $('tun-term-card').style.display = 'block';
+    if ($('tun-term') && !$('tun-term').textContent.trim()) {
+      $('tun-term').textContent = fa ? 'آماده — خروجی دستورات تانل اینجا نمایش داده می‌شود.' : 'Ready — tunnel command & deploy output will appear here.';
+    }
+  } else if (cur && $('tun-term-card')) {
+    $('tun-term-card').style.display = 'none';
+  }
+  toast(!cur ? (fa ? '📟 کادر خروجی Result فعال شد' : '📟 Tunnel Result box enabled') : (fa ? '📟 کادر خروجی Result مخفی شد' : '📟 Tunnel Result box hidden'));
+}
+
+function closeMcMorePops() {
+  document.querySelectorAll('.mc-more-pop.open').forEach(el => el.classList.remove('open'));
+  document.querySelectorAll('.mc-more-btn[aria-expanded="true"], [data-mc-pop-btn][aria-expanded="true"]').forEach(b => b.setAttribute('aria-expanded', 'false'));
+}
+function toggleMcMorePop(ev, popId, btn) {
+  if (ev) ev.stopPropagation();
+  const pop = $(popId);
+  if (!pop) return;
+  const wasOpen = pop.classList.contains('open');
+  closeMcMorePops();
+  if (!wasOpen) {
+    pop.classList.add('open');
+    if (btn) btn.setAttribute('aria-expanded', 'true');
+  }
+}
+document.addEventListener('click', (ev) => {
+  if (!ev.target.closest('.mc-pop-wrap')) closeMcMorePops();
+});
+document.addEventListener('keydown', (ev) => {
+  if (ev.key === 'Escape') closeMcMorePops();
+});
 
 /* ═══════════════ MDesign Pro: 12 Curated Presets, Eco Mode, Share Code & DB Sync ═══════════════ */
 const MC_CURATED_PRESETS = [
@@ -42136,6 +42344,12 @@ function mcSyncTunNotifyBtn() {
     : (floatOn
         ? (fa ? 'اعلان شناور تانل‌ها روشن — کلیک برای فعال‌سازی نوتیفیکیشن مرورگر' : 'Tunnel Panel Alerts ON — click to enable Browser OS Notifications')
         : (fa ? 'اعلان تانل‌ها خاموش — کلیک برای فعال‌سازی' : 'Tunnel Alerts OFF — click to enable'));
+  if (btn.classList.contains('mc-more-item')) {
+    const stLbl = fullOn ? 'ON' : (floatOn ? 'PANEL' : 'OFF');
+    const stCol = fullOn ? '#5cdd8b' : (floatOn ? '#facc15' : 'var(--muted)');
+    btn.innerHTML = `<span class="mc-more-item-l">🔔 ${fa ? 'اعلان مرورگر تانل‌ها' : 'Browser Tunnel Alerts'}</span><span class="kuma-type-tag" style="color:${stCol};">${stLbl}</span>`;
+    return;
+  }
   btn.innerHTML = fullOn
     ? '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/><circle cx="19" cy="5" r="2.8" fill="#10b981" stroke="none"/></svg>'
     : (floatOn
