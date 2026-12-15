@@ -12,6 +12,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -29,8 +30,9 @@ type certIssueJob struct {
 	OK          bool     `json:"ok"`
 	Error       string   `json:"error,omitempty"`
 	Log         string   `json:"log,omitempty"`
-	Files       []string `json:"files,omitempty"`
-	CertDir     string   `json:"cert_dir,omitempty"`
+	Files          []string `json:"files,omitempty"`
+	CertDir        string   `json:"cert_dir,omitempty"`
+	StorageBoxPath string   `json:"storage_box_path,omitempty"`
 	StartedAt   int64    `json:"started_at"`
 	UpdatedAt   int64    `json:"updated_at"`
 }
@@ -88,7 +90,9 @@ func (h *Handler) outboundProxyActive() (bool, string) {
 	if !cfg.Enabled || cfg.ActiveNodeID == "" {
 		return false, ""
 	}
-	out, err := exec.Command("systemctl", "is-active", outboundUnit).Output()
+	sCtx, sCancel := context.WithTimeout(context.Background(), 5*time.Second)
+	out, err := exec.CommandContext(sCtx, "systemctl", "is-active", outboundUnit).Output()
+	sCancel()
 	if err != nil || strings.TrimSpace(string(out)) != "active" {
 		return false, ""
 	}
@@ -158,6 +162,14 @@ func (h *Handler) handleCertDownloadZip(w http.ResponseWriter, r *http.Request) 
 	dir := certBundleDir(dom)
 	entries, err := os.ReadDir(dir)
 	if err != nil || len(entries) == 0 {
+		sbCertDir := filepath.Join(h.storageBoxDir(), "cert", dom)
+		if sbEnts, sbErr := os.ReadDir(sbCertDir); sbErr == nil && len(sbEnts) > 0 {
+			dir = sbCertDir
+			entries = sbEnts
+			err = nil
+		}
+	}
+	if err != nil || len(entries) == 0 {
 		fail(w, http.StatusNotFound, "certificate files not found for "+dom)
 		return
 	}
@@ -189,6 +201,8 @@ func (h *Handler) handleCertDownloadZip(w http.ResponseWriter, r *http.Request) 
 
 	w.Header().Set("Content-Type", "application/zip")
 	w.Header().Set("Content-Disposition", fmt.Sprintf(`attachment; filename="%s-cert.zip"`, dom))
+	w.Header().Set("Content-Length", strconv.Itoa(buf.Len()))
+	w.Header().Set("Cache-Control", "no-store")
 	w.Header().Set("X-Content-Type-Options", "nosniff")
 	w.WriteHeader(http.StatusOK)
 	_, _ = w.Write(buf.Bytes())
@@ -238,6 +252,7 @@ func (h *Handler) runMasterCertIssue(domain, email, mode string, forceOutbound b
 			certJobCur.OK = ok
 			certJobCur.Error = errMsg
 			certJobCur.CertDir = certBundleDir(domain)
+			certJobCur.StorageBoxPath = "cert/" + filepath.Base(certBundleDir(domain))
 			certJobCur.Files = listCertBundleFiles(domain)
 			certJobCur.UpdatedAt = time.Now().Unix()
 		}
@@ -672,5 +687,10 @@ func (h *Handler) finalizeCertBundle(domain string) error {
 	_ = os.WriteFile(filepath.Join(dstDir, "fullchain.pem"), certPEM, 0644)
 	_ = os.WriteFile(filepath.Join(dstDir, "cert.pem"), certPEM, 0644)
 	_ = os.WriteFile(filepath.Join(dstDir, "privkey.pem"), keyPEM, 0600)
+	if sbRel, sbErr := h.exportCertToStorageBox(domain, certPEM, keyPEM); sbErr != nil {
+		setCertJobLog("[storage-box] Warning: failed to mirror certificate folder: " + sbErr.Error())
+	} else if sbRel != "" {
+		setCertJobLog("[storage-box] Saved certificate folder to Master Storage Box: " + sbRel + "/")
+	}
 	return nil
 }

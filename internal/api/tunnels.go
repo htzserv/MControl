@@ -1291,9 +1291,12 @@ print("SPEED={:.2f}".format(mbps))
 	ptTag := fmt.Sprintf("mc_pt_%d", testID)
 	sinkPidFile := fmt.Sprintf("/tmp/mc-ptsink-%d-%d.pid", testID, seq)
 
-	cleanupSide := fmt.Sprintf(`if [ -f %s ]; then kill $(cat %s) 2>/dev/null || true; rm -f %s; fi
+	cleanupSide := fmt.Sprintf(`if [ -f %s ]; then kill -9 $(cat %s) 2>/dev/null || true; rm -f %s; fi
 systemctl stop %s.service 2>/dev/null || true
-rm -f /etc/systemd/system/%s.service /etc/mcontrol/tunnels/%s[.-]* 2>/dev/null || true
+systemctl kill -s SIGKILL %s.service 2>/dev/null || true
+rm -f /etc/systemd/system/%s.service /etc/mcontrol/tunnels/%s[._-]* 2>/dev/null || true
+systemctl daemon-reload 2>/dev/null || true
+systemctl reset-failed %s.service 2>/dev/null || true
 ip link del %s 2>/dev/null || true
 ip tunnel del %s 2>/dev/null || true
 ip link del %s 2>/dev/null || true
@@ -1307,7 +1310,7 @@ for tbl in nat raw mangle filter; do
     fi
   done
 done`,
-		sinkPidFile, sinkPidFile, sinkPidFile, testUnit, testUnit, testUnit, testIf, testIf, testSit, testSit, testID, testTag, ptTag, testTag, ptTag)
+		sinkPidFile, sinkPidFile, sinkPidFile, testUnit, testUnit, testUnit, testUnit, testUnit, testIf, testIf, testSit, testSit, testID, testTag, ptTag, testTag, ptTag)
 
 	cleanupNow := func() {
 		go func() {
@@ -2221,17 +2224,6 @@ func (h *Handler) handleCreateTunnel(w http.ResponseWriter, r *http.Request) {
 				checkPorts = append(checkPorts, req.TunnelPort)
 			}
 			if liveBusy := h.probeBusyListeningPorts(iranSrv, checkPorts); len(liveBusy) > 0 {
-				// Auto-reclaim any zombie mcontrol-tun-* units belonging to THIS panel that were
-				// previously deleted from DB (e.g. left running by an interrupted/legacy cleanup).
-				knownIDs := map[int64]bool{}
-				for _, ex := range existingList {
-					if ex.Status != "deleted" {
-						knownIDs[ex.ID] = true
-					}
-				}
-				if cleaned := h.reclaimOrphanedOwnTunnels(iranSrv, forSrv, knownIDs, checkPorts); cleaned > 0 {
-					liveBusy = h.probeBusyListeningPorts(iranSrv, checkPorts)
-				}
 				var lcon []string
 				for _, cp := range checkPorts {
 					if proc, ok := liveBusy[cp]; ok {
@@ -4047,7 +4039,7 @@ After=network-online.target
 Type=oneshot
 RemainAfterExit=yes
 ExecStart=%s/%s.sh
-ExecStop=/bin/sh -c 'ip link del %s 2>/dev/null || true; ip link del %s 2>/dev/null || true'
+ExecStop=/bin/sh -c 'ip link del %s 2>/dev/null || true; ip link del %s 2>/dev/null || true; for t in nat raw mangle filter; do for i in iptables ip6tables; do command -v $i >/dev/null 2>&1 && $i-save -t $t 2>/dev/null | grep -qE "%s([^0-9]|$)" && $i-save -t $t 2>/dev/null | grep -vE "%s([^0-9]|$)" | $i-restore -w 5 -T $t 2>/dev/null || true; done; done'
 
 [Install]
 WantedBy=multi-user.target
@@ -4056,7 +4048,7 @@ systemctl daemon-reload
 systemctl enable %s.service
 if ! systemctl restart %s.service 2>/dev/null; then journalctl -u %s.service -n 12 --no-pager -o cat >&2; exit 1; fi
 ip -br addr show %s
-`, cfgDir, cfgDir, unit, tunnelKernelSysctlTuning, ifName, ifName, sitName, sitName, preCmd, linkCmd, cidr, ifName, ifName, mtuVal, ifName, ifName, vipCmd, tag, tag, extraRules, postCmd, cfgDir, unit, unit, t.ID, t.Name, cfgDir, unit, ifName, sitName, unit, unit, unit, ifName)
+`, cfgDir, cfgDir, unit, tunnelKernelSysctlTuning, ifName, ifName, sitName, sitName, preCmd, linkCmd, cidr, ifName, ifName, mtuVal, ifName, ifName, vipCmd, tag, tag, extraRules, postCmd, cfgDir, unit, unit, t.ID, t.Name, cfgDir, unit, ifName, sitName, tag, tag, unit, unit, unit, ifName)
 		}
 		if ipMode == "dual" {
 			v6Ir := fmt.Sprintf("fd10:%x::1/64", t.ID)
@@ -4282,59 +4274,24 @@ func buildTunnelCleanupScript(id int64) string {
 	sitName := fmt.Sprintf("sit_%s", ifName)
 	tag := fmt.Sprintf("mc_tun_%d", id)
 	markID := int(100 + (id % 200))
-	return fmt.Sprintf(`U=%[1]s
-systemctl disable "$U.service" 2>/dev/null || true
-systemctl stop "$U.service" 2>/dev/null || true
-rm -f "/etc/systemd/system/$U.service" "/etc/systemd/system/multi-user.target.wants/$U.service" 2>/dev/null || true
+	return fmt.Sprintf(`UNIT="%[1]s"
+FOU_P=$(grep -oE 'ip fou add port [0-9]+' "/etc/mcontrol/tunnels/${UNIT}.sh" 2>/dev/null | awk '{print $NF}' | head -n1 || true)
+systemctl stop "${UNIT}.service" 2>/dev/null || true
+systemctl disable --now "${UNIT}.service" 2>/dev/null || true
+systemctl kill -s SIGKILL "${UNIT}.service" 2>/dev/null || true
+rm -f "/etc/systemd/system/${UNIT}.service" "/etc/systemd/system/multi-user.target.wants/${UNIT}.service" /etc/mcontrol/tunnels/${UNIT}[._-]* 2>/dev/null || true
 systemctl daemon-reload 2>/dev/null || true
-systemctl reset-failed "$U.service" 2>/dev/null || true
-# Safely terminate any lingering tunnel engine processes referencing /etc/mcontrol/tunnels/$U.*
-# (Never uses pkill -f, which would match and SIGKILL the bash -c wrapper executing this script!)
-mc_kill_unit_pids() {
-  local sig="$1" p comm cmdl
-  for p in /proc/[0-9]*; do
-    p="${p#/proc/}"
-    [ "$p" = "$$" ] && continue
-    [ "$p" = "$PPID" ] && continue
-    [ -r "/proc/$p/cmdline" ] || continue
-    comm=$(cat "/proc/$p/comm" 2>/dev/null || true)
-    case "$comm" in
-      bash|sh|dash|zsh|sshd|mcontrol|mcontrol-agent|systemd) continue ;;
-    esac
-    cmdl=$(tr '\0' ' ' < "/proc/$p/cmdline" 2>/dev/null || true)
-    case "$cmdl" in
-      *"/etc/mcontrol/tunnels/${U}."* | *"/etc/mcontrol/tunnels/${U}-"* | *"/etc/mcontrol/tunnels/${U}_"* | *"/etc/mcontrol/tunnels/${U} "*)
-        kill "-$sig" "$p" 2>/dev/null || true
-        ;;
-    esac
-  done
-}
-mc_kill_unit_pids TERM
-sleep 0.25
-mc_kill_unit_pids KILL
-for _i in 1 2 3 4 5; do
-  _alive=0
-  for p in /proc/[0-9]*; do
-    p="${p#/proc/}"
-    [ "$p" = "$$" ] && continue
-    [ "$p" = "$PPID" ] && continue
-    [ -r "/proc/$p/cmdline" ] || continue
-    comm=$(cat "/proc/$p/comm" 2>/dev/null || true)
-    case "$comm" in
-      bash|sh|dash|zsh|sshd|mcontrol|mcontrol-agent|systemd) continue ;;
-    esac
-    cmdl=$(tr '\0' ' ' < "/proc/$p/cmdline" 2>/dev/null || true)
-    case "$cmdl" in
-      *"/etc/mcontrol/tunnels/${U}."* | *"/etc/mcontrol/tunnels/${U}-"* | *"/etc/mcontrol/tunnels/${U}_"* | *"/etc/mcontrol/tunnels/${U} "*)
-        _alive=1
-        kill -9 "$p" 2>/dev/null || true
-        ;;
-    esac
-  done
-  [ "$_alive" -eq 0 ] && break
-  sleep 0.2
+systemctl reset-failed "${UNIT}.service" 2>/dev/null || true
+# Safely kill any orphan tunnel binary referencing this config (NEVER kill self/parent bash!)
+for pid in $(pgrep -f "/etc/mcontrol/tunnels/${UNIT}[._-]" 2>/dev/null || true); do
+  [ -z "$pid" ] && continue
+  [ "$pid" = "$$" ] || [ "$pid" = "$PPID" ] || [ "$pid" -le 1 ] 2>/dev/null && continue
+  comm=$(cat "/proc/$pid/comm" 2>/dev/null || true)
+  case "$comm" in
+    bash|sh|dash|sshd|mcontrol|mcontrol-agent|systemd) continue ;;
+  esac
+  kill -9 "$pid" 2>/dev/null || true
 done
-rm -f "/etc/mcontrol/tunnels/${U}"[._-]* 2>/dev/null || true
 tc qdisc del dev %[2]s root 2>/dev/null || true
 ip link del %[2]s 2>/dev/null || true
 ip tunnel del %[2]s 2>/dev/null || true
@@ -4343,9 +4300,24 @@ ip link del %[3]s 2>/dev/null || true
 ip tunnel del %[3]s 2>/dev/null || true
 ip -6 tunnel del %[3]s 2>/dev/null || true
 ip link del %[4]s 2>/dev/null || true
+[ -n "$FOU_P" ] && ip fou del port "$FOU_P" 2>/dev/null || true
 ip rule del fwmark %[6]d table %[6]d 2>/dev/null || true
 ip route flush table %[6]d 2>/dev/null || true
 ip xfrm state deleteall reqid %[7]d 2>/dev/null || true
+ip xfrm policy list 2>/dev/null | awk '/^src /{line=$0} /reqid %[7]d([^0-9]|$)/{if(line!=""){print line; line=""}}' | while read -r pl; do
+  set -- $pl
+  src_v=""; dst_v=""; proto_v=""; dir_v=""
+  while [ $# -gt 0 ]; do
+    case "$1" in
+      src) src_v="$2"; shift ;;
+      dst) dst_v="$2"; shift ;;
+      proto) proto_v="$2"; shift ;;
+      dir) dir_v="$2"; shift ;;
+    esac
+    shift || true
+  done
+  [ -n "$src_v" ] && [ -n "$dst_v" ] && [ -n "$dir_v" ] && ip xfrm policy delete src "$src_v" dst "$dst_v" ${proto_v:+proto "$proto_v"} dir "$dir_v" 2>/dev/null || true
+done
 for tbl in nat raw mangle filter; do
   for ipt in iptables ip6tables; do
     command -v "$ipt" >/dev/null 2>&1 || continue
@@ -4354,7 +4326,7 @@ for tbl in nat raw mangle filter; do
     fi
   done
 done
-echo "MC_TUN_CLEANED"`, unit, ifName, sitName, vipName, tag, markID, id)
+echo "Cleaned."`, unit, ifName, sitName, vipName, tag, markID, id)
 }
 
 func (h *Handler) clearTunnelRuntimeState(id int64, deleteSmartPolicy bool) {
@@ -4381,9 +4353,9 @@ func (h *Handler) clearTunnelRuntimeState(id int64, deleteSmartPolicy bool) {
 	}
 }
 
-func (h *Handler) cleanupTunnelOnServers(id int64, timeout time.Duration, servers ...*db.Server) []string {
+func (h *Handler) cleanupTunnelOnServers(id int64, timeout time.Duration, servers ...*db.Server) {
 	if h == nil || id <= 0 {
-		return nil
+		return
 	}
 	if timeout <= 0 {
 		timeout = 15 * time.Second
@@ -4403,105 +4375,57 @@ func (h *Handler) cleanupTunnelOnServers(id int64, timeout time.Duration, server
 		targets = append(targets, s)
 	}
 	if len(targets) == 0 {
-		return nil
+		return
 	}
-	var (
-		wg       sync.WaitGroup
-		mu       sync.Mutex
-		warnings []string
-	)
+	var wg sync.WaitGroup
 	for _, s := range targets {
 		srv := s
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
-			res := h.runOnServer(srv, cleanCmd, timeout)
-			if res.Err != nil || !strings.Contains(res.Output, "MC_TUN_CLEANED") {
-				// Retry once on transient SSH/agent error so orphaned tunnel processes are never left behind
-				res = h.runOnServer(srv, cleanCmd, timeout)
-			}
-			if res.Err != nil || !strings.Contains(res.Output, "MC_TUN_CLEANED") {
-				msg := srv.Name
-				if res.Err != nil {
-					msg += ": " + res.Err.Error()
-				} else {
-					msg += ": cleanup did not complete"
-				}
-				mu.Lock()
-				warnings = append(warnings, msg)
-				mu.Unlock()
-			}
+			_ = h.runOnServer(srv, cleanCmd, timeout)
 		}()
 	}
 	wg.Wait()
-	return warnings
 }
 
-// reclaimOrphanedOwnTunnels finds zombie mcontrol-tun-<id> units/processes on iranSrv that belong
-// to THIS panel instance (or have no unit file left) AND whose ID is no longer in our database,
-// and cleans them up cleanly so their stale listening ports are freed immediately.
-func (h *Handler) reclaimOrphanedOwnTunnels(iranSrv, forSrv *db.Server, knownIDs map[int64]bool, wantPorts []int) int {
-	if h == nil || iranSrv == nil || len(wantPorts) == 0 {
-		return 0
+func buildOrphanTunnelPortSweepScript(ports []int) string {
+	if len(ports) == 0 {
+		return ""
 	}
-	myPID := strings.TrimSpace(h.panelInstanceID())
-	portCheck := make([]string, 0, len(wantPorts))
-	for _, p := range wantPorts {
-		if p > 0 && p <= 65535 {
-			portCheck = append(portCheck, strconv.Itoa(p))
-		}
-	}
-	if len(portCheck) == 0 {
-		return 0
-	}
-	probe := fmt.Sprintf(`MYPID=%s
-for f in /etc/systemd/system/mcontrol-tun-*.service; do
-  [ -f "$f" ] || continue
-  u=$(basename "$f" .service)
-  id=${u#mcontrol-tun-}
-  case "$id" in ''|*[!0-9]*) continue ;; esac
-  pid=$(grep -m1 '^# *MControl-Panel-ID:' "$f" 2>/dev/null | sed 's/^# *MControl-Panel-ID:[[:space:]]*//' | tr -d '\r\n')
-  if [ -n "$MYPID" ] && [ -n "$pid" ] && [ "$pid" = "$MYPID" ]; then
-    echo "OWN_UNIT|$id"
-  fi
-done
-for p in /proc/[0-9]*; do
-  p="${p#/proc/}"
-  [ -r "/proc/$p/cmdline" ] || continue
-  comm=$(cat "/proc/$p/comm" 2>/dev/null || true)
-  case "$comm" in bh|backhaul|rathole|paqet|gost|realm) ;; *) continue ;; esac
-  cmdl=$(tr '\0' ' ' < "/proc/$p/cmdline" 2>/dev/null || true)
-  id=$(printf '%%s' "$cmdl" | sed -nE 's|.*/etc/mcontrol/tunnels/mcontrol-tun-([0-9]+)[._-].*|\1|p')
-  [ -n "$id" ] || continue
-  if [ ! -f "/etc/systemd/system/mcontrol-tun-${id}.service" ]; then
-    echo "ORPHAN_PROC|$id"
-  fi
-done
-`, sshclient.ShQuote(myPID))
-
-	res := h.runOnServer(iranSrv, probe, 10*time.Second)
-	if res.Err != nil && strings.TrimSpace(res.Output) == "" {
-		return 0
-	}
-	zombies := map[int64]bool{}
-	for _, ln := range strings.Split(res.Output, "\n") {
-		ln = strings.TrimSpace(ln)
-		parts := strings.SplitN(ln, "|", 2)
-		if len(parts) != 2 || (parts[0] != "OWN_UNIT" && parts[0] != "ORPHAN_PROC") {
+	var pStrs []string
+	seen := map[int]bool{}
+	for _, p := range ports {
+		if p <= 0 || p > 65535 || seen[p] {
 			continue
 		}
-		if zid, err := strconv.ParseInt(strings.TrimSpace(parts[1]), 10, 64); err == nil && zid > 0 && zid < 9000 {
-			if !knownIDs[zid] {
-				zombies[zid] = true
-			}
-		}
+		seen[p] = true
+		pStrs = append(pStrs, strconv.Itoa(p))
 	}
-	cleaned := 0
-	for zid := range zombies {
-		h.cleanupTunnelOnServers(zid, 15*time.Second, iranSrv, forSrv)
-		cleaned++
+	if len(pStrs) == 0 {
+		return ""
 	}
-	return cleaned
+	return fmt.Sprintf(`LST=$(ss -H -tulnp 2>/dev/null || true)
+for P in %s; do
+  PIDS=$(printf '%%s\n' "$LST" | awk -v p="$P" '$5 ~ ("(:|\.)" p "$") {print}' | grep -oE 'pid=[0-9]+' | cut -d= -f2 | sort -u)
+  for PID in $PIDS; do
+    [ -z "$PID" ] || [ "$PID" -le 1 ] 2>/dev/null || [ "$PID" = "$$" ] || [ "$PID" = "$PPID" ] && continue
+    COMM=$(cat "/proc/$PID/comm" 2>/dev/null || true)
+    case "$COMM" in
+      bh|backhaul|rathole|gost|paqet|realm)
+        UNIT=$(grep -oE 'mcontrol-tun-[0-9]+\.service' "/proc/$PID/cgroup" 2>/dev/null | head -n1 || true)
+        if [ -n "$UNIT" ]; then
+          systemctl disable --now "$UNIT" 2>/dev/null || true
+          systemctl kill -s SIGKILL "$UNIT" 2>/dev/null || true
+          rm -f "/etc/systemd/system/$UNIT" "/etc/systemd/system/multi-user.target.wants/$UNIT" "/etc/mcontrol/tunnels/${UNIT%%.service}"[._-]* 2>/dev/null || true
+        fi
+        kill -9 "$PID" 2>/dev/null || true
+        ;;
+    esac
+  done
+done
+systemctl daemon-reload 2>/dev/null || true
+`, strings.Join(pStrs, " "))
 }
 
 func (h *Handler) handleDeleteTunnel(w http.ResponseWriter, r *http.Request) {
@@ -4520,13 +4444,80 @@ func (h *Handler) handleDeleteTunnel(w http.ResponseWriter, r *http.Request) {
 	iranSrv, _ := h.store.GetServerWithSecret(tun.IranServerID)
 	forSrv, _ := h.store.GetServerWithSecret(tun.ForeignServerID)
 
-	warns := h.cleanupTunnelOnServers(id, 25*time.Second, iranSrv, forSrv)
+	otherUsedIran := map[int]bool{}
+	otherUsedFor := map[int]bool{}
+	if allTuns, lerr := h.store.ListTunnels(); lerr == nil {
+		for _, ex := range allTuns {
+			if ex.ID == id || ex.Status == "deleted" || ex.Status == "stopped" {
+				continue
+			}
+			if ex.IranServerID == tun.IranServerID {
+				if ex.TunnelPort > 0 {
+					otherUsedIran[ex.TunnelPort] = true
+				}
+				if _, epList, perr := normalizePorts(ex.Ports); perr == nil {
+					for _, ep := range epList {
+						otherUsedIran[ep] = true
+					}
+				}
+			}
+			if ex.ForeignServerID == tun.ForeignServerID && ex.TunnelPort > 0 {
+				otherUsedFor[ex.TunnelPort] = true
+			}
+		}
+	}
+
+	var iranSweepPorts, forSweepPorts []int
+	if _, pList, perr := normalizePorts(tun.Ports); perr == nil {
+		for _, p := range pList {
+			if !otherUsedIran[p] {
+				iranSweepPorts = append(iranSweepPorts, p)
+			}
+		}
+	}
+	if tun.TunnelPort > 0 {
+		if !otherUsedIran[tun.TunnelPort] {
+			iranSweepPorts = append(iranSweepPorts, tun.TunnelPort)
+		}
+		if !otherUsedFor[tun.TunnelPort] {
+			forSweepPorts = append(forSweepPorts, tun.TunnelPort)
+		}
+	}
+
+	baseClean := buildTunnelCleanupScript(id)
+	iranCmd := baseClean + "\n" + buildOrphanTunnelPortSweepScript(iranSweepPorts)
+	forCmd := baseClean + "\n" + buildOrphanTunnelPortSweepScript(forSweepPorts)
+
+	var (
+		wg       sync.WaitGroup
+		warnMu   sync.Mutex
+		warnings []string
+	)
+	runSide := func(label string, srv *db.Server, cmd string) {
+		if srv == nil {
+			return
+		}
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			res := h.runOnServer(srv, cmd, 22*time.Second)
+			if res.Err != nil {
+				warnMu.Lock()
+				warnings = append(warnings, fmt.Sprintf("%s (%s): %v", label, srv.Name, res.Err))
+				warnMu.Unlock()
+			}
+		}()
+	}
+	runSide("Iran", iranSrv, iranCmd)
+	runSide("Foreign", forSrv, forCmd)
+	wg.Wait()
+
 	h.clearTunnelRuntimeState(id, true)
 	_ = h.store.DeleteTunnel(id)
 	resp := map[string]any{"ok": true}
-	if len(warns) > 0 {
-		resp["cleanup_warnings"] = warns
-		resp["message"] = "Tunnel removed from panel, but server cleanup warned: " + strings.Join(warns, "; ")
+	if len(warnings) > 0 {
+		resp["warnings"] = warnings
+		resp["message"] = "Tunnel removed from panel, but remote cleanup reported: " + strings.Join(warnings, "; ")
 	}
 	writeJSON(w, http.StatusOK, resp)
 }
@@ -5890,6 +5881,218 @@ func (h *Handler) handleCheckTunnelPorts(w http.ResponseWriter, r *http.Request)
 		"ok":        true,
 		"conflicts": conflicts,
 		"has_conflict": len(conflicts) > 0,
+	})
+}
+
+func (h *Handler) handleForceKillTunnelPorts(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		ServerID   int64  `json:"server_id"`
+		Ports      []int  `json:"ports"`
+		PortsCSV   string `json:"ports_csv"`
+		TunnelPort int    `json:"tunnel_port"`
+	}
+	if !readJSON(w, r, &req) {
+		return
+	}
+	if req.ServerID <= 0 {
+		fail(w, http.StatusBadRequest, "server_id is required")
+		return
+	}
+	srv, err := h.store.GetServerWithSecret(req.ServerID)
+	if err != nil || srv == nil {
+		fail(w, http.StatusNotFound, "server not found")
+		return
+	}
+
+	portSet := map[int]bool{}
+	var reqPorts []int
+	addP := func(p int) {
+		if p >= 1 && p <= 65535 && !portSet[p] {
+			portSet[p] = true
+			reqPorts = append(reqPorts, p)
+		}
+	}
+	for _, p := range req.Ports {
+		addP(p)
+	}
+	if strings.TrimSpace(req.PortsCSV) != "" {
+		if _, pl, perr := normalizePorts(req.PortsCSV); perr == nil {
+			for _, p := range pl {
+				addP(p)
+			}
+		}
+	}
+	if req.TunnelPort > 0 {
+		addP(req.TunnelPort)
+	}
+	if len(reqPorts) == 0 {
+		fail(w, http.StatusBadRequest, "at least one valid port is required")
+		return
+	}
+	if len(reqPorts) > 64 {
+		reqPorts = reqPorts[:64]
+	}
+
+	protectedPorts := map[int]string{
+		22:                "SSH",
+		outboundSocksPort: "Master Outbound",
+	}
+	if srv.Port > 0 {
+		protectedPorts[srv.Port] = "Server SSH"
+	}
+	if srv.AgentPort > 0 {
+		protectedPorts[srv.AgentPort] = "Peer Agent"
+	} else {
+		protectedPorts[2054] = "Peer Agent"
+	}
+	if panelPort, perr := strconv.Atoi(strings.TrimSpace(h.currentPort)); perr == nil && panelPort > 0 {
+		protectedPorts[panelPort] = "MControl Panel"
+	}
+
+	var allowedPorts []int
+	var skippedProtected []string
+	for _, p := range reqPorts {
+		if why, prot := protectedPorts[p]; prot {
+			skippedProtected = append(skippedProtected, fmt.Sprintf("%d (%s)", p, why))
+			continue
+		}
+		allowedPorts = append(allowedPorts, p)
+	}
+	if len(allowedPorts) == 0 {
+		fail(w, http.StatusForbidden, "all requested ports are protected management ports: "+strings.Join(skippedProtected, ", "))
+		return
+	}
+
+	var pStrs []string
+	for _, p := range allowedPorts {
+		pStrs = append(pStrs, strconv.Itoa(p))
+	}
+
+	script := fmt.Sprintf(`LST=$(ss -H -tulnp 2>/dev/null || true)
+RELOAD_NEEDED=0
+for P in %s; do
+  PIDS=$(printf '%%s\n' "$LST" | awk -v p="$P" '$5 ~ ("(:|\.)" p "$") {print}' | grep -oE 'pid=[0-9]+' | cut -d= -f2 | sort -u)
+  HAS_PROT=0
+  KILLED_ANY=0
+  for PID in $PIDS; do
+    [ -z "$PID" ] && continue
+    [ "$PID" -le 1 ] 2>/dev/null && HAS_PROT=1 && continue
+    [ "$PID" = "$$" ] || [ "$PID" = "$PPID" ] && continue
+    COMM=$(cat "/proc/$PID/comm" 2>/dev/null || true)
+    case "$COMM" in
+      sshd|systemd|init|mcontrol|mcontrol-agent|dockerd|containerd|containerd-shim*)
+        HAS_PROT=1
+        echo "PROTECTED|$P|$COMM"
+        continue
+        ;;
+    esac
+    UNIT=$(grep -oE '[A-Za-z0-9_.@-]+\.service' "/proc/$PID/cgroup" 2>/dev/null | head -n1 || true)
+    if [ -n "$UNIT" ]; then
+      case "$UNIT" in
+        ssh.service|sshd.service|mcontrol.service|mcontrol-agent*.service|systemd-*.service|docker.service|containerd.service)
+          HAS_PROT=1
+          echo "PROTECTED|$P|$UNIT"
+          continue
+          ;;
+      esac
+      systemctl stop "$UNIT" 2>/dev/null || true
+      systemctl disable --now "$UNIT" 2>/dev/null || true
+      systemctl kill -s SIGKILL "$UNIT" 2>/dev/null || true
+      case "$UNIT" in
+        mcontrol-tun-*.service)
+          rm -f "/etc/systemd/system/$UNIT" "/etc/systemd/system/multi-user.target.wants/$UNIT" "/etc/mcontrol/tunnels/${UNIT%%.service}"[._-]* 2>/dev/null || true
+          RELOAD_NEEDED=1
+          ;;
+      esac
+      systemctl reset-failed "$UNIT" 2>/dev/null || true
+    fi
+    kill -9 "$PID" 2>/dev/null || true
+    KILLED_ANY=1
+    echo "KILLED|$P|${COMM:-proc}|${UNIT:-}"
+  done
+  if [ "$HAS_PROT" -eq 0 ] && command -v fuser >/dev/null 2>&1; then
+    if ss -H -tuln 2>/dev/null | awk -v p="$P" '$5 ~ ("(:|\.)" p "$") {found=1} END{exit !found}'; then
+      fuser -k -9 "${P}/tcp" 2>/dev/null || true
+      fuser -k -9 "${P}/udp" 2>/dev/null || true
+      [ "$KILLED_ANY" -eq 0 ] && echo "KILLED|$P|fuser|"
+    fi
+  fi
+done
+if [ "$RELOAD_NEEDED" -eq 1 ]; then
+  systemctl daemon-reload 2>/dev/null || true
+fi
+echo "DONE"
+`, strings.Join(pStrs, " "))
+
+	res := h.runOnServer(srv, script, 20*time.Second)
+	if res.Err != nil && !strings.Contains(res.Output, "DONE") {
+		fail(w, http.StatusBadGateway, "force-kill failed on "+srv.Name+": "+res.Err.Error())
+		return
+	}
+
+	var killed []string
+	killedUnits := map[string]bool{}
+	for _, ln := range strings.Split(res.Output, "\n") {
+		ln = strings.TrimSpace(ln)
+		if strings.HasPrefix(ln, "KILLED|") {
+			parts := strings.SplitN(ln, "|", 4)
+			if len(parts) >= 3 {
+				if len(parts) >= 4 && strings.TrimSpace(parts[3]) != "" {
+					u := strings.TrimSpace(parts[3])
+					killedUnits[u] = true
+					killed = append(killed, fmt.Sprintf(":%s (%s / %s)", parts[1], parts[2], u))
+				} else {
+					killed = append(killed, fmt.Sprintf(":%s (%s)", parts[1], parts[2]))
+				}
+			}
+		} else if strings.HasPrefix(ln, "PROTECTED|") {
+			parts := strings.SplitN(ln, "|", 3)
+			if len(parts) >= 3 {
+				skippedProtected = append(skippedProtected, fmt.Sprintf("%s (%s)", parts[1], parts[2]))
+			}
+		}
+	}
+
+	if len(killedUnits) > 0 {
+		if allTuns, lerr := h.store.ListTunnels(); lerr == nil {
+			for _, tu := range allTuns {
+				uName := fmt.Sprintf("mcontrol-tun-%d.service", tu.ID)
+				if killedUnits[uName] && (tu.IranServerID == srv.ID || tu.ForeignServerID == srv.ID) {
+					_ = h.store.UpdateTunnelStatus(tu.ID, "stopped", "Stopped via Force Kill Ports")
+					h.clearTunnelRuntimeState(tu.ID, false)
+				}
+			}
+		}
+	}
+
+	time.Sleep(300 * time.Millisecond)
+	stillBusyMap := h.probeBusyListeningPorts(srv, allowedPorts)
+	var freed []int
+	var stillBusy []string
+	for _, p := range allowedPorts {
+		if proc, busy := stillBusyMap[p]; busy {
+			if proc != "" {
+				stillBusy = append(stillBusy, fmt.Sprintf("%d (%s)", p, proc))
+			} else {
+				stillBusy = append(stillBusy, strconv.Itoa(p))
+			}
+		} else {
+			freed = append(freed, p)
+		}
+	}
+
+	h.logAudit(r.Header.Get("X-MC-User"), "POST", r.URL.Path, fmt.Sprintf("Force-killed ports %v on %s (freed=%d, still_busy=%d)", allowedPorts, srv.Name, len(freed), len(stillBusy)))
+	msg := fmt.Sprintf("Freed %d/%d port(s) on %s", len(freed), len(allowedPorts), srv.Name)
+	if len(stillBusy) > 0 {
+		msg += " — still busy: " + strings.Join(stillBusy, ", ")
+	}
+	writeJSON(w, http.StatusOK, map[string]any{
+		"ok":                len(stillBusy) == 0,
+		"freed":             freed,
+		"killed":            killed,
+		"still_busy":        stillBusy,
+		"skipped_protected": skippedProtected,
+		"message":           msg,
 	})
 }
 

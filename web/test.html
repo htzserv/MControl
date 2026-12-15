@@ -27,7 +27,7 @@
         </div>
         <div class="tx-row" style="gap:6px;">
           <button type="button" class="tx-ico-btn" id="lg-lang-btn" onclick="toggleLang()" title="FA / EN">FA</button>
-          <button type="button" class="tx-ico-btn" id="lg-theme-btn" onclick="toggleThemePopover(event)" title="Theme & Appearance"></button>
+          <button type="button" class="tx-ico-btn" id="lg-theme-btn" onclick="toggleTheme()" title="Theme"></button>
         </div>
       </div>
 
@@ -81,7 +81,7 @@
 
       <div class="tx-rail-foot">
         <div class="tx-foot-grid">
-          <button type="button" class="tx-foot-btn" id="rail-theme-btn" onclick="toggleThemePopover(event)"></button>
+          <button type="button" class="tx-foot-btn" id="rail-theme-btn" onclick="toggleTheme()"></button>
           <button type="button" class="tx-foot-btn" id="rail-sync-btn" onclick="refreshCurrentWorkspace()"></button>
         </div>
         <div class="tx-foot-grid tx-foot-modes">
@@ -100,16 +100,12 @@
           <span class="tx-dot ok pulse" id="top-live-dot"></span>
           <div class="tx-view-crumb" id="top-crumb">مرکز فرماندهی</div>
           <span class="tx-live-badge" id="top-live-badge">LIVE</span>
+          <button type="button" class="tx-upd-badge hidden" id="top-upd-badge" onclick="goView('settings'); setTimeout(()=>{ if(typeof OPS_UI!=='undefined'){ OPS_UI.setTab='system'; renderCurrentView(); } }, 60);"></button>
         </div>
 
         <div class="tx-tel-strip" id="top-tel-strip"></div>
 
         <div class="tx-top-r">
-          <button type="button" class="tx-upd-pill" id="top-upd-btn" onclick="openUpdateCenterModal()" title="Version &amp; Panel Update Center">
-            <span class="tx-dot ok" id="top-upd-dot"></span>
-            <span class="tx-upd-ver" id="top-upd-ver">v1.0.7</span>
-            <span class="tx-upd-badge" id="top-upd-badge">↑ Update</span>
-          </button>
           <button type="button" class="tx-cmd-btn" onclick="openCmdK()">
             <span id="top-cmd-ico"></span>
             <span id="top-cmd-lbl">جستجوی سریع</span>
@@ -117,7 +113,7 @@
           </button>
           <button type="button" class="tx-btn sm purple" id="top-healer-btn" onclick="openHealerDrawer()"></button>
           <button type="button" class="tx-ico-btn" id="top-lang-btn" onclick="toggleLang()" title="FA / EN">FA</button>
-          <button type="button" class="tx-ico-btn" id="top-theme-btn" onclick="toggleThemePopover(event)" title="Theme & Appearance"></button>
+          <button type="button" class="tx-ico-btn" id="top-theme-btn" onclick="toggleTheme()" title="Theme"></button>
         </div>
       </header>
 
@@ -164,7 +160,6 @@
     </div>
   </div>
 
-  <div id="tx-theme-pop" class="tx-theme-pop" onclick="event.stopPropagation()"></div>
   <div id="tx-toasts" class="tx-toasts"></div>
 
   <script src="./shared.js"></script>

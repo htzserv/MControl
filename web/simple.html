@@ -1312,7 +1312,13 @@ body.light .wa-err-box { color: #be123c; background: rgba(225, 29, 72, 0.1); }
       </div>
     </div>
     <div class="wa-grid2">
-      <div class="wa-field"><label data-i="tun_ports">پورت‌های فوروارد (با کاما جدا کنید)</label><input id="mt-ports" class="wa-inp mono" placeholder="443, 8443, 2053"></div>
+      <div class="wa-field"><label data-i="tun_ports">پورت‌های فوروارد (با کاما جدا کنید)</label>
+        <div class="wa-row" style="gap:6px; flex-wrap:nowrap;">
+          <input id="mt-ports" class="wa-inp mono" style="flex:1;" placeholder="443, 8443, 2053">
+          <button type="button" class="wa-btn sm" onclick="waCheckTunPorts()">🔍</button>
+        </div>
+        <div id="mt-port-warn" class="wa-row" style="margin-top:6px; gap:5px; flex-wrap:wrap;"></div>
+      </div>
       <div class="wa-field" id="mt-sni-wrap"><label>SNI <span style="opacity:.6;">(optional)</span></label><input id="mt-sni" class="wa-inp mono" placeholder="www.cloudflare.com"></div>
     </div>
 
@@ -2481,6 +2487,7 @@ function waOpenTunnelModal(id) {
   }
   $('mt-smt-prog').classList.add('hidden');
   $('mt-smt-stop').classList.add('hidden');
+  if ($('mt-port-warn')) $('mt-port-warn').innerHTML = '';
   waSetTunCreateMode('manual');
   waOpenM('m-tun');
 }
@@ -2488,6 +2495,53 @@ async function waFindFreePort() {
   const ir = $('mt-iran').value, fr = $('mt-for').value, pref = $('mt-cport').value || '3080';
   const r = await api(`api/tunnels/free-port?iran_id=${ir}&foreign_id=${fr}&preferred=${pref}`);
   if (r && r.ok && r.port) { $('mt-cport').value = r.port; toast(r.message || ('Port: ' + r.port)); }
+}
+async function waCheckTunPorts() {
+  const irId = parseInt(($('mt-iran') && $('mt-iran').value) || '0', 10);
+  const frId = parseInt(($('mt-for') && $('mt-for').value) || '0', 10);
+  const box = $('mt-port-warn');
+  if (!irId) return;
+  if (box) box.innerHTML = `<span class="wa-pill mono">⏳ ${lang === 'fa' ? 'در حال بررسی پورت‌ها...' : 'Checking ports...'}</span>`;
+  const r = await api('api/tunnels/check-ports', 'POST', {
+    iran_server_id: irId,
+    foreign_server_id: frId,
+    tunnel_port: parseInt(($('mt-cport') && $('mt-cport').value) || '0', 10) || 0,
+    ports: ($('mt-ports') && $('mt-ports').value || '').trim(),
+    check_live: true
+  });
+  if (!r || !r.ok) {
+    if (box) box.innerHTML = '';
+    return;
+  }
+  const list = Array.isArray(r.conflicts) ? r.conflicts : [];
+  if (box) {
+    if (list.length) {
+      const busyPorts = Array.from(new Set(list.map(c => +c.port).filter(p => p > 0)));
+      const fkBtn = busyPorts.length
+        ? `<button type="button" class="wa-btn sm bad" data-sid="${irId}" data-ports="${esc(busyPorts.join(','))}" onclick="waForceKillBusyPorts(+this.dataset.sid, this.dataset.ports, this)">🔥 ${lang === 'fa' ? 'فورس کیل پورت‌ها' : 'Force Kill'}</button>`
+        : '';
+      box.innerHTML = list.map(c => `<span class="wa-pill bad mono">⚠️ :${c.port} (${esc(c.detail)})</span>`).join('') + fkBtn;
+    } else {
+      box.innerHTML = `<span class="wa-pill ok mono">✔ ${lang === 'fa' ? 'پورت‌ها آزاد هستند' : 'All ports free'}</span>`;
+    }
+  }
+}
+async function waForceKillBusyPorts(serverId, portsCsv, btnEl) {
+  const ports = String(portsCsv || '').split(',').map(x => parseInt(x.trim(), 10)).filter(p => p >= 1 && p <= 65535);
+  if (!serverId || !ports.length) return;
+  const msg = lang === 'fa'
+    ? `تمام پروسه‌ها و سرویس‌های پس‌زمینه اشغال‌کننده پورت‌های (${ports.join(', ')}) با Force Kill بسته شوند؟\n(پورت‌های SSH، ایجنت و پنل ایمن می‌مانند)`
+    : `Force-kill all background processes & lingering services occupying ports (${ports.join(', ')})?\n(SSH, Agent & Panel ports are protected)`;
+  if (!confirm(msg)) return;
+  if (btnEl) btnEl.disabled = true;
+  try {
+    const r = await api('api/tunnels/force-kill-ports', 'POST', { server_id: serverId, ports });
+    toast((r && (r.message || r.error)) || 'Done', !(r && r.ok));
+    waLoadTunnels();
+    await waCheckTunPorts();
+  } finally {
+    if (btnEl) btnEl.disabled = false;
+  }
 }
 async function waCreateTunnel() {
   const id = parseInt(($('mt-id') && $('mt-id').value) || '0', 10);
@@ -2693,7 +2747,13 @@ async function waTunPMTU(id) {
 async function waDelTunnel(id, name) {
   if (!confirm((lang === 'fa' ? 'حذف تانل ' : 'Delete tunnel ') + name + '?')) return;
   const r = await api('api/tunnels/' + id, 'DELETE');
-  if (r && r.ok) { toast(lang === 'fa' ? '✔ حذف شد' : '✔ Deleted'); waLoadTunnels(); } else toast((r && r.error) || (lang === 'fa' ? 'خطا' : 'Failed'), true);
+  if (r && r.ok) {
+    const hasW = Array.isArray(r.warnings) && r.warnings.length > 0;
+    toast(hasW ? ('⚠️ ' + r.message) : (lang === 'fa' ? '✔ حذف شد' : '✔ Deleted'), hasW);
+    waLoadTunnels();
+  } else {
+    toast((r && r.error) || (lang === 'fa' ? 'خطا' : 'Failed'), true);
+  }
 }
 
 /* ── Drawer: Benchmark (MSmart) ── */
@@ -3221,11 +3281,12 @@ async function waStartCertIssue() {
     const st = await api('api/cloudflare/cert/status');
     const j = st && st.job;
     if (!j) return;
-    $('wcert-st').textContent = j.message || j.phase || (j.running ? 'Running...' : 'Done');
+    const _lines = String(j.log || '').trim().split('\n');
+    $('wcert-st').textContent = (_lines[_lines.length - 1]) || (j.running ? 'Running...' : 'Done');
     if (!j.running) {
       clearInterval(_certPoll); _certPoll = null;
       $('wcert-btn').disabled = false;
-      if (j.ok || !j.error) {
+      if (j.done && j.ok) {
         $('wcert-dl').removeAttribute('target');
     const _dlUrl = 'api/cloudflare/cert/download?domain=' + encodeURIComponent(j.domain || dom);
     $('wcert-dl').onclick = async (ev) => {
@@ -3239,9 +3300,9 @@ async function waStartCertIssue() {
       } catch (e) { toast('Download failed', true); }
     };
         $('wcert-dl').classList.remove('hidden');
-        toast('✔ SSL Issued!');
+        toast('✔ SSL Issued & saved to Storage Box (cert/' + (j.domain || dom) + ')');
       } else {
-        toast('✖ ' + j.error, true);
+        toast('✖ ' + (j.error || 'SSL issuance failed'), true);
       }
     }
   }, 2000);
@@ -3400,24 +3461,44 @@ async function waRunCmd() {
 }
 
 /* ── Drawer: Storage Box ── */
+let _waSbPath = '';
+function waOpenStorageDir(p) { _waSbPath = String(p || ''); waLoadStorage(); }
 async function waLoadStorage() {
-  const r = await api('api/storage-box/list');
-  if (!r || !r.ok) return;
+  const qs = _waSbPath ? ('?path=' + encodeURIComponent(_waSbPath)) : '';
+  const r = await api('api/storage-box/list' + qs);
+  if (!r || !r.ok) { if (_waSbPath) { _waSbPath = ''; return waLoadStorage(); } return; }
+  _waSbPath = r.path || '';
+  const parentP = r.parent || '';
   const files = r.files || [];
-  $('wsb-list').innerHTML = files.length ? files.map(f => `
+  const nav = _waSbPath ? `
+    <div class="wa-item-card" style="padding:8px 10px;">
+      <div class="wa-between">
+        <div class="wa-row" style="gap:6px;">
+          <button type="button" class="wa-btn sm" data-parent="${esc(parentP)}" onclick="waOpenStorageDir(this.dataset.parent)">⬅ ${lang === 'fa' ? 'بازگشت' : 'Back'}</button>
+          <button type="button" class="wa-btn sm" onclick="waOpenStorageDir('')">🏠</button>
+        </div>
+        <span class="mono" style="font-size:.74rem; color:var(--accent); font-weight:700;">/${esc(_waSbPath)}/</span>
+      </div>
+    </div>` : '';
+  $('wsb-list').innerHTML = nav + (files.length ? files.map(f => {
+    const fullP = f.path || (_waSbPath ? (_waSbPath + '/' + f.name) : f.name);
+    const dlNm = f.is_dir ? (f.name + '.tar.gz') : f.name;
+    return `
     <div class="wa-item-card">
       <div class="wa-between">
-        <div style="min-width:0; flex:1;">
-          <strong class="mono" style="font-size:.8rem;">${f.is_dir ? '📁 ' : '📄 '}${esc(f.name)}</strong>
+        <div style="min-width:0; flex:1;" ${f.is_dir ? `data-dir="${esc(fullP)}" onclick="waOpenStorageDir(this.dataset.dir)"` : ''}>
+          <strong class="mono" style="font-size:.8rem; ${f.is_dir ? 'color:var(--accent); cursor:pointer;' : ''}">${f.is_dir ? '📁 ' : '📄 '}${esc(f.name)}${f.is_dir ? '/' : ''}</strong>
           <div style="font-size:.7rem; color:var(--muted); margin-top:2px;">${fmtBytes(f.size)}${f.is_dir ? ` · ${f.file_count} files` : ''}</div>
         </div>
-        <div class="wa-row" style="gap:5px;" data-fname="${esc(f.name)}">
+        <div class="wa-row" style="gap:5px;" data-fname="${esc(fullP)}" data-dlnm="${esc(dlNm)}">
+          ${f.is_dir ? `<button type="button" class="wa-btn sm" onclick="waOpenStorageDir(this.parentElement.dataset.fname)">📂</button>` : ''}
           <button type="button" class="wa-btn sm ok" onclick="waOpenPushStorage(this.parentElement.dataset.fname)" title="Push to Server">📤</button>
-          <button type="button" class="wa-btn sm" onclick="waDlStorage(this.parentElement.dataset.fname)">⬇</button>
+          <button type="button" class="wa-btn sm" onclick="const d=this.parentElement.dataset; waDlStorage(d.fname, d.dlnm)">⬇</button>
           <button type="button" class="wa-btn sm bad" onclick="waDelStorage(this.parentElement.dataset.fname)">✕</button>
         </div>
       </div>
-    </div>`).join('') : `<div class="wa-empty">${lang === 'fa' ? 'استوریج باکس خالی است.' : 'Storage Box is empty.'}</div>`;
+    </div>`;
+  }).join('') : `<div class="wa-empty">${lang === 'fa' ? 'این پوشه خالی است.' : 'Folder is empty.'}</div>`);
 }
 async function waUploadStorage(inp) {
   if (!inp.files || !inp.files[0]) return;
@@ -3428,11 +3509,13 @@ async function waUploadStorage(inp) {
   inp.value = '';
   if (r && r.ok) { toast(lang === 'fa' ? '✔ آپلود شد' : '✔ Uploaded'); waLoadStorage(); } else toast((r && r.error) || (lang === 'fa' ? 'خطا در آپلود' : 'Upload failed'), true);
 }
-async function waDlStorage(name) {
+async function waDlStorage(name, dlName) {
   const res = await fetch('api/storage-box/download?name=' + encodeURIComponent(name), { headers: token ? { Authorization: 'Bearer ' + token } : {} });
   if (!res.ok) { toast(lang === 'fa' ? 'خطا در دانلود' : 'Download failed', true); return; }
   const b = await res.blob(), a = document.createElement('a');
-  a.href = URL.createObjectURL(b); a.download = name; document.body.appendChild(a); a.click(); a.remove();
+  const u = URL.createObjectURL(b);
+  a.href = u; a.download = dlName || (String(name).split('/').pop() || 'file'); document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(u), 5000);
 }
 async function waDelStorage(name) {
   if (!confirm((lang === 'fa' ? 'حذف فایل ' : 'Delete ') + name + '?')) return;

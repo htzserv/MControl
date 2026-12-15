@@ -11,7 +11,6 @@ import (
 	"time"
 
 	"github.com/htzserv/MControl/internal/db"
-	"github.com/htzserv/MControl/internal/sshclient"
 )
 
 var safeLegacyName = regexp.MustCompile(`^[A-Za-z0-9._-]{1,64}$`)
@@ -92,55 +91,6 @@ sudo sysctl --system >/dev/null 2>&1 || sudo sysctl -p /etc/sysctl.d/99-mcontrol
 %s
 EOF
 sysctl --system >/dev/null 2>&1 || sysctl -p /etc/sysctl.d/99-mcontrol-opt.conf; echo "Master kernel network & tunnel sysctl optimized."`, mcontrolSysctlConf)
-}
-
-const certbotSocksSnippet = `ensure_socks_support() {
-  python3 -c "import socks" >/dev/null 2>&1 && return 0
-  if command -v apt-get >/dev/null 2>&1; then
-    DEBIAN_FRONTEND=noninteractive apt-get install -y -qq python3-socks >/dev/null 2>&1 || true
-  elif command -v dnf >/dev/null 2>&1; then
-    dnf install -y -q python3-PySocks >/dev/null 2>&1 || true
-  elif command -v yum >/dev/null 2>&1; then
-    yum install -y -q python3-PySocks >/dev/null 2>&1 || true
-  fi
-  python3 -c "import socks" >/dev/null 2>&1 || python3 -m pip install -q --disable-pip-version-check --break-system-packages PySocks >/dev/null 2>&1 || true
-}
-if ! command -v certbot >/dev/null 2>&1; then
-  if command -v apt-get >/dev/null 2>&1; then
-    DEBIAN_FRONTEND=noninteractive apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq certbot >/dev/null
-  elif command -v dnf >/dev/null 2>&1; then
-    dnf install -y -q certbot >/dev/null
-  elif command -v yum >/dev/null 2>&1; then
-    yum install -y -q certbot >/dev/null
-  fi
-fi`
-
-func buildCertbotHTTP01Script(proxyEnv, domain, email, certPath, keyPath string) string {
-	return fmt.Sprintf(`set -e
-%s
-DOM=%s
-MAIL=%s
-CRT=%s
-KEY=%s
-%s
-if command -v certbot >/dev/null 2>&1; then
-  ensure_socks_support
-  certbot certonly --standalone --non-interactive --agree-tos --email "$MAIL" -d "$DOM" --keep-until-expiring --preferred-challenges http
-  cp -f "/etc/letsencrypt/live/$DOM/fullchain.pem" "$CRT"
-  cp -f "/etc/letsencrypt/live/$DOM/privkey.pem" "$KEY"
-  chmod 600 "$CRT" "$KEY"
-  echo "SSL certificate issued successfully via Let's Encrypt (certbot) for $DOM"
-else
-  if [ ! -x /root/.acme.sh/acme.sh ]; then
-    curl -fsSL https://get.acme.sh | sh -s email="$MAIL"
-  fi
-  /root/.acme.sh/acme.sh --set-default-ca --server letsencrypt
-  /root/.acme.sh/acme.sh --issue --standalone -d "$DOM" --force
-  /root/.acme.sh/acme.sh --install-cert -d "$DOM" --fullchain-file "$CRT" --key-file "$KEY"
-  chmod 600 "$CRT" "$KEY"
-  echo "SSL certificate issued successfully via Let's Encrypt (acme.sh) for $DOM"
-fi
-`, proxyEnv, sshclient.ShQuote(domain), sshclient.ShQuote(email), sshclient.ShQuote(certPath), sshclient.ShQuote(keyPath), certbotSocksSnippet)
 }
 
 func hostMatches(peer string, srv *db.Server) bool {

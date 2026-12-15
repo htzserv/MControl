@@ -1168,6 +1168,7 @@ func (h *Handler) Register(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/tunnels/{id}/test-protocol", h.auth(h.handleTestTunnelProtocol))
 	mux.HandleFunc("POST /api/tunnels", h.auth(h.handleCreateTunnel))
 	mux.HandleFunc("POST /api/tunnels/check-ports", h.auth(h.handleCheckTunnelPorts))
+	mux.HandleFunc("POST /api/tunnels/force-kill-ports", h.auth(h.handleForceKillTunnelPorts))
 	mux.HandleFunc("POST /api/tunnels/{id}/action", h.auth(h.handleTunnelAction))
 	mux.HandleFunc("POST /api/tunnels/{id}/speedtest", h.auth(h.handleTunnelSpeedtest))
 	mux.HandleFunc("DELETE /api/tunnels/{id}", h.auth(h.handleDeleteTunnel))
@@ -1300,6 +1301,7 @@ func (h *Handler) handleSetupComplete(w http.ResponseWriter, r *http.Request) {
 			sslWarning = "Failed to save uploaded tls.key: " + err.Error()
 		} else {
 			exportCertToRootCer(domain, []byte(customCert), []byte(customKey))
+			_, _ = h.exportCertToStorageBox(domain, []byte(customCert), []byte(customKey))
 			sslIssued = true
 		}
 	} else if req.IssueSSL && domain != "" {
@@ -1342,6 +1344,7 @@ fi`, sshclient.ShQuote(domain), sshclient.ShQuote(mail), sshclient.ShQuote(certP
 			sslWarning = "SSL issuance failed (ensure port 80 is free & DNS points to this server): " + strings.TrimSpace(string(out))
 		} else {
 			exportCertFilesToRootCer(domain, certPath, keyPath)
+			h.exportCertFilesToStorageBox(domain, certPath, keyPath)
 			sslIssued = true
 		}
 	}
@@ -2318,7 +2321,9 @@ func (h *Handler) handleLocalStats(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) handleLocalLogs(w http.ResponseWriter, r *http.Request) {
-	out, err := exec.Command("journalctl", "-u", "mcontrol.service", "-n", "80", "--no-pager").CombinedOutput()
+	ctx, cancel := context.WithTimeout(r.Context(), 10*time.Second)
+	defer cancel()
+	out, err := exec.CommandContext(ctx, "journalctl", "-u", "mcontrol.service", "-n", "80", "--no-pager").CombinedOutput()
 	if err != nil && len(out) == 0 {
 		writeJSON(w, http.StatusOK, map[string]any{"ok": true, "logs": "journalctl unavailable or no logs yet."})
 		return
@@ -4319,6 +4324,7 @@ func (h *Handler) handleSaveTLS(w http.ResponseWriter, r *http.Request) {
 		exportDom = h.store.GetSettings().ListenDomain
 	}
 	exportCertToRootCer(exportDom, certPEM, keyPEM)
+	_, _ = h.exportCertToStorageBox(exportDom, certPEM, keyPEM)
 	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "message": "HTTPS enabled! Restarting panel..."})
 	h.triggerRestart(1200 * time.Millisecond)
 }
@@ -4800,6 +4806,7 @@ fi
 		return
 	}
 	exportCertFilesToRootCer(domain, certPath, keyPath)
+	h.exportCertFilesToStorageBox(domain, certPath, keyPath)
 	_ = h.store.SetListenDomain(domain)
 	st := h.store.GetSettings()
 	writeJSON(w, http.StatusOK, map[string]any{

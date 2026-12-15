@@ -18337,7 +18337,7 @@ body[dir="rtl"] .ncm-switch.on::after {
               <input type="checkbox" id="sw-opt-bundles" checked>
               <div style="flex:1; min-width:0;">
                 <strong id="sw-opt-bundles-lbl" style="display:block;"><span class="mc-vi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.27 6.96 12 12.01 20.73 6.96"/><line x1="12" y1="22.08" x2="12" y2="12"/></svg></span> Full Install / Update Bundles &amp; Engines from 0</strong>
-                <span id="sw-opt-bundles-sub" class="hint" style="margin:0; font-size:.7rem;">Backhaul v1.2.0, Xray, Rathole, Paqet, Realm, iperf3, Speedtest, jq</span>
+                <span id="sw-opt-bundles-sub" class="hint" style="margin:0; font-size:.7rem;">Backhaul v1.2.2, Xray, Rathole, Paqet, Realm, iperf3, Speedtest, jq</span>
               </div>
             </label>
             <label class="sw-opt-row">
@@ -18582,7 +18582,7 @@ body[dir="rtl"] .ncm-switch.on::after {
           <div class="tun-sec-title"><span>Protocol &amp; Transport</span></div>
 
           <div class="row2">
-            <div class="field" id="t-trans-wrap" style="margin-bottom:0;"><label id="t-trans-lbl">Transport (Backhaul v1.2.0)</label>
+            <div class="field" id="t-trans-wrap" style="margin-bottom:0;"><label id="t-trans-lbl">Transport (Backhaul v1.2.2)</label>
               <select id="t-trans" onchange="onBackhaulTransportChange(); updateTunFloatDock()">
                 <optgroup label="TCP / TLS / HTTP (A–Z)">
                   <option value="failover">Failover (Multi-Carrier)</option>
@@ -23948,7 +23948,7 @@ function syncBackhaulTransportOptions(isMux) {
   if (!sel) return;
   const cur = sel.value;
   if (isMux) {
-    if (lbl) lbl.textContent = 'Transport — Backhaul MUX (v1.2.0)';
+    if (lbl) lbl.textContent = 'Transport — Backhaul MUX (v1.2.2)';
     sel.innerHTML = `
       <optgroup label="Backhaul MUX — TCP / TLS / HTTP (A–Z)">
         <option value="tcpmux">TCPMUX</option>
@@ -23967,7 +23967,7 @@ function syncBackhaulTransportOptions(isMux) {
       </optgroup>`;
     sel.value = Array.from(sel.options).some(o => o.value === cur) ? cur : 'tcpmux';
   } else {
-    if (lbl) lbl.textContent = 'Transport — Backhaul Non-MUX (v1.2.0)';
+    if (lbl) lbl.textContent = 'Transport — Backhaul Non-MUX (v1.2.2)';
     sel.innerHTML = `
       <optgroup label="Backhaul — TCP / TLS / HTTP (A–Z)">
         <option value="failover">Failover (Multi-Carrier)</option>
@@ -24678,7 +24678,7 @@ async function tunnelAction(id, action) {
 async function deleteTunnel(id) {
   if (!confirm('Stop and completely remove this tunnel from BOTH Iran & Foreign servers?')) return;
   const r = await api('api/tunnels/' + id, 'DELETE');
-  if (r.ok) { toast('Tunnel removed from both servers.'); loadTunnels(); }
+  if (r.ok) { toast((r.warnings && r.warnings.length) ? ('⚠️ ' + r.message) : 'Tunnel removed from both servers.', !!(r.warnings && r.warnings.length)); loadTunnels(); }
   else toast(r.error || 'Delete failed', true);
 }
 
@@ -27423,7 +27423,7 @@ async function runInstall(source) {
   const id = installTargetId;
   closeModal('install-modal');
   toast(t('inst_running', { s: source }));
-  const res = await api('api/servers/' + id + '/install', 'POST', { source });
+  const res = await api('api/servers/' + id + '/setup', 'POST', { action: 'bundle', source: source === 'mirror' ? 'mirror' : 'github', mode: 'fresh', restart_tunnels: false });
   if (res.ok) { toast(t('inst_ok')); loadServers(); } else { toast(res.error || 'Install failed', true); if (res.output) coreOut(res.output); }
 }
 
@@ -40590,17 +40590,45 @@ function m4SchedulePortConflictCheck() {
     const list = Array.isArray(r.conflicts) ? r.conflicts : [];
     if (list.length) {
       box.style.display = 'flex';
+      const busyPorts = Array.from(new Set(list.map(c => +c.port).filter(p => p > 0)));
+      const fkBtn = busyPorts.length
+        ? `<button type="button" class="btn btn-danger btn-sm" style="padding:3px 11px; font-size:.72rem; border-radius:999px;" data-sid="${irId}" data-ports="${esc(busyPorts.join(','))}" onclick="m4ForceKillBusyPorts(+this.dataset.sid, this.dataset.ports, this)">🔥 ${fa ? 'فورس کیل پورت‌های درگیر' : 'Force Kill Busy Ports'}</button>`
+        : '';
       box.innerHTML = list.map(c => {
         const srcTxt = c.source === 'live'
           ? (fa ? `اشغال روی سرور (${esc(c.detail)})` : `busy on server (${esc(c.detail)})`)
           : (fa ? `تانل فعال «${esc(c.detail)}»` : `active tunnel "${esc(c.detail)}"`);
         return `<span class="m4-pp-chip err mono">⚠️ ${fa ? `تداخل پورت ${c.port}` : `Port ${c.port} conflict`}: ${srcTxt}</span>`;
-      }).join('');
+      }).join('') + fkBtn;
     } else {
       box.style.display = 'flex';
       box.innerHTML = `<span class="m4-pp-chip ok mono">✔ ${fa ? 'تمام پورت‌ها روی سرور ایران آزاد هستند' : 'All ports are free on Iran server'}</span>`;
     }
   }, 450);
+}
+
+async function m4ForceKillBusyPorts(serverId, portsCsv, btnEl) {
+  const fa = (typeof lang !== 'undefined' && lang === 'fa');
+  const ports = String(portsCsv || '').split(',').map(x => parseInt(x.trim(), 10)).filter(p => p >= 1 && p <= 65535);
+  if (!serverId || !ports.length) return;
+  const msg = fa
+    ? `آیا مطمئن هستید که تمام پروسه‌ها و سرویس‌های پس‌زمینه اشغال‌کننده پورت‌های (${ports.join(', ')}) روی سرور ایران با Force Kill بسته شوند؟\n(پورت‌های SSH، ایجنت و پنل ایمن می‌مانند)`
+    : `Force-kill all background processes & lingering tunnel services occupying ports (${ports.join(', ')}) on this server?\n(SSH, Agent & Panel ports are protected)`;
+  if (!confirm(msg)) return;
+  const prevTxt = btnEl ? btnEl.textContent : '';
+  if (btnEl) { btnEl.disabled = true; btnEl.textContent = fa ? '⏳ در حال بستن...' : '⏳ Killing...'; }
+  try {
+    const r = await api('api/tunnels/force-kill-ports', 'POST', { server_id: serverId, ports });
+    if (r && r.ok) {
+      toast((fa ? '🔥 پورت‌ها آزاد شدند: ' : '🔥 Ports freed: ') + (r.message || ports.join(', ')));
+    } else {
+      toast((r && (r.message || r.error)) || (fa ? 'خطا در فورس کیل پورت‌ها' : 'Force kill failed'), true);
+    }
+    if (typeof loadTunnels === 'function') loadTunnels();
+    m4SchedulePortConflictCheck();
+  } finally {
+    if (btnEl) { btnEl.disabled = false; btnEl.textContent = prevTxt; }
+  }
 }
 
 async function openM4NewTunModal() {
@@ -44939,35 +44967,59 @@ function sbSelectServers(mode) {
   });
 }
 
+let SB_CUR_PATH = '';
+
+function openStorageBoxDir(path) {
+  SB_CUR_PATH = String(path || '').trim();
+  loadStorageBoxFiles();
+}
+
 async function loadStorageBoxFiles() {
   const listEl = $('sb-file-list');
   const fa = (typeof lang !== 'undefined' && lang === 'fa');
   if (!listEl) return;
-  const r = await api('api/storage-box/list');
+  const qs = SB_CUR_PATH ? ('?path=' + encodeURIComponent(SB_CUR_PATH)) : '';
+  const r = await api('api/storage-box/list' + qs);
   if (!r || !r.ok) {
+    if (SB_CUR_PATH) { SB_CUR_PATH = ''; return loadStorageBoxFiles(); }
     listEl.innerHTML = `<div class="hint" style="text-align:center; padding:12px;">${fa ? 'خطا در خواندن استوریج باکس' : 'Failed to load Storage Box'}</div>`;
     return;
   }
+  SB_CUR_PATH = r.path || '';
+  const parentPath = r.parent || '';
   SB_FILES = Array.isArray(r.files) ? r.files : [];
   if ($('sb-total-sz')) {
-    $('sb-total-sz').textContent = `${SB_FILES.length} ${fa ? 'فایل' : 'file(s)'} • ${sbFmtSize(r.total_bytes || 0)}`;
+    $('sb-total-sz').textContent = `${SB_FILES.length} ${fa ? 'مورد' : 'item(s)'} • ${sbFmtSize(r.total_bytes || 0)}`;
   }
+  const navBar = SB_CUR_PATH ? (
+    `<div class="sb-file-row" style="background:color-mix(in srgb, var(--accent) 8%, var(--row)); border-color:color-mix(in srgb, var(--accent) 30%, var(--border));">` +
+      `<div class="flexw" style="gap:6px; align-items:center;">` +
+        `<button type="button" class="btn btn-ghost btn-sm" style="padding:2px 8px; font-size:.72rem;" data-parent="${esc(parentPath)}" onclick="openStorageBoxDir(this.dataset.parent)">⬅ ${fa ? 'بازگشت' : 'Back'}</button>` +
+        `<button type="button" class="btn btn-ghost btn-sm" style="padding:2px 8px; font-size:.72rem;" onclick="openStorageBoxDir('')">🏠 ${fa ? 'ریشه' : 'Root'}</button>` +
+        `<span class="mono" style="font-size:.75rem; font-weight:700; color:var(--accent);">/${esc(SB_CUR_PATH)}/</span>` +
+      `</div>` +
+    `</div>`
+  ) : '';
   if (!SB_FILES.length) {
-    listEl.innerHTML = `<div class="hint" style="text-align:center; padding:14px;">${fa ? 'استوریج باکس خالی است — فایل‌های سرت یا کانفیگ خود را بالا آپلود کنید.' : 'Storage Box is empty — upload your cert or config files above.'}</div>`;
+    listEl.innerHTML = navBar + `<div class="hint" style="text-align:center; padding:14px;">${SB_CUR_PATH ? (fa ? 'این پوشه خالی است.' : 'This folder is empty.') : (fa ? 'استوریج باکس خالی است — فایل‌های سرت یا کانفیگ خود را بالا آپلود کنید.' : 'Storage Box is empty — upload your cert or config files above.')}</div>`;
     return;
   }
-  listEl.innerHTML = SB_FILES.map(f => {
+  listEl.innerHTML = navBar + SB_FILES.map(f => {
     const isDir = !!f.is_dir;
+    const fullPath = f.path || (SB_CUR_PATH ? (SB_CUR_PATH + '/' + f.name) : f.name);
     const ico = isDir ? '📁' : (['crt','pem','key','cer','pub'].includes(f.ext) ? '🔐' : (['sh','py','go'].includes(f.ext) ? '📜' : '📄'));
-    const safeJs = esc(f.name).replace(/'/g, "\\'");
     const dt = f.mod_time ? new Date(f.mod_time * 1000).toLocaleDateString() : '';
     const metaExtra = isDir ? `${f.file_count || 0} ${fa ? 'فایل' : 'files'} · ` : '';
-    return `<div class="sb-file-row">` +
-      `<label class="sb-file-l" style="cursor:pointer; margin:0;"><input type="checkbox" class="sb-file-chk" value="${esc(f.name)}" checked><span>${ico}</span><span class="sb-file-nm" title="${esc(f.name)}">${esc(f.name)}${isDir ? '/' : ''}</span></label>` +
+    const nameHtml = isDir
+      ? `<span class="sb-file-nm" style="color:var(--accent); cursor:pointer; text-decoration:underline dotted;" data-dir="${esc(fullPath)}" onclick="event.preventDefault(); event.stopPropagation(); openStorageBoxDir(this.dataset.dir)" title="${fa ? 'باز کردن پوشه ' : 'Open folder '}${esc(fullPath)}">${esc(f.name)}/</span>`
+      : `<span class="sb-file-nm" title="${esc(fullPath)}">${esc(f.name)}</span>`;
+    return `<div class="sb-file-row" data-path="${esc(fullPath)}" data-dir="${isDir ? '1' : '0'}">` +
+      `<label class="sb-file-l" style="cursor:pointer; margin:0;"><input type="checkbox" class="sb-file-chk" value="${esc(fullPath)}" checked><span>${ico}</span>${nameHtml}</label>` +
       `<div class="flexw" style="gap:5px; align-items:center; flex-shrink:0;">` +
         `<span class="mono" style="font-size:.69rem; color:var(--muted);">${metaExtra}${sbFmtSize(f.size)}${dt ? ' · ' + dt : ''}</span>` +
-        `<button type="button" class="btn btn-ghost btn-sm" style="padding:2px 7px; font-size:.68rem;" title="${fa ? (isDir ? 'دانلود tar.gz' : 'دانلود') : (isDir ? 'Download .tar.gz' : 'Download')}" onclick="downloadStorageBoxFile('${safeJs}', ${isDir ? 'true' : 'false'})">⬇</button>` +
-        `<button type="button" class="btn btn-danger btn-sm" style="padding:2px 7px; font-size:.68rem;" title="${fa ? 'حذف' : 'Delete'}" onclick="deleteStorageBoxFile('${safeJs}')">✕</button>` +
+        (isDir ? `<button type="button" class="btn btn-ghost btn-sm" style="padding:2px 7px; font-size:.68rem;" title="${fa ? 'باز کردن پوشه' : 'Open folder'}" onclick="openStorageBoxDir(this.closest('.sb-file-row').dataset.path)">📂</button>` : '') +
+        `<button type="button" class="btn btn-ghost btn-sm" style="padding:2px 7px; font-size:.68rem;" title="${fa ? (isDir ? 'دانلود tar.gz' : 'دانلود') : (isDir ? 'Download .tar.gz' : 'Download')}" onclick="const r=this.closest('.sb-file-row').dataset; downloadStorageBoxFile(r.path, r.dir==='1')">⬇</button>` +
+        `<button type="button" class="btn btn-danger btn-sm" style="padding:2px 7px; font-size:.68rem;" title="${fa ? 'حذف' : 'Delete'}" onclick="deleteStorageBoxFile(this.closest('.sb-file-row').dataset.path)">✕</button>` +
       `</div>` +
     `</div>`;
   }).join('');
@@ -45107,7 +45159,8 @@ async function downloadStorageBoxFile(name, isDir) {
     const blob = await res.blob();
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
-    a.download = isDir ? (name + '.tar.gz') : name;
+    const baseNm = String(name || 'file').split('/').pop() || 'file';
+    a.download = isDir ? (baseNm + '.tar.gz') : baseNm;
     document.body.appendChild(a);
     a.click();
     a.remove();
@@ -46084,7 +46137,8 @@ async function pollMasterCertStatus(initialOnly) {
       if (_mcCertPollTimer) { clearInterval(_mcCertPollTimer); _mcCertPollTimer = null; }
       if (j.done && j.ok) {
         if ($('btn-mc-cert-dl')) $('btn-mc-cert-dl').style.display = 'inline-flex';
-        toast('Certificate issued for ' + (j.domain || 'domain'));
+        toast('Certificate issued & saved to Storage Box (cert/' + (j.domain || 'domain') + ')');
+        if (typeof loadStorageBoxFiles === 'function') loadStorageBoxFiles();
         if (_mcCertAutoDownload) {
           _mcCertAutoDownload = false;
           downloadMasterCertZip();
@@ -46122,20 +46176,44 @@ function sanitizeCertDomainUI(raw) {
   return /^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)+$/.test(d) ? d : '';
 }
 
-function downloadMasterCertZip() {
-  const dom = (($('mc-cert-domain') && $('mc-cert-domain').value.trim()) || _mcCertLastDomain || '').trim();
+async function downloadMasterCertZip() {
+  const rawDom = (($('mc-cert-domain') && $('mc-cert-domain').value.trim()) || _mcCertLastDomain || '').trim();
+  const dom = sanitizeCertDomainUI(rawDom) || sanitizeCertDomainUI(_mcCertLastDomain) || rawDom;
   if (!dom) {
     toast('Domain is missing', true);
     return;
   }
-  const token = localStorage.getItem('mc_token') || sessionStorage.getItem('mc_token') || '';
-  const url = 'api/cloudflare/cert/download?domain=' + encodeURIComponent(dom) + (token ? '&token=' + encodeURIComponent(token) : '');
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = dom + '-cert.zip';
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
+  const authTok = (typeof token !== 'undefined' && token) || localStorage.getItem('mc_token') || sessionStorage.getItem('mc_token') || '';
+  const btn = $('btn-mc-cert-dl');
+  const prevTxt = btn ? btn.textContent : '';
+  if (btn) { btn.disabled = true; btn.textContent = 'Downloading...'; }
+  try {
+    const res = await fetch('api/cloudflare/cert/download?domain=' + encodeURIComponent(dom), {
+      headers: authTok ? { Authorization: 'Bearer ' + authTok } : {}
+    });
+    if (!res.ok) {
+      let errMsg = 'Download failed (HTTP ' + res.status + ')';
+      try {
+        const j = await res.json();
+        if (j && j.error) errMsg = j.error;
+      } catch (e) {}
+      toast(errMsg, true);
+      return;
+    }
+    const blob = await res.blob();
+    const objUrl = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = objUrl;
+    a.download = dom + '-cert.zip';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(objUrl), 5000);
+  } catch (e) {
+    toast('Certificate download error: ' + (e && e.message ? e.message : 'network error'), true);
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = prevTxt; }
+  }
 }
 </script>
 

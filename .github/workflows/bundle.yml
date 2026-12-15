@@ -514,8 +514,14 @@ jobs:
           aws configure set default.s3.multipart_threshold 64MB
           aws configure set default.s3.addressing_style path
           cp_retry() {
+            local cc_args=()
+            case "$1" in
+              *bundle-manifest.json)
+                cc_args=(--cache-control "no-cache, no-store, must-revalidate, max-age=0")
+                ;;
+            esac
             for i in 1 2 3; do
-              if aws --endpoint-url "$EP" s3 cp "$1" "$2" --acl public-read --no-progress 2>&1                  || aws --endpoint-url "$EP" s3 cp "$1" "$2" --no-progress 2>&1; then
+              if aws --endpoint-url "$EP" s3 cp "$1" "$2" --acl public-read "${cc_args[@]}" --no-progress 2>&1                  || aws --endpoint-url "$EP" s3 cp "$1" "$2" "${cc_args[@]}" --no-progress 2>&1; then
                 return 0
               fi
               echo "Upload attempt $i failed for $1, retrying..."

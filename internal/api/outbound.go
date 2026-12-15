@@ -501,8 +501,7 @@ func (h *Handler) handleOutboundInstallCore(w http.ResponseWriter, r *http.Reque
 // and performs a clean fresh download (preferring online mirror/GitHub before local bundle cache),
 // then restarts Master Outbound if it was enabled.
 func (h *Handler) handleOutboundReinstallCore(w http.ResponseWriter, r *http.Request) {
-	_ = exec.Command("systemctl", "stop", outboundUnit).Run()
-	_ = exec.Command("bash", "-c", "rm -f /usr/local/bin/xray /usr/bin/xray /etc/mcontrol/xray-outbound.json /var/lib/mcontrol/cache/engines/xray 2>/dev/null || true; hash -r 2>/dev/null || true").Run()
+	_, _ = runBashWithTimeout(15*time.Second, "systemctl stop " + outboundUnit + " 2>/dev/null || true; rm -f /usr/local/bin/xray /usr/bin/xray /etc/mcontrol/xray-outbound.json /var/lib/mcontrol/cache/engines/xray 2>/dev/null || true; hash -r 2>/dev/null || true")
 
 	bin, err := reinstallFreshXray(h.store.GetSettings().PanelMirrorURL)
 	if err != nil {
@@ -541,12 +540,12 @@ func (h *Handler) handleOutboundUninstallCore(w http.ResponseWriter, r *http.Req
 	cfg := h.loadOutboundCfg()
 	cfg.Enabled = false
 	_ = h.saveOutboundCfg(cfg)
-	_ = exec.Command("bash", "-c", `
+	_, _ = runBashWithTimeout(20*time.Second, `
 systemctl disable --now mcontrol-outbound.service 2>/dev/null || true
 rm -f /etc/systemd/system/mcontrol-outbound.service /etc/mcontrol/xray-outbound.json /usr/local/bin/xray /usr/bin/xray /var/lib/mcontrol/cache/engines/xray 2>/dev/null || true
 systemctl daemon-reload 2>/dev/null || true
 hash -r 2>/dev/null || true
-`).Run()
+`)
 	writeJSON(w, http.StatusOK, map[string]any{
 		"ok":             true,
 		"running":        false,
@@ -1590,7 +1589,9 @@ func measureTCPAddressDelay(addr string) int {
 
 func probeEgressViaSocks5(proxy string) (string, string) {
 	// Lightweight ip-api / ipify probe over local SOCKS5 to discover exit IP & ISO country code
-	out, err := exec.Command("curl", "-sS", "--max-time", "4", "--socks5-hostname", proxy, "http://ip-api.com/json/?fields=status,query,countryCode").Output()
+	c1Ctx, c1Cancel := context.WithTimeout(context.Background(), 6*time.Second)
+	out, err := exec.CommandContext(c1Ctx, "curl", "-sS", "--max-time", "4", "--socks5-hostname", proxy, "http://ip-api.com/json/?fields=status,query,countryCode").Output()
+	c1Cancel()
 	if err == nil && len(out) > 0 {
 		var r struct {
 			Status      string `json:"status"`
@@ -1601,7 +1602,9 @@ func probeEgressViaSocks5(proxy string) (string, string) {
 			return strings.TrimSpace(r.Query), strings.ToUpper(strings.TrimSpace(r.CountryCode))
 		}
 	}
-	out2, err2 := exec.Command("curl", "-sS", "--max-time", "4", "--socks5-hostname", proxy, "https://api.ipify.org").Output()
+	c2Ctx, c2Cancel := context.WithTimeout(context.Background(), 6*time.Second)
+	out2, err2 := exec.CommandContext(c2Ctx, "curl", "-sS", "--max-time", "4", "--socks5-hostname", proxy, "https://api.ipify.org").Output()
+	c2Cancel()
 	if err2 == nil {
 		ip := strings.TrimSpace(string(out2))
 		if net.ParseIP(ip) != nil {
@@ -1681,7 +1684,9 @@ func measureSingleOutboundDelay(bin, uri, probeURL, mode string) (int, string, s
 	if mode == "http" {
 		targetURL = "http://cp.cloudflare.com/generate_204"
 	}
-	out, err := exec.Command("curl", "-sS", "--max-time", "5", "--socks5-hostname", proxy, "-o", "/dev/null", "-w", "%{http_code} %{time_total}", targetURL).Output()
+	dCtx, dCancel := context.WithTimeout(context.Background(), 7*time.Second)
+	out, err := exec.CommandContext(dCtx, "curl", "-sS", "--max-time", "5", "--socks5-hostname", proxy, "-o", "/dev/null", "-w", "%{http_code} %{time_total}", targetURL).Output()
+	dCancel()
 	if err != nil {
 		return -1, "", ""
 	}

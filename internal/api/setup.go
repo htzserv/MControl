@@ -1172,6 +1172,7 @@ pkill -9 -x backhaul >/dev/null 2>&1 || true
 pkill -9 -x rathole >/dev/null 2>&1 || true
 pkill -9 -x paqet >/dev/null 2>&1 || true
 pkill -9 -x realm >/dev/null 2>&1 || true
+pkill -9 -x gost >/dev/null 2>&1 || true
 echo "✔ Tunnels, processes, occupied ports & firewall rules wiped."
 `)
 		}
@@ -1399,7 +1400,13 @@ func (h *Handler) handleBundleManifest(w http.ResponseWriter, r *http.Request) {
 	var manifest map[string]any
 	var src string
 	for _, u := range urls {
-		resp, err := client.Get(u)
+		reqM, rerr := http.NewRequest("GET", u+"?t="+strconv.FormatInt(time.Now().Unix(), 10), nil)
+		if rerr != nil {
+			continue
+		}
+		reqM.Header.Set("Cache-Control", "no-cache, no-store, max-age=0")
+		reqM.Header.Set("Pragma", "no-cache")
+		resp, err := client.Do(reqM)
 		if err != nil {
 			continue
 		}
@@ -1502,7 +1509,7 @@ func binVersionsDiffer(cur, lat string) bool {
 
 func (h *Handler) fetchManifestVersionsCached(force bool) map[string]string {
 	manifestCacheMu.Lock()
-	if !force && len(manifestCacheVer) > 0 && time.Since(manifestCacheAt) < 10*time.Minute {
+	if !force && len(manifestCacheVer) > 0 && time.Since(manifestCacheAt) < 2*time.Minute {
 		cp := make(map[string]string, len(manifestCacheVer))
 		for k, v := range manifestCacheVer {
 			cp[k] = v
@@ -1521,7 +1528,13 @@ func (h *Handler) fetchManifestVersionsCached(force bool) map[string]string {
 	client := updater.MakeHTTPClient(10*time.Second, h.githubSocksProxy())
 	out := map[string]string{}
 	for _, u := range urls {
-		resp, err := client.Get(u)
+		reqM, rerr := http.NewRequest("GET", u+"?t="+strconv.FormatInt(time.Now().Unix(), 10), nil)
+		if rerr != nil {
+			continue
+		}
+		reqM.Header.Set("Cache-Control", "no-cache, no-store, max-age=0")
+		reqM.Header.Set("Pragma", "no-cache")
+		resp, err := client.Do(reqM)
 		if err != nil {
 			continue
 		}

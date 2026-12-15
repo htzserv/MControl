@@ -19,11 +19,64 @@ import (
 
 type storageBoxFile struct {
 	Name      string `json:"name"`
+	Path      string `json:"path,omitempty"`
 	Size      int64  `json:"size"`
 	ModTime   int64  `json:"mod_time"`
 	Ext       string `json:"ext"`
 	IsDir     bool   `json:"is_dir,omitempty"`
 	FileCount int    `json:"file_count,omitempty"`
+}
+
+// exportCertToStorageBox mirrors an issued SSL certificate into the Master Storage Box
+// as an uncompressed folder: <storageBoxDir>/cert/<domain>/
+func (h *Handler) exportCertToStorageBox(domain string, certPEM, keyPEM []byte) (string, error) {
+	if h == nil || len(certPEM) == 0 || len(keyPEM) == 0 {
+		return "", nil
+	}
+	dom := sanitizeCertDomain(domain)
+	if dom == "" || strings.Contains(dom, "..") || strings.ContainsAny(dom, `/\ `) {
+		dom = "default"
+	}
+	relDir := "cert/" + dom
+	dstDir := filepath.Join(h.storageBoxDir(), "cert", dom)
+	if err := os.MkdirAll(dstDir, 0750); err != nil {
+		return "", err
+	}
+	files := []struct {
+		name string
+		data []byte
+		perm os.FileMode
+	}{
+		{"fullchain.pem", certPEM, 0640},
+		{"cert.pem", certPEM, 0640},
+		{"privkey.pem", keyPEM, 0600},
+		{"fullchain.key", certPEM, 0640},
+		{"pem.key", keyPEM, 0600},
+	}
+	for _, f := range files {
+		p := filepath.Join(dstDir, f.name)
+		tmp := p + ".tmp"
+		if err := os.WriteFile(tmp, f.data, f.perm); err != nil {
+			_ = os.Remove(tmp)
+			return "", err
+		}
+		if err := os.Rename(tmp, p); err != nil {
+			_ = os.Remove(tmp)
+			return "", err
+		}
+	}
+	return relDir, nil
+}
+
+func (h *Handler) exportCertFilesToStorageBox(domain, certPath, keyPath string) {
+	if h == nil {
+		return
+	}
+	c, err1 := os.ReadFile(certPath)
+	k, err2 := os.ReadFile(keyPath)
+	if err1 == nil && err2 == nil && len(c) > 0 && len(k) > 0 {
+		_, _ = h.exportCertToStorageBox(domain, c, k)
+	}
 }
 
 func (h *Handler) storageBoxDir() string {
@@ -78,9 +131,36 @@ func storageBoxDirStats(dirPath string) (int64, int, int64) {
 }
 
 func (h *Handler) handleStorageBoxList(w http.ResponseWriter, r *http.Request) {
-	dir := h.storageBoxDir()
-	_ = os.MkdirAll(dir, 0750)
-	entries, err := os.ReadDir(dir)
+	rootDir := h.storageBoxDir()
+	_ = os.MkdirAll(rootDir, 0750)
+	targetDir := rootDir
+	cleanSub := ""
+	parentSub := ""
+	if rawSub := strings.TrimSpace(r.URL.Query().Get("path")); rawSub != "" {
+		c, err := sanitizeStorageBoxPath(rawSub)
+		if err != nil {
+			fail(w, http.StatusBadRequest, "invalid folder path")
+			return
+		}
+		baseAbs, _ := filepath.Abs(rootDir)
+		cand := filepath.Join(rootDir, filepath.FromSlash(c))
+		candAbs, aerr := filepath.Abs(cand)
+		if aerr != nil || !strings.HasPrefix(candAbs, baseAbs+string(filepath.Separator)) {
+			fail(w, http.StatusBadRequest, "invalid folder path")
+			return
+		}
+		info, serr := os.Stat(cand)
+		if serr != nil || !info.IsDir() {
+			fail(w, http.StatusNotFound, "folder not found")
+			return
+		}
+		targetDir = cand
+		cleanSub = c
+		if idx := strings.LastIndex(cleanSub, "/"); idx > 0 {
+			parentSub = cleanSub[:idx]
+		}
+	}
+	entries, err := os.ReadDir(targetDir)
 	if err != nil {
 		fail(w, http.StatusInternalServerError, err.Error())
 		return
@@ -96,14 +176,19 @@ func (h *Handler) handleStorageBoxList(w http.ResponseWriter, r *http.Request) {
 		if ierr != nil {
 			continue
 		}
+		itemPath := nm
+		if cleanSub != "" {
+			itemPath = cleanSub + "/" + nm
+		}
 		if e.IsDir() {
-			sz, cnt, latest := storageBoxDirStats(filepath.Join(dir, nm))
+			sz, cnt, latest := storageBoxDirStats(filepath.Join(targetDir, nm))
 			if latest == 0 {
 				latest = info.ModTime().Unix()
 			}
 			totalBytes += sz
 			files = append(files, storageBoxFile{
 				Name:      nm,
+				Path:      itemPath,
 				Size:      sz,
 				ModTime:   latest,
 				Ext:       "dir",
@@ -115,6 +200,7 @@ func (h *Handler) handleStorageBoxList(w http.ResponseWriter, r *http.Request) {
 		totalBytes += info.Size()
 		files = append(files, storageBoxFile{
 			Name:    nm,
+			Path:    itemPath,
 			Size:    info.Size(),
 			ModTime: info.ModTime().Unix(),
 			Ext:     strings.ToLower(strings.TrimPrefix(filepath.Ext(nm), ".")),
@@ -128,7 +214,9 @@ func (h *Handler) handleStorageBoxList(w http.ResponseWriter, r *http.Request) {
 	})
 	writeJSON(w, http.StatusOK, map[string]any{
 		"ok":          true,
-		"dir":         dir,
+		"dir":         targetDir,
+		"path":        cleanSub,
+		"parent":      parentSub,
 		"total_bytes": totalBytes,
 		"files":       files,
 	})

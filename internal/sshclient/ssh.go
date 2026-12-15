@@ -580,7 +580,9 @@ func MeasurePingSmart(host string, sshPort, agentPort int, _ string) string {
 		sshPort = 22
 	}
 	// 1) Direct ICMP ping from Master (true Iran -> Target latency)
-	out, err := exec.Command("ping", "-c", "1", "-W", "2", host).CombinedOutput()
+	pCtx, pCancel := context.WithTimeout(context.Background(), 4*time.Second)
+	out, err := exec.CommandContext(pCtx, "ping", "-c", "1", "-W", "2", "--", host).CombinedOutput()
+	pCancel()
 	if err == nil {
 		s := string(out)
 		if idx := strings.Index(s, "time="); idx >= 0 {
