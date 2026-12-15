@@ -900,7 +900,7 @@ python3 - %s %d <<'PYEOF' 2>&1
 	return benchPath{state: benchPathUnknown, reason: "preflight inconclusive"}
 }
 
-// ── Ephemeral Userspace Config Builder (Backhaul v1.3.0 + Rathole) ───────────
+// ── Ephemeral Userspace Config Builder (Backhaul v1.3.1 + Rathole) ───────────
 
 func buildEphemeralUserspaceBench(tag, engine, transport, modeEff, token string, ctrlPort, dataPort int, srvNode, cliNode *db.Server) (srvStart, cliStart string) {
 	dir := "/tmp/mc-bench-" + tag
@@ -1073,7 +1073,7 @@ token = "%s"
 connection_pool = %d
 aggressive_pool = %v
 retry_interval = 1
-dial_timeout = 5
+dial_timeout = 8
 nodelay = true
 skip_optz = true
 keepalive_period = 20

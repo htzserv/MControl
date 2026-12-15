@@ -57,7 +57,6 @@ jobs:
             for f in "$src_dir"/*; do
               [ -f "$f" ] || continue
               b=$(basename "$f")
-              case "$b" in *arm64*) continue ;; esac
               ok=0
               for i in 1 2 3; do
                 if aws --endpoint-url "$EP" s3 cp "$f" "s3://${PP_BUCKET}/${dest_pfx}/${b}" --acl public-read --no-progress 2>&1 \

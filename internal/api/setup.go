@@ -25,6 +25,70 @@ import (
 const bundleFileName = "mcontrol-bundle-linux-amd64.tar.gz"
 const defaultBundleGH = "https://github.com/htzserv/MControl/releases/download/bundle-latest/" + bundleFileName
 
+func normalizeLinuxArch(raw string) string {
+	s := strings.ToLower(strings.TrimSpace(raw))
+	if strings.Contains(s, "aarch64") || strings.Contains(s, "arm64") {
+		return "arm64"
+	}
+	return "amd64"
+}
+
+func bundleFileForArch(arch string) string {
+	return "mcontrol-bundle-linux-" + normalizeLinuxArch(arch) + ".tar.gz"
+}
+
+func bundleGHForArch(arch string) string {
+	return "https://github.com/htzserv/MControl/releases/download/bundle-latest/" + bundleFileForArch(arch)
+}
+
+func (h *Handler) detectServerArch(srv *db.Server) string {
+	if srv == nil {
+		return "amd64"
+	}
+	res := h.runOnServer(srv, "uname -m 2>/dev/null || echo x86_64", 8*time.Second)
+	if res.Err == nil {
+		return normalizeLinuxArch(res.Output)
+	}
+	return "amd64"
+}
+
+// mcArchSelfHealSh checks host CPU arch, deletes any wrong-architecture ELF binaries
+// previously placed in /usr/local/bin/ (e.g. amd64 curl/bh on an aarch64 host), and
+// provides mc_elf_arch_ok <file> to refuse installing mismatched binaries.
+const mcArchSelfHealSh = `MC_WANT_EM="3e00"
+case "$(uname -m 2>/dev/null || echo x86_64)" in
+  aarch64|arm64) MC_WANT_EM="b700" ;;
+esac
+mc_elf_arch_ok() {
+  local fp="$1" mg em
+  [ -s "$fp" ] || return 1
+  if command -v od >/dev/null 2>&1; then
+    mg=$(od -An -tx1 -N4 "$fp" 2>/dev/null | tr -d ' 
+
+')
+    case "$mg" in
+      7f454c46*)
+        em=$(od -An -tx1 -j18 -N2 "$fp" 2>/dev/null | tr -d ' 
+
+')
+        [ "$em" = "$MC_WANT_EM" ] || return 1
+        return 0
+        ;;
+      2321*) return 0 ;;
+      *) return 1 ;;
+    esac
+  fi
+  return 0
+}
+for _b in curl unzip jq iperf3 speedtest bh backhaul xray rathole paqet realm gost; do
+  if [ -f "/usr/local/bin/$_b" ] && ! [ -L "/usr/local/bin/$_b" ]; then
+    mc_elf_arch_ok "/usr/local/bin/$_b" || rm -f "/usr/local/bin/$_b" 2>/dev/null || true
+  fi
+done
+hash -r 2>/dev/null || true
+`
+
+
 func (h *Handler) cacheDir() string {
 	dir := filepath.Join(h.store.DataDir(), "cache")
 	_ = os.MkdirAll(dir, 0750)
@@ -601,22 +665,25 @@ func (h *Handler) handleServerRebuildRecover(w http.ResponseWriter, r *http.Requ
 				src = "github"
 			}
 		}
+		srvArch := h.detectServerArch(srv)
+		archBundleFile := bundleFileForArch(srvArch)
+		archBundleGH := bundleGHForArch(srvArch)
 		st := h.store.GetSettings()
 		irBase := strings.TrimRight(st.IranMirrorURL, "/")
-		dlURL := defaultBundleGH
+		dlURL := archBundleGH
 		curlFlags := "-fsSL"
-		if src == "mirror" {
-			dlURL = irBase + "/" + bundleFileName
+		if src == "mirror" && irBase != "" {
+			dlURL = irBase + "/" + archBundleFile
 		} else if src == "master" {
 			curlFlags = "-kfsSL"
-			if err := h.ensureCachedFile("bundle/"+bundleFileName, defaultBundleGH, irBase+"/"+bundleFileName); err == nil {
-				dlURL = h.masterDistBaseURL(h.createDistToken()) + "/bundle/" + bundleFileName
+			if err := h.ensureCachedFile("bundle/"+archBundleFile, archBundleGH, irBase+"/"+archBundleFile); err == nil {
+				dlURL = h.masterDistBaseURL(h.createDistToken()) + "/bundle/" + archBundleFile
 			} else {
-				dlURL = defaultBundleGH
+				dlURL = archBundleGH
 				curlFlags = "-fsSL"
 			}
 		}
-		bundleCmd := fmt.Sprintf(`set -e
+		bundleCmd := mcArchSelfHealSh + fmt.Sprintf(`set -e
 TMPD=$(mktemp -d)
 trap 'rm -rf "$TMPD"' EXIT
 curl %s %s -o "$TMPD/bundle.tar.gz"
@@ -632,11 +699,12 @@ for f in "$TMPD/bin/"*; do
       fi
       ;;
   esac
+  mc_elf_arch_ok "$f" || { echo "⚠ Skipping $bn (wrong CPU arch for %s)"; continue; }
   install -m 755 "$f" "/usr/local/bin/$bn" 2>/dev/null || true
 done
 if [ -x /usr/local/bin/bh ]; then ln -sf /usr/local/bin/bh /usr/local/bin/backhaul 2>/dev/null || true; fi
 chmod +x /usr/local/bin/bh /usr/local/bin/backhaul /usr/local/bin/xray /usr/local/bin/rathole /usr/local/bin/paqet /usr/local/bin/realm /usr/local/bin/gost /usr/local/bin/iperf3 /usr/local/bin/speedtest /usr/local/bin/jq /usr/local/bin/socat 2>/dev/null || true
-%s`, curlFlags, sshclient.ShQuote(dlURL), kernelModulesCmd)
+%s`, curlFlags, sshclient.ShQuote(dlURL), srvArch, kernelModulesCmd)
 		bRes := h.runOnServer(srv, bundleCmd, 90*time.Second)
 		if bRes.Err != nil {
 			logs = append(logs, "⚠ Bundle install warning: "+bRes.Err.Error())
@@ -756,10 +824,12 @@ func (h *Handler) handleServerSetupRun(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	srvArch := h.detectServerArch(srv)
+	archBundleFile := bundleFileForArch(srvArch)
 	st := h.store.GetSettings()
 	irBase := strings.TrimRight(st.IranMirrorURL, "/")
-	bundleGH := defaultBundleGH
-	bundleIR := irBase + "/" + bundleFileName
+	bundleGH := bundleGHForArch(srvArch)
+	bundleIR := irBase + "/" + archBundleFile
 
 	src := strings.ToLower(strings.TrimSpace(req.Source))
 	if src == "" || src == "auto" {
@@ -776,10 +846,10 @@ func (h *Handler) handleServerSetupRun(w http.ResponseWriter, r *http.Request) {
 	}
 	req.Source = src
 
-	cachedBundlePath := filepath.Join(h.cacheDir(), "bundle", bundleFileName)
+	cachedBundlePath := filepath.Join(h.cacheDir(), "bundle", archBundleFile)
 	getReadyMasterURL := func() string {
 		if fi, serr := os.Stat(cachedBundlePath); serr == nil && !fi.IsDir() && fi.Size() > 1024 {
-			return h.masterDistBaseURL(h.createDistToken()) + "/bundle/" + bundleFileName
+			return h.masterDistBaseURL(h.createDistToken()) + "/bundle/" + archBundleFile
 		}
 		return ""
 	}
@@ -829,7 +899,7 @@ for u in /etc/systemd/system/mcontrol-tun-*.service; do
 done
 echo "Restarted active tunnels: $RESTARTED"`
 		}
-		return fmt.Sprintf(`TMPD=$(mktemp -d)
+		return mcArchSelfHealSh + fmt.Sprintf(`TMPD=$(mktemp -d)
 trap 'rm -rf "$TMPD"' EXIT
 DL_OK=0
 USED_SRC=%s
@@ -869,16 +939,11 @@ for f in "$TMPD/bin/"*; do
     FAIL_LIST="${FAIL_LIST:+$FAIL_LIST, }$bn(empty)"
     continue
   fi
-  if command -v od >/dev/null 2>&1; then
-    mg=$(od -An -tx1 -N4 "$f" 2>/dev/null | tr -d ' \n\r')
-    case "$mg" in
-      7f454c46*|2321*) ;;
-      *)
-        FAIL_CNT=$((FAIL_CNT + 1))
-        FAIL_LIST="${FAIL_LIST:+$FAIL_LIST, }$bn(invalid)"
-        continue
-        ;;
-    esac
+  if ! mc_elf_arch_ok "$f"; then
+    FAIL_CNT=$((FAIL_CNT + 1))
+    FAIL_LIST="${FAIL_LIST:+$FAIL_LIST, }$bn(wrong-arch)"
+    echo "⚠ Skipping $bn (binary format/CPU arch mismatch)"
+    continue
   fi
   rm -f "/usr/local/bin/$bn" 2>/dev/null || true
   if install -m 755 "$f" "/usr/local/bin/$bn" 2>/dev/null; then
@@ -914,11 +979,11 @@ echo "=== Install Summary (source=$USED_SRC): OK=$OK_CNT [$OK_LIST] | Failed=$FA
 		if req.Source == "mirror" {
 			dlURL = bundleIR
 		} else if req.Source == "master" {
-			if err := h.ensureCachedFileEx(req.Action == "fresh", "bundle/"+bundleFileName, bundleGH, bundleIR); err != nil {
+			if err := h.ensureCachedFileEx(req.Action == "fresh", "bundle/"+archBundleFile, bundleGH, bundleIR); err != nil {
 				fail(w, http.StatusBadGateway, "failed to cache bundle on Master: "+err.Error())
 				return
 			}
-			dlURL = h.masterDistBaseURL(h.createDistToken()) + "/bundle/" + bundleFileName
+			dlURL = h.masterDistBaseURL(h.createDistToken()) + "/bundle/" + archBundleFile
 		}
 		inlineMaster := ""
 		if req.Source != "master" {
@@ -971,19 +1036,22 @@ fi`
 		}
 		if req.Source == "master" {
 			rel := "engines/" + eng
-			if _, err := os.Stat(filepath.Join(h.cacheDir(), filepath.FromSlash(rel))); err == nil {
-				dlURL := h.masterDistBaseURL(h.createDistToken()) + "/" + rel
-				cmd = fmt.Sprintf(`rm -f /usr/local/bin/%[2]s 2>/dev/null || true; curl -kfsSL --connect-timeout 8 --max-time 45 %[1]s -o /usr/local/bin/%[2]s && chmod 755 /usr/local/bin/%[2]s && echo "%[2]s installed from Master Cache."`, sshclient.ShQuote(dlURL), eng)
-				if eng == "bh" {
-					cmd += ` && ln -sf /usr/local/bin/bh /usr/local/bin/backhaul`
+			if srvArch == "amd64" {
+				if _, err := os.Stat(filepath.Join(h.cacheDir(), filepath.FromSlash(rel))); err == nil {
+					dlURL := h.masterDistBaseURL(h.createDistToken()) + "/" + rel
+					cmd = mcArchSelfHealSh + fmt.Sprintf(`TMPF=$(mktemp); trap 'rm -f "$TMPF"' EXIT; curl -kfsSL --connect-timeout 8 --max-time 45 %[1]s -o "$TMPF" && mc_elf_arch_ok "$TMPF" && install -m 755 "$TMPF" /usr/local/bin/%[2]s && echo "%[2]s installed from Master Cache."`, sshclient.ShQuote(dlURL), eng)
+					if eng == "bh" {
+						cmd += ` && ln -sf /usr/local/bin/bh /usr/local/bin/backhaul`
+					}
 				}
-			} else {
-				if err := h.ensureCachedFile("bundle/"+bundleFileName, bundleGH, bundleIR); err != nil {
+			}
+			if cmd == "" {
+				if err := h.ensureCachedFile("bundle/"+archBundleFile, bundleGH, bundleIR); err != nil {
 					fail(w, http.StatusBadGateway, "failed to cache bundle on Master: "+err.Error())
 					return
 				}
-				dlURL := h.masterDistBaseURL(h.createDistToken()) + "/bundle/" + bundleFileName
-				cmd = fmt.Sprintf(`TMPD=$(mktemp -d); trap 'rm -rf "$TMPD"' EXIT; curl -kfsSL --connect-timeout 8 --max-time 60 %s -o "$TMPD/b.tar.gz" && tar -xzf "$TMPD/b.tar.gz" -C "$TMPD" && ( [ -s "$TMPD/bin/%s" ] && { rm -f /usr/local/bin/%s 2>/dev/null || true; install -m 755 "$TMPD/bin/%s" /usr/local/bin/%s; } )%s && { [ "%s" = "bh" ] && ln -sf /usr/local/bin/bh /usr/local/bin/backhaul || true; echo "%s updated cleanly."; }`, sshclient.ShQuote(dlURL), eng, eng, eng, eng, fallbackCmd, eng, eng)
+				dlURL := h.masterDistBaseURL(h.createDistToken()) + "/bundle/" + archBundleFile
+				cmd = mcArchSelfHealSh + fmt.Sprintf(`TMPD=$(mktemp -d); trap 'rm -rf "$TMPD"' EXIT; curl -kfsSL --connect-timeout 8 --max-time 60 %s -o "$TMPD/b.tar.gz" && tar -xzf "$TMPD/b.tar.gz" -C "$TMPD" && ( [ -s "$TMPD/bin/%s" ] && mc_elf_arch_ok "$TMPD/bin/%s" && { rm -f /usr/local/bin/%s 2>/dev/null || true; install -m 755 "$TMPD/bin/%s" /usr/local/bin/%s; } )%s && { [ "%s" = "bh" ] && ln -sf /usr/local/bin/bh /usr/local/bin/backhaul || true; echo "%s updated cleanly (%s)."; }`, sshclient.ShQuote(dlURL), eng, eng, eng, eng, eng, fallbackCmd, eng, eng, srvArch)
 			}
 		} else {
 			dlURL := bundleGH
@@ -993,9 +1061,9 @@ fi`
 			inlineMaster := getReadyMasterURL()
 			canAutoMasterFallback = true
 			if inlineMaster != "" {
-				cmd = fmt.Sprintf(`TMPD=$(mktemp -d); trap 'rm -rf "$TMPD"' EXIT; if ! (curl -fsSL --connect-timeout 6 --max-time 25 %s -o "$TMPD/b.tar.gz" && tar -tzf "$TMPD/b.tar.gz" >/dev/null 2>&1); then echo "⚠ Falling back to Master Cache..."; curl -kfsSL --connect-timeout 8 --max-time 60 %s -o "$TMPD/b.tar.gz"; fi; tar -xzf "$TMPD/b.tar.gz" -C "$TMPD" && ( [ -s "$TMPD/bin/%s" ] && { rm -f /usr/local/bin/%s 2>/dev/null || true; install -m 755 "$TMPD/bin/%s" /usr/local/bin/%s; } )%s && { [ "%s" = "bh" ] && ln -sf /usr/local/bin/bh /usr/local/bin/backhaul || true; echo "%s updated cleanly."; }`, sshclient.ShQuote(dlURL), sshclient.ShQuote(inlineMaster), eng, eng, eng, eng, fallbackCmd, eng, eng)
+				cmd = mcArchSelfHealSh + fmt.Sprintf(`TMPD=$(mktemp -d); trap 'rm -rf "$TMPD"' EXIT; if ! (curl -fsSL --connect-timeout 6 --max-time 25 %s -o "$TMPD/b.tar.gz" && tar -tzf "$TMPD/b.tar.gz" >/dev/null 2>&1); then echo "⚠ Falling back to Master Cache..."; curl -kfsSL --connect-timeout 8 --max-time 60 %s -o "$TMPD/b.tar.gz"; fi; tar -xzf "$TMPD/b.tar.gz" -C "$TMPD" && ( [ -s "$TMPD/bin/%s" ] && mc_elf_arch_ok "$TMPD/bin/%s" && { rm -f /usr/local/bin/%s 2>/dev/null || true; install -m 755 "$TMPD/bin/%s" /usr/local/bin/%s; } )%s && { [ "%s" = "bh" ] && ln -sf /usr/local/bin/bh /usr/local/bin/backhaul || true; echo "%s updated cleanly (%s)."; }`, sshclient.ShQuote(dlURL), sshclient.ShQuote(inlineMaster), eng, eng, eng, eng, eng, fallbackCmd, eng, eng, srvArch)
 			} else {
-				cmd = fmt.Sprintf(`TMPD=$(mktemp -d); trap 'rm -rf "$TMPD"' EXIT; curl -fsSL --connect-timeout 6 --max-time 25 %s -o "$TMPD/b.tar.gz" && tar -xzf "$TMPD/b.tar.gz" -C "$TMPD" && ( [ -s "$TMPD/bin/%s" ] && { rm -f /usr/local/bin/%s 2>/dev/null || true; install -m 755 "$TMPD/bin/%s" /usr/local/bin/%s; } )%s && { [ "%s" = "bh" ] && ln -sf /usr/local/bin/bh /usr/local/bin/backhaul || true; echo "%s updated cleanly."; }`, sshclient.ShQuote(dlURL), eng, eng, eng, eng, fallbackCmd, eng, eng)
+				cmd = mcArchSelfHealSh + fmt.Sprintf(`TMPD=$(mktemp -d); trap 'rm -rf "$TMPD"' EXIT; curl -fsSL --connect-timeout 6 --max-time 25 %s -o "$TMPD/b.tar.gz" && tar -xzf "$TMPD/b.tar.gz" -C "$TMPD" && ( [ -s "$TMPD/bin/%s" ] && mc_elf_arch_ok "$TMPD/bin/%s" && { rm -f /usr/local/bin/%s 2>/dev/null || true; install -m 755 "$TMPD/bin/%s" /usr/local/bin/%s; } )%s && { [ "%s" = "bh" ] && ln -sf /usr/local/bin/bh /usr/local/bin/backhaul || true; echo "%s updated cleanly (%s)."; }`, sshclient.ShQuote(dlURL), eng, eng, eng, eng, eng, fallbackCmd, eng, eng, srvArch)
 			}
 		}
 	case "uninstall_engine":
@@ -1233,8 +1301,8 @@ echo "✔ Peer Agent uninstall queued (server switched to SSH mode)."
 	res := h.runOnServer(srv, cmd, 120*time.Second)
 	if res.Err != nil && canAutoMasterFallback && req.Source != "master" {
 		log.Printf("setup primary source=%s failed on server %d (%v) — falling back immediately to Master Cache", req.Source, id, res.Err)
-		if cerr := h.ensureCachedFileEx(req.Action == "fresh", "bundle/"+bundleFileName, bundleGH, bundleIR); cerr == nil {
-			masterURL := h.masterDistBaseURL(h.createDistToken()) + "/bundle/" + bundleFileName
+		if cerr := h.ensureCachedFileEx(req.Action == "fresh", "bundle/"+archBundleFile, bundleGH, bundleIR); cerr == nil {
+			masterURL := h.masterDistBaseURL(h.createDistToken()) + "/bundle/" + archBundleFile
 			var fbCmd string
 			if req.Action == "fresh" || req.Action == "all" || req.Action == "bundle" {
 				fbCmd = buildBundleScript(req.Action == "fresh", req.RestartTunnels || req.Action == "fresh", "master", masterURL, "")
@@ -1243,7 +1311,7 @@ echo "✔ Peer Agent uninstall queued (server switched to SSH mode)."
 				if eng == "backhaul" {
 					eng = "bh"
 				}
-				fbCmd = fmt.Sprintf(`TMPD=$(mktemp -d); trap 'rm -rf "$TMPD"' EXIT; curl -kfsSL --connect-timeout 8 --max-time 60 %s -o "$TMPD/b.tar.gz" && tar -xzf "$TMPD/b.tar.gz" -C "$TMPD" && [ -s "$TMPD/bin/%s" ] && { rm -f /usr/local/bin/%s 2>/dev/null || true; install -m 755 "$TMPD/bin/%s" /usr/local/bin/%s; [ "%s" = "bh" ] && ln -sf /usr/local/bin/bh /usr/local/bin/backhaul || true; echo "%s installed from Master Cache."; }`, sshclient.ShQuote(masterURL), eng, eng, eng, eng, eng, eng)
+				fbCmd = mcArchSelfHealSh + fmt.Sprintf(`TMPD=$(mktemp -d); trap 'rm -rf "$TMPD"' EXIT; curl -kfsSL --connect-timeout 8 --max-time 60 %s -o "$TMPD/b.tar.gz" && tar -xzf "$TMPD/b.tar.gz" -C "$TMPD" && [ -s "$TMPD/bin/%s" ] && mc_elf_arch_ok "$TMPD/bin/%s" && { rm -f /usr/local/bin/%s 2>/dev/null || true; install -m 755 "$TMPD/bin/%s" /usr/local/bin/%s; [ "%s" = "bh" ] && ln -sf /usr/local/bin/bh /usr/local/bin/backhaul || true; echo "%s installed from Master Cache."; }`, sshclient.ShQuote(masterURL), eng, eng, eng, eng, eng, eng, eng)
 			}
 			if fbCmd != "" {
 				fbRes := h.runOnServer(srv, fbCmd, 120*time.Second)
@@ -1323,7 +1391,8 @@ func (h *Handler) handleCacheUpload(w http.ResponseWriter, r *http.Request) {
 	}
 	target := strings.TrimSpace(r.FormValue("target"))
 	allowed := map[string]string{
-		"bundle":  "bundle/" + bundleFileName,
+		"bundle":       "bundle/" + bundleFileName,
+		"bundle_arm64": "bundle/" + bundleFileForArch("arm64"),
 		"bh":      "engines/bh",
 		"rathole": "engines/rathole",
 		"paqet":   "engines/paqet",
@@ -1445,18 +1514,30 @@ func (h *Handler) handleSyncMasterBundle(w http.ResponseWriter, r *http.Request)
 	dest := filepath.Join(h.cacheDir(), "bundle", bundleFileName)
 	_ = os.Remove(dest)
 	if err := h.ensureCachedFile("bundle/"+bundleFileName, defaultBundleGH, bundleIR); err != nil {
-		fail(w, http.StatusBadGateway, "failed to sync latest bundle: "+err.Error())
+		fail(w, http.StatusBadGateway, "failed to sync latest amd64 bundle: "+err.Error())
 		return
 	}
+	armFile := bundleFileForArch("arm64")
+	armIR := ""
+	if irBase != "" {
+		armIR = irBase + "/" + armFile
+	}
+	_ = os.Remove(filepath.Join(h.cacheDir(), "bundle", armFile))
+	armOK := h.ensureCachedFile("bundle/"+armFile, bundleGHForArch("arm64"), armIR) == nil
 	fi, _ := os.Stat(dest)
 	var sz int64
 	if fi != nil {
 		sz = fi.Size()
 	}
+	msg := "Master bundle cache synced (amd64 + arm64)!"
+	if !armOK {
+		msg = "Master bundle cache synced (amd64; arm64 bundle not yet published)."
+	}
 	writeJSON(w, http.StatusOK, map[string]any{
-		"ok":      true,
-		"size":    sz,
-		"message": "Master bundle cache synced with latest upstream releases!",
+		"ok":       true,
+		"size":     sz,
+		"arm64_ok": armOK,
+		"message":  msg,
 	})
 }
 
@@ -2070,10 +2151,12 @@ func (h *Handler) executeServerLiveSetupJob(srv *db.Server, job *ServerLiveSetup
 		h.liveSetupMu.Unlock()
 	}
 
+	srvArch := h.detectServerArch(srv)
+	archBundleFile := bundleFileForArch(srvArch)
 	st := h.store.GetSettings()
 	irBase := strings.TrimRight(st.IranMirrorURL, "/")
-	bundleGH := defaultBundleGH
-	bundleIR := irBase + "/" + bundleFileName
+	bundleGH := bundleGHForArch(srvArch)
+	bundleIR := irBase + "/" + archBundleFile
 
 	src := reqSource
 	if src == "" || src == "auto" {
@@ -2109,25 +2192,25 @@ func (h *Handler) executeServerLiveSetupJob(srv *db.Server, job *ServerLiveSetup
 			j.Stage = "Caching bundle on Master Server..."
 			j.StageFa = "در حال کش کردن باندل روی سرور مستر..."
 		})
-		if err := h.ensureCachedFileEx(action == "fresh", "bundle/"+bundleFileName, bundleGH, bundleIR); err != nil {
+		if err := h.ensureCachedFileEx(action == "fresh", "bundle/"+archBundleFile, bundleGH, bundleIR); err != nil {
 			updateJob(func(j *ServerLiveSetupJob) {
 				j.Running = false
 				j.Done = true
 				j.OK = false
-				j.Error = "failed to cache bundle on Master: " + err.Error()
+				j.Error = "failed to cache " + srvArch + " bundle on Master: " + err.Error()
 				j.Stage = "Master cache download failed"
 				j.StageFa = "خطا در دانلود باندل روی سرور مستر"
 			})
 			return
 		}
-		dlURL = h.masterDistBaseURL(h.createDistToken()) + "/bundle/" + bundleFileName
+		dlURL = h.masterDistBaseURL(h.createDistToken()) + "/bundle/" + archBundleFile
 	}
 
-	cachedBundlePath := filepath.Join(h.cacheDir(), "bundle", bundleFileName)
+	cachedBundlePath := filepath.Join(h.cacheDir(), "bundle", archBundleFile)
 	inlineMaster := ""
 	if src != "master" {
 		if fi, serr := os.Stat(cachedBundlePath); serr == nil && !fi.IsDir() && fi.Size() > 1024 {
-			inlineMaster = h.masterDistBaseURL(h.createDistToken()) + "/bundle/" + bundleFileName
+			inlineMaster = h.masterDistBaseURL(h.createDistToken()) + "/bundle/" + archBundleFile
 		}
 	}
 
@@ -2172,7 +2255,7 @@ if [ "$DL_OK" != "1" ]; then
 fi`, stageDir, sshclient.ShQuote(bundleIR), stageDir, stageDir)
 	}
 
-	dlCmd := fmt.Sprintf(`rm -rf %[1]s && mkdir -p %[1]s
+	dlCmd := mcArchSelfHealSh + fmt.Sprintf(`rm -rf %[1]s && mkdir -p %[1]s
 DL_OK=0
 USED_SRC=%[2]s
 if curl %[3]s --connect-timeout 6 --max-time 30 --retry 1 %[4]s -o "%[1]s/bundle.tar.gz" && tar -tzf "%[1]s/bundle.tar.gz" >/dev/null 2>&1; then
@@ -2206,9 +2289,9 @@ echo "USED_SRC=$USED_SRC"
 			j.Stage = "Primary failed — switching to Master Server Cache..."
 			j.StageFa = "دانلود مستقیم ناموفق — دریافت سریع از کش سرور مستر..."
 		})
-		if cerr := h.ensureCachedFileEx(action == "fresh", "bundle/"+bundleFileName, bundleGH, bundleIR); cerr == nil {
-			masterURL := h.masterDistBaseURL(h.createDistToken()) + "/bundle/" + bundleFileName
-			fbCmd := fmt.Sprintf(`rm -rf %[1]s && mkdir -p %[1]s
+		if cerr := h.ensureCachedFileEx(action == "fresh", "bundle/"+archBundleFile, bundleGH, bundleIR); cerr == nil {
+			masterURL := h.masterDistBaseURL(h.createDistToken()) + "/bundle/" + archBundleFile
+			fbCmd := mcArchSelfHealSh + fmt.Sprintf(`rm -rf %[1]s && mkdir -p %[1]s
 curl -kfsSL --connect-timeout 8 --max-time 60 %[2]s -o "%[1]s/bundle.tar.gz" && tar -tzf "%[1]s/bundle.tar.gz" >/dev/null 2>&1 && tar -xzf "%[1]s/bundle.tar.gz" -C "%[1]s" && [ -d "%[1]s/bin" ] && echo "USED_SRC=master"
 `, stageDir, sshclient.ShQuote(masterURL))
 			dlRes = h.runOnServer(srv, fbCmd, 90*time.Second)
@@ -2314,19 +2397,21 @@ hash -r 2>/dev/null || true`, stageDir)
 		})
 
 		masterSingleURL := ""
-		if fi, serr := os.Stat(filepath.Join(h.cacheDir(), "engines", sp.Bin)); serr == nil && !fi.IsDir() && fi.Size() > 16 {
-			masterSingleURL = h.masterDistBaseURL(h.createDistToken()) + "/engines/" + sp.Bin
+		if srvArch == "amd64" {
+			if fi, serr := os.Stat(filepath.Join(h.cacheDir(), "engines", sp.Bin)); serr == nil && !fi.IsDir() && fi.Size() > 16 {
+				masterSingleURL = h.masterDistBaseURL(h.createDistToken()) + "/engines/" + sp.Bin
+			}
 		}
 
 		fallbackSingle := ""
 		if masterSingleURL != "" {
 			fallbackSingle = fmt.Sprintf(`if [ ! -s "$SRC" ]; then curl -kfsSL --connect-timeout 8 --max-time 30 %s -o "$SRC" 2>/dev/null || true; fi`, sshclient.ShQuote(masterSingleURL))
 		}
-		if sp.Bin == "curl" || sp.Bin == "unzip" || sp.Bin == "rathole" || sp.Bin == "gost" {
-			ghStandalone := "https://github.com/htzserv/MControl/releases/download/bundle-latest/" + sp.Bin + "-linux-amd64"
+		if sp.Bin == "bh" || sp.Bin == "xray" || sp.Bin == "curl" || sp.Bin == "unzip" || sp.Bin == "rathole" || sp.Bin == "gost" {
+			ghStandalone := "https://github.com/htzserv/MControl/releases/download/bundle-latest/" + sp.Bin + "-linux-" + srvArch
 			irStandalone := ""
 			if irBase != "" {
-				irStandalone = irBase + "/" + sp.Bin + "-linux-amd64"
+				irStandalone = irBase + "/" + sp.Bin + "-linux-" + srvArch
 			}
 			priU, secU := ghStandalone, irStandalone
 			if src == "mirror" && irStandalone != "" {
@@ -2502,15 +2587,15 @@ fi
 `, sp.Bin, verExtract)
 		}
 
-		oneCmd := fmt.Sprintf(`%[7]sSRC="%[1]s/bin/%[2]s"
+		oneCmd := mcArchSelfHealSh + fmt.Sprintf(`%[7]sSRC="%[1]s/bin/%[2]s"
 %[3]s
 INSTALLED=0
 ERR_MSG=""
 if [ -s "$SRC" ]; then
   VALID=1
-  if command -v od >/dev/null 2>&1; then
-    mg=$(od -An -tx1 -N4 "$SRC" 2>/dev/null | tr -d ' \n\r')
-    case "$mg" in 7f454c46*|2321*) ;; *) VALID=0; ERR_MSG="invalid binary format" ;; esac
+  if ! mc_elf_arch_ok "$SRC"; then
+    VALID=0
+    ERR_MSG="binary CPU architecture mismatch (need %[8]s)"
   fi
   if [ "$VALID" = "1" ]; then
     [ "%[2]s" != "curl" ] && [ "%[2]s" != "unzip" ] && [ -f "/usr/bin/%[2]s" ] && rm -f "/usr/bin/%[2]s" 2>/dev/null || true
@@ -2551,7 +2636,7 @@ if [ "$INSTALLED" = "1" ] && [ -n "$TARGET" ]; then
 else
   echo "MC_ENG_FAIL|${ERR_MSG:-install failed}"
 fi
-`, stageDir, sp.Bin, fallbackSingle, symLink, aptFallback, verExtract, skipPrereqBlock)
+`, stageDir, sp.Bin, fallbackSingle, symLink, aptFallback, verExtract, skipPrereqBlock, srvArch)
 
 		oneRes := h.runOnServer(srv, oneCmd, 35*time.Second)
 		engOK := false

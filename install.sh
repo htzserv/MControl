@@ -23,7 +23,7 @@ fi
 INSTALL_DIR="/opt/mcontrol"
 DATA_DIR="/var/lib/mcontrol"
 CACHE_BUNDLE_DIR="${DATA_DIR}/cache/bundle"
-BUNDLE_FILE="mcontrol-bundle-linux-amd64.tar.gz"
+BUNDLE_FILE="mcontrol-bundle-linux-amd64.tar.gz" # updated after ARCH detection
 
 REPO="${MCONTROL_REPO:-htzserv/MControl}"
 MIRROR_BASE="${MCONTROL_MIRROR_BASE:-https://c107328.parspack.net/c107328/MControl}"
@@ -74,6 +74,7 @@ case "$(uname -m)" in
     aarch64|arm64) ARCH="arm64" ;;
     *)             ARCH="amd64" ;;
 esac
+BUNDLE_FILE="mcontrol-bundle-linux-${ARCH}.tar.gz"
 
 # ── Static IP Detection ──────────────────────────────────────────────────────
 IP4=$(ip -4 route get 1.1.1.1 2>/dev/null | awk '{for(i=1;i<=NF;i++) if($i=="src"){print $(i+1); exit}}' || true)
@@ -400,10 +401,8 @@ mc_dl() {
 }
 
 install_engines_bundle() {
-    if [[ "$ARCH" != "amd64" ]]; then
-        echo -e "  ${FR}├─${NC} ${Y}⚠ Static engines bundle (${BUNDLE_FILE}) is amd64-only; skipping extraction on ${ARCH}.${NC}"
-        return 0
-    fi
+    local want_em="3e00"
+    [[ "$ARCH" == "arm64" ]] && want_em="b700"
     mkdir -p "$CACHE_BUNDLE_DIR" /usr/local/bin
     local dst="${CACHE_BUNDLE_DIR}/${BUNDLE_FILE}"
     local tmp_b="${dst}.tmp"
@@ -437,8 +436,18 @@ install_engines_bundle() {
         tar -xzf "$dst" -C "$ext_tmp" 2>/dev/null || true
         if [[ -d "${ext_tmp}/bin" ]]; then
             for f in "${ext_tmp}"/bin/*; do
-                [[ -f "$f" ]] && install -m 0755 "$f" "/usr/local/bin/$(basename "$f")"
+                [[ -f "$f" ]] || continue
+                if command -v od >/dev/null 2>&1; then
+                    local mg em
+                    mg=$(od -An -tx1 -N4 "$f" 2>/dev/null | tr -d ' \n\r')
+                    if [[ "$mg" == 7f454c46* ]]; then
+                        em=$(od -An -tx1 -j18 -N2 "$f" 2>/dev/null | tr -d ' \n\r')
+                        [[ "$em" == "$want_em" ]] || continue
+                    fi
+                fi
+                install -m 0755 "$f" "/usr/local/bin/$(basename "$f")"
             done
+            [[ -x /usr/local/bin/bh ]] && ln -sf /usr/local/bin/bh /usr/local/bin/backhaul || true
             echo -e "  ${FR}├─${NC} ${G}✓ Static engines extracted to /usr/local/bin.${NC}"
         fi
         rm -rf "$ext_tmp"

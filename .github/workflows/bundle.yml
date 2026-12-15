@@ -134,12 +134,14 @@ jobs:
           UNZIP_VER: ${{ needs.check-upstream.outputs.unzip_ver }}
         run: |
           set -euo pipefail
-          mkdir -p bundle/bin tmp_dl dist
+          mkdir -p bundle/bin bundle_arm64/bin tmp_dl dist
 
-          # 1. jq (latest from jqlang/jq)
+          # 1. jq (amd64 + arm64 from jqlang/jq)
           curl -fsSL "https://github.com/jqlang/jq/releases/latest/download/jq-linux-amd64" -o bundle/bin/jq \
             || curl -fsSL "https://github.com/jqlang/jq/releases/download/jq-1.7.1/jq-linux-amd64" -o bundle/bin/jq
           chmod 755 bundle/bin/jq
+          (curl -fsSL "https://github.com/jqlang/jq/releases/latest/download/jq-linux-arm64" -o bundle_arm64/bin/jq \
+            || curl -fsSL "https://github.com/jqlang/jq/releases/download/jq-1.7.1/jq-linux-arm64" -o bundle_arm64/bin/jq) && chmod 755 bundle_arm64/bin/jq || true
 
           # 1b. Static curl (auto-synced from stunnel/static-curl — 100% static musl, zero GLIBC dep)
           (
@@ -164,7 +166,29 @@ jobs:
                 bundle/bin/curl --version | head -n 1
               fi
             fi
-          ) || echo "Static curl fetch skipped (will use OS fallback)"
+          ) || echo "Static curl (amd64) fetch skipped (will use OS fallback)"
+          (
+            CURL_ARM_URL=$(curl -fsSL -H "Authorization: Bearer ${GH_TOKEN}" "https://api.github.com/repos/stunnel/static-curl/releases/latest" | python3 -c '
+          import json, sys
+          d = json.load(sys.stdin)
+          assets = d.get("assets", [])
+          for pat in ("curl-linux-aarch64-musl", "curl-linux-arm64-musl", "curl-linux-aarch64"):
+              u = next((a["browser_download_url"] for a in assets if pat in a.get("name", "").lower() and a.get("name", "").lower().endswith((".tar.xz", ".tar.gz", ".tgz"))), "")
+              if u:
+                  print(u); break
+          ' || true)
+            if [ -n "$CURL_ARM_URL" ]; then
+              echo "Synced static curl (arm64) from $CURL_ARM_URL"
+              mkdir -p tmp_dl/curl_arm_ex
+              curl -fsSL "$CURL_ARM_URL" -o tmp_dl/curl_arm.pkg
+              tar -xf tmp_dl/curl_arm.pkg -C tmp_dl/curl_arm_ex
+              CBIN=$(find tmp_dl/curl_arm_ex -maxdepth 3 -type f -name 'curl' | head -n1)
+              if [ -n "$CBIN" ] && [ -s "$CBIN" ]; then
+                install -m 755 "$CBIN" bundle_arm64/bin/curl
+                install -m 755 "$CBIN" dist/curl-linux-arm64
+              fi
+            fi
+          ) || echo "Static curl (arm64) fetch skipped (will use OS fallback)"
 
           # 1c. Static unzip (100% static musl Info-ZIP with pure-Go static fallback)
           UZ_GOT=0
@@ -273,6 +297,40 @@ jobs:
               && install -m 755 bundle/bin/unzip dist/unzip-linux-amd64 \
               && bundle/bin/unzip -v
           fi
+          mkdir -p tmp_dl/gounzip_arm
+          cat > tmp_dl/gounzip_arm/main.go <<'GOUZARMEOF'
+          package main
+          import ("archive/zip"; "fmt"; "io"; "os"; "path/filepath"; "strings")
+          func main() {
+          	dest, quiet, zpath := ".", false, ""
+          	args := os.Args[1:]
+          	for i := 0; i < len(args); i++ {
+          		switch args[i] {
+          		case "-v", "--version": fmt.Println("UnZip 6.00 (MControl static Go arm64)"); return
+          		case "-q", "-o", "-qo", "-oq": quiet = true
+          		case "-d": if i+1 < len(args) { i++; dest = args[i] }
+          		default: if !strings.HasPrefix(args[i], "-") && zpath == "" { zpath = args[i] }
+          		}
+          	}
+          	if zpath == "" { os.Exit(1) }
+          	r, err := zip.OpenReader(zpath); if err != nil { fmt.Fprintln(os.Stderr, err); os.Exit(1) }
+          	defer r.Close()
+          	absDest, _ := filepath.Abs(dest); _ = os.MkdirAll(absDest, 0755)
+          	for _, f := range r.File {
+          		out := filepath.Join(absDest, f.Name)
+          		if !strings.HasPrefix(out, absDest+string(os.PathSeparator)) && out != absDest { continue }
+          		if f.FileInfo().IsDir() { _ = os.MkdirAll(out, 0755); continue }
+          		_ = os.MkdirAll(filepath.Dir(out), 0755)
+          		rc, err := f.Open(); if err != nil { os.Exit(1) }
+          		w, err := os.OpenFile(out, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, f.Mode()|0600)
+          		if err != nil { rc.Close(); os.Exit(1) }
+          		_, err = io.Copy(w, rc); w.Close(); rc.Close(); if err != nil { os.Exit(1) }
+          		if !quiet { fmt.Println("  inflating:", f.Name) }
+          	}
+          }
+          GOUZARMEOF
+          (cd tmp_dl/gounzip_arm && CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build -ldflags="-s -w" -o "$GITHUB_WORKSPACE/bundle_arm64/bin/unzip" main.go) \
+            && install -m 755 bundle_arm64/bin/unzip dist/unzip-linux-arm64 || true
 
           # 1d. APT Prerequisite & Repair helper script (bundled for both GitHub & Iran Mirror)
           cat > bundle/bin/mcontrol-apt-prereqs.sh <<'APTEOF'
@@ -298,12 +356,19 @@ jobs:
           fi
           APTEOF
           chmod 755 bundle/bin/mcontrol-apt-prereqs.sh
+          install -m 755 bundle/bin/mcontrol-apt-prereqs.sh bundle_arm64/bin/mcontrol-apt-prereqs.sh
           install -m 755 bundle/bin/mcontrol-apt-prereqs.sh dist/mcontrol-apt-prereqs.sh
 
-          # 2. Ookla Speedtest (official release archive; socat is installed from OS packages via mcontrol-apt-prereqs.sh)
+          # 2. Ookla Speedtest (amd64 + arm64)
           curl -fsSL "https://install.speedtest.net/app/cli/ookla-speedtest-1.2.0-linux-x86_64.tgz" -o tmp_dl/speedtest.tgz
           tar -xzf tmp_dl/speedtest.tgz -C tmp_dl speedtest
           install -m 755 tmp_dl/speedtest bundle/bin/speedtest
+          (
+            mkdir -p tmp_dl/st_arm
+            curl -fsSL "https://install.speedtest.net/app/cli/ookla-speedtest-1.2.0-linux-aarch64.tgz" -o tmp_dl/speedtest-arm64.tgz
+            tar -xzf tmp_dl/speedtest-arm64.tgz -C tmp_dl/st_arm speedtest
+            install -m 755 tmp_dl/st_arm/speedtest bundle_arm64/bin/speedtest
+          ) || echo "Ookla Speedtest (arm64) skipped"
 
           # 2b. Static iperf3 (built from esnet/iperf latest release, zero shared-lib dependency)
           (
@@ -319,9 +384,10 @@ jobs:
 
           curl -fsSL "https://github.com/XTLS/Xray-core/releases/latest/download/Xray-linux-arm64-v8a.zip" -o tmp_dl/xray-arm64.zip
           unzip -qo tmp_dl/xray-arm64.zip xray -d tmp_dl/xrayarm64
+          install -m 755 tmp_dl/xrayarm64/xray bundle_arm64/bin/xray
           install -m 755 tmp_dl/xrayarm64/xray dist/xray-linux-arm64
 
-          # 4. Backhaul (synced from BACKHAUL_REPO latest release: bh-linux-amd64 or backhaul_linux_amd64.tar.gz)
+          # 4. Backhaul (amd64 + arm64 synced from BACKHAUL_REPO latest release)
           BH_GOT=0
           if curl -fsSL "https://github.com/${BH_REPO}/releases/latest/download/bh-linux-amd64" -o tmp_dl/bh-custom && [ -s tmp_dl/bh-custom ] && file tmp_dl/bh-custom | grep -qiE 'ELF|executable'; then
             echo "Synced Backhaul (${BH_VER}) raw binary from ${BH_REPO}"
@@ -341,9 +407,37 @@ jobs:
             BH_BIN=$(find tmp_dl -maxdepth 2 -type f -name 'backhaul' | head -n1)
             install -m 755 "$BH_BIN" bundle/bin/bh
           fi
+          install -m 755 bundle/bin/bh dist/bh-linux-amd64
           ln -sf bh bundle/bin/backhaul
           chmod +x bundle/bin/bh bundle/bin/backhaul
           (bundle/bin/bh --version 2>&1 || bundle/bin/bh -v 2>&1 || true) | head -n 3
+
+          # 4b. Backhaul ARM64
+          BH_ARM_GOT=0
+          if curl -fsSL "https://github.com/${BH_REPO}/releases/latest/download/bh-linux-arm64" -o tmp_dl/bh-arm64 && [ -s tmp_dl/bh-arm64 ] && file tmp_dl/bh-arm64 | grep -qiE 'ARM aarch64|ELF'; then
+            echo "Synced Backhaul ARM64 (${BH_VER}) raw binary from ${BH_REPO}"
+            install -m 755 tmp_dl/bh-arm64 bundle_arm64/bin/bh
+            BH_ARM_GOT=1
+          elif curl -fsSL "https://github.com/${BH_REPO}/releases/latest/download/backhaul_linux_arm64.tar.gz" -o tmp_dl/bh-arm64.tgz && [ -s tmp_dl/bh-arm64.tgz ]; then
+            mkdir -p tmp_dl/bh_arm_ex
+            tar -xzf tmp_dl/bh-arm64.tgz -C tmp_dl/bh_arm_ex
+            BH_ABIN=$(find tmp_dl/bh_arm_ex -maxdepth 3 -type f \( -name 'bh' -o -name 'backhaul' -o -name 'backhaul_*' \) | head -n1)
+            [ -n "$BH_ABIN" ] && install -m 755 "$BH_ABIN" bundle_arm64/bin/bh && BH_ARM_GOT=1
+          fi
+          if [ "$BH_ARM_GOT" -eq 0 ]; then
+            echo "Fallback: downloading upstream Musixal/Backhaul arm64..."
+            (
+              mkdir -p tmp_dl/bh_arm_up
+              curl -fsSL "https://github.com/Musixal/Backhaul/releases/latest/download/backhaul_linux_arm64.tar.gz" -o tmp_dl/bh_arm_up.tgz
+              tar -xzf tmp_dl/bh_arm_up.tgz -C tmp_dl/bh_arm_up
+              BH_ABIN=$(find tmp_dl/bh_arm_up -maxdepth 2 -type f -name 'backhaul' | head -n1)
+              [ -n "$BH_ABIN" ] && install -m 755 "$BH_ABIN" bundle_arm64/bin/bh && BH_ARM_GOT=1
+            ) || true
+          fi
+          if [ "$BH_ARM_GOT" -eq 1 ]; then
+            install -m 755 bundle_arm64/bin/bh dist/bh-linux-arm64
+            ln -sf bh bundle_arm64/bin/backhaul
+          fi
 
           # 5. Rathole (Static musl + rustls build from main with PR #690 half-close fix; falls back to official release)
           RH_GOT=0
@@ -390,7 +484,25 @@ jobs:
             fi
           fi
 
-          # 6. Paqet (auto-synced from hanselime/paqet)
+          # 5b. Rathole ARM64 (official aarch64 release)
+          (
+            RH_TAG="${RATHOLE_VER%%+*}"
+            RH_TAG="${RH_TAG:-v0.5.0}"
+            [ "$RH_TAG" = "latest" ] && RH_TAG="v0.5.0"
+            mkdir -p tmp_dl/rh_arm
+            (curl -fsSL "https://github.com/rapiz1/rathole/releases/download/${RH_TAG}/rathole-aarch64-unknown-linux-musl.zip" -o tmp_dl/rh_arm.zip \
+              || curl -fsSL "https://github.com/rathole-org/rathole/releases/download/v0.5.0/rathole-aarch64-unknown-linux-musl.zip" -o tmp_dl/rh_arm.zip \
+              || curl -fsSL "https://github.com/rapiz1/rathole/releases/download/${RH_TAG}/rathole-aarch64-unknown-linux-gnu.zip" -o tmp_dl/rh_arm.zip)
+            unzip -qo tmp_dl/rh_arm.zip -d tmp_dl/rh_arm
+            RH_ABIN=$(find tmp_dl/rh_arm -maxdepth 3 -type f -name 'rathole' | head -n1)
+            if [ -n "$RH_ABIN" ]; then
+              install -m 755 "$RH_ABIN" bundle_arm64/bin/rathole
+              install -m 755 "$RH_ABIN" dist/rathole-linux-arm64
+              echo "Synced Rathole ARM64 (${RH_TAG})"
+            fi
+          ) || echo "Rathole ARM64 fetch skipped"
+
+          # 6. Paqet (amd64 + arm64 auto-synced from hanselime/paqet)
           PQ_URL=$(curl -fsSL -H "Authorization: Bearer ${GH_TOKEN}" "https://api.github.com/repos/hanselime/paqet/releases/latest" | python3 -c 'import json,sys; d=json.load(sys.stdin); print(next((a["browser_download_url"] for a in d.get("assets",[]) if "linux" in a.get("name","").lower() and ("amd64" in a.get("name","").lower() or "x86_64" in a.get("name","").lower()) and not a.get("name","").lower().endswith((".sha256",".txt"))), ""))' || true)
           if [ -n "$PQ_URL" ]; then
             echo "Synced Paqet (${PAQET_VER}) from $PQ_URL"
@@ -407,10 +519,30 @@ jobs:
             fi
           fi
 
-          # 7. Realm (auto-synced from zhboner/realm)
+          # 6b. Paqet ARM64
+          PQ_ARM_URL=$(curl -fsSL -H "Authorization: Bearer ${GH_TOKEN}" "https://api.github.com/repos/hanselime/paqet/releases/latest" | python3 -c 'import json,sys; d=json.load(sys.stdin); print(next((a["browser_download_url"] for a in d.get("assets",[]) if "linux" in a.get("name","").lower() and ("arm64" in a.get("name","").lower() or "aarch64" in a.get("name","").lower()) and not a.get("name","").lower().endswith((".sha256",".txt"))), ""))' || true)
+          if [ -n "$PQ_ARM_URL" ]; then
+            mkdir -p tmp_dl/pq_arm
+            curl -fsSL "$PQ_ARM_URL" -o tmp_dl/pq_arm/pkg
+            case "$PQ_ARM_URL" in
+              *.tar.gz|*.tgz) tar -xzf tmp_dl/pq_arm/pkg -C tmp_dl/pq_arm ;;
+              *.zip)          unzip -qo tmp_dl/pq_arm/pkg -d tmp_dl/pq_arm ;;
+              *)              mv tmp_dl/pq_arm/pkg tmp_dl/pq_arm/paqet ;;
+            esac
+            PQ_ABIN=$(find tmp_dl/pq_arm -maxdepth 3 -type f -name 'paqet*' ! -name '*.tar.gz' ! -name '*.zip' | head -n1)
+            [ -n "$PQ_ABIN" ] && install -m 755 "$PQ_ABIN" bundle_arm64/bin/paqet || true
+          fi
+
+          # 7. Realm (amd64 + arm64 auto-synced from zhboner/realm)
           curl -fsSL "https://github.com/zhboner/realm/releases/latest/download/realm-x86_64-unknown-linux-musl.tar.gz" -o tmp_dl/realm.tar.gz
           tar -xzf tmp_dl/realm.tar.gz -C tmp_dl
           install -m 755 tmp_dl/realm bundle/bin/realm
+          (
+            mkdir -p tmp_dl/realm_arm
+            curl -fsSL "https://github.com/zhboner/realm/releases/latest/download/realm-aarch64-unknown-linux-musl.tar.gz" -o tmp_dl/realm-arm64.tar.gz
+            tar -xzf tmp_dl/realm-arm64.tar.gz -C tmp_dl/realm_arm
+            install -m 755 tmp_dl/realm_arm/realm bundle_arm64/bin/realm
+          ) || echo "Realm ARM64 fetch skipped"
 
           # 7b. GOST v3 (auto-synced from go-gost/gost official releases)
           GOST_URL=$(curl -fsSL -H "Authorization: Bearer ${GH_TOKEN}" "https://api.github.com/repos/go-gost/gost/releases/latest" | python3 -c "import sys,json; d=json.load(sys.stdin); print(next((a['browser_download_url'] for a in d.get('assets',[]) if 'linux' in a['name'].lower() and ('amd64' in a['name'].lower() or 'x86_64' in a['name'].lower()) and a['name'].lower().endswith('.tar.gz')), ''))")
@@ -433,9 +565,28 @@ jobs:
             exit 1
           fi
 
-          # 8. Package bundle + generate bundle-manifest.json
+          # 7c. GOST v3 ARM64
+          (
+            GOST_ARM_URL=$(curl -fsSL -H "Authorization: Bearer ${GH_TOKEN}" "https://api.github.com/repos/go-gost/gost/releases/latest" | python3 -c "import sys,json; d=json.load(sys.stdin); print(next((a['browser_download_url'] for a in d.get('assets',[]) if 'linux' in a['name'].lower() and ('arm64' in a['name'].lower() or 'aarch64' in a['name'].lower()) and a['name'].lower().endswith('.tar.gz')), ''))" || true)
+            if [ -z "$GOST_ARM_URL" ]; then
+              GOST_CLEAN="${GOST_VER#v}"
+              GOST_ARM_URL="https://github.com/go-gost/gost/releases/download/${GOST_VER:-v3.0.0}/gost_${GOST_CLEAN:-3.0.0}_linux_arm64.tar.gz"
+            fi
+            mkdir -p tmp_dl/gost_arm
+            curl -fsSL "$GOST_ARM_URL" -o tmp_dl/gost_arm/gost.tar.gz
+            tar -xzf tmp_dl/gost_arm/gost.tar.gz -C tmp_dl/gost_arm
+            GOST_ABIN=$(find tmp_dl/gost_arm -maxdepth 3 -type f -name 'gost' | head -n1)
+            if [ -n "$GOST_ABIN" ]; then
+              install -m 755 "$GOST_ABIN" bundle_arm64/bin/gost
+              install -m 755 "$GOST_ABIN" dist/gost-linux-arm64
+              echo "Synced Official GOST v3 ARM64 (${GOST_VER})"
+            fi
+          ) || echo "GOST v3 ARM64 fetch skipped"
+
+          # 8. Package BOTH amd64 & arm64 bundles + generate bundle-manifest.json
           tar -czf dist/mcontrol-bundle-linux-amd64.tar.gz -C bundle bin
-          (cd dist && for f in mcontrol-bundle-linux-amd64.tar.gz xray-linux-amd64 xray-linux-arm64 curl-linux-amd64 unzip-linux-amd64 rathole-linux-amd64 gost-linux-amd64 mcontrol-apt-prereqs.sh; do
+          tar -czf dist/mcontrol-bundle-linux-arm64.tar.gz -C bundle_arm64 bin
+          (cd dist && for f in mcontrol-bundle-linux-amd64.tar.gz mcontrol-bundle-linux-arm64.tar.gz bh-linux-amd64 bh-linux-arm64 xray-linux-amd64 xray-linux-arm64 curl-linux-amd64 curl-linux-arm64 unzip-linux-amd64 unzip-linux-arm64 rathole-linux-amd64 rathole-linux-arm64 gost-linux-amd64 gost-linux-arm64 mcontrol-apt-prereqs.sh; do
             [ -f "$f" ] && sha256sum "$f" > "${f}.sha256"
           done)
 
@@ -465,7 +616,9 @@ jobs:
                   "unzip": os.environ.get("UNZIP_VER", "6.00"),
               },
               "bundle_sha256": sha("dist/mcontrol-bundle-linux-amd64.tar.gz"),
+              "bundle_arm64_sha256": sha("dist/mcontrol-bundle-linux-arm64.tar.gz") if os.path.exists("dist/mcontrol-bundle-linux-arm64.tar.gz") else "",
               "xray_amd64_sha256": sha("dist/xray-linux-amd64"),
+              "xray_arm64_sha256": sha("dist/xray-linux-arm64") if os.path.exists("dist/xray-linux-arm64") else "",
           }
           with open("dist/bundle-manifest.json", "w", encoding="utf-8") as f:
               json.dump(manifest, f, indent=2)
@@ -485,7 +638,7 @@ jobs:
           else
             gh release create "bundle-latest" --title "$TITLE" --notes "$NOTES" --latest=false
           fi
-          for f in dist/mcontrol-bundle-linux-amd64.tar.gz dist/mcontrol-bundle-linux-amd64.tar.gz.sha256 dist/xray-linux-amd64 dist/xray-linux-amd64.sha256 dist/xray-linux-arm64 dist/xray-linux-arm64.sha256 dist/curl-linux-amd64 dist/curl-linux-amd64.sha256 dist/unzip-linux-amd64 dist/unzip-linux-amd64.sha256 dist/rathole-linux-amd64 dist/rathole-linux-amd64.sha256 dist/gost-linux-amd64 dist/gost-linux-amd64.sha256 dist/mcontrol-apt-prereqs.sh dist/mcontrol-apt-prereqs.sh.sha256 dist/bundle-manifest.json; do
+          for f in dist/mcontrol-bundle-linux-amd64.tar.gz dist/mcontrol-bundle-linux-amd64.tar.gz.sha256 dist/mcontrol-bundle-linux-arm64.tar.gz dist/mcontrol-bundle-linux-arm64.tar.gz.sha256 dist/bh-linux-amd64 dist/bh-linux-amd64.sha256 dist/bh-linux-arm64 dist/bh-linux-arm64.sha256 dist/xray-linux-amd64 dist/xray-linux-amd64.sha256 dist/xray-linux-arm64 dist/xray-linux-arm64.sha256 dist/curl-linux-amd64 dist/curl-linux-amd64.sha256 dist/curl-linux-arm64 dist/curl-linux-arm64.sha256 dist/unzip-linux-amd64 dist/unzip-linux-amd64.sha256 dist/unzip-linux-arm64 dist/unzip-linux-arm64.sha256 dist/rathole-linux-amd64 dist/rathole-linux-amd64.sha256 dist/rathole-linux-arm64 dist/rathole-linux-arm64.sha256 dist/gost-linux-amd64 dist/gost-linux-amd64.sha256 dist/gost-linux-arm64 dist/gost-linux-arm64.sha256 dist/mcontrol-apt-prereqs.sh dist/mcontrol-apt-prereqs.sh.sha256 dist/bundle-manifest.json; do
             [ -f "$f" ] || continue
             ok=0
             for attempt in 1 2 3; do
@@ -530,7 +683,7 @@ jobs:
             return 1
           }
           echo "Auto-syncing prereqs bundle, Xray Core & manifest to ${EP}/${PP_BUCKET}/MControl/ ..."
-          for f in mcontrol-bundle-linux-amd64.tar.gz mcontrol-bundle-linux-amd64.tar.gz.sha256 xray-linux-amd64 xray-linux-amd64.sha256 curl-linux-amd64 curl-linux-amd64.sha256 unzip-linux-amd64 unzip-linux-amd64.sha256 rathole-linux-amd64 rathole-linux-amd64.sha256 gost-linux-amd64 gost-linux-amd64.sha256 mcontrol-apt-prereqs.sh mcontrol-apt-prereqs.sh.sha256 bundle-manifest.json; do
+          for f in mcontrol-bundle-linux-amd64.tar.gz mcontrol-bundle-linux-amd64.tar.gz.sha256 mcontrol-bundle-linux-arm64.tar.gz mcontrol-bundle-linux-arm64.tar.gz.sha256 bh-linux-amd64 bh-linux-amd64.sha256 bh-linux-arm64 bh-linux-arm64.sha256 xray-linux-amd64 xray-linux-amd64.sha256 xray-linux-arm64 xray-linux-arm64.sha256 curl-linux-amd64 curl-linux-amd64.sha256 curl-linux-arm64 curl-linux-arm64.sha256 unzip-linux-amd64 unzip-linux-amd64.sha256 unzip-linux-arm64 unzip-linux-arm64.sha256 rathole-linux-amd64 rathole-linux-amd64.sha256 rathole-linux-arm64 rathole-linux-arm64.sha256 gost-linux-amd64 gost-linux-amd64.sha256 gost-linux-arm64 gost-linux-arm64.sha256 mcontrol-apt-prereqs.sh mcontrol-apt-prereqs.sh.sha256 bundle-manifest.json; do
             [ -f "dist/${f}" ] || continue
             cp_retry "dist/${f}" "s3://${PP_BUCKET}/MControl/${f}"
           done
