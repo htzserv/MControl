@@ -13260,8 +13260,81 @@ body[data-palette="amoled"]:not(.light-mode) #mc-cmd-box {
   box-shadow: 0 0 10px rgba(56, 189, 248, .55);
 }
 .tm-workspace-body.is-split-term > .tm-split-resizer,
-.tm-workspace-body.is-split-sftp > .tm-split-resizer {
+.tm-workspace-body.is-split-sftp > .tm-split-resizer,
+.tm-workspace-body.is-split-dual-sftp > .tm-split-resizer {
   display: block;
+}
+.tm-workspace-body.is-split-dual-sftp > .tm-sftp-pane {
+  flex: 1 1 50%;
+  min-width: 0;
+}
+.tm-sftp-pane-2 {
+  border-inline-start: 1.5px solid rgba(56, 189, 248, .35);
+}
+.tm-sftp-list.is-drag-over {
+  outline: 2px dashed rgba(56, 189, 248, .85);
+  outline-offset: -4px;
+  background: rgba(14, 165, 233, .08);
+}
+.sb-dual-sftp-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  min-height: 430px;
+}
+.sb-sftp-col {
+  display: flex;
+  flex-direction: column;
+  border: 1.2px solid var(--border);
+  border-radius: 14px;
+  background: var(--bg);
+  overflow: hidden;
+  min-width: 0;
+  height: 460px;
+}
+.sb-sftp-bar {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: wrap;
+  padding: 8px 9px;
+  background: var(--row);
+  border-bottom: 1px solid var(--border);
+}
+.sb-sftp-list {
+  flex: 1;
+  overflow-y: auto;
+  padding: 6px 8px;
+}
+.sb-sftp-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 6px 8px;
+  border-radius: 9px;
+  font-size: .77rem;
+  cursor: pointer;
+  border-bottom: 1px solid color-mix(in srgb, var(--border) 50%, transparent);
+}
+.sb-sftp-row:hover {
+  background: var(--row);
+}
+.sb-sftp-row-l {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  flex: 1;
+}
+.sb-sftp-row-nm {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+@media (max-width: 860px) {
+  .sb-dual-sftp-grid { grid-template-columns: 1fr; }
+  .sb-sftp-col { height: 340px; }
 }
 .tm-split-bcast-btn {
   display: inline-flex;
@@ -16439,8 +16512,11 @@ body[dir="rtl"] .ncm-switch.on::after {
             <div class="ov-sb-chips mono" id="ov-sb-chips" style="display:none;"></div>
           </div>
         </div>
-        <div class="ov-sb-acts">
-          <button type="button" class="btn btn-sky btn-sm" id="btn-ov-sb-open" onclick="openStorageBoxModal()">
+        <div class="ov-sb-acts" style="display:flex; gap:7px; flex-wrap:wrap; align-items:center;">
+          <button type="button" class="btn btn-ok btn-sm" id="btn-ov-sb-sftp" onclick="openStorageBoxModal('sftp')" title="Open Dual-Pane SFTP File Manager from Master Storage Box">
+            <span>◫ Dual SFTP</span>
+          </button>
+          <button type="button" class="btn btn-sky btn-sm" id="btn-ov-sb-open" onclick="openStorageBoxModal('box')">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
             <span id="ov-sb-btn-lbl">Upload &amp; Copy to Servers</span>
           </button>
@@ -17216,6 +17292,7 @@ body[dir="rtl"] .ncm-switch.on::after {
             <div class="tm-tabs-scroll" id="tm-tabs-bar"></div>
             <div class="flexw" style="gap:5px; flex-shrink:0;">
               <button type="button" class="tm-new-btn" id="tm-btn-sftp-tog" draggable="true" ondragstart="tmDragStart(event, 'sftp:active')" ondragend="tmDragEnd()" onclick="tmToggleSftpView()" title="Click for SFTP or drag onto terminal for Split View"><span class="mc-vi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg></span> SFTP</button>
+              <button type="button" class="tm-new-btn" id="tm-btn-dual-sftp" onclick="tmToggleDualSftp()" title="Open Two SFTP Managers Side-by-Side (Direct Copy)">◫ 2x SFTP</button>
               <button type="button" class="tm-new-btn" onclick="tmPasteActive()" title="Paste"><span class="mc-vi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/></svg></span></button>
               <button type="button" class="tm-new-btn" onclick="tmReconnectActive()" title="Reconnect">↻</button>
               <button type="button" class="tm-new-btn" id="tm-btn-full" onclick="tmToggleFullscreen()" title="Fullscreen (keeps panel navbar)">⛶</button>
@@ -17344,10 +17421,12 @@ body[dir="rtl"] .ncm-switch.on::after {
             <div class="tm-pty-host" id="tm-split-pty-host"></div>
           </div>
 
-          <!-- Embedded SFTP File Manager View (Full or Side-by-Side Split) -->
+          <!-- Embedded SFTP File Manager View 1 (Full, Side-by-Side with Terminal, or Left Pane of Dual SFTP) -->
           <div class="tm-sftp-pane" id="tm-sftp-pane">
             <div class="tm-sftp-bar">
-              <select id="tm-sftp-srv" class="tm-search" style="max-width:210px; flex:0 0 auto;" onchange="tmSftpLoad('/')"></select>
+              <select id="tm-sftp-srv" class="tm-search" style="max-width:190px; flex:0 0 auto;" onchange="tmSftpLoad('/root')"></select>
+              <button type="button" class="tm-new-btn" onclick="tmSftpJumpBox(1)" title="Master Storage Box (/var/lib/mcontrol/cache/storage-box)">📦 Box</button>
+              <button type="button" class="tm-new-btn" onclick="tmSftpLoad('/root/cer')" title="SSL Certs (/root/cer)">🔐</button>
               <button type="button" class="tm-new-btn" onclick="tmSftpLoad('/')" title="Filesystem Root (/)">/</button>
               <button type="button" class="tm-new-btn" onclick="tmSftpLoad('/root')" title="Root Home (/root)">~</button>
               <button type="button" class="tm-new-btn" onclick="tmSftpUp()" title="Parent folder">⬆ ..</button>
@@ -17356,11 +17435,12 @@ body[dir="rtl"] .ncm-switch.on::after {
               <button type="button" class="tm-new-btn" onclick="tmSftpMkdir()">+ <span class="mc-vi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg></span></button>
               <label class="tm-new-btn" style="cursor:pointer;" title="Upload one or more files">⬆ File<input type="file" id="tm-sftp-up" multiple style="display:none;" onchange="tmSftpUpload(this)"></label>
               <label class="tm-new-btn" style="cursor:pointer;" title="Upload an entire folder with subfolders">⬆ Folder<input type="file" id="tm-sftp-up-dir" webkitdirectory directory multiple style="display:none;" onchange="tmSftpUploadFolder(this)"></label>
+              <button type="button" class="tm-new-btn" id="tm-sftp-dual-btn" onclick="tmToggleDualSftp()" title="Open 2 SFTP Panes Side-by-Side">◫ 2x SFTP</button>
               <button type="button" class="tm-new-btn" id="tm-sftp-split-btn" onclick="tmToggleSftpSplit()" title="Dock SFTP side-by-side with Terminal">◫ Split</button>
               <button type="button" class="tm-new-btn" onclick="tmToggleSftpView(false)">✕</button>
             </div>
             <div class="tm-sftp-split" id="tm-sftp-split">
-              <div class="tm-sftp-list" id="tm-sftp-list" ondragover="tmSftpDragOver(event)" ondragleave="tmSftpDragLeave(event)" ondrop="tmSftpDrop(event)"></div>
+              <div class="tm-sftp-list" id="tm-sftp-list" ondragover="tmSftpPaneDragOver(event, 1)" ondragleave="tmSftpPaneDragLeave(event, 1)" ondrop="tmSftpPaneDrop(event, 1)"></div>
               <div class="tm-sftp-ed">
                 <div class="toolbar" style="margin-bottom:8px;">
                   <span class="mono" id="tm-sftp-ed-path" style="font-size:.76rem; color:#38bdf8; overflow:hidden; text-overflow:ellipsis;"></span>
@@ -17370,6 +17450,37 @@ body[dir="rtl"] .ncm-switch.on::after {
                   </div>
                 </div>
                 <textarea id="tm-sftp-ed-txt" spellcheck="false"></textarea>
+              </div>
+            </div>
+          </div>
+
+          <!-- Embedded SFTP File Manager View 2 (Right Pane of Dual SFTP) -->
+          <div class="tm-sftp-pane tm-sftp-pane-2" id="tm-sftp-pane-2">
+            <div class="tm-sftp-bar">
+              <select id="tm-sftp-srv-2" class="tm-search" style="max-width:190px; flex:0 0 auto;" onchange="tmSftp2Load('/root')"></select>
+              <button type="button" class="tm-new-btn" onclick="tmSftpJumpBox(2)" title="Master Storage Box (/var/lib/mcontrol/cache/storage-box)">📦 Box</button>
+              <button type="button" class="tm-new-btn" onclick="tmSftp2Load('/root/cer')" title="SSL Certs (/root/cer)">🔐</button>
+              <button type="button" class="tm-new-btn" onclick="tmSftp2Load('/')" title="Filesystem Root (/)">/</button>
+              <button type="button" class="tm-new-btn" onclick="tmSftp2Load('/root')" title="Root Home (/root)">~</button>
+              <button type="button" class="tm-new-btn" onclick="tmSftp2Up()" title="Parent folder">⬆ ..</button>
+              <input type="text" id="tm-sftp-path-2" class="tm-search mono" value="/root" onkeydown="if(event.key==='Enter') tmSftp2Load()">
+              <button type="button" class="tm-new-btn" onclick="tmSftp2Load()">↻</button>
+              <button type="button" class="tm-new-btn" onclick="tmSftp2Mkdir()">+ 📁</button>
+              <label class="tm-new-btn" style="cursor:pointer;" title="Upload files to Right pane">⬆ File<input type="file" id="tm-sftp-up-2" multiple style="display:none;" onchange="tmSftp2Upload(this)"></label>
+              <button type="button" class="tm-new-btn" onclick="tmSwapDualSftp()" title="Swap Left ⇄ Right">⇄</button>
+              <button type="button" class="tm-new-btn" onclick="tmCloseDualSftp()" title="Close 2nd SFTP Pane">✕</button>
+            </div>
+            <div class="tm-sftp-split" id="tm-sftp-split-2">
+              <div class="tm-sftp-list" id="tm-sftp-list-2" ondragover="tmSftpPaneDragOver(event, 2)" ondragleave="tmSftpPaneDragLeave(event, 2)" ondrop="tmSftpPaneDrop(event, 2)"></div>
+              <div class="tm-sftp-ed">
+                <div class="toolbar" style="margin-bottom:8px;">
+                  <span class="mono" id="tm-sftp-ed-path-2" style="font-size:.76rem; color:#38bdf8; overflow:hidden; text-overflow:ellipsis;"></span>
+                  <div class="flexw" style="gap:5px;">
+                    <button type="button" class="tm-new-btn" onclick="tmSftp2SaveFile()">💾 Save</button>
+                    <button type="button" class="tm-new-btn" onclick="tmSftp2CloseEd()">✕</button>
+                  </div>
+                </div>
+                <textarea id="tm-sftp-ed-txt-2" spellcheck="false"></textarea>
               </div>
             </div>
           </div>
@@ -30409,7 +30520,85 @@ function openEditTunnelModal(id) {
     clearVipPool('edit', true);
   }
   resetTeSwitchUI();
+  if ($('te-port-warn')) { $('te-port-warn').style.display = 'none'; $('te-port-warn').innerHTML = ''; }
   $('tun-edit-modal').classList.add('active');
+  if (typeof teSchedulePortConflictCheck === 'function') teSchedulePortConflictCheck();
+}
+
+let _tePortChkTimer = null, _tePortChkSeq = 0;
+
+function teSchedulePortConflictCheck() {
+  if (_tePortChkTimer) { clearTimeout(_tePortChkTimer); _tePortChkTimer = null; }
+  const box = $('te-port-warn');
+  if (!box) return;
+  const tid = parseInt(($('te-id') && $('te-id').value) || '0', 10) || 0;
+  const ep = (typeof getTeEndpointPayload === 'function') ? getTeEndpointPayload() : {};
+  const irId = parseInt(ep.iran_server_id || (_teOrigMeta && _teOrigMeta.iran_server_id) || '0', 10) || 0;
+  const frId = parseInt(ep.foreign_server_id || (_teOrigMeta && _teOrigMeta.foreign_server_id) || '0', 10) || 0;
+  const portsRaw = ($('te-ports') && $('te-ports').value || '').trim();
+  const tPort = parseInt(($('te-tport') && $('te-tport').value) || '0', 10) || 0;
+  if (!irId || (!portsRaw && !tPort)) {
+    box.style.display = 'none';
+    box.innerHTML = '';
+    return;
+  }
+  const fa = (typeof lang !== 'undefined' && lang === 'fa');
+  box.style.display = 'flex';
+  box.innerHTML = `<span class="m4-pp-chip muted mono">⏳ ${fa ? 'در حال بررسی زنده پورت‌ها روی سرور ایران...' : 'Checking live ports on Iran server...'}</span>`;
+  const seq = ++_tePortChkSeq;
+  _tePortChkTimer = setTimeout(async () => {
+    const r = await api('api/tunnels/check-ports', 'POST', {
+      iran_server_id: irId,
+      foreign_server_id: frId,
+      exclude_tunnel_id: tid,
+      ports: portsRaw,
+      tunnel_port: tPort,
+      check_live: true
+    }).catch(() => null);
+    if (seq !== _tePortChkSeq || !box) return;
+    if (!r || !r.ok) return;
+    const list = Array.isArray(r.conflicts) ? r.conflicts : [];
+    if (list.length) {
+      box.style.display = 'flex';
+      const busyPorts = Array.from(new Set(list.map(c => +c.port).filter(p => p > 0)));
+      const fkBtn = busyPorts.length
+        ? `<button type="button" class="btn btn-danger btn-sm" style="padding:3px 11px; font-size:.72rem; border-radius:999px;" data-sid="${irId}" data-ports="${esc(busyPorts.join(','))}" onclick="teForceKillBusyPorts(+this.dataset.sid, this.dataset.ports, this)">🔥 ${fa ? 'فورس کیل پورت‌های درگیر' : 'Force Kill Busy Ports'}</button>`
+        : '';
+      box.innerHTML = list.map(c => {
+        const srcTxt = c.source === 'live'
+          ? (fa ? `اشغال روی سرور (${esc(c.detail)})` : `busy on server (${esc(c.detail)})`)
+          : (fa ? `تانل فعال «${esc(c.detail)}»` : `active tunnel "${esc(c.detail)}"`);
+        return `<span class="m4-pp-chip err mono">⚠️ ${fa ? `تداخل پورت ${c.port}` : `Port ${c.port} conflict`}: ${srcTxt}</span>`;
+      }).join('') + fkBtn;
+    } else {
+      box.style.display = 'flex';
+      box.innerHTML = `<span class="m4-pp-chip ok mono">✔ ${fa ? 'تمام پورت‌های جدید روی سرور ایران آزاد هستند' : 'All ports are free on Iran server'}</span>`;
+    }
+  }, 450);
+}
+
+async function teForceKillBusyPorts(serverId, portsCsv, btnEl) {
+  const fa = (typeof lang !== 'undefined' && lang === 'fa');
+  const ports = String(portsCsv || '').split(',').map(x => parseInt(x.trim(), 10)).filter(p => p >= 1 && p <= 65535);
+  if (!serverId || !ports.length) return;
+  const msg = fa
+    ? `آیا مطمئن هستید که تمام پروسه‌ها و سرویس‌های پس‌زمینه اشغال‌کننده پورت‌های (${ports.join(', ')}) روی سرور ایران با Force Kill بسته شوند؟\n(پورت‌های SSH، ایجنت و پنل ایمن می‌مانند)`
+    : `Force-kill all background processes & lingering tunnel services occupying ports (${ports.join(', ')}) on this server?\n(SSH, Agent & Panel ports are protected)`;
+  if (!confirm(msg)) return;
+  const prevTxt = btnEl ? btnEl.textContent : '';
+  if (btnEl) { btnEl.disabled = true; btnEl.textContent = fa ? '⏳ در حال بستن...' : '⏳ Killing...'; }
+  try {
+    const r = await api('api/tunnels/force-kill-ports', 'POST', { server_id: serverId, ports });
+    if (r && r.ok) {
+      toast((fa ? '🔥 پورت‌ها آزاد شدند: ' : '🔥 Ports freed: ') + (r.message || ports.join(', ')));
+    } else {
+      toast((r && (r.message || r.error)) || (fa ? 'خطا در فورس کیل پورت‌ها' : 'Force kill failed'), true);
+    }
+    if (typeof loadTunnels === 'function') loadTunnels();
+    teSchedulePortConflictCheck();
+  } finally {
+    if (btnEl) { btnEl.disabled = false; btnEl.textContent = prevTxt; }
+  }
 }
 let _teConfirmToken = '', _teConfirmTimer = null, _teConfirmLeft = 0;
 
@@ -35294,10 +35483,10 @@ window.addEventListener('message', (ev) => {
     </div>
     <div id="te-proto-warn" class="te-proto-warn"></div>
     <div class="row2">
-      <div class="field"><label>Tunnel Port</label><input id="te-tport" type="number"></div>
+      <div class="field"><label>Tunnel Port</label><input id="te-tport" type="number" oninput="teSchedulePortConflictCheck()"></div>
       <div class="field"><label>Token</label><input id="te-tok" class="mono"></div>
     </div>
-    <div class="field"><div style="display:flex; justify-content:space-between; align-items:center;"><label style="margin:0;">Forwarded Ports (comma-separated)</label><button type="button" class="btn btn-ghost btn-sm" style="padding:2px 8px; font-size:.66rem;" onclick="openPanelSyncModal('te-ports')"><span class="mc-vi is-accent" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg></span> Sync 3x-ui / Marzban</button></div><input id="te-ports" class="mono" placeholder="443,8443,2053" style="margin-top:5px;"></div>
+    <div class="field"><div style="display:flex; justify-content:space-between; align-items:center;"><label style="margin:0;">Forwarded Ports (comma-separated)</label><button type="button" class="btn btn-ghost btn-sm" style="padding:2px 8px; font-size:.66rem;" onclick="openPanelSyncModal('te-ports')"><span class="mc-vi is-accent" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg></span> Sync 3x-ui / Marzban</button></div><input id="te-ports" class="mono" placeholder="443,8443,2053" style="margin-top:5px;" oninput="teSchedulePortConflictCheck()"><div class="m4-pp-res" id="te-port-warn" style="display:none; margin-top:7px;"></div></div>
     <div id="te-vip-wrap" style="display:none; margin-top:8px;">
       <div class="field" style="margin-bottom:8px;">
         <label>Port Distribution / Load-Balance</label>
@@ -38164,7 +38353,11 @@ function tmSyncSplitLayout() {
   const splitHost = $('tm-split-pty-host');
   const splitTitle = $('tm-split-title');
   const sftpPane = $('tm-sftp-pane');
+  const sftpPane2 = $('tm-sftp-pane-2');
+  const resizer = $('tm-split-resizer');
   const sftpSplitBtn = $('tm-sftp-split-btn');
+  const dualSftpBtn = $('tm-btn-dual-sftp');
+  const sftpDualBtn = $('tm-sftp-dual-btn');
   const fa = (typeof lang !== 'undefined' && lang === 'fa');
 
   // Return any non-split session element back to #tm-pty-host
@@ -38180,11 +38373,25 @@ function tmSyncSplitLayout() {
     }
   });
 
-  if (TM_SPLIT_MODE === 'term' && TM_SPLIT_TAB && TM_SESSIONS[TM_SPLIT_TAB]) {
+  if (body && resizer) {
+    if (TM_SPLIT_MODE === 'dual-sftp' && sftpPane && sftpPane2) {
+      body.insertBefore(resizer, sftpPane2);
+    } else if (splitPane) {
+      body.insertBefore(resizer, splitPane);
+    }
+  }
+
+  if (TM_SPLIT_MODE === 'dual-sftp') {
+    if (ptyStage) ptyStage.style.display = 'none';
+    if (splitPane) { splitPane.style.display = 'none'; splitPane.classList.remove('active'); }
+    if (sftpPane) { sftpPane.classList.add('active'); sftpPane.classList.remove('is-split'); }
+    if (sftpPane2) { sftpPane2.classList.add('active', 'is-split'); }
+  } else if (TM_SPLIT_MODE === 'term' && TM_SPLIT_TAB && TM_SESSIONS[TM_SPLIT_TAB]) {
     const spSes = TM_SESSIONS[TM_SPLIT_TAB];
     if (ptyStage) ptyStage.style.display = 'flex';
     if (splitPane) { splitPane.style.display = 'flex'; splitPane.classList.add('active'); }
     if (sftpPane) { sftpPane.classList.remove('active', 'is-split'); }
+    if (sftpPane2) { sftpPane2.classList.remove('active', 'is-split'); }
     if (splitTitle) {
       const ico = spSes.srvId === 'local' ? '🖥️' : (spSes.srvId === 'custom' ? '⚡' : (typeof flagSVG === 'function' ? flagSVG(spSes.cc) : '🌐'));
       splitTitle.innerHTML = `<span class="tm-tab-dot ${spSes.status}"></span>${ico}<span>${esc(spSes.name)}</span>`;
@@ -38193,8 +38400,10 @@ function tmSyncSplitLayout() {
     if (ptyStage) ptyStage.style.display = 'flex';
     if (splitPane) { splitPane.style.display = 'none'; splitPane.classList.remove('active'); }
     if (sftpPane) { sftpPane.classList.add('active', 'is-split'); }
+    if (sftpPane2) { sftpPane2.classList.remove('active', 'is-split'); }
   } else {
     if (splitPane) { splitPane.style.display = 'none'; splitPane.classList.remove('active'); }
+    if (sftpPane2) { sftpPane2.classList.remove('active', 'is-split'); }
     if (sftpPane) {
       sftpPane.classList.remove('is-split');
       sftpPane.classList.toggle('active', !!TM_SFTP_OPEN);
@@ -38205,9 +38414,14 @@ function tmSyncSplitLayout() {
   if (body) {
     body.classList.toggle('is-split-term', TM_SPLIT_MODE === 'term');
     body.classList.toggle('is-split-sftp', TM_SPLIT_MODE === 'sftp');
+    body.classList.toggle('is-split-dual-sftp', TM_SPLIT_MODE === 'dual-sftp');
   }
   if (sftpSplitBtn) {
     sftpSplitBtn.textContent = (TM_SPLIT_MODE === 'sftp') ? (fa ? '⛶ تمام‌صفحه' : '⛶ Full SFTP') : (fa ? '◫ کنار ترمینال' : '◫ Split');
+  }
+  if (dualSftpBtn) dualSftpBtn.style.borderColor = (TM_SPLIT_MODE === 'dual-sftp') ? '#38bdf8' : '';
+  if (sftpDualBtn) {
+    sftpDualBtn.textContent = (TM_SPLIT_MODE === 'dual-sftp') ? (fa ? '▢ تک پنجره' : '▢ 1x SFTP') : (fa ? '◫ ۲ پنجره SFTP' : '◫ 2x SFTP');
   }
   tmSetFocusedPane(TM_FOCUSED_TAB === TM_SPLIT_TAB ? 'split' : 'main');
   tmRenderTabsBar();
@@ -39032,12 +39246,95 @@ function tmOpenSftpFor(srvId) {
   tmSftpLoad('/');
 }
 
+let TM_SFTP2_CUR_SRV = '';
+let MC_STORAGE_BOX_ABS = '/var/lib/mcontrol/cache/storage-box';
+
+async function tmResolveStorageBoxPath() {
+  try {
+    const r = await api('api/storage-box/list');
+    if (r && r.ok && r.dir && !r.path) {
+      MC_STORAGE_BOX_ABS = r.dir;
+    }
+  } catch (e) {}
+  return MC_STORAGE_BOX_ABS;
+}
+
+function tmFillSftp2ServerSelect() {
+  const sel = $('tm-sftp-srv-2');
+  if (!sel) return;
+  const srvs = (typeof SERVERS !== 'undefined' && Array.isArray(SERVERS)) ? SERVERS.slice().sort((a, b) => String(a.name || '').localeCompare(String(b.name || ''), undefined, { numeric: true, sensitivity: 'base' })) : [];
+  sel.innerHTML = `<option value="local">🖥️ Master Server (Local)</option>` + srvs.map(s => `<option value="${s.id}">${esc(s.name)} (${esc(s.host)})</option>`).join('');
+  if (!TM_SFTP2_CUR_SRV) {
+    const activeSrv = (TM_ACTIVE_TAB && TM_SESSIONS[TM_ACTIVE_TAB] && TM_SESSIONS[TM_ACTIVE_TAB].srvId && TM_SESSIONS[TM_ACTIVE_TAB].srvId !== 'custom') ? String(TM_SESSIONS[TM_ACTIVE_TAB].srvId) : '';
+    const leftSrv = ($('tm-sftp-srv') && $('tm-sftp-srv').value) || TM_SFTP_CUR_SRV || 'local';
+    if (activeSrv && activeSrv !== leftSrv) TM_SFTP2_CUR_SRV = activeSrv;
+    else if (srvs.length) {
+      const diff = srvs.find(s => String(s.id) !== String(leftSrv));
+      TM_SFTP2_CUR_SRV = diff ? String(diff.id) : String(srvs[0].id);
+    } else TM_SFTP2_CUR_SRV = 'local';
+  }
+  sel.value = TM_SFTP2_CUR_SRV;
+}
+
+async function tmSftpJumpBox(pane) {
+  const boxPath = await tmResolveStorageBoxPath();
+  if (pane === 2) {
+    TM_SFTP2_CUR_SRV = 'local';
+    if ($('tm-sftp-srv-2')) $('tm-sftp-srv-2').value = 'local';
+    tmSftp2Load(boxPath);
+  } else {
+    TM_SFTP_CUR_SRV = 'local';
+    if ($('tm-sftp-srv')) $('tm-sftp-srv').value = 'local';
+    tmSftpLoad(boxPath);
+  }
+}
+
+function tmToggleDualSftp(forceOn) {
+  const want = (typeof forceOn === 'boolean') ? forceOn : (TM_SPLIT_MODE !== 'dual-sftp');
+  if (!want) {
+    tmCloseDualSftp();
+    return;
+  }
+  TM_SFTP_OPEN = true;
+  TM_SPLIT_MODE = 'dual-sftp';
+  TM_SPLIT_TAB = '';
+  tmResetSplitRatio(true);
+  tmFillSftpServerSelect();
+  tmFillSftp2ServerSelect();
+  tmSyncSplitLayout();
+  tmSftpLoad(($('tm-sftp-path') && $('tm-sftp-path').value.trim()) || '/root');
+  tmSftp2Load(($('tm-sftp-path-2') && $('tm-sftp-path-2').value.trim()) || '/root');
+}
+
+function tmCloseDualSftp() {
+  tmResetSplitRatio(true);
+  if (TM_SPLIT_MODE === 'dual-sftp') {
+    TM_SPLIT_MODE = '';
+    TM_SFTP_OPEN = true;
+    tmSyncSplitLayout();
+    tmSftpLoad();
+  }
+}
+
+function tmSwapDualSftp() {
+  if (TM_SPLIT_MODE !== 'dual-sftp') return;
+  const s1 = $('tm-sftp-srv')?.value || 'local';
+  const p1 = $('tm-sftp-path')?.value || '/root';
+  const s2 = $('tm-sftp-srv-2')?.value || 'local';
+  const p2 = $('tm-sftp-path-2')?.value || '/root';
+  TM_SFTP_CUR_SRV = s2;
+  TM_SFTP2_CUR_SRV = s1;
+  if ($('tm-sftp-srv')) $('tm-sftp-srv').value = s2;
+  if ($('tm-sftp-srv-2')) $('tm-sftp-srv-2').value = s1;
+  tmSftpLoad(p2);
+  tmSftp2Load(p1);
+}
+
 function tmToggleSftpView(forceState, skipLoad) {
   TM_SFTP_OPEN = (typeof forceState === 'boolean') ? forceState : !TM_SFTP_OPEN;
-  if (!TM_SFTP_OPEN && TM_SPLIT_MODE === 'sftp') TM_SPLIT_MODE = '';
+  if (!TM_SFTP_OPEN && (TM_SPLIT_MODE === 'sftp' || TM_SPLIT_MODE === 'dual-sftp')) TM_SPLIT_MODE = '';
   if (TM_SFTP_OPEN && TM_SPLIT_MODE === 'term') { TM_SPLIT_MODE = ''; TM_SPLIT_TAB = ''; }
   if (TM_SFTP_OPEN && !skipLoad) {
-    // Sync SFTP server with currently active terminal tab (if panel server or local) & open on root '/'
     if (TM_ACTIVE_TAB && TM_SESSIONS[TM_ACTIVE_TAB] && TM_SESSIONS[TM_ACTIVE_TAB].srvId && TM_SESSIONS[TM_ACTIVE_TAB].srvId !== 'custom') {
       TM_SFTP_CUR_SRV = String(TM_SESSIONS[TM_ACTIVE_TAB].srvId);
     }
@@ -39045,34 +39342,207 @@ function tmToggleSftpView(forceState, skipLoad) {
   tmSyncSplitLayout();
   if (TM_SFTP_OPEN) {
     tmFillSftpServerSelect();
-    if (!skipLoad) tmSftpLoad('/');
+    if (!skipLoad) tmSftpLoad('/root');
   } else {
     setTimeout(tmResizeActive, 40);
   }
 }
 
-function tmSftpBase() {
-  const v = ($('tm-sftp-srv') && $('tm-sftp-srv').value) || 'local';
+function tmSftpBase(pane) {
+  const el = pane === 2 ? $('tm-sftp-srv-2') : $('tm-sftp-srv');
+  const v = (el && el.value) || 'local';
   return (v === 'local') ? 'api/local/files' : ('api/servers/' + v + '/files');
 }
 
-async function tmSftpLoad(pathOverride) {
-  if (pathOverride && $('tm-sftp-path')) $('tm-sftp-path').value = pathOverride;
-  const p = ($('tm-sftp-path') && $('tm-sftp-path').value.trim()) || '/';
-  const box = $('tm-sftp-list');
+function tmRenderSftpRows(items, curPath, pane) {
+  const fa = (typeof lang !== 'undefined' && lang === 'fa');
+  const isDual = (TM_SPLIT_MODE === 'dual-sftp');
+  const arrow = pane === 1 ? '→' : '←';
+  const copyTip = pane === 1
+    ? (fa ? 'کپی مستقیم به پنجره سمت راست' : 'Copy directly to Right SFTP pane')
+    : (fa ? 'کپی مستقیم به پنجره سمت چپ' : 'Copy directly to Left SFTP pane');
+  return (items || []).map(it => {
+    const full = (curPath.endsWith('/') ? curPath : curPath + '/') + it.name;
+    const isDir = (it.type === 'dir');
+    const copyBtn = isDual
+      ? `<button type="button" class="tm-mini-ic" style="color:#38bdf8; border-color:rgba(56,189,248,.45);" title="${esc(copyTip)}" onclick="event.stopPropagation(); tmDualSftpCopy(${pane}, this.closest('.tm-sftp-row').dataset.path, ${isDir ? 'true' : 'false'})">${arrow}</button>`
+      : `<button type="button" class="tm-mini-ic" title="${fa ? 'کپی به سرور دیگر' : 'Copy to another server'}" onclick="event.stopPropagation(); tmOpenS2SModal(this.closest('.tm-sftp-row').dataset.path)">⇄</button>`;
+    if (isDir) {
+      return `<div class="tm-sftp-row" draggable="${isDual ? 'true' : 'false'}" data-pane="${pane}" data-path="${esc(full)}" data-dir="1" ondragstart="tmSftpItemDragStart(event, ${pane}, this.dataset.path, true)" onclick="tmSftpLoadPane(${pane}, this.dataset.path)"><span>📁 <b>${esc(it.name)}</b></span><div class="flexw" style="gap:6px;"><span class="mono" style="color:#64748b; font-size:.7rem;">DIR</span>${copyBtn}<button type="button" class="tm-mini-ic" title="Download folder (.tar.gz)" onclick="event.stopPropagation(); tmSftpDownloadDirPane(${pane}, this.closest('.tm-sftp-row').dataset.path)">⬇</button><button type="button" class="tm-mini-ic del" onclick="event.stopPropagation(); tmSftpDelPane(${pane}, this.closest('.tm-sftp-row').dataset.path, true)">✕</button></div></div>`;
+    }
+    return `<div class="tm-sftp-row" draggable="${isDual ? 'true' : 'false'}" data-pane="${pane}" data-path="${esc(full)}" data-dir="0" ondragstart="tmSftpItemDragStart(event, ${pane}, this.dataset.path, false)" onclick="tmSftpEditPane(${pane}, this.dataset.path)"><span>📄 ${esc(it.name)}</span><div class="flexw" style="gap:6px;"><span class="mono" style="color:#64748b; font-size:.7rem;">${fmtFmSize(it.size)}</span>${copyBtn}<button type="button" class="tm-mini-ic" title="Download" onclick="event.stopPropagation(); tmSftpDownloadPane(${pane}, this.closest('.tm-sftp-row').dataset.path)">⬇</button><button type="button" class="tm-mini-ic del" onclick="event.stopPropagation(); tmSftpDelPane(${pane}, this.closest('.tm-sftp-row').dataset.path, false)">✕</button></div></div>`;
+  }).join('') || '<div class="hint" style="padding:12px;">Empty folder.</div>';
+}
+
+async function tmSftpLoadPane(pane, pathOverride) {
+  const pEl = pane === 2 ? $('tm-sftp-path-2') : $('tm-sftp-path');
+  const box = pane === 2 ? $('tm-sftp-list-2') : $('tm-sftp-list');
+  const sEl = pane === 2 ? $('tm-sftp-srv-2') : $('tm-sftp-srv');
+  if (pane === 2 && sEl) TM_SFTP2_CUR_SRV = sEl.value || 'local';
+  if (pane === 1 && sEl) TM_SFTP_CUR_SRV = sEl.value || 'local';
+  if (pathOverride && pEl) pEl.value = pathOverride;
+  const p = (pEl && pEl.value.trim()) || '/';
   if (!box) return;
   box.innerHTML = '<div class="hint" style="padding:12px;">Loading...</div>';
-  const r = await api(tmSftpBase(), 'POST', { action: 'list', path: p });
+  const r = await api(tmSftpBase(pane), 'POST', { action: 'list', path: p });
   if (!r || !r.ok) { box.innerHTML = `<div class="hint" style="color:#f87171; padding:12px;">${esc((r && r.error) || 'Failed')}</div>`; return; }
-  const items = r.items || [];
-  box.innerHTML = items.map(it => {
-    const full = (p.endsWith('/') ? p : p + '/') + it.name;
-    const jsP = full.replace(/\\/g, '\\\\').replace(/'/g, "\\'");
-    if (it.type === 'dir') {
-      return `<div class="tm-sftp-row" onclick="tmSftpLoad('${jsP}')"><span>📁 <b>${esc(it.name)}</b></span><div class="flexw" style="gap:6px;"><span class="mono" style="color:#64748b; font-size:.7rem;">DIR</span><button type="button" class="tm-mini-ic" title="Download folder (.tar.gz)" onclick="event.stopPropagation(); tmSftpDownloadDir('${jsP}')">⬇</button><button type="button" class="tm-mini-ic del" onclick="event.stopPropagation(); tmSftpDel('${jsP}', true)">✕</button></div></div>`;
+  box.innerHTML = tmRenderSftpRows(r.items || [], p, pane);
+}
+
+async function tmSftpLoad(pathOverride) { return tmSftpLoadPane(1, pathOverride); }
+async function tmSftp2Load(pathOverride) { return tmSftpLoadPane(2, pathOverride); }
+
+function tmSftp2Up() {
+  const cur = ($('tm-sftp-path-2').value.trim() || '/').replace(/\/+$/, '') || '/';
+  const i = cur.lastIndexOf('/');
+  tmSftp2Load(i <= 0 ? '/' : cur.slice(0, i));
+}
+
+async function tmSftpEditPane(pane, fullPath) {
+  const r = await api(tmSftpBase(pane), 'POST', { action: 'read', path: fullPath });
+  if (r && r.ok) {
+    if (pane === 2) {
+      $('tm-sftp-ed-path-2').textContent = fullPath;
+      $('tm-sftp-ed-txt-2').value = r.content || '';
+      $('tm-sftp-split-2').classList.add('has-ed');
+    } else {
+      $('tm-sftp-ed-path').textContent = fullPath;
+      $('tm-sftp-ed-txt').value = r.content || '';
+      $('tm-sftp-split').classList.add('has-ed');
     }
-    return `<div class="tm-sftp-row" onclick="tmSftpEdit('${jsP}')"><span>📄 ${esc(it.name)}</span><div class="flexw" style="gap:6px;"><span class="mono" style="color:#64748b; font-size:.7rem;">${fmtFmSize(it.size)}</span><button type="button" class="tm-mini-ic" title="Copy to another server" onclick="event.stopPropagation(); tmOpenS2SModal('${jsP}')">⇄</button><button type="button" class="tm-mini-ic" title="Download" onclick="event.stopPropagation(); tmSftpDownload('${jsP}')">⬇</button><button type="button" class="tm-mini-ic del" onclick="event.stopPropagation(); tmSftpDel('${jsP}', false)">✕</button></div></div>`;
-  }).join('') || '<div class="hint" style="padding:12px;">Empty folder.</div>';
+  } else toast((r && r.error) || 'Read failed', true);
+}
+
+async function tmSftp2SaveFile() {
+  const p = $('tm-sftp-ed-path-2').textContent;
+  const r = await api(tmSftpBase(2), 'POST', { action: 'write', path: p, content: $('tm-sftp-ed-txt-2').value });
+  toast((r && (r.message || r.error)) || (r && r.ok ? '✔ Saved' : 'Failed'), !(r && r.ok));
+}
+function tmSftp2CloseEd() { $('tm-sftp-split-2').classList.remove('has-ed'); }
+
+async function tmSftp2Mkdir() {
+  const name = prompt('New folder name:');
+  if (!name || !name.trim()) return;
+  const cur = ($('tm-sftp-path-2').value.trim() || '/').replace(/\/+$/, '');
+  const r = await api(tmSftpBase(2), 'POST', { action: 'mkdir', path: cur + '/' + name.trim() });
+  if (r && r.ok) { toast('✔ Folder created'); tmSftp2Load(); } else toast((r && r.error) || 'Failed', true);
+}
+
+async function tmSftpDelPane(pane, fullPath, isDir) {
+  if (!confirm((isDir ? 'Delete folder ' : 'Delete file ') + fullPath + '?')) return;
+  const r = await api(tmSftpBase(pane), 'POST', { action: 'delete', path: fullPath });
+  if (r && r.ok) { toast('✔ Deleted'); tmSftpLoadPane(pane); } else toast((r && r.error) || 'Failed', true);
+}
+
+async function tmSftpDownloadPane(pane, fullPath) {
+  const url = tmSftpBase(pane) + '/download?path=' + encodeURIComponent(fullPath);
+  try {
+    const res = await fetch(url, { headers: token ? { 'Authorization': 'Bearer ' + token } : {} });
+    if (!res.ok) { toast('Download failed', true); return; }
+    const blob = await res.blob(), a = document.createElement('a');
+    a.href = URL.createObjectURL(blob); a.download = fullPath.split('/').pop() || 'file';
+    document.body.appendChild(a); a.click(); a.remove();
+  } catch (e) { toast('Download failed', true); }
+}
+
+async function tmSftpDownloadDirPane(pane, fullPath) {
+  const fa = (typeof lang !== 'undefined' && lang === 'fa');
+  const baseName = (fullPath.replace(/\/+$/, '').split('/').pop() || 'folder') + '.tar.gz';
+  const url = tmSftpBase(pane) + '/download?dir=1&path=' + encodeURIComponent(fullPath);
+  try {
+    toast(fa ? `⬇ در حال فشرده‌سازی ${baseName}...` : `⬇ Archiving ${baseName}...`);
+    const res = await fetch(url, { headers: token ? { 'Authorization': 'Bearer ' + token } : {} });
+    if (!res.ok) { toast('Download failed', true); return; }
+    const blob = await res.blob(), a = document.createElement('a');
+    a.href = URL.createObjectURL(blob); a.download = baseName;
+    document.body.appendChild(a); a.click(); a.remove();
+  } catch (e) { toast('Download failed', true); }
+}
+
+async function tmSftp2Upload(inp) {
+  if (!inp || !inp.files || !inp.files.length) return;
+  const dir = ($('tm-sftp-path-2').value.trim() || '/').replace(/\/+$/, '') || '/';
+  const fd = new FormData();
+  fd.append('path', dir);
+  Array.from(inp.files).forEach(f => { fd.append('file', f); fd.append('relpath', f.name); });
+  inp.value = '';
+  toast('⬆ Uploading...');
+  const res = await fetch(tmSftpBase(2) + '/upload', { method: 'POST', headers: token ? { 'Authorization': 'Bearer ' + token } : {}, body: fd });
+  const r = await res.json().catch(() => ({ ok: false }));
+  if (r && r.ok) { toast('✔ Uploaded'); tmSftp2Load(); } else toast((r && r.error) || 'Upload failed', true);
+}
+
+let _tmSftpDragItem = null;
+function tmSftpItemDragStart(ev, pane, fullPath, isDir) {
+  _tmSftpDragItem = { pane, path: fullPath, isDir: !!isDir };
+  try {
+    ev.dataTransfer.effectAllowed = 'copy';
+    ev.dataTransfer.setData('application/x-mc-sftp', JSON.stringify(_tmSftpDragItem));
+  } catch (e) {}
+}
+
+function tmSftpPaneDragOver(ev, targetPane) {
+  if (_tmSftpDragItem && _tmSftpDragItem.pane !== targetPane) {
+    ev.preventDefault();
+    ev.stopPropagation();
+    const box = targetPane === 2 ? $('tm-sftp-list-2') : $('tm-sftp-list');
+    if (box) box.classList.add('is-drag-over');
+    return;
+  }
+  if (targetPane === 1) tmSftpDragOver(ev);
+}
+
+function tmSftpPaneDragLeave(ev, targetPane) {
+  const box = targetPane === 2 ? $('tm-sftp-list-2') : $('tm-sftp-list');
+  if (box && ev.relatedTarget && box.contains(ev.relatedTarget)) return;
+  if (box) box.classList.remove('is-drag-over');
+}
+
+async function tmSftpPaneDrop(ev, targetPane) {
+  const box = targetPane === 2 ? $('tm-sftp-list-2') : $('tm-sftp-list');
+  if (box) box.classList.remove('is-drag-over');
+  if (_tmSftpDragItem && _tmSftpDragItem.pane !== targetPane) {
+    ev.preventDefault();
+    ev.stopPropagation();
+    const item = _tmSftpDragItem;
+    _tmSftpDragItem = null;
+    await tmDualSftpCopy(item.pane, item.path, item.isDir);
+    return;
+  }
+  _tmSftpDragItem = null;
+  if (targetPane === 1) await tmSftpDrop(ev);
+}
+
+async function tmDualSftpCopy(fromPane, srcPath, isDir) {
+  const fa = (typeof lang !== 'undefined' && lang === 'fa');
+  const toPane = fromPane === 1 ? 2 : 1;
+  const srcSrv = (fromPane === 1 ? $('tm-sftp-srv')?.value : $('tm-sftp-srv-2')?.value) || 'local';
+  const dstSrv = (toPane === 1 ? $('tm-sftp-srv')?.value : $('tm-sftp-srv-2')?.value) || 'local';
+  const dstDirRaw = (toPane === 1 ? $('tm-sftp-path')?.value : $('tm-sftp-path-2')?.value) || '/root';
+  const dstDir = dstDirRaw.trim().replace(/\/+$/, '') || '';
+  const baseName = srcPath.replace(/\/+$/, '').split('/').pop() || 'item';
+  const dstPath = (dstDir ? dstDir : '') + '/' + baseName;
+  const tid = 's2s_' + Date.now();
+  if (typeof mcTaskUpsert === 'function') {
+    mcTaskUpsert(tid, { kind: 'upload', title: (fa ? 'کپی مستقیم ' : 'Direct Copy ') + baseName, sub: `${srcPath} → ${dstPath}`, pct: 35, state: 'running' });
+  } else {
+    toast(fa ? `⏳ در حال کپی ${baseName}...` : `⏳ Copying ${baseName}...`);
+  }
+  const r = await api('api/files/copy-between', 'POST', {
+    src_server: srcSrv,
+    src_path: srcPath,
+    dst_server: dstSrv,
+    dst_path: dstPath
+  });
+  if (r && r.ok) {
+    if (typeof mcTaskUpsert === 'function') mcTaskUpsert(tid, { sub: r.message || ('✔ ' + dstPath), pct: 100, state: 'done' });
+    else toast('✔ ' + (r.message || 'Copied!'));
+    tmSftpLoadPane(toPane);
+  } else {
+    const err = (r && r.error) || (fa ? 'خطا در کپی' : 'Copy failed');
+    if (typeof mcTaskUpsert === 'function') mcTaskUpsert(tid, { sub: err, pct: 100, state: 'error' });
+    else toast(err, true);
+  }
 }
 
 function tmSftpUp() {
@@ -44472,8 +44942,14 @@ function tmApplySplitRatio(pct) {
   const stage = $('tm-pty-stage');
   const sp = $('tm-split-pane');
   const sf = $('tm-sftp-pane');
-  if (stage) stage.style.flex = `0 0 ${_tmSplitPct}%`;
+  const sf2 = $('tm-sftp-pane-2');
   const rem = 100 - _tmSplitPct;
+  if (TM_SPLIT_MODE === 'dual-sftp') {
+    if (sf) sf.style.flex = `0 0 ${_tmSplitPct}%`;
+    if (sf2) sf2.style.flex = `0 0 ${rem}%`;
+    return;
+  }
+  if (stage) stage.style.flex = `0 0 ${_tmSplitPct}%`;
   if (TM_SPLIT_MODE === 'term' && sp) sp.style.flex = `0 0 ${rem}%`;
   if (TM_SPLIT_MODE === 'sftp' && sf) sf.style.flex = `0 0 ${rem}%`;
 }
@@ -44483,9 +44959,11 @@ function tmResetSplitRatio(silent) {
   const stage = $('tm-pty-stage');
   const sp = $('tm-split-pane');
   const sf = $('tm-sftp-pane');
+  const sf2 = $('tm-sftp-pane-2');
   if (stage) stage.style.flex = '';
   if (sp) sp.style.flex = '';
   if (sf) sf.style.flex = '';
+  if (sf2) sf2.style.flex = '';
   if (!silent && typeof tmResizeActive === 'function') setTimeout(tmResizeActive, 60);
 }
 
@@ -44862,52 +45340,91 @@ async function runTunnelHealerNow() {
 </script>
 
 <div class="modal-bg" id="storage-box-modal" style="z-index:1190;">
-  <div class="card modal-box" style="max-width:660px;">
+  <div class="card modal-box" id="sb-modal-box" style="max-width:700px; transition:max-width .18s ease;">
     <div class="toolbar" style="margin-bottom:10px;">
       <div>
         <h3 style="color:var(--accent); margin:0;" id="sb-title"><span class="mc-vi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.27 6.96 12 12.01 20.73 6.96"/><line x1="12" y1="22.08" x2="12" y2="12"/></svg></span> Master Storage Box</h3>
         <div class="hint mono" id="sb-sub" style="margin:2px 0 0; font-size:.72rem;">Store SSL certs &amp; files on Master Server and copy them to any server</div>
+        <div style="margin-top:4px; display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+          <span class="badge mono" id="sb-master-path-pill" style="cursor:pointer; font-size:.69rem;" data-path="/var/lib/mcontrol/cache/storage-box" onclick="copyText(this.dataset.path, 'Storage Box Path')" title="Click to copy Master Storage Box path">📁 /var/lib/mcontrol/cache/storage-box</span>
+        </div>
       </div>
       <div class="flexw" style="gap:6px;">
-        <button type="button" class="btn btn-ghost btn-sm" onclick="loadStorageBoxFiles()">↻</button>
+        <button type="button" class="btn btn-sky btn-sm" id="sb-tab-box" onclick="sbSwitchModalTab('box')">📦 Box</button>
+        <button type="button" class="btn btn-ghost btn-sm" id="sb-tab-sftp" onclick="sbSwitchModalTab('sftp')">◫ Dual SFTP</button>
+        <button type="button" class="btn btn-ghost btn-sm" onclick="SB_MODAL_TAB==='sftp' ? (sbSftpLoad('a'), sbSftpLoad('b')) : loadStorageBoxFiles()">↻</button>
         <button type="button" class="btn btn-danger btn-sm" onclick="closeModal('storage-box-modal')">Close</button>
       </div>
     </div>
 
-    <input type="file" id="sb-file-inp" multiple style="display:none;" onchange="uploadStorageBoxFiles(this.files); this.value='';">
-    <input type="file" id="sb-dir-inp" webkitdirectory directory multiple style="display:none;" onchange="uploadStorageBoxFolder(this.files); this.value='';">
-    <div class="sb-dropzone" id="sb-dropzone" onclick="if(!event.target.closest('button')) $('sb-file-inp').click()" ondragover="event.preventDefault(); this.classList.add('is-drag')" ondragleave="this.classList.remove('is-drag')" ondrop="onStorageBoxDrop(event)">
-      <div style="font-size:.84rem; font-weight:800; color:var(--accent);" id="sb-drop-title">⬆ Click or Drag &amp; Drop Files / Folders Here</div>
-      <div class="hint" style="margin:3px 0 8px; font-size:.71rem;" id="sb-drop-sub">SSL certificates, configs, scripts, or full folders — max 100MB per file</div>
-      <div class="flexw" style="justify-content:center; gap:8px;">
-        <button type="button" class="btn btn-sky btn-sm" id="sb-btn-up-files" onclick="event.stopPropagation(); $('sb-file-inp').click()">📄 Upload Files</button>
-        <button type="button" class="btn btn-ok btn-sm" id="sb-btn-up-dir" onclick="event.stopPropagation(); $('sb-dir-inp').click()">📁 Upload Folder</button>
-      </div>
-    </div>
-
-    <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:6px;">
-      <strong style="font-size:.78rem; color:var(--muted);" id="sb-files-hdr">Stored Files</strong>
-      <span class="mono" style="font-size:.71rem; color:var(--muted);" id="sb-total-sz">0 files</span>
-    </div>
-    <div class="sb-file-list" id="sb-file-list">
-      <div class="hint" style="text-align:center; padding:12px;">Loading...</div>
-    </div>
-
-    <div style="padding:11px 12px; border-radius:14px; background:color-mix(in srgb, var(--accent) 6%, var(--row)); border:1px solid color-mix(in srgb, var(--accent) 26%, var(--border));">
-      <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap; margin-bottom:7px;">
-        <strong style="font-size:.78rem; color:var(--accent);" id="sb-push-hdr"><span class="mc-vi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 16.5c-1.5 1.26-2 5-2 5s3.74-.5 5-2c.71-.84.7-2.13-.09-2.91a2.18 2.18 0 0 0-2.91-.09z"/><path d="m12 15-3-3a22 22 0 0 1 2-3.95A12.88 12.88 0 0 1 22 2c0 2.72-.78 7.5-6 11a22.35 22.35 0 0 1-4 2z"/><path d="M9 12H4s.55-3.03 2-4c1.62-1.08 5 0 5 0"/><path d="M12 15v5s3.03-.55 4-2c1.08-1.62 0-5 0-5"/></svg></span> Copy Selected Files to Server(s)</strong>
-        <div class="flexw" style="gap:4px;">
-          <button type="button" class="btn btn-ghost btn-sm" style="padding:2px 7px; font-size:.66rem;" onclick="sbSelectServers('all')">All</button>
-          <button type="button" class="btn btn-ghost btn-sm" style="padding:2px 7px; font-size:.66rem;" onclick="sbSelectServers('iran')">Iran</button>
-          <button type="button" class="btn btn-ghost btn-sm" style="padding:2px 7px; font-size:.66rem;" onclick="sbSelectServers('foreign')">Foreign</button>
-          <button type="button" class="btn btn-ghost btn-sm" style="padding:2px 7px; font-size:.66rem;" onclick="sbSelectServers('none')">Clear</button>
+    <div id="sb-pane-box">
+      <input type="file" id="sb-file-inp" multiple style="display:none;" onchange="uploadStorageBoxFiles(this.files); this.value='';">
+      <input type="file" id="sb-dir-inp" webkitdirectory directory multiple style="display:none;" onchange="uploadStorageBoxFolder(this.files); this.value='';">
+      <div class="sb-dropzone" id="sb-dropzone" onclick="if(!event.target.closest('button')) $('sb-file-inp').click()" ondragover="event.preventDefault(); this.classList.add('is-drag')" ondragleave="this.classList.remove('is-drag')" ondrop="onStorageBoxDrop(event)">
+        <div style="font-size:.84rem; font-weight:800; color:var(--accent);" id="sb-drop-title">⬆ Click or Drag &amp; Drop Files / Folders Here</div>
+        <div class="hint" style="margin:3px 0 8px; font-size:.71rem;" id="sb-drop-sub">SSL certificates, configs, scripts, or full folders — max 100MB per file</div>
+        <div class="flexw" style="justify-content:center; gap:8px;">
+          <button type="button" class="btn btn-sky btn-sm" id="sb-btn-up-files" onclick="event.stopPropagation(); $('sb-file-inp').click()">📄 Upload Files</button>
+          <button type="button" class="btn btn-ok btn-sm" id="sb-btn-up-dir" onclick="event.stopPropagation(); $('sb-dir-inp').click()">📁 Upload Folder</button>
         </div>
       </div>
-      <div class="sb-srv-grid" id="sb-srv-grid"></div>
-      <div class="flexw" style="gap:8px; margin-top:9px; align-items:center;">
-        <label style="margin:0; font-size:.74rem; color:var(--muted); white-space:nowrap;" id="sb-dest-lbl">Destination:</label>
-        <input id="sb-dest-dir" class="mono" value="/root" placeholder="/root" style="flex:1; min-width:140px;">
-        <button type="button" class="btn btn-sky" id="btn-sb-push" onclick="pushStorageBoxToServers()"><span class="mc-vi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/></svg></span> Copy to Servers</button>
+
+      <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:6px;">
+        <strong style="font-size:.78rem; color:var(--muted);" id="sb-files-hdr">Stored Files</strong>
+        <span class="mono" style="font-size:.71rem; color:var(--muted);" id="sb-total-sz">0 files</span>
+      </div>
+      <div class="sb-file-list" id="sb-file-list">
+        <div class="hint" style="text-align:center; padding:12px;">Loading...</div>
+      </div>
+
+      <div style="padding:11px 12px; border-radius:14px; background:color-mix(in srgb, var(--accent) 6%, var(--row)); border:1px solid color-mix(in srgb, var(--accent) 26%, var(--border));">
+        <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap; margin-bottom:7px;">
+          <strong style="font-size:.78rem; color:var(--accent);" id="sb-push-hdr"><span class="mc-vi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 16.5c-1.5 1.26-2 5-2 5s3.74-.5 5-2c.71-.84.7-2.13-.09-2.91a2.18 2.18 0 0 0-2.91-.09z"/><path d="m12 15-3-3a22 22 0 0 1 2-3.95A12.88 12.88 0 0 1 22 2c0 2.72-.78 7.5-6 11a22.35 22.35 0 0 1-4 2z"/><path d="M9 12H4s.55-3.03 2-4c1.62-1.08 5 0 5 0"/><path d="M12 15v5s3.03-.55 4-2c1.08-1.62 0-5 0-5"/></svg></span> Copy Selected Files to Server(s)</strong>
+          <div class="flexw" style="gap:4px;">
+            <button type="button" class="btn btn-ghost btn-sm" style="padding:2px 7px; font-size:.66rem;" onclick="sbSelectServers('all')">All</button>
+            <button type="button" class="btn btn-ghost btn-sm" style="padding:2px 7px; font-size:.66rem;" onclick="sbSelectServers('iran')">Iran</button>
+            <button type="button" class="btn btn-ghost btn-sm" style="padding:2px 7px; font-size:.66rem;" onclick="sbSelectServers('foreign')">Foreign</button>
+            <button type="button" class="btn btn-ghost btn-sm" style="padding:2px 7px; font-size:.66rem;" onclick="sbSelectServers('none')">Clear</button>
+          </div>
+        </div>
+        <div class="sb-srv-grid" id="sb-srv-grid"></div>
+        <div class="flexw" style="gap:8px; margin-top:9px; align-items:center;">
+          <label style="margin:0; font-size:.74rem; color:var(--muted); white-space:nowrap;" id="sb-dest-lbl">Destination:</label>
+          <input id="sb-dest-dir" class="mono" value="/root" placeholder="/root" style="flex:1; min-width:140px;">
+          <button type="button" class="btn btn-sky" id="btn-sb-push" onclick="pushStorageBoxToServers()"><span class="mc-vi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/></svg></span> Copy to Servers</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="sb-pane-sftp" style="display:none;">
+      <div class="sb-dual-sftp-grid">
+        <div class="sb-sftp-col" id="sb-sftp-col-a">
+          <div class="sb-sftp-bar">
+            <select id="sb-sftp-srv-a" style="max-width:170px; padding:4px 7px; font-size:.74rem;" onchange="sbSftpLoad('a', this.value==='local' ? MC_STORAGE_BOX_ABS : '/root')"></select>
+            <button type="button" class="btn btn-ghost btn-sm" style="padding:3px 7px; font-size:.7rem;" onclick="sbSftpJumpBox('a')" title="Master Storage Box">📦 Box</button>
+            <button type="button" class="btn btn-ghost btn-sm" style="padding:3px 7px; font-size:.7rem;" onclick="sbSftpLoad('a', '/root/cer')" title="/root/cer">🔐</button>
+            <button type="button" class="btn btn-ghost btn-sm" style="padding:3px 7px; font-size:.7rem;" onclick="sbSftpLoad('a', '/root')" title="/root">~</button>
+            <button type="button" class="btn btn-ghost btn-sm" style="padding:3px 7px; font-size:.7rem;" onclick="sbSftpUp('a')" title="Parent">⬆ ..</button>
+            <input id="sb-sftp-path-a" class="mono" value="/var/lib/mcontrol/cache/storage-box" style="flex:1; min-width:110px; padding:4px 8px; font-size:.74rem;" onkeydown="if(event.key==='Enter') sbSftpLoad('a')">
+            <button type="button" class="btn btn-ghost btn-sm" style="padding:3px 7px; font-size:.7rem;" onclick="sbSftpLoad('a')">↻</button>
+            <button type="button" class="btn btn-ghost btn-sm" style="padding:3px 7px; font-size:.7rem;" onclick="sbSftpMkdir('a')">+📁</button>
+          </div>
+          <div class="sb-sftp-list" id="sb-sftp-list-a"></div>
+        </div>
+        <div class="sb-sftp-col" id="sb-sftp-col-b">
+          <div class="sb-sftp-bar">
+            <select id="sb-sftp-srv-b" style="max-width:170px; padding:4px 7px; font-size:.74rem;" onchange="sbSftpLoad('b', '/root')"></select>
+            <button type="button" class="btn btn-ghost btn-sm" style="padding:3px 7px; font-size:.7rem;" onclick="sbSftpJumpBox('b')" title="Master Storage Box">📦 Box</button>
+            <button type="button" class="btn btn-ghost btn-sm" style="padding:3px 7px; font-size:.7rem;" onclick="sbSftpLoad('b', '/root/cer')" title="/root/cer">🔐</button>
+            <button type="button" class="btn btn-ghost btn-sm" style="padding:3px 7px; font-size:.7rem;" onclick="sbSftpLoad('b', '/root')" title="/root">~</button>
+            <button type="button" class="btn btn-ghost btn-sm" style="padding:3px 7px; font-size:.7rem;" onclick="sbSftpUp('b')" title="Parent">⬆ ..</button>
+            <input id="sb-sftp-path-b" class="mono" value="/root" style="flex:1; min-width:110px; padding:4px 8px; font-size:.74rem;" onkeydown="if(event.key==='Enter') sbSftpLoad('b')">
+            <button type="button" class="btn btn-ghost btn-sm" style="padding:3px 7px; font-size:.7rem;" onclick="sbSftpLoad('b')">↻</button>
+            <button type="button" class="btn btn-ghost btn-sm" style="padding:3px 7px; font-size:.7rem;" onclick="sbSftpMkdir('b')">+📁</button>
+            <button type="button" class="btn btn-ghost btn-sm" style="padding:3px 7px; font-size:.7rem;" onclick="sbSftpSwap()" title="Swap Left ⇄ Right">⇄</button>
+          </div>
+          <div class="sb-sftp-list" id="sb-sftp-list-b"></div>
+        </div>
       </div>
     </div>
   </div>
@@ -44925,10 +45442,147 @@ function sbFmtSize(b) {
   return (b / 1048576).toFixed(2) + ' MB';
 }
 
-function openStorageBoxModal() {
+let SB_MODAL_TAB = 'box';
+
+function sbSwitchModalTab(tab) {
+  SB_MODAL_TAB = (tab === 'sftp') ? 'sftp' : 'box';
+  const boxEl = $('sb-modal-box');
+  if (boxEl) boxEl.style.maxWidth = (SB_MODAL_TAB === 'sftp') ? '1120px' : '700px';
+  if ($('sb-pane-box')) $('sb-pane-box').style.display = (SB_MODAL_TAB === 'box') ? 'block' : 'none';
+  if ($('sb-pane-sftp')) $('sb-pane-sftp').style.display = (SB_MODAL_TAB === 'sftp') ? 'block' : 'none';
+  if ($('sb-tab-box')) $('sb-tab-box').className = 'btn btn-sm ' + (SB_MODAL_TAB === 'box' ? 'btn-sky' : 'btn-ghost');
+  if ($('sb-tab-sftp')) $('sb-tab-sftp').className = 'btn btn-sm ' + (SB_MODAL_TAB === 'sftp' ? 'btn-sky' : 'btn-ghost');
+  if (SB_MODAL_TAB === 'sftp') {
+    sbFillDualSftpSelects();
+    sbSftpLoad('a', ($('sb-sftp-path-a') && $('sb-sftp-path-a').value.trim()) || MC_STORAGE_BOX_ABS);
+    sbSftpLoad('b', ($('sb-sftp-path-b') && $('sb-sftp-path-b').value.trim()) || '/root');
+  } else {
+    loadStorageBoxFiles();
+  }
+}
+
+function sbFillDualSftpSelects() {
+  const srvs = (typeof SERVERS !== 'undefined' && Array.isArray(SERVERS)) ? SERVERS.slice().sort((a, b) => String(a.name || '').localeCompare(String(b.name || ''), undefined, { numeric: true, sensitivity: 'base' })) : [];
+  const opts = `<option value="local">🖥️ Master Server (Local)</option>` + srvs.map(s => `<option value="${s.id}">${esc(s.name)} (${esc(s.host)})</option>`).join('');
+  const sa = $('sb-sftp-srv-a'), sb = $('sb-sftp-srv-b');
+  if (sa) {
+    const prev = sa.value;
+    sa.innerHTML = opts;
+    sa.value = prev || 'local';
+  }
+  if (sb) {
+    const prev = sb.value;
+    sb.innerHTML = opts;
+    sb.value = prev || (srvs.length ? String(srvs[0].id) : 'local');
+  }
+}
+
+function sbSftpBase(side) {
+  const v = ($(side === 'b' ? 'sb-sftp-srv-b' : 'sb-sftp-srv-a')?.value) || 'local';
+  return (v === 'local') ? 'api/local/files' : ('api/servers/' + v + '/files');
+}
+
+async function sbSftpJumpBox(side) {
+  const boxPath = await tmResolveStorageBoxPath();
+  const sEl = $(side === 'b' ? 'sb-sftp-srv-b' : 'sb-sftp-srv-a');
+  if (sEl) sEl.value = 'local';
+  sbSftpLoad(side, boxPath);
+}
+
+function sbSftpUp(side) {
+  const pEl = $(side === 'b' ? 'sb-sftp-path-b' : 'sb-sftp-path-a');
+  const cur = ((pEl && pEl.value.trim()) || '/').replace(/\/+$/, '') || '/';
+  const i = cur.lastIndexOf('/');
+  sbSftpLoad(side, i <= 0 ? '/' : cur.slice(0, i));
+}
+
+function sbSftpSwap() {
+  const sa = $('sb-sftp-srv-a'), sb = $('sb-sftp-srv-b');
+  const pa = $('sb-sftp-path-a'), pb = $('sb-sftp-path-b');
+  if (!sa || !sb || !pa || !pb) return;
+  const tv = sa.value, tp = pa.value;
+  sa.value = sb.value; pa.value = pb.value;
+  sb.value = tv; pb.value = tp;
+  sbSftpLoad('a');
+  sbSftpLoad('b');
+}
+
+async function sbSftpMkdir(side) {
+  const name = prompt('New folder name:');
+  if (!name || !name.trim()) return;
+  const pEl = $(side === 'b' ? 'sb-sftp-path-b' : 'sb-sftp-path-a');
+  const cur = ((pEl && pEl.value.trim()) || '/').replace(/\/+$/, '');
+  const r = await api(sbSftpBase(side), 'POST', { action: 'mkdir', path: cur + '/' + name.trim() });
+  if (r && r.ok) { toast('✔ Folder created'); sbSftpLoad(side); } else toast((r && r.error) || 'Failed', true);
+}
+
+async function sbSftpDel(side, fullPath, isDir) {
+  if (!confirm((isDir ? 'Delete folder ' : 'Delete file ') + fullPath + '?')) return;
+  const r = await api(sbSftpBase(side), 'POST', { action: 'delete', path: fullPath });
+  if (r && r.ok) { toast('✔ Deleted'); sbSftpLoad(side); } else toast((r && r.error) || 'Failed', true);
+}
+
+async function sbSftpCopyAcross(fromSide, srcPath, isDir) {
+  const fa = (typeof lang !== 'undefined' && lang === 'fa');
+  const toSide = fromSide === 'a' ? 'b' : 'a';
+  const srcSrv = ($(fromSide === 'b' ? 'sb-sftp-srv-b' : 'sb-sftp-srv-a')?.value) || 'local';
+  const dstSrv = ($(toSide === 'b' ? 'sb-sftp-srv-b' : 'sb-sftp-srv-a')?.value) || 'local';
+  const dstDirRaw = ($(toSide === 'b' ? 'sb-sftp-path-b' : 'sb-sftp-path-a')?.value) || '/root';
+  const dstDir = dstDirRaw.trim().replace(/\/+$/, '') || '';
+  const baseName = srcPath.replace(/\/+$/, '').split('/').pop() || 'item';
+  const dstPath = (dstDir ? dstDir : '') + '/' + baseName;
+  toast(fa ? `⏳ در حال کپی ${baseName}...` : `⏳ Copying ${baseName}...`);
+  const r = await api('api/files/copy-between', 'POST', {
+    src_server: srcSrv,
+    src_path: srcPath,
+    dst_server: dstSrv,
+    dst_path: dstPath
+  });
+  if (r && r.ok) {
+    toast('✔ ' + (r.message || ('Copied to ' + dstPath)));
+    sbSftpLoad(toSide);
+  } else {
+    toast((r && r.error) || (fa ? 'خطا در کپی' : 'Copy failed'), true);
+  }
+}
+
+async function sbSftpLoad(side, pathOverride) {
+  const pEl = $(side === 'b' ? 'sb-sftp-path-b' : 'sb-sftp-path-a');
+  const listEl = $(side === 'b' ? 'sb-sftp-list-b' : 'sb-sftp-list-a');
+  if (pathOverride && pEl) pEl.value = pathOverride;
+  const p = (pEl && pEl.value.trim()) || '/';
+  if (!listEl) return;
+  const fa = (typeof lang !== 'undefined' && lang === 'fa');
+  listEl.innerHTML = '<div class="hint" style="padding:10px; text-align:center;">Loading...</div>';
+  const r = await api(sbSftpBase(side), 'POST', { action: 'list', path: p });
+  if (!r || !r.ok) {
+    listEl.innerHTML = `<div class="hint" style="color:var(--red,#ef4444); padding:10px;">${esc((r && r.error) || 'Failed')}</div>`;
+    return;
+  }
+  const arrow = side === 'a' ? '→' : '←';
+  const tip = side === 'a' ? (fa ? 'کپی به پنجره راست' : 'Copy to Right pane') : (fa ? 'کپی به پنجره چپ' : 'Copy to Left pane');
+  const items = r.items || [];
+  listEl.innerHTML = items.map(it => {
+    const full = (p.endsWith('/') ? p : p + '/') + it.name;
+    const isDir = (it.type === 'dir');
+    return `<div class="sb-sftp-row" data-path="${esc(full)}" data-dir="${isDir ? '1' : '0'}" onclick="${isDir ? `sbSftpLoad('${side}', this.dataset.path)` : ''}">
+      <div class="sb-sftp-row-l">
+        <span>${isDir ? '📁' : '📄'}</span>
+        <span class="sb-sftp-row-nm mono" title="${esc(full)}" style="${isDir ? 'font-weight:700; color:var(--accent);' : ''}">${esc(it.name)}</span>
+      </div>
+      <div class="flexw" style="gap:4px; flex-shrink:0;">
+        <span class="mono" style="font-size:.66rem; color:var(--muted);">${isDir ? 'DIR' : fmtFmSize(it.size)}</span>
+        <button type="button" class="btn btn-sky btn-sm" style="padding:1px 7px; font-size:.7rem;" title="${esc(tip)}" onclick="event.stopPropagation(); sbSftpCopyAcross('${side}', this.closest('.sb-sftp-row').dataset.path, ${isDir ? 'true' : 'false'})">${arrow}</button>
+        <button type="button" class="btn btn-danger btn-sm" style="padding:1px 6px; font-size:.68rem;" title="Delete" onclick="event.stopPropagation(); sbSftpDel('${side}', this.closest('.sb-sftp-row').dataset.path, ${isDir ? 'true' : 'false'})">✕</button>
+      </div>
+    </div>`;
+  }).join('') || `<div class="hint" style="padding:14px; text-align:center;">${fa ? 'پوشه خالی است' : 'Empty folder'}</div>`;
+}
+
+function openStorageBoxModal(initialTab) {
   const fa = (typeof lang !== 'undefined' && lang === 'fa');
   if ($('sb-title')) $('sb-title').textContent = fa ? '📦 استوریج باکس سرور مستر (Storage Box)' : '📦 Master Storage Box';
-  if ($('sb-sub')) $('sb-sub').textContent = fa ? 'ذخیره فایل‌های سرت SSL و فایل‌های کاربردی روی مستر و کپی مستقیم به پوشه /root سرورها' : 'Store SSL certs & files on Master Server and copy them to /root of any server';
+  if ($('sb-sub')) $('sb-sub').textContent = fa ? 'ذخیره فایل‌های سرت SSL و فایل‌های کاربردی روی مستر و کپی مستقیم با SFTP دوپنجره‌ای' : 'Store SSL certs & files on Master Server and copy directly via Dual-Pane SFTP';
   if ($('sb-drop-title')) $('sb-drop-title').textContent = fa ? '⬆ فایل یا پوشه را اینجا بکشید یا از دکمه‌های زیر انتخاب کنید' : '⬆ Drag & Drop Files / Folders Here or Choose Below';
   if ($('sb-drop-sub')) $('sb-drop-sub').textContent = fa ? 'فایل‌های SSL، کانفیگ، اسکریپت یا پوشه کامل (با زیرپوشه‌ها) — حداکثر ۱۰۰ مگابایت برای هر فایل' : 'SSL certificates, configs, scripts, or full folders (with subfolders) — max 100MB per file';
   if ($('sb-btn-up-files')) $('sb-btn-up-files').textContent = fa ? '📄 آپلود فایل' : '📄 Upload Files';
@@ -44940,7 +45594,12 @@ function openStorageBoxModal() {
   if ($('sb-dest-dir') && !$('sb-dest-dir').value.trim()) $('sb-dest-dir').value = '/root';
   renderStorageBoxServers();
   $('storage-box-modal').classList.add('active');
-  loadStorageBoxFiles();
+  tmResolveStorageBoxPath().then(p => {
+    const pill = $('sb-master-path-pill');
+    if (pill && p) { pill.dataset.path = p; pill.textContent = '📁 ' + p; }
+    if ($('sb-sftp-path-a') && !$('sb-sftp-path-a').dataset.touched) $('sb-sftp-path-a').value = p;
+  });
+  sbSwitchModalTab(initialTab === 'sftp' ? 'sftp' : 'box');
 }
 
 function renderStorageBoxServers() {
@@ -45683,6 +46342,7 @@ function onTeServerSelectChange(side) {
   const keepVer = verSel ? verSel.value : 'v4';
   renderTeSideIpVerOptions(side, keepVer);
   if (typeof clearTeTestResult === 'function') clearTeTestResult();
+  if (side === 'iran' && typeof teSchedulePortConflictCheck === 'function') teSchedulePortConflictCheck();
 }
 
 function onTeSideIpVerChange(changedSide) {
@@ -45797,6 +46457,7 @@ function onTeChangeEpToggle() {
     syncTeSideIpVersFromMode();
   }
   if (typeof clearTeTestResult === 'function') clearTeTestResult();
+  if (typeof teSchedulePortConflictCheck === 'function') teSchedulePortConflictCheck();
 }
 
 function getTeEndpointPayload() {

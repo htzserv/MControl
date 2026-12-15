@@ -699,6 +699,7 @@ window.renderTerminalView = function (root) {
           <button type="button" class="tx-btn sm pri" onclick="OPS_UI.fmPath=$('fm-dir').value; fmListFiles();">Go</button>
           <button type="button" class="tx-btn sm" onclick="fmCreateItem('mkdir')">+ Dir</button>
           <button type="button" class="tx-btn sm" onclick="fmCreateItem('file')">+ File</button>
+          <button type="button" class="tx-btn sm ok" onclick="openDualSftpModal(OPS_UI.termTarget==='local'?'local':OPS_UI.termTarget, OPS_UI.fmPath)">◫ Dual SFTP</button>
           <label class="tx-btn sm ok" style="cursor:pointer;">Upload<input type="file" hidden onchange="fmUploadOne(this)"></label>
         </div>
         ${isFleet ? '<div class="tx-empty">Select a specific server or Master Host to browse files.</div>' : `
@@ -933,7 +934,10 @@ window.renderAutomationView = function (root) {
     <div class="tx-grid-2" style="margin-bottom:14px;">
       <div class="tx-card">
         <div class="tx-card-hdr"><b>📦 ${isFa() ? 'استوریج باکس مستر' : 'Master Storage Box'}</b>
-          <label class="tx-btn xs pri" style="cursor:pointer;">+ Upload<input type="file" hidden onchange="sbUploadFile(this)"></label>
+          <div class="tx-row" style="gap:5px;">
+            <button type="button" class="tx-btn xs ok" onclick="openDualSftpModal('local', '/var/lib/mcontrol/cache/storage-box')">◫ Dual SFTP</button>
+            <label class="tx-btn xs pri" style="cursor:pointer;">+ Upload<input type="file" hidden onchange="sbUploadFile(this)"></label>
+          </div>
         </div>
         ${OPS_UI.sbPath ? `
           <div class="tx-between" style="padding:6px 8px; margin-bottom:6px; border-radius:8px; background:var(--well); font-size:0.76rem;">
@@ -1004,6 +1008,82 @@ async function sbUploadFile(inp) {
   fetchAutomationData();
 }
 async function sbDeleteFile(name) { if (!confirm('Delete ' + name + '?')) return; await api('api/storage-box/file?name=' + encodeURIComponent(name), 'DELETE'); fetchAutomationData(); }
+let _txDualSftp = { aSrv: 'local', aPath: '/var/lib/mcontrol/cache/storage-box', bSrv: 'local', bPath: '/root' };
+
+function openDualSftpModal(initASrv, initAPath) {
+  const srvs = (TX.servers || []);
+  _txDualSftp.aSrv = (!initASrv || String(initASrv).startsWith('fleet:')) ? 'local' : String(initASrv);
+  _txDualSftp.aPath = initAPath || '/var/lib/mcontrol/cache/storage-box';
+  const other = srvs.find(s => String(s.id) !== _txDualSftp.aSrv);
+  _txDualSftp.bSrv = other ? String(other.id) : 'local';
+  _txDualSftp.bPath = '/root';
+  const opts = `<option value="local">🖥️ Master (Local)</option>` + srvs.map(s => `<option value="${s.id}">${esc(s.name)} (${esc(s.host)})</option>`).join('');
+  const mkPane = (side) => `
+    <div class="tx-card" style="padding:10px; display:flex; flex-direction:column; gap:8px; height:430px;">
+      <div class="tx-row" style="gap:5px;">
+        <select id="ds-srv-${side}" class="tx-sel" style="width:155px; padding:5px 8px; font-size:0.75rem;" onchange="txDualSftpLoad('${side}', this.value==='local'?'/var/lib/mcontrol/cache/storage-box':'/root')">${opts}</select>
+        <button type="button" class="tx-btn xs" onclick="$('ds-srv-${side}').value='local'; txDualSftpLoad('${side}','/var/lib/mcontrol/cache/storage-box')">📦</button>
+        <button type="button" class="tx-btn xs" onclick="txDualSftpLoad('${side}','/root')">~</button>
+        <button type="button" class="tx-btn xs" onclick="txDualSftpUp('${side}')">⬆..</button>
+        <input id="ds-p-${side}" class="tx-inp mono" style="flex:1; min-width:90px; padding:5px 8px; font-size:0.74rem;" onkeydown="if(event.key==='Enter') txDualSftpLoad('${side}')">
+        <button type="button" class="tx-btn xs" onclick="txDualSftpLoad('${side}')">↻</button>
+      </div>
+      <div id="ds-l-${side}" style="flex:1; overflow-y:auto; border:1px solid var(--border); border-radius:10px; padding:4px;"></div>
+    </div>`;
+  openModal(isFa() ? '◫ فایل‌منیجر دوپنجره‌ای (Dual SFTP)' : '◫ Dual-Pane SFTP File Manager',
+    `<div class="tx-grid-2">${mkPane('a')}${mkPane('b')}</div>`,
+    `<button type="button" class="tx-btn sm" onclick="closeModal()">${esc(t('close'))}</button>`, 'lg');
+  if ($('ds-srv-a')) $('ds-srv-a').value = _txDualSftp.aSrv;
+  if ($('ds-p-a')) $('ds-p-a').value = _txDualSftp.aPath;
+  if ($('ds-srv-b')) $('ds-srv-b').value = _txDualSftp.bSrv;
+  if ($('ds-p-b')) $('ds-p-b').value = _txDualSftp.bPath;
+  txDualSftpLoad('a');
+  txDualSftpLoad('b');
+}
+
+function txDualSftpUp(side) {
+  const cur = ($('ds-p-' + side)?.value.trim() || '/').replace(/\/+$/, '') || '/';
+  const i = cur.lastIndexOf('/');
+  txDualSftpLoad(side, i <= 0 ? '/' : cur.slice(0, i));
+}
+
+async function txDualSftpLoad(side, pathOvr) {
+  const pEl = $('ds-p-' + side), lEl = $('ds-l-' + side), sVal = $('ds-srv-' + side)?.value || 'local';
+  if (pathOvr && pEl) pEl.value = pathOvr;
+  const p = (pEl && pEl.value.trim()) || '/';
+  if (!lEl) return;
+  lEl.innerHTML = '<div class="tx-sub" style="padding:10px;">Loading...</div>';
+  const ep = sVal === 'local' ? 'api/local/files' : ('api/servers/' + sVal + '/files');
+  const r = await api(ep, 'POST', { action: 'list', path: p });
+  if (!r || !r.ok) { lEl.innerHTML = `<div class="tx-sub" style="color:var(--bad); padding:10px;">${esc((r && r.error) || 'Failed')}</div>`; return; }
+  const arr = side === 'a' ? '→' : '←';
+  lEl.innerHTML = (r.items || []).map(it => {
+    const isDir = !!(it.is_dir || it.type === 'dir');
+    const full = (p.endsWith('/') ? p : p + '/') + it.name;
+    return `<div class="tx-fm-row" data-path="${esc(full)}">
+      <span class="mono" style="cursor:pointer; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;" onclick="${isDir ? `txDualSftpLoad('${side}', this.parentElement.dataset.path)` : ''}">${isDir ? '📁' : '📄'} <b>${esc(it.name)}</b></span>
+      <div class="tx-row" style="gap:4px; flex-shrink:0;">
+        <span class="mono" style="font-size:0.68rem; color:var(--muted);">${isDir ? 'DIR' : fmtBytes(it.size)}</span>
+        <button type="button" class="tx-btn xs pri" onclick="txDualSftpCopy('${side}', this.closest('.tx-fm-row').dataset.path)">${arr}</button>
+      </div>
+    </div>`;
+  }).join('') || '<div class="tx-empty" style="padding:14px;">Empty</div>';
+}
+
+async function txDualSftpCopy(fromSide, srcPath) {
+  const toSide = fromSide === 'a' ? 'b' : 'a';
+  const srcSrv = $('ds-srv-' + fromSide)?.value || 'local';
+  const dstSrv = $('ds-srv-' + toSide)?.value || 'local';
+  const dstDir = ($('ds-p-' + toSide)?.value.trim() || '/root').replace(/\/+$/, '');
+  const base = srcPath.replace(/\/+$/, '').split('/').pop() || 'item';
+  toast('⏳ Copying ' + base + '...');
+  const r = await api('api/files/copy-between', 'POST', {
+    src_server: srcSrv, src_path: srcPath, dst_server: dstSrv, dst_path: dstDir + '/' + base
+  }, 90000);
+  toast((r && (r.message || r.error)) || 'Done', r && r.ok ? 'ok' : 'bad');
+  if (r && r.ok) txDualSftpLoad(toSide);
+}
+
 function sbPushModal(file) {
   openModal('Push File to Node', `
     <div class="tx-field"><label>Server</label><select id="sbp-s" class="tx-sel">${TX.servers.map(s => `<option value="${s.id}">${esc(s.name)}</option>`).join('')}</select></div>

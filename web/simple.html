@@ -2502,9 +2502,11 @@ async function waCheckTunPorts() {
   const box = $('mt-port-warn');
   if (!irId) return;
   if (box) box.innerHTML = `<span class="wa-pill mono">⏳ ${lang === 'fa' ? 'در حال بررسی پورت‌ها...' : 'Checking ports...'}</span>`;
+  const exTid = parseInt(($('mt-id') && $('mt-id').value) || '0', 10) || 0;
   const r = await api('api/tunnels/check-ports', 'POST', {
     iran_server_id: irId,
     foreign_server_id: frId,
+    exclude_tunnel_id: exTid,
     tunnel_port: parseInt(($('mt-cport') && $('mt-cport').value) || '0', 10) || 0,
     ports: ($('mt-ports') && $('mt-ports').value || '').trim(),
     check_live: true

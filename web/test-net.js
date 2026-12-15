@@ -1475,6 +1475,7 @@ function openTunnelModal(id = 0, mode = 'manual') {
   const allOpts = TX.servers.map(s => `<option value="${s.id}">${esc(s.name)} (${esc(s.host)})</option>`).join('');
 
   const body = `
+    <input type="hidden" id="tm-id" value="${id || 0}">
     ${!tu ? `
       <div class="tx-tabs" style="margin-bottom:12px;">
         <button type="button" class="tx-tab ${mode === 'manual' ? 'active' : ''}" onclick="openTunnelModal(0,'manual')">⚙️ Manual</button>
@@ -1486,14 +1487,14 @@ function openTunnelModal(id = 0, mode = 'manual') {
       <div class="tx-field"><label>${isFa() ? 'نام تانل' : 'Tunnel Name'}</label><input id="tm-name" class="tx-inp" value="${esc(tu ? tu.name : ('tun-' + Math.floor(1000 + Math.random() * 8999)))}"></div>
       <div class="tx-field"><label>${isFa() ? 'پورت کنترل' : 'Control Port'}</label>
         <div class="tx-row" style="flex-wrap:nowrap;">
-          <input id="tm-cport" type="number" class="tx-inp mono" value="${tu ? (tu.tunnel_port || 24080) : Math.floor(20000 + Math.random() * 32000)}">
+          <input id="tm-cport" type="number" class="tx-inp mono" value="${tu ? (tu.tunnel_port || 24080) : Math.floor(20000 + Math.random() * 32000)}" oninput="scheduleTestPortCheck()">
           <button type="button" class="tx-btn sm" onclick="pickFreeControlPort()" title="Find Free Port">🎲</button>
         </div>
       </div>
     </div>
 
     <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
-      <div class="tx-field"><label>🇮🇷 ${isFa() ? 'سرور ایران (ورودی)' : 'Iran Server (Entry)'}</label><select id="tm-ir" class="tx-sel">${irOpts}</select></div>
+      <div class="tx-field"><label>🇮🇷 ${isFa() ? 'سرور ایران (ورودی)' : 'Iran Server (Entry)'}</label><select id="tm-ir" class="tx-sel" onchange="scheduleTestPortCheck()">${irOpts}</select></div>
       <div class="tx-field"><label>🌍 ${isFa() ? 'سرور خارج (خروجی)' : 'Foreign Server (Exit)'}</label><select id="tm-fr" class="tx-sel">${frOpts}</select></div>
     </div>
 
@@ -1502,7 +1503,7 @@ function openTunnelModal(id = 0, mode = 'manual') {
     <div class="tx-field">
       <label>${isFa() ? 'پورت‌های فوروارد (با کاما جدا کنید)' : 'Forward Ports (comma-separated)'}</label>
       <div class="tx-row" style="flex-wrap:nowrap;">
-        <input id="tm-ports" class="tx-inp mono" value="${esc(tu ? tu.ports : '443, 8443')}" placeholder="443, 2053, 8443">
+        <input id="tm-ports" class="tx-inp mono" value="${esc(tu ? tu.ports : '443, 8443')}" placeholder="443, 2053, 8443" oninput="scheduleTestPortCheck()">
         <button type="button" class="tx-btn sm" onclick="checkTunnelPortConflict()">🔍 ${isFa() ? 'بررسی پورت' : 'Check'}</button>
       </div>
       <div id="tm-port-warn" class="tx-row" style="margin-top:8px; gap:6px; flex-wrap:wrap;"></div>
@@ -1614,13 +1615,22 @@ async function pickFreeControlPort() {
   }
 }
 
-async function checkTunnelPortConflict() {
+let _txPortChkTimer = null;
+function scheduleTestPortCheck() {
+  if (_txPortChkTimer) clearTimeout(_txPortChkTimer);
+  _txPortChkTimer = setTimeout(() => { checkTunnelPortConflict(true); }, 550);
+}
+
+async function checkTunnelPortConflict(quiet) {
   const irId = parseInt($('tm-ir')?.value || '0', 10);
+  const exTid = parseInt($('tm-id')?.value || '0', 10) || 0;
   const box = $('tm-port-warn');
+  if (!irId) return;
   if (box) box.innerHTML = `<span class="tx-pill">⏳ ${isFa() ? 'در حال بررسی زنده پورت‌ها...' : 'Checking live ports...'}</span>`;
   const r = await api('api/tunnels/check-ports', 'POST', {
     iran_server_id: irId,
     foreign_server_id: parseInt($('tm-fr')?.value || '0', 10),
+    exclude_tunnel_id: exTid,
     tunnel_port: parseInt($('tm-cport')?.value || '0', 10),
     ports: $('tm-ports')?.value.trim() || '',
     check_live: true
@@ -1638,7 +1648,7 @@ async function checkTunnelPortConflict() {
         box.innerHTML = `<span class="tx-pill ok">✔ ${isFa() ? 'تمام پورت‌ها آزاد هستند' : 'All ports are free'}</span>`;
       }
     }
-    toast(r.has_conflict ? ('⚠ ' + list.map(c => c.port + ':' + c.detail).join(', ')) : '✔ No port conflicts', r.has_conflict ? 'bad' : 'ok');
+    if (!quiet) toast(r.has_conflict ? ('⚠ ' + list.map(c => c.port + ':' + c.detail).join(', ')) : '✔ No port conflicts', r.has_conflict ? 'bad' : 'ok');
   }
 }
 

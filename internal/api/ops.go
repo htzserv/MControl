@@ -372,6 +372,45 @@ func (h *Handler) handleUpdateTunnel(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusConflict, rMsg)
 		return
 	}
+
+	// Live listening-port check on Iran server for newly added ports (or all ports if Iran server changed / tunnel was stopped)
+	selfOwned := map[int]bool{}
+	if prevTun.IranServerID == tun.IranServerID && (prevTun.Status == "active" || prevTun.Status == "deploying") {
+		for _, pp := range parseOpsPorts(prevTun.Ports) {
+			selfOwned[pp] = true
+		}
+		if prevTun.TunnelPort > 0 {
+			selfOwned[prevTun.TunnelPort] = true
+		}
+	}
+	var liveCheckPorts []int
+	for _, p := range ports {
+		if !selfOwned[p] {
+			liveCheckPorts = append(liveCheckPorts, p)
+		}
+	}
+	if tun.TunnelPort > 0 && !selfOwned[tun.TunnelPort] && (tun.Engine == "backhaul" || tun.Engine == "rathole" || tun.Engine == "paqet" || tun.Engine == "gost") {
+		liveCheckPorts = append(liveCheckPorts, tun.TunnelPort)
+	}
+	if len(liveCheckPorts) > 0 {
+		if liveBusy := h.probeBusyListeningPorts(iranSrv, liveCheckPorts); len(liveBusy) > 0 {
+			var lcon []string
+			for _, cp := range liveCheckPorts {
+				if proc, busy := liveBusy[cp]; busy {
+					if proc != "" {
+						lcon = append(lcon, fmt.Sprintf("port %d (occupied by %s)", cp, proc))
+					} else {
+						lcon = append(lcon, fmt.Sprintf("port %d (already listening)", cp))
+					}
+				}
+			}
+			if len(lcon) > 0 {
+				fail(w, http.StatusConflict, "Live port conflict on Iran server: "+strings.Join(lcon, ", "))
+				return
+			}
+		}
+	}
+
 	if err := h.store.UpdateTunnelFull(tun); err != nil {
 		fail(w, http.StatusInternalServerError, err.Error())
 		return

@@ -5798,6 +5798,7 @@ func (h *Handler) handleCheckTunnelPorts(w http.ResponseWriter, r *http.Request)
 	var req struct {
 		IranServerID    int64  `json:"iran_server_id"`
 		ForeignServerID int64  `json:"foreign_server_id"`
+		ExcludeTunnelID int64  `json:"exclude_tunnel_id"`
 		Ports           string `json:"ports"`
 		TunnelPort      int    `json:"tunnel_port"`
 		Engine          string `json:"engine"`
@@ -5830,8 +5831,23 @@ func (h *Handler) handleCheckTunnelPorts(w http.ResponseWriter, r *http.Request)
 		conflicts = append(conflicts, c)
 	}
 
+	selfOwnedPorts := map[int]bool{}
 	if list, err := h.store.ListTunnels(); err == nil && req.IranServerID > 0 {
 		for _, ex := range list {
+			if req.ExcludeTunnelID > 0 && ex.ID == req.ExcludeTunnelID {
+				// Record ports currently owned by the edited tunnel on the same Iran server so live ss check doesn't self-flag them
+				if ex.IranServerID == req.IranServerID && (ex.Status == "active" || ex.Status == "deploying") {
+					if _, epList, perr := normalizePorts(ex.Ports); perr == nil {
+						for _, ep := range epList {
+							selfOwnedPorts[ep] = true
+						}
+					}
+					if ex.TunnelPort > 0 {
+						selfOwnedPorts[ex.TunnelPort] = true
+					}
+				}
+				continue
+			}
 			if ex.Status != "active" && ex.Status != "deploying" {
 				continue
 			}
@@ -5854,8 +5870,13 @@ func (h *Handler) handleCheckTunnelPorts(w http.ResponseWriter, r *http.Request)
 
 	if req.CheckLive && req.IranServerID > 0 && (len(portList) > 0 || req.TunnelPort > 0) {
 		if iranSrv, err := h.store.GetServerWithSecret(req.IranServerID); err == nil && iranSrv != nil {
-			checkList := append([]int{}, portList...)
-			if req.TunnelPort > 0 {
+			var checkList []int
+			for _, p := range portList {
+				if !selfOwnedPorts[p] {
+					checkList = append(checkList, p)
+				}
+			}
+			if req.TunnelPort > 0 && !selfOwnedPorts[req.TunnelPort] {
 				checkList = append(checkList, req.TunnelPort)
 			}
 			liveBusy := h.probeBusyListeningPorts(iranSrv, checkList)

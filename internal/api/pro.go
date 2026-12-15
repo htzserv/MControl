@@ -1644,25 +1644,69 @@ func (h *Handler) handleCopyFileBetweenServers(w http.ResponseWriter, r *http.Re
 		return
 	}
 
-	// 1. Read source file bytes (max 20MB)
+	// 1. Read source file or directory (as tar.gz) bytes (max 25MB)
 	var data []byte
-	const maxCopyBytes = 20 << 20
+	isDir := false
+	const maxCopyBytes = 25 << 20
+	cleanSrc := strings.TrimRight(filepath.Clean(req.SrcPath), "/")
+	cleanDst := strings.TrimRight(filepath.Clean(req.DstPath), "/")
+	if cleanSrc == "" {
+		cleanSrc = "/"
+	}
+	if cleanDst == "" {
+		cleanDst = "/"
+	}
+
 	if req.SrcServer == "local" {
-		info, err := os.Stat(req.SrcPath)
-		if err != nil || info.IsDir() {
-			fail(w, http.StatusBadRequest, "source path is not a readable regular file on Master")
-			return
-		}
-		if info.Size() > maxCopyBytes {
-			fail(w, http.StatusRequestEntityTooLarge, "source file exceeds 20MB copy limit")
-			return
-		}
-		b, err := os.ReadFile(req.SrcPath)
+		info, err := os.Stat(cleanSrc)
 		if err != nil {
-			fail(w, http.StatusInternalServerError, "failed to read local file: "+err.Error())
+			fail(w, http.StatusBadRequest, "source path not found on Master")
 			return
 		}
-		data = b
+		if info.IsDir() {
+			if cleanSrc == "/" {
+				fail(w, http.StatusBadRequest, "cannot copy root filesystem")
+				return
+			}
+			isDir = true
+			if req.DstServer == "local" {
+				if cleanDst == cleanSrc || strings.HasPrefix(cleanDst, cleanSrc+"/") {
+					fail(w, http.StatusBadRequest, "cannot copy a folder into itself")
+					return
+				}
+				if err := copyLocalRecursive(cleanSrc, cleanDst); err != nil {
+					fail(w, http.StatusInternalServerError, "local folder copy failed: "+err.Error())
+					return
+				}
+				writeJSON(w, http.StatusOK, map[string]any{
+					"ok":      true,
+					"is_dir":  true,
+					"message": fmt.Sprintf("Copied folder %s to %s", filepath.Base(cleanSrc), cleanDst),
+				})
+				return
+			}
+			raw, terr := tarGzDirBytes(cleanSrc, maxCopyBytes)
+			if terr != nil {
+				if strings.Contains(terr.Error(), "TOO_LARGE") {
+					fail(w, http.StatusRequestEntityTooLarge, "source folder archive exceeds 25MB copy limit")
+					return
+				}
+				fail(w, http.StatusInternalServerError, "failed to archive folder: "+terr.Error())
+				return
+			}
+			data = raw
+		} else {
+			if info.Size() > maxCopyBytes {
+				fail(w, http.StatusRequestEntityTooLarge, "source file exceeds 25MB copy limit")
+				return
+			}
+			b, err := os.ReadFile(cleanSrc)
+			if err != nil {
+				fail(w, http.StatusInternalServerError, "failed to read local file: "+err.Error())
+				return
+			}
+			data = b
+		}
 	} else {
 		sid, err := strconv.ParseInt(req.SrcServer, 10, 64)
 		if err != nil || sid <= 0 {
@@ -1674,47 +1718,77 @@ func (h *Handler) handleCopyFileBetweenServers(w http.ResponseWriter, r *http.Re
 			fail(w, http.StatusNotFound, "source server not found")
 			return
 		}
-		cmd := fmt.Sprintf(`if [ ! -f %s ]; then echo "ERR:NOT_FILE"; exit 1; fi
-SZ=$(stat -c %%s %s 2>/dev/null || wc -c < %s)
-if [ "$SZ" -gt %d ]; then echo "ERR:TOO_LARGE"; exit 1; fi
-base64 %s`, sshclient.ShQuote(req.SrcPath), sshclient.ShQuote(req.SrcPath), sshclient.ShQuote(req.SrcPath), maxCopyBytes, sshclient.ShQuote(req.SrcPath))
-		res := h.runOnServer(srv, cmd, 45*time.Second)
+		parent := filepath.Dir(cleanSrc)
+		base := filepath.Base(cleanSrc)
+		cmd := fmt.Sprintf(`if [ -d %[1]s ]; then
+  if [ %[1]s = "/" ]; then echo "ERR:ROOT_DIR"; exit 1; fi
+  TMPF=$(mktemp /tmp/mcs2s.XXXXXX.tar.gz)
+  trap 'rm -f "$TMPF"' EXIT
+  tar -czf "$TMPF" -C %[2]s %[3]s 2>/dev/null || { echo "ERR:TAR_FAIL"; exit 1; }
+  SZ=$(stat -c %%s "$TMPF" 2>/dev/null || wc -c < "$TMPF")
+  if [ "${SZ:-0}" -gt %[4]d ]; then echo "ERR:TOO_LARGE"; exit 1; fi
+  echo "MC_S2S_TYPE:DIR"
+  base64 "$TMPF"
+elif [ -f %[1]s ]; then
+  SZ=$(stat -c %%s %[1]s 2>/dev/null || wc -c < %[1]s)
+  if [ "${SZ:-0}" -gt %[4]d ]; then echo "ERR:TOO_LARGE"; exit 1; fi
+  echo "MC_S2S_TYPE:FILE"
+  base64 %[1]s
+else
+  echo "ERR:NOT_FOUND"; exit 1
+fi`, sshclient.ShQuote(cleanSrc), sshclient.ShQuote(parent), sshclient.ShQuote(base), maxCopyBytes)
+		res := h.runOnServer(srv, cmd, 60*time.Second)
 		if res.Err != nil {
 			out := strings.TrimSpace(res.Output)
-			if strings.Contains(out, "ERR:NOT_FILE") {
-				fail(w, http.StatusBadRequest, "source path is not a regular file")
+			if strings.Contains(out, "ERR:NOT_FOUND") {
+				fail(w, http.StatusNotFound, "source path not found on source server")
 				return
 			}
 			if strings.Contains(out, "ERR:TOO_LARGE") {
-				fail(w, http.StatusRequestEntityTooLarge, "source file exceeds 20MB copy limit")
+				fail(w, http.StatusRequestEntityTooLarge, "source exceeds 25MB copy limit")
 				return
 			}
 			fail(w, http.StatusBadGateway, "failed to read from source server: "+res.Err.Error())
 			return
+		}
+		payloadOut := res.Output
+		if idx := strings.Index(payloadOut, "MC_S2S_TYPE:DIR"); idx >= 0 {
+			isDir = true
+			payloadOut = payloadOut[idx+len("MC_S2S_TYPE:DIR"):]
+		} else if idx := strings.Index(payloadOut, "MC_S2S_TYPE:FILE"); idx >= 0 {
+			payloadOut = payloadOut[idx+len("MC_S2S_TYPE:FILE"):]
 		}
 		cleanB64 := strings.Map(func(r rune) rune {
 			if r == '\n' || r == '\r' || r == ' ' || r == '\t' {
 				return -1
 			}
 			return r
-		}, res.Output)
+		}, payloadOut)
 		raw, err := base64.StdEncoding.DecodeString(cleanB64)
 		if err != nil {
-			fail(w, http.StatusInternalServerError, "failed to decode source file: "+err.Error())
+			fail(w, http.StatusInternalServerError, "failed to decode source payload: "+err.Error())
 			return
 		}
 		data = raw
 	}
 
-	// 2. Write file bytes to destination server
+	// 2. Write file or extract folder archive on destination server
 	if req.DstServer == "local" {
-		if err := os.MkdirAll(filepath.Dir(req.DstPath), 0755); err != nil {
-			fail(w, http.StatusInternalServerError, "mkdir failed: "+err.Error())
-			return
-		}
-		if err := os.WriteFile(req.DstPath, data, 0644); err != nil {
-			fail(w, http.StatusInternalServerError, "write local file failed: "+err.Error())
-			return
+		if isDir {
+			dstParent := filepath.Dir(cleanDst)
+			if err := extractTarGzSafe(data, dstParent, 80<<20); err != nil {
+				fail(w, http.StatusInternalServerError, "extract folder on Master failed: "+err.Error())
+				return
+			}
+		} else {
+			if err := os.MkdirAll(filepath.Dir(cleanDst), 0755); err != nil {
+				fail(w, http.StatusInternalServerError, "mkdir failed: "+err.Error())
+				return
+			}
+			if err := os.WriteFile(cleanDst, data, 0644); err != nil {
+				fail(w, http.StatusInternalServerError, "write local file failed: "+err.Error())
+				return
+			}
 		}
 	} else {
 		did, err := strconv.ParseInt(req.DstServer, 10, 64)
@@ -1727,8 +1801,12 @@ base64 %s`, sshclient.ShQuote(req.SrcPath), sshclient.ShQuote(req.SrcPath), sshc
 			fail(w, http.StatusNotFound, "destination server not found")
 			return
 		}
-		dstDir := filepath.Dir(req.DstPath)
-		initCmd := fmt.Sprintf("mkdir -p %s && : > %s", sshclient.ShQuote(dstDir), sshclient.ShQuote(req.DstPath))
+		dstDir := filepath.Dir(cleanDst)
+		remoteTarget := cleanDst
+		if isDir {
+			remoteTarget = fmt.Sprintf("/tmp/mc-s2s-dir-%d.tar.gz", time.Now().UnixNano())
+		}
+		initCmd := fmt.Sprintf("mkdir -p %s && : > %s", sshclient.ShQuote(dstDir), sshclient.ShQuote(remoteTarget))
 		if r0 := h.runOnServer(dstSrv, initCmd, 15*time.Second); r0.Err != nil {
 			fail(w, http.StatusBadGateway, "destination init failed: "+r0.Err.Error())
 			return
@@ -1740,17 +1818,97 @@ base64 %s`, sshclient.ShQuote(req.SrcPath), sshclient.ShQuote(req.SrcPath), sshc
 				end = len(data)
 			}
 			b64 := base64.StdEncoding.EncodeToString(data[off:end])
-			cmd := fmt.Sprintf("base64 -d << 'MC_S2S_EOF' >> %s\n%s\nMC_S2S_EOF", sshclient.ShQuote(req.DstPath), b64)
+			cmd := fmt.Sprintf("base64 -d << 'MC_S2S_EOF' >> %s\n%s\nMC_S2S_EOF", sshclient.ShQuote(remoteTarget), b64)
 			if res := h.runOnServer(dstSrv, cmd, 30*time.Second); res.Err != nil {
+				if isDir {
+					_ = h.runOnServer(dstSrv, fmt.Sprintf("rm -f %s", sshclient.ShQuote(remoteTarget)), 8*time.Second)
+				}
 				fail(w, http.StatusBadGateway, "transfer failed: "+res.Err.Error())
+				return
+			}
+		}
+		if isDir {
+			extCmd := fmt.Sprintf("tar -xzf %s -C %s && rm -f %s", sshclient.ShQuote(remoteTarget), sshclient.ShQuote(dstDir), sshclient.ShQuote(remoteTarget))
+			if rext := h.runOnServer(dstSrv, extCmd, 45*time.Second); rext.Err != nil {
+				_ = h.runOnServer(dstSrv, fmt.Sprintf("rm -f %s", sshclient.ShQuote(remoteTarget)), 8*time.Second)
+				fail(w, http.StatusBadGateway, "extract folder on destination failed: "+rext.Err.Error())
 				return
 			}
 		}
 	}
 
+	kindLbl := "bytes"
+	msg := fmt.Sprintf("Copied %d %s to %s", len(data), kindLbl, cleanDst)
+	if isDir {
+		msg = fmt.Sprintf("Copied folder %s (%d bytes archive) to %s", filepath.Base(cleanSrc), len(data), cleanDst)
+	}
 	writeJSON(w, http.StatusOK, map[string]any{
 		"ok":      true,
+		"is_dir":  isDir,
 		"bytes":   len(data),
-		"message": fmt.Sprintf("Copied %d bytes to %s", len(data), req.DstPath),
+		"message": msg,
 	})
+}
+
+func extractTarGzSafe(gzBytes []byte, destParent string, maxBytes int64) error {
+	if err := os.MkdirAll(destParent, 0755); err != nil {
+		return err
+	}
+	baseAbs, err := filepath.Abs(destParent)
+	if err != nil {
+		return err
+	}
+	gzr, err := gzip.NewReader(bytes.NewReader(gzBytes))
+	if err != nil {
+		return err
+	}
+	defer gzr.Close()
+	tr := tar.NewReader(gzr)
+	var total int64
+	for {
+		hdr, err := tr.Next()
+		if err == io.EOF {
+			break
+		}
+		if err != nil {
+			return err
+		}
+		cleanRel := filepath.Clean(strings.TrimLeft(filepath.ToSlash(hdr.Name), "/"))
+		if cleanRel == "." || cleanRel == "" || strings.HasPrefix(cleanRel, "..") || strings.Contains(cleanRel, "../") {
+			continue
+		}
+		target := filepath.Join(destParent, filepath.FromSlash(cleanRel))
+		absT, aerr := filepath.Abs(target)
+		if aerr != nil || (!strings.HasPrefix(absT, baseAbs+string(filepath.Separator)) && absT != baseAbs) {
+			continue
+		}
+		switch hdr.Typeflag {
+		case tar.TypeDir:
+			if err := os.MkdirAll(target, 0755); err != nil {
+				return err
+			}
+		case tar.TypeReg, tar.TypeRegA:
+			if err := os.MkdirAll(filepath.Dir(target), 0755); err != nil {
+				return err
+			}
+			perm := os.FileMode(hdr.Mode) & 0777
+			if perm == 0 {
+				perm = 0644
+			}
+			f, ferr := os.OpenFile(target, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, perm)
+			if ferr != nil {
+				return ferr
+			}
+			n, cerr := io.Copy(f, io.LimitReader(tr, maxBytes-total+1))
+			_ = f.Close()
+			if cerr != nil {
+				return cerr
+			}
+			total += n
+			if total > maxBytes {
+				return fmt.Errorf("extracted folder exceeds size limit")
+			}
+		}
+	}
+	return nil
 }
