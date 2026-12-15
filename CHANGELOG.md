@@ -4,7 +4,7 @@
 - **Full Dual-Architecture Support (`amd64` + `arm64`) Across All Bundles, Prerequisites & Mirrors (`internal/api/setup.go`, `install.sh`, `.github/workflows/bundle.yml`, `release.yml`, `parspack-resync.yml`):**
   - Auto-builds and publishes complete `mcontrol-bundle-linux-arm64.tar.gz` alongside `mcontrol-bundle-linux-amd64.tar.gz` (covering Backhaul, Xray, Rathole, Paqet, Realm, GOST v3, jq, static curl, static unzip, and Ookla Speedtest) on both GitHub Releases and ParsPack S3 Mirror.
   - Automatically detects remote server CPU architecture (`uname -m`) during Setup, Live Install, Adopt, and `install.sh`, auto-cleans any previously misinstalled wrong-architecture binaries from `/usr/local/bin/`, and validates ELF `e_machine` headers (`x86_64` vs `aarch64`) before installing every binary.
-- **Backhaul `v1.3.1` Full Integration (`internal/api/tunnels.go`, `msmart.go`, `web/index.html`):**
+- **Backhaul `v1.3.2` Full Integration (`internal/api/tunnels.go`, `msmart.go`, `smart_tunnel.go`, `web/index.html`):**
   - Integrated native **`/health` live telemetry** polling (`connected` + real control-channel `rtt_ms`) directly from Backhaul `v1.3.0+` instances, improving accuracy for `kcpmux`, `quicmux`, `realitymux`, `xhttpsmux`, and `failover` tunnels (with automatic fallback to `ss`/`ping` on older binaries).
   - Enabled anti-DPI **`heartbeat_jitter = 20`** in generated Backhaul server configs, automatic pre-start config validation (`bh -check -c ...`), and zero-downtime systemd reload (`ExecReload=/bin/kill -HUP $MAINPID`).
 - **Force Kill Busy Ports & Live Port Conflict Verification (`internal/api/tunnels.go`, `ops.go`, `api.go`, `web/index.html`, `web/test-net.js`, `web/simple.html`):**
@@ -29,7 +29,7 @@
 
 ### 🔒 Security, Reliability & CI/CD Hardening
 - **Command Timeouts & Full Server Wipe (`internal/api/api.go`, `outbound.go`, `cert_issuer.go`, `sshclient/ssh.go`, `setup.go`):** Added `context.WithTimeout` guards to `journalctl`, `ping`, `systemctl is-active`, and Outbound `curl`/Xray scripts; added `pkill -9 -x gost` to full server wipe; removed unused certbot helper from `helpers.go`.
-- **Fresh Bundle Manifests & PWA Cache (`internal/api/setup.go`, `.github/workflows/bundle.yml`, `web/sw.js`):** Added cache-busting query params and `Cache-Control: no-cache` headers for `bundle-manifest.json` on GitHub and ParsPack S3 mirror (reducing in-memory TTL to 2 minutes), and bumped PWA cache to `mcontrol-pwa-v302`.
+- **Fresh Bundle Manifests & PWA Cache (`internal/api/setup.go`, `.github/workflows/bundle.yml`, `web/sw.js`):** Added cache-busting query params and `Cache-Control: no-cache` headers for `bundle-manifest.json` on GitHub and ParsPack S3 mirror (reducing in-memory TTL to 2 minutes), and bumped PWA cache to `mcontrol-pwa-v303`.
 
 ## v1.0.7 (Stable)
 - **Complete Mobile Web App (`web/simple.html`):**

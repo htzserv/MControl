@@ -1815,18 +1815,22 @@ echo "SINK_OK"`, dir, benchSinkPy, candDataPort, cliLabel)
 			ssFlag = "-uln"
 		}
 		settle := "0.35"
+		waitIters := "1 2 3 4 5 6 7 8"
+		waitTimeout := 9 * time.Second
 		if isTLSBased {
-			settle = "1.1"
+			settle = "0.8"
+			waitIters = "1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16"
+			waitTimeout = 13 * time.Second
 		}
 		waitEst := fmt.Sprintf(`if command -v ss >/dev/null 2>&1; then
-  for _ in 1 2 3 4 5 6 7 8; do
+  for _ in %[5]s; do
     if [ -f %[1]s/tun.pid ] && ! kill -0 "$(cat %[1]s/tun.pid 2>/dev/null)" 2>/dev/null; then break; fi
     ss %[2]s 2>/dev/null | awk 'NR>1{print $4}' | grep -Eq '(:|\.)%[3]d$' && break
-    sleep 0.35
+    sleep 0.4
   done
 fi
-sleep %[4]s`, dir, ssFlag, candDataPort, settle)
-		_ = h.runOnServer(srvNode, waitEst, 9*time.Second)
+sleep %[4]s`, dir, ssFlag, candDataPort, settle, waitIters)
+		_ = h.runOnServer(srvNode, waitEst, waitTimeout)
 
 		chkCli := h.runOnServer(cliNode, fmt.Sprintf(`if [ -f %[1]s/tun.pid ] && ! kill -0 "$(cat %[1]s/tun.pid 2>/dev/null)" 2>/dev/null; then
   cat %[1]s/run.log 2>/dev/null || true
@@ -1907,8 +1911,16 @@ fi`, dir), 5*time.Second)
 		}
 		if isEphemDirect {
 			clLog := h.runOnServer(cliNode, fmt.Sprintf("grep -iE 'error|fatal|panic|fail|refused|reset|eof|invalid|denied|handshake' %s/run.log 2>/dev/null | grep -vi 'established successfully' | tail -n 3 || true", dir), 4*time.Second)
+			srLog := h.runOnServer(srvNode, fmt.Sprintf("grep -iE 'error|fatal|panic|fail|refused|reset|eof|invalid|denied|handshake' %s/run.log 2>/dev/null | grep -vi 'established successfully' | tail -n 2 || true", dir), 4*time.Second)
+			var errParts []string
 			if strings.TrimSpace(clLog.Output) != "" {
-				errMsg = cleanSmartSideErr(cliLabel, sshclient.Result{Output: clLog.Output})
+				errParts = append(errParts, cleanSmartSideErr(cliLabel, sshclient.Result{Output: clLog.Output}))
+			}
+			if strings.TrimSpace(srLog.Output) != "" {
+				errParts = append(errParts, cleanSmartSideErr(srvLabel, sshclient.Result{Output: srLog.Output}))
+			}
+			if len(errParts) > 0 {
+				errMsg = strings.Join(errParts, " | ")
 			}
 		} else if eng == "gost" {
 			uName := fmt.Sprintf("mcontrol-tun-%d.service", ephemID)
