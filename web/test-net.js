@@ -3,9 +3,13 @@
 
 let NET_UI = {
   srvFilter: 'all',
+  srvCat: ls.get('mc_test_srv_cat', 'ALL') || 'ALL',
+  srvGroupBy: ls.get('mc_test_srv_grpby', 'role') || 'role',
   srvQuery: '',
-  srvLayout: 'cards',
+  srvLayout: ls.get('mc_test_srv_lay', 'cards') || 'cards',
   tunFilter: 'all',
+  tunEngine: 'all',
+  tunGroupBy: ls.get('mc_test_tun_grpby', 'iran') || 'iran',
   tunQuery: '',
   topoTab: 'map',
   benchPoll: null,
@@ -282,21 +286,257 @@ async function masterLogsModal() {
 }
 
 /* ════════════════════ 2. NODES & FLEET (SERVERS) ════════════════════ */
-window.renderServersView = function (root) {
+function getSrvCC(s) {
+  return String(s.country_code || (s.role === 'iran' ? 'IR' : '')).toUpperCase().trim() || 'OTHER';
+}
+
+function getGroupedServerIDSet() {
+  const set = new Set();
+  (TX.srvGroups || []).forEach(g => (g.server_ids || []).forEach(id => set.add(+id)));
+  return set;
+}
+
+function buildServersBodyHtml() {
+  const all = TX.servers || [];
+  const grps = TX.srvGroups || [];
+  const groupedSet = getGroupedServerIDSet();
+
+  // Build Country stats (excluding custom-grouped servers, matching Desktop UI rule)
+  const ccMap = new Map();
+  let ungroupedCnt = 0, ungroupedOff = 0;
+  all.forEach(s => {
+    if (groupedSet.has(+s.id)) return;
+    ungroupedCnt++;
+    if (s.status !== 'online') ungroupedOff++;
+    const cc = getSrvCC(s);
+    const cur = ccMap.get(cc) || { cc, name: s.country || (cc === 'IR' ? 'Iran' : (cc === 'OTHER' ? 'Other' : cc)), count: 0, offline: 0 };
+    cur.count++;
+    if (s.status !== 'online') cur.offline++;
+    ccMap.set(cc, cur);
+  });
+  const countries = Array.from(ccMap.values()).sort((a, b) => {
+    if (a.cc === 'IR') return -1;
+    if (b.cc === 'IR') return 1;
+    if (a.cc === 'OTHER') return 1;
+    if (b.cc === 'OTHER') return -1;
+    return String(a.name).localeCompare(String(b.name));
+  });
+
+  // Validate active category
+  if (NET_UI.srvCat.startsWith('GRP:')) {
+    const gid = NET_UI.srvCat.slice(4);
+    if (!grps.some(g => g.id === gid)) NET_UI.srvCat = 'ALL';
+  } else if (NET_UI.srvCat !== 'ALL' && !ccMap.has(NET_UI.srvCat)) {
+    NET_UI.srvCat = 'ALL';
+  }
+
+  // Country & Custom Group Dock
+  const dockHtml = `
+    <div class="tx-group-dock">
+      <button type="button" class="tx-cat-chip ${NET_UI.srvCat === 'ALL' ? 'active' : ''}" onclick="setSrvCat('ALL')">
+        <span>🌐</span><span>${isFa() ? 'همه' : 'All'}</span>
+        <span class="tx-cat-cnt">${ungroupedCnt}</span>
+        ${ungroupedOff ? `<span class="tx-cat-off">${ungroupedOff}</span>` : ''}
+      </button>
+      ${countries.map(c => `
+        <button type="button" class="tx-cat-chip ${NET_UI.srvCat === c.cc ? 'active' : ''}" data-cc="${esc(c.cc)}" onclick="setSrvCat(this.dataset.cc)">
+          <span>${c.cc === 'OTHER' ? '🌍' : ccFlag(c.cc)}</span>
+          <span>${esc(c.name)}</span>
+          <span class="tx-cat-cnt">${c.count}</span>
+          ${c.offline ? `<span class="tx-cat-off">${c.offline}</span>` : ''}
+        </button>`).join('')}
+      ${grps.length ? '<span class="tx-dock-div"></span>' : ''}
+      ${grps.map(g => {
+        const key = 'GRP:' + g.id;
+        const members = all.filter(s => (g.server_ids || []).includes(+s.id));
+        const off = members.filter(s => s.status !== 'online').length;
+        return `<button type="button" class="tx-cat-chip ${NET_UI.srvCat === key ? 'active' : ''}" data-cat="${esc(key)}" onclick="setSrvCat(this.dataset.cat)">
+          <span>${esc(g.icon || '⭐')}</span>
+          <span>${esc(g.name)}</span>
+          <span class="tx-cat-cnt">${members.length}</span>
+          ${off ? `<span class="tx-cat-off">${off}</span>` : ''}
+        </button>`;
+      }).join('')}
+      <button type="button" class="tx-cat-chip" onclick="openSrvGroupModal('')" title="${isFa() ? 'ساخت گروه سفارشی' : 'New Custom Group'}">+ ${isFa() ? 'گروه' : 'Group'}</button>
+    </div>`;
+
+  // Active Custom Group bar if selected
+  let activeGrp = null;
+  let scoped = all.slice();
+  if (NET_UI.srvCat.startsWith('GRP:')) {
+    const gid = NET_UI.srvCat.slice(4);
+    activeGrp = grps.find(g => g.id === gid) || null;
+    const set = new Set((activeGrp && activeGrp.server_ids) ? activeGrp.server_ids.map(x => +x) : []);
+    scoped = all.filter(s => set.has(+s.id));
+  } else {
+    scoped = all.filter(s => !groupedSet.has(+s.id));
+    if (NET_UI.srvCat !== 'ALL') {
+      scoped = scoped.filter(s => getSrvCC(s) === NET_UI.srvCat);
+    }
+  }
+
+  const irCnt = scoped.filter(s => s.role === 'iran').length;
+  const frCnt = scoped.filter(s => s.role !== 'iran').length;
+  const offCnt = scoped.filter(s => s.status !== 'online').length;
+
   const q = NET_UI.srvQuery.trim().toLowerCase();
-  const list = TX.servers.filter(s => {
+  const list = scoped.filter(s => {
     if (NET_UI.srvFilter === 'iran' && s.role !== 'iran') return false;
     if (NET_UI.srvFilter === 'foreign' && s.role === 'iran') return false;
     if (NET_UI.srvFilter === 'offline' && s.status === 'online') return false;
-    if (q && !(`${s.name} ${s.host} ${s.ipv4} ${s.ipv6} ${s.country}`).toLowerCase().includes(q)) return false;
+    if (q && !(`${s.name} ${s.host} ${s.ipv4} ${s.ipv6} ${s.country} ${s.datacenter}`).toLowerCase().includes(q)) return false;
     return true;
   });
 
+  const grpBarHtml = activeGrp ? `
+    <div class="tx-group-hdr" style="--grp-col:${esc(activeGrp.color || 'var(--accent)')}; margin-bottom:12px;">
+      <div class="tx-group-title">
+        <span>${esc(activeGrp.icon || '⭐')}</span>
+        <span>${esc(activeGrp.name)}</span>
+        <span class="tx-pill sky mono">${scoped.length}</span>
+      </div>
+      <div class="tx-row" style="gap:6px;">
+        <button type="button" class="tx-btn xs" data-gid="${esc(activeGrp.id)}" onclick="openSrvGroupModal(this.dataset.gid)">✏️ ${esc(t('edit'))}</button>
+        <button type="button" class="tx-btn xs bad" data-gid="${esc(activeGrp.id)}" onclick="deleteSrvGroup(this.dataset.gid)">🗑️ ${esc(t('delete'))}</button>
+      </div>
+    </div>` : '';
+
+  const filterBarHtml = `
+    <div class="tx-chips" style="margin-bottom:12px;">
+      ${[
+        ['all', `${t('all')} (${scoped.length})`],
+        ['iran', `🇮🇷 ${t('iran')} (${irCnt})`],
+        ['foreign', `🌍 ${t('foreign')} (${frCnt})`],
+        ['offline', `🔴 ${t('offline')} (${offCnt})`]
+      ].map(([f, lbl]) => `
+        <button type="button" class="tx-chip ${NET_UI.srvFilter === f ? 'active' : ''}" onclick="NET_UI.srvFilter='${f}'; patchServersLiveDOM();">${esc(lbl)}</button>`).join('')}
+    </div>`;
+
+  const renderGroup = (title, icon, col, items) => {
+    const on = items.filter(x => x.status === 'online').length;
+    return `<div class="tx-group-sec">
+      <div class="tx-group-hdr" style="--grp-col:${col};">
+        <div class="tx-group-title">
+          <span>${icon}</span>
+          <span>${esc(title)}</span>
+          <span class="tx-pill ${on === items.length ? 'ok' : (on ? 'warn' : 'bad')} mono">${on}/${items.length}</span>
+        </div>
+        <span class="mono" style="font-size:0.72rem; color:var(--muted);">${items.length} ${isFa() ? 'سرور' : 'nodes'}</span>
+      </div>
+      ${NET_UI.srvLayout === 'table' ? renderServersTable(items) : `<div class="tx-grid-2">${items.map(s => renderServerCard(s)).join('')}</div>`}
+    </div>`;
+  };
+
+  let contentHtml = '';
+  if (!list.length) {
+    contentHtml = `<div class="tx-empty">${esc(t('no_data'))}</div>`;
+  } else if (NET_UI.srvGroupBy === 'role' && NET_UI.srvFilter === 'all') {
+    const irList = list.filter(s => s.role === 'iran');
+    const frList = list.filter(s => s.role !== 'iran');
+    if (irList.length) contentHtml += renderGroup(isFa() ? 'سرورهای ورودی ایران (Entry)' : 'Iran Entry Nodes', '🇮🇷', '#10b981', irList);
+    if (frList.length) contentHtml += renderGroup(isFa() ? 'سرورهای خروجی خارج (Exit)' : 'Foreign Exit Nodes', '🌍', '#0284c7', frList);
+  } else if (NET_UI.srvGroupBy === 'country') {
+    const byCC = new Map();
+    list.forEach(s => {
+      const cc = getSrvCC(s);
+      if (!byCC.has(cc)) byCC.set(cc, { cc, name: s.country || (cc === 'IR' ? 'Iran' : cc), items: [] });
+      byCC.get(cc).items.push(s);
+    });
+    Array.from(byCC.values())
+      .sort((a, b) => (a.cc === 'IR' ? -1 : (b.cc === 'IR' ? 1 : a.name.localeCompare(b.name))))
+      .forEach(g => {
+        contentHtml += renderGroup(g.name, g.cc === 'OTHER' ? '🌍' : ccFlag(g.cc), g.cc === 'IR' ? '#10b981' : '#0284c7', g.items);
+      });
+  } else {
+    contentHtml = NET_UI.srvLayout === 'table'
+      ? renderServersTable(list)
+      : `<div class="tx-grid-2">${list.map(s => renderServerCard(s)).join('')}</div>`;
+  }
+
+  return dockHtml + grpBarHtml + filterBarHtml + contentHtml;
+}
+
+window.setSrvCat = function (cat) {
+  NET_UI.srvCat = cat || 'ALL';
+  ls.set('mc_test_srv_cat', NET_UI.srvCat);
+  patchServersLiveDOM();
+};
+
+window.patchServersLiveDOM = function () {
+  const host = $('tx-srv-body');
+  if (!host) return false;
+  host.innerHTML = buildServersBodyHtml();
+  return true;
+};
+
+window.openSrvGroupModal = function (gid) {
+  const g = gid ? (TX.srvGroups || []).find(x => x.id === gid) : null;
+  const selSet = new Set((g && g.server_ids) ? g.server_ids.map(x => +x) : []);
+  const body = `
+    <div style="display:grid; grid-template-columns:2fr 1fr 1fr; gap:10px;">
+      <div class="tx-field"><label>${isFa() ? 'نام گروه' : 'Group Name'}</label><input id="sg-name" class="tx-inp" value="${esc(g ? g.name : '')}" placeholder="e.g. VIP / Gaming"></div>
+      <div class="tx-field"><label>${isFa() ? 'آیکون' : 'Icon'}</label><input id="sg-icon" class="tx-inp" value="${esc(g ? g.icon : '⭐')}"></div>
+      <div class="tx-field"><label>${isFa() ? 'رنگ' : 'Color'}</label><input id="sg-color" type="color" class="tx-inp" style="padding:3px; height:36px;" value="${esc(g ? (g.color || '#0284c7') : '#0284c7')}"></div>
+    </div>
+    <div class="tx-field"><label>${isFa() ? 'انتخاب سرورهای عضو این گروه' : 'Select Member Servers'}</label>
+      <div style="max-height:240px; overflow-y:auto; padding-inline-end:4px;">
+        ${TX.servers.map(s => `
+          <label class="tx-check-row">
+            <span>${ccFlag(s.country_code)} <b>${esc(s.name)}</b> <span class="mono" style="color:var(--muted); font-size:0.72rem;">(${esc(s.ipv4 || s.host)})</span></span>
+            <input type="checkbox" class="sg-mem-chk" value="${s.id}" ${selSet.has(+s.id) ? 'checked' : ''}>
+          </label>`).join('')}
+      </div>
+    </div>`;
+  const foot = `
+    <button type="button" class="tx-btn sm" onclick="closeModal()">${esc(t('cancel'))}</button>
+    <button type="button" class="tx-btn sm pri" data-gid="${esc(gid || '')}" onclick="saveSrvGroupModal(this.dataset.gid)">${esc(t('save'))}</button>`;
+  openModal(g ? (isFa() ? 'ویرایش گروه سرور' : 'Edit Server Group') : (isFa() ? 'ساخت گروه سرور' : 'New Server Group'), body, foot);
+};
+
+window.saveSrvGroupModal = async function (gid) {
+  const name = ($('sg-name')?.value || '').trim();
+  if (!name) { toast(isFa() ? 'نام گروه را وارد کنید' : 'Group name required', 'bad'); return; }
+  const icon = ($('sg-icon')?.value || '⭐').trim() || '⭐';
+  const color = ($('sg-color')?.value || '#0284c7').trim();
+  const ids = Array.from(document.querySelectorAll('.sg-mem-chk:checked')).map(el => parseInt(el.value, 10)).filter(Boolean);
+  const idSet = new Set(ids);
+  const list = (TX.srvGroups || []).map(x => Object.assign({}, x, {
+    server_ids: (x.server_ids || []).filter(sid => !idSet.has(+sid) || x.id === gid)
+  }));
+  if (gid) {
+    const idx = list.findIndex(x => x.id === gid);
+    if (idx >= 0) list[idx] = { id: gid, name, icon, color, server_ids: ids };
+  } else {
+    const newId = 'g_' + Date.now().toString(36);
+    list.push({ id: newId, name, icon, color, server_ids: ids });
+    NET_UI.srvCat = 'GRP:' + newId;
+    ls.set('mc_test_srv_cat', NET_UI.srvCat);
+  }
+  TX.srvGroups = list;
+  closeModal();
+  await saveServerGroups();
+  patchServersLiveDOM();
+  toast(isFa() ? '✔ گروه ذخیره شد' : '✔ Group saved', 'ok');
+};
+
+window.deleteSrvGroup = async function (gid) {
+  if (!confirm(isFa() ? 'این گروه حذف شود؟ (سرورها حذف نمی‌شوند)' : 'Delete this group? (Servers will be kept)')) return;
+  TX.srvGroups = (TX.srvGroups || []).filter(x => x.id !== gid);
+  if (NET_UI.srvCat === 'GRP:' + gid) {
+    NET_UI.srvCat = 'ALL';
+    ls.set('mc_test_srv_cat', 'ALL');
+  }
+  await saveServerGroups();
+  patchServersLiveDOM();
+  toast(isFa() ? 'گروه حذف شد' : 'Group deleted', 'ok');
+};
+
+window.renderServersView = function (root) {
   root.innerHTML = `
     <div class="tx-hdr">
       <div>
         <h2>${esc(t('v_servers'))}</h2>
-        <div class="tx-sub">${isFa() ? 'مدیریت کامل گره‌ها، فایروال Guard/UFW، نصب پیش‌نیازها، تست سرعت و جایگزینی IP' : 'Full node lifecycle, Guard/UFW firewalls, setup bundles, speedtests & IP replacement'}</div>
+        <div class="tx-sub">${isFa() ? 'مدیریت زنده گره‌ها، دسته‌بندی کشور و گروه سفارشی، فایروال Guard/UFW و پیش‌نیازها' : 'Live node telemetry, country & custom grouping, Guard/UFW firewalls & bundles'}</div>
       </div>
       <div class="tx-row">
         <button type="button" class="tx-btn sm" onclick="probeAllNodes()">${ic('rotate', 13)}<span>${isFa() ? 'بررسی همه' : 'Probe All'}</span></button>
@@ -305,40 +545,41 @@ window.renderServersView = function (root) {
       </div>
     </div>
 
-    <div class="tx-between" style="margin-bottom:14px; flex-wrap:wrap; gap:10px;">
-      <div class="tx-chips">
-        ${['all', 'iran', 'foreign', 'offline'].map(f => `
-          <button type="button" class="tx-chip ${NET_UI.srvFilter === f ? 'active' : ''}" onclick="NET_UI.srvFilter='${f}'; renderCurrentView();">${esc(t(f))}</button>`).join('')}
+    <div class="tx-between" style="margin-bottom:12px; flex-wrap:wrap; gap:10px;">
+      <div class="tx-row" style="gap:8px;">
+        <input id="tx-srv-search" class="tx-inp" style="width:230px; padding:6px 11px;" value="${esc(NET_UI.srvQuery)}" placeholder="${esc(t('search'))}" oninput="NET_UI.srvQuery=this.value; patchServersLiveDOM();">
+        <select class="tx-sel" style="width:auto; padding:6px 11px;" onchange="NET_UI.srvGroupBy=this.value; ls.set('mc_test_srv_grpby', this.value); patchServersLiveDOM();">
+          <option value="role" ${NET_UI.srvGroupBy === 'role' ? 'selected' : ''}>${isFa() ? 'دسته‌بندی: ایران / خارج' : 'Group: Iran / Foreign'}</option>
+          <option value="country" ${NET_UI.srvGroupBy === 'country' ? 'selected' : ''}>${isFa() ? 'دسته‌بندی: بر اساس کشور' : 'Group: By Country'}</option>
+          <option value="flat" ${NET_UI.srvGroupBy === 'flat' ? 'selected' : ''}>${isFa() ? 'بدون دسته‌بندی (همه)' : 'Flat List'}</option>
+        </select>
       </div>
-      <div class="tx-row">
-        <input class="tx-inp" style="width:220px; padding:6px 10px;" value="${esc(NET_UI.srvQuery)}" placeholder="${esc(t('search'))}" oninput="NET_UI.srvQuery=this.value; renderCurrentView();">
-        <div class="tx-tabs">
-          <button type="button" class="tx-tab ${NET_UI.srvLayout === 'cards' ? 'active' : ''}" onclick="NET_UI.srvLayout='cards'; renderCurrentView();">${isFa() ? 'کارت' : 'Cards'}</button>
-          <button type="button" class="tx-tab ${NET_UI.srvLayout === 'table' ? 'active' : ''}" onclick="NET_UI.srvLayout='table'; renderCurrentView();">${isFa() ? 'جدول' : 'Table'}</button>
-        </div>
+      <div class="tx-tabs">
+        <button type="button" class="tx-tab ${NET_UI.srvLayout === 'cards' ? 'active' : ''}" onclick="NET_UI.srvLayout='cards'; ls.set('mc_test_srv_lay','cards'); renderCurrentView();">${isFa() ? 'کارت' : 'Cards'}</button>
+        <button type="button" class="tx-tab ${NET_UI.srvLayout === 'table' ? 'active' : ''}" onclick="NET_UI.srvLayout='table'; ls.set('mc_test_srv_lay','table'); renderCurrentView();">${isFa() ? 'جدول' : 'Table'}</button>
       </div>
     </div>
 
-    ${!list.length ? `<div class="tx-empty">${esc(t('no_data'))}</div>` : (NET_UI.srvLayout === 'table' ? renderServersTable(list) : `
-      <div class="tx-grid-2">
-        ${list.map(s => renderServerCard(s)).join('')}
-      </div>`)}`;
+    <div id="tx-srv-body">${buildServersBodyHtml()}</div>`;
 };
 
 function renderServerCard(s) {
   const on = s.status === 'online';
-  const stripe = s.role === 'iran' ? '#10B981' : '#22D3EE';
+  const stripe = s.role === 'iran' ? '#10b981' : '#0284c7';
   const linked = TX.tunnels.filter(tu => +tu.iran_server_id === +s.id || +tu.foreign_server_id === +s.id);
   const inlineHtml = linked.length ? `
     <div class="tx-inline-tuns">
       ${linked.map(tu => {
         const isAct = tu.status === 'active';
+        const lp = TX.tunPings[String(tu.id)];
+        const conn = isAct && (!lp || lp.connected);
         const peer = (+tu.iran_server_id === +s.id) ? (tu.foreign_name || ('#' + tu.foreign_server_id)) : (tu.iran_name || ('#' + tu.iran_server_id));
         return `<div class="tx-inline-tun-pill">
-          <span class="tx-dot ${isAct ? 'ok' : (tu.status === 'error' ? 'bad' : 'warn')}"></span>
+          <span class="tx-dot ${isAct ? (conn ? 'ok' : 'bad') : 'warn'}"></span>
           <b>${esc(tu.name)}</b>
           <span class="mono" style="color:var(--accent); font-size:0.66rem;">${esc(String(tu.engine || '').toUpperCase())}</span>
           <span style="color:var(--muted);">⇄ ${esc(peer)}</span>
+          ${lp && lp.ping_ms && lp.ping_ms !== 'N/A' ? `<span class="mono" style="color:${conn ? 'var(--ok)' : 'var(--bad)'}; font-size:0.66rem;">${esc(lp.ping_ms)}</span>` : ''}
           <button type="button" class="tx-btn xs ${isAct ? 'warn' : 'ok'}" onclick="tunnelAction(${tu.id},'${isAct ? 'stop' : 'start'}')" title="${isAct ? 'Stop' : 'Resume'}">${isAct ? '■' : '▶'}</button>
           <button type="button" class="tx-btn xs bad" data-tname="${esc(tu.name)}" onclick="deleteTunnel(${tu.id}, this.dataset.tname)" title="Delete">✕</button>
         </div>`;
@@ -886,20 +1127,154 @@ async function runNodeMigrate(id) {
 }
 
 /* ════════════════════ 3. TUNNELS & ROUTING ════════════════════ */
-window.renderTunnelsView = function (root) {
+function isTunnelSmart(tu) {
+  let sm = false;
+  try { sm = !!(JSON.parse(tu.extra_json || '{}').smart_tunnel); } catch (e) {}
+  return sm || !!TX.smartPolicies[String(tu.id)];
+}
+
+function isTunnelConn(tu) {
+  if (tu.status !== 'active') return false;
+  const lp = TX.tunPings[String(tu.id)];
+  return lp && typeof lp.connected === 'boolean' ? !!lp.connected : true;
+}
+
+function buildTunnelsBodyHtml() {
+  const all = TX.tunnels || [];
+  const engCounts = new Map();
+  let cntConn = 0, cntDown = 0, cntStop = 0, cntSmart = 0;
+  all.forEach(tu => {
+    const e = String(tu.engine || 'backhaul').toLowerCase();
+    engCounts.set(e, (engCounts.get(e) || 0) + 1);
+    if (tu.status !== 'active') cntStop++;
+    else if (isTunnelConn(tu)) cntConn++;
+    else cntDown++;
+    if (isTunnelSmart(tu)) cntSmart++;
+  });
+
+  if (NET_UI.tunEngine !== 'all' && !engCounts.has(NET_UI.tunEngine)) NET_UI.tunEngine = 'all';
+
   const q = NET_UI.tunQuery.trim().toLowerCase();
-  const list = TX.tunnels.filter(tu => {
-    if (NET_UI.tunFilter === 'active' && tu.status !== 'active') return false;
+  const list = all.filter(tu => {
+    if (NET_UI.tunFilter === 'connected' && !(tu.status === 'active' && isTunnelConn(tu))) return false;
+    if (NET_UI.tunFilter === 'down' && !(tu.status === 'active' && !isTunnelConn(tu))) return false;
     if (NET_UI.tunFilter === 'stopped' && tu.status === 'active') return false;
-    if (NET_UI.tunFilter === 'smart') {
-      let sm = false;
-      try { sm = !!(JSON.parse(tu.extra_json || '{}').smart_tunnel); } catch (e) {}
-      if (!sm && !TX.smartPolicies[String(tu.id)]) return false;
-    }
+    if (NET_UI.tunFilter === 'smart' && !isTunnelSmart(tu)) return false;
+    if (NET_UI.tunEngine !== 'all' && String(tu.engine || 'backhaul').toLowerCase() !== NET_UI.tunEngine) return false;
     if (q && !(`${tu.name} ${tu.engine} ${tu.transport} ${tu.ports} ${tu.tunnel_port} ${tu.iran_name} ${tu.foreign_name}`).toLowerCase().includes(q)) return false;
     return true;
   });
 
+  const engineDock = engCounts.size > 1 ? `
+    <div class="tx-group-dock">
+      <button type="button" class="tx-cat-chip ${NET_UI.tunEngine === 'all' ? 'active' : ''}" onclick="NET_UI.tunEngine='all'; patchTunnelsLiveDOM();">
+        <span>⚡</span><span>${isFa() ? 'همه موتورها' : 'All Engines'}</span><span class="tx-cat-cnt">${all.length}</span>
+      </button>
+      ${Array.from(engCounts.entries()).sort((a, b) => b[1] - a[1]).map(([eng, cnt]) => `
+        <button type="button" class="tx-cat-chip ${NET_UI.tunEngine === eng ? 'active' : ''}" data-eng="${esc(eng)}" onclick="NET_UI.tunEngine=this.dataset.eng; patchTunnelsLiveDOM();">
+          <span class="tx-dot" style="background:${engBadgeColor(eng)};"></span>
+          <span class="mono">${esc(eng.toUpperCase())}</span>
+          <span class="tx-cat-cnt">${cnt}</span>
+        </button>`).join('')}
+    </div>` : '';
+
+  const statusChips = `
+    <div class="tx-chips" style="margin-bottom:12px;">
+      ${[
+        ['all', `${t('all')} (${all.length})`],
+        ['connected', `🟢 ${t('connected')} (${cntConn})`],
+        ['down', `🔴 ${t('down')} (${cntDown})`],
+        ['stopped', `⏸ ${t('stopped')} (${cntStop})`],
+        ['smart', `✦ Smart (${cntSmart})`]
+      ].map(([id, lbl]) => `<button type="button" class="tx-chip ${NET_UI.tunFilter === id ? 'active' : ''}" onclick="NET_UI.tunFilter='${id}'; patchTunnelsLiveDOM();">${esc(lbl)}</button>`).join('')}
+    </div>`;
+
+  const renderTunGroup = (title, icon, sub, col, items) => {
+    let gConn = 0, gRx = 0, gTx = 0;
+    items.forEach(tu => {
+      const lp = TX.tunPings[String(tu.id)];
+      if (tu.status === 'active' && (!lp || lp.connected)) gConn++;
+      if (lp) {
+        gRx += Number(lp.rx_bps) || 0;
+        gTx += Number(lp.tx_bps) || 0;
+      }
+    });
+    return `<div class="tx-group-sec">
+      <div class="tx-group-hdr" style="--grp-col:${col};">
+        <div class="tx-group-title">
+          <span>${icon}</span>
+          <span>${esc(title)}</span>
+          ${sub ? `<span class="mono" style="font-size:0.72rem; color:var(--muted); font-weight:600;">${esc(sub)}</span>` : ''}
+          <span class="tx-pill ${gConn === items.length ? 'ok' : (gConn ? 'warn' : 'bad')} mono">${gConn}/${items.length}</span>
+        </div>
+        <span class="mono" style="font-size:0.73rem; color:var(--text-2); font-weight:700;">↓ ${fmtBytes(gRx)}/s · ↑ ${fmtBytes(gTx)}/s</span>
+      </div>
+      <div class="tx-grid-2">${items.map(tu => renderTunnelCard(tu)).join('')}</div>
+    </div>`;
+  };
+
+  let bodyHtml = '';
+  if (!list.length) {
+    bodyHtml = `<div class="tx-empty">${esc(t('no_data'))}</div>`;
+  } else if (NET_UI.tunGroupBy === 'iran') {
+    const byIr = new Map();
+    list.forEach(tu => {
+      const sid = +tu.iran_server_id || 0;
+      const srv = TX.servers.find(x => +x.id === sid);
+      const key = String(sid || tu.iran_name || 'unknown');
+      if (!byIr.has(key)) byIr.set(key, {
+        title: (srv && srv.name) || tu.iran_name || ('Iran #' + sid),
+        icon: ccFlag((srv && srv.country_code) || 'IR'),
+        sub: (srv && (srv.ipv4 || srv.host)) || tu.iran_host || '',
+        items: []
+      });
+      byIr.get(key).items.push(tu);
+    });
+    Array.from(byIr.values()).forEach(g => {
+      bodyHtml += renderTunGroup(g.title, g.icon, g.sub, '#10b981', g.items);
+    });
+  } else if (NET_UI.tunGroupBy === 'foreign') {
+    const byFr = new Map();
+    list.forEach(tu => {
+      const sid = +tu.foreign_server_id || 0;
+      const srv = TX.servers.find(x => +x.id === sid);
+      const key = String(sid || tu.foreign_name || 'unknown');
+      if (!byFr.has(key)) byFr.set(key, {
+        title: (srv && srv.name) || tu.foreign_name || ('Foreign #' + sid),
+        icon: (srv && srv.country_code) ? ccFlag(srv.country_code) : '🌍',
+        sub: (srv && (srv.ipv4 || srv.host)) || tu.foreign_host || '',
+        items: []
+      });
+      byFr.get(key).items.push(tu);
+    });
+    Array.from(byFr.values()).forEach(g => {
+      bodyHtml += renderTunGroup(g.title, g.icon, g.sub, '#0284c7', g.items);
+    });
+  } else if (NET_UI.tunGroupBy === 'engine') {
+    const byEng = new Map();
+    list.forEach(tu => {
+      const e = String(tu.engine || 'backhaul').toLowerCase();
+      if (!byEng.has(e)) byEng.set(e, []);
+      byEng.get(e).push(tu);
+    });
+    Array.from(byEng.entries()).forEach(([eng, items]) => {
+      bodyHtml += renderTunGroup(eng.toUpperCase(), '⚡', '', engBadgeColor(eng), items);
+    });
+  } else {
+    bodyHtml = `<div class="tx-grid-2">${list.map(tu => renderTunnelCard(tu)).join('')}</div>`;
+  }
+
+  return engineDock + statusChips + bodyHtml;
+}
+
+window.patchTunnelsLiveDOM = function () {
+  const host = $('tx-tun-body');
+  if (!host) return false;
+  host.innerHTML = buildTunnelsBodyHtml();
+  return true;
+};
+
+window.renderTunnelsView = function (root) {
   const c = TX.healerCfg || {};
   const rotOn = c.auto_rotate_port !== false;
   const rotMin = parseInt(c.port_rotate_minutes || 60, 10) || 60;
@@ -908,7 +1283,7 @@ window.renderTunnelsView = function (root) {
     <div class="tx-hdr">
       <div>
         <h2>${esc(t('v_tunnels'))}</h2>
-        <div class="tx-sub">${isFa() ? 'مدیریت تانل‌ها، ضد فیلترینگ (TLS Fragment + SNI تمیز)، چرخش خودکار پورت و Smart Tunnel' : 'Full tunnel control, Anti-DPI TLS Fragment, hourly auto port-rotation & Smart Tunnel'}</div>
+        <div class="tx-sub">${isFa() ? 'پایش لحظه‌ای پینگ و ترافیک تانل‌ها، دسته‌بندی بر اساس سرور/موتور، هیلر و Smart Tunnel' : 'Live RTT & bandwidth telemetry, grouping by server/engine, auto-healer & Smart Tunnel'}</div>
       </div>
       <div class="tx-row">
         <button type="button" class="tx-btn sm purple" onclick="openHealerDrawer()">${ic('shield', 13)}<span>${isFa() ? 'هیلر و چرخش پورت:' : 'Healer / Rotate:'} ${rotOn ? (rotMin + 'm') : 'OFF'}</span></button>
@@ -923,38 +1298,39 @@ window.renderTunnelsView = function (root) {
       <button type="button" class="tx-btn sm ok" onclick="confirmTunnelEdit()">✔ ${isFa() ? 'تایید تغییرات' : 'Confirm Keep'}</button>
     </div>
 
-    <div class="tx-between" style="margin-bottom:14px; flex-wrap:wrap; gap:10px;">
-      <div class="tx-chips">
-        ${[
-          ['all', t('all')],
-          ['active', t('active')],
-          ['stopped', t('stopped')],
-          ['smart', '✦ Smart']
-        ].map(([id, lbl]) => `<button type="button" class="tx-chip ${NET_UI.tunFilter === id ? 'active' : ''}" onclick="NET_UI.tunFilter='${id}'; renderCurrentView();">${esc(lbl)}</button>`).join('')}
+    <div class="tx-between" style="margin-bottom:12px; flex-wrap:wrap; gap:10px;">
+      <div class="tx-row" style="gap:8px;">
+        <input id="tx-tun-search" class="tx-inp" style="width:230px; padding:6px 11px;" value="${esc(NET_UI.tunQuery)}" placeholder="${esc(t('search'))}" oninput="NET_UI.tunQuery=this.value; patchTunnelsLiveDOM();">
+        <select class="tx-sel" style="width:auto; padding:6px 11px;" onchange="NET_UI.tunGroupBy=this.value; ls.set('mc_test_tun_grpby', this.value); patchTunnelsLiveDOM();">
+          <option value="iran" ${NET_UI.tunGroupBy === 'iran' ? 'selected' : ''}>${isFa() ? 'دسته‌بندی: سرور ایران' : 'Group: By Iran Node'}</option>
+          <option value="foreign" ${NET_UI.tunGroupBy === 'foreign' ? 'selected' : ''}>${isFa() ? 'دسته‌بندی: سرور خارج' : 'Group: By Foreign Node'}</option>
+          <option value="engine" ${NET_UI.tunGroupBy === 'engine' ? 'selected' : ''}>${isFa() ? 'دسته‌بندی: موتور تانل' : 'Group: By Engine'}</option>
+          <option value="flat" ${NET_UI.tunGroupBy === 'flat' ? 'selected' : ''}>${isFa() ? 'بدون دسته‌بندی (همه)' : 'Flat List'}</option>
+        </select>
       </div>
-      <div class="tx-row">
-        <input class="tx-inp" style="width:230px; padding:6px 10px;" value="${esc(NET_UI.tunQuery)}" placeholder="${esc(t('search'))}" oninput="NET_UI.tunQuery=this.value; renderCurrentView();">
-        <button type="button" class="tx-btn sm" onclick="fetchTunnelLivePings()">↻ ${esc(t('refresh'))}</button>
-      </div>
+      <button type="button" class="tx-btn sm" onclick="fetchTunnelLivePings(true)">↻ ${esc(t('refresh'))}</button>
     </div>
 
-    ${!list.length ? `<div class="tx-empty">${esc(t('no_data'))}</div>` : `
-      <div class="tx-grid-2">
-        ${list.map(tu => renderTunnelCard(tu)).join('')}
-      </div>`}`;
+    <div id="tx-tun-body">${buildTunnelsBodyHtml()}</div>`;
 };
 
 function renderTunnelCard(tu) {
   const eng = String(tu.engine || 'backhaul').toLowerCase();
   const [tr, ipm] = String(tu.transport || '').split('@');
-  const lp = TX.tunPings[String(tu.id)] || {};
+  const lp = TX.tunPings[String(tu.id)] || null;
   const isAct = tu.status === 'active';
-  const conn = lp.connected !== undefined ? !!lp.connected : isAct;
+  const hasLive = !!(lp && typeof lp.connected === 'boolean');
+  const conn = isAct && (hasLive ? !!lp.connected : true);
   let ex = {};
   try { ex = tu.extra_json ? JSON.parse(tu.extra_json) : {}; } catch (e) {}
   const pol = TX.smartPolicies[String(tu.id)];
   const isSmart = !!(ex.smart_tunnel || pol);
   const canRot = ['backhaul', 'rathole', 'gost', 'paqet', 'vxlan', 'wireguard'].includes(eng) || (['gre', 'ipip'].includes(eng) && ex.kernel_encap === 'fou');
+  const irSrv = TX.servers.find(x => +x.id === +tu.iran_server_id);
+  const frSrv = TX.servers.find(x => +x.id === +tu.foreign_server_id);
+  const rxTxt = (lp && lp.rx_rate) ? lp.rx_rate : (lp && lp.rx_bps ? fmtBytes(lp.rx_bps) + '/s' : '0 B/s');
+  const txTxt = (lp && lp.tx_rate) ? lp.tx_rate : (lp && lp.tx_bps ? fmtBytes(lp.tx_bps) + '/s' : '0 B/s');
+  const stLbl = !isAct ? String(tu.status || 'STOPPED').toUpperCase() : (hasLive ? (conn ? 'CONNECTED' : 'DOWN') : (isFa() ? 'بررسی...' : 'CHECKING'));
 
   return `<div class="tx-tun-card" style="--stripe:${engBadgeColor(eng)};">
     <div class="tx-between">
@@ -964,19 +1340,19 @@ function renderTunnelCard(tu) {
         <span class="tx-pill sky mono">${esc(eng.toUpperCase())}${tr && tr !== 'raw' ? ':' + esc(tr.toUpperCase()) : ''}${ipm ? '@' + esc(ipm.toUpperCase()) : ''}</span>
         ${isSmart ? `<span class="tx-pill ${pol && !pol.enabled ? '' : 'purple'}" style="cursor:pointer;" onclick="toggleSmartFailover(${tu.id})" title="Toggle Smart Auto-Failover">✦ SMART${pol && !pol.enabled ? '·OFF' : ''}</span>` : ''}
       </div>
-      <span class="tx-pill ${isAct ? (conn ? 'ok' : 'bad') : ''} mono">${isAct ? (conn ? 'CONNECTED' : 'DOWN') : esc(String(tu.status || 'STOPPED').toUpperCase())}</span>
+      <span class="tx-pill ${isAct ? (hasLive ? (conn ? 'ok' : 'bad') : 'warn') : ''} mono" title="${esc((lp && lp.conn_detail) || '')}">${esc(stLbl)}</span>
     </div>
 
     <div class="tx-between" style="font-size:0.78rem; color:var(--text-2);">
-      <span>${esc(tu.iran_name || ('#' + tu.iran_server_id))} ⇄ ${esc(tu.foreign_name || ('#' + tu.foreign_server_id))}</span>
+      <span>${ccFlag((irSrv && irSrv.country_code) || 'IR')} ${esc(tu.iran_name || ('#' + tu.iran_server_id))} ⇄ ${(frSrv && frSrv.country_code) ? ccFlag(frSrv.country_code) : '🌍'} ${esc(tu.foreign_name || ('#' + tu.foreign_server_id))}</span>
       <span class="mono" style="color:var(--accent);">Ctrl :${tu.tunnel_port || '—'}</span>
     </div>
 
     <div class="tx-tun-metrics">
-      <div><div class="tx-tm-lbl">RTT / Ping</div><div class="tx-tm-val" style="color:${conn ? 'var(--ok)' : 'var(--bad)'};">${esc(lp.ping_ms || '—')}</div></div>
-      <div><div class="tx-tm-lbl">RX / TX</div><div class="tx-tm-val">↓${esc(lp.rx_rate || '0B/s')} ↑${esc(lp.tx_rate || '0B/s')}</div></div>
-      <div><div class="tx-tm-lbl">Total</div><div class="tx-tm-val">${esc(lp.total_traffic || '0 B')}</div></div>
-      <div><div class="tx-tm-lbl">Uptime</div><div class="tx-tm-val">${esc(lp.uptime || '—')}</div></div>
+      <div><div class="tx-tm-lbl">RTT / Ping</div><div class="tx-tm-val" style="color:${conn ? 'var(--ok)' : 'var(--bad)'};">${esc((lp && lp.ping_ms) || '—')}</div></div>
+      <div><div class="tx-tm-lbl">RX / TX</div><div class="tx-tm-val">↓${esc(rxTxt)} ↑${esc(txTxt)}</div></div>
+      <div><div class="tx-tm-lbl">Total</div><div class="tx-tm-val">${esc((lp && lp.total_traffic) || '0 B')}</div></div>
+      <div><div class="tx-tm-lbl">Uptime</div><div class="tx-tm-val">${esc((lp && lp.uptime) || '—')}</div></div>
     </div>
 
     <div class="tx-between" style="font-size:0.73rem; color:var(--muted);">
