@@ -2221,6 +2221,17 @@ func (h *Handler) handleCreateTunnel(w http.ResponseWriter, r *http.Request) {
 				checkPorts = append(checkPorts, req.TunnelPort)
 			}
 			if liveBusy := h.probeBusyListeningPorts(iranSrv, checkPorts); len(liveBusy) > 0 {
+				// Auto-reclaim any zombie mcontrol-tun-* units belonging to THIS panel that were
+				// previously deleted from DB (e.g. left running by an interrupted/legacy cleanup).
+				knownIDs := map[int64]bool{}
+				for _, ex := range existingTunnels {
+					if ex.Status != "deleted" {
+						knownIDs[ex.ID] = true
+					}
+				}
+				if cleaned := h.reclaimOrphanedOwnTunnels(iranSrv, forSrv, knownIDs, checkPorts); cleaned > 0 {
+					liveBusy = h.probeBusyListeningPorts(iranSrv, checkPorts)
+				}
 				var lcon []string
 				for _, cp := range checkPorts {
 					if proc, ok := liveBusy[cp]; ok {
@@ -4271,13 +4282,59 @@ func buildTunnelCleanupScript(id int64) string {
 	sitName := fmt.Sprintf("sit_%s", ifName)
 	tag := fmt.Sprintf("mc_tun_%d", id)
 	markID := int(100 + (id % 200))
-	return fmt.Sprintf(`systemctl stop %[1]s.service 2>/dev/null || true
-systemctl disable --now %[1]s.service 2>/dev/null || true
-systemctl kill -s SIGKILL %[1]s.service 2>/dev/null || true
-pkill -9 -f '%[1]s([^0-9]|$)' 2>/dev/null || true
-rm -f /etc/systemd/system/%[1]s.service /etc/systemd/system/multi-user.target.wants/%[1]s.service /etc/mcontrol/tunnels/%[1]s[._-]* 2>/dev/null || true
+	return fmt.Sprintf(`U=%[1]s
+systemctl disable "$U.service" 2>/dev/null || true
+systemctl stop "$U.service" 2>/dev/null || true
+rm -f "/etc/systemd/system/$U.service" "/etc/systemd/system/multi-user.target.wants/$U.service" 2>/dev/null || true
 systemctl daemon-reload 2>/dev/null || true
-systemctl reset-failed %[1]s.service 2>/dev/null || true
+systemctl reset-failed "$U.service" 2>/dev/null || true
+# Safely terminate any lingering tunnel engine processes referencing /etc/mcontrol/tunnels/$U.*
+# (Never uses pkill -f, which would match and SIGKILL the bash -c wrapper executing this script!)
+mc_kill_unit_pids() {
+  local sig="$1" p comm cmdl
+  for p in /proc/[0-9]*; do
+    p="${p#/proc/}"
+    [ "$p" = "$$" ] && continue
+    [ "$p" = "$PPID" ] && continue
+    [ -r "/proc/$p/cmdline" ] || continue
+    comm=$(cat "/proc/$p/comm" 2>/dev/null || true)
+    case "$comm" in
+      bash|sh|dash|zsh|sshd|mcontrol|mcontrol-agent|systemd) continue ;;
+    esac
+    cmdl=$(tr '\0' ' ' < "/proc/$p/cmdline" 2>/dev/null || true)
+    case "$cmdl" in
+      *"/etc/mcontrol/tunnels/${U}."* | *"/etc/mcontrol/tunnels/${U}-"* | *"/etc/mcontrol/tunnels/${U}_"* | *"/etc/mcontrol/tunnels/${U} "*)
+        kill "-$sig" "$p" 2>/dev/null || true
+        ;;
+    esac
+  done
+}
+mc_kill_unit_pids TERM
+sleep 0.25
+mc_kill_unit_pids KILL
+for _i in 1 2 3 4 5; do
+  _alive=0
+  for p in /proc/[0-9]*; do
+    p="${p#/proc/}"
+    [ "$p" = "$$" ] && continue
+    [ "$p" = "$PPID" ] && continue
+    [ -r "/proc/$p/cmdline" ] || continue
+    comm=$(cat "/proc/$p/comm" 2>/dev/null || true)
+    case "$comm" in
+      bash|sh|dash|zsh|sshd|mcontrol|mcontrol-agent|systemd) continue ;;
+    esac
+    cmdl=$(tr '\0' ' ' < "/proc/$p/cmdline" 2>/dev/null || true)
+    case "$cmdl" in
+      *"/etc/mcontrol/tunnels/${U}."* | *"/etc/mcontrol/tunnels/${U}-"* | *"/etc/mcontrol/tunnels/${U}_"* | *"/etc/mcontrol/tunnels/${U} "*)
+        _alive=1
+        kill -9 "$p" 2>/dev/null || true
+        ;;
+    esac
+  done
+  [ "$_alive" -eq 0 ] && break
+  sleep 0.2
+done
+rm -f "/etc/mcontrol/tunnels/${U}"[._-]* 2>/dev/null || true
 tc qdisc del dev %[2]s root 2>/dev/null || true
 ip link del %[2]s 2>/dev/null || true
 ip tunnel del %[2]s 2>/dev/null || true
@@ -4297,7 +4354,7 @@ for tbl in nat raw mangle filter; do
     fi
   done
 done
-echo "Cleaned."`, unit, ifName, sitName, vipName, tag, markID, id)
+echo "MC_TUN_CLEANED"`, unit, ifName, sitName, vipName, tag, markID, id)
 }
 
 func (h *Handler) clearTunnelRuntimeState(id int64, deleteSmartPolicy bool) {
@@ -4324,9 +4381,9 @@ func (h *Handler) clearTunnelRuntimeState(id int64, deleteSmartPolicy bool) {
 	}
 }
 
-func (h *Handler) cleanupTunnelOnServers(id int64, timeout time.Duration, servers ...*db.Server) {
+func (h *Handler) cleanupTunnelOnServers(id int64, timeout time.Duration, servers ...*db.Server) []string {
 	if h == nil || id <= 0 {
-		return
+		return nil
 	}
 	if timeout <= 0 {
 		timeout = 15 * time.Second
@@ -4346,18 +4403,105 @@ func (h *Handler) cleanupTunnelOnServers(id int64, timeout time.Duration, server
 		targets = append(targets, s)
 	}
 	if len(targets) == 0 {
-		return
+		return nil
 	}
-	var wg sync.WaitGroup
+	var (
+		wg       sync.WaitGroup
+		mu       sync.Mutex
+		warnings []string
+	)
 	for _, s := range targets {
 		srv := s
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
-			_ = h.runOnServer(srv, cleanCmd, timeout)
+			res := h.runOnServer(srv, cleanCmd, timeout)
+			if res.Err != nil || !strings.Contains(res.Output, "MC_TUN_CLEANED") {
+				// Retry once on transient SSH/agent error so orphaned tunnel processes are never left behind
+				res = h.runOnServer(srv, cleanCmd, timeout)
+			}
+			if res.Err != nil || !strings.Contains(res.Output, "MC_TUN_CLEANED") {
+				msg := srv.Name
+				if res.Err != nil {
+					msg += ": " + res.Err.Error()
+				} else {
+					msg += ": cleanup did not complete"
+				}
+				mu.Lock()
+				warnings = append(warnings, msg)
+				mu.Unlock()
+			}
 		}()
 	}
 	wg.Wait()
+	return warnings
+}
+
+// reclaimOrphanedOwnTunnels finds zombie mcontrol-tun-<id> units/processes on iranSrv that belong
+// to THIS panel instance (or have no unit file left) AND whose ID is no longer in our database,
+// and cleans them up cleanly so their stale listening ports are freed immediately.
+func (h *Handler) reclaimOrphanedOwnTunnels(iranSrv, forSrv *db.Server, knownIDs map[int64]bool, wantPorts []int) int {
+	if h == nil || iranSrv == nil || len(wantPorts) == 0 {
+		return 0
+	}
+	myPID := strings.TrimSpace(h.panelInstanceID())
+	portCheck := make([]string, 0, len(wantPorts))
+	for _, p := range wantPorts {
+		if p > 0 && p <= 65535 {
+			portCheck = append(portCheck, strconv.Itoa(p))
+		}
+	}
+	if len(portCheck) == 0 {
+		return 0
+	}
+	probe := fmt.Sprintf(`MYPID=%s
+for f in /etc/systemd/system/mcontrol-tun-*.service; do
+  [ -f "$f" ] || continue
+  u=$(basename "$f" .service)
+  id=${u#mcontrol-tun-}
+  case "$id" in ''|*[!0-9]*) continue ;; esac
+  pid=$(grep -m1 '^# *MControl-Panel-ID:' "$f" 2>/dev/null | sed 's/^# *MControl-Panel-ID:[[:space:]]*//' | tr -d '\r\n')
+  if [ -n "$MYPID" ] && [ -n "$pid" ] && [ "$pid" = "$MYPID" ]; then
+    echo "OWN_UNIT|$id"
+  fi
+done
+for p in /proc/[0-9]*; do
+  p="${p#/proc/}"
+  [ -r "/proc/$p/cmdline" ] || continue
+  comm=$(cat "/proc/$p/comm" 2>/dev/null || true)
+  case "$comm" in bh|backhaul|rathole|paqet|gost|realm) ;; *) continue ;; esac
+  cmdl=$(tr '\0' ' ' < "/proc/$p/cmdline" 2>/dev/null || true)
+  id=$(printf '%%s' "$cmdl" | sed -nE 's|.*/etc/mcontrol/tunnels/mcontrol-tun-([0-9]+)[._-].*|\1|p')
+  [ -n "$id" ] || continue
+  if [ ! -f "/etc/systemd/system/mcontrol-tun-${id}.service" ]; then
+    echo "ORPHAN_PROC|$id"
+  fi
+done
+`, sshclient.ShQuote(myPID))
+
+	res := h.runOnServer(iranSrv, probe, 10*time.Second)
+	if res.Err != nil && strings.TrimSpace(res.Output) == "" {
+		return 0
+	}
+	zombies := map[int64]bool{}
+	for _, ln := range strings.Split(res.Output, "\n") {
+		ln = strings.TrimSpace(ln)
+		parts := strings.SplitN(ln, "|", 2)
+		if len(parts) != 2 || (parts[0] != "OWN_UNIT" && parts[0] != "ORPHAN_PROC") {
+			continue
+		}
+		if zid, err := strconv.ParseInt(strings.TrimSpace(parts[1]), 10, 64); err == nil && zid > 0 && zid < 9000 {
+			if !knownIDs[zid] {
+				zombies[zid] = true
+			}
+		}
+	}
+	cleaned := 0
+	for zid := range zombies {
+		h.cleanupTunnelOnServers(zid, 15*time.Second, iranSrv, forSrv)
+		cleaned++
+	}
+	return cleaned
 }
 
 func (h *Handler) handleDeleteTunnel(w http.ResponseWriter, r *http.Request) {
@@ -4376,10 +4520,15 @@ func (h *Handler) handleDeleteTunnel(w http.ResponseWriter, r *http.Request) {
 	iranSrv, _ := h.store.GetServerWithSecret(tun.IranServerID)
 	forSrv, _ := h.store.GetServerWithSecret(tun.ForeignServerID)
 
-	h.cleanupTunnelOnServers(id, 20*time.Second, iranSrv, forSrv)
+	warns := h.cleanupTunnelOnServers(id, 25*time.Second, iranSrv, forSrv)
 	h.clearTunnelRuntimeState(id, true)
 	_ = h.store.DeleteTunnel(id)
-	writeJSON(w, http.StatusOK, map[string]any{"ok": true})
+	resp := map[string]any{"ok": true}
+	if len(warns) > 0 {
+		resp["cleanup_warnings"] = warns
+		resp["message"] = "Tunnel removed from panel, but server cleanup warned: " + strings.Join(warns, "; ")
+	}
+	writeJSON(w, http.StatusOK, resp)
 }
 
 func (h *Handler) handleLinkTest(w http.ResponseWriter, r *http.Request) {

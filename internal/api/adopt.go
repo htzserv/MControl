@@ -1451,8 +1451,23 @@ func (h *Handler) handleDeleteDetectedMControl(w http.ResponseWriter, r *http.Re
 		tag := "mc_tun_" + num
 		ifName := "mctun" + num
 		vipName := "mcvip" + num
-		fmt.Fprintf(&sb, `systemctl disable --now %[1]s.service 2>/dev/null || true
-rm -f /etc/systemd/system/%[1]s.service /etc/mcontrol/tunnels/%[1]s[.-]* 2>/dev/null || true
+		fmt.Fprintf(&sb, `U=%[1]s
+systemctl disable "$U.service" 2>/dev/null || true
+systemctl stop "$U.service" 2>/dev/null || true
+rm -f "/etc/systemd/system/$U.service" "/etc/systemd/system/multi-user.target.wants/$U.service" 2>/dev/null || true
+systemctl daemon-reload 2>/dev/null || true
+systemctl reset-failed "$U.service" 2>/dev/null || true
+for p in /proc/[0-9]*; do
+  p="${p#/proc/}"
+  [ "$p" = "$$" ] && continue
+  [ "$p" = "$PPID" ] && continue
+  [ -r "/proc/$p/cmdline" ] || continue
+  comm=$(cat "/proc/$p/comm" 2>/dev/null || true)
+  case "$comm" in bash|sh|dash|zsh|sshd|mcontrol|mcontrol-agent|systemd) continue ;; esac
+  cmdl=$(tr '\0' ' ' < "/proc/$p/cmdline" 2>/dev/null || true)
+  case "$cmdl" in *"/etc/mcontrol/tunnels/${U}."* | *"/etc/mcontrol/tunnels/${U}-"* | *"/etc/mcontrol/tunnels/${U}_"*) kill -9 "$p" 2>/dev/null || true ;; esac
+done
+rm -f "/etc/mcontrol/tunnels/${U}"[._-]* 2>/dev/null || true
 ip link del %[2]s 2>/dev/null || true
 ip tunnel del %[2]s 2>/dev/null || true
 ip link del %[4]s 2>/dev/null || true

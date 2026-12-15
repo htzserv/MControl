@@ -1677,7 +1677,12 @@ async function toggleSmartFailover(id) {
 async function deleteTunnel(id, name) {
   if (!confirm((isFa() ? 'حذف تانل ' : 'Delete tunnel ') + name + '?')) return;
   const r = await api('api/tunnels/' + id, 'DELETE', undefined, 45000);
-  toast(r && r.ok ? '✔ Deleted' : ((r && r.error) || 'Failed'), r && r.ok ? 'ok' : 'bad');
+  if (r && r.ok) {
+    if (r.cleanup_warnings && r.cleanup_warnings.length) toast('⚠ ' + (r.message || r.cleanup_warnings.join('; ')), 'bad');
+    else toast(isFa() ? '✔ تانل با موفقیت حذف و پورت‌ها آزاد شد' : '✔ Tunnel deleted & ports freed', 'ok');
+  } else {
+    toast((r && r.error) || 'Failed', 'bad');
+  }
   fetchTunnels();
 }
 
