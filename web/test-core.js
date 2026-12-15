@@ -1075,3 +1075,10 @@ async function enterApp() {
   }
   showLogin();
 })();
+
+document.addEventListener('click', ev => {
+  const dmp = $('tx-dom-more-pop');
+  if (dmp && dmp.classList.contains('open') && !ev.target.closest('.tx-more-wrap')) {
+    dmp.classList.remove('open');
+  }
+});

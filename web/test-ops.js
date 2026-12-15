@@ -28,7 +28,12 @@ let OPS_UI = {
   tgStatus: {},
   certPoll: null,
   domSearch: '',
-  domZone: ''
+  domSideQ: '',
+  domZone: '',
+  domType: '',
+  domSort: 'manual',
+  domProvCol: {},
+  domZoneExp: {}
 };
 
 /* ════════════════════ 5. UPTIME MONITORS ════════════════════ */
@@ -367,47 +372,117 @@ window.fetchDomains = async function () {
 
 window.renderDomainsView = function (root) {
   const { zones, records, config } = TX.domains;
-  if (!OPS_UI.domZone && zones.length) OPS_UI.domZone = zones[0].id;
   const q = OPS_UI.domSearch.trim().toLowerCase();
-  const list = records.filter(r => (!OPS_UI.domZone || r.zone_id === OPS_UI.domZone) && (!q || (`${r.name} ${r.content} ${r.type}`).toLowerCase().includes(q)));
+  const sq = OPS_UI.domSideQ.trim().toLowerCase();
+  let list = records.filter(r =>
+    (!OPS_UI.domZone || r.zone_id === OPS_UI.domZone) &&
+    (!OPS_UI.domType || r.type === OPS_UI.domType) &&
+    (!q || (`${r.name} ${r.content} ${r.type} ${r.server_name || ''}`).toLowerCase().includes(q))
+  );
+  if (OPS_UI.domSort === 'name') list.sort((a, b) => String(a.name || '').localeCompare(String(b.name || '')));
+  else if (OPS_UI.domSort === 'name_desc') list.sort((a, b) => String(b.name || '').localeCompare(String(a.name || '')));
+  else if (OPS_UI.domSort === 'matched') list.sort((a, b) => (b.server_id ? 1 : 0) - (a.server_id ? 1 : 0));
+
+  const cfZ = zones.filter(z => z.provider !== 'arvan');
+  const arZ = zones.filter(z => z.provider === 'arvan');
+  const sortZ = arr => {
+    const cp = arr.slice();
+    if (OPS_UI.domSort === 'name') cp.sort((a, b) => String(a.name).localeCompare(String(b.name)));
+    else if (OPS_UI.domSort === 'name_desc') cp.sort((a, b) => String(b.name).localeCompare(String(a.name)));
+    return cp;
+  };
+  const renderProv = (pk, title, badgeCls, arr) => {
+    if (!arr.length) return '';
+    const zHtml = sortZ(arr).map(z => {
+      const zr = records.filter(r => r.zone_id === z.id);
+      if (sq && !String(z.name).toLowerCase().includes(sq) && !zr.some(r => String(r.name).toLowerCase().includes(sq) || String(r.server_name || '').toLowerCase().includes(sq))) return '';
+      const isAct = OPS_UI.domZone === z.id;
+      const isExp = !!OPS_UI.domZoneExp[z.id];
+      const types = new Map();
+      zr.forEach(r => types.set(r.type, (types.get(r.type) || 0) + 1));
+      return `<div class="tx-dom-zitem ${isAct ? 'active' : ''} ${isExp ? 'is-exp' : ''}">
+        <div class="tx-dom-zrow" data-zid="${esc(z.id)}" onclick="OPS_UI.domZone=this.dataset.zid; renderCurrentView();">
+          <div class="tx-row" style="gap:5px; min-width:0; flex:1; flex-wrap:nowrap;">
+            <button type="button" class="tx-btn xs ghost" style="padding:1px 4px;" data-zid="${esc(z.id)}" onclick="event.stopPropagation(); OPS_UI.domZoneExp[this.dataset.zid]=!OPS_UI.domZoneExp[this.dataset.zid]; renderCurrentView();">${isExp ? '▾' : '▸'}</button>
+            <b class="mono" style="overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${esc(z.name)}</b>
+          </div>
+          <span class="tx-nav-cnt">${zr.length}</span>
+        </div>
+        <div class="tx-dom-zsub">
+          ${Array.from(types.entries()).map(([tp, cnt]) => `<button type="button" class="tx-btn xs" data-zid="${esc(z.id)}" data-tp="${esc(tp)}" onclick="OPS_UI.domZone=this.dataset.zid; OPS_UI.domType=this.dataset.tp; renderCurrentView();">${esc(tp)}: ${cnt}</button>`).join('') || '<span class="tx-sub">Empty</span>'}
+        </div>
+      </div>`;
+    }).filter(Boolean).join('');
+    if (sq && !zHtml) return '';
+    const isCol = !!OPS_UI.domProvCol[pk] && !sq;
+    return `<div class="tx-dom-prov ${isCol ? 'is-col' : ''}">
+      <div class="tx-dom-prov-hdr" onclick="OPS_UI.domProvCol['${pk}']=!OPS_UI.domProvCol['${pk}']; renderCurrentView();">
+        <span class="tx-row" style="gap:6px;"><span class="tx-dom-chev">⌄</span><span class="tx-pill ${badgeCls}">${esc(title)}</span></span>
+        <span class="tx-nav-cnt">${arr.length}</span>
+      </div>
+      <div class="tx-dom-prov-list">${zHtml}</div>
+    </div>`;
+  };
 
   root.innerHTML = `
     <div class="tx-hdr">
       <div>
         <h2>${esc(t('v_domains'))}</h2>
-        <div class="tx-sub">${isFa() ? 'مدیریت Cloudflare و آروان، همگام‌سازی رکوردهای DNS و صدور گواهی SSL' : 'Cloudflare & ArvanCloud DNS management + Let\'s Encrypt SSL issuer'}</div>
+        <div class="tx-sub">${isFa() ? 'مدیریت دسته‌بندی‌شده Cloudflare و آروان، رکوردهای DNS و صدور SSL' : 'Grouped Cloudflare & ArvanCloud DNS management + SSL issuer'}</div>
       </div>
       <div class="tx-row">
-        <button type="button" class="tx-btn sm" onclick="openDnsCfgDrawer()">⚙ API Keys</button>
-        <button type="button" class="tx-btn sm" onclick="syncAllDns()">↻ ${isFa() ? 'همگام‌سازی' : 'Sync DNS'}</button>
         <button type="button" class="tx-btn sm ok" onclick="openCertModal()">🔐 ${isFa() ? 'صدور SSL' : 'Issue SSL'}</button>
         <button type="button" class="tx-btn sm pri" onclick="openDnsRecModal()">${ic('plus', 13)}<span>${isFa() ? 'رکورد جدید' : 'Add Record'}</span></button>
+        <div class="tx-more-wrap">
+          <button type="button" class="tx-ico-btn" title="More (Sync, Sort, API Keys)" onclick="event.stopPropagation(); $('tx-dom-more-pop')?.classList.toggle('open');">⋯</button>
+          <div class="tx-more-pop" id="tx-dom-more-pop" onclick="event.stopPropagation();">
+            <button type="button" class="tx-more-it" onclick="$('tx-dom-more-pop').classList.remove('open'); syncAllDns();"><span>↻ ${isFa() ? 'همگام‌سازی همه' : 'Sync All DNS'}</span></button>
+            <button type="button" class="tx-more-it" onclick="OPS_UI.domSort=OPS_UI.domSort==='name'?'name_desc':(OPS_UI.domSort==='name_desc'?'matched':'name'); $('tx-dom-more-pop').classList.remove('open'); renderCurrentView();"><span>↕ ${isFa() ? 'مرتب‌سازی' : 'Sort'}: ${esc(OPS_UI.domSort)}</span></button>
+            <button type="button" class="tx-more-it" onclick="$('tx-dom-more-pop').classList.remove('open'); openDnsCfgDrawer();"><span>⚙ ${isFa() ? 'تنظیمات API' : 'DNS API Keys'}</span></button>
+          </div>
+        </div>
       </div>
     </div>
 
-    <div class="tx-between" style="margin-bottom:12px; flex-wrap:wrap; gap:8px;">
-      <div class="tx-chips">
-        <button type="button" class="tx-chip ${!OPS_UI.domZone ? 'active' : ''}" onclick="OPS_UI.domZone=''; renderCurrentView();">${esc(t('all'))} (${records.length})</button>
-        ${zones.map(z => `<button type="button" class="tx-chip ${OPS_UI.domZone === z.id ? 'active' : ''}" data-zone-id="${esc(z.id)}" onclick="OPS_UI.domZone=this.dataset.zoneId; renderCurrentView();">${esc(z.name)} <span style="opacity:.65;">(${esc(z.provider || 'cf')})</span></button>`).join('')}
-      </div>
-      <input class="tx-inp" style="width:220px; padding:6px 10px;" value="${esc(OPS_UI.domSearch)}" placeholder="${esc(t('search'))}" oninput="OPS_UI.domSearch=this.value; renderCurrentView();">
-    </div>
+    <div class="tx-dom-shell">
+      <aside class="tx-dom-side">
+        <input class="tx-inp" style="padding:6px 10px;" value="${esc(OPS_UI.domSideQ)}" placeholder="${isFa() ? 'جستجوی دامنه...' : 'Filter domains...'}" oninput="OPS_UI.domSideQ=this.value; renderCurrentView();">
+        <button type="button" class="tx-nav-btn ${!OPS_UI.domZone ? 'active' : ''}" onclick="OPS_UI.domZone=''; OPS_UI.domType=''; renderCurrentView();">
+          <span>🌐 ${isFa() ? 'همه دامنه‌ها' : 'All Domains'}</span><span class="tx-nav-cnt">${records.length}</span>
+        </button>
+        ${renderProv('cloudflare', 'Cloudflare', 'warn', cfZ)}
+        ${renderProv('arvan', 'ArvanCloud', 'sky', arZ)}
+      </aside>
 
-    <div class="tx-table-wrap"><table class="tx-table">
-      <thead><tr><th>Name</th><th>Type</th><th>Value</th><th>Proxy</th><th></th></tr></thead>
-      <tbody>
-        ${list.length ? list.slice(0, 80).map(rec => `<tr>
-          <td class="mono"><b>${esc(rec.name)}</b></td>
-          <td><span class="tx-pill sky mono">${esc(rec.type)}</span></td>
-          <td class="mono" style="cursor:pointer;" data-copy="${esc(rec.content)}" data-copy-lbl="Value">${esc(rec.content)}</td>
-          <td><span class="tx-pill ${rec.proxied ? 'warn' : ''}">${rec.proxied ? '☁ Proxied' : 'Direct'}</span></td>
-          <td><div class="tx-row" style="gap:4px; justify-content:flex-end;">
-            ${['A', 'AAAA', 'CNAME'].includes(String(rec.type || '').toUpperCase()) ? `<button type="button" class="tx-btn xs ok" data-dom="${esc(rec.name)}" onclick="openCertModal(this.dataset.dom)" title="Issue SSL">🔒 SSL</button>` : ''}
-            <button type="button" class="tx-btn xs bad" data-zone-id="${esc(rec.zone_id)}" data-rec-id="${esc(rec.id)}" onclick="deleteDnsRec(this.dataset.zoneId, this.dataset.recId)">✕</button>
-          </div></td>
-        </tr>`).join('') : `<tr><td colspan="5" style="text-align:center; color:var(--muted); padding:24px;">${esc(config.enabled || config.arvan_enabled ? t('no_data') : 'Configure Cloudflare or ArvanCloud API keys first')}</td></tr>`}
-      </tbody>
-    </table></div>`;
+      <div>
+        <div class="tx-between" style="margin-bottom:10px; flex-wrap:wrap; gap:8px;">
+          <div class="tx-row" style="gap:6px;">
+            <select class="tx-sel" style="width:auto; padding:6px 10px;" onchange="OPS_UI.domType=this.value; renderCurrentView();">
+              <option value="" ${!OPS_UI.domType ? 'selected' : ''}>All Types</option>
+              ${['A', 'AAAA', 'CNAME', 'TXT'].map(tp => `<option value="${tp}" ${OPS_UI.domType === tp ? 'selected' : ''}>${tp}</option>`).join('')}
+            </select>
+            <input class="tx-inp" style="width:220px; padding:6px 10px;" value="${esc(OPS_UI.domSearch)}" placeholder="${esc(t('search'))}" oninput="OPS_UI.domSearch=this.value; renderCurrentView();">
+          </div>
+          <span class="tx-pill sky mono">${list.length} records</span>
+        </div>
+
+        <div class="tx-table-wrap"><table class="tx-table">
+          <thead><tr><th>Name</th><th>Type</th><th>Value</th><th>Proxy</th><th></th></tr></thead>
+          <tbody>
+            ${list.length ? list.slice(0, 100).map(rec => `<tr>
+              <td class="mono" style="cursor:pointer;" data-copy="${esc(rec.name)}" data-copy-lbl="Domain"><b>${esc(rec.name)}</b></td>
+              <td><span class="tx-pill sky mono">${esc(rec.type)}</span></td>
+              <td class="mono" style="cursor:pointer;" data-copy="${esc(rec.content)}" data-copy-lbl="Value">${esc(rec.content)}</td>
+              <td><span class="tx-pill ${rec.proxied ? 'warn' : ''}">${rec.proxied ? '☁ Proxied' : 'Direct'}</span></td>
+              <td><div class="tx-row" style="gap:4px; justify-content:flex-end;">
+                ${['A', 'AAAA', 'CNAME'].includes(String(rec.type || '').toUpperCase()) ? `<button type="button" class="tx-btn xs ok" data-dom="${esc(rec.name)}" onclick="openCertModal(this.dataset.dom)" title="Issue SSL">🔒 SSL</button>` : ''}
+                <button type="button" class="tx-btn xs bad" data-zone-id="${esc(rec.zone_id)}" data-rec-id="${esc(rec.id)}" onclick="deleteDnsRec(this.dataset.zoneId, this.dataset.recId)">✕</button>
+              </div></td>
+            </tr>`).join('') : `<tr><td colspan="5" style="text-align:center; color:var(--muted); padding:24px;">${esc(config.enabled || config.arvan_enabled ? t('no_data') : 'Configure Cloudflare or ArvanCloud API keys first')}</td></tr>`}
+          </tbody>
+        </table></div>
+      </div>
+    </div>`;
 };
 
 function openDnsCfgDrawer() {

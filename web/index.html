@@ -10717,6 +10717,344 @@ body:is([data-navx="top-glass"],[data-navx="bubble-bar"]) #chrome .lic-slot > .l
   align-items: center;
   gap: 8px;
 }
+
+/* ═════════ DOMAINS MASTER-DETAIL VERTICAL SIDEBAR (LIKE MONITOR) + ... MENU ═════════ */
+.dom-shell {
+  display: grid;
+  grid-template-columns: 350px minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+.dom-shell.is-side-collapsed {
+  grid-template-columns: 1fr;
+}
+.dom-shell.is-side-collapsed > .dom-sidebar {
+  display: none;
+}
+@media (max-width: 1024px) {
+  .dom-shell {
+    grid-template-columns: 1fr;
+  }
+}
+.dom-sidebar {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  overflow: hidden;
+  box-shadow: 0 10px 28px -14px var(--shadow);
+  position: sticky;
+  top: 14px;
+}
+.dom-side-search-bar {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 11px 12px;
+  border-bottom: 1px solid var(--border);
+  background: color-mix(in srgb, var(--surface) 72%, var(--card));
+}
+.dom-side-search-bar input {
+  flex: 1;
+  min-width: 0;
+  background: var(--bg);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  padding: 6px 12px;
+  font-size: .8rem;
+  outline: none;
+}
+.dom-side-search-bar input:focus {
+  border-color: var(--accent);
+}
+.dom-side-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 11px;
+  max-height: calc(100vh - 220px);
+  overflow-y: auto;
+}
+@media (max-width: 1024px) {
+  .dom-sidebar { position: static; }
+  .dom-side-list { max-height: 390px; }
+}
+.dom-all-btn {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1px solid color-mix(in srgb, var(--border) 75%, transparent);
+  background: color-mix(in srgb, var(--surface) 42%, transparent);
+  color: var(--text);
+  font-size: .82rem;
+  font-weight: 800;
+  cursor: pointer;
+  transition: background .14s, border-color .14s;
+}
+.dom-all-btn:hover {
+  border-color: color-mix(in srgb, var(--accent) 48%, var(--border));
+  background: color-mix(in srgb, var(--accent) 8%, var(--surface));
+}
+.dom-all-btn.active {
+  background: color-mix(in srgb, var(--accent) 14%, var(--surface));
+  border-color: color-mix(in srgb, var(--accent) 55%, var(--border));
+  color: var(--accent);
+}
+.dom-prov-card {
+  border: 1px solid color-mix(in srgb, var(--border) 80%, transparent);
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--surface) 32%, transparent);
+  overflow: hidden;
+}
+.dom-prov-card.is-cf {
+  border-top: 2px solid rgba(249, 115, 22, .55);
+}
+.dom-prov-card.is-arvan {
+  border-top: 2px solid rgba(14, 165, 233, .55);
+}
+.dom-prov-hdr {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 9px 10px;
+  background: color-mix(in srgb, var(--surface) 60%, var(--card));
+  cursor: pointer;
+  user-select: none;
+}
+.dom-prov-hdr-l {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  font-size: .78rem;
+  font-weight: 800;
+}
+.dom-prov-hdr-r {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-shrink: 0;
+}
+.dom-chev {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 6px;
+  color: var(--muted);
+  transition: transform .16s ease, background .14s ease, color .14s ease;
+}
+.dom-chev:hover {
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+  color: var(--accent);
+}
+.dom-prov-card.is-collapsed .dom-prov-chev {
+  transform: rotate(-90deg);
+}
+.dom-prov-card.is-collapsed .dom-prov-body {
+  display: none;
+}
+.dom-prov-body {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 7px;
+}
+.dom-zone-wrap {
+  border-radius: 11px;
+  border: 1px solid color-mix(in srgb, var(--border) 55%, transparent);
+  background: color-mix(in srgb, var(--card) 55%, transparent);
+  overflow: hidden;
+  transition: border-color .14s, background .14s;
+}
+.dom-zone-wrap:hover {
+  border-color: color-mix(in srgb, var(--accent) 42%, var(--border));
+}
+.dom-zone-wrap.active {
+  background: color-mix(in srgb, var(--accent) 12%, var(--surface));
+  border-color: color-mix(in srgb, var(--accent) 55%, var(--border));
+}
+.dom-zone-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 8px 9px;
+  cursor: pointer;
+}
+.dom-zone-row-l {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  flex: 1;
+}
+.dom-zone-exp-btn {
+  border: none;
+  background: transparent;
+  color: var(--muted);
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border-radius: 6px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: transform .16s ease, background .14s ease, color .14s ease;
+}
+.dom-zone-exp-btn:hover {
+  background: color-mix(in srgb, var(--accent) 16%, transparent);
+  color: var(--accent);
+}
+.dom-zone-wrap.is-expanded .dom-zone-exp-btn {
+  transform: rotate(90deg);
+  color: var(--accent);
+}
+.dom-zone-name {
+  font-weight: 800;
+  font-size: .8rem;
+  color: var(--text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.dom-zone-wrap.active .dom-zone-name {
+  color: var(--accent);
+}
+.dom-zone-badges {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+.dom-exp-mini {
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: .63rem;
+  font-weight: 800;
+  padding: 1px 6px;
+  border-radius: 999px;
+  border: 1px solid transparent;
+}
+.dom-exp-mini.is-ok { background: rgba(16,185,129,.12); color: #34d399; border-color: rgba(16,185,129,.28); }
+.dom-exp-mini.is-warn { background: rgba(245,158,11,.14); color: #fbbf24; border-color: rgba(245,158,11,.35); }
+.dom-exp-mini.is-crit { background: rgba(239,68,68,.15); color: #f87171; border-color: rgba(239,68,68,.4); }
+.dom-zone-sub {
+  display: none;
+  padding: 6px 9px 8px 30px;
+  border-top: 1px dashed color-mix(in srgb, var(--border) 65%, transparent);
+  background: color-mix(in srgb, var(--bg) 55%, transparent);
+  flex-direction: column;
+  gap: 6px;
+}
+.dom-zone-wrap.is-expanded .dom-zone-sub {
+  display: flex;
+}
+.dom-zone-sub-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.dom-sub-chip {
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  border-radius: 8px;
+  padding: 2px 7px;
+  font-size: .67rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+.dom-sub-chip:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.dom-sub-srv-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 4px 7px;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--surface) 60%, transparent);
+  border: 1px solid color-mix(in srgb, var(--border) 60%, transparent);
+  font-size: .7rem;
+  cursor: pointer;
+}
+.dom-sub-srv-row:hover {
+  border-color: var(--accent);
+}
+.dom-main {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.dom-focus-hero {
+  display: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 13px 16px;
+  border-radius: 16px;
+  background: var(--card);
+  border: 1px solid color-mix(in srgb, var(--accent) 32%, var(--border));
+  box-shadow: 0 8px 24px -16px var(--shadow);
+}
+.dom-focus-hero.show {
+  display: flex;
+}
+.cf-zone-group-head {
+  cursor: pointer;
+  user-select: none;
+}
+.cf-zone-group.is-collapsed .cf-zone-group-body {
+  display: none !important;
+}
+.cf-zone-group.is-collapsed .cf-zg-chev {
+  transform: rotate(-90deg);
+}
+.cf-zg-chev {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: transform .16s ease;
+  color: var(--muted);
+}
+.mc-more-pop .dom-more-sync-row {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 7px 10px;
+  border-radius: 10px;
+  border: none;
+  background: transparent;
+  color: var(--text);
+  font-size: .78rem;
+  font-weight: 700;
+  cursor: pointer;
+  text-align: start;
+}
+.mc-more-pop .dom-more-sync-row:hover {
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+}
+.mc-more-pop .dom-more-sync-time {
+  font-size: .66rem;
+  color: var(--muted);
+  font-weight: 600;
+  display: block;
+}
+
 .dom-zones-row {
   display: flex;
   align-items: center;
@@ -16670,31 +17008,41 @@ body[dir="rtl"] .ncm-switch.on::after {
 
     <!-- CLOUDFLARE DOMAINS MANAGER -->
     <section id="tab-domains" class="page">
-            <div class="dom-top-bar">
+      <div class="dom-top-bar">
         <div class="dom-top-left">
+          <button type="button" class="btn btn-ghost btn-sm" id="btn-dom-side-tog" title="Toggle Domains Sidebar" onclick="toggleDomSidebar()"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="3"/><line x1="9" y1="3" x2="9" y2="21"/></svg></button>
           <button class="btn btn-warn btn-sm" id="btn-cf-add" style="display:none;" onclick="openCFRecordModal(null)">+ Add DNS Record</button>
-          <button type="button" class="mc-mini-btn" id="btn-sort-domains" title="Sort" onclick="openMiniPop(event, 'domains', 'sort', this)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M6 12h12"/><path d="M10 18h4"/></svg></button>
-        </div>
-
-        <div class="dom-top-mid">
-          <div class="dom-prov-chip cf" id="cf-dom-bubble" style="display:none;">
-            <span class="cf-prov-tag cf-prov-cf">Cloudflare</span>
-            <span class="dom-prov-time" id="cf-dom-time">Not synced</span>
-            <button type="button" class="dom-prov-sync-mini" id="btn-dom-sync-cf" title="Sync Cloudflare" onclick="syncDNSProvider('cloudflare', this)">↻ Sync</button>
-          </div>
-
-          <div class="dom-prov-chip arvan" id="arvan-dom-bubble" style="display:none;">
-            <span class="cf-prov-tag cf-prov-arvan">ArvanCloud</span>
-            <span class="dom-prov-time" id="arvan-dom-time">Not synced</span>
-            <button type="button" class="dom-prov-sync-mini" id="btn-dom-sync-arvan" title="Sync ArvanCloud" onclick="syncDNSProvider('arvan', this)">↻ Sync</button>
-          </div>
+          <button type="button" class="kuma-dash-btn is-active" id="dom-btn-all" onclick="pickCFZone('ALL')">🌐 All Domains</button>
         </div>
 
         <div class="dom-top-right">
-          <button type="button" class="mc-mini-btn" id="btn-view-domains" title="View Layout (1–4)" onclick="openMiniPop(event, 'domains', 'view', this)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg></button>
-          <button type="button" class="btn btn-ghost btn-sm mc-help-btn" title="Open documentation guide" onclick="openContextDocs('domains')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg><span class="mc-help-lbl">Help</span></button>
-          <button class="btn btn-ghost btn-sm" onclick="openCFSettingsInTab()"><span class="mc-vi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></span> DNS Settings</button>
-          <button type="button" class="btn btn-ghost btn-sm tab-cfg-btn" title="Tab Settings" onclick="openTabSettings('domains')"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/></svg></button>
+          <button type="button" class="btn btn-sky btn-sm" id="btn-cf-get-ssl" onclick="openMasterCertModal()">🔒 Get SSL</button>
+          <button type="button" class="btn btn-ghost btn-sm" id="btn-dom-sync-all" onclick="syncDNSProvider('all', this)">↻ Sync</button>
+          <div class="mc-pop-wrap">
+            <button type="button" class="mc-more-btn" id="btn-dom-more" aria-expanded="false" aria-controls="dom-more-pop" title="More options (Sync, Sort, View, Settings)" onclick="toggleMcMorePop(event, 'dom-more-pop', this)">
+              <svg viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg>
+            </button>
+            <div class="mc-more-pop" id="dom-more-pop" style="min-width:255px;">
+              <button type="button" class="dom-more-sync-row" id="cf-dom-bubble" style="display:none;" onclick="closeMcMorePops(); syncDNSProvider('cloudflare', $('btn-dom-sync-cf'))">
+                <span><span class="cf-prov-tag cf-prov-cf">CF</span> Cloudflare<span class="dom-more-sync-time mono" id="cf-dom-time">Not synced</span></span>
+                <span class="badge b-foreign" id="btn-dom-sync-cf">↻ Sync</span>
+              </button>
+              <button type="button" class="dom-more-sync-row" id="arvan-dom-bubble" style="display:none;" onclick="closeMcMorePops(); syncDNSProvider('arvan', $('btn-dom-sync-arvan'))">
+                <span><span class="cf-prov-tag cf-prov-arvan">ARVAN</span> ArvanCloud<span class="dom-more-sync-time mono" id="arvan-dom-time">Not synced</span></span>
+                <span class="badge b-foreign" id="btn-dom-sync-arvan">↻ Sync</span>
+              </button>
+              <button type="button" class="mc-more-item" onclick="closeMcMorePops(); loadCFDomainExpiry(true)"><span class="mc-more-item-l">📅 Check Expiry Dates</span></button>
+              <div class="mc-more-sep"></div>
+              <button type="button" class="mc-more-item" id="btn-sort-domains" onclick="openMiniPop(event, 'domains', 'sort', this)"><span class="mc-more-item-l">↕ Sort Domains &amp; Records</span></button>
+              <button type="button" class="mc-more-item" id="btn-view-domains" onclick="openMiniPop(event, 'domains', 'view', this)"><span class="mc-more-item-l">▦ Compact / Standard View</span></button>
+              <button type="button" class="mc-more-item" onclick="closeMcMorePops(); toggleAllDomGroups(false)"><span class="mc-more-item-l">⊞ Expand All Groups</span></button>
+              <button type="button" class="mc-more-item" onclick="closeMcMorePops(); toggleAllDomGroups(true)"><span class="mc-more-item-l">⊟ Collapse All Groups</span></button>
+              <div class="mc-more-sep"></div>
+              <button type="button" class="mc-more-item" onclick="closeMcMorePops(); openCFSettingsInTab()"><span class="mc-more-item-l">⚙️ DNS API Settings</span></button>
+              <button type="button" class="mc-more-item" onclick="closeMcMorePops(); openTabSettings('domains')"><span class="mc-more-item-l">🎛️ Tab Settings</span></button>
+              <button type="button" class="mc-more-item" onclick="closeMcMorePops(); openContextDocs('domains')"><span class="mc-more-item-l">❓ Help</span></button>
+            </div>
+          </div>
         </div>
       </div>
 
@@ -16765,74 +17113,83 @@ body[dir="rtl"] .ncm-switch.on::after {
         </div>
       </div>
 
-      <!-- Connected Domains Workspace -->
+      <!-- Connected Domains Workspace (Vertical Sidebar + Records Main) -->
       <div id="cf-workspace" style="display:none;">
-        <div class="cf-bubbles-bar dom-zones-bar" id="cf-zone-bubbles"></div>
+        <div class="dom-shell" id="dom-shell">
+          <aside class="dom-sidebar" id="dom-sidebar" aria-label="Domains Navigation">
+            <div class="dom-side-search-bar">
+              <input id="dom-side-q" type="text" placeholder="Search domain or server..." oninput="renderCFZoneBubbles()">
+              <button type="button" class="btn btn-ghost btn-sm" style="padding:4px 8px; font-size:.72rem;" title="Expand / Collapse Provider Groups" onclick="toggleAllDomSideGroups()">⇅</button>
+            </div>
+            <div class="dom-side-list" id="cf-zone-bubbles"></div>
+          </aside>
 
-        <div class="card sp">
-          <div class="toolbar" style="margin-bottom:12px; gap:10px; flex-wrap:wrap;">
-            <div style="display:flex; align-items:center; gap:9px; flex-wrap:wrap;">
-              <label class="check" style="margin:0;" title="Select / Deselect All Visible"><input type="checkbox" id="cf-sel-all" onchange="toggleSelectAllCF(this.checked)"></label>
-              <h4 style="color:var(--accent);" id="cf-active-title">All Domains</h4>
-              <span class="badge b-ok mono" id="cf-rec-cnt">0</span>
-              <div class="cf-view-seg" id="cf-all-view-seg">
-                <button type="button" class="cf-view-btn active" id="cf-v-grouped" onclick="setCFAllView('grouped')">Grouped by Domain</button>
-                <button type="button" class="cf-view-btn" id="cf-v-flat" onclick="setCFAllView('flat')">Unified List</button>
+          <div class="dom-main">
+            <div class="dom-focus-hero" id="dom-focus-hero"></div>
+
+            <div class="card sp">
+              <div class="toolbar" style="margin-bottom:12px; gap:10px; flex-wrap:wrap;">
+                <div style="display:flex; align-items:center; gap:9px; flex-wrap:wrap;">
+                  <label class="check" style="margin:0;" title="Select / Deselect All Visible"><input type="checkbox" id="cf-sel-all" onchange="toggleSelectAllCF(this.checked)"></label>
+                  <h4 style="color:var(--accent); margin:0;" id="cf-active-title">All Domains</h4>
+                  <span class="badge b-ok mono" id="cf-rec-cnt">0</span>
+                  <div class="cf-view-seg" id="cf-all-view-seg">
+                    <button type="button" class="cf-view-btn active" id="cf-v-grouped" onclick="setCFAllView('grouped')">Grouped by Domain</button>
+                    <button type="button" class="cf-view-btn" id="cf-v-flat" onclick="setCFAllView('flat')">Unified List</button>
+                  </div>
+                </div>
+                <div class="flexw" style="gap:8px; align-items:center; flex-wrap:wrap;">
+                  <select id="cf-type-filter" class="cf-ctrl-sel" style="width:auto;" onchange="renderCFRecords()">
+                    <option value="">All Types</option>
+                    <option value="A">A (IPv4)</option>
+                    <option value="AAAA">AAAA (IPv6)</option>
+                    <option value="CNAME">CNAME</option>
+                    <option value="TXT">TXT</option>
+                  </select>
+                  <input id="cf-search" class="cf-ctrl-inp" style="width:205px;" placeholder="Search domain, IP or server..." oninput="renderCFRecords()">
+                  <label class="check" style="margin:0; font-size:.78rem;"><input type="checkbox" id="cf-matched-only" onchange="renderCFRecords()"><span>Matched Only</span></label>
+                </div>
               </div>
+              <div class="cf-bulk-bar" id="cf-bulk-bar">
+                <div style="display:flex; align-items:center; gap:8px;">
+                  <span class="badge b-iran mono" id="cf-bulk-cnt">0 selected</span>
+                  <span class="hint" style="margin:0;">Bulk actions on selected DNS records:</span>
+                </div>
+                <div class="flexw" style="gap:6px;">
+                  <button type="button" class="btn btn-warn btn-sm" id="btn-cf-bulk-prox-on" onclick="bulkSetCFProxy(true)"><span class="mc-vi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round"><path d="M18 10h-1.26A8 8 0 1 0 9 20h9a5 5 0 0 0 0-10z"/></svg></span> Proxy ON</button>
+                  <button type="button" class="btn btn-ghost btn-sm" id="btn-cf-bulk-prox-off" onclick="bulkSetCFProxy(false)">DNS Only</button>
+                  <button type="button" class="btn btn-danger btn-sm" id="btn-cf-bulk-del" onclick="bulkDeleteCFRecords()"><span class="mc-vi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg></span> Delete Selected</button>
+                  <button type="button" class="btn btn-ghost btn-sm" onclick="clearCFSelection()">Clear</button>
+                </div>
+              </div>
+              <div id="cf-records-list" style="display:flex; flex-direction:column; gap:8px;"></div>
             </div>
-            <div class="flexw" style="gap:8px; align-items:center; flex-wrap:wrap;">
-              <select id="cf-type-filter" class="cf-ctrl-sel" style="width:auto;" onchange="renderCFRecords()">
-                <option value="">All Types</option>
-                <option value="A">A (IPv4)</option>
-                <option value="AAAA">AAAA (IPv6)</option>
-                <option value="CNAME">CNAME</option>
-                <option value="TXT">TXT</option>
-              </select>
-              <input id="cf-search" class="cf-ctrl-inp" style="width:210px;" placeholder="Search domain, IP or server..." oninput="renderCFRecords()">
-              <label class="check" style="margin:0; font-size:.78rem;"><input type="checkbox" id="cf-matched-only" onchange="renderCFRecords()"><span>Matched Only</span></label>
-              <button type="button" class="btn btn-primary btn-sm" id="btn-cf-get-ssl" onclick="openMasterCertModal()">Get SSL (.zip)</button>
-            </div>
-          </div>
-          <div class="cf-bulk-bar" id="cf-bulk-bar">
-            <div style="display:flex; align-items:center; gap:8px;">
-              <span class="badge b-iran mono" id="cf-bulk-cnt">0 selected</span>
-              <span class="hint" style="margin:0;">Bulk actions on selected DNS records:</span>
-            </div>
-            <div class="flexw" style="gap:6px;">
-              <button type="button" class="btn btn-warn btn-sm" id="btn-cf-bulk-prox-on" onclick="bulkSetCFProxy(true)"><span class="mc-vi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round"><path d="M18 10h-1.26A8 8 0 1 0 9 20h9a5 5 0 0 0 0-10z"/></svg></span> Proxy ON</button>
-              <button type="button" class="btn btn-ghost btn-sm" id="btn-cf-bulk-prox-off" onclick="bulkSetCFProxy(false)">DNS Only</button>
-              <button type="button" class="btn btn-danger btn-sm" id="btn-cf-bulk-del" onclick="bulkDeleteCFRecords()"><span class="mc-vi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg></span> Delete Selected</button>
-              <button type="button" class="btn btn-ghost btn-sm" onclick="clearCFSelection()">Clear</button>
-            </div>
-          </div>
-          <div id="cf-records-list" style="display:flex; flex-direction:column; gap:8px;"></div>
-        </div>
 
-        <!-- Domain Expire Dates (60d Yellow Warning / 30d Red Alert) -->
-        <div class="card dom-exp-card" id="cf-expiry-card" style="display:none;">
-          <div class="toolbar" style="margin-bottom:9px;">
-            <div>
-              <h4 style="color:var(--accent); margin:0;" id="cf-exp-title"><span class="mc-vi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg></span> Domain Expire Dates</h4>
-              <div class="hint" style="margin:2px 0 0; font-size:.72rem;" id="cf-exp-sub">Yellow warning ≤ 2 months (60d) • Red alert ≤ 1 month (30d)</div>
+            <!-- Domain Expire Dates (60d Yellow Warning / 30d Red Alert) -->
+            <div class="card dom-exp-card" id="cf-expiry-card" style="display:none;">
+              <div class="toolbar" style="margin-bottom:9px;">
+                <div>
+                  <h4 style="color:var(--accent); margin:0;" id="cf-exp-title"><span class="mc-vi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg></span> Domain Expire Dates</h4>
+                  <div class="hint" style="margin:2px 0 0; font-size:.72rem;" id="cf-exp-sub">Yellow warning ≤ 2 months (60d) • Red alert ≤ 1 month (30d)</div>
+                </div>
+                <div class="flexw" style="gap:6px; align-items:center;">
+                  <span class="dom-exp-pill is-crit" id="cf-exp-crit-cnt" style="display:none;"></span>
+                  <span class="dom-exp-pill is-warn" id="cf-exp-warn-cnt" style="display:none;"></span>
+                  <button type="button" class="btn btn-ghost btn-sm" id="btn-cf-exp-refresh" onclick="loadCFDomainExpiry(true)">↻ Check Expiry</button>
+                </div>
+              </div>
+              <div class="dom-exp-grid" id="cf-expiry-grid"></div>
             </div>
-            <div class="flexw" style="gap:6px; align-items:center;">
-              <span class="dom-exp-pill is-crit" id="cf-exp-crit-cnt" style="display:none;"></span>
-              <span class="dom-exp-pill is-warn" id="cf-exp-warn-cnt" style="display:none;"></span>
-              <button type="button" class="btn btn-ghost btn-sm" id="btn-cf-exp-refresh" onclick="loadCFDomainExpiry(true)">↻ Check Expiry</button>
-            </div>
-          </div>
-          <div class="dom-exp-grid" id="cf-expiry-grid"></div>
-        </div>
 
-        <!-- DNS Auto-Failover Rules -->
-        <div class="card dom-failover-card" style="margin-top:14px;">
-          <div class="toolbar" style="margin-bottom:10px;">
-            <div>
-              <h4 style="color:var(--accent);"><span class="mc-vi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg></span> Smart DNS Auto-Failover Rules</h4>
-              <div class="hint" style="margin:2px 0 0;">Automatically switch a Cloudflare/ArvanCloud DNS record from Primary to Backup server on outage, and failback on recovery.</div>
-            </div>
-            <button class="btn btn-ghost btn-sm" onclick="loadFailoverUI()">Refresh</button>
-          </div>
+            <!-- DNS Auto-Failover Rules -->
+            <div class="card dom-failover-card" style="margin-top:2px;">
+              <div class="toolbar" style="margin-bottom:10px;">
+                <div>
+                  <h4 style="color:var(--accent);"><span class="mc-vi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg></span> Smart DNS Auto-Failover Rules</h4>
+                  <div class="hint" style="margin:2px 0 0;">Automatically switch a Cloudflare/ArvanCloud DNS record from Primary to Backup server on outage, and failback on recovery.</div>
+                </div>
+                <button class="btn btn-ghost btn-sm" onclick="loadFailoverUI()">Refresh</button>
+              </div>
           <div class="row2">
             <div class="field"><label>DNS Record</label><select id="fo-rec"></select></div>
             <div class="field"><label>Primary Server</label><select id="fo-pri"></select></div>
@@ -16842,6 +17199,8 @@ body[dir="rtl"] .ncm-switch.on::after {
             <div><button class="btn btn-sky btn-sm" onclick="addFailoverRule()" style="width:100%;">+ Add Failover Rule</button></div>
           </div>
           <div id="fo-rules-list" style="margin-top:12px; display:flex; flex-direction:column; gap:7px;"></div>
+            </div>
+          </div>
         </div>
       </div>
     </section>
@@ -26680,38 +27039,173 @@ function populateCFZoneSelects() {
   }
 }
 
+let DOM_PROV_COLLAPSED = (() => { try { return JSON.parse(localStorage.getItem('mc_dom_prov_col') || '{}') || {}; } catch (e) { return {}; } })();
+let DOM_ZONE_EXPANDED = (() => { try { return JSON.parse(localStorage.getItem('mc_dom_zone_exp') || '{}') || {}; } catch (e) { return {}; } })();
+let DOM_GRP_COLLAPSED = (() => { try { return JSON.parse(localStorage.getItem('mc_dom_grp_col') || '{}') || {}; } catch (e) { return {}; } })();
+
+function toggleDomSidebar() {
+  const sh = $('dom-shell');
+  if (!sh) return;
+  const col = sh.classList.toggle('is-side-collapsed');
+  try { localStorage.setItem('mc_dom_side_col', col ? '1' : '0'); } catch (e) {}
+}
+
+function toggleDomProvGroup(prov) {
+  DOM_PROV_COLLAPSED[prov] = !DOM_PROV_COLLAPSED[prov];
+  try { localStorage.setItem('mc_dom_prov_col', JSON.stringify(DOM_PROV_COLLAPSED)); } catch (e) {}
+  renderCFZoneBubbles();
+}
+
+function toggleAllDomSideGroups() {
+  const anyOpen = !DOM_PROV_COLLAPSED.cloudflare || !DOM_PROV_COLLAPSED.arvan;
+  DOM_PROV_COLLAPSED.cloudflare = anyOpen;
+  DOM_PROV_COLLAPSED.arvan = anyOpen;
+  try { localStorage.setItem('mc_dom_prov_col', JSON.stringify(DOM_PROV_COLLAPSED)); } catch (e) {}
+  renderCFZoneBubbles();
+}
+
+function toggleDomZoneExpand(zId) {
+  DOM_ZONE_EXPANDED[zId] = !DOM_ZONE_EXPANDED[zId];
+  try { localStorage.setItem('mc_dom_zone_exp', JSON.stringify(DOM_ZONE_EXPANDED)); } catch (e) {}
+  renderCFZoneBubbles();
+}
+
+function toggleDomMainGroup(zId) {
+  DOM_GRP_COLLAPSED[zId] = !DOM_GRP_COLLAPSED[zId];
+  try { localStorage.setItem('mc_dom_grp_col', JSON.stringify(DOM_GRP_COLLAPSED)); } catch (e) {}
+  renderCFRecords();
+}
+
+function toggleAllDomGroups(collapse) {
+  (CF_ZONES || []).forEach(z => { DOM_GRP_COLLAPSED[z.id] = !!collapse; });
+  try { localStorage.setItem('mc_dom_grp_col', JSON.stringify(DOM_GRP_COLLAPSED)); } catch (e) {}
+  renderCFRecords();
+}
+
+function pickCFZoneWithFilter(zId, recType, searchStr) {
+  CF_ACTIVE_ZONE = zId;
+  if ($('cf-type-filter') && typeof recType === 'string') $('cf-type-filter').value = recType;
+  if ($('cf-search') && typeof searchStr === 'string') $('cf-search').value = searchStr;
+  renderCFZoneBubbles();
+  renderCFRecords();
+}
+
+function getDomMiniExpBadge(zoneName) {
+  if (typeof CF_DOMAIN_EXPIRY === 'undefined' || !CF_DOMAIN_EXPIRY) return '';
+  const ex = CF_DOMAIN_EXPIRY[String(zoneName || '').toLowerCase().trim()];
+  if (!ex || !ex.expires_at) return '';
+  const cls = (ex.status === 'expired' || ex.status === 'critical') ? 'is-crit' : (ex.status === 'warn' ? 'is-warn' : 'is-ok');
+  const txt = ex.days_left <= 0 ? 'EXP' : (ex.days_left + 'd');
+  return `<span class="dom-exp-mini ${cls}" title="${esc(ex.expires_at)}">${esc(txt)}</span>`;
+}
+
 function renderCFZoneBubbles() {
   const bar = $('cf-zone-bubbles');
   if (!bar) return;
+  const fa = (typeof lang !== 'undefined' && lang === 'fa');
+  const sh = $('dom-shell');
+  if (sh && localStorage.getItem('mc_dom_side_col') === '1' && !sh.dataset.initCol) {
+    sh.classList.add('is-side-collapsed');
+    sh.dataset.initCol = '1';
+  }
+  if ($('dom-btn-all')) $('dom-btn-all').classList.toggle('is-active', CF_ACTIVE_ZONE === 'ALL');
+
+  const sideQ = (($('dom-side-q') && $('dom-side-q').value) || '').trim().toLowerCase();
+  const sortBy = (typeof TAB_PREFS !== 'undefined' && TAB_PREFS.dom_sort) || 'manual';
   const totalMatched = CF_RECORDS.filter(r => r.server_id).length;
-  const allChip = `<button type="button" class="cf-bubble${CF_ACTIVE_ZONE === 'ALL' ? ' active' : ''}" onclick="pickCFZone('ALL')">
-    <span>🌐 All Domains</span>
-    <span class="cf-bubble-cnt">${CF_RECORDS.length}</span>
-    ${totalMatched ? `<span class="badge b-iran mono" style="padding:1px 6px; font-size:.64rem;">${totalMatched} srv</span>` : ''}
+
+  const allRow = `<button type="button" class="dom-all-btn${CF_ACTIVE_ZONE === 'ALL' ? ' active' : ''}" onclick="pickCFZoneWithFilter('ALL', '', '')">
+    <span>🌐 ${fa ? 'همه دامنه‌ها' : 'All Domains'}</span>
+    <span class="dom-zone-badges">
+      <span class="cf-bubble-cnt">${CF_RECORDS.length}</span>
+      ${totalMatched ? `<span class="badge b-iran mono" style="padding:1px 6px; font-size:.64rem;">${totalMatched} srv</span>` : ''}
+    </span>
   </button>`;
 
-  const renderChip = z => {
+  const sortZones = arr => {
+    const cp = arr.slice();
+    if (sortBy === 'name') cp.sort((a, b) => String(a.name || '').localeCompare(String(b.name || '')));
+    else if (sortBy === 'name_desc') cp.sort((a, b) => String(b.name || '').localeCompare(String(a.name || '')));
+    else if (sortBy === 'status') {
+      const days = z => {
+        const ex = (typeof CF_DOMAIN_EXPIRY !== 'undefined' && CF_DOMAIN_EXPIRY) ? CF_DOMAIN_EXPIRY[String(z.name || '').toLowerCase()] : null;
+        return (ex && typeof ex.days_left === 'number') ? ex.days_left : 99999;
+      };
+      cp.sort((a, b) => days(a) - days(b));
+    }
+    return cp;
+  };
+
+  const renderZoneItem = z => {
     const zRecs = CF_RECORDS.filter(r => r.zone_id === z.id);
-    const zMatched = zRecs.filter(r => r.server_id).length;
-    const pTag = z.provider === 'arvan' ? '<span class="cf-prov-tag cf-prov-arvan">ARVAN</span>' : '<span class="cf-prov-tag cf-prov-cf">CF</span>';
-    return `<button type="button" class="cf-bubble${CF_ACTIVE_ZONE === z.id ? ' active' : ''}" data-zid="${esc(z.id)}" onclick="pickCFZone(this.dataset.zid)">
-      ${pTag}<span>${esc(z.name)}</span>
-      <span class="cf-bubble-cnt">${zRecs.length}</span>
-      ${zMatched ? `<span class="badge b-iran mono" style="padding:1px 6px; font-size:.64rem;">${zMatched}</span>` : ''}
-    </button>`;
+    if (sideQ) {
+      const hitZ = String(z.name || '').toLowerCase().includes(sideQ);
+      const hitR = zRecs.some(r => String(r.name || '').toLowerCase().includes(sideQ) || String(r.content || '').toLowerCase().includes(sideQ) || String(r.server_name || '').toLowerCase().includes(sideQ));
+      if (!hitZ && !hitR) return '';
+    }
+    const zMatchedRecs = zRecs.filter(r => r.server_id);
+    const isAct = CF_ACTIVE_ZONE === z.id;
+    const isExp = !!DOM_ZONE_EXPANDED[z.id];
+    const typeCounts = new Map();
+    zRecs.forEach(r => typeCounts.set(r.type, (typeCounts.get(r.type) || 0) + 1));
+
+    const typeChipsHtml = Array.from(typeCounts.entries()).map(([tp, cnt]) =>
+      `<button type="button" class="dom-sub-chip mono" data-zid="${esc(z.id)}" data-tp="${esc(tp)}" onclick="event.stopPropagation(); pickCFZoneWithFilter(this.dataset.zid, this.dataset.tp, '')">${esc(tp)}: ${cnt}</button>`
+    ).join('');
+
+    const srvRowsHtml = zMatchedRecs.slice(0, 6).map(r =>
+      `<div class="dom-sub-srv-row" data-zid="${esc(z.id)}" data-q="${esc(r.name)}" onclick="event.stopPropagation(); pickCFZoneWithFilter(this.dataset.zid, '', this.dataset.q)">
+        <span class="mono" style="overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${esc(r.name)}</span>
+        <span class="badge ${r.server_role === 'iran' ? 'b-iran' : 'b-ok'} mono" style="padding:1px 5px; font-size:.61rem; flex-shrink:0;">${esc(r.server_name || 'SRV')}</span>
+      </div>`
+    ).join('');
+
+    return `<div class="dom-zone-wrap${isAct ? ' active' : ''}${isExp ? ' is-expanded' : ''}">
+      <div class="dom-zone-row" data-zid="${esc(z.id)}" onclick="pickCFZone(this.dataset.zid)">
+        <div class="dom-zone-row-l">
+          <button type="button" class="dom-zone-exp-btn" data-zid="${esc(z.id)}" title="${fa ? 'باز/بسته کردن جزئیات دامنه' : 'Expand/Collapse Domain Details'}" onclick="event.stopPropagation(); toggleDomZoneExpand(this.dataset.zid)">▸</button>
+          <span class="dom-zone-name mono" title="${esc(z.name)}">${esc(z.name)}</span>
+        </div>
+        <div class="dom-zone-badges">
+          ${getDomMiniExpBadge(z.name)}
+          <span class="cf-bubble-cnt">${zRecs.length}</span>
+          ${zMatchedRecs.length ? `<span class="badge b-iran mono" style="padding:1px 5px; font-size:.62rem;">${zMatchedRecs.length}</span>` : ''}
+        </div>
+      </div>
+      <div class="dom-zone-sub">
+        ${typeChipsHtml ? `<div class="dom-zone-sub-chips">${typeChipsHtml}</div>` : `<div class="hint" style="margin:0; font-size:.69rem;">${fa ? 'رکوردی ثبت نشده' : 'No records'}</div>`}
+        ${srvRowsHtml}
+      </div>
+    </div>`;
+  };
+
+  const renderProvGroup = (provKey, title, tagCls, tagTxt, zones) => {
+    const itemsHtml = sortZones(zones).map(renderZoneItem).filter(Boolean).join('');
+    if (!zones.length || (sideQ && !itemsHtml)) return '';
+    const isCol = !!DOM_PROV_COLLAPSED[provKey] && !sideQ;
+    return `<div class="dom-prov-card is-${provKey === 'arvan' ? 'arvan' : 'cf'}${isCol ? ' is-collapsed' : ''}">
+      <div class="dom-prov-hdr" onclick="toggleDomProvGroup('${provKey}')">
+        <div class="dom-prov-hdr-l">
+          <span class="dom-chev dom-prov-chev">⌄</span>
+          <span class="cf-prov-tag ${tagCls}">${tagTxt}</span>
+          <span>${title}</span>
+        </div>
+        <div class="dom-prov-hdr-r">
+          <span class="cf-bubble-cnt">${zones.length}</span>
+          <button type="button" class="btn btn-ghost btn-sm" style="padding:1px 6px; font-size:.68rem;" title="Sync ${title}" onclick="event.stopPropagation(); syncDNSProvider('${provKey}', this)">↻</button>
+        </div>
+      </div>
+      <div class="dom-prov-body">${itemsHtml}</div>
+    </div>`;
   };
 
   const cfZones = CF_ZONES.filter(z => z.provider !== 'arvan');
   const arvanZones = CF_ZONES.filter(z => z.provider === 'arvan');
 
-  let rowsHtml = `<div class="dom-zones-row dom-row-all">${allChip}</div>`;
-  if (cfZones.length) {
-    rowsHtml += `<div class="dom-zones-row dom-row-cf">${cfZones.map(renderChip).join('')}</div>`;
-  }
-  if (arvanZones.length) {
-    rowsHtml += `<div class="dom-zones-row dom-row-arvan">${arvanZones.map(renderChip).join('')}</div>`;
-  }
-  bar.innerHTML = rowsHtml;
+  let out = allRow;
+  out += renderProvGroup('cloudflare', 'Cloudflare', 'cf-prov-cf', 'CF', cfZones);
+  out += renderProvGroup('arvan', 'ArvanCloud', 'cf-prov-arvan', 'ARVAN', arvanZones);
+  bar.innerHTML = out;
 }
 
 const CF_SELECTED_IDS = new Set();
@@ -26813,10 +27307,10 @@ function renderSingleCFRecordRow(r) {
   const isSel = CF_SELECTED_IDS.has(r.id);
   return `<div class="cf-rec-row">
     <div class="cf-rec-main">
-      <input type="checkbox" class="cf-rec-chk" ${isSel ? 'checked' : ''} onchange="toggleCFRecordSelect('${esc(r.id)}', this.checked)">
+      <input type="checkbox" class="cf-rec-chk" ${isSel ? 'checked' : ''} data-rid="${esc(r.id)}" onchange="toggleCFRecordSelect(this.dataset.rid, this.checked)">
       <span class="badge b-foreign mono">${esc(r.type)}</span>
-      <strong class="mono" style="font-size:.82rem;">${esc(r.name)}</strong>
-      <span class="mono" style="font-size:.76rem; color:var(--muted);">➔ ${esc(r.content)}</span>
+      <strong class="mono" style="font-size:.82rem; cursor:pointer;" title="Click to copy domain" data-copy="${esc(r.name)}" onclick="copyText(this.dataset.copy, 'Domain')">${esc(r.name)}</strong>
+      <span class="mono" style="font-size:.76rem; color:var(--muted); cursor:pointer;" title="Click to copy target" data-copy="${esc(r.content)}" onclick="copyText(this.dataset.copy, 'Value')">➔ ${esc(r.content)}</span>
       ${srvTag}
     </div>
     <div class="flexw" style="gap:6px; flex-shrink:0;">
@@ -26831,21 +27325,52 @@ function renderSingleCFRecordRow(r) {
 function renderCFRecords() {
   const box = $('cf-records-list');
   if (!box) return;
+  const fa = (typeof lang !== 'undefined' && lang === 'fa');
   const tf = ($('cf-type-filter') && $('cf-type-filter').value) || '';
   const q = (($('cf-search') && $('cf-search').value) || '').trim().toLowerCase();
   const mOnly = !!($('cf-matched-only') && $('cf-matched-only').checked);
+  const sortBy = (typeof TAB_PREFS !== 'undefined' && TAB_PREFS.dom_sort) || 'manual';
 
   const isAll = CF_ACTIVE_ZONE === 'ALL';
+  const activeZoneObj = isAll ? null : CF_ZONES.find(z => z.id === CF_ACTIVE_ZONE);
+
   if ($('cf-all-view-seg')) $('cf-all-view-seg').style.display = isAll ? 'inline-flex' : 'none';
   if ($('cf-active-title')) {
-    if (isAll) $('cf-active-title').textContent = 'All Domains';
-    else {
-      const zObj = CF_ZONES.find(z => z.id === CF_ACTIVE_ZONE);
-      $('cf-active-title').textContent = zObj ? zObj.name : 'Domain';
+    $('cf-active-title').textContent = isAll ? (fa ? 'همه دامنه‌ها' : 'All Domains') : (activeZoneObj ? activeZoneObj.name : 'Domain');
+  }
+
+  // Focused Domain Hero Card
+  const hero = $('dom-focus-hero');
+  if (hero) {
+    if (activeZoneObj) {
+      const zAll = CF_RECORDS.filter(r => r.zone_id === activeZoneObj.id);
+      const zMatch = zAll.filter(r => r.server_id).length;
+      const zProx = zAll.filter(r => r.proxied).length;
+      const pTag = activeZoneObj.provider === 'arvan'
+        ? '<span class="cf-prov-tag cf-prov-arvan">ARVANCLOUD</span>'
+        : '<span class="cf-prov-tag cf-prov-cf">CLOUDFLARE</span>';
+      hero.classList.add('show');
+      hero.innerHTML = `
+        <div style="display:flex; align-items:center; gap:9px; flex-wrap:wrap; min-width:0;">
+          ${pTag}
+          <strong class="mono" style="font-size:1rem; color:var(--accent);">${esc(activeZoneObj.name)}</strong>
+          ${typeof renderDomainExpPill === 'function' ? renderDomainExpPill(activeZoneObj.name) : ''}
+          <span class="badge b-ok mono">${zAll.length} ${fa ? 'رکورد' : 'records'}</span>
+          ${zMatch ? `<span class="badge b-iran mono">${zMatch} ${fa ? 'سرور متصل' : 'matched'}</span>` : ''}
+          ${zProx ? `<span class="badge b-warn mono">☁ ${zProx} proxied</span>` : ''}
+        </div>
+        <div class="flexw" style="gap:6px;">
+          <button type="button" class="btn btn-warn btn-sm" onclick="openCFRecordModal(null)">+ ${fa ? 'رکورد جدید' : 'Add Record'}</button>
+          <button type="button" class="btn btn-sky btn-sm" data-zname="${esc(activeZoneObj.name)}" onclick="quickGetSSL(this.dataset.zname)">🔒 Get SSL</button>
+          <button type="button" class="btn btn-ghost btn-sm" data-prov="${esc(activeZoneObj.provider || 'cloudflare')}" onclick="syncDNSProvider(this.dataset.prov, this)">↻ ${fa ? 'سینک' : 'Sync'}</button>
+        </div>`;
+    } else {
+      hero.classList.remove('show');
+      hero.innerHTML = '';
     }
   }
 
-  const list = CF_RECORDS.filter(r => {
+  let list = CF_RECORDS.filter(r => {
     if (!isAll && r.zone_id !== CF_ACTIVE_ZONE) return false;
     if (tf && r.type !== tf) return false;
     if (mOnly && !r.server_id) return false;
@@ -26853,35 +27378,47 @@ function renderCFRecords() {
     return true;
   });
 
+  if (sortBy === 'name') list.sort((a, b) => String(a.name || '').localeCompare(String(b.name || '')));
+  else if (sortBy === 'name_desc') list.sort((a, b) => String(b.name || '').localeCompare(String(a.name || '')));
+  else if (sortBy === 'status') list.sort((a, b) => (b.server_id ? 1 : 0) - (a.server_id ? 1 : 0));
+
   CF_VISIBLE_IDS = list.map(x => x.id);
   if ($('cf-rec-cnt')) $('cf-rec-cnt').textContent = list.length + ' records';
 
   if (!list.length) {
     box.innerHTML = '<div class="hint" style="margin:6px 0;">No DNS records match your filter.</div>';
+    updateCFBulkBar();
     return;
   }
 
   if (isAll && CF_ALL_VIEW === 'grouped') {
     const byZone = new Map();
     list.forEach(r => {
-      if (!byZone.has(r.zone_id)) byZone.set(r.zone_id, { name: r.zone_name || 'Zone', prov: r.provider || 'cloudflare', recs: [] });
+      if (!byZone.has(r.zone_id)) byZone.set(r.zone_id, { id: r.zone_id, name: r.zone_name || 'Zone', prov: r.provider || 'cloudflare', recs: [] });
       byZone.get(r.zone_id).recs.push(r);
     });
+    let groups = Array.from(byZone.values());
+    if (sortBy === 'name') groups.sort((a, b) => String(a.name).localeCompare(String(b.name)));
+    else if (sortBy === 'name_desc') groups.sort((a, b) => String(b.name).localeCompare(String(a.name)));
+
     let out = '';
-    byZone.forEach((grp, zId) => {
+    groups.forEach(grp => {
+      const zId = grp.id;
+      const isCol = !!DOM_GRP_COLLAPSED[zId] && !q;
       const mCnt = grp.recs.filter(x => x.server_id).length;
       const pTag = grp.prov === 'arvan' ? '<span class="cf-prov-tag cf-prov-arvan">ARVAN</span>' : '<span class="cf-prov-tag cf-prov-cf">CF</span>';
-      out += `<div class="cf-zone-group">
-        <div class="cf-zone-group-head">
-          <div style="display:flex; align-items:center; gap:8px;">
+      out += `<div class="cf-zone-group${isCol ? ' is-collapsed' : ''}">
+        <div class="cf-zone-group-head" data-zid="${esc(zId)}" onclick="toggleDomMainGroup(this.dataset.zid)">
+          <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+            <span class="cf-zg-chev">⌄</span>
             ${pTag}
             <strong style="font-size:.9rem; color:var(--accent);">${esc(grp.name)}</strong>${typeof renderDomainExpPill === 'function' ? renderDomainExpPill(grp.name) : ''}
             <span class="badge b-ok mono">${grp.recs.length} subdomains</span>
             ${mCnt ? `<span class="badge b-iran mono">${mCnt} matched</span>` : ''}
           </div>
-          <button class="btn btn-ghost btn-sm" data-zid="${esc(zId)}" onclick="pickCFZone(this.dataset.zid)">Focus Domain</button>
+          <button type="button" class="btn btn-ghost btn-sm" data-zid="${esc(zId)}" onclick="event.stopPropagation(); pickCFZone(this.dataset.zid)">Focus Domain</button>
         </div>
-        <div style="display:flex; flex-direction:column; gap:6px;">
+        <div class="cf-zone-group-body" style="display:flex; flex-direction:column; gap:6px;">
           ${grp.recs.map(renderSingleCFRecordRow).join('')}
         </div>
       </div>`;
@@ -34142,7 +34679,7 @@ function setMiniPref(tab, kind, val) {
   else if (tab === 'tunnels' && kind === 'sort') applyDomSort('tunnels-list', val);
   else if (tab === 'monitor' && kind === 'sort') applyDomSort('mon-list', val);
   else if (tab === 'datacenter' && kind === 'sort') applyDomSort('#tab-datacenter .dc-srv-grid', val);
-  else if (tab === 'domains' && kind === 'sort') applyDomSort('#cf-records-wrap tbody', val);
+  else if (tab === 'domains' && kind === 'sort') { if (typeof renderCFZoneBubbles === 'function') renderCFZoneBubbles(); if (typeof renderCFRecords === 'function') renderCFRecords(); }
   closeMiniPop();
   if (typeof closeMcMorePops === 'function') closeMcMorePops();
 }
@@ -45974,6 +46511,7 @@ async function loadCFDomainExpiry(forceRefresh) {
     if (r && r.ok && r.expiry) {
       CF_DOMAIN_EXPIRY = r.expiry;
       renderCFDomainExpiryCard(r.list || Object.values(r.expiry));
+      if (typeof renderCFZoneBubbles === 'function') renderCFZoneBubbles();
       if (typeof renderCFRecords === 'function') renderCFRecords();
     }
   } catch (e) {
