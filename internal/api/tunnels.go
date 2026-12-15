@@ -2224,7 +2224,7 @@ func (h *Handler) handleCreateTunnel(w http.ResponseWriter, r *http.Request) {
 				// Auto-reclaim any zombie mcontrol-tun-* units belonging to THIS panel that were
 				// previously deleted from DB (e.g. left running by an interrupted/legacy cleanup).
 				knownIDs := map[int64]bool{}
-				for _, ex := range existingTunnels {
+				for _, ex := range existingList {
 					if ex.Status != "deleted" {
 						knownIDs[ex.ID] = true
 					}
