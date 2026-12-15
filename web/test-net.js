@@ -27,7 +27,7 @@ function engBadgeColor(eng) {
     backhaul: '#fb923c', rathole: '#f43f5e', gost: '#a855f7', paqet: '#facc15',
     gre: '#38bdf8', ip6gre: '#22d3ee', ipip: '#60a5fa', vxlan: '#ec4899', wireguard: '#10b981'
   };
-  return m[String(eng || '').toLowerCase()] || '#22D3EE';
+  return m[String(eng || '').toLowerCase()] || '#38bdf8';
 }
 
 /* ════════════════════ 1. COMMAND CENTER (DASHBOARD) ════════════════════ */
@@ -135,7 +135,7 @@ window.renderDashboardView = function (root) {
         </div>
         <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:10px;">
           <div style="background:var(--well); border:1px solid var(--border); border-radius:8px; padding:4px 6px;">${svgSparkline(TX.rxHist, '#10B981', 36)}</div>
-          <div style="background:var(--well); border:1px solid var(--border); border-radius:8px; padding:4px 6px;">${svgSparkline(TX.txHist, '#22D3EE', 36)}</div>
+          <div style="background:var(--well); border:1px solid var(--border); border-radius:8px; padding:4px 6px;">${svgSparkline(TX.txHist, '#38bdf8', 36)}</div>
         </div>
         <div class="tx-between" style="font-size:0.73rem; color:var(--muted); margin-bottom:10px;">
           <span class="mono">Disk ${dsk}% (${Number(st.disk_used_gb || 0).toFixed(1)}/${Number(st.disk_total_gb || 0).toFixed(1)}GB)</span>

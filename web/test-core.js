@@ -282,7 +282,7 @@ function svgRing(pct, color = 'var(--accent)', sz = 42) {
   </svg>`;
 }
 
-function svgSparkline(arr, color = '#22D3EE', h = 38) {
+function svgSparkline(arr, color = '#38bdf8', h = 38) {
   const vals = (arr && arr.length >= 2) ? arr : [0, 0, 0, 0];
   const max = Math.max(1, ...vals);
   const w = 180;
@@ -400,6 +400,18 @@ const NAV_GROUPS = [
 ];
 
 function renderNav() {
+  const pills = $('tx-nav-pills');
+  if (pills) {
+    const flat = [];
+    NAV_GROUPS.forEach(grp => grp.items.forEach(it => flat.push(it)));
+    pills.innerHTML = flat.map(it => {
+      const act = TX.view === it.id ? 'active' : '';
+      const cnt = it.cntFn ? `<span class="tx-nav-cnt">${it.cntFn()}</span>` : '';
+      return `<button type="button" class="tx-nav-pill ${act}" onclick="goView('${it.id}')" title="${esc(t(it.lblKey))}">
+        ${ic(it.ico, 14)}<span>${esc(t(it.lblKey))}</span>${cnt}
+      </button>`;
+    }).join('');
+  }
   const host = $('tx-nav-groups');
   if (host) {
     host.innerHTML = NAV_GROUPS.map(grp => `
@@ -473,6 +485,8 @@ function applyTheme() {
   const ico = TX.theme === 'dark' ? ic('sun', 15) : ic('moon', 15);
   if ($('lg-theme-btn')) $('lg-theme-btn').innerHTML = ico;
   if ($('top-theme-btn')) $('top-theme-btn').innerHTML = ico;
+  const meta = document.querySelector('meta[name="theme-color"]');
+  if (meta) meta.setAttribute('content', TX.theme === 'dark' ? '#0b1020' : '#eef3fb');
   document.body.classList.toggle('rail-compact', TX.railCompact);
 }
 
@@ -496,6 +510,7 @@ function applyLang() {
   if ($('top-lang-btn')) $('top-lang-btn').textContent = lbl;
   if ($('lg-ui-badge')) $('lg-ui-badge').textContent = t('ui_badge');
   if ($('app-ui-tag')) $('app-ui-tag').textContent = t('ui_badge');
+  if ($('lg-title')) $('lg-title').textContent = isFa() ? 'کنترل‌پلن مدیریت شبکه و تانل' : 'Network & Tunnel Control Plane';
   if ($('lg-sub')) $('lg-sub').textContent = t('lg_sub');
   if ($('lg-user-lbl')) $('lg-user-lbl').textContent = t('user');
   if ($('lg-pass-lbl')) $('lg-pass-lbl').textContent = t('pass');
@@ -507,9 +522,13 @@ function applyLang() {
   if ($('rail-sw-adv')) $('rail-sw-adv').innerHTML = `<span class="tx-rail-foot-txt">${esc(t('sw_adv'))}</span>`;
   if ($('rail-sw-mob')) $('rail-sw-mob').innerHTML = `<span class="tx-rail-foot-txt">${esc(t('sw_mob'))}</span>`;
   if ($('rail-logout-btn')) $('rail-logout-btn').innerHTML = `<span class="tx-rail-foot-txt">${esc(t('logout'))}</span>`;
+  if ($('top-sw-adv')) $('top-sw-adv').textContent = t('sw_adv');
+  if ($('top-sw-mob')) $('top-sw-mob').textContent = t('sw_mob');
+  if ($('top-logout-btn')) $('top-logout-btn').textContent = t('logout');
+  if ($('top-refresh-btn')) $('top-refresh-btn').innerHTML = `↻ <span>${esc(t('refresh'))}</span>`;
   if ($('top-cmd-lbl')) $('top-cmd-lbl').textContent = t('cmd_lbl');
   if ($('cmdk-inp')) $('cmdk-inp').placeholder = t('cmd_ph');
-  if ($('btn-rail-toggle')) $('btn-rail-toggle').innerHTML = ic('sidebar', 15);
+  if ($('btn-rail-toggle')) $('btn-rail-toggle').innerHTML = ic('x', 16);
   if ($('btn-mob-menu')) $('btn-mob-menu').innerHTML = ic('menu', 16);
   if ($('top-cmd-ico')) $('top-cmd-ico').innerHTML = ic('search', 14);
   if ($('cmdk-ico')) $('cmdk-ico').innerHTML = ic('search', 16);
@@ -649,6 +668,11 @@ async function fetchHealer() {
     TX.healerEvents = Array.isArray(r.events) ? r.events : [];
     renderTopbarTelemetry();
   }
+}
+
+async function refreshCurrentWorkspace() {
+  await Promise.all([refreshCoreSnapshot(true), loadViewData(TX.view)]);
+  toast(isFa() ? 'اطلاعات بروزرسانی شد' : 'Refreshed', 'ok');
 }
 
 async function refreshCoreSnapshot(all) {
@@ -816,6 +840,7 @@ async function loadPanelMeta() {
   if (r && r.ok && r.settings) {
     TX.panelName = r.settings.panel_name || 'MControl';
     if ($('app-panel-name')) $('app-panel-name').textContent = TX.panelName;
+    if ($('rail-panel-name')) $('rail-panel-name').textContent = TX.panelName;
     if ($('lg-panel-name')) $('lg-panel-name').textContent = TX.panelName;
     document.title = TX.panelName + ' — ' + t('ui_badge');
   }
