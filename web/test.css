@@ -1226,3 +1226,444 @@ html[dir="rtl"] .tx-drawer { transform: translateX(-102%); }
   text-align: left;
   margin: 0;
 }
+
+/* ════════════════════ INLINE SVG COUNTRY FLAGS ════════════════════ */
+.flag-svg {
+  width: 19px;
+  height: 13.5px;
+  border-radius: 2.5px;
+  display: inline-block;
+  vertical-align: -2px;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.28);
+  border: 0.5px solid rgba(128, 128, 128, 0.24);
+  flex-shrink: 0;
+}
+.flag-svg.lg { width: 24px; height: 17px; border-radius: 3.5px; }
+.tx-cc-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 22px;
+  height: 15px;
+  padding: 0 4px;
+  border-radius: 3px;
+  font-family: var(--font-mono);
+  font-size: 0.6rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  background: var(--accent-soft);
+  color: var(--accent);
+  border: 1px solid var(--border-hi);
+  vertical-align: middle;
+  flex-shrink: 0;
+}
+
+/* ════════════════════ TOPBAR VERSION & UPDATE CHECKER PILL ════════════════════ */
+.tx-upd-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text-2);
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  font-weight: 800;
+  cursor: pointer;
+  white-space: nowrap;
+  box-shadow: var(--shadow-sm);
+  transition: all 0.18s ease;
+}
+.tx-upd-pill:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+.tx-upd-pill.has-upd {
+  border-color: color-mix(in srgb, var(--warn) 65%, transparent);
+  background: var(--warn-soft);
+  color: var(--warn);
+  box-shadow: 0 0 0 0 color-mix(in srgb, var(--warn) 45%, transparent);
+  animation: txUpdPulse 2.2s infinite;
+}
+.tx-upd-badge {
+  display: none;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: var(--warn);
+  color: #0b1020;
+  font-size: 0.65rem;
+  font-weight: 900;
+}
+.tx-upd-pill.has-upd .tx-upd-badge { display: inline-flex; align-items: center; gap: 3px; }
+@keyframes txUpdPulse {
+  0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--warn) 42%, transparent); }
+  70% { box-shadow: 0 0 0 7px transparent; }
+  100% { box-shadow: 0 0 0 0 transparent; }
+}
+
+/* ════════════════════ QUICK THEME & APPEARANCE POPOVER ════════════════════ */
+.tx-theme-pop {
+  position: fixed;
+  top: 62px;
+  inset-inline-end: 18px;
+  width: 310px;
+  max-width: calc(100vw - 24px);
+  background: var(--surface);
+  border: 1px solid var(--border-hi);
+  border-radius: 16px;
+  padding: 14px;
+  box-shadow: var(--shadow);
+  z-index: 820;
+  display: none;
+}
+.tx-theme-pop.open { display: block; animation: txSlide 0.16s ease; }
+.tx-mode-seg {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 5px;
+  padding: 4px;
+  border-radius: 11px;
+  background: var(--well);
+  border: 1px solid var(--border);
+}
+.tx-mode-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  padding: 6px 8px;
+  border-radius: 8px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--muted);
+  font-size: 0.74rem;
+  font-weight: 800;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+.tx-mode-btn:hover { color: var(--text); }
+.tx-mode-btn.active {
+  background: var(--surface);
+  border-color: var(--border-hi);
+  color: var(--accent);
+  box-shadow: var(--shadow-sm);
+}
+
+/* ════════════════════ THEME STUDIO (FAMILIES, NEON, PALETTES) ════════════════════ */
+.tx-style-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 10px;
+}
+.tx-style-card {
+  padding: 12px;
+  border-radius: 13px;
+  border: 1.5px solid var(--border);
+  background: var(--well);
+  cursor: pointer;
+  text-align: start;
+  transition: all 0.16s ease;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.tx-style-card:hover { border-color: var(--border-hi); transform: translateY(-1px); }
+.tx-style-card.active {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  box-shadow: 0 0 0 1px var(--accent);
+}
+.tx-style-pv {
+  height: 44px;
+  border-radius: 9px;
+  border: 1px solid rgba(148, 163, 184, 0.25);
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  align-items: flex-end;
+  padding: 5px 7px;
+  gap: 5px;
+}
+.tx-style-pv i {
+  display: block;
+  height: 7px;
+  border-radius: 99px;
+}
+.tx-pal-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+.tx-pal-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--well);
+  color: var(--text-2);
+  font-size: 0.74rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+.tx-pal-chip:hover { border-color: var(--border-hi); color: var(--text); }
+.tx-pal-chip.active {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-weight: 800;
+}
+.tx-pal-dots { display: inline-flex; gap: 3px; }
+.tx-pal-dots i { width: 10px; height: 10px; border-radius: 50%; display: block; border: 1px solid rgba(255,255,255,0.28); }
+
+/* ════════════════════ VISUAL THEME FAMILIES (NEON / CYBER / GLASS / AMOLED / PRISM) ════════════════════ */
+/* 1. Background Patterns */
+body[data-bg="aurora"] {
+  background-image:
+    radial-gradient(640px 380px at 14% 0%, color-mix(in srgb, var(--accent) 18%, transparent), transparent 58%),
+    radial-gradient(580px 340px at 88% 4%, color-mix(in srgb, var(--accent-2) 15%, transparent), transparent 56%);
+  background-attachment: fixed;
+}
+body[data-bg="mesh"] {
+  background-image:
+    radial-gradient(520px 420px at 8% 12%, color-mix(in srgb, var(--accent) 16%, transparent), transparent 60%),
+    radial-gradient(520px 420px at 92% 85%, color-mix(in srgb, var(--purple) 15%, transparent), transparent 60%),
+    radial-gradient(460px 360px at 55% 40%, color-mix(in srgb, var(--ok) 9%, transparent), transparent 62%);
+  background-attachment: fixed;
+}
+body[data-bg="grid"] {
+  background-image:
+    linear-gradient(to right, color-mix(in srgb, var(--accent) 9%, transparent) 1px, transparent 1px),
+    linear-gradient(to bottom, color-mix(in srgb, var(--accent) 9%, transparent) 1px, transparent 1px);
+  background-size: 28px 28px;
+}
+body[data-bg="dots"] {
+  background-image: radial-gradient(color-mix(in srgb, var(--accent) 18%, transparent) 1.2px, transparent 1.2px);
+  background-size: 20px 20px;
+}
+
+/* 2. NEON Family */
+html[data-style="neon"] {
+  --border-hi: color-mix(in srgb, var(--accent) 72%, transparent);
+}
+html[data-style="neon"] body {
+  background-image:
+    radial-gradient(680px 380px at 12% 0%, color-mix(in srgb, var(--accent) 22%, transparent), transparent 56%),
+    radial-gradient(620px 360px at 90% 8%, color-mix(in srgb, var(--accent-2) 18%, transparent), transparent 56%);
+  background-attachment: fixed;
+}
+html[data-style="neon"] .tx-card,
+html[data-style="neon"] .tx-kpi,
+html[data-style="neon"] .tx-node-card,
+html[data-style="neon"] .tx-tun-card,
+html[data-style="neon"] .tx-nav-card,
+html[data-style="neon"] .tx-group-hdr,
+html[data-style="neon"] .tx-group-dock,
+html[data-style="neon"] .tx-table-wrap,
+html[data-style="neon"] .tx-modal-box,
+html[data-style="neon"] .tx-theme-pop {
+  border-color: color-mix(in srgb, var(--accent) 32%, var(--border));
+  box-shadow: 0 0 22px -10px color-mix(in srgb, var(--accent) 42%, transparent), var(--shadow-sm);
+}
+html[data-style="neon"] .tx-card:hover,
+html[data-style="neon"] .tx-kpi:hover,
+html[data-style="neon"] .tx-node-card:hover,
+html[data-style="neon"] .tx-tun-card:hover {
+  border-color: var(--accent);
+  box-shadow: 0 0 24px -6px color-mix(in srgb, var(--accent) 55%, transparent);
+}
+html[data-style="neon"] .tx-nav-btn.active {
+  box-shadow: inset 0 0 18px -8px color-mix(in srgb, var(--accent) 55%, transparent), 0 0 14px -6px color-mix(in srgb, var(--accent) 45%, transparent);
+}
+html[data-style="neon"] .tx-nav-btn.active::before {
+  box-shadow: 0 0 10px var(--accent);
+}
+html[data-style="neon"] .tx-btn.pri {
+  box-shadow: 0 0 16px -3px color-mix(in srgb, var(--accent) 68%, transparent);
+}
+html[data-style="neon"] .tx-dot.ok { box-shadow: 0 0 10px var(--ok); }
+html[data-style="neon"] .tx-dot.bad { box-shadow: 0 0 10px var(--bad); }
+html[data-style="neon"] .tx-dot.warn { box-shadow: 0 0 10px var(--warn); }
+html[data-style="neon"] .tx-topbar {
+  border-bottom-color: color-mix(in srgb, var(--accent) 34%, var(--border));
+}
+
+/* 3. CYBER HUD Family */
+html[data-style="cyber"] {
+  --radius: 6px;
+  --radius-sm: 4px;
+}
+html[data-style="cyber"] body {
+  background-image:
+    linear-gradient(to right, color-mix(in srgb, var(--accent) 8%, transparent) 1px, transparent 1px),
+    linear-gradient(to bottom, color-mix(in srgb, var(--accent) 8%, transparent) 1px, transparent 1px);
+  background-size: 26px 26px;
+}
+html[data-style="cyber"] .tx-card,
+html[data-style="cyber"] .tx-kpi,
+html[data-style="cyber"] .tx-node-card,
+html[data-style="cyber"] .tx-tun-card,
+html[data-style="cyber"] .tx-nav-card,
+html[data-style="cyber"] .tx-group-hdr,
+html[data-style="cyber"] .tx-group-dock,
+html[data-style="cyber"] .tx-modal-box {
+  border-color: color-mix(in srgb, var(--accent) 42%, var(--border));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 12%, transparent), 0 0 16px -8px color-mix(in srgb, var(--accent) 45%, transparent);
+}
+html[data-style="cyber"] .tx-hdr h2,
+html[data-style="cyber"] .tx-view-crumb,
+html[data-style="cyber"] .tx-card-title {
+  font-family: var(--font-mono);
+  letter-spacing: 0.03em;
+}
+html[data-style="cyber"] .tx-btn,
+html[data-style="cyber"] .tx-inp,
+html[data-style="cyber"] .tx-sel,
+html[data-style="cyber"] .tx-ico-btn {
+  border-radius: 5px;
+}
+
+/* 4. LIQUID GLASS Family */
+html[data-style="glass"] body {
+  background-image:
+    radial-gradient(600px 420px at 10% 8%, color-mix(in srgb, var(--accent) 20%, transparent), transparent 60%),
+    radial-gradient(560px 400px at 90% 88%, color-mix(in srgb, var(--accent-2) 18%, transparent), transparent 60%),
+    radial-gradient(480px 340px at 58% 30%, color-mix(in srgb, var(--purple) 12%, transparent), transparent 64%);
+  background-attachment: fixed;
+}
+html[data-style="glass"] .tx-card,
+html[data-style="glass"] .tx-kpi,
+html[data-style="glass"] .tx-node-card,
+html[data-style="glass"] .tx-tun-card,
+html[data-style="glass"] .tx-nav-card,
+html[data-style="glass"] .tx-group-hdr,
+html[data-style="glass"] .tx-group-dock,
+html[data-style="glass"] .tx-rail,
+html[data-style="glass"] .tx-modal-box,
+html[data-style="glass"] .tx-theme-pop {
+  background: color-mix(in srgb, var(--surface) 74%, transparent);
+  backdrop-filter: blur(18px) saturate(1.3);
+  -webkit-backdrop-filter: blur(18px) saturate(1.3);
+  border-color: color-mix(in srgb, var(--text) 14%, var(--border));
+}
+
+/* 5. AMOLED PURE BLACK Family */
+html[data-style="amoled"][data-theme="dark"] {
+  --bg: #000000;
+  --bg-elev: #050608;
+  --surface: #0a0c10;
+  --surface-2: #11141c;
+  --well: #030406;
+  --border: rgba(148, 163, 184, 0.18);
+}
+
+/* 6. PRISM BUBBLES Family */
+html[data-style="prism"] {
+  --radius: 22px;
+  --radius-sm: 14px;
+}
+html[data-style="prism"] body {
+  background-image:
+    radial-gradient(560px 360px at 15% 6%, color-mix(in srgb, var(--accent) 16%, transparent), transparent 58%),
+    radial-gradient(540px 360px at 88% 12%, color-mix(in srgb, var(--purple) 15%, transparent), transparent 58%);
+  background-attachment: fixed;
+}
+html[data-style="prism"] .tx-btn,
+html[data-style="prism"] .tx-cat-chip {
+  border-radius: 999px;
+}
+
+/* Eco / Low-Power Mode */
+body.tx-eco, body.tx-eco * {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  animation: none !important;
+  transition: none !important;
+}
+
+/* ════════════════════ DASHBOARD TOOLBOX, KV & TWEAK BUBBLES ════════════════════ */
+.tx-kv {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 11px;
+  border-radius: 10px;
+  background: var(--well);
+  border: 1px solid var(--border);
+  font-size: 0.78rem;
+  margin-bottom: 7px;
+}
+.tx-warnbox {
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--warn-soft);
+  border: 1px solid color-mix(in srgb, var(--warn) 42%, transparent);
+  color: var(--text);
+  font-size: 0.77rem;
+  margin-bottom: 12px;
+}
+.tx-tb-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 7px;
+}
+.tx-tb-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 9px 10px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--well);
+  color: var(--text);
+  font-size: 0.76rem;
+  font-weight: 800;
+  cursor: pointer;
+  transition: all 0.14s ease;
+}
+.tx-tb-btn:hover { border-color: var(--accent); color: var(--accent); background: var(--accent-soft); }
+.tx-tweak-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 9px;
+  margin-bottom: 12px;
+}
+.tx-tweak-bub {
+  padding: 12px 10px;
+  border-radius: 12px;
+  border: 1.5px solid var(--border);
+  background: var(--well);
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  font-weight: 800;
+  font-size: 0.79rem;
+  transition: all 0.15s ease;
+}
+.tx-tweak-bub.is-on {
+  border-color: var(--ok);
+  background: var(--ok-soft);
+  color: var(--ok);
+}
+.tx-tweak-bub.is-off {
+  border-color: var(--border);
+  color: var(--muted);
+}
+.tx-hist-svg {
+  width: 100%;
+  height: 150px;
+  display: block;
+}
+@media (max-width: 960px) {
+  .tx-upd-pill .tx-upd-ver { display: none; }
+  .tx-tweak-grid { grid-template-columns: 1fr; }
+}

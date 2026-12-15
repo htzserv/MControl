@@ -3,12 +3,14 @@
 
 let OPS_UI = {
   obTab: 'nodes',
+  obProbeMode: 'real_delay',
   termTarget: 'local',
-  termTab: 'pty', // pty | exec | files | vault
+  termTab: 'pty', // pty | exec | files | vault | custom
   termWS: null,
   termSeq: 0,
   termBuf: '',
   termSid: '',
+  customHosts: [],
   fmPath: '/root',
   fmItems: [],
   fmEditFile: '',
@@ -17,7 +19,7 @@ let OPS_UI = {
   opsCfg: {},
   storageFiles: [],
   auditLogs: [],
-  setTab: 'general', // general | security | telegram | profiles | system
+  setTab: 'general', // general | themes | security | telegram | profiles | system | pro
   sshProfs: [],
   portProfs: [],
   cacheFiles: [],
@@ -26,7 +28,9 @@ let OPS_UI = {
   tgStatus: {},
   certPoll: null,
   domSearch: '',
-  domZone: ''
+  domZone: '',
+  domSel: new Set(),
+  domExpiry: []
 };
 
 /* ════════════════════ 5. UPTIME MONITORS ════════════════════ */
@@ -228,7 +232,13 @@ window.renderOutboundView = function (root) {
       <div class="tx-card">
         <div class="tx-card-hdr"><b>${isFa() ? 'کانفیگ‌های Outbound' : 'Proxy Nodes'} (${nodes.length})</b>
           <div class="tx-row" style="gap:5px;">
-            <button type="button" class="tx-btn xs" onclick="obPingNode('')">⚡ ${isFa() ? 'تست تاخیر همه' : 'Ping All'}</button>
+            <select class="tx-sel" style="width:auto; padding:3px 7px; font-size:0.7rem;" onchange="OPS_UI.obProbeMode=this.value;">
+              <option value="real_delay" ${OPS_UI.obProbeMode === 'real_delay' ? 'selected' : ''}>Real Delay</option>
+              <option value="tcp" ${OPS_UI.obProbeMode === 'tcp' ? 'selected' : ''}>TCP</option>
+              <option value="http" ${OPS_UI.obProbeMode === 'http' ? 'selected' : ''}>HTTP</option>
+            </select>
+            <button type="button" class="tx-btn xs" onclick="obPingNode('')">⚡ ${isFa() ? 'تست همه' : 'Ping All'}</button>
+            <button type="button" class="tx-btn xs" onclick="obDisableDead()">⏸ Dead</button>
             <button type="button" class="tx-btn xs" onclick="openObSubModal()">☁ Subs (${subs.length})</button>
             <button type="button" class="tx-btn xs pri" onclick="openObAddModal()">+ URI</button>
           </div>
@@ -261,6 +271,21 @@ window.renderOutboundView = function (root) {
         <label class="tx-check-row"><span>Cloudflare / ArvanDNS</span><input type="checkbox" id="ob-cf" ${ob.use_cloudflare ? 'checked' : ''}></label>
         <label class="tx-check-row"><span>Cloud Datacenters</span><input type="checkbox" id="ob-dc" ${ob.use_datacenter ? 'checked' : ''}></label>
         <label class="tx-check-row"><span>GeoIP Lookup</span><input type="checkbox" id="ob-geo" ${ob.use_geoip ? 'checked' : ''}></label>
+        <div style="margin:10px 0; padding-top:10px; border-top:1px solid var(--border);">
+          <label class="tx-check-row"><span>${isFa() ? 'لودبالانس و فیل‌اور خودکار (Load Balance)' : 'Load Balance & Auto-Failover'}</span><input type="checkbox" id="ob-lb-en" ${ob.mode === 'loadbalance' ? 'checked' : ''}></label>
+          <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
+            <div class="tx-field" style="margin:0;"><label>Strategy</label>
+              <select id="ob-lb-st" class="tx-sel">
+                ${[['leastPing', 'Least Ping'], ['leastLoad', 'Least Load'], ['roundRobin', 'Round-Robin'], ['random', 'Random']].map(([v, l]) => `<option value="${v}" ${(ob.lb_strategy || 'leastPing') === v ? 'selected' : ''}>${l}</option>`).join('')}
+              </select>
+            </div>
+            <div class="tx-field" style="margin:0;"><label>Health Interval</label>
+              <select id="ob-lb-int" class="tx-sel">
+                ${['15s', '30s', '60s'].map(v => `<option value="${v}" ${(ob.probe_interval || '30s') === v ? 'selected' : ''}>${v}</option>`).join('')}
+              </select>
+            </div>
+          </div>
+        </div>
         <div class="tx-row" style="margin-top:10px;">
           <button type="button" class="tx-btn xs pri" onclick="obSaveAndStart(false)">💾 ${esc(t('save'))}</button>
           <button type="button" class="tx-btn xs ok" onclick="obCoreAct('install')">⬇ Install</button>
@@ -282,6 +307,9 @@ async function obSaveAndStart(startNow) {
   ob.use_cloudflare = !!$('ob-cf')?.checked;
   ob.use_datacenter = !!$('ob-dc')?.checked;
   ob.use_geoip = !!$('ob-geo')?.checked;
+  ob.mode = $('ob-lb-en')?.checked ? 'loadbalance' : 'single';
+  if ($('ob-lb-st')) ob.lb_strategy = $('ob-lb-st').value || 'leastPing';
+  if ($('ob-lb-int')) ob.probe_interval = $('ob-lb-int').value || '30s';
   const r = await api('api/outbound/save', 'POST', { ...ob, save_only: !startNow });
   toast((r && (r.message || r.error)) || 'Saved', r && r.ok ? 'ok' : 'bad');
   fetchOutbound();
@@ -302,10 +330,18 @@ async function obShowLogs() {
   openModal('Xray Core Logs', `<pre class="tx-pre">${esc((r && (r.logs || r.error)) || 'Empty')}</pre>`, '', 'lg');
 }
 async function obPingNode(nodeId) {
-  toast('⚡ Measuring real delay...');
-  const r = await api('api/outbound/realdelay', 'POST', { node_id: nodeId || '', mode: 'real_delay' }, 90000);
+  toast('⚡ Measuring (' + (OPS_UI.obProbeMode || 'real_delay') + ')...');
+  const r = await api('api/outbound/realdelay', 'POST', { node_id: nodeId || '', mode: OPS_UI.obProbeMode || 'real_delay' }, 90000);
   if (r && r.ok) { TX.outbound = r.config || TX.outbound; toast(`✔ OK: ${r.ok_count}, Fail: ${r.failed_count}`, 'ok'); renderCurrentView(); }
   else toast((r && r.error) || 'Failed', 'bad');
+}
+async function obDisableDead() {
+  const nodes = (TX.outbound && TX.outbound.nodes) || [];
+  let cnt = 0;
+  nodes.forEach(n => { if ((n.last_delay_ms || 0) < 0) { n.enabled = false; cnt++; } });
+  if (!cnt) { toast(isFa() ? 'کانفیگ قطع‌شده‌ای یافت نشد' : 'No dead nodes found'); return; }
+  await obSaveAndStart(false);
+  toast(`✔ Disabled ${cnt} dead node(s)`, 'ok');
 }
 async function obCoreAct(act) {
   if (act !== 'install' && !confirm('Proceed with Xray ' + act + '?')) return;
@@ -349,8 +385,9 @@ async function delObSub(i) { TX.outbound.subs.splice(i, 1); await obSaveAndStart
 
 /* ════════════════════ 7. DOMAINS, CLOUD DNS & SSL ════════════════════ */
 window.fetchDomains = async function () {
-  const r = await api('api/cloudflare/status');
+  const [r, re] = await Promise.all([api('api/cloudflare/status'), api('api/cloudflare/expiry').catch(() => null)]);
   if (r && r.ok) TX.domains = { zones: r.zones || [], records: r.records || [], config: r.config || {} };
+  if (re && re.ok && re.expiry) OPS_UI.domExpiry = re.list || Object.values(re.expiry);
   if (TX.view === 'domains') renderCurrentView();
 };
 
@@ -359,14 +396,16 @@ window.renderDomainsView = function (root) {
   if (!OPS_UI.domZone && zones.length) OPS_UI.domZone = zones[0].id;
   const q = OPS_UI.domSearch.trim().toLowerCase();
   const list = records.filter(r => (!OPS_UI.domZone || r.zone_id === OPS_UI.domZone) && (!q || (`${r.name} ${r.content} ${r.type}`).toLowerCase().includes(q)));
+  const selCnt = OPS_UI.domSel.size;
 
   root.innerHTML = `
     <div class="tx-hdr">
       <div>
         <h2>${esc(t('v_domains'))}</h2>
-        <div class="tx-sub">${isFa() ? 'مدیریت Cloudflare و آروان، همگام‌سازی رکوردهای DNS و صدور گواهی SSL' : 'Cloudflare & ArvanCloud DNS management + Let\'s Encrypt SSL issuer'}</div>
+        <div class="tx-sub">${isFa() ? 'مدیریت Cloudflare و آروان، عملیات گروهی Proxy/حذف، پایش انقضای دامنه و صدور گواهی SSL' : 'Cloudflare & ArvanCloud DNS, Bulk Proxy/Delete, Domain Expiry WHOIS & Let\'s Encrypt SSL'}</div>
       </div>
       <div class="tx-row">
+        <button type="button" class="tx-btn sm" onclick="refreshDomExpiryNow()">📅 ${isFa() ? 'انقضای دامنه‌ها' : 'Expiry WHOIS'}</button>
         <button type="button" class="tx-btn sm" onclick="openDnsCfgDrawer()">⚙ API Keys</button>
         <button type="button" class="tx-btn sm" onclick="syncAllDns()">↻ ${isFa() ? 'همگام‌سازی' : 'Sync DNS'}</button>
         <button type="button" class="tx-btn sm ok" onclick="openCertModal()">🔐 ${isFa() ? 'صدور SSL' : 'Issue SSL'}</button>
@@ -374,34 +413,105 @@ window.renderDomainsView = function (root) {
       </div>
     </div>
 
+    ${OPS_UI.domExpiry && OPS_UI.domExpiry.length ? `
+      <div class="tx-group-dock" style="margin-bottom:10px;">
+        <span style="font-size:0.74rem; font-weight:800; color:var(--muted);">📅 WHOIS:</span>
+        ${OPS_UI.domExpiry.slice(0, 8).map(ex => {
+          const days = Number(ex.days_left);
+          const cls = !isNaN(days) ? (days <= 15 ? 'bad' : (days <= 45 ? 'warn' : 'ok')) : '';
+          return `<span class="tx-pill ${cls} mono">${esc(ex.domain || ex.zone || '')}: ${!isNaN(days) ? (days + 'd') : esc(ex.expires_at || '—')}</span>`;
+        }).join('')}
+      </div>` : ''}
+
     <div class="tx-between" style="margin-bottom:12px; flex-wrap:wrap; gap:8px;">
       <div class="tx-chips">
         <button type="button" class="tx-chip ${!OPS_UI.domZone ? 'active' : ''}" onclick="OPS_UI.domZone=''; renderCurrentView();">${esc(t('all'))} (${records.length})</button>
         ${zones.map(z => `<button type="button" class="tx-chip ${OPS_UI.domZone === z.id ? 'active' : ''}" data-zone-id="${esc(z.id)}" onclick="OPS_UI.domZone=this.dataset.zoneId; renderCurrentView();">${esc(z.name)} <span style="opacity:.65;">(${esc(z.provider || 'cf')})</span></button>`).join('')}
       </div>
-      <input class="tx-inp" style="width:220px; padding:6px 10px;" value="${esc(OPS_UI.domSearch)}" placeholder="${esc(t('search'))}" oninput="OPS_UI.domSearch=this.value; renderCurrentView();">
+      <div class="tx-row" style="gap:6px;">
+        ${selCnt ? `
+          <span class="tx-pill sky mono">${selCnt} selected</span>
+          <button type="button" class="tx-btn xs warn" onclick="domBulkProxy(true)">☁ Proxy ON</button>
+          <button type="button" class="tx-btn xs" onclick="domBulkProxy(false)">Direct OFF</button>
+          <button type="button" class="tx-btn xs bad" onclick="domBulkDelete()">🗑 Delete (${selCnt})</button>` : ''}
+        <input class="tx-inp" style="width:210px; padding:6px 10px;" value="${esc(OPS_UI.domSearch)}" placeholder="${esc(t('search'))}" oninput="OPS_UI.domSearch=this.value; renderCurrentView();">
+      </div>
     </div>
 
     <div class="tx-table-wrap"><table class="tx-table">
-      <thead><tr><th>Name</th><th>Type</th><th>Value</th><th>Proxy</th><th></th></tr></thead>
+      <thead><tr><th style="width:32px;"><input type="checkbox" onchange="domToggleSelectAll(this.checked)"></th><th>Name</th><th>Type</th><th>Value</th><th>Proxy</th><th></th></tr></thead>
       <tbody>
-        ${list.length ? list.slice(0, 80).map(rec => `<tr>
+        ${list.length ? list.slice(0, 100).map(rec => `<tr>
+          <td><input type="checkbox" ${OPS_UI.domSel.has(rec.id) ? 'checked' : ''} data-rid="${esc(rec.id)}" onchange="domToggleSel(this.dataset.rid, this.checked)"></td>
           <td class="mono"><b>${esc(rec.name)}</b></td>
           <td><span class="tx-pill sky mono">${esc(rec.type)}</span></td>
           <td class="mono" style="cursor:pointer;" data-copy="${esc(rec.content)}" data-copy-lbl="Value">${esc(rec.content)}</td>
           <td><span class="tx-pill ${rec.proxied ? 'warn' : ''}">${rec.proxied ? '☁ Proxied' : 'Direct'}</span></td>
           <td><button type="button" class="tx-btn xs bad" data-zone-id="${esc(rec.zone_id)}" data-rec-id="${esc(rec.id)}" onclick="deleteDnsRec(this.dataset.zoneId, this.dataset.recId)">✕</button></td>
-        </tr>`).join('') : `<tr><td colspan="5" style="text-align:center; color:var(--muted); padding:24px;">${esc(config.enabled || config.arvan_enabled ? t('no_data') : 'Configure Cloudflare or ArvanCloud API keys first')}</td></tr>`}
+        </tr>`).join('') : `<tr><td colspan="6" style="text-align:center; color:var(--muted); padding:24px;">${esc(config.enabled || config.arvan_enabled ? t('no_data') : 'Configure Cloudflare or ArvanCloud API keys first')}</td></tr>`}
       </tbody>
     </table></div>`;
 };
+
+function domToggleSel(id, checked) {
+  if (checked) OPS_UI.domSel.add(id); else OPS_UI.domSel.delete(id);
+  renderCurrentView();
+}
+function domToggleSelectAll(checked) {
+  const { records } = TX.domains;
+  const q = OPS_UI.domSearch.trim().toLowerCase();
+  const list = records.filter(r => (!OPS_UI.domZone || r.zone_id === OPS_UI.domZone) && (!q || (`${r.name} ${r.content} ${r.type}`).toLowerCase().includes(q)));
+  if (checked) list.slice(0, 100).forEach(r => OPS_UI.domSel.add(r.id));
+  else OPS_UI.domSel.clear();
+  renderCurrentView();
+}
+async function domBulkProxy(proxied) {
+  const targets = (TX.domains.records || []).filter(r => OPS_UI.domSel.has(r.id));
+  if (!targets.length) return;
+  toast('⏳ Updating proxy...');
+  const r = await api('api/cloudflare/bulk-proxy', 'POST', {
+    proxied: !!proxied,
+    items: targets.map(rec => ({ zone_id: rec.zone_id, record_id: rec.id, type: rec.type, name: rec.name, content: rec.content, ttl: rec.ttl || 1 }))
+  }, 45000);
+  if (r && r.ok) { OPS_UI.domSel.clear(); toast(r.message || '✔ Updated', 'ok'); fetchDomains(); }
+  else toast((r && r.error) || 'Failed', 'bad');
+}
+async function domBulkDelete() {
+  const targets = (TX.domains.records || []).filter(r => OPS_UI.domSel.has(r.id));
+  if (!targets.length || !confirm(`Delete ${targets.length} selected DNS records?`)) return;
+  const r = await api('api/cloudflare/bulk-delete', 'POST', {
+    items: targets.map(rec => ({ zone_id: rec.zone_id, record_id: rec.id }))
+  }, 45000);
+  if (r && r.ok) { OPS_UI.domSel.clear(); toast(r.message || '✔ Deleted', 'ok'); fetchDomains(); }
+  else toast((r && r.error) || 'Failed', 'bad');
+}
+async function refreshDomExpiryNow() {
+  toast('📅 Checking WHOIS domain expiry...');
+  const r = await api('api/cloudflare/expiry?refresh=1', 'GET', undefined, 30000);
+  if (r && r.ok && r.expiry) { OPS_UI.domExpiry = r.list || Object.values(r.expiry); toast('✔ Expiry updated', 'ok'); renderCurrentView(); }
+  else toast((r && r.error) || 'Failed', 'bad');
+}
 
 function openDnsCfgDrawer() {
   const c = TX.domains.config || {};
   openDrawer('Cloud DNS API Settings', 'Cloudflare & ArvanCloud', `
     <div class="tx-card">
       <label class="tx-check-row"><span>Enable Cloudflare</span><input type="checkbox" id="dc-cf" ${c.enabled ? 'checked' : ''}></label>
-      <div class="tx-field"><label>Cloudflare API Token</label><input id="dc-cft" type="password" class="tx-inp mono" placeholder="Enter new token to change"></div>
+      <div class="tx-field"><label>Auth Mode</label>
+        <select id="dc-mode" class="tx-sel" onchange="$('dc-tok-w').classList.toggle('hidden',this.value==='global'); $('dc-glb-w').classList.toggle('hidden',this.value!=='global');">
+          <option value="token" ${c.auth_mode !== 'global' ? 'selected' : ''}>API Token</option>
+          <option value="global" ${c.auth_mode === 'global' ? 'selected' : ''}>Global API Key</option>
+        </select>
+      </div>
+      <div id="dc-tok-w" class="tx-field ${c.auth_mode === 'global' ? 'hidden' : ''}"><label>Cloudflare API Token</label><input id="dc-cft" type="password" class="tx-inp mono" placeholder="Enter new token to change"></div>
+      <div id="dc-glb-w" class="${c.auth_mode === 'global' ? '' : 'hidden'}">
+        <div class="tx-field"><label>Account Email</label><input id="dc-cfem" class="tx-inp mono" value="${esc(c.email || '')}"></div>
+        <div class="tx-field"><label>Global API Key</label><input id="dc-cfak" type="password" class="tx-inp mono" placeholder="Global API Key"></div>
+      </div>
+      <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:10px;">
+        <label class="tx-check-row" style="margin:0;"><span>CF Auto-Sync</span><input type="checkbox" id="dc-cfas" ${c.auto_sync ? 'checked' : ''}></label>
+        <input id="dc-cfint" type="number" class="tx-inp mono" value="${c.sync_interval_min || 60}" placeholder="Min">
+      </div>
       <label class="tx-check-row"><span>Enable ArvanCloud</span><input type="checkbox" id="dc-ar" ${c.arvan_enabled ? 'checked' : ''}></label>
       <div class="tx-field"><label>ArvanCloud API Key</label><input id="dc-art" type="password" class="tx-inp mono" placeholder="Apikey ..."></div>
       <button type="button" class="tx-btn sm pri" onclick="saveDnsCfg()">💾 ${esc(t('save'))}</button>
@@ -410,7 +520,13 @@ function openDnsCfgDrawer() {
 
 async function saveDnsCfg() {
   const r = await api('api/cloudflare/save', 'POST', {
-    provider: 'all', enabled: !!$('dc-cf')?.checked, auth_mode: 'token', api_token: $('dc-cft')?.value.trim() || '',
+    provider: 'all', enabled: !!$('dc-cf')?.checked,
+    auth_mode: $('dc-mode')?.value || 'token',
+    api_token: $('dc-cft')?.value.trim() || '',
+    email: $('dc-cfem')?.value.trim() || '',
+    api_key: $('dc-cfak')?.value.trim() || '',
+    auto_sync: !!$('dc-cfas')?.checked,
+    sync_interval_min: parseInt($('dc-cfint')?.value || '60', 10) || 60,
     arvan_enabled: !!$('dc-ar')?.checked, arvan_api_key: $('dc-art')?.value.trim() || ''
   });
   toast(r && r.ok ? '✔ Saved' : ((r && r.error) || 'Failed'), r && r.ok ? 'ok' : 'bad');
@@ -588,36 +704,66 @@ function openTerminalFor(srvId) {
 }
 
 window.refreshTermVault = async function () {
-  const r = await api('api/pro/scripts');
+  const [r, rh] = await Promise.all([api('api/pro/scripts'), api('api/terminal/hosts').catch(() => null)]);
   if (r && r.ok) OPS_UI.vaultScripts = r.scripts || [];
+  if (rh && rh.ok && Array.isArray(rh.hosts)) OPS_UI.customHosts = rh.hosts;
   if (TX.view === 'terminal') renderCurrentView();
 };
 
 window.renderTerminalView = function (root) {
   const tgtOpts = `
-    <option value="local" ${OPS_UI.termTarget === 'local' ? 'selected' : ''}>🖥️ Master Host (Local)</option>
-    <option value="fleet:all" ${OPS_UI.termTarget === 'fleet:all' ? 'selected' : ''}>🌐 Fleet Broadcast: All</option>
-    <option value="fleet:iran" ${OPS_UI.termTarget === 'fleet:iran' ? 'selected' : ''}>🇮🇷 Fleet Broadcast: Iran</option>
-    <option value="fleet:foreign" ${OPS_UI.termTarget === 'fleet:foreign' ? 'selected' : ''}>🌍 Fleet Broadcast: Foreign</option>
-    ${TX.servers.map(s => `<option value="${s.id}" ${OPS_UI.termTarget === String(s.id) ? 'selected' : ''}>${ccFlag(s.country_code)} ${esc(s.name)} (${esc(s.host)})</option>`).join('')}`;
+    <option value="local" ${OPS_UI.termTarget === 'local' ? 'selected' : ''}>[Master] Master Host (Local)</option>
+    <option value="fleet:all" ${OPS_UI.termTarget === 'fleet:all' ? 'selected' : ''}>[Fleet] Broadcast: All</option>
+    <option value="fleet:iran" ${OPS_UI.termTarget === 'fleet:iran' ? 'selected' : ''}>[Fleet] Broadcast: Iran</option>
+    <option value="fleet:foreign" ${OPS_UI.termTarget === 'fleet:foreign' ? 'selected' : ''}>[Fleet] Broadcast: Foreign</option>
+    ${TX.servers.map(s => `<option value="${s.id}" ${OPS_UI.termTarget === String(s.id) ? 'selected' : ''}>[${esc(s.country_code || (s.role === 'iran' ? 'IR' : 'FR'))}] ${esc(s.name)} (${esc(s.host)})</option>`).join('')}`;
   const isFleet = OPS_UI.termTarget.startsWith('fleet:');
 
   root.innerHTML = `
     <div class="tx-hdr">
       <div>
         <h2>${esc(t('v_terminal'))}</h2>
-        <div class="tx-sub">${isFa() ? 'شِل زنده WebSocket، اجرای دسته‌ای دستورات (Fleet)، فایل‌منیجر وب و خزانه اسکریپت' : 'Live WebSocket PTY Shell, Fleet Broadcast Exec, Web File Manager & Script Vault'}</div>
+        <div class="tx-sub">${isFa() ? 'شِل زنده WebSocket، اتصال سریع SSH سفارشی، اجرای دسته‌ای Fleet، انتقال فایل بین سرورها (S2S) و خزانه اسکریپت' : 'Live WebSocket PTY, Custom SSH Quick-Connect, Fleet Broadcast, S2S File Transfer & Script Vault'}</div>
       </div>
       <div class="tx-row">
-        <select id="tm-tgt" class="tx-sel" style="width:240px;" onchange="OPS_UI.termTarget=this.value; closePtyWS(); renderCurrentView();">${tgtOpts}</select>
+        <select id="tm-tgt" class="tx-sel" style="width:230px;" onchange="OPS_UI.termTarget=this.value; closePtyWS(); renderCurrentView();">${tgtOpts}</select>
         <div class="tx-tabs">
           <button type="button" class="tx-tab ${OPS_UI.termTab === 'pty' ? 'active' : ''}" onclick="OPS_UI.termTab='pty'; renderCurrentView();">Live PTY</button>
+          <button type="button" class="tx-tab ${OPS_UI.termTab === 'custom' ? 'active' : ''}" onclick="OPS_UI.termTab='custom'; renderCurrentView();">Custom SSH</button>
           <button type="button" class="tx-tab ${OPS_UI.termTab === 'exec' ? 'active' : ''}" onclick="OPS_UI.termTab='exec'; renderCurrentView();">Exec / Fleet</button>
-          <button type="button" class="tx-tab ${OPS_UI.termTab === 'files' ? 'active' : ''}" onclick="OPS_UI.termTab='files'; renderCurrentView(); fmListFiles();">Files</button>
+          <button type="button" class="tx-tab ${OPS_UI.termTab === 'files' ? 'active' : ''}" onclick="OPS_UI.termTab='files'; renderCurrentView(); fmListFiles();">Files & S2S</button>
           <button type="button" class="tx-tab ${OPS_UI.termTab === 'vault' ? 'active' : ''}" onclick="OPS_UI.termTab='vault'; renderCurrentView();">Vault (${OPS_UI.vaultScripts.length})</button>
         </div>
       </div>
     </div>
+
+    ${OPS_UI.termTab === 'custom' ? `
+      <div class="tx-grid-asymm">
+        <div class="tx-card">
+          <div class="tx-card-hdr"><b>🔌 ${isFa() ? 'اتصال سریع به هر سرور SSH دلخواه' : 'Quick-Connect Any External SSH Host'}</b></div>
+          <div style="display:grid; grid-template-columns:2fr 90px; gap:10px;">
+            <div class="tx-field"><label>Host / IP</label><input id="csh-h" class="tx-inp mono" placeholder="1.2.3.4"></div>
+            <div class="tx-field"><label>Port</label><input id="csh-p" type="number" class="tx-inp mono" value="22"></div>
+          </div>
+          <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
+            <div class="tx-field"><label>Username</label><input id="csh-u" class="tx-inp mono" value="root"></div>
+            <div class="tx-field"><label>Password</label><input id="csh-pw" type="password" class="tx-inp" placeholder="••••••••"></div>
+          </div>
+          <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
+            <label class="tx-check-row"><span>Route via Outbound Xray</span><input type="checkbox" id="csh-ob"></label>
+            <label class="tx-check-row"><span>Save Host Credentials</span><input type="checkbox" id="csh-sv" checked></label>
+          </div>
+          <button type="button" class="tx-btn sm pri" onclick="connectCustomSSHNow()">⚡ Connect Live PTY</button>
+        </div>
+        <div class="tx-card">
+          <div class="tx-card-hdr"><b>📌 ${isFa() ? 'هاست‌های SSH ذخیره‌شده' : 'Saved Custom Hosts'} (${OPS_UI.customHosts.length})</b></div>
+          ${OPS_UI.customHosts.map((h, i) => `
+            <div class="tx-between" style="padding:7px 0; border-bottom:1px solid var(--border); font-size:0.78rem;">
+              <div class="mono"><b>${esc(h.host)}</b>:${h.port || 22} <span style="color:var(--muted);">(${esc(h.username || 'root')})</span></div>
+              <button type="button" class="tx-btn xs pri" onclick="connectSavedCustomSSH(${i})">▶ Connect</button>
+            </div>`).join('') || `<div class="tx-sub">${esc(t('no_data'))}</div>`}
+        </div>
+      </div>` : ''}
 
     ${OPS_UI.termTab === 'pty' ? `
       <div class="tx-card">
@@ -660,6 +806,7 @@ window.renderTerminalView = function (root) {
           <button type="button" class="tx-btn sm pri" onclick="OPS_UI.fmPath=$('fm-dir').value; fmListFiles();">Go</button>
           <button type="button" class="tx-btn sm" onclick="fmCreateItem('mkdir')">+ Dir</button>
           <button type="button" class="tx-btn sm" onclick="fmCreateItem('file')">+ File</button>
+          <button type="button" class="tx-btn sm purple" onclick="openS2SFileCopyModal('')">⇄ S2S Copy</button>
           <label class="tx-btn sm ok" style="cursor:pointer;">Upload<input type="file" hidden onchange="fmUploadOne(this)"></label>
         </div>
         ${isFleet ? '<div class="tx-empty">Select a specific server or Master Host to browse files.</div>' : `
@@ -672,6 +819,7 @@ window.renderTerminalView = function (root) {
                 <span class="mono" style="cursor:pointer; font-weight:700;" onclick="const p=this.parentElement.dataset.path; ${isDir ? 'OPS_UI.fmPath=p; fmListFiles();' : 'fmReadEdit(p)'}">${isDir ? '📁' : '📄'} ${esc(it.name)}</span>
                 <div class="tx-row" style="gap:4px;">
                   <span class="mono" style="color:var(--muted); font-size:0.7rem;">${isDir ? '' : fmtBytes(it.size)}</span>
+                  ${!isDir ? `<button type="button" class="tx-btn xs purple" onclick="openS2SFileCopyModal(this.closest('.tx-fm-row').dataset.path)" title="Copy to another server">⇄</button>` : ''}
                   ${!isDir ? `<button type="button" class="tx-btn xs" onclick="const d=this.closest('.tx-fm-row').dataset; fmDownloadOne(d.path, d.name)">⬇</button>` : ''}
                   <button type="button" class="tx-btn xs bad" onclick="fmDeleteOne(this.closest('.tx-fm-row').dataset.path)">✕</button>
                 </div>
@@ -751,6 +899,81 @@ async function connectLivePTY() {
     if (OPS_UI.termWS === ws) OPS_UI.termWS = null;
     if ($('pty-st')) { $('pty-st').textContent = 'CLOSED'; $('pty-st').className = 'tx-pill bad'; }
   };
+}
+
+async function connectCustomSSHNow() {
+  const host = $('csh-h')?.value.trim();
+  if (!host) { toast('Host required', 'bad'); return; }
+  await openCustomSSHPty({
+    host, port: parseInt($('csh-p')?.value || '22', 10) || 22,
+    username: $('csh-u')?.value.trim() || 'root',
+    password: $('csh-pw')?.value || '',
+    use_outbound: !!$('csh-ob')?.checked, save_cred: !!$('csh-sv')?.checked
+  });
+}
+
+async function connectSavedCustomSSH(idx) {
+  const h = OPS_UI.customHosts[idx];
+  if (!h) return;
+  await openCustomSSHPty({
+    host: h.host, port: h.port || 22, username: h.username || 'root',
+    password: '', ssh_profile_id: h.ssh_profile_id || 0,
+    use_outbound: !!h.use_outbound, save_cred: true
+  });
+}
+
+async function openCustomSSHPty(cfg) {
+  const r = await api('api/ws-custom-ticket', 'POST', cfg, 25000);
+  if (!r || !r.ok || !r.ticket) { toast((r && r.error) || 'Failed to connect', 'bad'); return; }
+  closePtyWS();
+  OPS_UI.termTab = 'pty';
+  renderCurrentView();
+  const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
+  const base = location.pathname.replace(/\/[^/]*$/, '/');
+  OPS_UI.termSid = 'txc_' + Date.now().toString(36);
+  const ws = new WebSocket(`${proto}//${location.host}${base}api/custom/ws-term?ticket=${encodeURIComponent(r.ticket)}&sid=${OPS_UI.termSid}&cols=110&rows=28`);
+  OPS_UI.termWS = ws;
+  OPS_UI.termBuf = '';
+  ws.onopen = () => {
+    if ($('pty-st')) { $('pty-st').textContent = 'SSH: ' + cfg.host; $('pty-st').className = 'tx-pill ok'; }
+    $('pty-scr')?.focus();
+  };
+  ws.onmessage = ev => {
+    if (typeof ev.data === 'string') {
+      OPS_UI.termBuf = (OPS_UI.termBuf + ev.data).slice(-48000);
+      const scr = $('pty-scr');
+      if (scr) { scr.innerHTML = ansiToHtml(OPS_UI.termBuf); scr.scrollTop = scr.scrollHeight; }
+    }
+  };
+  ws.onclose = () => {
+    if (OPS_UI.termWS === ws) OPS_UI.termWS = null;
+    if ($('pty-st')) { $('pty-st').textContent = 'CLOSED'; $('pty-st').className = 'tx-pill bad'; }
+  };
+}
+
+function openS2SFileCopyModal(srcPath) {
+  const srvOpts = `<option value="local">Master Host (Local)</option>` + TX.servers.map(s => `<option value="${s.id}">${esc(s.name)} (${esc(s.host)})</option>`).join('');
+  openModal(isFa() ? '⇄ انتقال مستقیم فایل بین دو سرور (S2S Copy)' : '⇄ Server-to-Server File Transfer (S2S)', `
+    <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
+      <div class="tx-field"><label>Source Server</label><select id="s2s-src" class="tx-sel">${srvOpts}</select></div>
+      <div class="tx-field"><label>Destination Server</label><select id="s2s-dst" class="tx-sel">${srvOpts}</select></div>
+    </div>
+    <div class="tx-field"><label>Source File Path</label><input id="s2s-sp" class="tx-inp mono" value="${esc(srcPath || (OPS_UI.fmPath + '/'))}"></div>
+    <div class="tx-field"><label>Destination Path</label><input id="s2s-dp" class="tx-inp mono" value="${esc(srcPath || '/root/')}"></div>`,
+    `<button type="button" class="tx-btn sm" onclick="closeModal()">${esc(t('cancel'))}</button><button type="button" class="tx-btn sm pri" id="s2s-go" onclick="runS2SFileCopyNow()">⇄ Copy File</button>`);
+  if ($('s2s-src') && !OPS_UI.termTarget.startsWith('fleet:')) $('s2s-src').value = OPS_UI.termTarget;
+}
+
+async function runS2SFileCopyNow() {
+  const btn = $('s2s-go'); if (btn) btn.disabled = true;
+  try {
+    const r = await api('api/files/copy-between', 'POST', {
+      src_server: $('s2s-src').value, src_path: $('s2s-sp').value.trim(),
+      dst_server: $('s2s-dst').value, dst_path: $('s2s-dp').value.trim()
+    }, 60000);
+    toast((r && (r.message || r.error)) || 'Done', r && r.ok ? 'ok' : 'bad');
+    if (r && r.ok) closeModal();
+  } finally { if (btn) btn.disabled = false; }
 }
 
 function sendPTYKey(data) {
@@ -962,14 +1185,21 @@ async function saveOpsAlerts() {
   toast(r && r.ok ? '✔ Saved' : 'Failed', r && r.ok ? 'ok' : 'bad');
 }
 
-/* ════════════════════ 11. SETTINGS, SECURITY, TELEGRAM & UI SWITCHER ════════════════════ */
+/* ════════════════════ 11. SETTINGS, THEME STUDIO, SECURITY, TELEGRAM, PROFILES & PRO OPS ════════════════════ */
+window.openThemeStudio = function () {
+  OPS_UI.setTab = 'themes';
+  goView('settings');
+};
+
 window.fetchSettingsData = async function () {
-  const [rs, rt, rtg, rv, rp1, rp2, rca, rlic] = await Promise.all([
+  const [rs, rt, rtg, rv, rp1, rp2, rca, rlic, rtag, rqt] = await Promise.all([
     api('api/settings'), api('api/settings/tls'), api('api/telegram/status'),
     api('api/users/viewer'), api('api/profiles/ssh'), api('api/profiles/ports'),
-    api('api/cache/list'), api('api/license/status')
+    api('api/cache/list'), api('api/license/status'),
+    api('api/pro/tags').catch(() => null), api('api/pro/quotas').catch(() => null)
   ]);
   OPS_UI.panelCfg = (rs && rs.settings) || {};
+  TX.panelSettings = OPS_UI.panelCfg;
   OPS_UI.tlsCfg = rt || {};
   OPS_UI.tgStatus = rtg || {};
   OPS_UI.viewerCfg = rv || {};
@@ -977,24 +1207,165 @@ window.fetchSettingsData = async function () {
   OPS_UI.portProfs = (rp2 && rp2.profiles) || [];
   OPS_UI.cacheFiles = (rca && rca.items) || [];
   OPS_UI.licStatus = rlic || {};
+  if (rtag && rtag.ok && rtag.tags) TX.srvTags = rtag.tags;
+  if (rqt && rqt.ok && rqt.quotas) TX.srvQuotas = rqt.quotas;
   if (TX.view === 'settings') renderCurrentView();
 };
 
+function renderThemeStudioTab() {
+  const effPal = TX_PALETTES.find(p => p.id === TX.themePalette) || TX_PALETTES[0];
+  const curCols = TX.theme === 'dark' ? effPal.d : effPal.l;
+  const curAcc = TX.themeAccent || curCols[2];
+  const curAcc2 = TX.themeAccent2 || curCols[3];
+  const hiddenSet = new Set(TX.navHidden || []);
+  const allNavItems = [];
+  NAV_GROUPS.forEach(g => g.items.forEach(it => {
+    if (it.id !== 'dashboard' && it.id !== 'settings') allNavItems.push(it);
+  }));
+
+  return `
+    <div class="tx-card" style="margin-bottom:14px;">
+      <div class="tx-card-hdr">
+        <div class="tx-card-title">${ic('palette', 16)}<span>${isFa() ? 'استودیوی تم و ظاهر (Auto / Dark / Light + نئون و استایل‌ها)' : 'Theme Studio (Auto / Dark / Light + Neon & Styles)'}</span></div>
+        <div class="tx-row" style="gap:6px;">
+          <button type="button" class="tx-btn xs" onclick="exportTestThemeJson()">⬇ ${isFa() ? 'خروجی JSON' : 'Export'}</button>
+          <label class="tx-btn xs" style="cursor:pointer;">⬆ ${isFa() ? 'ورودی JSON' : 'Import'}<input type="file" accept=".json" hidden onchange="importTestThemeJson(this)"></label>
+          <button type="button" class="tx-btn xs warn" onclick="resetTestTheme()">↺ ${isFa() ? 'بازنشانی' : 'Reset'}</button>
+        </div>
+      </div>
+
+      <div style="display:grid; grid-template-columns:1fr auto; gap:12px; align-items:center; margin-bottom:16px; flex-wrap:wrap;">
+        <div class="tx-mode-seg" style="max-width:340px;">
+          <button type="button" class="tx-mode-btn ${TX.themeMode === 'auto' ? 'active' : ''}" onclick="setThemeMode('auto')">${ic('monitor', 14)}<span>${isFa() ? 'خودکار (Auto)' : 'Auto (OS)'}</span></button>
+          <button type="button" class="tx-mode-btn ${TX.themeMode === 'dark' ? 'active' : ''}" onclick="setThemeMode('dark')">${ic('moon', 14)}<span>${isFa() ? 'تیره (Dark)' : 'Dark'}</span></button>
+          <button type="button" class="tx-mode-btn ${TX.themeMode === 'light' ? 'active' : ''}" onclick="setThemeMode('light')">${ic('sun', 14)}<span>${isFa() ? 'روشن (Light)' : 'Light'}</span></button>
+        </div>
+        <div class="tx-row" style="gap:8px;">
+          <button type="button" class="tx-btn sm ${TX.ecoMode ? 'ok' : ''}" onclick="toggleEcoMode()">⚡ ${isFa() ? 'حالت اکو (کم‌مصرف)' : 'Eco Mode'}: ${TX.ecoMode ? 'ON' : 'OFF'}</button>
+          <button type="button" class="tx-btn sm ${TX.railCompact ? 'sky' : ''}" onclick="toggleRail(); renderCurrentView();">${ic('sidebar', 14)}<span>${isFa() ? 'سایدبار فشرده' : 'Compact Sidebar'}</span></button>
+        </div>
+      </div>
+
+      <div style="font-size:0.76rem; font-weight:800; color:var(--text-2); margin-bottom:8px;">${isFa() ? '۱. خانواده و استایل رابط کاربری' : '1. Visual Theme Family'}</div>
+      <div class="tx-style-grid" style="margin-bottom:16px;">
+        ${TX_STYLES.map(st => `
+          <button type="button" class="tx-style-card ${TX.themeStyle === st.id ? 'active' : ''}" onclick="setThemeStyle('${st.id}')">
+            <div class="tx-style-pv" style="background:${st.bg}; ${st.id === 'neon' ? `box-shadow:inset 0 0 18px ${st.acc}44; border-color:${st.acc};` : ''}">
+              <i style="width:45%; background:${st.acc}; ${st.id === 'neon' || st.id === 'cyber' ? `box-shadow:0 0 8px ${st.acc};` : ''}"></i>
+              <i style="width:28%; background:${st.acc2};"></i>
+            </div>
+            <strong style="font-size:0.82rem;">${esc(isFa() ? st.fa : st.en)}</strong>
+            <span style="font-size:0.69rem; color:var(--muted);">${esc(isFa() ? st.descFa : st.descEn)}</span>
+          </button>`).join('')}
+      </div>
+
+      <div style="font-size:0.76rem; font-weight:800; color:var(--text-2); margin-bottom:8px;">${isFa() ? '۲. پالت‌های رنگی آماده (۱۵ پالت)' : '2. Curated Color Palettes (15 Presets)'}</div>
+      <div class="tx-pal-grid" style="margin-bottom:16px;">
+        ${TX_PALETTES.map(p => {
+          const c = TX.theme === 'dark' ? p.d : p.l;
+          return `<button type="button" class="tx-pal-chip ${TX.themePalette === p.id ? 'active' : ''}" onclick="setThemePalette('${p.id}')">
+            <span class="tx-pal-dots"><i style="background:${c[0]};"></i><i style="background:${c[2]};"></i><i style="background:${c[3]};"></i></span>
+            <span>${esc(isFa() ? p.fa : p.en)}</span>
+          </button>`;
+        }).join('')}
+      </div>
+
+      <div style="font-size:0.76rem; font-weight:800; color:var(--text-2); margin-bottom:8px;">${isFa() ? '۳. شخصی‌سازی دقیق (رنگ اکسنت، پس‌زمینه و گردی کارت)' : '3. Fine-Tuning (Custom Accents, Background & Radius)'}</div>
+      <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(175px, 1fr)); gap:10px;">
+        <div class="tx-field"><label>${isFa() ? 'رنگ اکسنت اصلی' : 'Primary Accent'}</label>
+          <input type="color" class="tx-inp" style="height:38px; padding:3px 6px;" value="${esc(curAcc)}" oninput="setCustomAccent(1, this.value)">
+        </div>
+        <div class="tx-field"><label>${isFa() ? 'رنگ اکسنت دوم' : 'Secondary Accent'}</label>
+          <input type="color" class="tx-inp" style="height:38px; padding:3px 6px;" value="${esc(curAcc2)}" oninput="setCustomAccent(2, this.value)">
+        </div>
+        <div class="tx-field"><label>${isFa() ? 'الگوی پس‌زمینه' : 'Background Pattern'}</label>
+          <select class="tx-sel" onchange="setThemeBg(this.value)">
+            ${[['auto', isFa() ? 'پیش‌فرض استایل' : 'Style Default'], ['solid', isFa() ? 'ساده (Solid)' : 'Solid'], ['aurora', isFa() ? 'شفق (Aurora)' : 'Aurora Glow'], ['mesh', isFa() ? 'مش گرادیان (Mesh)' : 'Mesh Gradient'], ['grid', isFa() ? 'شبکه سایبری (Grid)' : 'Cyber Grid'], ['dots', isFa() ? 'نقطه‌ای (Dots)' : 'Dot Matrix']].map(([v, l]) => `<option value="${v}" ${TX.themeBg === v ? 'selected' : ''}>${esc(l)}</option>`).join('')}
+          </select>
+        </div>
+        <div class="tx-field"><label>${isFa() ? 'گردی گوشه کارت‌ها' : 'Card Radius'} (${TX.themeRadius || 'Auto'}px)</label>
+          <input type="range" min="0" max="26" value="${TX.themeRadius || 0}" style="width:100%; accent-color:var(--accent);" oninput="setThemeRadius(this.value)">
+        </div>
+      </div>
+    </div>
+
+    <div class="tx-card">
+      <div class="tx-card-hdr">
+        <div class="tx-card-title">${ic('sidebar', 16)}<span>${isFa() ? 'مدیریت نمایش بخش‌های منوی کناری' : 'Sidebar Navigation Visibility'}</span></div>
+        <button type="button" class="tx-btn xs" onclick="TX.navHidden=[]; ls.set('mc_test_nav_hide','[]'); renderNav(); renderCurrentView();">↻ ${isFa() ? 'نمایش همه' : 'Show All'}</button>
+      </div>
+      <div style="display:grid; grid-template-columns:repeat(auto-fill, minmax(210px, 1fr)); gap:8px;">
+        ${allNavItems.map(it => `
+          <label class="tx-check-row" style="margin:0;">
+            <span style="display:inline-flex; align-items:center; gap:7px;">${ic(it.ico, 15)}<span>${esc(t(it.lblKey))}</span></span>
+            <input type="checkbox" ${!hiddenSet.has(it.id) ? 'checked' : ''} onchange="toggleTestNavItem('${it.id}', this.checked)">
+          </label>`).join('')}
+      </div>
+    </div>`;
+}
+
+function toggleTestNavItem(id, visible) {
+  const set = new Set(TX.navHidden || []);
+  if (visible) set.delete(id); else set.add(id);
+  TX.navHidden = Array.from(set);
+  ls.set('mc_test_nav_hide', JSON.stringify(TX.navHidden));
+  renderNav();
+}
+
+function exportTestThemeJson() {
+  const data = {
+    mode: TX.themeMode, style: TX.themeStyle, palette: TX.themePalette,
+    bg: TX.themeBg, radius: TX.themeRadius, accent: TX.themeAccent, accent2: TX.themeAccent2, eco: TX.ecoMode
+  };
+  const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a'); a.href = url; a.download = 'mcontrol-test-theme.json';
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 2000);
+}
+
+function importTestThemeJson(inp) {
+  if (!inp.files || !inp.files[0]) return;
+  const r = new FileReader();
+  r.onload = () => {
+    try {
+      const d = JSON.parse(String(r.result || '{}'));
+      if (d.mode) TX.themeMode = d.mode;
+      if (d.style) TX.themeStyle = d.style;
+      if (d.palette) TX.themePalette = d.palette;
+      if (d.bg) TX.themeBg = d.bg;
+      if (Number.isFinite(d.radius)) TX.themeRadius = d.radius;
+      TX.themeAccent = d.accent || '';
+      TX.themeAccent2 = d.accent2 || '';
+      TX.ecoMode = !!d.eco;
+      applyTheme();
+      persistThemePrefs(true);
+      toast('✔ Theme imported', 'ok');
+      renderCurrentView();
+    } catch (e) { toast('Invalid theme JSON', 'bad'); }
+  };
+  r.readAsText(inp.files[0]);
+  inp.value = '';
+}
+
 window.renderSettingsView = function (root) {
-  const s = OPS_UI.panelCfg || {}, tg = (OPS_UI.tgStatus && OPS_UI.tgStatus.config) || {}, vw = OPS_UI.viewerCfg || {}, lic = OPS_UI.licStatus || {};
+  const s = OPS_UI.panelCfg || {}, tls = OPS_UI.tlsCfg || {}, tg = (OPS_UI.tgStatus && OPS_UI.tgStatus.config) || {}, vw = OPS_UI.viewerCfg || {}, lic = (OPS_UI.licStatus && OPS_UI.licStatus.license) || OPS_UI.licStatus || {};
+  const isHttps = !!(tls.enabled || tls.https);
   root.innerHTML = `
     <div class="tx-hdr">
       <div>
         <h2>${esc(t('v_settings'))}</h2>
-        <div class="tx-sub">${isFa() ? 'تغییر رابط کاربری، امنیت و TLS، ربات تلگرام، پروفایل‌ها، بکاپ و بروزرسانی' : 'Interface mode switcher, TLS/2FA security, Telegram bot, profiles, backup & updates'}</div>
+        <div class="tx-sub">${isFa() ? 'استودیوی تم (نئون/خودکار)، آدرس و TLS، منابع دانلود، 2FA و امنیت، ربات تلگرام، پروفایل‌ها، بکاپ، لایسنس و ابزارهای Pro' : 'Theme Studio (Neon/Auto), Identity & TLS, Sources, 2FA/RBAC, Telegram Bot, Profiles, Backup, License & Pro Ops'}</div>
       </div>
       <div class="tx-tabs">
         ${[
           ['general', isFa() ? 'عمومی و TLS' : 'General & TLS'],
-          ['security', isFa() ? 'امنیت و RBAC' : 'Security & RBAC'],
+          ['themes', isFa() ? '🎨 تم و نئون' : '🎨 Themes & Neon'],
+          ['security', isFa() ? 'امنیت و 2FA' : 'Security & 2FA'],
           ['telegram', 'Telegram Bot'],
           ['profiles', isFa() ? 'پروفایل و کش' : 'Profiles & Cache'],
-          ['system', isFa() ? 'بکاپ، لایسنس و آپدیت' : 'Backup & Updates']
+          ['system', isFa() ? 'بکاپ، لایسنس و آپدیت' : 'Backup & Updates'],
+          ['pro', isFa() ? 'ابزارهای Pro' : 'Pro Ops']
         ].map(([id, l]) => `<button type="button" class="tx-tab ${OPS_UI.setTab === id ? 'active' : ''}" onclick="OPS_UI.setTab='${id}'; renderCurrentView();">${esc(l)}</button>`).join('')}
       </div>
     </div>
@@ -1004,7 +1375,7 @@ window.renderSettingsView = function (root) {
       <div class="tx-between" style="flex-wrap:wrap; gap:12px;">
         <div>
           <strong style="color:var(--accent);">${isFa() ? 'انتخاب ظاهر و رابط کاربری پنل' : 'Panel Interface Mode'}</strong>
-          <div class="tx-sub">${isFa() ? 'هم‌اکنون روی رابط جدید «تست» هستید. هر زمان می‌توانید با یک کلیک به نسخه کامل یا موبایل برگردید.' : 'Currently running the new "Test" NOC interface. Switch anytime cleanly.'}</div>
+          <div class="tx-sub">${isFa() ? 'هم‌اکنون روی رابط جدید «تست» با تمام قابلیت‌های نسخه پیشرفته هستید.' : 'Running the upgraded "Test" NOC interface with full Advanced parity.'}</div>
         </div>
         <div class="tx-row">
           <button type="button" class="tx-btn sm pri" disabled>🧪 ${esc(t('sw_test'))} ✔</button>
@@ -1014,103 +1385,416 @@ window.renderSettingsView = function (root) {
       </div>
     </div>
 
+    ${OPS_UI.setTab === 'themes' ? renderThemeStudioTab() : ''}
+
     ${OPS_UI.setTab === 'general' ? `
-      <div class="tx-grid-2">
+      <div class="tx-grid-2" style="margin-bottom:14px;">
         <div class="tx-card">
-          <div class="tx-card-hdr"><b>${isFa() ? 'آدرس، پورت و نام پنل' : 'Panel Identity & Network Binding'}</b></div>
-          <div class="tx-field"><label>Panel Name</label><div class="tx-row" style="flex-wrap:nowrap;"><input id="st-pname" class="tx-inp" value="${esc(TX.panelName)}"><button type="button" class="tx-btn sm pri" onclick="savePanelName()">${esc(t('save'))}</button></div></div>
+          <div class="tx-card-hdr"><b>${isFa() ? 'آدرس، پورت، مسیر مخفی و نام پنل' : 'Panel Identity & Network Binding'}</b></div>
+          <div class="tx-field"><label>${isFa() ? 'نام نمایشی پنل' : 'Panel Display Name'}</label>
+            <div class="tx-row" style="flex-wrap:nowrap;">
+              <input id="st-pname" class="tx-inp" value="${esc(s.panel_name || TX.panelName)}">
+              <button type="button" class="tx-btn sm pri" onclick="savePanelName()">${esc(t('save'))}</button>
+            </div>
+          </div>
           <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
-            <div class="tx-field"><label>Port</label><input id="st-port" type="number" class="tx-inp mono" value="${esc(s.panel_port || s.port || '')}"></div>
-            <div class="tx-field"><label>Web Path</label><input id="st-path" class="tx-inp mono" value="${esc(s.web_path || '')}"></div>
+            <div class="tx-field"><label>${isFa() ? 'پورت پنل' : 'Panel Port'}</label><input id="st-port" type="number" class="tx-inp mono" value="${esc(s.panel_port || s.port || '')}"></div>
+            <div class="tx-field"><label>${isFa() ? 'دامنه شنود (اختیاری)' : 'Listen Domain'}</label><input id="st-dom" class="tx-inp mono" value="${esc(s.listen_domain || '')}" placeholder="panel.example.com"></div>
           </div>
-          <div class="tx-field"><label>Listen Domain</label><input id="st-dom" class="tx-inp mono" value="${esc(s.listen_domain || '')}"></div>
-          <label class="tx-check-row"><span>Strict Domain Only</span><input type="checkbox" id="st-sdom" ${s.strict_domain ? 'checked' : ''}></label>
-          <button type="button" class="tx-btn sm pri" onclick="savePanelAddress()">💾 Save Address & Restart</button>
+          <div class="tx-field"><label>${isFa() ? 'مسیر مخفی وب (ضد پروب)' : 'Secret Web Path (Anti-Probing)'}</label>
+            <div class="tx-row" style="flex-wrap:nowrap;">
+              <input id="st-path" class="tx-inp mono" value="${esc(s.web_path || '')}" placeholder="mc_a8f9k2x1">
+              <button type="button" class="tx-btn sm" onclick="$('st-path').value='mc_'+Math.random().toString(36).slice(2,10)">🎲</button>
+            </div>
+          </div>
+          <label class="tx-check-row"><span>${isFa() ? 'حالت دامنه سخت‌گیرانه (مسدودسازی IP مستقیم)' : 'Strict Domain Mode (block raw IP access)'}</span><input type="checkbox" id="st-sdom" ${s.strict_domain ? 'checked' : ''}></label>
+          <button type="button" class="tx-btn sm pri" onclick="savePanelAddress()">💾 ${isFa() ? 'ذخیره آدرس و ریستارت پنل' : 'Save Address & Restart'}</button>
         </div>
+
         <div class="tx-card">
-          <div class="tx-card-hdr"><b>🔐 Panel SSL / TLS</b></div>
-          <div class="tx-field"><label>Domain for ACME TLS</label><input id="st-acmedom" class="tx-inp mono" placeholder="panel.example.com"></div>
-          <div class="tx-field"><label>Email</label><input id="st-acmeem" class="tx-inp" placeholder="admin@example.com"></div>
-          <div class="tx-row">
-            <button type="button" class="tx-btn sm pri" onclick="issuePanelACME()">🔐 Issue ACME SSL</button>
-            <button type="button" class="tx-btn sm" onclick="api('api/settings/tls','POST',{mode:'selfsigned',host:location.hostname}).then(r=>toast(r&&r.ok?'✔ Self-signed set':'Failed',r&&r.ok?'ok':'bad'))">Self-Signed</button>
-            <button type="button" class="tx-btn xs bad" onclick="api('api/settings/tls','DELETE').then(r=>toast(r&&r.ok?'Removed':'Err'))">Remove</button>
+          <div class="tx-card-hdr"><b>🔐 ${isFa() ? 'گواهی SSL و HTTPS پنل' : 'Panel SSL / HTTPS'}</b>
+            <span class="tx-pill ${isHttps ? 'ok' : 'warn'} mono">${isHttps ? 'HTTPS ACTIVE' : 'HTTP'}</span>
           </div>
+          <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
+            <div class="tx-field"><label>Domain (Let's Encrypt)</label><input id="st-acmedom" class="tx-inp mono" value="${esc(s.listen_domain || '')}" placeholder="panel.example.com"></div>
+            <div class="tx-field"><label>Email (Optional)</label><input id="st-acmeem" class="tx-inp" placeholder="admin@example.com"></div>
+          </div>
+          <div class="tx-row" style="margin-bottom:12px;">
+            <button type="button" class="tx-btn sm pri" onclick="issuePanelACME()">🔐 ${isFa() ? 'صدور رایگان ACME' : 'Issue Free ACME SSL'}</button>
+            <button type="button" class="tx-btn sm" onclick="api('api/settings/tls','POST',{mode:'selfsigned',host:location.hostname}).then(r=>toast(r&&r.ok?'✔ Self-signed set':'Failed',r&&r.ok?'ok':'bad'))">Self-Signed</button>
+            ${isHttps ? `<button type="button" class="tx-btn xs bad" onclick="if(confirm('Disable HTTPS?')) api('api/settings/tls','DELETE').then(r=>{toast(r&&r.ok?'Removed':'Err'); if(r&&r.ok) setTimeout(()=>location.href='http://'+location.host+location.pathname,2500);})">Disable HTTPS</button>` : ''}
+          </div>
+          <details>
+            <summary style="cursor:pointer; font-size:0.78rem; color:var(--accent); font-weight:700;">${isFa() ? 'آپلود / ورود دستی گواهی سفارشی (tls.crt و tls.key)' : 'Manual Custom Certificate (tls.crt & tls.key PEM)'}</summary>
+            <div style="padding-top:10px;">
+              <div class="tx-field"><label>Certificate PEM (tls.crt) <label class="tx-btn xs" style="cursor:pointer; margin-inline-start:6px;">📂 .crt<input type="file" accept=".crt,.pem,.cer" hidden onchange="readTextFileInto(this,'st-tlscert')"></label></label>
+                <textarea id="st-tlscert" class="tx-ta mono" style="min-height:60px;" placeholder="-----BEGIN CERTIFICATE-----"></textarea>
+              </div>
+              <div class="tx-field"><label>Private Key PEM (tls.key) <label class="tx-btn xs" style="cursor:pointer; margin-inline-start:6px;">📂 .key<input type="file" accept=".key,.pem" hidden onchange="readTextFileInto(this,'st-tlskey')"></label></label>
+                <textarea id="st-tlskey" class="tx-ta mono" style="min-height:60px;" placeholder="-----BEGIN PRIVATE KEY-----"></textarea>
+              </div>
+              <button type="button" class="tx-btn sm ok" onclick="saveCustomPanelTLS()">💾 Save Custom SSL & Restart</button>
+            </div>
+          </details>
         </div>
+      </div>
+
+      <div class="tx-card">
+        <div class="tx-card-hdr">
+          <b>🌐 ${isFa() ? 'منابع دانلود موتورهای تانل و پنل' : 'Tunnel Engines & Panel Download Sources'}</b>
+          <button type="button" class="tx-btn xs" onclick="masterLogsModal()">📜 ${isFa() ? 'لاگ زنده سرویس پنل' : 'Live Panel Logs'}</button>
+        </div>
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
+          <div class="tx-field"><label>Tunnel Engines GitHub URL</label><input id="src-gh" class="tx-inp mono" value="${esc(s.github_repo_url || '')}"></div>
+          <div class="tx-field"><label>Tunnel Engines Iran Mirror URL</label><input id="src-ir" class="tx-inp mono" value="${esc(s.iran_mirror_url || '')}"></div>
+          <div class="tx-field"><label>Panel GitHub Releases URL</label><input id="src-pgh" class="tx-inp mono" value="${esc(s.panel_github_url || '')}"></div>
+          <div class="tx-field"><label>Panel Iran Mirror URL</label><input id="src-pir" class="tx-inp mono" value="${esc(s.panel_mirror_url || '')}"></div>
+          <div class="tx-field"><label>Agent Service Name</label><input id="src-svc" class="tx-inp mono" value="${esc(s.service_name || 'mcontrol-agent')}"></div>
+          <div class="tx-field"><label>${isFa() ? 'پروب خودکار هر N دقیقه (۰=خاموش)' : 'Auto-probe every N minutes (0=off)'}</label><input id="src-prb" type="number" class="tx-inp mono" value="${esc(s.probe_interval || 0)}"></div>
+        </div>
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
+          <label class="tx-check-row"><span>${isFa() ? 'فعال‌سازی بیلدهای بتای روزانه (Rolling Beta)' : 'Enable Rolling Beta Builds'}</span><input type="checkbox" id="src-beta" ${s.beta_builds ? 'checked' : ''}></label>
+          <label class="tx-check-row"><span>${isFa() ? 'اجازه آپدیت بدون فایل .sha256' : 'Allow unverified updates (no .sha256)'}</span><input type="checkbox" id="src-unv" ${s.allow_unverified ? 'checked' : ''}></label>
+        </div>
+        <button type="button" class="tx-btn sm pri" onclick="savePanelSources()">💾 ${isFa() ? 'ذخیره تنظیمات منابع' : 'Save Source Settings'}</button>
       </div>` : ''}
 
     ${OPS_UI.setTab === 'security' ? `
       <div class="tx-grid-2">
         <div class="tx-card">
-          <div class="tx-card-hdr"><b>${isFa() ? 'تغییر رمز عبور' : 'Change Admin Password'}</b></div>
-          <div class="tx-field"><label>Current Password</label><input id="pw-cur" type="password" class="tx-inp"></div>
-          <div class="tx-field"><label>New Password (min 8 chars)</label><input id="pw-new" type="password" class="tx-inp"></div>
-          <button type="button" class="tx-btn sm warn" onclick="changeAdminPass()">Update Password</button>
-        </div>
-        <div class="tx-card">
-          <div class="tx-card-hdr"><b>Viewer / Operator Limited Account</b></div>
-          <label class="tx-check-row"><span>Enable Limited Account</span><input type="checkbox" id="vw-en" ${vw.enabled ? 'checked' : ''}></label>
-          <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
-            <div class="tx-field"><label>Role</label><select id="vw-role" class="tx-sel"><option value="viewer" ${vw.role === 'viewer' ? 'selected' : ''}>Viewer</option><option value="operator" ${vw.role === 'operator' ? 'selected' : ''}>Operator</option></select></div>
-            <div class="tx-field"><label>Username</label><input id="vw-user" class="tx-inp mono" value="${esc(vw.username || '')}"></div>
+          <div class="tx-card-hdr"><b>🔐 ${isFa() ? 'نام کاربری مدیر و تایید دو مرحله‌ای (2FA / TOTP)' : 'Admin Credentials & Two-Factor Auth (2FA)'}</b></div>
+          <div class="tx-field"><label>${isFa() ? 'نام کاربری مدیر' : 'Admin Username'}</label><input id="sec-uname" class="tx-inp mono" value="${esc(s.admin_username || 'admin')}"></div>
+          <label class="tx-check-row"><span>${isFa() ? 'فعال‌سازی احراز هویت دو مرحله‌ای (2FA / TOTP)' : 'Enable Two-Factor Authentication (2FA)'}</span><input type="checkbox" id="sec-2fa-en" ${s.twofa_enabled ? 'checked' : ''}></label>
+          <div class="tx-kv"><span>${isFa() ? 'کلید مخفی 2FA' : '2FA TOTP Secret Key'}</span><span id="sec-2fa-sec" class="mono" style="cursor:pointer; color:var(--accent);" data-copy="${esc(s.twofa_secret || '')}" data-copy-lbl="2FA Secret">${esc(s.twofa_secret || '---')}</span></div>
+          <button type="button" class="tx-btn sm pri" onclick="saveAdminSecurity2FA()">💾 ${isFa() ? 'ذخیره امنیت و 2FA' : 'Save Security & 2FA'}</button>
+          <div style="margin-top:14px; padding-top:12px; border-top:1px solid var(--border);">
+            <strong style="font-size:0.84rem; display:block; margin-bottom:8px;">${isFa() ? 'تغییر رمز عبور مدیر' : 'Change Admin Password'}</strong>
+            <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
+              <div class="tx-field"><label>${isFa() ? 'رمز فعلی' : 'Current Password'}</label><input id="pw-cur" type="password" class="tx-inp"></div>
+              <div class="tx-field"><label>${isFa() ? 'رمز جدید (حداقل ۸ کاراکتر)' : 'New Password (min 8)'}</label><input id="pw-new" type="password" class="tx-inp"></div>
+            </div>
+            <button type="button" class="tx-btn sm warn" onclick="changeAdminPass()">${isFa() ? 'بروزرسانی رمز عبور' : 'Update Password'}</button>
           </div>
-          <div class="tx-field"><label>Password</label><input id="vw-pass" type="password" class="tx-inp"></div>
-          <button type="button" class="tx-btn sm pri" onclick="saveViewerAcc()">${esc(t('save'))}</button>
+        </div>
+
+        <div class="tx-card">
+          <div class="tx-card-hdr"><b>👁️ ${isFa() ? 'حساب محدود Viewer / Operator (RBAC)' : 'Viewer / Operator Limited Account (RBAC)'}</b></div>
+          <div class="tx-sub" style="margin-bottom:10px;">${isFa() ? 'حساب فقط-خواندنی (Viewer) یا اپراتور محدود (Operator) برای همکاران بدون دسترسی کامل.' : 'Create a read-only Viewer or restricted Operator account.'}</div>
+          <label class="tx-check-row"><span>${isFa() ? 'فعال‌سازی حساب محدود' : 'Enable Limited Account'}</span><input type="checkbox" id="vw-en" ${vw.enabled ? 'checked' : ''}></label>
+          <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
+            <div class="tx-field"><label>Role</label><select id="vw-role" class="tx-sel"><option value="viewer" ${vw.role === 'viewer' ? 'selected' : ''}>Viewer (Read-Only)</option><option value="operator" ${vw.role === 'operator' ? 'selected' : ''}>Operator (Restart/Ping/Rotate)</option></select></div>
+            <div class="tx-field"><label>Username</label><input id="vw-user" class="tx-inp mono" value="${esc(vw.username || '')}" placeholder="viewer"></div>
+          </div>
+          <div class="tx-field"><label>${isFa() ? 'رمز عبور (برای حفظ قبلی خالی بگذارید)' : 'Password (leave blank to keep)'}</label><input id="vw-pass" type="password" class="tx-inp" placeholder="••••••••"></div>
+          <button type="button" class="tx-btn sm pri" onclick="saveViewerAcc()">💾 ${esc(t('save'))}</button>
         </div>
       </div>` : ''}
 
     ${OPS_UI.setTab === 'telegram' ? `
-      <div class="tx-card">
-        <div class="tx-card-hdr"><b>🤖 Telegram Management Bot</b><span class="tx-pill ${OPS_UI.tgStatus.connected ? 'ok' : ''} mono">${OPS_UI.tgStatus.connected ? ('@' + (OPS_UI.tgStatus.bot_username || 'CONNECTED')) : 'OFF'}</span></div>
-        <label class="tx-check-row"><span>Enable Telegram Bot</span><input type="checkbox" id="tg-en" ${tg.enabled ? 'checked' : ''}></label>
-        <div style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:10px;">
-          <div class="tx-field"><label>Bot Token</label><input id="tg-tok" class="tx-inp mono" value="${esc(tg.bot_token || '')}"></div>
-          <div class="tx-field"><label>Admin IDs</label><input id="tg-adm" class="tx-inp mono" value="${esc(tg.admin_ids || '')}"></div>
-          <div class="tx-field"><label>Backup Chat ID</label><input id="tg-bkid" class="tx-inp mono" value="${esc(tg.backup_chat_id || '')}"></div>
+      <div class="tx-grid-2">
+        <div class="tx-card">
+          <div class="tx-card-hdr"><b>🤖 ${isFa() ? 'اتصال ربات تلگرام و ادمین‌ها' : 'Telegram Bot Credentials'}</b>
+            <span class="tx-pill ${OPS_UI.tgStatus.connected ? 'ok' : ''} mono">${OPS_UI.tgStatus.connected ? ('@' + (OPS_UI.tgStatus.bot_username || 'CONNECTED')) : 'DISCONNECTED'}</span>
+          </div>
+          <label class="tx-check-row"><span>${isFa() ? 'فعال‌سازی ربات تلگرام' : 'Enable Telegram Bot'}</span><input type="checkbox" id="tg-en" ${tg.enabled ? 'checked' : ''}></label>
+          <div class="tx-field"><label>Bot Token (@BotFather)</label><input id="tg-tok" type="password" class="tx-inp mono" value="${esc(tg.bot_token || '')}" placeholder="123456:AAH..."></div>
+          <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
+            <div class="tx-field"><label>Admin Chat IDs (comma-separated)</label><input id="tg-adm" class="tx-inp mono" value="${esc(tg.admin_ids || '')}"></div>
+            <div class="tx-field"><label>Backup Channel / Chat ID</label><input id="tg-bkid" class="tx-inp mono" value="${esc(tg.backup_chat_id || '')}"></div>
+          </div>
+          <div class="tx-row">
+            <button type="button" class="tx-btn sm pri" onclick="saveTgCfg()">💾 ${isFa() ? 'ذخیره و اتصال' : 'Save & Connect'}</button>
+            <button type="button" class="tx-btn sm warn" onclick="api('api/telegram/test','POST').then(r=>toast(r&&r.ok?'✔ Sent':'Failed',r&&r.ok?'ok':'bad'))">Test Message</button>
+          </div>
         </div>
-        <div class="tx-row">
-          <button type="button" class="tx-btn sm pri" onclick="saveTgCfg()">💾 ${esc(t('save'))}</button>
-          <button type="button" class="tx-btn sm warn" onclick="api('api/telegram/test','POST').then(r=>toast(r&&r.ok?'✔ Sent':'Failed',r&&r.ok?'ok':'bad'))">Test Alert</button>
-          <button type="button" class="tx-btn sm ok" onclick="api('api/telegram/backup','POST',{},60000).then(r=>toast(r&&r.ok?'✔ Backup sent':'Failed',r&&r.ok?'ok':'bad'))">Send Backup</button>
+
+        <div class="tx-card">
+          <div class="tx-card-hdr"><b>📦 ${isFa() ? 'بکاپ خودکار، هشدار هوشمند و گزارش روزانه' : 'Auto-Backuper, Smart Alerts & Daily Digest'}</b>
+            <span class="tx-pill ok mono">${esc(OPS_UI.tgStatus.last_backup || 'Never')}</span>
+          </div>
+          <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
+            <div class="tx-field"><label>${isFa() ? 'بازه بکاپ خودکار' : 'Auto-Backup Interval'}</label>
+              <select id="tg-bkhrs" class="tx-sel">
+                ${[[0, 'Off (Manual)'], [6, 'Every 6 Hours'], [12, 'Every 12 Hours'], [24, 'Every 24 Hours'], [48, 'Every 48 Hours']].map(([v, l]) => `<option value="${v}" ${+(tg.auto_backup_hours || 0) === v ? 'selected' : ''}>${l}</option>`).join('')}
+              </select>
+            </div>
+            <div class="tx-field"><label>${isFa() ? 'ساعت گزارش روزانه (IRST 0-23)' : 'Daily Digest Hour (IRST 0-23)'}</label>
+              <input id="tg-dhr" type="number" min="0" max="23" class="tx-inp mono" value="${tg.digest_hour || 0}">
+            </div>
+          </div>
+          <label class="tx-check-row"><span>${isFa() ? 'بکاپ خودکار قبل از آپدیت پنل' : 'Auto-backup before Panel Updates'}</span><input type="checkbox" id="tg-bkupd" ${tg.backup_before_update !== false ? 'checked' : ''}></label>
+          <label class="tx-check-row"><span>${isFa() ? 'هشدار آفلاین شدن و مصرف بالای سرورها (>90%)' : 'Server Offline & High Resource Alerts'}</span><input type="checkbox" id="tg-alsrv" ${tg.alert_servers !== false ? 'checked' : ''}></label>
+          <label class="tx-check-row"><span>${isFa() ? 'هشدار قطعی تانل‌ها (همراه با دکمه ریستارت)' : 'Tunnel Down Alerts (with Restart buttons)'}</span><input type="checkbox" id="tg-altun" ${tg.alert_tunnels !== false ? 'checked' : ''}></label>
+          <label class="tx-check-row"><span>${isFa() ? 'گزارش خلاصه روزانه (وقت ایران)' : 'Daily Summary Digest (UTC+3:30)'}</span><input type="checkbox" id="tg-dig" ${tg.daily_digest ? 'checked' : ''}></label>
+          <div class="tx-row">
+            <button type="button" class="tx-btn sm pri" onclick="saveTgCfg()">💾 ${esc(t('save'))}</button>
+            <button type="button" class="tx-btn sm ok" onclick="api('api/telegram/backup','POST',{},60000).then(r=>toast(r&&r.ok?'✔ Backup sent':'Failed',r&&r.ok?'ok':'bad'))">📤 ${isFa() ? 'ارسال بکاپ همین الان' : 'Send Backup Now'}</button>
+          </div>
         </div>
       </div>` : ''}
 
     ${OPS_UI.setTab === 'profiles' ? `
-      <div class="tx-grid-2">
+      <div class="tx-grid-2" style="margin-bottom:14px;">
         <div class="tx-card">
-          <div class="tx-card-hdr"><b>SSH Profiles (${OPS_UI.sshProfs.length})</b></div>
+          <div class="tx-card-hdr"><b>🔑 ${isFa() ? 'پروفایل‌های SSH ذخیره' : 'SSH Credential Profiles'} (${OPS_UI.sshProfs.length})</b></div>
+          <div style="display:grid; grid-template-columns:1fr 80px; gap:8px;">
+            <div class="tx-field"><label>Name</label><input id="pssh-n" class="tx-inp" placeholder="Hetzner Root"></div>
+            <div class="tx-field"><label>Port</label><input id="pssh-p" type="number" class="tx-inp mono" value="22"></div>
+          </div>
+          <div style="display:grid; grid-template-columns:1fr 1fr auto; gap:8px; align-items:end; margin-bottom:10px;">
+            <div class="tx-field" style="margin:0;"><label>User</label><input id="pssh-u" class="tx-inp mono" value="root"></div>
+            <div class="tx-field" style="margin:0;"><label>Password</label><input id="pssh-pw" type="password" class="tx-inp" placeholder="AES-256"></div>
+            <button type="button" class="tx-btn sm pri" onclick="addSSHProfileTest()">+ Add</button>
+          </div>
           ${OPS_UI.sshProfs.map(p => `<div class="tx-between" style="padding:6px 0; border-bottom:1px solid var(--border);"><b>${esc(p.name)}</b><span class="mono">${esc(p.username)}:${p.port}</span><button type="button" class="tx-btn xs bad" onclick="api('api/profiles/ssh/${p.id}','DELETE').then(fetchSettingsData)">✕</button></div>`).join('') || `<div class="tx-sub">${esc(t('no_data'))}</div>`}
         </div>
+
         <div class="tx-card">
-          <div class="tx-card-hdr"><b>Master Bundle Cache (${OPS_UI.cacheFiles.length})</b><button type="button" class="tx-btn xs pri" onclick="api('api/setup/sync-master','POST',{},90000).then(r=>{toast(r&&r.ok?'✔ Synced':'Failed',r&&r.ok?'ok':'bad'); fetchSettingsData();})">Sync Master Bundle</button></div>
-          ${OPS_UI.cacheFiles.map(f => `<div class="tx-between" style="padding:6px 0; border-bottom:1px solid var(--border);"><span class="mono">${esc(f.path || f.name || f)}</span></div>`).join('') || `<div class="tx-sub">${esc(t('no_data'))}</div>`}
+          <div class="tx-card-hdr"><b>🔌 ${isFa() ? 'پروفایل‌های پورت' : 'Port Profiles'} (${OPS_UI.portProfs.length})</b></div>
+          <div class="tx-field"><label>Profile Name</label><input id="pprt-n" class="tx-inp" placeholder="Web TLS Ports"></div>
+          <div class="tx-row" style="flex-wrap:nowrap; margin-bottom:10px;">
+            <input id="pprt-v" class="tx-inp mono" placeholder="443, 8443, 2053, 2083">
+            <button type="button" class="tx-btn sm pri" onclick="addPortProfileTest()">+ Add</button>
+          </div>
+          ${OPS_UI.portProfs.map(p => `<div class="tx-between" style="padding:6px 0; border-bottom:1px solid var(--border); gap:8px;"><div><b>${esc(p.name)}</b><div class="mono" style="font-size:0.7rem; color:var(--muted);">${esc(p.ports)}</div></div><button type="button" class="tx-btn xs bad" onclick="api('api/profiles/ports/${p.id}','DELETE').then(fetchSettingsData)">✕</button></div>`).join('') || `<div class="tx-sub">${esc(t('no_data'))}</div>`}
         </div>
+      </div>
+
+      <div class="tx-card">
+        <div class="tx-card-hdr">
+          <b>📦 ${isFa() ? 'کش محلی بسته‌ها و باینری‌ها روی مستر' : 'Master Local Package Cache (Direct Distribution)'} (${OPS_UI.cacheFiles.length})</b>
+          <button type="button" class="tx-btn xs pri" onclick="toast('⏳ Syncing bundle...'); api('api/setup/sync-master','POST',{},120000).then(r=>{toast(r&&r.ok?'✔ Synced':'Failed',r&&r.ok?'ok':'bad'); fetchSettingsData();})">↻ Sync Master Bundle</button>
+        </div>
+        <div style="display:grid; grid-template-columns:1fr 1fr auto; gap:8px; align-items:end; margin-bottom:12px;">
+          <div class="tx-field" style="margin:0;"><label>Package Target</label>
+            <select id="ca-tgt" class="tx-sel">
+              <option value="bundle">mcontrol-bundle-linux-amd64.tar.gz</option>
+              <option value="bh">bh (Backhaul)</option><option value="rathole">rathole</option>
+              <option value="paqet">paqet</option><option value="realm">realm</option><option value="gost">gost</option>
+            </select>
+          </div>
+          <div class="tx-field" style="margin:0;"><label>Binary / Archive File</label><input type="file" id="ca-file" class="tx-inp" style="padding:5px;"></div>
+          <button type="button" class="tx-btn sm pri" onclick="uploadMasterCacheTest()">⬆ Upload</button>
+        </div>
+        ${OPS_UI.cacheFiles.map(f => {
+          const pth = typeof f === 'string' ? f : (f.path || f.name || '');
+          return `<div class="tx-between" style="padding:6px 0; border-bottom:1px solid var(--border); font-size:0.78rem;">
+            <span class="mono">${esc(pth)} ${f.size ? `<span style="color:var(--muted);">(${fmtBytes(f.size)})</span>` : ''}</span>
+            <button type="button" class="tx-btn xs bad" data-pth="${esc(pth)}" onclick="delMasterCacheTest(this.dataset.pth)">✕</button>
+          </div>`;
+        }).join('') || `<div class="tx-sub">${esc(t('no_data'))}</div>`}
       </div>` : ''}
 
     ${OPS_UI.setTab === 'system' ? `
       <div class="tx-grid-2">
         <div class="tx-card">
-          <div class="tx-card-hdr"><b>📦 Full Backup & Restore</b></div>
+          <div class="tx-card-hdr"><b>📦 ${isFa() ? 'پشتیبان‌گیری و بازیابی هوشمند' : 'Full Backup & Smart Restore'}</b><span class="tx-pill ok mono">DB + KEY + SSL</span></div>
+          <div class="tx-warnbox">${isFa() ? 'فایل بکاپ شامل کلید رمزنگاری و تمام اعتبارنامه‌های SSH است؛ آن را محرمانه نگه دارید.' : 'Backup includes master encryption key, SQLite DB, and SSL certificates. Keep it private.'}</div>
           <div class="tx-row" style="margin-bottom:12px;">
-            <button type="button" class="tx-btn sm pri" onclick="apiDownload('api/backup/db','mcontrol-backup.zip')">⬇ Download Full Backup (.zip)</button>
-            <button type="button" class="tx-btn sm bad" onclick="if(confirm('Restart panel?')) api('api/local/restart','POST').then(()=>setTimeout(()=>location.reload(),4000))">↻ Restart Panel</button>
+            <button type="button" class="tx-btn sm pri" onclick="apiDownload('api/backup/db','mcontrol-backup.zip')">⬇ ${isFa() ? 'دانلود بکاپ کامل (.zip)' : 'Download Backup (.zip)'}</button>
+            <button type="button" class="tx-btn sm bad" onclick="if(confirm('Restart panel?')) api('api/local/restart','POST').then(()=>setTimeout(()=>location.reload(),4000))">↻ ${isFa() ? 'ریستارت پنل' : 'Restart Panel'}</button>
           </div>
-          <label class="tx-btn sm warn" style="cursor:pointer;">Restore From ZIP<input type="file" accept=".zip" hidden onchange="restorePanelZip(this)"></label>
+          <div class="tx-field"><label>${isFa() ? 'انتخاب فایل بکاپ برای بررسی و بازیابی (.zip / .db)' : 'Pick Backup File to Inspect & Restore (.zip / .db)'}</label>
+            <input type="file" id="bk-inp" accept=".zip,.db,.sqlite,.sqlite3" class="tx-inp" style="padding:5px;" onchange="inspectBackupZipTest(this)">
+          </div>
+          <div id="bk-insp-res" class="tx-sub" style="margin-bottom:8px;"></div>
+          <button type="button" class="tx-btn sm warn" onclick="restorePanelZip($('bk-inp'))">⬆ ${isFa() ? 'آپلود و بازیابی کامل' : 'Upload & Restore'}</button>
         </div>
+
         <div class="tx-card">
-          <div class="tx-card-hdr"><b>🔑 License & Updates</b><span class="tx-pill ok mono">${esc(((lic.license && lic.license.locked) ? 'LOCKED' : ((lic.license && (lic.license.plan_name || lic.license.tier)) || 'FREE')).toString().toUpperCase())}</span></div>
-          <div class="tx-row" style="flex-wrap:nowrap; margin-bottom:10px;">
+          <div class="tx-card-hdr"><b>🔑 ${isFa() ? 'لایسنس و مرکز بروزرسانی' : 'License & Panel Update Center'}</b>
+            <span class="tx-pill ${lic.locked ? 'bad' : 'ok'} mono">${esc((lic.locked ? 'LOCKED' : (lic.plan_name || lic.tier || 'FREE')).toString().toUpperCase())}</span>
+          </div>
+          ${lic.expires_at ? `<div class="tx-kv"><span>Expires</span><span class="mono">${esc(lic.expires_at)}</span></div>` : ''}
+          ${lic.hwid ? `<div class="tx-kv"><span>HWID</span><span class="mono" style="cursor:pointer;" data-copy="${esc(lic.hwid)}" data-copy-lbl="HWID">${esc(lic.hwid)}</span></div>` : ''}
+          <div class="tx-row" style="flex-wrap:nowrap; margin:10px 0;">
             <input id="lic-in" class="tx-inp mono" placeholder="License token...">
-            <button type="button" class="tx-btn sm pri" onclick="api('api/license/activate','POST',{token:$('lic-in').value.trim()}).then(r=>{toast(r&&r.ok?'✔ Activated':'Failed',r&&r.ok?'ok':'bad'); fetchSettingsData();})">Activate</button>
+            <button type="button" class="tx-btn sm pri" onclick="api('api/license/activate','POST',{token:$('lic-in').value.trim()}).then(r=>{toast(r&&r.ok?'✔ Activated':((r&&r.error)||'Failed'),r&&r.ok?'ok':'bad'); fetchSettingsData();})">Activate</button>
+          </div>
+          <div class="tx-row" style="margin-bottom:14px;">
+            <button type="button" class="tx-btn xs ok" onclick="api('api/license/sync','POST').then(r=>{toast((r&&(r.message||r.error))||'Synced',r&&r.ok?'ok':'bad'); fetchSettingsData();})">↻ Sync License</button>
+            <button type="button" class="tx-btn xs bad" onclick="if(confirm('Clear license token?')) api('api/license/clear','POST').then(r=>{toast(r&&r.ok?'Cleared':'Failed'); fetchSettingsData();})">🗑 Clear Token</button>
+          </div>
+          <div style="padding-top:12px; border-top:1px solid var(--border);">
+            <div class="tx-between" style="margin-bottom:8px;">
+              <strong>⬆ ${isFa() ? 'بروزرسانی پنل' : 'Panel Updates'}</strong>
+              <span class="tx-pill ${TX.updAvail ? 'warn' : 'ok'} mono">${esc(TX.version)}</span>
+            </div>
+            <div class="tx-row">
+              <button type="button" class="tx-btn sm pri" onclick="openUpdateCenterModal()">⬆ ${isFa() ? 'باز کردن مرکز کامل آپدیت (GitHub / Mirror / Beta / ZIP)' : 'Open Full Update Center (GitHub / Mirror / Beta / ZIP)'}</button>
+              <button type="button" class="tx-btn sm" onclick="checkUpdatesLive(true)">🔍 ${isFa() ? 'بررسی سریع' : 'Quick Check'}</button>
+            </div>
+          </div>
+        </div>
+      </div>` : ''}
+
+    ${OPS_UI.setTab === 'pro' ? `
+      <div class="tx-grid-2">
+        <div class="tx-card">
+          <div class="tx-card-hdr"><b>📊 ${isFa() ? 'نگهبان سهمیه ترافیک ماهانه و تگ سرورها' : 'Bandwidth Quota Guard & Server Tags'}</b></div>
+          <div class="tx-field"><label>${isFa() ? 'سرور' : 'Server'}</label>
+            <select id="qt-srv" class="tx-sel" onchange="syncProQuotaFields()">
+              ${TX.servers.map(sr => `<option value="${sr.id}">${esc(sr.name)} (${esc(sr.host)})</option>`).join('')}
+            </select>
+          </div>
+          <div class="tx-field"><label>${isFa() ? 'تگ‌ها (با کاما جدا کنید)' : 'Tags (comma-separated)'}</label><input id="qt-tags" class="tx-inp" placeholder="Iran-Main, Backup, EU"></div>
+          <div style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:8px;">
+            <div class="tx-field"><label>Limit (GB)</label><input id="qt-lim" type="number" class="tx-inp mono" value="20000"></div>
+            <div class="tx-field"><label>Used (GB)</label><input id="qt-used" type="number" class="tx-inp mono" value="0"></div>
+            <div class="tx-field"><label>Reset Day</label><input id="qt-day" type="number" class="tx-inp mono" value="1" min="1" max="28"></div>
           </div>
           <div class="tx-row">
-            <button type="button" class="tx-btn sm" onclick="checkPanelUpd()">🔍 Check Update</button>
-            <button type="button" class="tx-btn sm ok hidden" id="upd-go" onclick="applyPanelUpd()">⬇ Install Update</button>
+            <button type="button" class="tx-btn sm pri" onclick="saveProQuotaFromSet()">💾 Save Quota</button>
+            <button type="button" class="tx-btn sm warn" onclick="saveProTagsFromSet()">🏷 Save Tags</button>
           </div>
-          <div id="upd-msg" class="tx-sub" style="margin-top:8px;">Current: ${esc(TX.version)}</div>
+        </div>
+
+        <div class="tx-card">
+          <div class="tx-card-hdr"><b>⚡ ${isFa() ? 'ابزارهای حرفه‌ای ناوگان (Pro Ops Suite)' : 'Pro Fleet Operations Suite'}</b></div>
+          <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
+            <button type="button" class="tx-tb-btn" onclick="openSSLSyncModal()">🔐 ${isFa() ? 'همگام‌سازی SSL' : 'Bulk SSL Sync'}</button>
+            <button type="button" class="tx-tb-btn" onclick="openEdgeScanModal()">🌐 ${isFa() ? 'اسکنر IP تمیز لبه' : 'Edge IP Scanner'}</button>
+            <button type="button" class="tx-tb-btn" onclick="openBinariesStatusModal()">🧩 ${isFa() ? 'وضعیت باینری‌ها' : 'Binaries Status'}</button>
+            <button type="button" class="tx-tb-btn" onclick="runCanaryRollout()">🐤 ${isFa() ? 'آپدیت Canary ایجنت' : 'Canary Rollout'}</button>
+            <button type="button" class="tx-tb-btn" onclick="openLinktestModal()">⚡ ${isFa() ? 'تست لینک iperf3' : 'Linktest (iperf3)'}</button>
+            <button type="button" class="tx-tb-btn" onclick="openPanelPortSyncModal('')">🔄 ${isFa() ? 'دریافت پورت از پنل' : 'Panel Port Sync'}</button>
+            <button type="button" class="tx-tb-btn" onclick="openMasterTweakModal()">⚙️ ${isFa() ? 'تنظیمات هسته مستر' : 'Master Tweaks'}</button>
+            <button type="button" class="tx-tb-btn" onclick="openUpdateCenterModal()">⬆ ${isFa() ? 'مرکز آپدیت پنل' : 'Update Center'}</button>
+          </div>
         </div>
       </div>` : ''}`;
+
+  if (OPS_UI.setTab === 'pro') syncProQuotaFields();
 };
+
+function readTextFileInto(inp, targetId) {
+  if (!inp.files || !inp.files[0]) return;
+  const r = new FileReader();
+  r.onload = () => { if ($(targetId)) $(targetId).value = String(r.result || ''); };
+  r.readAsText(inp.files[0]);
+}
+
+async function saveCustomPanelTLS() {
+  const cert = ($('st-tlscert')?.value || '').trim(), key = ($('st-tlskey')?.value || '').trim();
+  if (!cert || !key) { toast('Paste both certificate and private key', 'bad'); return; }
+  const r = await api('api/settings/tls', 'POST', { mode: 'custom', cert, key });
+  toast((r && (r.message || r.error)) || 'Saved', r && r.ok ? 'ok' : 'bad');
+  if (r && r.ok) setTimeout(() => { location.href = 'https://' + location.host + location.pathname; }, 2500);
+}
+
+async function savePanelSources() {
+  const base = OPS_UI.panelCfg || {};
+  const payload = Object.assign({}, base, {
+    github_repo_url: $('src-gh')?.value.trim() || '',
+    iran_mirror_url: $('src-ir')?.value.trim() || '',
+    panel_github_url: $('src-pgh')?.value.trim() || '',
+    panel_mirror_url: $('src-pir')?.value.trim() || '',
+    service_name: $('src-svc')?.value.trim() || 'mcontrol-agent',
+    probe_interval: parseInt($('src-prb')?.value || '0', 10) || 0,
+    beta_builds: !!$('src-beta')?.checked,
+    allow_unverified: !!$('src-unv')?.checked
+  });
+  const r = await api('api/settings', 'POST', payload);
+  toast(r && r.ok ? '✔ Settings saved' : ((r && r.error) || 'Failed'), r && r.ok ? 'ok' : 'bad');
+  if (r && r.ok) fetchSettingsData();
+}
+
+async function saveAdminSecurity2FA() {
+  const username = ($('sec-uname')?.value || '').trim();
+  const twofa_enabled = !!$('sec-2fa-en')?.checked;
+  const r = await api('api/settings/security', 'POST', { username, twofa_enabled });
+  if (r && r.ok) {
+    if (r.token) { TX.token = r.token; ls.set('mc_token', TX.token); }
+    if (r.twofa_secret && $('sec-2fa-sec')) $('sec-2fa-sec').textContent = r.twofa_secret;
+    toast('✔ Security & 2FA saved', 'ok');
+    fetchSettingsData();
+  } else toast((r && r.error) || 'Failed', 'bad');
+}
+
+async function addSSHProfileTest() {
+  const name = $('pssh-n')?.value.trim(), username = $('pssh-u')?.value.trim() || 'root',
+        password = $('pssh-pw')?.value || '', port = parseInt($('pssh-p')?.value || '22', 10) || 22;
+  if (!name || !password) { toast('Name and password required', 'bad'); return; }
+  const r = await api('api/profiles/ssh', 'POST', { name, username, password, port });
+  toast(r && r.ok ? '✔ SSH profile added' : ((r && r.error) || 'Failed'), r && r.ok ? 'ok' : 'bad');
+  if (r && r.ok) fetchSettingsData();
+}
+
+async function addPortProfileTest() {
+  const name = $('pprt-n')?.value.trim(), ports = $('pprt-v')?.value.trim();
+  if (!name || !ports) { toast('Name and ports required', 'bad'); return; }
+  const r = await api('api/profiles/ports', 'POST', { name, ports });
+  toast(r && r.ok ? '✔ Port profile added' : ((r && r.error) || 'Failed'), r && r.ok ? 'ok' : 'bad');
+  if (r && r.ok) fetchSettingsData();
+}
+
+async function uploadMasterCacheTest() {
+  const inp = $('ca-file'), tgt = $('ca-tgt')?.value || 'bundle';
+  if (!inp || !inp.files || !inp.files[0]) { toast('Choose a file first', 'bad'); return; }
+  const fd = new FormData(); fd.append('target', tgt); fd.append('file', inp.files[0]);
+  toast('⏳ Uploading to Master cache...');
+  const r = await apiForm('api/cache/upload', fd, 120000);
+  inp.value = '';
+  toast(r && r.ok ? ('✔ Cached: ' + (r.path || '')) : ((r && r.error) || 'Failed'), r && r.ok ? 'ok' : 'bad');
+  if (r && r.ok) fetchSettingsData();
+}
+
+async function delMasterCacheTest(pth) {
+  if (!confirm('Delete ' + pth + '?')) return;
+  const r = await api('api/cache/delete', 'POST', { path: pth });
+  toast(r && r.ok ? '✔ Removed' : 'Failed', r && r.ok ? 'ok' : 'bad');
+  fetchSettingsData();
+}
+
+async function inspectBackupZipTest(inp) {
+  if (!inp || !inp.files || !inp.files[0]) return;
+  if ($('bk-insp-res')) $('bk-insp-res').textContent = '🔍 Inspecting backup...';
+  const fd = new FormData(); fd.append('file', inp.files[0]);
+  const r = await apiForm('api/backup/inspect', fd, 30000);
+  if (!$('bk-insp-res')) return;
+  if (r && r.ok) {
+    const sm = r.summary || {};
+    const parts = [];
+    if (sm.servers) parts.push(sm.servers + ' Servers');
+    if (sm.tunnels) parts.push(sm.tunnels + ' Tunnels');
+    if (sm.monitors) parts.push(sm.monitors + ' Monitors');
+    $('bk-insp-res').innerHTML = `<span class="tx-pill ok">✔ Valid Backup: ${esc(parts.join(' · ') || 'Database OK')}</span>`;
+  } else {
+    $('bk-insp-res').innerHTML = `<span class="tx-pill bad">✖ ${esc((r && r.error) || 'Invalid backup')}</span>`;
+  }
+}
+
+function syncProQuotaFields() {
+  const sid = $('qt-srv')?.value || '';
+  if (!sid) return;
+  const tags = (TX.srvTags && TX.srvTags[sid]) || [];
+  const q = (TX.srvQuotas && TX.srvQuotas[sid]) || {};
+  if ($('qt-tags')) $('qt-tags').value = tags.join(', ');
+  if ($('qt-lim')) $('qt-lim').value = q.limit_gb || 0;
+  if ($('qt-used')) $('qt-used').value = q.used_gb || 0;
+  if ($('qt-day')) $('qt-day').value = q.reset_day || 1;
+}
+
+async function saveProQuotaFromSet() {
+  const sid = parseInt($('qt-srv')?.value || '0', 10);
+  if (!sid) return;
+  const payload = {
+    server_id: sid, limit_gb: parseInt($('qt-lim')?.value || '0', 10) || 0,
+    used_gb: parseFloat($('qt-used')?.value || '0') || 0, reset_day: parseInt($('qt-day')?.value || '1', 10) || 1
+  };
+  const r = await api('api/pro/quotas', 'POST', payload);
+  if (r && r.ok) TX.srvQuotas[String(sid)] = payload;
+  toast(r && r.ok ? '✔ Quota saved' : ((r && r.error) || 'Failed'), r && r.ok ? 'ok' : 'bad');
+}
+
+async function saveProTagsFromSet() {
+  const sid = parseInt($('qt-srv')?.value || '0', 10);
+  if (!sid) return;
+  const tags = ($('qt-tags')?.value || '').split(',').map(x => x.trim()).filter(Boolean);
+  const r = await api('api/pro/tags', 'POST', { server_id: sid, tags });
+  if (r && r.ok) TX.srvTags[String(sid)] = tags;
+  toast(r && r.ok ? '✔ Tags saved' : ((r && r.error) || 'Failed'), r && r.ok ? 'ok' : 'bad');
+}
 
 async function savePanelName() {
   const r = await api('api/settings/panel-name', 'POST', { panel_name: $('st-pname').value.trim() });
@@ -1146,9 +1830,16 @@ async function saveViewerAcc() {
 }
 async function saveTgCfg() {
   const r = await api('api/telegram/save', 'POST', {
-    enabled: !!$('tg-en')?.checked, bot_token: $('tg-tok').value.trim(),
-    admin_ids: $('tg-adm').value.trim(), backup_chat_id: $('tg-bkid').value.trim(),
-    alert_servers: true, alert_tunnels: true
+    enabled: !!$('tg-en')?.checked,
+    bot_token: $('tg-tok')?.value.trim() || '',
+    admin_ids: $('tg-adm')?.value.trim() || '',
+    backup_chat_id: $('tg-bkid')?.value.trim() || '',
+    auto_backup_hours: parseInt($('tg-bkhrs')?.value || '0', 10) || 0,
+    backup_before_update: $('tg-bkupd') ? !!$('tg-bkupd').checked : true,
+    alert_servers: $('tg-alsrv') ? !!$('tg-alsrv').checked : true,
+    alert_tunnels: $('tg-altun') ? !!$('tg-altun').checked : true,
+    daily_digest: !!$('tg-dig')?.checked,
+    digest_hour: parseInt($('tg-dhr')?.value || '0', 10) || 0
   });
   toast(r && r.ok ? '✔ Telegram saved' : ((r && r.error) || 'Failed'), r && r.ok ? 'ok' : 'bad');
   fetchSettingsData();
