@@ -16617,7 +16617,7 @@ body[dir="rtl"] .ncm-switch.on::after {
         <span class="ver-dot" id="nav-ver-dot"></span>
       </span>
       <span class="nav-bub-drawer ver-slide-drawer">
-        <span class="mono" id="nav-ver-lbl">v1.0.7</span>
+        <span class="mono" id="nav-ver-lbl">v1.0.8</span>
         <span class="ver-upd-drawer" id="nav-ver-drawer">
           <span class="ver-upd-sep">•</span>
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5"/><path d="m5 12 7-7 7 7"/></svg>
@@ -18807,7 +18807,7 @@ body[dir="rtl"] .ncm-switch.on::after {
               <input type="checkbox" id="sw-opt-bundles" checked>
               <div style="flex:1; min-width:0;">
                 <strong id="sw-opt-bundles-lbl" style="display:block;"><span class="mc-vi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.27 6.96 12 12.01 20.73 6.96"/><line x1="12" y1="22.08" x2="12" y2="12"/></svg></span> Full Install / Update Bundles &amp; Engines from 0</strong>
-                <span id="sw-opt-bundles-sub" class="hint" style="margin:0; font-size:.7rem;">Backhaul v1.2.2, Xray, Rathole, Paqet, Realm, iperf3, Speedtest, jq</span>
+                <span id="sw-opt-bundles-sub" class="hint" style="margin:0; font-size:.7rem;">Backhaul v1.3.0, Xray, Rathole, Paqet, Realm, iperf3, Speedtest, jq</span>
               </div>
             </label>
             <label class="sw-opt-row">
@@ -19052,7 +19052,7 @@ body[dir="rtl"] .ncm-switch.on::after {
           <div class="tun-sec-title"><span>Protocol &amp; Transport</span></div>
 
           <div class="row2">
-            <div class="field" id="t-trans-wrap" style="margin-bottom:0;"><label id="t-trans-lbl">Transport (Backhaul v1.2.2)</label>
+            <div class="field" id="t-trans-wrap" style="margin-bottom:0;"><label id="t-trans-lbl">Transport (Backhaul v1.3.0)</label>
               <select id="t-trans" onchange="onBackhaulTransportChange(); updateTunFloatDock()">
                 <optgroup label="TCP / TLS / HTTP (A–Z)">
                   <option value="failover">Failover (Multi-Carrier)</option>
@@ -24418,7 +24418,7 @@ function syncBackhaulTransportOptions(isMux) {
   if (!sel) return;
   const cur = sel.value;
   if (isMux) {
-    if (lbl) lbl.textContent = 'Transport — Backhaul MUX (v1.2.2)';
+    if (lbl) lbl.textContent = 'Transport — Backhaul MUX (v1.3.0)';
     sel.innerHTML = `
       <optgroup label="Backhaul MUX — TCP / TLS / HTTP (A–Z)">
         <option value="tcpmux">TCPMUX</option>
@@ -24437,7 +24437,7 @@ function syncBackhaulTransportOptions(isMux) {
       </optgroup>`;
     sel.value = Array.from(sel.options).some(o => o.value === cur) ? cur : 'tcpmux';
   } else {
-    if (lbl) lbl.textContent = 'Transport — Backhaul Non-MUX (v1.2.2)';
+    if (lbl) lbl.textContent = 'Transport — Backhaul Non-MUX (v1.3.0)';
     sel.innerHTML = `
       <optgroup label="Backhaul — TCP / TLS / HTTP (A–Z)">
         <option value="failover">Failover (Multi-Carrier)</option>
@@ -27007,7 +27007,7 @@ async function loadCloudflareStatus(silent) {
     if ($('btn-cf-add')) $('btn-cf-add').style.display = configured ? 'inline-flex' : 'none';
     const cfb = $('cf-dom-bubble');
     if (cfb) {
-      cfb.style.display = cfOk ? 'inline-flex' : 'none';
+      cfb.style.display = cfOk ? 'flex' : 'none';
       if (cfOk && $('cf-dom-time')) {
         const autoTxt = c.auto_sync ? (' • Auto ' + fmtIntervalLbl(c.sync_interval_min || 60)) : '';
         $('cf-dom-time').textContent = (r.cf_synced_at ? new Date(r.cf_synced_at * 1000).toLocaleTimeString() : 'Ready') + autoTxt;
@@ -27015,7 +27015,7 @@ async function loadCloudflareStatus(silent) {
     }
     const arb = $('arvan-dom-bubble');
     if (arb) {
-      arb.style.display = arvOk ? 'inline-flex' : 'none';
+      arb.style.display = arvOk ? 'flex' : 'none';
       if (arvOk && $('arvan-dom-time')) {
         const autoTxt = c.arvan_auto_sync ? (' • Auto ' + fmtIntervalLbl(c.arvan_sync_interval_min || 60)) : '';
         $('arvan-dom-time').textContent = (r.arvan_synced_at ? new Date(r.arvan_synced_at * 1000).toLocaleTimeString() : 'Ready') + autoTxt;
@@ -28071,7 +28071,7 @@ async function runInstall(source) {
   const id = installTargetId;
   closeModal('install-modal');
   toast(t('inst_running', { s: source }));
-  const res = await api('api/servers/' + id + '/setup', 'POST', { action: 'bundle', source: source === 'mirror' ? 'mirror' : 'github', mode: 'fresh', restart_tunnels: false });
+  const res = await api('api/servers/' + id + '/setup/run', 'POST', { action: 'bundle', source: source === 'mirror' ? 'mirror' : 'github', restart_tunnels: false });
   if (res.ok) { toast(t('inst_ok')); loadServers(); } else { toast(res.error || 'Install failed', true); if (res.output) coreOut(res.output); }
 }
 
@@ -37906,7 +37906,7 @@ function ensureNavCompactMenu() {
       `</button>` +
       `<button type="button" class="ncm-row" id="ncm-upd-row" onclick="closeNavCompactMenu(); openUpdateModal()">` +
         `<span class="ncm-l"><span class="ncm-ico" style="color:var(--accent);"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5"/><path d="m5 12 7-7 7 7"/></svg></span><span id="ncm-upd-txt">Update</span></span>` +
-        `<span class="ncm-r"><span class="ncm-pill" id="ncm-upd-badge" style="display:none;"></span><span class="ncm-pill mono" id="ncm-ver-pill">v1.0.7</span></span>` +
+        `<span class="ncm-r"><span class="ncm-pill" id="ncm-upd-badge" style="display:none;"></span><span class="ncm-pill mono" id="ncm-ver-pill">v1.0.8</span></span>` +
       `</button>` +
       `<div class="ncm-sep"></div>` +
       `<div class="ncm-inline">` +
@@ -38065,7 +38065,7 @@ function syncNavCompactMenu() {
   }
 
   const vLbl = $('nav-ver-lbl');
-  if ($('ncm-ver-pill') && vLbl) $('ncm-ver-pill').textContent = vLbl.textContent || 'v1.0.7';
+  if ($('ncm-ver-pill') && vLbl) $('ncm-ver-pill').textContent = vLbl.textContent || 'v1.0.8';
   const updRow = $('ncm-upd-row');
   if (updRow) updRow.classList.toggle('has-upd', hasUpd);
   const uBdg = $('ncm-upd-badge');
@@ -40019,14 +40019,18 @@ function tmSftpItemDragStart(ev, pane, fullPath, isDir) {
 }
 
 function tmSftpPaneDragOver(ev, targetPane) {
+  const box = targetPane === 2 ? $('tm-sftp-list-2') : $('tm-sftp-list');
   if (_tmSftpDragItem && _tmSftpDragItem.pane !== targetPane) {
     ev.preventDefault();
     ev.stopPropagation();
-    const box = targetPane === 2 ? $('tm-sftp-list-2') : $('tm-sftp-list');
     if (box) box.classList.add('is-drag-over');
     return;
   }
-  if (targetPane === 1) tmSftpDragOver(ev);
+  if (ev.dataTransfer && ev.dataTransfer.types && Array.from(ev.dataTransfer.types).includes('Files')) {
+    ev.preventDefault();
+    ev.stopPropagation();
+    if (box) box.classList.add('is-drag-over');
+  }
 }
 
 function tmSftpPaneDragLeave(ev, targetPane) {
@@ -40047,7 +40051,7 @@ async function tmSftpPaneDrop(ev, targetPane) {
     return;
   }
   _tmSftpDragItem = null;
-  if (targetPane === 1) await tmSftpDrop(ev);
+  await tmSftpDrop(ev, targetPane);
 }
 
 async function tmDualSftpCopy(fromPane, srcPath, isDir) {
@@ -40130,9 +40134,11 @@ async function tmSftpDownload(fullPath) {
   } catch (e) { toast('Download failed', true); }
 }
 
-async function tmSftpUploadEntries(fileEntries, emptyDirs) {
+async function tmSftpUploadEntries(fileEntries, emptyDirs, pane) {
+  const pNum = pane === 2 ? 2 : 1;
   const fa = (typeof lang !== 'undefined' && lang === 'fa');
-  const dir = ($('tm-sftp-path').value.trim() || '/').replace(/\/+$/, '') || '/';
+  const pEl = pNum === 2 ? $('tm-sftp-path-2') : $('tm-sftp-path');
+  const dir = ((pEl && pEl.value.trim()) || '/').replace(/\/+$/, '') || '/';
   const totalFiles = (fileEntries || []).length;
   const dirsList = Array.isArray(emptyDirs) ? emptyDirs : [];
   if (!totalFiles && !dirsList.length) return;
@@ -40152,7 +40158,8 @@ async function tmSftpUploadEntries(fileEntries, emptyDirs) {
   }
   if (cur.length || (!batches.length && dirsList.length)) batches.push(cur);
 
-  const srvVal = ($('tm-sftp-srv') && $('tm-sftp-srv').value) || 'local';
+  const sEl = pNum === 2 ? $('tm-sftp-srv-2') : $('tm-sftp-srv');
+  const srvVal = (sEl && sEl.value) || 'local';
   const srvObj = srvVal === 'local' ? null : (SERVERS || []).find(x => String(x.id) === String(srvVal));
   const srvLbl = srvVal === 'local' ? 'Master' : (srvObj ? srvObj.name : ('Server #' + srvVal));
   const taskId = 'sftp_up_' + srvVal + '_' + Date.now();
@@ -40181,7 +40188,7 @@ async function tmSftpUploadEntries(fileEntries, emptyDirs) {
       mcTaskUpsert(taskId, { kind: 'upload', title: upTitle, sub: `(${doneCount}/${denom}) ${curFile}`, pct: startPct, state: 'running' });
     }
     try {
-      const res = await fetch(tmSftpBase() + '/upload', {
+      const res = await fetch(tmSftpBase(pNum) + '/upload', {
         method: 'POST',
         headers: token ? { 'Authorization': 'Bearer ' + token } : {},
         body: fd
@@ -40211,7 +40218,7 @@ async function tmSftpUploadEntries(fileEntries, emptyDirs) {
     });
   }
   if (doneCount > 0 || (dirsList.length && !failed)) {
-    tmSftpLoad();
+    tmSftpLoadPane(pNum);
   }
 }
 
@@ -40279,8 +40286,9 @@ async function tmReadDroppedEntry(entry, prefix, outFiles, outEmptyDirs) {
   }
 }
 
-async function tmSftpDrop(ev) {
-  const box = $('tm-sftp-list');
+async function tmSftpDrop(ev, pane) {
+  const pNum = pane === 2 ? 2 : 1;
+  const box = pNum === 2 ? $('tm-sftp-list-2') : $('tm-sftp-list');
   if (box) box.classList.remove('is-drag-over');
   if (!ev.dataTransfer || !ev.dataTransfer.items || !ev.dataTransfer.items.length) return;
   const hasFiles = Array.from(ev.dataTransfer.types || []).includes('Files');
@@ -40298,7 +40306,7 @@ async function tmSftpDrop(ev) {
   } else if (ev.dataTransfer.files && ev.dataTransfer.files.length) {
     Array.from(ev.dataTransfer.files).forEach(f => outFiles.push({ file: f, relpath: f.name }));
   }
-  await tmSftpUploadEntries(outFiles, outEmptyDirs);
+  await tmSftpUploadEntries(outFiles, outEmptyDirs, pNum);
 }
 
 </script>
@@ -46314,12 +46322,14 @@ async function uploadStorageBoxEntries(entries, emptyDirs) {
   try {
     for (let bi = 0; bi < batches.length; bi++) {
       const fd = new FormData();
+      const subPref = SB_CUR_PATH ? (SB_CUR_PATH.replace(/^\/+|\/+$/g, '') + '/') : '';
       for (const it of batches[bi]) {
         fd.append('files', it.file);
-        fd.append('rel_paths', it.rel || it.file.name);
+        const relClean = String(it.rel || it.file.name).replace(/^\/+/, '');
+        fd.append('rel_paths', subPref + relClean);
       }
       if (bi === 0) {
-        for (const d of dirs) fd.append('empty_dirs', d);
+        for (const d of dirs) fd.append('empty_dirs', subPref + String(d).replace(/^\/+/, ''));
       }
       const res = await fetch('api/storage-box/upload', {
         method: 'POST',

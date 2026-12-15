@@ -1076,19 +1076,29 @@ window.renderAutomationView = function (root) {
 
 async function sbUploadFile(inp) {
   if (!inp.files || !inp.files[0]) return;
-  const fd = new FormData(); fd.append('file', inp.files[0]);
+  const f = inp.files[0];
+  const fd = new FormData();
+  fd.append('files', f);
+  const pref = OPS_UI.sbPath ? (OPS_UI.sbPath.replace(/^\/+|\/+$/g, '') + '/') : '';
+  fd.append('rel_paths', pref + f.name);
   const r = await apiForm('api/storage-box/upload', fd);
   inp.value = '';
-  toast(r && r.ok ? '✔ Uploaded' : 'Failed', r && r.ok ? 'ok' : 'bad');
+  toast(r && r.ok ? '✔ Uploaded' : ((r && r.error) || 'Failed'), r && r.ok ? 'ok' : 'bad');
   fetchAutomationData();
 }
 async function sbDeleteFile(name) { if (!confirm('Delete ' + name + '?')) return; await api('api/storage-box/file?name=' + encodeURIComponent(name), 'DELETE'); fetchAutomationData(); }
 let _txDualSftp = { aSrv: 'local', aPath: '/var/lib/mcontrol/cache/storage-box', bSrv: 'local', bPath: '/root' };
 
-function openDualSftpModal(initASrv, initAPath) {
+async function openDualSftpModal(initASrv, initAPath) {
+  let realBoxDir = '/var/lib/mcontrol/cache/storage-box';
+  try {
+    const sbR = await api('api/storage-box/list');
+    if (sbR && sbR.ok && sbR.dir && !sbR.path) realBoxDir = sbR.dir;
+  } catch (e) {}
+  window._TX_SB_DIR = realBoxDir;
   const srvs = (TX.servers || []);
   _txDualSftp.aSrv = (!initASrv || String(initASrv).startsWith('fleet:')) ? 'local' : String(initASrv);
-  _txDualSftp.aPath = initAPath || '/var/lib/mcontrol/cache/storage-box';
+  _txDualSftp.aPath = (initAPath && initAPath !== '/var/lib/mcontrol/cache/storage-box') ? initAPath : realBoxDir;
   const other = srvs.find(s => String(s.id) !== _txDualSftp.aSrv);
   _txDualSftp.bSrv = other ? String(other.id) : 'local';
   _txDualSftp.bPath = '/root';
@@ -1096,8 +1106,8 @@ function openDualSftpModal(initASrv, initAPath) {
   const mkPane = (side) => `
     <div class="tx-card" style="padding:10px; display:flex; flex-direction:column; gap:8px; height:430px;">
       <div class="tx-row" style="gap:5px;">
-        <select id="ds-srv-${side}" class="tx-sel" style="width:155px; padding:5px 8px; font-size:0.75rem;" onchange="txDualSftpLoad('${side}', this.value==='local'?'/var/lib/mcontrol/cache/storage-box':'/root')">${opts}</select>
-        <button type="button" class="tx-btn xs" onclick="$('ds-srv-${side}').value='local'; txDualSftpLoad('${side}','/var/lib/mcontrol/cache/storage-box')">📦</button>
+        <select id="ds-srv-${side}" class="tx-sel" style="width:155px; padding:5px 8px; font-size:0.75rem;" onchange="txDualSftpLoad('${side}', this.value==='local'?(window._TX_SB_DIR||'/var/lib/mcontrol/cache/storage-box'):'/root')">${opts}</select>
+        <button type="button" class="tx-btn xs" onclick="$('ds-srv-${side}').value='local'; txDualSftpLoad('${side}', window._TX_SB_DIR||'/var/lib/mcontrol/cache/storage-box')">📦</button>
         <button type="button" class="tx-btn xs" onclick="txDualSftpLoad('${side}','/root')">~</button>
         <button type="button" class="tx-btn xs" onclick="txDualSftpUp('${side}')">⬆..</button>
         <input id="ds-p-${side}" class="tx-inp mono" style="flex:1; min-width:90px; padding:5px 8px; font-size:0.74rem;" onkeydown="if(event.key==='Enter') txDualSftpLoad('${side}')">

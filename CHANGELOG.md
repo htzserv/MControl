@@ -1,3 +1,33 @@
+## v1.0.8 (Stable)
+
+### 🚀 New Features & Major Upgrades
+- **Backhaul `v1.3.0` Full Integration (`internal/api/tunnels.go`, `web/index.html`):**
+  - Integrated native **`/health` live telemetry** polling (`connected` + real control-channel `rtt_ms`) directly from Backhaul `v1.3.0+` instances, improving accuracy for `kcpmux`, `quicmux`, `realitymux`, `xhttpsmux`, and `failover` tunnels (with automatic fallback to `ss`/`ping` on older binaries).
+  - Enabled anti-DPI **`heartbeat_jitter = 20`** in generated Backhaul server configs, automatic pre-start config validation (`bh -check -c ...`), and zero-downtime systemd reload (`ExecReload=/bin/kill -HUP $MAINPID`).
+- **Force Kill Busy Ports & Live Port Conflict Verification (`internal/api/tunnels.go`, `ops.go`, `api.go`, `web/index.html`, `web/test-net.js`, `web/simple.html`):**
+  - Added `POST /api/tunnels/force-kill-ports` to forcefully terminate lingering processes and orphan `mcontrol-tun-*.service` units occupying TCP/UDP ports, with strict protection guards for SSH, Peer Agent, MControl Panel, Outbound, and core system services.
+  - Added **🔥 Force Kill Busy Ports** buttons inside port-conflict warning banners across all three interfaces (Desktop, Test UI, and Mobile Web App).
+  - Added `exclude_tunnel_id` to `POST /api/tunnels/check-ports` and live `ss -tulnp` port verification (`probeBusyListeningPorts`) inside `handleUpdateTunnel` and the Live Tunnel Editor (`#tun-edit-modal`) so newly added ports are checked without false-flagging the edited tunnel's own ports.
+- **Dual-Pane SFTP & Folder-to-Server Transfer (`internal/api/pro.go`, `internal/api/storagebox.go`, `web/index.html`, `web/test-ops.js`, `web/simple.html`):**
+  - Upgraded `POST /api/files/copy-between` to transfer both individual files and **complete directories** (recursive copy on Master or safe `tar.gz` streaming/extraction up to 25MB across servers).
+  - Added **◫ 2x SFTP** side-by-side dual file managers inside the Terminal workspace (with draggable split resizer, `📦 Box` and `🔐 /root/cer` shortcuts, one-click `→`/`←` copy, inter-pane drag-and-drop, and OS file/folder drag-and-drop upload on both panes).
+  - Added **◫ Dual SFTP** tab directly inside Master Storage Box alongside full subfolder browsing (`?path=`) and subfolder-aware uploads across all three UIs.
+- **Automatic SSL Certificate Mirroring to Storage Box (`internal/api/cert_issuer.go`, `storagebox.go`, `api.go`):**
+  - Every SSL certificate issued via Get SSL, Setup, TLS Settings, or Panel ACME is automatically mirrored as an uncompressed folder (`cert/<domain>/`) inside Master Storage Box (`/var/lib/mcontrol/cache/storage-box/cert/<domain>/`) in addition to `/root/cer/<domain>/`.
+- **Domains Vertical Collapsible Sidebar & `...` Tools Menu (`web/index.html`, `web/test.css`, `web/test-ops.js`, `web/test-core.js`):**
+  - Redesigned the Domains workspace into a 2-column Master-Detail layout matching Uptime Monitor, featuring a collapsible left sidebar grouped by **Cloudflare** and **ArvanCloud**, per-domain expandable record-type & matched-server summaries, inline expiry badges, a focused domain hero bar, collapsible domain accordions, click-to-copy records, and a compact **`...`** dropdown consolidating Sync, Sort, View, Expiry Check, and Settings.
+- **Test UI (`MLicense NOC` Aesthetic) & Live Telemetry (`web/test.html`, `web/test.css`, `web/test-core.js`, `web/test-net.js`, `web/test-ops.js`):**
+  - Redesigned the third interface ("Test / تست") with the boxed collapsible NOC sidebar, live background `probe-all` server polling, progressive per-server `live-pings` tunnel polling, country & custom server group management, tunnel grouping by server/engine, monitor heartbeat bars, DNS `🔒 SSL` shortcuts, improved multi-tunnel Topology SVG layout, and topbar update badge.
+
+### 🐛 Critical Bug Fixes
+- **Fixed Tunnel Delete Self-Termination Bug (`internal/api/tunnels.go`):** Replaced unsafe `pkill -9 -f 'mcontrol-tun-<id>'` (which killed the cleanup script's own `bash -c` shell before deleting `.service` files, interfaces, or `iptables` rules) with safe sequential teardown, PID-guarded orphan cleanup, `ip fou` and `ip xfrm policy` removal, kernel `ExecStop` iptables cleanup, and orphan tunnel-port sweeping (`buildOrphanTunnelPortSweepScript`).
+- **Fixed `Get SSL` Certificate ZIP Download (`web/index.html`, `web/test-ops.js`, `web/simple.html`, `internal/api/cert_issuer.go`):** Replaced the unauthenticated `?token=` download link in `downloadMasterCertZip()` (which triggered `401 Unauthorized`) with authenticated `fetch()` + `Authorization: Bearer` Blob download, added `Content-Length`/`no-store` headers, and added Storage Box fallback lookup.
+- **Fixed Domains Sort & Legacy Server Install Route (`web/index.html`):** Fixed `setMiniPref` for `domains` sort so both sidebar domains and records re-sort properly, fixed `#dom-more-pop` provider sync row layout, and redirected legacy `runInstall` from nonexistent `/api/servers/{id}/install` to `POST /api/servers/{id}/setup/run`.
+
+### 🔒 Security, Reliability & CI/CD Hardening
+- **Command Timeouts & Full Server Wipe (`internal/api/api.go`, `outbound.go`, `cert_issuer.go`, `sshclient/ssh.go`, `setup.go`):** Added `context.WithTimeout` guards to `journalctl`, `ping`, `systemctl is-active`, and Outbound `curl`/Xray scripts; added `pkill -9 -x gost` to full server wipe; removed unused certbot helper from `helpers.go`.
+- **Fresh Bundle Manifests & PWA Cache (`internal/api/setup.go`, `.github/workflows/bundle.yml`, `web/sw.js`):** Added cache-busting query params and `Cache-Control: no-cache` headers for `bundle-manifest.json` on GitHub and ParsPack S3 mirror (reducing in-memory TTL to 2 minutes), and bumped PWA cache to `mcontrol-pwa-v301`.
+
 ## v1.0.7 (Stable)
 - **Complete Mobile Web App (`web/simple.html`):**
   - Fixed 4 Web App API bugs (`waTunLogs`, `waDelStorage`, `waSaveMonitor` field preservation, and `waSavePanelName`).

@@ -414,8 +414,21 @@ mc_read_uptime() {
   fi
   echo "$sec"
 }
+mc_bh_health() {
+  local hp="$1" raw="" conn="" rtt=""
+  [ -z "$hp" ] || [ "$hp" -le 0 ] 2>/dev/null && return 0
+  command -v curl >/dev/null 2>&1 || return 0
+  raw=$(curl -fsS --max-time 0.7 "http://127.0.0.1:${hp}/health" 2>/dev/null || true)
+  [ -z "$raw" ] && return 0
+  if printf '%s' "$raw" | grep -q '"connected":true'; then conn=1
+  elif printf '%s' "$raw" | grep -q '"connected":false'; then conn=0
+  fi
+  rtt=$(printf '%s' "$raw" | sed -nE 's/.*"rtt_ms":([0-9]+(\.[0-9]+)?).*/\1/p')
+  if [ "$rtt" = "0" ] || [ "$rtt" = "0.0" ]; then rtt=""; fi
+  printf '%s|%s\n' "$conn" "$rtt"
+}
 mc_check_conn() {
-  local st="$1" eng="$2" tr="$3" dev="$4" port="$5" tgt="$6" rhost="$7" ms="$8" drx="$9" dtx="${10}" est_in="${11:-0}" rh_alive="${12:-0}" exp_ports="${13:-0}" rh_miss="${14:-0}" rh_cw="${15:-0}"
+  local st="$1" eng="$2" tr="$3" dev="$4" port="$5" tgt="$6" rhost="$7" ms="$8" drx="$9" dtx="${10}" est_in="${11:-0}" rh_alive="${12:-0}" exp_ports="${13:-0}" rh_miss="${14:-0}" rh_cw="${15:-0}" bh_conn="${16:-}"
   if [ "$st" != "active" ]; then
     if [ "$eng" = "gre" ] || [ "$eng" = "ip6gre" ] || [ "$eng" = "ipip" ] || [ "$eng" = "vxlan" ] || [ "$eng" = "wireguard" ]; then
       [ ! -d "/sys/class/net/$dev" ] && dev=$(mc_find_kern_iface "$dev" "$rhost")
@@ -501,6 +514,18 @@ mc_check_conn() {
     return
   fi
   if [ "$eng" = "paqet" ] || [[ "$tr_low" == *"udp"* ]] || [[ "$tr_low" == *"quic"* ]] || [[ "$tr_low" == *"kcp"* ]]; then
+    if [ "$eng" = "backhaul" ] && [ "$bh_conn" = "1" ]; then
+      if [ "${rh_miss:-0}" -gt 0 ] 2>/dev/null; then
+        echo "0|0|backhaul port missing (${rh_miss})"
+        return
+      fi
+      echo "1|1|backhaul live health"
+      return
+    fi
+    if [ "$eng" = "backhaul" ] && [ "$bh_conn" = "0" ]; then
+      echo "0|0|backhaul disconnected"
+      return
+    fi
     local ucnt=0
     if [ -n "$port" ] && [ "$port" -gt 0 ] 2>/dev/null; then
       ucnt=$(ss -Hun "( sport = :$port or dport = :$port )" 2>/dev/null | awk '$5 !~ /^(\*|0\.0\.0\.0|\[::\]|::):/ {c++} END{print c+0}')
@@ -548,6 +573,17 @@ mc_check_conn() {
   fi
   if [ "${rh_cw:-0}" -ge 1000 ] 2>/dev/null; then
     echo "0|${rh_alive:-0}|backhaul close_wait leak (${rh_cw})"
+    return
+  fi
+  if [ "$eng" = "backhaul" ] && [ "$bh_conn" = "1" ]; then
+    local bc="${est_in:-0}"
+    [ "${bc:-0}" -le 0 ] 2>/dev/null && bc="${rh_alive:-1}"
+    [ "${bc:-0}" -le 0 ] 2>/dev/null && bc=1
+    echo "1|${bc}|backhaul live health"
+    return
+  fi
+  if [ "$eng" = "backhaul" ] && [ "$bh_conn" = "0" ] && [ "${est_in:-0}" -eq 0 ] 2>/dev/null; then
+    echo "0|0|backhaul disconnected"
     return
   fi
   if [ "${est_in:-0}" -gt 0 ] 2>/dev/null; then
@@ -710,18 +746,40 @@ except Exception:
     MS=$(mc_ping_avg %s "" %s 1)
   fi`, ctrlChk, sshclient.ShQuote(fbTarget), fbFlag, sshclient.ShQuote(fbTarget))
 			} else if !isUDPLike && t.TunnelPort > 0 {
-				// TCP userspace tunnel (Backhaul): verify forwarded listeners, CLOSE_WAIT leak count, and idle-but-alive control/pool sockets!
+				// TCP userspace tunnel (Backhaul): verify forwarded listeners, CLOSE_WAIT leak count, Backhaul v1.3 /health RTT & control sockets!
 				_, ctrlChk := mkTcpCtrlCheck(t.TunnelPort, t.Ports, unit)
-				probeBlock = fmt.Sprintf(`%s
-  if ( [ "$EST_CNT" -gt 0 ] 2>/dev/null || [ "$RH_ALIVE" -gt 0 ] 2>/dev/null ) && [ -z "$MS" ] && [ -n %s ]; then
+				bhHealthSnippet := ""
+				if strings.EqualFold(t.Engine, "backhaul") {
+					bhHP := 18000 + int(t.ID%1000)
+					bhHealthSnippet = fmt.Sprintf(`
+  if [ "$ST" = "active" ]; then
+    IFS='|' read -r BH_CONN BH_RTT < <(mc_bh_health %d)
+    [ -n "$BH_RTT" ] && MS="$BH_RTT"
+  fi`, bhHP)
+				}
+				probeBlock = fmt.Sprintf(`%s%s
+  if ( [ "$BH_CONN" = "1" ] || [ "$EST_CNT" -gt 0 ] 2>/dev/null || [ "$RH_ALIVE" -gt 0 ] 2>/dev/null ) && [ -z "$MS" ] && [ -n %s ]; then
     MS=$(mc_ping_avg %s "" %s 1)
-  fi`, ctrlChk, sshclient.ShQuote(fbTarget), fbFlag, sshclient.ShQuote(fbTarget))
+  fi`, ctrlChk, bhHealthSnippet, sshclient.ShQuote(fbTarget), fbFlag, sshclient.ShQuote(fbTarget))
 			} else {
-				// UDP / KCP / QUIC / Paqet
-				probeBlock = fmt.Sprintf(`EST_CNT=0; MS=""
-  if [ "$ST" = "active" ] && [ -n %s ]; then
+				// UDP / KCP / QUIC / Paqet (read Backhaul v1.3 /health live RTT + status when available)
+				bhHealthSnippet := ""
+				if strings.EqualFold(t.Engine, "backhaul") {
+					bhHP := 18000 + int(t.ID%1000)
+					_, pCheck := joinNormalizedPorts(t.Ports)
+					bhHealthSnippet = fmt.Sprintf(`
+  if [ "$ST" = "active" ]; then
+    IFS='|' read -r BH_CONN BH_RTT < <(mc_bh_health %d)
+    [ -n "$BH_RTT" ] && MS="$BH_RTT"
+    for _rp in %s; do
+      ss -H -tuln "sport = :$_rp" 2>/dev/null | grep -q . || RH_MISS=$((RH_MISS + 1))
+    done
+  fi`, bhHP, pCheck)
+				}
+				probeBlock = fmt.Sprintf(`EST_CNT=0; MS=""%s
+  if [ "$ST" = "active" ] && [ -z "$MS" ] && [ -n %s ]; then
     MS=$(mc_ping_avg %s "" %s 1)
-  fi`, sshclient.ShQuote(fbTarget), fbFlag, sshclient.ShQuote(fbTarget))
+  fi`, bhHealthSnippet, sshclient.ShQuote(fbTarget), fbFlag, sshclient.ShQuote(fbTarget))
 			}
 
 			// Extra fallback for VXLAN: if traffic is actively arriving (DRX > 0) but inner ICMP is blocked, measure outer endpoint RTT
@@ -732,7 +790,7 @@ except Exception:
 
 			fmt.Fprintf(&sb, `(
   ST=$(systemctl is-active %s 2>/dev/null || echo inactive)
-  RH_ALIVE=0; RH_MISS=0; RH_CW=0
+  RH_ALIVE=0; RH_MISS=0; RH_CW=0; BH_CONN=""; BH_RTT=""
   read -r RX1 TX1 < <(mc_read_bytes %s %s %s %s)
   %s
   DRX=-1; DTX=-1
@@ -745,7 +803,7 @@ except Exception:
   fi
   %s
   UPSEC=$(mc_read_uptime %s %s %s %s)
-  CONN_INFO=$(mc_check_conn "$ST" %s %s %s %s %s %s "${MS:-N/A}" "${DRX:-0}" "${DTX:-0}" "${EST_CNT:-0}" "${RH_ALIVE:-0}" "%d" "${RH_MISS:-0}" "${RH_CW:-0}")
+  CONN_INFO=$(mc_check_conn "$ST" %s %s %s %s %s %s "${MS:-N/A}" "${DRX:-0}" "${DTX:-0}" "${EST_CNT:-0}" "${RH_ALIVE:-0}" "%d" "${RH_MISS:-0}" "${RH_CW:-0}" "${BH_CONN:-}")
   echo "TUN|%d|${MS:-N/A}|$ST|${RX1:-0}|${TX1:-0}|${DRX}|${DTX}|${UPSEC:--1}|${CONN_INFO}"
 ) &
 `, unit, bMode, sshclient.ShQuote(bKey), sshclient.ShQuote(bArg3), sshclient.ShQuote(bArg4), probeBlock, needBurst, bMode, sshclient.ShQuote(bKey), sshclient.ShQuote(bArg3), sshclient.ShQuote(bArg4), vxlanOuterFb, sshclient.ShQuote(unit), bMode, sshclient.ShQuote(bKey), sshclient.ShQuote(bArg4), sshclient.ShQuote(strings.ToLower(t.Engine)), sshclient.ShQuote(t.Transport), sshclient.ShQuote(iface), sshclient.ShQuote(strconv.Itoa(t.TunnelPort)), sshclient.ShQuote(target), sshclient.ShQuote(remotePub), rhExpected, t.ID)
@@ -2908,6 +2966,10 @@ func buildTunnelDeployScriptsCore(t *db.Tunnel, iran, foreign *db.Server, ports 
 			fmt.Fprintf(&srvExtra, "port_hop_range = %q\nport_hop_interval = %d\n", strings.TrimSpace(ex.PortHopRange), hi)
 			fmt.Fprintf(&cliExtra, "port_hop_range = %q\nport_hop_interval = %d\n", strings.TrimSpace(ex.PortHopRange), hi)
 		}
+		hbJitter := ex.HeartbeatJitter
+		if hbJitter == 0 {
+			hbJitter = 20
+		}
 		healthWebPort := 18000 + int(t.ID%1000)
 		bhTag := fmt.Sprintf("mc_tun_%d", t.ID)
 
@@ -2919,12 +2981,13 @@ nodelay = true
 skip_optz = true
 keepalive_period = %d
 heartbeat = %d
+heartbeat_jitter = %d
 channel_size = %d
 sniffer = false
 web_port = %d
 web_bind = "127.0.0.1"
 %sports = [%s]
-`, bindWild, t.TunnelPort, baseTrans, t.Token, kaSec, hbSec, chSize, healthWebPort, srvExtra.String(), strings.Join(portLines, ", "))
+`, bindWild, t.TunnelPort, baseTrans, t.Token, kaSec, hbSec, hbJitter, chSize, healthWebPort, srvExtra.String(), strings.Join(portLines, ", "))
 
 		aggrPool := ex.AggressivePool && !isXHTTP && !isWS
 		forToml := fmt.Sprintf(`[client]
@@ -2965,6 +3028,9 @@ BIN=$(command -v bh 2>/dev/null || command -v backhaul 2>/dev/null || true)
 %smkdir -p %s
 %scat <<'EOF' > %s/%s.toml
 %sEOF
+if "$BIN" -h 2>&1 | grep -q -- '-check'; then
+  "$BIN" -check -c %s/%s.toml
+fi
 MEM_KB=$(awk '/MemTotal:/ {print $2; exit}' /proc/meminfo 2>/dev/null || echo 1048576)
 MEM_LIM_MB=$(( (MEM_KB / 1024) * 60 / 100 ))
 [ "$MEM_LIM_MB" -lt 384 ] && MEM_LIM_MB=384
@@ -2984,6 +3050,7 @@ Environment=GOMEMLIMIT=${MEM_LIM_MB}MiB
 OOMScoreAdjust=-500
 TasksMax=infinity
 %sExecStart=$BIN -c %s/%s.toml
+ExecReload=/bin/kill -HUP $MAINPID
 Restart=always
 RestartSec=2
 LimitNOFILE=1048576
@@ -3000,7 +3067,7 @@ if ! systemctl is-active --quiet %s.service; then
   exit 1
 fi
 echo "active"
-`, tunnelKernelSysctlTuning, dualStackPrep, cfgDir, prepWrite, cfgDir, unit, toml, unit, t.ID, t.Name, prepUnitLine, cfgDir, unit, unit, unit, unit, unit)
+`, tunnelKernelSysctlTuning, dualStackPrep, cfgDir, prepWrite, cfgDir, unit, toml, cfgDir, unit, unit, t.ID, t.Name, prepUnitLine, cfgDir, unit, unit, unit, unit, unit)
 		}
 		return makeBH(iranToml, iranWebGuard), makeBH(forToml, "")
 
@@ -5036,6 +5103,7 @@ type backhaulExtraOpts struct {
 	TrafficTxBase      uint64            `json:"traffic_tx_base,omitempty"`
 	IranIPOverride     string            `json:"iran_ip_override,omitempty"`
 	ForeignIPOverride  string            `json:"foreign_ip_override,omitempty"`
+	HeartbeatJitter    int               `json:"heartbeat_jitter,omitempty"`
 	SmartTunnel        bool              `json:"smart_tunnel,omitempty"`
 }
 
