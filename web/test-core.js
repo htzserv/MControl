@@ -9,7 +9,7 @@ const TX = {
   collapsedGrps: (() => { try { return JSON.parse(ls.get('mc_test_nav_col', '{}')) || {}; } catch (e) { return {}; } })(),
   view: ls.get('mc_test_view', 'dashboard') || 'dashboard',
   panelName: 'MCONTROL NOC',
-  version: 'v1.0.8',
+  version: 'v1.0.8.1',
   servers: [],
   binStatus: {},
   updateAvailable: false,

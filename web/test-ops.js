@@ -1305,10 +1305,18 @@ window.renderSettingsView = function (root) {
         <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(180px, 1fr)); gap:6px; margin-bottom:10px;">
           <label class="tx-check-row"><span>Single-Message UI</span><input type="checkbox" id="tg-smsg" ${tg.single_message_mode !== false ? 'checked' : ''}></label>
           <label class="tx-check-row"><span>Auto-Delete Secrets</span><input type="checkbox" id="tg-dsec" ${tg.auto_delete_secrets !== false ? 'checked' : ''}></label>
+          <label class="tx-check-row"><span>2-Step Confirm Delete</span><input type="checkbox" id="tg-cdest" ${tg.confirm_destructive !== false ? 'checked' : ''}></label>
+          <label class="tx-check-row"><span>Backup Before Update</span><input type="checkbox" id="tg-bupd" ${tg.backup_before_update !== false ? 'checked' : ''}></label>
+          <label class="tx-check-row"><span>Server Alerts</span><input type="checkbox" id="tg-alsrv" ${tg.alert_servers !== false ? 'checked' : ''}></label>
+          <label class="tx-check-row"><span>Tunnel Alerts</span><input type="checkbox" id="tg-altun" ${tg.alert_tunnels !== false ? 'checked' : ''}></label>
+          <label class="tx-check-row"><span>Domain Expiry Alerts</span><input type="checkbox" id="tg-aldom" ${tg.alert_domain_expiry !== false ? 'checked' : ''}></label>
+          <label class="tx-check-row"><span>Daily Digest (IRST)</span><input type="checkbox" id="tg-ddig" ${tg.daily_digest ? 'checked' : ''}></label>
           <label class="tx-check-row"><span>Servers Module</span><input type="checkbox" id="tg-msrv" ${tg.allow_servers !== false ? 'checked' : ''}></label>
           <label class="tx-check-row"><span>Tunnels Module</span><input type="checkbox" id="tg-mtun" ${tg.allow_tunnels !== false ? 'checked' : ''}></label>
           <label class="tx-check-row"><span>Monitors Module</span><input type="checkbox" id="tg-mmon" ${tg.allow_monitors !== false ? 'checked' : ''}></label>
           <label class="tx-check-row"><span>Domains &amp; SSL</span><input type="checkbox" id="tg-mdom" ${tg.allow_domains !== false ? 'checked' : ''}></label>
+          <label class="tx-check-row"><span>Backup &amp; Storage Box</span><input type="checkbox" id="tg-mbak" ${tg.allow_backup !== false ? 'checked' : ''}></label>
+          <label class="tx-check-row"><span>System &amp; Updates</span><input type="checkbox" id="tg-msys" ${tg.allow_system !== false ? 'checked' : ''}></label>
         </div>
         <div class="tx-row">
           <button type="button" class="tx-btn sm pri" onclick="saveTgCfg()">${esc(t('save'))}</button>
@@ -1394,16 +1402,20 @@ async function saveTgCfg() {
     language: $('tg-lang')?.value || 'fa',
     page_size: parseInt($('tg-ps')?.value || '6', 10) || 6,
     auto_backup_hours: parseInt($('tg-bhrs')?.value || '0', 10) || 0,
+    backup_before_update: !!$('tg-bupd')?.checked,
     single_message_mode: !!$('tg-smsg')?.checked,
     auto_delete_secrets: !!$('tg-dsec')?.checked,
-    confirm_destructive: true,
+    confirm_destructive: !!$('tg-cdest')?.checked,
     allow_servers: !!$('tg-msrv')?.checked,
     allow_tunnels: !!$('tg-mtun')?.checked,
     allow_monitors: !!$('tg-mmon')?.checked,
     allow_domains: !!$('tg-mdom')?.checked,
-    allow_backup: true,
-    allow_system: true,
-    alert_servers: true, alert_tunnels: true, alert_domain_expiry: true
+    allow_backup: !!$('tg-mbak')?.checked,
+    allow_system: !!$('tg-msys')?.checked,
+    alert_servers: !!$('tg-alsrv')?.checked,
+    alert_tunnels: !!$('tg-altun')?.checked,
+    alert_domain_expiry: !!$('tg-aldom')?.checked,
+    daily_digest: !!$('tg-ddig')?.checked
   });
   toast(r && r.ok ? '✔ Telegram saved' : ((r && r.error) || 'Failed'), r && r.ok ? 'ok' : 'bad');
   fetchSettingsData();

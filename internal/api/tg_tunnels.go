@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/htzserv/MControl/internal/db"
+	"github.com/htzserv/MControl/internal/sshclient"
 )
 
 func (h *Handler) handleTGTunnelCallback(token string, chatID, msgID int64, data string) {
@@ -120,6 +121,26 @@ func (h *Handler) handleTGTunnelCallback(token string, chatID, msgID int64, data
 	case data == "mc:tw:start":
 		h.tgStartManualTunnelWiz(token, chatID, msgID)
 
+	case strings.HasPrefix(data, "mc:tw:irpage:"):
+		wiz := h.tgGetWizard(chatID)
+		if wiz == nil || wiz.Kind != "new_tun" {
+			h.tgStartManualTunnelWiz(token, chatID, msgID)
+			return
+		}
+		p, _ := strconv.Atoi(strings.TrimPrefix(data, "mc:tw:irpage:"))
+		wiz.Step = "iran"
+		h.tgRenderTunnelWizardPage(token, chatID, msgID, wiz, p)
+
+	case strings.HasPrefix(data, "mc:tw:frpage:"):
+		wiz := h.tgGetWizard(chatID)
+		if wiz == nil || wiz.Kind != "new_tun" {
+			h.tgStartManualTunnelWiz(token, chatID, msgID)
+			return
+		}
+		p, _ := strconv.Atoi(strings.TrimPrefix(data, "mc:tw:frpage:"))
+		wiz.Step = "foreign"
+		h.tgRenderTunnelWizardPage(token, chatID, msgID, wiz, p)
+
 	case strings.HasPrefix(data, "mc:tw:ir:"):
 		wiz := h.tgGetWizard(chatID)
 		if wiz == nil || wiz.Kind != "new_tun" {
@@ -219,6 +240,34 @@ func (h *Handler) handleTGTunnelCallback(token string, chatID, msgID int64, data
 
 	case data == "mc:sw:start":
 		h.tgStartSmartTunnelWiz(token, chatID, msgID)
+
+	case data == "mc:sw:stop":
+		smartMu.Lock()
+		smartStop = true
+		smartMu.Unlock()
+		h.tgRender(token, chatID, msgID, tgT(cfg, "▪ درخواست توقف اسمارت تانل ثبت شد...", "▪ Smart Tunnel stop requested..."), [][]map[string]string{{
+			tgBtn(tgT(cfg, "‹ لیست تانل‌ها", "‹ Tunnels"), "mc:tun:list:0"),
+		}})
+
+	case strings.HasPrefix(data, "mc:sw:irpage:"):
+		wiz := h.tgGetWizard(chatID)
+		if wiz == nil || wiz.Kind != "smart_tun" {
+			h.tgStartSmartTunnelWiz(token, chatID, msgID)
+			return
+		}
+		p, _ := strconv.Atoi(strings.TrimPrefix(data, "mc:sw:irpage:"))
+		wiz.Step = "iran"
+		h.tgRenderSmartWizardPage(token, chatID, msgID, wiz, p)
+
+	case strings.HasPrefix(data, "mc:sw:frpage:"):
+		wiz := h.tgGetWizard(chatID)
+		if wiz == nil || wiz.Kind != "smart_tun" {
+			h.tgStartSmartTunnelWiz(token, chatID, msgID)
+			return
+		}
+		p, _ := strconv.Atoi(strings.TrimPrefix(data, "mc:sw:frpage:"))
+		wiz.Step = "foreign"
+		h.tgRenderSmartWizardPage(token, chatID, msgID, wiz, p)
 
 	case strings.HasPrefix(data, "mc:sw:ir:"):
 		wiz := &tgWizard{Kind: "smart_tun", Step: "foreign", MenuMsgID: msgID}
@@ -553,8 +602,14 @@ func (h *Handler) handleTGEditTunnelPortsText(token string, chatID, userMsgID, m
 	t.Ports = normP
 	_ = h.store.UpdateTunnelFull(t)
 	iranCmd, forCmd := buildTunnelDeployScripts(t, iranSrv, forSrv, pList, h.panelInstanceID())
-	rI := h.runOnServer(iranSrv, iranCmd, 35*time.Second)
-	rF := h.runOnServer(forSrv, forCmd, 35*time.Second)
+	var rI, rF sshclient.Result
+	if strings.EqualFold(t.Engine, "gost") {
+		rF = h.runOnServer(forSrv, forCmd, 35*time.Second)
+		rI = h.runOnServer(iranSrv, iranCmd, 35*time.Second)
+	} else {
+		rI = h.runOnServer(iranSrv, iranCmd, 35*time.Second)
+		rF = h.runOnServer(forSrv, forCmd, 35*time.Second)
+	}
 	if rI.Err == nil && rF.Err == nil {
 		_ = h.store.UpdateTunnelStatus(t.ID, "active", "")
 		h.tgShowTunnelDetail(token, chatID, menuID, t.ID)
@@ -579,6 +634,10 @@ func (h *Handler) tgStartManualTunnelWiz(token string, chatID, msgID int64) {
 }
 
 func (h *Handler) tgRenderTunnelWizardStep(token string, chatID, msgID int64, wiz *tgWizard) {
+	h.tgRenderTunnelWizardPage(token, chatID, msgID, wiz, 0)
+}
+
+func (h *Handler) tgRenderTunnelWizardPage(token string, chatID, msgID int64, wiz *tgWizard, page int) {
 	cfg := h.loadTelegramCfg()
 	srvs, _ := h.store.ListServers()
 	srvName := func(id int64) string {
@@ -592,27 +651,39 @@ func (h *Handler) tgRenderTunnelWizardStep(token string, chatID, msgID int64, wi
 
 	switch wiz.Step {
 	case "iran":
-		var kb [][]map[string]string
+		var ordered []db.Server
 		for _, pass := range []bool{true, false} {
 			for _, s := range srvs {
-				if (s.Role == "iran") != pass {
-					continue
-				}
-				tag := "EX"
-				if s.Role == "iran" {
-					tag = "IR"
-				}
-				dot := "○"
-				if s.Status == "online" {
-					dot = "●"
-				}
-				kb = append(kb, []map[string]string{
-					tgBtn(fmt.Sprintf("%s [%s] %s (%s)", dot, tag, s.Name, s.Host), fmt.Sprintf("mc:tw:ir:%d", s.ID)),
-				})
-				if len(kb) >= 8 {
-					break
+				if (s.Role == "iran") == pass {
+					ordered = append(ordered, s)
 				}
 			}
+		}
+		slice, curP, totalP := tgPaginate(ordered, page, cfg.pageSize())
+		var kb [][]map[string]string
+		for _, s := range slice {
+			tag := "EX"
+			if s.Role == "iran" {
+				tag = "IR"
+			}
+			dot := "○"
+			if s.Status == "online" {
+				dot = "●"
+			}
+			kb = append(kb, []map[string]string{
+				tgBtn(fmt.Sprintf("%s [%s] %s (%s)", dot, tag, s.Name, s.Host), fmt.Sprintf("mc:tw:ir:%d", s.ID)),
+			})
+		}
+		if totalP > 1 {
+			var nav []map[string]string
+			if curP > 0 {
+				nav = append(nav, tgBtn("‹", fmt.Sprintf("mc:tw:irpage:%d", curP-1)))
+			}
+			nav = append(nav, tgBtn(fmt.Sprintf("%d / %d", curP+1, totalP), "mc:noop"))
+			if curP < totalP-1 {
+				nav = append(nav, tgBtn("›", fmt.Sprintf("mc:tw:irpage:%d", curP+1)))
+			}
+			kb = append(kb, nav)
 		}
 		kb = append(kb, []map[string]string{tgBtn(tgT(cfg, "× انصراف", "× Cancel"), "mc:tun:list:0")})
 		txt := fmt.Sprintf("<b>%s (1/7)</b>\n────────────────────\n%s",
@@ -622,27 +693,39 @@ func (h *Handler) tgRenderTunnelWizardStep(token string, chatID, msgID int64, wi
 		h.tgRender(token, chatID, msgID, txt, kb)
 
 	case "foreign":
-		var kb [][]map[string]string
+		var ordered []db.Server
 		for _, pass := range []bool{true, false} {
 			for _, s := range srvs {
-				if s.ID == wiz.IranID || (s.Role != "iran") != pass {
-					continue
-				}
-				tag := "EX"
-				if s.Role == "iran" {
-					tag = "IR"
-				}
-				dot := "○"
-				if s.Status == "online" {
-					dot = "●"
-				}
-				kb = append(kb, []map[string]string{
-					tgBtn(fmt.Sprintf("%s [%s] %s (%s)", dot, tag, s.Name, s.Host), fmt.Sprintf("mc:tw:fr:%d", s.ID)),
-				})
-				if len(kb) >= 8 {
-					break
+				if s.ID != wiz.IranID && (s.Role != "iran") == pass {
+					ordered = append(ordered, s)
 				}
 			}
+		}
+		slice, curP, totalP := tgPaginate(ordered, page, cfg.pageSize())
+		var kb [][]map[string]string
+		for _, s := range slice {
+			tag := "EX"
+			if s.Role == "iran" {
+				tag = "IR"
+			}
+			dot := "○"
+			if s.Status == "online" {
+				dot = "●"
+			}
+			kb = append(kb, []map[string]string{
+				tgBtn(fmt.Sprintf("%s [%s] %s (%s)", dot, tag, s.Name, s.Host), fmt.Sprintf("mc:tw:fr:%d", s.ID)),
+			})
+		}
+		if totalP > 1 {
+			var nav []map[string]string
+			if curP > 0 {
+				nav = append(nav, tgBtn("‹", fmt.Sprintf("mc:tw:frpage:%d", curP-1)))
+			}
+			nav = append(nav, tgBtn(fmt.Sprintf("%d / %d", curP+1, totalP), "mc:noop"))
+			if curP < totalP-1 {
+				nav = append(nav, tgBtn("›", fmt.Sprintf("mc:tw:frpage:%d", curP+1)))
+			}
+			kb = append(kb, nav)
 		}
 		kb = append(kb, []map[string]string{
 			tgBtn(tgT(cfg, "‹ مرحله قبل", "‹ Back"), "mc:tw:back:iran"),
@@ -839,6 +922,14 @@ func (h *Handler) handleTGTunnelWizardText(token string, chatID, userMsgID, menu
 
 func (h *Handler) deployTunnelFromTGv2(token string, chatID, msgID int64, wiz *tgWizard) {
 	cfg := h.loadTelegramCfg()
+	if h.isLicenseTunnelsCut() {
+		h.tgRender(token, chatID, msgID, tgT(cfg, "✕ ساخت تانل توسط مدیریت لایسنس محدود شده است.", "✕ Tunnels are currently cut by license administrator."), h.mainMenuKB(cfg))
+		return
+	}
+	if qErr := h.checkLicenseQuota("tunnels"); qErr != nil {
+		h.tgRender(token, chatID, msgID, "✕ "+tgEsc(qErr.Error()), h.mainMenuKB(cfg))
+		return
+	}
 	normPorts, portList, err := normalizePorts(wiz.Ports)
 	if err != nil || len(portList) == 0 {
 		h.tgRender(token, chatID, msgID, tgT(cfg, "✕ پورت‌های فوروارد نامعتبر هستند.", "✕ Invalid forward ports."), h.mainMenuKB(cfg))
@@ -884,8 +975,14 @@ func (h *Handler) deployTunnelFromTGv2(token string, chatID, msgID int64, wiz *t
 	_ = h.store.UpdateTunnelSubnet(id, tun.Subnet)
 	iranScript, forScript := buildTunnelDeployScripts(tun, iranSrv, forSrv, portList, h.panelInstanceID())
 
-	rIran := h.runOnServer(iranSrv, iranScript, 40*time.Second)
-	rFor := h.runOnServer(forSrv, forScript, 40*time.Second)
+	var rIran, rFor sshclient.Result
+	if strings.EqualFold(tun.Engine, "gost") {
+		rFor = h.runOnServer(forSrv, forScript, 40*time.Second)
+		rIran = h.runOnServer(iranSrv, iranScript, 40*time.Second)
+	} else {
+		rIran = h.runOnServer(iranSrv, iranScript, 40*time.Second)
+		rFor = h.runOnServer(forSrv, forScript, 40*time.Second)
+	}
 	if rIran.Err == nil && rFor.Err == nil {
 		_ = h.store.UpdateTunnelStatus(id, "active", "")
 		h.tgShowTunnelDetail(token, chatID, msgID, id)
@@ -918,6 +1015,10 @@ func (h *Handler) tgStartSmartTunnelWiz(token string, chatID, msgID int64) {
 }
 
 func (h *Handler) tgRenderSmartWizardStep(token string, chatID, msgID int64, wiz *tgWizard) {
+	h.tgRenderSmartWizardPage(token, chatID, msgID, wiz, 0)
+}
+
+func (h *Handler) tgRenderSmartWizardPage(token string, chatID, msgID int64, wiz *tgWizard, page int) {
 	cfg := h.loadTelegramCfg()
 	srvs, _ := h.store.ListServers()
 	srvName := func(id int64) string {
@@ -931,21 +1032,33 @@ func (h *Handler) tgRenderSmartWizardStep(token string, chatID, msgID int64, wiz
 
 	switch wiz.Step {
 	case "iran":
-		var kb [][]map[string]string
+		var ordered []db.Server
 		for _, pass := range []bool{true, false} {
 			for _, s := range srvs {
-				if (s.Role == "iran") != pass {
-					continue
-				}
-				tag := "EX"
-				if s.Role == "iran" {
-					tag = "IR"
-				}
-				kb = append(kb, []map[string]string{tgBtn(fmt.Sprintf("[%s] %s (%s)", tag, s.Name, s.Host), fmt.Sprintf("mc:sw:ir:%d", s.ID))})
-				if len(kb) >= 8 {
-					break
+				if (s.Role == "iran") == pass {
+					ordered = append(ordered, s)
 				}
 			}
+		}
+		slice, curP, totalP := tgPaginate(ordered, page, cfg.pageSize())
+		var kb [][]map[string]string
+		for _, s := range slice {
+			tag := "EX"
+			if s.Role == "iran" {
+				tag = "IR"
+			}
+			kb = append(kb, []map[string]string{tgBtn(fmt.Sprintf("[%s] %s (%s)", tag, s.Name, s.Host), fmt.Sprintf("mc:sw:ir:%d", s.ID))})
+		}
+		if totalP > 1 {
+			var nav []map[string]string
+			if curP > 0 {
+				nav = append(nav, tgBtn("‹", fmt.Sprintf("mc:sw:irpage:%d", curP-1)))
+			}
+			nav = append(nav, tgBtn(fmt.Sprintf("%d / %d", curP+1, totalP), "mc:noop"))
+			if curP < totalP-1 {
+				nav = append(nav, tgBtn("›", fmt.Sprintf("mc:sw:irpage:%d", curP+1)))
+			}
+			kb = append(kb, nav)
 		}
 		kb = append(kb, []map[string]string{tgBtn(tgT(cfg, "× انصراف", "× Cancel"), "mc:tun:list:0")})
 		h.tgRender(token, chatID, msgID, fmt.Sprintf("<b>%s (1/3)</b>\n────────────────────\n%s",
@@ -953,21 +1066,33 @@ func (h *Handler) tgRenderSmartWizardStep(token string, chatID, msgID int64, wiz
 			tgT(cfg, "سرور ورودی (ایران) را انتخاب کنید:", "Select the Entry (Iran) server:")), kb)
 
 	case "foreign":
-		var kb [][]map[string]string
+		var ordered []db.Server
 		for _, pass := range []bool{true, false} {
 			for _, s := range srvs {
-				if s.ID == wiz.IranID || (s.Role != "iran") != pass {
-					continue
-				}
-				tag := "EX"
-				if s.Role == "iran" {
-					tag = "IR"
-				}
-				kb = append(kb, []map[string]string{tgBtn(fmt.Sprintf("[%s] %s (%s)", tag, s.Name, s.Host), fmt.Sprintf("mc:sw:fr:%d", s.ID))})
-				if len(kb) >= 8 {
-					break
+				if s.ID != wiz.IranID && (s.Role != "iran") == pass {
+					ordered = append(ordered, s)
 				}
 			}
+		}
+		slice, curP, totalP := tgPaginate(ordered, page, cfg.pageSize())
+		var kb [][]map[string]string
+		for _, s := range slice {
+			tag := "EX"
+			if s.Role == "iran" {
+				tag = "IR"
+			}
+			kb = append(kb, []map[string]string{tgBtn(fmt.Sprintf("[%s] %s (%s)", tag, s.Name, s.Host), fmt.Sprintf("mc:sw:fr:%d", s.ID))})
+		}
+		if totalP > 1 {
+			var nav []map[string]string
+			if curP > 0 {
+				nav = append(nav, tgBtn("‹", fmt.Sprintf("mc:sw:frpage:%d", curP-1)))
+			}
+			nav = append(nav, tgBtn(fmt.Sprintf("%d / %d", curP+1, totalP), "mc:noop"))
+			if curP < totalP-1 {
+				nav = append(nav, tgBtn("›", fmt.Sprintf("mc:sw:frpage:%d", curP+1)))
+			}
+			kb = append(kb, nav)
 		}
 		kb = append(kb, []map[string]string{
 			tgBtn(tgT(cfg, "‹ مرحله قبل", "‹ Back"), "mc:sw:start"),
@@ -994,6 +1119,14 @@ func (h *Handler) handleTGSmartWizardText(token string, chatID, userMsgID, menuI
 	h.tgSetWizard(chatID, nil)
 	if cfg.singleMsg() {
 		h.tgDeleteMessage(token, chatID, userMsgID)
+	}
+	if h.isLicenseTunnelsCut() {
+		h.tgRender(token, chatID, menuID, tgT(cfg, "✕ ساخت تانل توسط مدیریت لایسنس محدود شده است.", "✕ Tunnels are currently cut by license administrator."), h.mainMenuKB(cfg))
+		return
+	}
+	if qErr := h.checkLicenseQuota("tunnels"); qErr != nil {
+		h.tgRender(token, chatID, menuID, "✕ "+tgEsc(qErr.Error()), h.mainMenuKB(cfg))
+		return
 	}
 	normPorts, portList, err := normalizePorts(text)
 	if err != nil || len(portList) == 0 {
@@ -1033,13 +1166,18 @@ func (h *Handler) handleTGSmartWizardText(token string, chatID, userMsgID, menuI
 	}
 	smartMu.Unlock()
 
-	liveID := h.tgRender(token, chatID, menuID, fmt.Sprintf("<b>◆ Smart Tunnel</b> (%s ⇄ %s)\n────────────────────\n▸ 4%% — Initializing benchmark...", tgEsc(iranSrv.Name), tgEsc(forSrv.Name)), nil)
+	stopKB := [][]map[string]string{{tgBtn(tgT(cfg, "× توقف اسمارت تانل", "× Stop Smart Tunnel"), "mc:sw:stop")}}
+	liveID := h.tgRender(token, chatID, menuID, fmt.Sprintf("<b>◆ Smart Tunnel</b> (%s ⇄ %s)\n────────────────────\n▸ 4%% — Initializing benchmark...", tgEsc(iranSrv.Name), tgEsc(forSrv.Name)), stopKB)
 	go h.runSmartTunnelJob(iranSrv, forSrv, "", normPorts, portList, true, 5, nil)
 
 	go func() {
+		deadline := time.Now().Add(15 * time.Minute)
 		ticker := time.NewTicker(4 * time.Second)
 		defer ticker.Stop()
 		for range ticker.C {
+			if time.Now().After(deadline) || h.isStopped() {
+				return
+			}
 			smartMu.Lock()
 			j := smartJob
 			smartMu.Unlock()
@@ -1060,7 +1198,7 @@ func (h *Handler) handleTGSmartWizardText(token string, chatID, userMsgID, menuI
 			_ = h.tgEditMessage(token, chatID, liveID, fmt.Sprintf(
 				"<b>◆ Smart Tunnel</b> (%s ⇄ %s)\n────────────────────\n▪ Progress: <b>%d%%</b> (%d/%d)\n▸ %s",
 				tgEsc(j.IranName), tgEsc(j.ForeignName), j.Percent, j.DoneCount, j.TotalCount, tgEsc(j.Message),
-			), nil)
+			), stopKB)
 		}
 	}()
 }

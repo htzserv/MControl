@@ -147,6 +147,10 @@ type tgRuntime struct {
 	pendingRestore map[int64]string // chatID -> temp zip path
 	srvPrevStatus  map[int64]string
 	alertCooldown  map[string]time.Time
+	cbTokens       map[string]string
+	cbRev          map[string]string
+	cbOrder        []string
+	cbSeq          uint64
 }
 
 func newTgRuntime() *tgRuntime {
@@ -157,7 +161,45 @@ func newTgRuntime() *tgRuntime {
 		pendingRestore: map[int64]string{},
 		srvPrevStatus:  map[int64]string{},
 		alertCooldown:  map[string]time.Time{},
+		cbTokens:       map[string]string{},
+		cbRev:          map[string]string{},
 	}
+}
+
+// tgPutTok maps an arbitrary string (filename, domain, zoneID) to a compact <=8-byte
+// token so Telegram inline button callback_data never exceeds the 64-byte API limit.
+func (h *Handler) tgPutTok(val string) string {
+	rt := h.tg()
+	rt.mu.Lock()
+	defer rt.mu.Unlock()
+	if rt.cbTokens == nil {
+		rt.cbTokens = map[string]string{}
+		rt.cbRev = map[string]string{}
+	}
+	if existing, ok := rt.cbRev[val]; ok {
+		return existing
+	}
+	rt.cbSeq++
+	tok := "t" + strconv.FormatUint(rt.cbSeq, 36)
+	rt.cbTokens[tok] = val
+	rt.cbRev[val] = tok
+	rt.cbOrder = append(rt.cbOrder, tok)
+	for len(rt.cbOrder) > 1024 {
+		old := rt.cbOrder[0]
+		rt.cbOrder = rt.cbOrder[1:]
+		if ov, ok := rt.cbTokens[old]; ok {
+			delete(rt.cbRev, ov)
+			delete(rt.cbTokens, old)
+		}
+	}
+	return tok
+}
+
+func (h *Handler) tgGetTok(tok string) string {
+	rt := h.tg()
+	rt.mu.Lock()
+	defer rt.mu.Unlock()
+	return rt.cbTokens[tok]
 }
 
 func (h *Handler) tg() *tgRuntime {
@@ -921,6 +963,12 @@ func (h *Handler) handleTGCallback(token string, chatID, msgID int64, data strin
 
 	case data == "mc:menu", data == "mc:cancel":
 		h.tgSetWizard(chatID, nil)
+		h.tg().mu.Lock()
+		if p := h.tg().pendingRestore[chatID]; p != "" {
+			_ = os.Remove(p)
+			delete(h.tg().pendingRestore, chatID)
+		}
+		h.tg().mu.Unlock()
 		h.tgRender(token, chatID, msgID, h.buildMenuHeader(cfg), h.mainMenuKB(cfg))
 
 	case data == "mc:status":
@@ -986,7 +1034,14 @@ func (h *Handler) handleTGCallback(token string, chatID, msgID int64, data strin
 		}
 		h.handleTGToolsCallback(token, chatID, msgID, data)
 
-	case data == "mc:sys" || data == "mc:updates" || data == "mc:emergency" || strings.HasPrefix(data, "mc:upd:") || strings.HasPrefix(data, "mc:em:") || strings.HasPrefix(data, "mc:lang:") || data == "mc:bundle:sync":
+	case data == "mc:bundle:sync":
+		if !cfg.canBackup() && !cfg.canSystem() {
+			h.tgRender(token, chatID, msgID, tgT(cfg, "✕ دسترسی به همگام‌سازی باندل غیرفعال است.", "✕ Bundle sync permission is disabled."), h.mainMenuKB(cfg))
+			return
+		}
+		h.handleTGSystemCallback(token, chatID, msgID, data)
+
+	case data == "mc:sys" || data == "mc:updates" || data == "mc:emergency" || strings.HasPrefix(data, "mc:upd:") || strings.HasPrefix(data, "mc:em:") || strings.HasPrefix(data, "mc:lang:"):
 		if !cfg.canSystem() && !strings.HasPrefix(data, "mc:lang:") {
 			h.tgRender(token, chatID, msgID, tgT(cfg, "✕ ماژول سیستم و آپدیت غیرفعال است.", "✕ System module is disabled."), h.mainMenuKB(cfg))
 			return
@@ -1152,9 +1207,13 @@ func (h *Handler) applyRestoreZipFromPath(zipPath string) error {
 }
 
 func (h *Handler) canSendAlert(key string) bool {
+	return h.canSendAlertWithTTL(key, 15*time.Minute)
+}
+
+func (h *Handler) canSendAlertWithTTL(key string, ttl time.Duration) bool {
 	h.tg().mu.Lock()
 	defer h.tg().mu.Unlock()
-	if last, ok := h.tg().alertCooldown[key]; ok && time.Since(last) < 15*time.Minute {
+	if last, ok := h.tg().alertCooldown[key]; ok && time.Since(last) < ttl {
 		return false
 	}
 	h.tg().alertCooldown[key] = time.Now()
@@ -1333,21 +1392,20 @@ func (h *Handler) StartTelegramBot() {
 				}
 			}
 
-			if cfg.AlertDomainExpiry {
-				cache := h.loadCFCache()
-				for _, z := range cache.Zones {
-					if !h.canSendAlert("dom-exp-chk-" + z.Name) {
-						continue
+			if cfg.AlertDomainExpiry && h.canSendAlertWithTTL("dom-exp-sweep", 6*time.Hour) {
+				go func(bCfg telegramConfig, chat int64) {
+					cache := h.loadCFCache()
+					for _, z := range cache.Zones {
+						ex := h.lookupOneDomainExpiry(z.Name, false)
+						if ex.ExpiresAt != "" && ex.DaysLeft <= 30 && h.canSendAlertWithTTL("dom-exp-send-"+z.Name, 24*time.Hour) {
+							_ = h.tgSendMessage(bCfg.BotToken, chat,
+								fmt.Sprintf("! <b>%s:</b> <code>%s</code>\n▪ Expires: <code>%s</code> (%d days left)",
+									tgT(bCfg, "هشدار انقضای دامنه", "Domain Expiry Alert"),
+									tgEsc(z.Name), tgEsc(ex.ExpiresAt), ex.DaysLeft),
+								nil)
+						}
 					}
-					ex := h.lookupOneDomainExpiry(z.Name, false)
-					if ex.ExpiresAt != "" && ex.DaysLeft <= 30 && h.canSendAlert("dom-exp-send-"+z.Name) {
-						_ = h.tgSendMessage(cfg.BotToken, adminChat,
-							fmt.Sprintf("! <b>%s:</b> <code>%s</code>\n▪ Expires: <code>%s</code> (%d days left)",
-								tgT(cfg, "هشدار انقضای دامنه", "Domain Expiry Alert"),
-								tgEsc(z.Name), tgEsc(ex.ExpiresAt), ex.DaysLeft),
-							nil)
-					}
-				}
+				}(cfg, adminChat)
 			}
 
 			if cfg.DailyDigest {
@@ -1390,55 +1448,100 @@ func (h *Handler) handleTelegramStatus(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, resp)
 }
 
+type telegramSaveReq struct {
+	Enabled            *bool  `json:"enabled"`
+	BotToken           string `json:"bot_token"`
+	AdminIDs           string `json:"admin_ids"`
+	BackupChatID       string `json:"backup_chat_id"`
+	AutoBackupHours    *int   `json:"auto_backup_hours"`
+	BackupBeforeUpdate *bool  `json:"backup_before_update"`
+	AlertServers       *bool  `json:"alert_servers"`
+	AlertTunnels       *bool  `json:"alert_tunnels"`
+	AlertDomainExpiry  *bool  `json:"alert_domain_expiry"`
+	DailyDigest        *bool  `json:"daily_digest"`
+	DigestHour         *int   `json:"digest_hour"`
+	Language           string `json:"language"`
+	PageSize           *int   `json:"page_size"`
+	SingleMessageMode  *bool  `json:"single_message_mode"`
+	AutoDeleteSecrets  *bool  `json:"auto_delete_secrets"`
+	ConfirmDestructive *bool  `json:"confirm_destructive"`
+	AllowServers       *bool  `json:"allow_servers"`
+	AllowTunnels       *bool  `json:"allow_tunnels"`
+	AllowMonitors      *bool  `json:"allow_monitors"`
+	AllowDomains       *bool  `json:"allow_domains"`
+	AllowBackup        *bool  `json:"allow_backup"`
+	AllowSystem        *bool  `json:"allow_system"`
+}
+
 func (h *Handler) handleTelegramSave(w http.ResponseWriter, r *http.Request) {
-	prev := h.loadTelegramCfg()
-	var req telegramConfig
-	if !readJSON(w, r, &req) {
+	req := h.loadTelegramCfg()
+	var in telegramSaveReq
+	if !readJSON(w, r, &in) {
 		return
 	}
-	req.BotToken = strings.TrimSpace(req.BotToken)
-	req.AdminIDs = strings.TrimSpace(req.AdminIDs)
-	req.BackupChatID = strings.TrimSpace(req.BackupChatID)
+	if in.Enabled != nil {
+		req.Enabled = *in.Enabled
+	}
+	req.BotToken = strings.TrimSpace(in.BotToken)
+	req.AdminIDs = strings.TrimSpace(in.AdminIDs)
+	req.BackupChatID = strings.TrimSpace(in.BackupChatID)
+	if in.AutoBackupHours != nil {
+		req.AutoBackupHours = *in.AutoBackupHours
+	}
+	if in.BackupBeforeUpdate != nil {
+		req.BackupBeforeUpdate = *in.BackupBeforeUpdate
+	}
+	if in.AlertServers != nil {
+		req.AlertServers = *in.AlertServers
+	}
+	if in.AlertTunnels != nil {
+		req.AlertTunnels = *in.AlertTunnels
+	}
+	if in.AlertDomainExpiry != nil {
+		req.AlertDomainExpiry = *in.AlertDomainExpiry
+	}
+	if in.DailyDigest != nil {
+		req.DailyDigest = *in.DailyDigest
+	}
+	if in.DigestHour != nil {
+		req.DigestHour = *in.DigestHour
+	}
 	if req.DigestHour < 0 || req.DigestHour > 23 {
 		req.DigestHour = 0
 	}
-	if req.Language != "en" && req.Language != "fa" {
-		req.Language = prev.Language
-		if req.Language == "" {
-			req.Language = "fa"
-		}
+	if in.Language == "en" || in.Language == "fa" {
+		req.Language = in.Language
 	}
-	if req.PageSize == 0 {
-		req.PageSize = prev.pageSize()
-	} else {
-		req.PageSize = req.pageSize()
+	if in.PageSize != nil && *in.PageSize > 0 {
+		req.PageSize = *in.PageSize
 	}
-	if req.SingleMessageMode == nil {
-		req.SingleMessageMode = prev.SingleMessageMode
+	req.PageSize = req.pageSize()
+	if in.SingleMessageMode != nil {
+		req.SingleMessageMode = in.SingleMessageMode
 	}
-	if req.AutoDeleteSecrets == nil {
-		req.AutoDeleteSecrets = prev.AutoDeleteSecrets
+	if in.AutoDeleteSecrets != nil {
+		req.AutoDeleteSecrets = in.AutoDeleteSecrets
 	}
-	if req.ConfirmDestructive == nil {
-		req.ConfirmDestructive = prev.ConfirmDestructive
+	if in.ConfirmDestructive != nil {
+		req.ConfirmDestructive = in.ConfirmDestructive
 	}
-	if req.AllowServers == nil {
-		req.AllowServers = prev.AllowServers
+	if in.AllowServers != nil {
+		req.AllowServers = in.AllowServers
 	}
-	if req.AllowTunnels == nil {
-		req.AllowTunnels = prev.AllowTunnels
+	if in.AllowTunnels != nil {
+		req.AllowTunnels = in.AllowTunnels
 	}
-	if req.AllowMonitors == nil {
-		req.AllowMonitors = prev.AllowMonitors
+	if in.AllowMonitors != nil {
+		req.AllowMonitors = in.AllowMonitors
 	}
-	if req.AllowDomains == nil {
-		req.AllowDomains = prev.AllowDomains
+	if in.AllowDomains != nil {
+		req.AllowDomains = in.AllowDomains
 	}
-	if req.AllowBackup == nil {
-		req.AllowBackup = prev.AllowBackup
+	if in.AllowBackup != nil {
+		req.AllowBackup = in.AllowBackup
 	}
-	if req.AllowSystem == nil {
-		req.AllowSystem = prev.AllowSystem
+	if in.AllowSystem != nil {
+		req.AllowSystem = in.AllowSystem
 	}
 	h.saveTelegramCfg(req)
 

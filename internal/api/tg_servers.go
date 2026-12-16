@@ -2,6 +2,7 @@ package api
 
 import (
 	"fmt"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"sync"
@@ -358,27 +359,68 @@ func (h *Handler) tgRunServerBundleSetup(token string, chatID, msgID, id int64) 
 	archBundle := bundleFileForArch(srvArch)
 	st := h.store.GetSettings()
 	irBase := strings.TrimRight(st.IranMirrorURL, "/")
-	dlURL := bundleGHForArch(srvArch)
-	if (srv.Role == "iran" || strings.EqualFold(srv.CountryCode, "IR")) && irBase != "" {
-		dlURL = irBase + "/" + archBundle
+	ghURL := bundleGHForArch(srvArch)
+	irURL := ""
+	if irBase != "" {
+		irURL = irBase + "/" + archBundle
 	}
-	cmd := mcArchSelfHealSh + fmt.Sprintf(`set -e
-TMPD=$(mktemp -d)
-trap 'rm -rf "$TMPD"' EXIT
-curl -fsSL --connect-timeout 8 --max-time 45 %s -o "$TMPD/b.tar.gz"
-tar -xzf "$TMPD/b.tar.gz" -C "$TMPD"
+	priURL, secURL := ghURL, irURL
+	if (srv.Role == "iran" || strings.EqualFold(srv.CountryCode, "IR")) && irURL != "" {
+		priURL, secURL = irURL, ghURL
+	}
+	installBody := `
 OK=0
 for f in "$TMPD/bin/"*; do
   [ -f "$f" ] || continue
   bn=$(basename "$f")
+  case "$bn" in
+    jq|iperf3|speedtest|curl|unzip|socat)
+      ex=$(command -v "$bn" 2>/dev/null || true)
+      if [ -n "$ex" ] && mc_elf_arch_ok "$ex"; then continue; fi
+      ;;
+  esac
   mc_elf_arch_ok "$f" || continue
   rm -f "/usr/local/bin/$bn" 2>/dev/null || true
   install -m 755 "$f" "/usr/local/bin/$bn" 2>/dev/null && OK=$((OK+1)) || true
 done
 [ -x /usr/local/bin/bh ] && ln -sf /usr/local/bin/bh /usr/local/bin/backhaul 2>/dev/null || true
-echo "INSTALLED=$OK ARCH=%s"`, sshclient.ShQuote(dlURL), srvArch)
+echo "INSTALLED=$OK"
+`
+	secFetch := ""
+	if secURL != "" {
+		secFetch = fmt.Sprintf(`if [ "$DL_OK" != "1" ]; then rm -f "$TMPD/b.tar.gz"; curl -fsSL --connect-timeout 8 --max-time 45 %s -o "$TMPD/b.tar.gz" && tar -tzf "$TMPD/b.tar.gz" >/dev/null 2>&1 && DL_OK=1; fi`, sshclient.ShQuote(secURL))
+	}
+	cmd := mcArchSelfHealSh + fmt.Sprintf(`set -e
+TMPD=$(mktemp -d)
+trap 'rm -rf "$TMPD"' EXIT
+DL_OK=0
+curl -fsSL --connect-timeout 8 --max-time 45 %s -o "$TMPD/b.tar.gz" && tar -tzf "$TMPD/b.tar.gz" >/dev/null 2>&1 && DL_OK=1 || true
+%s
+[ "$DL_OK" = "1" ] || exit 42
+tar -xzf "$TMPD/b.tar.gz" -C "$TMPD"`+installBody, sshclient.ShQuote(priURL), secFetch)
 
-	res := h.runOnServer(srv, cmd, 90*time.Second)
+	res := h.runOnServer(srv, cmd, 95*time.Second)
+	if res.Err != nil {
+		// Fallback to Master Cache HTTP pull -> Direct SSH/Peer push
+		if cerr := h.ensureCachedFile("bundle/"+archBundle, ghURL, irURL); cerr == nil {
+			masterURL := h.masterDistBaseURL(h.createDistToken()) + "/bundle/" + archBundle
+			fbCmd := mcArchSelfHealSh + fmt.Sprintf(`set -e
+TMPD=$(mktemp -d)
+trap 'rm -rf "$TMPD"' EXIT
+curl -kfsSL --connect-timeout 8 --max-time 60 %s -o "$TMPD/b.tar.gz" && tar -xzf "$TMPD/b.tar.gz" -C "$TMPD"`+installBody, sshclient.ShQuote(masterURL))
+			res = h.runOnServer(srv, fbCmd, 95*time.Second)
+			if res.Err != nil {
+				stageDir := fmt.Sprintf("/tmp/mc-tg-setup-%d-%d", srv.ID, time.Now().UnixNano())
+				localPath := filepath.Join(h.cacheDir(), "bundle", archBundle)
+				if perr := h.pushCachedBundleDirect(srv, localPath, stageDir); perr == nil {
+					pushInstall := mcArchSelfHealSh + fmt.Sprintf(`set -e
+TMPD=%s
+trap 'rm -rf "$TMPD"' EXIT`+installBody, sshclient.ShQuote(stageDir))
+					res = h.runOnServer(srv, pushInstall, 60*time.Second)
+				}
+			}
+		}
+	}
 	_, _ = h.probeServer(id)
 	kb := [][]map[string]string{{
 		tgBtn(tgT(cfg, "‹ بازگشت به سرور", "‹ Back to Server"), fmt.Sprintf("mc:srv:view:%d", id)),
@@ -582,10 +624,20 @@ func (h *Handler) handleTGAddServerText(token string, chatID, userMsgID, menuID 
 
 	switch wiz.Step {
 	case "name":
-		wiz.Name = strings.TrimSpace(text)
+		nm := strings.TrimSpace(text)
+		if nm == "" {
+			h.tgRenderAddServerStep(token, chatID, menuID, wiz)
+			return
+		}
+		wiz.Name = nm
 		wiz.Step = "host"
 	case "host":
-		wiz.Host = strings.TrimSpace(text)
+		hs := strings.TrimSpace(text)
+		if hs == "" || strings.ContainsAny(hs, " \t\n\r") {
+			h.tgRenderAddServerStep(token, chatID, menuID, wiz)
+			return
+		}
+		wiz.Host = hs
 		wiz.Step = "port"
 	case "port":
 		p, err := strconv.Atoi(strings.TrimSpace(text))
@@ -615,6 +667,10 @@ func (h *Handler) handleTGAddServerText(token string, chatID, userMsgID, menuID 
 
 func (h *Handler) tgFinishAddServer(token string, chatID, msgID int64, wiz *tgWizard, installBundle bool) {
 	cfg := h.loadTelegramCfg()
+	if qErr := h.checkLicenseQuota("servers"); qErr != nil {
+		h.tgRender(token, chatID, msgID, "✕ "+tgEsc(qErr.Error()), h.mainMenuKB(cfg))
+		return
+	}
 	h.tgRender(token, chatID, msgID, fmt.Sprintf(tgT(cfg, "▸ در حال تست SSH و ثبت سرور <b>%s</b> (<code>%s</code>)...", "▸ Verifying SSH & adding <b>%s</b> (<code>%s</code>)..."), tgEsc(wiz.Name), tgEsc(wiz.Host)), nil)
 
 	obCfg := h.loadOutboundCfg()
@@ -639,6 +695,13 @@ func (h *Handler) tgFinishAddServer(token string, chatID, msgID int64, wiz *tgWi
 		}, "true", 8*time.Second, 8*time.Second)
 	}()
 	wg.Wait()
+	if authR.Err != nil && proxy == "" && obActive && wiz.Role == "foreign" {
+		proxy = fmt.Sprintf("127.0.0.1:%d", outboundSocksPort)
+		authR = sshclient.Run(sshclient.Target{
+			Host: wiz.Host, Port: wiz.SSHPort, User: wiz.Username,
+			Secret: wiz.Secret, AuthType: "password", SocksProxy: proxy,
+		}, "true", 8*time.Second, 8*time.Second)
+	}
 
 	if authR.Err != nil {
 		kb := [][]map[string]string{{

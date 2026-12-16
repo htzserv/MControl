@@ -16617,7 +16617,7 @@ body[dir="rtl"] .ncm-switch.on::after {
         <span class="ver-dot" id="nav-ver-dot"></span>
       </span>
       <span class="nav-bub-drawer ver-slide-drawer">
-        <span class="mono" id="nav-ver-lbl">v1.0.8</span>
+        <span class="mono" id="nav-ver-lbl">v1.0.8.1</span>
         <span class="ver-upd-drawer" id="nav-ver-drawer">
           <span class="ver-upd-sep">•</span>
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5"/><path d="m5 12 7-7 7 7"/></svg>
@@ -18426,8 +18426,8 @@ body[dir="rtl"] .ncm-switch.on::after {
             <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
           </span>
           <div>
-            <h3 style="margin:0;">Telegram Control Bot &amp; Automation</h3>
-            <div class="hint" style="margin:2px 0 0;">Single-message inline wizard bot for servers, tunnels, SSL, backups &amp; live alerts.</div>
+            <h3 style="margin:0;" id="tg-studio-title">Telegram Control Bot &amp; Automation</h3>
+            <div class="hint" style="margin:2px 0 0;" id="tg-studio-sub">Single-message inline wizard bot for servers, tunnels, SSL, backups &amp; live alerts.</div>
           </div>
         </div>
         <div class="flexw" style="gap:7px;">
@@ -27736,7 +27736,17 @@ async function loadTelegramStatus() {
   }
   const lb = $('tg-last-bak');
   if (lb) {
-    lb.textContent = r.last_backup_at ? ('Last Backup: ' + new Date(r.last_backup_at * 1000).toLocaleString()) : 'Last Backup: Never';
+    const isFa = (typeof lang !== 'undefined' && lang === 'fa');
+    lb.textContent = r.last_backup_at
+      ? ((isFa ? 'آخرین بکاپ: ' : 'Last Backup: ') + new Date(r.last_backup_at * 1000).toLocaleString())
+      : (isFa ? 'آخرین بکاپ: هرگز' : 'Last Backup: Never');
+  }
+  if (typeof lang !== 'undefined' && lang === 'fa') {
+    if ($('tg-studio-title')) $('tg-studio-title').textContent = 'ربات کنترل تلگرام و اتوماسیون';
+    if ($('tg-studio-sub')) $('tg-studio-sub').textContent = 'مدیریت تک‌پیامی سرورها، تانل‌ها، SSL، بکاپ و هشدارهای زنده از داخل تلگرام.';
+  } else {
+    if ($('tg-studio-title')) $('tg-studio-title').textContent = 'Telegram Control Bot & Automation';
+    if ($('tg-studio-sub')) $('tg-studio-sub').textContent = 'Single-message inline wizard bot for servers, tunnels, SSL, backups & live alerts.';
   }
 }
 
@@ -38204,7 +38214,7 @@ function syncNavCompactMenu() {
   }
 
   const vLbl = $('nav-ver-lbl');
-  if ($('ncm-ver-pill') && vLbl) $('ncm-ver-pill').textContent = vLbl.textContent || 'v1.0.8';
+  if ($('ncm-ver-pill') && vLbl) $('ncm-ver-pill').textContent = vLbl.textContent || 'v1.0.8.1';
   const updRow = $('ncm-upd-row');
   if (updRow) updRow.classList.toggle('has-upd', hasUpd);
   const uBdg = $('ncm-upd-badge');

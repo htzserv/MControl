@@ -39,11 +39,19 @@ func (h *Handler) handleTGMonitorCallback(token string, chatID, msgID int64, dat
 		}
 		h.tgRender(token, chatID, msgID, fmt.Sprintf(tgT(cfg, "▸ در حال بررسی زنده <b>%s</b>...", "▸ Probing <b>%s</b>..."), tgEsc(m.Name)), nil)
 		out := h.runMonitorProbe(m)
+		now := time.Now().Unix()
 		st := "down"
+		streak := m.FailStreak + 1
+		downSince := m.DownSince
 		if out.Up {
 			st = "up"
+			streak = 0
+			downSince = 0
+		} else if downSince == 0 {
+			downSince = now
 		}
-		_ = h.store.UpdateMonitorState(m.ID, st, 0, out.LatencyMs, out.SSLDays, out.Msg, time.Now().Unix(), m.DownSince)
+		_ = h.store.UpdateMonitorState(m.ID, st, streak, out.LatencyMs, out.SSLDays, out.Msg, now, downSince)
+		_ = h.store.AddMonitorBeat(m.ID, st, out.LatencyMs, out.Msg)
 		h.tgShowMonitorDetail(token, chatID, msgID, id)
 
 	case strings.HasPrefix(data, "mc:mon:tog:"):
@@ -55,8 +63,31 @@ func (h *Handler) handleTGMonitorCallback(token string, chatID, msgID int64, dat
 		}
 		h.tgShowMonitorDetail(token, chatID, msgID, id)
 
-	case strings.HasPrefix(data, "mc:mon:del:"):
-		id, _ := strconv.ParseInt(strings.TrimPrefix(data, "mc:mon:del:"), 10, 64)
+	case strings.HasPrefix(data, "mc:mon:delask:"):
+		id, _ := strconv.ParseInt(strings.TrimPrefix(data, "mc:mon:delask:"), 10, 64)
+		if !cfg.confirmDestr() {
+			_ = h.store.DeleteMonitor(id)
+			h.tgShowMonitorsList(token, chatID, msgID, 0)
+			return
+		}
+		m, err := h.store.GetMonitor(id)
+		if err != nil {
+			h.tgShowMonitorsList(token, chatID, msgID, 0)
+			return
+		}
+		txt := fmt.Sprintf("! <b>%s</b>\n────────────────────\n%s <b>%s</b> (<code>%s</code>)?",
+			tgT(cfg, "تایید حذف مانیتور", "Confirm Monitor Deletion"),
+			tgT(cfg, "آیا از حذف این مانیتور مطمئن هستید:", "Delete this monitor:"),
+			tgEsc(m.Name), tgEsc(m.Target))
+		kb := [][]map[string]string{{
+			tgBtn(tgT(cfg, "✓ بله، حذف شود", "✓ Confirm Delete"), fmt.Sprintf("mc:mon:deldo:%d", id)),
+			tgBtn(tgT(cfg, "‹ انصراف", "‹ Cancel"), fmt.Sprintf("mc:mon:view:%d", id)),
+		}}
+		h.tgRender(token, chatID, msgID, txt, kb)
+
+	case strings.HasPrefix(data, "mc:mon:deldo:") || strings.HasPrefix(data, "mc:mon:del:"):
+		raw := strings.TrimPrefix(strings.TrimPrefix(data, "mc:mon:deldo:"), "mc:mon:del:")
+		id, _ := strconv.ParseInt(raw, 10, 64)
 		_ = h.store.DeleteMonitor(id)
 		h.tgShowMonitorsList(token, chatID, msgID, 0)
 
@@ -194,7 +225,7 @@ func (h *Handler) tgShowMonitorDetail(token string, chatID, msgID, id int64) {
 			tgBtn(togLbl, fmt.Sprintf("mc:mon:tog:%d", m.ID)),
 		},
 		{
-			tgBtn(tgT(cfg, "× حذف", "× Delete"), fmt.Sprintf("mc:mon:del:%d", m.ID)),
+			tgBtn(tgT(cfg, "× حذف", "× Delete"), fmt.Sprintf("mc:mon:delask:%d", m.ID)),
 			tgBtn(tgT(cfg, "‹ لیست مانیتورها", "‹ Monitors"), "mc:mon:list:0"),
 		},
 	}
@@ -230,18 +261,29 @@ func (h *Handler) handleTGDomainCallback(token string, chatID, msgID int64, data
 			return
 		}
 		page, _ := strconv.Atoi(parts[len(parts)-1])
-		zoneID := strings.Join(parts[:len(parts)-1], ":")
-		h.tgShowDomainRecords(token, chatID, msgID, zoneID, page)
+		zoneKey := strings.Join(parts[:len(parts)-1], ":")
+		if resolved := h.tgGetTok(zoneKey); resolved != "" {
+			zoneKey = resolved
+		}
+		h.tgShowDomainRecords(token, chatID, msgID, zoneKey, page)
 
 	case strings.HasPrefix(data, "mc:dom:ssl:"):
-		dom := sanitizeCertDomain(strings.TrimPrefix(data, "mc:dom:ssl:"))
+		raw := strings.TrimPrefix(data, "mc:dom:ssl:")
+		if resolved := h.tgGetTok(raw); resolved != "" {
+			raw = resolved
+		}
+		dom := sanitizeCertDomain(raw)
 		if dom == "" {
+			h.tgShowDomainsHome(token, chatID, msgID)
 			return
 		}
 		h.tgIssueAndSendSSL(token, chatID, msgID, dom)
 
 	case strings.HasPrefix(data, "mc:dom:add:"):
 		zoneID := strings.TrimPrefix(data, "mc:dom:add:")
+		if resolved := h.tgGetTok(zoneID); resolved != "" {
+			zoneID = resolved
+		}
 		cache := h.loadCFCache()
 		zName, prov := zoneID, "cloudflare"
 		for _, z := range cache.Zones {
@@ -276,6 +318,15 @@ func (h *Handler) handleTGDomainCallback(token string, chatID, msgID int64, data
 			tgT(cfg, "＋ افزودن رکورد DNS", "＋ Add DNS Record"), tgEsc(wiz.ZoneName), wiz.DNSType,
 			tgT(cfg, "نام ساب‌دامین را ارسال کنید (مثلاً <code>s1.domain.com</code> یا <code>@</code>):", "Send record name (e.g. <code>s1.domain.com</code> or <code>@</code>):")),
 			[][]map[string]string{{tgBtn(tgT(cfg, "× انصراف", "× Cancel"), "mc:dom:home")}})
+
+	case strings.HasPrefix(data, "mc:dom:dippage:"):
+		wiz := h.tgGetWizard(chatID)
+		if wiz == nil || wiz.Kind != "add_dns" {
+			h.tgShowDomainsHome(token, chatID, msgID)
+			return
+		}
+		page, _ := strconv.Atoi(strings.TrimPrefix(data, "mc:dom:dippage:"))
+		h.tgRenderDNSContentStep(token, chatID, msgID, wiz, page)
 
 	case strings.HasPrefix(data, "mc:dom:dip:"):
 		wiz := h.tgGetWizard(chatID)
@@ -316,28 +367,45 @@ func (h *Handler) handleTGAddDNSText(token string, chatID, userMsgID, menuID int
 		wiz.Step = "content"
 		wiz.MenuMsgID = menuID
 		h.tgSetWizard(chatID, wiz)
-		var kb [][]map[string]string
-		if wiz.DNSType == "A" || wiz.DNSType == "AAAA" {
-			srvs, _ := h.store.ListServers()
-			for i, s := range srvs {
-				if i >= 5 {
-					break
-				}
-				ip := s.IPv4
-				if ip == "" {
-					ip = s.Host
-				}
-				kb = append(kb, []map[string]string{tgBtn(fmt.Sprintf("▪ %s (%s)", s.Name, ip), fmt.Sprintf("mc:dom:dip:%d", s.ID))})
-			}
-		}
-		kb = append(kb, []map[string]string{tgBtn(tgT(cfg, "× انصراف", "× Cancel"), "mc:dom:home")})
-		h.tgRender(token, chatID, menuID, fmt.Sprintf("<b>%s (3/3)</b>\n────────────────────\n▪ Record: <code>%s %s</code>\n\n%s",
-			tgT(cfg, "＋ افزودن رکورد DNS", "＋ Add DNS Record"), wiz.DNSType, tgEsc(wiz.DNSName),
-			tgT(cfg, "مقدار (IP یا Target) را تایپ کنید یا یکی از سرورهای زیر را بزنید:", "Send target IP/value or pick a managed server below:")), kb)
+		h.tgRenderDNSContentStep(token, chatID, menuID, wiz, 0)
 		return
 	}
 	h.tgSetWizard(chatID, nil)
 	h.tgCreateDNSRecordDo(token, chatID, menuID, wiz, strings.TrimSpace(text))
+}
+
+func (h *Handler) tgRenderDNSContentStep(token string, chatID, menuID int64, wiz *tgWizard, page int) {
+	cfg := h.loadTelegramCfg()
+	var kb [][]map[string]string
+	if wiz.DNSType == "A" || wiz.DNSType == "AAAA" {
+		srvs, _ := h.store.ListServers()
+		slice, curP, totalP := tgPaginate(srvs, page, cfg.pageSize())
+		for _, s := range slice {
+			ip := s.IPv4
+			if wiz.DNSType == "AAAA" && strings.Contains(s.IPv6, ":") {
+				ip = s.IPv6
+			}
+			if ip == "" {
+				ip = s.Host
+			}
+			kb = append(kb, []map[string]string{tgBtn(fmt.Sprintf("▪ %s (%s)", s.Name, ip), fmt.Sprintf("mc:dom:dip:%d", s.ID))})
+		}
+		if totalP > 1 {
+			var nav []map[string]string
+			if curP > 0 {
+				nav = append(nav, tgBtn("‹", fmt.Sprintf("mc:dom:dippage:%d", curP-1)))
+			}
+			nav = append(nav, tgBtn(fmt.Sprintf("%d / %d", curP+1, totalP), "mc:noop"))
+			if curP < totalP-1 {
+				nav = append(nav, tgBtn("›", fmt.Sprintf("mc:dom:dippage:%d", curP+1)))
+			}
+			kb = append(kb, nav)
+		}
+	}
+	kb = append(kb, []map[string]string{tgBtn(tgT(cfg, "× انصراف", "× Cancel"), "mc:dom:home")})
+	h.tgRender(token, chatID, menuID, fmt.Sprintf("<b>%s (3/3)</b>\n────────────────────\n▪ Record: <code>%s %s</code>\n\n%s",
+		tgT(cfg, "＋ افزودن رکورد DNS", "＋ Add DNS Record"), wiz.DNSType, tgEsc(wiz.DNSName),
+		tgT(cfg, "مقدار (IP یا Target) را تایپ کنید یا یکی از سرورهای زیر را بزنید:", "Send target IP/value or pick a managed server below:")), kb)
 }
 
 func (h *Handler) tgCreateDNSRecordDo(token string, chatID, msgID int64, wiz *tgWizard, content string) {
@@ -425,7 +493,7 @@ func (h *Handler) tgShowDomainZones(token string, chatID, msgID int64, prov stri
 			}
 		}
 		kb = append(kb, []map[string]string{
-			tgBtn(fmt.Sprintf("▪ %s (%d)", z.Name, rCnt), fmt.Sprintf("mc:dom:zone:%s:0", z.ID)),
+			tgBtn(fmt.Sprintf("▪ %s (%d)", z.Name, rCnt), fmt.Sprintf("mc:dom:zone:%s:0", h.tgPutTok(z.ID))),
 		})
 	}
 	if totalP > 1 {
@@ -482,24 +550,25 @@ func (h *Handler) tgShowDomainRecords(token string, chatID, msgID int64, zoneID 
 		sb.WriteString(fmt.Sprintf("▪ <code>%s</code> <b>%s</b> → <code>%s</code> [%s]\n", tgEsc(r.Type), tgEsc(r.Name), tgEsc(r.Content), px))
 		if r.Type == "A" || r.Type == "AAAA" || r.Type == "CNAME" {
 			kb = append(kb, []map[string]string{
-				tgBtn(fmt.Sprintf("◆ SSL · %s", r.Name), fmt.Sprintf("mc:dom:ssl:%s", r.Name)),
+				tgBtn(fmt.Sprintf("◆ SSL · %s", r.Name), "mc:dom:ssl:"+h.tgPutTok(r.Name)),
 			})
 		}
 	}
+	zTok := h.tgPutTok(zoneID)
 	if totalP > 1 {
 		var nav []map[string]string
 		if curP > 0 {
-			nav = append(nav, tgBtn("‹", fmt.Sprintf("mc:dom:zone:%s:%d", zoneID, curP-1)))
+			nav = append(nav, tgBtn("‹", fmt.Sprintf("mc:dom:zone:%s:%d", zTok, curP-1)))
 		}
 		nav = append(nav, tgBtn(fmt.Sprintf("%d / %d", curP+1, totalP), "mc:noop"))
 		if curP < totalP-1 {
-			nav = append(nav, tgBtn("›", fmt.Sprintf("mc:dom:zone:%s:%d", zoneID, curP+1)))
+			nav = append(nav, tgBtn("›", fmt.Sprintf("mc:dom:zone:%s:%d", zTok, curP+1)))
 		}
 		kb = append(kb, nav)
 	}
 	kb = append(kb, []map[string]string{
-		tgBtn(tgT(cfg, "＋ رکورد جدید", "＋ Add Record"), fmt.Sprintf("mc:dom:add:%s", zoneID)),
-		tgBtn(tgT(cfg, "◆ صدور SSL دامنه", "◆ Issue Root SSL"), fmt.Sprintf("mc:dom:ssl:%s", zName)),
+		tgBtn(tgT(cfg, "＋ رکورد جدید", "＋ Add Record"), "mc:dom:add:"+zTok),
+		tgBtn(tgT(cfg, "◆ صدور SSL دامنه", "◆ Issue Root SSL"), "mc:dom:ssl:"+h.tgPutTok(zName)),
 	})
 	kb = append(kb, []map[string]string{
 		tgBtn(tgT(cfg, "‹ دامنه‌ها", "‹ Zones"), fmt.Sprintf("mc:dom:prov:%s:0", prov)),
@@ -544,21 +613,34 @@ func (h *Handler) tgIssueAndSendSSL(token string, chatID, msgID int64, dom strin
 					return
 				}
 				dir := certBundleDir(dom)
+				ents, rerr := os.ReadDir(dir)
+				if rerr != nil || len(ents) == 0 {
+					sbDir := filepath.Join(h.storageBoxDir(), "cert", dom)
+					if sbEnts, sbErr := os.ReadDir(sbDir); sbErr == nil && len(sbEnts) > 0 {
+						dir = sbDir
+						ents = sbEnts
+					}
+				}
 				var buf bytes.Buffer
 				zw := zip.NewWriter(&buf)
-				if ents, err := os.ReadDir(dir); err == nil {
-					for _, e := range ents {
-						if e.IsDir() {
-							continue
-						}
-						if b, rerr := os.ReadFile(filepath.Join(dir, e.Name())); rerr == nil && len(b) > 0 {
-							if fw, cerr := zw.Create(e.Name()); cerr == nil {
-								_, _ = fw.Write(b)
+				added := 0
+				for _, e := range ents {
+					if e.IsDir() {
+						continue
+					}
+					if b, ferr := os.ReadFile(filepath.Join(dir, e.Name())); ferr == nil && len(b) > 0 {
+						if fw, cerr := zw.Create(e.Name()); cerr == nil {
+							if _, werr := fw.Write(b); werr == nil {
+								added++
 							}
 						}
 					}
 				}
 				_ = zw.Close()
+				if added == 0 {
+					h.tgRender(token, chatID, liveID, fmt.Sprintf("✕ <b>SSL Issued, but certificate files were not found in</b> <code>%s</code>", tgEsc(dir)), kb)
+					return
+				}
 				_ = h.tgSendDocument(token, chatID, dom+"-cert.zip", buf.Bytes(), fmt.Sprintf("SSL Certificate: %s (saved to Storage Box cert/%s/)", dom, dom))
 				h.tgRender(token, chatID, liveID, fmt.Sprintf("✓ <b>%s</b>\n▪ Domain: <code>%s</code>\n▪ Storage Box: <code>cert/%s/</code>",
 					tgT(cfg, "گواهی SSL صادر و ارسال شد", "SSL Issued & Sent"), tgEsc(dom), tgEsc(dom)), kb)
@@ -688,7 +770,7 @@ func (h *Handler) handleTGToolsCallback(token string, chatID, msgID int64, data 
 		var kb [][]map[string]string
 		for _, nm := range slice {
 			clean := strings.TrimSuffix(nm, "/")
-			kb = append(kb, []map[string]string{tgBtn("▪ "+nm, "mc:sb:pushpick:"+clean)})
+			kb = append(kb, []map[string]string{tgBtn("▪ "+nm, fmt.Sprintf("mc:sb:pushpick:%s:0", h.tgPutTok(clean)))})
 		}
 		if totalP > 1 {
 			var nav []map[string]string
@@ -706,16 +788,38 @@ func (h *Handler) handleTGToolsCallback(token string, chatID, msgID int64, data 
 			len(names), tgEsc(dir), tgT(cfg, "آیتمی را انتخاب کنید تا به <code>/root</code> سرور مقصد کپی شود:", "Tap an item to push to a server's <code>/root</code>:")), kb)
 
 	case strings.HasPrefix(data, "mc:sb:pushpick:"):
-		item := strings.TrimPrefix(data, "mc:sb:pushpick:")
+		parts := strings.Split(strings.TrimPrefix(data, "mc:sb:pushpick:"), ":")
+		if len(parts) < 1 {
+			return
+		}
+		iTok := parts[0]
+		page := 0
+		if len(parts) >= 2 {
+			page, _ = strconv.Atoi(parts[1])
+		}
+		item := h.tgGetTok(iTok)
+		if item == "" {
+			h.handleTGToolsCallback(token, chatID, msgID, "mc:sb:list:0")
+			return
+		}
 		srvs, _ := h.store.ListServers()
+		slice, curP, totalP := tgPaginate(srvs, page, cfg.pageSize())
 		var kb [][]map[string]string
-		for i, s := range srvs {
-			if i >= 6 {
-				break
-			}
+		for _, s := range slice {
 			kb = append(kb, []map[string]string{
-				tgBtn(fmt.Sprintf("▸ %s (%s)", s.Name, s.Host), fmt.Sprintf("mc:sb:pushdo:%d:%s", s.ID, item)),
+				tgBtn(fmt.Sprintf("▸ %s (%s)", s.Name, s.Host), fmt.Sprintf("mc:sb:pushdo:%d:%s", s.ID, iTok)),
 			})
+		}
+		if totalP > 1 {
+			var nav []map[string]string
+			if curP > 0 {
+				nav = append(nav, tgBtn("‹", fmt.Sprintf("mc:sb:pushpick:%s:%d", iTok, curP-1)))
+			}
+			nav = append(nav, tgBtn(fmt.Sprintf("%d / %d", curP+1, totalP), "mc:noop"))
+			if curP < totalP-1 {
+				nav = append(nav, tgBtn("›", fmt.Sprintf("mc:sb:pushpick:%s:%d", iTok, curP+1)))
+			}
+			kb = append(kb, nav)
 		}
 		kb = append(kb, []map[string]string{tgBtn(tgT(cfg, "‹ استوریج باکس", "‹ Storage Box"), "mc:sb:list:0")})
 		h.tgRender(token, chatID, msgID, fmt.Sprintf("<b>▸ Push Storage Box Item</b>\n▪ Item: <code>%s</code> → <code>/root</code>\n\n%s",
@@ -728,7 +832,11 @@ func (h *Handler) handleTGToolsCallback(token string, chatID, msgID int64, data 
 			return
 		}
 		sid, _ := strconv.ParseInt(parts[0], 10, 64)
-		item := parts[1]
+		item := h.tgGetTok(parts[1])
+		if item == "" {
+			h.handleTGToolsCallback(token, chatID, msgID, "mc:sb:list:0")
+			return
+		}
 		h.tgRender(token, chatID, msgID, fmt.Sprintf("▸ Pushing <code>%s</code>...", tgEsc(item)), nil)
 		_, nFiles, destDir, _, err := h.storageBoxPush([]string{item}, []int64{sid}, "/root")
 		kb := [][]map[string]string{{tgBtn(tgT(cfg, "‹ استوریج باکس", "‹ Storage Box"), "mc:sb:list:0")}}

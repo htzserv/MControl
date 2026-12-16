@@ -516,7 +516,7 @@ body.light .wa-err-box { color: #be123c; background: rgba(225, 29, 72, 0.1); }
       </div>
       <div class="wa-brand-txt">
         <div class="wa-brand-name" id="wa-panel-name">MControl</div>
-        <div class="wa-brand-sub"><span class="wa-dot on pulse" id="wa-live-dot"></span><span class="mono">v1.0.8</span><span id="wa-live-ts" class="mono" style="opacity:.8;">• LIVE</span></div>
+        <div class="wa-brand-sub"><span class="wa-dot on pulse" id="wa-live-dot"></span><span class="mono">v1.0.8.1</span><span id="wa-live-ts" class="mono" style="opacity:.8;">• LIVE</span></div>
       </div>
     </div>
     <div class="wa-top-right">
@@ -534,7 +534,7 @@ body.light .wa-err-box { color: #be123c; background: rgba(225, 29, 72, 0.1); }
     <div class="wa-dr-head">
       <div class="wa-dr-title">
         <span data-i="dr_heading">امکانات و تنظیمات</span>
-        <span class="wa-dr-ver mono">v1.0.8</span>
+        <span class="wa-dr-ver mono">v1.0.8.1</span>
       </div>
       <button type="button" class="wa-ico-btn" style="width:32px;height:32px;" onclick="waCloseDrawer()">✕</button>
     </div>
@@ -1042,6 +1042,18 @@ body.light .wa-err-box { color: #be123c; background: rgba(225, 29, 72, 0.1); }
             <label class="wa-check-row"><span data-i="tg_al_tun">هشدار تانل‌ها</span><input type="checkbox" id="wtg-atun"></label>
           </div>
         </div>
+        <div class="wa-grid2">
+          <div class="wa-field"><label>زبان ربات / Bot Language</label>
+            <select id="wtg-lang" class="wa-sel">
+              <option value="fa">فارسی (FA)</option>
+              <option value="en">English (EN)</option>
+            </select>
+          </div>
+          <div style="display:flex; flex-direction:column; justify-content:center;">
+            <label class="wa-check-row"><span>ناوبری تک‌پیامی</span><input type="checkbox" id="wtg-smsg" checked></label>
+            <label class="wa-check-row"><span>هشدار انقضای دامنه</span><input type="checkbox" id="wtg-adom" checked></label>
+          </div>
+        </div>
         <label class="wa-check-row"><span data-i="tg_bak_upd">بکاپ قبل از آپدیت پنل</span><input type="checkbox" id="wtg-bupd"></label>
         <label class="wa-check-row"><span data-i="tg_digest">گزارش روزانه ساعت ۰۰</span><input type="checkbox" id="wtg-dig"></label>
         <div class="wa-row" style="margin-top:8px;">
@@ -1072,7 +1084,7 @@ body.light .wa-err-box { color: #be123c; background: rgba(225, 29, 72, 0.1); }
       <div class="wa-card">
         <div class="wa-between" style="margin-bottom:8px;">
           <strong style="font-size:.86rem;" data-i="upd_panel">بروزرسانی پنل</strong>
-          <span class="wa-pill sky mono">v1.0.8</span>
+          <span class="wa-pill sky mono">v1.0.8.1</span>
         </div>
         <div style="font-size:.76rem; color:var(--muted); margin-bottom:10px;" id="wupd-info" data-i="upd_hint">برای بررسی آخرین نسخه روی دکمه زیر بزنید.</div>
         <div class="wa-row">
@@ -3630,7 +3642,10 @@ async function waLoadTelegram(quiet) {
   if ($('wtg-abak')) $('wtg-abak').value = String(cfg.auto_backup_hours || 0);
   if ($('wtg-asrv')) $('wtg-asrv').checked = !!cfg.alert_servers;
   if ($('wtg-atun')) $('wtg-atun').checked = !!cfg.alert_tunnels;
-  if ($('wtg-bupd')) $('wtg-bupd').checked = !!cfg.backup_before_update;
+  if ($('wtg-lang')) $('wtg-lang').value = cfg.language || 'fa';
+  if ($('wtg-smsg')) $('wtg-smsg').checked = cfg.single_message_mode !== false;
+  if ($('wtg-adom')) $('wtg-adom').checked = cfg.alert_domain_expiry !== false;
+  if ($('wtg-bupd')) $('wtg-bupd').checked = cfg.backup_before_update !== false;
   if ($('wtg-dig')) $('wtg-dig').checked = !!cfg.daily_digest;
 }
 async function waSaveTelegram() {
@@ -3639,6 +3654,9 @@ async function waSaveTelegram() {
     bot_token: $('wtg-tok').value.trim(),
     admin_ids: $('wtg-admins').value.trim(),
     backup_chat_id: $('wtg-bakid').value.trim(),
+    language: ($('wtg-lang') && $('wtg-lang').value) || 'fa',
+    single_message_mode: $('wtg-smsg') ? $('wtg-smsg').checked : true,
+    alert_domain_expiry: $('wtg-adom') ? $('wtg-adom').checked : true,
     auto_backup_hours: parseInt($('wtg-abak').value || '0', 10) || 0,
     alert_servers: $('wtg-asrv').checked,
     alert_tunnels: $('wtg-atun').checked,
