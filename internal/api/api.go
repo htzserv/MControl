@@ -1139,6 +1139,7 @@ func (h *Handler) Register(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/telegram/save", h.auth(h.handleTelegramSave))
 	mux.HandleFunc("POST /api/telegram/test", h.auth(h.handleTelegramTest))
 	mux.HandleFunc("POST /api/telegram/backup", h.auth(h.handleTelegramBackupNow))
+	mux.HandleFunc("POST /api/telegram/sync-commands", h.auth(h.handleTelegramSyncCommands))
 	mux.HandleFunc("GET /api/cloudflare/status", h.auth(h.handleCFStatus))
 	mux.HandleFunc("POST /api/cloudflare/save", h.auth(h.handleCFSave))
 	mux.HandleFunc("POST /api/cloudflare/sync", h.auth(h.handleCFSync))

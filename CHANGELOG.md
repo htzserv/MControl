@@ -1,3 +1,12 @@
+## v1.0.8.1 (Beta)
+- **Telegram Control Bot v2 — Full Panel Parity & Clean Single-Message UX (`internal/api/telegram.go`, `tg_servers.go`, `tg_tunnels.go`, `tg_ops.go`):**
+  - **Single-Message Navigation (`editMessageText`):** Updates the active menu and wizard steps in place without flooding the Telegram chat, with configurable pagination (`4`–`10` items/page) and bilingual support (`فارسی` / `English`).
+  - **Server Management & 6-Step Add Server Wizard:** Paginated server list (`All / IR / EX`), probe all, individual server status, SSH probe, multi-arch (`amd64`/`arm64`) bundle setup with ELF verification, quick remote `Exec`, 2-step confirmed delete, and guided 6-step Add Server wizard with auto-deletion of password messages.
+  - **Tunnel Management, 7-Step Manual Wizard & Smart Tunnel:** Start/stop/restart/logs, live port editor, protected Force Kill busy ports, guided 7-step tunnel builder with pre-deploy live port conflict check, and 3-step Smart Tunnel auto-benchmark with live progress updates.
+  - **Monitors, Cloud DNS & SSL, Outbound, Storage Box & System:** Add/probe/toggle uptime monitors, browse Cloudflare & ArvanCloud zones, add DNS records with server IP quick-pick, issue SSL certificates (auto-mirrored to Storage Box `cert/<domain>/` and delivered as `.zip` in Telegram), toggle Master Outbound nodes, push Storage Box items to `/root`, and run panel updates/emergency tools.
+- **Telegram Bot Studio in Panel UI (`web/index.html`, `web/test-ops.js`, `internal/api/api.go`, `web/sw.js`):**
+  - Added clean vector-SVG Telegram Bot management controls in both Desktop (`#sub-telegram`) and Test UI (`Settings -> Telegram Bot`): language switcher, pagination size, single-message toggle, secret auto-delete, 2-step confirmation, 6 per-module permission switches, domain expiry alerts (`<= 30d`), and `POST /api/telegram/sync-commands`.
+
 ## v1.0.8 (Stable)
 
 ### 🚀 New Features & Major Upgrades

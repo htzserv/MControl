@@ -18418,25 +18418,44 @@ body[dir="rtl"] .ncm-switch.on::after {
       </div>
         </div>
 
-        <!-- 6. Telegram Bot -->
+        <!-- 6. Telegram Bot Studio -->
         <div id="sub-telegram" class="sub-pane">
-<div class="toolbar">
-        <div>
-          <h3>Telegram Bot &amp; Auto-Backuper</h3>
-          <div class="hint" style="margin:2px 0 0;">Manage servers &amp; tunnels with inline keyboards, schedule encrypted backups, and receive actionable alerts.</div>
+      <div class="toolbar">
+        <div style="display:flex; align-items:center; gap:10px;">
+          <span style="width:36px; height:36px; border-radius:11px; display:inline-flex; align-items:center; justify-content:center; background:color-mix(in srgb, var(--accent) 14%, var(--surface)); border:1px solid color-mix(in srgb, var(--accent) 35%, var(--border)); color:var(--accent); flex-shrink:0;">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
+          </span>
+          <div>
+            <h3 style="margin:0;">Telegram Control Bot &amp; Automation</h3>
+            <div class="hint" style="margin:2px 0 0;">Single-message inline wizard bot for servers, tunnels, SSL, backups &amp; live alerts.</div>
+          </div>
         </div>
-        <div class="flexw" style="gap:8px;">
-          <button type="button" class="btn btn-ghost btn-sm mc-help-btn" title="Open documentation guide" onclick="openContextDocs('telegram')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg><span class="mc-help-lbl">Help</span></button>
+        <div class="flexw" style="gap:7px;">
           <span class="badge b-foreign mono" id="tg-badge">DISCONNECTED</span>
           <span class="badge b-iran mono" id="tg-ob-badge" style="display:none;">via Outbound</span>
-          <button class="btn btn-ghost btn-sm" onclick="loadTelegramStatus()">Refresh</button>
+          <span class="badge mono" id="tg-meta-badge" style="display:none;">0 admins</span>
+          <button type="button" class="btn btn-ghost btn-sm" onclick="syncTelegramCommands()" title="Sync slash commands (/menu, /status, /servers, /tunnels, /backup)">
+            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/></svg>
+            <span>Sync Commands</span>
+          </button>
+          <button type="button" class="btn btn-ghost btn-sm" onclick="loadTelegramStatus()">
+            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
+            <span>Refresh</span>
+          </button>
+          <button type="button" class="btn btn-ghost btn-sm mc-help-btn" title="Open documentation guide" onclick="openContextDocs('telegram')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg><span class="mc-help-lbl">Help</span></button>
           <button type="button" class="btn btn-ghost btn-sm tab-cfg-btn" title="Tab Settings" onclick="openTabSettings('telegram')"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/></svg></button>
         </div>
       </div>
 
-      <!-- 1. Bot Connection & Access -->
+      <!-- 1. Bot Credentials & Access -->
       <div class="card sp" style="margin-bottom:14px;">
-        <h4 style="color:var(--accent); margin-bottom:10px;">1. Bot Credentials &amp; Admin Whitelist</h4>
+        <div class="toolbar" style="margin-bottom:10px;">
+          <h4 style="color:var(--accent); margin:0; display:flex; align-items:center; gap:7px;">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="7.5" cy="15.5" r="5.5"/><path d="m21 2-9.6 9.6"/><path d="m15.5 7.5 3 3L22 7l-3-3"/></svg>
+            <span>1. Bot Credentials &amp; Admin Whitelist</span>
+          </h4>
+          <label class="check" style="margin:0;"><input type="checkbox" id="tg-en"><span>Enable Telegram Bot</span></label>
+        </div>
         <div class="field">
           <label>Bot Token (from @BotFather)</label>
           <input id="tg-token" class="mono" type="password" autocomplete="new-password" placeholder="123456789:AAH...">
@@ -18451,18 +18470,97 @@ body[dir="rtl"] .ncm-switch.on::after {
             <input id="tg-bak-chat" class="mono" placeholder="Leave blank to send to Admin">
           </div>
         </div>
-        <label class="check" style="margin-bottom:12px;"><input type="checkbox" id="tg-en"><span>Enable Telegram Bot</span></label>
         <div class="hint" id="tg-err-box" style="color:var(--red); display:none; margin-bottom:10px;"></div>
         <div class="flexw" style="gap:8px;">
-          <button class="btn btn-sky" id="btn-tg-save" onclick="saveTelegramSettings()">Save &amp; Connect Bot</button>
-          <button class="btn btn-warn" id="btn-tg-test" onclick="testTelegramBot()">Send Test Message</button>
+          <button type="button" class="btn btn-sky" id="btn-tg-save" onclick="saveTelegramSettings()">
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>
+            <span>Save &amp; Connect Bot</span>
+          </button>
+          <button type="button" class="btn btn-warn" id="btn-tg-test" onclick="testTelegramBot()">
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
+            <span>Send Test Menu</span>
+          </button>
         </div>
       </div>
 
-      <!-- 2. Auto-Backuper -->
+      <!-- 2. Bot UX, Language & Security Controls -->
       <div class="card sp" style="margin-bottom:14px;">
+        <h4 style="color:var(--accent); margin-bottom:10px; display:flex; align-items:center; gap:7px;">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/></svg>
+          <span>2. Interface Behavior, Language &amp; Security</span>
+        </h4>
+        <div class="row2" style="margin-bottom:10px;">
+          <div class="field" style="margin:0;">
+            <label>Bot Interface Language</label>
+            <select id="tg-lang">
+              <option value="fa">فارسی (Persian)</option>
+              <option value="en">English</option>
+            </select>
+          </div>
+          <div class="field" style="margin:0;">
+            <label>Items Per Page (Pagination)</label>
+            <select id="tg-pagesize">
+              <option value="4">4 items / page (Compact)</option>
+              <option value="6" selected>6 items / page (Balanced)</option>
+              <option value="8">8 items / page</option>
+              <option value="10">10 items / page</option>
+            </select>
+          </div>
+        </div>
+        <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(235px, 1fr)); gap:8px;">
+          <label class="check" style="margin:0;"><input type="checkbox" id="tg-single-msg" checked><span>Single-Message Navigation (Edit in place)</span></label>
+          <label class="check" style="margin:0;"><input type="checkbox" id="tg-del-secrets" checked><span>Auto-Delete Password / Secret Messages</span></label>
+          <label class="check" style="margin:0;"><input type="checkbox" id="tg-confirm-destr" checked><span>2-Step Confirmation on Delete &amp; Force Kill</span></label>
+        </div>
+      </div>
+
+      <!-- 3. Module Permissions Inside Bot -->
+      <div class="card sp" style="margin-bottom:14px;">
+        <h4 style="color:var(--accent); margin-bottom:10px; display:flex; align-items:center; gap:7px;">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+          <span>3. Enabled Bot Sections &amp; Wizard Permissions</span>
+        </h4>
+        <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(220px, 1fr)); gap:9px;">
+          <label class="check" style="margin:0; padding:9px 11px; border-radius:11px; background:var(--row); border:1px solid var(--border);">
+            <input type="checkbox" id="tg-mod-srv" checked>
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="3" width="20" height="7" rx="2"/><rect x="2" y="14" width="20" height="7" rx="2"/></svg>
+            <span>Servers &amp; Add Server Wizard</span>
+          </label>
+          <label class="check" style="margin:0; padding:9px 11px; border-radius:11px; background:var(--row); border:1px solid var(--border);">
+            <input type="checkbox" id="tg-mod-tun" checked>
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
+            <span>Tunnels, Smart Tunnel &amp; Force Kill</span>
+          </label>
+          <label class="check" style="margin:0; padding:9px 11px; border-radius:11px; background:var(--row); border:1px solid var(--border);">
+            <input type="checkbox" id="tg-mod-mon" checked>
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+            <span>Uptime Monitors &amp; Live Probe</span>
+          </label>
+          <label class="check" style="margin:0; padding:9px 11px; border-radius:11px; background:var(--row); border:1px solid var(--border);">
+            <input type="checkbox" id="tg-mod-dom" checked>
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><line x1="3" y1="12" x2="21" y2="12"/><path d="M12 3a14 14 0 0 1 0 18 14 14 0 0 1 0-18z"/></svg>
+            <span>Domains (CF/Arvan) &amp; SSL Issuer</span>
+          </label>
+          <label class="check" style="margin:0; padding:9px 11px; border-radius:11px; background:var(--row); border:1px solid var(--border);">
+            <input type="checkbox" id="tg-mod-bak" checked>
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/></svg>
+            <span>Backup, Restore &amp; Storage Box</span>
+          </label>
+          <label class="check" style="margin:0; padding:9px 11px; border-radius:11px; background:var(--row); border:1px solid var(--border);">
+            <input type="checkbox" id="tg-mod-sys" checked>
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="4" width="16" height="16" rx="2"/><rect x="9" y="9" width="6" height="6"/></svg>
+            <span>System, Updates &amp; Emergency Tools</span>
+          </label>
+        </div>
+      </div>
+
+      <!-- 4. Auto-Backuper & Smart Alerts -->
+      <div class="card sp">
         <div class="toolbar" style="margin-bottom:10px;">
-          <h4 style="color:var(--accent);">2. Auto-Backuper &amp; Restore</h4>
+          <h4 style="color:var(--accent); margin:0; display:flex; align-items:center; gap:7px;">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+            <span>4. Auto-Backuper, Smart Alerts &amp; Daily Digest</span>
+          </h4>
           <span class="badge b-ok mono" id="tg-last-bak">Last Backup: Never</span>
         </div>
         <div class="row2" style="margin-bottom:10px;">
@@ -18474,24 +18572,24 @@ body[dir="rtl"] .ncm-switch.on::after {
               <option value="12">Every 12 Hours</option>
               <option value="24">Every 24 Hours (Daily)</option>
               <option value="48">Every 48 Hours</option>
+              <option value="168">Every 7 Days (Weekly)</option>
             </select>
           </div>
           <div class="field" style="margin:0; display:flex; align-items:flex-end;">
             <label class="check" style="margin:0 0 9px;"><input type="checkbox" id="tg-bak-upd" checked><span>Auto-backup before Panel Updates</span></label>
           </div>
         </div>
-        <div class="flexw" style="gap:8px; align-items:center;">
-          <button class="btn btn-sky btn-sm" id="btn-tg-bak-now" onclick="sendTelegramBackupNow()"><span class="mc-vi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.27 6.96 12 12.01 20.73 6.96"/><line x1="12" y1="22.08" x2="12" y2="12"/></svg></span> Send Backup Now</button>
-          <span class="hint" style="margin:0;">Tip: Send any MControl backup <code>.zip</code> directly to the bot to trigger 1-click Restore.</span>
+        <div class="flexw" style="gap:8px; align-items:center; margin-bottom:12px;">
+          <button type="button" class="btn btn-sky btn-sm" id="btn-tg-bak-now" onclick="sendTelegramBackupNow()">
+            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+            <span>Send Backup Now</span>
+          </button>
+          <span class="hint" style="margin:0;">Send any MControl backup <code>.zip</code> directly to the bot for 1-click Restore.</span>
         </div>
-      </div>
-
-      <!-- 3. Smart Alerts & Daily Digest -->
-      <div class="card sp">
-        <h4 style="color:var(--accent); margin-bottom:10px;">3. Smart Alerts &amp; Daily Summary</h4>
-        <div class="flexw" style="gap:14px; margin-bottom:12px;">
-          <label class="check" style="margin:0;"><input type="checkbox" id="tg-al-srv" checked><span>Server Offline / Recovered &amp; High Resource (&gt;90%)</span></label>
-          <label class="check" style="margin:0;"><input type="checkbox" id="tg-al-tun" checked><span>Tunnel Down Alerts (with Restart &amp; Logs buttons)</span></label>
+        <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(240px, 1fr)); gap:8px; margin-bottom:12px;">
+          <label class="check" style="margin:0;"><input type="checkbox" id="tg-al-srv" checked><span>Server Offline / Recovered &amp; High Load (&gt;90%)</span></label>
+          <label class="check" style="margin:0;"><input type="checkbox" id="tg-al-tun" checked><span>Tunnel Down Alerts (with Restart &amp; Logs)</span></label>
+          <label class="check" style="margin:0;"><input type="checkbox" id="tg-al-dom" checked><span>Domain Expiry Warnings (&le; 30 days left)</span></label>
         </div>
         <div class="row2">
           <div class="field" style="margin:0; display:flex; align-items:center;">
@@ -27600,10 +27698,22 @@ async function loadTelegramStatus() {
   if ($('tg-admins')) $('tg-admins').value = c.admin_ids || '';
   if ($('tg-bak-chat')) $('tg-bak-chat').value = c.backup_chat_id || '';
   if ($('tg-en')) $('tg-en').checked = !!c.enabled;
+  if ($('tg-lang')) $('tg-lang').value = c.language || 'fa';
+  if ($('tg-pagesize')) $('tg-pagesize').value = String(c.page_size || 6);
+  if ($('tg-single-msg')) $('tg-single-msg').checked = c.single_message_mode !== false;
+  if ($('tg-del-secrets')) $('tg-del-secrets').checked = c.auto_delete_secrets !== false;
+  if ($('tg-confirm-destr')) $('tg-confirm-destr').checked = c.confirm_destructive !== false;
+  if ($('tg-mod-srv')) $('tg-mod-srv').checked = c.allow_servers !== false;
+  if ($('tg-mod-tun')) $('tg-mod-tun').checked = c.allow_tunnels !== false;
+  if ($('tg-mod-mon')) $('tg-mod-mon').checked = c.allow_monitors !== false;
+  if ($('tg-mod-dom')) $('tg-mod-dom').checked = c.allow_domains !== false;
+  if ($('tg-mod-bak')) $('tg-mod-bak').checked = c.allow_backup !== false;
+  if ($('tg-mod-sys')) $('tg-mod-sys').checked = c.allow_system !== false;
   if ($('tg-bak-hrs')) $('tg-bak-hrs').value = String(c.auto_backup_hours || 0);
   if ($('tg-bak-upd')) $('tg-bak-upd').checked = c.backup_before_update !== false;
   if ($('tg-al-srv')) $('tg-al-srv').checked = c.alert_servers !== false;
   if ($('tg-al-tun')) $('tg-al-tun').checked = c.alert_tunnels !== false;
+  if ($('tg-al-dom')) $('tg-al-dom').checked = c.alert_domain_expiry !== false;
   if ($('tg-digest')) $('tg-digest').checked = !!c.daily_digest;
   if ($('tg-digest-hr')) $('tg-digest-hr').value = String(c.digest_hour || 0);
 
@@ -27614,6 +27724,11 @@ async function loadTelegramStatus() {
   }
   const ob = $('tg-ob-badge');
   if (ob) ob.style.display = r.via_outbound ? 'inline-block' : 'none';
+  const mb = $('tg-meta-badge');
+  if (mb) {
+    mb.style.display = 'inline-block';
+    mb.textContent = (r.admin_count || 0) + ' admin(s)';
+  }
   const errBox = $('tg-err-box');
   if (errBox) {
     errBox.textContent = r.last_error || '';
@@ -27626,41 +27741,65 @@ async function loadTelegramStatus() {
 }
 
 async function saveTelegramSettings() {
-  const btn = $('btn-tg-save'); btn.disabled = true; btn.textContent = 'Saving...';
+  const btn = $('btn-tg-save');
+  const prev = btn ? btn.innerHTML : '';
+  if (btn) { btn.disabled = true; btn.textContent = 'Saving...'; }
   try {
     const r = await api('api/telegram/save', 'POST', {
       enabled: $('tg-en').checked,
       bot_token: $('tg-token').value.trim(),
       admin_ids: $('tg-admins').value.trim(),
       backup_chat_id: $('tg-bak-chat').value.trim(),
+      language: ($('tg-lang') && $('tg-lang').value) || 'fa',
+      page_size: parseInt(($('tg-pagesize') && $('tg-pagesize').value) || '6', 10) || 6,
+      single_message_mode: $('tg-single-msg') ? $('tg-single-msg').checked : true,
+      auto_delete_secrets: $('tg-del-secrets') ? $('tg-del-secrets').checked : true,
+      confirm_destructive: $('tg-confirm-destr') ? $('tg-confirm-destr').checked : true,
+      allow_servers: $('tg-mod-srv') ? $('tg-mod-srv').checked : true,
+      allow_tunnels: $('tg-mod-tun') ? $('tg-mod-tun').checked : true,
+      allow_monitors: $('tg-mod-mon') ? $('tg-mod-mon').checked : true,
+      allow_domains: $('tg-mod-dom') ? $('tg-mod-dom').checked : true,
+      allow_backup: $('tg-mod-bak') ? $('tg-mod-bak').checked : true,
+      allow_system: $('tg-mod-sys') ? $('tg-mod-sys').checked : true,
       auto_backup_hours: parseInt($('tg-bak-hrs').value || '0', 10),
       backup_before_update: $('tg-bak-upd').checked,
       alert_servers: $('tg-al-srv').checked,
       alert_tunnels: $('tg-al-tun').checked,
+      alert_domain_expiry: $('tg-al-dom') ? $('tg-al-dom').checked : true,
       daily_digest: $('tg-digest').checked,
       digest_hour: parseInt($('tg-digest-hr').value || '0', 10) || 0
     });
     if (r.ok) { toast(r.message || 'Telegram Bot saved!'); loadTelegramStatus(); }
     else { toast(r.error || 'Failed to save Telegram settings', true); loadTelegramStatus(); }
-  } finally { btn.disabled = false; btn.textContent = 'Save & Connect Bot'; }
+  } finally { if (btn) { btn.disabled = false; btn.innerHTML = prev; } }
+}
+
+async function syncTelegramCommands() {
+  const r = await api('api/telegram/sync-commands', 'POST');
+  if (r && r.ok) toast(r.message || 'Slash commands synced!');
+  else toast((r && r.error) || 'Failed to sync commands', true);
 }
 
 async function testTelegramBot() {
-  const btn = $('btn-tg-test'); btn.disabled = true; btn.textContent = 'Sending...';
+  const btn = $('btn-tg-test');
+  const prev = btn ? btn.innerHTML : '';
+  if (btn) { btn.disabled = true; btn.textContent = 'Sending...'; }
   try {
     const r = await api('api/telegram/test', 'POST');
-    if (r.ok) toast(r.message || 'Test message sent!');
+    if (r.ok) toast(r.message || 'Test menu sent!');
     else toast(r.error || 'Test failed', true);
-  } finally { btn.disabled = false; btn.textContent = 'Send Test Message'; }
+  } finally { if (btn) { btn.disabled = false; btn.innerHTML = prev; } }
 }
 
 async function sendTelegramBackupNow() {
-  const btn = $('btn-tg-bak-now'); btn.disabled = true; btn.textContent = 'Sending Backup...';
+  const btn = $('btn-tg-bak-now');
+  const prev = btn ? btn.innerHTML : '';
+  if (btn) { btn.disabled = true; btn.textContent = 'Sending Backup...'; }
   try {
     const r = await api('api/telegram/backup', 'POST');
     if (r.ok) { toast(r.message || 'Backup sent!'); loadTelegramStatus(); }
     else toast(r.error || 'Backup failed', true);
-  } finally { btn.disabled = false; btn.textContent = '📦 Send Backup Now'; }
+  } finally { if (btn) { btn.disabled = false; btn.innerHTML = prev; } }
 }
 
 async function loadMasterCache() {

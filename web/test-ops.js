@@ -1290,17 +1290,31 @@ window.renderSettingsView = function (root) {
 
     ${OPS_UI.setTab === 'telegram' ? `
       <div class="tx-card">
-        <div class="tx-card-hdr"><b>🤖 Telegram Management Bot</b><span class="tx-pill ${OPS_UI.tgStatus.connected ? 'ok' : ''} mono">${OPS_UI.tgStatus.connected ? ('@' + (OPS_UI.tgStatus.bot_username || 'CONNECTED')) : 'OFF'}</span></div>
+        <div class="tx-card-hdr"><b>${ic('zap', 15)} Telegram Control Bot v2</b><span class="tx-pill ${OPS_UI.tgStatus.connected ? 'ok' : ''} mono">${OPS_UI.tgStatus.connected ? ('@' + (OPS_UI.tgStatus.bot_username || 'CONNECTED')) : 'OFF'}</span></div>
         <label class="tx-check-row"><span>Enable Telegram Bot</span><input type="checkbox" id="tg-en" ${tg.enabled ? 'checked' : ''}></label>
         <div style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:10px;">
-          <div class="tx-field"><label>Bot Token</label><input id="tg-tok" class="tx-inp mono" value="${esc(tg.bot_token || '')}"></div>
+          <div class="tx-field"><label>Bot Token</label><input id="tg-tok" type="password" class="tx-inp mono" value="${esc(tg.bot_token || '')}"></div>
           <div class="tx-field"><label>Admin IDs</label><input id="tg-adm" class="tx-inp mono" value="${esc(tg.admin_ids || '')}"></div>
           <div class="tx-field"><label>Backup Chat ID</label><input id="tg-bkid" class="tx-inp mono" value="${esc(tg.backup_chat_id || '')}"></div>
         </div>
+        <div style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:10px; margin-bottom:8px;">
+          <div class="tx-field"><label>Bot Language</label><select id="tg-lang" class="tx-sel"><option value="fa" ${(tg.language || 'fa') === 'fa' ? 'selected' : ''}>فارسی (FA)</option><option value="en" ${tg.language === 'en' ? 'selected' : ''}>English (EN)</option></select></div>
+          <div class="tx-field"><label>Items / Page</label><select id="tg-ps" class="tx-sel">${[4,6,8,10].map(n => `<option value="${n}" ${(tg.page_size || 6) === n ? 'selected' : ''}>${n} items</option>`).join('')}</select></div>
+          <div class="tx-field"><label>Auto-Backup</label><select id="tg-bhrs" class="tx-sel">${[[0,'Off'],[6,'6h'],[12,'12h'],[24,'24h'],[48,'48h'],[168,'7d']].map(([v,l]) => `<option value="${v}" ${(tg.auto_backup_hours || 0) === v ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
+        </div>
+        <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(180px, 1fr)); gap:6px; margin-bottom:10px;">
+          <label class="tx-check-row"><span>Single-Message UI</span><input type="checkbox" id="tg-smsg" ${tg.single_message_mode !== false ? 'checked' : ''}></label>
+          <label class="tx-check-row"><span>Auto-Delete Secrets</span><input type="checkbox" id="tg-dsec" ${tg.auto_delete_secrets !== false ? 'checked' : ''}></label>
+          <label class="tx-check-row"><span>Servers Module</span><input type="checkbox" id="tg-msrv" ${tg.allow_servers !== false ? 'checked' : ''}></label>
+          <label class="tx-check-row"><span>Tunnels Module</span><input type="checkbox" id="tg-mtun" ${tg.allow_tunnels !== false ? 'checked' : ''}></label>
+          <label class="tx-check-row"><span>Monitors Module</span><input type="checkbox" id="tg-mmon" ${tg.allow_monitors !== false ? 'checked' : ''}></label>
+          <label class="tx-check-row"><span>Domains &amp; SSL</span><input type="checkbox" id="tg-mdom" ${tg.allow_domains !== false ? 'checked' : ''}></label>
+        </div>
         <div class="tx-row">
-          <button type="button" class="tx-btn sm pri" onclick="saveTgCfg()">💾 ${esc(t('save'))}</button>
-          <button type="button" class="tx-btn sm warn" onclick="api('api/telegram/test','POST').then(r=>toast(r&&r.ok?'✔ Sent':'Failed',r&&r.ok?'ok':'bad'))">Test Alert</button>
-          <button type="button" class="tx-btn sm ok" onclick="api('api/telegram/backup','POST',{},60000).then(r=>toast(r&&r.ok?'✔ Backup sent':'Failed',r&&r.ok?'ok':'bad'))">Send Backup</button>
+          <button type="button" class="tx-btn sm pri" onclick="saveTgCfg()">${esc(t('save'))}</button>
+          <button type="button" class="tx-btn sm" onclick="api('api/telegram/sync-commands','POST').then(r=>toast(r&&r.ok?'✔ Synced':'Failed',r&&r.ok?'ok':'bad'))">${ic('terminal', 13)} Sync Commands</button>
+          <button type="button" class="tx-btn sm warn" onclick="api('api/telegram/test','POST').then(r=>toast(r&&r.ok?'✔ Sent':'Failed',r&&r.ok?'ok':'bad'))">Send Test Menu</button>
+          <button type="button" class="tx-btn sm ok" onclick="api('api/telegram/backup','POST',{},60000).then(r=>toast(r&&r.ok?'✔ Backup sent':'Failed',r&&r.ok?'ok':'bad'))">${ic('download', 13)} Backup Now</button>
         </div>
       </div>` : ''}
 
@@ -1377,7 +1391,19 @@ async function saveTgCfg() {
   const r = await api('api/telegram/save', 'POST', {
     enabled: !!$('tg-en')?.checked, bot_token: $('tg-tok').value.trim(),
     admin_ids: $('tg-adm').value.trim(), backup_chat_id: $('tg-bkid').value.trim(),
-    alert_servers: true, alert_tunnels: true
+    language: $('tg-lang')?.value || 'fa',
+    page_size: parseInt($('tg-ps')?.value || '6', 10) || 6,
+    auto_backup_hours: parseInt($('tg-bhrs')?.value || '0', 10) || 0,
+    single_message_mode: !!$('tg-smsg')?.checked,
+    auto_delete_secrets: !!$('tg-dsec')?.checked,
+    confirm_destructive: true,
+    allow_servers: !!$('tg-msrv')?.checked,
+    allow_tunnels: !!$('tg-mtun')?.checked,
+    allow_monitors: !!$('tg-mmon')?.checked,
+    allow_domains: !!$('tg-mdom')?.checked,
+    allow_backup: true,
+    allow_system: true,
+    alert_servers: true, alert_tunnels: true, alert_domain_expiry: true
   });
   toast(r && r.ok ? '✔ Telegram saved' : ((r && r.error) || 'Failed'), r && r.ok ? 'ok' : 'bad');
   fetchSettingsData();

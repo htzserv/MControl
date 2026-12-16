@@ -27,20 +27,110 @@ type telegramConfig struct {
 	BotToken           string `json:"bot_token"`
 	AdminIDs           string `json:"admin_ids"`
 	BackupChatID       string `json:"backup_chat_id"`
-	AutoBackupHours    int    `json:"auto_backup_hours"` // 0=off, 6, 12, 24, 48
+	AutoBackupHours    int    `json:"auto_backup_hours"` // 0=off, 6, 12, 24, 48, 168
 	BackupBeforeUpdate bool   `json:"backup_before_update"`
 	AlertServers       bool   `json:"alert_servers"`
 	AlertTunnels       bool   `json:"alert_tunnels"`
+	AlertDomainExpiry  bool   `json:"alert_domain_expiry"`
 	DailyDigest        bool   `json:"daily_digest"`
 	DigestHour         int    `json:"digest_hour"` // 0..23 Iran time (UTC+3:30)
+
+	// Bot v2 UX & Security options
+	Language           string `json:"language"`            // "fa" | "en"
+	PageSize           int    `json:"page_size"`           // 4..10 (default 6)
+	SingleMessageMode  *bool  `json:"single_message_mode"` // default true (editMessageText)
+	AutoDeleteSecrets  *bool  `json:"auto_delete_secrets"` // default true (delete password/key messages)
+	ConfirmDestructive *bool  `json:"confirm_destructive"` // default true (2-step confirm)
+
+	// Module Permissions (default true when nil)
+	AllowServers  *bool `json:"allow_servers"`
+	AllowTunnels  *bool `json:"allow_tunnels"`
+	AllowMonitors *bool `json:"allow_monitors"`
+	AllowDomains  *bool `json:"allow_domains"`
+	AllowBackup   *bool `json:"allow_backup"`
+	AllowSystem   *bool `json:"allow_system"`
+}
+
+func tgBoolDefault(p *bool, def bool) bool {
+	if p == nil {
+		return def
+	}
+	return *p
+}
+
+func boolPtr(v bool) *bool { return &v }
+
+func (c telegramConfig) isFA() bool {
+	return strings.ToLower(strings.TrimSpace(c.Language)) != "en"
+}
+
+func (c telegramConfig) pageSize() int {
+	if c.PageSize < 4 {
+		return 6
+	}
+	if c.PageSize > 10 {
+		return 10
+	}
+	return c.PageSize
+}
+
+func (c telegramConfig) singleMsg() bool    { return tgBoolDefault(c.SingleMessageMode, true) }
+func (c telegramConfig) delSecrets() bool   { return tgBoolDefault(c.AutoDeleteSecrets, true) }
+func (c telegramConfig) confirmDestr() bool { return tgBoolDefault(c.ConfirmDestructive, true) }
+func (c telegramConfig) canServers() bool   { return tgBoolDefault(c.AllowServers, true) }
+func (c telegramConfig) canTunnels() bool   { return tgBoolDefault(c.AllowTunnels, true) }
+func (c telegramConfig) canMonitors() bool  { return tgBoolDefault(c.AllowMonitors, true) }
+func (c telegramConfig) canDomains() bool   { return tgBoolDefault(c.AllowDomains, true) }
+func (c telegramConfig) canBackup() bool    { return tgBoolDefault(c.AllowBackup, true) }
+func (c telegramConfig) canSystem() bool    { return tgBoolDefault(c.AllowSystem, true) }
+
+func tgT(cfg telegramConfig, fa, en string) string {
+	if cfg.isFA() {
+		return fa
+	}
+	return en
 }
 
 type tgWizard struct {
-	Step    string // "ports"
-	IranID  int64
-	ForID   int64
-	Engine  string
-	Created time.Time
+	Kind      string // "add_srv" | "srv_exec" | "new_tun" | "smart_tun" | "edit_tun_ports" | "add_mon" | "add_dns"
+	Step      string
+	MenuMsgID int64
+	Created   time.Time
+
+	// Server wizard / exec fields
+	ServerID int64
+	Role     string
+	Name     string
+	Host     string
+	SSHPort  int
+	Username string
+	AuthType string
+	Secret   string
+	ProfID   int64
+
+	// Tunnel wizard fields
+	TunnelID   int64
+	IranID     int64
+	ForID      int64
+	Engine     string
+	Transport  string
+	IPMode     string
+	TunnelPort int
+	Ports      string
+
+	// Monitor wizard fields
+	MonType   string
+	MonName   string
+	MonTarget string
+
+	// DNS wizard fields
+	ZoneID     string
+	ZoneName   string
+	DNSProv    string
+	DNSType    string
+	DNSName    string
+	DNSContent string
+	DNSProxied bool
 }
 
 type tgRuntime struct {
@@ -53,6 +143,7 @@ type tgRuntime struct {
 	lastDigestDate string
 	reloadCh       chan struct{}
 	wizards        map[int64]*tgWizard
+	lastMenuMsgID  map[int64]int64
 	pendingRestore map[int64]string // chatID -> temp zip path
 	srvPrevStatus  map[int64]string
 	alertCooldown  map[string]time.Time
@@ -62,6 +153,7 @@ func newTgRuntime() *tgRuntime {
 	return &tgRuntime{
 		reloadCh:       make(chan struct{}, 2),
 		wizards:        map[int64]*tgWizard{},
+		lastMenuMsgID:  map[int64]int64{},
 		pendingRestore: map[int64]string{},
 		srvPrevStatus:  map[int64]string{},
 		alertCooldown:  map[string]time.Time{},
@@ -81,10 +173,53 @@ func (h *Handler) loadTelegramCfg() telegramConfig {
 		BackupBeforeUpdate: true,
 		AlertServers:       true,
 		AlertTunnels:       true,
+		AlertDomainExpiry:  true,
 		DigestHour:         0,
+		Language:           "fa",
+		PageSize:           6,
+		SingleMessageMode:  boolPtr(true),
+		AutoDeleteSecrets:  boolPtr(true),
+		ConfirmDestructive: boolPtr(true),
+		AllowServers:       boolPtr(true),
+		AllowTunnels:       boolPtr(true),
+		AllowMonitors:      boolPtr(true),
+		AllowDomains:       boolPtr(true),
+		AllowBackup:        boolPtr(true),
+		AllowSystem:        boolPtr(true),
 	}
 	if raw != "" {
 		_ = json.Unmarshal([]byte(raw), &cfg)
+	}
+	if cfg.Language != "en" && cfg.Language != "fa" {
+		cfg.Language = "fa"
+	}
+	cfg.PageSize = cfg.pageSize()
+	if cfg.SingleMessageMode == nil {
+		cfg.SingleMessageMode = boolPtr(true)
+	}
+	if cfg.AutoDeleteSecrets == nil {
+		cfg.AutoDeleteSecrets = boolPtr(true)
+	}
+	if cfg.ConfirmDestructive == nil {
+		cfg.ConfirmDestructive = boolPtr(true)
+	}
+	if cfg.AllowServers == nil {
+		cfg.AllowServers = boolPtr(true)
+	}
+	if cfg.AllowTunnels == nil {
+		cfg.AllowTunnels = boolPtr(true)
+	}
+	if cfg.AllowMonitors == nil {
+		cfg.AllowMonitors = boolPtr(true)
+	}
+	if cfg.AllowDomains == nil {
+		cfg.AllowDomains = boolPtr(true)
+	}
+	if cfg.AllowBackup == nil {
+		cfg.AllowBackup = boolPtr(true)
+	}
+	if cfg.AllowSystem == nil {
+		cfg.AllowSystem = boolPtr(true)
 	}
 	return cfg
 }
@@ -135,7 +270,6 @@ func (h *Handler) tgHTTPDo(reqBuilder func() (*http.Request, error), timeout tim
 				return body, true, nil
 			}
 		}
-		// Auto-fallback to direct if outbound failed
 	}
 	req, err := reqBuilder()
 	if err != nil {
@@ -184,17 +318,83 @@ func (h *Handler) tgAPIJSON(token, method string, payload any, timeout time.Dura
 	return out, viaOB, nil
 }
 
+func tgExtractMsgID(res map[string]any) int64 {
+	if res == nil {
+		return 0
+	}
+	if rm, ok := res["result"].(map[string]any); ok {
+		if f, ok := rm["message_id"].(float64); ok {
+			return int64(f)
+		}
+	}
+	return 0
+}
+
 func (h *Handler) tgSendMessage(token string, chatID int64, text string, kb [][]map[string]string) error {
+	_, err := h.tgSendMessageID(token, chatID, text, kb)
+	return err
+}
+
+func (h *Handler) tgSendMessageID(token string, chatID int64, text string, kb [][]map[string]string) (int64, error) {
 	payload := map[string]any{
-		"chat_id":    chatID,
-		"text":       text,
-		"parse_mode": "HTML",
+		"chat_id":                  chatID,
+		"text":                     text,
+		"parse_mode":               "HTML",
+		"disable_web_page_preview": true,
 	}
 	if len(kb) > 0 {
 		payload["reply_markup"] = map[string]any{"inline_keyboard": kb}
 	}
-	_, _, err := h.tgAPIJSON(token, "sendMessage", payload, 15*time.Second)
+	res, _, err := h.tgAPIJSON(token, "sendMessage", payload, 15*time.Second)
+	mid := tgExtractMsgID(res)
+	if mid > 0 {
+		h.tg().mu.Lock()
+		h.tg().lastMenuMsgID[chatID] = mid
+		h.tg().mu.Unlock()
+	}
+	return mid, err
+}
+
+func (h *Handler) tgEditMessage(token string, chatID, msgID int64, text string, kb [][]map[string]string) error {
+	payload := map[string]any{
+		"chat_id":                  chatID,
+		"message_id":               msgID,
+		"text":                     text,
+		"parse_mode":               "HTML",
+		"disable_web_page_preview": true,
+	}
+	if len(kb) > 0 {
+		payload["reply_markup"] = map[string]any{"inline_keyboard": kb}
+	}
+	_, _, err := h.tgAPIJSON(token, "editMessageText", payload, 15*time.Second)
+	if err != nil && strings.Contains(strings.ToLower(err.Error()), "message is not modified") {
+		return nil
+	}
 	return err
+}
+
+func (h *Handler) tgRender(token string, chatID, msgID int64, text string, kb [][]map[string]string) int64 {
+	cfg := h.loadTelegramCfg()
+	if cfg.singleMsg() && msgID > 0 {
+		if err := h.tgEditMessage(token, chatID, msgID, text, kb); err == nil {
+			h.tg().mu.Lock()
+			h.tg().lastMenuMsgID[chatID] = msgID
+			h.tg().mu.Unlock()
+			return msgID
+		}
+	}
+	mid, _ := h.tgSendMessageID(token, chatID, text, kb)
+	return mid
+}
+
+func (h *Handler) tgDeleteMessage(token string, chatID, msgID int64) {
+	if msgID <= 0 || token == "" {
+		return
+	}
+	_, _, _ = h.tgAPIJSON(token, "deleteMessage", map[string]any{
+		"chat_id":    chatID,
+		"message_id": msgID,
+	}, 8*time.Second)
 }
 
 func (h *Handler) tgAnswerCallback(token, cbID, text string) {
@@ -205,6 +405,49 @@ func (h *Handler) tgAnswerCallback(token, cbID, text string) {
 		"callback_query_id": cbID,
 		"text":              text,
 	}, 8*time.Second)
+}
+
+func (h *Handler) tgSyncCommands(token string, cfg telegramConfig) error {
+	if strings.TrimSpace(token) == "" {
+		return fmt.Errorf("bot token is empty")
+	}
+	cmds := []map[string]string{
+		{"command": "menu", "description": tgT(cfg, "منوی اصلی کنترل پنل", "Open main control menu")},
+		{"command": "status", "description": tgT(cfg, "وضعیت زنده مستر، سرورها و تانل‌ها", "Live Master, server & tunnel status")},
+		{"command": "servers", "description": tgT(cfg, "مدیریت و افزودن سرورها", "Manage & add servers")},
+		{"command": "tunnels", "description": tgT(cfg, "مدیریت و ساخت تانل‌ها", "Manage & deploy tunnels")},
+		{"command": "backup", "description": tgT(cfg, "دریافت بکاپ رمزنگاری‌شده فوری", "Create & send backup archive")},
+	}
+	_, _, err := h.tgAPIJSON(token, "setMyCommands", map[string]any{"commands": cmds}, 12*time.Second)
+	return err
+}
+
+func (h *Handler) tgSetWizard(chatID int64, w *tgWizard) {
+	h.tg().mu.Lock()
+	if w == nil {
+		delete(h.tg().wizards, chatID)
+	} else {
+		w.Created = time.Now()
+		h.tg().wizards[chatID] = w
+	}
+	h.tg().mu.Unlock()
+}
+
+func (h *Handler) tgGetWizard(chatID int64) *tgWizard {
+	h.tg().mu.Lock()
+	defer h.tg().mu.Unlock()
+	w := h.tg().wizards[chatID]
+	if w != nil && time.Since(w.Created) > 15*time.Minute {
+		delete(h.tg().wizards, chatID)
+		return nil
+	}
+	return w
+}
+
+func (h *Handler) tgLastMenuID(chatID int64) int64 {
+	h.tg().mu.Lock()
+	defer h.tg().mu.Unlock()
+	return h.tg().lastMenuMsgID[chatID]
 }
 
 func (h *Handler) tgSendDocument(token string, chatID int64, filename string, data []byte, caption string) error {
@@ -384,40 +627,133 @@ func tgEsc(s string) string {
 	return r.Replace(s)
 }
 
-func mainMenuKB() [][]map[string]string {
-	return [][]map[string]string{
-		{
-			{"text": "📊 Status & Stats", "callback_data": "mc:status"},
-			{"text": "🖥 Servers", "callback_data": "mc:servers"},
-		},
-		{
-			{"text": "🚇 Tunnels", "callback_data": "mc:tunnels"},
-			{"text": "➕ New Tunnel", "callback_data": "mc:wiz:start"},
-		},
-		{
-			{"text": "📦 Backup Now", "callback_data": "mc:backup"},
-			{"text": "🔄 Updates", "callback_data": "mc:updates"},
-		},
-		{
-			{"text": "🆘 Emergency Tools", "callback_data": "mc:emergency"},
-		},
-	}
+func tgBtn(text, cb string) map[string]string {
+	return map[string]string{"text": text, "callback_data": cb}
 }
 
-func (h *Handler) buildStatusText() string {
+func tgPaginate[T any](items []T, page, pageSize int) (slice []T, curPage, totalPages int) {
+	if pageSize < 4 {
+		pageSize = 6
+	}
+	total := len(items)
+	if total == 0 {
+		return nil, 0, 1
+	}
+	totalPages = (total + pageSize - 1) / pageSize
+	if page < 0 {
+		page = 0
+	}
+	if page >= totalPages {
+		page = totalPages - 1
+	}
+	start := page * pageSize
+	end := start + pageSize
+	if end > total {
+		end = total
+	}
+	return items[start:end], page, totalPages
+}
+
+func (h *Handler) mainMenuKB(cfg telegramConfig) [][]map[string]string {
+	var rows [][]map[string]string
+	var cur []map[string]string
+	push := func(text, cb string) {
+		cur = append(cur, tgBtn(text, cb))
+		if len(cur) == 2 {
+			rows = append(rows, cur)
+			cur = nil
+		}
+	}
+	if cfg.canServers() {
+		push(tgT(cfg, "▪ سرورها", "▪ Servers"), "mc:srv:list:all:0")
+	}
+	if cfg.canTunnels() {
+		push(tgT(cfg, "◆ تانل‌ها", "◆ Tunnels"), "mc:tun:list:0")
+	}
+	if cfg.canMonitors() {
+		push(tgT(cfg, "◈ مانیتورینگ", "◈ Monitors"), "mc:mon:list:0")
+	}
+	if cfg.canDomains() {
+		push(tgT(cfg, "◎ دامنه‌ها و SSL", "◎ Domains & SSL"), "mc:dom:home")
+	}
+	if cfg.canBackup() {
+		push(tgT(cfg, "▫ ابزارها و بکاپ", "▫ Tools & Backup"), "mc:tools")
+	}
+	if cfg.canSystem() {
+		push(tgT(cfg, "≡ سیستم و آپدیت", "≡ System & Updates"), "mc:sys")
+	}
+	if len(cur) > 0 {
+		rows = append(rows, cur)
+	}
+	rows = append(rows, []map[string]string{
+		tgBtn(tgT(cfg, "↻ بروزرسانی وضعیت", "↻ Refresh Status"), "mc:menu"),
+	})
+	return rows
+}
+
+func (h *Handler) buildMenuHeader(cfg telegramConfig) string {
 	st := sysinfo.Collect()
 	srvs, _ := h.store.ListServers()
 	tuns, _ := h.store.ListTunnels()
-	onS := 0
+	onS, actT := 0, 0
 	for _, s := range srvs {
 		if s.Status == "online" {
 			onS++
 		}
 	}
-	actT := 0
 	for _, t := range tuns {
 		if t.Status == "active" {
 			actT++
+		}
+	}
+	obSt := tgT(cfg, "خاموش", "OFF")
+	if isOutboundActive() {
+		obSt = tgT(cfg, "فعال", "ON")
+	}
+	if cfg.isFA() {
+		return fmt.Sprintf(
+			"<b>MControl v%s</b> — <i>مرکز کنترل</i>\n"+
+				"────────────────────\n"+
+				"● <b>مستر:</b> <code>%s</code> | CPU <b>%.0f%%</b> · RAM <b>%.0f%%</b>\n"+
+				"▪ <b>سرورها:</b> <b>%d/%d</b> آنلاین  |  ◆ <b>تانل‌ها:</b> <b>%d/%d</b> فعال\n"+
+				"◈ <b>اوتباند:</b> <code>%s</code>\n\n"+
+				"بخش مورد نظر را انتخاب کنید:",
+			version.Current, tgEsc(st.Hostname), st.CPUPercent, st.RAMPercent,
+			onS, len(srvs), actT, len(tuns), obSt,
+		)
+	}
+	return fmt.Sprintf(
+		"<b>MControl v%s</b> — <i>Control Center</i>\n"+
+			"────────────────────\n"+
+			"● <b>Master:</b> <code>%s</code> | CPU <b>%.0f%%</b> · RAM <b>%.0f%%</b>\n"+
+			"▪ <b>Servers:</b> <b>%d/%d</b> online  |  ◆ <b>Tunnels:</b> <b>%d/%d</b> active\n"+
+			"◈ <b>Outbound:</b> <code>%s</code>\n\n"+
+			"Select a section:",
+		version.Current, tgEsc(st.Hostname), st.CPUPercent, st.RAMPercent,
+		onS, len(srvs), actT, len(tuns), obSt,
+	)
+}
+
+func (h *Handler) buildStatusText() string {
+	cfg := h.loadTelegramCfg()
+	st := sysinfo.Collect()
+	srvs, _ := h.store.ListServers()
+	tuns, _ := h.store.ListTunnels()
+	mons, _ := h.store.ListMonitors()
+	onS, actT, upM := 0, 0, 0
+	for _, s := range srvs {
+		if s.Status == "online" {
+			onS++
+		}
+	}
+	for _, t := range tuns {
+		if t.Status == "active" {
+			actT++
+		}
+	}
+	for _, m := range mons {
+		if m.Status == "up" {
+			upM++
 		}
 	}
 	obState := "STOPPED"
@@ -425,59 +761,73 @@ func (h *Handler) buildStatusText() string {
 		obState = "ACTIVE (127.0.0.1:10808)"
 	}
 	return fmt.Sprintf(
-		"⚡ <b>MControl v%s — Live Status</b>\n\n"+
-			"🖥 <b>Master:</b> <code>%s</code> (%s)\n"+
-			"• CPU: <b>%.1f%%</b> | RAM: <b>%.1f%%</b> (%d/%d MB)\n"+
-			"• Disk: <b>%.1f%%</b> | Uptime: %s\n\n"+
-			"🌐 <b>Servers:</b> <b>%d/%d</b> online\n"+
-			"🚇 <b>Tunnels:</b> <b>%d/%d</b> active\n"+
-			"🛡 <b>Master Outbound:</b> <code>%s</code>",
-		version.Current, tgEsc(st.Hostname), tgEsc(st.IPv4),
+		"<b>MControl v%s — %s</b>\n"+
+			"────────────────────\n"+
+			"<b>Master:</b> <code>%s</code> (<code>%s</code>)\n"+
+			"▪ CPU: <b>%.1f%%</b> | RAM: <b>%.1f%%</b> (%d/%d MB)\n"+
+			"▪ Disk: <b>%.1f%%</b> | Uptime: %s\n\n"+
+			"▪ <b>Servers:</b> <b>%d/%d</b> online\n"+
+			"◆ <b>Tunnels:</b> <b>%d/%d</b> active\n"+
+			"◈ <b>Monitors:</b> <b>%d/%d</b> up\n"+
+			"◎ <b>Outbound:</b> <code>%s</code>",
+		version.Current, tgT(cfg, "وضعیت زنده", "Live Status"),
+		tgEsc(st.Hostname), tgEsc(st.IPv4),
 		st.CPUPercent, st.RAMPercent, st.RAMUsedMB, st.RAMTotalMB,
 		st.DiskPercent, tgEsc(st.Uptime),
-		onS, len(srvs), actT, len(tuns), obState,
+		onS, len(srvs), actT, len(tuns), upM, len(mons), obState,
 	)
 }
 
 func (h *Handler) handleTGUpdate(token string, upd map[string]any, admins map[int64]bool) {
-	// 1. Callback Query (Inline Buttons)
+	cfg := h.loadTelegramCfg()
+
 	if cb, ok := upd["callback_query"].(map[string]any); ok {
 		cbID, _ := cb["id"].(string)
 		data, _ := cb["data"].(string)
 		msg, _ := cb["message"].(map[string]any)
 		chat, _ := msg["chat"].(map[string]any)
 		chatID := int64(0)
+		msgID := int64(0)
 		if f, ok := chat["id"].(float64); ok {
 			chatID = int64(f)
+		}
+		if f, ok := msg["message_id"].(float64); ok {
+			msgID = int64(f)
 		}
 		if !admins[chatID] {
 			h.tgAnswerCallback(token, cbID, "Unauthorized")
 			return
 		}
 		h.tgAnswerCallback(token, cbID, "")
-		h.handleTGCallback(token, chatID, data)
+		h.handleTGCallback(token, chatID, msgID, data)
 		return
 	}
 
-	// 2. Normal Message or Document
 	msg, ok := upd["message"].(map[string]any)
 	if !ok {
 		return
 	}
 	chat, _ := msg["chat"].(map[string]any)
 	chatID := int64(0)
+	userMsgID := int64(0)
 	if f, ok := chat["id"].(float64); ok {
 		chatID = int64(f)
+	}
+	if f, ok := msg["message_id"].(float64); ok {
+		userMsgID = int64(f)
 	}
 	if !admins[chatID] {
 		return
 	}
 
-	// 2a. Document upload (Send-to-Restore .zip)
 	if doc, ok := msg["document"].(map[string]any); ok {
 		fname, _ := doc["file_name"].(string)
 		fileID, _ := doc["file_id"].(string)
 		if strings.HasSuffix(strings.ToLower(fname), ".zip") && fileID != "" {
+			if !cfg.canBackup() {
+				_ = h.tgSendMessage(token, chatID, tgT(cfg, "✕ بخش بکاپ و ریستور در تنظیمات ربات غیرفعال است.", "✕ Backup & Restore is disabled in bot settings."), h.mainMenuKB(cfg))
+				return
+			}
 			h.handleTGBackupUpload(token, chatID, fileID, fname)
 			return
 		}
@@ -489,439 +839,192 @@ func (h *Handler) handleTGUpdate(token string, upd map[string]any, admins map[in
 		return
 	}
 
-	// Check active wizard step (waiting for ports)
-	h.tg().mu.Lock()
-	wiz := h.tg().wizards[chatID]
-	if wiz != nil && time.Since(wiz.Created) > 10*time.Minute {
-		delete(h.tg().wizards, chatID)
-		wiz = nil
-	}
-	h.tg().mu.Unlock()
-
-	if wiz != nil && wiz.Step == "ports" && !strings.HasPrefix(text, "/") {
-		h.tg().mu.Lock()
-		delete(h.tg().wizards, chatID)
-		h.tg().mu.Unlock()
-		h.deployTunnelFromTG(token, chatID, wiz, text)
+	if strings.HasPrefix(text, "/") {
+		h.tgSetWizard(chatID, nil)
+		cmd := strings.ToLower(strings.Fields(text)[0])
+		if idx := strings.Index(cmd, "@"); idx > 0 {
+			cmd = cmd[:idx]
+		}
+		switch cmd {
+		case "/start", "/menu":
+			_, _ = h.tgSendMessageID(token, chatID, h.buildMenuHeader(cfg), h.mainMenuKB(cfg))
+		case "/status":
+			_, _ = h.tgSendMessageID(token, chatID, h.buildStatusText(), h.mainMenuKB(cfg))
+		case "/servers":
+			if cfg.canServers() {
+				h.tgShowServersList(token, chatID, 0, "all", 0)
+			} else {
+				_ = h.tgSendMessage(token, chatID, tgT(cfg, "✕ دسترسی به بخش سرورها غیرفعال است.", "✕ Servers module is disabled."), h.mainMenuKB(cfg))
+			}
+		case "/tunnels":
+			if cfg.canTunnels() {
+				h.tgShowTunnelsList(token, chatID, 0, 0)
+			} else {
+				_ = h.tgSendMessage(token, chatID, tgT(cfg, "✕ دسترسی به بخش تانل‌ها غیرفعال است.", "✕ Tunnels module is disabled."), h.mainMenuKB(cfg))
+			}
+		case "/backup":
+			if !cfg.canBackup() {
+				_ = h.tgSendMessage(token, chatID, tgT(cfg, "✕ دسترسی به بخش بکاپ غیرفعال است.", "✕ Backup module is disabled."), h.mainMenuKB(cfg))
+				return
+			}
+			_ = h.tgSendMessage(token, chatID, tgT(cfg, "▸ در حال ساخت فایل بکاپ رمزنگاری‌شده...", "▸ Creating encrypted backup archive..."), nil)
+			if err := h.sendTelegramBackup(chatID, "Manual"); err != nil {
+				_ = h.tgSendMessage(token, chatID, "✕ Backup failed: <code>"+tgEsc(err.Error())+"</code>", h.mainMenuKB(cfg))
+			}
+		default:
+			_, _ = h.tgSendMessageID(token, chatID, h.buildMenuHeader(cfg), h.mainMenuKB(cfg))
+		}
 		return
 	}
 
-	switch strings.ToLower(strings.Fields(text)[0]) {
-	case "/start", "/menu":
-		_ = h.tgSendMessage(token, chatID, "🎛 <b>MControl Control Center</b>\nSelect an action below:", mainMenuKB())
-	case "/status":
-		_ = h.tgSendMessage(token, chatID, h.buildStatusText(), mainMenuKB())
-	case "/backup":
-		_ = h.tgSendMessage(token, chatID, "⏳ Creating encrypted backup archive...", nil)
-		if err := h.sendTelegramBackup(chatID, "Manual"); err != nil {
-			_ = h.tgSendMessage(token, chatID, "❌ Backup failed: <code>"+tgEsc(err.Error())+"</code>", mainMenuKB())
-		}
+	if wiz := h.tgGetWizard(chatID); wiz != nil {
+		h.handleTGWizardText(token, chatID, userMsgID, wiz, text)
+		return
+	}
+
+	_, _ = h.tgSendMessageID(token, chatID, h.buildMenuHeader(cfg), h.mainMenuKB(cfg))
+}
+
+func (h *Handler) handleTGWizardText(token string, chatID, userMsgID int64, wiz *tgWizard, text string) {
+	cfg := h.loadTelegramCfg()
+	menuID := wiz.MenuMsgID
+	if menuID == 0 {
+		menuID = h.tgLastMenuID(chatID)
+	}
+	switch wiz.Kind {
+	case "add_srv":
+		h.handleTGAddServerText(token, chatID, userMsgID, menuID, wiz, text)
+	case "srv_exec":
+		h.handleTGServerExecText(token, chatID, userMsgID, menuID, wiz, text)
+	case "new_tun":
+		h.handleTGTunnelWizardText(token, chatID, userMsgID, menuID, wiz, text)
+	case "smart_tun":
+		h.handleTGSmartWizardText(token, chatID, userMsgID, menuID, wiz, text)
+	case "edit_tun_ports":
+		h.handleTGEditTunnelPortsText(token, chatID, userMsgID, menuID, wiz, text)
+	case "add_mon":
+		h.handleTGAddMonitorText(token, chatID, userMsgID, menuID, wiz, text)
+	case "add_dns":
+		h.handleTGAddDNSText(token, chatID, userMsgID, menuID, wiz, text)
 	default:
-		_ = h.tgSendMessage(token, chatID, "Use /menu to open the MControl dashboard.", mainMenuKB())
+		h.tgSetWizard(chatID, nil)
+		h.tgRender(token, chatID, menuID, h.buildMenuHeader(cfg), h.mainMenuKB(cfg))
 	}
 }
 
-func (h *Handler) handleTGCallback(token string, chatID int64, data string) {
+func (h *Handler) handleTGCallback(token string, chatID, msgID int64, data string) {
+	cfg := h.loadTelegramCfg()
+
 	switch {
-	case data == "mc:menu":
-		_ = h.tgSendMessage(token, chatID, "🎛 <b>MControl Control Center</b>", mainMenuKB())
+	case data == "mc:noop":
+		return
+
+	case data == "mc:menu", data == "mc:cancel":
+		h.tgSetWizard(chatID, nil)
+		h.tgRender(token, chatID, msgID, h.buildMenuHeader(cfg), h.mainMenuKB(cfg))
 
 	case data == "mc:status":
-		_ = h.tgSendMessage(token, chatID, h.buildStatusText(), mainMenuKB())
+		kb := [][]map[string]string{{
+			tgBtn(tgT(cfg, "↻ بروزرسانی", "↻ Refresh"), "mc:status"),
+			tgBtn(tgT(cfg, "‹ منوی اصلی", "‹ Main Menu"), "mc:menu"),
+		}}
+		h.tgRender(token, chatID, msgID, h.buildStatusText(), kb)
 
 	case data == "mc:servers":
-		srvs, _ := h.store.ListServers()
-		if len(srvs) == 0 {
-			_ = h.tgSendMessage(token, chatID, "No servers configured yet.", mainMenuKB())
+		if !cfg.canServers() {
+			h.tgRender(token, chatID, msgID, tgT(cfg, "✕ ماژول سرورها غیرفعال است.", "✕ Servers module is disabled."), h.mainMenuKB(cfg))
 			return
 		}
-		var sb strings.Builder
-		sb.WriteString("🖥 <b>Managed Servers</b>\n\n")
-		for _, s := range srvs {
-			ico := "🟢"
-			if s.Status != "online" {
-				ico = "🔴"
-			}
-			roleTag := "EX"
-			if s.Role == "iran" {
-				roleTag = "IR"
-			}
-			sb.WriteString(fmt.Sprintf("%s <b>[%s] %s</b> — <code>%s</code>\n    CPU: %s | RAM: %s | Ping: %s\n",
-				ico, roleTag, tgEsc(s.Name), tgEsc(s.Host), tgEsc(s.CPU), tgEsc(s.RAM), tgEsc(s.PingMs)))
-		}
-		_ = h.tgSendMessage(token, chatID, sb.String(), mainMenuKB())
+		h.tgShowServersList(token, chatID, msgID, "all", 0)
 
 	case data == "mc:tunnels":
-		tuns, _ := h.store.ListTunnels()
-		if len(tuns) == 0 {
-			_ = h.tgSendMessage(token, chatID, "🚇 No tunnels configured yet.", [][]map[string]string{
-				{{"text": "➕ Create New Tunnel", "callback_data": "mc:wiz:start"}},
-				{{"text": "⬅️ Back to Menu", "callback_data": "mc:menu"}},
-			})
+		if !cfg.canTunnels() {
+			h.tgRender(token, chatID, msgID, tgT(cfg, "✕ ماژول تانل‌ها غیرفعال است.", "✕ Tunnels module is disabled."), h.mainMenuKB(cfg))
 			return
 		}
-		var kb [][]map[string]string
-		for _, t := range tuns {
-			ico := "🟢"
-			if t.Status != "active" {
-				ico = "🟠"
-			}
-			kb = append(kb, []map[string]string{{
-				"text":          fmt.Sprintf("%s %s (%s) • %s ⇄ %s", ico, t.Name, strings.ToUpper(t.Engine), t.IranName, t.ForeignName),
-				"callback_data": fmt.Sprintf("mc:tun:view:%d", t.ID),
-			}})
-		}
-		kb = append(kb, []map[string]string{
-			{"text": "➕ New Tunnel", "callback_data": "mc:wiz:start"},
-			{"text": "⬅️ Menu", "callback_data": "mc:menu"},
-		})
-		_ = h.tgSendMessage(token, chatID, "🚇 <b>Active Tunnels</b>\nTap a tunnel to manage it:", kb)
-
-	case strings.HasPrefix(data, "mc:tun:view:"):
-		id, _ := strconv.ParseInt(strings.TrimPrefix(data, "mc:tun:view:"), 10, 64)
-		t, err := h.store.GetTunnel(id)
-		if err != nil {
-			_ = h.tgSendMessage(token, chatID, "❌ Tunnel not found.", mainMenuKB())
-			return
-		}
-		txt := fmt.Sprintf("🚇 <b>%s</b> (#%d)\n• Engine: <code>%s</code> (%s)\n• Route: <b>%s</b> ⇄ <b>%s</b>\n• Control Port: <code>%d</code>\n• Ports: <code>%s</code>\n• Status: <b>%s</b>",
-			tgEsc(t.Name), t.ID, strings.ToUpper(t.Engine), tgEsc(t.Transport),
-			tgEsc(t.IranName), tgEsc(t.ForeignName), t.TunnelPort, tgEsc(t.Ports), strings.ToUpper(t.Status))
-		kb := [][]map[string]string{
-			{
-				{"text": "🔄 Restart", "callback_data": fmt.Sprintf("mc:tun:act:%d:restart", id)},
-				{"text": "⏹ Stop", "callback_data": fmt.Sprintf("mc:tun:act:%d:stop", id)},
-			},
-			{
-				{"text": "📋 Status", "callback_data": fmt.Sprintf("mc:tun:act:%d:status", id)},
-				{"text": "📜 Logs", "callback_data": fmt.Sprintf("mc:tun:act:%d:logs", id)},
-			},
-			{
-				{"text": "🗑 Delete Tunnel", "callback_data": fmt.Sprintf("mc:tun:del:%d", id)},
-				{"text": "⬅️ Tunnels", "callback_data": "mc:tunnels"},
-			},
-		}
-		_ = h.tgSendMessage(token, chatID, txt, kb)
-
-	case strings.HasPrefix(data, "mc:tun:act:"):
-		parts := strings.Split(strings.TrimPrefix(data, "mc:tun:act:"), ":")
-		if len(parts) != 2 {
-			return
-		}
-		id, _ := strconv.ParseInt(parts[0], 10, 64)
-		action := parts[1]
-		out := h.runTunnelActionInternal(id, action)
-		if len(out) > 3200 {
-			out = out[len(out)-3200:]
-		}
-		_ = h.tgSendMessage(token, chatID, fmt.Sprintf("⚡ <b>Tunnel #%d — %s</b>\n<pre>%s</pre>", id, strings.ToUpper(action), tgEsc(out)), [][]map[string]string{
-			{{"text": "⬅️ Back to Tunnel", "callback_data": fmt.Sprintf("mc:tun:view:%d", id)}},
-		})
-
-	case strings.HasPrefix(data, "mc:tun:del:"):
-		id, _ := strconv.ParseInt(strings.TrimPrefix(data, "mc:tun:del:"), 10, 64)
-		msg := h.deleteTunnelInternal(id)
-		_ = h.tgSendMessage(token, chatID, "🗑 "+tgEsc(msg), [][]map[string]string{
-			{{"text": "⬅️ Tunnels", "callback_data": "mc:tunnels"}},
-		})
+		h.tgShowTunnelsList(token, chatID, msgID, 0)
 
 	case data == "mc:wiz:start":
-		srvs, _ := h.store.ListServers()
-		if len(srvs) < 2 {
-			_ = h.tgSendMessage(token, chatID, "❌ You need at least 2 servers to build a tunnel.", mainMenuKB())
+		if !cfg.canTunnels() {
+			h.tgRender(token, chatID, msgID, tgT(cfg, "✕ ماژول تانل‌ها غیرفعال است.", "✕ Tunnels module is disabled."), h.mainMenuKB(cfg))
 			return
 		}
-		var kb [][]map[string]string
-		for _, s := range srvs {
-			tag := "EX"
-			if s.Role == "iran" {
-				tag = "IR"
-			}
-			kb = append(kb, []map[string]string{{
-				"text":          fmt.Sprintf("[%s] %s (%s)", tag, s.Name, s.Host),
-				"callback_data": fmt.Sprintf("mc:wiz:ir:%d", s.ID),
-			}})
-		}
-		kb = append(kb, []map[string]string{{"text": "✖ Cancel", "callback_data": "mc:menu"}})
-		_ = h.tgSendMessage(token, chatID, "🛠 <b>New Tunnel Wizard (1/4)</b>\nSelect the <b>Entry (Iran) Server</b>:", kb)
+		h.tgStartManualTunnelWiz(token, chatID, msgID)
 
-	case strings.HasPrefix(data, "mc:wiz:ir:"):
-		irID, _ := strconv.ParseInt(strings.TrimPrefix(data, "mc:wiz:ir:"), 10, 64)
-		srvs, _ := h.store.ListServers()
-		var kb [][]map[string]string
-		for _, s := range srvs {
-			if s.ID == irID {
-				continue
-			}
-			tag := "EX"
-			if s.Role == "iran" {
-				tag = "IR"
-			}
-			kb = append(kb, []map[string]string{{
-				"text":          fmt.Sprintf("[%s] %s (%s)", tag, s.Name, s.Host),
-				"callback_data": fmt.Sprintf("mc:wiz:fr:%d:%d", irID, s.ID),
-			}})
-		}
-		kb = append(kb, []map[string]string{{"text": "✖ Cancel", "callback_data": "mc:menu"}})
-		_ = h.tgSendMessage(token, chatID, "🛠 <b>New Tunnel Wizard (2/4)</b>\nSelect the <b>Exit (Foreign) Server</b>:", kb)
-
-	case strings.HasPrefix(data, "mc:wiz:fr:"):
-		parts := strings.Split(strings.TrimPrefix(data, "mc:wiz:fr:"), ":")
-		if len(parts) != 2 {
+	case strings.HasPrefix(data, "mc:srv:"):
+		if !cfg.canServers() {
+			h.tgRender(token, chatID, msgID, tgT(cfg, "✕ ماژول سرورها غیرفعال است.", "✕ Servers module is disabled."), h.mainMenuKB(cfg))
 			return
 		}
-		kb := [][]map[string]string{
-			{
-				{"text": "Backhaul (TCP)", "callback_data": fmt.Sprintf("mc:wiz:eng:%s:%s:backhaul", parts[0], parts[1])},
-				{"text": "Rathole", "callback_data": fmt.Sprintf("mc:wiz:eng:%s:%s:rathole", parts[0], parts[1])},
-			},
-			{
-				{"text": "GRE (4-to-4)", "callback_data": fmt.Sprintf("mc:wiz:eng:%s:%s:gre", parts[0], parts[1])},
-				{"text": "VXLAN", "callback_data": fmt.Sprintf("mc:wiz:eng:%s:%s:vxlan", parts[0], parts[1])},
-			},
-			{
-				{"text": "Paqet", "callback_data": fmt.Sprintf("mc:wiz:eng:%s:%s:paqet", parts[0], parts[1])},
-				{"text": "✖ Cancel", "callback_data": "mc:menu"},
-			},
-		}
-		_ = h.tgSendMessage(token, chatID, "🛠 <b>New Tunnel Wizard (3/4)</b>\nChoose the <b>Tunnel Engine</b>:", kb)
+		h.handleTGServerCallback(token, chatID, msgID, data)
 
-	case strings.HasPrefix(data, "mc:wiz:eng:"):
-		parts := strings.Split(strings.TrimPrefix(data, "mc:wiz:eng:"), ":")
-		if len(parts) != 3 {
+	case strings.HasPrefix(data, "mc:tun:"), strings.HasPrefix(data, "mc:tw:"), strings.HasPrefix(data, "mc:sw:"):
+		if !cfg.canTunnels() {
+			h.tgRender(token, chatID, msgID, tgT(cfg, "✕ ماژول تانل‌ها غیرفعال است.", "✕ Tunnels module is disabled."), h.mainMenuKB(cfg))
 			return
 		}
-		irID, _ := strconv.ParseInt(parts[0], 10, 64)
-		frID, _ := strconv.ParseInt(parts[1], 10, 64)
-		h.tg().mu.Lock()
-		h.tg().wizards[chatID] = &tgWizard{
-			Step:    "ports",
-			IranID:  irID,
-			ForID:   frID,
-			Engine:  parts[2],
-			Created: time.Now(),
-		}
-		h.tg().mu.Unlock()
-		_ = h.tgSendMessage(token, chatID, "🛠 <b>New Tunnel Wizard (4/4)</b>\nReply with the <b>Forward Ports</b> (comma-separated, e.g. <code>443, 8443, 2053</code>):", [][]map[string]string{
-			{{"text": "✖ Cancel", "callback_data": "mc:menu"}},
-		})
+		h.handleTGTunnelCallback(token, chatID, msgID, data)
 
-	case data == "mc:backup":
-		_ = h.tgSendMessage(token, chatID, "⏳ Creating encrypted backup archive...", nil)
-		if err := h.sendTelegramBackup(chatID, "Manual"); err != nil {
-			_ = h.tgSendMessage(token, chatID, "❌ Backup failed: <code>"+tgEsc(err.Error())+"</code>", mainMenuKB())
-		}
-
-	case data == "mc:updates":
-		st := h.store.GetSettings()
-		chk := updater.CheckAll(st.PanelGitHubURL, st.PanelMirrorURL, h.githubSocksProxy(), st.BetaBuilds, st.InstalledBetaBuild)
-		txt := fmt.Sprintf("🔄 <b>Panel Updates</b>\n• Installed: <code>v%s</code>\n• GitHub: <code>%s</code>\n• Mirror: <code>%s</code>",
-			chk.CurrentVersion,
-			tgFmtSrc(chk.GitHub),
-			tgFmtSrc(chk.Mirror),
-		)
-		if chk.Beta.Enabled {
-			txt += fmt.Sprintf("\n• Rolling Beta: <code>%s</code>", tgFmtBeta(chk.Beta))
-		}
-		kb := [][]map[string]string{
-			{
-				{"text": "⬇️ Update from GitHub", "callback_data": "mc:upd:github"},
-				{"text": "⬇️ Update from Mirror", "callback_data": "mc:upd:mirror"},
-			},
-		}
-		if chk.Beta.Enabled {
-			kb = append(kb, []map[string]string{{"text": "🧪 Install Rolling Beta", "callback_data": "mc:upd:beta"}})
-		}
-		kb = append(kb, []map[string]string{{"text": "⬅️ Menu", "callback_data": "mc:menu"}})
-		_ = h.tgSendMessage(token, chatID, txt, kb)
-
-	case strings.HasPrefix(data, "mc:upd:"):
-		src := strings.TrimPrefix(data, "mc:upd:")
-		st := h.store.GetSettings()
-		h.maybeSendPreUpdateBackup(src)
-		err := updater.StartRemoteUpdate(src, st.PanelGitHubURL, st.PanelMirrorURL, h.githubSocksProxy(), st.AllowUnverified, func(build int) {
-			_ = h.store.SetInstalledBetaBuild(build)
-		}, func() {
-			time.Sleep(1500 * time.Millisecond)
-			h.requestShutdown()
-		})
-		if err != nil {
-			_ = h.tgSendMessage(token, chatID, "❌ Update failed to start: <code>"+tgEsc(err.Error())+"</code>", mainMenuKB())
-		} else {
-			_ = h.tgSendMessage(token, chatID, "🚀 Update started from <b>"+tgEsc(src)+"</b>. Panel will restart automatically in a few seconds.", nil)
-		}
-
-	case data == "mc:emergency":
-		_, wpath, port := h.store.GetPanelConfig(h.currentPort)
-		st := sysinfo.Collect()
-		urlStr := fmt.Sprintf("http://%s:%s/%s/", st.IPv4, port, wpath)
-		txt := fmt.Sprintf("🆘 <b>Emergency Panel Tools</b>\n• Panel URL: <code>%s</code>\n• Port: <code>%s</code> | Path: <code>/%s/</code>",
-			tgEsc(urlStr), tgEsc(port), tgEsc(wpath))
-		kb := [][]map[string]string{
-			{
-				{"text": "🔄 Restart Panel", "callback_data": "mc:em:restart"},
-				{"text": "🔓 Reset 2FA", "callback_data": "mc:em:reset2fa"},
-			},
-			{{"text": "⬅️ Menu", "callback_data": "mc:menu"}},
-		}
-		_ = h.tgSendMessage(token, chatID, txt, kb)
-
-	case data == "mc:em:restart":
-		_ = h.tgSendMessage(token, chatID, "🔄 Restarting MControl service...", nil)
-		h.triggerRestart(800 * time.Millisecond)
-
-	case data == "mc:em:reset2fa":
-		_ = h.store.SetSetting("twofa_enabled", "0")
-		_ = h.tgSendMessage(token, chatID, "🔓 <b>2FA has been disabled.</b> You can now log in with your password.", mainMenuKB())
-
-	case data == "mc:restore:confirm":
-		h.tg().mu.Lock()
-		path := h.tg().pendingRestore[chatID]
-		delete(h.tg().pendingRestore, chatID)
-		h.tg().mu.Unlock()
-		if path == "" {
-			_ = h.tgSendMessage(token, chatID, "❌ No pending backup file to restore.", mainMenuKB())
+	case strings.HasPrefix(data, "mc:mon:"):
+		if !cfg.canMonitors() {
+			h.tgRender(token, chatID, msgID, tgT(cfg, "✕ ماژول مانیتورینگ غیرفعال است.", "✕ Monitors module is disabled."), h.mainMenuKB(cfg))
 			return
 		}
-		if err := h.applyRestoreZipFromPath(path); err != nil {
-			_ = os.Remove(path)
-			_ = h.tgSendMessage(token, chatID, "❌ Restore failed: <code>"+tgEsc(err.Error())+"</code>", mainMenuKB())
+		h.handleTGMonitorCallback(token, chatID, msgID, data)
+
+	case strings.HasPrefix(data, "mc:dom:"):
+		if !cfg.canDomains() {
+			h.tgRender(token, chatID, msgID, tgT(cfg, "✕ ماژول دامنه‌ها و SSL غیرفعال است.", "✕ Domains & SSL module is disabled."), h.mainMenuKB(cfg))
 			return
 		}
-		_ = os.Remove(path)
-		_ = h.tgSendMessage(token, chatID, "✅ <b>Backup restored successfully!</b> Restarting MControl now...", nil)
-		h.triggerRestart(900 * time.Millisecond)
+		h.handleTGDomainCallback(token, chatID, msgID, data)
+
+	case data == "mc:tools" || data == "mc:backup" || strings.HasPrefix(data, "mc:sb:") || strings.HasPrefix(data, "mc:ob:") || data == "mc:restore:confirm":
+		if !cfg.canBackup() && (data == "mc:backup" || strings.HasPrefix(data, "mc:sb:") || data == "mc:restore:confirm") {
+			h.tgRender(token, chatID, msgID, tgT(cfg, "✕ ماژول بکاپ غیرفعال است.", "✕ Backup module is disabled."), h.mainMenuKB(cfg))
+			return
+		}
+		h.handleTGToolsCallback(token, chatID, msgID, data)
+
+	case data == "mc:sys" || data == "mc:updates" || data == "mc:emergency" || strings.HasPrefix(data, "mc:upd:") || strings.HasPrefix(data, "mc:em:") || strings.HasPrefix(data, "mc:lang:") || data == "mc:bundle:sync":
+		if !cfg.canSystem() && !strings.HasPrefix(data, "mc:lang:") {
+			h.tgRender(token, chatID, msgID, tgT(cfg, "✕ ماژول سیستم و آپدیت غیرفعال است.", "✕ System module is disabled."), h.mainMenuKB(cfg))
+			return
+		}
+		h.handleTGSystemCallback(token, chatID, msgID, data)
 	}
 }
 
 func tgFmtSrc(s updater.SourceStatus) string {
 	if s.Error != "" {
-		return s.Error
+		return "error"
+	}
+	if s.Version == "" {
+		return "n/a"
 	}
 	if s.Available {
-		return "v" + s.Version + " (NEW)"
+		return "v" + s.Version + " (new)"
 	}
-	return "v" + s.Version + " (up to date)"
+	return "v" + s.Version + " (latest)"
 }
 
 func tgFmtBeta(b updater.BetaStatus) string {
 	if b.Error != "" {
-		return b.Error
+		return "error"
+	}
+	if b.Build == 0 {
+		return "n/a"
 	}
 	if b.Available {
-		return "v" + b.Tag + " (NEW)"
+		return fmt.Sprintf("v%s · Beta #%d (new)", b.Version, b.Build)
 	}
-	return "v" + b.Tag + " (up to date)"
-}
-
-func (h *Handler) runTunnelActionInternal(id int64, action string) string {
-	tun, err := h.store.GetTunnel(id)
-	if err != nil {
-		return "tunnel not found"
-	}
-	iranSrv, _ := h.store.GetServerWithSecret(tun.IranServerID)
-	forSrv, _ := h.store.GetServerWithSecret(tun.ForeignServerID)
-	unit := fmt.Sprintf("mcontrol-tun-%d.service", id)
-	var cmd string
-	switch action {
-	case "start", "stop", "restart":
-		cmd = fmt.Sprintf("systemctl %s %s 2>&1; systemctl is-active %s 2>&1", action, unit, unit)
-	case "status":
-		cmd = fmt.Sprintf("systemctl status %s --no-pager -l 2>&1 | head -n 16", unit)
-	case "logs":
-		cmd = fmt.Sprintf("journalctl -u %s -n 25 --no-pager 2>&1", unit)
-	default:
-		return "invalid action"
-	}
-	var out strings.Builder
-	if iranSrv != nil {
-		r := h.runOnServer(iranSrv, cmd, 20*time.Second)
-		out.WriteString("[IRAN] " + strings.TrimSpace(r.Output) + "\n")
-	}
-	if forSrv != nil {
-		r := h.runOnServer(forSrv, cmd, 20*time.Second)
-		out.WriteString("[FOREIGN] " + strings.TrimSpace(r.Output) + "\n")
-	}
-	if action == "stop" {
-		_ = h.store.UpdateTunnelStatus(id, "stopped", "")
-	} else if action == "start" || action == "restart" {
-		_ = h.store.UpdateTunnelStatus(id, "active", "")
-	}
-	return strings.TrimSpace(out.String())
-}
-
-func (h *Handler) deleteTunnelInternal(id int64) string {
-	tun, err := h.store.GetTunnel(id)
-	if err != nil {
-		return "Tunnel not found."
-	}
-	h.markTunnelDeleting(id, true)
-	defer h.markTunnelDeleting(id, false)
-
-	iranSrv, _ := h.store.GetServerWithSecret(tun.IranServerID)
-	forSrv, _ := h.store.GetServerWithSecret(tun.ForeignServerID)
-	h.cleanupTunnelOnServers(id, 15*time.Second, iranSrv, forSrv)
-	h.clearTunnelRuntimeState(id, true)
-	_ = h.store.DeleteTunnel(id)
-	return fmt.Sprintf("Tunnel %s (#%d) deleted from both servers.", tun.Name, id)
-}
-
-func (h *Handler) deployTunnelFromTG(token string, chatID int64, wiz *tgWizard, rawPorts string) {
-	normPorts, portList, err := normalizePorts(rawPorts)
-	if err != nil || len(portList) == 0 {
-		_ = h.tgSendMessage(token, chatID, "❌ Invalid ports list. Try /menu -> New Tunnel again.", mainMenuKB())
-		return
-	}
-	iranSrv, err1 := h.store.GetServerWithSecret(wiz.IranID)
-	forSrv, err2 := h.store.GetServerWithSecret(wiz.ForID)
-	if err1 != nil || err2 != nil {
-		_ = h.tgSendMessage(token, chatID, "❌ Selected servers no longer exist.", mainMenuKB())
-		return
-	}
-	_ = h.tgSendMessage(token, chatID, fmt.Sprintf("⏳ Deploying <b>%s</b> tunnel (%s ⇄ %s)...", strings.ToUpper(wiz.Engine), tgEsc(iranSrv.Name), tgEsc(forSrv.Name)), nil)
-
-	tun := &db.Tunnel{
-		Name:            fmt.Sprintf("TG-%s-%d", strings.ToUpper(wiz.Engine), time.Now().Unix()%1000),
-		Engine:          wiz.Engine,
-		Transport:       "tcp",
-		IranServerID:    wiz.IranID,
-		ForeignServerID: wiz.ForID,
-		TunnelPort:      3080 + int(time.Now().Unix()%400),
-		Token:           randTunnelToken(),
-		Ports:           normPorts,
-		Forwarder:       "iptables",
-		LBMode:          "none",
-		Status:          "deploying",
-	}
-	id, err := h.store.AddTunnel(tun)
-	if err != nil {
-		_ = h.tgSendMessage(token, chatID, "❌ DB error: <code>"+tgEsc(err.Error())+"</code>", mainMenuKB())
-		return
-	}
-	tun.ID = id
-	tun.Subnet = fmt.Sprintf("10.10.%d", (id%240)+10)
-	iranScript, forScript := buildTunnelDeployScripts(tun, iranSrv, forSrv, portList)
-
-	rIran := h.runOnServer(iranSrv, iranScript, 35*time.Second)
-	rFor := h.runOnServer(forSrv, forScript, 35*time.Second)
-	if rIran.Err == nil && rFor.Err == nil {
-		_ = h.store.UpdateTunnelStatus(id, "active", "")
-		_ = h.tgSendMessage(token, chatID, fmt.Sprintf("✅ <b>Tunnel %s (#%d) Deployed!</b>\n• Engine: <code>%s</code>\n• Ports: <code>%s</code>",
-			tgEsc(tun.Name), id, strings.ToUpper(tun.Engine), tgEsc(normPorts)), mainMenuKB())
-	} else {
-		errTxt := strings.TrimSpace(rIran.Output + "\n" + rFor.Output)
-		_ = h.store.UpdateTunnelStatus(id, "error", errTxt)
-		if len(errTxt) > 2000 {
-			errTxt = errTxt[len(errTxt)-2000:]
-		}
-		_ = h.tgSendMessage(token, chatID, fmt.Sprintf("⚠️ <b>Tunnel #%d deployed with errors:</b>\n<pre>%s</pre>", id, tgEsc(errTxt)), mainMenuKB())
-	}
+	return fmt.Sprintf("v%s · Beta #%d (latest)", b.Version, b.Build)
 }
 
 func (h *Handler) handleTGBackupUpload(token string, chatID int64, fileID, fname string) {
 	info, _, err := h.tgAPIJSON(token, "getFile", map[string]any{"file_id": fileID}, 15*time.Second)
 	if err != nil {
-		_ = h.tgSendMessage(token, chatID, "❌ Could not fetch file info: "+tgEsc(err.Error()), nil)
+		_ = h.tgSendMessage(token, chatID, "✕ Could not fetch file info: "+tgEsc(err.Error()), nil)
 		return
 	}
 	resMap, _ := info["result"].(map[string]any)
@@ -934,13 +1037,13 @@ func (h *Handler) handleTGBackupUpload(token string, chatID int64, fileID, fname
 		return http.NewRequest("GET", dlURL, nil)
 	}, 45*time.Second)
 	if err != nil || !bytes.HasPrefix(raw, []byte("PK")) {
-		_ = h.tgSendMessage(token, chatID, "❌ Invalid ZIP backup file.", nil)
+		_ = h.tgSendMessage(token, chatID, "✕ Invalid ZIP backup file.", nil)
 		return
 	}
 	// Quick validate archive contents
 	zr, err := zip.NewReader(bytes.NewReader(raw), int64(len(raw)))
 	if err != nil {
-		_ = h.tgSendMessage(token, chatID, "❌ Corrupt ZIP archive.", nil)
+		_ = h.tgSendMessage(token, chatID, "✕ Corrupt ZIP archive.", nil)
 		return
 	}
 	hasDB, hasKey := false, false
@@ -953,7 +1056,7 @@ func (h *Handler) handleTGBackupUpload(token string, chatID int64, fileID, fname
 		}
 	}
 	if !hasDB || !hasKey {
-		_ = h.tgSendMessage(token, chatID, "❌ This ZIP does not contain both <code>mcontrol.db</code> and <code>.secret.key</code>.", nil)
+		_ = h.tgSendMessage(token, chatID, "✕ This ZIP does not contain both <code>mcontrol.db</code> and <code>.secret.key</code>.", nil)
 		return
 	}
 	tmp, err := os.CreateTemp("", "mc-tg-restore-*.zip")
@@ -970,10 +1073,10 @@ func (h *Handler) handleTGBackupUpload(token string, chatID int64, fileID, fname
 	h.tg().pendingRestore[chatID] = tmp.Name()
 	h.tg().mu.Unlock()
 
-	_ = h.tgSendMessage(token, chatID, fmt.Sprintf("📦 <b>Valid MControl Backup Detected</b> (<code>%s</code>, %.1f KB)\n\nConfirm to restore this database & encryption key and restart the panel:", tgEsc(fname), float64(len(raw))/1024.0), [][]map[string]string{
+	_ = h.tgSendMessage(token, chatID, fmt.Sprintf("<b>Valid MControl Backup Detected</b> (<code>%s</code>, %.1f KB)\n\nConfirm to restore this database & encryption key and restart the panel:", tgEsc(fname), float64(len(raw))/1024.0), [][]map[string]string{
 		{
-			{"text": "⚠️ Confirm Restore & Restart", "callback_data": "mc:restore:confirm"},
-			{"text": "✖ Cancel", "callback_data": "mc:menu"},
+			{"text": "! Confirm Restore & Restart", "callback_data": "mc:restore:confirm"},
+			{"text": "× Cancel", "callback_data": "mc:menu"},
 		},
 	})
 }
@@ -1085,7 +1188,6 @@ func (h *Handler) StartTelegramBot() {
 				continue
 			}
 
-			// Verify bot token via getMe if not connected yet
 			h.tg().mu.Lock()
 			isConn := h.tg().connected
 			h.tg().mu.Unlock()
@@ -1112,9 +1214,9 @@ func (h *Handler) StartTelegramBot() {
 					}
 					continue
 				}
+				_ = h.tgSyncCommands(cfg.BotToken, cfg)
 			}
 
-			// Poll updates
 			res, viaOB, err := h.tgAPIJSON(cfg.BotToken, "getUpdates", map[string]any{
 				"offset":  offset,
 				"timeout": 25,
@@ -1153,7 +1255,7 @@ func (h *Handler) StartTelegramBot() {
 		}
 	}()
 
-	// 2. Scheduler: Auto-Backuper + Smart Alerts + Daily Digest
+	// 2. Scheduler: Auto-Backuper + Smart Alerts + Domain Expiry + Daily Digest
 	go func() {
 		iranTZ := time.FixedZone("IRST", 3*3600+30*60)
 		for {
@@ -1170,7 +1272,6 @@ func (h *Handler) StartTelegramBot() {
 				continue
 			}
 
-			// 2a. Auto-Backuper
 			if cfg.AutoBackupHours > 0 {
 				h.tg().mu.Lock()
 				lastB := h.tg().lastBackupAt
@@ -1182,7 +1283,6 @@ func (h *Handler) StartTelegramBot() {
 				}
 			}
 
-			// 2b. Server Offline / Recovered + High Resource Alerts
 			if cfg.AlertServers {
 				srvs, _ := h.store.ListServers()
 				for _, s := range srvs {
@@ -1192,42 +1292,64 @@ func (h *Handler) StartTelegramBot() {
 					h.tg().mu.Unlock()
 
 					if prev == "online" && s.Status == "offline" && h.canSendAlert(fmt.Sprintf("srv-down-%d", s.ID)) {
+						kb := [][]map[string]string{{
+							tgBtn(tgT(cfg, "↻ تست اتصال", "↻ Probe"), fmt.Sprintf("mc:srv:probe:%d", s.ID)),
+							tgBtn(tgT(cfg, "▪ مشاهده سرور", "▪ View Server"), fmt.Sprintf("mc:srv:view:%d", s.ID)),
+						}}
 						_ = h.tgSendMessage(cfg.BotToken, adminChat,
-							fmt.Sprintf("🔴 <b>Server OFFLINE:</b> %s (<code>%s</code>)\nError: <code>%s</code>", tgEsc(s.Name), tgEsc(s.Host), tgEsc(s.LastError)),
-							mainMenuKB())
+							fmt.Sprintf("○ <b>%s:</b> %s (<code>%s</code>)\nError: <code>%s</code>",
+								tgT(cfg, "سرور آفلاین شد", "Server OFFLINE"), tgEsc(s.Name), tgEsc(s.Host), tgEsc(s.LastError)),
+							kb)
 					} else if prev == "offline" && s.Status == "online" && h.canSendAlert(fmt.Sprintf("srv-up-%d", s.ID)) {
 						_ = h.tgSendMessage(cfg.BotToken, adminChat,
-							fmt.Sprintf("🟢 <b>Server RECOVERED:</b> %s (<code>%s</code>) is back online!", tgEsc(s.Name), tgEsc(s.Host)),
+							fmt.Sprintf("● <b>%s:</b> %s (<code>%s</code>)",
+								tgT(cfg, "سرور آنلاین شد", "Server RECOVERED"), tgEsc(s.Name), tgEsc(s.Host)),
 							nil)
 					}
 				}
-				// Master high resource alert (>90%)
 				st := sysinfo.Collect()
 				if (st.CPUPercent >= 90 || st.RAMPercent >= 90 || st.DiskPercent >= 90) && h.canSendAlert("master-res") {
 					_ = h.tgSendMessage(cfg.BotToken, adminChat,
-						fmt.Sprintf("⚠️ <b>Master High Resource Alert</b>\n• CPU: <b>%.1f%%</b> | RAM: <b>%.1f%%</b> | Disk: <b>%.1f%%</b>",
+						fmt.Sprintf("! <b>%s</b>\n▪ CPU: <b>%.1f%%</b> | RAM: <b>%.1f%%</b> | Disk: <b>%.1f%%</b>",
+							tgT(cfg, "هشدار مصرف بالای سرور مستر", "Master High Resource Alert"),
 							st.CPUPercent, st.RAMPercent, st.DiskPercent), nil)
 				}
 			}
 
-			// 2c. Tunnel Down Alerts with Actionable Restart & Logs buttons
 			if cfg.AlertTunnels {
 				tuns, _ := h.store.ListTunnels()
 				for _, t := range tuns {
 					if t.Status == "error" && h.canSendAlert(fmt.Sprintf("tun-err-%d", t.ID)) {
 						kb := [][]map[string]string{{
-							{"text": "🔄 Restart Tunnel", "callback_data": fmt.Sprintf("mc:tun:act:%d:restart", t.ID)},
-							{"text": "📜 Logs", "callback_data": fmt.Sprintf("mc:tun:act:%d:logs", t.ID)},
+							tgBtn(tgT(cfg, "↻ ریستارت تانل", "↻ Restart Tunnel"), fmt.Sprintf("mc:tun:act:%d:restart", t.ID)),
+							tgBtn(tgT(cfg, "≡ لاگ‌ها", "≡ Logs"), fmt.Sprintf("mc:tun:act:%d:logs", t.ID)),
 						}}
 						_ = h.tgSendMessage(cfg.BotToken, adminChat,
-							fmt.Sprintf("🚨 <b>Tunnel Down:</b> %s (#%d)\n• Route: %s ⇄ %s\n• Engine: <code>%s</code>",
+							fmt.Sprintf("! <b>%s:</b> %s (#%d)\n▪ Route: %s ⇄ %s\n▪ Engine: <code>%s</code>",
+								tgT(cfg, "اختلال تانل", "Tunnel Down"),
 								tgEsc(t.Name), t.ID, tgEsc(t.IranName), tgEsc(t.ForeignName), strings.ToUpper(t.Engine)),
 							kb)
 					}
 				}
 			}
 
-			// 2d. Daily Digest (Iran Standard Time UTC+3:30)
+			if cfg.AlertDomainExpiry {
+				cache := h.loadCFCache()
+				for _, z := range cache.Zones {
+					if !h.canSendAlert("dom-exp-chk-" + z.Name) {
+						continue
+					}
+					ex := h.lookupOneDomainExpiry(z.Name, false)
+					if ex.ExpiresAt != "" && ex.DaysLeft <= 30 && h.canSendAlert("dom-exp-send-"+z.Name) {
+						_ = h.tgSendMessage(cfg.BotToken, adminChat,
+							fmt.Sprintf("! <b>%s:</b> <code>%s</code>\n▪ Expires: <code>%s</code> (%d days left)",
+								tgT(cfg, "هشدار انقضای دامنه", "Domain Expiry Alert"),
+								tgEsc(z.Name), tgEsc(ex.ExpiresAt), ex.DaysLeft),
+							nil)
+					}
+				}
+			}
+
 			if cfg.DailyDigest {
 				nowIR := time.Now().In(iranTZ)
 				today := nowIR.Format("2006-01-02")
@@ -1238,7 +1360,7 @@ func (h *Handler) StartTelegramBot() {
 					h.tg().mu.Lock()
 					h.tg().lastDigestDate = today
 					h.tg().mu.Unlock()
-					_ = h.tgSendMessage(cfg.BotToken, adminChat, "🌙 <b>Daily Summary Digest (IRST)</b>\n\n"+h.buildStatusText(), mainMenuKB())
+					_ = h.tgSendMessage(cfg.BotToken, adminChat, "<b>"+tgT(cfg, "گزارش روزانه سیستم (IRST)", "Daily Summary Digest (IRST)")+"</b>\n\n"+h.buildStatusText(), h.mainMenuKB(cfg))
 				}
 			}
 		}
@@ -1246,12 +1368,13 @@ func (h *Handler) StartTelegramBot() {
 }
 
 // ---------------------------------------------------------------------------
-// HTTP API Endpoints for the Telegram Panel Tab
+// HTTP API Endpoints for the Telegram Panel Section
 // ---------------------------------------------------------------------------
 
 func (h *Handler) handleTelegramStatus(w http.ResponseWriter, r *http.Request) {
 	cfg := h.loadTelegramCfg()
 	h.tg().mu.Lock()
+	activeWiz := len(h.tg().wizards)
 	resp := map[string]any{
 		"ok":             true,
 		"config":         cfg,
@@ -1260,12 +1383,15 @@ func (h *Handler) handleTelegramStatus(w http.ResponseWriter, r *http.Request) {
 		"via_outbound":   h.tg().viaOutbound,
 		"last_error":     h.tg().lastError,
 		"last_backup_at": h.tg().lastBackupAt,
+		"active_wizards": activeWiz,
+		"admin_count":    len(parseAdminIDs(cfg.AdminIDs)),
 	}
 	h.tg().mu.Unlock()
 	writeJSON(w, http.StatusOK, resp)
 }
 
 func (h *Handler) handleTelegramSave(w http.ResponseWriter, r *http.Request) {
+	prev := h.loadTelegramCfg()
 	var req telegramConfig
 	if !readJSON(w, r, &req) {
 		return
@@ -1275,6 +1401,44 @@ func (h *Handler) handleTelegramSave(w http.ResponseWriter, r *http.Request) {
 	req.BackupChatID = strings.TrimSpace(req.BackupChatID)
 	if req.DigestHour < 0 || req.DigestHour > 23 {
 		req.DigestHour = 0
+	}
+	if req.Language != "en" && req.Language != "fa" {
+		req.Language = prev.Language
+		if req.Language == "" {
+			req.Language = "fa"
+		}
+	}
+	if req.PageSize == 0 {
+		req.PageSize = prev.pageSize()
+	} else {
+		req.PageSize = req.pageSize()
+	}
+	if req.SingleMessageMode == nil {
+		req.SingleMessageMode = prev.SingleMessageMode
+	}
+	if req.AutoDeleteSecrets == nil {
+		req.AutoDeleteSecrets = prev.AutoDeleteSecrets
+	}
+	if req.ConfirmDestructive == nil {
+		req.ConfirmDestructive = prev.ConfirmDestructive
+	}
+	if req.AllowServers == nil {
+		req.AllowServers = prev.AllowServers
+	}
+	if req.AllowTunnels == nil {
+		req.AllowTunnels = prev.AllowTunnels
+	}
+	if req.AllowMonitors == nil {
+		req.AllowMonitors = prev.AllowMonitors
+	}
+	if req.AllowDomains == nil {
+		req.AllowDomains = prev.AllowDomains
+	}
+	if req.AllowBackup == nil {
+		req.AllowBackup = prev.AllowBackup
+	}
+	if req.AllowSystem == nil {
+		req.AllowSystem = prev.AllowSystem
 	}
 	h.saveTelegramCfg(req)
 
@@ -1287,7 +1451,6 @@ func (h *Handler) handleTelegramSave(w http.ResponseWriter, r *http.Request) {
 	default:
 	}
 
-	// Quick live check if enabled
 	botUser := ""
 	viaOB := false
 	if req.Enabled && req.BotToken != "" {
@@ -1308,6 +1471,7 @@ func (h *Handler) handleTelegramSave(w http.ResponseWriter, r *http.Request) {
 		h.tg().botUsername = botUser
 		h.tg().viaOutbound = viaOB
 		h.tg().mu.Unlock()
+		_ = h.tgSyncCommands(req.BotToken, req)
 	}
 
 	writeJSON(w, http.StatusOK, map[string]any{
@@ -1315,7 +1479,7 @@ func (h *Handler) handleTelegramSave(w http.ResponseWriter, r *http.Request) {
 		"connected":    req.Enabled && botUser != "",
 		"bot_username": botUser,
 		"via_outbound": viaOB,
-		"message":      "Telegram Bot settings saved.",
+		"message":      "Telegram Bot settings saved & menu synced.",
 	})
 }
 
@@ -1330,7 +1494,11 @@ func (h *Handler) handleTelegramTest(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusBadRequest, "Admin Chat ID is empty.")
 		return
 	}
-	if err := h.tgSendMessage(cfg.BotToken, chatID, "✅ <b>MControl Telegram Bot Connected!</b>\nSend /menu anytime to manage servers, tunnels, and backups.", mainMenuKB()); err != nil {
+	msg := tgT(cfg,
+		"✓ <b>اتصال ربات تلگرام MControl برقرار است</b>\nاز دکمه‌های زیر یا دستور <code>/menu</code> برای مدیریت کامل پنل استفاده کنید.",
+		"✓ <b>MControl Telegram Bot Connected</b>\nUse the buttons below or send <code>/menu</code> to manage your fleet.",
+	)
+	if err := h.tgSendMessage(cfg.BotToken, chatID, msg, h.mainMenuKB(cfg)); err != nil {
 		fail(w, http.StatusBadGateway, err.Error())
 		return
 	}
@@ -1345,3 +1513,15 @@ func (h *Handler) handleTelegramBackupNow(w http.ResponseWriter, r *http.Request
 	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "message": "Encrypted backup ZIP sent to Telegram!"})
 }
 
+func (h *Handler) handleTelegramSyncCommands(w http.ResponseWriter, r *http.Request) {
+	cfg := h.loadTelegramCfg()
+	if strings.TrimSpace(cfg.BotToken) == "" {
+		fail(w, http.StatusBadRequest, "Bot Token is empty. Save settings first.")
+		return
+	}
+	if err := h.tgSyncCommands(cfg.BotToken, cfg); err != nil {
+		fail(w, http.StatusBadGateway, "Failed to sync Telegram commands: "+err.Error())
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "message": "Telegram slash commands synced (/menu, /status, /servers, /tunnels, /backup)."})
+}
