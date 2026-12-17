@@ -1373,3 +1373,78 @@ html[dir="rtl"] .tx-drawer { transform: translateX(-102%); }
   text-align: left;
   margin: 0;
 }
+
+
+/* ═══════════════════════════════════════════════════════════════════════
+   MControl Test — MBot NOC Clean Centered Aesthetic (v1.0.8.2)
+   ═══════════════════════════════════════════════════════════════════════ */
+:root {
+  --font-ui: "Vazirmatn", -apple-system, BlinkMacSystemFont, "Segoe UI", Tahoma, sans-serif;
+  --rail-w: 262px;
+}
+html { overflow-y: auto; scroll-behavior: smooth; }
+body {
+  font-family: var(--font-ui);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+.num {
+  font-family: var(--font-ui);
+  font-variant-numeric: tabular-nums;
+  direction: ltr;
+  unicode-bidi: isolate;
+  display: inline-block;
+}
+
+/* Centered & Clean Sidebar Navigation */
+.tx-rail {
+  border-inline-end: 1px solid var(--border);
+  padding: 14px 12px;
+}
+.tx-rail-hdr {
+  justify-content: center;
+  position: relative;
+  padding: 6px 8px 12px;
+}
+.tx-pin-btn {
+  position: absolute;
+  inset-inline-end: 6px;
+}
+.tx-nav-grp-hdr, .tx-grp-h, .tx-nav-hdr {
+  justify-content: center;
+  text-align: center;
+  outline: none;
+}
+.tx-nav-item, .tx-nav-btn {
+  justify-content: center;
+  text-align: center;
+  border-radius: 10px;
+  outline: none;
+  transition: background .15s ease, color .15s ease, border-color .15s ease;
+}
+.tx-nav-item:focus-visible, .tx-nav-btn:focus-visible, .tx-btn:focus-visible {
+  box-shadow: 0 0 0 2px var(--border-hi);
+}
+
+/* Centered Main Stage & Clean Spacious Cards */
+.tx-stage {
+  max-width: 1220px;
+  width: 100%;
+  margin-inline: auto;
+  padding: 20px 22px 56px;
+}
+.tx-card, .tx-panel {
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  border: 1px solid var(--border);
+}
+.tx-tabs, .tx-subtabs, .tx-seg {
+  justify-content: center;
+  flex-wrap: wrap;
+}
+textarea.tx-inp, textarea.tx-ta {
+  min-height: 116px;
+  line-height: 1.75;
+  padding: 11px 14px;
+  resize: vertical;
+}

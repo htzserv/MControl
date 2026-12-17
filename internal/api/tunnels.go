@@ -5110,7 +5110,7 @@ type backhaulExtraOpts struct {
 func (h *Handler) StartTunnelWatchdog() {
 	go func() {
 		for {
-			time.Sleep(45 * time.Second)
+			time.Sleep(90 * time.Second)
 			if h.isStopped() {
 				return
 			}
@@ -5139,34 +5139,13 @@ func (h *Handler) StartTunnelWatchdog() {
   if ! systemctl is-active --quiet %s; then systemctl restart %s; fi
 fi`, unit, unit, unit)
 					if t.Engine == "backhaul" || t.Engine == "rathole" {
-						_, fwdPorts, _ := normalizePorts(t.Ports)
-						var fwdPStrs []string
-						for _, rp := range fwdPorts {
-							fwdPStrs = append(fwdPStrs, strconv.Itoa(rp))
-						}
-						if len(fwdPStrs) > 0 {
-							iranHeal = fmt.Sprintf(`if [ -f /etc/systemd/system/%s ]; then
-  _ir_need=0
-  if ! systemctl is-active --quiet %s || ! ss -H -tuln "sport = :%d" 2>/dev/null | grep -q .; then
-    _ir_need=1
-  else
-    for _rp in %s; do
-      if ! ss -H -tuln "sport = :$_rp" 2>/dev/null | grep -q .; then _ir_need=1; break; fi
-    done
-  fi
-  if [ "$_ir_need" -eq 1 ]; then
-    systemctl restart %s
-    echo WD_IR_RESTARTED
-  fi
-fi`, unit, unit, t.TunnelPort, strings.Join(fwdPStrs, " "), unit)
-						} else {
-							iranHeal = fmt.Sprintf(`if [ -f /etc/systemd/system/%s ]; then
+						// Only restart if systemd unit is dead or main control port is not bound (avoid false restarts on transient forwarded-port checks)
+						iranHeal = fmt.Sprintf(`if [ -f /etc/systemd/system/%s ]; then
   if ! systemctl is-active --quiet %s || ! ss -H -tuln "sport = :%d" 2>/dev/null | grep -q .; then
     systemctl restart %s
     echo WD_IR_RESTARTED
   fi
 fi`, unit, unit, t.TunnelPort, unit)
-						}
 					} else if t.Engine == "gre" || t.Engine == "ip6gre" || t.Engine == "ipip" || t.Engine == "vxlan" || t.Engine == "wireguard" {
 						ifName := fmt.Sprintf("mctun%d", t.ID)
 						iranHeal = fmt.Sprintf(`if [ -f /etc/systemd/system/%s ]; then
@@ -6276,8 +6255,8 @@ type TunnelHealEvent struct {
 func (h *Handler) loadTunnelHealerConfig() TunnelHealerConfig {
 	cfg := TunnelHealerConfig{
 		Enabled:           true,
-		FailThreshold:     2,
-		CooldownSec:       180,
+		FailThreshold:     4,
+		CooldownSec:       300,
 		PeriodicHours:     0,
 		TelegramAlert:     true,
 		MSmartAutoSwitch:  true,
