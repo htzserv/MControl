@@ -315,7 +315,12 @@ body[data-srv="table"] .btn { padding: 4px 9px; font-size: .72rem; }
 .studio { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 0 14px; }
 
 /* ── Misc ────────────────────────────────────────────────────────── */
-#login-screen, #setup-screen { position: fixed; inset: 0; z-index: 3000; display: none; align-items: center; justify-content: center; padding: 16px; }
+#login-screen, #setup-screen { position: fixed; inset: 0; z-index: 999999 !important; display: none; align-items: center; justify-content: center; padding: 16px; }
+body:not(.mc-authed) #app,
+body:not(.mc-authed) .modal-bg,
+body:not(.mc-authed) .mc-float-alert,
+body:not(.mc-authed) #mc-float-alerts,
+body:not(.mc-authed) #srv-dd-menu { display: none !important; }
 .modal-bg { position: fixed; inset: 0; background: rgba(0,0,0,.62); backdrop-filter: blur(5px); z-index: 2000; display: none; align-items: center; justify-content: center; padding: 16px; overflow-y: auto; }
 .modal-bg.active { display: flex; }
 .modal-box { width: 100%; max-width: 460px; max-height: 94vh; overflow-y: auto; }
@@ -21449,13 +21454,13 @@ async function api(path, method, body, timeoutMs) {
   try { txt = await r.text(); } catch (e) {
     return { ok: false, error: 'HTTP ' + r.status + ' (response read error / EOF)' };
   }
-  if (r.status === 401 && token && path !== 'api/login') {
+  if (r.status === 401 && path !== 'api/login' && !String(path).startsWith('api/setup/')) {
     let parsed401 = null;
     try { parsed401 = JSON.parse(txt); } catch (e) {}
     const err401 = String((parsed401 && parsed401.error) || '').trim().toLowerCase();
     if (!err401 || err401 === 'unauthorized' || err401 === 'session expired') {
       sessionExpired();
-      return { ok: false, error: t('session_expired') };
+      return { ok: false, unauthorized: true, error: t('session_expired') };
     }
     return parsed401 || { ok: false, error: err401 };
   }
@@ -21473,13 +21478,45 @@ async function api(path, method, body, timeoutMs) {
   }
 }
 function sessionExpired() {
-  token = ''; ls.del('mc_token');
+  const wasAuthed = !!token || document.body.classList.contains('mc-authed') || ($('app') && $('app').style.display !== 'none');
+  token = '';
+  ls.del('mc_token');
+  document.body.classList.remove('mc-authed');
   stopTimers();
   if (typeof hideLicenseLockOverlay === 'function') hideLicenseLockOverlay();
-  $('app').style.display = 'none';
-  $('login-screen').style.display = 'flex';
-  toast(t('session_expired'), true);
+  if (typeof closeSrvDropdown === 'function') try { closeSrvDropdown(); } catch (e) {}
+  document.querySelectorAll('.modal-bg').forEach(m => { m.classList.remove('active', 'open'); m.style.display = ''; });
+  if ($('mc-float-alerts')) $('mc-float-alerts').innerHTML = '';
+  try {
+    if (typeof TUNNELS !== 'undefined') TUNNELS = [];
+    if (typeof TUN_LIVE_PINGS !== 'undefined') TUN_LIVE_PINGS = {};
+  } catch (e) {}
+  if ($('app')) $('app').style.display = 'none';
+  if ($('setup-screen')) $('setup-screen').style.display = 'none';
+  if ($('login-screen')) $('login-screen').style.display = 'flex';
+  if (wasAuthed && !window._mcExpToastAt) {
+    window._mcExpToastAt = Date.now();
+    toast(t('session_expired'), true);
+    setTimeout(() => { window._mcExpToastAt = 0; }, 4000);
+  }
 }
+(function installGlobalFetch401Guard() {
+  if (window._mcFetchGuarded || typeof window.fetch !== 'function') return;
+  window._mcFetchGuarded = true;
+  const _rawFetch = window.fetch.bind(window);
+  window.fetch = async function(input, init) {
+    const resp = await _rawFetch(input, init);
+    try {
+      const u = (typeof input === 'string') ? input : (input && input.url ? input.url : '');
+      if (resp && resp.status === 401 && u.includes('api/') && !u.includes('api/login') && !u.includes('api/setup/')) {
+        if (document.body.classList.contains('mc-authed') || token) {
+          sessionExpired();
+        }
+      }
+    } catch (e) {}
+    return resp;
+  };
+})();
 function fmtBytes(b) {
   if (!b || b < 1024) return (b || 0) + ' B';
   if (b < 1048576) return (b / 1024).toFixed(1) + ' KB';
@@ -29425,9 +29462,17 @@ function stopTimers() {
   if (srvTimer) clearInterval(srvTimer);
   if (srvSyncTimer) clearInterval(srvSyncTimer);
   if (updAutoTimer) clearInterval(updAutoTimer);
+  if (typeof stopTunnelLivePingPoll === 'function') stopTunnelLivePingPoll();
   if (typeof _licTickTimer !== 'undefined' && _licTickTimer) { clearInterval(_licTickTimer); _licTickTimer = null; }
   if (typeof stopLiveLicensePoll === 'function') stopLiveLicensePoll();
-  localTimer = srvTimer = updAutoTimer = null;
+  if (typeof _monLiveTimer !== 'undefined' && _monLiveTimer) { clearInterval(_monLiveTimer); _monLiveTimer = null; }
+  if (typeof _mcTunBgPollTimer !== 'undefined' && _mcTunBgPollTimer) { clearInterval(_mcTunBgPollTimer); _mcTunBgPollTimer = null; }
+  if (typeof _mcBgBinPollTimer !== 'undefined' && _mcBgBinPollTimer) { clearInterval(_mcBgBinPollTimer); _mcBgBinPollTimer = null; }
+  if (typeof msPollTimer !== 'undefined' && msPollTimer) { clearInterval(msPollTimer); msPollTimer = null; }
+  if (typeof _m4SmartPoll !== 'undefined' && _m4SmartPoll) { clearInterval(_m4SmartPoll); _m4SmartPoll = null; }
+  if (typeof _mcCertPollTimer !== 'undefined' && _mcCertPollTimer) { clearInterval(_mcCertPollTimer); _mcCertPollTimer = null; }
+  if (window._mcCachedPingTimer) { clearInterval(window._mcCachedPingTimer); window._mcCachedPingTimer = null; }
+  localTimer = srvTimer = srvSyncTimer = updAutoTimer = null;
 }
 
 /* ═══════════════ auth & boot ═══════════════ */
@@ -35402,6 +35447,7 @@ async function refreshTunnelLivePings(onlyId) {
 
     if (byIran.size <= 1) {
       const r = await api('api/tunnels/live-pings');
+      if (!token || (r && r.unauthorized)) return;
       if (r && r.ok && r.pings) {
         applyTunLivePingBatch(r.pings, TUNNELS.map(x => String(x.id)));
       }
@@ -35409,13 +35455,12 @@ async function refreshTunnelLivePings(onlyId) {
       const tasks = Array.from(byIran.entries()).map(([sid, expectedIds]) =>
         api('api/tunnels/live-pings?server_id=' + encodeURIComponent(sid))
           .then(r => {
+            if (!token || (r && r.unauthorized)) return;
             if (r && r.ok && r.pings) {
               applyTunLivePingBatch(r.pings, expectedIds);
-            } else {
-              applyTunLivePingBatch({}, expectedIds);
             }
           })
-          .catch(() => applyTunLivePingBatch({}, expectedIds))
+          .catch(() => {})
       );
       await Promise.allSettled(tasks);
     }
@@ -35431,11 +35476,12 @@ function startTunnelLivePingPoll() {
   _tunMetaTick = 0;
   if (curTab === 'tunnels') refreshTunnelLivePings();
   _tunPingTimer = setInterval(() => {
-    if (curTab !== 'tunnels') { stopTunnelLivePingPoll(); return; }
+    if (!token || curTab !== 'tunnels') { stopTunnelLivePingPoll(); return; }
+    if (document.hidden) return;
     _tunMetaTick++;
     refreshTunnelLivePings();
-    if (_tunMetaTick % 3 === 0) syncTunnelsQuiet();
-  }, 6000);
+    if (_tunMetaTick % 2 === 0) syncTunnelsQuiet();
+  }, 15000);
 }
 
 function stopTunnelLivePingPoll() {
@@ -43599,27 +43645,29 @@ function mcCheckTunOfflineAlerts(pingsMap) {
       return r;
     };
   }
-  // Background tunnel monitor every 10s when user is on another tab & tunnel notifications are enabled
+  // Background tunnel monitor every 25s (cached read-only) when user is on another tab & notifications are enabled
   if (!_mcTunBgPollTimer) {
     _mcTunBgPollTimer = setInterval(async () => {
-      if (typeof token === 'undefined' || !token) return;
+      if (typeof token === 'undefined' || !token || document.hidden) return;
       if (!mcIsAnyTunNotifyOn()) return;
       if (typeof curTab !== 'undefined' && curTab === 'tunnels') return;
       if (!Array.isArray(TUNNELS) || !TUNNELS.length) {
         try {
           const lt = await api('api/tunnels');
+          if (!token || (lt && lt.unauthorized)) return;
           if (lt && lt.ok && Array.isArray(lt.tunnels)) TUNNELS = lt.tunnels;
         } catch (e) {}
       }
-      if (!Array.isArray(TUNNELS) || !TUNNELS.length) return;
+      if (!token || !Array.isArray(TUNNELS) || !TUNNELS.length) return;
       try {
-        const r = await api('api/tunnels/live-pings');
+        const r = await api('api/tunnels/live-pings?cached=1');
+        if (!token || (r && r.unauthorized)) return;
         if (r && r.ok && r.pings) {
           Object.entries(r.pings).forEach(([tid, info]) => { TUN_LIVE_PINGS[String(tid)] = info; });
           mcCheckTunOfflineAlerts(r.pings);
         }
       } catch (e) {}
-    }, 10000);
+    }, 25000);
   }
 })();
 
@@ -45813,16 +45861,14 @@ function paintTunnelHealerBtn() {
   const btn = $('btn-tun-healer');
   const lbl = $('btn-tun-healer-lbl');
   const fa = (typeof lang !== 'undefined' && lang === 'fa');
-  const on = !!(TUN_HEALER_CFG && TUN_HEALER_CFG.enabled);
-  const rotOn = !!(TUN_HEALER_CFG && TUN_HEALER_CFG.auto_rotate_port !== false);
-  const rotMin = parseInt((TUN_HEALER_CFG && TUN_HEALER_CFG.port_rotate_minutes) || 60, 10) || 60;
-  const rotTag = rotOn ? (rotMin >= 60 && rotMin % 60 === 0 ? ` · 🎲${rotMin / 60}h` : ` · 🎲${rotMin}m`) : '';
+  const alertOn = !!(TUN_HEALER_CFG && TUN_HEALER_CFG.telegram_alert !== false);
+  const on = false;
   if (btn && lbl) {
-    btn.classList.toggle('btn-ok', on);
-    btn.classList.toggle('is-healer-off', !on);
-    lbl.textContent = (on
-      ? (fa ? 'هیلر: روشن' : 'Healer: ON')
-      : (fa ? 'هیلر: خاموش' : 'Healer: OFF')) + rotTag;
+    btn.classList.toggle('btn-ok', alertOn);
+    btn.classList.toggle('is-healer-off', !alertOn);
+    lbl.textContent = fa
+      ? (alertOn ? 'هشدار تانل: فعال' : 'هشدار تانل: خاموش')
+      : (alertOn ? 'Alerts: ON' : 'Alerts: OFF');
   }
   const dis = new Set(((TUN_HEALER_CFG && TUN_HEALER_CFG.disabled_ids) || []).map(Number));
   const svgOn = '<svg class="tun-heal-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="M9 12l2 2 4-4"/></svg>';
@@ -45865,11 +45911,11 @@ async function loadTunnelHealerStatus(silent) {
 function renderTunnelHealerModalBody() {
   const fa = (typeof lang !== 'undefined' && lang === 'fa');
   const c = TUN_HEALER_CFG || {};
-  if ($('th-title')) $('th-title').textContent = fa ? '🛡️ هیلر اتوماتیک هوشمند تانل‌ها' : '🛡️ Smart Automatic Tunnel Healer';
+  if ($('th-title')) $('th-title').textContent = fa ? '🔔 مانیتورینگ هشدار تانل‌ها (بدون ریستارت خودکار)' : '🔔 Tunnel Alert Monitor (Alert-Only Mode)';
   if ($('th-sub')) $('th-sub').textContent = fa
-    ? 'به‌صورت خودکار تانل‌های قطع‌شده یا هنگ‌کرده (GOST، Backhaul، Rathole، GRE، WireGuard...) را شناسایی و هر دو سمت را ریستارت می‌کند.'
-    : 'Automatically detects DISCONNECTED or frozen tunnels (GOST, Backhaul, Rathole, GRE, WireGuard...) and restarts both nodes cleanly.';
-  if ($('th-en-lbl')) $('th-en-lbl').textContent = fa ? 'فعال بودن هیلر اتوماتیک تانل‌ها' : 'Enable Automatic Tunnel Healer';
+    ? 'ریستارت خودکار، چرخش خودکار پورت و تعویض خودکار پروتکل برای پایداری کامل غیرفعال شده‌اند. در صورت قطعی واقعی فقط در ربات تلگرام و پنل هشدار ارسال می‌شود و ریستارت صرفاً به‌صورت دستی انجام می‌گیرد.'
+    : 'Auto-restart, auto port-rotation, and auto protocol switching are disabled for maximum stability. Disconnections trigger Telegram & panel alerts only; restarts are manual.';
+  if ($('th-en-lbl')) $('th-en-lbl').textContent = fa ? 'ریستارت خودکار (غیرفعال — حالت فقط هشدار)' : 'Auto-Restart (Disabled — Alert-Only Mode)';
   if ($('th-msmart-lbl')) $('th-msmart-lbl').textContent = fa ? '⚡ جایگزینی هوشمند پروتکل با MSmart در صورت عدم رفع قطعی (با حفظ دقیق همان پورت‌ها)' : '⚡ MSmart Auto-Switch Protocol on Failure (Keeps Exact Same Ports)';
   if ($('th-rot-lbl')) $('th-rot-lbl').textContent = fa ? '🎲 تغییر خودکار پورت کنترل تانل (ضد کندی، محدودیت سرعت و بسته شدن پورت)' : '🎲 Auto-Rotate Tunnel Control Port (Anti-DPI / Anti-Throttling)';
   if ($('th-rot-min-lbl')) $('th-rot-min-lbl').textContent = fa ? 'بازه زمانی تغییر خودکار پورت' : 'Port Rotation Interval';
@@ -45892,9 +45938,9 @@ function renderTunnelHealerModalBody() {
   if ($('btn-th-run')) $('btn-th-run').textContent = fa ? '⚡ هیل تانل‌های قطع‌شده همین الان' : '⚡ Heal Disconnected Now';
   if ($('btn-th-save')) $('btn-th-save').textContent = fa ? '💾 ذخیره تنظیمات' : '💾 Save Settings';
 
-  if ($('th-enabled')) $('th-enabled').checked = !!c.enabled;
-  if ($('th-msmart')) $('th-msmart').checked = c.msmart_auto_switch !== false;
-  if ($('th-auto-rot')) $('th-auto-rot').checked = c.auto_rotate_port !== false;
+  if ($('th-enabled')) { $('th-enabled').checked = false; $('th-enabled').disabled = true; }
+  if ($('th-msmart')) { $('th-msmart').checked = false; $('th-msmart').disabled = true; }
+  if ($('th-auto-rot')) { $('th-auto-rot').checked = false; $('th-auto-rot').disabled = true; }
   if ($('th-rot-min')) {
     $('th-rot-min').value = String(c.port_rotate_minutes || 60);
     $('th-rot-min').disabled = ($('th-auto-rot') ? !$('th-auto-rot').checked : false);
@@ -46648,10 +46694,11 @@ async function loadCFDomainExpiry(forceRefresh) {
 }
 
 /* ═════════ GLOBAL BACKGROUND TUNNEL HEALTH SYNC (EVERY 25s) ═════════ */
-setInterval(() => {
-  if (!token || !Array.isArray(TUNNELS) || !TUNNELS.length) return;
+window._mcCachedPingTimer = setInterval(() => {
+  if (!token || document.hidden || !Array.isArray(TUNNELS) || !TUNNELS.length) return;
   if (typeof curTab !== 'undefined' && curTab === 'tunnels') return;
   api('api/tunnels/live-pings?cached=1').then(r => {
+    if (!token || (r && r.unauthorized)) return;
     if (r && r.ok && r.pings && Object.keys(r.pings).length) {
       if (typeof applyTunLivePingBatch === 'function') applyTunLivePingBatch(r.pings, null);
       if (typeof mcCheckTunOfflineAlerts === 'function') mcCheckTunOfflineAlerts(TUN_LIVE_PINGS);

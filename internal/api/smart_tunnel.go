@@ -1392,6 +1392,8 @@ func (h *Handler) handleSmartAutoFailoverToggle(w http.ResponseWriter, r *http.R
 }
 
 func (h *Handler) checkSmartAutoSwitch(t db.Tunnel, iranSrv, forSrv *db.Server, healthy bool) {
+	// Alert-Only Mode (v1.0.8.4): never automatically wipe, restart, or switch tunnel protocols in background.
+	// If a Smart-monitored tunnel is down for 2 consecutive checks, notify via Telegram & panel incident only.
 	if h.isTunnelDeleting(t.ID) || h.isServerReplacing(t.IranServerID) || h.isServerReplacing(t.ForeignServerID) {
 		return
 	}
@@ -1414,95 +1416,32 @@ func (h *Handler) checkSmartAutoSwitch(t db.Tunnel, iranSrv, forSrv *db.Server, 
 	}
 	p.FailStreak++
 	now := time.Now().Unix()
-	shouldSwitch := p.FailStreak >= 2 && (now-p.LastSwitchAt) >= 180
-	if !shouldSwitch {
+	shouldAlert := p.FailStreak >= 2 && (now-p.LastSwitchAt) >= 300
+	if !shouldAlert {
 		m[key] = p
 		h.saveSmartFailoverMapLocked(m)
 		smartFailoverMu.Unlock()
 		return
 	}
-	nextIdx := (p.CurrentIdx + 1) % len(p.Candidates)
-	prevLabel := ""
-	if p.CurrentIdx >= 0 && p.CurrentIdx < len(p.Candidates) {
-		prevLabel = p.Candidates[p.CurrentIdx].Label
-	}
-	nextCand := p.Candidates[nextIdx]
-	p.CurrentIdx = nextIdx
 	p.FailStreak = 0
 	p.LastSwitchAt = now
-	p.SwitchCount++
 	m[key] = p
 	h.saveSmartFailoverMapLocked(m)
 	smartFailoverMu.Unlock()
 
-	if iranSrv == nil || forSrv == nil {
-		return
+	irName, frName := "Iran", "Foreign"
+	if iranSrv != nil {
+		irName = iranSrv.Name
 	}
-	_, portList, err := normalizePorts(t.Ports)
-	if err != nil || len(portList) == 0 {
-		return
+	if forSrv != nil {
+		frName = forSrv.Name
 	}
-	newTransport := nextCand.Transport
-	if nextCand.IPMode != "" && nextCand.IPMode != "v4" && !strings.Contains(newTransport, "@") {
-		newTransport += "@" + nextCand.IPMode
-	}
-	curTun, curErr := h.store.GetTunnel(t.ID)
-	if curErr != nil || curTun == nil || curTun.Status != "active" || h.isTunnelDeleting(t.ID) || h.isServerReplacing(curTun.IranServerID) || h.isServerReplacing(curTun.ForeignServerID) {
-		return
-	}
-	curIr, errI := h.store.GetServerWithSecret(curTun.IranServerID)
-	curFr, errF := h.store.GetServerWithSecret(curTun.ForeignServerID)
-	if errI != nil || errF != nil || curIr == nil || curFr == nil || curIr.Host != iranSrv.Host || curFr.Host != forSrv.Host {
-		return
-	}
-	iranSrv, forSrv = curIr, curFr
-	updated := *curTun
-	updated.Engine = nextCand.Engine
-	updated.Transport = newTransport
-	if updated.Engine == "gre" || updated.Engine == "ip6gre" || updated.Engine == "ipip" || updated.Engine == "vxlan" || updated.Engine == "wireguard" {
-		updated.Forwarder = "iptables"
-	} else {
-		updated.Forwarder = "internal"
-	}
-	if err := h.store.UpdateTunnelEngineTransport(updated.ID, updated.Engine, updated.Transport); err != nil {
-		return
-	}
-	// Always clean previous unit/interfaces/iptables/processes cleanly before switching transport/engine
-	h.cleanupTunnelOnServers(t.ID, 15*time.Second, iranSrv, forSrv)
-
-	iranCmd, forCmd := buildTunnelDeployScripts(&updated, iranSrv, forSrv, portList, h.panelInstanceID())
-	var rIr, rFr sshclient.Result
-	if updated.Engine == "gost" || updated.Engine == "paqet" {
-		rFr = h.runOnServer(forSrv, forCmd, 45*time.Second)
-		if rFr.Err == nil {
-			rIr = h.runOnServer(iranSrv, iranCmd, 45*time.Second)
-		}
-	} else if updated.Engine == "rathole" || updated.Engine == "backhaul" {
-		rIr = h.runOnServer(iranSrv, iranCmd, 45*time.Second)
-		if rIr.Err == nil {
-			rFr = h.runOnServer(forSrv, forCmd, 45*time.Second)
-		}
-	} else {
-		var wg sync.WaitGroup
-		wg.Add(2)
-		go func() { defer wg.Done(); rIr = h.runOnServer(iranSrv, iranCmd, 45*time.Second) }()
-		go func() { defer wg.Done(); rFr = h.runOnServer(forSrv, forCmd, 45*time.Second) }()
-		wg.Wait()
-	}
-
-	statusTxt := "Active"
-	if rIr.Err != nil || rFr.Err != nil {
-		statusTxt = "Deploy Warning"
-	}
-	log.Printf("[smart-autofailover] tunnel #%d (%s) auto-switched %s -> %s (%s)",
-		t.ID, t.Name, prevLabel, nextCand.Label, statusTxt)
-
+	_ = h.store.AddIncident(0, t.Name, "down", fmt.Sprintf("Tunnel %s appears disconnected (%s <-> %s) — auto-switch disabled (alert-only)", t.Name, irName, frName), 0)
 	cfg := h.loadTelegramCfg()
 	if cfg.Enabled && cfg.AlertTunnels && strings.TrimSpace(cfg.BotToken) != "" {
 		msg := fmt.Sprintf(
-			"🔄 <b>Smart Tunnel Auto-Switch</b>\n\nTunnel: <code>%s</code> (#%d)\nRoute: %s ⇄ %s\nFrom: <code>%s</code>\nTo: <b><code>%s</code></b>\nStatus: %s",
-			tgEsc(t.Name), t.ID, tgEsc(iranSrv.Name), tgEsc(forSrv.Name),
-			tgEsc(prevLabel), tgEsc(nextCand.Label), tgEsc(statusTxt),
+			"⚠️ <b>Tunnel Down Alert (No Auto-Restart)</b>\n\nTunnel: <code>%s</code> (#%d)\nRoute: %s ⇄ %s\nEngine: <code>%s:%s</code>\nAction: Manual review/restart required in panel.",
+			tgEsc(t.Name), t.ID, tgEsc(irName), tgEsc(frName), tgEsc(strings.ToUpper(t.Engine)), tgEsc(t.Transport),
 		)
 		for cid := range parseAdminIDs(cfg.AdminIDs) {
 			_ = h.tgSendMessage(cfg.BotToken, cid, msg, nil)

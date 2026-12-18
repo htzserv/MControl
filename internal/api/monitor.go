@@ -725,7 +725,7 @@ func (h *Handler) executeMonitorCheck(m *db.Monitor) {
 		msg := fmt.Sprintf("🔴 <b>%s — DOWN</b>", h.monitorTitleWithFlag(m))
 		_ = h.sendUptimeTelegram(msg)
 
-		// Optional Auto-Heal: restart linked tunnel
+		// Alert-Only Mode (v1.0.8.4): never auto-restart linked tunnels on transient blips
 		if m.AutoHeal == "restart_tunnel" && m.LinkedTunnelID > 0 {
 			go h.autoHealLinkedTunnel(m.ID, m.Name, m.LinkedTunnelID)
 		}
@@ -803,18 +803,12 @@ func (h *Handler) executeMonitorCheck(m *db.Monitor) {
 }
 
 func (h *Handler) autoHealLinkedTunnel(monID int64, monName string, tunnelID int64) {
+	// Alert-Only Mode (v1.0.8.4): never automatically restart or disrupt tunnels.
+	// Record panel alert event & send Telegram notification only.
 	if h.isLicenseTunnelsCut() || h.isTunnelInMaintenanceGrace(tunnelID) {
 		return
 	}
-	tun, err := h.store.GetTunnel(tunnelID)
-	if err != nil || tun == nil {
-		return
-	}
-	// Route through unified tryAutoHealTunnel (shared lock + cooldown) so monitor & watchdog never collide!
-	h.setTunnelGraceWindow(tunnelID, 25*time.Second)
-	if healed := h.tryAutoHealTunnel(tunnelID, "monitor:"+monName, false); healed {
-		_ = h.store.AddIncident(monID, monName, "heal", "Auto-Healed linked tunnel: "+tun.Name, 0)
-	}
+	h.notifyTunnelDownAlert(tunnelID, "monitor:"+monName)
 }
 
 func (h *Handler) acquireMonitorFlight(id int64) bool {
@@ -1224,7 +1218,7 @@ func (h *Handler) handleMonitorImport(w http.ResponseWriter, r *http.Request) {
 				Retries:        3,
 				ProbeFrom:      "master",
 				LinkedTunnelID: t.ID,
-				AutoHeal:       "restart_tunnel",
+				AutoHeal:       "none",
 				IsPublic:       true,
 				PublicName:     t.Name,
 				Enabled:        true,

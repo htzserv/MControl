@@ -233,7 +233,7 @@ async function api(path, method = 'GET', body, timeoutMs = 25000) {
       TX.token = '';
       ls.del('mc_token');
       showLogin();
-      return { ok: false, error: 'Unauthorized' };
+      return { ok: false, unauthorized: true, error: 'Unauthorized' };
     }
     const text = await res.text();
     try { return JSON.parse(text); } catch (e) { return { ok: res.ok, raw: text, error: res.ok ? '' : ('HTTP ' + res.status) }; }
@@ -254,6 +254,7 @@ async function apiForm(path, formData, timeoutMs = 60000) {
       body: formData,
       signal: ctrl.signal
     });
+    if (res.status === 401) { TX.token = ''; ls.del('mc_token'); showLogin(); return { ok: false, unauthorized: true, error: 'Unauthorized' }; }
     return await res.json().catch(() => ({ ok: res.ok, error: 'HTTP ' + res.status }));
   } catch (e) {
     return { ok: false, error: e.message || 'Upload error' };
@@ -265,6 +266,7 @@ async function apiForm(path, formData, timeoutMs = 60000) {
 async function apiDownload(path, filename) {
   try {
     const res = await fetch(path, { headers: TX.token ? { Authorization: 'Bearer ' + TX.token } : {} });
+    if (res.status === 401) { TX.token = ''; ls.del('mc_token'); showLogin(); return; }
     if (!res.ok) { toast('Download failed (HTTP ' + res.status + ')', 'bad'); return; }
     const blob = await res.blob();
     const url = URL.createObjectURL(blob);
@@ -937,8 +939,17 @@ document.addEventListener('keydown', e => {
 /* ── Auth & Boot Lifecycle ── */
 function showLogin() {
   stopTimers();
+  if (typeof NET_UI !== 'undefined') {
+    ['guardTimer', 'fwConfirmTimer', 'tunConfirmTimer', 'smartPoll', 'benchPoll'].forEach(k => {
+      if (NET_UI[k]) { clearInterval(NET_UI[k]); NET_UI[k] = null; }
+    });
+  }
+  document.querySelectorAll('.tx-modal-bg, .tx-drawer').forEach(el => el.classList.remove('open', 'active'));
+  TX.tunnels = [];
+  TX.tunPings = {};
   $('tx-app')?.classList.add('hidden');
-  $('tx-login')?.classList.remove('hidden');
+  const lg = $('tx-login');
+  if (lg) { lg.style.zIndex = '999999'; lg.classList.remove('hidden'); }
 }
 
 function stopTimers() {
@@ -1037,7 +1048,7 @@ async function enterApp() {
     if (TX.view === 'dashboard') {
       fetchLocalStats().then(() => { if (TX.view === 'dashboard') renderCurrentView(); });
     }
-    if (TX.view === 'tunnels' || TX.view === 'dashboard' || (fastTick % 2 === 0)) {
+    if (fastTick % 3 === 0 && (TX.view === 'tunnels' || TX.view === 'dashboard')) {
       fetchTunnelLivePings();
     }
   }, 5000));

@@ -103,6 +103,8 @@ type Handler struct {
 	tunPortRotateLast  map[int64]time.Time
 	tunPortRotateGrace map[int64]time.Time
 	tunHealerInFlight  map[int64]bool
+	tunAlertDown      map[int64]bool
+	tunAlertLast      map[int64]time.Time
 	tunHealerLog      []TunnelHealEvent
 	tunDeletingMu     sync.RWMutex
 	tunDeleting       map[int64]bool
@@ -137,6 +139,8 @@ func New(store *db.Store, currentPort string) *Handler {
 		tunHealerPeriodic: map[int64]time.Time{},
 		tunPortRotateLast: map[int64]time.Time{},
 		tunHealerInFlight: map[int64]bool{},
+		tunAlertDown:      map[int64]bool{},
+		tunAlertLast:      map[int64]time.Time{},
 		tunDeleting:       map[int64]bool{},
 	}
 	h.loadAgentCertPins()

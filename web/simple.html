@@ -1811,9 +1811,13 @@ async function api(path, method, body, timeoutMs) {
   try {
     const res = await fetch(path, opt);
     if (res.status === 401 && path !== 'api/login') {
-      token = ''; ls.del('mc_token'); waStopTimers();
-      $('wa-app').classList.add('hidden'); $('wa-login').classList.add('open');
-      return { ok: false, error: 'Unauthorized' };
+      token = ''; ls.del('mc_token'); waStopTimers(); waCloseDrawer();
+      document.querySelectorAll('.wa-modal, .wa-sheet-bg').forEach(m => m.classList.remove('open'));
+      TUNNELS = []; TUN_PINGS = {};
+      $('wa-app').classList.add('hidden');
+      $('wa-login').style.zIndex = '999999';
+      $('wa-login').classList.add('open');
+      return { ok: false, unauthorized: true, error: 'Unauthorized' };
     }
     const txt = await res.text();
     try { return txt ? JSON.parse(txt) : { ok: res.ok }; }
@@ -1939,12 +1943,14 @@ function waEnterApp() {
   waStopTimers();
   waLoadPanelMeta();
   waGo('overview');
-  // Fast 3s live telemetry loop for Dashboard & active views
+  // Balanced live telemetry loop (4s overview, 12s tunnels — avoids SSH/Agent probe storms)
+  let _waTick = 0;
   _timers.push(setInterval(() => {
     if (!token || document.hidden) return;
+    _waTick++;
     if (curView === 'overview') waRefreshOverviewLive(false);
-    else if (curView === 'tunnels') waRefreshTunnelPings();
-  }, 3000));
+    else if (curView === 'tunnels' && (_waTick % 3 === 0)) waRefreshTunnelPings();
+  }, 4000));
   // Secondary 10s sync loop for servers / monitors / outbound status
   _timers.push(setInterval(() => {
     if (!token || document.hidden) return;
@@ -2277,8 +2283,9 @@ async function waLoadTunnels() {
   waRenderServers();
 }
 async function waRefreshTunnelPings() {
-  if (!TUNNELS.length) return;
+  if (!token || !TUNNELS.length) return;
   const r = await api('api/tunnels/live-pings');
+  if (!token || (r && r.unauthorized)) return;
   if (r && r.ok && r.pings) {
     TUN_PINGS = r.pings;
     waRenderTunnels();
