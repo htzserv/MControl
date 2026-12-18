@@ -1219,6 +1219,7 @@ window.renderSettingsView = function (root) {
       </div>
       <div class="tx-tabs">
         ${[
+          ['appearance', isFa() ? 'ظاهر و تم (MBot)' : 'Appearance & Theme'],
           ['general', isFa() ? 'عمومی و TLS' : 'General & TLS'],
           ['security', isFa() ? 'امنیت و RBAC' : 'Security & RBAC'],
           ['telegram', 'Telegram Bot'],
@@ -1242,6 +1243,65 @@ window.renderSettingsView = function (root) {
         </div>
       </div>
     </div>
+
+
+    ${OPS_UI.setTab === 'appearance' ? `
+      <div class="tx-card" style="margin-bottom:14px;">
+        <div class="tx-card-hdr"><b>${isFa() ? 'تم رنگی پنل (سبک MBot)' : 'Panel Color Theme (MBot Studio)'}</b></div>
+        <div class="ui-theme-grid">
+          ${[
+            ['auto',     isFa() ? 'خودکار (سیستم)' : 'Auto (OS)',   'linear-gradient(135deg,#0b1020 50%,#f4f7fb 50%)', '#38bdf8'],
+            ['dark',     isFa() ? 'تاریک (پیش‌فرض)' : 'Dark NOC',   '#0b1020', '#fbbf24'],
+            ['midnight', isFa() ? 'نیمه‌شب OLED' : 'Midnight OLED', '#050810', '#f97316'],
+            ['light',    isFa() ? 'روشن' : 'Light',                 '#f4f7fb', '#d97706']
+          ].map(([k, lbl, bg, dot]) => `
+            <button type="button" class="ui-theme-card ${TX.theme === k ? 'active' : ''}" onclick="setTestUIPref('theme','${k}')">
+              <div class="ui-theme-prev" style="background:${bg};">
+                <span style="width:26px;height:7px;border-radius:4px;background:${dot};display:block;"></span>
+                <span style="width:10px;height:10px;border-radius:50%;background:${dot};display:block;"></span>
+              </div>
+              <div style="font-weight:800;font-size:12.5px;">${esc(lbl)}</div>
+            </button>`).join('')}
+        </div>
+
+        <div style="font-weight:800;font-size:12.5px;margin:6px 0 4px;">${isFa() ? 'رنگ تاکیدی (Accent Color)' : 'Accent Color'}</div>
+        <div class="ui-swatch-row">
+          ${Object.entries(MC_TEST_ACCENTS).map(([k, v]) => `
+            <button type="button" class="ui-swatch ${TX.accent === k ? 'active' : ''}" onclick="setTestUIPref('accent','${k}')">
+              <span class="dot" style="background:linear-gradient(135deg,${v.dark[0]},${v.dark[1]});"></span>
+              <span>${esc(isFa() ? v.fa : v.en)}</span>
+            </button>`).join('')}
+        </div>
+      </div>
+
+      <div class="tx-card">
+        <div class="tx-card-hdr"><b>${isFa() ? 'چیدمان، تراکم و رفتار منوی کناری' : 'Layout, Density & Sidebar Behavior'}</b></div>
+        <div class="tx-grid-2">
+          <div class="tx-field">
+            <label>${isFa() ? 'تراکم کارت‌ها و جدول‌ها' : 'UI Density'}</label>
+            <select class="tx-sel" onchange="setTestUIPref('density', this.value)">
+              <option value="normal" ${TX.density !== 'compact' ? 'selected' : ''}>${isFa() ? 'استاندارد (راحت)' : 'Normal'}</option>
+              <option value="compact" ${TX.density === 'compact' ? 'selected' : ''}>${isFa() ? 'فشرده' : 'Compact'}</option>
+            </select>
+          </div>
+          <div class="tx-field">
+            <label>${isFa() ? 'میزان گردی گوشه‌ها' : 'Corner Radius'}</label>
+            <select class="tx-sel" onchange="setTestUIPref('radius', this.value)">
+              <option value="10" ${TX.radius === 10 ? 'selected' : ''}>${isFa() ? 'تیز و مدرن (10px)' : 'Sharp (10px)'}</option>
+              <option value="14" ${TX.radius === 14 ? 'selected' : ''}>${isFa() ? 'استاندارد (14px)' : 'Standard (14px)'}</option>
+              <option value="18" ${TX.radius === 18 ? 'selected' : ''}>${isFa() ? 'نرم و گرد (18px)' : 'Rounded (18px)'}</option>
+            </select>
+          </div>
+        </div>
+        <label class="tx-check-row">
+          <span>${isFa() ? 'حالت آکاردئونی منوی کناری (باز شدن یک دسته، بقیه را ببندد)' : 'Sidebar Accordion Mode (auto-close other groups)'}</span>
+          <input type="checkbox" ${TX.accordion ? 'checked' : ''} onchange="setTestUIPref('accordion', this.checked)">
+        </label>
+        <div class="tx-row" style="margin-top:10px;">
+          <button type="button" class="tx-btn sm" onclick="setAllNavGroups(true)">${isFa() ? 'باز کردن همه دسته‌ها' : 'Expand All Groups'}</button>
+          <button type="button" class="tx-btn sm" onclick="setAllNavGroups(false)">${isFa() ? 'بستن همه دسته‌ها' : 'Collapse All Groups'}</button>
+        </div>
+      </div>` : ''}
 
     ${OPS_UI.setTab === 'general' ? `
       <div class="tx-grid-2">

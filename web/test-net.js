@@ -65,7 +65,7 @@ window.renderDashboardView = function (root) {
       </div>
       <div class="tx-row">
         <button type="button" class="tx-btn sm" onclick="probeAllNodes()">${ic('rotate', 13)}<span>${isFa() ? 'بررسی همه گره‌ها' : 'Probe Nodes'}</span></button>
-        <button type="button" class="tx-btn sm purple" onclick="openHealerDrawer()">${ic('shield', 13)}<span>${isFa() ? 'چرخش پورت:' : 'Port Rotate:'} ${hc.auto_rotate_port !== false ? (rotMin + 'm') : 'OFF'}</span></button>
+        <button type="button" class="tx-btn sm ok" onclick="openHealerDrawer()">${ic('shield', 13)}<span>${isFa() ? (hc.telegram_alert !== false ? 'هشدار تانل: فعال' : 'هشدار تانل: خاموش') : (hc.telegram_alert !== false ? 'Alerts: ON' : 'Alerts: OFF')}</span></button>
         <button type="button" class="tx-btn sm pri" onclick="goView('tunnels'); setTimeout(() => openTunnelModal(0, 'smart'), 40)">${ic('spark', 13)}<span>${isFa() ? 'تانل هوشمند' : 'Smart Tunnel'}</span></button>
       </div>
     </div>
@@ -1809,12 +1809,10 @@ async function openHealerDrawer() {
 
   const html = `
     <div class="tx-card" style="margin-bottom:12px;">
-      <label class="tx-check-row"><span>${isFa() ? 'فعال بودن هیلر اتوماتیک تانل‌ها' : 'Enable Automatic Tunnel Healer'}</span><input type="checkbox" id="hl-en" ${c.enabled ? 'checked' : ''}></label>
-      <label class="tx-check-row"><span>${isFa() ? '⚡ جایگزینی هوشمند با MSmart در قطعی' : '⚡ MSmart Auto-Switch Protocol on Failure'}</span><input type="checkbox" id="hl-ms" ${c.msmart_auto_switch !== false ? 'checked' : ''}></label>
-      <label class="tx-check-row" style="border-color:rgba(168,85,247,0.4);">
-        <span>🎲 ${isFa() ? 'تغییر خودکار پورت کنترل تانل (ضد کندی و بسته شدن پورت)' : 'Auto-Rotate Tunnel Control Port (Anti-DPI)'}</span>
-        <input type="checkbox" id="hl-rot" ${c.auto_rotate_port !== false ? 'checked' : ''} onchange="$('hl-rotm').disabled=!this.checked;">
-      </label>
+      <div class="tx-pill ok" style="width:100%;justify-content:center;padding:7px 10px;margin-bottom:10px;">${isFa() ? '🔔 حالت فقط هشدار (بدون ریستارت یا چرخش پورت خودکار)' : '🔔 Alert-Only Mode (Zero auto-restarts or port rotation)'}</div>
+      <label class="tx-check-row" style="opacity:.55;"><span>${isFa() ? 'ریستارت خودکار (غیرفعال)' : 'Auto-Restart (Disabled)'}</span><input type="checkbox" id="hl-en" disabled></label>
+      <label class="tx-check-row" style="opacity:.55;"><span>${isFa() ? 'تعویض خودکار پروتکل (غیرفعال)' : 'MSmart Auto-Switch (Disabled)'}</span><input type="checkbox" id="hl-ms" disabled></label>
+      <label class="tx-check-row" style="opacity:.55;"><span>${isFa() ? 'چرخش خودکار پورت (غیرفعال)' : 'Auto-Rotate Port (Disabled)'}</span><input type="checkbox" id="hl-rot" disabled></label>
       <label class="tx-check-row"><span>${isFa() ? 'ارسال هشدار تلگرام' : 'Telegram Alerts'}</span><input type="checkbox" id="hl-tg" ${c.telegram_alert !== false ? 'checked' : ''}></label>
 
       <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:8px;">

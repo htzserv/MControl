@@ -1,10 +1,10 @@
 <!DOCTYPE html>
-<html lang="fa" dir="rtl" data-theme="light">
+<html lang="fa" dir="rtl" data-theme="dark">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-  <meta name="theme-color" content="#f4f7fb">
-  <title>MCONTROL NOC — تست</title>
+  <meta name="theme-color" content="#0b1020">
+  <title>MControl — داشبورد</title>
   <link rel="icon" type="image/svg+xml" href="./favicon.svg">
   <link rel="icon" type="image/png" href="./favicon.png">
   <link rel="apple-touch-icon" href="./apple-touch-icon.png">
@@ -14,29 +14,61 @@
   <link rel="stylesheet" href="./test.css">
 </head>
 <body>
-  <!-- ════════════════════ LOGIN SCREEN ════════════════════ -->
+  <!-- Shared SVG Glow Filters for Animated Brand Logo -->
+  <svg width="0" height="0" style="position:absolute;pointer-events:none;opacity:0;" aria-hidden="true">
+    <defs>
+      <filter id="mc-neon-glow" x="-30%" y="-30%" width="160%" height="160%">
+        <feGaussianBlur stdDeviation="4.5" result="blur1"/>
+        <feGaussianBlur stdDeviation="10" result="blur2"/>
+        <feMerge>
+          <feMergeNode in="blur2"/>
+          <feMergeNode in="blur1"/>
+          <feMergeNode in="SourceGraphic"/>
+        </feMerge>
+      </filter>
+      <filter id="mc-dot-glow" x="-60%" y="-60%" width="220%" height="220%">
+        <feGaussianBlur stdDeviation="5" result="b"/>
+        <feMerge>
+          <feMergeNode in="b"/>
+          <feMergeNode in="SourceGraphic"/>
+        </feMerge>
+      </filter>
+    </defs>
+  </svg>
+
+  <!-- ════════════════════ LOGIN SCREEN (MBot Card + Animated MControl Signature Logo) ════════════════════ -->
   <section id="tx-login" class="tx-login">
     <div class="tx-login-card">
-      <div class="tx-login-brand">
-        <div class="tx-brand-mark">
-          <div class="tx-logo-box"><img src="./favicon.svg" alt="MControl"></div>
-          <div>
-            <div class="tx-brand-title" id="lg-panel-name">MCONTROL NOC</div>
-            <div class="tx-brand-meta">
-              <span class="tx-dot ok"></span>
-              <span id="lg-ui-badge">v1.0.8.2 • NOC</span>
-            </div>
-          </div>
-        </div>
+      <div class="tx-login-top-tools">
+        <span class="tx-pill ok mono" id="lg-ui-badge">v1.0.8.5</span>
         <div class="tx-row" style="gap:6px;">
           <button type="button" class="tx-ico-btn" id="lg-lang-btn" onclick="toggleLang()" title="FA / EN">FA</button>
           <button type="button" class="tx-ico-btn" id="lg-theme-btn" onclick="toggleTheme()" title="Theme"></button>
         </div>
       </div>
 
-      <p class="tx-login-sub" id="lg-sub">کنترل‌پلن جامع مدیریت شبکه</p>
+      <div class="mc-login-hero">
+        <svg class="mc-typo-logo" viewBox="0 0 420 235" fill="none" xmlns="http://www.w3.org/2000/svg" onclick="replayTestLogo(this)" role="img" aria-label="MControl">
+          <g class="mc-neon-top" transform="translate(108, 4) scale(0.86)" filter="url(#mc-neon-glow)">
+            <path class="mc-neon-m" d="M 36 62 C 42 40, 62 24, 72 28 C 80 31, 66 86, 56 116 C 66 84, 92 22, 108 24 C 120 26, 100 84, 94 106 C 104 82, 132 38, 148 44 C 160 49, 134 94, 140 116 C 143 126, 152 128, 158 124" stroke-width="14" stroke-linecap="round" stroke-linejoin="round"/>
+            <circle class="mc-neon-dot" cx="182" cy="116" r="12.5"/>
+          </g>
+          <g class="mc-pen-word" transform="translate(0, 114)">
+            <path class="mc-pen-stroke s1" pathLength="1000" d="M 26 52 C 32 30, 50 16, 58 20 C 64 23, 50 68, 42 86 C 52 62, 72 18, 84 20 C 92 22, 78 66, 72 80 C 82 60, 102 30, 114 34 C 122 37, 102 74, 108 90 C 112 99, 124 98, 130 90" stroke-width="7.2" stroke-linecap="round" stroke-linejoin="round"/>
+            <path class="mc-pen-stroke s2" pathLength="1000" d="M 178 36 C 186 20, 166 16, 152 28 C 134 44, 126 74, 140 84 C 152 92, 172 82, 184 68" stroke-width="7.2" stroke-linecap="round" stroke-linejoin="round"/>
+            <path class="mc-pen-stroke s3" pathLength="1000" d="M 196 58 C 186 58, 178 72, 184 80 C 190 88, 204 80, 206 68 C 208 58, 198 56, 196 62 C 202 68, 212 64, 218 58 C 216 68, 212 78, 210 82 C 214 70, 224 56, 232 58 C 238 60, 230 78, 236 82 C 242 86, 254 74, 264 56 C 272 42, 278 24, 282 18 C 276 38, 264 68, 266 80 C 268 88, 280 82, 288 68 C 294 58, 298 56, 302 60 C 298 68, 294 78, 296 82 C 300 86, 310 78, 316 68 C 320 60, 330 56, 336 60 C 342 64, 336 82, 326 82 C 316 82, 316 64, 326 60 C 334 57, 344 66, 354 58 C 368 46, 384 22, 380 16 C 374 12, 360 44, 356 70 C 354 84, 366 88, 382 72" stroke-width="6.8" stroke-linecap="round" stroke-linejoin="round"/>
+            <path class="mc-pen-stroke s4" pathLength="1000" d="M 254 44 C 266 42, 282 41, 296 42" stroke-width="6.2" stroke-linecap="round"/>
+            <g class="mc-track-wrap" transform="translate(0, 104)">
+              <line class="mc-track-line" x1="138" y1="0" x2="378" y2="0" stroke-width="4.5" stroke-linecap="round"/>
+              <circle class="mc-track-dot" cx="152" cy="0" r="8.5" filter="url(#mc-dot-glow)"/>
+            </g>
+          </g>
+        </svg>
+        <div class="tx-brand-title" id="lg-panel-name" style="margin-top:2px;">MControl</div>
+        <p class="tx-login-sub" id="lg-sub">کنترل‌پلن جامع مدیریت شبکه</p>
+      </div>
 
-      <form onsubmit="event.preventDefault(); doLogin();" style="margin-top:16px;">
+      <form onsubmit="event.preventDefault(); doLogin();" style="margin-top:14px;">
         <div class="tx-field">
           <label id="lg-user-lbl" for="lg-user">نام کاربری</label>
           <input id="lg-user" class="tx-inp" autocomplete="username" required placeholder="admin">
@@ -50,7 +82,7 @@
           <input id="lg-totp" class="tx-inp mono" inputmode="numeric" autocomplete="one-time-code" placeholder="000000">
         </div>
         <div id="lg-err" class="tx-pill bad hidden" style="width:100%; justify-content:center; padding:8px 12px; margin-bottom:12px;"></div>
-        <button type="submit" id="lg-btn" class="tx-btn pri" style="width:100%; padding:10px 16px; margin-top:4px;">ورود به پنل تست</button>
+        <button type="submit" id="lg-btn" class="tx-btn pri" style="width:100%; height:40px; margin-top:4px;">ورود به پنل</button>
       </form>
 
       <div class="tx-between" style="margin-top:18px; padding-top:14px; border-top:1px solid var(--border); font-size:0.75rem; color:var(--muted); flex-wrap:wrap;">
@@ -63,34 +95,34 @@
     </div>
   </section>
 
-  <!-- ════════════════════ APP SHELL (MLICENSE NOC v2.8.0 SIDEBAR) ════════════════════ -->
+  <!-- ════════════════════ APP SHELL (EXACT MBOT UI ARCHITECTURE) ════════════════════ -->
   <div id="tx-app" class="tx-app hidden">
+    <!-- Right-Side Collapsible Sidebar (RTL Start Edge) -->
     <aside id="tx-rail" class="tx-rail" aria-label="Primary Navigation">
-      <div class="tx-rail-hdr">
-        <div class="tx-brand-mark" onclick="goView('dashboard')" style="cursor:pointer; min-width:0;">
-          <div class="tx-logo-box"><img src="./favicon.svg" alt="MC"></div>
+      <div class="rail-top-row">
+        <div class="brand-row" onclick="goView('dashboard')" style="cursor:pointer; min-width:0; margin:0;">
+          <div class="mc-nav-logo-box">
+            <svg class="mc-nav-m-logo" viewBox="0 0 210 140" fill="none" xmlns="http://www.w3.org/2000/svg" aria-label="M.">
+              <path class="mc-neon-m" d="M 36 62 C 42 40, 62 24, 72 28 C 80 31, 66 86, 56 116 C 66 84, 92 22, 108 24 C 120 26, 100 84, 94 106 C 104 82, 132 38, 148 44 C 160 49, 134 94, 140 116 C 143 126, 152 128, 158 124" stroke-width="16" stroke-linecap="round" stroke-linejoin="round"/>
+              <circle class="mc-neon-dot" cx="182" cy="116" r="14"/>
+            </svg>
+          </div>
           <div class="tx-brand-txt" style="min-width:0;">
-            <div class="tx-brand-title" id="app-panel-name">MCONTROL NOC</div>
-            <div class="tx-brand-meta">
-              <span class="tx-dot ok"></span>
-              <span id="app-ui-tag" class="mono">v1.0.8.2 • NOC</span>
+            <div class="tx-brand-title" id="app-panel-name">MControl</div>
+            <div class="tx-brand-meta-row">
+              <span class="mono" id="app-ui-tag">v1.0.8.5</span>
+              <span class="tx-role-badge" id="app-role-badge">مستر</span>
             </div>
           </div>
         </div>
-        <button type="button" class="tx-pin-btn" onclick="toggleRail()" title="Pin / Collapse Sidebar" id="btn-rail-toggle"></button>
+        <button type="button" class="tx-ico-btn sm" id="btn-rail-all" onclick="toggleAllNavGroups()" title="باز / بسته کردن همه دسته‌ها">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="7 8 12 3 17 8"/><polyline points="7 16 12 21 17 16"/></svg>
+        </button>
       </div>
 
       <div id="tx-nav-groups" class="tx-rail-scroll"></div>
 
       <div class="tx-rail-foot">
-        <div class="tx-foot-grid">
-          <button type="button" class="tx-foot-btn" id="rail-theme-btn" onclick="toggleTheme()"></button>
-          <button type="button" class="tx-foot-btn" id="rail-sync-btn" onclick="refreshCurrentWorkspace()"></button>
-        </div>
-        <div class="tx-foot-grid tx-foot-modes">
-          <button type="button" class="tx-foot-btn sm" onclick="switchUIMode('advanced')" id="rail-sw-adv"></button>
-          <button type="button" class="tx-foot-btn sm" onclick="switchUIMode('simple')" id="rail-sw-mob"></button>
-        </div>
         <button type="button" class="tx-signout-btn" onclick="doLogout()" id="rail-logout-btn"></button>
       </div>
     </aside>
@@ -100,23 +132,33 @@
       <header class="tx-topbar">
         <div class="tx-top-l">
           <button type="button" class="tx-ico-btn tx-mob-menu-btn" onclick="toggleMobRail()" id="btn-mob-menu" aria-label="Menu"></button>
-          <span class="tx-dot ok pulse" id="top-live-dot"></span>
-          <div class="tx-view-crumb" id="top-crumb">مرکز فرماندهی</div>
-          <span class="tx-live-badge" id="top-live-badge">LIVE</span>
-          <button type="button" class="tx-upd-badge hidden" id="top-upd-badge" onclick="goView('settings'); setTimeout(()=>{ if(typeof OPS_UI!=='undefined'){ OPS_UI.setTab='system'; renderCurrentView(); } }, 60);"></button>
+          <b class="tx-view-crumb" id="top-crumb">داشبورد</b>
+          <div class="tx-tel-strip" id="top-tel-strip"></div>
         </div>
 
-        <div class="tx-tel-strip" id="top-tel-strip"></div>
-
         <div class="tx-top-r">
-          <button type="button" class="tx-cmd-btn" onclick="openCmdK()">
-            <span id="top-cmd-ico"></span>
-            <span id="top-cmd-lbl">جستجوی سریع</span>
-            <span class="tx-kbd">Ctrl+K</span>
+          <button type="button" class="ver-bubble" id="top-ver-bubble" onclick="goView('settings'); setTimeout(()=>{ if(typeof OPS_UI!=='undefined'){ OPS_UI.setTab='system'; renderCurrentView(); } }, 60);" title="نسخه و بروزرسانی MControl">
+            <span class="ver-ico-wrap">
+              <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5"/><path d="m5 12 7-7 7 7"/></svg>
+            </span>
+            <span class="ver-dot" id="top-ver-dot"></span>
+            <span class="mono" id="top-ver-lbl">v1.0.8.5</span>
+            <span class="ver-upd-drawer" id="top-upd-drawer">
+              <span style="opacity:.65">•</span>
+              <span id="top-upd-txt">آپدیت</span>
+            </span>
           </button>
-          <button type="button" class="tx-btn sm purple" id="top-healer-btn" onclick="openHealerDrawer()"></button>
+
+          <button type="button" class="tx-cmd-btn" onclick="openCmdK()" title="جستجوی سریع (Ctrl+K)">
+            <span id="top-cmd-ico"></span>
+            <span class="tx-kbd mono">⌘K</span>
+          </button>
+
+          <button type="button" class="tx-btn sm pri tx-mob-hide" id="top-add-srv-btn" onclick="openNodeModal(0)">+ افزودن سرور</button>
+          <button type="button" class="tx-btn sm tx-mob-hide" id="top-webapp-btn" onclick="switchUIMode('simple')">وب‌اپ</button>
+          <button type="button" class="tx-btn sm hidden" id="top-healer-btn" onclick="openHealerDrawer()"></button>
           <button type="button" class="tx-ico-btn" id="top-lang-btn" onclick="toggleLang()" title="FA / EN">FA</button>
-          <button type="button" class="tx-ico-btn" id="top-theme-btn" onclick="toggleTheme()" title="Theme"></button>
+          <button type="button" class="tx-ico-btn" id="top-theme-btn" onclick="toggleTheme()" title="تغییر تم"></button>
         </div>
       </header>
 

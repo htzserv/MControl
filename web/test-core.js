@@ -4,12 +4,16 @@
 const TX = {
   token: ls.get('mc_token', ''),
   lang: ls.get('mc_lang', 'fa') === 'en' ? 'en' : 'fa',
-  theme: ls.get('mc_test_theme', 'light') === 'dark' ? 'dark' : 'light',
-  railCompact: ls.get('mc_test_rail', '') === '1',
-  collapsedGrps: (() => { try { return JSON.parse(ls.get('mc_test_nav_col', '{}')) || {}; } catch (e) { return {}; } })(),
+  theme: (() => { const v = ls.get('mc_test_theme', 'dark'); return ['auto', 'dark', 'midnight', 'light'].includes(v) ? v : 'dark'; })(),
+  accent: (() => { const v = ls.get('mc_test_accent', 'amber'); return ['amber', 'sky', 'cyan', 'indigo', 'emerald', 'rose'].includes(v) ? v : 'amber'; })(),
+  density: ls.get('mc_test_density', 'normal') === 'compact' ? 'compact' : 'normal',
+  radius: parseInt(ls.get('mc_test_radius', '14'), 10) || 14,
+  accordion: ls.get('mc_test_accordion', '0') === '1',
+  railCompact: false,
+  collapsedGrps: (() => { try { return JSON.parse(ls.get('mc_test_nav_col_v2', '{}')) || {}; } catch (e) { return {}; } })(),
   view: ls.get('mc_test_view', 'dashboard') || 'dashboard',
-  panelName: 'MCONTROL NOC',
-  version: 'v1.0.8.1',
+  panelName: 'MControl',
+  version: 'v1.0.8.5',
   servers: [],
   binStatus: {},
   updateAvailable: false,
@@ -103,11 +107,11 @@ const T = {
     logout: 'خروج',
     cmd_lbl: 'جستجوی سریع',
     cmd_ph: 'جستجوی بخش، سرور، تانل یا دستور...',
-    grp_core: 'هسته شبکه',
-    grp_edge: 'پایش و لبه',
-    grp_ops: 'ابزار و اتوماسیون',
+    grp_core: 'سرورها و تانل‌ها',
+    grp_edge: 'مانیتورینگ و شبکه',
+    grp_ops: 'عملیات و تنظیمات',
     grp_sys: 'سیستم',
-    v_dashboard: 'مرکز فرماندهی',
+    v_dashboard: 'داشبورد',
     v_servers: 'گره‌ها و سرورها',
     v_tunnels: 'تانل‌ها و روتینگ',
     v_topology: 'توپولوژی و بنچمارک',
@@ -383,7 +387,6 @@ const NAV_GROUPS = [
   {
     titleKey: 'grp_core',
     items: [
-      { id: 'dashboard', ico: 'radar', lblKey: 'v_dashboard' },
       { id: 'servers', ico: 'server', lblKey: 'v_servers', cntFn: () => {
         const on = TX.servers.filter(s => s.status === 'online').length;
         return TX.servers.length ? `${on}/${TX.servers.length}` : '0';
@@ -421,34 +424,74 @@ const NAV_GROUPS = [
 ];
 
 function toggleNavGroup(key) {
-  TX.collapsedGrps[key] = !TX.collapsedGrps[key];
-  ls.set('mc_test_nav_col', JSON.stringify(TX.collapsedGrps));
-  renderNav();
+  const el = document.querySelector(`.rail-grp[data-grp="${key}"]`);
+  const willOpen = !!TX.collapsedGrps[key];
+  if (willOpen && TX.accordion) {
+    NAV_GROUPS.forEach(g => {
+      if (g.titleKey !== key) {
+        TX.collapsedGrps[g.titleKey] = true;
+        const other = document.querySelector(`.rail-grp[data-grp="${g.titleKey}"]`);
+        if (other) other.classList.remove('open');
+      }
+    });
+  }
+  TX.collapsedGrps[key] = !willOpen;
+  ls.set('mc_test_nav_col_v2', JSON.stringify(TX.collapsedGrps));
+  if (el) el.classList.toggle('open', willOpen);
+  else renderNav();
+}
+
+function setAllNavGroups(open) {
+  NAV_GROUPS.forEach(g => {
+    TX.collapsedGrps[g.titleKey] = !open;
+    const el = document.querySelector(`.rail-grp[data-grp="${g.titleKey}"]`);
+    if (el) el.classList.toggle('open', !!open);
+  });
+  ls.set('mc_test_nav_col_v2', JSON.stringify(TX.collapsedGrps));
+}
+
+function toggleAllNavGroups() {
+  const anyClosed = NAV_GROUPS.some(g => !!TX.collapsedGrps[g.titleKey]);
+  setAllNavGroups(anyClosed);
 }
 
 function renderNav() {
   const host = $('tx-nav-groups');
   if (host) {
-    host.innerHTML = NAV_GROUPS.map(grp => {
-      const col = !!TX.collapsedGrps[grp.titleKey];
-      return `
-      <div class="tx-nav-card ${col ? 'is-collapsed' : ''}">
-        <button type="button" class="tx-nav-card-hdr" onclick="toggleNavGroup('${grp.titleKey}')">
-          <span>${esc(t(grp.titleKey))}</span>
-          <span class="tx-nav-chev">${ic('chevDown', 14)}</span>
+    const dashAct = TX.view === 'dashboard';
+    const pinHtml = `
+      <div class="rail-pin ${dashAct ? 'has-active' : ''}">
+        <button type="button" class="rail-nav-btn ${dashAct ? 'active' : ''}" onclick="goView('dashboard')">
+          <span class="rail-nav-ico">${ic('radar', 16)}</span>
+          <span class="rail-nav-lbl">${esc(t('v_dashboard'))}</span>
         </button>
-        <div class="tx-nav-list">
+      </div>`;
+    const grpHtml = NAV_GROUPS.map(grp => {
+      const hasAct = grp.items.some(it => it.id === TX.view);
+      if (hasAct && TX.collapsedGrps[grp.titleKey]) {
+        TX.collapsedGrps[grp.titleKey] = false;
+      }
+      const isOpen = !TX.collapsedGrps[grp.titleKey];
+      return `
+      <div class="rail-grp ${isOpen ? 'open' : ''} ${hasAct ? 'has-active' : ''}" data-grp="${grp.titleKey}">
+        <button type="button" class="rail-h-btn" onclick="toggleNavGroup('${grp.titleKey}')">
+          <span class="rail-h-l"><span>${esc(t(grp.titleKey))}</span><span class="rail-h-cnt">${grp.items.length}</span></span>
+          <svg class="rail-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="6 9 12 15 18 9"/></svg>
+        </button>
+        <div class="rail-items"><div class="rail-items-in">
           ${grp.items.map(it => {
             const act = TX.view === it.id ? 'active' : '';
-            const cnt = it.cntFn ? `<span class="tx-nav-cnt">${esc(it.cntFn())}</span>` : '';
-            return `<button type="button" class="tx-nav-btn ${act}" onclick="goView('${it.id}')" title="${esc(t(it.lblKey))}">
-              <span class="tx-nav-l"><span class="tx-nav-ico">${ic(it.ico, 17)}</span><span class="tx-nav-lbl">${esc(t(it.lblKey))}</span></span>
+            const cnt = it.cntFn ? `<span class="rail-nav-cnt">${esc(it.cntFn())}</span>` : '';
+            return `<button type="button" class="rail-nav-btn ${act}" onclick="goView('${it.id}')" title="${esc(t(it.lblKey))}">
+              <span class="rail-nav-ico">${ic(it.ico, 16)}</span>
+              <span class="rail-nav-lbl">${esc(t(it.lblKey))}</span>
               ${cnt}
             </button>`;
           }).join('')}
-        </div>
+        </div></div>
       </div>`;
     }).join('');
+    host.innerHTML = pinHtml + grpHtml;
   }
   const bnav = $('tx-bnav');
   if (bnav) {
@@ -491,37 +534,83 @@ function renderTopbarTelemetry() {
   const hBtn = $('top-healer-btn');
   if (hBtn) {
     const c = TX.healerCfg || {};
-    const on = !!c.enabled;
-    const rot = c.auto_rotate_port !== false;
-    const rm = parseInt(c.port_rotate_minutes || 60, 10) || 60;
-    const rTxt = rot ? (rm >= 60 && rm % 60 === 0 ? ` · 🎲${rm / 60}h` : ` · 🎲${rm}m`) : '';
-    hBtn.className = 'tx-btn sm ' + (on ? 'purple' : 'bad');
-    hBtn.innerHTML = `${ic('shield', 14)}<span>${isFa() ? (on ? 'هیلر: روشن' : 'هیلر: خاموش') : (on ? 'Healer: ON' : 'Healer: OFF')}${rTxt}</span>`;
+    const tgOn = c.telegram_alert !== false;
+    hBtn.className = 'tx-btn sm ' + (tgOn ? 'ok' : '');
+    hBtn.innerHTML = `${ic('shield', 14)}<span>${isFa() ? (tgOn ? 'هشدار: فعال' : 'هشدار: خاموش') : (tgOn ? 'Alerts: ON' : 'Alerts: OFF')}</span>`;
   }
 }
 
-/* ── Theme, Lang, UI Mode Switcher ── */
+/* ── Exact MBot Theme, 6-Accent Palette, Density & Radius Engine ── */
+const MC_TEST_ACCENTS = {
+  amber:   { dark: ['#fbbf24', '#f97316'], light: ['#d97706', '#f59e0b'], fa: 'طلایی / کهربایی', en: 'Amber Gold' },
+  sky:     { dark: ['#38bdf8', '#6366f1'], light: ['#0284c7', '#0ea5e9'], fa: 'آبی آسمانی',     en: 'Sky Blue' },
+  cyan:    { dark: ['#22d3ee', '#0284c7'], light: ['#0891b2', '#06b6d4'], fa: 'فیروزه‌ای',      en: 'Cyan' },
+  indigo:  { dark: ['#818cf8', '#a855f7'], light: ['#4f46e5', '#7c3aed'], fa: 'نیلی / بنفش',    en: 'Indigo' },
+  emerald: { dark: ['#34d399', '#059669'], light: ['#059669', '#10b981'], fa: 'سبز زمردی',      en: 'Emerald' },
+  rose:    { dark: ['#fb7185', '#ec4899'], light: ['#e11d48', '#f43f5e'], fa: 'رز / صورتی',     en: 'Rose' }
+};
+
+function resolveEffectiveTestTheme(pref) {
+  if (pref === 'auto') {
+    return (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) ? 'dark' : 'light';
+  }
+  return ['dark', 'midnight', 'light'].includes(pref) ? pref : 'dark';
+}
+
 function applyTheme() {
-  document.documentElement.setAttribute('data-theme', TX.theme);
-  const ico = TX.theme === 'dark' ? ic('sun', 15) : ic('moon', 15);
+  const th = resolveEffectiveTestTheme(TX.theme);
+  document.documentElement.setAttribute('data-theme', th);
+  document.documentElement.setAttribute('data-density', TX.density === 'compact' ? 'compact' : 'normal');
+  const pal = MC_TEST_ACCENTS[TX.accent] || MC_TEST_ACCENTS.amber;
+  const pair = th === 'light' ? pal.light : pal.dark;
+  const rs = document.documentElement.style;
+  rs.setProperty('--accent', pair[0]);
+  rs.setProperty('--accent2', pair[1]);
+  rs.setProperty('--accent-2', pair[1]);
+  rs.setProperty('--accent-soft', `color-mix(in srgb, ${pair[0]} 14%, transparent)`);
+  rs.setProperty('--border-hi', `color-mix(in srgb, ${pair[0]} 46%, transparent)`);
+  const rad = Math.max(8, Math.min(20, parseInt(TX.radius || 14, 10) || 14));
+  rs.setProperty('--radius', rad + 'px');
+  rs.setProperty('--radius-sm', Math.max(7, rad - 4) + 'px');
+
+  const ico = th === 'light' ? ic('moon', 15) : ic('sun', 15);
   if ($('lg-theme-btn')) $('lg-theme-btn').innerHTML = ico;
   if ($('top-theme-btn')) $('top-theme-btn').innerHTML = ico;
-  if ($('rail-theme-btn')) $('rail-theme-btn').innerHTML = `${ico}<span class="tx-foot-lbl">${isFa() ? 'تم' : 'Theme'}</span>`;
   const meta = document.querySelector('meta[name="theme-color"]');
-  if (meta) meta.setAttribute('content', TX.theme === 'dark' ? '#0b1020' : '#f4f7fb');
-  document.body.classList.toggle('rail-compact', TX.railCompact);
+  if (meta) meta.setAttribute('content', th === 'light' ? '#f4f7fb' : (th === 'midnight' ? '#050810' : '#0b1020'));
+}
+
+function setTestUIPref(key, val) {
+  if (key === 'theme') { TX.theme = val; ls.set('mc_test_theme', val); }
+  else if (key === 'accent') { TX.accent = val; ls.set('mc_test_accent', val); }
+  else if (key === 'density') { TX.density = val; ls.set('mc_test_density', val); }
+  else if (key === 'radius') { TX.radius = parseInt(val, 10) || 14; ls.set('mc_test_radius', String(TX.radius)); }
+  else if (key === 'accordion') { TX.accordion = !!val; ls.set('mc_test_accordion', TX.accordion ? '1' : '0'); }
+  applyTheme();
+  if (TX.view === 'settings' && typeof OPS_UI !== 'undefined' && OPS_UI.setTab === 'appearance') renderCurrentView();
 }
 
 function toggleTheme() {
-  TX.theme = TX.theme === 'dark' ? 'light' : 'dark';
+  const eff = resolveEffectiveTestTheme(TX.theme);
+  TX.theme = eff === 'light' ? 'dark' : 'light';
   ls.set('mc_test_theme', TX.theme);
   applyTheme();
 }
 
-function toggleRail() {
-  TX.railCompact = !TX.railCompact;
-  ls.set('mc_test_rail', TX.railCompact ? '1' : '0');
-  document.body.classList.toggle('rail-compact', TX.railCompact);
+function replayTestLogo(svg) {
+  if (!svg) return;
+  svg.querySelectorAll('.mc-pen-stroke').forEach(p => {
+    p.style.animation = 'none';
+    void p.offsetWidth;
+    p.style.animation = '';
+  });
+}
+
+if (window.matchMedia) {
+  const mq = window.matchMedia('(prefers-color-scheme: dark)');
+  const onSys = () => { if (TX.theme === 'auto') applyTheme(); };
+  if (typeof mq.addEventListener === 'function') mq.addEventListener('change', onSys);
+  else if (typeof mq.addListener === 'function') mq.addListener(onSys);
 }
 
 function applyLang() {
@@ -530,9 +619,13 @@ function applyLang() {
   const lbl = TX.lang.toUpperCase();
   if ($('lg-lang-btn')) $('lg-lang-btn').textContent = lbl;
   if ($('top-lang-btn')) $('top-lang-btn').textContent = lbl;
-  const verTag = TX.version + ' • WEB APP';
-  if ($('lg-ui-badge')) $('lg-ui-badge').textContent = verTag;
-  if ($('app-ui-tag')) $('app-ui-tag').textContent = verTag;
+  if ($('lg-ui-badge')) $('lg-ui-badge').textContent = TX.version;
+  if ($('app-ui-tag')) $('app-ui-tag').textContent = TX.version;
+  if ($('top-ver-lbl')) $('top-ver-lbl').textContent = TX.version;
+  if ($('app-role-badge')) $('app-role-badge').textContent = isFa() ? 'مستر' : 'MASTER';
+  if ($('top-add-srv-btn')) $('top-add-srv-btn').textContent = isFa() ? '+ افزودن سرور' : '+ Add Server';
+  if ($('top-webapp-btn')) $('top-webapp-btn').textContent = isFa() ? 'وب‌اپ' : 'WebApp';
+  if ($('top-upd-txt')) $('top-upd-txt').textContent = isFa() ? 'آپدیت' : 'Update';
   if ($('lg-sub')) $('lg-sub').textContent = t('lg_sub');
   if ($('lg-user-lbl')) $('lg-user-lbl').textContent = t('user');
   if ($('lg-pass-lbl')) $('lg-pass-lbl').textContent = t('pass');
@@ -546,7 +639,7 @@ function applyLang() {
   if ($('rail-sync-btn')) $('rail-sync-btn').innerHTML = `${ic('rotate', 15)}<span class="tx-foot-lbl">${isFa() ? 'همگام‌سازی' : 'Sync'}</span>`;
   if ($('rail-sw-adv')) $('rail-sw-adv').innerHTML = `<span class="tx-foot-lbl">${esc(t('sw_adv'))}</span>`;
   if ($('rail-sw-mob')) $('rail-sw-mob').innerHTML = `<span class="tx-foot-lbl">${esc(t('sw_mob'))}</span>`;
-  if ($('rail-logout-btn')) $('rail-logout-btn').innerHTML = `${ic('logout', 16)}<span class="tx-foot-lbl">${esc(t('logout'))}</span>`;
+  if ($('rail-logout-btn')) $('rail-logout-btn').innerHTML = `${ic('logout', 16)}<span>${isFa() ? 'خروج از پنل' : 'Sign Out'}</span>`;
   if ($('top-cmd-lbl')) $('top-cmd-lbl').textContent = t('cmd_lbl');
   if ($('cmdk-inp')) $('cmdk-inp').placeholder = t('cmd_ph');
   if ($('btn-rail-toggle')) $('btn-rail-toggle').innerHTML = ic('pin', 16);
@@ -1008,21 +1101,19 @@ async function loadPanelMeta() {
       || (u.check.beta && u.check.beta.available && u.check.beta.tag)
       || (u.check.beta_mirror && u.check.beta_mirror.available && u.check.beta_mirror.tag) || '';
     TX.updateLatestVer = latestV;
-    const ub = $('top-upd-badge');
-    if (ub) {
-      if (TX.updateAvailable) {
-        ub.textContent = (isFa() ? '⬆ آپدیت جدید ' : '⬆ Update ') + (latestV ? ('v' + String(latestV).replace(/^v/i, '')) : '');
-        ub.classList.remove('hidden');
-      } else {
-        ub.classList.add('hidden');
-      }
+    const vb = $('top-ver-bubble');
+    if (vb) vb.classList.toggle('has-upd', !!TX.updateAvailable);
+    if ($('top-upd-txt')) {
+      $('top-upd-txt').textContent = TX.updateAvailable && latestV
+        ? ('v' + String(latestV).replace(/^v/i, ''))
+        : (isFa() ? 'آپدیت' : 'Update');
     }
   }
-  const verTag = TX.version + ' • WEB APP';
   if ($('app-panel-name')) $('app-panel-name').textContent = TX.panelName;
   if ($('lg-panel-name')) $('lg-panel-name').textContent = TX.panelName;
-  if ($('app-ui-tag')) $('app-ui-tag').textContent = verTag;
-  if ($('lg-ui-badge')) $('lg-ui-badge').textContent = verTag;
+  if ($('app-ui-tag')) $('app-ui-tag').textContent = TX.version;
+  if ($('lg-ui-badge')) $('lg-ui-badge').textContent = TX.version;
+  if ($('top-ver-lbl')) $('top-ver-lbl').textContent = TX.version;
   document.title = TX.panelName + ' — ' + t('ui_badge');
 }
 
