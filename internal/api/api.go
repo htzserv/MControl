@@ -99,9 +99,10 @@ type Handler struct {
 	peerCodeCacheAt   time.Time
 	tunHealerMu       sync.Mutex
 	tunHealerLast     map[int64]time.Time
-	tunHealerPeriodic map[int64]time.Time
-	tunPortRotateLast map[int64]time.Time
-	tunHealerInFlight map[int64]bool
+	tunHealerPeriodic  map[int64]time.Time
+	tunPortRotateLast  map[int64]time.Time
+	tunPortRotateGrace map[int64]time.Time
+	tunHealerInFlight  map[int64]bool
 	tunHealerLog      []TunnelHealEvent
 	tunDeletingMu     sync.RWMutex
 	tunDeleting       map[int64]bool

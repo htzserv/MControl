@@ -309,10 +309,10 @@ mc_tcp_health() {
           if ((t + 0) > (max_idle + 0)) stale = 1
         } else if ($i ~ /^retrans:/) {
           t = $i; sub(/^retrans:/, "", t); split(t, a, "/")
-          if ((a[1] + 0) >= 8) dead = 1
+          if ((a[1] + 0) >= 16) dead = 1
         } else if ($i ~ /^rto:/) {
           t = $i; sub(/^rto:/, "", t)
-          if ((t + 0) >= 10000) dead = 1
+          if ((t + 0) >= 15000) dead = 1
         }
       }
     }
@@ -418,7 +418,7 @@ mc_bh_health() {
   local hp="$1" raw="" conn="" rtt=""
   [ -z "$hp" ] || [ "$hp" -le 0 ] 2>/dev/null && return 0
   command -v curl >/dev/null 2>&1 || return 0
-  raw=$(curl -fsS --max-time 0.7 "http://127.0.0.1:${hp}/health" 2>/dev/null || true)
+  raw=$(curl -fsS --max-time 2.5 "http://127.0.0.1:${hp}/health" 2>/dev/null || true)
   [ -z "$raw" ] && return 0
   if printf '%s' "$raw" | grep -q '"connected":true'; then conn=1
   elif printf '%s' "$raw" | grep -q '"connected":false'; then conn=0
@@ -814,7 +814,7 @@ except Exception:
 		wg.Add(1)
 		go func(srv *db.Server, script string, grp []db.Tunnel) {
 			defer wg.Done()
-			res := h.runOnServer(srv, script, 12*time.Second)
+			res := h.runOnServer(srv, script, 18*time.Second)
 			sampleNow := time.Now()
 			seenIDs := map[int64]bool{}
 			for _, ln := range strings.Split(res.Output, "\n") {
@@ -905,6 +905,19 @@ except Exception:
 						connDet = "reachable"
 					}
 				}
+				// Fix DRX=-1 false-disconnect bug: when needBurst=0, bash cannot see cached rxBps delta,
+				// so if the service is active and real incoming traffic (rxBps > 0) arrived since last sample,
+				// treat transient ICMP/probe misses as CONNECTED rather than flapping DOWN!
+				if !connOK && st == "active" && rxBps > 0 {
+					detLow := strings.ToLower(connDet)
+					if detLow == "tunnel unreachable" || detLow == "no active udp peer" || detLow == "gost exit unreachable" || detLow == "no active peer" {
+						connOK = true
+						if connCnt <= 0 {
+							connCnt = 1
+						}
+						connDet = "active rx traffic"
+					}
+				}
 				// Do not show a misleading green ping when the tunnel itself is disconnected
 				if !connOK {
 					msLbl = "N/A"
@@ -985,7 +998,7 @@ except Exception:
 					h.tunFailStreak[tidInt]++
 					h.tunFailLastAt[tidInt] = cacheNow
 				}
-				if !explicitStop && hasPrev && prev.Connected && cacheNow.Sub(prevAt) < 55*time.Second && h.tunFailStreak[tidInt] < 2 {
+				if !explicitStop && hasPrev && prev.Connected && cacheNow.Sub(prevAt) < 75*time.Second && h.tunFailStreak[tidInt] < 3 {
 					kept := prev
 					kept.ConnDetail = prev.ConnDetail + " (verifying)"
 					results[tidStr] = kept
@@ -6391,8 +6404,10 @@ func (h *Handler) checkScheduledPortRotate(t db.Tunnel) {
 	mins := cfg.PortRotateMinutes
 	tgAlert := cfg.TelegramAlert
 	go func() {
+		h.setTunnelGraceWindow(tunCopy.ID, 30*time.Second)
 		reason := fmt.Sprintf("auto port rotate (%dm)", mins)
 		oldP, newP, rErr := h.rotateTunnelControlPort(tunCopy.ID, reason, false)
+		h.setTunnelGraceWindow(tunCopy.ID, 15*time.Second)
 		if rErr != nil {
 			h.recordTunnelHealEvent(TunnelHealEvent{
 				Time:       time.Now().Unix(),
@@ -6616,7 +6631,40 @@ func (c *captureResponseWriter) Write(p []byte) (int, error) { return c.buf.Writ
 func (c *captureResponseWriter) WriteHeader(int)             {}
 
 // probeTunnelLive probes a single tunnel directly via handleTunnelLivePings and returns its live status & metrics.
+func (h *Handler) isTunnelInMaintenanceGrace(tunnelID int64) bool {
+	h.tunHealerMu.Lock()
+	defer h.tunHealerMu.Unlock()
+	if h.tunHealerInFlight[tunnelID] {
+		return true
+	}
+	if h.tunPortRotateGrace != nil {
+		if until, ok := h.tunPortRotateGrace[tunnelID]; ok && time.Now().Before(until) {
+			return true
+		}
+	}
+	return false
+}
+
+func (h *Handler) setTunnelGraceWindow(tunnelID int64, dur time.Duration) {
+	h.tunHealerMu.Lock()
+	if h.tunPortRotateGrace == nil {
+		h.tunPortRotateGrace = map[int64]time.Time{}
+	}
+	h.tunPortRotateGrace[tunnelID] = time.Now().Add(dur)
+	h.tunHealerMu.Unlock()
+}
+
 func (h *Handler) probeTunnelLive(tunnelID int64) (tunnelLivePing, bool) {
+	// Reuse fresh (< 8s) live cache so multiple monitors on the same Iran node never exhaust SSHD MaxStartups.
+	h.tunLiveCacheMu.RLock()
+	if cached, ok := h.tunLiveCache[tunnelID]; ok {
+		if at, okAt := h.tunLiveCacheAt[tunnelID]; okAt && time.Since(at) < 8*time.Second && cached.Connected {
+			h.tunLiveCacheMu.RUnlock()
+			return cached, true
+		}
+	}
+	h.tunLiveCacheMu.RUnlock()
+
 	req, err := http.NewRequest("GET", fmt.Sprintf("/api/tunnels/live-pings?id=%d", tunnelID), nil)
 	if err != nil {
 		return tunnelLivePing{}, false

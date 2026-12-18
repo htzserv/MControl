@@ -332,6 +332,12 @@ func (h *Handler) runMonitorProbe(m *db.Monitor) probeOutcome {
 			out.Msg = fmt.Sprintf("tunnel #%d not found", tid)
 			return out
 		}
+		if h.isTunnelInMaintenanceGrace(tid) {
+			out.Up = true
+			out.LatencyMs = m.LastLatencyMs
+			out.Msg = "maintenance/reconnect grace"
+			return out
+		}
 		live, ok := h.probeTunnelLive(tid)
 		elapsed := int(time.Since(start).Milliseconds())
 		if elapsed < 1 {
@@ -797,32 +803,18 @@ func (h *Handler) executeMonitorCheck(m *db.Monitor) {
 }
 
 func (h *Handler) autoHealLinkedTunnel(monID int64, monName string, tunnelID int64) {
-	if h.isLicenseTunnelsCut() {
+	if h.isLicenseTunnelsCut() || h.isTunnelInMaintenanceGrace(tunnelID) {
 		return
 	}
 	tun, err := h.store.GetTunnel(tunnelID)
-	if err != nil {
+	if err != nil || tun == nil {
 		return
 	}
-	unit := fmt.Sprintf("mcontrol-tun-%d.service", tunnelID)
-	cmd := fmt.Sprintf("systemctl restart %s 2>&1 || true", unit)
-	if tun.Engine == "gost" || tun.Engine == "paqet" {
-		if s2, err := h.store.GetServerWithSecret(tun.ForeignServerID); err == nil {
-			_ = h.runOnServer(s2, cmd, 20*time.Second)
-		}
-		if s1, err := h.store.GetServerWithSecret(tun.IranServerID); err == nil {
-			_ = h.runOnServer(s1, cmd, 20*time.Second)
-		}
-	} else {
-		if s1, err := h.store.GetServerWithSecret(tun.IranServerID); err == nil {
-			_ = h.runOnServer(s1, cmd, 20*time.Second)
-		}
-		if s2, err := h.store.GetServerWithSecret(tun.ForeignServerID); err == nil {
-			_ = h.runOnServer(s2, cmd, 20*time.Second)
-		}
+	// Route through unified tryAutoHealTunnel (shared lock + cooldown) so monitor & watchdog never collide!
+	h.setTunnelGraceWindow(tunnelID, 25*time.Second)
+	if healed := h.tryAutoHealTunnel(tunnelID, "monitor:"+monName, false); healed {
+		_ = h.store.AddIncident(monID, monName, "heal", "Auto-Healed linked tunnel: "+tun.Name, 0)
 	}
-	_ = h.store.AddIncident(monID, monName, "heal", "Auto-Healed linked tunnel: "+tun.Name, 0)
-	_ = h.sendUptimeTelegram(fmt.Sprintf("🛠 <b>AUTO-HEAL TRIGGERED</b>\nMonitor <b>%s</b> restarted linked tunnel <b>%s</b> on both nodes.", html.EscapeString(monName), html.EscapeString(tun.Name)))
 }
 
 func (h *Handler) acquireMonitorFlight(id int64) bool {
@@ -1227,9 +1219,9 @@ func (h *Handler) handleMonitorImport(w http.ResponseWriter, r *http.Request) {
 				Name:           "Tunnel: " + t.Name,
 				Type:           "tunnel",
 				Target:         tgt,
-				IntervalSec:    15,
-				TimeoutSec:     10,
-				Retries:        2,
+				IntervalSec:    20,
+				TimeoutSec:     12,
+				Retries:        3,
 				ProbeFrom:      "master",
 				LinkedTunnelID: t.ID,
 				AutoHeal:       "restart_tunnel",
