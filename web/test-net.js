@@ -74,7 +74,7 @@ window.renderDashboardView = function (root) {
       <div class="tx-kpi" onclick="goView('settings')">
         <div>
           <div class="tx-kpi-lbl">${isFa() ? 'پردازنده مستر' : 'Master CPU'}</div>
-          <div class="tx-kpi-val">${cpu}%</div>
+          <div class="tx-kpi-val" data-df="cpu">${cpu}%</div>
           <div class="tx-kpi-meta mono">Load ${esc(st.load_avg || '—')}</div>
         </div>
         ${svgRing(cpu, cpu > 85 ? 'var(--bad)' : 'var(--accent)')}
@@ -82,7 +82,7 @@ window.renderDashboardView = function (root) {
       <div class="tx-kpi" onclick="goView('settings')">
         <div>
           <div class="tx-kpi-lbl">${isFa() ? 'حافظه مستر' : 'Master RAM'}</div>
-          <div class="tx-kpi-val">${ram}%</div>
+          <div class="tx-kpi-val" data-df="ram">${ram}%</div>
           <div class="tx-kpi-meta mono">${st.ram_used_mb || 0}/${st.ram_total_mb || 0} MB</div>
         </div>
         ${svgRing(ram, ram > 85 ? 'var(--warn)' : 'var(--accent-2)')}
@@ -90,7 +90,7 @@ window.renderDashboardView = function (root) {
       <div class="tx-kpi" onclick="goView('servers')">
         <div>
           <div class="tx-kpi-lbl">${esc(t('v_servers'))}</div>
-          <div class="tx-kpi-val" style="color:var(--ok);">${srvOn}/${TX.servers.length}</div>
+          <div class="tx-kpi-val" data-df="srv" style="color:var(--ok);">${srvOn}/${TX.servers.length}</div>
           <div class="tx-kpi-meta" style="display:flex;align-items:center;gap:5px;">${flagSVG("IR")} <span>${irCnt}</span> · ${flagSVG("")} <span>${frCnt}</span></div>
         </div>
         <span class="tx-pill ok">${isFa() ? 'گره' : 'Nodes'}</span>
@@ -98,15 +98,15 @@ window.renderDashboardView = function (root) {
       <div class="tx-kpi" onclick="goView('tunnels')">
         <div>
           <div class="tx-kpi-lbl">${esc(t('v_tunnels'))}</div>
-          <div class="tx-kpi-val" style="color:var(--accent);">${tunConn}/${tunAct.length}</div>
-          <div class="tx-kpi-meta mono">↓${fmtBytes(rxSum)}/s ↑${fmtBytes(txSum)}/s</div>
+          <div class="tx-kpi-val" data-df="tun" style="color:var(--accent);">${tunConn}/${tunAct.length}</div>
+          <div class="tx-kpi-meta mono" data-df="bw">↓${fmtBytes(rxSum)}/s ↑${fmtBytes(txSum)}/s</div>
         </div>
         <span class="tx-pill sky">${isFa() ? 'متصل' : 'Live'}</span>
       </div>
       <div class="tx-kpi" onclick="goView('monitors')">
         <div>
           <div class="tx-kpi-lbl">${isFa() ? 'مانیتور و اوتباند' : 'Monitors & Xray'}</div>
-          <div class="tx-kpi-val" style="color:${TX.outboundRun ? 'var(--ok)' : 'var(--purple)'};">${monUp}/${TX.monitors.length}</div>
+          <div class="tx-kpi-val" data-df="mon" style="color:${TX.outboundRun ? 'var(--ok)' : 'var(--purple)'};">${monUp}/${TX.monitors.length}</div>
           <div class="tx-kpi-meta">Xray: <b>${TX.outboundRun ? 'ACTIVE' : 'OFF'}</b></div>
         </div>
         <span class="tx-pill ${TX.outboundRun ? 'ok' : ''}">${TX.outboundRun ? 'ON' : 'OFF'}</span>
@@ -119,8 +119,8 @@ window.renderDashboardView = function (root) {
           <div class="tx-card-title">${ic('link', 16)}<span>${isFa() ? 'وضعیت زنده تانل‌ها' : 'Live Tunnels Status'}</span><span class="tx-live-pulse"><span class="tx-dot ok pulse"></span>LIVE</span></div>
           <button type="button" class="tx-btn xs" onclick="goView('tunnels')">${isFa() ? 'مدیریت تانل‌ها' : 'All Tunnels'}</button>
         </div>
-        <div class="tx-tbl-wrap">
-          <table class="tx-tbl">
+        <div class="tx-table-wrap">
+          <table class="tx-table">
             <thead><tr><th>${isFa() ? 'تانل' : 'Tunnel'}</th><th>${isFa() ? 'موتور' : 'Engine'}</th><th>RTT</th><th>RX / TX</th><th>${isFa() ? 'وضعیت' : 'Status'}</th></tr></thead>
             <tbody>
               ${(TX.tunnels || []).slice(0, 8).map(tu => {
@@ -129,12 +129,12 @@ window.renderDashboardView = function (root) {
                 const conn = isAct && (!lp || lp.connected);
                 const rxTxt = (lp && lp.rx_rate) ? lp.rx_rate : (lp && lp.rx_bps ? fmtBytes(lp.rx_bps) + '/s' : '0 B/s');
                 const txTxt = (lp && lp.tx_rate) ? lp.tx_rate : (lp && lp.tx_bps ? fmtBytes(lp.tx_bps) + '/s' : '0 B/s');
-                return `<tr style="cursor:pointer;" onclick="goView('tunnels')">
+                return `<tr data-dtid="${tu.id}" style="cursor:pointer;" onclick="goView('tunnels')">
                   <td><b>${esc(tu.name)}</b></td>
                   <td><span class="tx-pill sky mono">${esc(String(tu.engine || '').toUpperCase())}</span></td>
-                  <td class="mono" style="color:${conn ? 'var(--ok)' : 'var(--bad)'};">${esc((lp && lp.ping_ms) || '—')}</td>
-                  <td class="mono" style="font-size:0.72rem;white-space:nowrap;">↓${esc(rxTxt)} · ↑${esc(txTxt)}</td>
-                  <td><span class="tx-pill ${isAct ? (conn ? 'ok' : 'bad') : ''}">${isAct ? (conn ? 'CONNECTED' : 'DOWN') : 'STOPPED'}</span></td>
+                  <td data-dc="rtt" class="mono" style="color:${conn ? 'var(--ok)' : 'var(--bad)'};">${esc((lp && lp.ping_ms) || '—')}</td>
+                  <td data-dc="bw" class="mono" style="font-size:0.72rem;white-space:nowrap;">↓${esc(rxTxt)} · ↑${esc(txTxt)}</td>
+                  <td><span data-dc="st" class="tx-pill ${isAct ? (conn ? 'ok' : 'bad') : ''}">${isAct ? (conn ? 'CONNECTED' : 'DOWN') : 'STOPPED'}</span></td>
                 </tr>`;
               }).join('') || `<tr><td colspan="5" style="text-align:center;color:var(--muted);padding:18px;">${isFa() ? 'تانلی ثبت نشده است' : 'No tunnels deployed yet'}</td></tr>`}
             </tbody>
@@ -308,10 +308,70 @@ async function masterCleanCache() {
   toast((r && (r.message || r.error)) || 'Cleaned', r && r.ok ? 'ok' : 'bad');
 }
 
+window.patchDashboardLiveDOM = function () {
+  const host = $('tx-stage');
+  if (!host || !host.querySelector('[data-df="cpu"]')) return false;
+  const st = TX.localStats || {};
+  const cpu = Math.round(parseFloat(st.cpu_percent ?? st.cpu) || 0);
+  const ram = Math.round(parseFloat(st.ram_percent ?? st.ram) || 0);
+  const srvOn = TX.servers.filter(s => s.status === 'online').length;
+  const tunAct = TX.tunnels.filter(x => x.status === 'active');
+  let tunConn = 0, rxSum = 0, txSum = 0;
+  tunAct.forEach(tu => {
+    const lp = TX.tunPings[String(tu.id)];
+    if (lp) { if (lp.connected) tunConn++; rxSum += Number(lp.rx_bps) || 0; txSum += Number(lp.tx_bps) || 0; }
+    else tunConn++;
+  });
+  const monUp = TX.monitors.filter(m => m.status === 'up').length;
+  const setTxt = (sel, v) => { const el = host.querySelector(sel); if (el && el.textContent !== v) el.textContent = v; };
+  setTxt('[data-df="cpu"]', cpu + '%');
+  setTxt('[data-df="ram"]', ram + '%');
+  setTxt('[data-df="srv"]', `${srvOn}/${TX.servers.length}`);
+  setTxt('[data-df="tun"]', `${tunConn}/${tunAct.length}`);
+  setTxt('[data-df="bw"]', `↓${fmtBytes(rxSum)}/s ↑${fmtBytes(txSum)}/s`);
+  setTxt('[data-df="mon"]', `${monUp}/${TX.monitors.length}`);
+  host.querySelectorAll('tr[data-dtid]').forEach(tr => {
+    const tid = tr.dataset.dtid;
+    const tu = TX.tunnels.find(x => String(x.id) === tid);
+    if (!tu) return;
+    const lp = TX.tunPings[tid] || null;
+    const isAct = tu.status === 'active';
+    const conn = isAct && (!lp || lp.connected);
+    const rxTxt = (lp && lp.rx_rate) ? lp.rx_rate : (lp && lp.rx_bps ? fmtBytes(lp.rx_bps) + '/s' : '0 B/s');
+    const txTxt = (lp && lp.tx_rate) ? lp.tx_rate : (lp && lp.tx_bps ? fmtBytes(lp.tx_bps) + '/s' : '0 B/s');
+    const pEl = tr.querySelector('[data-dc="rtt"]');
+    if (pEl) { pEl.textContent = (lp && lp.ping_ms) || '—'; pEl.style.color = conn ? 'var(--ok)' : 'var(--bad)'; }
+    const bEl = tr.querySelector('[data-dc="bw"]');
+    if (bEl) bEl.textContent = `↓${rxTxt} · ↑${txTxt}`;
+    const sEl = tr.querySelector('[data-dc="st"]');
+    if (sEl) {
+      sEl.className = 'tx-pill ' + (isAct ? (conn ? 'ok' : 'bad') : '');
+      sEl.textContent = isAct ? (conn ? 'CONNECTED' : 'DOWN') : 'STOPPED';
+    }
+  });
+  return true;
+};
+
 async function masterSpeedtestModal() {
-  openModal(isFa() ? '⚡ تست سرعت سرور مستر' : '⚡ Master Server Speedtest', '<pre class="tx-pre">Running speedtest on Master host...</pre>');
-  const r = await api('api/local/speedtest', 'POST', {}, 60000);
-  if ($('md-body')) $('md-body').innerHTML = `<pre class="tx-pre">${esc((r && (r.output || r.error)) || 'Done')}</pre>`;
+  const title = isFa() ? '⚡ تست سرعت سرور مستر' : '⚡ Master Server Speedtest';
+  openModal(title, renderTxProgBox('ms-prog', isFa() ? 'در حال شروع تست سرعت روی سرور مستر...' : 'Starting speedtest on Master host...') + '<div id="ms-res-wrap"></div>',
+    `<button type="button" class="tx-btn sm pri" id="ms-retest" disabled onclick="masterSpeedtestModal()">↻ ${isFa() ? 'تست مجدد' : 'Run Again'}</button><button type="button" class="tx-btn sm" onclick="closeModal()">${esc(t('close'))}</button>`);
+  const prog = startTxProgress('ms-prog', isFa() ? [
+    [0, 'اتصال به سرور تست سرعت...'],
+    [25, 'اندازه‌گیری پینگ و جیتر...'],
+    [50, 'در حال تست سرعت دانلود...'],
+    [78, 'در حال تست سرعت آپلود...']
+  ] : [
+    [0, 'Connecting to speedtest server...'],
+    [25, 'Measuring ping & jitter...'],
+    [50, 'Testing download bandwidth...'],
+    [78, 'Testing upload bandwidth...']
+  ], 340);
+  const r = await api('api/local/speedtest', 'POST', {}, 65000);
+  const ok = !!(r && r.ok);
+  await prog.finish(ok, ok ? (isFa() ? '✔ تست سرعت کامل شد' : '✔ Speedtest Done') : (isFa() ? '✖ خطا در تست سرعت' : '✖ Speedtest Failed'));
+  if ($('ms-retest')) $('ms-retest').disabled = false;
+  if ($('ms-res-wrap')) $('ms-res-wrap').innerHTML = `<pre class="tx-pre">${esc((r && (r.output || r.error)) || 'Done')}</pre>`;
 }
 
 async function masterLogsModal() {
@@ -497,10 +557,14 @@ window.setSrvCat = function (cat) {
   patchServersLiveDOM();
 };
 
-window.patchServersLiveDOM = function () {
+let _lastSrvHtmlHash = '';
+window.patchServersLiveDOM = function (force) {
   const host = $('tx-srv-body');
   if (!host) return false;
-  host.innerHTML = buildServersBodyHtml();
+  const html = buildServersBodyHtml();
+  if (!force && html === _lastSrvHtmlHash) return true;
+  _lastSrvHtmlHash = html;
+  host.innerHTML = html;
   return true;
 };
 
@@ -723,7 +787,7 @@ function openNodeModal(id) {
       </div>
     </div>
     <div style="display:grid; grid-template-columns:2fr 1fr; gap:10px;">
-      <div class="tx-field"><label>Host / IP</label><input id="nd-host" class="tx-inp mono" value="${esc(s ? s.host : '')}" placeholder="1.2.3.4"></div>
+      <div class="tx-field"><label>Host / IP</label><div class="tx-row" style="flex-wrap:nowrap;"><input id="nd-host" class="tx-inp mono" value="${esc(s ? s.host : '')}" placeholder="1.2.3.4"><button type="button" class="tx-btn sm" onclick="resolveNodeIPv6()" title="Resolve IPv6">v6</button></div></div>
       <div class="tx-field"><label>SSH Port</label><input id="nd-port" type="number" class="tx-inp mono" value="${s ? (s.port || 22) : 22}"></div>
     </div>
     <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
@@ -837,6 +901,7 @@ async function renderInspTab(s, tab) {
         <div style="display:flex; flex-wrap:wrap; gap:6px; margin-bottom:10px;">
           ${stPills || `<span class="mono" style="font-size:0.74rem;">${esc(s.installed_tools || 'Click Install Missing')}</span>`}
         </div>
+        <div id="insp-setup-prog"></div>
         <pre class="tx-pre" id="insp-setup-out" style="max-height:150px;">${esc((st && st.error) || (st && st.ok ? 'Inspected live node successfully.' : 'Ready'))}</pre>
       </div>
       <div class="tx-card">
@@ -957,6 +1022,7 @@ async function renderInspTab(s, tab) {
           <button type="button" class="tx-btn sm ok" onclick="nodeIranCheck(${s.id})">🇮🇷 Iran Reachability</button>
           <button type="button" class="tx-btn sm" onclick="nodeTweak(${s.id},'enable_root')">🔑 Enable Root</button>
         </div>
+        <div id="insp-twk-prog"></div>
         <pre class="tx-pre" id="insp-twk-out">Click an action to run diagnostics...</pre>
       </div>`;
   } else if (tab === 'peer') {
@@ -1002,9 +1068,23 @@ async function renderInspTab(s, tab) {
 
 async function runNodeSetup(id, action) {
   const out = $('insp-setup-out');
-  if (out) out.textContent = 'Running ' + action + '...';
+  const pHost = $('insp-setup-prog');
+  if (pHost) pHost.innerHTML = renderTxProgBox('ns-prog', isFa() ? 'در حال نصب پیش‌نیازها و هسته‌ها...' : 'Installing prerequisites & cores...');
+  if (out) out.textContent = '';
+  const prog = startTxProgress('ns-prog', isFa() ? [
+    [0, 'اتصال به سرور و بررسی پیش‌نیازها...'],
+    [25, 'دریافت بسته هسته‌های تانل...'],
+    [60, 'نصب باینری‌ها و تنظیم دسترسی‌ها...'],
+    [85, 'بررسی نهایی و تایید سلامت سرویس‌ها...']
+  ] : [
+    [0, 'Connecting to server & checking prerequisites...'],
+    [25, 'Downloading tunnel core bundle...'],
+    [60, 'Installing binaries & kernel modules...'],
+    [85, 'Verifying installation...']
+  ], 420);
   const s = TX.servers.find(x => +x.id === +id);
   const r = await api('api/servers/' + id + '/setup/run', 'POST', { action, source: s && s.role === 'iran' ? 'master' : 'github' }, 120000);
+  await prog.finish(!!(r && r.ok), r && r.ok ? (isFa() ? '✔ نصب کامل شد' : '✔ Setup Complete') : (isFa() ? '✖ خطا در نصب' : '✖ Setup Failed'));
   if (out) out.textContent = (r && (r.output || r.message || r.error)) || 'Done';
   toast(r && r.ok ? '✔ Setup complete' : ((r && r.error) || 'Failed'), r && r.ok ? 'ok' : 'bad');
   fetchServers();
@@ -1111,8 +1191,22 @@ async function nodeTweak(id, action) {
 
 async function nodeSpeedtest(id) {
   const out = $('insp-twk-out');
-  if (out) out.textContent = 'Running live speedtest...';
-  const r = await api('api/servers/' + id + '/speedtest', 'POST', { async: false }, 60000);
+  const pHost = $('insp-twk-prog');
+  if (pHost) pHost.innerHTML = renderTxProgBox('nt-prog', isFa() ? 'در حال تست سرعت سرور...' : 'Running node speedtest...');
+  if (out) out.textContent = '';
+  const prog = startTxProgress('nt-prog', isFa() ? [
+    [0, 'اتصال به سرور و شروع تست سرعت...'],
+    [30, 'اندازه‌گیری پینگ...'],
+    [55, 'در حال تست سرعت دانلود...'],
+    [80, 'در حال تست سرعت آپلود...']
+  ] : [
+    [0, 'Connecting & starting speedtest...'],
+    [30, 'Measuring latency...'],
+    [55, 'Testing download speed...'],
+    [80, 'Testing upload speed...']
+  ], 340);
+  const r = await api('api/servers/' + id + '/speedtest', 'POST', { async: false }, 65000);
+  await prog.finish(!!(r && r.ok), r && r.ok ? (isFa() ? '✔ تست سرعت کامل شد' : '✔ Speedtest Done') : (isFa() ? '✖ خطا در تست' : '✖ Speedtest Failed'));
   if (out) out.textContent = (r && (r.output || r.message || r.error)) || 'Done';
 }
 
@@ -1374,6 +1468,7 @@ window.renderTunnelsView = function (root) {
       <div class="tx-row">
         <button type="button" class="tx-btn sm ok" onclick="openHealerDrawer()">${ic('shield', 13)}<span>${isFa() ? (c.telegram_alert !== false ? 'هشدار تانل: فعال' : 'هشدار تانل: خاموش') : (c.telegram_alert !== false ? 'Alerts: ON' : 'Alerts: OFF')}</span></button>
         <span class="tx-live-pulse" id="tx-tun-live-ts"><span class="tx-dot ok pulse"></span>LIVE</span>
+        <button type="button" class="tx-btn sm" onclick="openEdgeScanModalUI()" title="Cloudflare / Arvan Clean IP Scanner">🌐 Clean IP</button>
         <button type="button" class="tx-btn sm" id="btn-rebuild-all-tuns" onclick="rebuildAllTunnelsStable()" title="${isFa() ? 'پاکسازی sysctlهای قدیمی و بازسازی همه تانل‌های فعال با معماری پایدار جدید' : 'Clean legacy sysctls and rebuild all active tunnels with stable settings'}">${ic('rotate', 13)}<span>${isFa() ? 'بازسازی همه' : 'Rebuild All'}</span></button>
         <button type="button" class="tx-btn sm ok" onclick="openTunnelModal(0, 'smart')">${ic('spark', 13)}<span>Smart Tunnel</span></button>
         <button type="button" class="tx-btn sm pri" onclick="openTunnelModal(0, 'manual')">${ic('plus', 13)}<span>${isFa() ? 'تانل جدید' : 'New Tunnel'}</span></button>
@@ -1873,10 +1968,146 @@ async function rotateTunnelPort(id) {
   fetchTunnelLivePings();
 }
 
+/* ── Reusable Prerequisite-Style Animated Progress Bar Controller ── */
+function renderTxProgBox(prefix, initLabel) {
+  return `<div class="tx-prog-box" id="${prefix}-box">
+    <div class="tx-prog-head">
+      <span class="tx-prog-lbl" id="${prefix}-lbl">${esc(initLabel || (isFa() ? 'در حال آماده‌سازی...' : 'Preparing...'))}</span>
+      <span class="tx-pill sky mono" id="${prefix}-pct">0%</span>
+    </div>
+    <div class="tx-prog-track"><div class="tx-prog-fill is-busy" id="${prefix}-fill" style="width:4%;"></div></div>
+  </div>`;
+}
+
+function startTxProgress(prefix, stages, stepMs = 260) {
+  let pct = 4;
+  let stopped = false;
+  const apply = (p, lbl, state) => {
+    const cl = Math.max(0, Math.min(100, Math.round(p)));
+    const f = $(prefix + '-fill');
+    const pc = $(prefix + '-pct');
+    const lb = $(prefix + '-lbl');
+    if (f) {
+      f.style.width = cl + '%';
+      f.classList.toggle('is-busy', !state);
+      f.classList.toggle('is-ok', state === 'ok');
+      f.classList.toggle('is-err', state === 'err');
+    }
+    if (pc) {
+      pc.textContent = cl + '%';
+      if (state === 'ok') pc.className = 'tx-pill ok mono';
+      else if (state === 'err') pc.className = 'tx-pill bad mono';
+      else pc.className = 'tx-pill sky mono';
+    }
+    if (lb && lbl) {
+      lb.textContent = lbl;
+      if (state === 'ok') lb.style.color = 'var(--ok)';
+      else if (state === 'err') lb.style.color = 'var(--bad)';
+      else lb.style.color = 'var(--accent)';
+    }
+  };
+  apply(4, stages[0] ? stages[0][1] : '');
+  const tmr = setInterval(() => {
+    if (stopped) return;
+    if (!$(prefix + '-fill')) { clearInterval(tmr); stopped = true; return; }
+    // Smooth eased fill up to 94% while waiting for backend completion
+    const inc = pct < 35 ? 3.2 : (pct < 70 ? 2.1 : (pct < 88 ? 1.1 : 0.45));
+    pct = Math.min(94, pct + inc);
+    let activeLbl = '';
+    for (let i = 0; i < stages.length; i++) {
+      if (pct >= stages[i][0]) activeLbl = stages[i][1];
+    }
+    apply(pct, activeLbl);
+  }, stepMs);
+
+  return {
+    async finish(ok, finalLbl) {
+      stopped = true;
+      clearInterval(tmr);
+      apply(100, finalLbl || (ok ? (isFa() ? '✔ تکمیل شد' : '✔ Completed') : (isFa() ? '✖ خطا در اجرا' : '✖ Failed')), ok ? 'ok' : 'err');
+      await new Promise(res => setTimeout(res, 220));
+    },
+    cancel() {
+      stopped = true;
+      clearInterval(tmr);
+    }
+  };
+}
+
+function parseTunnelSpeedMetrics(raw) {
+  const txt = String(raw || '');
+  const mDl = txt.match(/Download[^:]*:\s*([0-9]+(?:\.[0-9]+)?)\s*Mbps/i);
+  const mUl = txt.match(/Upload[^:]*:\s*([0-9]+(?:\.[0-9]+)?)\s*Mbps/i);
+  const mTh = txt.match(/Throughput[^:]*:\s*([0-9]+(?:\.[0-9]+)?)\s*Mbps/i);
+  const mRtt = txt.match(/RTT[^:]*:\s*([0-9]+(?:\.[0-9]+)?(?:\s*ms)?\s*\/\s*[0-9]+(?:\.[0-9]+)?(?:\s*ms)?(?:\s*\/\s*[0-9]+(?:\.[0-9]+)?(?:\s*ms)?)?)/i);
+  return {
+    dl: mDl ? Number(mDl[1]) : (mTh ? Number(mTh[1]) : null),
+    ul: mUl ? Number(mUl[1]) : null,
+    rtt: mRtt ? mRtt[1].trim() : ''
+  };
+}
+
 async function tunnelSpeedtest(id) {
-  openModal('⚡ Tunnel Speedtest', '<pre class="tx-pre">Measuring RTT and 4-stream throughput inside tunnel...</pre>');
-  const r = await api('api/tunnels/' + id + '/speedtest', 'POST', {}, 60000);
-  if ($('md-body')) $('md-body').innerHTML = `<pre class="tx-pre">${esc((r && (r.output || r.message || r.error)) || 'Done')}</pre>`;
+  const tu = (TX.tunnels || []).find(x => +x.id === +id);
+  const tTitle = tu ? `${isFa() ? '⚡ تست سرعت تانل — ' : '⚡ Tunnel Speedtest — '}${tu.name}` : '⚡ Tunnel Speedtest';
+  const bodyHtml = `
+    ${renderTxProgBox('ts-prog', isFa() ? 'اتصال به سرورها و بررسی پورت تست...' : 'Connecting to nodes & checking test port...')}
+    <div id="ts-res-wrap"></div>`;
+  const footHtml = `
+    <button type="button" class="tx-btn sm pri" id="ts-retest-btn" disabled onclick="tunnelSpeedtest(${id})">↻ ${isFa() ? 'تست مجدد' : 'Run Again'}</button>
+    <button type="button" class="tx-btn sm" onclick="closeModal()">${esc(t('close'))}</button>`;
+  openModal(tTitle, bodyHtml, footHtml, 'lg');
+
+  const prog = startTxProgress('ts-prog', isFa() ? [
+    [0,  'اتصال به سرورهای ایران و خارج...'],
+    [18, 'آماده‌سازی مسیر تست ایزوله داخل تانل...'],
+    [35, 'سنجش پینگ (RTT) رفت‌وبرگشت...'],
+    [52, 'در حال تست سرعت دانلود (خارج ← ایران · ۶ استریم)...'],
+    [76, 'در حال تست سرعت آپلود (ایران ← خارج · ۴ استریم)...'],
+    [90, 'جمع‌بندی و محاسبه نهایی نتایج...']
+  ] : [
+    [0,  'Connecting to Iran & Foreign nodes...'],
+    [18, 'Preparing isolated in-tunnel test channel...'],
+    [35, 'Measuring end-to-end RTT latency...'],
+    [52, 'Testing Download speed (Foreign → Iran, 6 streams)...'],
+    [76, 'Testing Upload speed (Iran → Foreign, 4 streams)...'],
+    [90, 'Finalizing speedtest results...']
+  ], 320);
+
+  let r;
+  try {
+    r = await api('api/tunnels/' + id + '/speedtest', 'POST', {}, 65000);
+  } catch (e) {
+    r = { ok: false, error: e.message || 'Speedtest error' };
+  }
+  const ok = !!(r && r.ok);
+  const rawOut = (r && (r.output || r.message || r.error)) || 'Done';
+  await prog.finish(ok, ok
+    ? (isFa() ? '✔ تست سرعت با موفقیت انجام شد' : '✔ Speedtest Completed')
+    : (isFa() ? '✖ خطا در انجام تست سرعت' : '✖ Speedtest Failed'));
+
+  if ($('ts-retest-btn')) $('ts-retest-btn').disabled = false;
+  const wrap = $('ts-res-wrap');
+  if (!wrap) return;
+
+  const met = parseTunnelSpeedMetrics(rawOut);
+  const tilesHtml = (met.dl !== null || met.ul !== null || met.rtt) ? `
+    <div class="tx-spd-grid">
+      <div class="tx-spd-tile" style="--tile-col:var(--ok);">
+        <small>${isFa() ? 'سرعت دانلود (خارج ← ایران)' : 'Download (Foreign → Iran)'}</small>
+        <strong style="color:var(--ok);">${met.dl !== null ? (met.dl.toFixed(1) + ' Mbps') : '—'}</strong>
+      </div>
+      <div class="tx-spd-tile" style="--tile-col:var(--accent);">
+        <small>${isFa() ? 'سرعت آپلود (ایران ← خارج)' : 'Upload (Iran → Foreign)'}</small>
+        <strong style="color:var(--accent);">${met.ul !== null ? (met.ul.toFixed(1) + ' Mbps') : '—'}</strong>
+      </div>
+      <div class="tx-spd-tile" style="--tile-col:var(--warn);">
+        <small>${isFa() ? 'پینگ (Min / Avg)' : 'RTT (Min / Avg)'}</small>
+        <strong>${esc(met.rtt || '—')}</strong>
+      </div>
+    </div>` : '';
+
+  wrap.innerHTML = tilesHtml + `<pre class="tx-pre">${esc(rawOut)}</pre>`;
 }
 
 async function tunnelLogs(id, name) {
@@ -1933,7 +2164,6 @@ function openTunnelModal(id = 0, mode = 'manual') {
   const engines = ['backhaul', 'rathole', 'gost', 'paqet', 'gre', 'ip6gre', 'vxlan', 'wireguard'];
   const irOpts = ir.map(s => `<option value="${s.id}" ${tu && +tu.iran_server_id === +s.id ? 'selected' : ''}>${ccFlag(s.country_code)} ${esc(s.name)} (${esc(s.host)})</option>`).join('') || '<option value="0">No Iran node</option>';
   const frOpts = fr.map(s => `<option value="${s.id}" ${tu && +tu.foreign_server_id === +s.id ? 'selected' : ''}>${ccFlag(s.country_code)} ${esc(s.name)} (${esc(s.host)})</option>`).join('') || '<option value="0">No Foreign node</option>';
-  const allOpts = TX.servers.map(s => `<option value="${s.id}">${esc(s.name)} (${esc(s.host)})</option>`).join('');
 
   const body = `
     <input type="hidden" id="tm-id" value="${id || 0}">
@@ -1957,8 +2187,6 @@ function openTunnelModal(id = 0, mode = 'manual') {
       <div class="tx-field"><label>🇮🇷 ${isFa() ? 'سرور ایران (ورودی)' : 'Iran Server (Entry)'}</label><select id="tm-ir" class="tx-sel" onchange="scheduleTestPortCheck()">${irOpts}</select></div>
       <div class="tx-field"><label>🌍 ${isFa() ? 'سرور خارج (خروجی)' : 'Foreign Server (Exit)'}</label><select id="tm-fr" class="tx-sel">${frOpts}</select></div>
     </div>
-
-    ${mode === 'multihop' ? `<div class="tx-field"><label>🔀 ${isFa() ? 'سرور میانی (Relay)' : 'Relay Server'}</label><select id="tm-relay" class="tx-sel">${allOpts}</select></div>` : ''}
 
     <div class="tx-field">
       <label>${isFa() ? 'پورت‌های فوروارد (با کاما جدا کنید)' : 'Forward Ports (comma-separated)'}</label>
@@ -2015,7 +2243,7 @@ function openTunnelModal(id = 0, mode = 'manual') {
       </div>
 
       <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
-        <label class="tx-check-row"><span>${isFa() ? 'فرگمنت TLS ضد DPI' : 'TLS Fragment (Anti-DPI)'}</span><input type="checkbox" id="tm-frag" ${ex.tls_fragment !== false ? 'checked' : ''}></label>
+        <label class="tx-check-row"><span>${isFa() ? 'فرگمنت TLS ضد DPI' : 'TLS Fragment (Anti-DPI)'}</span><input type="checkbox" id="tm-frag" ${ex.tls_fragment === true ? 'checked' : ''}></label>
         <label class="tx-check-row"><span>Aggressive Pool</span><input type="checkbox" id="tm-aggr" ${ex.aggressive_pool ? 'checked' : ''}></label>
       </div>
 
@@ -2035,7 +2263,7 @@ function openTunnelModal(id = 0, mode = 'manual') {
         </div>
       </details>
 
-      ${tu ? `<label class="tx-check-row" style="margin-top:10px;"><span>${isFa() ? 'تغییر امن ۶۰ ثانیه‌ای (Commit-Confirmed)' : 'Safe 60s Commit-Confirmed Rollback'}</span><input type="checkbox" id="tm-cc"></label>` : ''}`}
+      ${tu ? `<label class="tx-check-row" style="margin-top:10px;"><span>${isFa() ? 'تغییر امن ۶۰ ثانیه‌ای (Commit-Confirmed)' : 'Safe 60s Commit-Confirmed Rollback'}</span><input type="checkbox" id="tm-cc"></label><div id="tm-proto-test-box" class="tx-prog-inline"></div>` : ''}`}
   `;
 
   const foot = mode === 'smart'
@@ -2043,6 +2271,7 @@ function openTunnelModal(id = 0, mode = 'manual') {
        <button type="button" class="tx-btn sm" onclick="closeModal()">${esc(t('cancel'))}</button>
        <button type="button" class="tx-btn sm pri" id="tm-smt-go" onclick="startSmartDeploy()">✦ ${isFa() ? 'شروع بنچمارک و ساخت' : 'Start Smart Tunnel'}</button>`
     : `<button type="button" class="tx-btn sm" onclick="closeModal()">${esc(t('cancel'))}</button>
+       ${tu ? `<button type="button" class="tx-btn sm ok" id="tm-proto-test-btn" onclick="testProtocolInModal(${tu.id})">⚡ ${isFa() ? 'تست پروتکل' : 'Test Protocol'}</button>` : ''}
        <button type="button" class="tx-btn sm pri" id="tm-deploy-btn" onclick="submitTunnelModal(${id || 0}, '${mode}')">${tu ? (isFa() ? 'ذخیره و اعمال' : 'Save & Redeploy') : (isFa() ? 'ساخت و اجرا' : 'Deploy Tunnel')}</button>`;
 
   openModal(tu ? (isFa() ? 'ویرایش تانل' : 'Edit Tunnel') : (isFa() ? 'ساخت تانل' : 'Create Tunnel'), body, foot, 'lg');
@@ -2391,9 +2620,17 @@ window.renderBenchmarkView = function (root) {
           <div class="tx-row">
             <button type="button" class="tx-btn sm pri" id="bn-go" onclick="startBenchmarkLab()">⚡ ${isFa() ? 'تست' : 'Start'}</button>
             <button type="button" class="tx-btn sm bad" onclick="stopBenchmarkLab()">■</button>
+            <button type="button" class="tx-btn sm" onclick="runBenchPing8()" title="8-Ping Test">📡 8-Ping</button>
+            <button type="button" class="tx-btn sm" onclick="runBenchLinkTest()" title="Raw Link Speedtest">🚀 LinkTest</button>
           </div>
         </div>
-        <div id="bn-prog" style="margin-top:10px; font-size:0.78rem; color:var(--muted);">Ready</div>
+        <div id="bn-prog-wrap" class="tx-prog-box" style="margin-top:12px; margin-bottom:0;">
+          <div class="tx-prog-head">
+            <span class="tx-prog-lbl" id="bn-prog" style="color:var(--muted);">${isFa() ? 'آماده برای شروع تست' : 'Ready'}</span>
+            <span class="tx-pill sky mono" id="bn-prog-pct">0%</span>
+          </div>
+          <div class="tx-prog-track"><div class="tx-prog-fill" id="bn-prog-fill" style="width:0%;"></div></div>
+        </div>
       </div>
       <div id="bn-results" class="tx-card" style="margin-bottom:14px;"></div>
       <div id="bn-history" class="tx-card"></div>` : ''}`;
@@ -2413,12 +2650,25 @@ async function inspectTunnelMetrics(id, name) {
 async function runReachMatrix() {
   const btn = $('mtx-go'), box = $('mtx-body');
   if (btn) btn.disabled = true;
-  if (box) box.innerHTML = '<div class="tx-empty">⏳ Running IPv4/IPv6 ICMP scan across all pairs...</div>';
+  if (box) box.innerHTML = renderTxProgBox('mtx-prog', isFa() ? 'در حال اسکن ماتریس IPv4/IPv6 بین همه سرورها...' : 'Scanning IPv4/IPv6 reachability across all nodes...') + '<div id="mtx-res-wrap"></div>';
+  const prog = startTxProgress('mtx-prog', isFa() ? [
+    [0, 'آماده‌سازی لیست جفت‌سرورها...'],
+    [30, 'در حال تست مسیر IPv4 بین سرورها...'],
+    [65, 'در حال تست مسیر IPv6 بین سرورها...'],
+    [88, 'جمع‌بندی ماتریس دسترسی...']
+  ] : [
+    [0, 'Preparing node pairs...'],
+    [30, 'Probing IPv4 reachability...'],
+    [65, 'Probing IPv6 reachability...'],
+    [88, 'Compiling matrix results...']
+  ], 300);
   try {
     const r = await api('api/pro/matrix', 'POST', {}, 60000);
     const cells = (r && r.cells) || [];
-    if (!box) return;
-    box.innerHTML = cells.length ? `
+    await prog.finish(!!(r && r.ok), r && r.ok ? (isFa() ? '✔ اسکن ماتریس کامل شد' : '✔ Matrix Scan Complete') : (isFa() ? '✖ خطا در اسکن' : '✖ Scan Failed'));
+    const tgt = $('mtx-res-wrap') || box;
+    if (!tgt) return;
+    tgt.innerHTML = cells.length ? `
       <div class="tx-table-wrap"><table class="tx-table">
         <thead><tr><th>From</th><th>To</th><th>IPv4</th><th>IPv6</th></tr></thead>
         <tbody>${cells.map(c => `<tr><td><b>${esc(c.src_name)}</b></td><td><b>${esc(c.dst_name)}</b></td><td class="mono">${esc(c.v4)}</td><td class="mono">${esc(c.v6)}</td></tr>`).join('')}</tbody>
@@ -2429,15 +2679,25 @@ async function runReachMatrix() {
 }
 
 async function startBenchmarkLab() {
+  const goBtn = $('bn-go');
+  if (goBtn) goBtn.disabled = true;
+  if ($('bn-prog')) { $('bn-prog').textContent = isFa() ? 'در حال شروع تست و آماده‌سازی محیط ایزوله...' : 'Initializing isolated benchmark lab...'; $('bn-prog').style.color = 'var(--accent)'; }
+  if ($('bn-prog-pct')) { $('bn-prog-pct').textContent = '5%'; $('bn-prog-pct').className = 'tx-pill sky mono'; }
+  if ($('bn-prog-fill')) { $('bn-prog-fill').style.width = '5%'; $('bn-prog-fill').className = 'tx-prog-fill is-busy'; }
   const r = await api('api/tunnels/benchmark', 'POST', {
     iran_server_id: parseInt($('bn-ir')?.value || '0', 10),
     foreign_server_id: parseInt($('bn-fr')?.value || '0', 10),
     profile: $('bn-prof')?.value || 'balanced',
     ctrl_port: parseInt($('bn-port')?.value || '24080', 10) || 24080
   }, 30000);
-  if (!r || !r.ok) { toast((r && r.error) || 'Failed', 'bad'); return; }
+  if (!r || !r.ok) {
+    if (goBtn) goBtn.disabled = false;
+    if ($('bn-prog-fill')) { $('bn-prog-fill').style.width = '100%'; $('bn-prog-fill').className = 'tx-prog-fill is-err'; }
+    toast((r && r.error) || 'Failed', 'bad');
+    return;
+  }
   if (NET_UI.benchPoll) clearInterval(NET_UI.benchPoll);
-  NET_UI.benchPoll = setInterval(refreshBenchmarkLab, 1800);
+  NET_UI.benchPoll = setInterval(refreshBenchmarkLab, 1500);
   refreshBenchmarkLab();
 }
 
@@ -2450,9 +2710,28 @@ async function stopBenchmarkLab() {
 async function refreshBenchmarkLab() {
   const [st, hs] = await Promise.all([api('api/tunnels/benchmark/status'), api('api/tunnels/benchmark/history')]);
   const j = (st && st.job) || {};
-  if ($('bn-prog')) $('bn-prog').textContent = j.running ? `⏳ ${j.percent || 0}% — ${j.current || 'Running...'}` : (j.current || 'Idle');
-  if (!j.running && NET_UI.benchPoll) { clearInterval(NET_UI.benchPoll); NET_UI.benchPoll = null; }
+  const running = !!j.running;
   const res = j.results || [];
+  let pct = Number(j.percent) || 0;
+  if (running && pct < 6) pct = 6;
+  if (!running && res.length > 0 && pct === 0) pct = 100;
+  const fill = $('bn-prog-fill'), pctEl = $('bn-prog-pct'), lblEl = $('bn-prog'), goBtn = $('bn-go');
+  if (goBtn) goBtn.disabled = running;
+  if (fill) {
+    fill.style.width = Math.max(0, Math.min(100, pct)) + '%';
+    fill.className = 'tx-prog-fill ' + (running ? 'is-busy' : (res.length ? 'is-ok' : ''));
+  }
+  if (pctEl) {
+    pctEl.textContent = Math.max(0, Math.min(100, Math.round(pct))) + '%';
+    pctEl.className = 'tx-pill ' + (running ? 'sky' : (res.length ? 'ok' : '')) + ' mono';
+  }
+  if (lblEl) {
+    lblEl.textContent = running
+      ? (j.current || (isFa() ? 'در حال تست پروتکل‌ها...' : 'Running benchmark...'))
+      : (res.length ? (j.current || (isFa() ? '✔ تست کامل شد — نتایج آماده است' : '✔ Benchmark Completed')) : (j.current || (isFa() ? 'آماده برای شروع تست' : 'Ready')));
+    lblEl.style.color = running ? 'var(--accent)' : (res.length ? 'var(--ok)' : 'var(--muted)');
+  }
+  if (!running && NET_UI.benchPoll) { clearInterval(NET_UI.benchPoll); NET_UI.benchPoll = null; }
   if ($('bn-results')) {
     $('bn-results').innerHTML = `<div class="tx-card-hdr"><b>${isFa() ? 'نتایج رتبه‌بندی پروتکل‌ها' : 'Ranked Protocol Results'}</b></div>` + (res.length ? `
       <div class="tx-table-wrap"><table class="tx-table">
@@ -2473,10 +2752,158 @@ async function refreshBenchmarkLab() {
     return Object.assign({}, h, { winner_label: w ? (w.label + ' · ' + Number(w.mbps || 0).toFixed(1) + ' Mbps') : '' });
   });
   if ($('bn-history')) {
-    $('bn-history').innerHTML = `<div class="tx-card-hdr"><b>${isFa() ? 'تاریخچه تست‌ها' : 'Benchmark History'}</b></div>` + (hist.slice(0, 6).map(h => `
+    $('bn-history').innerHTML = `<div class="tx-card-hdr"><b>${isFa() ? 'تاریخچه تست‌ها' : 'Benchmark History'}</b><button type="button" class="tx-btn xs bad" onclick="clearBenchmarkHistoryUI()">🗑 ${isFa() ? 'پاک کردن' : 'Clear'}</button></div>` + (hist.slice(0, 6).map(h => `
       <div class="tx-between" style="padding:6px 0; border-bottom:1px solid var(--border); font-size:0.76rem;">
         <span>${esc(h.iran_name)} ⇄ ${esc(h.foreign_name)} (${esc(h.profile)})</span>
         <span class="tx-pill sky">${esc(h.winner_label || '-')}</span>
       </div>`).join('') || `<div class="tx-sub">${esc(t('no_data'))}</div>`);
   }
+}
+
+async function testProtocolInModal(id) {
+  if (!id) return;
+  const eng = $('tm-eng')?.value || 'backhaul';
+  const tr = $('tm-tr')?.value || 'tcp';
+  const ipm = $('tm-ipm')?.value || 'v4';
+  const irId = parseInt($('tm-ir')?.value || '0', 10);
+  const frId = parseInt($('tm-fr')?.value || '0', 10);
+  if (irId > 0 && irId === frId) {
+    toast(isFa() ? 'سرور ورودی و خروجی نمی‌توانند یکسان باشند' : 'Entry & Exit servers must differ', 'bad');
+    return;
+  }
+  const box = $('tm-proto-test-box');
+  const btn = $('tm-proto-test-btn');
+  if (!box) return;
+  if (btn) btn.disabled = true;
+  const pLbl = `${eng.toUpperCase()}:${tr.toUpperCase()} (${ipm.toUpperCase()})`;
+  box.innerHTML = renderTxProgBox('tp-prog', isFa() ? `مرحله ۱/۲: تست پینگ ${pLbl}...` : `Stage 1/2: Testing ping (${pLbl})...`) + '<div id="tp-res-grid"></div>';
+
+  const prog = startTxProgress('tp-prog', isFa() ? [
+    [0,  `مرحله ۱/۲: راه‌اندازی پورت موقت و تست پینگ ${pLbl}...`],
+    [32, `انتظار برای پاسخ پینگ دوطرفه...`]
+  ] : [
+    [0,  `Stage 1/2: Setting up temp test port (${pLbl})...`],
+    [32, `Waiting for two-way ping...`]
+  ], 260);
+
+  try {
+    const p1 = await api('api/tunnels/' + id + '/test-protocol', 'POST', {
+      phase: 'ping', engine: eng, transport: tr, ip_mode: ipm,
+      iran_server_id: irId, foreign_server_id: frId,
+      iran_ip_override: $('tm-irovr')?.value.trim() || '',
+      foreign_ip_override: $('tm-frovr')?.value.trim() || ''
+    }, 45000);
+
+    if (!p1 || !p1.ok) {
+      await prog.finish(false, isFa() ? `✖ پینگ ناموفق: ${(p1 && p1.error) || 'اتصال برقرار نشد'}` : `✖ Ping failed: ${(p1 && p1.error) || 'Unreachable'}`);
+      return;
+    }
+
+    const pingMs = p1.ping_ms || 'OK';
+    prog.cancel();
+    const prog2 = startTxProgress('tp-prog', isFa() ? [
+      [0,  `مرحله ۲/۲: پینگ OK (${pingMs}) — در حال تست سرعت داخل تانل...`],
+      [55, `در حال محاسبه سرعت واقعی (Mbps)...`]
+    ] : [
+      [0,  `Stage 2/2: Ping OK (${pingMs}) — measuring in-tunnel speed...`],
+      [55, `Computing real throughput (Mbps)...`]
+    ], 260);
+
+    let spdLbl = '—', spdVal = 0;
+    if (p1.session_id) {
+      try {
+        const p2 = await api('api/tunnels/' + id + '/test-protocol', 'POST', { phase: 'speed', session_id: p1.session_id }, 55000);
+        if (p2) { spdLbl = p2.speed_mbps || '—'; spdVal = Number(p2.speed_val || 0); }
+      } catch (e) {}
+    }
+    await prog2.finish(true, isFa() ? `✔ تست ${pLbl} موفق بود` : `✔ ${pLbl} passed`);
+    const mbs = spdVal > 0 ? ` (${(spdVal / 8).toFixed(spdVal >= 80 ? 1 : 2)} MB/s)` : '';
+    const rg = $('tp-res-grid');
+    if (rg) {
+      rg.innerHTML = `<div class="tx-spd-grid" style="grid-template-columns:1fr 1fr; margin-top:8px;">
+        <div class="tx-spd-tile" style="--tile-col:var(--ok);"><small>Ping (${esc(pLbl)})</small><strong style="color:var(--ok);">${esc(pingMs)}</strong></div>
+        <div class="tx-spd-tile" style="--tile-col:var(--accent);"><small>${isFa() ? 'سرعت داخل تانل' : 'In-Tunnel Speed'}</small><strong style="color:var(--accent);">${esc(spdLbl + mbs)}</strong></div>
+      </div>`;
+    }
+    toast(isFa() ? `✔ تست ${pLbl} موفق — پینگ: ${pingMs}${spdVal > 0 ? ' · سرعت: ' + spdLbl : ''}` : `✔ ${pLbl} OK — Ping: ${pingMs}`, 'ok');
+  } finally {
+    if (btn) btn.disabled = false;
+  }
+}
+
+async function resolveNodeIPv6() {
+  const host = $('nd-host')?.value.trim();
+  if (!host) { toast(isFa() ? 'آدرس سرور را وارد کنید' : 'Enter host first', 'bad'); return; }
+  toast(isFa() ? '⏳ در حال بررسی IPv6...' : '⏳ Resolving IPv6...');
+  const r = await api('api/servers/resolve-ipv6?host=' + encodeURIComponent(host));
+  if (r && r.ok && r.ipv6) toast('IPv6: ' + r.ipv6, 'ok');
+  else toast(isFa() ? 'آدرس IPv6 یافت نشد' : 'No IPv6 found', 'bad');
+}
+
+function openEdgeScanModalUI() {
+  const irOpts = `<option value="0">${isFa() ? 'سرور مستر (Master)' : 'Master Host'}</option>` +
+    TX.servers.filter(s => s.role === 'iran').map(s => `<option value="${s.id}">${esc(s.name)} (${esc(s.host)})</option>`).join('');
+  openModal(isFa() ? '🌐 اسکنر IP تمیز (Cloudflare / Arvan)' : '🌐 Clean Edge IP Scanner', `
+    <div style="display:grid; grid-template-columns:1fr 1fr 100px; gap:10px;">
+      <div class="tx-field"><label>${isFa() ? 'اسکن از سرور' : 'Scan From'}</label><select id="es-srv" class="tx-sel">${irOpts}</select></div>
+      <div class="tx-field"><label>Provider</label><select id="es-prov" class="tx-sel"><option value="cloudflare">Cloudflare</option><option value="arvan">ArvanCloud</option><option value="custom">Custom IPs</option></select></div>
+      <div class="tx-field"><label>Port</label><input id="es-port" type="number" class="tx-inp mono" value="443"></div>
+    </div>
+    <div class="tx-field"><label>Custom IPs (optional)</label><textarea id="es-cust" class="tx-ta mono" rows="2" placeholder="104.16.132.229, 172.64.229.1"></textarea></div>
+    <div id="es-out"></div>`,
+    `<button type="button" class="tx-btn sm" onclick="closeModal()">${esc(t('close'))}</button><button type="button" class="tx-btn sm pri" id="es-go" onclick="runEdgeScanUI()">⚡ ${isFa() ? 'شروع اسکن' : 'Start Scan'}</button>`, 'lg');
+}
+
+async function runEdgeScanUI() {
+  const btn = $('es-go'), out = $('es-out');
+  if (btn) btn.disabled = true;
+  if (out) out.innerHTML = renderTxProgBox('es-prog', isFa() ? 'در حال اسکن پینگ IPهای کلودفلر / آروان...' : 'Scanning Edge IPs...') + '<div id="es-tbl"></div>';
+  const prog = startTxProgress('es-prog', [[0, isFa() ? 'تست تاخیر و پاسخگویی IPها...' : 'Probing Edge IPs...']], 320);
+  try {
+    const r = await api('api/pro/edge-scan', 'POST', {
+      server_id: parseInt($('es-srv')?.value || '0', 10),
+      provider: $('es-prov')?.value || 'cloudflare',
+      port: parseInt($('es-port')?.value || '443', 10) || 443,
+      custom: $('es-cust')?.value.trim() || ''
+    }, 65000);
+    await prog.finish(!!(r && r.ok), r && r.ok ? (isFa() ? '✔ اسکن تکمیل شد' : '✔ Scan Done') : '✖ Failed');
+    const rows = (r && r.results) || [];
+    if ($('es-tbl')) {
+      $('es-tbl').innerHTML = rows.length ? `<div class="tx-table-wrap"><table class="tx-table"><thead><tr><th>IP</th><th>RTT</th><th>Status</th><th></th></tr></thead><tbody>
+        ${rows.slice(0, 20).map(x => `<tr><td class="mono"><b>${esc(x.ip)}</b></td><td class="mono">${esc(x.latency_ms || x.rtt_ms || '—')} ms</td><td><span class="tx-pill ${x.ok !== false ? 'ok' : 'bad'}">${x.ok !== false ? 'OK' : 'FAIL'}</span></td><td><button type="button" class="tx-btn xs" onclick="copyText('${esc(x.ip)}','IP')">📋</button></td></tr>`).join('')}
+      </tbody></table></div>` : `<div class="tx-sub">${esc((r && r.error) || t('no_data'))}</div>`;
+    }
+  } finally { if (btn) btn.disabled = false; }
+}
+
+async function runBenchPing8() {
+  const irId = parseInt($('bn-ir')?.value || '0', 10);
+  const frId = parseInt($('bn-fr')?.value || '0', 10);
+  if (!irId || !frId) return;
+  openModal(isFa() ? '📡 تست پینگ ۸تایی بین دو سرور' : '📡 8-Packet Ping Test', renderTxProgBox('p8-prog', isFa() ? 'ارسال ۸ پکت ICMP بین ایران و خارج...' : 'Sending 8 ICMP packets...') + '<div id="p8-res"></div>');
+  const prog = startTxProgress('p8-prog', [[0, isFa() ? 'اندازه‌گیری پینگ و پکت‌لاس...' : 'Measuring latency & packet loss...']], 260);
+  const r = await api('api/tunnels/ping8', 'POST', { iran_server_id: irId, foreign_server_id: frId }, 30000);
+  await prog.finish(!!(r && r.ok), r && r.ok ? `✔ ${r.ip_ver || 'IPv4'} — ${r.avg_ms || 0} ms · Loss ${r.loss_pct || 0}%` : '✖ Failed');
+  if ($('p8-res')) $('p8-res').innerHTML = r && r.ok ? `<div class="tx-spd-grid">
+    <div class="tx-spd-tile" style="--tile-col:var(--ok);"><small>Avg RTT</small><strong>${esc(r.avg_ms)} ms</strong></div>
+    <div class="tx-spd-tile" style="--tile-col:var(--accent);"><small>Received</small><strong>${r.received}/${r.sent}</strong></div>
+    <div class="tx-spd-tile" style="--tile-col:${r.loss_pct > 0 ? 'var(--bad)' : 'var(--ok)'};"><small>Loss</small><strong>${esc(r.loss_pct)}%</strong></div>
+  </div><pre class="tx-pre">${esc((r.samples || []).join('\n'))}</pre>` : `<pre class="tx-pre">${esc((r && r.error) || 'Failed')}</pre>`;
+}
+
+async function runBenchLinkTest() {
+  const irId = parseInt($('bn-ir')?.value || '0', 10);
+  const frId = parseInt($('bn-fr')?.value || '0', 10);
+  if (!irId || !frId) return;
+  openModal(isFa() ? '⚡ تست سرعت لینک خام (LinkTest)' : '⚡ Raw Link Speedtest', renderTxProgBox('lt-prog', isFa() ? 'تست سرعت مستقیم بین سرور ایران و خارج...' : 'Testing raw throughput between nodes...') + '<div id="lt-res"></div>', '', 'lg');
+  const prog = startTxProgress('lt-prog', [[0, isFa() ? 'اجرای iperf3 / تست سرعت لینک...' : 'Running raw link speedtest...']], 320);
+  const r = await api('api/tunnels/linktest', 'POST', { iran_server_id: irId, foreign_server_id: frId }, 65000);
+  await prog.finish(!!(r && r.ok), r && r.ok ? (isFa() ? '✔ تست لینک کامل شد' : '✔ LinkTest Done') : '✖ Failed');
+  if ($('lt-res')) $('lt-res').innerHTML = `<pre class="tx-pre">${esc((r && (r.output || r.error)) || 'Done')}</pre>`;
+}
+
+async function clearBenchmarkHistoryUI() {
+  if (!confirm(isFa() ? 'تاریخچه بنچمارک پاک شود؟' : 'Clear benchmark history?')) return;
+  await api('api/tunnels/benchmark/clear', 'POST', {});
+  refreshBenchmarkLab();
 }

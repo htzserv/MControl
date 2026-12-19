@@ -33,17 +33,27 @@ let OPS_UI = {
   domType: '',
   domSort: 'manual',
   domProvCol: {},
-  domZoneExp: {}
+  domZoneExp: {},
+  domSel: {},
+  domExpiry: {},
+  domErr: '',
+  monErr: ''
 };
 
 /* ════════════════════ 5. UPTIME MONITORS ════════════════════ */
 window.fetchMonitors = async function (quiet) {
   const [rm, ri, rc] = await Promise.all([api('api/monitors'), api('api/monitors/incidents'), api('api/monitors/config')]);
-  if (rm && rm.ok) TX.monitors = rm.monitors || [];
+  if (rm && rm.ok) { TX.monitors = rm.monitors || []; OPS_UI.monErr = ''; }
+  else OPS_UI.monErr = (rm && rm.error) || (isFa() ? 'خطا در دریافت لیست مانیتورها' : 'Failed to load monitors');
   if (ri && ri.ok) TX.incidents = ri.incidents || [];
   if (rc && rc.ok && rc.config) TX.monCfg = rc.config;
   renderNav();
-  if (!quiet && TX.view === 'monitors') renderCurrentView();
+  if (!quiet && TX.view === 'monitors') {
+    const ae = document.activeElement;
+    if (!(ae && (ae.tagName === 'INPUT' || ae.tagName === 'TEXTAREA' || ae.tagName === 'SELECT'))) {
+      renderCurrentView();
+    }
+  }
 };
 
 window.renderMonitorsView = function (root) {
@@ -63,6 +73,7 @@ window.renderMonitorsView = function (root) {
       </div>
     </div>
 
+    ${OPS_UI.monErr ? `<div class="tx-err-banner"><span>✖ ${esc(OPS_UI.monErr)}</span><button type="button" class="tx-btn xs" onclick="fetchMonitors()">↻ Retry</button></div>` : ''}
     <div class="tx-grid-3" style="margin-bottom:14px;">
       <div class="tx-kpi"><div><div class="tx-kpi-lbl">${isFa() ? 'کل مانیتورها' : 'Total'}</div><div class="tx-kpi-val">${TX.monitors.length}</div></div><span class="tx-pill sky">MON</span></div>
       <div class="tx-kpi"><div><div class="tx-kpi-lbl">${isFa() ? 'آنلاین (UP)' : 'Online (UP)'}</div><div class="tx-kpi-val" style="color:var(--ok);">${up}</div></div><span class="tx-pill ok">UP</span></div>
@@ -325,8 +336,17 @@ async function obPingNode(nodeId) {
 }
 async function obCoreAct(act) {
   if (act !== 'install' && !confirm('Proceed with Xray ' + act + '?')) return;
-  toast('⏳ ' + act + ' Xray...');
+  const outEl = $('ob-out');
+  if (outEl && typeof renderTxProgBox === 'function') {
+    $('ob-core-prog')?.remove();
+    outEl.insertAdjacentHTML('beforebegin', `<div id="ob-core-prog">${renderTxProgBox('obc-p', isFa() ? `در حال ${act} هسته Xray...` : `Running Xray ${act}...`)}</div>`);
+  }
+  const prog = typeof startTxProgress === 'function'
+    ? startTxProgress('obc-p', [[0, isFa() ? `اجرای عملیات ${act} روی Xray...` : `Executing Xray ${act}...`], [55, isFa() ? 'بررسی نهایی سرویس Xray...' : 'Verifying Xray core...']], 380)
+    : null;
   const r = await api('api/outbound/' + act, 'POST', {}, 120000);
+  if (prog) await prog.finish(!!(r && r.ok), r && r.ok ? '✔ Done' : '✖ Failed');
+  $('ob-core-prog')?.remove();
   toast((r && (r.message || r.error)) || 'Done', r && r.ok ? 'ok' : 'bad');
   fetchOutbound();
 }
@@ -364,10 +384,16 @@ async function fetchObSub() {
 async function delObSub(i) { TX.outbound.subs.splice(i, 1); await obSaveAndStart(false); closeModal(); }
 
 /* ════════════════════ 7. DOMAINS, CLOUD DNS & SSL ════════════════════ */
-window.fetchDomains = async function () {
+window.fetchDomains = async function (quiet) {
   const r = await api('api/cloudflare/status');
-  if (r && r.ok) TX.domains = { zones: r.zones || [], records: r.records || [], config: r.config || {} };
-  if (TX.view === 'domains') renderCurrentView();
+  if (r && r.ok) {
+    TX.domains = { zones: r.zones || [], records: r.records || [], config: r.config || {} };
+    OPS_UI.domErr = '';
+  } else {
+    OPS_UI.domErr = (r && r.error) || (isFa() ? 'خطا در دریافت لیست دامنه‌ها' : 'Failed to load domains');
+  }
+  renderNav();
+  if (!quiet && TX.view === 'domains') renderCurrentView();
 };
 
 window.renderDomainsView = function (root) {
@@ -406,6 +432,7 @@ window.renderDomainsView = function (root) {
             <button type="button" class="tx-btn xs ghost" style="padding:1px 4px;" data-zid="${esc(z.id)}" onclick="event.stopPropagation(); OPS_UI.domZoneExp[this.dataset.zid]=!OPS_UI.domZoneExp[this.dataset.zid]; renderCurrentView();">${isExp ? '▾' : '▸'}</button>
             <b class="mono" style="overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${esc(z.name)}</b>
           </div>
+          ${(() => { const ex = OPS_UI.domExpiry && OPS_UI.domExpiry[String(z.name || '').toLowerCase()]; if (!ex || typeof ex.days_left !== 'number') return ''; const cls = ex.days_left <= 14 ? 'is-bad' : (ex.days_left <= 45 ? 'is-warn' : 'is-ok'); return `<span class="tx-dom-exp ${cls}">${ex.days_left}d</span>`; })()}
           <span class="tx-nav-cnt">${zr.length}</span>
         </div>
         <div class="tx-dom-zsub">
@@ -431,6 +458,7 @@ window.renderDomainsView = function (root) {
         <div class="tx-sub">${isFa() ? 'مدیریت دسته‌بندی‌شده Cloudflare و آروان، رکوردهای DNS و صدور SSL' : 'Grouped Cloudflare & ArvanCloud DNS management + SSL issuer'}</div>
       </div>
       <div class="tx-row">
+        <button type="button" class="tx-btn sm" onclick="checkDomainsExpiryUI()" title="${isFa() ? 'بررسی تاریخ انقضای دامنه‌ها' : 'Check Domain Expiry'}">📅 ${isFa() ? 'انقضا' : 'Expiry'}</button>
         <button type="button" class="tx-btn sm ok" onclick="openCertModal()">🔐 ${isFa() ? 'صدور SSL' : 'Issue SSL'}</button>
         <button type="button" class="tx-btn sm pri" onclick="openDnsRecModal()">${ic('plus', 13)}<span>${isFa() ? 'رکورد جدید' : 'Add Record'}</span></button>
         <div class="tx-more-wrap">
@@ -444,6 +472,7 @@ window.renderDomainsView = function (root) {
       </div>
     </div>
 
+    ${OPS_UI.domErr ? `<div class="tx-err-banner"><span>✖ ${esc(OPS_UI.domErr)}</span><button type="button" class="tx-btn xs" onclick="fetchDomains()">↻ Retry</button></div>` : ''}
     <div class="tx-dom-shell">
       <aside class="tx-dom-side">
         <input class="tx-inp" style="padding:6px 10px;" value="${esc(OPS_UI.domSideQ)}" placeholder="${isFa() ? 'جستجوی دامنه...' : 'Filter domains...'}" oninput="OPS_UI.domSideQ=this.value; renderCurrentView();">
@@ -466,19 +495,22 @@ window.renderDomainsView = function (root) {
           <span class="tx-pill sky mono">${list.length} records</span>
         </div>
 
+        ${(() => { const sc = Object.values(OPS_UI.domSel || {}).filter(Boolean).length; return sc ? `<div class="tx-bulk-bar"><span>${sc} ${isFa() ? 'رکورد انتخاب شده' : 'selected'}</span><div class="tx-row" style="gap:5px;"><button type="button" class="tx-btn xs warn" onclick="bulkDnsProxyUI(true)">☁ Proxy ON</button><button type="button" class="tx-btn xs" onclick="bulkDnsProxyUI(false)">Direct (OFF)</button><button type="button" class="tx-btn xs bad" onclick="bulkDnsDeleteUI()">🗑 ${isFa() ? 'حذف گروهی' : 'Delete'}</button><button type="button" class="tx-btn xs ghost" onclick="OPS_UI.domSel={}; renderCurrentView();">✕</button></div></div>` : ''; })()}
         <div class="tx-table-wrap"><table class="tx-table">
-          <thead><tr><th>Name</th><th>Type</th><th>Value</th><th>Proxy</th><th></th></tr></thead>
+          <thead><tr><th style="width:30px;"><input type="checkbox" onchange="toggleAllDnsSel(this.checked)"></th><th>Name</th><th>Type</th><th>Value</th><th>Proxy</th><th></th></tr></thead>
           <tbody>
-            ${list.length ? list.slice(0, 100).map(rec => `<tr>
+            ${list.length ? list.slice(0, 120).map(rec => `<tr>
+              <td><input type="checkbox" data-rk="${esc(rec.zone_id + '|' + rec.id)}" ${OPS_UI.domSel[rec.zone_id + '|' + rec.id] ? 'checked' : ''} onchange="OPS_UI.domSel[this.dataset.rk]=this.checked; renderCurrentView();"></td>
               <td class="mono" style="cursor:pointer;" data-copy="${esc(rec.name)}" data-copy-lbl="Domain"><b>${esc(rec.name)}</b></td>
               <td><span class="tx-pill sky mono">${esc(rec.type)}</span></td>
               <td class="mono" style="cursor:pointer;" data-copy="${esc(rec.content)}" data-copy-lbl="Value">${esc(rec.content)}</td>
               <td><span class="tx-pill ${rec.proxied ? 'warn' : ''}">${rec.proxied ? '☁ Proxied' : 'Direct'}</span></td>
               <td><div class="tx-row" style="gap:4px; justify-content:flex-end;">
                 ${['A', 'AAAA', 'CNAME'].includes(String(rec.type || '').toUpperCase()) ? `<button type="button" class="tx-btn xs ok" data-dom="${esc(rec.name)}" onclick="openCertModal(this.dataset.dom)" title="Issue SSL">🔒 SSL</button>` : ''}
+                <button type="button" class="tx-btn xs" data-zone-id="${esc(rec.zone_id)}" data-rec-id="${esc(rec.id)}" onclick="openEditDnsRecModal(this.dataset.zoneId, this.dataset.recId)" title="Edit">✏️</button>
                 <button type="button" class="tx-btn xs bad" data-zone-id="${esc(rec.zone_id)}" data-rec-id="${esc(rec.id)}" onclick="deleteDnsRec(this.dataset.zoneId, this.dataset.recId)">✕</button>
               </div></td>
-            </tr>`).join('') : `<tr><td colspan="5" style="text-align:center; color:var(--muted); padding:24px;">${esc(config.enabled || config.arvan_enabled ? t('no_data') : 'Configure Cloudflare or ArvanCloud API keys first')}</td></tr>`}
+            </tr>`).join('') : `<tr><td colspan="6" style="text-align:center; color:var(--muted); padding:24px;">${esc(config.enabled || config.arvan_enabled ? t('no_data') : 'Configure Cloudflare or ArvanCloud API keys first')}</td></tr>`}
           </tbody>
         </table></div>
       </div>
@@ -1508,4 +1540,90 @@ async function applyPanelUpd() {
   const r = await api('api/update/remote', 'POST', { source: OPS_UI.updInfo.source });
   toast(r && r.ok ? '✔ Updating panel...' : ((r && r.error) || 'Failed'), r && r.ok ? 'ok' : 'bad');
   if (r && r.ok) setTimeout(() => location.reload(), 6000);
+}
+
+
+function toggleAllDnsSel(on) {
+  const q = (OPS_UI.domSearch || '').trim().toLowerCase();
+  const list = (TX.domains.records || []).filter(r =>
+    (!OPS_UI.domZone || r.zone_id === OPS_UI.domZone) &&
+    (!OPS_UI.domType || r.type === OPS_UI.domType) &&
+    (!q || (`${r.name} ${r.content} ${r.type} ${r.server_name || ''}`).toLowerCase().includes(q))
+  ).slice(0, 120);
+  list.forEach(r => { OPS_UI.domSel[r.zone_id + '|' + r.id] = !!on; });
+  renderCurrentView();
+}
+
+function getSelectedDnsItems() {
+  const map = new Map((TX.domains.records || []).map(r => [r.zone_id + '|' + r.id, r]));
+  const items = [];
+  Object.entries(OPS_UI.domSel || {}).forEach(([k, v]) => {
+    if (!v) return;
+    const rec = map.get(k);
+    if (rec) items.push({ zone_id: rec.zone_id, record_id: rec.id, type: rec.type, name: rec.name, content: rec.content, ttl: rec.ttl || 1 });
+  });
+  return items;
+}
+
+async function bulkDnsProxyUI(proxied) {
+  const items = getSelectedDnsItems();
+  if (!items.length) return;
+  toast(isFa() ? '⏳ در حال تغییر وضعیت Proxy...' : '⏳ Updating proxy status...');
+  const r = await api('api/cloudflare/bulk-proxy', 'POST', { proxied: !!proxied, items }, 45000);
+  if (r && r.ok) {
+    TX.domains.records = r.records || TX.domains.records;
+    OPS_UI.domSel = {};
+    toast(`✔ Updated: ${r.updated || 0}`, 'ok');
+    renderCurrentView();
+  } else toast((r && r.error) || 'Failed', 'bad');
+}
+
+async function bulkDnsDeleteUI() {
+  const items = getSelectedDnsItems();
+  if (!items.length) return;
+  if (!confirm(isFa() ? `تعداد ${items.length} رکورد انتخاب‌شده حذف شوند؟` : `Delete ${items.length} selected DNS record(s)?`)) return;
+  const r = await api('api/cloudflare/bulk-delete', 'POST', { items: items.map(x => ({ zone_id: x.zone_id, record_id: x.record_id })) }, 45000);
+  if (r && r.ok) {
+    TX.domains.records = r.records || TX.domains.records;
+    OPS_UI.domSel = {};
+    toast(`✔ Deleted: ${r.deleted || 0}`, 'ok');
+    renderCurrentView();
+  } else toast((r && r.error) || 'Failed', 'bad');
+}
+
+async function checkDomainsExpiryUI() {
+  toast(isFa() ? '⏳ در حال استعلام تاریخ انقضای دامنه‌ها...' : '⏳ Checking domain expiry...');
+  const r = await api('api/cloudflare/expiry?refresh=1', 'GET', undefined, 45000);
+  if (r && r.ok && r.expiry) {
+    OPS_UI.domExpiry = r.expiry;
+    toast(isFa() ? '✔ تاریخ انقضای دامنه‌ها بروزرسانی شد' : '✔ Domain expiry updated', 'ok');
+    renderCurrentView();
+  } else toast((r && r.error) || 'Failed', 'bad');
+}
+
+function openEditDnsRecModal(zoneId, recId) {
+  const rec = (TX.domains.records || []).find(r => r.zone_id === zoneId && r.id === recId);
+  if (!rec) return;
+  openModal(isFa() ? 'ویرایش رکورد DNS' : 'Edit DNS Record', `
+    <div style="display:grid; grid-template-columns:110px 1fr; gap:10px;">
+      <div class="tx-field"><label>Type</label><select id="dre-t" class="tx-sel">${['A','AAAA','CNAME','TXT'].map(tp => `<option ${rec.type === tp ? 'selected' : ''}>${tp}</option>`).join('')}</select></div>
+      <div class="tx-field"><label>Name</label><input id="dre-n" class="tx-inp mono" value="${esc(rec.name)}"></div>
+    </div>
+    <div class="tx-field"><label>Content</label><input id="dre-v" class="tx-inp mono" value="${esc(rec.content)}"></div>
+    <label class="tx-check-row"><span>Cloudflare Proxy (Orange Cloud)</span><input type="checkbox" id="dre-p" ${rec.proxied ? 'checked' : ''}></label>`,
+    `<button type="button" class="tx-btn sm" onclick="closeModal()">${esc(t('cancel'))}</button><button type="button" class="tx-btn sm pri" data-zid="${esc(zoneId)}" data-rid="${esc(recId)}" onclick="saveEditDnsRec(this.dataset.zid, this.dataset.rid)">${esc(t('save'))}</button>`);
+}
+
+async function saveEditDnsRec(zoneId, recId) {
+  const r = await api('api/cloudflare/record', 'PUT', {
+    zone_id: zoneId, record_id: recId, type: $('dre-t').value,
+    name: $('dre-n').value.trim(), content: $('dre-v').value.trim(),
+    ttl: 1, proxied: !!$('dre-p')?.checked
+  });
+  if (r && r.ok) {
+    TX.domains.records = r.records || TX.domains.records;
+    toast('✔ Updated', 'ok');
+    closeModal();
+    renderCurrentView();
+  } else toast((r && r.error) || 'Failed', 'bad');
 }

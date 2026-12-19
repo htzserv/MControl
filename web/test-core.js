@@ -8,18 +8,18 @@ const TX = {
   accent: (() => { const v = ls.get('mc_test_accent', 'amber'); return ['amber', 'sky', 'cyan', 'indigo', 'emerald', 'rose'].includes(v) ? v : 'amber'; })(),
   density: ls.get('mc_test_density', 'normal') === 'compact' ? 'compact' : 'normal',
   radius: parseInt(ls.get('mc_test_radius', '14'), 10) || 14,
-  accordion: ls.get('mc_test_accordion', '1') !== '0',
+  accordion: ls.get('mc_test_accordion_v2', '0') === '1',
   railCompact: false,
   collapsedGrps: (() => {
     try {
-      const saved = JSON.parse(ls.get('mc_test_nav_col_v3', 'null'));
+      const saved = JSON.parse(ls.get('mc_test_nav_col_v4', 'null'));
       if (saved && typeof saved === 'object') return saved;
     } catch (e) {}
-    return { grp_core: false, grp_edge: true, grp_ops: true };
+    return { grp_core: false, grp_edge: false, grp_ops: true };
   })(),
   view: ls.get('mc_test_view', 'dashboard') || 'dashboard',
   panelName: 'MControl',
-  version: 'v1.0.9.0',
+  version: 'v1.0.9.2',
   servers: [],
   binStatus: {},
   updateAvailable: false,
@@ -448,7 +448,7 @@ function toggleNavGroup(key) {
     });
   }
   TX.collapsedGrps[key] = !willOpen;
-  ls.set('mc_test_nav_col_v3', JSON.stringify(TX.collapsedGrps));
+  ls.set('mc_test_nav_col_v4', JSON.stringify(TX.collapsedGrps));
   if (el) el.classList.toggle('open', willOpen);
   else renderNav();
 }
@@ -459,7 +459,7 @@ function setAllNavGroups(open) {
     const el = document.querySelector(`.rail-grp[data-grp="${g.titleKey}"]`);
     if (el) el.classList.toggle('open', !!open);
   });
-  ls.set('mc_test_nav_col_v3', JSON.stringify(TX.collapsedGrps));
+  ls.set('mc_test_nav_col_v4', JSON.stringify(TX.collapsedGrps));
 }
 
 function toggleAllNavGroups() {
@@ -631,7 +631,7 @@ function setTestUIPref(key, val) {
   else if (key === 'accent') { TX.accent = val; ls.set('mc_test_accent', val); }
   else if (key === 'density') { TX.density = val; ls.set('mc_test_density', val); }
   else if (key === 'radius') { TX.radius = parseInt(val, 10) || 14; ls.set('mc_test_radius', String(TX.radius)); }
-  else if (key === 'accordion') { TX.accordion = !!val; ls.set('mc_test_accordion', TX.accordion ? '1' : '0'); }
+  else if (key === 'accordion') { TX.accordion = !!val; ls.set('mc_test_accordion_v2', TX.accordion ? '1' : '0'); }
   applyTheme();
   if (TX.view === 'settings' && typeof OPS_UI !== 'undefined' && OPS_UI.setTab === 'appearance') renderCurrentView();
 }
@@ -716,6 +716,14 @@ function goView(v) {
   toggleMobRail(false);
   renderNav();
   if ($('top-crumb')) $('top-crumb').textContent = t('v_' + TX.view);
+  const st = $('tx-stage');
+  if (st) {
+    st.classList.remove('is-entering');
+    void st.offsetWidth;
+    st.classList.add('is-entering');
+    clearTimeout(TX._enterTmr);
+    TX._enterTmr = setTimeout(() => st.classList.remove('is-entering'), 220);
+  }
   renderCurrentView();
   loadViewData(TX.view);
 }
@@ -784,7 +792,8 @@ async function fetchLocalStats() {
 
 function updateLiveViewOnly(views, liveOnly) {
   if (!views.includes(TX.view)) return;
-  if (TX.view === 'servers' && typeof window.patchServersLiveDOM === 'function' && window.patchServersLiveDOM()) return;
+  if (TX.view === 'dashboard' && typeof window.patchDashboardLiveDOM === 'function' && window.patchDashboardLiveDOM()) return;
+  if (TX.view === 'servers' && typeof window.patchServersLiveDOM === 'function' && window.patchServersLiveDOM(!!liveOnly)) return;
   if (TX.view === 'tunnels' && typeof window.patchTunnelsLiveDOM === 'function' && window.patchTunnelsLiveDOM(!!liveOnly)) return;
   const active = document.activeElement;
   if (active && (active.tagName === 'INPUT' || active.tagName === 'TEXTAREA' || active.tagName === 'SELECT') && active.closest('#tx-stage')) {
@@ -912,7 +921,7 @@ async function fetchTunnelLivePings(force) {
       }
     });
 
-    const useForce = force !== false;
+    const useForce = force === true;
     if (byIran.size <= 1) {
       const r = await api('api/tunnels/live-pings' + (useForce ? '?force=1' : ''), 'GET', undefined, 18000);
       if (r && r.ok && r.pings) {
@@ -984,11 +993,14 @@ async function refreshCoreSnapshot(all) {
         fetchSmartPolicies(),
         fetchHealer(),
         typeof window.fetchMonitors === 'function' ? window.fetchMonitors(true) : Promise.resolve(),
-        typeof window.fetchOutbound === 'function' ? window.fetchOutbound(true) : Promise.resolve()
+        typeof window.fetchOutbound === 'function' ? window.fetchOutbound(true) : Promise.resolve(),
+        typeof window.fetchDomains === 'function' ? window.fetchDomains(true) : Promise.resolve()
       ]);
     }
-    await fetchTunnelLivePings();
-    if (TX.view === 'dashboard') renderCurrentView();
+    await fetchTunnelLivePings(false);
+    if (TX.view === 'dashboard') {
+      if (!(typeof window.patchDashboardLiveDOM === 'function' && window.patchDashboardLiveDOM())) renderCurrentView();
+    }
   } finally {
     TX.pollBusy = false;
   }
@@ -1183,46 +1195,49 @@ async function enterApp() {
   await Promise.all([loadPanelMeta(), fetchServerGroups(), fetchTunnels(), fetchHealer()]);
   goView(TX.view);
 
-  // Immediate live server & tunnel probing so cards paint live telemetry right away
+  // Initial gentle telemetry warm-up (zero SSH storm!)
   setTimeout(() => {
     if (!TX.token) return;
-    fetchLocalStats().then(() => { if (TX.view === 'dashboard') renderCurrentView(); });
-    backgroundProbeServers();
-    fetchTunnelLivePings(true);
+    fetchLocalStats().then(() => {
+      if (TX.view === 'dashboard' && typeof window.patchDashboardLiveDOM === 'function') window.patchDashboardLiveDOM();
+    });
+    fetchTunnelLivePings(false);
     fetchBinariesStatus(false);
-  }, 450);
+    if (typeof window.fetchMonitors === 'function') window.fetchMonitors(true);
+    if (typeof window.fetchDomains === 'function') window.fetchDomains(true);
+  }, 600);
 
-  // True Real-Time 4s Telemetry Loop (non-overlapping):
-  // - Tunnels: live force=1 probes + in-place DOM updates every 4s
-  // - Servers: fast 4s SQLite sync (GET /api/servers) + 12s active background probe-all
-  // - Dashboard: live host stats + tunnel telemetry every 4s
+  // Calm, Zero-Flicker Live Loop (every 8s, in-place DOM updates only!)
   let fastTick = 0;
   TX.timers.push(setInterval(() => {
     if (!TX.token || document.hidden) return;
     fastTick++;
     if (TX.view === 'dashboard') {
-      fetchLocalStats().then(() => { if (TX.view === 'dashboard') renderCurrentView(); });
-      syncServersQuiet();
-      fetchTunnelLivePings(true);
+      fetchLocalStats().then(() => {
+        if (TX.view === 'dashboard' && typeof window.patchDashboardLiveDOM === 'function') window.patchDashboardLiveDOM();
+      });
+      fetchTunnelLivePings(false);
+      if (fastTick % 2 === 0) syncServersQuiet();
     } else if (TX.view === 'tunnels') {
-      fetchTunnelLivePings(true);
+      fetchTunnelLivePings(false);
     } else if (TX.view === 'servers') {
       syncServersQuiet();
-      if (fastTick % 3 === 1) backgroundProbeServers();
-      if (fastTick % 2 === 0) fetchTunnelLivePings(true);
+      if (fastTick % 4 === 0) backgroundProbeServers();
+    } else if (TX.view === 'monitors' && fastTick % 2 === 0) {
+      if (typeof window.fetchMonitors === 'function') window.fetchMonitors(false);
     }
-  }, 4000));
+  }, 8000));
 
   TX.timers.push(setInterval(() => {
     if (!TX.token || document.hidden) return;
-    if (TX.view !== 'servers') backgroundProbeServers();
-  }, 15000));
+    backgroundProbeServers();
+  }, 35000));
 
   TX.timers.push(setInterval(() => {
     if (!TX.token || document.hidden) return;
     fetchTunnels();
     fetchHealer();
-  }, 20000));
+  }, 25000));
 }
 
 

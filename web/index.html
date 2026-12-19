@@ -13349,6 +13349,185 @@ body.light-mode .te-test-res.is-err { color: #dc2626; }
 }
 
 
+
+/* ── v1.0.9.2 Advanced Theme: Shimmer Progress Bars, Tunnel Info Modal & Sequential Rebuild All ── */
+.mc-live-prog-box {
+  background: var(--row);
+  border: 1.2px solid var(--border);
+  border-radius: 12px;
+  padding: 11px 13px;
+  margin-bottom: 11px;
+}
+.mc-live-prog-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 7px;
+}
+.mc-live-prog-lbl {
+  font-size: .78rem;
+  font-weight: 800;
+  color: var(--accent);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.mc-live-prog-track {
+  width: 100%;
+  height: 9px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--border) 72%, transparent);
+  overflow: hidden;
+  position: relative;
+}
+.mc-live-prog-fill {
+  height: 100%;
+  width: 0%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--accent), var(--green, #10b981));
+  transition: width .32s cubic-bezier(.22,1,.36,1), background .25s ease;
+  position: relative;
+  overflow: hidden;
+}
+.mc-live-prog-fill.is-busy::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, transparent, rgba(255,255,255,.38), transparent);
+  animation: mcProgShimmer 1.3s ease-in-out infinite;
+}
+.mc-live-prog-fill.is-ok { background: linear-gradient(90deg, #10b981, #34d399); }
+.mc-live-prog-fill.is-err { background: linear-gradient(90deg, #ef4444, #fb7185); }
+@keyframes mcProgShimmer {
+  0% { transform: translateX(-100%); }
+  100% { transform: translateX(100%); }
+}
+.te-test-res.is-2line {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 7px;
+}
+.te-tprog-wrap {
+  width: 100%;
+  padding-bottom: 6px;
+  border-bottom: 1px dashed color-mix(in srgb, var(--border) 80%, transparent);
+}
+.te-tprog-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: .72rem;
+  font-weight: 800;
+  margin-bottom: 5px;
+}
+.te-trow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: .76rem;
+}
+.te-trow.st-ok { color: #34d399; }
+.te-trow.st-err { color: #f87171; }
+.te-trow.st-wait { opacity: .72; }
+body.light-mode .te-trow.st-ok { color: #059669; }
+body.light-mode .te-trow.st-err { color: #dc2626; }
+.mc-spd-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin-bottom: 11px;
+}
+@media (max-width: 560px) { .mc-spd-grid { grid-template-columns: 1fr; } }
+.mc-spd-tile {
+  background: var(--row);
+  border: 1.2px solid var(--border);
+  border-radius: 12px;
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  position: relative;
+  overflow: hidden;
+}
+.mc-spd-tile::before {
+  content: "";
+  position: absolute;
+  top: 0; left: 0; right: 0; height: 2.5px;
+  background: var(--tile-col, var(--accent));
+}
+.mc-spd-tile small { font-size: .69rem; color: var(--muted); font-weight: 700; }
+.mc-spd-tile strong { font-size: 1rem; font-weight: 900; }
+.mc-info-sec { margin-bottom: 12px; }
+.mc-info-sec:last-child { margin-bottom: 0; }
+.mc-info-sec-h {
+  font-size: .72rem;
+  font-weight: 800;
+  color: var(--accent);
+  margin-bottom: 6px;
+}
+.mc-info-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+@media (max-width: 560px) { .mc-info-grid { grid-template-columns: 1fr; } }
+.mc-info-kv {
+  background: var(--row);
+  border: 1.2px solid var(--border);
+  border-radius: 10px;
+  padding: 8px 11px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+.mc-info-kv.full { grid-column: 1 / -1; }
+.mc-info-k { font-size: .67rem; color: var(--muted); font-weight: 700; }
+.mc-info-v {
+  font-size: .8rem;
+  font-weight: 800;
+  color: var(--text);
+  word-break: break-word;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.mc-port-chips { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 2px; }
+.mc-port-chip {
+  font-size: .71rem;
+  font-weight: 800;
+  padding: 2px 8px;
+  border-radius: 7px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+}
+.mc-rb-list {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  max-height: 320px;
+  overflow-y: auto;
+  margin-top: 10px;
+}
+.mc-rb-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 9px 12px;
+  border-radius: 10px;
+  background: var(--row);
+  border: 1.2px solid var(--border);
+  font-size: .78rem;
+}
+.mc-rb-row.is-run { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, var(--row)); }
+.mc-rb-row.is-ok { border-color: rgba(16,185,129,.5); }
+.mc-rb-row.is-err { border-color: rgba(239,68,68,.55); }
+
 /* ═════════ OUTSIDE-LEFT SHARED / DUPLICATE IP BADGE ON SERVER ROWS (ZERO OVERLAP) ═════════ */
 #servers-grid,
 .srv-stage {
@@ -16942,6 +17121,7 @@ body[dir="rtl"] .ncm-switch.on::after {
             </div>
           </div>
           <button type="button" class="btn btn-warn" id="btn-open-msmart" onclick="openMSmartModal()"><span class="mc-vi is-accent" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg></span> MSmart Benchmark</button>
+          <button type="button" class="btn btn-ghost" id="btn-tun-rebuild-all" onclick="openRebuildAllTunnelsModal()" title="Sequential rebuild all active tunnels + rotate control ports">↻ Rebuild All</button>
           <button type="button" class="btn btn-ghost" onclick="loadTunnels()">↻ Refresh</button>
           <div class="mc-pop-wrap">
             <button type="button" class="mc-more-btn" id="btn-tun-more" aria-expanded="false" aria-controls="tun-more-pop" title="Tools &amp; Settings" onclick="toggleMcMorePop(event, 'tun-more-pop', this)">
@@ -16951,6 +17131,7 @@ body[dir="rtl"] .ncm-switch.on::after {
               <button type="button" class="mc-more-item" id="btn-tun-healer" onclick="closeMcMorePops(); openTunnelHealerModal()"><span class="mc-more-item-l">🛡️ <span id="btn-tun-healer-lbl">Healer: ON</span></span></button>
               <div class="mc-more-sep"></div>
               <button type="button" class="mc-more-item" onclick="closeMcMorePops(); openEdgeScanModal()"><span class="mc-more-item-l">🌐 Clean IP Scanner</span></button>
+              <button type="button" class="mc-more-item" onclick="closeMcMorePops(); openRebuildAllTunnelsModal()"><span class="mc-more-item-l">↻ Rebuild All + Rotate Port</span></button>
               <button type="button" class="mc-more-item" onclick="closeMcMorePops(); openMatrixModal()"><span class="mc-more-item-l">📡 v4 / v6 Matrix</span></button>
               <button type="button" class="mc-more-item" onclick="closeMcMorePops(); toggleTunResultBoxQuick()"><span class="mc-more-item-l">📟 Toggle Result Box</span></button>
               <div class="mc-more-sep"></div>
@@ -24141,6 +24322,7 @@ function openTunDropdown(ev, id, group, btn) {
   if (group === 'manage') {
     items = [
       { ic: ok ? 'stop' : 'play', cls: ok ? 'is-warn' : 'is-add', lbl: ok ? (fa ? 'توقف تانل' : 'Stop Tunnel') : (fa ? 'شروع تانل' : 'Start Tunnel'), fn: () => tunnelAction(tu.id, ok ? 'stop' : 'start') },
+      { ic: 'rotate', lbl: fa ? 'ریبیلد + تغییر پورت تانل' : 'Rebuild + Rotate Port', fn: () => rebuildSingleTunnelMain(tu.id, true) },
       { ic: 'rotate', lbl: fa ? 'تغییر پورت تانل' : 'Rotate Tunnel Port', fn: () => rotateTunnelPort(tu.id, tu.name) },
       { ic: 'copy', lbl: fa ? 'تکثیر تانل (Clone)' : 'Clone Tunnel', fn: () => cloneTunnel(tu.id) },
       { sep: true },
@@ -24150,6 +24332,7 @@ function openTunDropdown(ev, id, group, btn) {
     items = [
       { ic: 'monitor', cls: 'is-add', lbl: fa ? 'اتصال تانل به مانیتور آپتایم' : 'Connect Tunnel to Uptime Monitor', fn: () => openMonForTunnel(id) },
       { sep: true },
+      { ic: 'health', lbl: fa ? 'مشخصات کامل (اینفو)' : 'Tunnel Info', fn: () => openTunnelInfoModal(tu.id) },
       { ic: 'health', lbl: fa ? 'سلامت و پینگ' : 'Health & Ping', fn: () => checkTunnelMetrics(tu.id, tu.name) },
       { ic: 'speed', lbl: fa ? 'تست سرعت' : 'Speedtest', fn: () => tunnelSpeedtest(tu.id) },
       { ic: 'status', lbl: fa ? 'وضعیت سرویس' : 'Service Status', fn: () => tunnelAction(tu.id, 'status') },
@@ -24388,6 +24571,7 @@ async function loadTunnels() {
 
         <div class="tun-card-actions">
           <span class="srv-vbtn-slot"><button type="button" class="srv-vbtn v-ghost" aria-label="${fa ? 'ریستارت' : 'Restart'}" onclick="event.stopPropagation(); tunnelAction(${tu.id}, 'restart')">${srvVBtnInner('restart', fa ? 'ریستارت' : 'Restart')}</button></span>
+          <span class="srv-vbtn-slot"><button type="button" class="srv-vbtn v-ghost" aria-label="${fa ? 'اینفو' : 'Info'}" onclick="event.stopPropagation(); openTunnelInfoModal(${tu.id})">${srvVBtnInner('info', fa ? 'اینفو' : 'Info')}</button></span>
           <span class="srv-vbtn-slot"><button type="button" class="srv-vbtn v-sky" aria-label="${fa ? 'ویرایش' : 'Edit'}" onclick="event.stopPropagation(); openEditTunnelModal(${tu.id})">${srvVBtnInner('edit', fa ? 'ویرایش' : 'Edit')}</button></span>
           <span class="srv-vbtn-slot"><button type="button" class="srv-vbtn v-ghost srv-dd-btn" aria-label="${fa ? 'ابزارها' : 'Tools'}" onclick="event.stopPropagation(); openTunDropdown(event, ${tu.id}, 'tools', this)">${srvVBtnInner('tools', fa ? 'ابزارها' : 'Tools')}</button></span>
           <span class="srv-vbtn-slot"><button type="button" class="srv-vbtn v-ghost srv-dd-btn" aria-label="${fa ? 'مدیریت' : 'Manage'}" onclick="event.stopPropagation(); openTunDropdown(event, ${tu.id}, 'manage', this)">${srvVBtnInner('gear', fa ? 'مدیریت' : 'Manage')}</button></span>
@@ -25235,12 +25419,64 @@ async function deployTunnel() {
 }
 
 async function tunnelSpeedtest(id) {
-  toast('Running real in-tunnel Speedtest (5s)...');
+  const fa = (typeof lang !== 'undefined' && lang === 'fa');
+  toast(fa ? 'در حال اجرای تست سرعت داخل تانل...' : 'Running real in-tunnel Speedtest...');
   $('tun-term-card').style.display = 'block';
-  $('tun-term-title').textContent = 'In-Tunnel Speedtest — Tunnel #' + id;
-  $('tun-term').textContent = 'Measuring RTT & 4-stream throughput directly through Tunnel #' + id + '...';
+  $('tun-term-title').textContent = (fa ? 'تست سرعت داخل تانل #' : 'In-Tunnel Speedtest — Tunnel #') + id;
+  let barBox = $('tun-spd-prog-box');
+  if (!barBox && $('tun-term')) {
+    barBox = document.createElement('div');
+    barBox.id = 'tun-spd-prog-box';
+    barBox.style.cssText = 'margin:0 0 10px;';
+    $('tun-term').parentNode.insertBefore(barBox, $('tun-term'));
+  }
+  if (barBox) {
+    barBox.style.display = 'block';
+    barBox.innerHTML = `<div class="mc-live-prog-box"><div class="mc-live-prog-head"><span class="mc-live-prog-lbl" id="tun-spd-lbl">${fa ? 'اتصال به سرورها...' : 'Connecting...'}</span><span id="tun-spd-pct" class="badge b-iran mono">5%</span></div><div class="mc-live-prog-track"><div class="mc-live-prog-fill is-busy" id="tun-spd-fill" style="width:5%;"></div></div></div><div id="tun-spd-tiles"></div>`;
+  }
+  $('tun-term').textContent = fa ? 'در حال سنجش پینگ، سرعت دانلود و آپلود...' : 'Measuring RTT, download & upload throughput...';
+  let pct = 5;
+  const stgs = fa
+    ? [[0, 'اتصال به سرورها و آماده‌سازی مسیر ایزوله...'], [25, 'سنجش پینگ (RTT) رفت‌وبرگشت...'], [48, 'در حال تست سرعت دانلود (۶ استریم)...'], [75, 'در حال تست سرعت آپلود (۴ استریم)...'], [90, 'جمع‌بندی و محاسبه نهایی نتایج...']]
+    : [[0, 'Connecting & preparing isolated test channel...'], [25, 'Measuring end-to-end RTT...'], [48, 'Testing Download speed (6 streams)...'], [75, 'Testing Upload speed (4 streams)...'], [90, 'Finalizing results...']];
+  const tm = setInterval(() => {
+    pct = Math.min(94, pct + (pct < 40 ? 3.2 : (pct < 78 ? 1.8 : 0.5)));
+    let lbl = stgs[0][1];
+    stgs.forEach(([p, t]) => { if (pct >= p) lbl = t; });
+    if ($('tun-spd-fill')) $('tun-spd-fill').style.width = Math.round(pct) + '%';
+    if ($('tun-spd-pct')) $('tun-spd-pct').textContent = Math.round(pct) + '%';
+    if ($('tun-spd-lbl')) $('tun-spd-lbl').textContent = lbl;
+  }, 300);
   const r = await api('api/tunnels/' + id + '/speedtest', 'POST');
-  $('tun-term').textContent = r.output || r.error || 'Done.';
+  clearInterval(tm);
+  const ok = !!(r && r.ok);
+  const raw = (r && (r.output || r.error)) || 'Done.';
+  if ($('tun-spd-fill')) {
+    $('tun-spd-fill').style.width = '100%';
+    $('tun-spd-fill').className = 'mc-live-prog-fill ' + (ok ? 'is-ok' : 'is-err');
+  }
+  if ($('tun-spd-pct')) {
+    $('tun-spd-pct').textContent = '100%';
+    $('tun-spd-pct').className = 'badge ' + (ok ? 'b-ok' : 'b-foreign') + ' mono';
+  }
+  if ($('tun-spd-lbl')) {
+    $('tun-spd-lbl').textContent = ok ? (fa ? '✔ تست سرعت با موفقیت تکمیل شد' : '✔ Speedtest Completed') : (fa ? '✖ خطا در تست سرعت' : '✖ Speedtest Failed');
+    $('tun-spd-lbl').style.color = ok ? 'var(--green, #10b981)' : 'var(--red, #ef4444)';
+  }
+  const mDl = String(raw).match(/Download[^:]*:\s*([0-9]+(?:\.[0-9]+)?)\s*Mbps/i);
+  const mUl = String(raw).match(/Upload[^:]*:\s*([0-9]+(?:\.[0-9]+)?)\s*Mbps/i);
+  const mTh = String(raw).match(/Throughput[^:]*:\s*([0-9]+(?:\.[0-9]+)?)\s*Mbps/i);
+  const mRtt = String(raw).match(/RTT[^:]*:\s*([0-9]+(?:\.[0-9]+)?(?:\s*ms)?\s*\/\s*[0-9]+(?:\.[0-9]+)?(?:\s*ms)?(?:\s*\/\s*[0-9]+(?:\.[0-9]+)?(?:\s*ms)?)?)/i);
+  const dlV = mDl ? Number(mDl[1]) : (mTh ? Number(mTh[1]) : null);
+  const ulV = mUl ? Number(mUl[1]) : null;
+  if ($('tun-spd-tiles') && (dlV !== null || ulV !== null || mRtt)) {
+    $('tun-spd-tiles').innerHTML = `<div class="mc-spd-grid">
+      <div class="mc-spd-tile" style="--tile-col:#10b981;"><small>${fa ? 'دانلود (خارج ← ایران)' : 'Download'}</small><strong class="mono" style="color:#10b981;">${dlV !== null ? dlV.toFixed(1) + ' Mbps' : '—'}</strong></div>
+      <div class="mc-spd-tile" style="--tile-col:var(--accent);"><small>${fa ? 'آپلود (ایران ← خارج)' : 'Upload'}</small><strong class="mono" style="color:var(--accent);">${ulV !== null ? ulV.toFixed(1) + ' Mbps' : '—'}</strong></div>
+      <div class="mc-spd-tile" style="--tile-col:#f59e0b;"><small>RTT</small><strong class="mono">${esc(mRtt ? mRtt[1].trim() : '—')}</strong></div>
+    </div>`;
+  }
+  $('tun-term').textContent = raw;
 }
 
 async function tunnelAction(id, action) {
@@ -45270,10 +45506,33 @@ async function testEditedTunnelProtocol() {
     btn.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-6.219-8.56"/></svg><span>${fa ? 'در حال تست...' : 'Testing...'}</span>`;
   }
 
+  let teProgPct = 6;
+  let teProgMax = 46;
+  let teProgLbl = fa ? `مرحله ۱/۲: در حال تست پینگ (${protoLbl})...` : `Stage 1/2: Testing ping (${protoLbl})...`;
+  let teProgState = '';
+  const updateTeBar = () => {
+    const cl = Math.max(0, Math.min(100, Math.round(teProgPct)));
+    const f = $('te-tprog-fill'), pc = $('te-tprog-pct'), lb = $('te-tprog-lbl');
+    if (f) {
+      f.style.width = cl + '%';
+      f.className = 'mc-live-prog-fill ' + (teProgState === 'ok' ? 'is-ok' : (teProgState === 'err' ? 'is-err' : 'is-busy'));
+    }
+    if (pc) pc.textContent = cl + '%';
+    if (lb) lb.textContent = teProgLbl;
+  };
   const render2Lines = (pState, pTxt, pBadge, sState, sTxt, sBadge, boxState) => {
     if (!box) return;
+    const cl = Math.max(0, Math.min(100, Math.round(teProgPct)));
+    const fCls = teProgState === 'ok' ? 'is-ok' : (teProgState === 'err' ? 'is-err' : 'is-busy');
     box.className = 'te-test-res show is-2line ' + (boxState || 'is-run');
     box.innerHTML = `
+      <div class="te-tprog-wrap">
+        <div class="te-tprog-head">
+          <span id="te-tprog-lbl">${esc(teProgLbl)}</span>
+          <span id="te-tprog-pct" class="mono">${cl}%</span>
+        </div>
+        <div class="mc-live-prog-track"><div id="te-tprog-fill" class="mc-live-prog-fill ${fCls}" style="width:${cl}%;"></div></div>
+      </div>
       <div class="te-trow ${pState}">
         <span class="te-trow-l">${pTxt}</span>
         ${pBadge || ''}
@@ -45294,6 +45553,13 @@ async function testEditedTunnelProtocol() {
     `<span class="badge mono" style="opacity:.7;">${fa ? 'در انتظار پینگ...' : 'Waiting for ping...'}</span>`,
     'is-run'
   );
+  const teProgTmr = setInterval(() => {
+    if (teProgState) return;
+    if (teProgPct < teProgMax) {
+      teProgPct = Math.min(teProgMax, teProgPct + (teProgMax <= 50 ? 2.8 : 2.1));
+      updateTeBar();
+    }
+  }, 260);
 
   try {
     const _epTst = (typeof getTeEndpointPayload === 'function') ? getTeEndpointPayload() : {};
@@ -45308,7 +45574,9 @@ async function testEditedTunnelProtocol() {
           curPingState = 'st-ok';
           curPingTxt = `✔ ${fa ? `پینگ (${esc(protoLbl)})` : `Ping (${esc(protoLbl)})`}`;
           curPingBadge = `<span class="badge b-iran mono">${esc(ms)}</span>`;
-          // Immediately show Ping on Line 1 and start Speed on Line 2!
+          teProgPct = Math.max(teProgPct, 52);
+          teProgMax = 94;
+          teProgLbl = fa ? `مرحله ۲/۲: پینگ تایید شد (${ms}) — در حال تست سرعت...` : `Stage 2/2: Ping OK (${ms}) — measuring speed...`;
           render2Lines(
             curPingState, curPingTxt, curPingBadge,
             'st-run', `● ${fa ? 'سرعت داخل تانل (Speed)' : 'In-Tunnel Speed'}`,
@@ -45320,6 +45588,9 @@ async function testEditedTunnelProtocol() {
           curPingState = 'st-err';
           curPingTxt = `✖ ${fa ? 'پینگ ناموفق:' : 'Ping failed:'} ${esc(err)}`;
           curPingBadge = `<span class="badge b-foreign mono">FAIL</span>`;
+          teProgPct = 100;
+          teProgState = 'err';
+          teProgLbl = fa ? `✖ تست پینگ ${protoLbl} ناموفق بود` : `✖ Ping test failed for ${protoLbl}`;
           render2Lines(
             curPingState, curPingTxt, curPingBadge,
             'st-wait', `— ${fa ? 'سرعت داخل تانل (Speed)' : 'In-Tunnel Speed'}`,
@@ -45330,6 +45601,9 @@ async function testEditedTunnelProtocol() {
       } else if (ev.event === 'speed') {
         const spd = ev.speed_mbps || '';
         const spdVal = Number(ev.speed_val || 0);
+        teProgPct = 100;
+        teProgState = 'ok';
+        teProgLbl = fa ? `✔ تست پروتکل ${protoLbl} با موفقیت تکمیل شد` : `✔ Protocol test completed (${protoLbl})`;
         if (spd && spdVal > 0) {
           const spdCls = spdVal >= 50 ? 'b-ok' : (spdVal >= 15 ? 'b-warn' : 'b-foreign');
           const mbs = (spdVal / 8).toFixed(spdVal >= 80 ? 1 : 2);
@@ -45361,6 +45635,9 @@ async function testEditedTunnelProtocol() {
     }
   } catch (e) {
     const err = fa ? 'خطای شبکه هنگام تست پروتکل' : 'Network error during protocol test';
+    teProgPct = 100;
+    teProgState = 'err';
+    teProgLbl = fa ? '✖ خطای شبکه هنگام تست' : '✖ Network error';
     render2Lines(
       'st-err', `✖ ${esc(err)}`, '',
       'st-wait', `— ${fa ? 'سرعت داخل تانل (Speed)' : 'In-Tunnel Speed'}`,
@@ -45369,6 +45646,7 @@ async function testEditedTunnelProtocol() {
     );
     toast(err, true);
   } finally {
+    clearInterval(teProgTmr);
     if (btn) {
       btn.disabled = false;
       btn.classList.remove('is-busy');
@@ -47584,6 +47862,297 @@ async function downloadMasterCertZip() {
     toast('Certificate download error: ' + (e && e.message ? e.message : 'network error'), true);
   } finally {
     if (btn) { btn.disabled = false; btn.textContent = prevTxt; }
+  }
+}
+</script>
+
+
+<!-- v1.0.9.2 TUNNEL INFO MODAL -->
+<div class="modal-bg" id="tun-info-modal" style="z-index:1160;">
+  <div class="card modal-box" style="max-width:680px;">
+    <div class="toolbar" style="margin-bottom:12px;">
+      <h3 style="color:var(--accent); margin:0;" id="ti-m-title">ℹ Tunnel Info</h3>
+      <button type="button" class="btn btn-danger btn-sm" data-close="tun-info-modal">Close</button>
+    </div>
+    <div id="ti-m-body" style="max-height:66vh; overflow-y:auto;"></div>
+    <div class="toolbar" style="margin-top:12px; margin-bottom:0; gap:8px; flex-wrap:wrap;" id="ti-m-foot"></div>
+  </div>
+</div>
+
+<!-- v1.0.9.2 SEQUENTIAL REBUILD ALL TUNNELS + PORT ROTATION MODAL -->
+<div class="modal-bg" id="tun-rebuild-modal" style="z-index:1165;">
+  <div class="card modal-box" style="max-width:680px;">
+    <div class="toolbar" style="margin-bottom:10px;">
+      <h3 style="color:var(--accent); margin:0;" id="trb-m-title">↻ Sequential Rebuild All Tunnels</h3>
+      <button type="button" class="btn btn-danger btn-sm" data-close="tun-rebuild-modal">Close</button>
+    </div>
+    <div id="trb-m-body" style="max-height:66vh; overflow-y:auto;"></div>
+    <div class="toolbar" style="margin-top:12px; margin-bottom:0; gap:8px; justify-content:flex-end;" id="trb-m-foot"></div>
+  </div>
+</div>
+
+<script>
+/* ═════════ v1.0.9.2 MAIN THEME: TUNNEL INFO, SEQUENTIAL REBUILD + PORT ROTATION ═════════ */
+function mcFmtTunCreatedAt(ts) {
+  const fa = (typeof lang !== 'undefined' && lang === 'fa');
+  const n = Number(ts) || 0;
+  if (n <= 0) return { abs: fa ? 'نامشخص' : 'Unknown', rel: '' };
+  const ms = n > 1e12 ? n : n * 1000;
+  const d = new Date(ms);
+  if (isNaN(d.getTime())) return { abs: fa ? 'نامشخص' : 'Unknown', rel: '' };
+  let abs = '';
+  try {
+    abs = d.toLocaleString(fa ? 'fa-IR' : 'en-GB', {
+      year: 'numeric', month: '2-digit', day: '2-digit',
+      hour: '2-digit', minute: '2-digit', hour12: false
+    });
+  } catch (e) { abs = d.toISOString().replace('T', ' ').slice(0, 16); }
+  const diffSec = Math.max(0, Math.floor((Date.now() - ms) / 1000));
+  let rel = '';
+  if (diffSec < 60) rel = fa ? 'همین الان' : 'just now';
+  else if (diffSec < 3600) rel = fa ? `${Math.floor(diffSec / 60)} دقیقه پیش` : `${Math.floor(diffSec / 60)}m ago`;
+  else if (diffSec < 86400) {
+    const h = Math.floor(diffSec / 3600), m = Math.floor((diffSec % 3600) / 60);
+    rel = fa ? `${h} ساعت${m ? ' و ' + m + ' دقیقه' : ''} پیش` : `${h}h ${m}m ago`;
+  } else {
+    const days = Math.floor(diffSec / 86400), h = Math.floor((diffSec % 86400) / 3600);
+    rel = fa ? `${days} روز${h ? ' و ' + h + ' ساعت' : ''} پیش` : `${days}d ${h}h ago`;
+  }
+  return { abs, rel };
+}
+
+function mcFmtTunIPMode(eng, ipm) {
+  const fa = (typeof lang !== 'undefined' && lang === 'fa');
+  const e = String(eng || '').toLowerCase();
+  const m = String(ipm || '').toLowerCase();
+  if (e === 'ip6gre' && m !== '6to4') return { badge: 'IPv6 ⇄ IPv6', desc: fa ? 'IPv6 خالص' : 'Pure IPv6' };
+  switch (m) {
+    case 'v6': case '6to6': return { badge: 'IPv6 ⇄ IPv6', desc: fa ? 'هر دو سمت IPv6' : 'IPv6 both sides' };
+    case 'v64': return { badge: 'IPv6 → IPv4', desc: fa ? 'ایران IPv6 · خارج IPv4' : 'Iran v6 → Foreign v4' };
+    case 'v46': return { badge: 'IPv4 → IPv6', desc: fa ? 'ایران IPv4 · خارج IPv6' : 'Iran v4 → Foreign v6' };
+    case '6to4': return { badge: '6to4 (SIT)', desc: fa ? 'IPv6 روی بستر IPv4' : 'IPv6 over IPv4 SIT' };
+    case 'dual': return { badge: 'Dual-Stack', desc: fa ? 'هم‌زمان v4 و v6' : 'IPv4 & IPv6' };
+    default: return { badge: 'IPv4 ⇄ IPv4', desc: fa ? 'IPv4 مستقیم' : 'Direct IPv4' };
+  }
+}
+
+function mcCopyPlain(text, lbl) {
+  const fa = (typeof lang !== 'undefined' && lang === 'fa');
+  const val = String(text == null ? '' : text);
+  if (!val) return;
+  if (typeof mcCopyRaw === 'function') {
+    mcCopyRaw(val, () => toast((lbl || 'Text') + (fa ? ' کپی شد' : ' copied')), () => toast(val));
+  } else if (navigator.clipboard) {
+    navigator.clipboard.writeText(val).then(() => toast((lbl || 'Text') + (fa ? ' کپی شد' : ' copied'))).catch(() => toast(val));
+  } else {
+    toast(val);
+  }
+}
+
+function openTunnelInfoModal(id) {
+  const fa = (typeof lang !== 'undefined' && lang === 'fa');
+  const tu = (typeof TUNNELS !== 'undefined' ? TUNNELS : []).find(x => +x.id === +id);
+  if (!tu) return;
+  const eng = String(tu.engine || 'backhaul').toLowerCase();
+  const [rawTr, rawIpm] = String(tu.transport || '').split('@');
+  const tr = (rawTr || (['gre','ip6gre','ipip','vxlan','wireguard'].includes(eng) ? 'raw' : 'tcp')).toUpperCase();
+  const ipInfo = mcFmtTunIPMode(eng, rawIpm);
+  const lp = (typeof TUN_LIVE_PINGS !== 'undefined' ? TUN_LIVE_PINGS[String(tu.id)] : null) || null;
+  const isAct = tu.status === 'active';
+  const hasLive = !!(lp && typeof lp.connected === 'boolean');
+  const conn = isAct && (hasLive ? !!lp.connected : true);
+  let ex = {};
+  try { ex = tu.extra_json ? JSON.parse(tu.extra_json) : {}; } catch (e) {}
+
+  const irSrv = (typeof SERVERS !== 'undefined' ? SERVERS : []).find(x => +x.id === +tu.iran_server_id);
+  const frSrv = (typeof SERVERS !== 'undefined' ? SERVERS : []).find(x => +x.id === +tu.foreign_server_id);
+  const isKernel = ['gre','ip6gre','ipip','vxlan','wireguard'].includes(eng);
+  const canRot = ['backhaul','rathole','gost','paqet','vxlan','wireguard'].includes(eng) || (['gre','ipip'].includes(eng) && ex.kernel_encap === 'fou');
+  const created = mcFmtTunCreatedAt(tu.created_at);
+  const unitName = `mcontrol-tun-${tu.id}.service`;
+  const portItems = String(tu.ports || '').split(',').map(s => s.trim()).filter(Boolean);
+  const irIP = ex.iran_ip_override || (irSrv && (irSrv.ipv4 || irSrv.host)) || tu.iran_host || '—';
+  const frIP = ex.foreign_ip_override || (frSrv && (frSrv.ipv4 || frSrv.host)) || tu.foreign_host || '—';
+  const irV6 = (irSrv && irSrv.ipv6 && irSrv.ipv6 !== 'N/A') ? irSrv.ipv6 : (tu.iran_ipv6 || '');
+  const frV6 = (frSrv && frSrv.ipv6 && frSrv.ipv6 !== 'N/A') ? frSrv.ipv6 : (tu.foreign_ipv6 || '');
+  const tokStr = String(tu.token || '');
+  const tokMask = tokStr ? (tokStr.length > 8 ? tokStr.slice(0, 4) + '••••' + tokStr.slice(-4) : '••••••••') : '—';
+  const rxTxt = (lp && lp.rx_rate) ? lp.rx_rate : '0 B/s';
+  const txTxt = (lp && lp.tx_rate) ? lp.tx_rate : '0 B/s';
+  const irFl = typeof flagSVG === 'function' ? flagSVG((irSrv && irSrv.country_code) || 'IR') : '';
+  const frFl = typeof flagSVG === 'function' ? flagSVG((frSrv && frSrv.country_code) || '') : '';
+
+  const extraRows = [];
+  if (ex.preset) extraRows.push([fa ? 'پروفایل عملکرد' : 'Preset', `<span class="badge b-iran mono">${esc(ex.preset)}</span>`]);
+  if (ex.sni) extraRows.push(['SNI', `<span class="mono">${esc(ex.sni)}</span>`]);
+  if (ex.utls_fingerprint) extraRows.push(['uTLS', `<span class="mono">${esc(ex.utls_fingerprint)}</span>`]);
+  if (ex.tls_fragment === true) extraRows.push(['TLS Fragment', `<span class="badge b-ok">ON</span>`]);
+  if (ex.edge_ip) extraRows.push(['Edge IP', `<span class="mono">${esc(ex.edge_ip)}</span>`]);
+  if (ex.xhttp_path) extraRows.push(['XHTTP Path', `<span class="mono">${esc(ex.xhttp_path)} (${esc(ex.xhttp_mode || 'auto')})</span>`]);
+  if (ex.kcp_mode) extraRows.push(['KCP', `<span class="mono">${esc(ex.kcp_mode)} / ${esc(ex.kcp_crypt || 'aes')}</span>`]);
+  if (ex.mtu) extraRows.push(['MTU', `<span class="mono">${esc(ex.mtu)} bytes</span>`]);
+  if (ex.kernel_encap) extraRows.push([fa ? 'کپسوله‌سازی' : 'Encap', `<span class="mono">${esc(String(ex.kernel_encap).toUpperCase())}</span>`]);
+  if (ex.kernel_ipsec) extraRows.push(['IPsec', `<span class="badge b-warn mono">${esc(ex.kernel_ipsec)}</span>`]);
+  if (ex.rate_limit_mbps) extraRows.push([fa ? 'محدودیت سرعت' : 'Rate Limit', `<span class="mono">${esc(ex.rate_limit_mbps)} Mbps</span>`]);
+  if (tu.lb_mode && tu.lb_mode !== 'none') extraRows.push(['LB Mode', `<span class="mono">${esc(tu.lb_mode)}</span>`]);
+  if (tu.vip_targets) extraRows.push(['VIP Targets', `<span class="mono">${esc(tu.vip_targets)}</span>`]);
+
+  if ($('ti-m-title')) $('ti-m-title').textContent = (fa ? 'ℹ مشخصات کامل تانل — ' : 'ℹ Tunnel Info — ') + tu.name;
+  if ($('ti-m-body')) $('ti-m-body').innerHTML = `
+    <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-bottom:11px;">
+      <div class="flexw" style="gap:6px;align-items:center;">
+        <span class="badge mono">#${tu.id}</span>
+        <strong>${esc(tu.name)}</strong>
+        <span class="badge ${isAct ? (hasLive ? (conn ? 'b-ok' : 'b-foreign') : 'b-warn') : ''}">${esc(!isAct ? String(tu.status || 'STOPPED').toUpperCase() : (hasLive ? (conn ? 'CONNECTED' : 'DOWN') : 'CHECKING'))}</span>
+        ${ex.smart_tunnel ? '<span class="badge b-ok">✦ SMART</span>' : ''}
+      </div>
+      <span class="mono" style="font-size:.72rem;color:var(--muted);cursor:pointer;" onclick="mcCopyPlain('${esc(unitName)}','Unit')">${esc(unitName)}</span>
+    </div>
+    <div class="mc-info-sec">
+      <div class="mc-info-sec-h">${fa ? 'مشخصات پایه و زمان ساخت' : 'Identity & Creation Time'}</div>
+      <div class="mc-info-grid">
+        <div class="mc-info-kv"><div class="mc-info-k">${fa ? 'زمان ساخت' : 'Created At'}</div><div class="mc-info-v"><span class="mono">${esc(created.abs)}</span>${created.rel ? `<span class="badge">${esc(created.rel)}</span>` : ''}</div></div>
+        <div class="mc-info-kv"><div class="mc-info-k">${fa ? 'آپتایم سرویس' : 'Uptime'}</div><div class="mc-info-v mono" style="color:var(--green,#10b981);">${esc((lp && lp.uptime) || '—')}</div></div>
+        <div class="mc-info-kv"><div class="mc-info-k">${fa ? 'نوع تانل' : 'Type'}</div><div class="mc-info-v"><span class="badge b-iran mono">${esc(eng.toUpperCase())}</span><span class="badge mono">${esc(tr)}</span><span style="font-size:.71rem;color:var(--muted);">${esc(tu.forwarder || 'internal')}</span></div></div>
+        <div class="mc-info-kv"><div class="mc-info-k">${fa ? 'نوع آیپی' : 'IP Mode'}</div><div class="mc-info-v"><span class="badge b-ok mono">${esc(ipInfo.badge)}</span><span style="font-size:.71rem;color:var(--muted);">${esc(ipInfo.desc)}</span></div></div>
+      </div>
+    </div>
+    <div class="mc-info-sec">
+      <div class="mc-info-sec-h">${fa ? 'پورت‌ها و توکن' : 'Ports & Token'}</div>
+      <div class="mc-info-grid">
+        <div class="mc-info-kv"><div class="mc-info-k">${fa ? 'پورت کنترل تانل' : 'Control Port'}</div><div class="mc-info-v">${tu.tunnel_port ? `<span class="badge b-iran mono" style="cursor:pointer;" onclick="mcCopyPlain('${tu.tunnel_port}','Control Port')">:${tu.tunnel_port}</span>` : (fa ? 'ندارد (کرنل L3)' : 'N/A (Kernel L3)')}</div></div>
+        <div class="mc-info-kv"><div class="mc-info-k">${fa ? 'توکن' : 'Token'}</div><div class="mc-info-v"><span class="mono" id="mci-tok" data-raw="${esc(tokStr)}" data-sh="0">${esc(tokMask)}</span>${tokStr ? `<button type="button" class="btn btn-ghost btn-sm" style="padding:2px 6px;" onclick="const e=$('mci-tok');const s=e.dataset.sh==='1';e.textContent=s?'${esc(tokMask)}':e.dataset.raw;e.dataset.sh=s?'0':'1';">👁</button><button type="button" class="btn btn-ghost btn-sm" style="padding:2px 6px;" onclick="mcCopyPlain($('mci-tok').dataset.raw,'Token')">📋</button>` : ''}</div></div>
+        <div class="mc-info-kv full">
+          <div style="display:flex;justify-content:space-between;align-items:center;"><span class="mc-info-k">${fa ? `پورت‌های فورواردشده (${portItems.length})` : `Forwarded Ports (${portItems.length})`}</span>${tu.ports ? `<button type="button" class="btn btn-ghost btn-sm" style="padding:2px 8px;" onclick="mcCopyPlain('${esc(tu.ports)}','Ports')">📋 ${fa ? 'کپی همه' : 'Copy All'}</button>` : ''}</div>
+          <div class="mc-port-chips">${portItems.map(p => `<span class="mc-port-chip mono">${esc(p)}</span>`).join('') || '—'}</div>
+        </div>
+      </div>
+    </div>
+    <div class="mc-info-sec">
+      <div class="mc-info-sec-h">${fa ? 'سرورهای مبدا / مقصد و تله‌متری' : 'Endpoints & Live Telemetry'}</div>
+      <div class="mc-info-grid">
+        <div class="mc-info-kv"><div class="mc-info-k">${fa ? 'ایران (ورودی)' : 'Iran (Entry)'}</div><div class="mc-info-v">${irFl}<span>${esc(tu.iran_name || ('#' + tu.iran_server_id))}</span></div><div class="mono" style="font-size:.72rem;cursor:pointer;" onclick="mcCopyPlain('${esc(irIP)}','Iran IP')">v4: ${esc(irIP)}</div>${irV6 ? `<div class="mono" style="font-size:.69rem;color:var(--muted);">v6: ${esc(irV6)}</div>` : ''}</div>
+        <div class="mc-info-kv"><div class="mc-info-k">${fa ? 'خارج (مقصد)' : 'Foreign (Exit)'}</div><div class="mc-info-v">${frFl}<span>${esc(tu.foreign_name || ('#' + tu.foreign_server_id))}</span></div><div class="mono" style="font-size:.72rem;cursor:pointer;" onclick="mcCopyPlain('${esc(frIP)}','Foreign IP')">v4: ${esc(frIP)}</div>${frV6 ? `<div class="mono" style="font-size:.69rem;color:var(--muted);">v6: ${esc(frV6)}</div>` : ''}</div>
+        <div class="mc-info-kv"><div class="mc-info-k">RTT / Ping</div><div class="mc-info-v mono" style="color:${conn ? 'var(--green,#10b981)' : 'var(--red,#ef4444)'};">${esc((lp && lp.ping_ms) || '—')}</div></div>
+        <div class="mc-info-kv"><div class="mc-info-k">${fa ? 'سرعت و حجم مصرفی' : 'Speed / Total Traffic'}</div><div class="mc-info-v mono">↓ ${esc(rxTxt)} · ↑ ${esc(txTxt)} · Σ ${esc((lp && lp.total_traffic) || '0 B')}</div></div>
+        ${isKernel ? `<div class="mc-info-kv"><div class="mc-info-k">${fa ? 'اینترفیس' : 'Interface'}</div><div class="mc-info-v mono">mctun${tu.id}</div></div><div class="mc-info-kv"><div class="mc-info-k">${fa ? 'ساب‌نت' : 'Subnet'}</div><div class="mc-info-v mono">${tu.subnet ? esc(tu.subnet) + '.1 ⇄ ' + esc(tu.subnet) + '.2/30' : '—'}</div></div>` : ''}
+      </div>
+    </div>
+    ${extraRows.length ? `<div class="mc-info-sec"><div class="mc-info-sec-h">${fa ? 'تنظیمات تخصصی' : 'Advanced Settings'}</div><div class="mc-info-grid">${extraRows.map(([k, v]) => `<div class="mc-info-kv"><div class="mc-info-k">${esc(k)}</div><div class="mc-info-v">${v}</div></div>`).join('')}</div></div>` : ''}
+    ${tu.last_error ? `<div class="badge b-foreign" style="width:100%;padding:8px 11px;white-space:normal;">✖ ${esc(tu.last_error)}</div>` : ''}
+  `;
+  if ($('ti-m-foot')) $('ti-m-foot').innerHTML = `
+    <div class="flexw" style="gap:6px;">
+      <button type="button" class="btn btn-ok btn-sm" onclick="rebuildSingleTunnelMain(${tu.id}, ${canRot ? 'true' : 'false'})">↻ ${fa ? (canRot ? 'ریبیلد + تغییر پورت' : 'ریبیلد تانل') : (canRot ? 'Rebuild + Rotate Port' : 'Rebuild')}</button>
+      <button type="button" class="btn btn-ghost btn-sm" onclick="copyTunnelInfoSummaryMain(${tu.id})">📋 ${fa ? 'کپی خلاصه' : 'Copy Summary'}</button>
+      <button type="button" class="btn btn-sky btn-sm" onclick="closeModal('tun-info-modal'); openEditTunnelModal(${tu.id})">✎ ${fa ? 'ویرایش' : 'Edit'}</button>
+    </div>
+    <button type="button" class="btn btn-ghost btn-sm" onclick="closeModal('tun-info-modal')">${fa ? 'بستن' : 'Close'}</button>
+  `;
+  openModal('tun-info-modal');
+}
+
+function copyTunnelInfoSummaryMain(id) {
+  const tu = (typeof TUNNELS !== 'undefined' ? TUNNELS : []).find(x => +x.id === +id);
+  if (!tu) return;
+  const [rawTr, rawIpm] = String(tu.transport || '').split('@');
+  const ipInfo = mcFmtTunIPMode(tu.engine, rawIpm);
+  const created = mcFmtTunCreatedAt(tu.created_at);
+  const lp = (typeof TUN_LIVE_PINGS !== 'undefined' ? TUN_LIVE_PINGS[String(tu.id)] : null) || {};
+  mcCopyPlain([
+    `Tunnel: ${tu.name} (#${tu.id})`,
+    `Engine: ${String(tu.engine || '').toUpperCase()} / ${(rawTr || 'raw').toUpperCase()}`,
+    `IP Mode: ${ipInfo.badge}`,
+    `Route: ${tu.iran_name || tu.iran_host} <-> ${tu.foreign_name || tu.foreign_host}`,
+    `Control Port: ${tu.tunnel_port || 'N/A'}`,
+    `Ports: ${tu.ports || '—'}`,
+    `Created: ${created.abs}${created.rel ? ' (' + created.rel + ')' : ''}`,
+    `Ping/Traffic: ${lp.ping_ms || '—'} | ${lp.total_traffic || '0 B'} | Uptime: ${lp.uptime || '—'}`
+  ].join('\n'), 'Summary');
+}
+
+async function rebuildSingleTunnelMain(id, rotatePort) {
+  const fa = (typeof lang !== 'undefined' && lang === 'fa');
+  toast(fa ? '⏳ در حال بازسازی تانل و تغییر پورت...' : '⏳ Rebuilding tunnel...');
+  const r = await api('api/tunnels/' + id + '/rebuild', 'POST', { rotate_port: !!rotatePort });
+  if (r && r.ok) {
+    toast(r.rotated ? (fa ? `✔ بازسازی شد · پورت کنترل: ${r.old_port} → ${r.new_port}` : `✔ Rebuilt · :${r.old_port} → :${r.new_port}`) : (r.message || '✔ Rebuilt'));
+    if (typeof loadTunnels === 'function') await loadTunnels();
+    if ($('tun-info-modal') && $('tun-info-modal').classList.contains('active')) openTunnelInfoModal(id);
+  } else {
+    toast((r && r.error) || 'Rebuild failed', true);
+  }
+}
+
+let _mcMainSeqRbRunning = false;
+function openRebuildAllTunnelsModal() {
+  const fa = (typeof lang !== 'undefined' && lang === 'fa');
+  const targets = (typeof TUNNELS !== 'undefined' ? TUNNELS : []).filter(tu => tu.status === 'active').slice().sort((a, b) => (+a.id || 0) - (+b.id || 0));
+  if (!targets.length) { toast(fa ? 'هیچ تانل فعالی وجود ندارد' : 'No active tunnels found', true); return; }
+  if ($('trb-m-title')) $('trb-m-title').textContent = fa ? '↻ بازسازی ترتیبی همه تانل‌ها + تغییر پورت' : '↻ Sequential Rebuild All + Port Rotation';
+  if ($('trb-m-body')) $('trb-m-body').innerHTML = `
+    <div class="hint" style="margin-bottom:10px;line-height:1.6;">${fa ? `تعداد <b>${targets.length} تانل فعال</b> به‌صورت <b>ترتیبی (دانه به دانه)</b> بازسازی می‌شوند و در صورت فعال بودن گزینه زیر، پورت کنترل هر تانل هم تغییر می‌کند.` : `<b>${targets.length} active tunnel(s)</b> will be rebuilt one by one in order, optionally rotating each control port.`}</div>
+    <label class="check" style="margin-bottom:10px;font-size:.79rem;font-weight:700;"><input type="checkbox" id="mtrb-rot-chk" checked><span>🎲 ${fa ? 'تغییر خودکار پورت کنترل هر تانل هنگام بازسازی' : 'Rotate each tunnel control port during rebuild'}</span></label>
+    <div id="mtrb-prog-wrap" class="mc-live-prog-box" style="display:none;">
+      <div class="mc-live-prog-head"><span class="mc-live-prog-lbl" id="mtrb-prog-lbl">0 / ${targets.length}</span><span class="badge b-iran mono" id="mtrb-prog-pct">0%</span></div>
+      <div class="mc-live-prog-track"><div class="mc-live-prog-fill is-busy" id="mtrb-prog-fill"></div></div>
+    </div>
+    <div class="mc-rb-list">${targets.map((tu, i) => `
+      <div class="mc-rb-row" id="mtrb-row-${tu.id}">
+        <div style="min-width:0;"><span class="mono" style="color:var(--muted);margin-inline-end:6px;">#${i + 1}</span><strong>${esc(tu.name)}</strong> <span class="badge b-iran mono">${esc(String(tu.engine || '').toUpperCase())}</span> ${tu.tunnel_port ? `<span class="mono" style="font-size:.71rem;color:var(--muted);">:${tu.tunnel_port}</span>` : ''}</div>
+        <span class="mono" id="mtrb-st-${tu.id}" style="font-size:.73rem;color:var(--muted);">${fa ? 'در صف انتظار' : 'Pending'}</span>
+      </div>`).join('')}</div>`;
+  if ($('trb-m-foot')) $('trb-m-foot').innerHTML = `
+    <button type="button" class="btn btn-sky btn-sm" id="mtrb-go-btn" onclick="runSeqRebuildMain()">↻ ${fa ? 'شروع بازسازی ترتیبی' : 'Start Sequential Rebuild'}</button>
+    <button type="button" class="btn btn-ghost btn-sm" onclick="closeModal('tun-rebuild-modal')">${fa ? 'بستن' : 'Close'}</button>`;
+  openModal('tun-rebuild-modal');
+}
+
+async function runSeqRebuildMain() {
+  if (_mcMainSeqRbRunning) return;
+  const fa = (typeof lang !== 'undefined' && lang === 'fa');
+  const targets = (typeof TUNNELS !== 'undefined' ? TUNNELS : []).filter(tu => tu.status === 'active').slice().sort((a, b) => (+a.id || 0) - (+b.id || 0));
+  if (!targets.length) return;
+  _mcMainSeqRbRunning = true;
+  const rotate = $('mtrb-rot-chk') ? !!$('mtrb-rot-chk').checked : true;
+  if ($('mtrb-rot-chk')) $('mtrb-rot-chk').disabled = true;
+  if ($('mtrb-go-btn')) $('mtrb-go-btn').disabled = true;
+  if ($('mtrb-prog-wrap')) $('mtrb-prog-wrap').style.display = 'block';
+  let okCnt = 0, failCnt = 0;
+  try {
+    for (let i = 0; i < targets.length; i++) {
+      const tu = targets[i], row = $('mtrb-row-' + tu.id), st = $('mtrb-st-' + tu.id);
+      if (row) { row.classList.remove('is-ok', 'is-err'); row.classList.add('is-run'); row.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }
+      if (st) { st.style.color = 'var(--accent)'; st.textContent = fa ? '⏳ در حال بازسازی...' : '⏳ Rebuilding...'; }
+      if ($('mtrb-prog-lbl')) $('mtrb-prog-lbl').textContent = `${i + 1} / ${targets.length} — ${tu.name}`;
+      const p0 = Math.round((i / targets.length) * 100);
+      if ($('mtrb-prog-pct')) $('mtrb-prog-pct').textContent = p0 + '%';
+      if ($('mtrb-prog-fill')) $('mtrb-prog-fill').style.width = p0 + '%';
+
+      const r = await api('api/tunnels/' + tu.id + '/rebuild', 'POST', { rotate_port: rotate });
+      if (row) row.classList.remove('is-run');
+      if (r && r.ok) {
+        okCnt++;
+        if (row) row.classList.add('is-ok');
+        if (st) { st.style.color = 'var(--green,#10b981)'; st.textContent = r.rotated ? `✔ :${r.old_port} → :${r.new_port}` : (fa ? '✔ بازسازی شد' : '✔ Rebuilt'); }
+        if (r.new_port) tu.tunnel_port = r.new_port;
+      } else {
+        failCnt++;
+        if (row) row.classList.add('is-err');
+        if (st) { st.style.color = 'var(--red,#ef4444)'; st.textContent = '✖ ' + String((r && r.error) || 'Failed').slice(0, 55); }
+      }
+      const p1 = Math.round(((i + 1) / targets.length) * 100);
+      if ($('mtrb-prog-pct')) $('mtrb-prog-pct').textContent = p1 + '%';
+      if ($('mtrb-prog-fill')) $('mtrb-prog-fill').style.width = p1 + '%';
+    }
+    if ($('mtrb-prog-fill')) $('mtrb-prog-fill').className = 'mc-live-prog-fill ' + (failCnt ? 'is-err' : 'is-ok');
+    if ($('mtrb-prog-lbl')) $('mtrb-prog-lbl').textContent = fa ? `پایان: ${okCnt} موفق${failCnt ? ` · ${failCnt} ناموفق` : ''}` : `Done: ${okCnt} OK${failCnt ? ` · ${failCnt} failed` : ''}`;
+    toast(fa ? `✔ بازسازی ترتیبی کامل شد (${okCnt}/${targets.length})` : `✔ Sequential rebuild finished (${okCnt}/${targets.length})`, !!failCnt);
+    if (typeof loadTunnels === 'function') await loadTunnels();
+  } finally {
+    _mcMainSeqRbRunning = false;
+    if ($('mtrb-rot-chk')) $('mtrb-rot-chk').disabled = false;
+    if ($('mtrb-go-btn')) { $('mtrb-go-btn').disabled = false; $('mtrb-go-btn').textContent = fa ? '↻ اجرای مجدد' : '↻ Run Again'; }
   }
 }
 </script>
