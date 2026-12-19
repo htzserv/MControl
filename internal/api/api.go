@@ -4510,12 +4510,17 @@ func (h *Handler) runOnServer(srv *db.Server, cmd string, timeout time.Duration)
 }
 
 func (h *Handler) handleLogout(w http.ResponseWriter, r *http.Request) {
-	user := r.Header.Get("X-MC-User")
-	if user != "" {
-		if strings.HasPrefix(user, "viewer:") || strings.HasPrefix(user, "operator:") {
-			h.bumpViewerTokenVersion()
-		} else {
-			_ = h.store.BumpTokenVersion(user)
+	// v1.0.8.6: Per-device logout — do NOT globally bump token_version on normal sign-out,
+	// so signing out on one device never kicks out other logged-in devices or locks PWA clients.
+	// (Changing password or explicit "revoke all sessions" still invalidates all tokens.)
+	if r.URL.Query().Get("all") == "1" {
+		user := r.Header.Get("X-MC-User")
+		if user != "" {
+			if strings.HasPrefix(user, "viewer:") || strings.HasPrefix(user, "operator:") {
+				h.bumpViewerTokenVersion()
+			} else {
+				_ = h.store.BumpTokenVersion(user)
+			}
 		}
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"ok": true})

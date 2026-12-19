@@ -2,11 +2,12 @@
 <html lang="fa" dir="rtl" data-theme="dark">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-  <meta name="theme-color" content="#0b1020">
+  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
+  <meta name="theme-color" id="meta-tc" content="#0b1020">
   <title>MControl — داشبورد</title>
+  <link rel="manifest" href="./manifest.json">
   <link rel="icon" type="image/svg+xml" href="./favicon.svg">
-  <link rel="icon" type="image/png" href="./favicon.png">
+  <link rel="icon" type="image/png" href="./icon-192.png">
   <link rel="apple-touch-icon" href="./apple-touch-icon.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -36,11 +37,11 @@
     </defs>
   </svg>
 
-  <!-- ════════════════════ LOGIN SCREEN (MBot Card + Animated MControl Signature Logo) ════════════════════ -->
+  <!-- ════════════════════ LOGIN SCREEN (EXACT MBOT CARD + ANIMATED MCONTROL LOGO) ════════════════════ -->
   <section id="tx-login" class="tx-login">
     <div class="tx-login-card">
       <div class="tx-login-top-tools">
-        <span class="tx-pill ok mono" id="lg-ui-badge">v1.0.8.5</span>
+        <span class="tx-pill ok mono" id="lg-ui-badge">v1.0.8.7</span>
         <div class="tx-row" style="gap:6px;">
           <button type="button" class="tx-ico-btn" id="lg-lang-btn" onclick="toggleLang()" title="FA / EN">FA</button>
           <button type="button" class="tx-ico-btn" id="lg-theme-btn" onclick="toggleTheme()" title="Theme"></button>
@@ -95,9 +96,9 @@
     </div>
   </section>
 
-  <!-- ════════════════════ APP SHELL (EXACT MBOT UI ARCHITECTURE) ════════════════════ -->
+  <!-- ════════════════════ APP SHELL (1:1 EXACT MBOT UI CLONE — RIGHT-SIDE SIDEBAR) ════════════════════ -->
   <div id="tx-app" class="tx-app hidden">
-    <!-- Right-Side Collapsible Sidebar (RTL Start Edge) -->
+    <!-- Fixed Right-Side Sidebar (Exact MBot Shell) -->
     <aside id="tx-rail" class="tx-rail" aria-label="Primary Navigation">
       <div class="rail-top-row">
         <div class="brand-row" onclick="goView('dashboard')" style="cursor:pointer; min-width:0; margin:0;">
@@ -110,7 +111,7 @@
           <div class="tx-brand-txt" style="min-width:0;">
             <div class="tx-brand-title" id="app-panel-name">MControl</div>
             <div class="tx-brand-meta-row">
-              <span class="mono" id="app-ui-tag">v1.0.8.5</span>
+              <span class="mono" id="app-ui-tag">v1.0.8.7</span>
               <span class="tx-role-badge" id="app-role-badge">مستر</span>
             </div>
           </div>
@@ -127,7 +128,7 @@
       </div>
     </aside>
 
-    <!-- Main Content Column -->
+    <!-- Main Content Column (Left of Right-Side Rail) -->
     <div class="tx-main-wrap">
       <header class="tx-topbar">
         <div class="tx-top-l">
@@ -137,19 +138,20 @@
         </div>
 
         <div class="tx-top-r">
-          <button type="button" class="ver-bubble" id="top-ver-bubble" onclick="goView('settings'); setTimeout(()=>{ if(typeof OPS_UI!=='undefined'){ OPS_UI.setTab='system'; renderCurrentView(); } }, 60);" title="نسخه و بروزرسانی MControl">
+          <button type="button" class="ver-bubble" id="top-ver-bubble" onclick="openUpdateModal()" title="مرکز بروزرسانی MControl">
             <span class="ver-ico-wrap">
-              <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5"/><path d="m5 12 7-7 7 7"/></svg>
+              <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5"/><path d="m5 12 7-7 7 7"/></svg>
             </span>
             <span class="ver-dot" id="top-ver-dot"></span>
-            <span class="mono" id="top-ver-lbl">v1.0.8.5</span>
+            <span class="mono" id="top-ver-lbl">v1.0.8.7</span>
             <span class="ver-upd-drawer" id="top-upd-drawer">
               <span style="opacity:.65">•</span>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5"/><path d="m5 12 7-7 7 7"/></svg>
               <span id="top-upd-txt">آپدیت</span>
             </span>
           </button>
 
-          <button type="button" class="tx-cmd-btn" onclick="openCmdK()" title="جستجوی سریع (Ctrl+K)">
+          <button type="button" class="tx-cmd-btn" onclick="openCmdK()" title="جستجوی سریع (Ctrl+K)" aria-label="جستجوی سریع">
             <span id="top-cmd-ico"></span>
             <span class="tx-kbd mono">⌘K</span>
           </button>
@@ -169,7 +171,7 @@
     <nav id="tx-bnav" class="tx-bnav" aria-label="Mobile Navigation"></nav>
   </div>
 
-  <!-- ════════════════════ OVERLAYS ════════════════════ -->
+  <!-- ════════════════════ OVERLAYS & EXACT MBOT UPDATE CENTER MODAL ════════════════════ -->
   <div id="tx-backdrop" class="tx-backdrop" onclick="closeOverlays()"></div>
 
   <aside id="tx-drawer" class="tx-drawer" aria-hidden="true">
@@ -191,6 +193,59 @@
       </div>
       <div id="md-body" class="tx-modal-body"></div>
       <div id="md-foot" class="tx-modal-foot hidden"></div>
+    </div>
+  </div>
+
+  <!-- Exact MBot Update Center Modal -->
+  <div id="update-modal" class="tx-modal-bg" onclick="if(event.target===this) closeUpdateModal()">
+    <div class="tx-modal-box" style="max-width:620px;">
+      <div class="tx-modal-hdr">
+        <div>
+          <div style="font-weight:800;font-size:15px;color:var(--accent);display:flex;align-items:center;gap:8px;">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5"/><path d="m5 12 7-7 7 7"/></svg>
+            <span id="updm-title">مرکز بروزرسانی MControl</span>
+          </div>
+          <div id="updm-sub" style="font-size:11.5px;color:var(--muted);margin-top:2px;">بررسی آخرین نسخه رسمی از گیت‌هاب / میرور یا نصب دستی با آپلود فایل باینری</div>
+        </div>
+        <button type="button" class="tx-btn bad sm" onclick="closeUpdateModal()">بستن</button>
+      </div>
+      <div class="tx-modal-body">
+        <div class="upd-kv"><span>نسخه نصب‌شده</span><span id="updm-cur" class="mono">v1.0.8.7</span></div>
+        <div class="upd-kv"><span>آخرین نسخه در دسترس</span><span id="updm-latest" class="mono">---</span></div>
+        <div class="upd-kv"><span>منبع دریافت آپدیت</span><span id="updm-src" class="mono">---</span></div>
+
+        <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin:14px 0 10px;">
+          <button type="button" class="tx-btn sm" id="updm-btn-chk" onclick="checkUpdatesModal(true)">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 2v6h-6"/><path d="M3 12a9 9 0 0 1 15-6.7L21 8"/><path d="M3 22v-6h6"/><path d="M21 12a9 9 0 0 1-15 6.7L3 16"/></svg>
+            <span>بررسی آپدیت جدید</span>
+          </button>
+          <button type="button" class="tx-btn sm pri" id="updm-btn-go" onclick="installUpdateFromModal()" disabled>
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+            <span id="updm-go-lbl">نصب بروزرسانی</span>
+          </button>
+          <button type="button" class="tx-btn sm" onclick="$('updm-up-wrap').classList.toggle('hidden')">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+            <span>آپلود دستی</span>
+          </button>
+        </div>
+
+        <div id="updm-up-wrap" class="hidden" style="margin:10px 0;padding:12px;border-radius:12px;background:var(--well);border:1px dashed var(--border-hi);">
+          <div style="font-size:12px;font-weight:700;margin-bottom:8px;">انتخاب فایل باینری یا ZIP بروزرسانی MControl:</div>
+          <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+            <input type="file" id="updm-file" class="tx-inp" style="flex:1;padding:6px 10px;">
+            <button type="button" class="tx-btn sm pri" onclick="uploadUpdateFromModal()">آپلود و نصب</button>
+          </div>
+        </div>
+
+        <div id="updm-prog-box" class="hidden" style="margin-top:12px;">
+          <div class="tx-between" style="font-size:12px;font-weight:700;">
+            <span id="updm-stage">در حال آماده‌سازی...</span>
+            <span id="updm-pct" class="mono">0%</span>
+          </div>
+          <div class="upd-bar-wrap"><div id="updm-bar" class="upd-bar-fill"></div></div>
+          <pre id="updm-term" class="upd-term"></pre>
+        </div>
+      </div>
     </div>
   </div>
 

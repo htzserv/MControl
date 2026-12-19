@@ -116,10 +116,30 @@ window.renderDashboardView = function (root) {
     <div class="tx-grid-asymm" style="margin-bottom:14px;">
       <div class="tx-card">
         <div class="tx-card-hdr">
-          <div class="tx-card-title">${ic('map', 16)}<span>${isFa() ? 'نقشه زنده تانل‌ها (کلیک برای جزئیات)' : 'Live Tunnel Topology Map'}</span></div>
-          <button type="button" class="tx-btn xs" onclick="goView('topology')">${isFa() ? 'نمای کامل و ماتریس' : 'Full Map & Matrix'}</button>
+          <div class="tx-card-title">${ic('link', 16)}<span>${isFa() ? 'وضعیت زنده تانل‌ها' : 'Live Tunnels Status'}</span><span class="tx-live-pulse"><span class="tx-dot ok pulse"></span>LIVE</span></div>
+          <button type="button" class="tx-btn xs" onclick="goView('tunnels')">${isFa() ? 'مدیریت تانل‌ها' : 'All Tunnels'}</button>
         </div>
-        <div class="tx-topo-box">${buildMiniTopologySVG(660, 220)}</div>
+        <div class="tx-tbl-wrap">
+          <table class="tx-tbl">
+            <thead><tr><th>${isFa() ? 'تانل' : 'Tunnel'}</th><th>${isFa() ? 'موتور' : 'Engine'}</th><th>RTT</th><th>RX / TX</th><th>${isFa() ? 'وضعیت' : 'Status'}</th></tr></thead>
+            <tbody>
+              ${(TX.tunnels || []).slice(0, 8).map(tu => {
+                const lp = TX.tunPings[String(tu.id)] || null;
+                const isAct = tu.status === 'active';
+                const conn = isAct && (!lp || lp.connected);
+                const rxTxt = (lp && lp.rx_rate) ? lp.rx_rate : (lp && lp.rx_bps ? fmtBytes(lp.rx_bps) + '/s' : '0 B/s');
+                const txTxt = (lp && lp.tx_rate) ? lp.tx_rate : (lp && lp.tx_bps ? fmtBytes(lp.tx_bps) + '/s' : '0 B/s');
+                return `<tr style="cursor:pointer;" onclick="goView('tunnels')">
+                  <td><b>${esc(tu.name)}</b></td>
+                  <td><span class="tx-pill sky mono">${esc(String(tu.engine || '').toUpperCase())}</span></td>
+                  <td class="mono" style="color:${conn ? 'var(--ok)' : 'var(--bad)'};">${esc((lp && lp.ping_ms) || '—')}</td>
+                  <td class="mono" style="font-size:0.72rem;white-space:nowrap;">↓${esc(rxTxt)} · ↑${esc(txTxt)}</td>
+                  <td><span class="tx-pill ${isAct ? (conn ? 'ok' : 'bad') : ''}">${isAct ? (conn ? 'CONNECTED' : 'DOWN') : 'STOPPED'}</span></td>
+                </tr>`;
+              }).join('') || `<tr><td colspan="5" style="text-align:center;color:var(--muted);padding:18px;">${isFa() ? 'تانلی ثبت نشده است' : 'No tunnels deployed yet'}</td></tr>`}
+            </tbody>
+          </table>
+        </div>
       </div>
 
       <div class="tx-card">
@@ -1230,7 +1250,7 @@ function buildTunnelsBodyHtml() {
         </div>
         <span class="mono" style="font-size:0.73rem; color:var(--text-2); font-weight:700;">↓ ${fmtBytes(gRx)}/s · ↑ ${fmtBytes(gTx)}/s</span>
       </div>
-      <div class="tx-grid-2">${items.map(tu => renderTunnelCard(tu)).join('')}</div>
+      <div class="tx-grid-2 ${items.length === 1 ? 'is-single' : ''}">${items.map(tu => renderTunnelCard(tu)).join('')}</div>
     </div>`;
   };
 
@@ -1307,7 +1327,7 @@ window.renderTunnelsView = function (root) {
         <div class="tx-sub">${isFa() ? 'پایش لحظه‌ای پینگ و ترافیک تانل‌ها، دسته‌بندی بر اساس سرور/موتور، هیلر و Smart Tunnel' : 'Live RTT & bandwidth telemetry, grouping by server/engine, auto-healer & Smart Tunnel'}</div>
       </div>
       <div class="tx-row">
-        <button type="button" class="tx-btn sm purple" onclick="openHealerDrawer()">${ic('shield', 13)}<span>${isFa() ? 'هیلر و چرخش پورت:' : 'Healer / Rotate:'} ${rotOn ? (rotMin + 'm') : 'OFF'}</span></button>
+        <button type="button" class="tx-btn sm ok" onclick="openHealerDrawer()">${ic('shield', 13)}<span>${isFa() ? (c.telegram_alert !== false ? 'هشدار تانل: فعال' : 'هشدار تانل: خاموش') : (c.telegram_alert !== false ? 'Alerts: ON' : 'Alerts: OFF')}</span></button>
         <button type="button" class="tx-btn sm ok" onclick="openTunnelModal(0, 'smart')">${ic('spark', 13)}<span>Smart Tunnel</span></button>
         <button type="button" class="tx-btn sm" onclick="openTunnelModal(0, 'multihop')">🔗 Multi-Hop</button>
         <button type="button" class="tx-btn sm pri" onclick="openTunnelModal(0, 'manual')">${ic('plus', 13)}<span>${isFa() ? 'تانل جدید' : 'New Tunnel'}</span></button>
@@ -1371,17 +1391,17 @@ function renderTunnelCard(tu) {
 
     <div class="tx-tun-metrics">
       <div><div class="tx-tm-lbl">RTT / Ping</div><div class="tx-tm-val" style="color:${conn ? 'var(--ok)' : 'var(--bad)'};">${esc((lp && lp.ping_ms) || '—')}</div></div>
-      <div><div class="tx-tm-lbl">RX / TX</div><div class="tx-tm-val">↓${esc(rxTxt)} ↑${esc(txTxt)}</div></div>
+      <div><div class="tx-tm-lbl">RX / TX</div><div class="tx-tm-rxtx"><span style="color:var(--ok);">↓ ${esc(rxTxt)}</span><span style="color:var(--accent);">↑ ${esc(txTxt)}</span></div></div>
       <div><div class="tx-tm-lbl">Total</div><div class="tx-tm-val">${esc((lp && lp.total_traffic) || '0 B')}</div></div>
       <div><div class="tx-tm-lbl">Uptime</div><div class="tx-tm-val">${esc((lp && lp.uptime) || '—')}</div></div>
     </div>
 
-    <div class="tx-between" style="font-size:0.73rem; color:var(--muted);">
+    <div class="tx-between" style="font-size:0.73rem; color:var(--muted); min-height:20px;">
       <span class="mono" style="overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">Ports: ${esc(tu.ports || '—')}</span>
       ${tu.lb_mode && tu.lb_mode !== 'none' ? `<span class="tx-pill">LB: ${esc(tu.lb_mode)}</span>` : ''}
     </div>
 
-    <div class="tx-row" style="gap:5px;">
+    <div class="tx-tun-actions">
       <button type="button" class="tx-btn xs ok" onclick="tunnelAction(${tu.id},'restart')">↻ ${isFa() ? 'ریستارت' : 'Restart'}</button>
       <button type="button" class="tx-btn xs ${isAct ? 'warn' : 'pri'}" onclick="tunnelAction(${tu.id},'${isAct ? 'stop' : 'start'}')">${isAct ? '■ ' + (isFa() ? 'توقف' : 'Stop') : '▶ ' + (isFa() ? 'شروع' : 'Start')}</button>
       ${canRot ? `<button type="button" class="tx-btn xs purple" onclick="rotateTunnelPort(${tu.id})" title="Rotate Port Now">🎲 ${isFa() ? 'چرخش پورت' : 'Rotate'}</button>` : ''}
@@ -1899,30 +1919,22 @@ async function runHealerNow() {
   openHealerDrawer();
 }
 
-/* ════════════════════ 4. TOPOLOGY, MATRIX & BENCHMARK ════════════════════ */
-window.renderTopologyView = function (root) {
+/* ════════════════════ 4. BENCHMARK LAB & REACHABILITY MATRIX ════════════════════ */
+window.renderBenchmarkView = function (root) {
+  if (NET_UI.topoTab !== 'matrix' && NET_UI.topoTab !== 'bench') NET_UI.topoTab = 'bench';
   const ir = TX.servers.filter(s => s.role === 'iran');
   const fr = TX.servers.filter(s => s.role !== 'iran');
   root.innerHTML = `
     <div class="tx-hdr">
       <div>
-        <h2>${esc(t('v_topology'))}</h2>
-        <div class="tx-sub">${isFa() ? 'توپولوژی گرافیکی تانل‌ها، ماتریس دسترسی گره‌ها و آزمایشگاه بنچمارک MSmart' : 'Interactive network graph, cross-node reachability matrix & MSmart benchmark lab'}</div>
+        <h2>${esc(t('v_benchmark'))}</h2>
+        <div class="tx-sub">${isFa() ? 'آزمایشگاه بنچمارک MSmart و ماتریس دسترسی IPv4/IPv6 گره‌ها' : 'MSmart protocol benchmark lab & cross-node IPv4/IPv6 reachability matrix'}</div>
       </div>
       <div class="tx-tabs">
-        <button type="button" class="tx-tab ${NET_UI.topoTab === 'map' ? 'active' : ''}" onclick="NET_UI.topoTab='map'; renderCurrentView();">${isFa() ? 'نقشه توپولوژی' : 'Topology Map'}</button>
-        <button type="button" class="tx-tab ${NET_UI.topoTab === 'matrix' ? 'active' : ''}" onclick="NET_UI.topoTab='matrix'; renderCurrentView();">${isFa() ? 'ماتریس دسترسی' : 'Reachability Matrix'}</button>
         <button type="button" class="tx-tab ${NET_UI.topoTab === 'bench' ? 'active' : ''}" onclick="NET_UI.topoTab='bench'; renderCurrentView(); refreshBenchmarkLab();">${isFa() ? 'بنچمارک MSmart' : 'MSmart Benchmark'}</button>
+        <button type="button" class="tx-tab ${NET_UI.topoTab === 'matrix' ? 'active' : ''}" onclick="NET_UI.topoTab='matrix'; renderCurrentView();">${isFa() ? 'ماتریس دسترسی' : 'Reachability Matrix'}</button>
       </div>
     </div>
-
-    ${NET_UI.topoTab === 'map' ? `
-      <div class="tx-card">
-        <div class="tx-card-hdr"><b>${isFa() ? 'نقشه زنده ایران ⇄ خارج' : 'Live Iran ⇄ Foreign Mesh'}</b>
-          <button type="button" class="tx-btn xs" onclick="refreshTopologyWorkspace()">↻ ${esc(t('refresh'))}</button>
-        </div>
-        <div class="tx-topo-box">${buildMiniTopologySVG(820, 340)}</div>
-      </div>` : ''}
 
     ${NET_UI.topoTab === 'matrix' ? `
       <div class="tx-card">
@@ -1950,8 +1962,8 @@ window.renderTopologyView = function (root) {
       <div id="bn-history" class="tx-card"></div>` : ''}`;
 };
 
-window.refreshTopologyWorkspace = async function () {
-  await Promise.all([fetchServers(), fetchTunnels(), fetchTunnelLivePings()]);
+window.refreshBenchmarkWorkspace = async function () {
+  await Promise.all([fetchServers(), fetchTunnels()]);
   if (NET_UI.topoTab === 'bench') refreshBenchmarkLab();
 };
 

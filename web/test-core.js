@@ -8,12 +8,18 @@ const TX = {
   accent: (() => { const v = ls.get('mc_test_accent', 'amber'); return ['amber', 'sky', 'cyan', 'indigo', 'emerald', 'rose'].includes(v) ? v : 'amber'; })(),
   density: ls.get('mc_test_density', 'normal') === 'compact' ? 'compact' : 'normal',
   radius: parseInt(ls.get('mc_test_radius', '14'), 10) || 14,
-  accordion: ls.get('mc_test_accordion', '0') === '1',
+  accordion: ls.get('mc_test_accordion', '1') !== '0',
   railCompact: false,
-  collapsedGrps: (() => { try { return JSON.parse(ls.get('mc_test_nav_col_v2', '{}')) || {}; } catch (e) { return {}; } })(),
+  collapsedGrps: (() => {
+    try {
+      const saved = JSON.parse(ls.get('mc_test_nav_col_v3', 'null'));
+      if (saved && typeof saved === 'object') return saved;
+    } catch (e) {}
+    return { grp_core: false, grp_edge: true, grp_ops: true };
+  })(),
   view: ls.get('mc_test_view', 'dashboard') || 'dashboard',
   panelName: 'MControl',
-  version: 'v1.0.8.5',
+  version: 'v1.0.8.7',
   servers: [],
   binStatus: {},
   updateAvailable: false,
@@ -114,14 +120,15 @@ const T = {
     v_dashboard: 'داشبورد',
     v_servers: 'گره‌ها و سرورها',
     v_tunnels: 'تانل‌ها و روتینگ',
-    v_topology: 'توپولوژی و بنچمارک',
+    v_benchmark: 'بنچمارک و ماتریس',
     v_monitors: 'مانیتورینگ و آپتایم',
     v_outbound: 'اوتباند (Xray Core)',
     v_domains: 'دامنه‌ها و SSL',
     v_datacenters: 'دیتاسنترهای ابری',
     v_terminal: 'ترمینال، فایل و اسکریپت',
     v_automation: 'استوریج، زمان‌بندی و لاگ',
-    v_settings: 'تنظیمات و امنیت',
+    v_settings: 'تنظیمات و ظاهر پنل',
+    v_updater: 'مرکز بروزرسانی',
     all: 'همه',
     iran: 'ایران',
     foreign: 'خارج',
@@ -164,14 +171,15 @@ const T = {
     v_dashboard: 'Command Center',
     v_servers: 'Nodes & Fleet',
     v_tunnels: 'Tunnels & Routing',
-    v_topology: 'Topology & Benchmark',
+    v_benchmark: 'Benchmark & Matrix',
     v_monitors: 'Uptime Monitors',
     v_outbound: 'Outbound (Xray Core)',
     v_domains: 'Domains & SSL',
     v_datacenters: 'Cloud Datacenters',
     v_terminal: 'Terminal, Files & Vault',
     v_automation: 'Storage, Cron & Audit',
-    v_settings: 'System & Settings',
+    v_settings: 'Panel Settings',
+    v_updater: 'Update Center',
     all: 'All',
     iran: 'Iran',
     foreign: 'Foreign',
@@ -401,7 +409,7 @@ const NAV_GROUPS = [
         });
         return `${conn}/${TX.tunnels.length}`;
       } },
-      { id: 'topology', ico: 'map', lblKey: 'v_topology' }
+      { id: 'benchmark', ico: 'zap', lblKey: 'v_benchmark' }
     ]
   },
   {
@@ -418,7 +426,8 @@ const NAV_GROUPS = [
     items: [
       { id: 'terminal', ico: 'terminal', lblKey: 'v_terminal' },
       { id: 'automation', ico: 'clock', lblKey: 'v_automation' },
-      { id: 'settings', ico: 'sliders', lblKey: 'v_settings' }
+      { id: 'settings', ico: 'sliders', lblKey: 'v_settings' },
+      { id: 'updater', ico: 'download', lblKey: 'v_updater', onClick: 'openUpdateModal()' }
     ]
   }
 ];
@@ -436,7 +445,7 @@ function toggleNavGroup(key) {
     });
   }
   TX.collapsedGrps[key] = !willOpen;
-  ls.set('mc_test_nav_col_v2', JSON.stringify(TX.collapsedGrps));
+  ls.set('mc_test_nav_col_v3', JSON.stringify(TX.collapsedGrps));
   if (el) el.classList.toggle('open', willOpen);
   else renderNav();
 }
@@ -447,7 +456,7 @@ function setAllNavGroups(open) {
     const el = document.querySelector(`.rail-grp[data-grp="${g.titleKey}"]`);
     if (el) el.classList.toggle('open', !!open);
   });
-  ls.set('mc_test_nav_col_v2', JSON.stringify(TX.collapsedGrps));
+  ls.set('mc_test_nav_col_v3', JSON.stringify(TX.collapsedGrps));
 }
 
 function toggleAllNavGroups() {
@@ -455,43 +464,76 @@ function toggleAllNavGroups() {
   setAllNavGroups(anyClosed);
 }
 
-function renderNav() {
+function renderNav(forceRebuild) {
   const host = $('tx-nav-groups');
   if (host) {
-    const dashAct = TX.view === 'dashboard';
-    const pinHtml = `
-      <div class="rail-pin ${dashAct ? 'has-active' : ''}">
-        <button type="button" class="rail-nav-btn ${dashAct ? 'active' : ''}" onclick="goView('dashboard')">
-          <span class="rail-nav-ico">${ic('radar', 16)}</span>
-          <span class="rail-nav-lbl">${esc(t('v_dashboard'))}</span>
-        </button>
-      </div>`;
-    const grpHtml = NAV_GROUPS.map(grp => {
-      const hasAct = grp.items.some(it => it.id === TX.view);
-      if (hasAct && TX.collapsedGrps[grp.titleKey]) {
-        TX.collapsedGrps[grp.titleKey] = false;
-      }
-      const isOpen = !TX.collapsedGrps[grp.titleKey];
-      return `
-      <div class="rail-grp ${isOpen ? 'open' : ''} ${hasAct ? 'has-active' : ''}" data-grp="${grp.titleKey}">
-        <button type="button" class="rail-h-btn" onclick="toggleNavGroup('${grp.titleKey}')">
-          <span class="rail-h-l"><span>${esc(t(grp.titleKey))}</span><span class="rail-h-cnt">${grp.items.length}</span></span>
-          <svg class="rail-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="6 9 12 15 18 9"/></svg>
-        </button>
-        <div class="rail-items"><div class="rail-items-in">
-          ${grp.items.map(it => {
-            const act = TX.view === it.id ? 'active' : '';
-            const cnt = it.cntFn ? `<span class="rail-nav-cnt">${esc(it.cntFn())}</span>` : '';
-            return `<button type="button" class="rail-nav-btn ${act}" onclick="goView('${it.id}')" title="${esc(t(it.lblKey))}">
-              <span class="rail-nav-ico">${ic(it.ico, 16)}</span>
-              <span class="rail-nav-lbl">${esc(t(it.lblKey))}</span>
-              ${cnt}
-            </button>`;
-          }).join('')}
-        </div></div>
-      </div>`;
-    }).join('');
-    host.innerHTML = pinHtml + grpHtml;
+    const canPatch = !forceRebuild && host.dataset.lang === TX.lang && host.querySelector('.rail-pin');
+    if (canPatch) {
+      const dashAct = TX.view === 'dashboard';
+      const pin = host.querySelector('.rail-pin');
+      if (pin) pin.classList.toggle('has-active', dashAct);
+      host.querySelectorAll('.rail-nav-btn[data-vid]').forEach(btn => {
+        btn.classList.toggle('active', btn.dataset.vid === TX.view);
+      });
+      const activeGrpKey = (NAV_GROUPS.find(g => g.items.some(it => it.id === TX.view)) || {}).titleKey || '';
+      NAV_GROUPS.forEach(grp => {
+        const hasAct = grp.titleKey === activeGrpKey;
+        const gEl = host.querySelector(`.rail-grp[data-grp="${grp.titleKey}"]`);
+        if (gEl) {
+          gEl.classList.toggle('has-active', hasAct);
+          if (hasAct && TX.collapsedGrps[grp.titleKey]) {
+            TX.collapsedGrps[grp.titleKey] = false;
+            gEl.classList.add('open');
+          } else if (TX.accordion && activeGrpKey && !hasAct && !TX.collapsedGrps[grp.titleKey]) {
+            TX.collapsedGrps[grp.titleKey] = true;
+            gEl.classList.remove('open');
+          }
+        }
+        grp.items.forEach(it => {
+          if (it.cntFn) {
+            const cEl = host.querySelector(`.rail-nav-cnt[data-cnt="${it.id}"]`);
+            if (cEl) cEl.textContent = String(it.cntFn());
+          }
+        });
+      });
+    } else {
+      host.dataset.lang = TX.lang;
+      const dashAct = TX.view === 'dashboard';
+      const pinHtml = `
+        <div class="rail-pin ${dashAct ? 'has-active' : ''}">
+          <button type="button" class="rail-nav-btn ${dashAct ? 'active' : ''}" data-vid="dashboard" onclick="goView('dashboard')">
+            <span class="rail-nav-ico">${ic('radar', 16)}</span>
+            <span class="rail-nav-lbl">${esc(t('v_dashboard'))}</span>
+          </button>
+        </div>`;
+      const grpHtml = NAV_GROUPS.map(grp => {
+        const hasAct = grp.items.some(it => it.id === TX.view);
+        if (hasAct && TX.collapsedGrps[grp.titleKey]) {
+          TX.collapsedGrps[grp.titleKey] = false;
+        }
+        const isOpen = !TX.collapsedGrps[grp.titleKey];
+        return `
+        <div class="rail-grp ${isOpen ? 'open' : ''} ${hasAct ? 'has-active' : ''}" data-grp="${grp.titleKey}">
+          <button type="button" class="rail-h-btn" onclick="toggleNavGroup('${grp.titleKey}')">
+            <span class="rail-h-l"><span>${esc(t(grp.titleKey))}</span><span class="rail-h-cnt">${grp.items.length}</span></span>
+            <svg class="rail-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="6 9 12 15 18 9"/></svg>
+          </button>
+          <div class="rail-items"><div class="rail-items-in">
+            ${grp.items.map(it => {
+              const act = TX.view === it.id ? 'active' : '';
+              const cnt = it.cntFn ? `<span class="rail-nav-cnt" data-cnt="${it.id}">${esc(it.cntFn())}</span>` : '';
+              const clk = it.onClick ? it.onClick : `goView('${it.id}')`;
+              return `<button type="button" class="rail-nav-btn ${act}" data-vid="${it.id}" onclick="${clk}" title="${esc(t(it.lblKey))}">
+                <span class="rail-nav-ico">${ic(it.ico, 16)}</span>
+                <span class="rail-nav-lbl">${esc(t(it.lblKey))}</span>
+                ${cnt}
+              </button>`;
+            }).join('')}
+          </div></div>
+        </div>`;
+      }).join('');
+      host.innerHTML = pinHtml + grpHtml;
+    }
   }
   const bnav = $('tx-bnav');
   if (bnav) {
@@ -526,10 +568,11 @@ function renderTopbarTelemetry() {
         tunConn++;
       }
     });
+    const allOk = srvOn === TX.servers.length && TX.servers.length > 0 && tunConn === tunAct.length;
     strip.innerHTML = `
-      <span class="tx-tel-chip" onclick="goView('servers')"><span class="tx-dot ${srvOn === TX.servers.length && TX.servers.length ? 'ok' : (srvOn ? 'warn' : 'bad')}"></span>${isFa() ? 'گره‌ها:' : 'Nodes:'} <b class="mono">${srvOn}/${TX.servers.length}</b></span>
+      <span class="tx-tel-chip ${allOk ? 'ok-pill' : ''}" onclick="goView('servers')"><span class="tx-dot ${srvOn === TX.servers.length && TX.servers.length ? 'ok' : (srvOn ? 'warn' : 'bad')}"></span>${isFa() ? 'سرور:' : 'Nodes:'} <b class="mono">${srvOn}/${TX.servers.length}</b></span>
       <span class="tx-tel-chip" onclick="goView('tunnels')"><span class="tx-dot ${tunConn === tunAct.length && tunAct.length ? 'ok' : (tunConn ? 'warn' : 'bad')}"></span>${isFa() ? 'تانل:' : 'Tuns:'} <b class="mono">${tunConn}/${tunAct.length}</b></span>
-      <span class="tx-tel-chip mono" onclick="goView('tunnels')">↓ ${fmtBytes(rxSum)}/s · ↑ ${fmtBytes(txSum)}/s</span>`;
+      <span class="tx-tel-chip tx-tel-bw mono" onclick="goView('tunnels')">↓ ${fmtBytes(rxSum)}/s · ↑ ${fmtBytes(txSum)}/s</span>`;
   }
   const hBtn = $('top-healer-btn');
   if (hBtn) {
@@ -634,21 +677,14 @@ function applyLang() {
   if ($('lg-switch-lbl')) $('lg-switch-lbl').textContent = t('lg_sw');
   if ($('lg-sw-adv')) $('lg-sw-adv').textContent = t('sw_adv');
   if ($('lg-sw-mob')) $('lg-sw-mob').textContent = t('sw_mob');
-  const thIco = TX.theme === 'dark' ? ic('sun', 15) : ic('moon', 15);
-  if ($('rail-theme-btn')) $('rail-theme-btn').innerHTML = `${thIco}<span class="tx-foot-lbl">${isFa() ? 'تم' : 'Theme'}</span>`;
-  if ($('rail-sync-btn')) $('rail-sync-btn').innerHTML = `${ic('rotate', 15)}<span class="tx-foot-lbl">${isFa() ? 'همگام‌سازی' : 'Sync'}</span>`;
-  if ($('rail-sw-adv')) $('rail-sw-adv').innerHTML = `<span class="tx-foot-lbl">${esc(t('sw_adv'))}</span>`;
-  if ($('rail-sw-mob')) $('rail-sw-mob').innerHTML = `<span class="tx-foot-lbl">${esc(t('sw_mob'))}</span>`;
   if ($('rail-logout-btn')) $('rail-logout-btn').innerHTML = `${ic('logout', 16)}<span>${isFa() ? 'خروج از پنل' : 'Sign Out'}</span>`;
-  if ($('top-cmd-lbl')) $('top-cmd-lbl').textContent = t('cmd_lbl');
   if ($('cmdk-inp')) $('cmdk-inp').placeholder = t('cmd_ph');
-  if ($('btn-rail-toggle')) $('btn-rail-toggle').innerHTML = ic('pin', 16);
   if ($('btn-mob-menu')) $('btn-mob-menu').innerHTML = ic('menu', 16);
   if ($('top-cmd-ico')) $('top-cmd-ico').innerHTML = ic('search', 14);
   if ($('cmdk-ico')) $('cmdk-ico').innerHTML = ic('search', 16);
   if ($('dr-close-btn')) $('dr-close-btn').innerHTML = ic('x', 16);
   if ($('md-close-btn')) $('md-close-btn').innerHTML = ic('x', 16);
-  renderNav();
+  renderNav(true);
   renderTopbarTelemetry();
   if (!$('tx-app')?.classList.contains('hidden')) renderCurrentView();
 }
@@ -671,6 +707,7 @@ async function switchUIMode(mode) {
 
 /* ── View Router ── */
 function goView(v) {
+  if (v === 'topology') v = 'benchmark';
   TX.view = v || 'dashboard';
   ls.set('mc_test_view', TX.view);
   toggleMobRail(false);
@@ -687,7 +724,7 @@ function renderCurrentView() {
     dashboard: window.renderDashboardView,
     servers: window.renderServersView,
     tunnels: window.renderTunnelsView,
-    topology: window.renderTopologyView,
+    benchmark: window.renderBenchmarkView,
     monitors: window.renderMonitorsView,
     outbound: window.renderOutboundView,
     domains: window.renderDomainsView,
@@ -710,8 +747,8 @@ async function loadViewData(v) {
   } else if (v === 'tunnels') {
     await Promise.all([fetchServers(), fetchTunnels(), fetchSmartPolicies(), fetchHealer()]);
     await fetchTunnelLivePings();
-  } else if (v === 'topology') {
-    if (typeof window.refreshTopologyWorkspace === 'function') await window.refreshTopologyWorkspace();
+  } else if (v === 'benchmark') {
+    if (typeof window.refreshBenchmarkWorkspace === 'function') await window.refreshBenchmarkWorkspace();
   } else if (v === 'monitors') {
     if (typeof window.fetchMonitors === 'function') await window.fetchMonitors();
   } else if (v === 'outbound') {
@@ -829,7 +866,7 @@ async function fetchTunnels() {
 
 async function fetchTunnelLivePings(force) {
   if (!TX.token || !TX.tunnels.length) return;
-  if (!force && TX.tunPingBusy && (Date.now() - TX.tunPingAt) < 11000) return;
+  if (!force && TX.tunPingBusy && (Date.now() - TX.tunPingAt) < 9000) return;
   TX.tunPingBusy = true;
   TX.tunPingAt = Date.now();
   try {
@@ -856,8 +893,9 @@ async function fetchTunnelLivePings(force) {
       }
     });
 
+    const qForce = force ? '?force=1' : '';
     if (byIran.size <= 1) {
-      const r = await api('api/tunnels/live-pings', 'GET', undefined, 18000);
+      const r = await api('api/tunnels/live-pings' + qForce, 'GET', undefined, 18000);
       if (r && r.ok && r.pings) {
         TX.tunPings = Object.assign({}, TX.tunPings, r.pings);
         renderNav();
@@ -866,7 +904,7 @@ async function fetchTunnelLivePings(force) {
       }
     } else {
       const tasks = Array.from(byIran.keys()).map(sid =>
-        api('api/tunnels/live-pings?server_id=' + encodeURIComponent(sid), 'GET', undefined, 16000)
+        api('api/tunnels/live-pings?server_id=' + encodeURIComponent(sid) + (force ? '&force=1' : ''), 'GET', undefined, 16000)
           .then(r => {
             if (r && r.ok && r.pings) {
               TX.tunPings = Object.assign({}, TX.tunPings, r.pings);
@@ -1124,36 +1162,156 @@ async function enterApp() {
   await Promise.all([loadPanelMeta(), fetchServerGroups(), fetchTunnels(), fetchHealer()]);
   goView(TX.view);
 
-  // Kick off immediate live server & tunnel probing so telemetry is live on every tab
+  // Immediate live server & tunnel probing so cards paint live telemetry right away
   setTimeout(() => {
     if (!TX.token) return;
+    fetchLocalStats().then(() => { if (TX.view === 'dashboard') renderCurrentView(); });
     backgroundProbeServers();
-    fetchTunnelLivePings();
+    fetchTunnelLivePings(true);
     fetchBinariesStatus(false);
-  }, 800);
+  }, 450);
 
+  // Live 6s Telemetry Loop — keeps Dashboard, Tunnels & Servers cards continuously LIVE!
   let fastTick = 0;
   TX.timers.push(setInterval(() => {
     if (!TX.token || document.hidden) return;
     fastTick++;
     if (TX.view === 'dashboard') {
       fetchLocalStats().then(() => { if (TX.view === 'dashboard') renderCurrentView(); });
+      fetchTunnelLivePings(true);
+    } else if (TX.view === 'tunnels') {
+      fetchTunnelLivePings(true);
+    } else if (TX.view === 'servers') {
+      backgroundProbeServers();
+      if (fastTick % 2 === 0) fetchTunnelLivePings(false);
     }
-    if (fastTick % 3 === 0 && (TX.view === 'tunnels' || TX.view === 'dashboard')) {
-      fetchTunnelLivePings();
-    }
-  }, 5000));
+  }, 6000));
 
   TX.timers.push(setInterval(() => {
     if (!TX.token || document.hidden) return;
-    backgroundProbeServers();
-  }, 8000));
+    if (TX.view !== 'servers') backgroundProbeServers();
+  }, 12000));
 
   TX.timers.push(setInterval(() => {
     if (!TX.token || document.hidden) return;
     fetchTunnels();
     fetchHealer();
-  }, 16000));
+  }, 18000));
+}
+
+
+/* ── Exact MBot Update Center Modal (wired to MControl /api/update/*) ── */
+let _mcUpdSource = '';
+let _mcUpdPoll = null;
+
+function openUpdateModal() {
+  toggleMobRail(false);
+  $('update-modal')?.classList.add('open');
+  checkUpdatesModal(false);
+}
+function closeUpdateModal() {
+  $('update-modal')?.classList.remove('open');
+  if (_mcUpdPoll) { clearInterval(_mcUpdPoll); _mcUpdPoll = null; }
+}
+function setUpdModalProg(pct, stage, logLine) {
+  $('updm-prog-box')?.classList.remove('hidden');
+  if ($('updm-pct')) $('updm-pct').textContent = Math.min(100, Math.max(0, pct)) + '%';
+  if ($('updm-bar')) $('updm-bar').style.width = Math.min(100, Math.max(0, pct)) + '%';
+  if ($('updm-stage')) $('updm-stage').textContent = stage || '';
+  if (logLine && $('updm-term')) {
+    const t = $('updm-term');
+    t.textContent = (t.textContent ? (t.textContent + '\n') : '') + logLine;
+    t.scrollTop = t.scrollHeight;
+  }
+}
+async function checkUpdatesModal(notify) {
+  if (!TX.token) return;
+  const chkBtn = $('updm-btn-chk');
+  if (chkBtn) chkBtn.disabled = true;
+  if ($('updm-cur')) $('updm-cur').textContent = TX.version;
+  if ($('updm-latest')) $('updm-latest').textContent = isFa() ? 'در حال بررسی...' : 'Checking...';
+  try {
+    const r = await api('api/update/check', 'GET', undefined, 12000);
+    const c = (r && r.check) || {};
+    if (c.current_version) TX.version = 'v' + String(c.current_version).replace(/^v/i, '');
+    if ($('updm-cur')) $('updm-cur').textContent = TX.version;
+    if ($('top-ver-lbl')) $('top-ver-lbl').textContent = TX.version;
+    if ($('app-ui-tag')) $('app-ui-tag').textContent = TX.version;
+
+    let src = '', ver = '', srcLbl = 'GitHub';
+    if (c.github && c.github.available) { src = 'github'; ver = c.github.version; srcLbl = 'GitHub Release'; }
+    else if (c.mirror && c.mirror.available) { src = 'mirror'; ver = c.mirror.version; srcLbl = 'Mirror CDN'; }
+    else if (c.beta && c.beta.enabled && c.beta.available) { src = 'beta'; ver = c.beta.tag; srcLbl = 'GitHub Beta'; }
+    else if (c.beta_mirror && c.beta_mirror.available) { src = 'beta_mirror'; ver = c.beta_mirror.tag; srcLbl = 'Mirror Beta'; }
+
+    _mcUpdSource = src;
+    TX.updateAvailable = !!src;
+    const vb = $('top-ver-bubble');
+    if (vb) vb.classList.toggle('has-upd', !!src);
+    if ($('top-upd-txt')) $('top-upd-txt').textContent = src && ver ? ('v' + String(ver).replace(/^v/i, '')) : (isFa() ? 'آپدیت' : 'Update');
+
+    if ($('updm-latest')) $('updm-latest').textContent = src && ver ? ('v' + String(ver).replace(/^v/i, '')) : (isFa() ? 'به‌روز است ✓' : 'Up to date ✓');
+    if ($('updm-src')) $('updm-src').textContent = src ? srcLbl : 'GitHub / Mirror';
+    const goBtn = $('updm-btn-go');
+    if (goBtn) goBtn.disabled = !src;
+    if ($('updm-go-lbl')) $('updm-go-lbl').textContent = src ? (isFa() ? ('نصب نسخه v' + String(ver).replace(/^v/i, '')) : ('Install v' + String(ver).replace(/^v/i, ''))) : (isFa() ? 'نسخه جدیدی نیست' : 'Up to Date');
+    if (notify) toast(src ? (isFa() ? 'نسخه جدید یافت شد: v' + ver : 'New version: v' + ver) : (isFa() ? 'نسخه شما به‌روز است ✓' : 'Already up to date ✓'), 'ok');
+  } finally {
+    if (chkBtn) chkBtn.disabled = false;
+  }
+}
+function startUpdateStatusPoll() {
+  if (_mcUpdPoll) clearInterval(_mcUpdPoll);
+  let ticks = 0;
+  _mcUpdPoll = setInterval(async () => {
+    ticks++;
+    try {
+      const r = await api('api/update/status', 'GET', undefined, 5000);
+      if (r && r.ok) {
+        const pct = Number(r.progress || r.percent || Math.min(92, 20 + ticks * 8));
+        const stg = r.stage || r.message || (isFa() ? 'در حال نصب و راه‌اندازی مجدد...' : 'Installing & restarting...');
+        setUpdModalProg(pct, stg, r.log || '');
+        if (r.done || r.state === 'done' || pct >= 100) {
+          clearInterval(_mcUpdPoll); _mcUpdPoll = null;
+          setUpdModalProg(100, isFa() ? 'بروزرسانی کامل شد! در حال بارگذاری مجدد...' : 'Updated! Reloading...', '[OK] Reloading panel...');
+          setTimeout(() => location.reload(), 2500);
+        }
+      }
+    } catch (e) {
+      setUpdModalProg(Math.min(96, 65 + ticks * 4), isFa() ? 'در انتظار بالا آمدن نسخه جدید...' : 'Waiting for service restart...', '');
+    }
+    if (ticks > 30) { clearInterval(_mcUpdPoll); _mcUpdPoll = null; location.reload(); }
+  }, 1500);
+}
+async function installUpdateFromModal() {
+  if (!_mcUpdSource) return;
+  if (!confirm(isFa() ? 'آپدیت MControl دانلود و نصب شود؟' : 'Download and install MControl update?')) return;
+  if ($('updm-btn-go')) $('updm-btn-go').disabled = true;
+  if ($('updm-term')) $('updm-term').textContent = '';
+  setUpdModalProg(15, isFa() ? 'در حال دانلود بسته بروزرسانی...' : 'Downloading update package...', '[*] Starting remote update (' + _mcUpdSource + ')');
+  const r = await api('api/update/remote', 'POST', { source: _mcUpdSource }, 60000);
+  if (!r || !r.ok) {
+    setUpdModalProg(0, (r && r.error) || 'Update failed', '[ERR] ' + ((r && r.error) || 'Failed'));
+    if ($('updm-btn-go')) $('updm-btn-go').disabled = false;
+    return toast((r && r.error) || 'Update failed', 'bad');
+  }
+  setUpdModalProg(55, isFa() ? 'نصب آغاز شد — در انتظار ریستارت سرویس...' : 'Update started — waiting for restart...', '[OK] Remote update accepted');
+  startUpdateStatusPoll();
+}
+async function uploadUpdateFromModal() {
+  const inp = $('updm-file');
+  if (!inp || !inp.files || !inp.files[0]) return toast(isFa() ? 'فایل بروزرسانی را انتخاب کنید' : 'Select a file first', 'bad');
+  const fd = new FormData();
+  fd.append('file', inp.files[0]);
+  if ($('updm-term')) $('updm-term').textContent = '';
+  setUpdModalProg(25, isFa() ? 'در حال آپلود فایل بروزرسانی...' : 'Uploading update file...', '[*] Uploading ' + inp.files[0].name);
+  const r = await apiForm('api/update/upload', fd, 90000);
+  if (!r || !r.ok) {
+    setUpdModalProg(0, (r && r.error) || 'Upload failed', '[ERR] ' + ((r && r.error) || 'Failed'));
+    return toast((r && r.error) || 'Upload failed', 'bad');
+  }
+  setUpdModalProg(75, isFa() ? 'فایل نصب شد — در حال راه‌اندازی مجدد...' : 'Installed — restarting...', '[OK] Uploaded & applying update');
+  startUpdateStatusPoll();
 }
 
 (async function bootTestUI() {

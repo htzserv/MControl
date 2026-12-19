@@ -509,7 +509,7 @@ mc_check_conn() {
       echo "0|${rh_alive:-0}|gost port missing (${rh_miss})"
       return
     fi
-    if [ "${rh_cw:-0}" -ge 1000 ] 2>/dev/null; then
+    if [ "${rh_cw:-0}" -ge 8000 ] 2>/dev/null; then
       echo "0|${rh_alive:-0}|gost close_wait leak (${rh_cw})"
       return
     fi
@@ -574,7 +574,7 @@ mc_check_conn() {
       echo "0|${rh_alive:-0}|rathole port missing (${rh_miss})"
       return
     fi
-    if [ "${rh_cw:-0}" -ge 1000 ] 2>/dev/null; then
+    if [ "${rh_cw:-0}" -ge 8000 ] 2>/dev/null; then
       echo "0|${rh_alive:-0}|rathole close_wait leak (${rh_cw})"
       return
     fi
@@ -598,7 +598,7 @@ mc_check_conn() {
     echo "0|${rh_alive:-0}|backhaul port missing (${rh_miss})"
     return
   fi
-  if [ "${rh_cw:-0}" -ge 1000 ] 2>/dev/null; then
+  if [ "${rh_cw:-0}" -ge 8000 ] 2>/dev/null; then
     echo "0|${rh_alive:-0}|backhaul close_wait leak (${rh_cw})"
     return
   fi
@@ -1187,33 +1187,46 @@ func (h *Handler) handleTestTunnelProtocol(w http.ResponseWriter, r *http.Reques
 		spdLbl, spdVal := "", 0.0
 		if sess.isKernel {
 			kSpeed := fmt.Sprintf(`python3 -c '
-import socket, time
-mbps = 0.0
-try:
-  s = socket.create_connection(("%s", %d), 2.5)
-  s.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
-  s.settimeout(3.5)
-  s.sendall(b"D")
-  first = s.recv(65536)
-  if first:
-    t0 = time.time()
-    rx = len(first)
-    while time.time() - t0 < 2.2:
-      try:
-        chunk = s.recv(65536)
-        if not chunk:
-          break
-        rx += len(chunk)
-      except socket.timeout:
-        break
-    dt = max(time.time() - t0, 0.08)
-    mbps = (rx * 8.0) / (dt * 1000000.0)
-  s.close()
-except Exception:
-  pass
+import socket, threading, time
+lock = threading.Lock()
+rx_steady, rx_all = [0], [0]
+t_go, t_warm, t_end = [0.0], [0.0], [0.0]
+def wk():
+  ls, la = 0, 0
+  try:
+    s = socket.create_connection(("%s", %d), 4.0)
+    s.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
+    s.settimeout(5.0)
+    s.sendall(b"D")
+    first = s.recv(65536)
+    if first:
+      with lock:
+        if t_go[0] == 0.0:
+          now0 = time.time(); t_go[0] = now0; t_warm[0] = now0 + 1.2; t_end[0] = now0 + 4.4
+      la += len(first)
+      warm_at, end_at = t_warm[0], t_end[0]
+      while time.time() < end_at:
+        chunk = s.recv(131072)
+        if not chunk: break
+        la += len(chunk)
+        if time.time() >= warm_at: ls += len(chunk)
+    s.close()
+  except Exception: pass
+  with lock:
+    rx_steady[0] += ls; rx_all[0] += la
+ts = [threading.Thread(target=wk) for _ in range(4)]
+for t in ts: t.start()
+for t in ts: t.join()
+now_end = time.time()
+if rx_steady[0] > 0 and t_warm[0] > 0:
+  mbps = (rx_steady[0] * 8.0) / (max(0.5, min(now_end, t_end[0]) - t_warm[0]) * 1e6)
+elif rx_all[0] > 0 and t_go[0] > 0:
+  mbps = (rx_all[0] * 8.0) / (max(0.3, min(now_end, t_end[0]) - t_go[0]) * 1e6)
+else:
+  mbps = 0.0
 print("SPEED={:.2f}".format(mbps))
 ' 2>&1`, sess.peerIP, sess.dataPort)
-			spRes := h.runOnServer(sess.iranSrv, kSpeed, 9*time.Second)
+			spRes := h.runOnServer(sess.iranSrv, kSpeed, 14*time.Second)
 			for _, ln := range strings.Split(spRes.Output, "\n") {
 				if strings.HasPrefix(strings.TrimSpace(ln), "SPEED=") {
 					spdLbl, spdVal = fmtSpeed(strings.TrimPrefix(strings.TrimSpace(ln), "SPEED="))
@@ -1265,36 +1278,58 @@ print("SPEED={:.2f}".format((rx * 8.0) / (dt * 1000000.0)))
 				fallbackHost = "127.0.0.1"
 			}
 			tcpSpeed := fmt.Sprintf(`python3 -c '
-import socket, time
-mbps = 0.0
-for h in ("%s", "%s"):
-  if mbps > 0:
-    break
+import socket, threading, time
+hosts, port = ("%s", "%s"), %d
+lock = threading.Lock()
+rx_steady, rx_all = [0], [0]
+t_go, t_warm, t_end = [0.0], [0.0], [0.0]
+def dial():
+  for h in hosts:
+    try:
+      s = socket.create_connection((h, port), 4.0)
+      s.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
+      return s
+    except Exception:
+      pass
+  return None
+def wk():
+  ls, la = 0, 0
+  s = dial()
+  if not s: return
   try:
-    s = socket.create_connection((h, %d), 2.5)
-    s.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
-    s.settimeout(3.5)
+    s.settimeout(5.0)
     s.sendall(b"D")
     first = s.recv(65536)
     if first:
-      t0 = time.time()
-      rx = len(first)
-      while time.time() - t0 < 2.2:
-        try:
-          chunk = s.recv(65536)
-          if not chunk:
-            break
-          rx += len(chunk)
-        except socket.timeout:
-          break
-      dt = max(time.time() - t0, 0.08)
-      mbps = (rx * 8.0) / (dt * 1000000.0)
-    s.close()
-  except Exception:
-    pass
+      with lock:
+        if t_go[0] == 0.0:
+          now0 = time.time(); t_go[0] = now0; t_warm[0] = now0 + 1.2; t_end[0] = now0 + 4.4
+      la += len(first)
+      warm_at, end_at = t_warm[0], t_end[0]
+      while time.time() < end_at:
+        chunk = s.recv(131072)
+        if not chunk: break
+        la += len(chunk)
+        if time.time() >= warm_at: ls += len(chunk)
+  except Exception: pass
+  finally:
+    try: s.close()
+    except Exception: pass
+    with lock:
+      rx_steady[0] += ls; rx_all[0] += la
+ts = [threading.Thread(target=wk) for _ in range(4)]
+for t in ts: t.start()
+for t in ts: t.join()
+now_end = time.time()
+if rx_steady[0] > 0 and t_warm[0] > 0:
+  mbps = (rx_steady[0] * 8.0) / (max(0.5, min(now_end, t_end[0]) - t_warm[0]) * 1e6)
+elif rx_all[0] > 0 and t_go[0] > 0:
+  mbps = (rx_all[0] * 8.0) / (max(0.3, min(now_end, t_end[0]) - t_go[0]) * 1e6)
+else:
+  mbps = 0.0
 print("SPEED={:.2f}".format(mbps))
 ' 2>&1`, targetHost, fallbackHost, sess.dataPort)
-			spRes := h.runOnServer(sess.iranSrv, tcpSpeed, 9*time.Second)
+			spRes := h.runOnServer(sess.iranSrv, tcpSpeed, 14*time.Second)
 			for _, ln := range strings.Split(spRes.Output, "\n") {
 				if strings.HasPrefix(strings.TrimSpace(ln), "SPEED=") {
 					spdLbl, spdVal = fmtSpeed(strings.TrimPrefix(strings.TrimSpace(ln), "SPEED="))
@@ -1515,7 +1550,7 @@ fi`, dataPort, dataPort, sinkPidFile)
 		sinkLaunch = fmt.Sprintf(`
 if command -v python3 >/dev/null 2>&1; then
   setsid python3 -c '
-import socket, time
+import socket, threading, time
 try:
   s = socket.socket(socket.AF_INET6, socket.SOCK_STREAM)
   s.setsockopt(socket.IPPROTO_IPV6, socket.IPV6_V6ONLY, 0)
@@ -1525,34 +1560,40 @@ except Exception:
   s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
   s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
   s.bind(("0.0.0.0", %d))
-s.listen(16)
+s.listen(64)
 s.settimeout(1.0)
-end = time.time() + 25.0
+end = time.time() + 30.0
 buf = b"M" * 65536
-while time.time() < end:
+def handle_c(c):
   try:
-    c, _ = s.accept()
-    c.settimeout(3.5)
+    c.settimeout(6.0)
+    try:
+      c.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
+      c.setsockopt(socket.SOL_SOCKET, socket.SO_SNDBUF, 1048576)
+    except Exception:
+      pass
     cmd = c.recv(1)
     if cmd == b"P":
       c.sendall(b"OK")
-      c.close()
     elif cmd == b"D":
       t0 = time.time()
-      while time.time() - t0 < 1.8:
+      while time.time() - t0 < 4.8:
         try:
           c.sendall(buf)
         except Exception:
           break
-      c.close()
-      break
     elif cmd == b"S":
-      while c.recv(65536):
+      while c.recv(262144):
         pass
-      c.close()
-      break
-    else:
-      c.close()
+  except Exception:
+    pass
+  finally:
+    try: c.close()
+    except Exception: pass
+while time.time() < end:
+  try:
+    c, _ = s.accept()
+    threading.Thread(target=handle_c, args=(c,), daemon=True).start()
   except socket.timeout:
     continue
   except Exception:
@@ -4859,17 +4900,34 @@ except Exception:
   s=socket.socket(socket.AF_INET, socket.SOCK_STREAM)
   s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
   s.bind(('0.0.0.0', %d))
-s.listen(16); s.settimeout(18)
+s.listen(64); s.settimeout(26)
+buf = b'M' * 65536
 def h(c):
   try:
-    while c.recv(65536): pass
-  except: pass
-  finally: c.close()
-end=time.time()+18
+    c.settimeout(8.0)
+    try:
+      c.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
+      c.setsockopt(socket.SOL_SOCKET, socket.SO_SNDBUF, 1048576)
+    except Exception: pass
+    cmd = c.recv(1)
+    if cmd == b'P':
+      c.sendall(b'P')
+    elif cmd == b'D':
+      t0 = time.time()
+      while time.time() - t0 < 5.5:
+        c.sendall(buf)
+    elif cmd == b'U':
+      c.sendall(b'A')
+      while c.recv(262144): pass
+  except Exception: pass
+  finally:
+    try: c.close()
+    except Exception: pass
+end=time.time()+26
 while time.time()<end:
   try:
     c,_=s.accept(); threading.Thread(target=h,args=(c,),daemon=True).start()
-  except: break
+  except Exception: break
 s.close()
 " </dev/null >/dev/null 2>&1 &
 `, candDataPort, candDataPort)
@@ -4889,13 +4947,13 @@ s.close()
 			}
 
 			if rI.Err == nil && rF.Err == nil {
-				time.Sleep(700 * time.Millisecond)
+				time.Sleep(1400 * time.Millisecond)
 				cliIso := fmt.Sprintf(`echo "=== IN-TUNNEL SPEEDTEST (ISOLATED): %s (%s:%s) ==="
 echo "Live service ports are in use on Foreign — testing via isolated port %d (zero impact on live users)."
 python3 -c "
 import socket, threading, time
 port = %d
-def dial(tmo=3.0):
+def dial(tmo=4.0):
   for h in ('127.0.0.1', '::1'):
     try:
       s = socket.create_connection((h, port), tmo)
@@ -4905,31 +4963,71 @@ def dial(tmo=3.0):
       pass
   raise OSError('tunnel port unreachable')
 rtts = []
-for _ in range(3):
+for _ in range(4):
   try:
-    t0 = time.time(); s = dial(3.0); rtts.append((time.time()-t0)*1000); s.close()
-  except Exception as e:
-    print('Connect err:', e)
-if rtts: print(f'RTT (min/avg): {min(rtts):.1f} ms / {sum(rtts)/len(rtts):.1f} ms')
-total = [0]
-buf = b'x'*65536
-def worker():
-  try:
-    s = dial(3.5)
-    end = time.time()+4.0
-    sent = 0
-    while time.time()<end: sent += s.send(buf)
-    s.close(); total[0] += sent
+    s = dial(4.0); s.settimeout(3.0); t0 = time.time(); s.sendall(b'P')
+    if s.recv(1) == b'P': rtts.append((time.time()-t0)*1000)
+    s.close()
   except Exception: pass
-t0 = time.time()
-ts = [threading.Thread(target=worker) for _ in range(4)]
-for t in ts: t.start()
-for t in ts: t.join()
-dt = max(0.1, time.time()-t0)
-mbps = (total[0]*8)/(dt*1e6)
-print(f'Throughput (4 streams): {mbps:.1f} Mbps')
+  time.sleep(0.15)
+if rtts: print(f'RTT (min/avg): {min(rtts):.1f} ms / {sum(rtts)/len(rtts):.1f} ms')
+lock = threading.Lock()
+def run_dl():
+  rs, ra = [0], [0]; tg, tw, te = [0.0], [0.0], [0.0]
+  def w():
+    ls, la = 0, 0
+    try:
+      s = dial(5.0); s.settimeout(6.0); s.sendall(b'D')
+      f = s.recv(65536)
+      if f:
+        with lock:
+          if tg[0] == 0.0: n0=time.time(); tg[0]=n0; tw[0]=n0+1.4; te[0]=n0+5.0
+        la += len(f); wa, ea = tw[0], te[0]
+        while time.time() < ea:
+          d = s.recv(131072)
+          if not d: break
+          la += len(d)
+          if time.time() >= wa: ls += len(d)
+      s.close()
+    except Exception: pass
+    with lock: rs[0] += ls; ra[0] += la
+  ts = [threading.Thread(target=w) for _ in range(6)]
+  for t in ts: t.start()
+  for t in ts: t.join()
+  ne = time.time()
+  if rs[0] > 0 and tw[0] > 0: return (rs[0]*8.0)/(max(0.6, min(ne, te[0])-tw[0])*1e6)
+  if ra[0] > 0 and tg[0] > 0: return (ra[0]*8.0)/(max(0.4, min(ne, te[0])-tg[0])*1e6)
+  return 0.0
+def run_ul():
+  rs, ra = [0], [0]; tg, tw, te = [0.0], [0.0], [0.0]; buf = b'x'*65536
+  def w():
+    ls, la = 0, 0
+    try:
+      s = dial(5.0); s.settimeout(6.0); s.sendall(b'U')
+      if s.recv(1) != b'A': s.close(); return
+      with lock:
+        if tg[0] == 0.0: n0=time.time(); tg[0]=n0; tw[0]=n0+1.2; te[0]=n0+4.2
+      wa, ea = tw[0], te[0]
+      while time.time() < ea:
+        n = s.send(buf)
+        if n <= 0: break
+        la += n
+        if time.time() >= wa: ls += n
+      s.close()
+    except Exception: pass
+    with lock: rs[0] += ls; ra[0] += la
+  ts = [threading.Thread(target=w) for _ in range(4)]
+  for t in ts: t.start()
+  for t in ts: t.join()
+  ne = time.time()
+  if rs[0] > 0 and tw[0] > 0: return (rs[0]*8.0)/(max(0.6, min(ne, te[0])-tw[0])*1e6)
+  if ra[0] > 0 and tg[0] > 0: return (ra[0]*8.0)/(max(0.4, min(ne, te[0])-tg[0])*1e6)
+  return 0.0
+dl = run_dl(); ul = run_ul()
+print(f'Download (Foreign -> Iran, 6 streams): {dl:.1f} Mbps')
+print(f'Upload   (Iran -> Foreign, 4 streams): {ul:.1f} Mbps')
 " 2>&1`, tun.Name, strings.ToUpper(tun.Engine), strings.ToUpper(strings.Split(tun.Transport, "@")[0]), candDataPort, candDataPort)
-				res := h.runOnServer(iranSrv, cliIso, 24*time.Second)
+				res := h.runOnServer(iranSrv, cliIso, 28*time.Second)
 				writeJSON(w, http.StatusOK, map[string]any{"ok": res.Err == nil, "output": res.Output})
 				return
 			}
@@ -4948,19 +5046,36 @@ except Exception:
   s=socket.socket(socket.AF_INET, socket.SOCK_STREAM)
   s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
   s.bind(('0.0.0.0', %d))
-s.listen(16); s.settimeout(12)
+s.listen(64); s.settimeout(22)
+buf = b'M' * 65536
 def h(c):
   try:
-    while c.recv(65536): pass
-  except: pass
-  finally: c.close()
-end=time.time()+12
+    c.settimeout(8.0)
+    try:
+      c.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
+      c.setsockopt(socket.SOL_SOCKET, socket.SO_SNDBUF, 1048576)
+    except Exception: pass
+    cmd = c.recv(1)
+    if cmd == b'P':
+      c.sendall(b'P')
+    elif cmd == b'D':
+      t0 = time.time()
+      while time.time() - t0 < 5.5:
+        c.sendall(buf)
+    elif cmd == b'U':
+      c.sendall(b'A')
+      while c.recv(262144): pass
+  except Exception: pass
+  finally:
+    try: c.close()
+    except Exception: pass
+end=time.time()+22
 while time.time()<end:
   try:
     c,_=s.accept(); threading.Thread(target=h,args=(c,),daemon=True).start()
-  except: break
+  except Exception: break
 s.close()
-" </dev/null >/dev/null 2>&1 & sleep 0.4`, testPort, testPort)
+" </dev/null >/dev/null 2>&1 & sleep 0.5`, testPort, testPort)
 		_ = h.runOnServer(forSrv, startSink, 8*time.Second)
 	}
 
@@ -4987,7 +5102,7 @@ else: print('Tunnel port unreachable')
 python3 -c "
 import socket, threading, time
 hosts, port = ('%s', '::1') if '%s' == '127.0.0.1' else ('%s',), %d
-def dial(tmo=3.0):
+def dial(tmo=4.0):
   for h in hosts:
     try:
       s = socket.create_connection((h, port), tmo)
@@ -4997,32 +5112,72 @@ def dial(tmo=3.0):
       pass
   raise OSError('tunnel port unreachable')
 rtts = []
-for _ in range(3):
+for _ in range(4):
   try:
-    t0=time.time(); s=dial(3.0); rtts.append((time.time()-t0)*1000); s.close()
-  except Exception as e:
-    print('Connect err:', e)
+    s=dial(4.0); s.settimeout(3.0); t0=time.time(); s.sendall(b'P')
+    if s.recv(1) == b'P': rtts.append((time.time()-t0)*1000)
+    s.close()
+  except Exception: pass
+  time.sleep(0.12)
 if rtts: print(f'RTT (min/avg): {min(rtts):.1f} ms / {sum(rtts)/len(rtts):.1f} ms')
-total = [0]
-buf = b'x'*65536
-def worker():
-  try:
-    s=dial(3.5)
-    end=time.time()+4.0
-    sent=0
-    while time.time()<end: sent += s.send(buf)
-    s.close(); total[0] += sent
-  except: pass
-t0=time.time()
-ts=[threading.Thread(target=worker) for _ in range(4)]
-for t in ts: t.start()
-for t in ts: t.join()
-dt=max(0.1, time.time()-t0)
-mbps=(total[0]*8)/(dt*1e6)
-print(f'Throughput (4 streams): {mbps:.1f} Mbps')
+lock = threading.Lock()
+def run_dl():
+  rs, ra = [0], [0]; tg, tw, te = [0.0], [0.0], [0.0]
+  def w():
+    ls, la = 0, 0
+    try:
+      s = dial(5.0); s.settimeout(6.0); s.sendall(b'D')
+      f = s.recv(65536)
+      if f:
+        with lock:
+          if tg[0] == 0.0: n0=time.time(); tg[0]=n0; tw[0]=n0+1.4; te[0]=n0+5.0
+        la += len(f); wa, ea = tw[0], te[0]
+        while time.time() < ea:
+          d = s.recv(131072)
+          if not d: break
+          la += len(d)
+          if time.time() >= wa: ls += len(d)
+      s.close()
+    except Exception: pass
+    with lock: rs[0] += ls; ra[0] += la
+  ts = [threading.Thread(target=w) for _ in range(6)]
+  for t in ts: t.start()
+  for t in ts: t.join()
+  ne = time.time()
+  if rs[0] > 0 and tw[0] > 0: return (rs[0]*8.0)/(max(0.6, min(ne, te[0])-tw[0])*1e6)
+  if ra[0] > 0 and tg[0] > 0: return (ra[0]*8.0)/(max(0.4, min(ne, te[0])-tg[0])*1e6)
+  return 0.0
+def run_ul():
+  rs, ra = [0], [0]; tg, tw, te = [0.0], [0.0], [0.0]; buf = b'x'*65536
+  def w():
+    ls, la = 0, 0
+    try:
+      s = dial(5.0); s.settimeout(6.0); s.sendall(b'U')
+      if s.recv(1) != b'A': s.close(); return
+      with lock:
+        if tg[0] == 0.0: n0=time.time(); tg[0]=n0; tw[0]=n0+1.2; te[0]=n0+4.2
+      wa, ea = tw[0], te[0]
+      while time.time() < ea:
+        n = s.send(buf)
+        if n <= 0: break
+        la += n
+        if time.time() >= wa: ls += n
+      s.close()
+    except Exception: pass
+    with lock: rs[0] += ls; ra[0] += la
+  ts = [threading.Thread(target=w) for _ in range(4)]
+  for t in ts: t.start()
+  for t in ts: t.join()
+  ne = time.time()
+  if rs[0] > 0 and tw[0] > 0: return (rs[0]*8.0)/(max(0.6, min(ne, te[0])-tw[0])*1e6)
+  if ra[0] > 0 and tg[0] > 0: return (ra[0]*8.0)/(max(0.4, min(ne, te[0])-tg[0])*1e6)
+  return 0.0
+dl = run_dl(); ul = run_ul()
+print(f'Download (Foreign -> Iran, 6 streams): {dl:.1f} Mbps')
+print(f'Upload   (Iran -> Foreign, 4 streams): {ul:.1f} Mbps')
 " 2>&1`, tun.Name, strings.ToUpper(tun.Engine), targetHost, testPort, targetHost, targetHost, targetHost, testPort)
 
-	res := h.runOnServer(iranSrv, cliCmd, 22*time.Second)
+	res := h.runOnServer(iranSrv, cliCmd, 28*time.Second)
 	writeJSON(w, http.StatusOK, map[string]any{"ok": res.Err == nil, "output": res.Output})
 }
 

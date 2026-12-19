@@ -148,36 +148,50 @@ if rtts:
     print(f'RTT_MS={avg_r:.1f}')
     print(f'JITTER_MS={jit:.1f}')
 
+# Accurate Post-Handshake Steady Speedtest (v1.0.8.6):
+# Starts warm-up (1.4s) + steady window (3.6s) ONLY AFTER handshake & sink 'A' ack succeed!
 total_steady = [0]
 total_all = [0]
 errs = []
 lock = threading.Lock()
 buf = b'x' * 65536
-t_start = time.time()
-t_warm = t_start + 0.4
-t_end = t_start + 2.2
+t_go = [0.0]
+t_warm = [0.0]
+t_end = [0.0]
 
 def worker():
     sent_steady = 0
     sent_all = 0
     c = None
     try:
-        c = dial(3.5)
-        c.settimeout(3.5)
+        c = dial(5.0)
+        c.settimeout(5.0)
         try:
             c.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
+            c.setsockopt(socket.SOL_SOCKET, socket.SO_SNDBUF, 1048576)
         except Exception:
             pass
         c.sendall(b'D')
         if c.recv(1) != b'A':
             raise Exception('drain ack failed')
-        c.settimeout(4.0)
-        while time.time() < t_end:
+        with lock:
+            if t_go[0] == 0.0:
+                now0 = time.time()
+                t_go[0] = now0
+                t_warm[0] = now0 + 1.4
+                t_end[0] = now0 + 5.0
+        c.settimeout(8.0)
+        end_at = t_end[0]
+        warm_at = t_warm[0]
+        while True:
+            now = time.time()
+            if now >= end_at:
+                break
             n = c.send(buf)
             if n <= 0:
                 break
             sent_all += n
-            if time.time() >= t_warm:
+            if now >= warm_at:
                 sent_steady += n
     except Exception as e:
         with lock:
@@ -195,11 +209,11 @@ for t in ts: t.start()
 for t in ts: t.join()
 
 now_end = time.time()
-if total_steady[0] > 0:
-    dt = max(0.3, min(now_end, t_end) - t_warm)
+if total_steady[0] > 0 and t_warm[0] > 0:
+    dt = max(0.6, min(now_end, t_end[0]) - t_warm[0])
     mbps = (total_steady[0] * 8.0) / (dt * 1e6)
-elif total_all[0] > 0:
-    dt = max(0.3, min(now_end, t_end) - t_start)
+elif total_all[0] > 0 and t_go[0] > 0:
+    dt = max(0.4, min(now_end, t_end[0]) - t_go[0])
     mbps = (total_all[0] * 8.0) / (dt * 1e6)
 else:
     mbps = 0.0
@@ -922,9 +936,9 @@ fi`, dir), 5*time.Second)
 		if isKernelCand {
 			targetHost = ephemSub + ".2"
 		}
-		workers := 3
-		if strings.HasPrefix(lowTr, "xhttp") {
-			workers = 2
+		workers := 5
+		if strings.HasPrefix(lowTr, "xhttp") || strings.HasPrefix(lowTr, "quic") {
+			workers = 3
 		}
 		cliTest := "command -v python3 >/dev/null 2>&1 || { echo 'WORK_ERR=python3 not installed'; exit 0; }\n" +
 			"python3 - " + sshclient.ShQuote(targetHost) + " " + strconv.Itoa(candDataPort) + " " + strconv.Itoa(workers) + " <<'PYEOF' 2>&1\n" +
@@ -1794,9 +1808,9 @@ fi`, dir), 5*time.Second)
 			"python3 - " + sshclient.ShQuote(targetHost) + " " + strconv.Itoa(candDataPort) + " <<'PYEOF' 2>&1\n" +
 			benchClientUdpPy + "PYEOF\n"
 	} else {
-		workers := 3
+		workers := 5
 		if strings.HasPrefix(trans, "xhttp") || strings.HasPrefix(trans, "quic") {
-			workers = 2
+			workers = 3
 		}
 		cliTest = "command -v python3 >/dev/null 2>&1 || { echo 'WORK_ERR=python3 not installed'; exit 0; }\n" +
 			"python3 - " + sshclient.ShQuote(targetHost) + " " + strconv.Itoa(candDataPort) + " " + strconv.Itoa(workers) + " <<'PYEOF' 2>&1\n" +

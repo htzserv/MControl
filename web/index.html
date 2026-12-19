@@ -16950,7 +16950,6 @@ body[dir="rtl"] .ncm-switch.on::after {
             <div class="mc-more-pop" id="tun-more-pop" style="min-width:245px;">
               <button type="button" class="mc-more-item" id="btn-tun-healer" onclick="closeMcMorePops(); openTunnelHealerModal()"><span class="mc-more-item-l">🛡️ <span id="btn-tun-healer-lbl">Healer: ON</span></span></button>
               <div class="mc-more-sep"></div>
-              <button type="button" class="mc-more-item" onclick="closeMcMorePops(); openTopologyModal()"><span class="mc-more-item-l">🗺 Topology Map</span></button>
               <button type="button" class="mc-more-item" onclick="closeMcMorePops(); openEdgeScanModal()"><span class="mc-more-item-l">🌐 Clean IP Scanner</span></button>
               <button type="button" class="mc-more-item" onclick="closeMcMorePops(); openMatrixModal()"><span class="mc-more-item-l">📡 v4 / v6 Matrix</span></button>
               <button type="button" class="mc-more-item" onclick="closeMcMorePops(); toggleTunResultBoxQuick()"><span class="mc-more-item-l">📟 Toggle Result Box</span></button>
@@ -35499,7 +35498,6 @@ function openTunTopToolsMenu(ev, btn) {
   const fa = (typeof lang !== 'undefined' && lang === 'fa');
   const items = [
     { lbl: fa ? '🛡️ هیلر اتوماتیک تانل‌ها (Auto-Healer)' : '🛡️ Tunnel Auto-Healer', fn: () => openTunnelHealerModal() },
-    { lbl: fa ? '🗺 نقشه توپولوژی شبکه (Topology)' : '🗺 Topology Map', fn: () => openTopologyModal() },
     { lbl: fa ? '🌐 اسکنر آی‌پی تمیز (IP Scanner)' : '🌐 Clean IP Scanner', fn: () => openEdgeScanModal() },
     { lbl: fa ? '📡 ماتریس v4 / v6 (Matrix)' : '📡 v4/v6 Matrix', fn: () => openMatrixModal() },
     { lbl: (typeof TAB_PREFS !== 'undefined' && TAB_PREFS.tun_result === true)

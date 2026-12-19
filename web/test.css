@@ -1870,3 +1870,316 @@ body {
   .ver-bubble { display: none !important; }
   .tx-stage { padding: 12px 10px 76px; }
 }
+
+/* ═══════════════════════════════════════════════════════════════════════
+   MControl v1.0.8.7 — 1:1 EXACT MBot UI Clone
+   Right-Side Sidebar (ALWAYS Right), Colored Active Borders, Smooth
+   Accordion Collapse/Expand, Unblurred Mobile Drawer & Update Center Modal
+   ═══════════════════════════════════════════════════════════════════════ */
+
+/* 1. Sidebar STRICTLY ON THE RIGHT SIDE (1:1 Exact MBot Layout!) */
+.tx-app {
+  display: block;
+  min-height: 100vh;
+}
+.tx-rail {
+  position: fixed !important;
+  top: 0;
+  bottom: 0;
+  right: 0 !important;
+  left: auto !important;
+  width: var(--rail-w) !important;
+  height: 100vh;
+  border-left: 1px solid var(--border) !important;
+  border-right: none !important;
+  z-index: 650 !important; /* Always ABOVE .tx-backdrop (600) so mobile menu is NEVER blurred or blocked */
+  background: var(--bg-elev);
+  display: flex;
+  flex-direction: column;
+  padding: 14px 12px;
+  gap: 10px;
+  overflow-y: auto;
+  transition: transform 0.24s cubic-bezier(.22, 1, .36, 1) !important;
+}
+.tx-main-wrap {
+  margin-right: var(--rail-w) !important;
+  margin-left: 0 !important;
+  min-width: 0;
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+}
+
+/* Mobile slide-in cleanly from RIGHT edge ABOVE blurred backdrop */
+@media (max-width: 960px) {
+  .tx-rail,
+  html[dir="rtl"] .tx-rail,
+  html[dir="ltr"] .tx-rail {
+    right: 0 !important;
+    left: auto !important;
+    width: min(286px, 84vw) !important;
+    transform: translateX(106%) !important;
+    z-index: 650 !important;
+    box-shadow: -12px 0 36px rgba(0, 0, 0, 0.58);
+  }
+  .tx-rail.mob-open,
+  html[dir="rtl"] .tx-rail.mob-open,
+  html[dir="ltr"] .tx-rail.mob-open {
+    transform: translateX(0) !important;
+  }
+  .tx-main-wrap {
+    margin-right: 0 !important;
+    margin-left: 0 !important;
+    width: 100% !important;
+  }
+  .tx-backdrop {
+    z-index: 600 !important;
+    background: rgba(2, 6, 23, 0.58);
+    backdrop-filter: blur(4px);
+    -webkit-backdrop-filter: blur(4px);
+  }
+  .tx-drawer { z-index: 680 !important; }
+  .tx-modal-bg { z-index: 720 !important; }
+}
+
+/* 2. Exact MBot Colored Active Borders & Glows (حاشیه رنگی روی دسته و تب فعال) */
+.rail-pin {
+  background: var(--surface);
+  border: 1.5px solid var(--border);
+  border-radius: 12px;
+  padding: 6px;
+  transition: border-color .2s ease, box-shadow .2s ease;
+}
+.rail-pin.has-active {
+  border-color: color-mix(in srgb, var(--accent) 68%, var(--border));
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 22%, transparent);
+}
+.rail-grp {
+  background: var(--surface);
+  border: 1.5px solid var(--border);
+  border-radius: 12px;
+  padding: 6px;
+  transition: border-color .2s ease, box-shadow .2s ease;
+}
+.rail-grp:hover {
+  border-color: color-mix(in srgb, var(--accent) 32%, var(--border));
+}
+.rail-grp.has-active {
+  border-color: color-mix(in srgb, var(--accent) 72%, var(--border)) !important;
+  box-shadow: 0 0 16px -6px color-mix(in srgb, var(--accent) 36%, transparent);
+}
+.rail-grp.open .rail-h-btn {
+  color: var(--text);
+}
+.rail-grp.has-active .rail-h-btn {
+  color: var(--accent);
+}
+.rail-grp.has-active .rail-h-cnt {
+  border-color: var(--border-hi);
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+.rail-items {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  transition: grid-template-rows .26s cubic-bezier(.22, 1, .36, 1), opacity .2s ease, padding-top .2s ease;
+}
+.rail-items-in { overflow: hidden; }
+.rail-grp.open .rail-items {
+  grid-template-rows: 1fr;
+  opacity: 1;
+  padding-top: 5px;
+}
+.rail-chev {
+  transition: transform .24s cubic-bezier(.22, 1, .36, 1);
+}
+.rail-grp:not(.open) .rail-chev { transform: rotate(90deg); }
+[dir="ltr"] .rail-grp:not(.open) .rail-chev { transform: rotate(-90deg); }
+
+.rail-nav-btn {
+  width: 100%;
+  display: flex; align-items: center; justify-content: flex-start; gap: 10px;
+  padding: 8.5px 10px;
+  border: 1px solid transparent; border-radius: 9px;
+  background: transparent; color: var(--text-2);
+  font-family: var(--font-ui); font-size: 12.6px; font-weight: 600;
+  cursor: pointer; text-align: start; margin-bottom: 2px; outline: none;
+  transition: background .15s ease, color .15s ease, border-color .15s ease, transform .12s ease;
+}
+.rail-nav-btn:hover {
+  background: var(--surface-2);
+  color: var(--text);
+  border-color: color-mix(in srgb, var(--accent) 26%, transparent);
+}
+.rail-nav-btn.active {
+  background: var(--accent-soft);
+  color: var(--accent);
+  border-color: color-mix(in srgb, var(--accent) 62%, transparent);
+  font-weight: 700;
+}
+
+/* 3. Exact MBot Single-Row Topbar + Compact Status Pill (Zero Overlap) */
+.tx-topbar {
+  height: var(--top-h);
+  padding: 0 20px;
+  gap: 10px;
+  background: color-mix(in srgb, var(--surface) 88%, transparent);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border-bottom: 1px solid var(--border);
+  overflow: hidden;
+}
+.tx-top-l {
+  display: flex; align-items: center; gap: 10px;
+  min-width: 0; flex: 1; overflow: hidden;
+}
+.tx-top-r {
+  display: flex; align-items: center; gap: 8px;
+  flex-shrink: 0; flex-wrap: nowrap;
+}
+.tx-tel-strip {
+  display: flex; align-items: center; gap: 7px;
+  min-width: 0; overflow: hidden;
+}
+.tx-tel-chip {
+  height: 30px;
+  padding: 0 11px;
+  border-radius: 999px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  font-size: 11.5px;
+  font-weight: 700;
+}
+.tx-tel-chip.ok-pill {
+  background: var(--ok-soft);
+  border-color: color-mix(in srgb, var(--ok) 38%, transparent);
+  color: var(--ok);
+}
+@media (max-width: 1180px) {
+  .tx-tel-strip .tx-tel-bw { display: none !important; }
+}
+@media (max-width: 960px) {
+  .tx-tel-strip { display: none !important; }
+}
+@media (max-width: 720px) {
+  .ver-bubble { display: none !important; }
+  .tx-mob-hide { display: none !important; }
+}
+
+/* 4. Exact MBot Update Center Modal Elements */
+.upd-kv {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  padding: 10px 13px; border-radius: 10px;
+  background: var(--well); border: 1px solid var(--border);
+  margin-bottom: 8px; font-size: 12.5px;
+}
+.upd-kv span:first-child { color: var(--muted); font-weight: 700; }
+.upd-bar-wrap {
+  width: 100%; height: 7px; border-radius: 999px;
+  background: var(--well); border: 1px solid var(--border);
+  overflow: hidden; margin: 7px 0;
+}
+.upd-bar-fill {
+  height: 100%; width: 0%;
+  background: linear-gradient(90deg, var(--accent), var(--ok));
+  transition: width .35s ease;
+}
+.upd-term {
+  margin: 8px 0 0; padding: 10px 12px; border-radius: 10px;
+  background: #070b14; color: #cbd5e1;
+  border: 1px solid var(--border);
+  font-family: var(--font-mono); font-size: 11.5px; line-height: 1.55;
+  max-height: 150px; overflow-y: auto; white-space: pre-wrap;
+  direction: ltr; text-align: left;
+}
+
+/* 5. Exact MBot Colored Top-Bar KPI Cards & Uniform Equal-Height Tunnel/Node Cards */
+.tx-kpi {
+  position: relative;
+  overflow: hidden;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 16px;
+  box-shadow: var(--shadow);
+  transition: transform .16s ease, border-color .18s ease;
+}
+.tx-kpi::before {
+  content: "";
+  position: absolute; top: 0; left: 0; right: 0; height: 2.5px;
+  background: var(--accent);
+}
+.tx-grid-5 .tx-kpi:nth-child(2)::before,
+.tx-grid-4 .tx-kpi:nth-child(2)::before { background: var(--ok); }
+.tx-grid-5 .tx-kpi:nth-child(3)::before,
+.tx-grid-4 .tx-kpi:nth-child(3)::before { background: var(--warn); }
+.tx-grid-5 .tx-kpi:nth-child(4)::before,
+.tx-grid-4 .tx-kpi:nth-child(4)::before { background: var(--accent); }
+.tx-grid-5 .tx-kpi:nth-child(5)::before { background: var(--ok); }
+.tx-kpi:hover { border-color: var(--border-hi); transform: translateY(-2px); }
+
+.tx-grid-2 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+  align-items: stretch;
+}
+.tx-grid-2.is-single { grid-template-columns: 1fr; }
+@media (max-width: 960px) {
+  .tx-grid-2, .tx-grid-2.is-single { grid-template-columns: 1fr; }
+}
+.tx-tun-card, .tx-node-card {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 10px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-inline-start: 3px solid var(--stripe, var(--accent));
+  border-radius: var(--radius);
+  padding: 15px 16px;
+  box-shadow: var(--shadow);
+  transition: border-color .16s ease, transform .15s ease;
+}
+.tx-tun-card:hover, .tx-node-card:hover {
+  border-color: var(--border-hi);
+  transform: translateY(-1px);
+}
+.tx-tun-metrics {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  padding: 10px 11px;
+  border-radius: 10px;
+  background: var(--well);
+  border: 1px solid var(--border);
+}
+@media (max-width: 600px) {
+  .tx-tun-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+.tx-tm-lbl { font-size: 0.68rem; color: var(--muted); font-weight: 700; margin-bottom: 3px; white-space: nowrap; }
+.tx-tm-val { font-family: var(--font-mono); font-size: 0.78rem; font-weight: 800; color: var(--text); line-height: 1.35; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tx-tm-rxtx { display: flex; flex-direction: column; gap: 1px; font-family: var(--font-mono); font-size: 0.73rem; font-weight: 800; line-height: 1.3; white-space: nowrap; }
+.tx-tun-actions {
+  margin-top: auto;
+  padding-top: 9px;
+  border-top: 1px solid var(--border);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+}
+.tx-live-pulse {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 0.7rem;
+  font-weight: 800;
+  color: var(--ok);
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--ok-soft);
+  border: 1px solid color-mix(in srgb, var(--ok) 32%, transparent);
+}

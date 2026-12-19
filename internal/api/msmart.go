@@ -553,39 +553,53 @@ if rtts:
     print(f'RTT_MS={avg_r:.1f}')
     print(f'JITTER_MS={jit:.1f}')
 
+# Accurate Post-Handshake Steady Speedtest (v1.0.8.6):
+# Starts warm-up & steady timers ONLY AFTER TCP/TLS/Mux handshake & sink 'A' ack succeed,
+# giving BBR / TCP Slow-Start 1.5s to ramp up before measuring 4.5s of true steady throughput.
 total_steady = [0]
 total_all = [0]
 errs = []
 lock = threading.Lock()
 buf = b'x' * 65536
-t_start = time.time()
-t_warm = t_start + 0.8
-t_end = t_start + 4.8
+t_go = [0.0]
+t_warm = [0.0]
+t_end = [0.0]
+ready_ev = threading.Event()
 
 def worker():
     sent_steady = 0
     sent_all = 0
     c = None
     try:
-        c = dial(5.0)
-        c.settimeout(5.0)
+        c = dial(6.0)
+        c.settimeout(6.0)
         try:
             c.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
+            c.setsockopt(socket.SOL_SOCKET, socket.SO_SNDBUF, 1048576)
         except Exception:
             pass
         c.sendall(b'D')
         if c.recv(1) != b'A':
             raise Exception('drain ack failed (sink closed)')
-        c.settimeout(8.0)
+        with lock:
+            if t_go[0] == 0.0:
+                now0 = time.time()
+                t_go[0] = now0
+                t_warm[0] = now0 + 1.5
+                t_end[0] = now0 + 6.0
+                ready_ev.set()
+        c.settimeout(10.0)
+        end_at = t_end[0]
+        warm_at = t_warm[0]
         while True:
             now = time.time()
-            if now >= t_end:
+            if now >= end_at:
                 break
             n = c.send(buf)
             if n <= 0:
                 break
             sent_all += n
-            if now >= t_warm:
+            if now >= warm_at:
                 sent_steady += n
     except Exception as e:
         with lock:
@@ -607,11 +621,11 @@ for t in ts:
     t.join()
 
 now_end = time.time()
-if total_steady[0] > 0:
-    dt = max(0.5, min(now_end, t_end) - t_warm)
+if total_steady[0] > 0 and t_warm[0] > 0:
+    dt = max(0.8, min(now_end, t_end[0]) - t_warm[0])
     mbps = (total_steady[0] * 8.0) / (dt * 1e6)
-elif total_all[0] > 0:
-    dt = max(0.5, min(now_end, t_end) - t_start)
+elif total_all[0] > 0 and t_go[0] > 0:
+    dt = max(0.5, min(now_end, t_end[0]) - t_go[0])
     mbps = (total_all[0] * 8.0) / (dt * 1e6)
 else:
     mbps = 0.0
@@ -1049,7 +1063,7 @@ local_addr = "127.0.0.1:%d"
 	if baseTrans == "failover" {
 		aggrPool = false
 		connPool = 4
-		srvExtra.WriteString("failover_transports = [\"tlsmux\", \"xhttpsmux\"]\nfailover_probe_sec = 5\nfailover_restore_sec = 300\nsni = \"updates.cdn-apple.com\"\nxhttp_path = \"/api/v1/stream\"\nxhttp_mode = \"stream-up\"\n")
+		srvExtra.WriteString("failover_transports = [\"tlsmux\", \"xhttpsmux\"]\nfailover_probe_sec = 15\nfailover_restore_sec = 300\nsni = \"updates.cdn-apple.com\"\nxhttp_path = \"/api/v1/stream\"\nxhttp_mode = \"stream-up\"\n")
 		cliExtra.WriteString("failover_transports = [\"tlsmux\", \"xhttpsmux\"]\nsni = \"updates.cdn-apple.com\"\nutls_fingerprint = \"chrome\"\ntls_fragment = true\nxhttp_path = \"/api/v1/stream\"\nxhttp_mode = \"stream-up\"\n")
 	}
 
@@ -1059,8 +1073,8 @@ transport = "%s"
 token = "%s"
 nodelay = true
 skip_optz = true
-keepalive_period = 20
-heartbeat = 10
+keepalive_period = 40
+heartbeat = 20
 channel_size = 8192
 sniffer = false
 %sports = ["%d=127.0.0.1:%d"]
@@ -1682,9 +1696,9 @@ sleep 0.6`, dir, ssFlag, ssCol, candDataPort)
 			targetHost = ephemSub + ".2"
 		}
 
-		workers := 4
+		workers := 6
 		if strings.HasPrefix(strings.ToLower(c.Transport), "xhttp") || strings.HasPrefix(strings.ToLower(c.Transport), "quic") {
-			workers = 2
+			workers = 3
 		}
 
 		var cliTest string
