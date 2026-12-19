@@ -247,7 +247,7 @@ func (h *Handler) handleTunnelLivePings(w http.ResponseWriter, r *http.Request) 
 		for _, tid := range targetIDs {
 			val, okV := h.tunLiveCache[tid]
 			at, okA := h.tunLiveCacheAt[tid]
-			if !okV || !okA || nowFresh.Sub(at) >= 10*time.Second {
+			if !okV || !okA || nowFresh.Sub(at) >= 3*time.Second {
 				allFresh = false
 				break
 			}

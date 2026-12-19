@@ -19,7 +19,7 @@ const TX = {
   })(),
   view: ls.get('mc_test_view', 'dashboard') || 'dashboard',
   panelName: 'MControl',
-  version: 'v1.0.8.7',
+  version: 'v1.0.8.8',
   servers: [],
   binStatus: {},
   updateAvailable: false,
@@ -357,7 +357,10 @@ function closeModal() {
 }
 
 function openDrawer(title, sub, bodyHtml) {
-  if ($('dr-title')) $('dr-title').textContent = title || '';
+  if ($('dr-title')) {
+    if (String(title || '').includes('<svg')) $('dr-title').innerHTML = title;
+    else $('dr-title').textContent = title || '';
+  }
   if ($('dr-sub')) $('dr-sub').textContent = sub || '';
   if ($('dr-body')) $('dr-body').innerHTML = bodyHtml || '';
   if ($('tx-backdrop')) $('tx-backdrop').classList.add('open');
@@ -779,10 +782,10 @@ async function fetchLocalStats() {
   }
 }
 
-function updateLiveViewOnly(views) {
+function updateLiveViewOnly(views, liveOnly) {
   if (!views.includes(TX.view)) return;
   if (TX.view === 'servers' && typeof window.patchServersLiveDOM === 'function' && window.patchServersLiveDOM()) return;
-  if (TX.view === 'tunnels' && typeof window.patchTunnelsLiveDOM === 'function' && window.patchTunnelsLiveDOM()) return;
+  if (TX.view === 'tunnels' && typeof window.patchTunnelsLiveDOM === 'function' && window.patchTunnelsLiveDOM(!!liveOnly)) return;
   const active = document.activeElement;
   if (active && (active.tagName === 'INPUT' || active.tagName === 'TEXTAREA' || active.tagName === 'SELECT') && active.closest('#tx-stage')) {
     return;
@@ -835,15 +838,30 @@ async function fetchServers() {
   }
 }
 
+async function syncServersQuiet() {
+  if (!TX.token) return;
+  try {
+    const r = await api('api/servers', 'GET', undefined, 8000);
+    if (r && r.ok && Array.isArray(r.servers)) {
+      TX.servers = r.servers;
+      TX.lastSrvSyncAt = Date.now();
+      renderNav();
+      renderTopbarTelemetry();
+      updateLiveViewOnly(['servers', 'dashboard']);
+    }
+  } catch (e) {}
+}
+
 async function backgroundProbeServers() {
   if (!TX.token || !TX.servers.length) return;
-  if (TX.srvProbeBusy && (Date.now() - TX.srvProbeAt) < 18000) return;
+  if (TX.srvProbeBusy && (Date.now() - TX.srvProbeAt) < 35000) return;
   TX.srvProbeBusy = true;
   TX.srvProbeAt = Date.now();
   try {
-    const r = await api('api/servers/probe-all', 'POST', undefined, 25000);
+    const r = await api('api/servers/probe-all', 'POST', undefined, 45000);
     if (r && r.ok && Array.isArray(r.servers)) {
       TX.servers = r.servers;
+      TX.lastSrvSyncAt = Date.now();
       renderNav();
       renderTopbarTelemetry();
       updateLiveViewOnly(['servers', 'dashboard']);
@@ -866,7 +884,7 @@ async function fetchTunnels() {
 
 async function fetchTunnelLivePings(force) {
   if (!TX.token || !TX.tunnels.length) return;
-  if (!force && TX.tunPingBusy && (Date.now() - TX.tunPingAt) < 9000) return;
+  if (TX.tunPingBusy && (Date.now() - TX.tunPingAt) < 16000) return;
   TX.tunPingBusy = true;
   TX.tunPingAt = Date.now();
   try {
@@ -876,14 +894,15 @@ async function fetchTunnelLivePings(force) {
       api('api/tunnels/live-pings?cached=1', 'GET', undefined, 6000).then(cr => {
         if (cr && cr.ok && cr.pings && Object.keys(cr.pings).length) {
           TX.tunPings = Object.assign({}, TX.tunPings, cr.pings);
+          TX.lastTunPingAt = Date.now();
           renderNav();
           renderTopbarTelemetry();
-          updateLiveViewOnly(['tunnels', 'servers', 'dashboard']);
+          updateLiveViewOnly(['tunnels', 'servers', 'dashboard'], true);
         }
       }).catch(() => {});
     }
 
-    // Phase 2: Parallel progressive probing per Iran entry server
+    // Phase 2: Parallel live probing per Iran entry server (with force=1 so numbers ALWAYS tick fresh!)
     const byIran = new Map();
     TX.tunnels.forEach(tu => {
       const sid = +tu.iran_server_id || 0;
@@ -893,24 +912,26 @@ async function fetchTunnelLivePings(force) {
       }
     });
 
-    const qForce = force ? '?force=1' : '';
+    const useForce = force !== false;
     if (byIran.size <= 1) {
-      const r = await api('api/tunnels/live-pings' + qForce, 'GET', undefined, 18000);
+      const r = await api('api/tunnels/live-pings' + (useForce ? '?force=1' : ''), 'GET', undefined, 18000);
       if (r && r.ok && r.pings) {
         TX.tunPings = Object.assign({}, TX.tunPings, r.pings);
+        TX.lastTunPingAt = Date.now();
         renderNav();
         renderTopbarTelemetry();
-        updateLiveViewOnly(['tunnels', 'servers', 'dashboard']);
+        updateLiveViewOnly(['tunnels', 'servers', 'dashboard'], true);
       }
     } else {
       const tasks = Array.from(byIran.keys()).map(sid =>
-        api('api/tunnels/live-pings?server_id=' + encodeURIComponent(sid) + (force ? '&force=1' : ''), 'GET', undefined, 16000)
+        api('api/tunnels/live-pings?server_id=' + encodeURIComponent(sid) + (useForce ? '&force=1' : ''), 'GET', undefined, 16000)
           .then(r => {
             if (r && r.ok && r.pings) {
               TX.tunPings = Object.assign({}, TX.tunPings, r.pings);
+              TX.lastTunPingAt = Date.now();
               renderNav();
               renderTopbarTelemetry();
-              updateLiveViewOnly(['tunnels', 'servers', 'dashboard']);
+              updateLiveViewOnly(['tunnels', 'servers', 'dashboard'], true);
             }
           })
           .catch(() => {})
@@ -1171,32 +1192,37 @@ async function enterApp() {
     fetchBinariesStatus(false);
   }, 450);
 
-  // Live 6s Telemetry Loop — keeps Dashboard, Tunnels & Servers cards continuously LIVE!
+  // True Real-Time 4s Telemetry Loop (non-overlapping):
+  // - Tunnels: live force=1 probes + in-place DOM updates every 4s
+  // - Servers: fast 4s SQLite sync (GET /api/servers) + 12s active background probe-all
+  // - Dashboard: live host stats + tunnel telemetry every 4s
   let fastTick = 0;
   TX.timers.push(setInterval(() => {
     if (!TX.token || document.hidden) return;
     fastTick++;
     if (TX.view === 'dashboard') {
       fetchLocalStats().then(() => { if (TX.view === 'dashboard') renderCurrentView(); });
+      syncServersQuiet();
       fetchTunnelLivePings(true);
     } else if (TX.view === 'tunnels') {
       fetchTunnelLivePings(true);
     } else if (TX.view === 'servers') {
-      backgroundProbeServers();
-      if (fastTick % 2 === 0) fetchTunnelLivePings(false);
+      syncServersQuiet();
+      if (fastTick % 3 === 1) backgroundProbeServers();
+      if (fastTick % 2 === 0) fetchTunnelLivePings(true);
     }
-  }, 6000));
+  }, 4000));
 
   TX.timers.push(setInterval(() => {
     if (!TX.token || document.hidden) return;
     if (TX.view !== 'servers') backgroundProbeServers();
-  }, 12000));
+  }, 15000));
 
   TX.timers.push(setInterval(() => {
     if (!TX.token || document.hidden) return;
     fetchTunnels();
     fetchHealer();
-  }, 18000));
+  }, 20000));
 }
 
 

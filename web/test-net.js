@@ -9,7 +9,7 @@ let NET_UI = {
   srvLayout: ls.get('mc_test_srv_lay', 'cards') || 'cards',
   tunFilter: 'all',
   tunEngine: 'all',
-  tunGroupBy: ls.get('mc_test_tun_grpby', 'iran') || 'iran',
+  tunGroupBy: ls.get('mc_test_tun_grpby_v2', 'flat') || 'flat',
   tunQuery: '',
   topoTab: 'map',
   benchPoll: null,
@@ -91,7 +91,7 @@ window.renderDashboardView = function (root) {
         <div>
           <div class="tx-kpi-lbl">${esc(t('v_servers'))}</div>
           <div class="tx-kpi-val" style="color:var(--ok);">${srvOn}/${TX.servers.length}</div>
-          <div class="tx-kpi-meta">🇮🇷 ${irCnt} · 🌍 ${frCnt}</div>
+          <div class="tx-kpi-meta" style="display:flex;align-items:center;gap:5px;">${flagSVG("IR")} <span>${irCnt}</span> · ${flagSVG("")} <span>${frCnt}</span></div>
         </div>
         <span class="tx-pill ok">${isFa() ? 'گره' : 'Nodes'}</span>
       </div>
@@ -375,7 +375,7 @@ function buildServersBodyHtml() {
       </button>
       ${countries.map(c => `
         <button type="button" class="tx-cat-chip ${NET_UI.srvCat === c.cc ? 'active' : ''}" data-cc="${esc(c.cc)}" onclick="setSrvCat(this.dataset.cc)">
-          <span>${c.cc === 'OTHER' ? '🌍' : ccFlag(c.cc)}</span>
+          <span>${flagSVG(c.cc === 'OTHER' ? '' : c.cc)}</span>
           <span>${esc(c.name)}</span>
           <span class="tx-cat-cnt">${c.count}</span>
           ${c.offline ? `<span class="tx-cat-off">${c.offline}</span>` : ''}
@@ -439,12 +439,12 @@ function buildServersBodyHtml() {
   const filterBarHtml = `
     <div class="tx-chips" style="margin-bottom:12px;">
       ${[
-        ['all', `${t('all')} (${scoped.length})`],
-        ['iran', `🇮🇷 ${t('iran')} (${irCnt})`],
-        ['foreign', `🌍 ${t('foreign')} (${frCnt})`],
-        ['offline', `🔴 ${t('offline')} (${offCnt})`]
+        ['all', `${esc(t('all'))} (${scoped.length})`],
+        ['iran', `${flagSVG('IR')} ${esc(t('iran'))} (${irCnt})`],
+        ['foreign', `${flagSVG('')} ${esc(t('foreign'))} (${frCnt})`],
+        ['offline', `<span class="tx-dot bad"></span> ${esc(t('offline'))} (${offCnt})`]
       ].map(([f, lbl]) => `
-        <button type="button" class="tx-chip ${NET_UI.srvFilter === f ? 'active' : ''}" onclick="NET_UI.srvFilter='${f}'; patchServersLiveDOM();">${esc(lbl)}</button>`).join('')}
+        <button type="button" class="tx-chip ${NET_UI.srvFilter === f ? 'active' : ''}" onclick="NET_UI.srvFilter='${f}'; patchServersLiveDOM();">${lbl}</button>`).join('')}
     </div>`;
 
   const renderGroup = (title, icon, col, items) => {
@@ -468,8 +468,8 @@ function buildServersBodyHtml() {
   } else if (NET_UI.srvGroupBy === 'role' && NET_UI.srvFilter === 'all') {
     const irList = list.filter(s => s.role === 'iran');
     const frList = list.filter(s => s.role !== 'iran');
-    if (irList.length) contentHtml += renderGroup(isFa() ? 'سرورهای ورودی ایران (Entry)' : 'Iran Entry Nodes', '🇮🇷', '#10b981', irList);
-    if (frList.length) contentHtml += renderGroup(isFa() ? 'سرورهای خروجی خارج (Exit)' : 'Foreign Exit Nodes', '🌍', '#0284c7', frList);
+    if (irList.length) contentHtml += renderGroup(isFa() ? 'سرورهای ورودی ایران (Entry)' : 'Iran Entry Nodes', flagSVG('IR'), '#10b981', irList);
+    if (frList.length) contentHtml += renderGroup(isFa() ? 'سرورهای خروجی خارج (Exit)' : 'Foreign Exit Nodes', flagSVG(''), '#0284c7', frList);
   } else if (NET_UI.srvGroupBy === 'country') {
     const byCC = new Map();
     list.forEach(s => {
@@ -480,7 +480,7 @@ function buildServersBodyHtml() {
     Array.from(byCC.values())
       .sort((a, b) => (a.cc === 'IR' ? -1 : (b.cc === 'IR' ? 1 : a.name.localeCompare(b.name))))
       .forEach(g => {
-        contentHtml += renderGroup(g.name, g.cc === 'OTHER' ? '🌍' : ccFlag(g.cc), g.cc === 'IR' ? '#10b981' : '#0284c7', g.items);
+        contentHtml += renderGroup(g.name, flagSVG(g.cc === 'OTHER' ? '' : g.cc), g.cc === 'IR' ? '#10b981' : '#0284c7', g.items);
       });
   } else {
     contentHtml = NET_UI.srvLayout === 'table'
@@ -517,7 +517,7 @@ window.openSrvGroupModal = function (gid) {
       <div style="max-height:240px; overflow-y:auto; padding-inline-end:4px;">
         ${TX.servers.map(s => `
           <label class="tx-check-row">
-            <span>${ccFlag(s.country_code)} <b>${esc(s.name)}</b> <span class="mono" style="color:var(--muted); font-size:0.72rem;">(${esc(s.ipv4 || s.host)})</span></span>
+            <span>${flagSVG(s.country_code)} <b>${esc(s.name)}</b> <span class="mono" style="color:var(--muted); font-size:0.72rem;">(${esc(s.ipv4 || s.host)})</span></span>
             <input type="checkbox" class="sg-mem-chk" value="${s.id}" ${selSet.has(+s.id) ? 'checked' : ''}>
           </label>`).join('')}
       </div>
@@ -625,7 +625,7 @@ function renderServerCard(s) {
     <div class="tx-between">
       <div class="tx-row" style="gap:8px;">
         <span class="tx-dot ${on ? 'ok pulse' : 'bad'}"></span>
-        <span>${ccFlag(s.country_code)}</span>
+        <span>${flagSVG(s.country_code)}</span>
         <strong style="font-size:0.96rem;">${esc(s.name)}</strong>
         <span class="tx-pill ${s.role === 'iran' ? 'ok' : 'sky'}">${s.role === 'iran' ? 'IR' : 'FR'}</span>
         ${s.auth_mode === 'peer' ? '<span class="tx-pill purple">PEER</span>' : ''}
@@ -676,7 +676,7 @@ function renderServersTable(list) {
       ${list.map(s => {
         const cnt = TX.tunnels.filter(x => +x.iran_server_id === +s.id || +x.foreign_server_id === +s.id).length;
         return `<tr>
-          <td><span class="tx-dot ${s.status === 'online' ? 'ok' : 'bad'}" style="margin-inline-end:6px;"></span>${ccFlag(s.country_code)} <b>${esc(s.name)}</b> <span class="tx-pill">${s.role === 'iran' ? 'IR' : 'FR'}</span></td>
+          <td><span class="tx-dot ${s.status === 'online' ? 'ok' : 'bad'}" style="margin-inline-end:6px;"></span>${flagSVG(s.country_code)} <b>${esc(s.name)}</b> <span class="tx-pill">${s.role === 'iran' ? 'IR' : 'FR'}</span></td>
           <td class="mono">${esc(s.ipv4 || s.host)}</td>
           <td class="mono">${Math.round(parseFloat(s.cpu) || 0)}% / ${Math.round(parseFloat(s.ram) || 0)}%</td>
           <td class="mono">${cnt}</td>
@@ -808,7 +808,7 @@ async function openNodeInspector(id, tab) {
       ${tabs.map(tb => `<button type="button" class="tx-tab ${NET_UI.inspTab === tb.id ? 'active' : ''}" onclick="openNodeInspector(${id},'${tb.id}')">${esc(tb.lbl)}</button>`).join('')}
     </div>
     <div id="insp-pane"><div class="tx-empty">⏳ Loading...</div></div>`;
-  openDrawer(`${ccFlag(s.country_code)} ${s.name}`, `${s.ipv4 || s.host} • ${s.role.toUpperCase()}`, html);
+  openDrawer(`${flagSVG(s.country_code)} ${esc(s.name)}`, `${s.ipv4 || s.host} • ${s.role.toUpperCase()}`, html);
   renderInspTab(s, NET_UI.inspTab);
 }
 
@@ -1265,7 +1265,7 @@ function buildTunnelsBodyHtml() {
       const key = String(sid || tu.iran_name || 'unknown');
       if (!byIr.has(key)) byIr.set(key, {
         title: (srv && srv.name) || tu.iran_name || ('Iran #' + sid),
-        icon: ccFlag((srv && srv.country_code) || 'IR'),
+        icon: flagSVG((srv && srv.country_code) || 'IR'),
         sub: (srv && (srv.ipv4 || srv.host)) || tu.iran_host || '',
         items: []
       });
@@ -1282,7 +1282,7 @@ function buildTunnelsBodyHtml() {
       const key = String(sid || tu.foreign_name || 'unknown');
       if (!byFr.has(key)) byFr.set(key, {
         title: (srv && srv.name) || tu.foreign_name || ('Foreign #' + sid),
-        icon: (srv && srv.country_code) ? ccFlag(srv.country_code) : '🌍',
+        icon: flagSVG((srv && srv.country_code) || ''),
         sub: (srv && (srv.ipv4 || srv.host)) || tu.foreign_host || '',
         items: []
       });
@@ -1308,9 +1308,54 @@ function buildTunnelsBodyHtml() {
   return engineDock + statusChips + bodyHtml;
 }
 
-window.patchTunnelsLiveDOM = function () {
+window.patchTunnelsLiveDOM = function (liveOnly) {
   const host = $('tx-tun-body');
   if (!host) return false;
+  if ($('tx-tun-live-ts') && TX.lastTunPingAt) {
+    const dt = new Date(TX.lastTunPingAt);
+    const ts = dt.toTimeString().slice(0, 8);
+    $('tx-tun-live-ts').innerHTML = `<span class="tx-dot ok pulse"></span>LIVE · <span class="mono">${ts}</span>`;
+  }
+  if (liveOnly) {
+    const cards = host.querySelectorAll('.tx-tun-card[data-tid]');
+    if (cards.length > 0 && NET_UI.tunFilter === 'all') {
+      cards.forEach(card => {
+        const tid = card.dataset.tid;
+        const tu = (TX.tunnels || []).find(x => String(x.id) === tid);
+        if (!tu) return;
+        const lp = TX.tunPings[tid] || null;
+        const isAct = tu.status === 'active';
+        const hasLive = !!(lp && typeof lp.connected === 'boolean');
+        const conn = isAct && (hasLive ? !!lp.connected : true);
+        const rxTxt = (lp && lp.rx_rate) ? lp.rx_rate : (lp && lp.rx_bps ? fmtBytes(lp.rx_bps) + '/s' : '0 B/s');
+        const txTxt = (lp && lp.tx_rate) ? lp.tx_rate : (lp && lp.tx_bps ? fmtBytes(lp.tx_bps) + '/s' : '0 B/s');
+        const stLbl = !isAct ? String(tu.status || 'STOPPED').toUpperCase() : (hasLive ? (conn ? 'CONNECTED' : 'DOWN') : (isFa() ? 'بررسی...' : 'CHECKING'));
+
+        const elDot = card.querySelector('[data-f="dot"]');
+        if (elDot) elDot.className = 'tx-dot ' + (isAct ? (conn ? 'ok pulse' : 'bad') : '');
+        const elSt = card.querySelector('[data-f="st"]');
+        if (elSt) {
+          elSt.className = 'tx-pill ' + (isAct ? (hasLive ? (conn ? 'ok' : 'bad') : 'warn') : '') + ' mono';
+          elSt.textContent = stLbl;
+          elSt.title = (lp && lp.conn_detail) || '';
+        }
+        const elPing = card.querySelector('[data-f="ping"]');
+        if (elPing) {
+          elPing.textContent = (lp && lp.ping_ms) || '—';
+          elPing.style.color = conn ? 'var(--ok)' : 'var(--bad)';
+        }
+        const elRx = card.querySelector('[data-f="rx"]');
+        if (elRx) elRx.textContent = '↓ ' + rxTxt;
+        const elTx = card.querySelector('[data-f="tx"]');
+        if (elTx) elTx.textContent = '↑ ' + txTxt;
+        const elTot = card.querySelector('[data-f="tot"]');
+        if (elTot) elTot.textContent = (lp && lp.total_traffic) || '0 B';
+        const elUp = card.querySelector('[data-f="up"]');
+        if (elUp) elUp.textContent = (lp && lp.uptime) || '—';
+      });
+      return true;
+    }
+  }
   host.innerHTML = buildTunnelsBodyHtml();
   return true;
 };
@@ -1328,8 +1373,8 @@ window.renderTunnelsView = function (root) {
       </div>
       <div class="tx-row">
         <button type="button" class="tx-btn sm ok" onclick="openHealerDrawer()">${ic('shield', 13)}<span>${isFa() ? (c.telegram_alert !== false ? 'هشدار تانل: فعال' : 'هشدار تانل: خاموش') : (c.telegram_alert !== false ? 'Alerts: ON' : 'Alerts: OFF')}</span></button>
+        <span class="tx-live-pulse" id="tx-tun-live-ts"><span class="tx-dot ok pulse"></span>LIVE</span>
         <button type="button" class="tx-btn sm ok" onclick="openTunnelModal(0, 'smart')">${ic('spark', 13)}<span>Smart Tunnel</span></button>
-        <button type="button" class="tx-btn sm" onclick="openTunnelModal(0, 'multihop')">🔗 Multi-Hop</button>
         <button type="button" class="tx-btn sm pri" onclick="openTunnelModal(0, 'manual')">${ic('plus', 13)}<span>${isFa() ? 'تانل جدید' : 'New Tunnel'}</span></button>
       </div>
     </div>
@@ -1342,11 +1387,11 @@ window.renderTunnelsView = function (root) {
     <div class="tx-between" style="margin-bottom:12px; flex-wrap:wrap; gap:10px;">
       <div class="tx-row" style="gap:8px;">
         <input id="tx-tun-search" class="tx-inp" style="width:230px; padding:6px 11px;" value="${esc(NET_UI.tunQuery)}" placeholder="${esc(t('search'))}" oninput="NET_UI.tunQuery=this.value; patchTunnelsLiveDOM();">
-        <select class="tx-sel" style="width:auto; padding:6px 11px;" onchange="NET_UI.tunGroupBy=this.value; ls.set('mc_test_tun_grpby', this.value); patchTunnelsLiveDOM();">
+        <select class="tx-sel" style="width:auto; padding:6px 11px;" onchange="NET_UI.tunGroupBy=this.value; ls.set('mc_test_tun_grpby_v2', this.value); patchTunnelsLiveDOM(false);">
+          <option value="flat" ${NET_UI.tunGroupBy === 'flat' ? 'selected' : ''}>${isFa() ? 'نمایش مستقیم تانل‌ها (پیشنهادی)' : 'Direct Grid (Default)'}</option>
           <option value="iran" ${NET_UI.tunGroupBy === 'iran' ? 'selected' : ''}>${isFa() ? 'دسته‌بندی: سرور ایران' : 'Group: By Iran Node'}</option>
           <option value="foreign" ${NET_UI.tunGroupBy === 'foreign' ? 'selected' : ''}>${isFa() ? 'دسته‌بندی: سرور خارج' : 'Group: By Foreign Node'}</option>
           <option value="engine" ${NET_UI.tunGroupBy === 'engine' ? 'selected' : ''}>${isFa() ? 'دسته‌بندی: موتور تانل' : 'Group: By Engine'}</option>
-          <option value="flat" ${NET_UI.tunGroupBy === 'flat' ? 'selected' : ''}>${isFa() ? 'بدون دسته‌بندی (همه)' : 'Flat List'}</option>
         </select>
       </div>
       <button type="button" class="tx-btn sm" onclick="fetchTunnelLivePings(true)">↻ ${esc(t('refresh'))}</button>
@@ -1373,27 +1418,27 @@ function renderTunnelCard(tu) {
   const txTxt = (lp && lp.tx_rate) ? lp.tx_rate : (lp && lp.tx_bps ? fmtBytes(lp.tx_bps) + '/s' : '0 B/s');
   const stLbl = !isAct ? String(tu.status || 'STOPPED').toUpperCase() : (hasLive ? (conn ? 'CONNECTED' : 'DOWN') : (isFa() ? 'بررسی...' : 'CHECKING'));
 
-  return `<div class="tx-tun-card" style="--stripe:${engBadgeColor(eng)};">
+  return `<div class="tx-tun-card" data-tid="${tu.id}" style="--stripe:${engBadgeColor(eng)};">
     <div class="tx-between">
       <div class="tx-row" style="gap:7px;">
-        <span class="tx-dot ${isAct ? (conn ? 'ok pulse' : 'bad') : ''}"></span>
+        <span class="tx-dot ${isAct ? (conn ? 'ok pulse' : 'bad') : ''}" data-f="dot"></span>
         <strong style="font-size:0.95rem;">${esc(tu.name)}</strong>
         <span class="tx-pill sky mono">${esc(eng.toUpperCase())}${tr && tr !== 'raw' ? ':' + esc(tr.toUpperCase()) : ''}${ipm ? '@' + esc(ipm.toUpperCase()) : ''}</span>
         ${isSmart ? `<span class="tx-pill ${pol && !pol.enabled ? '' : 'purple'}" style="cursor:pointer;" onclick="toggleSmartFailover(${tu.id})" title="Toggle Smart Auto-Failover">✦ SMART${pol && !pol.enabled ? '·OFF' : ''}</span>` : ''}
       </div>
-      <span class="tx-pill ${isAct ? (hasLive ? (conn ? 'ok' : 'bad') : 'warn') : ''} mono" title="${esc((lp && lp.conn_detail) || '')}">${esc(stLbl)}</span>
+      <span class="tx-pill ${isAct ? (hasLive ? (conn ? 'ok' : 'bad') : 'warn') : ''} mono" data-f="st" title="${esc((lp && lp.conn_detail) || '')}">${esc(stLbl)}</span>
     </div>
 
     <div class="tx-between" style="font-size:0.78rem; color:var(--text-2);">
-      <span>${ccFlag((irSrv && irSrv.country_code) || 'IR')} ${esc(tu.iran_name || ('#' + tu.iran_server_id))} ⇄ ${(frSrv && frSrv.country_code) ? ccFlag(frSrv.country_code) : '🌍'} ${esc(tu.foreign_name || ('#' + tu.foreign_server_id))}</span>
+      <span style="display:inline-flex;align-items:center;gap:5px;flex-wrap:wrap;">${flagSVG((irSrv && irSrv.country_code) || 'IR')} <span>${esc(tu.iran_name || ('#' + tu.iran_server_id))}</span> <span style="opacity:.6;">⇄</span> ${flagSVG((frSrv && frSrv.country_code) || '')} <span>${esc(tu.foreign_name || ('#' + tu.foreign_server_id))}</span></span>
       <span class="mono" style="color:var(--accent);">Ctrl :${tu.tunnel_port || '—'}</span>
     </div>
 
     <div class="tx-tun-metrics">
-      <div><div class="tx-tm-lbl">RTT / Ping</div><div class="tx-tm-val" style="color:${conn ? 'var(--ok)' : 'var(--bad)'};">${esc((lp && lp.ping_ms) || '—')}</div></div>
-      <div><div class="tx-tm-lbl">RX / TX</div><div class="tx-tm-rxtx"><span style="color:var(--ok);">↓ ${esc(rxTxt)}</span><span style="color:var(--accent);">↑ ${esc(txTxt)}</span></div></div>
-      <div><div class="tx-tm-lbl">Total</div><div class="tx-tm-val">${esc((lp && lp.total_traffic) || '0 B')}</div></div>
-      <div><div class="tx-tm-lbl">Uptime</div><div class="tx-tm-val">${esc((lp && lp.uptime) || '—')}</div></div>
+      <div><div class="tx-tm-lbl">RTT / Ping</div><div class="tx-tm-val" data-f="ping" style="color:${conn ? 'var(--ok)' : 'var(--bad)'};">${esc((lp && lp.ping_ms) || '—')}</div></div>
+      <div><div class="tx-tm-lbl">RX / TX</div><div class="tx-tm-rxtx"><span data-f="rx" style="color:var(--ok);">↓ ${esc(rxTxt)}</span><span data-f="tx" style="color:var(--accent);">↑ ${esc(txTxt)}</span></div></div>
+      <div><div class="tx-tm-lbl">Total</div><div class="tx-tm-val" data-f="tot">${esc((lp && lp.total_traffic) || '0 B')}</div></div>
+      <div><div class="tx-tm-lbl">Uptime</div><div class="tx-tm-val" data-f="up">${esc((lp && lp.uptime) || '—')}</div></div>
     </div>
 
     <div class="tx-between" style="font-size:0.73rem; color:var(--muted); min-height:20px;">
@@ -1500,7 +1545,6 @@ function openTunnelModal(id = 0, mode = 'manual') {
       <div class="tx-tabs" style="margin-bottom:12px;">
         <button type="button" class="tx-tab ${mode === 'manual' ? 'active' : ''}" onclick="openTunnelModal(0,'manual')">⚙️ Manual</button>
         <button type="button" class="tx-tab ${mode === 'smart' ? 'active' : ''}" onclick="openTunnelModal(0,'smart')">✦ Smart Tunnel</button>
-        <button type="button" class="tx-tab ${mode === 'multihop' ? 'active' : ''}" onclick="openTunnelModal(0,'multihop')">🔗 Multi-Hop</button>
       </div>` : ''}
 
     <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
@@ -1720,10 +1764,7 @@ async function submitTunnelModal(id, mode) {
       commit_confirmed: !!$('tm-cc')?.checked
     };
     let r;
-    if (mode === 'multihop') {
-      payload.relay_server_id = parseInt($('tm-relay').value || '0', 10);
-      r = await api('api/tunnels/multihop', 'POST', payload, 60000);
-    } else if (id > 0) {
+    if (id > 0) {
       r = await api('api/tunnels/' + id, 'PUT', payload, 60000);
     } else {
       r = await api('api/tunnels', 'POST', payload, 60000);

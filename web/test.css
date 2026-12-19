@@ -2183,3 +2183,15 @@ body {
   background: var(--ok-soft);
   border: 1px solid color-mix(in srgb, var(--ok) 32%, transparent);
 }
+
+/* Crisp Vector Country Flags (works identically on Windows, macOS, Linux, Android & iOS) */
+.flag-svg {
+  width: 20px;
+  height: 13.5px;
+  border-radius: 2.5px;
+  vertical-align: -2px;
+  display: inline-block;
+  flex-shrink: 0;
+  box-shadow: 0 0 0 1px rgba(148, 163, 184, 0.30);
+}
+.tx-chip { display: inline-flex; align-items: center; gap: 5px; }
