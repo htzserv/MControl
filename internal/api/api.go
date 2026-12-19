@@ -1176,6 +1176,8 @@ func (h *Handler) Register(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/tunnels/check-ports", h.auth(h.handleCheckTunnelPorts))
 	mux.HandleFunc("POST /api/tunnels/force-kill-ports", h.auth(h.handleForceKillTunnelPorts))
 	mux.HandleFunc("POST /api/tunnels/{id}/action", h.auth(h.handleTunnelAction))
+	mux.HandleFunc("POST /api/tunnels/{id}/rebuild", h.auth(h.handleRebuildTunnel))
+	mux.HandleFunc("POST /api/tunnels/rebuild-all", h.auth(h.handleRebuildAllTunnels))
 	mux.HandleFunc("POST /api/tunnels/{id}/speedtest", h.auth(h.handleTunnelSpeedtest))
 	mux.HandleFunc("DELETE /api/tunnels/{id}", h.auth(h.handleDeleteTunnel))
 	mux.HandleFunc("POST /api/tunnels/linktest", h.auth(h.handleLinkTest))
@@ -4400,27 +4402,25 @@ func (h *Handler) handleServerTweak(w http.ResponseWriter, r *http.Request) {
 	case "ipv6_off":
 		cmd = `sudo sysctl -w net.ipv6.conf.all.disable_ipv6=1 net.ipv6.conf.default.disable_ipv6=1 net.ipv6.conf.lo.disable_ipv6=1 && echo "IPv6 disabled."`
 	case "net_opt":
-		cmd = `cat <<'EOF' | sudo tee /etc/sysctl.d/99-mcontrol-opt.conf >/dev/null
+		cmd = `sudo rm -f /etc/sysctl.d/99-mcontrol-opt.conf /etc/sysctl.d/99-mcontrol-tunnel.conf 2>/dev/null || true
+for ipt in iptables ip6tables; do
+  command -v "$ipt" >/dev/null 2>&1 || continue
+  if sudo "$ipt"-save -t mangle 2>/dev/null | grep -q 'mc_global_mss'; then
+    sudo "$ipt"-save -t mangle 2>/dev/null | grep -v 'mc_global_mss' | sudo "$ipt"-restore -w 5 -T mangle 2>/dev/null || true
+  fi
+done
+sudo modprobe tcp_bbr 2>/dev/null || true
+cat <<'EOF' | sudo tee /etc/sysctl.d/99-mcontrol-bbr.conf >/dev/null
 net.core.default_qdisc=fq
 net.ipv4.tcp_congestion_control=bbr
-net.ipv4.tcp_fastopen=0
-net.ipv4.tcp_mtu_probing=2
-net.ipv4.tcp_slow_start_after_idle=0
-net.ipv4.tcp_tw_reuse=1
-net.ipv4.tcp_fin_timeout=15
-net.ipv4.tcp_keepalive_time=60
-net.core.somaxconn=65535
-net.ipv4.tcp_max_syn_backlog=65535
-net.core.rmem_default=131072
-net.core.wmem_default=131072
-net.core.rmem_max=8388608
-net.core.wmem_max=8388608
-net.ipv4.tcp_rmem=4096 131072 8388608
-net.ipv4.tcp_wmem=4096 131072 8388608
-net.netfilter.nf_conntrack_max=524288
 net.ipv4.ip_forward=1
 EOF
-sudo sysctl --system >/dev/null 2>&1 || sudo sysctl -p /etc/sysctl.d/99-mcontrol-opt.conf; echo "Kernel network & tunnel sysctl optimized."`
+sudo sysctl -w net.core.default_qdisc=fq net.ipv4.tcp_congestion_control=bbr net.ipv4.ip_forward=1 net.ipv4.tcp_mtu_probing=0 net.ipv4.tcp_orphan_retries=0 net.ipv4.tcp_no_metrics_save=0 net.ipv4.tcp_fin_timeout=60 net.ipv4.tcp_keepalive_time=7200 net.ipv4.tcp_keepalive_intvl=75 net.ipv4.tcp_keepalive_probes=9 >/dev/null 2>&1 || true
+sudo sysctl -w net.netfilter.nf_conntrack_tcp_timeout_established=432000 >/dev/null 2>&1 || true
+V6_UP=$(ip -6 route show default 2>/dev/null | awk '{for(i=1;i<=NF;i++) if($i=="dev"){print $(i+1); exit}}')
+[ -n "$V6_UP" ] && sudo sysctl -w "net.ipv6.conf.${V6_UP}.accept_ra=2" >/dev/null 2>&1 || true
+sudo sysctl -w net.ipv6.conf.all.accept_ra=2 net.ipv6.conf.default.accept_ra=2 >/dev/null 2>&1 || true
+echo "Clean BBR + FQ + IPv6 RA-safe network stack applied (legacy aggressive sysctls removed)."`
 	case "clear_cache":
 		cmd = `sync; echo 3 | sudo tee /proc/sys/vm/drop_caches >/dev/null 2>&1 || true; sudo journalctl --vacuum-time=2d 2>/dev/null || true; echo "RAM cache & old logs cleaned."`
 	case "enable_root":

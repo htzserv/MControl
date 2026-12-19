@@ -1374,6 +1374,7 @@ window.renderTunnelsView = function (root) {
       <div class="tx-row">
         <button type="button" class="tx-btn sm ok" onclick="openHealerDrawer()">${ic('shield', 13)}<span>${isFa() ? (c.telegram_alert !== false ? 'هشدار تانل: فعال' : 'هشدار تانل: خاموش') : (c.telegram_alert !== false ? 'Alerts: ON' : 'Alerts: OFF')}</span></button>
         <span class="tx-live-pulse" id="tx-tun-live-ts"><span class="tx-dot ok pulse"></span>LIVE</span>
+        <button type="button" class="tx-btn sm" id="btn-rebuild-all-tuns" onclick="rebuildAllTunnelsStable()" title="${isFa() ? 'پاکسازی sysctlهای قدیمی و بازسازی همه تانل‌های فعال با معماری پایدار جدید' : 'Clean legacy sysctls and rebuild all active tunnels with stable settings'}">${ic('rotate', 13)}<span>${isFa() ? 'بازسازی همه' : 'Rebuild All'}</span></button>
         <button type="button" class="tx-btn sm ok" onclick="openTunnelModal(0, 'smart')">${ic('spark', 13)}<span>Smart Tunnel</span></button>
         <button type="button" class="tx-btn sm pri" onclick="openTunnelModal(0, 'manual')">${ic('plus', 13)}<span>${isFa() ? 'تانل جدید' : 'New Tunnel'}</span></button>
       </div>
@@ -1455,10 +1456,405 @@ function renderTunnelCard(tu) {
       ${['gre', 'ip6gre', 'ipip', 'vxlan', 'wireguard'].includes(eng) ? `<button type="button" class="tx-btn xs" onclick="tunnelPMTU(${tu.id})">PMTU</button>` : ''}
       ${['gre', 'ip6gre', 'ipip'].includes(eng) ? `<button type="button" class="tx-btn xs" onclick="tunnelMikrotik(${tu.id})">MikroTik</button>` : ''}
       <button type="button" class="tx-btn xs" onclick="resetTunnelTraffic(${tu.id})" title="Reset Traffic">0B</button>
+      <button type="button" class="tx-btn xs sky" onclick="openTunnelInfoModal(${tu.id})" title="${isFa() ? 'مشخصات کامل تانل' : 'Full Tunnel Info'}">ℹ ${isFa() ? 'اینفو' : 'Info'}</button>
       <button type="button" class="tx-btn xs pri" onclick="openTunnelModal(${tu.id})">✏️ ${esc(t('edit'))}</button>
       <button type="button" class="tx-btn xs bad" data-tname="${esc(tu.name)}" onclick="deleteTunnel(${tu.id}, this.dataset.tname)">✕</button>
     </div>
   </div>`;
+}
+
+/* ── Helpers: Creation Time, Relative Age & IP Mode Labels ── */
+function fmtTunCreatedAt(ts) {
+  const n = Number(ts) || 0;
+  if (n <= 0) return { abs: isFa() ? 'نامشخص' : 'Unknown', rel: '' };
+  const ms = n > 1e12 ? n : n * 1000;
+  const d = new Date(ms);
+  if (isNaN(d.getTime())) return { abs: isFa() ? 'نامشخص' : 'Unknown', rel: '' };
+  let abs = '';
+  try {
+    abs = d.toLocaleString(isFa() ? 'fa-IR' : 'en-GB', {
+      year: 'numeric', month: '2-digit', day: '2-digit',
+      hour: '2-digit', minute: '2-digit', hour12: false
+    });
+  } catch (e) {
+    abs = d.toISOString().replace('T', ' ').slice(0, 16);
+  }
+  const diffSec = Math.max(0, Math.floor((Date.now() - ms) / 1000));
+  let rel = '';
+  if (diffSec < 60) rel = isFa() ? 'همین الان' : 'just now';
+  else if (diffSec < 3600) {
+    const m = Math.floor(diffSec / 60);
+    rel = isFa() ? `${m} دقیقه پیش` : `${m}m ago`;
+  } else if (diffSec < 86400) {
+    const h = Math.floor(diffSec / 3600);
+    const m = Math.floor((diffSec % 3600) / 60);
+    rel = isFa() ? `${h} ساعت${m ? ' و ' + m + ' دقیقه' : ''} پیش` : `${h}h ${m}m ago`;
+  } else {
+    const days = Math.floor(diffSec / 86400);
+    const h = Math.floor((diffSec % 86400) / 3600);
+    rel = isFa() ? `${days} روز${h ? ' و ' + h + ' ساعت' : ''} پیش` : `${days}d ${h}h ago`;
+  }
+  return { abs, rel };
+}
+
+function fmtTunIPModeInfo(eng, ipm) {
+  const e = String(eng || '').toLowerCase();
+  const m = String(ipm || '').toLowerCase();
+  if (e === 'ip6gre' && m !== '6to4') {
+    return { badge: 'IPv6 ⇄ IPv6', desc: isFa() ? 'IPv6 خالص (بستر IPv6)' : 'Pure IPv6 (IPv6 carrier)' };
+  }
+  switch (m) {
+    case 'v6':
+    case '6to6':
+      return { badge: 'IPv6 ⇄ IPv6', desc: isFa() ? 'هر دو سمت IPv6' : 'IPv6 on both sides' };
+    case 'v64':
+      return { badge: 'IPv6 → IPv4', desc: isFa() ? 'ورودی ایران IPv6 · مقصد خارج IPv4' : 'Iran IPv6 → Foreign IPv4' };
+    case 'v46':
+      return { badge: 'IPv4 → IPv6', desc: isFa() ? 'ورودی ایران IPv4 · مقصد خارج IPv6' : 'Iran IPv4 → Foreign IPv6' };
+    case '6to4':
+      return { badge: '6to4 (IP6 over IPv4)', desc: isFa() ? 'تونل IPv6 روی بستر IPv4 (SIT)' : 'IPv6-over-IPv4 SIT underlay' };
+    case 'dual':
+      return { badge: 'Dual-Stack (v4 + v6)', desc: isFa() ? 'دوپشته هم‌زمان IPv4 و IPv6' : 'Simultaneous IPv4 & IPv6' };
+    default:
+      return { badge: 'IPv4 ⇄ IPv4', desc: isFa() ? 'IPv4 مستقیم' : 'Direct IPv4' };
+  }
+}
+
+function openTunnelInfoModal(id) {
+  const tu = (TX.tunnels || []).find(x => +x.id === +id);
+  if (!tu) return;
+  const eng = String(tu.engine || 'backhaul').toLowerCase();
+  const [rawTr, rawIpm] = String(tu.transport || '').split('@');
+  const tr = (rawTr || (['gre', 'ip6gre', 'ipip', 'vxlan', 'wireguard'].includes(eng) ? 'raw' : 'tcp')).toUpperCase();
+  const ipInfo = fmtTunIPModeInfo(eng, rawIpm);
+  const lp = TX.tunPings[String(tu.id)] || null;
+  const isAct = tu.status === 'active';
+  const hasLive = !!(lp && typeof lp.connected === 'boolean');
+  const conn = isAct && (hasLive ? !!lp.connected : true);
+  let ex = {};
+  try { ex = tu.extra_json ? JSON.parse(tu.extra_json) : {}; } catch (e) {}
+
+  const irSrv = TX.servers.find(x => +x.id === +tu.iran_server_id);
+  const frSrv = TX.servers.find(x => +x.id === +tu.foreign_server_id);
+  const isKernel = ['gre', 'ip6gre', 'ipip', 'vxlan', 'wireguard'].includes(eng);
+  const canRot = ['backhaul', 'rathole', 'gost', 'paqet', 'vxlan', 'wireguard'].includes(eng) || (['gre', 'ipip'].includes(eng) && ex.kernel_encap === 'fou');
+  const created = fmtTunCreatedAt(tu.created_at);
+  const unitName = `mcontrol-tun-${tu.id}.service`;
+  const ifName = isKernel ? `mctun${tu.id}` : '';
+  const portItems = String(tu.ports || '').split(',').map(s => s.trim()).filter(Boolean);
+  const rxTxt = (lp && lp.rx_rate) ? lp.rx_rate : (lp && lp.rx_bps ? fmtBytes(lp.rx_bps) + '/s' : '0 B/s');
+  const txTxt = (lp && lp.tx_rate) ? lp.tx_rate : (lp && lp.tx_bps ? fmtBytes(lp.tx_bps) + '/s' : '0 B/s');
+  const irIP = ex.iran_ip_override || (irSrv && (irSrv.ipv4 || irSrv.host)) || tu.iran_host || '—';
+  const frIP = ex.foreign_ip_override || (frSrv && (frSrv.ipv4 || frSrv.host)) || tu.foreign_host || '—';
+  const irV6 = (irSrv && irSrv.ipv6 && irSrv.ipv6 !== 'N/A') ? irSrv.ipv6 : (tu.iran_ipv6 || '');
+  const frV6 = (frSrv && frSrv.ipv6 && frSrv.ipv6 !== 'N/A') ? frSrv.ipv6 : (tu.foreign_ipv6 || '');
+  const tokStr = String(tu.token || '');
+  const tokMask = tokStr ? (tokStr.length > 8 ? tokStr.slice(0, 4) + '••••' + tokStr.slice(-4) : '••••••••') : '—';
+  const stBadge = !isAct ? `<span class="tx-pill">${esc(String(tu.status || 'STOPPED').toUpperCase())}</span>`
+    : `<span class="tx-pill ${hasLive ? (conn ? 'ok' : 'bad') : 'warn'}">${hasLive ? (conn ? 'CONNECTED' : 'DOWN') : (isFa() ? 'در حال بررسی' : 'CHECKING')}</span>`;
+
+  const extraRows = [];
+  if (ex.preset) extraRows.push([isFa() ? 'پروفایل عملکرد' : 'Preset', `<span class="tx-pill sky mono">${esc(ex.preset)}</span>`]);
+  if (ex.sni) extraRows.push(['SNI', `<span class="mono">${esc(ex.sni)}</span>`]);
+  if (ex.utls_fingerprint) extraRows.push(['uTLS Fingerprint', `<span class="mono">${esc(ex.utls_fingerprint)}</span>`]);
+  if (ex.tls_fragment === true) extraRows.push(['TLS Fragment', `<span class="tx-pill ok">ON</span>`]);
+  if (ex.edge_ip) extraRows.push(['Edge IP', `<span class="mono">${esc(ex.edge_ip)}</span>`]);
+  if (ex.xhttp_path) extraRows.push(['XHTTP Path / Mode', `<span class="mono">${esc(ex.xhttp_path)} (${esc(ex.xhttp_mode || 'auto')})</span>`]);
+  if (ex.reality_dest) extraRows.push(['Reality Dest', `<span class="mono">${esc(ex.reality_dest)}</span>`]);
+  if (ex.kcp_mode) extraRows.push(['KCP Mode / Crypt', `<span class="mono">${esc(ex.kcp_mode)} / ${esc(ex.kcp_crypt || 'aes')}</span>`]);
+  if (ex.mtu) extraRows.push(['MTU', `<span class="mono">${esc(ex.mtu)} bytes</span>`]);
+  if (ex.kernel_encap) extraRows.push([isFa() ? 'کپسوله‌سازی' : 'Encapsulation', `<span class="mono">${esc(String(ex.kernel_encap).toUpperCase())}</span>`]);
+  if (ex.kernel_ipsec) extraRows.push(['IPsec', `<span class="tx-pill purple mono">${esc(ex.kernel_ipsec)}</span>`]);
+  if (ex.rate_limit_mbps) extraRows.push([isFa() ? 'محدودیت سرعت' : 'Rate Limit', `<span class="mono">${esc(ex.rate_limit_mbps)} Mbps</span>`]);
+  if (ex.port_hop_range) extraRows.push(['Port Hopping', `<span class="mono">${esc(ex.port_hop_range)} (${ex.port_hop_interval || 30}s)</span>`]);
+  if (tu.lb_mode && tu.lb_mode !== 'none') extraRows.push([isFa() ? 'توزیع بار (LB)' : 'Load Balance', `<span class="mono">${esc(tu.lb_mode)}</span>`]);
+  if (tu.vip_targets) extraRows.push(['VIP Targets', `<span class="mono">${esc(tu.vip_targets)}</span>`]);
+
+  const body = `
+    <div class="tx-between" style="margin-bottom:12px; flex-wrap:wrap; gap:8px;">
+      <div class="tx-row" style="gap:7px;">
+        <span class="tx-pill mono">#${tu.id}</span>
+        <strong style="font-size:1rem;">${esc(tu.name)}</strong>
+        ${stBadge}
+        ${ex.smart_tunnel ? '<span class="tx-pill purple">✦ SMART</span>' : ''}
+      </div>
+      <span class="mono" style="font-size:0.74rem; color:var(--muted); cursor:pointer;" onclick="copyText('${esc(unitName)}','Unit')" title="${isFa() ? 'کپی نام سرویس' : 'Copy systemd unit'}">${esc(unitName)}</span>
+    </div>
+
+    <div class="tx-info-sec">
+      <div class="tx-info-sec-h"><span>${isFa() ? 'مشخصات پایه و زمان ساخت' : 'Identity & Creation Time'}</span></div>
+      <div class="tx-info-grid">
+        <div class="tx-info-kv">
+          <div class="tx-info-k">${isFa() ? 'زمان ساخت تانل' : 'Created At'}</div>
+          <div class="tx-info-v"><span class="mono">${esc(created.abs)}</span>${created.rel ? `<span class="tx-pill">${esc(created.rel)}</span>` : ''}</div>
+        </div>
+        <div class="tx-info-kv">
+          <div class="tx-info-k">${isFa() ? 'آپتایم سرویس' : 'Service Uptime'}</div>
+          <div class="tx-info-v"><span class="mono" style="color:var(--ok);">${esc((lp && lp.uptime) || '—')}</span>${lp && lp.conn_detail ? `<span style="font-size:0.71rem;color:var(--muted);">(${esc(lp.conn_detail)})</span>` : ''}</div>
+        </div>
+        <div class="tx-info-kv">
+          <div class="tx-info-k">${isFa() ? 'نوع تانل (موتور و پروتکل)' : 'Tunnel Type (Engine & Transport)'}</div>
+          <div class="tx-info-v"><span class="tx-pill sky mono">${esc(eng.toUpperCase())}</span><span class="tx-pill mono">${esc(tr)}</span><span style="font-size:0.71rem;color:var(--muted);">${esc(tu.forwarder || 'internal')}</span></div>
+        </div>
+        <div class="tx-info-kv">
+          <div class="tx-info-k">${isFa() ? 'نوع آیپی (IP Mode)' : 'IP Stack / Mode'}</div>
+          <div class="tx-info-v"><span class="tx-pill ok mono">${esc(ipInfo.badge)}</span><span style="font-size:0.71rem;color:var(--muted);">${esc(ipInfo.desc)}</span></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="tx-info-sec">
+      <div class="tx-info-sec-h"><span>${isFa() ? 'پورت‌ها و دسترسی' : 'Ports & Control Channel'}</span></div>
+      <div class="tx-info-grid">
+        <div class="tx-info-kv">
+          <div class="tx-info-k">${isFa() ? 'پورت خود تانل (Control Port)' : 'Tunnel Control Port'}</div>
+          <div class="tx-info-v">
+            ${tu.tunnel_port ? `<span class="tx-pill sky mono" style="cursor:pointer;" onclick="copyText('${tu.tunnel_port}','Control Port')">:${tu.tunnel_port}</span>` : `<span style="color:var(--muted);">${isFa() ? 'ندارد (تانل لایه ۳ کرنل)' : 'N/A (Kernel L3)'}</span>`}
+          </div>
+        </div>
+        <div class="tx-info-kv">
+          <div class="tx-info-k">${isFa() ? 'توکن احراز هویت تانل' : 'Tunnel Token'}</div>
+          <div class="tx-info-v">
+            <span class="mono" id="ti-tok-val" data-raw="${esc(tokStr)}" data-shown="0">${esc(tokMask)}</span>
+            ${tokStr ? `<button type="button" class="tx-btn xs" onclick="const el=$('ti-tok-val');const s=el.dataset.shown==='1';el.textContent=s?'${esc(tokMask)}':el.dataset.raw;el.dataset.shown=s?'0':'1';">👁</button><button type="button" class="tx-btn xs" onclick="copyText($('ti-tok-val').dataset.raw,'Token')">📋</button>` : ''}
+          </div>
+        </div>
+        <div class="tx-info-kv full">
+          <div class="tx-between">
+            <span class="tx-info-k">${isFa() ? `پورت‌های فورواردشده (${portItems.length} پورت)` : `Forwarded Ports (${portItems.length})`}</span>
+            ${tu.ports ? `<button type="button" class="tx-btn xs" onclick="copyText('${esc(tu.ports)}','Ports')">📋 ${isFa() ? 'کپی همه' : 'Copy All'}</button>` : ''}
+          </div>
+          <div class="tx-port-chips">
+            ${portItems.map(p => `<span class="tx-port-chip">${esc(p)}</span>`).join('') || '<span style="color:var(--muted);">—</span>'}
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="tx-info-sec">
+      <div class="tx-info-sec-h"><span>${isFa() ? 'مسیر سرورها و آدرس‌های آیپی' : 'Route & Server Endpoints'}</span></div>
+      <div class="tx-info-grid">
+        <div class="tx-info-kv">
+          <div class="tx-info-k">${isFa() ? 'سرور ورودی (ایران)' : 'Entry Server (Iran)'}</div>
+          <div class="tx-info-v">${flagSVG((irSrv && irSrv.country_code) || 'IR')} <span>${esc(tu.iran_name || ('#' + tu.iran_server_id))}</span></div>
+          <div class="mono" style="font-size:0.72rem; color:var(--text-2); cursor:pointer;" onclick="copyText('${esc(irIP)}','Iran IP')">v4: ${esc(irIP)}${ex.iran_ip_override ? ' (override)' : ''}</div>
+          ${irV6 ? `<div class="mono" style="font-size:0.69rem; color:var(--muted); cursor:pointer;" onclick="copyText('${esc(irV6)}','Iran IPv6')">v6: ${esc(irV6)}</div>` : ''}
+        </div>
+        <div class="tx-info-kv">
+          <div class="tx-info-k">${isFa() ? 'سرور مقصد (خارج)' : 'Exit Server (Foreign)'}</div>
+          <div class="tx-info-v">${flagSVG((frSrv && frSrv.country_code) || '')} <span>${esc(tu.foreign_name || ('#' + tu.foreign_server_id))}</span></div>
+          <div class="mono" style="font-size:0.72rem; color:var(--text-2); cursor:pointer;" onclick="copyText('${esc(frIP)}','Foreign IP')">v4: ${esc(frIP)}${ex.foreign_ip_override ? ' (override)' : ''}</div>
+          ${frV6 ? `<div class="mono" style="font-size:0.69rem; color:var(--muted); cursor:pointer;" onclick="copyText('${esc(frV6)}','Foreign IPv6')">v6: ${esc(frV6)}</div>` : ''}
+        </div>
+        ${isKernel ? `
+          <div class="tx-info-kv">
+            <div class="tx-info-k">${isFa() ? 'اینترفیس کرنل' : 'Kernel Interface'}</div>
+            <div class="tx-info-v mono">${esc(ifName)}</div>
+          </div>
+          <div class="tx-info-kv">
+            <div class="tx-info-k">${isFa() ? 'ساب‌نت داخلی تانل' : 'Inner Subnet'}</div>
+            <div class="tx-info-v mono">${tu.subnet ? `${esc(tu.subnet)}.1 ⇄ ${esc(tu.subnet)}.2/30` : '—'}</div>
+          </div>` : ''}
+      </div>
+    </div>
+
+    <div class="tx-info-sec">
+      <div class="tx-info-sec-h"><span>${isFa() ? 'تله‌متری و مصرف لحظه‌ای' : 'Live Telemetry & Traffic'}</span></div>
+      <div class="tx-info-grid">
+        <div class="tx-info-kv">
+          <div class="tx-info-k">RTT / Ping</div>
+          <div class="tx-info-v mono" style="color:${conn ? 'var(--ok)' : 'var(--bad)'};">${esc((lp && lp.ping_ms) || '—')}</div>
+        </div>
+        <div class="tx-info-kv">
+          <div class="tx-info-k">${isFa() ? 'سرعت لحظه‌ای (RX / TX)' : 'Live Rate (RX / TX)'}</div>
+          <div class="tx-info-v mono"><span style="color:var(--ok);">↓ ${esc(rxTxt)}</span> <span style="opacity:.45;">·</span> <span style="color:var(--accent);">↑ ${esc(txTxt)}</span></div>
+        </div>
+        <div class="tx-info-kv">
+          <div class="tx-info-k">${isFa() ? 'حجم دریافت / ارسال' : 'Total RX / TX'}</div>
+          <div class="tx-info-v mono">↓ ${esc((lp && lp.rx_total) || '0 B')} · ↑ ${esc((lp && lp.tx_total) || '0 B')}</div>
+        </div>
+        <div class="tx-info-kv">
+          <div class="tx-info-k">${isFa() ? 'کل ترافیک مصرفی' : 'Combined Traffic'}</div>
+          <div class="tx-info-v mono">${esc((lp && lp.total_traffic) || '0 B')}</div>
+        </div>
+      </div>
+    </div>
+
+    ${extraRows.length ? `
+      <div class="tx-info-sec">
+        <div class="tx-info-sec-h"><span>${isFa() ? 'تنظیمات تخصصی' : 'Advanced Parameters'}</span></div>
+        <div class="tx-info-grid">
+          ${extraRows.map(([k, v]) => `<div class="tx-info-kv"><div class="tx-info-k">${esc(k)}</div><div class="tx-info-v">${v}</div></div>`).join('')}
+        </div>
+      </div>` : ''}
+
+    ${tu.last_error ? `<div class="tx-pill bad" style="width:100%; justify-content:flex-start; padding:8px 11px; border-radius:10px; white-space:normal;">✖ ${esc(tu.last_error)}</div>` : ''}
+  `;
+
+  const foot = `
+    <div class="tx-row" style="gap:6px;">
+      <button type="button" class="tx-btn sm ok" onclick="rebuildSingleTunnelUI(${tu.id}, ${canRot ? 'true' : 'false'})">↻ ${isFa() ? (canRot ? 'ریبیلد + تغییر پورت' : 'ریبیلد تانل') : (canRot ? 'Rebuild + Rotate Port' : 'Rebuild Tunnel')}</button>
+      <button type="button" class="tx-btn sm" onclick="copyTunnelInfoSummary(${tu.id})">📋 ${isFa() ? 'کپی خلاصه' : 'Copy Summary'}</button>
+      <button type="button" class="tx-btn sm" onclick="closeModal(); openTunnelModal(${tu.id})">✏️ ${esc(t('edit'))}</button>
+    </div>
+    <button type="button" class="tx-btn sm" onclick="closeModal()">${esc(t('close'))}</button>
+  `;
+  openModal((isFa() ? 'اطلاعات کامل تانل — ' : 'Tunnel Info — ') + tu.name, body, foot, 'lg');
+}
+
+function copyTunnelInfoSummary(id) {
+  const tu = (TX.tunnels || []).find(x => +x.id === +id);
+  if (!tu) return;
+  const [rawTr, rawIpm] = String(tu.transport || '').split('@');
+  const ipInfo = fmtTunIPModeInfo(tu.engine, rawIpm);
+  const created = fmtTunCreatedAt(tu.created_at);
+  const lp = TX.tunPings[String(tu.id)] || {};
+  const lines = [
+    `Tunnel: ${tu.name} (#${tu.id})`,
+    `Engine: ${String(tu.engine || '').toUpperCase()} / ${(rawTr || 'raw').toUpperCase()}`,
+    `IP Mode: ${ipInfo.badge}`,
+    `Route: ${tu.iran_name || tu.iran_host} (${tu.iran_host || ''}) <-> ${tu.foreign_name || tu.foreign_host} (${tu.foreign_host || ''})`,
+    `Control Port: ${tu.tunnel_port || 'N/A'}`,
+    `Forwarded Ports: ${tu.ports || '—'}`,
+    `Created: ${created.abs}${created.rel ? ' (' + created.rel + ')' : ''}`,
+    `Ping / Traffic: ${lp.ping_ms || '—'} | ${lp.total_traffic || '0 B'} | Uptime: ${lp.uptime || '—'}`
+  ];
+  copyText(lines.join('\n'), isFa() ? 'خلاصه تانل' : 'Tunnel Summary');
+}
+
+async function rebuildSingleTunnelUI(id, rotatePort) {
+  toast(isFa() ? '⏳ در حال بازسازی تانل و تغییر پورت...' : '⏳ Rebuilding tunnel...');
+  const r = await api('api/tunnels/' + id + '/rebuild', 'POST', { rotate_port: !!rotatePort }, 90000);
+  if (r && r.ok) {
+    toast(r.rotated
+      ? (isFa() ? `✔ بازسازی شد · پورت کنترل: ${r.old_port} → ${r.new_port}` : `✔ Rebuilt · Control port: ${r.old_port} → ${r.new_port}`)
+      : (r.message || (isFa() ? '✔ تانل با موفقیت بازسازی شد' : '✔ Tunnel rebuilt')), 'ok');
+    await fetchTunnels();
+    await fetchTunnelLivePings(true);
+    if ($('tx-modal')?.classList.contains('open')) openTunnelInfoModal(id);
+  } else {
+    toast((r && r.error) || 'Rebuild failed', 'bad');
+  }
+}
+
+let _mcSeqRebuildRunning = false;
+function rebuildAllTunnelsStable() {
+  const targets = (TX.tunnels || [])
+    .filter(tu => tu.status === 'active')
+    .slice()
+    .sort((a, b) => (+a.id || 0) - (+b.id || 0));
+  if (!targets.length) {
+    toast(isFa() ? 'هیچ تانل فعالی برای بازسازی وجود ندارد' : 'No active tunnels to rebuild', 'bad');
+    return;
+  }
+
+  const rowsHtml = targets.map((tu, idx) => {
+    const eng = String(tu.engine || '').toUpperCase();
+    return `<div class="tx-rb-row" id="rb-row-${tu.id}">
+      <div style="min-width:0;">
+        <span class="mono" style="color:var(--muted); margin-inline-end:6px;">#${idx + 1}</span>
+        <b>${esc(tu.name)}</b>
+        <span class="tx-pill sky mono" style="margin-inline-start:5px;">${esc(eng)}</span>
+        ${tu.tunnel_port ? `<span class="mono" style="font-size:0.71rem; color:var(--muted); margin-inline-start:5px;">:${tu.tunnel_port}</span>` : ''}
+      </div>
+      <span class="mono" id="rb-st-${tu.id}" style="font-size:0.74rem; color:var(--muted);">${isFa() ? 'در صف انتظار' : 'Pending'}</span>
+    </div>`;
+  }).join('');
+
+  const body = `
+    <div style="font-size:0.8rem; color:var(--text-2); margin-bottom:10px; line-height:1.6;">
+      ${isFa()
+        ? `تعداد <b>${targets.length} تانل فعال</b> به‌صورت <b>ترتیبی (دانه به دانه)</b> بازسازی می‌شوند، تنظیمات قدیمی sysctl پاکسازی شده و پورت کنترل هر تانل (در صورت پشتیبانی موتور) به یک پورت آزاد جدید تغییر پیدا می‌کند.`
+        : `<b>${targets.length} active tunnel(s)</b> will be rebuilt <b>one by one in order</b> with legacy sysctls cleaned and each tunnel's control port rotated to a fresh free port.`}
+    </div>
+    <label class="tx-check-row" style="margin-bottom:10px;">
+      <span>🎲 ${isFa() ? 'تغییر خودکار پورت کنترل هر تانل هنگام بازسازی' : 'Rotate each tunnel control port during rebuild'}</span>
+      <input type="checkbox" id="rb-rot-chk" checked>
+    </label>
+    <div id="rb-prog-wrap" class="hidden" style="margin-bottom:8px;">
+      <div class="tx-between" style="font-size:0.76rem; font-weight:800;">
+        <span id="rb-prog-lbl">0 / ${targets.length}</span>
+        <span id="rb-prog-pct" class="mono">0%</span>
+      </div>
+      <div class="upd-bar-wrap"><div id="rb-prog-bar" class="upd-bar-fill"></div></div>
+    </div>
+    <div class="tx-rb-list">${rowsHtml}</div>
+  `;
+  const foot = `
+    <button type="button" class="tx-btn sm pri" id="rb-start-btn" onclick="runSequentialRebuildQueue()">↻ ${isFa() ? 'شروع بازسازی ترتیبی' : 'Start Sequential Rebuild'}</button>
+    <button type="button" class="tx-btn sm" id="rb-close-btn" onclick="closeModal()">${esc(t('close'))}</button>
+  `;
+  openModal(isFa() ? 'بازسازی ترتیبی همه تانل‌ها + تغییر پورت' : 'Sequential Rebuild All + Port Rotation', body, foot, 'lg');
+}
+
+async function runSequentialRebuildQueue() {
+  if (_mcSeqRebuildRunning) return;
+  const targets = (TX.tunnels || [])
+    .filter(tu => tu.status === 'active')
+    .slice()
+    .sort((a, b) => (+a.id || 0) - (+b.id || 0));
+  if (!targets.length) return;
+
+  _mcSeqRebuildRunning = true;
+  const rotatePort = $('rb-rot-chk') ? !!$('rb-rot-chk').checked : true;
+  if ($('rb-rot-chk')) $('rb-rot-chk').disabled = true;
+  if ($('rb-start-btn')) $('rb-start-btn').disabled = true;
+  $('rb-prog-wrap')?.classList.remove('hidden');
+
+  let okCnt = 0, failCnt = 0;
+  try {
+    for (let i = 0; i < targets.length; i++) {
+      const tu = targets[i];
+      const row = $('rb-row-' + tu.id);
+      const st = $('rb-st-' + tu.id);
+      if (row) { row.classList.remove('is-ok', 'is-err'); row.classList.add('is-run'); row.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }
+      if (st) { st.style.color = 'var(--accent)'; st.textContent = isFa() ? '⏳ در حال بازسازی...' : '⏳ Rebuilding...'; }
+      if ($('rb-prog-lbl')) $('rb-prog-lbl').textContent = `${i + 1} / ${targets.length} — ${tu.name}`;
+      const pctStart = Math.round((i / targets.length) * 100);
+      if ($('rb-prog-pct')) $('rb-prog-pct').textContent = pctStart + '%';
+      if ($('rb-prog-bar')) $('rb-prog-bar').style.width = pctStart + '%';
+
+      const r = await api('api/tunnels/' + tu.id + '/rebuild', 'POST', { rotate_port: rotatePort }, 90000);
+      if (row) row.classList.remove('is-run');
+      if (r && r.ok) {
+        okCnt++;
+        if (row) row.classList.add('is-ok');
+        if (st) {
+          st.style.color = 'var(--ok)';
+          st.textContent = r.rotated
+            ? `✔ :${r.old_port} → :${r.new_port}`
+            : (isFa() ? '✔ بازسازی شد' : '✔ Rebuilt');
+        }
+        if (r.new_port) tu.tunnel_port = r.new_port;
+      } else {
+        failCnt++;
+        if (row) row.classList.add('is-err');
+        if (st) {
+          st.style.color = 'var(--bad)';
+          st.textContent = '✖ ' + String((r && r.error) || 'Failed').slice(0, 60);
+        }
+      }
+      const pctDone = Math.round(((i + 1) / targets.length) * 100);
+      if ($('rb-prog-pct')) $('rb-prog-pct').textContent = pctDone + '%';
+      if ($('rb-prog-bar')) $('rb-prog-bar').style.width = pctDone + '%';
+    }
+
+    if ($('rb-prog-lbl')) {
+      $('rb-prog-lbl').textContent = isFa()
+        ? `پایان یافت: ${okCnt} موفق${failCnt ? ` · ${failCnt} ناموفق` : ''}`
+        : `Completed: ${okCnt} OK${failCnt ? ` · ${failCnt} failed` : ''}`;
+    }
+    toast(isFa() ? `✔ بازسازی ترتیبی کامل شد (${okCnt}/${targets.length})` : `✔ Sequential rebuild done (${okCnt}/${targets.length})`, failCnt ? 'bad' : 'ok');
+    await fetchTunnels();
+    await fetchTunnelLivePings(true);
+  } finally {
+    _mcSeqRebuildRunning = false;
+    if ($('rb-rot-chk')) $('rb-rot-chk').disabled = false;
+    if ($('rb-start-btn')) {
+      $('rb-start-btn').disabled = false;
+      $('rb-start-btn').textContent = isFa() ? '↻ اجرای مجدد' : '↻ Run Again';
+    }
+  }
 }
 
 async function tunnelAction(id, action) {

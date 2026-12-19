@@ -952,8 +952,6 @@ type = "tcp"
 
 [server.transport.tcp]
 nodelay = true
-keepalive_secs = 20
-keepalive_interval = 8
 
 [server.services.tcp_%d]
 type = "tcp"
@@ -971,8 +969,6 @@ type = "tcp"
 
 [client.transport.tcp]
 nodelay = true
-keepalive_secs = 20
-keepalive_interval = 8
 
 [client.services.tcp_%d]
 type = "tcp"
@@ -1012,21 +1008,18 @@ local_addr = "127.0.0.1:%d"
 		if isWS {
 			connPool = 4
 			aggrPool = false
-			srvExtra.WriteString("mux_con = 4\nmux_version = 2\nmux_framesize = 32768\nmux_recievebuffer = 8388608\nmux_streambuffer = 4194304\n")
-			cliExtra.WriteString("mux_version = 2\nmux_framesize = 32768\nmux_recievebuffer = 8388608\nmux_streambuffer = 4194304\n")
+			srvExtra.WriteString("mux_con = 4\nmux_version = 1\nmux_framesize = 32768\nmux_recievebuffer = 4194304\nmux_streambuffer = 65536\n")
+			cliExtra.WriteString("mux_version = 1\nmux_framesize = 32768\nmux_recievebuffer = 4194304\nmux_streambuffer = 65536\n")
 		} else {
-			connPool = 6
+			connPool = 8
 			aggrPool = false
-			srvExtra.WriteString("mux_con = 6\nmux_version = 2\nmux_framesize = 32768\nmux_recievebuffer = 6291456\nmux_streambuffer = 3145728\n")
-			cliExtra.WriteString("mux_version = 2\nmux_framesize = 32768\nmux_recievebuffer = 6291456\nmux_streambuffer = 3145728\n")
+			srvExtra.WriteString("mux_con = 8\nmux_version = 1\nmux_framesize = 32768\nmux_recievebuffer = 4194304\nmux_streambuffer = 65536\n")
+			cliExtra.WriteString("mux_version = 1\nmux_framesize = 32768\nmux_recievebuffer = 4194304\nmux_streambuffer = 65536\n")
 		}
 	}
 	if isTLS {
 		srvExtra.WriteString("sni = \"updates.cdn-apple.com\"\n")
 		cliExtra.WriteString("sni = \"updates.cdn-apple.com\"\nutls_fingerprint = \"chrome\"\n")
-		if baseTrans != "quic" && baseTrans != "quicmux" {
-			cliExtra.WriteString("tls_fragment = true\n")
-		}
 	}
 	if isXHTTP {
 		srvExtra.WriteString("xhttp_path = \"/api/v1/stream\"\nxhttp_mode = \"stream-up\"\n")
@@ -1072,11 +1065,11 @@ bind_addr = "%s:%d"
 transport = "%s"
 token = "%s"
 nodelay = true
-skip_optz = true
-keepalive_period = 40
-heartbeat = 20
-channel_size = 8192
+keepalive_period = 75
+heartbeat = 40
+channel_size = 4096
 sniffer = false
+web_port = 0
 %sports = ["%d=127.0.0.1:%d"]
 `, ep.bind, ctrlPort, baseTrans, token, srvExtra.String(), dataPort, dataPort)
 
@@ -1089,8 +1082,7 @@ aggressive_pool = %v
 retry_interval = 1
 dial_timeout = 8
 nodelay = true
-skip_optz = true
-keepalive_period = 20
+keepalive_period = 75
 %s`, formatHostPort(ep.addr, ctrlPort), baseTrans, token, connPool, aggrPool, cliExtra.String())
 
 	lookup := `BIN=$(command -v bh 2>/dev/null || command -v backhaul 2>/dev/null || ([ -x /usr/local/bin/bh ] && echo /usr/local/bin/bh) || true)`

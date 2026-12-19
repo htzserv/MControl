@@ -790,6 +790,17 @@ done
 mkdir -p /etc/modules-load.d
 printf "ip_gre\nip6_gre\nvxlan\ntun\n" > /etc/modules-load.d/mcontrol.conf
 sysctl -w net.ipv4.ip_forward=1 >/dev/null 2>&1 || true
+V6_UPLINK=$(ip -6 route show default 2>/dev/null | awk '{for(i=1;i<=NF;i++) if($i=="dev"){print $(i+1); exit}}')
+mkdir -p /etc/sysctl.d
+{
+  echo "net.ipv4.ip_forward=1"
+  echo "net.ipv6.conf.all.accept_ra=2"
+  echo "net.ipv6.conf.default.accept_ra=2"
+  [ -n "$V6_UPLINK" ] && echo "net.ipv6.conf.${V6_UPLINK}.accept_ra=2"
+  echo "net.ipv6.conf.all.forwarding=1"
+} > /etc/sysctl.d/99-mcontrol-ipv6.conf 2>/dev/null || true
+[ -n "$V6_UPLINK" ] && sysctl -w "net.ipv6.conf.${V6_UPLINK}.accept_ra=2" >/dev/null 2>&1 || true
+sysctl -w net.ipv6.conf.all.accept_ra=2 net.ipv6.conf.default.accept_ra=2 >/dev/null 2>&1 || true
 sysctl -w net.ipv6.conf.all.forwarding=1 >/dev/null 2>&1 || true
 echo "Kernel modules & IP forwarding ready."
 `

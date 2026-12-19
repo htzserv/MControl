@@ -19,7 +19,7 @@ const TX = {
   })(),
   view: ls.get('mc_test_view', 'dashboard') || 'dashboard',
   panelName: 'MControl',
-  version: 'v1.0.8.8',
+  version: 'v1.0.9.0',
   servers: [],
   binStatus: {},
   updateAvailable: false,

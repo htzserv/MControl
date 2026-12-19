@@ -18,6 +18,7 @@ import (
 	"net"
 	"net/http"
 	"regexp"
+	"sort"
 	"strconv"
 	"strings"
 	"sync"
@@ -400,12 +401,27 @@ mc_read_bytes() {
         END { printf "%d %d\n", r+0, t+0 }')
     fi
   else
-    local v1 v2
-    v1=$(systemctl show "$key" -p IPIngressBytes --value 2>/dev/null || true)
-    v2=$(systemctl show "$key" -p IPEgressBytes --value 2>/dev/null || true)
-    if [[ "$v1" =~ ^[0-9]+$ ]] && [[ "$v2" =~ ^[0-9]+$ ]] && [ "${#v1}" -lt 19 ] && [ "${#v2}" -lt 19 ]; then
-      rx="$v1"; tx="$v2"
-    elif [ -n "$arg3" ] && [ "$arg3" -gt 0 ] 2>/dev/null; then
+    local tid_num="${key#mcontrol-tun-}"
+    tid_num="${tid_num%.service}"
+    local mrx=0 mtx=0
+    if [[ "$tid_num" =~ ^[0-9]+$ ]]; then
+      for _ipt in iptables ip6tables; do
+        command -v "$_ipt" >/dev/null 2>&1 || continue
+        local _r _t
+        _r=$("$_ipt" -w 2 -t mangle -L INPUT -vnx 2>/dev/null | awk -v tg="mc_tun_${tid_num}_rx" 'index($0,tg){s+=$2+0} END{print s+0}')
+        _t=$("$_ipt" -w 2 -t mangle -L OUTPUT -vnx 2>/dev/null | awk -v tg="mc_tun_${tid_num}_tx" 'index($0,tg){s+=$2+0} END{print s+0}')
+        mrx=$((mrx + ${_r:-0})); mtx=$((mtx + ${_t:-0}))
+      done
+    fi
+    if [ "$mrx" -gt 0 ] || [ "$mtx" -gt 0 ]; then
+      rx="$mrx"; tx="$mtx"
+    else
+      local v1 v2
+      v1=$(systemctl show "$key" -p IPIngressBytes --value 2>/dev/null || true)
+      v2=$(systemctl show "$key" -p IPEgressBytes --value 2>/dev/null || true)
+      if [[ "$v1" =~ ^[0-9]+$ ]] && [[ "$v2" =~ ^[0-9]+$ ]] && [ "${#v1}" -lt 19 ] && [ "${#v2}" -lt 19 ] && ( [ "$v1" -gt 0 ] || [ "$v2" -gt 0 ] ); then
+        rx="$v1"; tx="$v2"
+      elif [ -n "$arg3" ] && [ "$arg3" -gt 0 ] 2>/dev/null; then
       read -r rx tx < <(ss -tiH "( sport = :$arg3 or dport = :$arg3 )" 2>/dev/null | awk '
         {
           for(i=1;i<=NF;i++){
@@ -414,6 +430,7 @@ mc_read_bytes() {
           }
         }
         END{ printf "%d %d\n", r+0, t+0 }')
+      fi
     fi
   fi
   printf '%s %s\n' "${rx:-0}" "${tx:-0}"
@@ -566,6 +583,10 @@ mc_check_conn() {
       echo "1|1|active udp traffic"
       return
     fi
+    if [ -n "$ms" ] && [ "$ms" != "N/A" ] && [ "${rh_miss:-0}" -eq 0 ] 2>/dev/null; then
+      echo "1|1|udp tunnel ready"
+      return
+    fi
     echo "0|0|no active udp peer"
     return
   fi
@@ -635,7 +656,7 @@ mc_check_conn() {
 	}
 	mkTcpCtrlCheck := func(port int, portsCSV, unitName string) (int, string) {
 		cnt, pCheck := joinNormalizedPorts(portsCSV)
-		return cnt, fmt.Sprintf(`IFS='|' read -r EST_CNT MS RH_ALIVE < <(mc_tcp_health %d 45000)
+		return cnt, fmt.Sprintf(`IFS='|' read -r EST_CNT MS RH_ALIVE < <(mc_tcp_health %d 90000)
   EST_CNT="${EST_CNT:-0}"; RH_ALIVE="${RH_ALIVE:-0}"; RH_MISS=0; RH_CW=0
   if [ "$ST" = "active" ]; then
     for _rp in %s; do
@@ -2668,46 +2689,49 @@ func buildTunnelDeployScripts(t *db.Tunnel, iran, foreign *db.Server, ports []in
 	return irS, frS
 }
 
-// Persistent right-sized kernel TCP buffers (128KB default / 8MB max) + aggressive PMTU probing + fast socket/conntrack cleanup
-// + global MSS clamping so tunnels survive reboots, avoid TFO drops, and eliminate multi-hour tcp_mem/MTU throttling.
-const tunnelKernelSysctlTuning = `modprobe tcp_bbr 2>/dev/null || true
-cat <<'MC_SYSCTL_EOF' > /etc/sysctl.d/99-mcontrol-tunnel.conf 2>/dev/null || true
+// Clean, non-destructive kernel network setup (v1.0.8.9):
+// - Removes legacy aggressive sysctls (tcp_mtu_probing=2, tcp_orphan_retries=2, tcp_no_metrics_save=1, short conntrack timeouts)
+//   and global POSTROUTING MSS clamping that caused periodic 5-15s stalls and throughput drops.
+// - Persists ONLY clean fq + BBR congestion control and restores safe Linux TCP defaults.
+const tunnelKernelSysctlTuning = `rm -f /etc/sysctl.d/99-mcontrol-tunnel.conf /etc/sysctl.d/99-mcontrol-opt.conf 2>/dev/null || true
+for ipt in iptables ip6tables; do
+  command -v "$ipt" >/dev/null 2>&1 || continue
+  if "$ipt"-save -t mangle 2>/dev/null | grep -q 'mc_global_mss'; then
+    "$ipt"-save -t mangle 2>/dev/null | grep -v 'mc_global_mss' | "$ipt"-restore -w 5 -T mangle 2>/dev/null || true
+  fi
+done
+modprobe tcp_bbr 2>/dev/null || true
+mkdir -p /etc/sysctl.d
+cat <<'MC_BBR_EOF' > /etc/sysctl.d/99-mcontrol-bbr.conf 2>/dev/null || true
 net.core.default_qdisc=fq
 net.ipv4.tcp_congestion_control=bbr
-net.ipv4.tcp_fastopen=0
-net.ipv4.tcp_mtu_probing=2
-net.ipv4.tcp_slow_start_after_idle=0
-net.ipv4.tcp_window_scaling=1
-net.ipv4.tcp_no_metrics_save=1
-net.ipv4.tcp_tw_reuse=1
-net.ipv4.tcp_fin_timeout=15
-net.ipv4.tcp_keepalive_time=60
-net.ipv4.tcp_keepalive_intvl=10
-net.ipv4.tcp_keepalive_probes=4
-net.ipv4.tcp_orphan_retries=2
-net.ipv4.tcp_max_orphans=65536
-net.ipv4.tcp_max_tw_buckets=262144
-net.core.somaxconn=65535
-net.core.netdev_max_backlog=65536
-net.core.rmem_default=131072
-net.core.wmem_default=131072
-net.core.rmem_max=8388608
-net.core.wmem_max=8388608
-net.ipv4.ip_local_port_range=10240 65535
-net.ipv4.tcp_rmem=4096 131072 8388608
-net.ipv4.tcp_wmem=4096 131072 8388608
-net.netfilter.nf_conntrack_max=524288
-net.netfilter.nf_conntrack_tcp_timeout_established=1800
-net.netfilter.nf_conntrack_tcp_timeout_close_wait=30
-net.netfilter.nf_conntrack_tcp_timeout_fin_wait=30
-net.netfilter.nf_conntrack_tcp_timeout_time_wait=30
-MC_SYSCTL_EOF
-sysctl -p /etc/sysctl.d/99-mcontrol-tunnel.conf >/dev/null 2>&1 || true
-sysctl -w net.core.default_qdisc=fq net.ipv4.tcp_congestion_control=bbr net.ipv4.tcp_fastopen=0 net.ipv4.tcp_mtu_probing=2 net.ipv4.tcp_slow_start_after_idle=0 net.ipv4.tcp_window_scaling=1 net.ipv4.tcp_no_metrics_save=1 net.ipv4.tcp_tw_reuse=1 net.ipv4.tcp_fin_timeout=15 net.ipv4.tcp_keepalive_time=60 net.ipv4.tcp_keepalive_intvl=10 net.ipv4.tcp_keepalive_probes=4 net.ipv4.tcp_orphan_retries=2 net.ipv4.tcp_max_orphans=65536 net.ipv4.tcp_max_tw_buckets=262144 net.core.somaxconn=65535 net.core.netdev_max_backlog=65536 net.core.rmem_max=8388608 net.core.wmem_max=8388608 net.core.rmem_default=131072 net.core.wmem_default=131072 >/dev/null 2>&1 || true
-sysctl -w "net.ipv4.ip_local_port_range=10240 65535" "net.ipv4.tcp_rmem=4096 131072 8388608" "net.ipv4.tcp_wmem=4096 131072 8388608" >/dev/null 2>&1 || true
-sysctl -w net.netfilter.nf_conntrack_max=524288 net.netfilter.nf_conntrack_tcp_timeout_established=1800 net.netfilter.nf_conntrack_tcp_timeout_close_wait=30 net.netfilter.nf_conntrack_tcp_timeout_fin_wait=30 net.netfilter.nf_conntrack_tcp_timeout_time_wait=30 >/dev/null 2>&1 || true
-iptables -w 5 -t mangle -C POSTROUTING -p tcp --tcp-flags SYN,RST SYN -m comment --comment mc_global_mss -j TCPMSS --clamp-mss-to-pmtu 2>/dev/null || iptables -w 5 -t mangle -A POSTROUTING -p tcp --tcp-flags SYN,RST SYN -m comment --comment mc_global_mss -j TCPMSS --clamp-mss-to-pmtu 2>/dev/null || true
-ip6tables -w 5 -t mangle -C POSTROUTING -p tcp --tcp-flags SYN,RST SYN -m comment --comment mc_global_mss -j TCPMSS --clamp-mss-to-pmtu 2>/dev/null || ip6tables -w 5 -t mangle -A POSTROUTING -p tcp --tcp-flags SYN,RST SYN -m comment --comment mc_global_mss -j TCPMSS --clamp-mss-to-pmtu 2>/dev/null || true`
+MC_BBR_EOF
+sysctl -w net.core.default_qdisc=fq net.ipv4.tcp_congestion_control=bbr >/dev/null 2>&1 || true
+sysctl -w net.ipv4.tcp_mtu_probing=0 net.ipv4.tcp_orphan_retries=0 net.ipv4.tcp_no_metrics_save=0 net.ipv4.tcp_fin_timeout=60 net.ipv4.tcp_keepalive_time=7200 net.ipv4.tcp_keepalive_intvl=75 net.ipv4.tcp_keepalive_probes=9 >/dev/null 2>&1 || true
+sysctl -w net.netfilter.nf_conntrack_tcp_timeout_established=432000 >/dev/null 2>&1 || true`
+
+// buildMangleCounterPrep installs zero-overhead iptables/ip6tables mangle accounting rules for a tunnel's control port.
+func buildMangleCounterPrep(tag, proto string, port int, isServerSide bool) string {
+	if port <= 0 {
+		return ""
+	}
+	if proto != "udp" {
+		proto = "tcp"
+	}
+	inFlag, outFlag := "--dport", "--sport"
+	if !isServerSide {
+		inFlag, outFlag = "--sport", "--dport"
+	}
+	return fmt.Sprintf(`for ipt in iptables ip6tables; do
+  command -v "$ipt" >/dev/null 2>&1 || continue
+  if "$ipt"-save -t mangle 2>/dev/null | grep -qE "%[1]s_(rx|tx)([^0-9a-zA-Z]|$)"; then
+    "$ipt"-save -t mangle 2>/dev/null | grep -vE "%[1]s_(rx|tx)([^0-9a-zA-Z]|$)" | "$ipt"-restore -w 5 -T mangle 2>/dev/null || true
+  fi
+  "$ipt" -w 5 -t mangle -A INPUT -p %[2]s %[3]s %[5]d -m comment --comment %[1]s_rx 2>/dev/null || true
+  "$ipt" -w 5 -t mangle -A OUTPUT -p %[2]s %[4]s %[5]d -m comment --comment %[1]s_tx 2>/dev/null || true
+done
+`, tag, proto, inFlag, outFlag, port)
+}
 
 func buildTunnelDeployScriptsCore(t *db.Tunnel, iran, foreign *db.Server, ports []int) (string, string) {
 	unit := fmt.Sprintf("mcontrol-tun-%d", t.ID)
@@ -2807,19 +2831,25 @@ func buildTunnelDeployScriptsCore(t *db.Tunnel, iran, foreign *db.Server, ports 
 		if strings.TrimSpace(t.ExtraJSON) != "" {
 			_ = json.Unmarshal([]byte(t.ExtraJSON), &ex)
 		}
-		// Apply right-sized smux/pool presets bounded strictly within kernel 8MB TCP buffers to avoid smux bufferbloat & HoL stalls
-		connPool, muxCon, chSize, hbSec, kaSec, rcvBuf, strBuf, muxFrame := 6, 6, 4096, 20, 40, 6291456, 3145728, 32768
+		// Clean, HoL-free smux/pool presets (64KB-256KB per-stream buffer, steady heartbeat/keepalive, right-sized socket buffers)
+		connPool, muxCon, muxVer, chSize, hbSec, kaSec, retrySec, dialSec := 8, 8, 1, 4096, 40, 75, 3, 10
+		rcvBuf, strBuf, muxFrame, sockBuf := 4194304, 65536, 32768, 4194304
 		switch ex.Preset {
+		case "eco":
+			connPool, muxCon, muxVer, chSize, hbSec, kaSec, retrySec, dialSec = 2, 2, 1, 1024, 60, 90, 5, 10
+			rcvBuf, strBuf, muxFrame, sockBuf = 2097152, 32768, 16384, 2097152
 		case "balanced":
-			connPool, muxCon, chSize, rcvBuf, strBuf, muxFrame = 6, 6, 4096, 6291456, 3145728, 32768
+			connPool, muxCon, muxVer, chSize, hbSec, kaSec, retrySec, dialSec = 8, 8, 1, 4096, 40, 75, 3, 10
+			rcvBuf, strBuf, muxFrame, sockBuf = 4194304, 65536, 32768, 4194304
 		case "many_users":
-			connPool, muxCon, chSize, rcvBuf, strBuf, muxFrame = 8, 12, 8192, 8388608, 2097152, 32768
-		case "gaming":
-			connPool, muxCon, chSize, hbSec, kaSec, rcvBuf, strBuf, muxFrame = 4, 4, 2048, 15, 30, 4194304, 2097152, 16384
-		case "streaming":
-			connPool, muxCon, chSize, rcvBuf, strBuf, muxFrame = 8, 8, 8192, 8388608, 4194304, 32768
-		case "max_capacity", "max_speed":
-			connPool, muxCon, chSize, rcvBuf, strBuf, muxFrame = 8, 8, 8192, 8388608, 4194304, 32768
+			connPool, muxCon, muxVer, chSize, hbSec, kaSec, retrySec, dialSec = 12, 12, 2, 8192, 25, 45, 2, 10
+			rcvBuf, strBuf, muxFrame, sockBuf = 8388608, 131072, 32768, 8388608
+		case "gaming", "low_latency":
+			connPool, muxCon, muxVer, chSize, hbSec, kaSec, retrySec, dialSec = 8, 4, 2, 4096, 15, 25, 1, 5
+			rcvBuf, strBuf, muxFrame, sockBuf = 4194304, 65536, 16384, 4194304
+		case "streaming", "max_capacity", "max_speed":
+			connPool, muxCon, muxVer, chSize, hbSec, kaSec, retrySec, dialSec = 16, 16, 2, 8192, 25, 45, 2, 8
+			rcvBuf, strBuf, muxFrame, sockBuf = 16777216, 262144, 65535, 16777216
 		}
 
 		var portLines []string
@@ -2858,11 +2888,23 @@ func buildTunnelDeployScriptsCore(t *db.Tunnel, iran, foreign *db.Server, ports 
 		}
 		var srvExtra, cliExtra strings.Builder
 		if strings.HasSuffix(baseTrans, "mux") {
-			fmt.Fprintf(&srvExtra, "mux_con = %d\nmux_version = 2\nmux_framesize = %d\nmux_recievebuffer = %d\nmux_streambuffer = %d\n", muxCon, muxFrame, rcvBuf, strBuf)
-			fmt.Fprintf(&cliExtra, "mux_version = 2\nmux_framesize = %d\nmux_recievebuffer = %d\nmux_streambuffer = %d\n", muxFrame, rcvBuf, strBuf)
+			fmt.Fprintf(&srvExtra, "mux_con = %d\nmux_version = %d\nmux_framesize = %d\nmux_recievebuffer = %d\nmux_streambuffer = %d\n", muxCon, muxVer, muxFrame, rcvBuf, strBuf)
+			fmt.Fprintf(&cliExtra, "mux_version = %d\nmux_framesize = %d\nmux_recievebuffer = %d\nmux_streambuffer = %d\n", muxVer, muxFrame, rcvBuf, strBuf)
+		}
+		if baseTrans == "tcp" || baseTrans == "tcpmux" || baseTrans == "tls" || baseTrans == "tlsmux" {
+			mssVal := 1360
+			if ex.MTU >= 1200 && ex.MTU <= 1500 {
+				mssVal = ex.MTU - 60
+			}
+			fmt.Fprintf(&srvExtra, "mss = %d\nso_rcvbuf = %d\nso_sndbuf = %d\n", mssVal, sockBuf, sockBuf)
+			fmt.Fprintf(&cliExtra, "mss = %d\nso_rcvbuf = %d\nso_sndbuf = %d\n", mssVal, sockBuf, sockBuf)
+		} else if baseTrans == "kcp" || baseTrans == "kcpmux" {
+			fmt.Fprintf(&srvExtra, "so_rcvbuf = %d\nso_sndbuf = %d\n", sockBuf, sockBuf)
+			fmt.Fprintf(&cliExtra, "so_rcvbuf = %d\nso_sndbuf = %d\n", sockBuf, sockBuf)
 		}
 		defaultSNI := pickCleanAntiDPISNI(fmt.Sprintf("%d:%s", t.ID, t.Token))
-		useTLSFrag := ex.TLSFragment == nil || *ex.TLSFragment
+		// Never force tls_fragment unless explicitly enabled (prevents handshake stalls & middlebox drops)
+		useTLSFrag := ex.TLSFragment != nil && *ex.TLSFragment
 		isTLS := baseTrans == "tls" || baseTrans == "tlsmux" || baseTrans == "wss" || baseTrans == "wssmux" || baseTrans == "xhttps" || baseTrans == "xhttpsmux" || baseTrans == "reality" || baseTrans == "realitymux" || baseTrans == "grpc" || baseTrans == "grpcmux" || baseTrans == "quic" || baseTrans == "quicmux"
 		if isTLS {
 			sni := strings.TrimSpace(ex.SNI)
@@ -3057,52 +3099,57 @@ func buildTunnelDeployScriptsCore(t *db.Tunnel, iran, foreign *db.Server, ports 
 			fmt.Fprintf(&srvExtra, "port_hop_range = %q\nport_hop_interval = %d\n", strings.TrimSpace(ex.PortHopRange), hi)
 			fmt.Fprintf(&cliExtra, "port_hop_range = %q\nport_hop_interval = %d\n", strings.TrimSpace(ex.PortHopRange), hi)
 		}
-		hbJitter := ex.HeartbeatJitter
-		if hbJitter == 0 {
-			hbJitter = 20
-		}
-		healthWebPort := 18000 + int(t.ID%1000)
 		bhTag := fmt.Sprintf("mc_tun_%d", t.ID)
+		bhProto := "tcp"
+		if baseTrans == "udp" || baseTrans == "kcp" || baseTrans == "kcpmux" || baseTrans == "quic" || baseTrans == "quicmux" {
+			bhProto = "udp"
+		}
+		hbJitterLine := ""
+		if ex.HeartbeatJitter > 0 {
+			hbJitterLine = fmt.Sprintf("heartbeat_jitter = %d\n", ex.HeartbeatJitter)
+		}
+		kaLine := ""
+		if baseTrans != "udp" {
+			kaLine = fmt.Sprintf("keepalive_period = %d\n", kaSec)
+		}
 
 		iranToml := fmt.Sprintf(`[server]
 bind_addr = "%s:%d"
 transport = "%s"
 token = "%s"
-nodelay = true
-skip_optz = true
-keepalive_period = %d
-heartbeat = %d
-heartbeat_jitter = %d
-channel_size = %d
+log_level = "info"
 sniffer = false
-web_port = %d
-web_bind = "127.0.0.1"
-%sports = [%s]
-`, bindWild, t.TunnelPort, baseTrans, t.Token, kaSec, hbSec, hbJitter, chSize, healthWebPort, srvExtra.String(), strings.Join(portLines, ", "))
+web_port = 0
+nodelay = true
+channel_size = %d
+heartbeat = %d
+%s%s%sports = [%s]
+`, bindWild, t.TunnelPort, baseTrans, t.Token, chSize, hbSec, hbJitterLine, kaLine, srvExtra.String(), strings.Join(portLines, ", "))
 
 		aggrPool := ex.AggressivePool && !isXHTTP && !isWS
+		cliDialBlock := ""
+		if baseTrans != "udp" {
+			cliDialBlock = fmt.Sprintf("dial_timeout = %d\naggressive_pool = %v\nkeepalive_period = %d\n", dialSec, aggrPool, kaSec)
+		}
 		forToml := fmt.Sprintf(`[client]
 remote_addr = "%s"
 transport = "%s"
 token = "%s"
-connection_pool = %d
-aggressive_pool = %v
-retry_interval = 2
-dial_timeout = 15
+log_level = "info"
+sniffer = false
+web_port = 0
 nodelay = true
-skip_optz = true
-keepalive_period = %d
-%s`, formatHostPort(iranAddr, t.TunnelPort), baseTrans, t.Token, connPool, aggrPool, kaSec, cliExtra.String())
+connection_pool = %d
+retry_interval = %d
+%s%s`, formatHostPort(iranAddr, t.TunnelPort), baseTrans, t.Token, connPool, retrySec, cliDialBlock, cliExtra.String())
 
-		iranWebGuard := fmt.Sprintf(`for ipt in iptables ip6tables; do
+		iranCounterPrep := fmt.Sprintf(`for ipt in iptables ip6tables; do
   command -v "$ipt" >/dev/null 2>&1 || continue
   if "$ipt"-save -t filter 2>/dev/null | grep -qE "%[1]s([^0-9]|$)"; then
     "$ipt"-save -t filter 2>/dev/null | grep -vE "%[1]s([^0-9]|$)" | "$ipt"-restore -w 5 -T filter 2>/dev/null || true
   fi
-  "$ipt" -w 2 -I INPUT ! -i lo -p tcp --dport %[2]d -m comment --comment %[1]s -j DROP 2>/dev/null || true
-  "$ipt" -w 2 -I INPUT -i lo -p tcp --dport %[2]d -m comment --comment %[1]s -j ACCEPT 2>/dev/null || true
 done
-`, bhTag, healthWebPort)
+`, bhTag) + buildMangleCounterPrep(bhTag, bhProto, t.TunnelPort, true)
 
 		makeBH := func(toml, extraPrep string) string {
 			prepPath := fmt.Sprintf("%s/%s-prep.sh", cfgDir, unit)
@@ -3122,10 +3169,6 @@ BIN=$(command -v bh 2>/dev/null || command -v backhaul 2>/dev/null || true)
 if "$BIN" -h 2>&1 | grep -q -- '-check'; then
   "$BIN" -check -c %s/%s.toml
 fi
-MEM_KB=$(awk '/MemTotal:/ {print $2; exit}' /proc/meminfo 2>/dev/null || echo 1048576)
-MEM_LIM_MB=$(( (MEM_KB / 1024) * 60 / 100 ))
-[ "$MEM_LIM_MB" -lt 384 ] && MEM_LIM_MB=384
-[ "$MEM_LIM_MB" -gt 4096 ] && MEM_LIM_MB=4096
 cat <<EOF > /etc/systemd/system/%s.service
 [Unit]
 Description=MControl Backhaul Tunnel %d (%s)
@@ -3135,15 +3178,13 @@ StartLimitIntervalSec=0
 
 [Service]
 Type=simple
-IPAccounting=yes
-Environment=GOGC=100
-Environment=GOMEMLIMIT=${MEM_LIM_MB}MiB
+User=root
 OOMScoreAdjust=-500
 TasksMax=infinity
 %sExecStart=$BIN -c %s/%s.toml
 ExecReload=/bin/kill -HUP $MAINPID
 Restart=always
-RestartSec=2
+RestartSec=3
 LimitNOFILE=1048576
 
 [Install]
@@ -3160,7 +3201,7 @@ fi
 echo "active"
 `, tunnelKernelSysctlTuning, dualStackPrep, cfgDir, prepWrite, cfgDir, unit, toml, cfgDir, unit, unit, t.ID, t.Name, prepUnitLine, cfgDir, unit, unit, unit, unit, unit)
 		}
-		return makeBH(iranToml, iranWebGuard), makeBH(forToml, "")
+		return makeBH(iranToml, iranCounterPrep), makeBH(forToml, "")
 
 	case "rathole":
 		// Resilient Rathole configuration:
@@ -3171,22 +3212,18 @@ echo "active"
 		if strings.TrimSpace(t.ExtraJSON) != "" {
 			_ = json.Unmarshal([]byte(t.ExtraJSON), &exRh)
 		}
-		rhHB, rhTO, rhRetry := 20, 60, 2
-		rhKASecs, rhKAIntvl := 25, 10
+		rhHB, rhTO, rhRetry := 30, 40, 1
 		rhNodelay := true
 		switch strings.ToLower(strings.TrimSpace(exRh.Preset)) {
 		case "many_users", "high_conn":
-			rhHB, rhTO, rhRetry = 25, 75, 2
-			rhKASecs, rhKAIntvl = 25, 10
+			rhHB, rhTO, rhRetry = 30, 45, 1
 		case "eco":
-			rhHB, rhTO, rhRetry = 30, 90, 2
-			rhKASecs, rhKAIntvl = 30, 12
+			rhHB, rhTO, rhRetry = 60, 90, 5
+			rhNodelay = false
 		case "low_latency", "gaming":
-			rhHB, rhTO, rhRetry = 15, 45, 2
-			rhKASecs, rhKAIntvl = 20, 8
+			rhHB, rhTO, rhRetry = 15, 30, 1
 		case "streaming", "max_capacity", "max_speed":
-			rhHB, rhTO, rhRetry = 20, 60, 2
-			rhKASecs, rhKAIntvl = 25, 10
+			rhHB, rhTO, rhRetry = 20, 30, 1
 		}
 		svcType := "tcp"
 		if baseTrans == "udp" {
@@ -3267,9 +3304,7 @@ type = %q
 
 [server.transport.tcp]
 nodelay = %v
-keepalive_secs = %d
-keepalive_interval = %d
-%s%s`, bindWild, t.TunnelPort, t.Token, rhHB, rhTransType, rhNodelay, rhKASecs, rhKAIntvl, rhExtraSecSrv, srvSvcs.String())
+%s%s`, bindWild, t.TunnelPort, t.Token, rhHB, rhTransType, rhNodelay, rhExtraSecSrv, srvSvcs.String())
 
 		forToml := fmt.Sprintf(`[client]
 remote_addr = "%s"
@@ -3282,17 +3317,24 @@ type = %q
 
 [client.transport.tcp]
 nodelay = %v
-keepalive_secs = %d
-keepalive_interval = %d
-%s%s`, formatHostPort(iranAddr, t.TunnelPort), t.Token, rhTO, rhRetry, rhTransType, rhNodelay, rhKASecs, rhKAIntvl, rhExtraSecCli, cliSvcs.String())
+%s%s`, formatHostPort(iranAddr, t.TunnelPort), t.Token, rhTO, rhRetry, rhTransType, rhNodelay, rhExtraSecCli, cliSvcs.String())
 
-		makeRH := func(toml, extraPrep string) string {
+		rhTag := fmt.Sprintf("mc_tun_%d", t.ID)
+		rhCounterPrep := buildMangleCounterPrep(rhTag, "tcp", t.TunnelPort, true)
+
+		makeRH := func(toml, extraPrep, unitPrep string) string {
+			prepPath := fmt.Sprintf("%s/%s-prep.sh", cfgDir, unit)
+			prepWrite := ""
+			prepUnitLine := ""
+			if strings.TrimSpace(unitPrep) != "" {
+				prepWrite = fmt.Sprintf("cat <<'MC_PREPEOF' > %s\n#!/usr/bin/env bash\n%sMC_PREPEOF\nchmod 755 %s\n", prepPath, unitPrep, prepPath)
+				prepUnitLine = "ExecStartPre=" + prepPath + "\n"
+			}
 			return fmt.Sprintf(`set -e
 BIN=$(command -v rathole 2>/dev/null || true)
 [ -n "$BIN" ] || { echo "Rathole binary not installed! Run Setup -> Install Static Bundle first." >&2; exit 1; }
 %smkdir -p %s
-%s# Apply non-destructive runtime TCP tuning optimized for Rathole (1-socket-per-connection; avoids 32MB/1MB bufferbloat & stale CLOSE_WAIT buildup)
-%s
+%s%s%s
 cat <<'EOF' > %s/%s.toml
 %s
 EOF
@@ -3305,13 +3347,12 @@ StartLimitIntervalSec=0
 
 [Service]
 Type=simple
-IPAccounting=yes
 Environment=RUST_LOG=warn
 OOMScoreAdjust=-500
 TasksMax=infinity
-ExecStart=$BIN %s/%s.toml
+%sExecStart=$BIN %s/%s.toml
 Restart=always
-RestartSec=2
+RestartSec=3
 LimitNOFILE=1048576
 
 [Install]
@@ -3326,9 +3367,9 @@ if ! systemctl is-active --quiet %s.service; then
   exit 1
 fi
 echo "active"
-`, dualStackPrep, cfgDir, extraPrep, tunnelKernelSysctlTuning, cfgDir, unit, toml, unit, t.ID, t.Name, cfgDir, unit, unit, unit, unit, unit)
+`, dualStackPrep, cfgDir, extraPrep, prepWrite, tunnelKernelSysctlTuning, cfgDir, unit, toml, unit, t.ID, t.Name, prepUnitLine, cfgDir, unit, unit, unit, unit, unit)
 		}
-		return makeRH(iranToml, srvTlsPrep), makeRH(forToml, cliTlsPrep)
+		return makeRH(iranToml, srvTlsPrep, rhCounterPrep), makeRH(forToml, cliTlsPrep, "")
 
 	case "gost":
 		// GOST v3 Direct Encrypted Tunnel (Iran Entry Forwarder -> Foreign Exit Relay Listener)
@@ -3406,9 +3447,9 @@ echo "active"
 			dialerExtra.WriteString("              metadata:\n                keepAlive: true\n                ttl: 120s\n                nodelay: true\n                readBufferSize: 65536\n                writeBufferSize: 65536\n")
 			listenerMeta = "      metadata:\n        keepAlive: true\n        ttl: 120s\n        nodelay: true\n        readBufferSize: 65536\n        writeBufferSize: 65536\n"
 		case "mwss", "mtls":
-			// Right-sized smux buffers (4MB stream / 8MB receive / 65535 frame) prevent GC stalls & multi-hour OOM under heavy load
-			dialerExtra.WriteString("              metadata:\n                keepAlive: true\n                ttl: 120s\n                nodelay: true\n                mux.version: 2\n                mux.keepaliveInterval: 20s\n                mux.keepaliveTimeout: 60s\n                mux.maxFrameSize: 65535\n                mux.maxReceiveBuffer: 8388608\n                mux.maxStreamBuffer: 4194304\n")
-			listenerMeta = "      metadata:\n        keepAlive: true\n        ttl: 120s\n        nodelay: true\n        mux.version: 2\n        mux.keepaliveInterval: 20s\n        mux.keepaliveTimeout: 60s\n        mux.maxFrameSize: 65535\n        mux.maxReceiveBuffer: 8388608\n        mux.maxStreamBuffer: 4194304\n"
+			// Clean HoL-free smux buffers (256KB stream / 4MB receive / 32KB frame)
+			dialerExtra.WriteString("              metadata:\n                keepAlive: true\n                ttl: 120s\n                nodelay: true\n                mux.version: 2\n                mux.keepaliveInterval: 30s\n                mux.keepaliveTimeout: 90s\n                mux.maxFrameSize: 32768\n                mux.maxReceiveBuffer: 4194304\n                mux.maxStreamBuffer: 262144\n")
+			listenerMeta = "      metadata:\n        keepAlive: true\n        ttl: 120s\n        nodelay: true\n        mux.version: 2\n        mux.keepaliveInterval: 30s\n        mux.keepaliveTimeout: 90s\n        mux.maxFrameSize: 32768\n        mux.maxReceiveBuffer: 4194304\n        mux.maxStreamBuffer: 262144\n"
 		case "quic":
 			dialerExtra.WriteString("              metadata:\n                keepAlive: true\n                keepAlivePeriod: 25s\n                maxIdleTimeout: 60s\n")
 			listenerMeta = "      metadata:\n        keepAlive: true\n        keepAlivePeriod: 25s\n        maxIdleTimeout: 60s\n"
@@ -3556,10 +3597,6 @@ sysctl -w net.ipv6.conf.all.disable_ipv6=0 net.ipv6.conf.default.disable_ipv6=0 
 %scat <<'EOF' > %s
 %s
 EOF
-MEM_KB=$(awk '/MemTotal:/ {print $2; exit}' /proc/meminfo 2>/dev/null || echo 1048576)
-MEM_LIM_MB=$(( (MEM_KB / 1024) * 60 / 100 ))
-[ "$MEM_LIM_MB" -lt 384 ] && MEM_LIM_MB=384
-[ "$MEM_LIM_MB" -gt 4096 ] && MEM_LIM_MB=4096
 cat <<EOF > /etc/systemd/system/%s.service
 [Unit]
 Description=MControl GOST v3 Tunnel #%d (%s)
@@ -3569,14 +3606,11 @@ StartLimitIntervalSec=0
 
 [Service]
 Type=simple
-IPAccounting=yes
-Environment=GOGC=100
-Environment=GOMEMLIMIT=${MEM_LIM_MB}MiB
 OOMScoreAdjust=-500
 TasksMax=infinity
 %sExecStart=$BIN -C %s
 %sRestart=always
-RestartSec=2
+RestartSec=3
 LimitNOFILE=1048576
 
 [Install]
@@ -3593,7 +3627,11 @@ fi
 echo "active"
 `, tunnelKernelSysctlTuning, dualStackPrep, cfgDir, prepWrite, yamlPath, yml, unit, t.ID, t.Name, prepUnitLine, yamlPath, stopVipLine, unit, unit, unit, unit)
 		}
-		return makeGost(iranYaml, ""), makeGost(forYaml, openForPort)
+		gostProto := "tcp"
+		if trType == "quic" {
+			gostProto = "udp"
+		}
+		return makeGost(iranYaml, buildMangleCounterPrep(tag, gostProto, t.TunnelPort, false)), makeGost(forYaml, openForPort)
 
 	case "paqet":
 		// Real Paqet uses YAML configs + `paqet run -c <file.yaml>` + raw NOTRACK & mangle RST DROP rules
@@ -3642,12 +3680,26 @@ network:
     router_mac: "${MAC}"
   tcp:
     local_flag: ["PA"]
+  pcap:
+    sockbuf: 16777216
 transport:
   protocol: "kcp"
-  conn: 8
+  conn: 4
+  tcpbuf: 16384
+  udpbuf: 8192
   kcp:
     key: "%s"
-    mode: "fast2"
+    mode: "manual"
+    nodelay: 1
+    interval: 20
+    resend: 2
+    nocongestion: 1
+    wdelay: true
+    acknodelay: false
+    rcvwnd: 2048
+    sndwnd: 2048
+    streambuf: 4194304
+    smuxbuf: 33554432
     block: "aes-128-gcm"
     mtu: 1350
 EOF
@@ -3659,10 +3711,6 @@ iptables -w 5 -t raw -A OUTPUT -p tcp --sport %d -j NOTRACK -m comment --comment
 iptables -w 5 -t mangle -A OUTPUT -p tcp --sport %d --tcp-flags RST RST -j DROP -m comment --comment %s 2>/dev/null || true
 MC_PAQ_PREP
 chmod 755 %s/%s-prep.sh
-MEM_KB=$(awk '/MemTotal:/ {print $2; exit}' /proc/meminfo 2>/dev/null || echo 1048576)
-MEM_LIM_MB=$(( (MEM_KB / 1024) * 60 / 100 ))
-[ "$MEM_LIM_MB" -lt 384 ] && MEM_LIM_MB=384
-[ "$MEM_LIM_MB" -gt 4096 ] && MEM_LIM_MB=4096
 cat <<EOF > /etc/systemd/system/%s.service
 [Unit]
 Description=MControl Paqet Server %d (%s)
@@ -3672,16 +3720,13 @@ StartLimitIntervalSec=0
 
 [Service]
 Type=simple
-IPAccounting=yes
 User=root
-Environment=GOGC=100
-Environment=GOMEMLIMIT=${MEM_LIM_MB}MiB
 OOMScoreAdjust=-500
 TasksMax=infinity
 ExecStartPre=%s/%s-prep.sh
 ExecStart=$BIN run -c %s
 Restart=always
-RestartSec=2
+RestartSec=3
 LimitNOFILE=1048576
 
 [Install]
@@ -3731,14 +3776,28 @@ forward:
   tcp:
     local_flag: ["PA"]
     remote_flag: ["PA"]
+  pcap:
+    sockbuf: 16777216
 server:
   addr: "${PAQ_SRV}:%d"
 transport:
   protocol: "kcp"
-  conn: 8
+  conn: 4
+  tcpbuf: 16384
+  udpbuf: 8192
   kcp:
     key: "%s"
-    mode: "fast2"
+    mode: "manual"
+    nodelay: 1
+    interval: 20
+    resend: 2
+    nocongestion: 1
+    wdelay: true
+    acknodelay: false
+    rcvwnd: 2048
+    sndwnd: 2048
+    streambuf: 4194304
+    smuxbuf: 33554432
     block: "aes-128-gcm"
     mtu: 1350
 EOF
@@ -3751,12 +3810,10 @@ cat <<'MC_PAQ_BODY' >> %s/%s-prep.sh
 %siptables -w 5 -t raw -A PREROUTING -s "$PAQ_SRV" -p tcp --sport %d -j NOTRACK -m comment --comment %s 2>/dev/null || true
 iptables -w 5 -t raw -A OUTPUT -d "$PAQ_SRV" -p tcp --dport %d -j NOTRACK -m comment --comment %s 2>/dev/null || true
 iptables -w 5 -t mangle -A OUTPUT -d "$PAQ_SRV" -p tcp --dport %d --tcp-flags RST RST -j DROP -m comment --comment %s 2>/dev/null || true
+iptables -w 5 -t mangle -A INPUT -s "$PAQ_SRV" -p tcp --sport %d -m comment --comment %s_rx 2>/dev/null || true
+iptables -w 5 -t mangle -A OUTPUT -d "$PAQ_SRV" -p tcp --dport %d -m comment --comment %s_tx 2>/dev/null || true
 MC_PAQ_BODY
 chmod 755 %s/%s-prep.sh
-MEM_KB=$(awk '/MemTotal:/ {print $2; exit}' /proc/meminfo 2>/dev/null || echo 1048576)
-MEM_LIM_MB=$(( (MEM_KB / 1024) * 60 / 100 ))
-[ "$MEM_LIM_MB" -lt 384 ] && MEM_LIM_MB=384
-[ "$MEM_LIM_MB" -gt 4096 ] && MEM_LIM_MB=4096
 cat <<EOF > /etc/systemd/system/%s.service
 [Unit]
 Description=MControl Paqet Client %d (%s)
@@ -3766,16 +3823,13 @@ StartLimitIntervalSec=0
 
 [Service]
 Type=simple
-IPAccounting=yes
 User=root
-Environment=GOGC=100
-Environment=GOMEMLIMIT=${MEM_LIM_MB}MiB
 OOMScoreAdjust=-500
 TasksMax=infinity
 ExecStartPre=%s/%s-prep.sh
 ExecStart=$BIN run -c %s
 Restart=always
-RestartSec=2
+RestartSec=3
 LimitNOFILE=1048576
 
 [Install]
@@ -3792,7 +3846,7 @@ fi
 echo "active"
 `, tunnelKernelSysctlTuning, cfgDir, sshclient.ShQuote(paqetServerHost), yamlPath, fwdYaml.String(), t.TunnelPort, t.Token, yamlPath,
 			cfgDir, unit, cfgDir, unit, cleanPaqetIpt,
-			t.TunnelPort, tag, t.TunnelPort, tag, t.TunnelPort, tag,
+			t.TunnelPort, tag, t.TunnelPort, tag, t.TunnelPort, tag, t.TunnelPort, tag, t.TunnelPort, tag,
 			cfgDir, unit,
 			unit, t.ID, t.Name, cfgDir, unit, yamlPath, unit, unit, unit, unit)
 		return iranCmd, forCmd
@@ -3813,13 +3867,31 @@ echo "active"
 		tag := fmt.Sprintf("mc_tun_%d", t.ID)
 		isV6Outer := (t.Engine == "ip6gre" || ipMode == "6to6" || ipMode == "v6") && ipMode != "6to4"
 		mtuVal := ex.MTU
-		if mtuVal < 1200 || mtuVal > 1500 {
-			mtuVal = 1420
-			if t.Engine == "vxlan" {
-				mtuVal = 1400
+		if mtuVal < 900 || mtuVal > 1500 {
+			switch t.Engine {
+			case "ipip":
+				if isV6Outer {
+					mtuVal = 1440
+				} else {
+					mtuVal = 1480
+				}
+			case "vxlan":
+				if isV6Outer {
+					mtuVal = 1430
+				} else {
+					mtuVal = 1450
+				}
+			case "wireguard":
+				mtuVal = 1420
+			default:
+				if ipMode == "6to4" {
+					mtuVal = 1420
+				} else {
+					mtuVal = 1436
+				}
 			}
-			if ex.KernelIPsec != "" || t.Engine == "wireguard" {
-				mtuVal = 1380
+			if ex.KernelIPsec != "" && t.Engine != "wireguard" {
+				mtuVal -= 64
 			}
 		}
 		useFOU := ex.KernelEncap == "fou" && (t.Engine == "gre" || t.Engine == "ipip") && !isV6Outer && ipMode != "6to4"
@@ -4072,30 +4144,30 @@ tc qdisc replace dev %s root cake bandwidth %dmbit besteffort nat 2>/dev/null \
 		for idxP, p := range ports {
 			for _, proto := range []string{"tcp", "udp"} {
 				if pinned, ok := portPinnedVIP[p]; ok {
-					iptRules.WriteString(fmt.Sprintf("iptables -w 5 -t nat -A PREROUTING -p %s --dport %d -m comment --comment %s -j DNAT --to-destination %s:%d\n", proto, p, tag, pinned, p))
+					iptRules.WriteString(fmt.Sprintf("iptables -w 5 -t nat -A PREROUTING ! -i %s -m addrtype --dst-type LOCAL -p %s --dport %d -m comment --comment %s -j DNAT --to-destination %s:%d\n", ifName, proto, p, tag, pinned, p))
 					continue
 				}
 				if len(targets) == 1 || t.LBMode == "" || t.LBMode == "none" {
-					iptRules.WriteString(fmt.Sprintf("iptables -w 5 -t nat -A PREROUTING -p %s --dport %d -m comment --comment %s -j DNAT --to-destination %s:%d\n", proto, p, tag, targets[0], p))
+					iptRules.WriteString(fmt.Sprintf("iptables -w 5 -t nat -A PREROUTING ! -i %s -m addrtype --dst-type LOCAL -p %s --dport %d -m comment --comment %s -j DNAT --to-destination %s:%d\n", ifName, proto, p, tag, targets[0], p))
 				} else if t.LBMode == "port_split" {
 					dst := targets[idxP%len(targets)]
-					iptRules.WriteString(fmt.Sprintf("iptables -w 5 -t nat -A PREROUTING -p %s --dport %d -m comment --comment %s -j DNAT --to-destination %s:%d\n", proto, p, tag, dst, p))
+					iptRules.WriteString(fmt.Sprintf("iptables -w 5 -t nat -A PREROUTING ! -i %s -m addrtype --dst-type LOCAL -p %s --dport %d -m comment --comment %s -j DNAT --to-destination %s:%d\n", ifName, proto, p, tag, dst, p))
 				} else {
 					n := len(targets)
 					for i, dst := range targets {
 						rem := n - i
 						if rem == 1 {
-							iptRules.WriteString(fmt.Sprintf("iptables -w 5 -t nat -A PREROUTING -p %s --dport %d -m comment --comment %s -j DNAT --to-destination %s:%d\n", proto, p, tag, dst, p))
+							iptRules.WriteString(fmt.Sprintf("iptables -w 5 -t nat -A PREROUTING ! -i %s -m addrtype --dst-type LOCAL -p %s --dport %d -m comment --comment %s -j DNAT --to-destination %s:%d\n", ifName, proto, p, tag, dst, p))
 						} else if t.LBMode == "random" {
 							prob := 1.0 / float64(rem)
-							iptRules.WriteString(fmt.Sprintf("iptables -w 5 -t nat -A PREROUTING -p %s --dport %d -m statistic --mode random --probability %.4f -m comment --comment %s -j DNAT --to-destination %s:%d\n", proto, p, prob, tag, dst, p))
+							iptRules.WriteString(fmt.Sprintf("iptables -w 5 -t nat -A PREROUTING ! -i %s -m addrtype --dst-type LOCAL -p %s --dport %d -m statistic --mode random --probability %.4f -m comment --comment %s -j DNAT --to-destination %s:%d\n", ifName, proto, p, prob, tag, dst, p))
 						} else if t.LBMode == "lowest_ping" || t.LBMode == "lightest" || t.LBMode == "least_traffic" {
 							if i == 0 {
-								iptRules.WriteString(fmt.Sprintf("iptables -w 5 -t nat -A PREROUTING -p %s --dport %d -m comment --comment %s -j DNAT --to-destination ${BEST_VIP}:%d\n", proto, p, tag, p))
+								iptRules.WriteString(fmt.Sprintf("iptables -w 5 -t nat -A PREROUTING ! -i %s -m addrtype --dst-type LOCAL -p %s --dport %d -m comment --comment %s -j DNAT --to-destination ${BEST_VIP}:%d\n", ifName, proto, p, tag, p))
 							}
 							break
 						} else {
-							iptRules.WriteString(fmt.Sprintf("iptables -w 5 -t nat -A PREROUTING -p %s --dport %d -m statistic --mode nth --every %d --packet 0 -m comment --comment %s -j DNAT --to-destination %s:%d\n", proto, p, rem, tag, dst, p))
+							iptRules.WriteString(fmt.Sprintf("iptables -w 5 -t nat -A PREROUTING ! -i %s -m addrtype --dst-type LOCAL -p %s --dport %d -m statistic --mode nth --every %d --packet 0 -m comment --comment %s -j DNAT --to-destination %s:%d\n", ifName, proto, p, rem, tag, dst, p))
 						}
 					}
 				}
@@ -4115,8 +4187,12 @@ ip route replace default via %s dev %s table %d
 		}
 		iptRules.WriteString(fmt.Sprintf("iptables -w 5 -C FORWARD -i %s -m comment --comment %s -j ACCEPT 2>/dev/null || iptables -w 5 -A FORWARD -i %s -m comment --comment %s -j ACCEPT\n", ifName, tag, ifName, tag))
 		iptRules.WriteString(fmt.Sprintf("iptables -w 5 -C FORWARD -o %s -m comment --comment %s -j ACCEPT 2>/dev/null || iptables -w 5 -A FORWARD -o %s -m comment --comment %s -j ACCEPT\n", ifName, tag, ifName, tag))
-		iptRules.WriteString(fmt.Sprintf("iptables -w 5 -t mangle -C FORWARD -o %s -p tcp --tcp-flags SYN,RST SYN -m comment --comment %s -j TCPMSS --clamp-mss-to-pmtu 2>/dev/null || iptables -w 5 -t mangle -A FORWARD -o %s -p tcp --tcp-flags SYN,RST SYN -m comment --comment %s -j TCPMSS --clamp-mss-to-pmtu\n", ifName, tag, ifName, tag))
-		iptRules.WriteString(fmt.Sprintf("iptables -w 5 -t mangle -C FORWARD -i %s -p tcp --tcp-flags SYN,RST SYN -m comment --comment %s -j TCPMSS --clamp-mss-to-pmtu 2>/dev/null || iptables -w 5 -t mangle -A FORWARD -i %s -p tcp --tcp-flags SYN,RST SYN -m comment --comment %s -j TCPMSS --clamp-mss-to-pmtu\n", ifName, tag, ifName, tag))
+		mssSet := mtuVal - 40
+		if mssSet < 536 {
+			mssSet = 536
+		}
+		iptRules.WriteString(fmt.Sprintf("iptables -w 5 -t mangle -A FORWARD -o %s -p tcp --tcp-flags SYN,RST SYN -m comment --comment %s -j TCPMSS --set-mss %d 2>/dev/null || true\n", ifName, tag, mssSet))
+		forPost += fmt.Sprintf("iptables -w 5 -t mangle -A FORWARD -o %s -p tcp --tcp-flags SYN,RST SYN -m comment --comment %s -j TCPMSS --set-mss %d 2>/dev/null || true\n", ifName, tag, mssSet)
 
 		if len(targets) > 1 && (t.LBMode == "lowest_ping" || t.LBMode == "lightest" || t.LBMode == "least_traffic") {
 			var selector string
@@ -4158,6 +4234,9 @@ set -e
 sysctl -w net.ipv4.ip_forward=1 >/dev/null 2>&1 || true
 sysctl -w net.ipv6.conf.all.disable_ipv6=0 >/dev/null 2>&1 || true
 sysctl -w net.ipv6.conf.default.disable_ipv6=0 >/dev/null 2>&1 || true
+V6_UP=$(ip -6 route show default 2>/dev/null | awk '{for(i=1;i<=NF;i++) if($i=="dev"){print $(i+1); exit}}')
+[ -n "$V6_UP" ] && sysctl -w "net.ipv6.conf.${V6_UP}.accept_ra=2" >/dev/null 2>&1 || true
+sysctl -w net.ipv6.conf.all.accept_ra=2 net.ipv6.conf.default.accept_ra=2 >/dev/null 2>&1 || true
 sysctl -w net.ipv6.conf.all.forwarding=1 >/dev/null 2>&1 || true
 sysctl -w net.ipv4.conf.all.rp_filter=0 >/dev/null 2>&1 || true
 sysctl -w net.ipv4.conf.default.rp_filter=0 >/dev/null 2>&1 || true
@@ -4175,7 +4254,6 @@ ip tunnel del %s 2>/dev/null || true
 %s%s
 ip addr replace %s dev %s
 ip link set %s mtu %d up
-ip link set %s txqueuelen 10000 2>/dev/null || true
 sysctl -w net.ipv4.conf.%s.rp_filter=0 >/dev/null 2>&1 || true
 %sfor tbl in nat raw mangle filter; do
   for ipt in iptables ip6tables; do
@@ -4206,7 +4284,7 @@ systemctl daemon-reload
 systemctl enable %s.service
 if ! systemctl restart %s.service 2>/dev/null; then journalctl -u %s.service -n 12 --no-pager -o cat >&2; exit 1; fi
 ip -br addr show %s
-`, cfgDir, cfgDir, unit, tunnelKernelSysctlTuning, ifName, ifName, sitName, sitName, preCmd, linkCmd, cidr, ifName, ifName, mtuVal, ifName, ifName, vipCmd, tag, tag, extraRules, postCmd, cfgDir, unit, unit, t.ID, t.Name, cfgDir, unit, ifName, sitName, tag, tag, unit, unit, unit, ifName)
+`, cfgDir, cfgDir, unit, tunnelKernelSysctlTuning, ifName, ifName, sitName, sitName, preCmd, linkCmd, cidr, ifName, ifName, mtuVal, ifName, vipCmd, tag, tag, extraRules, postCmd, cfgDir, unit, unit, t.ID, t.Name, cfgDir, unit, ifName, sitName, tag, tag, unit, unit, unit, ifName)
 		}
 		if ipMode == "dual" {
 			v6Ir := fmt.Sprintf("fd10:%x::1/64", t.ID)
@@ -7127,5 +7205,213 @@ func (h *Handler) handleRunTunnelHealerNow(w http.ResponseWriter, r *http.Reques
 		"healed":  healed,
 		"total":   len(targets),
 		"message": fmt.Sprintf("Healed %d/%d disconnected tunnel(s)", healed, len(targets)),
+	})
+}
+
+// rebuildSingleTunnel rebuilds one tunnel cleanly with the latest stable architecture,
+// optionally rotating its control port (for engines that use a rotatable control port).
+func (h *Handler) rebuildSingleTunnel(tunnelID int64, rotatePort bool, reason string) (int, int, bool, error) {
+	if h.isStopped() || h.isLicenseTunnelsCut() || h.isTunnelDeleting(tunnelID) {
+		return 0, 0, false, fmt.Errorf("panel stopping or tunnel deleting")
+	}
+	tun, err := h.store.GetTunnel(tunnelID)
+	if err != nil || tun == nil {
+		return 0, 0, false, fmt.Errorf("tunnel not found")
+	}
+	oldPort := tun.TunnelPort
+	if rotatePort && tunnelSupportsControlPort(tun) {
+		h.setTunnelGraceWindow(tun.ID, 35*time.Second)
+		op, np, rerr := h.rotateTunnelControlPort(tun.ID, reason, false)
+		h.setTunnelGraceWindow(tun.ID, 15*time.Second)
+		if rerr != nil {
+			return op, op, false, rerr
+		}
+		return op, np, np != op, nil
+	}
+
+	iranSrv, e1 := h.store.GetServerWithSecret(tun.IranServerID)
+	forSrv, e2 := h.store.GetServerWithSecret(tun.ForeignServerID)
+	if e1 != nil || e2 != nil || iranSrv == nil || forSrv == nil {
+		return oldPort, oldPort, false, fmt.Errorf("tunnel server not found")
+	}
+	_, portList, perr := normalizePorts(tun.Ports)
+	if perr != nil || len(portList) == 0 {
+		return oldPort, oldPort, false, fmt.Errorf("invalid forwarded ports")
+	}
+
+	h.tunHealerMu.Lock()
+	if h.tunHealerInFlight[tunnelID] {
+		h.tunHealerMu.Unlock()
+		return oldPort, oldPort, false, fmt.Errorf("tunnel operation already in progress")
+	}
+	h.tunHealerInFlight[tunnelID] = true
+	h.tunHealerMu.Unlock()
+	defer func() {
+		h.tunHealerMu.Lock()
+		delete(h.tunHealerInFlight, tunnelID)
+		h.tunHealerMu.Unlock()
+	}()
+
+	h.setTunnelGraceWindow(tun.ID, 35*time.Second)
+	iranCmd, forCmd := buildTunnelDeployScripts(tun, iranSrv, forSrv, portList, h.panelInstanceID())
+	var rI, rF sshclient.Result
+	engLow := strings.ToLower(strings.TrimSpace(tun.Engine))
+	if engLow == "gost" || engLow == "paqet" {
+		rF = h.runOnServer(forSrv, forCmd, 55*time.Second)
+		if rF.Err == nil {
+			rI = h.runOnServer(iranSrv, iranCmd, 55*time.Second)
+		}
+	} else if engLow == "rathole" || engLow == "backhaul" {
+		rI = h.runOnServer(iranSrv, iranCmd, 55*time.Second)
+		if rI.Err == nil {
+			rF = h.runOnServer(forSrv, forCmd, 55*time.Second)
+		}
+	} else {
+		var dwg sync.WaitGroup
+		dwg.Add(2)
+		go func() { defer dwg.Done(); rI = h.runOnServer(iranSrv, iranCmd, 55*time.Second) }()
+		go func() { defer dwg.Done(); rF = h.runOnServer(forSrv, forCmd, 55*time.Second) }()
+		dwg.Wait()
+	}
+	h.setTunnelGraceWindow(tun.ID, 15*time.Second)
+
+	if rI.Err != nil || rF.Err != nil {
+		var errs []string
+		if rI.Err != nil {
+			errs = append(errs, formatTunnelSideErr("Iran", rI))
+		}
+		if rF.Err != nil {
+			errs = append(errs, formatTunnelSideErr("Foreign", rF))
+		}
+		return oldPort, oldPort, false, fmt.Errorf("%s", strings.Join(errs, " | "))
+	}
+	_ = h.store.UpdateTunnelStatus(tun.ID, "active", "")
+	h.tunLiveCacheMu.Lock()
+	h.tunFailStreak[tun.ID] = 0
+	delete(h.tunFailLastAt, tun.ID)
+	h.tunLiveCacheMu.Unlock()
+	return oldPort, oldPort, false, nil
+}
+
+// handleRebuildTunnel rebuilds a single tunnel cleanly and rotates its control port when supported.
+func (h *Handler) handleRebuildTunnel(w http.ResponseWriter, r *http.Request) {
+	if h.isLicenseTunnelsCut() {
+		fail(w, http.StatusPaymentRequired, "tunnels are currently cut by license administrator")
+		return
+	}
+	id, ok := pathID(w, r)
+	if !ok {
+		return
+	}
+	var req struct {
+		RotatePort *bool `json:"rotate_port"`
+	}
+	_ = json.NewDecoder(r.Body).Decode(&req)
+	rotate := true
+	if req.RotatePort != nil {
+		rotate = *req.RotatePort
+	}
+	tun, terr := h.store.GetTunnel(id)
+	if terr != nil || tun == nil {
+		fail(w, http.StatusNotFound, "tunnel not found")
+		return
+	}
+	oldP, newP, rotated, err := h.rebuildSingleTunnel(id, rotate, "rebuild + rotate")
+	if err != nil {
+		fail(w, http.StatusBadGateway, err.Error())
+		return
+	}
+	msg := fmt.Sprintf("Rebuilt %s cleanly", tun.Name)
+	if rotated {
+		msg = fmt.Sprintf("Rebuilt %s (control port %d → %d)", tun.Name, oldP, newP)
+	}
+	h.logAudit(r.Header.Get("X-MC-User"), "POST", r.URL.Path, msg)
+	writeJSON(w, http.StatusOK, map[string]any{
+		"ok":       true,
+		"id":       id,
+		"name":     tun.Name,
+		"old_port": oldP,
+		"new_port": newP,
+		"rotated":  rotated,
+		"message":  msg,
+	})
+}
+
+// handleRebuildAllTunnels rebuilds every active tunnel STRICTLY SEQUENTIALLY (one by one, ordered by ID)
+// and rotates each tunnel's control port when supported so zero collisions or CPU spikes occur.
+func (h *Handler) handleRebuildAllTunnels(w http.ResponseWriter, r *http.Request) {
+	if h.isLicenseTunnelsCut() {
+		fail(w, http.StatusPaymentRequired, "tunnels are currently cut by license administrator")
+		return
+	}
+	var req struct {
+		RotatePort *bool `json:"rotate_port"`
+	}
+	_ = json.NewDecoder(r.Body).Decode(&req)
+	rotate := true
+	if req.RotatePort != nil {
+		rotate = *req.RotatePort
+	}
+
+	list, err := h.store.ListTunnels()
+	if err != nil {
+		fail(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	var active []db.Tunnel
+	for _, t := range list {
+		if t.Status == "active" && !h.isTunnelDeleting(t.ID) {
+			active = append(active, t)
+		}
+	}
+	if len(active) == 0 {
+		writeJSON(w, http.StatusOK, map[string]any{
+			"ok":      true,
+			"rebuilt": 0,
+			"total":   0,
+			"items":   []any{},
+			"message": "No active tunnels to rebuild",
+		})
+		return
+	}
+	// Deterministic sequential order (oldest ID first)
+	sort.Slice(active, func(i, j int) bool { return active[i].ID < active[j].ID })
+
+	type rebuildItem struct {
+		ID      int64  `json:"id"`
+		Name    string `json:"name"`
+		OK      bool   `json:"ok"`
+		OldPort int    `json:"old_port,omitempty"`
+		NewPort int    `json:"new_port,omitempty"`
+		Rotated bool   `json:"rotated,omitempty"`
+		Error   string `json:"error,omitempty"`
+	}
+	rebuilt := 0
+	var failed []string
+	items := make([]rebuildItem, 0, len(active))
+
+	for _, t := range active {
+		oldP, newP, rotated, rerr := h.rebuildSingleTunnel(t.ID, rotate, "sequential rebuild-all")
+		if rerr != nil {
+			failed = append(failed, t.Name+": "+rerr.Error())
+			items = append(items, rebuildItem{ID: t.ID, Name: t.Name, OK: false, OldPort: oldP, NewPort: newP, Error: rerr.Error()})
+			continue
+		}
+		rebuilt++
+		items = append(items, rebuildItem{ID: t.ID, Name: t.Name, OK: true, OldPort: oldP, NewPort: newP, Rotated: rotated})
+	}
+
+	msg := fmt.Sprintf("Sequentially rebuilt %d/%d active tunnel(s)", rebuilt, len(active))
+	if len(failed) > 0 {
+		msg += " (failed: " + strings.Join(failed, "; ") + ")"
+	}
+	h.logAudit(r.Header.Get("X-MC-User"), "POST", r.URL.Path, msg)
+	writeJSON(w, http.StatusOK, map[string]any{
+		"ok":      len(failed) == 0,
+		"rebuilt": rebuilt,
+		"total":   len(active),
+		"failed":  failed,
+		"items":   items,
+		"message": msg,
 	})
 }

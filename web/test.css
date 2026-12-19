@@ -2195,3 +2195,109 @@ body {
   box-shadow: 0 0 0 1px rgba(148, 163, 184, 0.30);
 }
 .tx-chip { display: inline-flex; align-items: center; gap: 5px; }
+
+/* ── v1.0.9.0 Tunnel Info Modal & Sequential Rebuild Progress Styles ── */
+.tx-btn.sky {
+  background: var(--accent-soft);
+  border-color: var(--border-hi);
+  color: var(--accent);
+}
+.tx-btn.sky:hover {
+  background: color-mix(in srgb, var(--accent) 22%, transparent);
+  border-color: var(--accent);
+}
+.tx-info-sec {
+  margin-bottom: 13px;
+}
+.tx-info-sec:last-child { margin-bottom: 0; }
+.tx-info-sec-h {
+  font-size: 0.72rem;
+  font-weight: 800;
+  color: var(--accent);
+  letter-spacing: 0.02em;
+  margin-bottom: 7px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.tx-info-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+@media (max-width: 560px) {
+  .tx-info-grid { grid-template-columns: 1fr; }
+}
+.tx-info-kv {
+  background: var(--well);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 8px 11px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+.tx-info-kv.full { grid-column: 1 / -1; }
+.tx-info-k {
+  font-size: 0.67rem;
+  color: var(--muted);
+  font-weight: 700;
+}
+.tx-info-v {
+  font-size: 0.8rem;
+  font-weight: 800;
+  color: var(--text);
+  word-break: break-word;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.tx-port-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-top: 2px;
+}
+.tx-port-chip {
+  font-family: var(--font-mono);
+  font-size: 0.71rem;
+  font-weight: 800;
+  padding: 2px 8px;
+  border-radius: 7px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  color: var(--text-2);
+}
+.tx-rb-list {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  max-height: 320px;
+  overflow-y: auto;
+  margin-top: 10px;
+}
+.tx-rb-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 9px 12px;
+  border-radius: 10px;
+  background: var(--well);
+  border: 1px solid var(--border);
+  font-size: 0.78rem;
+  transition: border-color .18s ease, background .18s ease;
+}
+.tx-rb-row.is-run {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+.tx-rb-row.is-ok {
+  border-color: color-mix(in srgb, var(--ok) 45%, var(--border));
+}
+.tx-rb-row.is-err {
+  border-color: color-mix(in srgb, var(--bad) 50%, var(--border));
+}
