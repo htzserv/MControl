@@ -19,7 +19,7 @@ const TX = {
   })(),
   view: ls.get('mc_test_view', 'dashboard') || 'dashboard',
   panelName: 'MControl',
-  version: 'v1.0.9.7',
+  version: 'v1.0.9.9',
   servers: [],
   binStatus: {},
   updateAvailable: false,
@@ -1222,16 +1222,16 @@ async function enterApp() {
       fetchTunnelLivePings(false);
     } else if (TX.view === 'servers') {
       syncServersQuiet();
-      if (fastTick % 4 === 0) backgroundProbeServers();
-    } else if (TX.view === 'monitors' && fastTick % 2 === 0) {
+      backgroundProbeServers();
+    } else if (TX.view === 'monitors' && fastTick % 3 === 0) {
       if (typeof window.fetchMonitors === 'function') window.fetchMonitors(false);
     }
-  }, 8000));
+  }, 4000));
 
   TX.timers.push(setInterval(() => {
     if (!TX.token || document.hidden) return;
     backgroundProbeServers();
-  }, 35000));
+  }, 15000));
 
   TX.timers.push(setInterval(() => {
     if (!TX.token || document.hidden) return;

@@ -13529,57 +13529,37 @@ body.light-mode .te-trow.st-err { color: #dc2626; }
 .mc-rb-row.is-err { border-color: rgba(239,68,68,.55); }
 
 
-/* ── v1.0.9.4 Unified Toolbar & Vertical Left-Side Country Flag Dock (All Themes) ── */
+/* ── v1.0.9.8 Top Horizontal Country Flag Dock + Outside-Left Shared IP Badges ── */
 #tab-servers .srv-stage {
   display: flex !important;
-  flex-direction: row !important;
-  align-items: flex-start !important;
+  flex-direction: column !important;
+  align-items: center !important;
   justify-content: flex-start !important;
   gap: 14px !important;
   direction: ltr !important;
 }
 #tab-servers .srv-country-dock {
-  display: flex !important;
-  flex-direction: column !important;
-  flex-wrap: nowrap !important;
+  display: inline-flex !important;
+  flex-direction: row !important;
+  flex-wrap: wrap !important;
   align-items: center !important;
-  justify-content: flex-start !important;
-  position: sticky !important;
-  top: 76px !important;
-  order: -1 !important;
-  width: 56px !important;
-  min-width: 56px !important;
-  padding: 9px 7px !important;
+  justify-content: center !important;
+  position: static !important;
+  width: auto !important;
+  min-width: 0 !important;
+  max-width: 100% !important;
+  padding: 7px 12px !important;
   gap: 9px !important;
   border-radius: 999px !important;
   z-index: 12 !important;
-  flex-shrink: 0 !important;
 }
 #tab-servers .srv-stage > .srv-list {
   flex: 1 1 auto !important;
+  width: 100% !important;
   min-width: 0 !important;
-  max-width: calc(100% - 70px) !important;
+  max-width: 100% !important;
   padding-left: 0 !important;
-  padding-right: 64px !important;
-}
-body.tp-srv-dupip #tab-servers .srv-stage > .srv-list {
   padding-right: 0 !important;
-}
-@media (max-width: 720px) {
-  #tab-servers .srv-stage > .srv-list {
-    padding-right: 0 !important;
-  }
-}
-@media (max-width: 720px) {
-  #tab-servers .srv-country-dock {
-    width: 48px !important;
-    min-width: 48px !important;
-    padding: 7px 5px !important;
-    gap: 7px !important;
-  }
-  #tab-servers .srv-stage > .srv-list {
-    max-width: calc(100% - 58px) !important;
-  }
 }
 
 /* ═════════ OUTSIDE-LEFT SHARED / DUPLICATE IP BADGE ON SERVER ROWS (ZERO OVERLAP) ═════════ */
@@ -13598,10 +13578,8 @@ body.tp-srv-dupip #tab-servers .srv-stage > .srv-list {
 #servers-grid .srv-row-head > .srv-dup-ip-pill,
 #servers-grid .srv-row-wrap > .srv-dup-ip-pill {
   position: absolute;
-  left: calc(100% + 12px) !important;
-  right: auto !important;
-  inset-inline-start: auto;
-  inset-inline-end: auto;
+  right: calc(100% + 14px) !important;
+  left: auto !important;
   top: 50%;
   transform: translateY(-50%);
   z-index: 6;
@@ -13610,12 +13588,20 @@ body.tp-srv-dupip #tab-servers .srv-stage > .srv-list {
   box-shadow: 0 4px 12px -4px rgba(0, 0, 0, .5);
   background: color-mix(in srgb, var(--dup-col, #f59e0b) 16%, var(--surface, #0f172a));
 }
+@media (max-width: 1280px) {
+  body:not(.tp-srv-dupip) #servers-grid {
+    padding-left: 64px !important;
+  }
+}
 @media (max-width: 720px) {
+  body:not(.tp-srv-dupip) #servers-grid {
+    padding-left: 0 !important;
+  }
   #servers-grid .srv-row-head > .srv-dup-ip-pill,
   #servers-grid .srv-row-wrap > .srv-dup-ip-pill {
     top: -10px;
-    left: auto !important;
-    right: 14px !important;
+    left: 14px !important;
+    right: auto !important;
     transform: none;
     padding: 1px 7px;
     font-size: .6rem;
@@ -17124,7 +17110,7 @@ body[dir="rtl"] .ncm-switch.on::after {
             </button>
             <div class="mc-more-pop" id="srv-more-pop" style="min-width:245px;">
               <button type="button" class="mc-more-item" id="btn-live-srv" onclick="closeMcMorePops(); toggleLiveServers()"><span class="mc-more-item-l">⚡ LIVE: ON</span></button>
-              <button type="button" class="mc-more-item" id="btn-m4-upd-bins" onclick="closeMcMorePops(); openM4UpdateBinariesModal()"><span class="mc-more-item-l">⬇ Install All Updates</span><span class="m4-fu-badge" id="m4-fu-badge" style="display:none;"></span></button>
+              <button type="button" class="mc-more-item" id="btn-m4-upd-bins" onclick="closeMcMorePops(); openM4UpdateBinariesModal()"><span class="mc-more-item-l"><span class="m4-fu-ico" id="m4-fu-ico">⬇</span><span>Install All Updates</span></span><span class="m4-fu-badge" id="m4-fu-badge" style="display:none;"></span></button>
               <button type="button" class="mc-more-item" id="btn-srv-clean-reset-all" onclick="closeMcMorePops(); openCleanResetAllModal()"><span class="mc-more-item-l">✨ Clean Reset All Servers</span></button>
               <button type="button" class="mc-more-item" id="btn-srv-notify" onclick="closeMcMorePops(); toggleSrvBrowserNotify()"><span class="mc-more-item-l">🔔 Browser Offline Alerts</span></button>
               <div class="mc-more-sep"></div>
@@ -29689,7 +29675,11 @@ function toggleLiveServers() {
   liveServers = !liveServers;
   ['btn-live-ov', 'btn-live-srv'].forEach(id => {
     const b = $(id);
-    if (b) {
+    if (!b) return;
+    if (b.classList.contains('mc-more-item')) {
+      const col = liveServers ? '#5cdd8b' : 'var(--muted)';
+      b.innerHTML = `<span class="mc-more-item-l">⚡ <span>LIVE</span></span><span class="mc-more-badge" style="color:${col};">${liveServers ? 'ON' : 'OFF'}</span>`;
+    } else {
       b.textContent = liveServers ? 'LIVE: ON' : 'LIVE: OFF';
       b.className = liveServers ? 'btn btn-sky' : 'btn btn-ghost';
     }
@@ -29726,7 +29716,7 @@ async function backgroundProbeServers() {
   // Probe on every tick on overview/servers, and every 2nd tick on other tabs for background status sync
   _bgProbeTick++;
   if (curTab !== 'overview' && curTab !== 'servers' && (_bgProbeTick % 2 !== 0)) return;
-  if (liveProbeBusy && (Date.now() - liveProbeStartedAt) < 18000) return;
+  if (liveProbeBusy && (Date.now() - liveProbeStartedAt) < 12000) return;
   liveProbeBusy = true;
   liveProbeStartedAt = Date.now();
   try {
@@ -29745,11 +29735,11 @@ async function backgroundProbeServers() {
 function startTimers() {
   stopTimers();
   const ovMs = parseInt((typeof TAB_PREFS !== 'undefined' && TAB_PREFS.ov_interval) || '2500', 10) || 2500;
-  const srvMs = parseInt((typeof TAB_PREFS !== 'undefined' && TAB_PREFS.srv_interval) || '8000', 10) || 8000;
+  const srvMs = parseInt((typeof TAB_PREFS !== 'undefined' && TAB_PREFS.srv_interval) || '3000', 10) || 3000;
   pollLocalStats(); localTimer = setInterval(pollLocalStats, ovMs);
-  setTimeout(backgroundProbeServers, 1200);
+  setTimeout(backgroundProbeServers, 600);
   srvTimer = setInterval(backgroundProbeServers, srvMs);
-  srvSyncTimer = setInterval(syncServersQuiet, Math.max(3000, Math.min(srvMs, 5000)));
+  srvSyncTimer = setInterval(syncServersQuiet, Math.max(2000, Math.min(srvMs, 2500)));
   setTimeout(() => checkUpdates(false), 800);
   updAutoTimer = setInterval(() => checkUpdates(false), 60000);
   if (typeof startLiveLicensePoll === 'function') startLiveLicensePoll();

@@ -87,6 +87,9 @@ type Handler struct {
 	liveSetupJobs   map[int64]*ServerLiveSetupJob
 	srvReplaceMu    sync.Mutex
 	srvReplaceJobs  map[int64]*ServerReplaceJob
+	probeAllMu      sync.Mutex
+	probeAllBusy    bool
+	probeAllLast    time.Time
 	tunTrafficMu    sync.Mutex
 	tunTrafficCache map[int64]tunTrafficSample
 	tunLiveCacheMu  sync.RWMutex
@@ -911,11 +914,25 @@ func (h *Handler) probeServer(id int64) (*sshclient.ProbeResult, error) {
 }
 
 func (h *Handler) probeAll() {
+	h.probeAllMu.Lock()
+	if h.probeAllBusy || time.Since(h.probeAllLast) < 2*time.Second {
+		h.probeAllMu.Unlock()
+		return
+	}
+	h.probeAllBusy = true
+	h.probeAllMu.Unlock()
+	defer func() {
+		h.probeAllMu.Lock()
+		h.probeAllBusy = false
+		h.probeAllLast = time.Now()
+		h.probeAllMu.Unlock()
+	}()
+
 	list, err := h.store.ListServers()
 	if err != nil {
 		return
 	}
-	sem := make(chan struct{}, 8)
+	sem := make(chan struct{}, 10)
 	var wg sync.WaitGroup
 	for _, item := range list {
 		wg.Add(1)
@@ -939,12 +956,12 @@ func (h *Handler) StartAutoProbe() {
 		h.probeAll()
 		last := time.Now()
 		for {
-			time.Sleep(15 * time.Second)
+			time.Sleep(3 * time.Second)
 			if h.isStopped() {
 				return
 			}
 			iv := h.store.GetSettings().ProbeInterval
-			period := 30 * time.Second
+			period := 4 * time.Second
 			if iv > 0 {
 				period = time.Duration(iv) * time.Minute
 			}
