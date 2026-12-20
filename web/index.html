@@ -13528,6 +13528,50 @@ body.light-mode .te-trow.st-err { color: #dc2626; }
 .mc-rb-row.is-ok { border-color: rgba(16,185,129,.5); }
 .mc-rb-row.is-err { border-color: rgba(239,68,68,.55); }
 
+
+/* ── v1.0.9.4 Unified Toolbar & Vertical Left-Side Country Flag Dock (All Themes) ── */
+#tab-servers .srv-stage {
+  display: flex !important;
+  flex-direction: row !important;
+  align-items: flex-start !important;
+  justify-content: flex-start !important;
+  gap: 14px !important;
+  direction: ltr !important;
+}
+#tab-servers .srv-country-dock {
+  display: flex !important;
+  flex-direction: column !important;
+  flex-wrap: nowrap !important;
+  align-items: center !important;
+  justify-content: flex-start !important;
+  position: sticky !important;
+  top: 76px !important;
+  order: -1 !important;
+  width: 56px !important;
+  min-width: 56px !important;
+  padding: 9px 7px !important;
+  gap: 9px !important;
+  border-radius: 999px !important;
+  z-index: 12 !important;
+  flex-shrink: 0 !important;
+}
+#tab-servers .srv-stage > .srv-list {
+  flex: 1 1 auto !important;
+  min-width: 0 !important;
+  max-width: calc(100% - 70px) !important;
+}
+@media (max-width: 720px) {
+  #tab-servers .srv-country-dock {
+    width: 48px !important;
+    min-width: 48px !important;
+    padding: 7px 5px !important;
+    gap: 7px !important;
+  }
+  #tab-servers .srv-stage > .srv-list {
+    max-width: calc(100% - 58px) !important;
+  }
+}
+
 /* ═════════ OUTSIDE-LEFT SHARED / DUPLICATE IP BADGE ON SERVER ROWS (ZERO OVERLAP) ═════════ */
 #servers-grid,
 .srv-stage {
@@ -17066,17 +17110,26 @@ body[dir="rtl"] .ncm-switch.on::after {
 
     <!-- SERVERS -->
     <section id="tab-servers" class="page">
-      <div class="toolbar">
-        <div class="flexw">
-          <button type="button" class="mc-mini-btn" id="btn-sort-servers" title="Sort" onclick="openMiniPop(event, 'servers', 'sort', this)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M6 12h12"/><path d="M10 18h4"/></svg></button>
-          <button type="button" class="mc-mini-btn" id="btn-srv-notify" title="Browser offline alerts" onclick="toggleSrvBrowserNotify()"></button>
-          <button class="btn btn-sky" id="btn-live-srv" onclick="toggleLiveServers()">LIVE: ON</button>
-          <button class="btn btn-ghost" data-act="probe-all" data-i18n="btn_refresh">Refresh all (SSH)</button>
+            <div class="toolbar" style="justify-content:flex-end;">
+        <div class="flexw" style="gap:8px; align-items:center;">
           <button class="btn btn-sky" data-act="add" data-i18n="btn_add_srv">+ Add server</button>
-          <button type="button" class="mc-mini-btn m4-fleet-upd-btn" id="btn-m4-upd-bins" title="Install All Updates" onclick="openM4UpdateBinariesModal()"><span class="m4-fu-ico" id="m4-fu-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><polyline points="7 11 12 16 17 11"/><path d="M5 20h14"/></svg></span><span class="m4-fu-badge" id="m4-fu-badge" style="display:none;"></span></button>
-          <button type="button" class="mc-mini-btn" id="btn-view-servers" title="View Layout (1–4)" onclick="openMiniPop(event, 'servers', 'view', this)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg></button>
-          <button type="button" class="btn btn-ghost mc-help-btn" title="Open documentation guide" onclick="openContextDocs('servers')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg><span class="mc-help-lbl">Help</span></button>
-          <button type="button" class="btn btn-ghost btn-sm tab-cfg-btn" title="Tab Settings" onclick="openTabSettings('servers')"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/></svg></button>
+          <button class="btn btn-ghost" data-act="probe-all" data-i18n="btn_refresh">Refresh all (SSH)</button>
+          <div class="mc-pop-wrap">
+            <button type="button" class="mc-more-btn" id="btn-srv-more" aria-expanded="false" aria-controls="srv-more-pop" title="Tools &amp; Settings" onclick="toggleMcMorePop(event, 'srv-more-pop', this)">
+              <svg viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg>
+            </button>
+            <div class="mc-more-pop" id="srv-more-pop" style="min-width:245px;">
+              <button type="button" class="mc-more-item" id="btn-live-srv" onclick="closeMcMorePops(); toggleLiveServers()"><span class="mc-more-item-l">⚡ LIVE: ON</span></button>
+              <button type="button" class="mc-more-item" id="btn-m4-upd-bins" onclick="closeMcMorePops(); openM4UpdateBinariesModal()"><span class="mc-more-item-l">⬇ Install All Updates</span><span class="m4-fu-badge" id="m4-fu-badge" style="display:none;"></span></button>
+              <button type="button" class="mc-more-item" id="btn-srv-clean-reset-all" onclick="closeMcMorePops(); openCleanResetAllModal()"><span class="mc-more-item-l">✨ Clean Reset All Servers</span></button>
+              <button type="button" class="mc-more-item" id="btn-srv-notify" onclick="closeMcMorePops(); toggleSrvBrowserNotify()"><span class="mc-more-item-l">🔔 Browser Offline Alerts</span></button>
+              <div class="mc-more-sep"></div>
+              <button type="button" class="mc-more-item" id="btn-sort-servers" onclick="openMiniPop(event, 'servers', 'sort', this)"><span class="mc-more-item-l">↕ Sort Servers</span></button>
+              <button type="button" class="mc-more-item" id="btn-view-servers" onclick="openMiniPop(event, 'servers', 'view', this)"><span class="mc-more-item-l">▦ View Layout (1–4)</span></button>
+              <button type="button" class="mc-more-item" onclick="closeMcMorePops(); openTabSettings('servers')"><span class="mc-more-item-l">⚙️ Tab Settings</span></button>
+              <button type="button" class="mc-more-item" onclick="closeMcMorePops(); openContextDocs('servers')"><span class="mc-more-item-l">❓ Help</span></button>
+            </div>
+          </div>
         </div>
       </div>
       <div class="tag-filter-bar" id="srv-tag-filter"></div>
@@ -20024,6 +20077,10 @@ body[dir="rtl"] .ncm-switch.on::after {
       <button type="button" class="tw-bubble action" style="grid-column:1 / -1;" onclick="if(confirm('Clear RAM page cache & old logs?')) runTweak('clear_cache')">
         <span class="tw-b-left"><span><span class="mc-vi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M6 6l1 14h10l1-14"/><path d="M10 11v5"/><path d="M14 11v5"/></svg></span> Clear RAM Cache &amp; Logs</span></span>
         <span class="tw-b-pill">RUN</span>
+      </button>
+      <button type="button" class="tw-bubble action" style="grid-column:1 / -1; border-color:rgba(239,68,68,.45); color:var(--red,#ef4444);" onclick="if(confirm('پاکسازی کامل sysctlهای قدیمی (99-mcontrol-*) و قوانین فایروال (mc_global_mss / mc_tun_*) و بازگشت به تنظیمات تمیز + BBR/FQ؟')) runTweak('clean_reset')">
+        <span class="tw-b-left"><span>✨ Clean Reset (پاکسازی کامل تنظیمات قبلی سرور)</span></span>
+        <span class="tw-b-pill" style="background:rgba(239,68,68,.15); color:var(--red,#ef4444);">RESET</span>
       </button>
     </div>
     <hr style="margin:14px 0;">
@@ -28221,6 +28278,7 @@ function openSrvDropdown(ev, id, group, btn) {
       { sep: true },
       { lbl: fa ? '⚡ بهینه‌سازی کرنل (Optimize)' : '⚡ Optimize Kernel', fn: () => runInlineSrvTweak(id, 'net_opt', 'Apply Kernel / Sysctl network optimizations?', btn) },
       { lbl: fa ? '🧹 پاک‌سازی رم (Clean RAM)' : '🧹 Clean RAM', fn: () => runInlineSrvTweak(id, 'clear_cache', 'Clear RAM page cache & old logs on this server?', btn) },
+      { lbl: fa ? '✨ پاکسازی کامل تنظیمات (Clean Reset)' : '✨ Clean Reset (Purge Legacy Configs)', cls: 'is-danger', fn: () => runInlineSrvTweak(id, 'clean_reset', fa ? 'همه فایل‌های sysctl قدیمی و قوانین mc_global_mss/mc_tun_* این سرور پاک و تنظیمات پیش‌فرض + BBR/FQ اعمال شود؟' : 'Remove all legacy 99-mcontrol-* sysctls & mc_global_mss/mc_tun_* rules on this server?', btn) },
       { sep: true },
       { lbl: fa ? '↻ ریبوت سرور (Reboot)' : '↻ Reboot Server', cls: 'is-danger', fn: () => runInlineSrvTweak(id, 'reboot', 'Reboot this server now?', btn) }
     ];
@@ -48153,6 +48211,113 @@ async function runSeqRebuildMain() {
     _mcMainSeqRbRunning = false;
     if ($('mtrb-rot-chk')) $('mtrb-rot-chk').disabled = false;
     if ($('mtrb-go-btn')) { $('mtrb-go-btn').disabled = false; $('mtrb-go-btn').textContent = fa ? '↻ اجرای مجدد' : '↻ Run Again'; }
+  }
+}
+</script>
+
+
+<!-- v1.0.9.5 BULK CLEAN RESET ALL SERVERS MODAL -->
+<div class="modal-bg" id="srv-clean-reset-modal" style="z-index:1168;">
+  <div class="card modal-box" style="max-width:640px;">
+    <div class="toolbar" style="margin-bottom:10px;">
+      <h3 style="color:var(--accent); margin:0;" id="scr-m-title">✨ Clean Reset All Servers</h3>
+      <button type="button" class="btn btn-danger btn-sm" data-close="srv-clean-reset-modal">Close</button>
+    </div>
+    <div id="scr-m-body" style="max-height:66vh; overflow-y:auto;"></div>
+    <div class="toolbar" style="margin-top:12px; margin-bottom:0; gap:8px; justify-content:flex-end;" id="scr-m-foot"></div>
+  </div>
+</div>
+
+<script>
+/* ═════════ v1.0.9.5 MAIN THEME: CLEAN RESET ALL SERVERS (SEQUENTIAL + PROGRESS BAR) ═════════ */
+let _mcCleanResetAllBusy = false;
+function openCleanResetAllModal() {
+  const fa = (typeof lang !== 'undefined' && lang === 'fa');
+  const srvs = (typeof SERVERS !== 'undefined' ? SERVERS : []).slice();
+  if ($('scr-m-title')) $('scr-m-title').textContent = fa ? '✨ پاکسازی کامل تنظیمات همه سرورها' : '✨ Clean Reset All Servers';
+  if ($('scr-m-body')) $('scr-m-body').innerHTML = `
+    <div class="hint" style="margin-bottom:10px; line-height:1.65;">
+      ${fa
+        ? 'روی سرورهای انتخاب‌شده تمام فایل‌های قدیمی <code class="mono">/etc/sysctl.d/99-mcontrol-*.conf</code> و قوانین <code class="mono">mc_global_mss / mc_tun_*</code> پاک می‌شوند و تنظیمات استاندارد کرنل به‌همراه <b>BBR + FQ + IPv6 RA-Safe</b> اعمال می‌شود.'
+        : 'Removes legacy <code class="mono">/etc/sysctl.d/99-mcontrol-*.conf</code> &amp; <code class="mono">mc_global_mss / mc_tun_*</code> rules and restores clean Linux TCP defaults + <b>BBR + FQ + IPv6 RA-Safe</b>.'}
+    </div>
+    <label class="check" style="margin-bottom:10px; font-size:.79rem; font-weight:700;">
+      <input type="checkbox" id="scr-inc-master" checked>
+      <span>🖥️ ${fa ? 'شامل سرور مستر (همین سرور پنل)' : 'Include Master server (this panel host)'}</span>
+    </label>
+    <div id="scr-prog-wrap" class="mc-live-prog-box" style="display:none;">
+      <div class="mc-live-prog-head"><span class="mc-live-prog-lbl" id="scr-prog-lbl">0%</span><span class="badge b-iran mono" id="scr-prog-pct">0%</span></div>
+      <div class="mc-live-prog-track"><div class="mc-live-prog-fill is-busy" id="scr-prog-fill"></div></div>
+    </div>
+    <div class="mc-rb-list" id="scr-list">
+      <div class="mc-rb-row" id="scr-row-master">
+        <div><strong>🖥️ Master Host</strong></div>
+        <span class="mono" id="scr-st-master" style="font-size:.73rem; color:var(--muted);">${fa ? 'آماده' : 'Ready'}</span>
+      </div>
+      ${srvs.map(s => `
+        <div class="mc-rb-row" id="scr-row-${s.id}">
+          <label style="display:inline-flex; align-items:center; gap:7px; cursor:pointer; min-width:0;">
+            <input type="checkbox" class="scr-chk" value="${s.id}" checked>
+            <strong>${esc(s.name)}</strong>
+            <span class="mono" style="font-size:.71rem; color:var(--muted);">${esc(s.host)}</span>
+          </label>
+          <span class="mono" id="scr-st-${s.id}" style="font-size:.73rem; color:var(--muted);">${fa ? 'آماده' : 'Ready'}</span>
+        </div>`).join('')}
+    </div>`;
+  if ($('scr-m-foot')) $('scr-m-foot').innerHTML = `
+    <button type="button" class="btn btn-danger btn-sm" id="scr-go-btn" onclick="runCleanResetAllMain()">✨ ${fa ? 'شروع پاکسازی کامل' : 'Start Clean Reset'}</button>
+    <button type="button" class="btn btn-ghost btn-sm" onclick="closeModal('srv-clean-reset-modal')">${fa ? 'بستن' : 'Close'}</button>`;
+  openModal('srv-clean-reset-modal');
+}
+
+async function runCleanResetAllMain() {
+  if (_mcCleanResetAllBusy) return;
+  const fa = (typeof lang !== 'undefined' && lang === 'fa');
+  const incMaster = !!($('scr-inc-master') && $('scr-inc-master').checked);
+  const ids = Array.from(document.querySelectorAll('#scr-list .scr-chk:checked')).map(cb => +cb.value).filter(Boolean);
+  const queue = [];
+  if (incMaster) queue.push({ key: 'master', name: 'Master Host', url: 'api/local/tweak' });
+  ids.forEach(sid => {
+    const s = (typeof SERVERS !== 'undefined' ? SERVERS : []).find(x => +x.id === sid);
+    queue.push({ key: String(sid), name: (s && s.name) || ('#' + sid), url: 'api/servers/' + sid + '/tweak' });
+  });
+  if (!queue.length) { toast(fa ? 'حداقل یک سرور را انتخاب کنید' : 'Select at least one server', true); return; }
+
+  _mcCleanResetAllBusy = true;
+  if ($('scr-go-btn')) $('scr-go-btn').disabled = true;
+  if ($('scr-prog-wrap')) $('scr-prog-wrap').style.display = 'block';
+  let okCnt = 0, failCnt = 0;
+  try {
+    for (let i = 0; i < queue.length; i++) {
+      const it = queue[i], row = $('scr-row-' + it.key), st = $('scr-st-' + it.key);
+      if (row) { row.classList.remove('is-ok', 'is-err'); row.classList.add('is-run'); row.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }
+      if (st) { st.style.color = 'var(--accent)'; st.textContent = fa ? '⏳ در حال پاکسازی...' : '⏳ Cleaning...'; }
+      const p0 = Math.round((i / queue.length) * 100);
+      if ($('scr-prog-lbl')) $('scr-prog-lbl').textContent = `${i + 1} / ${queue.length} — ${it.name}`;
+      if ($('scr-prog-pct')) $('scr-prog-pct').textContent = p0 + '%';
+      if ($('scr-prog-fill')) $('scr-prog-fill').style.width = p0 + '%';
+
+      const r = await api(it.url, 'POST', { action: 'clean_reset' });
+      if (row) row.classList.remove('is-run');
+      if (r && r.ok) {
+        okCnt++;
+        if (row) row.classList.add('is-ok');
+        if (st) { st.style.color = 'var(--green,#10b981)'; st.textContent = fa ? '✔ پاکسازی شد' : '✔ Clean'; }
+      } else {
+        failCnt++;
+        if (row) row.classList.add('is-err');
+        if (st) { st.style.color = 'var(--red,#ef4444)'; st.textContent = '✖ ' + String((r && r.error) || 'Failed').slice(0, 45); }
+      }
+      const p1 = Math.round(((i + 1) / queue.length) * 100);
+      if ($('scr-prog-pct')) $('scr-prog-pct').textContent = p1 + '%';
+      if ($('scr-prog-fill')) $('scr-prog-fill').style.width = p1 + '%';
+    }
+    if ($('scr-prog-fill')) $('scr-prog-fill').className = 'mc-live-prog-fill ' + (failCnt ? 'is-err' : 'is-ok');
+    if ($('scr-prog-lbl')) $('scr-prog-lbl').textContent = fa ? `پایان: ${okCnt} موفق${failCnt ? ` · ${failCnt} ناموفق` : ''}` : `Done: ${okCnt} OK${failCnt ? ` · ${failCnt} failed` : ''}`;
+    toast(fa ? `✔ پاکسازی کامل انجام شد (${okCnt}/${queue.length})` : `✔ Clean reset finished (${okCnt}/${queue.length})`, !!failCnt);
+  } finally {
+    _mcCleanResetAllBusy = false;
+    if ($('scr-go-btn')) { $('scr-go-btn').disabled = false; $('scr-go-btn').textContent = fa ? '↻ اجرای مجدد' : '↻ Run Again'; }
   }
 }
 </script>
