@@ -13559,6 +13559,16 @@ body.light-mode .te-trow.st-err { color: #dc2626; }
   flex: 1 1 auto !important;
   min-width: 0 !important;
   max-width: calc(100% - 70px) !important;
+  padding-left: 0 !important;
+  padding-right: 64px !important;
+}
+body.tp-srv-dupip #tab-servers .srv-stage > .srv-list {
+  padding-right: 0 !important;
+}
+@media (max-width: 720px) {
+  #tab-servers .srv-stage > .srv-list {
+    padding-right: 0 !important;
+  }
 }
 @media (max-width: 720px) {
   #tab-servers .srv-country-dock {
@@ -13588,8 +13598,10 @@ body.light-mode .te-trow.st-err { color: #dc2626; }
 #servers-grid .srv-row-head > .srv-dup-ip-pill,
 #servers-grid .srv-row-wrap > .srv-dup-ip-pill {
   position: absolute;
-  inset-inline-end: calc(100% + 14px);
+  left: calc(100% + 12px) !important;
+  right: auto !important;
   inset-inline-start: auto;
+  inset-inline-end: auto;
   top: 50%;
   transform: translateY(-50%);
   z-index: 6;
@@ -13598,20 +13610,12 @@ body.light-mode .te-trow.st-err { color: #dc2626; }
   box-shadow: 0 4px 12px -4px rgba(0, 0, 0, .5);
   background: color-mix(in srgb, var(--dup-col, #f59e0b) 16%, var(--surface, #0f172a));
 }
-@media (max-width: 1280px) {
-  body:not(.tp-srv-dupip) #servers-grid {
-    padding-inline-start: 64px;
-  }
-}
 @media (max-width: 720px) {
-  body:not(.tp-srv-dupip) #servers-grid {
-    padding-inline-start: 0 !important;
-  }
   #servers-grid .srv-row-head > .srv-dup-ip-pill,
   #servers-grid .srv-row-wrap > .srv-dup-ip-pill {
     top: -10px;
-    inset-inline-start: 14px;
-    inset-inline-end: auto;
+    left: auto !important;
+    right: 14px !important;
     transform: none;
     padding: 1px 7px;
     font-size: .6rem;
@@ -42187,12 +42191,61 @@ async function runM4ProtoTest() {
   const ipm = ($('m4-nt-ipm') && $('m4-nt-ipm').value) || 'v4';
   const tPort = parseInt(($('m4-nt-tport') && $('m4-nt-tport').value) || '0', 10) || 0;
 
+  const protoLbl = `${apiEng.toUpperCase()}:${tr.toUpperCase()} (${ipm.toUpperCase()})`;
   const btn = $('m4-pt-btn'), box = $('m4-pt-res');
   if (btn) { btn.disabled = true; btn.textContent = fa ? '⏳ در حال تست...' : '⏳ Testing...'; }
-  if (box) {
-    box.style.display = 'flex';
-    box.innerHTML = `<span class="m4-pp-chip muted">${fa ? `در حال تست ${esc(apiEng.toUpperCase())} ${esc(tr.toUpperCase())} توسط MSmart (~۱۰ ثانیه)...` : `Testing ${esc(apiEng.toUpperCase())} ${esc(tr.toUpperCase())} via MSmart (~10s)...`}</span>`;
-  }
+
+  let ptPct = 6;
+  let ptState = '';
+  let ptLbl = fa ? `مرحله ۱/۲: آماده‌سازی و تست پینگ (${protoLbl})...` : `Stage 1/2: Preparing & testing ping (${protoLbl})...`;
+  const renderM4PtBox = (pState, pTxt, pBadge, sState, sTxt, sBadge, boxState, extraMeta) => {
+    if (!box) return;
+    const cl = Math.max(0, Math.min(100, Math.round(ptPct)));
+    const fCls = ptState === 'ok' ? 'is-ok' : (ptState === 'err' ? 'is-err' : 'is-busy');
+    box.style.display = 'block';
+    box.style.width = '100%';
+    box.innerHTML = `
+      <div class="te-test-res show is-2line ${boxState || 'is-run'}" style="margin-top:0; width:100%;">
+        <div class="te-tprog-wrap">
+          <div class="te-tprog-head">
+            <span id="m4-pt-plbl">${esc(ptLbl)}</span>
+            <span id="m4-pt-ppct" class="mono">${cl}%</span>
+          </div>
+          <div class="mc-live-prog-track"><div id="m4-pt-pfill" class="mc-live-prog-fill ${fCls}" style="width:${cl}%;"></div></div>
+        </div>
+        <div class="te-trow ${pState}">
+          <span class="te-trow-l">${pTxt}</span>
+          ${pBadge || ''}
+        </div>
+        <div class="te-trow ${sState}">
+          <span class="te-trow-l">${sTxt}</span>
+          ${sBadge || ''}
+        </div>
+        ${extraMeta ? `<div style="display:flex;gap:6px;flex-wrap:wrap;padding-top:4px;">${extraMeta}</div>` : ''}
+      </div>`;
+  };
+
+  renderM4PtBox(
+    'st-run', `● ${fa ? `پینگ (${esc(protoLbl)})` : `Ping (${esc(protoLbl)})`}`, `<span class="badge b-foreign mono">${fa ? 'در حال تست...' : 'Testing...'}</span>`,
+    'st-wait', `○ ${fa ? 'سرعت داخل تانل (Speed)' : 'In-Tunnel Speed'}`, `<span class="badge mono" style="opacity:.7;">${fa ? 'در انتظار پینگ...' : 'Waiting for ping...'}</span>`,
+    'is-run', ''
+  );
+
+  const ptTimer = setInterval(() => {
+    if (ptState) return;
+    if (ptPct < 94) {
+      ptPct = Math.min(94, ptPct + (ptPct < 45 ? 3.2 : (ptPct < 78 ? 2.0 : 0.7)));
+      if (ptPct >= 48) {
+        ptLbl = fa ? `مرحله ۲/۲: در حال اندازه‌گیری سرعت داخل تانل (${protoLbl})...` : `Stage 2/2: Measuring in-tunnel speed (${protoLbl})...`;
+      }
+      const f = $('m4-pt-pfill'), pc = $('m4-pt-ppct'), lb = $('m4-pt-plbl');
+      const cl = Math.round(ptPct);
+      if (f) f.style.width = cl + '%';
+      if (pc) pc.textContent = cl + '%';
+      if (lb) lb.textContent = ptLbl;
+    }
+  }, 260);
+
   try {
     const r = await api('api/tunnels/msmart-test', 'POST', {
       iran_server_id: irId,
@@ -42202,23 +42255,52 @@ async function runM4ProtoTest() {
       ip_mode: ipm,
       tunnel_port: tPort
     });
+    clearInterval(ptTimer);
     if (!r || !r.ok) {
-      box.innerHTML = `<span class="m4-pp-chip err">✖ ${esc((r && r.error) || (fa ? 'خطا در اجرای تست' : 'Test request failed'))}</span>`;
+      ptPct = 100; ptState = 'err';
+      ptLbl = fa ? `✖ خطا در اجرای تست (${protoLbl})` : `✖ Test request failed (${protoLbl})`;
+      renderM4PtBox(
+        'st-err', `✖ ${esc((r && r.error) || (fa ? 'خطا در اجرای تست' : 'Test request failed'))}`, `<span class="badge b-foreign mono">FAIL</span>`,
+        'st-wait', `— ${fa ? 'سرعت داخل تانل (Speed)' : 'In-Tunnel Speed'}`, `<span class="badge mono" style="opacity:.75;">${fa ? 'لغو شد' : 'Skipped'}</span>`,
+        'is-err', ''
+      );
       return;
     }
     if (r.passed) {
-      box.innerHTML =
-        `<span class="m4-pp-chip ok mono">✔ ${fa ? 'موفق' : 'PASS'} • ${esc(r.label || '')}</span>` +
-        `<span class="m4-pp-chip ok mono">⚡ ${r.ping_ms} ms</span>` +
-        `<span class="m4-pp-chip ok mono">🚀 ${r.mbps} Mbps</span>` +
-        `<span class="m4-pp-chip ${r.loss_pct > 0 ? 'muted' : 'ok'} mono">Loss ${r.loss_pct}%</span>` +
-        `<span class="m4-pp-chip ok mono">Score ${r.score}/100</span>`;
+      ptPct = 100; ptState = 'ok';
+      ptLbl = fa ? `✔ تست پروتکل ${protoLbl} با موفقیت تکمیل شد` : `✔ Protocol test completed (${protoLbl})`;
+      const spdVal = Number(r.mbps || 0);
+      const spdCls = spdVal >= 50 ? 'b-ok' : (spdVal >= 15 ? 'b-warn' : 'b-foreign');
+      const mbs = spdVal > 0 ? ` (${(spdVal / 8).toFixed(spdVal >= 80 ? 1 : 2)} MB/s)` : '';
+      const spdDisp = spdVal > 0 ? `${spdVal.toFixed(1)} Mbps${mbs}` : 'N/A';
+      const extraMeta =
+        `<span class="badge ${r.loss_pct > 0 ? 'b-warn' : 'b-ok'} mono">Loss ${r.loss_pct}%</span>` +
+        `<span class="badge b-ok mono">Score ${r.score}/100</span>`;
+      renderM4PtBox(
+        'st-ok', `✔ ${fa ? `پینگ (${esc(protoLbl)})` : `Ping (${esc(protoLbl)})`}`, `<span class="badge b-iran mono">${esc(r.ping_ms)} ms</span>`,
+        spdVal > 0 ? 'st-ok' : 'st-wait', `${spdVal > 0 ? '✔' : '⚠'} ${fa ? 'سرعت داخل تانل (Speed)' : 'In-Tunnel Speed'}`, `<span class="badge ${spdCls} mono">${esc(spdDisp)}</span>`,
+        'is-ok', extraMeta
+      );
     } else {
-      box.innerHTML = `<span class="m4-pp-chip err">✖ ${fa ? 'ناموفق' : 'FAIL'} (${esc(r.label || '')}): ${esc(r.error || 'No response')}</span>`;
+      ptPct = 100; ptState = 'err';
+      ptLbl = fa ? `✖ تست ${protoLbl} ناموفق بود` : `✖ Protocol test failed (${protoLbl})`;
+      renderM4PtBox(
+        'st-err', `✖ ${esc(r.error || (fa ? 'اتصال برقرار نشد' : 'No response'))}`, `<span class="badge b-foreign mono">FAIL</span>`,
+        'st-wait', `— ${fa ? 'سرعت داخل تانل (Speed)' : 'In-Tunnel Speed'}`, `<span class="badge mono" style="opacity:.75;">${fa ? 'لغو شد' : 'Skipped'}</span>`,
+        'is-err', ''
+      );
     }
   } catch (e) {
-    box.innerHTML = `<span class="m4-pp-chip err">✖ ${esc(e.message || 'Test error')}</span>`;
+    clearInterval(ptTimer);
+    ptPct = 100; ptState = 'err';
+    ptLbl = fa ? '✖ خطای شبکه هنگام تست' : '✖ Network error during test';
+    renderM4PtBox(
+      'st-err', `✖ ${esc(e.message || 'Test error')}`, `<span class="badge b-foreign mono">ERR</span>`,
+      'st-wait', `— ${fa ? 'سرعت داخل تانل (Speed)' : 'In-Tunnel Speed'}`, `<span class="badge mono" style="opacity:.75;">${fa ? 'لغو شد' : 'Skipped'}</span>`,
+      'is-err', ''
+    );
   } finally {
+    clearInterval(ptTimer);
     if (btn) { btn.disabled = false; btn.textContent = fa ? '🧪 تست' : '🧪 Test'; }
   }
 }
@@ -43722,6 +43804,15 @@ function mcSyncSrvNotifyBtn() {
     : (fOn
       ? (fa ? 'اعلان شناور پنل فعال است — کلیک برای فعال‌سازی نوتیفیکیشن مرورگر' : 'Panel alerts ON — click to enable Browser notifications')
       : (fa ? 'اعلان‌ها خاموش است — کلیک برای فعال‌سازی' : 'Alerts muted — click to enable'));
+  if (btn.classList.contains('mc-more-item')) {
+    const stLbl = bOn ? 'ON' : (fOn ? 'PANEL' : 'OFF');
+    const stCol = bOn ? '#5cdd8b' : (fOn ? '#facc15' : 'var(--muted)');
+    const bellSvg = active
+      ? '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>'
+      : '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;"><path d="M13.73 21a2 2 0 0 1-3.46 0"/><path d="M18.63 13A17.89 17.89 0 0 1 18 8"/><path d="M6.26 6.26A5.86 5.86 0 0 0 6 8c0 7-3 9-3 9h14"/><path d="M18 8a6 6 0 0 0-9.33-5"/><line x1="1" y1="1" x2="23" y2="23"/></svg>';
+    btn.innerHTML = `<span class="mc-more-item-l">${bellSvg}<span>${fa ? 'اعلان قطعی سرورها' : 'Browser Offline Alerts'}</span></span><span class="mc-more-badge" style="color:${stCol};">${stLbl}</span>`;
+    return;
+  }
   btn.innerHTML = bOn
     ? '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>'
     : (active
