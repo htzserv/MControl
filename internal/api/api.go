@@ -4421,6 +4421,24 @@ V6_UP=$(ip -6 route show default 2>/dev/null | awk '{for(i=1;i<=NF;i++) if($i=="
 [ -n "$V6_UP" ] && sudo sysctl -w "net.ipv6.conf.${V6_UP}.accept_ra=2" >/dev/null 2>&1 || true
 sudo sysctl -w net.ipv6.conf.all.accept_ra=2 net.ipv6.conf.default.accept_ra=2 >/dev/null 2>&1 || true
 echo "Clean BBR + FQ + IPv6 RA-safe network stack applied (legacy aggressive sysctls removed)."`
+	case "clean_reset":
+		cmd = `sudo rm -f /etc/sysctl.d/99-mcontrol-*.conf 2>/dev/null || true
+for tbl in nat raw mangle filter; do
+  for ipt in iptables ip6tables; do
+    command -v "$ipt" >/dev/null 2>&1 || continue
+    if sudo "$ipt"-save -t "$tbl" 2>/dev/null | grep -qE 'mc_global_mss|mc_tun_'; then
+      sudo "$ipt"-save -t "$tbl" 2>/dev/null | grep -vE 'mc_global_mss|mc_tun_' | sudo "$ipt"-restore -w 5 -T "$tbl" 2>/dev/null || true
+    fi
+  done
+done
+sudo modprobe tcp_bbr 2>/dev/null || true
+sudo sysctl -w net.ipv4.tcp_mtu_probing=0 net.ipv4.tcp_orphan_retries=0 net.ipv4.tcp_no_metrics_save=0 net.ipv4.tcp_fin_timeout=60 net.ipv4.tcp_keepalive_time=7200 net.ipv4.tcp_keepalive_intvl=75 net.ipv4.tcp_keepalive_probes=9 >/dev/null 2>&1 || true
+sudo sysctl -w net.netfilter.nf_conntrack_tcp_timeout_established=432000 >/dev/null 2>&1 || true
+sudo sysctl -w net.core.default_qdisc=fq net.ipv4.tcp_congestion_control=bbr net.ipv4.ip_forward=1 >/dev/null 2>&1 || true
+V6_UP=$(ip -6 route show default 2>/dev/null | awk '{for(i=1;i<=NF;i++) if($i=="dev"){print $(i+1); exit}}')
+[ -n "$V6_UP" ] && sudo sysctl -w "net.ipv6.conf.${V6_UP}.accept_ra=2" >/dev/null 2>&1 || true
+sudo sysctl -w net.ipv6.conf.all.accept_ra=2 net.ipv6.conf.default.accept_ra=2 >/dev/null 2>&1 || true
+echo "Full clean reset done: old 99-mcontrol-*.conf sysctls & mc_global_mss/mc_tun_* rules removed; clean defaults + BBR/FQ applied."`
 	case "clear_cache":
 		cmd = `sync; echo 3 | sudo tee /proc/sys/vm/drop_caches >/dev/null 2>&1 || true; sudo journalctl --vacuum-time=2d 2>/dev/null || true; echo "RAM cache & old logs cleaned."`
 	case "enable_root":

@@ -1013,6 +1013,7 @@ async function renderInspTab(s, tab) {
           <button type="button" class="tx-btn sm" onclick="nodeTweak(${s.id},'ipv6_on')">IPv6 ON</button>
           <button type="button" class="tx-btn sm" onclick="nodeTweak(${s.id},'fw_off')">UFW Off</button>
           <button type="button" class="tx-btn sm warn" onclick="nodeTweak(${s.id},'clear_cache')">🧹 Clear Cache</button>
+          <button type="button" class="tx-btn sm bad" onclick="if(confirm(isFa() ? 'همه فایل‌های sysctl قدیمی و قوانین mc_global_mss/mc_tun_* این سرور پاک و تنظیمات پیش‌فرض + BBR/FQ اعمال شود؟' : 'Remove all old 99-mcontrol-* sysctls and mc_global_mss/mc_tun_* rules on this server?')) nodeTweak(${s.id},'clean_reset')">✨ ${isFa() ? 'پاکسازی کامل تنظیمات' : 'Clean Reset'}</button>
           <button type="button" class="tx-btn sm bad" onclick="if(confirm('Reboot server?')) nodeTweak(${s.id},'reboot')">↻ Reboot</button>
         </div>
       </div>
