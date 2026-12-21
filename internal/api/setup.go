@@ -80,7 +80,7 @@ mc_elf_arch_ok() {
   fi
   return 0
 }
-for _b in curl unzip jq iperf3 speedtest bh backhaul xray rathole paqet realm gost; do
+for _b in curl unzip jq iperf3 speedtest bh backhaul xray rathole paqet realm gost wattun; do
   if [ -f "/usr/local/bin/$_b" ] && ! [ -L "/usr/local/bin/$_b" ]; then
     mc_elf_arch_ok "/usr/local/bin/$_b" || rm -f "/usr/local/bin/$_b" 2>/dev/null || true
   fi
@@ -342,6 +342,12 @@ probe_bin_ver() {
       extract_semver "$(printf '%s\n' "$raw" | head -n 1)"
       return 0
       ;;
+    wattun)
+      raw=$(timeout 1 "$p" -version 2>&1); rc=$?
+      [ "$rc" -eq 126 ] || [ "$rc" -eq 127 ] && return 1
+      extract_semver "$(printf '%s\n' "$raw" | head -n 1)"
+      return 0
+      ;;
     curl)
       raw=$(timeout 1 "$p" --version 2>&1); rc=$?
       [ "$rc" -eq 126 ] || [ "$rc" -eq 127 ] && return 1
@@ -371,6 +377,7 @@ rh=0;  rh_v="";  p=$(find_bin rathole || true); [ -n "$p" ] && rh_v=$(probe_bin_
 pq=0;  pq_v="";  p=$(find_bin paqet || true); [ -n "$p" ] && pq_v=$(probe_bin_ver paqet "$p") && pq=1
 rl=0;  rl_v="";  p=$(find_bin realm || true); [ -n "$p" ] && rl_v=$(probe_bin_ver realm "$p") && rl=1
 gs=0;  gs_v="";  p=$(find_bin gost || true); [ -n "$p" ] && gs_v=$(probe_bin_ver gost "$p") && gs=1
+wt=0;  wt_v="";  p=$(find_bin wattun || true); [ -n "$p" ] && wt_v=$(probe_bin_ver wattun "$p") && wt=1
 cu=0;  cu_v="";  p=$(find_bin curl || true); [ -n "$p" ] && cu_v=$(probe_bin_ver curl "$p") && cu=1
 uz=0;  uz_v="";  p=$(find_bin unzip || true); [ -n "$p" ] && uz_v=$(probe_bin_ver unzip "$p") && uz=1
 ap=0;  ap_v=""
@@ -395,7 +402,7 @@ for _f in /etc/systemd/system/mcontrol-tun-*.service; do
   systemctl is-active --quiet "$_bn.service" 2>/dev/null || continue
   _pid=$(sed -n 's/^# *MControl-Panel-ID: *//p' "$_f" 2>/dev/null | head -n1 | tr -d '[:space:]')
   _pt=""; _fp=""
-  for _cf in "/etc/mcontrol/tunnels/${_bn}.toml" "/etc/mcontrol/tunnels/${_bn}.yaml" "/etc/mcontrol/tunnels/${_bn}.json" "/etc/mcontrol/tunnels/${_bn}.sh"; do
+  for _cf in "/etc/mcontrol/tunnels/${_bn}.toml" "/etc/mcontrol/tunnels/${_bn}.yaml" "/etc/mcontrol/tunnels/${_bn}.yml" "/etc/mcontrol/tunnels/${_bn}.json" "/etc/mcontrol/tunnels/${_bn}.sh"; do
     if [ -f "$_cf" ]; then
       _pt=$(grep -Eo '(bind_addr|remote_addr|addr|listen|dstport|listen-port)[[:space:]]*[:=]?[[:space:]]*"?[^"[:space:]]*:?[0-9]{2,5}' "$_cf" 2>/dev/null | grep -Eo '[0-9]{2,5}$' | head -n1)
       case "$_cf" in
@@ -405,8 +412,12 @@ for _f in /etc/systemd/system/mcontrol-tun-*.service; do
           elif grep -qE '\[(server|client)\.services\.' "$_cf" 2>/dev/null; then
             _fp=$(grep -Eo '\[(server|client)\.services\.[^]]+\]' "$_cf" 2>/dev/null | grep -Eo '[0-9]{1,5}' | sort -nu | paste -sd- -)
           fi ;;
-        *.yaml)
-          _fp=$(grep -Eo '(fwd-(tcp|udp)-|listen:[[:space:]]*"?[^"#[:space:]]*:)[0-9]{1,5}' "$_cf" 2>/dev/null | grep -Eo '[0-9]{1,5}$' | sort -nu | paste -sd- -) ;;
+        *.yaml|*.yml)
+          if grep -qE '^ports:' "$_cf" 2>/dev/null; then
+            _fp=$(sed -n '/^ports:/,/^[^[:space:]-]/p' "$_cf" 2>/dev/null | grep -Eo '[0-9]{1,5}' | sort -nu | paste -sd- -)
+          else
+            _fp=$(grep -Eo '(fwd-(tcp|udp)-|listen:[[:space:]]*"?[^"#[:space:]]*:)[0-9]{1,5}' "$_cf" 2>/dev/null | grep -Eo '[0-9]{1,5}$' | sort -nu | paste -sd- -)
+          fi ;;
         *.sh)
           _fp=$(grep -E 'PREROUTING|DNAT' "$_cf" 2>/dev/null | grep -Eo -- '--dport[[:space:]]+[0-9]{1,5}' | grep -Eo '[0-9]{1,5}$' | sort -nu | paste -sd- -) ;;
       esac
@@ -415,10 +426,10 @@ for _f in /etc/systemd/system/mcontrol-tun-*.service; do
   done
   mc_tuns="${mc_tuns:+${mc_tuns},}${_id}:${_pid}:${_pt}:${_fp}"
 done
-printf '%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s\n' \
+printf '%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s\n' \
   "$arch" "$os_name" "$ip3" "$sp" "$jqo" "$bh" "$rh" "$pq" "$rl" "$km" "$ag" "$xr" \
   "$bh_v" "$xr_v" "$rh_v" "$pq_v" "$rl_v" "$ip3_v" "$sp_v" "$jq_v" "$ag_v" "$mc_tuns" \
-  "$cu" "$uz" "$ap" "$cu_v" "$uz_v" "$ap_v" "$gs" "$gs_v"
+  "$cu" "$uz" "$ap" "$cu_v" "$uz_v" "$ap_v" "$gs" "$gs_v" "$wt" "$wt_v"
 `
 
 type linkedTunInfo struct {
@@ -521,6 +532,7 @@ func (h *Handler) handleServerSetupStatus(w http.ResponseWriter, r *http.Request
 			"paqet":     getP(7) == "1",
 			"realm":     getP(8) == "1",
 			"gost":      getP(28) == "1",
+			"wattun":    getP(30) == "1",
 			"kernel":    getP(9) == "1",
 			"agent":     getP(10) == "1",
 			"xray":      getP(11) == "1",
@@ -535,6 +547,7 @@ func (h *Handler) handleServerSetupStatus(w http.ResponseWriter, r *http.Request
 			"paqet":     getP(15),
 			"realm":     getP(16),
 			"gost":      getP(29),
+			"wattun":    getP(31),
 			"iperf3":    getP(17),
 			"speedtest": getP(18),
 			"jq":        getP(19),
@@ -703,7 +716,7 @@ for f in "$TMPD/bin/"*; do
   install -m 755 "$f" "/usr/local/bin/$bn" 2>/dev/null || true
 done
 if [ -x /usr/local/bin/bh ]; then ln -sf /usr/local/bin/bh /usr/local/bin/backhaul 2>/dev/null || true; fi
-chmod +x /usr/local/bin/bh /usr/local/bin/backhaul /usr/local/bin/xray /usr/local/bin/rathole /usr/local/bin/paqet /usr/local/bin/realm /usr/local/bin/gost /usr/local/bin/iperf3 /usr/local/bin/speedtest /usr/local/bin/jq /usr/local/bin/socat 2>/dev/null || true
+chmod +x /usr/local/bin/bh /usr/local/bin/backhaul /usr/local/bin/xray /usr/local/bin/rathole /usr/local/bin/paqet /usr/local/bin/realm /usr/local/bin/gost /usr/local/bin/wattun /usr/local/bin/wattun-wprobe /usr/local/bin/iperf3 /usr/local/bin/speedtest /usr/local/bin/jq /usr/local/bin/socat 2>/dev/null || true
 %s`, curlFlags, sshclient.ShQuote(dlURL), srvArch, kernelModulesCmd)
 		bRes := h.runOnServer(srv, bundleCmd, 90*time.Second)
 		if bRes.Err != nil {
@@ -889,7 +902,7 @@ fi`, srcLbl, sshclient.ShQuote(inlineMasterURL))
 		if isFresh {
 			wipeBlock = `
 echo "=== Fresh Clean Install: Removing all old tunnel engine binaries (tunnels & existing prerequisites preserved) ==="
-for b in bh backhaul rathole paqet realm gost xray; do
+for b in bh backhaul rathole paqet realm gost wattun xray; do
   rm -f "/usr/local/bin/$b" 2>/dev/null || true
   if [ -f "$TMPD/bin/$b" ] && [ -f "/usr/bin/$b" ]; then
     rm -f "/usr/bin/$b" 2>/dev/null || true
@@ -1008,7 +1021,7 @@ echo "=== Install Summary (source=$USED_SRC): OK=$OK_CNT [$OK_LIST] | Failed=$FA
 			eng = "bh"
 		}
 		validEng := map[string]bool{
-			"bh": true, "xray": true, "rathole": true, "paqet": true, "realm": true, "gost": true,
+			"bh": true, "xray": true, "rathole": true, "paqet": true, "realm": true, "gost": true, "wattun": true,
 			"iperf3": true, "speedtest": true, "jq": true, "socat": true,
 			"curl": true, "unzip": true, "apt": true,
 		}
@@ -1083,7 +1096,7 @@ fi`
 			eng = "bh"
 		}
 		validEng := map[string]bool{
-			"bh": true, "xray": true, "rathole": true, "paqet": true, "realm": true, "gost": true,
+			"bh": true, "xray": true, "rathole": true, "paqet": true, "realm": true, "gost": true, "wattun": true,
 			"iperf3": true, "speedtest": true, "jq": true, "socat": true,
 		}
 		if !validEng[eng] {
@@ -1095,7 +1108,7 @@ fi`
 			extraRm = `rm -f /usr/local/bin/backhaul /usr/bin/backhaul 2>/dev/null || true;`
 		}
 		usrBinRm := ""
-		if eng == "bh" || eng == "xray" || eng == "rathole" || eng == "paqet" || eng == "realm" || eng == "gost" || eng == "speedtest" {
+		if eng == "bh" || eng == "xray" || eng == "rathole" || eng == "paqet" || eng == "realm" || eng == "gost" || eng == "wattun" || eng == "speedtest" {
 			usrBinRm = fmt.Sprintf(`rm -f /usr/bin/%s 2>/dev/null || true;`, eng)
 		}
 		cmd = fmt.Sprintf(`echo "=== Uninstalling %[1]s ==="
@@ -1107,7 +1120,7 @@ echo "✔ %[1]s removed cleanly."`, eng, usrBinRm, extraRm)
 
 	case "uninstall_cores":
 		allowedCores := map[string]bool{
-			"bh": true, "backhaul": true, "xray": true, "rathole": true, "paqet": true, "realm": true, "gost": true,
+			"bh": true, "backhaul": true, "xray": true, "rathole": true, "paqet": true, "realm": true, "gost": true, "wattun": true,
 		}
 		var targets []string
 		seenT := map[string]bool{}
@@ -1118,7 +1131,7 @@ echo "✔ %[1]s removed cleanly."`, eng, usrBinRm, extraRm)
 			}
 		}
 		if len(req.Engines) == 0 {
-			for _, b := range []string{"bh", "backhaul", "xray", "rathole", "paqet", "realm", "gost"} {
+			for _, b := range []string{"bh", "backhaul", "xray", "rathole", "paqet", "realm", "gost", "wattun"} {
 				addT(b)
 			}
 		} else {
@@ -1148,7 +1161,7 @@ echo "✔ %[1]s removed cleanly."`, eng, usrBinRm, extraRm)
 		sb.WriteString(`echo "=== Removing selected core binaries (tunnels & configs preserved) ==="` + "\n")
 		for _, b := range targets {
 			fmt.Fprintf(&sb, "rm -f /usr/local/bin/%[1]s 2>/dev/null || true\n", b)
-			if b == "bh" || b == "backhaul" || b == "xray" || b == "rathole" || b == "paqet" || b == "realm" || b == "gost" || b == "speedtest" {
+			if b == "bh" || b == "backhaul" || b == "xray" || b == "rathole" || b == "paqet" || b == "realm" || b == "gost" || b == "wattun" || b == "speedtest" {
 				fmt.Fprintf(&sb, "rm -f /usr/bin/%[1]s 2>/dev/null || true\n", b)
 			}
 		}
@@ -1158,10 +1171,10 @@ echo "✔ %[1]s removed cleanly."`, eng, usrBinRm, extraRm)
 
 	case "uninstall_bundles":
 		cmd = `echo "=== Removing all static bundles, tunnel engines & prerequisites ==="
-for b in bh backhaul xray rathole paqet realm iperf3 speedtest jq socat gost; do
+for b in bh backhaul xray rathole paqet realm iperf3 speedtest jq socat gost wattun wattun-wprobe; do
   rm -f "/usr/local/bin/$b" 2>/dev/null || true
 done
-for b in bh backhaul xray rathole paqet realm gost speedtest; do
+for b in bh backhaul xray rathole paqet realm gost wattun speedtest; do
   rm -f "/usr/bin/$b" 2>/dev/null || true
 done
 rm -f /etc/modules-load.d/mcontrol.conf 2>/dev/null || true
@@ -1170,7 +1183,7 @@ echo "✔ All bundles & engines removed cleanly."`
 
 	case "uninstall_tunnels":
 		cmd = `echo "=== Stopping & removing all tunnels, virtual interfaces & firewall rules ==="
-for svc in /etc/systemd/system/mcontrol-tun-*.service /etc/systemd/system/backhaul*.service /etc/systemd/system/rathole*.service /etc/systemd/system/paqet*.service /etc/systemd/system/realm*.service /etc/systemd/system/gost*.service; do
+for svc in /etc/systemd/system/mcontrol-tun-*.service /etc/systemd/system/backhaul*.service /etc/systemd/system/rathole*.service /etc/systemd/system/paqet*.service /etc/systemd/system/realm*.service /etc/systemd/system/gost*.service /etc/systemd/system/wattun*.service; do
   [ -e "$svc" ] || continue
   bn=$(basename "$svc")
   systemctl disable --now "$bn" >/dev/null 2>&1 || true
@@ -1215,7 +1228,7 @@ echo "✔ All tunnels, virtual interfaces & rules removed cleanly."`
 		sb.WriteString(`echo "=== Starting Server Clean Reset (Server Remains in MControl Panel) ==="` + "\n")
 		if req.RemoveTunnels {
 			sb.WriteString(`echo ">>> [1] Stopping & wiping all MControl / legacy tunnels & firewall rules..."
-for svc in /etc/systemd/system/mcontrol-tun-*.service /etc/systemd/system/backhaul*.service /etc/systemd/system/rathole*.service /etc/systemd/system/paqet*.service /etc/systemd/system/realm*.service /etc/systemd/system/gost*.service; do
+for svc in /etc/systemd/system/mcontrol-tun-*.service /etc/systemd/system/backhaul*.service /etc/systemd/system/rathole*.service /etc/systemd/system/paqet*.service /etc/systemd/system/realm*.service /etc/systemd/system/gost*.service /etc/systemd/system/wattun*.service; do
   [ -e "$svc" ] || continue
   bn=$(basename "$svc")
   systemctl disable --now "$bn" >/dev/null 2>&1 || true
@@ -1252,6 +1265,7 @@ pkill -9 -x rathole >/dev/null 2>&1 || true
 pkill -9 -x paqet >/dev/null 2>&1 || true
 pkill -9 -x realm >/dev/null 2>&1 || true
 pkill -9 -x gost >/dev/null 2>&1 || true
+pkill -9 -x wattun >/dev/null 2>&1 || true
 echo "✔ Tunnels, processes, occupied ports & firewall rules wiped."
 `)
 		}
@@ -1282,10 +1296,10 @@ echo "✔ Panels cleanup complete."
 		}
 		if req.RemoveBundles {
 			sb.WriteString(`echo ">>> [3] Removing all static bundles, tunnel engines & prerequisites..."
-for b in bh backhaul xray rathole paqet realm iperf3 speedtest jq socat gost; do
+for b in bh backhaul xray rathole paqet realm iperf3 speedtest jq socat gost wattun wattun-wprobe; do
   rm -f "/usr/local/bin/$b" 2>/dev/null || true
 done
-for b in bh backhaul xray rathole paqet realm gost speedtest; do
+for b in bh backhaul xray rathole paqet realm gost wattun speedtest; do
   rm -f "/usr/bin/$b" 2>/dev/null || true
 done
 rm -f /etc/modules-load.d/mcontrol.conf 2>/dev/null || true
@@ -1409,12 +1423,13 @@ func (h *Handler) handleCacheUpload(w http.ResponseWriter, r *http.Request) {
 		"paqet":   "engines/paqet",
 		"realm":   "engines/realm",
 		"gost":    "engines/gost",
+		"wattun":  "engines/wattun",
 		"curl":    "engines/curl",
 		"unzip":   "engines/unzip",
 	}
 	rel, ok := allowed[target]
 	if !ok {
-		fail(w, http.StatusBadRequest, "invalid cache target (bundle, bh, rathole, paqet, realm, gost)")
+		fail(w, http.StatusBadRequest, "invalid cache target (bundle, bh, rathole, paqet, realm, gost, wattun)")
 		return
 	}
 	file, _, err := r.FormFile("file")
@@ -1661,7 +1676,7 @@ func (h *Handler) fetchManifestVersionsCached(force bool) map[string]string {
 
 func evaluateBinInfo(installed map[string]bool, versions, latest map[string]string) (bool, []string, []string) {
 	// Only check core tunnel engines for missing/outdated updates — prerequisites are never auto-flagged yellow.
-	verCheckedKeys := []string{"backhaul", "xray", "rathole", "paqet", "realm", "gost"}
+	verCheckedKeys := []string{"backhaul", "xray", "rathole", "paqet", "realm", "gost", "wattun"}
 	outdated := []string{}
 	missing := []string{}
 	for _, k := range verCheckedKeys {
@@ -1702,7 +1717,8 @@ func (h *Handler) inspectOneServerBins(srv *db.Server, latest map[string]string)
 		"rathole":   getP(6) == "1",
 		"paqet":     getP(7) == "1",
 		"realm":     getP(8) == "1",
-			"gost":      getP(28) == "1",
+		"gost":      getP(28) == "1",
+		"wattun":    getP(30) == "1",
 		"kernel":    getP(9) == "1",
 		"agent":     getP(10) == "1",
 		"xray":      getP(11) == "1",
@@ -1716,7 +1732,8 @@ func (h *Handler) inspectOneServerBins(srv *db.Server, latest map[string]string)
 		"rathole":   getP(14),
 		"paqet":     getP(15),
 		"realm":     getP(16),
-			"gost":      getP(29),
+		"gost":      getP(29),
+		"wattun":    getP(31),
 		"iperf3":    getP(17),
 		"speedtest": getP(18),
 		"jq":        getP(19),
@@ -1955,6 +1972,7 @@ var stage1EngineSpecs = []liveEngineSpec{
 	{Key: "backhaul", Bin: "bh", Label: "Backhaul"},
 	{Key: "rathole", Bin: "rathole", Label: "Rathole"},
 	{Key: "gost", Bin: "gost", Label: "GOST v3"},
+	{Key: "wattun", Bin: "wattun", Label: "WatTunnel"},
 	{Key: "paqet", Bin: "paqet", Label: "Paqet"},
 	{Key: "xray", Bin: "xray", Label: "Xray Core"},
 	{Key: "realm", Bin: "realm", Label: "Realm"},
@@ -1973,7 +1991,7 @@ var allLiveEngineSpecs = append(append([]liveEngineSpec(nil), stage1EngineSpecs.
 
 func isStage1TunnelEngine(key string) bool {
 	switch strings.ToLower(strings.TrimSpace(key)) {
-	case "backhaul", "bh", "rathole", "gost", "paqet", "xray", "realm":
+	case "backhaul", "bh", "rathole", "gost", "wattun", "paqet", "xray", "realm":
 		return true
 	}
 	return false
@@ -2348,7 +2366,7 @@ curl -kfsSL --connect-timeout 8 --max-time 60 %[2]s -o "%[1]s/bundle.tar.gz" && 
 			j.Stage = "Fresh Install: removing old engine binaries (tunnels kept)..."
 			j.StageFa = "فرش اینستال: حذف موتورهای قدیمی (تانل‌ها حفظ می‌شوند)..."
 		})
-		wipeCmd := fmt.Sprintf(`for b in bh backhaul rathole paqet realm gost xray; do
+		wipeCmd := fmt.Sprintf(`for b in bh backhaul rathole paqet realm gost wattun xray; do
   rm -f "/usr/local/bin/$b" 2>/dev/null || true
   if [ -f "%s/bin/$b" ] && [ -f "/usr/bin/$b" ]; then
     rm -f "/usr/bin/$b" 2>/dev/null || true
@@ -2418,7 +2436,7 @@ hash -r 2>/dev/null || true`, stageDir)
 		if masterSingleURL != "" {
 			fallbackSingle = fmt.Sprintf(`if [ ! -s "$SRC" ]; then curl -kfsSL --connect-timeout 8 --max-time 30 %s -o "$SRC" 2>/dev/null || true; fi`, sshclient.ShQuote(masterSingleURL))
 		}
-		if sp.Bin == "bh" || sp.Bin == "xray" || sp.Bin == "curl" || sp.Bin == "unzip" || sp.Bin == "rathole" || sp.Bin == "gost" {
+		if sp.Bin == "bh" || sp.Bin == "xray" || sp.Bin == "curl" || sp.Bin == "unzip" || sp.Bin == "rathole" || sp.Bin == "gost" || sp.Bin == "wattun" {
 			ghStandalone := "https://github.com/htzserv/MControl/releases/download/bundle-latest/" + sp.Bin + "-linux-" + srvArch
 			irStandalone := ""
 			if irBase != "" {
@@ -2572,6 +2590,8 @@ raw="$rv"`
 			verExtract = `raw=$(timeout 2 "$TARGET" -v 2>&1 | head -n 2 || true)`
 		case "gost":
 			verExtract = `raw=$(timeout 2 "$TARGET" -V 2>&1 | head -n 1 || true)`
+		case "wattun":
+			verExtract = `raw=$(timeout 2 "$TARGET" -version 2>&1 | head -n 1 || true)`
 		case "curl":
 			verExtract = `raw=$(timeout 2 "$TARGET" --version 2>&1 | head -n 1 || true)`
 		}
@@ -2632,6 +2652,7 @@ if [ "$INSTALLED" = "1" ] && [ -n "$TARGET" ]; then
     speedtest)   EXEC_OUT=$(timeout 2 "$TARGET" --accept-license --accept-gdpr --version 2>&1); EXEC_RC=$? ;;
     unzip)       EXEC_OUT=$(timeout 2 "$TARGET" -v 2>&1); EXEC_RC=$? ;;
     gost)        EXEC_OUT=$(timeout 2 "$TARGET" -V 2>&1); EXEC_RC=$? ;;
+    wattun)      EXEC_OUT=$(timeout 2 "$TARGET" -version 2>&1); EXEC_RC=$? ;;
     curl)        EXEC_OUT=$(timeout 2 "$TARGET" --version 2>&1); EXEC_RC=$? ;;
     *)           EXEC_OUT=$(timeout 2 "$TARGET" --version 2>&1); EXEC_RC=$? ;;
   esac

@@ -6896,6 +6896,7 @@ body.tp-dc-cols-4 .dc-srv-grid { grid-template-columns: repeat(4, minmax(0, 1fr)
 .tun-eng-badge.eng-backhaul-mux { --tun-c: #3b82f6; } /* Cobalt Blue */
 .tun-eng-badge.eng-backhaul     { --tun-c: #ff7a18; } /* Vivid Tangerine Orange */
 .tun-eng-badge.eng-gost         { --tun-c: #a3e635; } /* Electric Lime */
+.tun-eng-badge.eng-wattun       { --tun-c: #14b8a6; } /* WatTunnel Teal */
 .tun-eng-badge.eng-rathole      { --tun-c: #fb3765; } /* Crimson Rose Red */
 .tun-eng-badge.eng-gre,
 .tun-eng-badge.eng-ip6gre       { --tun-c: #00d4ff; } /* Pure Ice Cyan */
@@ -6908,6 +6909,7 @@ body.tp-dc-cols-4 .dc-srv-grid { grid-template-columns: repeat(4, minmax(0, 1fr)
 .srv-row-wrap.is-eng-backhaul-mux { --ec: #3b82f6; }
 .srv-row-wrap.is-eng-backhaul     { --ec: #ff7a18; }
 .srv-row-wrap.is-eng-gost         { --ec: #a3e635; }
+.srv-row-wrap.is-eng-wattun       { --ec: #14b8a6; }
 .srv-row-wrap.is-eng-rathole      { --ec: #fb3765; }
 .srv-row-wrap.is-eng-gre,
 .srv-row-wrap.is-eng-ip6gre       { --ec: #00d4ff; }
@@ -6927,6 +6929,8 @@ body.light-mode .tun-eng-badge.eng-backhaul,
 body.light-mode .srv-row-wrap.is-eng-backhaul     { --tun-c: #c2410c; --ec: #c2410c; }
 body.light-mode .tun-eng-badge.eng-gost,
 body.light-mode .srv-row-wrap.is-eng-gost         { --tun-c: #4d7c0f; --ec: #4d7c0f; }
+body.light-mode .tun-eng-badge.eng-wattun,
+body.light-mode .srv-row-wrap.is-eng-wattun       { --tun-c: #0f766e; --ec: #0f766e; }
 body.light-mode .tun-eng-badge.eng-rathole,
 body.light-mode .srv-row-wrap.is-eng-rathole      { --tun-c: #be123c; --ec: #be123c; }
 body.light-mode .tun-eng-badge.eng-gre,
@@ -18234,6 +18238,7 @@ body[dir="rtl"] .ncm-switch.on::after {
                   <option value="paqet">paqet (Paqet Binary)</option>
                   <option value="realm">realm (Realm Binary)</option>
                   <option value="gost">gost (GOST v3 Binary)</option>
+                  <option value="wattun">wattun (WatTunnel Binary)</option>
                   
                 </select>
               </div>
@@ -19341,6 +19346,7 @@ body[dir="rtl"] .ncm-switch.on::after {
           <button type="button" class="eng-pill" data-eng="rathole" onclick="pickTunnelEngine('rathole')">#2 Rathole</button>
           <button type="button" class="eng-pill active" data-eng="backhaul" onclick="pickTunnelEngine('backhaul')">#3 Backhaul</button>
           <button type="button" class="eng-pill" data-eng="gost" onclick="pickTunnelEngine('gost')">#4 GOST v3</button>
+          <button type="button" class="eng-pill" data-eng="wattun" onclick="pickTunnelEngine('wattun')">★ WatTunnel</button>
           <button type="button" class="eng-pill" data-eng="gre" onclick="pickTunnelEngine('gre')">#5 GRE / v6</button>
           <button type="button" class="eng-pill" data-eng="paqet" onclick="pickTunnelEngine('paqet')">#6 Paqet</button>
           <button type="button" class="eng-pill" data-eng="wireguard" onclick="pickTunnelEngine('wireguard')">#7 WireGuard</button>
@@ -19764,6 +19770,11 @@ body[dir="rtl"] .ncm-switch.on::after {
             <label class="check"><input type="checkbox" value="gost:mwss:v4:ip:GOST mWSS"><span>GOST mWSS</span></label>
             <label class="check"><input type="checkbox" value="gost:grpc:v4:ip:GOST gRPC"><span>GOST gRPC</span></label>
             <label class="check"><input type="checkbox" value="gost:quic:v4:ip:GOST QUIC"><span>GOST QUIC</span></label>
+            <label class="check"><input type="checkbox" value="wattun:tcp:v4:ip:WatTunnel TCP"><span>WatTunnel TCP</span></label>
+            <label class="check"><input type="checkbox" value="wattun:tls:v4:ip:WatTunnel TLS"><span>WatTunnel TLS</span></label>
+            <label class="check"><input type="checkbox" value="wattun:wss:v4:ip:WatTunnel WSS"><span>WatTunnel WSS</span></label>
+            <label class="check"><input type="checkbox" value="wattun:udp-dns:v4:ip:WatTunnel UDP-DNS"><span>WatTunnel UDP-DNS</span></label>
+            <label class="check"><input type="checkbox" value="wattun:icmp:v4:ip:WatTunnel ICMP"><span>WatTunnel ICMP</span></label>
           </div>
         </div>
 
@@ -19970,6 +19981,7 @@ body[dir="rtl"] .ncm-switch.on::after {
           <label class="setup-un-core-chip"><input type="checkbox" class="un-core-chk" value="paqet" checked><span>Paqet</span></label>
           <label class="setup-un-core-chip"><input type="checkbox" class="un-core-chk" value="realm" checked><span>Realm</span></label>
           <label class="setup-un-core-chip"><input type="checkbox" class="un-core-chk" value="gost" checked><span>GOST v3</span></label>
+          <label class="setup-un-core-chip"><input type="checkbox" class="un-core-chk" value="wattun" checked><span>WatTunnel</span></label>
         </div>
 
         <label class="check" style="margin:0 0 10px; font-size:.73rem;">
@@ -20032,6 +20044,7 @@ body[dir="rtl"] .ncm-switch.on::after {
           <button type="button" class="btn btn-ghost mono" onclick="runSetupUninstallQuick('uninstall_engine','paqet')"><span class="mc-vi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg></span> Paqet</button>
           <button type="button" class="btn btn-ghost mono" onclick="runSetupUninstallQuick('uninstall_engine','realm')"><span class="mc-vi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg></span> Realm</button>
           <button type="button" class="btn btn-ghost mono" onclick="runSetupUninstallQuick('uninstall_engine','gost')"><span class="mc-vi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg></span> GOST v3</button>
+          <button type="button" class="btn btn-ghost mono" onclick="runSetupUninstallQuick('uninstall_engine','wattun')"><span class="mc-vi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg></span> WatTunnel</button>
         </div>
       </div>
     </div>
@@ -23843,6 +23856,7 @@ async function enterSrvWizardSetup(serverId, srvObj, pendingProf) {
     { key: 'paqet', lbl: 'Paqet', ok: !!st.paqet, cur: sv.paqet || '', lat: mv.paqet || '' },
     { key: 'realm', lbl: 'Realm', ok: !!st.realm, cur: sv.realm || '', lat: mv.realm || '' },
     { key: 'gost', lbl: 'GOST v3', ok: !!st.gost, cur: sv.gost || '', lat: mv.gost || '' },
+    { key: 'wattun', lbl: 'WatTunnel', ok: !!st.wattun, cur: sv.wattun || '', lat: mv.wattun || '' },
     { key: 'jq', lbl: 'jq', ok: !!st.jq, cur: sv.jq || '', lat: mv.jq || '' },
     { key: 'iperf3', lbl: 'iperf3', ok: !!st.iperf3, cur: sv.iperf3 || '', lat: mv.iperf3 || '' },
     { key: 'speedtest', lbl: 'Speedtest', ok: !!st.speedtest, cur: sv.speedtest || '', lat: mv.speedtest || '1.2.0' }
@@ -24479,8 +24493,8 @@ async function loadTunnels() {
     const engRaw = String(tu.engine || 'gre').toLowerCase();
     const trBaseLow = String(tu.transport || '').split('@')[0].toLowerCase();
     const isBhMux = (engRaw === 'backhaul' && /mux$/i.test(trBaseLow));
-    const engCls = isBhMux ? 'eng-backhaul-mux' : ('eng-' + (['gre','ip6gre','vxlan','wireguard','backhaul','rathole','paqet','gost'].includes(engRaw) ? engRaw : 'gre'));
-    const engBadge = esc(engRaw.toUpperCase()) + (tu.transport && ['backhaul','gost'].includes(engRaw) ? ':' + esc(String(tu.transport).split('@')[0].toUpperCase()) : '');
+    const engCls = isBhMux ? 'eng-backhaul-mux' : ('eng-' + (['gre','ip6gre','vxlan','wireguard','backhaul','rathole','paqet','gost','wattun'].includes(engRaw) ? engRaw : 'gre'));
+    const engBadge = esc(engRaw.toUpperCase()) + (tu.transport && ['backhaul','gost','wattun'].includes(engRaw) ? ':' + esc(String(tu.transport).split('@')[0].toUpperCase()) : '');
     const cachedPing = (typeof TUN_LIVE_PINGS !== 'undefined' && TUN_LIVE_PINGS[String(tu.id)] && TUN_LIVE_PINGS[String(tu.id)].ping_ms) ? TUN_LIVE_PINGS[String(tu.id)].ping_ms : '...';
     const pCls = pingBadgeClass(cachedPing);
     const vips = getTunnelVipList(tu);
@@ -24836,6 +24850,7 @@ function onTunnelEngineChange() {
   const eng = $('t-engine').value;
   const isBH = (eng === 'backhaul' || eng === 'backhaul_mux');
   const isGost = (eng === 'gost');
+  const isWat = (eng === 'wattun');
   const isDirectVip = isGost;
   const isKernel = (eng === 'gre' || eng === 'ip6gre' || eng === 'ipip' || eng === 'vxlan' || eng === 'wireguard');
   if (isBH) syncBackhaulTransportOptions(eng === 'backhaul_mux');
@@ -24848,9 +24863,26 @@ function onTunnelEngineChange() {
       <option value="mwss">mWSS (Multiplexed WebSocket + TLS · 16MB smux)</option>
       <option value="grpc">gRPC (HTTP/2 + TLS)</option>
       <option value="quic">QUIC (UDP + TLS 1.3)</option>`;
+  } else if (isWat && $('t-trans')) {
+    if ($('t-trans-lbl')) $('t-trans-lbl').textContent = 'Carrier (WatTunnel v4.6 Anti-DPI)';
+    $('t-trans').innerHTML = `
+      <option value="tcp">TCP ★ (High-Speed Encrypted + TLS Mimic)</option>
+      <option value="tls">TLS ★ (uTLS + SNI / ECH)</option>
+      <option value="wss">WSS ★ (WebSocket + TLS · CDN/Anti-DPI)</option>
+      <option value="udp-dns">UDP-DNS ★ (DNS-Shaped Port 53 Bypass)</option>
+      <option value="udp-hop">UDP-HOP (Rotating Source Ports)</option>
+      <option value="icmp">ICMP ★ (Works When Only Ping Passes)</option>
+      <option value="tcp-rev">TCP-REV (Reverse · Foreign Dials Iran)</option>
+      <option value="tls-rev">TLS-REV (Reverse TLS)</option>
+      <option value="wss-rev">WSS-REV (Reverse WSS)</option>
+      <option value="udp">UDP (Raw Encrypted UDP)</option>
+      <option value="h2">H2 (HTTP/2 TLS)</option>
+      <option value="grpc">gRPC (HTTP/2 TLS)</option>
+      <option value="ptcp">PTCP (Phantom Fake-TCP)</option>
+      <option value="spray">SPRAY (5-Tuple UDP Rotation)</option>`;
   }
   if (isKernel) syncKernelIPModeOptions(eng);
-  $('t-trans-wrap').style.display = (isBH || isDirectVip) ? 'block' : 'none';
+  $('t-trans-wrap').style.display = (isBH || isDirectVip || isWat) ? 'block' : 'none';
   if ($('t-bh-v9-wrap')) $('t-bh-v9-wrap').style.display = isBH ? 'block' : 'none';
   if (typeof onBackhaulTransportChange === 'function') onBackhaulTransportChange();
   const vw = $('t-vip-wrap'); if (vw) vw.style.display = (isKernel || isDirectVip) ? 'block' : 'none';
@@ -26164,6 +26196,7 @@ function renderSetupVersionList() {
     { key: 'paqet', lbl: 'Paqet', ok: !!st.paqet, cur: sv.paqet || '', lat: mv.paqet || '', act: "runSetupAction('engine','paqet')" },
     { key: 'realm', lbl: 'Realm', ok: !!st.realm, cur: sv.realm || '', lat: mv.realm || '', act: "runSetupAction('engine','realm')" },
     { key: 'gost', lbl: 'GOST v3', ok: !!st.gost, cur: sv.gost || '', lat: mv.gost || '', act: "runSetupAction('engine','gost')" },
+    { key: 'wattun', lbl: 'WatTunnel', ok: !!st.wattun, cur: sv.wattun || '', lat: mv.wattun || '', act: "runSetupAction('engine','wattun')" },
     { key: 'kernel', lbl: 'Kernel GRE', ok: !!st.kernel, cur: st.kernel ? (fa ? 'فعال' : 'Enabled') : '', lat: fa ? 'ماژول کرنل' : 'Kernel Module', cmpSkip: true, act: "runSetupAction('kernel')" }
   ];
   const prereqRows = [
@@ -26225,7 +26258,7 @@ async function loadSetupBundleManifest() {
     if (r && r.ok && r.synced && r.versions) {
       SETUP_MANIFEST_VERS = r.versions || {};
       const v = r.versions;
-      const parts = ['backhaul','xray','rathole','paqet','realm','gost'].filter(k => v[k]).map(k => `${k.toUpperCase()} ${v[k]}`);
+      const parts = ['backhaul','xray','rathole','paqet','realm','gost','wattun'].filter(k => v[k]).map(k => `${k.toUpperCase()} ${v[k]}`);
       el.textContent = '✅ Master Latest: ' + (parts.join(' · ') || 'Ready');
       renderSetupVersionList();
     } else {
@@ -31376,9 +31409,10 @@ function onEditTunnelEngineChange(presetTrans, presetIpMode) {
   const eng = ($('te-engine') && $('te-engine').value) || 'backhaul';
   const isBH = (eng === 'backhaul' || eng === 'backhaul_mux');
   const isGost = (eng === 'gost');
+  const isWat = (eng === 'wattun');
   const isDirectVip = isGost;
   const isKernel = ['gre','ip6gre','vxlan','wireguard'].includes(eng);
-  if ($('te-trans-wrap')) $('te-trans-wrap').style.display = (isBH || isDirectVip) ? 'block' : 'none';
+  if ($('te-trans-wrap')) $('te-trans-wrap').style.display = (isBH || isDirectVip || isWat) ? 'block' : 'none';
   if ($('te-ipmode-wrap')) $('te-ipmode-wrap').style.display = 'block';
   if ($('te-vip-wrap')) $('te-vip-wrap').style.display = (isKernel || isDirectVip) ? 'block' : 'none';
 
@@ -31388,6 +31422,29 @@ function onEditTunnelEngineChange(presetTrans, presetIpMode) {
     const gOpts = [['tls','TLS ★ (Parallel Gigabit)'],['wss','WSS ★ (Parallel WebSocket+TLS)'],['mtls','mTLS (Multiplexed TLS)'],['mwss','mWSS (Multiplexed WSS)'],['grpc','gRPC (HTTP/2 TLS)'],['quic','QUIC (UDP TLS 1.3)']];
     $('te-trans').innerHTML = gOpts.map(([v, l]) => `<option value="${v}">${l}</option>`).join('');
     $('te-trans').value = gOpts.some(([v]) => v === cur) ? cur : 'tls';
+  } else if (isWat && $('te-trans')) {
+    const cur = presetTrans || $('te-trans').value;
+    if ($('te-trans-lbl')) $('te-trans-lbl').textContent = 'Carrier (WatTunnel v4.6)';
+    const wOpts = [
+      ['tcp','TCP ★ (Encrypted + TLS Mimic)'],
+      ['tls','TLS ★ (uTLS + SNI / ECH)'],
+      ['wss','WSS ★ (WebSocket + TLS)'],
+      ['udp-dns','UDP-DNS ★ (DNS-Shaped Bypass)'],
+      ['udp-hop','UDP-HOP (Port Hopping)'],
+      ['icmp','ICMP ★ (Ping-Only Survival)'],
+      ['tcp-rev','TCP-REV (Reverse TCP)'],
+      ['tls-rev','TLS-REV (Reverse TLS)'],
+      ['wss-rev','WSS-REV (Reverse WSS)'],
+      ['udp','UDP (Direct Encrypted)'],
+      ['h2','H2 (HTTP/2 TLS)'],
+      ['grpc','gRPC (HTTP/2 TLS)'],
+      ['ws','WS (WebSocket)'],
+      ['ptcp','PTCP (Phantom Fake-TCP)'],
+      ['spray','SPRAY (UDP 5-Tuple Rotation)'],
+      ['icmp+tcp','BOND: ICMP + TCP (Blackout Safe)']
+    ];
+    $('te-trans').innerHTML = wOpts.map(([v, l]) => `<option value="${v}">${l}</option>`).join('');
+    $('te-trans').value = wOpts.some(([v]) => v === cur) ? cur : 'tcp';
   } else if (isBH && $('te-trans')) {
     const isMux = (eng === 'backhaul_mux');
     const cur = presetTrans || $('te-trans').value;
@@ -31472,7 +31529,7 @@ function openEditTunnelModal(id) {
   const normEng = (rawEng === 'ip6gre') ? 'gre' : rawEng;
   const rawTr = String(t.transport || '').toLowerCase();
   const trParts = rawTr.split('@');
-  const baseTr = trParts[0] || (normEng === 'backhaul' ? 'tcp' : (normEng === 'gost' ? 'tls' : 'raw'));
+  const baseTr = trParts[0] || (normEng === 'backhaul' || normEng === 'wattun' ? 'tcp' : (normEng === 'gost' ? 'tls' : 'raw'));
   const ipMode = trParts[1] || (rawEng === 'ip6gre' ? '6to6' : 'v4');
   const uiEng = (normEng === 'backhaul' && baseTr.endsWith('mux')) ? 'backhaul_mux' : normEng;
 
@@ -36452,6 +36509,7 @@ window.addEventListener('message', (ev) => {
           <option value="rathole">#2 ★ Rathole (Rust)</option>
           <option value="backhaul">#3 ★ Backhaul (Direct / Failover)</option>
           <option value="gost">#4 ★ GOST v3 (TLS / WSS / mTLS / mWSS)</option>
+          <option value="wattun">#5 ★ WatTunnel (TCP / TLS / WSS / UDP-DNS / ICMP / Reverse)</option>
           <option value="gre">#5 GRE / IP6GRE</option>
           <option value="paqet">#6 Paqet (Raw KCP)</option>
           <option value="wireguard">#7 WireGuard (UDP)</option>
@@ -37483,6 +37541,7 @@ window.addEventListener('message', (ev) => {
             <label class="m4-chk"><input type="checkbox" class="m4-eng-chk" value="paqet"><span>Paqet</span></label>
             <label class="m4-chk"><input type="checkbox" class="m4-eng-chk" value="realm"><span>Realm</span></label>
             <label class="m4-chk"><input type="checkbox" class="m4-eng-chk" value="gost"><span>GOST v3</span></label>
+            <label class="m4-chk"><input type="checkbox" class="m4-eng-chk" value="wattun" checked><span>WatTunnel</span></label>
             <label class="m4-chk"><input type="checkbox" class="m4-eng-chk" value="iperf3"><span>iperf3</span></label>
             <label class="m4-chk"><input type="checkbox" class="m4-eng-chk" value="speedtest"><span>Speedtest</span></label>
             <label class="m4-chk"><input type="checkbox" class="m4-eng-chk" value="jq"><span>jq</span></label>
@@ -41169,6 +41228,11 @@ async function suRunFullCloneRestore() {
             <label class="m4-chk"><input type="checkbox" class="m4-st-mc" data-eng="gost" data-tr="mwss" data-ipm="auto" data-lbl="GOST mWSS" onchange="syncM4SmartEst()"><span>GOST mWSS</span></label>
             <label class="m4-chk"><input type="checkbox" class="m4-st-mc" data-eng="gost" data-tr="grpc" data-ipm="auto" data-lbl="GOST gRPC" onchange="syncM4SmartEst()"><span>GOST gRPC</span></label>
             <label class="m4-chk"><input type="checkbox" class="m4-st-mc" data-eng="gost" data-tr="quic" data-ipm="auto" data-lbl="GOST QUIC" onchange="syncM4SmartEst()"><span>GOST QUIC</span></label>
+            <label class="m4-chk"><input type="checkbox" class="m4-st-mc" data-eng="wattun" data-tr="tcp" data-ipm="auto" data-lbl="WatTunnel TCP" onchange="syncM4SmartEst()"><span>WatTunnel TCP</span></label>
+            <label class="m4-chk"><input type="checkbox" class="m4-st-mc" data-eng="wattun" data-tr="tls" data-ipm="auto" data-lbl="WatTunnel TLS" onchange="syncM4SmartEst()"><span>WatTunnel TLS</span></label>
+            <label class="m4-chk"><input type="checkbox" class="m4-st-mc" data-eng="wattun" data-tr="wss" data-ipm="auto" data-lbl="WatTunnel WSS" onchange="syncM4SmartEst()"><span>WatTunnel WSS</span></label>
+            <label class="m4-chk"><input type="checkbox" class="m4-st-mc" data-eng="wattun" data-tr="udp-dns" data-ipm="auto" data-lbl="WatTunnel UDP-DNS" onchange="syncM4SmartEst()"><span>WatTunnel UDP-DNS</span></label>
+            <label class="m4-chk"><input type="checkbox" class="m4-st-mc" data-eng="wattun" data-tr="icmp" data-ipm="auto" data-lbl="WatTunnel ICMP" onchange="syncM4SmartEst()"><span>WatTunnel ICMP</span></label>
             <label class="m4-chk"><input type="checkbox" class="m4-st-mc" data-eng="wireguard" data-tr="raw" data-ipm="v4" data-lbl="WireGuard" onchange="syncM4SmartEst()"><span>WireGuard</span></label>
           </div>
         </div>
@@ -41655,6 +41719,7 @@ function renderM4SmartState(j) {
           <option value="rathole">#2 ★ Rathole (Rust ~1 Gbps · Fastest Reverse TCP)</option>
           <option value="backhaul">#3 ★ Backhaul Direct / Failover (Multi-Carrier TCP/TLS)</option>
           <option value="gost">#4 ★ GOST v3 (Direct Encrypted · Parallel TLS / WSS + vIP)</option>
+          <option value="wattun">#5 ★ WatTunnel v4.6 (Anti-DPI · TCP / TLS / WSS / UDP-DNS / ICMP / Reverse)</option>
           <option value="ip6gre">#5 IP6GRE (Kernel IPv6 · Fast When IPv6 Is Open)</option>
           <option value="gre">#6 GRE (Kernel IPv4 / 6to4 · Clean Routes Only)</option>
           <option value="udp_group">#7 UDP Protocols (Paqet / KCP / WG / QUIC — If UDP Open)</option>
@@ -41718,6 +41783,38 @@ function renderM4SmartState(j) {
       <div class="row2">
         <div class="field" id="m4-nt-sni-wrap" style="margin-bottom:0;"><label>SNI / Host (optional)</label><input id="m4-nt-sni" type="text" class="mono m4-bubble-inp" placeholder="e.g. www.cloudflare.com"></div>
         <div class="field" id="m4-nt-mtu-wrap" style="margin-bottom:0;"><label>MTU (0 = Auto)</label><input id="m4-nt-mtu" type="number" class="mono m4-bubble-inp" value="0"></div>
+      </div>
+      <div id="m4-nt-wat-wrap" style="display:none; margin-top:10px; padding-top:10px; border-top:1px solid var(--border);">
+        <div class="row2" style="margin-bottom:8px;">
+          <div class="field" style="margin-bottom:0;"><label>Fake-SNI (DPI Desync)</label><input id="m4-nt-wat-fsni" type="text" class="mono m4-bubble-inp" placeholder="e.g. www.google.com"></div>
+          <div class="field" style="margin-bottom:0;"><label>ECH Mode</label>
+            <select id="m4-nt-wat-ech" class="m4-bubble-sel" style="width:100% !important;">
+              <option value="off" selected>Off</option>
+              <option value="auto">Auto</option>
+              <option value="ladder">Ladder (DoH)</option>
+            </select>
+          </div>
+        </div>
+        <div class="row2" style="margin-bottom:8px;">
+          <div class="field" style="margin-bottom:0;"><label>Adaptive FEC</label>
+            <select id="m4-nt-wat-fec" class="m4-bubble-sel" style="width:100% !important;">
+              <option value="off" selected>Off</option>
+              <option value="auto">Auto (Anti-Loss)</option>
+            </select>
+          </div>
+          <div class="field" style="margin-bottom:0;"><label>Bond Mode (for + carriers)</label>
+            <select id="m4-nt-wat-bond" class="m4-bubble-sel" style="width:100% !important;">
+              <option value="balanced" selected>Balanced</option>
+              <option value="adaptive">Adaptive</option>
+              <option value="active-backup">Active-Backup</option>
+              <option value="replicate">Replicate</option>
+            </select>
+          </div>
+        </div>
+        <label class="check" style="margin:0; font-size:.77rem; font-weight:700;">
+          <input type="checkbox" id="m4-nt-wat-rev">
+          <span>⇄ Reverse Mode (Iran listens · Foreign dials)</span>
+        </label>
       </div>
       <div id="m4-nt-vip-wrap" style="display:none; margin-top:10px; padding-top:10px; border-top:1px solid var(--border);">
         <div class="field" style="margin-bottom:8px;">
@@ -41836,6 +41933,25 @@ const M4_TUN_TRANSPORTS = {
     ['grpc', '#5 gRPC (HTTP/2 + TLS)'],
     ['quic', '#6 QUIC (UDP TLS 1.3 · Only if UDP is Open)']
   ],
+  // #5 Engine for Iran: WatTunnel v4.6 (Anti-DPI · Delay-Based CC · 25+ Carriers + Reverse & Bonding)
+  wattun: [
+    ['tcp',      '#1 ★ TCP (2+ Gbps · Encrypted + TLS Mimic)'],
+    ['tls',      '#2 ★ TLS (uTLS Fingerprint + SNI / ECH)'],
+    ['wss',      '#3 ★ WSS (WebSocket + TLS · Anti-DPI / CDN)'],
+    ['udp-dns',  '#4 ★ UDP-DNS (DNS-Shaped Port 53 Bypass)'],
+    ['udp-hop',  '#5 ★ UDP-HOP (Rotating Source Ports)'],
+    ['icmp',     '#6 ★ ICMP (Works When Only Ping Passes)'],
+    ['tcp-rev',  '#7 ★ TCP-REV (Reverse · Foreign Dials Iran)'],
+    ['tls-rev',  '#8 TLS-REV (Reverse TLS)'],
+    ['wss-rev',  '#9 WSS-REV (Reverse WSS)'],
+    ['udp',      '#10 UDP (Direct Encrypted UDP)'],
+    ['h2',       '#11 H2 (HTTP/2 TLS)'],
+    ['grpc',     '#12 gRPC (HTTP/2 TLS)'],
+    ['ws',       '#13 WS (WebSocket)'],
+    ['ptcp',     '#14 PTCP (Phantom Fake-TCP Raw)'],
+    ['spray',    '#15 SPRAY (5-Tuple UDP Rotation)'],
+    ['icmp+tcp', '#16 ★ BOND: ICMP + TCP (Blackout Survival)']
+  ],
   // #7 Engine for Iran: IP6GRE (Kernel IPv6 — Often Unfiltered vs IPv4 GRE)
   ip6gre: [
     ['raw', '#1 ★ IP6GRE (Native IPv6 Kernel · Max Speed)']
@@ -41908,6 +42024,7 @@ function m4UpdateTunTrLabel() {
   else if (curEng === 'udp_group') $('m4-nt-lbl-tr').textContent = fa ? 'پروتکل UDP (رتبه‌بندی #۱ تا #۸)' : 'UDP Protocol (Ranked #1–#8)';
   else if (curEng === 'backhaul') $('m4-nt-lbl-tr').textContent = fa ? 'ترنسپورت Backhaul (رتبه‌بندی)' : 'Backhaul Transport (Ranked)';
   else if (curEng === 'gost') $('m4-nt-lbl-tr').textContent = fa ? 'ترنسپورت GOST v3 (تانل مستقیم مخفی)' : 'GOST v3 Transport (Direct Encrypted)';
+  else if (curEng === 'wattun') $('m4-nt-lbl-tr').textContent = fa ? 'کریر WatTunnel (ضد فیلترینگ پیشرفته)' : 'WatTunnel Carrier (Anti-DPI / Reverse / Bond)';
   else $('m4-nt-lbl-tr').textContent = fa ? 'ترنسپورت' : 'Transport';
 }
 
@@ -41937,7 +42054,8 @@ function m4SyncTunDynamicFields() {
     if (ipOpts.some(([v]) => v === prev)) ipmSel.value = prev;
   }
   if ($('m4-nt-preset-wrap')) $('m4-nt-preset-wrap').style.display = isBH ? '' : 'none';
-  if ($('m4-nt-sni-wrap')) $('m4-nt-sni-wrap').style.display = (isBH || apiEng === 'gost') ? '' : 'none';
+  if ($('m4-nt-sni-wrap')) $('m4-nt-sni-wrap').style.display = (isBH || apiEng === 'gost' || apiEng === 'wattun') ? '' : 'none';
+  if ($('m4-nt-wat-wrap')) $('m4-nt-wat-wrap').style.display = (apiEng === 'wattun') ? '' : 'none';
   if ($('m4-nt-fwd-wrap')) $('m4-nt-fwd-wrap').style.display = isKernel ? '' : 'none';
   if ($('m4-nt-vip-wrap')) $('m4-nt-vip-wrap').style.display = (isKernel || apiEng === 'gost') ? '' : 'none';
 }
@@ -42337,7 +42455,12 @@ async function deployM4NewTunnel() {
     mtu: parseInt($('m4-nt-mtu').value || '0', 10) || 0,
     lb_mode: (isKernel || apiEng === 'gost') && $('m4-vip-lbmode') ? $('m4-vip-lbmode').value : 'none',
     vip_targets: (isKernel || apiEng === 'gost') ? getVipTargetsCsv('m4') : '',
-    vip_port_map: (isKernel || apiEng === 'gost') ? getVipPortMapObj('m4') : {}
+    vip_port_map: (isKernel || apiEng === 'gost') ? getVipPortMapObj('m4') : {},
+    wat_reverse: apiEng === 'wattun' && !!($('m4-nt-wat-rev') && $('m4-nt-wat-rev').checked),
+    wat_fake_sni: apiEng === 'wattun' && $('m4-nt-wat-fsni') ? $('m4-nt-wat-fsni').value.trim() : '',
+    wat_ech: apiEng === 'wattun' && $('m4-nt-wat-ech') ? $('m4-nt-wat-ech').value : 'off',
+    wat_fec: apiEng === 'wattun' && $('m4-nt-wat-fec') ? $('m4-nt-wat-fec').value : 'off',
+    wat_bond_mode: apiEng === 'wattun' && $('m4-nt-wat-bond') ? $('m4-nt-wat-bond').value : 'balanced'
   };
 
   const btn = $('m4-nt-deploy');
@@ -42620,7 +42743,7 @@ async function m4RunOneServerBgUpdate(s, rowRef, modeAction, singleEngine) {
   let diffEngines = [];
   if (runAction === 'update' && typeof M4_BIN_STATUS !== 'undefined' && M4_BIN_STATUS[sid]) {
     const st = M4_BIN_STATUS[sid];
-    const coreSet = new Set(['backhaul', 'xray', 'rathole', 'paqet', 'realm', 'gost']);
+    const coreSet = new Set(['backhaul', 'xray', 'rathole', 'paqet', 'realm', 'gost', 'wattun']);
     const seenE = new Set();
     [].concat(st.outdated || [], st.missing || []).forEach(k => {
       const ek = String(k || '').trim().toLowerCase();
@@ -43489,7 +43612,8 @@ function renderM4BinTipContent(id) {
     ['rathole', 'Rathole'],
     ['paqet', 'Paqet'],
     ['realm', 'Realm'],
-    ['gost', 'GOST v3']
+    ['gost', 'GOST v3'],
+    ['wattun', 'WatTunnel']
   ];
   const prereqItems = [
     ['curl', 'curl'],
@@ -46377,7 +46501,7 @@ function renderTunnelHealerModalBody() {
   }
   const rBox = $('th-rot-tuns-list');
   if (rBox) {
-    const rotTuns = activeTuns.filter(t => ['backhaul', 'rathole', 'gost', 'paqet', 'vxlan', 'wireguard'].includes(String(t.engine || '').toLowerCase()));
+    const rotTuns = activeTuns.filter(t => ['backhaul', 'rathole', 'gost', 'wattun', 'paqet', 'vxlan', 'wireguard'].includes(String(t.engine || '').toLowerCase()));
     rBox.innerHTML = rotTuns.length
       ? rotTuns.map(t => `<label class="setup-un-core-chip" style="padding:4px 9px; font-size:.73rem;"><input type="checkbox" class="th-rot-chk" value="${t.id}" ${rotDisSet.has(+t.id) ? '' : 'checked'}><span>${esc(t.name)} <span class="mono" style="opacity:.65;">(:${esc(String(t.tunnel_port || '-'))})</span></span></label>`).join('')
       : `<div class="hint" style="margin:2px; font-size:.74rem;">${fa ? 'تانل دارای پورت کنترل یافت نشد.' : 'No port-rotatable active tunnels.'}</div>`;
@@ -48106,7 +48230,7 @@ function openTunnelInfoModal(id) {
   const irSrv = (typeof SERVERS !== 'undefined' ? SERVERS : []).find(x => +x.id === +tu.iran_server_id);
   const frSrv = (typeof SERVERS !== 'undefined' ? SERVERS : []).find(x => +x.id === +tu.foreign_server_id);
   const isKernel = ['gre','ip6gre','ipip','vxlan','wireguard'].includes(eng);
-  const canRot = ['backhaul','rathole','gost','paqet','vxlan','wireguard'].includes(eng) || (['gre','ipip'].includes(eng) && ex.kernel_encap === 'fou');
+  const canRot = ['backhaul','rathole','gost','wattun','paqet','vxlan','wireguard'].includes(eng) || (['gre','ipip'].includes(eng) && ex.kernel_encap === 'fou');
   const created = mcFmtTunCreatedAt(tu.created_at);
   const unitName = `mcontrol-tun-${tu.id}.service`;
   const portItems = String(tu.ports || '').split(',').map(s => s.trim()).filter(Boolean);
@@ -48135,6 +48259,11 @@ function openTunnelInfoModal(id) {
   if (ex.rate_limit_mbps) extraRows.push([fa ? 'محدودیت سرعت' : 'Rate Limit', `<span class="mono">${esc(ex.rate_limit_mbps)} Mbps</span>`]);
   if (tu.lb_mode && tu.lb_mode !== 'none') extraRows.push(['LB Mode', `<span class="mono">${esc(tu.lb_mode)}</span>`]);
   if (tu.vip_targets) extraRows.push(['VIP Targets', `<span class="mono">${esc(tu.vip_targets)}</span>`]);
+  if (ex.wat_reverse) extraRows.push(['WatTunnel Direction', `<span class="badge b-iran">⇄ Reverse (Foreign → Iran)</span>`]);
+  if (ex.wat_fake_sni) extraRows.push(['Fake-SNI', `<span class="mono">${esc(ex.wat_fake_sni)}</span>`]);
+  if (ex.wat_ech && ex.wat_ech !== 'off') extraRows.push(['ECH', `<span class="badge b-ok mono">${esc(ex.wat_ech)}</span>`]);
+  if (ex.wat_fec && ex.wat_fec !== 'off') extraRows.push(['FEC', `<span class="badge b-ok mono">${esc(ex.wat_fec)}</span>`]);
+  if (ex.wat_bond_mode) extraRows.push(['Bond Mode', `<span class="mono">${esc(ex.wat_bond_mode)}</span>`]);
 
   if ($('ti-m-title')) $('ti-m-title').textContent = (fa ? 'ℹ مشخصات کامل تانل — ' : 'ℹ Tunnel Info — ') + tu.name;
   if ($('ti-m-body')) $('ti-m-body').innerHTML = `

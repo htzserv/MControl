@@ -244,6 +244,8 @@ func (h *Handler) handleUpdateTunnel(w http.ResponseWriter, r *http.Request) {
 				baseTr = "tcp"
 			} else if tun.Engine == "gost" {
 				baseTr = "tls"
+			} else if tun.Engine == "wattun" {
+				baseTr = "tcp"
 			} else {
 				baseTr = "raw"
 			}
@@ -358,7 +360,7 @@ func (h *Handler) handleUpdateTunnel(w http.ResponseWriter, r *http.Request) {
 					}
 				}
 			}
-			if tun.TunnelPort > 0 && ex.TunnelPort == tun.TunnelPort && (tun.Engine == "backhaul" || tun.Engine == "rathole" || tun.Engine == "paqet" || tun.Engine == "gost") {
+			if tun.TunnelPort > 0 && ex.TunnelPort == tun.TunnelPort && (tun.Engine == "backhaul" || tun.Engine == "rathole" || tun.Engine == "paqet" || tun.Engine == "gost" || tun.Engine == "wattun") {
 				confs = append(confs, fmt.Sprintf("control port %d (active tunnel %q)", tun.TunnelPort, ex.Name))
 			}
 		}
@@ -389,7 +391,7 @@ func (h *Handler) handleUpdateTunnel(w http.ResponseWriter, r *http.Request) {
 			liveCheckPorts = append(liveCheckPorts, p)
 		}
 	}
-	if tun.TunnelPort > 0 && !selfOwned[tun.TunnelPort] && (tun.Engine == "backhaul" || tun.Engine == "rathole" || tun.Engine == "paqet" || tun.Engine == "gost") {
+	if tun.TunnelPort > 0 && !selfOwned[tun.TunnelPort] && (tun.Engine == "backhaul" || tun.Engine == "rathole" || tun.Engine == "paqet" || tun.Engine == "gost" || tun.Engine == "wattun") {
 		liveCheckPorts = append(liveCheckPorts, tun.TunnelPort)
 	}
 	if len(liveCheckPorts) > 0 {
@@ -452,12 +454,12 @@ func (h *Handler) handleUpdateTunnel(w http.ResponseWriter, r *http.Request) {
 	}
 	iranCmd, forCmd := buildTunnelDeployScripts(tun, iranSrv, forSrv, ports, h.panelInstanceID())
 	var rIran, rFor sshclient.Result
-	if tun.Engine == "gost" || tun.Engine == "paqet" {
+	if tun.Engine == "gost" || tun.Engine == "paqet" || (tun.Engine == "wattun" && !wattunIsReverse(tun)) {
 		rFor = h.runOnServer(forSrv, forCmd, 45*time.Second)
 		if rFor.Err == nil {
 			rIran = h.runOnServer(iranSrv, iranCmd, 45*time.Second)
 		}
-	} else if tun.Engine == "rathole" || tun.Engine == "backhaul" {
+	} else if tun.Engine == "rathole" || tun.Engine == "backhaul" || (tun.Engine == "wattun" && wattunIsReverse(tun)) {
 		rIran = h.runOnServer(iranSrv, iranCmd, 45*time.Second)
 		if rIran.Err == nil {
 			rFor = h.runOnServer(forSrv, forCmd, 45*time.Second)
@@ -548,12 +550,12 @@ func storePendingTunRollback(tok string, prev, applied db.Tunnel, h *Handler) {
 		if e1 == nil && e2 == nil {
 			ic, fc := buildTunnelDeployScripts(&saved, irS, frS, ports, h.panelInstanceID())
 			go func() {
-				if saved.Engine == "gost" || saved.Engine == "paqet" {
+				if saved.Engine == "gost" || saved.Engine == "paqet" || (saved.Engine == "wattun" && !wattunIsReverse(&saved)) {
 					rF := h.runOnServer(frS, fc, 45*time.Second)
 					if rF.Err == nil {
 						_ = h.runOnServer(irS, ic, 45*time.Second)
 					}
-				} else if saved.Engine == "rathole" || saved.Engine == "backhaul" {
+				} else if saved.Engine == "rathole" || saved.Engine == "backhaul" || (saved.Engine == "wattun" && wattunIsReverse(&saved)) {
 					rI := h.runOnServer(irS, ic, 45*time.Second)
 					if rI.Err == nil {
 						_ = h.runOnServer(frS, fc, 45*time.Second)

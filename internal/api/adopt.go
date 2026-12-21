@@ -436,12 +436,16 @@ func parseMControlScan(out string, srv *db.Server) []DetectedMCTunnel {
 			switch {
 			case strings.Contains(lowSvc, "rathole"):
 				dt.Engine = "rathole"
+			case strings.Contains(lowSvc, "wattun"):
+				dt.Engine = "wattun"
 			case strings.Contains(lowSvc, "gost"):
 				dt.Engine = "gost"
 			case strings.Contains(lowSvc, "paqet"):
 				dt.Engine = "paqet"
 			case strings.Contains(lowSvc, "backhaul") || strings.Contains(lowSvc, "/bh ") || strings.Contains(lowSvc, "bh -c"):
 				dt.Engine = "backhaul"
+			case ru.CfgExt == "yml" || (ru.CfgExt == "yaml" && strings.Contains(ru.CfgBody, "carrier:") && strings.Contains(ru.CfgBody, "mode:")):
+				dt.Engine = "wattun"
 			case ru.CfgExt == "yaml":
 				if strings.Contains(ru.CfgBody, "chains:") || strings.Contains(ru.CfgBody, "mc-relay") || strings.Contains(ru.CfgBody, "forwarder:") {
 					dt.Engine = "gost"
@@ -562,6 +566,80 @@ func parseMControlScan(out string, srv *db.Server) []DetectedMCTunnel {
 				}
 			}
 			// Safety: never include the control TunnelPort itself if it was only a control bind_addr
+			dt.Ports = formatPortSet(portSet)
+
+		case "yml":
+			dt.Engine = "wattun"
+			dt.Transport = "tcp"
+			portSet := map[int]bool{}
+			inPorts := false
+			isRev := false
+			for _, ln := range strings.Split(cfg, "\n") {
+				trLn := strings.TrimSpace(ln)
+				if trLn == "" || strings.HasPrefix(trLn, "#") {
+					continue
+				}
+				if trLn == "ports:" {
+					inPorts = true
+					continue
+				}
+				if inPorts {
+					if strings.HasPrefix(trLn, "- ") {
+						item := strings.TrimSpace(strings.TrimPrefix(trLn, "- "))
+						item = strings.Trim(item, `"'`)
+						if i := strings.IndexAny(item, "/:"); i > 0 {
+							item = item[:i]
+						}
+						if p := atoiSafe(item); p > 0 {
+							portSet[p] = true
+						}
+						continue
+					}
+					inPorts = false
+				}
+				k, v, ok := strings.Cut(trLn, ":")
+				if !ok {
+					continue
+				}
+				k = strings.TrimSpace(k)
+				v = strings.Trim(strings.TrimSpace(v), `"'`)
+				switch k {
+				case "mode":
+					if v == "client" {
+						dt.Side = "iran"
+					} else if v == "server" {
+						dt.Side = "foreign"
+					}
+				case "carrier":
+					if v != "" {
+						dt.Transport = strings.ToLower(v)
+					}
+				case "reverse":
+					if v == "true" {
+						isRev = true
+					}
+				case "key":
+					if v != "" {
+						dt.Token = v
+					}
+				case "listen":
+					_, pp := splitHostPortLoose(v)
+					if pp > 0 && dt.TunnelPort == 0 {
+						dt.TunnelPort = pp
+					}
+				case "peer":
+					ph, pp := splitHostPortLoose(v)
+					if pp > 0 && dt.TunnelPort == 0 {
+						dt.TunnelPort = pp
+					}
+					if isUsableRemoteIP(ph) && !hostMatches(ph, srv) && dt.PeerHost == "" {
+						dt.PeerHost = ph
+					}
+				}
+			}
+			if isRev && !strings.HasSuffix(dt.Transport, "-rev") {
+				dt.Transport += "-rev"
+			}
 			dt.Ports = formatPortSet(portSet)
 
 		case "yaml":

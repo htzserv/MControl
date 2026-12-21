@@ -79,6 +79,7 @@ jobs:
               "paqet": latest_tag("hanselime/paqet", "latest"),
               "realm": latest_tag("zhboner/realm", "latest"),
               "gost": latest_tag("go-gost/gost", "v3.0.0"),
+              "wattun": latest_tag("JohnWatsoon/WatTunnel", "v4.6.4"),
               "jq": latest_tag("jqlang/jq", "jq-1.7.1"),
               "iperf3": latest_tag("esnet/iperf", "3.17.1"),
               "curl": latest_tag("stunnel/static-curl", "8.11.1"),
@@ -104,6 +105,7 @@ jobs:
               f.write(f"paqet_ver={cur['paqet']}\n")
               f.write(f"realm_ver={cur['realm']}\n")
               f.write(f"gost_ver={cur['gost']}\n")
+              f.write(f"wattun_ver={cur['wattun']}\n")
               f.write(f"jq_ver={cur['jq']}\n")
               f.write(f"iperf3_ver={cur['iperf3']}\n")
               f.write(f"curl_ver={cur['curl']}\n")
@@ -128,6 +130,7 @@ jobs:
           PAQET_VER: ${{ needs.check-upstream.outputs.paqet_ver }}
           REALM_VER: ${{ needs.check-upstream.outputs.realm_ver }}
           GOST_VER: ${{ needs.check-upstream.outputs.gost_ver }}
+          WATTUN_VER: ${{ needs.check-upstream.outputs.wattun_ver }}
           JQ_VER: ${{ needs.check-upstream.outputs.jq_ver }}
           IPERF3_VER: ${{ needs.check-upstream.outputs.iperf3_ver }}
           CURL_VER: ${{ needs.check-upstream.outputs.curl_ver }}
@@ -583,10 +586,46 @@ jobs:
             fi
           ) || echo "GOST v3 ARM64 fetch skipped"
 
+          # 7d. WatTunnel (wattun + wattun-wprobe, auto-synced from JohnWatsoon/WatTunnel official releases)
+          WT_URL=$(curl -fsSL -H "Authorization: Bearer ${GH_TOKEN}" "https://api.github.com/repos/JohnWatsoon/WatTunnel/releases/latest" | python3 -c "import sys,json; d=json.load(sys.stdin); print(next((a['browser_download_url'] for a in d.get('assets',[]) if a['name']=='wattun-linux-amd64'), ''))" || true)
+          [ -n "$WT_URL" ] || WT_URL="https://github.com/JohnWatsoon/WatTunnel/releases/latest/download/wattun-linux-amd64"
+          echo "Downloading official WatTunnel (${WATTUN_VER}) from $WT_URL ..."
+          mkdir -p tmp_dl/wattun
+          if curl -fsSL "$WT_URL" -o tmp_dl/wattun/wattun && [ -s tmp_dl/wattun/wattun ] && file tmp_dl/wattun/wattun | grep -qi ELF; then
+            install -m 755 tmp_dl/wattun/wattun bundle/bin/wattun
+            install -m 755 tmp_dl/wattun/wattun dist/wattun-linux-amd64
+            bundle/bin/wattun -version || true
+            echo "Synced Official WatTunnel (${WATTUN_VER})"
+          else
+            echo "::warning::Official WatTunnel amd64 download failed; continuing"
+          fi
+          (
+            WTP_URL="https://github.com/JohnWatsoon/WatTunnel/releases/latest/download/wattun-wprobe-linux-amd64"
+            if curl -fsSL "$WTP_URL" -o tmp_dl/wattun/wattun-wprobe && [ -s tmp_dl/wattun/wattun-wprobe ] && file tmp_dl/wattun/wattun-wprobe | grep -qi ELF; then
+              install -m 755 tmp_dl/wattun/wattun-wprobe bundle/bin/wattun-wprobe
+            fi
+          ) || true
+
+          # 7e. WatTunnel ARM64
+          (
+            WT_ARM_URL=$(curl -fsSL -H "Authorization: Bearer ${GH_TOKEN}" "https://api.github.com/repos/JohnWatsoon/WatTunnel/releases/latest" | python3 -c "import sys,json; d=json.load(sys.stdin); print(next((a['browser_download_url'] for a in d.get('assets',[]) if a['name']=='wattun-linux-arm64'), ''))" || true)
+            [ -n "$WT_ARM_URL" ] || WT_ARM_URL="https://github.com/JohnWatsoon/WatTunnel/releases/latest/download/wattun-linux-arm64"
+            mkdir -p tmp_dl/wattun_arm
+            if curl -fsSL "$WT_ARM_URL" -o tmp_dl/wattun_arm/wattun && [ -s tmp_dl/wattun_arm/wattun ] && file tmp_dl/wattun_arm/wattun | grep -qi ELF; then
+              install -m 755 tmp_dl/wattun_arm/wattun bundle_arm64/bin/wattun
+              install -m 755 tmp_dl/wattun_arm/wattun dist/wattun-linux-arm64
+              echo "Synced Official WatTunnel ARM64 (${WATTUN_VER})"
+            fi
+            WTP_ARM="https://github.com/JohnWatsoon/WatTunnel/releases/latest/download/wattun-wprobe-linux-arm64"
+            if curl -fsSL "$WTP_ARM" -o tmp_dl/wattun_arm/wattun-wprobe && [ -s tmp_dl/wattun_arm/wattun-wprobe ] && file tmp_dl/wattun_arm/wattun-wprobe | grep -qi ELF; then
+              install -m 755 tmp_dl/wattun_arm/wattun-wprobe bundle_arm64/bin/wattun-wprobe
+            fi
+          ) || echo "WatTunnel ARM64 fetch skipped"
+
           # 8. Package BOTH amd64 & arm64 bundles + generate bundle-manifest.json
           tar -czf dist/mcontrol-bundle-linux-amd64.tar.gz -C bundle bin
           tar -czf dist/mcontrol-bundle-linux-arm64.tar.gz -C bundle_arm64 bin
-          (cd dist && for f in mcontrol-bundle-linux-amd64.tar.gz mcontrol-bundle-linux-arm64.tar.gz bh-linux-amd64 bh-linux-arm64 xray-linux-amd64 xray-linux-arm64 curl-linux-amd64 curl-linux-arm64 unzip-linux-amd64 unzip-linux-arm64 rathole-linux-amd64 rathole-linux-arm64 gost-linux-amd64 gost-linux-arm64 mcontrol-apt-prereqs.sh; do
+          (cd dist && for f in mcontrol-bundle-linux-amd64.tar.gz mcontrol-bundle-linux-arm64.tar.gz bh-linux-amd64 bh-linux-arm64 xray-linux-amd64 xray-linux-arm64 curl-linux-amd64 curl-linux-arm64 unzip-linux-amd64 unzip-linux-arm64 rathole-linux-amd64 rathole-linux-arm64 gost-linux-amd64 gost-linux-arm64 wattun-linux-amd64 wattun-linux-arm64 mcontrol-apt-prereqs.sh; do
             [ -f "$f" ] && sha256sum "$f" > "${f}.sha256"
           done)
 
@@ -609,6 +648,7 @@ jobs:
                   "paqet": os.environ.get("PAQET_VER", ""),
                   "realm": os.environ.get("REALM_VER", ""),
                   "gost": os.environ.get("GOST_VER", ""),
+                  "wattun": os.environ.get("WATTUN_VER", ""),
                   "jq": os.environ.get("JQ_VER", ""),
                   "iperf3": os.environ.get("IPERF3_VER", ""),
                   "speedtest": "1.2.0",
@@ -632,13 +672,13 @@ jobs:
         run: |
           set -euo pipefail
           TITLE="MControl Auto-Synced Prereqs & Engines Bundle"
-          NOTES="Auto-synced from upstream repos (Backhaul ${{ needs.check-upstream.outputs.bh_ver }}, Xray ${{ needs.check-upstream.outputs.xray_ver }}, Rathole ${{ needs.check-upstream.outputs.rathole_ver }}, Paqet ${{ needs.check-upstream.outputs.paqet_ver }}, Realm ${{ needs.check-upstream.outputs.realm_ver }}, GOST ${{ needs.check-upstream.outputs.gost_ver }})."
+          NOTES="Auto-synced from upstream repos (Backhaul ${{ needs.check-upstream.outputs.bh_ver }}, Xray ${{ needs.check-upstream.outputs.xray_ver }}, Rathole ${{ needs.check-upstream.outputs.rathole_ver }}, Paqet ${{ needs.check-upstream.outputs.paqet_ver }}, Realm ${{ needs.check-upstream.outputs.realm_ver }}, GOST ${{ needs.check-upstream.outputs.gost_ver }}, WatTunnel ${{ needs.check-upstream.outputs.wattun_ver }})."
           if gh release view "bundle-latest" >/dev/null 2>&1; then
             gh release edit "bundle-latest" --title "$TITLE" --notes "$NOTES" --latest=false
           else
             gh release create "bundle-latest" --title "$TITLE" --notes "$NOTES" --latest=false
           fi
-          for f in dist/mcontrol-bundle-linux-amd64.tar.gz dist/mcontrol-bundle-linux-amd64.tar.gz.sha256 dist/mcontrol-bundle-linux-arm64.tar.gz dist/mcontrol-bundle-linux-arm64.tar.gz.sha256 dist/bh-linux-amd64 dist/bh-linux-amd64.sha256 dist/bh-linux-arm64 dist/bh-linux-arm64.sha256 dist/xray-linux-amd64 dist/xray-linux-amd64.sha256 dist/xray-linux-arm64 dist/xray-linux-arm64.sha256 dist/curl-linux-amd64 dist/curl-linux-amd64.sha256 dist/curl-linux-arm64 dist/curl-linux-arm64.sha256 dist/unzip-linux-amd64 dist/unzip-linux-amd64.sha256 dist/unzip-linux-arm64 dist/unzip-linux-arm64.sha256 dist/rathole-linux-amd64 dist/rathole-linux-amd64.sha256 dist/rathole-linux-arm64 dist/rathole-linux-arm64.sha256 dist/gost-linux-amd64 dist/gost-linux-amd64.sha256 dist/gost-linux-arm64 dist/gost-linux-arm64.sha256 dist/mcontrol-apt-prereqs.sh dist/mcontrol-apt-prereqs.sh.sha256 dist/bundle-manifest.json; do
+          for f in dist/mcontrol-bundle-linux-amd64.tar.gz dist/mcontrol-bundle-linux-amd64.tar.gz.sha256 dist/mcontrol-bundle-linux-arm64.tar.gz dist/mcontrol-bundle-linux-arm64.tar.gz.sha256 dist/bh-linux-amd64 dist/bh-linux-amd64.sha256 dist/bh-linux-arm64 dist/bh-linux-arm64.sha256 dist/xray-linux-amd64 dist/xray-linux-amd64.sha256 dist/xray-linux-arm64 dist/xray-linux-arm64.sha256 dist/curl-linux-amd64 dist/curl-linux-amd64.sha256 dist/curl-linux-arm64 dist/curl-linux-arm64.sha256 dist/unzip-linux-amd64 dist/unzip-linux-amd64.sha256 dist/unzip-linux-arm64 dist/unzip-linux-arm64.sha256 dist/rathole-linux-amd64 dist/rathole-linux-amd64.sha256 dist/rathole-linux-arm64 dist/rathole-linux-arm64.sha256 dist/gost-linux-amd64 dist/gost-linux-amd64.sha256 dist/gost-linux-arm64 dist/gost-linux-arm64.sha256 dist/wattun-linux-amd64 dist/wattun-linux-amd64.sha256 dist/wattun-linux-arm64 dist/wattun-linux-arm64.sha256 dist/mcontrol-apt-prereqs.sh dist/mcontrol-apt-prereqs.sh.sha256 dist/bundle-manifest.json; do
             [ -f "$f" ] || continue
             ok=0
             for attempt in 1 2 3; do
@@ -683,7 +723,7 @@ jobs:
             return 1
           }
           echo "Auto-syncing prereqs bundle, Xray Core & manifest to ${EP}/${PP_BUCKET}/MControl/ ..."
-          for f in mcontrol-bundle-linux-amd64.tar.gz mcontrol-bundle-linux-amd64.tar.gz.sha256 mcontrol-bundle-linux-arm64.tar.gz mcontrol-bundle-linux-arm64.tar.gz.sha256 bh-linux-amd64 bh-linux-amd64.sha256 bh-linux-arm64 bh-linux-arm64.sha256 xray-linux-amd64 xray-linux-amd64.sha256 xray-linux-arm64 xray-linux-arm64.sha256 curl-linux-amd64 curl-linux-amd64.sha256 curl-linux-arm64 curl-linux-arm64.sha256 unzip-linux-amd64 unzip-linux-amd64.sha256 unzip-linux-arm64 unzip-linux-arm64.sha256 rathole-linux-amd64 rathole-linux-amd64.sha256 rathole-linux-arm64 rathole-linux-arm64.sha256 gost-linux-amd64 gost-linux-amd64.sha256 gost-linux-arm64 gost-linux-arm64.sha256 mcontrol-apt-prereqs.sh mcontrol-apt-prereqs.sh.sha256 bundle-manifest.json; do
+          for f in mcontrol-bundle-linux-amd64.tar.gz mcontrol-bundle-linux-amd64.tar.gz.sha256 mcontrol-bundle-linux-arm64.tar.gz mcontrol-bundle-linux-arm64.tar.gz.sha256 bh-linux-amd64 bh-linux-amd64.sha256 bh-linux-arm64 bh-linux-arm64.sha256 xray-linux-amd64 xray-linux-amd64.sha256 xray-linux-arm64 xray-linux-arm64.sha256 curl-linux-amd64 curl-linux-amd64.sha256 curl-linux-arm64 curl-linux-arm64.sha256 unzip-linux-amd64 unzip-linux-amd64.sha256 unzip-linux-arm64 unzip-linux-arm64.sha256 rathole-linux-amd64 rathole-linux-amd64.sha256 rathole-linux-arm64 rathole-linux-arm64.sha256 gost-linux-amd64 gost-linux-amd64.sha256 gost-linux-arm64 gost-linux-arm64.sha256 wattun-linux-amd64 wattun-linux-amd64.sha256 wattun-linux-arm64 wattun-linux-arm64.sha256 mcontrol-apt-prereqs.sh mcontrol-apt-prereqs.sh.sha256 bundle-manifest.json; do
             [ -f "dist/${f}" ] || continue
             cp_retry "dist/${f}" "s3://${PP_BUCKET}/MControl/${f}"
           done

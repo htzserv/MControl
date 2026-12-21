@@ -312,6 +312,7 @@ button, input, select, textarea { font-family: inherit; color: inherit; }
 .eng-backhaul { color: #fb923c; border-color: rgba(251,146,60,.45); background: rgba(251,146,60,.13); }
 .eng-rathole  { color: #f43f5e; border-color: rgba(244,63,94,.45); background: rgba(244,63,94,.13); }
 .eng-gost     { color: #a855f7; border-color: rgba(168,85,247,.48); background: rgba(168,85,247,.14); }
+.eng-wattun   { color: #14b8a6; border-color: rgba(20,184,166,.48); background: rgba(20,184,166,.14); }
 .eng-paqet    { color: #facc15; border-color: rgba(250,204,21,.45); background: rgba(250,204,21,.13); }
 .eng-gre      { color: #38bdf8; border-color: rgba(56,189,248,.45); background: rgba(56,189,248,.13); }
 .eng-ip6gre   { color: #22d3ee; border-color: rgba(34,211,238,.45); background: rgba(34,211,238,.13); }
@@ -1273,6 +1274,7 @@ body.light .wa-err-box { color: #be123c; background: rgba(225, 29, 72, 0.1); }
           <option value="backhaul">Backhaul</option>
           <option value="rathole">Rathole</option>
           <option value="gost">GOST v3</option>
+            <option value="wattun">WatTunnel (Anti-DPI)</option>
           <option value="paqet">Paqet</option>
           <option value="gre">GRE</option>
           <option value="ip6gre">IP6GRE</option>
@@ -2294,7 +2296,7 @@ async function waRefreshTunnelPings() {
 }
 function waEngColor(eng) {
   const e = String(eng || '').toLowerCase();
-  const map = { backhaul: '#fb923c', rathole: '#f43f5e', gost: '#a855f7', paqet: '#facc15', gre: '#38bdf8', ip6gre: '#22d3ee', vxlan: '#ec4899', wireguard: '#10b981' };
+  const map = { backhaul: '#fb923c', rathole: '#f43f5e', gost: '#a855f7', wattun: '#14b8a6', paqet: '#facc15', gre: '#38bdf8', ip6gre: '#22d3ee', vxlan: '#ec4899', wireguard: '#10b981' };
   return map[e] || '#38bdf8';
 }
 function waRenderTunnels() {
@@ -2434,6 +2436,7 @@ function waOnTunEngChange() {
     backhaul: [['tcpmux','TCPMUX'],['tlsmux','TLSMUX'],['tls','TLS'],['tcp','TCP'],['wsmux','WSMUX'],['wssmux','WSSMUX'],['ws','WS'],['wss','WSS'],['xhttpmux','XHTTPMUX'],['xhttpsmux','XHTTPSMUX'],['realitymux','REALITYMUX'],['grpcmux','GRPCMUX'],['kcpmux','KCPMUX'],['quicmux','QUICMUX'],['obfsmux','OBFSMUX'],['failover','Failover'],['udp','UDP']],
     rathole: [['tcp','TCP'],['tls','TLS'],['noise','Noise'],['websocket','WebSocket']],
     gost: [['tls','TLS (Fast)'],['wss','WSS'],['mtls','mTLS'],['mwss','mWSS'],['grpc','gRPC'],['quic','QUIC']],
+    wattun: [['tcp','TCP ★'],['tls','TLS ★'],['wss','WSS ★'],['udp-dns','UDP-DNS ★'],['udp-hop','UDP-HOP'],['icmp','ICMP ★'],['tcp-rev','TCP-REV'],['tls-rev','TLS-REV'],['wss-rev','WSS-REV'],['udp','UDP'],['h2','H2'],['grpc','gRPC'],['ptcp','PTCP'],['spray','SPRAY'],['icmp+tcp','ICMP+TCP Bond']],
     paqet: [['kcp','KCP']]
   };
   const opts = map[eng] || [['raw','RAW']];

@@ -211,7 +211,7 @@ func (h *Handler) handleServerReplaceLiveStart(w http.ResponseWriter, r *http.Re
 				if !req.DeleteTunnels || req.RebuildTunnels {
 					engLow := strings.ToLower(strings.TrimSpace(tu.Engine))
 					switch engLow {
-					case "backhaul", "rathole", "gost", "paqet":
+					case "backhaul", "rathole", "gost", "paqet", "wattun":
 						if !neededEngSet[engLow] {
 							neededEngSet[engLow] = true
 							neededEngines = append(neededEngines, engLow)
@@ -834,7 +834,7 @@ func (h *Handler) executeServerReplaceLiveJob(
 				iranCmd, forCmd := buildTunnelDeployScripts(&tu, iranSrv, forSrv, portList, h.panelInstanceID())
 
 				var resIran, resFor sshclient.Result
-				if tu.Engine == "gost" || tu.Engine == "paqet" {
+				if tu.Engine == "gost" || tu.Engine == "paqet" || (tu.Engine == "wattun" && !wattunIsReverse(&tu)) {
 					resFor = h.runOnServer(forSrv, forCmd, 60*time.Second)
 					if resFor.Err == nil {
 						resIran = h.runOnServer(iranSrv, iranCmd, 60*time.Second)

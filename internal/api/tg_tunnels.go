@@ -603,7 +603,7 @@ func (h *Handler) handleTGEditTunnelPortsText(token string, chatID, userMsgID, m
 	_ = h.store.UpdateTunnelFull(t)
 	iranCmd, forCmd := buildTunnelDeployScripts(t, iranSrv, forSrv, pList, h.panelInstanceID())
 	var rI, rF sshclient.Result
-	if strings.EqualFold(t.Engine, "gost") {
+	if strings.EqualFold(t.Engine, "gost") || strings.EqualFold(t.Engine, "wattun") {
 		rF = h.runOnServer(forSrv, forCmd, 35*time.Second)
 		rI = h.runOnServer(iranSrv, iranCmd, 35*time.Second)
 	} else {
@@ -749,8 +749,11 @@ func (h *Handler) tgRenderTunnelWizardPage(token string, chatID, msgID int64, wi
 				tgBtn("GOST v3", "mc:tw:eng:gost"),
 			},
 			{
-				tgBtn("Kernel (GRE/WG/VXLAN)", "mc:tw:eng:kernel"),
+				tgBtn("WatTunnel (Anti-DPI)", "mc:tw:eng:wattun"),
 				tgBtn("Paqet (KCP)", "mc:tw:eng:paqet"),
+			},
+			{
+				tgBtn("Kernel (GRE/WG/VXLAN)", "mc:tw:eng:kernel"),
 			},
 			{
 				tgBtn(tgT(cfg, "‹ مرحله قبل", "‹ Back"), "mc:tw:back:foreign"),
@@ -789,6 +792,12 @@ func (h *Handler) tgRenderTunnelWizardPage(token string, chatID, msgID int64, wi
 			kb = [][]map[string]string{
 				{tgBtn("mTLS", "mc:tw:tr:mtls"), tgBtn("mWSS", "mc:tw:tr:mwss")},
 				{tgBtn("TLS", "mc:tw:tr:tls"), tgBtn("gRPC", "mc:tw:tr:grpc")},
+			}
+		case "wattun":
+			kb = [][]map[string]string{
+				{tgBtn("TCP", "mc:tw:tr:tcp"), tgBtn("TLS", "mc:tw:tr:tls")},
+				{tgBtn("WSS", "mc:tw:tr:wss"), tgBtn("UDP-DNS", "mc:tw:tr:udp-dns")},
+				{tgBtn("ICMP", "mc:tw:tr:icmp"), tgBtn("TCP-REV", "mc:tw:tr:tcp-rev")},
 			}
 		case "kernel":
 			kb = [][]map[string]string{
@@ -976,7 +985,7 @@ func (h *Handler) deployTunnelFromTGv2(token string, chatID, msgID int64, wiz *t
 	iranScript, forScript := buildTunnelDeployScripts(tun, iranSrv, forSrv, portList, h.panelInstanceID())
 
 	var rIran, rFor sshclient.Result
-	if strings.EqualFold(tun.Engine, "gost") {
+	if strings.EqualFold(tun.Engine, "gost") || strings.EqualFold(tun.Engine, "wattun") {
 		rFor = h.runOnServer(forSrv, forScript, 40*time.Second)
 		rIran = h.runOnServer(iranSrv, iranScript, 40*time.Second)
 	} else {

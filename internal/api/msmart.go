@@ -1220,6 +1220,11 @@ func (h *Handler) handleBenchmarkStart(w http.ResponseWriter, r *http.Request) {
 			{Engine: "gost", Transport: "tls", IPMode: "v4", Underlay: "ip", Label: "GOST TLS"},
 			{Engine: "gost", Transport: "wss", IPMode: "v4", Underlay: "ip", Label: "GOST WSS"},
 			{Engine: "gost", Transport: "mtls", IPMode: "v4", Underlay: "ip", Label: "GOST mTLS"},
+			{Engine: "wattun", Transport: "tcp", IPMode: "v4", Underlay: "ip", Label: "WatTunnel TCP"},
+			{Engine: "wattun", Transport: "tls", IPMode: "v4", Underlay: "ip", Label: "WatTunnel TLS"},
+			{Engine: "wattun", Transport: "wss", IPMode: "v4", Underlay: "ip", Label: "WatTunnel WSS"},
+			{Engine: "wattun", Transport: "udp-dns", IPMode: "v4", Underlay: "ip", Label: "WatTunnel UDP-DNS"},
+			{Engine: "wattun", Transport: "icmp", IPMode: "v4", Underlay: "ip", Label: "WatTunnel ICMP"},
 			{Engine: "gre", Transport: "raw", IPMode: "v4", Underlay: "ip", Label: "GRE 4-to-4"},
 			{Engine: "wireguard", Transport: "raw", IPMode: "v4", Underlay: "ip", Label: "WireGuard"},
 		}
@@ -1593,10 +1598,15 @@ echo "SINK_ERR=$(tail -n 2 %[1]s/sink.log 2>/dev/null | tr '\n' ' ')"
 			}
 			iranDeploy, forDeploy := buildTunnelDeployScripts(tun, iran, foreign, []int{candDataPort})
 			fwOpen := benchFwOpenScript(candCtrlPort, fwTag, true)
-			if c.Engine == "gost" {
+			if c.Engine == "gost" || (c.Engine == "wattun" && wattunBaseNeedsForeignFirst(c.Transport)) {
 				rF = h.runOnServer(foreign, benchBasePrep+fwOpen+forDeploy, 35*time.Second)
 				if rF.Err == nil {
 					rI = h.runOnServer(iran, benchBasePrep+fwOpen+iranDeploy, 35*time.Second)
+				}
+			} else if c.Engine == "wattun" {
+				rI = h.runOnServer(iran, benchBasePrep+fwOpen+iranDeploy, 35*time.Second)
+				if rI.Err == nil {
+					rF = h.runOnServer(foreign, benchBasePrep+fwOpen+forDeploy, 35*time.Second)
 				}
 			} else {
 				var wg sync.WaitGroup
