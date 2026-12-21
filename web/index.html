@@ -15227,32 +15227,32 @@ body:not(.tp-srv-noanim).tp-srv-grid #tab-servers .srv-row-wrap.srv-anim-close {
 
 
 
-/* ═════════ v1.1.0.0 SETTINGS LEFT COLLAPSIBLE GROUPED SIDEBAR (TEST NOC STYLE) ═════════ */
+/* ═════════ v1.1.0.0 SETTINGS LEFT COLLAPSIBLE GROUPED SIDEBAR (COMPACT & START-ALIGNED) ═════════ */
 #settings-shell {
   width: 100% !important;
-  max-width: 1240px !important;
+  max-width: 1220px !important;
   margin: 0 auto !important;
 }
 .set-layout {
   display: flex;
   flex-direction: row;
   align-items: flex-start;
-  gap: 18px;
+  gap: 16px;
   width: 100%;
   direction: ltr;
 }
 .set-rail {
-  width: 256px;
-  min-width: 256px;
+  width: 214px;
+  min-width: 214px;
   flex-shrink: 0;
   position: sticky;
-  top: 76px;
+  top: 74px;
   display: flex;
   flex-direction: column;
-  gap: 9px;
-  max-height: calc(100vh - 96px);
+  gap: 6px;
+  max-height: calc(100vh - 92px);
   overflow-y: auto;
-  padding-bottom: 12px;
+  padding-bottom: 10px;
   scrollbar-width: thin;
   transition: width .2s cubic-bezier(.22,1,.36,1), min-width .2s cubic-bezier(.22,1,.36,1);
 }
@@ -15260,32 +15260,32 @@ body:not(.tp-srv-noanim).tp-srv-grid #tab-servers .srv-row-wrap.srv-anim-close {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
-  padding: 8px 10px;
-  border-radius: 12px;
+  gap: 6px;
+  padding: 6px 8px;
+  border-radius: 10px;
   background: var(--surface);
   border: 1px solid var(--border);
 }
 .set-rail-brand {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
-  font-size: .8rem;
+  gap: 6px;
+  font-size: .74rem;
   font-weight: 800;
   color: var(--text);
   overflow: hidden;
   white-space: nowrap;
 }
 .set-rail-brand svg {
-  width: 16px;
-  height: 16px;
+  width: 14px;
+  height: 14px;
   color: var(--accent);
   flex-shrink: 0;
 }
 .set-rail-tog {
-  width: 28px;
-  height: 28px;
-  border-radius: 8px;
+  width: 24px;
+  height: 24px;
+  border-radius: 7px;
   border: 1px solid var(--border);
   background: var(--row);
   color: var(--muted);
@@ -15305,8 +15305,8 @@ body:not(.tp-srv-noanim).tp-srv-grid #tab-servers .srv-row-wrap.srv-anim-close {
 .set-grp {
   background: var(--surface);
   border: 1px solid var(--border);
-  border-radius: 13px;
-  padding: 6px;
+  border-radius: 11px;
+  padding: 4px 5px;
   transition: border-color .18s ease;
 }
 .set-grp.has-active {
@@ -15317,13 +15317,13 @@ body:not(.tp-srv-noanim).tp-srv-grid #tab-servers .srv-row-wrap.srv-anim-close {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
-  padding: 7px 9px;
+  gap: 6px;
+  padding: 5px 6px;
   border: 0;
-  border-radius: 9px;
+  border-radius: 7px;
   background: transparent;
   color: var(--muted);
-  font-size: .74rem;
+  font-size: .69rem;
   font-weight: 800;
   cursor: pointer;
   text-align: start;
@@ -15339,7 +15339,7 @@ body:not(.tp-srv-noanim).tp-srv-grid #tab-servers .srv-row-wrap.srv-anim-close {
 .set-grp-hl {
   display: inline-flex;
   align-items: center;
-  gap: 7px;
+  gap: 6px;
   min-width: 0;
 }
 .set-grp-hl span {
@@ -15350,22 +15350,23 @@ body:not(.tp-srv-noanim).tp-srv-grid #tab-servers .srv-row-wrap.srv-anim-close {
 .set-grp-hr {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
+  gap: 4px;
   flex-shrink: 0;
 }
 .set-grp-cnt {
   font-family: var(--ff-m);
-  font-size: .64rem;
+  font-size: .6rem;
   font-weight: 700;
-  padding: 1px 6px;
+  padding: 0 5px;
+  line-height: 1.5;
   border-radius: 999px;
   background: var(--row);
   border: 1px solid var(--border);
   color: var(--muted);
 }
 .set-grp-chev {
-  width: 14px;
-  height: 14px;
+  width: 12px;
+  height: 12px;
   color: var(--muted);
   transition: transform .18s ease;
 }
@@ -15375,57 +15376,65 @@ body:not(.tp-srv-noanim).tp-srv-grid #tab-servers .srv-row-wrap.srv-anim-close {
 .set-grp-body {
   display: flex;
   flex-direction: column;
-  gap: 3px;
-  padding-top: 4px;
+  gap: 2px;
+  padding-top: 3px;
 }
 .set-grp:not(.open) .set-grp-body {
   display: none;
 }
-.set-nav-item {
-  width: 100%;
-  display: flex;
-  align-items: center;
-  gap: 9px;
-  padding: 8px 10px;
-  border-radius: 9px;
-  border: 1px solid transparent;
-  background: transparent;
-  color: var(--muted);
-  font-size: .79rem;
-  font-weight: 600;
+/* Override global .sub-tab !important centering so sidebar items are strictly compact & start-aligned */
+#set-rail .set-nav-item,
+#set-rail .set-nav-item.sub-tab {
+  display: flex !important;
+  flex: none !important;
+  width: 100% !important;
+  align-items: center !important;
+  justify-content: flex-start !important;
+  text-align: start !important;
+  gap: 7px !important;
+  padding: 5px 8px !important;
+  border-radius: 7px !important;
+  border: 1px solid transparent !important;
+  background: transparent !important;
+  color: var(--muted) !important;
+  font-size: .73rem !important;
+  font-weight: 600 !important;
+  line-height: 1.3 !important;
   cursor: pointer;
-  text-align: start;
+  box-shadow: none !important;
   transition: background .14s ease, color .14s ease, border-color .14s ease;
 }
-.set-nav-item svg {
-  width: 15px;
-  height: 15px;
+#set-rail .set-nav-item svg {
+  width: 13px;
+  height: 13px;
   flex-shrink: 0;
-  opacity: .84;
+  opacity: .8;
 }
-.set-nav-item span {
+#set-rail .set-nav-item span {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.set-nav-item:hover {
-  background: var(--row);
-  color: var(--text);
+#set-rail .set-nav-item:hover {
+  background: var(--row) !important;
+  color: var(--text) !important;
+  border-color: transparent !important;
 }
-.set-nav-item.active {
-  background: color-mix(in srgb, var(--accent) 16%, var(--surface));
-  color: var(--accent);
-  border-color: color-mix(in srgb, var(--accent) 44%, var(--border));
-  font-weight: 700;
+#set-rail .set-nav-item.active,
+#set-rail .set-nav-item.sub-tab.active {
+  background: color-mix(in srgb, var(--accent) 16%, var(--surface)) !important;
+  color: var(--accent) !important;
+  border-color: color-mix(in srgb, var(--accent) 44%, var(--border)) !important;
+  font-weight: 700 !important;
 }
-.set-nav-item.active svg {
+#set-rail .set-nav-item.active svg {
   opacity: 1;
   color: var(--accent);
 }
 /* Collapsed compact icon rail */
 .set-layout.is-rail-compact .set-rail {
-  width: 58px;
-  min-width: 58px;
+  width: 50px;
+  min-width: 50px;
 }
 .set-layout.is-rail-compact .set-rail-brand,
 .set-layout.is-rail-compact .set-grp-h,
@@ -15434,22 +15443,23 @@ body:not(.tp-srv-noanim).tp-srv-grid #tab-servers .srv-row-wrap.srv-anim-close {
 }
 .set-layout.is-rail-compact .set-rail-top {
   justify-content: center;
-  padding: 6px;
+  padding: 5px;
 }
 .set-layout.is-rail-compact .set-rail-tog svg {
   transform: rotate(180deg);
 }
 .set-layout.is-rail-compact .set-grp {
-  padding: 5px 4px;
+  padding: 4px 3px;
 }
 .set-layout.is-rail-compact .set-grp-body {
   display: flex !important;
   padding-top: 0;
   align-items: center;
 }
-.set-layout.is-rail-compact .set-nav-item {
-  justify-content: center;
-  padding: 8px 0;
+.set-layout.is-rail-compact #set-rail .set-nav-item,
+.set-layout.is-rail-compact #set-rail .set-nav-item.sub-tab {
+  justify-content: center !important;
+  padding: 6px 0 !important;
 }
 .set-stage {
   flex: 1 1 auto;
@@ -15463,13 +15473,24 @@ body[dir="rtl"] .set-nav-item,
 body[dir="rtl"] .set-rail-brand {
   direction: rtl;
 }
-.sub-pane.has-focus > .card[data-set-sec]:not(.is-set-focused) {
+/* Never stack Settings cards side-by-side 2-by-2; show ONLY the focused section card cleanly */
+#settings-shell .settings-clean-grid {
+  display: flex !important;
+  flex-direction: column !important;
+  grid-template-columns: none !important;
+  gap: 14px !important;
+  width: 100% !important;
+}
+#settings-shell .sub-pane.has-focus .card[data-set-sec]:not(.is-set-focused) {
+  display: none !important;
+}
+#settings-shell .sub-pane.has-focus .settings-clean-grid:not(:has(.card.is-set-focused)) {
   display: none !important;
 }
 @media (max-width: 900px) {
   .set-layout {
     flex-direction: column;
-    gap: 12px;
+    gap: 10px;
   }
   .set-rail,
   .set-layout.is-rail-compact .set-rail {
@@ -15488,14 +15509,15 @@ body[dir="rtl"] .set-rail-brand {
   .set-layout.is-rail-compact .set-grp:not(.open) .set-grp-body {
     display: none !important;
   }
-  .set-layout.is-rail-compact .set-nav-item {
-    justify-content: flex-start;
-    padding: 8px 10px;
+  .set-layout.is-rail-compact #set-rail .set-nav-item,
+  .set-layout.is-rail-compact #set-rail .set-nav-item.sub-tab {
+    justify-content: flex-start !important;
+    padding: 5px 8px !important;
   }
   .set-grp-body {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 4px;
+    gap: 3px;
   }
 }
 
@@ -18782,13 +18804,15 @@ body[dir="rtl"] .ncm-switch.on::after {
             <div class="set-grp open has-active" data-sgrp="system">
               <button type="button" class="set-grp-h" onclick="toggleSettingsGroup('system')">
                 <span class="set-grp-hl"><span data-sl="g_sys">System &amp; Access</span></span>
-                <span class="set-grp-hr"><span class="set-grp-cnt">5</span><svg class="set-grp-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg></span>
+                <span class="set-grp-hr"><span class="set-grp-cnt">7</span><svg class="set-grp-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg></span>
               </button>
               <div class="set-grp-body">
-                <button type="button" class="set-nav-item sub-tab active" id="stab-general" data-pane="general" data-focus="core" onclick="switchSubTab('general', this, 'core')" title="Interface &amp; Address"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/></svg><span data-sl="i_core">Interface &amp; Address</span></button>
-                <button type="button" class="set-nav-item sub-tab" data-pane="general" data-focus="ssl" onclick="switchSubTab('general', this, 'ssl')" title="Domain SSL &amp; HTTPS"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg><span data-sl="i_ssl">Domain SSL &amp; HTTPS</span></button>
+                <button type="button" class="set-nav-item sub-tab active" id="stab-general" data-pane="general" data-focus="uimode" onclick="switchSubTab('general', this, 'uimode')" title="Interface Mode"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/></svg><span data-sl="i_uimode">Interface Mode</span></button>
+                <button type="button" class="set-nav-item sub-tab" data-pane="general" data-focus="addr" onclick="switchSubTab('general', this, 'addr')" title="Address &amp; Port"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg><span data-sl="i_addr">Address &amp; Port</span></button>
+                <button type="button" class="set-nav-item sub-tab" data-pane="general" data-focus="ssl" onclick="switchSubTab('general', this, 'ssl')" title="Domain SSL"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg><span data-sl="i_ssl">Domain SSL</span></button>
                 <button type="button" class="set-nav-item sub-tab" data-pane="general" data-focus="security" onclick="switchSubTab('general', this, 'security')" title="Security &amp; 2FA"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg><span data-sl="i_sec">Security &amp; 2FA</span></button>
-                <button type="button" class="set-nav-item sub-tab" data-pane="general" data-focus="sources" onclick="switchSubTab('general', this, 'sources')" title="Engines &amp; Cache"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m7.5 4.27 9 5.15"/><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><polyline points="3.27 6.96 12 12.01 20.73 6.96"/><line x1="12" y1="22.08" x2="12" y2="12"/></svg><span data-sl="i_src">Engines &amp; Cache</span></button>
+                <button type="button" class="set-nav-item sub-tab" data-pane="general" data-focus="sources" onclick="switchSubTab('general', this, 'sources')" title="Sources &amp; Updates"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg><span data-sl="i_src">Sources &amp; Updates</span></button>
+                <button type="button" class="set-nav-item sub-tab" data-pane="general" data-focus="cache" onclick="switchSubTab('general', this, 'cache')" title="Local Cache"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m7.5 4.27 9 5.15"/><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><polyline points="3.27 6.96 12 12.01 20.73 6.96"/><line x1="12" y1="22.08" x2="12" y2="12"/></svg><span data-sl="i_cache">Local Cache</span></button>
                 <button type="button" class="set-nav-item sub-tab" data-pane="general" data-focus="logs" onclick="switchSubTab('general', this, 'logs')" title="Live Logs"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/></svg><span data-sl="i_logs">Live Logs</span></button>
               </div>
             </div>
@@ -18820,14 +18844,15 @@ body[dir="rtl"] .ncm-switch.on::after {
             <div class="set-grp" data-sgrp="ops">
               <button type="button" class="set-grp-h" onclick="toggleSettingsGroup('ops')">
                 <span class="set-grp-hl"><span data-sl="g_ops">Automation &amp; Ops</span></span>
-                <span class="set-grp-hr"><span class="set-grp-cnt">5</span><svg class="set-grp-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg></span>
+                <span class="set-grp-hr"><span class="set-grp-cnt">6</span><svg class="set-grp-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg></span>
               </button>
               <div class="set-grp-body">
                 <button type="button" class="set-nav-item sub-tab" id="stab-ops" data-pane="ops" data-focus="cron" onclick="switchSubTab('ops', this, 'cron')" title="Scheduler / Cron"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg><span data-sl="i_cron">Scheduler / Cron</span></button>
                 <button type="button" class="set-nav-item sub-tab" data-pane="ops" data-focus="alerts" onclick="switchSubTab('ops', this, 'alerts')" title="Threshold Alerts"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg><span data-sl="i_alerts">Threshold Alerts</span></button>
-                <button type="button" class="set-nav-item sub-tab" data-pane="ops" data-focus="rbac" onclick="switchSubTab('ops', this, 'rbac')" title="Viewer RBAC &amp; Audit"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg><span data-sl="i_rbac">Viewer RBAC &amp; Audit</span></button>
+                <button type="button" class="set-nav-item sub-tab" data-pane="ops" data-focus="rbac" onclick="switchSubTab('ops', this, 'rbac')" title="Viewer RBAC"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg><span data-sl="i_rbac">Viewer RBAC</span></button>
+                <button type="button" class="set-nav-item sub-tab" data-pane="ops" data-focus="audit" onclick="switchSubTab('ops', this, 'audit')" title="Audit Log"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg><span data-sl="i_audit">Audit Log</span></button>
                 <button type="button" class="set-nav-item sub-tab" data-pane="ops" data-focus="vault" onclick="switchSubTab('ops', this, 'vault')" title="Script Vault"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg><span data-sl="i_vault">Script Vault</span></button>
-                <button type="button" class="set-nav-item sub-tab" data-pane="ops" data-focus="quota" onclick="switchSubTab('ops', this, 'quota')" title="Quota Guard &amp; Tags"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"/><line x1="7" y1="7" x2="7.01" y2="7"/></svg><span data-sl="i_quota">Quota Guard &amp; Tags</span></button>
+                <button type="button" class="set-nav-item sub-tab" data-pane="ops" data-focus="quota" onclick="switchSubTab('ops', this, 'quota')" title="Quota &amp; Tags"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"/><line x1="7" y1="7" x2="7.01" y2="7"/></svg><span data-sl="i_quota">Quota &amp; Tags</span></button>
               </div>
             </div>
 
@@ -18861,7 +18886,7 @@ body[dir="rtl"] .ncm-switch.on::after {
 
         <!-- 1. General & Security (Address/Port + Domain SSL + 2FA + Password) -->
         <div id="sub-general" class="sub-pane active">
-          <div class="card" id="adv-uimode-card" data-set-sec="core" style="margin-bottom:16px; border-color:color-mix(in srgb, var(--accent) 46%, var(--border)); background:linear-gradient(135deg, color-mix(in srgb, var(--accent) 10%, var(--surface)), var(--surface));">
+          <div class="card" id="adv-uimode-card" data-set-sec="uimode" style="margin-bottom:16px; border-color:color-mix(in srgb, var(--accent) 46%, var(--border)); background:linear-gradient(135deg, color-mix(in srgb, var(--accent) 10%, var(--surface)), var(--surface));">
             <div class="toolbar" style="margin-bottom:10px;">
               <div>
                 <h4 id="adv-um-title" style="margin:0 0 4px; color:var(--accent);"><span class="mc-vi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/></svg></span> Panel Interface Mode</h4>
@@ -18885,7 +18910,7 @@ body[dir="rtl"] .ncm-switch.on::after {
             </div>
           </div>
           <div class="settings-clean-grid">
-<div class="card" data-set-sec="core">
+<div class="card" data-set-sec="addr">
             <h4 style="color:var(--accent); margin-bottom:14px;" data-i18n="st_addr_title">Panel Address, Port &amp; Listen Domain</h4>
             <div class="kv" style="margin-bottom:14px;"><span data-i18n="set_path_port">Active web path / port</span><span id="set-path-port">---</span></div>
             <div class="field"><label>Panel Display Name</label><div class="flexw" style="flex-wrap:nowrap;"><input id="set-pname" placeholder="e.g. MControl Master"><button type="button" class="btn btn-ghost" onclick="savePanelNameFromSettings()">Save Name</button></div></div>
@@ -18989,7 +19014,7 @@ body[dir="rtl"] .ncm-switch.on::after {
 
                     
 
-<div class="card" data-set-sec="sources">
+<div class="card" data-set-sec="cache">
             <div class="toolbar" style="margin-bottom:10px;">
               <h4 style="color:var(--green);">Master Local Package Cache (Direct Distribution)</h4>
               <button class="btn btn-ghost btn-sm" onclick="loadMasterCache()">Refresh</button>
@@ -19630,7 +19655,7 @@ body[dir="rtl"] .ncm-switch.on::after {
             <button class="btn btn-sky btn-sm" onclick="saveViewerAccount()">Save Viewer Account</button>
           </div>
 
-          <div class="card" data-set-sec="rbac">
+          <div class="card" data-set-sec="audit">
             <div class="toolbar" style="margin-bottom:10px;">
               <h4 style="color:var(--accent);"><span class="mc-vi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg></span> Audit Log</h4>
               <button class="btn btn-ghost btn-sm" onclick="loadAuditLog()">Refresh</button>
@@ -29969,10 +29994,12 @@ function syncSettingsSidebarState() {
   const map = fa ? {
     hdr: 'تنظیمات',
     g_sys: 'سیستم و دسترسی',
-    i_core: 'رابط کاربری و آدرس',
+    i_uimode: 'حالت رابط کاربری',
+    i_addr: 'آدرس، پورت و مسیر',
     i_ssl: 'گواهی SSL و HTTPS',
     i_sec: 'امنیت، رمز و 2FA',
-    i_src: 'هسته‌ها و کش محلی',
+    i_src: 'منابع و آپدیت',
+    i_cache: 'کش محلی مستر',
     i_logs: 'لاگ زنده پنل',
     g_net: 'شبکه و سرویس‌ها',
     i_ob: 'اوتباند (Xray)',
@@ -29985,7 +30012,8 @@ function syncSettingsSidebarState() {
     g_ops: 'اتوماسیون و عملیات',
     i_cron: 'زمان‌بندی / کران',
     i_alerts: 'هشدارهای آستانه',
-    i_rbac: 'کاربر ناظر و ممیزی',
+    i_rbac: 'کاربر ناظر (RBAC)',
+    i_audit: 'لاگ ممیزی (Audit)',
     i_vault: 'خزانه اسکریپت‌ها',
     i_quota: 'سهمیه ترافیک و تگ‌ها',
     g_app: 'ظاهر و چیدمان',
@@ -29994,10 +30022,12 @@ function syncSettingsSidebarState() {
   } : {
     hdr: 'Settings',
     g_sys: 'System & Access',
-    i_core: 'Interface & Address',
-    i_ssl: 'Domain SSL & HTTPS',
+    i_uimode: 'Interface Mode',
+    i_addr: 'Address & Port',
+    i_ssl: 'Domain SSL',
     i_sec: 'Security & 2FA',
-    i_src: 'Engines & Cache',
+    i_src: 'Sources & Updates',
+    i_cache: 'Local Cache',
     i_logs: 'Live Logs',
     g_net: 'Network & Services',
     i_ob: 'Outbound (Xray)',
@@ -30010,7 +30040,8 @@ function syncSettingsSidebarState() {
     g_ops: 'Automation & Ops',
     i_cron: 'Scheduler / Cron',
     i_alerts: 'Threshold Alerts',
-    i_rbac: 'Viewer RBAC & Audit',
+    i_rbac: 'Viewer RBAC',
+    i_audit: 'Audit Log',
     i_vault: 'Script Vault',
     i_quota: 'Quota Guard & Tags',
     g_app: 'Appearance & Tabs',
