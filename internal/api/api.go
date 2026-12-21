@@ -82,6 +82,9 @@ type Handler struct {
 	monCacheMu       sync.RWMutex
 	monCacheJSON     []byte
 	monCacheAt       time.Time
+	cfCacheMu        sync.RWMutex
+	cfCacheJSON      []byte
+	cfCacheAt        time.Time
 	lic             *license.Client
 	licTunMu        sync.Mutex
 	binCacheMu      sync.Mutex

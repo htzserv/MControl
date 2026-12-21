@@ -107,6 +107,7 @@ func (h *Handler) loadCFConfig() cfConfig {
 }
 
 func (h *Handler) saveCFConfig(cfg cfConfig) {
+	defer h.invalidateCFStatusCache()
 	if b, err := json.Marshal(cfg); err == nil {
 		if enc, e2 := h.store.Encrypt(string(b)); e2 == nil {
 			_ = h.store.SetSetting("cloudflare_cfg_enc", enc)
@@ -158,10 +159,46 @@ func (h *Handler) loadCFCache() cfCache {
 	return c
 }
 
+func (h *Handler) invalidateCFStatusCache() {
+	h.cfCacheMu.Lock()
+	h.cfCacheJSON = nil
+	h.cfCacheAt = time.Time{}
+	h.cfCacheMu.Unlock()
+}
+
+func (h *Handler) buildCFStatusJSON() ([]byte, error) {
+	cfg := h.loadCFConfig()
+	masked := cfg
+	masked.APIToken = maskSecret(cfg.APIToken)
+	masked.APIKey = maskSecret(cfg.APIKey)
+	masked.ArvanAPIKey = maskSecret(cfg.ArvanAPIKey)
+	cache := h.loadCFCache()
+	matched, srvDomains := h.matchRecordsWithServers(cache.Records)
+	payload, err := json.Marshal(map[string]any{
+		"ok":              true,
+		"config":          masked,
+		"synced_at":       cache.SyncedAt,
+		"cf_synced_at":    cache.CFSyncedAt,
+		"arvan_synced_at": cache.ArvanSyncedAt,
+		"zones":           cache.Zones,
+		"records":         matched,
+		"server_domains":  srvDomains,
+	})
+	if err != nil {
+		return nil, err
+	}
+	h.cfCacheMu.Lock()
+	h.cfCacheJSON = payload
+	h.cfCacheAt = time.Now()
+	h.cfCacheMu.Unlock()
+	return payload, nil
+}
+
 func (h *Handler) saveCFCache(c cfCache) {
 	if b, err := json.Marshal(c); err == nil {
 		_ = h.store.SetSetting("cloudflare_cache_json", string(b))
 	}
+	h.invalidateCFStatusCache()
 }
 
 func (h *Handler) cfHTTPDo(method, urlStr string, cfg cfConfig, payload any) ([]byte, error) {
@@ -647,23 +684,27 @@ func (h *Handler) matchRecordsWithServers(records []cfDNSRecord) ([]cfDNSRecord,
 }
 
 func (h *Handler) handleCFStatus(w http.ResponseWriter, r *http.Request) {
-	cfg := h.loadCFConfig()
-	masked := cfg
-	masked.APIToken = maskSecret(cfg.APIToken)
-	masked.APIKey = maskSecret(cfg.APIKey)
-	masked.ArvanAPIKey = maskSecret(cfg.ArvanAPIKey)
-	cache := h.loadCFCache()
-	matched, srvDomains := h.matchRecordsWithServers(cache.Records)
-	writeJSON(w, http.StatusOK, map[string]any{
-		"ok":              true,
-		"config":          masked,
-		"synced_at":       cache.SyncedAt,
-		"cf_synced_at":    cache.CFSyncedAt,
-		"arvan_synced_at": cache.ArvanSyncedAt,
-		"zones":           cache.Zones,
-		"records":         matched,
-		"server_domains":  srvDomains,
-	})
+	force := r.URL.Query().Get("force") == "1"
+	if !force {
+		h.cfCacheMu.RLock()
+		cached := h.cfCacheJSON
+		age := time.Since(h.cfCacheAt)
+		h.cfCacheMu.RUnlock()
+		if len(cached) > 0 && age < 15*time.Second {
+			w.Header().Set("Content-Type", "application/json")
+			w.WriteHeader(http.StatusOK)
+			_, _ = w.Write(cached)
+			return
+		}
+	}
+	payload, err := h.buildCFStatusJSON()
+	if err != nil {
+		fail(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(http.StatusOK)
+	_, _ = w.Write(payload)
 }
 
 func (h *Handler) handleCFSave(w http.ResponseWriter, r *http.Request) {
@@ -1209,6 +1250,16 @@ func (h *Handler) handleCFBulkProxy(w http.ResponseWriter, r *http.Request) {
 
 func (h *Handler) StartCloudflareAutoSync() {
 	go func() {
+		time.Sleep(2 * time.Second)
+		_, _ = h.buildCFStatusJSON()
+		cache := h.loadCFCache()
+		for _, z := range cache.Zones {
+			if nm := strings.ToLower(strings.TrimSpace(z.Name)); nm != "" {
+				_ = h.lookupOneDomainExpiry(nm, false)
+			}
+		}
+	}()
+	go func() {
 		for {
 			time.Sleep(30 * time.Second)
 			if h.isStopped() {
@@ -1531,23 +1582,49 @@ func (h *Handler) handleCFDomainExpiry(w http.ResponseWriter, r *http.Request) {
 	}
 
 	outMap := map[string]domainExpiryInfo{}
-	var mu sync.Mutex
-	var wg sync.WaitGroup
-	sem := make(chan struct{}, 6)
-	for _, d := range domains {
-		dom := d
-		wg.Add(1)
-		sem <- struct{}{}
-		go func() {
-			defer wg.Done()
-			defer func() { <-sem }()
-			info := h.lookupOneDomainExpiry(dom, force)
-			mu.Lock()
-			outMap[dom] = info
-			mu.Unlock()
-		}()
+	if !force {
+		now := time.Now().Unix()
+		var missing []string
+		domExpCacheMu.RLock()
+		for _, d := range domains {
+			if cached, ok := domExpCache[d]; ok && (now-cached.CheckedAt) < 12*3600 {
+				outMap[d] = cached
+			} else {
+				missing = append(missing, d)
+			}
+		}
+		domExpCacheMu.RUnlock()
+		if len(missing) > 0 {
+			go func(doms []string) {
+				semBg := make(chan struct{}, 4)
+				for _, dom := range doms {
+					semBg <- struct{}{}
+					go func(dd string) {
+						defer func() { <-semBg }()
+						_ = h.lookupOneDomainExpiry(dd, false)
+					}(dom)
+				}
+			}(missing)
+		}
+	} else {
+		var mu sync.Mutex
+		var wg sync.WaitGroup
+		sem := make(chan struct{}, 6)
+		for _, d := range domains {
+			dom := d
+			wg.Add(1)
+			sem <- struct{}{}
+			go func() {
+				defer wg.Done()
+				defer func() { <-sem }()
+				info := h.lookupOneDomainExpiry(dom, true)
+				mu.Lock()
+				outMap[dom] = info
+				mu.Unlock()
+			}()
+		}
+		wg.Wait()
 	}
-	wg.Wait()
 
 	list := make([]domainExpiryInfo, 0, len(outMap))
 	for _, v := range outMap {
