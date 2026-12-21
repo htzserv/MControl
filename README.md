@@ -11,7 +11,7 @@
   </a>
 </p>
 
-<h1>⚡ MControl (v1.0.8)</h1>
+<h1>⚡ MControl (v1.1.0.0)</h1>
 
 <p>
   <b>Unified Multi-Server, Multi-Engine Tunnel, Cloud DNS, SSL &amp; Uptime Control Plane<br/>
@@ -54,7 +54,7 @@ User traffic flows directly from your Iran server to your Foreign server. You ca
 
 ## Key Features
 
-- **Multi-Engine Tunnels & Anti-Drop Tuning:** Deploy **Backhaul** (`tcpmux`, `tlsmux`, `tls`, `tcp`, `wsmux`, `wssmux`, `xhttpmux`, `xhttpsmux`, `realitymux`, `grpcmux`, `kcpmux`, `quicmux`, `obfsmux`, `failover`, `udp`), **Rathole** (static `musl` + `rustls` / `Noise` / `WebSocket` with PR #690 half-close fix), **GOST v3** (`tls`, `wss`, `mtls`, `mwss`, `grpc`, `quic`), **Paqet** (raw KCP), **GRE / IP6GRE / IPIP / VXLAN / WireGuard**, Multi-Hop 3-server chains, Virtual IP (`/30` vIP) load balancing, and `v1.0.7` right-sized `128 KB / 8 MB` kernel sysctl tuning, dynamic `GOMEMLIMIT`, server-first deploy/restart ordering, and `CLOSE_WAIT` leak detection.
+- **Multi-Engine Tunnels & Anti-Drop Tuning:** Deploy **Backhaul** (`tcpmux`, `tlsmux`, `tls`, `tcp`, `wsmux`, `wssmux`, `xhttpmux`, `xhttpsmux`, `realitymux`, `grpcmux`, `kcpmux`, `quicmux`, `obfsmux`, `failover`, `udp`), **Rathole** (static `musl` + `rustls` / `Noise` / `WebSocket` with PR #690 half-close fix), **WatTunnel** (`tls`, `wss`, `mtls`, `mwss`, `grpc`, `quic`), **Paqet** (raw KCP), **GRE / IP6GRE / IPIP / VXLAN / WireGuard**, Multi-Hop 3-server chains, Virtual IP (`/30` vIP) load balancing, and `v1.0.7` right-sized `128 KB / 8 MB` kernel sysctl tuning, dynamic `GOMEMLIMIT`, server-first deploy/restart ordering, and `CLOSE_WAIT` leak detection.
 - **Smart Tunnel & MSmart Benchmarker:** Measure bidirectional latency, jitter, packet loss, and real throughput across protocol candidates in under 60 seconds, then automatically deploy the top performer with **Auto-Switch Failover**.
 - **Tunnel Auto-Healer:** Continuously monitors tunnel liveness, verifies forwarded ports, restarts stalled endpoints in server-first order, and can fall back via MSmart while keeping the same user ports.
 - **Fleet Management & Instant Live IP Replace:** Auto-detect GeoIP roles and IPv6, communicate over the pinned TLS + stream-cipher **Peer Agent v4.1 (Veil)** (wiping SSH passwords after pairing), auto-adopt existing `mcontrol-tun-*` services, or replace a filtered server IP in seconds (updating scoped DNS `A` records, syncing Storage Box files, and rebuilding tunnels automatically).
@@ -100,7 +100,7 @@ bash <(curl -fsSL https://raw.githubusercontent.com/htzserv/MControl/main/instal
 
 ## Official Iran Mirror Infrastructure (`ParsPack S3`)
 
-Every Stable release, Rolling Beta build, and 6-hourly upstream Static Engines Bundle (`Backhaul`, `Xray Core`, `Rathole`, `Paqet`, `Realm`, `GOST v3`, `jq`, `iperf3`, `Speedtest`, `socat`, `curl`, `unzip`) is automatically mirrored with `.sha256` checksums to ParsPack S3:
+Every Stable release, Rolling Beta build, and 6-hourly upstream Static Engines Bundle (`Backhaul`, `WatTunnel`, `Xray Core`, `Rathole`, `Paqet`, `jq`, `iperf3`, `Speedtest`, `socat`, `curl`, `unzip`) is automatically mirrored with `.sha256` checksums to ParsPack S3:
 
 | Resource | URL |
 | --- | --- |

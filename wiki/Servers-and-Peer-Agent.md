@@ -26,9 +26,9 @@ Once paired, MControl communicates with managed servers over a pinned-TLS + stre
 
 ---
 
-## 6 Core Engines & Smart Prerequisite Handling
+## 5 Core Engines & Smart Prerequisite Handling
 
-MControl inspects and updates the **6 core tunnel engines** cleanly (`Backhaul`, `Xray Core`, `Rathole`, `Paqet`, `Realm`, `GOST v3`) from Mirror, GitHub, Master HTTP cache, or direct Peer/SSH chunked push.
+MControl inspects and updates the **5 core tunnel engines** cleanly (`Backhaul`, `WatTunnel`, `Xray Core`, `Rathole`, `Paqet`) and automatically purges legacy `GOST` / `Realm` binaries from Mirror, GitHub, Master HTTP cache, or direct Peer/SSH chunked push.
 
 System prerequisites (`curl`, `unzip`, `apt`, `jq`, `iperf3`, `Speedtest`):
 

@@ -947,7 +947,50 @@ func (h *Handler) probeAll() {
 }
 
 // StartAutoProbe refreshes every server periodically (default 30s, or on the interval chosen in Settings).
+
+// autoPurgeLegacyGostRealm runs once after panel startup to automatically remove deprecated gost & realm binaries from servers.
+func (h *Handler) autoPurgeLegacyGostRealm() {
+	if h.store.GetSetting("legacy_gost_realm_purged_v1") == "1" {
+		return
+	}
+	time.Sleep(12 * time.Second)
+	if h.isStopped() {
+		return
+	}
+	list, err := h.store.ListServers()
+	if err != nil || len(list) == 0 {
+		return
+	}
+	purgeCmd := `for svc in /etc/systemd/system/gost*.service /etc/systemd/system/realm*.service; do
+  [ -e "$svc" ] || continue
+  systemctl disable --now "$(basename "$svc")" >/dev/null 2>&1 || true
+  rm -f "$svc" 2>/dev/null || true
+done
+pkill -9 -x gost >/dev/null 2>&1 || true
+pkill -9 -x realm >/dev/null 2>&1 || true
+rm -f /usr/local/bin/gost /usr/bin/gost /usr/local/bin/realm /usr/bin/realm 2>/dev/null || true
+systemctl daemon-reload >/dev/null 2>&1 || true`
+	var wg sync.WaitGroup
+	sem := make(chan struct{}, 6)
+	for _, item := range list {
+		srv, serr := h.store.GetServerWithSecret(item.ID)
+		if serr != nil || srv == nil {
+			continue
+		}
+		wg.Add(1)
+		sem <- struct{}{}
+		go func(s *db.Server) {
+			defer wg.Done()
+			defer func() { <-sem }()
+			_ = h.runOnServer(s, purgeCmd, 15*time.Second)
+		}(srv)
+	}
+	wg.Wait()
+	_ = h.store.SetSetting("legacy_gost_realm_purged_v1", "1")
+}
+
 func (h *Handler) StartAutoProbe() {
+	go h.autoPurgeLegacyGostRealm()
 	go func() {
 		time.Sleep(5 * time.Second)
 		if h.isStopped() {

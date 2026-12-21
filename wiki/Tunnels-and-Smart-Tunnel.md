@@ -22,9 +22,9 @@ Smart Tunnel automates protocol selection between any Iran ⇄ Foreign pair:
 
 ---
 
-## MSmart Benchmarker, Auto-Healer & `v1.0.7` Stability
+## MSmart Benchmarker, Auto-Healer & `v1.1.0.0` Stability
 
 - **MSmart Benchmarker:** Side-by-side live comparison with **Balanced**, **Max Speed**, and **Low Ping** scoring presets.
 - **Auto-Healer:** Periodically checks active services and forwarded ports, restarts stalled nodes in server-first order (Iran first for reverse tunnels, Foreign first for forward tunnels), detects stale `CLOSE_WAIT` leaks, and can fall back via MSmart while keeping exact user ports.
-- **`v1.0.7` Buffer & Teardown Hardening:** Right-sized `128 KB / 8 MB` TCP sysctl defaults, dynamic `GOMEMLIMIT`, unified teardown (`systemd` stop + kill, `pkill`, interface/tunnel/XFRM/tc/`ip rule`/iptables cleanup), and concurrency locks so Watchdog/Auto-Healer never revive a deleted or replaced tunnel.
+- **`v1.1.0.0` Buffer & Teardown Hardening:** Right-sized `128 KB / 8 MB` TCP sysctl defaults, dynamic `GOMEMLIMIT`, unified teardown (`systemd` stop + kill, `pkill`, interface/tunnel/XFRM/tc/`ip rule`/iptables cleanup), and concurrency locks so Watchdog/Auto-Healer never revive a deleted or replaced tunnel.
 - **Full Mobile Web App Editing:** Edit engine, transport, IP mode, servers, control/forward ports, token, IP overrides, Virtual IPs, and optional 60s Commit-Confirmed rollback from `web/simple.html` as well as desktop UI.

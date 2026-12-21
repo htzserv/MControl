@@ -367,13 +367,37 @@ async function submitObUri() {
   await obSaveAndStart(true);
 }
 function openObSubModal() {
-  const subs = TX.outbound.subs || [];
-  openModal('Subscriptions', `
-    <div style="display:grid; grid-template-columns:1fr 2fr auto; gap:8px; margin-bottom:12px;">
+  const ob = TX.outbound || {};
+  const subs = ob.subs || [];
+  openModal(isFa() ? 'سابسکریپشن‌های اوتباند' : 'Subscriptions', `
+    <div style="display:grid; grid-template-columns:1fr 2fr auto; gap:8px; margin-bottom:10px;">
       <input id="obs-n" class="tx-inp" placeholder="Name"><input id="obs-u" class="tx-inp mono" placeholder="https://...">
       <button type="button" class="tx-btn sm pri" onclick="fetchObSub()">+ Fetch</button>
     </div>
+    <div class="tx-between" style="padding:8px 10px; margin-bottom:10px; border-radius:10px; background:var(--well); border:1px solid var(--border); gap:8px; flex-wrap:wrap;">
+      <label class="tx-check-row" style="margin:0; padding:0; border:none; background:none;"><span>🔄 ${isFa() ? 'سینک خودکار' : 'Auto-Sync'}</span><input type="checkbox" id="obs-as" ${ob.sub_auto_sync ? 'checked' : ''} onchange="saveTxObSubAutoSync()"></label>
+      <div class="tx-row" style="gap:6px;">
+        <select id="obs-min" class="tx-sel" style="width:auto; padding:4px 8px;" onchange="saveTxObSubAutoSync()">
+          ${[[30,'30m'],[60,'1h'],[180,'3h'],[360,'6h'],[720,'12h'],[1440,'24h']].map(([v,l]) => `<option value="${v}" ${(ob.sub_sync_min || 60) === v ? 'selected' : ''}>${l}</option>`).join('')}
+        </select>
+        <button type="button" class="tx-btn xs" onclick="syncAllTxObSubs()">↻ ${isFa() ? 'سینک همه' : 'Sync All'}</button>
+      </div>
+    </div>
     ${subs.map((s, i) => `<div class="tx-between" style="padding:7px 0; border-bottom:1px solid var(--border);"><b>${esc(s.name)}</b><span class="tx-pill">${s.node_count || 0}</span><button type="button" class="tx-btn xs bad" onclick="delObSub(${i})">✕</button></div>`).join('') || '<div class="tx-sub">No subscriptions</div>'}`);
+}
+async function saveTxObSubAutoSync() {
+  TX.outbound.sub_auto_sync = !!$('obs-as')?.checked;
+  TX.outbound.sub_sync_min = parseInt($('obs-min')?.value || '60', 10) || 60;
+  await obSaveAndStart(false);
+}
+async function syncAllTxObSubs() {
+  const subs = (TX.outbound && TX.outbound.subs) || [];
+  if (!subs.length) return;
+  toast(isFa() ? '⏳ در حال سینک همه سابسکریپشن‌ها...' : '⏳ Syncing all subscriptions...');
+  for (const s of subs) { await api('api/outbound/sub/fetch', 'POST', { id: s.id, name: s.name, url: s.url }); }
+  await fetchOutbound();
+  closeModal();
+  toast(isFa() ? '✔ همه سابسکریپشن‌ها سینک شدند' : '✔ All subscriptions synced', 'ok');
 }
 async function fetchObSub() {
   const r = await api('api/outbound/sub/fetch', 'POST', { name: $('obs-n').value.trim(), url: $('obs-u').value.trim() });

@@ -655,13 +655,6 @@ func (h *Handler) runSmartTunnelJob(iran, foreign *db.Server, customName, normPo
 			strings.Contains(strings.ToLower(foreign.InstalledTools), "rathole") {
 			userspacePool = append(userspacePool, BenchCandidate{Engine: "rathole", Transport: "tcp", IPMode: stack, Underlay: "ip", Label: "Rathole TCP (" + stackTag + ")"})
 		}
-		if strings.Contains(strings.ToLower(iran.InstalledTools), "gost") &&
-			strings.Contains(strings.ToLower(foreign.InstalledTools), "gost") {
-			userspacePool = append(userspacePool,
-				BenchCandidate{Engine: "gost", Transport: "tls", IPMode: stack, Underlay: "ip", Label: "GOST TLS (" + stackTag + ")"},
-				BenchCandidate{Engine: "gost", Transport: "wss", IPMode: stack, Underlay: "ip", Label: "GOST WSS (" + stackTag + ")"},
-			)
-		}
 		if strings.Contains(strings.ToLower(iran.InstalledTools), "wattun") &&
 			strings.Contains(strings.ToLower(foreign.InstalledTools), "wattun") {
 			userspacePool = append(userspacePool,

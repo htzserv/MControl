@@ -742,18 +742,15 @@ func (h *Handler) tgRenderTunnelWizardPage(token string, chatID, msgID int64, wi
 		kb := [][]map[string]string{
 			{
 				tgBtn("Backhaul MUX", "mc:tw:eng:backhaul_mux"),
-				tgBtn("Backhaul Direct", "mc:tw:eng:backhaul"),
+				tgBtn("Backhaul", "mc:tw:eng:backhaul"),
 			},
 			{
 				tgBtn("Rathole", "mc:tw:eng:rathole"),
-				tgBtn("GOST v3", "mc:tw:eng:gost"),
+				tgBtn("WatTunnel", "mc:tw:eng:wattun"),
 			},
 			{
-				tgBtn("WatTunnel (Anti-DPI)", "mc:tw:eng:wattun"),
-				tgBtn("Paqet (KCP)", "mc:tw:eng:paqet"),
-			},
-			{
-				tgBtn("Kernel (GRE/WG/VXLAN)", "mc:tw:eng:kernel"),
+				tgBtn("GRE", "mc:tw:eng:kernel"),
+				tgBtn("Paqet", "mc:tw:eng:paqet"),
 			},
 			{
 				tgBtn(tgT(cfg, "‹ مرحله قبل", "‹ Back"), "mc:tw:back:foreign"),
@@ -801,8 +798,8 @@ func (h *Handler) tgRenderTunnelWizardPage(token string, chatID, msgID int64, wi
 			}
 		case "kernel":
 			kb = [][]map[string]string{
-				{tgBtn("GRE", "mc:tw:tr:gre"), tgBtn("IP6GRE", "mc:tw:tr:ip6gre")},
-				{tgBtn("VXLAN", "mc:tw:tr:vxlan"), tgBtn("WireGuard", "mc:tw:tr:wireguard")},
+				{tgBtn("GRE", "mc:tw:tr:gre"), tgBtn("WireGuard", "mc:tw:tr:wireguard")},
+				{tgBtn("VXLAN", "mc:tw:tr:vxlan")},
 			}
 		default:
 			kb = [][]map[string]string{

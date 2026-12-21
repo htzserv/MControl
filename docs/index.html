@@ -22,7 +22,7 @@
       <span>MControl</span>
       <span class="brand-sub">Docs</span>
     </a>
-    <span class="ver-pill">v1.0.8</span>
+    <span class="ver-pill">v1.1.0.0</span>
 
     <div class="topbar-spacer"></div>
 
@@ -202,7 +202,7 @@
             <span class="badge badge-cyan">7 Engine Families</span>
           </div>
           <h3>Multi-Engine 2-Sided Tunnels</h3>
-          <p>Deploy <strong>Backhaul MUX</strong>, <strong>Rathole</strong> (static <code>musl</code> + <code>rustls</code>/<code>Noise</code>/<code>WS</code>), <strong>Backhaul Direct &amp; Failover</strong>, <strong>GOST v3</strong>, <strong>IP6GRE</strong>, <strong>GRE</strong>, <strong>Paqet</strong> (raw TCP-flag KCP), <strong>WireGuard</strong>, <strong>VXLAN</strong>, <strong>KCP</strong>, and <strong>QUIC</strong> with right-sized <code>128 KB / 8 MB</code> BBR + <code>fq</code> kernel tuning, dynamic <code>GOMEMLIMIT</code>, server-first ordering, and Virtual IP (<code>vIP</code>) load balancing.</p>
+          <p>Deploy <strong>Backhaul MUX</strong>, <strong>Rathole</strong> (static <code>musl</code> + <code>rustls</code>/<code>Noise</code>/<code>WS</code>), <strong>Backhaul Direct &amp; Failover</strong>, <strong>WatTunnel</strong>, <strong>IP6GRE</strong>, <strong>GRE</strong>, <strong>Paqet</strong> (raw TCP-flag KCP), <strong>WireGuard</strong>, <strong>VXLAN</strong>, <strong>KCP</strong>, and <strong>QUIC</strong> with right-sized <code>128 KB / 8 MB</code> BBR + <code>fq</code> kernel tuning, dynamic <code>GOMEMLIMIT</code>, server-first ordering, and Virtual IP (<code>vIP</code>) load balancing.</p>
         </a>
 
         <a class="info-card" href="tunnels.html#smart-tunnel">
@@ -378,7 +378,7 @@ bash &lt;(curl -fsSL https://raw.githubusercontent.com/htzserv/MControl/main/ins
             </tr>
             <tr>
               <td><code>--beta</code> / <code>--full-beta</code></td>
-              <td>Rolling Beta build (<code>v1.0.8.x · Beta #&lt;build&gt;</code>) tracked via <code>beta-meta.json</code>, optionally paired with the static engines bundle.</td>
+              <td>Rolling Beta build (<code>v1.1.0.0.x · Beta #&lt;build&gt;</code>) tracked via <code>beta-meta.json</code>, optionally paired with the static engines bundle.</td>
               <td>Best when you want immediate access to new engines, UI refinements, and hotfixes between major tags.</td>
             </tr>
             <tr>
@@ -401,7 +401,7 @@ bash &lt;(curl -fsSL https://raw.githubusercontent.com/htzserv/MControl/main/ins
       <h3 id="how-mirror-sync-works">How the Mirror Ecosystem Works</h3>
       <ul>
         <li><strong>Automated CI Synchronization (ParsPack S3):</strong> Every time a Stable release or Rolling Beta build is compiled on GitHub Actions, the CI pipeline automatically uploads the binaries, installer scripts, CLI wrapper, <code>VERSION</code> / <code>beta-meta.json</code>, and <code>.sha256</code> checksum files directly to MControl's domestic <strong>ParsPack S3 Mirror</strong>.</li>
-        <li><strong>6-Hourly Upstream Static Bundle Sync:</strong> A dedicated scheduled workflow checks upstream releases every 6 hours—covering <strong>Backhaul</strong>, <strong>Xray Core</strong>, <strong>Rathole</strong> (static <code>musl</code> + <code>rustls</code> build with PR #690 half-close fix), <strong>Paqet</strong>, <strong>Realm</strong>, <strong>GOST v3</strong>, <strong>jq</strong>, static <strong>iperf3</strong>, <strong>Ookla Speedtest</strong>, <strong>socat</strong>, static <code>musl</code> <strong>curl</strong>, and static <strong>unzip</strong>—packs them into <code>mcontrol-bundle-linux-amd64.tar.gz</code> alongside <code>bundle-manifest.json</code>, and mirrors them to ParsPack S3.</li>
+        <li><strong>6-Hourly Upstream Static Bundle Sync:</strong> A dedicated scheduled workflow checks upstream releases every 6 hours—covering <strong>Backhaul</strong>, <strong>Xray Core</strong>, <strong>Rathole</strong> (static <code>musl</code> + <code>rustls</code> build with PR #690 half-close fix), <strong>Paqet</strong>, <strong>Realm</strong>, <strong>WatTunnel</strong>, <strong>jq</strong>, static <strong>iperf3</strong>, <strong>Ookla Speedtest</strong>, <strong>socat</strong>, static <code>musl</code> <strong>curl</strong>, and static <strong>unzip</strong>—packs them into <code>mcontrol-bundle-linux-amd64.tar.gz</code> alongside <code>bundle-manifest.json</code>, and mirrors them to ParsPack S3.</li>
         <li><strong>End-to-End SHA-256 Verification:</strong> Both <code>install.sh</code> and MControl's internal updater validate every file against its <code>.sha256</code> digest before execution or extraction. Corrupted or tampered downloads are rejected automatically.</li>
         <li><strong>Automatic <code>gh-proxy</code> Fallback in Direct Mode:</strong> When running <code>install.sh --direct</code>, if a direct connection to GitHub times out, the installer automatically retries via <code>https://gh-proxy.com/&lt;github-url&gt;</code>.</li>
         <li><strong>Master Local Distribution (<code>/_mc_dist/</code>):</strong> Once the Static Engines Bundle is cached on the Master (<code>/var/lib/mcontrol/cache/bundle/mcontrol-bundle-linux-amd64.tar.gz</code>), MControl can stream engines directly from the Master to any managed node using temporary signed tokens—even if that node has zero external internet access.</li>
@@ -495,7 +495,7 @@ bash &lt;(curl -fsSL https://raw.githubusercontent.com/htzserv/MControl/main/ins
               <td><button type="button" class="url-mini-copy" data-copy="https://c107328.parspack.net/c107328/MControl/mcontrol-cli.sh">Copy</button></td>
             </tr>
             <tr>
-              <td><strong>Static Engines Bundle</strong><br><span style="color:var(--muted); font-size:.78rem;">All 6 cores + static tools</span></td>
+              <td><strong>Static Engines Bundle</strong><br><span style="color:var(--muted); font-size:.78rem;">All 5 cores + static tools</span></td>
               <td><code>https://c107328.parspack.net/c107328/MControl/mcontrol-bundle-linux-amd64.tar.gz</code></td>
               <td><button type="button" class="url-mini-copy" data-copy="https://c107328.parspack.net/c107328/MControl/mcontrol-bundle-linux-amd64.tar.gz">Copy</button></td>
             </tr>
@@ -509,7 +509,7 @@ bash &lt;(curl -fsSL https://raw.githubusercontent.com/htzserv/MControl/main/ins
               <td>
                 <code>.../MControl/xray-linux-amd64</code><br>
                 <code>.../MControl/rathole-linux-amd64</code><br>
-                <code>.../MControl/gost-linux-amd64</code><br>
+                <code>.../MControl/wattun-linux-amd64</code><br>
                 <code>.../MControl/curl-linux-amd64</code> &amp; <code>unzip-linux-amd64</code>
               </td>
               <td><button type="button" class="url-mini-copy" data-copy="https://c107328.parspack.net/c107328/MControl/xray-linux-amd64">Copy Xray</button></td>

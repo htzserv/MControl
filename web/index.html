@@ -18236,8 +18236,6 @@ body[dir="rtl"] .ncm-switch.on::after {
                   <option value="bh">bh (Backhaul Binary)</option>
                   <option value="rathole">rathole (Rathole Binary)</option>
                   <option value="paqet">paqet (Paqet Binary)</option>
-                  <option value="realm">realm (Realm Binary)</option>
-                  <option value="gost">gost (GOST v3 Binary)</option>
                   <option value="wattun">wattun (WatTunnel Binary)</option>
                   
                 </select>
@@ -18618,6 +18616,23 @@ body[dir="rtl"] .ncm-switch.on::after {
             <input id="ob-sub-name" class="ob-uri-input" style="flex:0.45 1 130px;" placeholder="Name (e.g. Main)">
             <input id="ob-sub-url" class="ob-uri-input" style="flex:1.5 1 240px;" placeholder="https://example.com/sub/...">
             <button type="button" class="btn btn-sky btn-sm" id="btn-ob-sub-add" onclick="addOutboundSub()">+ Add &amp; Fetch</button>
+          </div>
+          <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap; padding:8px 11px; margin-bottom:10px; border-radius:10px; background:var(--row); border:1px solid var(--border);">
+            <label class="check" style="margin:0; font-size:.77rem; font-weight:700;">
+              <input type="checkbox" id="ob-sub-autosync" onchange="saveObSubAutoSync()">
+              <span id="ob-sub-as-lbl">🔄 Auto-Sync Subscriptions</span>
+            </label>
+            <div class="flexw" style="gap:6px; align-items:center;">
+              <select id="ob-sub-sync-min" class="m4-bubble-sel" style="padding:4px 8px; font-size:.74rem;" onchange="saveObSubAutoSync()">
+                <option value="30">30m</option>
+                <option value="60" selected>1h</option>
+                <option value="180">3h</option>
+                <option value="360">6h</option>
+                <option value="720">12h</option>
+                <option value="1440">24h</option>
+              </select>
+              <button type="button" class="btn btn-ghost btn-sm" id="btn-ob-sub-sync-all" onclick="syncAllOutboundSubs()">↻ Sync All</button>
+            </div>
           </div>
           <div id="ob-subs-modal-list" style="display:flex; flex-direction:column; gap:8px; max-height:300px; overflow-y:auto;"></div>
         </div>
@@ -19342,15 +19357,14 @@ body[dir="rtl"] .ncm-switch.on::after {
         <div class="tun-sec-title" style="margin-bottom:6px;"><span>Tunnel Engine</span></div>
         <input type="hidden" id="t-engine" value="backhaul">
         <div class="eng-pills" id="t-eng-pills" style="grid-template-columns:repeat(4, minmax(0, 1fr));">
-          <button type="button" class="eng-pill" data-eng="backhaul_mux" onclick="pickTunnelEngine('backhaul_mux')">#1 BH MUX</button>
-          <button type="button" class="eng-pill" data-eng="rathole" onclick="pickTunnelEngine('rathole')">#2 Rathole</button>
-          <button type="button" class="eng-pill active" data-eng="backhaul" onclick="pickTunnelEngine('backhaul')">#3 Backhaul</button>
-          <button type="button" class="eng-pill" data-eng="gost" onclick="pickTunnelEngine('gost')">#4 GOST v3</button>
-          <button type="button" class="eng-pill" data-eng="wattun" onclick="pickTunnelEngine('wattun')">★ WatTunnel</button>
-          <button type="button" class="eng-pill" data-eng="gre" onclick="pickTunnelEngine('gre')">#5 GRE / v6</button>
-          <button type="button" class="eng-pill" data-eng="paqet" onclick="pickTunnelEngine('paqet')">#6 Paqet</button>
-          <button type="button" class="eng-pill" data-eng="wireguard" onclick="pickTunnelEngine('wireguard')">#7 WireGuard</button>
-          <button type="button" class="eng-pill" data-eng="vxlan" onclick="pickTunnelEngine('vxlan')">#8 VXLAN</button>
+          <button type="button" class="eng-pill" data-eng="gre" onclick="pickTunnelEngine('gre')">GRE</button>
+          <button type="button" class="eng-pill active" data-eng="backhaul" onclick="pickTunnelEngine('backhaul')">Backhaul</button>
+          <button type="button" class="eng-pill" data-eng="backhaul_mux" onclick="pickTunnelEngine('backhaul_mux')">Backhaul MUX</button>
+          <button type="button" class="eng-pill" data-eng="rathole" onclick="pickTunnelEngine('rathole')">Rathole</button>
+          <button type="button" class="eng-pill" data-eng="wattun" onclick="pickTunnelEngine('wattun')">WatTunnel</button>
+          <button type="button" class="eng-pill" data-eng="paqet" onclick="pickTunnelEngine('paqet')">Paqet</button>
+          <button type="button" class="eng-pill" data-eng="wireguard" onclick="pickTunnelEngine('wireguard')">WireGuard</button>
+          <button type="button" class="eng-pill" data-eng="vxlan" onclick="pickTunnelEngine('vxlan')">VXLAN</button>
         </div>
 
         <div class="tun-sec" style="margin-bottom:0;">
@@ -19764,12 +19778,6 @@ body[dir="rtl"] .ncm-switch.on::after {
           <div class="ms-cat-opts">
             <label class="check"><input type="checkbox" value="rathole:tcp:v4:ip:Rathole TCP" checked><span>Rathole TCP</span></label>
             <label class="check"><input type="checkbox" value="paqet:raw:v4:ip:Paqet Raw"><span>Paqet Raw</span></label>
-            <label class="check"><input type="checkbox" value="gost:tls:v4:ip:GOST TLS"><span>GOST TLS</span></label>
-            <label class="check"><input type="checkbox" value="gost:wss:v4:ip:GOST WSS"><span>GOST WSS</span></label>
-            <label class="check"><input type="checkbox" value="gost:mtls:v4:ip:GOST mTLS"><span>GOST mTLS</span></label>
-            <label class="check"><input type="checkbox" value="gost:mwss:v4:ip:GOST mWSS"><span>GOST mWSS</span></label>
-            <label class="check"><input type="checkbox" value="gost:grpc:v4:ip:GOST gRPC"><span>GOST gRPC</span></label>
-            <label class="check"><input type="checkbox" value="gost:quic:v4:ip:GOST QUIC"><span>GOST QUIC</span></label>
             <label class="check"><input type="checkbox" value="wattun:tcp:v4:ip:WatTunnel TCP"><span>WatTunnel TCP</span></label>
             <label class="check"><input type="checkbox" value="wattun:tls:v4:ip:WatTunnel TLS"><span>WatTunnel TLS</span></label>
             <label class="check"><input type="checkbox" value="wattun:wss:v4:ip:WatTunnel WSS"><span>WatTunnel WSS</span></label>
@@ -19979,8 +19987,6 @@ body[dir="rtl"] .ncm-switch.on::after {
           <label class="setup-un-core-chip"><input type="checkbox" class="un-core-chk" value="xray" checked><span>Xray Core</span></label>
           <label class="setup-un-core-chip"><input type="checkbox" class="un-core-chk" value="rathole" checked><span>Rathole</span></label>
           <label class="setup-un-core-chip"><input type="checkbox" class="un-core-chk" value="paqet" checked><span>Paqet</span></label>
-          <label class="setup-un-core-chip"><input type="checkbox" class="un-core-chk" value="realm" checked><span>Realm</span></label>
-          <label class="setup-un-core-chip"><input type="checkbox" class="un-core-chk" value="gost" checked><span>GOST v3</span></label>
           <label class="setup-un-core-chip"><input type="checkbox" class="un-core-chk" value="wattun" checked><span>WatTunnel</span></label>
         </div>
 
@@ -20042,8 +20048,6 @@ body[dir="rtl"] .ncm-switch.on::after {
           <button type="button" class="btn btn-ghost mono" onclick="runSetupUninstallQuick('uninstall_engine','xray')"><span class="mc-vi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg></span> Xray</button>
           <button type="button" class="btn btn-ghost mono" onclick="runSetupUninstallQuick('uninstall_engine','rathole')"><span class="mc-vi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg></span> Rathole</button>
           <button type="button" class="btn btn-ghost mono" onclick="runSetupUninstallQuick('uninstall_engine','paqet')"><span class="mc-vi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg></span> Paqet</button>
-          <button type="button" class="btn btn-ghost mono" onclick="runSetupUninstallQuick('uninstall_engine','realm')"><span class="mc-vi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg></span> Realm</button>
-          <button type="button" class="btn btn-ghost mono" onclick="runSetupUninstallQuick('uninstall_engine','gost')"><span class="mc-vi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg></span> GOST v3</button>
           <button type="button" class="btn btn-ghost mono" onclick="runSetupUninstallQuick('uninstall_engine','wattun')"><span class="mc-vi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg></span> WatTunnel</button>
         </div>
       </div>
@@ -23855,8 +23859,6 @@ async function enterSrvWizardSetup(serverId, srvObj, pendingProf) {
     { key: 'xray', lbl: 'Xray', ok: !!st.xray, cur: sv.xray || '', lat: mv.xray || '' },
     { key: 'rathole', lbl: 'Rathole', ok: !!st.rathole, cur: sv.rathole || '', lat: mv.rathole || '' },
     { key: 'paqet', lbl: 'Paqet', ok: !!st.paqet, cur: sv.paqet || '', lat: mv.paqet || '' },
-    { key: 'realm', lbl: 'Realm', ok: !!st.realm, cur: sv.realm || '', lat: mv.realm || '' },
-    { key: 'gost', lbl: 'GOST v3', ok: !!st.gost, cur: sv.gost || '', lat: mv.gost || '' },
     { key: 'wattun', lbl: 'WatTunnel', ok: !!st.wattun, cur: sv.wattun || '', lat: mv.wattun || '' },
     { key: 'jq', lbl: 'jq', ok: !!st.jq, cur: sv.jq || '', lat: mv.jq || '' },
     { key: 'iperf3', lbl: 'iperf3', ok: !!st.iperf3, cur: sv.iperf3 || '', lat: mv.iperf3 || '' },
@@ -26195,8 +26197,6 @@ function renderSetupVersionList() {
     { key: 'xray', lbl: 'Xray Core', ok: !!st.xray, cur: sv.xray || '', lat: mv.xray || '', act: "runSetupAction('engine','xray')" },
     { key: 'rathole', lbl: 'Rathole', ok: !!st.rathole, cur: sv.rathole || '', lat: mv.rathole || '', act: "runSetupAction('engine','rathole')" },
     { key: 'paqet', lbl: 'Paqet', ok: !!st.paqet, cur: sv.paqet || '', lat: mv.paqet || '', act: "runSetupAction('engine','paqet')" },
-    { key: 'realm', lbl: 'Realm', ok: !!st.realm, cur: sv.realm || '', lat: mv.realm || '', act: "runSetupAction('engine','realm')" },
-    { key: 'gost', lbl: 'GOST v3', ok: !!st.gost, cur: sv.gost || '', lat: mv.gost || '', act: "runSetupAction('engine','gost')" },
     { key: 'wattun', lbl: 'WatTunnel', ok: !!st.wattun, cur: sv.wattun || '', lat: mv.wattun || '', act: "runSetupAction('engine','wattun')" },
     { key: 'kernel', lbl: 'Kernel GRE', ok: !!st.kernel, cur: st.kernel ? (fa ? 'فعال' : 'Enabled') : '', lat: fa ? 'ماژول کرنل' : 'Kernel Module', cmpSkip: true, act: "runSetupAction('kernel')" }
   ];
@@ -26259,7 +26259,7 @@ async function loadSetupBundleManifest() {
     if (r && r.ok && r.synced && r.versions) {
       SETUP_MANIFEST_VERS = r.versions || {};
       const v = r.versions;
-      const parts = ['backhaul','xray','rathole','paqet','realm','gost','wattun'].filter(k => v[k]).map(k => `${k.toUpperCase()} ${v[k]}`);
+      const parts = ['backhaul','xray','rathole','paqet','wattun'].filter(k => v[k]).map(k => `${k.toUpperCase()} ${v[k]}`);
       el.textContent = '✅ Master Latest: ' + (parts.join(' · ') || 'Ready');
       renderSetupVersionList();
     } else {
@@ -26741,9 +26741,40 @@ async function saveObAddModal(startNow) {
 }
 
 function openObSubsModal() {
+  const fa = (typeof lang !== 'undefined' && lang === 'fa');
+  if ($('ob-sub-as-lbl')) $('ob-sub-as-lbl').textContent = fa ? '🔄 سینک خودکار سابسکریپشن‌ها' : '🔄 Auto-Sync Subscriptions';
+  if ($('ob-sub-autosync')) $('ob-sub-autosync').checked = !!(OB_CFG && OB_CFG.sub_auto_sync);
+  if ($('ob-sub-sync-min')) $('ob-sub-sync-min').value = String((OB_CFG && OB_CFG.sub_sync_min) || 60);
   renderObSubsModalList();
   if ($('ob-subs-modal')) $('ob-subs-modal').classList.add('active');
 }
+async function saveObSubAutoSync() {
+  if (!OB_CFG) return;
+  OB_CFG.sub_auto_sync = !!($('ob-sub-autosync') && $('ob-sub-autosync').checked);
+  OB_CFG.sub_sync_min = parseInt(($('ob-sub-sync-min') && $('ob-sub-sync-min').value) || '60', 10) || 60;
+  const r = await api('api/outbound/save', 'POST', Object.assign({}, OB_CFG, { save_only: true }));
+  const fa = (typeof lang !== 'undefined' && lang === 'fa');
+  if (r && r.ok) toast(OB_CFG.sub_auto_sync ? (fa ? '✔ سینک خودکار سابسکریپشن فعال شد' : '✔ Auto-Sync enabled') : (fa ? 'سینک خودکار خاموش شد' : 'Auto-Sync disabled'));
+}
+
+async function syncAllOutboundSubs() {
+  const subs = (OB_CFG && OB_CFG.subs) || [];
+  if (!subs.length) return;
+  const btn = $('btn-ob-sub-sync-all');
+  const prev = btn ? btn.textContent : '';
+  if (btn) { btn.disabled = true; btn.textContent = '⏳...'; }
+  try {
+    for (let i = 0; i < subs.length; i++) {
+      await api('api/outbound/sub/fetch', 'POST', { id: subs[i].id, name: subs[i].name, url: subs[i].url });
+    }
+    if (typeof loadOutbound === 'function') await loadOutbound();
+    renderObSubsModalList();
+    toast((typeof lang !== 'undefined' && lang === 'fa') ? '✔ همه سابسکریپشن‌ها سینک شدند' : '✔ All subscriptions synced');
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = prev; }
+  }
+}
+
 
 function renderObSubsModalList() {
   const box = $('ob-subs-modal-list');
@@ -36506,15 +36537,14 @@ window.addEventListener('message', (ev) => {
       <div class="field">
         <label>Protocol / Engine</label>
         <select id="te-engine" onchange="onEditTunnelEngineChange()">
-          <option value="backhaul_mux">#1 ★ Backhaul MUX</option>
-          <option value="rathole">#2 ★ Rathole (Rust)</option>
-          <option value="backhaul">#3 ★ Backhaul (Direct / Failover)</option>
-          <option value="gost">#4 ★ GOST v3 (TLS / WSS / mTLS / mWSS)</option>
-          <option value="wattun">#5 ★ WatTunnel (TCP / TLS / WSS / UDP-DNS / ICMP / Reverse)</option>
-          <option value="gre">#5 GRE / IP6GRE</option>
-          <option value="paqet">#6 Paqet (Raw KCP)</option>
-          <option value="wireguard">#7 WireGuard (UDP)</option>
-          <option value="vxlan">#8 VXLAN (UDP)</option>
+          <option value="gre">GRE</option>
+          <option value="backhaul">Backhaul</option>
+          <option value="backhaul_mux">Backhaul MUX</option>
+          <option value="rathole">Rathole</option>
+          <option value="wattun">WatTunnel</option>
+          <option value="paqet">Paqet</option>
+          <option value="wireguard">WireGuard</option>
+          <option value="vxlan">VXLAN</option>
         </select>
       </div>
       <div class="field" id="te-trans-wrap">
@@ -37540,8 +37570,6 @@ window.addEventListener('message', (ev) => {
             <label class="m4-chk"><input type="checkbox" class="m4-eng-chk" value="xray" checked><span>Xray</span></label>
             <label class="m4-chk"><input type="checkbox" class="m4-eng-chk" value="rathole"><span>Rathole</span></label>
             <label class="m4-chk"><input type="checkbox" class="m4-eng-chk" value="paqet"><span>Paqet</span></label>
-            <label class="m4-chk"><input type="checkbox" class="m4-eng-chk" value="realm"><span>Realm</span></label>
-            <label class="m4-chk"><input type="checkbox" class="m4-eng-chk" value="gost"><span>GOST v3</span></label>
             <label class="m4-chk"><input type="checkbox" class="m4-eng-chk" value="wattun" checked><span>WatTunnel</span></label>
             <label class="m4-chk"><input type="checkbox" class="m4-eng-chk" value="iperf3"><span>iperf3</span></label>
             <label class="m4-chk"><input type="checkbox" class="m4-eng-chk" value="speedtest"><span>Speedtest</span></label>
@@ -41223,12 +41251,6 @@ async function suRunFullCloneRestore() {
             <label class="m4-chk"><input type="checkbox" class="m4-st-mc" data-eng="backhaul" data-tr="tcp" data-ipm="auto" data-lbl="Backhaul TCP" onchange="syncM4SmartEst()"><span>TCP</span></label>
             <label class="m4-chk"><input type="checkbox" class="m4-st-mc" data-eng="backhaul" data-tr="ws" data-ipm="auto" data-lbl="Backhaul WS" onchange="syncM4SmartEst()"><span>WS</span></label>
             <label class="m4-chk"><input type="checkbox" class="m4-st-mc" data-eng="rathole" data-tr="tcp" data-ipm="auto" data-lbl="Rathole TCP" onchange="syncM4SmartEst()"><span>Rathole TCP</span></label>
-            <label class="m4-chk"><input type="checkbox" class="m4-st-mc" data-eng="gost" data-tr="tls" data-ipm="auto" data-lbl="GOST TLS" onchange="syncM4SmartEst()"><span>GOST TLS</span></label>
-            <label class="m4-chk"><input type="checkbox" class="m4-st-mc" data-eng="gost" data-tr="wss" data-ipm="auto" data-lbl="GOST WSS" onchange="syncM4SmartEst()"><span>GOST WSS</span></label>
-            <label class="m4-chk"><input type="checkbox" class="m4-st-mc" data-eng="gost" data-tr="mtls" data-ipm="auto" data-lbl="GOST mTLS" onchange="syncM4SmartEst()"><span>GOST mTLS</span></label>
-            <label class="m4-chk"><input type="checkbox" class="m4-st-mc" data-eng="gost" data-tr="mwss" data-ipm="auto" data-lbl="GOST mWSS" onchange="syncM4SmartEst()"><span>GOST mWSS</span></label>
-            <label class="m4-chk"><input type="checkbox" class="m4-st-mc" data-eng="gost" data-tr="grpc" data-ipm="auto" data-lbl="GOST gRPC" onchange="syncM4SmartEst()"><span>GOST gRPC</span></label>
-            <label class="m4-chk"><input type="checkbox" class="m4-st-mc" data-eng="gost" data-tr="quic" data-ipm="auto" data-lbl="GOST QUIC" onchange="syncM4SmartEst()"><span>GOST QUIC</span></label>
             <label class="m4-chk"><input type="checkbox" class="m4-st-mc" data-eng="wattun" data-tr="tcp" data-ipm="auto" data-lbl="WatTunnel TCP" onchange="syncM4SmartEst()"><span>WatTunnel TCP</span></label>
             <label class="m4-chk"><input type="checkbox" class="m4-st-mc" data-eng="wattun" data-tr="tls" data-ipm="auto" data-lbl="WatTunnel TLS" onchange="syncM4SmartEst()"><span>WatTunnel TLS</span></label>
             <label class="m4-chk"><input type="checkbox" class="m4-st-mc" data-eng="wattun" data-tr="wss" data-ipm="auto" data-lbl="WatTunnel WSS" onchange="syncM4SmartEst()"><span>WatTunnel WSS</span></label>
@@ -41714,16 +41736,14 @@ function renderM4SmartState(j) {
 
     <div class="row2">
       <div class="field">
-        <label id="m4-nt-lbl-eng">Engine (Ranked #1–#7 for Iran)</label>
+        <label id="m4-nt-lbl-eng">Engine</label>
         <select id="m4-nt-eng" class="m4-bubble-sel" style="width:100% !important;" onchange="onM4TunEngChange()">
-          <option value="backhaul_mux">#1 ★ Backhaul MUX (Best Overall for Iran · Anti-DPI + smux)</option>
-          <option value="rathole">#2 ★ Rathole (Rust ~1 Gbps · Fastest Reverse TCP)</option>
-          <option value="backhaul">#3 ★ Backhaul Direct / Failover (Multi-Carrier TCP/TLS)</option>
-          <option value="gost">#4 ★ GOST v3 (Direct Encrypted · Parallel TLS / WSS + vIP)</option>
-          <option value="wattun">#5 ★ WatTunnel v4.6 (Anti-DPI · TCP / TLS / WSS / UDP-DNS / ICMP / Reverse)</option>
-          <option value="ip6gre">#5 IP6GRE (Kernel IPv6 · Fast When IPv6 Is Open)</option>
-          <option value="gre">#6 GRE (Kernel IPv4 / 6to4 · Clean Routes Only)</option>
-          <option value="udp_group">#7 UDP Protocols (Paqet / KCP / WG / QUIC — If UDP Open)</option>
+          <option value="gre">GRE</option>
+          <option value="backhaul">Backhaul</option>
+          <option value="backhaul_mux" selected>Backhaul MUX</option>
+          <option value="rathole">Rathole</option>
+          <option value="wattun">WatTunnel</option>
+          <option value="udp_group">UDP (Paqet / WG / KCP)</option>
         </select>
       </div>
       <div class="field">
@@ -41777,7 +41797,6 @@ function renderM4SmartState(j) {
           <label>Kernel Forwarder</label>
           <select id="m4-nt-fwd" class="m4-bubble-sel" style="width:100% !important;">
             <option value="iptables">iptables (Kernel)</option>
-            <option value="realm">Realm</option>
           </select>
         </div>
       </div>
@@ -41957,9 +41976,9 @@ const M4_TUN_TRANSPORTS = {
   ip6gre: [
     ['raw', '#1 ★ IP6GRE (Native IPv6 Kernel · Max Speed)']
   ],
-  // #8 Engine for Iran: GRE (Kernel IPv4 / 6to4)
+  // Unified GRE (select IPv4 / 6to4 / IPv6 in IP Version)
   gre: [
-    ['raw', '#1 ★ GRE (Kernel Raw · Max Speed on Clean IPv4 / 6to4)']
+    ['raw', 'GRE (Kernel Raw)']
   ],
   // #9 Engine for Iran: UDP Protocols (Use only when UDP is open — Paqet ranked #1)
   udp_group: [
@@ -42006,7 +42025,7 @@ function applyM4TunModalLang() {
   setT('m4-pp-btn', '⚡ Ping Pair', '⚡ تست پینگ');
   setT('m4-pt-lbl', '🧪 MSmart Protocol Test (Live Check)', '🧪 تست پروتکل انتخابی با MSmart');
   setT('m4-pt-btn', '🧪 Test', '🧪 تست');
-  setT('m4-nt-lbl-eng', 'Engine (Ranked #1–#7 for Iran)', 'موتور تانل (رتبه‌بندی #۱ تا #۷ برای ایران)');
+  setT('m4-nt-lbl-eng', 'Engine', 'موتور تانل');
   setT('m4-nt-lbl-ipm', 'IP Version', 'نسخه IP');
   setT('m4-nt-lbl-name', 'Tunnel Name *', 'نام تانل *'); if ($('m4-nt-name')) $('m4-nt-name').placeholder = fa ? 'نام تانل را وارد کنید...' : 'Enter tunnel name...';
   setT('m4-nt-lbl-ports', 'Forward Ports', 'پورت‌های فوروارد');
@@ -42789,7 +42808,7 @@ async function m4RunOneServerBgUpdate(s, rowRef, modeAction, singleEngine) {
   let diffEngines = [];
   if (runAction === 'update' && typeof M4_BIN_STATUS !== 'undefined' && M4_BIN_STATUS[sid]) {
     const st = M4_BIN_STATUS[sid];
-    const coreSet = new Set(['backhaul', 'xray', 'rathole', 'paqet', 'realm', 'gost', 'wattun']);
+    const coreSet = new Set(['backhaul', 'xray', 'rathole', 'paqet', 'wattun']);
     const seenE = new Set();
     [].concat(st.outdated || [], st.missing || []).forEach(k => {
       const ek = String(k || '').trim().toLowerCase();
@@ -43657,8 +43676,6 @@ function renderM4BinTipContent(id) {
     ['xray', 'Xray Core'],
     ['rathole', 'Rathole'],
     ['paqet', 'Paqet'],
-    ['realm', 'Realm'],
-    ['gost', 'GOST v3'],
     ['wattun', 'WatTunnel']
   ];
   const prereqItems = [

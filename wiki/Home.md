@@ -4,7 +4,7 @@
   <img src="https://raw.githubusercontent.com/htzserv/MControl/main/docs/favicon.svg" width="96" height="96" alt="MControl Logo" />
 </p>
 
-<h1>⚡ MControl Wiki (v1.0.8)</h1>
+<h1>⚡ MControl Wiki (v1.1.0.0)</h1>
 
 <p>
   <b>Unified Multi-Server, Multi-Engine Tunnel, Cloud DNS, SSL &amp; Uptime Control Plane</b>
@@ -49,8 +49,8 @@ bash <(curl -fsSL https://raw.githubusercontent.com/htzserv/MControl/main/instal
 | Section | Guide |
 | --- | --- |
 | **Install & Mirrors** | [Installation and Mirrors](Installation-and-Mirrors) — flags, beta channel, and ParsPack S3 mirror URLs |
-| **Servers & Cores** | [Servers and Peer Agent](Servers-and-Peer-Agent) — GeoIP roles, Peer v4.1 (Veil), 6 core engines, Adopt & Live IP Replace |
-| **Tunnels & Smart Tunnel** | [Tunnels and Smart Tunnel](Tunnels-and-Smart-Tunnel) — Backhaul, Rathole, GOST v3, Paqet, Kernel tunnels, MSmart & Auto-Healer |
+| **Servers & Cores** | [Servers and Peer Agent](Servers-and-Peer-Agent) — GeoIP roles, Peer v4.1 (Veil), 5 core engines, Adopt & Live IP Replace |
+| **Tunnels & Smart Tunnel** | [Tunnels and Smart Tunnel](Tunnels-and-Smart-Tunnel) — Backhaul, WatTunnel, Rathole, Paqet, unified GRE & Kernel tunnels, MSmart & Auto-Healer |
 | **Monitoring, DNS & SSL** | [Monitoring Domains and SSL](Monitoring-Domains-and-SSL) — 5s fast recovery, Telegram bot, `/status`, Cloudflare/ArvanCloud & Let's Encrypt |
 | **Operations, CLI & Fixes** | [Operations CLI and Troubleshooting](Operations-CLI-and-Troubleshooting) — Outbound Xray, Web Terminal/SFTP, Storage Box, Backups, Web App & `sudo mcontrol` |
 | **راهنمای فارسی** | [راهنمای فارسی MControl](راهنمای-فارسی) — معرفی کامل، نصب سریع و لینک‌های میرور ایران به زبان فارسی |

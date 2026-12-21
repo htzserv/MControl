@@ -360,10 +360,6 @@ ver_of() {
       raw=$(timeout 2 "$p" version 2>&1 | head -n 2 || true)
       extract_semver "$raw"
       ;;
-    gost)
-      raw=$(timeout 2 "$p" -V 2>&1 || true)
-      extract_semver "$raw"
-      ;;
     wattun)
       raw=$(timeout 2 "$p" -version 2>&1 || true)
       extract_semver "$raw"
@@ -384,7 +380,7 @@ ver_of() {
       ;;
   esac
 }
-for t in bh backhaul rathole paqet gost wattun realm xray iperf3; do
+for t in bh backhaul rathole paqet wattun xray iperf3; do
   tp=$(find_bin "$t" || true)
   if [ -n "$tp" ]; then
     [ "$t" = "backhaul" ] && (command -v bh >/dev/null 2>&1 || [ -x "/usr/local/bin/bh" ]) && continue
@@ -461,7 +457,7 @@ ver_of() {
   esac
 }
 tools=""; bhv=""
-for t in bh backhaul rathole paqet gost wattun realm xray iperf3; do
+for t in bh backhaul rathole paqet wattun xray iperf3; do
   tp=$(find_bin "$t" || true)
   if [ -n "$tp" ]; then
     [ "$t" = "backhaul" ] && find_bin bh >/dev/null 2>&1 && continue

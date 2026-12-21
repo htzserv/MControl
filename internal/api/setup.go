@@ -716,7 +716,8 @@ for f in "$TMPD/bin/"*; do
   install -m 755 "$f" "/usr/local/bin/$bn" 2>/dev/null || true
 done
 if [ -x /usr/local/bin/bh ]; then ln -sf /usr/local/bin/bh /usr/local/bin/backhaul 2>/dev/null || true; fi
-chmod +x /usr/local/bin/bh /usr/local/bin/backhaul /usr/local/bin/xray /usr/local/bin/rathole /usr/local/bin/paqet /usr/local/bin/realm /usr/local/bin/gost /usr/local/bin/wattun /usr/local/bin/wattun-wprobe /usr/local/bin/iperf3 /usr/local/bin/speedtest /usr/local/bin/jq /usr/local/bin/socat 2>/dev/null || true
+rm -f /usr/local/bin/gost /usr/bin/gost /usr/local/bin/realm /usr/bin/realm 2>/dev/null || true
+chmod +x /usr/local/bin/bh /usr/local/bin/backhaul /usr/local/bin/xray /usr/local/bin/rathole /usr/local/bin/paqet /usr/local/bin/wattun /usr/local/bin/wattun-wprobe /usr/local/bin/iperf3 /usr/local/bin/speedtest /usr/local/bin/jq /usr/local/bin/socat 2>/dev/null || true
 %s`, curlFlags, sshclient.ShQuote(dlURL), srvArch, kernelModulesCmd)
 		bRes := h.runOnServer(srv, bundleCmd, 90*time.Second)
 		if bRes.Err != nil {
@@ -1421,15 +1422,13 @@ func (h *Handler) handleCacheUpload(w http.ResponseWriter, r *http.Request) {
 		"bh":      "engines/bh",
 		"rathole": "engines/rathole",
 		"paqet":   "engines/paqet",
-		"realm":   "engines/realm",
-		"gost":    "engines/gost",
-		"wattun":  "engines/wattun",
+				"wattun":  "engines/wattun",
 		"curl":    "engines/curl",
 		"unzip":   "engines/unzip",
 	}
 	rel, ok := allowed[target]
 	if !ok {
-		fail(w, http.StatusBadRequest, "invalid cache target (bundle, bh, rathole, paqet, realm, gost, wattun)")
+		fail(w, http.StatusBadRequest, "invalid cache target (bundle, bh, rathole, paqet, wattun)")
 		return
 	}
 	file, _, err := r.FormFile("file")
@@ -1676,7 +1675,7 @@ func (h *Handler) fetchManifestVersionsCached(force bool) map[string]string {
 
 func evaluateBinInfo(installed map[string]bool, versions, latest map[string]string) (bool, []string, []string) {
 	// Only check core tunnel engines for missing/outdated updates — prerequisites are never auto-flagged yellow.
-	verCheckedKeys := []string{"backhaul", "xray", "rathole", "paqet", "realm", "gost", "wattun"}
+	verCheckedKeys := []string{"backhaul", "xray", "rathole", "paqet", "wattun"}
 	outdated := []string{}
 	missing := []string{}
 	for _, k := range verCheckedKeys {
@@ -1971,11 +1970,9 @@ type liveEngineSpec struct {
 var stage1EngineSpecs = []liveEngineSpec{
 	{Key: "backhaul", Bin: "bh", Label: "Backhaul"},
 	{Key: "rathole", Bin: "rathole", Label: "Rathole"},
-	{Key: "gost", Bin: "gost", Label: "GOST v3"},
 	{Key: "wattun", Bin: "wattun", Label: "WatTunnel"},
 	{Key: "paqet", Bin: "paqet", Label: "Paqet"},
 	{Key: "xray", Bin: "xray", Label: "Xray Core"},
-	{Key: "realm", Bin: "realm", Label: "Realm"},
 }
 
 var stage2PrereqSpecs = []liveEngineSpec{
@@ -1991,7 +1988,7 @@ var allLiveEngineSpecs = append(append([]liveEngineSpec(nil), stage1EngineSpecs.
 
 func isStage1TunnelEngine(key string) bool {
 	switch strings.ToLower(strings.TrimSpace(key)) {
-	case "backhaul", "bh", "rathole", "gost", "wattun", "paqet", "xray", "realm":
+	case "backhaul", "bh", "rathole", "wattun", "paqet", "xray":
 		return true
 	}
 	return false
@@ -2436,7 +2433,7 @@ hash -r 2>/dev/null || true`, stageDir)
 		if masterSingleURL != "" {
 			fallbackSingle = fmt.Sprintf(`if [ ! -s "$SRC" ]; then curl -kfsSL --connect-timeout 8 --max-time 30 %s -o "$SRC" 2>/dev/null || true; fi`, sshclient.ShQuote(masterSingleURL))
 		}
-		if sp.Bin == "bh" || sp.Bin == "xray" || sp.Bin == "curl" || sp.Bin == "unzip" || sp.Bin == "rathole" || sp.Bin == "gost" || sp.Bin == "wattun" {
+		if sp.Bin == "bh" || sp.Bin == "xray" || sp.Bin == "curl" || sp.Bin == "unzip" || sp.Bin == "rathole" || sp.Bin == "wattun" {
 			ghStandalone := "https://github.com/htzserv/MControl/releases/download/bundle-latest/" + sp.Bin + "-linux-" + srvArch
 			irStandalone := ""
 			if irBase != "" {

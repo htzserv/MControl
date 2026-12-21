@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Tunnels &amp; Creating Routes — MControl Documentation</title>
-  <meta name="description" content="Complete guide to building multi-engine 2-sided tunnels in MControl: Backhaul MUX, Rathole, GOST v3, GRE/IP6GRE, Paqet, WireGuard, Smart Tunnel, Virtual IPs, MSmart, and Auto-Healer.">
+  <meta name="description" content="Complete guide to building multi-engine 2-sided tunnels in MControl: Backhaul MUX, Rathole, WatTunnel, GRE (v4/6to4/v6), Paqet, WireGuard, Smart Tunnel, Virtual IPs, MSmart, and Auto-Healer.">
   <link rel="icon" type="image/svg+xml" href="favicon.svg">
   <script>
     (function(){try{if(localStorage.getItem('mc_docs_theme')==='light')document.documentElement.setAttribute('data-theme','light');}catch(e){}})();
@@ -22,7 +22,7 @@
       <span>MControl</span>
       <span class="brand-sub">Docs</span>
     </a>
-    <span class="ver-pill">v1.0.8</span>
+    <span class="ver-pill">v1.1.0.0</span>
 
     <div class="topbar-spacer"></div>
 
@@ -142,7 +142,7 @@
             </tr>
             <tr>
               <td><span class="badge badge-cyan">#4</span></td>
-              <td><strong>GOST v3</strong></td>
+              <td><strong>WatTunnel</strong></td>
               <td><code>TLS</code> ★, <code>WSS</code> ★, <code>mTLS</code>, <code>mWSS</code>, <code>gRPC</code>, <code>QUIC</code></td>
               <td><strong>Direct Iran ➔ Foreign encrypted relay.</strong> Supports dynamic <code>GOMEMLIMIT</code> and MControl's <strong>Virtual IP (<code>mcvip</code>) Architecture</strong> with Port Split or multi-IP load balancing.</td>
             </tr>
@@ -237,7 +237,7 @@
           <div class="step-body">
             <h3>Step 3 — Engine, Transport Tuning &amp; 2-Phase Pre-Test</h3>
             <ul>
-              <li><strong>Pick Engine &amp; Transport:</strong> Select any engine (<code>Backhaul</code>, <code>Rathole</code>, <code>GOST v3</code>, <code>GRE</code>, <code>IP6GRE</code>, <code>Paqet</code>, <code>WireGuard</code>, <code>VXLAN</code>) and transport (<code>TLSMUX</code>, <code>XHTTPSMUX</code>, <code>REALITYMUX</code>, <code>Noise</code>, <code>WSS</code>, etc.).</li>
+              <li><strong>Pick Engine &amp; Transport:</strong> Select any engine (<code>Backhaul</code>, <code>Rathole</code>, <code>WatTunnel</code>, <code>GRE</code> (IPv4 / 6to4 / IPv6), <code>Paqet</code>, <code>WireGuard</code>, <code>VXLAN</code>) and transport (<code>TLSMUX</code>, <code>XHTTPSMUX</code>, <code>REALITYMUX</code>, <code>Noise</code>, <code>WSS</code>, etc.).</li>
               <li><strong>Control Port &amp; SNI / Tuning:</strong> Set the tunnel control port (or let MControl assign a clean unused port automatically—MControl actively blocks reserved ports such as SSH, the panel port, and Peer Agent ports), configure custom TLS SNI (e.g., <code>www.cloudflare.com</code>), MUX concurrency, or Kernel <code>MTU</code> and <code>CAKE</code> smart-queue bandwidth cap (<code>Cap Mbps</code>).</li>
               <li><strong>Isolated 2-Phase Tester (<code>Ping ➔ Speed</code>):</strong> Test your exact chosen engine and transport parameters with real traffic right inside the modal before committing to production.</li>
             </ul>
@@ -260,7 +260,7 @@
 
       <h2 id="virtual-ips">Multi-Range Virtual IPs (<code>vIP</code>) &amp; Load Balancing</h2>
       <p>
-        On <code>GOST v3</code>, <code>GRE</code>, <code>IP6GRE</code>, <code>VXLAN</code>, and <code>WireGuard</code> tunnels, routing heavy multi-port traffic over a single internal IP pair can trigger per-flow rate limiters or single-queue bottlenecks. In Step 4 of the wizard, MControl's <strong>Virtual IP Manager</strong> lets you generate <strong>1 to 64 random <code>/30</code> Virtual IP pairs</strong> spanning <code>10.x.x.x</code>, <code>172.16–31.x.x</code>, and <code>192.168.x.x</code> (<code>mcvip*</code>) on both servers automatically, with six distribution strategies:
+        On <code>WatTunnel</code>, <code>GRE</code> (IPv4 / 6to4 / IPv6), <code>VXLAN</code>, and <code>WireGuard</code> tunnels, routing heavy multi-port traffic over a single internal IP pair can trigger per-flow rate limiters or single-queue bottlenecks. In Step 4 of the wizard, MControl's <strong>Virtual IP Manager</strong> lets you generate <strong>1 to 64 random <code>/30</code> Virtual IP pairs</strong> spanning <code>10.x.x.x</code>, <code>172.16–31.x.x</code>, and <code>192.168.x.x</code> (<code>mcvip*</code>) on both servers automatically, with six distribution strategies:
       </p>
       <ul>
         <li><strong>Port Split (<code>Auto-Split Ports</code>):</strong> Dedicates specific forwarded ports to distinct Virtual IPs so high-volume ports never contend on the same virtual endpoint.</li>
@@ -274,7 +274,7 @@
       </p>
       <ol>
         <li>Select any <strong>Iran Server</strong> and <strong>Foreign Server</strong>, pick a default ranking profile (<strong><code>Balanced</code></strong>, <strong><code>Max Speed</code></strong>, or <strong><code>Low Ping</code></strong>), and optionally pin a specific <strong>Test Control Port</strong> (such as <code>443</code>) to see how DPI treats port <code>443</code> vs high ports.</li>
-        <li>Check any combination of <code>Backhaul Direct</code>, <code>Backhaul MUX</code>, <code>Backhaul UDP/KCP</code>, <code>Rathole</code>, <code>Paqet</code>, <code>GOST v3</code>, <code>GRE / IP6GRE</code>, <code>VXLAN</code>, and <code>WireGuard</code> (including <code>+ IPv6</code> variants), then click <strong><code>Test Selected Protocols</code></strong>.</li>
+        <li>Check any combination of <code>Backhaul Direct</code>, <code>Backhaul MUX</code>, <code>Backhaul UDP/KCP</code>, <code>Rathole</code>, <code>Paqet</code>, <code>WatTunnel</code>, <code>GRE / IP6GRE</code>, <code>VXLAN</code>, and <code>WireGuard</code> (including <code>+ IPv6</code> variants), then click <strong><code>Test Selected Protocols</code></strong>.</li>
         <li>MSmart tests each protocol sequentially using temporary isolated processes, streams live progress, lets you re-rank results on the fly between <code>Balanced</code>, <code>Max Speed</code>, and <code>Low Ping</code>, saves historical runs, and lets you deploy any winning row in 1 click or click <strong><code>Export Report</code></strong>.</li>
       </ol>
 

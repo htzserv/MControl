@@ -22,7 +22,7 @@
       <span>MControl</span>
       <span class="brand-sub">مستندات</span>
     </a>
-    <span class="ver-pill">v1.0.8</span>
+    <span class="ver-pill">v1.1.0.0</span>
 
     <div class="topbar-spacer"></div>
 
@@ -175,7 +175,7 @@
             <p>بلافاصله بعد از ذخیره سرور، سیستم‌عامل، هسته‌های نصب‌شده و ماژول‌های کرنل سرور اسکن می‌شوند و گزینه‌های زیر در اختیار شماست:</p>
             <ul>
               <li><strong>منبع دانلود باندل:</strong> روی حالت <strong><code>Auto (IR / Foreign)</code></strong> بگذارید (سرورهای ایران از <strong>میرور ایران</strong> و سرورهای خارج از <strong>GitHub</strong> دانلود می‌کنند) یا دستی یکی از گزینه‌های <code>GitHub</code>، <code>Iran Mirror</code> یا <code>Master Cache</code> را انتخاب کنید.</li>
-              <li><strong>نصب و آپدیت کامل از صفر:</strong> تمام ۶ هسته استاتیک تانل و ابزارهای پیش‌نیاز بدون اتکا به مخازن کند <code>apt</code> روی سرور نصب می‌شوند.</li>
+              <li><strong>نصب و آپدیت کامل از صفر:</strong> تمام ۵ هسته استاتیک تانل و ابزارهای پیش‌نیاز بدون اتکا به مخازن کند <code>apt</code> روی سرور نصب می‌شوند.</li>
               <li><strong>فعال‌سازی ماژول‌های کرنل و Forwarding:</strong> ماژول‌های <code>ip_gre</code>، <code>ip6_gre</code> و <code>vxlan</code> لود شده و <code>net.ipv4.ip_forward=1</code> و <code>net.ipv6.conf.all.forwarding=1</code> فعال می‌گردند.</li>
               <li><strong>نصب و جفت‌سازی Peer Agent v4.1 (Veil):</strong> سرویس سبک <code>mcontrol-agent</code> نصب و با گواهی TLS اختصاصی جفت می‌شود و پس از آن در صورت تمایل رمز SSH از دیتابیس حذف می‌گردد.</li>
             </ul>
@@ -225,7 +225,7 @@
           <tbody>
             <tr>
               <td><strong>هسته‌های اصلی (<code>6/6</code>)</strong></td>
-              <td><code>Backhaul</code>، <code>Xray Core</code>، <code>Rathole</code>، <code>Paqet</code>، <code>Realm</code>، <code>GOST v3</code></td>
+              <td><code>Backhaul</code>، <code>Xray Core</code>، <code>Rathole</code>، <code>Paqet</code>، <code>WatTunnel</code></td>
               <td>باینری‌های استاتیک <code>x86_64</code> در مسیر <code>/usr/local/bin</code> که پیوسته با آخرین نسخه مخازن اصلی چک می‌شوند.</td>
             </tr>
             <tr>

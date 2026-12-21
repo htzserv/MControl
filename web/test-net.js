@@ -2167,7 +2167,7 @@ function openTunnelModal(id = 0, mode = 'manual') {
   let ex = {};
   try { ex = tu && tu.extra_json ? JSON.parse(tu.extra_json) : {}; } catch (e) {}
   const [trCur, ipCur] = String(tu ? tu.transport : 'realitymux@v4').split('@');
-  const engines = ['backhaul', 'rathole', 'gost', 'wattun', 'paqet', 'gre', 'ip6gre', 'vxlan', 'wireguard'];
+  const engines = ['gre', 'backhaul', 'rathole', 'wattun', 'paqet', 'vxlan', 'wireguard'];
   const irOpts = ir.map(s => `<option value="${s.id}" ${tu && +tu.iran_server_id === +s.id ? 'selected' : ''}>${ccFlag(s.country_code)} ${esc(s.name)} (${esc(s.host)})</option>`).join('') || '<option value="0">No Iran node</option>';
   const frOpts = fr.map(s => `<option value="${s.id}" ${tu && +tu.foreign_server_id === +s.id ? 'selected' : ''}>${ccFlag(s.country_code)} ${esc(s.name)} (${esc(s.host)})</option>`).join('') || '<option value="0">No Foreign node</option>';
 
@@ -2219,13 +2219,13 @@ function openTunnelModal(id = 0, mode = 'manual') {
       <div style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:10px;">
         <div class="tx-field"><label>Engine</label>
           <select id="tm-eng" class="tx-sel" onchange="syncTunnelModalTr()">
-            ${engines.map(e => `<option value="${e}" ${tu && tu.engine === e ? 'selected' : ''}>${e.toUpperCase()}</option>`).join('')}
+            ${engines.map(e => `<option value="${e}" ${tu && (tu.engine === e || (e === 'gre' && tu.engine === 'ip6gre')) ? 'selected' : ''}>${e === 'backhaul' ? 'Backhaul' : (e === 'rathole' ? 'Rathole' : (e === 'wattun' ? 'WatTunnel' : (e === 'paqet' ? 'Paqet' : (e === 'wireguard' ? 'WireGuard' : e.toUpperCase()))))}</option>`).join('')}
           </select>
         </div>
         <div class="tx-field"><label>Transport</label><select id="tm-tr" class="tx-sel" data-cur="${esc(trCur || 'realitymux')}"></select></div>
         <div class="tx-field"><label>IP Mode</label>
           <select id="tm-ipm" class="tx-sel">
-            ${['v4', 'v6', 'v64', 'v46', '6to4', '6to6'].map(m => `<option value="${m}" ${(ipCur || 'v4') === m ? 'selected' : ''}>${m.toUpperCase()}</option>`).join('')}
+            ${['v4', 'v6', 'v64', 'v46', '6to4', '6to6'].map(m => `<option value="${m}" ${(ipCur || (tu && tu.engine === 'ip6gre' ? 'v6' : 'v4')) === m ? 'selected' : ''}>${m.toUpperCase()}</option>`).join('')}
           </select>
         </div>
       </div>

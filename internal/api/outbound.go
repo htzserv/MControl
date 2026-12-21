@@ -90,6 +90,8 @@ type outboundConfig struct {
 	UseDatacenter bool           `json:"use_datacenter"`
 	UseCloudflare bool           `json:"use_cloudflare"`
 	UseGeoIP      bool           `json:"use_geoip"`
+	SubAutoSync   bool           `json:"sub_auto_sync"`
+	SubSyncMin    int            `json:"sub_sync_min"`
 	Subs          []outboundSub  `json:"subs"`
 	Nodes         []outboundNode `json:"nodes"`
 }
@@ -1442,7 +1444,90 @@ WantedBy=multi-user.target
 }
 
 // StartOutboundAutoRestore reconciles Master Outbound (Xray) on startup / after DB restore.
+
+func (h *Handler) syncAllOutboundSubs() {
+	cfg := h.loadOutboundCfg()
+	if len(cfg.Subs) == 0 {
+		return
+	}
+	client := &http.Client{Timeout: 25 * time.Second}
+	changed := false
+	for i := range cfg.Subs {
+		sub := &cfg.Subs[i]
+		if strings.TrimSpace(sub.URL) == "" {
+			continue
+		}
+		req, err := http.NewRequest("GET", sub.URL, nil)
+		if err != nil {
+			continue
+		}
+		req.Header.Set("User-Agent", "v2rayNG/1.8.23")
+		resp, err := client.Do(req)
+		if err != nil {
+			continue
+		}
+		bodyBytes, rerr := io.ReadAll(io.LimitReader(resp.Body, 4*1024*1024))
+		subUserInfo := resp.Header.Get("Subscription-Userinfo")
+		resp.Body.Close()
+		if rerr != nil || resp.StatusCode >= 400 {
+			continue
+		}
+		parsed := parseSubscriptionBody(string(bodyBytes), sub.ID)
+		if len(parsed) == 0 {
+			continue
+		}
+		upB, downB, totB, expTs := parseSubUserinfo(subUserInfo)
+		sub.LastSync = time.Now().Unix()
+		sub.NodeCount = len(parsed)
+		sub.UploadBytes = upB
+		sub.DownloadBytes = downB
+		sub.TotalBytes = totB
+		sub.Expire = expTs
+		var kept []outboundNode
+		for _, n := range cfg.Nodes {
+			if n.Source != sub.ID {
+				kept = append(kept, n)
+			}
+		}
+		cfg.Nodes = append(kept, parsed...)
+		changed = true
+	}
+	if changed {
+		h.saveOutboundCfg(cfg)
+		if cfg.Enabled && len(cfg.Nodes) > 0 {
+			_, _, _, _ = h.applyAndStartOutbound(cfg)
+		}
+	}
+}
+
 func (h *Handler) StartOutboundAutoRestore() {
+	go func() {
+		for {
+			time.Sleep(1 * time.Minute)
+			if h.isStopped() {
+				return
+			}
+			cfg := h.loadOutboundCfg()
+			if !cfg.SubAutoSync || len(cfg.Subs) == 0 {
+				continue
+			}
+			ivMin := cfg.SubSyncMin
+			if ivMin < 10 {
+				ivMin = 60
+			}
+			now := time.Now().Unix()
+			need := false
+			for _, s := range cfg.Subs {
+				if now-s.LastSync >= int64(ivMin*60) {
+					need = true
+					break
+				}
+			}
+			if need {
+				h.syncAllOutboundSubs()
+			}
+		}
+	}()
 	go func() {
 		cfg := h.loadOutboundCfg()
 		if !cfg.Enabled || len(cfg.Nodes) == 0 {

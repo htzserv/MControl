@@ -11,7 +11,7 @@
   </a>
 </p>
 
-<h1>⚡ MControl (v1.0.8)</h1>
+<h1>⚡ MControl (v1.1.0.0)</h1>
 
 <p dir="rtl">
   <b>کنترل‌پلین متمرکز مدیریت سرورها، تانل‌های چندموتوره، Cloud DNS، گواهی SSL و مانیتورینگ آپتایم<br/>
@@ -56,7 +56,7 @@
 
 ## قابلیت‌های کلیدی
 
-- **تانل‌های چندموتوره و ضدقطعی:** پشتیبانی از **Backhaul** (`tcpmux`، `tlsmux`، `tls`، `tcp`، `wsmux`، `wssmux`، `xhttpmux`، `xhttpsmux`، `realitymux`، `grpcmux`، `kcpmux`، `quicmux`، `obfsmux`، `failover`، `udp`)، **Rathole** (نسخه استاتیک `musl` + `rustls` / `Noise` / `WebSocket` با رفع باگ half-close)، **GOST v3** (`tls`، `wss`، `mtls`، `mwss`، `grpc`، `quic`)، **Paqet**، **GRE / IP6GRE / IPIP / VXLAN / WireGuard**، مسیرهای سه‌سروره (`Multi-Hop`)، لود بالانسینگ با Virtual IP و تنظیمات بهینه کرنل در `v1.0.7` (بافرهای متعادل `128 KB / 8 MB`، `GOMEMLIMIT` پویا، ترتیب راه‌اندازی سرور قبل از کلاینت و تشخیص نشت `CLOSE_WAIT`).
+- **تانل‌های چندموتوره و ضدقطعی:** پشتیبانی از **Backhaul** (`tcpmux`، `tlsmux`، `tls`، `tcp`، `wsmux`، `wssmux`، `xhttpmux`، `xhttpsmux`، `realitymux`، `grpcmux`، `kcpmux`، `quicmux`، `obfsmux`، `failover`، `udp`)، **Rathole** (نسخه استاتیک `musl` + `rustls` / `Noise` / `WebSocket` با رفع باگ half-close)، **WatTunnel** (`tls`، `wss`، `mtls`، `mwss`، `grpc`، `quic`)، **Paqet**، **GRE / IP6GRE / IPIP / VXLAN / WireGuard**، مسیرهای سه‌سروره (`Multi-Hop`)، لود بالانسینگ با Virtual IP و تنظیمات بهینه کرنل در `v1.0.7` (بافرهای متعادل `128 KB / 8 MB`، `GOMEMLIMIT` پویا، ترتیب راه‌اندازی سرور قبل از کلاینت و تشخیص نشت `CLOSE_WAIT`).
 - **تانل هوشمند (Smart Tunnel) و بنچمارکر MSmart:** سنجش هم‌زمان پینگ، جیتر، پکت‌لاس و سرعت واقعی بین دو سرور در کمتر از ۶۰ ثانیه و ساخت خودکار بهترین تانل همراه با **Auto-Switch Failover**.
 - **هیلر خودکار تانل‌ها (Auto-Healer):** بررسی پیوسته سلامت تانل و باز بودن پورت‌های فوروارد، ریستارت اصولی سرور و کلاینت در زمان اختلال، و جایگزینی خودکار پروتکل بدون تغییر پورت‌های کاربران.
 - **مدیریت ناوگان سرورها و جایگزینی فوری IP:** تشخیص خودکار نقش و GeoIP، ارتباط امن و رمزنگاری‌شده با **Peer Agent v4.1 (Veil)** (و پاک‌سازی خودکار پسورد SSH پس از جفت‌سازی)، شناسایی و ایمپورت تانل‌های موجود (`Adopt`) و **جایگزینی آنی IP فیلترشده** (انتقال تانل‌ها، آپدیت رکوردهای A در DNS و همگام‌سازی فایل‌های Storage Box).
@@ -110,7 +110,7 @@ bash <(curl -fsSL https://raw.githubusercontent.com/htzserv/MControl/main/instal
 
 ## لینک‌های رسمی میرور ایران (`ParsPack S3`)
 
-تمام نسخه‌های پایدار، بیلدهای Beta و باندل ۶ ساعته هسته‌های استاتیک (`Backhaul`، `Xray Core`، `Rathole`، `Paqet`، `Realm`، `GOST v3`، `jq`، `iperf3`، `Speedtest`، `socat`، `curl` و `unzip`) همراه با فایل چک‌سام `.sha256` به‌صورت خودکار روی میرور داخلی ParsPack S3 قرار می‌گیرند:
+تمام نسخه‌های پایدار، بیلدهای Beta و باندل ۶ ساعته هسته‌های استاتیک (`Backhaul`، `WatTunnel`، `Xray Core`، `Rathole`، `Paqet`، `jq`، `iperf3`، `Speedtest`، `socat`، `curl` و `unzip`) همراه با فایل چک‌سام `.sha256` به‌صورت خودکار روی میرور داخلی ParsPack S3 قرار می‌گیرند:
 
 | فایل یا بخش | لینک مستقیم میرور ایران |
 | --- | --- |

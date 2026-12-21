@@ -1,3 +1,29 @@
+## v1.1.0.0
+### 🚀 New Engine, Architecture & UI Upgrades
+- **WatTunnel (`v4.6.4`) Full First-Class Integration (`.github/workflows/bundle.yml`, `internal/api/setup.go`, `tunnels.go`, `msmart.go`, `smart_tunnel.go`, `adopt.go`, `ops.go`, `pro.go`, `server_replace.go`, `tg_tunnels.go`, `web/index.html`, `web/test-net.js`, `web/simple.html`):**
+  - Auto-syncs official static `wattun` and `wattun-wprobe` binaries (`linux/amd64` + `linux/arm64`) into the MControl Static Bundle and ParsPack S3 mirror.
+  - Supports 16 ready-to-use carriers (`tcp`, `tls`, `wss`, `udp-dns`, `udp-hop`, `icmp`, `tcp-rev`, `tls-rev`, `wss-rev`, `udp`, `h2`, `grpc`, `ws`, `ptcp`, `spray`, and `icmp+tcp` bonding) plus Pro options (`Fake-SNI`, `ECH`, `Adaptive FEC`, `Bond Mode`, and `Reverse Mode`).
+  - Native live telemetry via WatTunnel's loopback `/stats` endpoint (`alive`, `srtt_ms`, `bytes_in_total`, `bytes_out_total`), full MSmart / Smart Tunnel / Protocol Test / Speedtest / Port Rotation / Adopt / Telegram Wizard integration.
+- **GOST v3 & Realm Deprecation + Automatic Fleet Purge (`.github/workflows/bundle.yml`, `internal/api/api.go`, `setup.go`, `ssh.go`, `web/*`):**
+  - Removed deprecated `GOST v3` and `Realm` from bundles, setup lists, benchmarks, and all UIs; added a one-time background `autoPurgeLegacyGostRealm()` sweep on startup to automatically clean legacy `gost`/`realm` binaries and units from managed servers.
+- **Unified `GRE` Engine & Clean Short Engine Names Across All UIs (`web/index.html`, `web/test-net.js`, `web/simple.html`, `internal/api/tg_tunnels.go`):**
+  - Merged `GRE` and `IP6GRE` into a single `GRE` engine option — switch seamlessly between `IPv4 (4-to-4)`, `GRE 6-to-4`, and `IPv6 (6-to-6)` inside the IP Version selector while preserving 100% compatibility with existing `ip6gre` tunnels.
+  - Unified concise engine labels (`GRE`, `Backhaul`, `Backhaul MUX`, `Rathole`, `WatTunnel`, `Paqet`, `WireGuard`, `VXLAN`) across Desktop, Test UI, Mobile Web App, and Telegram Bot.
+- **Server Clean Reset (`clean_reset`), Sequential Rebuild All & Tunnel Info Modal (`internal/api/api.go`, `tunnels.go`, `web/index.html`, `web/test-net.js`):**
+  - Added single-server and bulk **Clean Reset** (Master + all remote servers with live progress bar) to purge legacy `/etc/sysctl.d/99-mcontrol-*.conf` and `mc_global_mss` / `mc_tun_*` firewall rules and restore clean Linux TCP defaults + `BBR/FQ` + IPv6 RA-Safe.
+  - Added **Sequential Rebuild All Tunnels + Control Port Rotation** and a complete **Tunnel Info Modal** (`ℹ Info`) showing creation time, uptime, ports, masked/copyable token, IPv4/IPv6 endpoints, live telemetry, and advanced options across both Main and Test UIs.
+- **Animated Prerequisite-Style Progress Bars (`web/index.html`, `web/test-net.js`, `web/test.css`):**
+  - Added 0–100% shimmer progress bars with live stages and KPI result tiles to Tunnel Speedtest, Protocol Switch Test (`test-protocol`), New Tunnel MSmart Test (`msmart-test`), New Tunnel Deploy, Benchmark Lab, Reachability Matrix, Master/Node Speedtest, and Outbound Xray core actions.
+- **Outbound Subscriptions Auto-Sync (`internal/api/outbound.go`, `web/index.html`, `web/test-ops.js`):**
+  - Added configurable background Auto-Sync (`30m`–`24h`) and one-click **Sync All** inside Outbound Subscriptions on both Main and Test UIs.
+
+### 🐛 Stability & Bug Fixes
+- **Eliminated 5–6 Second Connection Freezes (`Backhaul v1.3.3` + Alert-Only Watchdog):** Paired with clean TCP tuning in Backhaul `v1.3.3` (no aggressive `tcp_mtu_probing=2` / `tcp_fin_timeout=15`) and Alert-Only tunnel monitoring (zero unwanted watchdog auto-restarts).
+- **WireGuard & VXLAN Hardening (`internal/api/tunnels.go`, `ops.go`):** Added `vxlan` and `wireguard` to DB and live control-port conflict checks, added explicit `wg` binary verification with clear error reporting, set safer IPv6 WireGuard MTU (`1400`), added VXLAN `dev`-less fallback, and flushed stale VXLAN ARP neighbor entries on bring-up.
+- **Live Server Polling & Singleflight Guard (`internal/api/api.go`, `web/index.html`, `web/test-core.js`):** Added `probeAllMu` 2s dedupe/singleflight guard and tuned live polling to 3–4s without overloading servers.
+- **Test UI Flicker & Full Parity (`web/test.css`, `web/test-core.js`, `web/test-net.js`, `web/test-ops.js`):** Eliminated live-refresh flicker via `.tx-stage.is-entering` and in-place DOM patching, opened Monitors & Domains by default, and added DNS Edit/Bulk Proxy/Bulk Delete/Expiry, Edge IP Scanner, IPv6 Resolver, 8-Ping, and LinkTest.
+- **Terminal 401 & Selective Backup Fixes (`web/index.html`, `web/test-core.js`, `internal/db/backup.go`):** Prevented wrong SSH passwords in Terminal from logging out the panel session, and preserved `uptime_notify_cfg` during selective monitor backup/restore.
+
 ## v1.0.8.1 (Beta)
 - **Telegram Control Bot v2 — Full Panel Parity & Clean Single-Message UX (`internal/api/telegram.go`, `tg_servers.go`, `tg_tunnels.go`, `tg_ops.go`):**
   - **Single-Message Navigation (`editMessageText`):** Updates the active menu and wizard steps in place without flooding the Telegram chat, with configurable pagination (`4`–`10` items/page) and bilingual support (`فارسی` / `English`).

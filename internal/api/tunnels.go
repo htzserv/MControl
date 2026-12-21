@@ -2526,7 +2526,7 @@ func (h *Handler) handleCreateTunnel(w http.ResponseWriter, r *http.Request) {
 							}
 						}
 					}
-					if ex.TunnelPort > 0 && ex.TunnelPort == req.TunnelPort && (req.Engine == "backhaul" || req.Engine == "rathole" || req.Engine == "paqet" || req.Engine == "gost" || req.Engine == "wattun") {
+					if ex.TunnelPort > 0 && ex.TunnelPort == req.TunnelPort && (req.Engine == "backhaul" || req.Engine == "rathole" || req.Engine == "paqet" || req.Engine == "gost" || req.Engine == "wattun" || req.Engine == "vxlan" || req.Engine == "wireguard") {
 						conflicts = append(conflicts, fmt.Sprintf("control port %d (used by active tunnel %q)", req.TunnelPort, ex.Name))
 					}
 				}
@@ -2537,7 +2537,7 @@ func (h *Handler) handleCreateTunnel(w http.ResponseWriter, r *http.Request) {
 			}
 			// Live listening-port check on Iran server via ss -tulnp
 			checkPorts := append([]int{}, portList...)
-			if (req.Engine == "backhaul" || req.Engine == "rathole" || req.Engine == "paqet" || req.Engine == "gost" || req.Engine == "wattun") && req.TunnelPort > 0 {
+			if (req.Engine == "backhaul" || req.Engine == "rathole" || req.Engine == "paqet" || req.Engine == "gost" || req.Engine == "wattun" || req.Engine == "vxlan" || req.Engine == "wireguard") && req.TunnelPort > 0 {
 				checkPorts = append(checkPorts, req.TunnelPort)
 			}
 			if liveBusy := h.probeBusyListeningPorts(iranSrv, checkPorts); len(liveBusy) > 0 {
@@ -4257,7 +4257,11 @@ echo "active"
 					mtuVal = 1450
 				}
 			case "wireguard":
-				mtuVal = 1420
+				if isV6Outer {
+					mtuVal = 1400
+				} else {
+					mtuVal = 1420
+				}
 			default:
 				if ipMode == "6to4" {
 					mtuVal = 1420
@@ -4324,7 +4328,9 @@ ETH_DEV=$(ip -4 route get "$REMOTE_IP" 2>/dev/null | awk '{for(i=1;i<=NF;i++) if
 			forPost += udpOpen
 			vxCmd := fmt.Sprintf(`VX_ARGS=(type vxlan id %d remote "$REMOTE_IP" local "$LOCAL_IP" dstport %d)
 [ -n "$ETH_DEV" ] && VX_ARGS+=(dev "$ETH_DEV")
-ip link add %s "${VX_ARGS[@]}"`, vni, t.TunnelPort, ifName)
+ip link add %s "${VX_ARGS[@]}" 2>/dev/null || ip link add %s type vxlan id %d remote "$REMOTE_IP" local "$LOCAL_IP" dstport %d`, vni, t.TunnelPort, ifName, ifName, vni, t.TunnelPort)
+			iranPost += fmt.Sprintf("ip -4 neigh flush dev %s 2>/dev/null || true\n", ifName)
+			forPost += fmt.Sprintf("ip -4 neigh flush dev %s 2>/dev/null || true\n", ifName)
 			iranLink = vxCmd
 			forLink = vxCmd
 		case "wireguard":
@@ -4342,6 +4348,7 @@ ip link add %s "${VX_ARGS[@]}"`, vni, t.TunnelPort, ifName)
 			irPrivB64 := base64.StdEncoding.EncodeToString(k1[:])
 			frPrivB64 := base64.StdEncoding.EncodeToString(k2[:])
 			iranLink = fmt.Sprintf(`command -v wg >/dev/null 2>&1 || (apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq wireguard-tools) >/dev/null 2>&1 || dnf install -y -q wireguard-tools >/dev/null 2>&1 || true
+command -v wg >/dev/null 2>&1 || { echo "wireguard-tools (wg) is not installed on Iran server! Install wireguard-tools first." >&2; exit 1; }
 ip link add %s type wireguard
 printf '%%s\n' %s > /etc/mcontrol/tunnels/%s.key && chmod 600 /etc/mcontrol/tunnels/%s.key
 FR_PUB=$(printf '%%s\n' %s | wg pubkey)
@@ -4349,6 +4356,7 @@ WG_EP="$REMOTE_IP:%d"; [[ "$REMOTE_IP" == *:* ]] && WG_EP="[$REMOTE_IP]:%d"
 wg set %s private-key /etc/mcontrol/tunnels/%s.key listen-port %d peer "$FR_PUB" endpoint "$WG_EP" allowed-ips 0.0.0.0/0,::/0 persistent-keepalive 20`,
 				ifName, sshclient.ShQuote(irPrivB64), unit, unit, sshclient.ShQuote(frPrivB64), t.TunnelPort, t.TunnelPort, ifName, unit, t.TunnelPort)
 			forLink = fmt.Sprintf(`command -v wg >/dev/null 2>&1 || (apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq wireguard-tools) >/dev/null 2>&1 || dnf install -y -q wireguard-tools >/dev/null 2>&1 || true
+command -v wg >/dev/null 2>&1 || { echo "wireguard-tools (wg) is not installed on Foreign server! Install wireguard-tools first." >&2; exit 1; }
 ip link add %s type wireguard
 printf '%%s\n' %s > /etc/mcontrol/tunnels/%s.key && chmod 600 /etc/mcontrol/tunnels/%s.key
 IR_PUB=$(printf '%%s\n' %s | wg pubkey)
@@ -4748,7 +4756,7 @@ func (h *Handler) handleTunnelAction(w http.ResponseWriter, r *http.Request) {
 							}
 						}
 					}
-					if tun.TunnelPort > 0 && ex.TunnelPort == tun.TunnelPort && (tun.Engine == "backhaul" || tun.Engine == "rathole" || tun.Engine == "paqet" || tun.Engine == "gost" || tun.Engine == "wattun") {
+					if tun.TunnelPort > 0 && ex.TunnelPort == tun.TunnelPort && (tun.Engine == "backhaul" || tun.Engine == "rathole" || tun.Engine == "paqet" || tun.Engine == "gost" || tun.Engine == "wattun" || tun.Engine == "vxlan" || tun.Engine == "wireguard") {
 						confs = append(confs, fmt.Sprintf("control port %d (active tunnel %q)", tun.TunnelPort, ex.Name))
 					}
 				}
