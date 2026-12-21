@@ -241,11 +241,19 @@ async function api(path, method = 'GET', body, timeoutMs = 25000) {
       body: body !== undefined ? JSON.stringify(body) : undefined,
       signal: ctrl.signal
     });
-    if (res.status === 401 && path !== 'api/login') {
-      TX.token = '';
-      ls.del('mc_token');
-      showLogin();
-      return { ok: false, unauthorized: true, error: 'Unauthorized' };
+    const isTermEp = /term-auth|ws-custom-ticket|terminal\/|exec/i.test(String(path || ''));
+    if (res.status === 401 && path !== 'api/login' && !isTermEp) {
+      const txt401 = await res.text().catch(() => '');
+      let p401 = null;
+      try { p401 = JSON.parse(txt401); } catch (e) {}
+      const err401 = String((p401 && p401.error) || '').trim().toLowerCase();
+      if (!err401 || err401 === 'unauthorized' || err401 === 'session expired') {
+        TX.token = '';
+        ls.del('mc_token');
+        showLogin();
+        return { ok: false, unauthorized: true, error: 'Unauthorized' };
+      }
+      return p401 || { ok: false, error: err401 };
     }
     const text = await res.text();
     try { return JSON.parse(text); } catch (e) { return { ok: res.ok, raw: text, error: res.ok ? '' : ('HTTP ' + res.status) }; }

@@ -86,6 +86,9 @@ func PruneSnapshotForSections(snapPath string, secs map[string]bool) error {
 		if secs["tunnels"] {
 			keepKeys = append(keepKeys, "'smart_autofailover_json'", "'tunnel_healer_cfg'", "'tunnel_healer_log'")
 		}
+		if secs["monitors"] {
+			keepKeys = append(keepKeys, "'uptime_notify_cfg'")
+		}
 		if len(keepKeys) > 0 {
 			_, _ = tmp.Exec(`DELETE FROM settings WHERE key NOT IN (` + strings.Join(keepKeys, ",") + `)`)
 		} else {
@@ -279,6 +282,7 @@ func (s *Store) SelectiveRestore(srcDBPath string, srcKey []byte, secs map[strin
 		}
 		_ = copyTable(tx, "monitor_beats", false)
 		_ = copyTable(tx, "monitor_incidents", false)
+		copySettingKey(tx, "uptime_notify_cfg")
 		restored = append(restored, "monitors")
 	}
 

@@ -21694,7 +21694,8 @@ async function api(path, method, body, timeoutMs) {
   try { txt = await r.text(); } catch (e) {
     return { ok: false, error: 'HTTP ' + r.status + ' (response read error / EOF)' };
   }
-  if (r.status === 401 && path !== 'api/login' && !String(path).startsWith('api/setup/')) {
+  const _isTermAuthEp = /term-auth|ws-custom-ticket|terminal\/|exec/i.test(String(path || ''));
+  if (r.status === 401 && path !== 'api/login' && !String(path).startsWith('api/setup/') && !_isTermAuthEp) {
     let parsed401 = null;
     try { parsed401 = JSON.parse(txt); } catch (e) {}
     const err401 = String((parsed401 && parsed401.error) || '').trim().toLowerCase();
@@ -42341,10 +42342,12 @@ async function runM4ProtoTest() {
 
   const ptTimer = setInterval(() => {
     if (ptState) return;
-    if (ptPct < 94) {
-      ptPct = Math.min(94, ptPct + (ptPct < 45 ? 3.2 : (ptPct < 78 ? 2.0 : 0.7)));
-      if (ptPct >= 48) {
-        ptLbl = fa ? `مرحله ۲/۲: در حال اندازه‌گیری سرعت داخل تانل (${protoLbl})...` : `Stage 2/2: Measuring in-tunnel speed (${protoLbl})...`;
+    if (ptPct < 92) {
+      ptPct = Math.min(92, ptPct + (ptPct < 35 ? 2.4 : (ptPct < 70 ? 1.5 : 0.6)));
+      if (ptPct >= 30 && ptPct < 62) {
+        ptLbl = fa ? `در حال تست پینگ و اتصال (${protoLbl})...` : `Testing ping & handshake (${protoLbl})...`;
+      } else if (ptPct >= 62) {
+        ptLbl = fa ? `در حال تست سرعت داخل تانل (${protoLbl})...` : `Measuring in-tunnel speed (${protoLbl})...`;
       }
       const f = $('m4-pt-pfill'), pc = $('m4-pt-ppct'), lb = $('m4-pt-plbl');
       const cl = Math.round(ptPct);
@@ -42352,7 +42355,7 @@ async function runM4ProtoTest() {
       if (pc) pc.textContent = cl + '%';
       if (lb) lb.textContent = ptLbl;
     }
-  }, 260);
+  }, 300);
 
   try {
     const r = await api('api/tunnels/msmart-test', 'POST', {
@@ -42362,7 +42365,7 @@ async function runM4ProtoTest() {
       transport: tr,
       ip_mode: ipm,
       tunnel_port: tPort
-    });
+    }, 120000);
     clearInterval(ptTimer);
     if (!r || !r.ok) {
       ptPct = 100; ptState = 'err';
@@ -42465,21 +42468,64 @@ async function deployM4NewTunnel() {
 
   const btn = $('m4-nt-deploy');
   const oldLbl = btn ? btn.textContent : '';
-  if (btn) { btn.disabled = true; btn.textContent = '⏳...'; }
+  const box = $('m4-pt-res');
+  if (btn) { btn.disabled = true; btn.textContent = fa ? '⏳ در حال ساخت...' : '⏳ Deploying...'; }
+  let dpPct = 8;
+  const dpStages = fa ? [
+    [0, 'آماده‌سازی پیکربندی تانل و بررسی پورت‌ها...'],
+    [28, 'ارسال کانفیگ و راه‌اندازی سرویس روی سرورها...'],
+    [65, 'بررسی فعال بودن سرویس و برقراری اتصال...'],
+    [88, 'ثبت نهایی تانل در پنل...']
+  ] : [
+    [0, 'Preparing tunnel config & checking ports...'],
+    [28, 'Deploying configs & services to Iran & Foreign...'],
+    [65, 'Verifying active service & connectivity...'],
+    [88, 'Finalizing tunnel deployment...']
+  ];
+  if (box) {
+    box.style.display = 'block';
+    box.style.width = '100%';
+    box.innerHTML = `<div class="mc-live-prog-box" style="margin-bottom:0;"><div class="mc-live-prog-head"><span class="mc-live-prog-lbl" id="m4-dp-lbl">${esc(dpStages[0][1])}</span><span id="m4-dp-pct" class="badge b-iran mono">8%</span></div><div class="mc-live-prog-track"><div id="m4-dp-fill" class="mc-live-prog-fill is-busy" style="width:8%;"></div></div></div>`;
+  }
+  const dpTmr = setInterval(() => {
+    if (dpPct < 93) {
+      dpPct = Math.min(93, dpPct + (dpPct < 45 ? 3.5 : (dpPct < 80 ? 2.0 : 0.7)));
+      let lbl = dpStages[0][1];
+      dpStages.forEach(([p, t]) => { if (dpPct >= p) lbl = t; });
+      if ($('m4-dp-fill')) $('m4-dp-fill').style.width = Math.round(dpPct) + '%';
+      if ($('m4-dp-pct')) $('m4-dp-pct').textContent = Math.round(dpPct) + '%';
+      if ($('m4-dp-lbl')) $('m4-dp-lbl').textContent = lbl;
+    }
+  }, 280);
   try {
-    const r = await api('api/tunnels', 'POST', payload);
+    const r = await api('api/tunnels', 'POST', payload, 120000);
+    clearInterval(dpTmr);
     if (r && r.ok) {
+      if ($('m4-dp-fill')) { $('m4-dp-fill').style.width = '100%'; $('m4-dp-fill').className = 'mc-live-prog-fill is-ok'; }
+      if ($('m4-dp-pct')) { $('m4-dp-pct').textContent = '100%'; $('m4-dp-pct').className = 'badge b-ok mono'; }
+      if ($('m4-dp-lbl')) {
+        $('m4-dp-lbl').textContent = r.duplicate
+          ? (fa ? '⚠ تانل تکراری ثبت شد (Stopped)' : '⚠ Duplicate tunnel saved (Stopped)')
+          : (fa ? '✔ تانل با موفقیت ساخته و فعال شد!' : '✔ Tunnel deployed & active!');
+        $('m4-dp-lbl').style.color = r.duplicate ? 'var(--yellow,#f59e0b)' : 'var(--green,#10b981)';
+      }
       if (r.duplicate) {
         toast(fa ? '⚠ تانل تکراری ثبت شد؛ تانل اول فعال ماند و این تانل روی Stopped قرار گرفت' : '⚠ Duplicate tunnel saved as Stopped; existing tunnel kept active', true);
       } else {
         toast(fa ? '✔ تانل با موفقیت راه‌اندازی شد' : '✔ Tunnel deployed & active');
       }
-      closeM4NewTunModal();
       if (typeof loadTunnels === 'function') loadTunnels();
+      if (typeof loadServers === 'function') loadServers();
+      setTimeout(() => closeM4NewTunModal(), 650);
     } else {
-      toast((r && r.error) || 'Deploy failed', true);
+      const errMsg = (r && r.error) || (fa ? 'خطا در راه‌اندازی تانل' : 'Deploy failed');
+      if ($('m4-dp-fill')) { $('m4-dp-fill').style.width = '100%'; $('m4-dp-fill').className = 'mc-live-prog-fill is-err'; }
+      if ($('m4-dp-pct')) { $('m4-dp-pct').textContent = 'ERR'; $('m4-dp-pct').className = 'badge b-foreign mono'; }
+      if ($('m4-dp-lbl')) { $('m4-dp-lbl').textContent = '✖ ' + errMsg; $('m4-dp-lbl').style.color = 'var(--red,#ef4444)'; }
+      toast(errMsg, true);
     }
   } finally {
+    clearInterval(dpTmr);
     if (btn) { btn.disabled = false; btn.textContent = oldLbl; }
   }
 }
