@@ -415,3 +415,91 @@ func (s *Store) ReplaceTunnelServerID(oldID, newID int64) (int64, error) {
 
 // Unused sql import guard
 var _ = sql.ErrNoRows
+
+
+type MonitorBulkStat struct {
+	Uptime24     float64
+	Uptime7d     float64
+	Uptime30     float64
+	AvgLatency24 int
+}
+
+// GetAllMonitorStatsBulk computes 24h/7d/30d uptime and 24h avg latency for ALL monitors in ONE SQLite pass.
+func (s *Store) GetAllMonitorStatsBulk() map[int64]MonitorBulkStat {
+	now := time.Now().Unix()
+	t24 := now - 86400
+	t7 := now - 7*86400
+	t30 := now - 30*86400
+	out := map[int64]MonitorBulkStat{}
+	rows, err := s.db.Query(`
+		SELECT monitor_id,
+			SUM(CASE WHEN created_at >= ? THEN 1 ELSE 0 END) AS tot24,
+			SUM(CASE WHEN created_at >= ? AND status IN ('up','warn') THEN 1 ELSE 0 END) AS up24,
+			SUM(CASE WHEN created_at >= ? THEN 1 ELSE 0 END) AS tot7,
+			SUM(CASE WHEN created_at >= ? AND status IN ('up','warn') THEN 1 ELSE 0 END) AS up7,
+			COUNT(*) AS tot30,
+			SUM(CASE WHEN status IN ('up','warn') THEN 1 ELSE 0 END) AS up30,
+			COALESCE(AVG(CASE WHEN created_at >= ? AND status IN ('up','warn') AND latency_ms > 0 THEN latency_ms END), 0) AS avg24
+		FROM monitor_beats
+		WHERE created_at >= ?
+		GROUP BY monitor_id
+	`, t24, t24, t7, t7, t24, t30)
+	if err != nil {
+		return out
+	}
+	defer rows.Close()
+	pct := func(up, tot int) float64 {
+		if tot <= 0 {
+			return 100.0
+		}
+		p := float64(up) * 100.0 / float64(tot)
+		return float64(int(p*100+0.5)) / 100.0
+	}
+	for rows.Next() {
+		var mid int64
+		var tot24, up24, tot7, up7, tot30, up30 int
+		var avg24 float64
+		if err := rows.Scan(&mid, &tot24, &up24, &tot7, &up7, &tot30, &up30, &avg24); err != nil {
+			continue
+		}
+		avgInt := 0
+		if avg24 > 0 {
+			avgInt = int(avg24 + 0.5)
+		}
+		out[mid] = MonitorBulkStat{
+			Uptime24:     pct(up24, tot24),
+			Uptime7d:     pct(up7, tot7),
+			Uptime30:     pct(up30, tot30),
+			AvgLatency24: avgInt,
+		}
+	}
+	return out
+}
+
+// ListAllRecentMonitorBeatsBulk fetches up to limitPerMonitor latest beats for every monitor in ONE query.
+func (s *Store) ListAllRecentMonitorBeatsBulk(limitPerMonitor int) map[int64][]MonitorBeat {
+	if limitPerMonitor <= 0 {
+		limitPerMonitor = 50
+	}
+	out := map[int64][]MonitorBeat{}
+	rows, err := s.db.Query(`
+		SELECT id, monitor_id, status, latency_ms, msg, created_at FROM (
+			SELECT id, monitor_id, status, latency_ms, msg, created_at,
+			       ROW_NUMBER() OVER (PARTITION BY monitor_id ORDER BY created_at DESC, id DESC) AS rn
+			FROM monitor_beats
+		) WHERE rn <= ?
+		ORDER BY monitor_id ASC, created_at ASC, id ASC
+	`, limitPerMonitor)
+	if err != nil {
+		return out
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var b MonitorBeat
+		if err := rows.Scan(&b.ID, &b.MonitorID, &b.Status, &b.LatencyMs, &b.Msg, &b.CreatedAt); err != nil {
+			continue
+		}
+		out[b.MonitorID] = append(out[b.MonitorID], b)
+	}
+	return out
+}

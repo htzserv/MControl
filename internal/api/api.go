@@ -79,6 +79,9 @@ type Handler struct {
 	monSSLAlerted    map[int64]time.Time
 	monLatAlerted    map[int64]time.Time
 	monDownLastAlert map[int64]int64
+	monCacheMu       sync.RWMutex
+	monCacheJSON     []byte
+	monCacheAt       time.Time
 	lic             *license.Client
 	licTunMu        sync.Mutex
 	binCacheMu      sync.Mutex

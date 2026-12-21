@@ -14,6 +14,9 @@
 <link rel="icon" id="mc-favicon" type="image/svg+xml" href="favicon.svg?v=5">
   <link rel="alternate icon" type="image/png" sizes="192x192" href="favicon.png?v=5">
 <title>MControl</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700&family=Vazirmatn:wght@400;500;600;700;800&display=swap">
 <script>
 (function(){
   try {
@@ -64,9 +67,9 @@ body {
   --rc: 16px;
   --rb: 10px; --rn: 14px;
   --pad: 20px; --gap: 16px; --fs: .93rem;
-  --ff: system-ui, -apple-system, "Segoe UI", Roboto, "Vazirmatn", Tahoma, sans-serif;
+  --ff: "Inter", "Vazirmatn", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   --ff-h: var(--ff);
-  --ff-m: ui-monospace, "JetBrains Mono", "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+  --ff-m: "JetBrains Mono", ui-monospace, "SFMono-Regular", Consolas, monospace;
   --top: 76px; --bot: 0px; --side-s: 0px; --side-e: 0px;
   background-color: var(--bg);
   background-attachment: fixed;
@@ -77,13 +80,13 @@ body {
   -webkit-font-smoothing: antialiased;
   transition: background-color .3s, color .3s;
 }
-body[dir="rtl"] { --ff: "Vazirmatn", Tahoma, system-ui, "Segoe UI", sans-serif; }
+body[dir="rtl"] { --ff: "Vazirmatn", "Inter", system-ui, -apple-system, "Segoe UI", sans-serif; }
 code, pre, .mono { font-family: var(--ff-m); }
 h2, h3, h4 { font-family: var(--ff-h); }
 a { color: var(--accent); }
 
 /* ── Typography axis ─────────────────────────────────────────────── */
-body[data-font="sans"]    { --ff: system-ui, -apple-system, "Segoe UI", Roboto, "Vazirmatn", Tahoma, sans-serif; }
+body[data-font="sans"]    { --ff: "Inter", "Vazirmatn", system-ui, -apple-system, "Segoe UI", sans-serif; }
 body[data-font="mono"]    { --ff: var(--ff-m); --ff-h: var(--ff-m); }
 body[data-font="serif"]   { --ff: Georgia, "Iowan Old Style", "Times New Roman", "Noto Naskh Arabic", "Vazirmatn", serif; --ff-h: Georgia, "Times New Roman", serif; }
 body[data-font="round"]   { --ff: ui-rounded, "SF Pro Rounded", "Nunito", "Quicksand", system-ui, "Vazirmatn", Tahoma, sans-serif; }
@@ -15222,6 +15225,341 @@ body:not(.tp-srv-noanim).tp-srv-grid #tab-servers .srv-row-wrap.srv-anim-close {
 }
 
 
+
+/* ═════════ v1.1.0.0 UNIFIED TYPOGRAPHY + HAPP-STYLE OUTBOUND SUBSCRIPTIONS UI ═════════ */
+body, button, input, select, textarea {
+  font-family: var(--ff);
+}
+code, pre, .mono, .ob-chip, .ob-addr-pill, .ob-traffic-cell, .ob-happ-lat, .ob-happ-usage-txt {
+  font-family: var(--ff-m) !important;
+  font-variant-numeric: tabular-nums;
+}
+#ob-subs-modal .modal-box,
+#ob-add-modal .modal-box {
+  width: 100% !important;
+  max-width: 480px !important;
+  margin-inline: auto !important;
+}
+.ob-happ-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  width: 100%;
+}
+.ob-happ-card {
+  border-radius: 16px;
+  border: 1px solid var(--border);
+  background: color-mix(in srgb, var(--surface) 92%, var(--bg));
+  overflow: visible;
+  box-shadow: 0 8px 26px -14px rgba(0, 0, 0, .45);
+}
+.ob-happ-hdr {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 13px 16px;
+  cursor: pointer;
+  user-select: none;
+  border-bottom: 1px solid color-mix(in srgb, var(--border) 68%, transparent);
+  border-radius: 16px 16px 0 0;
+  background: color-mix(in srgb, var(--row) 65%, transparent);
+  transition: background .15s ease;
+}
+.ob-happ-card.is-collapsed .ob-happ-hdr {
+  border-bottom: none;
+  border-radius: 16px;
+}
+.ob-happ-hdr:hover {
+  background: color-mix(in srgb, var(--accent) 8%, var(--row));
+}
+.ob-happ-hdr-l {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  min-width: 0;
+  flex: 1;
+}
+.ob-happ-chev {
+  width: 22px;
+  height: 22px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--muted);
+  transition: transform .18s ease, color .15s ease;
+  flex-shrink: 0;
+}
+.ob-happ-card.is-collapsed .ob-happ-chev {
+  transform: rotate(-90deg);
+}
+body[dir="rtl"] .ob-happ-card.is-collapsed .ob-happ-chev {
+  transform: rotate(90deg);
+}
+.ob-happ-title-wrap {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.ob-happ-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: .96rem;
+  font-weight: 800;
+  color: var(--text);
+  line-height: 1.25;
+}
+.ob-happ-title-txt {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ob-happ-cnt {
+  font-family: var(--ff-m);
+  font-size: .68rem;
+  font-weight: 700;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--accent) 16%, transparent);
+  color: var(--accent);
+  border: 1px solid color-mix(in srgb, var(--accent) 32%, transparent);
+  flex-shrink: 0;
+}
+.ob-happ-sub {
+  font-size: .72rem;
+  color: var(--muted);
+  font-weight: 500;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.ob-happ-hdr-r {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+.ob-happ-icon-btn {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  border: 1px solid color-mix(in srgb, var(--border) 85%, transparent);
+  background: color-mix(in srgb, var(--surface) 75%, transparent);
+  color: var(--text);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  padding: 0;
+  transition: background .14s ease, border-color .14s ease, color .14s ease, transform .12s ease;
+}
+.ob-happ-icon-btn:hover {
+  background: color-mix(in srgb, var(--accent) 15%, transparent);
+  border-color: color-mix(in srgb, var(--accent) 55%, var(--border));
+  color: var(--accent);
+  transform: translateY(-1px);
+}
+.ob-happ-usage-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 16px;
+  border-bottom: 1px solid color-mix(in srgb, var(--border) 62%, transparent);
+  background: color-mix(in srgb, var(--bg) 28%, transparent);
+}
+.ob-happ-card.is-collapsed .ob-happ-usage-row,
+.ob-happ-card.is-collapsed .ob-happ-body {
+  display: none;
+}
+.ob-happ-info-btn {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  border: 1px solid color-mix(in srgb, var(--accent) 45%, var(--border));
+  background: transparent;
+  color: var(--accent);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: .72rem;
+  font-weight: 800;
+  cursor: pointer;
+  flex-shrink: 0;
+  padding: 0;
+}
+.ob-happ-bar-track {
+  position: relative;
+  flex: 1;
+  height: 22px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--bg) 55%, var(--row));
+  border: 1px solid color-mix(in srgb, var(--accent) 32%, var(--border));
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.ob-happ-bar-fill {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: 0;
+  border-radius: 999px;
+  background: linear-gradient(90deg, color-mix(in srgb, var(--accent) 55%, transparent), color-mix(in srgb, #6366f1 55%, transparent));
+  transition: width .35s ease;
+}
+.ob-happ-usage-txt {
+  position: relative;
+  z-index: 1;
+  font-size: .72rem;
+  font-weight: 700;
+  color: var(--text);
+  letter-spacing: .01em;
+}
+.ob-happ-exp-pill {
+  font-family: var(--ff-m);
+  font-size: .69rem;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--row);
+  border: 1px solid var(--border);
+  color: var(--muted);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.ob-happ-body {
+  display: flex;
+  flex-direction: column;
+}
+.ob-happ-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 16px;
+  border-bottom: 1px solid color-mix(in srgb, var(--border) 55%, transparent);
+  transition: background .13s ease;
+}
+.ob-happ-row:last-child {
+  border-bottom: none;
+  border-radius: 0 0 16px 16px;
+}
+.ob-happ-row:hover {
+  background: color-mix(in srgb, var(--accent) 5%, transparent);
+}
+.ob-happ-row.is-row-active {
+  background: color-mix(in srgb, #10b981 10%, transparent);
+}
+.ob-happ-row.is-row-off {
+  opacity: .52;
+}
+.ob-happ-row-l {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  min-width: 0;
+  flex: 1.25;
+}
+.ob-happ-flag {
+  width: 28px;
+  height: 20px;
+  border-radius: 4px;
+  overflow: hidden;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  background: var(--row);
+  border: 1px solid color-mix(in srgb, var(--border) 80%, transparent);
+}
+.ob-happ-flag svg.flag-svg {
+  width: 28px;
+  height: 20px;
+  display: block;
+}
+.ob-happ-flag svg:not(.flag-svg) {
+  width: 15px;
+  height: 15px;
+  color: var(--muted);
+}
+.ob-happ-meta {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.ob-happ-name {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: .88rem;
+  font-weight: 700;
+  color: var(--text);
+  line-height: 1.3;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ob-happ-proto {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: .71rem;
+  font-weight: 600;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: .02em;
+}
+.ob-happ-row-m {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1;
+  justify-content: center;
+  min-width: 0;
+}
+.ob-happ-row-r {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex-shrink: 0;
+}
+.ob-happ-lat {
+  min-width: 62px;
+  text-align: end;
+  font-size: .78rem;
+  font-weight: 700;
+}
+@media (max-width: 760px) {
+  .ob-happ-row {
+    flex-wrap: wrap;
+    padding: 10px 12px;
+    gap: 8px;
+  }
+  .ob-happ-row-m {
+    order: 3;
+    flex: 1 0 100%;
+    justify-content: flex-start;
+    padding-inline-start: 38px;
+  }
+  .ob-happ-hdr {
+    padding: 11px 12px;
+  }
+}
+.ob-sub-pop-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 9px;
+  font-size: .77rem;
+  font-weight: 600;
+  color: var(--text);
+}
+
 /* ═════════ CLEAN 2-TAB OUTBOUND UI (v1.0.6.17 — NATIVE MDESIGN STYLE) ═════════ */
 .ob-subnav {
   display: inline-flex;
@@ -18547,6 +18885,7 @@ body[dir="rtl"] .ncm-switch.on::after {
                 <button type="button" class="btn btn-ghost btn-sm" onclick="toggleObMoreMenu(event, 'ob-more-menu')">⋮ <span id="ob-more-lbl">More</span></button>
                 <div class="ob-more-menu" id="ob-more-menu" onclick="event.stopPropagation()">
                   <button type="button" onclick="closeObMoreMenus(); disableDeadOutboundNodes()">⏸ Disable Dead</button>
+                  <button type="button" onclick="closeObMoreMenus(); toggleObEgressMask()">👁 Toggle Exit IP</button>
                   <button type="button" onclick="closeObMoreMenus(); toggleAllOutboundNodes(true)">✔ Enable All</button>
                   <button type="button" class="is-danger" onclick="closeObMoreMenus(); clearOutboundNodes()">✕ Clear All</button>
                 </div>
@@ -18565,21 +18904,7 @@ body[dir="rtl"] .ncm-switch.on::after {
           </div>
         </div>
 
-        <div class="ob-tbl-wrap">
-          <table class="ob-tbl">
-            <thead>
-              <tr>
-                <th style="width:152px;">#</th>
-                <th>Tag</th>
-                <th>Server</th>
-                <th>Address <button type="button" class="ob-eye-btn" onclick="toggleObEgressMask()" title="Show / Hide Addresses"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"/><path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"/><line x1="1" y1="1" x2="23" y2="23"/></svg></button></th>
-                <th>Latency</th>
-                <th style="width:74px; text-align:center;">Check</th>
-              </tr>
-            </thead>
-            <tbody id="ob-unified-groups"></tbody>
-          </table>
-        </div>
+        <div id="ob-unified-groups" class="ob-happ-wrap"></div>
       </div>
 
       <!-- Floating Row Action Popover -->
@@ -18605,17 +18930,17 @@ body[dir="rtl"] .ncm-switch.on::after {
         </div>
       </div>
 
-      <!-- Modal: ☁ Subscriptions -->
+      <!-- Modal: ☁ Add Subscription (Compact) -->
       <div class="modal-bg" id="ob-subs-modal" style="z-index:1210;">
-        <div class="card modal-box" style="max-width:620px;">
-          <div class="toolbar" style="margin-bottom:10px;">
-            <h3 style="margin:0; color:var(--accent);">☁ Outbound Subscriptions</h3>
+        <div class="card modal-box" style="max-width:480px !important;">
+          <div class="toolbar" style="margin-bottom:12px;">
+            <h3 style="margin:0; font-size:.98rem; color:var(--accent);">☁ Outbound Subscriptions</h3>
             <button type="button" class="btn btn-danger btn-sm" onclick="closeModal('ob-subs-modal')">✕</button>
           </div>
-          <div class="ob-uri-bar" style="margin-bottom:12px;">
-            <input id="ob-sub-name" class="ob-uri-input" style="flex:0.45 1 130px;" placeholder="Name (e.g. Main)">
-            <input id="ob-sub-url" class="ob-uri-input" style="flex:1.5 1 240px;" placeholder="https://example.com/sub/...">
-            <button type="button" class="btn btn-sky btn-sm" id="btn-ob-sub-add" onclick="addOutboundSub()">+ Add &amp; Fetch</button>
+          <div style="display:flex; flex-direction:column; gap:8px; margin-bottom:12px;">
+            <input id="ob-sub-name" class="ob-uri-input" style="width:100%;" placeholder="Name (e.g. Main)">
+            <input id="ob-sub-url" class="ob-uri-input mono" style="width:100%;" placeholder="https://example.com/sub/...">
+            <button type="button" class="btn btn-sky btn-sm" id="btn-ob-sub-add" style="width:100%; justify-content:center;" onclick="addOutboundSub()">+ Add &amp; Fetch</button>
           </div>
           <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap; padding:8px 11px; margin-bottom:10px; border-radius:10px; background:var(--row); border:1px solid var(--border);">
             <label class="check" style="margin:0; font-size:.77rem; font-weight:700;">
@@ -27011,6 +27336,175 @@ function renderObNodeRow(n, idx) {
   </tr>`;
 }
 
+
+const _obClosedGroups = new Set();
+
+function parseObFlagAndCleanName(rawName, ccHint) {
+  let name = String(rawName || 'Node');
+  let cc = String(ccHint || '').trim().toUpperCase();
+  // 1) Detect Unicode regional indicator flag pair (e.g. 🇹🇷 -> TR) & strip broken Windows glyph
+  const riRe = /[\uD83C][\uDDE6-\uDDFF][\uD83C][\uDDE6-\uDDFF]/g;
+  const mRi = name.match(riRe);
+  if (mRi && mRi.length) {
+    if (!/^[A-Z]{2}$/.test(cc)) {
+      const cp1 = mRi[0].codePointAt(0) - 0x1F1E6;
+      const cp2 = mRi[0].codePointAt(2) - 0x1F1E6;
+      if (cp1 >= 0 && cp1 < 26 && cp2 >= 0 && cp2 < 26) {
+        cc = String.fromCharCode(65 + cp1, 65 + cp2);
+      }
+    }
+    name = name.replace(riRe, ' ');
+  }
+  // 2) Fallback: infer country code from Persian or Latin country names
+  if (!/^[A-Z]{2}$/.test(cc)) {
+    const low = name.toLowerCase();
+    const hints = [
+      ['TR', /ترکیه|turkey|\btr\b/],
+      ['DE', /آلمان|المان|germany|frankfurt|\bde\b/],
+      ['NL', /هلند|netherlands|amsterdam|\bnl\b/],
+      ['SE', /سوئد|sweden|stockholm|\bse\b/],
+      ['US', /آمریکا|امریکا|united states|\busa?\b/],
+      ['GB', /انگلیس|انگلستان|london|\buk\b|\bgb\b/],
+      ['FR', /فرانسه|france|paris|\bfr\b/],
+      ['FI', /فنلاند|finland|helsinki|\bfi\b/],
+      ['AE', /امارات|دبی|dubai|\buae\b|\bae\b/],
+      ['CA', /کانادا|canada|\bca\b/],
+      ['SG', /سنگاپور|singapore|\bsg\b/],
+      ['JP', /ژاپن|japan|tokyo|\bjp\b/],
+      ['CH', /سوئیس|سوییس|switzerland|\bch\b/],
+      ['AT', /اتریش|austria|vienna|\bat\b/],
+      ['PL', /لهستان|poland|\bpl\b/],
+      ['RU', /روسیه|russia|\bru\b/],
+      ['IR', /ایران|iran|\bir\b/]
+    ];
+    for (const [code, rx] of hints) {
+      if (rx.test(low)) { cc = code; break; }
+    }
+  }
+  // Clean stray superscripts or redundant double spaces
+  name = name.replace(/\s{2,}/g, ' ').trim() || 'Node';
+  return { cc, name };
+}
+
+function fmtObSyncStamp(ts) {
+  const n = Number(ts) || 0;
+  if (n <= 0) return '';
+  try {
+    const d = new Date(n > 1e12 ? n : n * 1000);
+    const pad = x => String(x).padStart(2, '0');
+    return `${pad(d.getDate())}.${pad(d.getMonth() + 1)}.${d.getFullYear()} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  } catch (e) { return ''; }
+}
+
+function fmtObAutoSyncLbl() {
+  const fa = (typeof lang !== 'undefined' && lang === 'fa');
+  if (!OB_CFG || !OB_CFG.sub_auto_sync) return fa ? 'آپدیت خودکار: خاموش' : 'Auto-Sync: Off';
+  const m = parseInt(OB_CFG.sub_sync_min || 60, 10) || 60;
+  const iv = m >= 60 ? `${Math.round(m / 60)}h` : `${m}m`;
+  return fa ? `آپدیت خودکار: هر ${iv}` : `Autoupdate - ${iv}`;
+}
+
+function toggleObHappCard(gid) {
+  if (_obClosedGroups.has(gid)) _obClosedGroups.delete(gid);
+  else _obClosedGroups.add(gid);
+  const el = document.querySelector(`[data-ob-grp="${CSS.escape ? CSS.escape(gid) : gid}"]`);
+  if (el) el.classList.toggle('is-collapsed', _obClosedGroups.has(gid));
+}
+
+function openObSubPop(ev, sIdx) {
+  ev.stopPropagation();
+  const s = (OB_CFG && OB_CFG.subs) ? OB_CFG.subs[sIdx] : null;
+  if (!s) return;
+  const fa = (typeof lang !== 'undefined' && lang === 'fa');
+  const asOn = !!(OB_CFG && OB_CFG.sub_auto_sync);
+  const ivMin = parseInt((OB_CFG && OB_CFG.sub_sync_min) || 60, 10) || 60;
+  const itemsHtml = `
+    <div class="ob-sub-pop-row" onclick="event.stopPropagation()">
+      <label class="check" style="margin:0; gap:7px; font-size:.77rem;">
+        <input type="checkbox" ${asOn ? 'checked' : ''} onchange="setObAutoSyncQuick(this.checked, null)">
+        <span>🔄 ${fa ? 'سینک خودکار' : 'Auto-Sync'}</span>
+      </label>
+      <select class="m4-bubble-sel" style="padding:3px 7px; font-size:.72rem;" onchange="setObAutoSyncQuick(true, this.value)">
+        ${[[30,'30m'],[60,'1h'],[180,'3h'],[360,'6h'],[720,'12h'],[1440,'24h']].map(([v,l]) => `<option value="${v}" ${ivMin === v ? 'selected' : ''}>${l}</option>`).join('')}
+      </select>
+    </div>
+    <button type="button" onclick="closeObMoreMenus(); refreshOutboundSub(${sIdx})">↻ ${fa ? 'آپدیت سابسکریپشن' : 'Update Subscription'}</button>
+    <button type="button" data-url="${esc(s.url || '')}" onclick="closeObMoreMenus(); copyText(this.dataset.url,'Subscription URL')">📋 ${fa ? 'کپی لینک ساب' : 'Copy Sub URL'}</button>
+    <button type="button" class="is-danger" onclick="closeObMoreMenus(); deleteOutboundSub(${sIdx})">✕ ${fa ? 'حذف سابسکریپشن' : 'Delete Subscription'}</button>`;
+  openObRowPop(ev, itemsHtml);
+}
+
+async function setObAutoSyncQuick(enabled, minVal) {
+  if (!OB_CFG) return;
+  OB_CFG.sub_auto_sync = !!enabled;
+  if (minVal !== null && minVal !== undefined) OB_CFG.sub_sync_min = parseInt(minVal, 10) || 60;
+  const r = await api('api/outbound/save', 'POST', Object.assign({}, OB_CFG, { save_only: true }));
+  const fa = (typeof lang !== 'undefined' && lang === 'fa');
+  if (r && r.ok) {
+    renderOutboundLists();
+    toast(OB_CFG.sub_auto_sync ? (fa ? '✔ سینک خودکار فعال شد' : '✔ Auto-Sync enabled') : (fa ? 'سینک خودکار خاموش شد' : 'Auto-Sync disabled'));
+  }
+}
+
+function showObSubInfoToast(sIdx) {
+  const s = (OB_CFG && OB_CFG.subs) ? OB_CFG.subs[sIdx] : null;
+  if (!s) return;
+  const fa = (typeof lang !== 'undefined' && lang === 'fa');
+  const up = fmtObBytes(s.upload_bytes || 0);
+  const dn = fmtObBytes(s.download_bytes || 0);
+  const tot = s.total_bytes > 0 ? fmtObBytes(s.total_bytes) : '∞';
+  const exp = s.expire > 0 ? new Date(s.expire * 1000).toLocaleDateString() : '∞';
+  toast(`${s.name || 'Sub'} — ↑ ${up} · ↓ ${dn} / ${tot} · ${fa ? 'انقضا' : 'Exp'}: ${exp}`);
+}
+
+function renderObHappNodeRow(n, idx) {
+  const fa = (typeof lang !== 'undefined' && lang === 'fa');
+  const isLB = (OB_CFG.mode === 'loadbalance');
+  const isAct = !isLB && (n.id === OB_CFG.active_node_id);
+  const isChecked = isLB ? !!n.enabled : isAct;
+  const isLive = _obRunning && isChecked;
+  const chips = parseObUriChips(n);
+  const parsed = parseObFlagAndCleanName(n.name, n.country_code);
+  const flagHtml = parsed.cc && typeof flagSVG === 'function' ? flagSVG(parsed.cc) : (typeof flagSVG === 'function' ? flagSVG('') : '🌐');
+  const editSvg = '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>';
+  const trashSvg = '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg>';
+  const dotsSvg = '<svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="5" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="12" cy="19" r="2"/></svg>';
+  const boltSvg = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>';
+
+  const egressHtml = _obShowEgress && n.egress_ip
+    ? `<span class="ob-addr-pill" data-val="${esc(n.egress_ip)}" onclick="copyText(this.dataset.val,'Exit IP')">${esc(n.egress_ip)}</span>`
+    : '';
+
+  return `<div class="ob-happ-row ${isChecked ? 'is-row-active' : ''}${(!n.enabled && isLB) ? ' is-row-off' : ''}">
+    <div class="ob-happ-row-l">
+      <input type="checkbox" class="ob-sel-chk" ${isChecked ? 'checked' : ''} data-nid="${esc(n.id)}" onchange="onObRowCheckboxChange(${idx}, this.dataset.nid, this.checked)" title="${isLB ? (fa ? 'فعال در لودبالانس' : 'Include in Load Balance') : (fa ? 'انتخاب به‌عنوان کانفیگ فعال' : 'Select as Active Config')}">
+      <span class="ob-happ-flag">${flagHtml}</span>
+      <div class="ob-happ-meta">
+        <div class="ob-happ-name" title="${esc(parsed.name)}">
+          ${isLive ? '<span style="width:7px;height:7px;border-radius:50%;background:#10b981;display:inline-block;flex-shrink:0;"></span>' : (isChecked ? '<span style="width:7px;height:7px;border-radius:50%;background:#38bdf8;display:inline-block;flex-shrink:0;"></span>' : '')}
+          <span>${esc(parsed.name)}</span>
+        </div>
+        <div class="ob-happ-proto">
+          <span class="ob-chip ob-chip-proto">${esc(chips.proto)}</span>
+          <span class="ob-chip ob-chip-net">${esc(chips.net)}</span>
+          ${chips.sec ? `<span class="ob-chip ob-chip-sec">${esc(chips.sec)}</span>` : ''}
+        </div>
+      </div>
+    </div>
+    <div class="ob-happ-row-m">
+      ${n.address ? `<span class="ob-addr-pill" data-addr="${esc(n.address)}" onclick="copyText(this.dataset.addr,'Address')">${esc(n.address)}</span>` : ''}
+      ${egressHtml}
+    </div>
+    <div class="ob-happ-row-r">
+      <div class="ob-happ-lat">${fmtObLatencyCell('ob-d', n.id, n.last_delay_ms)}</div>
+      <button type="button" class="ob-chk-bolt ${n.enabled ? '' : 'is-muted'}" id="btn-ob-chk-${esc(n.id)}" data-nid="${esc(n.id)}" onclick="testOutboundRealDelay(this.dataset.nid,'')" title="${fa ? 'تست پینگ' : 'Test Node'}">${boltSvg}</button>
+      <button type="button" class="ob-ico-circle" onclick="openObAddModal(${idx})" title="${fa ? 'ویرایش' : 'Edit'}">${editSvg}</button>
+      <button type="button" class="ob-ico-circle is-danger" onclick="deleteOutboundNode(${idx})" title="${fa ? 'حذف' : 'Delete'}">${trashSvg}</button>
+      <button type="button" class="ob-ico-circle" onclick="openObRowMenuByIdx(event, ${idx})" title="More">${dotsSvg}</button>
+    </div>
+  </div>`;
+}
+
 function renderOutboundLists() {
   const tbody = $('ob-unified-groups');
   const nodes = OB_CFG.nodes || [];
@@ -27067,10 +27561,10 @@ function renderOutboundLists() {
     if (pEl) pEl.innerHTML = stPill + ' <span class="badge b-foreign mono">127.0.0.1:10808</span>';
   } else if (curNode) {
     const chips = parseObUriChips(curNode);
-    const cc = String(curNode.country_code || '').toUpperCase();
-    const flag = cc ? (obFlagEmoji(cc) + ' ') : '';
+    const parsedAct = parseObFlagAndCleanName(curNode.name, curNode.country_code);
+    const flagEl = parsedAct.cc && typeof flagSVG === 'function' ? `<span class="ob-happ-flag" style="width:22px;height:15px;">${flagSVG(parsedAct.cc)}</span>` : '';
     if (tEl) {
-      tEl.innerHTML = `<span>${flag}${esc(curNode.name || 'Node')}</span>` +
+      tEl.innerHTML = `${flagEl}<span>${esc(parsedAct.name)}</span>` +
         `<span class="ob-chip ob-chip-proto">${esc(chips.proto)}</span>` +
         `<span class="ob-chip ob-chip-net">${esc(chips.net)}</span>` +
         (chips.sec ? `<span class="ob-chip ob-chip-sec">${esc(chips.sec)}</span>` : '');
@@ -27091,11 +27585,95 @@ function renderOutboundLists() {
 
   renderObSubsModalList();
   if (!tbody) return;
-  if (!nodes.length) {
-    tbody.innerHTML = `<tr><td colspan="6" style="text-align:center; padding:26px; color:var(--muted);">${fa ? 'هیچ کانفیگی ثبت نشده — روی «+ Outbounds» یا «☁ Subscriptions» کلیک کنید.' : 'No outbound configs yet — click "+ Outbounds" or "☁ Subscriptions" above.'}</td></tr>`;
+  if (!nodes.length && !subs.length) {
+    tbody.innerHTML = `<div class="card sp" style="text-align:center; padding:28px; color:var(--muted);">${fa ? 'هیچ کانفیگی ثبت نشده — روی «+ Outbounds» یا «+ Subscription» کلیک کنید.' : 'No outbound configs yet — click "+ Outbounds" or "☁ Subscriptions" above.'}</div>`;
     return;
   }
-  tbody.innerHTML = nodes.map((n, idx) => renderObNodeRow(n, idx)).join('');
+
+  const chevSvg = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>';
+  const syncSvg = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>';
+  const gaugeSvg = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="m12 14 4-4"/><path d="M3.34 19a10 10 0 1 1 17.32 0"/></svg>';
+  const moreSvg = '<svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg>';
+
+  const indexed = nodes.map((n, idx) => ({ n, idx }));
+  const subIdSet = new Set(subs.map(s => s.id));
+  const cardsHtml = [];
+
+  // 1. Happ-style Collapsible Subscription Cards
+  subs.forEach((s, sIdx) => {
+    const sNodes = indexed.filter(x => x.n.source === s.id);
+    const gid = 'sub:' + s.id;
+    const isCol = _obClosedGroups.has(gid);
+    const syncTs = fmtObSyncStamp(s.last_sync);
+    const asTxt = fmtObAutoSyncLbl();
+    const subLine = [syncTs, asTxt].filter(Boolean).join('  |  ');
+    const used = (s.upload_bytes || 0) + (s.download_bytes || 0);
+    const tot = s.total_bytes || 0;
+    const pct = tot > 0 ? Math.min(100, Math.max(2, Math.round((used / tot) * 100))) : (used > 0 ? 18 : 0);
+    const usageLbl = tot > 0 ? `${fmtObBytes(used)} / ${fmtObBytes(tot)}` : (used > 0 ? `${fmtObBytes(used)} / ∞` : '');
+    const expTxt = s.expire > 0 ? new Date(s.expire * 1000).toLocaleDateString() : '';
+
+    cardsHtml.push(`<div class="ob-happ-card ${isCol ? 'is-collapsed' : ''}" data-ob-grp="${esc(gid)}">
+      <div class="ob-happ-hdr" data-gid="${esc(gid)}" onclick="toggleObHappCard(this.dataset.gid)">
+        <div class="ob-happ-hdr-l">
+          <span class="ob-happ-chev">${chevSvg}</span>
+          <div class="ob-happ-title-wrap">
+            <div class="ob-happ-title">
+              <span class="ob-happ-title-txt">${esc(s.name || 'Subscription')}</span>
+              <span class="ob-happ-cnt">${sNodes.length}</span>
+            </div>
+            <div class="ob-happ-sub">${esc(subLine)}</div>
+          </div>
+        </div>
+        <div class="ob-happ-hdr-r" onclick="event.stopPropagation()">
+          <button type="button" class="ob-happ-icon-btn" onclick="refreshOutboundSub(${sIdx})" title="${fa ? 'آپدیت سابسکریپشن' : 'Update Subscription'}">${syncSvg}</button>
+          <button type="button" class="ob-happ-icon-btn" data-sid="${esc(s.id)}" onclick="testOutboundRealDelay('', this.dataset.sid)" title="${fa ? 'تست پینگ همه کانفیگ‌های این ساب' : 'Ping Subscription'}">${gaugeSvg}</button>
+          <button type="button" class="ob-happ-icon-btn" onclick="openObSubPop(event, ${sIdx})" title="${fa ? 'تنظیمات ساب و سینک خودکار' : 'Subscription Options & Auto-Sync'}">${moreSvg}</button>
+        </div>
+      </div>
+      ${(usageLbl || expTxt) ? `
+        <div class="ob-happ-usage-row">
+          <button type="button" class="ob-happ-info-btn" onclick="showObSubInfoToast(${sIdx})" title="${fa ? 'جزئیات مصرف' : 'Usage Info'}">i</button>
+          <div class="ob-happ-bar-track">
+            <div class="ob-happ-bar-fill" style="width:${pct}%;"></div>
+            <span class="ob-happ-usage-txt">${esc(usageLbl || (fa ? 'نامحدود' : 'Unlimited'))}</span>
+          </div>
+          ${expTxt ? `<span class="ob-happ-exp-pill">${esc(expTxt)}</span>` : ''}
+        </div>` : ''}
+      <div class="ob-happ-body">
+        ${sNodes.length ? sNodes.map(x => renderObHappNodeRow(x.n, x.idx)).join('') : `<div style="padding:18px; text-align:center; font-size:.78rem; color:var(--muted);">${fa ? 'کانفیگی در این سابسکریپشن یافت نشد — روی ↻ بزنید.' : 'No configs in this subscription — click ↻ to sync.'}</div>`}
+      </div>
+    </div>`);
+  });
+
+  // 2. Manual / Standalone Configs Group
+  const manualNodes = indexed.filter(x => !x.n.source || x.n.source === 'manual' || !subIdSet.has(x.n.source));
+  if (manualNodes.length) {
+    const gid = 'manual';
+    const isCol = _obClosedGroups.has(gid);
+    cardsHtml.push(`<div class="ob-happ-card ${isCol ? 'is-collapsed' : ''}" data-ob-grp="manual">
+      <div class="ob-happ-hdr" onclick="toggleObHappCard('manual')">
+        <div class="ob-happ-hdr-l">
+          <span class="ob-happ-chev">${chevSvg}</span>
+          <div class="ob-happ-title-wrap">
+            <div class="ob-happ-title">
+              <span class="ob-happ-title-txt">${fa ? 'کانفیگ‌های دستی' : 'Manual Configs'}</span>
+              <span class="ob-happ-cnt">${manualNodes.length}</span>
+            </div>
+          </div>
+        </div>
+        <div class="ob-happ-hdr-r" onclick="event.stopPropagation()">
+          <button type="button" class="ob-happ-icon-btn" onclick="openObAddModal()" title="${fa ? 'افزودن کانفیگ دستی' : 'Add Manual Config'}">+</button>
+          <button type="button" class="ob-happ-icon-btn" onclick="testOutboundRealDelay('', 'manual')" title="${fa ? 'تست پینگ' : 'Ping Manual'}">${gaugeSvg}</button>
+        </div>
+      </div>
+      <div class="ob-happ-body">
+        ${manualNodes.map(x => renderObHappNodeRow(x.n, x.idx)).join('')}
+      </div>
+    </div>`);
+  }
+
+  tbody.innerHTML = cardsHtml.join('');
 }
 
 async function addOutboundSub() {
@@ -29806,6 +30384,7 @@ function startTimers() {
   srvTimer = setInterval(backgroundProbeServers, srvMs);
   srvSyncTimer = setInterval(syncServersQuiet, Math.max(2000, Math.min(srvMs, 2500)));
   setTimeout(() => checkUpdates(false), 800);
+  setTimeout(() => { if (typeof loadMonitorsTab === 'function') loadMonitorsTab(); }, 700);
   updAutoTimer = setInterval(() => checkUpdates(false), 60000);
   if (typeof startLiveLicensePoll === 'function') startLiveLicensePoll();
 }
@@ -32761,6 +33340,7 @@ function renderKumaMonitorUI() {
 
 let _monLoading = false;
 async function loadMonitorsTab() {
+  if (Array.isArray(MONITORS) && MONITORS.length > 0 && curTab === 'monitor') { try { renderKumaMonitorUI(); } catch (_) {} }
   if (_monLoading) return;
   _monLoading = true;
   try {
@@ -42324,8 +42904,9 @@ async function runM4ProtoTest() {
   if (btn) { btn.disabled = true; btn.textContent = fa ? '⏳ در حال تست...' : '⏳ Testing...'; }
 
   let ptPct = 6;
+  let ptMax = 46;
   let ptState = '';
-  let ptLbl = fa ? `مرحله ۱/۲: آماده‌سازی و تست پینگ (${protoLbl})...` : `Stage 1/2: Preparing & testing ping (${protoLbl})...`;
+  let ptLbl = fa ? `مرحله ۱/۲: در حال تست پینگ (${protoLbl})...` : `Stage 1/2: Testing ping (${protoLbl})...`;
   const renderM4PtBox = (pState, pTxt, pBadge, sState, sTxt, sBadge, boxState, extraMeta) => {
     if (!box) return;
     const cl = Math.max(0, Math.min(100, Math.round(ptPct)));
@@ -42361,65 +42942,80 @@ async function runM4ProtoTest() {
 
   const ptTimer = setInterval(() => {
     if (ptState) return;
-    if (ptPct < 92) {
-      ptPct = Math.min(92, ptPct + (ptPct < 35 ? 2.4 : (ptPct < 70 ? 1.5 : 0.6)));
-      if (ptPct >= 30 && ptPct < 62) {
-        ptLbl = fa ? `در حال تست پینگ و اتصال (${protoLbl})...` : `Testing ping & handshake (${protoLbl})...`;
-      } else if (ptPct >= 62) {
-        ptLbl = fa ? `در حال تست سرعت داخل تانل (${protoLbl})...` : `Measuring in-tunnel speed (${protoLbl})...`;
-      }
+    if (ptPct < ptMax) {
+      ptPct = Math.min(ptMax, ptPct + (ptMax <= 50 ? 2.8 : 2.1));
       const f = $('m4-pt-pfill'), pc = $('m4-pt-ppct'), lb = $('m4-pt-plbl');
       const cl = Math.round(ptPct);
       if (f) f.style.width = cl + '%';
       if (pc) pc.textContent = cl + '%';
       if (lb) lb.textContent = ptLbl;
     }
-  }, 300);
+  }, 260);
 
   try {
-    const r = await api('api/tunnels/msmart-test', 'POST', {
+    // PHASE 1: Real Ping First -> immediately displays Ping ms on Line 1!
+    const p1 = await api('api/tunnels/msmart-test', 'POST', {
       iran_server_id: irId,
       foreign_server_id: frId,
       engine: apiEng,
       transport: tr,
       ip_mode: ipm,
-      tunnel_port: tPort
-    }, 120000);
-    clearInterval(ptTimer);
-    if (!r || !r.ok) {
+      tunnel_port: tPort,
+      phase: 'ping'
+    }, 65000);
+
+    if (!p1 || !p1.ok || !p1.passed) {
+      clearInterval(ptTimer);
       ptPct = 100; ptState = 'err';
-      ptLbl = fa ? `✖ خطا در اجرای تست (${protoLbl})` : `✖ Test request failed (${protoLbl})`;
+      const errMsg = (p1 && p1.error) || (fa ? 'اتصال برقرار نشد' : 'Ping failed');
+      ptLbl = fa ? `✖ تست پینگ ${protoLbl} ناموفق بود` : `✖ Ping test failed (${protoLbl})`;
       renderM4PtBox(
-        'st-err', `✖ ${esc((r && r.error) || (fa ? 'خطا در اجرای تست' : 'Test request failed'))}`, `<span class="badge b-foreign mono">FAIL</span>`,
-        'st-wait', `— ${fa ? 'سرعت داخل تانل (Speed)' : 'In-Tunnel Speed'}`, `<span class="badge mono" style="opacity:.75;">${fa ? 'لغو شد' : 'Skipped'}</span>`,
+        'st-err', `✖ ${esc(errMsg)}`, `<span class="badge b-foreign mono">FAIL</span>`,
+        'st-wait', `— ${fa ? 'سرعت داخل تانل (Speed)' : 'In-Tunnel Speed'}`, `<span class="badge mono" style="opacity:.75;">${fa ? 'لغو شد (پینگ نداشت)' : 'Skipped (no ping)'}</span>`,
         'is-err', ''
       );
       return;
     }
-    if (r.passed) {
-      ptPct = 100; ptState = 'ok';
-      ptLbl = fa ? `✔ تست پروتکل ${protoLbl} با موفقیت تکمیل شد` : `✔ Protocol test completed (${protoLbl})`;
-      const spdVal = Number(r.mbps || 0);
-      const spdCls = spdVal >= 50 ? 'b-ok' : (spdVal >= 15 ? 'b-warn' : 'b-foreign');
-      const mbs = spdVal > 0 ? ` (${(spdVal / 8).toFixed(spdVal >= 80 ? 1 : 2)} MB/s)` : '';
-      const spdDisp = spdVal > 0 ? `${spdVal.toFixed(1)} Mbps${mbs}` : 'N/A';
-      const extraMeta =
-        `<span class="badge ${r.loss_pct > 0 ? 'b-warn' : 'b-ok'} mono">Loss ${r.loss_pct}%</span>` +
-        `<span class="badge b-ok mono">Score ${r.score}/100</span>`;
-      renderM4PtBox(
-        'st-ok', `✔ ${fa ? `پینگ (${esc(protoLbl)})` : `Ping (${esc(protoLbl)})`}`, `<span class="badge b-iran mono">${esc(r.ping_ms)} ms</span>`,
-        spdVal > 0 ? 'st-ok' : 'st-wait', `${spdVal > 0 ? '✔' : '⚠'} ${fa ? 'سرعت داخل تانل (Speed)' : 'In-Tunnel Speed'}`, `<span class="badge ${spdCls} mono">${esc(spdDisp)}</span>`,
-        'is-ok', extraMeta
-      );
-    } else {
-      ptPct = 100; ptState = 'err';
-      ptLbl = fa ? `✖ تست ${protoLbl} ناموفق بود` : `✖ Protocol test failed (${protoLbl})`;
-      renderM4PtBox(
-        'st-err', `✖ ${esc(r.error || (fa ? 'اتصال برقرار نشد' : 'No response'))}`, `<span class="badge b-foreign mono">FAIL</span>`,
-        'st-wait', `— ${fa ? 'سرعت داخل تانل (Speed)' : 'In-Tunnel Speed'}`, `<span class="badge mono" style="opacity:.75;">${fa ? 'لغو شد' : 'Skipped'}</span>`,
-        'is-err', ''
-      );
-    }
+
+    const pingDisp = (p1.ping_ms !== undefined && p1.ping_ms !== null && Number(p1.ping_ms) > 0)
+      ? `${p1.ping_ms} ms`
+      : 'OK';
+    const curPingTxt = `✔ ${fa ? `پینگ (${esc(protoLbl)})` : `Ping (${esc(protoLbl)})`}`;
+    const curPingBadge = `<span class="badge b-iran mono">${esc(pingDisp)}</span>`;
+
+    // Immediately show REAL Ping on Line 1 and switch Line 2 to Measuring Speed!
+    ptPct = Math.max(ptPct, 52);
+    ptMax = 94;
+    ptLbl = fa ? `مرحله ۲/۲: پینگ تایید شد (${pingDisp}) — در حال تست سرعت...` : `Stage 2/2: Ping OK (${pingDisp}) — measuring speed...`;
+    renderM4PtBox(
+      'st-ok', curPingTxt, curPingBadge,
+      'st-run', `● ${fa ? 'سرعت داخل تانل (Speed)' : 'In-Tunnel Speed'}`, `<span class="badge b-foreign mono">${fa ? 'در حال اندازه‌گیری...' : 'Measuring...'}</span>`,
+      'is-run', ''
+    );
+
+    // PHASE 2: Measure In-Tunnel Speed over the SAME warm ephemeral tunnel!
+    const p2 = p1.session_id
+      ? await api('api/tunnels/msmart-test', 'POST', { phase: 'speed', session_id: p1.session_id }, 65000)
+      : p1;
+
+    clearInterval(ptTimer);
+    ptPct = 100; ptState = 'ok';
+    ptLbl = fa ? `✔ تست پروتکل ${protoLbl} با موفقیت تکمیل شد` : `✔ Protocol test completed (${protoLbl})`;
+    const rFinal = (p2 && p2.ok && p2.passed) ? p2 : p1;
+    const spdVal = Number(rFinal.mbps || 0);
+    const spdCls = spdVal >= 50 ? 'b-ok' : (spdVal >= 15 ? 'b-warn' : 'b-foreign');
+    const mbs = spdVal > 0 ? ` (${(spdVal / 8).toFixed(spdVal >= 80 ? 1 : 2)} MB/s)` : '';
+    const spdDisp = spdVal > 0 ? `${spdVal.toFixed(1)} Mbps${mbs}` : 'N/A';
+    const lossVal = rFinal.loss_pct !== undefined ? rFinal.loss_pct : (p1.loss_pct || 0);
+    const scoreVal = rFinal.score !== undefined ? rFinal.score : 0;
+    const extraMeta =
+      `<span class="badge ${lossVal > 0 ? 'b-warn' : 'b-ok'} mono">Loss ${lossVal}%</span>` +
+      (scoreVal > 0 ? `<span class="badge b-ok mono">Score ${scoreVal}/100</span>` : '');
+    renderM4PtBox(
+      'st-ok', curPingTxt, curPingBadge,
+      spdVal > 0 ? 'st-ok' : 'st-wait', `${spdVal > 0 ? '✔' : '⚠'} ${fa ? 'سرعت داخل تانل (Speed)' : 'In-Tunnel Speed'}`, `<span class="badge ${spdCls} mono">${esc(spdDisp)}</span>`,
+      'is-ok', extraMeta
+    );
   } catch (e) {
     clearInterval(ptTimer);
     ptPct = 100; ptState = 'err';

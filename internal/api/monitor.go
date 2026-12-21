@@ -705,6 +705,7 @@ func (h *Handler) executeMonitorCheck(m *db.Monitor) {
 	}
 
 	_ = h.store.AddMonitorBeat(m.ID, beatStatus, res.LatencyMs, res.Msg)
+	h.invalidateMonitorListCache()
 	_ = h.store.UpdateMonitorState(m.ID, newStatus, failStreak, res.LatencyMs, res.SSLDays, lastErr, now, func() int64 {
 		if newStatus == "up" {
 			return 0
@@ -831,6 +832,7 @@ func (h *Handler) releaseMonitorFlight(id int64) {
 }
 
 func (h *Handler) StartMonitorDaemon() {
+	go func() { time.Sleep(1500 * time.Millisecond); _, _ = h.buildMonitorsListJSON() }()
 	go func() {
 		lastPrune := time.Now()
 		sem := make(chan struct{}, 10)
@@ -896,19 +898,33 @@ type monitorView struct {
 	AvgLatency24 int              `json:"avg_latency_24h"`
 }
 
-func (h *Handler) handleMonitorsList(w http.ResponseWriter, r *http.Request) {
+func (h *Handler) invalidateMonitorListCache() {
+	h.monCacheMu.Lock()
+	h.monCacheJSON = nil
+	h.monCacheAt = time.Time{}
+	h.monCacheMu.Unlock()
+}
+
+func (h *Handler) buildMonitorsListJSON() ([]byte, error) {
 	list, err := h.store.ListMonitors()
 	if err != nil {
-		fail(w, http.StatusInternalServerError, err.Error())
-		return
+		return nil, err
 	}
+	beatsMap := h.store.ListAllRecentMonitorBeatsBulk(50)
+	statsMap := h.store.GetAllMonitorStatsBulk()
 	views := make([]monitorView, 0, len(list))
 	upCnt, downCnt, maintCnt, unknownCnt, pausedCnt := 0, 0, 0, 0, 0
 	var avgSum float64
 	for _, m := range list {
-		beats, _ := h.store.ListMonitorBeats(m.ID, 50)
-		u24, u7, u30 := h.store.GetMonitorUptimeStats(m.ID)
-		avgLat := h.store.GetMonitorAvgLatency24h(m.ID)
+		beats := beatsMap[m.ID]
+		if beats == nil {
+			beats = []db.MonitorBeat{}
+		}
+		st, okSt := statsMap[m.ID]
+		u24, u7, u30, avgLat := 100.0, 100.0, 100.0, 0
+		if okSt {
+			u24, u7, u30, avgLat = st.Uptime24, st.Uptime7d, st.Uptime30, st.AvgLatency24
+		}
 		if !m.Enabled {
 			pausedCnt++
 		} else if m.Status == "up" {
@@ -932,7 +948,7 @@ func (h *Handler) handleMonitorsList(w http.ResponseWriter, r *http.Request) {
 	if len(views) > 0 {
 		avgUptime = float64(int((avgSum/float64(len(views)))*100+0.5)) / 100.0
 	}
-	writeJSON(w, http.StatusOK, map[string]any{
+	payload, err := json.Marshal(map[string]any{
 		"ok":          true,
 		"monitors":    views,
 		"total":       len(views),
@@ -943,6 +959,38 @@ func (h *Handler) handleMonitorsList(w http.ResponseWriter, r *http.Request) {
 		"paused":      pausedCnt,
 		"avg_uptime":  avgUptime,
 	})
+	if err != nil {
+		return nil, err
+	}
+	h.monCacheMu.Lock()
+	h.monCacheJSON = payload
+	h.monCacheAt = time.Now()
+	h.monCacheMu.Unlock()
+	return payload, nil
+}
+
+func (h *Handler) handleMonitorsList(w http.ResponseWriter, r *http.Request) {
+	force := r.URL.Query().Get("force") == "1"
+	if !force {
+		h.monCacheMu.RLock()
+		cached := h.monCacheJSON
+		age := time.Since(h.monCacheAt)
+		h.monCacheMu.RUnlock()
+		if len(cached) > 0 && age < 12*time.Second {
+			w.Header().Set("Content-Type", "application/json")
+			w.WriteHeader(http.StatusOK)
+			_, _ = w.Write(cached)
+			return
+		}
+	}
+	payload, err := h.buildMonitorsListJSON()
+	if err != nil {
+		fail(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(http.StatusOK)
+	_, _ = w.Write(payload)
 }
 
 var safeMonitorHostRe = regexp.MustCompile(`^[A-Za-z0-9._:\[\]-]{1,253}$`)
@@ -1101,6 +1149,7 @@ func (h *Handler) handleMonitorDelete(w http.ResponseWriter, r *http.Request) {
 	delete(h.monDownLastAlert, id)
 	delete(h.monSSLAlerted, id)
 	h.monMu.Unlock()
+	h.invalidateMonitorListCache()
 	writeJSON(w, http.StatusOK, map[string]any{"ok": true})
 }
 

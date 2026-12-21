@@ -1475,6 +1475,211 @@ func (h *Handler) checkSmartAutoSwitch(t db.Tunnel, iranSrv, forSrv *db.Server, 
 // Runs a completely isolated ephemeral MSmart benchmark for ONE chosen protocol
 // between Iran and Foreign, then cleanly tears everything down without deploying.
 
+
+const smartPingOnlyTcpPy = `import socket, sys, time
+
+host, port = sys.argv[1], int(sys.argv[2])
+
+def dial(tmo):
+    try:
+        return socket.create_connection((host, port), tmo)
+    except Exception:
+        if host == '127.0.0.1':
+            return socket.create_connection(('::1', port), tmo)
+        raise
+
+ready_sock = None
+last_err = ''
+for _ in range(5):
+    s = None
+    try:
+        s = dial(1.8)
+        s.settimeout(1.8)
+        try:
+            s.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
+        except Exception:
+            pass
+        s.sendall(b'P')
+        if s.recv(1) == b'P':
+            ready_sock = s
+            break
+        last_err = 'echo closed before reply (handshake or pool not ready)'
+        try: s.close()
+        except Exception: pass
+    except Exception as e:
+        last_err = str(e)[:120]
+        if s is not None:
+            try: s.close()
+            except Exception: pass
+    time.sleep(0.5)
+
+if ready_sock is None:
+    print('LOSS_PCT=100.0')
+    print('WORK_ERR=' + (last_err or 'timeout'))
+    sys.exit(0)
+
+tries = 5
+rtts = []
+try:
+    ready_sock.settimeout(2.5)
+    for _ in range(tries):
+        try:
+            t0 = time.time()
+            ready_sock.sendall(b'x')
+            if not ready_sock.recv(1):
+                break
+            rtts.append((time.time() - t0) * 1000.0)
+        except Exception:
+            break
+        time.sleep(0.03)
+finally:
+    try: ready_sock.close()
+    except Exception: pass
+
+loss = round(((tries - len(rtts)) / float(tries)) * 100.0, 1)
+print(f'LOSS_PCT={loss:.1f}')
+if rtts:
+    avg_r = sum(rtts) / len(rtts)
+    jit = sum(abs(rtts[i] - rtts[i - 1]) for i in range(1, len(rtts))) / max(1, len(rtts) - 1) if len(rtts) > 1 else 0.0
+    print(f'RTT_MS={avg_r:.1f}')
+    print(f'JITTER_MS={jit:.1f}')
+`
+
+const smartSpeedOnlyTcpPy = `import socket, sys, threading, time
+
+host, port = sys.argv[1], int(sys.argv[2])
+n_workers = int(sys.argv[3]) if len(sys.argv) > 3 else 3
+
+def dial(tmo):
+    try:
+        return socket.create_connection((host, port), tmo)
+    except Exception:
+        if host == '127.0.0.1':
+            return socket.create_connection(('::1', port), tmo)
+        raise
+
+total_steady = [0]
+total_all = [0]
+errs = []
+lock = threading.Lock()
+buf = b'x' * 65536
+t_go = [0.0]
+t_warm = [0.0]
+t_end = [0.0]
+
+def worker():
+    sent_steady = 0
+    sent_all = 0
+    c = None
+    try:
+        c = dial(5.0)
+        c.settimeout(5.0)
+        try:
+            c.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
+            c.setsockopt(socket.SOL_SOCKET, socket.SO_SNDBUF, 1048576)
+        except Exception:
+            pass
+        c.sendall(b'D')
+        if c.recv(1) != b'A':
+            raise Exception('drain ack failed')
+        with lock:
+            if t_go[0] == 0.0:
+                now0 = time.time()
+                t_go[0] = now0
+                t_warm[0] = now0 + 1.2
+                t_end[0] = now0 + 4.4
+        c.settimeout(8.0)
+        end_at = t_end[0]
+        warm_at = t_warm[0]
+        while True:
+            now = time.time()
+            if now >= end_at:
+                break
+            n = c.send(buf)
+            if n <= 0:
+                break
+            sent_all += n
+            if now >= warm_at:
+                sent_steady += n
+    except Exception as e:
+        with lock:
+            errs.append(str(e)[:120])
+    finally:
+        if c is not None:
+            try: c.close()
+            except Exception: pass
+        with lock:
+            total_steady[0] += sent_steady
+            total_all[0] += sent_all
+
+ts = [threading.Thread(target=worker) for _ in range(max(1, n_workers))]
+for t in ts: t.start()
+for t in ts: t.join()
+
+now_end = time.time()
+if total_steady[0] > 0 and t_warm[0] > 0:
+    dt = max(0.6, min(now_end, t_end[0]) - t_warm[0])
+    mbps = (total_steady[0] * 8.0) / (dt * 1e6)
+elif total_all[0] > 0 and t_go[0] > 0:
+    dt = max(0.4, min(now_end, t_end[0]) - t_go[0])
+    mbps = (total_all[0] * 8.0) / (dt * 1e6)
+else:
+    mbps = 0.0
+
+if mbps == 0.0 and errs:
+    print('WORK_ERR=' + errs[0])
+print(f'{mbps:.1f} Mbits/sec receiver')
+`
+
+type msmartSingleSession struct {
+	iran         *db.Server
+	foreign      *db.Server
+	srvNode      *db.Server
+	cliNode      *db.Server
+	eng          string
+	trans        string
+	modeEff      string
+	label        string
+	dir          string
+	targetHost   string
+	candDataPort int
+	isRawUDP     bool
+	pingMs       float64
+	jitterMs     float64
+	lossPct      float64
+	udpMbps      float64
+	teardownCand string
+	cleanupOnce  sync.Once
+	timer        *time.Timer
+}
+
+var (
+	msmartSingleMu   sync.Mutex
+	msmartSingleSeq  int64
+	msmartSingleSess = map[string]*msmartSingleSession{}
+)
+
+func (h *Handler) cleanupMSmartSingleSession(sid string, s *msmartSingleSession) {
+	if s == nil {
+		return
+	}
+	s.cleanupOnce.Do(func() {
+		if s.timer != nil {
+			s.timer.Stop()
+		}
+		msmartSingleMu.Lock()
+		delete(msmartSingleSess, sid)
+		msmartSingleMu.Unlock()
+		go func() {
+			var cwg sync.WaitGroup
+			cwg.Add(2)
+			go func() { defer cwg.Done(); _ = h.runOnServer(s.iran, s.teardownCand, 12*time.Second) }()
+			go func() { defer cwg.Done(); _ = h.runOnServer(s.foreign, s.teardownCand, 12*time.Second) }()
+			cwg.Wait()
+		}()
+	})
+}
+
 func (h *Handler) handleMSmartSingleTest(w http.ResponseWriter, r *http.Request) {
 	var req struct {
 		IranServerID    int64  `json:"iran_server_id"`
@@ -1483,10 +1688,72 @@ func (h *Handler) handleMSmartSingleTest(w http.ResponseWriter, r *http.Request)
 		Transport       string `json:"transport"`
 		IPMode          string `json:"ip_mode"`
 		TunnelPort      int    `json:"tunnel_port"`
+		Phase           string `json:"phase"`
+		SessionID       string `json:"session_id"`
 	}
 	if !readJSON(w, r, &req) {
 		return
 	}
+	phase := strings.ToLower(strings.TrimSpace(req.Phase))
+	if phase == "speed" {
+		sid := strings.TrimSpace(req.SessionID)
+		msmartSingleMu.Lock()
+		sess := msmartSingleSess[sid]
+		msmartSingleMu.Unlock()
+		if sess == nil {
+			writeJSON(w, http.StatusOK, map[string]any{"ok": true, "passed": false, "phase": "speed", "error": "test session expired"})
+			return
+		}
+		defer h.cleanupMSmartSingleSession(sid, sess)
+
+		mbps := sess.udpMbps
+		if !sess.isRawUDP {
+			workers := 5
+			if strings.HasPrefix(sess.trans, "xhttp") || strings.HasPrefix(sess.trans, "quic") {
+				workers = 3
+			}
+			spdCmd := "command -v python3 >/dev/null 2>&1 || { echo 'WORK_ERR=python3 not installed'; exit 0; }\n" +
+				"python3 - " + sshclient.ShQuote(sess.targetHost) + " " + strconv.Itoa(sess.candDataPort) + " " + strconv.Itoa(workers) + " <<'PYEOF' 2>&1\n" +
+				smartSpeedOnlyTcpPy + "PYEOF\n"
+			sOut := h.runOnServer(sess.srvNode, spdCmd, 20*time.Second)
+			mbps = parseIperfMbps(sOut.Output)
+			if mbps == 0 {
+				stRes := h.runOnServer(sess.cliNode, fmt.Sprintf("sleep 0.2; cat %s/sink_stats.txt 2>/dev/null || true", sess.dir), 5*time.Second)
+				if m := sinkTcpRxRe.FindStringSubmatch(stRes.Output); len(m) == 2 {
+					if rx, e := strconv.ParseInt(m[1], 10, 64); e == nil && rx > 0 {
+						mbps = math.Round(((float64(rx)*8.0)/(2.0*1e6))*10) / 10
+					}
+				}
+			}
+		}
+
+		resList := []BenchResult{{
+			Engine:    sess.eng,
+			Transport: sess.trans,
+			IPMode:    sess.modeEff,
+			Label:     sess.label,
+			OK:        true,
+			Mbps:      mbps,
+			PingMs:    math.Round(sess.pingMs*10) / 10,
+			JitterMs:  math.Round(sess.jitterMs*10) / 10,
+			LossPct:   math.Round(sess.lossPct*10) / 10,
+		}}
+		rankBenchResults(resList, "balanced")
+		r0 := resList[0]
+		writeJSON(w, http.StatusOK, map[string]any{
+			"ok":        true,
+			"passed":    true,
+			"phase":     "speed",
+			"label":     r0.Label,
+			"ping_ms":   r0.PingMs,
+			"jitter_ms": r0.JitterMs,
+			"loss_pct":  r0.LossPct,
+			"mbps":      r0.Mbps,
+			"score":     r0.Score,
+		})
+		return
+	}
+
 	if req.IranServerID <= 0 || req.ForeignServerID <= 0 || req.IranServerID == req.ForeignServerID {
 		fail(w, http.StatusBadRequest, "select two distinct servers (Iran & Foreign)")
 		return
@@ -1701,14 +1968,19 @@ done
 		go func() { defer cwg.Done(); _ = h.runOnServer(foreign, teardownCand, 12*time.Second) }()
 		cwg.Wait()
 	}
-	defer doTeardown()
+	keepWarmForSpeed := false
+	defer func() {
+		if !keepWarmForSpeed {
+			doTeardown()
+		}
+	}()
 
 	// STEP A: Start MSmart dual TCP+UDP benchSinkPy on cliNode FIRST
 	srvSink := fmt.Sprintf(`command -v python3 >/dev/null 2>&1 || { echo "SINK_ERR=python3 missing on %[4]s"; exit 0; }
 rm -rf %[1]s && mkdir -p %[1]s
 cat <<'PYEOF' > %[1]s/sink.py
 %[2]sPYEOF
-setsid python3 %[1]s/sink.py %[3]d 45 %[1]s </dev/null >%[1]s/sink.log 2>&1 &
+setsid python3 %[1]s/sink.py %[3]d 65 %[1]s </dev/null >%[1]s/sink.log 2>&1 &
 echo $! > %[1]s/sink.pid
 sleep 0.25
 echo "SINK_OK"`, dir, benchSinkPy, candDataPort, cliLabel)
@@ -1822,6 +2094,10 @@ fi`, dir), 5*time.Second)
 		cliTest = "command -v python3 >/dev/null 2>&1 || { echo 'WORK_ERR=python3 not installed'; exit 0; }\n" +
 			"python3 - " + sshclient.ShQuote(targetHost) + " " + strconv.Itoa(candDataPort) + " <<'PYEOF' 2>&1\n" +
 			benchClientUdpPy + "PYEOF\n"
+	} else if phase == "ping" {
+		cliTest = "command -v python3 >/dev/null 2>&1 || { echo 'WORK_ERR=python3 not installed'; exit 0; }\n" +
+			"python3 - " + sshclient.ShQuote(targetHost) + " " + strconv.Itoa(candDataPort) + " <<'PYEOF' 2>&1\n" +
+			smartPingOnlyTcpPy + "PYEOF\n"
 	} else {
 		workers := 5
 		if strings.HasPrefix(trans, "xhttp") || strings.HasPrefix(trans, "quic") {
@@ -1845,7 +2121,7 @@ fi`, dir), 5*time.Second)
 		lossPct, _ = strconv.ParseFloat(m[1], 64)
 	}
 
-	if isRawUDP || mbps == 0 {
+	if isRawUDP || (mbps == 0 && phase != "ping") {
 		stRes := h.runOnServer(cliNode, fmt.Sprintf("sleep 0.2; cat %s/sink_stats.txt 2>/dev/null || true", dir), 5*time.Second)
 		if isRawUDP {
 			udpDur := 3.2
@@ -1902,6 +2178,46 @@ fi`, dir), 5*time.Second)
 		}
 		writeJSON(w, http.StatusOK, map[string]any{
 			"ok": true, "passed": false, "label": label, "error": errMsg,
+		})
+		return
+	}
+
+	if phase == "ping" {
+		msmartSingleMu.Lock()
+		msmartSingleSeq++
+		sid := fmt.Sprintf("ms-%d-%d", time.Now().UnixNano(), msmartSingleSeq)
+		sess := &msmartSingleSession{
+			iran:         iran,
+			foreign:      foreign,
+			srvNode:      srvNode,
+			cliNode:      cliNode,
+			eng:          eng,
+			trans:        trans,
+			modeEff:      modeEff,
+			label:        label,
+			dir:          dir,
+			targetHost:   targetHost,
+			candDataPort: candDataPort,
+			isRawUDP:     isRawUDP,
+			pingMs:       math.Round(pingMs*10) / 10,
+			jitterMs:     math.Round(jitterMs*10) / 10,
+			lossPct:      math.Round(lossPct*10) / 10,
+			udpMbps:      mbps,
+			teardownCand: teardownCand,
+		}
+		sess.timer = time.AfterFunc(45*time.Second, func() { h.cleanupMSmartSingleSession(sid, sess) })
+		msmartSingleSess[sid] = sess
+		msmartSingleMu.Unlock()
+		keepWarmForSpeed = true
+		writeJSON(w, http.StatusOK, map[string]any{
+			"ok":         true,
+			"passed":     true,
+			"phase":      "ping",
+			"session_id": sid,
+			"label":      label,
+			"ping_ms":    sess.pingMs,
+			"jitter_ms":  sess.jitterMs,
+			"loss_pct":   sess.lossPct,
 		})
 		return
 	}
