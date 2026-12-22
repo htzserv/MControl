@@ -18457,20 +18457,25 @@ body[data-te-v2="1"] #nav-compact-menu .ncm-inline {
     box-shadow: 0 12px 32px -12px rgba(15, 35, 85, 0.16), inset 0 1px 2px rgba(15, 23, 42, 0.05) !important;
   }
   body[data-te-v2="1"][data-mc-advanced2="true"][data-te-style="material"]:not([data-te-navmodel="docked"]):not([data-te-navmodel="minimal"]) #chrome {
-    background: color-mix(in srgb, var(--text) 7%, var(--surface)) !important;
+    background: color-mix(in srgb, #000000 38%, var(--surface)) !important;
+    border: 1px solid rgba(255, 255, 255, 0.08) !important;
     backdrop-filter: none !important;
     -webkit-backdrop-filter: none !important;
-    box-shadow: 0 6px 20px -8px rgba(0, 0, 0, .20) !important;
+    box-shadow: 0 10px 28px -10px rgba(0, 0, 0, .55) !important;
+  }
+  body[data-te-v2="1"][data-mc-advanced2="true"].light-mode[data-te-style="material"]:not([data-te-navmodel="docked"]):not([data-te-navmodel="minimal"]) #chrome {
+    background: color-mix(in srgb, #0f172a 7%, #ffffff) !important;
+    border: 1px solid rgba(15, 23, 42, 0.09) !important;
+    box-shadow: 0 6px 20px -8px rgba(15, 23, 42, .14) !important;
   }
   body[data-te-v2="1"][data-mc-advanced2="true"][data-te-style="glass"]:not([data-te-navmodel="docked"]):not([data-te-navmodel="minimal"]) #chrome {
-    background: linear-gradient(155deg, rgba(255, 255, 255, 0.13) 0%, rgba(16, 22, 36, 0.48) 100%) !important;
-    border: 1px solid rgba(255, 255, 255, 0.22) !important;
+    background: linear-gradient(155deg, rgba(10, 14, 24, 0.68) 0%, rgba(6, 9, 18, 0.78) 100%) !important;
+    border: 1px solid rgba(255, 255, 255, 0.13) !important;
     box-shadow:
-      inset 0 1px 0.5px rgba(255, 255, 255, 0.34),
-      inset 0 -1px 0.5px rgba(255, 255, 255, 0.05),
-      0 18px 40px -14px rgba(0, 0, 0, 0.55) !important;
-    backdrop-filter: blur(34px) saturate(225%) !important;
-    -webkit-backdrop-filter: blur(34px) saturate(225%) !important;
+      inset 0 1px 0.5px rgba(255, 255, 255, 0.14),
+      0 18px 40px -14px rgba(0, 0, 0, 0.65) !important;
+    backdrop-filter: blur(34px) saturate(210%) !important;
+    -webkit-backdrop-filter: blur(34px) saturate(210%) !important;
   }
   body[data-te-v2="1"][data-mc-advanced2="true"].light-mode[data-te-style="glass"]:not([data-te-navmodel="docked"]):not([data-te-navmodel="minimal"]) #chrome {
     background: linear-gradient(155deg, rgba(255, 255, 255, 0.72) 0%, rgba(242, 247, 255, 0.48) 100%) !important;
@@ -19150,6 +19155,64 @@ html body[data-te-v2="1"][data-mc-advanced2="true"] #chrome #util-bar {
     display: inline !important;
   }
 }
+
+
+/* 9. Dark & AMOLED Dock Depth Fix: Distinct Elevated Inner #nav Pill & Controls Inside Darker #chrome Tray */
+@media (min-width: 861px) {
+  /* Base Dark Mode elevated inner #nav pill (Top / Bottom / Left / Right — Floating & Minimal) */
+  body[data-te-v2="1"][data-mc-advanced2="true"]:not(.light-mode):not([data-te-navmodel="docked"]):not([data-te-navmodel="bubbles"]) #chrome #nav {
+    background: color-mix(in srgb, #ffffff 8%, var(--surface)) !important;
+    border: 1px solid rgba(255, 255, 255, 0.15) !important;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12), 0 4px 14px -6px rgba(0, 0, 0, 0.45) !important;
+  }
+  /* Glass Dark: Luminous frosted inner #nav pill & gear/update pills nested inside smoked #chrome */
+  body[data-te-v2="1"][data-mc-advanced2="true"][data-te-style="glass"]:not(.light-mode):not([data-te-navmodel="docked"]):not([data-te-navmodel="bubbles"]) #chrome #nav,
+  body[data-te-v2="1"][data-mc-advanced2="true"][data-te-style="glass"]:not(.light-mode):not([data-te-navmodel="docked"]):not([data-te-navmodel="bubbles"]) #chrome #nav-ver-bubble,
+  body[data-te-v2="1"][data-mc-advanced2="true"][data-te-style="glass"]:not(.light-mode):not([data-te-navmodel="docked"]):not([data-te-navmodel="bubbles"]) #chrome #nav-compact-gear {
+    background: linear-gradient(155deg, rgba(255, 255, 255, 0.14) 0%, rgba(26, 36, 58, 0.72) 100%) !important;
+    border: 1px solid rgba(255, 255, 255, 0.22) !important;
+    box-shadow: inset 0 1px 0.5px rgba(255, 255, 255, 0.30), 0 6px 16px -8px rgba(0, 0, 0, 0.48) !important;
+  }
+  /* Material Dark: Crisp elevated matte inner #nav pill & buttons inside darker #chrome */
+  body[data-te-v2="1"][data-mc-advanced2="true"][data-te-style="material"]:not(.light-mode):not([data-te-navmodel="docked"]):not([data-te-navmodel="bubbles"]) #chrome #nav,
+  body[data-te-v2="1"][data-mc-advanced2="true"][data-te-style="material"]:not(.light-mode):not([data-te-navmodel="docked"]):not([data-te-navmodel="bubbles"]) #chrome #nav-ver-bubble,
+  body[data-te-v2="1"][data-mc-advanced2="true"][data-te-style="material"]:not(.light-mode):not([data-te-navmodel="docked"]):not([data-te-navmodel="bubbles"]) #chrome #nav-compact-gear {
+    background: color-mix(in srgb, #ffffff 7%, var(--surface)) !important;
+    border: 1px solid rgba(255, 255, 255, 0.13) !important;
+    box-shadow: 0 2px 10px -4px rgba(0, 0, 0, 0.42) !important;
+  }
+  /* Neon Dark: Elevated midnight inner #nav pill with crisp neon-tinted rim inside #chrome */
+  body[data-te-v2="1"][data-mc-advanced2="true"][data-te-style="neon"]:not(.light-mode):not([data-te-navmodel="docked"]):not([data-te-navmodel="bubbles"]) #chrome #nav,
+  body[data-te-v2="1"][data-mc-advanced2="true"][data-te-style="neon"]:not(.light-mode):not([data-te-navmodel="docked"]):not([data-te-navmodel="bubbles"]) #chrome #nav-ver-bubble,
+  body[data-te-v2="1"][data-mc-advanced2="true"][data-te-style="neon"]:not(.light-mode):not([data-te-navmodel="docked"]):not([data-te-navmodel="bubbles"]) #chrome #nav-compact-gear {
+    background: #141c36 !important;
+    border: 1px solid color-mix(in srgb, var(--accent) 44%, rgba(255, 255, 255, 0.16)) !important;
+    box-shadow: 0 0 12px -5px color-mix(in srgb, var(--accent) 42%, transparent), inset 0 1px 0 rgba(255, 255, 255, 0.08) !important;
+  }
+  /* AMOLED Dark (All Styles): Pitch-black outer #chrome + clearly separated dark-charcoal inner #nav pill */
+  body[data-te-v2="1"][data-mc-advanced2="true"][data-te-amoled="1"]:not(.light-mode):not([data-te-navmodel="docked"]):not([data-te-navmodel="bubbles"]) #chrome {
+    background: #020306 !important;
+  }
+  body[data-te-v2="1"][data-mc-advanced2="true"][data-te-amoled="1"]:not(.light-mode):not([data-te-navmodel="docked"]):not([data-te-navmodel="bubbles"]) #chrome #nav,
+  body[data-te-v2="1"][data-mc-advanced2="true"][data-te-amoled="1"]:not(.light-mode):not([data-te-navmodel="docked"]):not([data-te-navmodel="bubbles"]) #chrome #nav-ver-bubble,
+  body[data-te-v2="1"][data-mc-advanced2="true"][data-te-amoled="1"]:not(.light-mode):not([data-te-navmodel="docked"]):not([data-te-navmodel="bubbles"]) #chrome #nav-compact-gear {
+    background: #111520 !important;
+    border-color: rgba(255, 255, 255, 0.16) !important;
+  }
+  body[data-te-v2="1"][data-mc-advanced2="true"][data-te-style="neon"][data-te-amoled="1"]:not(.light-mode):not([data-te-navmodel="docked"]):not([data-te-navmodel="bubbles"]) #chrome #nav,
+  body[data-te-v2="1"][data-mc-advanced2="true"][data-te-style="neon"][data-te-amoled="1"]:not(.light-mode):not([data-te-navmodel="docked"]):not([data-te-navmodel="bubbles"]) #chrome #nav-ver-bubble,
+  body[data-te-v2="1"][data-mc-advanced2="true"][data-te-style="neon"][data-te-amoled="1"]:not(.light-mode):not([data-te-navmodel="docked"]):not([data-te-navmodel="bubbles"]) #chrome #nav-compact-gear {
+    background: #0b0f1b !important;
+    border-color: color-mix(in srgb, var(--accent) 56%, rgba(255, 255, 255, 0.14)) !important;
+  }
+  /* Minimal Light Mode: also keep clean inner #nav pill separated from #chrome */
+  body[data-te-v2="1"][data-mc-advanced2="true"].light-mode[data-te-navmodel="minimal"]:is([data-te-navpos="top"], [data-te-navpos="bottom"]) #chrome #nav {
+    background: rgba(255, 255, 255, 0.86) !important;
+    border: 1px solid rgba(15, 23, 42, 0.09) !important;
+    box-shadow: 0 2px 10px -4px rgba(15, 35, 85, 0.10) !important;
+  }
+}
+
 </style>
 </head>
 <body data-mc-advanced2="true" data-te-v2="1" data-te-style="glass" data-te-corners="pill" data-te-navpos="top" data-te-navmodel="floating" data-te-navcompact="0">
