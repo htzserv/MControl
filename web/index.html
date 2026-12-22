@@ -18310,12 +18310,92 @@ body[data-te-v2="1"] #nav-compact-menu .ncm-inline {
   transform: translateY(0) scale(1) !important;
 }
 
-/* 3. Non-Compact HORIZONTAL Bar (Top/Bottom): Exact Uniform 44px Height & Clean Alignment */
+/* 3. Unified Animated Darker Outer Dock Tray + Always-Visible Gear + Forever-Hidden #util-bar */
+
+/* Remove harsh click focus ring inside Gear Menu (#nav-compact-menu) & Gear Button */
+#nav-compact-menu .ncm-row:focus,
+#nav-compact-menu .ncm-row:active,
+#nav-compact-gear:focus,
+#nav-compact-gear:active {
+  outline: none !important;
+  box-shadow: none !important;
+}
+#nav-compact-menu .ncm-row:focus-visible {
+  outline: none !important;
+  background: color-mix(in srgb, var(--accent) 12%, var(--row)) !important;
+  border-color: color-mix(in srgb, var(--accent) 28%, transparent) !important;
+}
+
 @media (min-width: 861px) {
-  body[data-te-v2="1"]:is([data-te-navpos="top"], [data-te-navpos="bottom"]):not([data-te-navmodel="docked"]):not([data-te-navmodel="bubbles"]) #chrome {
-    align-items: center !important;
-    gap: 8px !important;
+  /* ── Shared Subtle Darker Animated Outer Tray behind Dock (Top / Bottom / Left / Right Floating & Bubbles) ── */
+  body[data-te-v2="1"][data-mc-advanced2="true"]:not([data-te-navmodel="docked"]):not([data-te-navmodel="minimal"]) #chrome {
+    background: color-mix(in srgb, var(--bg) 50%, color-mix(in srgb, var(--surface) 50%, transparent)) !important;
+    border: 1px solid color-mix(in srgb, var(--border) 78%, rgba(255, 255, 255, .10)) !important;
+    box-shadow: 0 14px 36px -12px rgba(0, 0, 0, .46), inset 0 1px 0 rgba(255, 255, 255, .07) !important;
+    backdrop-filter: blur(var(--blur, 22px)) saturate(165%) !important;
+    -webkit-backdrop-filter: blur(var(--blur, 22px)) saturate(165%) !important;
+    padding: 6px !important;
+    gap: 6px !important;
+    pointer-events: auto !important;
+    transition: width .28s cubic-bezier(.22,1,.36,1), max-width .28s cubic-bezier(.22,1,.36,1), height .28s cubic-bezier(.22,1,.36,1), padding .22s ease, border-radius .24s ease, background .22s ease, box-shadow .22s ease !important;
   }
+  body[data-te-v2="1"][data-mc-advanced2="true"].light-mode:not([data-te-navmodel="docked"]):not([data-te-navmodel="minimal"]) #chrome {
+    background: color-mix(in srgb, #0f172a 7%, rgba(255, 255, 255, 0.56)) !important;
+    border: 1px solid color-mix(in srgb, #0f172a 9%, rgba(255, 255, 255, 0.72)) !important;
+    box-shadow: 0 12px 32px -12px rgba(15, 35, 85, 0.16), inset 0 1px 2px rgba(15, 23, 42, 0.05) !important;
+  }
+  body[data-te-v2="1"][data-mc-advanced2="true"][data-te-style="material"]:not([data-te-navmodel="docked"]):not([data-te-navmodel="minimal"]) #chrome {
+    background: color-mix(in srgb, var(--text) 7%, var(--surface)) !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+    box-shadow: 0 6px 20px -8px rgba(0, 0, 0, .20) !important;
+  }
+  body[data-te-v2="1"][data-mc-advanced2="true"][data-te-style="neon"]:not([data-te-navmodel="docked"]):not([data-te-navmodel="minimal"]) #chrome {
+    background: color-mix(in srgb, var(--bg) 58%, color-mix(in srgb, var(--accent) 10%, transparent)) !important;
+    border-color: color-mix(in srgb, var(--accent) 44%, var(--accent2)) !important;
+    box-shadow: 0 0 24px -8px color-mix(in srgb, var(--accent) 42%, transparent), 0 0 34px -14px color-mix(in srgb, var(--accent2) 34%, transparent) !important;
+  }
+  body[data-te-v2="1"][data-mc-advanced2="true"].light-mode[data-te-style="neon"]:not([data-te-navmodel="docked"]):not([data-te-navmodel="minimal"]) #chrome {
+    background: color-mix(in srgb, var(--accent) 7%, rgba(255, 255, 255, 0.64)) !important;
+  }
+
+  /* Smooth responsive transitions on all inner dock children */
+  body[data-te-v2="1"] #chrome #nav,
+  body[data-te-v2="1"] #chrome #nav .nav-item,
+  body[data-te-v2="1"] #chrome #nav-compact-gear,
+  body[data-te-v2="1"] #chrome .lic-slot > .lic-bubble-btn,
+  body[data-te-v2="1"] #chrome #nav-ver-bubble {
+    transition: width .26s cubic-bezier(.22,1,.36,1), min-width .26s cubic-bezier(.22,1,.36,1), height .26s cubic-bezier(.22,1,.36,1), padding .22s ease, gap .22s ease, background .2s ease, border-color .2s ease, box-shadow .2s ease, transform .2s ease !important;
+  }
+
+  /* ── TOP & BOTTOM HORIZONTAL BAR ── */
+  body[data-te-v2="1"][data-mc-advanced2="true"]:is([data-te-navpos="top"], [data-te-navpos="bottom"]):not([data-te-navmodel="docked"]) #chrome {
+    left: 0 !important;
+    right: 0 !important;
+    margin-inline: auto !important;
+    width: fit-content !important;
+    max-width: calc(100vw - 24px) !important;
+    height: auto !important;
+    flex-direction: row !important;
+    align-items: center !important;
+    justify-content: center !important;
+    border-radius: var(--rn) !important;
+  }
+  body[data-te-v2="1"][data-mc-advanced2="true"][data-te-navmodel="minimal"]:is([data-te-navpos="top"], [data-te-navpos="bottom"]) #chrome {
+    padding: 5px 8px !important;
+    gap: 6px !important;
+    background: color-mix(in srgb, var(--bg) 42%, color-mix(in srgb, var(--surface) 58%, transparent)) !important;
+    border: 1px solid color-mix(in srgb, var(--border) 75%, transparent) !important;
+    box-shadow: 0 8px 24px -12px rgba(0, 0, 0, .22) !important;
+    backdrop-filter: blur(18px) !important;
+    -webkit-backdrop-filter: blur(18px) !important;
+    pointer-events: auto !important;
+  }
+  body[data-te-v2="1"][data-mc-advanced2="true"].light-mode[data-te-navmodel="minimal"]:is([data-te-navpos="top"], [data-te-navpos="bottom"]) #chrome {
+    background: color-mix(in srgb, #0f172a 6%, rgba(255, 255, 255, 0.56)) !important;
+  }
+
+  /* Crisp inner #nav pill & uniform 44px height on Top/Bottom Floating */
   body[data-te-v2="1"]:is([data-te-navpos="top"], [data-te-navpos="bottom"]):not([data-te-navmodel="docked"]):not([data-te-navmodel="bubbles"]) #chrome #nav {
     box-sizing: border-box !important;
     height: 44px !important;
@@ -18325,6 +18405,7 @@ body[data-te-v2="1"] #nav-compact-menu .ncm-inline {
     align-items: center !important;
     gap: 4px !important;
     border-radius: var(--rn) !important;
+    box-shadow: 0 4px 14px -6px rgba(0, 0, 0, .18) !important;
   }
   body[data-te-v2="1"]:is([data-te-navpos="top"], [data-te-navpos="bottom"]):not([data-te-navmodel="docked"]):not([data-te-navmodel="bubbles"]) #chrome #nav .nav-item {
     box-sizing: border-box !important;
@@ -18339,17 +18420,15 @@ body[data-te-v2="1"] #nav-compact-menu .ncm-inline {
     font-size: .83rem !important;
     border-radius: var(--rb) !important;
   }
-  /* Standalone bubbles on Top/Bottom ONLY when NOT Compact (except gear which is ONLY when Compact!) */
-  body[data-te-v2="1"]:not([data-te-navcompact="1"]):is([data-te-navpos="top"], [data-te-navpos="bottom"]):not([data-te-navmodel="docked"]):not([data-te-navmodel="bubbles"]) #chrome > .lic-slot {
-    display: inline-flex !important;
+
+  /* Uniform 44px height for Account Type, Update & Gear on Top/Bottom Floating/Minimal */
+  body[data-te-v2="1"]:is([data-te-navpos="top"], [data-te-navpos="bottom"]):not([data-te-navmodel="docked"]):not([data-te-navmodel="bubbles"]) #chrome > .lic-slot {
     align-items: center !important;
     height: 44px !important;
   }
-  body[data-te-v2="1"]:not([data-te-navcompact="1"]):is([data-te-navpos="top"], [data-te-navpos="bottom"]):not([data-te-navmodel="docked"]):not([data-te-navmodel="bubbles"]) #chrome .lic-slot > .lic-bubble-btn,
-  body[data-te-v2="1"]:not([data-te-navcompact="1"]):is([data-te-navpos="top"], [data-te-navpos="bottom"]):not([data-te-navmodel="docked"]):not([data-te-navmodel="bubbles"]) #chrome #nav-ver-bubble,
-  body[data-te-v2="1"]:not([data-te-navcompact="1"]):is([data-te-navpos="top"], [data-te-navpos="bottom"]):not([data-te-navmodel="docked"]):not([data-te-navmodel="bubbles"]) #chrome #nav-bak-bubble,
-  body[data-te-v2="1"]:not([data-te-navcompact="1"]):is([data-te-navpos="top"], [data-te-navpos="bottom"]):not([data-te-navmodel="docked"]):not([data-te-navmodel="bubbles"]) #chrome #nav-settings-bubble,
-  body[data-te-v2="1"][data-te-navcompact="1"]:is([data-te-navpos="top"], [data-te-navpos="bottom"]):not([data-te-navmodel="docked"]):not([data-te-navmodel="bubbles"]) #chrome #nav-compact-gear {
+  body[data-te-v2="1"]:is([data-te-navpos="top"], [data-te-navpos="bottom"]):not([data-te-navmodel="docked"]):not([data-te-navmodel="bubbles"]) #chrome .lic-slot > .lic-bubble-btn,
+  body[data-te-v2="1"]:is([data-te-navpos="top"], [data-te-navpos="bottom"]):not([data-te-navmodel="docked"]):not([data-te-navmodel="bubbles"]) #chrome #nav-ver-bubble,
+  body[data-te-v2="1"]:is([data-te-navpos="top"], [data-te-navpos="bottom"]):not([data-te-navmodel="docked"]):not([data-te-navmodel="bubbles"]) #chrome #nav-compact-gear {
     box-sizing: border-box !important;
     height: 44px !important;
     min-height: 44px !important;
@@ -18358,16 +18437,13 @@ body[data-te-v2="1"] #nav-compact-menu .ncm-inline {
     padding: 0 !important;
     margin: 0 !important;
     border-radius: var(--rb) !important;
-    display: inline-flex !important;
     align-items: center !important;
     justify-content: center !important;
     transform: none !important;
+    box-shadow: 0 4px 14px -6px rgba(0, 0, 0, .18) !important;
   }
-  body[data-te-v2="1"]:not([data-te-navcompact="1"]):is([data-te-navpos="top"], [data-te-navpos="bottom"]):not([data-te-navmodel="docked"]):not([data-te-navmodel="bubbles"]) #chrome #nav-settings-bubble.active {
-    box-shadow: 0 10px 24px -10px color-mix(in srgb, var(--accent) 42%, transparent) !important;
-  }
-  body[data-te-v2="1"]:not([data-te-navcompact="1"]):is([data-te-navpos="top"], [data-te-navpos="bottom"]):not([data-te-navmodel="docked"]):not([data-te-navmodel="bubbles"]) #chrome .lic-slot > .lic-bubble-btn #nav-lic-ico,
-  body[data-te-v2="1"]:not([data-te-navcompact="1"]):is([data-te-navpos="top"], [data-te-navpos="bottom"]):not([data-te-navmodel="docked"]):not([data-te-navmodel="bubbles"]) #chrome .ver-bubble.nav-drawer-bub .nav-bub-ico {
+  body[data-te-v2="1"]:is([data-te-navpos="top"], [data-te-navpos="bottom"]):not([data-te-navmodel="docked"]):not([data-te-navmodel="bubbles"]) #chrome .lic-slot > .lic-bubble-btn #nav-lic-ico,
+  body[data-te-v2="1"]:is([data-te-navpos="top"], [data-te-navpos="bottom"]):not([data-te-navmodel="docked"]):not([data-te-navmodel="bubbles"]) #chrome #nav-ver-bubble .nav-bub-ico {
     width: 42px !important;
     height: 42px !important;
     display: inline-flex !important;
@@ -18375,42 +18451,27 @@ body[data-te-v2="1"] #nav-compact-menu .ncm-inline {
     justify-content: center !important;
     flex-shrink: 0 !important;
   }
-  body[data-te-v2="1"]:not([data-te-navcompact="1"]):is([data-te-navpos="top"], [data-te-navpos="bottom"]):not([data-te-navmodel="docked"]):not([data-te-navmodel="bubbles"]) #chrome #util-bar {
-    box-sizing: border-box !important;
-    height: 44px !important;
-    padding: 4px 5px !important;
-    margin: 0 !important;
-    align-items: center !important;
-    border-radius: var(--rn) !important;
-  }
-  body[data-te-v2="1"]:not([data-te-navcompact="1"]):is([data-te-navpos="top"], [data-te-navpos="bottom"]):not([data-te-navmodel="docked"]):not([data-te-navmodel="bubbles"]) #chrome #util-bar .icon-btn {
-    width: 34px !important;
-    height: 34px !important;
-    border-radius: var(--rb) !important;
-  }
-  body[data-te-v2="1"][data-te-navcompact="1"]:is([data-te-navpos="top"], [data-te-navpos="bottom"])[data-te-navmodel="minimal"] #chrome #nav-compact-gear {
-    background: color-mix(in srgb, var(--surface) 78%, transparent) !important;
+  body[data-te-v2="1"][data-te-navmodel="minimal"]:is([data-te-navpos="top"], [data-te-navpos="bottom"]) #chrome #nav-compact-gear {
+    background: color-mix(in srgb, var(--surface) 86%, transparent) !important;
     border: 1px solid var(--border) !important;
   }
+
   /* Uniform 40px height for Bubbles mode on Top/Bottom */
   body[data-te-v2="1"][data-te-navmodel="bubbles"]:is([data-te-navpos="top"], [data-te-navpos="bottom"]) #chrome .nav-item,
-  body[data-te-v2="1"][data-te-navmodel="bubbles"]:not([data-te-navcompact="1"]):is([data-te-navpos="top"], [data-te-navpos="bottom"]) #chrome .lic-slot > .lic-bubble-btn,
-  body[data-te-v2="1"][data-te-navmodel="bubbles"]:not([data-te-navcompact="1"]):is([data-te-navpos="top"], [data-te-navpos="bottom"]) #chrome #nav-ver-bubble,
-  body[data-te-v2="1"][data-te-navmodel="bubbles"]:not([data-te-navcompact="1"]):is([data-te-navpos="top"], [data-te-navpos="bottom"]) #chrome #nav-bak-bubble,
-  body[data-te-v2="1"][data-te-navmodel="bubbles"]:not([data-te-navcompact="1"]):is([data-te-navpos="top"], [data-te-navpos="bottom"]) #chrome #nav-settings-bubble,
-  body[data-te-v2="1"][data-te-navmodel="bubbles"][data-te-navcompact="1"]:is([data-te-navpos="top"], [data-te-navpos="bottom"]) #chrome #nav-compact-gear {
+  body[data-te-v2="1"][data-te-navmodel="bubbles"]:is([data-te-navpos="top"], [data-te-navpos="bottom"]) #chrome .lic-slot > .lic-bubble-btn,
+  body[data-te-v2="1"][data-te-navmodel="bubbles"]:is([data-te-navpos="top"], [data-te-navpos="bottom"]) #chrome #nav-ver-bubble,
+  body[data-te-v2="1"][data-te-navmodel="bubbles"]:is([data-te-navpos="top"], [data-te-navpos="bottom"]) #chrome #nav-compact-gear {
     height: 40px !important;
     min-height: 40px !important;
     min-width: 40px !important;
     box-sizing: border-box !important;
   }
+
   /* Uniform 38px height inside 56px Docked Top/Bottom bar */
   body[data-te-v2="1"][data-te-navmodel="docked"]:is([data-te-navpos="top"], [data-te-navpos="bottom"]) #chrome #nav .nav-item,
-  body[data-te-v2="1"][data-te-navmodel="docked"]:not([data-te-navcompact="1"]):is([data-te-navpos="top"], [data-te-navpos="bottom"]) #chrome .lic-slot > .lic-bubble-btn,
-  body[data-te-v2="1"][data-te-navmodel="docked"]:not([data-te-navcompact="1"]):is([data-te-navpos="top"], [data-te-navpos="bottom"]) #chrome #nav-ver-bubble,
-  body[data-te-v2="1"][data-te-navmodel="docked"]:not([data-te-navcompact="1"]):is([data-te-navpos="top"], [data-te-navpos="bottom"]) #chrome #nav-bak-bubble,
-  body[data-te-v2="1"][data-te-navmodel="docked"]:not([data-te-navcompact="1"]):is([data-te-navpos="top"], [data-te-navpos="bottom"]) #chrome #nav-settings-bubble,
-  body[data-te-v2="1"][data-te-navmodel="docked"][data-te-navcompact="1"]:is([data-te-navpos="top"], [data-te-navpos="bottom"]) #chrome #nav-compact-gear {
+  body[data-te-v2="1"][data-te-navmodel="docked"]:is([data-te-navpos="top"], [data-te-navpos="bottom"]) #chrome .lic-slot > .lic-bubble-btn,
+  body[data-te-v2="1"][data-te-navmodel="docked"]:is([data-te-navpos="top"], [data-te-navpos="bottom"]) #chrome #nav-ver-bubble,
+  body[data-te-v2="1"][data-te-navmodel="docked"]:is([data-te-navpos="top"], [data-te-navpos="bottom"]) #chrome #nav-compact-gear {
     height: 38px !important;
     min-height: 38px !important;
     min-width: 38px !important;
@@ -18418,7 +18479,7 @@ body[data-te-v2="1"] #nav-compact-menu .ncm-inline {
     padding-bottom: 0 !important;
   }
 
-  /* Independent Top/Bottom Show Text OFF (`data-te-navtext="0"`) — crisp 40px buttons & 19px icons */
+  /* Independent Top/Bottom Show Text OFF (`data-te-navtext="0"`) */
   body[data-te-v2="1"][data-te-navtext="0"]:is([data-te-navpos="top"], [data-te-navpos="bottom"]) #chrome #nav .nav-item .lbl {
     display: none !important;
   }
@@ -18449,7 +18510,7 @@ body[data-te-v2="1"] #nav-compact-menu .ncm-inline {
     font-size: .55rem !important;
   }
 
-  /* 4. Clean Vertical Floating Pill for LEFT / RIGHT (Larger Icons + Full Unclipped Text!) */
+  /* ── 4. LEFT / RIGHT VERTICAL FLOATING DOCK (Inside the Same Subtle Darker Animated Outer Tray!) ── */
   body[data-te-v2="1"][data-mc-advanced2="true"]:is([data-te-navpos="left"], [data-te-navpos="right"]) #chrome {
     position: fixed !important;
     z-index: 1000 !important;
@@ -18459,7 +18520,7 @@ body[data-te-v2="1"] #nav-compact-menu .ncm-inline {
     margin-inline: 0 !important;
     width: fit-content !important;
     min-width: 0 !important;
-    max-width: 230px !important;
+    max-width: 240px !important;
     height: fit-content !important;
     max-height: calc(100vh - 24px) !important;
     display: flex !important;
@@ -18467,14 +18528,9 @@ body[data-te-v2="1"] #nav-compact-menu .ncm-inline {
     flex-wrap: nowrap !important;
     align-items: center !important;
     justify-content: center !important;
-    gap: 10px !important;
-    padding: 0 !important;
-    background: transparent !important;
-    border: none !important;
-    box-shadow: none !important;
-    backdrop-filter: none !important;
-    -webkit-backdrop-filter: none !important;
-    pointer-events: none !important;
+    gap: 6px !important;
+    padding: 6px !important;
+    border-radius: min(var(--rn), 34px) !important;
     overflow: visible !important;
   }
   body[data-te-v2="1"][data-mc-advanced2="true"][data-te-navpos="left"] #chrome { left: 14px !important; right: auto !important; }
@@ -18483,17 +18539,17 @@ body[data-te-v2="1"] #nav-compact-menu .ncm-inline {
   body[data-te-v2="1"][data-mc-advanced2="true"]:is([data-te-navpos="left"], [data-te-navpos="right"]) #chrome .brand {
     display: none !important;
   }
-  body[data-te-v2="1"][data-te-navpos="left"] { --te-pl: 196px !important; --te-pr: 20px !important; --te-pt: 22px !important; --te-pb: 44px !important; }
-  body[data-te-v2="1"][data-te-navpos="right"] { --te-pr: 196px !important; --te-pl: 20px !important; --te-pt: 22px !important; --te-pb: 44px !important; }
-  body[data-te-v2="1"][data-te-navtext="0"][data-te-navpos="left"] { --te-pl: 88px !important; }
-  body[data-te-v2="1"][data-te-navtext="0"][data-te-navpos="right"] { --te-pr: 88px !important; }
+  body[data-te-v2="1"][data-te-navpos="left"] { --te-pl: 204px !important; --te-pr: 20px !important; --te-pt: 22px !important; --te-pb: 44px !important; }
+  body[data-te-v2="1"][data-te-navpos="right"] { --te-pr: 204px !important; --te-pl: 20px !important; --te-pt: 22px !important; --te-pb: 44px !important; }
+  body[data-te-v2="1"][data-te-navtext="0"][data-te-navpos="left"] { --te-pl: 94px !important; }
+  body[data-te-v2="1"][data-te-navtext="0"][data-te-navpos="right"] { --te-pr: 94px !important; }
 
   body[data-te-v2="1"][data-mc-advanced2="true"]:is([data-te-navpos="left"], [data-te-navpos="right"]) #chrome > * {
     pointer-events: auto !important;
     flex-shrink: 0 !important;
   }
 
-  /* Vertical #nav Pill (NO outer ghost container!) */
+  /* Inner Vertical #nav Pill (lighter/crisp surface nested inside the darker outer #chrome tray) */
   body[data-te-v2="1"][data-mc-advanced2="true"]:is([data-te-navpos="left"], [data-te-navpos="right"]) #chrome #nav {
     display: flex !important;
     flex-direction: column !important;
@@ -18506,19 +18562,19 @@ body[data-te-v2="1"] #nav-compact-menu .ncm-inline {
     height: auto !important;
     margin: 0 !important;
     padding: 6px !important;
-    border-radius: min(var(--rn), 30px) !important;
-    background: color-mix(in srgb, var(--surface) 82%, transparent) !important;
+    border-radius: min(var(--rn), 28px) !important;
+    background: color-mix(in srgb, var(--surface) 88%, transparent) !important;
     border: 1px solid color-mix(in srgb, var(--border) 90%, rgba(255,255,255,.18)) !important;
-    box-shadow: 0 12px 30px -10px rgba(0, 0, 0, .34) !important;
-    backdrop-filter: blur(var(--blur, 22px)) saturate(175%) !important;
-    -webkit-backdrop-filter: blur(var(--blur, 22px)) saturate(175%) !important;
+    box-shadow: 0 6px 18px -8px rgba(0, 0, 0, .24) !important;
+    backdrop-filter: blur(var(--blur, 20px)) saturate(175%) !important;
+    -webkit-backdrop-filter: blur(var(--blur, 20px)) saturate(175%) !important;
     overflow: visible !important;
   }
   body[data-te-v2="1"][data-te-style="glass"].light-mode[data-mc-advanced2="true"]:is([data-te-navpos="left"], [data-te-navpos="right"]) #chrome #nav,
   body[data-te-v2="1"][data-te-style="glass"].light-mode[data-mc-advanced2="true"]:is([data-te-navpos="left"], [data-te-navpos="right"]) #chrome #nav-compact-gear {
-    background: rgba(255, 255, 255, 0.82) !important;
-    border-color: rgba(255, 255, 255, 0.94) !important;
-    box-shadow: 0 0 0 1px rgba(30, 58, 138, 0.08), 0 12px 28px -10px rgba(15, 35, 85, 0.16) !important;
+    background: rgba(255, 255, 255, 0.90) !important;
+    border-color: rgba(255, 255, 255, 0.96) !important;
+    box-shadow: 0 0 0 1px rgba(30, 58, 138, 0.06), 0 6px 16px -8px rgba(15, 35, 85, 0.14) !important;
   }
   body[data-te-v2="1"][data-te-style="material"][data-mc-advanced2="true"]:is([data-te-navpos="left"], [data-te-navpos="right"]) #chrome #nav,
   body[data-te-v2="1"][data-te-style="material"][data-mc-advanced2="true"]:is([data-te-navpos="left"], [data-te-navpos="right"]) #chrome #nav-compact-gear {
@@ -18529,10 +18585,10 @@ body[data-te-v2="1"] #nav-compact-menu .ncm-inline {
   body[data-te-v2="1"][data-te-style="neon"][data-mc-advanced2="true"]:is([data-te-navpos="left"], [data-te-navpos="right"]) #chrome #nav,
   body[data-te-v2="1"][data-te-style="neon"][data-mc-advanced2="true"]:is([data-te-navpos="left"], [data-te-navpos="right"]) #chrome #nav-compact-gear {
     border-color: color-mix(in srgb, var(--accent) 48%, var(--accent2)) !important;
-    box-shadow: 0 0 22px -8px color-mix(in srgb, var(--accent) 48%, transparent), 0 0 32px -14px color-mix(in srgb, var(--accent2) 38%, transparent) !important;
+    box-shadow: 0 0 18px -8px color-mix(in srgb, var(--accent) 48%, transparent) !important;
   }
 
-  /* Vertical Nav Items WITH TEXT (Show Text ON — full unclipped labels!) */
+  /* Vertical Nav Items WITH TEXT (Show Text ON) */
   body[data-te-v2="1"][data-mc-advanced2="true"]:not([data-te-navtext="0"]):is([data-te-navpos="left"], [data-te-navpos="right"]) #chrome #nav .nav-item {
     position: relative !important;
     display: flex !important;
@@ -18571,7 +18627,7 @@ body[data-te-v2="1"] #nav-compact-menu .ncm-inline {
     flex-shrink: 0 !important;
   }
 
-  /* Vertical Nav Items ICON-ONLY (Show Text OFF — larger, comfortable 46px buttons & 21px icons!) */
+  /* Vertical Nav Items ICON-ONLY (Show Text OFF — 46px buttons & 21px icons) */
   body[data-te-v2="1"][data-mc-advanced2="true"][data-te-navtext="0"]:is([data-te-navpos="left"], [data-te-navpos="right"]) #chrome #nav {
     width: fit-content !important;
     align-items: center !important;
@@ -18615,8 +18671,8 @@ body[data-te-v2="1"] #nav-compact-menu .ncm-inline {
     font-size: .58rem !important;
   }
 
-  /* Separate Floating Gear Circle Right Below #nav (when Compact ON — larger 48px!) */
-  body[data-te-v2="1"][data-mc-advanced2="true"][data-te-navcompact="1"]:is([data-te-navpos="left"], [data-te-navpos="right"]) #chrome #nav-compact-gear {
+  /* Always-Visible Gear Circle Right Below #nav on Left/Right (48×48px!) */
+  body[data-te-v2="1"][data-mc-advanced2="true"]:is([data-te-navpos="left"], [data-te-navpos="right"]) #chrome #nav-compact-gear {
     display: inline-flex !important;
     width: 48px !important;
     height: 48px !important;
@@ -18625,92 +18681,48 @@ body[data-te-v2="1"] #nav-compact-menu .ncm-inline {
     margin: 0 !important;
     padding: 0 !important;
     border-radius: var(--rb) !important;
-    background: color-mix(in srgb, var(--surface) 82%, transparent) !important;
+    background: color-mix(in srgb, var(--surface) 88%, transparent) !important;
     border: 1px solid color-mix(in srgb, var(--border) 90%, rgba(255,255,255,.18)) !important;
-    box-shadow: 0 12px 30px -10px rgba(0, 0, 0, .34) !important;
-    backdrop-filter: blur(var(--blur, 22px)) saturate(175%) !important;
-    -webkit-backdrop-filter: blur(var(--blur, 22px)) saturate(175%) !important;
+    box-shadow: 0 6px 18px -8px rgba(0, 0, 0, .24) !important;
   }
-  body[data-te-v2="1"][data-mc-advanced2="true"][data-te-navcompact="1"]:is([data-te-navpos="left"], [data-te-navpos="right"]) #chrome #nav-compact-gear svg {
+  body[data-te-v2="1"][data-mc-advanced2="true"]:is([data-te-navpos="left"], [data-te-navpos="right"]) #chrome #nav-compact-gear svg {
     width: 20px !important;
     height: 20px !important;
   }
 
-  /* Non-Compact Left/Right Action Pills (uniform 42px circles) */
+  /* Non-Compact Left/Right: ONLY Account Type (.lic-slot) & Update (#nav-ver-bubble) appear outside, matching 46px size & smooth hover expand! */
   body[data-te-v2="1"][data-mc-advanced2="true"]:not([data-te-navcompact="1"]):is([data-te-navpos="left"], [data-te-navpos="right"]) #chrome > .lic-slot {
     display: inline-flex !important;
     width: auto !important;
+    justify-content: center !important;
   }
   body[data-te-v2="1"][data-mc-advanced2="true"]:not([data-te-navcompact="1"]):is([data-te-navpos="left"], [data-te-navpos="right"]) #chrome .lic-slot > .lic-bubble-btn,
-  body[data-te-v2="1"][data-mc-advanced2="true"]:not([data-te-navcompact="1"]):is([data-te-navpos="left"], [data-te-navpos="right"]) #chrome #nav-ver-bubble,
-  body[data-te-v2="1"][data-mc-advanced2="true"]:not([data-te-navcompact="1"]):is([data-te-navpos="left"], [data-te-navpos="right"]) #chrome #nav-bak-bubble,
-  body[data-te-v2="1"][data-mc-advanced2="true"]:not([data-te-navcompact="1"]):is([data-te-navpos="left"], [data-te-navpos="right"]) #chrome #nav-settings-bubble {
+  body[data-te-v2="1"][data-mc-advanced2="true"]:not([data-te-navcompact="1"]):is([data-te-navpos="left"], [data-te-navpos="right"]) #chrome #nav-ver-bubble {
     display: inline-flex !important;
     flex-direction: row !important;
     align-items: center !important;
     justify-content: center !important;
-    width: 42px !important;
-    min-width: 42px !important;
-    height: 42px !important;
+    width: auto !important;
+    min-width: 46px !important;
+    height: 46px !important;
     padding: 0 !important;
     gap: 0 !important;
     border-radius: var(--rb) !important;
-    box-shadow: 0 8px 20px -10px rgba(0, 0, 0, .32) !important;
+    box-shadow: 0 6px 18px -8px rgba(0, 0, 0, .24) !important;
     overflow: hidden !important;
     transform: none !important;
   }
   body[data-te-v2="1"][data-mc-advanced2="true"]:not([data-te-navcompact="1"]):is([data-te-navpos="left"], [data-te-navpos="right"]) #chrome .lic-slot > .lic-bubble-btn #nav-lic-ico,
-  body[data-te-v2="1"][data-mc-advanced2="true"]:not([data-te-navcompact="1"]):is([data-te-navpos="left"], [data-te-navpos="right"]) #chrome .ver-bubble.nav-drawer-bub .nav-bub-ico {
-    width: 40px !important;
-    height: 40px !important;
+  body[data-te-v2="1"][data-mc-advanced2="true"]:not([data-te-navcompact="1"]):is([data-te-navpos="left"], [data-te-navpos="right"]) #chrome #nav-ver-bubble .nav-bub-ico {
+    width: 44px !important;
+    height: 44px !important;
     display: inline-flex !important;
     align-items: center !important;
     justify-content: center !important;
     flex-shrink: 0 !important;
   }
-  body[data-te-v2="1"][data-mc-advanced2="true"]:not([data-te-navcompact="1"]):is([data-te-navpos="left"], [data-te-navpos="right"]) #chrome .lic-bubble-drawer,
-  body[data-te-v2="1"][data-mc-advanced2="true"]:not([data-te-navcompact="1"]):is([data-te-navpos="left"], [data-te-navpos="right"]) #chrome .nav-bub-drawer {
-    display: none !important;
-  }
-  body[data-te-v2="1"][data-mc-advanced2="true"]:not([data-te-navcompact="1"]):is([data-te-navpos="left"], [data-te-navpos="right"]) #chrome #util-bar {
-    position: static !important;
-    margin: 0 !important;
-    width: 48px !important;
-    display: flex !important;
-    flex-direction: column-reverse !important;
-    align-items: center !important;
-    gap: 4px !important;
-    padding: 4px !important;
-    border-radius: min(var(--rn), 26px) !important;
-    background: color-mix(in srgb, var(--surface) 82%, transparent) !important;
-    border: 1px solid color-mix(in srgb, var(--border) 90%, rgba(255,255,255,.18)) !important;
-    box-shadow: 0 12px 30px -10px rgba(0, 0, 0, .34) !important;
-    backdrop-filter: blur(var(--blur, 22px)) saturate(175%) !important;
-    -webkit-backdrop-filter: blur(var(--blur, 22px)) saturate(175%) !important;
-  }
-  body[data-te-v2="1"][data-mc-advanced2="true"]:not([data-te-navcompact="1"]):is([data-te-navpos="left"], [data-te-navpos="right"]) #chrome #util-bar #util-items {
-    flex-direction: column !important;
-    flex-wrap: nowrap !important;
-    width: auto !important;
-    max-width: 44px !important;
-    gap: 4px !important;
-  }
-  body[data-te-v2="1"][data-mc-advanced2="true"]:not([data-te-navcompact="1"]):is([data-te-navpos="left"], [data-te-navpos="right"]) #chrome #util-bar #util-items .icon-btn {
-    width: 34px !important;
-    height: 34px !important;
-    border-radius: var(--rb) !important;
-  }
-  body[data-te-v2="1"][data-mc-advanced2="true"]:not([data-te-navcompact="1"]):is([data-te-navpos="left"], [data-te-navpos="right"]) #chrome #btn-util-toggle {
-    display: inline-flex !important;
-    width: 34px !important;
-    height: 24px !important;
-    border-radius: var(--rb) !important;
-    border: none !important;
-    background: transparent !important;
-    outline: none !important;
-    box-shadow: none !important;
-  }
-  /* Docked & Minimal flush full-height edge variants */
+
+  /* Docked & Minimal flush full-height edge variants for Left/Right */
   body[data-te-v2="1"][data-mc-advanced2="true"]:is([data-te-navmodel="docked"], [data-te-navmodel="minimal"]):is([data-te-navpos="left"], [data-te-navpos="right"]) #chrome {
     top: 0 !important;
     bottom: 0 !important;
@@ -18741,23 +18753,28 @@ body[data-te-v2="1"] #nav-compact-menu .ncm-inline {
   }
 }
 
-/* 5. ABSOLUTE FINAL VISIBILITY LOCK (Highest Specificity — Zero Duplicate Bars Ever!) */
-/* When Compact Bar is ON: ALL side pills & #util-bar move strictly inside #nav-compact-gear! */
-body[data-te-v2="1"][data-mc-advanced2="true"][data-te-navcompact="1"] #chrome #util-bar,
-body[data-te-v2="1"][data-mc-advanced2="true"][data-te-navcompact="1"] #chrome #nav-ver-bubble,
-body[data-te-v2="1"][data-mc-advanced2="true"][data-te-navcompact="1"] #chrome #nav-bak-bubble,
-body[data-te-v2="1"][data-mc-advanced2="true"][data-te-navcompact="1"] #chrome #nav-settings-bubble {
+/* 5. ABSOLUTE FINAL VISIBILITY LOCK (All Modes & Viewports!) */
+/* #util-bar, #nav-bak-bubble, and #nav-settings-bubble are PERMANENTLY hidden — everything lives inside #nav-compact-gear! */
+body[data-te-v2="1"] #chrome #util-bar,
+body[data-te-v2="1"] #chrome #nav-bak-bubble,
+body[data-te-v2="1"] #chrome #nav-settings-bubble {
+  display: none !important;
+}
+/* Gear Settings button is ALWAYS visible (both Compact ON and Compact OFF)! */
+body[data-te-v2="1"] #chrome #nav-compact-gear {
+  display: inline-flex !important;
+}
+/* Compact Bar ON: hide Account Type & Update pills too (except urgent 24h license alert) */
+body[data-te-v2="1"][data-mc-advanced2="true"][data-te-navcompact="1"] #chrome #nav-ver-bubble {
   display: none !important;
 }
 body[data-te-v2="1"][data-mc-advanced2="true"][data-te-navcompact="1"]:not(.mc-lic-urgent-24h) #chrome > .lic-slot {
   display: none !important;
 }
-body[data-te-v2="1"][data-mc-advanced2="true"][data-te-navcompact="1"] #chrome #nav-compact-gear {
+/* Compact Bar OFF: ONLY Account Type & Update pills appear alongside #nav + #nav-compact-gear! */
+body[data-te-v2="1"][data-mc-advanced2="true"]:not([data-te-navcompact="1"]) #chrome > .lic-slot,
+body[data-te-v2="1"][data-mc-advanced2="true"]:not([data-te-navcompact="1"]) #chrome #nav-ver-bubble {
   display: inline-flex !important;
-}
-/* When Compact Bar is OFF: Gear button is strictly hidden! */
-body[data-te-v2="1"][data-mc-advanced2="true"]:not([data-te-navcompact="1"]) #chrome #nav-compact-gear {
-  display: none !important;
 }
 </style>
 </head>
@@ -21621,8 +21638,8 @@ body[data-te-v2="1"][data-mc-advanced2="true"]:not([data-te-navcompact="1"]) #ch
 
               <label class="te2-toggle-row">
                 <div>
-                  <strong data-te2l="nav_cmp_t">Compact Bar (Gear Menu)</strong>
-                  <small data-te2l="nav_cmp_d">Moves utility bar &amp; side pills into the separate gear menu</small>
+                  <strong data-te2l="nav_cmp_t">Compact Bar</strong>
+                  <small data-te2l="nav_cmp_d">Hides Account Type &amp; Update pills inside the gear menu</small>
                 </div>
                 <label class="etab-switch" style="pointer-events:none;">
                   <input type="checkbox" id="te2-navcompact-chk" style="pointer-events:auto;" onchange="setThemeV2({navCompact:this.checked})">
@@ -24529,8 +24546,8 @@ function te2Labels() {
     np_top: 'بالا', np_bot: 'پایین', np_left: 'چپ', np_right: 'راست',
     nav_mod_lbl: 'مدل نمایش',
     nm_float: 'شناور', nm_dock: 'چسبیده', nm_bub: 'حبابی', nm_min: 'مینیمال',
-    nav_cmp_t: 'نوار کامپکت (منوی چرخ‌دنده)',
-    nav_cmp_d: 'دکمه‌های جانبی و نوار ابزار داخل منوی چرخ‌دنده مستقل جمع می‌شوند',
+    nav_cmp_t: 'نوار کامپکت (فشرده)',
+    nav_cmp_d: 'آیکون نوع اکانت و آپدیت داخل منوی چرخ‌دنده مخفی می‌شوند',
     nav_txt_t: 'نمایش متن (Show Text)',
     nav_txt_d: 'نمایش یا مخفی کردن نام تب‌ها در هر دو حالت کامپکت و عادی'
   } : {
@@ -24558,8 +24575,8 @@ function te2Labels() {
     np_top: 'Top', np_bot: 'Bottom', np_left: 'Left', np_right: 'Right',
     nav_mod_lbl: 'Navigation Style',
     nm_float: 'Floating', nm_dock: 'Docked', nm_bub: 'Bubbles', nm_min: 'Minimal',
-    nav_cmp_t: 'Compact Bar (Gear Menu)',
-    nav_cmp_d: 'Moves utility bar & side pills into the separate gear menu',
+    nav_cmp_t: 'Compact Bar',
+    nav_cmp_d: 'Hides Account Type & Update pills inside the gear menu',
     nav_txt_t: 'Show Text',
     nav_txt_d: 'Show or hide tab labels in both Compact and Expanded modes'
   };
@@ -24946,12 +24963,21 @@ window.renderStudio = renderThemeV2Studio;
 window.toggleNavCompactMode = function(forceVal) {
   const next = (typeof forceVal === 'boolean') ? forceVal : !window.MC_TE2.navCompact;
   window.MC_TE2.navCompact = next;
+  _navCompactOn = next;
   applyThemeV2(false);
+  requestAnimationFrame(() => {
+    const m = $('nav-compact-menu'), g = $('nav-compact-gear');
+    if (m && m.classList.contains('open') && g) positionNavCompactMenu(m, g);
+  });
 };
 window.toggleNavTextMode = function(forceVal) {
   const next = (typeof forceVal === 'boolean') ? forceVal : !(window.MC_TE2.showNavText !== false);
   window.MC_TE2.showNavText = next;
   applyThemeV2(false);
+  requestAnimationFrame(() => {
+    const m = $('nav-compact-menu'), g = $('nav-compact-gear');
+    if (m && m.classList.contains('open') && g) positionNavCompactMenu(m, g);
+  });
 };
 if (mq && mq.addEventListener) mq.addEventListener('change', () => { if (window.MC_TE2.mode === 'auto') applyThemeV2(true); });
 window.addEventListener('resize', () => { if (typeof checkM4NavResponsive === 'function') checkM4NavResponsive(); });
@@ -41066,7 +41092,7 @@ function ensureNavCompactMenu() {
     window.addEventListener('resize', () => {
       const m = $('nav-compact-menu');
       const g = $('nav-compact-gear');
-      if (m && m.classList.contains('open') && g && _navCompactOn) positionNavCompactMenu(m, g);
+      if (m && m.classList.contains('open') && g) positionNavCompactMenu(m, g);
     });
   }
   return menu;
@@ -41216,10 +41242,11 @@ function toggleNavCompactMenu(ev) {
 
 function applyNavCompactMode() {
   document.body.classList.toggle('mc-nav-compact', !!_navCompactOn);
-  if (!_navCompactOn) closeNavCompactMenu();
   syncNavCompactMenu();
   requestAnimationFrame(() => {
     if (typeof checkM4NavResponsive === 'function') checkM4NavResponsive();
+    const m = $('nav-compact-menu'), g = $('nav-compact-gear');
+    if (m && m.classList.contains('open') && g) positionNavCompactMenu(m, g);
   });
 }
 

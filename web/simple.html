@@ -44,6 +44,34 @@
   --top-h: 58px;
   --bot-h: 66px;
 }
+body.amoled:not(.light) {
+  --bg: #000000;
+  --bg2: #06080d;
+  --surface: #0a0c12;
+  --surface2: #121622;
+  --border: rgba(255, 255, 255, 0.11);
+  --border-hi: color-mix(in srgb, var(--accent) 52%, rgba(255, 255, 255, 0.18));
+  --glass: rgba(0, 0, 0, 0.88);
+  --shadow: 0 12px 32px -12px rgba(0, 0, 0, 0.95);
+  background: #000000 !important;
+}
+html.amoled:not(.light) {
+  background: #000000 !important;
+}
+.wa-tun-tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-top: 6px;
+  padding-top: 6px;
+  border-top: 1px dashed var(--border);
+}
+.wa-tun-tools .wa-btn.xs {
+  padding: 4px 8px;
+  font-size: .69rem;
+  border-radius: 8px;
+  gap: 4px;
+}
 body.light {
   --accent: color-mix(in srgb, var(--sys-accent) 78%, #0284c7);
   --accent2: color-mix(in srgb, var(--sys-accent) 45%, #4f46e5);
@@ -1100,13 +1128,20 @@ body.light .wa-err-box { color: #be123c; background: rgba(225, 29, 72, 0.1); }
         <strong data-i="m_settings">تنظیمات و امنیت</strong>
       </div>
       <div class="wa-card">
-        <div style="font-weight:800; font-size:.84rem; margin-bottom:8px;" data-i="thm_title">ظاهر و تم رنگی (هماهنگ با گوشی)</div>
+        <div style="font-weight:800; font-size:.84rem; margin-bottom:8px;" data-i="thm_title">ظاهر و حالت رنگی</div>
         <div class="wa-chips" id="wset-theme-chips">
-          <button type="button" class="wa-chip" data-th="auto" onclick="waSetThemeMode('auto')" data-i="thm_auto">📱 خودکار (سیستم)</button>
-          <button type="button" class="wa-chip" data-th="dark" onclick="waSetThemeMode('dark')" data-i="thm_dark">🌙 تیره</button>
           <button type="button" class="wa-chip" data-th="light" onclick="waSetThemeMode('light')" data-i="thm_light">☀️ روشن</button>
+          <button type="button" class="wa-chip" data-th="dark" onclick="waSetThemeMode('dark')" data-i="thm_dark">🌙 تیره</button>
+          <button type="button" class="wa-chip" data-th="auto" onclick="waSetThemeMode('auto')" data-i="thm_auto">📱 خودکار</button>
         </div>
-        <div style="font-size:.73rem; color:var(--muted);" data-i="thm_desc">در حالت خودکار، حالت تیره/روشن و تون رنگی اصلی از تنظیمات گوشی شما دریافت می‌شود.</div>
+        <label class="wa-check-row" style="margin-top:8px;">
+          <div>
+            <div style="font-weight:700; font-size:.8rem;" data-i="thm_amoled">🖤 حالت AMOLED (مشکی خالص)</div>
+            <div style="font-size:.7rem; color:var(--muted);" data-i="thm_amoled_d">پس‌زمینه مشکی مطلق #000000 در حالت تیره برای نمایشگرهای OLED</div>
+          </div>
+          <input type="checkbox" id="wset-amoled" onchange="waSetAmoled(this.checked)">
+        </label>
+        <div style="font-size:.72rem; color:var(--muted); margin-top:6px;" data-i="thm_desc">در حالت خودکار، تم روشن/تیره بر اساس تنظیمات سیستم گوشی تغییر می‌کند.</div>
       </div>
       <div class="wa-card">
         <div class="wa-field"><label data-i="panel_name">نام نمایشی پنل</label><input id="wset-pname" class="wa-inp" placeholder="MControl"></div>
@@ -1371,6 +1406,11 @@ body.light .wa-err-box { color: #be123c; background: rgba(225, 29, 72, 0.1); }
       <div class="wa-bar-track"><div class="wa-bar-fill" id="mt-smt-bar" style="width:0%"></div></div>
     </div>
 
+    <div id="mt-edit-actions" class="hidden" style="margin:10px 0 12px; padding:10px; border-radius:12px; background:var(--bg2); border:1px solid var(--border);">
+      <div style="font-size:.73rem; font-weight:800; color:var(--muted); margin-bottom:7px;" id="mt-edit-acts-lbl">عملیات سریع تانل</div>
+      <div class="wa-row" id="mt-edit-acts-btns" style="gap:6px;"></div>
+    </div>
+
     <div class="wa-row">
       <button type="button" id="mt-save" class="wa-btn pri" style="flex:1; padding:10px;" onclick="waCreateTunnel()" data-i="btn_deploy_tun">ساخت و اجرا</button>
       <button type="button" id="mt-smt-stop" class="wa-btn bad hidden" style="padding:10px;" onclick="waStopSmartTunnel()" data-i="btn_stop">توقف</button>
@@ -1568,6 +1608,7 @@ let token = ls.get('mc_token', '');
 let lang = ls.get('mc_lang', 'fa') === 'en' ? 'en' : 'fa';
 let themeMode = ls.get('mc_simple_theme_mode', 'auto'); // 'auto' | 'light' | 'dark'
 if (!['auto', 'light', 'dark'].includes(themeMode)) themeMode = 'auto';
+let amoledMode = ls.get('mc_simple_amoled', '0') === '1';
 let curView = 'overview';
 let srvFilter = 'all';
 let tunCreateMode = 'manual';
@@ -1619,8 +1660,9 @@ const I18N = {
     hl_en: 'فعال بودن هیلر اتوماتیک', hl_ms: '⚡ جایگزینی هوشمند با MSmart در قطعی', hl_rot: '🎲 تغییر خودکار پورت تانل (ضد کندی)', hl_rotm: 'بازه تغییر پورت', hl_tg: 'ارسال هشدار تلگرام', hl_th: 'آستانه خطا (Fail Threshold)', hl_cd: 'زمان انتظار (ثانیه)', hl_hist: 'تاریخچه هیلر',
     tm_target: 'سرور مقصد', bk_full_t: 'کلون کامل ۱:۱ سرور مستر', bk_full_d: 'شامل دیتابیس، کلید رمزنگاری، گواهی SSL و فایل‌های Storage Box.',
     rs_full_t: 'ریستور فایل بکاپ', rs_full_d: 'فایل ZIP بکاپ را انتخاب کنید تا پنل بازیابی و ریستارت شود.',
-    thm_title: 'ظاهر و تم رنگی (هماهنگ با گوشی)', thm_auto: '📱 خودکار (سیستم)', thm_dark: '🌙 تیره', thm_light: '☀️ روشن',
-    thm_desc: 'در حالت خودکار، حالت تیره/روشن و تون رنگی اصلی از تنظیمات گوشی شما دریافت می‌شود.',
+    thm_title: 'ظاهر و حالت رنگی', thm_auto: '📱 خودکار', thm_dark: '🌙 تیره', thm_light: '☀️ روشن',
+    thm_amoled: '🖤 حالت AMOLED (مشکی خالص)', thm_amoled_d: 'پس‌زمینه مشکی مطلق #000000 در حالت تیره برای نمایشگرهای OLED',
+    thm_desc: 'در حالت خودکار، تم روشن/تیره بر اساس تنظیمات سیستم گوشی تغییر می‌کند.',
     panel_name: 'نام نمایشی پنل', chg_pass: 'تغییر رمز عبور', cur_pass: 'رمز فعلی', new_pass: 'رمز جدید (حداقل ۸ کاراکتر)',
     ui_desk_lbl: 'رابط کاربری کامل (دسکتاپ)', pwa_cache_lbl: 'پاک‌سازی کش وب‌اپ (PWA)',
     srv_name: 'نام سرور', srv_role: 'نقش سرور', role_iran: 'ایران (Iran)', role_for: 'خارج (Foreign)', srv_host: 'آی‌پی یا دامنه (IP / Host)', srv_port: 'پورت SSH',
@@ -1683,8 +1725,9 @@ const I18N = {
     hl_en: 'Enable Auto-Healer', hl_ms: '⚡ MSmart Auto-Switch on Failure', hl_rot: '🎲 Auto-Rotate Tunnel Port (Anti-DPI)', hl_rotm: 'Port Rotation Interval', hl_tg: 'Telegram Alerts', hl_th: 'Fail Threshold', hl_cd: 'Cooldown (sec)', hl_hist: 'Heal History',
     tm_target: 'Target Server', bk_full_t: 'Full 1:1 Master Backup', bk_full_d: 'Includes database, encryption key, Panel SSL & Storage Box files.',
     rs_full_t: 'Restore Backup Archive', rs_full_d: 'Pick a MControl backup .zip to restore and restart.',
-    thm_title: 'Appearance & Phone Color Sync', thm_auto: '📱 Auto (Device)', thm_dark: '🌙 Dark', thm_light: '☀️ Light',
-    thm_desc: 'In Auto mode, dark/light mode and primary accent tint adapt to your phone system settings.',
+    thm_title: 'Appearance & Color Mode', thm_auto: '📱 Auto', thm_dark: '🌙 Dark', thm_light: '☀️ Light',
+    thm_amoled: '🖤 AMOLED Pure Black', thm_amoled_d: 'True #000000 black background in Dark mode for OLED screens',
+    thm_desc: 'In Auto mode, light/dark theme follows your device system preference.',
     panel_name: 'Panel Display Name', chg_pass: 'Change Password', cur_pass: 'Current Password', new_pass: 'New Password (min 8 chars)',
     ui_desk_lbl: 'Full Desktop Interface', pwa_cache_lbl: 'Clear Web App Cache (PWA)',
     srv_name: 'Server Name', srv_role: 'Server Role', role_iran: 'Iran', role_for: 'Foreign', srv_host: 'IP / Hostname', srv_port: 'SSH Port',
@@ -1736,17 +1779,25 @@ function isEffectiveLight() {
 function applyTheme() {
   syncDeviceAccent();
   const light = isEffectiveLight();
+  const useAmoled = !light && !!amoledMode;
   document.body.classList.toggle('light', light);
+  document.body.classList.toggle('amoled', useAmoled);
+  document.documentElement.classList.toggle('light', light);
+  document.documentElement.classList.toggle('amoled', useAmoled);
   const mt = $('wa-meta-theme');
-  if (mt) mt.setAttribute('content', light ? '#f2f6fc' : '#070c18');
-  const lblMap = { auto: 'A', light: '☀', dark: '🌙' };
-  const fullMap = {
-    auto: lang === 'fa' ? '📱 خودکار' : '📱 Auto',
-    light: lang === 'fa' ? '☀️ روشن' : '☀️ Light',
-    dark: lang === 'fa' ? '🌙 تیره' : '🌙 Dark'
-  };
-  if ($('wa-theme-btn')) $('wa-theme-btn').textContent = lblMap[themeMode] || 'A';
-  if ($('wl-theme-btn')) $('wl-theme-btn').textContent = fullMap[themeMode] || 'Auto';
+  if (mt) mt.setAttribute('content', light ? '#f2f6fc' : (useAmoled ? '#000000' : '#070c18'));
+  const iconTxt = themeMode === 'light' ? '☀' : (themeMode === 'dark' ? (amoledMode ? '🖤' : '🌙') : 'A');
+  const fullTxt = themeMode === 'light'
+    ? (lang === 'fa' ? '☀️ روشن' : '☀️ Light')
+    : (themeMode === 'dark'
+        ? (amoledMode ? (lang === 'fa' ? '🖤 امولد' : '🖤 AMOLED') : (lang === 'fa' ? '🌙 تیره' : '🌙 Dark'))
+        : (lang === 'fa' ? '📱 خودکار' : '📱 Auto'));
+  if ($('wa-theme-btn')) {
+    $('wa-theme-btn').textContent = iconTxt;
+    $('wa-theme-btn').title = lang === 'fa' ? 'تغییر حالت رنگی (روشن / تیره / امولد / خودکار)' : 'Theme (Light / Dark / AMOLED / Auto)';
+  }
+  if ($('wl-theme-btn')) $('wl-theme-btn').textContent = fullTxt;
+  if ($('wset-amoled')) $('wset-amoled').checked = !!amoledMode;
   document.querySelectorAll('#wset-theme-chips .wa-chip').forEach(b => {
     b.classList.toggle('active', b.getAttribute('data-th') === themeMode);
   });
@@ -1756,16 +1807,32 @@ function waSetThemeMode(m) {
   ls.set('mc_simple_theme_mode', themeMode);
   applyTheme();
 }
+function waSetAmoled(on) {
+  amoledMode = !!on;
+  ls.set('mc_simple_amoled', amoledMode ? '1' : '0');
+  if (amoledMode && themeMode === 'light') {
+    themeMode = 'dark';
+    ls.set('mc_simple_theme_mode', 'dark');
+  }
+  applyTheme();
+}
 function waCycleTheme() {
-  const order = ['auto', 'light', 'dark'];
-  const next = order[(order.indexOf(themeMode) + 1) % order.length];
-  waSetThemeMode(next);
-  const names = {
-    auto: lang === 'fa' ? 'تم خودکار (هماهنگ با گوشی)' : 'Theme: Auto (Device)',
-    light: lang === 'fa' ? 'تم روشن فعال شد' : 'Theme: Light',
-    dark: lang === 'fa' ? 'تم تیره فعال شد' : 'Theme: Dark'
-  };
-  toast(names[next]);
+  // Cycle: Light -> Dark -> AMOLED Dark -> Auto
+  if (themeMode === 'light') {
+    amoledMode = false; ls.set('mc_simple_amoled', '0');
+    waSetThemeMode('dark');
+    toast(lang === 'fa' ? '🌙 حالت تیره (Dark) فعال شد' : '🌙 Theme: Dark');
+  } else if (themeMode === 'dark' && !amoledMode) {
+    amoledMode = true; ls.set('mc_simple_amoled', '1');
+    applyTheme();
+    toast(lang === 'fa' ? '🖤 حالت AMOLED مشکی خالص فعال شد' : '🖤 Theme: AMOLED Black');
+  } else if (themeMode === 'dark' && amoledMode) {
+    waSetThemeMode('auto');
+    toast(lang === 'fa' ? '📱 حالت خودکار (سیستم) فعال شد' : '📱 Theme: Auto');
+  } else {
+    waSetThemeMode('light');
+    toast(lang === 'fa' ? '☀️ حالت روشن (Light) فعال شد' : '☀️ Theme: Light');
+  }
 }
 if (_sysDarkMQ && _sysDarkMQ.addEventListener) {
   _sysDarkMQ.addEventListener('change', () => { if (themeMode === 'auto') applyTheme(); });
@@ -1801,7 +1868,7 @@ function waToggleLang() {
 async function api(path, method, body, timeoutMs) {
   const ctrl = new AbortController();
   const tm = setTimeout(() => ctrl.abort(), timeoutMs || 25000);
-  const opt = { method: method || 'GET', headers: {}, signal: ctrl.signal };
+  const opt = { method: method || 'GET', headers: { 'Cache-Control': 'no-cache' }, cache: 'no-store', signal: ctrl.signal };
   if (token) opt.headers['Authorization'] = 'Bearer ' + token;
   if (body !== undefined) {
     opt.headers['Content-Type'] = 'application/json';
@@ -1942,14 +2009,21 @@ function waEnterApp() {
   waStopTimers();
   waLoadPanelMeta();
   waGo('overview');
-  // Balanced live telemetry loop (4s overview, 12s tunnels — avoids SSH/Agent probe storms)
+  // Dedicated 2.5s live hardware stats loop (never blocked by slow tunnel/SSH pings)
+  _timers.push(setInterval(() => {
+    if (!token || document.hidden) return;
+    if (curView === 'overview') waLoadLocalStats();
+  }, 2500));
+  // Immediate 1.2s second sample so sysinfo CPU% & Net speed delta populate right after load
+  setTimeout(() => { if (token && curView === 'overview') waLoadLocalStats(); }, 1200);
+  // Balanced tunnel live-ping loop (6s overview, 12s tunnels)
   let _waTick = 0;
   _timers.push(setInterval(() => {
     if (!token || document.hidden) return;
     _waTick++;
-    if (curView === 'overview') waRefreshOverviewLive(false);
-    else if (curView === 'tunnels' && (_waTick % 3 === 0)) waRefreshTunnelPings();
-  }, 4000));
+    if (curView === 'overview') { waRefreshTunnelPings().then(waRenderOverviewTunnels); }
+    else if (curView === 'tunnels' && (_waTick % 2 === 0)) waRefreshTunnelPings();
+  }, 6000));
   // Secondary 10s sync loop for servers / monitors / outbound status
   _timers.push(setInterval(() => {
     if (!token || document.hidden) return;
@@ -1981,34 +2055,47 @@ async function waRefreshOverviewLive(full) {
     waRenderOverviewTunnels();
   }
 }
+let _waStatsBusy = false;
 async function waLoadLocalStats() {
-  const r = await api('api/local/stats');
-  if (!r || !r.ok || !r.stats) {
-    if ($('wa-live-dot')) $('wa-live-dot').className = 'wa-dot warn';
-    return;
+  if (!token || _waStatsBusy) return;
+  _waStatsBusy = true;
+  try {
+    const r = await api('api/local/stats?_t=' + Date.now(), 'GET', undefined, 8000);
+    if (!r || !r.ok || !r.stats) {
+      if ($('wa-live-dot')) $('wa-live-dot').className = 'wa-dot warn';
+      if ($('ov-live-dot')) $('ov-live-dot').className = 'wa-dot warn';
+      return;
+    }
+    const s = r.stats;
+    const cpuVal = Math.max(0, Math.min(100, Number(s.cpu_percent || 0)));
+    const ramVal = Math.max(0, Math.min(100, Number(s.ram_percent || 0)));
+    const dskVal = Math.max(0, Math.min(100, Number(s.disk_percent || 0)));
+    if ($('ov-cpu')) $('ov-cpu').textContent = cpuVal.toFixed(1) + '%';
+    if ($('ov-cpu-b')) $('ov-cpu-b').style.width = cpuVal.toFixed(1) + '%';
+    if ($('ov-load')) $('ov-load').textContent = 'Load: ' + (s.load_avg || '—') + (s.cores ? ` (${s.cores}c)` : '');
+    if ($('ov-ram')) $('ov-ram').textContent = ramVal.toFixed(1) + '%';
+    if ($('ov-ram-b')) $('ov-ram-b').style.width = ramVal.toFixed(1) + '%';
+    if ($('ov-ram-mb')) $('ov-ram-mb').textContent = `${s.ram_used_mb || 0} / ${s.ram_total_mb || 0} MB`;
+    if ($('ov-disk')) $('ov-disk').textContent = dskVal.toFixed(1) + '%';
+    if ($('ov-disk-b')) $('ov-disk-b').style.width = dskVal.toFixed(1) + '%';
+    if ($('ov-disk-gb')) $('ov-disk-gb').textContent = `${Number(s.disk_used_gb || 0).toFixed(1)} / ${Number(s.disk_total_gb || 0).toFixed(1)} GB`;
+    if ($('ov-up')) $('ov-up').textContent = s.uptime || '---';
+    if ($('ov-master-ip')) $('ov-master-ip').textContent = s.ipv4 || s.hostname || 'Master';
+    const rxSpd = fmtBytes(s.net_rx_speed || 0) + '/s';
+    const txSpd = fmtBytes(s.net_tx_speed || 0) + '/s';
+    if ($('ov-net')) $('ov-net').textContent = `↓ ${rxSpd} · ↑ ${txSpd}`;
+    if ($('ov-conns')) $('ov-conns').textContent = `TCP: ${s.tcp_conns || 0} · UDP: ${s.udp_conns || 0}`;
+    if ($('wa-live-dot')) $('wa-live-dot').className = 'wa-dot on pulse';
+    if ($('ov-live-dot')) $('ov-live-dot').className = 'wa-dot on pulse';
+    const nowStr = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false });
+    if ($('wa-live-ts')) $('wa-live-ts').textContent = '• LIVE ' + nowStr;
+  } finally {
+    _waStatsBusy = false;
   }
-  const s = r.stats;
-  const cpu = Math.round(s.cpu_percent || 0), ram = Math.round(s.ram_percent || 0), dsk = Math.round(s.disk_percent || 0);
-  if ($('ov-cpu')) $('ov-cpu').textContent = cpu + '%';
-  if ($('ov-cpu-b')) $('ov-cpu-b').style.width = Math.min(100, cpu) + '%';
-  if ($('ov-load')) $('ov-load').textContent = 'Load: ' + (s.load_avg || '—') + (s.cores ? ` (${s.cores}c)` : '');
-  if ($('ov-ram')) $('ov-ram').textContent = ram + '%';
-  if ($('ov-ram-b')) $('ov-ram-b').style.width = Math.min(100, ram) + '%';
-  if ($('ov-ram-mb')) $('ov-ram-mb').textContent = `${s.ram_used_mb || 0} / ${s.ram_total_mb || 0} MB`;
-  if ($('ov-disk')) $('ov-disk').textContent = dsk + '%';
-  if ($('ov-disk-b')) $('ov-disk-b').style.width = Math.min(100, dsk) + '%';
-  if ($('ov-disk-gb')) $('ov-disk-gb').textContent = `${Number(s.disk_used_gb || 0).toFixed(1)} / ${Number(s.disk_total_gb || 0).toFixed(1)} GB`;
-  if ($('ov-up')) $('ov-up').textContent = s.uptime || '---';
-  if ($('ov-master-ip')) $('ov-master-ip').textContent = s.ipv4 || s.hostname || 'Master';
-  const rxSpd = fmtBytes(s.net_rx_speed || 0) + '/s';
-  const txSpd = fmtBytes(s.net_tx_speed || 0) + '/s';
-  if ($('ov-net')) $('ov-net').textContent = `↓ ${rxSpd} · ↑ ${txSpd}`;
-  if ($('ov-conns')) $('ov-conns').textContent = `TCP: ${s.tcp_conns || 0} · UDP: ${s.udp_conns || 0}`;
-  if ($('wa-live-dot')) $('wa-live-dot').className = 'wa-dot on pulse';
-  if ($('ov-live-dot')) $('ov-live-dot').className = 'wa-dot on pulse';
-  const nowStr = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false });
-  if ($('wa-live-ts')) $('wa-live-ts').textContent = '• LIVE ' + nowStr;
 }
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden && token && curView === 'overview') waLoadLocalStats();
+});
 function waRenderOverviewTunnels() {
   const box = $('ov-tun-mini');
   if (!box) return;
@@ -2344,7 +2431,16 @@ function waRenderTunnels() {
         <button type="button" class="wa-btn sm ok" onclick="waTunAct(${t.id},'restart')">↻ ${lblRest}</button>
         <button type="button" class="wa-btn sm ${t.status === 'active' ? 'warn' : 'pri'}" onclick="waTunAct(${t.id},'${t.status === 'active' ? 'stop' : 'start'}')">${t.status === 'active' ? '■ ' + lblStop : '▶ ' + lblStart}</button>
         <button type="button" class="wa-btn sm pri" onclick="waOpenTunnelModal(${t.id})">✏️ ${lang === 'fa' ? 'ویرایش' : 'Edit'}</button>
+        <button type="button" class="wa-btn sm" data-tname="${esc(t.name)}" onclick="waTunLogs(${t.id}, this.dataset.tname)">📜 ${lblLogs}</button>
         <button type="button" class="wa-btn sm bad" data-tname="${esc(t.name)}" onclick="waDelTunnel(${t.id}, this.dataset.tname)">✕</button>
+      </div>
+      <div class="wa-tun-tools">
+        <button type="button" class="wa-btn xs" data-tname="${esc(t.name)}" onclick="waRebuildTunnel(${t.id}, this.dataset.tname)">🔧 ${lang === 'fa' ? 'بازسازی' : 'Rebuild'}</button>
+        <button type="button" class="wa-btn xs" onclick="waTunSpeedtest(${t.id})">⚡ ${lang === 'fa' ? 'تست سرعت' : 'Speed'}</button>
+        ${['backhaul', 'rathole', 'wattun', 'paqet', 'vxlan', 'wireguard'].includes(eng) ? `<button type="button" class="wa-btn xs" onclick="waRotateTunPort(${t.id})">🎲 ${lang === 'fa' ? 'تغییر پورت' : 'Rotate'}</button>` : ''}
+        <button type="button" class="wa-btn xs" onclick="waTunPMTU(${t.id})">📏 MTU</button>
+        <button type="button" class="wa-btn xs" onclick="waResetTunTraffic(${t.id})">↺ ${lang === 'fa' ? 'ریست ترافیک' : 'Reset'}</button>
+        <button type="button" class="wa-btn xs" onclick="waShowTunnelInfo(${t.id})">ℹ ${lang === 'fa' ? 'جزئیات' : 'Info'}</button>
       </div>
     </div>`;
   }).join('');
@@ -2502,6 +2598,29 @@ function waOpenTunnelModal(id) {
     if ($('mt-viptargets')) $('mt-viptargets').value = '';
     if ($('mt-commit-conf')) $('mt-commit-conf').checked = false;
     waOnTunEngChange();
+  }
+  const actWrap = $('mt-edit-actions'), actBtns = $('mt-edit-acts-btns');
+  if (actWrap && actBtns) {
+    if (t) {
+      const engLow = String(t.engine || 'backhaul').toLowerCase();
+      const canRot = ['backhaul', 'rathole', 'wattun', 'paqet', 'vxlan', 'wireguard'].includes(engLow);
+      const isAct = t.status === 'active';
+      if ($('mt-edit-acts-lbl')) $('mt-edit-acts-lbl').textContent = lang === 'fa' ? 'عملیات سریع تانل' : 'Quick Tunnel Actions';
+      actBtns.innerHTML =
+        `<button type="button" class="wa-btn sm ok" onclick="waCloseM('m-tun'); waTunAct(${t.id},'restart')">↻ ${lang === 'fa' ? 'ریستارت' : 'Restart'}</button>` +
+        `<button type="button" class="wa-btn sm ${isAct ? 'warn' : 'pri'}" onclick="waCloseM('m-tun'); waTunAct(${t.id},'${isAct ? 'stop' : 'start'}')">${isAct ? (lang === 'fa' ? '■ توقف' : '■ Stop') : (lang === 'fa' ? '▶ شروع' : '▶ Start')}</button>` +
+        `<button type="button" class="wa-btn sm" data-tname="${esc(t.name)}" onclick="waCloseM('m-tun'); waRebuildTunnel(${t.id}, this.dataset.tname)">🔧 ${lang === 'fa' ? 'بازسازی' : 'Rebuild'}</button>` +
+        `<button type="button" class="wa-btn sm" data-tname="${esc(t.name)}" onclick="waCloseM('m-tun'); waTunLogs(${t.id}, this.dataset.tname)">📜 ${lang === 'fa' ? 'لاگ‌ها' : 'Logs'}</button>` +
+        `<button type="button" class="wa-btn sm" onclick="waCloseM('m-tun'); waTunSpeedtest(${t.id})">⚡ ${lang === 'fa' ? 'تست سرعت' : 'Speedtest'}</button>` +
+        (canRot ? `<button type="button" class="wa-btn sm" onclick="waCloseM('m-tun'); waRotateTunPort(${t.id})">🎲 ${lang === 'fa' ? 'تغییر پورت' : 'Rotate Port'}</button>` : '') +
+        `<button type="button" class="wa-btn sm" onclick="waCloseM('m-tun'); waTunPMTU(${t.id})">📏 MTU</button>` +
+        `<button type="button" class="wa-btn sm" onclick="waCloseM('m-tun'); waResetTunTraffic(${t.id})">↺ ${lang === 'fa' ? 'ریست ترافیک' : 'Reset Traffic'}</button>` +
+        `<button type="button" class="wa-btn sm bad" data-tname="${esc(t.name)}" onclick="waCloseM('m-tun'); waDelTunnel(${t.id}, this.dataset.tname)">🗑 ${lang === 'fa' ? 'حذف' : 'Delete'}</button>`;
+      actWrap.classList.remove('hidden');
+    } else {
+      actWrap.classList.add('hidden');
+      actBtns.innerHTML = '';
+    }
   }
   $('mt-smt-prog').classList.add('hidden');
   $('mt-smt-stop').classList.add('hidden');
@@ -2763,6 +2882,40 @@ async function waTunPMTU(id) {
   toast(lang === 'fa' ? '⏳ در حال سنجش Path MTU...' : '⏳ Probing Path MTU...');
   const r = await api('api/tunnels/' + id + '/pmtu', 'POST', {}, 35000);
   toast((r && (r.message || r.error)) || 'Done', !(r && r.ok));
+}
+async function waRebuildTunnel(id, name) {
+  if (!confirm((lang === 'fa' ? 'تانل «' + name + '» روی هر دو سرور بازسازی (Rebuild) شود؟' : 'Rebuild tunnel "' + name + '" on both servers?'))) return;
+  toast('🔧 ' + (lang === 'fa' ? 'در حال بازسازی تانل...' : 'Rebuilding tunnel...'));
+  const r = await api('api/tunnels/' + id + '/rebuild', 'POST', {}, 90000);
+  if (r && r.ok) {
+    toast(r.message || (lang === 'fa' ? '✔ تانل بازسازی شد' : '✔ Tunnel rebuilt'));
+    waLoadTunnels().then(waRefreshTunnelPings);
+  } else {
+    toast((r && r.error) || (lang === 'fa' ? 'خطا در بازسازی تانل' : 'Rebuild failed'), true);
+  }
+}
+function waShowTunnelInfo(id) {
+  const t = TUNNELS.find(x => +x.id === +id);
+  if (!t) return;
+  const lp = TUN_PINGS[String(t.id)] || {};
+  let ex = {}; try { ex = t.extra_json ? JSON.parse(t.extra_json) : {}; } catch (e) {}
+  const lines = [
+    `ID: #${t.id}`,
+    `Name: ${t.name || ''}`,
+    `Status: ${t.status || ''} (${lp.connected ? 'CONNECTED' : 'CHECK'})`,
+    `Engine: ${String(t.engine || '').toUpperCase()}`,
+    `Transport: ${t.transport || '—'}`,
+    `Route: ${t.iran_name || ('#' + t.iran_server_id)} ⇄ ${t.foreign_name || ('#' + t.foreign_server_id)}`,
+    `Control Port: ${t.tunnel_port || '—'}`,
+    `Forward Ports: ${t.ports || '—'}`,
+    `Live Ping: ${lp.ping_ms || '---'}`,
+    `Traffic: ↓ ${lp.rx_total || '0B'}  |  ↑ ${lp.tx_total || '0B'}`,
+    t.token ? `Token: ${t.token}` : '',
+    ex.preset ? `Preset: ${ex.preset}` : '',
+    ex.sni ? `SNI: ${ex.sni}` : '',
+    t.lb_mode && t.lb_mode !== 'none' ? `Load Balance: ${t.lb_mode}` : ''
+  ].filter(Boolean);
+  waShowOut((lang === 'fa' ? 'جزئیات تانل — ' : 'Tunnel Info — ') + (t.name || ''), lines.join('\n'));
 }
 async function waDelTunnel(id, name) {
   if (!confirm((lang === 'fa' ? 'حذف تانل ' : 'Delete tunnel ') + name + '?')) return;
