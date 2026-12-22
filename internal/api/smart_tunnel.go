@@ -469,6 +469,12 @@ func (h *Handler) runSmartTunnelJob(iran, foreign *db.Server, customName, normPo
 		smartJob.ElapsedSec = int(time.Since(started).Seconds())
 		smartMu.Unlock()
 	}
+	defer func() {
+		if r := recover(); r != nil {
+			log.Printf("[smart-tunnel] panic recovered: %v", r)
+			finishErr(fmt.Sprintf("internal error: %v", r))
+		}
+	}()
 
 	// ── PHASE 1: Wipe lab + Probe IPv6 + Probe Backhaul versions on both sides ──
 	irV4 := strings.TrimSpace(iran.IPv4)
@@ -710,7 +716,7 @@ func (h *Handler) runSmartTunnelJob(iran, foreign *db.Server, customName, normPo
 	}
 
 	for idx, c := range cands {
-		if smartStopped() {
+		if smartStopped() || h.isStopped() {
 			finishErr("Stopped by user")
 			return
 		}
@@ -775,7 +781,7 @@ func (h *Handler) runSmartTunnelJob(iran, foreign *db.Server, customName, normPo
 			if pth.revDial {
 				useRevDial = true
 			}
-			if pth.port > 0 {
+			if pth.state == benchPathOK && pth.port > 0 && pth.port < benchCtrlLo {
 				effCtrlPort = pth.port
 			}
 		}
@@ -803,24 +809,34 @@ func (h *Handler) runSmartTunnelJob(iran, foreign *db.Server, customName, normPo
 		dir := "/tmp/mc-bench-" + ephemTag
 		fwTag := "mc_bench_" + ephemTag
 
-		teardownCand := fmt.Sprintf(`if [ -f %[1]s/sink.pid ]; then kill -9 "$(cat %[1]s/sink.pid 2>/dev/null)" 2>/dev/null || true; fi
-if [ -f %[1]s/tun.pid ]; then kill -9 "$(cat %[1]s/tun.pid 2>/dev/null)" 2>/dev/null || true; fi
+		teardownCand := fmt.Sprintf(`for _pf in %[1]s/sink.pid %[1]s/tun.pid; do
+  if [ -f "$_pf" ]; then
+    _p=$(cat "$_pf" 2>/dev/null | tr -dc '0-9')
+    if [ -n "$_p" ] && [ "$_p" -gt 1 ] && tr '\0' ' ' < "/proc/$_p/cmdline" 2>/dev/null | grep -qiE 'python|bh|backhaul|rathole|gost|wattun|paqet'; then
+      kill -9 "$_p" 2>/dev/null || true
+    fi
+  fi
+done
 rm -rf %[1]s 2>/dev/null || true
 systemctl disable --now mcontrol-tun-%[2]d.service 2>/dev/null || true
 rm -f /etc/systemd/system/mcontrol-tun-%[2]d.service /etc/mcontrol/tunnels/mcontrol-tun-%[2]d[.-]* 2>/dev/null || true
+systemctl daemon-reload 2>/dev/null || true
 ip link del mctun%[2]d 2>/dev/null || true
 ip link del mcvip%[2]d 2>/dev/null || true
 ip tunnel del mctun%[2]d 2>/dev/null || true
 ip link del sit_mctun%[2]d 2>/dev/null || true
 ip tunnel del sit_mctun%[2]d 2>/dev/null || true
-for tbl in nat raw mangle filter; do
-  for ipt in iptables ip6tables; do
-    command -v "$ipt" >/dev/null 2>&1 || continue
-    if "$ipt"-save -t "$tbl" 2>/dev/null | grep -qE 'mc_tun_%[2]d([^0-9]|$)'; then
-      "$ipt"-save -t "$tbl" 2>/dev/null | grep -vE 'mc_tun_%[2]d([^0-9]|$)' | "$ipt"-restore -w 5 -T "$tbl" 2>/dev/null || true
-    fi
+(
+  flock -w 10 200 2>/dev/null || true
+  for tbl in nat raw mangle filter; do
+    for ipt in iptables ip6tables; do
+      command -v "$ipt" >/dev/null 2>&1 || continue
+      if "$ipt"-save -t "$tbl" 2>/dev/null | grep -qE 'mc_tun_%[2]d([^0-9]|$)'; then
+        "$ipt"-save -t "$tbl" 2>/dev/null | grep -vE 'mc_tun_%[2]d([^0-9]|$)' | "$ipt"-restore -w 5 -T "$tbl" 2>/dev/null || "$ipt"-save -t "$tbl" 2>/dev/null | grep -vE 'mc_tun_%[2]d([^0-9]|$)' | "$ipt"-restore -w 5 2>/dev/null || true
+      fi
+    done
   done
-done
+) 200>/run/mc-ipt.lock
 `, dir, ephemID) + benchFwCloseScript(fwTag)
 
 		doTeardown := func() {
@@ -1699,6 +1715,12 @@ func (h *Handler) handleMSmartSingleTest(w http.ResponseWriter, r *http.Request)
 		sid := strings.TrimSpace(req.SessionID)
 		msmartSingleMu.Lock()
 		sess := msmartSingleSess[sid]
+		if sess != nil {
+			delete(msmartSingleSess, sid)
+			if sess.timer != nil {
+				sess.timer.Stop()
+			}
+		}
 		msmartSingleMu.Unlock()
 		if sess == nil {
 			writeJSON(w, http.StatusOK, map[string]any{"ok": true, "passed": false, "phase": "speed", "error": "test session expired"})
@@ -1941,24 +1963,34 @@ func (h *Handler) handleMSmartSingleTest(w http.ResponseWriter, r *http.Request)
 	dir := "/tmp/mc-bench-" + ephemTag
 	fwTag := "mc_bench_" + ephemTag
 
-	teardownCand := fmt.Sprintf(`if [ -f %[1]s/sink.pid ]; then kill -9 "$(cat %[1]s/sink.pid 2>/dev/null)" 2>/dev/null || true; fi
-if [ -f %[1]s/tun.pid ]; then kill -9 "$(cat %[1]s/tun.pid 2>/dev/null)" 2>/dev/null || true; fi
+	teardownCand := fmt.Sprintf(`for _pf in %[1]s/sink.pid %[1]s/tun.pid; do
+  if [ -f "$_pf" ]; then
+    _p=$(cat "$_pf" 2>/dev/null | tr -dc '0-9')
+    if [ -n "$_p" ] && [ "$_p" -gt 1 ] && tr '\0' ' ' < "/proc/$_p/cmdline" 2>/dev/null | grep -qiE 'python|bh|backhaul|rathole|gost|wattun|paqet'; then
+      kill -9 "$_p" 2>/dev/null || true
+    fi
+  fi
+done
 rm -rf %[1]s 2>/dev/null || true
 systemctl disable --now mcontrol-tun-%[2]d.service 2>/dev/null || true
 rm -f /etc/systemd/system/mcontrol-tun-%[2]d.service /etc/mcontrol/tunnels/mcontrol-tun-%[2]d[.-]* 2>/dev/null || true
+systemctl daemon-reload 2>/dev/null || true
 ip link del mctun%[2]d 2>/dev/null || true
 ip link del mcvip%[2]d 2>/dev/null || true
 ip tunnel del mctun%[2]d 2>/dev/null || true
 ip link del sit_mctun%[2]d 2>/dev/null || true
 ip tunnel del sit_mctun%[2]d 2>/dev/null || true
-for tbl in nat raw mangle filter; do
-  for ipt in iptables ip6tables; do
-    command -v "$ipt" >/dev/null 2>&1 || continue
-    if "$ipt"-save -t "$tbl" 2>/dev/null | grep -qE 'mc_tun_%[2]d([^0-9]|$)'; then
-      "$ipt"-save -t "$tbl" 2>/dev/null | grep -vE 'mc_tun_%[2]d([^0-9]|$)' | "$ipt"-restore -w 5 -T "$tbl" 2>/dev/null || true
-    fi
+(
+  flock -w 10 200 2>/dev/null || true
+  for tbl in nat raw mangle filter; do
+    for ipt in iptables ip6tables; do
+      command -v "$ipt" >/dev/null 2>&1 || continue
+      if "$ipt"-save -t "$tbl" 2>/dev/null | grep -qE 'mc_tun_%[2]d([^0-9]|$)'; then
+        "$ipt"-save -t "$tbl" 2>/dev/null | grep -vE 'mc_tun_%[2]d([^0-9]|$)' | "$ipt"-restore -w 5 -T "$tbl" 2>/dev/null || "$ipt"-save -t "$tbl" 2>/dev/null | grep -vE 'mc_tun_%[2]d([^0-9]|$)' | "$ipt"-restore -w 5 2>/dev/null || true
+      fi
+    done
   done
-done
+) 200>/run/mc-ipt.lock
 `, dir, ephemID) + benchFwCloseScript(fwTag)
 
 	doTeardown := func() {
@@ -2280,24 +2312,34 @@ func (h *Handler) quickProbeMSmartCandidate(iran, foreign *db.Server, cand Bench
 	dir := "/tmp/mc-bench-" + ephemTag
 	fwTag := "mc_bench_" + ephemTag
 
-	teardownCand := fmt.Sprintf(`if [ -f %[1]s/sink.pid ]; then kill -9 "$(cat %[1]s/sink.pid 2>/dev/null)" 2>/dev/null || true; fi
-if [ -f %[1]s/tun.pid ]; then kill -9 "$(cat %[1]s/tun.pid 2>/dev/null)" 2>/dev/null || true; fi
+	teardownCand := fmt.Sprintf(`for _pf in %[1]s/sink.pid %[1]s/tun.pid; do
+  if [ -f "$_pf" ]; then
+    _p=$(cat "$_pf" 2>/dev/null | tr -dc '0-9')
+    if [ -n "$_p" ] && [ "$_p" -gt 1 ] && tr '\0' ' ' < "/proc/$_p/cmdline" 2>/dev/null | grep -qiE 'python|bh|backhaul|rathole|gost|wattun|paqet'; then
+      kill -9 "$_p" 2>/dev/null || true
+    fi
+  fi
+done
 rm -rf %[1]s 2>/dev/null || true
 systemctl disable --now mcontrol-tun-%[2]d.service 2>/dev/null || true
 rm -f /etc/systemd/system/mcontrol-tun-%[2]d.service /etc/mcontrol/tunnels/mcontrol-tun-%[2]d[.-]* 2>/dev/null || true
+systemctl daemon-reload 2>/dev/null || true
 ip link del mctun%[2]d 2>/dev/null || true
 ip link del mcvip%[2]d 2>/dev/null || true
 ip tunnel del mctun%[2]d 2>/dev/null || true
 ip link del sit_mctun%[2]d 2>/dev/null || true
 ip tunnel del sit_mctun%[2]d 2>/dev/null || true
-for tbl in nat raw mangle filter; do
-  for ipt in iptables ip6tables; do
-    command -v "$ipt" >/dev/null 2>&1 || continue
-    if "$ipt"-save -t "$tbl" 2>/dev/null | grep -qE 'mc_tun_%[2]d([^0-9]|$)'; then
-      "$ipt"-save -t "$tbl" 2>/dev/null | grep -vE 'mc_tun_%[2]d([^0-9]|$)' | "$ipt"-restore -w 5 -T "$tbl" 2>/dev/null || true
-    fi
+(
+  flock -w 10 200 2>/dev/null || true
+  for tbl in nat raw mangle filter; do
+    for ipt in iptables ip6tables; do
+      command -v "$ipt" >/dev/null 2>&1 || continue
+      if "$ipt"-save -t "$tbl" 2>/dev/null | grep -qE 'mc_tun_%[2]d([^0-9]|$)'; then
+        "$ipt"-save -t "$tbl" 2>/dev/null | grep -vE 'mc_tun_%[2]d([^0-9]|$)' | "$ipt"-restore -w 5 -T "$tbl" 2>/dev/null || "$ipt"-save -t "$tbl" 2>/dev/null | grep -vE 'mc_tun_%[2]d([^0-9]|$)' | "$ipt"-restore -w 5 2>/dev/null || true
+      fi
+    done
   done
-done
+) 200>/run/mc-ipt.lock
 `, dir, ephemID) + benchFwCloseScript(fwTag)
 
 	defer func() {

@@ -32,7 +32,7 @@ for f in /etc/systemd/system/mcontrol-tun-*.service; do
   echo "@@UNIT $u $st"
   base64 < "$f" | tr -d '\n'; echo
   echo "@@END"
-  for ext in toml yaml sh; do
+  for ext in toml yaml yml sh; do
     cf="/etc/mcontrol/tunnels/$u.$ext"
     if [ -f "$cf" ]; then
       echo "@@CFG $u $ext"
@@ -43,7 +43,7 @@ for f in /etc/systemd/system/mcontrol-tun-*.service; do
 done
 if command -v ss >/dev/null 2>&1; then
   echo "@@SS"
-  PORTS=$(grep -hoE '(bind_addr|remote_addr|addr)[[:space:]]*[:=][[:space:]]*"?[^"#[:space:]]+:[0-9]{1,5}' /etc/mcontrol/tunnels/mcontrol-tun-*.toml /etc/mcontrol/tunnels/mcontrol-tun-*.yaml 2>/dev/null | grep -oE '[0-9]{1,5}$' | sort -u | head -n 80)
+  PORTS=$(grep -hoE '(bind_addr|remote_addr|addr|listen|peer)[[:space:]]*[:=][[:space:]]*"?[^"#[:space:]]+:[0-9]{1,5}' /etc/mcontrol/tunnels/mcontrol-tun-*.toml /etc/mcontrol/tunnels/mcontrol-tun-*.yaml /etc/mcontrol/tunnels/mcontrol-tun-*.yml 2>/dev/null | grep -oE '[0-9]{1,5}$' | sort -u | head -n 80)
   for p in $PORTS; do
     ss -tnH state established "( sport = :$p or dport = :$p )" 2>/dev/null | awk 'NF>=4 {print $(NF-1), $NF}' | head -n 8
     ss -unH "( sport = :$p or dport = :$p )" 2>/dev/null | awk 'NF>=4 {print $(NF-1), $NF}' | head -n 6
@@ -1220,30 +1220,37 @@ fi`, newU, pid)
   ip link del "sit_%[3]s" 2>/dev/null || true
   ip tunnel del "sit_%[3]s" 2>/dev/null || true
   ip link del "%[5]s" 2>/dev/null || true
-  for tbl in nat raw mangle filter; do
-    for ipt in iptables ip6tables; do
-      command -v "$ipt" >/dev/null 2>&1 || continue
-      if "$ipt"-save -t "$tbl" 2>/dev/null | grep -qE "%[7]s([^0-9]|$)"; then
-        "$ipt"-save -t "$tbl" 2>/dev/null | grep -vE "%[7]s([^0-9]|$)" | "$ipt"-restore -w 5 -T "$tbl" 2>/dev/null || true
-      fi
+  (
+    flock -w 10 200 2>/dev/null || true
+    for tbl in nat raw mangle filter; do
+      for ipt in iptables ip6tables; do
+        command -v "$ipt" >/dev/null 2>&1 || continue
+        if "$ipt"-save -t "$tbl" 2>/dev/null | grep -qE "%[7]s([^0-9]|$)"; then
+          "$ipt"-save -t "$tbl" 2>/dev/null | grep -vE "%[7]s([^0-9]|$)" | "$ipt"-restore -w 5 -T "$tbl" 2>/dev/null || "$ipt"-save -t "$tbl" 2>/dev/null | grep -vE "%[7]s([^0-9]|$)" | "$ipt"-restore -w 5 2>/dev/null || true
+        fi
+      done
     done
-  done
-  for ext in toml yaml sh key; do
+  ) 200>/run/mc-ipt.lock
+  for ext in toml yaml yml sh key; do
     [ -f "/etc/mcontrol/tunnels/%[1]s.$ext" ] && mv -f "/etc/mcontrol/tunnels/%[1]s.$ext" "/etc/mcontrol/tunnels/%[2]s.$ext"
   done
-  [ -f "/etc/mcontrol/tunnels/%[1]s-prep.sh" ] && mv -f "/etc/mcontrol/tunnels/%[1]s-prep.sh" "/etc/mcontrol/tunnels/%[2]s-prep.sh"
-  for sf in "/etc/mcontrol/tunnels/%[2]s.sh" "/etc/mcontrol/tunnels/%[2]s-prep.sh"; do
+  for sfx in -prep.sh -tls.pfx -tls.crt -ca.crt; do
+    [ -f "/etc/mcontrol/tunnels/%[1]s$sfx" ] && mv -f "/etc/mcontrol/tunnels/%[1]s$sfx" "/etc/mcontrol/tunnels/%[2]s$sfx"
+  done
+  for sf in "/etc/mcontrol/tunnels/%[2]s.sh" "/etc/mcontrol/tunnels/%[2]s-prep.sh" "/etc/mcontrol/tunnels/%[2]s.toml" "/etc/mcontrol/tunnels/%[2]s.yaml" "/etc/mcontrol/tunnels/%[2]s.yml"; do
     if [ -f "$sf" ]; then
       sed -i -E "s/%[1]s([^0-9]|$)/%[2]s\1/g; s/%[3]s([^0-9]|$)/%[4]s\1/g; s/%[5]s([^0-9]|$)/%[6]s\1/g; s/%[7]s([^0-9]|$)/%[8]s\1/g" "$sf" 2>/dev/null || true
-      chmod 755 "$sf" 2>/dev/null || true
     fi
   done
+  for sf in "/etc/mcontrol/tunnels/%[2]s.sh" "/etc/mcontrol/tunnels/%[2]s-prep.sh"; do
+    [ -f "$sf" ] && chmod 755 "$sf" 2>/dev/null || true
+  done
   sed -E "s/%[1]s([^0-9]|$)/%[2]s\1/g; s/%[3]s([^0-9]|$)/%[4]s\1/g; s/%[5]s([^0-9]|$)/%[6]s\1/g; s/%[7]s([^0-9]|$)/%[8]s\1/g" "/etc/systemd/system/%[1]s.service" > "/etc/systemd/system/%[2]s.service"
-  rm -f "/etc/systemd/system/%[1]s.service"
+  rm -f "/etc/systemd/system/%[1]s.service"%[9]s
   systemctl daemon-reload
   systemctl enable "%[2]s.service" 2>/dev/null || true
   [ "$was_active" = "1" ] && systemctl restart "%[2]s.service" 2>/dev/null || true
-fi%[9]s`, oldU, newU, oldIf, newIf, oldVip, newVip, oldTag, newTag, stamp)
+fi`, oldU, newU, oldIf, newIf, oldVip, newVip, oldTag, newTag, stamp)
 }
 
 func (h *Handler) handleAdoptMControl(w http.ResponseWriter, r *http.Request) {
@@ -1517,12 +1524,30 @@ func (h *Handler) handleDeleteDetectedMControl(w http.ResponseWriter, r *http.Re
 		return
 	}
 
+	// Guard against deleting tunnels currently tracked and managed in this panel's DB on this server.
+	trackedOnSrv := map[string]bool{}
+	if allTuns, lerr := h.store.ListTunnels(); lerr == nil {
+		for _, tu := range allTuns {
+			if tu.Status == "deleted" {
+				continue
+			}
+			if tu.IranServerID == id || tu.ForeignServerID == id {
+				trackedOnSrv[fmt.Sprintf("mcontrol-tun-%d", tu.ID)] = true
+			}
+		}
+	}
+
 	var deleted []string
+	var skippedTracked []string
 	var sb strings.Builder
 	for _, rawU := range req.Units {
 		u := strings.TrimSuffix(strings.TrimSpace(rawU), ".service")
 		mm := validAdoptUnitRe.FindStringSubmatch(u)
 		if mm == nil {
+			continue
+		}
+		if trackedOnSrv[u] {
+			skippedTracked = append(skippedTracked, u)
 			continue
 		}
 		num := mm[1]
@@ -1534,18 +1559,25 @@ rm -f /etc/systemd/system/%[1]s.service /etc/mcontrol/tunnels/%[1]s[.-]* 2>/dev/
 ip link del %[2]s 2>/dev/null || true
 ip tunnel del %[2]s 2>/dev/null || true
 ip link del %[4]s 2>/dev/null || true
-for tbl in nat raw mangle filter; do
-  for ipt in iptables ip6tables; do
-    command -v "$ipt" >/dev/null 2>&1 || continue
-    if "$ipt"-save -t "$tbl" 2>/dev/null | grep -qE "%[3]s([^0-9]|$)"; then
-      "$ipt"-save -t "$tbl" 2>/dev/null | grep -vE "%[3]s([^0-9]|$)" | "$ipt"-restore -w 5 -T "$tbl" 2>/dev/null || true
-    fi
+(
+  flock -w 10 200 2>/dev/null || true
+  for tbl in nat raw mangle filter; do
+    for ipt in iptables ip6tables; do
+      command -v "$ipt" >/dev/null 2>&1 || continue
+      if "$ipt"-save -t "$tbl" 2>/dev/null | grep -qE "%[3]s([^0-9]|$)"; then
+        "$ipt"-save -t "$tbl" 2>/dev/null | grep -vE "%[3]s([^0-9]|$)" | "$ipt"-restore -w 5 -T "$tbl" 2>/dev/null || "$ipt"-save -t "$tbl" 2>/dev/null | grep -vE "%[3]s([^0-9]|$)" | "$ipt"-restore -w 5 2>/dev/null || true
+      fi
+    done
   done
-done
+) 200>/run/mc-ipt.lock
 `, u, ifName, tag, vipName)
 		deleted = append(deleted, u)
 	}
 	if len(deleted) == 0 {
+		if len(skippedTracked) > 0 {
+			fail(w, http.StatusConflict, "cannot remove active panel-managed tunnel(s) via adopt cleanup; delete them from the Tunnels tab instead: "+strings.Join(skippedTracked, ", "))
+			return
+		}
 		fail(w, http.StatusBadRequest, "no valid mcontrol-tun-* unit names provided")
 		return
 	}

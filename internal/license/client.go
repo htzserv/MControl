@@ -185,6 +185,7 @@ type Client struct {
 	cfg           SavedConfig
 	lease         *LeasePayload
 	lastSyncAt    int64
+	clockOffset   int64
 	offlineCached bool
 	lastErr       string
 	lastCutSent   *bool
@@ -245,7 +246,11 @@ func isGenericDMI(v string) bool {
 
 func isVirtualNIC(name string) bool {
 	l := strings.ToLower(name)
-	for _, pfx := range []string{"lo", "docker", "br-", "veth", "virbr", "mctun", "sit_", "wg", "tun", "tap", "tailscale", "cni", "flannel", "cali", "podman", "gre", "vxlan"} {
+	for _, pfx := range []string{
+		"lo", "docker", "br-", "veth", "virbr", "mctun", "mcvip",
+		"sit", "ip6", "erspan", "xfrm", "dummy", "ifb", "teql", "geneve", "macvlan", "ipvlan",
+		"wg", "tun", "tap", "tailscale", "cni", "flannel", "cali", "podman", "gre", "vxlan",
+	} {
 		if l == pfx || strings.HasPrefix(l, pfx) {
 			return true
 		}
@@ -890,7 +895,11 @@ func (c *Client) ActivateAndSync(input string, t Telemetry) (*LeasePayload, bool
 	c.cfg = cand
 	_ = c.saveConfigLocked()
 	c.lease = lp
-	c.lastSyncAt = time.Now().Unix()
+	nowLocal := time.Now().Unix()
+	c.lastSyncAt = nowLocal
+	if lp.ServerTime > 1700000000 {
+		c.clockOffset = lp.ServerTime - nowLocal
+	}
 	c.offlineCached = false
 	c.lastErr = lp.Reason
 	if envBytes, err := json.Marshal(parsed.Envelope); err == nil {
@@ -1008,7 +1017,11 @@ func (c *Client) SyncNow(t Telemetry) (*LeasePayload, bool, error) {
 		return nil, false, verr
 	}
 	c.lease = lp
-	c.lastSyncAt = time.Now().Unix()
+	nowLocal := time.Now().Unix()
+	c.lastSyncAt = nowLocal
+	if lp.ServerTime > 1700000000 {
+		c.clockOffset = lp.ServerTime - nowLocal
+	}
 	c.offlineCached = false
 	c.lastErr = lp.Reason
 	if envBytes, err := json.Marshal(parsed.Envelope); err == nil {
@@ -1054,7 +1067,7 @@ func isPaidTier(tier string) bool {
 //  - On synced leases: supports free / trial / pro / admin / owner, offline fail-safe,
 //    hard expiry enforcement, and automatic Trial -> Free transition.
 func (c *Client) effectiveLeaseLocked() *LeasePayload {
-	now := time.Now().Unix()
+	now := time.Now().Unix() + c.clockOffset
 	if c.lease == nil {
 		trialEnd := c.installedAt + int64(defaultTrialHours)*3600
 		if now < trialEnd {
@@ -1111,11 +1124,19 @@ func (c *Client) effectiveLeaseLocked() *LeasePayload {
 			cp.Valid = true
 			cp.Tier = "free"
 			cp.PlanName = "Free (Expired)"
-			cp.Enforced = cp.FreePolicy.Enforced || cp.FreePolicy.MaxServers > 0 || cp.FreePolicy.MaxTunnels > 0 || cp.FreePolicy.MaxMonitors > 0
-			cp.MaxServers = cp.FreePolicy.MaxServers
-			cp.MaxTunnels = cp.FreePolicy.MaxTunnels
-			cp.MaxMonitors = cp.FreePolicy.MaxMonitors
-			cp.Features = cp.FreePolicy.Features
+			if cp.FreePolicy.Enforced {
+				cp.Enforced = true
+				cp.MaxServers = cp.FreePolicy.MaxServers
+				cp.MaxTunnels = cp.FreePolicy.MaxTunnels
+				cp.MaxMonitors = cp.FreePolicy.MaxMonitors
+				cp.Features = cp.FreePolicy.Features
+			} else {
+				cp.Enforced = false
+				cp.MaxServers = 0
+				cp.MaxTunnels = 0
+				cp.MaxMonitors = 0
+				cp.Features = allFeatures()
+			}
 			return &cp
 		}
 		if cp.StrictLease && cp.LeaseUntil > 0 && now > cp.LeaseUntil {
@@ -1165,6 +1186,9 @@ func (c *Client) effectiveLeaseLocked() *LeasePayload {
 		cp.Features = cp.FreePolicy.Features
 	} else {
 		cp.Enforced = false
+		cp.MaxServers = 0
+		cp.MaxTunnels = 0
+		cp.MaxMonitors = 0
 		cp.Features = allFeatures()
 	}
 	return &cp

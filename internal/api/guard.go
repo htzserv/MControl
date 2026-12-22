@@ -196,14 +196,14 @@ func (h *Handler) handleGuardApply(w http.ResponseWriter, r *http.Request) {
 
 	var rules strings.Builder
 	rules.WriteString("table inet mcontrol_guard {\n")
-	rules.WriteString("  set ir_v4 {\n    type ipv4_addr\n    flags interval\n  }\n")
+	rules.WriteString("  set ir_v4 {\n    type ipv4_addr\n    flags interval\n    auto-merge\n  }\n")
 	if len(trustedV4) > 0 {
 		list := make([]string, 0, len(trustedV4))
 		for k := range trustedV4 {
 			list = append(list, k)
 		}
 		sort.Strings(list)
-		rules.WriteString("  set trusted_v4 {\n    type ipv4_addr\n    flags interval\n    elements = { " + strings.Join(list, ", ") + " }\n  }\n")
+		rules.WriteString("  set trusted_v4 {\n    type ipv4_addr\n    flags interval\n    auto-merge\n    elements = { " + strings.Join(list, ", ") + " }\n  }\n")
 	}
 	if len(trustedV6) > 0 {
 		list := make([]string, 0, len(trustedV6))
@@ -211,7 +211,7 @@ func (h *Handler) handleGuardApply(w http.ResponseWriter, r *http.Request) {
 			list = append(list, k)
 		}
 		sort.Strings(list)
-		rules.WriteString("  set trusted_v6 {\n    type ipv6_addr\n    flags interval\n    elements = { " + strings.Join(list, ", ") + " }\n  }\n")
+		rules.WriteString("  set trusted_v6 {\n    type ipv6_addr\n    flags interval\n    auto-merge\n    elements = { " + strings.Join(list, ", ") + " }\n  }\n")
 	}
 
 	rules.WriteString("  chain input {\n    type filter hook input priority 0; policy drop;\n")
@@ -229,7 +229,11 @@ func (h *Handler) handleGuardApply(w http.ResponseWriter, r *http.Request) {
 	if sshPort <= 0 {
 		sshPort = 22
 	}
-	rules.WriteString(fmt.Sprintf("    tcp dport { 22, %d } accept\n", sshPort))
+	if sshPort == 22 {
+		rules.WriteString("    tcp dport 22 accept\n")
+	} else {
+		rules.WriteString(fmt.Sprintf("    tcp dport { 22, %d } accept\n", sshPort))
+	}
 	if srv.AgentPort > 0 {
 		rules.WriteString(fmt.Sprintf("    tcp dport %d accept\n", srv.AgentPort))
 	}
@@ -257,17 +261,27 @@ func (h *Handler) handleGuardApply(w http.ResponseWriter, r *http.Request) {
 	rules.WriteString("  }\n}\n")
 
 	geoFetch := ""
+	geoApply := ""
 	if needsIranGeo {
 		geoFetch = `
 mkdir -p /etc/mcontrol
 if [ ! -s /etc/mcontrol/ir-v4.zone ] || [ $(find /etc/mcontrol/ir-v4.zone -mtime +7 2>/dev/null | wc -l) -gt 0 ]; then
-  curl -fsSL --max-time 12 "https://www.ipdeny.com/ipblocks/data/aggregated/ir-aggregated.zone" -o /etc/mcontrol/ir-v4.zone 2>/dev/null \
-    || curl -fsSL --max-time 12 "https://raw.githubusercontent.com/herrbischoff/country-ip-blocks/master/ipv4/ir.cidr" -o /etc/mcontrol/ir-v4.zone 2>/dev/null || true
+  curl -fsSL --max-time 12 "https://www.ipdeny.com/ipblocks/data/aggregated/ir-aggregated.zone" -o /etc/mcontrol/ir-v4.zone.tmp 2>/dev/null \
+    || curl -fsSL --max-time 12 "https://raw.githubusercontent.com/herrbischoff/country-ip-blocks/master/ipv4/ir.cidr" -o /etc/mcontrol/ir-v4.zone.tmp 2>/dev/null || true
+  if [ -s /etc/mcontrol/ir-v4.zone.tmp ] && grep -qE '^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+/[0-9]+$' /etc/mcontrol/ir-v4.zone.tmp; then
+    mv -f /etc/mcontrol/ir-v4.zone.tmp /etc/mcontrol/ir-v4.zone
+  else
+    rm -f /etc/mcontrol/ir-v4.zone.tmp
+  fi
 fi
-if [ -s /etc/mcontrol/ir-v4.zone ]; then
-  CIDRS=$(grep -E '^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+/[0-9]+$' /etc/mcontrol/ir-v4.zone | paste -sd, -)
-  [ -n "$CIDRS" ] && nft add element inet mcontrol_guard ir_v4 "{ $CIDRS }" 2>/dev/null || true
+if [ ! -s /etc/mcontrol/ir-v4.zone ]; then
+  echo "Iran GeoIP list (/etc/mcontrol/ir-v4.zone) unavailable — aborting Guard apply to avoid locking out Iran traffic" >&2
+  exit 1
 fi
+`
+		geoApply = `
+CIDRS=$(grep -E '^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+/[0-9]+$' /etc/mcontrol/ir-v4.zone | paste -sd, -)
+[ -n "$CIDRS" ] && nft add element inet mcontrol_guard ir_v4 "{ $CIDRS }"
 `
 	}
 
@@ -287,12 +301,14 @@ if ! command -v nft >/dev/null 2>&1; then
     || { echo "nftables is not installed and could not be auto-installed" >&2; exit 1; }
 fi
 mkdir -p /etc/mcontrol
-cat <<'MC_GUARD_EOF' > /etc/mcontrol/guard.nft
+%scat <<'MC_GUARD_EOF' > /etc/mcontrol/guard.nft.tmp
 %sMC_GUARD_EOF
+nft -c -f /etc/mcontrol/guard.nft.tmp
+mv -f /etc/mcontrol/guard.nft.tmp /etc/mcontrol/guard.nft
 nft delete table inet mcontrol_guard 2>/dev/null || true
 nft -f /etc/mcontrol/guard.nft
 %s%secho "Guard Firewall applied cleanly"
-`, rules.String(), geoFetch, safeCmd)
+`, geoFetch, rules.String(), geoApply, safeCmd)
 
 	res := h.runOnServer(srv, applyScript, 35*time.Second)
 	if res.Err != nil {

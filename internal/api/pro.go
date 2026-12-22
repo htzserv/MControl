@@ -293,7 +293,7 @@ func (h *Handler) handleServerFiles(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusOK, map[string]any{"ok": res.Err == nil, "content": res.Output, "path": p})
 	case "write":
 		b64 := base64.StdEncoding.EncodeToString([]byte(req.Content))
-		cmd := fmt.Sprintf(`printf '%%s' %s | base64 -d > %s && echo "Saved %s"`, sshclient.ShQuote(b64), sshclient.ShQuote(p), p)
+		cmd := fmt.Sprintf(`printf '%%s' %s | base64 -d > %s && printf '%%s\n' %s`, sshclient.ShQuote(b64), sshclient.ShQuote(p), sshclient.ShQuote("Saved "+p))
 		res := h.runOnServer(srv, cmd, 15*time.Second)
 		writeJSON(w, http.StatusOK, map[string]any{"ok": res.Err == nil, "message": strings.TrimSpace(res.Output)})
 	case "mkdir":
@@ -464,6 +464,7 @@ func (h *Handler) handleServerFileUpload(w http.ResponseWriter, r *http.Request)
 		fail(w, http.StatusNotFound, "server not found")
 		return
 	}
+	r.Body = http.MaxBytesReader(w, r.Body, 68<<20)
 	if err := r.ParseMultipartForm(64 << 20); err != nil {
 		fail(w, http.StatusBadRequest, "failed to parse upload (max 64MB): "+err.Error())
 		return
@@ -840,6 +841,7 @@ func (h *Handler) handleLocalFileDownload(w http.ResponseWriter, r *http.Request
 }
 
 func (h *Handler) handleLocalFileUpload(w http.ResponseWriter, r *http.Request) {
+	r.Body = http.MaxBytesReader(w, r.Body, 68<<20)
 	if err := r.ParseMultipartForm(64 << 20); err != nil {
 		fail(w, http.StatusBadRequest, "failed to parse upload (max 64MB): "+err.Error())
 		return
@@ -1095,9 +1097,15 @@ func (h *Handler) handleFailoverTest(w http.ResponseWriter, r *http.Request) {
 			fail(w, http.StatusBadGateway, err.Error())
 			return
 		}
-		rule.ActiveOnBackup = req.ToBack
 		opsMu.Lock()
-		h.saveOpsAuto(auto)
+		freshAuto := h.loadOpsAuto()
+		for j := range freshAuto.FailoverRules {
+			if freshAuto.FailoverRules[j].ID == req.RuleID {
+				freshAuto.FailoverRules[j].ActiveOnBackup = req.ToBack
+				break
+			}
+		}
+		h.saveOpsAuto(freshAuto)
 		opsMu.Unlock()
 		_ = h.store.AddIncident(0, rule.RecordName, "failover", fmt.Sprintf("Manual DNS switch -> %s (%s)", newIP, srv.Name), 0)
 		writeJSON(w, http.StatusOK, map[string]any{"ok": true, "message": fmt.Sprintf("Switched %s -> %s (%s)", rule.RecordName, newIP, srv.Name)})
@@ -1186,12 +1194,14 @@ func (h *Handler) handlePanelPortSync(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	jar, _ := cookiejar.New(nil)
+	tr := &http.Transport{
+		TLSClientConfig: &tls.Config{InsecureSkipVerify: true},
+	}
+	defer tr.CloseIdleConnections()
 	client := &http.Client{
-		Timeout: 15 * time.Second,
-		Jar:     jar,
-		Transport: &http.Transport{
-			TLSClientConfig: &tls.Config{InsecureSkipVerify: true},
-		},
+		Timeout:   15 * time.Second,
+		Jar:       jar,
+		Transport: tr,
 	}
 
 	portsSet := map[int]bool{}
@@ -1340,16 +1350,26 @@ func (h *Handler) StartProMetricsDaemon() {
 
 			// Sample Servers + check Bandwidth Quota Guard
 			srvs, _ := h.store.ListServers()
+			nowT := time.Now()
+			curMonth := int(nowT.Month())
+			daysInMonth := time.Date(nowT.Year(), nowT.Month()+1, 0, 0, 0, 0, 0, nowT.Location()).Day()
+			var pendingAlerts []string
 			opsMu.Lock()
 			quotas := h.loadQuotas()
 			qChanged := false
-			curMonth := int(time.Now().Month())
 			for _, s := range srvs {
 				_ = h.store.AddMetricPoint(fmt.Sprintf("srv:%d", s.ID), parsePct(s.CPU), parsePct(s.RAM), parseMs(s.PingMs), 0, 0)
 				key := strconv.FormatInt(s.ID, 10)
 				if q, ok := quotas[key]; ok {
 					if q.LimitGB > 0 {
-						if q.LastMonth != curMonth && time.Now().Day() >= q.ResetDay {
+						resetDay := q.ResetDay
+						if resetDay < 1 {
+							resetDay = 1
+						}
+						if resetDay > daysInMonth {
+							resetDay = daysInMonth
+						}
+						if q.LastMonth != curMonth && nowT.Day() >= resetDay {
 							q.UsedGB = 0
 							q.LastMonth = curMonth
 							q.Alerted80 = false
@@ -1362,13 +1382,13 @@ func (h *Handler) StartProMetricsDaemon() {
 							qChanged = true
 							msg := fmt.Sprintf("🚨 Bandwidth Quota 95%% reached on %s (%.1f / %.1f GB)", s.Name, q.UsedGB, q.LimitGB)
 							_ = h.store.AddIncident(0, s.Name, "quota", msg, 0)
-							h.sendOpsAlert(msg)
+							pendingAlerts = append(pendingAlerts, msg)
 						} else if pct >= 80 && !q.Alerted80 {
 							q.Alerted80 = true
 							qChanged = true
 							msg := fmt.Sprintf("⚠️ Bandwidth Quota 80%% reached on %s (%.1f / %.1f GB)", s.Name, q.UsedGB, q.LimitGB)
 							_ = h.store.AddIncident(0, s.Name, "quota", msg, 0)
-							h.sendOpsAlert(msg)
+							pendingAlerts = append(pendingAlerts, msg)
 						}
 					}
 					if q.ExpiryDate != "" && !q.AlertedExpiry {
@@ -1383,7 +1403,7 @@ func (h *Handler) StartProMetricsDaemon() {
 								qChanged = true
 								msg := fmt.Sprintf("📅 VPS Expiry Alert: %s (%s) expires on %s (%d days left)", s.Name, q.Provider, q.ExpiryDate, daysLeft)
 								_ = h.store.AddIncident(0, s.Name, "expiry", msg, 0)
-								h.sendOpsAlert(msg)
+								pendingAlerts = append(pendingAlerts, msg)
 							}
 						}
 					}
@@ -1394,12 +1414,19 @@ func (h *Handler) StartProMetricsDaemon() {
 				h.saveQuotas(quotas)
 			}
 			opsMu.Unlock()
+			for _, msg := range pendingAlerts {
+				h.sendOpsAlert(msg)
+			}
 
 			if time.Since(lastPrune) > 6*time.Hour {
 				lastPrune = time.Now()
 				h.store.PruneMetricPoints(7)
 			}
-			time.Sleep(2 * time.Minute)
+			select {
+			case <-h.stopCh:
+				return
+			case <-time.After(2 * time.Minute):
+			}
 		}
 	}()
 }

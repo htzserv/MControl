@@ -106,6 +106,15 @@ type Handler struct {
 	peerCodeCacheMu   sync.RWMutex
 	peerCodeCache     map[int64]string
 	peerCodeCacheAt   time.Time
+	peerCodeMissAt    time.Time
+	outboundMu        sync.RWMutex
+	outboundCfgCache  *outboundConfig
+	probeStateMu      sync.Mutex
+	probeInFlight     map[int64]bool
+	toolsProbeAt      map[int64]time.Time
+	peerHeartbeatAt   map[int64]time.Time
+	peerOfflineTryAt  map[int64]time.Time
+	peerHostKeyTryAt  map[int64]time.Time
 	tunHealerMu       sync.Mutex
 	tunHealerLast     map[int64]time.Time
 	tunHealerPeriodic  map[int64]time.Time
@@ -144,6 +153,11 @@ func New(store *db.Store, currentPort string) *Handler {
 		tunFailStreak:     map[int64]int{},
 		tunFailLastAt:     map[int64]time.Time{},
 		peerCodeCache:     map[int64]string{},
+		probeInFlight:     map[int64]bool{},
+		toolsProbeAt:      map[int64]time.Time{},
+		peerHeartbeatAt:   map[int64]time.Time{},
+		peerOfflineTryAt:  map[int64]time.Time{},
+		peerHostKeyTryAt:  map[int64]time.Time{},
 		tunHealerLast:     map[int64]time.Time{},
 		tunHealerPeriodic: map[int64]time.Time{},
 		tunPortRotateLast: map[int64]time.Time{},
@@ -275,10 +289,19 @@ func (l *limiter) wait(ip string) time.Duration {
 func (l *limiter) fail(ip string) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
+	now := time.Now()
 	if len(l.m) > 5000 {
 		for k, v := range l.m {
-			if time.Since(v.seen) > time.Hour {
+			if now.Sub(v.seen) > time.Hour {
 				delete(l.m, k)
+			}
+		}
+		if len(l.m) > 5000 {
+			for k := range l.m {
+				delete(l.m, k)
+				if len(l.m) <= 4000 {
+					break
+				}
 			}
 		}
 	}
@@ -286,18 +309,20 @@ func (l *limiter) fail(ip string) {
 	if a == nil {
 		a = &attempt{}
 		l.m[ip] = a
+	} else if !a.seen.IsZero() && now.Sub(a.seen) > 30*time.Minute && now.After(a.until) {
+		a.fails = 0
 	}
 	a.fails++
 	if a.fails > 30 {
 		a.fails = 30
 	}
-	a.seen = time.Now()
+	a.seen = now
 	if a.fails >= 5 {
 		d := (30 * time.Second) << uint(a.fails-5)
 		if d <= 0 || d > 15*time.Minute {
 			d = 15 * time.Minute
 		}
-		a.until = time.Now().Add(d)
+		a.until = now.Add(d)
 	}
 }
 
@@ -504,7 +529,7 @@ func (h *Handler) serverWantsOutbound(srv *db.Server, cfg *outboundConfig) bool 
 		return true
 	}
 	isForeign := srv.Role == "foreign" || (srv.Role != "iran" && !strings.EqualFold(srv.CountryCode, "IR"))
-	if isForeign && cfg != nil && cfg.UseForeign {
+	if isForeign && cfg != nil && cfg.Enabled && cfg.UseForeign {
 		return true
 	}
 	return false
@@ -871,44 +896,101 @@ func (h *Handler) applyProbe(srv *db.Server, p sshclient.ProbeResult) {
 		}()
 	}
 	wg.Wait()
-	_ = h.store.UpdateServerRuntime(srv.ID, status, p.CPU, p.RAM, p.Uptime, p.IPv4, p.IPv6, p.NetRx, p.NetTx, p.InstalledTools, pingMs, p.CoreInstalled, p.CoreVersion, p.Error)
+	tools := p.InstalledTools
+	if tools == "" {
+		tools = srv.InstalledTools
+	}
+	coreVer := p.CoreVersion
+	if coreVer == "" {
+		coreVer = srv.CoreVersion
+	}
+	_ = h.store.UpdateServerRuntime(srv.ID, status, p.CPU, p.RAM, p.Uptime, p.IPv4, p.IPv6, p.NetRx, p.NetTx, tools, pingMs, p.CoreInstalled, coreVer, p.Error)
 	_ = h.store.UpdateServerPings(srv.ID, pingMs, obPingMs, revPingMs)
 	if srv.HostKey == "" && p.HostKey != "" && p.Online {
 		_ = h.store.SetHostKey(srv.ID, p.HostKey)
 	}
-	if p.Online {
-		_ = h.store.AddMetricPoint(fmt.Sprintf("srv:%d", srv.ID), parsePct(p.CPU), parsePct(p.RAM), parseMs(srv.PingMs), 0, 0)
+}
+
+func (h *Handler) applyHeartbeat(srv *db.Server, p sshclient.ProbeResult) {
+	h.probeStateMu.Lock()
+	if h.peerHeartbeatAt == nil {
+		h.peerHeartbeatAt = map[int64]time.Time{}
 	}
+	h.peerHeartbeatAt[srv.ID] = time.Now()
+	h.probeStateMu.Unlock()
+
+	tools := p.InstalledTools
+	if tools == "" {
+		tools = srv.InstalledTools
+	}
+	coreVer := p.CoreVersion
+	if coreVer == "" {
+		coreVer = srv.CoreVersion
+	}
+	pingMs := srv.PingMs
+	if pingMs == "" {
+		pingMs = p.PingMs
+	}
+	_ = h.store.UpdateServerRuntime(srv.ID, "online", p.CPU, p.RAM, p.Uptime, p.IPv4, p.IPv6, p.NetRx, p.NetTx, tools, pingMs, p.CoreInstalled, coreVer, "")
 }
 
 func (h *Handler) probeServer(id int64) (*sshclient.ProbeResult, error) {
+	h.probeStateMu.Lock()
+	if h.probeInFlight[id] {
+		h.probeStateMu.Unlock()
+		return nil, nil
+	}
+	h.probeInFlight[id] = true
+	h.probeStateMu.Unlock()
+	defer func() {
+		h.probeStateMu.Lock()
+		delete(h.probeInFlight, id)
+		h.probeStateMu.Unlock()
+	}()
+
 	srv, err := h.store.GetServerWithSecret(id)
 	if err != nil {
 		return nil, err
 	}
 	var p sshclient.ProbeResult
 	if srv.AuthMode == "peer" && srv.PeerCode != "" {
-		p = sshclient.ProbePeer(srv.Host, srv.AgentPort, srv.PeerCode, h.serverSocksProxy(srv))
+		px := h.serverSocksProxy(srv)
+		p = sshclient.ProbePeer(srv.Host, srv.AgentPort, srv.PeerCode, px)
 		if !p.Online && srv.HostKey != "" {
-			// Peer Agent is unreachable (e.g. connection refused after OS reinstall):
-			// verify SSH host key so reinstalled servers are detected immediately!
-			sshP := sshclient.Probe(h.targetOfSrv(srv))
-			if strings.Contains(sshP.Error, "HOST KEY CHANGED") {
-				p.Error = sshP.Error
+			// Peer Agent is unreachable: check SSH host key without attempting authentication
+			// (avoids empty-password SSH auth attempts that trigger Fail2Ban), throttled to once per 5m.
+			h.probeStateMu.Lock()
+			canCheckHK := time.Since(h.peerHostKeyTryAt[id]) >= 5*time.Minute
+			if canCheckHK {
+				h.peerHostKeyTryAt[id] = time.Now()
+			}
+			h.probeStateMu.Unlock()
+			if canCheckHK {
+				if fp, ferr := sshclient.FetchHostKey(srv.Host, srv.Port, px, 5*time.Second); ferr == nil && fp != "" && fp != srv.HostKey {
+					p.Error = sshclient.ErrHostKeyChanged.Error()
+				}
 			}
 		}
 		if p.Online && p.InstalledTools == "" {
-			tr := sshclient.PeerExec(srv.Host, srv.AgentPort, srv.PeerCode, sshclient.ToolsVersionProbeScript, 8*time.Second, h.serverSocksProxy(srv))
-			if tr.Err == nil {
-				for _, ln := range strings.Split(tr.Output, "\n") {
-					ln = strings.TrimSpace(ln)
-					if strings.HasPrefix(ln, "TOOLS|") {
-						pts := strings.SplitN(ln, "|", 3)
-						if len(pts) >= 2 {
-							p.InstalledTools = strings.TrimSpace(pts[1])
-						}
-						if len(pts) >= 3 && strings.TrimSpace(pts[2]) != "" {
-							p.CoreVersion = strings.TrimSpace(pts[2])
+			h.probeStateMu.Lock()
+			needToolsProbe := srv.InstalledTools == "" || time.Since(h.toolsProbeAt[id]) >= 15*time.Minute
+			if needToolsProbe {
+				h.toolsProbeAt[id] = time.Now()
+			}
+			h.probeStateMu.Unlock()
+			if needToolsProbe {
+				tr := sshclient.PeerExec(srv.Host, srv.AgentPort, srv.PeerCode, sshclient.ToolsVersionProbeScript, 8*time.Second, px)
+				if tr.Err == nil {
+					for _, ln := range strings.Split(tr.Output, "\n") {
+						ln = strings.TrimSpace(ln)
+						if strings.HasPrefix(ln, "TOOLS|") {
+							pts := strings.SplitN(ln, "|", 3)
+							if len(pts) >= 2 {
+								p.InstalledTools = strings.TrimSpace(pts[1])
+							}
+							if len(pts) >= 3 && strings.TrimSpace(pts[2]) != "" {
+								p.CoreVersion = strings.TrimSpace(pts[2])
+							}
 						}
 					}
 				}
@@ -922,6 +1004,10 @@ func (h *Handler) probeServer(id int64) (*sshclient.ProbeResult, error) {
 }
 
 func (h *Handler) probeAll() {
+	h.probeAllOpts(false)
+}
+
+func (h *Handler) probeAllOpts(skipFreshHeartbeat bool) {
 	h.probeAllMu.Lock()
 	if h.probeAllBusy || time.Since(h.probeAllLast) < 2*time.Second {
 		h.probeAllMu.Unlock()
@@ -943,6 +1029,14 @@ func (h *Handler) probeAll() {
 	sem := make(chan struct{}, 10)
 	var wg sync.WaitGroup
 	for _, item := range list {
+		if skipFreshHeartbeat && item.AuthMode == "peer" && item.Status == "online" {
+			h.probeStateMu.Lock()
+			hbAt := h.peerHeartbeatAt[item.ID]
+			h.probeStateMu.Unlock()
+			if !hbAt.IsZero() && time.Since(hbAt) < 25*time.Second {
+				continue
+			}
+		}
 		wg.Add(1)
 		sem <- struct{}{}
 		go func(id int64) {
@@ -955,79 +1049,71 @@ func (h *Handler) probeAll() {
 }
 
 // StartAutoProbe refreshes every server periodically (default 30s, or on the interval chosen in Settings).
-
-// autoPurgeLegacyGostRealm runs once after panel startup to automatically remove deprecated gost & realm binaries from servers.
-func (h *Handler) autoPurgeLegacyGostRealm() {
-	if h.store.GetSetting("legacy_gost_realm_purged_v1") == "1" {
-		return
-	}
-	time.Sleep(12 * time.Second)
-	if h.isStopped() {
-		return
-	}
-	list, err := h.store.ListServers()
-	if err != nil || len(list) == 0 {
-		return
-	}
-	purgeCmd := `for svc in /etc/systemd/system/gost*.service /etc/systemd/system/realm*.service; do
-  [ -e "$svc" ] || continue
-  systemctl disable --now "$(basename "$svc")" >/dev/null 2>&1 || true
-  rm -f "$svc" 2>/dev/null || true
-done
-pkill -9 -x gost >/dev/null 2>&1 || true
-pkill -9 -x realm >/dev/null 2>&1 || true
-rm -f /usr/local/bin/gost /usr/bin/gost /usr/local/bin/realm /usr/bin/realm 2>/dev/null || true
-systemctl daemon-reload >/dev/null 2>&1 || true`
-	var wg sync.WaitGroup
-	sem := make(chan struct{}, 6)
-	for _, item := range list {
-		srv, serr := h.store.GetServerWithSecret(item.ID)
-		if serr != nil || srv == nil {
-			continue
-		}
-		wg.Add(1)
-		sem <- struct{}{}
-		go func(s *db.Server) {
-			defer wg.Done()
-			defer func() { <-sem }()
-			_ = h.runOnServer(s, purgeCmd, 15*time.Second)
-		}(srv)
-	}
-	wg.Wait()
-	_ = h.store.SetSetting("legacy_gost_realm_purged_v1", "1")
-}
-
 func (h *Handler) StartAutoProbe() {
-	go h.autoPurgeLegacyGostRealm()
+	// Note: legacy autoPurgeLegacyGostRealm disabled to guarantee active GOST/Realm tunnels are never interrupted.
 	go func() {
-		time.Sleep(5 * time.Second)
+		defer func() {
+			if r := recover(); r != nil {
+				log.Printf("[auto-probe] panic recovered: %v", r)
+			}
+		}()
+		select {
+		case <-h.stopCh:
+			return
+		case <-time.After(5 * time.Second):
+		}
 		if h.isStopped() {
 			return
 		}
-		h.probeAll()
+		h.probeAllOpts(true)
 		last := time.Now()
+		ticker := time.NewTicker(10 * time.Second)
+		defer ticker.Stop()
 		for {
-			time.Sleep(3 * time.Second)
+			select {
+			case <-h.stopCh:
+				return
+			case <-ticker.C:
+			}
 			if h.isStopped() {
 				return
 			}
 			iv := h.store.GetSettings().ProbeInterval
-			period := 4 * time.Second
+			period := 30 * time.Second
 			if iv > 0 {
 				period = time.Duration(iv) * time.Minute
 			}
 			if time.Since(last) >= period {
 				last = time.Now()
-				h.probeAll()
+				h.probeAllOpts(true)
 				continue
 			}
-			// Always auto-recover offline Peer Agent nodes (e.g. after server reboot) every 15s
+			// Auto-recover offline Peer Agent nodes (e.g. after server reboot) at most once every 30s per server
 			if list, err := h.store.ListServers(); err == nil {
+				sem := make(chan struct{}, 4)
+				var wg sync.WaitGroup
 				for _, item := range list {
-					if item.AuthMode == "peer" && item.Status != "online" {
-						go func(id int64) { _, _ = h.probeServer(id) }(item.ID)
+					if item.AuthMode != "peer" || item.Status == "online" {
+						continue
 					}
+					h.probeStateMu.Lock()
+					due := time.Since(h.peerOfflineTryAt[item.ID]) >= 30*time.Second
+					if due {
+						h.peerOfflineTryAt[item.ID] = time.Now()
+					}
+					h.probeStateMu.Unlock()
+					if !due {
+						continue
+					}
+					wg.Add(1)
+					sem <- struct{}{}
+					go func(id int64) {
+						defer wg.Done()
+						defer func() { <-sem }()
+						_, _ = h.probeServer(id)
+					}(item.ID)
 				}
+				wg.Wait()
 			}
 		}
 	}()
@@ -1418,6 +1504,10 @@ fi`, sshclient.ShQuote(domain), sshclient.ShQuote(mail), sshclient.ShQuote(certP
 		cmd := exec.CommandContext(sslCtx, "bash", "-c", script)
 		if out, err := cmd.CombinedOutput(); err != nil {
 			sslWarning = "SSL issuance failed (ensure port 80 is free & DNS points to this server): " + strings.TrimSpace(string(out))
+		} else if _, kerr := tls.LoadX509KeyPair(certPath, keyPath); kerr != nil {
+			_ = os.Remove(certPath)
+			_ = os.Remove(keyPath)
+			sslWarning = "Issued TLS certificate failed keypair validation: " + kerr.Error()
 		} else {
 			exportCertFilesToRootCer(domain, certPath, keyPath)
 			h.exportCertFilesToStorageBox(domain, certPath, keyPath)
@@ -1856,6 +1946,7 @@ fi`, agentPort, sshclient.ShQuote(peerCode))
 			}
 		}
 		sshclient.SetAgentCertPin(srv.Host, agentPort, "")
+		h.saveAgentCertPin(srv.Host, agentPort, "")
 		if mode == "unpair_only" {
 			if err := h.store.UnpairServer(id); err != nil {
 				fail(w, http.StatusInternalServerError, err.Error())
@@ -1906,6 +1997,7 @@ done`
 			remoteNote = " (server unreachable during remote uninstall)"
 		}
 		sshclient.SetAgentCertPin(srv.Host, agentPort, "")
+		h.saveAgentCertPin(srv.Host, agentPort, "")
 		if allTuns, terr := h.store.ListTunnels(); terr == nil {
 			for _, tu := range allTuns {
 				if tu.Status == "deleted" || (tu.IranServerID != id && tu.ForeignServerID != id) {
@@ -1939,6 +2031,7 @@ done`
 
 	default: // panel_only
 		sshclient.SetAgentCertPin(srv.Host, agentPort, "")
+		h.saveAgentCertPin(srv.Host, agentPort, "")
 		if err := h.store.DeleteServer(id); err != nil {
 			fail(w, http.StatusInternalServerError, err.Error())
 			return
@@ -3145,6 +3238,10 @@ func (h *Handler) executeBackupRestore(w http.ResponseWriter, r *http.Request, f
 		if secs["ssl"] {
 			sslRestoredAny := false
 			if len(certData) > 0 && len(tlsKeyData) > 0 {
+				if _, kerr := tls.X509KeyPair(certData, tlsKeyData); kerr != nil {
+					fail(w, http.StatusBadRequest, "backup contains an invalid or mismatched TLS certificate/key pair: "+kerr.Error())
+					return
+				}
 				if err := os.WriteFile(filepath.Join(h.store.DataDir(), "tls.crt"), certData, 0600); err != nil {
 					fail(w, http.StatusInternalServerError, err.Error())
 					return
@@ -3718,7 +3815,15 @@ func (h *Handler) matchPeerByCode(code string) *db.Server {
 	}
 	id := lookup(false)
 	if id == 0 {
-		id = lookup(true)
+		h.peerCodeCacheMu.Lock()
+		canMissRefresh := time.Since(h.peerCodeMissAt) >= 10*time.Second
+		if canMissRefresh {
+			h.peerCodeMissAt = time.Now()
+		}
+		h.peerCodeCacheMu.Unlock()
+		if canMissRefresh {
+			id = lookup(true)
+		}
 	}
 	if id == 0 {
 		return nil
@@ -3751,13 +3856,12 @@ func (h *Handler) ServeAgentHeartbeat(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	pr.Online = true
-	h.applyProbe(matched, pr)
+	h.applyHeartbeat(matched, pr)
 	writeJSON(w, http.StatusOK, map[string]any{"ok": true})
 }
 
 func (h *Handler) masterPublicIP() string {
-	stats := sysinfo.Collect()
-	if ip := strings.TrimSpace(stats.IPv4); ip != "" && ip != "N/A" {
+	if ip, _ := sysinfo.GetLocalIPs(); ip != "" && ip != "N/A" {
 		return ip
 	}
 	if st := h.store.GetSettings(); strings.TrimSpace(st.ListenDomain) != "" {
@@ -4648,7 +4752,7 @@ func (h *Handler) handleUpdatePeerAgent(w http.ResponseWriter, r *http.Request) 
 	script := sshclient.PeerAgentInstallScriptWithMaster(h.masterPublicIP(), h.masterBaseURL(), h.prepareMasterAgentDist(), srv.PeerCode, "", srv.AgentPort, stCfg.PanelMirrorURL, isIran, false)
 	var res sshclient.Result
 	if srv.AuthMode == "peer" {
-		bgCmd := fmt.Sprintf("nohup bash -c %s >/tmp/mc-agent-upd.log 2>&1 & echo 'Agent v4.1 (Veil) upgrade triggered.'", sshclient.ShQuote(script))
+		bgCmd := fmt.Sprintf("if command -v systemd-run >/dev/null 2>&1; then systemd-run --no-block --unit=mc-agent-upd-$$ /bin/bash -c %s >/tmp/mc-agent-upd.log 2>&1; else nohup bash -c %s >/tmp/mc-agent-upd.log 2>&1 & fi; echo 'Agent v4.1 (Veil) upgrade triggered.'", sshclient.ShQuote("sleep 1\n"+script), sshclient.ShQuote("sleep 1\n"+script))
 		res = sshclient.PeerExec(srv.Host, srv.AgentPort, srv.PeerCode, bgCmd, 15*time.Second, h.serverSocksProxy(srv))
 		if res.Err != nil && srv.Password != "" {
 			res = sshclient.Run(h.targetOfSrv(srv), script, 10*time.Second, 45*time.Second)
@@ -4690,7 +4794,8 @@ func (h *Handler) handleRotatePeerKey(w http.ResponseWriter, r *http.Request) {
 	stCfg := h.store.GetSettings()
 	isIran := srv.Role == "iran" || strings.EqualFold(srv.CountryCode, "IR")
 	script := sshclient.PeerAgentInstallScriptV4(h.masterPublicIP(), h.masterBaseURL(), newCode, srv.PeerCode, agentPort, stCfg.PanelMirrorURL, isIran, false)
-	bgCmd := fmt.Sprintf("nohup bash -c %s >/tmp/mc-agent-rot.log 2>&1 & echo 'ROTATE_STARTED'", sshclient.ShQuote("sleep 1\n"+script))
+	rotBody := sshclient.ShQuote("sleep 1\n" + script)
+	bgCmd := fmt.Sprintf("if command -v systemd-run >/dev/null 2>&1; then systemd-run --no-block --unit=mc-agent-rot-$$ /bin/bash -c %s >/tmp/mc-agent-rot.log 2>&1; else nohup bash -c %s >/tmp/mc-agent-rot.log 2>&1 & fi; echo 'ROTATE_STARTED'", rotBody, rotBody)
 	res := sshclient.PeerExec(srv.Host, agentPort, srv.PeerCode, bgCmd, 15*time.Second, h.serverSocksProxy(srv))
 	if res.Err != nil {
 		fail(w, http.StatusBadGateway, "failed to reach agent for key rotation: "+res.Err.Error())
@@ -4732,7 +4837,8 @@ func (h *Handler) handleCanaryAgentRollout(w http.ResponseWriter, r *http.Reques
 	canary := peers[0]
 	isIranC := canary.Role == "iran" || strings.EqualFold(canary.CountryCode, "IR")
 	cScript := sshclient.PeerAgentInstallScriptV4(h.masterPublicIP(), h.masterBaseURL(), canary.PeerCode, "", canary.AgentPort, stCfg.PanelMirrorURL, isIranC, false)
-	cBg := fmt.Sprintf("nohup bash -c %s >/tmp/mc-agent-upd.log 2>&1 & echo 'CANARY_OK'", sshclient.ShQuote("sleep 1\n"+cScript))
+	cBody := sshclient.ShQuote("sleep 1\n" + cScript)
+	cBg := fmt.Sprintf("if command -v systemd-run >/dev/null 2>&1; then systemd-run --no-block --unit=mc-agent-can-$$ /bin/bash -c %s >/tmp/mc-agent-upd.log 2>&1; else nohup bash -c %s >/tmp/mc-agent-upd.log 2>&1 & fi; echo 'CANARY_OK'", cBody, cBody)
 	if res := sshclient.PeerExec(canary.Host, canary.AgentPort, canary.PeerCode, cBg, 15*time.Second, h.serverSocksProxy(&canary)); res.Err != nil {
 		fail(w, http.StatusBadGateway, fmt.Sprintf("Canary node %s failed before rollout: %s", canary.Name, res.Err.Error()))
 		return
@@ -4746,7 +4852,8 @@ func (h *Handler) handleCanaryAgentRollout(w http.ResponseWriter, r *http.Reques
 	for _, s := range peers[1:] {
 		isIran := s.Role == "iran" || strings.EqualFold(s.CountryCode, "IR")
 		sc := sshclient.PeerAgentInstallScriptV4(h.masterPublicIP(), h.masterBaseURL(), s.PeerCode, "", s.AgentPort, stCfg.PanelMirrorURL, isIran, false)
-		bg := fmt.Sprintf("nohup bash -c %s >/tmp/mc-agent-upd.log 2>&1 & echo 'OK'", sshclient.ShQuote("sleep 1\n"+sc))
+		scBody := sshclient.ShQuote("sleep 1\n" + sc)
+		bg := fmt.Sprintf("if command -v systemd-run >/dev/null 2>&1; then systemd-run --no-block --unit=mc-agent-upd-$$ /bin/bash -c %s >/tmp/mc-agent-upd.log 2>&1; else nohup bash -c %s >/tmp/mc-agent-upd.log 2>&1 & fi; echo 'OK'", scBody, scBody)
 		if r2 := sshclient.PeerExec(s.Host, s.AgentPort, s.PeerCode, bg, 15*time.Second, h.serverSocksProxy(&s)); r2.Err == nil {
 			updated++
 		}
@@ -4921,6 +5028,14 @@ fi
 		writeJSON(w, http.StatusBadGateway, map[string]any{
 			"ok":     false,
 			"error":  "SSL issuance failed (ensure DNS A record points to this server & port 80 is free)",
+			"output": strings.TrimSpace(string(out)),
+		})
+		return
+	}
+	if _, kerr := tls.LoadX509KeyPair(certPath, keyPath); kerr != nil {
+		writeJSON(w, http.StatusBadGateway, map[string]any{
+			"ok":     false,
+			"error":  "Issued TLS certificate failed keypair validation: " + kerr.Error(),
 			"output": strings.TrimSpace(string(out)),
 		})
 		return

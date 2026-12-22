@@ -481,11 +481,31 @@ func (h *Handler) deleteTunnelInternal(id int64) string {
 	iranSrv, _ := h.store.GetServerWithSecret(tun.IranServerID)
 	forSrv, _ := h.store.GetServerWithSecret(tun.ForeignServerID)
 
+	otherUsedIran := map[int]bool{}
+	if allTuns, err := h.store.ListTunnels(); err == nil {
+		for _, ot := range allTuns {
+			if ot.ID == id || ot.IranServerID != tun.IranServerID || ot.Status == "deleted" {
+				continue
+			}
+			if _, op, oerr := normalizePorts(ot.Ports); oerr == nil {
+				for _, p := range op {
+					otherUsedIran[p] = true
+				}
+			}
+			if ot.TunnelPort > 0 {
+				otherUsedIran[ot.TunnelPort] = true
+			}
+		}
+	}
 	var sweepIran []int
 	if _, pList, perr := normalizePorts(tun.Ports); perr == nil {
-		sweepIran = append(sweepIran, pList...)
+		for _, p := range pList {
+			if !otherUsedIran[p] {
+				sweepIran = append(sweepIran, p)
+			}
+		}
 	}
-	if tun.TunnelPort > 0 {
+	if tun.TunnelPort > 0 && !otherUsedIran[tun.TunnelPort] {
 		sweepIran = append(sweepIran, tun.TunnelPort)
 	}
 	baseClean := buildTunnelCleanupScript(id)
@@ -547,21 +567,29 @@ func (h *Handler) tgForceKillTunnelPortsDo(token string, chatID, msgID, serverID
 	h.tgRender(token, chatID, msgID, fmt.Sprintf(tgT(cfg, "▸ در حال آزادسازی پورت‌های <code>%s</code> روی <b>%s</b>...", "▸ Force-killing ports <code>%s</code> on <b>%s</b>..."), strings.Join(allowed, ", "), tgEsc(srv.Name)), nil)
 	script := fmt.Sprintf(`LST=$(ss -H -tulnp 2>/dev/null || true)
 for P in %s; do
-  PIDS=$(printf '%%s\n' "$LST" | awk -v p="$P" '$5 ~ ("(:|\\.)" p "$") {print}' | grep -oE 'pid=[0-9]+' | cut -d= -f2 | sort -u)
+  PIDS=$(printf '%%s\n' "$LST" | awk -v p="$P" '{n=split($5,a,":"); if(a[n]==p) print}' | grep -oE 'pid=[0-9]+' | cut -d= -f2 | sort -u)
+  HAS_PROT=0
   for PID in $PIDS; do
-    [ -z "$PID" ] || [ "$PID" -le 1 ] 2>/dev/null || [ "$PID" = "$$" ] || [ "$PID" = "$PPID" ] && continue
+    [ -z "$PID" ] && continue
+    [ "$PID" -le 1 ] 2>/dev/null && HAS_PROT=1 && continue
+    [ "$PID" = "$$" ] || [ "$PID" = "$PPID" ] && continue
     COMM=$(cat "/proc/$PID/comm" 2>/dev/null || true)
-    case "$COMM" in sshd|systemd|init|mcontrol|mcontrol-agent|dockerd|containerd*) continue ;; esac
+    case "$COMM" in sshd|systemd|init|mcontrol|mcontrol-agent|dockerd|containerd*) HAS_PROT=1; continue ;; esac
     UNIT=$(grep -oE '[A-Za-z0-9_.@-]+\.service' "/proc/$PID/cgroup" 2>/dev/null | head -n1 || true)
     if [ -n "$UNIT" ]; then
-      case "$UNIT" in ssh.service|sshd.service|mcontrol.service|mcontrol-agent*.service|systemd-*.service|docker.service|containerd.service) continue ;; esac
+      case "$UNIT" in ssh.service|sshd.service|mcontrol.service|mcontrol-agent*.service|systemd-*.service|docker.service|containerd.service) HAS_PROT=1; continue ;; esac
       systemctl disable --now "$UNIT" 2>/dev/null || true
       systemctl kill -s SIGKILL "$UNIT" 2>/dev/null || true
       case "$UNIT" in mcontrol-tun-*.service) rm -f "/etc/systemd/system/$UNIT" "/etc/mcontrol/tunnels/${UNIT%%.service}"[._-]* 2>/dev/null || true ;; esac
     fi
     kill -9 "$PID" 2>/dev/null || true
   done
-  command -v fuser >/dev/null 2>&1 && { fuser -k -9 "${P}/tcp" 2>/dev/null || true; fuser -k -9 "${P}/udp" 2>/dev/null || true; }
+  if [ "$HAS_PROT" -eq 0 ] && command -v fuser >/dev/null 2>&1; then
+    if ss -H -tuln 2>/dev/null | awk -v p="$P" '{n=split($5,a,":"); if(a[n]==p){found=1;exit}} END{exit !found}'; then
+      fuser -k -9 "${P}/tcp" 2>/dev/null || true
+      fuser -k -9 "${P}/udp" 2>/dev/null || true
+    fi
+  fi
 done
 systemctl daemon-reload 2>/dev/null || true
 echo "FK_DONE"`, strings.Join(allowed, " "))
@@ -590,8 +618,14 @@ func (h *Handler) handleTGEditTunnelPortsText(token string, chatID, userMsgID, m
 		}})
 		return
 	}
-	iranSrv, _ := h.store.GetServerWithSecret(t.IranServerID)
-	forSrv, _ := h.store.GetServerWithSecret(t.ForeignServerID)
+	iranSrv, errIr := h.store.GetServerWithSecret(t.IranServerID)
+	forSrv, errFr := h.store.GetServerWithSecret(t.ForeignServerID)
+	if errIr != nil || iranSrv == nil || errFr != nil || forSrv == nil {
+		h.tgRender(token, chatID, menuID, tgT(cfg, "✕ سرور ایران یا خارج این تانل یافت نشد.", "✕ Iran or Foreign server for this tunnel not found."), [][]map[string]string{{
+			tgBtn(tgT(cfg, "‹ بازگشت به تانل", "‹ Back"), fmt.Sprintf("mc:tun:view:%d", t.ID)),
+		}})
+		return
+	}
 	if rMsg := checkReservedManagementPorts(iranSrv, forSrv, t.TunnelPort, pList); rMsg != "" {
 		h.tgRender(token, chatID, menuID, "✕ "+tgEsc(rMsg), [][]map[string]string{{
 			tgBtn(tgT(cfg, "‹ بازگشت به تانل", "‹ Back"), fmt.Sprintf("mc:tun:view:%d", t.ID)),

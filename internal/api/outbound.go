@@ -1,6 +1,7 @@
 package api
 
 import (
+	"bytes"
 	"context"
 	"crypto/rand"
 	"encoding/base64"
@@ -114,7 +115,26 @@ func mapStr(m map[string]any, key string) string {
 	return s
 }
 
+func cloneOutboundCfg(c outboundConfig) outboundConfig {
+	cp := c
+	if c.Subs != nil {
+		cp.Subs = append([]outboundSub(nil), c.Subs...)
+	}
+	if c.Nodes != nil {
+		cp.Nodes = append([]outboundNode(nil), c.Nodes...)
+	}
+	return cp
+}
+
 func (h *Handler) loadOutboundCfg() outboundConfig {
+	h.outboundMu.RLock()
+	if h.outboundCfgCache != nil {
+		cp := cloneOutboundCfg(*h.outboundCfgCache)
+		h.outboundMu.RUnlock()
+		return cp
+	}
+	h.outboundMu.RUnlock()
+
 	raw := h.store.GetSetting("master_outbound_json")
 	var cfg outboundConfig
 	if raw != "" {
@@ -167,6 +187,10 @@ func (h *Handler) loadOutboundCfg() outboundConfig {
 			}
 		}
 	}
+	h.outboundMu.Lock()
+	cached := cloneOutboundCfg(cfg)
+	h.outboundCfgCache = &cached
+	h.outboundMu.Unlock()
 	return cfg
 }
 
@@ -175,16 +199,48 @@ func (h *Handler) saveOutboundCfg(cfg outboundConfig) error {
 	if err != nil {
 		return err
 	}
-	return h.store.SetSetting("master_outbound_json", string(b))
+	if err := h.store.SetSetting("master_outbound_json", string(b)); err != nil {
+		return err
+	}
+	h.outboundMu.Lock()
+	cached := cloneOutboundCfg(cfg)
+	h.outboundCfgCache = &cached
+	h.outboundMu.Unlock()
+	return nil
+}
+
+var (
+	outboundActiveMu  sync.Mutex
+	outboundActiveVal bool
+	outboundActiveAt  time.Time
+)
+
+func invalidateOutboundActiveCache() {
+	outboundActiveMu.Lock()
+	outboundActiveAt = time.Time{}
+	outboundActiveMu.Unlock()
 }
 
 func isOutboundActive() bool {
-	conn, err := net.DialTimeout("tcp", fmt.Sprintf("127.0.0.1:%d", outboundSocksPort), 350*time.Millisecond)
-	if err != nil {
-		return false
+	outboundActiveMu.Lock()
+	if !outboundActiveAt.IsZero() && time.Since(outboundActiveAt) < 3*time.Second {
+		v := outboundActiveVal
+		outboundActiveMu.Unlock()
+		return v
 	}
-	_ = conn.Close()
-	return true
+	outboundActiveMu.Unlock()
+
+	conn, err := net.DialTimeout("tcp", fmt.Sprintf("127.0.0.1:%d", outboundSocksPort), 350*time.Millisecond)
+	active := false
+	if err == nil {
+		_ = conn.Close()
+		active = true
+	}
+	outboundActiveMu.Lock()
+	outboundActiveVal = active
+	outboundActiveAt = time.Now()
+	outboundActiveMu.Unlock()
+	return active
 }
 
 func (h *Handler) telegramSocksProxy() string {
@@ -239,25 +295,50 @@ func xrayBinPath() string {
 	return ""
 }
 
-var xrayVerRe = regexp.MustCompile(`Xray\s+([0-9]+\.[0-9]+(?:\.[0-9]+)?)`)
+var (
+	xrayVerRe     = regexp.MustCompile(`Xray\s+([0-9]+\.[0-9]+(?:\.[0-9]+)?)`)
+	xrayVerMu     sync.Mutex
+	xrayVerBin    string
+	xrayVerMtime  int64
+	xrayVerSize   int64
+	xrayVerCached string
+)
 
 func xrayVersionString() string {
 	bin := xrayBinPath()
 	if bin == "" {
 		return ""
 	}
+	var mtime, sz int64
+	if fi, err := os.Stat(bin); err == nil {
+		mtime = fi.ModTime().UnixNano()
+		sz = fi.Size()
+		xrayVerMu.Lock()
+		if xrayVerBin == bin && xrayVerMtime == mtime && xrayVerSize == sz && xrayVerCached != "" {
+			v := xrayVerCached
+			xrayVerMu.Unlock()
+			return v
+		}
+		xrayVerMu.Unlock()
+	}
 	out, err := exec.Command(bin, "version").Output()
 	if err != nil {
 		return "installed"
 	}
+	ver := ""
 	if m := xrayVerRe.FindStringSubmatch(string(out)); len(m) == 2 {
-		return "v" + m[1]
+		ver = "v" + m[1]
+	} else {
+		firstLine := strings.TrimSpace(strings.Split(string(out), "\n")[0])
+		if len(firstLine) > 40 {
+			firstLine = firstLine[:40]
+		}
+		ver = firstLine
 	}
-	firstLine := strings.TrimSpace(strings.Split(string(out), "\n")[0])
-	if len(firstLine) > 40 {
-		firstLine = firstLine[:40]
-	}
-	return firstLine
+	xrayVerMu.Lock()
+	xrayVerBin, xrayVerMtime, xrayVerSize, xrayVerCached = bin, mtime, sz, ver
+	xrayVerMu.Unlock()
+	return ver
 }
 
 func parseNodeSummary(uri, source string) (outboundNode, bool) {
@@ -995,7 +1076,7 @@ func parseLinkToXrayOutbound(link, tag string) (map[string]any, error) {
 		}, nil
 
 	case strings.HasPrefix(low, "vmess://"):
-		b64 := strings.TrimSpace(link[8:])
+		b64 := strings.TrimSpace(strings.SplitN(link[8:], "#", 2)[0])
 		raw, err := decodeFlexibleBase64(b64)
 		if err != nil {
 			return nil, fmt.Errorf("invalid vmess base64")
@@ -1430,6 +1511,26 @@ func (h *Handler) applyAndStartOutbound(req outboundConfig) (int, string, int, e
 
 	_ = os.MkdirAll("/etc/mcontrol", 0750)
 	b, _ := json.MarshalIndent(fullCfg, "", "  ")
+	modeDesc := "Single Config"
+	if activeSingleName != "" {
+		modeDesc = "Single Config (" + activeSingleName + ")"
+	}
+	if req.Mode == "loadbalance" {
+		if len(outbounds) > 1 {
+			modeDesc = fmt.Sprintf("Load Balance • %d Nodes (%s)", len(outbounds), req.LBStrategy)
+		} else {
+			modeDesc = fmt.Sprintf("Load Balance • 1 Node active (enable 2+ nodes for %s)", req.LBStrategy)
+		}
+	}
+	// Skip restarting Xray if the rendered config is byte-identical and SOCKS5 is already live.
+	if existing, rerr := os.ReadFile(outboundCfgPath); rerr == nil && bytes.Equal(existing, b) {
+		if _, uerr := os.Stat("/etc/systemd/system/" + outboundUnit); uerr == nil {
+			invalidateOutboundActiveCache()
+			if isOutboundActive() {
+				return len(outbounds), modeDesc, http.StatusOK, nil
+			}
+		}
+	}
 	if err := os.WriteFile(outboundCfgPath, b, 0600); err != nil {
 		return 0, "", http.StatusInternalServerError, fmt.Errorf("write config failed: %w", err)
 	}
@@ -1466,12 +1567,14 @@ WantedBy=multi-user.target
 	out, err := exec.CommandContext(rCtx, "systemctl", "restart", outboundUnit).CombinedOutput()
 	rCancel()
 	if err != nil {
+		invalidateOutboundActiveCache()
 		return 0, "", http.StatusInternalServerError, fmt.Errorf("start outbound failed: %s", strings.TrimSpace(string(out)))
 	}
 
 	active := false
 	for i := 0; i < 6; i++ {
 		time.Sleep(500 * time.Millisecond)
+		invalidateOutboundActiveCache()
 		if isOutboundActive() {
 			active = true
 			break
@@ -1482,17 +1585,6 @@ WantedBy=multi-user.target
 		return 0, "", http.StatusInternalServerError, fmt.Errorf("Xray started but SOCKS5 127.0.0.1:10808 did not come up:\n%s", strings.TrimSpace(string(jlog)))
 	}
 
-	modeDesc := "Single Config"
-	if activeSingleName != "" {
-		modeDesc = "Single Config (" + activeSingleName + ")"
-	}
-	if req.Mode == "loadbalance" {
-		if len(outbounds) > 1 {
-			modeDesc = fmt.Sprintf("Load Balance • %d Nodes (%s)", len(outbounds), req.LBStrategy)
-		} else {
-			modeDesc = fmt.Sprintf("Load Balance • 1 Node active (enable 2+ nodes for %s)", req.LBStrategy)
-		}
-	}
 	return len(outbounds), modeDesc, http.StatusOK, nil
 }
 
@@ -1539,8 +1631,17 @@ func (h *Handler) syncAllOutboundSubs() {
 
 func (h *Handler) StartOutboundAutoRestore() {
 	go func() {
+		defer func() {
+			if r := recover(); r != nil {
+				log.Printf("[outbound-sub] panic recovered: %v", r)
+			}
+		}()
 		for {
-			time.Sleep(1 * time.Minute)
+			select {
+			case <-h.stopCh:
+				return
+			case <-time.After(1 * time.Minute):
+			}
 			if h.isStopped() {
 				return
 			}
@@ -1566,6 +1667,11 @@ func (h *Handler) StartOutboundAutoRestore() {
 		}
 	}()
 	go func() {
+		defer func() {
+			if r := recover(); r != nil {
+				log.Printf("[outbound-restore] panic recovered: %v", r)
+			}
+		}()
 		cfg := h.loadOutboundCfg()
 		if !cfg.Enabled || len(cfg.Nodes) == 0 {
 			return
@@ -1575,13 +1681,24 @@ func (h *Handler) StartOutboundAutoRestore() {
 		}
 		log.Printf("[outbound] auto-restoring Master Outbound (Xray) from database config...")
 		for attempt := 1; attempt <= 3; attempt++ {
+			if h.isStopped() {
+				return
+			}
+			cfg = h.loadOutboundCfg()
+			if !cfg.Enabled || len(cfg.Nodes) == 0 {
+				return
+			}
 			n, desc, _, err := h.applyAndStartOutbound(cfg)
 			if err == nil {
 				log.Printf("[outbound] auto-restored successfully (%d node(s) • %s)", n, desc)
 				return
 			}
 			log.Printf("[outbound] auto-restore attempt %d failed: %v", attempt, err)
-			time.Sleep(time.Duration(attempt*8) * time.Second)
+			select {
+			case <-h.stopCh:
+				return
+			case <-time.After(time.Duration(attempt*8) * time.Second):
+			}
 		}
 	}()
 }
@@ -1637,6 +1754,7 @@ func (h *Handler) handleOutboundSave(w http.ResponseWriter, r *http.Request) {
 
 	if !req.Enabled {
 		_ = exec.Command("systemctl", "disable", "--now", outboundUnit).Run()
+		invalidateOutboundActiveCache()
 		writeJSON(w, http.StatusOK, map[string]any{"ok": true, "running": false, "message": "Xray Core Outbound disabled & saved."})
 		return
 	}
@@ -1662,6 +1780,7 @@ func (h *Handler) handleOutboundStop(w http.ResponseWriter, r *http.Request) {
 	cfg.Enabled = false
 	h.saveOutboundCfg(cfg)
 	_ = exec.Command("systemctl", "disable", "--now", outboundUnit).Run()
+	invalidateOutboundActiveCache()
 	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "running": false})
 }
 

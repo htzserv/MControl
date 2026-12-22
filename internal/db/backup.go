@@ -58,6 +58,8 @@ func PruneSnapshotForSections(snapPath string, secs map[string]bool) error {
 		return err
 	}
 	defer tmp.Close()
+	tmp.SetMaxOpenConns(1)
+	_, _ = tmp.Exec("PRAGMA busy_timeout=5000;")
 
 	_, _ = tmp.Exec(`DELETE FROM metrics_history`)
 
@@ -326,6 +328,7 @@ func (s *Store) SelectiveRestore(srcDBPath string, srcKey []byte, secs map[strin
 	if err := tx.Commit(); err != nil {
 		return nil, err
 	}
+	s.InvalidateSettingsCache()
 	return restored, nil
 }
 
@@ -354,6 +357,7 @@ func SnapshotFile(srcDBPath, dstDBPath string) error {
 		return err
 	}
 	defer src.Close()
+	src.SetMaxOpenConns(1)
 	_, _ = src.Exec("PRAGMA busy_timeout=5000;")
 	q := "VACUUM INTO '" + strings.ReplaceAll(dstDBPath, "'", "''") + "'"
 	_, err = src.Exec(q)
@@ -368,6 +372,8 @@ func InspectSQLiteBackup(dbPath string) (BackupDBSummary, error) {
 		return out, fmt.Errorf("open sqlite backup: %w", err)
 	}
 	defer conn.Close()
+	conn.SetMaxOpenConns(1)
+	_, _ = conn.Exec("PRAGMA busy_timeout=5000;")
 
 	var qc string
 	if err := conn.QueryRow("PRAGMA quick_check").Scan(&qc); err != nil {

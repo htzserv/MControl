@@ -136,8 +136,9 @@ func (h *Handler) handleServerReplaceLiveStart(w http.ResponseWriter, r *http.Re
 		writeJSON(w, http.StatusOK, map[string]any{"ok": true, "already_running": true, "job": cp})
 		return
 	}
+	h.srvReplaceMu.Unlock()
 
-	// Pre-collect linked primary A-record domains only (never touch AAAA, CNAME, or unrelated subdomains)
+	// Pre-collect linked primary A-record domains OUTSIDE srvReplaceMu so external Cloudflare/Arvan HTTP syncs never stall other server ops.
 	oldIPSet := map[string]bool{}
 	for _, cand := range []string{oldSrv.Host, oldSrv.IPv4} {
 		c := strings.ToLower(strings.TrimSpace(cand))
@@ -334,6 +335,13 @@ func (h *Handler) handleServerReplaceLiveStart(w http.ResponseWriter, r *http.Re
 	}
 
 	now := time.Now().Unix()
+	h.srvReplaceMu.Lock()
+	if ex := h.srvReplaceJobs[id]; ex != nil && ex.Running {
+		cp := cloneServerReplaceJob(ex)
+		h.srvReplaceMu.Unlock()
+		writeJSON(w, http.StatusOK, map[string]any{"ok": true, "already_running": true, "job": cp})
+		return
+	}
 	h.pruneServerReplaceJobsLocked(now)
 	job := &ServerReplaceJob{
 		ServerID:     id,
@@ -379,6 +387,19 @@ func (h *Handler) executeServerReplaceLiveJob(
 		job.UpdatedAt = time.Now().Unix()
 		h.srvReplaceMu.Unlock()
 	}
+	defer func() {
+		if r := recover(); r != nil {
+			log.Printf("[server-replace] panic recovered for server %d: %v", id, r)
+			updJob(func(j *ServerReplaceJob) {
+				j.Running = false
+				j.Done = true
+				j.OK = false
+				j.Error = fmt.Sprintf("internal error: %v", r)
+				j.Stage = "Server replacement aborted due to internal error"
+				j.StageFa = "جایگزینی سرور به دلیل خطای داخلی متوقف شد"
+			})
+		}
+	}()
 	setStep := func(key, state, detail string) {
 		updJob(func(j *ServerReplaceJob) {
 			for i := range j.Steps {

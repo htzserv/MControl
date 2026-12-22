@@ -223,6 +223,7 @@ func (h *Handler) handleStorageBoxList(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) handleStorageBoxUpload(w http.ResponseWriter, r *http.Request) {
+	r.Body = http.MaxBytesReader(w, r.Body, 132<<20)
 	if err := r.ParseMultipartForm(128 << 20); err != nil {
 		fail(w, http.StatusBadRequest, "failed to parse upload (max 128MB per batch): "+err.Error())
 		return

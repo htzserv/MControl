@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"io"
+	"net"
 	"net/http"
 	"strconv"
 	"strings"
@@ -117,7 +118,7 @@ func (m *Manager) ServePublicStatus(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	t, err := m.GetTenantByUsername(username)
-	if err != nil || !t.Active {
+	if err != nil || !t.Active || (t.ExpiresAt > 0 && time.Now().Unix() > t.ExpiresAt) {
 		http.NotFound(w, r)
 		return
 	}
@@ -158,6 +159,76 @@ func (m *Manager) tenantsEnabled() bool {
 	return m.primary.Store().IsTenantsEnabled()
 }
 
+func tenantClientIP(r *http.Request) string {
+	host, _, err := net.SplitHostPort(r.RemoteAddr)
+	if err != nil {
+		return r.RemoteAddr
+	}
+	return host
+}
+
+func (m *Manager) checkTenantLoginLimit(ip string) time.Duration {
+	m.loginLimMu.Lock()
+	defer m.loginLimMu.Unlock()
+	now := time.Now()
+	if len(m.loginLim) > 4096 {
+		for k, r := range m.loginLim {
+			if now.Sub(r.last) > 30*time.Minute && now.After(r.until) {
+				delete(m.loginLim, k)
+			}
+		}
+	}
+	if rec, ok := m.loginLim[ip]; ok {
+		if now.Before(rec.until) {
+			return time.Until(rec.until)
+		}
+		if now.Sub(rec.last) > 30*time.Minute {
+			delete(m.loginLim, ip)
+		}
+	}
+	return 0
+}
+
+func (m *Manager) recordTenantLoginFail(ip string) {
+	m.loginLimMu.Lock()
+	defer m.loginLimMu.Unlock()
+	now := time.Now()
+	rec := m.loginLim[ip]
+	if rec == nil {
+		if len(m.loginLim) >= 4096 {
+			for k, r := range m.loginLim {
+				if now.Sub(r.last) > 10*time.Minute && now.After(r.until) {
+					delete(m.loginLim, k)
+				}
+			}
+		}
+		rec = &tenantLoginRec{}
+		m.loginLim[ip] = rec
+	}
+	if now.Sub(rec.last) > 30*time.Minute {
+		rec.fails = 0
+	}
+	rec.fails++
+	rec.last = now
+	if rec.fails >= 5 {
+		shift := rec.fails - 5
+		if shift > 6 {
+			shift = 6
+		}
+		d := (30 * time.Second) << uint(shift)
+		if d > 15*time.Minute {
+			d = 15 * time.Minute
+		}
+		rec.until = now.Add(d)
+	}
+}
+
+func (m *Manager) recordTenantLoginOK(ip string) {
+	m.loginLimMu.Lock()
+	delete(m.loginLim, ip)
+	m.loginLimMu.Unlock()
+}
+
 func (m *Manager) handleUnifiedLogin(w http.ResponseWriter, r *http.Request, primaryMux http.Handler) {
 	body, err := io.ReadAll(io.LimitReader(r.Body, 1<<20))
 	if err != nil {
@@ -170,15 +241,22 @@ func (m *Manager) handleUnifiedLogin(w http.ResponseWriter, r *http.Request, pri
 	}
 	if json.Unmarshal(body, &req) == nil && strings.TrimSpace(req.Username) != "" {
 		if t, err := m.GetTenantByUsername(req.Username); err == nil {
+			ip := tenantClientIP(r)
+			if wait := m.checkTenantLoginLimit(ip); wait > 0 {
+				fail(w, http.StatusTooManyRequests, "too many login attempts; try again in "+strconv.Itoa(int(wait.Seconds())+1)+"s")
+				return
+			}
 			if !m.tenantsEnabled() {
 				fail(w, http.StatusForbidden, "multi-tenant mode is disabled by administrator")
 				return
 			}
 			if bcrypt.CompareHashAndPassword([]byte(t.PassHash), []byte(req.Password)) != nil {
+				m.recordTenantLoginFail(ip)
 				time.Sleep(350 * time.Millisecond)
 				fail(w, http.StatusUnauthorized, "invalid credentials")
 				return
 			}
+			m.recordTenantLoginOK(ip)
 			if !t.Active {
 				fail(w, http.StatusForbidden, "account suspended by administrator")
 				return

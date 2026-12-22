@@ -3,12 +3,11 @@ package api
 import (
 	"bytes"
 	"context"
-	"crypto/tls"
 	"encoding/json"
 	"fmt"
 	"html"
-	"log"
 	"io"
+	"log"
 	"net"
 	"net/http"
 	"net/url"
@@ -16,6 +15,7 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/htzserv/MControl/internal/db"
@@ -610,7 +610,9 @@ func (h *Handler) runMonitorProbe(m *db.Monitor) probeOutcome {
 		return out
 
 	case "dns":
-		addrs, err := net.LookupHost(m.Target)
+		dCtx, dCancel := context.WithTimeout(context.Background(), timeout)
+		addrs, err := net.DefaultResolver.LookupHost(dCtx, m.Target)
+		dCancel()
 		out.LatencyMs = int(time.Since(start).Milliseconds())
 		if err != nil || len(addrs) == 0 {
 			out.Msg = "DNS lookup failed"
@@ -630,12 +632,7 @@ func (h *Handler) runMonitorProbe(m *db.Monitor) probeOutcome {
 		if !strings.HasPrefix(targetURL, "http://") && !strings.HasPrefix(targetURL, "https://") {
 			targetURL = "http://" + targetURL
 		}
-		client := updater.MakeHTTPClient(timeout, proxy)
-		if tr, ok := client.Transport.(*http.Transport); ok && tr != nil {
-			tr.TLSClientConfig = &tls.Config{InsecureSkipVerify: true}
-		} else {
-			client.Transport = &http.Transport{TLSClientConfig: &tls.Config{InsecureSkipVerify: true}}
-		}
+		client := updater.MakeHTTPClientInsecure(timeout, proxy)
 		req, err := http.NewRequest(http.MethodGet, targetURL, nil)
 		if err != nil {
 			out.Msg = err.Error()
@@ -648,7 +645,10 @@ func (h *Handler) runMonitorProbe(m *db.Monitor) probeOutcome {
 			out.Msg = err.Error()
 			return out
 		}
-		defer resp.Body.Close()
+		defer func() {
+			_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 4096))
+			resp.Body.Close()
+		}()
 		body, _ := io.ReadAll(io.LimitReader(resp.Body, 32768))
 		if resp.TLS != nil && len(resp.TLS.PeerCertificates) > 0 {
 			days := int(time.Until(resp.TLS.PeerCertificates[0].NotAfter).Hours() / 24)
@@ -832,12 +832,38 @@ func (h *Handler) releaseMonitorFlight(id int64) {
 }
 
 func (h *Handler) StartMonitorDaemon() {
-	go func() { time.Sleep(1500 * time.Millisecond); _, _ = h.buildMonitorsListJSON() }()
 	go func() {
+		defer func() {
+			if r := recover(); r != nil {
+				log.Printf("[monitor-warmup] panic recovered: %v", r)
+			}
+		}()
+		select {
+		case <-h.stopCh:
+			return
+		case <-time.After(1500 * time.Millisecond):
+		}
+		if h.isStopped() {
+			return
+		}
+		_, _ = h.buildMonitorsListJSON()
+	}()
+	go func() {
+		defer func() {
+			if r := recover(); r != nil {
+				log.Printf("[monitor-daemon] panic recovered: %v", r)
+			}
+		}()
 		lastPrune := time.Now()
 		sem := make(chan struct{}, 10)
+		ticker := time.NewTicker(1 * time.Second)
+		defer ticker.Stop()
 		for {
-			time.Sleep(1 * time.Second)
+			select {
+			case <-h.stopCh:
+				return
+			case <-ticker.C:
+			}
 			if h.isStopped() {
 				return
 			}
@@ -898,11 +924,26 @@ type monitorView struct {
 	AvgLatency24 int              `json:"avg_latency_24h"`
 }
 
+type pubStatusCacheEntry struct {
+	data []byte
+	at   time.Time
+}
+
+var (
+	pubStatusCacheMu sync.RWMutex
+	pubStatusCache   = map[string]pubStatusCacheEntry{}
+)
+
 func (h *Handler) invalidateMonitorListCache() {
 	h.monCacheMu.Lock()
 	h.monCacheJSON = nil
 	h.monCacheAt = time.Time{}
 	h.monCacheMu.Unlock()
+	if h.store != nil {
+		pubStatusCacheMu.Lock()
+		delete(pubStatusCache, h.store.DataDir())
+		pubStatusCacheMu.Unlock()
+	}
 }
 
 func (h *Handler) buildMonitorsListJSON() ([]byte, error) {
@@ -1079,6 +1120,11 @@ func (h *Handler) handleMonitorCreate(w http.ResponseWriter, r *http.Request) {
 	}
 	m.ID = id
 	go func(mc db.Monitor) {
+		defer func() {
+			if r := recover(); r != nil {
+				log.Printf("[monitor] create probe panic on %s: %v", mc.Name, recStr(r))
+			}
+		}()
 		if !h.acquireMonitorFlight(mc.ID) {
 			return
 		}
@@ -1289,6 +1335,7 @@ func (h *Handler) handleMonitorImport(w http.ResponseWriter, r *http.Request) {
 		}
 	} else {
 		srvs, _ := h.store.ListServers()
+		importSem := make(chan struct{}, 8)
 		for _, s := range srvs {
 			var mType, tgt string
 			if ct == "server" {
@@ -1325,6 +1372,13 @@ func (h *Handler) handleMonitorImport(w http.ResponseWriter, r *http.Request) {
 				m.ID = id
 				added++
 				go func(mc db.Monitor) {
+					importSem <- struct{}{}
+					defer func() {
+						if r := recover(); r != nil {
+							log.Printf("[monitor] import probe panic on %s: %v", mc.Name, recStr(r))
+						}
+						<-importSem
+					}()
 					if !h.acquireMonitorFlight(mc.ID) {
 						return
 					}
@@ -1407,6 +1461,10 @@ func (h *Handler) handleMonitorTestNotify(w http.ResponseWriter, r *http.Request
 
 // ── Public Status Page (/status & /api/public/status) ────────────────────────
 
+func recStr(r any) string {
+	return fmt.Sprintf("%v", r)
+}
+
 func (h *Handler) ServePublicStatus(w http.ResponseWriter, r *http.Request) {
 	cfg := h.loadUptimeCfg()
 	if !cfg.PublicStatusEnabled {
@@ -1414,7 +1472,20 @@ func (h *Handler) ServePublicStatus(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if r.URL.Path == "/api/public/status" || strings.HasPrefix(r.URL.Path, "/api/public/status/") {
+		cacheKey := h.store.DataDir()
+		pubStatusCacheMu.RLock()
+		if ent, ok := pubStatusCache[cacheKey]; ok && len(ent.data) > 0 && time.Since(ent.at) < 10*time.Second {
+			pubStatusCacheMu.RUnlock()
+			w.Header().Set("Content-Type", "application/json")
+			w.WriteHeader(http.StatusOK)
+			_, _ = w.Write(ent.data)
+			return
+		}
+		pubStatusCacheMu.RUnlock()
+
 		list, _ := h.store.ListMonitors()
+		beatsMap := h.store.ListAllRecentMonitorBeatsBulk(30)
+		statsMap := h.store.GetAllMonitorStatsBulk()
 		type pubBeat struct {
 			Status    string `json:"status"`
 			LatencyMs int    `json:"latency_ms"`
@@ -1441,12 +1512,15 @@ func (h *Handler) ServePublicStatus(w http.ResponseWriter, r *http.Request) {
 			if dn == "" {
 				dn = m.Name
 			}
-			beats, _ := h.store.ListMonitorBeats(m.ID, 30)
+			beats := beatsMap[m.ID]
 			pb := make([]pubBeat, 0, len(beats))
 			for _, b := range beats {
 				pb = append(pb, pubBeat{Status: b.Status, LatencyMs: b.LatencyMs, CreatedAt: b.CreatedAt})
 			}
-			u24, _, u30 := h.store.GetMonitorUptimeStats(m.ID)
+			u24, u30 := 100.0, 100.0
+			if st, okSt := statsMap[m.ID]; okSt {
+				u24, u30 = st.Uptime24, st.Uptime30
+			}
 			items = append(items, pubItem{
 				Name:          dn,
 				Status:        m.Status,
@@ -1467,7 +1541,7 @@ func (h *Handler) ServePublicStatus(w http.ResponseWriter, r *http.Request) {
 		if rawBr := strings.TrimSpace(h.store.GetSetting("ui_brand_json")); rawBr != "" {
 			_ = json.Unmarshal([]byte(rawBr), &brandCfg)
 		}
-		writeJSON(w, http.StatusOK, map[string]any{
+		payload, _ := json.Marshal(map[string]any{
 			"ok":           true,
 			"title":        cfg.PublicStatusTitle,
 			"theme":        cfg.PublicStatusTheme,
@@ -1478,6 +1552,12 @@ func (h *Handler) ServePublicStatus(w http.ResponseWriter, r *http.Request) {
 			"updated_at":   time.Now().Unix(),
 			"monitors":     items,
 		})
+		pubStatusCacheMu.Lock()
+		pubStatusCache[cacheKey] = pubStatusCacheEntry{data: payload, at: time.Now()}
+		pubStatusCacheMu.Unlock()
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusOK)
+		_, _ = w.Write(payload)
 		return
 	}
 

@@ -52,9 +52,17 @@ func (h *Handler) applyRemoteTunnelsCut(cut bool) {
 	tuns, _ := h.store.ListTunnels()
 	if cut {
 		var activeIDs []int64
+		srvUnits := map[int64][]string{}
 		for _, t := range tuns {
 			if t.Status == "active" {
 				activeIDs = append(activeIDs, t.ID)
+				u := fmt.Sprintf("mcontrol-tun-%d.service", t.ID)
+				if t.IranServerID > 0 {
+					srvUnits[t.IranServerID] = append(srvUnits[t.IranServerID], u)
+				}
+				if t.ForeignServerID > 0 {
+					srvUnits[t.ForeignServerID] = append(srvUnits[t.ForeignServerID], u)
+				}
 			}
 		}
 		if len(activeIDs) > 0 {
@@ -62,28 +70,27 @@ func (h *Handler) applyRemoteTunnelsCut(cut bool) {
 				_ = h.store.SetSetting("license_cut_active_tuns", string(raw))
 			}
 		}
-		srvs, err := h.store.ListServers()
-		if err != nil || len(srvs) == 0 {
-			return
-		}
-		stopCmd := `for u in /etc/systemd/system/mcontrol-tun-*.service; do [ -f "$u" ] || continue; systemctl stop "$(basename "$u")" >/dev/null 2>&1 || true; done`
 		var wg sync.WaitGroup
-		for _, s := range srvs {
-			srvFull, err := h.store.GetServerWithSecret(s.ID)
+		sem := make(chan struct{}, 6)
+		for sid, units := range srvUnits {
+			srvFull, err := h.store.GetServerWithSecret(sid)
 			if err != nil {
 				continue
 			}
+			stopCmd := fmt.Sprintf(`for u in %s; do [ -f "/etc/systemd/system/$u" ] && systemctl stop "$u" >/dev/null 2>&1 || true; done`, strings.Join(units, " "))
 			wg.Add(1)
-			go func(sv *db.Server) {
+			sem <- struct{}{}
+			go func(sv *db.Server, c string) {
 				defer wg.Done()
-				_ = h.runOnServer(sv, stopCmd, 20*time.Second)
-			}(srvFull)
+				defer func() { <-sem }()
+				_ = h.runOnServer(sv, c, 20*time.Second)
+			}(srvFull, stopCmd)
 		}
 		wg.Wait()
 		for _, tid := range activeIDs {
 			_ = h.store.UpdateTunnelStatus(tid, "stopped", "Cut by license administrator")
 		}
-		log.Printf("[license] remote CUT TUNNELS executed across %d server(s) (%d active tunnel(s) halted)", len(srvs), len(activeIDs))
+		log.Printf("[license] remote CUT TUNNELS executed across %d server(s) (%d active tunnel(s) halted)", len(srvUnits), len(activeIDs))
 		return
 	}
 
@@ -246,8 +253,8 @@ func (h *Handler) reconcileLicenseTunnels() {
 		return
 	}
 
-	// Case 2: Free tier (after 1-hour grace ended) with MaxTunnels > 0 -> auto-pause excess active tunnels
-	if st.Tier == "free" && st.MaxTunnels > 0 {
+	// Case 2: Free tier (after 1-hour grace ended) with Enforced policy and MaxTunnels > 0 -> auto-pause excess active tunnels
+	if st.Tier == "free" && st.Enforced && st.MaxTunnels > 0 {
 		var activeTuns []db.Tunnel
 		for _, t := range tuns {
 			if t.Status == "active" {
@@ -336,7 +343,16 @@ func (h *Handler) StartLicenseDaemon() {
 		return
 	}
 	go func() {
-		time.Sleep(2 * time.Second)
+		defer func() {
+			if r := recover(); r != nil {
+				log.Printf("[license-daemon] panic recovered: %v", r)
+			}
+		}()
+		select {
+		case <-h.stopCh:
+			return
+		case <-time.After(2 * time.Second):
+		}
 		for {
 			if h.isStopped() {
 				return
@@ -355,7 +371,7 @@ func (h *Handler) StartLicenseDaemon() {
 			select {
 			case <-h.stopCh:
 				return
-			case <-time.After(8 * time.Second):
+			case <-time.After(60 * time.Second):
 			}
 		}
 	}()

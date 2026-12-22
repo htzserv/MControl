@@ -20,6 +20,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"syscall"
 	"time"
 
 	"golang.org/x/crypto/ssh"
@@ -268,6 +269,9 @@ func (c *wsConn) ReadMessage() (byte, []byte, error) {
 		if op != 0x0 {
 			msgOp = op
 		}
+		if len(msg)+len(payload) > 2<<20 {
+			return 0, nil, errors.New("websocket message too large")
+		}
 		msg = append(msg, payload...)
 		if fin {
 			return msgOp, msg, nil
@@ -374,6 +378,11 @@ func sanitizePTYSessionID(raw string) string {
 func ensurePTYReaper() {
 	ptyReaperOnce.Do(func() {
 		go func() {
+			defer func() {
+				if r := recover(); r != nil {
+					log.Printf("[ws-term] pty reaper panic recovered: %v", r)
+				}
+			}()
 			tk := time.NewTicker(10 * time.Second)
 			defer tk.Stop()
 			for range tk.C {
@@ -428,7 +437,17 @@ func newPersistentPTY(sid, user, kind, label string, writeFn func([]byte) error,
 	}
 	var old *persistentPTY
 	ptyRegMu.Lock()
-	old = ptySessions[sid]
+	if prev := ptySessions[sid]; prev != nil {
+		if prev.user == user {
+			old = prev
+		} else {
+			// Prevent cross-user session ID collision/hijacking by minting a fresh sid.
+			var b [10]byte
+			_, _ = rand.Read(b[:])
+			sid = "ps_" + hex.EncodeToString(b[:])
+			s.id = sid
+		}
+	}
 	ptySessions[sid] = s
 	ptyRegMu.Unlock()
 	if old != nil && old != s {
@@ -873,6 +892,15 @@ def set_sz(r, c):
 set_sz(rows, cols)
 proc = subprocess.Popen(["/bin/bash", "-i"], stdin=slave, stdout=slave, stderr=slave, preexec_fn=os.setsid, close_fds=True)
 os.close(slave)
+def _on_term(signum, frame):
+    try:
+        os.killpg(proc.pid, signal.SIGHUP)
+        os.killpg(proc.pid, signal.SIGTERM)
+    except Exception:
+        pass
+    raise SystemExit(0)
+signal.signal(signal.SIGTERM, _on_term)
+signal.signal(signal.SIGHUP, _on_term)
 ctrl_buf = b""
 watch = [0, master, 3]
 try:
@@ -911,9 +939,20 @@ try:
                             pass
 finally:
     try:
-        proc.terminate()
+        os.killpg(proc.pid, signal.SIGHUP)
+        os.killpg(proc.pid, signal.SIGTERM)
     except Exception:
         pass
+    try:
+        proc.wait(timeout=0.4)
+    except Exception:
+        try:
+            os.killpg(proc.pid, signal.SIGKILL)
+        except Exception:
+            try:
+                proc.kill()
+            except Exception:
+                pass
     try:
         os.close(master)
     except Exception:
@@ -1039,16 +1078,27 @@ func (h *Handler) handleLocalWSTerm(w http.ResponseWriter, r *http.Request) {
 			}
 		},
 		func() {
+			_ = stdin.Close()
 			if ctrlW != nil {
 				_ = ctrlW.Close()
 			}
 			if cmd.Process != nil {
-				_ = cmd.Process.Kill()
+				_ = cmd.Process.Signal(syscall.SIGTERM)
+				time.AfterFunc(800*time.Millisecond, func() {
+					if cmd.Process != nil {
+						_ = cmd.Process.Kill()
+					}
+				})
 			}
 		},
 	)
 
 	pump := func(rd io.Reader) {
+		defer func() {
+			if r := recover(); r != nil {
+				log.Printf("[ws-term] local PTY pump panic recovered: %v", r)
+			}
+		}()
 		buf := make([]byte, 8192)
 		for {
 			n, rerr := rd.Read(buf)
@@ -1063,6 +1113,11 @@ func (h *Handler) handleLocalWSTerm(w http.ResponseWriter, r *http.Request) {
 	go pump(stdout)
 	go pump(stderr)
 	go func() {
+		defer func() {
+			if r := recover(); r != nil {
+				log.Printf("[ws-term] local PTY wait panic recovered: %v", r)
+			}
+		}()
 		_ = cmd.Wait()
 		p.Finish()
 	}()

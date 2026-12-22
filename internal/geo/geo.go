@@ -3,6 +3,7 @@ package geo
 import (
 	"context"
 	"encoding/json"
+	"io"
 	"net"
 	"net/http"
 	"net/url"
@@ -42,9 +43,23 @@ type ipAPICoResp struct {
 	Error       bool   `json:"error"`
 }
 
+type cacheEntry struct {
+	info     Info
+	at       time.Time
+	negative bool
+}
+
 var (
-	cacheMu sync.Mutex
-	cache   = map[string]Info{}
+	cacheMu    sync.Mutex
+	cache      = map[string]cacheEntry{}
+	clientMu   sync.Mutex
+	transports = map[string]*http.Transport{}
+)
+
+const (
+	maxGeoCacheEntries = 2048
+	geoPosTTL          = 24 * time.Hour
+	geoNegTTL          = 5 * time.Minute
 )
 
 func unknown() Info {
@@ -52,17 +67,35 @@ func unknown() Info {
 }
 
 func makeClient(socksProxy string) *http.Client {
-	tr := &http.Transport{
-		DialContext: (&net.Dialer{Timeout: 4 * time.Second}).DialContext,
-	}
-	if sp := strings.TrimSpace(socksProxy); sp != "" {
-		if !strings.Contains(sp, "://") {
-			sp = "socks5://" + sp
+	key := strings.TrimSpace(socksProxy)
+	clientMu.Lock()
+	tr, ok := transports[key]
+	if !ok {
+		if len(transports) > 16 {
+			for k, old := range transports {
+				old.CloseIdleConnections()
+				delete(transports, k)
+			}
 		}
-		if u, err := url.Parse(sp); err == nil {
-			tr.Proxy = http.ProxyURL(u)
+		tr = &http.Transport{
+			DialContext:         (&net.Dialer{Timeout: 4 * time.Second, KeepAlive: 30 * time.Second}).DialContext,
+			MaxIdleConns:        16,
+			MaxIdleConnsPerHost: 4,
+			IdleConnTimeout:     60 * time.Second,
+			TLSHandshakeTimeout: 4 * time.Second,
 		}
+		if key != "" {
+			sp := key
+			if !strings.Contains(sp, "://") {
+				sp = "socks5://" + sp
+			}
+			if u, err := url.Parse(sp); err == nil {
+				tr.Proxy = http.ProxyURL(u)
+			}
+		}
+		transports[key] = tr
 	}
+	clientMu.Unlock()
 	return &http.Client{
 		Timeout:   5 * time.Second,
 		Transport: tr,
@@ -75,7 +108,13 @@ func queryProviders(client *http.Client, ipStr string) (Info, bool) {
 	// Provider 1: ipwho.is
 	if resp, err := client.Get("https://ipwho.is/" + esc); err == nil {
 		var d ipWhoResp
-		decErr := json.NewDecoder(resp.Body).Decode(&d)
+		var decErr error
+		if resp.StatusCode == http.StatusOK {
+			decErr = json.NewDecoder(io.LimitReader(resp.Body, 64*1024)).Decode(&d)
+		} else {
+			decErr = io.EOF
+		}
+		_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 4096))
 		resp.Body.Close()
 		if decErr == nil && d.Success && strings.TrimSpace(d.Country) != "" {
 			dc := strings.TrimSpace(d.Connection.Org)
@@ -96,7 +135,13 @@ func queryProviders(client *http.Client, ipStr string) (Info, bool) {
 	// Provider 2: ip-api.com
 	if resp, err := client.Get("http://ip-api.com/json/" + esc + "?fields=status,country,countryCode,isp,org"); err == nil {
 		var d ipAPIResp
-		decErr := json.NewDecoder(resp.Body).Decode(&d)
+		var decErr error
+		if resp.StatusCode == http.StatusOK {
+			decErr = json.NewDecoder(io.LimitReader(resp.Body, 64*1024)).Decode(&d)
+		} else {
+			decErr = io.EOF
+		}
+		_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 4096))
 		resp.Body.Close()
 		if decErr == nil && strings.EqualFold(d.Status, "success") && strings.TrimSpace(d.Country) != "" {
 			dc := strings.TrimSpace(d.Org)
@@ -117,7 +162,13 @@ func queryProviders(client *http.Client, ipStr string) (Info, bool) {
 	// Provider 3: ipapi.co
 	if resp, err := client.Get("https://ipapi.co/" + esc + "/json/"); err == nil {
 		var d ipAPICoResp
-		decErr := json.NewDecoder(resp.Body).Decode(&d)
+		var decErr error
+		if resp.StatusCode == http.StatusOK {
+			decErr = json.NewDecoder(io.LimitReader(resp.Body, 64*1024)).Decode(&d)
+		} else {
+			decErr = io.EOF
+		}
+		_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 4096))
 		resp.Body.Close()
 		if decErr == nil && !d.Error && strings.TrimSpace(d.CountryName) != "" {
 			dc := strings.TrimSpace(d.Org)
@@ -133,6 +184,32 @@ func queryProviders(client *http.Client, ipStr string) (Info, bool) {
 	}
 
 	return unknown(), false
+}
+
+func putGeoCache(key string, info Info, negative bool) {
+	now := time.Now()
+	cacheMu.Lock()
+	if len(cache) >= maxGeoCacheEntries {
+		for k, v := range cache {
+			ttl := geoPosTTL
+			if v.negative {
+				ttl = geoNegTTL
+			}
+			if now.Sub(v.at) >= ttl {
+				delete(cache, k)
+			}
+		}
+		if len(cache) >= maxGeoCacheEntries {
+			for k := range cache {
+				delete(cache, k)
+				if len(cache) < maxGeoCacheEntries*3/4 {
+					break
+				}
+			}
+		}
+	}
+	cache[key] = cacheEntry{info: info, at: now, negative: negative}
+	cacheMu.Unlock()
 }
 
 // Lookup accepts an IP or hostname without a proxy.
@@ -183,27 +260,33 @@ func lookupInternal(host, socksProxy string, force bool) Info {
 
 	key := ip.String()
 	if !force {
+		now := time.Now()
 		cacheMu.Lock()
 		if v, ok := cache[key]; ok {
-			cacheMu.Unlock()
-			return v
+			ttl := geoPosTTL
+			if v.negative {
+				ttl = geoNegTTL
+			}
+			if now.Sub(v.at) < ttl {
+				cacheMu.Unlock()
+				return v.info
+			}
+			delete(cache, key)
 		}
 		cacheMu.Unlock()
 	}
 
 	if strings.TrimSpace(socksProxy) != "" {
 		if info, ok := queryProviders(makeClient(socksProxy), key); ok {
-			cacheMu.Lock()
-			cache[key] = info
-			cacheMu.Unlock()
+			putGeoCache(key, info, false)
 			return info
 		}
 	}
 	if info, ok := queryProviders(makeClient(""), key); ok {
-		cacheMu.Lock()
-		cache[key] = info
-		cacheMu.Unlock()
+		putGeoCache(key, info, false)
 		return info
 	}
-	return unknown()
+	u := unknown()
+	putGeoCache(key, u, true)
+	return u
 }

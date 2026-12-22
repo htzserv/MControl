@@ -8,7 +8,6 @@ const PRECACHE_URLS = [
 ];
 
 self.addEventListener('install', event => {
-  self.skipWaiting();
   event.waitUntil(
     caches.open(CACHE_NAME).then(cache =>
       Promise.allSettled(PRECACHE_URLS.map(u => cache.add(new Request(u, { cache: 'reload' }))))
@@ -56,8 +55,12 @@ self.addEventListener('fetch', event => {
           caches.open(CACHE_NAME).then(c => c.put(req, clone)).catch(() => {});
         }
         return resp;
-      }).catch(() => cached);
-      return cached || net;
+      }).catch(() => cached || new Response('', { status: 504, statusText: 'Offline' }));
+      if (cached) {
+        event.waitUntil(net);
+        return cached;
+      }
+      return net;
     })
   );
 });

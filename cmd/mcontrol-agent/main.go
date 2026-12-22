@@ -17,6 +17,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"encoding/pem"
+	"errors"
 	"fmt"
 	"io"
 	"log"
@@ -28,6 +29,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"syscall"
 	"time"
 )
 
@@ -53,6 +55,20 @@ var (
 	listenPort  int
 	peersFile   string
 
+	peerCacheMu    sync.Mutex
+	peerCacheCodes []string
+	peerCacheMtime int64
+	peerCacheSize  int64
+	peerCacheAt    time.Time
+
+	ipCacheMu sync.Mutex
+	ip4Cache  string
+	ip6Cache  string
+	ipCacheAt time.Time
+
+	execSem = make(chan struct{}, 8)
+	speedMu sync.Mutex
+
 	statsMu     sync.RWMutex
 	cachedStats = statsPayload{
 		Online: true, CPU: "0%", RAM: "0%", Uptime: "---",
@@ -62,26 +78,43 @@ var (
 )
 
 func loadPeerCodes() []string {
+	peerCacheMu.Lock()
+	defer peerCacheMu.Unlock()
+	now := time.Now()
+	if peerCacheCodes != nil && now.Sub(peerCacheAt) < 2*time.Second {
+		return peerCacheCodes
+	}
+	var mtime, sz int64
+	if fi, err := os.Stat(peersFile); err == nil {
+		mtime = fi.ModTime().UnixNano()
+		sz = fi.Size()
+		if peerCacheCodes != nil && mtime == peerCacheMtime && sz == peerCacheSize {
+			peerCacheAt = now
+			return peerCacheCodes
+		}
+	}
 	var codes []string
 	if primaryPeer != "" {
 		codes = append(codes, primaryPeer)
 	}
-	b, err := os.ReadFile(peersFile)
-	if err != nil {
-		return codes
-	}
-	for _, ln := range strings.Split(string(b), "\n") {
-		s := strings.TrimSpace(ln)
-		if s == "" || strings.HasPrefix(s, "#") {
-			continue
-		}
-		if idx := strings.Index(s, "|"); idx >= 0 {
-			s = strings.TrimSpace(s[idx+1:])
-		}
-		if s != "" {
-			codes = append(codes, s)
+	if b, err := os.ReadFile(peersFile); err == nil {
+		for _, ln := range strings.Split(string(b), "\n") {
+			s := strings.TrimSpace(ln)
+			if s == "" || strings.HasPrefix(s, "#") {
+				continue
+			}
+			if idx := strings.Index(s, "|"); idx >= 0 {
+				s = strings.TrimSpace(s[idx+1:])
+			}
+			if s != "" {
+				codes = append(codes, s)
+			}
 		}
 	}
+	peerCacheCodes = codes
+	peerCacheMtime = mtime
+	peerCacheSize = sz
+	peerCacheAt = now
 	return codes
 }
 
@@ -154,14 +187,27 @@ func fmtBps(d float64) string {
 	return fmt.Sprintf("%d B/s", int(d))
 }
 
-func cmdOut(c string) string {
-	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
-	defer cancel()
-	b, err := exec.CommandContext(ctx, "sh", "-c", c).Output()
-	if err != nil {
-		return ""
+func getLocalIPsCached() (string, string) {
+	ipCacheMu.Lock()
+	defer ipCacheMu.Unlock()
+	if !ipCacheAt.IsZero() && time.Since(ipCacheAt) < 120*time.Second && (ip4Cache != "" || ip6Cache != "") {
+		return ip4Cache, ip6Cache
 	}
-	return strings.TrimSpace(string(b))
+	ip4, ip6 := "N/A", "N/A"
+	if c, err := net.DialTimeout("udp4", "1.1.1.1:80", time.Second); err == nil {
+		if a, ok := c.LocalAddr().(*net.UDPAddr); ok && a.IP != nil {
+			ip4 = a.IP.String()
+		}
+		_ = c.Close()
+	}
+	if c, err := net.DialTimeout("udp6", "[2606:4700:4700::1111]:80", time.Second); err == nil {
+		if a, ok := c.LocalAddr().(*net.UDPAddr); ok && a.IP != nil {
+			ip6 = a.IP.String()
+		}
+		_ = c.Close()
+	}
+	ip4Cache, ip6Cache, ipCacheAt = ip4, ip6, time.Now()
+	return ip4, ip6
 }
 
 func sampleStats(prevTot, prevIdle, prevRx, prevTx uint64, dtSec float64) (statsPayload, uint64, uint64, uint64, uint64) {
@@ -174,6 +220,9 @@ func sampleStats(prevTot, prevIdle, prevRx, prevTx uint64, dtSec float64) (stats
 		di := uint64(0)
 		if curIdle >= prevIdle {
 			di = curIdle - prevIdle
+		}
+		if di > dt {
+			di = dt
 		}
 		pct := int((dt - di) * 100 / dt)
 		if pct < 0 {
@@ -225,14 +274,7 @@ func sampleStats(prevTot, prevIdle, prevRx, prevTx uint64, dtSec float64) (stats
 		}
 	}
 
-	ip4 := cmdOut(`ip -4 route get 1.1.1.1 2>/dev/null | awk '{for(i=1;i<=NF;i++) if($i=="src") {print $(i+1); exit}}'`)
-	if ip4 == "" {
-		ip4 = "N/A"
-	}
-	ip6 := cmdOut(`ip -6 route get 2606:4700:4700::1111 2>/dev/null | awk '{for(i=1;i<=NF;i++) if($i=="src") {print $(i+1); exit}}'`)
-	if ip6 == "" {
-		ip6 = "N/A"
-	}
+	ip4, ip6 := getLocalIPsCached()
 
 	st := statsPayload{
 		Online: true, CPU: cpuStr, RAM: ramStr, Uptime: upStr,
@@ -245,17 +287,26 @@ func sampleStats(prevTot, prevIdle, prevRx, prevTx uint64, dtSec float64) (stats
 func startStatsLoop() {
 	tot, idle := readCPU()
 	rx, tx := readNetTotals()
+	prevAt := time.Now()
 	time.Sleep(300 * time.Millisecond)
-	st, tot, idle, rx, tx := sampleStats(tot, idle, rx, tx, 0.3)
+	now := time.Now()
+	st, tot, idle, rx, tx := sampleStats(tot, idle, rx, tx, now.Sub(prevAt).Seconds())
+	prevAt = now
 	statsMu.Lock()
 	cachedStats = st
 	statsMu.Unlock()
 
 	go func() {
-		t := time.NewTicker(2 * time.Second)
+		t := time.NewTicker(3 * time.Second)
 		defer t.Stop()
 		for range t.C {
-			st, tot, idle, rx, tx = sampleStats(tot, idle, rx, tx, 2.0)
+			cur := time.Now()
+			dt := cur.Sub(prevAt).Seconds()
+			if dt < 0.1 {
+				dt = 3.0
+			}
+			prevAt = cur
+			st, tot, idle, rx, tx = sampleStats(tot, idle, rx, tx, dt)
 			statsMu.Lock()
 			cachedStats = st
 			statsMu.Unlock()
@@ -284,6 +335,8 @@ func startHeartbeatLoop() {
 		Timeout: 6 * time.Second,
 		Transport: &http.Transport{
 			TLSClientConfig: tlsCfg,
+			MaxIdleConns:    4,
+			IdleConnTimeout: 30 * time.Second,
 		},
 	}
 	target := strings.TrimRight(masterURL, "/") + "/_mc_agent/heartbeat"
@@ -353,7 +406,35 @@ func writeJSON(w http.ResponseWriter, code int, v any) {
 	_, _ = w.Write(b)
 }
 
+type cappedBuf struct {
+	mu  sync.Mutex
+	buf bytes.Buffer
+	max int
+}
+
+func (c *cappedBuf) Write(p []byte) (int, error) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	rem := c.max - c.buf.Len()
+	if rem > 0 {
+		if len(p) > rem {
+			_, _ = c.buf.Write(p[:rem])
+		} else {
+			_, _ = c.buf.Write(p)
+		}
+	}
+	return len(p), nil
+}
+
+func (c *cappedBuf) String() string {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.buf.String()
+}
+
 func runSpeedtest() map[string]any {
+	speedMu.Lock()
+	defer speedMu.Unlock()
 	script := `
 export HOME="${HOME:-/root}"
 export XDG_CONFIG_HOME="${XDG_CONFIG_HOME:-$HOME/.config}"
@@ -374,11 +455,22 @@ printf '%s|%s|%s' "$ping_ms" "$dl_mbps" "$ul_mbps"
 `
 	ctx, cancel := context.WithTimeout(context.Background(), 26*time.Second)
 	defer cancel()
-	out, err := exec.CommandContext(ctx, "bash", "-c", script).Output()
+	proc := exec.CommandContext(ctx, "bash", "-c", script)
+	proc.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
+	proc.WaitDelay = 2 * time.Second
+	proc.Cancel = func() error {
+		if proc.Process != nil {
+			_ = syscall.Kill(-proc.Process.Pid, syscall.SIGKILL)
+		}
+		return nil
+	}
+	outBuf := &cappedBuf{max: 64 * 1024}
+	proc.Stdout = outBuf
+	err := proc.Run()
 	if err != nil {
 		return map[string]any{"error": err.Error()}
 	}
-	lines := strings.Split(strings.TrimSpace(string(out)), "\n")
+	lines := strings.Split(strings.TrimSpace(outBuf.String()), "\n")
 	p := strings.Split(lines[len(lines)-1], "|")
 	if len(p) >= 3 {
 		return map[string]any{"ping_ms": p[0], "download_mbps": p[1], "upload_mbps": p[2]}
@@ -405,10 +497,11 @@ func (p *peekBufConn) Read(b []byte) (int, error) {
 
 type agentVeilConn struct {
 	net.Conn
-	rmu sync.Mutex
-	wmu sync.Mutex
-	rs  cipher.Stream
-	ws  cipher.Stream
+	rmu  sync.Mutex
+	wmu  sync.Mutex
+	rs   cipher.Stream
+	ws   cipher.Stream
+	wbuf []byte
 }
 
 func (v *agentVeilConn) Read(p []byte) (int, error) {
@@ -424,31 +517,32 @@ func (v *agentVeilConn) Read(p []byte) (int, error) {
 func (v *agentVeilConn) Write(p []byte) (int, error) {
 	v.wmu.Lock()
 	defer v.wmu.Unlock()
-	buf := make([]byte, len(p))
-	v.ws.XORKeyStream(buf, p)
-	return v.Conn.Write(buf)
+	if cap(v.wbuf) < len(p) {
+		v.wbuf = make([]byte, len(p))
+	} else {
+		v.wbuf = v.wbuf[:len(p)]
+	}
+	v.ws.XORKeyStream(v.wbuf, p)
+	return v.Conn.Write(v.wbuf)
 }
 
-func deriveAgentVeilStreams(peerCode string, nonce []byte) (c2s, s2c cipher.Stream) {
-	mk := func(dir string) cipher.Stream {
-		h := sha256.New()
-		h.Write([]byte("mc-veil-" + dir + ":"))
-		h.Write([]byte(peerCode))
-		h.Write(nonce)
-		key := h.Sum(nil)
-		ivh := sha256.New()
-		ivh.Write([]byte("mc-veil-iv-" + dir + ":"))
-		ivh.Write(nonce)
-		ivh.Write([]byte(peerCode))
-		iv := ivh.Sum(nil)[:aes.BlockSize]
-		blk, _ := aes.NewCipher(key)
-		return cipher.NewCTR(blk, iv)
-	}
-	return mk("c2s"), mk("s2c")
+func deriveAgentVeilStream(dir, peerCode string, nonce []byte) cipher.Stream {
+	h := sha256.New()
+	h.Write([]byte("mc-veil-" + dir + ":"))
+	h.Write([]byte(peerCode))
+	h.Write(nonce)
+	key := h.Sum(nil)
+	ivh := sha256.New()
+	ivh.Write([]byte("mc-veil-iv-" + dir + ":"))
+	ivh.Write(nonce)
+	ivh.Write([]byte(peerCode))
+	iv := ivh.Sum(nil)[:aes.BlockSize]
+	blk, _ := aes.NewCipher(key)
+	return cipher.NewCTR(blk, iv)
 }
 
 func unwrapAgentVeil(raw net.Conn) (net.Conn, error) {
-	_ = raw.SetReadDeadline(time.Now().Add(8 * time.Second))
+	_ = raw.SetReadDeadline(time.Now().Add(3 * time.Second))
 	var first [1]byte
 	if _, err := io.ReadFull(raw, first[:]); err != nil {
 		return nil, err
@@ -467,7 +561,7 @@ func unwrapAgentVeil(raw net.Conn) (net.Conn, error) {
 		return nil, err
 	}
 	for _, code := range loadPeerCodes() {
-		c2s, s2c := deriveAgentVeilStreams(code, nonce)
+		c2s := deriveAgentVeilStream("c2s", code, nonce)
 		var dec [5]byte
 		c2s.XORKeyStream(dec[:], hdr5[:])
 		if string(dec[:4]) == "MCV1" {
@@ -479,6 +573,7 @@ func unwrapAgentVeil(raw net.Conn) (net.Conn, error) {
 				}
 				c2s.XORKeyStream(pad, pad)
 			}
+			s2c := deriveAgentVeilStream("s2c", code, nonce)
 			_ = raw.SetReadDeadline(time.Time{})
 			return &agentVeilConn{Conn: raw, rs: c2s, ws: s2c}, nil
 		}
@@ -497,17 +592,26 @@ func newVeilTLSListener(ln net.Listener, tlsCfg *tls.Config) net.Listener {
 	vl := &veilTLSListener{
 		Listener: ln,
 		tlsCfg:   tlsCfg,
-		connCh:   make(chan net.Conn, 64),
+		connCh:   make(chan net.Conn, 128),
 		errCh:    make(chan error, 1),
 	}
-	sem := make(chan struct{}, 64)
+	sem := make(chan struct{}, 256)
 	go func() {
+		backoff := 5 * time.Millisecond
 		for {
 			raw, err := ln.Accept()
 			if err != nil {
-				vl.errCh <- err
-				return
+				if errors.Is(err, net.ErrClosed) {
+					vl.errCh <- err
+					return
+				}
+				time.Sleep(backoff)
+				if backoff < 500*time.Millisecond {
+					backoff *= 2
+				}
+				continue
 			}
+			backoff = 5 * time.Millisecond
 			select {
 			case sem <- struct{}{}:
 				go func(c net.Conn) {
@@ -591,20 +695,40 @@ func main() {
 			} else if tout > 180 {
 				tout = 180
 			}
-			ctx, cancel := context.WithTimeout(context.Background(), time.Duration(tout)*time.Second)
+			select {
+			case execSem <- struct{}{}:
+			case <-r.Context().Done():
+				writeJSON(w, http.StatusServiceUnavailable, map[string]any{"error": "request canceled"})
+				return
+			case <-time.After(15 * time.Second):
+				writeJSON(w, http.StatusTooManyRequests, map[string]any{"error": "agent exec busy"})
+				return
+			}
+			defer func() { <-execSem }()
+
+			ctx, cancel := context.WithTimeout(r.Context(), time.Duration(tout)*time.Second)
 			defer cancel()
 			proc := exec.CommandContext(ctx, "bash", "-c", cmdStr)
+			proc.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
+			proc.WaitDelay = 2 * time.Second
+			proc.Cancel = func() error {
+				if proc.Process != nil {
+					_ = syscall.Kill(-proc.Process.Pid, syscall.SIGKILL)
+				}
+				return nil
+			}
 			env := os.Environ()
 			if os.Getenv("HOME") == "" {
 				env = append(env, "HOME=/root", "XDG_CONFIG_HOME=/root/.config")
 			}
 			proc.Env = append(env, "TERM=xterm-256color", "COLORTERM=truecolor", "CLICOLOR_FORCE=1")
-			out, err := proc.CombinedOutput()
-			if len(out) > 200000 {
-				out = out[:200000]
-			}
+			outBuf := &cappedBuf{max: 200000}
+			proc.Stdout = outBuf
+			proc.Stderr = outBuf
+			err := proc.Run()
+			outStr := outBuf.String()
 			if ctx.Err() == context.DeadlineExceeded {
-				writeJSON(w, http.StatusOK, map[string]any{"output": string(out), "exit": 124, "error": "command timed out"})
+				writeJSON(w, http.StatusOK, map[string]any{"output": outStr, "exit": 124, "error": "command timed out"})
 				return
 			}
 			exitCode := 0
@@ -614,7 +738,7 @@ func main() {
 					exitCode = ee.ExitCode()
 				}
 			}
-			writeJSON(w, http.StatusOK, map[string]any{"output": string(out), "exit": exitCode})
+			writeJSON(w, http.StatusOK, map[string]any{"output": outStr, "exit": exitCode})
 			return
 		}
 		w.WriteHeader(http.StatusNotFound)
@@ -626,6 +750,10 @@ func main() {
 		Addr:              addr,
 		Handler:           mux,
 		ReadHeaderTimeout: 10 * time.Second,
+		ReadTimeout:       30 * time.Second,
+		WriteTimeout:      210 * time.Second,
+		IdleTimeout:       60 * time.Second,
+		MaxHeaderBytes:    16 << 10,
 	}
 	if err := ensureTLSCert(crtPath, keyPath); err != nil {
 		log.Fatalf("mcontrol-agent TLS certificate initialization failed: %v", err)

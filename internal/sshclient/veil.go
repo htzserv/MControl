@@ -37,10 +37,11 @@ func deriveVeilStreams(peerCode string, nonce []byte) (c2s, s2c cipher.Stream) {
 
 type veilConn struct {
 	net.Conn
-	rmu sync.Mutex
-	wmu sync.Mutex
-	rs  cipher.Stream
-	ws  cipher.Stream
+	rmu  sync.Mutex
+	wmu  sync.Mutex
+	rs   cipher.Stream
+	ws   cipher.Stream
+	wbuf []byte
 }
 
 func (v *veilConn) Read(p []byte) (int, error) {
@@ -56,9 +57,13 @@ func (v *veilConn) Read(p []byte) (int, error) {
 func (v *veilConn) Write(p []byte) (int, error) {
 	v.wmu.Lock()
 	defer v.wmu.Unlock()
-	buf := make([]byte, len(p))
-	v.ws.XORKeyStream(buf, p)
-	return v.Conn.Write(buf)
+	if cap(v.wbuf) < len(p) {
+		v.wbuf = make([]byte, len(p))
+	} else {
+		v.wbuf = v.wbuf[:len(p)]
+	}
+	v.ws.XORKeyStream(v.wbuf, p)
+	return v.Conn.Write(v.wbuf)
 }
 
 // WrapClientVeil obfuscates a raw TCP connection to a Peer Agent v4.1+ before TLS ClientHello.

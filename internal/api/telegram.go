@@ -1229,6 +1229,11 @@ func (h *Handler) StartTelegramBot() {
 
 	// 1. Long-polling worker
 	go func() {
+		defer func() {
+			if r := recover(); r != nil {
+				log.Printf("[telegram-poll] panic recovered: %v", r)
+			}
+		}()
 		var offset int64
 		for {
 			if h.isStopped() {
@@ -1241,6 +1246,8 @@ func (h *Handler) StartTelegramBot() {
 				h.tg().botUsername = ""
 				h.tg().mu.Unlock()
 				select {
+				case <-h.stopCh:
+					return
 				case <-h.tg().reloadCh:
 				case <-time.After(5 * time.Second):
 				}
@@ -1268,6 +1275,8 @@ func (h *Handler) StartTelegramBot() {
 				h.tg().mu.Unlock()
 				if err != nil {
 					select {
+					case <-h.stopCh:
+						return
 					case <-h.tg().reloadCh:
 					case <-time.After(10 * time.Second):
 					}
@@ -1287,6 +1296,8 @@ func (h *Handler) StartTelegramBot() {
 				h.tg().viaOutbound = viaOB
 				h.tg().mu.Unlock()
 				select {
+				case <-h.stopCh:
+					return
 				case <-h.tg().reloadCh:
 				case <-time.After(6 * time.Second):
 				}
@@ -1307,7 +1318,14 @@ func (h *Handler) StartTelegramBot() {
 								offset = int64(uid) + 1
 							}
 						}
-						go h.handleTGUpdate(cfg.BotToken, upd, admins)
+						go func(tok string, u map[string]any, adm map[int64]bool) {
+							defer func() {
+								if r := recover(); r != nil {
+									log.Printf("[telegram-update] panic recovered: %v", r)
+								}
+							}()
+							h.handleTGUpdate(tok, u, adm)
+						}(cfg.BotToken, upd, admins)
 					}
 				}
 			}
@@ -1316,9 +1334,20 @@ func (h *Handler) StartTelegramBot() {
 
 	// 2. Scheduler: Auto-Backuper + Smart Alerts + Domain Expiry + Daily Digest
 	go func() {
+		defer func() {
+			if r := recover(); r != nil {
+				log.Printf("[telegram-sched] panic recovered: %v", r)
+			}
+		}()
 		iranTZ := time.FixedZone("IRST", 3*3600+30*60)
+		ticker := time.NewTicker(60 * time.Second)
+		defer ticker.Stop()
 		for {
-			time.Sleep(60 * time.Second)
+			select {
+			case <-h.stopCh:
+				return
+			case <-ticker.C:
+			}
 			if h.isStopped() {
 				return
 			}

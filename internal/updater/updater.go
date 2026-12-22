@@ -6,6 +6,7 @@ import (
 	"bytes"
 	"context"
 	"crypto/sha256"
+	"crypto/tls"
 	"encoding/binary"
 	"encoding/hex"
 	"encoding/json"
@@ -122,18 +123,63 @@ func dialSOCKS5(ctx context.Context, proxyAddr, network, addr string) (net.Conn,
 	return conn, nil
 }
 
-func MakeHTTPClient(timeout time.Duration, socksProxy string) *http.Client {
-	if socksProxy == "" {
-		return &http.Client{Timeout: timeout}
+type transportPoolKey struct {
+	proxy    string
+	insecure bool
+}
+
+var (
+	transportPoolMu sync.Mutex
+	transportPool   = map[transportPoolKey]*http.Transport{}
+)
+
+func getPooledTransport(socksProxy string, insecureSkipVerify bool) *http.Transport {
+	key := transportPoolKey{proxy: strings.TrimSpace(socksProxy), insecure: insecureSkipVerify}
+	transportPoolMu.Lock()
+	defer transportPoolMu.Unlock()
+	if tr, ok := transportPool[key]; ok {
+		return tr
+	}
+	if len(transportPool) > 32 {
+		for k, old := range transportPool {
+			old.CloseIdleConnections()
+			delete(transportPool, k)
+		}
 	}
 	tr := &http.Transport{
-		DialContext: func(ctx context.Context, network, addr string) (net.Conn, error) {
-			return dialSOCKS5(ctx, socksProxy, network, addr)
-		},
-		ForceAttemptHTTP2:   true,
+		MaxIdleConns:        64,
+		MaxIdleConnsPerHost: 8,
+		IdleConnTimeout:     60 * time.Second,
 		TLSHandshakeTimeout: 10 * time.Second,
+		ForceAttemptHTTP2:   true,
 	}
-	return &http.Client{Timeout: timeout, Transport: tr}
+	if key.insecure {
+		tr.TLSClientConfig = &tls.Config{InsecureSkipVerify: true}
+	}
+	if key.proxy != "" {
+		px := key.proxy
+		tr.DialContext = func(ctx context.Context, network, addr string) (net.Conn, error) {
+			return dialSOCKS5(ctx, px, network, addr)
+		}
+	} else {
+		tr.DialContext = (&net.Dialer{Timeout: 10 * time.Second, KeepAlive: 30 * time.Second}).DialContext
+	}
+	transportPool[key] = tr
+	return tr
+}
+
+func MakeHTTPClient(timeout time.Duration, socksProxy string) *http.Client {
+	return &http.Client{
+		Timeout:   timeout,
+		Transport: getPooledTransport(socksProxy, false),
+	}
+}
+
+func MakeHTTPClientInsecure(timeout time.Duration, socksProxy string) *http.Client {
+	return &http.Client{
+		Timeout:   timeout,
+		Transport: getPooledTransport(socksProxy, true),
+	}
 }
 
 type SourceStatus struct {
@@ -589,11 +635,32 @@ func isELF(path string) bool {
 		return false
 	}
 	defer f.Close()
-	hdr := make([]byte, 4)
+	hdr := make([]byte, 20)
 	if _, err := io.ReadFull(f, hdr); err != nil {
 		return false
 	}
-	return bytes.Equal(hdr, []byte{0x7f, 'E', 'L', 'F'})
+	if !bytes.Equal(hdr[:4], []byte{0x7f, 'E', 'L', 'F'}) {
+		return false
+	}
+	// Validate ELF e_machine matches the running host architecture so cross-arch binaries cannot brick the panel.
+	var eMachine uint16
+	if hdr[5] == 2 { // ELFDATA2MSB
+		eMachine = binary.BigEndian.Uint16(hdr[18:20])
+	} else {
+		eMachine = binary.LittleEndian.Uint16(hdr[18:20])
+	}
+	switch runtime.GOARCH {
+	case "amd64":
+		return eMachine == 62 // EM_X86_64
+	case "arm64":
+		return eMachine == 183 // EM_AARCH64
+	case "386":
+		return eMachine == 3 // EM_386
+	case "arm":
+		return eMachine == 40 // EM_ARM
+	default:
+		return true
+	}
 }
 
 // ---------------------------------------------------------------------------
@@ -663,7 +730,7 @@ func findRoot(dir string) (binPath string, srcDir string) {
 			return nil
 		}
 		base := filepath.Base(path)
-		if base == "mcontrol" || base == "mcontrol-linux-"+runtime.GOARCH || base == "mcontrol-linux-amd64" {
+		if base == "mcontrol" || base == "mcontrol-linux-"+runtime.GOARCH {
 			if isELF(path) {
 				binPath = path
 			}
@@ -709,12 +776,17 @@ func replaceCurrentBinary(newBinPath string) error {
 
 	oldPath := exePath + ".old"
 	_ = os.Remove(oldPath)
-	if err := os.Rename(exePath, oldPath); err != nil {
-		_ = os.Remove(tmpDst)
-		return err
+	// Preserve previous binary via hardlink (or copy fallback) before a single atomic rename onto exePath.
+	if err := os.Link(exePath, oldPath); err != nil {
+		if srcOld, oerr := os.Open(exePath); oerr == nil {
+			if dstOld, cerr := os.OpenFile(oldPath, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0755); cerr == nil {
+				_, _ = io.Copy(dstOld, srcOld)
+				_ = dstOld.Close()
+			}
+			_ = srcOld.Close()
+		}
 	}
 	if err := os.Rename(tmpDst, exePath); err != nil {
-		_ = os.Rename(oldPath, exePath)
 		_ = os.Remove(tmpDst)
 		return err
 	}
@@ -818,6 +890,11 @@ func StartZipUpdate(zipPath string, onRestart func()) error {
 		return errors.New("an update is already in progress")
 	}
 	go func() {
+		defer func() {
+			if r := recover(); r != nil {
+				finishJob(false, "Update failed", fmt.Sprintf("internal error: %v", r))
+			}
+		}()
 		defer os.Remove(zipPath)
 		if err := applyZipInternal(zipPath, false); err != nil {
 			finishJob(false, "Update failed", err.Error())
@@ -837,6 +914,11 @@ func StartRemoteUpdate(source, githubURL, mirrorURL, socksProxy string, allowUnv
 		return errors.New("an update is already in progress")
 	}
 	go func() {
+		defer func() {
+			if r := recover(); r != nil {
+				finishJob(false, "Update failed", fmt.Sprintf("internal error: %v", r))
+			}
+		}()
 		baseURL := normalizeReleaseURL(githubURL)
 		betaBuildNum := 0
 		if source == "mirror" {
@@ -961,6 +1043,11 @@ func StartDirectURLUpdate(directURL, socksProxy string, allowUnverified bool, on
 		return errors.New("an update is already in progress")
 	}
 	go func() {
+		defer func() {
+			if r := recover(); r != nil {
+				finishJob(false, "Update failed", fmt.Sprintf("internal error: %v", r))
+			}
+		}()
 		client := MakeHTTPClient(5*time.Minute, socksProxy)
 		setProgress(15, "Downloading update package...")
 		tmpPath, status, err := downloadTo(client, directURL, "mcontrol-direct-*")

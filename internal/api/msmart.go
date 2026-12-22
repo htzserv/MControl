@@ -5,6 +5,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"log"
 	"math"
 	"net/http"
 	"regexp"
@@ -173,7 +174,10 @@ func parseIperfMbps(out string) float64 {
 
 const deepWipeBenchScript = `for pf in /run/mc_bench_sink.pid /tmp/mc-bench-*/*.pid; do
   [ -f "$pf" ] || continue
-  kill -9 "$(cat "$pf" 2>/dev/null)" 2>/dev/null || true
+  _p=$(cat "$pf" 2>/dev/null | tr -dc '0-9')
+  if [ -n "$_p" ] && [ "$_p" -gt 1 ] && tr '\0' ' ' < "/proc/$_p/cmdline" 2>/dev/null | grep -qiE 'python|bh|backhaul|rathole|gost|wattun|paqet'; then
+    kill -9 "$_p" 2>/dev/null || true
+  fi
 done
 rm -rf /tmp/mc-bench-* /tmp/mc_bench_sink.py /run/mc_bench_sink.pid 2>/dev/null || true
 for u in /etc/systemd/system/mcontrol-tun-9[0-9][0-9][0-9][0-9][0-9].service; do
@@ -212,14 +216,17 @@ if [ -f /run/mc_bench_fw.list ]; then
   done < /run/mc_bench_fw.list
   rm -f /run/mc_bench_fw.list /run/mc_bench_fw.list.tmp 2>/dev/null || true
 fi
-for tbl in nat raw mangle filter; do
-  for ipt in iptables ip6tables; do
-    command -v "$ipt" >/dev/null 2>&1 || continue
-    if "$ipt"-save -t "$tbl" 2>/dev/null | grep -qE 'mc_tun_9[0-9][0-9][0-9][0-9][0-9]([^0-9]|$)'; then
-      "$ipt"-save -t "$tbl" 2>/dev/null | grep -vE 'mc_tun_9[0-9][0-9][0-9][0-9][0-9]([^0-9]|$)' | "$ipt"-restore -w 5 -T "$tbl" 2>/dev/null || true
-    fi
+(
+  flock -w 10 200 2>/dev/null || true
+  for tbl in nat raw mangle filter; do
+    for ipt in iptables ip6tables; do
+      command -v "$ipt" >/dev/null 2>&1 || continue
+      if "$ipt"-save -t "$tbl" 2>/dev/null | grep -qE 'mc_tun_9[0-9][0-9][0-9][0-9][0-9]([^0-9]|$)'; then
+        "$ipt"-save -t "$tbl" 2>/dev/null | grep -vE 'mc_tun_9[0-9][0-9][0-9][0-9][0-9]([^0-9]|$)' | "$ipt"-restore -w 5 -T "$tbl" 2>/dev/null || "$ipt"-save -t "$tbl" 2>/dev/null | grep -vE 'mc_tun_9[0-9][0-9][0-9][0-9][0-9]([^0-9]|$)' | "$ipt"-restore -w 5 2>/dev/null || true
+      fi
+    done
   done
-done
+) 200>/run/mc-ipt.lock
 ip route flush cache 2>/dev/null || true
 systemctl daemon-reload 2>/dev/null || true`
 
@@ -268,6 +275,7 @@ if command -v nft >/dev/null 2>&1; then
     /hook input/ && fam!="" && tbl!="" && ch!="" { print fam, tbl, ch }
   ' | sort -u | while read -r fam tbl ch; do
     nft insert rule "$fam" "$tbl" "$ch" ip protocol { 47, 4, 41 } accept comment "%[1]s" 2>/dev/null || true
+    nft insert rule "$fam" "$tbl" "$ch" ip6 nexthdr { 47, 4, 41 } accept comment "%[1]s" 2>/dev/null || true
   done
 fi
 `, tag)
@@ -1094,6 +1102,9 @@ keepalive_period = 75
 // ── HTTP Handlers ────────────────────────────────────────────────────────────
 
 func (h *Handler) isBenchAborted() bool {
+	if h.isStopped() {
+		return true
+	}
 	h.benchMu.Lock()
 	abort := h.benchStop
 	h.benchMu.Unlock()
@@ -1274,6 +1285,18 @@ func (h *Handler) handleBenchmarkStart(w http.ResponseWriter, r *http.Request) {
 // ── Main Benchmark Runner (MSmart v2 Sink-First Pipeline) ────────────────────
 
 func (h *Handler) runBenchmarkJob(iran, foreign *db.Server, profile string, fixedCtrlPort int, cands []BenchCandidate) {
+	defer func() {
+		if r := recover(); r != nil {
+			log.Printf("[msmart] benchmark panic recovered: %v", r)
+			h.benchMu.Lock()
+			h.benchStop = false
+			h.benchJob.Running = false
+			h.benchJob.Done = true
+			h.benchJob.Stopped = true
+			h.benchJob.Current = fmt.Sprintf("Aborted due to internal error: %v", r)
+			h.benchMu.Unlock()
+		}
+	}()
 	aborted := false
 	var results []BenchResult
 
@@ -1515,8 +1538,14 @@ func (h *Handler) runBenchmarkJob(iran, foreign *db.Server, profile string, fixe
 
 		h.benchLog(fmt.Sprintf("Testing %s [tag=%s ctrl=:%d data=:%d]...", res.Label, ephemTag, candCtrlPort, candDataPort))
 
-		teardownCand := fmt.Sprintf(`if [ -f %[1]s/sink.pid ]; then kill -9 "$(cat %[1]s/sink.pid 2>/dev/null)" 2>/dev/null || true; fi
-if [ -f %[1]s/tun.pid ]; then kill -9 "$(cat %[1]s/tun.pid 2>/dev/null)" 2>/dev/null || true; fi
+		teardownCand := fmt.Sprintf(`for _pf in %[1]s/sink.pid %[1]s/tun.pid; do
+  if [ -f "$_pf" ]; then
+    _p=$(cat "$_pf" 2>/dev/null | tr -dc '0-9')
+    if [ -n "$_p" ] && [ "$_p" -gt 1 ] && tr '\0' ' ' < "/proc/$_p/cmdline" 2>/dev/null | grep -qiE 'python|bh|backhaul|rathole|gost|wattun|paqet'; then
+      kill -9 "$_p" 2>/dev/null || true
+    fi
+  fi
+done
 rm -rf %[1]s 2>/dev/null || true
 systemctl disable --now mcontrol-tun-%[2]d.service 2>/dev/null || true
 rm -f /etc/systemd/system/mcontrol-tun-%[2]d.service /etc/mcontrol/tunnels/mcontrol-tun-%[2]d[.-]* 2>/dev/null || true
@@ -1525,14 +1554,17 @@ ip link del mcvip%[2]d 2>/dev/null || true
 ip tunnel del mctun%[2]d 2>/dev/null || true
 ip link del sit_mctun%[2]d 2>/dev/null || true
 ip tunnel del sit_mctun%[2]d 2>/dev/null || true
-for tbl in nat raw mangle filter; do
-  for ipt in iptables ip6tables; do
-    command -v "$ipt" >/dev/null 2>&1 || continue
-    if "$ipt"-save -t "$tbl" 2>/dev/null | grep -qE 'mc_tun_%[2]d([^0-9]|$)'; then
-      "$ipt"-save -t "$tbl" 2>/dev/null | grep -vE 'mc_tun_%[2]d([^0-9]|$)' | "$ipt"-restore -w 5 -T "$tbl" 2>/dev/null || true
-    fi
+(
+  flock -w 10 200 2>/dev/null || true
+  for tbl in nat raw mangle filter; do
+    for ipt in iptables ip6tables; do
+      command -v "$ipt" >/dev/null 2>&1 || continue
+      if "$ipt"-save -t "$tbl" 2>/dev/null | grep -qE 'mc_tun_%[2]d([^0-9]|$)'; then
+        "$ipt"-save -t "$tbl" 2>/dev/null | grep -vE 'mc_tun_%[2]d([^0-9]|$)' | "$ipt"-restore -w 5 -T "$tbl" 2>/dev/null || "$ipt"-save -t "$tbl" 2>/dev/null | grep -vE 'mc_tun_%[2]d([^0-9]|$)' | "$ipt"-restore -w 5 2>/dev/null || true
+      fi
+    done
   done
-done
+) 200>/run/mc-ipt.lock
 systemctl daemon-reload 2>/dev/null || true
 `, dir, ephemID) + benchFwCloseScript(fwTag)
 

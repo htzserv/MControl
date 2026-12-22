@@ -1250,18 +1250,44 @@ func (h *Handler) handleCFBulkProxy(w http.ResponseWriter, r *http.Request) {
 
 func (h *Handler) StartCloudflareAutoSync() {
 	go func() {
-		time.Sleep(2 * time.Second)
+		defer func() {
+			if r := recover(); r != nil {
+				log.Printf("[cloudflare-warmup] panic recovered: %v", r)
+			}
+		}()
+		select {
+		case <-h.stopCh:
+			return
+		case <-time.After(2 * time.Second):
+		}
+		if h.isStopped() {
+			return
+		}
 		_, _ = h.buildCFStatusJSON()
 		cache := h.loadCFCache()
 		for _, z := range cache.Zones {
+			if h.isStopped() {
+				return
+			}
 			if nm := strings.ToLower(strings.TrimSpace(z.Name)); nm != "" {
 				_ = h.lookupOneDomainExpiry(nm, false)
 			}
 		}
 	}()
 	go func() {
+		defer func() {
+			if r := recover(); r != nil {
+				log.Printf("[cloudflare-sync] panic recovered: %v", r)
+			}
+		}()
+		ticker := time.NewTicker(30 * time.Second)
+		defer ticker.Stop()
 		for {
-			time.Sleep(30 * time.Second)
+			select {
+			case <-h.stopCh:
+				return
+			case <-ticker.C:
+			}
 			if h.isStopped() {
 				return
 			}
@@ -1556,6 +1582,21 @@ func (h *Handler) lookupOneDomainExpiry(dom string, force bool) domainExpiryInfo
 		}
 	}
 	domExpCacheMu.Lock()
+	if len(domExpCache) >= 1024 {
+		for k, v := range domExpCache {
+			if (now - v.CheckedAt) >= 12*3600 {
+				delete(domExpCache, k)
+			}
+		}
+		if len(domExpCache) >= 1024 {
+			for k := range domExpCache {
+				delete(domExpCache, k)
+				if len(domExpCache) < 768 {
+					break
+				}
+			}
+		}
+	}
 	domExpCache[d] = res
 	domExpCacheMu.Unlock()
 	return res

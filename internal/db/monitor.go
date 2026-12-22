@@ -100,6 +100,8 @@ func (s *Store) migrateMonitor() error {
 		created_at INTEGER NOT NULL
 	);
 	CREATE INDEX IF NOT EXISTS idx_monitor_beats_mid ON monitor_beats(monitor_id, created_at DESC);
+	CREATE INDEX IF NOT EXISTS idx_monitor_beats_ts ON monitor_beats(created_at);
+	CREATE INDEX IF NOT EXISTS idx_monitor_beats_mid_id ON monitor_beats(monitor_id, id DESC);
 	CREATE TABLE IF NOT EXISTS monitor_incidents (
 		id INTEGER PRIMARY KEY AUTOINCREMENT,
 		monitor_id INTEGER NOT NULL DEFAULT 0,
@@ -121,6 +123,7 @@ func (s *Store) migrateMonitor() error {
 		created_at INTEGER NOT NULL
 	);
 	CREATE INDEX IF NOT EXISTS idx_metrics_history_tgt ON metrics_history(target, created_at DESC);
+	CREATE INDEX IF NOT EXISTS idx_metrics_history_ts ON metrics_history(created_at);
 	`
 	_, err := s.db.Exec(schema)
 	if err != nil {
@@ -330,8 +333,32 @@ func (s *Store) PruneMonitorHistory(days int) {
 		days = 30
 	}
 	cutoff := time.Now().Unix() - int64(days)*86400
-	_, _ = s.db.Exec("DELETE FROM monitor_beats WHERE created_at < ?", cutoff)
-	_, _ = s.db.Exec("DELETE FROM monitor_incidents WHERE created_at < ?", cutoff)
+	var pruned int64
+	for i := 0; i < 50; i++ {
+		res, err := s.db.Exec("DELETE FROM monitor_beats WHERE id IN (SELECT id FROM monitor_beats WHERE created_at < ? LIMIT 5000)", cutoff)
+		if err != nil {
+			break
+		}
+		n, _ := res.RowsAffected()
+		pruned += n
+		if n < 5000 {
+			break
+		}
+	}
+	for i := 0; i < 20; i++ {
+		res, err := s.db.Exec("DELETE FROM monitor_incidents WHERE id IN (SELECT id FROM monitor_incidents WHERE created_at < ? LIMIT 5000)", cutoff)
+		if err != nil {
+			break
+		}
+		n, _ := res.RowsAffected()
+		pruned += n
+		if n < 5000 {
+			break
+		}
+	}
+	if pruned > 0 {
+		_, _ = s.db.Exec("PRAGMA wal_checkpoint(TRUNCATE);")
+	}
 }
 
 func (s *Store) AddIncident(monitorID int64, name, kind, message string, durationSec int64) error {
@@ -372,7 +399,7 @@ func (s *Store) AddMetricPoint(target string, cpu, ram, pingMs float64, rxBytes,
 }
 
 func (s *Store) ListMetricPoints(target string, since int64) ([]MetricPoint, error) {
-	rows, err := s.db.Query(`SELECT target, cpu, ram, ping_ms, rx_bytes, tx_bytes, created_at FROM metrics_history WHERE target = ? AND created_at >= ? ORDER BY created_at ASC LIMIT 400`, target, since)
+	rows, err := s.db.Query(`SELECT target, cpu, ram, ping_ms, rx_bytes, tx_bytes, created_at FROM metrics_history WHERE target = ? AND created_at >= ? ORDER BY created_at DESC LIMIT 400`, target, since)
 	if err != nil {
 		return nil, err
 	}
@@ -385,6 +412,9 @@ func (s *Store) ListMetricPoints(target string, since int64) ([]MetricPoint, err
 		}
 		out = append(out, p)
 	}
+	for i, j := 0, len(out)-1; i < j; i, j = i+1, j-1 {
+		out[i], out[j] = out[j], out[i]
+	}
 	return out, nil
 }
 
@@ -393,7 +423,21 @@ func (s *Store) PruneMetricPoints(days int) {
 		days = 7
 	}
 	cutoff := time.Now().Unix() - int64(days)*86400
-	_, _ = s.db.Exec("DELETE FROM metrics_history WHERE created_at < ?", cutoff)
+	var pruned int64
+	for i := 0; i < 50; i++ {
+		res, err := s.db.Exec("DELETE FROM metrics_history WHERE id IN (SELECT id FROM metrics_history WHERE created_at < ? LIMIT 5000)", cutoff)
+		if err != nil {
+			break
+		}
+		n, _ := res.RowsAffected()
+		pruned += n
+		if n < 5000 {
+			break
+		}
+	}
+	if pruned > 0 {
+		_, _ = s.db.Exec("PRAGMA wal_checkpoint(TRUNCATE);")
+	}
 }
 
 func (s *Store) ReplaceTunnelServerID(oldID, newID int64) (int64, error) {
@@ -476,30 +520,46 @@ func (s *Store) GetAllMonitorStatsBulk() map[int64]MonitorBulkStat {
 	return out
 }
 
-// ListAllRecentMonitorBeatsBulk fetches up to limitPerMonitor latest beats for every monitor in ONE query.
+// ListAllRecentMonitorBeatsBulk fetches up to limitPerMonitor latest beats for every monitor using
+// indexed per-monitor LIMIT queries (avoiding a full-table window sort over all monitor_beats).
 func (s *Store) ListAllRecentMonitorBeatsBulk(limitPerMonitor int) map[int64][]MonitorBeat {
 	if limitPerMonitor <= 0 {
 		limitPerMonitor = 50
 	}
 	out := map[int64][]MonitorBeat{}
-	rows, err := s.db.Query(`
-		SELECT id, monitor_id, status, latency_ms, msg, created_at FROM (
-			SELECT id, monitor_id, status, latency_ms, msg, created_at,
-			       ROW_NUMBER() OVER (PARTITION BY monitor_id ORDER BY created_at DESC, id DESC) AS rn
-			FROM monitor_beats
-		) WHERE rn <= ?
-		ORDER BY monitor_id ASC, created_at ASC, id ASC
-	`, limitPerMonitor)
+	idRows, err := s.db.Query(`SELECT id FROM monitors`)
 	if err != nil {
 		return out
 	}
-	defer rows.Close()
-	for rows.Next() {
-		var b MonitorBeat
-		if err := rows.Scan(&b.ID, &b.MonitorID, &b.Status, &b.LatencyMs, &b.Msg, &b.CreatedAt); err != nil {
+	var ids []int64
+	for idRows.Next() {
+		var id int64
+		if idRows.Scan(&id) == nil {
+			ids = append(ids, id)
+		}
+	}
+	idRows.Close()
+
+	for _, mid := range ids {
+		rows, err := s.db.Query(`SELECT id, monitor_id, status, latency_ms, msg, created_at FROM monitor_beats WHERE monitor_id = ? ORDER BY created_at DESC, id DESC LIMIT ?`, mid, limitPerMonitor)
+		if err != nil {
 			continue
 		}
-		out[b.MonitorID] = append(out[b.MonitorID], b)
+		var list []MonitorBeat
+		for rows.Next() {
+			var b MonitorBeat
+			if err := rows.Scan(&b.ID, &b.MonitorID, &b.Status, &b.LatencyMs, &b.Msg, &b.CreatedAt); err != nil {
+				continue
+			}
+			list = append(list, b)
+		}
+		rows.Close()
+		for i, j := 0, len(list)-1; i < j; i, j = i+1, j-1 {
+			list[i], list[j] = list[j], list[i]
+		}
+		if len(list) > 0 {
+			out[mid] = list
+		}
 	}
 	return out
 }

@@ -517,6 +517,8 @@ cat > /etc/systemd/system/mcontrol.service <<UNIT
 Description=MControl Central Panel (MDesign)
 After=network-online.target
 Wants=network-online.target
+StartLimitIntervalSec=60
+StartLimitBurst=10
 
 [Service]
 Type=simple
@@ -524,7 +526,15 @@ ExecStart=${INSTALL_DIR}/mcontrol -port ${PORT} -data ${DATA_DIR}
 ExecStopPost=/bin/bash -c 'if [ "\$\$SERVICE_RESULT" != "success" ] && [ -f ${DATA_DIR}/.update_pending ] && [ -f ${INSTALL_DIR}/mcontrol.old ]; then mv -f ${INSTALL_DIR}/mcontrol.old ${INSTALL_DIR}/mcontrol && chmod 0755 ${INSTALL_DIR}/mcontrol && rm -f ${DATA_DIR}/.update_pending; fi'
 Restart=always
 RestartSec=2
+TimeoutStopSec=15
 LimitNOFILE=65535
+Environment=GOGC=50
+Environment=GOMEMLIMIT=256MiB
+MemoryHigh=384M
+MemoryMax=768M
+TasksMax=512
+LogRateLimitIntervalSec=30s
+LogRateLimitBurst=200
 ${ENV_LINE}
 
 [Install]

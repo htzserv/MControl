@@ -177,16 +177,26 @@ func main() {
 	cliUser := flag.String("cli-user", "", "Optional new username for -cli-reset-creds")
 	flag.Parse()
 
+	if *cliGet != "" {
+		ro, err := db.OpenReadOnly(*dataDir)
+		if err != nil {
+			if os.IsNotExist(err) {
+				fmt.Println("")
+				return
+			}
+			log.Fatalf("failed to open database: %v", err)
+		}
+		defer ro.Close()
+		fmt.Println(ro.GetSetting(*cliGet))
+		return
+	}
+
 	store, err := db.Open(*dataDir)
 	if err != nil {
 		log.Fatalf("failed to open database: %v", err)
 	}
 	defer store.Close()
 
-	if *cliGet != "" {
-		fmt.Println(store.GetSetting(*cliGet))
-		return
-	}
 	if *cliSet != "" {
 		k, v, ok := strings.Cut(*cliSet, "=")
 		if !ok || strings.TrimSpace(k) == "" {

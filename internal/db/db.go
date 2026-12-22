@@ -15,6 +15,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"golang.org/x/crypto/bcrypt"
@@ -140,11 +141,14 @@ type Settings struct {
 }
 
 type Store struct {
-	db      *sql.DB
-	encKey  []byte
-	signKey []byte
-	dbPath  string
-	keyPath string
+	db            *sql.DB
+	encKey        []byte
+	gcm           cipher.AEAD
+	signKey       []byte
+	dbPath        string
+	keyPath       string
+	settingsMu    sync.RWMutex
+	settingsCache map[string]string
 }
 
 func Open(dataDir string) (*Store, error) {
@@ -154,17 +158,35 @@ func Open(dataDir string) (*Store, error) {
 
 	keyPath := filepath.Join(dataDir, ".secret.key")
 	keyBytes, err := os.ReadFile(keyPath)
-	if err != nil || len(keyBytes) < 32 {
+	if err != nil {
+		if !os.IsNotExist(err) {
+			return nil, errors.New("failed to read .secret.key (refusing to overwrite existing key): " + err.Error())
+		}
 		keyBytes = make([]byte, 32)
 		if _, err := io.ReadFull(rand.Reader, keyBytes); err != nil {
 			return nil, err
 		}
-		if err := os.WriteFile(keyPath, keyBytes, 0600); err != nil {
+		tmpKey := keyPath + ".tmp"
+		if err := os.WriteFile(tmpKey, keyBytes, 0600); err != nil {
 			return nil, err
 		}
+		if err := os.Rename(tmpKey, keyPath); err != nil {
+			_ = os.Remove(tmpKey)
+			return nil, err
+		}
+	} else if len(keyBytes) < 32 {
+		return nil, errors.New("corrupt .secret.key (< 32 bytes); refusing to overwrite existing encryption key")
 	}
 	// encKey is kept identical to previous versions so existing encrypted passwords still decrypt.
 	hash := sha256.Sum256(keyBytes)
+	aesBlock, err := aes.NewCipher(hash[:])
+	if err != nil {
+		return nil, err
+	}
+	gcm, err := cipher.NewGCM(aesBlock)
+	if err != nil {
+		return nil, err
+	}
 	// The session-token signing key is derived separately so the two uses never share a key.
 	mac := hmac.New(sha256.New, hash[:])
 	mac.Write([]byte("mcontrol-token-signing-v1"))
@@ -176,16 +198,22 @@ func Open(dataDir string) (*Store, error) {
 		return nil, err
 	}
 	sqlDB.SetMaxOpenConns(1)
+	sqlDB.SetMaxIdleConns(1)
+	sqlDB.SetConnMaxLifetime(0)
+	sqlDB.SetConnMaxIdleTime(0)
 	for _, pragma := range []string{
 		"PRAGMA journal_mode=WAL;",
 		"PRAGMA synchronous=NORMAL;",
-		"PRAGMA busy_timeout=5000;",
+		"PRAGMA busy_timeout=10000;",
 		"PRAGMA foreign_keys=ON;",
+		"PRAGMA temp_store=MEMORY;",
+		"PRAGMA cache_size=-8000;",
+		"PRAGMA journal_size_limit=33554432;",
 	} {
 		_, _ = sqlDB.Exec(pragma)
 	}
 
-	s := &Store{db: sqlDB, encKey: hash[:], signKey: signKey, dbPath: dbPath, keyPath: keyPath}
+	s := &Store{db: sqlDB, encKey: hash[:], gcm: gcm, signKey: signKey, dbPath: dbPath, keyPath: keyPath}
 	if err := s.migrate(); err != nil {
 		sqlDB.Close()
 		return nil, err
@@ -193,6 +221,26 @@ func Open(dataDir string) (*Store, error) {
 
 	_ = os.Chmod(dbPath, 0600)
 	return s, nil
+}
+
+// OpenReadOnly opens an existing mcontrol.db strictly for lightweight CLI reads without
+// creating .secret.key, running schema migrations, or taking write locks.
+func OpenReadOnly(dataDir string) (*Store, error) {
+	dbPath := filepath.Join(dataDir, "mcontrol.db")
+	if _, err := os.Stat(dbPath); err != nil {
+		return nil, err
+	}
+	sqlDB, err := sql.Open("sqlite", dbPath)
+	if err != nil {
+		return nil, err
+	}
+	sqlDB.SetMaxOpenConns(1)
+	sqlDB.SetMaxIdleConns(1)
+	sqlDB.SetConnMaxLifetime(0)
+	sqlDB.SetConnMaxIdleTime(0)
+	_, _ = sqlDB.Exec("PRAGMA busy_timeout=5000;")
+	_, _ = sqlDB.Exec("PRAGMA query_only=ON;")
+	return &Store{db: sqlDB, dbPath: dbPath}, nil
 }
 
 func (s *Store) Close() error {
@@ -369,6 +417,7 @@ func (s *Store) ReplaceFiles(newDB string, key []byte) error {
 	// Strip any device-bound license token/lease from restored backups so Pro cannot be cloned across machines
 	stripDeviceLicenseRows(newDB)
 	_ = s.db.Close()
+	s.InvalidateSettingsCache()
 	var tmpKey string
 	if len(key) >= 32 {
 		tmpKey = s.keyPath + ".restore.tmp"
@@ -376,6 +425,9 @@ func (s *Store) ReplaceFiles(newDB string, key []byte) error {
 			return err
 		}
 	}
+	// Remove stale WAL/SHM BEFORE swapping in the restored DB so old journal frames can never replay onto it.
+	_ = os.Remove(s.dbPath + "-wal")
+	_ = os.Remove(s.dbPath + "-shm")
 	if err := os.Rename(newDB, s.dbPath); err != nil {
 		if tmpKey != "" {
 			_ = os.Remove(tmpKey)
@@ -394,8 +446,7 @@ func (s *Store) ReplaceFiles(newDB string, key []byte) error {
 }
 
 func (s *Store) IsSetupDone() bool {
-	var done string
-	if err := s.db.QueryRow("SELECT value FROM settings WHERE key='setup_done'").Scan(&done); err != nil || done != "1" {
+	if s.getSetting("setup_done") != "1" {
 		return false
 	}
 	var count int
@@ -407,9 +458,8 @@ func (s *Store) IsSetupDone() bool {
 
 func (s *Store) GetPanelConfig(defaultPort string) (setupDone bool, webPath string, port string) {
 	setupDone = s.IsSetupDone()
-	_ = s.db.QueryRow("SELECT value FROM settings WHERE key='web_path'").Scan(&webPath)
-	_ = s.db.QueryRow("SELECT value FROM settings WHERE key='panel_port'").Scan(&port)
-	webPath = strings.Trim(webPath, "/")
+	webPath = strings.Trim(s.getSetting("web_path"), "/")
+	port = s.getSetting("panel_port")
 	if port == "" {
 		port = defaultPort
 	}
@@ -450,15 +500,26 @@ func (s *Store) CompleteSetup(username, password, webPath string, port int) erro
 	if _, err := tx.Exec("INSERT OR REPLACE INTO settings (key, value) VALUES ('setup_done', '1')"); err != nil {
 		return err
 	}
-	return tx.Commit()
+	if err := tx.Commit(); err != nil {
+		return err
+	}
+	s.InvalidateSettingsCache()
+	return nil
+}
+
+func (s *Store) cipherGCM() (cipher.AEAD, error) {
+	if s.gcm != nil {
+		return s.gcm, nil
+	}
+	block, err := aes.NewCipher(s.encKey)
+	if err != nil {
+		return nil, err
+	}
+	return cipher.NewGCM(block)
 }
 
 func (s *Store) Encrypt(plaintext string) (string, error) {
-	block, err := aes.NewCipher(s.encKey)
-	if err != nil {
-		return "", err
-	}
-	gcm, err := cipher.NewGCM(block)
+	gcm, err := s.cipherGCM()
 	if err != nil {
 		return "", err
 	}
@@ -475,11 +536,7 @@ func (s *Store) Decrypt(encoded string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	block, err := aes.NewCipher(s.encKey)
-	if err != nil {
-		return "", err
-	}
-	gcm, err := cipher.NewGCM(block)
+	gcm, err := s.cipherGCM()
 	if err != nil {
 		return "", err
 	}
@@ -569,6 +626,7 @@ func (s *Store) ResetCredentials(newUser, newPassword string) error {
 			return err
 		}
 		_, _ = s.db.Exec("INSERT OR REPLACE INTO settings (key, value) VALUES ('setup_done', '1')")
+		s.InvalidateSettingsCache()
 	}
 	return nil
 }
@@ -805,7 +863,50 @@ func (s *Store) DeleteServer(id int64) error {
 	return err
 }
 
+func (s *Store) InvalidateSettingsCache() {
+	s.settingsMu.Lock()
+	s.settingsCache = nil
+	s.settingsMu.Unlock()
+}
+
+func (s *Store) loadSettingsCacheLocked() {
+	m := make(map[string]string, 32)
+	rows, err := s.db.Query("SELECT key, value FROM settings")
+	if err != nil {
+		return
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var k, v string
+		if rows.Scan(&k, &v) == nil {
+			m[k] = v
+		}
+	}
+	if rows.Err() == nil {
+		s.settingsCache = m
+	}
+}
+
 func (s *Store) getSetting(key string) string {
+	s.settingsMu.RLock()
+	if s.settingsCache != nil {
+		v := s.settingsCache[key]
+		s.settingsMu.RUnlock()
+		return v
+	}
+	s.settingsMu.RUnlock()
+
+	s.settingsMu.Lock()
+	if s.settingsCache == nil {
+		s.loadSettingsCacheLocked()
+	}
+	if s.settingsCache != nil {
+		v := s.settingsCache[key]
+		s.settingsMu.Unlock()
+		return v
+	}
+	s.settingsMu.Unlock()
+
 	var v string
 	_ = s.db.QueryRow("SELECT value FROM settings WHERE key=?", key).Scan(&v)
 	return v
@@ -813,6 +914,13 @@ func (s *Store) getSetting(key string) string {
 
 func (s *Store) setSetting(key, value string) error {
 	_, err := s.db.Exec("INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)", key, value)
+	if err == nil {
+		s.settingsMu.Lock()
+		if s.settingsCache != nil {
+			s.settingsCache[key] = value
+		}
+		s.settingsMu.Unlock()
+	}
 	return err
 }
 
@@ -1189,7 +1297,11 @@ func (s *Store) AddBenchmarkRun(r *BenchmarkRun) (int64, error) {
 	if err != nil {
 		return 0, err
 	}
-	return res.LastInsertId()
+	id, err := res.LastInsertId()
+	if err == nil {
+		_, _ = s.db.Exec("DELETE FROM benchmark_runs WHERE id NOT IN (SELECT id FROM benchmark_runs ORDER BY id DESC LIMIT 100)")
+	}
+	return id, err
 }
 
 func (s *Store) ListBenchmarkRuns(limit int) ([]BenchmarkRun, error) {

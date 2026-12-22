@@ -2715,66 +2715,79 @@ async function startBenchmarkLab() {
     return;
   }
   if (NET_UI.benchPoll) clearInterval(NET_UI.benchPoll);
-  NET_UI.benchPoll = setInterval(refreshBenchmarkLab, 1500);
-  refreshBenchmarkLab();
+  NET_UI.benchPoll = setInterval(() => {
+    if (!TX.token || document.hidden) return;
+    refreshBenchmarkLab(false);
+  }, 1500);
+  refreshBenchmarkLab(true);
 }
 
 async function stopBenchmarkLab() {
   await api('api/tunnels/benchmark/stop', 'POST');
-  if (NET_UI.benchPoll) clearInterval(NET_UI.benchPoll);
-  refreshBenchmarkLab();
+  if (NET_UI.benchPoll) { clearInterval(NET_UI.benchPoll); NET_UI.benchPoll = null; }
+  refreshBenchmarkLab(true);
 }
 
-async function refreshBenchmarkLab() {
-  const [st, hs] = await Promise.all([api('api/tunnels/benchmark/status'), api('api/tunnels/benchmark/history')]);
-  const j = (st && st.job) || {};
-  const running = !!j.running;
-  const res = j.results || [];
-  let pct = Number(j.percent) || 0;
-  if (running && pct < 6) pct = 6;
-  if (!running && res.length > 0 && pct === 0) pct = 100;
-  const fill = $('bn-prog-fill'), pctEl = $('bn-prog-pct'), lblEl = $('bn-prog'), goBtn = $('bn-go');
-  if (goBtn) goBtn.disabled = running;
-  if (fill) {
-    fill.style.width = Math.max(0, Math.min(100, pct)) + '%';
-    fill.className = 'tx-prog-fill ' + (running ? 'is-busy' : (res.length ? 'is-ok' : ''));
-  }
-  if (pctEl) {
-    pctEl.textContent = Math.max(0, Math.min(100, Math.round(pct))) + '%';
-    pctEl.className = 'tx-pill ' + (running ? 'sky' : (res.length ? 'ok' : '')) + ' mono';
-  }
-  if (lblEl) {
-    lblEl.textContent = running
-      ? (j.current || (isFa() ? 'در حال تست پروتکل‌ها...' : 'Running benchmark...'))
-      : (res.length ? (j.current || (isFa() ? '✔ تست کامل شد — نتایج آماده است' : '✔ Benchmark Completed')) : (j.current || (isFa() ? 'آماده برای شروع تست' : 'Ready')));
-    lblEl.style.color = running ? 'var(--accent)' : (res.length ? 'var(--ok)' : 'var(--muted)');
-  }
-  if (!running && NET_UI.benchPoll) { clearInterval(NET_UI.benchPoll); NET_UI.benchPoll = null; }
-  if ($('bn-results')) {
-    $('bn-results').innerHTML = `<div class="tx-card-hdr"><b>${isFa() ? 'نتایج رتبه‌بندی پروتکل‌ها' : 'Ranked Protocol Results'}</b></div>` + (res.length ? `
-      <div class="tx-table-wrap"><table class="tx-table">
-        <thead><tr><th>#</th><th>Protocol</th><th>Score</th><th>Speed</th><th>Ping</th><th>Loss</th></tr></thead>
-        <tbody>${res.map(x => `<tr>
-          <td class="mono">${x.rank || '-'}</td>
-          <td><b>${esc(x.label)}</b></td>
-          <td class="mono"><span class="tx-pill ${x.ok ? 'ok' : 'bad'}">${x.ok ? (x.score || 0) : 'ERR'}</span></td>
-          <td class="mono">${Number(x.mbps || 0).toFixed(1)} Mbps</td>
-          <td class="mono">${Number(x.ping_ms || 0).toFixed(1)} ms</td>
-          <td class="mono">${Number(x.loss_pct || 0).toFixed(0)}%</td>
-        </tr>`).join('')}</tbody>
-      </table></div>` : `<div class="tx-sub">${esc(t('no_data'))}</div>`);
-  }
-  const hist = ((hs && (hs.runs || hs.history)) || []).map(h => {
-    let w = null;
-    try { const arr = JSON.parse(h.results_json || '[]'); w = (Array.isArray(arr) ? arr : []).filter(x => x && x.ok).sort((a, b) => (b.mbps || 0) - (a.mbps || 0))[0] || null; } catch (e) {}
-    return Object.assign({}, h, { winner_label: w ? (w.label + ' · ' + Number(w.mbps || 0).toFixed(1) + ' Mbps') : '' });
-  });
-  if ($('bn-history')) {
-    $('bn-history').innerHTML = `<div class="tx-card-hdr"><b>${isFa() ? 'تاریخچه تست‌ها' : 'Benchmark History'}</b><button type="button" class="tx-btn xs bad" onclick="clearBenchmarkHistoryUI()">🗑 ${isFa() ? 'پاک کردن' : 'Clear'}</button></div>` + (hist.slice(0, 6).map(h => `
-      <div class="tx-between" style="padding:6px 0; border-bottom:1px solid var(--border); font-size:0.76rem;">
-        <span>${esc(h.iran_name)} ⇄ ${esc(h.foreign_name)} (${esc(h.profile)})</span>
-        <span class="tx-pill sky">${esc(h.winner_label || '-')}</span>
-      </div>`).join('') || `<div class="tx-sub">${esc(t('no_data'))}</div>`);
+async function refreshBenchmarkLab(loadHistory = true) {
+  if (!TX.token || NET_UI._benchBusy) return;
+  NET_UI._benchBusy = true;
+  try {
+    const st = await api('api/tunnels/benchmark/status');
+    const j = (st && st.job) || {};
+    const running = !!j.running;
+    const res = j.results || [];
+    let pct = Number(j.percent) || 0;
+    if (running && pct < 6) pct = 6;
+    if (!running && res.length > 0 && pct === 0) pct = 100;
+    const fill = $('bn-prog-fill'), pctEl = $('bn-prog-pct'), lblEl = $('bn-prog'), goBtn = $('bn-go');
+    if (goBtn) goBtn.disabled = running;
+    if (fill) {
+      fill.style.width = Math.max(0, Math.min(100, pct)) + '%';
+      fill.className = 'tx-prog-fill ' + (running ? 'is-busy' : (res.length ? 'is-ok' : ''));
+    }
+    if (pctEl) {
+      pctEl.textContent = Math.max(0, Math.min(100, Math.round(pct))) + '%';
+      pctEl.className = 'tx-pill ' + (running ? 'sky' : (res.length ? 'ok' : '')) + ' mono';
+    }
+    if (lblEl) {
+      lblEl.textContent = running
+        ? (j.current || (isFa() ? 'در حال تست پروتکل‌ها...' : 'Running benchmark...'))
+        : (res.length ? (j.current || (isFa() ? '✔ تست کامل شد — نتایج آماده است' : '✔ Benchmark Completed')) : (j.current || (isFa() ? 'آماده برای شروع تست' : 'Ready')));
+      lblEl.style.color = running ? 'var(--accent)' : (res.length ? 'var(--ok)' : 'var(--muted)');
+    }
+    const justFinished = !running && !!NET_UI.benchPoll;
+    if (!running && NET_UI.benchPoll) { clearInterval(NET_UI.benchPoll); NET_UI.benchPoll = null; }
+    if ($('bn-results')) {
+      $('bn-results').innerHTML = `<div class="tx-card-hdr"><b>${isFa() ? 'نتایج رتبه‌بندی پروتکل‌ها' : 'Ranked Protocol Results'}</b></div>` + (res.length ? `
+        <div class="tx-table-wrap"><table class="tx-table">
+          <thead><tr><th>#</th><th>Protocol</th><th>Score</th><th>Speed</th><th>Ping</th><th>Loss</th></tr></thead>
+          <tbody>${res.map(x => `<tr>
+            <td class="mono">${x.rank || '-'}</td>
+            <td><b>${esc(x.label)}</b></td>
+            <td class="mono"><span class="tx-pill ${x.ok ? 'ok' : 'bad'}">${x.ok ? (x.score || 0) : 'ERR'}</span></td>
+            <td class="mono">${Number(x.mbps || 0).toFixed(1)} Mbps</td>
+            <td class="mono">${Number(x.ping_ms || 0).toFixed(1)} ms</td>
+            <td class="mono">${Number(x.loss_pct || 0).toFixed(0)}%</td>
+          </tr>`).join('')}</tbody>
+        </table></div>` : `<div class="tx-sub">${esc(t('no_data'))}</div>`);
+    }
+    if (loadHistory || justFinished) {
+      const hs = await api('api/tunnels/benchmark/history');
+      const hist = ((hs && (hs.runs || hs.history)) || []).map(h => {
+        let w = null;
+        try { const arr = JSON.parse(h.results_json || '[]'); w = (Array.isArray(arr) ? arr : []).filter(x => x && x.ok).sort((a, b) => (b.mbps || 0) - (a.mbps || 0))[0] || null; } catch (e) {}
+        return Object.assign({}, h, { winner_label: w ? (w.label + ' · ' + Number(w.mbps || 0).toFixed(1) + ' Mbps') : '' });
+      });
+      if ($('bn-history')) {
+        $('bn-history').innerHTML = `<div class="tx-card-hdr"><b>${isFa() ? 'تاریخچه تست‌ها' : 'Benchmark History'}</b><button type="button" class="tx-btn xs bad" onclick="clearBenchmarkHistoryUI()">🗑 ${isFa() ? 'پاک کردن' : 'Clear'}</button></div>` + (hist.slice(0, 6).map(h => `
+          <div class="tx-between" style="padding:6px 0; border-bottom:1px solid var(--border); font-size:0.76rem;">
+            <span>${esc(h.iran_name)} ⇄ ${esc(h.foreign_name)} (${esc(h.profile)})</span>
+            <span class="tx-pill sky">${esc(h.winner_label || '-')}</span>
+          </div>`).join('') || `<div class="tx-sub">${esc(t('no_data'))}</div>`);
+      }
+    }
+  } finally {
+    NET_UI._benchBusy = false;
   }
 }
 

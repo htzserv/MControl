@@ -719,7 +719,12 @@ async function switchUIMode(mode) {
 /* ── View Router ── */
 function goView(v) {
   if (v === 'topology') v = 'benchmark';
+  const prevView = TX.view;
   TX.view = v || 'dashboard';
+  if (prevView === 'benchmark' && TX.view !== 'benchmark' && typeof NET_UI !== 'undefined' && NET_UI.benchPoll) {
+    clearInterval(NET_UI.benchPoll);
+    NET_UI.benchPoll = null;
+  }
   ls.set('mc_test_view', TX.view);
   toggleMobRail(false);
   renderNav();
@@ -761,11 +766,10 @@ async function loadViewData(v) {
     await refreshCoreSnapshot(true);
   } else if (v === 'servers') {
     await Promise.all([fetchServers(), fetchServerGroups(), fetchTunnels()]);
-    fetchTunnelLivePings();
-    backgroundProbeServers();
+    fetchTunnelLivePings(false);
   } else if (v === 'tunnels') {
     await Promise.all([fetchServers(), fetchTunnels(), fetchSmartPolicies(), fetchHealer()]);
-    await fetchTunnelLivePings();
+    await fetchTunnelLivePings(false);
   } else if (v === 'benchmark') {
     if (typeof window.refreshBenchmarkWorkspace === 'function') await window.refreshBenchmarkWorkspace();
   } else if (v === 'monitors') {
@@ -788,13 +792,19 @@ async function loadViewData(v) {
 
 /* ── Core Data Loaders ── */
 async function fetchLocalStats() {
-  const r = await api('api/local/stats');
-  if (r && r.ok && r.stats) {
-    TX.localStats = r.stats;
-    TX.rxHist.push(Number(r.stats.net_rx_speed) || 0);
-    TX.txHist.push(Number(r.stats.net_tx_speed) || 0);
-    if (TX.rxHist.length > 24) TX.rxHist.shift();
-    if (TX.txHist.length > 24) TX.txHist.shift();
+  if (!TX.token || TX._localStatsBusy) return;
+  TX._localStatsBusy = true;
+  try {
+    const r = await api('api/local/stats');
+    if (r && r.ok && r.stats) {
+      TX.localStats = r.stats;
+      TX.rxHist.push(Number(r.stats.net_rx_speed) || 0);
+      TX.txHist.push(Number(r.stats.net_tx_speed) || 0);
+      if (TX.rxHist.length > 24) TX.rxHist.shift();
+      if (TX.txHist.length > 24) TX.txHist.shift();
+    }
+  } finally {
+    TX._localStatsBusy = false;
   }
 }
 
@@ -839,8 +849,9 @@ async function saveServerGroups() {
 async function fetchBinariesStatus(force) {
   if (!TX.token || !TX.servers.length) return;
   const r = await api('api/servers/binaries-status' + (force ? '?refresh=1' : ''), 'GET', undefined, 25000).catch(() => null);
-  if (r && r.ok && r.statuses) {
-    TX.binStatus = r.statuses;
+  const st = r && (r.statuses || r.servers);
+  if (r && r.ok && st) {
+    TX.binStatus = st;
     updateLiveViewOnly(['servers']);
   }
 }
@@ -856,7 +867,8 @@ async function fetchServers() {
 }
 
 async function syncServersQuiet() {
-  if (!TX.token) return;
+  if (!TX.token || document.hidden || TX._syncSrvBusy) return;
+  TX._syncSrvBusy = true;
   try {
     const r = await api('api/servers', 'GET', undefined, 8000);
     if (r && r.ok && Array.isArray(r.servers)) {
@@ -866,7 +878,9 @@ async function syncServersQuiet() {
       renderTopbarTelemetry();
       updateLiveViewOnly(['servers', 'dashboard']);
     }
-  } catch (e) {}
+  } catch (e) {} finally {
+    TX._syncSrvBusy = false;
+  }
 }
 
 async function backgroundProbeServers() {
@@ -901,25 +915,27 @@ async function fetchTunnels() {
 
 async function fetchTunnelLivePings(force) {
   if (!TX.token || !TX.tunnels.length) return;
-  if (TX.tunPingBusy && (Date.now() - TX.tunPingAt) < 16000) return;
+  const useForce = force === true;
+  if (!useForce && document.hidden) return;
+  if (TX.tunPingBusy && (Date.now() - TX.tunPingAt) < 45000) return;
   TX.tunPingBusy = true;
   TX.tunPingAt = Date.now();
   try {
-    // Phase 1: Instant cached snapshot (<10ms) if any active tunnel has no live ping yet
-    const hasMissing = TX.tunnels.some(tu => !TX.tunPings[String(tu.id)]);
-    if (hasMissing) {
-      api('api/tunnels/live-pings?cached=1', 'GET', undefined, 6000).then(cr => {
-        if (cr && cr.ok && cr.pings && Object.keys(cr.pings).length) {
-          TX.tunPings = Object.assign({}, TX.tunPings, cr.pings);
-          TX.lastTunPingAt = Date.now();
-          renderNav();
-          renderTopbarTelemetry();
-          updateLiveViewOnly(['tunnels', 'servers', 'dashboard'], true);
-        }
-      }).catch(() => {});
+    // Background polling uses backend's live-checker cache (<10ms, zero SSH storm).
+    // Full per-Iran live probe runs only when explicitly requested (force === true).
+    if (!useForce) {
+      const cr = await api('api/tunnels/live-pings?cached=1', 'GET', undefined, 8000).catch(() => null);
+      if (cr && cr.ok && cr.pings && Object.keys(cr.pings).length) {
+        TX.tunPings = Object.assign({}, TX.tunPings, cr.pings);
+        TX.lastTunPingAt = Date.now();
+        renderNav();
+        renderTopbarTelemetry();
+        updateLiveViewOnly(['tunnels', 'servers', 'dashboard'], true);
+      }
+      return;
     }
 
-    // Phase 2: Parallel live probing per Iran entry server (with force=1 so numbers ALWAYS tick fresh!)
+    // Explicit manual/post-action live probe per Iran entry server
     const byIran = new Map();
     TX.tunnels.forEach(tu => {
       const sid = +tu.iran_server_id || 0;
@@ -929,9 +945,8 @@ async function fetchTunnelLivePings(force) {
       }
     });
 
-    const useForce = force === true;
     if (byIran.size <= 1) {
-      const r = await api('api/tunnels/live-pings' + (useForce ? '?force=1' : ''), 'GET', undefined, 18000);
+      const r = await api('api/tunnels/live-pings?force=1', 'GET', undefined, 18000);
       if (r && r.ok && r.pings) {
         TX.tunPings = Object.assign({}, TX.tunPings, r.pings);
         TX.lastTunPingAt = Date.now();
@@ -941,7 +956,7 @@ async function fetchTunnelLivePings(force) {
       }
     } else {
       const tasks = Array.from(byIran.keys()).map(sid =>
-        api('api/tunnels/live-pings?server_id=' + encodeURIComponent(sid) + (useForce ? '&force=1' : ''), 'GET', undefined, 16000)
+        api('api/tunnels/live-pings?server_id=' + encodeURIComponent(sid) + '&force=1', 'GET', undefined, 16000)
           .then(r => {
             if (r && r.ok && r.pings) {
               TX.tunPings = Object.assign({}, TX.tunPings, r.pings);
@@ -1116,6 +1131,11 @@ function showLogin() {
       if (NET_UI[k]) { clearInterval(NET_UI[k]); NET_UI[k] = null; }
     });
   }
+  if (typeof OPS_UI !== 'undefined') {
+    if (OPS_UI.certPoll) { clearInterval(OPS_UI.certPoll); OPS_UI.certPoll = null; }
+    if (OPS_UI.termWS) { try { OPS_UI.termWS.close(); } catch (e) {} OPS_UI.termWS = null; }
+  }
+  if (typeof _mcUpdPoll !== 'undefined' && _mcUpdPoll) { clearInterval(_mcUpdPoll); _mcUpdPoll = null; }
   document.querySelectorAll('.tx-modal-bg, .tx-drawer').forEach(el => el.classList.remove('open', 'active'));
   TX.tunnels = [];
   TX.tunPings = {};
@@ -1215,7 +1235,7 @@ async function enterApp() {
     if (typeof window.fetchDomains === 'function') window.fetchDomains(true);
   }, 600);
 
-  // Calm, Zero-Flicker Live Loop (every 8s, in-place DOM updates only!)
+  // Calm, Zero-Flicker Live Loop (in-place DOM updates using cached endpoints, zero SSH storm!)
   let fastTick = 0;
   TX.timers.push(setInterval(() => {
     if (!TX.token || document.hidden) return;
@@ -1224,13 +1244,14 @@ async function enterApp() {
       fetchLocalStats().then(() => {
         if (TX.view === 'dashboard' && typeof window.patchDashboardLiveDOM === 'function') window.patchDashboardLiveDOM();
       });
-      fetchTunnelLivePings(false);
-      if (fastTick % 2 === 0) syncServersQuiet();
+      if (fastTick % 2 === 0) {
+        fetchTunnelLivePings(false);
+        syncServersQuiet();
+      }
     } else if (TX.view === 'tunnels') {
-      fetchTunnelLivePings(false);
+      if (fastTick % 2 === 0) fetchTunnelLivePings(false);
     } else if (TX.view === 'servers') {
       syncServersQuiet();
-      backgroundProbeServers();
     } else if (TX.view === 'monitors' && fastTick % 3 === 0) {
       if (typeof window.fetchMonitors === 'function') window.fetchMonitors(false);
     }
@@ -1238,14 +1259,14 @@ async function enterApp() {
 
   TX.timers.push(setInterval(() => {
     if (!TX.token || document.hidden) return;
-    backgroundProbeServers();
+    syncServersQuiet();
   }, 15000));
 
   TX.timers.push(setInterval(() => {
     if (!TX.token || document.hidden) return;
     fetchTunnels();
     fetchHealer();
-  }, 25000));
+  }, 30000));
 }
 
 

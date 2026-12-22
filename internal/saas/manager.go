@@ -45,6 +45,12 @@ type tenantInstance struct {
 	mux     *http.ServeMux
 }
 
+type tenantLoginRec struct {
+	fails int
+	until time.Time
+	last  time.Time
+}
+
 type Manager struct {
 	dataDir    string
 	activePort string
@@ -53,6 +59,9 @@ type Manager struct {
 
 	mu        sync.RWMutex
 	instances map[int64]*tenantInstance
+
+	loginLimMu sync.Mutex
+	loginLim   map[string]*tenantLoginRec
 }
 
 func NewManager(dataDir, activePort string, primary *api.Handler) (*Manager, error) {
@@ -65,10 +74,13 @@ func NewManager(dataDir, activePort string, primary *api.Handler) (*Manager, err
 		return nil, fmt.Errorf("open saas_master.db: %w", err)
 	}
 	sqlDB.SetMaxOpenConns(1)
+	sqlDB.SetMaxIdleConns(1)
+	sqlDB.SetConnMaxLifetime(0)
+	sqlDB.SetConnMaxIdleTime(0)
 	for _, p := range []string{
 		"PRAGMA journal_mode=WAL",
 		"PRAGMA synchronous=NORMAL",
-		"PRAGMA busy_timeout=5000",
+		"PRAGMA busy_timeout=10000",
 	} {
 		_, _ = sqlDB.Exec(p)
 	}
@@ -95,6 +107,7 @@ func NewManager(dataDir, activePort string, primary *api.Handler) (*Manager, err
 		primary:    primary,
 		masterDB:   sqlDB,
 		instances:  make(map[int64]*tenantInstance),
+		loginLim:   make(map[string]*tenantLoginRec),
 	}
 	// Boot daemons for active tenants lazily or at startup so Telegram/Monitor work immediately.
 	if list, err := m.ListTenants(false); err == nil {
@@ -157,6 +170,7 @@ func (m *Manager) getOrOpenTenant(id int64) (*tenantInstance, error) {
 	h.StartTelegramBot()
 	h.StartCloudflareAutoSync()
 	h.StartTunnelWatchdog()
+	h.StartTunnelLiveChecker()
 	h.StartOpsDaemon()
 	h.StartMonitorDaemon()
 	h.StartProMetricsDaemon()
@@ -164,6 +178,50 @@ func (m *Manager) getOrOpenTenant(id int64) (*tenantInstance, error) {
 	inst := &tenantInstance{store: store, handler: h, mux: mux}
 	m.instances[id] = inst
 	return inst, nil
+}
+
+func (m *Manager) stopTenant(id int64) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if inst, ok := m.instances[id]; ok {
+		inst.handler.Stop()
+		_ = inst.store.Close()
+		delete(m.instances, id)
+	}
+}
+
+func (m *Manager) readTenantCounts(id int64) (servers, tunnels, monitors int) {
+	m.mu.RLock()
+	inst := m.instances[id]
+	m.mu.RUnlock()
+	if inst != nil {
+		if srvs, err := inst.store.ListServers(); err == nil {
+			servers = len(srvs)
+		}
+		if tuns, err := inst.store.ListTunnels(); err == nil {
+			tunnels = len(tuns)
+		}
+		if mons, err := inst.store.ListMonitors(); err == nil {
+			monitors = len(mons)
+		}
+		return
+	}
+	dbPath := filepath.Join(m.tenantDir(id), "mcontrol.db")
+	if _, err := os.Stat(dbPath); err != nil {
+		return
+	}
+	ro, err := sql.Open("sqlite", dbPath)
+	if err != nil {
+		return
+	}
+	defer ro.Close()
+	ro.SetMaxOpenConns(1)
+	_, _ = ro.Exec("PRAGMA busy_timeout=3000;")
+	_, _ = ro.Exec("PRAGMA query_only=ON;")
+	_ = ro.QueryRow("SELECT COUNT(*) FROM servers").Scan(&servers)
+	_ = ro.QueryRow("SELECT COUNT(*) FROM tunnels").Scan(&tunnels)
+	_ = ro.QueryRow("SELECT COUNT(*) FROM monitors").Scan(&monitors)
+	return
 }
 
 // ── Tenant CRUD ──────────────────────────────────────────────────────────────
@@ -204,17 +262,7 @@ func (m *Manager) ListTenants(withCounts bool) ([]Tenant, error) {
 	}
 	if withCounts {
 		for i := range out {
-			if inst, err := m.getOrOpenTenant(out[i].ID); err == nil {
-				if srvs, err := inst.store.ListServers(); err == nil {
-					out[i].ServerCount = len(srvs)
-				}
-				if tuns, err := inst.store.ListTunnels(); err == nil {
-					out[i].TunnelCount = len(tuns)
-				}
-				if mons, err := inst.store.ListMonitors(); err == nil {
-					out[i].MonitorCount = len(mons)
-				}
-			}
+			out[i].ServerCount, out[i].TunnelCount, out[i].MonitorCount = m.readTenantCounts(out[i].ID)
 		}
 	}
 	return out, nil
@@ -310,23 +358,20 @@ func (m *Manager) UpdateTenant(id int64, active *bool, password string, maxServe
 			`UPDATE tenants SET active=?, pass_hash=?, max_servers=?, max_tunnels=?, max_monitors=?, expires_at=?, token_version=token_version+1 WHERE id=?`,
 			actInt, string(hash), cur.MaxServers, cur.MaxTunnels, cur.MaxMonitors, cur.ExpiresAt, id,
 		)
-		return err
+	} else {
+		_, err = m.masterDB.Exec(
+			`UPDATE tenants SET active=?, max_servers=?, max_tunnels=?, max_monitors=?, expires_at=? WHERE id=?`,
+			actInt, cur.MaxServers, cur.MaxTunnels, cur.MaxMonitors, cur.ExpiresAt, id,
+		)
 	}
-	_, err = m.masterDB.Exec(
-		`UPDATE tenants SET active=?, max_servers=?, max_tunnels=?, max_monitors=?, expires_at=? WHERE id=?`,
-		actInt, cur.MaxServers, cur.MaxTunnels, cur.MaxMonitors, cur.ExpiresAt, id,
-	)
+	if err == nil && (!cur.Active || (cur.ExpiresAt > 0 && cur.ExpiresAt <= time.Now().Unix())) {
+		m.stopTenant(id)
+	}
 	return err
 }
 
 func (m *Manager) DeleteTenant(id int64) error {
-	m.mu.Lock()
-	if inst, ok := m.instances[id]; ok {
-		inst.handler.Stop()
-		_ = inst.store.Close()
-		delete(m.instances, id)
-	}
-	m.mu.Unlock()
+	m.stopTenant(id)
 
 	if _, err := m.masterDB.Exec(`DELETE FROM tenants WHERE id = ?`, id); err != nil {
 		return err

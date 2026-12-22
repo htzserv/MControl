@@ -297,20 +297,28 @@ func Run(t Target, cmd string, dialTimeout, runTimeout time.Duration) Result {
 
 	done := make(chan error, 1)
 	go func() { done <- sess.Run(cmd) }()
+	timer := time.NewTimer(runTimeout)
+	defer timer.Stop()
 	select {
 	case err = <-done:
-	case <-time.After(runTimeout):
+	case <-timer.C:
 		err = errors.New("command timed out")
+		_ = sess.Signal(ssh.SIGKILL)
+		_ = client.Close()
+		select {
+		case <-done:
+		case <-time.After(2 * time.Second):
+		}
 	}
 	return Result{Output: strings.TrimSpace(out.String()), HostKey: fp, Err: err}
 }
 
 const probeScript = `
 s1=$(head -n1 /proc/stat 2>/dev/null)
-n1=$(awk '/:/ && !/lo:|docker|veth/{rx+=$2; tx+=$10} END{printf "%.0f %.0f", rx, tx}' /proc/net/dev 2>/dev/null)
+n1=$(awk '/:/ && !/lo:|docker|veth/{sub(/^[^:]*:/," "); rx+=$1; tx+=$9} END{printf "%.0f %.0f", rx, tx}' /proc/net/dev 2>/dev/null)
 sleep 0.6
 s2=$(head -n1 /proc/stat 2>/dev/null)
-n2=$(awk '/:/ && !/lo:|docker|veth/{rx+=$2; tx+=$10} END{printf "%.0f %.0f", rx, tx}' /proc/net/dev 2>/dev/null)
+n2=$(awk '/:/ && !/lo:|docker|veth/{sub(/^[^:]*:/," "); rx+=$1; tx+=$9} END{printf "%.0f %.0f", rx, tx}' /proc/net/dev 2>/dev/null)
 cpu=$(printf '%s\n%s\n' "$s1" "$s2" | awk 'NR==1{for(i=2;i<=8;i++)t1+=$i; i1=$5+$6} NR==2{for(i=2;i<=8;i++)t2+=$i; i2=$5+$6; d=t2-t1; if(d>0) printf "%.0f%%", (d-(i2-i1))*100/d}')
 [ -z "$cpu" ] && cpu="0%"
 ram=$(awk '/^MemTotal:/{t=$2} /^MemAvailable:/{a=$2} END{if(t>0) printf "%.0f%%", (t-a)*100/t}' /proc/meminfo 2>/dev/null)
@@ -704,6 +712,12 @@ func DiscoverOoklaServers(target, socksProxy string) []OoklaCandidate {
 		queries = []string{"Tehran", "Iran"}
 	}
 
+	var transportsToClose []*http.Transport
+	defer func() {
+		for _, tr := range transportsToClose {
+			tr.CloseIdleConnections()
+		}
+	}()
 	makeClient := func(px string) *http.Client {
 		tr := &http.Transport{
 			TLSClientConfig: &tls.Config{MinVersion: tls.VersionTLS12},
@@ -716,6 +730,7 @@ func DiscoverOoklaServers(target, socksProxy string) []OoklaCandidate {
 			d := &net.Dialer{Timeout: 2500 * time.Millisecond}
 			tr.DialContext = d.DialContext
 		}
+		transportsToClose = append(transportsToClose, tr)
 		return &http.Client{Transport: tr, Timeout: 3 * time.Second}
 	}
 
@@ -774,10 +789,14 @@ func DiscoverOoklaServers(target, socksProxy string) []OoklaCandidate {
 				if (t == "iran" && !isIr) || (t == "foreign" && isIr) {
 					continue
 				}
-				hostClean := strings.TrimSpace(it.Host)
-				hostClean = strings.ReplaceAll(hostClean, "'", "")
-				hostClean = strings.ReplaceAll(hostClean, "\"", "")
-				hostClean = strings.ReplaceAll(hostClean, " ", "")
+				rawHost := strings.TrimSpace(it.Host)
+				var hb strings.Builder
+				for _, ch := range rawHost {
+					if (ch >= 'a' && ch <= 'z') || (ch >= 'A' && ch <= 'Z') || (ch >= '0' && ch <= '9') || ch == '.' || ch == '-' || ch == ':' {
+						hb.WriteRune(ch)
+					}
+				}
+				hostClean := hb.String()
 				seen[idStr] = true
 				res = append(res, OoklaCandidate{ID: idStr, Host: hostClean})
 				if len(res) >= 8 {
@@ -829,7 +848,7 @@ mkdir -p "$XDG_CONFIG_HOME/ookla" 2>/dev/null || true
 
 TARGET="%s"
 NODE_ROLE="%s"
-MASTER_CANDS="%s"
+MASTER_CANDS=%s
 LAST_ERR=""
 
 SPD_BIN=$(command -v speedtest 2>/dev/null || true)
@@ -1122,7 +1141,7 @@ elif [ -n "$LAST_ERR" ]; then
 else
   echo "MC_SPD_ERR|No reachable ${TARGET} Ookla server"
 fi
-`, t, role, candStr)
+`, t, role, ShQuote(candStr))
 }
 
 func RunSpeedtest(t Target) SpeedResult {
@@ -1160,40 +1179,69 @@ func getAgentCertPin(host string, port int) string {
 }
 
 var (
-	veilCapMu   sync.RWMutex
-	veilNoHosts = map[string]time.Time{}
+	veilCapMu      sync.RWMutex
+	veilNoHosts    = map[string]time.Time{}
+	peerPoolMu     sync.Mutex
+	peerTransports = map[string]*http.Transport{}
 )
 
-func peerClient(timeout time.Duration, socksProxy, expectedFP, veilPeerCode string) *http.Client {
+func getPeerTransport(socksProxy, expectedFP, veilPeerCode string) *http.Transport {
+	key := socksProxy + "|" + expectedFP + "|" + veilPeerCode
+	peerPoolMu.Lock()
+	if tr, ok := peerTransports[key]; ok {
+		peerPoolMu.Unlock()
+		return tr
+	}
+	if len(peerTransports) > 128 {
+		for k, old := range peerTransports {
+			old.CloseIdleConnections()
+			delete(peerTransports, k)
+		}
+	}
 	tlsCfg := &tls.Config{InsecureSkipVerify: true}
 	if expectedFP != "" {
+		fp := expectedFP
 		tlsCfg.VerifyPeerCertificate = func(rawCerts [][]byte, _ [][]*x509.Certificate) error {
 			if len(rawCerts) == 0 {
 				return errors.New("agent presented no TLS certificate")
 			}
 			sum := sha256.Sum256(rawCerts[0])
 			got := hex.EncodeToString(sum[:])
-			if !strings.EqualFold(got, expectedFP) {
+			if !strings.EqualFold(got, fp) {
 				return errors.New("agent TLS certificate pin mismatch")
 			}
 			return nil
 		}
 	}
-	tr := &http.Transport{TLSClientConfig: tlsCfg, DisableKeepAlives: true}
+	px := socksProxy
 	baseDial := func(ctx context.Context, network, addr string) (net.Conn, error) {
-		if socksProxy != "" {
-			return dialViaSOCKS5(socksProxy, addr, timeout)
+		dl := 8 * time.Second
+		if deadline, ok := ctx.Deadline(); ok {
+			if rem := time.Until(deadline); rem > 0 && rem < dl {
+				dl = rem
+			}
 		}
-		d := &net.Dialer{Timeout: timeout}
+		if px != "" {
+			return dialViaSOCKS5(px, addr, dl)
+		}
+		d := &net.Dialer{Timeout: dl, KeepAlive: 30 * time.Second}
 		return d.DialContext(ctx, network, addr)
 	}
+	tr := &http.Transport{
+		TLSClientConfig:     tlsCfg,
+		MaxIdleConns:        64,
+		MaxIdleConnsPerHost: 4,
+		IdleConnTimeout:     60 * time.Second,
+		TLSHandshakeTimeout: 8 * time.Second,
+	}
 	if veilPeerCode != "" {
+		vcCode := veilPeerCode
 		tr.DialTLSContext = func(ctx context.Context, network, addr string) (net.Conn, error) {
 			raw, err := baseDial(ctx, network, addr)
 			if err != nil {
 				return nil, err
 			}
-			vc, err := WrapClientVeil(raw, veilPeerCode)
+			vc, err := WrapClientVeil(raw, vcCode)
 			if err != nil {
 				raw.Close()
 				return nil, err
@@ -1205,10 +1253,44 @@ func peerClient(timeout time.Duration, socksProxy, expectedFP, veilPeerCode stri
 			}
 			return tc, nil
 		}
-	} else if socksProxy != "" {
+	} else {
 		tr.DialContext = baseDial
 	}
-	return &http.Client{Timeout: timeout, Transport: tr}
+	peerTransports[key] = tr
+	peerPoolMu.Unlock()
+	return tr
+}
+
+func peerClient(timeout time.Duration, socksProxy, expectedFP, veilPeerCode string) *http.Client {
+	return &http.Client{
+		Timeout:   timeout,
+		Transport: getPeerTransport(socksProxy, expectedFP, veilPeerCode),
+	}
+}
+
+func isPeerTimeoutErr(err error) bool {
+	if err == nil {
+		return false
+	}
+	if errors.Is(err, context.DeadlineExceeded) {
+		return true
+	}
+	var ne net.Error
+	if errors.As(err, &ne) && ne.Timeout() {
+		return true
+	}
+	es := strings.ToLower(err.Error())
+	return strings.Contains(es, "timeout") || strings.Contains(es, "deadline exceeded")
+}
+
+func isPlainHTTPFallbackErr(err error) bool {
+	if err == nil {
+		return false
+	}
+	es := strings.ToLower(err.Error())
+	return strings.Contains(es, "http response to https client") ||
+		strings.Contains(es, "first record does not look like a tls handshake") ||
+		strings.Contains(es, "oversized record")
 }
 
 func peerRequest(method, host string, agentPort int, path, peerCode string, body []byte, timeout time.Duration, socksProxy ...string) (*http.Response, error) {
@@ -1221,6 +1303,8 @@ func peerRequest(method, host string, agentPort int, path, peerCode string, body
 	}
 	hostPort := net.JoinHostPort(host, strconv.Itoa(agentPort))
 	pin := getAgentCertPin(host, agentPort)
+	ctx, cancel := context.WithTimeout(context.Background(), timeout)
+	defer cancel()
 
 	doReq := func(cl *http.Client, scheme string) (*http.Response, error) {
 		u := fmt.Sprintf("%s://%s%s", scheme, hostPort, path)
@@ -1228,7 +1312,7 @@ func peerRequest(method, host string, agentPort int, path, peerCode string, body
 		if body != nil {
 			rdr = bytes.NewReader(body)
 		}
-		req, err := http.NewRequest(method, u, rdr)
+		req, err := http.NewRequestWithContext(ctx, method, u, rdr)
 		if err != nil {
 			return nil, err
 		}
@@ -1249,33 +1333,36 @@ func peerRequest(method, host string, agentPort int, path, peerCode string, body
 		if err == nil {
 			return resp, nil
 		}
-		if strings.Contains(err.Error(), "pin mismatch") {
+		if strings.Contains(err.Error(), "pin mismatch") || isPeerTimeoutErr(err) {
 			return nil, err
 		}
 	}
 
 	client := peerClient(timeout, px, pin, "")
-	schemes := []string{"https"}
-	if pin == "" {
-		schemes = append(schemes, "http")
-	}
-	var lastErr error
-	for _, scheme := range schemes {
-		resp, err := doReq(client, scheme)
-		if err == nil {
-			if triedVeil && scheme == "https" {
-				veilCapMu.Lock()
-				veilNoHosts[hostPort] = time.Now()
-				veilCapMu.Unlock()
+	resp, err := doReq(client, "https")
+	if err == nil {
+		if triedVeil {
+			veilCapMu.Lock()
+			if len(veilNoHosts) > 256 {
+				now := time.Now()
+				for k, t := range veilNoHosts {
+					if now.Sub(t) >= 5*time.Minute {
+						delete(veilNoHosts, k)
+					}
+				}
 			}
-			return resp, nil
+			veilNoHosts[hostPort] = time.Now()
+			veilCapMu.Unlock()
 		}
-		lastErr = err
-		if strings.Contains(err.Error(), "pin mismatch") {
-			return nil, err
-		}
+		return resp, nil
 	}
-	return nil, lastErr
+	if strings.Contains(err.Error(), "pin mismatch") || isPeerTimeoutErr(err) {
+		return nil, err
+	}
+	if pin == "" && isPlainHTTPFallbackErr(err) {
+		return doReq(client, "http")
+	}
+	return nil, err
 }
 
 func ProbePeer(host string, agentPort int, peerCode string, socksProxy ...string) ProbeResult {
@@ -1291,12 +1378,15 @@ func ProbePeer(host string, agentPort int, peerCode string, socksProxy ...string
 		}
 		return ProbeResult{Online: false, CPU: "---", RAM: "---", Uptime: "---", Error: reason}
 	}
-	defer resp.Body.Close()
+	defer func() {
+		_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 4096))
+		resp.Body.Close()
+	}()
 	if resp.StatusCode != http.StatusOK {
 		return ProbeResult{Online: false, CPU: "---", RAM: "---", Uptime: "---", Error: fmt.Sprintf("agent HTTP %d", resp.StatusCode)}
 	}
 	var pr ProbeResult
-	if err := json.NewDecoder(resp.Body).Decode(&pr); err != nil {
+	if err := json.NewDecoder(io.LimitReader(resp.Body, 512*1024)).Decode(&pr); err != nil {
 		return ProbeResult{Online: false, CPU: "---", RAM: "---", Uptime: "---", Error: "invalid agent JSON"}
 	}
 	if resp.TLS != nil && len(resp.TLS.PeerCertificates) > 0 {
@@ -1313,9 +1403,12 @@ func RunPeerSpeedtest(host string, agentPort int, peerCode string) SpeedResult {
 	if err != nil {
 		return SpeedResult{Error: "peer agent unreachable"}
 	}
-	defer resp.Body.Close()
+	defer func() {
+		_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 4096))
+		resp.Body.Close()
+	}()
 	var sr SpeedResult
-	if err := json.NewDecoder(resp.Body).Decode(&sr); err != nil {
+	if err := json.NewDecoder(io.LimitReader(resp.Body, 512*1024)).Decode(&sr); err != nil {
 		return SpeedResult{Error: "invalid speedtest response"}
 	}
 	return sr
@@ -1327,7 +1420,10 @@ func PeerExec(host string, agentPort int, peerCode, command string, timeout time
 	if err != nil {
 		return Result{Err: fmt.Errorf("peer exec failed: %w", err)}
 	}
-	defer resp.Body.Close()
+	defer func() {
+		_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 4096))
+		resp.Body.Close()
+	}()
 	if resp.StatusCode != http.StatusOK {
 		return Result{Err: fmt.Errorf("peer agent returned HTTP %d (update agent to v2)", resp.StatusCode)}
 	}
@@ -1336,7 +1432,7 @@ func PeerExec(host string, agentPort int, peerCode, command string, timeout time
 		Exit   int    `json:"exit"`
 		Error  string `json:"error"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&out); err != nil {
+	if err := json.NewDecoder(io.LimitReader(resp.Body, 512*1024)).Decode(&out); err != nil {
 		return Result{Err: errors.New("invalid agent exec response")}
 	}
 	if out.Error != "" {
@@ -1756,7 +1852,8 @@ cat <<SVCEOF > /etc/systemd/system/%s
 Description=MControl Peer Agent v3 (TLS · Multi-Master IP Sync · Port %d)
 After=network-online.target
 Wants=network-online.target
-StartLimitIntervalSec=0
+StartLimitIntervalSec=60
+StartLimitBurst=10
 
 [Service]
 Type=simple
@@ -1764,6 +1861,12 @@ Environment="MC_MASTER_IP=%s"
 Environment="MC_MASTER_URL=%s"
 Environment="MC_PEER=${EFFECTIVE_CODE}"
 Environment="MC_PORT=%d"
+Environment="GOMEMLIMIT=48MiB"
+Environment="GOGC=40"
+LimitNOFILE=16384
+MemoryHigh=64M
+MemoryMax=96M
+TasksMax=128
 ExecStartPre=-/bin/bash -c 'P=${MC_PORT:-2054}; if command -v ufw >/dev/null 2>&1 && ufw status 2>/dev/null | grep -qi active; then ufw allow ${P}/tcp >/dev/null 2>&1 || true; elif command -v firewall-cmd >/dev/null 2>&1 && systemctl is-active --quiet firewalld 2>/dev/null; then firewall-cmd --add-port=${P}/tcp >/dev/null 2>&1 || true; elif command -v iptables >/dev/null 2>&1; then iptables -C INPUT -p tcp --dport ${P} -j ACCEPT 2>/dev/null || iptables -I INPUT -p tcp --dport ${P} -j ACCEPT 2>/dev/null || true; fi'
 ExecStart=__AGENT_EXEC__
 Restart=always
@@ -1776,21 +1879,26 @@ ARCH=$(uname -m 2>/dev/null || echo x86_64)
 case "$ARCH" in aarch64|arm64) ARCH="arm64" ;; *) ARCH="amd64" ;; esac
 MASTER_DIST=%s
 FALLBACK_DIST=%s
+is_elf_bin() {
+  [ -s "$1" ] || return 1
+  od -An -tx1 -N4 "$1" 2>/dev/null | tr -d ' \n' | grep -q '^7f454c46'
+}
 fetch_agent_bin() {
   command -v curl >/dev/null 2>&1 || return 1
+  local tmp="/usr/local/bin/.mcontrol-agent.dl.$$"
   if [ -n "$MASTER_DIST" ]; then
-    if curl -kfsSL --connect-timeout 3 --max-time 10 "${MASTER_DIST}/mcontrol-agent-linux-${ARCH}" -o /usr/local/bin/mcontrol-agent.dl 2>/dev/null && [ -s /usr/local/bin/mcontrol-agent.dl ]; then
-      chmod 755 /usr/local/bin/mcontrol-agent.dl && mv -f /usr/local/bin/mcontrol-agent.dl /usr/local/bin/mcontrol-agent
+    if curl -kfsSL --connect-timeout 3 --max-time 10 "${MASTER_DIST}/mcontrol-agent-linux-${ARCH}" -o "$tmp" 2>/dev/null && is_elf_bin "$tmp"; then
+      chmod 755 "$tmp" && mv -f "$tmp" /usr/local/bin/mcontrol-agent
       return 0
     fi
-    rm -f /usr/local/bin/mcontrol-agent.dl 2>/dev/null || true
+    rm -f "$tmp" 2>/dev/null || true
   fi
   if [ -n "$FALLBACK_DIST" ]; then
-    if curl -fsSL --connect-timeout 4 --max-time 12 "${FALLBACK_DIST}/mcontrol-agent-linux-${ARCH}" -o /usr/local/bin/mcontrol-agent.dl 2>/dev/null && [ -s /usr/local/bin/mcontrol-agent.dl ]; then
-      chmod 755 /usr/local/bin/mcontrol-agent.dl && mv -f /usr/local/bin/mcontrol-agent.dl /usr/local/bin/mcontrol-agent
+    if curl -fsSL --connect-timeout 4 --max-time 12 "${FALLBACK_DIST}/mcontrol-agent-linux-${ARCH}" -o "$tmp" 2>/dev/null && is_elf_bin "$tmp"; then
+      chmod 755 "$tmp" && mv -f "$tmp" /usr/local/bin/mcontrol-agent
       return 0
     fi
-    rm -f /usr/local/bin/mcontrol-agent.dl 2>/dev/null || true
+    rm -f "$tmp" 2>/dev/null || true
   fi
   return 1
 }
@@ -1817,16 +1925,17 @@ done
 # Upgrade to static Go binary silently in background (Master cache first, then mirror/github)
 if [ ! -x /usr/local/bin/mcontrol-agent ] && command -v curl >/dev/null 2>&1; then
   nohup bash -c '
-    MD='"$MASTER_DIST"'; FD='"$FALLBACK_DIST"'; A='"$ARCH"'; S='"$SVC_NAME"'
+    MD='"$MASTER_DIST"'; FD='"$FALLBACK_DIST"'; A='"$ARCH"'; S='"$SVC_NAME"'; TMP="/usr/local/bin/.mcontrol-agent.dl.$$"
+    is_elf() { [ -s "$1" ] && od -An -tx1 -N4 "$1" 2>/dev/null | tr -d " \n" | grep -q "^7f454c46"; }
     ok=0
-    if [ -n "$MD" ] && curl -kfsSL --connect-timeout 3 --max-time 12 "${MD}/mcontrol-agent-linux-${A}" -o /usr/local/bin/mcontrol-agent.dl 2>/dev/null && [ -s /usr/local/bin/mcontrol-agent.dl ]; then ok=1; fi
-    if [ "$ok" = "0" ] && [ -n "$FD" ] && curl -fsSL --connect-timeout 4 --max-time 15 "${FD}/mcontrol-agent-linux-${A}" -o /usr/local/bin/mcontrol-agent.dl 2>/dev/null && [ -s /usr/local/bin/mcontrol-agent.dl ]; then ok=1; fi
+    if [ -n "$MD" ] && curl -kfsSL --connect-timeout 3 --max-time 12 "${MD}/mcontrol-agent-linux-${A}" -o "$TMP" 2>/dev/null && is_elf "$TMP"; then ok=1; fi
+    if [ "$ok" = "0" ] && [ -n "$FD" ] && curl -fsSL --connect-timeout 4 --max-time 15 "${FD}/mcontrol-agent-linux-${A}" -o "$TMP" 2>/dev/null && is_elf "$TMP"; then ok=1; fi
     if [ "$ok" = "1" ]; then
-      chmod 755 /usr/local/bin/mcontrol-agent.dl && mv -f /usr/local/bin/mcontrol-agent.dl /usr/local/bin/mcontrol-agent
+      chmod 755 "$TMP" && mv -f "$TMP" /usr/local/bin/mcontrol-agent
       sed -i "s|^ExecStart=.*|ExecStart=/usr/local/bin/mcontrol-agent|" "/etc/systemd/system/${S}"
       systemctl daemon-reload && systemctl restart "${S}"
     else
-      rm -f /usr/local/bin/mcontrol-agent.dl 2>/dev/null || true
+      rm -f "$TMP" 2>/dev/null || true
     fi
   ' >/dev/null 2>&1 &
 fi

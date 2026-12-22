@@ -624,27 +624,35 @@ async function startCertIssue() {
   const r = await api('api/cloudflare/cert/issue', 'POST', { domain: dom, challenge: $('cr-m').value });
   if (!r || !r.ok) { if ($('cr-st')) $('cr-st').textContent = (r && r.error) || 'Failed'; $('cr-go').disabled = false; return; }
   if (OPS_UI.certPoll) clearInterval(OPS_UI.certPoll);
+  OPS_UI._certPollBusy = false;
   OPS_UI.certPoll = setInterval(async () => {
-    const st = await api('api/cloudflare/cert/status');
-    const j = st && st.job;
-    if (!j) return;
-    if ($('cr-st')) {
-      $('cr-st').textContent = (j.log || (j.running ? 'Running...' : 'Done')) + (j.error ? '\n[error] ' + j.error : '');
-      $('cr-st').scrollTop = $('cr-st').scrollHeight;
-    }
-    if (!j.running) {
-      clearInterval(OPS_UI.certPoll);
-      OPS_UI.certPoll = null;
-      if ($('cr-go')) $('cr-go').disabled = false;
-      if (j.done && j.ok) {
-        const finalDom = j.domain || dom;
-        if ($('cr-dom') && j.domain) $('cr-dom').value = j.domain;
-        if ($('cr-dl')) $('cr-dl').classList.remove('hidden');
-        toast((isFa() ? '✔ گواهی صادر شد و در استوریج باکس (cert/' : '✔ SSL issued & saved to Storage Box (cert/') + finalDom + ')', 'ok');
-        downloadIssuedCertZip(finalDom);
-      } else {
-        toast(j.error || 'SSL issuance failed', 'bad');
+    if (!TX.token) { clearInterval(OPS_UI.certPoll); OPS_UI.certPoll = null; return; }
+    if (OPS_UI._certPollBusy) return;
+    OPS_UI._certPollBusy = true;
+    try {
+      const st = await api('api/cloudflare/cert/status');
+      const j = st && st.job;
+      if (!j) return;
+      if ($('cr-st')) {
+        $('cr-st').textContent = (j.log || (j.running ? 'Running...' : 'Done')) + (j.error ? '\n[error] ' + j.error : '');
+        $('cr-st').scrollTop = $('cr-st').scrollHeight;
       }
+      if (!j.running) {
+        clearInterval(OPS_UI.certPoll);
+        OPS_UI.certPoll = null;
+        if ($('cr-go')) $('cr-go').disabled = false;
+        if (j.done && j.ok) {
+          const finalDom = j.domain || dom;
+          if ($('cr-dom') && j.domain) $('cr-dom').value = j.domain;
+          if ($('cr-dl')) $('cr-dl').classList.remove('hidden');
+          toast((isFa() ? '✔ گواهی صادر شد و در استوریج باکس (cert/' : '✔ SSL issued & saved to Storage Box (cert/') + finalDom + ')', 'ok');
+          downloadIssuedCertZip(finalDom);
+        } else {
+          toast(j.error || 'SSL issuance failed', 'bad');
+        }
+      }
+    } finally {
+      OPS_UI._certPollBusy = false;
     }
   }, 1500);
 }

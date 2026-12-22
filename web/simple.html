@@ -2140,6 +2140,8 @@ function waStopTimers() {
   _timers = [];
   if (_benchPoll) { clearInterval(_benchPoll); _benchPoll = null; }
   if (_smartPoll) { clearInterval(_smartPoll); _smartPoll = null; }
+  if (typeof _certPoll !== 'undefined' && _certPoll) { clearInterval(_certPoll); _certPoll = null; }
+  if (typeof _waTunConfirm !== 'undefined' && _waTunConfirm && _waTunConfirm.timer) { clearInterval(_waTunConfirm.timer); _waTunConfirm.timer = null; }
 }
 function waEnterApp() {
   $('wa-login').classList.remove('open');
@@ -2147,25 +2149,25 @@ function waEnterApp() {
   waStopTimers();
   waLoadPanelMeta();
   waGo('overview');
-  // 1. Live Master Hardware Stats (every 2.5s on Overview, with 1.2s warm-up delta)
+  // 1. Live Master Hardware Stats (every 3s on Overview, with 1.2s warm-up delta)
   _timers.push(setInterval(() => {
     if (!token || document.hidden) return;
     if (curView === 'overview') waLoadLocalStats();
-  }, 2500));
+  }, 3000));
   setTimeout(() => { if (token && curView === 'overview') waLoadLocalStats(); }, 1200);
-  // 2. Live Tunnel Pings & Traffic Cards (every 4s on Overview & Tunnels)
+  // 2. Cached Tunnel Pings & Traffic Cards (every 8s on Overview & Tunnels)
   _timers.push(setInterval(() => {
     if (!token || document.hidden) return;
-    if (curView === 'overview') { waRefreshTunnelPings().then(waRenderOverviewTunnels); }
-    else if (curView === 'tunnels') waRefreshTunnelPings();
-  }, 4000));
-  // 3. Live Server / Monitor / Outbound Cards (every 5s on active view)
+    if (curView === 'overview') { waRefreshTunnelPings(true).then(waRenderOverviewTunnels); }
+    else if (curView === 'tunnels') waRefreshTunnelPings(true);
+  }, 8000));
+  // 3. Live Server / Monitor Cards (every 8s on active view; outbound loaded on enter/view switch)
   _timers.push(setInterval(() => {
     if (!token || document.hidden) return;
-    if (curView === 'overview') { waLoadServers(); waLoadMonitors(); waLoadOutbound(); }
+    if (curView === 'overview') { waLoadServers(); waLoadMonitors(); }
     else if (curView === 'servers') waLoadServers();
     else if (curView === 'monitors') waLoadMonitors();
-  }, 5000));
+  }, 8000));
 }
 
 async function waLoadPanelMeta() {
@@ -2231,8 +2233,8 @@ async function waLoadLocalStats() {
 document.addEventListener('visibilitychange', () => {
   if (!document.hidden) {
     syncDeviceAccent();
-    if (token && curView === 'overview') { waLoadLocalStats(); waRefreshTunnelPings(); }
-    else if (token && curView === 'tunnels') waRefreshTunnelPings();
+    if (token && curView === 'overview') { waLoadLocalStats(); waRefreshTunnelPings(true); }
+    else if (token && curView === 'tunnels') waRefreshTunnelPings(true);
     else if (token && curView === 'servers') waLoadServers();
   }
 });
@@ -2269,14 +2271,21 @@ function waSetSrvFilter(f) {
   document.querySelectorAll('#srv-filter-chips .wa-chip').forEach(c => c.classList.toggle('active', c.getAttribute('data-sf') === f));
   waRenderServers();
 }
+let _waSrvBusy = false;
 async function waLoadServers() {
-  const r = await api('api/servers');
-  if (!r || !r.ok) return;
-  SERVERS = r.servers || [];
-  const onCnt = SERVERS.filter(s => s.status === 'online').length;
-  if ($('ov-srv-val')) $('ov-srv-val').textContent = `${onCnt} / ${SERVERS.length}`;
-  if ($('bt-cnt-srv')) $('bt-cnt-srv').textContent = String(SERVERS.length);
-  waRenderServers();
+  if (!token || _waSrvBusy) return;
+  _waSrvBusy = true;
+  try {
+    const r = await api('api/servers');
+    if (!r || !r.ok) return;
+    SERVERS = r.servers || [];
+    const onCnt = SERVERS.filter(s => s.status === 'online').length;
+    if ($('ov-srv-val')) $('ov-srv-val').textContent = `${onCnt} / ${SERVERS.length}`;
+    if ($('bt-cnt-srv')) $('bt-cnt-srv').textContent = String(SERVERS.length);
+    waRenderServers();
+  } finally {
+    _waSrvBusy = false;
+  }
 }
 function waRenderServers() {
   const box = $('srv-list');
@@ -2509,11 +2518,12 @@ async function waLoadTunnels() {
   waRenderServers();
 }
 let _waPingBusy = false;
-async function waRefreshTunnelPings() {
+async function waRefreshTunnelPings(useCached) {
   if (!token || !TUNNELS.length || _waPingBusy) return;
   _waPingBusy = true;
   try {
-    const r = await api('api/tunnels/live-pings?_t=' + Date.now(), 'GET', undefined, 10000);
+    const url = useCached ? ('api/tunnels/live-pings?cached=1&_t=' + Date.now()) : ('api/tunnels/live-pings?_t=' + Date.now());
+    const r = await api(url, 'GET', undefined, 10000);
     if (!token || (r && r.unauthorized)) return;
     if (r && r.ok && r.pings) {
       TUN_PINGS = r.pings;
@@ -3217,21 +3227,28 @@ async function waLoadBenchmarkHistory() {
 }
 
 /* ── Drawer: Uptime & Monitors ── */
+let _waMonBusy = false;
 async function waLoadMonitors() {
-  const [rm, ri] = await Promise.all([api('api/monitors'), api('api/monitors/incidents')]);
-  if (rm && rm.ok) {
-    MONITORS = rm.monitors || [];
-    const up = rm.up || 0, tot = rm.total || MONITORS.length;
-    if ($('ov-mon-val')) $('ov-mon-val').textContent = `${up} / ${tot}`;
-    if ($('dr-cnt-mon')) $('dr-cnt-mon').textContent = String(tot);
-    if ($('bt-cnt-mon')) $('bt-cnt-mon').textContent = String(tot);
-    waRenderMonitors();
-  }
-  if (ri && ri.ok && $('mon-inc-list')) {
-    const incs = (ri.incidents || []).slice(0, 8);
-    $('mon-inc-list').innerHTML = incs.length
-      ? incs.map(i => `<div style="padding:6px 0; border-bottom:1px solid var(--border);"><span class="wa-dot ${i.kind === 'up' ? 'on' : 'off'}" style="display:inline-block;margin-inline-end:6px;"></span><b>${esc(i.monitor_name)}</b> — ${esc(i.message)}</div>`).join('')
-      : (lang === 'fa' ? 'رویدادی ثبت نشده است.' : 'No incidents yet.');
+  if (!token || _waMonBusy) return;
+  _waMonBusy = true;
+  try {
+    const [rm, ri] = await Promise.all([api('api/monitors'), api('api/monitors/incidents')]);
+    if (rm && rm.ok) {
+      MONITORS = rm.monitors || [];
+      const up = rm.up || 0, tot = rm.total || MONITORS.length;
+      if ($('ov-mon-val')) $('ov-mon-val').textContent = `${up} / ${tot}`;
+      if ($('dr-cnt-mon')) $('dr-cnt-mon').textContent = String(tot);
+      if ($('bt-cnt-mon')) $('bt-cnt-mon').textContent = String(tot);
+      waRenderMonitors();
+    }
+    if (ri && ri.ok && $('mon-inc-list')) {
+      const incs = (ri.incidents || []).slice(0, 8);
+      $('mon-inc-list').innerHTML = incs.length
+        ? incs.map(i => `<div style="padding:6px 0; border-bottom:1px solid var(--border);"><span class="wa-dot ${i.kind === 'up' ? 'on' : 'off'}" style="display:inline-block;margin-inline-end:6px;"></span><b>${esc(i.monitor_name)}</b> — ${esc(i.message)}</div>`).join('')
+        : (lang === 'fa' ? 'رویدادی ثبت نشده است.' : 'No incidents yet.');
+    }
+  } finally {
+    _waMonBusy = false;
   }
 }
 function waRenderMonitors() {
@@ -3367,28 +3384,35 @@ function waSwitchObSub(sub) {
   $('wob-t-set').classList.toggle('active', isSet);
   $('wob-t-con').classList.toggle('active', !isSet);
 }
+let _waObBusy = false;
 async function waLoadOutbound() {
-  const r = await api('api/outbound/status');
-  if (!r || !r.ok) return;
-  OB_CFG = r.config || OB_CFG;
-  if (!Array.isArray(OB_CFG.nodes)) OB_CFG.nodes = [];
-  if (!Array.isArray(OB_CFG.subs)) OB_CFG.subs = [];
-  OB_RUN = !!r.running;
-  const stTxt = OB_RUN ? 'ACTIVE' : 'STOPPED';
-  if ($('wob-badge')) { $('wob-badge').textContent = stTxt; $('wob-badge').className = 'wa-pill mono ' + (OB_RUN ? 'ok' : 'bad'); }
-  if ($('dr-ob-st')) { $('dr-ob-st').textContent = OB_RUN ? 'ON' : 'OFF'; $('dr-ob-st').className = 'wa-pill mono ' + (OB_RUN ? 'ok' : ''); }
-  if ($('ov-ob-val')) { $('ov-ob-val').textContent = OB_RUN ? 'ACTIVE' : 'OFF'; $('ov-ob-val').style.color = OB_RUN ? 'var(--green)' : 'var(--muted)'; }
-  if ($('wob-core-ver')) $('wob-core-ver').textContent = r.xray_installed ? ('Xray ' + (r.xray_version || '')) : (lang === 'fa' ? 'نصب نشده' : 'Not Installed');
-  if ($('wob-gh')) $('wob-gh').checked = OB_CFG.use_github !== false;
-  if ($('wob-tg')) $('wob-tg').checked = OB_CFG.use_telegram !== false;
-  if ($('wob-fr')) $('wob-fr').checked = !!OB_CFG.use_foreign;
-  if ($('wob-cf')) $('wob-cf').checked = !!OB_CFG.use_cloudflare;
-  if ($('wob-dc')) $('wob-dc').checked = !!OB_CFG.use_datacenter;
-  if ($('wob-geo')) $('wob-geo').checked = !!OB_CFG.use_geoip;
-  const cur = OB_CFG.nodes.find(n => n.id === OB_CFG.active_node_id) || null;
-  if ($('wob-act-name')) $('wob-act-name').textContent = cur ? cur.name : (lang === 'fa' ? 'کانفیگ انتخاب نشده' : 'No Active Config');
-  if ($('wob-act-addr')) $('wob-act-addr').textContent = cur ? ((cur.address || '') + ' • 127.0.0.1:10808') : '127.0.0.1:10808';
-  waRenderOutboundList();
+  if (!token || _waObBusy) return;
+  _waObBusy = true;
+  try {
+    const r = await api('api/outbound/status');
+    if (!r || !r.ok) return;
+    OB_CFG = r.config || OB_CFG;
+    if (!Array.isArray(OB_CFG.nodes)) OB_CFG.nodes = [];
+    if (!Array.isArray(OB_CFG.subs)) OB_CFG.subs = [];
+    OB_RUN = !!r.running;
+    const stTxt = OB_RUN ? 'ACTIVE' : 'STOPPED';
+    if ($('wob-badge')) { $('wob-badge').textContent = stTxt; $('wob-badge').className = 'wa-pill mono ' + (OB_RUN ? 'ok' : 'bad'); }
+    if ($('dr-ob-st')) { $('dr-ob-st').textContent = OB_RUN ? 'ON' : 'OFF'; $('dr-ob-st').className = 'wa-pill mono ' + (OB_RUN ? 'ok' : ''); }
+    if ($('ov-ob-val')) { $('ov-ob-val').textContent = OB_RUN ? 'ACTIVE' : 'OFF'; $('ov-ob-val').style.color = OB_RUN ? 'var(--green)' : 'var(--muted)'; }
+    if ($('wob-core-ver')) $('wob-core-ver').textContent = r.xray_installed ? ('Xray ' + (r.xray_version || '')) : (lang === 'fa' ? 'نصب نشده' : 'Not Installed');
+    if ($('wob-gh')) $('wob-gh').checked = OB_CFG.use_github !== false;
+    if ($('wob-tg')) $('wob-tg').checked = OB_CFG.use_telegram !== false;
+    if ($('wob-fr')) $('wob-fr').checked = !!OB_CFG.use_foreign;
+    if ($('wob-cf')) $('wob-cf').checked = !!OB_CFG.use_cloudflare;
+    if ($('wob-dc')) $('wob-dc').checked = !!OB_CFG.use_datacenter;
+    if ($('wob-geo')) $('wob-geo').checked = !!OB_CFG.use_geoip;
+    const cur = OB_CFG.nodes.find(n => n.id === OB_CFG.active_node_id) || null;
+    if ($('wob-act-name')) $('wob-act-name').textContent = cur ? cur.name : (lang === 'fa' ? 'کانفیگ انتخاب نشده' : 'No Active Config');
+    if ($('wob-act-addr')) $('wob-act-addr').textContent = cur ? ((cur.address || '') + ' • 127.0.0.1:10808') : '127.0.0.1:10808';
+    waRenderOutboundList();
+  } finally {
+    _waObBusy = false;
+  }
 }
 function waRenderOutboundList() {
   const box = $('wob-list');

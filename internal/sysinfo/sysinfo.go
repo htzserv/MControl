@@ -38,18 +38,28 @@ type Stats struct {
 }
 
 var (
-	mu          sync.Mutex
-	prevTotal   uint64
-	prevIdle    uint64
-	prevRx      uint64
-	prevTx      uint64
-	prevNetTime time.Time
+	mu            sync.Mutex
+	prevTotal     uint64
+	prevIdle      uint64
+	lastCPUPct    float64
+	prevRx        uint64
+	prevTx        uint64
+	lastRxSpeed   uint64
+	lastTxSpeed   uint64
+	prevNetTime   time.Time
+	cachedStats   Stats
+	cachedStatsAt time.Time
+
+	ipMu        sync.Mutex
 	cachedIPv4  string
 	cachedIPv6  string
 	ipCacheTime time.Time
 )
 
-func getIPs() (string, string) {
+// GetLocalIPs returns the cached primary outbound IPv4 and IPv6 addresses without reading /proc stats.
+func GetLocalIPs() (string, string) {
+	ipMu.Lock()
+	defer ipMu.Unlock()
 	if time.Since(ipCacheTime) < 60*time.Second && (cachedIPv4 != "" || cachedIPv6 != "") {
 		return cachedIPv4, cachedIPv6
 	}
@@ -76,6 +86,10 @@ func getIPs() (string, string) {
 	return v4, v6
 }
 
+func getIPs() (string, string) {
+	return GetLocalIPs()
+}
+
 func readCPU() float64 {
 	raw, err := os.ReadFile("/proc/stat")
 	if err != nil {
@@ -97,16 +111,19 @@ func readCPU() float64 {
 			idle += v
 		}
 	}
-	if prevTotal == 0 {
+	if prevTotal == 0 || total < prevTotal || idle < prevIdle {
 		prevTotal, prevIdle = total, idle
-		return 0
+		return lastCPUPct
 	}
 	dt := total - prevTotal
 	di := idle - prevIdle
-	prevTotal, prevIdle = total, idle
 	if dt == 0 {
-		return 0
+		return lastCPUPct
 	}
+	if di > dt {
+		di = dt
+	}
+	prevTotal, prevIdle = total, idle
 	pct := (float64(dt-di) / float64(dt)) * 100.0
 	if pct < 0 {
 		pct = 0
@@ -114,6 +131,7 @@ func readCPU() float64 {
 	if pct > 100 {
 		pct = 100
 	}
+	lastCPUPct = pct
 	return pct
 }
 
@@ -137,6 +155,9 @@ func readRAM() (usedMB, totalMB uint64, pct float64) {
 	}
 	if totalKB == 0 {
 		return 0, 0, 0
+	}
+	if availKB > totalKB {
+		availKB = totalKB
 	}
 	usedKB := totalKB - availKB
 	return usedKB / 1024, totalKB / 1024, (float64(usedKB) / float64(totalKB)) * 100.0
@@ -180,18 +201,23 @@ func readNet() (rxTotal, txTotal, rxSpeed, txSpeed uint64) {
 		txTotal += tx
 	}
 	now := time.Now()
-	if !prevNetTime.IsZero() {
-		dt := now.Sub(prevNetTime).Seconds()
-		if dt > 0.2 {
-			if rxTotal >= prevRx {
-				rxSpeed = uint64(float64(rxTotal-prevRx) / dt)
-			}
-			if txTotal >= prevTx {
-				txSpeed = uint64(float64(txTotal-prevTx) / dt)
-			}
-		}
+	if prevNetTime.IsZero() {
+		prevRx, prevTx, prevNetTime = rxTotal, txTotal, now
+		return rxTotal, txTotal, 0, 0
 	}
-	prevRx, prevTx, prevNetTime = rxTotal, txTotal, now
+	dt := now.Sub(prevNetTime).Seconds()
+	if dt >= 0.5 {
+		if rxTotal >= prevRx {
+			rxSpeed = uint64(float64(rxTotal-prevRx) / dt)
+		}
+		if txTotal >= prevTx {
+			txSpeed = uint64(float64(txTotal-prevTx) / dt)
+		}
+		lastRxSpeed, lastTxSpeed = rxSpeed, txSpeed
+		prevRx, prevTx, prevNetTime = rxTotal, txTotal, now
+	} else {
+		rxSpeed, txSpeed = lastRxSpeed, lastTxSpeed
+	}
 	return rxTotal, txTotal, rxSpeed, txSpeed
 }
 
@@ -263,9 +289,45 @@ func readBBR() string {
 	return strings.TrimSpace(string(raw))
 }
 
+func readSockstat() (tcpConns, udpConns int, ok bool) {
+	parse := func(path string) (int, int, bool) {
+		raw, err := os.ReadFile(path)
+		if err != nil {
+			return 0, 0, false
+		}
+		var t, u int
+		for _, ln := range strings.Split(string(raw), "\n") {
+			f := strings.Fields(ln)
+			if len(f) < 3 {
+				continue
+			}
+			if (f[0] == "TCP:" || f[0] == "TCP6:") && f[1] == "inuse" {
+				if v, e := strconv.Atoi(f[2]); e == nil {
+					t += v
+				}
+			} else if (f[0] == "UDP:" || f[0] == "UDP6:") && f[1] == "inuse" {
+				if v, e := strconv.Atoi(f[2]); e == nil {
+					u += v
+				}
+			}
+		}
+		return t, u, true
+	}
+	t4, u4, ok4 := parse("/proc/net/sockstat")
+	t6, u6, ok6 := parse("/proc/net/sockstat6")
+	if !ok4 && !ok6 {
+		return 0, 0, false
+	}
+	return t4 + t6, u4 + u6, true
+}
+
 func Collect() Stats {
 	mu.Lock()
 	defer mu.Unlock()
+
+	if !cachedStatsAt.IsZero() && time.Since(cachedStatsAt) < 1500*time.Millisecond {
+		return cachedStats
+	}
 
 	host, _ := os.Hostname()
 	v4, v6 := getIPs()
@@ -273,8 +335,13 @@ func Collect() Stats {
 	ramUsed, ramTotal, ramPct := readRAM()
 	diskUsed, diskTotal, diskPct := readDisk()
 	rxTot, txTot, rxSpd, txSpd := readNet()
+	tcpConns, udpConns, okSock := readSockstat()
+	if !okSock {
+		tcpConns = countProcSockets("/proc/net/tcp", true) + countProcSockets("/proc/net/tcp6", true)
+		udpConns = countProcSockets("/proc/net/udp", false) + countProcSockets("/proc/net/udp6", false)
+	}
 
-	return Stats{
+	cachedStats = Stats{
 		Hostname:    host,
 		OS:          runtime.GOOS,
 		Arch:        runtime.GOARCH,
@@ -294,8 +361,10 @@ func Collect() Stats {
 		NetRxTotal:  rxTot,
 		NetTxTotal:  txTot,
 		Uptime:      readUptime(),
-		TCPConns:    countProcSockets("/proc/net/tcp", true) + countProcSockets("/proc/net/tcp6", true),
-		UDPConns:    countProcSockets("/proc/net/udp", false) + countProcSockets("/proc/net/udp6", false),
+		TCPConns:    tcpConns,
+		UDPConns:    udpConns,
 		BBR:         readBBR(),
 	}
+	cachedStatsAt = time.Now()
+	return cachedStats
 }

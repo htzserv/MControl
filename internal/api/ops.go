@@ -3,6 +3,7 @@ package api
 import (
 	"encoding/json"
 	"fmt"
+	"log"
 	"net/http"
 	"net/url"
 	"regexp"
@@ -523,7 +524,7 @@ func storePendingTunRollback(tok string, prev, applied db.Tunnel, h *Handler) {
 			delete(pendingTunRollbacks, tok)
 		}
 		pendingTunMu.Unlock()
-		if !exists {
+		if !exists || h.isStopped() {
 			return
 		}
 		saved := entry.prev
@@ -714,11 +715,14 @@ type ListeningPort struct {
 	PID     int    `json:"pid"`
 }
 
+var (
+	opsPidRe  = regexp.MustCompile(`pid=(\d+)`)
+	opsProcRe = regexp.MustCompile(`"([^"]+)"`)
+)
+
 func parseListeningPorts(raw string) []ListeningPort {
 	out := []ListeningPort{}
 	seen := map[string]bool{}
-	pidRe := regexp.MustCompile(`pid=(\d+)`)
-	procRe := regexp.MustCompile(`"([^"]+)"`)
 	for _, line := range strings.Split(raw, "\n") {
 		line = strings.TrimSpace(line)
 		if line == "" || strings.HasPrefix(line, "Netid") || strings.HasPrefix(line, "Proto") {
@@ -752,10 +756,10 @@ func parseListeningPorts(raw string) []ListeningPort {
 		}
 		procName := "unknown"
 		pidNum := 0
-		if m := procRe.FindStringSubmatch(line); len(m) > 1 {
+		if m := opsProcRe.FindStringSubmatch(line); len(m) > 1 {
 			procName = m[1]
 		}
-		if m := pidRe.FindStringSubmatch(line); len(m) > 1 {
+		if m := opsPidRe.FindStringSubmatch(line); len(m) > 1 {
 			pidNum, _ = strconv.Atoi(m[1])
 		}
 		if pidNum == 0 && len(fields) >= 7 && strings.Contains(fields[len(fields)-1], "/") {
@@ -1191,9 +1195,23 @@ func (h *Handler) switchDNSRecordIP(zoneID, recID, recType, recName, newIP strin
 
 func (h *Handler) StartOpsDaemon() {
 	go func() {
+		defer func() {
+			if r := recover(); r != nil {
+				log.Printf("[ops-daemon] panic recovered: %v", r)
+			}
+		}()
 		lastAlert := map[string]time.Time{}
+		offlineStreak := map[int64]int{}
+		onlineStreak := map[int64]int{}
+		lastSwitch := map[int64]time.Time{}
+		ticker := time.NewTicker(60 * time.Second)
+		defer ticker.Stop()
 		for {
-			time.Sleep(60 * time.Second)
+			select {
+			case <-h.stopCh:
+				return
+			case <-ticker.C:
+			}
 			if h.isStopped() {
 				return
 			}
@@ -1270,25 +1288,39 @@ func (h *Handler) StartOpsDaemon() {
 						continue
 					}
 					if pri.Status == "offline" && !rule.ActiveOnBackup && bak.Status == "online" {
-						newIP := bak.Host
-						if rule.RecordType == "AAAA" && bak.IPv6 != "" && bak.IPv6 != "N/A" {
-							newIP = bak.IPv6
-						}
-						if err := h.switchDNSRecordIP(rule.ZoneID, rule.RecordID, rule.RecordType, rule.RecordName, newIP); err == nil {
-							updatedBackup[rule.ID] = true
-							foChanged = true
-							h.sendOpsAlert(fmt.Sprintf("🔄 <b>DNS Auto-Failover Triggered</b>\nPrimary <b>%s</b> went offline.\nSwitched <code>%s</code> (%s) ➔ <code>%s</code> (%s).", pri.Name, rule.RecordName, rule.RecordType, newIP, bak.Name))
+						onlineStreak[rule.ID] = 0
+						offlineStreak[rule.ID]++
+						if offlineStreak[rule.ID] >= 3 && now.Sub(lastSwitch[rule.ID]) >= 10*time.Minute {
+							newIP := bak.Host
+							if rule.RecordType == "AAAA" && bak.IPv6 != "" && bak.IPv6 != "N/A" {
+								newIP = bak.IPv6
+							}
+							if err := h.switchDNSRecordIP(rule.ZoneID, rule.RecordID, rule.RecordType, rule.RecordName, newIP); err == nil {
+								updatedBackup[rule.ID] = true
+								foChanged = true
+								lastSwitch[rule.ID] = now
+								offlineStreak[rule.ID] = 0
+								h.sendOpsAlert(fmt.Sprintf("🔄 <b>DNS Auto-Failover Triggered</b>\nPrimary <b>%s</b> went offline (3 checks).\nSwitched <code>%s</code> (%s) ➔ <code>%s</code> (%s).", pri.Name, rule.RecordName, rule.RecordType, newIP, bak.Name))
+							}
 						}
 					} else if pri.Status == "online" && rule.ActiveOnBackup {
-						newIP := pri.Host
-						if rule.RecordType == "AAAA" && pri.IPv6 != "" && pri.IPv6 != "N/A" {
-							newIP = pri.IPv6
+						offlineStreak[rule.ID] = 0
+						onlineStreak[rule.ID]++
+						if onlineStreak[rule.ID] >= 2 && now.Sub(lastSwitch[rule.ID]) >= 10*time.Minute {
+							newIP := pri.Host
+							if rule.RecordType == "AAAA" && pri.IPv6 != "" && pri.IPv6 != "N/A" {
+								newIP = pri.IPv6
+							}
+							if err := h.switchDNSRecordIP(rule.ZoneID, rule.RecordID, rule.RecordType, rule.RecordName, newIP); err == nil {
+								updatedBackup[rule.ID] = false
+								foChanged = true
+								lastSwitch[rule.ID] = now
+								onlineStreak[rule.ID] = 0
+								h.sendOpsAlert(fmt.Sprintf("✅ <b>DNS Failback Restored</b>\nPrimary <b>%s</b> is back online.\nRestored <code>%s</code> (%s) ➔ <code>%s</code>.", pri.Name, rule.RecordName, rule.RecordType, newIP))
+							}
 						}
-						if err := h.switchDNSRecordIP(rule.ZoneID, rule.RecordID, rule.RecordType, rule.RecordName, newIP); err == nil {
-							updatedBackup[rule.ID] = false
-							foChanged = true
-							h.sendOpsAlert(fmt.Sprintf("✅ <b>DNS Failback Restored</b>\nPrimary <b>%s</b> is back online.\nRestored <code>%s</code> (%s) ➔ <code>%s</code>.", pri.Name, rule.RecordName, rule.RecordType, newIP))
-						}
+					} else if pri.Status == "online" {
+						offlineStreak[rule.ID] = 0
 					}
 				}
 				if foChanged {
