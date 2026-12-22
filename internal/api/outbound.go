@@ -557,6 +557,113 @@ hash -r 2>/dev/null || true
 	})
 }
 
+// mergeSyncedSubNodes replaces nodes belonging to subID while preserving existing node ID,
+// Enabled flag, LastDelayMs, EgressIP and CountryCode (matched by URI or Name+Address) so ActiveNodeID
+// and load-balance states survive subscription refreshes.
+func mergeSyncedSubNodes(cfg *outboundConfig, subID string, parsed []outboundNode) {
+	byURI := make(map[string]outboundNode, len(cfg.Nodes))
+	byNameAddr := make(map[string]outboundNode, len(cfg.Nodes))
+	kept := make([]outboundNode, 0, len(cfg.Nodes)+len(parsed))
+	for _, n := range cfg.Nodes {
+		if n.Source == subID {
+			if u := strings.TrimSpace(n.URI); u != "" {
+				byURI[u] = n
+			}
+			na := strings.TrimSpace(n.Name) + "|" + strings.TrimSpace(n.Address)
+			if na != "|" {
+				byNameAddr[na] = n
+			}
+			continue
+		}
+		kept = append(kept, n)
+	}
+	usedIDs := make(map[string]bool, len(kept)+len(parsed))
+	for _, n := range kept {
+		usedIDs[n.ID] = true
+	}
+	for i := range parsed {
+		np := &parsed[i]
+		var prev outboundNode
+		var matched bool
+		if old, ok := byURI[strings.TrimSpace(np.URI)]; ok {
+			prev, matched = old, true
+		} else {
+			na := strings.TrimSpace(np.Name) + "|" + strings.TrimSpace(np.Address)
+			if old, ok := byNameAddr[na]; ok {
+				prev, matched = old, true
+			}
+		}
+		if matched {
+			if prev.ID != "" && !usedIDs[prev.ID] {
+				np.ID = prev.ID
+			}
+			np.Enabled = prev.Enabled
+			if prev.LastDelayMs != 0 {
+				np.LastDelayMs = prev.LastDelayMs
+			}
+			if prev.EgressIP != "" {
+				np.EgressIP = prev.EgressIP
+			}
+			if prev.CountryCode != "" {
+				np.CountryCode = prev.CountryCode
+			}
+		}
+		usedIDs[np.ID] = true
+	}
+	cfg.Nodes = append(kept, parsed...)
+}
+
+func (h *Handler) fetchSubURLWithFallback(ctx context.Context, subURL, ua string) (string, string) {
+	var bodyStr, subUserInfo string
+	client := &http.Client{Timeout: 16 * time.Second}
+	if httpReq, err := http.NewRequestWithContext(ctx, "GET", subURL, nil); err == nil {
+		httpReq.Header.Set("User-Agent", ua)
+		resp, err := client.Do(httpReq)
+		if err == nil && resp.StatusCode == http.StatusOK {
+			subUserInfo = resp.Header.Get("Subscription-Userinfo")
+			raw, _ := io.ReadAll(io.LimitReader(resp.Body, 4<<20))
+			resp.Body.Close()
+			bodyStr = string(raw)
+		} else if resp != nil {
+			resp.Body.Close()
+		}
+	}
+	if strings.TrimSpace(bodyStr) == "" && isOutboundActive() {
+		px := fmt.Sprintf("127.0.0.1:%d", outboundSocksPort)
+		hdrFile, _ := os.CreateTemp("", "mc-sub-hdr-*")
+		hdrPath := ""
+		if hdrFile != nil {
+			hdrPath = hdrFile.Name()
+			_ = hdrFile.Close()
+			defer os.Remove(hdrPath)
+		}
+		args := []string{"-fsSL", "--max-time", "16", "--socks5-hostname", px, "-A", ua}
+		if hdrPath != "" {
+			args = append(args, "-D", hdrPath)
+		}
+		args = append(args, subURL)
+		cCtx, cCancel := context.WithTimeout(ctx, 20*time.Second)
+		out, cerr := exec.CommandContext(cCtx, "curl", args...).Output()
+		cCancel()
+		if cerr == nil {
+			bodyStr = string(out)
+			if hdrPath != "" {
+				if hb, e := os.ReadFile(hdrPath); e == nil {
+					for _, ln := range strings.Split(string(hb), "\n") {
+						if strings.HasPrefix(strings.ToLower(strings.TrimSpace(ln)), "subscription-userinfo:") {
+							parts := strings.SplitN(ln, ":", 2)
+							if len(parts) == 2 {
+								subUserInfo = strings.TrimSpace(parts[1])
+							}
+						}
+					}
+				}
+			}
+		}
+	}
+	return bodyStr, subUserInfo
+}
+
 func (h *Handler) handleOutboundFetchSub(w http.ResponseWriter, r *http.Request) {
 	var req struct {
 		ID   string `json:"id"`
@@ -580,54 +687,7 @@ func (h *Handler) handleOutboundFetchSub(w http.ResponseWriter, r *http.Request)
 		}
 	}
 
-	var bodyStr, subUserInfo string
-	client := &http.Client{Timeout: 14 * time.Second}
-	httpReq, _ := http.NewRequest("GET", req.URL, nil)
-	httpReq.Header.Set("User-Agent", "MControl/1.0.6.10 v2rayN/6.0")
-	resp, err := client.Do(httpReq)
-	if err == nil && resp.StatusCode == http.StatusOK {
-		subUserInfo = resp.Header.Get("Subscription-Userinfo")
-		raw, _ := io.ReadAll(io.LimitReader(resp.Body, 4<<20))
-		resp.Body.Close()
-		bodyStr = string(raw)
-	} else {
-		if resp != nil {
-			resp.Body.Close()
-		}
-		if isOutboundActive() {
-			px := fmt.Sprintf("127.0.0.1:%d", outboundSocksPort)
-			hdrFile, _ := os.CreateTemp("", "mc-sub-hdr-*")
-			hdrPath := ""
-			if hdrFile != nil {
-				hdrPath = hdrFile.Name()
-				_ = hdrFile.Close()
-				defer os.Remove(hdrPath)
-			}
-			args := []string{"-fsSL", "--max-time", "14", "--socks5-hostname", px, "-A", "MControl/1.0.6.10 v2rayN/6.0"}
-			if hdrPath != "" {
-				args = append(args, "-D", hdrPath)
-			}
-			args = append(args, req.URL)
-			cCtx, cCancel := context.WithTimeout(r.Context(), 20*time.Second)
-			out, cerr := exec.CommandContext(cCtx, "curl", args...).Output()
-			cCancel()
-			if cerr == nil {
-				bodyStr = string(out)
-				if hdrPath != "" {
-					if hb, e := os.ReadFile(hdrPath); e == nil {
-						for _, ln := range strings.Split(string(hb), "\n") {
-							if strings.HasPrefix(strings.ToLower(strings.TrimSpace(ln)), "subscription-userinfo:") {
-								parts := strings.SplitN(ln, ":", 2)
-								if len(parts) == 2 {
-									subUserInfo = strings.TrimSpace(parts[1])
-								}
-							}
-						}
-					}
-				}
-			}
-		}
-	}
+	bodyStr, subUserInfo := h.fetchSubURLWithFallback(r.Context(), req.URL, "MControl/1.1.0.0 v2rayN/6.0")
 	upB, downB, totB, expTs := parseSubUserinfo(subUserInfo)
 	if strings.TrimSpace(bodyStr) == "" {
 		fail(w, http.StatusBadGateway, "failed to download subscription URL (check connectivity or enable Outbound first)")
@@ -675,14 +735,7 @@ func (h *Handler) handleOutboundFetchSub(w http.ResponseWriter, r *http.Request)
 		})
 	}
 
-	kept := make([]outboundNode, 0, len(cfg.Nodes)+len(parsed))
-	for _, n := range cfg.Nodes {
-		if n.Source != subID {
-			kept = append(kept, n)
-		}
-	}
-	kept = append(kept, parsed...)
-	cfg.Nodes = kept
+	mergeSyncedSubNodes(&cfg, subID, parsed)
 	if cfg.ActiveNodeID == "" && len(cfg.Nodes) > 0 {
 		cfg.ActiveNodeID = cfg.Nodes[0].ID
 	}
@@ -1450,29 +1503,19 @@ func (h *Handler) syncAllOutboundSubs() {
 	if len(cfg.Subs) == 0 {
 		return
 	}
-	client := &http.Client{Timeout: 25 * time.Second}
 	changed := false
 	for i := range cfg.Subs {
 		sub := &cfg.Subs[i]
 		if strings.TrimSpace(sub.URL) == "" {
 			continue
 		}
-		req, err := http.NewRequest("GET", sub.URL, nil)
-		if err != nil {
+		ctx, cancel := context.WithTimeout(context.Background(), 25*time.Second)
+		bodyStr, subUserInfo := h.fetchSubURLWithFallback(ctx, sub.URL, "MControl/1.1.0.0 v2rayNG/1.8.23")
+		cancel()
+		if strings.TrimSpace(bodyStr) == "" {
 			continue
 		}
-		req.Header.Set("User-Agent", "v2rayNG/1.8.23")
-		resp, err := client.Do(req)
-		if err != nil {
-			continue
-		}
-		bodyBytes, rerr := io.ReadAll(io.LimitReader(resp.Body, 4*1024*1024))
-		subUserInfo := resp.Header.Get("Subscription-Userinfo")
-		resp.Body.Close()
-		if rerr != nil || resp.StatusCode >= 400 {
-			continue
-		}
-		parsed := parseSubscriptionBody(string(bodyBytes), sub.ID)
+		parsed := parseSubscriptionBody(bodyStr, sub.ID)
 		if len(parsed) == 0 {
 			continue
 		}
@@ -1483,13 +1526,7 @@ func (h *Handler) syncAllOutboundSubs() {
 		sub.DownloadBytes = downB
 		sub.TotalBytes = totB
 		sub.Expire = expTs
-		var kept []outboundNode
-		for _, n := range cfg.Nodes {
-			if n.Source != sub.ID {
-				kept = append(kept, n)
-			}
-		}
-		cfg.Nodes = append(kept, parsed...)
+		mergeSyncedSubNodes(&cfg, sub.ID, parsed)
 		changed = true
 	}
 	if changed {
@@ -1825,8 +1862,14 @@ func (h *Handler) handleOutboundRealDelay(w http.ResponseWriter, r *http.Request
 		if req.NodeID != "" && n.ID != req.NodeID {
 			continue
 		}
-		if req.SubID != "" && n.Source != req.SubID {
-			continue
+		if req.SubID != "" {
+			if req.SubID == "manual" {
+				if n.Source != "" && n.Source != "manual" {
+					continue
+				}
+			} else if n.Source != req.SubID {
+				continue
+			}
 		}
 		targetIdxs = append(targetIdxs, i)
 	}

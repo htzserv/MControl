@@ -311,7 +311,6 @@ button, input, select, textarea { font-family: inherit; color: inherit; }
 /* Distinct Tunnel Engine Colors */
 .eng-backhaul { color: #fb923c; border-color: rgba(251,146,60,.45); background: rgba(251,146,60,.13); }
 .eng-rathole  { color: #f43f5e; border-color: rgba(244,63,94,.45); background: rgba(244,63,94,.13); }
-.eng-gost     { color: #a855f7; border-color: rgba(168,85,247,.48); background: rgba(168,85,247,.14); }
 .eng-wattun   { color: #14b8a6; border-color: rgba(20,184,166,.48); background: rgba(20,184,166,.14); }
 .eng-paqet    { color: #facc15; border-color: rgba(250,204,21,.45); background: rgba(250,204,21,.13); }
 .eng-gre      { color: #38bdf8; border-color: rgba(56,189,248,.45); background: rgba(56,189,248,.13); }
@@ -517,7 +516,7 @@ body.light .wa-err-box { color: #be123c; background: rgba(225, 29, 72, 0.1); }
       </div>
       <div class="wa-brand-txt">
         <div class="wa-brand-name" id="wa-panel-name">MControl</div>
-        <div class="wa-brand-sub"><span class="wa-dot on pulse" id="wa-live-dot"></span><span class="mono">v1.0.8.1</span><span id="wa-live-ts" class="mono" style="opacity:.8;">• LIVE</span></div>
+        <div class="wa-brand-sub"><span class="wa-dot on pulse" id="wa-live-dot"></span><span class="mono">v1.1.0.0</span><span id="wa-live-ts" class="mono" style="opacity:.8;">• LIVE</span></div>
       </div>
     </div>
     <div class="wa-top-right">
@@ -535,7 +534,7 @@ body.light .wa-err-box { color: #be123c; background: rgba(225, 29, 72, 0.1); }
     <div class="wa-dr-head">
       <div class="wa-dr-title">
         <span data-i="dr_heading">امکانات و تنظیمات</span>
-        <span class="wa-dr-ver mono">v1.0.8.1</span>
+        <span class="wa-dr-ver mono">v1.1.0.0</span>
       </div>
       <button type="button" class="wa-ico-btn" style="width:32px;height:32px;" onclick="waCloseDrawer()">✕</button>
     </div>
@@ -1085,7 +1084,7 @@ body.light .wa-err-box { color: #be123c; background: rgba(225, 29, 72, 0.1); }
       <div class="wa-card">
         <div class="wa-between" style="margin-bottom:8px;">
           <strong style="font-size:.86rem;" data-i="upd_panel">بروزرسانی پنل</strong>
-          <span class="wa-pill sky mono">v1.0.8.1</span>
+          <span class="wa-pill sky mono">v1.1.0.0</span>
         </div>
         <div style="font-size:.76rem; color:var(--muted); margin-bottom:10px;" id="wupd-info" data-i="upd_hint">برای بررسی آخرین نسخه روی دکمه زیر بزنید.</div>
         <div class="wa-row">
@@ -2294,7 +2293,7 @@ async function waRefreshTunnelPings() {
 }
 function waEngColor(eng) {
   const e = String(eng || '').toLowerCase();
-  const map = { backhaul: '#fb923c', rathole: '#f43f5e', gost: '#a855f7', wattun: '#14b8a6', paqet: '#facc15', gre: '#38bdf8', ip6gre: '#22d3ee', vxlan: '#ec4899', wireguard: '#10b981' };
+  const map = { backhaul: '#fb923c', rathole: '#f43f5e', wattun: '#14b8a6', paqet: '#facc15', gre: '#38bdf8', ip6gre: '#22d3ee', vxlan: '#ec4899', wireguard: '#10b981' };
   return map[e] || '#38bdf8';
 }
 function waRenderTunnels() {
@@ -2433,7 +2432,6 @@ function waOnTunEngChange() {
   const map = {
     backhaul: [['tcpmux','TCPMUX'],['tlsmux','TLSMUX'],['tls','TLS'],['tcp','TCP'],['wsmux','WSMUX'],['wssmux','WSSMUX'],['ws','WS'],['wss','WSS'],['xhttpmux','XHTTPMUX'],['xhttpsmux','XHTTPSMUX'],['realitymux','REALITYMUX'],['grpcmux','GRPCMUX'],['kcpmux','KCPMUX'],['quicmux','QUICMUX'],['obfsmux','OBFSMUX'],['failover','Failover'],['udp','UDP']],
     rathole: [['tcp','TCP'],['tls','TLS'],['noise','Noise'],['websocket','WebSocket']],
-    gost: [['tls','TLS (Fast)'],['wss','WSS'],['mtls','mTLS'],['mwss','mWSS'],['grpc','gRPC'],['quic','QUIC']],
     wattun: [['tcp','TCP ★'],['tls','TLS ★'],['wss','WSS ★'],['udp-dns','UDP-DNS ★'],['udp-hop','UDP-HOP'],['icmp','ICMP ★'],['tcp-rev','TCP-REV'],['tls-rev','TLS-REV'],['wss-rev','WSS-REV'],['udp','UDP'],['h2','H2'],['grpc','gRPC'],['ptcp','PTCP'],['spray','SPRAY'],['icmp+tcp','ICMP+TCP Bond']],
     paqet: [['kcp','KCP']]
   };
@@ -2442,7 +2440,7 @@ function waOnTunEngChange() {
   $('mt-tr-wrap').style.display = map[eng] ? 'block' : 'none';
   const isEdit = parseInt(($('mt-id') && $('mt-id').value) || '0', 10) > 0;
   if ($('mt-vip-wrap')) {
-    $('mt-vip-wrap').classList.toggle('hidden', !(isEdit && ['gre','ip6gre','ipip','vxlan','wireguard','gost'].includes(eng)));
+    $('mt-vip-wrap').classList.toggle('hidden', !(isEdit && ['gre','ip6gre','ipip','vxlan','wireguard'].includes(eng)));
   }
 }
 function waOpenTunnelModal(id) {
@@ -2592,9 +2590,9 @@ async function waCreateTunnel() {
       const tok = ($('mt-tok') && $('mt-tok').value.trim()) || '';
       const irOv = ($('mt-ir-ip-ov') && $('mt-ir-ip-ov').value.trim()) || '';
       const frOv = ($('mt-fr-ip-ov') && $('mt-fr-ip-ov').value.trim()) || '';
-      const isKernelOrGost = ['gre','ip6gre','ipip','vxlan','wireguard','gost'].includes(selEng);
-      const lbMode = (isKernelOrGost && $('mt-lbmode')) ? $('mt-lbmode').value : 'none';
-      const vipTargets = (isKernelOrGost && $('mt-viptargets')) ? $('mt-viptargets').value.trim() : '';
+      const isKernel = ['gre','ip6gre','ipip','vxlan','wireguard'].includes(selEng);
+      const lbMode = (isKernel && $('mt-lbmode')) ? $('mt-lbmode').value : 'none';
+      const vipTargets = (isKernel && $('mt-viptargets')) ? $('mt-viptargets').value.trim() : '';
       const commitConf = !!($('mt-commit-conf') && $('mt-commit-conf').checked);
       const engineChanged = !!(_waEditTunOrig && selEng !== _waEditTunOrig.engine);
 

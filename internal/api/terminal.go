@@ -275,12 +275,22 @@ func (c *wsConn) ReadMessage() (byte, []byte, error) {
 	}
 }
 
+func isRestrictedWSRole(user string) bool {
+	return strings.HasPrefix(user, "viewer:") || strings.HasPrefix(user, "operator:")
+}
+
 func (h *Handler) wsAuthUser(r *http.Request) (string, bool) {
 	if su, has := r.Context().Value(saasUserCtxKey{}).(string); has && su != "" {
+		if isRestrictedWSRole(su) {
+			return "", false
+		}
 		return su, true
 	}
 	if ticket := strings.TrimSpace(r.URL.Query().Get("ticket")); ticket != "" {
 		if u, ok := consumeWSTicket(h, ticket); ok {
+			if isRestrictedWSRole(u) {
+				return "", false
+			}
 			return u, true
 		}
 	}
@@ -288,7 +298,11 @@ func (h *Handler) wsAuthUser(r *http.Request) (string, bool) {
 	if tok == "" {
 		tok = strings.TrimSpace(r.URL.Query().Get("token"))
 	}
-	return h.verifyToken(tok)
+	u, ok := h.verifyToken(tok)
+	if !ok || isRestrictedWSRole(u) {
+		return "", false
+	}
+	return u, true
 }
 
 type termCtrlMsg struct {

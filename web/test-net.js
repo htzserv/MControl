@@ -28,7 +28,7 @@ let NET_UI = {
 
 function engBadgeColor(eng) {
   const m = {
-    backhaul: '#fb923c', rathole: '#f43f5e', gost: '#a855f7', wattun: '#14b8a6', paqet: '#facc15',
+    backhaul: '#fb923c', rathole: '#f43f5e', wattun: '#14b8a6', paqet: '#facc15',
     gre: '#38bdf8', ip6gre: '#22d3ee', ipip: '#60a5fa', vxlan: '#ec4899', wireguard: '#10b981'
   };
   return m[String(eng || '').toLowerCase()] || '#38bdf8';
@@ -1508,7 +1508,7 @@ function renderTunnelCard(tu) {
   try { ex = tu.extra_json ? JSON.parse(tu.extra_json) : {}; } catch (e) {}
   const pol = TX.smartPolicies[String(tu.id)];
   const isSmart = !!(ex.smart_tunnel || pol);
-  const canRot = ['backhaul', 'rathole', 'gost', 'wattun', 'paqet', 'vxlan', 'wireguard'].includes(eng) || (['gre', 'ipip'].includes(eng) && ex.kernel_encap === 'fou');
+  const canRot = ['backhaul', 'rathole', 'wattun', 'paqet', 'vxlan', 'wireguard'].includes(eng) || (['gre', 'ipip'].includes(eng) && ex.kernel_encap === 'fou');
   const irSrv = TX.servers.find(x => +x.id === +tu.iran_server_id);
   const frSrv = TX.servers.find(x => +x.id === +tu.foreign_server_id);
   const rxTxt = (lp && lp.rx_rate) ? lp.rx_rate : (lp && lp.rx_bps ? fmtBytes(lp.rx_bps) + '/s' : '0 B/s');
@@ -1633,7 +1633,7 @@ function openTunnelInfoModal(id) {
   const irSrv = TX.servers.find(x => +x.id === +tu.iran_server_id);
   const frSrv = TX.servers.find(x => +x.id === +tu.foreign_server_id);
   const isKernel = ['gre', 'ip6gre', 'ipip', 'vxlan', 'wireguard'].includes(eng);
-  const canRot = ['backhaul', 'rathole', 'gost', 'wattun', 'paqet', 'vxlan', 'wireguard'].includes(eng) || (['gre', 'ipip'].includes(eng) && ex.kernel_encap === 'fou');
+  const canRot = ['backhaul', 'rathole', 'wattun', 'paqet', 'vxlan', 'wireguard'].includes(eng) || (['gre', 'ipip'].includes(eng) && ex.kernel_encap === 'fou');
   const created = fmtTunCreatedAt(tu.created_at);
   const unitName = `mcontrol-tun-${tu.id}.service`;
   const ifName = isKernel ? `mctun${tu.id}` : '';
@@ -2300,7 +2300,6 @@ function syncTunnelModalTr() {
   const optsMap = {
     backhaul: ['realitymux', 'xhttpsmux', 'tlsmux', 'wssmux', 'tcpmux', 'wsmux', 'tls', 'tcp', 'quicmux', 'grpcmux', 'obfsmux', 'kcpmux', 'failover'],
     rathole: ['tcp', 'tls', 'noise', 'wss', 'websocket', 'udp'],
-    gost: ['tls', 'wss', 'mtls', 'mwss', 'grpc', 'quic'],
     wattun: ['tcp', 'tls', 'wss', 'udp-dns', 'udp-hop', 'icmp', 'tcp-rev', 'tls-rev', 'wss-rev', 'udp', 'h2', 'grpc', 'ws', 'ptcp', 'spray', 'icmp+tcp'],
     paqet: ['kcp'],
     gre: ['raw'], ip6gre: ['raw'], ipip: ['raw'], vxlan: ['raw'], wireguard: ['raw']
@@ -2510,7 +2509,7 @@ async function openHealerDrawer() {
   const actTuns = TX.tunnels.filter(x => x.status === 'active');
   const disSet = new Set((c.disabled_ids || []).map(Number));
   const rotDis = new Set((c.rotate_disabled_ids || []).map(Number));
-  const rotTuns = actTuns.filter(t => ['backhaul', 'rathole', 'gost', 'wattun', 'paqet', 'vxlan', 'wireguard'].includes(String(t.engine || '').toLowerCase()));
+  const rotTuns = actTuns.filter(t => ['backhaul', 'rathole', 'wattun', 'paqet', 'vxlan', 'wireguard'].includes(String(t.engine || '').toLowerCase()));
 
   const html = `
     <div class="tx-card" style="margin-bottom:12px;">

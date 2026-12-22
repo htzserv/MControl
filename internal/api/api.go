@@ -404,7 +404,9 @@ func isSensitiveAdminGet(path string) bool {
 		"/api/audit",
 		"/api/telegram/status",
 		"/api/cloudflare/cert/download",
-		"/api/storage-box/download":
+		"/api/storage-box/download",
+		"/api/outbound/status",
+		"/api/terminal/hosts":
 		return true
 	}
 	if strings.HasSuffix(path, "/files/download") || strings.HasSuffix(path, "/term-auth") {
@@ -1683,6 +1685,7 @@ func (h *Handler) handleAddServer(w http.ResponseWriter, r *http.Request) {
 	srv.OutboundConfigured = h.serverWantsOutbound(srv, &obCfg)
 	srv.EffectiveOutbound = srv.OutboundConfigured && obActive
 	// Hardware check (CPU/RAM/Uptime/Net) runs asynchronously AFTER adding the server
+	h.invalidateCFStatusCache()
 	go func(sid int64) {
 		_, _ = h.probeServer(sid)
 	}(id)
@@ -1796,6 +1799,7 @@ func (h *Handler) handleUpdateServer(w http.ResponseWriter, r *http.Request) {
 		perr = p.Error
 		online = p.Online
 	}
+	h.invalidateCFStatusCache()
 	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "online": online, "probe_error": perr, "endpoint_changed": endpointChanged})
 }
 
@@ -1869,6 +1873,7 @@ fi`, agentPort, sshclient.ShQuote(peerCode))
 			fail(w, http.StatusInternalServerError, err.Error())
 			return
 		}
+		h.invalidateCFStatusCache()
 		h.logAudit(r.Header.Get("X-MC-User"), "DELETE", r.URL.Path, "Unpaired & removed server "+srv.Name+" (tunnels kept on node)")
 		writeJSON(w, http.StatusOK, map[string]any{
 			"ok":      true,
@@ -1923,6 +1928,7 @@ done`
 			fail(w, http.StatusInternalServerError, err.Error())
 			return
 		}
+		h.invalidateCFStatusCache()
 		h.logAudit(r.Header.Get("X-MC-User"), "DELETE", r.URL.Path, "Full uninstall (agent + tunnels) & removed server "+srv.Name)
 		writeJSON(w, http.StatusOK, map[string]any{
 			"ok":      true,
@@ -1937,6 +1943,7 @@ done`
 			fail(w, http.StatusInternalServerError, err.Error())
 			return
 		}
+		h.invalidateCFStatusCache()
 		h.logAudit(r.Header.Get("X-MC-User"), "DELETE", r.URL.Path, "Removed server "+srv.Name+" from panel only")
 		writeJSON(w, http.StatusOK, map[string]any{
 			"ok":      true,

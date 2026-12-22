@@ -1085,6 +1085,7 @@ func (h *Handler) handleMonitorCreate(w http.ResponseWriter, r *http.Request) {
 		defer h.releaseMonitorFlight(mc.ID)
 		h.executeMonitorCheck(&mc)
 	}(m)
+	h.invalidateMonitorListCache()
 	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "id": id, "message": "Monitor created & probing started."})
 }
 
@@ -1133,6 +1134,7 @@ func (h *Handler) handleMonitorUpdate(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusInternalServerError, err.Error())
 		return
 	}
+	h.invalidateMonitorListCache()
 	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "message": "Monitor updated."})
 }
 
@@ -1177,6 +1179,7 @@ func (h *Handler) handleMonitorCheckNow(w http.ResponseWriter, r *http.Request) 
 			}
 		}
 	}
+	h.invalidateMonitorListCache()
 	updated, _ := h.store.GetMonitor(id)
 	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "monitor": updated})
 }
@@ -1331,6 +1334,9 @@ func (h *Handler) handleMonitorImport(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 	}
+	if added > 0 {
+		h.invalidateMonitorListCache()
+	}
 	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "added": added, "message": fmt.Sprintf("Imported %d monitor(s).", added)})
 }
 
@@ -1348,6 +1354,7 @@ func (h *Handler) handleMonitorIncidentsClear(w http.ResponseWriter, r *http.Req
 		fail(w, http.StatusInternalServerError, err.Error())
 		return
 	}
+	h.invalidateMonitorListCache()
 	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "message": "All events cleared."})
 }
 
