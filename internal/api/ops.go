@@ -206,6 +206,11 @@ func (h *Handler) handleUpdateTunnel(w http.ResponseWriter, r *http.Request) {
 		AggressivePool    *bool             `json:"aggressive_pool"`
 		MTU               *int              `json:"mtu"`
 		PortHopRange      *string           `json:"port_hop_range"`
+		EZServerDials     *bool             `json:"ez_server_dials"`
+		EZParallaxLanes   *int              `json:"ez_parallax_lanes"`
+		EZParityMax       *int              `json:"ez_parity_max"`
+		EZForwardUDP      *bool             `json:"ez_forward_udp"`
+		EZTLSProfile      *string           `json:"ez_tls_profile"`
 	}
 	if !readJSON(w, r, &req) {
 		return
@@ -247,6 +252,8 @@ func (h *Handler) handleUpdateTunnel(w http.ResponseWriter, r *http.Request) {
 				baseTr = "tls"
 			} else if tun.Engine == "wattun" {
 				baseTr = "tcp"
+			} else if tun.Engine == "eztunnel" {
+				baseTr = "parallax-packet"
 			} else {
 				baseTr = "raw"
 			}
@@ -281,7 +288,8 @@ func (h *Handler) handleUpdateTunnel(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusBadRequest, "entry (Iran) and exit (Foreign) servers must be different")
 		return
 	}
-	extraTouched := req.Preset != nil || req.SNI != nil || req.UTLSFingerprint != nil || req.TLSFragment != nil || req.AggressivePool != nil || req.MTU != nil || req.PortHopRange != nil
+	extraTouched := req.Preset != nil || req.SNI != nil || req.UTLSFingerprint != nil || req.TLSFragment != nil || req.AggressivePool != nil || req.MTU != nil || req.PortHopRange != nil ||
+		req.EZServerDials != nil || req.EZParallaxLanes != nil || req.EZParityMax != nil || req.EZForwardUDP != nil || req.EZTLSProfile != nil
 	if extraTouched || req.VIPPortMap != nil || req.OverrideIPsSet || strings.TrimSpace(req.IranIPOverride) != "" || strings.TrimSpace(req.ForeignIPOverride) != "" {
 		var ex backhaulExtraOpts
 		if strings.TrimSpace(tun.ExtraJSON) != "" {
@@ -307,6 +315,21 @@ func (h *Handler) handleUpdateTunnel(w http.ResponseWriter, r *http.Request) {
 		}
 		if req.PortHopRange != nil {
 			ex.PortHopRange = strings.TrimSpace(*req.PortHopRange)
+		}
+		if req.EZServerDials != nil {
+			ex.EZServerDials = *req.EZServerDials
+		}
+		if req.EZParallaxLanes != nil {
+			ex.EZParallaxLanes = *req.EZParallaxLanes
+		}
+		if req.EZParityMax != nil {
+			ex.EZParityMax = *req.EZParityMax
+		}
+		if req.EZForwardUDP != nil {
+			ex.EZForwardUDP = *req.EZForwardUDP
+		}
+		if req.EZTLSProfile != nil {
+			ex.EZTLSProfile = strings.TrimSpace(*req.EZTLSProfile)
 		}
 		if req.VIPPortMap != nil {
 			ex.VIPPortMap = sanitizeVIPPortMap(req.VIPPortMap)
@@ -361,7 +384,7 @@ func (h *Handler) handleUpdateTunnel(w http.ResponseWriter, r *http.Request) {
 					}
 				}
 			}
-			if tun.TunnelPort > 0 && ex.TunnelPort == tun.TunnelPort && (tun.Engine == "backhaul" || tun.Engine == "rathole" || tun.Engine == "paqet" || tun.Engine == "gost" || tun.Engine == "wattun" || tun.Engine == "vxlan" || tun.Engine == "wireguard") {
+			if tun.TunnelPort > 0 && ex.TunnelPort == tun.TunnelPort && (tun.Engine == "backhaul" || tun.Engine == "rathole" || tun.Engine == "paqet" || tun.Engine == "gost" || tun.Engine == "wattun" || tun.Engine == "eztunnel" || tun.Engine == "vxlan" || tun.Engine == "wireguard") {
 				confs = append(confs, fmt.Sprintf("control port %d (active tunnel %q)", tun.TunnelPort, ex.Name))
 			}
 		}
@@ -392,7 +415,7 @@ func (h *Handler) handleUpdateTunnel(w http.ResponseWriter, r *http.Request) {
 			liveCheckPorts = append(liveCheckPorts, p)
 		}
 	}
-	if tun.TunnelPort > 0 && !selfOwned[tun.TunnelPort] && (tun.Engine == "backhaul" || tun.Engine == "rathole" || tun.Engine == "paqet" || tun.Engine == "gost" || tun.Engine == "wattun" || tun.Engine == "vxlan" || tun.Engine == "wireguard") {
+	if tun.TunnelPort > 0 && !selfOwned[tun.TunnelPort] && (tun.Engine == "backhaul" || tun.Engine == "rathole" || tun.Engine == "paqet" || tun.Engine == "gost" || tun.Engine == "wattun" || tun.Engine == "eztunnel" || tun.Engine == "vxlan" || tun.Engine == "wireguard") {
 		liveCheckPorts = append(liveCheckPorts, tun.TunnelPort)
 	}
 	if len(liveCheckPorts) > 0 {
@@ -455,12 +478,12 @@ func (h *Handler) handleUpdateTunnel(w http.ResponseWriter, r *http.Request) {
 	}
 	iranCmd, forCmd := buildTunnelDeployScripts(tun, iranSrv, forSrv, ports, h.panelInstanceID())
 	var rIran, rFor sshclient.Result
-	if tun.Engine == "gost" || tun.Engine == "paqet" || (tun.Engine == "wattun" && !wattunIsReverse(tun)) {
+	if tun.Engine == "gost" || tun.Engine == "paqet" || (tun.Engine == "wattun" && !wattunIsReverse(tun)) || (tun.Engine == "eztunnel" && eztunnelIsDirect(tun)) {
 		rFor = h.runOnServer(forSrv, forCmd, 45*time.Second)
 		if rFor.Err == nil {
 			rIran = h.runOnServer(iranSrv, iranCmd, 45*time.Second)
 		}
-	} else if tun.Engine == "rathole" || tun.Engine == "backhaul" || (tun.Engine == "wattun" && wattunIsReverse(tun)) {
+	} else if tun.Engine == "rathole" || tun.Engine == "backhaul" || (tun.Engine == "wattun" && wattunIsReverse(tun)) || (tun.Engine == "eztunnel" && !eztunnelIsDirect(tun)) {
 		rIran = h.runOnServer(iranSrv, iranCmd, 45*time.Second)
 		if rIran.Err == nil {
 			rFor = h.runOnServer(forSrv, forCmd, 45*time.Second)
@@ -551,12 +574,12 @@ func storePendingTunRollback(tok string, prev, applied db.Tunnel, h *Handler) {
 		if e1 == nil && e2 == nil {
 			ic, fc := buildTunnelDeployScripts(&saved, irS, frS, ports, h.panelInstanceID())
 			go func() {
-				if saved.Engine == "gost" || saved.Engine == "paqet" || (saved.Engine == "wattun" && !wattunIsReverse(&saved)) {
+				if saved.Engine == "gost" || saved.Engine == "paqet" || (saved.Engine == "wattun" && !wattunIsReverse(&saved)) || (saved.Engine == "eztunnel" && eztunnelIsDirect(&saved)) {
 					rF := h.runOnServer(frS, fc, 45*time.Second)
 					if rF.Err == nil {
 						_ = h.runOnServer(irS, ic, 45*time.Second)
 					}
-				} else if saved.Engine == "rathole" || saved.Engine == "backhaul" || (saved.Engine == "wattun" && wattunIsReverse(&saved)) {
+				} else if saved.Engine == "rathole" || saved.Engine == "backhaul" || (saved.Engine == "wattun" && wattunIsReverse(&saved)) || (saved.Engine == "eztunnel" && !eztunnelIsDirect(&saved)) {
 					rI := h.runOnServer(irS, ic, 45*time.Second)
 					if rI.Err == nil {
 						_ = h.runOnServer(frS, fc, 45*time.Second)

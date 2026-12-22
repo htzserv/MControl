@@ -2,6 +2,7 @@ package api
 
 import (
 	"encoding/base64"
+	"encoding/json"
 	"fmt"
 	"net"
 	"net/http"
@@ -32,7 +33,7 @@ for f in /etc/systemd/system/mcontrol-tun-*.service; do
   echo "@@UNIT $u $st"
   base64 < "$f" | tr -d '\n'; echo
   echo "@@END"
-  for ext in toml yaml yml sh; do
+  for ext in toml yaml yml json sh; do
     cf="/etc/mcontrol/tunnels/$u.$ext"
     if [ -f "$cf" ]; then
       echo "@@CFG $u $ext"
@@ -43,7 +44,7 @@ for f in /etc/systemd/system/mcontrol-tun-*.service; do
 done
 if command -v ss >/dev/null 2>&1; then
   echo "@@SS"
-  PORTS=$(grep -hoE '(bind_addr|remote_addr|addr|listen|peer)[[:space:]]*[:=][[:space:]]*"?[^"#[:space:]]+:[0-9]{1,5}' /etc/mcontrol/tunnels/mcontrol-tun-*.toml /etc/mcontrol/tunnels/mcontrol-tun-*.yaml /etc/mcontrol/tunnels/mcontrol-tun-*.yml 2>/dev/null | grep -oE '[0-9]{1,5}$' | sort -u | head -n 80)
+  PORTS=$(grep -hoE '(bind_addr|remote_addr|addr|listen|peer)[[:space:]]*[:=][[:space:]]*"?[^"#[:space:]]+:[0-9]{1,5}' /etc/mcontrol/tunnels/mcontrol-tun-*.toml /etc/mcontrol/tunnels/mcontrol-tun-*.yaml /etc/mcontrol/tunnels/mcontrol-tun-*.yml /etc/mcontrol/tunnels/mcontrol-tun-*.json 2>/dev/null | grep -oE '[0-9]{1,5}$' | sort -u | head -n 80)
   for p in $PORTS; do
     ss -tnH state established "( sport = :$p or dport = :$p )" 2>/dev/null | awk 'NF>=4 {print $(NF-1), $NF}' | head -n 8
     ss -unH "( sport = :$p or dport = :$p )" 2>/dev/null | awk 'NF>=4 {print $(NF-1), $NF}' | head -n 6
@@ -438,12 +439,16 @@ func parseMControlScan(out string, srv *db.Server) []DetectedMCTunnel {
 				dt.Engine = "rathole"
 			case strings.Contains(lowSvc, "wattun"):
 				dt.Engine = "wattun"
+			case strings.Contains(lowSvc, "eztunnel"):
+				dt.Engine = "eztunnel"
 			case strings.Contains(lowSvc, "gost"):
 				dt.Engine = "gost"
 			case strings.Contains(lowSvc, "paqet"):
 				dt.Engine = "paqet"
 			case strings.Contains(lowSvc, "backhaul") || strings.Contains(lowSvc, "/bh ") || strings.Contains(lowSvc, "bh -c"):
 				dt.Engine = "backhaul"
+			case ru.CfgExt == "json" && (strings.Contains(ru.CfgBody, `"tunnel_key"`) || strings.Contains(ru.CfgBody, `"listeners"`) || strings.Contains(ru.CfgBody, `"paths"`)):
+				dt.Engine = "eztunnel"
 			case ru.CfgExt == "yml" || (ru.CfgExt == "yaml" && strings.Contains(ru.CfgBody, "carrier:") && strings.Contains(ru.CfgBody, "mode:")):
 				dt.Engine = "wattun"
 			case ru.CfgExt == "yaml":
@@ -641,6 +646,79 @@ func parseMControlScan(out string, srv *db.Server) []DetectedMCTunnel {
 				dt.Transport += "-rev"
 			}
 			dt.Ports = formatPortSet(portSet)
+
+		case "json":
+			dt.Engine = "eztunnel"
+			dt.Transport = "parallax-packet"
+			var ez struct {
+				Mode      string `json:"mode"`
+				TunnelKey string `json:"tunnel_key"`
+				Listeners []struct {
+					Transport string `json:"transport"`
+					Addr      string `json:"addr"`
+					Raw       *struct {
+						PeerIP string `json:"peer_ip"`
+					} `json:"raw"`
+				} `json:"listeners"`
+				Paths []struct {
+					Transport string `json:"transport"`
+					Addr      string `json:"addr"`
+					Raw       *struct {
+						PeerIP string `json:"peer_ip"`
+					} `json:"raw"`
+				} `json:"paths"`
+				Maps []struct {
+					Bind string `json:"bind"`
+				} `json:"maps"`
+			}
+			if jErr := json.Unmarshal([]byte(cfg), &ez); jErr == nil {
+				if strings.EqualFold(ez.Mode, "server") {
+					dt.Side = "iran"
+				} else if strings.EqualFold(ez.Mode, "client") {
+					dt.Side = "foreign"
+				}
+				if ez.TunnelKey != "" {
+					dt.Token = ez.TunnelKey
+				}
+				for _, l := range ez.Listeners {
+					if l.Transport != "" {
+						dt.Transport = strings.ToLower(l.Transport)
+					}
+					ph, pp := splitHostPortLoose(l.Addr)
+					if pp > 0 && dt.TunnelPort == 0 {
+						dt.TunnelPort = pp
+					}
+					if isUsableRemoteIP(ph) && !hostMatches(ph, srv) && dt.PeerHost == "" {
+						dt.PeerHost = ph
+					}
+					if l.Raw != nil && isUsableRemoteIP(l.Raw.PeerIP) && !hostMatches(l.Raw.PeerIP, srv) && dt.PeerHost == "" {
+						dt.PeerHost = l.Raw.PeerIP
+					}
+				}
+				for _, p := range ez.Paths {
+					if p.Transport != "" && dt.Transport == "parallax-packet" {
+						dt.Transport = strings.ToLower(p.Transport)
+					}
+					ph, pp := splitHostPortLoose(p.Addr)
+					if pp > 0 && dt.TunnelPort == 0 {
+						dt.TunnelPort = pp
+					}
+					if isUsableRemoteIP(ph) && !hostMatches(ph, srv) && dt.PeerHost == "" {
+						dt.PeerHost = ph
+					}
+					if p.Raw != nil && isUsableRemoteIP(p.Raw.PeerIP) && !hostMatches(p.Raw.PeerIP, srv) && dt.PeerHost == "" {
+						dt.PeerHost = p.Raw.PeerIP
+					}
+				}
+				portSet := map[int]bool{}
+				for _, mp := range ez.Maps {
+					_, bp := splitHostPortLoose(mp.Bind)
+					if bp > 0 {
+						portSet[bp] = true
+					}
+				}
+				dt.Ports = formatPortSet(portSet)
+			}
 
 		case "yaml":
 			isGost := dt.Engine == "gost" || strings.Contains(cfg, "chains:") || strings.Contains(cfg, "mc-relay") || strings.Contains(cfg, "forwarder:")
@@ -1231,26 +1309,27 @@ fi`, newU, pid)
       done
     done
   ) 200>/run/mc-ipt.lock
-  for ext in toml yaml yml sh key; do
+  rm -f "/run/mcontrol-eztun-%[10]d.sock" 2>/dev/null || true
+  for ext in toml yaml yml json sh key; do
     [ -f "/etc/mcontrol/tunnels/%[1]s.$ext" ] && mv -f "/etc/mcontrol/tunnels/%[1]s.$ext" "/etc/mcontrol/tunnels/%[2]s.$ext"
   done
-  for sfx in -prep.sh -tls.pfx -tls.crt -ca.crt; do
+  for sfx in -prep.sh -stop.sh -tls.pfx -tls.crt -ca.crt; do
     [ -f "/etc/mcontrol/tunnels/%[1]s$sfx" ] && mv -f "/etc/mcontrol/tunnels/%[1]s$sfx" "/etc/mcontrol/tunnels/%[2]s$sfx"
   done
-  for sf in "/etc/mcontrol/tunnels/%[2]s.sh" "/etc/mcontrol/tunnels/%[2]s-prep.sh" "/etc/mcontrol/tunnels/%[2]s.toml" "/etc/mcontrol/tunnels/%[2]s.yaml" "/etc/mcontrol/tunnels/%[2]s.yml"; do
+  for sf in "/etc/mcontrol/tunnels/%[2]s.sh" "/etc/mcontrol/tunnels/%[2]s-prep.sh" "/etc/mcontrol/tunnels/%[2]s-stop.sh" "/etc/mcontrol/tunnels/%[2]s.toml" "/etc/mcontrol/tunnels/%[2]s.yaml" "/etc/mcontrol/tunnels/%[2]s.yml" "/etc/mcontrol/tunnels/%[2]s.json"; do
     if [ -f "$sf" ]; then
-      sed -i -E "s/%[1]s([^0-9]|$)/%[2]s\1/g; s/%[3]s([^0-9]|$)/%[4]s\1/g; s/%[5]s([^0-9]|$)/%[6]s\1/g; s/%[7]s([^0-9]|$)/%[8]s\1/g" "$sf" 2>/dev/null || true
+      sed -i -E "s/%[1]s([^0-9]|$)/%[2]s\1/g; s/%[3]s([^0-9]|$)/%[4]s\1/g; s/%[5]s([^0-9]|$)/%[6]s\1/g; s/%[7]s([^0-9]|$)/%[8]s\1/g; s/mcontrol-eztun-%[10]d([^0-9]|$)/mcontrol-eztun-%[11]d\1/g" "$sf" 2>/dev/null || true
     fi
   done
-  for sf in "/etc/mcontrol/tunnels/%[2]s.sh" "/etc/mcontrol/tunnels/%[2]s-prep.sh"; do
+  for sf in "/etc/mcontrol/tunnels/%[2]s.sh" "/etc/mcontrol/tunnels/%[2]s-prep.sh" "/etc/mcontrol/tunnels/%[2]s-stop.sh"; do
     [ -f "$sf" ] && chmod 755 "$sf" 2>/dev/null || true
   done
-  sed -E "s/%[1]s([^0-9]|$)/%[2]s\1/g; s/%[3]s([^0-9]|$)/%[4]s\1/g; s/%[5]s([^0-9]|$)/%[6]s\1/g; s/%[7]s([^0-9]|$)/%[8]s\1/g" "/etc/systemd/system/%[1]s.service" > "/etc/systemd/system/%[2]s.service"
+  sed -E "s/%[1]s([^0-9]|$)/%[2]s\1/g; s/%[3]s([^0-9]|$)/%[4]s\1/g; s/%[5]s([^0-9]|$)/%[6]s\1/g; s/%[7]s([^0-9]|$)/%[8]s\1/g; s/mcontrol-eztun-%[10]d([^0-9]|$)/mcontrol-eztun-%[11]d\1/g" "/etc/systemd/system/%[1]s.service" > "/etc/systemd/system/%[2]s.service"
   rm -f "/etc/systemd/system/%[1]s.service"%[9]s
   systemctl daemon-reload
   systemctl enable "%[2]s.service" 2>/dev/null || true
   [ "$was_active" = "1" ] && systemctl restart "%[2]s.service" 2>/dev/null || true
-fi`, oldU, newU, oldIf, newIf, oldVip, newVip, oldTag, newTag, stamp)
+fi`, oldU, newU, oldIf, newIf, oldVip, newVip, oldTag, newTag, stamp, oldID, newID)
 }
 
 func (h *Handler) handleAdoptMControl(w http.ResponseWriter, r *http.Request) {
@@ -1555,7 +1634,7 @@ func (h *Handler) handleDeleteDetectedMControl(w http.ResponseWriter, r *http.Re
 		ifName := "mctun" + num
 		vipName := "mcvip" + num
 		fmt.Fprintf(&sb, `systemctl disable --now %[1]s.service 2>/dev/null || true
-rm -f /etc/systemd/system/%[1]s.service /etc/mcontrol/tunnels/%[1]s[.-]* 2>/dev/null || true
+rm -f /etc/systemd/system/%[1]s.service /etc/mcontrol/tunnels/%[1]s[.-]* /run/mcontrol-eztun-%[5]s.sock 2>/dev/null || true
 ip link del %[2]s 2>/dev/null || true
 ip tunnel del %[2]s 2>/dev/null || true
 ip link del %[4]s 2>/dev/null || true
@@ -1570,7 +1649,7 @@ ip link del %[4]s 2>/dev/null || true
     done
   done
 ) 200>/run/mc-ipt.lock
-`, u, ifName, tag, vipName)
+`, u, ifName, tag, vipName, num)
 		deleted = append(deleted, u)
 	}
 	if len(deleted) == 0 {

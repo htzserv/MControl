@@ -175,11 +175,11 @@ func parseIperfMbps(out string) float64 {
 const deepWipeBenchScript = `for pf in /run/mc_bench_sink.pid /tmp/mc-bench-*/*.pid; do
   [ -f "$pf" ] || continue
   _p=$(cat "$pf" 2>/dev/null | tr -dc '0-9')
-  if [ -n "$_p" ] && [ "$_p" -gt 1 ] && tr '\0' ' ' < "/proc/$_p/cmdline" 2>/dev/null | grep -qiE 'python|bh|backhaul|rathole|gost|wattun|paqet'; then
+  if [ -n "$_p" ] && [ "$_p" -gt 1 ] && tr '\0' ' ' < "/proc/$_p/cmdline" 2>/dev/null | grep -qiE 'python|bh|backhaul|rathole|gost|wattun|eztunnel|paqet'; then
     kill -9 "$_p" 2>/dev/null || true
   fi
 done
-rm -rf /tmp/mc-bench-* /tmp/mc_bench_sink.py /run/mc_bench_sink.pid 2>/dev/null || true
+rm -rf /tmp/mc-bench-* /tmp/mc_bench_sink.py /run/mc_bench_sink.pid /run/mcontrol-eztun-9[0-9][0-9][0-9][0-9][0-9].sock 2>/dev/null || true
 for u in /etc/systemd/system/mcontrol-tun-9[0-9][0-9][0-9][0-9][0-9].service; do
   [ -f "$u" ] || continue
   bn=$(basename "$u")
@@ -1233,6 +1233,10 @@ func (h *Handler) handleBenchmarkStart(w http.ResponseWriter, r *http.Request) {
 			{Engine: "wattun", Transport: "wss", IPMode: "v4", Underlay: "ip", Label: "WatTunnel WSS"},
 			{Engine: "wattun", Transport: "udp-dns", IPMode: "v4", Underlay: "ip", Label: "WatTunnel UDP-DNS"},
 			{Engine: "wattun", Transport: "icmp", IPMode: "v4", Underlay: "ip", Label: "WatTunnel ICMP"},
+			{Engine: "eztunnel", Transport: "parallax-packet", IPMode: "v4", Underlay: "ip", Label: "EZTunnel Parallax+FEC"},
+			{Engine: "eztunnel", Transport: "http2", IPMode: "v4", Underlay: "ip", Label: "EZTunnel HTTP/2"},
+			{Engine: "eztunnel", Transport: "wss", IPMode: "v4", Underlay: "ip", Label: "EZTunnel WSS"},
+			{Engine: "eztunnel", Transport: "tcp", IPMode: "v4", Underlay: "ip", Label: "EZTunnel TCP"},
 			{Engine: "gre", Transport: "raw", IPMode: "v4", Underlay: "ip", Label: "GRE 4-to-4"},
 			{Engine: "wireguard", Transport: "raw", IPMode: "v4", Underlay: "ip", Label: "WireGuard"},
 		}
@@ -1541,12 +1545,12 @@ func (h *Handler) runBenchmarkJob(iran, foreign *db.Server, profile string, fixe
 		teardownCand := fmt.Sprintf(`for _pf in %[1]s/sink.pid %[1]s/tun.pid; do
   if [ -f "$_pf" ]; then
     _p=$(cat "$_pf" 2>/dev/null | tr -dc '0-9')
-    if [ -n "$_p" ] && [ "$_p" -gt 1 ] && tr '\0' ' ' < "/proc/$_p/cmdline" 2>/dev/null | grep -qiE 'python|bh|backhaul|rathole|gost|wattun|paqet'; then
+    if [ -n "$_p" ] && [ "$_p" -gt 1 ] && tr '\0' ' ' < "/proc/$_p/cmdline" 2>/dev/null | grep -qiE 'python|bh|backhaul|rathole|gost|wattun|eztunnel|paqet'; then
       kill -9 "$_p" 2>/dev/null || true
     fi
   fi
 done
-rm -rf %[1]s 2>/dev/null || true
+rm -rf %[1]s /run/mcontrol-eztun-%[2]d.sock 2>/dev/null || true
 systemctl disable --now mcontrol-tun-%[2]d.service 2>/dev/null || true
 rm -f /etc/systemd/system/mcontrol-tun-%[2]d.service /etc/mcontrol/tunnels/mcontrol-tun-%[2]d[.-]* 2>/dev/null || true
 ip link del mctun%[2]d 2>/dev/null || true
@@ -1627,12 +1631,12 @@ echo "SINK_ERR=$(tail -n 2 %[1]s/sink.log 2>/dev/null | tr '\n' ' ')"
 			}
 			iranDeploy, forDeploy := buildTunnelDeployScripts(tun, iran, foreign, []int{candDataPort})
 			fwOpen := benchFwOpenScript(candCtrlPort, fwTag, true)
-			if c.Engine == "gost" || (c.Engine == "wattun" && wattunBaseNeedsForeignFirst(c.Transport)) {
+			if c.Engine == "gost" || (c.Engine == "wattun" && wattunBaseNeedsForeignFirst(c.Transport)) || (c.Engine == "eztunnel" && eztunnelBaseNeedsForeignFirst(c.Transport)) {
 				rF = h.runOnServer(foreign, benchBasePrep+fwOpen+forDeploy, 35*time.Second)
 				if rF.Err == nil {
 					rI = h.runOnServer(iran, benchBasePrep+fwOpen+iranDeploy, 35*time.Second)
 				}
-			} else if c.Engine == "wattun" {
+			} else if c.Engine == "wattun" || c.Engine == "eztunnel" {
 				rI = h.runOnServer(iran, benchBasePrep+fwOpen+iranDeploy, 35*time.Second)
 				if rI.Err == nil {
 					rF = h.runOnServer(foreign, benchBasePrep+fwOpen+forDeploy, 35*time.Second)

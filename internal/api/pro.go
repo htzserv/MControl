@@ -92,12 +92,12 @@ func (h *Handler) handleReplaceServer(w http.ResponseWriter, r *http.Request) {
 				h.cleanupTunnelOnServers(tid, 12*time.Second, oldSrv, irS, frS)
 				irCmd, frCmd := buildTunnelDeployScripts(tun, irS, frS, ports, h.panelInstanceID())
 				var r1, r2 sshclient.Result
-				if tun.Engine == "gost" || tun.Engine == "paqet" || (tun.Engine == "wattun" && !wattunIsReverse(tun)) {
+				if tun.Engine == "gost" || tun.Engine == "paqet" || (tun.Engine == "wattun" && !wattunIsReverse(tun)) || (tun.Engine == "eztunnel" && eztunnelIsDirect(tun)) {
 					r2 = h.runOnServer(frS, frCmd, 45*time.Second)
 					if r2.Err == nil {
 						r1 = h.runOnServer(irS, irCmd, 45*time.Second)
 					}
-				} else if tun.Engine == "rathole" || tun.Engine == "backhaul" {
+				} else if tun.Engine == "rathole" || tun.Engine == "backhaul" || (tun.Engine == "wattun" && wattunIsReverse(tun)) || (tun.Engine == "eztunnel" && !eztunnelIsDirect(tun)) {
 					r1 = h.runOnServer(irS, irCmd, 45*time.Second)
 					if r1.Err == nil {
 						r2 = h.runOnServer(frS, frCmd, 45*time.Second)

@@ -372,6 +372,10 @@ ver_of() {
       raw=$(timeout 2 "$p" -version 2>&1 || true)
       extract_semver "$raw"
       ;;
+    eztunnel)
+      raw=$(timeout 2 "$p" --version 2>&1 || true)
+      extract_semver "$raw"
+      ;;
     rathole)
       raw=$(timeout 2 "$p" --version 2>&1 || timeout 2 "$p" -V 2>&1 || true)
       rv=$(printf '%s\n' "$raw" | grep -iE 'Build[[:space:]]+Version|Package[[:space:]]+Version|Semver' | head -n 1 || true)
@@ -388,7 +392,7 @@ ver_of() {
       ;;
   esac
 }
-for t in bh backhaul rathole paqet wattun xray iperf3; do
+for t in bh backhaul rathole paqet wattun eztunnel xray iperf3; do
   tp=$(find_bin "$t" || true)
   if [ -n "$tp" ]; then
     [ "$t" = "backhaul" ] && (command -v bh >/dev/null 2>&1 || [ -x "/usr/local/bin/bh" ]) && continue
@@ -465,7 +469,7 @@ ver_of() {
   esac
 }
 tools=""; bhv=""
-for t in bh backhaul rathole paqet wattun xray iperf3; do
+for t in bh backhaul rathole paqet wattun eztunnel xray iperf3; do
   tp=$(find_bin "$t" || true)
   if [ -n "$tp" ]; then
     [ "$t" = "backhaul" ] && find_bin bh >/dev/null 2>&1 && continue

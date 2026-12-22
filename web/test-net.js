@@ -28,7 +28,7 @@ let NET_UI = {
 
 function engBadgeColor(eng) {
   const m = {
-    backhaul: '#fb923c', rathole: '#f43f5e', wattun: '#14b8a6', paqet: '#facc15',
+    backhaul: '#fb923c', rathole: '#f43f5e', wattun: '#14b8a6', eztunnel: '#6366f1', paqet: '#facc15',
     gre: '#38bdf8', ip6gre: '#22d3ee', ipip: '#60a5fa', vxlan: '#ec4899', wireguard: '#10b981'
   };
   return m[String(eng || '').toLowerCase()] || '#38bdf8';
@@ -1508,7 +1508,7 @@ function renderTunnelCard(tu) {
   try { ex = tu.extra_json ? JSON.parse(tu.extra_json) : {}; } catch (e) {}
   const pol = TX.smartPolicies[String(tu.id)];
   const isSmart = !!(ex.smart_tunnel || pol);
-  const canRot = ['backhaul', 'rathole', 'wattun', 'paqet', 'vxlan', 'wireguard'].includes(eng) || (['gre', 'ipip'].includes(eng) && ex.kernel_encap === 'fou');
+  const canRot = ['backhaul', 'rathole', 'wattun', 'eztunnel', 'paqet', 'vxlan', 'wireguard'].includes(eng) || (['gre', 'ipip'].includes(eng) && ex.kernel_encap === 'fou');
   const irSrv = TX.servers.find(x => +x.id === +tu.iran_server_id);
   const frSrv = TX.servers.find(x => +x.id === +tu.foreign_server_id);
   const rxTxt = (lp && lp.rx_rate) ? lp.rx_rate : (lp && lp.rx_bps ? fmtBytes(lp.rx_bps) + '/s' : '0 B/s');
@@ -1633,7 +1633,7 @@ function openTunnelInfoModal(id) {
   const irSrv = TX.servers.find(x => +x.id === +tu.iran_server_id);
   const frSrv = TX.servers.find(x => +x.id === +tu.foreign_server_id);
   const isKernel = ['gre', 'ip6gre', 'ipip', 'vxlan', 'wireguard'].includes(eng);
-  const canRot = ['backhaul', 'rathole', 'wattun', 'paqet', 'vxlan', 'wireguard'].includes(eng) || (['gre', 'ipip'].includes(eng) && ex.kernel_encap === 'fou');
+  const canRot = ['backhaul', 'rathole', 'wattun', 'eztunnel', 'paqet', 'vxlan', 'wireguard'].includes(eng) || (['gre', 'ipip'].includes(eng) && ex.kernel_encap === 'fou');
   const created = fmtTunCreatedAt(tu.created_at);
   const unitName = `mcontrol-tun-${tu.id}.service`;
   const ifName = isKernel ? `mctun${tu.id}` : '';
@@ -1670,6 +1670,14 @@ function openTunnelInfoModal(id) {
   if (ex.wat_ech && ex.wat_ech !== 'off') extraRows.push(['ECH', `<span class="tx-pill ok mono">${esc(ex.wat_ech)}</span>`]);
   if (ex.wat_fec && ex.wat_fec !== 'off') extraRows.push(['FEC', `<span class="tx-pill ok mono">${esc(ex.wat_fec)}</span>`]);
   if (ex.wat_bond_mode) extraRows.push(['Bond Mode', `<span class="mono">${esc(ex.wat_bond_mode)}</span>`]);
+  if (eng === 'eztunnel') {
+    extraRows.push(['EZTunnel Engine', `<span class="tx-pill sky mono">B3hnamR/EZTunnel</span>`]);
+    extraRows.push(['Direction', ex.ez_server_dials ? `<span class="tx-pill warn">⇄ Direct (IR → FR)</span>` : `<span class="tx-pill ok">⇄ Reverse (FR → IR)</span>`]);
+    if (ex.ez_parallax_lanes) extraRows.push(['Parallax Lanes', `<span class="mono">${esc(ex.ez_parallax_lanes)}</span>`]);
+    if (ex.ez_parity_max) extraRows.push(['FEC Max Parity', `<span class="mono">${esc(ex.ez_parity_max)}</span>`]);
+    if (ex.ez_forward_udp) extraRows.push(['UDP Mapping', `<span class="tx-pill ok">TCP + UDP</span>`]);
+    if (ex.ez_tls_profile) extraRows.push(['TLS Profile', `<span class="mono">${esc(ex.ez_tls_profile)}</span>`]);
+  }
 
   const body = `
     <div class="tx-between" style="margin-bottom:12px; flex-wrap:wrap; gap:8px;">
@@ -2167,7 +2175,7 @@ function openTunnelModal(id = 0, mode = 'manual') {
   let ex = {};
   try { ex = tu && tu.extra_json ? JSON.parse(tu.extra_json) : {}; } catch (e) {}
   const [trCur, ipCur] = String(tu ? tu.transport : 'realitymux@v4').split('@');
-  const engines = ['gre', 'backhaul', 'rathole', 'wattun', 'paqet', 'vxlan', 'wireguard'];
+  const engines = ['gre', 'backhaul', 'rathole', 'wattun', 'eztunnel', 'paqet', 'vxlan', 'wireguard'];
   const irOpts = ir.map(s => `<option value="${s.id}" ${tu && +tu.iran_server_id === +s.id ? 'selected' : ''}>${ccFlag(s.country_code)} ${esc(s.name)} (${esc(s.host)})</option>`).join('') || '<option value="0">No Iran node</option>';
   const frOpts = fr.map(s => `<option value="${s.id}" ${tu && +tu.foreign_server_id === +s.id ? 'selected' : ''}>${ccFlag(s.country_code)} ${esc(s.name)} (${esc(s.host)})</option>`).join('') || '<option value="0">No Foreign node</option>';
 
@@ -2219,7 +2227,7 @@ function openTunnelModal(id = 0, mode = 'manual') {
       <div style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:10px;">
         <div class="tx-field"><label>Engine</label>
           <select id="tm-eng" class="tx-sel" onchange="syncTunnelModalTr()">
-            ${engines.map(e => `<option value="${e}" ${tu && (tu.engine === e || (e === 'gre' && tu.engine === 'ip6gre')) ? 'selected' : ''}>${e === 'backhaul' ? 'Backhaul' : (e === 'rathole' ? 'Rathole' : (e === 'wattun' ? 'WatTunnel' : (e === 'paqet' ? 'Paqet' : (e === 'wireguard' ? 'WireGuard' : e.toUpperCase()))))}</option>`).join('')}
+            ${engines.map(e => `<option value="${e}" ${tu && (tu.engine === e || (e === 'gre' && tu.engine === 'ip6gre')) ? 'selected' : ''}>${e === 'backhaul' ? 'Backhaul' : (e === 'rathole' ? 'Rathole' : (e === 'wattun' ? 'WatTunnel' : (e === 'eztunnel' ? 'EZTunnel' : (e === 'paqet' ? 'Paqet' : (e === 'wireguard' ? 'WireGuard' : e.toUpperCase())))))}</option>`).join('')}
           </select>
         </div>
         <div class="tx-field"><label>Transport</label><select id="tm-tr" class="tx-sel" data-cur="${esc(trCur || 'realitymux')}"></select></div>
@@ -2274,6 +2282,10 @@ function openTunnelModal(id = 0, mode = 'manual') {
             </div>
           </div>
           <label class="tx-check-row" style="grid-column:1 / -1;"><span>⇄ WatTunnel Reverse Mode (Foreign dials Iran)</span><input type="checkbox" id="tm-wat-rev" ${ex.wat_reverse ? 'checked' : ''}></label>
+          <div class="tx-field"><label>EZTunnel Parallax Lanes (2–8)</label><input id="tm-ez-lanes" type="number" min="2" max="8" class="tx-inp mono" value="${ex.ez_parallax_lanes || 3}"></div>
+          <div class="tx-field"><label>EZTunnel FEC Max Parity (1–4)</label><input id="tm-ez-parity" type="number" min="1" max="4" class="tx-inp mono" value="${ex.ez_parity_max || 4}"></div>
+          <label class="tx-check-row"><span>EZTunnel Forward UDP</span><input type="checkbox" id="tm-ez-udp" ${ex.ez_forward_udp ? 'checked' : ''}></label>
+          <label class="tx-check-row"><span>⇄ EZTunnel Direct (IR → FR)</span><input type="checkbox" id="tm-ez-direct" ${ex.ez_server_dials ? 'checked' : ''}></label>
         </div>
       </details>
 
@@ -2301,6 +2313,7 @@ function syncTunnelModalTr() {
     backhaul: ['realitymux', 'xhttpsmux', 'tlsmux', 'wssmux', 'tcpmux', 'wsmux', 'tls', 'tcp', 'quicmux', 'grpcmux', 'obfsmux', 'kcpmux', 'failover'],
     rathole: ['tcp', 'tls', 'noise', 'wss', 'websocket', 'udp'],
     wattun: ['tcp', 'tls', 'wss', 'udp-dns', 'udp-hop', 'icmp', 'tcp-rev', 'tls-rev', 'wss-rev', 'udp', 'h2', 'grpc', 'ws', 'ptcp', 'spray', 'icmp+tcp'],
+    eztunnel: ['parallax-packet', 'parallax', 'http2', 'wss', 'wssmux', 'xhttps', 'reality', 'grpc', 'https', 'tcp', 'tcpmux', 'icmp', 'fec-raw', 'fec-udp', 'srtp', 'dtls', 'kcp'],
     paqet: ['kcp'],
     gre: ['raw'], ip6gre: ['raw'], ipip: ['raw'], vxlan: ['raw'], wireguard: ['raw']
   };
@@ -2399,6 +2412,11 @@ async function submitTunnelModal(id, mode) {
       wat_fake_sni: $('tm-wat-fsni')?.value.trim() || '',
       wat_ech: $('tm-wat-ech')?.value || 'off',
       wat_fec: $('tm-wat-fec')?.value || 'off',
+      ez_server_dials: !!$('tm-ez-direct')?.checked,
+      ez_parallax_lanes: parseInt($('tm-ez-lanes')?.value || '3', 10) || 3,
+      ez_parity_max: parseInt($('tm-ez-parity')?.value || '4', 10) || 4,
+      ez_forward_udp: !!$('tm-ez-udp')?.checked,
+      ez_tls_profile: ($('tm-utls')?.value === 'none') ? 'classic' : 'chrome',
       iran_ip_override: $('tm-irovr')?.value.trim() || '',
       foreign_ip_override: $('tm-frovr')?.value.trim() || '',
       override_ips_set: true,
@@ -2509,7 +2527,7 @@ async function openHealerDrawer() {
   const actTuns = TX.tunnels.filter(x => x.status === 'active');
   const disSet = new Set((c.disabled_ids || []).map(Number));
   const rotDis = new Set((c.rotate_disabled_ids || []).map(Number));
-  const rotTuns = actTuns.filter(t => ['backhaul', 'rathole', 'wattun', 'paqet', 'vxlan', 'wireguard'].includes(String(t.engine || '').toLowerCase()));
+  const rotTuns = actTuns.filter(t => ['backhaul', 'rathole', 'wattun', 'eztunnel', 'paqet', 'vxlan', 'wireguard'].includes(String(t.engine || '').toLowerCase()));
 
   const html = `
     <div class="tx-card" style="margin-bottom:12px;">

@@ -617,6 +617,8 @@ func (h *Handler) runSmartTunnelJob(iran, foreign *db.Server, customName, normPo
 					tr = "tls"
 				} else if eng == "wattun" {
 					tr = "tcp"
+				} else if eng == "eztunnel" {
+					tr = "parallax-packet"
 				} else {
 					tr = "tcp"
 				}
@@ -667,6 +669,15 @@ func (h *Handler) runSmartTunnelJob(iran, foreign *db.Server, customName, normPo
 				BenchCandidate{Engine: "wattun", Transport: "tcp", IPMode: stack, Underlay: "ip", Label: "WatTunnel TCP (" + stackTag + ")"},
 				BenchCandidate{Engine: "wattun", Transport: "tls", IPMode: stack, Underlay: "ip", Label: "WatTunnel TLS (" + stackTag + ")"},
 				BenchCandidate{Engine: "wattun", Transport: "udp-dns", IPMode: stack, Underlay: "ip", Label: "WatTunnel UDP-DNS (" + stackTag + ")"},
+			)
+		}
+		if strings.Contains(strings.ToLower(iran.InstalledTools), "eztunnel") &&
+			strings.Contains(strings.ToLower(foreign.InstalledTools), "eztunnel") {
+			userspacePool = append(userspacePool,
+				BenchCandidate{Engine: "eztunnel", Transport: "parallax-packet", IPMode: stack, Underlay: "ip", Label: "EZTunnel Parallax+FEC (" + stackTag + ")"},
+				BenchCandidate{Engine: "eztunnel", Transport: "http2", IPMode: stack, Underlay: "ip", Label: "EZTunnel HTTP/2 (" + stackTag + ")"},
+				BenchCandidate{Engine: "eztunnel", Transport: "wss", IPMode: stack, Underlay: "ip", Label: "EZTunnel WSS (" + stackTag + ")"},
+				BenchCandidate{Engine: "eztunnel", Transport: "tcp", IPMode: stack, Underlay: "ip", Label: "EZTunnel TCP (" + stackTag + ")"},
 			)
 		}
 		smartShuffleCandidates(userspacePool)
@@ -812,12 +823,12 @@ func (h *Handler) runSmartTunnelJob(iran, foreign *db.Server, customName, normPo
 		teardownCand := fmt.Sprintf(`for _pf in %[1]s/sink.pid %[1]s/tun.pid; do
   if [ -f "$_pf" ]; then
     _p=$(cat "$_pf" 2>/dev/null | tr -dc '0-9')
-    if [ -n "$_p" ] && [ "$_p" -gt 1 ] && tr '\0' ' ' < "/proc/$_p/cmdline" 2>/dev/null | grep -qiE 'python|bh|backhaul|rathole|gost|wattun|paqet'; then
+    if [ -n "$_p" ] && [ "$_p" -gt 1 ] && tr '\0' ' ' < "/proc/$_p/cmdline" 2>/dev/null | grep -qiE 'python|bh|backhaul|rathole|gost|wattun|eztunnel|paqet'; then
       kill -9 "$_p" 2>/dev/null || true
     fi
   fi
 done
-rm -rf %[1]s 2>/dev/null || true
+rm -rf %[1]s /run/mcontrol-eztun-%[2]d.sock 2>/dev/null || true
 systemctl disable --now mcontrol-tun-%[2]d.service 2>/dev/null || true
 rm -f /etc/systemd/system/mcontrol-tun-%[2]d.service /etc/mcontrol/tunnels/mcontrol-tun-%[2]d[.-]* 2>/dev/null || true
 systemctl daemon-reload 2>/dev/null || true
@@ -890,13 +901,13 @@ echo "SINK_OK"`, dir, benchSinkPy, candDataPort, cliLabel)
 			}
 			iranDeploy, forDeploy := buildTunnelDeployScripts(tun, iran, foreign, []int{candDataPort})
 			fwOpen := benchFwOpenScript(candCtrlPort, fwTag, true)
-			if c.Engine == "gost" || (c.Engine == "wattun" && wattunBaseNeedsForeignFirst(c.Transport)) {
+			if c.Engine == "gost" || (c.Engine == "wattun" && wattunBaseNeedsForeignFirst(c.Transport)) || (c.Engine == "eztunnel" && eztunnelBaseNeedsForeignFirst(c.Transport)) {
 				// Direct Iran -> Foreign tunnels: start Foreign listener FIRST to avoid handshake race
 				rF = h.runOnServer(foreign, benchBasePrep+fwOpen+forDeploy, 25*time.Second)
 				if rF.Err == nil {
 					rI = h.runOnServer(iran, benchBasePrep+fwOpen+iranDeploy, 25*time.Second)
 				}
-			} else if c.Engine == "wattun" {
+			} else if c.Engine == "wattun" || c.Engine == "eztunnel" {
 				rI = h.runOnServer(iran, benchBasePrep+fwOpen+iranDeploy, 25*time.Second)
 				if rI.Err == nil {
 					rF = h.runOnServer(foreign, benchBasePrep+fwOpen+forDeploy, 25*time.Second)
@@ -1148,12 +1159,12 @@ fi`, dir), 5*time.Second)
 
 	iranCmd, forCmd := buildTunnelDeployScripts(tun, iran, foreign, portList, h.panelInstanceID())
 	var resIran, resFor sshclient.Result
-	if tun.Engine == "gost" || tun.Engine == "paqet" || (tun.Engine == "wattun" && !wattunIsReverse(tun)) {
+	if tun.Engine == "gost" || tun.Engine == "paqet" || (tun.Engine == "wattun" && !wattunIsReverse(tun)) || (tun.Engine == "eztunnel" && eztunnelIsDirect(tun)) {
 		resFor = h.runOnServer(foreign, forCmd, 45*time.Second)
 		if resFor.Err == nil {
 			resIran = h.runOnServer(iran, iranCmd, 45*time.Second)
 		}
-	} else if tun.Engine == "rathole" || tun.Engine == "backhaul" {
+	} else if tun.Engine == "rathole" || tun.Engine == "backhaul" || (tun.Engine == "wattun" && wattunIsReverse(tun)) || (tun.Engine == "eztunnel" && !eztunnelIsDirect(tun)) {
 		resIran = h.runOnServer(iran, iranCmd, 45*time.Second)
 		if resIran.Err == nil {
 			resFor = h.runOnServer(foreign, forCmd, 45*time.Second)
@@ -1785,7 +1796,7 @@ func (h *Handler) handleMSmartSingleTest(w http.ResponseWriter, r *http.Request)
 		eng = "backhaul"
 	}
 	switch eng {
-	case "backhaul", "rathole", "paqet", "gost", "wattun", "gre", "ip6gre", "vxlan", "wireguard":
+	case "backhaul", "rathole", "paqet", "gost", "wattun", "eztunnel", "gre", "ip6gre", "vxlan", "wireguard":
 	default:
 		fail(w, http.StatusBadRequest, "unsupported engine: "+eng)
 		return
@@ -1802,6 +1813,8 @@ func (h *Handler) handleMSmartSingleTest(w http.ResponseWriter, r *http.Request)
 			trans = "tls"
 		} else if eng == "wattun" {
 			trans = "tcp"
+		} else if eng == "eztunnel" {
+			trans = "parallax-packet"
 		} else {
 			trans = "raw"
 		}
@@ -1829,14 +1842,14 @@ func (h *Handler) handleMSmartSingleTest(w http.ResponseWriter, r *http.Request)
 	isKernelCand := eng == "gre" || eng == "ip6gre" || eng == "ipip" || eng == "vxlan" || eng == "wireguard"
 	isEphemDirect := eng == "backhaul" || eng == "rathole"
 	isRawUDP := eng == "backhaul" && trans == "udp"
-	isUDPCarrier := isRawUDP || trans == "kcp" || trans == "kcpmux" || trans == "quic" || trans == "quicmux" || eng == "paqet"
+	isUDPCarrier := isRawUDP || trans == "kcp" || trans == "kcpmux" || trans == "quic" || trans == "quicmux" || eng == "paqet" || (eng == "eztunnel" && eztunnelIsUDPBased(trans))
 	isTLSBased := trans == "tls" || trans == "tlsmux" || trans == "ws" || trans == "wsmux" || trans == "wss" || trans == "wssmux" ||
 		trans == "xhttps" || trans == "xhttpsmux" || trans == "reality" || trans == "realitymux" ||
 		trans == "grpc" || trans == "quic" || trans == "quicmux" || trans == "failover" ||
 		trans == "mwss" || trans == "mtls"
 
 	label := strings.ToUpper(eng)
-	if isEphemDirect || eng == "paqet" || eng == "gost" || eng == "wattun" {
+	if isEphemDirect || eng == "paqet" || eng == "gost" || eng == "wattun" || eng == "eztunnel" {
 		label += " " + strings.ToUpper(trans)
 	}
 	label += " (" + strings.ToUpper(ipMode) + ")"
@@ -1966,12 +1979,12 @@ func (h *Handler) handleMSmartSingleTest(w http.ResponseWriter, r *http.Request)
 	teardownCand := fmt.Sprintf(`for _pf in %[1]s/sink.pid %[1]s/tun.pid; do
   if [ -f "$_pf" ]; then
     _p=$(cat "$_pf" 2>/dev/null | tr -dc '0-9')
-    if [ -n "$_p" ] && [ "$_p" -gt 1 ] && tr '\0' ' ' < "/proc/$_p/cmdline" 2>/dev/null | grep -qiE 'python|bh|backhaul|rathole|gost|wattun|paqet'; then
+    if [ -n "$_p" ] && [ "$_p" -gt 1 ] && tr '\0' ' ' < "/proc/$_p/cmdline" 2>/dev/null | grep -qiE 'python|bh|backhaul|rathole|gost|wattun|eztunnel|paqet'; then
       kill -9 "$_p" 2>/dev/null || true
     fi
   fi
 done
-rm -rf %[1]s 2>/dev/null || true
+rm -rf %[1]s /run/mcontrol-eztun-%[2]d.sock 2>/dev/null || true
 systemctl disable --now mcontrol-tun-%[2]d.service 2>/dev/null || true
 rm -f /etc/systemd/system/mcontrol-tun-%[2]d.service /etc/mcontrol/tunnels/mcontrol-tun-%[2]d[.-]* 2>/dev/null || true
 systemctl daemon-reload 2>/dev/null || true
@@ -2048,13 +2061,13 @@ echo "SINK_OK"`, dir, benchSinkPy, candDataPort, cliLabel)
 		}
 		iranDeploy, forDeploy := buildTunnelDeployScripts(tun, iran, foreign, []int{candDataPort})
 		fwOpen := benchFwOpenScript(candCtrlPort, fwTag, true)
-		if eng == "gost" || (eng == "wattun" && wattunBaseNeedsForeignFirst(trans)) {
+		if eng == "gost" || (eng == "wattun" && wattunBaseNeedsForeignFirst(trans)) || (eng == "eztunnel" && eztunnelBaseNeedsForeignFirst(trans)) {
 			// Start Foreign direct listener FIRST so Iran entry forwarder connects cleanly
 			rF = h.runOnServer(foreign, benchBasePrep+fwOpen+forDeploy, 25*time.Second)
 			if rF.Err == nil {
 				rI = h.runOnServer(iran, benchBasePrep+fwOpen+iranDeploy, 25*time.Second)
 			}
-		} else if eng == "wattun" {
+		} else if eng == "wattun" || eng == "eztunnel" {
 			rI = h.runOnServer(iran, benchBasePrep+fwOpen+iranDeploy, 25*time.Second)
 			if rI.Err == nil {
 				rF = h.runOnServer(foreign, benchBasePrep+fwOpen+forDeploy, 25*time.Second)
@@ -2198,7 +2211,7 @@ fi`, dir), 5*time.Second)
 			if len(errParts) > 0 {
 				errMsg = strings.Join(errParts, " | ")
 			}
-		} else if eng == "gost" || eng == "wattun" {
+		} else if eng == "gost" || eng == "wattun" || eng == "eztunnel" {
 			uName := fmt.Sprintf("mcontrol-tun-%d.service", ephemID)
 			jIr := h.runOnServer(iran, fmt.Sprintf("journalctl -u %s -n 6 --no-pager -o cat 2>/dev/null || true", uName), 4*time.Second)
 			jFr := h.runOnServer(foreign, fmt.Sprintf("journalctl -u %s -n 6 --no-pager -o cat 2>/dev/null || true", uName), 4*time.Second)
@@ -2315,12 +2328,12 @@ func (h *Handler) quickProbeMSmartCandidate(iran, foreign *db.Server, cand Bench
 	teardownCand := fmt.Sprintf(`for _pf in %[1]s/sink.pid %[1]s/tun.pid; do
   if [ -f "$_pf" ]; then
     _p=$(cat "$_pf" 2>/dev/null | tr -dc '0-9')
-    if [ -n "$_p" ] && [ "$_p" -gt 1 ] && tr '\0' ' ' < "/proc/$_p/cmdline" 2>/dev/null | grep -qiE 'python|bh|backhaul|rathole|gost|wattun|paqet'; then
+    if [ -n "$_p" ] && [ "$_p" -gt 1 ] && tr '\0' ' ' < "/proc/$_p/cmdline" 2>/dev/null | grep -qiE 'python|bh|backhaul|rathole|gost|wattun|eztunnel|paqet'; then
       kill -9 "$_p" 2>/dev/null || true
     fi
   fi
 done
-rm -rf %[1]s 2>/dev/null || true
+rm -rf %[1]s /run/mcontrol-eztun-%[2]d.sock 2>/dev/null || true
 systemctl disable --now mcontrol-tun-%[2]d.service 2>/dev/null || true
 rm -f /etc/systemd/system/mcontrol-tun-%[2]d.service /etc/mcontrol/tunnels/mcontrol-tun-%[2]d[.-]* 2>/dev/null || true
 systemctl daemon-reload 2>/dev/null || true
@@ -2389,12 +2402,12 @@ echo "SINK_OK"`, dir, benchSinkPy, candDataPort)
 		}
 		iranDeploy, forDeploy := buildTunnelDeployScripts(tmpTun, iran, foreign, []int{candDataPort})
 		fwOpen := benchFwOpenScript(candCtrlPort, fwTag, true)
-		if eng == "gost" || (eng == "wattun" && wattunBaseNeedsForeignFirst(cand.Transport)) {
+		if eng == "gost" || (eng == "wattun" && wattunBaseNeedsForeignFirst(cand.Transport)) || (eng == "eztunnel" && eztunnelBaseNeedsForeignFirst(cand.Transport)) {
 			rF = h.runOnServer(foreign, benchBasePrep+fwOpen+forDeploy, 22*time.Second)
 			if rF.Err == nil {
 				rI = h.runOnServer(iran, benchBasePrep+fwOpen+iranDeploy, 22*time.Second)
 			}
-		} else if eng == "wattun" {
+		} else if eng == "wattun" || eng == "eztunnel" {
 			rI = h.runOnServer(iran, benchBasePrep+fwOpen+iranDeploy, 22*time.Second)
 			if rI.Err == nil {
 				rF = h.runOnServer(foreign, benchBasePrep+fwOpen+forDeploy, 22*time.Second)

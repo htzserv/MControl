@@ -411,6 +411,7 @@ button, input, select, textarea { font-family: inherit; color: inherit; }
 .eng-backhaul { color: #fb923c; border-color: rgba(251,146,60,.45); background: rgba(251,146,60,.13); }
 .eng-rathole  { color: #f43f5e; border-color: rgba(244,63,94,.45); background: rgba(244,63,94,.13); }
 .eng-wattun   { color: #14b8a6; border-color: rgba(20,184,166,.48); background: rgba(20,184,166,.14); }
+.eng-eztunnel { color: #818cf8; border-color: rgba(99,102,241,.48); background: rgba(99,102,241,.14); }
 .eng-paqet    { color: #facc15; border-color: rgba(250,204,21,.45); background: rgba(250,204,21,.13); }
 .eng-gre      { color: #38bdf8; border-color: rgba(56,189,248,.45); background: rgba(56,189,248,.13); }
 .eng-ip6gre   { color: #22d3ee; border-color: rgba(34,211,238,.45); background: rgba(34,211,238,.13); }
@@ -1383,6 +1384,7 @@ body.light .wa-err-box { color: #be123c; background: rgba(225, 29, 72, 0.1); }
       <div class="wa-eng-chips" id="mt-eng-chips">
         <button type="button" class="wa-chip" data-eng="backhaul" onclick="waPickTunEng('backhaul')">Backhaul</button>
         <button type="button" class="wa-chip" data-eng="wattun" onclick="waPickTunEng('wattun')">WatTunnel</button>
+        <button type="button" class="wa-chip" data-eng="eztunnel" onclick="waPickTunEng('eztunnel')">EZTunnel</button>
         <button type="button" class="wa-chip" data-eng="rathole" onclick="waPickTunEng('rathole')">Rathole</button>
         <button type="button" class="wa-chip" data-eng="paqet" onclick="waPickTunEng('paqet')">Paqet</button>
         <button type="button" class="wa-chip" data-eng="gre" onclick="waPickTunEng('gre')">GRE</button>
@@ -1393,6 +1395,7 @@ body.light .wa-err-box { color: #be123c; background: rgba(225, 29, 72, 0.1); }
       <select id="mt-eng" class="wa-sel hidden" onchange="waOnTunEngChange()">
         <option value="backhaul">Backhaul</option>
         <option value="wattun">WatTunnel</option>
+        <option value="eztunnel">EZTunnel</option>
         <option value="rathole">Rathole</option>
         <option value="paqet">Paqet</option>
         <option value="gre">GRE</option>
@@ -2536,7 +2539,7 @@ async function waRefreshTunnelPings(useCached) {
 }
 function waEngColor(eng) {
   const e = String(eng || '').toLowerCase();
-  const map = { backhaul: '#fb923c', rathole: '#f43f5e', wattun: '#14b8a6', paqet: '#facc15', gre: '#38bdf8', ip6gre: '#22d3ee', vxlan: '#ec4899', wireguard: '#10b981' };
+  const map = { backhaul: '#fb923c', rathole: '#f43f5e', wattun: '#14b8a6', eztunnel: '#6366f1', paqet: '#facc15', gre: '#38bdf8', ip6gre: '#22d3ee', vxlan: '#ec4899', wireguard: '#10b981' };
   return map[e] || '#38bdf8';
 }
 const _waOpenTunTools = new Set();
@@ -2606,7 +2609,7 @@ function waRenderTunnels() {
         <button type="button" class="wa-btn xs" data-tname="${esc(t.name)}" onclick="waTunLogs(${t.id}, this.dataset.tname)">${waIco('logs',12)} ${lblLogs}</button>
         <button type="button" class="wa-btn xs" data-tname="${esc(t.name)}" onclick="waRebuildTunnel(${t.id}, this.dataset.tname)">${waIco('wrench',12)} ${lang === 'fa' ? 'بازسازی' : 'Rebuild'}</button>
         <button type="button" class="wa-btn xs" onclick="waTunSpeedtest(${t.id})">${waIco('bolt',12)} ${lang === 'fa' ? 'تست سرعت' : 'Speed'}</button>
-        ${['backhaul', 'rathole', 'wattun', 'paqet', 'vxlan', 'wireguard'].includes(eng) ? `<button type="button" class="wa-btn xs" onclick="waRotateTunPort(${t.id})">${waIco('shuffle',12)} ${lang === 'fa' ? 'تغییر پورت' : 'Rotate'}</button>` : ''}
+        ${['backhaul', 'rathole', 'wattun', 'eztunnel', 'paqet', 'vxlan', 'wireguard'].includes(eng) ? `<button type="button" class="wa-btn xs" onclick="waRotateTunPort(${t.id})">${waIco('shuffle',12)} ${lang === 'fa' ? 'تغییر پورت' : 'Rotate'}</button>` : ''}
         <button type="button" class="wa-btn xs" onclick="waTunPMTU(${t.id})">${waIco('ruler',12)} MTU</button>
         <button type="button" class="wa-btn xs" onclick="waResetTunTraffic(${t.id})">${waIco('reset',12)} ${lang === 'fa' ? 'ریست ترافیک' : 'Reset'}</button>
         <button type="button" class="wa-btn xs" onclick="waShowTunnelInfo(${t.id})">${waIco('info',12)} ${lang === 'fa' ? 'جزئیات' : 'Info'}</button>
@@ -2698,6 +2701,7 @@ function waOnTunEngChange() {
     backhaul: [['tcpmux','TCPMUX'],['tlsmux','TLSMUX'],['tls','TLS'],['tcp','TCP'],['wsmux','WSMUX'],['wssmux','WSSMUX'],['ws','WS'],['wss','WSS'],['xhttpmux','XHTTPMUX'],['xhttpsmux','XHTTPSMUX'],['realitymux','REALITYMUX'],['grpcmux','GRPCMUX'],['kcpmux','KCPMUX'],['quicmux','QUICMUX'],['obfsmux','OBFSMUX'],['failover','Failover'],['udp','UDP']],
     rathole: [['tcp','TCP'],['tls','TLS'],['noise','Noise'],['websocket','WebSocket']],
     wattun: [['tcp','TCP '],['tls','TLS '],['wss','WSS '],['udp-dns','UDP-DNS '],['udp-hop','UDP-HOP'],['icmp','ICMP '],['tcp-rev','TCP-REV'],['tls-rev','TLS-REV'],['wss-rev','WSS-REV'],['udp','UDP'],['h2','H2'],['grpc','gRPC'],['ptcp','PTCP'],['spray','SPRAY'],['icmp+tcp','ICMP+TCP Bond']],
+    eztunnel: [['parallax-packet','Parallax+FEC ★'],['parallax','Parallax Stream'],['http2','HTTP/2'],['wss','WSS'],['wssmux','WSSMUX'],['xhttps','XHTTPS'],['reality','REALITY'],['grpc','gRPC'],['https','HTTPS'],['tcp','TCP'],['tcpmux','TCPMUX'],['icmp','ICMP (FEC-RAW)'],['fec-raw','FEC-RAW'],['fec-udp','FEC-UDP'],['srtp','SRTP'],['dtls','DTLS'],['kcp','KCP']],
     paqet: [['kcp','KCP']]
   };
   const opts = map[eng] || [['raw','RAW']];
