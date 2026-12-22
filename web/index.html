@@ -18860,8 +18860,9 @@ html body[data-te-v2="1"][data-mc-advanced2="true"] #chrome #util-bar {
 
 
 
-/* 8. Left/Right Show Text ON: Compact Slimmer Sizing + Uniform Full-Width Text Pills for Account, Update & Settings! */
-#nav-compact-gear .ncg-lbl {
+/* 8. Left/Right Show Text ON: Same 46px Scale & 21px Icons as Icon-Only + Compact Narrow Width + "Update" Label! */
+#nav-compact-gear .ncg-lbl,
+#nav-ver-bubble .ver-side-lbl {
   display: none !important;
   white-space: nowrap;
 }
@@ -18869,39 +18870,41 @@ html body[data-te-v2="1"][data-mc-advanced2="true"] #chrome #util-bar {
 @media (min-width: 861px) {
   body[data-te-v2="1"][data-mc-advanced2="true"]:not([data-te-navtext="0"]):not([data-te-navmodel="docked"]):is([data-te-navpos="left"], [data-te-navpos="right"]) #chrome {
     align-items: stretch !important;
-    padding: 5px !important;
-    gap: 5px !important;
-    max-width: 184px !important;
-    border-radius: min(var(--rn), 24px) !important;
+    padding: 6px !important;
+    gap: 6px !important;
+    width: fit-content !important;
+    max-width: 158px !important;
+    border-radius: min(var(--rn), 34px) !important;
   }
   body[data-te-v2="1"]:not([data-te-navtext="0"]):not([data-te-navmodel="docked"])[data-te-navpos="left"] {
-    --te-pl: 174px !important;
+    --te-pl: 168px !important;
   }
   body[data-te-v2="1"]:not([data-te-navtext="0"]):not([data-te-navmodel="docked"])[data-te-navpos="right"] {
-    --te-pr: 174px !important;
+    --te-pr: 168px !important;
   }
 
-  /* Compact slim #nav pill */
+  /* Same 6px padding & 6px gap & 28px radius as Icon-Only mode */
   body[data-te-v2="1"][data-mc-advanced2="true"]:not([data-te-navtext="0"]):not([data-te-navmodel="docked"]):is([data-te-navpos="left"], [data-te-navpos="right"]) #chrome #nav {
     width: 100% !important;
     max-width: 100% !important;
-    padding: 4px !important;
-    gap: 2px !important;
-    border-radius: min(var(--rn), 19px) !important;
+    padding: 6px !important;
+    gap: 6px !important;
+    border-radius: min(var(--rn), 28px) !important;
   }
   body[data-te-v2="1"][data-mc-advanced2="true"]:not([data-te-navtext="0"]):not([data-te-navmodel="docked"]):is([data-te-navpos="left"], [data-te-navpos="right"]) #chrome #nav .nav-item {
-    min-width: 112px !important;
-    min-height: 31px !important;
-    padding: 0 10px !important;
-    font-size: .75rem !important;
-    gap: 7px !important;
+    min-width: 0 !important;
+    height: 46px !important;
+    min-height: 46px !important;
+    padding: 0 12px !important;
+    font-size: .80rem !important;
+    gap: 9px !important;
   }
   body[data-te-v2="1"][data-mc-advanced2="true"]:not([data-te-navtext="0"]):not([data-te-navmodel="docked"]):is([data-te-navpos="left"], [data-te-navpos="right"]) #chrome #nav .nav-item svg {
-    width: 15px !important;
-    height: 15px !important;
+    width: 21px !important;
+    height: 21px !important;
   }
 
-  /* Match Account Type, Update & Settings Gear to the EXACT same compact full-width pill with text! */
+  /* Account Type, Update ("Update" / "آپدیت"), and Settings Gear: Exact Same 46px Height & 20-21px Icons */
   body[data-te-v2="1"][data-mc-advanced2="true"]:not([data-te-navtext="0"]):not([data-te-navmodel="docked"]):is([data-te-navpos="left"], [data-te-navpos="right"]) #chrome > .lic-slot {
     width: 100% !important;
     justify-content: stretch !important;
@@ -18911,54 +18914,61 @@ html body[data-te-v2="1"][data-mc-advanced2="true"] #chrome #util-bar {
   body[data-te-v2="1"][data-mc-advanced2="true"]:not([data-te-navtext="0"]):not([data-te-navmodel="docked"]):is([data-te-navpos="left"], [data-te-navpos="right"]) #chrome #nav-compact-gear {
     width: 100% !important;
     min-width: 0 !important;
-    height: 32px !important;
-    min-height: 32px !important;
-    padding: 0 10px !important;
-    gap: 7px !important;
+    height: 46px !important;
+    min-height: 46px !important;
+    padding: 0 13px !important;
+    gap: 9px !important;
     justify-content: flex-start !important;
     align-items: center !important;
-    font-size: .74rem !important;
+    font-size: .80rem !important;
     font-weight: 700 !important;
     border-radius: var(--rb) !important;
   }
   body[data-te-v2="1"][data-mc-advanced2="true"]:not([data-te-navtext="0"]):not([data-te-navmodel="docked"]):is([data-te-navpos="left"], [data-te-navpos="right"]) #chrome .lic-slot > .lic-bubble-btn #nav-lic-ico,
   body[data-te-v2="1"][data-mc-advanced2="true"]:not([data-te-navtext="0"]):not([data-te-navmodel="docked"]):is([data-te-navpos="left"], [data-te-navpos="right"]) #chrome #nav-ver-bubble .nav-bub-ico {
-    width: 16px !important;
-    height: 16px !important;
+    width: 22px !important;
+    height: 22px !important;
     flex-shrink: 0 !important;
   }
   body[data-te-v2="1"][data-mc-advanced2="true"]:not([data-te-navtext="0"]):not([data-te-navmodel="docked"]):is([data-te-navpos="left"], [data-te-navpos="right"]) #chrome .lic-slot > .lic-bubble-btn #nav-lic-ico svg,
   body[data-te-v2="1"][data-mc-advanced2="true"]:not([data-te-navtext="0"]):not([data-te-navmodel="docked"]):is([data-te-navpos="left"], [data-te-navpos="right"]) #chrome #nav-ver-bubble .nav-bub-ico svg,
   body[data-te-v2="1"][data-mc-advanced2="true"]:not([data-te-navtext="0"]):not([data-te-navmodel="docked"]):is([data-te-navpos="left"], [data-te-navpos="right"]) #chrome #nav-compact-gear svg {
-    width: 15px !important;
-    height: 15px !important;
+    width: 20px !important;
+    height: 20px !important;
     flex-shrink: 0 !important;
   }
   body[data-te-v2="1"][data-mc-advanced2="true"]:not([data-te-navtext="0"]):not([data-te-navmodel="docked"]):is([data-te-navpos="left"], [data-te-navpos="right"]) #chrome #nav-ver-bubble .ver-dot {
     top: -1px !important;
     inset-inline-end: -2px !important;
-    width: 6px !important;
-    height: 6px !important;
+    width: 7px !important;
+    height: 7px !important;
   }
   body[data-te-v2="1"][data-mc-advanced2="true"]:not([data-te-navtext="0"]):not([data-te-navmodel="docked"]):is([data-te-navpos="left"], [data-te-navpos="right"]) #chrome .lic-slot > .lic-bubble-btn .lic-bubble-drawer,
   body[data-te-v2="1"][data-mc-advanced2="true"]:not([data-te-navtext="0"]):not([data-te-navmodel="docked"]):is([data-te-navpos="left"], [data-te-navpos="right"]) #chrome #nav-ver-bubble .nav-bub-drawer {
     display: inline-flex !important;
     align-items: center !important;
     gap: 4px !important;
-    max-width: 130px !important;
+    max-width: 110px !important;
     opacity: 1 !important;
     padding: 0 !important;
     transform: none !important;
     overflow: hidden !important;
     white-space: nowrap !important;
     text-overflow: ellipsis !important;
-    font-size: .72rem !important;
+    font-size: .80rem !important;
+  }
+  /* Replace long version string with crisp "Update" / "آپدیت" label on Left/Right! */
+  body[data-te-v2="1"][data-mc-advanced2="true"]:not([data-te-navtext="0"]):not([data-te-navmodel="docked"]):is([data-te-navpos="left"], [data-te-navpos="right"]) #chrome #nav-ver-bubble #nav-ver-lbl,
+  body[data-te-v2="1"][data-mc-advanced2="true"]:not([data-te-navtext="0"]):not([data-te-navmodel="docked"]):is([data-te-navpos="left"], [data-te-navpos="right"]) #chrome #nav-ver-bubble #nav-ver-drawer {
+    display: none !important;
+  }
+  body[data-te-v2="1"][data-mc-advanced2="true"]:not([data-te-navtext="0"]):not([data-te-navmodel="docked"]):is([data-te-navpos="left"], [data-te-navpos="right"]) #chrome #nav-ver-bubble .ver-side-lbl {
+    display: inline !important;
   }
   body[data-te-v2="1"][data-mc-advanced2="true"]:not([data-te-navtext="0"]):not([data-te-navmodel="docked"]):is([data-te-navpos="left"], [data-te-navpos="right"]) #chrome #nav-compact-gear .ncg-lbl {
     display: inline !important;
   }
 }
-
 </style>
 </head>
 <body data-mc-advanced2="true" data-te-v2="1" data-te-style="glass" data-te-corners="pill" data-te-navpos="top" data-te-navmodel="floating" data-te-navcompact="0">
@@ -19495,6 +19505,7 @@ html body[data-te-v2="1"][data-mc-advanced2="true"] #chrome #util-bar {
         <span class="ver-dot" id="nav-ver-dot"></span>
       </span>
       <span class="nav-bub-drawer ver-slide-drawer">
+        <span class="ver-side-lbl" id="nav-ver-side-lbl">Update</span>
         <span class="mono" id="nav-ver-lbl">v1.1.0.0</span>
         <span class="ver-upd-drawer" id="nav-ver-drawer">
           <span class="ver-upd-sep">•</span>
@@ -41339,6 +41350,7 @@ function syncNavCompactMenu() {
     gear.classList.toggle('has-upd', hasUpd);
     gear.title = fa ? 'تنظیمات سریع و حساب' : 'Settings & Quick Menu';
     if ($('ncg-lbl')) $('ncg-lbl').textContent = fa ? 'تنظیمات' : 'Settings';
+    if ($('nav-ver-side-lbl')) $('nav-ver-side-lbl').textContent = fa ? 'آپدیت' : 'Update';
   }
 
   const menu = $('nav-compact-menu');
