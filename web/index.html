@@ -17075,106 +17075,7 @@ body[data-te-v2="1"][data-te-corners="pill"] .set-nav-item {
   border-radius: 12px !important;
 }
 
-/* ── 2. Style: GLASS (iOS / Apple Liquid Glass) ── */
-body[data-te-v2="1"][data-te-style="glass"] {
-  --blur: 26px;
-  --bw: 1px;
-  background-image:
-    radial-gradient(ellipse 80% 55% at 15% -10%, color-mix(in srgb, var(--accent) 18%, transparent), transparent 62%),
-    radial-gradient(ellipse 65% 50% at 88% 12%, color-mix(in srgb, var(--accent2) 14%, transparent), transparent 60%),
-    radial-gradient(ellipse 60% 45% at 50% 108%, color-mix(in srgb, var(--accent) 10%, transparent), transparent 62%);
-  background-attachment: fixed;
-}
-body[data-te-v2="1"][data-te-style="glass"].light-mode {
-  background-image:
-    radial-gradient(ellipse 85% 60% at 12% -8%, color-mix(in srgb, var(--accent) 14%, transparent), transparent 60%),
-    radial-gradient(ellipse 70% 55% at 90% 10%, rgba(186, 214, 255, 0.55), transparent 58%),
-    linear-gradient(180deg, #eff4fc 0%, #e5edf9 100%);
-}
-body[data-te-v2="1"][data-te-style="glass"][data-te-amoled="1"]:not(.light-mode) {
-  background-image:
-    radial-gradient(ellipse 75% 48% at 50% -15%, color-mix(in srgb, var(--accent) 12%, transparent), transparent 65%);
-}
-body[data-te-v2="1"][data-te-style="glass"] .card,
-body[data-te-v2="1"][data-te-style="glass"] .srv-row-wrap,
-body[data-te-v2="1"][data-te-style="glass"] .ob-happ-card,
-body[data-te-v2="1"][data-te-style="glass"] .set-grp,
-body[data-te-v2="1"][data-te-style="glass"] .set-rail-top,
-body[data-te-v2="1"][data-te-style="glass"] .te2-sec {
-  background: color-mix(in srgb, var(--surface) 74%, transparent) !important;
-  border: 1px solid color-mix(in srgb, var(--border) 90%, rgba(255,255,255,.22)) !important;
-  box-shadow: inset 0 1px 0 rgba(255,255,255,.14), 0 14px 36px -14px rgba(0, 0, 0, .42) !important;
-  backdrop-filter: blur(26px) saturate(180%) !important;
-  -webkit-backdrop-filter: blur(26px) saturate(180%) !important;
-}
-body[data-te-v2="1"][data-te-style="glass"].light-mode .card,
-body[data-te-v2="1"][data-te-style="glass"].light-mode .srv-row-wrap,
-body[data-te-v2="1"][data-te-style="glass"].light-mode .ob-happ-card,
-body[data-te-v2="1"][data-te-style="glass"].light-mode .set-grp,
-body[data-te-v2="1"][data-te-style="glass"].light-mode .set-rail-top,
-body[data-te-v2="1"][data-te-style="glass"].light-mode .te2-sec {
-  background: rgba(255, 255, 255, 0.72) !important;
-  border: 1px solid rgba(255, 255, 255, 0.88) !important;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.96), 0 0 0 1px rgba(30, 58, 138, 0.08), 0 14px 34px -14px rgba(15, 35, 85, 0.14) !important;
-}
-body[data-te-v2="1"][data-te-style="glass"] .modal-box,
-body[data-te-v2="1"][data-te-style="glass"] .mc-sel-pop,
-body[data-te-v2="1"][data-te-style="glass"] .ob-more-menu,
-body[data-te-v2="1"][data-te-style="glass"] .ob-row-pop,
-body[data-te-v2="1"][data-te-style="glass"] .srv-dd-menu,
-body[data-te-v2="1"][data-te-style="glass"] #nav-compact-menu,
-body[data-te-v2="1"][data-te-style="glass"] .mc-more-pop {
-  background: color-mix(in srgb, var(--surface) 84%, transparent) !important;
-  border: 1px solid color-mix(in srgb, var(--accent) 26%, var(--border)) !important;
-  box-shadow: inset 0 1px 0 rgba(255,255,255,.18), 0 22px 54px -14px rgba(0, 0, 0, .52) !important;
-  backdrop-filter: blur(30px) saturate(190%) !important;
-  -webkit-backdrop-filter: blur(30px) saturate(190%) !important;
-}
-body[data-te-v2="1"][data-te-style="glass"].light-mode .modal-box,
-body[data-te-v2="1"][data-te-style="glass"].light-mode .mc-sel-pop,
-body[data-te-v2="1"][data-te-style="glass"].light-mode .ob-more-menu,
-body[data-te-v2="1"][data-te-style="glass"].light-mode .ob-row-pop,
-body[data-te-v2="1"][data-te-style="glass"].light-mode .srv-dd-menu,
-body[data-te-v2="1"][data-te-style="glass"].light-mode #nav-compact-menu,
-body[data-te-v2="1"][data-te-style="glass"].light-mode .mc-more-pop {
-  background: rgba(252, 254, 255, 0.88) !important;
-  border: 1px solid color-mix(in srgb, var(--accent) 24%, rgba(148, 163, 184, 0.35)) !important;
-  box-shadow: inset 0 1px 0 rgba(255,255,255,.98), 0 20px 48px -12px rgba(15, 35, 85, 0.18) !important;
-}
-/* Glass iOS Inputs, Selects & Active Option Pill (matching screenshot) */
-body[data-te-v2="1"][data-te-style="glass"] .field input:not([type="checkbox"]):not([type="radio"]):not([type="color"]),
-body[data-te-v2="1"][data-te-style="glass"] .field select,
-body[data-te-v2="1"][data-te-style="glass"] .field textarea,
-body[data-te-v2="1"][data-te-style="glass"] .mc-sel-btn,
-body[data-te-v2="1"][data-te-style="glass"] .m4-bubble-inp,
-body[data-te-v2="1"][data-te-style="glass"] .m4-bubble-sel {
-  background: color-mix(in srgb, var(--surface) 64%, var(--row)) !important;
-  border: 1.3px solid color-mix(in srgb, var(--border) 95%, transparent) !important;
-  box-shadow: inset 0 1px 0 rgba(255,255,255,.08);
-  transition: border-color .16s ease, box-shadow .16s ease, background .16s ease;
-}
-body[data-te-v2="1"][data-te-style="glass"].light-mode .field input:not([type="checkbox"]):not([type="radio"]):not([type="color"]),
-body[data-te-v2="1"][data-te-style="glass"].light-mode .field select,
-body[data-te-v2="1"][data-te-style="glass"].light-mode .field textarea,
-body[data-te-v2="1"][data-te-style="glass"].light-mode .mc-sel-btn,
-body[data-te-v2="1"][data-te-style="glass"].light-mode .m4-bubble-inp,
-body[data-te-v2="1"][data-te-style="glass"].light-mode .m4-bubble-sel {
-  background: rgba(255, 255, 255, 0.72) !important;
-  border: 1.3px solid rgba(100, 128, 175, 0.24) !important;
-  box-shadow: inset 0 1px 0 rgba(255,255,255,.95), 0 2px 8px -4px rgba(15, 35, 85, 0.08);
-}
-body[data-te-v2="1"][data-te-style="glass"] :is(input, select, textarea, .mc-sel-btn):focus,
-body[data-te-v2="1"][data-te-style="glass"] .mc-sel-open {
-  border-color: var(--accent) !important;
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 20%, transparent) !important;
-}
-body[data-te-v2="1"][data-te-style="glass"] .mc-sel-opt.is-selected,
-body[data-te-v2="1"][data-te-style="glass"] .mc-sel-opt[aria-selected="true"] {
-  background: color-mix(in srgb, var(--accent) 16%, transparent) !important;
-  border: 1px solid color-mix(in srgb, var(--accent) 34%, transparent) !important;
-  color: var(--accent) !important;
-  font-weight: 700 !important;
-}
+/* ── 2. Style: GLASS (iOS 27 Liquid Glass) — Defined cleanly in unified style engine below ── */
 
 /* ── 3. Style: MATERIAL (Clean Material 3 Tonal Elevation) ── */
 body[data-te-v2="1"][data-te-style="material"] {
@@ -17218,43 +17119,7 @@ body[data-te-v2="1"][data-te-style="material"] .mc-more-pop {
   backdrop-filter: none !important;
 }
 
-/* ── 4. Style: NEON (Cyberpunk Luminous Glow) ── */
-body[data-te-v2="1"][data-te-style="neon"] {
-  --blur: 14px;
-  --bw: 1.25px;
-  background-image:
-    radial-gradient(ellipse 70% 45% at 15% 0%, color-mix(in srgb, var(--accent) 22%, transparent), transparent 60%),
-    radial-gradient(ellipse 65% 45% at 85% 100%, color-mix(in srgb, var(--accent2) 18%, transparent), transparent 60%);
-  background-attachment: fixed;
-}
-body[data-te-v2="1"][data-te-style="neon"] .card,
-body[data-te-v2="1"][data-te-style="neon"] .srv-row-wrap,
-body[data-te-v2="1"][data-te-style="neon"] .ob-happ-card,
-body[data-te-v2="1"][data-te-style="neon"] .set-grp,
-body[data-te-v2="1"][data-te-style="neon"] .set-rail-top,
-body[data-te-v2="1"][data-te-style="neon"] .te2-sec,
-body[data-te-v2="1"][data-te-style="neon"] .modal-box {
-  background: color-mix(in srgb, var(--surface) 88%, transparent) !important;
-  border: 1.2px solid color-mix(in srgb, var(--accent) 38%, var(--border)) !important;
-  box-shadow: 0 0 22px -8px color-mix(in srgb, var(--accent) 44%, transparent), inset 0 0 18px -14px color-mix(in srgb, var(--accent) 42%, transparent) !important;
-  backdrop-filter: blur(14px) !important;
-  -webkit-backdrop-filter: blur(14px) !important;
-}
-body[data-te-v2="1"][data-te-style="neon"] .btn-sky,
-body[data-te-v2="1"][data-te-style="neon"] .nav-item.active,
-body[data-te-v2="1"][data-te-style="neon"] #set-rail .set-nav-item.active {
-  box-shadow: 0 0 18px -2px color-mix(in srgb, var(--accent) 62%, transparent) !important;
-}
-body[data-te-v2="1"][data-te-style="neon"] .mc-sel-pop,
-body[data-te-v2="1"][data-te-style="neon"] .ob-more-menu,
-body[data-te-v2="1"][data-te-style="neon"] .ob-row-pop,
-body[data-te-v2="1"][data-te-style="neon"] .srv-dd-menu,
-body[data-te-v2="1"][data-te-style="neon"] #nav-compact-menu,
-body[data-te-v2="1"][data-te-style="neon"] .mc-more-pop {
-  background: color-mix(in srgb, var(--surface) 94%, transparent) !important;
-  border: 1.2px solid color-mix(in srgb, var(--accent) 55%, var(--border)) !important;
-  box-shadow: 0 0 28px -6px color-mix(in srgb, var(--accent) 48%, transparent) !important;
-}
+/* ── 4. Style: NEON (Clean Electric Neon) — Defined cleanly in unified style engine below ── */
 
 /* ── 5. AMOLED Pure Black Override (Dark + AMOLED checked) ── */
 body[data-te-v2="1"][data-te-amoled="1"]:not(.light-mode) {
@@ -17972,52 +17837,167 @@ body[data-te-v2="1"][data-te-corners="round"] .mc-sel-opt {
   border-radius: 10px !important;
 }
 
-/* 3. Dramatically Distinct Styles: GLASS (dual-accent frosted) vs MATERIAL (matte flat) vs NEON (dual-accent electric glow + grid) */
+/* 3. Dramatically Distinct Styles: iOS 27 LIQUID GLASS | MATERIAL (Matte Flat) | CLEAN ELECTRIC NEON */
+
+/* ══════════════════════════════════════════════════════════════════
+   STYLE A: iOS 27 LIQUID GLASS (Refractive Optical Frosted Crystal)
+   ══════════════════════════════════════════════════════════════════ */
 body[data-te-v2="1"][data-te-style="glass"] {
-  --blur: 28px;
+  --blur: 32px;
+  --bw: 1px;
+  background-color: #080c16;
   background-image:
-    radial-gradient(ellipse 68% 52% at 10% 0%, color-mix(in srgb, var(--accent) 34%, transparent), transparent 60%),
-    radial-gradient(ellipse 62% 52% at 92% 10%, color-mix(in srgb, var(--accent2) 30%, transparent), transparent 60%),
-    radial-gradient(ellipse 68% 48% at 50% 105%, color-mix(in srgb, var(--accent) 22%, transparent), transparent 64%) !important;
+    radial-gradient(ellipse 68% 54% at 12% 4%, color-mix(in srgb, var(--accent) 26%, transparent), transparent 60%),
+    radial-gradient(ellipse 60% 50% at 88% 12%, color-mix(in srgb, var(--accent2) 22%, transparent), transparent 58%),
+    radial-gradient(ellipse 72% 46% at 50% 106%, color-mix(in srgb, var(--accent) 16%, transparent), transparent 62%) !important;
   background-attachment: fixed !important;
 }
 body[data-te-v2="1"][data-te-style="glass"].light-mode {
+  background-color: #eef3fb;
   background-image:
-    radial-gradient(ellipse 65% 55% at 10% 2%, color-mix(in srgb, var(--accent) 26%, transparent), transparent 60%),
-    radial-gradient(ellipse 60% 52% at 90% 14%, color-mix(in srgb, var(--accent2) 24%, transparent), transparent 58%),
-    radial-gradient(ellipse 70% 50% at 48% 102%, color-mix(in srgb, var(--accent) 16%, transparent), transparent 62%),
-    linear-gradient(180deg, #eff4fc 0%, #e4ecfa 100%) !important;
+    radial-gradient(ellipse 66% 52% at 10% 4%, color-mix(in srgb, var(--accent) 18%, transparent), transparent 58%),
+    radial-gradient(ellipse 62% 50% at 90% 10%, color-mix(in srgb, var(--accent2) 16%, transparent), transparent 58%),
+    radial-gradient(ellipse 70% 48% at 50% 104%, color-mix(in srgb, var(--accent) 11%, transparent), transparent 62%),
+    linear-gradient(180deg, #f5f8ff 0%, #e9f0fa 100%) !important;
 }
+body[data-te-v2="1"][data-te-style="glass"][data-te-amoled="1"]:not(.light-mode) {
+  background-color: #000000 !important;
+  background-image:
+    radial-gradient(ellipse 64% 40% at 50% -14%, color-mix(in srgb, var(--accent) 14%, transparent), transparent 66%) !important;
+}
+
+/* Liquid Glass Cards & Panels (Dark: smoked optical crystal with specular rim) */
 body[data-te-v2="1"][data-te-style="glass"] .card,
 body[data-te-v2="1"][data-te-style="glass"] .srv-row-wrap,
 body[data-te-v2="1"][data-te-style="glass"] .ob-happ-card,
 body[data-te-v2="1"][data-te-style="glass"] .set-grp,
 body[data-te-v2="1"][data-te-style="glass"] .set-rail-top,
 body[data-te-v2="1"][data-te-style="glass"] .te2-sec {
-  background: color-mix(in srgb, var(--surface) 60%, transparent) !important;
-  border: 1px solid rgba(255, 255, 255, 0.24) !important;
-  box-shadow: inset 0 1.5px 0 rgba(255,255,255,.26), 0 18px 42px -18px color-mix(in srgb, var(--accent) 28%, rgba(0,0,0,.55)) !important;
-  backdrop-filter: blur(28px) saturate(210%) !important;
-  -webkit-backdrop-filter: blur(28px) saturate(210%) !important;
+  background: linear-gradient(155deg, rgba(255, 255, 255, 0.10) 0%, color-mix(in srgb, var(--surface) 48%, rgba(12, 18, 32, 0.42)) 100%) !important;
+  border: 1px solid rgba(255, 255, 255, 0.18) !important;
+  box-shadow:
+    inset 0 1px 0.5px rgba(255, 255, 255, 0.28),
+    inset 0 -1px 0.5px rgba(255, 255, 255, 0.05),
+    0 18px 42px -18px rgba(0, 0, 0, 0.58) !important;
+  backdrop-filter: blur(32px) saturate(215%) !important;
+  -webkit-backdrop-filter: blur(32px) saturate(215%) !important;
 }
+/* Liquid Glass Cards & Panels (Light: luminous milky crystal with specular white rim) */
 body[data-te-v2="1"][data-te-style="glass"].light-mode .card,
 body[data-te-v2="1"][data-te-style="glass"].light-mode .srv-row-wrap,
 body[data-te-v2="1"][data-te-style="glass"].light-mode .ob-happ-card,
 body[data-te-v2="1"][data-te-style="glass"].light-mode .set-grp,
 body[data-te-v2="1"][data-te-style="glass"].light-mode .set-rail-top,
 body[data-te-v2="1"][data-te-style="glass"].light-mode .te2-sec {
-  background: rgba(255, 255, 255, 0.56) !important;
-  border: 1.2px solid rgba(255, 255, 255, 0.90) !important;
-  box-shadow: inset 0 1.5px 0 #ffffff, 0 0 0 1px color-mix(in srgb, var(--accent) 12%, rgba(30,58,138,.08)), 0 16px 36px -14px rgba(15, 35, 85, 0.16) !important;
+  background: linear-gradient(155deg, rgba(255, 255, 255, 0.74) 0%, rgba(255, 255, 255, 0.48) 100%) !important;
+  border: 1px solid rgba(255, 255, 255, 0.88) !important;
+  box-shadow:
+    inset 0 1.5px 1px rgba(255, 255, 255, 0.98),
+    inset 0 -1px 1px rgba(15, 23, 42, 0.04),
+    0 0 0 0.5px rgba(15, 23, 42, 0.07),
+    0 14px 36px -14px rgba(15, 35, 85, 0.14) !important;
+  backdrop-filter: blur(32px) saturate(220%) !important;
+  -webkit-backdrop-filter: blur(32px) saturate(220%) !important;
 }
+
+/* Liquid Glass Modals & Popovers */
+body[data-te-v2="1"][data-te-style="glass"] .modal-box,
+body[data-te-v2="1"][data-te-style="glass"] .mc-sel-pop,
+body[data-te-v2="1"][data-te-style="glass"] .ob-more-menu,
+body[data-te-v2="1"][data-te-style="glass"] .ob-row-pop,
+body[data-te-v2="1"][data-te-style="glass"] .srv-dd-menu,
+body[data-te-v2="1"][data-te-style="glass"] #nav-compact-menu,
+body[data-te-v2="1"][data-te-style="glass"] .mc-more-pop {
+  background: linear-gradient(155deg, rgba(255, 255, 255, 0.13) 0%, color-mix(in srgb, var(--surface) 74%, rgba(10, 15, 28, 0.72)) 100%) !important;
+  border: 1px solid rgba(255, 255, 255, 0.22) !important;
+  box-shadow:
+    inset 0 1px 0.5px rgba(255, 255, 255, 0.34),
+    inset 0 -1px 0.5px rgba(255, 255, 255, 0.06),
+    0 24px 56px -14px rgba(0, 0, 0, 0.62) !important;
+  backdrop-filter: blur(36px) saturate(225%) !important;
+  -webkit-backdrop-filter: blur(36px) saturate(225%) !important;
+}
+body[data-te-v2="1"][data-te-style="glass"].light-mode .modal-box,
+body[data-te-v2="1"][data-te-style="glass"].light-mode .mc-sel-pop,
+body[data-te-v2="1"][data-te-style="glass"].light-mode .ob-more-menu,
+body[data-te-v2="1"][data-te-style="glass"].light-mode .ob-row-pop,
+body[data-te-v2="1"][data-te-style="glass"].light-mode .srv-dd-menu,
+body[data-te-v2="1"][data-te-style="glass"].light-mode #nav-compact-menu,
+body[data-te-v2="1"][data-te-style="glass"].light-mode .mc-more-pop {
+  background: linear-gradient(155deg, rgba(255, 255, 255, 0.86) 0%, rgba(248, 251, 255, 0.72) 100%) !important;
+  border: 1px solid rgba(255, 255, 255, 0.94) !important;
+  box-shadow:
+    inset 0 1.5px 1px #ffffff,
+    0 0 0 0.5px rgba(15, 23, 42, 0.08),
+    0 22px 50px -12px rgba(15, 35, 85, 0.18) !important;
+}
+
+/* Liquid Glass Recessed Inputs & Selects */
+body[data-te-v2="1"][data-te-style="glass"] .field input:not([type="checkbox"]):not([type="radio"]):not([type="color"]),
+body[data-te-v2="1"][data-te-style="glass"] .field select,
+body[data-te-v2="1"][data-te-style="glass"] .field textarea,
+body[data-te-v2="1"][data-te-style="glass"] .mc-sel-btn,
+body[data-te-v2="1"][data-te-style="glass"] .m4-bubble-inp,
+body[data-te-v2="1"][data-te-style="glass"] .m4-bubble-sel {
+  background: rgba(255, 255, 255, 0.07) !important;
+  border: 1px solid rgba(255, 255, 255, 0.16) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12) !important;
+  transition: border-color .16s ease, box-shadow .16s ease, background .16s ease;
+}
+body[data-te-v2="1"][data-te-style="glass"].light-mode .field input:not([type="checkbox"]):not([type="radio"]):not([type="color"]),
+body[data-te-v2="1"][data-te-style="glass"].light-mode .field select,
+body[data-te-v2="1"][data-te-style="glass"].light-mode .field textarea,
+body[data-te-v2="1"][data-te-style="glass"].light-mode .mc-sel-btn,
+body[data-te-v2="1"][data-te-style="glass"].light-mode .m4-bubble-inp,
+body[data-te-v2="1"][data-te-style="glass"].light-mode .m4-bubble-sel {
+  background: rgba(255, 255, 255, 0.62) !important;
+  border: 1px solid rgba(15, 23, 42, 0.10) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.96), 0 2px 6px -4px rgba(15, 35, 85, 0.08) !important;
+}
+body[data-te-v2="1"][data-te-style="glass"] :is(input, select, textarea, .mc-sel-btn):focus,
+body[data-te-v2="1"][data-te-style="glass"] .mc-sel-open {
+  border-color: color-mix(in srgb, var(--accent) 75%, #ffffff) !important;
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 18%, transparent), inset 0 1px 0 rgba(255,255,255,.35) !important;
+}
+body[data-te-v2="1"][data-te-style="glass"] .mc-sel-opt.is-selected,
+body[data-te-v2="1"][data-te-style="glass"] .mc-sel-opt[aria-selected="true"] {
+  background: color-mix(in srgb, var(--accent) 16%, rgba(255,255,255,.08)) !important;
+  border: 1px solid color-mix(in srgb, var(--accent) 36%, rgba(255,255,255,.25)) !important;
+  color: var(--accent) !important;
+}
+
+/* Liquid Glass Active Lens Pill (Signature iOS 27 Refractive Capsule) */
 body[data-te-v2="1"][data-te-style="glass"] .te2-seg-btn.active,
 body[data-te-v2="1"][data-te-style="glass"] #set-rail .set-nav-item.active,
 body[data-te-v2="1"][data-te-style="glass"] .nav-item.active {
-  background: linear-gradient(135deg, color-mix(in srgb, var(--accent) 20%, rgba(255,255,255,.10)), color-mix(in srgb, var(--accent2) 16%, rgba(255,255,255,.06))) !important;
-  border-color: color-mix(in srgb, var(--accent) 55%, rgba(255,255,255,.45)) !important;
-  box-shadow: inset 0 1px 0 rgba(255,255,255,.38), 0 6px 18px -8px color-mix(in srgb, var(--accent) 45%, transparent) !important;
+  background: linear-gradient(145deg, color-mix(in srgb, var(--accent) 28%, rgba(255,255,255,.16)), color-mix(in srgb, var(--accent2) 18%, rgba(255,255,255,.07))) !important;
+  border: 1px solid color-mix(in srgb, var(--accent) 46%, rgba(255,255,255,.42)) !important;
+  color: #ffffff !important;
+  box-shadow:
+    inset 0 1px 0.5px rgba(255,255,255,.46),
+    inset 0 -1px 0.5px rgba(0,0,0,.14),
+    0 8px 20px -8px color-mix(in srgb, var(--accent) 48%, transparent) !important;
+}
+body[data-te-v2="1"][data-te-style="glass"].light-mode .te2-seg-btn.active,
+body[data-te-v2="1"][data-te-style="glass"].light-mode #set-rail .set-nav-item.active,
+body[data-te-v2="1"][data-te-style="glass"].light-mode .nav-item.active {
+  background: linear-gradient(145deg, color-mix(in srgb, var(--accent) 18%, rgba(255,255,255,.78)), color-mix(in srgb, var(--accent2) 12%, rgba(255,255,255,.54))) !important;
+  border: 1px solid color-mix(in srgb, var(--accent) 42%, rgba(255,255,255,.92)) !important;
+  color: var(--accent) !important;
+  box-shadow:
+    inset 0 1.5px 1px #ffffff,
+    0 6px 16px -8px color-mix(in srgb, var(--accent) 34%, transparent) !important;
+}
+body[data-te-v2="1"][data-te-style="glass"] .btn-sky {
+  background: linear-gradient(145deg, color-mix(in srgb, var(--accent) 92%, #ffffff), var(--accent2)) !important;
+  color: #ffffff !important;
+  border: 1px solid rgba(255, 255, 255, 0.34) !important;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.45), 0 8px 22px -8px color-mix(in srgb, var(--accent) 55%, transparent) !important;
 }
 
+/* ══════════════════════════════════════════════════════════════════
+   STYLE B: MATERIAL (Clean Matte Solid Surfaces)
+   ══════════════════════════════════════════════════════════════════ */
 body[data-te-v2="1"][data-te-style="material"] {
   --blur: 0px;
   background-image: none !important;
@@ -18054,40 +18034,101 @@ body[data-te-v2="1"][data-te-style="material"] .te2-seg-btn.active {
   box-shadow: 0 2px 6px -2px color-mix(in srgb, var(--accent) 45%, transparent) !important;
 }
 
+/* ══════════════════════════════════════════════════════════════════
+   STYLE C: CLEAN ELECTRIC NEON (Redesigned from 0 — Smooth, Zero Grid!)
+   ══════════════════════════════════════════════════════════════════ */
 body[data-te-v2="1"][data-te-style="neon"] {
-  --blur: 14px;
+  --blur: 18px;
+  --bw: 1px;
+  background-color: #07080f;
   background-image:
-    linear-gradient(color-mix(in srgb, var(--accent) 7%, transparent) 1px, transparent 1px),
-    linear-gradient(90deg, color-mix(in srgb, var(--accent2) 6%, transparent) 1px, transparent 1px),
-    radial-gradient(ellipse 68% 46% at 8% 4%, color-mix(in srgb, var(--accent) 32%, transparent), transparent 58%),
-    radial-gradient(ellipse 62% 46% at 92% 96%, color-mix(in srgb, var(--accent2) 28%, transparent), transparent 58%) !important;
-  background-size: 36px 36px, 36px 36px, 100% 100%, 100% 100% !important;
+    radial-gradient(ellipse 62% 44% at 12% 0%, color-mix(in srgb, var(--accent) 15%, transparent), transparent 62%),
+    radial-gradient(ellipse 56% 42% at 88% 100%, color-mix(in srgb, var(--accent2) 12%, transparent), transparent 62%) !important;
+  background-size: 100% 100%, 100% 100% !important;
   background-attachment: fixed !important;
 }
 body[data-te-v2="1"][data-te-style="neon"].light-mode {
+  background-color: #f5f7fc;
   background-image:
-    linear-gradient(color-mix(in srgb, var(--accent) 7%, transparent) 1px, transparent 1px),
-    linear-gradient(90deg, color-mix(in srgb, var(--accent2) 6%, transparent) 1px, transparent 1px),
-    radial-gradient(ellipse 62% 46% at 10% 4%, color-mix(in srgb, var(--accent) 20%, transparent), transparent 58%),
-    radial-gradient(ellipse 58% 46% at 92% 96%, color-mix(in srgb, var(--accent2) 18%, transparent), transparent 58%) !important;
+    radial-gradient(ellipse 58% 44% at 12% 0%, color-mix(in srgb, var(--accent) 9%, transparent), transparent 62%),
+    radial-gradient(ellipse 54% 42% at 88% 100%, color-mix(in srgb, var(--accent2) 8%, transparent), transparent 62%) !important;
+  background-size: 100% 100%, 100% 100% !important;
 }
+body[data-te-v2="1"][data-te-style="neon"][data-te-amoled="1"]:not(.light-mode) {
+  background-color: #000000 !important;
+  background-image:
+    radial-gradient(ellipse 54% 36% at 50% -12%, color-mix(in srgb, var(--accent) 11%, transparent), transparent 66%) !important;
+}
+
+/* Refined Sleek Neon Cards (Dark: deep obsidian + crisp 1px neon-tinted hairline + subtle top-edge sheen) */
 body[data-te-v2="1"][data-te-style="neon"] .card,
 body[data-te-v2="1"][data-te-style="neon"] .srv-row-wrap,
 body[data-te-v2="1"][data-te-style="neon"] .ob-happ-card,
 body[data-te-v2="1"][data-te-style="neon"] .set-grp,
 body[data-te-v2="1"][data-te-style="neon"] .set-rail-top,
-body[data-te-v2="1"][data-te-style="neon"] .te2-sec,
-body[data-te-v2="1"][data-te-style="neon"] .modal-box {
-  background: color-mix(in srgb, var(--surface) 84%, transparent) !important;
-  border: 1.5px solid color-mix(in srgb, var(--accent) 52%, var(--accent2)) !important;
+body[data-te-v2="1"][data-te-style="neon"] .te2-sec {
+  background: color-mix(in srgb, var(--surface) 90%, #05060b) !important;
+  border: 1px solid color-mix(in srgb, var(--accent) 26%, rgba(255, 255, 255, 0.08)) !important;
   box-shadow:
-    0 0 0 1px color-mix(in srgb, var(--accent2) 22%, transparent),
-    0 0 24px -6px color-mix(in srgb, var(--accent) 48%, transparent),
-    0 0 38px -14px color-mix(in srgb, var(--accent2) 42%, transparent),
-    inset 0 0 20px -14px color-mix(in srgb, var(--accent) 42%, transparent) !important;
-  backdrop-filter: blur(14px) !important;
-  -webkit-backdrop-filter: blur(14px) !important;
+    inset 0 1px 0 color-mix(in srgb, var(--accent) 34%, rgba(255, 255, 255, 0.06)),
+    0 12px 30px -16px rgba(0, 0, 0, 0.72) !important;
+  backdrop-filter: blur(16px) !important;
+  -webkit-backdrop-filter: blur(16px) !important;
+  transition: border-color .18s ease, box-shadow .2s ease;
 }
+body[data-te-v2="1"][data-te-style="neon"] .srv-row-wrap:hover,
+body[data-te-v2="1"][data-te-style="neon"] .ob-happ-card:hover {
+  border-color: color-mix(in srgb, var(--accent) 52%, var(--accent2)) !important;
+  box-shadow:
+    inset 0 1px 0 color-mix(in srgb, var(--accent) 54%, transparent),
+    0 8px 24px -12px color-mix(in srgb, var(--accent) 40%, transparent) !important;
+}
+/* Refined Sleek Neon Cards (Light: crisp white + delicate dual-accent hairline) */
+body[data-te-v2="1"][data-te-style="neon"].light-mode .card,
+body[data-te-v2="1"][data-te-style="neon"].light-mode .srv-row-wrap,
+body[data-te-v2="1"][data-te-style="neon"].light-mode .ob-happ-card,
+body[data-te-v2="1"][data-te-style="neon"].light-mode .set-grp,
+body[data-te-v2="1"][data-te-style="neon"].light-mode .set-rail-top,
+body[data-te-v2="1"][data-te-style="neon"].light-mode .te2-sec {
+  background: rgba(255, 255, 255, 0.94) !important;
+  border: 1px solid color-mix(in srgb, var(--accent) 22%, #dce4f2) !important;
+  box-shadow:
+    inset 0 1.5px 0 color-mix(in srgb, var(--accent) 24%, #ffffff),
+    0 8px 24px -14px color-mix(in srgb, var(--accent) 22%, rgba(15, 23, 42, 0.14)) !important;
+}
+
+/* Neon Modals & Popovers */
+body[data-te-v2="1"][data-te-style="neon"] .modal-box,
+body[data-te-v2="1"][data-te-style="neon"] .mc-sel-pop,
+body[data-te-v2="1"][data-te-style="neon"] .ob-more-menu,
+body[data-te-v2="1"][data-te-style="neon"] .ob-row-pop,
+body[data-te-v2="1"][data-te-style="neon"] .srv-dd-menu,
+body[data-te-v2="1"][data-te-style="neon"] #nav-compact-menu,
+body[data-te-v2="1"][data-te-style="neon"] .mc-more-pop {
+  background: color-mix(in srgb, var(--surface) 95%, #05060b) !important;
+  border: 1px solid color-mix(in srgb, var(--accent) 44%, var(--accent2)) !important;
+  box-shadow:
+    inset 0 1px 0 color-mix(in srgb, var(--accent) 42%, transparent),
+    0 18px 46px -14px rgba(0, 0, 0, 0.72),
+    0 0 24px -10px color-mix(in srgb, var(--accent) 34%, transparent) !important;
+  backdrop-filter: blur(20px) !important;
+  -webkit-backdrop-filter: blur(20px) !important;
+}
+body[data-te-v2="1"][data-te-style="neon"].light-mode .modal-box,
+body[data-te-v2="1"][data-te-style="neon"].light-mode .mc-sel-pop,
+body[data-te-v2="1"][data-te-style="neon"].light-mode .ob-more-menu,
+body[data-te-v2="1"][data-te-style="neon"].light-mode .ob-row-pop,
+body[data-te-v2="1"][data-te-style="neon"].light-mode .srv-dd-menu,
+body[data-te-v2="1"][data-te-style="neon"].light-mode #nav-compact-menu,
+body[data-te-v2="1"][data-te-style="neon"].light-mode .mc-more-pop {
+  background: rgba(255, 255, 255, 0.96) !important;
+  border: 1px solid color-mix(in srgb, var(--accent) 38%, #d4dff0) !important;
+  box-shadow:
+    0 18px 42px -14px rgba(15, 23, 42, 0.16),
+    0 0 22px -10px color-mix(in srgb, var(--accent) 26%, transparent) !important;
+}
+
+/* Neon Active Accents (Focused Electric Dual-Accent Glow — Clean & Crisp!) */
 body[data-te-v2="1"][data-te-style="neon"] .btn-sky,
 body[data-te-v2="1"][data-te-style="neon"] .te2-seg-btn.active,
 body[data-te-v2="1"][data-te-style="neon"] .nav-item.active,
@@ -18095,7 +18136,10 @@ body[data-te-v2="1"][data-te-style="neon"] #set-rail .set-nav-item.active {
   background: linear-gradient(135deg, var(--accent), var(--accent2)) !important;
   color: #ffffff !important;
   border-color: transparent !important;
-  box-shadow: 0 0 18px -2px color-mix(in srgb, var(--accent) 68%, transparent), 0 0 28px -8px color-mix(in srgb, var(--accent2) 60%, transparent) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.28),
+    0 6px 20px -6px color-mix(in srgb, var(--accent) 64%, transparent),
+    0 0 16px -6px color-mix(in srgb, var(--accent2) 48%, transparent) !important;
 }
 body[data-te-v2="1"][data-te-style="neon"] .nav-item.active svg,
 body[data-te-v2="1"][data-te-style="neon"] #set-rail .set-nav-item.active svg,
@@ -18104,13 +18148,26 @@ body[data-te-v2="1"][data-te-style="neon"] .te2-seg-btn.active svg {
 }
 body[data-te-v2="1"][data-te-style="neon"] .te2-style-card.active {
   border-color: var(--accent) !important;
-  box-shadow: 0 0 22px -4px color-mix(in srgb, var(--accent) 62%, transparent), 0 0 32px -12px color-mix(in srgb, var(--accent2) 55%, transparent) !important;
+  box-shadow: 0 8px 24px -10px color-mix(in srgb, var(--accent) 52%, transparent) !important;
+}
+body[data-te-v2="1"][data-te-style="neon"] :is(input, select, textarea, .mc-sel-btn):focus,
+body[data-te-v2="1"][data-te-style="neon"] .mc-sel-open {
+  border-color: var(--accent) !important;
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 20%, transparent) !important;
 }
 
+/* Style Preview Thumbnails in Theme Studio */
 .te2-mini-prev.is-glass {
-  background: radial-gradient(circle at 18% 18%, color-mix(in srgb, var(--accent) 38%, #dce8fc), transparent 65%),
-              radial-gradient(circle at 86% 84%, color-mix(in srgb, var(--accent2) 38%, #eef4ff), #eef4ff) !important;
+  background:
+    radial-gradient(circle at 18% 18%, color-mix(in srgb, var(--accent) 32%, #e6f0ff), transparent 64%),
+    radial-gradient(circle at 86% 84%, color-mix(in srgb, var(--accent2) 30%, #f3f7ff), #f0f5ff) !important;
+  border: 1px solid rgba(255,255,255,.94) !important;
+  box-shadow: inset 0 1.5px 1px #ffffff !important;
+}
+.te2-mini-prev.is-glass .mp-box {
+  background: rgba(255,255,255,.68) !important;
   border: 1px solid rgba(255,255,255,.92) !important;
+  box-shadow: inset 0 1px 0 #ffffff !important;
 }
 .te2-mini-prev.is-glass .mp-bar {
   background: linear-gradient(90deg, var(--accent), var(--accent2)) !important;
@@ -18119,18 +18176,20 @@ body[data-te-v2="1"][data-te-style="neon"] .te2-style-card.active {
   background: var(--accent) !important;
 }
 .te2-mini-prev.is-neon {
-  background: radial-gradient(circle at 15% 18%, color-mix(in srgb, var(--accent) 42%, transparent), transparent 60%),
-              radial-gradient(circle at 88% 85%, color-mix(in srgb, var(--accent2) 40%, transparent), #070b18 75%) !important;
-  border: 1.4px solid var(--accent) !important;
-  box-shadow: inset 0 0 14px color-mix(in srgb, var(--accent2) 38%, transparent), 0 0 12px color-mix(in srgb, var(--accent) 40%, transparent) !important;
+  background:
+    radial-gradient(circle at 16% 14%, color-mix(in srgb, var(--accent) 28%, transparent), transparent 62%),
+    radial-gradient(circle at 86% 88%, color-mix(in srgb, var(--accent2) 24%, transparent), #07080f 74%) !important;
+  border: 1px solid color-mix(in srgb, var(--accent) 48%, var(--accent2)) !important;
+  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--accent) 45%, transparent) !important;
 }
 .te2-mini-prev.is-neon .mp-box {
-  border-color: var(--accent2) !important;
-  box-shadow: 0 0 10px color-mix(in srgb, var(--accent2) 58%, transparent) !important;
+  background: rgba(14, 18, 30, 0.85) !important;
+  border: 1px solid color-mix(in srgb, var(--accent) 36%, transparent) !important;
+  box-shadow: none !important;
 }
 .te2-mini-prev.is-neon .mp-bar {
   background: linear-gradient(90deg, var(--accent), var(--accent2)) !important;
-  box-shadow: 0 0 10px var(--accent) !important;
+  box-shadow: 0 2px 10px -2px color-mix(in srgb, var(--accent) 70%, transparent) !important;
 }
 
 /* Sharper Minimal Navigation Style */
@@ -18333,13 +18392,35 @@ body[data-te-v2="1"] #nav-compact-menu .ncm-inline {
     -webkit-backdrop-filter: none !important;
     box-shadow: 0 6px 20px -8px rgba(0, 0, 0, .20) !important;
   }
+  body[data-te-v2="1"][data-mc-advanced2="true"][data-te-style="glass"]:not([data-te-navmodel="docked"]):not([data-te-navmodel="minimal"]) #chrome {
+    background: linear-gradient(155deg, rgba(255, 255, 255, 0.13) 0%, rgba(16, 22, 36, 0.48) 100%) !important;
+    border: 1px solid rgba(255, 255, 255, 0.22) !important;
+    box-shadow:
+      inset 0 1px 0.5px rgba(255, 255, 255, 0.34),
+      inset 0 -1px 0.5px rgba(255, 255, 255, 0.05),
+      0 18px 40px -14px rgba(0, 0, 0, 0.55) !important;
+    backdrop-filter: blur(34px) saturate(225%) !important;
+    -webkit-backdrop-filter: blur(34px) saturate(225%) !important;
+  }
+  body[data-te-v2="1"][data-mc-advanced2="true"].light-mode[data-te-style="glass"]:not([data-te-navmodel="docked"]):not([data-te-navmodel="minimal"]) #chrome {
+    background: linear-gradient(155deg, rgba(255, 255, 255, 0.72) 0%, rgba(242, 247, 255, 0.48) 100%) !important;
+    border: 1px solid rgba(255, 255, 255, 0.90) !important;
+    box-shadow:
+      inset 0 1.5px 1px #ffffff,
+      0 0 0 0.5px rgba(15, 23, 42, 0.08),
+      0 14px 34px -14px rgba(15, 35, 85, 0.16) !important;
+  }
   body[data-te-v2="1"][data-mc-advanced2="true"][data-te-style="neon"]:not([data-te-navmodel="docked"]):not([data-te-navmodel="minimal"]) #chrome {
-    background: color-mix(in srgb, var(--bg) 58%, color-mix(in srgb, var(--accent) 10%, transparent)) !important;
-    border-color: color-mix(in srgb, var(--accent) 44%, var(--accent2)) !important;
-    box-shadow: 0 0 24px -8px color-mix(in srgb, var(--accent) 42%, transparent), 0 0 34px -14px color-mix(in srgb, var(--accent2) 34%, transparent) !important;
+    background: color-mix(in srgb, #080a14 84%, var(--surface)) !important;
+    border: 1px solid color-mix(in srgb, var(--accent) 34%, rgba(255, 255, 255, 0.10)) !important;
+    box-shadow:
+      inset 0 1px 0 color-mix(in srgb, var(--accent) 34%, transparent),
+      0 14px 36px -14px rgba(0, 0, 0, 0.70) !important;
   }
   body[data-te-v2="1"][data-mc-advanced2="true"].light-mode[data-te-style="neon"]:not([data-te-navmodel="docked"]):not([data-te-navmodel="minimal"]) #chrome {
-    background: color-mix(in srgb, var(--accent) 7%, rgba(255, 255, 255, 0.64)) !important;
+    background: rgba(255, 255, 255, 0.88) !important;
+    border-color: color-mix(in srgb, var(--accent) 26%, #d5dff0) !important;
+    box-shadow: 0 10px 28px -12px rgba(15, 23, 42, 0.14) !important;
   }
 
   /* Smooth responsive transitions on all inner dock children */
@@ -18351,12 +18432,12 @@ body[data-te-v2="1"] #nav-compact-menu .ncm-inline {
     transition: width .26s cubic-bezier(.22,1,.36,1), min-width .26s cubic-bezier(.22,1,.36,1), height .26s cubic-bezier(.22,1,.36,1), padding .22s ease, gap .22s ease, background .2s ease, border-color .2s ease, box-shadow .2s ease, transform .2s ease !important;
   }
 
-  /* ── TOP & BOTTOM HORIZONTAL BAR (Exact Same 58px/46px/21px Scale as Vertical Dock + Stretched Spacing!) ── */
+  /* ── TOP & BOTTOM HORIZONTAL BAR (20% More Compact: 46px #nav / 36px items / 38px circles) ── */
   body[data-te-v2="1"][data-te-navpos="top"]:not([data-te-navmodel="docked"]) {
-    --te-pt: 94px !important;
+    --te-pt: 78px !important;
   }
   body[data-te-v2="1"][data-te-navpos="bottom"]:not([data-te-navmodel="docked"]) {
-    --te-pb: 102px !important;
+    --te-pb: 84px !important;
   }
   body[data-te-v2="1"][data-mc-advanced2="true"]:is([data-te-navpos="top"], [data-te-navpos="bottom"]):not([data-te-navmodel="docked"]) #chrome {
     left: 0 !important;
@@ -18365,16 +18446,16 @@ body[data-te-v2="1"] #nav-compact-menu .ncm-inline {
     width: fit-content !important;
     max-width: calc(100vw - 24px) !important;
     height: auto !important;
-    padding: 6px 8px !important;
-    gap: 8px !important;
+    padding: 5px 6px !important;
+    gap: 6px !important;
     flex-direction: row !important;
     align-items: center !important;
     justify-content: center !important;
     border-radius: var(--rn) !important;
   }
   body[data-te-v2="1"][data-mc-advanced2="true"][data-te-navmodel="minimal"]:is([data-te-navpos="top"], [data-te-navpos="bottom"]) #chrome {
-    padding: 6px 10px !important;
-    gap: 8px !important;
+    padding: 5px 8px !important;
+    gap: 6px !important;
     background: color-mix(in srgb, var(--bg) 42%, color-mix(in srgb, var(--surface) 58%, transparent)) !important;
     border: 1px solid color-mix(in srgb, var(--border) 75%, transparent) !important;
     box-shadow: 0 8px 24px -12px rgba(0, 0, 0, .22) !important;
@@ -18386,49 +18467,49 @@ body[data-te-v2="1"] #nav-compact-menu .ncm-inline {
     background: color-mix(in srgb, #0f172a 6%, rgba(255, 255, 255, 0.56)) !important;
   }
 
-  /* Crisp inner #nav pill — exact 58px height matching vertical 58px width */
+  /* Crisp inner #nav pill — 46px height (~20% smaller than 58px) */
   body[data-te-v2="1"]:is([data-te-navpos="top"], [data-te-navpos="bottom"]):not([data-te-navmodel="docked"]):not([data-te-navmodel="bubbles"]) #chrome #nav {
     box-sizing: border-box !important;
-    height: 58px !important;
-    padding: 6px 8px !important;
+    height: 46px !important;
+    padding: 4px 6px !important;
     margin: 0 !important;
     display: inline-flex !important;
     align-items: center !important;
-    gap: 6px !important;
+    gap: 4px !important;
     border-radius: var(--rn) !important;
     box-shadow: 0 4px 14px -6px rgba(0, 0, 0, .18) !important;
   }
   body[data-te-v2="1"]:is([data-te-navpos="top"], [data-te-navpos="bottom"]):not([data-te-navmodel="docked"]):not([data-te-navmodel="bubbles"]) #chrome #nav .nav-item {
     box-sizing: border-box !important;
-    height: 46px !important;
-    min-height: 46px !important;
-    padding: 0 16px !important;
+    height: 36px !important;
+    min-height: 36px !important;
+    padding: 0 13px !important;
     margin: 0 !important;
     display: inline-flex !important;
     align-items: center !important;
     justify-content: center !important;
-    gap: 8px !important;
-    font-size: .85rem !important;
+    gap: 7px !important;
+    font-size: .80rem !important;
     border-radius: var(--rb) !important;
   }
   body[data-te-v2="1"]:is([data-te-navpos="top"], [data-te-navpos="bottom"]):not([data-te-navmodel="docked"]):not([data-te-navmodel="bubbles"]) #chrome #nav .nav-item svg {
-    width: 19px !important;
-    height: 19px !important;
+    width: 16px !important;
+    height: 16px !important;
     flex-shrink: 0 !important;
   }
 
-  /* Uniform 48px height for Account Type, Update & Gear on Top/Bottom Floating/Minimal (matching vertical 48px!) */
+  /* Uniform 38px height for Account Type, Update & Gear on Top/Bottom Floating/Minimal (~20% smaller than 48px) */
   body[data-te-v2="1"]:is([data-te-navpos="top"], [data-te-navpos="bottom"]):not([data-te-navmodel="docked"]):not([data-te-navmodel="bubbles"]) #chrome > .lic-slot {
     align-items: center !important;
-    height: 48px !important;
+    height: 38px !important;
   }
   body[data-te-v2="1"]:is([data-te-navpos="top"], [data-te-navpos="bottom"]):not([data-te-navmodel="docked"]):not([data-te-navmodel="bubbles"]) #chrome .lic-slot > .lic-bubble-btn,
   body[data-te-v2="1"]:is([data-te-navpos="top"], [data-te-navpos="bottom"]):not([data-te-navmodel="docked"]):not([data-te-navmodel="bubbles"]) #chrome #nav-ver-bubble,
   body[data-te-v2="1"]:is([data-te-navpos="top"], [data-te-navpos="bottom"]):not([data-te-navmodel="docked"]):not([data-te-navmodel="bubbles"]) #chrome #nav-compact-gear {
     box-sizing: border-box !important;
-    height: 48px !important;
-    min-height: 48px !important;
-    min-width: 48px !important;
+    height: 38px !important;
+    min-height: 38px !important;
+    min-width: 38px !important;
     width: auto !important;
     padding: 0 !important;
     margin: 0 !important;
@@ -18440,66 +18521,66 @@ body[data-te-v2="1"] #nav-compact-menu .ncm-inline {
   }
   body[data-te-v2="1"]:is([data-te-navpos="top"], [data-te-navpos="bottom"]):not([data-te-navmodel="docked"]):not([data-te-navmodel="bubbles"]) #chrome .lic-slot > .lic-bubble-btn #nav-lic-ico,
   body[data-te-v2="1"]:is([data-te-navpos="top"], [data-te-navpos="bottom"]):not([data-te-navmodel="docked"]):not([data-te-navmodel="bubbles"]) #chrome #nav-ver-bubble .nav-bub-ico {
-    width: 46px !important;
-    height: 46px !important;
+    width: 36px !important;
+    height: 36px !important;
     display: inline-flex !important;
     align-items: center !important;
     justify-content: center !important;
     flex-shrink: 0 !important;
   }
   body[data-te-v2="1"]:is([data-te-navpos="top"], [data-te-navpos="bottom"]):not([data-te-navmodel="docked"]):not([data-te-navmodel="bubbles"]) #chrome #nav-compact-gear svg {
-    width: 20px !important;
-    height: 20px !important;
+    width: 17px !important;
+    height: 17px !important;
   }
   body[data-te-v2="1"][data-te-navmodel="minimal"]:is([data-te-navpos="top"], [data-te-navpos="bottom"]) #chrome #nav-compact-gear {
     background: color-mix(in srgb, var(--surface) 86%, transparent) !important;
     border: 1px solid var(--border) !important;
   }
 
-  /* Uniform 46px height for Bubbles mode on Top/Bottom */
+  /* Uniform 38px height for Bubbles mode on Top/Bottom */
   body[data-te-v2="1"][data-te-navmodel="bubbles"]:is([data-te-navpos="top"], [data-te-navpos="bottom"]) #chrome .nav-item,
   body[data-te-v2="1"][data-te-navmodel="bubbles"]:is([data-te-navpos="top"], [data-te-navpos="bottom"]) #chrome .lic-slot > .lic-bubble-btn,
   body[data-te-v2="1"][data-te-navmodel="bubbles"]:is([data-te-navpos="top"], [data-te-navpos="bottom"]) #chrome #nav-ver-bubble,
   body[data-te-v2="1"][data-te-navmodel="bubbles"]:is([data-te-navpos="top"], [data-te-navpos="bottom"]) #chrome #nav-compact-gear {
-    height: 46px !important;
-    min-height: 46px !important;
-    min-width: 46px !important;
+    height: 38px !important;
+    min-height: 38px !important;
+    min-width: 38px !important;
     box-sizing: border-box !important;
   }
 
-  /* Uniform 40px height inside Docked Top/Bottom bar */
+  /* Uniform 34px height inside Docked Top/Bottom bar */
   body[data-te-v2="1"][data-te-navmodel="docked"]:is([data-te-navpos="top"], [data-te-navpos="bottom"]) #chrome #nav .nav-item,
   body[data-te-v2="1"][data-te-navmodel="docked"]:is([data-te-navpos="top"], [data-te-navpos="bottom"]) #chrome .lic-slot > .lic-bubble-btn,
   body[data-te-v2="1"][data-te-navmodel="docked"]:is([data-te-navpos="top"], [data-te-navpos="bottom"]) #chrome #nav-ver-bubble,
   body[data-te-v2="1"][data-te-navmodel="docked"]:is([data-te-navpos="top"], [data-te-navpos="bottom"]) #chrome #nav-compact-gear {
-    height: 40px !important;
-    min-height: 40px !important;
-    min-width: 40px !important;
+    height: 34px !important;
+    min-height: 34px !important;
+    min-width: 34px !important;
     padding-top: 0 !important;
     padding-bottom: 0 !important;
   }
 
-  /* Independent Top/Bottom Show Text OFF (`data-te-navtext="0"`): Stretched 54×46px pills & 21px icons! */
+  /* Independent Top/Bottom Show Text OFF (`data-te-navtext="0"`): Sleek 44×36px pills & 18px icons */
   body[data-te-v2="1"][data-te-navtext="0"]:is([data-te-navpos="top"], [data-te-navpos="bottom"]) #chrome #nav {
-    gap: 8px !important;
-    padding: 6px 8px !important;
+    gap: 5px !important;
+    padding: 4px 6px !important;
   }
   body[data-te-v2="1"][data-te-navtext="0"]:is([data-te-navpos="top"], [data-te-navpos="bottom"]) #chrome #nav .nav-item .lbl {
     display: none !important;
   }
   body[data-te-v2="1"][data-te-navtext="0"]:is([data-te-navpos="top"], [data-te-navpos="bottom"]) #chrome #nav .nav-item {
     position: relative !important;
-    width: 54px !important;
-    min-width: 54px !important;
-    height: 46px !important;
-    min-height: 46px !important;
+    width: 44px !important;
+    min-width: 44px !important;
+    height: 36px !important;
+    min-height: 36px !important;
     padding: 0 !important;
     gap: 0 !important;
     justify-content: center !important;
   }
   body[data-te-v2="1"][data-te-navtext="0"]:is([data-te-navpos="top"], [data-te-navpos="bottom"]) #chrome #nav .nav-item svg {
-    width: 21px !important;
-    height: 21px !important;
+    width: 18px !important;
+    height: 18px !important;
   }
   body[data-te-v2="1"][data-te-navtext="0"]:is([data-te-navpos="top"], [data-te-navpos="bottom"]) #chrome #nav .nav-badges {
     position: absolute !important;
@@ -18510,10 +18591,10 @@ body[data-te-v2="1"] #nav-compact-menu .ncm-inline {
     gap: 2px !important;
   }
   body[data-te-v2="1"][data-te-navtext="0"]:is([data-te-navpos="top"], [data-te-navpos="bottom"]) #chrome #nav .nav-nb {
-    min-width: 16px !important;
-    height: 16px !important;
-    padding: 0 4px !important;
-    font-size: .58rem !important;
+    min-width: 15px !important;
+    height: 15px !important;
+    padding: 0 3.5px !important;
+    font-size: .55rem !important;
   }
 
   /* ── 4. LEFT / RIGHT VERTICAL FLOATING DOCK (Inside the Same Subtle Darker Animated Outer Tray!) ── */
