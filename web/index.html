@@ -17016,7 +17016,7 @@ body[dir="rtl"] .ncm-switch.on::after {
 /* ═══════════════════════════════════════════════════════════════════════════
    MControl Theme Engine v2 (From-Scratch Unified Design System)
    Modes: Auto | Light | Dark (+ AMOLED)
-   Styles: Glass (iOS) | Material | Neon
+   Styles: Glass | Material | Neon
    Corners: Sharp | Round | Pill
    Nav: Top | Bottom | Left | Right  ×  Floating | Docked | Bubbles | Minimal  ×  Compact
    ═══════════════════════════════════════════════════════════════════════════ */
@@ -18069,6 +18069,503 @@ body[data-te-v2="1"][data-te-navmodel="minimal"][data-te-navpos="right"] #chrome
   margin-bottom: 5px;
 }
 
+
+
+/* ═════════ v1.1.0.0 POLISH: UNIFIED SECTIONS & TABS + DISTINCT GLASS/MATERIAL/NEON + VERTICAL COMPACT & UTIL TOGGLE ═════════ */
+
+/* 1. Unified Sections & Tabs Manager (#sub-sections) */
+.sec-uni-card {
+  padding: 18px 20px !important;
+}
+.sec-uni-head {
+  margin-bottom: 14px !important;
+  align-items: center !important;
+  gap: 10px;
+}
+.sec-uni-list {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+.sec-uni-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 11px 14px;
+  background: var(--row);
+  border: 1px solid var(--border);
+  border-radius: min(var(--rc, 16px), 18px);
+  transition: border-color .16s ease, background .16s ease, transform .14s ease, opacity .16s ease, box-shadow .16s ease;
+}
+.sec-uni-row:hover {
+  border-color: color-mix(in srgb, var(--accent) 46%, var(--border));
+  background: color-mix(in srgb, var(--accent) 5%, var(--row));
+}
+.sec-uni-row.is-hidden {
+  opacity: .58;
+}
+.sec-uni-row.drag-over {
+  border-color: var(--accent) !important;
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 32%, transparent);
+  transform: translateY(-1px);
+}
+.sec-uni-left {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  min-width: 0;
+  flex: 1;
+}
+.sec-uni-grip {
+  color: var(--muted);
+  font-size: .9rem;
+  letter-spacing: -1px;
+  cursor: grab;
+  user-select: none;
+  padding: 2px 2px;
+  flex-shrink: 0;
+  opacity: .6;
+}
+.sec-uni-row:hover .sec-uni-grip { opacity: 1; color: var(--accent); }
+.sec-uni-ico {
+  width: 36px;
+  height: 36px;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--accent) 13%, var(--surface));
+  border: 1px solid color-mix(in srgb, var(--accent) 26%, var(--border));
+  color: var(--accent);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+.sec-uni-ico svg { width: 17px; height: 17px; }
+.sec-uni-row.is-hidden .sec-uni-ico {
+  background: var(--surface);
+  border-color: var(--border);
+  color: var(--muted);
+}
+.sec-uni-meta {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.sec-uni-title-line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.sec-uni-title-line strong {
+  font-size: .88rem;
+  font-weight: 800;
+  color: var(--text);
+}
+.sec-uni-status {
+  font-family: var(--ff-m);
+  font-size: .60rem;
+  font-weight: 800;
+  letter-spacing: .04em;
+  padding: 2px 7px;
+  border-radius: 999px;
+}
+.sec-uni-status.is-on {
+  background: color-mix(in srgb, var(--green, #10b981) 16%, transparent);
+  color: var(--green, #10b981);
+  border: 1px solid color-mix(in srgb, var(--green, #10b981) 34%, transparent);
+}
+.sec-uni-status.is-off {
+  background: color-mix(in srgb, var(--muted) 14%, transparent);
+  color: var(--muted);
+  border: 1px solid var(--border);
+}
+.sec-uni-desc {
+  font-size: .74rem;
+  color: var(--muted);
+  line-height: 1.4;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.sec-uni-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  flex-shrink: 0;
+}
+.sec-uni-open {
+  padding: 5px 12px !important;
+  font-size: .74rem !important;
+  min-height: 30px;
+}
+.sec-uni-gear {
+  width: 30px !important;
+  height: 30px !important;
+  padding: 0 !important;
+  display: inline-flex !important;
+  align-items: center;
+  justify-content: center;
+}
+.sec-uni-mv-grp {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+.sec-uni-mv-grp .etab-mv {
+  width: 26px;
+  height: 26px;
+  font-size: .62rem;
+}
+@media (max-width: 700px) {
+  .sec-uni-row { flex-wrap: wrap; gap: 10px; padding: 11px 12px; }
+  .sec-uni-right { width: 100%; justify-content: flex-end; }
+}
+
+/* 2. Truly Distinct Corner Radii (Sharp / Rounded / Extra Round Pill!) */
+body[data-te-v2="1"][data-te-corners="sharp"] {
+  --rc: 4px; --rb: 4px; --ri: 4px; --rn: 6px;
+}
+body[data-te-v2="1"][data-te-corners="round"] {
+  --rc: 14px; --rb: 10px; --ri: 11px; --rn: 14px;
+}
+body[data-te-v2="1"][data-te-corners="pill"] {
+  --rc: 26px; --rb: 999px; --ri: 18px; --rn: 28px;
+}
+body[data-te-v2="1"][data-te-corners="pill"] #set-rail .set-nav-item,
+body[data-te-v2="1"][data-te-corners="pill"] #set-rail .set-nav-item.sub-tab,
+body[data-te-v2="1"][data-te-corners="pill"] #set-rail .set-nav-item.active,
+body[data-te-v2="1"][data-te-corners="pill"] #set-rail .set-grp-h,
+body[data-te-v2="1"][data-te-corners="pill"] .mc-sel-opt,
+body[data-te-v2="1"][data-te-corners="pill"] .te2-toggle-row,
+body[data-te-v2="1"][data-te-corners="pill"] .sec-uni-row,
+body[data-te-v2="1"][data-te-corners="pill"] .set-rail-tog {
+  border-radius: 999px !important;
+}
+body[data-te-v2="1"][data-te-corners="pill"] .sec-uni-ico,
+body[data-te-v2="1"][data-te-corners="pill"] .sec-uni-mv-grp .etab-mv,
+body[data-te-v2="1"][data-te-corners="pill"] .sec-uni-gear {
+  border-radius: 50% !important;
+}
+body[data-te-v2="1"][data-te-corners="pill"] .te2-style-card,
+body[data-te-v2="1"][data-te-corners="pill"] .set-rail-top {
+  border-radius: 22px !important;
+}
+body[data-te-v2="1"][data-te-corners="sharp"] #set-rail .set-nav-item,
+body[data-te-v2="1"][data-te-corners="sharp"] #set-rail .set-nav-item.sub-tab,
+body[data-te-v2="1"][data-te-corners="sharp"] .sec-uni-row,
+body[data-te-v2="1"][data-te-corners="sharp"] .te2-style-card,
+body[data-te-v2="1"][data-te-corners="sharp"] .te2-toggle-row,
+body[data-te-v2="1"][data-te-corners="sharp"] .sec-uni-ico,
+body[data-te-v2="1"][data-te-corners="sharp"] .mc-sel-opt {
+  border-radius: 4px !important;
+}
+body[data-te-v2="1"][data-te-corners="round"] #set-rail .set-nav-item,
+body[data-te-v2="1"][data-te-corners="round"] #set-rail .set-nav-item.sub-tab,
+body[data-te-v2="1"][data-te-corners="round"] .mc-sel-opt {
+  border-radius: 10px !important;
+}
+
+/* 3. Dramatically Distinct Styles: GLASS (dual-accent frosted) vs MATERIAL (matte flat) vs NEON (dual-accent electric glow + grid) */
+body[data-te-v2="1"][data-te-style="glass"] {
+  --blur: 28px;
+  background-image:
+    radial-gradient(ellipse 68% 52% at 10% 0%, color-mix(in srgb, var(--accent) 34%, transparent), transparent 60%),
+    radial-gradient(ellipse 62% 52% at 92% 10%, color-mix(in srgb, var(--accent2) 30%, transparent), transparent 60%),
+    radial-gradient(ellipse 68% 48% at 50% 105%, color-mix(in srgb, var(--accent) 22%, transparent), transparent 64%) !important;
+  background-attachment: fixed !important;
+}
+body[data-te-v2="1"][data-te-style="glass"].light-mode {
+  background-image:
+    radial-gradient(ellipse 65% 55% at 10% 2%, color-mix(in srgb, var(--accent) 26%, transparent), transparent 60%),
+    radial-gradient(ellipse 60% 52% at 90% 14%, color-mix(in srgb, var(--accent2) 24%, transparent), transparent 58%),
+    radial-gradient(ellipse 70% 50% at 48% 102%, color-mix(in srgb, var(--accent) 16%, transparent), transparent 62%),
+    linear-gradient(180deg, #eff4fc 0%, #e4ecfa 100%) !important;
+}
+body[data-te-v2="1"][data-te-style="glass"] .card,
+body[data-te-v2="1"][data-te-style="glass"] .srv-row-wrap,
+body[data-te-v2="1"][data-te-style="glass"] .ob-happ-card,
+body[data-te-v2="1"][data-te-style="glass"] .set-grp,
+body[data-te-v2="1"][data-te-style="glass"] .set-rail-top,
+body[data-te-v2="1"][data-te-style="glass"] .te2-sec {
+  background: color-mix(in srgb, var(--surface) 60%, transparent) !important;
+  border: 1px solid rgba(255, 255, 255, 0.24) !important;
+  box-shadow: inset 0 1.5px 0 rgba(255,255,255,.26), 0 18px 42px -18px color-mix(in srgb, var(--accent) 28%, rgba(0,0,0,.55)) !important;
+  backdrop-filter: blur(28px) saturate(210%) !important;
+  -webkit-backdrop-filter: blur(28px) saturate(210%) !important;
+}
+body[data-te-v2="1"][data-te-style="glass"].light-mode .card,
+body[data-te-v2="1"][data-te-style="glass"].light-mode .srv-row-wrap,
+body[data-te-v2="1"][data-te-style="glass"].light-mode .ob-happ-card,
+body[data-te-v2="1"][data-te-style="glass"].light-mode .set-grp,
+body[data-te-v2="1"][data-te-style="glass"].light-mode .set-rail-top,
+body[data-te-v2="1"][data-te-style="glass"].light-mode .te2-sec {
+  background: rgba(255, 255, 255, 0.56) !important;
+  border: 1.2px solid rgba(255, 255, 255, 0.90) !important;
+  box-shadow: inset 0 1.5px 0 #ffffff, 0 0 0 1px color-mix(in srgb, var(--accent) 12%, rgba(30,58,138,.08)), 0 16px 36px -14px rgba(15, 35, 85, 0.16) !important;
+}
+body[data-te-v2="1"][data-te-style="glass"] .te2-seg-btn.active,
+body[data-te-v2="1"][data-te-style="glass"] #set-rail .set-nav-item.active,
+body[data-te-v2="1"][data-te-style="glass"] .nav-item.active {
+  background: linear-gradient(135deg, color-mix(in srgb, var(--accent) 20%, rgba(255,255,255,.10)), color-mix(in srgb, var(--accent2) 16%, rgba(255,255,255,.06))) !important;
+  border-color: color-mix(in srgb, var(--accent) 55%, rgba(255,255,255,.45)) !important;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.38), 0 6px 18px -8px color-mix(in srgb, var(--accent) 45%, transparent) !important;
+}
+
+body[data-te-v2="1"][data-te-style="material"] {
+  --blur: 0px;
+  background-image: none !important;
+}
+body[data-te-v2="1"][data-te-style="material"] .card,
+body[data-te-v2="1"][data-te-style="material"] .srv-row-wrap,
+body[data-te-v2="1"][data-te-style="material"] .ob-happ-card,
+body[data-te-v2="1"][data-te-style="material"] .set-grp,
+body[data-te-v2="1"][data-te-style="material"] .set-rail-top,
+body[data-te-v2="1"][data-te-style="material"] .te2-sec,
+body[data-te-v2="1"][data-te-style="material"] .modal-box {
+  background: var(--surface) !important;
+  border: 1px solid var(--border) !important;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, .14) !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+body[data-te-v2="1"][data-te-style="material"].light-mode .card,
+body[data-te-v2="1"][data-te-style="material"].light-mode .srv-row-wrap,
+body[data-te-v2="1"][data-te-style="material"].light-mode .ob-happ-card,
+body[data-te-v2="1"][data-te-style="material"].light-mode .set-grp,
+body[data-te-v2="1"][data-te-style="material"].light-mode .set-rail-top,
+body[data-te-v2="1"][data-te-style="material"].light-mode .te2-sec,
+body[data-te-v2="1"][data-te-style="material"].light-mode .modal-box {
+  background: #ffffff !important;
+  border: 1px solid #d7e0ec !important;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, .05), 0 4px 12px -4px rgba(15, 23, 42, .08) !important;
+}
+body[data-te-v2="1"][data-te-style="material"] .btn-sky,
+body[data-te-v2="1"][data-te-style="material"] .te2-seg-btn.active {
+  background: var(--accent) !important;
+  color: var(--on-accent) !important;
+  border-color: var(--accent) !important;
+  box-shadow: 0 2px 6px -2px color-mix(in srgb, var(--accent) 45%, transparent) !important;
+}
+
+body[data-te-v2="1"][data-te-style="neon"] {
+  --blur: 14px;
+  background-image:
+    linear-gradient(color-mix(in srgb, var(--accent) 7%, transparent) 1px, transparent 1px),
+    linear-gradient(90deg, color-mix(in srgb, var(--accent2) 6%, transparent) 1px, transparent 1px),
+    radial-gradient(ellipse 68% 46% at 8% 4%, color-mix(in srgb, var(--accent) 32%, transparent), transparent 58%),
+    radial-gradient(ellipse 62% 46% at 92% 96%, color-mix(in srgb, var(--accent2) 28%, transparent), transparent 58%) !important;
+  background-size: 36px 36px, 36px 36px, 100% 100%, 100% 100% !important;
+  background-attachment: fixed !important;
+}
+body[data-te-v2="1"][data-te-style="neon"].light-mode {
+  background-image:
+    linear-gradient(color-mix(in srgb, var(--accent) 7%, transparent) 1px, transparent 1px),
+    linear-gradient(90deg, color-mix(in srgb, var(--accent2) 6%, transparent) 1px, transparent 1px),
+    radial-gradient(ellipse 62% 46% at 10% 4%, color-mix(in srgb, var(--accent) 20%, transparent), transparent 58%),
+    radial-gradient(ellipse 58% 46% at 92% 96%, color-mix(in srgb, var(--accent2) 18%, transparent), transparent 58%) !important;
+}
+body[data-te-v2="1"][data-te-style="neon"] .card,
+body[data-te-v2="1"][data-te-style="neon"] .srv-row-wrap,
+body[data-te-v2="1"][data-te-style="neon"] .ob-happ-card,
+body[data-te-v2="1"][data-te-style="neon"] .set-grp,
+body[data-te-v2="1"][data-te-style="neon"] .set-rail-top,
+body[data-te-v2="1"][data-te-style="neon"] .te2-sec,
+body[data-te-v2="1"][data-te-style="neon"] .modal-box {
+  background: color-mix(in srgb, var(--surface) 84%, transparent) !important;
+  border: 1.5px solid color-mix(in srgb, var(--accent) 52%, var(--accent2)) !important;
+  box-shadow:
+    0 0 0 1px color-mix(in srgb, var(--accent2) 22%, transparent),
+    0 0 24px -6px color-mix(in srgb, var(--accent) 48%, transparent),
+    0 0 38px -14px color-mix(in srgb, var(--accent2) 42%, transparent),
+    inset 0 0 20px -14px color-mix(in srgb, var(--accent) 42%, transparent) !important;
+  backdrop-filter: blur(14px) !important;
+  -webkit-backdrop-filter: blur(14px) !important;
+}
+body[data-te-v2="1"][data-te-style="neon"] .btn-sky,
+body[data-te-v2="1"][data-te-style="neon"] .te2-seg-btn.active,
+body[data-te-v2="1"][data-te-style="neon"] .nav-item.active,
+body[data-te-v2="1"][data-te-style="neon"] #set-rail .set-nav-item.active {
+  background: linear-gradient(135deg, var(--accent), var(--accent2)) !important;
+  color: #ffffff !important;
+  border-color: transparent !important;
+  box-shadow: 0 0 18px -2px color-mix(in srgb, var(--accent) 68%, transparent), 0 0 28px -8px color-mix(in srgb, var(--accent2) 60%, transparent) !important;
+}
+body[data-te-v2="1"][data-te-style="neon"] .nav-item.active svg,
+body[data-te-v2="1"][data-te-style="neon"] #set-rail .set-nav-item.active svg,
+body[data-te-v2="1"][data-te-style="neon"] .te2-seg-btn.active svg {
+  color: #ffffff !important;
+}
+body[data-te-v2="1"][data-te-style="neon"] .te2-style-card.active {
+  border-color: var(--accent) !important;
+  box-shadow: 0 0 22px -4px color-mix(in srgb, var(--accent) 62%, transparent), 0 0 32px -12px color-mix(in srgb, var(--accent2) 55%, transparent) !important;
+}
+
+.te2-mini-prev.is-glass {
+  background: radial-gradient(circle at 18% 18%, color-mix(in srgb, var(--accent) 38%, #dce8fc), transparent 65%),
+              radial-gradient(circle at 86% 84%, color-mix(in srgb, var(--accent2) 38%, #eef4ff), #eef4ff) !important;
+  border: 1px solid rgba(255,255,255,.92) !important;
+}
+.te2-mini-prev.is-glass .mp-bar {
+  background: linear-gradient(90deg, var(--accent), var(--accent2)) !important;
+}
+.te2-mini-prev.is-material .mp-bar {
+  background: var(--accent) !important;
+}
+.te2-mini-prev.is-neon {
+  background: radial-gradient(circle at 15% 18%, color-mix(in srgb, var(--accent) 42%, transparent), transparent 60%),
+              radial-gradient(circle at 88% 85%, color-mix(in srgb, var(--accent2) 40%, transparent), #070b18 75%) !important;
+  border: 1.4px solid var(--accent) !important;
+  box-shadow: inset 0 0 14px color-mix(in srgb, var(--accent2) 38%, transparent), 0 0 12px color-mix(in srgb, var(--accent) 40%, transparent) !important;
+}
+.te2-mini-prev.is-neon .mp-box {
+  border-color: var(--accent2) !important;
+  box-shadow: 0 0 10px color-mix(in srgb, var(--accent2) 58%, transparent) !important;
+}
+.te2-mini-prev.is-neon .mp-bar {
+  background: linear-gradient(90deg, var(--accent), var(--accent2)) !important;
+  box-shadow: 0 0 10px var(--accent) !important;
+}
+
+/* 4. Left/Right Vertical Sidebar: Working Collapsible #util-bar + Strictly Clean Compact Icon Rail */
+@media (min-width: 861px) {
+  body[data-te-v2="1"][data-mc-advanced2="true"]:not([data-te-navcompact="1"]):is([data-te-navpos="left"], [data-te-navpos="right"]) #chrome #util-bar {
+    display: flex !important;
+    flex-direction: column-reverse !important;
+    align-items: center !important;
+    gap: 4px !important;
+    padding: 5px !important;
+    transition: padding .22s ease, gap .22s ease !important;
+  }
+  body[data-te-v2="1"][data-mc-advanced2="true"]:not([data-te-navcompact="1"]):is([data-te-navpos="left"], [data-te-navpos="right"]) #chrome #util-bar.collapsed {
+    gap: 0 !important;
+    padding: 4px !important;
+  }
+  body[data-te-v2="1"][data-mc-advanced2="true"]:not([data-te-navcompact="1"]):is([data-te-navpos="left"], [data-te-navpos="right"]) #chrome #util-bar #util-items {
+    display: flex !important;
+    flex-direction: row !important;
+    flex-wrap: wrap !important;
+    justify-content: center !important;
+    gap: 4px !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    max-height: 160px !important;
+    opacity: 1 !important;
+    overflow: hidden !important;
+    padding: 2px 0 0 !important;
+    transition: max-height .26s cubic-bezier(.22,1,.36,1), opacity .2s ease, padding .2s ease !important;
+  }
+  body[data-te-v2="1"][data-mc-advanced2="true"]:not([data-te-navcompact="1"]):is([data-te-navpos="left"], [data-te-navpos="right"]) #chrome #util-bar #util-items .icon-btn {
+    width: 34px !important;
+    height: 34px !important;
+  }
+  body[data-te-v2="1"][data-mc-advanced2="true"]:not([data-te-navcompact="1"]):is([data-te-navpos="left"], [data-te-navpos="right"]) #chrome #util-bar.collapsed #util-items {
+    max-height: 0 !important;
+    opacity: 0 !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    pointer-events: none !important;
+  }
+  body[data-te-v2="1"][data-mc-advanced2="true"]:not([data-te-navcompact="1"]):is([data-te-navpos="left"], [data-te-navpos="right"]) #chrome #btn-util-toggle {
+    display: inline-flex !important;
+    width: 100% !important;
+    height: 24px !important;
+    border-radius: 999px !important;
+    background: color-mix(in srgb, var(--surface) 72%, transparent) !important;
+    border: 1px solid var(--border) !important;
+    color: var(--muted) !important;
+    cursor: pointer !important;
+    pointer-events: auto !important;
+  }
+  body[data-te-v2="1"][data-mc-advanced2="true"]:not([data-te-navcompact="1"]):is([data-te-navpos="left"], [data-te-navpos="right"]) #chrome #btn-util-toggle:hover {
+    color: var(--accent) !important;
+    border-color: var(--accent) !important;
+  }
+  body[data-te-v2="1"][data-mc-advanced2="true"]:not([data-te-navcompact="1"]):is([data-te-navpos="left"], [data-te-navpos="right"]) #chrome #btn-util-toggle svg {
+    width: 14px !important;
+    height: 14px !important;
+    transform: rotate(90deg) !important;
+    transition: transform .22s ease !important;
+  }
+  body[data-te-v2="1"][data-mc-advanced2="true"]:not([data-te-navcompact="1"]):is([data-te-navpos="left"], [data-te-navpos="right"]) #chrome #util-bar.collapsed #btn-util-toggle svg {
+    transform: rotate(-90deg) !important;
+  }
+
+  /* Strictly Clean Compact Vertical Icon Rail */
+  body[data-te-v2="1"][data-mc-advanced2="true"][data-te-navcompact="1"]:is([data-te-navpos="left"], [data-te-navpos="right"]) #chrome #nav-ver-bubble,
+  body[data-te-v2="1"][data-mc-advanced2="true"][data-te-navcompact="1"]:is([data-te-navpos="left"], [data-te-navpos="right"]) #chrome #nav-bak-bubble,
+  body[data-te-v2="1"][data-mc-advanced2="true"][data-te-navcompact="1"]:is([data-te-navpos="left"], [data-te-navpos="right"]) #chrome #nav-settings-bubble,
+  body[data-te-v2="1"][data-mc-advanced2="true"][data-te-navcompact="1"]:is([data-te-navpos="left"], [data-te-navpos="right"]) #chrome #util-bar {
+    display: none !important;
+  }
+  body[data-te-v2="1"][data-mc-advanced2="true"][data-te-navcompact="1"]:not(.mc-lic-urgent-24h):is([data-te-navpos="left"], [data-te-navpos="right"]) #chrome > .lic-slot {
+    display: none !important;
+  }
+  body[data-te-v2="1"][data-mc-advanced2="true"][data-te-navcompact="1"].mc-lic-urgent-24h:is([data-te-navpos="left"], [data-te-navpos="right"]) #chrome > .lic-slot {
+    display: flex !important;
+    justify-content: center !important;
+    width: 100% !important;
+  }
+  body[data-te-v2="1"][data-mc-advanced2="true"][data-te-navcompact="1"].mc-lic-urgent-24h:is([data-te-navpos="left"], [data-te-navpos="right"]) #chrome .lic-slot > .lic-bubble-btn {
+    width: 44px !important;
+    height: 44px !important;
+    min-width: 44px !important;
+    padding: 0 !important;
+    justify-content: center !important;
+    overflow: hidden !important;
+  }
+  body[data-te-v2="1"][data-mc-advanced2="true"][data-te-navcompact="1"]:is([data-te-navpos="left"], [data-te-navpos="right"]) #chrome .lic-slot > .lic-bubble-btn .lic-bubble-drawer {
+    display: none !important;
+  }
+  body[data-te-v2="1"][data-mc-advanced2="true"][data-te-navcompact="1"]:is([data-te-navpos="left"], [data-te-navpos="right"]) #chrome #nav {
+    margin: 4px 0 !important;
+    gap: 6px !important;
+    align-items: center !important;
+  }
+  body[data-te-v2="1"][data-mc-advanced2="true"][data-te-navcompact="1"]:is([data-te-navpos="left"], [data-te-navpos="right"]) #chrome #nav .nav-item {
+    width: 44px !important;
+    height: 44px !important;
+    min-height: 44px !important;
+    padding: 0 !important;
+    justify-content: center !important;
+    border-radius: 50% !important;
+  }
+  body[data-te-v2="1"][data-mc-advanced2="true"][data-te-navcompact="1"][data-te-corners="sharp"]:is([data-te-navpos="left"], [data-te-navpos="right"]) #chrome #nav .nav-item {
+    border-radius: 6px !important;
+  }
+  body[data-te-v2="1"][data-mc-advanced2="true"][data-te-navcompact="1"][data-te-corners="round"]:is([data-te-navpos="left"], [data-te-navpos="right"]) #chrome #nav .nav-item {
+    border-radius: 12px !important;
+  }
+  body[data-te-v2="1"][data-mc-advanced2="true"][data-te-navcompact="1"]:is([data-te-navpos="left"], [data-te-navpos="right"]) #chrome #nav-compact-gear {
+    display: inline-flex !important;
+    width: 44px !important;
+    height: 44px !important;
+    min-width: 44px !important;
+    margin: auto auto 0 !important;
+    border-radius: 50% !important;
+  }
+}
+
+/* Sharper Minimal Navigation Style */
+body[data-te-v2="1"][data-te-navmodel="minimal"]:is([data-te-navpos="top"], [data-te-navpos="bottom"]) #chrome #nav,
+body[data-te-v2="1"][data-te-navmodel="minimal"]:is([data-te-navpos="top"], [data-te-navpos="bottom"]) #chrome #util-bar {
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+body[data-te-v2="1"][data-te-navmodel="minimal"]:is([data-te-navpos="left"], [data-te-navpos="right"]) #chrome {
+  background: color-mix(in srgb, var(--bg) 96%, var(--surface)) !important;
+  box-shadow: none !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  border-radius: 0 !important;
+  top: 0 !important; bottom: 0 !important;
+}
+body[data-te-v2="1"][data-te-navmodel="minimal"][data-te-navpos="left"] #chrome { left: 0 !important; border: none !important; border-right: 1px solid var(--border) !important; }
+body[data-te-v2="1"][data-te-navmodel="minimal"][data-te-navpos="right"] #chrome { right: 0 !important; border: none !important; border-left: 1px solid var(--border) !important; }
+
 </style>
 </head>
 <body data-mc-advanced2="true" data-te-v2="1" data-te-style="glass" data-te-corners="pill" data-te-navpos="top" data-te-navmodel="floating" data-te-navcompact="0">
@@ -18561,7 +19058,7 @@ body[data-te-v2="1"][data-te-navmodel="minimal"][data-te-navpos="right"] #chrome
         </label>
         <div class="lt-sec-hd"><span id="lt-lbl-style">Visual Style</span></div>
         <div class="lt-mode-seg" id="lt-style-seg" style="margin-bottom:10px;">
-          <button type="button" data-lstyle="glass" onclick="setThemeV2({style:'glass'}); renderLoginSwatches();">Glass (iOS)</button>
+          <button type="button" data-lstyle="glass" onclick="setThemeV2({style:'glass'}); renderLoginSwatches();">Glass</button>
           <button type="button" data-lstyle="material" onclick="setThemeV2({style:'material'}); renderLoginSwatches();">Material</button>
           <button type="button" data-lstyle="neon" onclick="setThemeV2({style:'neon'}); renderLoginSwatches();">Neon</button>
         </div>
@@ -19933,15 +20430,18 @@ body[data-te-v2="1"][data-te-navmodel="minimal"][data-te-navpos="right"] #chrome
 
         <!-- 0. All Sections & Quick-Access Bubbles (mirrors every top-bar tab & capability) -->
         <div id="sub-sections" class="sub-pane">
-          <div class="card sp">
-            <div class="toolbar" style="margin-bottom:12px;">
+          <div class="card sp sec-uni-card">
+            <div class="toolbar sec-uni-head">
               <div>
-                <h4 style="color:var(--accent); margin:0;" id="sec-hub-title">All Panel Sections &amp; Capabilities</h4>
-                <div class="hint" style="margin:3px 0 0;" id="sec-hub-desc">Access every feature here even if hidden from the top bar, or pin/unpin any section directly to the top navigation bar.</div>
+                <h4 style="color:var(--accent); margin:0;" id="sec-hub-title">Sections &amp; Tabs</h4>
+                <div class="hint" style="margin:4px 0 0;" id="sec-hub-desc">Open any section directly, drag rows or use ▲ / ▼ to reorder your navigation bar, and toggle visibility.</div>
               </div>
-              <button type="button" class="btn btn-sky btn-sm" onclick="switchSubTab('themes', $('stab-themes')); openEditTabsInStudio();"><span class="mc-vi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"/></svg></span> Edit &amp; Reorder Tabs</button>
+              <div class="flexw" style="gap:8px; align-items:center;">
+                <span class="badge b-iran mono" id="sec-uni-count">0 / 0</span>
+                <button type="button" class="btn btn-ghost btn-sm" id="sec-uni-reset-btn" onclick="resetNavTabsDefault()">↻ Reset Default</button>
+              </div>
             </div>
-            <div class="sec-bubbles-grid" id="settings-sections-grid"></div>
+            <div class="sec-uni-list" id="settings-sections-grid"></div>
           </div>
         </div>
 
@@ -20764,7 +21264,7 @@ body[data-te-v2="1"][data-te-navmodel="minimal"][data-te-navpos="right"] #chrome
             <div class="te2-head">
               <div class="te2-head-title">
                 <h3 id="te2-title">Theme Studio</h3>
-                <span class="te2-badge" id="atelier-current">Glass (iOS) · Auto</span>
+                <span class="te2-badge" id="atelier-current">Glass · Auto</span>
               </div>
               <button type="button" class="btn btn-ghost btn-sm" id="te2-btn-reset" onclick="resetThemeEngineV2()">↺ Reset Default</button>
             </div>
@@ -20804,7 +21304,7 @@ body[data-te-v2="1"][data-te-navmodel="minimal"][data-te-navpos="right"] #chrome
               </label>
             </div>
 
-            <!-- 2. Overall Visual Style: Glass (iOS) | Material | Neon -->
+            <!-- 2. Overall Visual Style: Glass | Material | Neon -->
             <div class="card te2-sec">
               <div class="te2-sec-hd">
                 <span class="te2-sec-t">
@@ -20817,8 +21317,8 @@ body[data-te-v2="1"][data-te-navmodel="minimal"][data-te-navpos="right"] #chrome
                 <button type="button" class="te2-style-card" data-te2-style="glass" onclick="setThemeV2({style:'glass'})">
                   <div class="te2-mini-prev is-glass"><div class="mp-box"></div><div class="mp-bar"></div></div>
                   <div class="te2-style-meta">
-                    <strong data-te2l="st_glass">Glass (iOS)</strong>
-                    <small data-te2l="st_glass_d">Frosted translucent Apple Liquid Glass</small>
+                    <strong data-te2l="st_glass">Glass</strong>
+                    <small data-te2l="st_glass_d">Frosted translucent glass with dual-accent tint</small>
                   </div>
                 </button>
                 <button type="button" class="te2-style-card" data-te2-style="material" onclick="setThemeV2({style:'material'})">
@@ -20838,16 +21338,26 @@ body[data-te-v2="1"][data-te-navmodel="minimal"][data-te-navpos="right"] #chrome
               </div>
             </div>
 
-            <!-- 3. Accent Color Palette + Custom Picker -->
+            <!-- 3. Accent Color Palette (Primary + Secondary for Glass & Neon) -->
             <div class="card te2-sec">
               <div class="te2-sec-hd">
                 <span class="te2-sec-t">
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="13.5" cy="6.5" r=".5"/><circle cx="17.5" cy="10.5" r=".5"/><circle cx="8.5" cy="7.5" r=".5"/><circle cx="6.5" cy="12.5" r=".5"/><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.926 0 1.648-.746 1.648-1.688 0-.437-.18-.835-.437-1.125-.29-.289-.438-.652-.438-1.125a1.64 1.64 0 0 1 1.668-1.668h1.996c3.051 0 5.555-2.503 5.555-5.554C21.965 6.012 17.461 2 12 2z"/></svg>
-                  <span data-te2l="sec_accent">Accent Color</span>
+                  <span data-te2l="sec_accent">Accent Colors</span>
                 </span>
                 <span class="te2-sec-sub mono" id="te2-accent-hex">#2563EB</span>
               </div>
-              <div class="te2-accents" id="te2-accent-swatches"></div>
+              <div>
+                <div class="te2-sub-lbl" data-te2l="acc1_lbl">Primary Accent</div>
+                <div class="te2-accents" id="te2-accent-swatches"></div>
+              </div>
+              <div id="te2-accent2-wrap" style="padding-top:6px; border-top:1px solid color-mix(in srgb, var(--border) 60%, transparent);">
+                <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:5px;">
+                  <div class="te2-sub-lbl" style="margin:0;" data-te2l="acc2_lbl">Secondary Accent (Glass &amp; Neon)</div>
+                  <span class="te2-sec-sub mono" id="te2-accent2-hex">#8B5CF6</span>
+                </div>
+                <div class="te2-accents" id="te2-accent2-swatches"></div>
+              </div>
             </div>
 
             <!-- 4. Corner Style: Sharp | Round | Extra Round (Pill) -->
@@ -20928,17 +21438,6 @@ body[data-te-v2="1"][data-te-navmodel="minimal"][data-te-navpos="right"] #chrome
               </label>
             </div>
 
-            <!-- 6. Edit & Reorder Tabs (preserved seamlessly) -->
-            <details name="studio-main" class="atelier-group" id="studio-edit-tabs-group">
-              <summary><strong id="etab-studio-title">Tabs</strong></summary>
-              <div class="atelier-content">
-                <div class="toolbar" style="margin-bottom:10px;">
-                  <div class="hint" style="margin:0;" id="etab-studio-hint">Drag rows or use ▲ / ▼ to reorder tabs, or right-click / hold (0.5s) directly on the top bar.</div>
-                  <button type="button" class="btn btn-ghost btn-sm" onclick="resetNavTabsDefault()">↻ Reset Default</button>
-                </div>
-                <div class="etab-list" id="edit-tabs-list"></div>
-              </div>
-            </details>
           </div>
         </div>
           </div>
@@ -22246,7 +22745,7 @@ const svg = (n, cls) => `<svg class="${cls || 'svg-ico'}" viewBox="0 0 24 24" fi
 const ALL_TABS_CATALOG = [
   { id: 'overview',   i18n: 'nav_overview',   fa: 'داشبورد',       en: 'Overview',         icon: 'grid',    def: true,  descEn: 'Live CPU/RAM/Disk telemetry, metrics history & alerts.', descFa: 'آمار زنده سرور مستر، نمودارها و هشدارها.' },
   { id: 'servers',    i18n: 'nav_servers',    fa: 'سرورها',        en: 'Servers',          icon: 'server',  def: true,  descEn: 'Manage Iran & Foreign nodes, Peer v4, dual/reverse ping & terminal.', descFa: 'مدیریت سرورهای ایران و خارج، Peer v4، پینگ سه‌گانه و ترمینال.' },
-  { id: 'tunnels',    i18n: 'nav_tunnels',    fa: 'تانل‌ها',       en: 'Tunnels',          icon: 'route',   def: true,  descEn: 'Backhaul, Rathole, Realm, Paqet, GRE/VXLAN/WG & MSmart auto-failover.', descFa: 'مدیریت تانل‌های Backhaul، Rathole، Realm، Paqet و MSmart.' },
+  { id: 'tunnels',    i18n: 'nav_tunnels',    fa: 'تانل‌ها',       en: 'Tunnels',          icon: 'route',   def: true,  descEn: 'Backhaul, WatTunnel, Rathole, Paqet, GRE/VXLAN/WG & MSmart auto-failover.', descFa: 'مدیریت تانل‌های Backhaul، WatTunnel، Rathole، Paqet، GRE و MSmart.' },
   { id: 'terminal',   i18n: 'nav_terminal',   fa: 'ترمینال',       en: 'Terminal',         icon: 'term',    def: true,  descEn: 'Termius-style multi-tab SSH PTY, Snippets, SFTP File Manager & Keychain.', descFa: 'ترمینال چندتبه سبک ترمیوس، اسنیپت‌ها، فایل‌منیجر SFTP و پسوردهای ذخیره‌شده.' },
   { id: 'monitor',    i18n: 'nav_monitor',    fa: 'آپتایم',        en: 'Uptime',           icon: 'pulse',   def: true,  descEn: 'Uptime monitors, heartbeat bars, alerts & public /status page.', descFa: 'مانیتورینگ آپتایم، نمودار ضربان قلب و صفحه عمومی وضعیت.' },
   { id: 'outbound',   i18n: 'nav_outbound',   fa: 'اوتباند Xray',  en: 'Outbound (Xray)',  icon: 'send',    def: true,  descEn: 'Master isolated Xray SOCKS5 proxy (Single Config & Load Balance).', descFa: 'هسته Xray ایزوله سرور مستر (تک‌کانفیگ فعال و لودبالانس).' },
@@ -23335,36 +23834,55 @@ function tabLabelOf(item) {
 
 let _etabDragIdx = -1;
 function renderEditTabsStudio() {
-  const box = $('edit-tabs-list');
+  renderSettingsSectionsHub();
+}
+
+function renderSettingsSectionsHub() {
+  const box = $('settings-sections-grid');
   if (!box) return;
   const fa = (typeof lang !== 'undefined' && lang === 'fa');
   const byId = {};
   ALL_TABS_CATALOG.forEach(item => { byId[item.id] = item; });
-  if ($('etab-studio-title')) $('etab-studio-title').textContent = fa ? 'تب‌ها (Tabs)' : 'Tabs';
-  if ($('etab-studio-hint')) $('etab-studio-hint').textContent = fa ? 'ردیف‌ها را بکشید یا با دکمه‌های ▲ / ▼ جابه‌جا کنید. هر بخش (تم‌ها، اوتباند، ربات تلگرام، ترمینال مستر و...) را می‌توانید به نوار بالا اضافه یا حذف کنید.' : 'Drag rows or use ▲ / ▼ to reorder tabs. Toggle any section (Themes, Outbound, Telegram Bot, Master Terminal, etc.) on or off in the top bar.';
+  const visibleCnt = NAV_TABS_CFG.filter(x => x.visible && byId[x.id]).length;
+  const totalCnt = NAV_TABS_CFG.filter(x => byId[x.id]).length;
+
+  if ($('sec-hub-title')) $('sec-hub-title').textContent = fa ? 'مدیریت بخش‌ها و تب‌ها' : 'Sections & Tabs';
+  if ($('sec-hub-desc')) $('sec-hub-desc').textContent = fa
+    ? 'هر بخش را مستقیم باز کنید، ردیف‌ها را بکشید یا با ▲ / ▼ ترتیب منو را عوض کنید و نمایش در نوار ناوبری را خاموش/روشن کنید.'
+    : 'Open any section directly, drag rows or use ▲ / ▼ to reorder the navigation bar, and toggle visibility.';
+  if ($('sec-uni-count')) $('sec-uni-count').textContent = `${visibleCnt} / ${totalCnt} ${fa ? 'فعال' : 'visible'}`;
+  if ($('sec-uni-reset-btn')) $('sec-uni-reset-btn').textContent = fa ? '↻ بازنشانی' : '↻ Reset Default';
 
   box.innerHTML = NAV_TABS_CFG.map((entry, idx) => {
     const it = byId[entry.id];
     if (!it) return '';
+    const pinned = !!entry.visible;
     const lbl = tabLabelOf(it);
     const desc = fa ? it.descFa : it.descEn;
-    return `<div class="etab-row ${entry.visible ? '' : 'is-hidden'}" draggable="true" data-etab-idx="${idx}"
+    return `<div class="sec-uni-row ${pinned ? 'is-pinned' : 'is-hidden'}" draggable="true" data-etab-idx="${idx}"
       ondragstart="etabDragStart(event, ${idx})" ondragover="etabDragOver(event)" ondragleave="etabDragLeave(event)" ondrop="etabDrop(event, ${idx})">
-      <div class="etab-left">
-        <span class="etab-grip" title="Drag to reorder">⋮⋮</span>
-        <span class="etab-ico">${svg(it.icon)}</span>
-        <div class="etab-meta">
-          <strong>${esc(lbl)}</strong>
-          <span>${esc(desc)}</span>
+      <div class="sec-uni-left">
+        <span class="sec-uni-grip" title="${fa ? 'بکشید برای جابه‌جایی' : 'Drag to reorder'}">⋮⋮</span>
+        <span class="sec-uni-ico">${svg(it.icon)}</span>
+        <div class="sec-uni-meta">
+          <div class="sec-uni-title-line">
+            <strong>${esc(lbl)}</strong>
+            <span class="sec-uni-status ${pinned ? 'is-on' : 'is-off'}">${pinned ? (fa ? 'نمایش' : 'SHOWN') : (fa ? 'مخفی' : 'HIDDEN')}</span>
+          </div>
+          <span class="sec-uni-desc">${esc(desc)}</span>
         </div>
       </div>
-      <div class="etab-right">
-        <button type="button" class="etab-mv" title="Move Up" onclick="moveNavTab(${idx}, -1)" ${idx === 0 ? 'disabled style="opacity:.35"' : ''}>▲</button>
-        <button type="button" class="etab-mv" title="Move Down" onclick="moveNavTab(${idx}, 1)" ${idx === NAV_TABS_CFG.length - 1 ? 'disabled style="opacity:.35"' : ''}>▼</button>
+      <div class="sec-uni-right">
+        <button type="button" class="btn btn-sky btn-sm sec-uni-open" data-sec-id="${esc(it.id)}" onclick="openCatalogSection(this.dataset.secId)">${fa ? 'باز کردن' : 'Open'}</button>
+        ${TAB_PREFS_SCHEMA[it.id] ? `<button type="button" class="btn btn-ghost btn-sm sec-uni-gear" title="${fa ? 'تنظیمات تب' : 'Tab Settings'}" data-sec-id="${esc(it.id)}" onclick="openTabSettings(this.dataset.secId)">${_GEAR_SVG}</button>` : ''}
+        <div class="sec-uni-mv-grp">
+          <button type="button" class="etab-mv" title="${fa ? 'بالا' : 'Move Up'}" onclick="moveNavTab(${idx}, -1)" ${idx === 0 ? 'disabled' : ''}>▲</button>
+          <button type="button" class="etab-mv" title="${fa ? 'پایین' : 'Move Down'}" onclick="moveNavTab(${idx}, 1)" ${idx === NAV_TABS_CFG.length - 1 ? 'disabled' : ''}>▼</button>
+        </div>
         ${it.locked
           ? `<span class="badge b-ok mono" style="font-size:.64rem;">${fa ? 'ثابت' : 'LOCKED'}</span>`
-          : `<label class="etab-switch" title="${entry.visible ? 'Hide from top bar' : 'Show in top bar'}">
-               <input type="checkbox" ${entry.visible ? 'checked' : ''} onchange="toggleNavTabVisible('${esc(it.id)}', this.checked)">
+          : `<label class="etab-switch" title="${pinned ? (fa ? 'مخفی کردن از منو' : 'Hide from nav') : (fa ? 'نمایش در منو' : 'Show in nav')}">
+               <input type="checkbox" ${pinned ? 'checked' : ''} onchange="toggleNavTabVisible('${esc(it.id)}', this.checked)">
                <span class="etab-slider"></span>
              </label>`
         }
@@ -23478,9 +23996,8 @@ function resetNavTabsDefault() {
 }
 
 function openEditTabsInStudio() {
-  const d = $('studio-edit-tabs-group');
-  if (d) { d.open = true; setTimeout(() => d.scrollIntoView({ behavior: 'smooth', block: 'start' }), 80); }
-  renderEditTabsStudio();
+  if (typeof switchSubTab === 'function') switchSubTab('sections', $('stab-sections'));
+  renderSettingsSectionsHub();
 }
 
 /* ═══════════════ state ═══════════════ */
@@ -23661,7 +24178,8 @@ const TE2_DEFAULTS = {
   mode: 'auto',         // auto | light | dark
   amoled: false,        // pure #000000 in dark
   style: 'glass',       // glass | material | neon
-  accent: '#2563eb',    // single accent color
+  accent: '#2563eb',    // primary accent color
+  accent2: '#8b5cf6',   // secondary accent (for Glass & Neon)
   corners: 'pill',      // sharp | round | pill
   navPos: 'top',        // top | bottom | left | right
   navModel: 'floating', // floating | docked | bubbles | minimal
@@ -23677,6 +24195,7 @@ function te2Sanitize(raw) {
   if (!['top', 'bottom', 'left', 'right'].includes(cfg.navPos)) cfg.navPos = 'top';
   if (!['floating', 'docked', 'bubbles', 'minimal'].includes(cfg.navModel)) cfg.navModel = 'floating';
   if (!/^#[0-9a-f]{6}$/i.test(cfg.accent || '')) cfg.accent = '#2563eb';
+  if (!/^#[0-9a-f]{6}$/i.test(cfg.accent2 || '')) cfg.accent2 = '#8b5cf6';
   cfg.amoled = !!cfg.amoled;
   cfg.navCompact = !!cfg.navCompact;
   return cfg;
@@ -23719,7 +24238,7 @@ function effMode() {
 }
 function te2Palette(cfg, isDark) {
   const acc = cfg.accent || '#2563eb';
-  const acc2 = te2MixHex(acc, isDark ? '#38bdf8' : '#6366f1', 0.42);
+  const acc2 = (cfg.style === 'material') ? acc : (cfg.accent2 || '#8b5cf6');
   if (!isDark) {
     if (cfg.style === 'glass') {
       return {
@@ -23788,10 +24307,12 @@ function te2Labels() {
     amoled_d: 'پس‌زمینه مشکی خالص #000000 در حالت دارک برای نمایشگرهای OLED',
     sec_style: 'حالت کلی',
     sec_style_sub: 'سبک ظاهری کارت‌ها، منوها و نورپردازی کل پنل',
-    st_glass: 'Glass (iOS)', st_glass_d: 'شیشه‌ای مات و شفاف به سبک Apple iOS',
-    st_mat: 'متریال', st_mat_d: 'لایه‌بندی تخت، تمیز و مدرن Material',
-    st_neon: 'نئون', st_neon_d: 'حاشیه‌های درخشان و هاله نئونی رنگی',
+    st_glass: 'گلس', st_glass_d: 'شیشه‌ای مات و شفاف با ترکیب دو رنگ اکسنت',
+    st_mat: 'متریال', st_mat_d: 'لایه‌بندی تخت، مات و یکدست بدون بلور',
+    st_neon: 'نئون', st_neon_d: 'حاشیه‌های درخشان، گرید سایبری و هاله دورنگ',
     sec_accent: 'رنگ‌بندی (Accent)',
+    acc1_lbl: 'اکسنت اصلی',
+    acc2_lbl: 'اکسنت دوم (گلس و نئون)',
     custom_lbl: 'دلخواه',
     sec_corners: 'نوع گوشه‌ها',
     c_sharp: 'صاف', c_round: 'گرد', c_pill: 'خیلی گرد',
@@ -23813,10 +24334,12 @@ function te2Labels() {
     amoled_d: 'True #000000 canvas in Dark mode for OLED screens',
     sec_style: 'Visual Style',
     sec_style_sub: 'Overall surface construction, popovers & lighting',
-    st_glass: 'Glass (iOS)', st_glass_d: 'Frosted translucent Apple Liquid Glass look',
-    st_mat: 'Material', st_mat_d: 'Clean solid layered tonal surfaces',
-    st_neon: 'Neon', st_neon_d: 'Luminous glowing accent borders & aura',
-    sec_accent: 'Accent Color',
+    st_glass: 'Glass', st_glass_d: 'Frosted translucent glass with dual-accent tint',
+    st_mat: 'Material', st_mat_d: 'Clean matte solid surfaces with zero blur',
+    st_neon: 'Neon', st_neon_d: 'Dual-accent luminous borders & cyber grid aura',
+    sec_accent: 'Accent Colors',
+    acc1_lbl: 'Primary Accent',
+    acc2_lbl: 'Secondary Accent (Glass & Neon)',
     custom_lbl: 'Custom',
     sec_corners: 'Corner Style',
     c_sharp: 'Sharp', c_round: 'Rounded', c_pill: 'Extra Round',
@@ -23834,7 +24357,7 @@ function te2Labels() {
 function te2SummaryLabel() {
   const cfg = window.MC_TE2 || TE2_DEFAULTS;
   const L = te2Labels();
-  const stLbl = cfg.style === 'glass' ? 'Glass (iOS)' : (cfg.style === 'neon' ? 'Neon' : 'Material');
+  const stLbl = cfg.style === 'glass' ? L.st_glass : (cfg.style === 'neon' ? L.st_neon : L.st_mat);
   const mLbl = cfg.mode === 'auto' ? L.m_auto : (cfg.mode === 'dark' ? (cfg.amoled ? L.m_dark + ' AMOLED' : L.m_dark) : L.m_light);
   const npLbl = { top: L.np_top, bottom: L.np_bot, left: L.np_left, right: L.np_right }[cfg.navPos] || cfg.navPos;
   return `${stLbl} · ${mLbl} · ${npLbl}`;
@@ -23857,7 +24380,12 @@ function renderThemeV2Studio() {
 
   const amChk = $('te2-amoled-chk'); if (amChk) amChk.checked = !!cfg.amoled;
   const ncChk = $('te2-navcompact-chk'); if (ncChk) ncChk.checked = !!cfg.navCompact;
-  if ($('te2-accent-hex')) $('te2-accent-hex').textContent = String(cfg.accent || '#2563eb').toUpperCase();
+  const dualAcc = (cfg.style === 'glass' || cfg.style === 'neon');
+  if ($('te2-accent-hex')) {
+    $('te2-accent-hex').textContent = dualAcc
+      ? `${String(cfg.accent || '#2563eb').toUpperCase()}  ·  ${String(cfg.accent2 || '#8b5cf6').toUpperCase()}`
+      : String(cfg.accent || '#2563eb').toUpperCase();
+  }
 
   const swBox = $('te2-accent-swatches');
   if (swBox) {
@@ -23867,6 +24395,21 @@ function renderThemeV2Studio() {
     ).join('') +
     `<label class="te2-custom-color" title="${L.custom_lbl}">
       <input type="color" id="te2-custom-accent" value="${cfg.accent}" oninput="setThemeV2({accent:this.value})">
+      <span>${L.custom_lbl}</span>
+    </label>`;
+  }
+
+  const acc2Wrap = $('te2-accent2-wrap');
+  if (acc2Wrap) acc2Wrap.style.display = dualAcc ? 'block' : 'none';
+  if ($('te2-accent2-hex')) $('te2-accent2-hex').textContent = String(cfg.accent2 || '#8b5cf6').toUpperCase();
+  const sw2Box = $('te2-accent2-swatches');
+  if (sw2Box) {
+    const cur2Low = String(cfg.accent2 || '#8b5cf6').toLowerCase();
+    sw2Box.innerHTML = TE2_ACCENTS.map(sw =>
+      `<button type="button" class="te2-swatch ${sw.hex.toLowerCase() === cur2Low ? 'active' : ''}" style="background:${sw.hex};" title="${sw.name}" onclick="setThemeV2({accent2:'${sw.hex}'})"></button>`
+    ).join('') +
+    `<label class="te2-custom-color" title="${L.custom_lbl}">
+      <input type="color" id="te2-custom-accent2" value="${cfg.accent2 || '#8b5cf6'}" oninput="setThemeV2({accent2:this.value})">
       <span>${L.custom_lbl}</span>
     </label>`;
   }
@@ -24145,6 +24688,7 @@ function applyThemeV2(skipSave) {
     scheduleServerThemeSync(false);
   }
   if ($('login-theme-drawer')?.classList.contains('open')) renderLoginSwatches();
+  if (typeof applyUtilCollapsed === 'function') applyUtilCollapsed();
   if (typeof syncNavCompactMenu === 'function') syncNavCompactMenu();
   renderThemeV2Studio();
 }
@@ -32841,7 +33385,7 @@ function renderTabAppearanceSection() {
       <button type="button" class="tp-mode-btn ${cfg.mode==='dark'?'active':''}" onclick="setThemeV2({mode:'dark'}); renderTabAppearanceSection();">${L.m_dark}</button>
     </div>
     <div class="tp-mode-seg" style="margin-bottom:8px;">
-      <button type="button" class="tp-mode-btn ${cfg.style==='glass'?'active':''}" onclick="setThemeV2({style:'glass'}); renderTabAppearanceSection();">Glass (iOS)</button>
+      <button type="button" class="tp-mode-btn ${cfg.style==='glass'?'active':''}" onclick="setThemeV2({style:'glass'}); renderTabAppearanceSection();">${L.st_glass}</button>
       <button type="button" class="tp-mode-btn ${cfg.style==='material'?'active':''}" onclick="setThemeV2({style:'material'}); renderTabAppearanceSection();">${L.st_mat}</button>
       <button type="button" class="tp-mode-btn ${cfg.style==='neon'?'active':''}" onclick="setThemeV2({style:'neon'}); renderTabAppearanceSection();">${L.st_neon}</button>
     </div>
@@ -40342,20 +40886,19 @@ function positionNavCompactMenu(menu, gearBtn) {
   const vh = window.innerHeight;
   const mw = menu.offsetWidth || 246;
   const mh = menu.offsetHeight || 276;
-  const navx = document.body.getAttribute('data-navx') || '';
-  const rtl = (document.body.getAttribute('dir') === 'rtl');
+  const navpos = document.body.getAttribute('data-te-navpos') || 'top';
 
   let left, top;
-  if (navx === 'side' || navx === 'side-float' || navx === 'rail') {
-    left = rtl ? (rect.left - mw - 10) : (rect.right + 10);
-    if (left < 12 || left + mw > vw - 12) left = Math.max(12, Math.min(vw - mw - 12, rect.left));
+  if (navpos === 'left') {
+    left = rect.right + 10;
+    if (left + mw > vw - 12) left = Math.max(12, vw - mw - 12);
     top = Math.max(12, Math.min(vh - mh - 12, rect.bottom - mh));
-  } else if (navx === 'side-r') {
-    left = rtl ? (rect.right + 10) : (rect.left - mw - 10);
-    if (left < 12 || left + mw > vw - 12) left = Math.max(12, Math.min(vw - mw - 12, rect.right - mw));
+  } else if (navpos === 'right') {
+    left = rect.left - mw - 10;
+    if (left < 12) left = 12;
     top = Math.max(12, Math.min(vh - mh - 12, rect.bottom - mh));
   } else {
-    const isBottomDock = (navx === 'float-b' || navx === 'bottom');
+    const isBottomDock = (navpos === 'bottom');
     if (rect.right + 8 + mw <= vw - 10) {
       // Open directly to the right of the settings gear, aligned level with it
       left = rect.right + 8;
