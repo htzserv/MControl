@@ -17321,8 +17321,7 @@ body[data-te-v2="1"]:is([data-te-navpos="top"], [data-te-navpos="bottom"]) #chro
 body[data-te-v2="1"]:is([data-te-navpos="top"], [data-te-navpos="bottom"]) #chrome .brand {
   display: none !important;
 }
-body[data-te-v2="1"]:is([data-te-navpos="top"], [data-te-navpos="bottom"]) #chrome #nav,
-body[data-te-v2="1"]:is([data-te-navpos="top"], [data-te-navpos="bottom"]) #chrome #util-bar {
+body[data-te-v2="1"]:is([data-te-navpos="top"], [data-te-navpos="bottom"]) #chrome #nav {
   display: flex !important;
   flex-direction: row !important;
   align-items: center !important;
@@ -17336,22 +17335,12 @@ body[data-te-v2="1"]:is([data-te-navpos="top"], [data-te-navpos="bottom"]) #chro
   backdrop-filter: blur(var(--blur, 20px)) saturate(170%) !important;
   -webkit-backdrop-filter: blur(var(--blur, 20px)) saturate(170%) !important;
 }
-body[data-te-v2="1"][data-te-style="glass"].light-mode:is([data-te-navpos="top"], [data-te-navpos="bottom"]) #chrome #nav,
-body[data-te-v2="1"][data-te-style="glass"].light-mode:is([data-te-navpos="top"], [data-te-navpos="bottom"]) #chrome #util-bar {
+body[data-te-v2="1"][data-te-style="glass"].light-mode:is([data-te-navpos="top"], [data-te-navpos="bottom"]) #chrome #nav {
   background: rgba(255, 255, 255, 0.78) !important;
   border: 1px solid rgba(255, 255, 255, 0.92) !important;
   box-shadow: 0 0 0 1px rgba(30, 58, 138, 0.08), 0 12px 28px -10px rgba(15, 35, 85, 0.16) !important;
 }
-body[data-te-v2="1"]:is([data-te-navpos="top"], [data-te-navpos="bottom"]) #chrome #util-bar {
-  position: fixed !important;
-  inset-inline-end: 14px !important;
-  top: 12px !important;
-  bottom: auto !important;
-}
-body[data-te-v2="1"][data-te-navpos="bottom"] #chrome #util-bar {
-  top: auto !important;
-  bottom: calc(12px + env(safe-area-inset-bottom, 0px)) !important;
-}
+/* #util-bar permanently removed — all controls live inside #nav-compact-gear */
 
 /* DOCKED Model for Top / Bottom: Full edge-to-edge bar */
 body[data-te-v2="1"][data-te-navmodel="docked"]:is([data-te-navpos="top"], [data-te-navpos="bottom"]) #chrome {
@@ -17376,8 +17365,7 @@ body[data-te-v2="1"][data-te-navmodel="docked"][data-te-navpos="bottom"] #chrome
 body[data-te-v2="1"][data-te-navmodel="docked"]:is([data-te-navpos="top"], [data-te-navpos="bottom"]) #chrome .brand {
   display: flex !important;
 }
-body[data-te-v2="1"][data-te-navmodel="docked"]:is([data-te-navpos="top"], [data-te-navpos="bottom"]) #chrome #nav,
-body[data-te-v2="1"][data-te-navmodel="docked"]:is([data-te-navpos="top"], [data-te-navpos="bottom"]) #chrome #util-bar {
+body[data-te-v2="1"][data-te-navmodel="docked"]:is([data-te-navpos="top"], [data-te-navpos="bottom"]) #chrome #nav {
   position: static !important;
   background: transparent !important;
   border: none !important;
@@ -17393,8 +17381,7 @@ body[data-te-v2="1"][data-te-navmodel="docked"][data-te-navpos="top"] { --te-pt:
 body[data-te-v2="1"][data-te-navmodel="docked"][data-te-navpos="bottom"] { --te-pt: 20px; --te-pb: 78px; }
 
 /* BUBBLES Model for Top / Bottom: Individual pill bubbles */
-body[data-te-v2="1"][data-te-navmodel="bubbles"]:is([data-te-navpos="top"], [data-te-navpos="bottom"]) #chrome #nav,
-body[data-te-v2="1"][data-te-navmodel="bubbles"]:is([data-te-navpos="top"], [data-te-navpos="bottom"]) #chrome #util-bar {
+body[data-te-v2="1"][data-te-navmodel="bubbles"]:is([data-te-navpos="top"], [data-te-navpos="bottom"]) #chrome #nav {
   background: transparent !important;
   border: none !important;
   box-shadow: none !important;
@@ -17474,10 +17461,7 @@ body[data-te-v2="1"][data-te-navmodel="minimal"][data-te-navpos="right"] #chrome
     padding: 0 !important;
   }
   body[data-te-v2="1"] #chrome #util-bar {
-    position: fixed !important;
-    top: 10px !important;
-    bottom: auto !important;
-    inset-inline-end: 12px !important;
+    display: none !important;
   }
 }
 
@@ -18150,8 +18134,7 @@ body[data-te-v2="1"][data-te-style="neon"] .te2-style-card.active {
 }
 
 /* Sharper Minimal Navigation Style */
-body[data-te-v2="1"][data-te-navmodel="minimal"]:is([data-te-navpos="top"], [data-te-navpos="bottom"]) #chrome #nav,
-body[data-te-v2="1"][data-te-navmodel="minimal"]:is([data-te-navpos="top"], [data-te-navpos="bottom"]) #chrome #util-bar {
+body[data-te-v2="1"][data-te-navmodel="minimal"]:is([data-te-navpos="top"], [data-te-navpos="bottom"]) #chrome #nav {
   background: transparent !important;
   border: none !important;
   box-shadow: none !important;
@@ -18776,6 +18759,105 @@ body[data-te-v2="1"][data-mc-advanced2="true"]:not([data-te-navcompact="1"]) #ch
 body[data-te-v2="1"][data-mc-advanced2="true"]:not([data-te-navcompact="1"]) #chrome #nav-ver-bubble {
   display: inline-flex !important;
 }
+
+
+/* 6. Show Text OFF (`data-te-navtext="0"`): Keep Account Type & Update Strictly Icon-Only (No Hover Text Expansion!) */
+body[data-te-v2="1"][data-te-navtext="0"] #chrome .lic-slot > .lic-bubble-btn .lic-bubble-drawer,
+body[data-te-v2="1"][data-te-navtext="0"] #chrome .lic-slot > .lic-bubble-btn:hover .lic-bubble-drawer,
+body[data-te-v2="1"][data-te-navtext="0"] #chrome .lic-slot > .lic-bubble-btn:focus-visible .lic-bubble-drawer,
+body[data-te-v2="1"][data-te-navtext="0"] #chrome #nav-ver-bubble .nav-bub-drawer,
+body[data-te-v2="1"][data-te-navtext="0"] #chrome #nav-ver-bubble:hover .nav-bub-drawer,
+body[data-te-v2="1"][data-te-navtext="0"] #chrome #nav-ver-bubble:focus-visible .nav-bub-drawer {
+  display: none !important;
+  max-width: 0 !important;
+  opacity: 0 !important;
+  padding: 0 !important;
+}
+body[data-te-v2="1"][data-te-navtext="0"] #chrome .lic-slot > .lic-bubble-btn,
+body[data-te-v2="1"][data-te-navtext="0"] #chrome #nav-ver-bubble {
+  padding: 0 !important;
+  gap: 0 !important;
+}
+
+/* 7. DOCKED Left/Right: Uniform Icon-Only Rail for ALL Items (Account Type, Update, Nav Tabs, Gear) */
+@media (min-width: 861px) {
+  body[data-te-v2="1"][data-mc-advanced2="true"][data-te-navmodel="docked"]:is([data-te-navpos="left"], [data-te-navpos="right"]) #chrome {
+    width: 66px !important;
+    min-width: 66px !important;
+    max-width: 66px !important;
+    padding: 14px 8px !important;
+    gap: 8px !important;
+    align-items: center !important;
+    justify-content: center !important;
+  }
+  body[data-te-v2="1"][data-te-navmodel="docked"][data-te-navpos="left"] { --te-pl: 82px !important; --te-pr: 20px !important; }
+  body[data-te-v2="1"][data-te-navmodel="docked"][data-te-navpos="right"] { --te-pr: 82px !important; --te-pl: 20px !important; }
+  body[data-te-v2="1"][data-mc-advanced2="true"][data-te-navmodel="docked"]:is([data-te-navpos="left"], [data-te-navpos="right"]) #chrome #nav {
+    width: 100% !important;
+    align-items: center !important;
+    gap: 6px !important;
+    padding: 4px 0 !important;
+  }
+  body[data-te-v2="1"][data-mc-advanced2="true"][data-te-navmodel="docked"]:is([data-te-navpos="left"], [data-te-navpos="right"]) #chrome #nav .nav-item .lbl,
+  body[data-te-v2="1"][data-mc-advanced2="true"][data-te-navmodel="docked"]:is([data-te-navpos="left"], [data-te-navpos="right"]) #chrome .lic-slot > .lic-bubble-btn .lic-bubble-drawer,
+  body[data-te-v2="1"][data-mc-advanced2="true"][data-te-navmodel="docked"]:is([data-te-navpos="left"], [data-te-navpos="right"]) #chrome .lic-slot > .lic-bubble-btn:hover .lic-bubble-drawer,
+  body[data-te-v2="1"][data-mc-advanced2="true"][data-te-navmodel="docked"]:is([data-te-navpos="left"], [data-te-navpos="right"]) #chrome #nav-ver-bubble .nav-bub-drawer,
+  body[data-te-v2="1"][data-mc-advanced2="true"][data-te-navmodel="docked"]:is([data-te-navpos="left"], [data-te-navpos="right"]) #chrome #nav-ver-bubble:hover .nav-bub-drawer {
+    display: none !important;
+    max-width: 0 !important;
+    opacity: 0 !important;
+    padding: 0 !important;
+  }
+  body[data-te-v2="1"][data-mc-advanced2="true"][data-te-navmodel="docked"]:is([data-te-navpos="left"], [data-te-navpos="right"]) #chrome #nav .nav-item {
+    position: relative !important;
+    width: 44px !important;
+    height: 44px !important;
+    min-width: 44px !important;
+    min-height: 44px !important;
+    padding: 0 !important;
+    gap: 0 !important;
+    justify-content: center !important;
+    border-radius: var(--rb) !important;
+    overflow: visible !important;
+  }
+  body[data-te-v2="1"][data-mc-advanced2="true"][data-te-navmodel="docked"]:is([data-te-navpos="left"], [data-te-navpos="right"]) #chrome #nav .nav-item svg {
+    width: 20px !important;
+    height: 20px !important;
+  }
+  body[data-te-v2="1"][data-mc-advanced2="true"][data-te-navmodel="docked"]:is([data-te-navpos="left"], [data-te-navpos="right"]) #chrome #nav .nav-badges {
+    position: absolute !important;
+    top: -3px !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    gap: 2px !important;
+    z-index: 8 !important;
+  }
+  body[data-te-v2="1"][data-mc-advanced2="true"][data-te-navmodel="docked"][data-te-navpos="left"] #chrome #nav .nav-badges { right: -5px !important; left: auto !important; }
+  body[data-te-v2="1"][data-mc-advanced2="true"][data-te-navmodel="docked"][data-te-navpos="right"] #chrome #nav .nav-badges { left: -5px !important; right: auto !important; }
+  body[data-te-v2="1"][data-mc-advanced2="true"][data-te-navmodel="docked"]:is([data-te-navpos="left"], [data-te-navpos="right"]) #chrome .lic-slot > .lic-bubble-btn,
+  body[data-te-v2="1"][data-mc-advanced2="true"][data-te-navmodel="docked"]:is([data-te-navpos="left"], [data-te-navpos="right"]) #chrome #nav-ver-bubble,
+  body[data-te-v2="1"][data-mc-advanced2="true"][data-te-navmodel="docked"]:is([data-te-navpos="left"], [data-te-navpos="right"]) #chrome #nav-compact-gear {
+    width: 44px !important;
+    height: 44px !important;
+    min-width: 44px !important;
+    min-height: 44px !important;
+    padding: 0 !important;
+    justify-content: center !important;
+  }
+}
+
+/* Highest-specificity permanent kill switch for #util-bar */
+html body #chrome #util-bar,
+html body[data-te-v2="1"] #chrome #util-bar,
+html body[data-te-v2="1"][data-mc-advanced2="true"] #chrome #util-bar {
+  display: none !important;
+  visibility: hidden !important;
+  pointer-events: none !important;
+  width: 0 !important;
+  height: 0 !important;
+  overflow: hidden !important;
+}
+
 </style>
 </head>
 <body data-mc-advanced2="true" data-te-v2="1" data-te-style="glass" data-te-corners="pill" data-te-navpos="top" data-te-navmodel="floating" data-te-navcompact="0">
@@ -19337,7 +19419,7 @@ body[data-te-v2="1"][data-mc-advanced2="true"]:not([data-te-navcompact="1"]) #ch
       <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/></svg>
       <span class="ncg-dot" id="ncg-upd-dot"></span>
     </button>
-    <div class="util" id="util-bar">
+    <div class="util" id="util-bar" hidden style="display:none !important;">
       <div class="util-items" id="util-items">
         <button class="icon-btn" id="btn-pwa-install" title="Install App (PWA)" onclick="triggerPwaInstall()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg></button>
         <button type="button" class="icon-btn" id="btn-nav-compact" title="Compact Navigation Bar" onclick="toggleNavCompactMode()">
