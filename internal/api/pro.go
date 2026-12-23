@@ -92,12 +92,12 @@ func (h *Handler) handleReplaceServer(w http.ResponseWriter, r *http.Request) {
 				h.cleanupTunnelOnServers(tid, 12*time.Second, oldSrv, irS, frS)
 				irCmd, frCmd := buildTunnelDeployScripts(tun, irS, frS, ports, h.panelInstanceID())
 				var r1, r2 sshclient.Result
-				if tun.Engine == "gost" || tun.Engine == "paqet" || (tun.Engine == "wattun" && !wattunIsReverse(tun)) || (tun.Engine == "eztunnel" && eztunnelIsDirect(tun)) || (tun.Engine == "mpulse" && mpulseIsDirect(tun)) {
+				if tun.Engine == "gost" || tun.Engine == "paqet" || (tun.Engine == "mpulse" && mpulseIsDirect(tun)) {
 					r2 = h.runOnServer(frS, frCmd, 45*time.Second)
 					if r2.Err == nil {
 						r1 = h.runOnServer(irS, irCmd, 45*time.Second)
 					}
-				} else if tun.Engine == "mpulse" || tun.Engine == "rathole" || tun.Engine == "backhaul" || (tun.Engine == "wattun" && wattunIsReverse(tun)) || (tun.Engine == "eztunnel" && !eztunnelIsDirect(tun)) {
+				} else if tun.Engine == "mpulse" || tun.Engine == "rathole" || tun.Engine == "backhaul" {
 					r1 = h.runOnServer(irS, irCmd, 45*time.Second)
 					if r1.Err == nil {
 						r2 = h.runOnServer(frS, frCmd, 45*time.Second)
@@ -1486,13 +1486,6 @@ func (h *Handler) handleTunnelMikrotik(w http.ResponseWriter, r *http.Request) {
 /interface vxlan vteps add interface=%s remote-ip=%s
 /ip address add address=%s.1/30 interface=%s
 # Test peer: /ping %s.2`, tun.Name, ifName, vni, tun.TunnelPort, localIP, ifName, remoteIP, sub, ifName, sub)
-	case "wireguard":
-		script = fmt.Sprintf(`# MikroTik RouterOS v7 — WireGuard Tunnel (%s)
-/interface wireguard add name=%s listen-port=%d mtu=1380
-/ip address add address=%s.1/30 interface=%s
-# Replace FOREIGN_WG_PUBKEY with output of: wg show mctun%d public-key (on Foreign server)
-/interface wireguard peers add interface=%s public-key="FOREIGN_WG_PUBKEY" endpoint-address=%s endpoint-port=%d allowed-address=0.0.0.0/0 persistent-keepalive=20s
-# Test peer: /ping %s.2`, tun.Name, ifName, tun.TunnelPort, sub, ifName, tun.ID, ifName, remoteIP, tun.TunnelPort, sub)
 	default:
 		script = fmt.Sprintf(`# MikroTik RouterOS v7 — GRE Tunnel (%s)
 /interface gre add name=%s local-address=%s remote-address=%s mtu=1420 clamp-tcp-mss=yes keepalive=10s,5 disabled=no

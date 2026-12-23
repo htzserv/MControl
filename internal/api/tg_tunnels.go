@@ -640,7 +640,7 @@ func (h *Handler) handleTGEditTunnelPortsText(token string, chatID, userMsgID, m
 	_ = h.store.UpdateTunnelFull(t)
 	iranCmd, forCmd := buildTunnelDeployScripts(t, iranSrv, forSrv, pList, h.panelInstanceID())
 	var rI, rF sshclient.Result
-	if strings.EqualFold(t.Engine, "gost") || (strings.EqualFold(t.Engine, "wattun") && !wattunIsReverse(t)) || (strings.EqualFold(t.Engine, "eztunnel") && eztunnelIsDirect(t)) || (strings.EqualFold(t.Engine, "mpulse") && mpulseIsDirect(t)) {
+	if strings.EqualFold(t.Engine, "gost") || (strings.EqualFold(t.Engine, "mpulse") && mpulseIsDirect(t)) {
 		rF = h.runOnServer(forSrv, forCmd, 35*time.Second)
 		rI = h.runOnServer(iranSrv, iranCmd, 35*time.Second)
 	} else {
@@ -783,17 +783,10 @@ func (h *Handler) tgRenderTunnelWizardPage(token string, chatID, msgID int64, wi
 			},
 			{
 				tgBtn("MPulse MUX", "mc:tw:eng:mpulse_mux"),
-				tgBtn("WireGuard", "mc:tw:eng:wireguard"),
-			},
-			{
 				tgBtn("Backhaul", "mc:tw:eng:backhaul"),
-				tgBtn("WatTunnel", "mc:tw:eng:wattun"),
 			},
 			{
-				tgBtn("EZTunnel", "mc:tw:eng:eztunnel"),
 				tgBtn("Rathole", "mc:tw:eng:rathole"),
-			},
-			{
 				tgBtn("Paqet", "mc:tw:eng:paqet"),
 			},
 			{
@@ -823,12 +816,6 @@ func (h *Handler) tgRenderTunnelWizardPage(token string, chatID, msgID int64, wi
 				{tgBtn("TCP", "mc:tw:tr:tcp"), tgBtn("TLS", "mc:tw:tr:tls")},
 				{tgBtn("NOISE", "mc:tw:tr:noise"), tgBtn("WSS", "mc:tw:tr:wss")},
 			}
-		case "wattun":
-			kb = [][]map[string]string{
-				{tgBtn("TCP", "mc:tw:tr:tcp"), tgBtn("TLS", "mc:tw:tr:tls")},
-				{tgBtn("WSS", "mc:tw:tr:wss"), tgBtn("UDP-DNS", "mc:tw:tr:udp-dns")},
-				{tgBtn("ICMP", "mc:tw:tr:icmp"), tgBtn("TCP-REV", "mc:tw:tr:tcp-rev")},
-			}
 		case "mpulse_direct":
 			kb = [][]map[string]string{
 				{tgBtn("MGRE", "mc:tw:tr:pulse-l3"), tgBtn("MXLAN", "mc:tw:tr:pulse-mesh")},
@@ -847,20 +834,9 @@ func (h *Handler) tgRenderTunnelWizardPage(token string, chatID, msgID int64, wi
 				{tgBtn("MXHTTP-MUX", "mc:tw:tr:pulse-xhttpmux"), tgBtn("MTLS-MUX", "mc:tw:tr:pulse-tlsmux")},
 				{tgBtn("MKCP-MUX", "mc:tw:tr:pulse-kcpmux"), tgBtn("MTCP-MUX", "mc:tw:tr:tcp-mux")},
 			}
-		case "wireguard":
-			kb = [][]map[string]string{
-				{tgBtn("WireGuard (Raw)", "mc:tw:tr:raw")},
-			}
-		case "eztunnel":
-			kb = [][]map[string]string{
-				{tgBtn("DTLS", "mc:tw:tr:dtls"), tgBtn("FEC-RAW", "mc:tw:tr:fec-raw")},
-				{tgBtn("Parallax Stream", "mc:tw:tr:parallax"), tgBtn("Parallax+FEC", "mc:tw:tr:parallax-packet")},
-				{tgBtn("SRTP", "mc:tw:tr:srtp")},
-			}
 		case "kernel":
 			kb = [][]map[string]string{
 				{tgBtn("Pulse-L3 (8-vIP GRE)", "mc:tw:tr:pulse-l3"), tgBtn("Pulse-Mesh (8-vIP VXLAN)", "mc:tw:tr:pulse-mesh")},
-				{tgBtn("WireGuard", "mc:tw:tr:wireguard")},
 			}
 		default:
 			kb = [][]map[string]string{
@@ -1016,26 +992,7 @@ func (h *Handler) deployTunnelFromTGv2(token string, chatID, msgID int64, wiz *t
 		strings.ToUpper(wiz.Engine), strings.ToUpper(wiz.Transport), tgEsc(iranSrv.Name), tgEsc(forSrv.Name)), nil)
 
 	trFull := wiz.Transport
-	if strings.EqualFold(wiz.Engine, "eztunnel") && eztunnelIsRaw(wiz.Transport) {
-		irV4 := strings.TrimSpace(iranSrv.IPv4)
-		if irV4 == "" || irV4 == "N/A" {
-			irV4 = strings.TrimSpace(iranSrv.Host)
-		}
-		frV4 := strings.TrimSpace(forSrv.IPv4)
-		if frV4 == "" || frV4 == "N/A" {
-			frV4 = strings.TrimSpace(forSrv.Host)
-		}
-		if strings.Contains(irV4, ":") || strings.Contains(frV4, ":") || irV4 == "" || frV4 == "" {
-			h.tgRender(token, chatID, msgID, tgT(cfg, "✕ پروتکل EZTunnel FEC-RAW نیازمند آی‌پی IPv4 روی هر دو سرور است.", "✕ EZTunnel FEC-RAW requires IPv4 on both servers."), h.mainMenuKB(cfg))
-			return
-		}
-	} else if wiz.IPMode != "" && wiz.IPMode != "v4" {
-		trFull = trFull + "@" + wiz.IPMode
-	}
 	tok := randTunnelToken()
-	if strings.EqualFold(wiz.Engine, "eztunnel") {
-		tok = deriveEZTunnelKey(tok, 0)
-	}
 	tun := &db.Tunnel{
 		Name:            fmt.Sprintf("TG-%s-%d", strings.ToUpper(wiz.Engine), time.Now().Unix()%1000),
 		Engine:          wiz.Engine,
@@ -1060,7 +1017,7 @@ func (h *Handler) deployTunnelFromTGv2(token string, chatID, msgID int64, wiz *t
 	iranScript, forScript := buildTunnelDeployScripts(tun, iranSrv, forSrv, portList, h.panelInstanceID())
 
 	var rIran, rFor sshclient.Result
-	if strings.EqualFold(tun.Engine, "gost") || (strings.EqualFold(tun.Engine, "wattun") && !wattunIsReverse(tun)) || (strings.EqualFold(tun.Engine, "eztunnel") && eztunnelIsDirect(tun)) || (strings.EqualFold(tun.Engine, "mpulse") && mpulseIsDirect(tun)) {
+	if strings.EqualFold(tun.Engine, "gost") || (strings.EqualFold(tun.Engine, "mpulse") && mpulseIsDirect(tun)) {
 		rFor = h.runOnServer(forSrv, forScript, 40*time.Second)
 		rIran = h.runOnServer(iranSrv, iranScript, 40*time.Second)
 	} else {

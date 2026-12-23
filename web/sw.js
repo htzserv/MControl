@@ -1,5 +1,5 @@
 /* MControl PWA Service Worker v306 — Zero-Trap Network-Direct Navigation */
-const CACHE_NAME = 'mcontrol-pwa-v345';
+const CACHE_NAME = 'mcontrol-pwa-v347';
 const PRECACHE_URLS = [
   './manifest.json',
   './icon-192.png',

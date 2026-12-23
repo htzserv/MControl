@@ -175,7 +175,7 @@ func parseIperfMbps(out string) float64 {
 const deepWipeBenchScript = `for pf in /run/mc_bench_sink.pid /tmp/mc-bench-*/*.pid; do
   [ -f "$pf" ] || continue
   _p=$(cat "$pf" 2>/dev/null | tr -dc '0-9')
-  if [ -n "$_p" ] && [ "$_p" -gt 1 ] && tr '\0' ' ' < "/proc/$_p/cmdline" 2>/dev/null | grep -qiE 'python|mpulse|bh|backhaul|rathole|gost|wattun|eztunnel|paqet'; then
+  if [ -n "$_p" ] && [ "$_p" -gt 1 ] && tr '\0' ' ' < "/proc/$_p/cmdline" 2>/dev/null | grep -qiE 'python|mpulse|bh|backhaul|rathole|gost|paqet'; then
     kill -9 "$_p" 2>/dev/null || true
   fi
 done
@@ -1238,20 +1238,6 @@ func (h *Handler) handleBenchmarkStart(w http.ResponseWriter, r *http.Request) {
 			{Engine: "backhaul", Transport: "wss", IPMode: "v4", Underlay: "ip", Label: "Backhaul WSS"},
 			{Engine: "backhaul", Transport: "wssmux", IPMode: "v4", Underlay: "ip", Label: "Backhaul WSSMUX"},
 			{Engine: "rathole", Transport: "tcp", IPMode: "v4", Underlay: "ip", Label: "Rathole TCP"},
-			{Engine: "wattun", Transport: "tls-rev", IPMode: "v4", Underlay: "ip", Label: "WatTunnel TLS-REV (Reverse)"},
-			{Engine: "wattun", Transport: "tcp-rev", IPMode: "v4", Underlay: "ip", Label: "WatTunnel TCP-REV (Reverse)"},
-			{Engine: "wattun", Transport: "wss-rev", IPMode: "v4", Underlay: "ip", Label: "WatTunnel WSS-REV (Reverse)"},
-			{Engine: "wattun", Transport: "tcp", IPMode: "v4", Underlay: "ip", Label: "WatTunnel TCP"},
-			{Engine: "wattun", Transport: "tls", IPMode: "v4", Underlay: "ip", Label: "WatTunnel TLS"},
-			{Engine: "wattun", Transport: "wss", IPMode: "v4", Underlay: "ip", Label: "WatTunnel WSS"},
-			{Engine: "wattun", Transport: "udp-dns", IPMode: "v4", Underlay: "ip", Label: "WatTunnel UDP-DNS"},
-			{Engine: "wattun", Transport: "icmp", IPMode: "v4", Underlay: "ip", Label: "WatTunnel ICMP"},
-			{Engine: "eztunnel", Transport: "dtls", IPMode: "v4", Underlay: "ip", Label: "EZTunnel DTLS"},
-			{Engine: "eztunnel", Transport: "fec-raw", IPMode: "v4", Underlay: "ip", Label: "EZTunnel FEC-RAW"},
-			{Engine: "eztunnel", Transport: "parallax", IPMode: "v4", Underlay: "ip", Label: "EZTunnel Parallax Stream"},
-			{Engine: "eztunnel", Transport: "parallax-packet", IPMode: "v4", Underlay: "ip", Label: "EZTunnel Parallax+FEC"},
-			{Engine: "eztunnel", Transport: "srtp", IPMode: "v4", Underlay: "ip", Label: "EZTunnel SRTP"},
-			{Engine: "wireguard", Transport: "raw", IPMode: "v4", Underlay: "ip", Label: "WireGuard"},
 		}
 	}
 
@@ -1409,7 +1395,7 @@ func (h *Handler) runBenchmarkJob(iran, foreign *db.Server, profile string, fixe
 
 		modeEff := c.IPMode
 		skipReason := ""
-		needBin := map[string]string{"mpulse": "mpulse", "backhaul": "bh", "rathole": "rathole", "wattun": "wattun", "eztunnel": "eztunnel", "paqet": "paqet", "gost": "gost", "wireguard": "wg"}[c.Engine]
+		needBin := map[string]string{"mpulse": "mpulse", "backhaul": "bh", "rathole": "rathole", "paqet": "paqet", "gost": "gost"}[c.Engine]
 		if needBin != "" && (!irBenchTools[needBin] || !frBenchTools[needBin]) {
 			miss := "both servers"
 			if irBenchTools[needBin] && !frBenchTools[needBin] {
@@ -1420,7 +1406,7 @@ func (h *Handler) runBenchmarkJob(iran, foreign *db.Server, profile string, fixe
 			failCand(res, fmt.Sprintf("%s binary (%s) not installed on %s — install via Setup", strings.ToUpper(c.Engine), needBin, miss))
 			continue
 		}
-		isKernelCand := c.Engine == "gre" || c.Engine == "ip6gre" || c.Engine == "ipip" || c.Engine == "vxlan" || c.Engine == "wireguard"
+		isKernelCand := c.Engine == "gre" || c.Engine == "ip6gre" || c.Engine == "ipip" || c.Engine == "vxlan"
 		isEphemDirect := c.Engine == "backhaul" || c.Engine == "rathole"
 		isRawUDP := c.Engine == "backhaul" && strings.EqualFold(c.Transport, "udp")
 		isUDPCarrier := isRawUDP || strings.EqualFold(c.Transport, "kcp") || strings.EqualFold(c.Transport, "kcpmux") || strings.EqualFold(c.Transport, "quic") || strings.EqualFold(c.Transport, "quicmux")
@@ -1580,7 +1566,7 @@ func (h *Handler) runBenchmarkJob(iran, foreign *db.Server, profile string, fixe
 		teardownCand := fmt.Sprintf(`for _pf in %[1]s/sink.pid %[1]s/tun.pid; do
   if [ -f "$_pf" ]; then
     _p=$(cat "$_pf" 2>/dev/null | tr -dc '0-9')
-    if [ -n "$_p" ] && [ "$_p" -gt 1 ] && tr '\0' ' ' < "/proc/$_p/cmdline" 2>/dev/null | grep -qiE 'python|mpulse|bh|backhaul|rathole|gost|wattun|eztunnel|paqet'; then
+    if [ -n "$_p" ] && [ "$_p" -gt 1 ] && tr '\0' ' ' < "/proc/$_p/cmdline" 2>/dev/null | grep -qiE 'python|mpulse|bh|backhaul|rathole|gost|paqet'; then
       kill -9 "$_p" 2>/dev/null || true
     fi
   fi
@@ -1679,12 +1665,12 @@ echo "SINK_ERR=$(tail -n 2 %[1]s/sink.log 2>/dev/null | tr '\n' ' ')"
 			}
 			iranDeploy, forDeploy := buildTunnelDeployScripts(tun, iran, foreign, []int{candDataPort}, h.panelInstanceID())
 			fwOpen := benchFwOpenScript(candCtrlPort, fwTag, true)
-			if c.Engine == "gost" || (c.Engine == "wattun" && wattunBaseNeedsForeignFirst(c.Transport)) || (c.Engine == "eztunnel" && eztunnelBaseNeedsForeignFirst(c.Transport)) || (c.Engine == "mpulse" && mpulseBaseNeedsForeignFirst(c.Transport)) {
+			if c.Engine == "gost" || (c.Engine == "mpulse" && mpulseBaseNeedsForeignFirst(c.Transport)) {
 				rF = h.runOnServer(foreign, benchBasePrep+fwOpen+forDeploy, 35*time.Second)
 				if rF.Err == nil {
 					rI = h.runOnServer(iran, benchBasePrep+fwOpen+iranDeploy, 35*time.Second)
 				}
-			} else if c.Engine == "wattun" || c.Engine == "eztunnel" || c.Engine == "mpulse" {
+			} else if c.Engine == "mpulse" {
 				rI = h.runOnServer(iran, benchBasePrep+fwOpen+iranDeploy, 35*time.Second)
 				if rI.Err == nil {
 					rF = h.runOnServer(foreign, benchBasePrep+fwOpen+forDeploy, 35*time.Second)

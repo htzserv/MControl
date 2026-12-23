@@ -161,7 +161,7 @@ func deriveMPulseToken(token string, tunnelID int64) string {
 }
 
 // mpulseStatsPort returns the loopback telemetry port (127.0.0.1:<port>/stats) of a tunnel.
-// Uses 17000..17999 so it never collides with WatTunnel's 19000..19999 metrics ports.
+// Uses loopback ports 17000..17999 for local telemetry.
 func mpulseStatsPort(id int64) int {
 	return 17000 + int(id%1000)
 }

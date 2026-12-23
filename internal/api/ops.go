@@ -206,16 +206,6 @@ func (h *Handler) handleUpdateTunnel(w http.ResponseWriter, r *http.Request) {
 		AggressivePool    *bool             `json:"aggressive_pool"`
 		MTU               *int              `json:"mtu"`
 		PortHopRange      *string           `json:"port_hop_range"`
-		EZServerDials     *bool             `json:"ez_server_dials"`
-		EZParallaxLanes   *int              `json:"ez_parallax_lanes"`
-		EZParityMax       *int              `json:"ez_parity_max"`
-		EZForwardUDP      *bool             `json:"ez_forward_udp"`
-		EZTLSProfile      *string           `json:"ez_tls_profile"`
-		WatReverse        *bool             `json:"wat_reverse"`
-		WatFakeSNI        *string           `json:"wat_fake_sni"`
-		WatECH            *string           `json:"wat_ech"`
-		WatFEC            *string           `json:"wat_fec"`
-		WatBondMode       *string           `json:"wat_bond_mode"`
 	}
 	if !readJSON(w, r, &req) {
 		return
@@ -255,12 +245,8 @@ func (h *Handler) handleUpdateTunnel(w http.ResponseWriter, r *http.Request) {
 				baseTr = "tcp"
 			} else if tun.Engine == "gost" {
 				baseTr = "tls"
-			} else if tun.Engine == "wattun" {
-				baseTr = "tcp"
 			} else if tun.Engine == "mpulse" {
-				baseTr = "hybrid"
-			} else if tun.Engine == "eztunnel" {
-				baseTr = "parallax-packet"
+				baseTr = "pulse-reality"
 			} else {
 				baseTr = "raw"
 			}
@@ -296,8 +282,7 @@ func (h *Handler) handleUpdateTunnel(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	extraTouched := req.Preset != nil || req.SNI != nil || req.UTLSFingerprint != nil || req.TLSFragment != nil || req.AggressivePool != nil || req.MTU != nil || req.PortHopRange != nil ||
-		req.EZServerDials != nil || req.EZParallaxLanes != nil || req.EZParityMax != nil || req.EZForwardUDP != nil || req.EZTLSProfile != nil ||
-		req.WatReverse != nil || req.WatFakeSNI != nil || req.WatECH != nil || req.WatFEC != nil || req.WatBondMode != nil
+false
 	if extraTouched || req.VIPPortMap != nil || req.OverrideIPsSet || strings.TrimSpace(req.IranIPOverride) != "" || strings.TrimSpace(req.ForeignIPOverride) != "" {
 		var ex backhaulExtraOpts
 		if strings.TrimSpace(tun.ExtraJSON) != "" {
@@ -323,36 +308,6 @@ func (h *Handler) handleUpdateTunnel(w http.ResponseWriter, r *http.Request) {
 		}
 		if req.PortHopRange != nil {
 			ex.PortHopRange = strings.TrimSpace(*req.PortHopRange)
-		}
-		if req.EZServerDials != nil {
-			ex.EZServerDials = *req.EZServerDials
-		}
-		if req.EZParallaxLanes != nil {
-			ex.EZParallaxLanes = *req.EZParallaxLanes
-		}
-		if req.EZParityMax != nil {
-			ex.EZParityMax = *req.EZParityMax
-		}
-		if req.EZForwardUDP != nil {
-			ex.EZForwardUDP = *req.EZForwardUDP
-		}
-		if req.EZTLSProfile != nil {
-			ex.EZTLSProfile = strings.TrimSpace(*req.EZTLSProfile)
-		}
-		if req.WatReverse != nil {
-			ex.WatReverse = *req.WatReverse
-		}
-		if req.WatFakeSNI != nil {
-			ex.WatFakeSNI = strings.TrimSpace(*req.WatFakeSNI)
-		}
-		if req.WatECH != nil {
-			ex.WatECH = strings.TrimSpace(*req.WatECH)
-		}
-		if req.WatFEC != nil {
-			ex.WatFEC = strings.TrimSpace(*req.WatFEC)
-		}
-		if req.WatBondMode != nil {
-			ex.WatBondMode = strings.TrimSpace(*req.WatBondMode)
 		}
 		if req.VIPPortMap != nil {
 			ex.VIPPortMap = sanitizeVIPPortMap(req.VIPPortMap)
@@ -422,7 +377,7 @@ func (h *Handler) handleUpdateTunnel(w http.ResponseWriter, r *http.Request) {
 					}
 				}
 			}
-			if tun.TunnelPort > 0 && ex.TunnelPort == tun.TunnelPort && (tun.Engine == "mpulse" || tun.Engine == "backhaul" || tun.Engine == "rathole" || tun.Engine == "paqet" || tun.Engine == "gost" || tun.Engine == "wattun" || tun.Engine == "eztunnel" || tun.Engine == "vxlan" || tun.Engine == "wireguard") {
+			if tun.TunnelPort > 0 && ex.TunnelPort == tun.TunnelPort && (tun.Engine == "mpulse" || tun.Engine == "backhaul" || tun.Engine == "rathole" || tun.Engine == "paqet" || tun.Engine == "gost" || tun.Engine == "vxlan") {
 				confs = append(confs, fmt.Sprintf("control port %d (active tunnel %q)", tun.TunnelPort, ex.Name))
 			}
 		}
@@ -453,7 +408,7 @@ func (h *Handler) handleUpdateTunnel(w http.ResponseWriter, r *http.Request) {
 			liveCheckPorts = append(liveCheckPorts, p)
 		}
 	}
-	if tun.TunnelPort > 0 && !selfOwned[tun.TunnelPort] && (tun.Engine == "mpulse" || tun.Engine == "backhaul" || tun.Engine == "rathole" || tun.Engine == "paqet" || tun.Engine == "gost" || tun.Engine == "wattun" || tun.Engine == "eztunnel" || tun.Engine == "vxlan" || tun.Engine == "wireguard") {
+	if tun.TunnelPort > 0 && !selfOwned[tun.TunnelPort] && (tun.Engine == "mpulse" || tun.Engine == "backhaul" || tun.Engine == "rathole" || tun.Engine == "paqet" || tun.Engine == "gost" || tun.Engine == "vxlan") {
 		liveCheckPorts = append(liveCheckPorts, tun.TunnelPort)
 	}
 	if len(liveCheckPorts) > 0 {
@@ -516,12 +471,12 @@ func (h *Handler) handleUpdateTunnel(w http.ResponseWriter, r *http.Request) {
 	}
 	iranCmd, forCmd := buildTunnelDeployScripts(tun, iranSrv, forSrv, ports, h.panelInstanceID())
 	var rIran, rFor sshclient.Result
-	if tun.Engine == "gost" || tun.Engine == "paqet" || (tun.Engine == "wattun" && !wattunIsReverse(tun)) || (tun.Engine == "eztunnel" && eztunnelIsDirect(tun)) || (tun.Engine == "mpulse" && mpulseIsDirect(tun)) {
+	if tun.Engine == "gost" || tun.Engine == "paqet" || (tun.Engine == "mpulse" && mpulseIsDirect(tun)) {
 		rFor = h.runOnServer(forSrv, forCmd, 45*time.Second)
 		if rFor.Err == nil {
 			rIran = h.runOnServer(iranSrv, iranCmd, 45*time.Second)
 		}
-	} else if tun.Engine == "mpulse" || tun.Engine == "rathole" || tun.Engine == "backhaul" || (tun.Engine == "wattun" && wattunIsReverse(tun)) || (tun.Engine == "eztunnel" && !eztunnelIsDirect(tun)) {
+	} else if tun.Engine == "mpulse" || tun.Engine == "rathole" || tun.Engine == "backhaul" {
 		rIran = h.runOnServer(iranSrv, iranCmd, 45*time.Second)
 		if rIran.Err == nil {
 			rFor = h.runOnServer(forSrv, forCmd, 45*time.Second)
@@ -612,12 +567,12 @@ func storePendingTunRollback(tok string, prev, applied db.Tunnel, h *Handler) {
 		if e1 == nil && e2 == nil {
 			ic, fc := buildTunnelDeployScripts(&saved, irS, frS, ports, h.panelInstanceID())
 			go func() {
-				if saved.Engine == "gost" || saved.Engine == "paqet" || (saved.Engine == "wattun" && !wattunIsReverse(&saved)) || (saved.Engine == "eztunnel" && eztunnelIsDirect(&saved)) || (saved.Engine == "mpulse" && mpulseIsDirect(&saved)) {
+				if saved.Engine == "gost" || saved.Engine == "paqet" || (saved.Engine == "mpulse" && mpulseIsDirect(&saved)) {
 					rF := h.runOnServer(frS, fc, 45*time.Second)
 					if rF.Err == nil {
 						_ = h.runOnServer(irS, ic, 45*time.Second)
 					}
-				} else if saved.Engine == "mpulse" || saved.Engine == "rathole" || saved.Engine == "backhaul" || (saved.Engine == "wattun" && wattunIsReverse(&saved)) || (saved.Engine == "eztunnel" && !eztunnelIsDirect(&saved)) {
+				} else if saved.Engine == "mpulse" || saved.Engine == "rathole" || saved.Engine == "backhaul" {
 					rI := h.runOnServer(irS, ic, 45*time.Second)
 					if rI.Err == nil {
 						_ = h.runOnServer(frS, fc, 45*time.Second)
@@ -671,7 +626,7 @@ func (h *Handler) handleTunnelMetrics(w http.ResponseWriter, r *http.Request) {
 	targetHost := ""
 	if forSrv != nil {
 		targetHost = forSrv.Host
-		if tun.Engine == "gre" || tun.Engine == "ip6gre" || tun.Engine == "ipip" || tun.Engine == "vxlan" || tun.Engine == "wireguard" {
+		if tun.Engine == "gre" || tun.Engine == "ip6gre" || tun.Engine == "ipip" || tun.Engine == "vxlan" {
 			sub := strings.TrimSpace(tun.Subnet)
 			if sub == "" {
 				sub = fmt.Sprintf("10.10.%d", (tun.ID%240)+10)

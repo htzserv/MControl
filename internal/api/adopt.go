@@ -55,9 +55,6 @@ fi
 echo "@@IPTUN"
 ip -o tunnel show 2>/dev/null | grep -E '^(mctun|sit_mctun)[0-9]+' || true
 ip -o -d link show 2>/dev/null | grep -E ' (mctun|sit_mctun)[0-9]+[@:]' || true
-if command -v wg >/dev/null 2>&1; then
-  wg show all endpoints 2>/dev/null | grep -E '^mctun[0-9]+' || true
-fi
 echo "@@END"
 echo "@@DONE"
 `
@@ -362,7 +359,7 @@ func parseMControlScan(out string, srv *db.Server) []DetectedMCTunnel {
 			}
 		}
 	}
-	// Build kernel tunnel origID -> live remote peer IP from ip tunnel / ip link / wg show
+	// Build kernel tunnel origID -> live remote peer IP from ip tunnel / ip link
 	liveKernelPeerByID := map[int64]string{}
 	mcLiveIfRe := regexp.MustCompile(`\b(?:sit_)?mctun(\d+)\b`)
 	for _, il := range ipTunLines {
@@ -437,12 +434,8 @@ func parseMControlScan(out string, srv *db.Server) []DetectedMCTunnel {
 			switch {
 			case strings.Contains(lowSvc, "rathole"):
 				dt.Engine = "rathole"
-			case strings.Contains(lowSvc, "wattun"):
-				dt.Engine = "wattun"
 			case strings.Contains(lowSvc, "mpulse"):
 				dt.Engine = "mpulse"
-			case strings.Contains(lowSvc, "eztunnel"):
-				dt.Engine = "eztunnel"
 			case strings.Contains(lowSvc, "gost"):
 				dt.Engine = "gost"
 			case strings.Contains(lowSvc, "paqet"):
@@ -451,10 +444,6 @@ func parseMControlScan(out string, srv *db.Server) []DetectedMCTunnel {
 				dt.Engine = "backhaul"
 			case ru.CfgExt == "json" && strings.Contains(ru.CfgBody, `"transport"`) && (strings.Contains(ru.CfgBody, `"hybrid"`) || strings.Contains(ru.CfgBody, `"pulse-l3"`) || strings.Contains(ru.CfgBody, `"pulse-mesh"`) || strings.Contains(ru.CfgBody, `"udp-game"`)):
 				dt.Engine = "mpulse"
-			case ru.CfgExt == "json" && (strings.Contains(ru.CfgBody, `"tunnel_key"`) || strings.Contains(ru.CfgBody, `"listeners"`) || strings.Contains(ru.CfgBody, `"paths"`)):
-				dt.Engine = "eztunnel"
-			case ru.CfgExt == "yml" || (ru.CfgExt == "yaml" && strings.Contains(ru.CfgBody, "carrier:") && strings.Contains(ru.CfgBody, "mode:")):
-				dt.Engine = "wattun"
 			case ru.CfgExt == "yaml":
 				if strings.Contains(ru.CfgBody, "chains:") || strings.Contains(ru.CfgBody, "mc-relay") || strings.Contains(ru.CfgBody, "forwarder:") {
 					dt.Engine = "gost"
@@ -577,80 +566,6 @@ func parseMControlScan(out string, srv *db.Server) []DetectedMCTunnel {
 			// Safety: never include the control TunnelPort itself if it was only a control bind_addr
 			dt.Ports = formatPortSet(portSet)
 
-		case "yml":
-			dt.Engine = "wattun"
-			dt.Transport = "tcp"
-			portSet := map[int]bool{}
-			inPorts := false
-			isRev := false
-			for _, ln := range strings.Split(cfg, "\n") {
-				trLn := strings.TrimSpace(ln)
-				if trLn == "" || strings.HasPrefix(trLn, "#") {
-					continue
-				}
-				if trLn == "ports:" {
-					inPorts = true
-					continue
-				}
-				if inPorts {
-					if strings.HasPrefix(trLn, "- ") {
-						item := strings.TrimSpace(strings.TrimPrefix(trLn, "- "))
-						item = strings.Trim(item, `"'`)
-						if i := strings.IndexAny(item, "/:"); i > 0 {
-							item = item[:i]
-						}
-						if p := atoiSafe(item); p > 0 {
-							portSet[p] = true
-						}
-						continue
-					}
-					inPorts = false
-				}
-				k, v, ok := strings.Cut(trLn, ":")
-				if !ok {
-					continue
-				}
-				k = strings.TrimSpace(k)
-				v = strings.Trim(strings.TrimSpace(v), `"'`)
-				switch k {
-				case "mode":
-					if v == "client" {
-						dt.Side = "iran"
-					} else if v == "server" {
-						dt.Side = "foreign"
-					}
-				case "carrier":
-					if v != "" {
-						dt.Transport = strings.ToLower(v)
-					}
-				case "reverse":
-					if v == "true" {
-						isRev = true
-					}
-				case "key":
-					if v != "" {
-						dt.Token = v
-					}
-				case "listen":
-					_, pp := splitHostPortLoose(v)
-					if pp > 0 && dt.TunnelPort == 0 {
-						dt.TunnelPort = pp
-					}
-				case "peer":
-					ph, pp := splitHostPortLoose(v)
-					if pp > 0 && dt.TunnelPort == 0 {
-						dt.TunnelPort = pp
-					}
-					if isUsableRemoteIP(ph) && !hostMatches(ph, srv) && dt.PeerHost == "" {
-						dt.PeerHost = ph
-					}
-				}
-			}
-			if isRev && !strings.HasSuffix(dt.Transport, "-rev") {
-				dt.Transport += "-rev"
-			}
-			dt.Ports = formatPortSet(portSet)
-
 		case "json":
 			if strings.Contains(ru.CfgBody, `"side"`) && strings.Contains(ru.CfgBody, `"transport"`) && !strings.Contains(ru.CfgBody, `"tunnel_key"`) {
 				dt.Engine = "mpulse"
@@ -694,202 +609,9 @@ func parseMControlScan(out string, srv *db.Server) []DetectedMCTunnel {
 				dt.Ports = formatPortSet(portSet)
 				break
 			}
-			dt.Engine = "eztunnel"
-			dt.Transport = "parallax-packet"
-			type ezMapItem struct {
-				Bind string `json:"bind"`
-			}
-			type ezEntry struct {
-				Transport string `json:"transport"`
-				Addr      string `json:"addr"`
-				Maps      []ezMapItem `json:"maps"`
-				Parallax  *struct {
-					Mode string `json:"mode"`
-				} `json:"parallax"`
-				FEC *struct {
-					Lookalike string `json:"lookalike"`
-				} `json:"fec"`
-				Raw *struct {
-					Profile string `json:"profile"`
-					PeerIP  string `json:"peer_ip"`
-				} `json:"raw"`
-			}
-			var ez struct {
-				Mode        string      `json:"mode"`
-				TunnelKey   string      `json:"tunnel_key"`
-				ServerDials bool        `json:"server_dials"`
-				Listeners   []ezEntry   `json:"listeners"`
-				Paths       []ezEntry   `json:"paths"`
-				Maps        []ezMapItem `json:"maps"`
-			}
-			resolveEZEntryTr := func(e ezEntry) string {
-				tr := strings.ToLower(strings.TrimSpace(e.Transport))
-				if tr == "" {
-					return ""
-				}
-				switch tr {
-				case "parallax":
-					if e.Parallax != nil && strings.EqualFold(e.Parallax.Mode, "packet") {
-						return "parallax-packet"
-					}
-					return "parallax"
-				case "fec-udp":
-					if e.FEC != nil {
-						lk := strings.ToLower(strings.TrimSpace(e.FEC.Lookalike))
-						if lk == "dtls" || lk == "srtp" {
-							return lk
-						}
-					}
-					return "fec-udp"
-				case "fec-raw":
-					if e.Raw != nil {
-						pr := strings.ToLower(strings.TrimSpace(e.Raw.Profile))
-						if pr == "icmp" {
-							return "icmp"
-						}
-						if pr != "" && pr != "tcp" {
-							return "fec-raw-" + pr
-						}
-					}
-					return "fec-raw"
-				default:
-					return tr
-				}
-			}
-			if jErr := json.Unmarshal([]byte(cfg), &ez); jErr == nil {
-				if strings.EqualFold(ez.Mode, "server") {
-					dt.Side = "iran"
-				} else if strings.EqualFold(ez.Mode, "client") {
-					dt.Side = "foreign"
-				}
-				if ez.TunnelKey != "" {
-					dt.Token = ez.TunnelKey
-				}
-				portSet := map[int]bool{}
-				parsedTr := ""
-				for _, l := range ez.Listeners {
-					if parsedTr == "" {
-						parsedTr = resolveEZEntryTr(l)
-					}
-					ph, pp := splitHostPortLoose(l.Addr)
-					if pp > 0 && dt.TunnelPort == 0 {
-						dt.TunnelPort = pp
-					}
-					if isUsableRemoteIP(ph) && !hostMatches(ph, srv) && dt.PeerHost == "" {
-						dt.PeerHost = ph
-					}
-					if l.Raw != nil && isUsableRemoteIP(l.Raw.PeerIP) && !hostMatches(l.Raw.PeerIP, srv) && dt.PeerHost == "" {
-						dt.PeerHost = l.Raw.PeerIP
-					}
-					for _, mp := range l.Maps {
-						_, bp := splitHostPortLoose(mp.Bind)
-						if bp > 0 {
-							portSet[bp] = true
-						}
-					}
-				}
-				for _, p := range ez.Paths {
-					if parsedTr == "" {
-						parsedTr = resolveEZEntryTr(p)
-					}
-					ph, pp := splitHostPortLoose(p.Addr)
-					if pp > 0 && dt.TunnelPort == 0 {
-						dt.TunnelPort = pp
-					}
-					if isUsableRemoteIP(ph) && !hostMatches(ph, srv) && dt.PeerHost == "" {
-						dt.PeerHost = ph
-					}
-					if p.Raw != nil && isUsableRemoteIP(p.Raw.PeerIP) && !hostMatches(p.Raw.PeerIP, srv) && dt.PeerHost == "" {
-						dt.PeerHost = p.Raw.PeerIP
-					}
-				}
-				for _, mp := range ez.Maps {
-					_, bp := splitHostPortLoose(mp.Bind)
-					if bp > 0 {
-						portSet[bp] = true
-					}
-				}
-				if parsedTr != "" {
-					if ez.ServerDials && parsedTr != "fec-raw" && !strings.HasPrefix(parsedTr, "fec-raw-") && parsedTr != "icmp" && !strings.HasSuffix(parsedTr, "-direct") {
-						parsedTr += "-direct"
-					}
-					dt.Transport = parsedTr
-				}
-				dt.Ports = formatPortSet(portSet)
-			}
-
-		case "yaml":
-			isGost := dt.Engine == "gost" || strings.Contains(cfg, "chains:") || strings.Contains(cfg, "mc-relay") || strings.Contains(cfg, "forwarder:")
-			if isGost {
-				dt.Engine = "gost"
-				if strings.Contains(cfg, "chains:") || strings.Contains(cfg, "fwd-tcp-") {
-					dt.Side = "iran"
-				} else if strings.Contains(cfg, "mc-relay") {
-					dt.Side = "foreign"
-				}
-				if m := mcGostTransRe.FindStringSubmatch(cfg); len(m) == 2 {
-					dt.Transport = strings.ToLower(m[1])
-				} else {
-					dt.Transport = "tls"
-				}
-				if m := mcGostPwdRe.FindStringSubmatch(cfg); len(m) == 2 {
-					dt.Token = m[1]
-				}
-				portSet := map[int]bool{}
-				for _, m := range mcGostFwdNameRe.FindAllStringSubmatch(cfg, -1) {
-					if p := atoiSafe(m[1]); p > 0 {
-						portSet[p] = true
-					}
-				}
-				for _, m := range mcPaqetAddrRe.FindAllStringSubmatch(cfg, -1) {
-					ph, pp := splitHostPortLoose(m[1])
-					if isUsableRemoteIP(ph) && !hostMatches(ph, srv) && dt.PeerHost == "" {
-						dt.PeerHost = ph
-						if pp > 0 {
-							dt.TunnelPort = pp
-						}
-					} else if dt.Side == "foreign" && pp > 0 && dt.TunnelPort == 0 {
-						dt.TunnelPort = pp
-					} else if dt.Side == "iran" && pp > 0 && ph == "" && pp != dt.TunnelPort {
-						portSet[pp] = true
-					}
-				}
-				dt.Ports = formatPortSet(portSet)
-			} else {
-				dt.Engine = "paqet"
-				dt.Transport = "kcp"
-				if strings.Contains(cfg, `role: "server"`) || strings.Contains(cfg, "role: server") {
-					dt.Side = "foreign"
-				} else if strings.Contains(cfg, `role: "client"`) || strings.Contains(cfg, "role: client") {
-					dt.Side = "iran"
-				}
-				if m := mcPaqetKeyRe.FindStringSubmatch(cfg); len(m) == 2 {
-					dt.Token = m[1]
-				}
-				for _, m := range mcPaqetAddrRe.FindAllStringSubmatch(cfg, -1) {
-					ph, pp := splitHostPortLoose(m[1])
-					if pp > 0 && dt.TunnelPort == 0 {
-						dt.TunnelPort = pp
-					}
-					if isUsableRemoteIP(ph) && !hostMatches(ph, srv) && dt.PeerHost == "" {
-						dt.PeerHost = ph
-					}
-				}
-				portSet := map[int]bool{}
-				for _, m := range mcPaqetLstRe.FindAllStringSubmatch(cfg, -1) {
-					if p := atoiSafe(m[1]); p > 0 {
-						portSet[p] = true
-					}
-				}
-				dt.Ports = formatPortSet(portSet)
-			}
-
 		case "sh":
 			lowCfg := strings.ToLower(cfg)
 			switch {
-			case strings.Contains(lowCfg, "type wireguard") || strings.Contains(lowCfg, "wg set"):
-				dt.Engine = "wireguard"
-				dt.Transport = "raw"
 			case strings.Contains(lowCfg, "type vxlan"):
 				dt.Engine = "vxlan"
 				dt.Transport = "raw"
@@ -1616,7 +1338,7 @@ func (h *Handler) handleAdoptMControl(w http.ResponseWriter, r *http.Request) {
 			status = "active"
 		}
 		fwd := "internal"
-		if dt.Engine == "gre" || dt.Engine == "ip6gre" || dt.Engine == "ipip" || dt.Engine == "vxlan" || dt.Engine == "wireguard" {
+		if dt.Engine == "gre" || dt.Engine == "ip6gre" || dt.Engine == "ipip" || dt.Engine == "vxlan" {
 			fwd = "iptables"
 		}
 		if qErr := h.checkLicenseQuota("tunnels"); qErr != nil {
