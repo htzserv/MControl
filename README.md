@@ -11,7 +11,7 @@
   </a>
 </p>
 
-<h1>⚡ MControl (v1.1.0.0)</h1>
+<h1>MControl (v1.1.1)</h1>
 
 <p>
   <b>Unified Multi-Server, Multi-Engine Tunnel, Cloud DNS, SSL &amp; Uptime Control Plane<br/>
@@ -54,13 +54,13 @@ User traffic flows directly from your Iran server to your Foreign server. You ca
 
 ## Key Features
 
-- **Multi-Engine Tunnels & Anti-Drop Tuning:** Deploy **Backhaul** (`tcpmux`, `tlsmux`, `tls`, `tcp`, `wsmux`, `wssmux`, `xhttpmux`, `xhttpsmux`, `realitymux`, `grpcmux`, `kcpmux`, `quicmux`, `obfsmux`, `failover`, `udp`), **Rathole** (static `musl` + `rustls` / `Noise` / `WebSocket` with PR #690 half-close fix), **WatTunnel** (`tls`, `wss`, `mtls`, `mwss`, `grpc`, `quic`), **Paqet** (raw KCP), **GRE / IP6GRE / IPIP / VXLAN / WireGuard**, Multi-Hop 3-server chains, Virtual IP (`/30` vIP) load balancing, and `v1.0.7` right-sized `128 KB / 8 MB` kernel sysctl tuning, dynamic `GOMEMLIMIT`, server-first deploy/restart ordering, and `CLOSE_WAIT` leak detection.
+- **Multi-Engine Tunnels & Anti-Drop Tuning:** Deploy **Backhaul** (`tcpmux`, `tlsmux`, `tls`, `tcp`, `wsmux`, `wssmux`, `xhttpmux`, `xhttpsmux`, `realitymux`, `grpcmux`, `kcpmux`, `quicmux`, `obfsmux`, `failover`, `udp`), **EZTunnel** (`Parallax+FEC`, `Parallax Stream`, `DTLS`, `FEC-RAW`, `SRTP` with native UNIX-socket telemetry & `blake2s` keys), **WatTunnel v4.6.4** (16 carriers including `icmp+tcp` bonding & native `/stats` telemetry), **Rathole** (static `musl` + `rustls` / `Noise` / `WebSocket`), **Paqet** (raw KCP), unified **GRE (IPv4 / 6to4 / IPv6)**, **IPIP**, **VXLAN**, **WireGuard**, Multi-Hop 3-server chains, and Virtual IP (`/30` vIP) load balancing.
 - **Smart Tunnel & MSmart Benchmarker:** Measure bidirectional latency, jitter, packet loss, and real throughput across protocol candidates in under 60 seconds, then automatically deploy the top performer with **Auto-Switch Failover**.
 - **Tunnel Auto-Healer:** Continuously monitors tunnel liveness, verifies forwarded ports, restarts stalled endpoints in server-first order, and can fall back via MSmart while keeping the same user ports.
 - **Fleet Management & Instant Live IP Replace:** Auto-detect GeoIP roles and IPv6, communicate over the pinned TLS + stream-cipher **Peer Agent v4.1 (Veil)** (wiping SSH passwords after pairing), auto-adopt existing `mcontrol-tun-*` services, or replace a filtered server IP in seconds (updating scoped DNS `A` records, syncing Storage Box files, and rebuilding tunnels automatically).
-- **Uptime Monitoring & Compact Telegram Alerts:** `HTTP/HTTPS` (+ TLS expiry), `TCP`, `ICMP Ping`, `DNS`, and `Tunnel Health` checks from Master Direct, Master Outbound, or any remote server, with compact Telegram DOWN/UP notifications, **5-second fast-recovery polling**, and a 6-theme public `/status` page.
+- **Uptime Monitoring & Anti-Flap Telegram Alerts:** `HTTP/HTTPS` (+ TLS expiry), `TCP`, 3-packet `ICMP Ping` (`ping -c 3`), `DNS`, and `Tunnel Health` checks from Master Direct, Master Outbound, or any remote server—backed by anti-flap hysteresis (3-strike offline / 2-strike recovery, 3-minute sustained Master CPU/RAM/Disk alerts, 30m+ cooldowns) and a 6-theme public `/status` page.
 - **Domains, Cloudflare, ArvanCloud & 1-Click SSL:** Manage DNS zones and records in one view, enforce Smart DNS Auto-Failover, track RDAP/WHOIS expiry, and issue Let's Encrypt SSL certificates (`DNS-01` or `HTTP-01`) with instant `.zip` export.
-- **Ops Suite & Full Mobile Web App (`PWA`):** Built-in **Xray Core Master Outbound** (`127.0.0.1:10808`), multi-tab WebSocket SSH terminal (split broadcast, snippets, root `/` SFTP), **Master Storage Box**, encrypted `.zip` backups, Hetzner / DigitalOcean / Linode Datacenter APIs, `Viewer` / `Operator` RBAC, `2FA`, and a full-parity mobile **Web App**.
+- **Theme Engine v2, Low-RAM Runtime & SVG Mobile Web App (`PWA`):** Refractive **iOS 27 Liquid Glass**, **Material**, and **True Electric Neon** themes with unified floating dock & Gear Menu, circular live tunnel deploy progress ring, low-resource Go/SQLite tuning (`GOGC=50`, `GOMEMLIMIT=128MiB`, pooled Agent TLS transports), **Xray Core Master Outbound** with Auto-Sync subscriptions, multi-tab WebSocket SSH terminal/SFTP, **Master Storage Box**, encrypted `.zip` backups, Datacenter APIs, RBAC/`2FA`, and a 100% vector-SVG **Mobile Web App** (Dark AMOLED + Light + OS Accent sync, single-line expandable rows, 2-row country flags, and live update indicator).
 
 ---
 
@@ -100,7 +100,7 @@ bash <(curl -fsSL https://raw.githubusercontent.com/htzserv/MControl/main/instal
 
 ## Official Iran Mirror Infrastructure (`ParsPack S3`)
 
-Every Stable release, Rolling Beta build, and 6-hourly upstream Static Engines Bundle (`Backhaul`, `WatTunnel`, `Xray Core`, `Rathole`, `Paqet`, `jq`, `iperf3`, `Speedtest`, `socat`, `curl`, `unzip`) is automatically mirrored with `.sha256` checksums to ParsPack S3:
+Every Stable release, Rolling Beta build, and 6-hourly upstream Static Engines Bundle (`Backhaul`, `EZTunnel`, `WatTunnel`, `Xray Core`, `Rathole`, `Paqet`, `jq`, `iperf3`, `Speedtest`, `socat`, `curl`, `unzip`) is automatically mirrored with `.sha256` checksums to ParsPack S3:
 
 | Resource | URL |
 | --- | --- |

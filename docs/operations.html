@@ -22,7 +22,7 @@
       <span>MControl</span>
       <span class="brand-sub">Docs</span>
     </a>
-    <span class="ver-pill">v1.1.0.0</span>
+    <span class="ver-pill">v1.1.1</span>
 
     <div class="topbar-spacer"></div>
 
@@ -183,7 +183,7 @@
       </p>
       <ul>
         <li><strong>Scheduled Jobs:</strong> Run <code>Clean RAM Cache</code>, <code>Restart All Tunnels</code>, <code>Reboot Server</code>, or any <code>Custom Shell Command</code> on a recurring minute interval across either a specific node or the entire fleet.</li>
-        <li><strong>Smart CPU &amp; RAM Threshold Alerts:</strong> Enable Telegram resource alerts (with a 30-minute anti-spam cooldown) whenever any server exceeds your configured CPU % or RAM % threshold (default <code>90%</code>).</li>
+        <li><strong>Anti-Flap Master CPU, RAM &amp; Disk Alerts:</strong> Requires <strong>3 consecutive minutes</strong> above your configured CPU/RAM threshold (default <code>90%</code>) with a <strong>45-minute</strong> cooldown (and <strong>6-hour</strong> cooldown for Disk &ge; <code>92%</code>), respecting the Telegram <code>AlertServers</code> toggle to prevent false spike notifications.</li>
       </ul>
 
       <!-- Prev / Next Pager -->

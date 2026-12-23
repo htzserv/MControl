@@ -22,7 +22,7 @@
       <span>MControl</span>
       <span class="brand-sub">Docs</span>
     </a>
-    <span class="ver-pill">v1.1.0.0</span>
+    <span class="ver-pill">v1.1.1</span>
 
     <div class="topbar-spacer"></div>
 
@@ -142,21 +142,21 @@
             </tr>
             <tr>
               <td><span class="badge badge-cyan">#4</span></td>
-              <td><strong>WatTunnel</strong></td>
-              <td><code>TLS</code> ★, <code>WSS</code> ★, <code>mTLS</code>, <code>mWSS</code>, <code>gRPC</code>, <code>QUIC</code></td>
-              <td><strong>Direct Iran ➔ Foreign encrypted relay.</strong> Supports dynamic <code>GOMEMLIMIT</code> and MControl's <strong>Virtual IP (<code>mcvip</code>) Architecture</strong> with Port Split or multi-IP load balancing.</td>
+              <td><strong>EZTunnel</strong></td>
+              <td><code>Parallax+FEC</code>, <code>Parallax Stream</code>, <code>DTLS</code>, <code>FEC-RAW</code>, <code>SRTP</code></td>
+              <td><strong>Multi-lane Parallax &amp; adaptive FEC transport.</strong> Runs official unmodified EZTunnel releases with deterministic <code>blake2s</code> keys, pre-deploy <code>--check</code> validation, configurable Parallax Lanes / FEC Parity / UDP forwarding / Direct Dial, and native <code>EZTUNNEL_CONTROL</code> UNIX socket telemetry.</td>
             </tr>
             <tr>
-              <td><span class="badge badge-iran">#5</span></td>
-              <td><strong>IP6GRE</strong></td>
-              <td>Native IPv6 Kernel (<code>6to6</code> &amp; <code>6to4</code>)</td>
-              <td><strong>Zero-overhead Kernel L3 over IPv6.</strong> Bypasses IPv4 congestion with <code>txqueuelen 10000</code>, optional CAKE smart queue cap, and multi-range Virtual IPs.</td>
+              <td><span class="badge badge-cyan">#5</span></td>
+              <td><strong>WatTunnel (v4.6.4)</strong></td>
+              <td><code>TCP</code>, <code>TLS</code>, <code>WSS</code>, <code>UDP-DNS</code>, <code>UDP-HOP</code>, <code>ICMP</code>, <code>H2</code>, <code>gRPC</code>, <code>PTCP</code>, <code>SPRAY</code>, <code>ICMP+TCP Bond</code> (+ Reverse)</td>
+              <td><strong>16-carrier encrypted relay with native <code>/stats</code> telemetry.</strong> Supports Fake-SNI, ECH, Adaptive FEC, Bond Mode, and Reverse Mode with automatic multi-arch static bundle sync.</td>
             </tr>
             <tr>
               <td><span class="badge badge-iran">#6</span></td>
-              <td><strong>GRE</strong></td>
-              <td>Native IPv4 Kernel (<code>4to4</code>)</td>
-              <td><strong>Lowest CPU &amp; latency on clean datacenter links.</strong> Pure kernel-space L3 routing (<code>mctun*</code>) with <code>iptables</code> / <code>Realm</code> forwarding and Virtual IP load balancing.</td>
+              <td><strong>Unified GRE (IPv4 / 6to4 / IPv6)</strong></td>
+              <td>Native Kernel L3 (<code>4to4</code>, <code>6to4</code>, <code>6to6</code>) &amp; <code>IPIP</code></td>
+              <td><strong>Zero-overhead kernel-space L3 routing.</strong> Single unified <code>GRE</code> selector (100% compatible with legacy <code>ip6gre</code> tunnels) with <code>txqueuelen 10000</code>, optional CAKE queue cap, and multi-range Virtual IPs.</td>
             </tr>
             <tr>
               <td><span class="badge badge-purple">#7</span></td>

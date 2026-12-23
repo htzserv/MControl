@@ -6,7 +6,7 @@ Monitor servers, panels, ports, DNS records, and live tunnel health with configu
 
 - **Monitor Types:** `HTTP/HTTPS` (with TLS certificate expiry tracking), `TCP Port`, `ICMP Ping`, `DNS Record`, and `Tunnel Live Health`.
 - **Multi-Point Origins:** Probe directly from Master, via **Master Outbound Proxy**, or remotely from any managed Iran or Foreign node.
-- **Compact Telegram Alerts:** Clean `🔴 DOWN` and `🟢 UP` notifications with country flags, retry threshold filtering, and **5-second fast-recovery polling** after an outage so recovery is detected immediately.
+- **Anti-Flap Telegram Alerts:** Clean `DOWN` and `UP` notifications with country flags, 3-packet `ping -c 3` ICMP probes, **2-strike UP recovery**, **3-strike offline / 2-strike online** server hysteresis, and **3-minute sustained** Master CPU/RAM/Disk alerts (`45m`/`6h` cooldowns).
 - **Public `/status` Page:** Share a login-free live status page with 6 selectable visual themes.
 
 ---

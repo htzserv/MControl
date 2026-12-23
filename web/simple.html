@@ -154,15 +154,23 @@ body.light {
   flex-shrink: 0;
 }
 #srv-filter-chips {
-  flex-wrap: nowrap;
+  display: grid;
+  grid-template-rows: repeat(2, auto);
+  grid-auto-flow: column;
+  grid-auto-columns: max-content;
+  gap: 6px;
   overflow-x: auto;
   -webkit-overflow-scrolling: touch;
   scrollbar-width: none;
   padding-bottom: 2px;
 }
+#srv-filter-chips.is-one-row {
+  grid-template-rows: auto;
+}
 #srv-filter-chips::-webkit-scrollbar { display: none; }
 #srv-filter-chips .wa-chip {
-  flex-shrink: 0;
+  width: 100%;
+  justify-content: space-between;
   white-space: nowrap;
 }
 .wa-chip-cnt {
@@ -359,6 +367,31 @@ button, input, select, textarea { font-family: inherit; color: inherit; }
 }
 .wa-ico-btn:active { transform: scale(.94); }
 .wa-ico-btn:hover { border-color: var(--border-hi); }
+.wa-ico-btn.wa-upd-btn {
+  position: relative;
+}
+.wa-ico-btn.wa-upd-btn.has-upd {
+  border-color: color-mix(in srgb, var(--yellow) 62%, var(--border));
+  color: var(--yellow);
+  background: color-mix(in srgb, var(--yellow) 13%, var(--surface));
+  box-shadow: 0 0 14px -5px color-mix(in srgb, var(--yellow) 70%, transparent);
+}
+.wa-upd-dot {
+  position: absolute;
+  top: 5px;
+  right: 5px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--green);
+  box-shadow: 0 0 6px var(--green);
+  pointer-events: none;
+}
+.wa-ico-btn.wa-upd-btn.has-upd .wa-upd-dot {
+  background: var(--yellow);
+  box-shadow: 0 0 8px var(--yellow);
+  animation: waPulse 1.4s infinite;
+}
 .wa-burger {
   width: 40px; height: 40px; border-radius: 12px;
   border: 1px solid color-mix(in srgb, var(--accent) 44%, var(--border));
@@ -742,10 +775,14 @@ body.light .wa-err-box { color: #be123c; background: rgba(225, 29, 72, 0.1); }
       </div>
       <div class="wa-brand-txt">
         <div class="wa-brand-name" id="wa-panel-name">MControl</div>
-        <div class="wa-brand-sub"><span class="wa-dot on pulse" id="wa-live-dot"></span><span class="mono">v1.1.0.0</span><span id="wa-live-ts" class="mono" style="opacity:.8;">• LIVE</span></div>
+        <div class="wa-brand-sub"><span class="wa-dot on pulse" id="wa-live-dot"></span><span class="mono" id="wa-ver-lbl">v1.1.1</span><span id="wa-live-ts" class="mono" style="opacity:.8;">• LIVE</span></div>
       </div>
     </div>
     <div class="wa-top-right">
+      <button type="button" class="wa-ico-btn wa-upd-btn" id="wa-upd-btn" onclick="waGo('updates')" title="Version &amp; Updates" aria-label="Updates">
+        <span class="wa-vi" aria-hidden="true" style="width:16px;height:16px;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5"/><path d="m5 12 7-7 7 7"/></svg></span>
+        <span class="wa-upd-dot" id="wa-upd-dot"></span>
+      </button>
       <button type="button" class="wa-ico-btn" id="wa-lang-btn" onclick="waToggleLang()" title="Language">EN</button>
       <button type="button" class="wa-ico-btn" id="wa-theme-btn" onclick="waCycleTheme()" title="Theme (Auto / Light / Dark)">A</button>
       <button type="button" class="wa-burger" id="wa-burger" onclick="waToggleDrawer()" aria-label="Menu">
@@ -760,7 +797,7 @@ body.light .wa-err-box { color: #be123c; background: rgba(225, 29, 72, 0.1); }
     <div class="wa-dr-head">
       <div class="wa-dr-title">
         <span data-i="dr_heading">امکانات و تنظیمات</span>
-        <span class="wa-dr-ver mono">v1.1.0.0</span>
+        <span class="wa-dr-ver mono" id="wa-dr-ver">v1.1.1</span>
       </div>
       <button type="button" class="wa-ico-btn" style="width:32px;height:32px;" onclick="waCloseDrawer()"><span class="wa-vi" aria-hidden="true" style="width:14px;height:14px;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></span></button>
     </div>
@@ -806,6 +843,7 @@ body.light .wa-err-box { color: #be123c; background: rgba(225, 29, 72, 0.1); }
       </button>
       <button type="button" class="wa-dr-item" data-view="updates" onclick="waGoDrawer('updates')">
         <span class="wa-dr-item-l"><span class="wa-dr-ico"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M21 2v6h-6"/><path d="M3 12a9 9 0 0 1 15-6.7L21 8"/><path d="M3 22v-6h6"/><path d="M21 12a9 9 0 0 1-15 6.7L3 16"/></svg></span><span data-i="m_updates">لایسنس و بروزرسانی</span></span>
+        <span class="wa-pill warn mono hidden" id="dr-upd-badge">NEW</span>
       </button>
       <button type="button" class="wa-dr-item" data-view="settings" onclick="waGoDrawer('settings')">
         <span class="wa-dr-item-l"><span class="wa-dr-ico"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/></svg></span><span data-i="m_settings">تنظیمات و امنیت</span></span>
@@ -1013,7 +1051,7 @@ body.light .wa-err-box { color: #be123c; background: rgba(225, 29, 72, 0.1); }
         <div class="wa-row">
           <button type="button" class="wa-btn sm" onclick="waOpenMonImport()" data-i="btn_import">ایمپورت</button>
           <button type="button" class="wa-btn sm warn" onclick="waTestMonNotify()" data-i="btn_test_alert">تست هشدار</button>
-          <button type="button" class="wa-btn sm" onclick="waLoadMonitors()">↻</button>
+          <button type="button" class="wa-btn sm" onclick="waLoadMonitors()" title="Refresh"><span class="wa-vi" aria-hidden="true" style="width:13px;height:13px;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg></span></button>
           <button type="button" class="wa-btn pri sm" onclick="waOpenMonModal()">+ <span data-i="add_mon">مانیتور جدید</span></button>
         </div>
       </div>
@@ -1030,7 +1068,7 @@ body.light .wa-err-box { color: #be123c; background: rgba(225, 29, 72, 0.1); }
         <strong data-i="m_outbound">اوتباند (Xray Core)</strong>
         <div class="wa-row">
           <span class="wa-pill mono" id="wob-badge">STOPPED</span>
-          <button type="button" class="wa-btn sm" onclick="waLoadOutbound()">↻</button>
+          <button type="button" class="wa-btn sm" onclick="waLoadOutbound()" title="Refresh"><span class="wa-vi" aria-hidden="true" style="width:13px;height:13px;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg></span></button>
         </div>
       </div>
       <div class="wa-chips">
@@ -1303,17 +1341,17 @@ body.light .wa-err-box { color: #be123c; background: rgba(225, 29, 72, 0.1); }
           <input id="wlic-tok" class="wa-inp mono" data-ph="ph_lic" placeholder="کد لایسنس...">
           <button type="button" class="wa-btn pri" onclick="waActivateLic()" data-i="btn_activate">ثبت</button>
         </div>
-        <button type="button" class="wa-btn sm" onclick="waSyncLic()">↻ <span data-i="btn_sync_lic">همگام‌سازی لایسنس</span></button>
+        <button type="button" class="wa-btn sm" onclick="waSyncLic()"><span class="wa-vi" aria-hidden="true" style="width:13px;height:13px;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg></span><span data-i="btn_sync_lic">همگام‌سازی لایسنس</span></button>
       </div>
       <div class="wa-card">
         <div class="wa-between" style="margin-bottom:8px;">
           <strong style="font-size:.86rem;" data-i="upd_panel">بروزرسانی پنل</strong>
-          <span class="wa-pill sky mono">v1.1.0.0</span>
+          <span class="wa-pill sky mono" id="wupd-cur-ver">v1.1.1</span>
         </div>
         <div style="font-size:.76rem; color:var(--muted); margin-bottom:10px;" id="wupd-info" data-i="upd_hint">برای بررسی آخرین نسخه روی دکمه زیر بزنید.</div>
         <div class="wa-row">
           <button type="button" class="wa-btn sm" onclick="waCheckUpdate()"><span class="wa-vi" aria-hidden="true" style="width:14px;height:14px;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg></span><span data-i="btn_chk_upd">بررسی نسخه جدید</span></button>
-          <button type="button" class="wa-btn pri sm hidden" id="wupd-apply-btn" onclick="waApplyUpdate()">⬇ <span data-i="btn_inst_upd">نصب آپدیت</span></button>
+          <button type="button" class="wa-btn pri sm hidden" id="wupd-apply-btn" onclick="waApplyUpdate()"><span class="wa-vi" aria-hidden="true" style="width:14px;height:14px;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg></span><span data-i="btn_inst_upd">نصب آپدیت</span></button>
         </div>
       </div>
     </section>
@@ -1579,6 +1617,14 @@ body.light .wa-err-box { color: #be123c; background: rgba(225, 29, 72, 0.1); }
           </div>
         </div>
         <div class="wa-field" id="mt-sni-wrap"><label>SNI <span style="opacity:.6;">(optional)</span></label><input id="mt-sni" class="wa-inp mono" placeholder="www.cloudflare.com"></div>
+        <div id="mt-ez-wrap" class="hidden">
+          <div class="wa-grid2">
+            <div class="wa-field"><label>Parallax Lanes</label><input id="mt-ez-lanes" type="number" min="1" max="8" class="wa-inp mono" value="3"></div>
+            <div class="wa-field"><label>FEC Parity Max</label><input id="mt-ez-parity" type="number" min="0" max="16" class="wa-inp mono" value="4"></div>
+          </div>
+          <label class="wa-check-row"><span id="mt-ez-udp-lbl">Forward UDP (EZTunnel)</span><input type="checkbox" id="mt-ez-udp"></label>
+          <label class="wa-check-row"><span id="mt-ez-dir-lbl">Direct Dial (Iran → Foreign)</span><input type="checkbox" id="mt-ez-direct"></label>
+        </div>
         <div id="mt-edit-extra" class="hidden">
           <div class="wa-field"><label id="mt-tok-lbl">Token <span style="opacity:.6;">(optional)</span></label><input id="mt-tok" class="wa-inp mono" placeholder="auto / keep existing"></div>
           <div class="wa-grid2">
@@ -2217,7 +2263,7 @@ function waGo(view) {
   else if (view === 'terminal') waFillTermServers();
   else if (view === 'storage') waLoadStorage();
   else if (view === 'telegram') waLoadTelegram();
-  else if (view === 'updates') waLoadLicense();
+  else if (view === 'updates') { waLoadLicense(); waCheckUpdate(true); }
   else if (view === 'settings') { applyTheme(); waLoadViewer(); }
 }
 function waGoDrawer(view) {
@@ -2307,6 +2353,12 @@ function waEnterApp() {
     else if (curView === 'servers') waLoadServers();
     else if (curView === 'monitors') waLoadMonitors();
   }, 8000));
+  // 4. Silent Panel Update Check (on boot + every 30m)
+  setTimeout(() => { if (token) waCheckUpdate(true); }, 1800);
+  _timers.push(setInterval(() => {
+    if (!token || document.hidden) return;
+    waCheckUpdate(true);
+  }, 1800000));
 }
 
 async function waLoadPanelMeta() {
@@ -2462,6 +2514,7 @@ function waRenderSrvCountryChips() {
     const ico = c.cc === 'OTHER' ? waIco('globe', 13) : ccFlag(c.cc);
     return `<button type="button" class="wa-chip ${act}" data-sf="${esc(c.cc)}" onclick="waSetSrvFilter(this.dataset.sf)">${ico}<span>${esc(c.name)}</span><span class="wa-chip-cnt">${c.count}</span></button>`;
   }).join('');
+  box.classList.toggle('is-one-row', (countries.length + 1) <= 3);
   box.innerHTML = html;
 }
 function waSetSrvFilter(f) {
@@ -2770,10 +2823,6 @@ function waToggleTunRow(id) {
   const el = $('tun-row-' + id);
   if (el) el.classList.toggle('open', _waOpenTunRows.has(k));
 }
-function waPickTunEng(eng) {
-  if ($('mt-eng')) $('mt-eng').value = eng;
-  waOnTunEngChange();
-}
 function waRenderTunnels() {
   const box = $('tun-list');
   if (!box) return;
@@ -2945,6 +2994,9 @@ function waOnTunEngChange() {
   if ($('mt-vip-wrap')) {
     $('mt-vip-wrap').classList.toggle('hidden', !(isEdit && ['gre','ip6gre','ipip','vxlan','wireguard'].includes(eng)));
   }
+  if ($('mt-ez-wrap')) {
+    $('mt-ez-wrap').classList.toggle('hidden', eng !== 'eztunnel');
+  }
 }
 function waOpenTunnelModal(id) {
   const t = id ? TUNNELS.find(x => +x.id === +id) : null;
@@ -2984,6 +3036,10 @@ function waOpenTunnelModal(id) {
     let ex = {}; try { ex = t.extra_json ? JSON.parse(t.extra_json) : {}; } catch (e) {}
     if ($('mt-preset')) $('mt-preset').value = ex.preset || 'balanced';
     if ($('mt-sni')) $('mt-sni').value = ex.sni || '';
+    if ($('mt-ez-lanes')) $('mt-ez-lanes').value = String(ex.ez_parallax_lanes || 3);
+    if ($('mt-ez-parity')) $('mt-ez-parity').value = String(ex.ez_parity_max ?? 4);
+    if ($('mt-ez-udp')) $('mt-ez-udp').checked = !!ex.ez_forward_udp;
+    if ($('mt-ez-direct')) $('mt-ez-direct').checked = !!ex.ez_server_dials;
     if ($('mt-tok')) $('mt-tok').value = t.token || '';
     if ($('mt-ir-ip-ov')) $('mt-ir-ip-ov').value = ex.iran_ip_override || '';
     if ($('mt-fr-ip-ov')) $('mt-fr-ip-ov').value = ex.foreign_ip_override || '';
@@ -2999,6 +3055,10 @@ function waOpenTunnelModal(id) {
     if ($('mt-ipmode')) $('mt-ipmode').value = 'v4';
     if ($('mt-preset')) $('mt-preset').value = 'balanced';
     if ($('mt-sni')) $('mt-sni').value = '';
+    if ($('mt-ez-lanes')) $('mt-ez-lanes').value = '3';
+    if ($('mt-ez-parity')) $('mt-ez-parity').value = '4';
+    if ($('mt-ez-udp')) $('mt-ez-udp').checked = false;
+    if ($('mt-ez-direct')) $('mt-ez-direct').checked = false;
     if ($('mt-tok')) $('mt-tok').value = '';
     if ($('mt-ir-ip-ov')) $('mt-ir-ip-ov').value = '';
     if ($('mt-fr-ip-ov')) $('mt-fr-ip-ov').value = '';
@@ -3107,6 +3167,12 @@ async function waCreateTunnel() {
     const tPort = parseInt($('mt-cport').value || '3080', 10) || 3080;
     const ports = $('mt-ports').value.trim();
     const name = $('mt-name').value.trim();
+    const ezOpts = selEng === 'eztunnel' ? {
+      ez_parallax_lanes: parseInt(($('mt-ez-lanes') && $('mt-ez-lanes').value) || '3', 10) || 3,
+      ez_parity_max: Math.max(0, parseInt(($('mt-ez-parity') && $('mt-ez-parity').value) || '4', 10) || 0),
+      ez_forward_udp: !!($('mt-ez-udp') && $('mt-ez-udp').checked),
+      ez_server_dials: !!($('mt-ez-direct') && $('mt-ez-direct').checked)
+    } : {};
     let r;
     if (id > 0) {
       const tok = ($('mt-tok') && $('mt-tok').value.trim()) || '';
@@ -3124,7 +3190,7 @@ async function waCreateTunnel() {
           toast((delR && delR.error) || (lang === 'fa' ? 'خطا در حذف تانل قبلی برای تغییر موتور' : 'Failed to remove old tunnel for engine switch'), true);
           return;
         }
-        r = await api('api/tunnels', 'POST', {
+        r = await api('api/tunnels', 'POST', Object.assign({
           name,
           engine: selEng,
           transport: tr,
@@ -3140,9 +3206,9 @@ async function waCreateTunnel() {
           foreign_ip_override: frOv,
           lb_mode: lbMode,
           vip_targets: vipTargets
-        }, 90000);
+        }, ezOpts), 90000);
       } else {
-        r = await api('api/tunnels/' + id, 'PUT', {
+        r = await api('api/tunnels/' + id, 'PUT', Object.assign({
           name,
           transport: tr,
           ip_mode: ipMode,
@@ -3151,16 +3217,18 @@ async function waCreateTunnel() {
           tunnel_port: tPort,
           token: tok,
           ports,
+          preset,
+          sni,
           lb_mode: lbMode,
           vip_targets: vipTargets,
           iran_ip_override: irOv,
           foreign_ip_override: frOv,
           override_ips_set: true,
           commit_confirmed: commitConf
-        }, 90000);
+        }, ezOpts), 90000);
       }
     } else if (tunCreateMode === 'multihop') {
-      r = await api('api/tunnels/multihop', 'POST', {
+      r = await api('api/tunnels/multihop', 'POST', Object.assign({
         name,
         engine: selEng,
         transport: tr,
@@ -3172,9 +3240,9 @@ async function waCreateTunnel() {
         ip_mode: ipMode,
         preset,
         sni
-      }, 90000);
+      }, ezOpts), 90000);
     } else {
-      r = await api('api/tunnels', 'POST', {
+      r = await api('api/tunnels', 'POST', Object.assign({
         name,
         engine: selEng,
         transport: tr,
@@ -3185,7 +3253,7 @@ async function waCreateTunnel() {
         ip_mode: ipMode,
         preset,
         sni
-      }, 90000);
+      }, ezOpts), 90000);
     }
     if (r && r.ok) {
       if (id > 0 && r.confirm_token) {
@@ -3490,6 +3558,14 @@ async function waLoadMonitors() {
     _waMonBusy = false;
   }
 }
+const _waOpenMonRows = new Set();
+function waToggleMonRow(id) {
+  const k = String(id);
+  if (_waOpenMonRows.has(k)) _waOpenMonRows.delete(k);
+  else _waOpenMonRows.add(k);
+  const el = $('mon-row-' + id);
+  if (el) el.classList.toggle('open', _waOpenMonRows.has(k));
+}
 function waRenderMonitors() {
   const box = $('mon-list');
   if (!box) return;
@@ -3497,35 +3573,54 @@ function waRenderMonitors() {
     box.innerHTML = `<div class="wa-empty">${lang === 'fa' ? 'مانیتوری ثبت نشده است.' : 'No monitors yet.'}</div>`;
     return;
   }
-  box.innerHTML = MONITORS.map(m => {
+  const rowsHtml = MONITORS.map(m => {
     const en = m.enabled !== false;
     const stCls = !en ? '' : (m.status === 'up' ? 'ok' : (m.status === 'down' ? 'bad' : 'warn'));
     const stLbl = !en ? (lang === 'fa' ? 'متوقف' : 'PAUSED') : (m.status === 'up' ? (lang === 'fa' ? 'آنلاین' : 'UP') : (m.status === 'down' ? (lang === 'fa' ? 'قطع' : 'DOWN') : '...'));
+    const stripe = !en ? '#64748b' : (m.status === 'up' ? '#10b981' : (m.status === 'down' ? '#f43f5e' : '#f59e0b'));
+    const isOpen = _waOpenMonRows.has(String(m.id));
     const beats = m.beats || [];
     const bars = '<span class="wa-hb"></span>'.repeat(Math.max(0, 24 - beats.length)) + beats.slice(-24).map(b => `<span class="wa-hb ${esc(b.status)}"></span>`).join('');
-    return `<div class="wa-item-card">
-      <div class="wa-between" style="margin-bottom:5px;">
-        <div class="wa-row" style="gap:6px;">
-          <span class="wa-dot ${!en ? '' : (m.status === 'up' ? 'on' : 'off')}"></span>
-          <strong>${esc(m.name)}</strong>
-          <span class="wa-pill ${stCls} mono">${stLbl}</span>
+    const up24 = m.uptime_24h ?? 100;
+    const latTxt = en ? ((m.last_latency_ms || 0) + ' ms') : 'OFF';
+    const typeLbl = String(m.type || 'http').toUpperCase();
+    return `<div class="wa-srv-row ${isOpen ? 'open' : ''}" id="mon-row-${m.id}" style="--stripe:${stripe}">
+      <div class="wa-srv-main" onclick="waToggleMonRow(${m.id})">
+        <div class="wa-srv-left">
+          <span class="wa-dot ${!en ? '' : (m.status === 'up' ? 'on' : (m.status === 'down' ? 'off' : 'warn'))}"></span>
+          <div class="wa-srv-info">
+            <div class="wa-srv-top">
+              <span class="wa-srv-name">${esc(m.name)}</span>
+              <span class="wa-pill ${stCls} mono" style="padding:1px 6px; font-size:.61rem;">${stLbl}</span>
+            </div>
+            <div class="wa-srv-sub mono">${esc(m.target)} · 24h ${up24}%</div>
+          </div>
         </div>
-        <span class="mono" style="font-size:.75rem; color:var(--accent);">${m.last_latency_ms || 0} ms</span>
+        <div class="wa-srv-right">
+          <span class="wa-pill ${stCls} mono" style="padding:2px 7px; font-size:.67rem;">${esc(latTxt)}</span>
+          <span class="wa-srv-chev">${waIco('chevDown',14)}</span>
+        </div>
       </div>
-      <div class="mono" style="font-size:.71rem; color:var(--muted); margin-bottom:6px; overflow:hidden; text-overflow:ellipsis;">${esc(m.target)}</div>
-      <div class="wa-hb-row">${bars}</div>
-      <div class="wa-between" style="margin-top:9px; font-size:.71rem; color:var(--muted);">
-        <span>24h: <b style="color:var(--green);">${m.uptime_24h ?? 100}%</b></span>
-        <div class="wa-row" style="gap:5px;">
-          <button type="button" class="wa-btn sm" onclick="waToggleMon(${m.id})">${en ? waIco('pause',13) : waIco('play',13)}</button>
-          <button type="button" class="wa-btn sm" onclick="waCheckMon(${m.id})">${waIco('refresh',13)}</button>
-          <button type="button" class="wa-btn sm" onclick="waCloneMon(${m.id})">${waIco('copy',13)}</button>
-          <button type="button" class="wa-btn sm" onclick="waOpenMonModal(${m.id})">${waIco('edit',13)}</button>
-          <button type="button" class="wa-btn sm bad" onclick="waDelMon(${m.id})">${waIco('x',13)}</button>
+      <div class="wa-srv-exp">
+        <div class="wa-between" style="font-size:.71rem; color:var(--muted); margin-bottom:7px; gap:6px;">
+          <span class="mono" style="cursor:pointer; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; display:inline-flex; align-items:center; gap:4px; min-width:0;" data-val="${esc(m.target)}" onclick="copyText(this.dataset.val,'Target')">${waIco('copy',11)}<span style="overflow:hidden;text-overflow:ellipsis;">${esc(m.target)}</span></span>
+          <span class="wa-row" style="gap:5px; flex-shrink:0;">
+            <span class="wa-pill mono" style="padding:1px 6px; font-size:.62rem;">${esc(typeLbl)}</span>
+            <span class="mono" style="color:var(--green); font-weight:700;">${up24}%</span>
+          </span>
+        </div>
+        <div class="wa-hb-row" style="margin-bottom:9px;">${bars}</div>
+        <div class="wa-row" style="gap:6px;">
+          <button type="button" class="wa-btn sm" style="flex:1;" onclick="waToggleMon(${m.id})">${en ? waIco('pause',13) + ' ' + (lang === 'fa' ? 'توقف' : 'Pause') : waIco('play',13) + ' ' + (lang === 'fa' ? 'شروع' : 'Resume')}</button>
+          <button type="button" class="wa-btn sm" style="flex:1;" onclick="waCheckMon(${m.id})">${waIco('refresh',13)} ${lang === 'fa' ? 'بررسی' : 'Check'}</button>
+          <button type="button" class="wa-btn sm pri" style="flex:1;" onclick="waOpenMonModal(${m.id})">${waIco('edit',13)} ${lang === 'fa' ? 'ویرایش' : 'Edit'}</button>
+          <button type="button" class="wa-btn sm" onclick="waCloneMon(${m.id})" title="${lang === 'fa' ? 'کپی' : 'Clone'}">${waIco('copy',13)}</button>
+          <button type="button" class="wa-btn sm bad" onclick="waDelMon(${m.id})" title="${lang === 'fa' ? 'حذف' : 'Delete'}">${waIco('x',13)}</button>
         </div>
       </div>
     </div>`;
   }).join('');
+  box.innerHTML = `<div class="wa-srv-list">${rowsHtml}</div>`;
 }
 function waOnMonTypeChange() {
   const t = $('mm-type').value;
@@ -4177,24 +4272,55 @@ async function waSyncLic() {
   const r = await api('api/license/sync', 'POST');
   if (r && r.ok) { toast(lang === 'fa' ? 'همگام‌سازی شد' : 'Synced'); waLoadLicense(); } else toast((r && r.error) || (lang === 'fa' ? 'خطا' : 'Failed'), true);
 }
-async function waCheckUpdate() {
-  $('wupd-info').textContent = lang === 'fa' ? 'در حال بررسی نسخه جدید...' : 'Checking...';
-  const r = await api('api/update/check');
-  if (r && r.ok) {
-    const c = r.check || {}; let src = '', ver = '';
-    if (c.github && c.github.available) { src = 'github'; ver = c.github.version; }
-    else if (c.mirror && c.mirror.available) { src = 'mirror'; ver = c.mirror.version; }
-    else if (c.beta && c.beta.enabled && c.beta.available) { src = 'beta'; ver = c.beta.tag; }
-    else if (c.beta_mirror && c.beta_mirror.available) { src = 'beta_mirror'; ver = c.beta_mirror.tag; }
-    _latestUpd = { source: src };
-    if (src) {
-      $('wupd-info').textContent = (lang === 'fa' ? 'نسخه جدید موجود است: v' : 'New version available: v') + ver;
-      $('wupd-apply-btn').classList.remove('hidden');
-    } else {
-      $('wupd-info').textContent = lang === 'fa' ? 'پنل کاملاً به‌روز است' : 'Panel is up to date';
-      $('wupd-apply-btn').classList.add('hidden');
+let _waUpdBusy = false;
+async function waCheckUpdate(quiet) {
+  if (_waUpdBusy) return;
+  _waUpdBusy = true;
+  if (!quiet && $('wupd-info')) {
+    $('wupd-info').textContent = lang === 'fa' ? 'در حال بررسی نسخه جدید...' : 'Checking...';
+  }
+  try {
+    const r = await api('api/update/check');
+    if (r && r.ok) {
+      const c = r.check || {};
+      const curVer = 'v' + (c.current_version || '1.1.1') + (c.installed_beta_build > 0 ? (' • B' + c.installed_beta_build) : '');
+      if ($('wa-ver-lbl')) $('wa-ver-lbl').textContent = curVer;
+      if ($('wa-dr-ver')) $('wa-dr-ver').textContent = curVer;
+      if ($('wupd-cur-ver')) $('wupd-cur-ver').textContent = curVer;
+      let src = '', ver = '';
+      if (c.github && c.github.available) { src = 'github'; ver = 'v' + c.github.version; }
+      else if (c.mirror && c.mirror.available) { src = 'mirror'; ver = 'v' + c.mirror.version; }
+      else if (c.beta && c.beta.enabled && c.beta.available) { src = 'beta'; ver = c.beta.tag || ('Beta #' + (c.beta.build || '')); }
+      else if (c.beta_mirror && c.beta_mirror.available) { src = 'beta_mirror'; ver = c.beta_mirror.tag || ('Beta #' + (c.beta_mirror.build || '')); }
+      const hasUpd = !!(src || c.update_available);
+      _latestUpd = { source: src, version: ver, available: hasUpd };
+      const btn = $('wa-upd-btn');
+      if (btn) {
+        btn.classList.toggle('has-upd', hasUpd);
+        btn.title = hasUpd
+          ? ((lang === 'fa' ? 'آپدیت جدید موجود است: ' : 'Update available: ') + (ver || 'NEW'))
+          : ('MControl ' + curVer + (lang === 'fa' ? ' (به‌روز)' : ' (Up to date)'));
+      }
+      const drB = $('dr-upd-badge');
+      if (drB) {
+        drB.classList.toggle('hidden', !hasUpd);
+        drB.textContent = ver ? ver : (lang === 'fa' ? 'آپدیت' : 'NEW');
+      }
+      if ($('wupd-info')) {
+        if (src) {
+          $('wupd-info').textContent = (lang === 'fa' ? 'نسخه جدید موجود است: ' : 'New version available: ') + ver;
+          if ($('wupd-apply-btn')) $('wupd-apply-btn').classList.remove('hidden');
+        } else {
+          $('wupd-info').textContent = lang === 'fa' ? 'پنل کاملاً به‌روز است' : 'Panel is up to date';
+          if ($('wupd-apply-btn')) $('wupd-apply-btn').classList.add('hidden');
+        }
+      }
+    } else if (!quiet && $('wupd-info')) {
+      $('wupd-info').textContent = (r && r.error) || (lang === 'fa' ? 'خطا در بررسی' : 'Check failed');
     }
-  } else $('wupd-info').textContent = (r && r.error) || (lang === 'fa' ? 'خطا در بررسی' : 'Check failed');
+  } finally {
+    _waUpdBusy = false;
+  }
 }
 async function waApplyUpdate() {
   if (!_latestUpd || !_latestUpd.source) return;

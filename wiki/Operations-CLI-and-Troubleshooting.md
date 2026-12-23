@@ -37,6 +37,6 @@ Run `sudo mcontrol` on the Master Server to access 14 emergency/admin actions:
 | Symptom | Fix |
 | --- | --- |
 | **`HOST KEY CHANGED` after VPS OS reinstall** | Open the server's **Rebuilt / Fingerprint** button in the panel, enter new SSH credentials, and trust the new host key + re-pair Peer Agent |
-| **Tunnel stays `DISCONNECTED` after creation** | Check firewall rules on both nodes; verify port isn't occupied (`Free Port` finder); test an alternate transport (`tlsmux`, `realitymux`, `xhttpsmux`, `gost tls`) with **MSmart** |
+| **Tunnel stays `DISCONNECTED` after creation** | Check firewall rules on both nodes; verify port isn't occupied (`Free Port` finder); test an alternate transport (`tlsmux`, `realitymux`, `xhttpsmux`, `eztunnel`, `wattun`) with **MSmart** |
 | **Master in Iran cannot reach GitHub or Foreign SSH** | Configure **Master Outbound (`Xray`)** and enable Outbound routing for GitHub and Foreign servers |
 | **Locked out due to `2FA`, domain lock, or lost password** | Run `sudo mcontrol` via Master SSH to reset password, Secret Web Path, or `2FA` immediately |

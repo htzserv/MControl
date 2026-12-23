@@ -22,7 +22,7 @@
       <span>MControl</span>
       <span class="brand-sub">Docs</span>
     </a>
-    <span class="ver-pill">v1.1.0.0</span>
+    <span class="ver-pill">v1.1.1</span>
 
     <div class="topbar-spacer"></div>
 
@@ -199,10 +199,10 @@
         <a class="info-card" href="tunnels.html">
           <div class="info-card-head">
             <span class="info-card-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 3 21 3 21 8"/><line x1="4" y1="20" x2="21" y2="3"/><polyline points="21 16 21 21 16 21"/><line x1="15" y1="15" x2="21" y2="21"/><line x1="4" y1="4" x2="9" y2="9"/></svg></span>
-            <span class="badge badge-cyan">7 Engine Families</span>
+            <span class="badge badge-cyan">8 Engine Families</span>
           </div>
           <h3>Multi-Engine 2-Sided Tunnels</h3>
-          <p>Deploy <strong>Backhaul MUX</strong>, <strong>Rathole</strong> (static <code>musl</code> + <code>rustls</code>/<code>Noise</code>/<code>WS</code>), <strong>Backhaul Direct &amp; Failover</strong>, <strong>WatTunnel</strong>, <strong>IP6GRE</strong>, <strong>GRE</strong>, <strong>Paqet</strong> (raw TCP-flag KCP), <strong>WireGuard</strong>, <strong>VXLAN</strong>, <strong>KCP</strong>, and <strong>QUIC</strong> with right-sized <code>128 KB / 8 MB</code> BBR + <code>fq</code> kernel tuning, dynamic <code>GOMEMLIMIT</code>, server-first ordering, and Virtual IP (<code>vIP</code>) load balancing.</p>
+          <p>Deploy <strong>Backhaul MUX / Direct</strong>, <strong>EZTunnel</strong> (<code>Parallax+FEC</code>, <code>DTLS</code>, <code>SRTP</code> with native UNIX-socket telemetry), <strong>WatTunnel v4.6.4</strong> (16 carriers), <strong>Rathole</strong> (static <code>musl</code> + <code>rustls</code>/<code>Noise</code>/<code>WS</code>), unified <strong>GRE</strong> (<code>IPv4</code> / <code>6to4</code> / <code>IPv6</code>), <strong>Paqet</strong>, <strong>WireGuard</strong>, and <strong>VXLAN</strong>—with circular live deploy progress, <code>GOGC=50 / GOMEMLIMIT</code> tuning, and Virtual IP (<code>vIP</code>) load balancing.</p>
         </a>
 
         <a class="info-card" href="tunnels.html#smart-tunnel">
@@ -238,7 +238,7 @@
             <span class="badge badge-green">/status Ready</span>
           </div>
           <h3>Multi-Point Uptime &amp; Status Page</h3>
-          <p>Run <code>HTTP/HTTPS</code> (+ TLS expiry), <code>TCP</code>, <code>ICMP Ping</code>, <code>DNS</code>, and <code>Tunnel Health</code> checks from Master Direct, Master Outbound, or remotely from any managed node—backed by a dedicated Telegram alert bot (with Forum Topics) and a 6-theme public <code>/status</code> page.</p>
+          <p>Run <code>HTTP/HTTPS</code> (+ TLS expiry), <code>TCP</code>, 3-packet <code>ICMP Ping</code> (<code>ping -c 3</code>), <code>DNS</code>, and <code>Tunnel Health</code> checks from Master Direct, Master Outbound, or any remote node—backed by anti-flap Telegram hysteresis (3-strike offline / 2-strike recovery, 3-min sustained Master alerts) and a 6-theme public <code>/status</code> page.</p>
         </a>
 
         <a class="info-card" href="operations.html">
@@ -247,7 +247,7 @@
             <span class="badge badge-cyan">Ops Suite</span>
           </div>
           <h3>Outbound, Web Terminal, SFTP &amp; Storage Box</h3>
-          <p>Built-in Xray Master Outbound (<code>127.0.0.1:10808</code>) with <code>leastPing</code> balancing, Termius-style multi-tab WebSocket SSH terminal with split-pane broadcast &amp; root <code>/</code> SFTP, Master Storage Box folder vault, and modular AES-256-GCM backups to Telegram.</p>
+          <p><strong>Theme Engine v2</strong> (iOS 27 Liquid Glass, Material, True Electric Neon + unified floating dock), 100% vector-SVG <strong>Mobile Web App (PWA)</strong> with Dark AMOLED / Light / OS Accent sync, Xray Master Outbound with Auto-Sync subscriptions, multi-tab WebSocket SSH terminal &amp; SFTP, Master Storage Box, and AES-256-GCM backups.</p>
         </a>
       </div>
 
@@ -378,7 +378,7 @@ bash &lt;(curl -fsSL https://raw.githubusercontent.com/htzserv/MControl/main/ins
             </tr>
             <tr>
               <td><code>--beta</code> / <code>--full-beta</code></td>
-              <td>Rolling Beta build (<code>v1.1.0.0.x · Beta #&lt;build&gt;</code>) tracked via <code>beta-meta.json</code>, optionally paired with the static engines bundle.</td>
+              <td>Rolling Beta build (<code>v1.1.1.x · Beta #&lt;build&gt;</code>) tracked via <code>beta-meta.json</code>, optionally paired with the static engines bundle.</td>
               <td>Best when you want immediate access to new engines, UI refinements, and hotfixes between major tags.</td>
             </tr>
             <tr>
@@ -401,7 +401,7 @@ bash &lt;(curl -fsSL https://raw.githubusercontent.com/htzserv/MControl/main/ins
       <h3 id="how-mirror-sync-works">How the Mirror Ecosystem Works</h3>
       <ul>
         <li><strong>Automated CI Synchronization (ParsPack S3):</strong> Every time a Stable release or Rolling Beta build is compiled on GitHub Actions, the CI pipeline automatically uploads the binaries, installer scripts, CLI wrapper, <code>VERSION</code> / <code>beta-meta.json</code>, and <code>.sha256</code> checksum files directly to MControl's domestic <strong>ParsPack S3 Mirror</strong>.</li>
-        <li><strong>6-Hourly Upstream Static Bundle Sync:</strong> A dedicated scheduled workflow checks upstream releases every 6 hours—covering <strong>Backhaul</strong>, <strong>Xray Core</strong>, <strong>Rathole</strong> (static <code>musl</code> + <code>rustls</code> build with PR #690 half-close fix), <strong>Paqet</strong>, <strong>Realm</strong>, <strong>WatTunnel</strong>, <strong>jq</strong>, static <strong>iperf3</strong>, <strong>Ookla Speedtest</strong>, <strong>socat</strong>, static <code>musl</code> <strong>curl</strong>, and static <strong>unzip</strong>—packs them into <code>mcontrol-bundle-linux-amd64.tar.gz</code> alongside <code>bundle-manifest.json</code>, and mirrors them to ParsPack S3.</li>
+        <li><strong>6-Hourly Upstream Static Bundle Sync:</strong> A dedicated scheduled workflow checks upstream releases every 6 hours—covering <strong>Backhaul</strong>, <strong>Xray Core</strong>, <strong>Rathole</strong> (static <code>musl</code> + <code>rustls</code> build with PR #690 half-close fix), <strong>Paqet</strong>, <strong>EZTunnel</strong>, <strong>WatTunnel</strong>, <strong>jq</strong>, static <strong>iperf3</strong>, <strong>Ookla Speedtest</strong>, <strong>socat</strong>, static <code>musl</code> <strong>curl</strong>, and static <strong>unzip</strong>—packs them into <code>mcontrol-bundle-linux-amd64.tar.gz</code> alongside <code>bundle-manifest.json</code>, and mirrors them to ParsPack S3.</li>
         <li><strong>End-to-End SHA-256 Verification:</strong> Both <code>install.sh</code> and MControl's internal updater validate every file against its <code>.sha256</code> digest before execution or extraction. Corrupted or tampered downloads are rejected automatically.</li>
         <li><strong>Automatic <code>gh-proxy</code> Fallback in Direct Mode:</strong> When running <code>install.sh --direct</code>, if a direct connection to GitHub times out, the installer automatically retries via <code>https://gh-proxy.com/&lt;github-url&gt;</code>.</li>
         <li><strong>Master Local Distribution (<code>/_mc_dist/</code>):</strong> Once the Static Engines Bundle is cached on the Master (<code>/var/lib/mcontrol/cache/bundle/mcontrol-bundle-linux-amd64.tar.gz</code>), MControl can stream engines directly from the Master to any managed node using temporary signed tokens—even if that node has zero external internet access.</li>

@@ -396,7 +396,7 @@ func (h *Handler) runMonitorProbe(m *db.Monitor) probeOutcome {
 			out.Msg = "invalid server ID"
 			return out
 		}
-		p, err := h.probeServer(sid)
+		p, err := h.probeServerBg(sid)
 		elapsed := int(time.Since(start).Milliseconds())
 		if elapsed < 1 {
 			elapsed = 1

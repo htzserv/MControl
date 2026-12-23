@@ -22,7 +22,7 @@
       <span>MControl</span>
       <span class="brand-sub">مستندات</span>
     </a>
-    <span class="ver-pill">v1.1.0.0</span>
+    <span class="ver-pill">v1.1.1</span>
 
     <div class="topbar-spacer"></div>
 
@@ -199,10 +199,10 @@
         <a class="info-card" href="tunnels.html">
           <div class="info-card-head">
             <span class="info-card-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 3 21 3 21 8"/><line x1="4" y1="20" x2="21" y2="3"/><polyline points="21 16 21 21 16 21"/><line x1="15" y1="15" x2="21" y2="21"/><line x1="4" y1="4" x2="9" y2="9"/></svg></span>
-            <span class="badge badge-cyan">۷ خانواده تانل</span>
+            <span class="badge badge-cyan">۸ خانواده تانل</span>
           </div>
           <h3>تانل‌های چندموتوره دوطرفه</h3>
-          <p>راه‌اندازی <strong>Backhaul MUX</strong>، <strong>Rathole</strong> (بیلد استاتیک <code>musl</code> + <code>rustls</code>/<code>Noise</code>/<code>WS</code>)، <strong>Backhaul Direct &amp; Failover</strong>، <strong>WatTunnel</strong>، <strong>IP6GRE</strong>، <strong>GRE</strong>، <strong>Paqet</strong>، <strong>WireGuard</strong>، <strong>VXLAN</strong>، <strong>KCP</strong> و <strong>QUIC</strong> همراه با تنظیمات متعادل کرنل (<code>128 KB / 8 MB</code>)، BBR + <code>fq</code>، محدودیت حافظه <code>GOMEMLIMIT</code>، ترتیب راه‌اندازی سرور-اول و لود بالانسینگ با Virtual IP.</p>
+          <p>راه‌اندازی <strong>Backhaul MUX / Direct</strong>، <strong>EZTunnel</strong> (<code>Parallax+FEC</code>، <code>DTLS</code>، <code>SRTP</code> با تله‌متری سوکت یونیکس)، <strong>WatTunnel v4.6.4</strong> (۱۶ ترنسپورت)، <strong>Rathole</strong> (<code>musl + rustls/Noise/WS</code>)، <strong>GRE یکپارچه</strong> (<code>IPv4</code> / <code>6to4</code> / <code>IPv6</code>)، <strong>Paqet</strong>، <strong>WireGuard</strong> و <strong>VXLAN</strong> همراه با حلقه‌ی پیشرفت زنده ساخت تانل، مصرف پایین رم/CPU و لود بالانسینگ Virtual IP.</p>
         </a>
 
         <a class="info-card" href="tunnels.html#smart-tunnel">
@@ -238,7 +238,7 @@
             <span class="badge badge-green">صفحه عمومی /status</span>
           </div>
           <h3>مانیتورینگ چندنقطه‌ای و صفحه وضعیت</h3>
-          <p>بررسی پیوسته <code>HTTP/HTTPS</code> (همراه با انقضای SSL)، <code>TCP</code>، <code>ICMP Ping</code>، <code>DNS</code> و سلامت تانل‌ها از سرور مستر، اوتباند یا سرورهای راه دور؛ به‌همراه ربات تلگرام اختصاصی (با پشتیبانی از تاپیک‌ها)، تشخیص ۵ ثانیه‌ای بازگشت اتصال و صفحه وضعیت عمومی با ۶ تم.</p>
+          <p>بررسی پیوسته <code>HTTP/HTTPS</code> (همراه با انقضای SSL)، <code>TCP</code>، پینگ سه‌بسته‌ای (<code>ping -c 3</code>)، <code>DNS</code> و سلامت تانل‌ها از سرور مستر، اوتباند یا سرورهای راه دور؛ مجهز به فیلتر ضدنوسان تلگرام (۳ خطای متوالی آفلاین / ۲ تایید برگشت، هشدار ۳ دقیقه‌ای مصرف مستر) و صفحه وضعیت عمومی با ۶ تم.</p>
         </a>
 
         <a class="info-card" href="operations.html">
@@ -247,7 +247,7 @@
             <span class="badge badge-cyan">ابزارهای عملیات</span>
           </div>
           <h3>اوتباند، ترمینال وب، SFTP و Storage Box</h3>
-          <p>پروکسی داخلی Xray مستر (<code>127.0.0.1:10808</code>) با انتخاب کمترین پینگ، ترمینال وب چندتب شبیه Termius با Split View و اجرای دسته‌ای، مدیرفایل SFTP از مسیر ریشه <code>/</code>، انبار فایل Storage Box و بکاپ‌های ماژولار رمزنگاری‌شده به تلگرام.</p>
+          <p><strong>موتور تم v2</strong> (iOS 27 Liquid Glass، Material و True Electric Neon با داک یکپارچه)، <strong>وب‌اپ تمام‌SVG موبایل (PWA)</strong> با دارک آمولد/لایت و رنگ سیستم گوشی، اوتباند Xray با همگام‌سازی خودکار سابسکریپشن‌ها، ترمینال وب چندتب و SFTP، انبار فایل Storage Box و بکاپ‌های رمزنگاری‌شده.</p>
         </a>
       </div>
 
@@ -401,7 +401,7 @@ bash &lt;(curl -fsSL https://raw.githubusercontent.com/htzserv/MControl/main/ins
       <h3 id="how-mirror-sync-works">سازوکار همگام‌سازی میرور چطور کار می‌کند؟</h3>
       <ul>
         <li><strong>همگام‌سازی خودکار CI روی ParsPack S3:</strong> هر بار که یک نسخه Stable یا Beta در GitHub Actions بیلد می‌شود، تمام باینری‌ها، اسکریپت نصب، منوی CLI، فایل‌های <code>VERSION</code> / <code>beta-meta.json</code> و چک‌سام‌های <code>.sha256</code> هم‌زمان روی میرور داخلی <strong>ParsPack S3</strong> آپلود می‌شوند.</li>
-        <li><strong>آپدیت ۶ ساعته باندل هسته‌ها:</strong> یک ورک‌فلو زمان‌بندی‌شده هر ۶ ساعت تمام مخازن اصلی را چک می‌کند — شامل <strong>Backhaul</strong>، <strong>Xray Core</strong>، <strong>Rathole</strong> (نسخه استاتیک <code>musl</code> + <code>rustls</code> با رفع باگ half-close)، <strong>Paqet</strong>، <strong>Realm</strong>، <strong>WatTunnel</strong>، <strong>jq</strong>، <strong>iperf3</strong> استاتیک، <strong>Speedtest</strong>، <strong>socat</strong>، <strong>curl</strong> و <strong>unzip</strong> — و آن‌ها را در فایل <code>mcontrol-bundle-linux-amd64.tar.gz</code> همراه با <code>bundle-manifest.json</code> روی میرور قرار می‌دهد.</li>
+        <li><strong>آپدیت ۶ ساعته باندل هسته‌ها:</strong> یک ورک‌فلو زمان‌بندی‌شده هر ۶ ساعت تمام مخازن اصلی را چک می‌کند — شامل <strong>Backhaul</strong>، <strong>Xray Core</strong>، <strong>Rathole</strong> (نسخه استاتیک <code>musl</code> + <code>rustls</code> با رفع باگ half-close)، <strong>Paqet</strong>، <strong>EZTunnel</strong>، <strong>WatTunnel</strong>، <strong>jq</strong>، <strong>iperf3</strong> استاتیک، <strong>Speedtest</strong>، <strong>socat</strong>، <strong>curl</strong> و <strong>unzip</strong> — و آن‌ها را در فایل <code>mcontrol-bundle-linux-amd64.tar.gz</code> همراه با <code>bundle-manifest.json</code> روی میرور قرار می‌دهد.</li>
         <li><strong>بررسی کامل یکپارچگی با SHA-256:</strong> چه اسکریپت <code>install.sh</code> و چه آپدیتر داخلی پنل، قبل از اجرای هر فایل، هش <code>.sha256</code> آن را چک می‌کنند تا هیچ فایل ناقصی اجرا نشود.</li>
         <li><strong>استفاده خودکار از <code>gh-proxy</code> در حالت Direct:</strong> اگر در حالت <code>--direct</code> دانلود مستقیم از گیت‌هاب تایم‌اوت بخورد، اسکریپت به‌طور خودکار از <code>https://gh-proxy.com/&lt;github-url&gt;</code> کمک می‌گیرد.</li>
         <li><strong>توزیع داخلی مستر (<code>/_mc_dist/</code>):</strong> وقتی باندل هسته‌ها روی مستر کش شده باشد، پنل می‌تواند از طریق لینک موقت و امضاشده، هسته‌ها را مستقیماً به نودهای متصل ارسال کند؛ حتی اگر آن نود هیچ دسترسی خارجی نداشته باشد.</li>

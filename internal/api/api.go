@@ -887,6 +887,10 @@ echo "${P}|${T}"`, sshclient.ShQuote(targetSrv.Host), targetSrv.Host, checkPort)
 }
 
 func (h *Handler) applyProbe(srv *db.Server, p sshclient.ProbeResult) {
+	h.applyProbeOpts(srv, p, true)
+}
+
+func (h *Handler) applyProbeOpts(srv *db.Server, p sshclient.ProbeResult, immediate bool) {
 	now := time.Now()
 	h.probeStateMu.Lock()
 	if h.srvFailStreak == nil {
@@ -903,15 +907,15 @@ func (h *Handler) applyProbe(srv *db.Server, p sshclient.ProbeResult) {
 		h.srvFailStreak[srv.ID] = 0
 		delete(h.srvFailLastAt, srv.ID)
 		h.srvOKStreak[srv.ID]++
-		if srv.Status == "offline" && h.srvOKStreak[srv.ID] < 2 {
-			// Require 2 consecutive online checks before flipping OFFLINE -> ONLINE
+		if !immediate && srv.Status == "offline" && h.srvOKStreak[srv.ID] < 2 {
+			// Background hysteresis: require 2 consecutive online checks before flipping OFFLINE -> ONLINE
 			h.probeStateMu.Unlock()
 			return
 		}
 		status = "online"
 	} else {
 		h.srvOKStreak[srv.ID] = 0
-		if srv.AuthMode == "peer" {
+		if !immediate && srv.AuthMode == "peer" {
 			if hbAt, ok := h.peerHeartbeatAt[srv.ID]; ok && !hbAt.IsZero() && now.Sub(hbAt) < 35*time.Second && srv.Status == "online" {
 				// Fresh Agent heartbeat received recently: ignore transient reverse probe failure
 				h.probeStateMu.Unlock()
@@ -923,8 +927,8 @@ func (h *Handler) applyProbe(srv *db.Server, p sshclient.ProbeResult) {
 			h.srvFailStreak[srv.ID]++
 			h.srvFailLastAt[srv.ID] = now
 		}
-		if !hostKeyChanged && srv.Status == "online" && h.srvFailStreak[srv.ID] < 3 {
-			// 3-strike anti-flap hysteresis: keep ONLINE until 3 consecutive failed probes
+		if !immediate && !hostKeyChanged && srv.Status == "online" && h.srvFailStreak[srv.ID] < 3 {
+			// Background 3-strike anti-flap hysteresis: keep ONLINE until 3 consecutive failed probes
 			h.probeStateMu.Unlock()
 			return
 		}
@@ -1025,6 +1029,14 @@ func (h *Handler) probeServerFresh(id int64) (*sshclient.ProbeResult, error) {
 }
 
 func (h *Handler) probeServer(id int64) (*sshclient.ProbeResult, error) {
+	return h.probeServerOpts(id, true)
+}
+
+func (h *Handler) probeServerBg(id int64) (*sshclient.ProbeResult, error) {
+	return h.probeServerOpts(id, false)
+}
+
+func (h *Handler) probeServerOpts(id int64, immediate bool) (*sshclient.ProbeResult, error) {
 	h.probeStateMu.Lock()
 	if h.probeInFlight == nil {
 		h.probeInFlight = map[int64]*probeFlight{}
@@ -1104,7 +1116,7 @@ func (h *Handler) probeServer(id int64) (*sshclient.ProbeResult, error) {
 	} else {
 		p = sshclient.Probe(h.targetOfSrv(srv))
 	}
-	h.applyProbe(srv, p)
+	h.applyProbeOpts(srv, p, immediate)
 	cp := p
 	fl.res = &cp
 	return &p, nil
@@ -1150,7 +1162,7 @@ func (h *Handler) probeAllOpts(skipFreshHeartbeat bool) {
 		go func(id int64) {
 			defer wg.Done()
 			defer func() { <-sem }()
-			_, _ = h.probeServer(id)
+			_, _ = h.probeServerOpts(id, !skipFreshHeartbeat)
 		}(item.ID)
 	}
 	wg.Wait()
@@ -1218,7 +1230,7 @@ func (h *Handler) StartAutoProbe() {
 					go func(id int64) {
 						defer wg.Done()
 						defer func() { <-sem }()
-						_, _ = h.probeServer(id)
+						_, _ = h.probeServerBg(id)
 					}(item.ID)
 				}
 				wg.Wait()
@@ -2001,6 +2013,28 @@ func (h *Handler) handleUpdateServer(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "online": online, "probe_error": perr, "endpoint_changed": endpointChanged})
 }
 
+func (h *Handler) clearServerRuntimeState(id int64) {
+	if h == nil || id <= 0 {
+		return
+	}
+	h.probeStateMu.Lock()
+	delete(h.lastFullProbeAt, id)
+	delete(h.toolsProbeAt, id)
+	delete(h.peerHeartbeatAt, id)
+	delete(h.peerOfflineTryAt, id)
+	delete(h.peerHostKeyTryAt, id)
+	delete(h.srvFailStreak, id)
+	delete(h.srvFailLastAt, id)
+	delete(h.srvOKStreak, id)
+	h.probeStateMu.Unlock()
+	h.invalidateServerBinCache(id)
+	rt := h.tg()
+	rt.mu.Lock()
+	delete(rt.srvPrevStatus, id)
+	delete(rt.srvAlertedDown, id)
+	rt.mu.Unlock()
+}
+
 func (h *Handler) handleDeleteServer(w http.ResponseWriter, r *http.Request) {
 	id, ok := pathID(w, r)
 	if !ok {
@@ -2072,6 +2106,7 @@ fi`, agentPort, sshclient.ShQuote(peerCode))
 			fail(w, http.StatusInternalServerError, err.Error())
 			return
 		}
+		h.clearServerRuntimeState(id)
 		h.invalidateCFStatusCache()
 		h.logAudit(r.Header.Get("X-MC-User"), "DELETE", r.URL.Path, "Unpaired & removed server "+srv.Name+" (tunnels kept on node)")
 		writeJSON(w, http.StatusOK, map[string]any{
@@ -2128,6 +2163,7 @@ done`
 			fail(w, http.StatusInternalServerError, err.Error())
 			return
 		}
+		h.clearServerRuntimeState(id)
 		h.invalidateCFStatusCache()
 		h.logAudit(r.Header.Get("X-MC-User"), "DELETE", r.URL.Path, "Full uninstall (agent + tunnels) & removed server "+srv.Name)
 		writeJSON(w, http.StatusOK, map[string]any{
@@ -2144,6 +2180,7 @@ done`
 			fail(w, http.StatusInternalServerError, err.Error())
 			return
 		}
+		h.clearServerRuntimeState(id)
 		h.invalidateCFStatusCache()
 		h.logAudit(r.Header.Get("X-MC-User"), "DELETE", r.URL.Path, "Removed server "+srv.Name+" from panel only")
 		writeJSON(w, http.StatusOK, map[string]any{

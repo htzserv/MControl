@@ -22,7 +22,7 @@
       <span>MControl</span>
       <span class="brand-sub">مستندات</span>
     </a>
-    <span class="ver-pill">v1.1.0.0</span>
+    <span class="ver-pill">v1.1.1</span>
 
     <div class="topbar-spacer"></div>
 
@@ -142,21 +142,21 @@
             </tr>
             <tr>
               <td><span class="badge badge-cyan">#4</span></td>
-              <td><strong>WatTunnel</strong></td>
-              <td><code>TLS</code> ★، <code>WSS</code> ★، <code>mTLS</code>، <code>mWSS</code>، <code>gRPC</code>، <code>QUIC</code></td>
-              <td><strong>رله رمزنگاری‌شده مستقیم ایران به خارج.</strong> مجهز به <code>GOMEMLIMIT</code> پویا و معماری <strong>Virtual IP (<code>mcvip</code>)</strong> با تقسیم پورت یا لود بالانسینگ چند آی‌پی.</td>
+              <td><strong>EZTunnel</strong></td>
+              <td><code>Parallax+FEC</code>، <code>Parallax Stream</code>، <code>DTLS</code>، <code>FEC-RAW</code>، <code>SRTP</code></td>
+              <td><strong>انتقال چندکاناله Parallax و FEC تطبیقی.</strong> اجرای نسخه رسمی و بدون دستکاری EZTunnel با کلید <code>blake2s</code>، اعتبارسنجی کانفیگ (<code>--check</code>)، تنظیمات Parallax Lanes / FEC Parity / UDP / Direct Dial و تله‌متری زنده از سوکت <code>EZTUNNEL_CONTROL</code>.</td>
             </tr>
             <tr>
-              <td><span class="badge badge-iran">#5</span></td>
-              <td><strong>IP6GRE</strong></td>
-              <td>کرنل بومی IPv6 (<code>6to6</code> و <code>6to4</code>)</td>
-              <td><strong>لایه ۳ کرنل بدون سربار روی IPv6.</strong> دور زدن شلوغی شبکه IPv4 با صف <code>txqueuelen 10000</code>، محدودکننده هوشمند CAKE و آی‌پی‌های مجازی.</td>
+              <td><span class="badge badge-cyan">#5</span></td>
+              <td><strong>WatTunnel (v4.6.4)</strong></td>
+              <td><code>TCP</code>، <code>TLS</code>، <code>WSS</code>، <code>UDP-DNS</code>، <code>UDP-HOP</code>، <code>ICMP</code>، <code>H2</code>، <code>gRPC</code>، <code>PTCP</code>، <code>SPRAY</code>، <code>ICMP+TCP Bond</code> (+ معکوس)</td>
+              <td><strong>رله ۱۶ ترنسپورته با تله‌متری بومی <code>/stats</code>.</strong> پشتیبانی کامل از Fake-SNI، ECH، Adaptive FEC، Bond Mode و حالت معکوس با سینک خودکار باندل استاتیک.</td>
             </tr>
             <tr>
               <td><span class="badge badge-iran">#6</span></td>
-              <td><strong>GRE</strong></td>
-              <td>کرنل بومی IPv4 (<code>4to4</code>)</td>
-              <td><strong>کمترین تاخیر و CPU روی لینک‌های تمیز دیتاسنتری.</strong> روتینگ خالص در کرنل (<code>mctun*</code>) همراه با فورواردینگ <code>iptables</code> و Virtual IP.</td>
+              <td><strong>GRE یکپارچه (IPv4 / 6to4 / IPv6)</strong></td>
+              <td>کرنل بومی لایه ۳ (<code>4to4</code>، <code>6to4</code>، <code>6to6</code>) و <code>IPIP</code></td>
+              <td><strong>روتینگ کرنل با کمترین تاخیر و CPU.</strong> یکپارچه‌سازی GRE و IP6GRE در یک انتخابگر (سازگاری ۱۰۰٪ با تانل‌های <code>ip6gre</code> قبلی) همراه با <code>txqueuelen 10000</code>، CAKE و Virtual IP.</td>
             </tr>
             <tr>
               <td><span class="badge badge-purple">#7</span></td>
