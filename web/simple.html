@@ -128,6 +128,60 @@ body.light {
   align-items: center;
   gap: 5px;
 }
+.wa-flag-svg {
+  width: 18px;
+  height: 12px;
+  border-radius: 2.5px;
+  display: inline-block;
+  vertical-align: middle;
+  flex-shrink: 0;
+  box-shadow: 0 0 0 1px rgba(128, 128, 128, 0.22);
+}
+.wa-cc-tag {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 20px;
+  height: 14px;
+  padding: 0 3px;
+  border-radius: 3px;
+  font-size: .58rem;
+  font-weight: 800;
+  font-family: var(--ff-m);
+  background: var(--surface2);
+  border: 1px solid var(--border);
+  color: var(--muted);
+  flex-shrink: 0;
+}
+#srv-filter-chips {
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+  padding-bottom: 2px;
+}
+#srv-filter-chips::-webkit-scrollbar { display: none; }
+#srv-filter-chips .wa-chip {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+.wa-chip-cnt {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  border-radius: 999px;
+  font-size: .62rem;
+  font-weight: 800;
+  font-family: var(--ff-m);
+  background: color-mix(in srgb, var(--text) 10%, transparent);
+  color: inherit;
+}
+.wa-chip.active .wa-chip-cnt {
+  background: color-mix(in srgb, var(--accent) 24%, transparent);
+}
 .wa-srv-list {
   background: var(--surface);
   border: 1px solid var(--border);
@@ -864,8 +918,6 @@ body.light .wa-err-box { color: #be123c; background: rgba(225, 29, 72, 0.1); }
       </div>
       <div class="wa-chips" id="srv-filter-chips">
         <button type="button" class="wa-chip active" data-sf="all" onclick="waSetSrvFilter('all')" data-i="f_all">همه</button>
-        <button type="button" class="wa-chip" data-sf="iran" onclick="waSetSrvFilter('iran')"><span class="wa-vi" aria-hidden="true" style="width:14px;height:14px;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg></span><span data-i="f_iran">ایران</span></button>
-        <button type="button" class="wa-chip" data-sf="foreign" onclick="waSetSrvFilter('foreign')"><span class="wa-vi" aria-hidden="true" style="width:14px;height:14px;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10Z"/></svg></span><span data-i="f_for">خارج</span></button>
       </div>
       <div class="wa-field"><input id="srv-search" class="wa-inp" data-ph="ph_srv_search" placeholder="جستجوی نام یا IP سرور..." oninput="waRenderServers()"></div>
       <div id="srv-list"></div>
@@ -876,7 +928,7 @@ body.light .wa-err-box { color: #be123c; background: rgba(225, 29, 72, 0.1); }
       <div class="wa-sec-bar">
         <div class="wa-sec-title" data-i="t_tunnels">تانل‌ها</div>
         <div class="wa-row">
-          <button type="button" class="wa-btn sm" onclick="waRefreshTunnelPings()">↻ <span data-i="btn_ping">تست پینگ</span></button>
+          <button type="button" class="wa-btn sm" onclick="waRefreshTunnelPings()"><span class="wa-vi" aria-hidden="true" style="width:13px;height:13px;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg></span><span data-i="btn_ping">تست پینگ</span></button>
           <button type="button" class="wa-btn pri sm" onclick="waOpenTunnelModal()">+ <span data-i="add_tun_short">تانل جدید</span></button>
         </div>
       </div>
@@ -1782,9 +1834,30 @@ function waIco(name, sz) {
 }
 
 function ccFlag(cc) {
-  const s = String(cc || '').trim().toUpperCase();
-  if (!/^[A-Z]{2}$/.test(s)) return waIco('globe', 14);
-  return String.fromCodePoint(0x1F1E6 + (s.charCodeAt(0) - 65), 0x1F1E6 + (s.charCodeAt(1) - 65));
+  const c = String(cc || '').trim().toUpperCase();
+  const S = b => `<svg class="wa-flag-svg" viewBox="0 0 30 20" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">${b}</svg>`;
+  const m = {
+    IR: S('<rect width="30" height="6.67" fill="#239f40"/><rect y="6.67" width="30" height="6.67" fill="#fff"/><rect y="13.33" width="30" height="6.67" fill="#da0000"/><circle cx="15" cy="10" r="2.2" fill="#da0000"/>'),
+    DE: S('<rect width="30" height="6.67" fill="#111"/><rect y="6.67" width="30" height="6.67" fill="#dd0000"/><rect y="13.33" width="30" height="6.67" fill="#ffce00"/>'),
+    NL: S('<rect width="30" height="6.67" fill="#ae1c28"/><rect y="6.67" width="30" height="6.67" fill="#fff"/><rect y="13.33" width="30" height="6.67" fill="#21468b"/>'),
+    FR: S('<rect width="10" height="20" fill="#002395"/><rect x="10" width="10" height="20" fill="#fff"/><rect x="20" width="10" height="20" fill="#ed2939"/>'),
+    US: S('<rect width="30" height="20" fill="#fff"/><rect width="30" height="2.2" fill="#b22234"/><rect y="4.4" width="30" height="2.2" fill="#b22234"/><rect y="8.8" width="30" height="2.2" fill="#b22234"/><rect y="13.2" width="30" height="2.2" fill="#b22234"/><rect y="17.6" width="30" height="2.4" fill="#b22234"/><rect width="13" height="11" fill="#3c3b6e"/>'),
+    GB: S('<rect width="30" height="20" fill="#012169"/><path d="M0 0L30 20M30 0L0 20" stroke="#fff" stroke-width="3.5"/><path d="M0 0L30 20M30 0L0 20" stroke="#c8102e" stroke-width="1.8"/><path d="M15 0V20M0 10H30" stroke="#fff" stroke-width="5"/><path d="M15 0V20M0 10H30" stroke="#c8102e" stroke-width="3"/>'),
+    TR: S('<rect width="30" height="20" fill="#e30a17"/><circle cx="12" cy="10" r="5" fill="#fff"/><circle cx="13.5" cy="10" r="4" fill="#e30a17"/><circle cx="18" cy="10" r="1.5" fill="#fff"/>'),
+    FI: S('<rect width="30" height="20" fill="#fff"/><rect x="8" width="5" height="20" fill="#003580"/><rect y="7.5" width="30" height="5" fill="#003580"/>'),
+    SE: S('<rect width="30" height="20" fill="#006aa7"/><rect x="8" width="4.5" height="20" fill="#fecc00"/><rect y="7.8" width="30" height="4.5" fill="#fecc00"/>'),
+    AE: S('<rect x="8" width="22" height="6.67" fill="#00732f"/><rect x="8" y="6.67" width="22" height="6.67" fill="#fff"/><rect x="8" y="13.33" width="22" height="6.67" fill="#111"/><rect width="8" height="20" fill="#ff0000"/>'),
+    RU: S('<rect width="30" height="6.67" fill="#fff"/><rect y="6.67" width="30" height="6.67" fill="#0039a6"/><rect y="13.33" width="30" height="6.67" fill="#d52b1e"/>'),
+    AT: S('<rect width="30" height="6.67" fill="#ed2939"/><rect y="6.67" width="30" height="6.67" fill="#fff"/><rect y="13.33" width="30" height="6.67" fill="#ed2939"/>'),
+    CH: S('<rect width="30" height="20" fill="#d52b1e"/><rect x="12.5" y="4" width="5" height="12" fill="#fff"/><rect x="9" y="7.5" width="12" height="5" fill="#fff"/>'),
+    PL: S('<rect width="30" height="10" fill="#fff"/><rect y="10" width="30" height="10" fill="#dc143c"/>'),
+    CA: S('<rect width="7.5" height="20" fill="#ff0000"/><rect x="7.5" width="15" height="20" fill="#fff"/><rect x="22.5" width="7.5" height="20" fill="#ff0000"/><circle cx="15" cy="10" r="3" fill="#ff0000"/>'),
+    JP: S('<rect width="30" height="20" fill="#fff"/><circle cx="15" cy="10" r="5.5" fill="#bc002d"/>'),
+    SG: S('<rect width="30" height="10" fill="#ef3340"/><rect y="10" width="30" height="10" fill="#fff"/><circle cx="7" cy="5" r="3" fill="#fff"/><circle cx="8.2" cy="5" r="2.6" fill="#ef3340"/>')
+  };
+  if (m[c]) return m[c];
+  if (/^[A-Z]{2}$/.test(c)) return `<span class="wa-cc-tag">${esc(c)}</span>`;
+  return waIco('globe', 14);
 }
 function fmtBytes(b) {
   b = Number(b || 0);
@@ -1825,7 +1898,7 @@ let TUN_PINGS = {};
 let MONITORS = [];
 let OB_CFG = { enabled: false, mode: 'single', nodes: [], subs: [] };
 let OB_RUN = false;
-let HEALER_CFG = { enabled: true, msmart_auto_switch: true, auto_rotate_port: true, port_rotate_minutes: 60, telegram_alert: true, fail_threshold: 2, cooldown_sec: 180, disabled_ids: [], rotate_disabled_ids: [] };
+let HEALER_CFG = { enabled: false, msmart_auto_switch: false, auto_rotate_port: false, port_rotate_minutes: 60, telegram_alert: true, fail_threshold: 3, cooldown_sec: 1800, disabled_ids: [], rotate_disabled_ids: [] };
 let _timers = [];
 let _benchPoll = null;
 let _smartPoll = null;
@@ -2332,9 +2405,68 @@ function waRenderOverviewTunnels() {
 }
 
 /* ── Servers ── */
+function waSrvCountryCode(s) {
+  const cc = String((s && s.country_code) || '').trim().toUpperCase();
+  if (cc && cc !== 'UNKNOWN') return cc;
+  if (s && s.role === 'iran') return 'IR';
+  return 'OTHER';
+}
+function waSrvCountryName(cc, rawName) {
+  if (cc === 'IR') return lang === 'fa' ? 'ایران' : 'Iran';
+  if (cc === 'OTHER') return lang === 'fa' ? 'سایر' : 'Other';
+  if (rawName && String(rawName).trim()) return String(rawName).trim();
+  const names = {
+    DE: lang === 'fa' ? 'آلمان' : 'Germany',
+    NL: lang === 'fa' ? 'هلند' : 'Netherlands',
+    US: lang === 'fa' ? 'آمریکا' : 'USA',
+    TR: lang === 'fa' ? 'ترکیه' : 'Turkey',
+    SE: lang === 'fa' ? 'سوئد' : 'Sweden',
+    FI: lang === 'fa' ? 'فنلاند' : 'Finland',
+    FR: lang === 'fa' ? 'فرانسه' : 'France',
+    GB: lang === 'fa' ? 'انگلستان' : 'UK',
+    AE: lang === 'fa' ? 'امارات' : 'UAE',
+    AT: lang === 'fa' ? 'اتریش' : 'Austria',
+    CH: lang === 'fa' ? 'سوئیس' : 'Switzerland',
+    PL: lang === 'fa' ? 'لهستان' : 'Poland',
+    CA: lang === 'fa' ? 'کانادا' : 'Canada',
+    JP: lang === 'fa' ? 'ژاپن' : 'Japan',
+    SG: lang === 'fa' ? 'سنگاپور' : 'Singapore',
+    RU: lang === 'fa' ? 'روسیه' : 'Russia'
+  };
+  return names[cc] || cc;
+}
+function waRenderSrvCountryChips() {
+  const box = $('srv-filter-chips');
+  if (!box) return;
+  const map = new Map();
+  SERVERS.forEach(s => {
+    const cc = waSrvCountryCode(s);
+    const cur = map.get(cc) || { cc, name: waSrvCountryName(cc, s.country), count: 0 };
+    cur.count++;
+    map.set(cc, cur);
+  });
+  const countries = Array.from(map.values()).sort((a, b) => {
+    if (a.cc === 'IR') return -1;
+    if (b.cc === 'IR') return 1;
+    if (a.cc === 'OTHER') return 1;
+    if (b.cc === 'OTHER') return -1;
+    return String(a.name).localeCompare(String(b.name), undefined, { sensitivity: 'base' });
+  });
+  if (srvFilter !== 'all' && !map.has(srvFilter)) {
+    srvFilter = 'all';
+  }
+  const allLbl = lang === 'fa' ? 'همه' : 'All';
+  let html = `<button type="button" class="wa-chip ${srvFilter === 'all' ? 'active' : ''}" data-sf="all" onclick="waSetSrvFilter('all')">${waIco('globe',13)}<span>${allLbl}</span><span class="wa-chip-cnt">${SERVERS.length}</span></button>`;
+  html += countries.map(c => {
+    const act = srvFilter === c.cc ? 'active' : '';
+    const ico = c.cc === 'OTHER' ? waIco('globe', 13) : ccFlag(c.cc);
+    return `<button type="button" class="wa-chip ${act}" data-sf="${esc(c.cc)}" onclick="waSetSrvFilter(this.dataset.sf)">${ico}<span>${esc(c.name)}</span><span class="wa-chip-cnt">${c.count}</span></button>`;
+  }).join('');
+  box.innerHTML = html;
+}
 function waSetSrvFilter(f) {
-  srvFilter = f;
-  document.querySelectorAll('#srv-filter-chips .wa-chip').forEach(c => c.classList.toggle('active', c.getAttribute('data-sf') === f));
+  srvFilter = f || 'all';
+  waRenderSrvCountryChips();
   waRenderServers();
 }
 let _waSrvBusy = false;
@@ -2348,6 +2480,7 @@ async function waLoadServers() {
     const onCnt = SERVERS.filter(s => s.status === 'online').length;
     if ($('ov-srv-val')) $('ov-srv-val').textContent = `${onCnt} / ${SERVERS.length}`;
     if ($('bt-cnt-srv')) $('bt-cnt-srv').textContent = String(SERVERS.length);
+    waRenderSrvCountryChips();
     waRenderServers();
   } finally {
     _waSrvBusy = false;
@@ -2362,12 +2495,13 @@ function waToggleSrvRow(id) {
   if (el) el.classList.toggle('open', _waOpenSrvRows.has(k));
 }
 function waRenderServers() {
+  waRenderSrvCountryChips();
   const box = $('srv-list');
   if (!box) return;
   const q = ($('srv-search') ? $('srv-search').value : '').trim().toLowerCase();
   const list = SERVERS.filter(s => {
-    if (srvFilter !== 'all' && s.role !== srvFilter) return false;
-    if (q && !(`${s.name} ${s.host} ${s.ipv4} ${s.country}`).toLowerCase().includes(q)) return false;
+    if (srvFilter !== 'all' && waSrvCountryCode(s) !== srvFilter) return false;
+    if (q && !(`${s.name} ${s.host} ${s.ipv4} ${s.country} ${s.country_code}`).toLowerCase().includes(q)) return false;
     return true;
   });
   if (!list.length) {
@@ -2378,14 +2512,12 @@ function waRenderServers() {
   const rowsHtml = list.map(s => {
     const on = s.status === 'online';
     const ip = s.ipv4 || s.host || '';
+    const cc = waSrvCountryCode(s);
     const stripe = s.role === 'iran' ? '#10b981' : '#38bdf8';
     const isOpen = _waOpenSrvRows.has(String(s.id));
     const linked = (typeof TUNNELS !== 'undefined' && Array.isArray(TUNNELS))
       ? TUNNELS.filter(t => t && t.status !== 'deleted' && (+t.iran_server_id === +s.id || +t.foreign_server_id === +s.id))
       : [];
-    const tunBadge = linked.length
-      ? `<span class="wa-pill mono" style="padding:1px 6px; font-size:.62rem;">${waIco('link',10)}${linked.length}</span>`
-      : '';
     const tunsHtml = linked.length
       ? `<div class="wa-srv-tuns">` +
         linked.map(t => {
@@ -2406,12 +2538,11 @@ function waRenderServers() {
       <div class="wa-srv-main" onclick="waToggleSrvRow(${s.id})">
         <div class="wa-srv-left">
           <span class="wa-dot ${on ? 'on' : 'off'}"></span>
-          <span style="flex-shrink:0;">${ccFlag(s.country_code)}</span>
+          <span style="flex-shrink:0;display:inline-flex;align-items:center;">${ccFlag(cc)}</span>
           <div class="wa-srv-info">
             <div class="wa-srv-top">
               <span class="wa-srv-name">${esc(s.name)}</span>
               <span class="wa-pill ${s.role === 'iran' ? 'ok' : 'sky'}" style="padding:1px 6px; font-size:.62rem;">${s.role === 'iran' ? (lang === 'fa' ? 'ایران' : 'IR') : (lang === 'fa' ? 'خارج' : 'FR')}</span>
-              ${tunBadge}
             </div>
             <div class="wa-srv-sub mono">${esc(ip)} · CPU ${esc(s.cpu || '0%')} · RAM ${esc(s.ram || '0%')}</div>
           </div>
@@ -2423,7 +2554,7 @@ function waRenderServers() {
       </div>
       <div class="wa-srv-exp">
         <div class="wa-between" style="font-size:.71rem; color:var(--muted); margin-bottom:7px;">
-          <span class="mono" style="cursor:pointer;" data-val="${esc(ip)}" onclick="copyText(this.dataset.val,'IP')">${waIco('copy',11)} ${esc(ip)}:${s.port || 22}</span>
+          <span class="mono" style="cursor:pointer; display:inline-flex; align-items:center; gap:4px;" data-val="${esc(ip)}" onclick="copyText(this.dataset.val,'IP')">${waIco('copy',11)}<span>${esc(ip)}:${s.port || 22}</span></span>
           <span class="mono">CPU ${esc(s.cpu || '0%')} · RAM ${esc(s.ram || '0%')}</span>
         </div>
         ${tunsHtml}
@@ -2631,13 +2762,13 @@ function waEngColor(eng) {
   const map = { backhaul: '#fb923c', rathole: '#f43f5e', wattun: '#14b8a6', eztunnel: '#6366f1', paqet: '#facc15', gre: '#38bdf8', ip6gre: '#22d3ee', vxlan: '#ec4899', wireguard: '#10b981' };
   return map[e] || '#38bdf8';
 }
-const _waOpenTunTools = new Set();
-function waToggleTunTools(id) {
+const _waOpenTunRows = new Set();
+function waToggleTunRow(id) {
   const k = String(id);
-  if (_waOpenTunTools.has(k)) _waOpenTunTools.delete(k);
-  else _waOpenTunTools.add(k);
-  const el = $('tun-tools-' + id);
-  if (el) el.classList.toggle('hidden', !_waOpenTunTools.has(k));
+  if (_waOpenTunRows.has(k)) _waOpenTunRows.delete(k);
+  else _waOpenTunRows.add(k);
+  const el = $('tun-row-' + id);
+  if (el) el.classList.toggle('open', _waOpenTunRows.has(k));
 }
 function waPickTunEng(eng) {
   if ($('mt-eng')) $('mt-eng').value = eng;
@@ -2660,54 +2791,64 @@ function waRenderTunnels() {
   const lblStart = lang === 'fa' ? 'شروع' : 'Start';
   const lblLogs = lang === 'fa' ? 'لاگ‌ها' : 'Logs';
   const lblPorts = lang === 'fa' ? 'پورت‌ها:' : 'Ports:';
-  box.innerHTML = list.map(t => {
+  const rowsHtml = list.map(t => {
     const eng = String(t.engine || 'backhaul').toLowerCase();
     const tr = String(t.transport || '').split('@')[0];
     const lp = TUN_PINGS[String(t.id)] || null;
     const conn = lp ? !!lp.connected : (t.status === 'active');
-    const ping = lp && lp.ping_ms ? lp.ping_ms : '---';
+    const ping = lp && lp.ping_ms ? lp.ping_ms : (t.status === 'active' ? '---' : (lang === 'fa' ? 'متوقف' : 'OFF'));
     const traf = lp && (lp.rx_total || lp.tx_total) ? `↓${lp.rx_total || '0B'} ↑${lp.tx_total || '0B'}` : '';
     let isSmart = false;
     try { const ex = t.extra_json ? JSON.parse(t.extra_json) : null; isSmart = !!(ex && ex.smart_tunnel); } catch (e) {}
     const stText = t.status === 'active'
       ? (conn ? (lang === 'fa' ? 'متصل' : 'CONNECTED') : (lang === 'fa' ? 'قطع' : 'DOWN'))
       : (lang === 'fa' ? 'متوقف' : 'STOPPED');
-    return `<div class="wa-item-card stripe" style="--stripe:${waEngColor(eng)}">
-      <div class="wa-between" style="margin-bottom:6px;">
-        <div class="wa-row" style="gap:6px;">
+    const isOpen = _waOpenTunRows.has(String(t.id));
+    const routeTxt = `${t.iran_name || ('#' + t.iran_server_id)} ⇄ ${t.foreign_name || ('#' + t.foreign_server_id)}`;
+    const engLbl = eng.toUpperCase() + (tr && tr !== 'raw' ? ':' + tr.toUpperCase() : '');
+    const pingCls = (t.status === 'active' && conn) ? 'ok' : (t.status === 'active' ? 'warn' : 'bad');
+    return `<div class="wa-srv-row ${isOpen ? 'open' : ''}" id="tun-row-${t.id}" style="--stripe:${waEngColor(eng)}">
+      <div class="wa-srv-main" onclick="waToggleTunRow(${t.id})">
+        <div class="wa-srv-left">
           <span class="wa-dot ${t.status === 'active' ? (conn ? 'on' : 'warn') : 'off'}"></span>
-          <strong style="font-size:.88rem;">${esc(t.name)}</strong>
-          <span class="wa-pill eng-${esc(eng)} mono">${esc(eng.toUpperCase())}${tr && tr !== 'raw' ? ':' + esc(tr.toUpperCase()) : ''}</span>
-          ${isSmart ? `<span class="wa-pill sky">${waIco('sparkle',11)} SMART</span>` : ''}
+          <div class="wa-srv-info">
+            <div class="wa-srv-top">
+              <span class="wa-srv-name">${esc(t.name)}</span>
+              <span class="wa-pill eng-${esc(eng)} mono" style="padding:1px 6px; font-size:.61rem;">${esc(engLbl)}</span>
+              ${isSmart ? `<span class="wa-pill sky" style="padding:1px 5px; font-size:.60rem;">${waIco('sparkle',10)}</span>` : ''}
+            </div>
+            <div class="wa-srv-sub">${esc(routeTxt)}${traf ? ' · <span class="mono">' + esc(traf) + '</span>' : ''}</div>
+          </div>
         </div>
-        <span class="wa-pill ${conn && t.status === 'active' ? 'ok' : 'bad'} mono">${stText}</span>
+        <div class="wa-srv-right">
+          <span class="wa-pill ${pingCls} mono" style="padding:2px 7px; font-size:.67rem;">${esc(ping)}</span>
+          <span class="wa-srv-chev">${waIco('chevDown',14)}</span>
+        </div>
       </div>
-      <div class="wa-between" style="font-size:.73rem; color:var(--muted); margin-bottom:6px;">
-        <span>${esc(t.iran_name || ('#' + t.iran_server_id))} ⇄ ${esc(t.foreign_name || ('#' + t.foreign_server_id))}</span>
-        <span class="wa-row mono" style="gap:3px; color:var(--accent);">${waIco('bolt',12)}<span>${esc(ping)}</span></span>
-      </div>
-      <div class="wa-between" style="font-size:.71rem; color:var(--muted); margin-bottom:9px;">
-        <span class="mono">${lblPorts} ${esc(t.ports || '—')}</span>
-        <span class="mono">${esc(traf)}</span>
-      </div>
-      <div class="wa-row" style="gap:6px;">
-        <button type="button" class="wa-btn sm ok" onclick="waTunAct(${t.id},'restart')">${waIco('refresh',13)} ${lblRest}</button>
-        <button type="button" class="wa-btn sm ${t.status === 'active' ? 'warn' : 'pri'}" onclick="waTunAct(${t.id},'${t.status === 'active' ? 'stop' : 'start'}')">${t.status === 'active' ? waIco('stop',12) + ' ' + lblStop : waIco('play',12) + ' ' + lblStart}</button>
-        <button type="button" class="wa-btn sm pri" onclick="waOpenTunnelModal(${t.id})">${waIco('edit',13)} ${lang === 'fa' ? 'ویرایش' : 'Edit'}</button>
-        <button type="button" class="wa-btn sm" onclick="waToggleTunTools(${t.id})" title="${lang === 'fa' ? 'ابزارهای بیشتر' : 'More Tools'}">${waIco('more',14)}</button>
-        <button type="button" class="wa-btn sm bad" data-tname="${esc(t.name)}" onclick="waDelTunnel(${t.id}, this.dataset.tname)">${waIco('x',13)}</button>
-      </div>
-      <div class="wa-tun-tools ${_waOpenTunTools.has(String(t.id)) ? '' : 'hidden'}" id="tun-tools-${t.id}">
-        <button type="button" class="wa-btn xs" data-tname="${esc(t.name)}" onclick="waTunLogs(${t.id}, this.dataset.tname)">${waIco('logs',12)} ${lblLogs}</button>
-        <button type="button" class="wa-btn xs" data-tname="${esc(t.name)}" onclick="waRebuildTunnel(${t.id}, this.dataset.tname)">${waIco('wrench',12)} ${lang === 'fa' ? 'بازسازی' : 'Rebuild'}</button>
-        <button type="button" class="wa-btn xs" onclick="waTunSpeedtest(${t.id})">${waIco('bolt',12)} ${lang === 'fa' ? 'تست سرعت' : 'Speed'}</button>
-        ${['backhaul', 'rathole', 'wattun', 'eztunnel', 'paqet', 'vxlan', 'wireguard'].includes(eng) ? `<button type="button" class="wa-btn xs" onclick="waRotateTunPort(${t.id})">${waIco('shuffle',12)} ${lang === 'fa' ? 'تغییر پورت' : 'Rotate'}</button>` : ''}
-        <button type="button" class="wa-btn xs" onclick="waTunPMTU(${t.id})">${waIco('ruler',12)} MTU</button>
-        <button type="button" class="wa-btn xs" onclick="waResetTunTraffic(${t.id})">${waIco('reset',12)} ${lang === 'fa' ? 'ریست ترافیک' : 'Reset'}</button>
-        <button type="button" class="wa-btn xs" onclick="waShowTunnelInfo(${t.id})">${waIco('info',12)} ${lang === 'fa' ? 'جزئیات' : 'Info'}</button>
+      <div class="wa-srv-exp">
+        <div class="wa-between" style="font-size:.71rem; color:var(--muted); margin-bottom:8px; gap:6px; flex-wrap:wrap;">
+          <span class="mono">${lblPorts} ${esc(t.ports || '—')}</span>
+          <span class="wa-pill ${conn && t.status === 'active' ? 'ok' : 'bad'} mono" style="padding:1px 7px; font-size:.63rem;">${stText}${traf ? ' · ' + esc(traf) : ''}</span>
+        </div>
+        <div class="wa-row" style="gap:6px;">
+          <button type="button" class="wa-btn sm ok" style="flex:1;" onclick="waTunAct(${t.id},'restart')">${waIco('refresh',13)} ${lblRest}</button>
+          <button type="button" class="wa-btn sm ${t.status === 'active' ? 'warn' : 'pri'}" style="flex:1;" onclick="waTunAct(${t.id},'${t.status === 'active' ? 'stop' : 'start'}')">${t.status === 'active' ? waIco('stop',12) + ' ' + lblStop : waIco('play',12) + ' ' + lblStart}</button>
+          <button type="button" class="wa-btn sm pri" style="flex:1;" onclick="waOpenTunnelModal(${t.id})">${waIco('edit',13)} ${lang === 'fa' ? 'ویرایش' : 'Edit'}</button>
+          <button type="button" class="wa-btn sm bad" data-tname="${esc(t.name)}" onclick="waDelTunnel(${t.id}, this.dataset.tname)">${waIco('x',13)}</button>
+        </div>
+        <div class="wa-tun-tools">
+          <button type="button" class="wa-btn xs" data-tname="${esc(t.name)}" onclick="waTunLogs(${t.id}, this.dataset.tname)">${waIco('logs',12)} ${lblLogs}</button>
+          <button type="button" class="wa-btn xs" data-tname="${esc(t.name)}" onclick="waRebuildTunnel(${t.id}, this.dataset.tname)">${waIco('wrench',12)} ${lang === 'fa' ? 'بازسازی' : 'Rebuild'}</button>
+          <button type="button" class="wa-btn xs" onclick="waTunSpeedtest(${t.id})">${waIco('bolt',12)} ${lang === 'fa' ? 'تست سرعت' : 'Speed'}</button>
+          ${['backhaul', 'rathole', 'wattun', 'eztunnel', 'paqet', 'vxlan', 'wireguard'].includes(eng) ? `<button type="button" class="wa-btn xs" onclick="waRotateTunPort(${t.id})">${waIco('shuffle',12)} ${lang === 'fa' ? 'تغییر پورت' : 'Rotate'}</button>` : ''}
+          <button type="button" class="wa-btn xs" onclick="waTunPMTU(${t.id})">${waIco('ruler',12)} MTU</button>
+          <button type="button" class="wa-btn xs" onclick="waResetTunTraffic(${t.id})">${waIco('reset',12)} ${lang === 'fa' ? 'ریست ترافیک' : 'Reset'}</button>
+          <button type="button" class="wa-btn xs" onclick="waShowTunnelInfo(${t.id})">${waIco('info',12)} ${lang === 'fa' ? 'جزئیات' : 'Info'}</button>
+        </div>
       </div>
     </div>`;
   }).join('');
+  box.innerHTML = `<div class="wa-srv-list">${rowsHtml}</div>`;
 }
 function waSetTunCreateMode(mode) {
   tunCreateMode = ['smart', 'multihop'].includes(mode) ? mode : 'manual';
@@ -3838,8 +3979,8 @@ async function waLoadHealer() {
     $('whl-rotm').disabled = ($('whl-rot') ? !$('whl-rot').checked : false);
   }
   $('whl-tg').checked = !!HEALER_CFG.telegram_alert;
-  $('whl-th').value = String(HEALER_CFG.fail_threshold || 2);
-  $('whl-cd').value = String(HEALER_CFG.cooldown_sec || 180);
+  $('whl-th').value = String(HEALER_CFG.fail_threshold || 3);
+  $('whl-cd').value = String(HEALER_CFG.cooldown_sec || 1800);
   const evs = r.events || [];
   $('whl-events').innerHTML = evs.length
     ? evs.slice(0, 12).map(e => `<div style="padding:6px 0; border-bottom:1px solid var(--border);"><span class="wa-dot ${e.ok ? 'on' : 'off'}" style="display:inline-block;margin-inline-end:6px;"></span><b>${esc(e.tunnel_name)}</b> (${esc(e.engine)}) — ${esc(e.detail || e.reason)}</div>`).join('')
@@ -3851,8 +3992,8 @@ async function waSaveHealer() {
   HEALER_CFG.auto_rotate_port = $('whl-rot') ? !!$('whl-rot').checked : true;
   HEALER_CFG.port_rotate_minutes = parseInt(($('whl-rotm') && $('whl-rotm').value) || '60', 10) || 60;
   HEALER_CFG.telegram_alert = $('whl-tg').checked;
-  HEALER_CFG.fail_threshold = parseInt($('whl-th').value || '2', 10);
-  HEALER_CFG.cooldown_sec = parseInt($('whl-cd').value || '180', 10);
+  HEALER_CFG.fail_threshold = parseInt($('whl-th').value || '3', 10);
+  HEALER_CFG.cooldown_sec = parseInt($('whl-cd').value || '1800', 10);
   const r = await api('api/tunnels/healer', 'POST', HEALER_CFG);
   if (r && r.ok) toast(lang === 'fa' ? 'تنظیمات هیلر ذخیره شد' : 'Healer saved'); else toast((r && r.error) || (lang === 'fa' ? 'خطا' : 'Failed'), true);
 }

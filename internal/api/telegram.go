@@ -146,6 +146,7 @@ type tgRuntime struct {
 	lastMenuMsgID  map[int64]int64
 	pendingRestore map[int64]string // chatID -> temp zip path
 	srvPrevStatus  map[int64]string
+	srvAlertedDown map[int64]bool
 	alertCooldown  map[string]time.Time
 	cbTokens       map[string]string
 	cbRev          map[string]string
@@ -160,6 +161,7 @@ func newTgRuntime() *tgRuntime {
 		lastMenuMsgID:  map[int64]int64{},
 		pendingRestore: map[int64]string{},
 		srvPrevStatus:  map[int64]string{},
+		srvAlertedDown: map[int64]bool{},
 		alertCooldown:  map[string]time.Time{},
 		cbTokens:       map[string]string{},
 		cbRev:          map[string]string{},
@@ -1375,11 +1377,18 @@ func (h *Handler) StartTelegramBot() {
 				srvs, _ := h.store.ListServers()
 				for _, s := range srvs {
 					h.tg().mu.Lock()
+					if h.tg().srvAlertedDown == nil {
+						h.tg().srvAlertedDown = map[int64]bool{}
+					}
 					prev := h.tg().srvPrevStatus[s.ID]
 					h.tg().srvPrevStatus[s.ID] = s.Status
+					wasAlerted := h.tg().srvAlertedDown[s.ID]
 					h.tg().mu.Unlock()
 
-					if prev == "online" && s.Status == "offline" && h.canSendAlert(fmt.Sprintf("srv-down-%d", s.ID)) {
+					if prev == "online" && s.Status == "offline" && h.canSendAlertWithTTL(fmt.Sprintf("srv-down-%d", s.ID), 30*time.Minute) {
+						h.tg().mu.Lock()
+						h.tg().srvAlertedDown[s.ID] = true
+						h.tg().mu.Unlock()
 						kb := [][]map[string]string{{
 							tgBtn(tgT(cfg, "↻ تست اتصال", "↻ Probe"), fmt.Sprintf("mc:srv:probe:%d", s.ID)),
 							tgBtn(tgT(cfg, "▪ مشاهده سرور", "▪ View Server"), fmt.Sprintf("mc:srv:view:%d", s.ID)),
@@ -1388,26 +1397,22 @@ func (h *Handler) StartTelegramBot() {
 							fmt.Sprintf("○ <b>%s:</b> %s (<code>%s</code>)\nError: <code>%s</code>",
 								tgT(cfg, "سرور آفلاین شد", "Server OFFLINE"), tgEsc(s.Name), tgEsc(s.Host), tgEsc(s.LastError)),
 							kb)
-					} else if prev == "offline" && s.Status == "online" && h.canSendAlert(fmt.Sprintf("srv-up-%d", s.ID)) {
+					} else if prev == "offline" && s.Status == "online" && wasAlerted {
+						h.tg().mu.Lock()
+						delete(h.tg().srvAlertedDown, s.ID)
+						h.tg().mu.Unlock()
 						_ = h.tgSendMessage(cfg.BotToken, adminChat,
 							fmt.Sprintf("● <b>%s:</b> %s (<code>%s</code>)",
 								tgT(cfg, "سرور آنلاین شد", "Server RECOVERED"), tgEsc(s.Name), tgEsc(s.Host)),
 							nil)
 					}
 				}
-				st := sysinfo.Collect()
-				if (st.CPUPercent >= 90 || st.RAMPercent >= 90 || st.DiskPercent >= 90) && h.canSendAlert("master-res") {
-					_ = h.tgSendMessage(cfg.BotToken, adminChat,
-						fmt.Sprintf("! <b>%s</b>\n▪ CPU: <b>%.1f%%</b> | RAM: <b>%.1f%%</b> | Disk: <b>%.1f%%</b>",
-							tgT(cfg, "هشدار مصرف بالای سرور مستر", "Master High Resource Alert"),
-							st.CPUPercent, st.RAMPercent, st.DiskPercent), nil)
-				}
 			}
 
 			if cfg.AlertTunnels {
 				tuns, _ := h.store.ListTunnels()
 				for _, t := range tuns {
-					if t.Status == "error" && h.canSendAlert(fmt.Sprintf("tun-err-%d", t.ID)) {
+					if t.Status == "error" && h.canSendAlertWithTTL(fmt.Sprintf("tun-err-%d", t.ID), 60*time.Minute) {
 						kb := [][]map[string]string{{
 							tgBtn(tgT(cfg, "↻ ریستارت تانل", "↻ Restart Tunnel"), fmt.Sprintf("mc:tun:act:%d:restart", t.ID)),
 							tgBtn(tgT(cfg, "≡ لاگ‌ها", "≡ Logs"), fmt.Sprintf("mc:tun:act:%d:logs", t.ID)),

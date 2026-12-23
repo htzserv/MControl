@@ -456,7 +456,11 @@ func (h *Handler) runMonitorProbe(m *db.Monitor) probeOutcome {
 			if strings.Contains(m.Target, ":") {
 				flag = "-6"
 			}
-			cmd = fmt.Sprintf(`ping %s -c 1 -W %d -- %s 2>&1`, flag, timeoutSec, sshclient.ShQuote(m.Target))
+			pingWait := timeoutSec
+			if pingWait > 2 {
+				pingWait = 2
+			}
+			cmd = fmt.Sprintf(`ping %s -c 3 -W %d -- %s 2>&1`, flag, pingWait, sshclient.ShQuote(m.Target))
 		case "tcp":
 			host, port, err := net.SplitHostPort(m.Target)
 			if err != nil || strings.HasPrefix(host, "-") || !safeMonitorHostRe.MatchString(host) || !safeMonitorPort(port) {
@@ -486,7 +490,7 @@ func (h *Handler) runMonitorProbe(m *db.Monitor) probeOutcome {
 		if srv.AuthMode == "peer" {
 			viaTag = srv.Name + " [Agent]"
 		}
-		res := h.runOnServer(srv, cmd, timeout+6*time.Second)
+		res := h.runOnServer(srv, cmd, timeout+8*time.Second)
 		elapsed := int(time.Since(start).Milliseconds())
 		out.LatencyMs = elapsed
 		if res.Err != nil && strings.TrimSpace(res.Output) == "" {
@@ -591,8 +595,12 @@ func (h *Handler) runMonitorProbe(m *db.Monitor) probeOutcome {
 		if strings.Contains(m.Target, ":") {
 			flag = "-6"
 		}
-		pCtx, pCancel := context.WithTimeout(context.Background(), time.Duration(timeoutSec+3)*time.Second)
-		cmd := exec.CommandContext(pCtx, "ping", flag, "-c", "1", "-W", strconv.Itoa(timeoutSec), "--", m.Target)
+		pingWait := timeoutSec
+		if pingWait > 2 {
+			pingWait = 2
+		}
+		pCtx, pCancel := context.WithTimeout(context.Background(), time.Duration(pingWait*3+4)*time.Second)
+		cmd := exec.CommandContext(pCtx, "ping", flag, "-c", "3", "-W", strconv.Itoa(pingWait), "--", m.Target)
 		raw, err := cmd.CombinedOutput()
 		pCancel()
 		out.LatencyMs = int(time.Since(start).Milliseconds())
@@ -683,10 +691,35 @@ func (h *Handler) executeMonitorCheck(m *db.Monitor) {
 	beatStatus := "up"
 
 	if res.Up {
-		failStreak = 0
-		newStatus = "up"
+		if prevStatus == "down" {
+			h.monMu.Lock()
+			if h.monOKStreak == nil {
+				h.monOKStreak = map[int64]int{}
+			}
+			h.monOKStreak[m.ID]++
+			okCnt := h.monOKStreak[m.ID]
+			if okCnt >= 2 {
+				delete(h.monOKStreak, m.ID)
+			}
+			h.monMu.Unlock()
+			if okCnt >= 2 {
+				failStreak = 0
+				newStatus = "up"
+			} else {
+				newStatus = "down"
+			}
+		} else {
+			h.monMu.Lock()
+			delete(h.monOKStreak, m.ID)
+			h.monMu.Unlock()
+			failStreak = 0
+			newStatus = "up"
+		}
 		// Ping/latency sensitivity disabled: reachable monitors are always UP
 	} else {
+		h.monMu.Lock()
+		delete(h.monOKStreak, m.ID)
+		h.monMu.Unlock()
 		failStreak++
 		beatStatus = "down"
 		if failStreak >= m.Retries {
@@ -724,10 +757,11 @@ func (h *Handler) executeMonitorCheck(m *db.Monitor) {
 		h.monMu.Unlock()
 		_ = h.store.AddIncident(m.ID, m.Name, "down", res.Msg, 0)
 		msg := fmt.Sprintf("🔴 <b>%s — DOWN</b>", h.monitorTitleWithFlag(m))
-		_ = h.sendUptimeTelegram(msg)
+		uptimeAlertSent := h.sendUptimeTelegram(msg) == nil
 
-		// Alert-Only Mode (v1.0.8.4): never auto-restart linked tunnels on transient blips
-		if m.AutoHeal == "restart_tunnel" && m.LinkedTunnelID > 0 {
+		// Alert-Only Mode (v1.0.8.4): never auto-restart linked tunnels on transient blips.
+		// Avoid sending a duplicate Telegram alert if the dedicated Uptime bot already notified.
+		if !uptimeAlertSent && m.AutoHeal == "restart_tunnel" && m.LinkedTunnelID > 0 {
 			go h.autoHealLinkedTunnel(m.ID, m.Name, m.LinkedTunnelID)
 		}
 	} else if newStatus == "down" && prevStatus == "down" && m.RepeatAlertMin > 0 {
@@ -1196,6 +1230,7 @@ func (h *Handler) handleMonitorDelete(w http.ResponseWriter, r *http.Request) {
 	h.monMu.Lock()
 	delete(h.monDownLastAlert, id)
 	delete(h.monSSLAlerted, id)
+	delete(h.monOKStreak, id)
 	h.monMu.Unlock()
 	h.invalidateMonitorListCache()
 	writeJSON(w, http.StatusOK, map[string]any{"ok": true})

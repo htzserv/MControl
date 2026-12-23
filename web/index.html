@@ -49850,7 +49850,7 @@ async function tmSftpDownloadDir(fullPath) {
 </div>
 
 <script>
-let TUN_HEALER_CFG = { enabled: true, fail_threshold: 2, cooldown_sec: 180, periodic_hours: 0, telegram_alert: true, msmart_auto_switch: true, auto_rotate_port: true, port_rotate_minutes: 60, disabled_ids: [], rotate_disabled_ids: [] };
+let TUN_HEALER_CFG = { enabled: false, fail_threshold: 3, cooldown_sec: 1800, periodic_hours: 0, telegram_alert: true, msmart_auto_switch: false, auto_rotate_port: false, port_rotate_minutes: 60, disabled_ids: [], rotate_disabled_ids: [] };
 let TUN_HEALER_EVENTS = [];
 
 function paintTunnelHealerBtn() {
@@ -49941,8 +49941,8 @@ function renderTunnelHealerModalBody() {
     $('th-rot-min').value = String(c.port_rotate_minutes || 60);
     $('th-rot-min').disabled = ($('th-auto-rot') ? !$('th-auto-rot').checked : false);
   }
-  if ($('th-thresh')) $('th-thresh').value = String(c.fail_threshold || 2);
-  if ($('th-cooldown')) $('th-cooldown').value = String(c.cooldown_sec || 180);
+  if ($('th-thresh')) $('th-thresh').value = String(c.fail_threshold || 3);
+  if ($('th-cooldown')) $('th-cooldown').value = String(c.cooldown_sec || 1800);
   if ($('th-periodic')) $('th-periodic').value = String(c.periodic_hours || 0);
   if ($('th-tg')) $('th-tg').checked = c.telegram_alert !== false;
 
@@ -50003,8 +50003,8 @@ async function saveTunnelHealerConfig() {
   });
   const payload = {
     enabled: !!($('th-enabled') && $('th-enabled').checked),
-    fail_threshold: parseInt(($('th-thresh') && $('th-thresh').value) || '2', 10) || 2,
-    cooldown_sec: parseInt(($('th-cooldown') && $('th-cooldown').value) || '180', 10) || 180,
+    fail_threshold: parseInt(($('th-thresh') && $('th-thresh').value) || '3', 10) || 3,
+    cooldown_sec: parseInt(($('th-cooldown') && $('th-cooldown').value) || '1800', 10) || 1800,
     periodic_hours: parseInt(($('th-periodic') && $('th-periodic').value) || '0', 10) || 0,
     telegram_alert: !!($('th-tg') && $('th-tg').checked),
     msmart_auto_switch: $('th-msmart') ? !!$('th-msmart').checked : true,

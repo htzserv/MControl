@@ -1274,14 +1274,15 @@ except Exception:
 				}
 				mu.Unlock()
 			}
-			// Explicitly mark any tunnel whose probe timed out or whose server was unreachable as DISCONNECTED
+			// If the Panel could not reach the Iran server itself (SSH/Agent error), do NOT
+			// fabricate false DISCONNECTED alerts for every tunnel hosted on that server.
+			if res.Err != nil {
+				return
+			}
+			// Mark only individual tunnels whose subshell timed out / omitted output while server answered.
 			for _, t := range grp {
 				if seenIDs[t.ID] {
 					continue
-				}
-				det := "probe timeout / server unreachable"
-				if res.Err != nil {
-					det = "server unreachable"
 				}
 				mu.Lock()
 				results[strconv.FormatInt(t.ID, 10)] = tunnelLivePing{
@@ -1290,7 +1291,7 @@ except Exception:
 					Connected:     false,
 					ConnState:     "disconnected",
 					ConnCount:     0,
-					ConnDetail:    det,
+					ConnDetail:    "probe timeout",
 					RxRate:        "0 B/s",
 					TxRate:        "0 B/s",
 					Uptime:        "DOWN",
@@ -1318,10 +1319,17 @@ except Exception:
 			if val.Connected {
 				h.tunFailStreak[tidInt] = 0
 				delete(h.tunFailLastAt, tidInt)
+				if h.tunOKStreak == nil {
+					h.tunOKStreak = map[int64]int{}
+				}
+				h.tunOKStreak[tidInt]++
 				h.tunLiveCache[tidInt] = val
 				h.tunLiveCacheAt[tidInt] = cacheNow
 			} else {
-				// 2-strike anti-flap hysteresis + 15s debounce so concurrent UI polls never double-count a blip
+				if h.tunOKStreak != nil {
+					h.tunOKStreak[tidInt] = 0
+				}
+				// Anti-flap hysteresis + 15s debounce so concurrent UI polls never double-count a blip
 				prev, hasPrev := h.tunLiveCache[tidInt]
 				prevAt := h.tunLiveCacheAt[tidInt]
 				explicitStop := strings.Contains(strings.ToLower(val.ConnDetail), "service stopped")
@@ -1354,7 +1362,7 @@ except Exception:
 			if err != nil || tidInt <= 0 || h.isTunnelDeleting(tidInt) || h.isTunnelInMaintenanceGrace(tidInt) {
 				continue
 			}
-			if val.Connected && h.tunFailStreak[tidInt] == 0 {
+			if val.Connected && h.tunFailStreak[tidInt] == 0 && h.tunOKStreak[tidInt] >= 2 {
 				alertUpCands = append(alertUpCands, struct {
 					id   int64
 					ping string
@@ -5204,6 +5212,7 @@ func (h *Handler) clearTunnelRuntimeState(id int64, deleteSmartPolicy bool) {
 	delete(h.tunLiveCacheAt, id)
 	delete(h.tunFailStreak, id)
 	delete(h.tunFailLastAt, id)
+	delete(h.tunOKStreak, id)
 	h.tunLiveCacheMu.Unlock()
 	h.tunHealerMu.Lock()
 	delete(h.tunHealerLast, id)
@@ -5213,6 +5222,8 @@ func (h *Handler) clearTunnelRuntimeState(id int64, deleteSmartPolicy bool) {
 	delete(h.tunHealerInFlight, id)
 	delete(h.tunAlertDown, id)
 	delete(h.tunAlertLast, id)
+	delete(h.tunWdDownStreak, id)
+	delete(h.tunWdOKStreak, id)
 	h.tunHealerMu.Unlock()
 	if deleteSmartPolicy {
 		h.deleteSmartFailoverPolicy(id)
@@ -6183,15 +6194,39 @@ func (h *Handler) StartTunnelWatchdog() {
 				irDown := okIr && (irSt == "WD_DOWN" || irSt == "WD_MISSING")
 				frDown := okFr && (frSt == "WD_DOWN" || frSt == "WD_MISSING")
 				if irDown || frDown {
-					var sides []string
-					if irDown {
-						sides = append(sides, "Iran service inactive")
+					h.tunHealerMu.Lock()
+					if h.tunWdDownStreak == nil {
+						h.tunWdDownStreak = map[int64]int{}
 					}
-					if frDown {
-						sides = append(sides, "Foreign service inactive")
+					if h.tunWdOKStreak == nil {
+						h.tunWdOKStreak = map[int64]int{}
 					}
-					h.notifyTunnelDownAlert(t.ID, strings.Join(sides, " + "))
+					h.tunWdOKStreak[t.ID] = 0
+					h.tunWdDownStreak[t.ID]++
+					dStreak := h.tunWdDownStreak[t.ID]
+					h.tunHealerMu.Unlock()
+					if dStreak >= 2 {
+						var sides []string
+						if irDown {
+							sides = append(sides, "Iran service inactive")
+						}
+						if frDown {
+							sides = append(sides, "Foreign service inactive")
+						}
+						h.notifyTunnelDownAlert(t.ID, strings.Join(sides, " + "))
+					}
 				} else if okIr && okFr && irSt == "WD_OK" && frSt == "WD_OK" {
+					h.tunHealerMu.Lock()
+					if h.tunWdDownStreak == nil {
+						h.tunWdDownStreak = map[int64]int{}
+					}
+					if h.tunWdOKStreak == nil {
+						h.tunWdOKStreak = map[int64]int{}
+					}
+					h.tunWdDownStreak[t.ID] = 0
+					h.tunWdOKStreak[t.ID]++
+					oStreak := h.tunWdOKStreak[t.ID]
+					h.tunHealerMu.Unlock()
 					// Do not emit false recovery if live connectivity probe still marks tunnel disconnected
 					liveDisconnected := false
 					h.tunLiveCacheMu.RLock()
@@ -6201,7 +6236,7 @@ func (h *Handler) StartTunnelWatchdog() {
 						}
 					}
 					h.tunLiveCacheMu.RUnlock()
-					if !liveDisconnected {
+					if !liveDisconnected && oStreak >= 2 {
 						h.notifyTunnelRecoveredAlert(t.ID, "")
 					}
 				}
@@ -7263,7 +7298,7 @@ func (h *Handler) loadTunnelHealerConfig() TunnelHealerConfig {
 	cfg := TunnelHealerConfig{
 		Enabled:           false,
 		FailThreshold:     3,
-		CooldownSec:       300,
+		CooldownSec:       1800,
 		PeriodicHours:     0,
 		TelegramAlert:     true,
 		MSmartAutoSwitch:  false,
@@ -7281,15 +7316,15 @@ func (h *Handler) loadTunnelHealerConfig() TunnelHealerConfig {
 	cfg.MSmartAutoSwitch = false
 	cfg.AutoRotatePort = false
 	cfg.PeriodicHours = 0
-	if cfg.FailThreshold < 1 {
-		cfg.FailThreshold = 1
+	if cfg.FailThreshold < 2 {
+		cfg.FailThreshold = 2
 	} else if cfg.FailThreshold > 10 {
 		cfg.FailThreshold = 10
 	}
-	if cfg.CooldownSec < 30 {
-		cfg.CooldownSec = 30
-	} else if cfg.CooldownSec > 3600 {
-		cfg.CooldownSec = 3600
+	if cfg.CooldownSec < 300 {
+		cfg.CooldownSec = 300
+	} else if cfg.CooldownSec > 7200 {
+		cfg.CooldownSec = 7200
 	}
 	if cfg.PeriodicHours < 0 {
 		cfg.PeriodicHours = 0
@@ -7388,7 +7423,11 @@ func (h *Handler) notifyTunnelDownAlert(tunnelID int64, reason string) {
 	if h.tunAlertLast == nil {
 		h.tunAlertLast = map[int64]time.Time{}
 	}
-	if last, ok := h.tunAlertLast[tunnelID]; ok && now.Sub(last) < time.Duration(cfg.CooldownSec)*time.Second {
+	cooldown := time.Duration(cfg.CooldownSec) * time.Second
+	if h.tunAlertDown[tunnelID] && cooldown < 30*time.Minute {
+		cooldown = 30 * time.Minute
+	}
+	if last, ok := h.tunAlertLast[tunnelID]; ok && now.Sub(last) < cooldown {
 		h.tunHealerMu.Unlock()
 		return
 	}
@@ -7407,7 +7446,8 @@ func (h *Handler) notifyTunnelDownAlert(tunnelID int64, reason string) {
 		Detail:     detail,
 	})
 	_ = h.store.AddIncident(0, tun.Name, "down", fmt.Sprintf("Tunnel alert (%s): %s", tun.Name, reason), 0)
-	if cfg.TelegramAlert {
+	tgCfg := h.loadTelegramCfg()
+	if cfg.TelegramAlert && tgCfg.Enabled && tgCfg.AlertTunnels {
 		h.sendOpsAlert(fmt.Sprintf("🔴 <b>Tunnel Disconnected Alert</b>\n• Tunnel: <b>%s</b> (<code>%s</code>)\n• Detail: <code>%s</code>\n• Mode: <i>Alert-Only (no auto-restart)</i>",
 			tun.Name, strings.ToUpper(tun.Engine), reason))
 	}
@@ -7446,7 +7486,8 @@ func (h *Handler) notifyTunnelRecoveredAlert(tunnelID int64, pingMs string) {
 		Detail:     "Tunnel back online" + pingInfo,
 	})
 	_ = h.store.AddIncident(0, tun.Name, "up", fmt.Sprintf("Tunnel recovered (%s)%s", tun.Name, pingInfo), 0)
-	if cfg.TelegramAlert {
+	tgCfg := h.loadTelegramCfg()
+	if cfg.TelegramAlert && tgCfg.Enabled && tgCfg.AlertTunnels {
 		h.sendOpsAlert(fmt.Sprintf("🟢 <b>Tunnel Recovered</b>\n• Tunnel: <b>%s</b> (<code>%s</code>)%s",
 			tun.Name, strings.ToUpper(tun.Engine), pingInfo))
 	}

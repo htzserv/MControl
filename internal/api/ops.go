@@ -1245,6 +1245,9 @@ func (h *Handler) StartOpsDaemon() {
 			}
 		}()
 		lastAlert := map[string]time.Time{}
+		cpuHighStreak := 0
+		ramHighStreak := 0
+		diskHighStreak := 0
 		offlineStreak := map[int64]int{}
 		onlineStreak := map[int64]int{}
 		lastSwitch := map[int64]time.Time{}
@@ -1302,15 +1305,45 @@ func (h *Handler) StartOpsDaemon() {
 			opsMu.Unlock()
 
 			if auto.AlertEnabled {
-				st := sysinfo.Collect()
-				if int(st.CPUPercent) >= auto.CPUThreshold && time.Since(lastAlert["master_cpu"]) > 30*time.Minute {
-					lastAlert["master_cpu"] = now
-					h.sendOpsAlert(fmt.Sprintf("⚠️ <b>High CPU Alert (Master)</b>\nCPU usage reached <b>%.1f%%</b> (threshold: %d%%).", st.CPUPercent, auto.CPUThreshold))
+				tgCfg := h.loadTelegramCfg()
+				if tgCfg.Enabled && tgCfg.AlertServers {
+					st := sysinfo.Collect()
+					if int(st.CPUPercent) >= auto.CPUThreshold {
+						cpuHighStreak++
+					} else {
+						cpuHighStreak = 0
+					}
+					if cpuHighStreak >= 3 && time.Since(lastAlert["master_cpu"]) > 45*time.Minute {
+						lastAlert["master_cpu"] = now
+						h.sendOpsAlert(fmt.Sprintf("⚠️ <b>High CPU Alert (Master)</b>\nCPU usage stayed at <b>%.1f%%</b> for %d min (threshold: %d%%).", st.CPUPercent, cpuHighStreak, auto.CPUThreshold))
+					}
+					if int(st.RAMPercent) >= auto.RAMThreshold {
+						ramHighStreak++
+					} else {
+						ramHighStreak = 0
+					}
+					if ramHighStreak >= 3 && time.Since(lastAlert["master_ram"]) > 45*time.Minute {
+						lastAlert["master_ram"] = now
+						h.sendOpsAlert(fmt.Sprintf("⚠️ <b>High RAM Alert (Master)</b>\nRAM usage stayed at <b>%.1f%%</b> for %d min (threshold: %d%%).", st.RAMPercent, ramHighStreak, auto.RAMThreshold))
+					}
+					if int(st.DiskPercent) >= 92 {
+						diskHighStreak++
+					} else {
+						diskHighStreak = 0
+					}
+					if diskHighStreak >= 3 && time.Since(lastAlert["master_disk"]) > 6*time.Hour {
+						lastAlert["master_disk"] = now
+						h.sendOpsAlert(fmt.Sprintf("⚠️ <b>High Disk Alert (Master)</b>\nDisk usage stayed at <b>%.1f%%</b> (threshold: 92%%).", st.DiskPercent))
+					}
+				} else {
+					cpuHighStreak = 0
+					ramHighStreak = 0
+					diskHighStreak = 0
 				}
-				if int(st.RAMPercent) >= auto.RAMThreshold && time.Since(lastAlert["master_ram"]) > 30*time.Minute {
-					lastAlert["master_ram"] = now
-					h.sendOpsAlert(fmt.Sprintf("⚠️ <b>High RAM Alert (Master)</b>\nRAM usage reached <b>%.1f%%</b> (threshold: %d%%).", st.RAMPercent, auto.RAMThreshold))
-				}
+			} else {
+				cpuHighStreak = 0
+				ramHighStreak = 0
+				diskHighStreak = 0
 			}
 
 			if len(auto.FailoverRules) > 0 {

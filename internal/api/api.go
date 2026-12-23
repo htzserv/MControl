@@ -85,6 +85,7 @@ type Handler struct {
 	monSSLAlerted    map[int64]time.Time
 	monLatAlerted    map[int64]time.Time
 	monDownLastAlert map[int64]int64
+	monOKStreak      map[int64]int
 	monCacheMu       sync.RWMutex
 	monCacheJSON     []byte
 	monCacheAt       time.Time
@@ -111,6 +112,7 @@ type Handler struct {
 	tunLiveCacheAt  map[int64]time.Time
 	tunFailStreak   map[int64]int
 	tunFailLastAt   map[int64]time.Time
+	tunOKStreak     map[int64]int
 	peerCodeCacheMu   sync.RWMutex
 	peerCodeCache     map[int64]string
 	peerCodeCacheAt   time.Time
@@ -124,6 +126,9 @@ type Handler struct {
 	peerHeartbeatAt   map[int64]time.Time
 	peerOfflineTryAt  map[int64]time.Time
 	peerHostKeyTryAt  map[int64]time.Time
+	srvFailStreak     map[int64]int
+	srvFailLastAt     map[int64]time.Time
+	srvOKStreak       map[int64]int
 	tunHealerMu       sync.Mutex
 	tunHealerLast     map[int64]time.Time
 	tunHealerPeriodic  map[int64]time.Time
@@ -132,6 +137,8 @@ type Handler struct {
 	tunHealerInFlight  map[int64]bool
 	tunAlertDown      map[int64]bool
 	tunAlertLast      map[int64]time.Time
+	tunWdDownStreak   map[int64]int
+	tunWdOKStreak     map[int64]int
 	tunHealerLog      []TunnelHealEvent
 	tunDeletingMu     sync.RWMutex
 	tunDeleting       map[int64]bool
@@ -152,6 +159,7 @@ func New(store *db.Store, currentPort string) *Handler {
 		monSSLAlerted:    map[int64]time.Time{},
 		monLatAlerted:    map[int64]time.Time{},
 		monDownLastAlert: map[int64]int64{},
+		monOKStreak:      map[int64]int{},
 		lic:             license.NewClient(store),
 		binStatusCache:  map[int64]ServerBinInfo{},
 		liveSetupJobs:   map[int64]*ServerLiveSetupJob{},
@@ -161,6 +169,7 @@ func New(store *db.Store, currentPort string) *Handler {
 		tunLiveCacheAt:    map[int64]time.Time{},
 		tunFailStreak:     map[int64]int{},
 		tunFailLastAt:     map[int64]time.Time{},
+		tunOKStreak:       map[int64]int{},
 		peerCodeCache:     map[int64]string{},
 		probeInFlight:     map[int64]*probeFlight{},
 		lastFullProbeAt:   map[int64]time.Time{},
@@ -168,12 +177,17 @@ func New(store *db.Store, currentPort string) *Handler {
 		peerHeartbeatAt:   map[int64]time.Time{},
 		peerOfflineTryAt:  map[int64]time.Time{},
 		peerHostKeyTryAt:  map[int64]time.Time{},
+		srvFailStreak:     map[int64]int{},
+		srvFailLastAt:     map[int64]time.Time{},
+		srvOKStreak:       map[int64]int{},
 		tunHealerLast:     map[int64]time.Time{},
 		tunHealerPeriodic: map[int64]time.Time{},
 		tunPortRotateLast: map[int64]time.Time{},
 		tunHealerInFlight: map[int64]bool{},
 		tunAlertDown:      map[int64]bool{},
 		tunAlertLast:      map[int64]time.Time{},
+		tunWdDownStreak:   map[int64]int{},
+		tunWdOKStreak:     map[int64]int{},
 		tunDeleting:       map[int64]bool{},
 	}
 	h.loadAgentCertPins()
@@ -873,10 +887,49 @@ echo "${P}|${T}"`, sshclient.ShQuote(targetSrv.Host), targetSrv.Host, checkPort)
 }
 
 func (h *Handler) applyProbe(srv *db.Server, p sshclient.ProbeResult) {
+	now := time.Now()
+	h.probeStateMu.Lock()
+	if h.srvFailStreak == nil {
+		h.srvFailStreak = map[int64]int{}
+	}
+	if h.srvFailLastAt == nil {
+		h.srvFailLastAt = map[int64]time.Time{}
+	}
+	if h.srvOKStreak == nil {
+		h.srvOKStreak = map[int64]int{}
+	}
 	status := "offline"
 	if p.Online {
+		h.srvFailStreak[srv.ID] = 0
+		delete(h.srvFailLastAt, srv.ID)
+		h.srvOKStreak[srv.ID]++
+		if srv.Status == "offline" && h.srvOKStreak[srv.ID] < 2 {
+			// Require 2 consecutive online checks before flipping OFFLINE -> ONLINE
+			h.probeStateMu.Unlock()
+			return
+		}
 		status = "online"
+	} else {
+		h.srvOKStreak[srv.ID] = 0
+		if srv.AuthMode == "peer" {
+			if hbAt, ok := h.peerHeartbeatAt[srv.ID]; ok && !hbAt.IsZero() && now.Sub(hbAt) < 35*time.Second && srv.Status == "online" {
+				// Fresh Agent heartbeat received recently: ignore transient reverse probe failure
+				h.probeStateMu.Unlock()
+				return
+			}
+		}
+		hostKeyChanged := strings.Contains(p.Error, "HOST KEY CHANGED")
+		if lastFail, ok := h.srvFailLastAt[srv.ID]; !ok || now.Sub(lastFail) >= 5*time.Second || h.srvFailStreak[srv.ID] == 0 {
+			h.srvFailStreak[srv.ID]++
+			h.srvFailLastAt[srv.ID] = now
+		}
+		if !hostKeyChanged && srv.Status == "online" && h.srvFailStreak[srv.ID] < 3 {
+			// 3-strike anti-flap hysteresis: keep ONLINE until 3 consecutive failed probes
+			h.probeStateMu.Unlock()
+			return
+		}
 	}
+	h.probeStateMu.Unlock()
 	socksPx := h.serverSocksProxy(srv)
 	var pingMs, obPingMs, revPingMs string
 	var wg sync.WaitGroup
@@ -922,11 +975,28 @@ func (h *Handler) applyProbe(srv *db.Server, p sshclient.ProbeResult) {
 }
 
 func (h *Handler) applyHeartbeat(srv *db.Server, p sshclient.ProbeResult) {
+	now := time.Now()
+	status := "online"
 	h.probeStateMu.Lock()
 	if h.peerHeartbeatAt == nil {
 		h.peerHeartbeatAt = map[int64]time.Time{}
 	}
-	h.peerHeartbeatAt[srv.ID] = time.Now()
+	if h.srvFailStreak == nil {
+		h.srvFailStreak = map[int64]int{}
+	}
+	if h.srvFailLastAt == nil {
+		h.srvFailLastAt = map[int64]time.Time{}
+	}
+	if h.srvOKStreak == nil {
+		h.srvOKStreak = map[int64]int{}
+	}
+	h.peerHeartbeatAt[srv.ID] = now
+	h.srvFailStreak[srv.ID] = 0
+	delete(h.srvFailLastAt, srv.ID)
+	h.srvOKStreak[srv.ID]++
+	if srv.Status == "offline" && h.srvOKStreak[srv.ID] < 2 {
+		status = "offline"
+	}
 	h.probeStateMu.Unlock()
 
 	tools := p.InstalledTools
@@ -941,7 +1011,7 @@ func (h *Handler) applyHeartbeat(srv *db.Server, p sshclient.ProbeResult) {
 	if pingMs == "" {
 		pingMs = p.PingMs
 	}
-	_ = h.store.UpdateServerRuntime(srv.ID, "online", p.CPU, p.RAM, p.Uptime, p.IPv4, p.IPv6, p.NetRx, p.NetTx, tools, pingMs, p.CoreInstalled, coreVer, "")
+	_ = h.store.UpdateServerRuntime(srv.ID, status, p.CPU, p.RAM, p.Uptime, p.IPv4, p.IPv6, p.NetRx, p.NetTx, tools, pingMs, p.CoreInstalled, coreVer, "")
 }
 
 func (h *Handler) probeServerFresh(id int64) (*sshclient.ProbeResult, error) {
