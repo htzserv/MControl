@@ -2,6 +2,7 @@ package api
 
 import (
 	"crypto/sha256"
+	"encoding/binary"
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
@@ -68,6 +69,33 @@ func normalizeMPulseTransport(raw string) mpulseTransportSpec {
 	case "udp-game", "udp_game", "udp", "udpgame", "udp-fec", "fec":
 		spec.Transport = "udp-game"
 		spec.UDPBased = true
+	case "pulse-reality", "pulse_reality", "reality", "reality-rev":
+		spec.Transport = "pulse-reality"
+	case "pulse-realitymux", "pulse_realitymux", "realitymux", "reality-mux":
+		spec.Transport = "pulse-realitymux"
+	case "pulse-xhttps", "pulse_xhttps", "xhttps", "xhttps-rev":
+		spec.Transport = "pulse-xhttps"
+	case "pulse-xhttpsmux", "pulse_xhttpsmux", "xhttpsmux", "xhttps-mux":
+		spec.Transport = "pulse-xhttpsmux"
+	case "pulse-xhttp", "pulse_xhttp", "xhttp", "xhttp-rev":
+		spec.Transport = "pulse-xhttp"
+	case "pulse-xhttpmux", "pulse_xhttpmux", "xhttpmux", "xhttp-mux":
+		spec.Transport = "pulse-xhttpmux"
+	case "pulse-tls", "pulse_tls", "pulse-cloak", "pulse_cloak", "cloak", "tls-rev":
+		spec.Transport = "pulse-tls"
+	case "pulse-tlsmux", "pulse_tlsmux":
+		spec.Transport = "pulse-tlsmux"
+	case "pulse-kcp", "pulse_kcp", "kcp", "kcp-rev":
+		spec.Transport = "pulse-kcp"
+		spec.UDPBased = true
+	case "pulse-kcpmux", "pulse_kcpmux", "kcpmux", "kcp-mux":
+		spec.Transport = "pulse-kcpmux"
+		spec.UDPBased = true
+	case "pulse-udp", "pulse_udp", "udp-rev":
+		spec.Transport = "pulse-udp"
+		spec.UDPBased = true
+	case "pulse-splice", "pulse_splice", "splice", "zero-copy", "raw-rev":
+		spec.Transport = "pulse-splice"
 	case "tcp-direct", "tcp_direct", "tcp", "direct":
 		spec.Transport = "tcp-direct"
 	case "tcp-mux", "tcp_mux", "tcpmux", "mux":
@@ -102,9 +130,9 @@ func mpulseProfileFor(preset string, spec mpulseTransportSpec) string {
 		return "balanced"
 	}
 	switch spec.Transport {
-	case "tls-mux":
+	case "tls-mux", "pulse-tlsmux", "pulse-reality", "pulse-realitymux", "pulse-xhttps", "pulse-xhttpsmux", "pulse-tls":
 		return "stealth"
-	case "tcp-direct", "tcp-mux":
+	case "tcp-direct", "tcp-mux", "pulse-splice", "pulse-xhttp", "pulse-xhttpmux":
 		return "balanced"
 	}
 	return "gaming"
@@ -118,8 +146,38 @@ func deriveMPulseToken(token string, tunnelID int64) string {
 }
 
 // mpulseStatsPort returns the loopback telemetry port (127.0.0.1:<port>/stats) of a tunnel.
+// Uses 17000..17999 so it never collides with WatTunnel's 19000..19999 metrics ports.
 func mpulseStatsPort(id int64) int {
-	return 19000 + int(id%1000)
+	return 17000 + int(id%1000)
+}
+
+// mpulseFirstExitVIP reproduces MPulse's deterministic DeriveVirtualIPs(token, 1)[0].ExitIP
+// so Smart Tunnel, MSmart Benchmark, and Auto-Healer probe Pulse-L3 / Pulse-Mesh directly
+// across the kernel tunnel interface instead of failing on 127.0.0.1.
+func mpulseFirstExitVIP(rawToken string, tunnelID int64) string {
+	tok := deriveMPulseToken(rawToken, tunnelID)
+	seed := blake2s.Sum256([]byte("mpulse-vip8-v1|" + strings.TrimSpace(tok)))
+	var in [36]byte
+	copy(in[0:32], seed[:])
+	binary.BigEndian.PutUint32(in[32:36], 0)
+	h := blake2s.Sum256(in[:])
+	o1 := byte(10)
+	o2 := 64 + (h[0] % 160)
+	o3 := 1 + (h[1] % 253)
+	o4 := (h[2] & 0xFC)
+	return fmt.Sprintf("%d.%d.%d.%d", o1, o2, o3, o4+2)
+}
+
+// mpulseIfaceName reproduces MPulse's DeriveIfaceName for ephemeral cleanup & diagnostics.
+func mpulseIfaceName(rawToken string, tunnelID int64, transport string) string {
+	tok := deriveMPulseToken(rawToken, tunnelID)
+	norm := normalizeMPulseTransport(transport).Transport
+	h := blake2s.Sum256([]byte("mpulse-if-v1|" + norm + "|" + strings.TrimSpace(tok)))
+	prefix := "mpl3_"
+	if norm == "pulse-mesh" {
+		prefix = "mpmsh_"
+	}
+	return prefix + hex.EncodeToString(h[:3])
 }
 
 func mpulseConfigPath(cfgDir, unit string) string {
@@ -227,30 +285,26 @@ func buildMPulseDeployScripts(t *db.Tunnel, iran, foreign *db.Server, ports []in
 			exitCfg["vxlan_port"] = t.TunnelPort
 		}
 	} else {
-		listenWild := bindWild
-		if strings.TrimSpace(listenWild) == "" {
+		listenWild := strings.Trim(strings.TrimSpace(bindWild), "[]")
+		if listenWild == "" {
 			listenWild = "0.0.0.0"
 		}
 		entryCfg["role"] = "server"
-		entryCfg["listen_addr"] = fmt.Sprintf("%s:%d", listenWild, t.TunnelPort)
+		entryCfg["listen_addr"] = formatHostPort(listenWild, t.TunnelPort)
 		entryCfg["ports"] = portList
 		entryCfg["forward_udp"] = true
+		// Empty bind_host binds dual-stack wildcard ":port" with IPV6_V6ONLY=0 so both IPv4 and IPv6 users connect cleanly.
+		entryCfg["bind_host"] = ""
 		exitCfg["role"] = "client"
 		exitCfg["remote_addr"] = formatHostPort(iranAddr, t.TunnelPort)
 		exitCfg["target_host"] = "127.0.0.1"
-		if ipMode == "v6" || ipMode == "6to6" || ipMode == "v46" {
-			if forHasV6 {
-				exitCfg["target_host"] = "::1"
-			}
+		if ipMode == "v46" && forHasV6 {
+			exitCfg["target_host"] = "::1"
 		}
-		if ipMode == "v6" || ipMode == "v64" || ipMode == "6to6" || ipMode == "dual" {
-			if iranHasV6 {
-				entryCfg["bind_host"] = "::"
-			}
-		}
-		if spec.Transport == "tls-mux" || spec.Transport == "tcp-mux" || spec.Transport == "hybrid" {
+		needsSNI := spec.Transport == "pulse-reality" || spec.Transport == "pulse-realitymux" || spec.Transport == "pulse-xhttps" || spec.Transport == "pulse-xhttpsmux" || spec.Transport == "pulse-xhttp" || spec.Transport == "pulse-xhttpmux" || spec.Transport == "pulse-tls" || spec.Transport == "pulse-tlsmux" || spec.Transport == "tls-mux"
+		if needsSNI || spec.Transport == "tcp-mux" || spec.Transport == "hybrid" {
 			sni := strings.TrimSpace(ex.SNI)
-			if sni == "" && spec.Transport == "tls-mux" {
+			if sni == "" && needsSNI {
 				sni = pickCleanAntiDPISNI(fmt.Sprintf("%d:%s", t.ID, t.Token))
 			}
 			if sni != "" {
@@ -258,10 +312,22 @@ func buildMPulseDeployScripts(t *db.Tunnel, iran, foreign *db.Server, ports []in
 				exitCfg["sni"] = sni
 			}
 		}
-		if spec.Transport == "tls-mux" {
+		if spec.Transport == "pulse-xhttps" || spec.Transport == "pulse-xhttpsmux" || spec.Transport == "pulse-xhttp" || spec.Transport == "pulse-xhttpmux" {
+			xp := strings.TrimSpace(ex.XHTTPPath)
+			if xp == "" {
+				xp = "/api/v1/stream"
+			}
+			entryCfg["xhttp_path"] = xp
+			exitCfg["xhttp_path"] = xp
+		}
+		if needsSNI {
 			if fb := strings.TrimSpace(ex.FallbackAddr); fb != "" {
 				if _, _, err := net.SplitHostPort(fb); err == nil {
 					entryCfg["fallback_addr"] = fb
+				}
+			} else if (spec.Transport == "pulse-reality" || spec.Transport == "pulse-realitymux" || spec.Transport == "pulse-xhttps" || spec.Transport == "pulse-xhttpsmux") && entryCfg["sni"] != nil {
+				if sniStr, ok := entryCfg["sni"].(string); ok && sniStr != "" {
+					entryCfg["fallback_addr"] = net.JoinHostPort(sniStr, "443")
 				}
 			}
 		}
@@ -298,9 +364,35 @@ func buildMPulseDeployScripts(t *db.Tunnel, iran, foreign *db.Server, ports []in
 
 	entryPrep := ""
 	entryStop := ""
+	exitPrep := ""
+	exitStop := ""
 	if !spec.Kernel {
-		entryPrep = cleanFilterRules + openPortRule("tcp", t.TunnelPort) + openPortRule("udp", t.TunnelPort)
+		var epSb strings.Builder
+		epSb.WriteString(cleanFilterRules)
+		epSb.WriteString(openPortRule("tcp", t.TunnelPort))
+		epSb.WriteString(openPortRule("udp", t.TunnelPort))
+		for _, p := range portList {
+			epSb.WriteString(openPortRule("tcp", p))
+			epSb.WriteString(openPortRule("udp", p))
+		}
+		entryPrep = epSb.String()
 		entryStop = cleanFilterRules
+	} else if spec.Transport == "pulse-mesh" && t.TunnelPort > 0 {
+		entryPrep = cleanFilterRules + openPortRule("udp", t.TunnelPort)
+		entryStop = cleanFilterRules
+		exitPrep = cleanFilterRules + openPortRule("udp", t.TunnelPort)
+		exitStop = cleanFilterRules
+	} else {
+		greOpen := fmt.Sprintf(`(
+  flock -w 10 200 2>/dev/null || true
+  iptables -w 5 -C INPUT -p gre -m comment --comment %[1]s -j ACCEPT 2>/dev/null || iptables -w 5 -I INPUT -p gre -m comment --comment %[1]s -j ACCEPT 2>/dev/null || true
+  ip6tables -w 5 -C INPUT -p 47 -m comment --comment %[1]s -j ACCEPT 2>/dev/null || ip6tables -w 5 -I INPUT -p 47 -m comment --comment %[1]s -j ACCEPT 2>/dev/null || true
+) 200>/run/mc-ipt.lock
+`, tag)
+		entryPrep = cleanFilterRules + greOpen
+		entryStop = cleanFilterRules
+		exitPrep = cleanFilterRules + greOpen
+		exitStop = cleanFilterRules
 	}
 
 	makeMP := func(cfgJSON, prepSh, stopSh, sideRole string) string {
@@ -318,9 +410,10 @@ func buildMPulseDeployScripts(t *db.Tunnel, iran, foreign *db.Server, ports []in
 			stopWrite = fmt.Sprintf("cat <<'MC_STOPEOF' > %s\n#!/usr/bin/env bash\n%sMC_STOPEOF\nchmod 755 %s\n", stopPath, stopSh, stopPath)
 			stopUnitLine = "ExecStopPost=-" + stopPath + "\n"
 		}
-		sysctl := tunnelKernelSysctlTuning
+		bbrPrep := "modprobe tcp_bbr 2>/dev/null || true\nsysctl -w net.core.default_qdisc=fq net.ipv4.tcp_congestion_control=bbr net.core.rmem_max=16777216 net.core.wmem_max=16777216 >/dev/null 2>&1 || true"
+		sysctl := tunnelKernelSysctlTuning + "\n" + bbrPrep
 		if spec.Kernel {
-			sysctl = "modprobe ip_gre 2>/dev/null || true\nmodprobe vxlan 2>/dev/null || true"
+			sysctl = "modprobe ip_gre 2>/dev/null || true\nmodprobe ip6_tunnel 2>/dev/null || true\nmodprobe ip6_gre 2>/dev/null || true\nmodprobe vxlan 2>/dev/null || true\n" + bbrPrep + "\nsysctl -w net.ipv4.ip_forward=1 net.ipv6.conf.all.forwarding=1 >/dev/null 2>&1 || true"
 		}
 		return fmt.Sprintf(`set -e
 BIN=$(command -v mpulse 2>/dev/null || true)
@@ -367,5 +460,5 @@ echo "active"
 			unit, sideRole, t.ID, t.Name, prepUnitLine, jsonPath, stopUnitLine, unit, unit, unit, unit)
 	}
 
-	return makeMP(entryJSON, entryPrep, entryStop, "Entry"), makeMP(exitJSON, "", "", "Exit")
+	return makeMP(entryJSON, entryPrep, entryStop, "Entry"), makeMP(exitJSON, exitPrep, exitStop, "Exit")
 }

@@ -615,7 +615,7 @@ jobs:
               echo "Synced MPulse arm64 from ParsPack mirror"
             fi
             MP_VER=$(curl -fsSL "${MP_BASE}/VERSION" 2>/dev/null | tr -d '[:space:]' || true)
-            echo "${MP_VER:-1.2.0}" > tmp_dl/mpulse/VERSION
+            echo "${MP_VER:-1.4.0}" > tmp_dl/mpulse/VERSION
           ) || echo "::warning::MPulse fetch skipped; continuing"
 
           # 8. Package BOTH amd64 & arm64 bundles + generate bundle-manifest.json
@@ -644,7 +644,7 @@ jobs:
                   "paqet": os.environ.get("PAQET_VER", ""),
                   "wattun": os.environ.get("WATTUN_VER", ""),
                   "eztunnel": os.environ.get("EZTUNNEL_VER", ""),
-                  "mpulse": open("tmp_dl/mpulse/VERSION").read().strip() if os.path.exists("tmp_dl/mpulse/VERSION") else "1.2.0",
+                  "mpulse": open("tmp_dl/mpulse/VERSION").read().strip() if os.path.exists("tmp_dl/mpulse/VERSION") else "1.4.0",
                   "jq": os.environ.get("JQ_VER", ""),
                   "iperf3": os.environ.get("IPERF3_VER", ""),
                   "speedtest": "1.2.0",

@@ -780,15 +780,14 @@ func (h *Handler) tgRenderTunnelWizardPage(token string, chatID, msgID int64, wi
 			},
 			{
 				tgBtn("Backhaul", "mc:tw:eng:backhaul"),
-				tgBtn("Backhaul MUX", "mc:tw:eng:backhaul_mux"),
-			},
-			{
-				tgBtn("EZTunnel", "mc:tw:eng:eztunnel"),
 				tgBtn("WatTunnel", "mc:tw:eng:wattun"),
 			},
 			{
-				tgBtn("Paqet", "mc:tw:eng:paqet"),
+				tgBtn("EZTunnel", "mc:tw:eng:eztunnel"),
 				tgBtn("Rathole", "mc:tw:eng:rathole"),
+			},
+			{
+				tgBtn("Paqet", "mc:tw:eng:paqet"),
 			},
 			{
 				tgBtn(tgT(cfg, "‹ مرحله قبل", "‹ Back"), "mc:tw:back:foreign"),
@@ -805,18 +804,12 @@ func (h *Handler) tgRenderTunnelWizardPage(token string, chatID, msgID int64, wi
 	case "transport":
 		var kb [][]map[string]string
 		switch wiz.Engine {
-		case "backhaul_mux":
+		case "backhaul", "backhaul_mux":
 			kb = [][]map[string]string{
-				{tgBtn("REALITYMUX", "mc:tw:tr:realitymux"), tgBtn("TLSMUX", "mc:tw:tr:tlsmux")},
-				{tgBtn("XHTTPSMUX", "mc:tw:tr:xhttpsmux"), tgBtn("OBFSMUX", "mc:tw:tr:obfsmux")},
-				{tgBtn("TCPMUX", "mc:tw:tr:tcpmux"), tgBtn("WSSMUX", "mc:tw:tr:wssmux")},
-				{tgBtn("KCPMUX", "mc:tw:tr:kcpmux"), tgBtn("QUICMUX", "mc:tw:tr:quicmux")},
-			}
-		case "backhaul":
-			kb = [][]map[string]string{
-				{tgBtn("REALITY", "mc:tw:tr:reality"), tgBtn("TLS", "mc:tw:tr:tls")},
-				{tgBtn("TCP", "mc:tw:tr:tcp"), tgBtn("OBFS", "mc:tw:tr:obfs")},
-				{tgBtn("FAILOVER", "mc:tw:tr:failover"), tgBtn("UDP", "mc:tw:tr:udp")},
+				{tgBtn("TCP", "mc:tw:tr:tcp"), tgBtn("TCPMUX", "mc:tw:tr:tcpmux")},
+				{tgBtn("WS", "mc:tw:tr:ws"), tgBtn("WSMUX", "mc:tw:tr:wsmux")},
+				{tgBtn("WSS", "mc:tw:tr:wss"), tgBtn("WSSMUX", "mc:tw:tr:wssmux")},
+				{tgBtn("UDP", "mc:tw:tr:udp")},
 			}
 		case "rathole":
 			kb = [][]map[string]string{
@@ -831,9 +824,13 @@ func (h *Handler) tgRenderTunnelWizardPage(token string, chatID, msgID int64, wi
 			}
 		case "mpulse":
 			kb = [][]map[string]string{
-				{tgBtn("Hybrid (Gaming)", "mc:tw:tr:hybrid"), tgBtn("UDP-Game (FEC)", "mc:tw:tr:udp-game")},
-				{tgBtn("TLS-MUX (Stealth)", "mc:tw:tr:tls-mux"), tgBtn("TCP-Direct", "mc:tw:tr:tcp-direct")},
-				{tgBtn("Pulse-L3 (8-vIP GRE)", "mc:tw:tr:pulse-l3"), tgBtn("Pulse-Mesh (8-vIP VXLAN)", "mc:tw:tr:pulse-mesh")},
+				{tgBtn("REALITY (BBR)", "mc:tw:tr:pulse-reality"), tgBtn("REALITYMUX (BBR)", "mc:tw:tr:pulse-realitymux")},
+				{tgBtn("XHTTPS (BBR)", "mc:tw:tr:pulse-xhttps"), tgBtn("XHTTPSMUX (BBR)", "mc:tw:tr:pulse-xhttpsmux")},
+				{tgBtn("XHTTP (BBR)", "mc:tw:tr:pulse-xhttp"), tgBtn("XHTTPMUX (BBR)", "mc:tw:tr:pulse-xhttpmux")},
+				{tgBtn("TLS (BBR)", "mc:tw:tr:pulse-tls"), tgBtn("TLSMUX (BBR)", "mc:tw:tr:pulse-tlsmux")},
+				{tgBtn("KCP (FEC BBR)", "mc:tw:tr:pulse-kcp"), tgBtn("KCPMUX (FEC BBR)", "mc:tw:tr:pulse-kcpmux")},
+				{tgBtn("Hybrid Gaming", "mc:tw:tr:hybrid"), tgBtn("Pulse-Splice", "mc:tw:tr:pulse-splice")},
+				{tgBtn("Pulse-L3 (8-vIP)", "mc:tw:tr:pulse-l3"), tgBtn("Pulse-Mesh (8-vIP)", "mc:tw:tr:pulse-mesh")},
 			}
 		case "wireguard":
 			kb = [][]map[string]string{

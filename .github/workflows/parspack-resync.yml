@@ -44,7 +44,7 @@ jobs:
 
           if [ "$WIPE_FIRST" = "true" ]; then
             echo "Wiping all cached files under s3://${PP_BUCKET}/MControl/ ..."
-            aws --endpoint-url "$EP" s3 rm "s3://${PP_BUCKET}/MControl/" --recursive
+            aws --endpoint-url "$EP" s3 rm "s3://${PP_BUCKET}/MControl/" --recursive --exclude "mpulse/*"
             echo "Wipe complete."
           fi
 

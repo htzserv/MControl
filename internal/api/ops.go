@@ -388,6 +388,21 @@ func (h *Handler) handleUpdateTunnel(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusNotFound, "exit server not found")
 		return
 	}
+	_, updIPMode := splitTransportIPMode(tun.Transport)
+	if updIPMode == "v6" || updIPMode == "6to6" || updIPMode == "v64" || updIPMode == "v46" || tun.Engine == "ip6gre" {
+		var wg6 sync.WaitGroup
+		var v6I, v6F string
+		wg6.Add(2)
+		go func() { defer wg6.Done(); v6I = h.probeServerGlobalIPv6(iranSrv) }()
+		go func() { defer wg6.Done(); v6F = h.probeServerGlobalIPv6(forSrv) }()
+		wg6.Wait()
+		if v6I != "" {
+			iranSrv.IPv6 = v6I
+		}
+		if v6F != "" {
+			forSrv.IPv6 = v6F
+		}
+	}
 
 	// Check port conflicts against OTHER active/deploying tunnels on the same Iran server before redeploying
 	if allTuns, lerr := h.store.ListTunnels(); lerr == nil {

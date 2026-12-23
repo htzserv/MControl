@@ -270,6 +270,27 @@ timeout 2 "$BIN" -v 2>&1 || timeout 2 "$BIN" --version 2>&1 || true`
 	return ""
 }
 
+// smartProbeInstalledTools probes live binaries on srv (eliminates stale DB InstalledTools during Smart Tunnel & MSmart).
+func (h *Handler) smartProbeInstalledTools(srv *db.Server) map[string]bool {
+	cmd := `for b in mpulse bh backhaul rathole wattun eztunnel paqet gost wg; do
+  if command -v "$b" >/dev/null 2>&1 || [ -x "/usr/local/bin/$b" ] || [ -x "/usr/bin/$b" ]; then
+    echo "HAS:$b"
+  fi
+done`
+	res := h.runOnServer(srv, cmd, 6*time.Second)
+	out := map[string]bool{}
+	for _, ln := range strings.Split(res.Output, "\n") {
+		ln = strings.TrimSpace(ln)
+		if strings.HasPrefix(ln, "HAS:") {
+			out[strings.TrimPrefix(ln, "HAS:")] = true
+		}
+	}
+	if out["backhaul"] {
+		out["bh"] = true
+	}
+	return out
+}
+
 func smartBHSupportsModern(ver string) bool {
 	v := strings.TrimPrefix(strings.ToLower(strings.TrimSpace(ver)), "v")
 	if v == "" {
@@ -344,6 +365,34 @@ func (h *Handler) handleSmartTunnelStart(w http.ResponseWriter, r *http.Request)
 	if rMsg := checkReservedManagementPorts(iranSrv, forSrv, 0, portList); rMsg != "" {
 		fail(w, http.StatusConflict, rMsg)
 		return
+	}
+	if existingTuns, lerr := h.store.ListTunnels(); lerr == nil {
+		smartFailoverMu.Lock()
+		sfMap := h.loadSmartFailoverMapLocked()
+		smartFailoverMu.Unlock()
+		for _, ex := range existingTuns {
+			if (ex.Status != "active" && ex.Status != "deploying") || ex.IranServerID != iranSrv.ID {
+				continue
+			}
+			isSamePairSmart := false
+			if ex.ForeignServerID == forSrv.ID {
+				if _, hasPol := sfMap[strconv.FormatInt(ex.ID, 10)]; hasPol {
+					isSamePairSmart = true
+				} else if strings.TrimSpace(ex.ExtraJSON) != "" {
+					var exOpts backhaulExtraOpts
+					if json.Unmarshal([]byte(ex.ExtraJSON), &exOpts) == nil && exOpts.SmartTunnel {
+						isSamePairSmart = true
+					}
+				}
+			}
+			if isSamePairSmart {
+				continue
+			}
+			if portsOverlapOrEqual(ex.Ports, normPorts) {
+				fail(w, http.StatusConflict, fmt.Sprintf("Port conflict on Iran server: ports (%s) overlap with active tunnel %q (%s)", normPorts, ex.Name, ex.Ports))
+				return
+			}
+		}
 	}
 
 	cnt := req.Count
@@ -488,6 +537,7 @@ func (h *Handler) runSmartTunnelJob(iran, foreign *db.Server, customName, normPo
 	irV6 := strings.TrimSpace(iran.IPv6)
 	frV6 := strings.TrimSpace(foreign.IPv6)
 	var irBHVer, frBHVer string
+	var irToolsMap, frToolsMap map[string]bool
 
 	var preWg sync.WaitGroup
 	preWg.Add(2)
@@ -498,6 +548,7 @@ func (h *Handler) runSmartTunnelJob(iran, foreign *db.Server, customName, normPo
 			irV6 = h.probeServerGlobalIPv6(iran)
 		}
 		irBHVer = h.smartProbeBHVer(iran)
+		irToolsMap = h.smartProbeInstalledTools(iran)
 	}()
 	go func() {
 		defer preWg.Done()
@@ -506,8 +557,12 @@ func (h *Handler) runSmartTunnelJob(iran, foreign *db.Server, customName, normPo
 			frV6 = h.probeServerGlobalIPv6(foreign)
 		}
 		frBHVer = h.smartProbeBHVer(foreign)
+		frToolsMap = h.smartProbeInstalledTools(foreign)
 	}()
 	preWg.Wait()
+	hasToolBoth := func(name string) bool {
+		return irToolsMap[name] && frToolsMap[name]
+	}
 
 	hasIrV6 := strings.Contains(irV6, ":") && !strings.HasPrefix(strings.ToLower(irV6), "fe80:")
 	hasFrV6 := strings.Contains(frV6, ":") && !strings.HasPrefix(strings.ToLower(frV6), "fe80:")
@@ -633,76 +688,85 @@ func (h *Handler) runSmartTunnelJob(iran, foreign *db.Server, customName, normPo
 	}
 
 	if len(cands) == 0 {
-		// Auto mode: ALWAYS MPulse L3 (v4) + MPulse L3 (v6/mesh) + (testCount - 2) compatible transports
-		mpAlt := BenchCandidate{Engine: "mpulse", Transport: "pulse-mesh", IPMode: "v4", Underlay: "ip", Label: "MPulse Mesh (8-vIP VXLAN)"}
-		if hasIrV6 && hasFrV6 {
-			mpAlt = BenchCandidate{Engine: "mpulse", Transport: "pulse-l3", IPMode: "v6", Underlay: "ip", Label: "MPulse L3 (IPv6 8-vIP)"}
-		}
-		cands = []BenchCandidate{
-			{Engine: "mpulse", Transport: "pulse-l3", IPMode: "v4", Underlay: "ip", Label: "MPulse L3 (IPv4 8-vIP)"},
-			mpAlt,
-		}
+		// Auto mode: build per-engine buckets from LIVE installed binaries on BOTH servers,
+		// then round-robin pick across engines so Smart Tunnel ALWAYS compares multiple engines
+		// (MPulse, Backhaul, WatTunnel, EZTunnel, Rathole, WireGuard) instead of filling all slots with one engine!
+		hasMP := hasToolBoth("mpulse")
+		hasBH := irBHVer != "" && frBHVer != ""
+		var buckets [][]BenchCandidate
 
-		// Modern Anti-DPI Backhaul transports (guaranteed priority when both servers have matching v0.9+/v1.x bh)
-		var antiDPIPool []BenchCandidate
-		if bothModernBH && irBHVer == frBHVer {
-			antiDPIPool = append(antiDPIPool,
-				BenchCandidate{Engine: "backhaul", Transport: "realitymux", IPMode: stack, Underlay: "ip", Label: "Backhaul REALITYMUX (" + stackTag + ")"},
-				BenchCandidate{Engine: "backhaul", Transport: "xhttpsmux", IPMode: stack, Underlay: "ip", Label: "Backhaul XHTTPSMUX (" + stackTag + ")"},
-				BenchCandidate{Engine: "backhaul", Transport: "tlsmux", IPMode: stack, Underlay: "ip", Label: "Backhaul TLSMUX (" + stackTag + ")"},
-				BenchCandidate{Engine: "backhaul", Transport: "wssmux", IPMode: stack, Underlay: "ip", Label: "Backhaul WSSMUX (" + stackTag + ")"},
-				BenchCandidate{Engine: "backhaul", Transport: "tls", IPMode: stack, Underlay: "ip", Label: "Backhaul TLS (" + stackTag + ")"},
-			)
-		}
-		if strings.Contains(strings.ToLower(iran.InstalledTools), "mpulse") &&
-			strings.Contains(strings.ToLower(foreign.InstalledTools), "mpulse") {
-			antiDPIPool = append([]BenchCandidate{
-				{Engine: "mpulse", Transport: "hybrid", IPMode: stack, Underlay: "ip", Label: "MPulse Hybrid Gaming (" + stackTag + ")"},
-				{Engine: "mpulse", Transport: "tls-mux", IPMode: stack, Underlay: "ip", Label: "MPulse TLS-MUX Stealth (" + stackTag + ")"},
-				{Engine: "mpulse", Transport: "udp-game", IPMode: stack, Underlay: "ip", Label: "MPulse UDP-Game FEC (" + stackTag + ")"},
-			}, antiDPIPool...)
-		}
-		// Universal Backhaul transports (work across ALL bh versions)
-		userspacePool := []BenchCandidate{
-			{Engine: "backhaul", Transport: "tcpmux", IPMode: stack, Underlay: "ip", Label: "Backhaul TCPMUX (" + stackTag + ")"},
-			{Engine: "backhaul", Transport: "tcp", IPMode: stack, Underlay: "ip", Label: "Backhaul TCP (" + stackTag + ")"},
-			{Engine: "backhaul", Transport: "wsmux", IPMode: stack, Underlay: "ip", Label: "Backhaul WSMUX (" + stackTag + ")"},
-			{Engine: "backhaul", Transport: "ws", IPMode: stack, Underlay: "ip", Label: "Backhaul WS (" + stackTag + ")"},
-		}
-		if strings.Contains(strings.ToLower(iran.InstalledTools), "rathole") &&
-			strings.Contains(strings.ToLower(foreign.InstalledTools), "rathole") {
-			userspacePool = append(userspacePool, BenchCandidate{Engine: "rathole", Transport: "tcp", IPMode: stack, Underlay: "ip", Label: "Rathole TCP (" + stackTag + ")"})
-		}
-		if strings.Contains(strings.ToLower(iran.InstalledTools), "wattun") &&
-			strings.Contains(strings.ToLower(foreign.InstalledTools), "wattun") {
-			userspacePool = append(userspacePool,
-				BenchCandidate{Engine: "wattun", Transport: "tcp", IPMode: stack, Underlay: "ip", Label: "WatTunnel TCP (" + stackTag + ")"},
-				BenchCandidate{Engine: "wattun", Transport: "tls", IPMode: stack, Underlay: "ip", Label: "WatTunnel TLS (" + stackTag + ")"},
-				BenchCandidate{Engine: "wattun", Transport: "udp-dns", IPMode: stack, Underlay: "ip", Label: "WatTunnel UDP-DNS (" + stackTag + ")"},
-			)
-		}
-		if strings.Contains(strings.ToLower(iran.InstalledTools), "eztunnel") &&
-			strings.Contains(strings.ToLower(foreign.InstalledTools), "eztunnel") {
-			userspacePool = append(userspacePool,
-				BenchCandidate{Engine: "eztunnel", Transport: "dtls", IPMode: stack, Underlay: "ip", Label: "EZTunnel DTLS (" + stackTag + ")"},
-				BenchCandidate{Engine: "eztunnel", Transport: "parallax", IPMode: stack, Underlay: "ip", Label: "EZTunnel Parallax Stream (" + stackTag + ")"},
-				BenchCandidate{Engine: "eztunnel", Transport: "parallax-packet", IPMode: stack, Underlay: "ip", Label: "EZTunnel Parallax+FEC (" + stackTag + ")"},
-				BenchCandidate{Engine: "eztunnel", Transport: "srtp", IPMode: stack, Underlay: "ip", Label: "EZTunnel SRTP (" + stackTag + ")"},
-			)
-			if isValidIPv4Addr(iran.IPv4) && isValidIPv4Addr(foreign.IPv4) {
-				userspacePool = append(userspacePool,
-					BenchCandidate{Engine: "eztunnel", Transport: "fec-raw", IPMode: "v4", Underlay: "ip", Label: "EZTunnel FEC-RAW (IPv4)"},
-				)
+		if hasMP {
+			// MPulse Proprietary Reverse Zero-Copy + BBR carriers FIRST (Reality, XHTTPS, TLS, UDP)
+			b := []BenchCandidate{
+				{Engine: "mpulse", Transport: "pulse-reality", IPMode: stack, Underlay: "ip", Label: "MPulse REALITY BBR (" + stackTag + ")"},
+				{Engine: "mpulse", Transport: "pulse-xhttps", IPMode: stack, Underlay: "ip", Label: "MPulse XHTTPS BBR (" + stackTag + ")"},
+				{Engine: "mpulse", Transport: "pulse-realitymux", IPMode: stack, Underlay: "ip", Label: "MPulse REALITYMUX BBR (" + stackTag + ")"},
+				{Engine: "mpulse", Transport: "pulse-xhttpsmux", IPMode: stack, Underlay: "ip", Label: "MPulse XHTTPSMUX BBR (" + stackTag + ")"},
+				{Engine: "mpulse", Transport: "pulse-tls", IPMode: stack, Underlay: "ip", Label: "MPulse TLS BBR (" + stackTag + ")"},
+				{Engine: "mpulse", Transport: "pulse-xhttp", IPMode: stack, Underlay: "ip", Label: "MPulse XHTTP BBR (" + stackTag + ")"},
+				{Engine: "mpulse", Transport: "pulse-kcp", IPMode: stack, Underlay: "ip", Label: "MPulse KCP FEC (" + stackTag + ")"},
+				{Engine: "mpulse", Transport: "pulse-l3", IPMode: stack, Underlay: "ip", Label: "MPulse L3 (" + stackTag + " 8-vIP)"},
 			}
+			buckets = append(buckets, b)
 		}
-		smartShuffleCandidates(userspacePool)
-		orderedPool := append(antiDPIPool, userspacePool...)
-		needExtra := testCount - len(cands)
-		if needExtra < 0 {
-			needExtra = 0
+		if hasBH {
+			// Backhaul original transports only (tcp, tcpmux, ws, wsmux, wss, wssmux)
+			b := []BenchCandidate{
+				{Engine: "backhaul", Transport: "tcpmux", IPMode: stack, Underlay: "ip", Label: "Backhaul TCPMUX (" + stackTag + ")"},
+				{Engine: "backhaul", Transport: "tcp", IPMode: stack, Underlay: "ip", Label: "Backhaul TCP (" + stackTag + ")"},
+				{Engine: "backhaul", Transport: "wssmux", IPMode: stack, Underlay: "ip", Label: "Backhaul WSSMUX (" + stackTag + ")"},
+				{Engine: "backhaul", Transport: "wsmux", IPMode: stack, Underlay: "ip", Label: "Backhaul WSMUX (" + stackTag + ")"},
+				{Engine: "backhaul", Transport: "ws", IPMode: stack, Underlay: "ip", Label: "Backhaul WS (" + stackTag + ")"},
+			}
+			buckets = append(buckets, b)
 		}
-		for i := 0; i < needExtra && i < len(orderedPool); i++ {
-			cands = append(cands, orderedPool[i])
+		if hasToolBoth("wattun") {
+			// Reverse WatTunnel FIRST (Foreign -> Iran), then Direct / UDP-DNS fallback
+			buckets = append(buckets, []BenchCandidate{
+				{Engine: "wattun", Transport: "tls-rev", IPMode: stack, Underlay: "ip", Label: "WatTunnel TLS-REV (" + stackTag + ")"},
+				{Engine: "wattun", Transport: "tcp-rev", IPMode: stack, Underlay: "ip", Label: "WatTunnel TCP-REV (" + stackTag + ")"},
+				{Engine: "wattun", Transport: "wss-rev", IPMode: stack, Underlay: "ip", Label: "WatTunnel WSS-REV (" + stackTag + ")"},
+				{Engine: "wattun", Transport: "tcp", IPMode: stack, Underlay: "ip", Label: "WatTunnel TCP (" + stackTag + ")"},
+				{Engine: "wattun", Transport: "udp-dns", IPMode: stack, Underlay: "ip", Label: "WatTunnel UDP-DNS (" + stackTag + ")"},
+			})
+		}
+		if hasToolBoth("eztunnel") {
+			buckets = append(buckets, []BenchCandidate{
+				{Engine: "eztunnel", Transport: "parallax-packet", IPMode: stack, Underlay: "ip", Label: "EZTunnel Parallax+FEC (" + stackTag + ")"},
+				{Engine: "eztunnel", Transport: "dtls", IPMode: stack, Underlay: "ip", Label: "EZTunnel DTLS (" + stackTag + ")"},
+				{Engine: "eztunnel", Transport: "srtp", IPMode: stack, Underlay: "ip", Label: "EZTunnel SRTP (" + stackTag + ")"},
+			})
+		}
+		if hasToolBoth("rathole") {
+			buckets = append(buckets, []BenchCandidate{
+				{Engine: "rathole", Transport: "tcp", IPMode: stack, Underlay: "ip", Label: "Rathole TCP (" + stackTag + ")"},
+			})
+		}
+		if hasToolBoth("wg") {
+			buckets = append(buckets, []BenchCandidate{
+				{Engine: "wireguard", Transport: "raw", IPMode: stack, Underlay: "ip", Label: "WireGuard (" + stackTag + ")"},
+			})
+		}
+		if len(buckets) == 0 {
+			var kb []BenchCandidate
+			if v6Both {
+				kb = append(kb, BenchCandidate{Engine: "ip6gre", Transport: "raw", IPMode: "v6", Underlay: "ip", Label: "IP6GRE (IPv6)"})
+			}
+			kb = append(kb, BenchCandidate{Engine: "gre", Transport: "raw", IPMode: "v4", Underlay: "ip", Label: "GRE (IPv4)"})
+			buckets = append(buckets, kb)
+		}
+		// Round-robin interleave across engine buckets
+		for depth := 0; len(cands) < testCount; depth++ {
+			added := false
+			for _, b := range buckets {
+				if depth < len(b) && len(cands) < testCount {
+					cands = append(cands, b[depth])
+					added = true
+				}
+			}
+			if !added {
+				break
+			}
 		}
 	}
 
@@ -787,13 +851,7 @@ func (h *Handler) runSmartTunnelJob(iran, foreign *db.Server, customName, normPo
 						}
 					}
 				}
-				if pth.state == benchPathFail && !smartStopped() {
-					revEp := benchResolveEndpoint(foreign, iran, c.IPMode)
-					rpf := h.benchPreflight(foreign, iran, revEp, 0)
-					if rpf.state == benchPathOK {
-						pth = benchPath{state: benchPathOK, port: rpf.port, revDial: true}
-					}
-				}
+				// Backhaul & Rathole deploy in Foreign->Iran direction in Phase 3; do not accept reverse-dial as a false winner.
 				paths[ep.addr] = pth
 			}
 			if pth.state == benchPathFail {
@@ -834,6 +892,10 @@ func (h *Handler) runSmartTunnelJob(iran, foreign *db.Server, customName, normPo
 		ephemTok := "sm_" + benchRandHex(6)
 		dir := "/tmp/mc-bench-" + ephemTag
 		fwTag := "mc_bench_" + ephemTag
+		mpIface := ""
+		if c.Engine == "mpulse" && mpulseIsKernelTransport(c.Transport) {
+			mpIface = mpulseIfaceName(ephemTok, ephemID, c.Transport)
+		}
 
 		teardownCand := fmt.Sprintf(`for _pf in %[1]s/sink.pid %[1]s/tun.pid; do
   if [ -f "$_pf" ]; then
@@ -852,6 +914,19 @@ ip link del mcvip%[2]d 2>/dev/null || true
 ip tunnel del mctun%[2]d 2>/dev/null || true
 ip link del sit_mctun%[2]d 2>/dev/null || true
 ip tunnel del sit_mctun%[2]d 2>/dev/null || true
+if [ -n "%[3]s" ]; then
+  ip link del "%[3]s" 2>/dev/null || true
+  ip tunnel del "%[3]s" 2>/dev/null || true
+  ip -6 tunnel del "%[3]s" 2>/dev/null || true
+  for tbl in nat mangle filter; do
+    for ipt in iptables ip6tables; do
+      command -v "$ipt" >/dev/null 2>&1 || continue
+      if "$ipt"-save -t "$tbl" 2>/dev/null | grep -q "mpulse_%[3]s"; then
+        "$ipt"-save -t "$tbl" 2>/dev/null | grep -v "mpulse_%[3]s" | "$ipt"-restore -w 5 -T "$tbl" 2>/dev/null || "$ipt"-save -t "$tbl" 2>/dev/null | grep -v "mpulse_%[3]s" | "$ipt"-restore -w 5 2>/dev/null || true
+      fi
+    done
+  done
+fi
 (
   flock -w 10 200 2>/dev/null || true
   for tbl in nat raw mangle filter; do
@@ -863,7 +938,7 @@ ip tunnel del sit_mctun%[2]d 2>/dev/null || true
     done
   done
 ) 200>/run/mc-ipt.lock
-`, dir, ephemID) + benchFwCloseScript(fwTag)
+`, dir, ephemID, mpIface) + benchFwCloseScript(fwTag)
 
 		doTeardown := func() {
 			var cwg sync.WaitGroup
@@ -985,6 +1060,8 @@ fi`, dir), 5*time.Second)
 		targetHost := "127.0.0.1"
 		if isKernelCand {
 			targetHost = ephemSub + ".2"
+		} else if c.Engine == "mpulse" && mpulseIsKernelTransport(c.Transport) {
+			targetHost = mpulseFirstExitVIP(ephemTok, ephemID)
 		}
 		workers := 5
 		if strings.HasPrefix(lowTr, "xhttp") || strings.HasPrefix(lowTr, "quic") {
@@ -1828,6 +1905,8 @@ func (h *Handler) handleMSmartSingleTest(w http.ResponseWriter, r *http.Request)
 			trans = "tls"
 		} else if eng == "wattun" {
 			trans = "tcp"
+		} else if eng == "mpulse" {
+			trans = "hybrid"
 		} else if eng == "eztunnel" {
 			trans = "parallax-packet"
 		} else {
@@ -2000,6 +2079,10 @@ func (h *Handler) handleMSmartSingleTest(w http.ResponseWriter, r *http.Request)
 	ephemTok := "mt_" + benchRandHex(6)
 	dir := "/tmp/mc-bench-" + ephemTag
 	fwTag := "mc_bench_" + ephemTag
+	mpIface := ""
+	if eng == "mpulse" && mpulseIsKernelTransport(trans) {
+		mpIface = mpulseIfaceName(ephemTok, ephemID, trans)
+	}
 
 	teardownCand := fmt.Sprintf(`for _pf in %[1]s/sink.pid %[1]s/tun.pid; do
   if [ -f "$_pf" ]; then
@@ -2018,6 +2101,19 @@ ip link del mcvip%[2]d 2>/dev/null || true
 ip tunnel del mctun%[2]d 2>/dev/null || true
 ip link del sit_mctun%[2]d 2>/dev/null || true
 ip tunnel del sit_mctun%[2]d 2>/dev/null || true
+if [ -n "%[3]s" ]; then
+  ip link del "%[3]s" 2>/dev/null || true
+  ip tunnel del "%[3]s" 2>/dev/null || true
+  ip -6 tunnel del "%[3]s" 2>/dev/null || true
+  for tbl in nat mangle filter; do
+    for ipt in iptables ip6tables; do
+      command -v "$ipt" >/dev/null 2>&1 || continue
+      if "$ipt"-save -t "$tbl" 2>/dev/null | grep -q "mpulse_%[3]s"; then
+        "$ipt"-save -t "$tbl" 2>/dev/null | grep -v "mpulse_%[3]s" | "$ipt"-restore -w 5 -T "$tbl" 2>/dev/null || "$ipt"-save -t "$tbl" 2>/dev/null | grep -v "mpulse_%[3]s" | "$ipt"-restore -w 5 2>/dev/null || true
+      fi
+    done
+  done
+fi
 (
   flock -w 10 200 2>/dev/null || true
   for tbl in nat raw mangle filter; do
@@ -2029,7 +2125,7 @@ ip tunnel del sit_mctun%[2]d 2>/dev/null || true
     done
   done
 ) 200>/run/mc-ipt.lock
-`, dir, ephemID) + benchFwCloseScript(fwTag)
+`, dir, ephemID, mpIface) + benchFwCloseScript(fwTag)
 
 	doTeardown := func() {
 		var cwg sync.WaitGroup
@@ -2158,6 +2254,8 @@ fi`, dir), 5*time.Second)
 	targetHost := "127.0.0.1"
 	if isKernelCand {
 		targetHost = ephemSub + ".2"
+	} else if eng == "mpulse" && mpulseIsKernelTransport(trans) {
+		targetHost = mpulseFirstExitVIP(ephemTok, ephemID)
 	}
 	var cliTest string
 	if isRawUDP {
@@ -2349,6 +2447,10 @@ func (h *Handler) quickProbeMSmartCandidate(iran, foreign *db.Server, cand Bench
 	ephemTok := "mh_" + benchRandHex(6)
 	dir := "/tmp/mc-bench-" + ephemTag
 	fwTag := "mc_bench_" + ephemTag
+	mpIface := ""
+	if eng == "mpulse" && mpulseIsKernelTransport(trans) {
+		mpIface = mpulseIfaceName(ephemTok, ephemID, trans)
+	}
 
 	teardownCand := fmt.Sprintf(`for _pf in %[1]s/sink.pid %[1]s/tun.pid; do
   if [ -f "$_pf" ]; then
@@ -2367,6 +2469,19 @@ ip link del mcvip%[2]d 2>/dev/null || true
 ip tunnel del mctun%[2]d 2>/dev/null || true
 ip link del sit_mctun%[2]d 2>/dev/null || true
 ip tunnel del sit_mctun%[2]d 2>/dev/null || true
+if [ -n "%[3]s" ]; then
+  ip link del "%[3]s" 2>/dev/null || true
+  ip tunnel del "%[3]s" 2>/dev/null || true
+  ip -6 tunnel del "%[3]s" 2>/dev/null || true
+  for tbl in nat mangle filter; do
+    for ipt in iptables ip6tables; do
+      command -v "$ipt" >/dev/null 2>&1 || continue
+      if "$ipt"-save -t "$tbl" 2>/dev/null | grep -q "mpulse_%[3]s"; then
+        "$ipt"-save -t "$tbl" 2>/dev/null | grep -v "mpulse_%[3]s" | "$ipt"-restore -w 5 -T "$tbl" 2>/dev/null || "$ipt"-save -t "$tbl" 2>/dev/null | grep -v "mpulse_%[3]s" | "$ipt"-restore -w 5 2>/dev/null || true
+      fi
+    done
+  done
+fi
 (
   flock -w 10 200 2>/dev/null || true
   for tbl in nat raw mangle filter; do
@@ -2378,7 +2493,7 @@ ip tunnel del sit_mctun%[2]d 2>/dev/null || true
     done
   done
 ) 200>/run/mc-ipt.lock
-`, dir, ephemID) + benchFwCloseScript(fwTag)
+`, dir, ephemID, mpIface) + benchFwCloseScript(fwTag)
 
 	defer func() {
 		var cwg sync.WaitGroup
@@ -2472,6 +2587,8 @@ sleep %[3]s`, dir, candDataPort, settle)
 	targetHost := "127.0.0.1"
 	if isKernelCand {
 		targetHost = ephemSub + ".2"
+	} else if eng == "mpulse" && mpulseIsKernelTransport(trans) {
+		targetHost = mpulseFirstExitVIP(ephemTok, ephemID)
 	}
 	workers := 3
 	if strings.HasPrefix(trans, "xhttp") || strings.HasPrefix(trans, "quic") {

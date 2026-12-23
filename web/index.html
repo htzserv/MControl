@@ -22511,7 +22511,6 @@ html body[data-te-v2="1"][data-mc-advanced2="true"] #chrome #util-bar {
         <div class="eng-pills" id="t-eng-pills" style="grid-template-columns:repeat(3, minmax(0, 1fr));">
           <button type="button" class="eng-pill active" data-eng="mpulse" onclick="pickTunnelEngine('mpulse')">⚡ MPulse</button>
           <button type="button" class="eng-pill" data-eng="backhaul" onclick="pickTunnelEngine('backhaul')">Backhaul</button>
-          <button type="button" class="eng-pill" data-eng="backhaul_mux" onclick="pickTunnelEngine('backhaul_mux')">Backhaul MUX</button>
           <button type="button" class="eng-pill" data-eng="eztunnel" onclick="pickTunnelEngine('eztunnel')">EZTunnel</button>
           <button type="button" class="eng-pill" data-eng="paqet" onclick="pickTunnelEngine('paqet')">Paqet</button>
           <button type="button" class="eng-pill" data-eng="rathole" onclick="pickTunnelEngine('rathole')">Rathole</button>
@@ -22873,52 +22872,17 @@ html body[data-te-v2="1"][data-mc-advanced2="true"] #chrome #util-bar {
       <div class="ms-cat-grid" id="ms-cands">
         <div class="ms-cat">
           <div class="ms-cat-head">
-            <span>Backhaul — TCP / TLS / HTTP</span>
+            <span>Backhaul (Official Core)</span>
             <label class="check" style="margin:0; font-size:.7rem; color:var(--muted); text-transform:none;"><input type="checkbox" id="ms-bh-v6"><span>+ IPv6</span></label>
           </div>
           <div class="ms-cat-opts">
             <label class="check"><input type="checkbox" value="backhaul:tcp:v4:ip:Backhaul TCP" checked><span>TCP</span></label>
-            <label class="check"><input type="checkbox" value="backhaul:tls:v4:ip:Backhaul TLS (uTLS)" checked><span>TLS</span></label>
-            <label class="check"><input type="checkbox" value="backhaul:ws:v4:ip:Backhaul WS"><span>WS</span></label>
-            <label class="check"><input type="checkbox" value="backhaul:wss:v4:ip:Backhaul WSS"><span>WSS</span></label>
-            <label class="check"><input type="checkbox" value="backhaul:xhttp:v4:ip:Backhaul XHTTP"><span>XHTTP</span></label>
-            <label class="check"><input type="checkbox" value="backhaul:xhttps:v4:ip:Backhaul XHTTPS (H2)" checked><span>XHTTPS</span></label>
-            <label class="check"><input type="checkbox" value="backhaul:obfs:v4:ip:Backhaul OBFS"><span>OBFS</span></label>
-            <label class="check"><input type="checkbox" value="backhaul:reality:v4:ip:Backhaul REALITY"><span>REALITY</span></label>
-            <label class="check"><input type="checkbox" value="backhaul:grpc:v4:ip:Backhaul gRPC"><span>gRPC</span></label>
-            <label class="check"><input type="checkbox" value="backhaul:failover:v4:ip:Backhaul Failover"><span>Failover</span></label>
-          </div>
-        </div>
-
-        <div class="ms-cat">
-          <div class="ms-cat-head">
-            <span>Backhaul — MUX</span>
-            <label class="check" style="margin:0; font-size:.7rem; color:var(--muted); text-transform:none;"><input type="checkbox" id="ms-bhmux-v6"><span>+ IPv6</span></label>
-          </div>
-          <div class="ms-cat-opts">
             <label class="check"><input type="checkbox" value="backhaul:tcpmux:v4:ip:Backhaul TCPMUX" checked><span>TCPMUX</span></label>
-            <label class="check"><input type="checkbox" value="backhaul:tlsmux:v4:ip:Backhaul TLSMUX" checked><span>TLSMUX</span></label>
+            <label class="check"><input type="checkbox" value="backhaul:ws:v4:ip:Backhaul WS"><span>WS</span></label>
             <label class="check"><input type="checkbox" value="backhaul:wsmux:v4:ip:Backhaul WSMUX"><span>WSMUX</span></label>
-            <label class="check"><input type="checkbox" value="backhaul:wssmux:v4:ip:Backhaul WSSMUX"><span>WSSMUX</span></label>
-            <label class="check"><input type="checkbox" value="backhaul:xhttpmux:v4:ip:Backhaul XHTTPMUX"><span>XHTTPMUX</span></label>
-            <label class="check"><input type="checkbox" value="backhaul:xhttpsmux:v4:ip:Backhaul XHTTPSMUX" checked><span>XHTTPSMUX</span></label>
-            <label class="check"><input type="checkbox" value="backhaul:obfsmux:v4:ip:Backhaul OBFSMUX"><span>OBFSMUX</span></label>
-            <label class="check"><input type="checkbox" value="backhaul:realitymux:v4:ip:Backhaul REALITYMUX"><span>REALITYMUX</span></label>
-            <label class="check"><input type="checkbox" value="backhaul:grpcmux:v4:ip:Backhaul gRPCMUX"><span>gRPCMUX</span></label>
-            <label class="check"><input type="checkbox" value="backhaul:quicmux:v4:ip:Backhaul QUICMUX"><span>QUICMUX</span></label>
-            <label class="check"><input type="checkbox" value="backhaul:kcpmux:v4:ip:Backhaul KCPMUX"><span>KCPMUX</span></label>
-          </div>
-        </div>
-
-        <div class="ms-cat">
-          <div class="ms-cat-head">
-            <span>Backhaul — UDP / KCP</span>
-            <label class="check" style="margin:0; font-size:.7rem; color:var(--muted); text-transform:none;"><input type="checkbox" id="ms-bhudp-v6"><span>+ IPv6</span></label>
-          </div>
-          <div class="ms-cat-opts">
-            <label class="check"><input type="checkbox" value="backhaul:kcp:v4:ip:Backhaul KCP (FEC)" checked><span>KCP (FEC)</span></label>
-            <label class="check"><input type="checkbox" value="backhaul:quic:v4:ip:Backhaul QUIC (H3)"><span>QUIC (H3)</span></label>
-            <label class="check"><input type="checkbox" value="backhaul:udp:v4:ip:Backhaul UDP"><span>UDP (Raw)</span></label>
+            <label class="check"><input type="checkbox" value="backhaul:wss:v4:ip:Backhaul WSS"><span>WSS</span></label>
+            <label class="check"><input type="checkbox" value="backhaul:wssmux:v4:ip:Backhaul WSSMUX" checked><span>WSSMUX</span></label>
+            <label class="check"><input type="checkbox" value="backhaul:udp:v4:ip:Backhaul UDP"><span>UDP</span></label>
           </div>
         </div>
 
@@ -22936,6 +22900,9 @@ html body[data-te-v2="1"][data-mc-advanced2="true"] #chrome #util-bar {
             <label class="check"><input type="checkbox" value="paqet:raw:v4:ip:Paqet Raw"><span>Paqet Raw</span></label>
             <label class="check"><input type="checkbox" value="rathole:tcp:v4:ip:Rathole TCP" checked><span>Rathole TCP</span></label>
             <label class="check"><input type="checkbox" value="wattun:icmp:v4:ip:WatTunnel ICMP"><span>WatTunnel ICMP</span></label>
+            <label class="check"><input type="checkbox" value="wattun:tls-rev:v4:ip:WatTunnel TLS-REV (Reverse)" checked><span>WatTunnel TLS-REV</span></label>
+            <label class="check"><input type="checkbox" value="wattun:tcp-rev:v4:ip:WatTunnel TCP-REV (Reverse)"><span>WatTunnel TCP-REV</span></label>
+            <label class="check"><input type="checkbox" value="wattun:wss-rev:v4:ip:WatTunnel WSS-REV (Reverse)"><span>WatTunnel WSS-REV</span></label>
             <label class="check"><input type="checkbox" value="wattun:tcp:v4:ip:WatTunnel TCP"><span>WatTunnel TCP</span></label>
             <label class="check"><input type="checkbox" value="wattun:tls:v4:ip:WatTunnel TLS"><span>WatTunnel TLS</span></label>
             <label class="check"><input type="checkbox" value="wattun:udp-dns:v4:ip:WatTunnel UDP-DNS"><span>WatTunnel UDP-DNS</span></label>
@@ -22944,9 +22911,23 @@ html body[data-te-v2="1"][data-mc-advanced2="true"] #chrome #util-bar {
         </div>
 
         <div class="ms-cat">
-          <div class="ms-cat-head"><span>MPulse (Native · Auto 8-vIP) &amp; WireGuard</span></div>
+          <div class="ms-cat-head">
+            <span>MPulse (Native · Auto 8-vIP) &amp; WireGuard</span>
+            <label class="check" style="margin:0; font-size:.7rem; color:var(--muted); text-transform:none;"><input type="checkbox" id="ms-mp-v6"><span>+ IPv6</span></label>
+          </div>
           <div class="ms-cat-opts">
-            <label class="check"><input type="checkbox" value="mpulse:hybrid:v4:ip:MPulse Hybrid (Gaming)" checked><span>MPulse Hybrid (Gaming)</span></label>
+            <label class="check"><input type="checkbox" value="mpulse:pulse-reality:v4:ip:MPulse REALITY (BBR)" checked><span>REALITY (BBR)</span></label>
+            <label class="check"><input type="checkbox" value="mpulse:pulse-realitymux:v4:ip:MPulse REALITYMUX (BBR)" checked><span>REALITYMUX (BBR)</span></label>
+            <label class="check"><input type="checkbox" value="mpulse:pulse-xhttps:v4:ip:MPulse XHTTPS (BBR)" checked><span>XHTTPS (BBR)</span></label>
+            <label class="check"><input type="checkbox" value="mpulse:pulse-xhttpsmux:v4:ip:MPulse XHTTPSMUX (BBR)" checked><span>XHTTPSMUX (BBR)</span></label>
+            <label class="check"><input type="checkbox" value="mpulse:pulse-xhttp:v4:ip:MPulse XHTTP (BBR)"><span>XHTTP (BBR)</span></label>
+            <label class="check"><input type="checkbox" value="mpulse:pulse-xhttpmux:v4:ip:MPulse XHTTPMUX (BBR)"><span>XHTTPMUX (BBR)</span></label>
+            <label class="check"><input type="checkbox" value="mpulse:pulse-tls:v4:ip:MPulse TLS (BBR)" checked><span>TLS (BBR)</span></label>
+            <label class="check"><input type="checkbox" value="mpulse:pulse-tlsmux:v4:ip:MPulse TLSMUX (BBR)"><span>TLSMUX (BBR)</span></label>
+            <label class="check"><input type="checkbox" value="mpulse:pulse-kcp:v4:ip:MPulse KCP (FEC BBR)" checked><span>KCP (FEC BBR)</span></label>
+            <label class="check"><input type="checkbox" value="mpulse:pulse-kcpmux:v4:ip:MPulse KCPMUX (FEC BBR)"><span>KCPMUX (FEC BBR)</span></label>
+            <label class="check"><input type="checkbox" value="mpulse:pulse-splice:v4:ip:MPulse Splice (Zero-Copy BBR)"><span>Splice (Zero-Copy)</span></label>
+            <label class="check"><input type="checkbox" value="mpulse:hybrid:v4:ip:MPulse Hybrid (Gaming)"><span>Hybrid (Gaming)</span></label>
             <label class="check"><input type="checkbox" value="mpulse:udp-game:v4:ip:MPulse UDP-Game (FEC)"><span>MPulse UDP-Game (FEC)</span></label>
             <label class="check"><input type="checkbox" value="mpulse:tls-mux:v4:ip:MPulse TLS-MUX (Stealth)" checked><span>MPulse TLS-MUX (Stealth)</span></label>
             <label class="check"><input type="checkbox" value="mpulse:pulse-l3:v4:ip:MPulse L3 (8-vIP GRE)" checked><span>MPulse L3 (8-vIP GRE)</span></label>
@@ -27831,47 +27812,16 @@ function syncBackhaulTransportOptions(isMux) {
   const lbl = $('t-trans-lbl');
   if (!sel) return;
   const cur = sel.value;
-  if (isMux) {
-    if (lbl) lbl.textContent = 'Transport — Backhaul MUX (v1.3.2)';
-    sel.innerHTML = `
-      <optgroup label="Backhaul MUX — TCP / TLS / HTTP (A–Z)">
-        <option value="grpcmux">gRPCMUX (HTTP/2 + smux)</option>
-        <option value="obfsmux">OBFSMUX (AEAD TCP + smux)</option>
-        <option value="realitymux">REALITYMUX (Anti-Probe TLS 1.3 + smux)</option>
-        <option value="tcpmux">TCPMUX</option>
-        <option value="tlsmux">TLSMUX (uTLS + smux)</option>
-        <option value="wsmux">WSMUX (CDN-safe)</option>
-        <option value="wssmux">WSSMUX (CDN + uTLS)</option>
-        <option value="xhttpmux">XHTTPMUX</option>
-        <option value="xhttpsmux">XHTTPSMUX (HTTP/2 + smux)</option>
-      </optgroup>
-      <optgroup label="Backhaul MUX — UDP / QUIC / KCP (A–Z)">
-        <option value="kcpmux">KCPMUX (UDP + FEC + smux)</option>
-        <option value="quicmux">QUICMUX (HTTP/3 + TLS 1.3 + smux)</option>
-      </optgroup>`;
-    sel.value = Array.from(sel.options).some(o => o.value === cur) ? cur : 'tcpmux';
-  } else {
-    if (lbl) lbl.textContent = 'Transport — Backhaul Non-MUX (v1.3.2)';
-    sel.innerHTML = `
-      <optgroup label="Backhaul — TCP / TLS / HTTP (A–Z)">
-        <option value="failover">Failover (Multi-Carrier)</option>
-        <option value="grpc">gRPC (HTTP/2 + uTLS)</option>
-        <option value="obfs">OBFS (Obfuscated AEAD TCP)</option>
-        <option value="reality">REALITY (Anti-Probe TLS 1.3)</option>
-        <option value="tcp">TCP</option>
-        <option value="tls">TLS (Auto-TLS + uTLS)</option>
-        <option value="ws">WS (WebSocket)</option>
-        <option value="wss">WSS (WebSocket + uTLS)</option>
-        <option value="xhttp">XHTTP</option>
-        <option value="xhttps">XHTTPS (HTTP/2 + uTLS)</option>
-      </optgroup>
-      <optgroup label="UDP / QUIC / KCP (A–Z)">
-        <option value="kcp">KCP (UDP + FEC)</option>
-        <option value="quic">QUIC (HTTP/3 + TLS 1.3)</option>
-        <option value="udp">UDP (Raw UDP)</option>
-      </optgroup>`;
-    sel.value = Array.from(sel.options).some(o => o.value === cur) ? cur : 'tcp';
-  }
+  if (lbl) lbl.textContent = 'Transport — Backhaul (Official Core)';
+  sel.innerHTML = `
+    <option value="tcp">TCP</option>
+    <option value="tcpmux">TCPMUX (TCP + smux)</option>
+    <option value="ws">WS (WebSocket)</option>
+    <option value="wsmux">WSMUX (WebSocket + smux)</option>
+    <option value="wss">WSS (WebSocket + TLS)</option>
+    <option value="wssmux">WSSMUX (WebSocket TLS + smux)</option>
+    <option value="udp">UDP (Raw UDP)</option>`;
+  sel.value = Array.from(sel.options).some(o => o.value === cur) ? cur : 'tcpmux';
 }
 
 function syncKernelIPModeOptions(eng) {
@@ -27921,7 +27871,19 @@ function onTunnelEngineChange() {
   if (isMP && $('t-trans')) {
     if ($('t-trans-lbl')) $('t-trans-lbl').textContent = 'Transport — MPulse (Native Exclusive Engine)';
     $('t-trans').innerHTML = `
-      <option value="hybrid" selected>Hybrid ★ (Gaming UDP + FEC + Direct TCP)</option>
+      <option value="pulse-reality" selected>REALITY ★ (Reverse Zero-Copy + BBR)</option>
+      <option value="pulse-realitymux">REALITYMUX ★ (Multi-Lane MUX + BBR)</option>
+      <option value="pulse-xhttps">XHTTPS ★ (Reverse Zero-Copy + BBR)</option>
+      <option value="pulse-xhttpsmux">XHTTPSMUX ★ (Multi-Lane MUX + BBR)</option>
+      <option value="pulse-xhttp">XHTTP (Plain Stream Zero-Copy + BBR)</option>
+      <option value="pulse-xhttpmux">XHTTPMUX (Plain Stream MUX + BBR)</option>
+      <option value="pulse-tls">TLS ★ (Reverse Zero-Copy + BBR)</option>
+      <option value="pulse-tlsmux">TLSMUX ★ (Multi-Lane MUX + BBR)</option>
+      <option value="pulse-kcp">KCP ★ (Reverse UDP FEC + BBR)</option>
+      <option value="pulse-kcpmux">KCPMUX ★ (Multi-Lane KCP FEC + BBR)</option>
+      <option value="pulse-udp">UDP (Reverse Gaming UDP + BBR)</option>
+      <option value="pulse-splice">Splice (Raw Zero-Copy + BBR)</option>
+      <option value="hybrid">Hybrid (Gaming UDP + Direct TCP)</option>
       <option value="udp-game">UDP-Game (Pure Multi-Lane UDP + FEC)</option>
       <option value="tcp-direct">TCP-Direct (Pre-Warmed 1:1 Pool)</option>
       <option value="tcp-mux">TCP-MUX (Multi-Lane Parallel TCP)</option>
@@ -28932,9 +28894,9 @@ async function deployWinner(engine, transport, ipMode, underlay, iranId, forId) 
     const rawEng = String(engine || 'backhaul').toLowerCase();
     const baseTr = String(transport || '').split('@')[0].toLowerCase();
     let uiEng = rawEng, uiTr = baseTr;
-    if (rawEng === 'backhaul' && baseTr.endsWith('mux')) {
-      uiEng = 'backhaul_mux';
-    } else if (['paqet', 'wireguard', 'vxlan'].includes(rawEng) || (rawEng === 'backhaul' && ['kcp', 'kcpmux', 'quic', 'quicmux', 'udp'].includes(baseTr))) {
+    if (rawEng === 'backhaul' || rawEng === 'backhaul_mux') {
+      uiEng = 'backhaul';
+    } else if (['paqet', 'wireguard', 'vxlan'].includes(rawEng)) {
       uiEng = 'udp_group';
       uiTr = rawEng + ':' + (baseTr || (rawEng === 'paqet' ? 'kcp' : 'raw'));
     } else if (rawEng === 'ip6gre') {
@@ -34765,7 +34727,19 @@ function onEditTunnelEngineChange(presetTrans, presetIpMode) {
     const cur = presetTrans || $('te-trans').value;
     if ($('te-trans-lbl')) $('te-trans-lbl').textContent = 'Transport (MPulse Native)';
     const mpOpts = [
-      ['hybrid','Hybrid ★ (Gaming UDP+TCP)'],
+      ['pulse-reality','REALITY ★ (Reverse Zero-Copy + BBR)'],
+      ['pulse-realitymux','REALITYMUX ★ (Multi-Lane MUX + BBR)'],
+      ['pulse-xhttps','XHTTPS ★ (Reverse Zero-Copy + BBR)'],
+      ['pulse-xhttpsmux','XHTTPSMUX ★ (Multi-Lane MUX + BBR)'],
+      ['pulse-xhttp','XHTTP (Plain Stream Zero-Copy + BBR)'],
+      ['pulse-xhttpmux','XHTTPMUX (Plain Stream MUX + BBR)'],
+      ['pulse-tls','TLS ★ (Reverse Zero-Copy + BBR)'],
+      ['pulse-tlsmux','TLSMUX ★ (Multi-Lane MUX + BBR)'],
+      ['pulse-kcp','KCP ★ (Reverse UDP FEC + BBR)'],
+      ['pulse-kcpmux','KCPMUX ★ (Multi-Lane KCP FEC + BBR)'],
+      ['pulse-udp','UDP (Reverse Gaming UDP + BBR)'],
+      ['pulse-splice','Splice (Raw Zero-Copy + BBR)'],
+      ['hybrid','Hybrid (Gaming UDP+TCP)'],
       ['udp-game','UDP-Game (FEC + Sliding Window)'],
       ['tcp-direct','TCP-Direct (1:1 Pool)'],
       ['tcp-mux','TCP-MUX (Multi-Lane)'],
@@ -34817,15 +34791,12 @@ function onEditTunnelEngineChange(presetTrans, presetIpMode) {
     $('te-trans').innerHTML = ezOpts.map(([v, l]) => `<option value="${v}">${l}</option>`).join('');
     $('te-trans').value = ezOpts.some(([v]) => v === cur) ? cur : 'parallax-packet';
   } else if (isBH && $('te-trans')) {
-    const isMux = (eng === 'backhaul_mux');
     const cur = presetTrans || $('te-trans').value;
-    if ($('te-trans-lbl')) $('te-trans-lbl').textContent = isMux ? 'Transport (MUX)' : 'Transport';
-    const opts = isMux
-      ? [['kcpmux','KCPMUX'],['obfsmux','OBFSMUX'],['quicmux','QUICMUX'],['realitymux','REALITYMUX ★'],['tcpmux','TCPMUX'],['tlsmux','TLSMUX ★'],['wsmux','WSMUX'],['wssmux','WSSMUX'],['xhttpmux','XHTTPMUX'],['xhttpsmux','XHTTPSMUX ★']]
-      : [['failover','Failover ★'],['grpc','gRPC'],['kcp','KCP'],['obfs','OBFS'],['quic','QUIC'],['reality','REALITY ★'],['tcp','TCP'],['tls','TLS'],['udp','UDP'],['ws','WS'],['wss','WSS'],['xhttp','XHTTP'],['xhttps','XHTTPS ★']];
+    if ($('te-trans-lbl')) $('te-trans-lbl').textContent = 'Transport (Backhaul)';
+    const opts = [['tcp','TCP'],['tcpmux','TCPMUX'],['ws','WS'],['wsmux','WSMUX'],['wss','WSS'],['wssmux','WSSMUX'],['udp','UDP']];
+    if (cur && !opts.some(([v]) => v === cur)) opts.unshift([cur, cur.toUpperCase() + ' (Current)']);
     $('te-trans').innerHTML = opts.map(([v, l]) => `<option value="${v}">${l}</option>`).join('');
-    const defBhTr = isMux ? 'realitymux' : 'reality';
-    $('te-trans').value = opts.some(([v]) => v === cur) ? cur : defBhTr;
+    $('te-trans').value = opts.some(([v]) => v === cur) ? cur : 'tcpmux';
   }
   if ($('te-ipmode')) {
     let cur = String(presetIpMode || $('te-ipmode').value || 'v4').toLowerCase();
@@ -34911,7 +34882,7 @@ function openEditTunnelModal(id) {
   const trParts = rawTr.split('@');
   const baseTr = trParts[0] || (normEng === 'eztunnel' ? 'parallax-packet' : (normEng === 'backhaul' || normEng === 'wattun' ? 'tcp' : (normEng === 'gost' ? 'tls' : 'raw')));
   const ipMode = trParts[1] || (rawEng === 'ip6gre' ? '6to6' : 'v4');
-  const uiEng = (normEng === 'backhaul' && baseTr.endsWith('mux')) ? 'backhaul_mux' : normEng;
+  const uiEng = normEng;
 
   let _origEx = {};
   try { _origEx = t.extra_json ? JSON.parse(t.extra_json) : {}; } catch (e) {}
@@ -39725,7 +39696,6 @@ window.addEventListener('message', (ev) => {
         <select id="te-engine" onchange="onEditTunnelEngineChange()">
           <option value="mpulse">MPulse (Native)</option>
           <option value="backhaul">Backhaul</option>
-          <option value="backhaul_mux">Backhaul MUX</option>
           <option value="eztunnel">EZTunnel</option>
           <option value="paqet">Paqet</option>
           <option value="rathole">Rathole</option>
@@ -44426,6 +44396,16 @@ async function suRunFullCloneRestore() {
             <label class="m4-chk"><input type="checkbox" class="m4-st-mc" data-eng="eztunnel" data-tr="parallax" data-ipm="auto" data-lbl="EZTunnel Parallax Stream" onchange="syncM4SmartEst()"><span>EZTunnel Parallax</span></label>
             <label class="m4-chk"><input type="checkbox" class="m4-st-mc" data-eng="eztunnel" data-tr="parallax-packet" data-ipm="auto" data-lbl="EZTunnel Parallax+FEC" onchange="syncM4SmartEst()"><span>EZTunnel Parallax+FEC</span></label>
             <label class="m4-chk"><input type="checkbox" class="m4-st-mc" data-eng="eztunnel" data-tr="srtp" data-ipm="auto" data-lbl="EZTunnel SRTP" onchange="syncM4SmartEst()"><span>EZTunnel SRTP</span></label>
+            <label class="m4-chk"><input type="checkbox" class="m4-st-mc" data-eng="mpulse" data-tr="pulse-reality" data-ipm="auto" data-lbl="MPulse REALITY (BBR)" checked onchange="syncM4SmartEst()"><span>MPulse REALITY</span></label>
+            <label class="m4-chk"><input type="checkbox" class="m4-st-mc" data-eng="mpulse" data-tr="pulse-realitymux" data-ipm="auto" data-lbl="MPulse REALITYMUX (BBR)" checked onchange="syncM4SmartEst()"><span>MPulse REALITYMUX</span></label>
+            <label class="m4-chk"><input type="checkbox" class="m4-st-mc" data-eng="mpulse" data-tr="pulse-xhttps" data-ipm="auto" data-lbl="MPulse XHTTPS (BBR)" checked onchange="syncM4SmartEst()"><span>MPulse XHTTPS</span></label>
+            <label class="m4-chk"><input type="checkbox" class="m4-st-mc" data-eng="mpulse" data-tr="pulse-xhttpsmux" data-ipm="auto" data-lbl="MPulse XHTTPSMUX (BBR)" onchange="syncM4SmartEst()"><span>MPulse XHTTPSMUX</span></label>
+            <label class="m4-chk"><input type="checkbox" class="m4-st-mc" data-eng="mpulse" data-tr="pulse-xhttp" data-ipm="auto" data-lbl="MPulse XHTTP (BBR)" onchange="syncM4SmartEst()"><span>MPulse XHTTP</span></label>
+            <label class="m4-chk"><input type="checkbox" class="m4-st-mc" data-eng="mpulse" data-tr="pulse-xhttpmux" data-ipm="auto" data-lbl="MPulse XHTTPMUX (BBR)" onchange="syncM4SmartEst()"><span>MPulse XHTTPMUX</span></label>
+            <label class="m4-chk"><input type="checkbox" class="m4-st-mc" data-eng="mpulse" data-tr="pulse-tls" data-ipm="auto" data-lbl="MPulse TLS (BBR)" checked onchange="syncM4SmartEst()"><span>MPulse TLS</span></label>
+            <label class="m4-chk"><input type="checkbox" class="m4-st-mc" data-eng="mpulse" data-tr="pulse-tlsmux" data-ipm="auto" data-lbl="MPulse TLSMUX (BBR)" onchange="syncM4SmartEst()"><span>MPulse TLSMUX</span></label>
+            <label class="m4-chk"><input type="checkbox" class="m4-st-mc" data-eng="mpulse" data-tr="pulse-kcp" data-ipm="auto" data-lbl="MPulse KCP (BBR)" onchange="syncM4SmartEst()"><span>MPulse KCP</span></label>
+            <label class="m4-chk"><input type="checkbox" class="m4-st-mc" data-eng="mpulse" data-tr="pulse-kcpmux" data-ipm="auto" data-lbl="MPulse KCPMUX (BBR)" onchange="syncM4SmartEst()"><span>MPulse KCPMUX</span></label>
             <label class="m4-chk"><input type="checkbox" class="m4-st-mc" data-eng="mpulse" data-tr="hybrid" data-ipm="auto" data-lbl="MPulse Hybrid (Gaming)" checked onchange="syncM4SmartEst()"><span>MPulse Hybrid</span></label>
             <label class="m4-chk"><input type="checkbox" class="m4-st-mc" data-eng="mpulse" data-tr="tls-mux" data-ipm="auto" data-lbl="MPulse TLS-MUX (Stealth)" checked onchange="syncM4SmartEst()"><span>MPulse TLS-MUX</span></label>
             <label class="m4-chk"><input type="checkbox" class="m4-st-mc" data-eng="mpulse" data-tr="udp-game" data-ipm="auto" data-lbl="MPulse UDP-Game (FEC)" onchange="syncM4SmartEst()"><span>MPulse UDP-Game</span></label>
@@ -44434,8 +44414,7 @@ async function suRunFullCloneRestore() {
             <label class="m4-chk"><input type="checkbox" class="m4-st-mc" data-eng="rathole" data-tr="tcp" data-ipm="auto" data-lbl="Rathole TCP" onchange="syncM4SmartEst()"><span>Rathole TCP</span></label>
             <label class="m4-chk"><input type="checkbox" class="m4-st-mc" data-eng="backhaul" data-tr="tcp" data-ipm="auto" data-lbl="Backhaul TCP" onchange="syncM4SmartEst()"><span>TCP</span></label>
             <label class="m4-chk"><input type="checkbox" class="m4-st-mc" data-eng="backhaul" data-tr="tcpmux" data-ipm="auto" data-lbl="Backhaul TCPMUX" checked onchange="syncM4SmartEst()"><span>TCPMUX</span></label>
-            <label class="m4-chk"><input type="checkbox" class="m4-st-mc" data-eng="backhaul" data-tr="tls" data-ipm="auto" data-lbl="Backhaul TLS" onchange="syncM4SmartEst()"><span>TLS</span></label>
-            <label class="m4-chk"><input type="checkbox" class="m4-st-mc" data-eng="backhaul" data-tr="tlsmux" data-ipm="auto" data-lbl="Backhaul TLSMUX" checked onchange="syncM4SmartEst()"><span>TLSMUX</span></label>
+            <label class="m4-chk"><input type="checkbox" class="m4-st-mc" data-eng="backhaul" data-tr="wss" data-ipm="auto" data-lbl="Backhaul WSS" onchange="syncM4SmartEst()"><span>WSS</span></label>
             <label class="m4-chk"><input type="checkbox" class="m4-st-mc" data-eng="wattun" data-tr="icmp" data-ipm="auto" data-lbl="WatTunnel ICMP" onchange="syncM4SmartEst()"><span>WatTunnel ICMP</span></label>
             <label class="m4-chk"><input type="checkbox" class="m4-st-mc" data-eng="wattun" data-tr="tcp" data-ipm="auto" data-lbl="WatTunnel TCP" onchange="syncM4SmartEst()"><span>WatTunnel TCP</span></label>
             <label class="m4-chk"><input type="checkbox" class="m4-st-mc" data-eng="wattun" data-tr="tls" data-ipm="auto" data-lbl="WatTunnel TLS" onchange="syncM4SmartEst()"><span>WatTunnel TLS</span></label>
@@ -44445,7 +44424,7 @@ async function suRunFullCloneRestore() {
             <label class="m4-chk"><input type="checkbox" class="m4-st-mc" data-eng="backhaul" data-tr="ws" data-ipm="auto" data-lbl="Backhaul WS" onchange="syncM4SmartEst()"><span>WS</span></label>
             <label class="m4-chk"><input type="checkbox" class="m4-st-mc" data-eng="backhaul" data-tr="wsmux" data-ipm="auto" data-lbl="Backhaul WSMUX" onchange="syncM4SmartEst()"><span>WSMUX</span></label>
             <label class="m4-chk"><input type="checkbox" class="m4-st-mc" data-eng="backhaul" data-tr="wssmux" data-ipm="auto" data-lbl="Backhaul WSSMUX" onchange="syncM4SmartEst()"><span>WSSMUX</span></label>
-            <label class="m4-chk"><input type="checkbox" class="m4-st-mc" data-eng="backhaul" data-tr="xhttpsmux" data-ipm="auto" data-lbl="Backhaul XHTTPSMUX" onchange="syncM4SmartEst()"><span>XHTTPSMUX</span></label>
+            <label class="m4-chk"><input type="checkbox" class="m4-st-mc" data-eng="backhaul" data-tr="udp" data-ipm="auto" data-lbl="Backhaul UDP" onchange="syncM4SmartEst()"><span>UDP</span></label>
           </div>
         </div>
       </div>
@@ -44945,7 +44924,6 @@ function renderM4SmartState(j) {
         <select id="m4-nt-eng" class="m4-bubble-sel" style="width:100% !important;" onchange="onM4TunEngChange()">
           <option value="mpulse" selected>⚡ MPulse (Native · Auto 8-vIP)</option>
           <option value="backhaul">Backhaul</option>
-          <option value="backhaul_mux">Backhaul MUX</option>
           <option value="eztunnel">EZTunnel (Parallax / FEC — B3hnamR)</option>
           <option value="rathole">Rathole</option>
           <option value="udp_group">UDP (Paqet / WG / KCP)</option>
@@ -45151,7 +45129,19 @@ function renderM4SmartState(j) {
 const M4_TUN_TRANSPORTS = {
   // MPulse Native Exclusive Engine (auto 8-vIP in kernel modes)
   mpulse: [
-    ['hybrid',     'Hybrid ★ (Gaming UDP + FEC + Direct TCP)'],
+    ['pulse-reality',    'REALITY ★ (Reverse Zero-Copy + BBR)'],
+    ['pulse-realitymux', 'REALITYMUX ★ (Multi-Lane MUX + BBR)'],
+    ['pulse-xhttps',     'XHTTPS ★ (Reverse Zero-Copy + BBR)'],
+    ['pulse-xhttpsmux',  'XHTTPSMUX ★ (Multi-Lane MUX + BBR)'],
+    ['pulse-xhttp',      'XHTTP (Plain Stream Zero-Copy + BBR)'],
+    ['pulse-xhttpmux',   'XHTTPMUX (Plain Stream MUX + BBR)'],
+    ['pulse-tls',        'TLS ★ (Reverse Zero-Copy + BBR)'],
+    ['pulse-tlsmux',     'TLSMUX ★ (Multi-Lane MUX + BBR)'],
+    ['pulse-kcp',        'KCP ★ (Reverse UDP FEC + BBR)'],
+    ['pulse-kcpmux',     'KCPMUX ★ (Multi-Lane KCP FEC + BBR)'],
+    ['pulse-udp',        'UDP (Reverse Gaming UDP + BBR)'],
+    ['pulse-splice',     'Splice (Raw Zero-Copy + BBR)'],
+    ['hybrid',           'Hybrid (Gaming UDP + FEC + Direct TCP)'],
     ['pulse-l3',   'Pulse-L3 ★ (Kernel GRE · Auto 8 vIPs)'],
     ['pulse-mesh', 'Pulse-Mesh ★ (Kernel VXLAN · Auto 8 vIPs)'],
     ['tcp-direct', 'TCP-Direct (Pre-Warmed 1:1 Pool)'],
@@ -45159,29 +45149,15 @@ const M4_TUN_TRANSPORTS = {
     ['tls-mux',    'TLS-MUX ★ (TLS 1.3 Stealth + Fallback)'],
     ['udp-game',   'UDP-Game (Pure Multi-Lane UDP + FEC)']
   ],
-  // Backhaul Direct / Failover (sorted A–Z)
+  // Backhaul — Unified Single Menu (7 official core transports only)
   backhaul: [
-    ['failover', 'Failover ★ (Auto Multi-Carrier Switch for Iran)'],
-    ['grpc',     'gRPC (HTTP/2 + uTLS)'],
-    ['obfs',     'OBFS (Obfuscated AEAD TCP)'],
-    ['reality',  'REALITY ★ (Anti-Probe TLS 1.3 · Direct)'],
-    ['tcp',      'TCP (Max Raw Speed on Clean Routes)'],
-    ['tls',      'TLS (Auto-TLS + uTLS)'],
-    ['ws',       'WS (WebSocket)'],
-    ['wss',      'WSS (WebSocket + uTLS)'],
-    ['xhttp',    'XHTTP (Plain H2)'],
-    ['xhttps',   'XHTTPS ★ (HTTP/2 + uTLS · Anti-DPI)']
-  ],
-  // Backhaul MUX (sorted A–Z)
-  backhaul_mux: [
-    ['obfsmux',    'OBFSMUX (Obfuscated AEAD TCP + smux)'],
-    ['realitymux', 'REALITYMUX ★ (Best Anti-DPI for Iran · TLS 1.3 + smux)'],
-    ['tcpmux',     'TCPMUX (Max Speed on Clean Iran Routes)'],
-    ['tlsmux',     'TLSMUX ★ (uTLS + smux · Balanced Speed & Stealth)'],
-    ['wsmux',      'WSMUX (WebSocket + smux)'],
-    ['wssmux',     'WSSMUX (CDN / WebSocket + uTLS + smux)'],
-    ['xhttpmux',   'XHTTPMUX (Plain HTTP/2 + smux)'],
-    ['xhttpsmux',  'XHTTPSMUX ★ (HTTP/2 Anti-DPI + smux)']
+    ['tcp',    'TCP (Raw Direct Reverse)'],
+    ['tcpmux', 'TCPMUX (TCP + smux)'],
+    ['ws',     'WS (WebSocket)'],
+    ['wsmux',  'WSMUX (WebSocket + smux)'],
+    ['wss',    'WSS (WebSocket + TLS)'],
+    ['wssmux', 'WSSMUX (WebSocket + TLS + smux)'],
+    ['udp',    'UDP (Raw Direct UDP)']
   ],
   // EZTunnel by B3hnamR — ONLY unique carriers (no overlap/similarity with other engines), sorted A–Z
   eztunnel: [
@@ -45217,10 +45193,6 @@ const M4_TUN_TRANSPORTS = {
   ],
   // UDP Protocols (sorted A–Z)
   udp_group: [
-    ['backhaul:kcp',     'Backhaul KCP (UDP + FEC Gaming)'],
-    ['backhaul:kcpmux',  'Backhaul KCPMUX (UDP + FEC + smux)'],
-    ['backhaul:quic',    'Backhaul QUIC (HTTP/3 TLS 1.3)'],
-    ['backhaul:quicmux', 'Backhaul QUICMUX (HTTP/3 + smux)'],
     ['backhaul:udp',     'Backhaul Raw UDP (Direct UDP)'],
     ['paqet:kcp',        'Paqet ★ (Raw TCP-Flag KCP · Bypasses UDP Blocks)'],
     ['wireguard:raw',    'WireGuard (Kernel Encrypted UDP)']
@@ -45320,6 +45292,8 @@ function m4SyncTunDynamicFields() {
       ipOpts = [['v6','IPv6 (6-to-6)']];
     } else if (apiEng === 'eztunnel' && tr === 'fec-raw') {
       ipOpts = [['v4','IPv4 (Required for FEC-RAW)']];
+    } else if (apiEng === 'mpulse' && (tr === 'pulse-l3' || tr === 'pulse-mesh')) {
+      ipOpts = [['v4','IPv4 (8-vIP Auto)'], ['v6','IPv6 (8-vIP Dual-Stack)']];
     } else if (apiEng === 'gre') {
       ipOpts = [['v4','IPv4 (4-to-4)'], ['6to4','GRE 6-to-4 (Over IPv4)'], ['v6','IPv6 (6-to-6)']];
     } else if (isKernel) {
@@ -45344,9 +45318,8 @@ function m4SyncTunDynamicFields() {
 }
 
 const M4_TUN_DEFAULT_TR = {
-  mpulse: 'hybrid',
-  backhaul_mux: 'realitymux',
-  backhaul: 'reality',
+  mpulse: 'pulse-reality',
+  backhaul: 'tcpmux',
   eztunnel: 'parallax-packet',
   wattun: 'tcp',
   rathole: 'tcp',
@@ -45517,7 +45490,7 @@ async function openM4NewTunModal() {
   const opt = s => `<option value="${s.id}">${esc(s.name)} (${esc(s.host)})</option>`;
   $('m4-nt-iran').innerHTML = (irs.length ? irs : srvs).map(opt).join('') || '<option value="0">—</option>';
   $('m4-nt-for').innerHTML = (frs.length ? frs : srvs).map(opt).join('') || '<option value="0">—</option>';
-  $('m4-nt-eng').value = 'backhaul_mux';
+  $('m4-nt-eng').value = 'mpulse';
   onM4TunEngChange();
   $('m4-nt-ipm').value = 'v4';
   $('m4-nt-name').value = '';
@@ -49439,9 +49412,9 @@ async function cloneTunnel(id) {
   const ipMode = trParts[1] || (rawEng === 'ip6gre' ? 'v6' : 'v4');
 
   let uiEng = rawEng, uiTr = baseTr;
-  if (rawEng === 'backhaul' && baseTr.endsWith('mux')) {
-    uiEng = 'backhaul_mux';
-  } else if (['paqet', 'wireguard', 'vxlan'].includes(rawEng) || (rawEng === 'backhaul' && ['kcp', 'kcpmux', 'quic', 'quicmux', 'udp'].includes(baseTr))) {
+  if (rawEng === 'backhaul' || rawEng === 'backhaul_mux') {
+    uiEng = 'backhaul';
+  } else if (['paqet', 'wireguard', 'vxlan'].includes(rawEng)) {
     uiEng = 'udp_group';
     uiTr = rawEng + ':' + (baseTr || (rawEng === 'paqet' ? 'kcp' : 'raw'));
   } else if (rawEng === 'ip6gre') {

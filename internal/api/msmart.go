@@ -1216,23 +1216,30 @@ func (h *Handler) handleBenchmarkStart(w http.ResponseWriter, r *http.Request) {
 	}
 	if len(req.Candidates) == 0 {
 		req.Candidates = []BenchCandidate{
-			{Engine: "backhaul", Transport: "tcp", IPMode: "v4", Underlay: "ip", Label: "Backhaul TCP"},
+			{Engine: "mpulse", Transport: "pulse-reality", IPMode: "v4", Underlay: "ip", Label: "MPulse REALITY (Zero-Copy BBR)"},
+			{Engine: "mpulse", Transport: "pulse-realitymux", IPMode: "v4", Underlay: "ip", Label: "MPulse REALITYMUX (BBR)"},
+			{Engine: "mpulse", Transport: "pulse-xhttps", IPMode: "v4", Underlay: "ip", Label: "MPulse XHTTPS (Zero-Copy BBR)"},
+			{Engine: "mpulse", Transport: "pulse-xhttpsmux", IPMode: "v4", Underlay: "ip", Label: "MPulse XHTTPSMUX (BBR)"},
+			{Engine: "mpulse", Transport: "pulse-xhttp", IPMode: "v4", Underlay: "ip", Label: "MPulse XHTTP (Zero-Copy BBR)"},
+			{Engine: "mpulse", Transport: "pulse-xhttpmux", IPMode: "v4", Underlay: "ip", Label: "MPulse XHTTPMUX (BBR)"},
+			{Engine: "mpulse", Transport: "pulse-tls", IPMode: "v4", Underlay: "ip", Label: "MPulse TLS (Zero-Copy BBR)"},
+			{Engine: "mpulse", Transport: "pulse-tlsmux", IPMode: "v4", Underlay: "ip", Label: "MPulse TLSMUX (BBR)"},
+			{Engine: "mpulse", Transport: "pulse-kcp", IPMode: "v4", Underlay: "ip", Label: "MPulse KCP (FEC + BBR)"},
+			{Engine: "mpulse", Transport: "pulse-kcpmux", IPMode: "v4", Underlay: "ip", Label: "MPulse KCPMUX (FEC + BBR)"},
 			{Engine: "mpulse", Transport: "hybrid", IPMode: "v4", Underlay: "ip", Label: "MPulse Hybrid (Gaming)"},
-			{Engine: "mpulse", Transport: "udp-game", IPMode: "v4", Underlay: "ip", Label: "MPulse UDP-Game (FEC)"},
 			{Engine: "mpulse", Transport: "tls-mux", IPMode: "v4", Underlay: "ip", Label: "MPulse TLS-MUX (Stealth)"},
 			{Engine: "mpulse", Transport: "pulse-l3", IPMode: "v4", Underlay: "ip", Label: "MPulse L3 (8-vIP GRE)"},
 			{Engine: "mpulse", Transport: "pulse-mesh", IPMode: "v4", Underlay: "ip", Label: "MPulse Mesh (8-vIP VXLAN)"},
-			{Engine: "backhaul", Transport: "tls", IPMode: "v4", Underlay: "ip", Label: "Backhaul TLS (uTLS)"},
-			{Engine: "backhaul", Transport: "xhttps", IPMode: "v4", Underlay: "ip", Label: "Backhaul XHTTPS (H2)"},
-			{Engine: "backhaul", Transport: "obfs", IPMode: "v4", Underlay: "ip", Label: "Backhaul OBFS"},
-			{Engine: "backhaul", Transport: "reality", IPMode: "v4", Underlay: "ip", Label: "Backhaul REALITY"},
-			{Engine: "backhaul", Transport: "grpc", IPMode: "v4", Underlay: "ip", Label: "Backhaul gRPC"},
+			{Engine: "backhaul", Transport: "tcp", IPMode: "v4", Underlay: "ip", Label: "Backhaul TCP"},
 			{Engine: "backhaul", Transport: "tcpmux", IPMode: "v4", Underlay: "ip", Label: "Backhaul TCPMUX"},
-			{Engine: "backhaul", Transport: "tlsmux", IPMode: "v4", Underlay: "ip", Label: "Backhaul TLSMUX"},
-			{Engine: "backhaul", Transport: "xhttpsmux", IPMode: "v4", Underlay: "ip", Label: "Backhaul XHTTPSMUX"},
-			{Engine: "backhaul", Transport: "kcp", IPMode: "v4", Underlay: "ip", Label: "Backhaul KCP (FEC)"},
-			{Engine: "backhaul", Transport: "quic", IPMode: "v4", Underlay: "ip", Label: "Backhaul QUIC (H3)"},
+			{Engine: "backhaul", Transport: "ws", IPMode: "v4", Underlay: "ip", Label: "Backhaul WS"},
+			{Engine: "backhaul", Transport: "wsmux", IPMode: "v4", Underlay: "ip", Label: "Backhaul WSMUX"},
+			{Engine: "backhaul", Transport: "wss", IPMode: "v4", Underlay: "ip", Label: "Backhaul WSS"},
+			{Engine: "backhaul", Transport: "wssmux", IPMode: "v4", Underlay: "ip", Label: "Backhaul WSSMUX"},
 			{Engine: "rathole", Transport: "tcp", IPMode: "v4", Underlay: "ip", Label: "Rathole TCP"},
+			{Engine: "wattun", Transport: "tls-rev", IPMode: "v4", Underlay: "ip", Label: "WatTunnel TLS-REV (Reverse)"},
+			{Engine: "wattun", Transport: "tcp-rev", IPMode: "v4", Underlay: "ip", Label: "WatTunnel TCP-REV (Reverse)"},
+			{Engine: "wattun", Transport: "wss-rev", IPMode: "v4", Underlay: "ip", Label: "WatTunnel WSS-REV (Reverse)"},
 			{Engine: "wattun", Transport: "tcp", IPMode: "v4", Underlay: "ip", Label: "WatTunnel TCP"},
 			{Engine: "wattun", Transport: "tls", IPMode: "v4", Underlay: "ip", Label: "WatTunnel TLS"},
 			{Engine: "wattun", Transport: "wss", IPMode: "v4", Underlay: "ip", Label: "WatTunnel WSS"},
@@ -1344,6 +1351,13 @@ func (h *Handler) runBenchmarkJob(iran, foreign *db.Server, profile string, fixe
 			func() string { if forHasV6 { return foreign.IPv6 }; return "None" }()))
 	}
 
+	var irBenchTools, frBenchTools map[string]bool
+	var twg sync.WaitGroup
+	twg.Add(2)
+	go func() { defer twg.Done(); irBenchTools = h.smartProbeInstalledTools(iran) }()
+	go func() { defer twg.Done(); frBenchTools = h.smartProbeInstalledTools(foreign) }()
+	twg.Wait()
+
 	usedPorts := map[int]bool{}
 	paths := map[string]benchPath{}
 
@@ -1394,6 +1408,17 @@ func (h *Handler) runBenchmarkJob(iran, foreign *db.Server, profile string, fixe
 
 		modeEff := c.IPMode
 		skipReason := ""
+		needBin := map[string]string{"mpulse": "mpulse", "backhaul": "bh", "rathole": "rathole", "wattun": "wattun", "eztunnel": "eztunnel", "paqet": "paqet", "gost": "gost", "wireguard": "wg"}[c.Engine]
+		if needBin != "" && (!irBenchTools[needBin] || !frBenchTools[needBin]) {
+			miss := "both servers"
+			if irBenchTools[needBin] && !frBenchTools[needBin] {
+				miss = "Foreign server"
+			} else if !irBenchTools[needBin] && frBenchTools[needBin] {
+				miss = "Iran server"
+			}
+			failCand(res, fmt.Sprintf("%s binary (%s) not installed on %s — install via Setup", strings.ToUpper(c.Engine), needBin, miss))
+			continue
+		}
 		isKernelCand := c.Engine == "gre" || c.Engine == "ip6gre" || c.Engine == "ipip" || c.Engine == "vxlan" || c.Engine == "wireguard"
 		isEphemDirect := c.Engine == "backhaul" || c.Engine == "rathole"
 		isRawUDP := c.Engine == "backhaul" && strings.EqualFold(c.Transport, "udp")
@@ -1544,6 +1569,10 @@ func (h *Handler) runBenchmarkJob(iran, foreign *db.Server, profile string, fixe
 		ephemTok := "mcb_" + benchRandHex(6)
 		dir := "/tmp/mc-bench-" + ephemTag
 		fwTag := "mc_bench_" + ephemTag
+		mpIface := ""
+		if c.Engine == "mpulse" && mpulseIsKernelTransport(c.Transport) {
+			mpIface = mpulseIfaceName(ephemTok, ephemID, c.Transport)
+		}
 
 		h.benchLog(fmt.Sprintf("Testing %s [tag=%s ctrl=:%d data=:%d]...", res.Label, ephemTag, candCtrlPort, candDataPort))
 
@@ -1563,6 +1592,19 @@ ip link del mcvip%[2]d 2>/dev/null || true
 ip tunnel del mctun%[2]d 2>/dev/null || true
 ip link del sit_mctun%[2]d 2>/dev/null || true
 ip tunnel del sit_mctun%[2]d 2>/dev/null || true
+if [ -n "%[3]s" ]; then
+  ip link del "%[3]s" 2>/dev/null || true
+  ip tunnel del "%[3]s" 2>/dev/null || true
+  ip -6 tunnel del "%[3]s" 2>/dev/null || true
+  for tbl in nat mangle filter; do
+    for ipt in iptables ip6tables; do
+      command -v "$ipt" >/dev/null 2>&1 || continue
+      if "$ipt"-save -t "$tbl" 2>/dev/null | grep -q "mpulse_%[3]s"; then
+        "$ipt"-save -t "$tbl" 2>/dev/null | grep -v "mpulse_%[3]s" | "$ipt"-restore -w 5 -T "$tbl" 2>/dev/null || "$ipt"-save -t "$tbl" 2>/dev/null | grep -v "mpulse_%[3]s" | "$ipt"-restore -w 5 2>/dev/null || true
+      fi
+    done
+  done
+fi
 (
   flock -w 10 200 2>/dev/null || true
   for tbl in nat raw mangle filter; do
@@ -1575,7 +1617,7 @@ ip tunnel del sit_mctun%[2]d 2>/dev/null || true
   done
 ) 200>/run/mc-ipt.lock
 systemctl daemon-reload 2>/dev/null || true
-`, dir, ephemID) + benchFwCloseScript(fwTag)
+`, dir, ephemID, mpIface) + benchFwCloseScript(fwTag)
 
 		doTeardown := func() {
 			var cwg sync.WaitGroup
@@ -1734,6 +1776,8 @@ sleep 0.6`, dir, ssFlag, ssCol, candDataPort)
 		targetHost := "127.0.0.1"
 		if isKernelCand {
 			targetHost = ephemSub + ".2"
+		} else if c.Engine == "mpulse" && mpulseIsKernelTransport(c.Transport) {
+			targetHost = mpulseFirstExitVIP(ephemTok, ephemID)
 		}
 
 		workers := 6
@@ -1935,7 +1979,7 @@ func rankBenchResults(results []BenchResult, profile string) {
 			trLow := strings.ToLower(strings.TrimSpace(results[i].Transport))
 			engLow := strings.ToLower(strings.TrimSpace(results[i].Engine))
 			switch trLow {
-			case "reality", "realitymux", "xhttps", "xhttpsmux", "tlsmux", "wssmux", "tls", "wss", "mtls", "mwss", "grpc", "grpcmux":
+			case "reality", "realitymux", "xhttps", "xhttpsmux", "tlsmux", "tls-mux", "pulse-reality", "pulse-realitymux", "pulse-xhttps", "pulse-xhttpsmux", "pulse-xhttp", "pulse-xhttpmux", "pulse-tls", "pulse-tlsmux", "pulse-kcp", "pulse-kcpmux", "pulse-udp", "pulse-splice", "tls-rev", "wss-rev", "hybrid", "wssmux", "tls", "wss", "mtls", "mwss", "grpc", "grpcmux":
 				sc += 6
 			}
 			if engLow == "gre" || engLow == "ip6gre" || engLow == "ipip" || (engLow == "backhaul" && (trLow == "tcp" || trLow == "tcpmux")) || (engLow == "rathole" && trLow == "tcp") {

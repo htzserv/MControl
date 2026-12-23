@@ -525,7 +525,7 @@ mc_read_bytes() {
     local tid_num="${key#mcontrol-tun-}"
     tid_num="${tid_num%.service}"
     if [[ "$tid_num" =~ ^[0-9]+$ ]] && [ -f "/etc/mcontrol/tunnels/mcontrol-tun-${tid_num}.mpulse.json" ] && command -v curl >/dev/null 2>&1; then
-      local _mp=$((19000 + (tid_num % 1000)))
+      local _mp=$((17000 + (tid_num % 1000)))
       if mc_port_listening "$_mp"; then
         local _mraw
         _mraw=$(curl -fsS --max-time 1.5 "http://127.0.0.1:${_mp}/stats" 2>/dev/null || true)
@@ -734,18 +734,18 @@ mc_check_conn() {
     return
   fi
   local tr_low="${tr,,}"
-  # MPulse: native /stats alive/RTT (userspace & kernel modes with 8 auto vIPs)
+  # MPulse: verify forwarded listeners (userspace) + native /stats alive/RTT (userspace & kernel modes with 8 auto vIPs)
   if [ "$eng" = "mpulse" ]; then
+    if [ "${rh_miss:-0}" -gt 0 ] 2>/dev/null; then
+      echo "0|${rh_alive:-0}|mpulse port missing (${rh_miss})"
+      return
+    fi
     if [ "$bh_conn" = "1" ]; then
       echo "1|1|mpulse live session"
       return
     fi
     if [ "$bh_conn" = "0" ]; then
       echo "0|0|mpulse unreachable"
-      return
-    fi
-    if [ "${rh_miss:-0}" -gt 0 ] 2>/dev/null; then
-      echo "0|${rh_alive:-0}|mpulse port missing (${rh_miss})"
       return
     fi
     if [ "${est_in:-0}" -gt 0 ] 2>/dev/null || [ "${rh_alive:-0}" -gt 0 ] 2>/dev/null || [ "${drx:-0}" -gt 0 ] 2>/dev/null; then
@@ -1626,7 +1626,7 @@ print("SPEED={:.2f}".format(mbps))
 					spdLbl, spdVal = fmtSpeed(strings.TrimPrefix(strings.TrimSpace(ln), "SPEED="))
 				}
 			}
-		} else if sess.eng == "backhaul" && sess.baseT == "udp" {
+		} else if (sess.eng == "backhaul" && sess.baseT == "udp") || (sess.eng == "mpulse" && (normalizeMPulseTransport(sess.baseT).Transport == "udp-game" || normalizeMPulseTransport(sess.baseT).Transport == "pulse-udp" || normalizeMPulseTransport(sess.baseT).Transport == "pulse-kcp" || normalizeMPulseTransport(sess.baseT).Transport == "pulse-kcpmux")) {
 			uHost := sess.okHost
 			if uHost == "" {
 				uHost = "127.0.0.1"
@@ -1833,6 +1833,14 @@ print("SPEED={:.2f}".format(mbps))
 	testTag := fmt.Sprintf("mc_tun_%d", testID)
 	ptTag := fmt.Sprintf("mc_pt_%d", testID)
 	sinkPidFile := fmt.Sprintf("/tmp/mc-ptsink-%d-%d.pid", testID, seq)
+	baseT, _ := splitTransportIPMode(trans)
+	isMPKernel := eng == "mpulse" && mpulseIsKernelTransport(baseT)
+	testTok := "mctest" + randTunnelToken()[:10]
+	mpIface := ""
+	if isMPKernel {
+		mpIface = mpulseIfaceName(testTok, testID, baseT)
+		testIf = mpIface
+	}
 
 	cleanupSide := fmt.Sprintf(`if [ -f %s ]; then
   _spid=$(cat %s 2>/dev/null | tr -dc '0-9')
@@ -1851,6 +1859,7 @@ ip tunnel del %s 2>/dev/null || true
 ip link del %s 2>/dev/null || true
 ip tunnel del %s 2>/dev/null || true
 ip link del mcvip%d 2>/dev/null || true
+ip -6 tunnel del %s 2>/dev/null || true
 (
   flock -w 10 200 2>/dev/null || true
   for tbl in nat raw mangle filter; do
@@ -1859,10 +1868,13 @@ ip link del mcvip%d 2>/dev/null || true
       if "$ipt"-save -t "$tbl" 2>/dev/null | grep -qE "(%s|%s)([^0-9]|$)"; then
         "$ipt"-save -t "$tbl" 2>/dev/null | grep -vE "(%s|%s)([^0-9]|$)" | "$ipt"-restore -w 5 -T "$tbl" 2>/dev/null || "$ipt"-save -t "$tbl" 2>/dev/null | grep -vE "(%s|%s)([^0-9]|$)" | "$ipt"-restore -w 5 2>/dev/null || true
       fi
+      if [ -n "%s" ] && "$ipt"-save -t "$tbl" 2>/dev/null | grep -q "mpulse_%s"; then
+        "$ipt"-save -t "$tbl" 2>/dev/null | grep -v "mpulse_%s" | "$ipt"-restore -w 5 -T "$tbl" 2>/dev/null || "$ipt"-save -t "$tbl" 2>/dev/null | grep -v "mpulse_%s" | "$ipt"-restore -w 5 2>/dev/null || true
+      fi
     done
   done
 ) 200>/run/mc-ipt.lock`,
-		sinkPidFile, sinkPidFile, sinkPidFile, testUnit, testUnit, testUnit, testUnit, testID, testUnit, testIf, testIf, testSit, testSit, testID, testTag, ptTag, testTag, ptTag, testTag, ptTag)
+		sinkPidFile, sinkPidFile, sinkPidFile, testUnit, testUnit, testUnit, testUnit, testID, testUnit, testIf, testIf, testSit, testSit, testID, testIf, testTag, ptTag, testTag, ptTag, testTag, ptTag, mpIface, mpIface, mpIface, mpIface)
 
 	cleanupNow := func() {
 		go func() {
@@ -1891,7 +1903,7 @@ ip link del mcvip%d 2>/dev/null || true
 		IranServerID:    effIranID,
 		ForeignServerID: effForID,
 		TunnelPort:      ctrlPort,
-		Token:           "mctest" + randTunnelToken()[:10],
+		Token:           testTok,
 		Ports:           strconv.Itoa(dataPort),
 		Forwarder:       "iptables",
 		Subnet:          testSub,
@@ -1914,13 +1926,12 @@ ip link del mcvip%d 2>/dev/null || true
 done
 `, ctrlPort, dataPort, sshclient.ShQuote(ptTag), sshclient.ShQuote(ptTag), sshclient.ShQuote(ptTag), sshclient.ShQuote(ptTag))
 
-	baseT, _ := splitTransportIPMode(trans)
-	isKernel := eng == "gre" || eng == "ip6gre" || eng == "ipip" || eng == "vxlan" || eng == "wireguard"
+	isKernel := eng == "gre" || eng == "ip6gre" || eng == "ipip" || eng == "vxlan" || eng == "wireguard" || isMPKernel
 
 	// Embed the detached Foreign dual-stack sink directly inside forCmd (single-quoted Python, all 3 FDs closed).
 	// Supports 'P' (fast ping), 'D' (1.8s Foreign -> Iran download speed stream), and 'S' (legacy upload sink).
 	var sinkLaunch string
-	isUDPOnly := (eng == "backhaul" && baseT == "udp") || (eng == "mpulse" && normalizeMPulseTransport(baseT).Transport == "udp-game")
+	isUDPOnly := (eng == "backhaul" && baseT == "udp") || (eng == "mpulse" && (normalizeMPulseTransport(baseT).Transport == "udp-game" || normalizeMPulseTransport(baseT).Transport == "pulse-udp" || normalizeMPulseTransport(baseT).Transport == "pulse-kcp" || normalizeMPulseTransport(baseT).Transport == "pulse-kcpmux"))
 	if isUDPOnly {
 		sinkLaunch = fmt.Sprintf(`
 if command -v python3 >/dev/null 2>&1; then
@@ -2052,6 +2063,9 @@ fi`, dataPort, dataPort, sinkPidFile)
 	}
 
 	avgStr, okHost, peerIP := "", "", testSub+".2"
+	if isMPKernel {
+		peerIP = mpulseFirstExitVIP(testTok, testID)
+	}
 	if isKernel {
 		time.Sleep(350 * time.Millisecond)
 		pingCmd := fmt.Sprintf(`RES=$(ping -4 -c 2 -i 0.15 -W 1 %s 2>&1 || true)
@@ -2117,7 +2131,7 @@ print("AVG={:.1f}|HOST={}".format(sum(rtts)/len(rtts), ok_h) if rtts else "AVG=F
 		}
 		if avgStr == "" || avgStr == "FAIL" {
 			cleanupNow()
-			writeJSON(w, http.StatusOK, map[string]any{"ok": false, "stage": "ping", "error": "Protocol BACKHAUL (UDP) failed fast ping check."})
+			writeJSON(w, http.StatusOK, map[string]any{"ok": false, "stage": "ping", "error": fmt.Sprintf("Protocol %s (%s) failed fast UDP ping check.", strings.ToUpper(eng), strings.ToUpper(baseT))})
 			return
 		}
 	} else {
@@ -2826,7 +2840,7 @@ func (h *Handler) handleCreateTunnel(w http.ResponseWriter, r *http.Request) {
 							}
 						}
 					}
-					if ex.TunnelPort > 0 && ex.TunnelPort == req.TunnelPort && (req.Engine == "mpulse" || req.Engine == "backhaul" || req.Engine == "rathole" || req.Engine == "paqet" || req.Engine == "gost" || req.Engine == "wattun" || req.Engine == "eztunnel" || req.Engine == "vxlan" || req.Engine == "wireguard") {
+					if ex.TunnelPort > 0 && ex.TunnelPort == req.TunnelPort && ((req.Engine == "mpulse" && normalizeMPulseTransport(req.Transport).Transport != "pulse-l3") || req.Engine == "backhaul" || req.Engine == "rathole" || req.Engine == "paqet" || req.Engine == "gost" || req.Engine == "wattun" || req.Engine == "eztunnel" || req.Engine == "vxlan" || req.Engine == "wireguard") {
 						conflicts = append(conflicts, fmt.Sprintf("control port %d (used by active tunnel %q)", req.TunnelPort, ex.Name))
 					}
 				}
@@ -2837,7 +2851,7 @@ func (h *Handler) handleCreateTunnel(w http.ResponseWriter, r *http.Request) {
 			}
 			// Live listening-port check on Iran server via ss -tulnp
 			checkPorts := append([]int{}, portList...)
-			if (req.Engine == "mpulse" || req.Engine == "backhaul" || req.Engine == "rathole" || req.Engine == "paqet" || req.Engine == "gost" || req.Engine == "wattun" || req.Engine == "eztunnel" || req.Engine == "vxlan" || req.Engine == "wireguard") && req.TunnelPort > 0 {
+			if ((req.Engine == "mpulse" && normalizeMPulseTransport(req.Transport).Transport != "pulse-l3") || req.Engine == "backhaul" || req.Engine == "rathole" || req.Engine == "paqet" || req.Engine == "gost" || req.Engine == "wattun" || req.Engine == "eztunnel" || req.Engine == "vxlan" || req.Engine == "wireguard") && req.TunnelPort > 0 {
 				checkPorts = append(checkPorts, req.TunnelPort)
 			}
 			if liveBusy := h.probeBusyListeningPorts(iranSrv, checkPorts); len(liveBusy) > 0 {
@@ -5081,7 +5095,7 @@ func (h *Handler) handleTunnelAction(w http.ResponseWriter, r *http.Request) {
 							}
 						}
 					}
-					if tun.TunnelPort > 0 && ex.TunnelPort == tun.TunnelPort && (tun.Engine == "mpulse" || tun.Engine == "backhaul" || tun.Engine == "rathole" || tun.Engine == "paqet" || tun.Engine == "gost" || tun.Engine == "wattun" || tun.Engine == "eztunnel" || tun.Engine == "vxlan" || tun.Engine == "wireguard") {
+					if tun.TunnelPort > 0 && ex.TunnelPort == tun.TunnelPort && ((tun.Engine == "mpulse" && normalizeMPulseTransport(tun.Transport).Transport != "pulse-l3") || tun.Engine == "backhaul" || tun.Engine == "rathole" || tun.Engine == "paqet" || tun.Engine == "gost" || tun.Engine == "wattun" || tun.Engine == "eztunnel" || tun.Engine == "vxlan" || tun.Engine == "wireguard") {
 						confs = append(confs, fmt.Sprintf("control port %d (active tunnel %q)", tun.TunnelPort, ex.Name))
 					}
 				}
@@ -5220,6 +5234,13 @@ func buildTunnelCleanupScript(id int64) string {
 	markID := int(100 + (id % 200))
 	return fmt.Sprintf(`UNIT="%[1]s"
 FOU_P=$(grep -oE 'ip fou add port [0-9]+' "/etc/mcontrol/tunnels/${UNIT}.sh" 2>/dev/null | awk '{print $NF}' | head -n1 || true)
+MP_IF=""
+if [ -f "/etc/mcontrol/tunnels/${UNIT}.mpulse.json" ]; then
+  _MPB=$(command -v mpulse 2>/dev/null || ([ -x /usr/local/bin/mpulse ] && echo /usr/local/bin/mpulse) || true)
+  if [ -n "$_MPB" ]; then
+    MP_IF=$("$_MPB" -c "/etc/mcontrol/tunnels/${UNIT}.mpulse.json" -check 2>/dev/null | sed -nE 's/.*iface=([a-zA-Z0-9_]+).*/\1/p' | head -n1 || true)
+  fi
+fi
 systemctl stop "${UNIT}.service" 2>/dev/null || true
 systemctl disable --now "${UNIT}.service" 2>/dev/null || true
 systemctl kill -s SIGKILL "${UNIT}.service" 2>/dev/null || true
@@ -5244,6 +5265,11 @@ ip link del %[3]s 2>/dev/null || true
 ip tunnel del %[3]s 2>/dev/null || true
 ip -6 tunnel del %[3]s 2>/dev/null || true
 ip link del %[4]s 2>/dev/null || true
+if [ -n "$MP_IF" ]; then
+  ip link del "$MP_IF" 2>/dev/null || true
+  ip tunnel del "$MP_IF" 2>/dev/null || true
+  ip -6 tunnel del "$MP_IF" 2>/dev/null || true
+fi
 [ -n "$FOU_P" ] && ip fou del port "$FOU_P" 2>/dev/null || true
 ip rule del fwmark %[6]d table %[6]d 2>/dev/null || true
 ip route flush table %[6]d 2>/dev/null || true
@@ -5269,6 +5295,9 @@ done
       command -v "$ipt" >/dev/null 2>&1 || continue
       if "$ipt"-save -t "$tbl" 2>/dev/null | grep -qE "%[5]s([^0-9]|$)"; then
         "$ipt"-save -t "$tbl" 2>/dev/null | grep -vE "%[5]s([^0-9]|$)" | "$ipt"-restore -w 5 -T "$tbl" 2>/dev/null || "$ipt"-save -t "$tbl" 2>/dev/null | grep -vE "%[5]s([^0-9]|$)" | "$ipt"-restore -w 5 2>/dev/null || true
+      fi
+      if [ -n "$MP_IF" ] && "$ipt"-save -t "$tbl" 2>/dev/null | grep -q "mpulse_${MP_IF}"; then
+        "$ipt"-save -t "$tbl" 2>/dev/null | grep -v "mpulse_${MP_IF}" | "$ipt"-restore -w 5 -T "$tbl" 2>/dev/null || "$ipt"-save -t "$tbl" 2>/dev/null | grep -v "mpulse_${MP_IF}" | "$ipt"-restore -w 5 2>/dev/null || true
       fi
     done
   done
@@ -5588,12 +5617,15 @@ func (h *Handler) handleTunnelSpeedtest(w http.ResponseWriter, r *http.Request) 
 	}
 
 	_, portList, _ := normalizePorts(tun.Ports)
-	isKernel := tun.Engine == "gre" || tun.Engine == "ip6gre" || tun.Engine == "ipip" || tun.Engine == "vxlan" || tun.Engine == "wireguard"
+	isMPKernel := tun.Engine == "mpulse" && mpulseIsKernelTransport(tun.Transport)
+	isKernel := tun.Engine == "gre" || tun.Engine == "ip6gre" || tun.Engine == "ipip" || tun.Engine == "vxlan" || tun.Engine == "wireguard" || isMPKernel
 
-	// For kernel tunnels (GRE/IP6GRE/VXLAN/WireGuard), test directly over the tunnel subnet IP (.2) on free port 49155
+	// For kernel tunnels (GRE/IP6GRE/VXLAN/WireGuard/MPulse L3 & Mesh), test directly over the tunnel peer IP on free port 49155
 	targetHost := "127.0.0.1"
 	testPort := 49155
-	if isKernel {
+	if isMPKernel {
+		targetHost = mpulseFirstExitVIP(tun.Token, tun.ID)
+	} else if isKernel {
 		sub := tun.Subnet
 		if sub == "" {
 			sub = fmt.Sprintf("10.10.%d", (tun.ID%240)+10)
@@ -7861,23 +7893,25 @@ func (h *Handler) autoHealReplaceViaMSmart(tun *db.Tunnel, iranSrv, forSrv *db.S
 
 	// Prioritized Iran-optimized alternative protocols
 	if hasMP {
-		addCand("mpulse", "hybrid", stack, "MPulse Hybrid (Gaming)")
-		addCand("mpulse", "tls-mux", stack, "MPulse TLS-MUX (Stealth)")
-		addCand("mpulse", "udp-game", stack, "MPulse UDP-Game (FEC)")
+		addCand("mpulse", "pulse-reality", stack, "MPulse REALITY (Zero-Copy BBR)")
+		addCand("mpulse", "pulse-realitymux", stack, "MPulse REALITYMUX (BBR)")
+		addCand("mpulse", "pulse-xhttps", stack, "MPulse XHTTPS (Zero-Copy BBR)")
+		addCand("mpulse", "pulse-xhttpsmux", stack, "MPulse XHTTPSMUX (BBR)")
+		addCand("mpulse", "pulse-xhttp", stack, "MPulse XHTTP (Zero-Copy BBR)")
+		addCand("mpulse", "pulse-tls", stack, "MPulse TLS (Zero-Copy BBR)")
+		addCand("mpulse", "pulse-tlsmux", stack, "MPulse TLSMUX (BBR)")
+		addCand("mpulse", "pulse-kcp", stack, "MPulse KCP (FEC BBR)")
+		addCand("mpulse", "pulse-kcpmux", stack, "MPulse KCPMUX (FEC BBR)")
+		addCand("mpulse", "tcp-mux", stack, "MPulse TCP-MUX (Reverse)")
+		addCand("mpulse", "udp-game", stack, "MPulse UDP-Game (Reverse)")
 		addCand("mpulse", "pulse-mesh", stack, "MPulse Mesh (8-vIP VXLAN)")
 		addCand("mpulse", "pulse-l3", stack, "MPulse L3 (8-vIP GRE)")
 	}
 	if hasBH {
-		irBHVer := h.smartProbeBHVer(iranSrv)
-		frBHVer := h.smartProbeBHVer(forSrv)
-		modernBH := smartBHSupportsModern(irBHVer) && smartBHSupportsModern(frBHVer) && irBHVer == frBHVer
-		if modernBH {
-			addCand("backhaul", "realitymux", stack, "Backhaul REALITYMUX")
-			addCand("backhaul", "xhttpsmux", stack, "Backhaul XHTTPSMUX")
-			addCand("backhaul", "tlsmux", stack, "Backhaul TLSMUX")
-		}
 		addCand("backhaul", "tcpmux", stack, "Backhaul TCPMUX")
+		addCand("backhaul", "tcp", stack, "Backhaul TCP")
 		addCand("backhaul", "wssmux", stack, "Backhaul WSSMUX")
+		addCand("backhaul", "wsmux", stack, "Backhaul WSMUX")
 	}
 	if hasRH {
 		addCand("rathole", "tcp", stack, "Rathole TCP")
@@ -7887,6 +7921,9 @@ func (h *Handler) autoHealReplaceViaMSmart(tun *db.Tunnel, iranSrv, forSrv *db.S
 		addCand("gost", "wss", stack, "GOST WSS")
 	}
 	if hasWattun {
+		addCand("wattun", "tls-rev", stack, "WatTunnel TLS-REV (Reverse)")
+		addCand("wattun", "tcp-rev", stack, "WatTunnel TCP-REV (Reverse)")
+		addCand("wattun", "wss-rev", stack, "WatTunnel WSS-REV (Reverse)")
 		addCand("wattun", "tcp", stack, "WatTunnel TCP")
 		addCand("wattun", "tls", stack, "WatTunnel TLS")
 		addCand("wattun", "udp-dns", stack, "WatTunnel UDP-DNS")
@@ -7899,10 +7936,17 @@ func (h *Handler) autoHealReplaceViaMSmart(tun *db.Tunnel, iranSrv, forSrv *db.S
 		addCand("eztunnel", "srtp", stack, "EZTunnel SRTP")
 		addCand("eztunnel", "fec-raw", "v4", "EZTunnel FEC-RAW")
 	}
-	if bothHaveV6 {
-		addCand("mpulse", "pulse-l3", "v6", "MPulse L3 (IPv6)")
+	if hasMP {
+		if bothHaveV6 {
+			addCand("mpulse", "pulse-l3", "v6", "MPulse L3 (IPv6)")
+		}
+		addCand("mpulse", "pulse-l3", "v4", "MPulse L3 (IPv4)")
+	} else {
+		if bothHaveV6 {
+			addCand("ip6gre", "raw", "v6", "IP6GRE (IPv6)")
+		}
+		addCand("gre", "raw", "v4", "GRE (IPv4)")
 	}
-	addCand("mpulse", "pulse-l3", "v4", "MPulse L3 (IPv4)")
 
 	// Fallback if InstalledTools string was empty on older servers: try Backhaul TCPMUX, Rathole, GRE
 	if len(cands) == 0 {
