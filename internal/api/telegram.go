@@ -284,6 +284,24 @@ func parseAdminIDs(raw string) map[int64]bool {
 	return out
 }
 
+func tgAdminChatIDs(cfg telegramConfig) []int64 {
+	seen := map[int64]bool{}
+	var out []int64
+	for _, p := range strings.FieldsFunc(cfg.AdminIDs, func(r rune) bool { return r == ',' || r == ' ' || r == '\n' || r == ';' }) {
+		if id, err := strconv.ParseInt(strings.TrimSpace(p), 10, 64); err == nil && id != 0 && !seen[id] {
+			seen[id] = true
+			out = append(out, id)
+		}
+	}
+	return out
+}
+
+func (h *Handler) tgBroadcastAdmins(cfg telegramConfig, text string, kb [][]map[string]string) {
+	for _, cid := range tgAdminChatIDs(cfg) {
+		_ = h.tgSendMessage(cfg.BotToken, cid, text, kb)
+	}
+}
+
 func firstTargetChat(cfg telegramConfig, preferBackup bool) int64 {
 	if preferBackup && strings.TrimSpace(cfg.BackupChatID) != "" {
 		if id, err := strconv.ParseInt(strings.TrimSpace(cfg.BackupChatID), 10, 64); err == nil && id != 0 {
@@ -1357,8 +1375,8 @@ func (h *Handler) StartTelegramBot() {
 			if !cfg.Enabled || strings.TrimSpace(cfg.BotToken) == "" {
 				continue
 			}
-			adminChat := firstTargetChat(cfg, false)
-			if adminChat == 0 {
+			adminChats := tgAdminChatIDs(cfg)
+			if len(adminChats) == 0 {
 				continue
 			}
 
@@ -1393,7 +1411,7 @@ func (h *Handler) StartTelegramBot() {
 							tgBtn(tgT(cfg, "↻ تست اتصال", "↻ Probe"), fmt.Sprintf("mc:srv:probe:%d", s.ID)),
 							tgBtn(tgT(cfg, "▪ مشاهده سرور", "▪ View Server"), fmt.Sprintf("mc:srv:view:%d", s.ID)),
 						}}
-						_ = h.tgSendMessage(cfg.BotToken, adminChat,
+						h.tgBroadcastAdmins(cfg,
 							fmt.Sprintf("○ <b>%s:</b> %s (<code>%s</code>)\nError: <code>%s</code>",
 								tgT(cfg, "سرور آفلاین شد", "Server OFFLINE"), tgEsc(s.Name), tgEsc(s.Host), tgEsc(s.LastError)),
 							kb)
@@ -1401,7 +1419,7 @@ func (h *Handler) StartTelegramBot() {
 						h.tg().mu.Lock()
 						delete(h.tg().srvAlertedDown, s.ID)
 						h.tg().mu.Unlock()
-						_ = h.tgSendMessage(cfg.BotToken, adminChat,
+						h.tgBroadcastAdmins(cfg,
 							fmt.Sprintf("● <b>%s:</b> %s (<code>%s</code>)",
 								tgT(cfg, "سرور آنلاین شد", "Server RECOVERED"), tgEsc(s.Name), tgEsc(s.Host)),
 							nil)
@@ -1417,7 +1435,7 @@ func (h *Handler) StartTelegramBot() {
 							tgBtn(tgT(cfg, "↻ ریستارت تانل", "↻ Restart Tunnel"), fmt.Sprintf("mc:tun:act:%d:restart", t.ID)),
 							tgBtn(tgT(cfg, "≡ لاگ‌ها", "≡ Logs"), fmt.Sprintf("mc:tun:act:%d:logs", t.ID)),
 						}}
-						_ = h.tgSendMessage(cfg.BotToken, adminChat,
+						h.tgBroadcastAdmins(cfg,
 							fmt.Sprintf("! <b>%s:</b> %s (#%d)\n▪ Route: %s ⇄ %s\n▪ Engine: <code>%s</code>",
 								tgT(cfg, "اختلال تانل", "Tunnel Down"),
 								tgEsc(t.Name), t.ID, tgEsc(t.IranName), tgEsc(t.ForeignName), strings.ToUpper(t.Engine)),
@@ -1427,19 +1445,19 @@ func (h *Handler) StartTelegramBot() {
 			}
 
 			if cfg.AlertDomainExpiry && h.canSendAlertWithTTL("dom-exp-sweep", 6*time.Hour) {
-				go func(bCfg telegramConfig, chat int64) {
+				go func(bCfg telegramConfig) {
 					cache := h.loadCFCache()
 					for _, z := range cache.Zones {
 						ex := h.lookupOneDomainExpiry(z.Name, false)
 						if ex.ExpiresAt != "" && ex.DaysLeft <= 30 && h.canSendAlertWithTTL("dom-exp-send-"+z.Name, 24*time.Hour) {
-							_ = h.tgSendMessage(bCfg.BotToken, chat,
+							h.tgBroadcastAdmins(bCfg,
 								fmt.Sprintf("! <b>%s:</b> <code>%s</code>\n▪ Expires: <code>%s</code> (%d days left)",
 									tgT(bCfg, "هشدار انقضای دامنه", "Domain Expiry Alert"),
 									tgEsc(z.Name), tgEsc(ex.ExpiresAt), ex.DaysLeft),
 								nil)
 						}
 					}
-				}(cfg, adminChat)
+				}(cfg)
 			}
 
 			if cfg.DailyDigest {
@@ -1452,7 +1470,7 @@ func (h *Handler) StartTelegramBot() {
 					h.tg().mu.Lock()
 					h.tg().lastDigestDate = today
 					h.tg().mu.Unlock()
-					_ = h.tgSendMessage(cfg.BotToken, adminChat, "<b>"+tgT(cfg, "گزارش روزانه سیستم (IRST)", "Daily Summary Digest (IRST)")+"</b>\n\n"+h.buildStatusText(), h.mainMenuKB(cfg))
+					h.tgBroadcastAdmins(cfg, "<b>"+tgT(cfg, "گزارش روزانه سیستم (IRST)", "Daily Summary Digest (IRST)")+"</b>\n\n"+h.buildStatusText(), h.mainMenuKB(cfg))
 				}
 			}
 		}
@@ -1465,11 +1483,17 @@ func (h *Handler) StartTelegramBot() {
 
 func (h *Handler) handleTelegramStatus(w http.ResponseWriter, r *http.Request) {
 	cfg := h.loadTelegramCfg()
+	masked := cfg
+	hasTok := strings.TrimSpace(cfg.BotToken) != ""
+	if len(masked.BotToken) > 12 {
+		masked.BotToken = masked.BotToken[:6] + "••••••" + masked.BotToken[len(masked.BotToken)-4:]
+	}
 	h.tg().mu.Lock()
 	activeWiz := len(h.tg().wizards)
 	resp := map[string]any{
 		"ok":             true,
-		"config":         cfg,
+		"config":         masked,
+		"has_token":      hasTok,
 		"connected":      h.tg().connected,
 		"bot_username":   h.tg().botUsername,
 		"via_outbound":   h.tg().viaOutbound,
@@ -1516,7 +1540,12 @@ func (h *Handler) handleTelegramSave(w http.ResponseWriter, r *http.Request) {
 	if in.Enabled != nil {
 		req.Enabled = *in.Enabled
 	}
-	req.BotToken = strings.TrimSpace(in.BotToken)
+	inTok := strings.TrimSpace(in.BotToken)
+	if inTok != "" && !strings.Contains(inTok, "••••") {
+		req.BotToken = inTok
+	} else if inTok == "" && !req.Enabled {
+		req.BotToken = ""
+	}
 	req.AdminIDs = strings.TrimSpace(in.AdminIDs)
 	req.BackupChatID = strings.TrimSpace(in.BackupChatID)
 	if in.AutoBackupHours != nil {

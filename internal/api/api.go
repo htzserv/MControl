@@ -455,6 +455,8 @@ func isSensitiveAdminGet(path string) bool {
 		"/api/cloudflare/cert/download",
 		"/api/storage-box/download",
 		"/api/outbound/status",
+		"/api/monitors/config",
+		"/api/ops/automation",
 		"/api/terminal/hosts":
 		return true
 	}

@@ -764,18 +764,14 @@ func (h *Handler) executeMonitorCheck(m *db.Monitor) {
 		if !uptimeAlertSent && m.AutoHeal == "restart_tunnel" && m.LinkedTunnelID > 0 {
 			go h.autoHealLinkedTunnel(m.ID, m.Name, m.LinkedTunnelID)
 		}
-	} else if newStatus == "down" && prevStatus == "down" && m.RepeatAlertMin > 0 {
-		// Repeat DOWN alert spaced by configured interval * RepeatAlertMin heartbeats,
-		// while DOWN monitors keep probing every 5s for fast recovery detection.
-		repBeats := m.RepeatAlertMin
-		if repBeats > 1000 {
-			repBeats = 1000
+	} else if !res.Up && newStatus == "down" && prevStatus == "down" && cfg.RepeatAlertMin > 0 && m.RepeatAlertMin > 0 {
+		// Repeat DOWN alert every N minutes as configured in Monitor Notification Bot settings
+		// (0 = off / once only), while DOWN monitors keep fast-polling for recovery.
+		repMin := cfg.RepeatAlertMin
+		if repMin > 1440 {
+			repMin = 1440
 		}
-		baseIv := int64(m.IntervalSec)
-		if baseIv < 5 {
-			baseIv = 5
-		}
-		repeatEverySec := int64(repBeats) * baseIv
+		repeatEverySec := int64(repMin) * 60
 		h.monMu.Lock()
 		if h.monDownLastAlert == nil {
 			h.monDownLastAlert = map[int64]int64{}
@@ -1213,6 +1209,12 @@ func (h *Handler) handleMonitorUpdate(w http.ResponseWriter, r *http.Request) {
 	if err := h.store.UpdateMonitor(&req); err != nil {
 		fail(w, http.StatusInternalServerError, err.Error())
 		return
+	}
+	if !req.Enabled {
+		h.monMu.Lock()
+		delete(h.monOKStreak, id)
+		delete(h.monDownLastAlert, id)
+		h.monMu.Unlock()
 	}
 	h.invalidateMonitorListCache()
 	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "message": "Monitor updated."})

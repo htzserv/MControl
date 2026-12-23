@@ -471,6 +471,8 @@ func (h *Handler) handleTGServerExecText(token string, chatID, userMsgID, menuID
 func (h *Handler) tgDeleteServerDo(token string, chatID, msgID, id int64) {
 	cfg := h.loadTelegramCfg()
 	_ = h.store.DeleteServer(id)
+	h.clearServerRuntimeState(id)
+	h.invalidateCFStatusCache()
 	h.tgRender(token, chatID, msgID, tgT(cfg, "✓ سرور با موفقیت از پنل حذف شد.", "✓ Server removed from panel."), [][]map[string]string{{
 		tgBtn(tgT(cfg, "‹ لیست سرورها", "‹ Servers"), "mc:srv:list:all:0"),
 	}})

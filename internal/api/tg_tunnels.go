@@ -822,11 +822,6 @@ func (h *Handler) tgRenderTunnelWizardPage(token string, chatID, msgID int64, wi
 				{tgBtn("TCP", "mc:tw:tr:tcp"), tgBtn("TLS", "mc:tw:tr:tls")},
 				{tgBtn("NOISE", "mc:tw:tr:noise"), tgBtn("WSS", "mc:tw:tr:wss")},
 			}
-		case "gost":
-			kb = [][]map[string]string{
-				{tgBtn("mTLS", "mc:tw:tr:mtls"), tgBtn("mWSS", "mc:tw:tr:mwss")},
-				{tgBtn("TLS", "mc:tw:tr:tls"), tgBtn("gRPC", "mc:tw:tr:grpc")},
-			}
 		case "wattun":
 			kb = [][]map[string]string{
 				{tgBtn("TCP", "mc:tw:tr:tcp"), tgBtn("TLS", "mc:tw:tr:tls")},
@@ -836,7 +831,7 @@ func (h *Handler) tgRenderTunnelWizardPage(token string, chatID, msgID int64, wi
 		case "eztunnel":
 			kb = [][]map[string]string{
 				{tgBtn("DTLS", "mc:tw:tr:dtls"), tgBtn("FEC-RAW", "mc:tw:tr:fec-raw")},
-				{tgBtn("Parallax Stream", "mc:tw:tr:parallax"), tgBtn("Parallax+FEC ★", "mc:tw:tr:parallax-packet")},
+				{tgBtn("Parallax Stream", "mc:tw:tr:parallax"), tgBtn("Parallax+FEC", "mc:tw:tr:parallax-packet")},
 				{tgBtn("SRTP", "mc:tw:tr:srtp")},
 			}
 		case "kernel":

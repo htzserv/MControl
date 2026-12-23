@@ -1900,10 +1900,20 @@ func (h *Handler) handleMSmartSingleTest(w http.ResponseWriter, r *http.Request)
 		}
 	}
 
-	// Bidirectional TCP preflight for TCP userspace transports
+	// Bidirectional TCP preflight for TCP userspace transports.
+	// If the requested control port is already bound on either node (e.g. testing while
+	// editing an active tunnel or using default :3080), fall back to a free ephemeral port.
 	fixedCtrl := 0
 	if req.TunnelPort >= 1 && req.TunnelPort <= 65535 {
-		fixedCtrl = req.TunnelPort
+		var bi, bf map[int]bool
+		var bwg sync.WaitGroup
+		bwg.Add(2)
+		go func() { defer bwg.Done(); bi = h.benchBusyPorts(iran, req.TunnelPort) }()
+		go func() { defer bwg.Done(); bf = h.benchBusyPorts(foreign, req.TunnelPort) }()
+		bwg.Wait()
+		if !bi[req.TunnelPort] && !bf[req.TunnelPort] {
+			fixedCtrl = req.TunnelPort
+		}
 	}
 	effCtrlPort := fixedCtrl
 	useRevDial := false

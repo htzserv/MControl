@@ -36602,7 +36602,7 @@ function openMonEditModal(id) {
   }
   $('mn-ret').value = m ? Math.min(20, Math.max(1, parseInt(m.retries, 10) || 2)) : 3;
   if ($('mn-port')) $('mn-port').value = m ? extractPortFromTarget(m.target, m.type) : '443';
-  if ($('mn-repeat')) $('mn-repeat').value = String(m ? (m.repeat_alert_min ?? 3) : 3);
+  if ($('mn-repeat')) $('mn-repeat').value = (m && Number(m.repeat_alert_min) === 0) ? '0' : '1';
   if ($('mn-pubname')) $('mn-pubname').value = m ? (m.public_name || '') : '';
   $('mn-pub').checked = m ? !!m.is_public : true;
   $('mn-probe').innerHTML = buildProbeSelectOptions();
@@ -36630,7 +36630,7 @@ function openMonEditModal(id) {
   if ($('mn-port-lbl')) $('mn-port-lbl').textContent = fa ? 'پورت مانیتورینگ (Port)' : 'Monitoring Port';
   if ($('mn-int-lbl')) $('mn-int-lbl').textContent = fa ? 'بازه بررسی (ثانیه / دقیقه — کمتر از ۱۰ ثانیه مجاز)' : 'Check Interval (sec / min — sub-10s supported)';
   if ($('mn-ret-lbl')) $('mn-ret-lbl').textContent = fa ? 'تعداد Retry (۱ تا ۲۰)' : 'Retries (1–20)';
-  if ($('mn-rep-lbl')) $('mn-rep-lbl').textContent = fa ? 'تکرار هشدار قطعی در تلگرام (بر اساس تعداد هارت‌بیت)' : 'Repeat DOWN Alert (Every N Heartbeats)';
+  if ($('mn-rep-lbl')) $('mn-rep-lbl').textContent = fa ? 'تکرار هشدار قطعی در تلگرام (طبق بازه دقیقه‌ای بات مانیتور)' : 'Repeat DOWN Alert (uses Monitor Bot minute interval)';
   if ($('mn-dom-wrap')) $('mn-dom-wrap').style.display = 'none';
   setMonUseOwnServer(false);
   if (m && m.type === 'server') {
@@ -36684,7 +36684,7 @@ async function saveMonitor() {
     timeout_sec: timeoutSec,
     retries: retries,
     latency_warn_ms: 0,
-    repeat_alert_min: $('mn-repeat') ? (parseInt($('mn-repeat').value || '0', 10) || 0) : 3,
+    repeat_alert_min: $('mn-repeat') ? (parseInt($('mn-repeat').value || '1', 10) || 0) : 1,
     probe_from: $('mn-probe').value,
     linked_server_id: linkedServerId,
     linked_tunnel_id: tid,
@@ -36766,6 +36766,7 @@ async function openMonConfigModal() {
     $('mc-topic').value = c.topic_id || 0;
     $('mc-ssl').checked = !!c.notify_ssl;
     $('mc-ssld').value = c.ssl_warn_days || 7;
+    if ($('mc-rep')) $('mc-rep').value = String(c.repeat_alert_min ?? 5);
     if ($('mc-lat')) $('mc-lat').checked = false;
     $('mc-puben').checked = !!c.public_status_enabled;
     $('mc-pubtitle').value = c.public_status_title || 'MControl Service Status';
@@ -36781,6 +36782,7 @@ async function saveMonConfig() {
     topic_id: parseInt($('mc-topic').value || '0', 10),
     notify_ssl: $('mc-ssl').checked,
     ssl_warn_days: parseInt($('mc-ssld').value || '7', 10),
+    repeat_alert_min: $('mc-rep') ? Math.max(0, Math.min(1440, parseInt($('mc-rep').value || '0', 10) || 0)) : 5,
     notify_latency: false,
     public_status_enabled: $('mc-puben').checked,
     public_status_title: $('mc-pubtitle').value.trim(),
@@ -40150,16 +40152,10 @@ window.addEventListener('message', (ev) => {
       </div>
     </div>
     <div class="field">
-      <label id="mn-rep-lbl">Repeat DOWN Alert (Every N Heartbeats)</label>
+      <label id="mn-rep-lbl">Repeat DOWN Alert (uses Monitor Bot minute interval)</label>
       <select id="mn-repeat">
-        <option value="0">Off (Once on DOWN)</option>
-        <option value="1">Every 1 heartbeat</option>
-        <option value="2">Every 2 heartbeats</option>
-        <option value="3" selected>Every 3 heartbeats (Recommended)</option>
-        <option value="5">Every 5 heartbeats</option>
-        <option value="10">Every 10 heartbeats</option>
-        <option value="15">Every 15 heartbeats</option>
-        <option value="30">Every 30 heartbeats</option>
+        <option value="1" selected>Enabled (Follows Monitor Bot Repeat Minutes)</option>
+        <option value="0">Off (Alert Once on DOWN)</option>
       </select>
     </div>
     <label class="check"><input type="checkbox" id="mn-pub" checked><span>Show on Public Status Page (/status)</span></label>
@@ -40186,9 +40182,10 @@ window.addEventListener('message', (ev) => {
       <div class="field"><label>Forum Topic ID (optional, 0 = none)</label><input id="mc-topic" type="number" value="0" min="0"></div>
     </div>
     <div class="row2">
-      <label class="check"><input type="checkbox" id="mc-ssl" checked><span>Warn before SSL expiry</span></label>
-      <div class="field" style="margin:0;"><label>SSL Warn Days</label><input id="mc-ssld" type="number" value="7" min="1"></div>
+      <div class="field" style="margin-bottom:8px;"><label>Repeat DOWN Alert (minutes, 0 = once only)</label><input id="mc-rep" type="number" value="5" min="0" max="1440"></div>
+      <div class="field" style="margin-bottom:8px;"><label>SSL Warn Days</label><input id="mc-ssld" type="number" value="7" min="1"></div>
     </div>
+    <label class="check"><input type="checkbox" id="mc-ssl" checked><span>Warn before SSL expiry</span></label>
 
     <hr style="margin:12px 0;">
     <label class="check"><input type="checkbox" id="mc-puben"><span>Enable Public Status Page (no login required at <code>/status</code>)</span></label>

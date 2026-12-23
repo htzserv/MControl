@@ -52,6 +52,7 @@ func (h *Handler) handleTGMonitorCallback(token string, chatID, msgID int64, dat
 		}
 		_ = h.store.UpdateMonitorState(m.ID, st, streak, out.LatencyMs, out.SSLDays, out.Msg, now, downSince)
 		_ = h.store.AddMonitorBeat(m.ID, st, out.LatencyMs, out.Msg)
+		h.invalidateMonitorListCache()
 		h.tgShowMonitorDetail(token, chatID, msgID, id)
 
 	case strings.HasPrefix(data, "mc:mon:tog:"):
@@ -60,6 +61,13 @@ func (h *Handler) handleTGMonitorCallback(token string, chatID, msgID int64, dat
 		if err == nil {
 			m.Enabled = !m.Enabled
 			_ = h.store.UpdateMonitor(m)
+			if !m.Enabled {
+				h.monMu.Lock()
+				delete(h.monOKStreak, id)
+				delete(h.monDownLastAlert, id)
+				h.monMu.Unlock()
+			}
+			h.invalidateMonitorListCache()
 		}
 		h.tgShowMonitorDetail(token, chatID, msgID, id)
 
@@ -67,6 +75,12 @@ func (h *Handler) handleTGMonitorCallback(token string, chatID, msgID int64, dat
 		id, _ := strconv.ParseInt(strings.TrimPrefix(data, "mc:mon:delask:"), 10, 64)
 		if !cfg.confirmDestr() {
 			_ = h.store.DeleteMonitor(id)
+			h.monMu.Lock()
+			delete(h.monDownLastAlert, id)
+			delete(h.monSSLAlerted, id)
+			delete(h.monOKStreak, id)
+			h.monMu.Unlock()
+			h.invalidateMonitorListCache()
 			h.tgShowMonitorsList(token, chatID, msgID, 0)
 			return
 		}
@@ -89,6 +103,12 @@ func (h *Handler) handleTGMonitorCallback(token string, chatID, msgID int64, dat
 		raw := strings.TrimPrefix(strings.TrimPrefix(data, "mc:mon:deldo:"), "mc:mon:del:")
 		id, _ := strconv.ParseInt(raw, 10, 64)
 		_ = h.store.DeleteMonitor(id)
+		h.monMu.Lock()
+		delete(h.monDownLastAlert, id)
+		delete(h.monSSLAlerted, id)
+		delete(h.monOKStreak, id)
+		h.monMu.Unlock()
+		h.invalidateMonitorListCache()
 		h.tgShowMonitorsList(token, chatID, msgID, 0)
 
 	case data == "mc:mon:add:start":
@@ -146,6 +166,7 @@ func (h *Handler) handleTGAddMonitorText(token string, chatID, userMsgID, menuID
 		h.tgRender(token, chatID, menuID, "✕ "+tgEsc(err.Error()), h.mainMenuKB(cfg))
 		return
 	}
+	h.invalidateMonitorListCache()
 	h.tgShowMonitorDetail(token, chatID, menuID, id)
 }
 
