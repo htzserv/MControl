@@ -54,9 +54,10 @@ func cachedMPulsePanelID() string {
 
 // mpulseTransportSpec describes a normalized MPulse transport.
 type mpulseTransportSpec struct {
-	Transport string // canonical: hybrid | udp-game | tcp-direct | tcp-mux | tls-mux | pulse-l3 | pulse-mesh
-	Kernel    bool   // pulse-l3 / pulse-mesh (Linux kernel data plane)
-	UDPBased  bool   // pure UDP control channel (udp-game / pulse-mesh)
+	Transport string // canonical MPulse transport ID
+	Kernel    bool   // pulse-l3 (MGRE) / pulse-mesh (MXLAN)
+	UDPBased  bool   // UDP control channel (pulse-kcp / pulse-kcpmux / pulse-udp / udp-game / pulse-mesh)
+	Direct    bool   // true for Iran->Foreign direct dial (pulse-mtls / MTLS)
 }
 
 func normalizeMPulseTransport(raw string) mpulseTransportSpec {
@@ -64,48 +65,51 @@ func normalizeMPulseTransport(raw string) mpulseTransportSpec {
 	s := strings.ToLower(strings.TrimSpace(base))
 	spec := mpulseTransportSpec{}
 	switch s {
-	case "", "raw", "hybrid", "game", "gaming", "udp+tcp":
+	case "", "raw", "hybrid", "mhybrid", "game", "gaming", "udp+tcp":
 		spec.Transport = "hybrid"
 	case "udp-game", "udp_game", "udp", "udpgame", "udp-fec", "fec":
 		spec.Transport = "udp-game"
 		spec.UDPBased = true
-	case "pulse-reality", "pulse_reality", "reality", "reality-rev":
+	case "pulse-mtls", "pulse_mtls", "mtls", "direct-tls", "pulse-direct-tls":
+		spec.Transport = "pulse-mtls"
+		spec.Direct = true
+	case "pulse-reality", "pulse_reality", "mreality", "reality", "reality-rev":
 		spec.Transport = "pulse-reality"
-	case "pulse-realitymux", "pulse_realitymux", "realitymux", "reality-mux":
+	case "pulse-realitymux", "pulse_realitymux", "mreality-mux", "mrealitymux", "realitymux", "reality-mux":
 		spec.Transport = "pulse-realitymux"
-	case "pulse-xhttps", "pulse_xhttps", "xhttps", "xhttps-rev":
+	case "pulse-xhttps", "pulse_xhttps", "mxhttps", "xhttps", "xhttps-rev":
 		spec.Transport = "pulse-xhttps"
-	case "pulse-xhttpsmux", "pulse_xhttpsmux", "xhttpsmux", "xhttps-mux":
+	case "pulse-xhttpsmux", "pulse_xhttpsmux", "mxhttps-mux", "mxhttpsmux", "xhttpsmux", "xhttps-mux":
 		spec.Transport = "pulse-xhttpsmux"
-	case "pulse-xhttp", "pulse_xhttp", "xhttp", "xhttp-rev":
+	case "pulse-xhttp", "pulse_xhttp", "mxhttp", "xhttp", "xhttp-rev":
 		spec.Transport = "pulse-xhttp"
-	case "pulse-xhttpmux", "pulse_xhttpmux", "xhttpmux", "xhttp-mux":
+	case "pulse-xhttpmux", "pulse_xhttpmux", "mxhttp-mux", "mxhttpmux", "xhttpmux", "xhttp-mux":
 		spec.Transport = "pulse-xhttpmux"
-	case "pulse-tls", "pulse_tls", "pulse-cloak", "pulse_cloak", "cloak", "tls-rev":
+	case "pulse-tls", "pulse_tls", "mtls-rev", "pulse-cloak", "pulse_cloak", "cloak", "tls-rev":
 		spec.Transport = "pulse-tls"
-	case "pulse-tlsmux", "pulse_tlsmux":
+	case "pulse-tlsmux", "pulse_tlsmux", "mtls-mux", "mtlsmux":
 		spec.Transport = "pulse-tlsmux"
-	case "pulse-kcp", "pulse_kcp", "kcp", "kcp-rev":
+	case "pulse-kcp", "pulse_kcp", "mkcp", "kcp", "kcp-rev":
 		spec.Transport = "pulse-kcp"
 		spec.UDPBased = true
-	case "pulse-kcpmux", "pulse_kcpmux", "kcpmux", "kcp-mux":
+	case "pulse-kcpmux", "pulse_kcpmux", "mkcp-mux", "mkcpmux", "kcpmux", "kcp-mux":
 		spec.Transport = "pulse-kcpmux"
 		spec.UDPBased = true
-	case "pulse-udp", "pulse_udp", "udp-rev":
+	case "pulse-udp", "pulse_udp", "mudp", "udp-rev":
 		spec.Transport = "pulse-udp"
 		spec.UDPBased = true
-	case "pulse-splice", "pulse_splice", "splice", "zero-copy", "raw-rev":
+	case "pulse-splice", "pulse_splice", "msplice", "splice", "zero-copy", "raw-rev":
 		spec.Transport = "pulse-splice"
 	case "tcp-direct", "tcp_direct", "tcp", "direct":
 		spec.Transport = "tcp-direct"
-	case "tcp-mux", "tcp_mux", "tcpmux", "mux":
+	case "tcp-mux", "tcp_mux", "mtcp-mux", "mtcpmux", "tcpmux", "mux":
 		spec.Transport = "tcp-mux"
 	case "tls-mux", "tls_mux", "tlsmux", "tls", "stealth":
 		spec.Transport = "tls-mux"
-	case "pulse-l3", "pulse_l3", "l3", "gre", "ip6gre":
+	case "pulse-l3", "pulse_l3", "mgre", "l3", "gre", "ip6gre":
 		spec.Transport = "pulse-l3"
 		spec.Kernel = true
-	case "pulse-mesh", "pulse_mesh", "mesh", "vxlan":
+	case "pulse-mesh", "pulse_mesh", "mxlan", "mvxlan", "mesh", "vxlan":
 		spec.Transport = "pulse-mesh"
 		spec.Kernel = true
 		spec.UDPBased = true
@@ -119,6 +123,17 @@ func mpulseIsKernelTransport(raw string) bool {
 	return normalizeMPulseTransport(raw).Kernel
 }
 
+func mpulseIsDirect(t *db.Tunnel) bool {
+	if t == nil {
+		return false
+	}
+	return normalizeMPulseTransport(t.Transport).Direct
+}
+
+func mpulseBaseNeedsForeignFirst(tr string) bool {
+	return normalizeMPulseTransport(tr).Direct
+}
+
 // mpulseProfileFor maps MControl presets to MPulse performance profiles.
 func mpulseProfileFor(preset string, spec mpulseTransportSpec) string {
 	switch strings.ToLower(strings.TrimSpace(preset)) {
@@ -130,7 +145,7 @@ func mpulseProfileFor(preset string, spec mpulseTransportSpec) string {
 		return "balanced"
 	}
 	switch spec.Transport {
-	case "tls-mux", "pulse-tlsmux", "pulse-reality", "pulse-realitymux", "pulse-xhttps", "pulse-xhttpsmux", "pulse-tls":
+	case "tls-mux", "pulse-mtls", "pulse-tlsmux", "pulse-reality", "pulse-realitymux", "pulse-xhttps", "pulse-xhttpsmux", "pulse-tls":
 		return "stealth"
 	case "tcp-direct", "tcp-mux", "pulse-splice", "pulse-xhttp", "pulse-xhttpmux":
 		return "balanced"
@@ -289,19 +304,28 @@ func buildMPulseDeployScripts(t *db.Tunnel, iran, foreign *db.Server, ports []in
 		if listenWild == "" {
 			listenWild = "0.0.0.0"
 		}
-		entryCfg["role"] = "server"
-		entryCfg["listen_addr"] = formatHostPort(listenWild, t.TunnelPort)
 		entryCfg["ports"] = portList
 		entryCfg["forward_udp"] = true
 		// Empty bind_host binds dual-stack wildcard ":port" with IPV6_V6ONLY=0 so both IPv4 and IPv6 users connect cleanly.
 		entryCfg["bind_host"] = ""
-		exitCfg["role"] = "client"
-		exitCfg["remote_addr"] = formatHostPort(iranAddr, t.TunnelPort)
 		exitCfg["target_host"] = "127.0.0.1"
+		if spec.Direct {
+			// Direct Mode (MTLS): Iran (Entry=client) dials Foreign (Exit=server) directly
+			entryCfg["role"] = "client"
+			entryCfg["remote_addr"] = formatHostPort(forAddr, t.TunnelPort)
+			exitCfg["role"] = "server"
+			exitCfg["listen_addr"] = formatHostPort(listenWild, t.TunnelPort)
+		} else {
+			// Reverse Mode: Foreign (Exit=client) dials Iran (Entry=server)
+			entryCfg["role"] = "server"
+			entryCfg["listen_addr"] = formatHostPort(listenWild, t.TunnelPort)
+			exitCfg["role"] = "client"
+			exitCfg["remote_addr"] = formatHostPort(iranAddr, t.TunnelPort)
+		}
 		if ipMode == "v46" && forHasV6 {
 			exitCfg["target_host"] = "::1"
 		}
-		needsSNI := spec.Transport == "pulse-reality" || spec.Transport == "pulse-realitymux" || spec.Transport == "pulse-xhttps" || spec.Transport == "pulse-xhttpsmux" || spec.Transport == "pulse-xhttp" || spec.Transport == "pulse-xhttpmux" || spec.Transport == "pulse-tls" || spec.Transport == "pulse-tlsmux" || spec.Transport == "tls-mux"
+		needsSNI := spec.Transport == "pulse-mtls" || spec.Transport == "pulse-reality" || spec.Transport == "pulse-realitymux" || spec.Transport == "pulse-xhttps" || spec.Transport == "pulse-xhttpsmux" || spec.Transport == "pulse-xhttp" || spec.Transport == "pulse-xhttpmux" || spec.Transport == "pulse-tls" || spec.Transport == "pulse-tlsmux" || spec.Transport == "tls-mux"
 		if needsSNI || spec.Transport == "tcp-mux" || spec.Transport == "hybrid" {
 			sni := strings.TrimSpace(ex.SNI)
 			if sni == "" && needsSNI {
@@ -325,9 +349,13 @@ func buildMPulseDeployScripts(t *db.Tunnel, iran, foreign *db.Server, ports []in
 				if _, _, err := net.SplitHostPort(fb); err == nil {
 					entryCfg["fallback_addr"] = fb
 				}
-			} else if (spec.Transport == "pulse-reality" || spec.Transport == "pulse-realitymux" || spec.Transport == "pulse-xhttps" || spec.Transport == "pulse-xhttpsmux") && entryCfg["sni"] != nil {
+			} else if (spec.Transport == "pulse-mtls" || spec.Transport == "pulse-reality" || spec.Transport == "pulse-realitymux" || spec.Transport == "pulse-xhttps" || spec.Transport == "pulse-xhttpsmux") && entryCfg["sni"] != nil {
 				if sniStr, ok := entryCfg["sni"].(string); ok && sniStr != "" {
-					entryCfg["fallback_addr"] = net.JoinHostPort(sniStr, "443")
+					if spec.Direct {
+						exitCfg["fallback_addr"] = net.JoinHostPort(sniStr, "443")
+					} else {
+						entryCfg["fallback_addr"] = net.JoinHostPort(sniStr, "443")
+					}
 				}
 			}
 		}
@@ -369,8 +397,13 @@ func buildMPulseDeployScripts(t *db.Tunnel, iran, foreign *db.Server, ports []in
 	if !spec.Kernel {
 		var epSb strings.Builder
 		epSb.WriteString(cleanFilterRules)
-		epSb.WriteString(openPortRule("tcp", t.TunnelPort))
-		epSb.WriteString(openPortRule("udp", t.TunnelPort))
+		if !spec.Direct {
+			epSb.WriteString(openPortRule("tcp", t.TunnelPort))
+			epSb.WriteString(openPortRule("udp", t.TunnelPort))
+		} else {
+			exitPrep = cleanFilterRules + openPortRule("tcp", t.TunnelPort) + openPortRule("udp", t.TunnelPort)
+			exitStop = cleanFilterRules
+		}
 		for _, p := range portList {
 			epSb.WriteString(openPortRule("tcp", p))
 			epSb.WriteString(openPortRule("udp", p))

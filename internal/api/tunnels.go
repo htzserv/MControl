@@ -2029,7 +2029,7 @@ fi`, dataPort, dataPort, sinkPidFile)
 	forCmd = openTestPort + sinkLaunch + "\n" + forCmd
 
 	var rI, rF sshclient.Result
-	if eng == "gost" || (eng == "wattun" && wattunBaseNeedsForeignFirst(trans)) || (eng == "eztunnel" && eztunnelBaseNeedsForeignFirst(trans)) {
+	if eng == "gost" || (eng == "wattun" && wattunBaseNeedsForeignFirst(trans)) || (eng == "eztunnel" && eztunnelBaseNeedsForeignFirst(trans)) || (eng == "mpulse" && mpulseBaseNeedsForeignFirst(trans)) {
 		// Direct Iran -> Foreign tunnels: start Foreign listener FIRST to avoid handshake race
 		rF = h.runOnServer(forSrv, forCmd, 22*time.Second)
 		if rF.Err == nil {
@@ -2959,7 +2959,7 @@ func (h *Handler) handleCreateTunnel(w http.ResponseWriter, r *http.Request) {
 	iranCmd, forCmd := buildTunnelDeployScripts(tun, iranSrv, forSrv, portList, h.panelInstanceID())
 
 	var resIran, resFor sshclient.Result
-	if tun.Engine == "gost" || tun.Engine == "paqet" || (tun.Engine == "wattun" && !wattunIsReverse(tun)) || (tun.Engine == "eztunnel" && eztunnelIsDirect(tun)) {
+	if tun.Engine == "gost" || tun.Engine == "paqet" || (tun.Engine == "wattun" && !wattunIsReverse(tun)) || (tun.Engine == "eztunnel" && eztunnelIsDirect(tun)) || (tun.Engine == "mpulse" && mpulseIsDirect(tun)) {
 		resFor = h.runOnServer(forSrv, forCmd, 60*time.Second)
 		if resFor.Err == nil {
 			resIran = h.runOnServer(iranSrv, iranCmd, 60*time.Second)
@@ -5114,7 +5114,7 @@ func (h *Handler) handleTunnelAction(w http.ResponseWriter, r *http.Request) {
 					}
 					iranCmd, forCmd := buildTunnelDeployScripts(tun, iranSrv, forSrv, portList, h.panelInstanceID())
 					var dIr, dFr sshclient.Result
-					if tun.Engine == "gost" || tun.Engine == "paqet" || (tun.Engine == "wattun" && !wattunIsReverse(tun)) || (tun.Engine == "eztunnel" && eztunnelIsDirect(tun)) {
+					if tun.Engine == "gost" || tun.Engine == "paqet" || (tun.Engine == "wattun" && !wattunIsReverse(tun)) || (tun.Engine == "eztunnel" && eztunnelIsDirect(tun)) || (tun.Engine == "mpulse" && mpulseIsDirect(tun)) {
 						dFr = h.runOnServer(forSrv, forCmd, 60*time.Second)
 						if dFr.Err == nil {
 							dIr = h.runOnServer(iranSrv, iranCmd, 60*time.Second)
@@ -5160,7 +5160,7 @@ func (h *Handler) handleTunnelAction(w http.ResponseWriter, r *http.Request) {
 	}
 
 	var rIran, rFor sshclient.Result
-	if (req.Action == "start" || req.Action == "restart") && (tun.Engine == "gost" || tun.Engine == "paqet" || (tun.Engine == "wattun" && !wattunIsReverse(tun)) || (tun.Engine == "eztunnel" && eztunnelIsDirect(tun))) {
+	if (req.Action == "start" || req.Action == "restart") && (tun.Engine == "gost" || tun.Engine == "paqet" || (tun.Engine == "wattun" && !wattunIsReverse(tun)) || (tun.Engine == "eztunnel" && eztunnelIsDirect(tun)) || (tun.Engine == "mpulse" && mpulseIsDirect(tun))) {
 		if forSrv != nil {
 			rFor = h.runOnServer(forSrv, cmd, 25*time.Second)
 		}
@@ -5786,7 +5786,7 @@ echo $! > %s
 `, candDataPort, candDataPort, spdSinkPid)
 
 			var rI, rF sshclient.Result
-			if tun.Engine == "gost" || (tun.Engine == "wattun" && !wattunIsReverse(tun)) || (tun.Engine == "eztunnel" && eztunnelIsDirect(tun)) {
+			if tun.Engine == "gost" || (tun.Engine == "wattun" && !wattunIsReverse(tun)) || (tun.Engine == "eztunnel" && eztunnelIsDirect(tun)) || (tun.Engine == "mpulse" && mpulseIsDirect(tun)) {
 				rF = h.runOnServer(forSrv, benchBasePrep+fwOpen+startSinkIso+forDep, 25*time.Second)
 				if rF.Err == nil {
 					rI = h.runOnServer(iranSrv, benchBasePrep+fwOpen+iranDep, 25*time.Second)
@@ -6656,7 +6656,7 @@ func (h *Handler) rotateTunnelControlPort(tunnelID int64, reason string, already
 
 	var rI, rF sshclient.Result
 	engLow := strings.ToLower(strings.TrimSpace(tun.Engine))
-	if engLow == "gost" || engLow == "paqet" || (engLow == "wattun" && !wattunIsReverse(&updated)) || (engLow == "eztunnel" && eztunnelIsDirect(&updated)) {
+	if engLow == "gost" || engLow == "paqet" || (engLow == "wattun" && !wattunIsReverse(&updated)) || (engLow == "eztunnel" && eztunnelIsDirect(&updated)) || (engLow == "mpulse" && mpulseIsDirect(&updated)) {
 		rF = h.runOnServer(forSrv, forScript, 45*time.Second)
 		if rF.Err == nil {
 			rI = h.runOnServer(iranSrv, iranScript, 45*time.Second)
@@ -7663,7 +7663,7 @@ fi`, unit)
 
 	var rIr, rFr sshclient.Result
 	engLow := strings.ToLower(strings.TrimSpace(tun.Engine))
-	if engLow == "gost" || engLow == "paqet" || (engLow == "wattun" && !wattunIsReverse(tun)) || (engLow == "eztunnel" && eztunnelIsDirect(tun)) {
+	if engLow == "gost" || engLow == "paqet" || (engLow == "wattun" && !wattunIsReverse(tun)) || (engLow == "eztunnel" && eztunnelIsDirect(tun)) || (engLow == "mpulse" && mpulseIsDirect(tun)) {
 		// Direct Iran -> Foreign tunnels: restart Foreign listener FIRST, then Iran entry
 		rFr = h.runOnServer(forSrv, restartCmd, 25*time.Second)
 		rIr = h.runOnServer(iranSrv, restartCmd, 25*time.Second)
@@ -7893,7 +7893,8 @@ func (h *Handler) autoHealReplaceViaMSmart(tun *db.Tunnel, iranSrv, forSrv *db.S
 
 	// Prioritized Iran-optimized alternative protocols
 	if hasMP {
-		addCand("mpulse", "pulse-reality", stack, "MPulse REALITY (Zero-Copy BBR)")
+		addCand("mpulse", "pulse-reality", stack, "MReality (Reverse BBR)")
+		addCand("mpulse", "pulse-mtls", stack, "MTLS (Direct BBR)")
 		addCand("mpulse", "pulse-realitymux", stack, "MPulse REALITYMUX (BBR)")
 		addCand("mpulse", "pulse-xhttps", stack, "MPulse XHTTPS (Zero-Copy BBR)")
 		addCand("mpulse", "pulse-xhttpsmux", stack, "MPulse XHTTPSMUX (BBR)")
@@ -8016,7 +8017,7 @@ func (h *Handler) autoHealReplaceViaMSmart(tun *db.Tunnel, iranSrv, forSrv *db.S
 
 	iranCmd, forCmd := buildTunnelDeployScripts(&updated, iranSrv, forSrv, portList, h.panelInstanceID())
 	var rIr, rFr sshclient.Result
-	if updated.Engine == "gost" || updated.Engine == "paqet" || (updated.Engine == "wattun" && !wattunIsReverse(&updated)) || (updated.Engine == "eztunnel" && eztunnelIsDirect(&updated)) {
+	if updated.Engine == "gost" || updated.Engine == "paqet" || (updated.Engine == "wattun" && !wattunIsReverse(&updated)) || (updated.Engine == "eztunnel" && eztunnelIsDirect(&updated)) || (updated.Engine == "mpulse" && mpulseIsDirect(&updated)) {
 		rFr = h.runOnServer(forSrv, forCmd, 45*time.Second)
 		if rFr.Err == nil {
 			rIr = h.runOnServer(iranSrv, iranCmd, 45*time.Second)
@@ -8204,7 +8205,7 @@ func (h *Handler) rebuildSingleTunnel(tunnelID int64, rotatePort bool, reason st
 	iranCmd, forCmd := buildTunnelDeployScripts(tun, iranSrv, forSrv, portList, h.panelInstanceID())
 	var rI, rF sshclient.Result
 	engLow := strings.ToLower(strings.TrimSpace(tun.Engine))
-	if engLow == "gost" || engLow == "paqet" || (engLow == "wattun" && !wattunIsReverse(tun)) || (engLow == "eztunnel" && eztunnelIsDirect(tun)) {
+	if engLow == "gost" || engLow == "paqet" || (engLow == "wattun" && !wattunIsReverse(tun)) || (engLow == "eztunnel" && eztunnelIsDirect(tun)) || (engLow == "mpulse" && mpulseIsDirect(tun)) {
 		rF = h.runOnServer(forSrv, forCmd, 55*time.Second)
 		if rF.Err == nil {
 			rI = h.runOnServer(iranSrv, iranCmd, 55*time.Second)

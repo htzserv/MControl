@@ -516,7 +516,7 @@ func (h *Handler) handleUpdateTunnel(w http.ResponseWriter, r *http.Request) {
 	}
 	iranCmd, forCmd := buildTunnelDeployScripts(tun, iranSrv, forSrv, ports, h.panelInstanceID())
 	var rIran, rFor sshclient.Result
-	if tun.Engine == "gost" || tun.Engine == "paqet" || (tun.Engine == "wattun" && !wattunIsReverse(tun)) || (tun.Engine == "eztunnel" && eztunnelIsDirect(tun)) {
+	if tun.Engine == "gost" || tun.Engine == "paqet" || (tun.Engine == "wattun" && !wattunIsReverse(tun)) || (tun.Engine == "eztunnel" && eztunnelIsDirect(tun)) || (tun.Engine == "mpulse" && mpulseIsDirect(tun)) {
 		rFor = h.runOnServer(forSrv, forCmd, 45*time.Second)
 		if rFor.Err == nil {
 			rIran = h.runOnServer(iranSrv, iranCmd, 45*time.Second)
@@ -612,7 +612,7 @@ func storePendingTunRollback(tok string, prev, applied db.Tunnel, h *Handler) {
 		if e1 == nil && e2 == nil {
 			ic, fc := buildTunnelDeployScripts(&saved, irS, frS, ports, h.panelInstanceID())
 			go func() {
-				if saved.Engine == "gost" || saved.Engine == "paqet" || (saved.Engine == "wattun" && !wattunIsReverse(&saved)) || (saved.Engine == "eztunnel" && eztunnelIsDirect(&saved)) {
+				if saved.Engine == "gost" || saved.Engine == "paqet" || (saved.Engine == "wattun" && !wattunIsReverse(&saved)) || (saved.Engine == "eztunnel" && eztunnelIsDirect(&saved)) || (saved.Engine == "mpulse" && mpulseIsDirect(&saved)) {
 					rF := h.runOnServer(frS, fc, 45*time.Second)
 					if rF.Err == nil {
 						_ = h.runOnServer(irS, ic, 45*time.Second)

@@ -698,14 +698,14 @@ func (h *Handler) runSmartTunnelJob(iran, foreign *db.Server, customName, normPo
 		if hasMP {
 			// MPulse Proprietary Reverse Zero-Copy + BBR carriers FIRST (Reality, XHTTPS, TLS, UDP)
 			b := []BenchCandidate{
-				{Engine: "mpulse", Transport: "pulse-reality", IPMode: stack, Underlay: "ip", Label: "MPulse REALITY BBR (" + stackTag + ")"},
-				{Engine: "mpulse", Transport: "pulse-xhttps", IPMode: stack, Underlay: "ip", Label: "MPulse XHTTPS BBR (" + stackTag + ")"},
-				{Engine: "mpulse", Transport: "pulse-realitymux", IPMode: stack, Underlay: "ip", Label: "MPulse REALITYMUX BBR (" + stackTag + ")"},
-				{Engine: "mpulse", Transport: "pulse-xhttpsmux", IPMode: stack, Underlay: "ip", Label: "MPulse XHTTPSMUX BBR (" + stackTag + ")"},
-				{Engine: "mpulse", Transport: "pulse-tls", IPMode: stack, Underlay: "ip", Label: "MPulse TLS BBR (" + stackTag + ")"},
-				{Engine: "mpulse", Transport: "pulse-xhttp", IPMode: stack, Underlay: "ip", Label: "MPulse XHTTP BBR (" + stackTag + ")"},
-				{Engine: "mpulse", Transport: "pulse-kcp", IPMode: stack, Underlay: "ip", Label: "MPulse KCP FEC (" + stackTag + ")"},
-				{Engine: "mpulse", Transport: "pulse-l3", IPMode: stack, Underlay: "ip", Label: "MPulse L3 (" + stackTag + " 8-vIP)"},
+				{Engine: "mpulse", Transport: "pulse-reality", IPMode: stack, Underlay: "ip", Label: "MReality Reverse (" + stackTag + ")"},
+				{Engine: "mpulse", Transport: "pulse-xhttps", IPMode: stack, Underlay: "ip", Label: "MXHTTPS Reverse (" + stackTag + ")"},
+				{Engine: "mpulse", Transport: "pulse-mtls", IPMode: stack, Underlay: "ip", Label: "MTLS Direct (" + stackTag + ")"},
+				{Engine: "mpulse", Transport: "pulse-realitymux", IPMode: stack, Underlay: "ip", Label: "MReality-MUX (" + stackTag + ")"},
+				{Engine: "mpulse", Transport: "pulse-xhttpsmux", IPMode: stack, Underlay: "ip", Label: "MXHTTPS-MUX (" + stackTag + ")"},
+				{Engine: "mpulse", Transport: "pulse-kcp", IPMode: stack, Underlay: "ip", Label: "MKCP Reverse (" + stackTag + ")"},
+				{Engine: "mpulse", Transport: "pulse-l3", IPMode: stack, Underlay: "ip", Label: "MGRE Direct (" + stackTag + " 8-vIP)"},
+				{Engine: "mpulse", Transport: "pulse-mesh", IPMode: stack, Underlay: "ip", Label: "MXLAN Direct (" + stackTag + " 8-vIP)"},
 			}
 			buckets = append(buckets, b)
 		}
@@ -991,7 +991,7 @@ echo "SINK_OK"`, dir, benchSinkPy, candDataPort, cliLabel)
 			}
 			iranDeploy, forDeploy := buildTunnelDeployScripts(tun, iran, foreign, []int{candDataPort}, h.panelInstanceID())
 			fwOpen := benchFwOpenScript(candCtrlPort, fwTag, true)
-			if c.Engine == "gost" || (c.Engine == "wattun" && wattunBaseNeedsForeignFirst(c.Transport)) || (c.Engine == "eztunnel" && eztunnelBaseNeedsForeignFirst(c.Transport)) {
+			if c.Engine == "gost" || (c.Engine == "wattun" && wattunBaseNeedsForeignFirst(c.Transport)) || (c.Engine == "eztunnel" && eztunnelBaseNeedsForeignFirst(c.Transport)) || (c.Engine == "mpulse" && mpulseBaseNeedsForeignFirst(c.Transport)) {
 				// Direct Iran -> Foreign tunnels: start Foreign listener FIRST to avoid handshake race
 				rF = h.runOnServer(foreign, benchBasePrep+fwOpen+forDeploy, 25*time.Second)
 				if rF.Err == nil {
@@ -1251,7 +1251,7 @@ fi`, dir), 5*time.Second)
 
 	iranCmd, forCmd := buildTunnelDeployScripts(tun, iran, foreign, portList, h.panelInstanceID())
 	var resIran, resFor sshclient.Result
-	if tun.Engine == "gost" || tun.Engine == "paqet" || (tun.Engine == "wattun" && !wattunIsReverse(tun)) || (tun.Engine == "eztunnel" && eztunnelIsDirect(tun)) {
+	if tun.Engine == "gost" || tun.Engine == "paqet" || (tun.Engine == "wattun" && !wattunIsReverse(tun)) || (tun.Engine == "eztunnel" && eztunnelIsDirect(tun)) || (tun.Engine == "mpulse" && mpulseIsDirect(tun)) {
 		resFor = h.runOnServer(foreign, forCmd, 45*time.Second)
 		if resFor.Err == nil {
 			resIran = h.runOnServer(iran, iranCmd, 45*time.Second)
@@ -2182,7 +2182,7 @@ echo "SINK_OK"`, dir, benchSinkPy, candDataPort, cliLabel)
 		}
 		iranDeploy, forDeploy := buildTunnelDeployScripts(tun, iran, foreign, []int{candDataPort}, h.panelInstanceID())
 		fwOpen := benchFwOpenScript(candCtrlPort, fwTag, true)
-		if eng == "gost" || (eng == "wattun" && wattunBaseNeedsForeignFirst(trans)) || (eng == "eztunnel" && eztunnelBaseNeedsForeignFirst(trans)) {
+		if eng == "gost" || (eng == "wattun" && wattunBaseNeedsForeignFirst(trans)) || (eng == "eztunnel" && eztunnelBaseNeedsForeignFirst(trans)) || (eng == "mpulse" && mpulseBaseNeedsForeignFirst(trans)) {
 			// Start Foreign direct listener FIRST so Iran entry forwarder connects cleanly
 			rF = h.runOnServer(foreign, benchBasePrep+fwOpen+forDeploy, 25*time.Second)
 			if rF.Err == nil {
@@ -2542,7 +2542,7 @@ echo "SINK_OK"`, dir, benchSinkPy, candDataPort)
 		}
 		iranDeploy, forDeploy := buildTunnelDeployScripts(tmpTun, iran, foreign, []int{candDataPort}, h.panelInstanceID())
 		fwOpen := benchFwOpenScript(candCtrlPort, fwTag, true)
-		if eng == "gost" || (eng == "wattun" && wattunBaseNeedsForeignFirst(cand.Transport)) || (eng == "eztunnel" && eztunnelBaseNeedsForeignFirst(cand.Transport)) {
+		if eng == "gost" || (eng == "wattun" && wattunBaseNeedsForeignFirst(cand.Transport)) || (eng == "eztunnel" && eztunnelBaseNeedsForeignFirst(cand.Transport)) || (eng == "mpulse" && mpulseBaseNeedsForeignFirst(cand.Transport)) {
 			rF = h.runOnServer(foreign, benchBasePrep+fwOpen+forDeploy, 22*time.Second)
 			if rF.Err == nil {
 				rI = h.runOnServer(iran, benchBasePrep+fwOpen+iranDeploy, 22*time.Second)

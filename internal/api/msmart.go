@@ -1216,7 +1216,8 @@ func (h *Handler) handleBenchmarkStart(w http.ResponseWriter, r *http.Request) {
 	}
 	if len(req.Candidates) == 0 {
 		req.Candidates = []BenchCandidate{
-			{Engine: "mpulse", Transport: "pulse-reality", IPMode: "v4", Underlay: "ip", Label: "MPulse REALITY (Zero-Copy BBR)"},
+			{Engine: "mpulse", Transport: "pulse-mtls", IPMode: "v4", Underlay: "ip", Label: "MTLS Direct (Zero-Copy BBR)"},
+			{Engine: "mpulse", Transport: "pulse-reality", IPMode: "v4", Underlay: "ip", Label: "MReality Reverse (Zero-Copy BBR)"},
 			{Engine: "mpulse", Transport: "pulse-realitymux", IPMode: "v4", Underlay: "ip", Label: "MPulse REALITYMUX (BBR)"},
 			{Engine: "mpulse", Transport: "pulse-xhttps", IPMode: "v4", Underlay: "ip", Label: "MPulse XHTTPS (Zero-Copy BBR)"},
 			{Engine: "mpulse", Transport: "pulse-xhttpsmux", IPMode: "v4", Underlay: "ip", Label: "MPulse XHTTPSMUX (BBR)"},
@@ -1678,7 +1679,7 @@ echo "SINK_ERR=$(tail -n 2 %[1]s/sink.log 2>/dev/null | tr '\n' ' ')"
 			}
 			iranDeploy, forDeploy := buildTunnelDeployScripts(tun, iran, foreign, []int{candDataPort}, h.panelInstanceID())
 			fwOpen := benchFwOpenScript(candCtrlPort, fwTag, true)
-			if c.Engine == "gost" || (c.Engine == "wattun" && wattunBaseNeedsForeignFirst(c.Transport)) || (c.Engine == "eztunnel" && eztunnelBaseNeedsForeignFirst(c.Transport)) {
+			if c.Engine == "gost" || (c.Engine == "wattun" && wattunBaseNeedsForeignFirst(c.Transport)) || (c.Engine == "eztunnel" && eztunnelBaseNeedsForeignFirst(c.Transport)) || (c.Engine == "mpulse" && mpulseBaseNeedsForeignFirst(c.Transport)) {
 				rF = h.runOnServer(foreign, benchBasePrep+fwOpen+forDeploy, 35*time.Second)
 				if rF.Err == nil {
 					rI = h.runOnServer(iran, benchBasePrep+fwOpen+iranDeploy, 35*time.Second)
@@ -1979,7 +1980,7 @@ func rankBenchResults(results []BenchResult, profile string) {
 			trLow := strings.ToLower(strings.TrimSpace(results[i].Transport))
 			engLow := strings.ToLower(strings.TrimSpace(results[i].Engine))
 			switch trLow {
-			case "reality", "realitymux", "xhttps", "xhttpsmux", "tlsmux", "tls-mux", "pulse-reality", "pulse-realitymux", "pulse-xhttps", "pulse-xhttpsmux", "pulse-xhttp", "pulse-xhttpmux", "pulse-tls", "pulse-tlsmux", "pulse-kcp", "pulse-kcpmux", "pulse-udp", "pulse-splice", "tls-rev", "wss-rev", "hybrid", "wssmux", "tls", "wss", "mtls", "mwss", "grpc", "grpcmux":
+			case "reality", "realitymux", "xhttps", "xhttpsmux", "tlsmux", "tls-mux", "pulse-mtls", "pulse-reality", "pulse-realitymux", "pulse-xhttps", "pulse-xhttpsmux", "pulse-xhttp", "pulse-xhttpmux", "pulse-tls", "pulse-tlsmux", "pulse-kcp", "pulse-kcpmux", "pulse-udp", "pulse-splice", "tls-rev", "wss-rev", "hybrid", "wssmux", "tls", "wss", "mtls", "mwss", "grpc", "grpcmux":
 				sc += 6
 			}
 			if engLow == "gre" || engLow == "ip6gre" || engLow == "ipip" || (engLow == "backhaul" && (trLow == "tcp" || trLow == "tcpmux")) || (engLow == "rathole" && trLow == "tcp") {

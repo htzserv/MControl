@@ -2185,7 +2185,7 @@ function openTunnelModal(id = 0, mode = 'manual') {
   let ex = {};
   try { ex = tu && tu.extra_json ? JSON.parse(tu.extra_json) : {}; } catch (e) {}
   const [trCur, ipCur] = String(tu ? tu.transport : 'pulse-reality@v4').split('@');
-  const engines = ['mpulse', 'backhaul', 'eztunnel', 'gre', 'paqet', 'rathole', 'vxlan', 'wattun', 'wireguard'];
+  const engines = ['mpulse_direct', 'mpulse_rev', 'mpulse_mux', 'backhaul', 'eztunnel', 'gre', 'paqet', 'rathole', 'vxlan', 'wattun', 'wireguard'];
   const irOpts = ir.map(s => `<option value="${s.id}" ${tu && +tu.iran_server_id === +s.id ? 'selected' : ''}>${ccFlag(s.country_code)} ${esc(s.name)} (${esc(s.host)})</option>`).join('') || '<option value="0">No Iran node</option>';
   const frOpts = fr.map(s => `<option value="${s.id}" ${tu && +tu.foreign_server_id === +s.id ? 'selected' : ''}>${ccFlag(s.country_code)} ${esc(s.name)} (${esc(s.host)})</option>`).join('') || '<option value="0">No Foreign node</option>';
 
@@ -2237,7 +2237,11 @@ function openTunnelModal(id = 0, mode = 'manual') {
       <div style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:10px;">
         <div class="tx-field"><label>Engine</label>
           <select id="tm-eng" class="tx-sel" onchange="syncTunnelModalTr()">
-            ${engines.map(e => `<option value="${e}" ${tu && (tu.engine === e || (e === 'gre' && tu.engine === 'ip6gre')) ? 'selected' : ''}>${e === 'backhaul' ? 'Backhaul' : (e === 'rathole' ? 'Rathole' : (e === 'wattun' ? 'WatTunnel' : (e === 'eztunnel' ? 'EZTunnel' : (e === 'paqet' ? 'Paqet' : (e === 'wireguard' ? 'WireGuard' : e.toUpperCase())))))}</option>`).join('')}
+            ${engines.map(e => {
+              const isCur = tu ? (tu.engine === e || (e === 'gre' && tu.engine === 'ip6gre') || (tu.engine === 'mpulse' && ((e === 'mpulse_direct' && ['pulse-l3','pulse-mesh','pulse-mtls'].includes(trCur)) || (e === 'mpulse_mux' && ['pulse-realitymux','pulse-xhttpsmux','pulse-xhttpmux','pulse-tlsmux','pulse-kcpmux','tcp-mux','tls-mux'].includes(trCur)) || (e === 'mpulse_rev' && !['pulse-l3','pulse-mesh','pulse-mtls','pulse-realitymux','pulse-xhttpsmux','pulse-xhttpmux','pulse-tlsmux','pulse-kcpmux','tcp-mux','tls-mux'].includes(trCur))))) : (e === 'mpulse_rev');
+              const lbl = { mpulse_direct: 'MPULSE DIRECT (MGRE/MXLAN/MTLS)', mpulse_rev: 'MPULSE REVERSE', mpulse_mux: 'MPULSE MUX' }[e] || e.toUpperCase();
+              return `<option value="${e}" ${isCur ? 'selected' : ''}>${lbl}</option>`;
+            }).join('')}
           </select>
         </div>
         <div class="tx-field"><label>Transport</label><select id="tm-tr" class="tx-sel" data-cur="${esc(trCur || 'pulse-reality')}"></select></div>
@@ -2320,7 +2324,9 @@ function syncTunnelModalTr() {
   if (!sel) return;
   const cur = sel.getAttribute('data-cur') || sel.value || '';
   const optsMap = {
-    mpulse: ['pulse-reality', 'pulse-realitymux', 'pulse-xhttps', 'pulse-xhttpsmux', 'pulse-xhttp', 'pulse-xhttpmux', 'pulse-tls', 'pulse-tlsmux', 'pulse-kcp', 'pulse-kcpmux', 'pulse-udp', 'pulse-splice', 'hybrid', 'pulse-l3', 'pulse-mesh'],
+    mpulse_direct: ['pulse-l3', 'pulse-mesh', 'pulse-mtls'],
+    mpulse_rev: ['pulse-reality', 'pulse-xhttps', 'pulse-xhttp', 'pulse-tls', 'pulse-kcp', 'hybrid', 'pulse-splice'],
+    mpulse_mux: ['pulse-realitymux', 'pulse-xhttpsmux', 'pulse-xhttpmux', 'pulse-tlsmux', 'pulse-kcpmux', 'tcp-mux'],
     backhaul: ['tcp', 'tcpmux', 'ws', 'wsmux', 'wss', 'wssmux', 'udp'],
     eztunnel: ['dtls', 'fec-raw', 'parallax', 'parallax-packet', 'srtp'],
     paqet: ['kcp'],
@@ -2331,7 +2337,7 @@ function syncTunnelModalTr() {
   const arr = [...(optsMap[eng] || ['tcp'])];
   const isEdit = parseInt($('tm-id')?.value || '0', 10) > 0;
   if (isEdit && cur && !arr.includes(cur)) arr.unshift(cur);
-  const defTr = { mpulse: 'pulse-reality', backhaul: 'tcpmux', eztunnel: 'parallax-packet', wattun: 'tcp', rathole: 'tcp', paqet: 'kcp' }[eng] || arr[0];
+  const defTr = { mpulse_direct: 'pulse-l3', mpulse_rev: 'pulse-reality', mpulse_mux: 'pulse-realitymux', backhaul: 'tcpmux', eztunnel: 'parallax-packet', wattun: 'tcp', rathole: 'tcp', paqet: 'kcp' }[eng] || arr[0];
   const pick = arr.includes(cur) ? cur : defTr;
   sel.innerHTML = arr.map(tr => `<option value="${tr}" ${tr === pick ? 'selected' : ''}>${tr}</option>`).join('');
   sel.removeAttribute('data-cur');
@@ -2406,7 +2412,8 @@ async function submitTunnelModal(id, mode) {
   const btn = $('tm-deploy-btn');
   if (btn) btn.disabled = true;
   try {
-    const engVal = $('tm-eng').value;
+    const _rawEngVal = $('tm-eng').value;
+    const engVal = (_rawEngVal === 'mpulse_direct' || _rawEngVal === 'mpulse_rev' || _rawEngVal === 'mpulse_mux') ? 'mpulse' : _rawEngVal;
     const payload = {
       name: $('tm-name').value.trim(),
       engine: engVal,

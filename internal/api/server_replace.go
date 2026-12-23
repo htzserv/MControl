@@ -855,7 +855,7 @@ func (h *Handler) executeServerReplaceLiveJob(
 				iranCmd, forCmd := buildTunnelDeployScripts(&tu, iranSrv, forSrv, portList, h.panelInstanceID())
 
 				var resIran, resFor sshclient.Result
-				if tu.Engine == "gost" || tu.Engine == "paqet" || (tu.Engine == "wattun" && !wattunIsReverse(&tu)) || (tu.Engine == "eztunnel" && eztunnelIsDirect(&tu)) {
+				if tu.Engine == "gost" || tu.Engine == "paqet" || (tu.Engine == "wattun" && !wattunIsReverse(&tu)) || (tu.Engine == "eztunnel" && eztunnelIsDirect(&tu)) || (tu.Engine == "mpulse" && mpulseIsDirect(&tu)) {
 					resFor = h.runOnServer(forSrv, forCmd, 60*time.Second)
 					if resFor.Err == nil {
 						resIran = h.runOnServer(iranSrv, iranCmd, 60*time.Second)

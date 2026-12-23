@@ -22916,18 +22916,21 @@ html body[data-te-v2="1"][data-mc-advanced2="true"] #chrome #util-bar {
             <label class="check" style="margin:0; font-size:.7rem; color:var(--muted); text-transform:none;"><input type="checkbox" id="ms-mp-v6"><span>+ IPv6</span></label>
           </div>
           <div class="ms-cat-opts">
-            <label class="check"><input type="checkbox" value="mpulse:pulse-reality:v4:ip:MPulse REALITY (BBR)" checked><span>REALITY (BBR)</span></label>
-            <label class="check"><input type="checkbox" value="mpulse:pulse-realitymux:v4:ip:MPulse REALITYMUX (BBR)" checked><span>REALITYMUX (BBR)</span></label>
-            <label class="check"><input type="checkbox" value="mpulse:pulse-xhttps:v4:ip:MPulse XHTTPS (BBR)" checked><span>XHTTPS (BBR)</span></label>
-            <label class="check"><input type="checkbox" value="mpulse:pulse-xhttpsmux:v4:ip:MPulse XHTTPSMUX (BBR)" checked><span>XHTTPSMUX (BBR)</span></label>
-            <label class="check"><input type="checkbox" value="mpulse:pulse-xhttp:v4:ip:MPulse XHTTP (BBR)"><span>XHTTP (BBR)</span></label>
-            <label class="check"><input type="checkbox" value="mpulse:pulse-xhttpmux:v4:ip:MPulse XHTTPMUX (BBR)"><span>XHTTPMUX (BBR)</span></label>
-            <label class="check"><input type="checkbox" value="mpulse:pulse-tls:v4:ip:MPulse TLS (BBR)" checked><span>TLS (BBR)</span></label>
-            <label class="check"><input type="checkbox" value="mpulse:pulse-tlsmux:v4:ip:MPulse TLSMUX (BBR)"><span>TLSMUX (BBR)</span></label>
-            <label class="check"><input type="checkbox" value="mpulse:pulse-kcp:v4:ip:MPulse KCP (FEC BBR)" checked><span>KCP (FEC BBR)</span></label>
-            <label class="check"><input type="checkbox" value="mpulse:pulse-kcpmux:v4:ip:MPulse KCPMUX (FEC BBR)"><span>KCPMUX (FEC BBR)</span></label>
-            <label class="check"><input type="checkbox" value="mpulse:pulse-splice:v4:ip:MPulse Splice (Zero-Copy BBR)"><span>Splice (Zero-Copy)</span></label>
-            <label class="check"><input type="checkbox" value="mpulse:hybrid:v4:ip:MPulse Hybrid (Gaming)"><span>Hybrid (Gaming)</span></label>
+            <label class="check"><input type="checkbox" value="mpulse:pulse-l3:v4:ip:MGRE (Direct 8-vIP)" checked><span>MGRE (Direct)</span></label>
+            <label class="check"><input type="checkbox" value="mpulse:pulse-mesh:v4:ip:MXLAN (Direct 8-vIP)"><span>MXLAN (Direct)</span></label>
+            <label class="check"><input type="checkbox" value="mpulse:pulse-mtls:v4:ip:MTLS (Direct BBR)" checked><span>MTLS (Direct)</span></label>
+            <label class="check"><input type="checkbox" value="mpulse:pulse-reality:v4:ip:MReality (Reverse BBR)" checked><span>MReality</span></label>
+            <label class="check"><input type="checkbox" value="mpulse:pulse-xhttps:v4:ip:MXHTTPS (Reverse BBR)" checked><span>MXHTTPS</span></label>
+            <label class="check"><input type="checkbox" value="mpulse:pulse-xhttp:v4:ip:MXHTTP (Reverse BBR)"><span>MXHTTP</span></label>
+            <label class="check"><input type="checkbox" value="mpulse:pulse-tls:v4:ip:MTLS-Rev (Reverse BBR)" checked><span>MTLS-Rev</span></label>
+            <label class="check"><input type="checkbox" value="mpulse:pulse-kcp:v4:ip:MKCP (Reverse FEC)" checked><span>MKCP</span></label>
+            <label class="check"><input type="checkbox" value="mpulse:hybrid:v4:ip:MHybrid (Gaming)"><span>MHybrid</span></label>
+            <label class="check"><input type="checkbox" value="mpulse:pulse-splice:v4:ip:MSplice (Zero-Copy)"><span>MSplice</span></label>
+            <label class="check"><input type="checkbox" value="mpulse:pulse-realitymux:v4:ip:MReality-MUX (BBR)" checked><span>MReality-MUX</span></label>
+            <label class="check"><input type="checkbox" value="mpulse:pulse-xhttpsmux:v4:ip:MXHTTPS-MUX (BBR)" checked><span>MXHTTPS-MUX</span></label>
+            <label class="check"><input type="checkbox" value="mpulse:pulse-xhttpmux:v4:ip:MXHTTP-MUX (BBR)"><span>MXHTTP-MUX</span></label>
+            <label class="check"><input type="checkbox" value="mpulse:pulse-tlsmux:v4:ip:MTLS-MUX (BBR)"><span>MTLS-MUX</span></label>
+            <label class="check"><input type="checkbox" value="mpulse:pulse-kcpmux:v4:ip:MKCP-MUX (6-Lane)"><span>MKCP-MUX</span></label>
             <label class="check"><input type="checkbox" value="mpulse:udp-game:v4:ip:MPulse UDP-Game (FEC)"><span>MPulse UDP-Game (FEC)</span></label>
             <label class="check"><input type="checkbox" value="mpulse:tls-mux:v4:ip:MPulse TLS-MUX (Stealth)" checked><span>MPulse TLS-MUX (Stealth)</span></label>
             <label class="check"><input type="checkbox" value="mpulse:pulse-l3:v4:ip:MPulse L3 (8-vIP GRE)" checked><span>MPulse L3 (8-vIP GRE)</span></label>
@@ -27861,7 +27864,7 @@ function syncKernelIPModeOptions(eng) {
 function onTunnelEngineChange() {
   const eng = $('t-engine').value;
   const isBH = (eng === 'backhaul' || eng === 'backhaul_mux');
-  const isMP = (eng === 'mpulse');
+  const isMP = (eng === 'mpulse' || eng === 'mpulse_direct' || eng === 'mpulse_rev' || eng === 'mpulse_mux');
   const isGost = (eng === 'gost');
   const isWat = (eng === 'wattun');
   const isEZ = (eng === 'eztunnel');
@@ -28894,7 +28897,9 @@ async function deployWinner(engine, transport, ipMode, underlay, iranId, forId) 
     const rawEng = String(engine || 'backhaul').toLowerCase();
     const baseTr = String(transport || '').split('@')[0].toLowerCase();
     let uiEng = rawEng, uiTr = baseTr;
-    if (rawEng === 'backhaul' || rawEng === 'backhaul_mux') {
+    if (rawEng === 'mpulse') {
+      uiEng = ['pulse-l3','pulse-mesh','pulse-mtls','mgre','mxlan','mtls'].includes(baseTr) ? 'mpulse_direct' : (['pulse-realitymux','pulse-xhttpsmux','pulse-xhttpmux','pulse-tlsmux','pulse-kcpmux','tcp-mux','tls-mux'].includes(baseTr) ? 'mpulse_mux' : 'mpulse_rev');
+    } else if (rawEng === 'backhaul' || rawEng === 'backhaul_mux') {
       uiEng = 'backhaul';
     } else if (['paqet', 'wireguard', 'vxlan'].includes(rawEng)) {
       uiEng = 'udp_group';
@@ -34713,7 +34718,7 @@ let _teOrigMeta = null;
 function onEditTunnelEngineChange(presetTrans, presetIpMode) {
   const eng = ($('te-engine') && $('te-engine').value) || 'backhaul';
   const isBH = (eng === 'backhaul' || eng === 'backhaul_mux');
-  const isMP = (eng === 'mpulse');
+  const isMP = (eng === 'mpulse' || eng === 'mpulse_direct' || eng === 'mpulse_rev' || eng === 'mpulse_mux');
   const isGost = (eng === 'gost');
   const isWat = (eng === 'wattun');
   const isEZ = (eng === 'eztunnel');
@@ -34725,30 +34730,35 @@ function onEditTunnelEngineChange(presetTrans, presetIpMode) {
 
   if (isMP && $('te-trans')) {
     const cur = presetTrans || $('te-trans').value;
-    if ($('te-trans-lbl')) $('te-trans-lbl').textContent = 'Transport (MPulse Native)';
-    const mpOpts = [
-      ['pulse-reality','REALITY ★ (Reverse Zero-Copy + BBR)'],
-      ['pulse-realitymux','REALITYMUX ★ (Multi-Lane MUX + BBR)'],
-      ['pulse-xhttps','XHTTPS ★ (Reverse Zero-Copy + BBR)'],
-      ['pulse-xhttpsmux','XHTTPSMUX ★ (Multi-Lane MUX + BBR)'],
-      ['pulse-xhttp','XHTTP (Plain Stream Zero-Copy + BBR)'],
-      ['pulse-xhttpmux','XHTTPMUX (Plain Stream MUX + BBR)'],
-      ['pulse-tls','TLS ★ (Reverse Zero-Copy + BBR)'],
-      ['pulse-tlsmux','TLSMUX ★ (Multi-Lane MUX + BBR)'],
-      ['pulse-kcp','KCP ★ (Reverse UDP FEC + BBR)'],
-      ['pulse-kcpmux','KCPMUX ★ (Multi-Lane KCP FEC + BBR)'],
-      ['pulse-udp','UDP (Reverse Gaming UDP + BBR)'],
-      ['pulse-splice','Splice (Raw Zero-Copy + BBR)'],
-      ['hybrid','Hybrid (Gaming UDP+TCP)'],
-      ['udp-game','UDP-Game (FEC + Sliding Window)'],
-      ['tcp-direct','TCP-Direct (1:1 Pool)'],
-      ['tcp-mux','TCP-MUX (Multi-Lane)'],
-      ['tls-mux','TLS-MUX ★ (TLS 1.3 Stealth)'],
-      ['pulse-l3','Pulse-L3 ★ (Kernel GRE · 8 vIPs)'],
-      ['pulse-mesh','Pulse-Mesh ★ (Kernel VXLAN · 8 vIPs)']
-    ];
+    const mpMap = {
+      mpulse_direct: [
+        ['pulse-l3','MGRE (Kernel GRE/IP6GRE · 8 Auto vIPs · BBR)'],
+        ['pulse-mesh','MXLAN (Kernel VXLAN · 8 Auto vIPs · BBR)'],
+        ['pulse-mtls','MTLS (Direct IR→FR TLS 1.3 · Zero-Copy · BBR)']
+      ],
+      mpulse_rev: [
+        ['pulse-reality','MReality (Reverse REALITY · Zero-Copy · BBR)'],
+        ['pulse-xhttps','MXHTTPS (Reverse XHTTPS · Zero-Copy · BBR)'],
+        ['pulse-xhttp','MXHTTP (Reverse XHTTP · Zero-Copy · BBR)'],
+        ['pulse-tls','MTLS-Rev (Reverse TLS 1.3 · Zero-Copy · BBR)'],
+        ['pulse-kcp','MKCP (Reverse UDP FEC · 128-Win · BBR)'],
+        ['hybrid','MHybrid (Reverse Gaming UDP + TCP Pool · BBR)'],
+        ['pulse-splice','MSplice (Reverse Raw Zero-Copy · BBR)']
+      ],
+      mpulse_mux: [
+        ['pulse-realitymux','MReality-MUX (Multi-Lane REALITY · BBR)'],
+        ['pulse-xhttpsmux','MXHTTPS-MUX (Multi-Lane XHTTPS · BBR)'],
+        ['pulse-xhttpmux','MXHTTP-MUX (Multi-Lane XHTTP · BBR)'],
+        ['pulse-tlsmux','MTLS-MUX (Multi-Lane TLS · BBR)'],
+        ['pulse-kcpmux','MKCP-MUX (6-Lane KCP FEC · BBR)'],
+        ['tcp-mux','MTCP-MUX (Multi-Lane TCP · BBR)']
+      ]
+    };
+    const mpOpts = [...(mpMap[eng] || mpMap.mpulse_rev)];
+    if ($('te-trans-lbl')) $('te-trans-lbl').textContent = eng === 'mpulse_direct' ? 'MPulse Direct' : (eng === 'mpulse_mux' ? 'MPulse MUX' : 'MPulse Reverse');
+    if (cur && !mpOpts.some(([v]) => v === cur)) mpOpts.unshift([cur, cur.toUpperCase() + ' (Current)']);
     $('te-trans').innerHTML = mpOpts.map(([v, l]) => `<option value="${v}">${l}</option>`).join('');
-    $('te-trans').value = mpOpts.some(([v]) => v === cur) ? cur : 'hybrid';
+    $('te-trans').value = mpOpts.some(([v]) => v === cur) ? cur : mpOpts[0][0];
   } else if (isGost && $('te-trans')) {
     const cur = presetTrans || $('te-trans').value;
     if ($('te-trans-lbl')) $('te-trans-lbl').textContent = 'Transport (GOST v3)';
@@ -34825,7 +34835,7 @@ function onEditTunnelEngineChange(presetTrans, presetIpMode) {
 function isEditProtoSwitched() {
   if (!_teOrigMeta) return false;
   const selUiEng = ($('te-engine') && $('te-engine').value) || '';
-  const selEng = (selUiEng === 'backhaul_mux') ? 'backhaul' : selUiEng;
+  const selEng = (selUiEng === 'backhaul_mux') ? 'backhaul' : ((selUiEng === 'mpulse_direct' || selUiEng === 'mpulse_rev' || selUiEng === 'mpulse_mux') ? 'mpulse' : selUiEng);
   if (selEng !== _teOrigMeta.engine) return true;
   if (['mpulse', 'backhaul', 'wattun', 'eztunnel', 'gost'].includes(selEng)) {
     const defTr = selEng === 'mpulse' ? 'hybrid' : (selEng === 'eztunnel' ? 'parallax-packet' : (selEng === 'gost' ? 'tls' : 'tcp'));
@@ -34882,7 +34892,8 @@ function openEditTunnelModal(id) {
   const trParts = rawTr.split('@');
   const baseTr = trParts[0] || (normEng === 'eztunnel' ? 'parallax-packet' : (normEng === 'backhaul' || normEng === 'wattun' ? 'tcp' : (normEng === 'gost' ? 'tls' : 'raw')));
   const ipMode = trParts[1] || (rawEng === 'ip6gre' ? '6to6' : 'v4');
-  const uiEng = normEng;
+  const _mpCat = (tr) => (['pulse-l3','pulse-mesh','pulse-mtls','mgre','mxlan','mtls'].includes(tr) ? 'mpulse_direct' : (['pulse-realitymux','pulse-xhttpsmux','pulse-xhttpmux','pulse-tlsmux','pulse-kcpmux','tcp-mux','tls-mux'].includes(tr) ? 'mpulse_mux' : 'mpulse_rev'));
+  const uiEng = (normEng === 'mpulse') ? _mpCat(baseTr) : normEng;
 
   let _origEx = {};
   try { _origEx = t.extra_json ? JSON.parse(t.extra_json) : {}; } catch (e) {}
@@ -35050,7 +35061,7 @@ async function saveEditedTunnel(forceSkipPretest) {
   const id = $('te-id').value;
   const commit_confirmed = !!($('te-commit-conf') && $('te-commit-conf').checked);
   const selUiEng = ($('te-engine') && $('te-engine').value) || (_teOrigMeta ? _teOrigMeta.engine : 'backhaul');
-  const selEng = (selUiEng === 'backhaul_mux') ? 'backhaul' : selUiEng;
+  const selEng = (selUiEng === 'backhaul_mux') ? 'backhaul' : ((selUiEng === 'mpulse_direct' || selUiEng === 'mpulse_rev' || selUiEng === 'mpulse_mux') ? 'mpulse' : selUiEng);
   const isBH = (selEng === 'backhaul');
   const hasCarrierTr = ['mpulse', 'backhaul', 'wattun', 'eztunnel', 'gost'].includes(selEng);
   const isKernel = ['gre','ip6gre','ipip','vxlan','wireguard'].includes(selEng);
@@ -39694,7 +39705,9 @@ window.addEventListener('message', (ev) => {
       <div class="field">
         <label>Protocol / Engine</label>
         <select id="te-engine" onchange="onEditTunnelEngineChange()">
-          <option value="mpulse">MPulse (Native)</option>
+          <option value="mpulse_direct">MPulse Direct (MGRE · MXLAN · MTLS)</option>
+          <option value="mpulse_rev">MPulse Reverse (MReality · MXHTTPS · MKCP)</option>
+          <option value="mpulse_mux">MPulse MUX (MReality-MUX · MXHTTPS-MUX)</option>
           <option value="backhaul">Backhaul</option>
           <option value="eztunnel">EZTunnel</option>
           <option value="paqet">Paqet</option>
@@ -44922,7 +44935,9 @@ function renderM4SmartState(j) {
       <div class="field">
         <label id="m4-nt-lbl-eng">Engine</label>
         <select id="m4-nt-eng" class="m4-bubble-sel" style="width:100% !important;" onchange="onM4TunEngChange()">
-          <option value="mpulse" selected>⚡ MPulse (Native · Auto 8-vIP)</option>
+          <option value="mpulse_direct">MPulse Direct (MGRE · MXLAN · MTLS)</option>
+          <option value="mpulse_rev" selected>MPulse Reverse (MReality · MXHTTPS · MKCP)</option>
+          <option value="mpulse_mux">MPulse MUX (MReality-MUX · MXHTTPS-MUX · MKCP-MUX)</option>
           <option value="backhaul">Backhaul</option>
           <option value="eztunnel">EZTunnel (Parallax / FEC — B3hnamR)</option>
           <option value="rathole">Rathole</option>
@@ -45127,27 +45142,30 @@ function renderM4SmartState(j) {
 <script>
 /* ═════════ MODE 4 — QUICK/PRO NEW TUNNEL + PAIR-PING + S2S COPY + CTRL+K ═════════ */
 const M4_TUN_TRANSPORTS = {
-  // MPulse Native Exclusive Engine (auto 8-vIP in kernel modes)
-  mpulse: [
-    ['pulse-reality',    'REALITY ★ (Reverse Zero-Copy + BBR)'],
-    ['pulse-realitymux', 'REALITYMUX ★ (Multi-Lane MUX + BBR)'],
-    ['pulse-xhttps',     'XHTTPS ★ (Reverse Zero-Copy + BBR)'],
-    ['pulse-xhttpsmux',  'XHTTPSMUX ★ (Multi-Lane MUX + BBR)'],
-    ['pulse-xhttp',      'XHTTP (Plain Stream Zero-Copy + BBR)'],
-    ['pulse-xhttpmux',   'XHTTPMUX (Plain Stream MUX + BBR)'],
-    ['pulse-tls',        'TLS ★ (Reverse Zero-Copy + BBR)'],
-    ['pulse-tlsmux',     'TLSMUX ★ (Multi-Lane MUX + BBR)'],
-    ['pulse-kcp',        'KCP ★ (Reverse UDP FEC + BBR)'],
-    ['pulse-kcpmux',     'KCPMUX ★ (Multi-Lane KCP FEC + BBR)'],
-    ['pulse-udp',        'UDP (Reverse Gaming UDP + BBR)'],
-    ['pulse-splice',     'Splice (Raw Zero-Copy + BBR)'],
-    ['hybrid',           'Hybrid (Gaming UDP + FEC + Direct TCP)'],
-    ['pulse-l3',   'Pulse-L3 ★ (Kernel GRE · Auto 8 vIPs)'],
-    ['pulse-mesh', 'Pulse-Mesh ★ (Kernel VXLAN · Auto 8 vIPs)'],
-    ['tcp-direct', 'TCP-Direct (Pre-Warmed 1:1 Pool)'],
-    ['tcp-mux',    'TCP-MUX (Multi-Lane Parallel TCP)'],
-    ['tls-mux',    'TLS-MUX ★ (TLS 1.3 Stealth + Fallback)'],
-    ['udp-game',   'UDP-Game (Pure Multi-Lane UDP + FEC)']
+  // 1. MPulse Direct (Iran -> Foreign Direct & Auto 8-vIP Kernel)
+  mpulse_direct: [
+    ['pulse-l3',   'MGRE (Kernel GRE/IP6GRE · Auto 8 vIPs · BBR)'],
+    ['pulse-mesh', 'MXLAN (Kernel VXLAN · Auto 8 vIPs · BBR)'],
+    ['pulse-mtls', 'MTLS (Direct IR→FR TLS 1.3 · Zero-Copy · BBR)']
+  ],
+  // 2. MPulse Reverse (Foreign -> Iran Zero-Copy & Gaming + BBR)
+  mpulse_rev: [
+    ['pulse-reality', 'MReality (Reverse REALITY · Zero-Copy · BBR)'],
+    ['pulse-xhttps',  'MXHTTPS (Reverse XHTTPS · Zero-Copy · BBR)'],
+    ['pulse-xhttp',   'MXHTTP (Reverse XHTTP · Zero-Copy · BBR)'],
+    ['pulse-tls',     'MTLS-Rev (Reverse TLS 1.3 · Zero-Copy · BBR)'],
+    ['pulse-kcp',     'MKCP (Reverse UDP FEC · 128-Win · BBR)'],
+    ['hybrid',        'MHybrid (Reverse Gaming UDP + TCP Pool · BBR)'],
+    ['pulse-splice',  'MSplice (Reverse Raw Zero-Copy · BBR)']
+  ],
+  // 3. MPulse MUX (Foreign -> Iran Multi-Lane HoL-Safe + BBR)
+  mpulse_mux: [
+    ['pulse-realitymux', 'MReality-MUX (Multi-Lane REALITY · BBR)'],
+    ['pulse-xhttpsmux',  'MXHTTPS-MUX (Multi-Lane XHTTPS · BBR)'],
+    ['pulse-xhttpmux',   'MXHTTP-MUX (Multi-Lane XHTTP · BBR)'],
+    ['pulse-tlsmux',     'MTLS-MUX (Multi-Lane TLS · BBR)'],
+    ['pulse-kcpmux',     'MKCP-MUX (6-Lane KCP FEC · BBR)'],
+    ['tcp-mux',          'MTCP-MUX (Multi-Lane TCP · BBR)']
   ],
   // Backhaul — Unified Single Menu (7 official core transports only)
   backhaul: [
@@ -45224,9 +45242,11 @@ function resolveM4TunnelSelection() {
   const rawTr = ($('m4-nt-tr') && $('m4-nt-tr').value) || '';
   let apiEng = uiEng;
   let tr = rawTr;
-  if (uiEng === 'backhaul_mux') {
+  if (uiEng === 'mpulse_direct' || uiEng === 'mpulse_rev' || uiEng === 'mpulse_mux') {
+    apiEng = 'mpulse';
+  } else if (uiEng === 'backhaul_mux') {
     apiEng = 'backhaul';
-    if (!tr) tr = 'tlsmux';
+    if (!tr) tr = 'tcpmux';
   } else if (uiEng === 'udp_group') {
     const parts = rawTr.split(':');
     apiEng = parts[0] || 'wireguard';
@@ -45318,7 +45338,9 @@ function m4SyncTunDynamicFields() {
 }
 
 const M4_TUN_DEFAULT_TR = {
-  mpulse: 'pulse-reality',
+  mpulse_direct: 'pulse-l3',
+  mpulse_rev: 'pulse-reality',
+  mpulse_mux: 'pulse-realitymux',
   backhaul: 'tcpmux',
   eztunnel: 'parallax-packet',
   wattun: 'tcp',
@@ -45490,7 +45512,7 @@ async function openM4NewTunModal() {
   const opt = s => `<option value="${s.id}">${esc(s.name)} (${esc(s.host)})</option>`;
   $('m4-nt-iran').innerHTML = (irs.length ? irs : srvs).map(opt).join('') || '<option value="0">—</option>';
   $('m4-nt-for').innerHTML = (frs.length ? frs : srvs).map(opt).join('') || '<option value="0">—</option>';
-  $('m4-nt-eng').value = 'mpulse';
+  $('m4-nt-eng').value = 'mpulse_rev';
   onM4TunEngChange();
   $('m4-nt-ipm').value = 'v4';
   $('m4-nt-name').value = '';
@@ -49210,7 +49232,7 @@ async function testEditedTunnelProtocol() {
     return;
   }
   const selUiEng = ($('te-engine') && $('te-engine').value) || (_teOrigMeta ? _teOrigMeta.engine : 'backhaul');
-  const selEng = (selUiEng === 'backhaul_mux') ? 'backhaul' : selUiEng;
+  const selEng = (selUiEng === 'backhaul_mux') ? 'backhaul' : ((selUiEng === 'mpulse_direct' || selUiEng === 'mpulse_rev' || selUiEng === 'mpulse_mux') ? 'mpulse' : selUiEng);
   const hasCarrierTr = ['mpulse', 'backhaul', 'wattun', 'eztunnel', 'gost'].includes(selEng);
   const defTr = selEng === 'mpulse' ? 'hybrid' : (selEng === 'eztunnel' ? 'parallax-packet' : (selEng === 'gost' ? 'tls' : (selEng === 'paqet' ? 'kcp' : (selEng === 'rathole' ? 'tcp' : 'tcp'))));
   const selTrans = hasCarrierTr ? (($('te-trans') && $('te-trans').value) || defTr) : (selEng === 'paqet' ? 'kcp' : (selEng === 'rathole' ? 'tcp' : 'raw'));
@@ -49412,7 +49434,9 @@ async function cloneTunnel(id) {
   const ipMode = trParts[1] || (rawEng === 'ip6gre' ? 'v6' : 'v4');
 
   let uiEng = rawEng, uiTr = baseTr;
-  if (rawEng === 'backhaul' || rawEng === 'backhaul_mux') {
+  if (rawEng === 'mpulse') {
+    uiEng = ['pulse-l3','pulse-mesh','pulse-mtls','mgre','mxlan','mtls'].includes(baseTr) ? 'mpulse_direct' : (['pulse-realitymux','pulse-xhttpsmux','pulse-xhttpmux','pulse-tlsmux','pulse-kcpmux','tcp-mux','tls-mux'].includes(baseTr) ? 'mpulse_mux' : 'mpulse_rev');
+  } else if (rawEng === 'backhaul' || rawEng === 'backhaul_mux') {
     uiEng = 'backhaul';
   } else if (['paqet', 'wireguard', 'vxlan'].includes(rawEng)) {
     uiEng = 'udp_group';

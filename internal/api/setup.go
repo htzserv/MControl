@@ -1079,8 +1079,12 @@ fi`
 		if eng == "iperf3" || eng == "jq" || eng == "socat" || eng == "curl" || eng == "unzip" {
 			fallbackCmd = fmt.Sprintf(` || (command -v apt-get >/dev/null 2>&1 && DEBIAN_FRONTEND=noninteractive apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq %s) || (command -v dnf >/dev/null 2>&1 && dnf install -y -q %s)`, eng, eng)
 		} else if eng == "mpulse" {
-			mpIR := "https://c107328.parspack.net/c107328/MControl/mpulse/mpulse-linux-" + srvArch
-			fallbackCmd = fmt.Sprintf(` || (MP_T=$(mktemp); trap 'rm -f "$MP_T"' EXIT; curl -fsSL --connect-timeout 8 --max-time 45 %s -o "$MP_T" && mc_elf_arch_ok "$MP_T" && install -m 755 "$MP_T" /usr/local/bin/mpulse)`, sshclient.ShQuote(mpIR))
+			mpBase := "https://c107328.parspack.net/c107328/MControl/mpulse"
+			if irBase != "" {
+				mpBase = irBase + "/mpulse"
+			}
+			mpIR := mpBase + "/mpulse-linux-" + srvArch
+			fallbackCmd = fmt.Sprintf(` || (MP_T=$(mktemp); trap 'rm -f "$MP_T"' EXIT; curl -fsSL --connect-timeout 8 --max-time 45 -H 'Cache-Control: no-cache' %s -o "$MP_T" && mc_elf_arch_ok "$MP_T" && install -m 755 "$MP_T" /usr/local/bin/mpulse.mcnew && mv -f /usr/local/bin/mpulse.mcnew /usr/local/bin/mpulse)`, sshclient.ShQuote(mpIR))
 		} else if eng == "eztunnel" {
 			ezArch := "x86_64"
 			if srvArch == "arm64" {
@@ -1107,6 +1111,29 @@ fi`
 				dlURL := h.masterDistBaseURL(h.createDistToken()) + "/bundle/" + archBundleFile
 				cmd = mcArchSelfHealSh + fmt.Sprintf(`TMPD=$(mktemp -d); trap 'rm -rf "$TMPD"' EXIT; curl -kfsSL --connect-timeout 8 --max-time 60 %s -o "$TMPD/b.tar.gz" && tar -xzf "$TMPD/b.tar.gz" -C "$TMPD" && ( [ -s "$TMPD/bin/%s" ] && mc_elf_arch_ok "$TMPD/bin/%s" && { rm -f /usr/local/bin/%s 2>/dev/null || true; install -m 755 "$TMPD/bin/%s" /usr/local/bin/%s; } )%s && { [ "%s" = "bh" ] && ln -sf /usr/local/bin/bh /usr/local/bin/backhaul || true; echo "%s updated cleanly (%s)."; }`, sshclient.ShQuote(dlURL), eng, eng, eng, eng, eng, fallbackCmd, eng, eng, srvArch)
 			}
+		} else if eng == "mpulse" {
+			mpBase := "https://c107328.parspack.net/c107328/MControl/mpulse"
+			if irBase != "" {
+				mpBase = irBase + "/mpulse"
+			}
+			mpLiveURL := mpBase + "/mpulse-linux-" + srvArch + "?t=" + strconv.FormatInt(time.Now().Unix(), 10)
+			mpDefURL := "https://c107328.parspack.net/c107328/MControl/mpulse/mpulse-linux-" + srvArch + "?t=" + strconv.FormatInt(time.Now().Unix(), 10)
+			dlURL := bundleGH
+			if req.Source == "mirror" && bundleIR != "" {
+				dlURL = bundleIR
+			}
+			canAutoMasterFallback = true
+			cmd = mcArchSelfHealSh + fmt.Sprintf(`TMPD=$(mktemp -d); trap 'rm -rf "$TMPD"' EXIT
+MP_OK=0
+for _u in %s %s; do
+  if curl -fsSL --connect-timeout 8 --max-time 45 -H 'Cache-Control: no-cache' "$_u" -o "$TMPD/mpulse" 2>/dev/null && mc_elf_arch_ok "$TMPD/mpulse"; then
+    install -m 755 "$TMPD/mpulse" /usr/local/bin/mpulse.mcnew && mv -f /usr/local/bin/mpulse.mcnew /usr/local/bin/mpulse && MP_OK=1 && break
+  fi
+done
+if [ "$MP_OK" != "1" ]; then
+  curl -fsSL --connect-timeout 8 --max-time 30 %s -o "$TMPD/b.tar.gz" && tar -xzf "$TMPD/b.tar.gz" -C "$TMPD" && [ -s "$TMPD/bin/mpulse" ] && mc_elf_arch_ok "$TMPD/bin/mpulse" && install -m 755 "$TMPD/bin/mpulse" /usr/local/bin/mpulse.mcnew && mv -f /usr/local/bin/mpulse.mcnew /usr/local/bin/mpulse && MP_OK=1
+fi
+[ "$MP_OK" = "1" ] && { /usr/local/bin/mpulse --version 2>&1 || true; echo "mpulse updated cleanly (%s)."; }`, sshclient.ShQuote(mpLiveURL), sshclient.ShQuote(mpDefURL), sshclient.ShQuote(dlURL), srvArch)
 		} else {
 			dlURL := bundleGH
 			if req.Source == "mirror" {
@@ -1513,6 +1540,43 @@ func (h *Handler) handleCacheDelete(w http.ResponseWriter, r *http.Request) {
 
 
 const defaultManifestGH = "https://github.com/htzserv/MControl/releases/download/bundle-latest/bundle-manifest.json"
+const defaultMPulseMirrorBase = "https://c107328.parspack.net/c107328/MControl/mpulse"
+
+// fetchLiveMPulseVersion reads the live MPulse VERSION directly from ParsPack S3 mirror
+// so MControl immediately detects new MPulse releases (e.g. 1.5.0) even before bundle-latest rebuilds.
+func fetchLiveMPulseVersion(client *http.Client, irBase string) string {
+	var urls []string
+	if b := strings.TrimRight(strings.TrimSpace(irBase), "/"); b != "" {
+		urls = append(urls, b+"/mpulse/VERSION")
+	}
+	defU := defaultMPulseMirrorBase + "/VERSION"
+	if len(urls) == 0 || urls[0] != defU {
+		urls = append(urls, defU)
+	}
+	ts := strconv.FormatInt(time.Now().Unix(), 10)
+	for _, u := range urls {
+		req, err := http.NewRequest("GET", u+"?t="+ts, nil)
+		if err != nil {
+			continue
+		}
+		req.Header.Set("Cache-Control", "no-cache, no-store, max-age=0")
+		req.Header.Set("Pragma", "no-cache")
+		resp, err := client.Do(req)
+		if err != nil {
+			continue
+		}
+		b, rerr := io.ReadAll(io.LimitReader(resp.Body, 128))
+		resp.Body.Close()
+		if resp.StatusCode == http.StatusOK && rerr == nil {
+			v := strings.TrimSpace(string(b))
+			v = strings.TrimPrefix(strings.ToLower(v), "v")
+			if len(v) >= 3 && len(v) <= 24 && v[0] >= '0' && v[0] <= '9' && strings.Contains(v, ".") {
+				return v
+			}
+		}
+	}
+	return ""
+}
 
 // handleBundleManifest returns the auto-synced upstream versions (Backhaul, Xray, Rathole, Paqet, Realm, jq)
 // published in bundle-manifest.json on GitHub / Iran Mirror.
@@ -1548,9 +1612,19 @@ func (h *Handler) handleBundleManifest(w http.ResponseWriter, r *http.Request) {
 		}
 		resp.Body.Close()
 	}
+	liveMPVer := fetchLiveMPulseVersion(client, irBase)
 	if manifest == nil {
-		writeJSON(w, http.StatusOK, map[string]any{"ok": true, "synced": false, "versions": map[string]string{}})
+		vers := map[string]string{}
+		if liveMPVer != "" {
+			vers["mpulse"] = liveMPVer
+		}
+		writeJSON(w, http.StatusOK, map[string]any{"ok": true, "synced": liveMPVer != "", "versions": vers})
 		return
+	}
+	if liveMPVer != "" {
+		if vm, ok := manifest["versions"].(map[string]any); ok {
+			vm["mpulse"] = liveMPVer
+		}
 	}
 	writeJSON(w, http.StatusOK, map[string]any{
 		"ok":         true,
@@ -1688,6 +1762,9 @@ func (h *Handler) fetchManifestVersionsCached(force bool) map[string]string {
 			}
 			break
 		}
+	}
+	if liveMP := fetchLiveMPulseVersion(client, irBase); liveMP != "" {
+		out["mpulse"] = liveMP
 	}
 	if len(out) > 0 {
 		manifestCacheMu.Lock()
@@ -2492,19 +2569,24 @@ if [ ! -s "$SRC" ]; then
   curl -fsSL --connect-timeout 6 --max-time 25 %s -o "$SRC" 2>/dev/null || rm -f "$SRC"
 fi`, sshclient.ShQuote(secU))
 			}
-			if sp.Bin == "mpulse" {
-				mpIR := "https://c107328.parspack.net/c107328/MControl/mpulse/mpulse-linux-" + srvArch
-				if src == "mirror" {
-					fallbackSingle = fmt.Sprintf(`
-if [ ! -s "$SRC" ]; then
-  curl -fsSL --connect-timeout 8 --max-time 45 %s -o "$SRC" 2>/dev/null || rm -f "$SRC"
-fi`, sshclient.ShQuote(mpIR)) + fallbackSingle
-				} else {
-					fallbackSingle += fmt.Sprintf(`
-if [ ! -s "$SRC" ]; then
-  curl -fsSL --connect-timeout 8 --max-time 45 %s -o "$SRC" 2>/dev/null || rm -f "$SRC"
-fi`, sshclient.ShQuote(mpIR))
+			if sp.Bin == "mpulse" && src != "master" {
+				mpBase := defaultMPulseMirrorBase
+				if irBase != "" {
+					mpBase = irBase + "/mpulse"
 				}
+				ts := strconv.FormatInt(time.Now().Unix(), 10)
+				mpPrimary := mpBase + "/mpulse-linux-" + srvArch + "?t=" + ts
+				mpDefault := defaultMPulseMirrorBase + "/mpulse-linux-" + srvArch + "?t=" + ts
+				// Always prefer live MPulse release on ParsPack mirror over a potentially older bundle tarball.
+				fallbackSingle = fmt.Sprintf(`
+MP_LIVE_TMP="${SRC}.live"
+for _mpu in %s %s; do
+  if curl -fsSL --connect-timeout 8 --max-time 45 -H 'Cache-Control: no-cache' "$_mpu" -o "$MP_LIVE_TMP" 2>/dev/null && mc_elf_arch_ok "$MP_LIVE_TMP"; then
+    mv -f "$MP_LIVE_TMP" "$SRC"
+    break
+  fi
+  rm -f "$MP_LIVE_TMP" 2>/dev/null || true
+done`, sshclient.ShQuote(mpPrimary), sshclient.ShQuote(mpDefault)) + fallbackSingle
 			}
 			if sp.Bin == "eztunnel" {
 				ezArch := "x86_64"

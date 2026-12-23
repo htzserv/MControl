@@ -189,6 +189,9 @@ func (h *Handler) handleTGTunnelCallback(token string, chatID, msgID int64, data
 		} else if wiz.Engine == "backhaul_mux" {
 			wiz.Engine = "backhaul"
 			wiz.Transport = tr
+		} else if wiz.Engine == "mpulse_direct" || wiz.Engine == "mpulse_rev" || wiz.Engine == "mpulse_mux" {
+			wiz.Engine = "mpulse"
+			wiz.Transport = tr
 		} else {
 			wiz.Transport = tr
 		}
@@ -637,7 +640,7 @@ func (h *Handler) handleTGEditTunnelPortsText(token string, chatID, userMsgID, m
 	_ = h.store.UpdateTunnelFull(t)
 	iranCmd, forCmd := buildTunnelDeployScripts(t, iranSrv, forSrv, pList, h.panelInstanceID())
 	var rI, rF sshclient.Result
-	if strings.EqualFold(t.Engine, "gost") || (strings.EqualFold(t.Engine, "wattun") && !wattunIsReverse(t)) || (strings.EqualFold(t.Engine, "eztunnel") && eztunnelIsDirect(t)) {
+	if strings.EqualFold(t.Engine, "gost") || (strings.EqualFold(t.Engine, "wattun") && !wattunIsReverse(t)) || (strings.EqualFold(t.Engine, "eztunnel") && eztunnelIsDirect(t)) || (strings.EqualFold(t.Engine, "mpulse") && mpulseIsDirect(t)) {
 		rF = h.runOnServer(forSrv, forCmd, 35*time.Second)
 		rI = h.runOnServer(iranSrv, iranCmd, 35*time.Second)
 	} else {
@@ -775,7 +778,11 @@ func (h *Handler) tgRenderTunnelWizardPage(token string, chatID, msgID int64, wi
 	case "engine":
 		kb := [][]map[string]string{
 			{
-				tgBtn("⚡ MPulse (Native)", "mc:tw:eng:mpulse"),
+				tgBtn("MPulse Direct", "mc:tw:eng:mpulse_direct"),
+				tgBtn("MPulse Reverse", "mc:tw:eng:mpulse_rev"),
+			},
+			{
+				tgBtn("MPulse MUX", "mc:tw:eng:mpulse_mux"),
 				tgBtn("WireGuard", "mc:tw:eng:wireguard"),
 			},
 			{
@@ -822,15 +829,23 @@ func (h *Handler) tgRenderTunnelWizardPage(token string, chatID, msgID int64, wi
 				{tgBtn("WSS", "mc:tw:tr:wss"), tgBtn("UDP-DNS", "mc:tw:tr:udp-dns")},
 				{tgBtn("ICMP", "mc:tw:tr:icmp"), tgBtn("TCP-REV", "mc:tw:tr:tcp-rev")},
 			}
-		case "mpulse":
+		case "mpulse_direct":
 			kb = [][]map[string]string{
-				{tgBtn("REALITY (BBR)", "mc:tw:tr:pulse-reality"), tgBtn("REALITYMUX (BBR)", "mc:tw:tr:pulse-realitymux")},
-				{tgBtn("XHTTPS (BBR)", "mc:tw:tr:pulse-xhttps"), tgBtn("XHTTPSMUX (BBR)", "mc:tw:tr:pulse-xhttpsmux")},
-				{tgBtn("XHTTP (BBR)", "mc:tw:tr:pulse-xhttp"), tgBtn("XHTTPMUX (BBR)", "mc:tw:tr:pulse-xhttpmux")},
-				{tgBtn("TLS (BBR)", "mc:tw:tr:pulse-tls"), tgBtn("TLSMUX (BBR)", "mc:tw:tr:pulse-tlsmux")},
-				{tgBtn("KCP (FEC BBR)", "mc:tw:tr:pulse-kcp"), tgBtn("KCPMUX (FEC BBR)", "mc:tw:tr:pulse-kcpmux")},
-				{tgBtn("Hybrid Gaming", "mc:tw:tr:hybrid"), tgBtn("Pulse-Splice", "mc:tw:tr:pulse-splice")},
-				{tgBtn("Pulse-L3 (8-vIP)", "mc:tw:tr:pulse-l3"), tgBtn("Pulse-Mesh (8-vIP)", "mc:tw:tr:pulse-mesh")},
+				{tgBtn("MGRE (8-vIP Kernel)", "mc:tw:tr:pulse-l3"), tgBtn("MXLAN (8-vIP VXLAN)", "mc:tw:tr:pulse-mesh")},
+				{tgBtn("MTLS (Direct TLS BBR)", "mc:tw:tr:pulse-mtls")},
+			}
+		case "mpulse_rev", "mpulse":
+			kb = [][]map[string]string{
+				{tgBtn("MReality (Zero-Copy BBR)", "mc:tw:tr:pulse-reality"), tgBtn("MXHTTPS (Zero-Copy BBR)", "mc:tw:tr:pulse-xhttps")},
+				{tgBtn("MXHTTP (Zero-Copy BBR)", "mc:tw:tr:pulse-xhttp"), tgBtn("MTLS-Rev (Zero-Copy BBR)", "mc:tw:tr:pulse-tls")},
+				{tgBtn("MKCP (FEC 128-Win)", "mc:tw:tr:pulse-kcp"), tgBtn("MHybrid (Gaming)", "mc:tw:tr:hybrid")},
+				{tgBtn("MSplice (Raw Zero-Copy)", "mc:tw:tr:pulse-splice")},
+			}
+		case "mpulse_mux":
+			kb = [][]map[string]string{
+				{tgBtn("MReality-MUX (BBR)", "mc:tw:tr:pulse-realitymux"), tgBtn("MXHTTPS-MUX (BBR)", "mc:tw:tr:pulse-xhttpsmux")},
+				{tgBtn("MXHTTP-MUX (BBR)", "mc:tw:tr:pulse-xhttpmux"), tgBtn("MTLS-MUX (BBR)", "mc:tw:tr:pulse-tlsmux")},
+				{tgBtn("MKCP-MUX (6-Lane FEC)", "mc:tw:tr:pulse-kcpmux"), tgBtn("MTCP-MUX (BBR)", "mc:tw:tr:tcp-mux")},
 			}
 		case "wireguard":
 			kb = [][]map[string]string{
@@ -1045,7 +1060,7 @@ func (h *Handler) deployTunnelFromTGv2(token string, chatID, msgID int64, wiz *t
 	iranScript, forScript := buildTunnelDeployScripts(tun, iranSrv, forSrv, portList, h.panelInstanceID())
 
 	var rIran, rFor sshclient.Result
-	if strings.EqualFold(tun.Engine, "gost") || (strings.EqualFold(tun.Engine, "wattun") && !wattunIsReverse(tun)) || (strings.EqualFold(tun.Engine, "eztunnel") && eztunnelIsDirect(tun)) {
+	if strings.EqualFold(tun.Engine, "gost") || (strings.EqualFold(tun.Engine, "wattun") && !wattunIsReverse(tun)) || (strings.EqualFold(tun.Engine, "eztunnel") && eztunnelIsDirect(tun)) || (strings.EqualFold(tun.Engine, "mpulse") && mpulseIsDirect(tun)) {
 		rFor = h.runOnServer(forSrv, forScript, 40*time.Second)
 		rIran = h.runOnServer(iranSrv, iranScript, 40*time.Second)
 	} else {
