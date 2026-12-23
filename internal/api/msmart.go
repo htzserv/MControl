@@ -175,7 +175,7 @@ func parseIperfMbps(out string) float64 {
 const deepWipeBenchScript = `for pf in /run/mc_bench_sink.pid /tmp/mc-bench-*/*.pid; do
   [ -f "$pf" ] || continue
   _p=$(cat "$pf" 2>/dev/null | tr -dc '0-9')
-  if [ -n "$_p" ] && [ "$_p" -gt 1 ] && tr '\0' ' ' < "/proc/$_p/cmdline" 2>/dev/null | grep -qiE 'python|bh|backhaul|rathole|gost|wattun|eztunnel|paqet'; then
+  if [ -n "$_p" ] && [ "$_p" -gt 1 ] && tr '\0' ' ' < "/proc/$_p/cmdline" 2>/dev/null | grep -qiE 'python|mpulse|bh|backhaul|rathole|gost|wattun|eztunnel|paqet'; then
     kill -9 "$_p" 2>/dev/null || true
   fi
 done
@@ -1217,6 +1217,11 @@ func (h *Handler) handleBenchmarkStart(w http.ResponseWriter, r *http.Request) {
 	if len(req.Candidates) == 0 {
 		req.Candidates = []BenchCandidate{
 			{Engine: "backhaul", Transport: "tcp", IPMode: "v4", Underlay: "ip", Label: "Backhaul TCP"},
+			{Engine: "mpulse", Transport: "hybrid", IPMode: "v4", Underlay: "ip", Label: "MPulse Hybrid (Gaming)"},
+			{Engine: "mpulse", Transport: "udp-game", IPMode: "v4", Underlay: "ip", Label: "MPulse UDP-Game (FEC)"},
+			{Engine: "mpulse", Transport: "tls-mux", IPMode: "v4", Underlay: "ip", Label: "MPulse TLS-MUX (Stealth)"},
+			{Engine: "mpulse", Transport: "pulse-l3", IPMode: "v4", Underlay: "ip", Label: "MPulse L3 (8-vIP GRE)"},
+			{Engine: "mpulse", Transport: "pulse-mesh", IPMode: "v4", Underlay: "ip", Label: "MPulse Mesh (8-vIP VXLAN)"},
 			{Engine: "backhaul", Transport: "tls", IPMode: "v4", Underlay: "ip", Label: "Backhaul TLS (uTLS)"},
 			{Engine: "backhaul", Transport: "xhttps", IPMode: "v4", Underlay: "ip", Label: "Backhaul XHTTPS (H2)"},
 			{Engine: "backhaul", Transport: "obfs", IPMode: "v4", Underlay: "ip", Label: "Backhaul OBFS"},
@@ -1238,7 +1243,6 @@ func (h *Handler) handleBenchmarkStart(w http.ResponseWriter, r *http.Request) {
 			{Engine: "eztunnel", Transport: "parallax", IPMode: "v4", Underlay: "ip", Label: "EZTunnel Parallax Stream"},
 			{Engine: "eztunnel", Transport: "parallax-packet", IPMode: "v4", Underlay: "ip", Label: "EZTunnel Parallax+FEC"},
 			{Engine: "eztunnel", Transport: "srtp", IPMode: "v4", Underlay: "ip", Label: "EZTunnel SRTP"},
-			{Engine: "gre", Transport: "raw", IPMode: "v4", Underlay: "ip", Label: "GRE 4-to-4"},
 			{Engine: "wireguard", Transport: "raw", IPMode: "v4", Underlay: "ip", Label: "WireGuard"},
 		}
 	}
@@ -1546,7 +1550,7 @@ func (h *Handler) runBenchmarkJob(iran, foreign *db.Server, profile string, fixe
 		teardownCand := fmt.Sprintf(`for _pf in %[1]s/sink.pid %[1]s/tun.pid; do
   if [ -f "$_pf" ]; then
     _p=$(cat "$_pf" 2>/dev/null | tr -dc '0-9')
-    if [ -n "$_p" ] && [ "$_p" -gt 1 ] && tr '\0' ' ' < "/proc/$_p/cmdline" 2>/dev/null | grep -qiE 'python|bh|backhaul|rathole|gost|wattun|eztunnel|paqet'; then
+    if [ -n "$_p" ] && [ "$_p" -gt 1 ] && tr '\0' ' ' < "/proc/$_p/cmdline" 2>/dev/null | grep -qiE 'python|mpulse|bh|backhaul|rathole|gost|wattun|eztunnel|paqet'; then
       kill -9 "$_p" 2>/dev/null || true
     fi
   fi
@@ -1637,7 +1641,7 @@ echo "SINK_ERR=$(tail -n 2 %[1]s/sink.log 2>/dev/null | tr '\n' ' ')"
 				if rF.Err == nil {
 					rI = h.runOnServer(iran, benchBasePrep+fwOpen+iranDeploy, 35*time.Second)
 				}
-			} else if c.Engine == "wattun" || c.Engine == "eztunnel" {
+			} else if c.Engine == "wattun" || c.Engine == "eztunnel" || c.Engine == "mpulse" {
 				rI = h.runOnServer(iran, benchBasePrep+fwOpen+iranDeploy, 35*time.Second)
 				if rI.Err == nil {
 					rF = h.runOnServer(foreign, benchBasePrep+fwOpen+forDeploy, 35*time.Second)

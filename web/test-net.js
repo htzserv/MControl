@@ -2316,17 +2316,16 @@ function syncTunnelModalTr() {
   if (!sel) return;
   const cur = sel.getAttribute('data-cur') || sel.value || '';
   const optsMap = {
+    mpulse: ['hybrid', 'udp-game', 'tcp-direct', 'tcp-mux', 'tls-mux', 'pulse-l3', 'pulse-mesh'],
     backhaul: ['failover', 'grpcmux', 'kcpmux', 'obfsmux', 'quicmux', 'realitymux', 'tcp', 'tcpmux', 'tls', 'tlsmux', 'wsmux', 'wssmux', 'xhttpsmux'],
     eztunnel: ['dtls', 'fec-raw', 'parallax', 'parallax-packet', 'srtp'],
-    gre: ['raw'], ip6gre: ['raw'], ipip: ['raw'],
     paqet: ['kcp'],
     rathole: ['noise', 'tcp', 'tls', 'udp', 'websocket', 'wss'],
-    vxlan: ['raw'],
     wattun: ['grpc', 'h2', 'icmp', 'icmp+tcp', 'ptcp', 'spray', 'tcp', 'tcp-rev', 'tls', 'tls-rev', 'udp', 'udp-dns', 'udp-hop', 'ws', 'wss', 'wss-rev'],
     wireguard: ['raw']
   };
   const arr = optsMap[eng] || ['tcp'];
-  const defTr = { backhaul: 'realitymux', eztunnel: 'parallax-packet', wattun: 'tcp', rathole: 'tcp', paqet: 'kcp' }[eng] || arr[0];
+  const defTr = { mpulse: 'hybrid', backhaul: 'realitymux', eztunnel: 'parallax-packet', wattun: 'tcp', rathole: 'tcp', paqet: 'kcp' }[eng] || arr[0];
   const pick = arr.includes(cur) ? cur : defTr;
   sel.innerHTML = arr.map(tr => `<option value="${tr}" ${tr === pick ? 'selected' : ''}>${tr}</option>`).join('');
   sel.removeAttribute('data-cur');

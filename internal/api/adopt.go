@@ -439,6 +439,8 @@ func parseMControlScan(out string, srv *db.Server) []DetectedMCTunnel {
 				dt.Engine = "rathole"
 			case strings.Contains(lowSvc, "wattun"):
 				dt.Engine = "wattun"
+			case strings.Contains(lowSvc, "mpulse"):
+				dt.Engine = "mpulse"
 			case strings.Contains(lowSvc, "eztunnel"):
 				dt.Engine = "eztunnel"
 			case strings.Contains(lowSvc, "gost"):
@@ -447,6 +449,8 @@ func parseMControlScan(out string, srv *db.Server) []DetectedMCTunnel {
 				dt.Engine = "paqet"
 			case strings.Contains(lowSvc, "backhaul") || strings.Contains(lowSvc, "/bh ") || strings.Contains(lowSvc, "bh -c"):
 				dt.Engine = "backhaul"
+			case ru.CfgExt == "json" && strings.Contains(ru.CfgBody, `"transport"`) && (strings.Contains(ru.CfgBody, `"hybrid"`) || strings.Contains(ru.CfgBody, `"pulse-l3"`) || strings.Contains(ru.CfgBody, `"pulse-mesh"`) || strings.Contains(ru.CfgBody, `"udp-game"`)):
+				dt.Engine = "mpulse"
 			case ru.CfgExt == "json" && (strings.Contains(ru.CfgBody, `"tunnel_key"`) || strings.Contains(ru.CfgBody, `"listeners"`) || strings.Contains(ru.CfgBody, `"paths"`)):
 				dt.Engine = "eztunnel"
 			case ru.CfgExt == "yml" || (ru.CfgExt == "yaml" && strings.Contains(ru.CfgBody, "carrier:") && strings.Contains(ru.CfgBody, "mode:")):
@@ -648,6 +652,48 @@ func parseMControlScan(out string, srv *db.Server) []DetectedMCTunnel {
 			dt.Ports = formatPortSet(portSet)
 
 		case "json":
+			if strings.Contains(ru.CfgBody, `"side"`) && strings.Contains(ru.CfgBody, `"transport"`) && !strings.Contains(ru.CfgBody, `"tunnel_key"`) {
+				dt.Engine = "mpulse"
+				portSet := map[int]bool{}
+				var mp struct {
+					Transport  string `json:"transport"`
+					ListenAddr string `json:"listen_addr"`
+					RemoteAddr string `json:"remote_addr"`
+					Token      string `json:"token"`
+					Ports      []int  `json:"ports"`
+				}
+				if json.Unmarshal([]byte(ru.CfgBody), &mp) == nil {
+					if mp.Transport != "" {
+						dt.Transport = mp.Transport
+					}
+					if mp.Token != "" {
+						dt.Token = mp.Token
+					}
+					for _, p := range mp.Ports {
+						if p > 0 && p <= 65535 {
+							portSet[p] = true
+						}
+					}
+					if hStr, pStr, err := net.SplitHostPort(mp.ListenAddr); err == nil {
+						_ = hStr
+						if p, perr := strconv.Atoi(pStr); perr == nil && p > 0 {
+							dt.TunnelPort = p
+						}
+					}
+					if hStr, pStr, err := net.SplitHostPort(mp.RemoteAddr); err == nil {
+						if isUsableRemoteIP(hStr) && !hostMatches(hStr, srv) && dt.PeerHost == "" {
+							dt.PeerHost = hStr
+						}
+						if p, perr := strconv.Atoi(pStr); perr == nil && p > 0 && dt.TunnelPort == 0 {
+							dt.TunnelPort = p
+						}
+					} else if isUsableRemoteIP(mp.RemoteAddr) && !hostMatches(mp.RemoteAddr, srv) && dt.PeerHost == "" {
+						dt.PeerHost = mp.RemoteAddr
+					}
+				}
+				dt.Ports = formatPortSet(portSet)
+				break
+			}
 			dt.Engine = "eztunnel"
 			dt.Transport = "parallax-packet"
 			type ezMapItem struct {

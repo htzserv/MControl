@@ -84,6 +84,7 @@ jobs:
           MC_SHA: ${{ steps.ver.outputs.short_sha }}
           MC_MODE: ${{ steps.ver.outputs.mode }}
           MLICENSE_SEALED_BUNDLE: ${{ secrets.MLICENSE_SEALED_BUNDLE }}
+          MPULSE_GUARD_KEY: ${{ secrets.MPULSE_GUARD_KEY }}
         run: |
           set -euo pipefail
           mkdir -p dist
@@ -91,6 +92,12 @@ jobs:
           if [ -n "${MLICENSE_SEALED_BUNDLE:-}" ]; then
             MC_LDFLAGS="${MC_LDFLAGS} -X github.com/htzserv/MControl/internal/license.DefaultSealedEndpoint=${MLICENSE_SEALED_BUNDLE}"
             echo "Injected stealth MLicense sealed endpoint into MControl binaries."
+          fi
+          if [ -n "${MPULSE_GUARD_KEY:-}" ]; then
+            MC_LDFLAGS="${MC_LDFLAGS} -X github.com/htzserv/MControl/internal/api.MPulseGuardSeed=${MPULSE_GUARD_KEY}"
+            echo "Injected exclusive MPulse Guard key into MControl binaries."
+          else
+            echo "::warning::MPULSE_GUARD_KEY secret is empty in MControl; MPulse configs will be unsigned."
           fi
           CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -ldflags="${MC_LDFLAGS}" -o dist/mcontrol-linux-amd64 . &
           p1=$!

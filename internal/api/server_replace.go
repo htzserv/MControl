@@ -212,7 +212,7 @@ func (h *Handler) handleServerReplaceLiveStart(w http.ResponseWriter, r *http.Re
 				if !req.DeleteTunnels || req.RebuildTunnels {
 					engLow := strings.ToLower(strings.TrimSpace(tu.Engine))
 					switch engLow {
-					case "backhaul", "rathole", "gost", "paqet", "wattun", "eztunnel":
+					case "mpulse", "backhaul", "rathole", "gost", "paqet", "wattun", "eztunnel":
 						if !neededEngSet[engLow] {
 							neededEngSet[engLow] = true
 							neededEngines = append(neededEngines, engLow)
@@ -860,7 +860,7 @@ func (h *Handler) executeServerReplaceLiveJob(
 					if resFor.Err == nil {
 						resIran = h.runOnServer(iranSrv, iranCmd, 60*time.Second)
 					}
-				} else if tu.Engine == "rathole" || tu.Engine == "backhaul" || (tu.Engine == "wattun" && wattunIsReverse(&tu)) || (tu.Engine == "eztunnel" && !eztunnelIsDirect(&tu)) {
+				} else if tu.Engine == "mpulse" || tu.Engine == "rathole" || tu.Engine == "backhaul" || (tu.Engine == "wattun" && wattunIsReverse(&tu)) || (tu.Engine == "eztunnel" && !eztunnelIsDirect(&tu)) {
 					resIran = h.runOnServer(iranSrv, iranCmd, 60*time.Second)
 					if resIran.Err == nil {
 						resFor = h.runOnServer(forSrv, forCmd, 60*time.Second)

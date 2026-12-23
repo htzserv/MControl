@@ -257,6 +257,8 @@ func (h *Handler) handleUpdateTunnel(w http.ResponseWriter, r *http.Request) {
 				baseTr = "tls"
 			} else if tun.Engine == "wattun" {
 				baseTr = "tcp"
+			} else if tun.Engine == "mpulse" {
+				baseTr = "hybrid"
 			} else if tun.Engine == "eztunnel" {
 				baseTr = "parallax-packet"
 			} else {
@@ -405,7 +407,7 @@ func (h *Handler) handleUpdateTunnel(w http.ResponseWriter, r *http.Request) {
 					}
 				}
 			}
-			if tun.TunnelPort > 0 && ex.TunnelPort == tun.TunnelPort && (tun.Engine == "backhaul" || tun.Engine == "rathole" || tun.Engine == "paqet" || tun.Engine == "gost" || tun.Engine == "wattun" || tun.Engine == "eztunnel" || tun.Engine == "vxlan" || tun.Engine == "wireguard") {
+			if tun.TunnelPort > 0 && ex.TunnelPort == tun.TunnelPort && (tun.Engine == "mpulse" || tun.Engine == "backhaul" || tun.Engine == "rathole" || tun.Engine == "paqet" || tun.Engine == "gost" || tun.Engine == "wattun" || tun.Engine == "eztunnel" || tun.Engine == "vxlan" || tun.Engine == "wireguard") {
 				confs = append(confs, fmt.Sprintf("control port %d (active tunnel %q)", tun.TunnelPort, ex.Name))
 			}
 		}
@@ -436,7 +438,7 @@ func (h *Handler) handleUpdateTunnel(w http.ResponseWriter, r *http.Request) {
 			liveCheckPorts = append(liveCheckPorts, p)
 		}
 	}
-	if tun.TunnelPort > 0 && !selfOwned[tun.TunnelPort] && (tun.Engine == "backhaul" || tun.Engine == "rathole" || tun.Engine == "paqet" || tun.Engine == "gost" || tun.Engine == "wattun" || tun.Engine == "eztunnel" || tun.Engine == "vxlan" || tun.Engine == "wireguard") {
+	if tun.TunnelPort > 0 && !selfOwned[tun.TunnelPort] && (tun.Engine == "mpulse" || tun.Engine == "backhaul" || tun.Engine == "rathole" || tun.Engine == "paqet" || tun.Engine == "gost" || tun.Engine == "wattun" || tun.Engine == "eztunnel" || tun.Engine == "vxlan" || tun.Engine == "wireguard") {
 		liveCheckPorts = append(liveCheckPorts, tun.TunnelPort)
 	}
 	if len(liveCheckPorts) > 0 {
@@ -504,7 +506,7 @@ func (h *Handler) handleUpdateTunnel(w http.ResponseWriter, r *http.Request) {
 		if rFor.Err == nil {
 			rIran = h.runOnServer(iranSrv, iranCmd, 45*time.Second)
 		}
-	} else if tun.Engine == "rathole" || tun.Engine == "backhaul" || (tun.Engine == "wattun" && wattunIsReverse(tun)) || (tun.Engine == "eztunnel" && !eztunnelIsDirect(tun)) {
+	} else if tun.Engine == "mpulse" || tun.Engine == "rathole" || tun.Engine == "backhaul" || (tun.Engine == "wattun" && wattunIsReverse(tun)) || (tun.Engine == "eztunnel" && !eztunnelIsDirect(tun)) {
 		rIran = h.runOnServer(iranSrv, iranCmd, 45*time.Second)
 		if rIran.Err == nil {
 			rFor = h.runOnServer(forSrv, forCmd, 45*time.Second)
@@ -600,7 +602,7 @@ func storePendingTunRollback(tok string, prev, applied db.Tunnel, h *Handler) {
 					if rF.Err == nil {
 						_ = h.runOnServer(irS, ic, 45*time.Second)
 					}
-				} else if saved.Engine == "rathole" || saved.Engine == "backhaul" || (saved.Engine == "wattun" && wattunIsReverse(&saved)) || (saved.Engine == "eztunnel" && !eztunnelIsDirect(&saved)) {
+				} else if saved.Engine == "mpulse" || saved.Engine == "rathole" || saved.Engine == "backhaul" || (saved.Engine == "wattun" && wattunIsReverse(&saved)) || (saved.Engine == "eztunnel" && !eztunnelIsDirect(&saved)) {
 					rI := h.runOnServer(irS, ic, 45*time.Second)
 					if rI.Err == nil {
 						_ = h.runOnServer(frS, fc, 45*time.Second)

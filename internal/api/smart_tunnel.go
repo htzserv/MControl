@@ -617,6 +617,8 @@ func (h *Handler) runSmartTunnelJob(iran, foreign *db.Server, customName, normPo
 					tr = "tls"
 				} else if eng == "wattun" {
 					tr = "tcp"
+				} else if eng == "mpulse" {
+					tr = "hybrid"
 				} else if eng == "eztunnel" {
 					tr = "parallax-packet"
 				} else {
@@ -631,14 +633,14 @@ func (h *Handler) runSmartTunnelJob(iran, foreign *db.Server, customName, normPo
 	}
 
 	if len(cands) == 0 {
-		// Auto mode: ALWAYS GRE 4 + GRE 6 + (testCount - 2) random compatible transports
-		gre6Cand := BenchCandidate{Engine: "gre", Transport: "raw", IPMode: "6to4", Underlay: "ip", Label: "GRE 6 (6to4)"}
+		// Auto mode: ALWAYS MPulse L3 (v4) + MPulse L3 (v6/mesh) + (testCount - 2) compatible transports
+		mpAlt := BenchCandidate{Engine: "mpulse", Transport: "pulse-mesh", IPMode: "v4", Underlay: "ip", Label: "MPulse Mesh (8-vIP VXLAN)"}
 		if hasIrV6 && hasFrV6 {
-			gre6Cand = BenchCandidate{Engine: "ip6gre", Transport: "raw", IPMode: "v6", Underlay: "ip", Label: "GRE 6 (IPv6)"}
+			mpAlt = BenchCandidate{Engine: "mpulse", Transport: "pulse-l3", IPMode: "v6", Underlay: "ip", Label: "MPulse L3 (IPv6 8-vIP)"}
 		}
 		cands = []BenchCandidate{
-			{Engine: "gre", Transport: "raw", IPMode: "v4", Underlay: "ip", Label: "GRE 4 (IPv4)"},
-			gre6Cand,
+			{Engine: "mpulse", Transport: "pulse-l3", IPMode: "v4", Underlay: "ip", Label: "MPulse L3 (IPv4 8-vIP)"},
+			mpAlt,
 		}
 
 		// Modern Anti-DPI Backhaul transports (guaranteed priority when both servers have matching v0.9+/v1.x bh)
@@ -651,6 +653,14 @@ func (h *Handler) runSmartTunnelJob(iran, foreign *db.Server, customName, normPo
 				BenchCandidate{Engine: "backhaul", Transport: "wssmux", IPMode: stack, Underlay: "ip", Label: "Backhaul WSSMUX (" + stackTag + ")"},
 				BenchCandidate{Engine: "backhaul", Transport: "tls", IPMode: stack, Underlay: "ip", Label: "Backhaul TLS (" + stackTag + ")"},
 			)
+		}
+		if strings.Contains(strings.ToLower(iran.InstalledTools), "mpulse") &&
+			strings.Contains(strings.ToLower(foreign.InstalledTools), "mpulse") {
+			antiDPIPool = append([]BenchCandidate{
+				{Engine: "mpulse", Transport: "hybrid", IPMode: stack, Underlay: "ip", Label: "MPulse Hybrid Gaming (" + stackTag + ")"},
+				{Engine: "mpulse", Transport: "tls-mux", IPMode: stack, Underlay: "ip", Label: "MPulse TLS-MUX Stealth (" + stackTag + ")"},
+				{Engine: "mpulse", Transport: "udp-game", IPMode: stack, Underlay: "ip", Label: "MPulse UDP-Game FEC (" + stackTag + ")"},
+			}, antiDPIPool...)
 		}
 		// Universal Backhaul transports (work across ALL bh versions)
 		userspacePool := []BenchCandidate{
@@ -828,7 +838,7 @@ func (h *Handler) runSmartTunnelJob(iran, foreign *db.Server, customName, normPo
 		teardownCand := fmt.Sprintf(`for _pf in %[1]s/sink.pid %[1]s/tun.pid; do
   if [ -f "$_pf" ]; then
     _p=$(cat "$_pf" 2>/dev/null | tr -dc '0-9')
-    if [ -n "$_p" ] && [ "$_p" -gt 1 ] && tr '\0' ' ' < "/proc/$_p/cmdline" 2>/dev/null | grep -qiE 'python|bh|backhaul|rathole|gost|wattun|eztunnel|paqet'; then
+    if [ -n "$_p" ] && [ "$_p" -gt 1 ] && tr '\0' ' ' < "/proc/$_p/cmdline" 2>/dev/null | grep -qiE 'python|mpulse|bh|backhaul|rathole|gost|wattun|eztunnel|paqet'; then
       kill -9 "$_p" 2>/dev/null || true
     fi
   fi
@@ -912,7 +922,7 @@ echo "SINK_OK"`, dir, benchSinkPy, candDataPort, cliLabel)
 				if rF.Err == nil {
 					rI = h.runOnServer(iran, benchBasePrep+fwOpen+iranDeploy, 25*time.Second)
 				}
-			} else if c.Engine == "wattun" || c.Engine == "eztunnel" {
+			} else if c.Engine == "wattun" || c.Engine == "eztunnel" || c.Engine == "mpulse" {
 				rI = h.runOnServer(iran, benchBasePrep+fwOpen+iranDeploy, 25*time.Second)
 				if rI.Err == nil {
 					rF = h.runOnServer(foreign, benchBasePrep+fwOpen+forDeploy, 25*time.Second)
@@ -1169,7 +1179,7 @@ fi`, dir), 5*time.Second)
 		if resFor.Err == nil {
 			resIran = h.runOnServer(iran, iranCmd, 45*time.Second)
 		}
-	} else if tun.Engine == "rathole" || tun.Engine == "backhaul" || (tun.Engine == "wattun" && wattunIsReverse(tun)) || (tun.Engine == "eztunnel" && !eztunnelIsDirect(tun)) {
+	} else if tun.Engine == "mpulse" || tun.Engine == "rathole" || tun.Engine == "backhaul" || (tun.Engine == "wattun" && wattunIsReverse(tun)) || (tun.Engine == "eztunnel" && !eztunnelIsDirect(tun)) {
 		resIran = h.runOnServer(iran, iranCmd, 45*time.Second)
 		if resIran.Err == nil {
 			resFor = h.runOnServer(foreign, forCmd, 45*time.Second)
@@ -1801,7 +1811,7 @@ func (h *Handler) handleMSmartSingleTest(w http.ResponseWriter, r *http.Request)
 		eng = "backhaul"
 	}
 	switch eng {
-	case "backhaul", "rathole", "paqet", "gost", "wattun", "eztunnel", "gre", "ip6gre", "vxlan", "wireguard":
+	case "mpulse", "backhaul", "rathole", "paqet", "gost", "wattun", "eztunnel", "gre", "ip6gre", "vxlan", "wireguard":
 	default:
 		fail(w, http.StatusBadRequest, "unsupported engine: "+eng)
 		return
@@ -1847,14 +1857,14 @@ func (h *Handler) handleMSmartSingleTest(w http.ResponseWriter, r *http.Request)
 	isKernelCand := eng == "gre" || eng == "ip6gre" || eng == "ipip" || eng == "vxlan" || eng == "wireguard"
 	isEphemDirect := eng == "backhaul" || eng == "rathole"
 	isRawUDP := eng == "backhaul" && trans == "udp"
-	isUDPCarrier := isRawUDP || trans == "kcp" || trans == "kcpmux" || trans == "quic" || trans == "quicmux" || eng == "paqet" || (eng == "eztunnel" && eztunnelIsUDPBased(trans))
+	isUDPCarrier := isRawUDP || trans == "kcp" || trans == "kcpmux" || trans == "quic" || trans == "quicmux" || eng == "paqet" || (eng == "eztunnel" && eztunnelIsUDPBased(trans)) || (eng == "mpulse" && normalizeMPulseTransport(trans).UDPBased)
 	isTLSBased := trans == "tls" || trans == "tlsmux" || trans == "ws" || trans == "wsmux" || trans == "wss" || trans == "wssmux" ||
 		trans == "xhttps" || trans == "xhttpsmux" || trans == "reality" || trans == "realitymux" ||
 		trans == "grpc" || trans == "quic" || trans == "quicmux" || trans == "failover" ||
 		trans == "mwss" || trans == "mtls"
 
 	label := strings.ToUpper(eng)
-	if isEphemDirect || eng == "paqet" || eng == "gost" || eng == "wattun" || eng == "eztunnel" {
+	if isEphemDirect || eng == "paqet" || eng == "gost" || eng == "wattun" || eng == "eztunnel" || eng == "mpulse" {
 		label += " " + strings.ToUpper(trans)
 	}
 	label += " (" + strings.ToUpper(ipMode) + ")"
@@ -1994,7 +2004,7 @@ func (h *Handler) handleMSmartSingleTest(w http.ResponseWriter, r *http.Request)
 	teardownCand := fmt.Sprintf(`for _pf in %[1]s/sink.pid %[1]s/tun.pid; do
   if [ -f "$_pf" ]; then
     _p=$(cat "$_pf" 2>/dev/null | tr -dc '0-9')
-    if [ -n "$_p" ] && [ "$_p" -gt 1 ] && tr '\0' ' ' < "/proc/$_p/cmdline" 2>/dev/null | grep -qiE 'python|bh|backhaul|rathole|gost|wattun|eztunnel|paqet'; then
+    if [ -n "$_p" ] && [ "$_p" -gt 1 ] && tr '\0' ' ' < "/proc/$_p/cmdline" 2>/dev/null | grep -qiE 'python|mpulse|bh|backhaul|rathole|gost|wattun|eztunnel|paqet'; then
       kill -9 "$_p" 2>/dev/null || true
     fi
   fi
@@ -2082,7 +2092,7 @@ echo "SINK_OK"`, dir, benchSinkPy, candDataPort, cliLabel)
 			if rF.Err == nil {
 				rI = h.runOnServer(iran, benchBasePrep+fwOpen+iranDeploy, 25*time.Second)
 			}
-		} else if eng == "wattun" || eng == "eztunnel" {
+		} else if eng == "wattun" || eng == "eztunnel" || eng == "mpulse" {
 			rI = h.runOnServer(iran, benchBasePrep+fwOpen+iranDeploy, 25*time.Second)
 			if rI.Err == nil {
 				rF = h.runOnServer(foreign, benchBasePrep+fwOpen+forDeploy, 25*time.Second)
@@ -2226,7 +2236,7 @@ fi`, dir), 5*time.Second)
 			if len(errParts) > 0 {
 				errMsg = strings.Join(errParts, " | ")
 			}
-		} else if eng == "gost" || eng == "wattun" || eng == "eztunnel" {
+		} else if eng == "gost" || eng == "wattun" || eng == "eztunnel" || eng == "mpulse" {
 			uName := fmt.Sprintf("mcontrol-tun-%d.service", ephemID)
 			jIr := h.runOnServer(iran, fmt.Sprintf("journalctl -u %s -n 6 --no-pager -o cat 2>/dev/null || true", uName), 4*time.Second)
 			jFr := h.runOnServer(foreign, fmt.Sprintf("journalctl -u %s -n 6 --no-pager -o cat 2>/dev/null || true", uName), 4*time.Second)
@@ -2343,7 +2353,7 @@ func (h *Handler) quickProbeMSmartCandidate(iran, foreign *db.Server, cand Bench
 	teardownCand := fmt.Sprintf(`for _pf in %[1]s/sink.pid %[1]s/tun.pid; do
   if [ -f "$_pf" ]; then
     _p=$(cat "$_pf" 2>/dev/null | tr -dc '0-9')
-    if [ -n "$_p" ] && [ "$_p" -gt 1 ] && tr '\0' ' ' < "/proc/$_p/cmdline" 2>/dev/null | grep -qiE 'python|bh|backhaul|rathole|gost|wattun|eztunnel|paqet'; then
+    if [ -n "$_p" ] && [ "$_p" -gt 1 ] && tr '\0' ' ' < "/proc/$_p/cmdline" 2>/dev/null | grep -qiE 'python|mpulse|bh|backhaul|rathole|gost|wattun|eztunnel|paqet'; then
       kill -9 "$_p" 2>/dev/null || true
     fi
   fi
@@ -2422,7 +2432,7 @@ echo "SINK_OK"`, dir, benchSinkPy, candDataPort)
 			if rF.Err == nil {
 				rI = h.runOnServer(iran, benchBasePrep+fwOpen+iranDeploy, 22*time.Second)
 			}
-		} else if eng == "wattun" || eng == "eztunnel" {
+		} else if eng == "wattun" || eng == "eztunnel" || eng == "mpulse" {
 			rI = h.runOnServer(iran, benchBasePrep+fwOpen+iranDeploy, 22*time.Second)
 			if rI.Err == nil {
 				rF = h.runOnServer(foreign, benchBasePrep+fwOpen+forDeploy, 22*time.Second)

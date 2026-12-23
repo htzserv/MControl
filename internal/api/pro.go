@@ -97,7 +97,7 @@ func (h *Handler) handleReplaceServer(w http.ResponseWriter, r *http.Request) {
 					if r2.Err == nil {
 						r1 = h.runOnServer(irS, irCmd, 45*time.Second)
 					}
-				} else if tun.Engine == "rathole" || tun.Engine == "backhaul" || (tun.Engine == "wattun" && wattunIsReverse(tun)) || (tun.Engine == "eztunnel" && !eztunnelIsDirect(tun)) {
+				} else if tun.Engine == "mpulse" || tun.Engine == "rathole" || tun.Engine == "backhaul" || (tun.Engine == "wattun" && wattunIsReverse(tun)) || (tun.Engine == "eztunnel" && !eztunnelIsDirect(tun)) {
 					r1 = h.runOnServer(irS, irCmd, 45*time.Second)
 					if r1.Err == nil {
 						r2 = h.runOnServer(frS, frCmd, 45*time.Second)

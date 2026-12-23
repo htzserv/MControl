@@ -1,0 +1,368 @@
+package api
+
+import (
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
+	"fmt"
+	"net"
+	"strconv"
+	"strings"
+	"sync"
+
+	"github.com/htzserv/MControl/internal/db"
+	"golang.org/x/crypto/blake2s"
+)
+
+// MPulse (https://github.com/htzserv/MPulse) integration.
+//
+// MPulse is MControl's native, exclusive tunnel engine: flat gaming ping, burst-loss recovery
+// (Reed-Solomon FEC + Shadow Copy), TLS 1.3 stealth carrier, and a Linux kernel L3 / Mesh data plane
+// with 8 deterministic /30 virtual IPs (replacing the legacy GRE / IP6GRE / IPIP / VXLAN modes).
+//
+// Production MPulse binaries are compiled with an exclusive guard key (MPULSE_GUARD_KEY) and refuse
+// to start without a launch signature computed by MControl. The same secret must be injected into
+// MControl at build time:
+//
+//	-X github.com/htzserv/MControl/internal/api.MPulseGuardSeed=<MPULSE_GUARD_KEY>
+
+// MPulseGuardSeed is injected via -ldflags at release time (GitHub secret MPULSE_GUARD_KEY).
+var MPulseGuardSeed = ""
+
+var (
+	mpulsePanelMu sync.RWMutex
+	mpulsePanelID string
+)
+
+// rememberMPulsePanelID caches the panel instance ID so deploy paths that do not carry it still sign configs.
+func rememberMPulsePanelID(pid string) {
+	pid = strings.TrimSpace(pid)
+	if pid == "" {
+		return
+	}
+	mpulsePanelMu.Lock()
+	mpulsePanelID = pid
+	mpulsePanelMu.Unlock()
+}
+
+func cachedMPulsePanelID() string {
+	mpulsePanelMu.RLock()
+	defer mpulsePanelMu.RUnlock()
+	return mpulsePanelID
+}
+
+// mpulseTransportSpec describes a normalized MPulse transport.
+type mpulseTransportSpec struct {
+	Transport string // canonical: hybrid | udp-game | tcp-direct | tcp-mux | tls-mux | pulse-l3 | pulse-mesh
+	Kernel    bool   // pulse-l3 / pulse-mesh (Linux kernel data plane)
+	UDPBased  bool   // pure UDP control channel (udp-game / pulse-mesh)
+}
+
+func normalizeMPulseTransport(raw string) mpulseTransportSpec {
+	base, _ := splitTransportIPMode(raw)
+	s := strings.ToLower(strings.TrimSpace(base))
+	spec := mpulseTransportSpec{}
+	switch s {
+	case "", "raw", "hybrid", "game", "gaming", "udp+tcp":
+		spec.Transport = "hybrid"
+	case "udp-game", "udp_game", "udp", "udpgame", "udp-fec", "fec":
+		spec.Transport = "udp-game"
+		spec.UDPBased = true
+	case "tcp-direct", "tcp_direct", "tcp", "direct":
+		spec.Transport = "tcp-direct"
+	case "tcp-mux", "tcp_mux", "tcpmux", "mux":
+		spec.Transport = "tcp-mux"
+	case "tls-mux", "tls_mux", "tlsmux", "tls", "stealth":
+		spec.Transport = "tls-mux"
+	case "pulse-l3", "pulse_l3", "l3", "gre", "ip6gre":
+		spec.Transport = "pulse-l3"
+		spec.Kernel = true
+	case "pulse-mesh", "pulse_mesh", "mesh", "vxlan":
+		spec.Transport = "pulse-mesh"
+		spec.Kernel = true
+		spec.UDPBased = true
+	default:
+		spec.Transport = "hybrid"
+	}
+	return spec
+}
+
+func mpulseIsKernelTransport(raw string) bool {
+	return normalizeMPulseTransport(raw).Kernel
+}
+
+// mpulseProfileFor maps MControl presets to MPulse performance profiles.
+func mpulseProfileFor(preset string, spec mpulseTransportSpec) string {
+	switch strings.ToLower(strings.TrimSpace(preset)) {
+	case "gaming", "game", "low_latency", "competitive":
+		return "gaming"
+	case "stealth", "antidpi", "anti-dpi", "dpi":
+		return "stealth"
+	case "balanced", "many_users", "streaming", "max_capacity", "max_speed", "eco", "high_speed":
+		return "balanced"
+	}
+	switch spec.Transport {
+	case "tls-mux":
+		return "stealth"
+	case "tcp-direct", "tcp-mux":
+		return "balanced"
+	}
+	return "gaming"
+}
+
+// deriveMPulseToken returns a deterministic 64-hex shared secret so Iran (entry) and Foreign (exit)
+// always derive exactly the same wire key from the tunnel token.
+func deriveMPulseToken(token string, tunnelID int64) string {
+	sum := sha256.Sum256([]byte("mc-mpulse-key-v1:" + strings.TrimSpace(token) + ":" + strconv.FormatInt(tunnelID, 10)))
+	return hex.EncodeToString(sum[:])
+}
+
+// mpulseStatsPort returns the loopback telemetry port (127.0.0.1:<port>/stats) of a tunnel.
+func mpulseStatsPort(id int64) int {
+	return 19000 + int(id%1000)
+}
+
+func mpulseConfigPath(cfgDir, unit string) string {
+	return fmt.Sprintf("%s/%s.mpulse.json", cfgDir, unit)
+}
+
+// computeMPulseLaunchSig reproduces mpulse.ComputeLaunchSig (BLAKE2s-256 MControl launch proof).
+func computeMPulseLaunchSig(seed, panelID, token, side, transport string) string {
+	h, _ := blake2s.New256(nil)
+	_, _ = h.Write([]byte("mpulse-mc-guard-v1|"))
+	_, _ = h.Write([]byte(strings.TrimSpace(seed)))
+	_, _ = h.Write([]byte("|"))
+	_, _ = h.Write([]byte(strings.TrimSpace(panelID)))
+	_, _ = h.Write([]byte("|"))
+	_, _ = h.Write([]byte(strings.TrimSpace(token)))
+	_, _ = h.Write([]byte("|"))
+	_, _ = h.Write([]byte(strings.ToLower(strings.TrimSpace(side))))
+	_, _ = h.Write([]byte("|"))
+	_, _ = h.Write([]byte(transport))
+	return hex.EncodeToString(h.Sum(nil))
+}
+
+func mpulseIPForFamily(srv *db.Server, v6 bool, fallbackV4 string) string {
+	if v6 && srv != nil && strings.Contains(srv.IPv6, ":") && srv.IPv6 != "N/A" {
+		return strings.TrimSpace(srv.IPv6)
+	}
+	return strings.TrimSpace(fallbackV4)
+}
+
+func buildMPulseDeployScripts(t *db.Tunnel, iran, foreign *db.Server, ports []int, unit, cfgDir, baseTrans, ipMode, iranV4, forV4, iranAddr, forAddr, bindWild, dualStackPrep string, iranHasV6, forHasV6 bool, panelID string) (string, string) {
+	var ex backhaulExtraOpts
+	if strings.TrimSpace(t.ExtraJSON) != "" {
+		_ = json.Unmarshal([]byte(t.ExtraJSON), &ex)
+	}
+	spec := normalizeMPulseTransport(baseTrans)
+	profile := mpulseProfileFor(ex.Preset, spec)
+	token := deriveMPulseToken(t.Token, t.ID)
+	tag := fmt.Sprintf("mc_tun_%d", t.ID)
+	jsonPath := mpulseConfigPath(cfgDir, unit)
+	statsPort := mpulseStatsPort(t.ID)
+
+	pid := strings.TrimSpace(panelID)
+	if pid == "" {
+		pid = cachedMPulsePanelID()
+	}
+	seed := strings.TrimSpace(MPulseGuardSeed)
+
+	// Deduplicated, validated forwarded ports.
+	var portList []int
+	seenP := map[int]bool{}
+	for _, p := range ports {
+		if p > 0 && p <= 65535 && !seenP[p] {
+			seenP[p] = true
+			portList = append(portList, p)
+		}
+	}
+
+	baseCfg := func(side string) map[string]any {
+		cfg := map[string]any{
+			"side":       side,
+			"transport":  spec.Transport,
+			"profile":    profile,
+			"token":      token,
+			"stats_port": statsPort,
+		}
+		if ex.MTU >= 900 && ex.MTU <= 1500 {
+			cfg["mtu"] = ex.MTU
+		}
+		if seed != "" && pid != "" {
+			cfg["mc_panel"] = pid
+			cfg["mc_sig"] = computeMPulseLaunchSig(seed, pid, token, side, spec.Transport)
+		}
+		return cfg
+	}
+
+	entryCfg := baseCfg("entry")
+	exitCfg := baseCfg("exit")
+
+	if spec.Kernel {
+		// Kernel data plane (GRE / VXLAN) with 8 auto virtual IPs: both ends dial each other by IP.
+		useV6 := (ipMode == "v6" || ipMode == "6to6") && iranHasV6 && forHasV6
+		modeStr := "v4"
+		if useV6 {
+			modeStr = "v6"
+		}
+		irIP := mpulseIPForFamily(iran, useV6, iranV4)
+		frIP := mpulseIPForFamily(foreign, useV6, forV4)
+		entryCfg["ip_mode"] = modeStr
+		exitCfg["ip_mode"] = modeStr
+		entryCfg["remote_addr"] = frIP
+		exitCfg["remote_addr"] = irIP
+		if net.ParseIP(irIP) != nil {
+			entryCfg["local_addr"] = irIP
+		}
+		if net.ParseIP(frIP) != nil {
+			exitCfg["local_addr"] = frIP
+		}
+		entryCfg["ports"] = portList
+		entryCfg["forward_udp"] = true
+		if spec.Transport == "pulse-mesh" && t.TunnelPort > 0 {
+			entryCfg["vxlan_port"] = t.TunnelPort
+			exitCfg["vxlan_port"] = t.TunnelPort
+		}
+	} else {
+		listenWild := bindWild
+		if strings.TrimSpace(listenWild) == "" {
+			listenWild = "0.0.0.0"
+		}
+		entryCfg["role"] = "server"
+		entryCfg["listen_addr"] = fmt.Sprintf("%s:%d", listenWild, t.TunnelPort)
+		entryCfg["ports"] = portList
+		entryCfg["forward_udp"] = true
+		exitCfg["role"] = "client"
+		exitCfg["remote_addr"] = formatHostPort(iranAddr, t.TunnelPort)
+		exitCfg["target_host"] = "127.0.0.1"
+		if ipMode == "v6" || ipMode == "6to6" || ipMode == "v46" {
+			if forHasV6 {
+				exitCfg["target_host"] = "::1"
+			}
+		}
+		if ipMode == "v6" || ipMode == "v64" || ipMode == "6to6" || ipMode == "dual" {
+			if iranHasV6 {
+				entryCfg["bind_host"] = "::"
+			}
+		}
+		if spec.Transport == "tls-mux" || spec.Transport == "tcp-mux" || spec.Transport == "hybrid" {
+			sni := strings.TrimSpace(ex.SNI)
+			if sni == "" && spec.Transport == "tls-mux" {
+				sni = pickCleanAntiDPISNI(fmt.Sprintf("%d:%s", t.ID, t.Token))
+			}
+			if sni != "" {
+				entryCfg["sni"] = sni
+				exitCfg["sni"] = sni
+			}
+		}
+		if spec.Transport == "tls-mux" {
+			if fb := strings.TrimSpace(ex.FallbackAddr); fb != "" {
+				if _, _, err := net.SplitHostPort(fb); err == nil {
+					entryCfg["fallback_addr"] = fb
+				}
+			}
+		}
+	}
+
+	entryJSONBytes, _ := json.MarshalIndent(entryCfg, "", "  ")
+	exitJSONBytes, _ := json.MarshalIndent(exitCfg, "", "  ")
+	entryJSON := string(entryJSONBytes) + "\n"
+	exitJSON := string(exitJSONBytes) + "\n"
+
+	cleanFilterRules := fmt.Sprintf(`(
+  flock -w 10 200 2>/dev/null || true
+  for ipt in iptables ip6tables; do
+    command -v "$ipt" >/dev/null 2>&1 || continue
+    if "$ipt"-save -t filter 2>/dev/null | grep -qE "%[1]s([^0-9]|$)"; then
+      "$ipt"-save -t filter 2>/dev/null | grep -vE "%[1]s([^0-9]|$)" | "$ipt"-restore -w 5 -T filter 2>/dev/null || "$ipt"-save -t filter 2>/dev/null | grep -vE "%[1]s([^0-9]|$)" | "$ipt"-restore -w 5 2>/dev/null || true
+    fi
+  done
+) 200>/run/mc-ipt.lock
+`, tag)
+	openPortRule := func(proto string, port int) string {
+		if port <= 0 {
+			return ""
+		}
+		return fmt.Sprintf(`(
+  flock -w 10 200 2>/dev/null || true
+  for ipt in iptables ip6tables; do
+    command -v "$ipt" >/dev/null 2>&1 || continue
+    "$ipt" -w 5 -C INPUT -p %[1]s --dport %[2]d -m comment --comment %[3]s -j ACCEPT 2>/dev/null || "$ipt" -w 5 -I INPUT -p %[1]s --dport %[2]d -m comment --comment %[3]s -j ACCEPT 2>/dev/null || true
+  done
+) 200>/run/mc-ipt.lock
+`, proto, port, tag)
+	}
+
+	entryPrep := ""
+	entryStop := ""
+	if !spec.Kernel {
+		entryPrep = cleanFilterRules + openPortRule("tcp", t.TunnelPort) + openPortRule("udp", t.TunnelPort)
+		entryStop = cleanFilterRules
+	}
+
+	makeMP := func(cfgJSON, prepSh, stopSh, sideRole string) string {
+		prepPath := fmt.Sprintf("%s/%s-prep.sh", cfgDir, unit)
+		stopPath := fmt.Sprintf("%s/%s-stop.sh", cfgDir, unit)
+		prepWrite := ""
+		prepUnitLine := ""
+		if strings.TrimSpace(prepSh) != "" {
+			prepWrite = fmt.Sprintf("cat <<'MC_PREPEOF' > %s\n#!/usr/bin/env bash\n%sMC_PREPEOF\nchmod 755 %s\n", prepPath, prepSh, prepPath)
+			prepUnitLine = "ExecStartPre=" + prepPath + "\n"
+		}
+		stopWrite := ""
+		stopUnitLine := ""
+		if strings.TrimSpace(stopSh) != "" {
+			stopWrite = fmt.Sprintf("cat <<'MC_STOPEOF' > %s\n#!/usr/bin/env bash\n%sMC_STOPEOF\nchmod 755 %s\n", stopPath, stopSh, stopPath)
+			stopUnitLine = "ExecStopPost=-" + stopPath + "\n"
+		}
+		sysctl := tunnelKernelSysctlTuning
+		if spec.Kernel {
+			sysctl = "modprobe ip_gre 2>/dev/null || true\nmodprobe vxlan 2>/dev/null || true"
+		}
+		return fmt.Sprintf(`set -e
+BIN=$(command -v mpulse 2>/dev/null || true)
+[ -z "$BIN" ] && [ -x /usr/local/bin/mpulse ] && BIN="/usr/local/bin/mpulse"
+[ -n "$BIN" ] || { echo "MPulse binary (mpulse) not installed! Run Setup -> Install Static Bundle (or install MPulse) first." >&2; exit 1; }
+%s
+%smkdir -p %s
+%s%scat <<'MC_MPEOF' > %s
+%sMC_MPEOF
+chmod 600 %s
+"$BIN" -c %s -check >/dev/null 2>&1 || { "$BIN" -c %s -check >&2 || true; exit 1; }
+cat <<EOF > /etc/systemd/system/%s.service
+[Unit]
+Description=MControl MPulse %s #%d (%s)
+After=network-online.target
+Wants=network-online.target
+StartLimitIntervalSec=0
+
+[Service]
+Type=simple
+User=root
+OOMScoreAdjust=-500
+TasksMax=infinity
+%sExecStart=$BIN -c %s
+%sRestart=always
+RestartSec=2
+TimeoutStopSec=20
+KillSignal=SIGTERM
+LimitNOFILE=1048576
+
+[Install]
+WantedBy=multi-user.target
+EOF
+systemctl daemon-reload
+systemctl enable %s.service
+systemctl restart %s.service
+sleep 1.6
+if ! systemctl is-active --quiet %s.service; then
+  journalctl -u %s.service -n 15 --no-pager -o cat >&2 || true
+  exit 1
+fi
+echo "active"
+`, sysctl, dualStackPrep, cfgDir, prepWrite, stopWrite, jsonPath, cfgJSON, jsonPath, jsonPath, jsonPath,
+			unit, sideRole, t.ID, t.Name, prepUnitLine, jsonPath, stopUnitLine, unit, unit, unit, unit)
+	}
+
+	return makeMP(entryJSON, entryPrep, entryStop, "Entry"), makeMP(exitJSON, "", "", "Exit")
+}

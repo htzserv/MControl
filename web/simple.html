@@ -1912,14 +1912,12 @@ body.light .wa-err-box { color: #be123c; background: rgba(225, 29, 72, 0.1); }
       <div class="wa-field" id="mt-eng-wrap">
         <label data-i="tun_eng">موتور</label>
         <select id="mt-eng" class="wa-sel" onchange="waOnTunEngChange()">
+          <option value="mpulse">⚡ MPulse (Native)</option>
           <option value="backhaul">Backhaul</option>
           <option value="eztunnel">EZTunnel</option>
           <option value="wattun">WatTunnel</option>
           <option value="rathole">Rathole</option>
           <option value="paqet">Paqet</option>
-          <option value="gre">GRE</option>
-          <option value="ipip">IPIP</option>
-          <option value="vxlan">VXLAN</option>
           <option value="wireguard">WireGuard</option>
         </select>
       </div>
@@ -3539,6 +3537,7 @@ async function waConfirmTunnelEdit() {
 function waOnTunEngChange() {
   const eng = $('mt-eng').value;
   const map = {
+    mpulse: [['hybrid','Hybrid ★ (Gaming)'],['udp-game','UDP-Game (FEC)'],['tcp-direct','TCP-Direct'],['tcp-mux','TCP-MUX'],['tls-mux','TLS-MUX ★ (Stealth)'],['pulse-l3','Pulse-L3 (8-vIP GRE)'],['pulse-mesh','Pulse-Mesh (8-vIP VXLAN)']],
     backhaul: [['failover','Failover'],['grpcmux','GRPCMUX'],['kcpmux','KCPMUX'],['obfsmux','OBFSMUX'],['quicmux','QUICMUX'],['realitymux','REALITYMUX'],['tcp','TCP'],['tcpmux','TCPMUX'],['tls','TLS'],['tlsmux','TLSMUX'],['udp','UDP'],['ws','WS'],['wsmux','WSMUX'],['wss','WSS'],['wssmux','WSSMUX'],['xhttpmux','XHTTPMUX'],['xhttpsmux','XHTTPSMUX']],
     eztunnel: [['dtls','DTLS'],['fec-raw','FEC-RAW'],['parallax','Parallax Stream'],['parallax-packet','Parallax+FEC'],['srtp','SRTP']],
     paqet: [['kcp','KCP']],
@@ -3546,13 +3545,13 @@ function waOnTunEngChange() {
     wattun: [['grpc','gRPC'],['h2','H2'],['icmp','ICMP'],['icmp+tcp','ICMP+TCP Bond'],['ptcp','PTCP'],['spray','SPRAY'],['tcp','TCP'],['tcp-rev','TCP-REV'],['tls','TLS'],['tls-rev','TLS-REV'],['udp','UDP'],['udp-dns','UDP-DNS'],['udp-hop','UDP-HOP'],['wss','WSS'],['wss-rev','WSS-REV']]
   };
   const opts = map[eng] || [['raw','RAW']];
-  const defTr = { backhaul: 'realitymux', eztunnel: 'parallax-packet', wattun: 'tcp', rathole: 'tcp', paqet: 'kcp' }[eng];
+  const defTr = { mpulse: 'hybrid', backhaul: 'realitymux', eztunnel: 'parallax-packet', wattun: 'tcp', rathole: 'tcp', paqet: 'kcp' }[eng];
   $('mt-tr').innerHTML = opts.map(o => `<option value="${o[0]}">${o[1]}</option>`).join('');
   if (defTr && opts.some(o => o[0] === defTr)) $('mt-tr').value = defTr;
   $('mt-tr-wrap').style.display = map[eng] ? 'block' : 'none';
   const isEdit = parseInt(($('mt-id') && $('mt-id').value) || '0', 10) > 0;
   if ($('mt-vip-wrap')) {
-    $('mt-vip-wrap').classList.toggle('hidden', !(isEdit && ['gre','ip6gre','ipip','vxlan','wireguard'].includes(eng)));
+    $('mt-vip-wrap').classList.add('hidden');
   }
   if ($('mt-ez-wrap')) {
     $('mt-ez-wrap').classList.toggle('hidden', eng !== 'eztunnel');

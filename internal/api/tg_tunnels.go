@@ -775,19 +775,20 @@ func (h *Handler) tgRenderTunnelWizardPage(token string, chatID, msgID int64, wi
 	case "engine":
 		kb := [][]map[string]string{
 			{
+				tgBtn("⚡ MPulse (Native)", "mc:tw:eng:mpulse"),
+				tgBtn("WireGuard", "mc:tw:eng:wireguard"),
+			},
+			{
 				tgBtn("Backhaul", "mc:tw:eng:backhaul"),
 				tgBtn("Backhaul MUX", "mc:tw:eng:backhaul_mux"),
 			},
 			{
 				tgBtn("EZTunnel", "mc:tw:eng:eztunnel"),
-				tgBtn("GRE / Kernel", "mc:tw:eng:kernel"),
+				tgBtn("WatTunnel", "mc:tw:eng:wattun"),
 			},
 			{
 				tgBtn("Paqet", "mc:tw:eng:paqet"),
 				tgBtn("Rathole", "mc:tw:eng:rathole"),
-			},
-			{
-				tgBtn("WatTunnel", "mc:tw:eng:wattun"),
 			},
 			{
 				tgBtn(tgT(cfg, "‹ مرحله قبل", "‹ Back"), "mc:tw:back:foreign"),
@@ -828,6 +829,16 @@ func (h *Handler) tgRenderTunnelWizardPage(token string, chatID, msgID int64, wi
 				{tgBtn("WSS", "mc:tw:tr:wss"), tgBtn("UDP-DNS", "mc:tw:tr:udp-dns")},
 				{tgBtn("ICMP", "mc:tw:tr:icmp"), tgBtn("TCP-REV", "mc:tw:tr:tcp-rev")},
 			}
+		case "mpulse":
+			kb = [][]map[string]string{
+				{tgBtn("Hybrid (Gaming)", "mc:tw:tr:hybrid"), tgBtn("UDP-Game (FEC)", "mc:tw:tr:udp-game")},
+				{tgBtn("TLS-MUX (Stealth)", "mc:tw:tr:tls-mux"), tgBtn("TCP-Direct", "mc:tw:tr:tcp-direct")},
+				{tgBtn("Pulse-L3 (8-vIP GRE)", "mc:tw:tr:pulse-l3"), tgBtn("Pulse-Mesh (8-vIP VXLAN)", "mc:tw:tr:pulse-mesh")},
+			}
+		case "wireguard":
+			kb = [][]map[string]string{
+				{tgBtn("WireGuard (Raw)", "mc:tw:tr:raw")},
+			}
 		case "eztunnel":
 			kb = [][]map[string]string{
 				{tgBtn("DTLS", "mc:tw:tr:dtls"), tgBtn("FEC-RAW", "mc:tw:tr:fec-raw")},
@@ -836,8 +847,8 @@ func (h *Handler) tgRenderTunnelWizardPage(token string, chatID, msgID int64, wi
 			}
 		case "kernel":
 			kb = [][]map[string]string{
-				{tgBtn("GRE", "mc:tw:tr:gre"), tgBtn("WireGuard", "mc:tw:tr:wireguard")},
-				{tgBtn("VXLAN", "mc:tw:tr:vxlan")},
+				{tgBtn("Pulse-L3 (8-vIP GRE)", "mc:tw:tr:pulse-l3"), tgBtn("Pulse-Mesh (8-vIP VXLAN)", "mc:tw:tr:pulse-mesh")},
+				{tgBtn("WireGuard", "mc:tw:tr:wireguard")},
 			}
 		default:
 			kb = [][]map[string]string{

@@ -600,10 +600,28 @@ jobs:
             fi
           ) || echo "::warning::Official EZTunnel fetch skipped; continuing"
 
+          # 7g. MPulse (MControl exclusive native engine, fetched from ParsPack S3 mirror)
+          (
+            mkdir -p tmp_dl/mpulse
+            MP_BASE="https://c107328.parspack.net/c107328/MControl/mpulse"
+            if curl -fsSL "${MP_BASE}/mpulse-linux-amd64" -o tmp_dl/mpulse/mpulse-linux-amd64 && file tmp_dl/mpulse/mpulse-linux-amd64 | grep -qi ELF; then
+              install -m 755 tmp_dl/mpulse/mpulse-linux-amd64 bundle/bin/mpulse
+              install -m 755 tmp_dl/mpulse/mpulse-linux-amd64 dist/mpulse-linux-amd64
+              echo "Synced MPulse amd64 from ParsPack mirror"
+            fi
+            if curl -fsSL "${MP_BASE}/mpulse-linux-arm64" -o tmp_dl/mpulse/mpulse-linux-arm64 && file tmp_dl/mpulse/mpulse-linux-arm64 | grep -qi ELF; then
+              install -m 755 tmp_dl/mpulse/mpulse-linux-arm64 bundle_arm64/bin/mpulse
+              install -m 755 tmp_dl/mpulse/mpulse-linux-arm64 dist/mpulse-linux-arm64
+              echo "Synced MPulse arm64 from ParsPack mirror"
+            fi
+            MP_VER=$(curl -fsSL "${MP_BASE}/VERSION" 2>/dev/null | tr -d '[:space:]' || true)
+            echo "${MP_VER:-1.2.0}" > tmp_dl/mpulse/VERSION
+          ) || echo "::warning::MPulse fetch skipped; continuing"
+
           # 8. Package BOTH amd64 & arm64 bundles + generate bundle-manifest.json
           tar -czf dist/mcontrol-bundle-linux-amd64.tar.gz -C bundle bin
           tar -czf dist/mcontrol-bundle-linux-arm64.tar.gz -C bundle_arm64 bin
-          (cd dist && for f in mcontrol-bundle-linux-amd64.tar.gz mcontrol-bundle-linux-arm64.tar.gz bh-linux-amd64 bh-linux-arm64 xray-linux-amd64 xray-linux-arm64 curl-linux-amd64 curl-linux-arm64 unzip-linux-amd64 unzip-linux-arm64 rathole-linux-amd64 rathole-linux-arm64 wattun-linux-amd64 wattun-linux-arm64 eztunnel-linux-amd64 eztunnel-linux-arm64 mcontrol-apt-prereqs.sh; do
+          (cd dist && for f in mcontrol-bundle-linux-amd64.tar.gz mcontrol-bundle-linux-arm64.tar.gz bh-linux-amd64 bh-linux-arm64 xray-linux-amd64 xray-linux-arm64 curl-linux-amd64 curl-linux-arm64 unzip-linux-amd64 unzip-linux-arm64 rathole-linux-amd64 rathole-linux-arm64 wattun-linux-amd64 wattun-linux-arm64 eztunnel-linux-amd64 eztunnel-linux-arm64 mpulse-linux-amd64 mpulse-linux-arm64 mcontrol-apt-prereqs.sh; do
             [ -f "$f" ] && sha256sum "$f" > "${f}.sha256"
           done)
 
@@ -626,6 +644,7 @@ jobs:
                   "paqet": os.environ.get("PAQET_VER", ""),
                   "wattun": os.environ.get("WATTUN_VER", ""),
                   "eztunnel": os.environ.get("EZTUNNEL_VER", ""),
+                  "mpulse": open("tmp_dl/mpulse/VERSION").read().strip() if os.path.exists("tmp_dl/mpulse/VERSION") else "1.2.0",
                   "jq": os.environ.get("JQ_VER", ""),
                   "iperf3": os.environ.get("IPERF3_VER", ""),
                   "speedtest": "1.2.0",
