@@ -674,10 +674,11 @@ func (h *Handler) runSmartTunnelJob(iran, foreign *db.Server, customName, normPo
 		if strings.Contains(strings.ToLower(iran.InstalledTools), "eztunnel") &&
 			strings.Contains(strings.ToLower(foreign.InstalledTools), "eztunnel") {
 			userspacePool = append(userspacePool,
+				BenchCandidate{Engine: "eztunnel", Transport: "dtls", IPMode: stack, Underlay: "ip", Label: "EZTunnel DTLS (" + stackTag + ")"},
+				BenchCandidate{Engine: "eztunnel", Transport: "fec-raw", IPMode: stack, Underlay: "ip", Label: "EZTunnel FEC-RAW (" + stackTag + ")"},
+				BenchCandidate{Engine: "eztunnel", Transport: "parallax", IPMode: stack, Underlay: "ip", Label: "EZTunnel Parallax Stream (" + stackTag + ")"},
 				BenchCandidate{Engine: "eztunnel", Transport: "parallax-packet", IPMode: stack, Underlay: "ip", Label: "EZTunnel Parallax+FEC (" + stackTag + ")"},
-				BenchCandidate{Engine: "eztunnel", Transport: "http2", IPMode: stack, Underlay: "ip", Label: "EZTunnel HTTP/2 (" + stackTag + ")"},
-				BenchCandidate{Engine: "eztunnel", Transport: "wss", IPMode: stack, Underlay: "ip", Label: "EZTunnel WSS (" + stackTag + ")"},
-				BenchCandidate{Engine: "eztunnel", Transport: "tcp", IPMode: stack, Underlay: "ip", Label: "EZTunnel TCP (" + stackTag + ")"},
+				BenchCandidate{Engine: "eztunnel", Transport: "srtp", IPMode: stack, Underlay: "ip", Label: "EZTunnel SRTP (" + stackTag + ")"},
 			)
 		}
 		smartShuffleCandidates(userspacePool)

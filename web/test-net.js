@@ -481,7 +481,7 @@ function buildServersBodyHtml() {
     if (NET_UI.srvFilter === 'offline' && s.status === 'online') return false;
     if (q && !(`${s.name} ${s.host} ${s.ipv4} ${s.ipv6} ${s.country} ${s.datacenter}`).toLowerCase().includes(q)) return false;
     return true;
-  });
+  }).slice().sort((a, b) => String(a.name || '').localeCompare(String(b.name || ''), undefined, { numeric: true, sensitivity: 'base' }));
 
   const grpBarHtml = activeGrp ? `
     <div class="tx-group-hdr" style="--grp-col:${esc(activeGrp.color || 'var(--accent)')}; margin-bottom:12px;">
@@ -1299,7 +1299,7 @@ function buildTunnelsBodyHtml() {
     if (NET_UI.tunEngine !== 'all' && String(tu.engine || 'backhaul').toLowerCase() !== NET_UI.tunEngine) return false;
     if (q && !(`${tu.name} ${tu.engine} ${tu.transport} ${tu.ports} ${tu.tunnel_port} ${tu.iran_name} ${tu.foreign_name}`).toLowerCase().includes(q)) return false;
     return true;
-  });
+  }).slice().sort((a, b) => String(a.name || '').localeCompare(String(b.name || ''), undefined, { numeric: true, sensitivity: 'base' }));
 
   const engineDock = engCounts.size > 1 ? `
     <div class="tx-group-dock">
@@ -2175,7 +2175,7 @@ function openTunnelModal(id = 0, mode = 'manual') {
   let ex = {};
   try { ex = tu && tu.extra_json ? JSON.parse(tu.extra_json) : {}; } catch (e) {}
   const [trCur, ipCur] = String(tu ? tu.transport : 'realitymux@v4').split('@');
-  const engines = ['gre', 'backhaul', 'rathole', 'wattun', 'eztunnel', 'paqet', 'vxlan', 'wireguard'];
+  const engines = ['backhaul', 'eztunnel', 'gre', 'paqet', 'rathole', 'vxlan', 'wattun', 'wireguard'];
   const irOpts = ir.map(s => `<option value="${s.id}" ${tu && +tu.iran_server_id === +s.id ? 'selected' : ''}>${ccFlag(s.country_code)} ${esc(s.name)} (${esc(s.host)})</option>`).join('') || '<option value="0">No Iran node</option>';
   const frOpts = fr.map(s => `<option value="${s.id}" ${tu && +tu.foreign_server_id === +s.id ? 'selected' : ''}>${ccFlag(s.country_code)} ${esc(s.name)} (${esc(s.host)})</option>`).join('') || '<option value="0">No Foreign node</option>';
 
@@ -2310,12 +2310,14 @@ function syncTunnelModalTr() {
   if (!sel) return;
   const cur = sel.getAttribute('data-cur') || sel.value || '';
   const optsMap = {
-    backhaul: ['realitymux', 'xhttpsmux', 'tlsmux', 'wssmux', 'tcpmux', 'wsmux', 'tls', 'tcp', 'quicmux', 'grpcmux', 'obfsmux', 'kcpmux', 'failover'],
-    rathole: ['tcp', 'tls', 'noise', 'wss', 'websocket', 'udp'],
-    wattun: ['tcp', 'tls', 'wss', 'udp-dns', 'udp-hop', 'icmp', 'tcp-rev', 'tls-rev', 'wss-rev', 'udp', 'h2', 'grpc', 'ws', 'ptcp', 'spray', 'icmp+tcp'],
-    eztunnel: ['parallax-packet', 'parallax', 'http2', 'wss', 'wssmux', 'xhttps', 'reality', 'grpc', 'https', 'tcp', 'tcpmux', 'icmp', 'fec-raw', 'fec-udp', 'srtp', 'dtls', 'kcp'],
+    backhaul: ['failover', 'grpcmux', 'kcpmux', 'obfsmux', 'quicmux', 'realitymux', 'tcp', 'tcpmux', 'tls', 'tlsmux', 'wsmux', 'wssmux', 'xhttpsmux'],
+    eztunnel: ['dtls', 'fec-raw', 'parallax', 'parallax-packet', 'srtp'],
+    gre: ['raw'], ip6gre: ['raw'], ipip: ['raw'],
     paqet: ['kcp'],
-    gre: ['raw'], ip6gre: ['raw'], ipip: ['raw'], vxlan: ['raw'], wireguard: ['raw']
+    rathole: ['noise', 'tcp', 'tls', 'udp', 'websocket', 'wss'],
+    vxlan: ['raw'],
+    wattun: ['grpc', 'h2', 'icmp', 'icmp+tcp', 'ptcp', 'spray', 'tcp', 'tcp-rev', 'tls', 'tls-rev', 'udp', 'udp-dns', 'udp-hop', 'ws', 'wss', 'wss-rev'],
+    wireguard: ['raw']
   };
   const arr = optsMap[eng] || ['tcp'];
   sel.innerHTML = arr.map(tr => `<option value="${tr}" ${tr === cur ? 'selected' : ''}>${tr}</option>`).join('');

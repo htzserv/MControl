@@ -22499,15 +22499,15 @@ html body[data-te-v2="1"][data-mc-advanced2="true"] #chrome #util-bar {
         <div class="tun-sec-title" style="margin-bottom:6px;"><span>Tunnel Engine</span></div>
         <input type="hidden" id="t-engine" value="backhaul">
         <div class="eng-pills" id="t-eng-pills" style="grid-template-columns:repeat(3, minmax(0, 1fr));">
-          <button type="button" class="eng-pill" data-eng="gre" onclick="pickTunnelEngine('gre')">GRE</button>
           <button type="button" class="eng-pill active" data-eng="backhaul" onclick="pickTunnelEngine('backhaul')">Backhaul</button>
           <button type="button" class="eng-pill" data-eng="backhaul_mux" onclick="pickTunnelEngine('backhaul_mux')">Backhaul MUX</button>
-          <button type="button" class="eng-pill" data-eng="rathole" onclick="pickTunnelEngine('rathole')">Rathole</button>
-          <button type="button" class="eng-pill" data-eng="wattun" onclick="pickTunnelEngine('wattun')">WatTunnel</button>
           <button type="button" class="eng-pill" data-eng="eztunnel" onclick="pickTunnelEngine('eztunnel')">EZTunnel</button>
+          <button type="button" class="eng-pill" data-eng="gre" onclick="pickTunnelEngine('gre')">GRE</button>
           <button type="button" class="eng-pill" data-eng="paqet" onclick="pickTunnelEngine('paqet')">Paqet</button>
-          <button type="button" class="eng-pill" data-eng="wireguard" onclick="pickTunnelEngine('wireguard')">WireGuard</button>
+          <button type="button" class="eng-pill" data-eng="rathole" onclick="pickTunnelEngine('rathole')">Rathole</button>
           <button type="button" class="eng-pill" data-eng="vxlan" onclick="pickTunnelEngine('vxlan')">VXLAN</button>
+          <button type="button" class="eng-pill" data-eng="wattun" onclick="pickTunnelEngine('wattun')">WatTunnel</button>
+          <button type="button" class="eng-pill" data-eng="wireguard" onclick="pickTunnelEngine('wireguard')">WireGuard</button>
         </div>
 
         <div class="tun-sec" style="margin-bottom:0;">
@@ -22919,17 +22919,18 @@ html body[data-te-v2="1"][data-mc-advanced2="true"] #chrome #util-bar {
             <label class="check" style="margin:0; font-size:.7rem; color:var(--muted); text-transform:none;"><input type="checkbox" id="ms-rh-v6"><span>+ IPv6</span></label>
           </div>
           <div class="ms-cat-opts">
-            <label class="check"><input type="checkbox" value="rathole:tcp:v4:ip:Rathole TCP" checked><span>Rathole TCP</span></label>
+            <label class="check"><input type="checkbox" value="eztunnel:dtls:v4:ip:EZTunnel DTLS"><span>EZTunnel DTLS</span></label>
+            <label class="check"><input type="checkbox" value="eztunnel:fec-raw:v4:ip:EZTunnel FEC-RAW"><span>EZTunnel FEC-RAW</span></label>
+            <label class="check"><input type="checkbox" value="eztunnel:parallax:v4:ip:EZTunnel Parallax Stream"><span>EZTunnel Parallax Stream</span></label>
+            <label class="check"><input type="checkbox" value="eztunnel:parallax-packet:v4:ip:EZTunnel Parallax+FEC"><span>EZTunnel Parallax+FEC</span></label>
+            <label class="check"><input type="checkbox" value="eztunnel:srtp:v4:ip:EZTunnel SRTP"><span>EZTunnel SRTP</span></label>
             <label class="check"><input type="checkbox" value="paqet:raw:v4:ip:Paqet Raw"><span>Paqet Raw</span></label>
+            <label class="check"><input type="checkbox" value="rathole:tcp:v4:ip:Rathole TCP" checked><span>Rathole TCP</span></label>
+            <label class="check"><input type="checkbox" value="wattun:icmp:v4:ip:WatTunnel ICMP"><span>WatTunnel ICMP</span></label>
             <label class="check"><input type="checkbox" value="wattun:tcp:v4:ip:WatTunnel TCP"><span>WatTunnel TCP</span></label>
             <label class="check"><input type="checkbox" value="wattun:tls:v4:ip:WatTunnel TLS"><span>WatTunnel TLS</span></label>
-            <label class="check"><input type="checkbox" value="wattun:wss:v4:ip:WatTunnel WSS"><span>WatTunnel WSS</span></label>
             <label class="check"><input type="checkbox" value="wattun:udp-dns:v4:ip:WatTunnel UDP-DNS"><span>WatTunnel UDP-DNS</span></label>
-            <label class="check"><input type="checkbox" value="wattun:icmp:v4:ip:WatTunnel ICMP"><span>WatTunnel ICMP</span></label>
-            <label class="check"><input type="checkbox" value="eztunnel:parallax-packet:v4:ip:EZTunnel Parallax+FEC"><span>EZTunnel Parallax+FEC</span></label>
-            <label class="check"><input type="checkbox" value="eztunnel:http2:v4:ip:EZTunnel HTTP/2"><span>EZTunnel HTTP/2</span></label>
-            <label class="check"><input type="checkbox" value="eztunnel:wss:v4:ip:EZTunnel WSS"><span>EZTunnel WSS</span></label>
-            <label class="check"><input type="checkbox" value="eztunnel:tcp:v4:ip:EZTunnel TCP"><span>EZTunnel TCP</span></label>
+            <label class="check"><input type="checkbox" value="wattun:wss:v4:ip:WatTunnel WSS"><span>WatTunnel WSS</span></label>
           </div>
         </div>
 
@@ -27523,7 +27524,9 @@ async function loadTunnels() {
   if (af && af.ok && af.policies && typeof af.policies === 'object') {
     SMART_FAILOVER_MAP = af.policies;
   }
-  TUNNELS = r.tunnels || [];
+  TUNNELS = (r.tunnels || []).slice().sort((a, b) =>
+    String(a.name || '').localeCompare(String(b.name || ''), undefined, { numeric: true, sensitivity: 'base' })
+  );
   if (typeof renderServers === 'function' && Array.isArray(SERVERS) && SERVERS.length) renderServers();
   const box = $('tunnels-list'), emp = $('tunnels-empty');
   if (!box) return;
@@ -27821,17 +27824,17 @@ function syncBackhaulTransportOptions(isMux) {
     if (lbl) lbl.textContent = 'Transport — Backhaul MUX (v1.3.2)';
     sel.innerHTML = `
       <optgroup label="Backhaul MUX — TCP / TLS / HTTP (A–Z)">
+        <option value="grpcmux">gRPCMUX (HTTP/2 + smux)</option>
+        <option value="obfsmux">OBFSMUX (AEAD TCP + smux)</option>
+        <option value="realitymux">REALITYMUX (Anti-Probe TLS 1.3 + smux)</option>
         <option value="tcpmux">TCPMUX</option>
         <option value="tlsmux">TLSMUX (uTLS + smux)</option>
         <option value="wsmux">WSMUX (CDN-safe)</option>
         <option value="wssmux">WSSMUX (CDN + uTLS)</option>
         <option value="xhttpmux">XHTTPMUX</option>
-        <option value="grpcmux">gRPCMUX (HTTP/2 + smux)</option>
-        <option value="obfsmux">OBFSMUX (AEAD TCP + smux)</option>
-        <option value="realitymux">REALITYMUX (Anti-Probe TLS 1.3 + smux)</option>
         <option value="xhttpsmux">XHTTPSMUX (HTTP/2 + smux)</option>
       </optgroup>
-      <optgroup label="Backhaul MUX — UDP / QUIC / KCP">
+      <optgroup label="Backhaul MUX — UDP / QUIC / KCP (A–Z)">
         <option value="kcpmux">KCPMUX (UDP + FEC + smux)</option>
         <option value="quicmux">QUICMUX (HTTP/3 + TLS 1.3 + smux)</option>
       </optgroup>`;
@@ -27841,17 +27844,17 @@ function syncBackhaulTransportOptions(isMux) {
     sel.innerHTML = `
       <optgroup label="Backhaul — TCP / TLS / HTTP (A–Z)">
         <option value="failover">Failover (Multi-Carrier)</option>
+        <option value="grpc">gRPC (HTTP/2 + uTLS)</option>
+        <option value="obfs">OBFS (Obfuscated AEAD TCP)</option>
+        <option value="reality">REALITY (Anti-Probe TLS 1.3)</option>
         <option value="tcp">TCP</option>
         <option value="tls">TLS (Auto-TLS + uTLS)</option>
         <option value="ws">WS (WebSocket)</option>
         <option value="wss">WSS (WebSocket + uTLS)</option>
         <option value="xhttp">XHTTP</option>
-        <option value="grpc">gRPC (HTTP/2 + uTLS)</option>
-        <option value="obfs">OBFS (Obfuscated AEAD TCP)</option>
-        <option value="reality">REALITY (Anti-Probe TLS 1.3)</option>
         <option value="xhttps">XHTTPS (HTTP/2 + uTLS)</option>
       </optgroup>
-      <optgroup label="UDP / QUIC / KCP (UDP-Based)">
+      <optgroup label="UDP / QUIC / KCP (A–Z)">
         <option value="kcp">KCP (UDP + FEC)</option>
         <option value="quic">QUIC (HTTP/3 + TLS 1.3)</option>
         <option value="udp">UDP (Raw UDP)</option>
@@ -27906,55 +27909,37 @@ function onTunnelEngineChange() {
   if (isGost && $('t-trans')) {
     if ($('t-trans-lbl')) $('t-trans-lbl').textContent = 'Transport (GOST v3 Direct Encrypted)';
     $('t-trans').innerHTML = `
-      <option value="tls">TLS (Parallel Direct TLS · Fastest / Zero HoL)</option>
-      <option value="wss">WSS (Parallel WebSocket + TLS · Fast &amp; Stealth)</option>
+      <option value="grpc">gRPC (HTTP/2 + TLS)</option>
       <option value="mtls">mTLS (Multiplexed TLS · 16MB smux)</option>
       <option value="mwss">mWSS (Multiplexed WebSocket + TLS · 16MB smux)</option>
-      <option value="grpc">gRPC (HTTP/2 + TLS)</option>
-      <option value="quic">QUIC (UDP + TLS 1.3)</option>`;
+      <option value="quic">QUIC (UDP + TLS 1.3)</option>
+      <option value="tls">TLS (Parallel Direct TLS · Fastest / Zero HoL)</option>
+      <option value="wss">WSS (Parallel WebSocket + TLS · Fast &amp; Stealth)</option>`;
   } else if (isWat && $('t-trans')) {
     if ($('t-trans-lbl')) $('t-trans-lbl').textContent = 'Carrier (WatTunnel v4.6 Anti-DPI)';
     $('t-trans').innerHTML = `
+      <option value="grpc">gRPC (HTTP/2 TLS)</option>
+      <option value="h2">H2 (HTTP/2 TLS)</option>
+      <option value="icmp">ICMP ★ (Works When Only Ping Passes)</option>
+      <option value="ptcp">PTCP (Phantom Fake-TCP)</option>
+      <option value="spray">SPRAY (5-Tuple UDP Rotation)</option>
       <option value="tcp">TCP ★ (High-Speed Encrypted + TLS Mimic)</option>
+      <option value="tcp-rev">TCP-REV (Reverse · Foreign Dials Iran)</option>
       <option value="tls">TLS ★ (uTLS + SNI / ECH)</option>
-      <option value="wss">WSS ★ (WebSocket + TLS · CDN/Anti-DPI)</option>
+      <option value="tls-rev">TLS-REV (Reverse TLS)</option>
+      <option value="udp">UDP (Raw Encrypted UDP)</option>
       <option value="udp-dns">UDP-DNS ★ (DNS-Shaped Port 53 Bypass)</option>
       <option value="udp-hop">UDP-HOP (Rotating Source Ports)</option>
-      <option value="icmp">ICMP ★ (Works When Only Ping Passes)</option>
-      <option value="tcp-rev">TCP-REV (Reverse · Foreign Dials Iran)</option>
-      <option value="tls-rev">TLS-REV (Reverse TLS)</option>
-      <option value="wss-rev">WSS-REV (Reverse WSS)</option>
-      <option value="udp">UDP (Raw Encrypted UDP)</option>
-      <option value="h2">H2 (HTTP/2 TLS)</option>
-      <option value="grpc">gRPC (HTTP/2 TLS)</option>
-      <option value="ptcp">PTCP (Phantom Fake-TCP)</option>
-      <option value="spray">SPRAY (5-Tuple UDP Rotation)</option>`;
+      <option value="wss">WSS ★ (WebSocket + TLS · CDN/Anti-DPI)</option>
+      <option value="wss-rev">WSS-REV (Reverse WSS)</option>`;
   } else if (isEZ && $('t-trans')) {
-    if ($('t-trans-lbl')) $('t-trans-lbl').textContent = 'Carrier — EZTunnel (B3hnamR · Rust Official)';
+    if ($('t-trans-lbl')) $('t-trans-lbl').textContent = 'Carrier — EZTunnel (B3hnamR · Unique Only)';
     $('t-trans').innerHTML = `
-      <optgroup label="TCP / Multi-Lane FEC / TLS (Non-UDP ★)">
-        <option value="parallax-packet" selected>Parallax+FEC ★ (Multi-Lane TCP + Adaptive FEC)</option>
-        <option value="parallax">Parallax Stream ★ (Dual-Lane TCP)</option>
-        <option value="http2">HTTP/2 ★ (TLS + Chrome uTLS)</option>
-        <option value="wss">WSS ★ (WebSocket + TLS + Chrome uTLS)</option>
-        <option value="wssmux">WSSMUX (High-Concurrency WSS)</option>
-        <option value="xhttps">XHTTPS ★ (Split-HTTP / CDN-Friendly)</option>
-        <option value="reality">REALITY ★ (Real Website TLS 1.3)</option>
-        <option value="grpc">gRPC (HTTP/2 + TLS)</option>
-        <option value="https">HTTPS (HTTP/1.1 Upgrade + TLS)</option>
-        <option value="tcp">TCP (Noise IK · Max Raw Speed)</option>
-        <option value="tcpmux">TCPMUX (Multiplexed Noise IK)</option>
-      </optgroup>
-      <optgroup label="Raw IP / ICMP (Non-UDP)">
-        <option value="icmp">ICMP ★ (FEC-RAW Ping-Only Survival)</option>
-        <option value="fec-raw">FEC-RAW (TCP-Shaped Raw IPv4 + FEC)</option>
-      </optgroup>
-      <optgroup label="UDP + Adaptive FEC (When UDP is Open)">
-        <option value="fec-udp">FEC-UDP (UDP + Adaptive FEC)</option>
-        <option value="srtp">SRTP (WebRTC-Shaped UDP + FEC)</option>
-        <option value="dtls">DTLS (DTLS-Shaped UDP + FEC)</option>
-        <option value="kcp">KCP (UDP + FEC)</option>
-      </optgroup>`;
+      <option value="dtls">DTLS (DTLS-Shaped UDP + FEC)</option>
+      <option value="fec-raw">FEC-RAW (TCP-Shaped Raw IPv4 + FEC)</option>
+      <option value="parallax">Parallax Stream ★ (Dual-Lane TCP)</option>
+      <option value="parallax-packet" selected>Parallax+FEC ★ (Multi-Lane TCP + Adaptive FEC)</option>
+      <option value="srtp">SRTP (WebRTC-Shaped UDP + FEC)</option>`;
   }
   if (isKernel) syncKernelIPModeOptions(eng);
   $('t-trans-wrap').style.display = (isBH || isDirectVip || isWat || isEZ) ? 'block' : 'none';
@@ -34745,53 +34730,41 @@ function onEditTunnelEngineChange(presetTrans, presetIpMode) {
   if (isGost && $('te-trans')) {
     const cur = presetTrans || $('te-trans').value;
     if ($('te-trans-lbl')) $('te-trans-lbl').textContent = 'Transport (GOST v3)';
-    const gOpts = [['tls','TLS ★ (Parallel Gigabit)'],['wss','WSS ★ (Parallel WebSocket+TLS)'],['mtls','mTLS (Multiplexed TLS)'],['mwss','mWSS (Multiplexed WSS)'],['grpc','gRPC (HTTP/2 TLS)'],['quic','QUIC (UDP TLS 1.3)']];
+    const gOpts = [['grpc','gRPC (HTTP/2 TLS)'],['mtls','mTLS (Multiplexed TLS)'],['mwss','mWSS (Multiplexed WSS)'],['quic','QUIC (UDP TLS 1.3)'],['tls','TLS ★ (Parallel Gigabit)'],['wss','WSS ★ (Parallel WebSocket+TLS)']];
     $('te-trans').innerHTML = gOpts.map(([v, l]) => `<option value="${v}">${l}</option>`).join('');
     $('te-trans').value = gOpts.some(([v]) => v === cur) ? cur : 'tls';
   } else if (isWat && $('te-trans')) {
     const cur = presetTrans || $('te-trans').value;
     if ($('te-trans-lbl')) $('te-trans-lbl').textContent = 'Carrier (WatTunnel v4.6)';
     const wOpts = [
-      ['tcp','TCP ★ (Encrypted + TLS Mimic)'],
-      ['tls','TLS ★ (uTLS + SNI / ECH)'],
-      ['wss','WSS ★ (WebSocket + TLS)'],
-      ['udp-dns','UDP-DNS ★ (DNS-Shaped Bypass)'],
-      ['udp-hop','UDP-HOP (Port Hopping)'],
-      ['icmp','ICMP ★ (Ping-Only Survival)'],
-      ['tcp-rev','TCP-REV (Reverse TCP)'],
-      ['tls-rev','TLS-REV (Reverse TLS)'],
-      ['wss-rev','WSS-REV (Reverse WSS)'],
-      ['udp','UDP (Direct Encrypted)'],
-      ['h2','H2 (HTTP/2 TLS)'],
+      ['icmp+tcp','BOND: ICMP + TCP (Blackout Safe)'],
       ['grpc','gRPC (HTTP/2 TLS)'],
-      ['ws','WS (WebSocket)'],
+      ['h2','H2 (HTTP/2 TLS)'],
+      ['icmp','ICMP ★ (Ping-Only Survival)'],
       ['ptcp','PTCP (Phantom Fake-TCP)'],
       ['spray','SPRAY (UDP 5-Tuple Rotation)'],
-      ['icmp+tcp','BOND: ICMP + TCP (Blackout Safe)']
+      ['tcp','TCP ★ (Encrypted + TLS Mimic)'],
+      ['tcp-rev','TCP-REV (Reverse TCP)'],
+      ['tls','TLS ★ (uTLS + SNI / ECH)'],
+      ['tls-rev','TLS-REV (Reverse TLS)'],
+      ['udp','UDP (Direct Encrypted)'],
+      ['udp-dns','UDP-DNS ★ (DNS-Shaped Bypass)'],
+      ['udp-hop','UDP-HOP (Port Hopping)'],
+      ['ws','WS (WebSocket)'],
+      ['wss','WSS ★ (WebSocket + TLS)'],
+      ['wss-rev','WSS-REV (Reverse WSS)']
     ];
     $('te-trans').innerHTML = wOpts.map(([v, l]) => `<option value="${v}">${l}</option>`).join('');
     $('te-trans').value = wOpts.some(([v]) => v === cur) ? cur : 'tcp';
   } else if (isEZ && $('te-trans')) {
     const cur = presetTrans || $('te-trans').value;
-    if ($('te-trans-lbl')) $('te-trans-lbl').textContent = 'Carrier — EZTunnel (B3hnamR)';
+    if ($('te-trans-lbl')) $('te-trans-lbl').textContent = 'Carrier — EZTunnel (B3hnamR · Unique Only)';
     const ezOpts = [
-      ['parallax-packet','Parallax+FEC ★ (Multi-Lane TCP + FEC)'],
-      ['parallax','Parallax Stream ★ (Dual-Lane TCP)'],
-      ['http2','HTTP/2 ★ (TLS + Chrome uTLS)'],
-      ['wss','WSS ★ (WebSocket + TLS + Chrome)'],
-      ['wssmux','WSSMUX (High-Concurrency WSS)'],
-      ['xhttps','XHTTPS ★ (Split-HTTP / CDN)'],
-      ['reality','REALITY ★ (Real Website TLS 1.3)'],
-      ['grpc','gRPC (HTTP/2 + TLS)'],
-      ['https','HTTPS (HTTP/1.1 + TLS)'],
-      ['tcp','TCP (Noise IK · Max Raw Speed)'],
-      ['tcpmux','TCPMUX (Multiplexed Noise IK)'],
-      ['icmp','ICMP ★ (FEC-RAW Ping-Only)'],
-      ['fec-raw','FEC-RAW (TCP-Shaped Raw IPv4 + FEC)'],
-      ['fec-udp','FEC-UDP (UDP + FEC)'],
-      ['srtp','SRTP (WebRTC UDP + FEC)'],
       ['dtls','DTLS (DTLS UDP + FEC)'],
-      ['kcp','KCP (UDP + FEC)']
+      ['fec-raw','FEC-RAW (TCP-Shaped Raw IPv4 + FEC)'],
+      ['parallax','Parallax Stream ★ (Dual-Lane TCP)'],
+      ['parallax-packet','Parallax+FEC ★ (Multi-Lane TCP + FEC)'],
+      ['srtp','SRTP (WebRTC UDP + FEC)']
     ];
     $('te-trans').innerHTML = ezOpts.map(([v, l]) => `<option value="${v}">${l}</option>`).join('');
     $('te-trans').value = ezOpts.some(([v]) => v === cur) ? cur : 'parallax-packet';
@@ -34800,8 +34773,8 @@ function onEditTunnelEngineChange(presetTrans, presetIpMode) {
     const cur = presetTrans || $('te-trans').value;
     if ($('te-trans-lbl')) $('te-trans-lbl').textContent = isMux ? 'Transport (MUX)' : 'Transport';
     const opts = isMux
-      ? [['realitymux','REALITYMUX ★'],['xhttpsmux','XHTTPSMUX ★'],['tlsmux','TLSMUX ★'],['tcpmux','TCPMUX'],['wssmux','WSSMUX'],['obfsmux','OBFSMUX'],['wsmux','WSMUX'],['xhttpmux','XHTTPMUX'],['kcpmux','KCPMUX'],['quicmux','QUICMUX']]
-      : [['failover','Failover ★'],['reality','REALITY ★'],['xhttps','XHTTPS ★'],['tls','TLS'],['tcp','TCP'],['grpc','gRPC'],['obfs','OBFS'],['wss','WSS'],['ws','WS'],['xhttp','XHTTP'],['kcp','KCP'],['quic','QUIC'],['udp','UDP']];
+      ? [['kcpmux','KCPMUX'],['obfsmux','OBFSMUX'],['quicmux','QUICMUX'],['realitymux','REALITYMUX ★'],['tcpmux','TCPMUX'],['tlsmux','TLSMUX ★'],['wsmux','WSMUX'],['wssmux','WSSMUX'],['xhttpmux','XHTTPMUX'],['xhttpsmux','XHTTPSMUX ★']]
+      : [['failover','Failover ★'],['grpc','gRPC'],['kcp','KCP'],['obfs','OBFS'],['quic','QUIC'],['reality','REALITY ★'],['tcp','TCP'],['tls','TLS'],['udp','UDP'],['ws','WS'],['wss','WSS'],['xhttp','XHTTP'],['xhttps','XHTTPS ★']];
     $('te-trans').innerHTML = opts.map(([v, l]) => `<option value="${v}">${l}</option>`).join('');
     $('te-trans').value = opts.some(([v]) => v === cur) ? cur : opts[0][0];
   }
@@ -39652,14 +39625,14 @@ window.addEventListener('message', (ev) => {
       <div class="field">
         <label>Protocol / Engine</label>
         <select id="te-engine" onchange="onEditTunnelEngineChange()">
-          <option value="gre">GRE</option>
           <option value="backhaul">Backhaul</option>
           <option value="backhaul_mux">Backhaul MUX</option>
-          <option value="rathole">Rathole</option>
-          <option value="wattun">WatTunnel</option>
           <option value="eztunnel">EZTunnel</option>
-          <option value="wireguard">WireGuard</option>
+          <option value="gre">GRE</option>
+          <option value="rathole">Rathole</option>
           <option value="vxlan">VXLAN</option>
+          <option value="wattun">WatTunnel</option>
+          <option value="wireguard">WireGuard</option>
         </select>
       </div>
       <div class="field" id="te-trans-wrap">
@@ -44355,27 +44328,28 @@ async function suRunFullCloneRestore() {
             <span class="badge b-ok mono" id="m4-st-est-man">5 tests ≈ 50s</span>
           </div>
           <div class="m4-chk-grid" id="m4-st-man-grid">
+            <label class="m4-chk"><input type="checkbox" class="m4-st-mc" data-eng="eztunnel" data-tr="dtls" data-ipm="auto" data-lbl="EZTunnel DTLS" onchange="syncM4SmartEst()"><span>EZTunnel DTLS</span></label>
+            <label class="m4-chk"><input type="checkbox" class="m4-st-mc" data-eng="eztunnel" data-tr="fec-raw" data-ipm="auto" data-lbl="EZTunnel FEC-RAW" onchange="syncM4SmartEst()"><span>EZTunnel FEC-RAW</span></label>
+            <label class="m4-chk"><input type="checkbox" class="m4-st-mc" data-eng="eztunnel" data-tr="parallax" data-ipm="auto" data-lbl="EZTunnel Parallax Stream" onchange="syncM4SmartEst()"><span>EZTunnel Parallax</span></label>
+            <label class="m4-chk"><input type="checkbox" class="m4-st-mc" data-eng="eztunnel" data-tr="parallax-packet" data-ipm="auto" data-lbl="EZTunnel Parallax+FEC" onchange="syncM4SmartEst()"><span>EZTunnel Parallax+FEC</span></label>
+            <label class="m4-chk"><input type="checkbox" class="m4-st-mc" data-eng="eztunnel" data-tr="srtp" data-ipm="auto" data-lbl="EZTunnel SRTP" onchange="syncM4SmartEst()"><span>EZTunnel SRTP</span></label>
             <label class="m4-chk"><input type="checkbox" class="m4-st-mc" data-eng="gre" data-tr="raw" data-ipm="v4" data-lbl="GRE 4 (IPv4)" checked onchange="syncM4SmartEst()"><span>GRE 4</span></label>
             <label class="m4-chk"><input type="checkbox" class="m4-st-mc" data-eng="gre6" data-tr="raw" data-ipm="auto" data-lbl="GRE 6" checked onchange="syncM4SmartEst()"><span>GRE 6</span></label>
-            <label class="m4-chk"><input type="checkbox" class="m4-st-mc" data-eng="backhaul" data-tr="tlsmux" data-ipm="auto" data-lbl="Backhaul TLSMUX" checked onchange="syncM4SmartEst()"><span>TLSMUX</span></label>
-            <label class="m4-chk"><input type="checkbox" class="m4-st-mc" data-eng="backhaul" data-tr="tcpmux" data-ipm="auto" data-lbl="Backhaul TCPMUX" checked onchange="syncM4SmartEst()"><span>TCPMUX</span></label>
-            <label class="m4-chk"><input type="checkbox" class="m4-st-mc" data-eng="backhaul" data-tr="wssmux" data-ipm="auto" data-lbl="Backhaul WSSMUX" onchange="syncM4SmartEst()"><span>WSSMUX</span></label>
-            <label class="m4-chk"><input type="checkbox" class="m4-st-mc" data-eng="backhaul" data-tr="wsmux" data-ipm="auto" data-lbl="Backhaul WSMUX" onchange="syncM4SmartEst()"><span>WSMUX</span></label>
-            <label class="m4-chk"><input type="checkbox" class="m4-st-mc" data-eng="backhaul" data-tr="xhttpsmux" data-ipm="auto" data-lbl="Backhaul XHTTPSMUX" onchange="syncM4SmartEst()"><span>XHTTPSMUX</span></label>
-            <label class="m4-chk"><input type="checkbox" class="m4-st-mc" data-eng="backhaul" data-tr="tls" data-ipm="auto" data-lbl="Backhaul TLS" onchange="syncM4SmartEst()"><span>TLS</span></label>
-            <label class="m4-chk"><input type="checkbox" class="m4-st-mc" data-eng="backhaul" data-tr="tcp" data-ipm="auto" data-lbl="Backhaul TCP" onchange="syncM4SmartEst()"><span>TCP</span></label>
-            <label class="m4-chk"><input type="checkbox" class="m4-st-mc" data-eng="backhaul" data-tr="ws" data-ipm="auto" data-lbl="Backhaul WS" onchange="syncM4SmartEst()"><span>WS</span></label>
             <label class="m4-chk"><input type="checkbox" class="m4-st-mc" data-eng="rathole" data-tr="tcp" data-ipm="auto" data-lbl="Rathole TCP" onchange="syncM4SmartEst()"><span>Rathole TCP</span></label>
+            <label class="m4-chk"><input type="checkbox" class="m4-st-mc" data-eng="backhaul" data-tr="tcp" data-ipm="auto" data-lbl="Backhaul TCP" onchange="syncM4SmartEst()"><span>TCP</span></label>
+            <label class="m4-chk"><input type="checkbox" class="m4-st-mc" data-eng="backhaul" data-tr="tcpmux" data-ipm="auto" data-lbl="Backhaul TCPMUX" checked onchange="syncM4SmartEst()"><span>TCPMUX</span></label>
+            <label class="m4-chk"><input type="checkbox" class="m4-st-mc" data-eng="backhaul" data-tr="tls" data-ipm="auto" data-lbl="Backhaul TLS" onchange="syncM4SmartEst()"><span>TLS</span></label>
+            <label class="m4-chk"><input type="checkbox" class="m4-st-mc" data-eng="backhaul" data-tr="tlsmux" data-ipm="auto" data-lbl="Backhaul TLSMUX" checked onchange="syncM4SmartEst()"><span>TLSMUX</span></label>
+            <label class="m4-chk"><input type="checkbox" class="m4-st-mc" data-eng="wattun" data-tr="icmp" data-ipm="auto" data-lbl="WatTunnel ICMP" onchange="syncM4SmartEst()"><span>WatTunnel ICMP</span></label>
             <label class="m4-chk"><input type="checkbox" class="m4-st-mc" data-eng="wattun" data-tr="tcp" data-ipm="auto" data-lbl="WatTunnel TCP" onchange="syncM4SmartEst()"><span>WatTunnel TCP</span></label>
             <label class="m4-chk"><input type="checkbox" class="m4-st-mc" data-eng="wattun" data-tr="tls" data-ipm="auto" data-lbl="WatTunnel TLS" onchange="syncM4SmartEst()"><span>WatTunnel TLS</span></label>
-            <label class="m4-chk"><input type="checkbox" class="m4-st-mc" data-eng="wattun" data-tr="wss" data-ipm="auto" data-lbl="WatTunnel WSS" onchange="syncM4SmartEst()"><span>WatTunnel WSS</span></label>
             <label class="m4-chk"><input type="checkbox" class="m4-st-mc" data-eng="wattun" data-tr="udp-dns" data-ipm="auto" data-lbl="WatTunnel UDP-DNS" onchange="syncM4SmartEst()"><span>WatTunnel UDP-DNS</span></label>
-            <label class="m4-chk"><input type="checkbox" class="m4-st-mc" data-eng="wattun" data-tr="icmp" data-ipm="auto" data-lbl="WatTunnel ICMP" onchange="syncM4SmartEst()"><span>WatTunnel ICMP</span></label>
-            <label class="m4-chk"><input type="checkbox" class="m4-st-mc" data-eng="eztunnel" data-tr="parallax-packet" data-ipm="auto" data-lbl="EZTunnel Parallax+FEC" onchange="syncM4SmartEst()"><span>EZTunnel Parallax+FEC</span></label>
-            <label class="m4-chk"><input type="checkbox" class="m4-st-mc" data-eng="eztunnel" data-tr="http2" data-ipm="auto" data-lbl="EZTunnel HTTP/2" onchange="syncM4SmartEst()"><span>EZTunnel HTTP/2</span></label>
-            <label class="m4-chk"><input type="checkbox" class="m4-st-mc" data-eng="eztunnel" data-tr="wss" data-ipm="auto" data-lbl="EZTunnel WSS" onchange="syncM4SmartEst()"><span>EZTunnel WSS</span></label>
-            <label class="m4-chk"><input type="checkbox" class="m4-st-mc" data-eng="eztunnel" data-tr="tcp" data-ipm="auto" data-lbl="EZTunnel TCP" onchange="syncM4SmartEst()"><span>EZTunnel TCP</span></label>
+            <label class="m4-chk"><input type="checkbox" class="m4-st-mc" data-eng="wattun" data-tr="wss" data-ipm="auto" data-lbl="WatTunnel WSS" onchange="syncM4SmartEst()"><span>WatTunnel WSS</span></label>
             <label class="m4-chk"><input type="checkbox" class="m4-st-mc" data-eng="wireguard" data-tr="raw" data-ipm="v4" data-lbl="WireGuard" onchange="syncM4SmartEst()"><span>WireGuard</span></label>
+            <label class="m4-chk"><input type="checkbox" class="m4-st-mc" data-eng="backhaul" data-tr="ws" data-ipm="auto" data-lbl="Backhaul WS" onchange="syncM4SmartEst()"><span>WS</span></label>
+            <label class="m4-chk"><input type="checkbox" class="m4-st-mc" data-eng="backhaul" data-tr="wsmux" data-ipm="auto" data-lbl="Backhaul WSMUX" onchange="syncM4SmartEst()"><span>WSMUX</span></label>
+            <label class="m4-chk"><input type="checkbox" class="m4-st-mc" data-eng="backhaul" data-tr="wssmux" data-ipm="auto" data-lbl="Backhaul WSSMUX" onchange="syncM4SmartEst()"><span>WSSMUX</span></label>
+            <label class="m4-chk"><input type="checkbox" class="m4-st-mc" data-eng="backhaul" data-tr="xhttpsmux" data-ipm="auto" data-lbl="Backhaul XHTTPSMUX" onchange="syncM4SmartEst()"><span>XHTTPSMUX</span></label>
           </div>
         </div>
       </div>
@@ -44857,13 +44831,13 @@ function renderM4SmartState(j) {
       <div class="field">
         <label id="m4-nt-lbl-eng">Engine</label>
         <select id="m4-nt-eng" class="m4-bubble-sel" style="width:100% !important;" onchange="onM4TunEngChange()">
-          <option value="gre">GRE</option>
           <option value="backhaul">Backhaul</option>
           <option value="backhaul_mux" selected>Backhaul MUX</option>
-          <option value="rathole">Rathole</option>
-          <option value="wattun">WatTunnel</option>
           <option value="eztunnel">EZTunnel (Parallax / FEC — B3hnamR)</option>
+          <option value="gre">GRE</option>
+          <option value="rathole">Rathole</option>
           <option value="udp_group">UDP (Paqet / WG / KCP)</option>
+          <option value="wattun">WatTunnel</option>
         </select>
       </div>
       <div class="field">
@@ -45072,103 +45046,91 @@ function renderM4SmartState(j) {
 <script>
 /* ═════════ MODE 4 — QUICK/PRO NEW TUNNEL + PAIR-PING + S2S COPY + CTRL+K ═════════ */
 const M4_TUN_TRANSPORTS = {
-  // #1 Engine for Iran: Backhaul MUX (Anti-DPI TLS 1.3 / HTTP2 + smux Gigabit)
-  backhaul_mux: [
-    ['realitymux', '#1 ★ REALITYMUX (Best Anti-DPI for Iran · TLS 1.3 + smux)'],
-    ['xhttpsmux',  '#2 ★ XHTTPSMUX (HTTP/2 Anti-DPI + smux)'],
-    ['tlsmux',     '#3 ★ TLSMUX (uTLS + smux · Balanced Speed & Stealth)'],
-    ['tcpmux',     '#4 TCPMUX (Max Speed on Clean Iran Routes)'],
-    ['wssmux',     '#5 WSSMUX (CDN / WebSocket + uTLS + smux)'],
-    ['obfsmux',    '#6 OBFSMUX (Obfuscated AEAD TCP + smux)'],
-    ['wsmux',      '#7 WSMUX (WebSocket + smux)'],
-    ['xhttpmux',   '#8 XHTTPMUX (Plain HTTP/2 + smux)']
-  ],
-  // #3 Engine for Iran: Rathole (Rust ~1 Gbps Reverse Tunnel)
-  rathole: [
-    ['tcp',       '#1 ★ TCP (Rust ~1 Gbps · Lowest CPU on Clean Routes)'],
-    ['websocket', '#2 WebSocket (DPI-Friendly HTTP Upgrade)'],
-    ['noise',     '#3 Noise (Encrypted)'],
-    ['tls',       '#4 TLS']
-  ],
-  // #4 Engine for Iran: Backhaul Direct / Failover (No smux overhead)
+  // Backhaul Direct / Failover (sorted A–Z)
   backhaul: [
-    ['failover', '#1 ★ Failover (Auto Multi-Carrier Switch for Iran)'],
-    ['reality',  '#2 ★ REALITY (Anti-Probe TLS 1.3 · Direct)'],
-    ['xhttps',   '#3 ★ XHTTPS (HTTP/2 + uTLS · Anti-DPI)'],
-    ['tls',      '#4 TLS (Auto-TLS + uTLS)'],
-    ['tcp',      '#5 TCP (Max Raw Speed on Clean Routes)'],
-    ['grpc',     '#6 gRPC (HTTP/2 + uTLS)'],
-    ['obfs',     '#7 OBFS (Obfuscated AEAD TCP)'],
-    ['wss',      '#8 WSS (WebSocket + uTLS)'],
-    ['ws',       '#9 WS (WebSocket)'],
-    ['xhttp',    '#10 XHTTP (Plain H2)']
+    ['failover', 'Failover ★ (Auto Multi-Carrier Switch for Iran)'],
+    ['grpc',     'gRPC (HTTP/2 + uTLS)'],
+    ['obfs',     'OBFS (Obfuscated AEAD TCP)'],
+    ['reality',  'REALITY ★ (Anti-Probe TLS 1.3 · Direct)'],
+    ['tcp',      'TCP (Max Raw Speed on Clean Routes)'],
+    ['tls',      'TLS (Auto-TLS + uTLS)'],
+    ['ws',       'WS (WebSocket)'],
+    ['wss',      'WSS (WebSocket + uTLS)'],
+    ['xhttp',    'XHTTP (Plain H2)'],
+    ['xhttps',   'XHTTPS ★ (HTTP/2 + uTLS · Anti-DPI)']
   ],
-  // #4 Engine for Iran: GOST v3 (Direct Encrypted Relay + Virtual IP)
-  gost: [
-    ['tls',  '#1 ★ TLS (Parallel Direct TLS · Gigabit / Zero HoL)'],
-    ['wss',  '#2 ★ WSS (Parallel WebSocket + TLS · Fast & Anti-DPI)'],
-    ['mtls', '#3 mTLS (Multiplexed TLS · 16MB smux)'],
-    ['mwss', '#4 mWSS (Multiplexed WebSocket + TLS · 16MB smux)'],
-    ['grpc', '#5 gRPC (HTTP/2 + TLS)'],
-    ['quic', '#6 QUIC (UDP TLS 1.3 · Only if UDP is Open)']
+  // Backhaul MUX (sorted A–Z)
+  backhaul_mux: [
+    ['obfsmux',    'OBFSMUX (Obfuscated AEAD TCP + smux)'],
+    ['realitymux', 'REALITYMUX ★ (Best Anti-DPI for Iran · TLS 1.3 + smux)'],
+    ['tcpmux',     'TCPMUX (Max Speed on Clean Iran Routes)'],
+    ['tlsmux',     'TLSMUX ★ (uTLS + smux · Balanced Speed & Stealth)'],
+    ['wsmux',      'WSMUX (WebSocket + smux)'],
+    ['wssmux',     'WSSMUX (CDN / WebSocket + uTLS + smux)'],
+    ['xhttpmux',   'XHTTPMUX (Plain HTTP/2 + smux)'],
+    ['xhttpsmux',  'XHTTPSMUX ★ (HTTP/2 Anti-DPI + smux)']
   ],
-  // #5 Engine for Iran: WatTunnel v4.6 (Anti-DPI · Delay-Based CC · 25+ Carriers + Reverse & Bonding)
-  wattun: [
-    ['tcp',      '#1 ★ TCP (2+ Gbps · Encrypted + TLS Mimic)'],
-    ['tls',      '#2 ★ TLS (uTLS Fingerprint + SNI / ECH)'],
-    ['wss',      '#3 ★ WSS (WebSocket + TLS · Anti-DPI / CDN)'],
-    ['udp-dns',  '#4 ★ UDP-DNS (DNS-Shaped Port 53 Bypass)'],
-    ['udp-hop',  '#5 ★ UDP-HOP (Rotating Source Ports)'],
-    ['icmp',     '#6 ★ ICMP (Works When Only Ping Passes)'],
-    ['tcp-rev',  '#7 ★ TCP-REV (Reverse · Foreign Dials Iran)'],
-    ['tls-rev',  '#8 TLS-REV (Reverse TLS)'],
-    ['wss-rev',  '#9 WSS-REV (Reverse WSS)'],
-    ['udp',      '#10 UDP (Direct Encrypted UDP)'],
-    ['h2',       '#11 H2 (HTTP/2 TLS)'],
-    ['grpc',     '#12 gRPC (HTTP/2 TLS)'],
-    ['ws',       '#13 WS (WebSocket)'],
-    ['ptcp',     '#14 PTCP (Phantom Fake-TCP Raw)'],
-    ['spray',    '#15 SPRAY (5-Tuple UDP Rotation)'],
-    ['icmp+tcp', '#16 ★ BOND: ICMP + TCP (Blackout Survival)']
-  ],
-  // #6 Engine for Iran: EZTunnel by B3hnamR (Official Rust Binary · Multi-Lane TCP Parallax + Adaptive FEC · Non-UDP First!)
+  // EZTunnel by B3hnamR — ONLY unique carriers (no overlap/similarity with other engines), sorted A–Z
   eztunnel: [
-    ['parallax-packet', '#1 ★ Parallax+FEC (Multi-Lane TCP + Adaptive FEC · No UDP)'],
-    ['parallax',        '#2 ★ Parallax Stream (Dual-Lane TCP · Anti-DPI)'],
-    ['http2',           '#3 ★ HTTP/2 Native (TLS + Chrome uTLS)'],
-    ['wss',             '#4 ★ WSS (WebSocket + TLS + Chrome uTLS)'],
-    ['wssmux',          '#5 WSSMUX (High-Concurrency WebSocket + TLS)'],
-    ['xhttps',          '#6 ★ XHTTPS (Split-HTTP / CDN-Friendly)'],
-    ['reality',         '#7 ★ REALITY (Real Website TLS 1.3 · Anti-Probe)'],
-    ['grpc',            '#8 gRPC (HTTP/2 + TLS)'],
-    ['https',           '#9 HTTPS (HTTP/1.1 Upgrade + TLS)'],
-    ['tcp',             '#10 TCP (Noise IK Encrypted · Raw Speed)'],
-    ['tcpmux',          '#11 TCPMUX (Multiplexed Noise IK TCP)'],
-    ['icmp',            '#12 ★ ICMP (FEC-RAW · Works When Only Ping Passes)'],
-    ['fec-raw',         '#13 FEC-RAW (TCP-Shaped Raw IPv4 + FEC)'],
-    ['fec-udp',         '#14 FEC-UDP (UDP + Adaptive FEC)'],
-    ['srtp',            '#15 SRTP (WebRTC-Shaped UDP + FEC)'],
-    ['dtls',            '#16 DTLS (DTLS-Shaped UDP + FEC)'],
-    ['kcp',             '#17 KCP (UDP + FEC)']
+    ['dtls',            'DTLS (DTLS-Shaped UDP + Adaptive FEC)'],
+    ['fec-raw',         'FEC-RAW (TCP-Shaped Raw IPv4 + Adaptive FEC)'],
+    ['parallax',        'Parallax Stream ★ (Dual-Lane TCP · Anti-DPI)'],
+    ['parallax-packet', 'Parallax+FEC ★ (Multi-Lane TCP + Adaptive FEC)'],
+    ['srtp',            'SRTP (WebRTC-Shaped UDP + Adaptive FEC)']
   ],
-  // #7 Engine for Iran: IP6GRE (Kernel IPv6 — Often Unfiltered vs IPv4 GRE)
-  ip6gre: [
-    ['raw', '#1 ★ IP6GRE (Native IPv6 Kernel · Max Speed)']
+  // GOST v3 (sorted A–Z)
+  gost: [
+    ['grpc', 'gRPC (HTTP/2 + TLS)'],
+    ['mtls', 'mTLS (Multiplexed TLS · 16MB smux)'],
+    ['mwss', 'mWSS (Multiplexed WebSocket + TLS · 16MB smux)'],
+    ['quic', 'QUIC (UDP TLS 1.3 · Only if UDP is Open)'],
+    ['tls',  'TLS ★ (Parallel Direct TLS · Gigabit / Zero HoL)'],
+    ['wss',  'WSS ★ (Parallel WebSocket + TLS · Fast & Anti-DPI)']
   ],
   // Unified GRE (select IPv4 / 6to4 / IPv6 in IP Version)
   gre: [
     ['raw', 'GRE (Kernel Raw)']
   ],
-  // #9 Engine for Iran: UDP Protocols (Use only when UDP is open — Paqet ranked #1)
+  // IP6GRE
+  ip6gre: [
+    ['raw', 'IP6GRE ★ (Native IPv6 Kernel · Max Speed)']
+  ],
+  // Rathole (sorted A–Z)
+  rathole: [
+    ['noise',     'Noise (Encrypted)'],
+    ['tcp',       'TCP ★ (Rust ~1 Gbps · Lowest CPU on Clean Routes)'],
+    ['tls',       'TLS'],
+    ['websocket', 'WebSocket (DPI-Friendly HTTP Upgrade)']
+  ],
+  // UDP Protocols (sorted A–Z)
   udp_group: [
-    ['paqet:kcp',        '#1 ★ Paqet (Raw TCP-Flag KCP · Bypasses UDP Blocks)'],
-    ['backhaul:kcpmux',  '#2 Backhaul KCPMUX (UDP + FEC + smux)'],
-    ['wireguard:raw',    '#3 WireGuard (Kernel Encrypted UDP)'],
-    ['backhaul:kcp',     '#4 Backhaul KCP (UDP + FEC Gaming)'],
-    ['backhaul:quicmux', '#5 Backhaul QUICMUX (HTTP/3 + smux)'],
-    ['backhaul:quic',    '#6 Backhaul QUIC (HTTP/3 TLS 1.3)'],
-    ['vxlan:raw',        '#7 VXLAN (Kernel L2 over UDP)'],
-    ['backhaul:udp',     '#8 Backhaul Raw UDP (Direct UDP)']
+    ['backhaul:kcp',     'Backhaul KCP (UDP + FEC Gaming)'],
+    ['backhaul:kcpmux',  'Backhaul KCPMUX (UDP + FEC + smux)'],
+    ['backhaul:quic',    'Backhaul QUIC (HTTP/3 TLS 1.3)'],
+    ['backhaul:quicmux', 'Backhaul QUICMUX (HTTP/3 + smux)'],
+    ['backhaul:udp',     'Backhaul Raw UDP (Direct UDP)'],
+    ['paqet:kcp',        'Paqet ★ (Raw TCP-Flag KCP · Bypasses UDP Blocks)'],
+    ['vxlan:raw',        'VXLAN (Kernel L2 over UDP)'],
+    ['wireguard:raw',    'WireGuard (Kernel Encrypted UDP)']
+  ],
+  // WatTunnel v4.6 (sorted A–Z)
+  wattun: [
+    ['grpc',     'gRPC (HTTP/2 TLS)'],
+    ['h2',       'H2 (HTTP/2 TLS)'],
+    ['icmp',     'ICMP ★ (Works When Only Ping Passes)'],
+    ['icmp+tcp', 'ICMP + TCP Bond ★ (Blackout Survival)'],
+    ['ptcp',     'PTCP (Phantom Fake-TCP Raw)'],
+    ['spray',    'SPRAY (5-Tuple UDP Rotation)'],
+    ['tcp',      'TCP ★ (2+ Gbps · Encrypted + TLS Mimic)'],
+    ['tcp-rev',  'TCP-REV ★ (Reverse · Foreign Dials Iran)'],
+    ['tls',      'TLS ★ (uTLS Fingerprint + SNI / ECH)'],
+    ['tls-rev',  'TLS-REV (Reverse TLS)'],
+    ['udp',      'UDP (Direct Encrypted UDP)'],
+    ['udp-dns',  'UDP-DNS ★ (DNS-Shaped Port 53 Bypass)'],
+    ['udp-hop',  'UDP-HOP ★ (Rotating Source Ports)'],
+    ['ws',       'WS (WebSocket)'],
+    ['wss',      'WSS ★ (WebSocket + TLS · Anti-DPI / CDN)'],
+    ['wss-rev',  'WSS-REV (Reverse WSS)']
   ]
 };
 
@@ -45219,12 +45181,12 @@ function m4UpdateTunTrLabel() {
   const fa = (typeof lang !== 'undefined' && lang === 'fa');
   const curEng = ($('m4-nt-eng') && $('m4-nt-eng').value) || 'backhaul_mux';
   if (!$('m4-nt-lbl-tr')) return;
-  if (curEng === 'backhaul_mux') $('m4-nt-lbl-tr').textContent = fa ? 'ترنسپورت Backhaul MUX (رتبه‌بندی)' : 'Backhaul MUX Transport (Ranked)';
-  else if (curEng === 'udp_group') $('m4-nt-lbl-tr').textContent = fa ? 'پروتکل UDP (رتبه‌بندی #۱ تا #۸)' : 'UDP Protocol (Ranked #1–#8)';
-  else if (curEng === 'backhaul') $('m4-nt-lbl-tr').textContent = fa ? 'ترنسپورت Backhaul (رتبه‌بندی)' : 'Backhaul Transport (Ranked)';
+  if (curEng === 'backhaul_mux') $('m4-nt-lbl-tr').textContent = fa ? 'ترنسپورت Backhaul MUX (A–Z)' : 'Backhaul MUX Transport (A–Z)';
+  else if (curEng === 'udp_group') $('m4-nt-lbl-tr').textContent = fa ? 'پروتکل UDP (A–Z)' : 'UDP Protocol (A–Z)';
+  else if (curEng === 'backhaul') $('m4-nt-lbl-tr').textContent = fa ? 'ترنسپورت Backhaul (A–Z)' : 'Backhaul Transport (A–Z)';
   else if (curEng === 'gost') $('m4-nt-lbl-tr').textContent = fa ? 'ترنسپورت GOST v3 (تانل مستقیم مخفی)' : 'GOST v3 Transport (Direct Encrypted)';
   else if (curEng === 'wattun') $('m4-nt-lbl-tr').textContent = fa ? 'کریر WatTunnel (ضد فیلترینگ پیشرفته)' : 'WatTunnel Carrier (Anti-DPI / Reverse / Bond)';
-  else if (curEng === 'eztunnel') $('m4-nt-lbl-tr').textContent = fa ? 'کریر EZTunnel (موتور رسمی B3hnamR · Parallax + FEC)' : 'EZTunnel Carrier (B3hnamR · Parallax / FEC / TLS)';
+  else if (curEng === 'eztunnel') $('m4-nt-lbl-tr').textContent = fa ? 'کریر EZTunnel (موتور رسمی B3hnamR · اختصاصی)' : 'EZTunnel Carrier (B3hnamR · Unique Only)';
   else $('m4-nt-lbl-tr').textContent = fa ? 'ترنسپورت' : 'Transport';
 }
 

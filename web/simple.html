@@ -1383,24 +1383,24 @@ body.light .wa-err-box { color: #be123c; background: rgba(225, 29, 72, 0.1); }
       <label data-i="tun_eng">موتور</label>
       <div class="wa-eng-chips" id="mt-eng-chips">
         <button type="button" class="wa-chip" data-eng="backhaul" onclick="waPickTunEng('backhaul')">Backhaul</button>
-        <button type="button" class="wa-chip" data-eng="wattun" onclick="waPickTunEng('wattun')">WatTunnel</button>
         <button type="button" class="wa-chip" data-eng="eztunnel" onclick="waPickTunEng('eztunnel')">EZTunnel</button>
-        <button type="button" class="wa-chip" data-eng="rathole" onclick="waPickTunEng('rathole')">Rathole</button>
-        <button type="button" class="wa-chip" data-eng="paqet" onclick="waPickTunEng('paqet')">Paqet</button>
         <button type="button" class="wa-chip" data-eng="gre" onclick="waPickTunEng('gre')">GRE</button>
         <button type="button" class="wa-chip" data-eng="ipip" onclick="waPickTunEng('ipip')">IPIP</button>
+        <button type="button" class="wa-chip" data-eng="paqet" onclick="waPickTunEng('paqet')">Paqet</button>
+        <button type="button" class="wa-chip" data-eng="rathole" onclick="waPickTunEng('rathole')">Rathole</button>
         <button type="button" class="wa-chip" data-eng="vxlan" onclick="waPickTunEng('vxlan')">VXLAN</button>
+        <button type="button" class="wa-chip" data-eng="wattun" onclick="waPickTunEng('wattun')">WatTunnel</button>
         <button type="button" class="wa-chip" data-eng="wireguard" onclick="waPickTunEng('wireguard')">WireGuard</button>
       </div>
       <select id="mt-eng" class="wa-sel hidden" onchange="waOnTunEngChange()">
         <option value="backhaul">Backhaul</option>
-        <option value="wattun">WatTunnel</option>
         <option value="eztunnel">EZTunnel</option>
-        <option value="rathole">Rathole</option>
-        <option value="paqet">Paqet</option>
         <option value="gre">GRE</option>
         <option value="ipip">IPIP</option>
+        <option value="paqet">Paqet</option>
+        <option value="rathole">Rathole</option>
         <option value="vxlan">VXLAN</option>
+        <option value="wattun">WatTunnel</option>
         <option value="wireguard">WireGuard</option>
       </select>
     </div>
@@ -2558,7 +2558,10 @@ function waRenderTunnels() {
   const box = $('tun-list');
   if (!box) return;
   const q = ($('tun-search') ? $('tun-search').value : '').trim().toLowerCase();
-  const list = TUNNELS.filter(t => !q || (`${t.name} ${t.engine} ${t.transport} ${t.ports} ${t.iran_name} ${t.foreign_name}`).toLowerCase().includes(q));
+  const list = TUNNELS
+    .filter(t => !q || (`${t.name} ${t.engine} ${t.transport} ${t.ports} ${t.iran_name} ${t.foreign_name}`).toLowerCase().includes(q))
+    .slice()
+    .sort((a, b) => String(a.name || '').localeCompare(String(b.name || ''), undefined, { numeric: true, sensitivity: 'base' }));
   if (!list.length) {
     box.innerHTML = `<div class="wa-empty">${lang === 'fa' ? 'تانلی وجود ندارد.' : 'No tunnels deployed yet.'}</div>`;
     return;
@@ -2698,11 +2701,11 @@ function waOnTunEngChange() {
   const eng = $('mt-eng').value;
   document.querySelectorAll('#mt-eng-chips .wa-chip').forEach(b => b.classList.toggle('active', b.getAttribute('data-eng') === eng));
   const map = {
-    backhaul: [['tcpmux','TCPMUX'],['tlsmux','TLSMUX'],['tls','TLS'],['tcp','TCP'],['wsmux','WSMUX'],['wssmux','WSSMUX'],['ws','WS'],['wss','WSS'],['xhttpmux','XHTTPMUX'],['xhttpsmux','XHTTPSMUX'],['realitymux','REALITYMUX'],['grpcmux','GRPCMUX'],['kcpmux','KCPMUX'],['quicmux','QUICMUX'],['obfsmux','OBFSMUX'],['failover','Failover'],['udp','UDP']],
-    rathole: [['tcp','TCP'],['tls','TLS'],['noise','Noise'],['websocket','WebSocket']],
-    wattun: [['tcp','TCP '],['tls','TLS '],['wss','WSS '],['udp-dns','UDP-DNS '],['udp-hop','UDP-HOP'],['icmp','ICMP '],['tcp-rev','TCP-REV'],['tls-rev','TLS-REV'],['wss-rev','WSS-REV'],['udp','UDP'],['h2','H2'],['grpc','gRPC'],['ptcp','PTCP'],['spray','SPRAY'],['icmp+tcp','ICMP+TCP Bond']],
-    eztunnel: [['parallax-packet','Parallax+FEC ★'],['parallax','Parallax Stream'],['http2','HTTP/2'],['wss','WSS'],['wssmux','WSSMUX'],['xhttps','XHTTPS'],['reality','REALITY'],['grpc','gRPC'],['https','HTTPS'],['tcp','TCP'],['tcpmux','TCPMUX'],['icmp','ICMP (FEC-RAW)'],['fec-raw','FEC-RAW'],['fec-udp','FEC-UDP'],['srtp','SRTP'],['dtls','DTLS'],['kcp','KCP']],
-    paqet: [['kcp','KCP']]
+    backhaul: [['failover','Failover'],['grpcmux','GRPCMUX'],['kcpmux','KCPMUX'],['obfsmux','OBFSMUX'],['quicmux','QUICMUX'],['realitymux','REALITYMUX'],['tcp','TCP'],['tcpmux','TCPMUX'],['tls','TLS'],['tlsmux','TLSMUX'],['udp','UDP'],['ws','WS'],['wsmux','WSMUX'],['wss','WSS'],['wssmux','WSSMUX'],['xhttpmux','XHTTPMUX'],['xhttpsmux','XHTTPSMUX']],
+    eztunnel: [['dtls','DTLS'],['fec-raw','FEC-RAW'],['parallax','Parallax Stream'],['parallax-packet','Parallax+FEC ★'],['srtp','SRTP']],
+    paqet: [['kcp','KCP']],
+    rathole: [['noise','Noise'],['tcp','TCP'],['tls','TLS'],['websocket','WebSocket']],
+    wattun: [['grpc','gRPC'],['h2','H2'],['icmp','ICMP'],['icmp+tcp','ICMP+TCP Bond'],['ptcp','PTCP'],['spray','SPRAY'],['tcp','TCP'],['tcp-rev','TCP-REV'],['tls','TLS'],['tls-rev','TLS-REV'],['udp','UDP'],['udp-dns','UDP-DNS'],['udp-hop','UDP-HOP'],['wss','WSS'],['wss-rev','WSS-REV']]
   };
   const opts = map[eng] || [['raw','RAW']];
   $('mt-tr').innerHTML = opts.map(o => `<option value="${o[0]}">${o[1]}</option>`).join('');

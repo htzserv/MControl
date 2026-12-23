@@ -1218,7 +1218,7 @@ func (s *Store) ListTunnels() ([]Tunnel, error) {
 		FROM tunnels t
 		LEFT JOIN servers si ON si.id = t.iran_server_id
 		LEFT JOIN servers sf ON sf.id = t.foreign_server_id
-		ORDER BY t.id DESC`)
+		ORDER BY LOWER(t.name) ASC, t.id ASC`)
 	if err != nil {
 		return nil, err
 	}
