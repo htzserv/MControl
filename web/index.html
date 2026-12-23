@@ -22916,9 +22916,9 @@ html body[data-te-v2="1"][data-mc-advanced2="true"] #chrome #util-bar {
             <label class="check" style="margin:0; font-size:.7rem; color:var(--muted); text-transform:none;"><input type="checkbox" id="ms-mp-v6"><span>+ IPv6</span></label>
           </div>
           <div class="ms-cat-opts">
-            <label class="check"><input type="checkbox" value="mpulse:pulse-l3:v4:ip:MGRE (Direct 8-vIP)" checked><span>MGRE (Direct)</span></label>
-            <label class="check"><input type="checkbox" value="mpulse:pulse-mesh:v4:ip:MXLAN (Direct 8-vIP)"><span>MXLAN (Direct)</span></label>
-            <label class="check"><input type="checkbox" value="mpulse:pulse-mtls:v4:ip:MTLS (Direct BBR)" checked><span>MTLS (Direct)</span></label>
+            <label class="check"><input type="checkbox" value="mpulse:pulse-l3:v4:ip:MGRE (Direct 8-vIP)" checked><span>MGRE</span></label>
+            <label class="check"><input type="checkbox" value="mpulse:pulse-mesh:v4:ip:MXLAN (Direct 8-vIP)"><span>MXLAN</span></label>
+            <label class="check"><input type="checkbox" value="mpulse:pulse-mtls:v4:ip:MTLS (Direct BBR)" checked><span>MTLS</span></label>
             <label class="check"><input type="checkbox" value="mpulse:pulse-reality:v4:ip:MReality (Reverse BBR)" checked><span>MReality</span></label>
             <label class="check"><input type="checkbox" value="mpulse:pulse-xhttps:v4:ip:MXHTTPS (Reverse BBR)" checked><span>MXHTTPS</span></label>
             <label class="check"><input type="checkbox" value="mpulse:pulse-xhttp:v4:ip:MXHTTP (Reverse BBR)"><span>MXHTTP</span></label>
@@ -34732,26 +34732,26 @@ function onEditTunnelEngineChange(presetTrans, presetIpMode) {
     const cur = presetTrans || $('te-trans').value;
     const mpMap = {
       mpulse_direct: [
-        ['pulse-l3','MGRE (Kernel GRE/IP6GRE · 8 Auto vIPs · BBR)'],
-        ['pulse-mesh','MXLAN (Kernel VXLAN · 8 Auto vIPs · BBR)'],
-        ['pulse-mtls','MTLS (Direct IR→FR TLS 1.3 · Zero-Copy · BBR)']
+        ['pulse-l3','MGRE'],
+        ['pulse-mesh','MXLAN'],
+        ['pulse-mtls','MTLS']
       ],
       mpulse_rev: [
-        ['pulse-reality','MReality (Reverse REALITY · Zero-Copy · BBR)'],
-        ['pulse-xhttps','MXHTTPS (Reverse XHTTPS · Zero-Copy · BBR)'],
-        ['pulse-xhttp','MXHTTP (Reverse XHTTP · Zero-Copy · BBR)'],
-        ['pulse-tls','MTLS-Rev (Reverse TLS 1.3 · Zero-Copy · BBR)'],
-        ['pulse-kcp','MKCP (Reverse UDP FEC · 128-Win · BBR)'],
-        ['hybrid','MHybrid (Reverse Gaming UDP + TCP Pool · BBR)'],
-        ['pulse-splice','MSplice (Reverse Raw Zero-Copy · BBR)']
+        ['pulse-reality','MReality'],
+        ['pulse-xhttps','MXHTTPS'],
+        ['pulse-xhttp','MXHTTP'],
+        ['pulse-tls','MTLS-Rev'],
+        ['pulse-kcp','MKCP'],
+        ['hybrid','MHybrid'],
+        ['pulse-splice','MSplice']
       ],
       mpulse_mux: [
-        ['pulse-realitymux','MReality-MUX (Multi-Lane REALITY · BBR)'],
-        ['pulse-xhttpsmux','MXHTTPS-MUX (Multi-Lane XHTTPS · BBR)'],
-        ['pulse-xhttpmux','MXHTTP-MUX (Multi-Lane XHTTP · BBR)'],
-        ['pulse-tlsmux','MTLS-MUX (Multi-Lane TLS · BBR)'],
-        ['pulse-kcpmux','MKCP-MUX (6-Lane KCP FEC · BBR)'],
-        ['tcp-mux','MTCP-MUX (Multi-Lane TCP · BBR)']
+        ['pulse-realitymux','MReality-MUX'],
+        ['pulse-xhttpsmux','MXHTTPS-MUX'],
+        ['pulse-xhttpmux','MXHTTP-MUX'],
+        ['pulse-tlsmux','MTLS-MUX'],
+        ['pulse-kcpmux','MKCP-MUX'],
+        ['tcp-mux','MTCP-MUX']
       ]
     };
     const mpOpts = [...(mpMap[eng] || mpMap.mpulse_rev)];
@@ -39705,9 +39705,9 @@ window.addEventListener('message', (ev) => {
       <div class="field">
         <label>Protocol / Engine</label>
         <select id="te-engine" onchange="onEditTunnelEngineChange()">
-          <option value="mpulse_direct">MPulse Direct (MGRE · MXLAN · MTLS)</option>
-          <option value="mpulse_rev">MPulse Reverse (MReality · MXHTTPS · MKCP)</option>
-          <option value="mpulse_mux">MPulse MUX (MReality-MUX · MXHTTPS-MUX)</option>
+          <option value="mpulse_direct">MPulse Direct</option>
+          <option value="mpulse_rev">MPulse Reverse</option>
+          <option value="mpulse_mux">MPulse MUX</option>
           <option value="backhaul">Backhaul</option>
           <option value="eztunnel">EZTunnel</option>
           <option value="paqet">Paqet</option>
@@ -44935,9 +44935,9 @@ function renderM4SmartState(j) {
       <div class="field">
         <label id="m4-nt-lbl-eng">Engine</label>
         <select id="m4-nt-eng" class="m4-bubble-sel" style="width:100% !important;" onchange="onM4TunEngChange()">
-          <option value="mpulse_direct">MPulse Direct (MGRE · MXLAN · MTLS)</option>
-          <option value="mpulse_rev" selected>MPulse Reverse (MReality · MXHTTPS · MKCP)</option>
-          <option value="mpulse_mux">MPulse MUX (MReality-MUX · MXHTTPS-MUX · MKCP-MUX)</option>
+          <option value="mpulse_direct">MPulse Direct</option>
+          <option value="mpulse_rev" selected>MPulse Reverse</option>
+          <option value="mpulse_mux">MPulse MUX</option>
           <option value="backhaul">Backhaul</option>
           <option value="eztunnel">EZTunnel (Parallax / FEC — B3hnamR)</option>
           <option value="rathole">Rathole</option>
@@ -45144,28 +45144,28 @@ function renderM4SmartState(j) {
 const M4_TUN_TRANSPORTS = {
   // 1. MPulse Direct (Iran -> Foreign Direct & Auto 8-vIP Kernel)
   mpulse_direct: [
-    ['pulse-l3',   'MGRE (Kernel GRE/IP6GRE · Auto 8 vIPs · BBR)'],
-    ['pulse-mesh', 'MXLAN (Kernel VXLAN · Auto 8 vIPs · BBR)'],
-    ['pulse-mtls', 'MTLS (Direct IR→FR TLS 1.3 · Zero-Copy · BBR)']
+    ['pulse-l3',   'MGRE'],
+    ['pulse-mesh', 'MXLAN'],
+    ['pulse-mtls', 'MTLS']
   ],
-  // 2. MPulse Reverse (Foreign -> Iran Zero-Copy & Gaming + BBR)
+  // 2. MPulse Reverse
   mpulse_rev: [
-    ['pulse-reality', 'MReality (Reverse REALITY · Zero-Copy · BBR)'],
-    ['pulse-xhttps',  'MXHTTPS (Reverse XHTTPS · Zero-Copy · BBR)'],
-    ['pulse-xhttp',   'MXHTTP (Reverse XHTTP · Zero-Copy · BBR)'],
-    ['pulse-tls',     'MTLS-Rev (Reverse TLS 1.3 · Zero-Copy · BBR)'],
-    ['pulse-kcp',     'MKCP (Reverse UDP FEC · 128-Win · BBR)'],
-    ['hybrid',        'MHybrid (Reverse Gaming UDP + TCP Pool · BBR)'],
-    ['pulse-splice',  'MSplice (Reverse Raw Zero-Copy · BBR)']
+    ['pulse-reality', 'MReality'],
+    ['pulse-xhttps',  'MXHTTPS'],
+    ['pulse-xhttp',   'MXHTTP'],
+    ['pulse-tls',     'MTLS-Rev'],
+    ['pulse-kcp',     'MKCP'],
+    ['hybrid',        'MHybrid'],
+    ['pulse-splice',  'MSplice']
   ],
-  // 3. MPulse MUX (Foreign -> Iran Multi-Lane HoL-Safe + BBR)
+  // 3. MPulse MUX
   mpulse_mux: [
-    ['pulse-realitymux', 'MReality-MUX (Multi-Lane REALITY · BBR)'],
-    ['pulse-xhttpsmux',  'MXHTTPS-MUX (Multi-Lane XHTTPS · BBR)'],
-    ['pulse-xhttpmux',   'MXHTTP-MUX (Multi-Lane XHTTP · BBR)'],
-    ['pulse-tlsmux',     'MTLS-MUX (Multi-Lane TLS · BBR)'],
-    ['pulse-kcpmux',     'MKCP-MUX (6-Lane KCP FEC · BBR)'],
-    ['tcp-mux',          'MTCP-MUX (Multi-Lane TCP · BBR)']
+    ['pulse-realitymux', 'MReality-MUX'],
+    ['pulse-xhttpsmux',  'MXHTTPS-MUX'],
+    ['pulse-xhttpmux',   'MXHTTP-MUX'],
+    ['pulse-tlsmux',     'MTLS-MUX'],
+    ['pulse-kcpmux',     'MKCP-MUX'],
+    ['tcp-mux',          'MTCP-MUX']
   ],
   // Backhaul — Unified Single Menu (7 official core transports only)
   backhaul: [

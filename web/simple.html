@@ -154,24 +154,31 @@ body.light {
   flex-shrink: 0;
 }
 #srv-filter-chips {
-  display: grid;
-  grid-template-rows: repeat(2, auto);
-  grid-auto-flow: column;
-  grid-auto-columns: max-content;
-  gap: 6px;
-  overflow-x: auto;
-  -webkit-overflow-scrolling: touch;
-  scrollbar-width: none;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+  overflow-x: visible;
   padding-bottom: 2px;
 }
-#srv-filter-chips.is-one-row {
-  grid-template-rows: auto;
-}
-#srv-filter-chips::-webkit-scrollbar { display: none; }
 #srv-filter-chips .wa-chip {
-  width: 100%;
-  justify-content: space-between;
+  width: auto;
+  flex: 0 1 auto;
+  padding: 4px 7px;
+  gap: 4px;
+  font-size: .71rem;
+  justify-content: flex-start;
   white-space: nowrap;
+}
+#srv-filter-chips .wa-flag-svg {
+  width: 15px;
+  height: 10px;
+}
+#srv-filter-chips .wa-chip-cnt {
+  min-width: 14px;
+  height: 14px;
+  padding: 0 3px;
+  font-size: .59rem;
 }
 .wa-chip-cnt {
   display: inline-flex;
@@ -1258,14 +1265,14 @@ body.light .wa-err-box { color: #be123c; background: rgba(225, 29, 72, 0.1); }
               <button type="button" class="wa-chip" id="wsm-m-man" onclick="waSetSmartPickMode('manual')">انتخاب دستی</button>
             </div>
             <div id="wsm-man-grid" class="hidden" style="display:grid; grid-template-columns:1fr 1fr; gap:5px; font-size:.73rem;">
-              <label class="wa-check-row" style="padding:5px 7px; margin:0;"><span>MGRE (Direct)</span><input type="checkbox" class="wsm-mc" data-eng="mpulse" data-tr="pulse-l3" data-ipm="auto" data-lbl="MGRE Direct"></label>
-              <label class="wa-check-row" style="padding:5px 7px; margin:0;"><span>MXLAN (Direct)</span><input type="checkbox" class="wsm-mc" data-eng="mpulse" data-tr="pulse-mesh" data-ipm="auto" data-lbl="MXLAN Direct"></label>
-              <label class="wa-check-row" style="padding:5px 7px; margin:0;"><span>MTLS (Direct)</span><input type="checkbox" class="wsm-mc" data-eng="mpulse" data-tr="pulse-mtls" data-ipm="auto" data-lbl="MTLS Direct" checked></label>
-              <label class="wa-check-row" style="padding:5px 7px; margin:0;"><span>MReality (Rev)</span><input type="checkbox" class="wsm-mc" data-eng="mpulse" data-tr="pulse-reality" data-ipm="auto" data-lbl="MReality" checked></label>
-              <label class="wa-check-row" style="padding:5px 7px; margin:0;"><span>MXHTTPS (Rev)</span><input type="checkbox" class="wsm-mc" data-eng="mpulse" data-tr="pulse-xhttps" data-ipm="auto" data-lbl="MXHTTPS" checked></label>
-              <label class="wa-check-row" style="padding:5px 7px; margin:0;"><span>MXHTTP (Rev)</span><input type="checkbox" class="wsm-mc" data-eng="mpulse" data-tr="pulse-xhttp" data-ipm="auto" data-lbl="MXHTTP"></label>
+              <label class="wa-check-row" style="padding:5px 7px; margin:0;"><span>MGRE</span><input type="checkbox" class="wsm-mc" data-eng="mpulse" data-tr="pulse-l3" data-ipm="auto" data-lbl="MGRE Direct"></label>
+              <label class="wa-check-row" style="padding:5px 7px; margin:0;"><span>MXLAN</span><input type="checkbox" class="wsm-mc" data-eng="mpulse" data-tr="pulse-mesh" data-ipm="auto" data-lbl="MXLAN Direct"></label>
+              <label class="wa-check-row" style="padding:5px 7px; margin:0;"><span>MTLS</span><input type="checkbox" class="wsm-mc" data-eng="mpulse" data-tr="pulse-mtls" data-ipm="auto" data-lbl="MTLS Direct" checked></label>
+              <label class="wa-check-row" style="padding:5px 7px; margin:0;"><span>MReality</span><input type="checkbox" class="wsm-mc" data-eng="mpulse" data-tr="pulse-reality" data-ipm="auto" data-lbl="MReality" checked></label>
+              <label class="wa-check-row" style="padding:5px 7px; margin:0;"><span>MXHTTPS</span><input type="checkbox" class="wsm-mc" data-eng="mpulse" data-tr="pulse-xhttps" data-ipm="auto" data-lbl="MXHTTPS" checked></label>
+              <label class="wa-check-row" style="padding:5px 7px; margin:0;"><span>MXHTTP</span><input type="checkbox" class="wsm-mc" data-eng="mpulse" data-tr="pulse-xhttp" data-ipm="auto" data-lbl="MXHTTP"></label>
               <label class="wa-check-row" style="padding:5px 7px; margin:0;"><span>MTLS-Rev</span><input type="checkbox" class="wsm-mc" data-eng="mpulse" data-tr="pulse-tls" data-ipm="auto" data-lbl="MTLS-Rev"></label>
-              <label class="wa-check-row" style="padding:5px 7px; margin:0;"><span>MKCP (Rev)</span><input type="checkbox" class="wsm-mc" data-eng="mpulse" data-tr="pulse-kcp" data-ipm="auto" data-lbl="MKCP"></label>
+              <label class="wa-check-row" style="padding:5px 7px; margin:0;"><span>MKCP</span><input type="checkbox" class="wsm-mc" data-eng="mpulse" data-tr="pulse-kcp" data-ipm="auto" data-lbl="MKCP"></label>
               <label class="wa-check-row" style="padding:5px 7px; margin:0;"><span>MReality-MUX</span><input type="checkbox" class="wsm-mc" data-eng="mpulse" data-tr="pulse-realitymux" data-ipm="auto" data-lbl="MReality-MUX" checked></label>
               <label class="wa-check-row" style="padding:5px 7px; margin:0;"><span>MXHTTPS-MUX</span><input type="checkbox" class="wsm-mc" data-eng="mpulse" data-tr="pulse-xhttpsmux" data-ipm="auto" data-lbl="MXHTTPS-MUX"></label>
               <label class="wa-check-row" style="padding:5px 7px; margin:0;"><span>MTLS-MUX</span><input type="checkbox" class="wsm-mc" data-eng="mpulse" data-tr="pulse-tlsmux" data-ipm="auto" data-lbl="MTLS-MUX"></label>
@@ -1357,23 +1364,23 @@ body.light .wa-err-box { color: #be123c; background: rgba(225, 29, 72, 0.1); }
               <span style="font-size:.75rem; font-weight:700;">افزودن تست IPv6 (+ IPv6) برای پروتکل‌های انتخابی</span>
               <input type="checkbox" id="wb-add-v6" onchange="waUpdateBenchSelCount()">
             </label>
-            <div style="font-size:.7rem; font-weight:800; color:var(--accent); margin:6px 0 4px;">MPulse Direct (دایرکت: MGRE · MXLAN · MTLS)</div>
+            <div style="font-size:.7rem; font-weight:800; color:var(--accent); margin:6px 0 4px;">MPulse Direct</div>
             <div style="display:grid; grid-template-columns:1fr 1fr; gap:5px; font-size:.72rem; margin-bottom:7px;">
-              <label class="wa-check-row" style="padding:5px 7px; margin:0;"><span>MGRE (8-vIP)</span><input type="checkbox" class="wb-cand" value="mpulse:pulse-l3:v4:ip:MGRE (Direct 8-vIP)" onchange="waUpdateBenchSelCount()" checked></label>
-              <label class="wa-check-row" style="padding:5px 7px; margin:0;"><span>MXLAN (8-vIP)</span><input type="checkbox" class="wb-cand" value="mpulse:pulse-mesh:v4:ip:MXLAN (Direct 8-vIP)" onchange="waUpdateBenchSelCount()"></label>
-              <label class="wa-check-row" style="padding:5px 7px; margin:0;"><span>MTLS (Direct BBR)</span><input type="checkbox" class="wb-cand" value="mpulse:pulse-mtls:v4:ip:MTLS (Direct BBR)" onchange="waUpdateBenchSelCount()" checked></label>
+              <label class="wa-check-row" style="padding:5px 7px; margin:0;"><span>MGRE</span><input type="checkbox" class="wb-cand" value="mpulse:pulse-l3:v4:ip:MGRE (Direct 8-vIP)" onchange="waUpdateBenchSelCount()" checked></label>
+              <label class="wa-check-row" style="padding:5px 7px; margin:0;"><span>MXLAN</span><input type="checkbox" class="wb-cand" value="mpulse:pulse-mesh:v4:ip:MXLAN (Direct 8-vIP)" onchange="waUpdateBenchSelCount()"></label>
+              <label class="wa-check-row" style="padding:5px 7px; margin:0;"><span>MTLS</span><input type="checkbox" class="wb-cand" value="mpulse:pulse-mtls:v4:ip:MTLS (Direct BBR)" onchange="waUpdateBenchSelCount()" checked></label>
             </div>
-            <div style="font-size:.7rem; font-weight:800; color:var(--accent); margin:6px 0 4px;">MPulse Reverse (ریورس: Zero-Copy + BBR)</div>
+            <div style="font-size:.7rem; font-weight:800; color:var(--accent); margin:6px 0 4px;">MPulse Reverse</div>
             <div style="display:grid; grid-template-columns:1fr 1fr; gap:5px; font-size:.72rem; margin-bottom:7px;">
               <label class="wa-check-row" style="padding:5px 7px; margin:0;"><span>MReality</span><input type="checkbox" class="wb-cand" value="mpulse:pulse-reality:v4:ip:MReality (Reverse BBR)" onchange="waUpdateBenchSelCount()" checked></label>
               <label class="wa-check-row" style="padding:5px 7px; margin:0;"><span>MXHTTPS</span><input type="checkbox" class="wb-cand" value="mpulse:pulse-xhttps:v4:ip:MXHTTPS (Reverse BBR)" onchange="waUpdateBenchSelCount()" checked></label>
               <label class="wa-check-row" style="padding:5px 7px; margin:0;"><span>MXHTTP</span><input type="checkbox" class="wb-cand" value="mpulse:pulse-xhttp:v4:ip:MXHTTP (Reverse BBR)" onchange="waUpdateBenchSelCount()"></label>
               <label class="wa-check-row" style="padding:5px 7px; margin:0;"><span>MTLS-Rev</span><input type="checkbox" class="wb-cand" value="mpulse:pulse-tls:v4:ip:MTLS-Rev (Reverse BBR)" onchange="waUpdateBenchSelCount()"></label>
-              <label class="wa-check-row" style="padding:5px 7px; margin:0;"><span>MKCP (FEC)</span><input type="checkbox" class="wb-cand" value="mpulse:pulse-kcp:v4:ip:MKCP (Reverse FEC)" onchange="waUpdateBenchSelCount()" checked></label>
+              <label class="wa-check-row" style="padding:5px 7px; margin:0;"><span>MKCP</span><input type="checkbox" class="wb-cand" value="mpulse:pulse-kcp:v4:ip:MKCP (Reverse FEC)" onchange="waUpdateBenchSelCount()" checked></label>
               <label class="wa-check-row" style="padding:5px 7px; margin:0;"><span>MHybrid</span><input type="checkbox" class="wb-cand" value="mpulse:hybrid:v4:ip:MHybrid (Gaming)" onchange="waUpdateBenchSelCount()"></label>
               <label class="wa-check-row" style="padding:5px 7px; margin:0;"><span>MSplice</span><input type="checkbox" class="wb-cand" value="mpulse:pulse-splice:v4:ip:MSplice (Zero-Copy)" onchange="waUpdateBenchSelCount()"></label>
             </div>
-            <div style="font-size:.7rem; font-weight:800; color:var(--accent); margin:6px 0 4px;">MPulse MUX (ماکس: چندلاین بدون HoL + BBR)</div>
+            <div style="font-size:.7rem; font-weight:800; color:var(--accent); margin:6px 0 4px;">MPulse MUX</div>
             <div style="display:grid; grid-template-columns:1fr 1fr; gap:5px; font-size:.72rem; margin-bottom:7px;">
               <label class="wa-check-row" style="padding:5px 7px; margin:0;"><span>MReality-MUX</span><input type="checkbox" class="wb-cand" value="mpulse:pulse-realitymux:v4:ip:MReality-MUX (BBR)" onchange="waUpdateBenchSelCount()" checked></label>
               <label class="wa-check-row" style="padding:5px 7px; margin:0;"><span>MXHTTPS-MUX</span><input type="checkbox" class="wb-cand" value="mpulse:pulse-xhttpsmux:v4:ip:MXHTTPS-MUX (BBR)" onchange="waUpdateBenchSelCount()"></label>
@@ -2051,6 +2058,66 @@ body.light .wa-err-box { color: #be123c; background: rgba(225, 29, 72, 0.1); }
   </div>
 </div>
 
+<!-- Modal: Server Engines & Setup Studio (Matches Desktop Web Panel) -->
+<div id="m-srv-setup" class="wa-modal-bg" onclick="if(event.target===this)waCloseM('m-srv-setup')">
+  <div class="wa-modal">
+    <div class="wa-between" style="margin-bottom:8px; gap:8px;">
+      <div style="min-width:0;">
+        <strong class="wa-row" style="gap:6px; font-size:.9rem;">
+          <span class="wa-vi" aria-hidden="true" style="width:15px;height:15px;color:var(--accent);"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><polyline points="3.27 6.96 12 12.01 20.73 6.96"/><line x1="12" y1="22.08" x2="12" y2="12"/></svg></span>
+          <span id="mss-title">نصب موتورها و ستاپ سرور</span>
+        </strong>
+        <div id="mss-meta" class="mono" style="font-size:.69rem; color:var(--muted); margin-top:2px;">---</div>
+      </div>
+      <div class="wa-row" style="gap:5px; flex-shrink:0;">
+        <button type="button" class="wa-btn sm" onclick="waScanSrvSetup()" title="Scan">
+          <span class="wa-vi" aria-hidden="true" style="width:13px;height:13px;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg></span>
+        </button>
+        <button type="button" class="wa-btn bad sm" onclick="waCloseM('m-srv-setup')">
+          <span class="wa-vi" aria-hidden="true" style="width:14px;height:14px;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></span>
+        </button>
+      </div>
+    </div>
+    <input type="hidden" id="mss-id" value="0">
+    <div class="wa-field" style="margin-bottom:8px;">
+      <label style="font-size:.73rem;">منبع دانلود</label>
+      <select id="mss-src" class="wa-sel">
+        <option value="auto" selected>خودکار (Auto)</option>
+        <option value="mirror">میرور ایران (ParsPack)</option>
+        <option value="master">کش سرور مستر (Master Cache)</option>
+        <option value="github">گیت‌هاب (GitHub)</option>
+      </select>
+    </div>
+    <div style="display:grid; grid-template-columns:1fr 1fr; gap:6px; margin-bottom:9px;">
+      <button type="button" class="wa-btn pri sm" id="mss-btn-bundle" onclick="waRunSrvSetupLive('bundle')">
+        <span class="wa-vi" aria-hidden="true" style="width:13px;height:13px;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg></span>
+        <span>نصب / آپدیت باندل</span>
+      </button>
+      <button type="button" class="wa-btn warn sm" id="mss-btn-fresh" onclick="waRunSrvSetupLive('fresh')">
+        <span class="wa-vi" aria-hidden="true" style="width:13px;height:13px;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg></span>
+        <span>نصب مجدد از صفر</span>
+      </button>
+      <button type="button" class="wa-btn sm" id="mss-btn-kern" onclick="waRunSrvSetupSimple('kernel')">
+        <span class="wa-vi" aria-hidden="true" style="width:13px;height:13px;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/></svg></span>
+        <span>ماژول‌های کرنل</span>
+      </button>
+      <button type="button" class="wa-btn bad sm" id="mss-btn-clean" onclick="waCleanSrvCores()">
+        <span class="wa-vi" aria-hidden="true" style="width:13px;height:13px;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/></svg></span>
+        <span>حذف هسته‌ها</span>
+      </button>
+    </div>
+    <div id="mss-live" class="hidden" style="margin-bottom:9px; padding:8px 10px; border-radius:10px; background:var(--bg2); border:1px solid var(--border);">
+      <div class="wa-between" style="font-size:.73rem; margin-bottom:4px;">
+        <span id="mss-live-msg" style="color:var(--accent); font-weight:700;">...</span>
+        <b class="mono" id="mss-live-pct">0%</b>
+      </div>
+      <div class="wa-bar-track"><div class="wa-bar-fill" id="mss-live-bar" style="width:0%"></div></div>
+      <div id="mss-live-items" style="margin-top:6px; font-size:.7rem;"></div>
+    </div>
+    <div id="mss-list" style="max-height:46vh; overflow-y:auto; font-size:.75rem; color:var(--muted);">در حال اسکن سرور...</div>
+  </div>
+</div>
+
 <!-- Modal: New / Edit / Smart Tunnel (Clean & Minimal) -->
 <div id="m-tun" class="wa-modal-bg" onclick="if(event.target===this)waCloseM('m-tun')">
   <div class="wa-modal">
@@ -2078,9 +2145,9 @@ body.light .wa-err-box { color: #be123c; background: rgba(225, 29, 72, 0.1); }
       <div class="wa-field" id="mt-eng-wrap">
         <label data-i="tun_eng">موتور</label>
         <select id="mt-eng" class="wa-sel" onchange="waOnTunEngChange()">
-          <option value="mpulse_direct">MPulse Direct (MGRE · MXLAN · MTLS)</option>
-          <option value="mpulse_rev" selected>MPulse Reverse (MReality · MXHTTPS · MKCP)</option>
-          <option value="mpulse_mux">MPulse MUX (MReality-MUX · MXHTTPS-MUX)</option>
+          <option value="mpulse_direct">MPulse Direct</option>
+          <option value="mpulse_rev" selected>MPulse Reverse</option>
+          <option value="mpulse_mux">MPulse MUX</option>
           <option value="backhaul">Backhaul</option>
           <option value="eztunnel">EZTunnel</option>
           <option value="wattun">WatTunnel</option>
@@ -2899,6 +2966,7 @@ function waGoDrawer(view) {
 function waOpenM(id) { if ($(id)) $(id).classList.add('open'); }
 function waCloseM(id) {
   if (id === 'm-tun') { waResetTunTestBox(); waResetTunDeployProg(); }
+  if (id === 'm-srv-setup' && _mssPoll) { clearInterval(_mssPoll); _mssPoll = null; }
   if ($(id)) $(id).classList.remove('open');
 }
 function waShowOut(title, text) {
@@ -3180,28 +3248,45 @@ function waSrvCountryCode(s) {
   return 'OTHER';
 }
 function waSrvCountryName(cc, rawName) {
-  if (cc === 'IR') return lang === 'fa' ? 'ایران' : 'Iran';
-  if (cc === 'OTHER') return lang === 'fa' ? 'سایر' : 'Other';
-  if (rawName && String(rawName).trim()) return String(rawName).trim();
-  const names = {
-    DE: lang === 'fa' ? 'آلمان' : 'Germany',
-    NL: lang === 'fa' ? 'هلند' : 'Netherlands',
-    US: lang === 'fa' ? 'آمریکا' : 'USA',
-    TR: lang === 'fa' ? 'ترکیه' : 'Turkey',
-    SE: lang === 'fa' ? 'سوئد' : 'Sweden',
-    FI: lang === 'fa' ? 'فنلاند' : 'Finland',
-    FR: lang === 'fa' ? 'فرانسه' : 'France',
-    GB: lang === 'fa' ? 'انگلستان' : 'UK',
-    AE: lang === 'fa' ? 'امارات' : 'UAE',
-    AT: lang === 'fa' ? 'اتریش' : 'Austria',
-    CH: lang === 'fa' ? 'سوئیس' : 'Switzerland',
-    PL: lang === 'fa' ? 'لهستان' : 'Poland',
-    CA: lang === 'fa' ? 'کانادا' : 'Canada',
-    JP: lang === 'fa' ? 'ژاپن' : 'Japan',
-    SG: lang === 'fa' ? 'سنگاپور' : 'Singapore',
-    RU: lang === 'fa' ? 'روسیه' : 'Russia'
+  const c = String(cc || '').trim().toUpperCase();
+  if (c === 'IR') return lang === 'fa' ? 'ایران' : 'IR';
+  if (c === 'OTHER' || !c) return lang === 'fa' ? 'سایر' : 'Other';
+  const shortNames = {
+    US: 'US',
+    NL: lang === 'fa' ? 'هلند' : 'NL',
+    DE: lang === 'fa' ? 'آلمان' : 'DE',
+    GB: lang === 'fa' ? 'انگلیس' : 'UK',
+    TR: lang === 'fa' ? 'ترکیه' : 'TR',
+    FR: lang === 'fa' ? 'فرانسه' : 'FR',
+    FI: lang === 'fa' ? 'فنلاند' : 'FI',
+    SE: lang === 'fa' ? 'سوئد' : 'SE',
+    AE: lang === 'fa' ? 'امارات' : 'AE',
+    AT: lang === 'fa' ? 'اتریش' : 'AT',
+    CH: lang === 'fa' ? 'سوئیس' : 'CH',
+    PL: lang === 'fa' ? 'لهستان' : 'PL',
+    CA: lang === 'fa' ? 'کانادا' : 'CA',
+    JP: lang === 'fa' ? 'ژاپن' : 'JP',
+    SG: lang === 'fa' ? 'سنگاپور' : 'SG',
+    RU: lang === 'fa' ? 'روسیه' : 'RU',
+    IT: lang === 'fa' ? 'ایتالیا' : 'IT',
+    ES: lang === 'fa' ? 'اسپانیا' : 'ES',
+    RO: lang === 'fa' ? 'رومانی' : 'RO',
+    BG: lang === 'fa' ? 'بلغار' : 'BG',
+    CZ: lang === 'fa' ? 'چک' : 'CZ',
+    HK: lang === 'fa' ? 'هنگ‌کنگ' : 'HK',
+    KR: lang === 'fa' ? 'کره' : 'KR',
+    AU: lang === 'fa' ? 'استرالیا' : 'AU',
+    UA: lang === 'fa' ? 'اوکراین' : 'UA',
+    AM: lang === 'fa' ? 'ارمنستان' : 'AM',
+    AZ: lang === 'fa' ? 'آذربایجان' : 'AZ',
+    BH: lang === 'fa' ? 'بحرین' : 'BH',
+    OM: lang === 'fa' ? 'عمان' : 'OM',
+    QA: lang === 'fa' ? 'قطر' : 'QA',
+    IQ: lang === 'fa' ? 'عراق' : 'IQ'
   };
-  return names[cc] || cc;
+  if (shortNames[c]) return shortNames[c];
+  if (/^[A-Z]{2,3}$/.test(c)) return c;
+  return (rawName && String(rawName).trim().slice(0, 8)) || c;
 }
 function waRenderSrvCountryChips() {
   const box = $('srv-filter-chips');
@@ -3332,11 +3417,12 @@ function waRenderServers() {
           <span class="mono">CPU ${esc(s.cpu || '0%')} · RAM ${esc(s.ram || '0%')}</span>
         </div>
         ${tunsHtml}
-        <div class="wa-row" style="gap:6px;">
-          <button type="button" class="wa-btn sm" style="flex:1;" onclick="waProbeServer(${s.id})">${waIco('refresh',13)} ${lblProbe}</button>
-          <button type="button" class="wa-btn sm warn" style="flex:1;" data-sname="${esc(s.name)}" onclick="waServerReboot(${s.id}, this.dataset.sname)">${waIco('power',13)} ${lang === 'fa' ? 'ریستارت' : 'Reboot'}</button>
-          <button type="button" class="wa-btn sm pri" style="flex:1;" onclick="waOpenServerModal(${s.id})">${waIco('edit',13)} ${lang === 'fa' ? 'ویرایش' : 'Edit'}</button>
-          <button type="button" class="wa-btn sm bad" data-sname="${esc(s.name)}" onclick="waDeleteServer(${s.id}, this.dataset.sname)">${waIco('x',13)}</button>
+        <div class="wa-row" style="gap:5px; flex-wrap:wrap;">
+          <button type="button" class="wa-btn sm ok" style="flex:1 1 auto;" onclick="waOpenSrvSetupModal(${s.id})">${waIco('pkg',13)} ${lang === 'fa' ? 'موتورها' : 'Setup'}</button>
+          <button type="button" class="wa-btn sm" style="flex:1 1 auto;" onclick="waProbeServer(${s.id})">${waIco('refresh',13)} ${lblProbe}</button>
+          <button type="button" class="wa-btn sm warn" style="flex:1 1 auto;" data-sname="${esc(s.name)}" onclick="waServerReboot(${s.id}, this.dataset.sname)">${waIco('power',13)} ${lang === 'fa' ? 'ریستارت' : 'Reboot'}</button>
+          <button type="button" class="wa-btn sm pri" style="flex:1 1 auto;" onclick="waOpenServerModal(${s.id})">${waIco('edit',13)} ${lang === 'fa' ? 'ویرایش' : 'Edit'}</button>
+          <button type="button" class="wa-btn sm bad" style="padding:5px 8px;" data-sname="${esc(s.name)}" onclick="waDeleteServer(${s.id}, this.dataset.sname)" title="${lang === 'fa' ? 'حذف' : 'Delete'}">${waIco('x',13)}</button>
         </div>
       </div>
     </div>`;
@@ -3349,6 +3435,203 @@ async function waServerReboot(id, name) {
   const r = await api('api/servers/' + id + '/tweak', 'POST', { action: 'reboot' }, 25000);
   if (r && r.ok) toast(lang === 'fa' ? 'دستور ریستارت ارسال شد' : 'Reboot sent');
   else toast((r && r.error) || (lang === 'fa' ? 'خطا در ریستارت سرور' : 'Reboot failed'), true);
+}
+let _mssPoll = null;
+let _mssLatestVer = {};
+function waOpenSrvSetupModal(id) {
+  const s = SERVERS.find(x => +x.id === +id);
+  if (!s) return;
+  if (_mssPoll) { clearInterval(_mssPoll); _mssPoll = null; }
+  $('mss-id').value = String(s.id);
+  if ($('mss-title')) $('mss-title').textContent = (lang === 'fa' ? 'موتورها و ستاپ: ' : 'Setup: ') + (s.name || ('#' + s.id));
+  if ($('mss-meta')) $('mss-meta').textContent = (s.ipv4 || s.host || '') + ' · ' + (lang === 'fa' ? 'در حال اسکن...' : 'Scanning...');
+  if ($('mss-live')) $('mss-live').classList.add('hidden');
+  if ($('mss-btn-bundle')) $('mss-btn-bundle').disabled = false;
+  if ($('mss-btn-fresh')) $('mss-btn-fresh').disabled = false;
+  waOpenM('m-srv-setup');
+  waScanSrvSetup();
+  waPollSrvSetupLive(s.id, true);
+}
+async function waScanSrvSetup() {
+  const srvId = parseInt(($('mss-id') && $('mss-id').value) || '0', 10);
+  const box = $('mss-list');
+  if (!srvId || !box) return;
+  box.textContent = lang === 'fa' ? 'در حال بررسی وضعیت موتورهای سرور...' : 'Scanning server engines...';
+  const [r, mr] = await Promise.all([
+    api(`api/servers/${srvId}/setup/status`, 'GET', undefined, 30000).catch(() => null),
+    api('api/setup/bundle-manifest', 'GET', undefined, 15000).catch(() => null)
+  ]);
+  _mssLatestVer = (mr && mr.ok) ? (mr.versions || (mr.manifest && mr.manifest.versions) || {}) : {};
+  if (!r || !r.ok) {
+    box.textContent = (r && r.error) || (lang === 'fa' ? 'خطا در اتصال به سرور' : 'Failed to scan server');
+    return;
+  }
+  const st = r.status || r.installed || {};
+  const sv = r.versions || {};
+  const s = SERVERS.find(x => +x.id === srvId);
+  if ($('mss-meta')) {
+    $('mss-meta').textContent = `${(s && (s.ipv4 || s.host)) || ''} · ${st.os || 'Linux'} (${st.arch || 'amd64'})`;
+  }
+  const specs = [
+    { key: 'mpulse', apiKey: 'mpulse', lbl: 'MPulse (Native)', rem: true },
+    { key: 'backhaul', apiKey: 'bh', lbl: 'Backhaul', rem: true },
+    { key: 'wattun', apiKey: 'wattun', lbl: 'WatTunnel', rem: true },
+    { key: 'eztunnel', apiKey: 'eztunnel', lbl: 'EZTunnel', rem: true },
+    { key: 'rathole', apiKey: 'rathole', lbl: 'Rathole', rem: true },
+    { key: 'paqet', apiKey: 'paqet', lbl: 'Paqet', rem: true },
+    { key: 'xray', apiKey: 'xray', lbl: 'Xray Core', rem: true },
+    { key: 'iperf3', apiKey: 'iperf3', lbl: 'iperf3', rem: false },
+    { key: 'apt', apiKey: 'apt', lbl: 'System Prereqs', rem: false }
+  ];
+  const normV = v => String(v || '').trim().replace(/^v/i, '').toLowerCase();
+  box.innerHTML = specs.map(sp => {
+    const ok = !!st[sp.key];
+    const ver = sv[sp.key] || '';
+    const lat = _mssLatestVer[sp.key] || '';
+    const isOutdated = ok && lat && ver && normV(ver) !== normV(lat) && !normV(ver).startsWith(normV(lat));
+    const badgeCls = !ok ? '' : (isOutdated ? 'warn' : 'ok');
+    return `<div class="wa-between" style="padding:7px 0; border-bottom:1px solid var(--border); gap:6px;">
+      <div class="wa-row" style="gap:5px; min-width:0; flex-wrap:wrap;">
+        <span class="wa-dot ${ok ? (isOutdated ? 'warn' : 'on') : 'off'}"></span>
+        <strong style="font-size:.78rem; color:var(--text);">${esc(sp.lbl)}</strong>
+        ${ver ? `<span class="wa-pill ${badgeCls} mono" style="font-size:.62rem; padding:1px 6px;">${esc(ver)}</span>` : ''}
+        ${isOutdated ? `<span class="wa-pill sky mono" style="font-size:.60rem; padding:1px 5px;">→ ${esc(lat)}</span>` : ''}
+      </div>
+      <div class="wa-row" style="gap:4px; flex-shrink:0;">
+        <button type="button" class="wa-btn xs ${ok ? (isOutdated ? 'warn' : '') : 'pri'}" onclick="waSrvSetupOne(${srvId}, '${sp.apiKey}', this)">${ok ? (lang === 'fa' ? 'آپدیت' : 'Update') : (lang === 'fa' ? 'نصب' : 'Install')}</button>
+        ${ok && sp.rem ? `<button type="button" class="wa-btn xs bad" style="padding:3px 6px;" onclick="waSrvSetupUninstall(${srvId}, '${sp.apiKey}', this)" title="${lang === 'fa' ? 'حذف' : 'Remove'}">${waIco('x',11)}</button>` : ''}
+      </div>
+    </div>`;
+  }).join('');
+}
+async function waSrvSetupOne(srvId, engKey, btnEl) {
+  const src = ($('mss-src') && $('mss-src').value) || 'auto';
+  if (btnEl) btnEl.disabled = true;
+  toast((lang === 'fa' ? 'در حال نصب ' : 'Installing ') + engKey + '...');
+  try {
+    const r = await api(`api/servers/${srvId}/setup/run`, 'POST', { action: 'engine', engine: engKey, source: src }, 95000);
+    if (r && r.ok) {
+      toast(engKey + (lang === 'fa' ? ' با موفقیت نصب/آپدیت شد' : ' installed'));
+      waScanSrvSetup();
+    } else {
+      toast((r && r.error) || 'Install failed', true);
+    }
+  } finally {
+    if (btnEl) btnEl.disabled = false;
+  }
+}
+async function waSrvSetupUninstall(srvId, engKey, btnEl) {
+  if (!confirm(lang === 'fa' ? `باینری ${engKey} از این سرور حذف شود؟` : `Remove ${engKey} binary from this server?`)) return;
+  if (btnEl) btnEl.disabled = true;
+  try {
+    const r = await api(`api/servers/${srvId}/setup/run`, 'POST', { action: 'uninstall_engine', engine: engKey }, 45000);
+    if (r && r.ok) {
+      toast(engKey + (lang === 'fa' ? ' حذف شد' : ' removed'));
+      waScanSrvSetup();
+    } else {
+      toast((r && r.error) || 'Remove failed', true);
+    }
+  } finally {
+    if (btnEl) btnEl.disabled = false;
+  }
+}
+async function waRunSrvSetupSimple(action) {
+  const srvId = parseInt(($('mss-id') && $('mss-id').value) || '0', 10);
+  if (!srvId) return;
+  const src = ($('mss-src') && $('mss-src').value) || 'auto';
+  toast(lang === 'fa' ? 'در حال اجرای تنظیمات کرنل...' : 'Running kernel setup...');
+  const r = await api(`api/servers/${srvId}/setup/run`, 'POST', { action, source: src }, 60000).catch(() => null);
+  if (r && r.ok) {
+    toast(lang === 'fa' ? 'ماژول‌های کرنل با موفقیت فعال شدند' : 'Kernel modules ready');
+    waScanSrvSetup();
+  } else {
+    toast((r && r.error) || 'Action failed', true);
+  }
+}
+async function waCleanSrvCores() {
+  const srvId = parseInt(($('mss-id') && $('mss-id').value) || '0', 10);
+  if (!srvId) return;
+  if (!confirm(lang === 'fa' ? 'همه‌ی هسته‌های موتور (بدون حذف تانل‌ها) پاک شوند؟' : 'Remove all core binaries (keeping tunnels intact)?')) return;
+  toast(lang === 'fa' ? 'در حال پاک‌سازی هسته‌ها...' : 'Cleaning core binaries...');
+  const r = await api(`api/servers/${srvId}/setup/run`, 'POST', {
+    action: 'uninstall_cores',
+    cores: ['mpulse', 'bh', 'xray', 'rathole', 'paqet', 'wattun', 'eztunnel']
+  }, 60000).catch(() => null);
+  if (r && r.ok) {
+    toast(lang === 'fa' ? 'هسته‌ها با موفقیت پاک شدند' : 'Cores removed');
+    waScanSrvSetup();
+  } else {
+    toast((r && r.error) || 'Clean failed', true);
+  }
+}
+async function waRunSrvSetupLive(action) {
+  const srvId = parseInt(($('mss-id') && $('mss-id').value) || '0', 10);
+  if (!srvId) return;
+  if (action === 'fresh' && !confirm(lang === 'fa' ? 'باینری‌های قبلی پاک و از صفر نصب مجدد شوند؟' : 'Fresh reinstall all engines from scratch?')) return;
+  const src = ($('mss-src') && $('mss-src').value) || 'auto';
+  if ($('mss-btn-bundle')) $('mss-btn-bundle').disabled = true;
+  if ($('mss-btn-fresh')) $('mss-btn-fresh').disabled = true;
+  if ($('mss-live')) $('mss-live').classList.remove('hidden');
+  if ($('mss-live-msg')) $('mss-live-msg').textContent = lang === 'fa' ? 'در حال شروع نصب باندل استاتیک...' : 'Starting static bundle install...';
+  if ($('mss-live-pct')) $('mss-live-pct').textContent = '5%';
+  if ($('mss-live-bar')) $('mss-live-bar').style.width = '5%';
+  const r = await api(`api/servers/${srvId}/setup/live`, 'POST', { action: action || 'bundle', source: src, restart_tunnels: action === 'fresh' }, 30000).catch(() => null);
+  if (!r || !r.ok) {
+    if ($('mss-btn-bundle')) $('mss-btn-bundle').disabled = false;
+    if ($('mss-btn-fresh')) $('mss-btn-fresh').disabled = false;
+    toast((r && r.error) || 'Failed to start setup', true);
+    return;
+  }
+  waPollSrvSetupLive(srvId, false);
+}
+function waPollSrvSetupLive(srvId, checkOnly) {
+  const renderJob = (j) => {
+    if (!j) return;
+    if ($('mss-live')) $('mss-live').classList.remove('hidden');
+    const pct = Math.max(0, Math.min(100, j.percent || 0));
+    if ($('mss-live-pct')) $('mss-live-pct').textContent = pct + '%';
+    if ($('mss-live-bar')) $('mss-live-bar').style.width = pct + '%';
+    if ($('mss-live-msg')) $('mss-live-msg').textContent = (lang === 'fa' ? (j.stage_fa || j.stage) : (j.stage || j.stage_fa)) || '...';
+    if ($('mss-live-items') && j.engines) {
+      const list = Array.isArray(j.engines)
+        ? j.engines
+        : (Array.isArray(j.engines_order) && j.engines_order.length ? j.engines_order : Object.keys(j.engines)).map(k => j.engines[k]).filter(Boolean);
+      if (list.length) {
+        $('mss-live-items').innerHTML = list.map(e => {
+          const sv = String(e.state || e.status || '');
+          const cls = (sv === 'done' || sv === 'ok') ? 'ok' : ((sv === 'failed' || sv === 'fail') ? 'bad' : ((sv === 'installing' || sv === 'running') ? 'sky' : ''));
+          return `<span class="wa-pill ${cls} mono" style="margin:2px; font-size:.62rem;">${esc(e.label || e.key)}${e.version ? ' ' + esc(e.version) : ''}</span>`;
+        }).join('');
+      }
+    }
+  };
+  const pollOnce = async () => {
+    const st = await api(`api/servers/${srvId}/setup/live`).catch(() => null);
+    if (!st || !st.ok || !st.job) return false;
+    const j = st.job;
+    if (checkOnly && !j.running) return false;
+    renderJob(j);
+    if (j.running) {
+      if ($('mss-btn-bundle')) $('mss-btn-bundle').disabled = true;
+      if ($('mss-btn-fresh')) $('mss-btn-fresh').disabled = true;
+      return true;
+    }
+    if (j.done) {
+      if (_mssPoll) { clearInterval(_mssPoll); _mssPoll = null; }
+      if ($('mss-btn-bundle')) $('mss-btn-bundle').disabled = false;
+      if ($('mss-btn-fresh')) $('mss-btn-fresh').disabled = false;
+      if (j.error) toast(j.error, true);
+      else toast(lang === 'fa' ? 'نصب باندل و موتورها تکمیل شد' : 'Bundle setup complete');
+      waScanSrvSetup();
+    }
+    return false;
+  };
+  if (_mssPoll) clearInterval(_mssPoll);
+  pollOnce().then(stillRunning => {
+    if (stillRunning || !checkOnly) {
+      _mssPoll = setInterval(pollOnce, 1500);
+    }
+  });
 }
 function waOnSrvAuthChange() {
   const isKey = $('ms-auth') && $('ms-auth').value === 'key';
@@ -3706,9 +3989,9 @@ async function waConfirmTunnelEdit() {
 function waOnTunEngChange() {
   const eng = $('mt-eng').value;
   const map = {
-    mpulse_direct: [['pulse-l3','MGRE (Kernel 8-vIP · BBR)'],['pulse-mesh','MXLAN (VXLAN 8-vIP · BBR)'],['pulse-mtls','MTLS (Direct TLS · Zero-Copy · BBR)']],
-    mpulse_rev: [['pulse-reality','MReality (Reverse · Zero-Copy · BBR)'],['pulse-xhttps','MXHTTPS (Reverse · Zero-Copy · BBR)'],['pulse-xhttp','MXHTTP (Reverse · Zero-Copy · BBR)'],['pulse-tls','MTLS-Rev (Reverse TLS · BBR)'],['pulse-kcp','MKCP (Reverse FEC · 128-Win · BBR)'],['hybrid','MHybrid (Gaming UDP+TCP · BBR)'],['pulse-splice','MSplice (Raw Zero-Copy · BBR)']],
-    mpulse_mux: [['pulse-realitymux','MReality-MUX (Multi-Lane · BBR)'],['pulse-xhttpsmux','MXHTTPS-MUX (Multi-Lane · BBR)'],['pulse-xhttpmux','MXHTTP-MUX (Multi-Lane · BBR)'],['pulse-tlsmux','MTLS-MUX (Multi-Lane · BBR)'],['pulse-kcpmux','MKCP-MUX (6-Lane FEC · BBR)'],['tcp-mux','MTCP-MUX (Multi-Lane · BBR)']],
+    mpulse_direct: [['pulse-l3','MGRE'],['pulse-mesh','MXLAN'],['pulse-mtls','MTLS']],
+    mpulse_rev: [['pulse-reality','MReality'],['pulse-xhttps','MXHTTPS'],['pulse-xhttp','MXHTTP'],['pulse-tls','MTLS-Rev'],['pulse-kcp','MKCP'],['hybrid','MHybrid'],['pulse-splice','MSplice']],
+    mpulse_mux: [['pulse-realitymux','MReality-MUX'],['pulse-xhttpsmux','MXHTTPS-MUX'],['pulse-xhttpmux','MXHTTP-MUX'],['pulse-tlsmux','MTLS-MUX'],['pulse-kcpmux','MKCP-MUX'],['tcp-mux','MTCP-MUX']],
     backhaul: [['tcp','TCP'],['tcpmux','TCPMUX'],['ws','WS'],['wsmux','WSMUX'],['wss','WSS'],['wssmux','WSSMUX'],['udp','UDP']],
     eztunnel: [['dtls','DTLS'],['fec-raw','FEC-RAW'],['parallax','Parallax Stream'],['parallax-packet','Parallax+FEC'],['srtp','SRTP']],
     paqet: [['kcp','KCP']],

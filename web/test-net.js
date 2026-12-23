@@ -2239,7 +2239,7 @@ function openTunnelModal(id = 0, mode = 'manual') {
           <select id="tm-eng" class="tx-sel" onchange="syncTunnelModalTr()">
             ${engines.map(e => {
               const isCur = tu ? (tu.engine === e || (e === 'gre' && tu.engine === 'ip6gre') || (tu.engine === 'mpulse' && ((e === 'mpulse_direct' && ['pulse-l3','pulse-mesh','pulse-mtls'].includes(trCur)) || (e === 'mpulse_mux' && ['pulse-realitymux','pulse-xhttpsmux','pulse-xhttpmux','pulse-tlsmux','pulse-kcpmux','tcp-mux','tls-mux'].includes(trCur)) || (e === 'mpulse_rev' && !['pulse-l3','pulse-mesh','pulse-mtls','pulse-realitymux','pulse-xhttpsmux','pulse-xhttpmux','pulse-tlsmux','pulse-kcpmux','tcp-mux','tls-mux'].includes(trCur))))) : (e === 'mpulse_rev');
-              const lbl = { mpulse_direct: 'MPULSE DIRECT (MGRE/MXLAN/MTLS)', mpulse_rev: 'MPULSE REVERSE', mpulse_mux: 'MPULSE MUX' }[e] || e.toUpperCase();
+              const lbl = { mpulse_direct: 'MPulse Direct', mpulse_rev: 'MPulse Reverse', mpulse_mux: 'MPulse MUX' }[e] || e.toUpperCase();
               return `<option value="${e}" ${isCur ? 'selected' : ''}>${lbl}</option>`;
             }).join('')}
           </select>

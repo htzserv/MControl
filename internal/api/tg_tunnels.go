@@ -831,21 +831,21 @@ func (h *Handler) tgRenderTunnelWizardPage(token string, chatID, msgID int64, wi
 			}
 		case "mpulse_direct":
 			kb = [][]map[string]string{
-				{tgBtn("MGRE (8-vIP Kernel)", "mc:tw:tr:pulse-l3"), tgBtn("MXLAN (8-vIP VXLAN)", "mc:tw:tr:pulse-mesh")},
-				{tgBtn("MTLS (Direct TLS BBR)", "mc:tw:tr:pulse-mtls")},
+				{tgBtn("MGRE", "mc:tw:tr:pulse-l3"), tgBtn("MXLAN", "mc:tw:tr:pulse-mesh")},
+				{tgBtn("MTLS", "mc:tw:tr:pulse-mtls")},
 			}
 		case "mpulse_rev", "mpulse":
 			kb = [][]map[string]string{
-				{tgBtn("MReality (Zero-Copy BBR)", "mc:tw:tr:pulse-reality"), tgBtn("MXHTTPS (Zero-Copy BBR)", "mc:tw:tr:pulse-xhttps")},
-				{tgBtn("MXHTTP (Zero-Copy BBR)", "mc:tw:tr:pulse-xhttp"), tgBtn("MTLS-Rev (Zero-Copy BBR)", "mc:tw:tr:pulse-tls")},
-				{tgBtn("MKCP (FEC 128-Win)", "mc:tw:tr:pulse-kcp"), tgBtn("MHybrid (Gaming)", "mc:tw:tr:hybrid")},
-				{tgBtn("MSplice (Raw Zero-Copy)", "mc:tw:tr:pulse-splice")},
+				{tgBtn("MReality", "mc:tw:tr:pulse-reality"), tgBtn("MXHTTPS", "mc:tw:tr:pulse-xhttps")},
+				{tgBtn("MXHTTP", "mc:tw:tr:pulse-xhttp"), tgBtn("MTLS-Rev", "mc:tw:tr:pulse-tls")},
+				{tgBtn("MKCP", "mc:tw:tr:pulse-kcp"), tgBtn("MHybrid", "mc:tw:tr:hybrid")},
+				{tgBtn("MSplice", "mc:tw:tr:pulse-splice")},
 			}
 		case "mpulse_mux":
 			kb = [][]map[string]string{
-				{tgBtn("MReality-MUX (BBR)", "mc:tw:tr:pulse-realitymux"), tgBtn("MXHTTPS-MUX (BBR)", "mc:tw:tr:pulse-xhttpsmux")},
-				{tgBtn("MXHTTP-MUX (BBR)", "mc:tw:tr:pulse-xhttpmux"), tgBtn("MTLS-MUX (BBR)", "mc:tw:tr:pulse-tlsmux")},
-				{tgBtn("MKCP-MUX (6-Lane FEC)", "mc:tw:tr:pulse-kcpmux"), tgBtn("MTCP-MUX (BBR)", "mc:tw:tr:tcp-mux")},
+				{tgBtn("MReality-MUX", "mc:tw:tr:pulse-realitymux"), tgBtn("MXHTTPS-MUX", "mc:tw:tr:pulse-xhttpsmux")},
+				{tgBtn("MXHTTP-MUX", "mc:tw:tr:pulse-xhttpmux"), tgBtn("MTLS-MUX", "mc:tw:tr:pulse-tlsmux")},
+				{tgBtn("MKCP-MUX", "mc:tw:tr:pulse-kcpmux"), tgBtn("MTCP-MUX", "mc:tw:tr:tcp-mux")},
 			}
 		case "wireguard":
 			kb = [][]map[string]string{
