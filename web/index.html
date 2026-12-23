@@ -50011,7 +50011,7 @@ function renderTunnelHealerModalBody() {
   }
   const rBox = $('th-rot-tuns-list');
   if (rBox) {
-    const rotTuns = activeTuns.filter(t => ['backhaul', 'rathole', 'gost', 'wattun', 'eztunnel', 'paqet', 'vxlan', 'wireguard'].includes(String(t.engine || '').toLowerCase()));
+    const rotTuns = activeTuns.filter(t => ['mpulse', 'backhaul', 'rathole', 'gost', 'wattun', 'eztunnel', 'paqet', 'vxlan', 'wireguard'].includes(String(t.engine || '').toLowerCase()));
     rBox.innerHTML = rotTuns.length
       ? rotTuns.map(t => `<label class="setup-un-core-chip" style="padding:4px 9px; font-size:.73rem;"><input type="checkbox" class="th-rot-chk" value="${t.id}" ${rotDisSet.has(+t.id) ? '' : 'checked'}><span>${esc(t.name)} <span class="mono" style="opacity:.65;">(:${esc(String(t.tunnel_port || '-'))})</span></span></label>`).join('')
       : `<div class="hint" style="margin:2px; font-size:.74rem;">${fa ? 'تانل دارای پورت کنترل یافت نشد.' : 'No port-rotatable active tunnels.'}</div>`;
@@ -51729,7 +51729,7 @@ function openTunnelInfoModal(id) {
   const irSrv = (typeof SERVERS !== 'undefined' ? SERVERS : []).find(x => +x.id === +tu.iran_server_id);
   const frSrv = (typeof SERVERS !== 'undefined' ? SERVERS : []).find(x => +x.id === +tu.foreign_server_id);
   const isKernel = ['gre','ip6gre','ipip','vxlan','wireguard'].includes(eng);
-  const canRot = ['backhaul','rathole','gost','wattun','eztunnel','paqet','vxlan','wireguard'].includes(eng) || (['gre','ipip'].includes(eng) && ex.kernel_encap === 'fou');
+  const canRot = ['mpulse','backhaul','rathole','gost','wattun','eztunnel','paqet','vxlan','wireguard'].includes(eng) || (['gre','ipip'].includes(eng) && ex.kernel_encap === 'fou');
   const created = mcFmtTunCreatedAt(tu.created_at);
   const unitName = `mcontrol-tun-${tu.id}.service`;
   const portItems = String(tu.ports || '').split(',').map(s => s.trim()).filter(Boolean);

@@ -1752,6 +1752,7 @@ func (h *Handler) inspectOneServerBins(srv *db.Server, latest map[string]string)
 		"gost":      getP(28) == "1",
 		"wattun":    getP(30) == "1",
 		"eztunnel":  getP(32) == "1",
+		"mpulse":    getP(34) == "1",
 		"kernel":    getP(9) == "1",
 		"agent":     getP(10) == "1",
 		"xray":      getP(11) == "1",
@@ -1768,6 +1769,7 @@ func (h *Handler) inspectOneServerBins(srv *db.Server, latest map[string]string)
 		"gost":      getP(29),
 		"wattun":    getP(31),
 		"eztunnel":  getP(33),
+		"mpulse":    getP(35),
 		"iperf3":    getP(17),
 		"speedtest": getP(18),
 		"jq":        getP(19),
@@ -2492,10 +2494,17 @@ fi`, sshclient.ShQuote(secU))
 			}
 			if sp.Bin == "mpulse" {
 				mpIR := "https://c107328.parspack.net/c107328/MControl/mpulse/mpulse-linux-" + srvArch
-				fallbackSingle += fmt.Sprintf(`
+				if src == "mirror" {
+					fallbackSingle = fmt.Sprintf(`
+if [ ! -s "$SRC" ]; then
+  curl -fsSL --connect-timeout 8 --max-time 45 %s -o "$SRC" 2>/dev/null || rm -f "$SRC"
+fi`, sshclient.ShQuote(mpIR)) + fallbackSingle
+				} else {
+					fallbackSingle += fmt.Sprintf(`
 if [ ! -s "$SRC" ]; then
   curl -fsSL --connect-timeout 8 --max-time 45 %s -o "$SRC" 2>/dev/null || rm -f "$SRC"
 fi`, sshclient.ShQuote(mpIR))
+				}
 			}
 			if sp.Bin == "eztunnel" {
 				ezArch := "x86_64"
@@ -2738,7 +2747,7 @@ fi
 `, stageDir, sp.Bin, fallbackSingle, symLink, aptFallback, verExtract, skipPrereqBlock, srvArch)
 
 		oneTmo := 35 * time.Second
-		if sp.Bin == "eztunnel" {
+		if sp.Bin == "eztunnel" || sp.Bin == "mpulse" {
 			oneTmo = 90 * time.Second
 		}
 		oneRes := h.runOnServer(srv, oneCmd, oneTmo)
