@@ -9657,6 +9657,8 @@ body.light-mode .m4-bin-upd.has-upd {
 
 /* Compact Round Install-All-Updates Button (Downward Arrow + Mini Count Indicator + Golden Neon Glow) */
 #btn-m4-upd-bins.m4-fleet-upd-btn {
+  width: 34px;
+  height: 34px;
   position: relative;
   overflow: visible !important;
 }
@@ -20051,13 +20053,13 @@ html body[data-te-v2="1"][data-mc-advanced2="true"] #chrome #util-bar {
         <div class="flexw" style="gap:8px; align-items:center;">
           <button class="btn btn-sky" data-act="add" data-i18n="btn_add_srv">+ Add server</button>
           <button class="btn btn-ghost" data-act="probe-all" data-i18n="btn_refresh">Refresh all (SSH)</button>
+          <button type="button" class="mc-mini-btn m4-fleet-upd-btn" id="btn-m4-upd-bins" title="Install All Updates" aria-label="Install All Updates" onclick="openM4UpdateBinariesModal()"><span class="m4-fu-ico" id="m4-fu-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><polyline points="7 11 12 16 17 11"/><path d="M5 20h14"/></svg></span><span class="m4-fu-badge" id="m4-fu-badge" style="display:none;"></span></button>
           <div class="mc-pop-wrap">
             <button type="button" class="mc-more-btn" id="btn-srv-more" aria-expanded="false" aria-controls="srv-more-pop" title="Tools &amp; Settings" onclick="toggleMcMorePop(event, 'srv-more-pop', this)">
               <svg viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg>
             </button>
             <div class="mc-more-pop" id="srv-more-pop" style="min-width:245px;">
               <button type="button" class="mc-more-item" id="btn-live-srv" onclick="closeMcMorePops(); toggleLiveServers()"><span class="mc-more-item-l">⚡ LIVE: ON</span></button>
-              <button type="button" class="mc-more-item" id="btn-m4-upd-bins" onclick="closeMcMorePops(); openM4UpdateBinariesModal()"><span class="mc-more-item-l"><span class="m4-fu-ico" id="m4-fu-ico">⬇</span><span>Install All Updates</span></span><span class="m4-fu-badge" id="m4-fu-badge" style="display:none;"></span></button>
               <button type="button" class="mc-more-item" id="btn-srv-clean-reset-all" onclick="closeMcMorePops(); openCleanResetAllModal()"><span class="mc-more-item-l">✨ Clean Reset All Servers</span></button>
               <button type="button" class="mc-more-item" id="btn-srv-notify" onclick="closeMcMorePops(); toggleSrvBrowserNotify()"><span class="mc-more-item-l">🔔 Browser Offline Alerts</span></button>
               <div class="mc-more-sep"></div>
