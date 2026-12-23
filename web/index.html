@@ -35224,12 +35224,14 @@ async function saveEditedTunnel(forceSkipPretest) {
       steps[3].txt = fa ? `✔ پینگ فعلی تانل جدید ثبت شد: ${finalPing}` : `✔ Current live tunnel ping: ${finalPing}`;
       renderTeSwitchSteps(steps);
       if ($('te-ring-wrap')) $('te-ring-wrap').classList.add('is-ok');
-      setTeSwitchProgress(100, fa ? '✅ پروتکل تانل با موفقیت عوض شد!' : '✅ Protocol Switched Successfully!');
+      setTeSwitchProgress(100, '');
+      if ($('te-sw-title')) $('te-sw-title').innerHTML = `<span style="display:inline-flex;align-items:center;gap:6px;"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="var(--green,#10b981)" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg><span>${fa ? 'پروتکل تانل با موفقیت عوض شد!' : 'Protocol Switched Successfully!'}</span></span>`;
 
       if ($('te-sw-summary')) {
         $('te-sw-summary').innerHTML = `
-          <div style="font-size:.83rem; font-weight:800; color:var(--green, #10b981); text-align:center;">
-            ${fa ? '🎉 تعویض پروتکل با موفقیت انجام شد و تانل جدید فعال است' : '🎉 Protocol switch complete — new tunnel is active'}
+          <div style="font-size:.83rem; font-weight:800; color:var(--green, #10b981); display:flex; align-items:center; justify-content:center; gap:6px;">
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3-1.9 5.8a2 2 0 0 1-1.3 1.3L3 12l5.8 1.9a2 2 0 0 1 1.3 1.3L12 21l1.9-5.8a2 2 0 0 1 1.3-1.3L21 12l-5.8-1.9a2 2 0 0 1-1.3-1.3Z"/></svg>
+            <span>${fa ? 'تعویض پروتکل با موفقیت انجام شد و تانل جدید فعال است' : 'Protocol switch complete — new tunnel is active'}</span>
           </div>
           <div class="te-sw-sum-grid">
             <div class="te-sw-sum-box">
@@ -35242,14 +35244,14 @@ async function saveEditedTunnel(forceSkipPretest) {
             </div>
             <div class="te-sw-sum-box">
               <span class="te-sw-sum-k">${fa ? 'پینگ فعلی تانل' : 'Current Ping'}</span>
-              <span class="te-sw-sum-v mono" style="color:var(--green, #10b981);">⚡ ${esc(finalPing)}</span>
+              <span class="te-sw-sum-v mono" style="color:var(--green, #10b981); display:inline-flex; align-items:center; justify-content:center; gap:4px;"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>${esc(finalPing)}</span>
             </div>
           </div>`;
         $('te-sw-summary').classList.add('show');
       }
       if ($('te-sw-foot')) {
         $('te-sw-foot').style.display = 'flex';
-        $('te-sw-foot').innerHTML = `<button type="button" class="btn btn-sky btn-sm" onclick="closeModal('tun-edit-modal'); loadTunnels();">${fa ? '✓ عالی، بستن' : '✓ Done'}</button>`;
+        $('te-sw-foot').innerHTML = `<button type="button" class="btn btn-sky btn-sm" style="display:inline-flex;align-items:center;gap:5px;" onclick="closeModal('tun-edit-modal'); loadTunnels();"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>${fa ? 'عالی، بستن' : 'Done'}</button>`;
       }
       loadTunnels();
       return;
@@ -39087,12 +39089,19 @@ function setTeSwitchProgress(pct, title) {
   if (title && $('te-sw-title')) $('te-sw-title').textContent = title;
 }
 
-function renderTeSwitchSteps(steps) {
-  const box = $('te-sw-steps');
+function _mcStepSvg(st) {
+  if (st === 'done') return '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>';
+  if (st === 'err') return '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>';
+  if (st === 'active') return '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="animation:spin 1s linear infinite;"><path d="M21 12a9 9 0 1 1-6.219-8.56"/></svg>';
+  return '<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="opacity:.45;"><circle cx="12" cy="12" r="8"/></svg>';
+}
+
+function renderTeSwitchSteps(steps, targetId) {
+  const box = $(targetId || 'te-sw-steps');
   if (!box) return;
   box.innerHTML = (steps || []).map(s => {
-    const ico = s.st === 'done' ? '✔' : (s.st === 'err' ? '✖' : (s.st === 'active' ? '⏳' : '○'));
-    return `<div class="te-sw-step ${s.st}"><span style="flex-shrink:0;">${ico}</span><span>${esc(s.txt)}</span></div>`;
+    const cleanTxt = String(s.txt || '').replace(/^[\s✔✓✖✗✅❌⏳○●]+/, '');
+    return `<div class="te-sw-step ${s.st}"><span style="flex-shrink:0;display:inline-flex;align-items:center;">${_mcStepSvg(s.st)}</span><span>${esc(cleanTxt)}</span></div>`;
   }).join('');
 }
 
@@ -44856,6 +44865,22 @@ function renderM4SmartState(j) {
       <button type="button" class="btn btn-danger btn-sm" onclick="closeM4NewTunModal()">✕</button>
     </div>
 
+    <!-- Circular Live Deploy Progress Panel (mirrors Live Tunnel Editor) -->
+    <div id="m4-dp-panel" class="te-sw-panel">
+      <div class="te-ring-wrap" id="m4-dp-ring-wrap">
+        <svg class="te-ring-svg" viewBox="0 0 120 120">
+          <circle class="te-ring-bg" cx="60" cy="60" r="50"></circle>
+          <circle class="te-ring-fg" id="m4-dp-ring-fg" cx="60" cy="60" r="50"></circle>
+        </svg>
+        <span class="te-ring-pct mono" id="m4-dp-ring-pct">0%</span>
+      </div>
+      <div class="te-sw-title" id="m4-dp-title">Deploying Tunnel...</div>
+      <div class="te-sw-steps" id="m4-dp-steps"></div>
+      <div class="te-sw-summary" id="m4-dp-summary"></div>
+      <div class="flexw" id="m4-dp-foot" style="display:none; justify-content:center; gap:8px; margin-top:4px;"></div>
+    </div>
+
+    <div id="m4-nt-form-body">
     <div class="row2">
       <div class="field">
         <label id="m4-nt-lbl-ir" class="m4-lbl-flag" style="display:inline-flex;align-items:center;gap:6px;">Iran Server</label>
@@ -45051,6 +45076,7 @@ function renderM4SmartState(j) {
         <button type="button" class="btn btn-warn" id="m4-pt-btn" onclick="runM4ProtoTest()"><span class="mc-vi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round"><path d="M10 2v7.31"/><path d="M14 9.3V1.99"/><path d="M8.5 2h7"/><path d="M14 9.3a6.5 6.5 0 1 1-4 0"/></svg></span> Test</button>
         <button type="button" class="btn btn-sky" id="m4-nt-deploy" onclick="deployM4NewTunnel()"><span class="mc-vi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 16.5c-1.5 1.26-2 5-2 5s3.74-.5 5-2c.71-.84.7-2.13-.09-2.91a2.18 2.18 0 0 0-2.91-.09z"/><path d="m12 15-3-3a22 22 0 0 1 2-3.95A12.88 12.88 0 0 1 22 2c0 2.72-.78 7.5-6 11a22.35 22.35 0 0 1-4 2z"/><path d="M9 12H4s.55-3.03 2-4c1.62-1.08 5 0 5 0"/><path d="M12 15v5s3.03-.55 4-2c1.08-1.62 0-5 0-5"/></svg></span> Deploy Tunnel</button>
       </div>
+    </div>
     </div>
   </div>
 </div>
@@ -45476,6 +45502,7 @@ async function openM4NewTunModal() {
     const pps = (typeof PORT_PROFILES !== 'undefined' && Array.isArray(PORT_PROFILES)) ? PORT_PROFILES : [];
     ppBox.innerHTML = pps.map(p => `<button type="button" class="btn btn-ghost btn-sm" style="border-radius:999px; font-size:.71rem; padding:3px 10px;" data-ports="${esc(p.ports)}" onclick="$('m4-nt-ports').value=this.dataset.ports">🔌 ${esc(p.name)}</button>`).join('');
   }
+  resetM4DeployUI();
   $('m4-new-tun-modal').classList.add('active');
 }
 
@@ -45720,67 +45747,161 @@ async function deployM4NewTunnel() {
   };
 
   const btn = $('m4-nt-deploy');
-  const oldLbl = btn ? btn.textContent : '';
-  const box = $('m4-pt-res');
-  if (btn) { btn.disabled = true; btn.textContent = fa ? '⏳ در حال ساخت...' : '⏳ Deploying...'; }
-  let dpPct = 8;
-  const dpStages = fa ? [
-    [0, 'آماده‌سازی پیکربندی تانل و بررسی پورت‌ها...'],
-    [28, 'ارسال کانفیگ و راه‌اندازی سرویس روی سرورها...'],
-    [65, 'بررسی فعال بودن سرویس و برقراری اتصال...'],
-    [88, 'ثبت نهایی تانل در پنل...']
-  ] : [
-    [0, 'Preparing tunnel config & checking ports...'],
-    [28, 'Deploying configs & services to Iran & Foreign...'],
-    [65, 'Verifying active service & connectivity...'],
-    [88, 'Finalizing tunnel deployment...']
+  const oldHtml = btn ? btn.innerHTML : '';
+  if (btn) btn.disabled = true;
+
+  const protoLbl = (apiEng.toUpperCase() + (tr && tr !== 'raw' ? ':' + tr.toUpperCase() : '') + ' (' + ipm.toUpperCase() + ')');
+  const irName = (irSrv && irSrv.name) ? irSrv.name : ('#' + irId);
+  const frName = (frSrv && frSrv.name) ? frSrv.name : ('#' + frId);
+  const routeLbl = `${irName} ⇄ ${frName}`;
+
+  if ($('m4-nt-form-body')) $('m4-nt-form-body').style.display = 'none';
+  if ($('m4-dp-panel')) $('m4-dp-panel').classList.add('show');
+  if ($('m4-dp-ring-wrap')) $('m4-dp-ring-wrap').classList.remove('is-ok', 'is-err');
+  if ($('m4-dp-summary')) { $('m4-dp-summary').classList.remove('show'); $('m4-dp-summary').innerHTML = ''; }
+  if ($('m4-dp-foot')) { $('m4-dp-foot').style.display = 'none'; $('m4-dp-foot').innerHTML = ''; }
+
+  const steps = [
+    { st: 'active', txt: fa ? `آماده‌سازی پیکربندی ${protoLbl} و بررسی پورت‌ها...` : `Preparing ${protoLbl} config & checking ports...` },
+    { st: 'wait',   txt: fa ? `ارسال کانفیگ و راه‌اندازی سرویس روی ${routeLbl}...` : `Deploying services to ${routeLbl}...` },
+    { st: 'wait',   txt: fa ? 'تایید فعال بودن سرویس و ثبت نهایی تانل...' : 'Verifying active service & registering tunnel...' },
+    { st: 'wait',   txt: fa ? 'سنجش پینگ لحظه‌ای تانل جدید...' : 'Measuring live ping of new tunnel...' }
   ];
-  if (box) {
-    box.style.display = 'block';
-    box.style.width = '100%';
-    box.innerHTML = `<div class="mc-live-prog-box" style="margin-bottom:0;"><div class="mc-live-prog-head"><span class="mc-live-prog-lbl" id="m4-dp-lbl">${esc(dpStages[0][1])}</span><span id="m4-dp-pct" class="badge b-iran mono">8%</span></div><div class="mc-live-prog-track"><div id="m4-dp-fill" class="mc-live-prog-fill is-busy" style="width:8%;"></div></div></div>`;
-  }
+  renderTeSwitchSteps(steps, 'm4-dp-steps');
+  setM4DeployProgress(12, fa ? `در حال آماده‌سازی ${protoLbl}...` : `Preparing ${protoLbl}...`);
+
+  let dpPct = 12;
   const dpTmr = setInterval(() => {
-    if (dpPct < 93) {
-      dpPct = Math.min(93, dpPct + (dpPct < 45 ? 3.5 : (dpPct < 80 ? 2.0 : 0.7)));
-      let lbl = dpStages[0][1];
-      dpStages.forEach(([p, t]) => { if (dpPct >= p) lbl = t; });
-      if ($('m4-dp-fill')) $('m4-dp-fill').style.width = Math.round(dpPct) + '%';
-      if ($('m4-dp-pct')) $('m4-dp-pct').textContent = Math.round(dpPct) + '%';
-      if ($('m4-dp-lbl')) $('m4-dp-lbl').textContent = lbl;
+    if (dpPct < 84) {
+      dpPct = Math.min(84, dpPct + (dpPct < 40 ? 4.0 : (dpPct < 70 ? 2.2 : 0.8)));
+      if (dpPct >= 30 && steps[0].st === 'active') {
+        steps[0].st = 'done';
+        steps[0].txt = fa ? `پیکربندی ${protoLbl} آماده شد (پورت کنترل ${tPort})` : `${protoLbl} config validated (control port ${tPort})`;
+        steps[1].st = 'active';
+        renderTeSwitchSteps(steps, 'm4-dp-steps');
+        setM4DeployProgress(dpPct, fa ? `در حال راه‌اندازی سرویس روی ${routeLbl}...` : `Deploying services to ${routeLbl}...`);
+      } else if (dpPct >= 66 && steps[1].st === 'active') {
+        steps[1].st = 'done';
+        steps[1].txt = fa ? `سرویس‌ها روی ${routeLbl} نصب و اجرا شدند` : `Services deployed on ${routeLbl}`;
+        steps[2].st = 'active';
+        renderTeSwitchSteps(steps, 'm4-dp-steps');
+        setM4DeployProgress(dpPct, fa ? 'در حال تایید اتصال و ثبت نهایی...' : 'Verifying active service & finalizing...');
+      } else {
+        setM4DeployProgress(dpPct);
+      }
     }
-  }, 280);
+  }, 300);
+
   try {
     const r = await api('api/tunnels', 'POST', payload, 120000);
     clearInterval(dpTmr);
     if (r && r.ok) {
-      if ($('m4-dp-fill')) { $('m4-dp-fill').style.width = '100%'; $('m4-dp-fill').className = 'mc-live-prog-fill is-ok'; }
-      if ($('m4-dp-pct')) { $('m4-dp-pct').textContent = '100%'; $('m4-dp-pct').className = 'badge b-ok mono'; }
-      if ($('m4-dp-lbl')) {
-        $('m4-dp-lbl').textContent = r.duplicate
-          ? (fa ? '⚠ تانل تکراری ثبت شد (Stopped)' : '⚠ Duplicate tunnel saved (Stopped)')
-          : (fa ? '✔ تانل با موفقیت ساخته و فعال شد!' : '✔ Tunnel deployed & active!');
-        $('m4-dp-lbl').style.color = r.duplicate ? 'var(--yellow,#f59e0b)' : 'var(--green,#10b981)';
+      steps[0].st = 'done';
+      steps[0].txt = fa ? `پیکربندی ${protoLbl} تایید شد (پورت کنترل ${tPort})` : `${protoLbl} config validated (control port ${tPort})`;
+      steps[1].st = 'done';
+      steps[1].txt = fa ? `سرویس‌ها روی ${routeLbl} با موفقیت راه‌اندازی شدند` : `Deployed ${protoLbl} on ${routeLbl}`;
+      steps[2].st = 'done';
+      steps[2].txt = r.duplicate
+        ? (fa ? 'تانل تکراری ثبت شد (در حالت متوقف نگه داشته شد)' : 'Duplicate tunnel saved (kept Stopped)')
+        : (fa ? `تانل «${name}» با موفقیت ثبت و فعال شد` : `Tunnel "${name}" registered & active`);
+      steps[3].st = 'active';
+      renderTeSwitchSteps(steps, 'm4-dp-steps');
+      setM4DeployProgress(92, fa ? 'در حال دریافت پینگ لحظه‌ای تانل جدید...' : 'Measuring live ping of new tunnel...');
+
+      let finalPing = '---';
+      try {
+        if (r.id && !r.duplicate) {
+          const pr = await api('api/tunnels/live-pings?id=' + encodeURIComponent(r.id));
+          if (pr && pr.ok && pr.pings && pr.pings[String(r.id)] && pr.pings[String(r.id)].ping_ms && pr.pings[String(r.id)].ping_ms !== 'N/A') {
+            finalPing = pr.pings[String(r.id)].ping_ms;
+          }
+        }
+      } catch (e) {}
+
+      steps[3].st = 'done';
+      steps[3].txt = r.duplicate
+        ? (fa ? 'تانل قبلی همچنان فعال ماند' : 'Existing tunnel kept active')
+        : (fa ? `پینگ فعلی تانل جدید: ${finalPing}` : `Current live tunnel ping: ${finalPing}`);
+      renderTeSwitchSteps(steps, 'm4-dp-steps');
+      if ($('m4-dp-ring-wrap')) $('m4-dp-ring-wrap').classList.add('is-ok');
+      setM4DeployProgress(100, '');
+      if ($('m4-dp-title')) {
+        const titleTxt = r.duplicate
+          ? (fa ? 'تانل تکراری ثبت شد (متوقف)' : 'Duplicate Tunnel Saved (Stopped)')
+          : (fa ? 'تانل با موفقیت ساخته و فعال شد!' : 'Tunnel Deployed Successfully!');
+        $('m4-dp-title').innerHTML = `<span style="display:inline-flex;align-items:center;gap:6px;"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="var(--green,#10b981)" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg><span>${titleTxt}</span></span>`;
       }
-      if (r.duplicate) {
-        toast(fa ? '⚠ تانل تکراری ثبت شد؛ تانل اول فعال ماند و این تانل روی Stopped قرار گرفت' : '⚠ Duplicate tunnel saved as Stopped; existing tunnel kept active', true);
-      } else {
-        toast(fa ? '✔ تانل با موفقیت راه‌اندازی شد' : '✔ Tunnel deployed & active');
+
+      if ($('m4-dp-summary')) {
+        $('m4-dp-summary').innerHTML = `
+          <div style="font-size:.83rem; font-weight:800; color:var(--green, #10b981); display:flex; align-items:center; justify-content:center; gap:6px;">
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3-1.9 5.8a2 2 0 0 1-1.3 1.3L3 12l5.8 1.9a2 2 0 0 1 1.3 1.3L12 21l1.9-5.8a2 2 0 0 1 1.3-1.3L21 12l-5.8-1.9a2 2 0 0 1-1.3-1.3Z"/></svg>
+            <span>${r.duplicate ? (fa ? 'تانل تکراری ذخیره شد — تانل اصلی فعال است' : 'Duplicate saved — primary tunnel remains active') : (fa ? 'ساخت تانل کامل شد — تانل جدید هم‌اکنون فعال است' : 'Tunnel deployment complete — new tunnel is active')}</span>
+          </div>
+          <div class="te-sw-sum-grid">
+            <div class="te-sw-sum-box">
+              <span class="te-sw-sum-k">${fa ? 'مسیر تانل' : 'Route'}</span>
+              <span class="te-sw-sum-v mono" style="color:var(--text);">${esc(routeLbl)}</span>
+            </div>
+            <div class="te-sw-sum-box">
+              <span class="te-sw-sum-k">${fa ? 'پروتکل' : 'Protocol'}</span>
+              <span class="te-sw-sum-v mono" style="color:var(--accent);">${esc(protoLbl)}</span>
+            </div>
+            <div class="te-sw-sum-box">
+              <span class="te-sw-sum-k">${fa ? 'پینگ فعلی' : 'Current Ping'}</span>
+              <span class="te-sw-sum-v mono" style="color:var(--green, #10b981); display:inline-flex; align-items:center; justify-content:center; gap:4px;"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>${esc(finalPing)}</span>
+            </div>
+          </div>`;
+        $('m4-dp-summary').classList.add('show');
       }
+
+      if ($('m4-dp-foot')) {
+        $('m4-dp-foot').style.display = 'flex';
+        $('m4-dp-foot').innerHTML = `<button type="button" class="btn btn-sky btn-sm" style="display:inline-flex;align-items:center;gap:5px;" onclick="closeM4NewTunModal(); if(typeof loadTunnels==='function') loadTunnels();"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>${fa ? 'عالی، بستن' : 'Done'}</button>`;
+      }
+
       if (typeof loadTunnels === 'function') loadTunnels();
       if (typeof loadServers === 'function') loadServers();
-      setTimeout(() => closeM4NewTunModal(), 650);
     } else {
       const errMsg = (r && r.error) || (fa ? 'خطا در راه‌اندازی تانل' : 'Deploy failed');
-      if ($('m4-dp-fill')) { $('m4-dp-fill').style.width = '100%'; $('m4-dp-fill').className = 'mc-live-prog-fill is-err'; }
-      if ($('m4-dp-pct')) { $('m4-dp-pct').textContent = 'ERR'; $('m4-dp-pct').className = 'badge b-foreign mono'; }
-      if ($('m4-dp-lbl')) { $('m4-dp-lbl').textContent = '✖ ' + errMsg; $('m4-dp-lbl').style.color = 'var(--red,#ef4444)'; }
+      const failIdx = steps.findIndex(s => s.st === 'active');
+      const idxF = failIdx >= 0 ? failIdx : 1;
+      steps[idxF].st = 'err';
+      steps[idxF].txt = (fa ? 'خطا در ساخت تانل: ' : 'Deploy failed: ') + errMsg;
+      renderTeSwitchSteps(steps, 'm4-dp-steps');
+      if ($('m4-dp-ring-wrap')) $('m4-dp-ring-wrap').classList.add('is-err');
+      setM4DeployProgress(Math.max(25, Math.round(dpPct)), fa ? 'ساخت تانل با خطا مواجه شد' : 'Tunnel Deployment Failed');
+      if ($('m4-dp-foot')) {
+        $('m4-dp-foot').style.display = 'flex';
+        $('m4-dp-foot').innerHTML =
+          `<button type="button" class="btn btn-sky btn-sm" style="display:inline-flex;align-items:center;gap:5px;" onclick="resetM4DeployUI()"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 14 4 9 9 4"/><path d="M20 20v-7a4 4 0 0 0-4-4H4"/></svg>${fa ? 'بازگشت به فرم' : 'Back'}</button>` +
+          `<button type="button" class="btn btn-ghost btn-sm" onclick="closeM4NewTunModal()">${fa ? 'بستن' : 'Close'}</button>`;
+      }
       toast(errMsg, true);
     }
   } finally {
     clearInterval(dpTmr);
-    if (btn) { btn.disabled = false; btn.textContent = oldLbl; }
+    if (btn) { btn.disabled = false; btn.innerHTML = oldHtml; }
   }
+}
+
+function setM4DeployProgress(pct, title) {
+  const clamped = Math.max(0, Math.min(100, Math.round(pct || 0)));
+  const circ = 314.16;
+  const fg = $('m4-dp-ring-fg');
+  if (fg) fg.style.strokeDashoffset = String(circ * (1 - clamped / 100));
+  if ($('m4-dp-ring-pct')) $('m4-dp-ring-pct').textContent = clamped + '%';
+  if (title && $('m4-dp-title')) $('m4-dp-title').textContent = title;
+}
+
+function resetM4DeployUI() {
+  if ($('m4-nt-form-body')) $('m4-nt-form-body').style.display = 'block';
+  if ($('m4-dp-panel')) $('m4-dp-panel').classList.remove('show');
+  if ($('m4-dp-ring-wrap')) $('m4-dp-ring-wrap').classList.remove('is-ok', 'is-err');
+  setM4DeployProgress(0, '');
+  if ($('m4-dp-steps')) $('m4-dp-steps').innerHTML = '';
+  if ($('m4-dp-summary')) { $('m4-dp-summary').classList.remove('show'); $('m4-dp-summary').innerHTML = ''; }
+  if ($('m4-dp-foot')) { $('m4-dp-foot').style.display = 'none'; $('m4-dp-foot').innerHTML = ''; }
 }
 
 /* ── Server-to-Server Copy Modal in Termius SFTP ── */

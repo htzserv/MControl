@@ -26,6 +26,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime/debug"
 	"strconv"
 	"strings"
 	"sync"
@@ -646,6 +647,12 @@ func (vl *veilTLSListener) Accept() (net.Conn, error) {
 }
 
 func main() {
+	if os.Getenv("GOGC") == "" {
+		debug.SetGCPercent(40)
+	}
+	if os.Getenv("GOMEMLIMIT") == "" {
+		debug.SetMemoryLimit(48 << 20)
+	}
 	primaryPeer = strings.TrimSpace(os.Getenv("MC_PEER"))
 	masterURL = strings.TrimSpace(os.Getenv("MC_MASTER_URL"))
 	masterCertFP = strings.ToLower(strings.TrimSpace(os.Getenv("MC_MASTER_CERT_FP")))

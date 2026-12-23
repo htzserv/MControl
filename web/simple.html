@@ -123,15 +123,87 @@ body.light {
 .wa-adv-body {
   padding: 10px 12px 6px;
 }
-.wa-eng-chips {
+.wa-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.wa-srv-list {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--r-lg);
+  overflow: hidden;
+  box-shadow: var(--shadow);
+}
+.wa-srv-row {
+  border-bottom: 1px solid var(--border);
+  border-inline-start: 3px solid var(--stripe, var(--accent));
+  transition: background .15s ease;
+}
+.wa-srv-row:last-child { border-bottom: none; }
+.wa-srv-main {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 9px 11px;
+  cursor: pointer;
+  user-select: none;
+}
+.wa-srv-main:active { background: var(--surface2); }
+.wa-srv-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  flex: 1;
+}
+.wa-srv-info { min-width: 0; flex: 1; }
+.wa-srv-top {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+}
+.wa-srv-name {
+  font-size: .84rem;
+  font-weight: 800;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.wa-srv-sub {
+  font-size: .68rem;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  margin-top: 1px;
+}
+.wa-srv-right {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+.wa-srv-chev {
+  color: var(--muted);
+  display: inline-flex;
+  transition: transform .2s ease;
+}
+.wa-srv-row.open .wa-srv-chev { transform: rotate(180deg); color: var(--accent); }
+.wa-srv-exp {
+  display: none;
+  padding: 8px 11px 10px;
+  background: var(--bg2);
+  border-top: 1px dashed var(--border);
+}
+.wa-srv-row.open .wa-srv-exp { display: block; }
+.wa-srv-tuns {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
-  margin-top: 2px;
-}
-.wa-eng-chips .wa-chip {
-  padding: 5px 10px;
-  font-size: .74rem;
+  gap: 5px;
+  margin-bottom: 8px;
 }
 .wa-port-presets {
   display: flex;
@@ -786,13 +858,13 @@ body.light .wa-err-box { color: #be123c; background: rgba(225, 29, 72, 0.1); }
       <div class="wa-sec-bar">
         <div class="wa-sec-title" data-i="t_servers">سرورها</div>
         <div class="wa-row">
-          <button type="button" class="wa-btn sm" onclick="waProbeAllServers()">↻ <span data-i="btn_probe">بررسی همه</span></button>
+          <button type="button" class="wa-btn sm" onclick="waProbeAllServers()"><span class="wa-vi" aria-hidden="true" style="width:13px;height:13px;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg></span><span data-i="btn_probe">بررسی همه</span></button>
           <button type="button" class="wa-btn pri sm" onclick="waOpenServerModal()">+ <span data-i="add_srv">افزودن سرور</span></button>
         </div>
       </div>
       <div class="wa-chips" id="srv-filter-chips">
         <button type="button" class="wa-chip active" data-sf="all" onclick="waSetSrvFilter('all')" data-i="f_all">همه</button>
-        <button type="button" class="wa-chip" data-sf="iran" onclick="waSetSrvFilter('iran')" data-i="f_iran">🇮🇷 ایران</button>
+        <button type="button" class="wa-chip" data-sf="iran" onclick="waSetSrvFilter('iran')"><span class="wa-vi" aria-hidden="true" style="width:14px;height:14px;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg></span><span data-i="f_iran">ایران</span></button>
         <button type="button" class="wa-chip" data-sf="foreign" onclick="waSetSrvFilter('foreign')"><span class="wa-vi" aria-hidden="true" style="width:14px;height:14px;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10Z"/></svg></span><span data-i="f_for">خارج</span></button>
       </div>
       <div class="wa-field"><input id="srv-search" class="wa-inp" data-ph="ph_srv_search" placeholder="جستجوی نام یا IP سرور..." oninput="waRenderServers()"></div>
@@ -1370,46 +1442,38 @@ body.light .wa-err-box { color: #be123c; background: rgba(225, 29, 72, 0.1); }
       <div style="font-size:.72rem; color:var(--muted);" data-i="smt_box_d">پینگ و سرعت بین دو سرور تست شده و بهترین تانل خودکار ساخته می‌شود.</div>
     </div>
 
-    <!-- 1. Name & Servers -->
-    <div class="wa-field"><label data-i="tun_name">نام تانل</label><input id="mt-name" class="wa-inp" placeholder="Germany-Main"></div>
+    <!-- 1. Name & Engine Dropdown -->
+    <div class="wa-grid2">
+      <div class="wa-field"><label data-i="tun_name">نام تانل</label><input id="mt-name" class="wa-inp" placeholder="Germany-Main"></div>
+      <div class="wa-field" id="mt-eng-wrap">
+        <label data-i="tun_eng">موتور</label>
+        <select id="mt-eng" class="wa-sel" onchange="waOnTunEngChange()">
+          <option value="backhaul">Backhaul</option>
+          <option value="eztunnel">EZTunnel</option>
+          <option value="wattun">WatTunnel</option>
+          <option value="rathole">Rathole</option>
+          <option value="paqet">Paqet</option>
+          <option value="gre">GRE</option>
+          <option value="ipip">IPIP</option>
+          <option value="vxlan">VXLAN</option>
+          <option value="wireguard">WireGuard</option>
+        </select>
+      </div>
+      <div class="wa-field hidden" id="mt-smt-cnt-wrap"><label data-i="smt_cnt">تعداد موتورهای تست</label>
+        <select id="mt-smt-cnt" class="wa-sel">
+          <option value="3">3 (سریع)</option>
+          <option value="5" selected>5 (پیشنهادی)</option>
+          <option value="8">8 (کامل)</option>
+        </select>
+      </div>
+    </div>
+
+    <!-- 2. Servers -->
     <div class="wa-grid2">
       <div class="wa-field"><label data-i="lbl_iran_srv">سرور ایران</label><select id="mt-iran" class="wa-sel"></select></div>
       <div class="wa-field"><label data-i="lbl_for_srv">سرور خارج</label><select id="mt-for" class="wa-sel"></select></div>
     </div>
     <div class="wa-field hidden" id="mt-relay-wrap"><label data-i="tun_relay">سرور میانی (Relay)</label><select id="mt-relay" class="wa-sel"></select></div>
-
-    <!-- 2. Engine Quick Buttons -->
-    <div class="wa-field" id="mt-eng-wrap">
-      <label data-i="tun_eng">موتور</label>
-      <div class="wa-eng-chips" id="mt-eng-chips">
-        <button type="button" class="wa-chip" data-eng="backhaul" onclick="waPickTunEng('backhaul')">Backhaul</button>
-        <button type="button" class="wa-chip" data-eng="eztunnel" onclick="waPickTunEng('eztunnel')">EZTunnel</button>
-        <button type="button" class="wa-chip" data-eng="gre" onclick="waPickTunEng('gre')">GRE</button>
-        <button type="button" class="wa-chip" data-eng="paqet" onclick="waPickTunEng('paqet')">Paqet</button>
-        <button type="button" class="wa-chip" data-eng="rathole" onclick="waPickTunEng('rathole')">Rathole</button>
-        <button type="button" class="wa-chip" data-eng="vxlan" onclick="waPickTunEng('vxlan')">VXLAN</button>
-        <button type="button" class="wa-chip" data-eng="wattun" onclick="waPickTunEng('wattun')">WatTunnel</button>
-        <button type="button" class="wa-chip" data-eng="wireguard" onclick="waPickTunEng('wireguard')">WireGuard</button>
-      </div>
-      <select id="mt-eng" class="wa-sel hidden" onchange="waOnTunEngChange()">
-        <option value="backhaul">Backhaul</option>
-        <option value="eztunnel">EZTunnel</option>
-        <option value="gre">GRE</option>
-        <option value="paqet">Paqet</option>
-        <option value="rathole">Rathole</option>
-        <option value="vxlan">VXLAN</option>
-        <option value="wattun">WatTunnel</option>
-        <option value="wireguard">WireGuard</option>
-      </select>
-    </div>
-
-    <div class="wa-field hidden" id="mt-smt-cnt-wrap"><label data-i="smt_cnt">تعداد موتورهای تست</label>
-      <select id="mt-smt-cnt" class="wa-sel">
-        <option value="3">3 (سریع)</option>
-        <option value="5" selected>5 (پیشنهادی)</option>
-        <option value="8">8 (کامل)</option>
-      </select>
-    </div>
 
     <!-- 3. Transport + Control Port -->
     <div class="wa-grid2" id="mt-man-row">
@@ -1708,7 +1772,8 @@ const WA_IC = {
   clock: '<circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/>',
   alert: '<path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/>',
   link: '<path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/>',
-  reset: '<path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/>'
+  reset: '<path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/>',
+  chevDown: '<polyline points="6 9 12 15 18 9"/>'
 };
 function waIco(name, sz) {
   const p = WA_IC[name] || WA_IC.info;
@@ -2288,6 +2353,14 @@ async function waLoadServers() {
     _waSrvBusy = false;
   }
 }
+const _waOpenSrvRows = new Set();
+function waToggleSrvRow(id) {
+  const k = String(id);
+  if (_waOpenSrvRows.has(k)) _waOpenSrvRows.delete(k);
+  else _waOpenSrvRows.add(k);
+  const el = $('srv-row-' + id);
+  if (el) el.classList.toggle('open', _waOpenSrvRows.has(k));
+}
 function waRenderServers() {
   const box = $('srv-list');
   if (!box) return;
@@ -2302,53 +2375,68 @@ function waRenderServers() {
     return;
   }
   const lblProbe = lang === 'fa' ? 'بررسی' : 'Probe';
-  const lblSetup = lang === 'fa' ? 'نصب' : 'Setup';
-  box.innerHTML = list.map(s => {
+  const rowsHtml = list.map(s => {
     const on = s.status === 'online';
     const ip = s.ipv4 || s.host || '';
     const stripe = s.role === 'iran' ? '#10b981' : '#38bdf8';
+    const isOpen = _waOpenSrvRows.has(String(s.id));
     const linked = (typeof TUNNELS !== 'undefined' && Array.isArray(TUNNELS))
       ? TUNNELS.filter(t => t && t.status !== 'deleted' && (+t.iran_server_id === +s.id || +t.foreign_server_id === +s.id))
       : [];
+    const tunBadge = linked.length
+      ? `<span class="wa-pill mono" style="padding:1px 6px; font-size:.62rem;">${waIco('link',10)}${linked.length}</span>`
+      : '';
     const tunsHtml = linked.length
-      ? `<div style="display:flex; flex-wrap:wrap; gap:6px; margin-bottom:8px; padding-top:6px; border-top:1px solid var(--border);">` +
+      ? `<div class="wa-srv-tuns">` +
         linked.map(t => {
           const isAct = (t.status === 'active');
           const peerNm = (+t.iran_server_id === +s.id) ? (t.foreign_name || ('#' + t.foreign_server_id)) : (t.iran_name || ('#' + t.iran_server_id));
-          return `<div class="wa-row" style="gap:5px; padding:3px 7px; border-radius:999px; background:var(--bg2); border:1px solid var(--border); font-size:.7rem;">` +
+          return `<div class="wa-row" style="gap:5px; padding:3px 7px; border-radius:999px; background:var(--surface); border:1px solid var(--border); font-size:.69rem;">` +
             `<span class="wa-dot ${isAct ? 'on' : (t.status === 'error' ? 'bad' : 'warn')}"></span>` +
             `<strong style="color:var(--text);">${esc(t.name)}</strong>` +
-            `<span class="mono" style="color:var(--accent); font-size:.64rem;">${esc(String(t.engine || '').toUpperCase())}</span>` +
+            `<span class="mono" style="color:var(--accent); font-size:.63rem;">${esc(String(t.engine || '').toUpperCase())}</span>` +
             `<span style="color:var(--muted);">⇄ ${esc(peerNm)}</span>` +
-            `<button type="button" class="wa-btn sm ${isAct ? 'warn' : 'ok'}" style="padding:3px 6px;" onclick="waTunAct(${t.id},'${isAct ? 'stop' : 'start'}')" title="${isAct ? (lang === 'fa' ? 'توقف' : 'Stop') : (lang === 'fa' ? 'ادامه' : 'Resume')}">${isAct ? waIco('stop',11) : waIco('play',11)}</button>` +
-            `<button type="button" class="wa-btn sm bad" style="padding:3px 6px;" data-tname="${esc(t.name)}" onclick="waDelTunnel(${t.id}, this.dataset.tname)" title="${lang === 'fa' ? 'حذف تانل' : 'Delete Tunnel'}">${waIco('x',11)}</button>` +
+            `<button type="button" class="wa-btn sm ${isAct ? 'warn' : 'ok'}" style="padding:2px 5px;" onclick="waTunAct(${t.id},'${isAct ? 'stop' : 'start'}')" title="${isAct ? (lang === 'fa' ? 'توقف' : 'Stop') : (lang === 'fa' ? 'ادامه' : 'Resume')}">${isAct ? waIco('stop',10) : waIco('play',10)}</button>` +
+            `<button type="button" class="wa-btn sm bad" style="padding:2px 5px;" data-tname="${esc(t.name)}" onclick="waDelTunnel(${t.id}, this.dataset.tname)" title="${lang === 'fa' ? 'حذف تانل' : 'Delete Tunnel'}">${waIco('x',10)}</button>` +
           `</div>`;
         }).join('') +
         `</div>`
       : '';
-    return `<div class="wa-item-card stripe" style="--stripe:${stripe}">
-      <div class="wa-between" style="margin-bottom:6px;">
-        <div class="wa-row" style="gap:7px;">
+    return `<div class="wa-srv-row ${isOpen ? 'open' : ''}" id="srv-row-${s.id}" style="--stripe:${stripe}">
+      <div class="wa-srv-main" onclick="waToggleSrvRow(${s.id})">
+        <div class="wa-srv-left">
           <span class="wa-dot ${on ? 'on' : 'off'}"></span>
-          <span>${ccFlag(s.country_code)}</span>
-          <strong style="font-size:.88rem;">${esc(s.name)}</strong>
-          <span class="wa-pill ${s.role === 'iran' ? 'ok' : 'sky'}">${s.role === 'iran' ? (lang === 'fa' ? 'ایران' : 'IR') : (lang === 'fa' ? 'خارج' : 'FR')}</span>
+          <span style="flex-shrink:0;">${ccFlag(s.country_code)}</span>
+          <div class="wa-srv-info">
+            <div class="wa-srv-top">
+              <span class="wa-srv-name">${esc(s.name)}</span>
+              <span class="wa-pill ${s.role === 'iran' ? 'ok' : 'sky'}" style="padding:1px 6px; font-size:.62rem;">${s.role === 'iran' ? (lang === 'fa' ? 'ایران' : 'IR') : (lang === 'fa' ? 'خارج' : 'FR')}</span>
+              ${tunBadge}
+            </div>
+            <div class="wa-srv-sub mono">${esc(ip)} · CPU ${esc(s.cpu || '0%')} · RAM ${esc(s.ram || '0%')}</div>
+          </div>
         </div>
-        <span class="wa-pill mono">${esc(s.ping_ms || '---')}</span>
+        <div class="wa-srv-right">
+          <span class="wa-pill mono" style="padding:2px 7px; font-size:.67rem;">${esc(s.ping_ms || 'N/A')}</span>
+          <span class="wa-srv-chev">${waIco('chevDown',14)}</span>
+        </div>
       </div>
-      <div class="wa-between" style="font-size:.73rem; color:var(--muted); margin-bottom:8px;">
-        <span class="mono" style="cursor:pointer;" data-val="${esc(ip)}" onclick="copyText(this.dataset.val,'IP')">${esc(ip)}:${s.port || 22}</span>
-        <span class="mono">CPU ${esc(s.cpu || '0%')} · RAM ${esc(s.ram || '0%')}</span>
-      </div>
-      ${tunsHtml}
-      <div class="wa-row" style="gap:6px;">
-        <button type="button" class="wa-btn sm" onclick="waProbeServer(${s.id})">${waIco('refresh',13)} ${lblProbe}</button>
-        <button type="button" class="wa-btn sm warn" data-sname="${esc(s.name)}" onclick="waServerReboot(${s.id}, this.dataset.sname)">${waIco('power',13)} ${lang === 'fa' ? 'ریستارت' : 'Reboot'}</button>
-        <button type="button" class="wa-btn sm pri" onclick="waOpenServerModal(${s.id})">${waIco('edit',13)} ${lang === 'fa' ? 'ویرایش' : 'Edit'}</button>
-        <button type="button" class="wa-btn sm bad" data-sname="${esc(s.name)}" onclick="waDeleteServer(${s.id}, this.dataset.sname)">${waIco('x',13)}</button>
+      <div class="wa-srv-exp">
+        <div class="wa-between" style="font-size:.71rem; color:var(--muted); margin-bottom:7px;">
+          <span class="mono" style="cursor:pointer;" data-val="${esc(ip)}" onclick="copyText(this.dataset.val,'IP')">${waIco('copy',11)} ${esc(ip)}:${s.port || 22}</span>
+          <span class="mono">CPU ${esc(s.cpu || '0%')} · RAM ${esc(s.ram || '0%')}</span>
+        </div>
+        ${tunsHtml}
+        <div class="wa-row" style="gap:6px;">
+          <button type="button" class="wa-btn sm" style="flex:1;" onclick="waProbeServer(${s.id})">${waIco('refresh',13)} ${lblProbe}</button>
+          <button type="button" class="wa-btn sm warn" style="flex:1;" data-sname="${esc(s.name)}" onclick="waServerReboot(${s.id}, this.dataset.sname)">${waIco('power',13)} ${lang === 'fa' ? 'ریستارت' : 'Reboot'}</button>
+          <button type="button" class="wa-btn sm pri" style="flex:1;" onclick="waOpenServerModal(${s.id})">${waIco('edit',13)} ${lang === 'fa' ? 'ویرایش' : 'Edit'}</button>
+          <button type="button" class="wa-btn sm bad" data-sname="${esc(s.name)}" onclick="waDeleteServer(${s.id}, this.dataset.sname)">${waIco('x',13)}</button>
+        </div>
       </div>
     </div>`;
   }).join('');
+  box.innerHTML = `<div class="wa-srv-list">${rowsHtml}</div>`;
 }
 async function waServerReboot(id, name) {
   if (!confirm(lang === 'fa' ? `سرور «${name}» همین الان ریستارت (ریبوت) شود؟` : `Reboot server "${name}" now?`)) return;
@@ -2700,10 +2788,9 @@ async function waConfirmTunnelEdit() {
 
 function waOnTunEngChange() {
   const eng = $('mt-eng').value;
-  document.querySelectorAll('#mt-eng-chips .wa-chip').forEach(b => b.classList.toggle('active', b.getAttribute('data-eng') === eng));
   const map = {
     backhaul: [['failover','Failover'],['grpcmux','GRPCMUX'],['kcpmux','KCPMUX'],['obfsmux','OBFSMUX'],['quicmux','QUICMUX'],['realitymux','REALITYMUX'],['tcp','TCP'],['tcpmux','TCPMUX'],['tls','TLS'],['tlsmux','TLSMUX'],['udp','UDP'],['ws','WS'],['wsmux','WSMUX'],['wss','WSS'],['wssmux','WSSMUX'],['xhttpmux','XHTTPMUX'],['xhttpsmux','XHTTPSMUX']],
-    eztunnel: [['dtls','DTLS'],['fec-raw','FEC-RAW'],['parallax','Parallax Stream'],['parallax-packet','Parallax+FEC ★'],['srtp','SRTP']],
+    eztunnel: [['dtls','DTLS'],['fec-raw','FEC-RAW'],['parallax','Parallax Stream'],['parallax-packet','Parallax+FEC'],['srtp','SRTP']],
     paqet: [['kcp','KCP']],
     rathole: [['noise','Noise'],['tcp','TCP'],['tls','TLS'],['websocket','WebSocket']],
     wattun: [['grpc','gRPC'],['h2','H2'],['icmp','ICMP'],['icmp+tcp','ICMP+TCP Bond'],['ptcp','PTCP'],['spray','SPRAY'],['tcp','TCP'],['tcp-rev','TCP-REV'],['tls','TLS'],['tls-rev','TLS-REV'],['udp','UDP'],['udp-dns','UDP-DNS'],['udp-hop','UDP-HOP'],['wss','WSS'],['wss-rev','WSS-REV']]

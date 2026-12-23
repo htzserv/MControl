@@ -346,6 +346,30 @@ func (h *Handler) handleTunnelLivePings(w http.ResponseWriter, r *http.Request) 
 		}
 	}
 
+	if onlyID == 0 && onlyServerID == 0 && r.URL.Query().Get("force") != "1" {
+		h.tunLiveRunMu.Lock()
+		if h.tunLiveRunning {
+			h.tunLiveRunMu.Unlock()
+			cachedOut := map[string]tunnelLivePing{}
+			h.tunLiveCacheMu.RLock()
+			for _, tid := range targetIDs {
+				if val, ok := h.tunLiveCache[tid]; ok {
+					cachedOut[strconv.FormatInt(tid, 10)] = val
+				}
+			}
+			h.tunLiveCacheMu.RUnlock()
+			writeJSON(w, http.StatusOK, map[string]any{"ok": true, "cached": true, "pings": cachedOut})
+			return
+		}
+		h.tunLiveRunning = true
+		h.tunLiveRunMu.Unlock()
+		defer func() {
+			h.tunLiveRunMu.Lock()
+			h.tunLiveRunning = false
+			h.tunLiveRunMu.Unlock()
+		}()
+	}
+
 	now := time.Now()
 	hasBaseline := map[int64]bool{}
 	h.tunTrafficMu.Lock()

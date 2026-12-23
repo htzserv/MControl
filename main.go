@@ -16,6 +16,7 @@ import (
 	"os"
 	"os/signal"
 	"path/filepath"
+	"runtime/debug"
 	"strconv"
 	"strings"
 	"sync"
@@ -176,6 +177,12 @@ func main() {
 	cliResetCreds := flag.Bool("cli-reset-creds", false, "Reset panel credentials using built-in bcrypt (reads password from MC_NEW_PASS or stdin) and exit")
 	cliUser := flag.String("cli-user", "", "Optional new username for -cli-reset-creds")
 	flag.Parse()
+	if os.Getenv("GOGC") == "" {
+		debug.SetGCPercent(50)
+	}
+	if os.Getenv("GOMEMLIMIT") == "" {
+		debug.SetMemoryLimit(128 << 20)
+	}
 
 	if *cliGet != "" {
 		ro, err := db.OpenReadOnly(*dataDir)

@@ -102,6 +102,8 @@ type Handler struct {
 	probeAllMu      sync.Mutex
 	probeAllBusy    bool
 	probeAllLast    time.Time
+	tunLiveRunMu    sync.Mutex
+	tunLiveRunning  bool
 	tunTrafficMu    sync.Mutex
 	tunTrafficCache map[int64]tunTrafficSample
 	tunLiveCacheMu  sync.RWMutex
@@ -1044,7 +1046,7 @@ func (h *Handler) probeAll() {
 
 func (h *Handler) probeAllOpts(skipFreshHeartbeat bool) {
 	h.probeAllMu.Lock()
-	if h.probeAllBusy || time.Since(h.probeAllLast) < 2*time.Second {
+	if h.probeAllBusy || time.Since(h.probeAllLast) < 10*time.Second {
 		h.probeAllMu.Unlock()
 		return
 	}
@@ -1061,7 +1063,7 @@ func (h *Handler) probeAllOpts(skipFreshHeartbeat bool) {
 	if err != nil {
 		return
 	}
-	sem := make(chan struct{}, 10)
+	sem := make(chan struct{}, 6)
 	var wg sync.WaitGroup
 	for _, item := range list {
 		if skipFreshHeartbeat && item.AuthMode == "peer" && item.Status == "online" && item.PingMs != "" && item.InstalledTools != "" {
