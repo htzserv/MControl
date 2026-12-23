@@ -414,6 +414,49 @@ button, input, select, textarea { font-family: inherit; color: inherit; }
 .wa-view { display: none; animation: waFade .2s ease; }
 .wa-view.active { display: block; }
 @keyframes waFade { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+.wa-view.wa-slide-l { animation: waSlideL .2s cubic-bezier(.22, 1, .36, 1); }
+.wa-view.wa-slide-r { animation: waSlideR .2s cubic-bezier(.22, 1, .36, 1); }
+@keyframes waSlideL { from { opacity: 0; transform: translateX(22px); } to { opacity: 1; transform: none; } }
+@keyframes waSlideR { from { opacity: 0; transform: translateX(-22px); } to { opacity: 1; transform: none; } }
+@keyframes waSpin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+.wa-prog-card {
+  margin: 10px 0;
+  padding: 10px 11px;
+  border-radius: 12px;
+  background: var(--bg2);
+  border: 1px solid var(--border);
+}
+.wa-prog-card.is-ok {
+  border-color: color-mix(in srgb, var(--green) 48%, var(--border));
+  background: color-mix(in srgb, var(--green) 7%, var(--bg2));
+}
+.wa-prog-card.is-err {
+  border-color: color-mix(in srgb, var(--red) 50%, var(--border));
+  background: color-mix(in srgb, var(--red) 7%, var(--bg2));
+}
+.wa-prog-steps {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  margin-top: 8px;
+}
+.wa-prog-step {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: .73rem;
+  color: var(--muted);
+}
+.wa-prog-step-l {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.wa-prog-step.is-active { color: var(--text); font-weight: 700; }
+.wa-prog-step.is-done { color: var(--green); font-weight: 700; }
+.wa-prog-step.is-err { color: var(--red); font-weight: 700; }
 
 /* ── Bottom Navigation Bar ── */
 .wa-bnav {
@@ -954,9 +997,7 @@ body.light .wa-err-box { color: #be123c; background: rgba(225, 29, 72, 0.1); }
           <button type="button" class="wa-btn pri sm" onclick="waOpenServerModal()">+ <span data-i="add_srv">افزودن سرور</span></button>
         </div>
       </div>
-      <div class="wa-chips" id="srv-filter-chips">
-        <button type="button" class="wa-chip active" data-sf="all" onclick="waSetSrvFilter('all')" data-i="f_all">همه</button>
-      </div>
+      <div class="wa-chips" id="srv-filter-chips"></div>
       <div class="wa-field"><input id="srv-search" class="wa-inp" data-ph="ph_srv_search" placeholder="جستجوی نام یا IP سرور..." oninput="waRenderServers()"></div>
       <div id="srv-list"></div>
     </section>
@@ -1560,14 +1601,14 @@ body.light .wa-err-box { color: #be123c; background: rgba(225, 29, 72, 0.1); }
 
     <!-- 2. Servers -->
     <div class="wa-grid2">
-      <div class="wa-field"><label data-i="lbl_iran_srv">سرور ایران</label><select id="mt-iran" class="wa-sel"></select></div>
-      <div class="wa-field"><label data-i="lbl_for_srv">سرور خارج</label><select id="mt-for" class="wa-sel"></select></div>
+      <div class="wa-field"><label data-i="lbl_iran_srv">سرور ایران</label><select id="mt-iran" class="wa-sel" onchange="waResetTunTestBox()"></select></div>
+      <div class="wa-field"><label data-i="lbl_for_srv">سرور خارج</label><select id="mt-for" class="wa-sel" onchange="waResetTunTestBox()"></select></div>
     </div>
     <div class="wa-field hidden" id="mt-relay-wrap"><label data-i="tun_relay">سرور میانی (Relay)</label><select id="mt-relay" class="wa-sel"></select></div>
 
     <!-- 3. Transport + Control Port -->
     <div class="wa-grid2" id="mt-man-row">
-      <div class="wa-field" id="mt-tr-wrap"><label data-i="tun_tr">پروتکل (Transport)</label><select id="mt-tr" class="wa-sel"></select></div>
+      <div class="wa-field" id="mt-tr-wrap"><label data-i="tun_tr">پروتکل (Transport)</label><select id="mt-tr" class="wa-sel" onchange="waResetTunTestBox()"></select></div>
       <div class="wa-field"><label data-i="tun_cport">پورت کنترل</label>
         <div class="wa-row" style="flex-wrap:nowrap;">
           <input id="mt-cport" type="number" class="wa-inp mono" value="3080">
@@ -1665,12 +1706,26 @@ body.light .wa-err-box { color: #be123c; background: rgba(225, 29, 72, 0.1); }
       <div class="wa-bar-track"><div class="wa-bar-fill" id="mt-smt-bar" style="width:0%"></div></div>
     </div>
 
+    <!-- Live Protocol Test Progress & Result Box -->
+    <div id="mt-test-box" class="wa-prog-card hidden"></div>
+
+    <!-- Live Deploy / Edit Progress Bar & Steps -->
+    <div id="mt-deploy-prog" class="wa-prog-card hidden">
+      <div class="wa-between" style="font-size:.75rem; margin-bottom:4px;">
+        <span id="mt-dp-lbl" style="color:var(--accent); font-weight:700;">...</span>
+        <b class="mono" id="mt-dp-pct">0%</b>
+      </div>
+      <div class="wa-bar-track"><div class="wa-bar-fill" id="mt-dp-bar" style="width:0%"></div></div>
+      <div class="wa-prog-steps" id="mt-dp-steps"></div>
+    </div>
+
     <!-- Clean 1-row quick actions (Edit mode only) -->
     <div id="mt-edit-actions" class="hidden" style="margin:8px 0 10px;">
       <div class="wa-row" id="mt-edit-acts-btns" style="gap:6px;"></div>
     </div>
 
-    <div class="wa-row">
+    <div class="wa-row" style="gap:7px;">
+      <button type="button" id="mt-test-btn" class="wa-btn warn" style="padding:11px 13px;" onclick="waTestTunnelProto()"><span class="wa-vi" aria-hidden="true" style="width:14px;height:14px;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 2v7.31l-5.4 8.65A2 2 0 0 0 6.3 21h11.4a2 2 0 0 0 1.7-3.04L14 9.31V2"/><path d="M8.5 2h7"/><path d="M7 16h10"/></svg></span><span id="mt-test-lbl" data-i="btn_test">تست</span></button>
       <button type="button" id="mt-save" class="wa-btn pri" style="flex:1; padding:11px;" onclick="waCreateTunnel()" data-i="btn_deploy_tun">ساخت و اجرا</button>
       <button type="button" id="mt-smt-stop" class="wa-btn bad hidden" style="padding:11px;" onclick="waStopSmartTunnel()" data-i="btn_stop">توقف</button>
     </div>
@@ -1936,7 +1991,7 @@ let lang = ls.get('mc_lang', 'fa') === 'en' ? 'en' : 'fa';
 let themeMode = ls.get('mc_simple_theme_mode', 'auto'); // 'auto' | 'light' | 'dark' (dark is always AMOLED #000)
 if (!['auto', 'light', 'dark'].includes(themeMode)) themeMode = 'auto';
 let curView = 'overview';
-let srvFilter = 'all';
+let srvFilter = '';
 let tunCreateMode = 'manual';
 let SERVERS = [];
 let TUNNELS = [];
@@ -2245,15 +2300,68 @@ function waToggleDrawer() {
   }, { passive: true });
 })();
 
-function waGo(view) {
+(function initMainTabSwipe() {
+  const MAIN_TABS = ['overview', 'servers', 'tunnels', 'monitors'];
+  const mainEl = document.querySelector('.wa-main');
+  if (!mainEl) return;
+  let sx = 0, sy = 0, t0 = 0, active = false;
+  function hasHorizScroll(el) {
+    let cur = el;
+    while (cur && cur !== mainEl && cur !== document.body) {
+      if (cur.scrollWidth > cur.clientWidth + 4) {
+        const ov = getComputedStyle(cur).overflowX;
+        if (ov === 'auto' || ov === 'scroll') return true;
+      }
+      cur = cur.parentElement;
+    }
+    return false;
+  }
+  mainEl.addEventListener('touchstart', e => {
+    active = false;
+    if (!token || !e.touches || e.touches.length !== 1) return;
+    if (!MAIN_TABS.includes(curView)) return;
+    if ($('wa-drawer') && $('wa-drawer').classList.contains('open')) return;
+    if (document.querySelector('.wa-modal-bg.open')) return;
+    const tgt = e.target;
+    if (tgt && tgt.closest && tgt.closest('input, textarea, select, [contenteditable]')) return;
+    if (hasHorizScroll(tgt)) return;
+    sx = e.touches[0].clientX;
+    sy = e.touches[0].clientY;
+    t0 = Date.now();
+    active = true;
+  }, { passive: true });
+  mainEl.addEventListener('touchend', e => {
+    if (!active || !e.changedTouches || !e.changedTouches.length) return;
+    active = false;
+    const dt = Date.now() - t0;
+    const dx = e.changedTouches[0].clientX - sx;
+    const dy = e.changedTouches[0].clientY - sy;
+    if (dt > 650 || Math.abs(dx) < 60 || Math.abs(dy) > 80 || Math.abs(dx) < Math.abs(dy) * 1.5) return;
+    const idx = MAIN_TABS.indexOf(curView);
+    if (idx < 0) return;
+    const isRtl = document.documentElement.dir === 'rtl';
+    const step = isRtl ? (dx > 0 ? 1 : -1) : (dx < 0 ? 1 : -1);
+    const nextIdx = idx + step;
+    if (nextIdx >= 0 && nextIdx < MAIN_TABS.length) {
+      waGo(MAIN_TABS[nextIdx], dx > 0 ? 'r' : 'l');
+    }
+  }, { passive: true });
+})();
+
+function waGo(view, swipeDir) {
   curView = view;
-  document.querySelectorAll('.wa-view').forEach(v => v.classList.toggle('active', v.id === 'view-' + view));
+  document.querySelectorAll('.wa-view').forEach(v => {
+    const on = v.id === 'view-' + view;
+    v.classList.toggle('active', on);
+    v.classList.remove('wa-slide-l', 'wa-slide-r');
+    if (on && swipeDir) v.classList.add(swipeDir === 'r' ? 'wa-slide-r' : 'wa-slide-l');
+  });
   document.querySelectorAll('.wa-btab').forEach(b => b.classList.toggle('active', b.getAttribute('data-btab') === view));
   document.querySelectorAll('.wa-dr-item').forEach(b => b.classList.toggle('active', b.getAttribute('data-view') === view));
   window.scrollTo({ top: 0, behavior: 'instant' });
   if (view === 'overview') { waRefreshOverviewLive(true); }
   else if (view === 'servers') { waLoadServers(); if (!TUNNELS.length) waLoadTunnels(); }
-  else if (view === 'tunnels') waLoadTunnels().then(waRefreshTunnelPings);
+  else if (view === 'tunnels') { if (!SERVERS.length) waLoadServers(); waLoadTunnels().then(waRefreshTunnelPings); }
   else if (view === 'benchmark') waInitBenchmarkView();
   else if (view === 'monitors') waLoadMonitors();
   else if (view === 'outbound') waLoadOutbound();
@@ -2271,7 +2379,10 @@ function waGoDrawer(view) {
   waGo(view);
 }
 function waOpenM(id) { if ($(id)) $(id).classList.add('open'); }
-function waCloseM(id) { if ($(id)) $(id).classList.remove('open'); }
+function waCloseM(id) {
+  if (id === 'm-tun') { waResetTunTestBox(); waResetTunDeployProg(); }
+  if ($(id)) $(id).classList.remove('open');
+}
 function waShowOut(title, text) {
   $('mo-title').textContent = title;
   $('mo-body').textContent = text || '---';
@@ -2429,6 +2540,13 @@ document.addEventListener('visibilitychange', () => {
     else if (token && curView === 'servers') waLoadServers();
   }
 });
+function waTunnelForeignCC(t) {
+  if (!t) return '';
+  const fs = SERVERS.find(s => +s.id === +t.foreign_server_id);
+  if (fs) return waSrvCountryCode(fs);
+  const raw = String(t.foreign_country_code || '').trim().toUpperCase();
+  return (raw && raw !== 'UNKNOWN') ? raw : '';
+}
 function waRenderOverviewTunnels() {
   const box = $('ov-tun-mini');
   if (!box) return;
@@ -2441,9 +2559,11 @@ function waRenderOverviewTunnels() {
     const conn = lp ? !!lp.connected : (t.status === 'active');
     const ping = lp && lp.ping_ms ? lp.ping_ms : '---';
     const traf = lp && (lp.rx_total || lp.tx_total) ? `↓${lp.rx_total || '0B'} ↑${lp.tx_total || '0B'}` : '';
+    const frCC = waTunnelForeignCC(t);
     return `<div class="wa-between" style="padding:7px 0; border-bottom:1px solid var(--border);">
       <div class="wa-row" style="gap:7px;">
         <span class="wa-dot ${t.status === 'active' ? (conn ? 'on' : 'warn') : 'off'}"></span>
+        <span style="flex-shrink:0;display:inline-flex;align-items:center;">${ccFlag(frCC)}</span>
         <strong style="color:var(--text);">${esc(t.name)}</strong>
         <span class="wa-pill mono">${esc(String(t.engine || '').toUpperCase())}</span>
       </div>
@@ -2504,21 +2624,24 @@ function waRenderSrvCountryChips() {
     if (b.cc === 'OTHER') return -1;
     return String(a.name).localeCompare(String(b.name), undefined, { sensitivity: 'base' });
   });
-  if (srvFilter !== 'all' && !map.has(srvFilter)) {
-    srvFilter = 'all';
+  if (!countries.length) {
+    srvFilter = '';
+    box.innerHTML = '';
+    return;
   }
-  const allLbl = lang === 'fa' ? 'همه' : 'All';
-  let html = `<button type="button" class="wa-chip ${srvFilter === 'all' ? 'active' : ''}" data-sf="all" onclick="waSetSrvFilter('all')">${waIco('globe',13)}<span>${allLbl}</span><span class="wa-chip-cnt">${SERVERS.length}</span></button>`;
-  html += countries.map(c => {
+  if (!srvFilter || srvFilter === 'all' || !map.has(srvFilter)) {
+    srvFilter = countries[0].cc;
+  }
+  const html = countries.map(c => {
     const act = srvFilter === c.cc ? 'active' : '';
     const ico = c.cc === 'OTHER' ? waIco('globe', 13) : ccFlag(c.cc);
     return `<button type="button" class="wa-chip ${act}" data-sf="${esc(c.cc)}" onclick="waSetSrvFilter(this.dataset.sf)">${ico}<span>${esc(c.name)}</span><span class="wa-chip-cnt">${c.count}</span></button>`;
   }).join('');
-  box.classList.toggle('is-one-row', (countries.length + 1) <= 3);
+  box.classList.toggle('is-one-row', countries.length <= 3);
   box.innerHTML = html;
 }
 function waSetSrvFilter(f) {
-  srvFilter = f || 'all';
+  srvFilter = f || '';
   waRenderSrvCountryChips();
   waRenderServers();
 }
@@ -2535,6 +2658,7 @@ async function waLoadServers() {
     if ($('bt-cnt-srv')) $('bt-cnt-srv').textContent = String(SERVERS.length);
     waRenderSrvCountryChips();
     waRenderServers();
+    if (TUNNELS.length) { waRenderTunnels(); waRenderOverviewTunnels(); }
   } finally {
     _waSrvBusy = false;
   }
@@ -2553,7 +2677,7 @@ function waRenderServers() {
   if (!box) return;
   const q = ($('srv-search') ? $('srv-search').value : '').trim().toLowerCase();
   const list = SERVERS.filter(s => {
-    if (srvFilter !== 'all' && waSrvCountryCode(s) !== srvFilter) return false;
+    if (!q && srvFilter && waSrvCountryCode(s) !== srvFilter) return false;
     if (q && !(`${s.name} ${s.host} ${s.ipv4} ${s.country} ${s.country_code}`).toLowerCase().includes(q)) return false;
     return true;
   });
@@ -2856,10 +2980,12 @@ function waRenderTunnels() {
     const routeTxt = `${t.iran_name || ('#' + t.iran_server_id)} ⇄ ${t.foreign_name || ('#' + t.foreign_server_id)}`;
     const engLbl = eng.toUpperCase() + (tr && tr !== 'raw' ? ':' + tr.toUpperCase() : '');
     const pingCls = (t.status === 'active' && conn) ? 'ok' : (t.status === 'active' ? 'warn' : 'bad');
+    const frCC = waTunnelForeignCC(t);
     return `<div class="wa-srv-row ${isOpen ? 'open' : ''}" id="tun-row-${t.id}" style="--stripe:${waEngColor(eng)}">
       <div class="wa-srv-main" onclick="waToggleTunRow(${t.id})">
         <div class="wa-srv-left">
           <span class="wa-dot ${t.status === 'active' ? (conn ? 'on' : 'warn') : 'off'}"></span>
+          <span style="flex-shrink:0;display:inline-flex;align-items:center;">${ccFlag(frCC)}</span>
           <div class="wa-srv-info">
             <div class="wa-srv-top">
               <span class="wa-srv-name">${esc(t.name)}</span>
@@ -2914,6 +3040,8 @@ function waSetTunCreateMode(mode) {
   $('mt-man-row').classList.toggle('hidden', isSmt);
   if ($('mt-adv-details')) $('mt-adv-details').classList.toggle('hidden', isSmt);
   $('mt-smt-af-wrap').classList.toggle('hidden', !isSmt);
+  if ($('mt-test-btn')) $('mt-test-btn').classList.toggle('hidden', isSmt);
+  if ($('mt-test-lbl')) $('mt-test-lbl').textContent = lang === 'fa' ? 'تست' : 'Test';
   $('mt-save').textContent = isEdit
     ? (lang === 'fa' ? 'ذخیره و اعمال تغییرات' : 'Save & Redeploy')
     : (isSmt
@@ -2997,6 +3125,7 @@ function waOnTunEngChange() {
   if ($('mt-ez-wrap')) {
     $('mt-ez-wrap').classList.toggle('hidden', eng !== 'eztunnel');
   }
+  waResetTunTestBox();
 }
 function waOpenTunnelModal(id) {
   const t = id ? TUNNELS.find(x => +x.id === +id) : null;
@@ -3087,6 +3216,8 @@ function waOpenTunnelModal(id) {
   }
   $('mt-smt-prog').classList.add('hidden');
   $('mt-smt-stop').classList.add('hidden');
+  waResetTunTestBox();
+  waResetTunDeployProg();
   if ($('mt-port-warn')) $('mt-port-warn').innerHTML = '';
   waSetTunCreateMode('manual');
   waOpenM('m-tun');
@@ -3145,28 +3276,252 @@ async function waForceKillBusyPorts(serverId, portsCsv, btnEl) {
     if (btnEl) btnEl.disabled = false;
   }
 }
+let _waTunTestTmr = null;
+let _waTunDeployTmr = null;
+
+function waStepIco(st) {
+  if (st === 'done') return waIco('check', 13);
+  if (st === 'err') return waIco('x', 13);
+  if (st === 'active') return '<span class="wa-vi" aria-hidden="true" style="width:13px;height:13px;animation:waSpin 1s linear infinite;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M21 12a9 9 0 1 1-6.219-8.56"/></svg></span>';
+  return '<span class="wa-vi" aria-hidden="true" style="width:12px;height:12px;opacity:.45;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="8"/></svg></span>';
+}
+
+function waResetTunTestBox() {
+  if (_waTunTestTmr) { clearInterval(_waTunTestTmr); _waTunTestTmr = null; }
+  const box = $('mt-test-box');
+  if (box) { box.className = 'wa-prog-card hidden'; box.innerHTML = ''; }
+}
+
+function waResetTunDeployProg() {
+  if (_waTunDeployTmr) { clearInterval(_waTunDeployTmr); _waTunDeployTmr = null; }
+  const box = $('mt-deploy-prog');
+  if (box) box.className = 'wa-prog-card hidden';
+  if ($('mt-dp-bar')) { $('mt-dp-bar').style.width = '0%'; $('mt-dp-bar').className = 'wa-bar-fill'; }
+  if ($('mt-dp-pct')) $('mt-dp-pct').textContent = '0%';
+  if ($('mt-dp-lbl')) { $('mt-dp-lbl').textContent = ''; $('mt-dp-lbl').style.color = 'var(--accent)'; }
+  if ($('mt-dp-steps')) $('mt-dp-steps').innerHTML = '';
+}
+
+function waRenderDeploySteps(steps) {
+  const box = $('mt-dp-steps');
+  if (!box) return;
+  box.innerHTML = (steps || []).map(s => {
+    const cls = s.st === 'done' ? 'is-done' : (s.st === 'err' ? 'is-err' : (s.st === 'active' ? 'is-active' : ''));
+    return `<div class="wa-prog-step ${cls}"><span class="wa-prog-step-l">${waStepIco(s.st)}<span>${esc(s.txt)}</span></span>${s.badge || ''}</div>`;
+  }).join('');
+}
+
+function waSetDeployProg(pct, lbl, mode) {
+  const cl = Math.max(0, Math.min(100, Math.round(pct || 0)));
+  const card = $('mt-deploy-prog'), bar = $('mt-dp-bar'), pctEl = $('mt-dp-pct'), lblEl = $('mt-dp-lbl');
+  if (card) {
+    card.classList.remove('hidden', 'is-ok', 'is-err');
+    if (mode === 'ok') card.classList.add('is-ok');
+    else if (mode === 'err') card.classList.add('is-err');
+  }
+  if (bar) {
+    bar.style.width = cl + '%';
+    bar.className = 'wa-bar-fill' + (mode === 'ok' ? ' ok' : (mode === 'err' ? ' bad' : ''));
+  }
+  if (pctEl) pctEl.textContent = cl + '%';
+  if (lbl && lblEl) {
+    lblEl.textContent = lbl;
+    lblEl.style.color = mode === 'ok' ? 'var(--green)' : (mode === 'err' ? 'var(--red)' : 'var(--accent)');
+  }
+}
+
+async function waTestTunnelProto() {
+  const irId = parseInt(($('mt-iran') && $('mt-iran').value) || '0', 10);
+  const frId = parseInt(($('mt-for') && $('mt-for').value) || '0', 10);
+  if (!irId || !frId || irId === frId) {
+    toast(lang === 'fa' ? 'دو سرور متفاوت انتخاب کنید' : 'Select two distinct servers', true);
+    return;
+  }
+  const eng = ($('mt-eng') && $('mt-eng').value) || 'backhaul';
+  const tr = ($('mt-tr') && $('mt-tr').value) || 'tcp';
+  const ipm = ($('mt-ipmode') && $('mt-ipmode').value) || 'v4';
+  const tPort = parseInt(($('mt-cport') && $('mt-cport').value) || '0', 10) || 0;
+  const protoLbl = eng.toUpperCase() + (tr && tr !== 'raw' ? ':' + tr.toUpperCase() : '') + ' (' + ipm.toUpperCase() + ')';
+
+  const btn = $('mt-test-btn');
+  const oldHtml = btn ? btn.innerHTML : '';
+  if (btn) btn.disabled = true;
+
+  waResetTunTestBox();
+  const box = $('mt-test-box');
+  let pct = 8, maxPct = 46, doneState = '';
+  let stageLbl = lang === 'fa' ? `مرحله ۱/۲: تست پینگ ${protoLbl}...` : `Stage 1/2: Testing ping (${protoLbl})...`;
+
+  const renderTest = (s1, t1, b1, s2, t2, b2, cardMode) => {
+    if (!box) return;
+    const cl = Math.max(0, Math.min(100, Math.round(pct)));
+    const barCls = cardMode === 'ok' ? ' ok' : (cardMode === 'err' ? ' bad' : '');
+    const lblCol = cardMode === 'ok' ? 'var(--green)' : (cardMode === 'err' ? 'var(--red)' : 'var(--accent)');
+    box.className = 'wa-prog-card' + (cardMode === 'ok' ? ' is-ok' : (cardMode === 'err' ? ' is-err' : ''));
+    box.innerHTML = `
+      <div class="wa-between" style="font-size:.74rem; margin-bottom:4px;">
+        <span id="mt-tst-lbl" style="color:${lblCol}; font-weight:700;">${esc(stageLbl)}</span>
+        <b class="mono" id="mt-tst-pct">${cl}%</b>
+      </div>
+      <div class="wa-bar-track"><div class="wa-bar-fill${barCls}" id="mt-tst-bar" style="width:${cl}%"></div></div>
+      <div class="wa-prog-steps">
+        <div class="wa-prog-step ${s1}"><span class="wa-prog-step-l">${waStepIco(s1 === 'is-done' ? 'done' : (s1 === 'is-err' ? 'err' : (s1 === 'is-active' ? 'active' : 'wait')))}<span>${esc(t1)}</span></span>${b1}</div>
+        <div class="wa-prog-step ${s2}"><span class="wa-prog-step-l">${waStepIco(s2 === 'is-done' ? 'done' : (s2 === 'is-err' ? 'err' : (s2 === 'is-active' ? 'active' : 'wait')))}<span>${esc(t2)}</span></span>${b2}</div>
+      </div>`;
+  };
+
+  renderTest(
+    'is-active', lang === 'fa' ? `پینگ (${protoLbl})` : `Ping (${protoLbl})`, `<span class="wa-pill mono">${lang === 'fa' ? 'در حال تست...' : 'Testing...'}</span>`,
+    '', lang === 'fa' ? 'سرعت داخل تانل' : 'In-Tunnel Speed', `<span class="wa-pill mono" style="opacity:.65;">${lang === 'fa' ? 'در انتظار...' : 'Waiting...'}</span>`,
+    ''
+  );
+
+  _waTunTestTmr = setInterval(() => {
+    if (doneState) return;
+    if (pct < maxPct) {
+      pct = Math.min(maxPct, pct + (maxPct <= 50 ? 2.6 : 1.9));
+      const cl = Math.round(pct);
+      if ($('mt-tst-bar')) $('mt-tst-bar').style.width = cl + '%';
+      if ($('mt-tst-pct')) $('mt-tst-pct').textContent = cl + '%';
+    }
+  }, 280);
+
+  try {
+    const p1 = await api('api/tunnels/msmart-test', 'POST', {
+      iran_server_id: irId,
+      foreign_server_id: frId,
+      engine: eng,
+      transport: tr,
+      ip_mode: ipm,
+      tunnel_port: tPort,
+      phase: 'ping'
+    }, 65000);
+
+    if (!p1 || !p1.ok || !p1.passed) {
+      doneState = 'err';
+      if (_waTunTestTmr) { clearInterval(_waTunTestTmr); _waTunTestTmr = null; }
+      pct = 100;
+      const errMsg = (p1 && p1.error) || (lang === 'fa' ? 'اتصال برقرار نشد' : 'Connection failed');
+      stageLbl = lang === 'fa' ? `تست ${protoLbl} ناموفق بود` : `Test failed (${protoLbl})`;
+      renderTest(
+        'is-err', errMsg, `<span class="wa-pill bad mono">FAIL</span>`,
+        '', lang === 'fa' ? 'سرعت داخل تانل' : 'In-Tunnel Speed', `<span class="wa-pill mono" style="opacity:.7;">${lang === 'fa' ? 'لغو شد' : 'Skipped'}</span>`,
+        'err'
+      );
+      return;
+    }
+
+    const pingDisp = (p1.ping_ms !== undefined && p1.ping_ms !== null && Number(p1.ping_ms) > 0) ? `${p1.ping_ms} ms` : 'OK';
+    pct = Math.max(pct, 52);
+    maxPct = 94;
+    stageLbl = lang === 'fa' ? `مرحله ۲/۲: پینگ تایید شد (${pingDisp}) — تست سرعت...` : `Stage 2/2: Ping OK (${pingDisp}) — testing speed...`;
+    renderTest(
+      'is-done', lang === 'fa' ? `پینگ (${protoLbl})` : `Ping (${protoLbl})`, `<span class="wa-pill ok mono">${esc(pingDisp)}</span>`,
+      'is-active', lang === 'fa' ? 'سرعت داخل تانل' : 'In-Tunnel Speed', `<span class="wa-pill sky mono">${lang === 'fa' ? 'در حال سنجش...' : 'Measuring...'}</span>`,
+      ''
+    );
+
+    const p2 = p1.session_id
+      ? await api('api/tunnels/msmart-test', 'POST', { phase: 'speed', session_id: p1.session_id }, 65000)
+      : p1;
+
+    doneState = 'ok';
+    if (_waTunTestTmr) { clearInterval(_waTunTestTmr); _waTunTestTmr = null; }
+    pct = 100;
+    const rFinal = (p2 && p2.ok && p2.passed) ? p2 : p1;
+    const spdVal = Number(rFinal.mbps || 0);
+    const mbs = spdVal > 0 ? ` (${(spdVal / 8).toFixed(spdVal >= 80 ? 1 : 2)} MB/s)` : '';
+    const spdDisp = spdVal > 0 ? `${spdVal.toFixed(1)} Mbps${mbs}` : 'N/A';
+    const spdCls = spdVal >= 50 ? 'ok' : (spdVal >= 15 ? 'warn' : 'sky');
+    stageLbl = lang === 'fa' ? `تست ${protoLbl} با موفقیت تکمیل شد` : `Protocol test passed (${protoLbl})`;
+    renderTest(
+      'is-done', lang === 'fa' ? `پینگ (${protoLbl})` : `Ping (${protoLbl})`, `<span class="wa-pill ok mono">${esc(pingDisp)}</span>`,
+      'is-done', lang === 'fa' ? 'سرعت داخل تانل' : 'In-Tunnel Speed', `<span class="wa-pill ${spdCls} mono">${esc(spdDisp)}</span>`,
+      'ok'
+    );
+  } catch (e) {
+    doneState = 'err';
+    if (_waTunTestTmr) { clearInterval(_waTunTestTmr); _waTunTestTmr = null; }
+    pct = 100;
+    stageLbl = lang === 'fa' ? 'خطا در اجرای تست' : 'Test error';
+    renderTest(
+      'is-err', (e && e.message) || 'Error', `<span class="wa-pill bad mono">ERR</span>`,
+      '', lang === 'fa' ? 'سرعت داخل تانل' : 'In-Tunnel Speed', `<span class="wa-pill mono">—</span>`,
+      'err'
+    );
+  } finally {
+    if (_waTunTestTmr) { clearInterval(_waTunTestTmr); _waTunTestTmr = null; }
+    if (btn) { btn.disabled = false; btn.innerHTML = oldHtml; }
+  }
+}
+
 async function waCreateTunnel() {
   const id = parseInt(($('mt-id') && $('mt-id').value) || '0', 10);
   if (!id && tunCreateMode === 'smart') {
     await waStartSmartTunnel();
     return;
   }
-  const btn = $('mt-save'); btn.disabled = true;
-  try {
-    const selEng = $('mt-eng').value;
-    const ipMode = ($('mt-ipmode') && $('mt-ipmode').value) || 'v4';
-    const preset = ($('mt-preset') && $('mt-preset').value) || 'balanced';
-    const sni = ($('mt-sni') && $('mt-sni').value.trim()) || '';
-    const irId = parseInt($('mt-iran').value, 10);
-    const frId = parseInt($('mt-for').value, 10);
-    if (irId === frId) {
-      toast(lang === 'fa' ? 'سرور مبدا و مقصد نمی‌توانند یکسان باشند' : 'Iran and Foreign servers must differ', true);
-      return;
+  const btn = $('mt-save');
+  const testBtn = $('mt-test-btn');
+  const selEng = $('mt-eng').value;
+  const ipMode = ($('mt-ipmode') && $('mt-ipmode').value) || 'v4';
+  const preset = ($('mt-preset') && $('mt-preset').value) || 'balanced';
+  const sni = ($('mt-sni') && $('mt-sni').value.trim()) || '';
+  const irId = parseInt($('mt-iran').value, 10);
+  const frId = parseInt($('mt-for').value, 10);
+  if (irId === frId) {
+    toast(lang === 'fa' ? 'سرور مبدا و مقصد نمی‌توانند یکسان باشند' : 'Iran and Foreign servers must differ', true);
+    return;
+  }
+  const tr = $('mt-tr').value || 'tcp';
+  const tPort = parseInt($('mt-cport').value || '3080', 10) || 3080;
+  const ports = $('mt-ports').value.trim();
+  const name = $('mt-name').value.trim();
+  const protoLbl = selEng.toUpperCase() + (tr && tr !== 'raw' ? ':' + tr.toUpperCase() : '');
+  const engineChanged = !!(id > 0 && _waEditTunOrig && selEng !== _waEditTunOrig.engine);
+
+  btn.disabled = true;
+  if (testBtn) testBtn.disabled = true;
+  waResetTunDeployProg();
+
+  const steps = id > 0
+    ? (engineChanged
+        ? [
+            { st: 'active', txt: lang === 'fa' ? 'حذف تانل قبلی برای تغییر موتور...' : 'Removing previous tunnel for engine switch...' },
+            { st: 'wait',   txt: lang === 'fa' ? `نصب و راه‌اندازی ${protoLbl} روی هر دو سرور...` : `Deploying ${protoLbl} on both servers...` },
+            { st: 'wait',   txt: lang === 'fa' ? 'بررسی وضعیت اتصال و پینگ لحظه‌ای...' : 'Verifying connection & live ping...' }
+          ]
+        : [
+            { st: 'active', txt: lang === 'fa' ? `بروزرسانی کانفیگ ${protoLbl}...` : `Updating ${protoLbl} configuration...` },
+            { st: 'wait',   txt: lang === 'fa' ? 'اعمال تغییرات و ریستارت سرویس‌ها...' : 'Applying changes & restarting services...' },
+            { st: 'wait',   txt: lang === 'fa' ? 'بررسی وضعیت اتصال و پینگ لحظه‌ای...' : 'Verifying connection & live ping...' }
+          ])
+    : [
+        { st: 'active', txt: lang === 'fa' ? `آماده‌سازی پیکربندی ${protoLbl} و بررسی پورت‌ها...` : `Preparing ${protoLbl} config & checking ports...` },
+        { st: 'wait',   txt: lang === 'fa' ? 'ارسال کانفیگ و راه‌اندازی روی سرورهای ایران و خارج...' : 'Deploying configs & services to Iran & Foreign...' },
+        { st: 'wait',   txt: lang === 'fa' ? 'بررسی فعال بودن سرویس و پینگ لحظه‌ای...' : 'Verifying active service & live ping...' }
+      ];
+
+  let dpPct = 10;
+  waSetDeployProg(dpPct, steps[0].txt, '');
+  waRenderDeploySteps(steps);
+  if ($('mt-deploy-prog')) $('mt-deploy-prog').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+
+  _waTunDeployTmr = setInterval(() => {
+    if (dpPct < 86) {
+      dpPct = Math.min(86, dpPct + (dpPct < 40 ? 3.8 : (dpPct < 72 ? 2.0 : 0.7)));
+      if (!engineChanged && dpPct >= 34 && steps[0].st === 'active') {
+        steps[0].st = 'done';
+        steps[1].st = 'active';
+        waRenderDeploySteps(steps);
+        waSetDeployProg(dpPct, steps[1].txt, '');
+      } else {
+        waSetDeployProg(dpPct, '', '');
+      }
     }
-    const tr = $('mt-tr').value || 'tcp';
-    const tPort = parseInt($('mt-cport').value || '3080', 10) || 3080;
-    const ports = $('mt-ports').value.trim();
-    const name = $('mt-name').value.trim();
+  }, 280);
+
+  try {
     const ezOpts = selEng === 'eztunnel' ? {
       ez_parallax_lanes: parseInt(($('mt-ez-lanes') && $('mt-ez-lanes').value) || '3', 10) || 3,
       ez_parity_max: Math.max(0, parseInt(($('mt-ez-parity') && $('mt-ez-parity').value) || '4', 10) || 0),
@@ -3182,14 +3537,24 @@ async function waCreateTunnel() {
       const lbMode = (isKernel && $('mt-lbmode')) ? $('mt-lbmode').value : 'none';
       const vipTargets = (isKernel && $('mt-viptargets')) ? $('mt-viptargets').value.trim() : '';
       const commitConf = !!($('mt-commit-conf') && $('mt-commit-conf').checked);
-      const engineChanged = !!(_waEditTunOrig && selEng !== _waEditTunOrig.engine);
 
       if (engineChanged) {
         const delR = await api('api/tunnels/' + id, 'DELETE');
         if (!delR || !delR.ok) {
-          toast((delR && delR.error) || (lang === 'fa' ? 'خطا در حذف تانل قبلی برای تغییر موتور' : 'Failed to remove old tunnel for engine switch'), true);
+          if (_waTunDeployTmr) { clearInterval(_waTunDeployTmr); _waTunDeployTmr = null; }
+          const errMsg = (delR && delR.error) || (lang === 'fa' ? 'خطا در حذف تانل قبلی برای تغییر موتور' : 'Failed to remove old tunnel for engine switch');
+          steps[0].st = 'err'; steps[0].txt = errMsg;
+          waRenderDeploySteps(steps);
+          waSetDeployProg(Math.max(25, dpPct), errMsg, 'err');
+          toast(errMsg, true);
           return;
         }
+        steps[0].st = 'done';
+        steps[0].txt = lang === 'fa' ? 'تانل قبلی حذف شد' : 'Previous tunnel removed';
+        steps[1].st = 'active';
+        dpPct = Math.max(dpPct, 42);
+        waRenderDeploySteps(steps);
+        waSetDeployProg(dpPct, steps[1].txt, '');
         r = await api('api/tunnels', 'POST', Object.assign({
           name,
           engine: selEng,
@@ -3255,7 +3620,41 @@ async function waCreateTunnel() {
         sni
       }, ezOpts), 90000);
     }
+
+    if (_waTunDeployTmr) { clearInterval(_waTunDeployTmr); _waTunDeployTmr = null; }
+
     if (r && r.ok) {
+      steps[0].st = 'done';
+      steps[1].st = 'done';
+      steps[1].txt = id > 0 && !engineChanged
+        ? (lang === 'fa' ? 'تغییرات با موفقیت اعمال شد' : 'Changes applied successfully')
+        : (lang === 'fa' ? `سرویس ${protoLbl} روی هر دو سرور فعال شد` : `${protoLbl} deployed on both servers`);
+      steps[2].st = 'active';
+      waRenderDeploySteps(steps);
+      waSetDeployProg(92, steps[2].txt, '');
+
+      const targetId = r.id || id;
+      let livePing = '';
+      if (targetId && !r.duplicate) {
+        try {
+          const pr = await api('api/tunnels/live-pings?id=' + encodeURIComponent(targetId), 'GET', undefined, 10000);
+          if (pr && pr.ok && pr.pings && pr.pings[String(targetId)] && pr.pings[String(targetId)].ping_ms && pr.pings[String(targetId)].ping_ms !== 'N/A') {
+            livePing = pr.pings[String(targetId)].ping_ms;
+          }
+        } catch (e) {}
+      }
+      steps[2].st = 'done';
+      steps[2].txt = livePing
+        ? (lang === 'fa' ? `اتصال تایید شد — پینگ زنده: ${livePing}` : `Connected — Live Ping: ${livePing}`)
+        : (lang === 'fa' ? 'ثبت نهایی در پنل انجام شد' : 'Registered & active in panel');
+      if (livePing) steps[2].badge = `<span class="wa-pill ok mono">${esc(livePing)}</span>`;
+      waRenderDeploySteps(steps);
+
+      const okTitle = id > 0 && r.confirm_token
+        ? (lang === 'fa' ? 'تغییرات اعمال شد (نیاز به تایید ۶۰ ثانیه‌ای)' : 'Updated (confirm within 60s)')
+        : (lang === 'fa' ? 'تانل با موفقیت ساخته و فعال شد' : 'Tunnel deployed & active');
+      waSetDeployProg(100, okTitle, 'ok');
+
       if (id > 0 && r.confirm_token) {
         toast(lang === 'fa' ? 'تغییرات اعمال شد — برای تثبیت تایید کنید' : 'Updated — confirm within 60s to keep');
         waStartTunConfirm(id, r.confirm_token, r.rollback_seconds || 60);
@@ -3263,12 +3662,23 @@ async function waCreateTunnel() {
         waStopTunConfirm();
         toast(lang === 'fa' ? 'تانل با موفقیت ذخیره/اجرا شد' : 'Tunnel deployed!');
       }
-      waCloseM('m-tun');
-      waLoadTunnels().then(waRefreshTunnelPings);
+      waLoadTunnels().then(() => waRefreshTunnelPings(false));
+      setTimeout(() => { waCloseM('m-tun'); }, 900);
     } else {
-      toast((r && r.error) || (lang === 'fa' ? 'عملیات ناموفق بود' : 'Operation failed'), true);
+      const errMsg = (r && r.error) || (lang === 'fa' ? 'عملیات ناموفق بود' : 'Operation failed');
+      const failIdx = steps.findIndex(s => s.st === 'active');
+      const iF = failIdx >= 0 ? failIdx : 1;
+      steps[iF].st = 'err';
+      steps[iF].txt = errMsg;
+      waRenderDeploySteps(steps);
+      waSetDeployProg(Math.max(30, dpPct), lang === 'fa' ? 'عملیات با خطا مواجه شد' : 'Operation failed', 'err');
+      toast(errMsg, true);
     }
-  } finally { btn.disabled = false; }
+  } finally {
+    if (_waTunDeployTmr) { clearInterval(_waTunDeployTmr); _waTunDeployTmr = null; }
+    btn.disabled = false;
+    if (testBtn) testBtn.disabled = false;
+  }
 }
 async function waStartSmartTunnel() {
   const btn = $('mt-save'), stopBtn = $('mt-smt-stop'), prog = $('mt-smt-prog');
