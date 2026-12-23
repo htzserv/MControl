@@ -1634,7 +1634,7 @@ echo "SINK_ERR=$(tail -n 2 %[1]s/sink.log 2>/dev/null | tr '\n' ' ')"
 				Token:      ephemTok,
 				Subnet:     ephemSub,
 			}
-			iranDeploy, forDeploy := buildTunnelDeployScripts(tun, iran, foreign, []int{candDataPort})
+			iranDeploy, forDeploy := buildTunnelDeployScripts(tun, iran, foreign, []int{candDataPort}, h.panelInstanceID())
 			fwOpen := benchFwOpenScript(candCtrlPort, fwTag, true)
 			if c.Engine == "gost" || (c.Engine == "wattun" && wattunBaseNeedsForeignFirst(c.Transport)) || (c.Engine == "eztunnel" && eztunnelBaseNeedsForeignFirst(c.Transport)) {
 				rF = h.runOnServer(foreign, benchBasePrep+fwOpen+forDeploy, 35*time.Second)

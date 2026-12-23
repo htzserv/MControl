@@ -766,7 +766,7 @@ chmod +x /usr/local/bin/bh /usr/local/bin/backhaul /usr/local/bin/xray /usr/loca
 			if len(ports) == 0 {
 				ports = []int{443}
 			}
-			irCmd, frCmd := buildTunnelDeployScripts(tun, irS, frS, ports)
+			irCmd, frCmd := buildTunnelDeployScripts(tun, irS, frS, ports, h.panelInstanceID())
 			var wg sync.WaitGroup
 			var r1, r2 sshclient.Result
 			wg.Add(2)

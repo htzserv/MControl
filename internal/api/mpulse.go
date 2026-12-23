@@ -165,6 +165,9 @@ func buildMPulseDeployScripts(t *db.Tunnel, iran, foreign *db.Server, ports []in
 	if pid == "" {
 		pid = cachedMPulsePanelID()
 	}
+	if pid == "" {
+		pid = "mcontrol-panel"
+	}
 	seed := strings.TrimSpace(MPulseGuardSeed)
 
 	// Deduplicated, validated forwarded ports.

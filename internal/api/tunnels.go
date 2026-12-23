@@ -1899,7 +1899,7 @@ ip link del mcvip%d 2>/dev/null || true
 		ExtraJSON:       testExtra,
 	}
 
-	iranCmd, forCmd := buildTunnelDeployScripts(testTun, iranSrv, forSrv, []int{dataPort})
+	iranCmd, forCmd := buildTunnelDeployScripts(testTun, iranSrv, forSrv, []int{dataPort}, h.panelInstanceID())
 	// Speed up ephemeral test deploy: skip `systemctl enable` and shorten post-start sleep
 	iranCmd = strings.ReplaceAll(iranCmd, "systemctl enable "+testUnit+".service", "true")
 	forCmd = strings.ReplaceAll(forCmd, "systemctl enable "+testUnit+".service", "true")
@@ -1920,7 +1920,8 @@ done
 	// Embed the detached Foreign dual-stack sink directly inside forCmd (single-quoted Python, all 3 FDs closed).
 	// Supports 'P' (fast ping), 'D' (1.8s Foreign -> Iran download speed stream), and 'S' (legacy upload sink).
 	var sinkLaunch string
-	if eng == "backhaul" && baseT == "udp" {
+	isUDPOnly := (eng == "backhaul" && baseT == "udp") || (eng == "mpulse" && normalizeMPulseTransport(baseT).Transport == "udp-game")
+	if isUDPOnly {
 		sinkLaunch = fmt.Sprintf(`
 if command -v python3 >/dev/null 2>&1; then
   setsid python3 -c '
@@ -2077,7 +2078,7 @@ echo "AVG=${AVG:-FAIL}"`, sshclient.ShQuote(peerIP), testIf, sshclient.ShQuote(p
 			})
 			return
 		}
-	} else if eng == "backhaul" && baseT == "udp" {
+	} else if isUDPOnly {
 		time.Sleep(450 * time.Millisecond)
 		udpPing := fmt.Sprintf(`python3 -c '
 import socket, time
@@ -5703,7 +5704,7 @@ ip link del mcvip%[2]d 2>/dev/null || true
 				cwg.Wait()
 			}()
 
-			iranDep, forDep := buildTunnelDeployScripts(testTun, iranSrv, forSrv, []int{candDataPort})
+			iranDep, forDep := buildTunnelDeployScripts(testTun, iranSrv, forSrv, []int{candDataPort}, h.panelInstanceID())
 			iranDep = strings.ReplaceAll(iranDep, "systemctl enable "+ephemUnit+".service", "true")
 			forDep = strings.ReplaceAll(forDep, "systemctl enable "+ephemUnit+".service", "true")
 			fwOpen := benchFwOpenScript(candCtrlPort, fwTag, true)

@@ -914,7 +914,7 @@ echo "SINK_OK"`, dir, benchSinkPy, candDataPort, cliLabel)
 				Forwarder:  "iptables",
 				Subnet:     ephemSub,
 			}
-			iranDeploy, forDeploy := buildTunnelDeployScripts(tun, iran, foreign, []int{candDataPort})
+			iranDeploy, forDeploy := buildTunnelDeployScripts(tun, iran, foreign, []int{candDataPort}, h.panelInstanceID())
 			fwOpen := benchFwOpenScript(candCtrlPort, fwTag, true)
 			if c.Engine == "gost" || (c.Engine == "wattun" && wattunBaseNeedsForeignFirst(c.Transport)) || (c.Engine == "eztunnel" && eztunnelBaseNeedsForeignFirst(c.Transport)) {
 				// Direct Iran -> Foreign tunnels: start Foreign listener FIRST to avoid handshake race
@@ -2084,7 +2084,7 @@ echo "SINK_OK"`, dir, benchSinkPy, candDataPort, cliLabel)
 			Forwarder:  "iptables",
 			Subnet:     ephemSub,
 		}
-		iranDeploy, forDeploy := buildTunnelDeployScripts(tun, iran, foreign, []int{candDataPort})
+		iranDeploy, forDeploy := buildTunnelDeployScripts(tun, iran, foreign, []int{candDataPort}, h.panelInstanceID())
 		fwOpen := benchFwOpenScript(candCtrlPort, fwTag, true)
 		if eng == "gost" || (eng == "wattun" && wattunBaseNeedsForeignFirst(trans)) || (eng == "eztunnel" && eztunnelBaseNeedsForeignFirst(trans)) {
 			// Start Foreign direct listener FIRST so Iran entry forwarder connects cleanly
@@ -2425,7 +2425,7 @@ echo "SINK_OK"`, dir, benchSinkPy, candDataPort)
 			Forwarder:  "iptables",
 			Subnet:     ephemSub,
 		}
-		iranDeploy, forDeploy := buildTunnelDeployScripts(tmpTun, iran, foreign, []int{candDataPort})
+		iranDeploy, forDeploy := buildTunnelDeployScripts(tmpTun, iran, foreign, []int{candDataPort}, h.panelInstanceID())
 		fwOpen := benchFwOpenScript(candCtrlPort, fwTag, true)
 		if eng == "gost" || (eng == "wattun" && wattunBaseNeedsForeignFirst(cand.Transport)) || (eng == "eztunnel" && eztunnelBaseNeedsForeignFirst(cand.Transport)) {
 			rF = h.runOnServer(foreign, benchBasePrep+fwOpen+forDeploy, 22*time.Second)

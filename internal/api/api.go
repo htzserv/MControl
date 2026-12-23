@@ -238,12 +238,14 @@ func (h *Handler) panelInstanceID() string {
 	}
 	pid := strings.TrimSpace(h.store.GetSetting("panel_instance_id"))
 	if pid != "" {
+		rememberMPulsePanelID(pid)
 		return pid
 	}
 	b := make([]byte, 8)
 	_, _ = rand.Read(b)
 	pid = "mcp-" + hex.EncodeToString(b)
 	_ = h.store.SetSetting("panel_instance_id", pid)
+	rememberMPulsePanelID(pid)
 	return pid
 }
 
