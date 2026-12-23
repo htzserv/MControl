@@ -9687,12 +9687,17 @@ body.light-mode .m4-bin-upd.has-upd {
   box-shadow: 0 0 10px rgba(250, 204, 21, .75), 0 0 0 2px var(--bg, #0b1120);
   pointer-events: none;
 }
-#btn-m4-upd-bins.has-upd {
-  border: 1.8px solid #facc15 !important;
-  background: linear-gradient(135deg, rgba(250, 204, 21, .24), color-mix(in srgb, var(--card) 86%, rgba(245, 158, 11, .28))) !important;
-  color: #fde047 !important;
-  box-shadow: 0 0 18px rgba(250, 204, 21, .50), inset 0 0 8px rgba(250, 204, 21, .18) !important;
+#btn-m4-upd-bins.m4-fleet-upd-btn.has-upd {
+  border: 1.8px solid #facc15;
+  background: linear-gradient(135deg, rgba(250, 204, 21, .24), color-mix(in srgb, var(--card) 86%, rgba(245, 158, 11, .28)));
+  color: #fde047;
+  box-shadow: 0 0 18px rgba(250, 204, 21, .50), inset 0 0 8px rgba(250, 204, 21, .18);
   animation: updGlowRing 2.2s ease-in-out infinite;
+}
+#btn-m4-upd-bins.m4-fleet-upd-btn.has-upd:hover {
+  border-color: #fde047;
+  background: linear-gradient(135deg, rgba(250, 204, 21, .34), color-mix(in srgb, var(--card) 80%, rgba(245, 158, 11, .36)));
+  transform: translateY(-1px);
 }
 #btn-m4-upd-bins.has-upd svg {
   animation: updArrowDrop 1.45s cubic-bezier(.35, 0, .25, 1) infinite;
@@ -9701,8 +9706,8 @@ body.light-mode .m4-bin-upd.has-upd {
   0%, 100% { transform: translateY(0); }
   50%      { transform: translateY(2px); }
 }
-body.light-mode #btn-m4-upd-bins.has-upd {
-  color: #92400e !important;
+body.light-mode #btn-m4-upd-bins.m4-fleet-upd-btn.has-upd {
+  color: #92400e;
 }
 
 /* Floating Binary Versions Tooltip Popover (hover on ⓘ) */
@@ -22915,7 +22920,7 @@ html body[data-te-v2="1"][data-mc-advanced2="true"] #chrome #util-bar {
 
         <div class="ms-cat">
           <div class="ms-cat-head">
-            <span>Rathole &amp; Paqet</span>
+            <span>EZTunnel, WatTunnel, Rathole &amp; Paqet</span>
             <label class="check" style="margin:0; font-size:.7rem; color:var(--muted); text-transform:none;"><input type="checkbox" id="ms-rh-v6"><span>+ IPv6</span></label>
           </div>
           <div class="ms-cat-opts">
@@ -26435,7 +26440,7 @@ function renderServers() {
   else if (filt === 'foreign') list = list.filter(x => x.role !== 'iran');
   else if (filt === 'online') list = list.filter(x => x.status === 'online');
 
-  if (sortBy === 'name') list.sort((a, b) => String(a.name || '').localeCompare(String(b.name || '')));
+  if (sortBy === 'name') list.sort((a, b) => String(a.name || '').localeCompare(String(b.name || ''), undefined, { numeric: true, sensitivity: 'base' }));
   else if (sortBy === 'online') list.sort((a, b) => (b.status === 'online' ? 1 : 0) - (a.status === 'online' ? 1 : 0));
   else if (sortBy === 'ping') list.sort((a, b) => _parsePingNum(a.ping_ms) - _parsePingNum(b.ping_ms));
   else if (sortBy === 'cpu') list.sort((a, b) => _parsePctNum(b.cpu) - _parsePctNum(a.cpu));
@@ -27913,7 +27918,7 @@ function onTunnelEngineChange() {
       <option value="mtls">mTLS (Multiplexed TLS · 16MB smux)</option>
       <option value="mwss">mWSS (Multiplexed WebSocket + TLS · 16MB smux)</option>
       <option value="quic">QUIC (UDP + TLS 1.3)</option>
-      <option value="tls">TLS (Parallel Direct TLS · Fastest / Zero HoL)</option>
+      <option value="tls" selected>TLS (Parallel Direct TLS · Fastest / Zero HoL)</option>
       <option value="wss">WSS (Parallel WebSocket + TLS · Fast &amp; Stealth)</option>`;
   } else if (isWat && $('t-trans')) {
     if ($('t-trans-lbl')) $('t-trans-lbl').textContent = 'Carrier (WatTunnel v4.6 Anti-DPI)';
@@ -27923,7 +27928,7 @@ function onTunnelEngineChange() {
       <option value="icmp">ICMP ★ (Works When Only Ping Passes)</option>
       <option value="ptcp">PTCP (Phantom Fake-TCP)</option>
       <option value="spray">SPRAY (5-Tuple UDP Rotation)</option>
-      <option value="tcp">TCP ★ (High-Speed Encrypted + TLS Mimic)</option>
+      <option value="tcp" selected>TCP ★ (High-Speed Encrypted + TLS Mimic)</option>
       <option value="tcp-rev">TCP-REV (Reverse · Foreign Dials Iran)</option>
       <option value="tls">TLS ★ (uTLS + SNI / ECH)</option>
       <option value="tls-rev">TLS-REV (Reverse TLS)</option>
@@ -28421,23 +28426,12 @@ let _replaceTunnelId = 0;
 let _replaceTunnelName = '';
 
 function openSwitchTunnelType(id) {
-  const tu = (TUNNELS || []).find(x => +x.id === +id);
-  if (!tu) return;
-  openNewTunnelModal();
-  _replaceTunnelId = +tu.id;
-  _replaceTunnelName = tu.name || ('#' + tu.id);
-  const fa = (typeof lang !== 'undefined' && lang === 'fa');
-  try { syncTunNameInput(tu.name || ''); } catch (e) {}
-  if ($('t-iran') && tu.iran_server_id) $('t-iran').value = String(tu.iran_server_id);
-  try { syncTunnelExitSelect(); } catch (e) {}
-  if ($('t-foreign') && tu.foreign_server_id) $('t-foreign').value = String(tu.foreign_server_id);
-  if ($('t-ports')) $('t-ports').value = formatPortsClean(tu.ports || '');
-  if ($('t-port')) $('t-port').value = String(pickRandomTunnelPort());
-  try { onTunnelServersChange(); } catch (e) {}
-  try { setTunStep(3); } catch (e) {}
-  const btn = $('btn-tun-deploy');
-  if (btn) btn.textContent = fa ? '🔀 حذف قبلی و ساخت نوع جدید' : '🔀 Replace & Deploy';
-  toast(fa ? `🔀 نوع جدید تانل «${_replaceTunnelName}» را انتخاب کنید (پورت‌ها حفظ می‌شوند)` : `🔀 Pick new tunnel type for "${_replaceTunnelName}" (ports preserved)`);
+  if (typeof openEditTunnelModal === 'function') {
+    openEditTunnelModal(id);
+    const fa = (typeof lang !== 'undefined' && lang === 'fa');
+    toast(fa ? '🔀 نوع جدید موتور یا پروتکل را انتخاب کنید و ذخیره بزنید (پورت‌ها حفظ می‌شوند)' : '🔀 Pick new engine/transport and save (ports are preserved)');
+    return;
+  }
 }
 
 function openNewTunnelModal() {
@@ -28488,10 +28482,14 @@ async function deployTunnel() {
       _replaceTunnelName = '';
     }
     const rawName = (($('t-name') && $('t-name').value) || ($('t-name-2') && $('t-name-2').value) || '').trim();
+    const rawApiEng = ($('t-engine').value === 'backhaul_mux' ? 'backhaul' : $('t-engine').value);
+    const effTrans = ['backhaul', 'gost', 'wattun', 'eztunnel'].includes(rawApiEng)
+      ? $('t-trans').value
+      : (rawApiEng === 'paqet' ? 'kcp' : (rawApiEng === 'rathole' ? 'tcp' : 'raw'));
     const payload = {
       name: rawName || ('tun-' + Math.floor(1000 + Math.random() * 9000)),
-      engine: ($('t-engine').value === 'backhaul_mux' ? 'backhaul' : $('t-engine').value),
-      transport: $('t-trans').value,
+      engine: rawApiEng,
+      transport: effTrans,
       iran_server_id: parseInt($('t-iran').value || '0', 10),
       foreign_server_id: parseInt($('t-foreign').value || '0', 10),
       tunnel_port: parseInt($('t-port').value || '3080', 10),
@@ -28833,7 +28831,7 @@ async function startMSmartBench() {
     cat.querySelectorAll('.ms-cat-opts input:checked').forEach(cb => {
       const [engine, transport, ip_mode, underlay, label] = cb.value.split(':');
       cands.push({ engine, transport, ip_mode: ip_mode || 'v4', underlay: underlay || 'ip', label });
-      if (addV6 && underlay === 'ip' && (ip_mode || 'v4') === 'v4') {
+      if (addV6 && underlay === 'ip' && (ip_mode || 'v4') === 'v4' && transport !== 'fec-raw' && engine !== 'paqet') {
         cands.push({ engine, transport, ip_mode: 'v6', underlay: 'ip', label: label + ' (IPv6)' });
       }
     });
@@ -28909,27 +28907,38 @@ async function pollMSmartStatus(fromOpen) {
   }
 }
 
-function deployWinner(engine, transport, ipMode, underlay, iranId, forId) {
+async function deployWinner(engine, transport, ipMode, underlay, iranId, forId) {
   closeModal('msmart-modal');
-  const fromForm = msFromTunnelModal;
   msFromTunnelModal = false;
-  if (fromForm) {
-    $('tun-modal').classList.add('active');
-  } else {
-    openNewTunnelModal();
-    $('t-name').value = 'MSmart-' + engine.toUpperCase() + (underlay && underlay !== 'ip' ? ('-' + underlay.toUpperCase()) : '');
+  if (typeof openM4NewTunModal === 'function') {
+    await openM4NewTunModal();
+    const rawEng = String(engine || 'backhaul').toLowerCase();
+    const baseTr = String(transport || '').split('@')[0].toLowerCase();
+    let uiEng = rawEng, uiTr = baseTr;
+    if (rawEng === 'backhaul' && baseTr.endsWith('mux')) {
+      uiEng = 'backhaul_mux';
+    } else if (['paqet', 'wireguard', 'vxlan'].includes(rawEng) || (rawEng === 'backhaul' && ['kcp', 'kcpmux', 'quic', 'quicmux', 'udp'].includes(baseTr))) {
+      uiEng = 'udp_group';
+      uiTr = rawEng + ':' + (baseTr || (rawEng === 'paqet' ? 'kcp' : 'raw'));
+    } else if (rawEng === 'ip6gre') {
+      uiEng = 'gre';
+    }
+    if (iranId && $('m4-nt-iran')) $('m4-nt-iran').value = String(iranId);
+    if (forId && $('m4-nt-for')) $('m4-nt-for').value = String(forId);
+    if ($('m4-nt-eng')) $('m4-nt-eng').value = uiEng;
+    onM4TunEngChange();
+    if (uiTr && $('m4-nt-tr') && Array.from($('m4-nt-tr').options).some(o => o.value === uiTr)) {
+      $('m4-nt-tr').value = uiTr;
+      onM4TunTrChange();
+    }
+    const normIpm = (ipMode === '6to6') ? 'v6' : (ipMode || 'v4');
+    if ($('m4-nt-ipm') && Array.from($('m4-nt-ipm').options).some(o => o.value === normIpm)) {
+      $('m4-nt-ipm').value = normIpm;
+    }
+    if ($('m4-nt-name')) $('m4-nt-name').value = 'MSmart-' + rawEng.toUpperCase() + (baseTr && baseTr !== 'raw' ? '-' + baseTr.toUpperCase() : '');
+    toast('Winner pre-filled! Enter Forward Ports and click Deploy.');
+    return;
   }
-  const wizEng = (engine === 'backhaul' && transport && transport.endsWith('mux')) ? 'backhaul_mux' : engine;
-  pickTunnelEngine(wizEng);
-  if (engine === 'backhaul' && $('t-trans')) { $('t-trans').value = transport; if (typeof onBackhaulTransportChange === 'function') onBackhaulTransportChange(); }
-  if ($('t-ipmode')) $('t-ipmode').value = (ipMode === 'v64' || ipMode === 'v46') ? 'v4' : (ipMode || 'v4');
-  if (iranId) $('t-iran').value = String(iranId);
-  if (forId) $('t-foreign').value = String(forId);
-  onTunnelServersChange();
-  if ($('t-iran-ipver')) $('t-iran-ipver').value = (ipMode === 'v6' || ipMode === 'v64') ? 'v6' : 'v4';
-  if ($('t-for-ipver')) $('t-for-ipver').value = (ipMode === 'v6' || ipMode === 'v46') ? 'v6' : 'v4';
-  setTunStep(4);
-  toast(fromForm ? 'Protocol selected in tunnel form!' : 'Winner pre-filled! Pick a Port Profile and click Deploy.');
 }
 
 function openLinkTestModal() {
@@ -31121,7 +31130,7 @@ function renderCFRecords() {
     return true;
   });
 
-  if (sortBy === 'name') list.sort((a, b) => String(a.name || '').localeCompare(String(b.name || '')));
+  if (sortBy === 'name') list.sort((a, b) => String(a.name || '').localeCompare(String(b.name || ''), undefined, { numeric: true, sensitivity: 'base' }));
   else if (sortBy === 'name_desc') list.sort((a, b) => String(b.name || '').localeCompare(String(a.name || '')));
   else if (sortBy === 'status') list.sort((a, b) => (b.server_id ? 1 : 0) - (a.server_id ? 1 : 0));
 
@@ -31838,6 +31847,13 @@ async function execAdvancedDelete() {
   try {
     const r = await api('api/servers/' + _delSrvId + '?mode=' + encodeURIComponent(_delMode), 'DELETE');
     if (r.ok) {
+      if (typeof M4_BIN_STATUS !== 'undefined' && M4_BIN_STATUS) {
+        delete M4_BIN_STATUS[String(_delSrvId)];
+      }
+      if (typeof SERVERS !== 'undefined' && Array.isArray(SERVERS)) {
+        SERVERS = SERVERS.filter(s => +s.id !== +_delSrvId);
+      }
+      if (typeof m4SyncFleetUpdBtn === 'function') m4SyncFleetUpdBtn();
       closeModal('srv-del-modal');
       toast(r.message || t('toast_removed'));
       loadServers();
@@ -34776,7 +34792,8 @@ function onEditTunnelEngineChange(presetTrans, presetIpMode) {
       ? [['kcpmux','KCPMUX'],['obfsmux','OBFSMUX'],['quicmux','QUICMUX'],['realitymux','REALITYMUX ★'],['tcpmux','TCPMUX'],['tlsmux','TLSMUX ★'],['wsmux','WSMUX'],['wssmux','WSSMUX'],['xhttpmux','XHTTPMUX'],['xhttpsmux','XHTTPSMUX ★']]
       : [['failover','Failover ★'],['grpc','gRPC'],['kcp','KCP'],['obfs','OBFS'],['quic','QUIC'],['reality','REALITY ★'],['tcp','TCP'],['tls','TLS'],['udp','UDP'],['ws','WS'],['wss','WSS'],['xhttp','XHTTP'],['xhttps','XHTTPS ★']];
     $('te-trans').innerHTML = opts.map(([v, l]) => `<option value="${v}">${l}</option>`).join('');
-    $('te-trans').value = opts.some(([v]) => v === cur) ? cur : opts[0][0];
+    const defBhTr = isMux ? 'realitymux' : 'reality';
+    $('te-trans').value = opts.some(([v]) => v === cur) ? cur : defBhTr;
   }
   if ($('te-ipmode')) {
     let cur = String(presetIpMode || $('te-ipmode').value || 'v4').toLowerCase();
@@ -34857,6 +34874,8 @@ function openEditTunnelModal(id) {
   const ipMode = trParts[1] || (rawEng === 'ip6gre' ? '6to6' : 'v4');
   const uiEng = (normEng === 'backhaul' && baseTr.endsWith('mux')) ? 'backhaul_mux' : normEng;
 
+  let _origEx = {};
+  try { _origEx = t.extra_json ? JSON.parse(t.extra_json) : {}; } catch (e) {}
   _teOrigMeta = {
     id: +t.id,
     engine: normEng,
@@ -34864,7 +34883,8 @@ function openEditTunnelModal(id) {
     ipMode: ipMode,
     iran_server_id: +t.iran_server_id,
     foreign_server_id: +t.foreign_server_id,
-    subnet: t.subnet || ''
+    subnet: t.subnet || '',
+    extra: _origEx
   };
 
   if (typeof populateTeEndpointFields === 'function') populateTeEndpointFields(t);
@@ -35024,8 +35044,8 @@ async function saveEditedTunnel(forceSkipPretest) {
   const isBH = (selEng === 'backhaul');
   const hasCarrierTr = ['backhaul', 'wattun', 'eztunnel', 'gost'].includes(selEng);
   const isKernel = ['gre','ip6gre','ipip','vxlan','wireguard'].includes(selEng);
-  const defTr = selEng === 'eztunnel' ? 'parallax-packet' : (selEng === 'gost' ? 'tls' : 'tcp');
-  const selTrans = hasCarrierTr ? (($('te-trans') && $('te-trans').value) || defTr) : 'raw';
+  const defTr = selEng === 'eztunnel' ? 'parallax-packet' : (selEng === 'gost' ? 'tls' : (selEng === 'paqet' ? 'kcp' : (selEng === 'rathole' ? 'tcp' : 'tcp')));
+  const selTrans = hasCarrierTr ? (($('te-trans') && $('te-trans').value) || defTr) : (selEng === 'paqet' ? 'kcp' : (selEng === 'rathole' ? 'tcp' : 'raw'));
   const selIpMode = (($('te-ipmode') && $('te-ipmode').value) || (_teOrigMeta ? _teOrigMeta.ipMode : 'v4')).toLowerCase();
   const _chkEp = (typeof getTeEndpointPayload === 'function') ? getTeEndpointPayload() : null;
   if (_chkEp && _chkEp.iran_server_id > 0 && _chkEp.iran_server_id === _chkEp.foreign_server_id) {
@@ -35133,6 +35153,7 @@ async function saveEditedTunnel(forceSkipPretest) {
       renderTeSwitchSteps(steps);
       setTeSwitchProgress(80, fa ? `در حال نصب و راه‌اندازی ${newProtoLbl}...` : `Deploying ${newProtoLbl}...`);
 
+      const _px = (_teOrigMeta && _teOrigMeta.extra && typeof _teOrigMeta.extra === 'object') ? _teOrigMeta.extra : {};
       const newPayload = {
         name: $('te-name').value.trim() || ('tun-' + Math.floor(1000 + Math.random() * 9000)),
         engine: selEng,
@@ -35151,8 +35172,24 @@ async function saveEditedTunnel(forceSkipPretest) {
         underlay_tunnel_id: 0,
         lb_mode: (isKernel || selEng === 'gost') && $('te-lbmode') ? $('te-lbmode').value : 'none',
         vip_targets: (isKernel || selEng === 'gost') ? getVipTargetsCsv('edit') : '',
-        vip_port_map: (isKernel || selEng === 'gost') ? getVipPortMapObj('edit') : {}
+        vip_port_map: (isKernel || selEng === 'gost') ? getVipPortMapObj('edit') : {},
+        preset: _px.preset || '',
+        sni: _px.sni || '',
+        mtu: _px.mtu || 0
       };
+      if (selEng === 'eztunnel' && _teOrigMeta.engine === 'eztunnel') {
+        if (_px.ez_server_dials) newPayload.ez_server_dials = true;
+        if (_px.ez_parallax_lanes) newPayload.ez_parallax_lanes = _px.ez_parallax_lanes;
+        if (_px.ez_parity_max) newPayload.ez_parity_max = _px.ez_parity_max;
+        if (_px.ez_forward_udp) newPayload.ez_forward_udp = true;
+        if (_px.ez_tls_profile) newPayload.ez_tls_profile = _px.ez_tls_profile;
+      } else if (selEng === 'wattun' && _teOrigMeta.engine === 'wattun') {
+        if (_px.wat_reverse) newPayload.wat_reverse = true;
+        if (_px.wat_fake_sni) newPayload.wat_fake_sni = _px.wat_fake_sni;
+        if (_px.wat_ech) newPayload.wat_ech = _px.wat_ech;
+        if (_px.wat_fec) newPayload.wat_fec = _px.wat_fec;
+        if (_px.wat_bond_mode) newPayload.wat_bond_mode = _px.wat_bond_mode;
+      }
       const cr = await api('api/tunnels', 'POST', newPayload);
       if (!cr || !cr.ok) {
         steps[2].st = 'err';
@@ -38267,15 +38304,26 @@ function applyDomSort(selectorOrId, mode) {
   if (!box || !mode || mode === 'manual') return;
   const items = Array.from(box.children);
   if (items.length < 2) return;
+  const getLabel = (el) => {
+    const tEl = el.querySelector('.tun-card-name, .srv-name, strong');
+    return ((tEl ? tEl.textContent : el.textContent) || '').trim();
+  };
+  const cmp = (a, b) => a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' });
   items.sort((a, b) => {
-    const ta = (a.textContent || '').trim().toLowerCase();
-    const tb = (b.textContent || '').trim().toLowerCase();
-    if (mode === 'name') return ta.localeCompare(tb);
-    if (mode === 'name_desc') return tb.localeCompare(ta);
+    const la = getLabel(a), lb = getLabel(b);
+    if (mode === 'name') return cmp(la, lb);
+    if (mode === 'name_desc') return cmp(lb, la);
     if (mode === 'status') {
-      const aDown = (ta.includes('down') || ta.includes('offline') || ta.includes('stopped') || ta.includes('inactive')) ? 0 : 1;
-      const bDown = (tb.includes('down') || tb.includes('offline') || tb.includes('stopped') || tb.includes('inactive')) ? 0 : 1;
-      return aDown - bDown || ta.localeCompare(tb);
+      const ta = (a.textContent || '').trim().toLowerCase();
+      const tb = (b.textContent || '').trim().toLowerCase();
+      const isDownEl = (el, txt) =>
+        el.getAttribute('data-tun-active') === '0' ||
+        !!el.querySelector('.tun-conn-pill.is-disc, .dot.offline') ||
+        txt.includes('disconnected') || txt.includes('error') ||
+        txt.includes('down') || txt.includes('offline') || txt.includes('stopped') || txt.includes('inactive');
+      const aDown = isDownEl(a, ta) ? 0 : 1;
+      const bDown = isDownEl(b, tb) ? 0 : 1;
+      return aDown - bDown || cmp(la, lb);
     }
     return 0;
   });
@@ -38300,7 +38348,7 @@ function setMiniPref(tab, kind, val) {
   if (typeof saveTabPrefs === 'function') saveTabPrefs();
   if (typeof applyTabPrefs === 'function') applyTabPrefs();
   if (tab === 'servers' && typeof renderServers === 'function') renderServers();
-  else if (tab === 'tunnels' && kind === 'sort') applyDomSort('tunnels-list', val);
+  else if (tab === 'tunnels' && kind === 'sort') { if (val === 'manual' && typeof loadTunnels === 'function') loadTunnels(); else applyDomSort('tunnels-list', val); }
   else if (tab === 'monitor' && kind === 'sort') applyDomSort('mon-list', val);
   else if (tab === 'datacenter' && kind === 'sort') applyDomSort('#tab-datacenter .dc-srv-grid', val);
   else if (tab === 'domains' && kind === 'sort') { if (typeof renderCFZoneBubbles === 'function') renderCFZoneBubbles(); if (typeof renderCFRecords === 'function') renderCFRecords(); }
@@ -39629,6 +39677,7 @@ window.addEventListener('message', (ev) => {
           <option value="backhaul_mux">Backhaul MUX</option>
           <option value="eztunnel">EZTunnel</option>
           <option value="gre">GRE</option>
+          <option value="paqet">Paqet</option>
           <option value="rathole">Rathole</option>
           <option value="vxlan">VXLAN</option>
           <option value="wattun">WatTunnel</option>
@@ -44325,7 +44374,7 @@ async function suRunFullCloneRestore() {
         <div id="m4-st-manual-box" style="display:none;">
           <div class="flexw" style="justify-content:space-between; margin-bottom:6px;">
             <span class="hint" id="m4-st-man-hint" style="margin:0; font-size:.71rem;">Choose exact tunnels to benchmark:</span>
-            <span class="badge b-ok mono" id="m4-st-est-man">5 tests ≈ 50s</span>
+            <span class="badge b-ok mono" id="m4-st-est-man">4 tests ≈ 40s</span>
           </div>
           <div class="m4-chk-grid" id="m4-st-man-grid">
             <label class="m4-chk"><input type="checkbox" class="m4-st-mc" data-eng="eztunnel" data-tr="dtls" data-ipm="auto" data-lbl="EZTunnel DTLS" onchange="syncM4SmartEst()"><span>EZTunnel DTLS</span></label>
@@ -44931,9 +44980,9 @@ function renderM4SmartState(j) {
         </label>
       </div>
       <div id="m4-nt-ez-wrap" style="display:none; margin-top:10px; padding-top:10px; border-top:1px solid var(--border);">
-        <div class="hint" style="margin:0 0 8px; font-size:.72rem;">Official <strong>B3hnamR/EZTunnel</strong> Rust engine · Optimized defaults (<code>worker_threads=1</code>, <code>wire_version=3</code>, Chrome uTLS, UNIX telemetry).</div>
+        <div class="hint" style="margin:0 0 8px; font-size:.72rem;">Official <strong>B3hnamR/EZTunnel</strong> Rust engine · Optimized defaults (<code>worker_threads=1</code>, <code>wire_version=3</code>, <code>stream_early_data</code>, UNIX telemetry).</div>
         <div class="row2" style="margin-bottom:8px;">
-          <div class="field" style="margin-bottom:0;"><label>Parallax TCP Lanes (2–8)</label>
+          <div class="field" id="m4-nt-ez-lanes-wrap" style="margin-bottom:0;"><label>Parallax TCP Lanes (2–8)</label>
             <select id="m4-nt-ez-lanes" class="m4-bubble-sel" style="width:100% !important;">
               <option value="2">2 Lanes (Light)</option>
               <option value="3" selected>3 Lanes (Recommended)</option>
@@ -44942,7 +44991,7 @@ function renderM4SmartState(j) {
               <option value="8">8 Lanes (Max Parallel)</option>
             </select>
           </div>
-          <div class="field" style="margin-bottom:0;"><label>Adaptive FEC Max Parity</label>
+          <div class="field" id="m4-nt-ez-parity-wrap" style="margin-bottom:0;"><label>Adaptive FEC Max Parity</label>
             <select id="m4-nt-ez-parity" class="m4-bubble-sel" style="width:100% !important;">
               <option value="1">1 Shard (Minimal Overhead)</option>
               <option value="2">2 Shards (Balanced)</option>
@@ -44950,21 +44999,11 @@ function renderM4SmartState(j) {
             </select>
           </div>
         </div>
-        <div class="row2" style="margin-bottom:8px;">
-          <div class="field" style="margin-bottom:0;"><label>TLS Fingerprint (Dialer)</label>
-            <select id="m4-nt-ez-tlsprof" class="m4-bubble-sel" style="width:100% !important;">
-              <option value="chrome" selected>Chrome (BoringSSL uTLS ★)</option>
-              <option value="classic">Classic (Standard TLS)</option>
-            </select>
-          </div>
-          <div class="field" style="margin-bottom:0; display:flex; align-items:flex-end;">
-            <label class="check" style="margin:0 0 6px; font-size:.76rem; font-weight:700;">
-              <input type="checkbox" id="m4-nt-ez-udp">
-              <span>Forward UDP on mapped ports</span>
-            </label>
-          </div>
-        </div>
-        <label class="check" style="margin:0; font-size:.77rem; font-weight:700;">
+        <label class="check" style="margin:0 0 7px; font-size:.76rem; font-weight:700;">
+          <input type="checkbox" id="m4-nt-ez-udp">
+          <span>Forward UDP on mapped ports</span>
+        </label>
+        <label class="check" id="m4-nt-ez-direct-wrap" style="margin:0; font-size:.77rem; font-weight:700;">
           <input type="checkbox" id="m4-nt-ez-direct">
           <span>⇄ Direct Mode (Iran dials Foreign — leave unchecked for default Reverse: Foreign → Iran)</span>
         </label>
@@ -45198,13 +45237,15 @@ function setM4TunMode(m) {
 }
 
 function m4SyncTunDynamicFields() {
-  const { apiEng, isBH, isKernel } = resolveM4TunnelSelection();
+  const { apiEng, tr, isBH, isKernel } = resolveM4TunnelSelection();
   const ipmSel = $('m4-nt-ipm');
   if (ipmSel) {
     const prev = ipmSel.value;
     let ipOpts = [];
     if (apiEng === 'ip6gre') {
       ipOpts = [['v6','IPv6 (6-to-6)']];
+    } else if (apiEng === 'eztunnel' && tr === 'fec-raw') {
+      ipOpts = [['v4','IPv4 (Required for FEC-RAW)']];
     } else if (apiEng === 'gre') {
       ipOpts = [['v4','IPv4 (4-to-4)'], ['6to4','GRE 6-to-4 (Over IPv4)'], ['v6','IPv6 (6-to-6)']];
     } else if (isKernel) {
@@ -45216,18 +45257,35 @@ function m4SyncTunDynamicFields() {
     if (ipOpts.some(([v]) => v === prev)) ipmSel.value = prev;
   }
   if ($('m4-nt-preset-wrap')) $('m4-nt-preset-wrap').style.display = isBH ? '' : 'none';
-  if ($('m4-nt-sni-wrap')) $('m4-nt-sni-wrap').style.display = (isBH || apiEng === 'gost' || apiEng === 'wattun' || apiEng === 'eztunnel') ? '' : 'none';
+  if ($('m4-nt-sni-wrap')) $('m4-nt-sni-wrap').style.display = (isBH || apiEng === 'gost' || apiEng === 'wattun') ? '' : 'none';
   if ($('m4-nt-wat-wrap')) $('m4-nt-wat-wrap').style.display = (apiEng === 'wattun') ? '' : 'none';
   if ($('m4-nt-ez-wrap')) $('m4-nt-ez-wrap').style.display = (apiEng === 'eztunnel') ? '' : 'none';
+  if (apiEng === 'eztunnel') {
+    if ($('m4-nt-ez-lanes-wrap')) $('m4-nt-ez-lanes-wrap').style.display = (tr === 'parallax-packet') ? '' : 'none';
+    if ($('m4-nt-ez-parity-wrap')) $('m4-nt-ez-parity-wrap').style.display = (tr !== 'parallax') ? '' : 'none';
+    if ($('m4-nt-ez-direct-wrap')) $('m4-nt-ez-direct-wrap').style.display = (tr !== 'fec-raw') ? '' : 'none';
+  }
   if ($('m4-nt-fwd-wrap')) $('m4-nt-fwd-wrap').style.display = isKernel ? '' : 'none';
   if ($('m4-nt-vip-wrap')) $('m4-nt-vip-wrap').style.display = (isKernel || apiEng === 'gost') ? '' : 'none';
 }
+
+const M4_TUN_DEFAULT_TR = {
+  backhaul_mux: 'realitymux',
+  backhaul: 'reality',
+  eztunnel: 'parallax-packet',
+  wattun: 'tcp',
+  rathole: 'tcp',
+  gost: 'tls',
+  udp_group: 'paqet:kcp'
+};
 
 function onM4TunEngChange() {
   const uiEng = ($('m4-nt-eng') && $('m4-nt-eng').value) || 'backhaul_mux';
   const opts = M4_TUN_TRANSPORTS[uiEng] || [['tcp','TCP']];
   if ($('m4-nt-tr')) {
     $('m4-nt-tr').innerHTML = opts.map(([v, l]) => `<option value="${v}">${l}</option>`).join('');
+    const defTr = M4_TUN_DEFAULT_TR[uiEng];
+    if (defTr && opts.some(([v]) => v === defTr)) $('m4-nt-tr').value = defTr;
   }
   m4UpdateTunTrLabel();
   m4SyncTunDynamicFields();
@@ -45393,6 +45451,18 @@ async function openM4NewTunModal() {
   $('m4-nt-token').value = '';
   $('m4-nt-sni').value = '';
   $('m4-nt-mtu').value = '0';
+  if ($('m4-nt-preset')) $('m4-nt-preset').value = 'max_capacity';
+  if ($('m4-nt-ez-lanes')) $('m4-nt-ez-lanes').value = '3';
+  if ($('m4-nt-ez-parity')) $('m4-nt-ez-parity').value = '4';
+  if ($('m4-nt-ez-udp')) $('m4-nt-ez-udp').checked = false;
+  if ($('m4-nt-ez-direct')) $('m4-nt-ez-direct').checked = false;
+  if ($('m4-nt-wat-fsni')) $('m4-nt-wat-fsni').value = '';
+  if ($('m4-nt-wat-ech')) $('m4-nt-wat-ech').value = 'off';
+  if ($('m4-nt-wat-fec')) $('m4-nt-wat-fec').value = 'off';
+  if ($('m4-nt-wat-bond')) $('m4-nt-wat-bond').value = 'balanced';
+  if ($('m4-nt-wat-rev')) $('m4-nt-wat-rev').checked = false;
+  if ($('m4-vip-lbmode')) $('m4-vip-lbmode').value = 'none';
+  if (typeof clearVipPool === 'function') clearVipPool('m4', true);
   setM4TunMode('quick');
   m4ResetPairPing();
   m4ResetProtoTest();
@@ -45939,7 +46009,7 @@ async function openM4UpdateBinariesModal() {
   const outdated = list.filter(s => typeof m4SrvHasBinUpd === 'function' && m4SrvHasBinUpd(s.id));
   if (!outdated.length) {
     toast(fa ? '✔ همه سرورها به‌روز هستند — آپدیت جدیدی وجود ندارد' : '✔ All servers are already up to date — no updates pending');
-    if (typeof loadM4BinStatuses === 'function') loadM4BinStatuses(true);
+    if (typeof loadM4BinariesStatus === 'function') loadM4BinariesStatus(true);
     return;
   }
   toast(fa ? `⬇ آپدیت هوشمند هسته‌های تغییرکرده روی ${outdated.length} سرور شروع شد` : `⬇ Smart-updating changed components on ${outdated.length} server(s)`);
@@ -46587,6 +46657,7 @@ function m4SyncFleetUpdBtn() {
     btn.classList.remove('has-upd');
     btn.classList.add('is-bg-run');
     btn.title = fa ? `در حال نصب آپدیت‌ها (${done}/${total} • ${pct}%) — کلیک برای توقف` : `Installing updates (${done}/${total} • ${pct}%) — click to stop`;
+    btn.setAttribute('aria-label', btn.title);
     if (ico) ico.textContent = pct + '%';
     if (bdg) { bdg.style.display = 'inline-flex'; bdg.textContent = String(total - done); }
     return;
@@ -46594,7 +46665,8 @@ function m4SyncFleetUpdBtn() {
 
   btn.classList.remove('is-bg-run');
   if (ico) ico.innerHTML = M4_DL_ARROW_SVG;
-  const outIds = Object.keys(M4_BIN_STATUS).filter(k => M4_BIN_STATUS[k] && M4_BIN_STATUS[k].checked && M4_BIN_STATUS[k].needs_update);
+  const activeSrvIds = new Set((typeof SERVERS !== 'undefined' && Array.isArray(SERVERS) ? SERVERS : []).map(s => String(s.id)));
+  const outIds = Object.keys(M4_BIN_STATUS).filter(k => (!activeSrvIds.size || activeSrvIds.has(k)) && M4_BIN_STATUS[k] && M4_BIN_STATUS[k].checked && M4_BIN_STATUS[k].needs_update);
   btn.classList.toggle('has-upd', outIds.length > 0);
   if (outIds.length > 0) {
     btn.title = fa ? `نصب همه آپدیت‌ها (${outIds.length} سرور)` : `Install All Updates (${outIds.length} servers)`;
@@ -46603,6 +46675,7 @@ function m4SyncFleetUpdBtn() {
     btn.title = fa ? 'همه سرورها به‌روز هستند (کلیک برای بررسی مجدد)' : 'All servers up to date (click to re-check)';
     if (bdg) bdg.style.display = 'none';
   }
+  btn.setAttribute('aria-label', btn.title);
 }
 
 async function loadM4BinariesStatus(forceRefresh, onlyId) {
@@ -48989,11 +49062,14 @@ async function testEditedTunnelProtocol() {
     toast(fa ? 'سرور ورودی و خروجی نمی‌توانند یکسان باشند' : 'Entry and Exit servers must be different', true);
     return;
   }
-  const selEng = ($('te-engine') && $('te-engine').value) || (_teOrigMeta ? _teOrigMeta.engine : 'backhaul');
-  const selTrans = ($('te-trans') && $('te-trans').value) || 'tcp';
+  const selUiEng = ($('te-engine') && $('te-engine').value) || (_teOrigMeta ? _teOrigMeta.engine : 'backhaul');
+  const selEng = (selUiEng === 'backhaul_mux') ? 'backhaul' : selUiEng;
+  const hasCarrierTr = ['backhaul', 'wattun', 'eztunnel', 'gost'].includes(selEng);
+  const defTr = selEng === 'eztunnel' ? 'parallax-packet' : (selEng === 'gost' ? 'tls' : (selEng === 'paqet' ? 'kcp' : (selEng === 'rathole' ? 'tcp' : 'tcp')));
+  const selTrans = hasCarrierTr ? (($('te-trans') && $('te-trans').value) || defTr) : (selEng === 'paqet' ? 'kcp' : (selEng === 'rathole' ? 'tcp' : 'raw'));
   const selIpMode = ($('te-ipmode') && $('te-ipmode').value) || 'v4';
   const isKernel = ['gre','ip6gre','ipip','vxlan','wireguard'].includes(selEng);
-  const protoLbl = (selEng === 'backhaul_mux' ? 'BACKHAUL' : selEng.toUpperCase()) +
+  const protoLbl = selEng.toUpperCase() +
     (!isKernel ? (':' + selTrans.toUpperCase()) : '') + ' (' + selIpMode.toUpperCase() + ')';
 
   const btn = $('btn-te-test');
@@ -49175,38 +49251,62 @@ async function testEditedTunnelProtocol() {
 <script>
 
 /* ═════════ CLONE TUNNEL (1-CLICK PRE-FILLED DUPLICATE) ═════════ */
-function cloneTunnel(id) {
+async function cloneTunnel(id) {
   const tu = (typeof TUNNELS !== 'undefined' && Array.isArray(TUNNELS)) ? TUNNELS.find(x => +x.id === +id) : null;
   if (!tu) return;
   const fa = (typeof lang !== 'undefined' && lang === 'fa');
-  if (typeof openNewTunnelModal !== 'function') return;
-  openNewTunnelModal();
+  if (typeof openM4NewTunModal !== 'function') return;
+  await openM4NewTunModal();
 
   const rawEng = String(tu.engine || 'backhaul').toLowerCase();
-  const normEng = (rawEng === 'ip6gre') ? 'gre' : rawEng;
   const rawTr = String(tu.transport || '').toLowerCase();
   const trParts = rawTr.split('@');
-  const baseTr = trParts[0] || (normEng === 'backhaul' ? 'tcp' : 'raw');
-  const ipMode = trParts[1] || (rawEng === 'ip6gre' ? '6to6' : 'v4');
-  const uiEng = (normEng === 'backhaul' && baseTr.endsWith('mux')) ? 'backhaul_mux' : normEng;
+  const baseTr = trParts[0] || (rawEng === 'eztunnel' ? 'parallax-packet' : (rawEng === 'backhaul' || rawEng === 'wattun' ? 'tcp' : 'raw'));
+  const ipMode = trParts[1] || (rawEng === 'ip6gre' ? 'v6' : 'v4');
+
+  let uiEng = rawEng, uiTr = baseTr;
+  if (rawEng === 'backhaul' && baseTr.endsWith('mux')) {
+    uiEng = 'backhaul_mux';
+  } else if (['paqet', 'wireguard', 'vxlan'].includes(rawEng) || (rawEng === 'backhaul' && ['kcp', 'kcpmux', 'quic', 'quicmux', 'udp'].includes(baseTr))) {
+    uiEng = 'udp_group';
+    uiTr = rawEng + ':' + (baseTr || (rawEng === 'paqet' ? 'kcp' : 'raw'));
+  } else if (rawEng === 'ip6gre') {
+    uiEng = 'gre';
+  }
+
+  let ex = {};
+  try { ex = tu.extra_json ? JSON.parse(tu.extra_json) : {}; } catch (e) {}
 
   const baseName = String(tu.name || 'Tunnel').replace(/-copy\d*$/i, '');
-  const cloneName = baseName + '-Copy';
-  if ($('t-name')) $('t-name').value = cloneName;
-  if ($('t-name-2')) $('t-name-2').value = cloneName;
-  if ($('t-iran') && tu.iran_server_id) $('t-iran').value = String(tu.iran_server_id);
-  if ($('t-foreign') && tu.foreign_server_id) $('t-foreign').value = String(tu.foreign_server_id);
-  try { if (typeof onTunnelServersChange === 'function') onTunnelServersChange(); } catch (e) {}
-
-  if ($('t-engine')) $('t-engine').value = uiEng;
-  try { if (typeof onTunnelEngineChange === 'function') onTunnelEngineChange(); } catch (e) {}
-  if ($('t-trans')) $('t-trans').value = baseTr;
-  if ($('t-ipmode')) $('t-ipmode').value = ipMode;
-  if ($('t-ports')) $('t-ports').value = (typeof formatPortsClean === 'function') ? formatPortsClean(tu.ports || '') : (tu.ports || '');
-  if ($('t-lbmode') && tu.lb_mode) $('t-lbmode').value = tu.lb_mode;
-  if ($('t-port') && typeof pickRandomTunnelPort === 'function') $('t-port').value = String(pickRandomTunnelPort());
-  if ($('t-token')) $('t-token').value = '';
-  try { if (typeof setTunStep === 'function') setTunStep(3); } catch (e) {}
+  if ($('m4-nt-name')) $('m4-nt-name').value = baseName + '-Copy';
+  if ($('m4-nt-iran') && tu.iran_server_id) $('m4-nt-iran').value = String(tu.iran_server_id);
+  if ($('m4-nt-for') && tu.foreign_server_id) $('m4-nt-for').value = String(tu.foreign_server_id);
+  if ($('m4-nt-eng') && Array.from($('m4-nt-eng').options).some(o => o.value === uiEng)) $('m4-nt-eng').value = uiEng;
+  onM4TunEngChange();
+  if (uiTr && $('m4-nt-tr') && Array.from($('m4-nt-tr').options).some(o => o.value === uiTr)) {
+    $('m4-nt-tr').value = uiTr;
+    onM4TunTrChange();
+  }
+  const normIpm = (ipMode === '6to6') ? 'v6' : ipMode;
+  if ($('m4-nt-ipm') && Array.from($('m4-nt-ipm').options).some(o => o.value === normIpm)) $('m4-nt-ipm').value = normIpm;
+  if ($('m4-nt-ports')) $('m4-nt-ports').value = (typeof formatPortsClean === 'function') ? formatPortsClean(tu.ports || '') : (tu.ports || '');
+  if ($('m4-nt-tport') && typeof pickRandomTunnelPort === 'function') $('m4-nt-tport').value = String(pickRandomTunnelPort());
+  if ($('m4-nt-token')) $('m4-nt-token').value = '';
+  if ($('m4-nt-sni') && ex.sni) $('m4-nt-sni').value = ex.sni;
+  if ($('m4-nt-mtu') && ex.mtu) $('m4-nt-mtu').value = String(ex.mtu);
+  if ($('m4-nt-preset') && ex.preset) $('m4-nt-preset').value = ex.preset;
+  if (rawEng === 'eztunnel') {
+    if ($('m4-nt-ez-lanes') && ex.ez_parallax_lanes) $('m4-nt-ez-lanes').value = String(ex.ez_parallax_lanes);
+    if ($('m4-nt-ez-parity') && ex.ez_parity_max) $('m4-nt-ez-parity').value = String(ex.ez_parity_max);
+    if ($('m4-nt-ez-udp')) $('m4-nt-ez-udp').checked = !!ex.ez_forward_udp;
+    if ($('m4-nt-ez-direct')) $('m4-nt-ez-direct').checked = !!ex.ez_server_dials;
+  } else if (rawEng === 'wattun') {
+    if ($('m4-nt-wat-rev')) $('m4-nt-wat-rev').checked = !!ex.wat_reverse;
+    if ($('m4-nt-wat-fsni') && ex.wat_fake_sni) $('m4-nt-wat-fsni').value = ex.wat_fake_sni;
+    if ($('m4-nt-wat-ech') && ex.wat_ech) $('m4-nt-wat-ech').value = ex.wat_ech;
+    if ($('m4-nt-wat-fec') && ex.wat_fec) $('m4-nt-wat-fec').value = ex.wat_fec;
+    if ($('m4-nt-wat-bond') && ex.wat_bond_mode) $('m4-nt-wat-bond').value = ex.wat_bond_mode;
+  }
   toast(fa ? `📋 تنظیمات تانل «${tu.name}» کپی شد — سرور یا پورت را تغییر دهید و دپلوی کنید` : `📋 Cloned "${tu.name}" settings — adjust server/ports and deploy`);
 }
 

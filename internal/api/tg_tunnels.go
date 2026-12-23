@@ -998,7 +998,20 @@ func (h *Handler) deployTunnelFromTGv2(token string, chatID, msgID int64, wiz *t
 		strings.ToUpper(wiz.Engine), strings.ToUpper(wiz.Transport), tgEsc(iranSrv.Name), tgEsc(forSrv.Name)), nil)
 
 	trFull := wiz.Transport
-	if wiz.IPMode != "" && wiz.IPMode != "v4" {
+	if strings.EqualFold(wiz.Engine, "eztunnel") && eztunnelIsRaw(wiz.Transport) {
+		irV4 := strings.TrimSpace(iranSrv.IPv4)
+		if irV4 == "" || irV4 == "N/A" {
+			irV4 = strings.TrimSpace(iranSrv.Host)
+		}
+		frV4 := strings.TrimSpace(forSrv.IPv4)
+		if frV4 == "" || frV4 == "N/A" {
+			frV4 = strings.TrimSpace(forSrv.Host)
+		}
+		if strings.Contains(irV4, ":") || strings.Contains(frV4, ":") || irV4 == "" || frV4 == "" {
+			h.tgRender(token, chatID, msgID, tgT(cfg, "✕ پروتکل EZTunnel FEC-RAW نیازمند آی‌پی IPv4 روی هر دو سرور است.", "✕ EZTunnel FEC-RAW requires IPv4 on both servers."), h.mainMenuKB(cfg))
+			return
+		}
+	} else if wiz.IPMode != "" && wiz.IPMode != "v4" {
 		trFull = trFull + "@" + wiz.IPMode
 	}
 	tok := randTunnelToken()

@@ -465,7 +465,7 @@ func (h *Handler) executeServerReplaceLiveJob(
 		_ = h.store.SetGeo(id, newGeo.Country, newGeo.CountryCode, newGeo.Datacenter)
 	}
 
-	probeRes, probeErr := h.probeServer(id)
+	probeRes, probeErr := h.probeServerFresh(id)
 	updatedSrv, _ := h.store.GetServerWithSecret(id)
 	newV4 := strings.TrimSpace(req.Host)
 	newV6 := ""

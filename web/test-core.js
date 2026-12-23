@@ -859,7 +859,7 @@ async function fetchBinariesStatus(force) {
 async function fetchServers() {
   const r = await api('api/servers');
   if (r && r.ok) {
-    TX.servers = r.servers || [];
+    TX.servers = (r.servers || []).slice().sort((a, b) => String(a.name || '').localeCompare(String(b.name || ''), undefined, { numeric: true, sensitivity: 'base' }));
     renderNav();
     renderTopbarTelemetry();
     updateLiveViewOnly(['servers', 'dashboard']);
@@ -872,7 +872,7 @@ async function syncServersQuiet() {
   try {
     const r = await api('api/servers', 'GET', undefined, 8000);
     if (r && r.ok && Array.isArray(r.servers)) {
-      TX.servers = r.servers;
+      TX.servers = r.servers.slice().sort((a, b) => String(a.name || '').localeCompare(String(b.name || ''), undefined, { numeric: true, sensitivity: 'base' }));
       TX.lastSrvSyncAt = Date.now();
       renderNav();
       renderTopbarTelemetry();
@@ -891,7 +891,7 @@ async function backgroundProbeServers() {
   try {
     const r = await api('api/servers/probe-all', 'POST', undefined, 45000);
     if (r && r.ok && Array.isArray(r.servers)) {
-      TX.servers = r.servers;
+      TX.servers = r.servers.slice().sort((a, b) => String(a.name || '').localeCompare(String(b.name || ''), undefined, { numeric: true, sensitivity: 'base' }));
       TX.lastSrvSyncAt = Date.now();
       renderNav();
       renderTopbarTelemetry();
@@ -906,7 +906,10 @@ async function backgroundProbeServers() {
 async function fetchTunnels() {
   const r = await api('api/tunnels');
   if (r && r.ok) {
-    TX.tunnels = (r.tunnels || []).filter(x => x.status !== 'deleted');
+    TX.tunnels = (r.tunnels || [])
+      .filter(x => x.status !== 'deleted')
+      .slice()
+      .sort((a, b) => String(a.name || '').localeCompare(String(b.name || ''), undefined, { numeric: true, sensitivity: 'base' }));
     renderNav();
     renderTopbarTelemetry();
     updateLiveViewOnly(['tunnels', 'servers', 'dashboard']);

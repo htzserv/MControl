@@ -1366,9 +1366,11 @@ function buildTunnelsBodyHtml() {
       });
       byIr.get(key).items.push(tu);
     });
-    Array.from(byIr.values()).forEach(g => {
-      bodyHtml += renderTunGroup(g.title, g.icon, g.sub, '#10b981', g.items);
-    });
+    Array.from(byIr.values())
+      .sort((a, b) => String(a.title || '').localeCompare(String(b.title || ''), undefined, { numeric: true, sensitivity: 'base' }))
+      .forEach(g => {
+        bodyHtml += renderTunGroup(g.title, g.icon, g.sub, '#10b981', g.items);
+      });
   } else if (NET_UI.tunGroupBy === 'foreign') {
     const byFr = new Map();
     list.forEach(tu => {
@@ -1383,9 +1385,11 @@ function buildTunnelsBodyHtml() {
       });
       byFr.get(key).items.push(tu);
     });
-    Array.from(byFr.values()).forEach(g => {
-      bodyHtml += renderTunGroup(g.title, g.icon, g.sub, '#0284c7', g.items);
-    });
+    Array.from(byFr.values())
+      .sort((a, b) => String(a.title || '').localeCompare(String(b.title || ''), undefined, { numeric: true, sensitivity: 'base' }))
+      .forEach(g => {
+        bodyHtml += renderTunGroup(g.title, g.icon, g.sub, '#0284c7', g.items);
+      });
   } else if (NET_UI.tunGroupBy === 'engine') {
     const byEng = new Map();
     list.forEach(tu => {
@@ -1393,9 +1397,11 @@ function buildTunnelsBodyHtml() {
       if (!byEng.has(e)) byEng.set(e, []);
       byEng.get(e).push(tu);
     });
-    Array.from(byEng.entries()).forEach(([eng, items]) => {
-      bodyHtml += renderTunGroup(eng.toUpperCase(), '⚡', '', engBadgeColor(eng), items);
-    });
+    Array.from(byEng.entries())
+      .sort(([a], [b]) => a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' }))
+      .forEach(([eng, items]) => {
+        bodyHtml += renderTunGroup(eng.toUpperCase(), '⚡', '', engBadgeColor(eng), items);
+      });
   } else {
     bodyHtml = `<div class="tx-grid-2">${list.map(tu => renderTunnelCard(tu)).join('')}</div>`;
   }
@@ -2320,7 +2326,9 @@ function syncTunnelModalTr() {
     wireguard: ['raw']
   };
   const arr = optsMap[eng] || ['tcp'];
-  sel.innerHTML = arr.map(tr => `<option value="${tr}" ${tr === cur ? 'selected' : ''}>${tr}</option>`).join('');
+  const defTr = { backhaul: 'realitymux', eztunnel: 'parallax-packet', wattun: 'tcp', rathole: 'tcp', paqet: 'kcp' }[eng] || arr[0];
+  const pick = arr.includes(cur) ? cur : defTr;
+  sel.innerHTML = arr.map(tr => `<option value="${tr}" ${tr === pick ? 'selected' : ''}>${tr}</option>`).join('');
   sel.removeAttribute('data-cur');
 }
 
@@ -2393,9 +2401,10 @@ async function submitTunnelModal(id, mode) {
   const btn = $('tm-deploy-btn');
   if (btn) btn.disabled = true;
   try {
+    const engVal = $('tm-eng').value;
     const payload = {
       name: $('tm-name').value.trim(),
-      engine: $('tm-eng').value,
+      engine: engVal,
       transport: $('tm-tr').value,
       ip_mode: $('tm-ipm').value,
       iran_server_id: parseInt($('tm-ir').value || '0', 10),
@@ -2410,15 +2419,6 @@ async function submitTunnelModal(id, mode) {
       aggressive_pool: !!$('tm-aggr')?.checked,
       vip_targets: $('tm-vip')?.value.trim() || '',
       lb_mode: $('tm-lb')?.value || 'none',
-      wat_reverse: !!$('tm-wat-rev')?.checked,
-      wat_fake_sni: $('tm-wat-fsni')?.value.trim() || '',
-      wat_ech: $('tm-wat-ech')?.value || 'off',
-      wat_fec: $('tm-wat-fec')?.value || 'off',
-      ez_server_dials: !!$('tm-ez-direct')?.checked,
-      ez_parallax_lanes: parseInt($('tm-ez-lanes')?.value || '3', 10) || 3,
-      ez_parity_max: parseInt($('tm-ez-parity')?.value || '4', 10) || 4,
-      ez_forward_udp: !!$('tm-ez-udp')?.checked,
-      ez_tls_profile: ($('tm-utls')?.value === 'none') ? 'classic' : 'chrome',
       iran_ip_override: $('tm-irovr')?.value.trim() || '',
       foreign_ip_override: $('tm-frovr')?.value.trim() || '',
       override_ips_set: true,
@@ -2426,8 +2426,29 @@ async function submitTunnelModal(id, mode) {
       port_hop_range: $('tm-phop')?.value.trim() || '',
       commit_confirmed: !!$('tm-cc')?.checked
     };
+    if (engVal === 'wattun') {
+      payload.wat_reverse = !!$('tm-wat-rev')?.checked;
+      payload.wat_fake_sni = $('tm-wat-fsni')?.value.trim() || '';
+      payload.wat_ech = $('tm-wat-ech')?.value || 'off';
+      payload.wat_fec = $('tm-wat-fec')?.value || 'off';
+    } else if (engVal === 'eztunnel') {
+      payload.ez_server_dials = !!$('tm-ez-direct')?.checked;
+      payload.ez_parallax_lanes = parseInt($('tm-ez-lanes')?.value || '3', 10) || 3;
+      payload.ez_parity_max = parseInt($('tm-ez-parity')?.value || '4', 10) || 4;
+      payload.ez_forward_udp = !!$('tm-ez-udp')?.checked;
+    }
     let r;
-    if (id > 0) {
+    const origTu = id > 0 ? (TX.tunnels || []).find(x => +x.id === +id) : null;
+    const origEngNorm = origTu ? (String(origTu.engine || '').toLowerCase() === 'ip6gre' ? 'gre' : String(origTu.engine || '').toLowerCase()) : '';
+    const newEngNorm = String(engVal || '').toLowerCase() === 'ip6gre' ? 'gre' : String(engVal || '').toLowerCase();
+    if (id > 0 && origTu && origEngNorm !== newEngNorm) {
+      const delR = await api('api/tunnels/' + id, 'DELETE', undefined, 30000);
+      if (!delR || !delR.ok) {
+        toast((delR && delR.error) || 'Failed to remove previous tunnel before switching engine', 'bad');
+        return;
+      }
+      r = await api('api/tunnels', 'POST', payload, 60000);
+    } else if (id > 0) {
       r = await api('api/tunnels/' + id, 'PUT', payload, 60000);
     } else {
       r = await api('api/tunnels', 'POST', payload, 60000);

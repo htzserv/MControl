@@ -650,26 +650,65 @@ func parseMControlScan(out string, srv *db.Server) []DetectedMCTunnel {
 		case "json":
 			dt.Engine = "eztunnel"
 			dt.Transport = "parallax-packet"
+			type ezMapItem struct {
+				Bind string `json:"bind"`
+			}
+			type ezEntry struct {
+				Transport string `json:"transport"`
+				Addr      string `json:"addr"`
+				Maps      []ezMapItem `json:"maps"`
+				Parallax  *struct {
+					Mode string `json:"mode"`
+				} `json:"parallax"`
+				FEC *struct {
+					Lookalike string `json:"lookalike"`
+				} `json:"fec"`
+				Raw *struct {
+					Profile string `json:"profile"`
+					PeerIP  string `json:"peer_ip"`
+				} `json:"raw"`
+			}
 			var ez struct {
-				Mode      string `json:"mode"`
-				TunnelKey string `json:"tunnel_key"`
-				Listeners []struct {
-					Transport string `json:"transport"`
-					Addr      string `json:"addr"`
-					Raw       *struct {
-						PeerIP string `json:"peer_ip"`
-					} `json:"raw"`
-				} `json:"listeners"`
-				Paths []struct {
-					Transport string `json:"transport"`
-					Addr      string `json:"addr"`
-					Raw       *struct {
-						PeerIP string `json:"peer_ip"`
-					} `json:"raw"`
-				} `json:"paths"`
-				Maps []struct {
-					Bind string `json:"bind"`
-				} `json:"maps"`
+				Mode        string      `json:"mode"`
+				TunnelKey   string      `json:"tunnel_key"`
+				ServerDials bool        `json:"server_dials"`
+				Listeners   []ezEntry   `json:"listeners"`
+				Paths       []ezEntry   `json:"paths"`
+				Maps        []ezMapItem `json:"maps"`
+			}
+			resolveEZEntryTr := func(e ezEntry) string {
+				tr := strings.ToLower(strings.TrimSpace(e.Transport))
+				if tr == "" {
+					return ""
+				}
+				switch tr {
+				case "parallax":
+					if e.Parallax != nil && strings.EqualFold(e.Parallax.Mode, "packet") {
+						return "parallax-packet"
+					}
+					return "parallax"
+				case "fec-udp":
+					if e.FEC != nil {
+						lk := strings.ToLower(strings.TrimSpace(e.FEC.Lookalike))
+						if lk == "dtls" || lk == "srtp" {
+							return lk
+						}
+					}
+					return "fec-udp"
+				case "fec-raw":
+					if e.Raw != nil {
+						pr := strings.ToLower(strings.TrimSpace(e.Raw.Profile))
+						if pr == "icmp" {
+							return "icmp"
+						}
+						if pr != "" && pr != "tcp" {
+							return "fec-raw-" + pr
+						}
+					}
+					return "fec-raw"
+				default:
+					return tr
+				}
 			}
 			if jErr := json.Unmarshal([]byte(cfg), &ez); jErr == nil {
 				if strings.EqualFold(ez.Mode, "server") {
@@ -680,9 +719,11 @@ func parseMControlScan(out string, srv *db.Server) []DetectedMCTunnel {
 				if ez.TunnelKey != "" {
 					dt.Token = ez.TunnelKey
 				}
+				portSet := map[int]bool{}
+				parsedTr := ""
 				for _, l := range ez.Listeners {
-					if l.Transport != "" {
-						dt.Transport = strings.ToLower(l.Transport)
+					if parsedTr == "" {
+						parsedTr = resolveEZEntryTr(l)
 					}
 					ph, pp := splitHostPortLoose(l.Addr)
 					if pp > 0 && dt.TunnelPort == 0 {
@@ -694,10 +735,16 @@ func parseMControlScan(out string, srv *db.Server) []DetectedMCTunnel {
 					if l.Raw != nil && isUsableRemoteIP(l.Raw.PeerIP) && !hostMatches(l.Raw.PeerIP, srv) && dt.PeerHost == "" {
 						dt.PeerHost = l.Raw.PeerIP
 					}
+					for _, mp := range l.Maps {
+						_, bp := splitHostPortLoose(mp.Bind)
+						if bp > 0 {
+							portSet[bp] = true
+						}
+					}
 				}
 				for _, p := range ez.Paths {
-					if p.Transport != "" && dt.Transport == "parallax-packet" {
-						dt.Transport = strings.ToLower(p.Transport)
+					if parsedTr == "" {
+						parsedTr = resolveEZEntryTr(p)
 					}
 					ph, pp := splitHostPortLoose(p.Addr)
 					if pp > 0 && dt.TunnelPort == 0 {
@@ -710,12 +757,17 @@ func parseMControlScan(out string, srv *db.Server) []DetectedMCTunnel {
 						dt.PeerHost = p.Raw.PeerIP
 					}
 				}
-				portSet := map[int]bool{}
 				for _, mp := range ez.Maps {
 					_, bp := splitHostPortLoose(mp.Bind)
 					if bp > 0 {
 						portSet[bp] = true
 					}
+				}
+				if parsedTr != "" {
+					if ez.ServerDials && parsedTr != "fec-raw" && !strings.HasPrefix(parsedTr, "fec-raw-") && parsedTr != "icmp" && !strings.HasSuffix(parsedTr, "-direct") {
+						parsedTr += "-direct"
+					}
+					dt.Transport = parsedTr
 				}
 				dt.Ports = formatPortSet(portSet)
 			}

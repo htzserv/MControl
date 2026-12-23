@@ -1297,6 +1297,19 @@ func isPlainHTTPFallbackErr(err error) bool {
 		strings.Contains(es, "oversized record")
 }
 
+type cancelReadCloser struct {
+	io.ReadCloser
+	cancel context.CancelFunc
+}
+
+func (c *cancelReadCloser) Close() error {
+	err := c.ReadCloser.Close()
+	if c.cancel != nil {
+		c.cancel()
+	}
+	return err
+}
+
 func peerRequest(method, host string, agentPort int, path, peerCode string, body []byte, timeout time.Duration, socksProxy ...string) (*http.Response, error) {
 	if agentPort <= 0 {
 		agentPort = 2054
@@ -1308,7 +1321,18 @@ func peerRequest(method, host string, agentPort int, path, peerCode string, body
 	hostPort := net.JoinHostPort(host, strconv.Itoa(agentPort))
 	pin := getAgentCertPin(host, agentPort)
 	ctx, cancel := context.WithTimeout(context.Background(), timeout)
-	defer cancel()
+	wrapResp := func(resp *http.Response, err error) (*http.Response, error) {
+		if err != nil {
+			cancel()
+			return nil, err
+		}
+		if resp != nil && resp.Body != nil {
+			resp.Body = &cancelReadCloser{ReadCloser: resp.Body, cancel: cancel}
+		} else {
+			cancel()
+		}
+		return resp, nil
+	}
 
 	doReq := func(cl *http.Client, scheme string) (*http.Response, error) {
 		u := fmt.Sprintf("%s://%s%s", scheme, hostPort, path)
@@ -1335,10 +1359,10 @@ func peerRequest(method, host string, agentPort int, path, peerCode string, body
 		triedVeil = true
 		resp, err := doReq(peerClient(timeout, px, pin, peerCode), "https")
 		if err == nil {
-			return resp, nil
+			return wrapResp(resp, nil)
 		}
 		if strings.Contains(err.Error(), "pin mismatch") || isPeerTimeoutErr(err) {
-			return nil, err
+			return wrapResp(nil, err)
 		}
 	}
 
@@ -1358,15 +1382,15 @@ func peerRequest(method, host string, agentPort int, path, peerCode string, body
 			veilNoHosts[hostPort] = time.Now()
 			veilCapMu.Unlock()
 		}
-		return resp, nil
+		return wrapResp(resp, nil)
 	}
 	if strings.Contains(err.Error(), "pin mismatch") || isPeerTimeoutErr(err) {
-		return nil, err
+		return wrapResp(nil, err)
 	}
 	if pin == "" && isPlainHTTPFallbackErr(err) {
-		return doReq(client, "http")
+		return wrapResp(doReq(client, "http"))
 	}
-	return nil, err
+	return wrapResp(nil, err)
 }
 
 func ProbePeer(host string, agentPort int, peerCode string, socksProxy ...string) ProbeResult {

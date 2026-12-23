@@ -675,11 +675,15 @@ func (h *Handler) runSmartTunnelJob(iran, foreign *db.Server, customName, normPo
 			strings.Contains(strings.ToLower(foreign.InstalledTools), "eztunnel") {
 			userspacePool = append(userspacePool,
 				BenchCandidate{Engine: "eztunnel", Transport: "dtls", IPMode: stack, Underlay: "ip", Label: "EZTunnel DTLS (" + stackTag + ")"},
-				BenchCandidate{Engine: "eztunnel", Transport: "fec-raw", IPMode: stack, Underlay: "ip", Label: "EZTunnel FEC-RAW (" + stackTag + ")"},
 				BenchCandidate{Engine: "eztunnel", Transport: "parallax", IPMode: stack, Underlay: "ip", Label: "EZTunnel Parallax Stream (" + stackTag + ")"},
 				BenchCandidate{Engine: "eztunnel", Transport: "parallax-packet", IPMode: stack, Underlay: "ip", Label: "EZTunnel Parallax+FEC (" + stackTag + ")"},
 				BenchCandidate{Engine: "eztunnel", Transport: "srtp", IPMode: stack, Underlay: "ip", Label: "EZTunnel SRTP (" + stackTag + ")"},
 			)
+			if isValidIPv4Addr(iran.IPv4) && isValidIPv4Addr(foreign.IPv4) {
+				userspacePool = append(userspacePool,
+					BenchCandidate{Engine: "eztunnel", Transport: "fec-raw", IPMode: "v4", Underlay: "ip", Label: "EZTunnel FEC-RAW (IPv4)"},
+				)
+			}
 		}
 		smartShuffleCandidates(userspacePool)
 		orderedPool := append(antiDPIPool, userspacePool...)

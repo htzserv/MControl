@@ -384,8 +384,8 @@ func buildEZTunnelDeployScripts(t *db.Tunnel, iran, foreign *db.Server, ports []
 
 	var iranEndpoint, forEndpoint string
 	if isRaw {
-		iranEndpoint = fmt.Sprintf("%s:%d", iranV4, t.TunnelPort)
-		forEndpoint = fmt.Sprintf("%s:%d", iranV4, t.TunnelPort)
+		iranEndpoint = fmt.Sprintf("0.0.0.0:%d", t.TunnelPort)
+		forEndpoint = formatHostPort(iranV4, t.TunnelPort)
 	} else if spec.Direct {
 		// Direct: Iran dials Foreign, Foreign listens
 		iranEndpoint = formatHostPort(forAddr, t.TunnelPort)
@@ -622,6 +622,16 @@ func buildEZTunnelDeployScripts(t *db.Tunnel, iran, foreign *db.Server, ports []
 ) 200>/run/mc-ipt.lock
 `, proto, port, tag)
 	}
+	cleanFilterRules := fmt.Sprintf(`(
+  flock -w 10 200 2>/dev/null || true
+  for ipt in iptables ip6tables; do
+    command -v "$ipt" >/dev/null 2>&1 || continue
+    if "$ipt"-save -t filter 2>/dev/null | grep -qE "%[1]s([^0-9]|$)"; then
+      "$ipt"-save -t filter 2>/dev/null | grep -vE "%[1]s([^0-9]|$)" | "$ipt"-restore -w 5 -T filter 2>/dev/null || "$ipt"-save -t filter 2>/dev/null | grep -vE "%[1]s([^0-9]|$)" | "$ipt"-restore -w 5 2>/dev/null || true
+    fi
+  done
+) 200>/run/mc-ipt.lock
+`, tag)
 
 	var irPrep, frPrep, irStop, frStop string
 	if isRaw {
@@ -643,10 +653,14 @@ func buildEZTunnelDeployScripts(t *db.Tunnel, iran, foreign *db.Server, ports []
 				}
 				addRaw := fmt.Sprintf(`(
   flock -w 10 200 2>/dev/null || true
-  for _rp in %[2]d %[3]d; do
-    iptables -w 5 -t raw -I PREROUTING -p tcp -s %[1]s --dport "$_rp" -m comment --comment %[4]s -j CT --notrack 2>/dev/null || iptables -w 5 -t raw -I PREROUTING -p tcp -s %[1]s --dport "$_rp" -m comment --comment %[4]s -j NOTRACK 2>/dev/null || true
-    iptables -w 5 -t mangle -I OUTPUT -p tcp -d %[1]s --sport "$_rp" --tcp-flags RST RST -m comment --comment %[4]s -j DROP 2>/dev/null || true
-  done
+  EZ_P=%[1]s
+  case "$EZ_P" in *[!0-9.]*) EZ_P=$(getent ahostsv4 "$EZ_P" 2>/dev/null | awk '{print $1; exit}' || true);; esac
+  if [ -n "$EZ_P" ]; then
+    for _rp in %[2]d %[3]d; do
+      iptables -w 5 -t raw -I PREROUTING -p tcp -s "$EZ_P" --dport "$_rp" -m comment --comment %[4]s -j CT --notrack 2>/dev/null || iptables -w 5 -t raw -I PREROUTING -p tcp -s "$EZ_P" --dport "$_rp" -m comment --comment %[4]s -j NOTRACK 2>/dev/null || true
+      iptables -w 5 -t mangle -I OUTPUT -p tcp -d "$EZ_P" --sport "$_rp" --tcp-flags RST RST -m comment --comment %[4]s -j DROP 2>/dev/null || true
+    done
+  fi
 ) 200>/run/mc-ipt.lock
 `, sshclient.ShQuote(peerIP), t.TunnelPort, srcPort, tag)
 				return cleanRaw + addRaw, cleanRaw
@@ -654,7 +668,9 @@ func buildEZTunnelDeployScripts(t *db.Tunnel, iran, foreign *db.Server, ports []
 			if spec.RawProfile == "icmp" {
 				addICMP := fmt.Sprintf(`(
   flock -w 10 200 2>/dev/null || true
-  iptables -w 5 -I OUTPUT -p icmp --icmp-type echo-reply -d %[1]s -m comment --comment %[2]s -j DROP 2>/dev/null || true
+  EZ_P=%[1]s
+  case "$EZ_P" in *[!0-9.]*) EZ_P=$(getent ahostsv4 "$EZ_P" 2>/dev/null | awk '{print $1; exit}' || true);; esac
+  [ -n "$EZ_P" ] && iptables -w 5 -I OUTPUT -p icmp --icmp-type echo-reply -d "$EZ_P" -m comment --comment %[2]s -j DROP 2>/dev/null || true
 ) 200>/run/mc-ipt.lock
 `, sshclient.ShQuote(peerIP), tag)
 				return cleanRaw + addICMP, cleanRaw
@@ -670,15 +686,17 @@ func buildEZTunnelDeployScripts(t *db.Tunnel, iran, foreign *db.Server, ports []
 		}
 		irPrep = buildMangleCounterPrep(tag, proto, t.TunnelPort, !spec.Direct)
 		if spec.Direct {
-			frPrep = openPortRule(proto, t.TunnelPort)
+			frPrep = cleanFilterRules + openPortRule(proto, t.TunnelPort)
 			if spec.Carrier == "fec-udp" && spec.Lookalike == "" {
 				frPrep += openPortRule("udp", eztunnelKnockPort(t.TunnelPort))
 			}
+			frStop = cleanFilterRules
 		} else {
-			irPrep = openPortRule(proto, t.TunnelPort) + irPrep
+			irPrep = cleanFilterRules + openPortRule(proto, t.TunnelPort) + irPrep
 			if spec.Carrier == "fec-udp" && spec.Lookalike == "" {
-				irPrep = openPortRule("udp", eztunnelKnockPort(t.TunnelPort)) + irPrep
+				irPrep = cleanFilterRules + openPortRule("udp", eztunnelKnockPort(t.TunnelPort)) + openPortRule(proto, t.TunnelPort) + buildMangleCounterPrep(tag, proto, t.TunnelPort, true)
 			}
+			irStop = cleanFilterRules
 		}
 	}
 
@@ -701,8 +719,8 @@ func buildEZTunnelDeployScripts(t *db.Tunnel, iran, foreign *db.Server, ports []
 		rawResolve := ""
 		if isRaw && !isValidIPv4Addr(peerHostForRaw) && peerHostForRaw != "" {
 			rawResolve = fmt.Sprintf(`EZ_PEER_IP=$(getent ahostsv4 %s 2>/dev/null | awk '{print $1; exit}' || true)
-[ -n "$EZ_PEER_IP" ] && sed -i "s|\"peer_ip\": \"%s\"|\"peer_ip\": \"${EZ_PEER_IP}\"|g" %s
-`, sshclient.ShQuote(peerHostForRaw), peerHostForRaw, jsonPath)
+[ -n "$EZ_PEER_IP" ] && sed -i "s|\"peer_ip\": \"%s\"|\"peer_ip\": \"${EZ_PEER_IP}\"|g; s|\"addr\": \"%s:|\"addr\": \"${EZ_PEER_IP}:|g" %s
+`, sshclient.ShQuote(peerHostForRaw), peerHostForRaw, peerHostForRaw, jsonPath)
 		}
 		tlsHint := ""
 		if usesTLS {

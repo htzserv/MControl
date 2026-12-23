@@ -426,7 +426,7 @@ for _f in /etc/systemd/system/mcontrol-tun-*.service; do
             _fp=$(grep -Eo '(fwd-(tcp|udp)-|listen:[[:space:]]*"?[^"#[:space:]]*:)[0-9]{1,5}' "$_cf" 2>/dev/null | grep -Eo '[0-9]{1,5}$' | sort -nu | paste -sd- -)
           fi ;;
         *.json)
-          _fp=$(grep -Eo '"bind"[[:space:]]*:[[:space:]]*"[^"]*:([0-9]{1,5})"' "$_cf" 2>/dev/null | grep -Eo '[0-9]{1,5}' | sort -nu | paste -sd- -) ;;
+          _fp=$(sed -nE 's/.*"bind"[[:space:]]*:[[:space:]]*"[^"]*:([0-9]{1,5})".*/\1/p' "$_cf" 2>/dev/null | sort -nu | paste -sd- -) ;;
         *.sh)
           _fp=$(grep -E 'PREROUTING|DNAT' "$_cf" 2>/dev/null | grep -Eo -- '--dport[[:space:]]+[0-9]{1,5}' | grep -Eo '[0-9]{1,5}$' | sort -nu | paste -sd- -) ;;
       esac
@@ -1074,7 +1074,7 @@ fi`
 			if srvArch == "arm64" {
 				ezArch = "aarch64"
 			}
-			fallbackCmd = fmt.Sprintf(` || (EZ_T=$(mktemp -d); trap 'rm -rf "$EZ_T"' RETURN; curl -fsSL --connect-timeout 8 --max-time 45 "https://github.com/B3hnamR/EZTunnel/releases/latest/download/SHA256SUMS" -o "$EZ_T/S" && EZ_E=$(awk -v a="eztunnel-linux-%[1]s.tar.gz" '$2==a || $2=="*"a {print $1; exit}' "$EZ_T/S") && [ -n "$EZ_E" ] && curl -fsSL --connect-timeout 8 --max-time 60 "https://github.com/B3hnamR/EZTunnel/releases/latest/download/eztunnel-linux-%[1]s.tar.gz" -o "$EZ_T/p.tar.gz" && [ "$(sha256sum "$EZ_T/p.tar.gz" | awk '{print tolower($1)}')" = "${EZ_E,,}" ] && tar -xOzf "$EZ_T/p.tar.gz" -- eztunnel-linux/bin/eztunnel > "$EZ_T/eztunnel" && mc_elf_arch_ok "$EZ_T/eztunnel" && install -m 755 "$EZ_T/eztunnel" /usr/local/bin/eztunnel && rm -rf "$EZ_T")`, ezArch)
+			fallbackCmd = fmt.Sprintf(` || (EZ_T=$(mktemp -d); trap 'rm -rf "$EZ_T"' EXIT; curl -fsSL --connect-timeout 8 --max-time 45 "https://github.com/B3hnamR/EZTunnel/releases/latest/download/SHA256SUMS" -o "$EZ_T/S" && EZ_E=$(awk -v a="eztunnel-linux-%[1]s.tar.gz" '$2==a || $2=="*"a {print tolower($1); exit}' "$EZ_T/S") && [ -n "$EZ_E" ] && curl -fsSL --connect-timeout 8 --max-time 60 "https://github.com/B3hnamR/EZTunnel/releases/latest/download/eztunnel-linux-%[1]s.tar.gz" -o "$EZ_T/p.tar.gz" && [ "$(sha256sum "$EZ_T/p.tar.gz" | awk '{print tolower($1)}')" = "$EZ_E" ] && tar -xOzf "$EZ_T/p.tar.gz" -- eztunnel-linux/bin/eztunnel > "$EZ_T/eztunnel" && mc_elf_arch_ok "$EZ_T/eztunnel" && install -m 755 "$EZ_T/eztunnel" /usr/local/bin/eztunnel)`, ezArch)
 		}
 		if req.Source == "master" {
 			rel := "engines/" + eng
@@ -2484,10 +2484,10 @@ fi`, sshclient.ShQuote(secU))
 if [ ! -s "$SRC" ]; then
   EZ_TMP=$(mktemp -d)
   if curl -fsSL --connect-timeout 8 --max-time 45 "https://github.com/B3hnamR/EZTunnel/releases/latest/download/SHA256SUMS" -o "$EZ_TMP/SHA256SUMS" 2>/dev/null; then
-    EZ_EXP=$(awk -v a="eztunnel-linux-%[1]s.tar.gz" '$2==a || $2=="*"a {print $1; exit}' "$EZ_TMP/SHA256SUMS")
+    EZ_EXP=$(awk -v a="eztunnel-linux-%[1]s.tar.gz" '$2==a || $2=="*"a {print tolower($1); exit}' "$EZ_TMP/SHA256SUMS")
     if [ -n "$EZ_EXP" ] && curl -fsSL --connect-timeout 8 --max-time 60 "https://github.com/B3hnamR/EZTunnel/releases/latest/download/eztunnel-linux-%[1]s.tar.gz" -o "$EZ_TMP/ez.tar.gz" 2>/dev/null; then
-      EZ_ACT=$(sha256sum "$EZ_TMP/ez.tar.gz" 2>/dev/null | awk '{print $1}')
-      if [ "${EZ_ACT,,}" = "${EZ_EXP,,}" ]; then
+      EZ_ACT=$(sha256sum "$EZ_TMP/ez.tar.gz" 2>/dev/null | awk '{print tolower($1)}')
+      if [ "$EZ_ACT" = "$EZ_EXP" ]; then
         tar -xOzf "$EZ_TMP/ez.tar.gz" -- eztunnel-linux/bin/eztunnel > "$SRC" 2>/dev/null || rm -f "$SRC"
       fi
     fi
@@ -2712,7 +2712,11 @@ else
 fi
 `, stageDir, sp.Bin, fallbackSingle, symLink, aptFallback, verExtract, skipPrereqBlock, srvArch)
 
-		oneRes := h.runOnServer(srv, oneCmd, 35*time.Second)
+		oneTmo := 35 * time.Second
+		if sp.Bin == "eztunnel" {
+			oneTmo = 90 * time.Second
+		}
+		oneRes := h.runOnServer(srv, oneCmd, oneTmo)
 		engOK := false
 		engVer := ""
 		engErr := ""

@@ -516,6 +516,14 @@ mc_read_bytes() {
         fi
       fi
     fi
+    if [[ "$tid_num" =~ ^[0-9]+$ ]] && [ -S "/run/mcontrol-eztun-${tid_num}.sock" ]; then
+      local _ec _er _erx _etx _es
+      IFS='|' read -r _ec _er _erx _etx _es < <(mc_ez_health "/run/mcontrol-eztun-${tid_num}.sock")
+      if [[ "$_erx" =~ ^[0-9]+$ ]] && [[ "$_etx" =~ ^[0-9]+$ ]]; then
+        printf '%s %s\n' "$_erx" "$_etx"
+        return 0
+      fi
+    fi
     local mrx=0 mtx=0
     if [[ "$tid_num" =~ ^[0-9]+$ ]]; then
       if [ "$live" = "1" ]; then
@@ -1298,7 +1306,7 @@ except Exception:
 					h.tunFailStreak[tidInt]++
 					h.tunFailLastAt[tidInt] = cacheNow
 				}
-				if !explicitStop && hasPrev && prev.Connected && cacheNow.Sub(prevAt) < 75*time.Second && h.tunFailStreak[tidInt] < 3 {
+				if !explicitStop && hasPrev && prev.Connected && cacheNow.Sub(prevAt) < 75*time.Second && h.tunFailStreak[tidInt] < failLimit {
 					kept := prev
 					kept.ConnDetail = strings.TrimSuffix(prev.ConnDetail, " (verifying)") + " (verifying)"
 					results[tidStr] = kept
@@ -1322,14 +1330,14 @@ except Exception:
 			if err != nil || tidInt <= 0 || h.isTunnelDeleting(tidInt) || h.isTunnelInMaintenanceGrace(tidInt) {
 				continue
 			}
-			if val.Connected {
+			if val.Connected && h.tunFailStreak[tidInt] == 0 {
 				alertUpCands = append(alertUpCands, struct {
 					id   int64
 					ping string
 				}{id: tidInt, ping: val.PingMs})
 				continue
 			}
-			if h.tunFailStreak[tidInt] >= failLimit {
+			if !val.Connected && h.tunFailStreak[tidInt] >= failLimit {
 				alertDownCands = append(alertDownCands, struct {
 					id     int64
 					detail string
@@ -1734,7 +1742,7 @@ print("SPEED={:.2f}".format(mbps))
 fi
 systemctl stop %s.service 2>/dev/null || true
 systemctl kill -s SIGKILL %s.service 2>/dev/null || true
-rm -f /etc/systemd/system/%s.service /etc/mcontrol/tunnels/%s[._-]* 2>/dev/null || true
+rm -f /etc/systemd/system/%s.service /etc/mcontrol/tunnels/%s[._-]* /run/mcontrol-eztun-%d.sock 2>/dev/null || true
 systemctl daemon-reload 2>/dev/null || true
 systemctl reset-failed %s.service 2>/dev/null || true
 ip link del %s 2>/dev/null || true
@@ -1753,7 +1761,7 @@ ip link del mcvip%d 2>/dev/null || true
     done
   done
 ) 200>/run/mc-ipt.lock`,
-		sinkPidFile, sinkPidFile, sinkPidFile, testUnit, testUnit, testUnit, testUnit, testUnit, testIf, testIf, testSit, testSit, testID, testTag, ptTag, testTag, ptTag, testTag, ptTag)
+		sinkPidFile, sinkPidFile, sinkPidFile, testUnit, testUnit, testUnit, testUnit, testID, testUnit, testIf, testIf, testSit, testSit, testID, testTag, ptTag, testTag, ptTag, testTag, ptTag)
 
 	cleanupNow := func() {
 		go func() {
@@ -1914,6 +1922,12 @@ fi`, dataPort, dataPort, sinkPidFile)
 		if rF.Err == nil {
 			rI = h.runOnServer(iranSrv, iranCmd, 22*time.Second)
 		}
+	} else if eng == "eztunnel" || eng == "wattun" {
+		// Reverse tunnels: start Iran listener FIRST so Foreign dialer connects cleanly on first try
+		rI = h.runOnServer(iranSrv, iranCmd, 22*time.Second)
+		if rI.Err == nil {
+			rF = h.runOnServer(forSrv, forCmd, 22*time.Second)
+		}
 	} else {
 		var wg sync.WaitGroup
 		wg.Add(2)
@@ -2072,7 +2086,7 @@ fi`, primaryHost, fallbackHost, dataPort, dataPort, ctrlPort, ctrlPort, ctrlPort
 				}
 			}
 		}
-		if (avgStr == "" || avgStr == "FAIL") && eng != "paqet" && eng != "wattun" {
+		if (avgStr == "" || avgStr == "FAIL") && eng != "paqet" && eng != "wattun" && eng != "eztunnel" {
 			estCheck := fmt.Sprintf(`EST=$(ss -Htn state established "( sport = :%d or dport = :%d )" 2>/dev/null | wc -l | tr -d '[:space:]')
 RTT=$(ss -Hti state established "( sport = :%d or dport = :%d )" 2>/dev/null | sed -nE 's/.*rtt:([0-9.]+).*/\1/p' | head -n1)
 echo "EST=${EST:-0}|RTT=${RTT:-}"`, ctrlPort, ctrlPort, ctrlPort, ctrlPort)
@@ -2514,6 +2528,28 @@ func (h *Handler) handleCreateTunnel(w http.ResponseWriter, r *http.Request) {
 
 	// Direct IP only (Over GRE / Over VXLAN carrier layering removed)
 	req.Underlay = "ip"
+
+	if req.Engine == "eztunnel" && eztunnelIsRaw(req.Transport) {
+		irV4Cand := strings.TrimSpace(req.IranIPOverride)
+		if irV4Cand == "" {
+			irV4Cand = strings.TrimSpace(iranSrv.IPv4)
+			if irV4Cand == "" || irV4Cand == "N/A" {
+				irV4Cand = strings.TrimSpace(iranSrv.Host)
+			}
+		}
+		frV4Cand := strings.TrimSpace(req.ForeignIPOverride)
+		if frV4Cand == "" {
+			frV4Cand = strings.TrimSpace(forSrv.IPv4)
+			if frV4Cand == "" || frV4Cand == "N/A" {
+				frV4Cand = strings.TrimSpace(forSrv.Host)
+			}
+		}
+		if strings.Contains(irV4Cand, ":") || strings.Contains(frV4Cand, ":") || irV4Cand == "" || frV4Cand == "" {
+			fail(w, http.StatusBadRequest, "EZTunnel FEC-RAW requires IPv4 addresses on both Iran and Foreign servers")
+			return
+		}
+		req.IPMode = "v4"
+	}
 
 	// Probe live global IPv6 if IPv6 or mixed 6<->4 mode is requested, and adapt gracefully when only one node has IPv6
 	if req.IPMode == "dual" || req.IPMode == "v6" || req.IPMode == "v64" || req.IPMode == "v46" || req.IPMode == "6to6" || req.Engine == "ip6gre" {
@@ -4826,7 +4862,7 @@ sysctl -w net.ipv4.conf.%s.rp_filter=0 >/dev/null 2>&1 || true
 %s%s
 EOF
 chmod 755 %s/%s.sh
-cat <<EOF > /etc/systemd/system/%s.service
+cat <<'EOF' > /etc/systemd/system/%s.service
 [Unit]
 Description=MControl Kernel Tunnel %d (%s)
 Wants=network-online.target
@@ -5533,7 +5569,7 @@ except OSError:
   rm -f %[4]s
 fi
 systemctl disable --now %[1]s.service 2>/dev/null || true
-rm -f /etc/systemd/system/%[1]s.service /etc/mcontrol/tunnels/%[1]s[.-]* 2>/dev/null || true
+rm -f /etc/systemd/system/%[1]s.service /etc/mcontrol/tunnels/%[1]s[.-]* /run/mcontrol-eztun-%[2]d.sock 2>/dev/null || true
 systemctl daemon-reload 2>/dev/null || true
 ip link del mcvip%[2]d 2>/dev/null || true
 (
@@ -5611,6 +5647,11 @@ echo $! > %s
 				rF = h.runOnServer(forSrv, benchBasePrep+fwOpen+startSinkIso+forDep, 25*time.Second)
 				if rF.Err == nil {
 					rI = h.runOnServer(iranSrv, benchBasePrep+fwOpen+iranDep, 25*time.Second)
+				}
+			} else if tun.Engine == "eztunnel" || tun.Engine == "wattun" {
+				rI = h.runOnServer(iranSrv, benchBasePrep+fwOpen+iranDep, 25*time.Second)
+				if rI.Err == nil {
+					rF = h.runOnServer(forSrv, benchBasePrep+fwOpen+startSinkIso+forDep, 25*time.Second)
 				}
 			} else {
 				var dwg sync.WaitGroup
@@ -6104,13 +6145,19 @@ func (h *Handler) StartTunnelWatchdog() {
 			for _, t := range activeTuns {
 				irMap, okIr := srvStatus[t.IranServerID]
 				frMap, okFr := srvStatus[t.ForeignServerID]
-				if !okIr || !okFr {
+				if !okIr && !okFr {
 					continue
 				}
-				irSt := irMap[t.ID]
-				frSt := frMap[t.ID]
-				irDown := irSt == "WD_DOWN" || irSt == "WD_MISSING"
-				frDown := frSt == "WD_DOWN" || frSt == "WD_MISSING"
+				irSt := ""
+				if okIr {
+					irSt = irMap[t.ID]
+				}
+				frSt := ""
+				if okFr {
+					frSt = frMap[t.ID]
+				}
+				irDown := okIr && (irSt == "WD_DOWN" || irSt == "WD_MISSING")
+				frDown := okFr && (frSt == "WD_DOWN" || frSt == "WD_MISSING")
 				if irDown || frDown {
 					var sides []string
 					if irDown {
@@ -6120,7 +6167,7 @@ func (h *Handler) StartTunnelWatchdog() {
 						sides = append(sides, "Foreign service inactive")
 					}
 					h.notifyTunnelDownAlert(t.ID, strings.Join(sides, " + "))
-				} else if irSt == "WD_OK" && frSt == "WD_OK" {
+				} else if okIr && okFr && irSt == "WD_OK" && frSt == "WD_OK" {
 					// Do not emit false recovery if live connectivity probe still marks tunnel disconnected
 					liveDisconnected := false
 					h.tunLiveCacheMu.RLock()
@@ -7697,10 +7744,11 @@ func (h *Handler) autoHealReplaceViaMSmart(tun *db.Tunnel, iranSrv, forSrv *db.S
 		addCand("wattun", "icmp", stack, "WatTunnel ICMP")
 	}
 	if hasEZ {
-		addCand("eztunnel", "parallax-packet", stack, "EZTunnel Parallax Packet")
-		addCand("eztunnel", "wss", stack, "EZTunnel WSS")
-		addCand("eztunnel", "http2", stack, "EZTunnel HTTP2")
-		addCand("eztunnel", "tcp", stack, "EZTunnel TCP")
+		addCand("eztunnel", "parallax-packet", stack, "EZTunnel Parallax+FEC")
+		addCand("eztunnel", "parallax", stack, "EZTunnel Parallax Stream")
+		addCand("eztunnel", "dtls", stack, "EZTunnel DTLS")
+		addCand("eztunnel", "srtp", stack, "EZTunnel SRTP")
+		addCand("eztunnel", "fec-raw", "v4", "EZTunnel FEC-RAW")
 	}
 	if bothHaveV6 {
 		addCand("ip6gre", "raw", "v6", "IP6GRE")

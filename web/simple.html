@@ -1385,7 +1385,6 @@ body.light .wa-err-box { color: #be123c; background: rgba(225, 29, 72, 0.1); }
         <button type="button" class="wa-chip" data-eng="backhaul" onclick="waPickTunEng('backhaul')">Backhaul</button>
         <button type="button" class="wa-chip" data-eng="eztunnel" onclick="waPickTunEng('eztunnel')">EZTunnel</button>
         <button type="button" class="wa-chip" data-eng="gre" onclick="waPickTunEng('gre')">GRE</button>
-        <button type="button" class="wa-chip" data-eng="ipip" onclick="waPickTunEng('ipip')">IPIP</button>
         <button type="button" class="wa-chip" data-eng="paqet" onclick="waPickTunEng('paqet')">Paqet</button>
         <button type="button" class="wa-chip" data-eng="rathole" onclick="waPickTunEng('rathole')">Rathole</button>
         <button type="button" class="wa-chip" data-eng="vxlan" onclick="waPickTunEng('vxlan')">VXLAN</button>
@@ -1396,7 +1395,6 @@ body.light .wa-err-box { color: #be123c; background: rgba(225, 29, 72, 0.1); }
         <option value="backhaul">Backhaul</option>
         <option value="eztunnel">EZTunnel</option>
         <option value="gre">GRE</option>
-        <option value="ipip">IPIP</option>
         <option value="paqet">Paqet</option>
         <option value="rathole">Rathole</option>
         <option value="vxlan">VXLAN</option>
@@ -2512,7 +2510,10 @@ async function waDeleteServer(id, name) {
 async function waLoadTunnels() {
   const r = await api('api/tunnels');
   if (!r || !r.ok) return;
-  TUNNELS = (r.tunnels || []).filter(t => t.status !== 'deleted');
+  TUNNELS = (r.tunnels || [])
+    .filter(t => t.status !== 'deleted')
+    .slice()
+    .sort((a, b) => String(a.name || '').localeCompare(String(b.name || ''), undefined, { numeric: true, sensitivity: 'base' }));
   const act = TUNNELS.filter(t => t.status === 'active').length;
   if ($('ov-tun-val')) $('ov-tun-val').textContent = `${act} / ${TUNNELS.length}`;
   if ($('bt-cnt-tun')) $('bt-cnt-tun').textContent = String(TUNNELS.length);
@@ -2708,7 +2709,9 @@ function waOnTunEngChange() {
     wattun: [['grpc','gRPC'],['h2','H2'],['icmp','ICMP'],['icmp+tcp','ICMP+TCP Bond'],['ptcp','PTCP'],['spray','SPRAY'],['tcp','TCP'],['tcp-rev','TCP-REV'],['tls','TLS'],['tls-rev','TLS-REV'],['udp','UDP'],['udp-dns','UDP-DNS'],['udp-hop','UDP-HOP'],['wss','WSS'],['wss-rev','WSS-REV']]
   };
   const opts = map[eng] || [['raw','RAW']];
+  const defTr = { backhaul: 'realitymux', eztunnel: 'parallax-packet', wattun: 'tcp', rathole: 'tcp', paqet: 'kcp' }[eng];
   $('mt-tr').innerHTML = opts.map(o => `<option value="${o[0]}">${o[1]}</option>`).join('');
+  if (defTr && opts.some(o => o[0] === defTr)) $('mt-tr').value = defTr;
   $('mt-tr-wrap').style.display = map[eng] ? 'block' : 'none';
   const isEdit = parseInt(($('mt-id') && $('mt-id').value) || '0', 10) > 0;
   if ($('mt-vip-wrap')) {
@@ -2735,12 +2738,13 @@ function waOpenTunnelModal(id) {
   if ($('mt-relay')) $('mt-relay').innerHTML = SERVERS.map(s => `<option value="${s.id}">${esc(s.name)} (${esc(s.host)})</option>`).join('');
   if (t) {
     const rawEng = String(t.engine || 'backhaul').toLowerCase();
+    const uiEng = (rawEng === 'ip6gre') ? 'gre' : rawEng;
     const parts = String(t.transport || '').split('@');
     const baseTr = parts[0] || '';
     const ipM = parts[1] || (rawEng === 'ip6gre' ? '6to6' : 'v4');
-    _waEditTunOrig = { id: +t.id, engine: rawEng, transport: baseTr, ip_mode: ipM };
+    _waEditTunOrig = { id: +t.id, engine: uiEng, transport: baseTr, ip_mode: ipM };
     $('mt-name').value = t.name || '';
-    $('mt-eng').value = rawEng;
+    $('mt-eng').value = uiEng;
     $('mt-eng').disabled = false;
     waOnTunEngChange();
     if (baseTr && $('mt-tr')) $('mt-tr').value = baseTr;

@@ -211,6 +211,11 @@ func (h *Handler) handleUpdateTunnel(w http.ResponseWriter, r *http.Request) {
 		EZParityMax       *int              `json:"ez_parity_max"`
 		EZForwardUDP      *bool             `json:"ez_forward_udp"`
 		EZTLSProfile      *string           `json:"ez_tls_profile"`
+		WatReverse        *bool             `json:"wat_reverse"`
+		WatFakeSNI        *string           `json:"wat_fake_sni"`
+		WatECH            *string           `json:"wat_ech"`
+		WatFEC            *string           `json:"wat_fec"`
+		WatBondMode       *string           `json:"wat_bond_mode"`
 	}
 	if !readJSON(w, r, &req) {
 		return
@@ -289,7 +294,8 @@ func (h *Handler) handleUpdateTunnel(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	extraTouched := req.Preset != nil || req.SNI != nil || req.UTLSFingerprint != nil || req.TLSFragment != nil || req.AggressivePool != nil || req.MTU != nil || req.PortHopRange != nil ||
-		req.EZServerDials != nil || req.EZParallaxLanes != nil || req.EZParityMax != nil || req.EZForwardUDP != nil || req.EZTLSProfile != nil
+		req.EZServerDials != nil || req.EZParallaxLanes != nil || req.EZParityMax != nil || req.EZForwardUDP != nil || req.EZTLSProfile != nil ||
+		req.WatReverse != nil || req.WatFakeSNI != nil || req.WatECH != nil || req.WatFEC != nil || req.WatBondMode != nil
 	if extraTouched || req.VIPPortMap != nil || req.OverrideIPsSet || strings.TrimSpace(req.IranIPOverride) != "" || strings.TrimSpace(req.ForeignIPOverride) != "" {
 		var ex backhaulExtraOpts
 		if strings.TrimSpace(tun.ExtraJSON) != "" {
@@ -330,6 +336,21 @@ func (h *Handler) handleUpdateTunnel(w http.ResponseWriter, r *http.Request) {
 		}
 		if req.EZTLSProfile != nil {
 			ex.EZTLSProfile = strings.TrimSpace(*req.EZTLSProfile)
+		}
+		if req.WatReverse != nil {
+			ex.WatReverse = *req.WatReverse
+		}
+		if req.WatFakeSNI != nil {
+			ex.WatFakeSNI = strings.TrimSpace(*req.WatFakeSNI)
+		}
+		if req.WatECH != nil {
+			ex.WatECH = strings.TrimSpace(*req.WatECH)
+		}
+		if req.WatFEC != nil {
+			ex.WatFEC = strings.TrimSpace(*req.WatFEC)
+		}
+		if req.WatBondMode != nil {
+			ex.WatBondMode = strings.TrimSpace(*req.WatBondMode)
 		}
 		if req.VIPPortMap != nil {
 			ex.VIPPortMap = sanitizeVIPPortMap(req.VIPPortMap)

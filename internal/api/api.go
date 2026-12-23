@@ -62,6 +62,12 @@ func WithSaasUser(r *http.Request, username string) *http.Request {
 	return r.WithContext(context.WithValue(r.Context(), saasUserCtxKey{}, username))
 }
 
+type probeFlight struct {
+	done chan struct{}
+	res  *sshclient.ProbeResult
+	err  error
+}
+
 type Handler struct {
 	store         *db.Store
 	currentPort   string
@@ -110,7 +116,8 @@ type Handler struct {
 	outboundMu        sync.RWMutex
 	outboundCfgCache  *outboundConfig
 	probeStateMu      sync.Mutex
-	probeInFlight     map[int64]bool
+	probeInFlight     map[int64]*probeFlight
+	lastFullProbeAt   map[int64]time.Time
 	toolsProbeAt      map[int64]time.Time
 	peerHeartbeatAt   map[int64]time.Time
 	peerOfflineTryAt  map[int64]time.Time
@@ -153,7 +160,8 @@ func New(store *db.Store, currentPort string) *Handler {
 		tunFailStreak:     map[int64]int{},
 		tunFailLastAt:     map[int64]time.Time{},
 		peerCodeCache:     map[int64]string{},
-		probeInFlight:     map[int64]bool{},
+		probeInFlight:     map[int64]*probeFlight{},
+		lastFullProbeAt:   map[int64]time.Time{},
 		toolsProbeAt:      map[int64]time.Time{},
 		peerHeartbeatAt:   map[int64]time.Time{},
 		peerOfflineTryAt:  map[int64]time.Time{},
@@ -924,7 +932,7 @@ func (h *Handler) applyHeartbeat(srv *db.Server, p sshclient.ProbeResult) {
 		tools = srv.InstalledTools
 	}
 	coreVer := p.CoreVersion
-	if coreVer == "" {
+	if coreVer == "" || (srv.CoreVersion != "" && strings.HasPrefix(strings.ToLower(coreVer), "agent-")) {
 		coreVer = srv.CoreVersion
 	}
 	pingMs := srv.PingMs
@@ -934,22 +942,47 @@ func (h *Handler) applyHeartbeat(srv *db.Server, p sshclient.ProbeResult) {
 	_ = h.store.UpdateServerRuntime(srv.ID, "online", p.CPU, p.RAM, p.Uptime, p.IPv4, p.IPv6, p.NetRx, p.NetTx, tools, pingMs, p.CoreInstalled, coreVer, "")
 }
 
+func (h *Handler) probeServerFresh(id int64) (*sshclient.ProbeResult, error) {
+	h.probeStateMu.Lock()
+	fl := h.probeInFlight[id]
+	h.probeStateMu.Unlock()
+	if fl != nil {
+		<-fl.done
+	}
+	return h.probeServer(id)
+}
+
 func (h *Handler) probeServer(id int64) (*sshclient.ProbeResult, error) {
 	h.probeStateMu.Lock()
-	if h.probeInFlight[id] {
-		h.probeStateMu.Unlock()
-		return nil, nil
+	if h.probeInFlight == nil {
+		h.probeInFlight = map[int64]*probeFlight{}
 	}
-	h.probeInFlight[id] = true
+	if fl, ok := h.probeInFlight[id]; ok {
+		h.probeStateMu.Unlock()
+		<-fl.done
+		if fl.res != nil {
+			cp := *fl.res
+			return &cp, fl.err
+		}
+		return nil, fl.err
+	}
+	fl := &probeFlight{done: make(chan struct{})}
+	h.probeInFlight[id] = fl
 	h.probeStateMu.Unlock()
 	defer func() {
 		h.probeStateMu.Lock()
 		delete(h.probeInFlight, id)
+		if h.lastFullProbeAt == nil {
+			h.lastFullProbeAt = map[int64]time.Time{}
+		}
+		h.lastFullProbeAt[id] = time.Now()
 		h.probeStateMu.Unlock()
+		close(fl.done)
 	}()
 
 	srv, err := h.store.GetServerWithSecret(id)
 	if err != nil {
+		fl.err = err
 		return nil, err
 	}
 	var p sshclient.ProbeResult
@@ -1000,6 +1033,8 @@ func (h *Handler) probeServer(id int64) (*sshclient.ProbeResult, error) {
 		p = sshclient.Probe(h.targetOfSrv(srv))
 	}
 	h.applyProbe(srv, p)
+	cp := p
+	fl.res = &cp
 	return &p, nil
 }
 
@@ -1029,11 +1064,12 @@ func (h *Handler) probeAllOpts(skipFreshHeartbeat bool) {
 	sem := make(chan struct{}, 10)
 	var wg sync.WaitGroup
 	for _, item := range list {
-		if skipFreshHeartbeat && item.AuthMode == "peer" && item.Status == "online" {
+		if skipFreshHeartbeat && item.AuthMode == "peer" && item.Status == "online" && item.PingMs != "" && item.InstalledTools != "" {
 			h.probeStateMu.Lock()
 			hbAt := h.peerHeartbeatAt[item.ID]
+			fullAt := h.lastFullProbeAt[item.ID]
 			h.probeStateMu.Unlock()
-			if !hbAt.IsZero() && time.Since(hbAt) < 25*time.Second {
+			if !hbAt.IsZero() && time.Since(hbAt) < 25*time.Second && !fullAt.IsZero() && time.Since(fullAt) < 3*time.Minute {
 				continue
 			}
 		}
@@ -1882,7 +1918,7 @@ func (h *Handler) handleUpdateServer(w http.ResponseWriter, r *http.Request) {
 	if newGeo != nil {
 		_ = h.store.SetGeo(id, newGeo.Country, newGeo.CountryCode, newGeo.Datacenter)
 	}
-	p, _ := h.probeServer(id)
+	p, _ := h.probeServerFresh(id)
 	perr := ""
 	online := false
 	if p != nil {
@@ -2176,7 +2212,7 @@ func (h *Handler) handleResetHostKey(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusInternalServerError, err.Error())
 		return
 	}
-	p, _ := h.probeServer(id)
+	p, _ := h.probeServerFresh(id)
 	perr := ""
 	if p != nil {
 		perr = p.Error
@@ -3279,6 +3315,11 @@ func (h *Handler) executeBackupRestore(w http.ResponseWriter, r *http.Request, f
 
 		if secs["servers"] || secs["settings"] {
 			h.loadAgentCertPins()
+		}
+		if secs["outbound"] || secs["settings"] {
+			h.outboundMu.Lock()
+			h.outboundCfgCache = nil
+			h.outboundMu.Unlock()
 		}
 
 		if len(restored) == 0 {
