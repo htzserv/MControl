@@ -66,14 +66,14 @@ window.renderMonitorsView = function (root) {
         <div class="tx-sub">${isFa() ? 'پایش پیوسته HTTP، TCP و Ping با هشداردهی هوشمند' : 'Continuous HTTP, TCP & ICMP monitoring with Telegram notifications & Auto-Heal'}</div>
       </div>
       <div class="tx-row">
-        <button type="button" class="tx-btn sm" onclick="copyText(location.origin + '/status', 'Status URL')">🌐 ${isFa() ? 'لینک وضعیت عمومی' : 'Status URL'}</button>
-        <button type="button" class="tx-btn sm" onclick="openMonConfigDrawer()">⚙ ${isFa() ? 'تنظیمات هشدار' : 'Alerts Config'}</button>
+        <button type="button" class="tx-btn sm" onclick="copyText(location.origin + '/status', 'Status URL')"><span class="tx-vi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg></span> ${isFa() ? 'لینک وضعیت عمومی' : 'Status URL'}</button>
+        <button type="button" class="tx-btn sm" onclick="openMonConfigDrawer()"><span class="tx-vi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/></svg></span> ${isFa() ? 'تنظیمات هشدار' : 'Alerts Config'}</button>
         <button type="button" class="tx-btn sm" onclick="openMonImportModal()">⬇ ${isFa() ? 'ایمپورت گروهی' : 'Bulk Import'}</button>
         <button type="button" class="tx-btn sm pri" onclick="openMonitorModal(0)">${ic('plus', 13)}<span>${isFa() ? 'مانیتور جدید' : 'Add Monitor'}</span></button>
       </div>
     </div>
 
-    ${OPS_UI.monErr ? `<div class="tx-err-banner"><span>✖ ${esc(OPS_UI.monErr)}</span><button type="button" class="tx-btn xs" onclick="fetchMonitors()">↻ Retry</button></div>` : ''}
+    ${OPS_UI.monErr ? `<div class="tx-err-banner"><span><span class="tx-vi is-err" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></span> ${esc(OPS_UI.monErr)}</span><button type="button" class="tx-btn xs" onclick="fetchMonitors()">↻ Retry</button></div>` : ''}
     <div class="tx-grid-3" style="margin-bottom:14px;">
       <div class="tx-kpi"><div><div class="tx-kpi-lbl">${isFa() ? 'کل مانیتورها' : 'Total'}</div><div class="tx-kpi-val">${TX.monitors.length}</div></div><span class="tx-pill sky">MON</span></div>
       <div class="tx-kpi"><div><div class="tx-kpi-lbl">${isFa() ? 'آنلاین (UP)' : 'Online (UP)'}</div><div class="tx-kpi-val" style="color:var(--ok);">${up}</div></div><span class="tx-pill ok">UP</span></div>
@@ -106,9 +106,9 @@ window.renderMonitorsView = function (root) {
             <div class="tx-row" style="gap:6px;">
               ${hbHtml}
               <button type="button" class="tx-btn xs" onclick="checkMonNow(${m.id})" title="Check Now">↻</button>
-              <button type="button" class="tx-btn xs" onclick="toggleMonEnabled(${m.id})">${en ? '⏸' : '▶'}</button>
-              <button type="button" class="tx-btn xs" onclick="openMonitorModal(${m.id})">✏️</button>
-              <button type="button" class="tx-btn xs bad" onclick="deleteMon(${m.id})">✕</button>
+              <button type="button" class="tx-btn xs" onclick="toggleMonEnabled(${m.id})">${en ? '' : ''}</button>
+              <button type="button" class="tx-btn xs" onclick="openMonitorModal(${m.id})"><span class="tx-vi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3a2.83 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/></svg></span></button>
+              <button type="button" class="tx-btn xs bad" onclick="deleteMon(${m.id})"><span class="tx-vi is-err" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></span></button>
             </div>
           </div>`;
         }).join('') : `<div class="tx-empty">${esc(t('no_data'))}</div>`}
@@ -177,7 +177,7 @@ async function saveMonitorModal(id) {
     enabled: prev ? prev.enabled !== false : true
   };
   const r = id ? await api('api/monitors/' + id, 'PUT', payload) : await api('api/monitors', 'POST', payload);
-  if (r && r.ok) { toast('✔ Monitor saved', 'ok'); closeModal(); fetchMonitors(); } else toast((r && r.error) || 'Failed', 'bad');
+  if (r && r.ok) { toast('Monitor saved', 'ok'); closeModal(); fetchMonitors(); } else toast((r && r.error) || 'Failed', 'bad');
 }
 
 function openMonImportModal() {
@@ -203,7 +203,7 @@ function openMonConfigDrawer() {
     <div class="tx-field"><label>Bot Token (Optional override)</label><input id="mc-tok" class="tx-inp mono" value="${esc(c.bot_token || '')}"></div>
     <div class="tx-field"><label>Chat ID</label><input id="mc-cid" class="tx-inp mono" value="${esc(c.chat_id || '')}"></div>
     <div class="tx-row">
-      <button type="button" class="tx-btn sm warn" onclick="api('api/monitors/test-notify','POST').then(r=>toast(r&&r.ok?'✔ Sent':'Failed',r&&r.ok?'ok':'bad'))">Test Alert</button>
+      <button type="button" class="tx-btn sm warn" onclick="api('api/monitors/test-notify','POST').then(r=>toast(r&&r.ok?' Sent':'Failed',r&&r.ok?'ok':'bad'))">Test Alert</button>
       <button type="button" class="tx-btn sm pri" onclick="saveMonConfig()">${esc(t('save'))}</button>
     </div>`);
 }
@@ -214,7 +214,7 @@ async function saveMonConfig() {
     enabled: !!$('mc-tg')?.checked, public_status_enabled: !!$('mc-pub')?.checked,
     bot_token: $('mc-tok')?.value.trim() || '', chat_id: $('mc-cid')?.value.trim() || ''
   });
-  toast(r && r.ok ? '✔ Saved' : ((r && r.error) || 'Failed'), r && r.ok ? 'ok' : 'bad');
+  toast(r && r.ok ? 'Saved' : ((r && r.error) || 'Failed'), r && r.ok ? 'ok' : 'bad');
   fetchMonitors();
 }
 
@@ -246,9 +246,9 @@ window.renderOutboundView = function (root) {
       </div>
       <div class="tx-row">
         <span class="tx-pill ${TX.outboundRun ? 'ok' : 'bad'} mono">${TX.outboundRun ? 'RUNNING' : 'STOPPED'} · ${esc(ob.xray_installed ? ('Xray ' + ob.xray_version) : 'No Core')}</span>
-        <button type="button" class="tx-btn sm ok" onclick="obSaveAndStart(true)">▶ ${isFa() ? 'شروع و ذخیره' : 'Start & Save'}</button>
+        <button type="button" class="tx-btn sm ok" onclick="obSaveAndStart(true)"><span class="tx-vi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="6 4 20 12 6 20 6 4"/></svg></span> ${isFa() ? 'شروع و ذخیره' : 'Start & Save'}</button>
         <button type="button" class="tx-btn sm bad" onclick="obStop()">■ ${isFa() ? 'توقف' : 'Stop'}</button>
-        <button type="button" class="tx-btn sm" onclick="obTestConn()">⚡ ${isFa() ? 'تست' : 'Test'}</button>
+        <button type="button" class="tx-btn sm" onclick="obTestConn()"><span class="tx-vi is-accent" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg></span> ${isFa() ? 'تست' : 'Test'}</button>
       </div>
     </div>
 
@@ -256,8 +256,8 @@ window.renderOutboundView = function (root) {
       <div class="tx-card">
         <div class="tx-card-hdr"><b>${isFa() ? 'کانفیگ‌های Outbound' : 'Proxy Nodes'} (${nodes.length})</b>
           <div class="tx-row" style="gap:5px;">
-            <button type="button" class="tx-btn xs" onclick="obPingNode('')">⚡ ${isFa() ? 'تست تاخیر همه' : 'Ping All'}</button>
-            <button type="button" class="tx-btn xs" onclick="openObSubModal()">☁ Subs (${subs.length})</button>
+            <button type="button" class="tx-btn xs" onclick="obPingNode('')"><span class="tx-vi is-accent" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg></span> ${isFa() ? 'تست تاخیر همه' : 'Ping All'}</button>
+            <button type="button" class="tx-btn xs" onclick="openObSubModal()"><span class="tx-vi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 10h-1.26A8 8 0 1 0 9 20h9a5 5 0 0 0 0-10z"/></svg></span> Subs (${subs.length})</button>
             <button type="button" class="tx-btn xs pri" onclick="openObAddModal()">+ URI</button>
           </div>
         </div>
@@ -274,8 +274,8 @@ window.renderOutboundView = function (root) {
             </label>
             <div class="tx-row" style="gap:5px;">
               <span class="tx-pill ${d > 0 ? 'ok' : (d < 0 ? 'bad' : '')} mono">${d > 0 ? d + 'ms' : (d < 0 ? 'TIMEOUT' : '—')}</span>
-              <button type="button" class="tx-btn xs" data-node-id="${esc(n.id)}" onclick="obPingNode(this.dataset.nodeId)">⚡</button>
-              <button type="button" class="tx-btn xs bad" onclick="obDeleteNode(${idx})">✕</button>
+              <button type="button" class="tx-btn xs" data-node-id="${esc(n.id)}" onclick="obPingNode(this.dataset.nodeId)"><span class="tx-vi is-accent" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg></span></button>
+              <button type="button" class="tx-btn xs bad" onclick="obDeleteNode(${idx})"><span class="tx-vi is-err" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></span></button>
             </div>
           </div>`;
         }).join('') : `<div class="tx-empty">${esc(t('no_data'))}</div>`}
@@ -290,11 +290,11 @@ window.renderOutboundView = function (root) {
         <label class="tx-check-row"><span>Cloud Datacenters</span><input type="checkbox" id="ob-dc" ${ob.use_datacenter ? 'checked' : ''}></label>
         <label class="tx-check-row"><span>GeoIP Lookup</span><input type="checkbox" id="ob-geo" ${ob.use_geoip ? 'checked' : ''}></label>
         <div class="tx-row" style="margin-top:10px;">
-          <button type="button" class="tx-btn xs pri" onclick="obSaveAndStart(false)">💾 ${esc(t('save'))}</button>
+          <button type="button" class="tx-btn xs pri" onclick="obSaveAndStart(false)"><span class="tx-vi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg></span> ${esc(t('save'))}</button>
           <button type="button" class="tx-btn xs ok" onclick="obCoreAct('install')">⬇ Install</button>
           <button type="button" class="tx-btn xs warn" onclick="obCoreAct('reinstall')">↺ Reinstall</button>
-          <button type="button" class="tx-btn xs bad" onclick="obCoreAct('uninstall')">🗑</button>
-          <button type="button" class="tx-btn xs" onclick="obShowLogs()">📜 Logs</button>
+          <button type="button" class="tx-btn xs bad" onclick="obCoreAct('uninstall')"><span class="tx-vi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg></span></button>
+          <button type="button" class="tx-btn xs" onclick="obShowLogs()"><span class="tx-vi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg></span> Logs</button>
         </div>
         <pre class="tx-pre" id="ob-out" style="margin-top:10px; max-height:130px;">127.0.0.1:10808</pre>
       </div>
@@ -342,9 +342,9 @@ async function obShowLogs() {
   openModal('Xray Core Logs', `<pre class="tx-pre">${esc((r && (r.logs || r.error)) || 'Empty')}</pre>`, '', 'lg');
 }
 async function obPingNode(nodeId) {
-  toast('⚡ Measuring real delay...');
+  toast('Measuring real delay...');
   const r = await api('api/outbound/realdelay', 'POST', { node_id: nodeId || '', mode: 'real_delay' }, 90000);
-  if (r && r.ok) { TX.outbound = r.config || TX.outbound; toast(`✔ OK: ${r.ok_count}, Fail: ${r.failed_count}`, 'ok'); renderCurrentView(); }
+  if (r && r.ok) { TX.outbound = r.config || TX.outbound; toast(`OK: ${r.ok_count}, Fail: ${r.failed_count}`, 'ok'); renderCurrentView(); }
   else toast((r && r.error) || 'Failed', 'bad');
 }
 async function obCoreAct(act) {
@@ -358,7 +358,7 @@ async function obCoreAct(act) {
     ? startTxProgress('obc-p', [[0, isFa() ? `اجرای عملیات ${act} روی Xray...` : `Executing Xray ${act}...`], [55, isFa() ? 'بررسی نهایی سرویس Xray...' : 'Verifying Xray core...']], 380)
     : null;
   const r = await api('api/outbound/' + act, 'POST', {}, 120000);
-  if (prog) await prog.finish(!!(r && r.ok), r && r.ok ? '✔ Done' : '✖ Failed');
+  if (prog) await prog.finish(!!(r && r.ok), r && r.ok ? 'Done' : 'Failed');
   $('ob-core-prog')?.remove();
   toast((r && (r.message || r.error)) || 'Done', r && r.ok ? 'ok' : 'bad');
   fetchOutbound();
@@ -388,7 +388,7 @@ function openObSubModal() {
       <button type="button" class="tx-btn sm pri" onclick="fetchObSub()">+ Fetch</button>
     </div>
     <div class="tx-between" style="padding:8px 10px; margin-bottom:10px; border-radius:10px; background:var(--well); border:1px solid var(--border); gap:8px; flex-wrap:wrap;">
-      <label class="tx-check-row" style="margin:0; padding:0; border:none; background:none;"><span>🔄 ${isFa() ? 'سینک خودکار' : 'Auto-Sync'}</span><input type="checkbox" id="obs-as" ${ob.sub_auto_sync ? 'checked' : ''} onchange="saveTxObSubAutoSync()"></label>
+      <label class="tx-check-row" style="margin:0; padding:0; border:none; background:none;"><span><span class="tx-vi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg></span> ${isFa() ? 'سینک خودکار' : 'Auto-Sync'}</span><input type="checkbox" id="obs-as" ${ob.sub_auto_sync ? 'checked' : ''} onchange="saveTxObSubAutoSync()"></label>
       <div class="tx-row" style="gap:6px;">
         <select id="obs-min" class="tx-sel" style="width:auto; padding:4px 8px;" onchange="saveTxObSubAutoSync()">
           ${[[30,'30m'],[60,'1h'],[180,'3h'],[360,'6h'],[720,'12h'],[1440,'24h']].map(([v,l]) => `<option value="${v}" ${(ob.sub_sync_min || 60) === v ? 'selected' : ''}>${l}</option>`).join('')}
@@ -396,7 +396,7 @@ function openObSubModal() {
         <button type="button" class="tx-btn xs" onclick="syncAllTxObSubs()">↻ ${isFa() ? 'سینک همه' : 'Sync All'}</button>
       </div>
     </div>
-    ${subs.map((s, i) => `<div class="tx-between" style="padding:7px 0; border-bottom:1px solid var(--border);"><b>${esc(s.name)}</b><span class="tx-pill">${s.node_count || 0}</span><button type="button" class="tx-btn xs bad" onclick="delObSub(${i})">✕</button></div>`).join('') || '<div class="tx-sub">No subscriptions</div>'}`);
+    ${subs.map((s, i) => `<div class="tx-between" style="padding:7px 0; border-bottom:1px solid var(--border);"><b>${esc(s.name)}</b><span class="tx-pill">${s.node_count || 0}</span><button type="button" class="tx-btn xs bad" onclick="delObSub(${i})"><span class="tx-vi is-err" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></span></button></div>`).join('') || '<div class="tx-sub">No subscriptions</div>'}`);
 }
 async function saveTxObSubAutoSync() {
   TX.outbound.sub_auto_sync = !!$('obs-as')?.checked;
@@ -406,15 +406,15 @@ async function saveTxObSubAutoSync() {
 async function syncAllTxObSubs() {
   const subs = (TX.outbound && TX.outbound.subs) || [];
   if (!subs.length) return;
-  toast(isFa() ? '⏳ در حال سینک همه سابسکریپشن‌ها...' : '⏳ Syncing all subscriptions...');
+  toast(isFa() ? 'در حال سینک همه سابسکریپشن‌ها...' : 'Syncing all subscriptions...');
   for (const s of subs) { await api('api/outbound/sub/fetch', 'POST', { id: s.id, name: s.name, url: s.url }); }
   await fetchOutbound();
   closeModal();
-  toast(isFa() ? '✔ همه سابسکریپشن‌ها سینک شدند' : '✔ All subscriptions synced', 'ok');
+  toast(isFa() ? 'همه سابسکریپشن‌ها سینک شدند' : 'All subscriptions synced', 'ok');
 }
 async function fetchObSub() {
   const r = await api('api/outbound/sub/fetch', 'POST', { name: $('obs-n').value.trim(), url: $('obs-u').value.trim() });
-  toast(r && r.ok ? '✔ Fetched' : ((r && r.error) || 'Failed'), r && r.ok ? 'ok' : 'bad');
+  toast(r && r.ok ? 'Fetched' : ((r && r.error) || 'Failed'), r && r.ok ? 'ok' : 'bad');
   await fetchOutbound();
   closeModal();
 }
@@ -511,26 +511,26 @@ window.renderDomainsView = function (root) {
         <div class="tx-sub">${isFa() ? 'مدیریت دسته‌بندی‌شده Cloudflare و آروان، رکوردهای DNS و صدور SSL' : 'Grouped Cloudflare & ArvanCloud DNS management + SSL issuer'}</div>
       </div>
       <div class="tx-row">
-        <button type="button" class="tx-btn sm" onclick="checkDomainsExpiryUI()" title="${isFa() ? 'بررسی تاریخ انقضای دامنه‌ها' : 'Check Domain Expiry'}">📅 ${isFa() ? 'انقضا' : 'Expiry'}</button>
-        <button type="button" class="tx-btn sm ok" onclick="openCertModal()">🔐 ${isFa() ? 'صدور SSL' : 'Issue SSL'}</button>
+        <button type="button" class="tx-btn sm" onclick="checkDomainsExpiryUI()" title="${isFa() ? 'بررسی تاریخ انقضای دامنه‌ها' : 'Check Domain Expiry'}"><span class="tx-vi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg></span> ${isFa() ? 'انقضا' : 'Expiry'}</button>
+        <button type="button" class="tx-btn sm ok" onclick="openCertModal()"><span class="tx-vi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg></span> ${isFa() ? 'صدور SSL' : 'Issue SSL'}</button>
         <button type="button" class="tx-btn sm pri" onclick="openDnsRecModal()">${ic('plus', 13)}<span>${isFa() ? 'رکورد جدید' : 'Add Record'}</span></button>
         <div class="tx-more-wrap">
           <button type="button" class="tx-ico-btn" title="More (Sync, Sort, API Keys)" onclick="event.stopPropagation(); $('tx-dom-more-pop')?.classList.toggle('open');">⋯</button>
           <div class="tx-more-pop" id="tx-dom-more-pop" onclick="event.stopPropagation();">
             <button type="button" class="tx-more-it" onclick="$('tx-dom-more-pop').classList.remove('open'); syncAllDns();"><span>↻ ${isFa() ? 'همگام‌سازی همه' : 'Sync All DNS'}</span></button>
             <button type="button" class="tx-more-it" onclick="OPS_UI.domSort=OPS_UI.domSort==='name'?'name_desc':(OPS_UI.domSort==='name_desc'?'matched':'name'); $('tx-dom-more-pop').classList.remove('open'); renderCurrentView();"><span>↕ ${isFa() ? 'مرتب‌سازی' : 'Sort'}: ${esc(OPS_UI.domSort)}</span></button>
-            <button type="button" class="tx-more-it" onclick="$('tx-dom-more-pop').classList.remove('open'); openDnsCfgDrawer();"><span>⚙ ${isFa() ? 'تنظیمات API' : 'DNS API Keys'}</span></button>
+            <button type="button" class="tx-more-it" onclick="$('tx-dom-more-pop').classList.remove('open'); openDnsCfgDrawer();"><span><span class="tx-vi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/></svg></span> ${isFa() ? 'تنظیمات API' : 'DNS API Keys'}</span></button>
           </div>
         </div>
       </div>
     </div>
 
-    ${OPS_UI.domErr ? `<div class="tx-err-banner"><span>✖ ${esc(OPS_UI.domErr)}</span><button type="button" class="tx-btn xs" onclick="fetchDomains()">↻ Retry</button></div>` : ''}
+    ${OPS_UI.domErr ? `<div class="tx-err-banner"><span><span class="tx-vi is-err" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></span> ${esc(OPS_UI.domErr)}</span><button type="button" class="tx-btn xs" onclick="fetchDomains()">↻ Retry</button></div>` : ''}
     <div class="tx-dom-shell">
       <aside class="tx-dom-side">
         <input class="tx-inp" style="padding:6px 10px;" value="${esc(OPS_UI.domSideQ)}" placeholder="${isFa() ? 'جستجوی دامنه...' : 'Filter domains...'}" oninput="OPS_UI.domSideQ=this.value; renderCurrentView();">
         <button type="button" class="tx-nav-btn ${!OPS_UI.domZone ? 'active' : ''}" onclick="OPS_UI.domZone=''; OPS_UI.domType=''; renderCurrentView();">
-          <span>🌐 ${isFa() ? 'همه دامنه‌ها' : 'All Domains'}</span><span class="tx-nav-cnt">${records.length}</span>
+          <span><span class="tx-vi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg></span> ${isFa() ? 'همه دامنه‌ها' : 'All Domains'}</span><span class="tx-nav-cnt">${records.length}</span>
         </button>
         ${renderProv('cloudflare', 'Cloudflare', 'warn', cfZ)}
         ${renderProv('arvan', 'ArvanCloud', 'sky', arZ)}
@@ -548,7 +548,7 @@ window.renderDomainsView = function (root) {
           <span class="tx-pill sky mono">${list.length} records</span>
         </div>
 
-        ${(() => { const sc = Object.values(OPS_UI.domSel || {}).filter(Boolean).length; return sc ? `<div class="tx-bulk-bar"><span>${sc} ${isFa() ? 'رکورد انتخاب شده' : 'selected'}</span><div class="tx-row" style="gap:5px;"><button type="button" class="tx-btn xs warn" onclick="bulkDnsProxyUI(true)">☁ Proxy ON</button><button type="button" class="tx-btn xs" onclick="bulkDnsProxyUI(false)">Direct (OFF)</button><button type="button" class="tx-btn xs bad" onclick="bulkDnsDeleteUI()">🗑 ${isFa() ? 'حذف گروهی' : 'Delete'}</button><button type="button" class="tx-btn xs ghost" onclick="OPS_UI.domSel={}; renderCurrentView();">✕</button></div></div>` : ''; })()}
+        ${(() => { const sc = Object.values(OPS_UI.domSel || {}).filter(Boolean).length; return sc ? `<div class="tx-bulk-bar"><span>${sc} ${isFa() ? 'رکورد انتخاب شده' : 'selected'}</span><div class="tx-row" style="gap:5px;"><button type="button" class="tx-btn xs warn" onclick="bulkDnsProxyUI(true)"><span class="tx-vi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 10h-1.26A8 8 0 1 0 9 20h9a5 5 0 0 0 0-10z"/></svg></span> Proxy ON</button><button type="button" class="tx-btn xs" onclick="bulkDnsProxyUI(false)">Direct (OFF)</button><button type="button" class="tx-btn xs bad" onclick="bulkDnsDeleteUI()"><span class="tx-vi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg></span> ${isFa() ? 'حذف گروهی' : 'Delete'}</button><button type="button" class="tx-btn xs ghost" onclick="OPS_UI.domSel={}; renderCurrentView();"><span class="tx-vi is-err" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></span></button></div></div>` : ''; })()}
         <div class="tx-table-wrap"><table class="tx-table">
           <thead><tr><th style="width:30px;"><input type="checkbox" onchange="toggleAllDnsSel(this.checked)"></th><th>Name</th><th>Type</th><th>Value</th><th>Proxy</th><th></th></tr></thead>
           <tbody>
@@ -557,11 +557,11 @@ window.renderDomainsView = function (root) {
               <td class="mono" style="cursor:pointer;" data-copy="${esc(rec.name)}" data-copy-lbl="Domain"><b>${esc(rec.name)}</b></td>
               <td><span class="tx-pill sky mono">${esc(rec.type)}</span></td>
               <td class="mono" style="cursor:pointer;" data-copy="${esc(rec.content)}" data-copy-lbl="Value">${esc(rec.content)}</td>
-              <td><span class="tx-pill ${rec.proxied ? 'warn' : ''}">${rec.proxied ? '☁ Proxied' : 'Direct'}</span></td>
+              <td><span class="tx-pill ${rec.proxied ? 'warn' : ''}">${rec.proxied ? 'Proxied' : 'Direct'}</span></td>
               <td><div class="tx-row" style="gap:4px; justify-content:flex-end;">
-                ${['A', 'AAAA', 'CNAME'].includes(String(rec.type || '').toUpperCase()) ? `<button type="button" class="tx-btn xs ok" data-dom="${esc(rec.name)}" onclick="openCertModal(this.dataset.dom)" title="Issue SSL">🔒 SSL</button>` : ''}
-                <button type="button" class="tx-btn xs" data-zone-id="${esc(rec.zone_id)}" data-rec-id="${esc(rec.id)}" onclick="openEditDnsRecModal(this.dataset.zoneId, this.dataset.recId)" title="Edit">✏️</button>
-                <button type="button" class="tx-btn xs bad" data-zone-id="${esc(rec.zone_id)}" data-rec-id="${esc(rec.id)}" onclick="deleteDnsRec(this.dataset.zoneId, this.dataset.recId)">✕</button>
+                ${['A', 'AAAA', 'CNAME'].includes(String(rec.type || '').toUpperCase()) ? `<button type="button" class="tx-btn xs ok" data-dom="${esc(rec.name)}" onclick="openCertModal(this.dataset.dom)" title="Issue SSL"><span class="tx-vi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg></span> SSL</button>` : ''}
+                <button type="button" class="tx-btn xs" data-zone-id="${esc(rec.zone_id)}" data-rec-id="${esc(rec.id)}" onclick="openEditDnsRecModal(this.dataset.zoneId, this.dataset.recId)" title="Edit"><span class="tx-vi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3a2.83 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/></svg></span></button>
+                <button type="button" class="tx-btn xs bad" data-zone-id="${esc(rec.zone_id)}" data-rec-id="${esc(rec.id)}" onclick="deleteDnsRec(this.dataset.zoneId, this.dataset.recId)"><span class="tx-vi is-err" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></span></button>
               </div></td>
             </tr>`).join('') : `<tr><td colspan="6" style="text-align:center; color:var(--muted); padding:24px;">${esc(config.enabled || config.arvan_enabled ? t('no_data') : 'Configure Cloudflare or ArvanCloud API keys first')}</td></tr>`}
           </tbody>
@@ -578,7 +578,7 @@ function openDnsCfgDrawer() {
       <div class="tx-field"><label>Cloudflare API Token</label><input id="dc-cft" type="password" class="tx-inp mono" placeholder="Enter new token to change"></div>
       <label class="tx-check-row"><span>Enable ArvanCloud</span><input type="checkbox" id="dc-ar" ${c.arvan_enabled ? 'checked' : ''}></label>
       <div class="tx-field"><label>ArvanCloud API Key</label><input id="dc-art" type="password" class="tx-inp mono" placeholder="Apikey ..."></div>
-      <button type="button" class="tx-btn sm pri" onclick="saveDnsCfg()">💾 ${esc(t('save'))}</button>
+      <button type="button" class="tx-btn sm pri" onclick="saveDnsCfg()"><span class="tx-vi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg></span> ${esc(t('save'))}</button>
     </div>`);
 }
 
@@ -587,7 +587,7 @@ async function saveDnsCfg() {
     provider: 'all', enabled: !!$('dc-cf')?.checked, auth_mode: 'token', api_token: $('dc-cft')?.value.trim() || '',
     arvan_enabled: !!$('dc-ar')?.checked, arvan_api_key: $('dc-art')?.value.trim() || ''
   });
-  toast(r && r.ok ? '✔ Saved' : ((r && r.error) || 'Failed'), r && r.ok ? 'ok' : 'bad');
+  toast(r && r.ok ? 'Saved' : ((r && r.error) || 'Failed'), r && r.ok ? 'ok' : 'bad');
   closeDrawer();
   syncAllDns();
 }
@@ -595,7 +595,7 @@ async function saveDnsCfg() {
 async function syncAllDns() {
   toast('↻ Syncing DNS...');
   const r = await api('api/cloudflare/sync', 'POST', {}, 45000);
-  toast(r && r.ok ? '✔ Synced' : ((r && r.error) || 'Failed'), r && r.ok ? 'ok' : 'bad');
+  toast(r && r.ok ? 'Synced' : ((r && r.error) || 'Failed'), r && r.ok ? 'ok' : 'bad');
   fetchDomains();
 }
 
@@ -618,18 +618,18 @@ async function saveDnsRec() {
     zone_id: $('dr-z').value, type: $('dr-t').value, name: $('dr-n').value.trim(),
     content: $('dr-v').value.trim(), ttl: 1, proxied: !!$('dr-p')?.checked
   });
-  if (r && r.ok) { toast('✔ Created', 'ok'); closeModal(); fetchDomains(); } else toast((r && r.error) || 'Failed', 'bad');
+  if (r && r.ok) { toast('Created', 'ok'); closeModal(); fetchDomains(); } else toast((r && r.error) || 'Failed', 'bad');
 }
 
 async function deleteDnsRec(zoneId, recId) {
   if (!confirm('Delete DNS record?')) return;
   const r = await api('api/cloudflare/record', 'DELETE', { zone_id: zoneId, record_id: recId });
-  toast(r && r.ok ? '✔ Deleted' : ((r && r.error) || 'Failed'), r && r.ok ? 'ok' : 'bad');
+  toast(r && r.ok ? 'Deleted' : ((r && r.error) || 'Failed'), r && r.ok ? 'ok' : 'bad');
   fetchDomains();
 }
 
 function openCertModal(prefillDom) {
-  openModal('🔐 Issue SSL Certificate', `
+  openModal('<span class="tx-vi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg></span> Issue SSL Certificate', `
     <div class="tx-field"><label>Domain</label><input id="cr-dom" class="tx-inp mono" value="${esc(prefillDom || '')}" placeholder="panel.example.com"></div>
     <div class="tx-field"><label>Challenge</label><select id="cr-m" class="tx-sel"><option value="auto">Auto (DNS-01 / HTTP-01)</option><option value="dns">Cloud DNS-01</option><option value="http">HTTP-01</option></select></div>
     <pre id="cr-st" class="tx-pre" style="max-height:170px; margin-top:8px;">Ready</pre>`,
@@ -674,7 +674,7 @@ async function startCertIssue() {
           const finalDom = j.domain || dom;
           if ($('cr-dom') && j.domain) $('cr-dom').value = j.domain;
           if ($('cr-dl')) $('cr-dl').classList.remove('hidden');
-          toast((isFa() ? '✔ گواهی صادر شد و در استوریج باکس (cert/' : '✔ SSL issued & saved to Storage Box (cert/') + finalDom + ')', 'ok');
+          toast((isFa() ? 'گواهی صادر شد و در استوریج باکس (cert/' : 'SSL issued & saved to Storage Box (cert/') + finalDom + ')', 'ok');
           downloadIssuedCertZip(finalDom);
         } else {
           toast(j.error || 'SSL issuance failed', 'bad');
@@ -702,7 +702,7 @@ window.renderDatacentersView = function (root) {
         <div class="tx-sub">${isFa() ? 'مدیریت سرورهای ابری Hetzner، DigitalOcean و Linode + ایمپورت مستقیم' : 'Hetzner, DigitalOcean & Linode VM management, power controls & 1-click import'}</div>
       </div>
       <div class="tx-row">
-        <button type="button" class="tx-btn sm" onclick="openDCCfgDrawer()">⚙ API Keys</button>
+        <button type="button" class="tx-btn sm" onclick="openDCCfgDrawer()"><span class="tx-vi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/></svg></span> API Keys</button>
         <button type="button" class="tx-btn sm" onclick="fetchDatacenters()">↻ ${esc(t('refresh'))}</button>
         <button type="button" class="tx-btn sm pri" onclick="openDCCreateModal()">${ic('plus', 13)}<span>${isFa() ? 'ساخت سرور ابری' : 'Create VM'}</span></button>
       </div>
@@ -716,7 +716,7 @@ window.renderDatacentersView = function (root) {
         <strong style="font-size:0.95rem;">${esc(s.name)}</strong>
         <div class="mono" style="font-size:0.74rem; color:var(--muted); margin:5px 0 10px;">${esc(s.ipv4 || '—')} · ${esc(s.region || '')} · ${esc(s.plan || '')}</div>
         <div class="tx-row" style="gap:5px;" data-provider="${esc(s.provider)}" data-srv-id="${esc(s.id)}" data-srv-name="${esc(s.name)}" data-ipv4="${esc(s.ipv4 || '')}" data-region="${esc(s.region || '')}">
-          <button type="button" class="tx-btn xs ok" onclick="const d=this.parentElement.dataset; dcPower(d.provider, d.srvId, 'poweron')">▶ On</button>
+          <button type="button" class="tx-btn xs ok" onclick="const d=this.parentElement.dataset; dcPower(d.provider, d.srvId, 'poweron')"><span class="tx-vi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="6 4 20 12 6 20 6 4"/></svg></span> On</button>
           <button type="button" class="tx-btn xs warn" onclick="const d=this.parentElement.dataset; dcPower(d.provider, d.srvId, 'reboot')">↻</button>
           <button type="button" class="tx-btn xs bad" onclick="const d=this.parentElement.dataset; dcPower(d.provider, d.srvId, 'poweroff')">■ Off</button>
           ${s.ipv4 ? `<button type="button" class="tx-btn xs pri" onclick="const d=this.parentElement.dataset; dcImportNode(d.provider, d.srvName, d.ipv4, d.region)">+ Import</button>` : ''}
@@ -735,7 +735,7 @@ function openDCCfgDrawer() {
       <div class="tx-field"><input id="dck-dot" type="password" class="tx-inp mono" placeholder="DigitalOcean Token"></div>
       <label class="tx-check-row"><span>Linode / Akamai</span><input type="checkbox" id="dck-lne" ${c.linode?.enabled ? 'checked' : ''}></label>
       <div class="tx-field"><input id="dck-lnt" type="password" class="tx-inp mono" placeholder="Linode Token"></div>
-      <button type="button" class="tx-btn sm pri" onclick="saveDCCfg()">💾 ${esc(t('save'))}</button>
+      <button type="button" class="tx-btn sm pri" onclick="saveDCCfg()"><span class="tx-vi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg></span> ${esc(t('save'))}</button>
     </div>`);
 }
 async function saveDCCfg() {
@@ -745,7 +745,7 @@ async function saveDCCfg() {
     digitalocean: { enabled: !!$('dck-doe')?.checked, token: $('dck-dot')?.value.trim() || '' },
     linode: { enabled: !!$('dck-lne')?.checked, token: $('dck-lnt')?.value.trim() || '' }
   });
-  toast(r && r.ok ? '✔ Saved' : ((r && r.error) || 'Failed'), r && r.ok ? 'ok' : 'bad');
+  toast(r && r.ok ? 'Saved' : ((r && r.error) || 'Failed'), r && r.ok ? 'ok' : 'bad');
   closeDrawer();
   fetchDatacenters();
 }
@@ -758,7 +758,7 @@ async function dcImportNode(provider, name, host, region) {
   const password = prompt('SSH Root Password for ' + name + ' (' + host + '):');
   if (!password) return;
   const r = await api('api/datacenters/import', 'POST', { provider, name, host, port: 22, username: 'root', password, region, role: 'foreign' });
-  toast(r && r.ok ? '✔ Imported to Nodes' : ((r && r.error) || 'Failed'), r && r.ok ? 'ok' : 'bad');
+  toast(r && r.ok ? 'Imported to Nodes' : ((r && r.error) || 'Failed'), r && r.ok ? 'ok' : 'bad');
   fetchServers();
 }
 async function openDCCreateModal() {
@@ -798,10 +798,10 @@ window.refreshTermVault = async function () {
 
 window.renderTerminalView = function (root) {
   const tgtOpts = `
-    <option value="local" ${OPS_UI.termTarget === 'local' ? 'selected' : ''}>🖥️ Master Host (Local)</option>
-    <option value="fleet:all" ${OPS_UI.termTarget === 'fleet:all' ? 'selected' : ''}>🌐 Fleet Broadcast: All</option>
-    <option value="fleet:iran" ${OPS_UI.termTarget === 'fleet:iran' ? 'selected' : ''}>🇮🇷 Fleet Broadcast: Iran</option>
-    <option value="fleet:foreign" ${OPS_UI.termTarget === 'fleet:foreign' ? 'selected' : ''}>🌍 Fleet Broadcast: Foreign</option>
+    <option value="local" ${OPS_UI.termTarget === 'local' ? 'selected' : ''}><span class="tx-vi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="8" rx="2"/><rect x="2" y="13" width="20" height="8" rx="2"/><line x1="6" y1="7" x2="6.01" y2="7"/><line x1="6" y1="17" x2="6.01" y2="17"/></svg></span> Master Host (Local)</option>
+    <option value="fleet:all" ${OPS_UI.termTarget === 'fleet:all' ? 'selected' : ''}><span class="tx-vi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg></span> Fleet Broadcast: All</option>
+    <option value="fleet:iran" ${OPS_UI.termTarget === 'fleet:iran' ? 'selected' : ''}><svg class="flag-svg" style="width:18px;height:12px;vertical-align:-1px;border-radius:2px;" viewBox="0 0 30 20"><rect width="30" height="6.67" fill="#239f40"/><rect y="6.67" width="30" height="6.67" fill="#fff"/><rect y="13.33" width="30" height="6.67" fill="#da0000"/><circle cx="15" cy="10" r="2.2" fill="#da0000"/></svg> Fleet Broadcast: Iran</option>
+    <option value="fleet:foreign" ${OPS_UI.termTarget === 'fleet:foreign' ? 'selected' : ''}><span class="tx-vi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg></span> Fleet Broadcast: Foreign</option>
     ${TX.servers.map(s => `<option value="${s.id}" ${OPS_UI.termTarget === String(s.id) ? 'selected' : ''}>${ccFlag(s.country_code)} ${esc(s.name)} (${esc(s.host)})</option>`).join('')}`;
   const isFleet = OPS_UI.termTarget.startsWith('fleet:');
 
@@ -830,15 +830,15 @@ window.renderTerminalView = function (root) {
             ${isFleet ? '<span class="tx-pill warn">Select a single server for Live PTY (or use Exec tab for Fleet)</span>' : ''}
           </div>
           <div class="tx-row" style="gap:5px;">
-            <button type="button" class="tx-btn xs pri" onclick="connectLivePTY()">⚡ Connect</button>
+            <button type="button" class="tx-btn xs pri" onclick="connectLivePTY()"><span class="tx-vi is-accent" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg></span> Connect</button>
             <button type="button" class="tx-btn xs warn" onclick="sendPTYKey('\\x03')">Ctrl+C</button>
             <button type="button" class="tx-btn xs" onclick="OPS_UI.termBuf=''; if($('pty-scr')) $('pty-scr').textContent='';">Clear</button>
             <button type="button" class="tx-btn xs bad" onclick="closePtyWS()">Disconnect</button>
           </div>
         </div>
         <div class="tx-between" style="font-size:0.72rem; color:var(--muted); margin-bottom:7px; flex-wrap:wrap; gap:6px;">
-          <span>${isFa() ? '💡 برای برنامه‌های تمام‌صفحه (htop / nano / vim) از ترمینال xterm نسخه کامل دسکتاپ استفاده کنید.' : '💡 For full-screen TUI apps (htop / nano / vim), use Full Desktop xterm.js terminal.'}</span>
-          <button type="button" class="tx-btn xs" onclick="switchUIMode('advanced')">🖥️ ${isFa() ? 'نسخه کامل' : 'Full Desktop'}</button>
+          <span>${isFa() ? 'برای برنامه‌های تمام‌صفحه (htop / nano / vim) از ترمینال xterm نسخه کامل دسکتاپ استفاده کنید.' : 'For full-screen TUI apps (htop / nano / vim), use Full Desktop xterm.js terminal.'}</span>
+          <button type="button" class="tx-btn xs" onclick="switchUIMode('advanced')"><span class="tx-vi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="8" rx="2"/><rect x="2" y="13" width="20" height="8" rx="2"/><line x1="6" y1="7" x2="6.01" y2="7"/><line x1="6" y1="17" x2="6.01" y2="17"/></svg></span> ${isFa() ? 'نسخه کامل' : 'Full Desktop'}</button>
         </div>
         <div id="pty-scr" class="tx-term-screen" tabindex="0" onkeydown="onPTYKeyDown(event)">${ansiToHtml(OPS_UI.termBuf || 'Click "Connect" to open an interactive PTY session...\n')}</div>
         <div class="tx-row" style="margin-top:8px; flex-wrap:nowrap;">
@@ -854,7 +854,7 @@ window.renderTerminalView = function (root) {
         </div>
         <div class="tx-row" style="flex-wrap:nowrap; margin-bottom:10px;">
           <input id="ex-cmd" class="tx-inp mono" placeholder="uname -a && ip -br a" onkeydown="if(event.key==='Enter') runExecCmd();">
-          <button type="button" class="tx-btn sm pri" id="ex-go" onclick="runExecCmd()">▶ ${esc(t('run'))}</button>
+          <button type="button" class="tx-btn sm pri" id="ex-go" onclick="runExecCmd()"><span class="tx-vi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="6 4 20 12 6 20 6 4"/></svg></span> ${esc(t('run'))}</button>
         </div>
         <pre class="tx-pre" id="ex-out" style="min-height:280px; max-height:460px;">Output will appear here...</pre>
       </div>` : ''}
@@ -877,18 +877,18 @@ window.renderTerminalView = function (root) {
               const fPath = it.path || ((OPS_UI.fmPath.replace(/\/+$/, '') || '') + '/' + it.name);
               return `
               <div class="tx-fm-row" data-path="${esc(fPath)}" data-name="${esc(it.name)}">
-                <span class="mono" style="cursor:pointer; font-weight:700;" onclick="const p=this.parentElement.dataset.path; ${isDir ? 'OPS_UI.fmPath=p; fmListFiles();' : 'fmReadEdit(p)'}">${isDir ? '📁' : '📄'} ${esc(it.name)}</span>
+                <span class="mono" style="cursor:pointer; font-weight:700;" onclick="const p=this.parentElement.dataset.path; ${isDir ? 'OPS_UI.fmPath=p; fmListFiles();' : 'fmReadEdit(p)'}">${isDir ? '' : ''} ${esc(it.name)}</span>
                 <div class="tx-row" style="gap:4px;">
                   <span class="mono" style="color:var(--muted); font-size:0.7rem;">${isDir ? '' : fmtBytes(it.size)}</span>
                   ${!isDir ? `<button type="button" class="tx-btn xs" onclick="const d=this.closest('.tx-fm-row').dataset; fmDownloadOne(d.path, d.name)">⬇</button>` : ''}
-                  <button type="button" class="tx-btn xs bad" onclick="fmDeleteOne(this.closest('.tx-fm-row').dataset.path)">✕</button>
+                  <button type="button" class="tx-btn xs bad" onclick="fmDeleteOne(this.closest('.tx-fm-row').dataset.path)"><span class="tx-vi is-err" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></span></button>
                 </div>
               </div>`;
             }).join('') || '<div class="tx-empty" style="padding:18px;">Click Go to load directory...</div>'}
           </div>`}
         <div id="fm-ed-box" class="${OPS_UI.fmEditFile ? '' : 'hidden'}">
           <div class="tx-between" style="margin-bottom:6px;"><b class="mono">${esc(OPS_UI.fmEditFile)}</b>
-            <div class="tx-row" style="gap:5px;"><button type="button" class="tx-btn xs pri" onclick="fmSaveEdit()">💾 Save</button><button type="button" class="tx-btn xs" onclick="OPS_UI.fmEditFile=''; renderCurrentView();">Close</button></div>
+            <div class="tx-row" style="gap:5px;"><button type="button" class="tx-btn xs pri" onclick="fmSaveEdit()"><span class="tx-vi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg></span> Save</button><button type="button" class="tx-btn xs" onclick="OPS_UI.fmEditFile=''; renderCurrentView();">Close</button></div>
           </div>
           <textarea id="fm-ed-ta" class="tx-ta mono" style="min-height:220px;"></textarea>
         </div>
@@ -905,8 +905,8 @@ window.renderTerminalView = function (root) {
           <div class="tx-between" style="padding:8px 0; border-bottom:1px solid var(--border); gap:8px;">
             <div style="min-width:0; flex:1;"><b>${esc(sc.name)}</b><div class="mono" style="font-size:0.72rem; color:var(--muted);">${esc(sc.command)}</div></div>
             <div class="tx-row" style="gap:5px;">
-              <button type="button" class="tx-btn xs ok" onclick="runVaultScript(${sc.id})">▶ Run</button>
-              <button type="button" class="tx-btn xs bad" onclick="delVaultScript(${sc.id})">✕</button>
+              <button type="button" class="tx-btn xs ok" onclick="runVaultScript(${sc.id})"><span class="tx-vi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="6 4 20 12 6 20 6 4"/></svg></span> Run</button>
+              <button type="button" class="tx-btn xs bad" onclick="delVaultScript(${sc.id})"><span class="tx-vi is-err" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></span></button>
             </div>
           </div>`).join('') || `<div class="tx-empty">${esc(t('no_data'))}</div>`}
       </div>` : ''}`;
@@ -1031,20 +1031,20 @@ async function fmReadEdit(path) {
 }
 async function fmSaveEdit() {
   const r = await api(fmBaseEp(), 'POST', { action: 'write', path: OPS_UI.fmEditFile, content: $('fm-ed-ta').value });
-  toast(r && r.ok ? '✔ Saved' : ((r && r.error) || 'Failed'), r && r.ok ? 'ok' : 'bad');
+  toast(r && r.ok ? 'Saved' : ((r && r.error) || 'Failed'), r && r.ok ? 'ok' : 'bad');
 }
 async function fmCreateItem(kind) {
   const nm = prompt(kind === 'mkdir' ? 'New folder name:' : 'New file name:');
   if (!nm) return;
   const full = (OPS_UI.fmPath.replace(/\/+$/, '') || '') + '/' + nm.trim();
   const r = await api(fmBaseEp(), 'POST', kind === 'mkdir' ? { action: 'mkdir', path: full } : { action: 'write', path: full, content: '' });
-  toast(r && r.ok ? '✔ Created' : ((r && r.error) || 'Failed'), r && r.ok ? 'ok' : 'bad');
+  toast(r && r.ok ? 'Created' : ((r && r.error) || 'Failed'), r && r.ok ? 'ok' : 'bad');
   fmListFiles();
 }
 async function fmDeleteOne(path) {
   if (!confirm('Delete ' + path + '?')) return;
   const r = await api(fmBaseEp(), 'POST', { action: 'delete', path });
-  toast(r && r.ok ? '✔ Deleted' : ((r && r.error) || 'Failed'), r && r.ok ? 'ok' : 'bad');
+  toast(r && r.ok ? 'Deleted' : ((r && r.error) || 'Failed'), r && r.ok ? 'ok' : 'bad');
   fmListFiles();
 }
 async function fmUploadOne(inp) {
@@ -1054,14 +1054,14 @@ async function fmUploadOne(inp) {
   fd.append('file', inp.files[0]);
   const r = await apiForm(fmBaseEp() + '/upload', fd);
   inp.value = '';
-  toast(r && r.ok ? '✔ Uploaded' : ((r && r.error) || 'Failed'), r && r.ok ? 'ok' : 'bad');
+  toast(r && r.ok ? 'Uploaded' : ((r && r.error) || 'Failed'), r && r.ok ? 'ok' : 'bad');
   fmListFiles();
 }
 function fmDownloadOne(path, name) { apiDownload(fmBaseEp() + '/download?path=' + encodeURIComponent(path), name); }
 
 async function saveVaultScript() {
   const r = await api('api/pro/scripts', 'POST', { name: $('vl-name').value.trim(), command: $('vl-cmd').value.trim(), description: '' });
-  toast(r && r.ok ? '✔ Saved' : ((r && r.error) || 'Failed'), r && r.ok ? 'ok' : 'bad');
+  toast(r && r.ok ? 'Saved' : ((r && r.error) || 'Failed'), r && r.ok ? 'ok' : 'bad');
   refreshTermVault();
 }
 async function delVaultScript(id) { await api('api/pro/scripts?id=' + id, 'DELETE'); refreshTermVault(); }
@@ -1101,7 +1101,7 @@ window.renderAutomationView = function (root) {
 
     <div class="tx-grid-2" style="margin-bottom:14px;">
       <div class="tx-card">
-        <div class="tx-card-hdr"><b>📦 ${isFa() ? 'استوریج باکس مستر' : 'Master Storage Box'}</b>
+        <div class="tx-card-hdr"><b><span class="tx-vi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/></svg></span> ${isFa() ? 'استوریج باکس مستر' : 'Master Storage Box'}</b>
           <div class="tx-row" style="gap:5px;">
             <button type="button" class="tx-btn xs ok" onclick="openDualSftpModal('local', '/var/lib/mcontrol/cache/storage-box')">◫ Dual SFTP</button>
             <label class="tx-btn xs pri" style="cursor:pointer;">+ Upload<input type="file" hidden onchange="sbUploadFile(this)"></label>
@@ -1111,7 +1111,7 @@ window.renderAutomationView = function (root) {
           <div class="tx-between" style="padding:6px 8px; margin-bottom:6px; border-radius:8px; background:var(--well); font-size:0.76rem;">
             <div class="tx-row" style="gap:6px;">
               <button type="button" class="tx-btn xs" data-parent="${esc(OPS_UI.sbParent)}" onclick="sbOpenDir(this.dataset.parent)">⬅ ${isFa() ? 'بازگشت' : 'Back'}</button>
-              <button type="button" class="tx-btn xs" onclick="sbOpenDir('')">🏠 Root</button>
+              <button type="button" class="tx-btn xs" onclick="sbOpenDir('')"><span class="tx-vi is-accent" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3-1.9 5.8a2 2 0 0 1-1.3 1.3L3 12l5.8 1.9a2 2 0 0 1 1.3 1.3L12 21l1.9-5.8a2 2 0 0 1 1.3-1.3L21 12l-5.8-1.9a2 2 0 0 1-1.3-1.3Z"/></svg></span> Root</button>
               <span class="mono" style="color:var(--accent); font-weight:700;">/${esc(OPS_UI.sbPath)}/</span>
             </div>
           </div>` : ''}
@@ -1120,19 +1120,19 @@ window.renderAutomationView = function (root) {
           const dlNm = f.is_dir ? (f.name + '.tar.gz') : f.name;
           return `
           <div class="tx-between" style="padding:6px 0; border-bottom:1px solid var(--border); font-size:0.78rem;">
-            <span class="mono" ${f.is_dir ? `style="cursor:pointer; color:var(--accent);" data-dir="${esc(fullP)}" onclick="sbOpenDir(this.dataset.dir)"` : ''}>${f.is_dir ? '📁' : '📄'} <b>${esc(f.name)}${f.is_dir ? '/' : ''}</b> <span style="color:var(--muted);">(${fmtBytes(f.size)}${f.is_dir ? ' · ' + (f.file_count || 0) + ' files' : ''})</span></span>
+            <span class="mono" ${f.is_dir ? `style="cursor:pointer; color:var(--accent);" data-dir="${esc(fullP)}" onclick="sbOpenDir(this.dataset.dir)"` : ''}>${f.is_dir ? '' : ''} <b>${esc(f.name)}${f.is_dir ? '/' : ''}</b> <span style="color:var(--muted);">(${fmtBytes(f.size)}${f.is_dir ? ' · ' + (f.file_count || 0) + ' files' : ''})</span></span>
             <div class="tx-row" style="gap:4px;" data-fname="${esc(fullP)}" data-dlnm="${esc(dlNm)}">
-              ${f.is_dir ? `<button type="button" class="tx-btn xs" onclick="sbOpenDir(this.parentElement.dataset.fname)" title="Open">📂</button>` : ''}
-              <button type="button" class="tx-btn xs ok" onclick="sbPushModal(this.parentElement.dataset.fname)">📤 Push</button>
+              ${f.is_dir ? `<button type="button" class="tx-btn xs" onclick="sbOpenDir(this.parentElement.dataset.fname)" title="Open"><span class="tx-vi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg></span></button>` : ''}
+              <button type="button" class="tx-btn xs ok" onclick="sbPushModal(this.parentElement.dataset.fname)"><span class="tx-vi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg></span> Push</button>
               <button type="button" class="tx-btn xs" onclick="const d=this.parentElement.dataset; apiDownload('api/storage-box/download?name='+encodeURIComponent(d.fname), d.dlnm)">⬇</button>
-              <button type="button" class="tx-btn xs bad" onclick="sbDeleteFile(this.parentElement.dataset.fname)">✕</button>
+              <button type="button" class="tx-btn xs bad" onclick="sbDeleteFile(this.parentElement.dataset.fname)"><span class="tx-vi is-err" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></span></button>
             </div>
           </div>`;
         }).join('') || `<div class="tx-empty">${esc(t('no_data'))}</div>`}
       </div>
 
       <div class="tx-card">
-        <div class="tx-card-hdr"><b>⏱ ${isFa() ? 'زمان‌بند و هشدار منابع' : 'Cron Scheduler & Resource Alerts'}</b></div>
+        <div class="tx-card-hdr"><b><span class="tx-vi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg></span> ${isFa() ? 'زمان‌بند و هشدار منابع' : 'Cron Scheduler & Resource Alerts'}</b></div>
         <div style="display:grid; grid-template-columns:1fr 1fr auto; gap:7px; margin-bottom:10px;">
           <input id="sc-n" class="tx-inp" placeholder="Job Name">
           <input id="sc-c" class="tx-inp mono" placeholder="Command">
@@ -1141,7 +1141,7 @@ window.renderAutomationView = function (root) {
         ${OPS_UI.schedJobs.map(j => `
           <div class="tx-between" style="padding:6px 0; border-bottom:1px solid var(--border); font-size:0.76rem;">
             <span><b>${esc(j.name)}</b> <span class="tx-pill mono">${esc(j.task)} · ${j.interval_min}m</span></span>
-            <button type="button" class="tx-btn xs bad" onclick="api('api/scheduler?id=${j.id}','DELETE').then(fetchAutomationData)">✕</button>
+            <button type="button" class="tx-btn xs bad" onclick="api('api/scheduler?id=${j.id}','DELETE').then(fetchAutomationData)"><span class="tx-vi is-err" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></span></button>
           </div>`).join('') || '<div class="tx-sub">No scheduled jobs.</div>'}
         <div style="margin-top:12px; padding-top:10px; border-top:1px solid var(--border);">
           <label class="tx-check-row"><span>CPU/RAM Overload Telegram Alerts</span><input type="checkbox" id="op-al" ${c.alert_enabled ? 'checked' : ''}></label>
@@ -1155,7 +1155,7 @@ window.renderAutomationView = function (root) {
     </div>
 
     <div class="tx-card">
-      <div class="tx-card-hdr"><b>🛡 Audit Log</b></div>
+      <div class="tx-card-hdr"><b><span class="tx-vi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg></span> Audit Log</b></div>
       <div class="tx-table-wrap"><table class="tx-table">
         <thead><tr><th>Time</th><th>User</th><th>Method</th><th>Endpoint</th><th>Detail</th></tr></thead>
         <tbody>${OPS_UI.auditLogs.slice(0, 25).map(l => `<tr>
@@ -1176,7 +1176,7 @@ async function sbUploadFile(inp) {
   fd.append('rel_paths', pref + f.name);
   const r = await apiForm('api/storage-box/upload', fd);
   inp.value = '';
-  toast(r && r.ok ? '✔ Uploaded' : ((r && r.error) || 'Failed'), r && r.ok ? 'ok' : 'bad');
+  toast(r && r.ok ? 'Uploaded' : ((r && r.error) || 'Failed'), r && r.ok ? 'ok' : 'bad');
   fetchAutomationData();
 }
 async function sbDeleteFile(name) { if (!confirm('Delete ' + name + '?')) return; await api('api/storage-box/file?name=' + encodeURIComponent(name), 'DELETE'); fetchAutomationData(); }
@@ -1195,12 +1195,12 @@ async function openDualSftpModal(initASrv, initAPath) {
   const other = srvs.find(s => String(s.id) !== _txDualSftp.aSrv);
   _txDualSftp.bSrv = other ? String(other.id) : 'local';
   _txDualSftp.bPath = '/root';
-  const opts = `<option value="local">🖥️ Master (Local)</option>` + srvs.map(s => `<option value="${s.id}">${esc(s.name)} (${esc(s.host)})</option>`).join('');
+  const opts = `<option value="local">Master (Local)</option>` + srvs.map(s => `<option value="${s.id}">${esc(s.name)} (${esc(s.host)})</option>`).join('');
   const mkPane = (side) => `
     <div class="tx-card" style="padding:10px; display:flex; flex-direction:column; gap:8px; height:430px;">
       <div class="tx-row" style="gap:5px;">
         <select id="ds-srv-${side}" class="tx-sel" style="width:155px; padding:5px 8px; font-size:0.75rem;" onchange="txDualSftpLoad('${side}', this.value==='local'?(window._TX_SB_DIR||'/var/lib/mcontrol/cache/storage-box'):'/root')">${opts}</select>
-        <button type="button" class="tx-btn xs" onclick="$('ds-srv-${side}').value='local'; txDualSftpLoad('${side}', window._TX_SB_DIR||'/var/lib/mcontrol/cache/storage-box')">📦</button>
+        <button type="button" class="tx-btn xs" onclick="$('ds-srv-${side}').value='local'; txDualSftpLoad('${side}', window._TX_SB_DIR||'/var/lib/mcontrol/cache/storage-box')"><span class="tx-vi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/></svg></span></button>
         <button type="button" class="tx-btn xs" onclick="txDualSftpLoad('${side}','/root')">~</button>
         <button type="button" class="tx-btn xs" onclick="txDualSftpUp('${side}')">⬆..</button>
         <input id="ds-p-${side}" class="tx-inp mono" style="flex:1; min-width:90px; padding:5px 8px; font-size:0.74rem;" onkeydown="if(event.key==='Enter') txDualSftpLoad('${side}')">
@@ -1239,7 +1239,7 @@ async function txDualSftpLoad(side, pathOvr) {
     const isDir = !!(it.is_dir || it.type === 'dir');
     const full = (p.endsWith('/') ? p : p + '/') + it.name;
     return `<div class="tx-fm-row" data-path="${esc(full)}">
-      <span class="mono" style="cursor:pointer; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;" onclick="${isDir ? `txDualSftpLoad('${side}', this.parentElement.dataset.path)` : ''}">${isDir ? '📁' : '📄'} <b>${esc(it.name)}</b></span>
+      <span class="mono" style="cursor:pointer; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;" onclick="${isDir ? `txDualSftpLoad('${side}', this.parentElement.dataset.path)` : ''}">${isDir ? '' : ''} <b>${esc(it.name)}</b></span>
       <div class="tx-row" style="gap:4px; flex-shrink:0;">
         <span class="mono" style="font-size:0.68rem; color:var(--muted);">${isDir ? 'DIR' : fmtBytes(it.size)}</span>
         <button type="button" class="tx-btn xs pri" onclick="txDualSftpCopy('${side}', this.closest('.tx-fm-row').dataset.path)">${arr}</button>
@@ -1254,7 +1254,7 @@ async function txDualSftpCopy(fromSide, srcPath) {
   const dstSrv = $('ds-srv-' + toSide)?.value || 'local';
   const dstDir = ($('ds-p-' + toSide)?.value.trim() || '/root').replace(/\/+$/, '');
   const base = srcPath.replace(/\/+$/, '').split('/').pop() || 'item';
-  toast('⏳ Copying ' + base + '...');
+  toast('Copying ' + base + '...');
   const r = await api('api/files/copy-between', 'POST', {
     src_server: srcSrv, src_path: srcPath, dst_server: dstSrv, dst_path: dstDir + '/' + base
   }, 90000);
@@ -1275,13 +1275,13 @@ async function doSbPush(file) {
 }
 async function addCronJob() {
   const r = await api('api/scheduler', 'POST', { name: $('sc-n').value.trim() || 'Task', target_id: 0, task: 'exec', command: $('sc-c').value.trim(), interval_min: 360 });
-  toast(r && r.ok ? '✔ Job added' : 'Failed', r && r.ok ? 'ok' : 'bad');
+  toast(r && r.ok ? 'Job added' : 'Failed', r && r.ok ? 'ok' : 'bad');
   fetchAutomationData();
 }
 async function saveOpsAlerts() {
   const cfg = { ...OPS_UI.opsCfg, alert_enabled: !!$('op-al')?.checked, cpu_threshold: parseInt($('op-cpu').value || '90', 10), ram_threshold: parseInt($('op-ram').value || '90', 10) };
   const r = await api('api/ops/automation', 'POST', cfg);
-  toast(r && r.ok ? '✔ Saved' : 'Failed', r && r.ok ? 'ok' : 'bad');
+  toast(r && r.ok ? 'Saved' : 'Failed', r && r.ok ? 'ok' : 'bad');
 }
 
 /* ════════════════════ 11. SETTINGS, SECURITY, TELEGRAM & UI SWITCHER ════════════════════ */
@@ -1330,9 +1330,9 @@ window.renderSettingsView = function (root) {
           <div class="tx-sub">${isFa() ? 'هم‌اکنون روی رابط جدید «تست» هستید. هر زمان می‌توانید با یک کلیک به نسخه کامل یا موبایل برگردید.' : 'Currently running the new "Test" NOC interface. Switch anytime cleanly.'}</div>
         </div>
         <div class="tx-row">
-          <button type="button" class="tx-btn sm pri" disabled>🧪 ${esc(t('sw_test'))} ✔</button>
-          <button type="button" class="tx-btn sm" onclick="switchUIMode('advanced')">🖥️ ${esc(t('sw_adv'))}</button>
-          <button type="button" class="tx-btn sm" onclick="switchUIMode('simple')">📱 ${esc(t('sw_mob'))}</button>
+          <button type="button" class="tx-btn sm pri" disabled><span class="tx-vi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3h6"/><path d="M10 3v6.5L4.5 19a1.5 1.5 0 0 0 1.3 2.25h12.4a1.5 1.5 0 0 0 1.3-2.25L14 9.5V3"/></svg></span> ${esc(t('sw_test'))} <span class="tx-vi is-ok" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg></span></button>
+          <button type="button" class="tx-btn sm" onclick="switchUIMode('advanced')"><span class="tx-vi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="8" rx="2"/><rect x="2" y="13" width="20" height="8" rx="2"/><line x1="6" y1="7" x2="6.01" y2="7"/><line x1="6" y1="17" x2="6.01" y2="17"/></svg></span> ${esc(t('sw_adv'))}</button>
+          <button type="button" class="tx-btn sm" onclick="switchUIMode('simple')"><span class="tx-vi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="2" width="14" height="20" rx="2"/><line x1="12" y1="18" x2="12.01" y2="18"/></svg></span> ${esc(t('sw_mob'))}</button>
         </div>
       </div>
     </div>
@@ -1407,15 +1407,15 @@ window.renderSettingsView = function (root) {
           </div>
           <div class="tx-field"><label>Listen Domain</label><input id="st-dom" class="tx-inp mono" value="${esc(s.listen_domain || '')}"></div>
           <label class="tx-check-row"><span>Strict Domain Only</span><input type="checkbox" id="st-sdom" ${s.strict_domain ? 'checked' : ''}></label>
-          <button type="button" class="tx-btn sm pri" onclick="savePanelAddress()">💾 Save Address & Restart</button>
+          <button type="button" class="tx-btn sm pri" onclick="savePanelAddress()"><span class="tx-vi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg></span> Save Address & Restart</button>
         </div>
         <div class="tx-card">
-          <div class="tx-card-hdr"><b>🔐 Panel SSL / TLS</b></div>
+          <div class="tx-card-hdr"><b><span class="tx-vi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg></span> Panel SSL / TLS</b></div>
           <div class="tx-field"><label>Domain for ACME TLS</label><input id="st-acmedom" class="tx-inp mono" placeholder="panel.example.com"></div>
           <div class="tx-field"><label>Email</label><input id="st-acmeem" class="tx-inp" placeholder="admin@example.com"></div>
           <div class="tx-row">
-            <button type="button" class="tx-btn sm pri" onclick="issuePanelACME()">🔐 Issue ACME SSL</button>
-            <button type="button" class="tx-btn sm" onclick="api('api/settings/tls','POST',{mode:'selfsigned',host:location.hostname}).then(r=>toast(r&&r.ok?'✔ Self-signed set':'Failed',r&&r.ok?'ok':'bad'))">Self-Signed</button>
+            <button type="button" class="tx-btn sm pri" onclick="issuePanelACME()"><span class="tx-vi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg></span> Issue ACME SSL</button>
+            <button type="button" class="tx-btn sm" onclick="api('api/settings/tls','POST',{mode:'selfsigned',host:location.hostname}).then(r=>toast(r&&r.ok?' Self-signed set':'Failed',r&&r.ok?'ok':'bad'))">Self-Signed</button>
             <button type="button" class="tx-btn xs bad" onclick="api('api/settings/tls','DELETE').then(r=>toast(r&&r.ok?'Removed':'Err'))">Remove</button>
           </div>
         </div>
@@ -1473,9 +1473,9 @@ window.renderSettingsView = function (root) {
         </div>
         <div class="tx-row">
           <button type="button" class="tx-btn sm pri" onclick="saveTgCfg()">${esc(t('save'))}</button>
-          <button type="button" class="tx-btn sm" onclick="api('api/telegram/sync-commands','POST').then(r=>toast(r&&r.ok?'✔ Synced':'Failed',r&&r.ok?'ok':'bad'))">${ic('terminal', 13)} Sync Commands</button>
-          <button type="button" class="tx-btn sm warn" onclick="api('api/telegram/test','POST').then(r=>toast(r&&r.ok?'✔ Sent':'Failed',r&&r.ok?'ok':'bad'))">Send Test Menu</button>
-          <button type="button" class="tx-btn sm ok" onclick="api('api/telegram/backup','POST',{},60000).then(r=>toast(r&&r.ok?'✔ Backup sent':'Failed',r&&r.ok?'ok':'bad'))">${ic('download', 13)} Backup Now</button>
+          <button type="button" class="tx-btn sm" onclick="api('api/telegram/sync-commands','POST').then(r=>toast(r&&r.ok?' Synced':'Failed',r&&r.ok?'ok':'bad'))">${ic('terminal', 13)} Sync Commands</button>
+          <button type="button" class="tx-btn sm warn" onclick="api('api/telegram/test','POST').then(r=>toast(r&&r.ok?' Sent':'Failed',r&&r.ok?'ok':'bad'))">Send Test Menu</button>
+          <button type="button" class="tx-btn sm ok" onclick="api('api/telegram/backup','POST',{},60000).then(r=>toast(r&&r.ok?' Backup sent':'Failed',r&&r.ok?'ok':'bad'))">${ic('download', 13)} Backup Now</button>
         </div>
       </div>` : ''}
 
@@ -1483,10 +1483,10 @@ window.renderSettingsView = function (root) {
       <div class="tx-grid-2">
         <div class="tx-card">
           <div class="tx-card-hdr"><b>SSH Profiles (${OPS_UI.sshProfs.length})</b></div>
-          ${OPS_UI.sshProfs.map(p => `<div class="tx-between" style="padding:6px 0; border-bottom:1px solid var(--border);"><b>${esc(p.name)}</b><span class="mono">${esc(p.username)}:${p.port}</span><button type="button" class="tx-btn xs bad" onclick="api('api/profiles/ssh/${p.id}','DELETE').then(fetchSettingsData)">✕</button></div>`).join('') || `<div class="tx-sub">${esc(t('no_data'))}</div>`}
+          ${OPS_UI.sshProfs.map(p => `<div class="tx-between" style="padding:6px 0; border-bottom:1px solid var(--border);"><b>${esc(p.name)}</b><span class="mono">${esc(p.username)}:${p.port}</span><button type="button" class="tx-btn xs bad" onclick="api('api/profiles/ssh/${p.id}','DELETE').then(fetchSettingsData)"><span class="tx-vi is-err" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></span></button></div>`).join('') || `<div class="tx-sub">${esc(t('no_data'))}</div>`}
         </div>
         <div class="tx-card">
-          <div class="tx-card-hdr"><b>Master Bundle Cache (${OPS_UI.cacheFiles.length})</b><button type="button" class="tx-btn xs pri" onclick="api('api/setup/sync-master','POST',{},90000).then(r=>{toast(r&&r.ok?'✔ Synced':'Failed',r&&r.ok?'ok':'bad'); fetchSettingsData();})">Sync Master Bundle</button></div>
+          <div class="tx-card-hdr"><b>Master Bundle Cache (${OPS_UI.cacheFiles.length})</b><button type="button" class="tx-btn xs pri" onclick="api('api/setup/sync-master','POST',{},90000).then(r=>{toast(r&&r.ok?' Synced':'Failed',r&&r.ok?'ok':'bad'); fetchSettingsData();})">Sync Master Bundle</button></div>
           ${OPS_UI.cacheFiles.map(f => `<div class="tx-between" style="padding:6px 0; border-bottom:1px solid var(--border);"><span class="mono">${esc(f.path || f.name || f)}</span></div>`).join('') || `<div class="tx-sub">${esc(t('no_data'))}</div>`}
         </div>
       </div>` : ''}
@@ -1494,7 +1494,7 @@ window.renderSettingsView = function (root) {
     ${OPS_UI.setTab === 'system' ? `
       <div class="tx-grid-2">
         <div class="tx-card">
-          <div class="tx-card-hdr"><b>📦 Full Backup & Restore</b></div>
+          <div class="tx-card-hdr"><b><span class="tx-vi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/></svg></span> Full Backup & Restore</b></div>
           <div class="tx-row" style="margin-bottom:12px;">
             <button type="button" class="tx-btn sm pri" onclick="apiDownload('api/backup/db','mcontrol-backup.zip')">⬇ Download Full Backup (.zip)</button>
             <button type="button" class="tx-btn sm bad" onclick="if(confirm('Restart panel?')) api('api/local/restart','POST').then(()=>setTimeout(()=>location.reload(),4000))">↻ Restart Panel</button>
@@ -1502,13 +1502,13 @@ window.renderSettingsView = function (root) {
           <label class="tx-btn sm warn" style="cursor:pointer;">Restore From ZIP<input type="file" accept=".zip" hidden onchange="restorePanelZip(this)"></label>
         </div>
         <div class="tx-card">
-          <div class="tx-card-hdr"><b>🔑 License & Updates</b><span class="tx-pill ok mono">${esc(((lic.license && lic.license.locked) ? 'LOCKED' : ((lic.license && (lic.license.plan_name || lic.license.tier)) || 'FREE')).toString().toUpperCase())}</span></div>
+          <div class="tx-card-hdr"><b><span class="tx-vi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m21 2-2 2m-7.61 7.61a5.5 5.5 0 1 1-7.778 7.778 5.5 5.5 0 0 1 7.777-7.777zm0 0L15.5 7.5m0 0 3 3L22 7l-3-3m-3.5 3.5L19 4"/></svg></span> License & Updates</b><span class="tx-pill ok mono">${esc(((lic.license && lic.license.locked) ? 'LOCKED' : ((lic.license && (lic.license.plan_name || lic.license.tier)) || 'FREE')).toString().toUpperCase())}</span></div>
           <div class="tx-row" style="flex-wrap:nowrap; margin-bottom:10px;">
             <input id="lic-in" class="tx-inp mono" placeholder="License token...">
-            <button type="button" class="tx-btn sm pri" onclick="api('api/license/activate','POST',{token:$('lic-in').value.trim()}).then(r=>{toast(r&&r.ok?'✔ Activated':'Failed',r&&r.ok?'ok':'bad'); fetchSettingsData();})">Activate</button>
+            <button type="button" class="tx-btn sm pri" onclick="api('api/license/activate','POST',{token:$('lic-in').value.trim()}).then(r=>{toast(r&&r.ok?' Activated':'Failed',r&&r.ok?'ok':'bad'); fetchSettingsData();})">Activate</button>
           </div>
           <div class="tx-row">
-            <button type="button" class="tx-btn sm" onclick="checkPanelUpd()">🔍 Check Update</button>
+            <button type="button" class="tx-btn sm" onclick="checkPanelUpd()"><span class="tx-vi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg></span> Check Update</button>
             <button type="button" class="tx-btn sm ok hidden" id="upd-go" onclick="applyPanelUpd()">⬇ Install Update</button>
           </div>
           <div id="upd-msg" class="tx-sub" style="margin-top:8px;">Current: ${esc(TX.version)}</div>
@@ -1518,7 +1518,7 @@ window.renderSettingsView = function (root) {
 
 async function savePanelName() {
   const r = await api('api/settings/panel-name', 'POST', { panel_name: $('st-pname').value.trim() });
-  toast(r && r.ok ? '✔ Saved' : 'Failed', r && r.ok ? 'ok' : 'bad');
+  toast(r && r.ok ? 'Saved' : 'Failed', r && r.ok ? 'ok' : 'bad');
   loadPanelMeta();
 }
 async function savePanelAddress() {
@@ -1542,11 +1542,11 @@ function runVaultScript(id) {
 }
 async function changeAdminPass() {
   const r = await api('api/password', 'POST', { current_password: $('pw-cur').value, new_password: $('pw-new').value }); if (r && r.ok && r.token) { TX.token = r.token; ls.set('mc_token', r.token); }
-  toast(r && r.ok ? '✔ Password updated' : ((r && r.error) || 'Failed'), r && r.ok ? 'ok' : 'bad');
+  toast(r && r.ok ? 'Password updated' : ((r && r.error) || 'Failed'), r && r.ok ? 'ok' : 'bad');
 }
 async function saveViewerAcc() {
   const r = await api('api/users/viewer', 'POST', { enabled: !!$('vw-en')?.checked, role: $('vw-role').value, username: $('vw-user').value.trim(), password: $('vw-pass').value });
-  toast(r && r.ok ? '✔ Saved' : ((r && r.error) || 'Failed'), r && r.ok ? 'ok' : 'bad');
+  toast(r && r.ok ? 'Saved' : ((r && r.error) || 'Failed'), r && r.ok ? 'ok' : 'bad');
 }
 async function saveTgCfg() {
   const r = await api('api/telegram/save', 'POST', {
@@ -1570,14 +1570,14 @@ async function saveTgCfg() {
     alert_domain_expiry: !!$('tg-aldom')?.checked,
     daily_digest: !!$('tg-ddig')?.checked
   });
-  toast(r && r.ok ? '✔ Telegram saved' : ((r && r.error) || 'Failed'), r && r.ok ? 'ok' : 'bad');
+  toast(r && r.ok ? 'Telegram saved' : ((r && r.error) || 'Failed'), r && r.ok ? 'ok' : 'bad');
   fetchSettingsData();
 }
 async function restorePanelZip(inp) {
   if (!inp.files || !inp.files[0] || !confirm('Restore full backup & restart panel?')) return;
   const fd = new FormData(); fd.append('file', inp.files[0]);
   const r = await apiForm('api/backup/restore', fd);
-  toast(r && r.ok ? '✔ Restoring...' : 'Restore failed', r && r.ok ? 'ok' : 'bad');
+  toast(r && r.ok ? 'Restoring...' : 'Restore failed', r && r.ok ? 'ok' : 'bad');
   if (r && r.ok) setTimeout(() => location.reload(), 4000);
 }
 async function checkPanelUpd() {
@@ -1593,13 +1593,13 @@ async function checkPanelUpd() {
     if ($('upd-msg')) $('upd-msg').textContent = 'New version: v' + ver;
     $('upd-go')?.classList.remove('hidden');
   } else {
-    if ($('upd-msg')) $('upd-msg').textContent = (r && r.error) || '✔ Up to date';
+    if ($('upd-msg')) $('upd-msg').textContent = (r && r.error) || 'Up to date';
   }
 }
 async function applyPanelUpd() {
   if (!OPS_UI.updInfo || !OPS_UI.updInfo.source) return;
   const r = await api('api/update/remote', 'POST', { source: OPS_UI.updInfo.source });
-  toast(r && r.ok ? '✔ Updating panel...' : ((r && r.error) || 'Failed'), r && r.ok ? 'ok' : 'bad');
+  toast(r && r.ok ? 'Updating panel...' : ((r && r.error) || 'Failed'), r && r.ok ? 'ok' : 'bad');
   if (r && r.ok) setTimeout(() => location.reload(), 6000);
 }
 
@@ -1629,12 +1629,12 @@ function getSelectedDnsItems() {
 async function bulkDnsProxyUI(proxied) {
   const items = getSelectedDnsItems();
   if (!items.length) return;
-  toast(isFa() ? '⏳ در حال تغییر وضعیت Proxy...' : '⏳ Updating proxy status...');
+  toast(isFa() ? 'در حال تغییر وضعیت Proxy...' : 'Updating proxy status...');
   const r = await api('api/cloudflare/bulk-proxy', 'POST', { proxied: !!proxied, items }, 45000);
   if (r && r.ok) {
     TX.domains.records = r.records || TX.domains.records;
     OPS_UI.domSel = {};
-    toast(`✔ Updated: ${r.updated || 0}`, 'ok');
+    toast(`Updated: ${r.updated || 0}`, 'ok');
     renderCurrentView();
   } else toast((r && r.error) || 'Failed', 'bad');
 }
@@ -1647,17 +1647,17 @@ async function bulkDnsDeleteUI() {
   if (r && r.ok) {
     TX.domains.records = r.records || TX.domains.records;
     OPS_UI.domSel = {};
-    toast(`✔ Deleted: ${r.deleted || 0}`, 'ok');
+    toast(`Deleted: ${r.deleted || 0}`, 'ok');
     renderCurrentView();
   } else toast((r && r.error) || 'Failed', 'bad');
 }
 
 async function checkDomainsExpiryUI() {
-  toast(isFa() ? '⏳ در حال استعلام تاریخ انقضای دامنه‌ها...' : '⏳ Checking domain expiry...');
+  toast(isFa() ? 'در حال استعلام تاریخ انقضای دامنه‌ها...' : 'Checking domain expiry...');
   const r = await api('api/cloudflare/expiry?refresh=1', 'GET', undefined, 45000);
   if (r && r.ok && r.expiry) {
     OPS_UI.domExpiry = r.expiry;
-    toast(isFa() ? '✔ تاریخ انقضای دامنه‌ها بروزرسانی شد' : '✔ Domain expiry updated', 'ok');
+    toast(isFa() ? 'تاریخ انقضای دامنه‌ها بروزرسانی شد' : 'Domain expiry updated', 'ok');
     renderCurrentView();
   } else toast((r && r.error) || 'Failed', 'bad');
 }
@@ -1683,7 +1683,7 @@ async function saveEditDnsRec(zoneId, recId) {
   });
   if (r && r.ok) {
     TX.domains.records = r.records || TX.domains.records;
-    toast('✔ Updated', 'ok');
+    toast('Updated', 'ok');
     closeModal();
     renderCurrentView();
   } else toast((r && r.error) || 'Failed', 'bad');

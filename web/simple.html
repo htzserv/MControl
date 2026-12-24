@@ -753,14 +753,14 @@ button, input, select, textarea { font-family: inherit; color: inherit; }
 /* Distinct Tunnel Engine Colors — MPulse 3-Shade Purple/Orchid/Burgundy Family + Unified Backhaul */
 .eng-mpulse-direct { color: #c084fc; border-color: rgba(192,132,252,.48); background: rgba(192,132,252,.14); }
 .eng-mpulse-rev,
-.eng-mpulse        { color: #e056b8; border-color: rgba(224,86,184,.48);  background: rgba(224,86,184,.14); }
-.eng-mpulse-mux    { color: #c4284e; border-color: rgba(196,40,78,.52);   background: rgba(196,40,78,.16); }
-.eng-backhaul      { color: #fb923c; border-color: rgba(251,146,60,.45);  background: rgba(251,146,60,.13); }
-.eng-rathole       { color: #10b981; border-color: rgba(16,185,129,.45);  background: rgba(16,185,129,.13); }
-.eng-paqet         { color: #facc15; border-color: rgba(250,204,21,.45);  background: rgba(250,204,21,.13); }
-.eng-gre           { color: #38bdf8; border-color: rgba(56,189,248,.45);  background: rgba(56,189,248,.13); }
-.eng-ip6gre        { color: #22d3ee; border-color: rgba(34,211,238,.45);  background: rgba(34,211,238,.13); }
-.eng-vxlan         { color: #2dd4bf; border-color: rgba(45,212,191,.45);  background: rgba(45,212,191,.13); }
+.eng-mpulse { color: #e056b8; border-color: rgba(224,86,184,.48); background: rgba(224,86,184,.14); }
+.eng-mpulse-mux { color: #c4284e; border-color: rgba(196,40,78,.52); background: rgba(196,40,78,.16); }
+.eng-backhaul { color: #fb923c; border-color: rgba(251,146,60,.45); background: rgba(251,146,60,.13); }
+.eng-rathole { color: #10b981; border-color: rgba(16,185,129,.45); background: rgba(16,185,129,.13); }
+.eng-paqet { color: #facc15; border-color: rgba(250,204,21,.45); background: rgba(250,204,21,.13); }
+.eng-gre { color: #38bdf8; border-color: rgba(56,189,248,.45); background: rgba(56,189,248,.13); }
+.eng-ip6gre { color: #22d3ee; border-color: rgba(34,211,238,.45); background: rgba(34,211,238,.13); }
+.eng-vxlan { color: #2dd4bf; border-color: rgba(45,212,191,.45); background: rgba(45,212,191,.13); }
 
 .wa-btn {
   display: inline-flex; align-items: center; justify-content: center; gap: 6px;
@@ -1191,10 +1191,13 @@ body.light .wa-err-box { color: #be123c; background: rgba(225, 29, 72, 0.1); }
     <section id="view-servers" class="wa-view">
       <div class="wa-sec-bar">
         <div class="wa-sec-title" data-i="t_servers">سرورها</div>
-        <div class="wa-row" style="gap:5px; flex-wrap:wrap;">
-          <button type="button" class="wa-btn warn sm" id="wa-btn-clean-all" onclick="waCleanInstallAllServers()"><span class="wa-vi" aria-hidden="true" style="width:13px;height:13px;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg></span><span id="wa-lbl-clean-all">کلین اینستال همه</span></button>
+        <div class="wa-row" style="gap:5px; flex-wrap:wrap; position:relative;">
           <button type="button" class="wa-btn sm" onclick="waProbeAllServers()"><span class="wa-vi" aria-hidden="true" style="width:13px;height:13px;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg></span><span data-i="btn_probe">بررسی همه</span></button>
           <button type="button" class="wa-btn pri sm" onclick="waOpenServerModal()">+ <span data-i="add_srv">افزودن سرور</span></button>
+          <button type="button" class="wa-btn sm" id="wa-srv-more-btn" aria-label="More" onclick="event.stopPropagation(); $('wa-srv-more-pop').classList.toggle('hidden')" style="padding:5px 8px;"><span class="wa-vi" aria-hidden="true" style="width:14px;height:14px;"><svg viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg></span></button>
+          <div id="wa-srv-more-pop" class="hidden" style="position:absolute; top:100%; inset-inline-end:0; margin-top:6px; z-index:40; min-width:225px; background:var(--surface); border:1px solid var(--border); border-radius:12px; padding:6px; box-shadow:0 12px 32px rgba(0,0,0,.35);">
+            <button type="button" class="wa-btn warn sm" id="wa-btn-clean-all" style="width:100%; justify-content:flex-start;" onclick="$('wa-srv-more-pop').classList.add('hidden'); waCleanInstallAllServers()"><span class="wa-vi" aria-hidden="true" style="width:13px;height:13px;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg></span><span data-i="btn_clean_reset_all">نصب همه و ریست به بیسیک</span></button>
+          </div>
         </div>
       </div>
       <div id="wa-fleet-box" class="wa-prog-card hidden" style="margin-bottom:8px;">
@@ -1202,8 +1205,8 @@ body.light .wa-err-box { color: #be123c; background: rgba(225, 29, 72, 0.1); }
           <span id="wa-fleet-msg" style="color:var(--accent); font-weight:700; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">...</span>
           <div class="wa-row" style="gap:4px; flex-shrink:0;">
             <b class="mono" id="wa-fleet-pct">0%</b>
-            <button type="button" class="wa-btn warn sm" id="wa-fleet-pause" style="padding:3px 7px; font-size:.66rem;" onclick="waTogglePauseFleetClean()">توقف موقت</button>
-            <button type="button" class="wa-btn bad sm" id="wa-fleet-cancel" style="padding:3px 7px; font-size:.66rem;" onclick="waCancelFleetClean()">لغو</button>
+            <button type="button" class="wa-btn warn sm" id="wa-fleet-pause" style="padding:3px 7px; font-size:.66rem;" onclick="waTogglePauseFleetClean()" data-i="btn_pause">توقف موقت</button>
+            <button type="button" class="wa-btn bad sm" id="wa-fleet-cancel" style="padding:3px 7px; font-size:.66rem;" onclick="waCancelFleetClean()" data-i="btn_cancel">لغو</button>
           </div>
         </div>
         <div class="wa-bar-track"><div class="wa-bar-fill" id="wa-fleet-bar" style="width:0%"></div></div>
@@ -1226,7 +1229,7 @@ body.light .wa-err-box { color: #be123c; background: rgba(225, 29, 72, 0.1); }
       <div id="mt-conf-banner" class="wa-smart-box hidden" style="border-color:color-mix(in srgb,var(--yellow) 55%,var(--border)); background:color-mix(in srgb,var(--yellow) 10%,var(--bg2));">
         <div class="wa-between" style="gap:8px; flex-wrap:wrap;">
           <span id="mt-conf-lbl" class="wa-row" style="gap:5px; font-size:.78rem; font-weight:700; color:var(--yellow);"><span class="wa-vi" aria-hidden="true" style="width:14px;height:14px;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg></span><span>60s</span></span>
-          <button type="button" id="mt-conf-btn" class="wa-btn ok sm" onclick="waConfirmTunnelEdit()"><span class="wa-vi" aria-hidden="true" style="width:14px;height:14px;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg></span><span>تایید تغییرات</span></button>
+          <button type="button" id="mt-conf-btn" class="wa-btn ok sm" onclick="waConfirmTunnelEdit()"><span class="wa-vi" aria-hidden="true" style="width:14px;height:14px;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg></span><span data-i="btn_conf_chg">تایید تغییرات</span></button>
         </div>
       </div>
       <div id="tun-list"></div>
@@ -1254,9 +1257,9 @@ body.light .wa-err-box { color: #be123c; background: rgba(225, 29, 72, 0.1); }
           <div class="wa-field"><label data-i="tun_name">نام تانل</label><input id="wsm-name" class="wa-inp" placeholder="Auto (e.g. Smart-DE)"></div>
           <div class="wa-field"><label data-i="smt_cnt">تعداد موتورهای تست</label>
             <select id="wsm-cnt" class="wa-sel">
-              <option value="3">3 (سریع)</option>
-              <option value="5" selected>5 (پیشنهادی)</option>
-              <option value="8">8 (کامل)</option>
+              <option value="3" data-i="opt_fast3">3 (سریع)</option>
+              <option value="5" selected data-i="opt_rec5">5 (پیشنهادی)</option>
+              <option value="8" data-i="opt_full8">8 (کامل)</option>
             </select>
           </div>
         </div>
@@ -1274,8 +1277,8 @@ body.light .wa-err-box { color: #be123c; background: rgba(225, 29, 72, 0.1); }
           <summary style="font-size:.76rem; font-weight:700; cursor:pointer;" data-i="smt_pick_cands">انتخاب دستی موتورها و پروتکل‌ها (اختیاری — پیش‌فرض: همه موتورهای نصب‌شده)</summary>
           <div style="margin-top:8px;">
             <div class="wa-chips" style="margin-bottom:7px;">
-              <button type="button" class="wa-chip active" id="wsm-m-auto" onclick="waSetSmartPickMode('auto')">خودکار (همه موتورها)</button>
-              <button type="button" class="wa-chip" id="wsm-m-man" onclick="waSetSmartPickMode('manual')">انتخاب دستی</button>
+              <button type="button" class="wa-chip active" id="wsm-m-auto" onclick="waSetSmartPickMode('auto')" data-i="smt_auto_all">خودکار (همه موتورها)</button>
+              <button type="button" class="wa-chip" id="wsm-m-man" onclick="waSetSmartPickMode('manual')" data-i="smt_manual_pick">انتخاب دستی</button>
             </div>
             <div id="wsm-man-grid" class="hidden" style="display:grid; grid-template-columns:1fr 1fr; gap:5px; font-size:.73rem;">
               <label class="wa-check-row" style="padding:5px 7px; margin:0;"><span>WatTunnel TCP</span><input type="checkbox" class="wsm-mc" data-eng="wattun" data-tr="tcp" data-ipm="auto" data-lbl="WatTunnel TCP Pool" checked></label>
@@ -1368,15 +1371,15 @@ body.light .wa-err-box { color: #be123c; background: rgba(225, 29, 72, 0.1); }
           </summary>
           <div style="margin-top:8px;">
             <div class="wa-chips" style="margin-bottom:8px;">
-              <button type="button" class="wa-chip active" onclick="waBenchPreset('recommended', this)">پیشنهادی</button>
-              <button type="button" class="wa-chip" onclick="waBenchPreset('reverse', this)">فقط ریورس</button>
+              <button type="button" class="wa-chip active" onclick="waBenchPreset('recommended', this)" data-i="bp_rec">پیشنهادی</button>
+              <button type="button" class="wa-chip" onclick="waBenchPreset('reverse', this)" data-i="bp_rev">فقط ریورس</button>
               <button type="button" class="wa-chip" onclick="waBenchPreset('mpulse', this)">MPulse</button>
-              <button type="button" class="wa-chip" onclick="waBenchPreset('antidpi', this)">ضد-DPI</button>
-              <button type="button" class="wa-chip" onclick="waBenchPreset('all', this)">همه</button>
-              <button type="button" class="wa-chip" onclick="waBenchPreset('none', this)">پاک</button>
+              <button type="button" class="wa-chip" onclick="waBenchPreset('antidpi', this)" data-i="bp_dpi">ضد-DPI</button>
+              <button type="button" class="wa-chip" onclick="waBenchPreset('all', this)" data-i="f_all">همه</button>
+              <button type="button" class="wa-chip" onclick="waBenchPreset('none', this)" data-i="btn_clear">پاک</button>
             </div>
             <label class="wa-check-row" style="margin-bottom:8px; padding:6px 9px;">
-              <span style="font-size:.75rem; font-weight:700;">افزودن تست IPv6 (+ IPv6) برای پروتکل‌های انتخابی</span>
+              <span style="font-size:.75rem; font-weight:700;" data-i="bn_add_v6">افزودن تست IPv6 (+ IPv6) برای پروتکل‌های انتخابی</span>
               <input type="checkbox" id="wb-add-v6" onchange="waUpdateBenchSelCount()">
             </label>
             <div style="font-size:.7rem; font-weight:800; color:var(--accent); margin:6px 0 4px;">WatTunnel v4.7 (Multi-Conn · Anti-DPI)</div>
@@ -1444,7 +1447,7 @@ body.light .wa-err-box { color: #be123c; background: rgba(225, 29, 72, 0.1); }
           </div>
           <div class="wa-bar-track"><div class="wa-bar-fill" id="wb-bar" style="width:0%"></div></div>
           <details class="wa-adv" style="margin-top:8px;">
-            <summary style="font-size:.71rem; color:var(--muted); cursor:pointer;">لاگ زنده بنچمارک</summary>
+            <summary style="font-size:.71rem; color:var(--muted); cursor:pointer;" data-i="bn_live_log">لاگ زنده بنچمارک</summary>
             <pre id="wb-logs" class="mono" style="margin:6px 0 0; max-height:150px; overflow:auto; font-size:.66rem; padding:7px; border-radius:8px; background:var(--bg2); color:var(--muted); white-space:pre-wrap; direction:ltr;"></pre>
           </details>
         </div>
@@ -1480,7 +1483,7 @@ body.light .wa-err-box { color: #be123c; background: rgba(225, 29, 72, 0.1); }
       </div>
       <div class="wa-card" id="mon-bot-bar" onclick="waOpenMonNotifySettings()" style="padding:9px 12px; margin-bottom:10px; cursor:pointer;">
         <div class="wa-between" style="gap:8px;">
-          <span class="wa-row" style="gap:7px; font-size:.77rem; font-weight:700;"><span class="wa-vi" aria-hidden="true" style="width:13px;height:13px;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg></span><span id="mon-bot-bar-lbl">تنظیمات بات نوتیفیکیشن مانیتور</span></span>
+          <span class="wa-row" style="gap:7px; font-size:.77rem; font-weight:700;"><span class="wa-vi" aria-hidden="true" style="width:13px;height:13px;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg></span><span id="mon-bot-bar-lbl" data-i="mon_bot_bar">تنظیمات بات نوتیفیکیشن مانیتور</span></span>
           <span class="wa-pill mono" id="mon-bot-bar-pill" style="font-size:.66rem;">---</span>
         </div>
       </div>
@@ -1512,7 +1515,7 @@ body.light .wa-err-box { color: #be123c; background: rgba(225, 29, 72, 0.1); }
           </div>
           <div class="mono" style="font-size:.74rem; color:var(--muted); margin-bottom:10px;" id="wob-act-addr">127.0.0.1:10808</div>
           <div class="wa-row">
-            <button type="button" class="wa-btn pri sm" onclick="waObSave(true)">▶ <span data-i="ob_start_save">اجرا و ذخیره</span></button>
+            <button type="button" class="wa-btn pri sm" onclick="waObSave(true)"><span class="wa-vi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="6 4 20 12 6 20 6 4"/></svg></span> <span data-i="ob_start_save">اجرا و ذخیره</span></button>
             <button type="button" class="wa-btn bad sm" onclick="waObStop()">■ <span data-i="btn_stop">توقف</span></button>
             <button type="button" class="wa-btn warn sm" onclick="waObTest()"><span class="wa-vi" aria-hidden="true" style="width:14px;height:14px;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg></span><span data-i="btn_test">تست</span></button>
             <button type="button" class="wa-btn sm" onclick="waObLogs()" data-i="btn_logs">لاگ‌ها</button>
@@ -1705,10 +1708,10 @@ body.light .wa-err-box { color: #be123c; background: rgba(225, 29, 72, 0.1); }
             <div class="wa-field"><label data-i="tg_auto_bak">بکاپ خودکار</label>
               <select id="wtg-abak" class="wa-sel">
                 <option value="0" data-i="tg_off">خاموش</option>
-                <option value="6">هر ۶ ساعت (6h)</option>
-                <option value="12">هر ۱۲ ساعت (12h)</option>
-                <option value="24">هر ۲۴ ساعت (24h)</option>
-                <option value="48">هر ۴۸ ساعت (48h)</option>
+                <option value="6" data-i="h6">هر ۶ ساعت (6h)</option>
+                <option value="12" data-i="h12">هر ۱۲ ساعت (12h)</option>
+                <option value="24" data-i="h24">هر ۲۴ ساعت (24h)</option>
+                <option value="48" data-i="h48">هر ۴۸ ساعت (48h)</option>
               </select>
             </div>
             <div style="display:flex; flex-direction:column; justify-content:center;">
@@ -1717,15 +1720,15 @@ body.light .wa-err-box { color: #be123c; background: rgba(225, 29, 72, 0.1); }
             </div>
           </div>
           <div class="wa-grid2">
-            <div class="wa-field"><label>زبان ربات / Bot Language</label>
+            <div class="wa-field"><label data-i="tg_bot_lang">زبان ربات</label>
               <select id="wtg-lang" class="wa-sel">
                 <option value="fa">فارسی (FA)</option>
                 <option value="en">English (EN)</option>
               </select>
             </div>
             <div style="display:flex; flex-direction:column; justify-content:center;">
-              <label class="wa-check-row"><span>ناوبری تک‌پیامی</span><input type="checkbox" id="wtg-smsg" checked></label>
-              <label class="wa-check-row"><span>هشدار انقضای دامنه</span><input type="checkbox" id="wtg-adom" checked></label>
+              <label class="wa-check-row"><span data-i="tg_smsg">ناوبری تک‌پیامی</span><input type="checkbox" id="wtg-smsg" checked></label>
+              <label class="wa-check-row"><span data-i="tg_adom">هشدار انقضای دامنه</span><input type="checkbox" id="wtg-adom" checked></label>
             </div>
           </div>
           <label class="wa-check-row"><span data-i="tg_bak_upd">بکاپ قبل از آپدیت پنل</span><input type="checkbox" id="wtg-bupd"></label>
@@ -1836,49 +1839,49 @@ body.light .wa-err-box { color: #be123c; background: rgba(225, 29, 72, 0.1); }
       <div id="wset-pane-eng" class="hidden">
         <div class="wa-card">
           <div class="wa-between" style="margin-bottom:8px;">
-            <strong style="font-size:.86rem;">باندل استاتیک مستر (Master Cache)</strong>
+            <strong style="font-size:.86rem;" data-i="eng_mcache">باندل استاتیک مستر (Master Cache)</strong>
             <span class="wa-pill sky mono" id="weng-man-ver">---</span>
           </div>
-          <div id="weng-man-list" class="mono" style="font-size:.71rem; color:var(--muted); margin-bottom:10px;">در حال دریافت اطلاعات باندل...</div>
+          <div id="weng-man-list" class="mono" style="font-size:.71rem; color:var(--muted); margin-bottom:10px;" data-i="eng_loading">در حال دریافت اطلاعات باندل...</div>
           <div class="wa-row">
             <button type="button" class="wa-btn pri sm" id="weng-sync-btn" onclick="waSyncMasterBundle()">
               <span class="wa-vi" aria-hidden="true" style="width:13px;height:13px;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg></span>
-              <span>همگام‌سازی باندل روی مستر</span>
+              <span data-i="eng_sync_m">همگام‌سازی باندل روی مستر</span>
             </button>
             <button type="button" class="wa-btn sm" onclick="waLoadEnginesTab()">
               <span class="wa-vi" aria-hidden="true" style="width:13px;height:13px;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg></span>
-              <span>بررسی مجدد</span>
+              <span data-i="eng_recheck">بررسی مجدد</span>
             </button>
           </div>
         </div>
         <div class="wa-card">
           <div class="wa-between" style="margin-bottom:8px;">
-            <strong style="font-size:.86rem;">نصب موتورها روی سرور</strong>
+            <strong style="font-size:.86rem;" data-i="eng_srv_t">نصب موتورها روی سرور</strong>
             <span class="wa-pill mono" id="weng-srv-os">---</span>
           </div>
           <div class="wa-grid2" style="margin-bottom:8px;">
             <div class="wa-field" style="margin-bottom:0;">
-              <label>سرور مقصد</label>
+              <label data-i="eng_target">سرور مقصد</label>
               <select id="weng-srv" class="wa-sel" onchange="waProbeServerEngines()"></select>
             </div>
             <div class="wa-field" style="margin-bottom:0;">
-              <label>منبع نصب</label>
+              <label data-i="eng_src">منبع نصب</label>
               <select id="weng-src" class="wa-sel">
-                <option value="auto" selected>خودکار (Auto)</option>
-                <option value="mirror">میرور ایران (ParsPack)</option>
-                <option value="master">کش سرور مستر</option>
-                <option value="github">گیت‌هاب (GitHub)</option>
+                <option value="auto" selected data-i="src_auto">خودکار (Auto)</option>
+                <option value="mirror" data-i="src_mir">میرور ایران (ParsPack)</option>
+                <option value="master" data-i="src_mas">کش سرور مستر</option>
+                <option value="github" data-i="src_gh">گیت‌هاب (GitHub)</option>
               </select>
             </div>
           </div>
           <div class="wa-row" style="margin-bottom:10px;">
             <button type="button" class="wa-btn pri" style="flex:1;" id="weng-inst-all" onclick="waRunServerLiveSetup('bundle')">
               <span class="wa-vi" aria-hidden="true" style="width:14px;height:14px;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg></span>
-              <span>نصب / آپدیت کامل باندل و موتورها</span>
+              <span data-i="eng_inst_all">نصب / آپدیت کامل باندل و موتورها</span>
             </button>
             <button type="button" class="wa-btn sm" onclick="waProbeServerEngines()">
               <span class="wa-vi" aria-hidden="true" style="width:13px;height:13px;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg></span>
-              <span>اسکن</span>
+              <span data-i="eng_scan">اسکن</span>
             </button>
           </div>
           <div id="weng-live-box" class="hidden" style="margin-bottom:10px; padding:8px 10px; border-radius:10px; background:var(--bg2); border:1px solid var(--border);">
@@ -1889,7 +1892,7 @@ body.light .wa-err-box { color: #be123c; background: rgba(225, 29, 72, 0.1); }
             <div class="wa-bar-track"><div class="wa-bar-fill" id="weng-live-bar" style="width:0%"></div></div>
             <div id="weng-live-items" style="margin-top:6px; font-size:.71rem;"></div>
           </div>
-          <div id="weng-list" style="font-size:.75rem; color:var(--muted);">یک سرور انتخاب کنید تا وضعیت موتورها بررسی شود.</div>
+          <div id="weng-list" style="font-size:.75rem; color:var(--muted);" data-i="eng_pick_hint">یک سرور انتخاب کنید تا وضعیت موتورها بررسی شود.</div>
         </div>
       </div>
       <div id="wset-pane-upd" class="hidden">
@@ -1946,8 +1949,8 @@ body.light .wa-err-box { color: #be123c; background: rgba(225, 29, 72, 0.1); }
         <div class="wa-grid2">
           <div class="wa-field"><label data-i="rbac_role">سطح دسترسی</label>
             <select id="wvw-role" class="wa-sel">
-              <option value="viewer">Viewer (فقط مشاهده)</option>
-              <option value="operator">Operator (عملیات مجاز)</option>
+              <option value="viewer" data-i="role_viewer">Viewer (فقط مشاهده)</option>
+              <option value="operator" data-i="role_op">Operator (عملیات مجاز)</option>
             </select>
           </div>
           <div class="wa-field"><label data-i="login_user">نام کاربری</label><input id="wvw-user" class="wa-inp mono" placeholder="viewer"></div>
@@ -2083,7 +2086,7 @@ body.light .wa-err-box { color: #be123c; background: rgba(225, 29, 72, 0.1); }
       <div style="min-width:0;">
         <strong class="wa-row" style="gap:6px; font-size:.9rem;">
           <span class="wa-vi" aria-hidden="true" style="width:15px;height:15px;color:var(--accent);"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><polyline points="3.27 6.96 12 12.01 20.73 6.96"/><line x1="12" y1="22.08" x2="12" y2="12"/></svg></span>
-          <span id="mss-title">نصب موتورها و ستاپ سرور</span>
+          <span id="mss-title" data-i="mss_title">نصب موتورها و ستاپ سرور</span>
         </strong>
         <div id="mss-meta" class="mono" style="font-size:.69rem; color:var(--muted); margin-top:2px;">---</div>
       </div>
@@ -2098,30 +2101,30 @@ body.light .wa-err-box { color: #be123c; background: rgba(225, 29, 72, 0.1); }
     </div>
     <input type="hidden" id="mss-id" value="0">
     <div class="wa-field" style="margin-bottom:8px;">
-      <label style="font-size:.73rem;">منبع دانلود</label>
+      <label style="font-size:.73rem;" data-i="mss_src">منبع دانلود</label>
       <select id="mss-src" class="wa-sel">
-        <option value="auto" selected>خودکار (Auto)</option>
-        <option value="mirror">میرور ایران (ParsPack)</option>
-        <option value="master">کش سرور مستر (Master Cache)</option>
-        <option value="github">گیت‌هاب (GitHub)</option>
+        <option value="auto" selected data-i="src_auto">خودکار (Auto)</option>
+        <option value="mirror" data-i="src_mir">میرور ایران (ParsPack)</option>
+        <option value="master" data-i="src_mas">کش سرور مستر</option>
+        <option value="github" data-i="src_gh">گیت‌هاب (GitHub)</option>
       </select>
     </div>
     <div style="display:grid; grid-template-columns:1fr 1fr; gap:6px; margin-bottom:9px;">
       <button type="button" class="wa-btn pri sm" id="mss-btn-bundle" onclick="waRunSrvSetupLive('bundle')">
         <span class="wa-vi" aria-hidden="true" style="width:13px;height:13px;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg></span>
-        <span>نصب / آپدیت باندل</span>
+        <span data-i="mss_bundle">نصب / آپدیت باندل</span>
       </button>
       <button type="button" class="wa-btn warn sm" id="mss-btn-fresh" onclick="waRunSrvSetupLive('fresh')">
         <span class="wa-vi" aria-hidden="true" style="width:13px;height:13px;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg></span>
-        <span>نصب مجدد از صفر</span>
+        <span data-i="mss_fresh">نصب مجدد از صفر</span>
       </button>
       <button type="button" class="wa-btn sm" id="mss-btn-kern" onclick="waRunSrvSetupSimple('kernel')">
         <span class="wa-vi" aria-hidden="true" style="width:13px;height:13px;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/></svg></span>
-        <span>ماژول‌های کرنل</span>
+        <span data-i="mss_kernel">ماژول‌های کرنل</span>
       </button>
       <button type="button" class="wa-btn bad sm" id="mss-btn-clean" onclick="waCleanSrvCores()">
         <span class="wa-vi" aria-hidden="true" style="width:13px;height:13px;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/></svg></span>
-        <span>حذف هسته‌ها</span>
+        <span data-i="mss_uninst">حذف هسته‌ها</span>
       </button>
     </div>
     <div id="mss-live" class="hidden" style="margin-bottom:9px; padding:8px 10px; border-radius:10px; background:var(--bg2); border:1px solid var(--border);">
@@ -2129,14 +2132,14 @@ body.light .wa-err-box { color: #be123c; background: rgba(225, 29, 72, 0.1); }
         <span id="mss-live-msg" style="color:var(--accent); font-weight:700; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">...</span>
         <div class="wa-row" style="gap:4px; flex-shrink:0;">
           <b class="mono" id="mss-live-pct">0%</b>
-          <button type="button" class="wa-btn warn sm" id="mss-live-pause" style="padding:2px 7px; font-size:.65rem; display:none;" onclick="waControlSrvSetupLive('toggle_pause')">توقف موقت</button>
-          <button type="button" class="wa-btn bad sm" id="mss-live-cancel" style="padding:2px 7px; font-size:.65rem; display:none;" onclick="waControlSrvSetupLive('cancel')">لغو</button>
+          <button type="button" class="wa-btn warn sm" id="mss-live-pause" style="padding:2px 7px; font-size:.65rem; display:none;" onclick="waControlSrvSetupLive('toggle_pause')" data-i="btn_pause">توقف موقت</button>
+          <button type="button" class="wa-btn bad sm" id="mss-live-cancel" style="padding:2px 7px; font-size:.65rem; display:none;" onclick="waControlSrvSetupLive('cancel')" data-i="btn_cancel">لغو</button>
         </div>
       </div>
       <div class="wa-bar-track"><div class="wa-bar-fill" id="mss-live-bar" style="width:0%"></div></div>
       <div id="mss-live-items" style="margin-top:6px; font-size:.7rem;"></div>
     </div>
-    <div id="mss-list" style="max-height:46vh; overflow-y:auto; font-size:.75rem; color:var(--muted);">در حال اسکن سرور...</div>
+    <div id="mss-list" style="max-height:46vh; overflow-y:auto; font-size:.75rem; color:var(--muted);" data-i="mss_scanning">در حال اسکن سرور...</div>
   </div>
 </div>
 
@@ -2178,9 +2181,9 @@ body.light .wa-err-box { color: #be123c; background: rgba(225, 29, 72, 0.1); }
       </div>
       <div class="wa-field hidden" id="mt-smt-cnt-wrap"><label data-i="smt_cnt">تعداد موتورهای تست</label>
         <select id="mt-smt-cnt" class="wa-sel">
-          <option value="3">3 (سریع)</option>
-          <option value="5" selected>5 (پیشنهادی)</option>
-          <option value="8">8 (کامل)</option>
+          <option value="3" data-i="opt_fast3">3 (سریع)</option>
+          <option value="5" selected data-i="opt_rec5">5 (پیشنهادی)</option>
+          <option value="8" data-i="opt_full8">8 (کامل)</option>
         </select>
       </div>
     </div>
@@ -2221,7 +2224,7 @@ body.light .wa-err-box { color: #be123c; background: rgba(225, 29, 72, 0.1); }
 
     <!-- 5. Collapsible Advanced Options (closed by default so modal stays ultra-clean!) -->
     <details class="wa-adv-details" id="mt-adv-details">
-      <summary><span class="wa-row" style="gap:6px;"><span class="wa-vi" aria-hidden="true" style="width:14px;height:14px;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/></svg></span><span id="mt-adv-sum">تنظیمات پیشرفته (اختیاری)</span></span><span>▾</span></summary>
+      <summary><span class="wa-row" style="gap:6px;"><span class="wa-vi" aria-hidden="true" style="width:14px;height:14px;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/></svg></span><span id="mt-adv-sum" data-i="mt_adv_sum">تنظیمات پیشرفته (اختیاری)</span></span><span>▾</span></summary>
       <div class="wa-adv-body">
         <div class="wa-grid2" id="mt-adv-row">
           <div class="wa-field"><label data-i="tun_ipmode">حالت IP</label>
@@ -2265,7 +2268,7 @@ body.light .wa-err-box { color: #be123c; background: rgba(225, 29, 72, 0.1); }
             <div class="wa-field"><label id="mt-vip-lbl">Virtual IPs</label><input id="mt-viptargets" class="wa-inp mono" placeholder="10.10.20.2"></div>
           </div>
           <label class="wa-check-row">
-            <span id="mt-cc-lbl">تایید ۶۰ ثانیه‌ای (بازگشت خودکار)</span>
+            <span id="mt-cc-lbl" data-i="mt_cc_lbl">تایید ۶۰ ثانیه‌ای (بازگشت خودکار)</span>
             <input type="checkbox" id="mt-commit-conf">
           </label>
         </div>
@@ -2610,7 +2613,26 @@ const I18N = {
     btn_activate: 'ثبت', btn_sync_lic: 'همگام‌سازی لایسنس', btn_chk_upd: 'بررسی نسخه جدید', btn_inst_upd: 'نصب آپدیت',
     btn_save_name: 'ذخیره نام', btn_upd_pass: 'بروزرسانی رمز', btn_ref_cache: 'بروزرسانی کش',
     btn_save_srv: 'ذخیره سرور', btn_deploy_tun: 'ساخت و اجرا', btn_save_mon: 'ذخیره مانیتور',
-    f_all: 'همه', f_iran: '🇮🇷 ایران', f_for: 'خارج',
+    f_all: 'همه', f_iran: 'ایران', f_for: 'خارج',
+    btn_clean_reset_all: 'نصب همه و ریست به بیسیک', btn_pause: 'توقف موقت', btn_cancel: 'لغو',
+    opt_fast3: '3 (سریع)', opt_rec5: '5 (پیشنهادی)', opt_full8: '8 (کامل)',
+    smt_auto_all: 'خودکار (همه موتورها)', smt_manual_pick: 'انتخاب دستی',
+    bp_rec: 'پیشنهادی', bp_rev: 'فقط ریورس', bp_dpi: 'ضد-DPI',
+    bn_add_v6: 'افزودن تست IPv6 (+ IPv6) برای پروتکل‌های انتخابی', bn_live_log: 'لاگ زنده بنچمارک',
+    h6: 'هر ۶ ساعت (6h)', h12: 'هر ۱۲ ساعت (12h)', h24: 'هر ۲۴ ساعت (24h)', h48: 'هر ۴۸ ساعت (48h)',
+    tg_bot_lang: 'زبان ربات', tg_smsg: 'ناوبری تک‌پیامی', tg_adom: 'هشدار انقضای دامنه',
+    eng_mcache: 'باندل استاتیک مستر (Master Cache)', eng_loading: 'در حال دریافت اطلاعات باندل...',
+    eng_sync_m: 'همگام‌سازی باندل روی مستر', eng_recheck: 'بررسی مجدد',
+    eng_srv_t: 'نصب موتورها روی سرور', eng_target: 'سرور مقصد', eng_src: 'منبع نصب',
+    src_auto: 'خودکار (Auto)', src_mir: 'میرور ایران (ParsPack)', src_mas: 'کش سرور مستر', src_gh: 'گیت‌هاب (GitHub)',
+    eng_inst_all: 'نصب / آپدیت کامل باندل و موتورها', eng_scan: 'اسکن',
+    eng_pick_hint: 'یک سرور انتخاب کنید تا وضعیت موتورها بررسی شود.',
+    role_viewer: 'Viewer (فقط مشاهده)', role_op: 'Operator (عملیات مجاز)',
+    mss_title: 'نصب موتورها و ستاپ سرور', mss_src: 'منبع دانلود',
+    mss_bundle: 'نصب / آپدیت باندل', mss_fresh: 'نصب مجدد از صفر',
+    mss_kernel: 'ماژول‌های کرنل', mss_uninst: 'حذف هسته‌ها', mss_scanning: 'در حال اسکن سرور...',
+    mt_cc_lbl: 'تایید ۶۰ ثانیه‌ای (بازگشت خودکار)',
+    btn_conf_chg: 'تایید تغییرات', mon_bot_bar: 'تنظیمات بات نوتیفیکیشن مانیتور', mt_adv_sum: 'تنظیمات پیشرفته (اختیاری)',
     lbl_iran_srv: 'سرور مبدا (ایران)', lbl_for_srv: 'سرور مقصد (خارج)',
     bn_profile: 'اولویت تست', bn_bal: 'متعادل (سرعت + پینگ)', bn_spd: 'حداکثر سرعت (Throughput)', bn_png: 'کمترین پینگ و جیتر',
     bn_cport: 'پورت کنترل آزمایشی', bn_start: 'شروع بنچمارک', bn_results: 'نتایج و رتبه‌بندی موتورها', bn_history: 'تاریخچه بنچمارک‌ها',
@@ -2684,7 +2706,26 @@ const I18N = {
     btn_activate: 'Activate', btn_sync_lic: 'Sync License', btn_chk_upd: 'Check for Updates', btn_inst_upd: 'Install Update',
     btn_save_name: 'Save Name', btn_upd_pass: 'Update Password', btn_ref_cache: 'Refresh Cache',
     btn_save_srv: 'Save Server', btn_deploy_tun: 'Deploy Tunnel', btn_save_mon: 'Save Monitor',
-    f_all: 'All', f_iran: '🇮🇷 Iran', f_for: 'Foreign',
+    f_all: 'All', f_iran: 'Iran', f_for: 'Foreign',
+    btn_clean_reset_all: 'Clean Install & Reset (Basic)', btn_pause: 'Pause', btn_cancel: 'Cancel',
+    opt_fast3: '3 (Fast)', opt_rec5: '5 (Recommended)', opt_full8: '8 (Full)',
+    smt_auto_all: 'Auto (All Engines)', smt_manual_pick: 'Manual Pick',
+    bp_rec: 'Recommended', bp_rev: 'Reverse Only', bp_dpi: 'Anti-DPI',
+    bn_add_v6: 'Include IPv6 (+ IPv6) test for selected protocols', bn_live_log: 'Live Benchmark Log',
+    h6: 'Every 6 hours', h12: 'Every 12 hours', h24: 'Every 24 hours', h48: 'Every 48 hours',
+    tg_bot_lang: 'Bot Language', tg_smsg: 'Single-Message Navigation', tg_adom: 'Domain Expiry Alert',
+    eng_mcache: 'Master Static Bundle (Cache)', eng_loading: 'Loading bundle manifest...',
+    eng_sync_m: 'Sync Bundle on Master', eng_recheck: 'Recheck',
+    eng_srv_t: 'Install Engines on Server', eng_target: 'Target Server', eng_src: 'Install Source',
+    src_auto: 'Auto', src_mir: 'Iran Mirror (ParsPack)', src_mas: 'Master Cache', src_gh: 'GitHub',
+    eng_inst_all: 'Install / Update Full Bundle & Engines', eng_scan: 'Scan',
+    eng_pick_hint: 'Select a server to inspect installed engines.',
+    role_viewer: 'Viewer (Read-Only)', role_op: 'Operator (Allowed Ops)',
+    mss_title: 'Server Engines & Setup', mss_src: 'Download Source',
+    mss_bundle: 'Install / Update Bundle', mss_fresh: 'Clean Reinstall',
+    mss_kernel: 'Kernel Modules', mss_uninst: 'Remove Cores', mss_scanning: 'Scanning server...',
+    mt_cc_lbl: '60s Commit-Confirmed (Auto-Rollback)',
+    btn_conf_chg: 'Confirm Changes', mon_bot_bar: 'Monitor Notification Bot Settings', mt_adv_sum: 'Advanced Settings (Optional)',
     lbl_iran_srv: 'Source Server (Iran)', lbl_for_srv: 'Target Server (Foreign)',
     bn_profile: 'Test Profile', bn_bal: 'Balanced (Speed + Ping)', bn_spd: 'Max Throughput (Speed)', bn_png: 'Lowest Latency & Jitter',
     bn_cport: 'Test Control Port', bn_start: 'Start Benchmark', bn_results: 'Engine Ranking & Results', bn_history: 'Benchmark History',
@@ -3689,68 +3730,85 @@ async function waControlSrvSetupLive(mode) {
     }
   }
 }
-let _waFleetRunning = false, _waFleetStop = false, _waFleetPaused = false, _waFleetCurSid = 0;
+let _waFleetRunning = false, _waFleetStop = false, _waFleetPaused = false, _waFleetActiveSids = new Set();
+document.addEventListener('click', () => { if ($('wa-srv-more-pop')) $('wa-srv-more-pop').classList.add('hidden'); });
 async function waTogglePauseFleetClean() {
   if (!_waFleetRunning) return;
   _waFleetPaused = !_waFleetPaused;
   const act = _waFleetPaused ? 'pause' : 'resume';
   if ($('wa-fleet-pause')) $('wa-fleet-pause').textContent = _waFleetPaused ? (lang === 'fa' ? 'ادامه' : 'Resume') : (lang === 'fa' ? 'توقف موقت' : 'Pause');
-  if (_waFleetCurSid > 0) await api(`api/servers/${_waFleetCurSid}/setup/live/control`, 'POST', { action: act }, 15000).catch(() => null);
+  await Promise.all(Array.from(_waFleetActiveSids).map(sid => api(`api/servers/${sid}/setup/live/control`, 'POST', { action: act }, 15000).catch(() => null)));
 }
 async function waCancelFleetClean() {
   _waFleetStop = true;
   _waFleetPaused = false;
-  if (_waFleetCurSid > 0) await api(`api/servers/${_waFleetCurSid}/setup/live/control`, 'POST', { action: 'cancel' }, 15000).catch(() => null);
+  await Promise.all(Array.from(_waFleetActiveSids).map(sid => api(`api/servers/${sid}/setup/live/control`, 'POST', { action: 'cancel' }, 15000).catch(() => null)));
   if ($('wa-fleet-msg')) $('wa-fleet-msg').textContent = lang === 'fa' ? 'توسط کاربر لغو شد' : 'Canceled by user';
 }
 async function waCleanInstallAllServers() {
   if (_waFleetRunning) return;
-  const list = (SERVERS || []).slice();
+  const list = (SERVERS || []).slice().sort((a, b) =>
+    String((a && a.name) || '').localeCompare(String((b && b.name) || ''), undefined, { numeric: true, sensitivity: 'base' })
+  );
   if (!list.length) { toast(lang === 'fa' ? 'سروری ثبت نشده است' : 'No servers found', true); return; }
   const q = lang === 'fa'
-    ? `موتورهای قبلی روی همه ${list.length} سرور پاک و آخرین نسخه مجدداً نصب شوند؟`
-    : `Clean-install latest engines on all ${list.length} servers?`;
+    ? `همه ${list.length} سرور (به ترتیب نام، ۳ تا ۳ تا) به حالت بیسیک ریست شده و آخرین نسخه موتورها پاک و مجدد نصب شوند؟`
+    : `Reset all ${list.length} servers to basic & clean-install latest engines (sorted by name, 3 at a time)?`;
   if (!confirm(q)) return;
-  _waFleetRunning = true; _waFleetStop = false; _waFleetPaused = false;
+  _waFleetRunning = true; _waFleetStop = false; _waFleetPaused = false; _waFleetActiveSids.clear();
   const box = $('wa-fleet-box');
   if (box) box.classList.remove('hidden', 'is-ok', 'is-err');
   if ($('wa-btn-clean-all')) $('wa-btn-clean-all').disabled = true;
   if ($('wa-fleet-pause')) $('wa-fleet-pause').textContent = lang === 'fa' ? 'توقف موقت' : 'Pause';
-  let okCnt = 0, failCnt = 0;
-  for (let i = 0; i < list.length; i++) {
+  let okCnt = 0, failCnt = 0, doneCnt = 0;
+  for (let bi = 0; bi < list.length; bi += 3) {
     while (_waFleetPaused && !_waFleetStop) await new Promise(r => setTimeout(r, 400));
     if (_waFleetStop) break;
-    const s = list[i];
-    _waFleetCurSid = +s.id;
-    const basePct = Math.round((i / list.length) * 100);
-    if ($('wa-fleet-msg')) $('wa-fleet-msg').textContent = `${i + 1}/${list.length}: ${s.name}`;
-    if ($('wa-fleet-pct')) $('wa-fleet-pct').textContent = basePct + '%';
-    if ($('wa-fleet-bar')) $('wa-fleet-bar').style.width = basePct + '%';
-    const st0 = await api(`api/servers/${s.id}/setup/live`, 'POST', { action: 'fresh', source: 'auto', restart_tunnels: true }, 30000).catch(() => null);
-    if (!st0 || !st0.ok) { failCnt++; continue; }
-    let srvOk = false;
-    for (let p = 0; p < 300; p++) {
-      if (_waFleetStop) break;
-      await new Promise(r => setTimeout(r, 700));
-      const st = await api(`api/servers/${s.id}/setup/live`).catch(() => null);
-      if (!st || !st.ok || !st.job) continue;
-      const j = st.job;
-      const curPct = Math.round(((i + (j.percent || 0) / 100) / list.length) * 100);
-      if ($('wa-fleet-pct')) $('wa-fleet-pct').textContent = curPct + '%';
-      if ($('wa-fleet-bar')) $('wa-fleet-bar').style.width = curPct + '%';
-      if ($('wa-fleet-msg')) $('wa-fleet-msg').textContent = `${s.name}: ${(lang === 'fa' ? (j.stage_fa || j.stage) : (j.stage || j.stage_fa)) || '...'}`;
-      if (j.done || !j.running || j.canceled) { srvOk = !!j.ok; break; }
-    }
-    if (srvOk) okCnt++; else failCnt++;
+    const batch = list.slice(bi, bi + 3);
+    const bNames = batch.map(s => s.name).join(' · ');
+    if ($('wa-fleet-msg')) $('wa-fleet-msg').textContent = (lang === 'fa' ? `دسته ${Math.floor(bi / 3) + 1}: ` : `Batch ${Math.floor(bi / 3) + 1}: `) + bNames;
+    await Promise.all(batch.map(async (s) => {
+      _waFleetActiveSids.add(+s.id);
+      let srvOk = true;
+      try {
+        const rr = await api(`api/servers/${s.id}/tweak`, 'POST', { action: 'clean_reset' }, 30000).catch(() => null);
+        if (!rr || !rr.ok) srvOk = false;
+        while (_waFleetPaused && !_waFleetStop) await new Promise(r => setTimeout(r, 400));
+        if (!_waFleetStop) {
+          const st0 = await api(`api/servers/${s.id}/setup/live`, 'POST', { action: 'fresh', source: 'auto', restart_tunnels: true }, 30000).catch(() => null);
+          if (!st0 || !st0.ok) {
+            srvOk = false;
+          } else {
+            let instOk = false;
+            for (let p = 0; p < 300; p++) {
+              if (_waFleetStop) break;
+              await new Promise(r => setTimeout(r, 700));
+              const st = await api(`api/servers/${s.id}/setup/live`).catch(() => null);
+              if (!st || !st.ok || !st.job) continue;
+              const j = st.job;
+              if (j.done || !j.running || j.canceled) { instOk = !!j.ok; break; }
+            }
+            if (!instOk) srvOk = false;
+          }
+        }
+      } finally {
+        _waFleetActiveSids.delete(+s.id);
+        doneCnt++;
+        if (!_waFleetStop) { if (srvOk) okCnt++; else failCnt++; }
+        const curPct = Math.round((doneCnt / list.length) * 100);
+        if ($('wa-fleet-pct')) $('wa-fleet-pct').textContent = curPct + '%';
+        if ($('wa-fleet-bar')) $('wa-fleet-bar').style.width = curPct + '%';
+      }
+    }));
   }
-  _waFleetCurSid = 0; _waFleetRunning = false;
+  _waFleetActiveSids.clear(); _waFleetRunning = false;
   if ($('wa-btn-clean-all')) $('wa-btn-clean-all').disabled = false;
   if ($('wa-fleet-pct')) $('wa-fleet-pct').textContent = '100%';
   if ($('wa-fleet-bar')) $('wa-fleet-bar').style.width = '100%';
   if (box) box.classList.add(_waFleetStop || failCnt > 0 ? 'is-err' : 'is-ok');
   const fin = _waFleetStop
     ? (lang === 'fa' ? `لغو شد (${okCnt} سرور تکمیل شد)` : `Canceled (${okCnt} completed)`)
-    : (lang === 'fa' ? `کلین اینستال پایان یافت: ${okCnt} موفق، ${failCnt} ناموفق` : `Clean install done: ${okCnt} OK, ${failCnt} failed`);
+    : (lang === 'fa' ? `پایان: ${okCnt} موفق، ${failCnt} ناموفق` : `Done: ${okCnt} OK, ${failCnt} failed`);
   if ($('wa-fleet-msg')) $('wa-fleet-msg').textContent = fin;
   toast(fin, _waFleetStop || failCnt > 0);
   waLoadServers();
@@ -3832,7 +3890,7 @@ async function waServerBBR(id) {
   toast((r && (r.output || r.error)) || 'Done', !(r && r.ok));
 }
 async function waServerIranCheck(id) {
-  toast(lang === 'fa' ? '🇮🇷 در حال بررسی دسترسی از ایران...' : 'Checking reachability from Iran...');
+  toast(lang === 'fa' ? '[IR] در حال بررسی دسترسی از ایران...' : 'Checking reachability from Iran...');
   const r = await api('api/servers/' + id + '/iran-check', 'POST', {}, 30000);
   const rows = (r && r.results) || [];
   const txt = rows.length
@@ -5596,7 +5654,7 @@ async function waLoadDCServers() {
       </div>
       <div class="mono" style="font-size:.72rem; color:var(--muted); margin-bottom:8px;">${esc(s.ipv4 || '—')} · ${esc(s.region || '')} · ${esc(s.plan || '')}</div>
       <div class="wa-row" style="gap:5px;" data-prov="${esc(s.provider)}" data-sid="${esc(s.id)}" data-sname="${esc(s.name)}" data-ip="${esc(s.ipv4 || '')}" data-reg="${esc(s.region || '')}">
-        <button type="button" class="wa-btn sm ok" onclick="const d=this.parentElement.dataset; waDCAct(d.prov, d.sid, 'poweron')">▶ On</button>
+        <button type="button" class="wa-btn sm ok" onclick="const d=this.parentElement.dataset; waDCAct(d.prov, d.sid, 'poweron')"><span class="wa-vi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="6 4 20 12 6 20 6 4"/></svg></span> On</button>
         <button type="button" class="wa-btn sm warn" onclick="const d=this.parentElement.dataset; waDCAct(d.prov, d.sid, 'reboot')">↻ Reboot</button>
         <button type="button" class="wa-btn sm bad" onclick="const d=this.parentElement.dataset; waDCAct(d.prov, d.sid, 'poweroff')">■ Off</button>
         ${s.ipv4 ? `<button type="button" class="wa-btn sm pri" onclick="const d=this.parentElement.dataset; waDCImport(d.prov, d.sname, d.ip, d.reg)">+ ${lang === 'fa' ? 'افزودن به سرورها' : 'Import'}</button>` : ''}
@@ -5660,7 +5718,7 @@ function waFillTermServers() {
   const prev = sel.value || 'local';
   const mstLbl = lang === 'fa' ? 'سرور مستر (لوکال)' : 'Master Panel (Local)';
   const flAll = lang === 'fa' ? 'همه سرورها (Fleet Exec)' : 'All Servers (Fleet Exec)';
-  const flIr = lang === 'fa' ? '🇮🇷 همه سرورهای ایران (Fleet)' : '🇮🇷 All Iran Servers (Fleet)';
+  const flIr = lang === 'fa' ? '[IR] همه سرورهای ایران (Fleet)' : '[IR] All Iran Servers (Fleet)';
   const flFr = lang === 'fa' ? 'همه سرورهای خارج (Fleet)' : 'All Foreign Servers (Fleet)';
   sel.innerHTML = `<option value="local">${mstLbl}</option>` +
     `<option value="fleet:all">${flAll}</option>` +

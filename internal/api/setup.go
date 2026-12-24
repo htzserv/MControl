@@ -636,9 +636,9 @@ func (h *Handler) handleServerRebuildRecover(w http.ResponseWriter, r *http.Requ
 	}
 
 	logs := []string{}
-	logs = append(logs, fmt.Sprintf("✔ SSH verified as %s@%s:%d", user, srv.Host, port))
+	logs = append(logs, fmt.Sprintf("SSH verified as %s@%s:%d", user, srv.Host, port))
 	if chk.HostKey != "" {
-		logs = append(logs, "🔑 Accepted new SSH fingerprint: "+chk.HostKey)
+		logs = append(logs, " Accepted new SSH fingerprint: "+chk.HostKey)
 	}
 
 	// Step 2: Reset old peer/pin, save new fingerprint & SSH credentials
@@ -656,7 +656,7 @@ func (h *Handler) handleServerRebuildRecover(w http.ResponseWriter, r *http.Requ
 		fail(w, http.StatusInternalServerError, "failed to save new SSH credentials: "+err.Error())
 		return
 	}
-	logs = append(logs, "✔ Cleared old Peer/Fingerprint & updated server credentials in DB")
+	logs = append(logs, " Cleared old Peer/Fingerprint & updated server credentials in DB")
 
 	srv, err = h.store.GetServerWithSecret(id)
 	if err != nil {
@@ -670,11 +670,11 @@ func (h *Handler) handleServerRebuildRecover(w http.ResponseWriter, r *http.Requ
 	if req.RePair {
 		pairOut, pErr := h.pairServerInternal(srv)
 		if pErr != nil {
-			logs = append(logs, "⚠ Peer Agent pairing failed (server remains connected via SSH): "+pErr.Error())
+			logs = append(logs, " Peer Agent pairing failed (server remains connected via SSH): "+pErr.Error())
 		} else {
 			paired = true
 			agentPort = pairOut.AgentPort
-			logs = append(logs, "✔ "+pairOut.Message)
+			logs = append(logs, " "+pairOut.Message)
 			if refreshed, e2 := h.store.GetServerWithSecret(id); e2 == nil {
 				srv = refreshed
 			}
@@ -727,7 +727,7 @@ for f in "$TMPD/bin/"*; do
       fi
       ;;
   esac
-  mc_elf_arch_ok "$f" || { echo "⚠ Skipping $bn (wrong CPU arch for %s)"; continue; }
+  mc_elf_arch_ok "$f" || { echo " Skipping $bn (wrong CPU arch for %s)"; continue; }
   install -m 755 "$f" "/usr/local/bin/$bn" 2>/dev/null || true
 done
 if [ -x /usr/local/bin/bh ]; then ln -sf /usr/local/bin/bh /usr/local/bin/backhaul 2>/dev/null || true; fi
@@ -735,9 +735,9 @@ chmod +x /usr/local/bin/bh /usr/local/bin/backhaul /usr/local/bin/xray /usr/loca
 %s`, curlFlags, sshclient.ShQuote(dlURL), srvArch, kernelModulesCmd)
 		bRes := h.runOnServer(srv, bundleCmd, 90*time.Second)
 		if bRes.Err != nil {
-			logs = append(logs, "⚠ Bundle install warning: "+bRes.Err.Error())
+			logs = append(logs, " Bundle install warning: "+bRes.Err.Error())
 		} else {
-			logs = append(logs, fmt.Sprintf("✔ Installed tunnel engines & kernel prerequisites (%s)", src))
+			logs = append(logs, fmt.Sprintf("Installed tunnel engines & kernel prerequisites (%s)", src))
 		}
 
 		allTuns, _ := h.store.ListTunnels()
@@ -753,7 +753,7 @@ chmod +x /usr/local/bin/bh /usr/local/bin/backhaul /usr/local/bin/xray /usr/loca
 			irS, e1 := h.store.GetServerWithSecret(tun.IranServerID)
 			frS, e2 := h.store.GetServerWithSecret(tun.ForeignServerID)
 			if e1 != nil || e2 != nil {
-				logs = append(logs, fmt.Sprintf("⚠ Tunnel %s skipped (peer server missing)", tun.Name))
+				logs = append(logs, fmt.Sprintf("Tunnel %s skipped (peer server missing)", tun.Name))
 				continue
 			}
 			ports := parseOpsPorts(tun.Ports)
@@ -770,7 +770,7 @@ chmod +x /usr/local/bin/bh /usr/local/bin/backhaul /usr/local/bin/xray /usr/loca
 			if r1.Err == nil && r2.Err == nil {
 				_ = h.store.UpdateTunnelStatus(tun.ID, "active", "")
 				tunnelsRestored++
-				logs = append(logs, fmt.Sprintf("✔ Restored & started tunnel %s (%s ⇄ %s)", tun.Name, irS.Name, frS.Name))
+				logs = append(logs, fmt.Sprintf("Restored & started tunnel %s (%s ⇄ %s)", tun.Name, irS.Name, frS.Name))
 			} else {
 				errNote := ""
 				if r1.Err != nil {
@@ -780,7 +780,7 @@ chmod +x /usr/local/bin/bh /usr/local/bin/backhaul /usr/local/bin/xray /usr/loca
 					errNote += "Foreign: " + r2.Err.Error()
 				}
 				_ = h.store.UpdateTunnelStatus(tun.ID, "error", strings.TrimSpace(errNote))
-				logs = append(logs, fmt.Sprintf("⚠ Tunnel %s partial error: %s", tun.Name, strings.TrimSpace(errNote)))
+				logs = append(logs, fmt.Sprintf("Tunnel %s partial error: %s", tun.Name, strings.TrimSpace(errNote)))
 			}
 		}
 		if tunnelsTotal == 0 {
@@ -793,10 +793,10 @@ chmod +x /usr/local/bin/bh /usr/local/bin/backhaul /usr/local/bin/xray /usr/loca
 
 	summary := "Server recovered & new fingerprint trusted!"
 	if paired {
-		summary += fmt.Sprintf(" Peer v4 active (:%d).", agentPort)
+		summary += fmt.Sprintf("Peer v4 active (:%d).", agentPort)
 	}
 	if req.RestoreTunnels && tunnelsTotal > 0 {
-		summary += fmt.Sprintf(" Tunnels restored: %d/%d.", tunnelsRestored, tunnelsTotal)
+		summary += fmt.Sprintf("Tunnels restored: %d/%d.", tunnelsRestored, tunnelsTotal)
 	}
 	writeJSON(w, http.StatusOK, map[string]any{
 		"ok":               true,
@@ -905,7 +905,7 @@ func (h *Handler) handleServerSetupRun(w http.ResponseWriter, r *http.Request) {
 		if primarySrc != "master" && inlineMasterURL != "" {
 			fallbackBlock = fmt.Sprintf(`
 if [ "$DL_OK" != "1" ]; then
-  echo "⚠ Primary (%s) failed or timed out — switching IMMEDIATELY to Master Server Cache..."
+  echo " Primary (%s) failed or timed out — switching IMMEDIATELY to Master Server Cache..."
   rm -f "$TMPD/bundle.tar.gz"
   if curl -kfsSL --connect-timeout 8 --max-time 60 %s -o "$TMPD/bundle.tar.gz" && tar -tzf "$TMPD/bundle.tar.gz" >/dev/null 2>&1; then
     DL_OK=1
@@ -981,7 +981,7 @@ for f in "$TMPD/bin/"*; do
   if ! mc_elf_arch_ok "$f"; then
     FAIL_CNT=$((FAIL_CNT + 1))
     FAIL_LIST="${FAIL_LIST:+$FAIL_LIST, }$bn(wrong-arch)"
-    echo "⚠ Skipping $bn (binary format/CPU arch mismatch)"
+    echo " Skipping $bn (binary format/CPU arch mismatch)"
     continue
   fi
   rm -f "/usr/local/bin/$bn" 2>/dev/null || true
@@ -991,7 +991,7 @@ for f in "$TMPD/bin/"*; do
   else
     FAIL_CNT=$((FAIL_CNT + 1))
     FAIL_LIST="${FAIL_LIST:+$FAIL_LIST, }$bn(install-err)"
-    echo "⚠ Failed to install $bn — continuing with remaining binaries..."
+    echo " Failed to install $bn — continuing with remaining binaries..."
   fi
 done
 if [ -x /usr/local/bin/bh ]; then
@@ -1054,15 +1054,15 @@ if command -v apt-get >/dev/null 2>&1; then
   apt-get install -y -qq ca-certificates curl unzip jq iproute2 iptables socat 2>&1 || true
   ldconfig -p 2>/dev/null | grep -q 'libssl\.so\.3' || apt-get install -y -qq libssl3 2>&1 || apt-get install -y -qq libssl3t64 2>&1 || true
   apt-get --version | head -n 1
-  echo "✔ APT & system prerequisites are ready."
+  echo " APT & system prerequisites are ready."
 elif command -v dnf >/dev/null 2>&1; then
   dnf install -y -q ca-certificates curl unzip jq iproute iptables socat openssl-libs 2>&1 || true
   dnf --version | head -n 1
-  echo "✔ DNF & system prerequisites are ready."
+  echo " DNF & system prerequisites are ready."
 elif command -v yum >/dev/null 2>&1; then
   yum install -y -q ca-certificates curl unzip jq iproute iptables socat openssl-libs 2>&1 || true
   yum --version | head -n 1
-  echo "✔ YUM & system prerequisites are ready."
+  echo " YUM & system prerequisites are ready."
 else
   echo "No supported package manager (apt/dnf/yum) found" >&2
   exit 1
@@ -1156,7 +1156,7 @@ echo "mpulse updated cleanly (%s)."`, sshclient.ShQuote(firstU), sshclient.ShQuo
 			inlineMaster := getReadyMasterURL()
 			canAutoMasterFallback = true
 			if inlineMaster != "" {
-				cmd = mcArchSelfHealSh + fmt.Sprintf(`TMPD=$(mktemp -d); trap 'rm -rf "$TMPD"' EXIT; if ! (curl -fsSL --connect-timeout 6 --max-time 25 %s -o "$TMPD/b.tar.gz" && tar -tzf "$TMPD/b.tar.gz" >/dev/null 2>&1); then echo "⚠ Falling back to Master Cache..."; curl -kfsSL --connect-timeout 8 --max-time 60 %s -o "$TMPD/b.tar.gz"; fi; tar -xzf "$TMPD/b.tar.gz" -C "$TMPD" && ( [ -s "$TMPD/bin/%s" ] && mc_elf_arch_ok "$TMPD/bin/%s" && { rm -f /usr/local/bin/%s 2>/dev/null || true; install -m 755 "$TMPD/bin/%s" /usr/local/bin/%s; } )%s && { [ "%s" = "bh" ] && ln -sf /usr/local/bin/bh /usr/local/bin/backhaul || true; echo "%s updated cleanly (%s)."; }`, sshclient.ShQuote(dlURL), sshclient.ShQuote(inlineMaster), eng, eng, eng, eng, eng, fallbackCmd, eng, eng, srvArch)
+				cmd = mcArchSelfHealSh + fmt.Sprintf(`TMPD=$(mktemp -d); trap 'rm -rf "$TMPD"' EXIT; if ! (curl -fsSL --connect-timeout 6 --max-time 25 %s -o "$TMPD/b.tar.gz" && tar -tzf "$TMPD/b.tar.gz" >/dev/null 2>&1); then echo " Falling back to Master Cache..."; curl -kfsSL --connect-timeout 8 --max-time 60 %s -o "$TMPD/b.tar.gz"; fi; tar -xzf "$TMPD/b.tar.gz" -C "$TMPD" && ( [ -s "$TMPD/bin/%s" ] && mc_elf_arch_ok "$TMPD/bin/%s" && { rm -f /usr/local/bin/%s 2>/dev/null || true; install -m 755 "$TMPD/bin/%s" /usr/local/bin/%s; } )%s && { [ "%s" = "bh" ] && ln -sf /usr/local/bin/bh /usr/local/bin/backhaul || true; echo "%s updated cleanly (%s)."; }`, sshclient.ShQuote(dlURL), sshclient.ShQuote(inlineMaster), eng, eng, eng, eng, eng, fallbackCmd, eng, eng, srvArch)
 			} else {
 				cmd = mcArchSelfHealSh + fmt.Sprintf(`TMPD=$(mktemp -d); trap 'rm -rf "$TMPD"' EXIT; curl -fsSL --connect-timeout 6 --max-time 25 %s -o "$TMPD/b.tar.gz" && tar -xzf "$TMPD/b.tar.gz" -C "$TMPD" && ( [ -s "$TMPD/bin/%s" ] && mc_elf_arch_ok "$TMPD/bin/%s" && { rm -f /usr/local/bin/%s 2>/dev/null || true; install -m 755 "$TMPD/bin/%s" /usr/local/bin/%s; } )%s && { [ "%s" = "bh" ] && ln -sf /usr/local/bin/bh /usr/local/bin/backhaul || true; echo "%s updated cleanly (%s)."; }`, sshclient.ShQuote(dlURL), eng, eng, eng, eng, eng, fallbackCmd, eng, eng, srvArch)
 			}
@@ -1187,7 +1187,7 @@ rm -f /usr/local/bin/%[1]s 2>/dev/null || true
 %[2]s
 %[3]s
 hash -r 2>/dev/null || true
-echo "✔ %[1]s removed cleanly."`, eng, usrBinRm, extraRm)
+echo " %[1]s removed cleanly."`, eng, usrBinRm, extraRm)
 
 	case "uninstall_cores":
 		allowedCores := map[string]bool{
@@ -1237,7 +1237,7 @@ echo "✔ %[1]s removed cleanly."`, eng, usrBinRm, extraRm)
 			}
 		}
 		sb.WriteString("hash -r 2>/dev/null || true\n")
-		fmt.Fprintf(&sb, `echo "✔ Removed selected cores (%s). All tunnels, systemd units & firewall rules were preserved."`+"\n", strings.Join(targets, ", "))
+		fmt.Fprintf(&sb, `echo " Removed selected cores (%s). All tunnels, systemd units & firewall rules were preserved."`+"\n", strings.Join(targets, ", "))
 		cmd = sb.String()
 
 	case "uninstall_bundles":
@@ -1250,7 +1250,7 @@ for b in bh backhaul xray rathole paqet realm gost mpulse wattun wattun-wprobe s
 done
 rm -f /etc/modules-load.d/mcontrol.conf 2>/dev/null || true
 hash -r 2>/dev/null || true
-echo "✔ All bundles & engines removed cleanly."`
+echo " All bundles & engines removed cleanly."`
 
 	case "uninstall_tunnels":
 		cmd = `echo "=== Stopping & removing all tunnels, virtual interfaces & firewall rules ==="
@@ -1288,7 +1288,7 @@ if command -v nft >/dev/null 2>&1; then
 fi
 ip route flush cache 2>/dev/null || true
 systemctl daemon-reload >/dev/null 2>&1 || true
-echo "✔ All tunnels, virtual interfaces & rules removed cleanly."`
+echo " All tunnels, virtual interfaces & rules removed cleanly."`
 
 	case "uninstall_all":
 		// Default to bundles + tunnels if nothing was specified
@@ -1340,7 +1340,7 @@ pkill -9 -x realm >/dev/null 2>&1 || true
 pkill -9 -x gost >/dev/null 2>&1 || true
 pkill -9 -x mpulse >/dev/null 2>&1 || true
 pkill -9 -x wattun >/dev/null 2>&1 || true
-echo "✔ Tunnels, processes, occupied ports & firewall rules wiped."
+echo " Tunnels, processes, occupied ports & firewall rules wiped."
 `)
 		}
 		if req.RemovePanels {
@@ -1365,7 +1365,7 @@ if [ -d /opt/marzban ] || command -v marzban >/dev/null 2>&1; then
   rm -rf /opt/marzban /var/lib/marzban /usr/local/bin/marzban 2>/dev/null || true
   echo "  • Removed Marzban"
 fi
-echo "✔ Panels cleanup complete."
+echo " Panels cleanup complete."
 `)
 		}
 		if req.RemoveBundles {
@@ -1378,14 +1378,14 @@ for b in bh backhaul xray rathole paqet realm gost mpulse wattun wattun-wprobe s
 done
 rm -f /etc/modules-load.d/mcontrol.conf 2>/dev/null || true
 hash -r 2>/dev/null || true
-echo "✔ Bundles & engines removed."
+echo " Bundles & engines removed."
 `)
 		}
 		sb.WriteString("ip route flush cache 2>/dev/null || true\nsystemctl daemon-reload >/dev/null 2>&1 || true\n")
 		if req.RemoveAgent {
 			sb.WriteString(`echo ">>> [4] Scheduling MControl Peer Agent removal (background)..."
 nohup bash -c 'sleep 1; for svc in /etc/systemd/system/mcontrol-agent*.service; do [ -e "$svc" ] || continue; systemctl disable --now "$(basename "$svc")" >/dev/null 2>&1 || true; rm -f "$svc"; done; rm -rf /etc/mcontrol-agent /usr/local/bin/mcontrol-agent /usr/local/bin/mcontrol-agent.py; systemctl daemon-reload >/dev/null 2>&1 || true' >/dev/null 2>&1 &
-echo "✔ Peer Agent uninstall queued (server switched to SSH mode)."
+echo " Peer Agent uninstall queued (server switched to SSH mode)."
 `)
 		}
 		sb.WriteString(`echo "=== Clean Uninstall Complete! Server is ready for fresh setup from 0. ==="` + "\n")

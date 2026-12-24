@@ -174,10 +174,10 @@ window.renderDashboardView = function (root) {
           <span class="mono">TCP ${st.tcp_conns || 0} · UDP ${st.udp_conns || 0}</span>
         </div>
         <div class="tx-row">
-          <button type="button" class="tx-btn xs ok" onclick="masterLocalTweak('bbr_on')">⚡ BBR</button>
-          <button type="button" class="tx-btn xs" onclick="masterSpeedtestModal()">🚀 Speedtest</button>
-          <button type="button" class="tx-btn xs" onclick="masterLogsModal()">📜 Logs</button>
-          <button type="button" class="tx-btn xs warn" onclick="masterCleanCache()">🧹 RAM</button>
+          <button type="button" class="tx-btn xs ok" onclick="masterLocalTweak('bbr_on')"><span class="tx-vi is-accent" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg></span> BBR</button>
+          <button type="button" class="tx-btn xs" onclick="masterSpeedtestModal()"><span class="tx-vi is-accent" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 16.5c-1.5 1.26-2 5-2 5s3.74-.5 5-2c.71-.84.7-2.13-.09-2.91a2.18 2.18 0 0 0-2.91-.09z"/><path d="m12 15-3-3a22 22 0 0 1 2-3.95A12.88 12.88 0 0 1 22 2c0 2.72-.78 7.5-6 11a22.35 22.35 0 0 1-4 2z"/></svg></span> Speedtest</button>
+          <button type="button" class="tx-btn xs" onclick="masterLogsModal()"><span class="tx-vi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg></span> Logs</button>
+          <button type="button" class="tx-btn xs warn" onclick="masterCleanCache()"><span class="tx-vi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg></span> RAM</button>
         </div>
       </div>
     </div>
@@ -202,9 +202,9 @@ window.renderDashboardView = function (root) {
                     <td class="mono" style="color:${conn ? 'var(--ok)' : 'var(--bad)'};">${esc(lp.ping_ms || (conn ? 'OK' : 'DOWN'))}</td>
                     <td class="mono" style="font-size:0.72rem;">↓${esc(lp.rx_rate || '0B/s')} ↑${esc(lp.tx_rate || '0B/s')}</td>
                     <td><div class="tx-row" style="gap:4px; justify-content:flex-end;">
-                      <button type="button" class="tx-btn xs" onclick="rotateTunnelPort(${tu.id})" title="Rotate Port">🎲</button>
+                      <button type="button" class="tx-btn xs" onclick="rotateTunnelPort(${tu.id})" title="Rotate Port"><span class="tx-vi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 3 21 3 21 8"/><line x1="4" y1="20" x2="21" y2="3"/><polyline points="21 16 21 21 16 21"/><line x1="15" y1="15" x2="21" y2="21"/></svg></span></button>
                       <button type="button" class="tx-btn xs" onclick="tunnelAction(${tu.id},'restart')" title="Restart">↻</button>
-                      <button type="button" class="tx-btn xs" onclick="goView('tunnels'); setTimeout(()=>openTunnelModal(${tu.id}), 40)" title="Edit">✏️</button>
+                      <button type="button" class="tx-btn xs" onclick="goView('tunnels'); setTimeout(()=>openTunnelModal(${tu.id}), 40)" title="Edit"><span class="tx-vi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3a2.83 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/></svg></span></button>
                     </div></td>
                   </tr>`;
                 }).join('')}
@@ -305,7 +305,7 @@ function buildMiniTopologySVG(W = 660, H = 220) {
 }
 
 async function masterLocalTweak(action) {
-  toast('⏳ ' + action + '...');
+  toast('' + action + '...');
   const r = await api('api/local/tweak', 'POST', { action }, 25000);
   toast((r && (r.output || r.error)) || 'Done', r && r.ok ? 'ok' : 'bad');
   fetchLocalStats();
@@ -361,7 +361,7 @@ window.patchDashboardLiveDOM = function () {
 };
 
 async function masterSpeedtestModal() {
-  const title = isFa() ? '⚡ تست سرعت سرور مستر' : '⚡ Master Server Speedtest';
+  const title = isFa() ? 'تست سرعت سرور مستر' : 'Master Server Speedtest';
   openModal(title, renderTxProgBox('ms-prog', isFa() ? 'در حال شروع تست سرعت روی سرور مستر...' : 'Starting speedtest on Master host...') + '<div id="ms-res-wrap"></div>',
     `<button type="button" class="tx-btn sm pri" id="ms-retest" disabled onclick="masterSpeedtestModal()">↻ ${isFa() ? 'تست مجدد' : 'Run Again'}</button><button type="button" class="tx-btn sm" onclick="closeModal()">${esc(t('close'))}</button>`);
   const prog = startTxProgress('ms-prog', isFa() ? [
@@ -377,13 +377,13 @@ async function masterSpeedtestModal() {
   ], 340);
   const r = await api('api/local/speedtest', 'POST', {}, 65000);
   const ok = !!(r && r.ok);
-  await prog.finish(ok, ok ? (isFa() ? '✔ تست سرعت کامل شد' : '✔ Speedtest Done') : (isFa() ? '✖ خطا در تست سرعت' : '✖ Speedtest Failed'));
+  await prog.finish(ok, ok ? (isFa() ? 'تست سرعت کامل شد' : 'Speedtest Done') : (isFa() ? 'خطا در تست سرعت' : 'Speedtest Failed'));
   if ($('ms-retest')) $('ms-retest').disabled = false;
   if ($('ms-res-wrap')) $('ms-res-wrap').innerHTML = `<pre class="tx-pre">${esc((r && (r.output || r.error)) || 'Done')}</pre>`;
 }
 
 async function masterLogsModal() {
-  openModal(isFa() ? '📜 لاگ سرویس پنل مستر' : '📜 Master Panel Logs', '<pre class="tx-pre">Loading logs...</pre>', '', 'lg');
+  openModal(isFa() ? '<span class="tx-vi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg></span> لاگ سرویس پنل مستر' : '<span class="tx-vi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg></span> Master Panel Logs', '<pre class="tx-pre">Loading logs...</pre>', '', 'lg');
   const r = await api('api/local/logs');
   if ($('md-body')) $('md-body').innerHTML = `<pre class="tx-pre">${esc((r && (r.logs || r.error)) || 'No logs')}</pre>`;
 }
@@ -437,7 +437,7 @@ function buildServersBodyHtml() {
   const dockHtml = `
     <div class="tx-group-dock">
       <button type="button" class="tx-cat-chip ${NET_UI.srvCat === 'ALL' ? 'active' : ''}" onclick="setSrvCat('ALL')">
-        <span>🌐</span><span>${isFa() ? 'همه' : 'All'}</span>
+        <span><span class="tx-vi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg></span></span><span>${isFa() ? 'همه' : 'All'}</span>
         <span class="tx-cat-cnt">${ungroupedCnt}</span>
         ${ungroupedOff ? `<span class="tx-cat-off">${ungroupedOff}</span>` : ''}
       </button>
@@ -454,7 +454,7 @@ function buildServersBodyHtml() {
         const members = all.filter(s => (g.server_ids || []).includes(+s.id));
         const off = members.filter(s => s.status !== 'online').length;
         return `<button type="button" class="tx-cat-chip ${NET_UI.srvCat === key ? 'active' : ''}" data-cat="${esc(key)}" onclick="setSrvCat(this.dataset.cat)">
-          <span>${esc(g.icon || '⭐')}</span>
+          <span>${esc(g.icon || '')}</span>
           <span>${esc(g.name)}</span>
           <span class="tx-cat-cnt">${members.length}</span>
           ${off ? `<span class="tx-cat-off">${off}</span>` : ''}
@@ -494,13 +494,13 @@ function buildServersBodyHtml() {
   const grpBarHtml = activeGrp ? `
     <div class="tx-group-hdr" style="--grp-col:${esc(activeGrp.color || 'var(--accent)')}; margin-bottom:12px;">
       <div class="tx-group-title">
-        <span>${esc(activeGrp.icon || '⭐')}</span>
+        <span>${esc(activeGrp.icon || '')}</span>
         <span>${esc(activeGrp.name)}</span>
         <span class="tx-pill sky mono">${scoped.length}</span>
       </div>
       <div class="tx-row" style="gap:6px;">
-        <button type="button" class="tx-btn xs" data-gid="${esc(activeGrp.id)}" onclick="openSrvGroupModal(this.dataset.gid)">✏️ ${esc(t('edit'))}</button>
-        <button type="button" class="tx-btn xs bad" data-gid="${esc(activeGrp.id)}" onclick="deleteSrvGroup(this.dataset.gid)">🗑️ ${esc(t('delete'))}</button>
+        <button type="button" class="tx-btn xs" data-gid="${esc(activeGrp.id)}" onclick="openSrvGroupModal(this.dataset.gid)"><span class="tx-vi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3a2.83 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/></svg></span> ${esc(t('edit'))}</button>
+        <button type="button" class="tx-btn xs bad" data-gid="${esc(activeGrp.id)}" onclick="deleteSrvGroup(this.dataset.gid)"><span class="tx-vi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg></span> ${esc(t('delete'))}</button>
       </div>
     </div>` : '';
 
@@ -582,7 +582,7 @@ window.openSrvGroupModal = function (gid) {
   const body = `
     <div style="display:grid; grid-template-columns:2fr 1fr 1fr; gap:10px;">
       <div class="tx-field"><label>${isFa() ? 'نام گروه' : 'Group Name'}</label><input id="sg-name" class="tx-inp" value="${esc(g ? g.name : '')}" placeholder="e.g. VIP / Gaming"></div>
-      <div class="tx-field"><label>${isFa() ? 'آیکون' : 'Icon'}</label><input id="sg-icon" class="tx-inp" value="${esc(g ? g.icon : '⭐')}"></div>
+      <div class="tx-field"><label>${isFa() ? 'آیکون' : 'Icon'}</label><input id="sg-icon" class="tx-inp" value="${esc(g ? g.icon : '')}"></div>
       <div class="tx-field"><label>${isFa() ? 'رنگ' : 'Color'}</label><input id="sg-color" type="color" class="tx-inp" style="padding:3px; height:36px;" value="${esc(g ? (g.color || '#0284c7') : '#0284c7')}"></div>
     </div>
     <div class="tx-field"><label>${isFa() ? 'انتخاب سرورهای عضو این گروه' : 'Select Member Servers'}</label>
@@ -603,7 +603,7 @@ window.openSrvGroupModal = function (gid) {
 window.saveSrvGroupModal = async function (gid) {
   const name = ($('sg-name')?.value || '').trim();
   if (!name) { toast(isFa() ? 'نام گروه را وارد کنید' : 'Group name required', 'bad'); return; }
-  const icon = ($('sg-icon')?.value || '⭐').trim() || '⭐';
+  const icon = ($('sg-icon')?.value || '').trim() || '';
   const color = ($('sg-color')?.value || '#0284c7').trim();
   const ids = Array.from(document.querySelectorAll('.sg-mem-chk:checked')).map(el => parseInt(el.value, 10)).filter(Boolean);
   const idSet = new Set(ids);
@@ -623,7 +623,7 @@ window.saveSrvGroupModal = async function (gid) {
   closeModal();
   await saveServerGroups();
   patchServersLiveDOM();
-  toast(isFa() ? '✔ گروه ذخیره شد' : '✔ Group saved', 'ok');
+  toast(isFa() ? 'گروه ذخیره شد' : 'Group saved', 'ok');
 };
 
 window.deleteSrvGroup = async function (gid) {
@@ -687,8 +687,8 @@ function renderServerCard(s) {
           <span class="mono" style="color:var(--accent); font-size:0.66rem;">${esc(String(tu.engine || '').toUpperCase())}</span>
           <span style="color:var(--muted);">⇄ ${esc(peer)}</span>
           ${lp && lp.ping_ms && lp.ping_ms !== 'N/A' ? `<span class="mono" style="color:${conn ? 'var(--ok)' : 'var(--bad)'}; font-size:0.66rem;">${esc(lp.ping_ms)}</span>` : ''}
-          <button type="button" class="tx-btn xs ${isAct ? 'warn' : 'ok'}" onclick="tunnelAction(${tu.id},'${isAct ? 'stop' : 'start'}')" title="${isAct ? 'Stop' : 'Resume'}">${isAct ? '■' : '▶'}</button>
-          <button type="button" class="tx-btn xs bad" data-tname="${esc(tu.name)}" onclick="deleteTunnel(${tu.id}, this.dataset.tname)" title="Delete">✕</button>
+          <button type="button" class="tx-btn xs ${isAct ? 'warn' : 'ok'}" onclick="tunnelAction(${tu.id},'${isAct ? 'stop' : 'start'}')" title="${isAct ? 'Stop' : 'Resume'}">${isAct ? '■' : ''}</button>
+          <button type="button" class="tx-btn xs bad" data-tname="${esc(tu.name)}" onclick="deleteTunnel(${tu.id}, this.dataset.tname)" title="Delete"><span class="tx-vi is-err" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></span></button>
         </div>`;
       }).join('')}
     </div>` : '';
@@ -755,7 +755,7 @@ function renderServersTable(list) {
           <td><div class="tx-row" style="gap:4px; justify-content:flex-end;">
             <button type="button" class="tx-btn xs pri" onclick="openNodeInspector(${s.id})">${isFa() ? 'مدیریت' : 'Inspect'}</button>
             <button type="button" class="tx-btn xs" onclick="openTerminalFor(${s.id})">$_</button>
-            <button type="button" class="tx-btn xs" onclick="openNodeModal(${s.id})">✏️</button>
+            <button type="button" class="tx-btn xs" onclick="openNodeModal(${s.id})"><span class="tx-vi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3a2.83 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/></svg></span></button>
           </div></td>
         </tr>`;
       }).join('')}
@@ -766,7 +766,7 @@ function renderServersTable(list) {
 async function probeNode(id) {
   toast('↻ Probing node...');
   const r = await api('api/servers/' + id + '/probe', 'POST');
-  toast(r && r.ok ? '✔ Probed' : ((r && r.error) || 'Failed'), r && r.ok ? 'ok' : 'bad');
+  toast(r && r.ok ? 'Probed' : ((r && r.error) || 'Failed'), r && r.ok ? 'ok' : 'bad');
   fetchServers();
 }
 
@@ -777,7 +777,7 @@ async function probeAllNodes() {
 }
 
 async function pingAllNodes() {
-  toast('⚡ Pinging all nodes...');
+  toast('Pinging all nodes...');
   await api('api/servers/ping-all', 'POST');
   fetchServers();
 }
@@ -789,8 +789,8 @@ function openNodeModal(id) {
       <div class="tx-field"><label>${isFa() ? 'نام سرور' : 'Node Name'}</label><input id="nd-name" class="tx-inp" value="${esc(s ? s.name : '')}" placeholder="e.g. Germany-1"></div>
       <div class="tx-field"><label>${isFa() ? 'نقش' : 'Role'}</label>
         <select id="nd-role" class="tx-sel">
-          <option value="iran" ${s && s.role === 'iran' ? 'selected' : ''}>🇮🇷 ${esc(t('iran'))}</option>
-          <option value="foreign" ${!s || s.role !== 'iran' ? 'selected' : ''}>🌍 ${esc(t('foreign'))}</option>
+          <option value="iran" ${s && s.role === 'iran' ? 'selected' : ''}><svg class="flag-svg" style="width:18px;height:12px;vertical-align:-1px;border-radius:2px;" viewBox="0 0 30 20"><rect width="30" height="6.67" fill="#239f40"/><rect y="6.67" width="30" height="6.67" fill="#fff"/><rect y="13.33" width="30" height="6.67" fill="#da0000"/><circle cx="15" cy="10" r="2.2" fill="#da0000"/></svg> ${esc(t('iran'))}</option>
+          <option value="foreign" ${!s || s.role !== 'iran' ? 'selected' : ''}><span class="tx-vi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg></span> ${esc(t('foreign'))}</option>
         </select>
       </div>
     </div>
@@ -816,7 +816,7 @@ function openNodeModal(id) {
       <textarea id="nd-key" class="tx-ta mono" placeholder="-----BEGIN OPENSSH PRIVATE KEY-----"></textarea>
     </div>`;
   const foot = `
-    <button type="button" class="tx-btn sm" onclick="testNodeSSH()">⚡ ${isFa() ? 'تست SSH' : 'Test SSH'}</button>
+    <button type="button" class="tx-btn sm" onclick="testNodeSSH()"><span class="tx-vi is-accent" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg></span> ${isFa() ? 'تست SSH' : 'Test SSH'}</button>
     <button type="button" class="tx-btn sm" onclick="closeModal()">${esc(t('cancel'))}</button>
     <button type="button" class="tx-btn sm pri" onclick="saveNode(${id || 0})">${esc(t('save'))}</button>`;
   openModal(s ? (isFa() ? 'ویرایش گره' : 'Edit Node') : (isFa() ? 'افزودن گره جدید' : 'Add New Node'), body, foot);
@@ -838,7 +838,7 @@ function collectNodePayload() {
 async function testNodeSSH() {
   const p = collectNodePayload();
   if (!p.host) { toast('Host required', 'bad'); return; }
-  toast('⚡ Testing SSH...');
+  toast('Testing SSH...');
   const r = await api('api/servers/test', 'POST', p, 25000);
   toast((r && (r.message || r.error)) || (r && r.ok ? 'SSH OK' : 'SSH Failed'), r && r.ok ? 'ok' : 'bad');
 }
@@ -848,7 +848,7 @@ async function saveNode(id) {
   if (!p.name || !p.host) { toast('Name and Host required', 'bad'); return; }
   const r = id ? await api('api/servers/' + id, 'PUT', p) : await api('api/servers', 'POST', p);
   if (r && r.ok) {
-    toast(isFa() ? '✔ سرور ذخیره شد' : '✔ Node saved', 'ok');
+    toast(isFa() ? 'سرور ذخیره شد' : 'Node saved', 'ok');
     closeModal();
     fetchServers();
   } else toast((r && r.error) || 'Failed', 'bad');
@@ -857,7 +857,7 @@ async function saveNode(id) {
 async function deleteNode(id, name) {
   if (!confirm((isFa() ? 'حذف گره ' : 'Delete node ') + name + '?')) return;
   const r = await api('api/servers/' + id, 'DELETE');
-  if (r && r.ok) { toast('✔ Deleted', 'ok'); fetchServers(); } else toast((r && r.error) || 'Failed', 'bad');
+  if (r && r.ok) { toast('Deleted', 'ok'); fetchServers(); } else toast((r && r.error) || 'Failed', 'bad');
 }
 
 /* ── Node Inspector Slide-Over Drawer (7 Sub-Modules) ── */
@@ -879,7 +879,7 @@ async function openNodeInspector(id, tab) {
     <div class="tx-tabs" style="margin-bottom:12px; width:100%;">
       ${tabs.map(tb => `<button type="button" class="tx-tab ${NET_UI.inspTab === tb.id ? 'active' : ''}" onclick="openNodeInspector(${id},'${tb.id}')">${esc(tb.lbl)}</button>`).join('')}
     </div>
-    <div id="insp-pane"><div class="tx-empty">⏳ Loading...</div></div>`;
+    <div id="insp-pane"><div class="tx-empty"><span class="tx-vi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg></span> Loading...</div></div>`;
   openDrawer(`${flagSVG(s.country_code)} ${esc(s.name)}`, `${s.ipv4 || s.host} • ${s.role.toUpperCase()}`, html);
   renderInspTab(s, NET_UI.inspTab);
 }
@@ -895,7 +895,7 @@ async function renderInspTab(s, tab) {
     const units = ((sc && sc.tunnels) || []).filter(u => !u.already_in_panel);
     const stObj = (st && st.status && typeof st.status === 'object') ? st.status : {};
     const stPills = Object.entries(stObj).map(([k, v]) => {
-      if (typeof v === 'boolean') return `<span class="tx-pill ${v ? 'ok' : ''}">${v ? '✔' : '○'} ${esc(k)}</span>`;
+      if (typeof v === 'boolean') return `<span class="tx-pill ${v ? 'ok' : ''}">${v ? '<span class="tx-vi is-ok" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg></span>' : '○'} ${esc(k)}</span>`;
       return `<span class="tx-pill sky mono">${esc(k)}: ${esc(v)}</span>`;
     }).join('');
     pane.innerHTML = `
@@ -926,8 +926,8 @@ async function renderInspTab(s, tab) {
     NET_UI.guardPorts = (r && r.ports) || [];
     pane.innerHTML = `
       <div id="insp-guard-safe" class="tx-banner hidden">
-        <span id="insp-guard-msg" style="font-size:0.76rem; font-weight:700;">⏳ Safe Mode active</span>
-        <button type="button" class="tx-btn xs ok" onclick="confirmNodeGuard(${s.id})">✔ Confirm</button>
+        <span id="insp-guard-msg" style="font-size:0.76rem; font-weight:700;"><span class="tx-vi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg></span> Safe Mode active</span>
+        <button type="button" class="tx-btn xs ok" onclick="confirmNodeGuard(${s.id})"><span class="tx-vi is-ok" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg></span> Confirm</button>
       </div>
       <div class="tx-card" style="margin-bottom:10px;">
         <div class="tx-between" style="margin-bottom:8px;">
@@ -965,7 +965,7 @@ async function renderInspTab(s, tab) {
     pane.innerHTML = `
       <div id="insp-fw-banner" class="tx-banner hidden">
         <span id="insp-fw-lbl" style="font-size:0.75rem; font-weight:700;"></span>
-        <button type="button" class="tx-btn xs ok" onclick="confirmNodeFw(${s.id})">✔ Confirm Rule</button>
+        <button type="button" class="tx-btn xs ok" onclick="confirmNodeFw(${s.id})"><span class="tx-vi is-ok" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg></span> Confirm Rule</button>
       </div>
       <div class="tx-card" style="margin-bottom:10px;">
         <div style="display:grid; grid-template-columns:1fr 100px auto auto; gap:7px; align-items:center;">
@@ -976,7 +976,7 @@ async function renderInspTab(s, tab) {
         </div>
         <div class="tx-between" style="margin-top:8px;">
           <label style="font-size:0.74rem; display:flex; align-items:center; gap:6px;"><input type="checkbox" id="ifw-cc" checked> Commit-Confirmed (60s)</label>
-          <button type="button" class="tx-btn xs warn" onclick="lockNodeMaster(${s.id})">🔒 Lock Master IP</button>
+          <button type="button" class="tx-btn xs warn" onclick="lockNodeMaster(${s.id})"><span class="tx-vi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg></span> Lock Master IP</button>
         </div>
       </div>
       <div class="tx-card" style="margin-bottom:10px;">
@@ -1016,20 +1016,20 @@ async function renderInspTab(s, tab) {
       <div class="tx-card" style="margin-bottom:10px;">
         <div style="font-weight:800; margin-bottom:8px;">${isFa() ? 'تنظیمات هسته و شبکه سرور' : 'Kernel & Network Optimizations'}</div>
         <div class="tx-row">
-          <button type="button" class="tx-btn sm ok" onclick="nodeTweak(${s.id},'bbr_on')">⚡ BBR ON</button>
-          <button type="button" class="tx-btn sm pri" onclick="nodeTweak(${s.id},'net_opt')">🔧 Sysctl Optimize</button>
+          <button type="button" class="tx-btn sm ok" onclick="nodeTweak(${s.id},'bbr_on')"><span class="tx-vi is-accent" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg></span> BBR ON</button>
+          <button type="button" class="tx-btn sm pri" onclick="nodeTweak(${s.id},'net_opt')"><span class="tx-vi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/></svg></span> Sysctl Optimize</button>
           <button type="button" class="tx-btn sm" onclick="nodeTweak(${s.id},'ipv6_on')">IPv6 ON</button>
           <button type="button" class="tx-btn sm" onclick="nodeTweak(${s.id},'fw_off')">UFW Off</button>
-          <button type="button" class="tx-btn sm warn" onclick="nodeTweak(${s.id},'clear_cache')">🧹 Clear Cache</button>
-          <button type="button" class="tx-btn sm bad" onclick="if(confirm(isFa() ? 'همه فایل‌های sysctl قدیمی و قوانین mc_global_mss/mc_tun_* این سرور پاک و تنظیمات پیش‌فرض + BBR/FQ اعمال شود؟' : 'Remove all old 99-mcontrol-* sysctls and mc_global_mss/mc_tun_* rules on this server?')) nodeTweak(${s.id},'clean_reset')">✨ ${isFa() ? 'پاکسازی کامل تنظیمات' : 'Clean Reset'}</button>
+          <button type="button" class="tx-btn sm warn" onclick="nodeTweak(${s.id},'clear_cache')"><span class="tx-vi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg></span> Clear Cache</button>
+          <button type="button" class="tx-btn sm bad" onclick="if(confirm(isFa() ? 'همه فایل‌های sysctl قدیمی و قوانین mc_global_mss/mc_tun_* این سرور پاک و تنظیمات پیش‌فرض + BBR/FQ اعمال شود؟' : 'Remove all old 99-mcontrol-* sysctls and mc_global_mss/mc_tun_* rules on this server?')) nodeTweak(${s.id},'clean_reset')"><span class="tx-vi is-accent" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3-1.9 5.8a2 2 0 0 1-1.3 1.3L3 12l5.8 1.9a2 2 0 0 1 1.3 1.3L12 21l1.9-5.8a2 2 0 0 1 1.3-1.3L21 12l-5.8-1.9a2 2 0 0 1-1.3-1.3Z"/></svg></span> ${isFa() ? 'پاکسازی کامل تنظیمات' : 'Clean Reset'}</button>
           <button type="button" class="tx-btn sm bad" onclick="if(confirm('Reboot server?')) nodeTweak(${s.id},'reboot')">↻ Reboot</button>
         </div>
       </div>
       <div class="tx-card" style="margin-bottom:10px;">
         <div class="tx-row" style="margin-bottom:8px;">
-          <button type="button" class="tx-btn sm pri" onclick="nodeSpeedtest(${s.id})">🚀 Speedtest</button>
-          <button type="button" class="tx-btn sm ok" onclick="nodeIranCheck(${s.id})">🇮🇷 Iran Reachability</button>
-          <button type="button" class="tx-btn sm" onclick="nodeTweak(${s.id},'enable_root')">🔑 Enable Root</button>
+          <button type="button" class="tx-btn sm pri" onclick="nodeSpeedtest(${s.id})"><span class="tx-vi is-accent" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 16.5c-1.5 1.26-2 5-2 5s3.74-.5 5-2c.71-.84.7-2.13-.09-2.91a2.18 2.18 0 0 0-2.91-.09z"/><path d="m12 15-3-3a22 22 0 0 1 2-3.95A12.88 12.88 0 0 1 22 2c0 2.72-.78 7.5-6 11a22.35 22.35 0 0 1-4 2z"/></svg></span> Speedtest</button>
+          <button type="button" class="tx-btn sm ok" onclick="nodeIranCheck(${s.id})"><svg class="flag-svg" style="width:18px;height:12px;vertical-align:-1px;border-radius:2px;" viewBox="0 0 30 20"><rect width="30" height="6.67" fill="#239f40"/><rect y="6.67" width="30" height="6.67" fill="#fff"/><rect y="13.33" width="30" height="6.67" fill="#da0000"/><circle cx="15" cy="10" r="2.2" fill="#da0000"/></svg> Iran Reachability</button>
+          <button type="button" class="tx-btn sm" onclick="nodeTweak(${s.id},'enable_root')"><span class="tx-vi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m21 2-2 2m-7.61 7.61a5.5 5.5 0 1 1-7.778 7.778 5.5 5.5 0 0 1 7.777-7.777zm0 0L15.5 7.5m0 0 3 3L22 7l-3-3m-3.5 3.5L19 4"/></svg></span> Enable Root</button>
         </div>
         <div id="insp-twk-prog"></div>
         <pre class="tx-pre" id="insp-twk-out">Click an action to run diagnostics...</pre>
@@ -1043,10 +1043,10 @@ async function renderInspTab(s, tab) {
           <span class="tx-pill ${s.auth_mode === 'peer' ? 'ok' : ''}">${s.auth_mode === 'peer' ? 'PAIRED' : 'SSH ONLY'}</span>
         </div>
         <div class="tx-row">
-          <button type="button" class="tx-btn sm pri" onclick="nodePeerAct(${s.id},'pair')">🔗 Pair Peer Agent</button>
+          <button type="button" class="tx-btn sm pri" onclick="nodePeerAct(${s.id},'pair')"><span class="tx-vi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg></span> Pair Peer Agent</button>
           <button type="button" class="tx-btn sm" onclick="nodePeerAct(${s.id},'agent/update')">⬆ Update Agent</button>
-          <button type="button" class="tx-btn sm warn" onclick="nodePeerAct(${s.id},'agent/rotate-key')">🔑 Rotate Key</button>
-          <button type="button" class="tx-btn sm bad" onclick="nodePeerAct(${s.id},'unpair')">✖ Unpair</button>
+          <button type="button" class="tx-btn sm warn" onclick="nodePeerAct(${s.id},'agent/rotate-key')"><span class="tx-vi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m21 2-2 2m-7.61 7.61a5.5 5.5 0 1 1-7.778 7.778 5.5 5.5 0 0 1 7.777-7.777zm0 0L15.5 7.5m0 0 3 3L22 7l-3-3m-3.5 3.5L19 4"/></svg></span> Rotate Key</button>
+          <button type="button" class="tx-btn sm bad" onclick="nodePeerAct(${s.id},'unpair')"><span class="tx-vi is-err" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></span> Unpair</button>
         </div>
       </div>
       <div class="tx-card">
@@ -1064,13 +1064,13 @@ async function renderInspTab(s, tab) {
         <div class="tx-field"><label>New SSH Password</label><input id="rep-pass" type="password" class="tx-inp" placeholder="••••••••"></div>
         <label class="tx-check-row"><span>Migrate Tunnels</span><input type="checkbox" id="rep-tun" checked></label>
         <label class="tx-check-row"><span>Update DNS Records</span><input type="checkbox" id="rep-dns" checked></label>
-        <button type="button" class="tx-btn sm pri" onclick="runLiveReplace(${s.id})">🔄 Start Live Replace</button>
+        <button type="button" class="tx-btn sm pri" onclick="runLiveReplace(${s.id})"><span class="tx-vi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg></span> Start Live Replace</button>
         <pre class="tx-pre" id="rep-out" style="margin-top:8px;">Ready</pre>
       </div>
       <div class="tx-card">
         <div style="font-weight:800; margin-bottom:8px;">${isFa() ? 'مهاجرت تانل‌ها به سرور دیگر' : 'Migrate to Existing Node'}</div>
         <div class="tx-field"><label>Target Server</label><select id="mig-tgt" class="tx-sel">${others.map(o => `<option value="${o.id}">${esc(o.name)} (${esc(o.host)})</option>`).join('')}</select></div>
-        <button type="button" class="tx-btn sm warn" onclick="runNodeMigrate(${s.id})">⚡ Execute Migration</button>
+        <button type="button" class="tx-btn sm warn" onclick="runNodeMigrate(${s.id})"><span class="tx-vi is-accent" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg></span> Execute Migration</button>
       </div>`;
   }
 }
@@ -1093,9 +1093,9 @@ async function runNodeSetup(id, action) {
   ], 420);
   const s = TX.servers.find(x => +x.id === +id);
   const r = await api('api/servers/' + id + '/setup/run', 'POST', { action, source: s && s.role === 'iran' ? 'master' : 'github' }, 120000);
-  await prog.finish(!!(r && r.ok), r && r.ok ? (isFa() ? '✔ نصب کامل شد' : '✔ Setup Complete') : (isFa() ? '✖ خطا در نصب' : '✖ Setup Failed'));
+  await prog.finish(!!(r && r.ok), r && r.ok ? (isFa() ? 'نصب کامل شد' : 'Setup Complete') : (isFa() ? 'خطا در نصب' : 'Setup Failed'));
   if (out) out.textContent = (r && (r.output || r.message || r.error)) || 'Done';
-  toast(r && r.ok ? '✔ Setup complete' : ((r && r.error) || 'Failed'), r && r.ok ? 'ok' : 'bad');
+  toast(r && r.ok ? 'Setup complete' : ((r && r.error) || 'Failed'), r && r.ok ? 'ok' : 'bad');
   fetchServers();
 }
 
@@ -1120,7 +1120,7 @@ async function applyNodeGuard(id) {
     if (NET_UI.guardTimer) clearInterval(NET_UI.guardTimer);
     NET_UI.guardTimer = setInterval(() => {
       sec--;
-      if ($('insp-guard-msg')) $('insp-guard-msg').textContent = `⏳ Safe Mode rollback in ${sec}s`;
+      if ($('insp-guard-msg')) $('insp-guard-msg').textContent = `Safe Mode rollback in ${sec}s`;
       if (sec <= 0) { clearInterval(NET_UI.guardTimer); $('insp-guard-safe')?.classList.add('hidden'); }
     }, 1000);
   }
@@ -1154,7 +1154,7 @@ async function applyNodeFw(id, action) {
     if (NET_UI.fwConfirmTimer) clearInterval(NET_UI.fwConfirmTimer);
     NET_UI.fwConfirmTimer = setInterval(() => {
       sec--;
-      if ($('insp-fw-lbl')) $('insp-fw-lbl').textContent = `⏳ Rollback in ${sec}s`;
+      if ($('insp-fw-lbl')) $('insp-fw-lbl').textContent = `Rollback in ${sec}s`;
       if (sec <= 0) { clearInterval(NET_UI.fwConfirmTimer); $('insp-fw-banner')?.classList.add('hidden'); }
     }, 1000);
   }
@@ -1195,7 +1195,7 @@ async function nodeTweak(id, action) {
   if (out) out.textContent = 'Running ' + action + '...';
   const r = await api('api/servers/' + id + '/tweak', 'POST', { action }, 25000);
   if (out) out.textContent = (r && (r.output || r.error)) || 'Done';
-  toast(r && r.ok ? '✔ Done' : ((r && r.error) || 'Failed'), r && r.ok ? 'ok' : 'bad');
+  toast(r && r.ok ? 'Done' : ((r && r.error) || 'Failed'), r && r.ok ? 'ok' : 'bad');
 }
 
 async function nodeSpeedtest(id) {
@@ -1215,7 +1215,7 @@ async function nodeSpeedtest(id) {
     [80, 'Testing upload speed...']
   ], 340);
   const r = await api('api/servers/' + id + '/speedtest', 'POST', { async: false }, 65000);
-  await prog.finish(!!(r && r.ok), r && r.ok ? (isFa() ? '✔ تست سرعت کامل شد' : '✔ Speedtest Done') : (isFa() ? '✖ خطا در تست' : '✖ Speedtest Failed'));
+  await prog.finish(!!(r && r.ok), r && r.ok ? (isFa() ? 'تست سرعت کامل شد' : 'Speedtest Done') : (isFa() ? 'خطا در تست' : 'Speedtest Failed'));
   if (out) out.textContent = (r && (r.output || r.message || r.error)) || 'Done';
 }
 
@@ -1227,7 +1227,7 @@ async function nodeIranCheck(id) {
 }
 
 async function nodePeerAct(id, ep) {
-  toast('⏳ Running ' + ep + '...');
+  toast('Running ' + ep + '...');
   const r = await api('api/servers/' + id + '/' + ep, 'POST', {}, 45000);
   toast((r && (r.message || r.error)) || 'Done', r && r.ok ? 'ok' : 'bad');
   fetchServers();
@@ -1312,7 +1312,7 @@ function buildTunnelsBodyHtml() {
   const engineDock = engCounts.size > 1 ? `
     <div class="tx-group-dock">
       <button type="button" class="tx-cat-chip ${NET_UI.tunEngine === 'all' ? 'active' : ''}" onclick="NET_UI.tunEngine='all'; patchTunnelsLiveDOM();">
-        <span>⚡</span><span>${isFa() ? 'همه موتورها' : 'All Engines'}</span><span class="tx-cat-cnt">${all.length}</span>
+        <span><span class="tx-vi is-accent" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg></span></span><span>${isFa() ? 'همه موتورها' : 'All Engines'}</span><span class="tx-cat-cnt">${all.length}</span>
       </button>
       ${Array.from(engCounts.entries()).sort((a, b) => b[1] - a[1]).map(([eng, cnt]) => `
         <button type="button" class="tx-cat-chip ${NET_UI.tunEngine === eng ? 'active' : ''}" data-eng="${esc(eng)}" onclick="NET_UI.tunEngine=this.dataset.eng; patchTunnelsLiveDOM();">
@@ -1326,10 +1326,10 @@ function buildTunnelsBodyHtml() {
     <div class="tx-chips" style="margin-bottom:12px;">
       ${[
         ['all', `${t('all')} (${all.length})`],
-        ['connected', `🟢 ${t('connected')} (${cntConn})`],
-        ['down', `🔴 ${t('down')} (${cntDown})`],
-        ['stopped', `⏸ ${t('stopped')} (${cntStop})`],
-        ['smart', `✦ Smart (${cntSmart})`]
+        ['connected', `<span class="tx-vi is-ok" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="5" fill="currentColor" stroke="none"/></svg></span> ${t('connected')} (${cntConn})`],
+        ['down', `<span class="tx-vi is-err" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="5" fill="currentColor" stroke="none"/></svg></span> ${t('down')} (${cntDown})`],
+        ['stopped', `<span class="tx-vi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/></svg></span> ${t('stopped')} (${cntStop})`],
+        ['smart', `<span class="tx-vi is-accent" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3-1.9 5.8a2 2 0 0 1-1.3 1.3L3 12l5.8 1.9a2 2 0 0 1 1.3 1.3L12 21l1.9-5.8a2 2 0 0 1 1.3-1.3L21 12l-5.8-1.9a2 2 0 0 1-1.3-1.3Z"/></svg></span> Smart (${cntSmart})`]
       ].map(([id, lbl]) => `<button type="button" class="tx-chip ${NET_UI.tunFilter === id ? 'active' : ''}" onclick="NET_UI.tunFilter='${id}'; patchTunnelsLiveDOM();">${esc(lbl)}</button>`).join('')}
     </div>`;
 
@@ -1408,7 +1408,7 @@ function buildTunnelsBodyHtml() {
     Array.from(byEng.entries())
       .sort(([a], [b]) => a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' }))
       .forEach(([eng, items]) => {
-        bodyHtml += renderTunGroup(eng.toUpperCase(), '⚡', '', engBadgeColor(eng), items);
+        bodyHtml += renderTunGroup(eng.toUpperCase(), '', '', engBadgeColor(eng), items);
       });
   } else {
     bodyHtml = `<div class="tx-grid-2">${list.map(tu => renderTunnelCard(tu)).join('')}</div>`;
@@ -1483,7 +1483,7 @@ window.renderTunnelsView = function (root) {
       <div class="tx-row">
         <button type="button" class="tx-btn sm ok" onclick="openHealerDrawer()">${ic('shield', 13)}<span>${isFa() ? (c.telegram_alert !== false ? 'هشدار تانل: فعال' : 'هشدار تانل: خاموش') : (c.telegram_alert !== false ? 'Alerts: ON' : 'Alerts: OFF')}</span></button>
         <span class="tx-live-pulse" id="tx-tun-live-ts"><span class="tx-dot ok pulse"></span>LIVE</span>
-        <button type="button" class="tx-btn sm" onclick="openEdgeScanModalUI()" title="Cloudflare / Arvan Clean IP Scanner">🌐 Clean IP</button>
+        <button type="button" class="tx-btn sm" onclick="openEdgeScanModalUI()" title="Cloudflare / Arvan Clean IP Scanner"><span class="tx-vi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg></span> Clean IP</button>
         <button type="button" class="tx-btn sm" id="btn-rebuild-all-tuns" onclick="rebuildAllTunnelsStable()" title="${isFa() ? 'پاکسازی sysctlهای قدیمی و بازسازی همه تانل‌های فعال با معماری پایدار جدید' : 'Clean legacy sysctls and rebuild all active tunnels with stable settings'}">${ic('rotate', 13)}<span>${isFa() ? 'بازسازی همه' : 'Rebuild All'}</span></button>
         <button type="button" class="tx-btn sm ok" onclick="openTunnelModal(0, 'smart')">${ic('spark', 13)}<span>Smart Tunnel</span></button>
         <button type="button" class="tx-btn sm pri" onclick="openTunnelModal(0, 'manual')">${ic('plus', 13)}<span>${isFa() ? 'تانل جدید' : 'New Tunnel'}</span></button>
@@ -1492,7 +1492,7 @@ window.renderTunnelsView = function (root) {
 
     <div id="tx-tun-confirm-banner" class="tx-banner ${NET_UI.tunConfirm ? '' : 'hidden'}">
       <span id="tx-tun-confirm-msg" style="font-size:0.8rem; font-weight:700;"></span>
-      <button type="button" class="tx-btn sm ok" onclick="confirmTunnelEdit()">✔ ${isFa() ? 'تایید تغییرات' : 'Confirm Keep'}</button>
+      <button type="button" class="tx-btn sm ok" onclick="confirmTunnelEdit()"><span class="tx-vi is-ok" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg></span> ${isFa() ? 'تایید تغییرات' : 'Confirm Keep'}</button>
     </div>
 
     <div class="tx-between" style="margin-bottom:12px; flex-wrap:wrap; gap:10px;">
@@ -1536,7 +1536,7 @@ function renderTunnelCard(tu) {
         <span class="tx-dot ${isAct ? (conn ? 'ok pulse' : 'bad') : ''}" data-f="dot"></span>
         <strong style="font-size:0.95rem;">${esc(tu.name)}</strong>
         <span class="tx-pill mono" style="color:${eCol}; border-color:${eCol}80; background:${eCol}22;">${esc(eng.toUpperCase())}${tr && tr !== 'raw' ? ':' + esc(tr.toUpperCase()) : ''}${ipm ? '@' + esc(ipm.toUpperCase()) : ''}</span>
-        ${isSmart ? `<span class="tx-pill ${pol && !pol.enabled ? '' : 'purple'}" style="cursor:pointer;" onclick="toggleSmartFailover(${tu.id})" title="Toggle Smart Auto-Failover">✦ SMART${pol && !pol.enabled ? '·OFF' : ''}</span>` : ''}
+        ${isSmart ? `<span class="tx-pill ${pol && !pol.enabled ? '' : 'purple'}" style="cursor:pointer;" onclick="toggleSmartFailover(${tu.id})" title="Toggle Smart Auto-Failover"><span class="tx-vi is-accent" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3-1.9 5.8a2 2 0 0 1-1.3 1.3L3 12l5.8 1.9a2 2 0 0 1 1.3 1.3L12 21l1.9-5.8a2 2 0 0 1 1.3-1.3L21 12l-5.8-1.9a2 2 0 0 1-1.3-1.3Z"/></svg></span> SMART${pol && !pol.enabled ? '·OFF' : ''}</span>` : ''}
       </div>
       <span class="tx-pill ${isAct ? (hasLive ? (conn ? 'ok' : 'bad') : 'warn') : ''} mono" data-f="st" title="${esc((lp && lp.conn_detail) || '')}">${esc(stLbl)}</span>
     </div>
@@ -1560,16 +1560,16 @@ function renderTunnelCard(tu) {
 
     <div class="tx-tun-actions">
       <button type="button" class="tx-btn xs ok" onclick="tunnelAction(${tu.id},'restart')">↻ ${isFa() ? 'ریستارت' : 'Restart'}</button>
-      <button type="button" class="tx-btn xs ${isAct ? 'warn' : 'pri'}" onclick="tunnelAction(${tu.id},'${isAct ? 'stop' : 'start'}')">${isAct ? '■ ' + (isFa() ? 'توقف' : 'Stop') : '▶ ' + (isFa() ? 'شروع' : 'Start')}</button>
-      ${canRot ? `<button type="button" class="tx-btn xs purple" onclick="rotateTunnelPort(${tu.id})" title="Rotate Port Now">🎲 ${isFa() ? 'چرخش پورت' : 'Rotate'}</button>` : ''}
-      <button type="button" class="tx-btn xs" onclick="tunnelSpeedtest(${tu.id})">⚡ Speed</button>
-      <button type="button" class="tx-btn xs" data-tname="${esc(tu.name)}" onclick="tunnelLogs(${tu.id}, this.dataset.tname)">📜 Logs</button>
+      <button type="button" class="tx-btn xs ${isAct ? 'warn' : 'pri'}" onclick="tunnelAction(${tu.id},'${isAct ? 'stop' : 'start'}')">${isAct ? '■ ' + (isFa() ? 'توقف' : 'Stop') : '' + (isFa() ? 'شروع' : 'Start')}</button>
+      ${canRot ? `<button type="button" class="tx-btn xs purple" onclick="rotateTunnelPort(${tu.id})" title="Rotate Port Now"><span class="tx-vi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 3 21 3 21 8"/><line x1="4" y1="20" x2="21" y2="3"/><polyline points="21 16 21 21 16 21"/><line x1="15" y1="15" x2="21" y2="21"/></svg></span> ${isFa() ? 'چرخش پورت' : 'Rotate'}</button>` : ''}
+      <button type="button" class="tx-btn xs" onclick="tunnelSpeedtest(${tu.id})"><span class="tx-vi is-accent" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg></span> Speed</button>
+      <button type="button" class="tx-btn xs" data-tname="${esc(tu.name)}" onclick="tunnelLogs(${tu.id}, this.dataset.tname)"><span class="tx-vi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg></span> Logs</button>
       ${['gre', 'ip6gre', 'ipip', 'vxlan'].includes(eng) ? `<button type="button" class="tx-btn xs" onclick="tunnelPMTU(${tu.id})">PMTU</button>` : ''}
       ${['gre', 'ip6gre', 'ipip'].includes(eng) ? `<button type="button" class="tx-btn xs" onclick="tunnelMikrotik(${tu.id})">MikroTik</button>` : ''}
       <button type="button" class="tx-btn xs" onclick="resetTunnelTraffic(${tu.id})" title="Reset Traffic">0B</button>
       <button type="button" class="tx-btn xs sky" onclick="openTunnelInfoModal(${tu.id})" title="${isFa() ? 'مشخصات کامل تانل' : 'Full Tunnel Info'}">ℹ ${isFa() ? 'اینفو' : 'Info'}</button>
-      <button type="button" class="tx-btn xs pri" onclick="openTunnelModal(${tu.id})">✏️ ${esc(t('edit'))}</button>
-      <button type="button" class="tx-btn xs bad" data-tname="${esc(tu.name)}" onclick="deleteTunnel(${tu.id}, this.dataset.tname)">✕</button>
+      <button type="button" class="tx-btn xs pri" onclick="openTunnelModal(${tu.id})"><span class="tx-vi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3a2.83 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/></svg></span> ${esc(t('edit'))}</button>
+      <button type="button" class="tx-btn xs bad" data-tname="${esc(tu.name)}" onclick="deleteTunnel(${tu.id}, this.dataset.tname)"><span class="tx-vi is-err" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></span></button>
     </div>
   </div>`;
 }
@@ -1691,7 +1691,7 @@ function openTunnelInfoModal(id) {
         <span class="tx-pill mono">#${tu.id}</span>
         <strong style="font-size:1rem;">${esc(tu.name)}</strong>
         ${stBadge}
-        ${ex.smart_tunnel ? '<span class="tx-pill purple">✦ SMART</span>' : ''}
+        ${ex.smart_tunnel ? '<span class="tx-pill purple"><span class="tx-vi is-accent" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3-1.9 5.8a2 2 0 0 1-1.3 1.3L3 12l5.8 1.9a2 2 0 0 1 1.3 1.3L12 21l1.9-5.8a2 2 0 0 1 1.3-1.3L21 12l-5.8-1.9a2 2 0 0 1-1.3-1.3Z"/></svg></span> SMART</span>' : ''}
       </div>
       <span class="mono" style="font-size:0.74rem; color:var(--muted); cursor:pointer;" onclick="copyText('${esc(unitName)}','Unit')" title="${isFa() ? 'کپی نام سرویس' : 'Copy systemd unit'}">${esc(unitName)}</span>
     </div>
@@ -1731,13 +1731,13 @@ function openTunnelInfoModal(id) {
           <div class="tx-info-k">${isFa() ? 'توکن احراز هویت تانل' : 'Tunnel Token'}</div>
           <div class="tx-info-v">
             <span class="mono" id="ti-tok-val" data-raw="${esc(tokStr)}" data-shown="0">${esc(tokMask)}</span>
-            ${tokStr ? `<button type="button" class="tx-btn xs" onclick="const el=$('ti-tok-val');const s=el.dataset.shown==='1';el.textContent=s?'${esc(tokMask)}':el.dataset.raw;el.dataset.shown=s?'0':'1';">👁</button><button type="button" class="tx-btn xs" onclick="copyText($('ti-tok-val').dataset.raw,'Token')">📋</button>` : ''}
+            ${tokStr ? `<button type="button" class="tx-btn xs" onclick="const el=$('ti-tok-val');const s=el.dataset.shown==='1';el.textContent=s?'${esc(tokMask)}':el.dataset.raw;el.dataset.shown=s?'0':'1';"><span class="tx-vi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg></span></button><button type="button" class="tx-btn xs" onclick="copyText($('ti-tok-val').dataset.raw,'Token')"><span class="tx-vi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg></span></button>` : ''}
           </div>
         </div>
         <div class="tx-info-kv full">
           <div class="tx-between">
             <span class="tx-info-k">${isFa() ? `پورت‌های فورواردشده (${portItems.length} پورت)` : `Forwarded Ports (${portItems.length})`}</span>
-            ${tu.ports ? `<button type="button" class="tx-btn xs" onclick="copyText('${esc(tu.ports)}','Ports')">📋 ${isFa() ? 'کپی همه' : 'Copy All'}</button>` : ''}
+            ${tu.ports ? `<button type="button" class="tx-btn xs" onclick="copyText('${esc(tu.ports)}','Ports')"><span class="tx-vi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg></span> ${isFa() ? 'کپی همه' : 'Copy All'}</button>` : ''}
           </div>
           <div class="tx-port-chips">
             ${portItems.map(p => `<span class="tx-port-chip">${esc(p)}</span>`).join('') || '<span style="color:var(--muted);">—</span>'}
@@ -1803,14 +1803,14 @@ function openTunnelInfoModal(id) {
         </div>
       </div>` : ''}
 
-    ${tu.last_error ? `<div class="tx-pill bad" style="width:100%; justify-content:flex-start; padding:8px 11px; border-radius:10px; white-space:normal;">✖ ${esc(tu.last_error)}</div>` : ''}
+    ${tu.last_error ? `<div class="tx-pill bad" style="width:100%; justify-content:flex-start; padding:8px 11px; border-radius:10px; white-space:normal;"><span class="tx-vi is-err" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></span> ${esc(tu.last_error)}</div>` : ''}
   `;
 
   const foot = `
     <div class="tx-row" style="gap:6px;">
       <button type="button" class="tx-btn sm ok" onclick="rebuildSingleTunnelUI(${tu.id}, ${canRot ? 'true' : 'false'})">↻ ${isFa() ? (canRot ? 'ریبیلد + تغییر پورت' : 'ریبیلد تانل') : (canRot ? 'Rebuild + Rotate Port' : 'Rebuild Tunnel')}</button>
-      <button type="button" class="tx-btn sm" onclick="copyTunnelInfoSummary(${tu.id})">📋 ${isFa() ? 'کپی خلاصه' : 'Copy Summary'}</button>
-      <button type="button" class="tx-btn sm" onclick="closeModal(); openTunnelModal(${tu.id})">✏️ ${esc(t('edit'))}</button>
+      <button type="button" class="tx-btn sm" onclick="copyTunnelInfoSummary(${tu.id})"><span class="tx-vi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg></span> ${isFa() ? 'کپی خلاصه' : 'Copy Summary'}</button>
+      <button type="button" class="tx-btn sm" onclick="closeModal(); openTunnelModal(${tu.id})"><span class="tx-vi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3a2.83 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/></svg></span> ${esc(t('edit'))}</button>
     </div>
     <button type="button" class="tx-btn sm" onclick="closeModal()">${esc(t('close'))}</button>
   `;
@@ -1838,12 +1838,12 @@ function copyTunnelInfoSummary(id) {
 }
 
 async function rebuildSingleTunnelUI(id, rotatePort) {
-  toast(isFa() ? '⏳ در حال بازسازی تانل و تغییر پورت...' : '⏳ Rebuilding tunnel...');
+  toast(isFa() ? 'در حال بازسازی تانل و تغییر پورت...' : 'Rebuilding tunnel...');
   const r = await api('api/tunnels/' + id + '/rebuild', 'POST', { rotate_port: !!rotatePort }, 90000);
   if (r && r.ok) {
     toast(r.rotated
-      ? (isFa() ? `✔ بازسازی شد · پورت کنترل: ${r.old_port} → ${r.new_port}` : `✔ Rebuilt · Control port: ${r.old_port} → ${r.new_port}`)
-      : (r.message || (isFa() ? '✔ تانل با موفقیت بازسازی شد' : '✔ Tunnel rebuilt')), 'ok');
+      ? (isFa() ? `بازسازی شد · پورت کنترل: ${r.old_port} → ${r.new_port}` : `Rebuilt · Control port: ${r.old_port} → ${r.new_port}`)
+      : (r.message || (isFa() ? 'تانل با موفقیت بازسازی شد' : 'Tunnel rebuilt')), 'ok');
     await fetchTunnels();
     await fetchTunnelLivePings(true);
     if ($('tx-modal')?.classList.contains('open')) openTunnelInfoModal(id);
@@ -1883,7 +1883,7 @@ function rebuildAllTunnelsStable() {
         : `<b>${targets.length} active tunnel(s)</b> will be rebuilt <b>one by one in order</b> with legacy sysctls cleaned and each tunnel's control port rotated to a fresh free port.`}
     </div>
     <label class="tx-check-row" style="margin-bottom:10px;">
-      <span>🎲 ${isFa() ? 'تغییر خودکار پورت کنترل هر تانل هنگام بازسازی' : 'Rotate each tunnel control port during rebuild'}</span>
+      <span><span class="tx-vi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 3 21 3 21 8"/><line x1="4" y1="20" x2="21" y2="3"/><polyline points="21 16 21 21 16 21"/><line x1="15" y1="15" x2="21" y2="21"/></svg></span> ${isFa() ? 'تغییر خودکار پورت کنترل هر تانل هنگام بازسازی' : 'Rotate each tunnel control port during rebuild'}</span>
       <input type="checkbox" id="rb-rot-chk" checked>
     </label>
     <div id="rb-prog-wrap" class="hidden" style="margin-bottom:8px;">
@@ -1923,7 +1923,7 @@ async function runSequentialRebuildQueue() {
       const row = $('rb-row-' + tu.id);
       const st = $('rb-st-' + tu.id);
       if (row) { row.classList.remove('is-ok', 'is-err'); row.classList.add('is-run'); row.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }
-      if (st) { st.style.color = 'var(--accent)'; st.textContent = isFa() ? '⏳ در حال بازسازی...' : '⏳ Rebuilding...'; }
+      if (st) { st.style.color = 'var(--accent)'; st.textContent = isFa() ? 'در حال بازسازی...' : 'Rebuilding...'; }
       if ($('rb-prog-lbl')) $('rb-prog-lbl').textContent = `${i + 1} / ${targets.length} — ${tu.name}`;
       const pctStart = Math.round((i / targets.length) * 100);
       if ($('rb-prog-pct')) $('rb-prog-pct').textContent = pctStart + '%';
@@ -1937,8 +1937,8 @@ async function runSequentialRebuildQueue() {
         if (st) {
           st.style.color = 'var(--ok)';
           st.textContent = r.rotated
-            ? `✔ :${r.old_port} → :${r.new_port}`
-            : (isFa() ? '✔ بازسازی شد' : '✔ Rebuilt');
+            ? `:${r.old_port} → :${r.new_port}`
+            : (isFa() ? 'بازسازی شد' : 'Rebuilt');
         }
         if (r.new_port) tu.tunnel_port = r.new_port;
       } else {
@@ -1946,7 +1946,7 @@ async function runSequentialRebuildQueue() {
         if (row) row.classList.add('is-err');
         if (st) {
           st.style.color = 'var(--bad)';
-          st.textContent = '✖ ' + String((r && r.error) || 'Failed').slice(0, 60);
+          st.textContent = '' + String((r && r.error) || 'Failed').slice(0, 60);
         }
       }
       const pctDone = Math.round(((i + 1) / targets.length) * 100);
@@ -1959,7 +1959,7 @@ async function runSequentialRebuildQueue() {
         ? `پایان یافت: ${okCnt} موفق${failCnt ? ` · ${failCnt} ناموفق` : ''}`
         : `Completed: ${okCnt} OK${failCnt ? ` · ${failCnt} failed` : ''}`;
     }
-    toast(isFa() ? `✔ بازسازی ترتیبی کامل شد (${okCnt}/${targets.length})` : `✔ Sequential rebuild done (${okCnt}/${targets.length})`, failCnt ? 'bad' : 'ok');
+    toast(isFa() ? `بازسازی ترتیبی کامل شد (${okCnt}/${targets.length})` : `Sequential rebuild done (${okCnt}/${targets.length})`, failCnt ? 'bad' : 'ok');
     await fetchTunnels();
     await fetchTunnelLivePings(true);
   } finally {
@@ -1973,7 +1973,7 @@ async function runSequentialRebuildQueue() {
 }
 
 async function tunnelAction(id, action) {
-  toast('⏳ ' + action + '...');
+  toast('' + action + '...');
   const r = await api('api/tunnels/' + id + '/action', 'POST', { action }, 45000);
   toast((r && (r.message || r.error)) || 'Done', r && r.ok ? 'ok' : 'bad');
   await fetchTunnels();
@@ -1981,7 +1981,7 @@ async function tunnelAction(id, action) {
 }
 
 async function rotateTunnelPort(id) {
-  toast(isFa() ? '🎲 در حال تغییر پورت کنترل تانل...' : '🎲 Rotating control port...');
+  toast(isFa() ? 'در حال تغییر پورت کنترل تانل...' : 'Rotating control port...');
   const r = await api('api/tunnels/' + id + '/rotate-port', 'POST', {}, 60000);
   toast((r && (r.message || r.error)) || 'Rotated', r && r.ok ? 'ok' : 'bad');
   await fetchTunnels();
@@ -2044,7 +2044,7 @@ function startTxProgress(prefix, stages, stepMs = 260) {
     async finish(ok, finalLbl) {
       stopped = true;
       clearInterval(tmr);
-      apply(100, finalLbl || (ok ? (isFa() ? '✔ تکمیل شد' : '✔ Completed') : (isFa() ? '✖ خطا در اجرا' : '✖ Failed')), ok ? 'ok' : 'err');
+      apply(100, finalLbl || (ok ? (isFa() ? 'تکمیل شد' : 'Completed') : (isFa() ? 'خطا در اجرا' : 'Failed')), ok ? 'ok' : 'err');
       await new Promise(res => setTimeout(res, 220));
     },
     cancel() {
@@ -2069,7 +2069,7 @@ function parseTunnelSpeedMetrics(raw) {
 
 async function tunnelSpeedtest(id) {
   const tu = (TX.tunnels || []).find(x => +x.id === +id);
-  const tTitle = tu ? `${isFa() ? '⚡ تست سرعت تانل — ' : '⚡ Tunnel Speedtest — '}${tu.name}` : '⚡ Tunnel Speedtest';
+  const tTitle = tu ? `${isFa() ? 'تست سرعت تانل — ' : 'Tunnel Speedtest — '}${tu.name}` : 'Tunnel Speedtest';
   const bodyHtml = `
     ${renderTxProgBox('ts-prog', isFa() ? 'اتصال به سرورها و بررسی پورت تست...' : 'Connecting to nodes & checking test port...')}
     <div id="ts-res-wrap"></div>`;
@@ -2103,8 +2103,8 @@ async function tunnelSpeedtest(id) {
   const ok = !!(r && r.ok);
   const rawOut = (r && (r.output || r.message || r.error)) || 'Done';
   await prog.finish(ok, ok
-    ? (isFa() ? '✔ تست سرعت با موفقیت انجام شد' : '✔ Speedtest Completed')
-    : (isFa() ? '✖ خطا در انجام تست سرعت' : '✖ Speedtest Failed'));
+    ? (isFa() ? 'تست سرعت با موفقیت انجام شد' : 'Speedtest Completed')
+    : (isFa() ? 'خطا در انجام تست سرعت' : 'Speedtest Failed'));
 
   if ($('ts-retest-btn')) $('ts-retest-btn').disabled = false;
   const wrap = $('ts-res-wrap');
@@ -2131,13 +2131,13 @@ async function tunnelSpeedtest(id) {
 }
 
 async function tunnelLogs(id, name) {
-  openModal('📜 Logs — ' + name, '<pre class="tx-pre">Loading logs...</pre>', '', 'lg');
+  openModal('<span class="tx-vi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg></span> Logs — ' + name, '<pre class="tx-pre">Loading logs...</pre>', '', 'lg');
   const r = await api('api/tunnels/' + id + '/action', 'POST', { action: 'logs' });
   if ($('md-body')) $('md-body').innerHTML = `<pre class="tx-pre">${esc((r && (r.output || r.error)) || 'No logs')}</pre>`;
 }
 
 async function tunnelPMTU(id) {
-  toast('⏳ Probing Path MTU...');
+  toast('Probing Path MTU...');
   const r = await api('api/tunnels/' + id + '/pmtu', 'POST', {}, 35000);
   toast((r && (r.message || r.error)) || 'Done', r && r.ok ? 'ok' : 'bad');
 }
@@ -2166,7 +2166,7 @@ async function deleteTunnel(id, name) {
   const r = await api('api/tunnels/' + id, 'DELETE', undefined, 45000);
   if (r && r.ok) {
     const hasW = Array.isArray(r.warnings) && r.warnings.length > 0;
-    toast(hasW ? ('⚠️ ' + r.message) : '✔ Deleted', hasW ? 'bad' : 'ok');
+    toast(hasW ? ('' + r.message) : 'Deleted', hasW ? 'bad' : 'ok');
   } else {
     toast((r && r.error) || 'Failed', 'bad');
   }
@@ -2193,8 +2193,8 @@ function openTunnelModal(id = 0, mode = 'manual') {
     <input type="hidden" id="tm-id" value="${id || 0}">
     ${!tu ? `
       <div class="tx-tabs" style="margin-bottom:12px;">
-        <button type="button" class="tx-tab ${mode === 'manual' ? 'active' : ''}" onclick="openTunnelModal(0,'manual')">⚙️ Manual</button>
-        <button type="button" class="tx-tab ${mode === 'smart' ? 'active' : ''}" onclick="openTunnelModal(0,'smart')">✦ Smart Tunnel</button>
+        <button type="button" class="tx-tab ${mode === 'manual' ? 'active' : ''}" onclick="openTunnelModal(0,'manual')"><span class="tx-vi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/></svg></span> Manual</button>
+        <button type="button" class="tx-tab ${mode === 'smart' ? 'active' : ''}" onclick="openTunnelModal(0,'smart')"><span class="tx-vi is-accent" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3-1.9 5.8a2 2 0 0 1-1.3 1.3L3 12l5.8 1.9a2 2 0 0 1 1.3 1.3L12 21l1.9-5.8a2 2 0 0 1 1.3-1.3L21 12l-5.8-1.9a2 2 0 0 1-1.3-1.3Z"/></svg></span> Smart Tunnel</button>
       </div>` : ''}
 
     <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
@@ -2202,21 +2202,21 @@ function openTunnelModal(id = 0, mode = 'manual') {
       <div class="tx-field"><label>${isFa() ? 'پورت کنترل' : 'Control Port'}</label>
         <div class="tx-row" style="flex-wrap:nowrap;">
           <input id="tm-cport" type="number" class="tx-inp mono" value="${tu ? (tu.tunnel_port || 24080) : Math.floor(20000 + Math.random() * 32000)}" oninput="scheduleTestPortCheck()">
-          <button type="button" class="tx-btn sm" onclick="pickFreeControlPort()" title="Find Free Port">🎲</button>
+          <button type="button" class="tx-btn sm" onclick="pickFreeControlPort()" title="Find Free Port"><span class="tx-vi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 3 21 3 21 8"/><line x1="4" y1="20" x2="21" y2="3"/><polyline points="21 16 21 21 16 21"/><line x1="15" y1="15" x2="21" y2="21"/></svg></span></button>
         </div>
       </div>
     </div>
 
     <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
-      <div class="tx-field"><label>🇮🇷 ${isFa() ? 'سرور ایران (ورودی)' : 'Iran Server (Entry)'}</label><select id="tm-ir" class="tx-sel" onchange="scheduleTestPortCheck()">${irOpts}</select></div>
-      <div class="tx-field"><label>🌍 ${isFa() ? 'سرور خارج (خروجی)' : 'Foreign Server (Exit)'}</label><select id="tm-fr" class="tx-sel">${frOpts}</select></div>
+      <div class="tx-field"><label><svg class="flag-svg" style="width:18px;height:12px;vertical-align:-1px;border-radius:2px;" viewBox="0 0 30 20"><rect width="30" height="6.67" fill="#239f40"/><rect y="6.67" width="30" height="6.67" fill="#fff"/><rect y="13.33" width="30" height="6.67" fill="#da0000"/><circle cx="15" cy="10" r="2.2" fill="#da0000"/></svg> ${isFa() ? 'سرور ایران (ورودی)' : 'Iran Server (Entry)'}</label><select id="tm-ir" class="tx-sel" onchange="scheduleTestPortCheck()">${irOpts}</select></div>
+      <div class="tx-field"><label><span class="tx-vi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg></span> ${isFa() ? 'سرور خارج (خروجی)' : 'Foreign Server (Exit)'}</label><select id="tm-fr" class="tx-sel">${frOpts}</select></div>
     </div>
 
     <div class="tx-field">
       <label>${isFa() ? 'پورت‌های فوروارد (با کاما جدا کنید)' : 'Forward Ports (comma-separated)'}</label>
       <div class="tx-row" style="flex-wrap:nowrap;">
         <input id="tm-ports" class="tx-inp mono" value="${esc(tu ? tu.ports : '443, 8443')}" placeholder="443, 2053, 8443" oninput="scheduleTestPortCheck()">
-        <button type="button" class="tx-btn sm" onclick="checkTunnelPortConflict()">🔍 ${isFa() ? 'بررسی پورت' : 'Check'}</button>
+        <button type="button" class="tx-btn sm" onclick="checkTunnelPortConflict()"><span class="tx-vi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg></span> ${isFa() ? 'بررسی پورت' : 'Check'}</button>
       </div>
       <div id="tm-port-warn" class="tx-row" style="margin-top:8px; gap:6px; flex-wrap:wrap;"></div>
     </div>
@@ -2298,9 +2298,9 @@ function openTunnelModal(id = 0, mode = 'manual') {
   const foot = mode === 'smart'
     ? `<button type="button" class="tx-btn sm bad hidden" id="tm-smt-stop" onclick="stopSmartDeploy()">${esc(t('close'))} / Stop</button>
        <button type="button" class="tx-btn sm" onclick="closeModal()">${esc(t('cancel'))}</button>
-       <button type="button" class="tx-btn sm pri" id="tm-smt-go" onclick="startSmartDeploy()">✦ ${isFa() ? 'شروع بنچمارک و ساخت' : 'Start Smart Tunnel'}</button>`
+       <button type="button" class="tx-btn sm pri" id="tm-smt-go" onclick="startSmartDeploy()"><span class="tx-vi is-accent" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3-1.9 5.8a2 2 0 0 1-1.3 1.3L3 12l5.8 1.9a2 2 0 0 1 1.3 1.3L12 21l1.9-5.8a2 2 0 0 1 1.3-1.3L21 12l-5.8-1.9a2 2 0 0 1-1.3-1.3Z"/></svg></span> ${isFa() ? 'شروع بنچمارک و ساخت' : 'Start Smart Tunnel'}</button>`
     : `<button type="button" class="tx-btn sm" onclick="closeModal()">${esc(t('cancel'))}</button>
-       <button type="button" class="tx-btn sm ok" id="tm-proto-test-btn" onclick="testProtocolInModal(${tu ? tu.id : 0})">⚡ ${isFa() ? 'تست پروتکل' : 'Test Protocol'}</button>
+       <button type="button" class="tx-btn sm ok" id="tm-proto-test-btn" onclick="testProtocolInModal(${tu ? tu.id : 0})"><span class="tx-vi is-accent" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg></span> ${isFa() ? 'تست پروتکل' : 'Test Protocol'}</button>
        <button type="button" class="tx-btn sm pri" id="tm-deploy-btn" onclick="submitTunnelModal(${id || 0}, '${mode}')">${tu ? (isFa() ? 'ذخیره و اعمال' : 'Save & Redeploy') : (isFa() ? 'ساخت و اجرا' : 'Deploy Tunnel')}</button>`;
 
   openModal(tu ? (isFa() ? 'ویرایش تانل' : 'Edit Tunnel') : (isFa() ? 'ساخت تانل' : 'Create Tunnel'), body, foot, 'lg');
@@ -2339,7 +2339,7 @@ async function pickFreeControlPort() {
   const r = await api(`api/tunnels/free-port?iran_id=${irId}&foreign_id=${$('tm-fr')?.value || 0}&preferred=${$('tm-cport')?.value || 3080}`);
   if (r && r.ok && r.port && $('tm-cport')) {
     $('tm-cport').value = r.port;
-    toast('🎲 Free port: ' + r.port, 'ok');
+    toast('Free port: ' + r.port, 'ok');
   }
 }
 
@@ -2354,7 +2354,7 @@ async function checkTunnelPortConflict(quiet) {
   const exTid = parseInt($('tm-id')?.value || '0', 10) || 0;
   const box = $('tm-port-warn');
   if (!irId) return;
-  if (box) box.innerHTML = `<span class="tx-pill">⏳ ${isFa() ? 'در حال بررسی زنده پورت‌ها...' : 'Checking live ports...'}</span>`;
+  if (box) box.innerHTML = `<span class="tx-pill"><span class="tx-vi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg></span> ${isFa() ? 'در حال بررسی زنده پورت‌ها...' : 'Checking live ports...'}</span>`;
   const r = await api('api/tunnels/check-ports', 'POST', {
     iran_server_id: irId,
     foreign_server_id: parseInt($('tm-fr')?.value || '0', 10),
@@ -2369,14 +2369,14 @@ async function checkTunnelPortConflict(quiet) {
       if (list.length) {
         const busyPorts = Array.from(new Set(list.map(c => +c.port).filter(p => p > 0)));
         const fkBtn = (irId > 0 && busyPorts.length)
-          ? `<button type="button" class="tx-btn xs bad" data-sid="${irId}" data-ports="${esc(busyPorts.join(','))}" onclick="forceKillModalPorts(+this.dataset.sid, this.dataset.ports, this)">🔥 ${isFa() ? 'فورس کیل پورت‌های درگیر' : 'Force Kill Busy Ports'}</button>`
+          ? `<button type="button" class="tx-btn xs bad" data-sid="${irId}" data-ports="${esc(busyPorts.join(','))}" onclick="forceKillModalPorts(+this.dataset.sid, this.dataset.ports, this)"><span class="tx-vi is-accent" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg></span> ${isFa() ? 'فورس کیل پورت‌های درگیر' : 'Force Kill Busy Ports'}</button>`
           : '';
-        box.innerHTML = list.map(c => `<span class="tx-pill bad mono">⚠️ :${c.port} (${esc(c.detail)})</span>`).join('') + fkBtn;
+        box.innerHTML = list.map(c => `<span class="tx-pill bad mono"><span class="tx-vi is-warn" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg></span> :${c.port} (${esc(c.detail)})</span>`).join('') + fkBtn;
       } else {
-        box.innerHTML = `<span class="tx-pill ok">✔ ${isFa() ? 'تمام پورت‌ها آزاد هستند' : 'All ports are free'}</span>`;
+        box.innerHTML = `<span class="tx-pill ok"><span class="tx-vi is-ok" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg></span> ${isFa() ? 'تمام پورت‌ها آزاد هستند' : 'All ports are free'}</span>`;
       }
     }
-    if (!quiet) toast(r.has_conflict ? ('⚠ ' + list.map(c => c.port + ':' + c.detail).join(', ')) : '✔ No port conflicts', r.has_conflict ? 'bad' : 'ok');
+    if (!quiet) toast(r.has_conflict ? ('' + list.map(c => c.port + ':' + c.detail).join(', ')) : 'No port conflicts', r.has_conflict ? 'bad' : 'ok');
   }
 }
 
@@ -2388,7 +2388,7 @@ async function forceKillModalPorts(serverId, portsCsv, btnEl) {
     : `Force-kill all background processes & lingering tunnel services occupying ports (${ports.join(', ')})?\n(SSH, Agent & Panel ports are protected)`;
   if (!confirm(msg)) return;
   const prev = btnEl ? btnEl.textContent : '';
-  if (btnEl) { btnEl.disabled = true; btnEl.textContent = isFa() ? '⏳ در حال بستن...' : '⏳ Killing...'; }
+  if (btnEl) { btnEl.disabled = true; btnEl.textContent = isFa() ? 'در حال بستن...' : 'Killing...'; }
   try {
     const r = await api('api/tunnels/force-kill-ports', 'POST', { server_id: serverId, ports });
     toast((r && (r.message || r.error)) || 'Done', r && r.ok ? 'ok' : 'bad');
@@ -2446,7 +2446,7 @@ async function submitTunnelModal(id, mode) {
       r = await api('api/tunnels', 'POST', payload, 60000);
     }
     if (r && r.ok) {
-      toast(r.message || (isFa() ? '✔ تانل با موفقیت اعمال شد' : '✔ Tunnel applied'), 'ok');
+      toast(r.message || (isFa() ? 'تانل با موفقیت اعمال شد' : 'Tunnel applied'), 'ok');
       closeModal();
       if (r.confirm_token && id > 0) startTunnelConfirmCountdown(id, r.confirm_token, r.rollback_seconds || 60);
       await fetchTunnels();
@@ -2466,7 +2466,7 @@ function startTunnelConfirmCountdown(id, token, secs) {
   NET_UI.tunConfirmTimer = setInterval(() => {
     if (!NET_UI.tunConfirm) { clearInterval(NET_UI.tunConfirmTimer); return; }
     NET_UI.tunConfirm.left--;
-    if ($('tx-tun-confirm-msg')) $('tx-tun-confirm-msg').textContent = `⏳ Commit-Confirmed rollback in ${NET_UI.tunConfirm.left}s unless confirmed`;
+    if ($('tx-tun-confirm-msg')) $('tx-tun-confirm-msg').textContent = `Commit-Confirmed rollback in ${NET_UI.tunConfirm.left}s unless confirmed`;
     if (NET_UI.tunConfirm.left <= 0) {
       clearInterval(NET_UI.tunConfirmTimer);
       NET_UI.tunConfirm = null;
@@ -2521,7 +2521,7 @@ async function startSmartDeploy() {
       stp?.classList.add('hidden');
       if (j.error) toast(j.error, 'bad');
       else {
-        toast('✔ Smart Tunnel deployed!', 'ok');
+        toast('Smart Tunnel deployed!', 'ok');
         closeModal();
         await Promise.all([fetchTunnels(), fetchSmartPolicies()]);
         fetchTunnelLivePings();
@@ -2546,7 +2546,7 @@ async function openHealerDrawer() {
 
   const html = `
     <div class="tx-card" style="margin-bottom:12px;">
-      <div class="tx-pill ok" style="width:100%;justify-content:center;padding:7px 10px;margin-bottom:10px;">${isFa() ? '🔔 حالت فقط هشدار (بدون ریستارت یا چرخش پورت خودکار)' : '🔔 Alert-Only Mode (Zero auto-restarts or port rotation)'}</div>
+      <div class="tx-pill ok" style="width:100%;justify-content:center;padding:7px 10px;margin-bottom:10px;">${isFa() ? 'حالت فقط هشدار (بدون ریستارت یا چرخش پورت خودکار)' : 'Alert-Only Mode (Zero auto-restarts or port rotation)'}</div>
       <label class="tx-check-row" style="opacity:.55;"><span>${isFa() ? 'ریستارت خودکار (غیرفعال)' : 'Auto-Restart (Disabled)'}</span><input type="checkbox" id="hl-en" disabled></label>
       <label class="tx-check-row" style="opacity:.55;"><span>${isFa() ? 'تعویض خودکار پروتکل (غیرفعال)' : 'MSmart Auto-Switch (Disabled)'}</span><input type="checkbox" id="hl-ms" disabled></label>
       <label class="tx-check-row" style="opacity:.55;"><span>${isFa() ? 'چرخش خودکار پورت (غیرفعال)' : 'Auto-Rotate Port (Disabled)'}</span><input type="checkbox" id="hl-rot" disabled></label>
@@ -2584,8 +2584,8 @@ async function openHealerDrawer() {
       </div>
 
       <div class="tx-between" style="margin-top:10px;">
-        <button type="button" class="tx-btn sm warn" onclick="runHealerNow()">⚡ ${isFa() ? 'اجرای فوری هیلر' : 'Heal Disconnected Now'}</button>
-        <button type="button" class="tx-btn sm pri" onclick="saveHealerDrawer()">💾 ${esc(t('save'))}</button>
+        <button type="button" class="tx-btn sm warn" onclick="runHealerNow()"><span class="tx-vi is-accent" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg></span> ${isFa() ? 'اجرای فوری هیلر' : 'Heal Disconnected Now'}</button>
+        <button type="button" class="tx-btn sm pri" onclick="saveHealerDrawer()"><span class="tx-vi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg></span> ${esc(t('save'))}</button>
       </div>
     </div>
 
@@ -2600,7 +2600,7 @@ async function openHealerDrawer() {
           <span class="mono" style="color:var(--muted); font-size:0.67rem;">${e.time ? new Date(e.time * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false }) : ''}</span>
         </div>`).join('') || `<div class="tx-sub">${esc(t('no_data'))}</div>`}
     </div>`;
-  openDrawer(isFa() ? '🛡️ هیلر هوشمند و چرخش خودکار پورت' : '🛡️ Auto-Healer & Port Rotation', isFa() ? 'چرخش خودکار پورت هر ۱ ساعت + بازیابی قطعی' : 'Hourly control port rotation + automatic recovery', html);
+  openDrawer(isFa() ? 'هیلر هوشمند و چرخش خودکار پورت' : 'Auto-Healer & Port Rotation', isFa() ? 'چرخش خودکار پورت هر ۱ ساعت + بازیابی قطعی' : 'Hourly control port rotation + automatic recovery', html);
 }
 
 async function saveHealerDrawer() {
@@ -2622,7 +2622,7 @@ async function saveHealerDrawer() {
   const r = await api('api/tunnels/healer', 'POST', payload);
   if (r && r.ok) {
     TX.healerCfg = r.config || payload;
-    toast(isFa() ? '✔ تنظیمات ذخیره شد' : '✔ Settings saved', 'ok');
+    toast(isFa() ? 'تنظیمات ذخیره شد' : 'Settings saved', 'ok');
     renderTopbarTelemetry();
     if (TX.view === 'tunnels' || TX.view === 'dashboard') renderCurrentView();
     closeDrawer();
@@ -2630,7 +2630,7 @@ async function saveHealerDrawer() {
 }
 
 async function runHealerNow() {
-  toast('⚡ Running Auto-Healer...');
+  toast('Running Auto-Healer...');
   const r = await api('api/tunnels/healer/run', 'POST', {}, 45000);
   toast((r && (r.message || r.error)) || 'Done', r && r.ok ? 'ok' : 'bad');
   openHealerDrawer();
@@ -2656,7 +2656,7 @@ window.renderBenchmarkView = function (root) {
     ${NET_UI.topoTab === 'matrix' ? `
       <div class="tx-card">
         <div class="tx-card-hdr"><b>${isFa() ? 'اسکن دسترسی IPv4 و IPv6 بین همه گره‌ها' : 'Cross-Node IPv4 & IPv6 Reachability Matrix'}</b>
-          <button type="button" class="tx-btn sm pri" id="mtx-go" onclick="runReachMatrix()">▶ ${isFa() ? 'شروع اسکن ماتریس' : 'Run Matrix Scan'}</button>
+          <button type="button" class="tx-btn sm pri" id="mtx-go" onclick="runReachMatrix()"><span class="tx-vi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="6 4 20 12 6 20 6 4"/></svg></span> ${isFa() ? 'شروع اسکن ماتریس' : 'Run Matrix Scan'}</button>
         </div>
         <div id="mtx-body"><div class="tx-empty">${isFa() ? 'برای تست ارتباط پینگ و مسیر بین تمام سرورها روی دکمه بالا بزنید.' : 'Click Run Matrix Scan to test IPv4 & IPv6 reachability between nodes.'}</div></div>
       </div>` : ''}
@@ -2664,15 +2664,15 @@ window.renderBenchmarkView = function (root) {
     ${NET_UI.topoTab === 'bench' ? `
       <div class="tx-card" style="margin-bottom:14px;">
         <div style="display:grid; grid-template-columns:1fr 1fr 1fr 120px auto; gap:10px; align-items:end;">
-          <div class="tx-field" style="margin:0;"><label>🇮🇷 Iran</label><select id="bn-ir" class="tx-sel">${ir.map(s => `<option value="${s.id}">${esc(s.name)}</option>`).join('')}</select></div>
-          <div class="tx-field" style="margin:0;"><label>🌍 Foreign</label><select id="bn-fr" class="tx-sel">${fr.map(s => `<option value="${s.id}">${esc(s.name)}</option>`).join('')}</select></div>
+          <div class="tx-field" style="margin:0;"><label><svg class="flag-svg" style="width:18px;height:12px;vertical-align:-1px;border-radius:2px;" viewBox="0 0 30 20"><rect width="30" height="6.67" fill="#239f40"/><rect y="6.67" width="30" height="6.67" fill="#fff"/><rect y="13.33" width="30" height="6.67" fill="#da0000"/><circle cx="15" cy="10" r="2.2" fill="#da0000"/></svg> Iran</label><select id="bn-ir" class="tx-sel">${ir.map(s => `<option value="${s.id}">${esc(s.name)}</option>`).join('')}</select></div>
+          <div class="tx-field" style="margin:0;"><label><span class="tx-vi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg></span> Foreign</label><select id="bn-fr" class="tx-sel">${fr.map(s => `<option value="${s.id}">${esc(s.name)}</option>`).join('')}</select></div>
           <div class="tx-field" style="margin:0;"><label>Profile</label><select id="bn-prof" class="tx-sel"><option value="balanced">Balanced (Anti-DPI)</option><option value="speed">Max Speed</option><option value="ping">Lowest Ping</option></select></div>
           <div class="tx-field" style="margin:0;"><label>Ctrl Port</label><input id="bn-port" type="number" class="tx-inp mono" value="24080"></div>
           <div class="tx-row">
-            <button type="button" class="tx-btn sm pri" id="bn-go" onclick="startBenchmarkLab()">⚡ ${isFa() ? 'تست' : 'Start'}</button>
+            <button type="button" class="tx-btn sm pri" id="bn-go" onclick="startBenchmarkLab()"><span class="tx-vi is-accent" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg></span> ${isFa() ? 'تست' : 'Start'}</button>
             <button type="button" class="tx-btn sm bad" onclick="stopBenchmarkLab()">■</button>
-            <button type="button" class="tx-btn sm" onclick="runBenchPing8()" title="8-Ping Test">📡 8-Ping</button>
-            <button type="button" class="tx-btn sm" onclick="runBenchLinkTest()" title="Raw Link Speedtest">🚀 LinkTest</button>
+            <button type="button" class="tx-btn sm" onclick="runBenchPing8()" title="8-Ping Test"><span class="tx-vi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4.9 19.1C1 15.2 1 8.8 4.9 4.9"/><path d="M7.8 16.2c-2.3-2.3-2.3-6.1 0-8.5"/><circle cx="12" cy="12" r="2"/><path d="M16.2 7.8c2.3 2.3 2.3 6.1 0 8.5"/><path d="M19.1 4.9C23 8.8 23 15.2 19.1 19.1"/></svg></span> 8-Ping</button>
+            <button type="button" class="tx-btn sm" onclick="runBenchLinkTest()" title="Raw Link Speedtest"><span class="tx-vi is-accent" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 16.5c-1.5 1.26-2 5-2 5s3.74-.5 5-2c.71-.84.7-2.13-.09-2.91a2.18 2.18 0 0 0-2.91-.09z"/><path d="m12 15-3-3a22 22 0 0 1 2-3.95A12.88 12.88 0 0 1 22 2c0 2.72-.78 7.5-6 11a22.35 22.35 0 0 1-4 2z"/></svg></span> LinkTest</button>
           </div>
         </div>
         <div id="bn-prog-wrap" class="tx-prog-box" style="margin-top:12px; margin-bottom:0;">
@@ -2693,7 +2693,7 @@ window.refreshBenchmarkWorkspace = async function () {
 };
 
 async function inspectTunnelMetrics(id, name) {
-  openModal('📊 Tunnel Metrics — ' + name, '<pre class="tx-pre">Loading telemetry...</pre>');
+  openModal('<span class="tx-vi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg></span> Tunnel Metrics — ' + name, '<pre class="tx-pre">Loading telemetry...</pre>');
   const r = await api('api/tunnels/' + id + '/metrics');
   if ($('md-body')) $('md-body').innerHTML = `<pre class="tx-pre">${esc(JSON.stringify(r, null, 2))}</pre>`;
 }
@@ -2716,7 +2716,7 @@ async function runReachMatrix() {
   try {
     const r = await api('api/pro/matrix', 'POST', {}, 60000);
     const cells = (r && r.cells) || [];
-    await prog.finish(!!(r && r.ok), r && r.ok ? (isFa() ? '✔ اسکن ماتریس کامل شد' : '✔ Matrix Scan Complete') : (isFa() ? '✖ خطا در اسکن' : '✖ Scan Failed'));
+    await prog.finish(!!(r && r.ok), r && r.ok ? (isFa() ? 'اسکن ماتریس کامل شد' : 'Matrix Scan Complete') : (isFa() ? 'خطا در اسکن' : 'Scan Failed'));
     const tgt = $('mtx-res-wrap') || box;
     if (!tgt) return;
     tgt.innerHTML = cells.length ? `
@@ -2785,7 +2785,7 @@ async function refreshBenchmarkLab(loadHistory = true) {
     if (lblEl) {
       lblEl.textContent = running
         ? (j.current || (isFa() ? 'در حال تست پروتکل‌ها...' : 'Running benchmark...'))
-        : (res.length ? (j.current || (isFa() ? '✔ تست کامل شد — نتایج آماده است' : '✔ Benchmark Completed')) : (j.current || (isFa() ? 'آماده برای شروع تست' : 'Ready')));
+        : (res.length ? (j.current || (isFa() ? 'تست کامل شد — نتایج آماده است' : 'Benchmark Completed')) : (j.current || (isFa() ? 'آماده برای شروع تست' : 'Ready')));
       lblEl.style.color = running ? 'var(--accent)' : (res.length ? 'var(--ok)' : 'var(--muted)');
     }
     const justFinished = !running && !!NET_UI.benchPoll;
@@ -2812,7 +2812,7 @@ async function refreshBenchmarkLab(loadHistory = true) {
         return Object.assign({}, h, { winner_label: w ? (w.label + ' · ' + Number(w.mbps || 0).toFixed(1) + ' Mbps') : '' });
       });
       if ($('bn-history')) {
-        $('bn-history').innerHTML = `<div class="tx-card-hdr"><b>${isFa() ? 'تاریخچه تست‌ها' : 'Benchmark History'}</b><button type="button" class="tx-btn xs bad" onclick="clearBenchmarkHistoryUI()">🗑 ${isFa() ? 'پاک کردن' : 'Clear'}</button></div>` + (hist.slice(0, 6).map(h => `
+        $('bn-history').innerHTML = `<div class="tx-card-hdr"><b>${isFa() ? 'تاریخچه تست‌ها' : 'Benchmark History'}</b><button type="button" class="tx-btn xs bad" onclick="clearBenchmarkHistoryUI()"><span class="tx-vi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg></span> ${isFa() ? 'پاک کردن' : 'Clear'}</button></div>` + (hist.slice(0, 6).map(h => `
           <div class="tx-between" style="padding:6px 0; border-bottom:1px solid var(--border); font-size:0.76rem;">
             <span>${esc(h.iran_name)} ⇄ ${esc(h.foreign_name)} (${esc(h.profile)})</span>
             <span class="tx-pill sky">${esc(h.winner_label || '-')}</span>
@@ -2871,7 +2871,7 @@ async function testProtocolInModal(id) {
 
     const p1Ok = useSingleEp ? !!(p1 && p1.ok && p1.passed) : !!(p1 && p1.ok);
     if (!p1Ok) {
-      await prog.finish(false, isFa() ? `✖ پینگ ناموفق: ${(p1 && p1.error) || 'اتصال برقرار نشد'}` : `✖ Ping failed: ${(p1 && p1.error) || 'Unreachable'}`);
+      await prog.finish(false, isFa() ? `پینگ ناموفق: ${(p1 && p1.error) || 'اتصال برقرار نشد'}` : `Ping failed: ${(p1 && p1.error) || 'Unreachable'}`);
       return;
     }
 
@@ -2903,7 +2903,7 @@ async function testProtocolInModal(id) {
         }
       } catch (e) {}
     }
-    await prog2.finish(true, isFa() ? `✔ تست ${pLbl} موفق بود` : `✔ ${pLbl} passed`);
+    await prog2.finish(true, isFa() ? `<span class="tx-vi is-ok" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg></span> تست ${pLbl} موفق بود` : `<span class="tx-vi is-ok" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg></span> ${pLbl} passed`);
     const mbs = spdVal > 0 ? ` (${(spdVal / 8).toFixed(spdVal >= 80 ? 1 : 2)} MB/s)` : '';
     const rg = $('tp-res-grid');
     if (rg) {
@@ -2912,7 +2912,7 @@ async function testProtocolInModal(id) {
         <div class="tx-spd-tile" style="--tile-col:var(--accent);"><small>${isFa() ? 'سرعت داخل تانل' : 'In-Tunnel Speed'}</small><strong style="color:var(--accent);">${esc(spdLbl + mbs)}</strong></div>
       </div>`;
     }
-    toast(isFa() ? `✔ تست ${pLbl} موفق — پینگ: ${pingMs}${spdVal > 0 ? ' · سرعت: ' + spdLbl : ''}` : `✔ ${pLbl} OK — Ping: ${pingMs}`, 'ok');
+    toast(isFa() ? `تست ${pLbl} موفق — پینگ: ${pingMs}${spdVal > 0 ? ' · سرعت: ' + spdLbl : ''}` : `${pLbl} OK — Ping: ${pingMs}`, 'ok');
   } finally {
     if (myRun === _txProtoTestRunId && btn) btn.disabled = false;
   }
@@ -2921,7 +2921,7 @@ async function testProtocolInModal(id) {
 async function resolveNodeIPv6() {
   const host = $('nd-host')?.value.trim();
   if (!host) { toast(isFa() ? 'آدرس سرور را وارد کنید' : 'Enter host first', 'bad'); return; }
-  toast(isFa() ? '⏳ در حال بررسی IPv6...' : '⏳ Resolving IPv6...');
+  toast(isFa() ? 'در حال بررسی IPv6...' : 'Resolving IPv6...');
   const r = await api('api/servers/resolve-ipv6?host=' + encodeURIComponent(host));
   if (r && r.ok && r.ipv6) toast('IPv6: ' + r.ipv6, 'ok');
   else toast(isFa() ? 'آدرس IPv6 یافت نشد' : 'No IPv6 found', 'bad');
@@ -2930,7 +2930,7 @@ async function resolveNodeIPv6() {
 function openEdgeScanModalUI() {
   const irOpts = `<option value="0">${isFa() ? 'سرور مستر (Master)' : 'Master Host'}</option>` +
     TX.servers.filter(s => s.role === 'iran').map(s => `<option value="${s.id}">${esc(s.name)} (${esc(s.host)})</option>`).join('');
-  openModal(isFa() ? '🌐 اسکنر IP تمیز (Cloudflare / Arvan)' : '🌐 Clean Edge IP Scanner', `
+  openModal(isFa() ? '<span class="tx-vi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg></span> اسکنر IP تمیز (Cloudflare / Arvan)' : '<span class="tx-vi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg></span> Clean Edge IP Scanner', `
     <div style="display:grid; grid-template-columns:1fr 1fr 100px; gap:10px;">
       <div class="tx-field"><label>${isFa() ? 'اسکن از سرور' : 'Scan From'}</label><select id="es-srv" class="tx-sel">${irOpts}</select></div>
       <div class="tx-field"><label>Provider</label><select id="es-prov" class="tx-sel"><option value="cloudflare">Cloudflare</option><option value="arvan">ArvanCloud</option><option value="custom">Custom IPs</option></select></div>
@@ -2938,7 +2938,7 @@ function openEdgeScanModalUI() {
     </div>
     <div class="tx-field"><label>Custom IPs (optional)</label><textarea id="es-cust" class="tx-ta mono" rows="2" placeholder="104.16.132.229, 172.64.229.1"></textarea></div>
     <div id="es-out"></div>`,
-    `<button type="button" class="tx-btn sm" onclick="closeModal()">${esc(t('close'))}</button><button type="button" class="tx-btn sm pri" id="es-go" onclick="runEdgeScanUI()">⚡ ${isFa() ? 'شروع اسکن' : 'Start Scan'}</button>`, 'lg');
+    `<button type="button" class="tx-btn sm" onclick="closeModal()">${esc(t('close'))}</button><button type="button" class="tx-btn sm pri" id="es-go" onclick="runEdgeScanUI()"><span class="tx-vi is-accent" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg></span> ${isFa() ? 'شروع اسکن' : 'Start Scan'}</button>`, 'lg');
 }
 
 async function runEdgeScanUI() {
@@ -2953,11 +2953,11 @@ async function runEdgeScanUI() {
       port: parseInt($('es-port')?.value || '443', 10) || 443,
       custom: $('es-cust')?.value.trim() || ''
     }, 65000);
-    await prog.finish(!!(r && r.ok), r && r.ok ? (isFa() ? '✔ اسکن تکمیل شد' : '✔ Scan Done') : '✖ Failed');
+    await prog.finish(!!(r && r.ok), r && r.ok ? (isFa() ? 'اسکن تکمیل شد' : 'Scan Done') : 'Failed');
     const rows = (r && r.results) || [];
     if ($('es-tbl')) {
       $('es-tbl').innerHTML = rows.length ? `<div class="tx-table-wrap"><table class="tx-table"><thead><tr><th>IP</th><th>RTT</th><th>Status</th><th></th></tr></thead><tbody>
-        ${rows.slice(0, 20).map(x => `<tr><td class="mono"><b>${esc(x.ip)}</b></td><td class="mono">${esc(x.latency_ms || x.rtt_ms || '—')} ms</td><td><span class="tx-pill ${x.ok !== false ? 'ok' : 'bad'}">${x.ok !== false ? 'OK' : 'FAIL'}</span></td><td><button type="button" class="tx-btn xs" onclick="copyText('${esc(x.ip)}','IP')">📋</button></td></tr>`).join('')}
+        ${rows.slice(0, 20).map(x => `<tr><td class="mono"><b>${esc(x.ip)}</b></td><td class="mono">${esc(x.latency_ms || x.rtt_ms || '—')} ms</td><td><span class="tx-pill ${x.ok !== false ? 'ok' : 'bad'}">${x.ok !== false ? 'OK' : 'FAIL'}</span></td><td><button type="button" class="tx-btn xs" onclick="copyText('${esc(x.ip)}','IP')"><span class="tx-vi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg></span></button></td></tr>`).join('')}
       </tbody></table></div>` : `<div class="tx-sub">${esc((r && r.error) || t('no_data'))}</div>`;
     }
   } finally { if (btn) btn.disabled = false; }
@@ -2967,10 +2967,10 @@ async function runBenchPing8() {
   const irId = parseInt($('bn-ir')?.value || '0', 10);
   const frId = parseInt($('bn-fr')?.value || '0', 10);
   if (!irId || !frId) return;
-  openModal(isFa() ? '📡 تست پینگ ۸تایی بین دو سرور' : '📡 8-Packet Ping Test', renderTxProgBox('p8-prog', isFa() ? 'ارسال ۸ پکت ICMP بین ایران و خارج...' : 'Sending 8 ICMP packets...') + '<div id="p8-res"></div>');
+  openModal(isFa() ? '<span class="tx-vi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4.9 19.1C1 15.2 1 8.8 4.9 4.9"/><path d="M7.8 16.2c-2.3-2.3-2.3-6.1 0-8.5"/><circle cx="12" cy="12" r="2"/><path d="M16.2 7.8c2.3 2.3 2.3 6.1 0 8.5"/><path d="M19.1 4.9C23 8.8 23 15.2 19.1 19.1"/></svg></span> تست پینگ ۸تایی بین دو سرور' : '<span class="tx-vi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4.9 19.1C1 15.2 1 8.8 4.9 4.9"/><path d="M7.8 16.2c-2.3-2.3-2.3-6.1 0-8.5"/><circle cx="12" cy="12" r="2"/><path d="M16.2 7.8c2.3 2.3 2.3 6.1 0 8.5"/><path d="M19.1 4.9C23 8.8 23 15.2 19.1 19.1"/></svg></span> 8-Packet Ping Test', renderTxProgBox('p8-prog', isFa() ? 'ارسال ۸ پکت ICMP بین ایران و خارج...' : 'Sending 8 ICMP packets...') + '<div id="p8-res"></div>');
   const prog = startTxProgress('p8-prog', [[0, isFa() ? 'اندازه‌گیری پینگ و پکت‌لاس...' : 'Measuring latency & packet loss...']], 260);
   const r = await api('api/tunnels/ping8', 'POST', { iran_server_id: irId, foreign_server_id: frId }, 30000);
-  await prog.finish(!!(r && r.ok), r && r.ok ? `✔ ${r.ip_ver || 'IPv4'} — ${r.avg_ms || 0} ms · Loss ${r.loss_pct || 0}%` : '✖ Failed');
+  await prog.finish(!!(r && r.ok), r && r.ok ? `<span class="tx-vi is-ok" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg></span> ${r.ip_ver || 'IPv4'} — ${r.avg_ms || 0} ms · Loss ${r.loss_pct || 0}%` : 'Failed');
   if ($('p8-res')) $('p8-res').innerHTML = r && r.ok ? `<div class="tx-spd-grid">
     <div class="tx-spd-tile" style="--tile-col:var(--ok);"><small>Avg RTT</small><strong>${esc(r.avg_ms)} ms</strong></div>
     <div class="tx-spd-tile" style="--tile-col:var(--accent);"><small>Received</small><strong>${r.received}/${r.sent}</strong></div>
@@ -2982,10 +2982,10 @@ async function runBenchLinkTest() {
   const irId = parseInt($('bn-ir')?.value || '0', 10);
   const frId = parseInt($('bn-fr')?.value || '0', 10);
   if (!irId || !frId) return;
-  openModal(isFa() ? '⚡ تست سرعت لینک خام (LinkTest)' : '⚡ Raw Link Speedtest', renderTxProgBox('lt-prog', isFa() ? 'تست سرعت مستقیم بین سرور ایران و خارج...' : 'Testing raw throughput between nodes...') + '<div id="lt-res"></div>', '', 'lg');
+  openModal(isFa() ? '<span class="tx-vi is-accent" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg></span> تست سرعت لینک خام (LinkTest)' : '<span class="tx-vi is-accent" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg></span> Raw Link Speedtest', renderTxProgBox('lt-prog', isFa() ? 'تست سرعت مستقیم بین سرور ایران و خارج...' : 'Testing raw throughput between nodes...') + '<div id="lt-res"></div>', '', 'lg');
   const prog = startTxProgress('lt-prog', [[0, isFa() ? 'اجرای iperf3 / تست سرعت لینک...' : 'Running raw link speedtest...']], 320);
   const r = await api('api/tunnels/linktest', 'POST', { iran_server_id: irId, foreign_server_id: frId }, 65000);
-  await prog.finish(!!(r && r.ok), r && r.ok ? (isFa() ? '✔ تست لینک کامل شد' : '✔ LinkTest Done') : '✖ Failed');
+  await prog.finish(!!(r && r.ok), r && r.ok ? (isFa() ? 'تست لینک کامل شد' : 'LinkTest Done') : 'Failed');
   if ($('lt-res')) $('lt-res').innerHTML = `<pre class="tx-pre">${esc((r && (r.output || r.error)) || 'Done')}</pre>`;
 }
 

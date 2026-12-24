@@ -680,6 +680,21 @@ function applyLang() {
   if ($('top-add-srv-btn')) $('top-add-srv-btn').textContent = isFa() ? '+ افزودن سرور' : '+ Add Server';
   if ($('top-webapp-btn')) $('top-webapp-btn').textContent = isFa() ? 'وب‌اپ' : 'WebApp';
   if ($('top-upd-txt')) $('top-upd-txt').textContent = isFa() ? 'آپدیت' : 'Update';
+  document.title = isFa() ? 'MControl — داشبورد' : 'MControl — Dashboard';
+  if ($('updm-title')) $('updm-title').textContent = isFa() ? 'مرکز بروزرسانی MControl' : 'MControl Update Center';
+  if ($('updm-sub')) $('updm-sub').textContent = isFa() ? 'بررسی آخرین نسخه رسمی از گیت‌هاب / میرور یا نصب دستی با آپلود فایل باینری' : 'Check latest release from GitHub / Mirror or upload a binary / ZIP package';
+  if ($('updm-close-btn')) $('updm-close-btn').textContent = isFa() ? 'بستن' : 'Close';
+  if ($('updm-cur-lbl')) $('updm-cur-lbl').textContent = isFa() ? 'نسخه نصب‌شده' : 'Installed Version';
+  if ($('updm-lat-lbl')) $('updm-lat-lbl').textContent = isFa() ? 'آخرین نسخه در دسترس' : 'Latest Available';
+  if ($('updm-src-lbl')) $('updm-src-lbl').textContent = isFa() ? 'منبع دریافت آپدیت' : 'Update Source';
+  if ($('updm-chk-lbl')) $('updm-chk-lbl').textContent = isFa() ? 'بررسی آپدیت جدید' : 'Check Updates';
+  if ($('updm-go-lbl')) $('updm-go-lbl').textContent = isFa() ? 'نصب بروزرسانی' : 'Install Update';
+  if ($('updm-man-lbl')) $('updm-man-lbl').textContent = isFa() ? 'آپلود دستی' : 'Manual Upload';
+  if ($('updm-pick-lbl')) $('updm-pick-lbl').textContent = isFa() ? 'انتخاب فایل باینری یا ZIP بروزرسانی MControl:' : 'Select MControl binary or ZIP package:';
+  if ($('updm-up-go')) $('updm-up-go').textContent = isFa() ? 'آپلود و نصب' : 'Upload & Install';
+  if ($('top-theme-btn')) $('top-theme-btn').title = isFa() ? 'تغییر تم' : 'Toggle Theme';
+  if ($('btn-rail-all')) $('btn-rail-all').title = isFa() ? 'باز / بسته کردن همه دسته‌ها' : 'Toggle All Groups';
+  if ($('top-ver-bubble')) $('top-ver-bubble').title = isFa() ? 'مرکز بروزرسانی MControl' : 'MControl Update Center';
   if ($('lg-sub')) $('lg-sub').textContent = t('lg_sub');
   if ($('lg-user-lbl')) $('lg-user-lbl').textContent = t('user');
   if ($('lg-pass-lbl')) $('lg-pass-lbl').textContent = t('pass');
@@ -829,7 +844,7 @@ async function fetchServerGroups() {
         TX.srvGroups = parsed.filter(g => g && g.id && g.name).map(g => ({
           id: String(g.id),
           name: String(g.name),
-          icon: String(g.icon || '⭐'),
+          icon: String(g.icon || ''),
           color: String(g.color || '#0284c7'),
           server_ids: Array.isArray(g.server_ids) ? g.server_ids.map(x => +x).filter(Boolean) : []
         }));
@@ -1004,7 +1019,7 @@ async function refreshCurrentWorkspace() {
     fetchTunnelLivePings(true)
   ]);
   await loadViewData(TX.view);
-  toast(isFa() ? '✔ همگام‌سازی انجام شد' : '✔ Live data synced', 'ok');
+  toast(isFa() ? 'همگام‌سازی انجام شد' : 'Live data synced', 'ok');
 }
 
 async function refreshCoreSnapshot(all) {
@@ -1075,11 +1090,11 @@ function renderCmdKResults() {
     });
   });
   items.push(
-    { tag: 'ACT', title: isFa() ? '🛡️ تنظیمات هیلر و چرخش خودکار پورت' : '🛡️ Auto-Healer & Port Rotation', sub: 'Action', fn: () => { closeCmdK(); window.openHealerDrawer && window.openHealerDrawer(); } },
-    { tag: 'ACT', title: isFa() ? '✦ ساخت تانل هوشمند (Smart Tunnel)' : '✦ Deploy Smart Tunnel', sub: 'Action', fn: () => { closeCmdK(); goView('tunnels'); setTimeout(() => window.openTunnelModal && window.openTunnelModal(0, 'smart'), 40); } },
+    { tag: 'ACT', title: isFa() ? 'تنظیمات هیلر و چرخش خودکار پورت' : 'Auto-Healer & Port Rotation', sub: 'Action', fn: () => { closeCmdK(); window.openHealerDrawer && window.openHealerDrawer(); } },
+    { tag: 'ACT', title: isFa() ? 'ساخت تانل هوشمند (Smart Tunnel)' : 'Deploy Smart Tunnel', sub: 'Action', fn: () => { closeCmdK(); goView('tunnels'); setTimeout(() => window.openTunnelModal && window.openTunnelModal(0, 'smart'), 40); } },
     { tag: 'ACT', title: isFa() ? '↻ بررسی همه سرورها (Probe All)' : '↻ Probe All Nodes', sub: 'Action', fn: () => { closeCmdK(); window.probeAllNodes && window.probeAllNodes(); } },
-    { tag: 'UI', title: isFa() ? '🖥️ بازگشت به نسخه کامل دسکتاپ' : '🖥️ Switch to Full Desktop UI', sub: 'Interface', fn: () => switchUIMode('advanced') },
-    { tag: 'UI', title: isFa() ? '📱 سوییچ به وب‌اپ موبایل' : '📱 Switch to Mobile Web App', sub: 'Interface', fn: () => switchUIMode('simple') }
+    { tag: 'UI', title: isFa() ? 'بازگشت به نسخه کامل دسکتاپ' : 'Switch to Full Desktop UI', sub: 'Interface', fn: () => switchUIMode('advanced') },
+    { tag: 'UI', title: isFa() ? 'سوییچ به وب‌اپ موبایل' : 'Switch to Mobile Web App', sub: 'Interface', fn: () => switchUIMode('simple') }
   );
 
   TX.cmdItems = items.filter(x => !q || (`${x.tag} ${x.title} ${x.sub}`).toLowerCase().includes(q)).slice(0, 14);
@@ -1323,12 +1338,12 @@ async function checkUpdatesModal(notify) {
     if (vb) vb.classList.toggle('has-upd', !!src);
     if ($('top-upd-txt')) $('top-upd-txt').textContent = src && ver ? ('v' + String(ver).replace(/^v/i, '')) : (isFa() ? 'آپدیت' : 'Update');
 
-    if ($('updm-latest')) $('updm-latest').textContent = src && ver ? ('v' + String(ver).replace(/^v/i, '')) : (isFa() ? 'به‌روز است ✓' : 'Up to date ✓');
+    if ($('updm-latest')) $('updm-latest').textContent = src && ver ? ('v' + String(ver).replace(/^v/i, '')) : (isFa() ? 'به‌روز است ' : 'Up to date ');
     if ($('updm-src')) $('updm-src').textContent = src ? srcLbl : 'GitHub / Mirror';
     const goBtn = $('updm-btn-go');
     if (goBtn) goBtn.disabled = !src;
     if ($('updm-go-lbl')) $('updm-go-lbl').textContent = src ? (isFa() ? ('نصب نسخه v' + String(ver).replace(/^v/i, '')) : ('Install v' + String(ver).replace(/^v/i, ''))) : (isFa() ? 'نسخه جدیدی نیست' : 'Up to Date');
-    if (notify) toast(src ? (isFa() ? 'نسخه جدید یافت شد: v' + ver : 'New version: v' + ver) : (isFa() ? 'نسخه شما به‌روز است ✓' : 'Already up to date ✓'), 'ok');
+    if (notify) toast(src ? (isFa() ? 'نسخه جدید یافت شد: v' + ver : 'New version: v' + ver) : (isFa() ? 'نسخه شما به‌روز است ' : 'Already up to date '), 'ok');
   } finally {
     if (chkBtn) chkBtn.disabled = false;
   }

@@ -4296,7 +4296,7 @@ echo "active"
 
 		var fwdYaml strings.Builder
 		for _, p := range ports {
-			fwdYaml.WriteString(fmt.Sprintf("  - listen: \"0.0.0.0:%d\"\n    target: \"127.0.0.1:%d\"\n    protocol: \"tcp\"\n", p, p))
+			fwdYaml.WriteString(fmt.Sprintf(" - listen: \"0.0.0.0:%d\"\n    target: \"127.0.0.1:%d\"\n    protocol: \"tcp\"\n", p, p))
 		}
 
 		paqetServerHost := foreign.Host
@@ -6872,7 +6872,7 @@ func (h *Handler) handleCreateMultiHopTunnel(w http.ResponseWriter, r *http.Requ
 		"ok":      r1I.Err == nil && r1R.Err == nil && r2R.Err == nil && r2F.Err == nil,
 		"hop1_id": id1,
 		"hop2_id": id2,
-		"message": fmt.Sprintf("Multi-Hop Relay deployed: %s ➔ %s ➔ %s", iranSrv.Name, relaySrv.Name, forSrv.Name),
+		"message": fmt.Sprintf("Multi-Hop Relay deployed: %s -> %s -> %s", iranSrv.Name, relaySrv.Name, forSrv.Name),
 	})
 }
 
@@ -7495,7 +7495,7 @@ func (h *Handler) notifyTunnelDownAlert(tunnelID int64, reason string) {
 	_ = h.store.AddIncident(0, tun.Name, "down", fmt.Sprintf("Tunnel alert (%s): %s", tun.Name, reason), 0)
 	tgCfg := h.loadTelegramCfg()
 	if cfg.TelegramAlert && tgCfg.Enabled && tgCfg.AlertTunnels {
-		h.sendOpsAlert(fmt.Sprintf("🔴 <b>Tunnel Disconnected Alert</b>\n• Tunnel: <b>%s</b> (<code>%s</code>)\n• Detail: <code>%s</code>\n• Mode: <i>Alert-Only (no auto-restart)</i>",
+		h.sendOpsAlert(fmt.Sprintf("<b>Tunnel Disconnected Alert</b>\n• Tunnel: <b>%s</b> (<code>%s</code>)\n• Detail: <code>%s</code>\n• Mode: <i>Alert-Only (no auto-restart)</i>",
 			tun.Name, strings.ToUpper(tun.Engine), reason))
 	}
 }
@@ -7535,7 +7535,7 @@ func (h *Handler) notifyTunnelRecoveredAlert(tunnelID int64, pingMs string) {
 	_ = h.store.AddIncident(0, tun.Name, "up", fmt.Sprintf("Tunnel recovered (%s)%s", tun.Name, pingInfo), 0)
 	tgCfg := h.loadTelegramCfg()
 	if cfg.TelegramAlert && tgCfg.Enabled && tgCfg.AlertTunnels {
-		h.sendOpsAlert(fmt.Sprintf("🟢 <b>Tunnel Recovered</b>\n• Tunnel: <b>%s</b> (<code>%s</code>)%s",
+		h.sendOpsAlert(fmt.Sprintf("<b>Tunnel Recovered</b>\n• Tunnel: <b>%s</b> (<code>%s</code>)%s",
 			tun.Name, strings.ToUpper(tun.Engine), pingInfo))
 	}
 }
@@ -7643,7 +7643,7 @@ fi`, unit)
 				delete(h.tunFailLastAt, tun.ID)
 				h.tunLiveCacheMu.Unlock()
 				if cfg.TelegramAlert {
-					h.sendOpsAlert(fmt.Sprintf("🎲 <b>Tunnel Auto-Healer (Blocked Port Rotated)</b>\n• Tunnel: <b>%s</b> (<code>%s</code>)\n• Port: <code>%d</code> → <b><code>%d</code></b>\n• Result: Restored connectivity",
+					h.sendOpsAlert(fmt.Sprintf("<b>Tunnel Auto-Healer (Blocked Port Rotated)</b>\n• Tunnel: <b>%s</b> (<code>%s</code>)\n• Port: <code>%d</code> → <b><code>%d</code></b>\n• Result: Restored connectivity",
 						tun.Name, strings.ToUpper(tun.Engine), oldP, newP))
 				}
 				return true
@@ -7669,7 +7669,7 @@ fi`, unit)
 			})
 			_ = h.store.AddIncident(0, tun.Name, "heal", fmt.Sprintf("Auto-Healer MSmart switched %s -> %s:%s (%s)", tun.Name, newEng, newTr, swDetail), 0)
 			if cfg.TelegramAlert {
-				h.sendOpsAlert(fmt.Sprintf("⚡ <b>Tunnel Auto-Healer (MSmart Switch)</b>\n• Tunnel: <b>%s</b> (Ports: <code>%s</code>)\n• Old: <code>%s:%s</code>\n• New: <b><code>%s:%s</code></b>\n• Result: %s",
+				h.sendOpsAlert(fmt.Sprintf("<b>Tunnel Auto-Healer (MSmart Switch)</b>\n• Tunnel: <b>%s</b> (Ports: <code>%s</code>)\n• Old: <code>%s:%s</code>\n• New: <b><code>%s:%s</code></b>\n• Result: %s",
 					tun.Name, tun.Ports, strings.ToUpper(tun.Engine), tun.Transport, strings.ToUpper(newEng), newTr, swDetail))
 			}
 			return true
@@ -7710,9 +7710,9 @@ fi`, unit)
 	})
 	_ = h.store.AddIncident(0, tun.Name, "heal", fmt.Sprintf("Auto-Healer restarted %s (%s): %s", tun.Name, reason, detail), 0)
 	if cfg.TelegramAlert {
-		icon := "🛠"
+		icon := ""
 		if !okBoth {
-			icon = "⚠️"
+			icon = ""
 		}
 		h.sendOpsAlert(fmt.Sprintf("%s <b>Tunnel Auto-Healer</b>\n• Tunnel: <b>%s</b> (<code>%s</code>)\n• Reason: <code>%s</code>\n• Result: %s",
 			icon, tun.Name, strings.ToUpper(tun.Engine), reason, detail))

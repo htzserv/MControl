@@ -239,7 +239,7 @@ func cleanSmartSideErr(side string, r sshclient.Result) string {
 	if len(lines) > 3 {
 		lines = lines[len(lines)-3:]
 	}
-	detail := strings.Join(lines, " ➔ ")
+	detail := strings.Join(lines, " -> ")
 	if len(detail) > 220 {
 		detail = "..." + detail[len(detail)-217:]
 	}
@@ -1327,7 +1327,7 @@ fi`, dir), 5*time.Second)
 	h.smartJob.AppliedTunnelID = tid
 	h.smartJob.AppliedName = tun.Name
 	h.smartJob.AppliedPort = applyPort
-	h.smartJob.Message = fmt.Sprintf("✔ Optimal tunnel (%s) applied & active!", winner.Label)
+	h.smartJob.Message = fmt.Sprintf("Optimal tunnel (%s) applied & active!", winner.Label)
 	h.smartJob.ElapsedSec = int(time.Since(started).Seconds())
 	h.smartMu.Unlock()
 }
@@ -1589,7 +1589,7 @@ func (h *Handler) checkSmartAutoSwitch(t db.Tunnel, iranSrv, forSrv *db.Server, 
 	cfg := h.loadTelegramCfg()
 	if cfg.Enabled && cfg.AlertTunnels && strings.TrimSpace(cfg.BotToken) != "" {
 		msg := fmt.Sprintf(
-			"⚠️ <b>Tunnel Down Alert (No Auto-Restart)</b>\n\nTunnel: <code>%s</code> (#%d)\nRoute: %s ⇄ %s\nEngine: <code>%s:%s</code>\nAction: Manual review/restart required in panel.",
+			" <b>Tunnel Down Alert (No Auto-Restart)</b>\n\nTunnel: <code>%s</code> (#%d)\nRoute: %s ⇄ %s\nEngine: <code>%s:%s</code>\nAction: Manual review/restart required in panel.",
 			tgEsc(t.Name), t.ID, tgEsc(irName), tgEsc(frName), tgEsc(strings.ToUpper(t.Engine)), tgEsc(t.Transport),
 		)
 		for cid := range parseAdminIDs(cfg.AdminIDs) {

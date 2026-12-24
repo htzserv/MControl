@@ -1130,7 +1130,7 @@ func (h *Handler) handleBenchmarkStop(w http.ResponseWriter, r *http.Request) {
 	h.benchStop = true
 	h.benchJob.Current = "Stopping benchmark & wiping ephemeral sandboxes..."
 	h.benchMu.Unlock()
-	h.benchLog("⏹ Stop requested by user — halting & wiping all temporary files...")
+	h.benchLog("Stop requested by user — halting & wiping all temporary files...")
 	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "message": "Stopping benchmark..."})
 }
 
@@ -1308,7 +1308,7 @@ func (h *Handler) runBenchmarkJob(iran, foreign *db.Server, profile string, fixe
 	var results []BenchResult
 
 	// Step 0: Deep-wipe previous benchmark leftovers on both servers
-	h.benchLog("🧹 Deep-wiping leftover sandboxes, temporary rules & sinks on Iran & Foreign...")
+	h.benchLog("Deep-wiping leftover sandboxes, temporary rules & sinks on Iran & Foreign...")
 	var preWg sync.WaitGroup
 	preWg.Add(2)
 	go func() { defer preWg.Done(); _ = h.runOnServer(iran, deepWipeBenchScript, 25*time.Second) }()
@@ -1364,7 +1364,7 @@ func (h *Handler) runBenchmarkJob(iran, foreign *db.Server, profile string, fixe
 	failCand := func(r BenchResult, msg string) {
 		r.OK = false
 		r.Error = msg
-		h.benchLog(fmt.Sprintf("✖ %s: %s", r.Label, msg))
+		h.benchLog(fmt.Sprintf("%s: %s", r.Label, msg))
 		pushResult(r)
 	}
 
@@ -1473,7 +1473,7 @@ func (h *Handler) runBenchmarkJob(iran, foreign *db.Server, profile string, fixe
 						h.benchLog(fmt.Sprintf("Random port blocked on Iran — trying standard free port :%d...", sp))
 						if fb := h.benchPreflight(iran, foreign, ep, sp); fb.state == benchPathOK {
 							pth = fb
-							h.benchLog(fmt.Sprintf("✔ Auto-fallback found open port :%d on Iran (%s)!", sp, ep.wire))
+							h.benchLog(fmt.Sprintf("Auto-fallback found open port :%d on Iran (%s)!", sp, ep.wire))
 							break
 						}
 					}
@@ -1503,7 +1503,7 @@ func (h *Handler) runBenchmarkJob(iran, foreign *db.Server, profile string, fixe
 					}
 					if rpf.state == benchPathOK {
 						pth = benchPath{state: benchPathOK, port: rpf.port, revDial: true}
-						h.benchLog(fmt.Sprintf("✔ Iran → Foreign (%s :%d) IS OPEN! Switching benchmark to IR→FR Dial mode.", revEp.wire, rpf.port))
+						h.benchLog(fmt.Sprintf("Iran → Foreign (%s :%d) IS OPEN! Switching benchmark to IR→FR Dial mode.", revEp.wire, rpf.port))
 					} else {
 						pth.reason = "BOTH Foreign→Iran & Iran→Foreign TCP timed out (" + pth.reason + ")"
 					}
@@ -1512,12 +1512,12 @@ func (h *Handler) runBenchmarkJob(iran, foreign *db.Server, profile string, fixe
 				switch pth.state {
 				case benchPathOK:
 					if !pth.revDial {
-						h.benchLog(fmt.Sprintf("✔ Preflight OK: Foreign → Iran over %s works (:%d)", ep.wire, pth.port))
+						h.benchLog(fmt.Sprintf("Preflight OK: Foreign → Iran over %s works (:%d)", ep.wire, pth.port))
 					}
 				case benchPathFail:
-					h.benchLog("⚠ Preflight warning: " + pth.reason + " — running real protocol test anyway")
+					h.benchLog("Preflight warning: " + pth.reason + " — running real protocol test anyway")
 				default:
-					h.benchLog("⚠ Preflight inconclusive (" + pth.reason + ") — continuing")
+					h.benchLog("Preflight inconclusive (" + pth.reason + ") — continuing")
 				}
 				if h.isBenchAborted() {
 					aborted = true
@@ -1710,7 +1710,7 @@ echo "SINK_ERR=$(tail -n 2 %[1]s/sink.log 2>/dev/null | tr '\n' ' ')"
 				if len(lines) > 3 {
 					lines = lines[len(lines)-3:]
 				}
-				detail := strings.Join(lines, " ➔ ")
+				detail := strings.Join(lines, " -> ")
 				if len(detail) > 220 {
 					detail = "..." + detail[len(detail)-217:]
 				}
@@ -1857,7 +1857,7 @@ sleep 0.6`, dir, ssFlag, ssCol, candDataPort)
 				}
 			}
 			res.Details = fmt.Sprintf("%s • %s • Jitter %.1fms • Loss %.0f%%", strings.ToUpper(c.Engine), carrierLbl, res.JitterMs, res.LossPct)
-			h.benchLog(fmt.Sprintf("✔ %s -> %.1f Mbps | RTT %.1f ms | Loss %.0f%%", res.Label, mbps, res.PingMs, lossPct))
+			h.benchLog(fmt.Sprintf("%s -> %.1f Mbps | RTT %.1f ms | Loss %.0f%%", res.Label, mbps, res.PingMs, lossPct))
 		} else {
 			// Truthful diagnostics: NEVER hide WORK_ERR behind [INFO] lines!
 			workErr := ""
@@ -1933,7 +1933,7 @@ sleep 0.6`, dir, ssFlag, ssCol, candDataPort)
 			res.OK = false
 			res.LossPct = lossPct
 			res.Error = shortErr
-			h.benchLog(fmt.Sprintf("✖ %s [:%d] -> 0 Mbps (%s)", res.Label, candCtrlPort, shortErr))
+			h.benchLog(fmt.Sprintf("%s [:%d] -> 0 Mbps (%s)", res.Label, candCtrlPort, shortErr))
 		}
 
 		doTeardown()
@@ -1942,7 +1942,7 @@ sleep 0.6`, dir, ssFlag, ssCol, candDataPort)
 
 	rankBenchResults(results, profile)
 	if aborted {
-		h.benchLog("⏹ Benchmark stopped by user. Ephemeral sandboxes destroyed.")
+		h.benchLog("Benchmark stopped by user. Ephemeral sandboxes destroyed.")
 	} else {
 		h.benchLog("All candidates tested from scratch & ephemeral sandboxes destroyed.")
 	}

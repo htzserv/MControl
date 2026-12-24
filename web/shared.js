@@ -25,7 +25,7 @@ function fmtBytes(n) {
 
 function ccFlag(cc) {
   const c = String(cc || '').trim().toUpperCase();
-  if (!/^[A-Z]{2}$/.test(c)) return '🌐';
+  if (!/^[A-Z]{2}$/.test(c)) return '';
   return String.fromCodePoint(...[...c].map(ch => 127397 + ch.charCodeAt(0)));
 }
 
