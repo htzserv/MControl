@@ -477,27 +477,6 @@ mc_read_bytes() {
       fi
     fi
     if [[ "$tid_num" =~ ^[0-9]+$ ]] && [ -f "/etc/mcontrol/tunnels/mcontrol-tun-${tid_num}.yml" ] && command -v curl >/dev/null 2>&1; then
-      local _wp=$((19000 + (tid_num % 1000)))
-      if mc_port_listening "$_wp"; then
-        local _wraw
-        _wraw=$(curl -fsS --max-time 1.5 "http://127.0.0.1:${_wp}/stats" 2>/dev/null || true)
-        if [ -n "$_wraw" ]; then
-          local _wrx _wtx
-          _wrx=$(printf '%s' "$_wraw" | sed -nE 's/.*"bytes_in_total":([0-9]+).*/\1/p')
-          _wtx=$(printf '%s' "$_wraw" | sed -nE 's/.*"bytes_out_total":([0-9]+).*/\1/p')
-          if [[ "$_wrx" =~ ^[0-9]+$ ]] && [[ "$_wtx" =~ ^[0-9]+$ ]]; then
-            printf '%s %s\n' "$_wrx" "$_wtx"
-            return 0
-          fi
-        fi
-      fi
-    fi
-    if [[ "$tid_num" =~ ^[0-9]+$ ]] && [ -S "/run/mcontrol-eztun-${tid_num}.sock" ]; then
-      local _ec _er _erx _etx _es
-      if [[ "$_erx" =~ ^[0-9]+$ ]] && [[ "$_etx" =~ ^[0-9]+$ ]]; then
-        printf '%s %s\n' "$_erx" "$_etx"
-        return 0
-      fi
     fi
     local mrx=0 mtx=0
     if [[ "$tid_num" =~ ^[0-9]+$ ]]; then
@@ -5209,7 +5188,7 @@ except OSError:
   rm -f %[4]s
 fi
 systemctl disable --now %[1]s.service 2>/dev/null || true
-rm -f /etc/systemd/system/%[1]s.service /etc/mcontrol/tunnels/%[1]s[.-]* /run/mcontrol-eztun-%[2]d.sock 2>/dev/null || true
+rm -f /etc/systemd/system/%[1]s.service /etc/mcontrol/tunnels/%[1]s[.-]* 2>/dev/null || true
 systemctl daemon-reload 2>/dev/null || true
 ip link del mcvip%[2]d 2>/dev/null || true
 (

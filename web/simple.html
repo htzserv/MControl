@@ -750,13 +750,17 @@ button, input, select, textarea { font-family: inherit; color: inherit; }
 .wa-pill.warn { color: var(--yellow); border-color: color-mix(in srgb, var(--yellow) 42%, transparent); background: color-mix(in srgb, var(--yellow) 13%, transparent); }
 .wa-pill.pur { color: var(--purple); border-color: color-mix(in srgb, var(--purple) 42%, transparent); background: color-mix(in srgb, var(--purple) 14%, transparent); }
 
-/* Distinct Tunnel Engine Colors */
-.eng-backhaul { color: #fb923c; border-color: rgba(251,146,60,.45); background: rgba(251,146,60,.13); }
-.eng-rathole  { color: #f43f5e; border-color: rgba(244,63,94,.45); background: rgba(244,63,94,.13); }
-.eng-paqet    { color: #facc15; border-color: rgba(250,204,21,.45); background: rgba(250,204,21,.13); }
-.eng-gre      { color: #38bdf8; border-color: rgba(56,189,248,.45); background: rgba(56,189,248,.13); }
-.eng-ip6gre   { color: #22d3ee; border-color: rgba(34,211,238,.45); background: rgba(34,211,238,.13); }
-.eng-vxlan    { color: #ec4899; border-color: rgba(236,72,153,.45); background: rgba(236,72,153,.13); }
+/* Distinct Tunnel Engine Colors — MPulse 3-Shade Purple/Orchid/Burgundy Family + Unified Backhaul */
+.eng-mpulse-direct { color: #c084fc; border-color: rgba(192,132,252,.48); background: rgba(192,132,252,.14); }
+.eng-mpulse-rev,
+.eng-mpulse        { color: #e056b8; border-color: rgba(224,86,184,.48);  background: rgba(224,86,184,.14); }
+.eng-mpulse-mux    { color: #c4284e; border-color: rgba(196,40,78,.52);   background: rgba(196,40,78,.16); }
+.eng-backhaul      { color: #fb923c; border-color: rgba(251,146,60,.45);  background: rgba(251,146,60,.13); }
+.eng-rathole       { color: #10b981; border-color: rgba(16,185,129,.45);  background: rgba(16,185,129,.13); }
+.eng-paqet         { color: #facc15; border-color: rgba(250,204,21,.45);  background: rgba(250,204,21,.13); }
+.eng-gre           { color: #38bdf8; border-color: rgba(56,189,248,.45);  background: rgba(56,189,248,.13); }
+.eng-ip6gre        { color: #22d3ee; border-color: rgba(34,211,238,.45);  background: rgba(34,211,238,.13); }
+.eng-vxlan         { color: #2dd4bf; border-color: rgba(45,212,191,.45);  background: rgba(45,212,191,.13); }
 
 .wa-btn {
   display: inline-flex; align-items: center; justify-content: center; gap: 6px;
@@ -3210,7 +3214,7 @@ function waRenderOverviewTunnels() {
         <div class="wa-ov-tun-info">
           <div class="wa-ov-tun-top">
             <span class="wa-ov-tun-nm">${esc(t.name)}</span>
-            <span class="wa-pill mono" style="padding:1px 6px; font-size:.60rem;">${esc(String(t.engine || '').toUpperCase())}</span>
+            <span class="wa-pill eng-${esc(waEngKey(t.engine, t.transport))} mono" style="padding:1px 6px; font-size:.60rem;">${esc(waEngShortLbl(t.engine, t.transport))}</span>
           </div>
           ${traf ? `<div class="wa-ov-tun-sub mono">${esc(traf)}</div>` : ''}
         </div>
@@ -3797,10 +3801,46 @@ async function waRefreshTunnelPings(useCached) {
     _waPingBusy = false;
   }
 }
-function waEngColor(eng) {
+function waEngKey(eng, tr) {
   const e = String(eng || '').toLowerCase();
-  const map = { mpulse: '#0ea5e9', backhaul: '#fb923c', rathole: '#f43f5e', paqet: '#facc15', gre: '#38bdf8', ip6gre: '#22d3ee', vxlan: '#ec4899' };
-  return map[e] || '#38bdf8';
+  if (e === 'mpulse') {
+    const t = String(tr || '').split('@')[0].trim().toLowerCase();
+    if (t === 'pulse-l3' || t === 'pulse-mesh' || t === 'pulse-mtls') return 'mpulse-direct';
+    if (t.endsWith('mux') || t === 'tcp-mux' || t === 'tls-mux') return 'mpulse-mux';
+    return 'mpulse-rev';
+  }
+  return e || 'backhaul';
+}
+function waEngShortLbl(eng, tr) {
+  const e = String(eng || '').toLowerCase();
+  const t = String(tr || '').split('@')[0].trim().toLowerCase();
+  if (e === 'mpulse') {
+    const mpNames = {
+      'pulse-l3': 'MGRE', 'pulse-mesh': 'MXLAN', 'pulse-mtls': 'MTLS',
+      'pulse-reality': 'MREALITY', 'pulse-xhttps': 'MXHTTPS', 'pulse-xhttp': 'MXHTTP',
+      'pulse-tls': 'MTLS-REV', 'pulse-kcp': 'MKCP', 'hybrid': 'MHYBRID', 'pulse-splice': 'MSPLICE',
+      'pulse-realitymux': 'MREALITY-MUX', 'pulse-xhttpsmux': 'MXHTTPS-MUX', 'pulse-xhttpmux': 'MXHTTP-MUX',
+      'pulse-tlsmux': 'MTLS-MUX', 'pulse-kcpmux': 'MKCP-MUX', 'tcp-mux': 'MTCP-MUX', 'tls-mux': 'MTLS-MUX'
+    };
+    return mpNames[t] || ('MPULSE' + (t ? ':' + t.toUpperCase() : ''));
+  }
+  return e.toUpperCase() + (t && t !== 'raw' ? ':' + t.toUpperCase() : '');
+}
+function waEngColor(eng, tr) {
+  const k = waEngKey(eng, tr);
+  const map = {
+    'mpulse-direct': '#c084fc',
+    'mpulse-rev': '#e056b8',
+    'mpulse-mux': '#c4284e',
+    mpulse: '#e056b8',
+    backhaul: '#fb923c',
+    rathole: '#10b981',
+    paqet: '#facc15',
+    gre: '#38bdf8',
+    ip6gre: '#22d3ee',
+    vxlan: '#2dd4bf'
+  };
+  return map[k] || '#38bdf8';
 }
 const _waOpenTunRows = new Set();
 function waToggleTunRow(id) {
@@ -3841,10 +3881,11 @@ function waRenderTunnels() {
       : (lang === 'fa' ? 'متوقف' : 'STOPPED');
     const isOpen = _waOpenTunRows.has(String(t.id));
     const routeTxt = `${t.iran_name || ('#' + t.iran_server_id)} ⇄ ${t.foreign_name || ('#' + t.foreign_server_id)}`;
-    const engLbl = eng.toUpperCase() + (tr && tr !== 'raw' ? ':' + tr.toUpperCase() : '');
+    const engKey = waEngKey(eng, tr);
+    const engLbl = waEngShortLbl(eng, tr);
     const pingCls = (t.status === 'active' && conn) ? 'ok' : (t.status === 'active' ? 'warn' : 'bad');
     const frCC = waTunnelForeignCC(t);
-    return `<div class="wa-srv-row ${isOpen ? 'open' : ''}" id="tun-row-${t.id}" style="--stripe:${waEngColor(eng)}">
+    return `<div class="wa-srv-row ${isOpen ? 'open' : ''}" id="tun-row-${t.id}" style="--stripe:${waEngColor(eng, tr)}">
       <div class="wa-srv-main" onclick="waToggleTunRow(${t.id})">
         <div class="wa-srv-left">
           <span class="wa-dot ${t.status === 'active' ? (conn ? 'on' : 'warn') : 'off'}"></span>
@@ -3852,7 +3893,7 @@ function waRenderTunnels() {
           <div class="wa-srv-info">
             <div class="wa-srv-top">
               <span class="wa-srv-name">${esc(t.name)}</span>
-              <span class="wa-pill eng-${esc(eng)} mono" style="padding:1px 6px; font-size:.61rem;">${esc(engLbl)}</span>
+              <span class="wa-pill eng-${esc(engKey)} mono" style="padding:1px 6px; font-size:.61rem;">${esc(engLbl)}</span>
               ${isSmart ? `<span class="wa-pill sky" style="padding:1px 5px; font-size:.60rem;">${waIco('sparkle',10)}</span>` : ''}
             </div>
             <div class="wa-srv-sub">${esc(routeTxt)}${traf ? ' · <span class="mono">' + esc(traf) + '</span>' : ''}</div>
@@ -5171,8 +5212,18 @@ async function waObPing(nodeId) {
   else toast((r && r.error) || (lang === 'fa' ? 'خطا' : 'Failed'), true);
 }
 async function waObDel(idx) {
-  OB_CFG.nodes.splice(idx, 1);
-  await waObSave(false);
+  const rem = OB_CFG.nodes.splice(idx, 1)[0];
+  const wasActive = !!(rem && OB_CFG.active_node_id === rem.id);
+  if (wasActive) {
+    OB_CFG.active_node_id = (OB_CFG.nodes[0] && OB_CFG.nodes[0].id) || '';
+  }
+  waRenderOutboundList();
+  if (OB_RUN && !OB_CFG.nodes.length) {
+    await waObStop();
+    await waObSave(false);
+  } else {
+    await waObSave(OB_RUN && (wasActive || OB_CFG.mode === 'loadbalance'));
+  }
 }
 function waOpenObAddModal() { $('wob-uri').value = ''; waOpenM('m-ob-add'); }
 async function waObAddUri(startNow) {

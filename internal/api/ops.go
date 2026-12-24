@@ -281,8 +281,7 @@ func (h *Handler) handleUpdateTunnel(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusBadRequest, "entry (Iran) and exit (Foreign) servers must be different")
 		return
 	}
-	extraTouched := req.Preset != nil || req.SNI != nil || req.UTLSFingerprint != nil || req.TLSFragment != nil || req.AggressivePool != nil || req.MTU != nil || req.PortHopRange != nil ||
-false
+	extraTouched := req.Preset != nil || req.SNI != nil || req.UTLSFingerprint != nil || req.TLSFragment != nil || req.AggressivePool != nil || req.MTU != nil || req.PortHopRange != nil
 	if extraTouched || req.VIPPortMap != nil || req.OverrideIPsSet || strings.TrimSpace(req.IranIPOverride) != "" || strings.TrimSpace(req.ForeignIPOverride) != "" {
 		var ex backhaulExtraOpts
 		if strings.TrimSpace(tun.ExtraJSON) != "" {

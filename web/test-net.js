@@ -26,12 +26,20 @@ let NET_UI = {
   inspSrvId: 0
 };
 
-function engBadgeColor(eng) {
+function engBadgeColor(eng, tr) {
+  const e = String(eng || '').toLowerCase();
+  if (e === 'mpulse') {
+    const t = String(tr || '').split('@')[0].trim().toLowerCase();
+    if (t === 'pulse-l3' || t === 'pulse-mesh' || t === 'pulse-mtls') return '#c084fc';
+    if (t.endsWith('mux') || t === 'tcp-mux' || t === 'tls-mux') return '#c4284e';
+    return '#e056b8';
+  }
   const m = {
-    mpulse: '#0ea5e9', backhaul: '#fb923c', rathole: '#f43f5e', paqet: '#facc15',
-    gre: '#38bdf8', ip6gre: '#22d3ee', ipip: '#60a5fa', vxlan: '#ec4899'
+    'mpulse_direct': '#c084fc', 'mpulse_rev': '#e056b8', 'mpulse_mux': '#c4284e',
+    backhaul: '#fb923c', rathole: '#10b981', paqet: '#facc15',
+    gre: '#38bdf8', ip6gre: '#22d3ee', ipip: '#60a5fa', vxlan: '#2dd4bf'
   };
-  return m[String(eng || '').toLowerCase()] || '#38bdf8';
+  return m[e] || '#38bdf8';
 }
 
 /* ════════════════════ 1. COMMAND CENTER (DASHBOARD) ════════════════════ */
@@ -1521,12 +1529,13 @@ function renderTunnelCard(tu) {
   const txTxt = (lp && lp.tx_rate) ? lp.tx_rate : (lp && lp.tx_bps ? fmtBytes(lp.tx_bps) + '/s' : '0 B/s');
   const stLbl = !isAct ? String(tu.status || 'STOPPED').toUpperCase() : (hasLive ? (conn ? 'CONNECTED' : 'DOWN') : (isFa() ? 'بررسی...' : 'CHECKING'));
 
-  return `<div class="tx-tun-card" data-tid="${tu.id}" style="--stripe:${engBadgeColor(eng)};">
+  const eCol = engBadgeColor(eng, tr);
+  return `<div class="tx-tun-card" data-tid="${tu.id}" style="--stripe:${eCol};">
     <div class="tx-between">
       <div class="tx-row" style="gap:7px;">
         <span class="tx-dot ${isAct ? (conn ? 'ok pulse' : 'bad') : ''}" data-f="dot"></span>
         <strong style="font-size:0.95rem;">${esc(tu.name)}</strong>
-        <span class="tx-pill sky mono">${esc(eng.toUpperCase())}${tr && tr !== 'raw' ? ':' + esc(tr.toUpperCase()) : ''}${ipm ? '@' + esc(ipm.toUpperCase()) : ''}</span>
+        <span class="tx-pill mono" style="color:${eCol}; border-color:${eCol}80; background:${eCol}22;">${esc(eng.toUpperCase())}${tr && tr !== 'raw' ? ':' + esc(tr.toUpperCase()) : ''}${ipm ? '@' + esc(ipm.toUpperCase()) : ''}</span>
         ${isSmart ? `<span class="tx-pill ${pol && !pol.enabled ? '' : 'purple'}" style="cursor:pointer;" onclick="toggleSmartFailover(${tu.id})" title="Toggle Smart Auto-Failover">✦ SMART${pol && !pol.enabled ? '·OFF' : ''}</span>` : ''}
       </div>
       <span class="tx-pill ${isAct ? (hasLive ? (conn ? 'ok' : 'bad') : 'warn') : ''} mono" data-f="st" title="${esc((lp && lp.conn_detail) || '')}">${esc(stLbl)}</span>

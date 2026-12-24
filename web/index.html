@@ -6898,55 +6898,63 @@ body.tp-dc-cols-4 .dc-srv-grid { grid-template-columns: repeat(4, minmax(0, 1fr)
   box-shadow: 0 2px 8px color-mix(in srgb, var(--tun-c) 16%, transparent);
   transition: box-shadow .2s ease, background .2s ease, border-color .2s ease, transform .15s ease;
 }
-/* Maximally Distinct 12-Engine Color Wheel Palette (Dark Mode) */
-.tun-eng-badge.eng-mpulse       { --tun-c: #f59e0b; } /* MPulse Electric Amber */
-.tun-eng-badge.eng-backhaul-mux { --tun-c: #3b82f6; } /* Cobalt Blue */
-.tun-eng-badge.eng-backhaul     { --tun-c: #ff7a18; } /* Vivid Tangerine Orange */
-.tun-eng-badge.eng-gost         { --tun-c: #a3e635; } /* Electric Lime */
-.tun-eng-badge.eng-rathole      { --tun-c: #fb3765; } /* Crimson Rose Red */
+/* Distinct Engine Palette (Dark Mode) — MPulse 3-Shade Purple/Orchid/Burgundy Family + Unified Backhaul */
+.tun-eng-badge.eng-mpulse-direct  { --tun-c: #c084fc; } /* MPulse Direct — Light Purple / Lavender */
+.tun-eng-badge.eng-mpulse-rev,
+.tun-eng-badge.eng-mpulse         { --tun-c: #e056b8; } /* MPulse Reverse — Orchid Plum */
+.tun-eng-badge.eng-mpulse-mux     { --tun-c: #c4284e; } /* MPulse MUX — Deep Burgundy */
+.tun-eng-badge.eng-backhaul       { --tun-c: #ff7a18; } /* Backhaul (Unified Normal + MUX) — Orange */
+.tun-eng-badge.eng-rathole        { --tun-c: #10b981; } /* Rathole — Emerald Green */
+.tun-eng-badge.eng-paqet          { --tun-c: #facc15; } /* Paqet — Amber Gold */
+.tun-eng-badge.eng-gost           { --tun-c: #a3e635; } /* GOST — Electric Lime */
 .tun-eng-badge.eng-gre,
-.tun-eng-badge.eng-ip6gre       { --tun-c: #00d4ff; } /* Pure Ice Cyan */
-.tun-eng-badge.eng-vxlan        { --tun-c: #e838f5; } /* Neon Magenta Fuchsia */
-.tun-eng-badge.eng-paqet        { --tun-c: #a855f7; } /* Vivid Royal Violet */
-.tun-eng-badge.eng-ipip         { --tun-c: #f97360; } /* Coral Terracotta */
+.tun-eng-badge.eng-ip6gre         { --tun-c: #00d4ff; } /* GRE / IP6GRE — Ice Cyan */
+.tun-eng-badge.eng-vxlan          { --tun-c: #2dd4bf; } /* VXLAN — Bright Teal */
+.tun-eng-badge.eng-ipip           { --tun-c: #60a5fa; } /* IPIP — Sky Blue */
 
 /* Color-matched subtle left edge stripe for every tunnel engine card */
-.srv-row-wrap.is-eng-mpulse       { --ec: #f59e0b; }
-.srv-row-wrap.is-eng-backhaul-mux { --ec: #3b82f6; }
-.srv-row-wrap.is-eng-backhaul     { --ec: #ff7a18; }
-.srv-row-wrap.is-eng-gost         { --ec: #a3e635; }
-.srv-row-wrap.is-eng-rathole      { --ec: #fb3765; }
+.srv-row-wrap.is-eng-mpulse-direct { --ec: #c084fc; }
+.srv-row-wrap.is-eng-mpulse-rev,
+.srv-row-wrap.is-eng-mpulse        { --ec: #e056b8; }
+.srv-row-wrap.is-eng-mpulse-mux    { --ec: #c4284e; }
+.srv-row-wrap.is-eng-backhaul      { --ec: #ff7a18; }
+.srv-row-wrap.is-eng-rathole       { --ec: #10b981; }
+.srv-row-wrap.is-eng-paqet         { --ec: #facc15; }
+.srv-row-wrap.is-eng-gost          { --ec: #a3e635; }
 .srv-row-wrap.is-eng-gre,
-.srv-row-wrap.is-eng-ip6gre       { --ec: #00d4ff; }
-.srv-row-wrap.is-eng-vxlan        { --ec: #e838f5; }
-.srv-row-wrap.is-eng-paqet        { --ec: #a855f7; }
-.srv-row-wrap.is-eng-ipip         { --ec: #f97360; }
+.srv-row-wrap.is-eng-ip6gre        { --ec: #00d4ff; }
+.srv-row-wrap.is-eng-vxlan         { --ec: #2dd4bf; }
+.srv-row-wrap.is-eng-ipip          { --ec: #60a5fa; }
 .srv-row-wrap[class*="is-eng-"] {
   border-color: color-mix(in srgb, var(--ec) 36%, var(--border)) !important;
   box-shadow: inset 3.5px 0 0 var(--ec);
 }
 
-/* Readable High-Contrast 11-Engine Palette (Light Mode) */
+/* Readable High-Contrast Engine Palette (Light Mode) */
+body.light-mode .tun-eng-badge.eng-mpulse-direct,
+body.light-mode .srv-row-wrap.is-eng-mpulse-direct { --tun-c: #7e22ce; --ec: #7e22ce; }
+body.light-mode .tun-eng-badge.eng-mpulse-rev,
 body.light-mode .tun-eng-badge.eng-mpulse,
-body.light-mode .srv-row-wrap.is-eng-mpulse       { --tun-c: #b45309; --ec: #b45309; }
-body.light-mode .tun-eng-badge.eng-backhaul-mux,
-body.light-mode .srv-row-wrap.is-eng-backhaul-mux { --tun-c: #1d4ed8; --ec: #1d4ed8; }
+body.light-mode .srv-row-wrap.is-eng-mpulse-rev,
+body.light-mode .srv-row-wrap.is-eng-mpulse        { --tun-c: #a21caf; --ec: #a21caf; }
+body.light-mode .tun-eng-badge.eng-mpulse-mux,
+body.light-mode .srv-row-wrap.is-eng-mpulse-mux    { --tun-c: #881337; --ec: #881337; }
 body.light-mode .tun-eng-badge.eng-backhaul,
-body.light-mode .srv-row-wrap.is-eng-backhaul     { --tun-c: #c2410c; --ec: #c2410c; }
-body.light-mode .tun-eng-badge.eng-gost,
-body.light-mode .srv-row-wrap.is-eng-gost         { --tun-c: #4d7c0f; --ec: #4d7c0f; }
+body.light-mode .srv-row-wrap.is-eng-backhaul      { --tun-c: #c2410c; --ec: #c2410c; }
 body.light-mode .tun-eng-badge.eng-rathole,
-body.light-mode .srv-row-wrap.is-eng-rathole      { --tun-c: #be123c; --ec: #be123c; }
+body.light-mode .srv-row-wrap.is-eng-rathole       { --tun-c: #047857; --ec: #047857; }
+body.light-mode .tun-eng-badge.eng-paqet,
+body.light-mode .srv-row-wrap.is-eng-paqet         { --tun-c: #a16207; --ec: #a16207; }
+body.light-mode .tun-eng-badge.eng-gost,
+body.light-mode .srv-row-wrap.is-eng-gost          { --tun-c: #4d7c0f; --ec: #4d7c0f; }
 body.light-mode .tun-eng-badge.eng-gre,
 body.light-mode .tun-eng-badge.eng-ip6gre,
 body.light-mode .srv-row-wrap.is-eng-gre,
-body.light-mode .srv-row-wrap.is-eng-ip6gre       { --tun-c: #0369a1; --ec: #0369a1; }
+body.light-mode .srv-row-wrap.is-eng-ip6gre        { --tun-c: #0369a1; --ec: #0369a1; }
 body.light-mode .tun-eng-badge.eng-vxlan,
-body.light-mode .srv-row-wrap.is-eng-vxlan        { --tun-c: #a21caf; --ec: #a21caf; }
-body.light-mode .tun-eng-badge.eng-paqet,
-body.light-mode .srv-row-wrap.is-eng-paqet        { --tun-c: #6d28d9; --ec: #6d28d9; }
+body.light-mode .srv-row-wrap.is-eng-vxlan         { --tun-c: #0f766e; --ec: #0f766e; }
 body.light-mode .tun-eng-badge.eng-ipip,
-body.light-mode .srv-row-wrap.is-eng-ipip         { --tun-c: #b91c1c; --ec: #b91c1c; }
+body.light-mode .srv-row-wrap.is-eng-ipip          { --tun-c: #1d4ed8; --ec: #1d4ed8; }
 
 /* Live Ping, Status & Speed Pills — Base Theme-Neutral Styling */
 .tun-ping-pill {
@@ -27511,9 +27519,22 @@ async function loadTunnels() {
     const bCls = ok ? 'b-iran' : (tu.status === 'error' ? 'b-miss' : 'b-foreign');
     const engRaw = String(tu.engine || 'gre').toLowerCase();
     const trBaseLow = String(tu.transport || '').split('@')[0].toLowerCase();
-    const isBhMux = (engRaw === 'backhaul' && /mux$/i.test(trBaseLow));
-    const engCls = isBhMux ? 'eng-backhaul-mux' : ('eng-' + (['gre','ip6gre','vxlan','backhaul','rathole','paqet','gost'].includes(engRaw) ? engRaw : 'gre'));
-    const engBadge = esc(engRaw.toUpperCase()) + (tu.transport && ['backhaul','gost'].includes(engRaw) ? ':' + esc(String(tu.transport).split('@')[0].toUpperCase()) : '');
+    const mpVariant = (engRaw === 'mpulse')
+      ? ((trBaseLow === 'pulse-l3' || trBaseLow === 'pulse-mesh' || trBaseLow === 'pulse-mtls')
+          ? 'mpulse-direct'
+          : ((trBaseLow.endsWith('mux') || trBaseLow === 'tcp-mux' || trBaseLow === 'tls-mux') ? 'mpulse-mux' : 'mpulse-rev'))
+      : '';
+    const mpShort = {
+      'pulse-l3': 'MGRE', 'pulse-mesh': 'MXLAN', 'pulse-mtls': 'MTLS',
+      'pulse-reality': 'MREALITY', 'pulse-xhttps': 'MXHTTPS', 'pulse-xhttp': 'MXHTTP',
+      'pulse-tls': 'MTLS-REV', 'pulse-kcp': 'MKCP', 'hybrid': 'MHYBRID', 'pulse-splice': 'MSPLICE',
+      'pulse-realitymux': 'MREALITY-MUX', 'pulse-xhttpsmux': 'MXHTTPS-MUX', 'pulse-xhttpmux': 'MXHTTP-MUX',
+      'pulse-tlsmux': 'MTLS-MUX', 'pulse-kcpmux': 'MKCP-MUX', 'tcp-mux': 'MTCP-MUX', 'tls-mux': 'MTLS-MUX'
+    }[trBaseLow] || trBaseLow.toUpperCase();
+    const engCls = mpVariant ? ('eng-' + mpVariant) : ('eng-' + (['gre','ip6gre','vxlan','ipip','backhaul','rathole','paqet','gost'].includes(engRaw) ? engRaw : 'gre'));
+    const engBadge = mpVariant
+      ? esc(mpVariant === 'mpulse-direct' ? 'MPULSE DIRECT' : (mpVariant === 'mpulse-mux' ? 'MPULSE MUX' : 'MPULSE REV')) + (mpShort ? ':' + esc(mpShort) : '')
+      : esc(engRaw.toUpperCase()) + (tu.transport && ['backhaul','gost'].includes(engRaw) ? ':' + esc(String(tu.transport).split('@')[0].toUpperCase()) : '');
     const cachedPing = (typeof TUN_LIVE_PINGS !== 'undefined' && TUN_LIVE_PINGS[String(tu.id)] && TUN_LIVE_PINGS[String(tu.id)].ping_ms) ? TUN_LIVE_PINGS[String(tu.id)].ping_ms : '...';
     const pCls = pingBadgeClass(cachedPing);
     const vips = getTunnelVipList(tu);
@@ -29566,7 +29587,7 @@ async function installXrayCore() {
   const btn = $('btn-ob-install');
   btn.disabled = true; btn.textContent = 'Installing...';
   try {
-    const r = await api('api/outbound/install', 'POST');
+    const r = await api('api/outbound/install', 'POST', {}, 125000);
     if (r.ok) { toast(r.message || 'Xray Core installed!'); loadMasterOutbound(); }
     else toast(r.error || 'Install failed', true);
   } finally { btn.disabled = false; }
@@ -34962,7 +34983,7 @@ async function saveEditedTunnel(forceSkipPretest) {
   const isBH = (selEng === 'backhaul');
   const hasCarrierTr = ['mpulse', 'backhaul', 'gost'].includes(selEng);
   const isKernel = ['gre','ip6gre','ipip','vxlan'].includes(selEng);
-  const defTr = selEng === 'mpulse' ? 'hybrid' : ((selEng === 'gost' ? 'tls' : (selEng === 'paqet' ? 'kcp' : (selEng === 'rathole' ? 'tcp' : 'tcp'))));
+  const defTr = selEng === 'mpulse' ? 'pulse-reality' : (selEng === 'gost' ? 'tls' : (selEng === 'paqet' ? 'kcp' : 'tcp'));
   const selTrans = hasCarrierTr ? (($('te-trans') && $('te-trans').value) || defTr) : (selEng === 'paqet' ? 'kcp' : (selEng === 'rathole' ? 'tcp' : 'raw'));
   const selIpMode = (($('te-ipmode') && $('te-ipmode').value) || (_teOrigMeta ? _teOrigMeta.ipMode : 'v4')).toLowerCase();
   const _chkEp = (typeof getTeEndpointPayload === 'function') ? getTeEndpointPayload() : null;
@@ -49027,7 +49048,7 @@ async function testEditedTunnelProtocol() {
   const selUiEng = ($('te-engine') && $('te-engine').value) || (_teOrigMeta ? _teOrigMeta.engine : 'backhaul');
   const selEng = (selUiEng === 'backhaul_mux') ? 'backhaul' : ((selUiEng === 'mpulse_direct' || selUiEng === 'mpulse_rev' || selUiEng === 'mpulse_mux') ? 'mpulse' : selUiEng);
   const hasCarrierTr = ['mpulse', 'backhaul', 'gost'].includes(selEng);
-  const defTr = selEng === 'mpulse' ? 'hybrid' : ((selEng === 'gost' ? 'tls' : (selEng === 'paqet' ? 'kcp' : (selEng === 'rathole' ? 'tcp' : 'tcp'))));
+  const defTr = selEng === 'mpulse' ? 'pulse-reality' : (selEng === 'gost' ? 'tls' : (selEng === 'paqet' ? 'kcp' : 'tcp'));
   const selTrans = hasCarrierTr ? (($('te-trans') && $('te-trans').value) || defTr) : (selEng === 'paqet' ? 'kcp' : (selEng === 'rathole' ? 'tcp' : 'raw'));
   const selIpMode = ($('te-ipmode') && $('te-ipmode').value) || 'v4';
   const isKernel = ['gre','ip6gre','ipip','vxlan'].includes(selEng);

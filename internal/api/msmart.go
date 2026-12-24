@@ -179,7 +179,7 @@ const deepWipeBenchScript = `for pf in /run/mc_bench_sink.pid /tmp/mc-bench-*/*.
     kill -9 "$_p" 2>/dev/null || true
   fi
 done
-rm -rf /tmp/mc-bench-* /tmp/mc_bench_sink.py /run/mc_bench_sink.pid /run/mcontrol-eztun-9[0-9][0-9][0-9][0-9][0-9].sock 2>/dev/null || true
+rm -rf /tmp/mc-bench-* /tmp/mc_bench_sink.py /run/mc_bench_sink.pid 2>/dev/null || true
 for u in /etc/systemd/system/mcontrol-tun-9[0-9][0-9][0-9][0-9][0-9].service; do
   [ -f "$u" ] || continue
   bn=$(basename "$u")
@@ -1571,7 +1571,7 @@ func (h *Handler) runBenchmarkJob(iran, foreign *db.Server, profile string, fixe
     fi
   fi
 done
-rm -rf %[1]s /run/mcontrol-eztun-%[2]d.sock 2>/dev/null || true
+rm -rf %[1]s 2>/dev/null || true
 systemctl disable --now mcontrol-tun-%[2]d.service 2>/dev/null || true
 rm -f /etc/systemd/system/mcontrol-tun-%[2]d.service /etc/mcontrol/tunnels/mcontrol-tun-%[2]d[.-]* 2>/dev/null || true
 ip link del mctun%[2]d 2>/dev/null || true

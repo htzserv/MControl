@@ -1248,7 +1248,7 @@ for svc in /etc/systemd/system/mcontrol-tun-*.service /etc/systemd/system/backha
   systemctl disable --now "$bn" >/dev/null 2>&1 || true
   rm -f "$svc" 2>/dev/null || true
 done
-rm -rf /etc/mcontrol/tunnels /tmp/mc-bench-* /run/mc_bench_sink.pid /run/mcontrol-eztun-*.sock 2>/dev/null || true
+rm -rf /etc/mcontrol/tunnels /tmp/mc-bench-* /run/mc_bench_sink.pid 2>/dev/null || true
 for ifc in $(ip -o link show 2>/dev/null | awk -F': ' '{sub(/@.*/,"",$2); if($2 ~ /^(mctun[0-9]+|mcvip[0-9]+|sit_mctun[0-9]+|mcb[a-z0-9]+|sit_mcb[a-z0-9]+|wg_mc[0-9]+)$/) print $2}'); do
   ip link del "$ifc" >/dev/null 2>&1 || true
   ip tunnel del "$ifc" >/dev/null 2>&1 || true
@@ -1293,7 +1293,7 @@ for svc in /etc/systemd/system/mcontrol-tun-*.service /etc/systemd/system/backha
   systemctl disable --now "$bn" >/dev/null 2>&1 || true
   rm -f "$svc" 2>/dev/null || true
 done
-rm -rf /etc/mcontrol/tunnels /tmp/mc-bench-* /run/mc_bench_sink.pid /run/mc_bench_fw.list /run/mcontrol-eztun-*.sock 2>/dev/null || true
+rm -rf /etc/mcontrol/tunnels /tmp/mc-bench-* /run/mc_bench_sink.pid /run/mc_bench_fw.list 2>/dev/null || true
 for ifc in $(ip -o link show 2>/dev/null | awk -F': ' '{sub(/@.*/,"",$2); if($2 ~ /^(mctun[0-9]+|mcvip[0-9]+|sit_mctun[0-9]+|mcb[a-z0-9]+|sit_mcb[a-z0-9]+|wg_mc[0-9]+)$/) print $2}'); do
   ip link del "$ifc" >/dev/null 2>&1 || true
   ip tunnel del "$ifc" >/dev/null 2>&1 || true

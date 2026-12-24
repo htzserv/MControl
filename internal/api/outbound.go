@@ -15,6 +15,7 @@ import (
 	"net/url"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"regexp"
 	"strconv"
 	"strings"
@@ -341,6 +342,34 @@ func xrayVersionString() string {
 	return ver
 }
 
+var outboundOpMu sync.Mutex
+
+func runSystemctlTimeout(timeout time.Duration, args ...string) ([]byte, error) {
+	ctx, cancel := context.WithTimeout(context.Background(), timeout)
+	defer cancel()
+	return exec.CommandContext(ctx, "systemctl", args...).CombinedOutput()
+}
+
+// xrayUsesFlatVLESS reports whether the installed Xray-core expects flat VLESS outbound settings
+// ("address", "port", "id", "encryption", "flow" directly under "settings").
+// Xray-core 25.10+ introduced flat settings and Xray-core 26.12+ completely removed "settings.vnext" for VLESS.
+func xrayUsesFlatVLESS() bool {
+	ver := strings.TrimPrefix(strings.ToLower(strings.TrimSpace(xrayVersionString())), "v")
+	if ver == "" || ver == "installed" {
+		return true
+	}
+	parts := strings.Split(ver, ".")
+	if len(parts) < 2 {
+		return true
+	}
+	maj, err1 := strconv.Atoi(parts[0])
+	min, err2 := strconv.Atoi(parts[1])
+	if err1 != nil || err2 != nil {
+		return true
+	}
+	return maj >= 26 || (maj == 25 && min >= 10)
+}
+
 func parseNodeSummary(uri, source string) (outboundNode, bool) {
 	uri = strings.TrimSpace(uri)
 	low := strings.ToLower(uri)
@@ -566,7 +595,7 @@ func (h *Handler) handleOutboundLogs(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) handleOutboundInstallCore(w http.ResponseWriter, r *http.Request) {
-	bin, err := installOrUpdateXray(h.store.GetSettings().PanelMirrorURL)
+	bin, err := installOrUpdateXray(h.store.GetSettings().PanelMirrorURL, h.cacheDir())
 	if err != nil {
 		fail(w, http.StatusBadGateway, err.Error())
 		return
@@ -584,9 +613,10 @@ func (h *Handler) handleOutboundInstallCore(w http.ResponseWriter, r *http.Reque
 // and performs a clean fresh download (preferring online mirror/GitHub before local bundle cache),
 // then restarts Master Outbound if it was enabled.
 func (h *Handler) handleOutboundReinstallCore(w http.ResponseWriter, r *http.Request) {
-	_, _ = runBashWithTimeout(15*time.Second, "systemctl stop " + outboundUnit + " 2>/dev/null || true; rm -f /usr/local/bin/xray /usr/bin/xray /etc/mcontrol/xray-outbound.json /var/lib/mcontrol/cache/engines/xray 2>/dev/null || true; hash -r 2>/dev/null || true")
+	_, _ = runBashWithTimeout(15*time.Second, "systemctl stop " + outboundUnit + " 2>/dev/null || true; rm -f /usr/local/bin/xray /usr/bin/xray /etc/mcontrol/xray-outbound.json " + filepath.Join(h.cacheDir(), "engines", "xray") + " 2>/dev/null || true; hash -r 2>/dev/null || true")
+	invalidateOutboundActiveCache()
 
-	bin, err := reinstallFreshXray(h.store.GetSettings().PanelMirrorURL)
+	bin, err := reinstallFreshXray(h.store.GetSettings().PanelMirrorURL, h.cacheDir())
 	if err != nil {
 		fail(w, http.StatusBadGateway, err.Error())
 		return
@@ -623,12 +653,13 @@ func (h *Handler) handleOutboundUninstallCore(w http.ResponseWriter, r *http.Req
 	cfg := h.loadOutboundCfg()
 	cfg.Enabled = false
 	_ = h.saveOutboundCfg(cfg)
-	_, _ = runBashWithTimeout(20*time.Second, `
+	_, _ = runBashWithTimeout(20*time.Second, fmt.Sprintf(`
 systemctl disable --now mcontrol-outbound.service 2>/dev/null || true
-rm -f /etc/systemd/system/mcontrol-outbound.service /etc/mcontrol/xray-outbound.json /usr/local/bin/xray /usr/bin/xray /var/lib/mcontrol/cache/engines/xray 2>/dev/null || true
+rm -f /etc/systemd/system/mcontrol-outbound.service /etc/mcontrol/xray-outbound.json /usr/local/bin/xray /usr/bin/xray %q 2>/dev/null || true
 systemctl daemon-reload 2>/dev/null || true
 hash -r 2>/dev/null || true
-`)
+`, filepath.Join(h.cacheDir(), "engines", "xray")))
+	invalidateOutboundActiveCache()
 	writeJSON(w, http.StatusOK, map[string]any{
 		"ok":             true,
 		"running":        false,
@@ -775,7 +806,6 @@ func (h *Handler) handleOutboundFetchSub(w http.ResponseWriter, r *http.Request)
 		return
 	}
 
-	cfg := h.loadOutboundCfg()
 	subID := req.ID
 	if subID == "" {
 		subID = "sub-" + shortRandID()
@@ -787,6 +817,8 @@ func (h *Handler) handleOutboundFetchSub(w http.ResponseWriter, r *http.Request)
 		return
 	}
 
+	outboundOpMu.Lock()
+	cfg := h.loadOutboundCfg()
 	foundSub := false
 	for i := range cfg.Subs {
 		if cfg.Subs[i].ID == subID {
@@ -820,7 +852,12 @@ func (h *Handler) handleOutboundFetchSub(w http.ResponseWriter, r *http.Request)
 	if cfg.ActiveNodeID == "" && len(cfg.Nodes) > 0 {
 		cfg.ActiveNodeID = cfg.Nodes[0].ID
 	}
-	h.saveOutboundCfg(cfg)
+	_ = h.saveOutboundCfg(cfg)
+	outboundOpMu.Unlock()
+
+	if cfg.Enabled && isOutboundActive() {
+		_, _, _, _ = h.applyAndStartOutbound(cfg)
+	}
 
 	writeJSON(w, http.StatusOK, map[string]any{
 		"ok":      true,
@@ -831,7 +868,7 @@ func (h *Handler) handleOutboundFetchSub(w http.ResponseWriter, r *http.Request)
 	})
 }
 
-func buildStreamSettings(netType, sec, sni, fp, alpn, pbk, sid, spx, host, path, serviceName, headerType, pcs, vcn string) map[string]any {
+func buildStreamSettings(netType, sec, sni, fp, alpn, pbk, sid, spx, host, path, serviceName, headerType, pcs, vcn, mode, extra, authority string) map[string]any {
 	if netType == "" || netType == "raw" {
 		netType = "tcp"
 	}
@@ -874,13 +911,19 @@ func buildStreamSettings(netType, sec, sni, fp, alpn, pbk, sid, spx, host, path,
 		if spx == "" {
 			spx = "/"
 		}
-		stream["realitySettings"] = map[string]any{
-			"serverName":  sni,
+		if sni == "" && host != "" {
+			sni = host
+		}
+		realSet := map[string]any{
 			"fingerprint": fp,
 			"publicKey":   pbk,
 			"shortId":     sid,
 			"spiderX":     spx,
 		}
+		if sni != "" {
+			realSet["serverName"] = sni
+		}
+		stream["realitySettings"] = realSet
 	}
 
 	switch netType {
@@ -898,6 +941,12 @@ func buildStreamSettings(netType, sec, sni, fp, alpn, pbk, sid, spx, host, path,
 		if serviceName == "" && path != "" {
 			gs["serviceName"] = strings.TrimPrefix(path, "/")
 		}
+		if strings.TrimSpace(authority) != "" {
+			gs["authority"] = strings.TrimSpace(authority)
+		}
+		if strings.EqualFold(strings.TrimSpace(mode), "multi") {
+			gs["multiMode"] = true
+		}
 		stream["grpcSettings"] = gs
 	case "xhttp", "splithttp":
 		stream["network"] = "xhttp"
@@ -907,6 +956,15 @@ func buildStreamSettings(netType, sec, sni, fp, alpn, pbk, sid, spx, host, path,
 		}
 		if host != "" {
 			xh["host"] = host
+		}
+		if m := strings.TrimSpace(mode); m != "" {
+			xh["mode"] = m
+		}
+		if exStr := strings.TrimSpace(extra); exStr != "" {
+			var exMap map[string]any
+			if json.Unmarshal([]byte(exStr), &exMap) == nil && len(exMap) > 0 {
+				xh["extra"] = exMap
+			}
 		}
 		stream["xhttpSettings"] = xh
 	case "httpupgrade":
@@ -990,26 +1048,44 @@ func parseLinkToXrayOutbound(link, tag string) (map[string]any, error) {
 			netType, sec, sni, q.Get("fp"), q.Get("alpn"),
 			q.Get("pbk"), q.Get("sid"), q.Get("spx"),
 			q.Get("host"), q.Get("path"), q.Get("serviceName"), q.Get("headerType"),
-			pcs, vcn,
+			pcs, vcn, q.Get("mode"), q.Get("extra"), q.Get("authority"),
 		)
 		enc := q.Get("encryption")
 		if enc == "" {
 			enc = "none"
 		}
-		user := map[string]any{"id": u.User.Username(), "encryption": enc}
-		if fl := q.Get("flow"); fl != "" {
-			user["flow"] = fl
-		}
-		return map[string]any{
-			"tag":      tag,
-			"protocol": "vless",
-			"settings": map[string]any{
+		fl := strings.TrimSpace(q.Get("flow"))
+		netLow := strings.ToLower(strings.TrimSpace(netType))
+		allowFlow := fl != "" && (sec == "tls" || sec == "reality") && (netLow == "" || netLow == "tcp" || netLow == "raw")
+		var settings map[string]any
+		if xrayUsesFlatVLESS() {
+			// Xray-core 25.10+ / 26.12+: flat VLESS outbound settings (settings.vnext was removed in 26.12)
+			settings = map[string]any{
+				"address":    u.Hostname(),
+				"port":       port,
+				"id":         u.User.Username(),
+				"encryption": enc,
+			}
+			if allowFlow {
+				settings["flow"] = fl
+			}
+		} else {
+			user := map[string]any{"id": u.User.Username(), "encryption": enc}
+			if allowFlow {
+				user["flow"] = fl
+			}
+			settings = map[string]any{
 				"vnext": []any{map[string]any{
 					"address": u.Hostname(),
 					"port":    port,
 					"users":   []any{user},
 				}},
-			},
+			}
+		}
+		return map[string]any{
+			"tag":            tag,
+			"protocol":       "vless",
+			"settings":       settings,
 			"streamSettings": stream,
 		}, nil
 
@@ -1056,7 +1132,7 @@ func parseLinkToXrayOutbound(link, tag string) (map[string]any, error) {
 			netType, sec, sni, q.Get("fp"), q.Get("alpn"),
 			q.Get("pbk"), q.Get("sid"), q.Get("spx"),
 			q.Get("host"), q.Get("path"), q.Get("serviceName"), q.Get("headerType"),
-			pcs, vcn,
+			pcs, vcn, q.Get("mode"), q.Get("extra"), q.Get("authority"),
 		)
 		pass := u.User.Username()
 		if dec, err := url.QueryUnescape(pass); err == nil && dec != "" {
@@ -1118,7 +1194,7 @@ func parseLinkToXrayOutbound(link, tag string) (map[string]any, error) {
 		stream := buildStreamSettings(
 			netType, sec, sni, mapStr(vm, "fp"), mapStr(vm, "alpn"),
 			"", "", "", host, mapStr(vm, "path"), mapStr(vm, "path"), mapStr(vm, "type"),
-			mapStr(vm, "pcs"), mapStr(vm, "vcn"),
+			mapStr(vm, "pcs"), mapStr(vm, "vcn"), mapStr(vm, "mode"), mapStr(vm, "extra"), mapStr(vm, "authority"),
 		)
 		return map[string]any{
 			"tag":      tag,
@@ -1207,10 +1283,13 @@ func parseLinkToXrayOutbound(link, tag string) (map[string]any, error) {
 	}
 }
 
-func installOrUpdateXray(mirrorURL string) (string, error) {
+func installOrUpdateXray(mirrorURL, cacheDir string) (string, error) {
 	mirrorBase := strings.TrimRight(strings.TrimSpace(mirrorURL), "/")
 	if mirrorBase == "" {
 		mirrorBase = "https://c107328.parspack.net/c107328/MControl"
+	}
+	if strings.TrimSpace(cacheDir) == "" {
+		cacheDir = "/var/lib/mcontrol/cache"
 	}
 	proxyFlag := ""
 	if isOutboundActive() {
@@ -1227,10 +1306,10 @@ if [ "$ARCH" = "aarch64" ] || [ "$ARCH" = "arm64" ]; then
   ASSET="Xray-linux-arm64-v8a.zip"
 fi
 MIRROR="%s"
-BUNDLE_CACHE="/var/lib/mcontrol/cache/bundle/mcontrol-bundle-linux-amd64.tar.gz"
+BUNDLE_CACHE="%s/bundle/mcontrol-bundle-linux-${GOARCH}.tar.gz"
 
-# 1) Fast offline install from local cached bundle (amd64) if xray is inside it
-if [ "$GOARCH" = "amd64" ] && [ -f "$BUNDLE_CACHE" ]; then
+# 1) Fast offline install from local cached bundle if xray is inside it
+if [ -f "$BUNDLE_CACHE" ]; then
   if tar -xzf "$BUNDLE_CACHE" -C "$TMPD" bin/xray 2>/dev/null && [ -s "$TMPD/bin/xray" ]; then
     chmod 755 "$TMPD/bin/xray"
     if "$TMPD/bin/xray" version >/dev/null 2>&1; then
@@ -1267,7 +1346,7 @@ if command -v unzip >/dev/null 2>&1; then
 else
   python3 -c "import zipfile; zipfile.ZipFile('$TMPD/xray.zip').extract('xray', '$TMPD')"
 fi
-install -m 755 "$TMPD/xray" /usr/local/bin/xray`, mirrorBase, proxyFlag, proxyFlag)
+install -m 755 "$TMPD/xray" /usr/local/bin/xray`, mirrorBase, cacheDir, proxyFlag, proxyFlag)
 	out, err := runBashWithTimeout(120*time.Second, script)
 	if err != nil {
 		return "", fmt.Errorf("failed to install xray (mirror & github): %s (%w)", strings.TrimSpace(string(out)), err)
@@ -1276,10 +1355,13 @@ install -m 755 "$TMPD/xray" /usr/local/bin/xray`, mirrorBase, proxyFlag, proxyFl
 }
 
 
-func reinstallFreshXray(mirrorURL string) (string, error) {
+func reinstallFreshXray(mirrorURL, cacheDir string) (string, error) {
 	mirrorBase := strings.TrimRight(strings.TrimSpace(mirrorURL), "/")
 	if mirrorBase == "" {
 		mirrorBase = "https://c107328.parspack.net/c107328/MControl"
+	}
+	if strings.TrimSpace(cacheDir) == "" {
+		cacheDir = "/var/lib/mcontrol/cache"
 	}
 	script := fmt.Sprintf(`set -e
 TMPD=$(mktemp -d)
@@ -1292,7 +1374,7 @@ if [ "$ARCH" = "aarch64" ] || [ "$ARCH" = "arm64" ]; then
   ASSET="Xray-linux-arm64-v8a.zip"
 fi
 MIRROR="%s"
-BUNDLE_CACHE="/var/lib/mcontrol/cache/bundle/mcontrol-bundle-linux-amd64.tar.gz"
+BUNDLE_CACHE="%s/bundle/mcontrol-bundle-linux-${GOARCH}.tar.gz"
 
 # 1) Fresh direct download from Iran Mirror (ParsPack)
 if curl -fsSL --connect-timeout 8 --max-time 60 "${MIRROR}/xray-linux-${GOARCH}" -o "$TMPD/xray" 2>/dev/null && [ -s "$TMPD/xray" ]; then
@@ -1331,7 +1413,7 @@ if curl -fsSL --connect-timeout 10 --max-time 60 "$URL" -o "$TMPD/xray.zip" 2>/d
 fi
 
 # 4) Offline fallback to local cached bundle if network is unreachable
-if [ "$GOARCH" = "amd64" ] && [ -f "$BUNDLE_CACHE" ]; then
+if [ -f "$BUNDLE_CACHE" ]; then
   if tar -xzf "$BUNDLE_CACHE" -C "$TMPD" bin/xray 2>/dev/null && [ -s "$TMPD/bin/xray" ]; then
     chmod 755 "$TMPD/bin/xray"
     if "$TMPD/bin/xray" version >/dev/null 2>&1; then
@@ -1341,7 +1423,7 @@ if [ "$GOARCH" = "amd64" ] && [ -f "$BUNDLE_CACHE" ]; then
   fi
 fi
 echo "failed to download or extract fresh xray binary" >&2
-exit 1`, mirrorBase)
+exit 1`, mirrorBase, cacheDir)
 	out, err := runBashWithTimeout(120*time.Second, script)
 	if err != nil {
 		return "", fmt.Errorf("failed to reinstall xray: %s (%w)", strings.TrimSpace(string(out)), err)
@@ -1349,11 +1431,11 @@ exit 1`, mirrorBase)
 	return "/usr/local/bin/xray", nil
 }
 
-func ensureXrayInstalled(mirrorURL string) (string, error) {
+func ensureXrayInstalled(mirrorURL, cacheDir string) (string, error) {
 	if p := xrayBinPath(); p != "" {
 		return p, nil
 	}
-	return installOrUpdateXray(mirrorURL)
+	return installOrUpdateXray(mirrorURL, cacheDir)
 }
 
 func (h *Handler) applyAndStartOutbound(req outboundConfig) (int, string, int, error) {
@@ -1374,6 +1456,11 @@ func (h *Handler) applyAndStartOutbound(req outboundConfig) (int, string, int, e
 	}
 	if req.Nodes == nil {
 		req.Nodes = []outboundNode{}
+	}
+
+	bin, err := ensureXrayInstalled(h.store.GetSettings().PanelMirrorURL, h.cacheDir())
+	if err != nil {
+		return 0, "", http.StatusBadGateway, err
 	}
 
 	var outbounds []any
@@ -1429,11 +1516,6 @@ func (h *Handler) applyAndStartOutbound(req outboundConfig) (int, string, int, e
 			}
 			return 0, "", http.StatusBadRequest, fmt.Errorf("%s", msg)
 		}
-	}
-
-	bin, err := ensureXrayInstalled(h.store.GetSettings().PanelMirrorURL)
-	if err != nil {
-		return 0, "", http.StatusBadGateway, err
 	}
 
 	fullCfg := map[string]any{
@@ -1531,15 +1613,21 @@ func (h *Handler) applyAndStartOutbound(req outboundConfig) (int, string, int, e
 			}
 		}
 	}
-	if err := os.WriteFile(outboundCfgPath, b, 0600); err != nil {
-		return 0, "", http.StatusInternalServerError, fmt.Errorf("write config failed: %w", err)
+	// Atomic validate on temp file first so an invalid config NEVER clobbers a working live outbound!
+	tmpCfgPath := outboundCfgPath + ".tmp"
+	if err := os.WriteFile(tmpCfgPath, b, 0600); err != nil {
+		return 0, "", http.StatusInternalServerError, fmt.Errorf("write temp config failed: %w", err)
 	}
-
 	tCtx, tCancel := context.WithTimeout(context.Background(), 15*time.Second)
-	testOut, testErr := exec.CommandContext(tCtx, bin, "run", "-test", "-c", outboundCfgPath).CombinedOutput()
+	testOut, testErr := exec.CommandContext(tCtx, bin, "run", "-test", "-c", tmpCfgPath).CombinedOutput()
 	tCancel()
 	if testErr != nil {
+		_ = os.Remove(tmpCfgPath)
 		return 0, "", http.StatusBadRequest, fmt.Errorf("Xray config validation failed: %s", strings.TrimSpace(string(testOut)))
+	}
+	if err := os.Rename(tmpCfgPath, outboundCfgPath); err != nil {
+		_ = os.Remove(tmpCfgPath)
+		return 0, "", http.StatusInternalServerError, fmt.Errorf("apply config failed: %w", err)
 	}
 
 	unitTxt := fmt.Sprintf(`[Unit]
@@ -1561,8 +1649,8 @@ WantedBy=multi-user.target
 	if err := os.WriteFile("/etc/systemd/system/"+outboundUnit, []byte(unitTxt), 0644); err != nil {
 		return 0, "", http.StatusInternalServerError, fmt.Errorf("write service failed: %w", err)
 	}
-	_ = exec.Command("systemctl", "daemon-reload").Run()
-	_ = exec.Command("systemctl", "enable", outboundUnit).Run()
+	_, _ = runSystemctlTimeout(15*time.Second, "daemon-reload")
+	_, _ = runSystemctlTimeout(15*time.Second, "enable", outboundUnit)
 	rCtx, rCancel := context.WithTimeout(context.Background(), 20*time.Second)
 	out, err := exec.CommandContext(rCtx, "systemctl", "restart", outboundUnit).CombinedOutput()
 	rCancel()
@@ -1591,13 +1679,18 @@ WantedBy=multi-user.target
 // StartOutboundAutoRestore reconciles Master Outbound (Xray) on startup / after DB restore.
 
 func (h *Handler) syncAllOutboundSubs() {
-	cfg := h.loadOutboundCfg()
-	if len(cfg.Subs) == 0 {
+	snap := h.loadOutboundCfg()
+	if len(snap.Subs) == 0 {
 		return
 	}
-	changed := false
-	for i := range cfg.Subs {
-		sub := &cfg.Subs[i]
+	type subSyncRes struct {
+		id                     string
+		parsed                 []outboundNode
+		upB, downB, totB, expT int64
+		syncAt                 int64
+	}
+	var results []subSyncRes
+	for _, sub := range snap.Subs {
 		if strings.TrimSpace(sub.URL) == "" {
 			continue
 		}
@@ -1612,20 +1705,35 @@ func (h *Handler) syncAllOutboundSubs() {
 			continue
 		}
 		upB, downB, totB, expTs := parseSubUserinfo(subUserInfo)
-		sub.LastSync = time.Now().Unix()
-		sub.NodeCount = len(parsed)
-		sub.UploadBytes = upB
-		sub.DownloadBytes = downB
-		sub.TotalBytes = totB
-		sub.Expire = expTs
-		mergeSyncedSubNodes(&cfg, sub.ID, parsed)
-		changed = true
+		results = append(results, subSyncRes{id: sub.ID, parsed: parsed, upB: upB, downB: downB, totB: totB, expT: expTs, syncAt: time.Now().Unix()})
+	}
+	if len(results) == 0 {
+		return
+	}
+	outboundOpMu.Lock()
+	latest := h.loadOutboundCfg()
+	changed := false
+	for _, res := range results {
+		for i := range latest.Subs {
+			if latest.Subs[i].ID == res.id {
+				latest.Subs[i].LastSync = res.syncAt
+				latest.Subs[i].NodeCount = len(res.parsed)
+				latest.Subs[i].UploadBytes = res.upB
+				latest.Subs[i].DownloadBytes = res.downB
+				latest.Subs[i].TotalBytes = res.totB
+				latest.Subs[i].Expire = res.expT
+				mergeSyncedSubNodes(&latest, res.id, res.parsed)
+				changed = true
+				break
+			}
+		}
 	}
 	if changed {
-		h.saveOutboundCfg(cfg)
-		if cfg.Enabled && len(cfg.Nodes) > 0 {
-			_, _, _, _ = h.applyAndStartOutbound(cfg)
-		}
+		_ = h.saveOutboundCfg(latest)
+	}
+	outboundOpMu.Unlock()
+	if changed && latest.Enabled && len(latest.Nodes) > 0 {
+		_, _, _, _ = h.applyAndStartOutbound(latest)
 	}
 }
 
@@ -1753,7 +1861,7 @@ func (h *Handler) handleOutboundSave(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if !req.Enabled {
-		_ = exec.Command("systemctl", "disable", "--now", outboundUnit).Run()
+		_, _ = runSystemctlTimeout(15*time.Second, "disable", "--now", outboundUnit)
 		invalidateOutboundActiveCache()
 		writeJSON(w, http.StatusOK, map[string]any{"ok": true, "running": false, "message": "Xray Core Outbound disabled & saved."})
 		return
@@ -1761,6 +1869,9 @@ func (h *Handler) handleOutboundSave(w http.ResponseWriter, r *http.Request) {
 
 	activeNodes, modeDesc, code, err := h.applyAndStartOutbound(req)
 	if err != nil {
+		// Keep user's saved nodes/settings intact, but keep Enabled in sync with actual live state.
+		req.Enabled = isOutboundActive()
+		_ = h.saveOutboundCfg(req)
 		fail(w, code, err.Error())
 		return
 	}
@@ -1779,7 +1890,7 @@ func (h *Handler) handleOutboundStop(w http.ResponseWriter, r *http.Request) {
 	cfg := h.loadOutboundCfg()
 	cfg.Enabled = false
 	h.saveOutboundCfg(cfg)
-	_ = exec.Command("systemctl", "disable", "--now", outboundUnit).Run()
+	_, _ = runSystemctlTimeout(15*time.Second, "disable", "--now", outboundUnit)
 	invalidateOutboundActiveCache()
 	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "running": false})
 }
@@ -2004,6 +2115,12 @@ func (h *Handler) handleOutboundRealDelay(w http.ResponseWriter, r *http.Request
 		probeURL = "https://www.gstatic.com/generate_204"
 	}
 
+	type delayPatch struct {
+		delayMs  int
+		egressIP string
+		cc       string
+	}
+	patches := make(map[string]delayPatch, len(targetIdxs))
 	var mu sync.Mutex
 	var wg sync.WaitGroup
 	sem := make(chan struct{}, 6)
@@ -2012,28 +2129,22 @@ func (h *Handler) handleOutboundRealDelay(w http.ResponseWriter, r *http.Request
 
 	for _, idx := range targetIdxs {
 		wg.Add(1)
-		go func(i int) {
+		go func(n outboundNode) {
 			defer wg.Done()
 			sem <- struct{}{}
 			defer func() { <-sem }()
 
-			uri := strings.TrimSpace(cfg.Nodes[i].URI)
+			uri := strings.TrimSpace(n.URI)
 			delayMs := -1
 			egressIP, cc := "", ""
 			if mode == "tcp" {
-				delayMs = measureTCPAddressDelay(cfg.Nodes[i].Address)
+				delayMs = measureTCPAddressDelay(n.Address)
 			} else if uri != "" {
 				delayMs, egressIP, cc = measureSingleOutboundDelay(bin, uri, probeURL, mode)
 			}
 
 			mu.Lock()
-			cfg.Nodes[i].LastDelayMs = delayMs
-			if egressIP != "" {
-				cfg.Nodes[i].EgressIP = egressIP
-			}
-			if cc != "" {
-				cfg.Nodes[i].CountryCode = cc
-			}
+			patches[n.ID] = delayPatch{delayMs: delayMs, egressIP: egressIP, cc: cc}
 			if delayMs > 0 {
 				okCount++
 				if bestMs == 0 || delayMs < bestMs {
@@ -2043,15 +2154,31 @@ func (h *Handler) handleOutboundRealDelay(w http.ResponseWriter, r *http.Request
 				failCount++
 			}
 			mu.Unlock()
-		}(idx)
+		}(cfg.Nodes[idx])
 	}
 	wg.Wait()
 
-	_ = h.saveOutboundCfg(cfg)
+	// Merge delay results onto the LATEST DB config so concurrent user edits are never overwritten!
+	outboundOpMu.Lock()
+	latest := h.loadOutboundCfg()
+	for i := range latest.Nodes {
+		if p, ok := patches[latest.Nodes[i].ID]; ok {
+			latest.Nodes[i].LastDelayMs = p.delayMs
+			if p.egressIP != "" {
+				latest.Nodes[i].EgressIP = p.egressIP
+			}
+			if p.cc != "" {
+				latest.Nodes[i].CountryCode = p.cc
+			}
+		}
+	}
+	_ = h.saveOutboundCfg(latest)
+	outboundOpMu.Unlock()
+
 	writeJSON(w, http.StatusOK, map[string]any{
 		"ok":           true,
 		"mode":         mode,
-		"config":       cfg,
+		"config":       latest,
 		"ok_count":     okCount,
 		"failed_count": failCount,
 		"best_ms":      bestMs,
