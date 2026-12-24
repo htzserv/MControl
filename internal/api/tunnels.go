@@ -476,8 +476,6 @@ mc_read_bytes() {
         fi
       fi
     fi
-    if [[ "$tid_num" =~ ^[0-9]+$ ]] && [ -f "/etc/mcontrol/tunnels/mcontrol-tun-${tid_num}.yml" ] && command -v curl >/dev/null 2>&1; then
-    fi
     local mrx=0 mtx=0
     if [[ "$tid_num" =~ ^[0-9]+$ ]]; then
       if [ "$live" = "1" ]; then
