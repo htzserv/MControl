@@ -6903,6 +6903,7 @@ body.tp-dc-cols-4 .dc-srv-grid { grid-template-columns: repeat(4, minmax(0, 1fr)
 .tun-eng-badge.eng-mpulse-rev,
 .tun-eng-badge.eng-mpulse { --tun-c: #e056b8; } /* MPulse Reverse — Orchid Plum */
 .tun-eng-badge.eng-mpulse-mux { --tun-c: #c4284e; } /* MPulse MUX — Deep Burgundy */
+.tun-eng-badge.eng-wattun { --tun-c: #0ea5e9; } /* WatTunnel v4.7 — Electric Sky Blue */
 .tun-eng-badge.eng-backhaul { --tun-c: #ff7a18; } /* Backhaul (Unified Normal + MUX) — Orange */
 .tun-eng-badge.eng-rathole { --tun-c: #10b981; } /* Rathole — Emerald Green */
 .tun-eng-badge.eng-paqet { --tun-c: #facc15; } /* Paqet — Amber Gold */
@@ -6917,6 +6918,7 @@ body.tp-dc-cols-4 .dc-srv-grid { grid-template-columns: repeat(4, minmax(0, 1fr)
 .srv-row-wrap.is-eng-mpulse-rev,
 .srv-row-wrap.is-eng-mpulse { --ec: #e056b8; }
 .srv-row-wrap.is-eng-mpulse-mux { --ec: #c4284e; }
+.srv-row-wrap.is-eng-wattun { --ec: #0ea5e9; }
 .srv-row-wrap.is-eng-backhaul { --ec: #ff7a18; }
 .srv-row-wrap.is-eng-rathole { --ec: #10b981; }
 .srv-row-wrap.is-eng-paqet { --ec: #facc15; }
@@ -6939,6 +6941,8 @@ body.light-mode .srv-row-wrap.is-eng-mpulse-rev,
 body.light-mode .srv-row-wrap.is-eng-mpulse { --tun-c: #a21caf; --ec: #a21caf; }
 body.light-mode .tun-eng-badge.eng-mpulse-mux,
 body.light-mode .srv-row-wrap.is-eng-mpulse-mux { --tun-c: #881337; --ec: #881337; }
+body.light-mode .tun-eng-badge.eng-wattun,
+body.light-mode .srv-row-wrap.is-eng-wattun { --tun-c: #0369a1; --ec: #0369a1; }
 body.light-mode .tun-eng-badge.eng-backhaul,
 body.light-mode .srv-row-wrap.is-eng-backhaul { --tun-c: #c2410c; --ec: #c2410c; }
 body.light-mode .tun-eng-badge.eng-rathole,
@@ -19778,7 +19782,7 @@ html body[data-te-v2="1"][data-mc-advanced2="true"] #chrome #util-bar {
       </span>
       <span class="nav-bub-drawer ver-slide-drawer">
         <span class="ver-side-lbl" id="nav-ver-side-lbl">Update</span>
-        <span class="mono" id="nav-ver-lbl">v1.1.3.4</span>
+        <span class="mono" id="nav-ver-lbl">v1.1.3.5</span>
         <span class="ver-upd-drawer" id="nav-ver-drawer">
           <span class="ver-upd-sep">•</span>
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5"/><path d="m5 12 7-7 7 7"/></svg>
@@ -41567,7 +41571,7 @@ function ensureNavCompactMenu() {
       `</button>` +
       `<button type="button" class="ncm-row" id="ncm-upd-row" onclick="closeNavCompactMenu(); openUpdateModal()">` +
         `<span class="ncm-l"><span class="ncm-ico" style="color:var(--accent);"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5"/><path d="m5 12 7-7 7 7"/></svg></span><span id="ncm-upd-txt">Update</span></span>` +
-        `<span class="ncm-r"><span class="ncm-pill" id="ncm-upd-badge" style="display:none;"></span><span class="ncm-pill mono" id="ncm-ver-pill">v1.1.3.4</span></span>` +
+        `<span class="ncm-r"><span class="ncm-pill" id="ncm-upd-badge" style="display:none;"></span><span class="ncm-pill mono" id="ncm-ver-pill">v1.1.3.5</span></span>` +
       `</button>` +
       `<div class="ncm-sep"></div>` +
       `<div class="ncm-inline">` +
@@ -41723,7 +41727,7 @@ function syncNavCompactMenu() {
   }
 
   const vLbl = $('nav-ver-lbl');
-  if ($('ncm-ver-pill') && vLbl) $('ncm-ver-pill').textContent = vLbl.textContent || 'v1.1.3.4';
+  if ($('ncm-ver-pill') && vLbl) $('ncm-ver-pill').textContent = vLbl.textContent || 'v1.1.3.5';
   const updRow = $('ncm-upd-row');
   if (updRow) updRow.classList.toggle('has-upd', hasUpd);
   const uBdg = $('ncm-upd-badge');

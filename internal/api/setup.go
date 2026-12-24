@@ -1079,6 +1079,13 @@ fi`
 			}
 			mpIR := mpBase + "/mpulse-linux-" + srvArch
 			fallbackCmd = fmt.Sprintf(` || (MP_T=$(mktemp); trap 'rm -f "$MP_T"' EXIT; curl -fsSL --connect-timeout 8 --max-time 45 -H 'Cache-Control: no-cache' %s -o "$MP_T" && mc_elf_arch_ok "$MP_T" && install -m 755 "$MP_T" /usr/local/bin/mpulse.mcnew && mv -f /usr/local/bin/mpulse.mcnew /usr/local/bin/mpulse)`, sshclient.ShQuote(mpIR))
+		} else if eng == "wattun" {
+			wtGH := "https://github.com/JohnWatsoon/WatTunnel/releases/latest/download/wattun-linux-" + srvArch
+			wtIR := wtGH
+			if irBase != "" {
+				wtIR = irBase + "/wattun-linux-" + srvArch
+			}
+			fallbackCmd = fmt.Sprintf(` || (WT_T=$(mktemp); trap 'rm -f "$WT_T"' EXIT; (curl -fsSL --connect-timeout 8 --max-time 45 %s -o "$WT_T" || curl -fsSL --connect-timeout 8 --max-time 45 %s -o "$WT_T") && mc_elf_arch_ok "$WT_T" && install -m 755 "$WT_T" /usr/local/bin/wattun.mcnew && mv -f /usr/local/bin/wattun.mcnew /usr/local/bin/wattun)`, sshclient.ShQuote(wtIR), sshclient.ShQuote(wtGH))
 		}
 		if req.Source == "master" {
 			rel := "engines/" + eng

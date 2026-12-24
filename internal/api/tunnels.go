@@ -2795,7 +2795,8 @@ func (h *Handler) handleCreateTunnel(w http.ResponseWriter, r *http.Request) {
 							}
 						}
 					}
-					if ex.TunnelPort > 0 && ex.TunnelPort == req.TunnelPort && ((req.Engine == "mpulse" && normalizeMPulseTransport(req.Transport).Transport != "pulse-l3") || req.Engine == "backhaul" || req.Engine == "rathole" || req.Engine == "paqet" || req.Engine == "gost" || req.Engine == "vxlan") {
+					wtNeedPort := req.Engine == "wattun" && !wattunIsBareIPCarrier(func() string { c, _, _, _ := normalizeWattunTransport(req.Transport); return c }())
+					if ex.TunnelPort > 0 && ex.TunnelPort == req.TunnelPort && ((req.Engine == "mpulse" && normalizeMPulseTransport(req.Transport).Transport != "pulse-l3") || wtNeedPort || req.Engine == "backhaul" || req.Engine == "rathole" || req.Engine == "paqet" || req.Engine == "gost" || req.Engine == "vxlan") {
 						conflicts = append(conflicts, fmt.Sprintf("control port %d (used by active tunnel %q)", req.TunnelPort, ex.Name))
 					}
 				}
@@ -2806,7 +2807,8 @@ func (h *Handler) handleCreateTunnel(w http.ResponseWriter, r *http.Request) {
 			}
 			// Live listening-port check on Iran server via ss -tulnp
 			checkPorts := append([]int{}, portList...)
-			if ((req.Engine == "mpulse" && normalizeMPulseTransport(req.Transport).Transport != "pulse-l3") || req.Engine == "backhaul" || req.Engine == "rathole" || req.Engine == "paqet" || req.Engine == "gost" || req.Engine == "vxlan") && req.TunnelPort > 0 {
+			wtNeedPortLive := req.Engine == "wattun" && !wattunIsBareIPCarrier(func() string { c, _, _, _ := normalizeWattunTransport(req.Transport); return c }())
+			if ((req.Engine == "mpulse" && normalizeMPulseTransport(req.Transport).Transport != "pulse-l3") || wtNeedPortLive || req.Engine == "backhaul" || req.Engine == "rathole" || req.Engine == "paqet" || req.Engine == "gost" || req.Engine == "vxlan") && req.TunnelPort > 0 {
 				checkPorts = append(checkPorts, req.TunnelPort)
 			}
 			if liveBusy := h.probeBusyListeningPorts(iranSrv, checkPorts); len(liveBusy) > 0 {
@@ -5020,7 +5022,8 @@ func (h *Handler) handleTunnelAction(w http.ResponseWriter, r *http.Request) {
 							}
 						}
 					}
-					if tun.TunnelPort > 0 && ex.TunnelPort == tun.TunnelPort && ((tun.Engine == "mpulse" && normalizeMPulseTransport(tun.Transport).Transport != "pulse-l3") || tun.Engine == "backhaul" || tun.Engine == "rathole" || tun.Engine == "paqet" || tun.Engine == "gost" || tun.Engine == "vxlan") {
+					wtStartPort := tun.Engine == "wattun" && !wattunIsBareIPCarrier(func() string { c, _, _, _ := normalizeWattunTransport(tun.Transport); return c }())
+					if tun.TunnelPort > 0 && ex.TunnelPort == tun.TunnelPort && ((tun.Engine == "mpulse" && normalizeMPulseTransport(tun.Transport).Transport != "pulse-l3") || wtStartPort || tun.Engine == "backhaul" || tun.Engine == "rathole" || tun.Engine == "paqet" || tun.Engine == "gost" || tun.Engine == "vxlan") {
 						confs = append(confs, fmt.Sprintf("control port %d (active tunnel %q)", tun.TunnelPort, ex.Name))
 					}
 				}
@@ -5092,7 +5095,7 @@ func (h *Handler) handleTunnelAction(w http.ResponseWriter, r *http.Request) {
 		if iranSrv != nil {
 			rIran = h.runOnServer(iranSrv, cmd, 25*time.Second)
 		}
-	} else if (req.Action == "start" || req.Action == "restart") && (tun.Engine == "mpulse" || tun.Engine == "rathole" || tun.Engine == "backhaul") {
+	} else if (req.Action == "start" || req.Action == "restart") && (tun.Engine == "mpulse" || tun.Engine == "rathole" || tun.Engine == "backhaul" || (tun.Engine == "wattun" && wattunIsReverse(tun))) {
 		if iranSrv != nil {
 			rIran = h.runOnServer(iranSrv, cmd, 25*time.Second)
 		}
@@ -6582,7 +6585,7 @@ func (h *Handler) rotateTunnelControlPort(tunnelID int64, reason string, already
 				_ = h.runOnServer(forSrv, oldForScript, 25*time.Second)
 			}
 		}
-	} else if engLow == "mpulse" || engLow == "rathole" || engLow == "backhaul" {
+	} else if engLow == "mpulse" || engLow == "rathole" || engLow == "backhaul" || (engLow == "wattun" && wattunIsReverse(&updated)) {
 		rI = h.runOnServer(iranSrv, iranScript, 45*time.Second)
 		if rI.Err == nil {
 			rF = h.runOnServer(forSrv, forScript, 45*time.Second)
@@ -7606,7 +7609,7 @@ fi`, unit)
 		// Direct Iran -> Foreign tunnels: restart Foreign listener FIRST, then Iran entry
 		rFr = h.runOnServer(forSrv, restartCmd, 25*time.Second)
 		rIr = h.runOnServer(iranSrv, restartCmd, 25*time.Second)
-	} else if engLow == "mpulse" || engLow == "rathole" || engLow == "backhaul" {
+	} else if engLow == "mpulse" || engLow == "rathole" || engLow == "backhaul" || (engLow == "wattun" && wattunIsReverse(tun)) {
 		// Reverse tunnels (Iran server -> Foreign client): restart Iran server FIRST, then Foreign client so control channels reconnect cleanly
 		rIr = h.runOnServer(iranSrv, restartCmd, 25*time.Second)
 		rFr = h.runOnServer(forSrv, restartCmd, 25*time.Second)
@@ -8131,7 +8134,7 @@ func (h *Handler) rebuildSingleTunnel(tunnelID int64, rotatePort bool, reason st
 		if rF.Err == nil {
 			rI = h.runOnServer(iranSrv, iranCmd, 55*time.Second)
 		}
-	} else if engLow == "mpulse" || engLow == "rathole" || engLow == "backhaul" {
+	} else if engLow == "mpulse" || engLow == "rathole" || engLow == "backhaul" || (engLow == "wattun" && wattunIsReverse(tun)) {
 		rI = h.runOnServer(iranSrv, iranCmd, 55*time.Second)
 		if rI.Err == nil {
 			rF = h.runOnServer(forSrv, forCmd, 55*time.Second)

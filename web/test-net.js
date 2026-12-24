@@ -36,7 +36,7 @@ function engBadgeColor(eng, tr) {
   }
   const m = {
     'mpulse_direct': '#c084fc', 'mpulse_rev': '#e056b8', 'mpulse_mux': '#c4284e',
-    backhaul: '#fb923c', rathole: '#10b981', paqet: '#facc15',
+    wattun: '#0ea5e9', backhaul: '#fb923c', rathole: '#10b981', paqet: '#facc15',
     gre: '#38bdf8', ip6gre: '#22d3ee', ipip: '#60a5fa', vxlan: '#2dd4bf'
   };
   return m[e] || '#38bdf8';
@@ -1522,7 +1522,7 @@ function renderTunnelCard(tu) {
   try { ex = tu.extra_json ? JSON.parse(tu.extra_json) : {}; } catch (e) {}
   const pol = TX.smartPolicies[String(tu.id)];
   const isSmart = !!(ex.smart_tunnel || pol);
-  const canRot = ['mpulse', 'backhaul', 'rathole', 'paqet', 'vxlan'].includes(eng) || (['gre', 'ipip'].includes(eng) && ex.kernel_encap === 'fou');
+  const canRot = ['mpulse', 'wattun', 'backhaul', 'rathole', 'paqet', 'vxlan'].includes(eng) || (['gre', 'ipip'].includes(eng) && ex.kernel_encap === 'fou');
   const irSrv = TX.servers.find(x => +x.id === +tu.iran_server_id);
   const frSrv = TX.servers.find(x => +x.id === +tu.foreign_server_id);
   const rxTxt = (lp && lp.rx_rate) ? lp.rx_rate : (lp && lp.rx_bps ? fmtBytes(lp.rx_bps) + '/s' : '0 B/s');
@@ -1648,7 +1648,7 @@ function openTunnelInfoModal(id) {
   const irSrv = TX.servers.find(x => +x.id === +tu.iran_server_id);
   const frSrv = TX.servers.find(x => +x.id === +tu.foreign_server_id);
   const isKernel = ['gre', 'ip6gre', 'ipip', 'vxlan'].includes(eng);
-  const canRot = ['mpulse', 'backhaul', 'rathole', 'paqet', 'vxlan'].includes(eng) || (['gre', 'ipip'].includes(eng) && ex.kernel_encap === 'fou');
+  const canRot = ['mpulse', 'wattun', 'backhaul', 'rathole', 'paqet', 'vxlan'].includes(eng) || (['gre', 'ipip'].includes(eng) && ex.kernel_encap === 'fou');
   const created = fmtTunCreatedAt(tu.created_at);
   const unitName = `mcontrol-tun-${tu.id}.service`;
   const ifName = isKernel ? `mctun${tu.id}` : '';
@@ -2328,7 +2328,7 @@ function syncTunnelModalTr() {
   const arr = [...(optsMap[eng] || ['tcp'])];
   const isEdit = parseInt($('tm-id')?.value || '0', 10) > 0;
   if (isEdit && cur && !arr.includes(cur)) arr.unshift(cur);
-  const defTr = { mpulse_direct: 'pulse-l3', mpulse_rev: 'pulse-reality', mpulse_mux: 'pulse-realitymux', backhaul: 'tcpmux', rathole: 'tcp', paqet: 'kcp' }[eng] || arr[0];
+  const defTr = { mpulse_direct: 'pulse-l3', mpulse_rev: 'pulse-reality', mpulse_mux: 'pulse-realitymux', wattun: 'tcp', backhaul: 'tcpmux', rathole: 'tcp', paqet: 'kcp' }[eng] || arr[0];
   const pick = arr.includes(cur) ? cur : defTr;
   sel.innerHTML = arr.map(tr => `<option value="${tr}" ${tr === pick ? 'selected' : ''}>${tr}</option>`).join('');
   sel.removeAttribute('data-cur');
@@ -2542,7 +2542,7 @@ async function openHealerDrawer() {
   const actTuns = TX.tunnels.filter(x => x.status === 'active');
   const disSet = new Set((c.disabled_ids || []).map(Number));
   const rotDis = new Set((c.rotate_disabled_ids || []).map(Number));
-  const rotTuns = actTuns.filter(t => ['mpulse', 'backhaul', 'rathole', 'paqet', 'vxlan'].includes(String(t.engine || '').toLowerCase()));
+  const rotTuns = actTuns.filter(t => ['mpulse', 'wattun', 'backhaul', 'rathole', 'paqet', 'vxlan'].includes(String(t.engine || '').toLowerCase()));
 
   const html = `
     <div class="tx-card" style="margin-bottom:12px;">
@@ -2860,7 +2860,7 @@ async function testProtocolInModal(id) {
     const p1 = await api(ep, 'POST', useSingleEp ? {
       phase: 'ping', engine: eng, transport: tr, ip_mode: ipm,
       iran_server_id: irId, foreign_server_id: frId,
-      tunnel_port: parseInt($('tm-tport')?.value || '0', 10) || 0
+      tunnel_port: parseInt($('tm-cport')?.value || '0', 10) || 0
     } : {
       phase: 'ping', engine: eng, transport: tr, ip_mode: ipm,
       iran_server_id: irId, foreign_server_id: frId,

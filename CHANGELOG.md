@@ -1,3 +1,15 @@
+## v1.1.3.5 (Release Candidate Audit Fixes)
+
+### Backend Audit Fixes (`pro.go`, `tunnels.go`, `setup.go`)
+- **WatTunnel Reverse Ordering Everywhere (`tunnels.go`, `pro.go`):** Added Iran-first start/restart/deploy ordering for reverse WatTunnel (`tcp-rev`, `tls-rev`, `wss-rev`) across Start/Restart, Control Port Rotation, Manual Heal, Reinstall/Redeploy, and Auto-Failover (`pro.go`).
+- **WatTunnel Control Port Conflict Guard (`tunnels.go`):** Added non-bare-IP WatTunnel tunnels to both DB and live `ss -tulnp` port conflict checks during Create and Start.
+- **Single-Engine WatTunnel Fallback (`setup.go`):** Added direct standalone GitHub/Mirror fallback when installing `wattun` individually via Setup Modal even before full bundle resync.
+
+### Frontend Audit Fixes (`web/index.html`, `web/simple.html`, `web/test-net.js`, `web/sw.js`)
+- **Test UI Control Port Fix (`web/test-net.js`):** Fixed wrong DOM ID (`tm-tport` → `tm-cport`) in `testProtocolInModal` so new-tunnel protocol tests honor the selected control port, and enabled Rotate Port + default transport (`tcp`) + `#0ea5e9` badge color for WatTunnel.
+- **Unified WatTunnel Badge Palette (`web/index.html`, `web/simple.html`):** Added `.eng-wattun` and `.is-eng-wattun` distinct sky-blue styling (Dark & Light modes), plus WatTunnel Rotate Port and Master Bundle Manifest listing in Mobile Web App (`simple.html`).
+- **PWA Cache:** Bumped service worker cache to `mcontrol-pwa-v359`.
+
 ## v1.1.3.4 (UI & Engines List Polish)
 
 ### WatTunnel Added to All Binary Status Popovers & Smart Update Lists

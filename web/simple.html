@@ -755,6 +755,7 @@ button, input, select, textarea { font-family: inherit; color: inherit; }
 .eng-mpulse-rev,
 .eng-mpulse { color: #e056b8; border-color: rgba(224,86,184,.48); background: rgba(224,86,184,.14); }
 .eng-mpulse-mux { color: #c4284e; border-color: rgba(196,40,78,.52); background: rgba(196,40,78,.16); }
+.eng-wattun { color: #0ea5e9; border-color: rgba(14,165,233,.48); background: rgba(14,165,233,.14); }
 .eng-backhaul { color: #fb923c; border-color: rgba(251,146,60,.45); background: rgba(251,146,60,.13); }
 .eng-rathole { color: #10b981; border-color: rgba(16,185,129,.45); background: rgba(16,185,129,.13); }
 .eng-paqet { color: #facc15; border-color: rgba(250,204,21,.45); background: rgba(250,204,21,.13); }
@@ -960,7 +961,7 @@ body.light .wa-err-box { color: #be123c; background: rgba(225, 29, 72, 0.1); }
       </div>
       <div class="wa-brand-txt">
         <div class="wa-brand-name" id="wa-panel-name">MControl</div>
-        <div class="wa-brand-sub"><span class="wa-dot on pulse" id="wa-live-dot"></span><span class="mono" id="wa-ver-lbl">v1.1.3.4</span><span id="wa-live-ts" class="mono" style="opacity:.8;">• LIVE</span></div>
+        <div class="wa-brand-sub"><span class="wa-dot on pulse" id="wa-live-dot"></span><span class="mono" id="wa-ver-lbl">v1.1.3.5</span><span id="wa-live-ts" class="mono" style="opacity:.8;">• LIVE</span></div>
       </div>
     </div>
     <div class="wa-top-right">
@@ -982,7 +983,7 @@ body.light .wa-err-box { color: #be123c; background: rgba(225, 29, 72, 0.1); }
     <div class="wa-dr-head">
       <div class="wa-dr-title">
         <span data-i="dr_heading">امکانات و تنظیمات</span>
-        <span class="wa-dr-ver mono" id="wa-dr-ver">v1.1.3.4</span>
+        <span class="wa-dr-ver mono" id="wa-dr-ver">v1.1.3.5</span>
       </div>
       <button type="button" class="wa-ico-btn" style="width:32px;height:32px;" onclick="waCloseDrawer()"><span class="wa-vi" aria-hidden="true" style="width:14px;height:14px;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></span></button>
     </div>
@@ -1804,7 +1805,7 @@ body.light .wa-err-box { color: #be123c; background: rgba(225, 29, 72, 0.1); }
         </div>
       </div>
 
-      <!-- Sub-tab 3: Tunnel Alert Settings & Manual Heal (Alert-Only v1.1.3.4) -->
+      <!-- Sub-tab 3: Tunnel Alert Settings & Manual Heal (Alert-Only v1.1.3.5) -->
       <div id="wtg-pane-hl" class="hidden">
         <div class="wa-card">
           <div class="wa-between" style="margin-bottom:6px;">
@@ -1911,7 +1912,7 @@ body.light .wa-err-box { color: #be123c; background: rgba(225, 29, 72, 0.1); }
         <div class="wa-card">
           <div class="wa-between" style="margin-bottom:8px;">
             <strong style="font-size:.86rem;" data-i="upd_panel">بروزرسانی پنل</strong>
-            <span class="wa-pill sky mono" id="wupd-cur-ver">v1.1.3.4</span>
+            <span class="wa-pill sky mono" id="wupd-cur-ver">v1.1.3.5</span>
           </div>
           <div style="font-size:.76rem; color:var(--muted); margin-bottom:10px;" id="wupd-info" data-i="upd_hint">برای بررسی آخرین نسخه روی دکمه زیر بزنید.</div>
           <div class="wa-row">
@@ -4028,6 +4029,7 @@ function waEngColor(eng, tr) {
     'mpulse-rev': '#e056b8',
     'mpulse-mux': '#c4284e',
     mpulse: '#e056b8',
+    wattun: '#0ea5e9',
     backhaul: '#fb923c',
     rathole: '#10b981',
     paqet: '#facc15',
@@ -4114,7 +4116,7 @@ function waRenderTunnels() {
           <button type="button" class="wa-btn xs" data-tname="${esc(t.name)}" onclick="waTunLogs(${t.id}, this.dataset.tname)">${waIco('logs',12)} ${lblLogs}</button>
           <button type="button" class="wa-btn xs" data-tname="${esc(t.name)}" onclick="waRebuildTunnel(${t.id}, this.dataset.tname)">${waIco('wrench',12)} ${lang === 'fa' ? 'بازسازی' : 'Rebuild'}</button>
           <button type="button" class="wa-btn xs" onclick="waTunSpeedtest(${t.id})">${waIco('bolt',12)} ${lang === 'fa' ? 'تست سرعت' : 'Speed'}</button>
-          ${['mpulse', 'backhaul', 'rathole', 'paqet', 'vxlan'].includes(eng) ? `<button type="button" class="wa-btn xs" onclick="waRotateTunPort(${t.id})">${waIco('shuffle',12)} ${lang === 'fa' ? 'تغییر پورت' : 'Rotate'}</button>` : ''}
+          ${['mpulse', 'wattun', 'backhaul', 'rathole', 'paqet', 'vxlan'].includes(eng) ? `<button type="button" class="wa-btn xs" onclick="waRotateTunPort(${t.id})">${waIco('shuffle',12)} ${lang === 'fa' ? 'تغییر پورت' : 'Rotate'}</button>` : ''}
           <button type="button" class="wa-btn xs" onclick="waTunPMTU(${t.id})">${waIco('ruler',12)} MTU</button>
           <button type="button" class="wa-btn xs" onclick="waResetTunTraffic(${t.id})">${waIco('reset',12)} ${lang === 'fa' ? 'ریست ترافیک' : 'Reset'}</button>
           <button type="button" class="wa-btn xs" onclick="waShowTunnelInfo(${t.id})">${waIco('info',12)} ${lang === 'fa' ? 'جزئیات' : 'Info'}</button>
@@ -5893,7 +5895,7 @@ async function waCheckUpdate(quiet) {
     const r = await api('api/update/check');
     if (r && r.ok) {
       const c = r.check || {};
-      const curVer = 'v' + (c.current_version || '1.1.3.4') + (c.installed_beta_build > 0 ? (' • B' + c.installed_beta_build) : '');
+      const curVer = 'v' + (c.current_version || '1.1.3.5') + (c.installed_beta_build > 0 ? (' • B' + c.installed_beta_build) : '');
       if ($('wa-ver-lbl')) $('wa-ver-lbl').textContent = curVer;
       if ($('wa-dr-ver')) $('wa-dr-ver').textContent = curVer;
       if ($('wupd-cur-ver')) $('wupd-cur-ver').textContent = curVer;
@@ -6236,7 +6238,7 @@ async function waLoadEnginesTab() {
   const mr = await api('api/setup/bundle-manifest').catch(() => null);
   const mv = (mr && mr.ok) ? (mr.versions || (mr.manifest && mr.manifest.versions) || {}) : {};
   const updAt = (mr && mr.ok) ? (mr.updated_at || (mr.manifest && mr.manifest.updated_at) || '') : '';
-  const keys = [['mpulse','MPulse'],['backhaul','Backhaul'],['rathole','Rathole'],['paqet','Paqet'],['xray','Xray']];
+  const keys = [['mpulse','MPulse'],['wattun','WatTunnel'],['backhaul','Backhaul'],['rathole','Rathole'],['paqet','Paqet'],['xray','Xray']];
   if ($('weng-man-ver')) $('weng-man-ver').textContent = updAt ? String(updAt).slice(0, 10) : (mr && mr.synced === false ? 'NOT SYNCED' : 'READY');
   if ($('weng-man-list')) {
     $('weng-man-list').innerHTML = keys.map(([k, lbl]) => `<span class="wa-pill mono" style="margin:2px; font-size:.66rem;">${lbl}: ${esc(mv[k] || '—')}</span>`).join('');
