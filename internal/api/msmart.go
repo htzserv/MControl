@@ -1225,12 +1225,11 @@ func (h *Handler) handleBenchmarkStart(w http.ResponseWriter, r *http.Request) {
 			{Engine: "mpulse", Transport: "pulse-xhttpmux", IPMode: "v4", Underlay: "ip", Label: "MPulse XHTTPMUX (BBR)"},
 			{Engine: "mpulse", Transport: "pulse-tls", IPMode: "v4", Underlay: "ip", Label: "MPulse TLS (Zero-Copy BBR)"},
 			{Engine: "mpulse", Transport: "pulse-tlsmux", IPMode: "v4", Underlay: "ip", Label: "MPulse TLSMUX (BBR)"},
-			{Engine: "mpulse", Transport: "pulse-kcp", IPMode: "v4", Underlay: "ip", Label: "MPulse KCP (FEC + BBR)"},
-			{Engine: "mpulse", Transport: "pulse-kcpmux", IPMode: "v4", Underlay: "ip", Label: "MPulse KCPMUX (FEC + BBR)"},
-			{Engine: "mpulse", Transport: "hybrid", IPMode: "v4", Underlay: "ip", Label: "MPulse Hybrid (Gaming)"},
-			{Engine: "mpulse", Transport: "tls-mux", IPMode: "v4", Underlay: "ip", Label: "MPulse TLS-MUX (Stealth)"},
-			{Engine: "mpulse", Transport: "pulse-l3", IPMode: "v4", Underlay: "ip", Label: "MPulse L3 (8-vIP GRE)"},
-			{Engine: "mpulse", Transport: "pulse-mesh", IPMode: "v4", Underlay: "ip", Label: "MPulse Mesh (8-vIP VXLAN)"},
+			{Engine: "mpulse", Transport: "pulse-kcp", IPMode: "v4", Underlay: "ip", Label: "MKCP (FEC + BBR)"},
+			{Engine: "mpulse", Transport: "pulse-kcpmux", IPMode: "v4", Underlay: "ip", Label: "MKCP-MUX (6-Lane FEC)"},
+			{Engine: "mpulse", Transport: "hybrid", IPMode: "v4", Underlay: "ip", Label: "MHybrid (Gaming)"},
+			{Engine: "mpulse", Transport: "pulse-l3", IPMode: "v4", Underlay: "ip", Label: "MGRE (Direct 8-vIP)"},
+			{Engine: "mpulse", Transport: "pulse-mesh", IPMode: "v4", Underlay: "ip", Label: "MXLAN (Direct 8-vIP)"},
 			{Engine: "backhaul", Transport: "tcp", IPMode: "v4", Underlay: "ip", Label: "Backhaul TCP"},
 			{Engine: "backhaul", Transport: "tcpmux", IPMode: "v4", Underlay: "ip", Label: "Backhaul TCPMUX"},
 			{Engine: "backhaul", Transport: "ws", IPMode: "v4", Underlay: "ip", Label: "Backhaul WS"},
@@ -1593,17 +1592,16 @@ if [ -n "%[3]s" ]; then
   done
 fi
 (
-  flock -w 10 200 2>/dev/null || true
+  flock -w 3 200 2>/dev/null || true
   for tbl in nat raw mangle filter; do
     for ipt in iptables ip6tables; do
       command -v "$ipt" >/dev/null 2>&1 || continue
       if "$ipt"-save -t "$tbl" 2>/dev/null | grep -qE 'mc_tun_%[2]d([^0-9]|$)'; then
-        "$ipt"-save -t "$tbl" 2>/dev/null | grep -vE 'mc_tun_%[2]d([^0-9]|$)' | "$ipt"-restore -w 5 -T "$tbl" 2>/dev/null || "$ipt"-save -t "$tbl" 2>/dev/null | grep -vE 'mc_tun_%[2]d([^0-9]|$)' | "$ipt"-restore -w 5 2>/dev/null || true
+        "$ipt"-save -t "$tbl" 2>/dev/null | grep -vE 'mc_tun_%[2]d([^0-9]|$)' | "$ipt"-restore -w 2 -T "$tbl" 2>/dev/null || "$ipt"-save -t "$tbl" 2>/dev/null | grep -vE 'mc_tun_%[2]d([^0-9]|$)' | "$ipt"-restore -w 2 2>/dev/null || true
       fi
     done
   done
-) 200>/run/mc-ipt.lock
-systemctl daemon-reload 2>/dev/null || true
+) 200>/run/mc-pt-ipt.lock
 `, dir, ephemID, mpIface) + benchFwCloseScript(fwTag)
 
 		doTeardown := func() {
@@ -1664,16 +1662,25 @@ echo "SINK_ERR=$(tail -n 2 %[1]s/sink.log 2>/dev/null | tr '\n' ' ')"
 				Subnet:     ephemSub,
 			}
 			iranDeploy, forDeploy := buildTunnelDeployScripts(tun, iran, foreign, []int{candDataPort}, h.panelInstanceID())
+			uTmp := fmt.Sprintf("mcontrol-tun-%d.service", ephemID)
+			for _, sp := range []*string{&iranDeploy, &forDeploy} {
+				*sp = strings.ReplaceAll(*sp, "systemctl enable "+uTmp, "true")
+				*sp = strings.ReplaceAll(*sp, tunnelKernelSysctlTuning, "true")
+				*sp = strings.ReplaceAll(*sp, "sleep 1.4", "sleep 0.45")
+				*sp = strings.ReplaceAll(*sp, "sleep 1.6", "sleep 0.6")
+				*sp = strings.ReplaceAll(*sp, "flock -w 10 200", "flock -w 3 200")
+				*sp = strings.ReplaceAll(*sp, "200>/run/mc-ipt.lock", "200>/run/mc-pt-ipt.lock")
+			}
 			fwOpen := benchFwOpenScript(candCtrlPort, fwTag, true)
 			if c.Engine == "gost" || (c.Engine == "mpulse" && mpulseBaseNeedsForeignFirst(c.Transport)) {
-				rF = h.runOnServer(foreign, benchBasePrep+fwOpen+forDeploy, 35*time.Second)
+				rF = h.runOnServer(foreign, benchBasePrep+fwOpen+forDeploy, 22*time.Second)
 				if rF.Err == nil {
-					rI = h.runOnServer(iran, benchBasePrep+fwOpen+iranDeploy, 35*time.Second)
+					rI = h.runOnServer(iran, benchBasePrep+fwOpen+iranDeploy, 22*time.Second)
 				}
-			} else if c.Engine == "mpulse" {
-				rI = h.runOnServer(iran, benchBasePrep+fwOpen+iranDeploy, 35*time.Second)
+			} else if c.Engine == "mpulse" && !mpulseIsKernelTransport(c.Transport) {
+				rI = h.runOnServer(iran, benchBasePrep+fwOpen+iranDeploy, 22*time.Second)
 				if rI.Err == nil {
-					rF = h.runOnServer(foreign, benchBasePrep+fwOpen+forDeploy, 35*time.Second)
+					rF = h.runOnServer(foreign, benchBasePrep+fwOpen+forDeploy, 22*time.Second)
 				}
 			} else {
 				var wg sync.WaitGroup
@@ -1869,10 +1876,38 @@ sleep 0.6`, dir, ssFlag, ssCol, candDataPort)
 			} else {
 				diagCmd = fmt.Sprintf(`journalctl -u mcontrol-tun-%d.service -n 12 --no-pager -o cat 2>/dev/null | sed -r 's/\x1B\[[0-9;]*[mK]//g' | grep -iE 'err|fail|refused|timeout|denied|closed|unreachable|unable|invalid|warn' | tail -n 2`, ephemID)
 			}
-			dS := h.runOnServer(srvNode, diagCmd, 6*time.Second)
-			dC := h.runOnServer(cliNode, diagCmd, 6*time.Second)
+			var dS, dC, stIr, stFr sshclient.Result
+			var dwg sync.WaitGroup
+			dwg.Add(2)
+			go func() {
+				defer dwg.Done()
+				dS = h.runOnServer(srvNode, diagCmd, 5*time.Second)
+				if c.Engine == "mpulse" {
+					stIr = h.runOnServer(iran, fmt.Sprintf("curl -fsS --max-time 1.5 http://127.0.0.1:%d/stats 2>/dev/null || true", mpulseStatsPort(ephemID)), 3*time.Second)
+				}
+			}()
+			go func() {
+				defer dwg.Done()
+				dC = h.runOnServer(cliNode, diagCmd, 5*time.Second)
+				if c.Engine == "mpulse" {
+					stFr = h.runOnServer(foreign, fmt.Sprintf("curl -fsS --max-time 1.5 http://127.0.0.1:%d/stats 2>/dev/null || true", mpulseStatsPort(ephemID)), 3*time.Second)
+				}
+			}()
+			dwg.Wait()
 
 			var reasons []string
+			if c.Engine == "mpulse" {
+				extractLE := func(raw string) string {
+					var m struct { LastError string `json:"last_error"` }
+					if json.Unmarshal([]byte(strings.TrimSpace(raw)), &m) == nil { return strings.TrimSpace(m.LastError) }
+					return ""
+				}
+				if le := extractLE(stFr.Output); le != "" {
+					reasons = append(reasons, "Foreign MPulse: "+le)
+				} else if le := extractLE(stIr.Output); le != "" {
+					reasons = append(reasons, "Iran MPulse: "+le)
+				}
+			}
 			if workErr != "" {
 				reasons = append(reasons, workErr)
 			}

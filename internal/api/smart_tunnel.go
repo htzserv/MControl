@@ -973,10 +973,10 @@ echo "SINK_OK"`, dir, benchSinkPy, candDataPort, cliLabel)
 				if rF.Err == nil {
 					rI = h.runOnServer(iran, benchBasePrep+fwOpen+iranDeploy, 25*time.Second)
 				}
-			} else if c.Engine == "mpulse" {
-				rI = h.runOnServer(iran, benchBasePrep+fwOpen+iranDeploy, 25*time.Second)
+			} else if c.Engine == "mpulse" && !mpulseIsKernelTransport(c.Transport) {
+				rI = h.runOnServer(iran, benchBasePrep+fwOpen+iranDeploy, 18*time.Second)
 				if rI.Err == nil {
-					rF = h.runOnServer(foreign, benchBasePrep+fwOpen+forDeploy, 25*time.Second)
+					rF = h.runOnServer(foreign, benchBasePrep+fwOpen+forDeploy, 18*time.Second)
 				}
 			} else {
 				var kwg sync.WaitGroup
@@ -1069,12 +1069,32 @@ fi`, dir), 5*time.Second)
 			}
 		}
 
-		// If data plane failed on userspace, grab last real error from client run.log if any
+		// If data plane failed, capture truthful diagnostics from run.log or MPulse /stats last_error
 		var failHint string
-		if !(mbps > 0 || (pingMs > 0 && lossPct < 100)) && isEphemDirect {
-			clLog := h.runOnServer(cliNode, fmt.Sprintf("grep -iE 'error|fatal|panic|fail|refused|reset|eof|invalid|denied|handshake' %s/run.log 2>/dev/null | grep -vi 'established successfully' | tail -n 3 || true", dir), 4*time.Second)
-			if strings.TrimSpace(clLog.Output) != "" {
-				failHint = cleanSmartSideErr(cliLabel, sshclient.Result{Output: clLog.Output})
+		if !(mbps > 0 || (pingMs > 0 && lossPct < 100)) {
+			if isEphemDirect {
+				clLog := h.runOnServer(cliNode, fmt.Sprintf("grep -iE 'error|fatal|panic|fail|refused|reset|eof|invalid|denied|handshake' %s/run.log 2>/dev/null | grep -vi 'established successfully' | tail -n 3 || true", dir), 4*time.Second)
+				if strings.TrimSpace(clLog.Output) != "" {
+					failHint = cleanSmartSideErr(cliLabel, sshclient.Result{Output: clLog.Output})
+				}
+			} else if c.Engine == "mpulse" {
+				sp := mpulseStatsPort(ephemID)
+				var stIr, stFr sshclient.Result
+				var dwg sync.WaitGroup
+				dwg.Add(2)
+				go func() { defer dwg.Done(); stIr = h.runOnServer(iran, fmt.Sprintf("curl -fsS --max-time 1.5 http://127.0.0.1:%d/stats 2>/dev/null || true", sp), 3*time.Second) }()
+				go func() { defer dwg.Done(); stFr = h.runOnServer(foreign, fmt.Sprintf("curl -fsS --max-time 1.5 http://127.0.0.1:%d/stats 2>/dev/null || true", sp), 3*time.Second) }()
+				dwg.Wait()
+				extractLE := func(raw string) string {
+					var m struct { LastError string `json:"last_error"` }
+					if json.Unmarshal([]byte(strings.TrimSpace(raw)), &m) == nil { return strings.TrimSpace(m.LastError) }
+					return ""
+				}
+				if le := extractLE(stFr.Output); le != "" {
+					failHint = "Foreign MPulse: " + le
+				} else if le := extractLE(stIr.Output); le != "" {
+					failHint = "Iran MPulse: " + le
+				}
 			}
 		}
 
@@ -1585,11 +1605,11 @@ def dial(tmo):
 
 ready_sock = None
 last_err = ''
-for _ in range(5):
+for _ in range(4):
     s = None
     try:
-        s = dial(1.8)
-        s.settimeout(1.8)
+        s = dial(1.3)
+        s.settimeout(1.3)
         try:
             s.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
         except Exception:
@@ -1606,7 +1626,7 @@ for _ in range(5):
         if s is not None:
             try: s.close()
             except Exception: pass
-    time.sleep(0.5)
+    time.sleep(0.3)
 
 if ready_sock is None:
     print('LOSS_PCT=100.0')
@@ -1856,6 +1876,8 @@ func (h *Handler) handleMSmartSingleTest(w http.ResponseWriter, r *http.Request)
 	eng := strings.ToLower(strings.TrimSpace(req.Engine))
 	if eng == "backhaul_mux" {
 		eng = "backhaul"
+	} else if eng == "mpulse_direct" || eng == "mpulse_rev" || eng == "mpulse_mux" {
+		eng = "mpulse"
 	}
 	switch eng {
 	case "mpulse", "backhaul", "rathole", "paqet", "gost", "gre", "ip6gre", "vxlan":
@@ -2102,7 +2124,7 @@ fi
 	keepWarmForSpeed := false
 	defer func() {
 		if !keepWarmForSpeed {
-			doTeardown()
+			go doTeardown()
 		}
 	}()
 
@@ -2158,20 +2180,20 @@ echo "SINK_OK"`, dir, benchSinkPy, candDataPort, cliLabel)
 		fwOpen := benchFwOpenScript(candCtrlPort, fwTag, true)
 		if eng == "gost" || (eng == "mpulse" && mpulseBaseNeedsForeignFirst(trans)) {
 			// Start Foreign direct listener FIRST so Iran entry forwarder connects cleanly
-			rF = h.runOnServer(foreign, benchBasePrep+fwOpen+forDeploy, 25*time.Second)
+			rF = h.runOnServer(foreign, benchBasePrep+fwOpen+forDeploy, 16*time.Second)
 			if rF.Err == nil {
-				rI = h.runOnServer(iran, benchBasePrep+fwOpen+iranDeploy, 25*time.Second)
+				rI = h.runOnServer(iran, benchBasePrep+fwOpen+iranDeploy, 16*time.Second)
 			}
-		} else if eng == "mpulse" {
-			rI = h.runOnServer(iran, benchBasePrep+fwOpen+iranDeploy, 25*time.Second)
+		} else if eng == "mpulse" && !mpulseIsKernelTransport(trans) {
+			rI = h.runOnServer(iran, benchBasePrep+fwOpen+iranDeploy, 16*time.Second)
 			if rI.Err == nil {
-				rF = h.runOnServer(foreign, benchBasePrep+fwOpen+forDeploy, 25*time.Second)
+				rF = h.runOnServer(foreign, benchBasePrep+fwOpen+forDeploy, 16*time.Second)
 			}
 		} else {
 			var kwg sync.WaitGroup
 			kwg.Add(2)
-			go func() { defer kwg.Done(); rI = h.runOnServer(iran, benchBasePrep+fwOpen+iranDeploy, 25*time.Second) }()
-			go func() { defer kwg.Done(); rF = h.runOnServer(foreign, benchBasePrep+fwOpen+forDeploy, 25*time.Second) }()
+			go func() { defer kwg.Done(); rI = h.runOnServer(iran, benchBasePrep+fwOpen+iranDeploy, 16*time.Second) }()
+			go func() { defer kwg.Done(); rF = h.runOnServer(foreign, benchBasePrep+fwOpen+forDeploy, 16*time.Second) }()
 			kwg.Wait()
 		}
 	}
@@ -2250,7 +2272,7 @@ fi`, dir), 5*time.Second)
 			smartClientTcpPy + "PYEOF\n"
 	}
 
-	tOut := h.runOnServer(srvNode, cliTest, 24*time.Second)
+	tOut := h.runOnServer(srvNode, cliTest, 16*time.Second)
 	mbps := parseIperfMbps(tOut.Output)
 	pingMs, jitterMs, lossPct := 0.0, 0.0, 100.0
 	if m := tcpPingRe.FindStringSubmatch(tOut.Output); len(m) == 2 {
@@ -2310,23 +2332,48 @@ fi`, dir), 5*time.Second)
 			}
 		} else if eng == "gost" || eng == "mpulse" {
 			uName := fmt.Sprintf("mcontrol-tun-%d.service", ephemID)
+			sp := mpulseStatsPort(ephemID)
+			var jIr, jFr, stIr, stFr sshclient.Result
+			var dwg sync.WaitGroup
+			dwg.Add(2)
+			go func() {
+				defer dwg.Done()
+				jIr = h.runOnServer(iran, fmt.Sprintf("journalctl -u %s -n 6 --no-pager -o cat 2>/dev/null || true", uName), 3*time.Second)
+				if eng == "mpulse" {
+					stIr = h.runOnServer(iran, fmt.Sprintf("curl -fsS --max-time 1.5 http://127.0.0.1:%d/stats 2>/dev/null || true", sp), 3*time.Second)
+				}
+			}()
+			go func() {
+				defer dwg.Done()
+				jFr = h.runOnServer(foreign, fmt.Sprintf("journalctl -u %s -n 6 --no-pager -o cat 2>/dev/null || true", uName), 3*time.Second)
+				if eng == "mpulse" {
+					stFr = h.runOnServer(foreign, fmt.Sprintf("curl -fsS --max-time 1.5 http://127.0.0.1:%d/stats 2>/dev/null || true", sp), 3*time.Second)
+				}
+			}()
+			dwg.Wait()
+			extractLastErr := func(raw string) string {
+				var m struct {
+					LastError string `json:"last_error"`
+				}
+				if json.Unmarshal([]byte(strings.TrimSpace(raw)), &m) == nil {
+					return strings.TrimSpace(m.LastError)
+				}
+				return ""
+			}
 			hasRealErr := func(s string) bool {
 				l := strings.ToLower(s)
 				return strings.Contains(l, "error") || strings.Contains(l, "failed") || strings.Contains(l, "refused") || strings.Contains(l, "denied") || strings.Contains(l, "unauthorized") || strings.Contains(l, "invalid") || strings.Contains(l, "panic") || strings.Contains(l, "timeout")
 			}
-			jIr := h.runOnServer(iran, fmt.Sprintf("journalctl -u %s -n 8 --no-pager -o cat 2>/dev/null || true", uName), 4*time.Second)
-			jFr := h.runOnServer(foreign, fmt.Sprintf("journalctl -u %s -n 8 --no-pager -o cat 2>/dev/null || true", uName), 4*time.Second)
-			if dFr := cleanSmartSideErr("Foreign", jFr); hasRealErr(dFr) {
+			if leFr := extractLastErr(stFr.Output); leFr != "" {
+				errMsg = "Foreign MPulse: " + leFr
+			} else if leIr := extractLastErr(stIr.Output); leIr != "" {
+				errMsg = "Iran MPulse: " + leIr
+			} else if dFr := cleanSmartSideErr("Foreign", jFr); hasRealErr(dFr) {
 				errMsg = dFr
 			} else if dIr := cleanSmartSideErr("Iran", jIr); hasRealErr(dIr) {
 				errMsg = dIr
-			} else if eng == "mpulse" {
-				// Check live /stats to tell user clearly whether tunnel handshake connected or control port/clock blocked!
-				sp := mpulseStatsPort(ephemID)
-				stIr := h.runOnServer(iran, fmt.Sprintf("curl -fsS --max-time 2 http://127.0.0.1:%d/stats 2>/dev/null || true", sp), 4*time.Second)
-				if strings.Contains(stIr.Output, `"active_lanes":0`) {
-					errMsg = fmt.Sprintf("MPulse started on both nodes, but peer did not connect on port %d (check firewall/ACL on port %d or server clock skew > 5m)", candCtrlPort, candCtrlPort)
-				}
+			} else if eng == "mpulse" && strings.Contains(stIr.Output, `"active_lanes":0`) {
+				errMsg = fmt.Sprintf("MPulse started on both nodes, but peer did not connect on port %d (check firewall/ACL, guard key match, or clock skew)", candCtrlPort)
 			}
 		}
 		writeJSON(w, http.StatusOK, map[string]any{

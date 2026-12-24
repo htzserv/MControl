@@ -87,7 +87,7 @@ jobs:
               "xray": latest_tag("XTLS/Xray-core", "latest"),
               "rathole": rh_ver,
               "paqet": latest_tag("hanselime/paqet", "latest"),
-              "mpulse": fetch_text("https://c107328.parspack.net/c107328/MControl/mpulse/VERSION", "1.5.0"),
+              "mpulse": fetch_text("https://c107328.parspack.net/c107328/MControl/mpulse/VERSION", "1.5.1"),
               "jq": latest_tag("jqlang/jq", "jq-1.7.1"),
               "iperf3": latest_tag("esnet/iperf", "3.17.1"),
               "curl": latest_tag("stunnel/static-curl", "8.11.1"),
@@ -539,23 +539,36 @@ jobs:
             [ -n "$PQ_ABIN" ] && install -m 755 "$PQ_ABIN" bundle_arm64/bin/paqet || true
           fi
 
-          # 7g. MPulse (MControl exclusive native engine, fetched from ParsPack S3 mirror)
+          # 7g. MPulse (MControl exclusive native engine: ParsPack cache-busted -> preserve previous bundle-latest)
           (
             mkdir -p tmp_dl/mpulse
             MP_BASE="https://c107328.parspack.net/c107328/MControl/mpulse"
+            GH_PREV="https://github.com/htzserv/MControl/releases/download/bundle-latest"
             CB="$(date +%s)"
-            if curl -fsSL -H 'Cache-Control: no-cache' "${MP_BASE}/mpulse-linux-amd64?t=${CB}" -o tmp_dl/mpulse/mpulse-linux-amd64 && file tmp_dl/mpulse/mpulse-linux-amd64 | grep -qi ELF; then
+            fetch_mp_file() {
+              local fname="$1" out="$2"
+              rm -f "$out"
+              if curl -fsSL --connect-timeout 10 --max-time 45 --retry 2 -H 'Cache-Control: no-cache' "${MP_BASE}/${fname}?t=${CB}" -o "$out" 2>/dev/null && [ -s "$out" ]; then
+                return 0
+              fi
+              if curl -fsSL --connect-timeout 10 --max-time 45 "${GH_PREV}/${fname}" -o "$out" 2>/dev/null && [ -s "$out" ]; then
+                echo "Preserved ${fname} from previous bundle-latest"
+                return 0
+              fi
+              return 1
+            }
+            if fetch_mp_file "mpulse-linux-amd64" tmp_dl/mpulse/mpulse-linux-amd64 && file tmp_dl/mpulse/mpulse-linux-amd64 | grep -qi ELF; then
               install -m 755 tmp_dl/mpulse/mpulse-linux-amd64 bundle/bin/mpulse
               install -m 755 tmp_dl/mpulse/mpulse-linux-amd64 dist/mpulse-linux-amd64
-              echo "Synced MPulse amd64 from ParsPack mirror"
+              echo "Synced MPulse amd64"
             fi
-            if curl -fsSL -H 'Cache-Control: no-cache' "${MP_BASE}/mpulse-linux-arm64?t=${CB}" -o tmp_dl/mpulse/mpulse-linux-arm64 && file tmp_dl/mpulse/mpulse-linux-arm64 | grep -qi ELF; then
+            if fetch_mp_file "mpulse-linux-arm64" tmp_dl/mpulse/mpulse-linux-arm64 && file tmp_dl/mpulse/mpulse-linux-arm64 | grep -qi ELF; then
               install -m 755 tmp_dl/mpulse/mpulse-linux-arm64 bundle_arm64/bin/mpulse
               install -m 755 tmp_dl/mpulse/mpulse-linux-arm64 dist/mpulse-linux-arm64
-              echo "Synced MPulse arm64 from ParsPack mirror"
+              echo "Synced MPulse arm64"
             fi
-            MP_VER=$(curl -fsSL -H 'Cache-Control: no-cache' "${MP_BASE}/VERSION?t=${CB}" 2>/dev/null | tr -d '[:space:]' || true)
-            echo "${MP_VER:-1.5.0}" > tmp_dl/mpulse/VERSION
+            MP_VER=$(curl -fsSL --connect-timeout 8 -H 'Cache-Control: no-cache' "${MP_BASE}/VERSION?t=${CB}" 2>/dev/null | tr -d '[:space:]' || true)
+            echo "${MP_VER:-1.5.1}" > tmp_dl/mpulse/VERSION
           ) || echo "::warning::MPulse fetch skipped; continuing"
 
           # 8. Package BOTH amd64 & arm64 bundles + generate bundle-manifest.json
@@ -582,7 +595,7 @@ jobs:
                   "xray": os.environ.get("XRAY_VER", ""),
                   "rathole": os.environ.get("RATHOLE_VER", ""),
                   "paqet": os.environ.get("PAQET_VER", ""),
-                  "mpulse": open("tmp_dl/mpulse/VERSION").read().strip() if os.path.exists("tmp_dl/mpulse/VERSION") else "1.5.0",
+                  "mpulse": open("tmp_dl/mpulse/VERSION").read().strip() if os.path.exists("tmp_dl/mpulse/VERSION") else "1.5.1",
                   "jq": os.environ.get("JQ_VER", ""),
                   "iperf3": os.environ.get("IPERF3_VER", ""),
                   "speedtest": "1.2.0",

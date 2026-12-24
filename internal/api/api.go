@@ -1350,6 +1350,7 @@ func (h *Handler) Register(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/servers/{id}/setup/run", h.auth(h.handleServerSetupRun))
 	mux.HandleFunc("POST /api/servers/{id}/setup/live", h.auth(h.handleServerSetupLiveStart))
 	mux.HandleFunc("GET /api/servers/{id}/setup/live", h.auth(h.handleServerSetupLiveStatus))
+	mux.HandleFunc("POST /api/servers/{id}/setup/live/control", h.auth(h.handleServerSetupLiveControl))
 	mux.HandleFunc("POST /api/servers/{id}/rebuild-recover", h.auth(h.handleServerRebuildRecover))
 	mux.HandleFunc("GET /api/servers/{id}/mcontrol/scan", h.auth(h.handleScanMControl))
 	mux.HandleFunc("POST /api/servers/{id}/mcontrol/adopt", h.auth(h.handleAdoptMControl))

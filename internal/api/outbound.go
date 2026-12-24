@@ -622,15 +622,17 @@ func (h *Handler) handleOutboundInstallCore(w http.ResponseWriter, r *http.Reque
 // and performs a clean fresh download (preferring online mirror/GitHub before local bundle cache),
 // then restarts Master Outbound if it was enabled.
 func (h *Handler) handleOutboundReinstallCore(w http.ResponseWriter, r *http.Request) {
+	outboundApplyMu.Lock()
 	_, _ = runBashWithTimeout(15*time.Second, "systemctl stop " + outboundUnit + " 2>/dev/null || true; rm -f /usr/local/bin/xray /usr/bin/xray /etc/mcontrol/xray-outbound.json " + filepath.Join(h.cacheDir(), "engines", "xray") + " 2>/dev/null || true; hash -r 2>/dev/null || true")
 	invalidateOutboundActiveCache()
 
 	bin, err := reinstallFreshXray(h.store.GetSettings().PanelMirrorURL, h.cacheDir())
+	invalidateXrayVersionCache()
+	outboundApplyMu.Unlock()
 	if err != nil {
 		fail(w, http.StatusBadGateway, err.Error())
 		return
 	}
-	invalidateXrayVersionCache()
 	ver := xrayVersionString()
 	restarted := false
 	restartErr := ""
@@ -660,6 +662,8 @@ func (h *Handler) handleOutboundReinstallCore(w http.ResponseWriter, r *http.Req
 
 // handleOutboundUninstallCore stops mcontrol-outbound.service and removes Xray binaries, systemd unit, and config cleanly.
 func (h *Handler) handleOutboundUninstallCore(w http.ResponseWriter, r *http.Request) {
+	outboundApplyMu.Lock()
+	defer outboundApplyMu.Unlock()
 	cfg := h.loadOutboundCfg()
 	cfg.Enabled = false
 	_ = h.saveOutboundCfg(cfg)
@@ -810,7 +814,7 @@ func (h *Handler) handleOutboundFetchSub(w http.ResponseWriter, r *http.Request)
 		}
 	}
 
-	bodyStr, subUserInfo := h.fetchSubURLWithFallback(r.Context(), req.URL, "MControl/1.1.2 v2rayN/6.0")
+	bodyStr, subUserInfo := h.fetchSubURLWithFallback(r.Context(), req.URL, "MControl/1.1.3 v2rayN/6.0")
 	upB, downB, totB, expTs := parseSubUserinfo(subUserInfo)
 	if strings.TrimSpace(bodyStr) == "" {
 		fail(w, http.StatusBadGateway, "failed to download subscription URL (check connectivity or enable Outbound first)")
@@ -1719,7 +1723,7 @@ func (h *Handler) syncAllOutboundSubs() {
 			continue
 		}
 		ctx, cancel := context.WithTimeout(context.Background(), 25*time.Second)
-		bodyStr, subUserInfo := h.fetchSubURLWithFallback(ctx, sub.URL, "MControl/1.1.2 v2rayNG/1.8.23")
+		bodyStr, subUserInfo := h.fetchSubURLWithFallback(ctx, sub.URL, "MControl/1.1.3 v2rayNG/1.8.23")
 		cancel()
 		if strings.TrimSpace(bodyStr) == "" {
 			continue

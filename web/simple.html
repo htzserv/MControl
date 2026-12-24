@@ -960,7 +960,7 @@ body.light .wa-err-box { color: #be123c; background: rgba(225, 29, 72, 0.1); }
       </div>
       <div class="wa-brand-txt">
         <div class="wa-brand-name" id="wa-panel-name">MControl</div>
-        <div class="wa-brand-sub"><span class="wa-dot on pulse" id="wa-live-dot"></span><span class="mono" id="wa-ver-lbl">v1.1.2</span><span id="wa-live-ts" class="mono" style="opacity:.8;">• LIVE</span></div>
+        <div class="wa-brand-sub"><span class="wa-dot on pulse" id="wa-live-dot"></span><span class="mono" id="wa-ver-lbl">v1.1.3</span><span id="wa-live-ts" class="mono" style="opacity:.8;">• LIVE</span></div>
       </div>
     </div>
     <div class="wa-top-right">
@@ -982,7 +982,7 @@ body.light .wa-err-box { color: #be123c; background: rgba(225, 29, 72, 0.1); }
     <div class="wa-dr-head">
       <div class="wa-dr-title">
         <span data-i="dr_heading">امکانات و تنظیمات</span>
-        <span class="wa-dr-ver mono" id="wa-dr-ver">v1.1.2</span>
+        <span class="wa-dr-ver mono" id="wa-dr-ver">v1.1.3</span>
       </div>
       <button type="button" class="wa-ico-btn" style="width:32px;height:32px;" onclick="waCloseDrawer()"><span class="wa-vi" aria-hidden="true" style="width:14px;height:14px;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></span></button>
     </div>
@@ -1191,10 +1191,22 @@ body.light .wa-err-box { color: #be123c; background: rgba(225, 29, 72, 0.1); }
     <section id="view-servers" class="wa-view">
       <div class="wa-sec-bar">
         <div class="wa-sec-title" data-i="t_servers">سرورها</div>
-        <div class="wa-row">
+        <div class="wa-row" style="gap:5px; flex-wrap:wrap;">
+          <button type="button" class="wa-btn warn sm" id="wa-btn-clean-all" onclick="waCleanInstallAllServers()"><span class="wa-vi" aria-hidden="true" style="width:13px;height:13px;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg></span><span id="wa-lbl-clean-all">کلین اینستال همه</span></button>
           <button type="button" class="wa-btn sm" onclick="waProbeAllServers()"><span class="wa-vi" aria-hidden="true" style="width:13px;height:13px;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg></span><span data-i="btn_probe">بررسی همه</span></button>
           <button type="button" class="wa-btn pri sm" onclick="waOpenServerModal()">+ <span data-i="add_srv">افزودن سرور</span></button>
         </div>
+      </div>
+      <div id="wa-fleet-box" class="wa-prog-card hidden" style="margin-bottom:8px;">
+        <div class="wa-between" style="font-size:.74rem; margin-bottom:5px; gap:6px;">
+          <span id="wa-fleet-msg" style="color:var(--accent); font-weight:700; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">...</span>
+          <div class="wa-row" style="gap:4px; flex-shrink:0;">
+            <b class="mono" id="wa-fleet-pct">0%</b>
+            <button type="button" class="wa-btn warn sm" id="wa-fleet-pause" style="padding:3px 7px; font-size:.66rem;" onclick="waTogglePauseFleetClean()">توقف موقت</button>
+            <button type="button" class="wa-btn bad sm" id="wa-fleet-cancel" style="padding:3px 7px; font-size:.66rem;" onclick="waCancelFleetClean()">لغو</button>
+          </div>
+        </div>
+        <div class="wa-bar-track"><div class="wa-bar-fill" id="wa-fleet-bar" style="width:0%"></div></div>
       </div>
       <div class="wa-chips" id="srv-filter-chips"></div>
       <div class="wa-field"><input id="srv-search" class="wa-inp" data-ph="ph_srv_search" placeholder="جستجوی نام یا IP سرور..." oninput="waRenderServers()"></div>
@@ -1773,7 +1785,7 @@ body.light .wa-err-box { color: #be123c; background: rgba(225, 29, 72, 0.1); }
         </div>
       </div>
 
-      <!-- Sub-tab 3: Tunnel Alert Settings & Manual Heal (Alert-Only v1.1.2) -->
+      <!-- Sub-tab 3: Tunnel Alert Settings & Manual Heal (Alert-Only v1.1.3) -->
       <div id="wtg-pane-hl" class="hidden">
         <div class="wa-card">
           <div class="wa-between" style="margin-bottom:6px;">
@@ -1880,7 +1892,7 @@ body.light .wa-err-box { color: #be123c; background: rgba(225, 29, 72, 0.1); }
         <div class="wa-card">
           <div class="wa-between" style="margin-bottom:8px;">
             <strong style="font-size:.86rem;" data-i="upd_panel">بروزرسانی پنل</strong>
-            <span class="wa-pill sky mono" id="wupd-cur-ver">v1.1.2</span>
+            <span class="wa-pill sky mono" id="wupd-cur-ver">v1.1.3</span>
           </div>
           <div style="font-size:.76rem; color:var(--muted); margin-bottom:10px;" id="wupd-info" data-i="upd_hint">برای بررسی آخرین نسخه روی دکمه زیر بزنید.</div>
           <div class="wa-row">
@@ -2097,9 +2109,13 @@ body.light .wa-err-box { color: #be123c; background: rgba(225, 29, 72, 0.1); }
       </button>
     </div>
     <div id="mss-live" class="hidden" style="margin-bottom:9px; padding:8px 10px; border-radius:10px; background:var(--bg2); border:1px solid var(--border);">
-      <div class="wa-between" style="font-size:.73rem; margin-bottom:4px;">
-        <span id="mss-live-msg" style="color:var(--accent); font-weight:700;">...</span>
-        <b class="mono" id="mss-live-pct">0%</b>
+      <div class="wa-between" style="font-size:.73rem; margin-bottom:4px; gap:6px;">
+        <span id="mss-live-msg" style="color:var(--accent); font-weight:700; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">...</span>
+        <div class="wa-row" style="gap:4px; flex-shrink:0;">
+          <b class="mono" id="mss-live-pct">0%</b>
+          <button type="button" class="wa-btn warn sm" id="mss-live-pause" style="padding:2px 7px; font-size:.65rem; display:none;" onclick="waControlSrvSetupLive('toggle_pause')">توقف موقت</button>
+          <button type="button" class="wa-btn bad sm" id="mss-live-cancel" style="padding:2px 7px; font-size:.65rem; display:none;" onclick="waControlSrvSetupLive('cancel')">لغو</button>
+        </div>
       </div>
       <div class="wa-bar-track"><div class="wa-bar-fill" id="mss-live-bar" style="width:0%"></div></div>
       <div id="mss-live-items" style="margin-top:6px; font-size:.7rem;"></div>
@@ -3599,12 +3615,23 @@ function waPollSrvSetupLive(srvId, checkOnly) {
     if (j.running) {
       if ($('mss-btn-bundle')) $('mss-btn-bundle').disabled = true;
       if ($('mss-btn-fresh')) $('mss-btn-fresh').disabled = true;
+      if ($('mss-live-pause')) {
+        $('mss-live-pause').style.display = '';
+        $('mss-live-pause').dataset.paused = j.paused ? '1' : '0';
+        $('mss-live-pause').textContent = j.paused ? (lang === 'fa' ? 'ادامه' : 'Resume') : (lang === 'fa' ? 'توقف موقت' : 'Pause');
+      }
+      if ($('mss-live-cancel')) {
+        $('mss-live-cancel').style.display = '';
+        $('mss-live-cancel').textContent = lang === 'fa' ? 'لغو' : 'Cancel';
+      }
       return true;
     }
     if (j.done) {
       if (_mssPoll) { clearInterval(_mssPoll); _mssPoll = null; }
       if ($('mss-btn-bundle')) $('mss-btn-bundle').disabled = false;
       if ($('mss-btn-fresh')) $('mss-btn-fresh').disabled = false;
+      if ($('mss-live-pause')) $('mss-live-pause').style.display = 'none';
+      if ($('mss-live-cancel')) $('mss-live-cancel').style.display = 'none';
       if (j.error) toast(j.error, true);
       else toast(lang === 'fa' ? 'نصب باندل و موتورها تکمیل شد' : 'Bundle setup complete');
       waScanSrvSetup();
@@ -3617,6 +3644,98 @@ function waPollSrvSetupLive(srvId, checkOnly) {
       _mssPoll = setInterval(pollOnce, 1500);
     }
   });
+}
+async function waControlSrvSetupLive(mode) {
+  const srvId = parseInt(($('mss-id') && $('mss-id').value) || '0', 10);
+  if (!srvId) return;
+  let act = mode;
+  if (mode === 'toggle_pause') {
+    act = ($('mss-live-pause') && $('mss-live-pause').dataset.paused === '1') ? 'resume' : 'pause';
+  }
+  const r = await api(`api/servers/${srvId}/setup/live/control`, 'POST', { action: act }, 15000).catch(() => null);
+  if (r && r.ok) {
+    if (act === 'cancel') {
+      if (_mssPoll) { clearInterval(_mssPoll); _mssPoll = null; }
+      if ($('mss-btn-bundle')) $('mss-btn-bundle').disabled = false;
+      if ($('mss-btn-fresh')) $('mss-btn-fresh').disabled = false;
+      if ($('mss-live-pause')) $('mss-live-pause').style.display = 'none';
+      if ($('mss-live-cancel')) $('mss-live-cancel').style.display = 'none';
+      if ($('mss-live-msg')) $('mss-live-msg').textContent = lang === 'fa' ? 'توسط کاربر لغو شد' : 'Canceled by user';
+      toast(lang === 'fa' ? 'عملیات نصب لغو شد' : 'Setup canceled');
+    } else {
+      if ($('mss-live-pause')) {
+        $('mss-live-pause').dataset.paused = act === 'pause' ? '1' : '0';
+        $('mss-live-pause').textContent = act === 'pause' ? (lang === 'fa' ? 'ادامه' : 'Resume') : (lang === 'fa' ? 'توقف موقت' : 'Pause');
+      }
+      toast(act === 'pause' ? (lang === 'fa' ? 'متوقف موقت شد' : 'Paused') : (lang === 'fa' ? 'ادامه یافت' : 'Resumed'));
+    }
+  }
+}
+let _waFleetRunning = false, _waFleetStop = false, _waFleetPaused = false, _waFleetCurSid = 0;
+async function waTogglePauseFleetClean() {
+  if (!_waFleetRunning) return;
+  _waFleetPaused = !_waFleetPaused;
+  const act = _waFleetPaused ? 'pause' : 'resume';
+  if ($('wa-fleet-pause')) $('wa-fleet-pause').textContent = _waFleetPaused ? (lang === 'fa' ? 'ادامه' : 'Resume') : (lang === 'fa' ? 'توقف موقت' : 'Pause');
+  if (_waFleetCurSid > 0) await api(`api/servers/${_waFleetCurSid}/setup/live/control`, 'POST', { action: act }, 15000).catch(() => null);
+}
+async function waCancelFleetClean() {
+  _waFleetStop = true;
+  _waFleetPaused = false;
+  if (_waFleetCurSid > 0) await api(`api/servers/${_waFleetCurSid}/setup/live/control`, 'POST', { action: 'cancel' }, 15000).catch(() => null);
+  if ($('wa-fleet-msg')) $('wa-fleet-msg').textContent = lang === 'fa' ? 'توسط کاربر لغو شد' : 'Canceled by user';
+}
+async function waCleanInstallAllServers() {
+  if (_waFleetRunning) return;
+  const list = (SERVERS || []).slice();
+  if (!list.length) { toast(lang === 'fa' ? 'سروری ثبت نشده است' : 'No servers found', true); return; }
+  const q = lang === 'fa'
+    ? `موتورهای قبلی روی همه ${list.length} سرور پاک و آخرین نسخه مجدداً نصب شوند؟`
+    : `Clean-install latest engines on all ${list.length} servers?`;
+  if (!confirm(q)) return;
+  _waFleetRunning = true; _waFleetStop = false; _waFleetPaused = false;
+  const box = $('wa-fleet-box');
+  if (box) box.classList.remove('hidden', 'is-ok', 'is-err');
+  if ($('wa-btn-clean-all')) $('wa-btn-clean-all').disabled = true;
+  if ($('wa-fleet-pause')) $('wa-fleet-pause').textContent = lang === 'fa' ? 'توقف موقت' : 'Pause';
+  let okCnt = 0, failCnt = 0;
+  for (let i = 0; i < list.length; i++) {
+    while (_waFleetPaused && !_waFleetStop) await new Promise(r => setTimeout(r, 400));
+    if (_waFleetStop) break;
+    const s = list[i];
+    _waFleetCurSid = +s.id;
+    const basePct = Math.round((i / list.length) * 100);
+    if ($('wa-fleet-msg')) $('wa-fleet-msg').textContent = `${i + 1}/${list.length}: ${s.name}`;
+    if ($('wa-fleet-pct')) $('wa-fleet-pct').textContent = basePct + '%';
+    if ($('wa-fleet-bar')) $('wa-fleet-bar').style.width = basePct + '%';
+    const st0 = await api(`api/servers/${s.id}/setup/live`, 'POST', { action: 'fresh', source: 'auto', restart_tunnels: true }, 30000).catch(() => null);
+    if (!st0 || !st0.ok) { failCnt++; continue; }
+    let srvOk = false;
+    for (let p = 0; p < 300; p++) {
+      if (_waFleetStop) break;
+      await new Promise(r => setTimeout(r, 700));
+      const st = await api(`api/servers/${s.id}/setup/live`).catch(() => null);
+      if (!st || !st.ok || !st.job) continue;
+      const j = st.job;
+      const curPct = Math.round(((i + (j.percent || 0) / 100) / list.length) * 100);
+      if ($('wa-fleet-pct')) $('wa-fleet-pct').textContent = curPct + '%';
+      if ($('wa-fleet-bar')) $('wa-fleet-bar').style.width = curPct + '%';
+      if ($('wa-fleet-msg')) $('wa-fleet-msg').textContent = `${s.name}: ${(lang === 'fa' ? (j.stage_fa || j.stage) : (j.stage || j.stage_fa)) || '...'}`;
+      if (j.done || !j.running || j.canceled) { srvOk = !!j.ok; break; }
+    }
+    if (srvOk) okCnt++; else failCnt++;
+  }
+  _waFleetCurSid = 0; _waFleetRunning = false;
+  if ($('wa-btn-clean-all')) $('wa-btn-clean-all').disabled = false;
+  if ($('wa-fleet-pct')) $('wa-fleet-pct').textContent = '100%';
+  if ($('wa-fleet-bar')) $('wa-fleet-bar').style.width = '100%';
+  if (box) box.classList.add(_waFleetStop || failCnt > 0 ? 'is-err' : 'is-ok');
+  const fin = _waFleetStop
+    ? (lang === 'fa' ? `لغو شد (${okCnt} سرور تکمیل شد)` : `Canceled (${okCnt} completed)`)
+    : (lang === 'fa' ? `کلین اینستال پایان یافت: ${okCnt} موفق، ${failCnt} ناموفق` : `Clean install done: ${okCnt} OK, ${failCnt} failed`);
+  if ($('wa-fleet-msg')) $('wa-fleet-msg').textContent = fin;
+  toast(fin, _waFleetStop || failCnt > 0);
+  waLoadServers();
 }
 function waOnSrvAuthChange() {
   const isKey = $('ms-auth') && $('ms-auth').value === 'key';
@@ -4746,6 +4865,7 @@ async function waInitBenchmarkView() {
   $('wb-for').innerHTML = fr.length
     ? fr.map(s => `<option value="${s.id}">${esc(s.name)} (${esc(s.host)})</option>`).join('')
     : `<option value="0">${lang === 'fa' ? 'سرور خارج ثبت نشده' : 'No Foreign server'}</option>`;
+  waUpdateBenchSelCount();
   await waPollBenchmarkStatus();
   await waLoadBenchmarkHistory();
 }
@@ -4756,7 +4876,7 @@ function waUpdateBenchSelCount() {
   if (addV6) {
     chks.forEach(el => {
       const p = el.value.split(':');
-      if (p[0] !== 'gre' && p[1] !== 'fec-raw') total++;
+      if (p[0] !== 'gre' && p[0] !== 'paqet') total++;
     });
   }
   if ($('wb-sel-cnt')) $('wb-sel-cnt').textContent = String(total);
@@ -4795,7 +4915,7 @@ async function waStartBenchmark() {
     const p = el.value.split(':');
     const eng = p[0], tr = p[1], ipm = p[2] || 'v4', ul = p[3] || 'ip', lbl = p.slice(4).join(':') || (eng + ' ' + tr);
     candidates.push({ engine: eng, transport: tr, ip_mode: ipm, underlay: ul, label: lbl });
-    if (addV6 && eng !== 'gre' && tr !== 'fec-raw') {
+    if (addV6 && eng !== 'gre' && eng !== 'paqet') {
       candidates.push({ engine: eng, transport: tr, ip_mode: 'v6', underlay: ul, label: lbl + ' (IPv6)' });
     }
   });
@@ -5696,7 +5816,7 @@ async function waCheckUpdate(quiet) {
     const r = await api('api/update/check');
     if (r && r.ok) {
       const c = r.check || {};
-      const curVer = 'v' + (c.current_version || '1.1.2') + (c.installed_beta_build > 0 ? (' • B' + c.installed_beta_build) : '');
+      const curVer = 'v' + (c.current_version || '1.1.3') + (c.installed_beta_build > 0 ? (' • B' + c.installed_beta_build) : '');
       if ($('wa-ver-lbl')) $('wa-ver-lbl').textContent = curVer;
       if ($('wa-dr-ver')) $('wa-dr-ver').textContent = curVer;
       if ($('wupd-cur-ver')) $('wupd-cur-ver').textContent = curVer;

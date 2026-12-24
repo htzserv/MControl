@@ -1548,6 +1548,8 @@ print("SPEED={:.2f}".format(mbps))
 	eng := strings.ToLower(strings.TrimSpace(req.Engine))
 	if eng == "backhaul_mux" {
 		eng = "backhaul"
+	} else if eng == "mpulse_direct" || eng == "mpulse_rev" || eng == "mpulse_mux" {
+		eng = "mpulse"
 	}
 	switch eng {
 	case "mpulse", "backhaul", "rathole", "paqet", "gost", "gre", "ip6gre", "vxlan":
@@ -1735,7 +1737,7 @@ except Exception:
   s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
   s.bind(("0.0.0.0", %d))
 s.settimeout(1.0)
-end = time.time() + 25.0
+end = time.time() + 65.0
 rx = 0
 while time.time() < end:
   try:
@@ -1771,7 +1773,7 @@ except Exception:
   s.bind(("0.0.0.0", %d))
 s.listen(64)
 s.settimeout(1.0)
-end = time.time() + 30.0
+end = time.time() + 65.0
 buf = b"M" * 65536
 def handle_c(c):
   try:
@@ -1819,21 +1821,21 @@ fi`, dataPort, dataPort, sinkPidFile)
 	var rI, rF sshclient.Result
 	if eng == "gost" || (eng == "mpulse" && mpulseBaseNeedsForeignFirst(trans)) {
 		// Direct Iran -> Foreign tunnels: start Foreign listener FIRST to avoid handshake race
-		rF = h.runOnServer(forSrv, forCmd, 22*time.Second)
+		rF = h.runOnServer(forSrv, forCmd, 16*time.Second)
 		if rF.Err == nil {
-			rI = h.runOnServer(iranSrv, iranCmd, 22*time.Second)
+			rI = h.runOnServer(iranSrv, iranCmd, 16*time.Second)
 		}
-	} else if eng == "mpulse" {
-		// Reverse tunnels: start Iran listener FIRST so Foreign dialer connects cleanly on first try
-		rI = h.runOnServer(iranSrv, iranCmd, 22*time.Second)
+	} else if eng == "mpulse" && !isMPKernel {
+		// Reverse userspace tunnels: start Iran listener FIRST so Foreign dialer connects cleanly on first try
+		rI = h.runOnServer(iranSrv, iranCmd, 16*time.Second)
 		if rI.Err == nil {
-			rF = h.runOnServer(forSrv, forCmd, 22*time.Second)
+			rF = h.runOnServer(forSrv, forCmd, 16*time.Second)
 		}
 	} else {
 		var wg sync.WaitGroup
 		wg.Add(2)
-		go func() { defer wg.Done(); rI = h.runOnServer(iranSrv, iranCmd, 22*time.Second) }()
-		go func() { defer wg.Done(); rF = h.runOnServer(forSrv, forCmd, 22*time.Second) }()
+		go func() { defer wg.Done(); rI = h.runOnServer(iranSrv, iranCmd, 16*time.Second) }()
+		go func() { defer wg.Done(); rF = h.runOnServer(forSrv, forCmd, 16*time.Second) }()
 		wg.Wait()
 	}
 
@@ -1848,6 +1850,57 @@ fi`, dataPort, dataPort, sinkPidFile)
 		}
 		writeJSON(w, http.StatusOK, map[string]any{"ok": false, "stage": "deploy", "error": strings.Join(errs, " | ")})
 		return
+	}
+
+	mpDiagErr := func(fallback string) string {
+		if eng != "mpulse" {
+			return fallback
+		}
+		sp := mpulseStatsPort(testID)
+		uSvc := testUnit + ".service"
+		var stIr, stFr, jIr, jFr sshclient.Result
+		var dwg sync.WaitGroup
+		dwg.Add(2)
+		go func() {
+			defer dwg.Done()
+			stIr = h.runOnServer(iranSrv, fmt.Sprintf("curl -fsS --max-time 1.5 http://127.0.0.1:%d/stats 2>/dev/null || true", sp), 3*time.Second)
+			jIr = h.runOnServer(iranSrv, fmt.Sprintf("journalctl -u %s -n 6 --no-pager -o cat 2>/dev/null || true", uSvc), 3*time.Second)
+		}()
+		go func() {
+			defer dwg.Done()
+			stFr = h.runOnServer(forSrv, fmt.Sprintf("curl -fsS --max-time 1.5 http://127.0.0.1:%d/stats 2>/dev/null || true", sp), 3*time.Second)
+			jFr = h.runOnServer(forSrv, fmt.Sprintf("journalctl -u %s -n 6 --no-pager -o cat 2>/dev/null || true", uSvc), 3*time.Second)
+		}()
+		dwg.Wait()
+		getLE := func(raw string) string {
+			var m struct {
+				LastError string `json:"last_error"`
+			}
+			if json.Unmarshal([]byte(strings.TrimSpace(raw)), &m) == nil {
+				return strings.TrimSpace(m.LastError)
+			}
+			return ""
+		}
+		hasErr := func(s string) bool {
+			l := strings.ToLower(s)
+			return strings.Contains(l, "error") || strings.Contains(l, "failed") || strings.Contains(l, "refused") || strings.Contains(l, "denied") || strings.Contains(l, "unauthorized") || strings.Contains(l, "invalid") || strings.Contains(l, "panic") || strings.Contains(l, "timeout")
+		}
+		if le := getLE(stFr.Output); le != "" {
+			return "Foreign MPulse: " + le
+		}
+		if le := getLE(stIr.Output); le != "" {
+			return "Iran MPulse: " + le
+		}
+		if dFr := cleanSmartSideErr("Foreign", jFr); hasErr(dFr) {
+			return dFr
+		}
+		if dIr := cleanSmartSideErr("Iran", jIr); hasErr(dIr) {
+			return dIr
+		}
+		if strings.Contains(stIr.Output, `"active_lanes":0`) {
+			return fmt.Sprintf("MPulse started on both nodes, but peer did not connect on port %d (check firewall/ACL, guard key match, or clock skew)", ctrlPort)
+		}
+		return fallback
 	}
 
 	avgStr, okHost, peerIP := "", "", testSub+".2"
@@ -1918,8 +1971,9 @@ print("AVG={:.1f}|HOST={}".format(sum(rtts)/len(rtts), ok_h) if rtts else "AVG=F
 			}
 		}
 		if avgStr == "" || avgStr == "FAIL" {
+			diag := mpDiagErr(fmt.Sprintf("Protocol %s (%s) failed fast UDP ping check.", strings.ToUpper(eng), strings.ToUpper(baseT)))
 			cleanupNow()
-			writeJSON(w, http.StatusOK, map[string]any{"ok": false, "stage": "ping", "error": fmt.Sprintf("Protocol %s (%s) failed fast UDP ping check.", strings.ToUpper(eng), strings.ToUpper(baseT))})
+			writeJSON(w, http.StatusOK, map[string]any{"ok": false, "stage": "ping", "error": diag})
 			return
 		}
 	} else {
@@ -1936,12 +1990,12 @@ ok_h = ""
 for h in ("%s", "%s"):
   if ok_h:
     break
-  for att in range(4):
+  for att in range(3):
     try:
       t0 = time.time()
-      s = socket.create_connection((h, %d), 2.0)
+      s = socket.create_connection((h, %d), 1.2)
       s.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
-      s.settimeout(2.0)
+      s.settimeout(1.2)
       s.sendall(b"P")
       d = s.recv(4)
       dt = (time.time() - t0) * 1000.0
@@ -1951,8 +2005,8 @@ for h in ("%s", "%s"):
         ok_h = h
         break
     except Exception:
-      if att < 3:
-        time.sleep(0.32)
+      if att < 2:
+        time.sleep(0.25)
 if ok_h:
   for _ in range(2):
     try:
@@ -1979,7 +2033,7 @@ else
     echo "AVG=FAIL"
   fi
 fi`, primaryHost, fallbackHost, dataPort, dataPort, ctrlPort, ctrlPort, ctrlPort, ctrlPort, primaryHost)
-		pRes := h.runOnServer(iranSrv, pingCmd, 9*time.Second)
+		pRes := h.runOnServer(iranSrv, pingCmd, 12*time.Second)
 		for _, ln := range strings.Split(pRes.Output, "\n") {
 			ln = strings.TrimSpace(ln)
 			if strings.HasPrefix(ln, "AVG=") {
@@ -2015,11 +2069,12 @@ echo "EST=${EST:-0}|RTT=${RTT:-}"`, ctrlPort, ctrlPort, ctrlPort, ctrlPort)
 			}
 		}
 		if avgStr == "" || avgStr == "FAIL" {
+			diag := mpDiagErr(fmt.Sprintf("Protocol %s (%s) failed fast ping check (handshake failed or test port blocked).", strings.ToUpper(eng), strings.ToUpper(trans)))
 			cleanupNow()
 			writeJSON(w, http.StatusOK, map[string]any{
 				"ok":    false,
 				"stage": "ping",
-				"error": fmt.Sprintf("Protocol %s (%s) failed fast ping check (handshake failed or test port blocked).", strings.ToUpper(eng), strings.ToUpper(trans)),
+				"error": diag,
 			})
 			return
 		}

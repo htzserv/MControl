@@ -19761,7 +19761,7 @@ html body[data-te-v2="1"][data-mc-advanced2="true"] #chrome #util-bar {
       </span>
       <span class="nav-bub-drawer ver-slide-drawer">
         <span class="ver-side-lbl" id="nav-ver-side-lbl">Update</span>
-        <span class="mono" id="nav-ver-lbl">v1.1.2</span>
+        <span class="mono" id="nav-ver-lbl">v1.1.3</span>
         <span class="ver-upd-drawer" id="nav-ver-drawer">
           <span class="ver-upd-sep">•</span>
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5"/><path d="m5 12 7-7 7 7"/></svg>
@@ -20059,12 +20059,14 @@ html body[data-te-v2="1"][data-mc-advanced2="true"] #chrome #util-bar {
           <button class="btn btn-sky" data-act="add" data-i18n="btn_add_srv">+ Add server</button>
           <button class="btn btn-ghost" data-act="probe-all" data-i18n="btn_refresh">Refresh all (SSH)</button>
           <button type="button" class="mc-mini-btn m4-fleet-upd-btn" id="btn-m4-upd-bins" title="Install All Updates" aria-label="Install All Updates" onclick="openM4UpdateBinariesModal()"><span class="m4-fu-ico" id="m4-fu-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><polyline points="7 11 12 16 17 11"/><path d="M5 20h14"/></svg></span><span class="m4-fu-badge" id="m4-fu-badge" style="display:none;"></span></button>
+          <button type="button" class="btn btn-warn btn-sm" id="btn-m4-clean-all-bins" title="Clean Install Latest Engines on All Servers" onclick="openM4CleanInstallAllModal()" style="display:inline-flex;align-items:center;gap:5px;white-space:nowrap;"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg><span id="lbl-m4-clean-all-bins">Clean Install All</span></button>
           <div class="mc-pop-wrap">
             <button type="button" class="mc-more-btn" id="btn-srv-more" aria-expanded="false" aria-controls="srv-more-pop" title="Tools &amp; Settings" onclick="toggleMcMorePop(event, 'srv-more-pop', this)">
               <svg viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg>
             </button>
             <div class="mc-more-pop" id="srv-more-pop" style="min-width:245px;">
               <button type="button" class="mc-more-item" id="btn-live-srv" onclick="closeMcMorePops(); toggleLiveServers()"><span class="mc-more-item-l">⚡ LIVE: ON</span></button>
+              <button type="button" class="mc-more-item" id="btn-srv-clean-install-all" onclick="closeMcMorePops(); openM4CleanInstallAllModal()"><span class="mc-more-item-l">↻ Clean Install Engines (All Servers)</span></button>
               <button type="button" class="mc-more-item" id="btn-srv-clean-reset-all" onclick="closeMcMorePops(); openCleanResetAllModal()"><span class="mc-more-item-l">✨ Clean Reset All Servers</span></button>
               <button type="button" class="mc-more-item" id="btn-srv-notify" onclick="closeMcMorePops(); toggleSrvBrowserNotify()"><span class="mc-more-item-l">🔔 Browser Offline Alerts</span></button>
               <div class="mc-more-sep"></div>
@@ -22883,7 +22885,7 @@ html body[data-te-v2="1"][data-mc-advanced2="true"] #chrome #util-bar {
             <label class="check" style="margin:0; font-size:.7rem; color:var(--muted); text-transform:none;"><input type="checkbox" id="ms-rh-v6"><span>+ IPv6</span></label>
           </div>
           <div class="ms-cat-opts">
-            <label class="check"><input type="checkbox" value="paqet:raw:v4:ip:Paqet Raw"><span>Paqet Raw</span></label>
+            <label class="check"><input type="checkbox" value="paqet:kcp:v4:ip:Paqet KCP"><span>Paqet KCP</span></label>
             <label class="check"><input type="checkbox" value="rathole:tcp:v4:ip:Rathole TCP" checked><span>Rathole TCP</span></label>
           </div>
         </div>
@@ -22909,10 +22911,8 @@ html body[data-te-v2="1"][data-mc-advanced2="true"] #chrome #util-bar {
             <label class="check"><input type="checkbox" value="mpulse:pulse-xhttpmux:v4:ip:MXHTTP-MUX (BBR)"><span>MXHTTP-MUX</span></label>
             <label class="check"><input type="checkbox" value="mpulse:pulse-tlsmux:v4:ip:MTLS-MUX (BBR)"><span>MTLS-MUX</span></label>
             <label class="check"><input type="checkbox" value="mpulse:pulse-kcpmux:v4:ip:MKCP-MUX (6-Lane)"><span>MKCP-MUX</span></label>
-            <label class="check"><input type="checkbox" value="mpulse:udp-game:v4:ip:MPulse UDP-Game (FEC)"><span>MPulse UDP-Game (FEC)</span></label>
-            <label class="check"><input type="checkbox" value="mpulse:tls-mux:v4:ip:MPulse TLS-MUX (Stealth)" checked><span>MPulse TLS-MUX (Stealth)</span></label>
-            <label class="check"><input type="checkbox" value="mpulse:pulse-l3:v4:ip:MPulse L3 (8-vIP GRE)" checked><span>MPulse L3 (8-vIP GRE)</span></label>
-            <label class="check"><input type="checkbox" value="mpulse:pulse-mesh:v4:ip:MPulse Mesh (8-vIP VXLAN)" checked><span>MPulse Mesh (8-vIP VXLAN)</span></label>
+            <label class="check"><input type="checkbox" value="mpulse:tcp-mux:v4:ip:MTCP-MUX (BBR)"><span>MTCP-MUX</span></label>
+            <label class="check"><input type="checkbox" value="mpulse:udp-game:v4:ip:MPulse UDP-Game (FEC)"><span>UDP-Game</span></label>
           </div>
         </div>
       </div>
@@ -28744,7 +28744,7 @@ async function startMSmartBench() {
     cat.querySelectorAll('.ms-cat-opts input:checked').forEach(cb => {
       const [engine, transport, ip_mode, underlay, label] = cb.value.split(':');
       cands.push({ engine, transport, ip_mode: ip_mode || 'v4', underlay: underlay || 'ip', label });
-      if (addV6 && underlay === 'ip' && (ip_mode || 'v4') === 'v4' && transport !== 'fec-raw' && engine !== 'paqet') {
+      if (addV6 && underlay === 'ip' && (ip_mode || 'v4') === 'v4' && engine !== 'paqet') {
         cands.push({ engine, transport, ip_mode: 'v6', underlay: 'ip', label: label + ' (IPv6)' });
       }
     });
@@ -41498,7 +41498,7 @@ function ensureNavCompactMenu() {
       `</button>` +
       `<button type="button" class="ncm-row" id="ncm-upd-row" onclick="closeNavCompactMenu(); openUpdateModal()">` +
         `<span class="ncm-l"><span class="ncm-ico" style="color:var(--accent);"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5"/><path d="m5 12 7-7 7 7"/></svg></span><span id="ncm-upd-txt">Update</span></span>` +
-        `<span class="ncm-r"><span class="ncm-pill" id="ncm-upd-badge" style="display:none;"></span><span class="ncm-pill mono" id="ncm-ver-pill">v1.1.2</span></span>` +
+        `<span class="ncm-r"><span class="ncm-pill" id="ncm-upd-badge" style="display:none;"></span><span class="ncm-pill mono" id="ncm-ver-pill">v1.1.3</span></span>` +
       `</button>` +
       `<div class="ncm-sep"></div>` +
       `<div class="ncm-inline">` +
@@ -41654,7 +41654,7 @@ function syncNavCompactMenu() {
   }
 
   const vLbl = $('nav-ver-lbl');
-  if ($('ncm-ver-pill') && vLbl) $('ncm-ver-pill').textContent = vLbl.textContent || 'v1.1.2';
+  if ($('ncm-ver-pill') && vLbl) $('ncm-ver-pill').textContent = vLbl.textContent || 'v1.1.3';
   const updRow = $('ncm-upd-row');
   if (updRow) updRow.classList.toggle('has-upd', hasUpd);
   const uBdg = $('ncm-upd-badge');
@@ -44295,7 +44295,8 @@ async function suRunFullCloneRestore() {
             <span class="badge b-ok mono" id="m4-st-est-man">4 tests ≈ 40s</span>
           </div>
           <div class="m4-chk-grid" id="m4-st-man-grid">
-            <label class="m4-chk"><input type="checkbox" class="m4-st-mc" data-eng="mpulse" data-tr="pulse-reality" data-ipm="auto" data-lbl="MPulse REALITY (BBR)" checked onchange="syncM4SmartEst()"><span>MPulse REALITY</span></label>
+            <label class="m4-chk"><input type="checkbox" class="m4-st-mc" data-eng="mpulse" data-tr="pulse-mtls" data-ipm="auto" data-lbl="MTLS Direct (BBR)" checked onchange="syncM4SmartEst()"><span>MTLS Direct</span></label>
+            <label class="m4-chk"><input type="checkbox" class="m4-st-mc" data-eng="mpulse" data-tr="pulse-reality" data-ipm="auto" data-lbl="MReality (BBR)" checked onchange="syncM4SmartEst()"><span>MReality</span></label>
             <label class="m4-chk"><input type="checkbox" class="m4-st-mc" data-eng="mpulse" data-tr="pulse-realitymux" data-ipm="auto" data-lbl="MPulse REALITYMUX (BBR)" checked onchange="syncM4SmartEst()"><span>MPulse REALITYMUX</span></label>
             <label class="m4-chk"><input type="checkbox" class="m4-st-mc" data-eng="mpulse" data-tr="pulse-xhttps" data-ipm="auto" data-lbl="MPulse XHTTPS (BBR)" checked onchange="syncM4SmartEst()"><span>MPulse XHTTPS</span></label>
             <label class="m4-chk"><input type="checkbox" class="m4-st-mc" data-eng="mpulse" data-tr="pulse-xhttpsmux" data-ipm="auto" data-lbl="MPulse XHTTPSMUX (BBR)" onchange="syncM4SmartEst()"><span>MPulse XHTTPSMUX</span></label>
@@ -45888,7 +45889,8 @@ let _m4CmdkSel = 0;
     <div class="m4-st-win-banner" id="m4-ub-banner" style="display:none;"></div>
 
     <div class="flexw" style="justify-content:flex-end; gap:8px; margin-top:14px;">
-      <button type="button" class="btn btn-danger btn-sm" id="m4-ub-stop" onclick="stopM4UpdateBinaries()">■ Stop</button>
+      <button type="button" class="btn btn-warn btn-sm" id="m4-ub-pause" onclick="togglePauseM4UpdateBinaries()">⏸ Pause</button>
+      <button type="button" class="btn btn-danger btn-sm" id="m4-ub-stop" onclick="stopM4UpdateBinaries()">✕ Cancel All</button>
       <button type="button" class="btn btn-warn btn-sm" id="m4-ub-retry" style="display:none;" onclick="retryM4FailedBinaries()">↻ Retry Failed</button>
       <button type="button" class="btn btn-sky" id="m4-ub-done" style="display:none;" onclick="closeM4UpdateBinariesModal()">✔ Done</button>
     </div>
@@ -45899,11 +45901,105 @@ let _m4CmdkSel = 0;
 /* ═════════ MODE 4 — BACKGROUND UPDATE & STANDARDIZE BINARIES ENGINE ═════════ */
 let _m4UpdBinsRunning = false;
 let _m4UpdBinsStop = false;
+let _m4UpdBinsPaused = false;
 let _m4UpdBinsRows = [];
-const M4_BIN_JOBS = {}; // serverId -> { running: bool, pct: number, msg: string }
+const M4_BIN_JOBS = {}; // serverId -> { running: bool, paused: bool, pct: number, msg: string }
 
 function applyM4UpdBinsLang() {
+  const fa = (typeof lang !== 'undefined' && lang === 'fa');
+  if ($('lbl-m4-clean-all-bins')) $('lbl-m4-clean-all-bins').textContent = fa ? 'کلین اینستال همه سرورها' : 'Clean Install All';
+  if ($('btn-srv-clean-install-all')) {
+    const sp = $('btn-srv-clean-install-all').querySelector('.mc-more-item-l');
+    if (sp) sp.textContent = fa ? '↻ کلین اینستال موتورها (همه سرورها)' : '↻ Clean Install Engines (All Servers)';
+  }
+  if ($('m4-ub-pause')) $('m4-ub-pause').textContent = _m4UpdBinsPaused ? (fa ? '▶ ادامه' : '▶ Resume') : (fa ? '⏸ توقف موقت' : '⏸ Pause');
+  if ($('m4-ub-stop')) $('m4-ub-stop').textContent = fa ? '✕ لغو همه' : '✕ Cancel All';
   if (typeof m4SyncFleetUpdBtn === 'function') m4SyncFleetUpdBtn();
+}
+
+async function openM4CleanInstallAllModal() {
+  const fa = (typeof lang !== 'undefined' && lang === 'fa');
+  if (_m4UpdBinsRunning) {
+    if (typeof toggleMcActCenter === 'function') toggleMcActCenter(true);
+    toast(fa ? 'یک صف نصب در حال اجراست — از کنترل سنتر می‌توانید Pause یا Cancel کنید' : 'A setup queue is already running — use Control Center to Pause or Cancel', true);
+    return;
+  }
+  const list = (typeof SERVERS !== 'undefined' && Array.isArray(SERVERS)) ? SERVERS.slice() : [];
+  if (!list.length) {
+    toast(fa ? 'هیچ سروری ثبت نشده است' : 'No servers found', true);
+    return;
+  }
+  const msg = fa
+    ? `موتورهای قبلی روی همه ${list.length} سرور به‌طور کامل حذف و آخرین نسخه مجدداً نصب شوند؟\n(تانل‌های فعال حفظ و پس از نصب ریستارت می‌شوند — از کنترل سنتر قابل Pause و Cancel است)`
+    : `Completely remove previous engines and clean-install the latest versions on all ${list.length} server(s)?\n(Active tunnels are preserved & restarted; you can Pause/Cancel anytime in Control Center)`;
+  if (!confirm(msg)) return;
+  if (typeof toggleMcActCenter === 'function') toggleMcActCenter(true);
+  toast(fa ? `↻ کلین اینستال همه موتورها روی ${list.length} سرور شروع شد` : `↻ Clean Install started on ${list.length} server(s)`);
+  runM4UpdateBinariesBatch(list, 'fresh');
+}
+
+async function mcControlServerLiveJob(srvId, action) {
+  const fa = (typeof lang !== 'undefined' && lang === 'fa');
+  const sid = String(srvId);
+  const res = await api('api/servers/' + sid + '/setup/live/control', 'POST', { action }).catch(() => null);
+  const tKey = 'bin_' + sid;
+  if (action === 'cancel') {
+    if (M4_BIN_JOBS[sid]) {
+      M4_BIN_JOBS[sid].running = false;
+      M4_BIN_JOBS[sid].paused = false;
+      M4_BIN_JOBS[sid].canceled = true;
+    }
+    if (typeof mcTaskUpsert === 'function' && MC_TASKS[tKey]) {
+      mcTaskUpsert(tKey, { state: 'error', paused: false, sub: fa ? 'توسط کاربر لغو شد' : 'Canceled by user' });
+    }
+    toast(fa ? '✕ عملیات نصب سرور لغو شد' : '✕ Server setup canceled');
+  } else if (action === 'pause') {
+    if (M4_BIN_JOBS[sid]) M4_BIN_JOBS[sid].paused = true;
+    if (typeof mcTaskUpsert === 'function' && MC_TASKS[tKey]) {
+      mcTaskUpsert(tKey, { paused: true, sub: fa ? 'متوقف موقت (Pause)' : 'Paused by user' });
+    }
+    toast(fa ? '⏸ نصب سرور به‌صورت موقت متوقف شد' : '⏸ Server setup paused');
+  } else if (action === 'resume') {
+    if (M4_BIN_JOBS[sid]) M4_BIN_JOBS[sid].paused = false;
+    if (typeof mcTaskUpsert === 'function' && MC_TASKS[tKey]) {
+      mcTaskUpsert(tKey, { paused: false, sub: fa ? 'در حال ادامه نصب...' : 'Resuming installation...' });
+    }
+    toast(fa ? '▶ نصب سرور ادامه یافت' : '▶ Server setup resumed');
+  }
+  if (typeof m4PaintBinProgressDOM === 'function') m4PaintBinProgressDOM(sid);
+  if (typeof mcRenderActivityCenter === 'function') mcRenderActivityCenter();
+  return res;
+}
+
+async function togglePauseM4UpdateBinaries() {
+  const fa = (typeof lang !== 'undefined' && lang === 'fa');
+  _m4UpdBinsPaused = !_m4UpdBinsPaused;
+  const act = _m4UpdBinsPaused ? 'pause' : 'resume';
+  const activeSids = Object.keys(M4_BIN_JOBS).filter(k => M4_BIN_JOBS[k] && M4_BIN_JOBS[k].running);
+  await Promise.all(activeSids.map(sid => mcControlServerLiveJob(sid, act)));
+  applyM4UpdBinsLang();
+  renderM4UpdBinsUI();
+  if (!activeSids.length) {
+    toast(_m4UpdBinsPaused ? (fa ? '⏸ صف عملیات متوقف موقت شد' : '⏸ Queue paused') : (fa ? '▶ صف عملیات ادامه یافت' : '▶ Queue resumed'));
+  }
+}
+
+async function mcCancelAllRunningTasks() {
+  const fa = (typeof lang !== 'undefined' && lang === 'fa');
+  _m4UpdBinsStop = true;
+  _m4UpdBinsPaused = false;
+  const activeSids = new Set(Object.keys(M4_BIN_JOBS).filter(k => M4_BIN_JOBS[k] && M4_BIN_JOBS[k].running));
+  Object.values(MC_TASKS).forEach(t => {
+    if (t && !t.isNote && t.state === 'running') {
+      if (t.serverId) activeSids.add(String(t.serverId));
+      else if (String(t.id || '').startsWith('bin_')) activeSids.add(String(t.id).slice(4));
+      else mcTaskUpsert(t.id, { state: 'error', paused: false, sub: fa ? 'توسط کاربر لغو شد' : 'Canceled by user' });
+    }
+  });
+  await Promise.all(Array.from(activeSids).map(sid => mcControlServerLiveJob(sid, 'cancel')));
+  applyM4UpdBinsLang();
+  renderM4UpdBinsUI();
+  if (typeof mcRenderActivityCenter === 'function') mcRenderActivityCenter();
 }
 
 function m4PaintBinProgressDOM(id) {
@@ -45978,8 +46074,7 @@ function closeM4UpdateBinariesModal() {
 }
 
 function stopM4UpdateBinaries() {
-  _m4UpdBinsStop = true;
-  renderM4UpdBinsUI();
+  mcCancelAllRunningTasks();
 }
 
 function retryM4FailedBinaries() {
@@ -46028,7 +46123,7 @@ async function m4RunOneServerBgUpdate(s, rowRef, modeAction, singleEngine) {
             ? (fa ? `آپدیت ${diffEngines.join('، ')} روی ${s.name}` : `Update ${diffEngines.join(', ')}: ${s.name}`)
             : (fa ? `نصب/آپدیت هسته‌های ${s.name}` : `Update Cores: ${s.name}`)));
   if (typeof mcTaskUpsert === 'function') {
-    mcTaskUpsert(_actTaskId, { kind: 'install', title: _actTitle, sub: M4_BIN_JOBS[sid].stage, pct: 5, state: 'running' });
+    mcTaskUpsert(_actTaskId, { kind: 'install', serverId: +s.id, title: _actTitle, sub: M4_BIN_JOBS[sid].stage, pct: 5, state: 'running', paused: false });
   }
   if (rowRef) { rowRef.state = 'run'; rowRef.subPct = 0.05; }
   if (typeof renderServers === 'function') renderServers();
@@ -46064,6 +46159,8 @@ async function m4RunOneServerBgUpdate(s, rowRef, modeAction, singleEngine) {
         const pct = Math.max(0, Math.min(100, parseInt(j.percent || 0, 10) || 0));
         M4_BIN_JOBS[sid] = {
           running: !!j.running,
+          paused: !!j.paused,
+          canceled: !!j.canceled,
           isFresh: (j.action === 'fresh' || runAction === 'fresh'),
           action: j.action || runAction,
           pct,
@@ -46082,9 +46179,11 @@ async function m4RunOneServerBgUpdate(s, rowRef, modeAction, singleEngine) {
         if (typeof mcTaskUpsert === 'function') {
           mcTaskUpsert(_actTaskId, {
             kind: 'install',
+            serverId: +s.id,
             title: _actTitle,
             sub: M4_BIN_JOBS[sid].stage || '',
             pct,
+            paused: !!j.paused,
             state: j.running ? 'running' : (j.ok ? 'done' : 'error')
           });
         }
@@ -46095,14 +46194,19 @@ async function m4RunOneServerBgUpdate(s, rowRef, modeAction, singleEngine) {
 
       if (startRes.job) applyLive(startRes.job);
 
-      const maxPolls = 260; // up to ~3.5 minutes
+      const maxPolls = 600; // supports paused waits cleanly
       for (let i = 0; i < maxPolls; i++) {
-        await new Promise(res => setTimeout(res, 450));
+        if (M4_BIN_JOBS[sid] && M4_BIN_JOBS[sid].canceled) {
+          ok = false;
+          errMsg = fa ? 'توسط کاربر لغو شد' : 'Canceled by user';
+          break;
+        }
+        await new Promise(res => setTimeout(res, 480));
         const stRes = await api('api/servers/' + s.id + '/setup/live').catch(() => null);
         if (!stRes || !stRes.ok || !stRes.job) continue;
         const j = stRes.job;
         applyLive(j);
-        if (j.done || !j.running) {
+        if (j.done || !j.running || j.canceled) {
           ok = !!j.ok;
           errMsg = j.error || '';
           if (j.bin_status && j.bin_status.checked && typeof M4_BIN_STATUS !== 'undefined') {
@@ -46144,13 +46248,18 @@ async function runM4UpdateBinariesBatch(targetServers, modeAction) {
   const batchMode = modeAction || 'update';
   _m4UpdBinsRunning = true;
   _m4UpdBinsStop = false;
+  _m4UpdBinsPaused = false;
   _m4UpdBinsRows = targetServers.map(srv => ({ srv, state: 'wait', subPct: 0, msg: '' }));
+  applyM4UpdBinsLang();
   renderM4UpdBinsUI();
 
   let nextIdx = 0;
   const concurrency = Math.min(3, _m4UpdBinsRows.length);
   const worker = async () => {
     while (true) {
+      while (_m4UpdBinsPaused && !_m4UpdBinsStop) {
+        await new Promise(res => setTimeout(res, 400));
+      }
       if (_m4UpdBinsStop) return;
       const myIdx = nextIdx++;
       if (myIdx >= _m4UpdBinsRows.length) return;
@@ -48639,12 +48748,29 @@ function mcRenderActivityCenter() {
 
   let html = '';
   if (running.length) {
-    html += `<div class="mc-ac-sec-lbl"><span>${fa ? 'عملیات در حال اجرا' : 'Active Tasks'} (${running.length})</span></div>`;
-    html += running.map(t => `<div class="mc-ac-item is-running">
-      <div class="mc-ac-item-top"><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${mcTaskIcon(t.kind, t.state)} ${esc(t.title)}</span><span class="mono" style="color:var(--accent);">${t.pct}%</span></div>
-      ${t.sub ? `<div class="mc-ac-item-sub"><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc(t.sub)}</span></div>` : ''}
-      <div class="mc-tt-track" style="margin-top:4px;"><div class="mc-tt-fill" style="width:${t.pct}%;"></div></div>
-    </div>`).join('');
+    const anyPaused = running.some(t => t.paused) || _m4UpdBinsPaused;
+    html += `<div class="mc-ac-sec-lbl" style="display:flex;align-items:center;justify-content:space-between;gap:6px;">
+      <span>${fa ? 'عملیات در حال اجرا' : 'Active Tasks'} (${running.length})</span>
+      <span style="display:inline-flex;gap:4px;">
+        <button type="button" class="btn btn-warn btn-sm" style="padding:2px 7px;font-size:.66rem;line-height:1.2;" onclick="event.stopPropagation(); togglePauseM4UpdateBinaries()">${anyPaused ? (fa ? '▶ ادامه همه' : '▶ Resume All') : (fa ? '⏸ توقف موقت' : '⏸ Pause All')}</button>
+        <button type="button" class="btn btn-danger btn-sm" style="padding:2px 7px;font-size:.66rem;line-height:1.2;" onclick="event.stopPropagation(); mcCancelAllRunningTasks()">${fa ? '✕ لغو همه' : '✕ Cancel All'}</button>
+      </span>
+    </div>`;
+    html += running.map(t => {
+      const sid = t.serverId || (String(t.id || '').startsWith('bin_') ? parseInt(String(t.id).slice(4), 10) : 0);
+      const isP = !!t.paused;
+      const ctrlHtml = sid > 0
+        ? `<span style="display:inline-flex;gap:4px;flex-shrink:0;margin-inline-start:6px;">
+            <button type="button" class="btn btn-warn btn-sm" style="padding:1px 6px;font-size:.65rem;line-height:1.25;" title="${isP ? (fa ? 'ادامه' : 'Resume') : (fa ? 'توقف موقت' : 'Pause')}" onclick="event.stopPropagation(); mcControlServerLiveJob(${sid}, '${isP ? 'resume' : 'pause'}')">${isP ? '▶' : '⏸'}</button>
+            <button type="button" class="btn btn-danger btn-sm" style="padding:1px 6px;font-size:.65rem;line-height:1.25;" title="${fa ? 'لغو عملیات' : 'Cancel'}" onclick="event.stopPropagation(); mcControlServerLiveJob(${sid}, 'cancel')">✕</button>
+          </span>`
+        : `<button type="button" class="btn btn-danger btn-sm" style="padding:1px 6px;font-size:.65rem;line-height:1.25;flex-shrink:0;margin-inline-start:6px;" title="${fa ? 'لغو' : 'Cancel'}" onclick="event.stopPropagation(); mcTaskUpsert('${esc(t.id)}',{state:'error',sub:'${fa ? 'توسط کاربر لغو شد' : 'Canceled by user'}'})">✕</button>`;
+      return `<div class="mc-ac-item is-running" style="${isP ? 'border-color:rgba(245,158,11,.55);' : ''}">
+        <div class="mc-ac-item-top" style="gap:4px;"><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1;">${mcTaskIcon(t.kind, t.state)} ${esc(t.title)}</span><span class="mono" style="color:${isP ? '#f59e0b' : 'var(--accent)'};flex-shrink:0;">${isP ? (fa ? 'موقت' : 'PAUSED') : (t.pct + '%')}</span>${ctrlHtml}</div>
+        ${t.sub ? `<div class="mc-ac-item-sub"><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc(t.sub)}</span></div>` : ''}
+        <div class="mc-tt-track" style="margin-top:4px;"><div class="mc-tt-fill" style="width:${t.pct}%;${isP ? 'background:#f59e0b;' : ''}"></div></div>
+      </div>`;
+    }).join('');
   }
   if (doneTasks.length) {
     html += `<div class="mc-ac-sec-lbl"><span>${fa ? 'عملیات اخیر' : 'Recent Tasks'} (${doneTasks.length})</span></div>`;

@@ -1,3 +1,21 @@
+## v1.1.3 (Stable)
+
+### Full Test Subsystem Overhaul (`internal/api/tunnels.go`, `smart_tunnel.go`, `msmart.go`, `web/*`)
+- **Test UI Protocol Tester Fixed (`web/test-net.js`):** Normalized `mpulse_direct` / `mpulse_rev` / `mpulse_mux` to `mpulse` (fixing `400 unsupported engine` errors), enabled **Test Protocol** for both New Tunnel (`msmart-test`) and Edit Tunnel (`test-protocol`) modals, and added stale-run guards.
+- **Edit Tunnel Protocol Test Hardening (`internal/api/tunnels.go`):** Normalized UI engine categories on backend, extended ephemeral UDP/TCP sink TTL from `25s`/`30s` to `65s` (eliminating Phase 2 Speed `N/A` dropouts), balanced `127.0.0.1` / `::1` ping probe timeout budgets so both hosts are always tried, parallelized kernel MPulse (`pulse-l3` / `pulse-mesh`) deploy, and surfaced live MPulse v1.5.1 `/stats` `last_error` + `journalctl` diagnostics on failure.
+- **MSmart Single Test, Smart Tunnel & Benchmark Lab (`internal/api/smart_tunnel.go`, `internal/api/msmart.go`, `web/index.html`, `web/simple.html`):**
+  - Tightened `smartPingOnlyTcpPy` (`4 × 1.3s ≤ 11.6s`) so hanging ports always report `WORK_ERR` cleanly inside the 16s SSH timeout; moved teardown to async goroutine to eliminate `Network error (Failed to fetch)`.
+  - Isolated MSmart Benchmark firewall lock (`/run/mc-pt-ipt.lock`, `flock -w 3`), removed blocking `systemctl daemon-reload` from ephemeral teardown, applied fast ephemeral deploy optimizations, parallelized kernel MPulse deploy, and extracted MPulse `/stats` `last_error` across Smart Tunnel & Benchmark failures.
+  - Removed duplicate `pulse-l3` / `pulse-mesh` checkboxes in `#ms-cands`, fixed `paqet:kcp`, removed legacy `fec-raw` checks, synced Mobile Web App selected-candidate counter on init, and added `MTLS Direct` to manual Smart Tunnel picks.
+
+### Control Center Pause / Resume / Cancel & Clean Install All Servers
+- **Clean Install All Servers (`web/index.html`, `web/simple.html`, `internal/api/setup.go`):** One-click clean reinstall of all managed engines across all servers while preserving & restarting active tunnels.
+- **Control Center Live Pause / Resume & Cancel (`internal/api/api.go`, `internal/api/setup.go`, `web/index.html`, `web/simple.html`):** Added `POST /api/servers/{id}/setup/live/control` (`pause`, `resume`, `cancel`) with per-server and global controls in Desktop Activity Center, Batch Modal, and Mobile Web App Setup Modal.
+- **MPulse Guaranteed Delivery (`internal/api/setup.go`, `.github/workflows/bundle.yml`):** Fixed `wget` 300s hang (`--tries=1`), added `ensureMPulseCachedOnMaster()` + `pushSingleBinaryDirect()` over SSH/Peer (`amd64` + `arm64`), and preserved `bundle-latest` MPulse binaries on mirror hiccups.
+
+### Multi-Tenant SaaS Isolation, Outbound & Stability Hardening
+- Preserved all custom Handler-scoped job isolation (`srvSpeedJobs`, `protoTestSess`, `smartJob`, `msmartSingleSess`, `certJobCur`), SaaS admin/quota hardening, `outboundApplyMu` serialization across Save/Stop/Reinstall/Uninstall, TLS keypair restore validation, `mpulse.json` + `yaml` adoption, manual IPv6 persistence, and `mcontrol-pwa-v353` cache refresh.
+
 ## v1.1.2 (Stable)
 
 ### Streamlined Engine Lineup & MPulse v1.5.0 Integration

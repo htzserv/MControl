@@ -11,7 +11,7 @@
   </a>
 </p>
 
-<h1>MControl (v1.1.2)</h1>
+<h1>MControl (v1.1.3)</h1>
 
 <p>
   <b>Unified Multi-Server, Multi-Engine Tunnel, Cloud DNS, SSL &amp; Uptime Control Plane<br/>

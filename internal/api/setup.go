@@ -1119,7 +1119,7 @@ _mp_fetch() {
     curl -kfsSL --connect-timeout 8 --max-time 45 -H 'Cache-Control: no-cache' "$u" -o "$out" 2>/dev/null && return 0
   fi
   if command -v wget >/dev/null 2>&1; then
-    wget -q --timeout=15 --no-check-certificate -O "$out" "$u" 2>/dev/null && return 0
+    wget -q --tries=1 --timeout=12 --no-check-certificate -O "$out" "$u" 2>/dev/null && return 0
   fi
   return 1
 }
@@ -1389,8 +1389,18 @@ echo "✔ Peer Agent uninstall queued (server switched to SSH mode)."
 	log.Printf("setup action=%s engine=%s source=%s on server %d by %s", req.Action, req.Engine, req.Source, id, r.Header.Get("X-MC-User"))
 	res := h.runOnServer(srv, cmd, 120*time.Second)
 	if res.Err != nil && canAutoMasterFallback && req.Source != "master" {
-		log.Printf("setup primary source=%s failed on server %d (%v) — falling back immediately to Master Cache", req.Source, id, res.Err)
-		if cerr := h.ensureCachedFileEx(req.Action == "fresh", "bundle/"+archBundleFile, bundleGH, bundleIR); cerr == nil {
+		log.Printf("setup primary source=%s failed on server %d (%v) — falling back immediately to Master Cache / Direct Push", req.Source, id, res.Err)
+		if req.Action == "engine" && strings.EqualFold(strings.TrimSpace(req.Engine), "mpulse") {
+			if localMP, merr := h.ensureMPulseCachedOnMaster(srvArch); merr == nil {
+				if perr := h.pushSingleBinaryDirect(srv, localMP, "/usr/local/bin/mpulse"); perr == nil {
+					vr := h.runOnServer(srv, "/usr/local/bin/mpulse --version 2>&1 || true", 8*time.Second)
+					res = sshclient.Result{Output: res.Output + "\n--- Direct Push from Master (SSH/Peer) ---\n" + vr.Output + "\nmpulse installed cleanly (" + srvArch + ")."}
+					req.Source = "master-push"
+				} else {
+					res = sshclient.Result{Output: res.Output + "\n--- Direct Push Failed: " + perr.Error(), Err: perr}
+				}
+			}
+		} else if cerr := h.ensureCachedFileEx(req.Action == "fresh", "bundle/"+archBundleFile, bundleGH, bundleIR); cerr == nil {
 			masterURL := h.masterDistBaseURL(h.createDistToken()) + "/bundle/" + archBundleFile
 			var fbCmd string
 			if req.Action == "fresh" || req.Action == "all" || req.Action == "bundle" {
@@ -2049,6 +2059,8 @@ type ServerLiveSetupJob struct {
 	ServerID       int64                       `json:"server_id"`
 	Action         string                      `json:"action"` // bundle | fresh | engine
 	Running        bool                        `json:"running"`
+	Paused         bool                        `json:"paused,omitempty"`
+	Canceled       bool                        `json:"canceled,omitempty"`
 	Done           bool                        `json:"done"`
 	OK             bool                        `json:"ok"`
 	Percent        int                         `json:"percent"`
@@ -2139,7 +2151,62 @@ func (h *Handler) handleServerSetupLiveStatus(w http.ResponseWriter, r *http.Req
 		writeJSON(w, http.StatusOK, map[string]any{"ok": true, "running": false, "job": nil})
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "running": job.Running, "job": job})
+	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "running": job.Running, "paused": job.Paused, "canceled": job.Canceled, "job": job})
+}
+
+// handleServerSetupLiveControl pauses, resumes, or cancels a running live setup job on a server.
+func (h *Handler) handleServerSetupLiveControl(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(w, r)
+	if !ok {
+		return
+	}
+	var req struct {
+		Action string `json:"action"` // pause | resume | cancel
+	}
+	if !readJSON(w, r, &req) {
+		return
+	}
+	act := strings.ToLower(strings.TrimSpace(req.Action))
+	if act != "pause" && act != "resume" && act != "cancel" {
+		fail(w, http.StatusBadRequest, "action must be pause, resume, or cancel")
+		return
+	}
+	h.liveSetupMu.Lock()
+	job := h.liveSetupJobs[id]
+	if job == nil {
+		h.liveSetupMu.Unlock()
+		writeJSON(w, http.StatusOK, map[string]any{"ok": true, "running": false, "job": nil})
+		return
+	}
+	switch act {
+	case "pause":
+		if job.Running && !job.Done {
+			job.Paused = true
+			job.Stage = "Paused — click Resume to continue"
+			job.StageFa = "متوقف موقت — برای ادامه روی ادامه بزنید"
+			job.UpdatedAt = time.Now().Unix()
+		}
+	case "resume":
+		if job.Running && !job.Done {
+			job.Paused = false
+			job.Stage = "Resuming installation..."
+			job.StageFa = "در حال ادامه نصب..."
+			job.UpdatedAt = time.Now().Unix()
+		}
+	case "cancel":
+		job.Canceled = true
+		job.Paused = false
+		job.Running = false
+		job.Done = true
+		job.OK = false
+		job.Error = "Canceled by user"
+		job.Stage = "Canceled by user"
+		job.StageFa = "توسط کاربر لغو شد"
+		job.UpdatedAt = time.Now().Unix()
+	}
+	snap := cloneLiveSetupJob(job)
+	h.liveSetupMu.Unlock()
+	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "running": snap.Running, "paused": snap.Paused, "canceled": snap.Canceled, "job": snap})
 }
 
 func (h *Handler) handleServerSetupLiveStart(w http.ResponseWriter, r *http.Request) {
@@ -2285,9 +2352,27 @@ func (h *Handler) handleServerSetupLiveStart(w http.ResponseWriter, r *http.Requ
 func (h *Handler) executeServerLiveSetupJob(srv *db.Server, job *ServerLiveSetupJob, specs []liveEngineSpec, action, reqSource string, restartTuns bool) {
 	updateJob := func(fn func(j *ServerLiveSetupJob)) {
 		h.liveSetupMu.Lock()
-		fn(job)
-		job.UpdatedAt = time.Now().Unix()
+		if !job.Canceled {
+			fn(job)
+			job.UpdatedAt = time.Now().Unix()
+		}
 		h.liveSetupMu.Unlock()
+	}
+	// checkPausedOrCanceled blocks while Paused and returns true if Canceled.
+	checkPausedOrCanceled := func() bool {
+		for {
+			h.liveSetupMu.Lock()
+			canceled := job.Canceled
+			paused := job.Paused
+			h.liveSetupMu.Unlock()
+			if canceled {
+				return true
+			}
+			if !paused {
+				return false
+			}
+			time.Sleep(350 * time.Millisecond)
+		}
 	}
 
 	srvArch := h.detectServerArch(srv)
@@ -2469,14 +2554,18 @@ curl -kfsSL --connect-timeout 8 --max-time 60 %[2]s -o "%[1]s/bundle.tar.gz" && 
 		j.SourceUsed = usedSrc
 	})
 
-	// Step 2 (Fresh Install only): Wipe all old binaries cleanly while keeping all tunnels
+	if checkPausedOrCanceled() {
+		return
+	}
+
+	// Step 2 (Fresh Install / Clean Install): Wipe previous managed engine binaries cleanly while keeping all tunnels
 	if action == "fresh" {
 		updateJob(func(j *ServerLiveSetupJob) {
 			j.Percent = 21
-			j.Stage = "Fresh Install: removing old engine binaries (tunnels kept)..."
-			j.StageFa = "فرش اینستال: حذف موتورهای قدیمی (تانل‌ها حفظ می‌شوند)..."
+			j.Stage = "Clean Install: removing all previous engine binaries (tunnels kept)..."
+			j.StageFa = "کلین اینستال: حذف کامل موتورهای قبلی (تانل‌ها حفظ می‌شوند)..."
 		})
-		wipeCmd := fmt.Sprintf(`for b in bh backhaul rathole paqet realm gost mpulse xray; do
+		wipeCmd := fmt.Sprintf(`for b in bh backhaul rathole paqet mpulse xray wattun wattun-wprobe eztunnel; do
   rm -f "/usr/local/bin/$b" 2>/dev/null || true
   if [ -f "%s/bin/$b" ] && [ -f "/usr/bin/$b" ]; then
     rm -f "/usr/bin/$b" 2>/dev/null || true
@@ -2502,6 +2591,9 @@ hash -r 2>/dev/null || true`, stageDir)
 	okCnt, failCnt := 0, 0
 	updatedEngines := map[string]bool{}
 	for i, sp := range specs {
+		if checkPausedOrCanceled() {
+			return
+		}
 		// Transition from Stage 1 (Tunnel Engines) to Stage 2 (Prerequisites): enable kernel modules immediately so tunnels are ready!
 		if twoStage && !kernelDoneEarly && !isStage1TunnelEngine(sp.Key) {
 			kernelDoneEarly = true
@@ -2578,7 +2670,7 @@ fi`, sshclient.ShQuote(secU))
 				fallbackSingle = fmt.Sprintf(`
 MP_LIVE_TMP="${SRC}.live"
 for _mpu in %s %s; do
-  if (curl -fsSL --connect-timeout 8 --max-time 45 -H 'Cache-Control: no-cache' "$_mpu" -o "$MP_LIVE_TMP" 2>/dev/null || curl -kfsSL --connect-timeout 8 --max-time 45 -H 'Cache-Control: no-cache' "$_mpu" -o "$MP_LIVE_TMP" 2>/dev/null || wget -q --timeout=15 --no-check-certificate -O "$MP_LIVE_TMP" "$_mpu" 2>/dev/null) && mc_elf_arch_ok "$MP_LIVE_TMP"; then
+  if (curl -fsSL --connect-timeout 6 --max-time 30 -H 'Cache-Control: no-cache' "$_mpu" -o "$MP_LIVE_TMP" 2>/dev/null || curl -kfsSL --connect-timeout 6 --max-time 30 -H 'Cache-Control: no-cache' "$_mpu" -o "$MP_LIVE_TMP" 2>/dev/null || wget -q --tries=1 --timeout=10 --no-check-certificate -O "$MP_LIVE_TMP" "$_mpu" 2>/dev/null) && mc_elf_arch_ok "$MP_LIVE_TMP"; then
     mv -f "$MP_LIVE_TMP" "$SRC"
     break
   fi
@@ -2818,6 +2910,26 @@ fi
 				engErr = strings.TrimSpace(strings.TrimPrefix(ln, "MC_ENG_FAIL|"))
 			}
 		}
+		// Guaranteed fallback for MPulse: if mirror/GitHub/bundle failed on target server, push binary directly from Master over SSH/Peer!
+		if !engOK && sp.Bin == "mpulse" && !checkPausedOrCanceled() {
+			updateJob(func(j *ServerLiveSetupJob) {
+				j.Stage = "Pushing MPulse directly from Master over SSH/Peer..."
+				j.StageFa = "انتقال مستقیم MPulse از سرور مستر..."
+			})
+			if localMP, merr := h.ensureMPulseCachedOnMaster(srvArch); merr == nil {
+				if perr := h.pushSingleBinaryDirect(srv, localMP, "/usr/local/bin/mpulse"); perr == nil {
+					vr := h.runOnServer(srv, `timeout 2 /usr/local/bin/mpulse --version 2>&1 | head -n 1 | grep -oE 'v?[0-9]+\.[0-9]+(\.[0-9]+)?' | head -n 1`, 8*time.Second)
+					engOK = true
+					engVer = strings.TrimSpace(vr.Output)
+					if engVer == "" {
+						engVer = "OK"
+					}
+					engErr = ""
+				} else {
+					engErr = "direct push failed: " + perr.Error()
+				}
+			}
+		}
 		if !engOK && engErr == "" {
 			if oneRes.Err != nil {
 				engErr = oneRes.Err.Error()
@@ -2858,6 +2970,10 @@ fi
 			j.StageFa = "تنظیم ماژول‌های کرنل..."
 		})
 		_ = h.runOnServer(srv, kernelModulesCmd+"\nsysctl -w net.ipv6.bindv6only=0 >/dev/null 2>&1 || true", 20*time.Second)
+	}
+
+	if checkPausedOrCanceled() {
+		return
 	}
 
 	// Step 5: Restart active tunnels if needed (surgical for differential "update" — never interrupt unrelated tunnels!)
@@ -2990,6 +3106,72 @@ func (h *Handler) pushCachedBundleDirect(srv *db.Server, localBundlePath, stageD
 	extCmd := fmt.Sprintf(`tar -tzf %[1]s >/dev/null 2>&1 && tar -xzf %[1]s -C %[2]s && [ -d "%[2]s/bin" ]`, sshclient.ShQuote(dest), stageDir)
 	if res := h.runOnServer(srv, extCmd, 45*time.Second); res.Err != nil {
 		return fmt.Errorf("extract pushed bundle: %w", res.Err)
+	}
+	return nil
+}
+
+// ensureMPulseCachedOnMaster caches the latest MPulse binary for arch (amd64/arm64) on Master
+// from ParsPack mirror and GitHub bundle-latest (via Master Outbound proxy if enabled).
+func (h *Handler) ensureMPulseCachedOnMaster(arch string) (string, error) {
+	a := normalizeLinuxArch(arch)
+	rel := "engines/mpulse-" + a
+	full := filepath.Join(h.cacheDir(), filepath.FromSlash(rel))
+	st := h.store.GetSettings()
+	irBase := strings.TrimRight(strings.TrimSpace(st.IranMirrorURL), "/")
+	mpMirror := defaultMPulseMirrorBase + "/mpulse-linux-" + a
+	if irBase != "" {
+		mpMirror = irBase + "/mpulse/mpulse-linux-" + a
+	}
+	mpGH := "https://github.com/htzserv/MControl/releases/download/bundle-latest/mpulse-linux-" + a
+	force := true
+	if fi, err := os.Stat(full); err == nil && !fi.IsDir() && fi.Size() > 100000 && time.Since(fi.ModTime()) < 20*time.Minute {
+		force = false
+	}
+	if err := h.ensureCachedFileEx(force, rel, mpGH, mpMirror); err != nil {
+		if fi, serr := os.Stat(full); serr == nil && !fi.IsDir() && fi.Size() > 100000 {
+			return full, nil
+		}
+		return "", err
+	}
+	return full, nil
+}
+
+// pushSingleBinaryDirect transfers a single ELF binary from Master directly to remotePath over SSH/Peer Agent
+// in 42KB base64 chunks with ELF arch verification and atomic mv install.
+func (h *Handler) pushSingleBinaryDirect(srv *db.Server, localPath, remotePath string) error {
+	data, err := os.ReadFile(localPath)
+	if err != nil {
+		return fmt.Errorf("read local binary: %w", err)
+	}
+	if len(data) < 65536 || data[0] != 0x7f || data[1] != 'E' || data[2] != 'L' || data[3] != 'F' {
+		return fmt.Errorf("local cached binary is not a valid ELF executable")
+	}
+	tmpDest := remotePath + ".mcpush"
+	if r0 := h.runOnServer(srv, fmt.Sprintf("mkdir -p /usr/local/bin && rm -f %s && : > %s", sshclient.ShQuote(tmpDest), sshclient.ShQuote(tmpDest)), 12*time.Second); r0.Err != nil {
+		return fmt.Errorf("prepare remote binary: %w", r0.Err)
+	}
+	const chunkRaw = 42 * 1024
+	for off := 0; off < len(data); off += chunkRaw {
+		end := off + chunkRaw
+		if end > len(data) {
+			end = len(data)
+		}
+		b64 := base64.StdEncoding.EncodeToString(data[off:end])
+		cmd := fmt.Sprintf("base64 -d << 'MC_BIN_EOF' >> %s\n%s\nMC_BIN_EOF", sshclient.ShQuote(tmpDest), b64)
+		if res := h.runOnServer(srv, cmd, 25*time.Second); res.Err != nil {
+			_ = h.runOnServer(srv, "rm -f "+sshclient.ShQuote(tmpDest), 6*time.Second)
+			return fmt.Errorf("direct binary push failed: %w", res.Err)
+		}
+	}
+	finCmd := mcArchSelfHealSh + fmt.Sprintf(`if mc_elf_arch_ok %[1]s; then
+  chmod 755 %[1]s && mv -f %[1]s %[2]s && hash -r 2>/dev/null || true
+else
+  rm -f %[1]s
+  echo "binary CPU arch mismatch" >&2
+  exit 1
+fi`, sshclient.ShQuote(tmpDest), sshclient.ShQuote(remotePath))
+	if res := h.runOnServer(srv, finCmd, 15*time.Second); res.Err != nil {
+		return fmt.Errorf("install pushed binary: %w (%s)", res.Err, strings.TrimSpace(res.Output))
 	}
 	return nil
 }

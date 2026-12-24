@@ -2291,7 +2291,8 @@ function openTunnelModal(id = 0, mode = 'manual') {
         </div>
       </details>
 
-      ${tu ? `<label class="tx-check-row" style="margin-top:10px;"><span>${isFa() ? 'تغییر امن ۶۰ ثانیه‌ای (Commit-Confirmed)' : 'Safe 60s Commit-Confirmed Rollback'}</span><input type="checkbox" id="tm-cc"></label><div id="tm-proto-test-box" class="tx-prog-inline"></div>` : ''}`}
+      ${tu ? `<label class="tx-check-row" style="margin-top:10px;"><span>${isFa() ? 'تغییر امن ۶۰ ثانیه‌ای (Commit-Confirmed)' : 'Safe 60s Commit-Confirmed Rollback'}</span><input type="checkbox" id="tm-cc"></label>` : ''}
+      <div id="tm-proto-test-box" class="tx-prog-inline"></div>`}
   `;
 
   const foot = mode === 'smart'
@@ -2299,7 +2300,7 @@ function openTunnelModal(id = 0, mode = 'manual') {
        <button type="button" class="tx-btn sm" onclick="closeModal()">${esc(t('cancel'))}</button>
        <button type="button" class="tx-btn sm pri" id="tm-smt-go" onclick="startSmartDeploy()">✦ ${isFa() ? 'شروع بنچمارک و ساخت' : 'Start Smart Tunnel'}</button>`
     : `<button type="button" class="tx-btn sm" onclick="closeModal()">${esc(t('cancel'))}</button>
-       ${tu ? `<button type="button" class="tx-btn sm ok" id="tm-proto-test-btn" onclick="testProtocolInModal(${tu.id})">⚡ ${isFa() ? 'تست پروتکل' : 'Test Protocol'}</button>` : ''}
+       <button type="button" class="tx-btn sm ok" id="tm-proto-test-btn" onclick="testProtocolInModal(${tu ? tu.id : 0})">⚡ ${isFa() ? 'تست پروتکل' : 'Test Protocol'}</button>
        <button type="button" class="tx-btn sm pri" id="tm-deploy-btn" onclick="submitTunnelModal(${id || 0}, '${mode}')">${tu ? (isFa() ? 'ذخیره و اعمال' : 'Save & Redeploy') : (isFa() ? 'ساخت و اجرا' : 'Deploy Tunnel')}</button>`;
 
   openModal(tu ? (isFa() ? 'ویرایش تانل' : 'Edit Tunnel') : (isFa() ? 'ساخت تانل' : 'Create Tunnel'), body, foot, 'lg');
@@ -2822,20 +2823,24 @@ async function refreshBenchmarkLab(loadHistory = true) {
   }
 }
 
+let _txProtoTestRunId = 0;
 async function testProtocolInModal(id) {
-  if (!id) return;
-  const eng = $('tm-eng')?.value || 'backhaul';
-  const tr = $('tm-tr')?.value || 'tcp';
+  const rawEng = $('tm-eng')?.value || 'backhaul';
+  const eng = (rawEng === 'mpulse_direct' || rawEng === 'mpulse_rev' || rawEng === 'mpulse_mux')
+    ? 'mpulse'
+    : (rawEng === 'backhaul_mux' ? 'backhaul' : rawEng);
+  const tr = $('tm-tr')?.value || (eng === 'mpulse' ? 'pulse-reality' : 'tcp');
   const ipm = $('tm-ipm')?.value || 'v4';
   const irId = parseInt($('tm-ir')?.value || '0', 10);
   const frId = parseInt($('tm-fr')?.value || '0', 10);
-  if (irId > 0 && irId === frId) {
-    toast(isFa() ? 'سرور ورودی و خروجی نمی‌توانند یکسان باشند' : 'Entry & Exit servers must differ', 'bad');
+  if (!irId || !frId || irId === frId) {
+    toast(isFa() ? 'دو سرور مجزای ورودی و خروجی انتخاب کنید' : 'Select two distinct Entry & Exit servers', 'bad');
     return;
   }
   const box = $('tm-proto-test-box');
   const btn = $('tm-proto-test-btn');
   if (!box) return;
+  const myRun = ++_txProtoTestRunId;
   if (btn) btn.disabled = true;
   const pLbl = `${eng.toUpperCase()}:${tr.toUpperCase()} (${ipm.toUpperCase()})`;
   box.innerHTML = renderTxProgBox('tp-prog', isFa() ? `مرحله ۱/۲: تست پینگ ${pLbl}...` : `Stage 1/2: Testing ping (${pLbl})...`) + '<div id="tp-res-grid"></div>';
@@ -2849,19 +2854,29 @@ async function testProtocolInModal(id) {
   ], 260);
 
   try {
-    const p1 = await api('api/tunnels/' + id + '/test-protocol', 'POST', {
+    const useSingleEp = !id;
+    const ep = useSingleEp ? 'api/tunnels/msmart-test' : ('api/tunnels/' + id + '/test-protocol');
+    const p1 = await api(ep, 'POST', useSingleEp ? {
+      phase: 'ping', engine: eng, transport: tr, ip_mode: ipm,
+      iran_server_id: irId, foreign_server_id: frId,
+      tunnel_port: parseInt($('tm-tport')?.value || '0', 10) || 0
+    } : {
       phase: 'ping', engine: eng, transport: tr, ip_mode: ipm,
       iran_server_id: irId, foreign_server_id: frId,
       iran_ip_override: $('tm-irovr')?.value.trim() || '',
       foreign_ip_override: $('tm-frovr')?.value.trim() || ''
-    }, 45000);
+    }, 65000);
+    if (myRun !== _txProtoTestRunId) { prog.cancel(); return; }
 
-    if (!p1 || !p1.ok) {
+    const p1Ok = useSingleEp ? !!(p1 && p1.ok && p1.passed) : !!(p1 && p1.ok);
+    if (!p1Ok) {
       await prog.finish(false, isFa() ? `✖ پینگ ناموفق: ${(p1 && p1.error) || 'اتصال برقرار نشد'}` : `✖ Ping failed: ${(p1 && p1.error) || 'Unreachable'}`);
       return;
     }
 
-    const pingMs = p1.ping_ms || 'OK';
+    const pingMs = (p1.ping_ms !== undefined && p1.ping_ms !== null && p1.ping_ms !== '')
+      ? (typeof p1.ping_ms === 'number' ? (p1.ping_ms + ' ms') : String(p1.ping_ms))
+      : 'OK';
     prog.cancel();
     const prog2 = startTxProgress('tp-prog', isFa() ? [
       [0,  `مرحله ۲/۲: پینگ OK (${pingMs}) — در حال تست سرعت داخل تانل...`],
@@ -2874,8 +2889,17 @@ async function testProtocolInModal(id) {
     let spdLbl = '—', spdVal = 0;
     if (p1.session_id) {
       try {
-        const p2 = await api('api/tunnels/' + id + '/test-protocol', 'POST', { phase: 'speed', session_id: p1.session_id }, 55000);
-        if (p2) { spdLbl = p2.speed_mbps || '—'; spdVal = Number(p2.speed_val || 0); }
+        const p2 = await api(ep, 'POST', { phase: 'speed', session_id: p1.session_id }, 65000);
+        if (myRun !== _txProtoTestRunId) { prog2.cancel(); return; }
+        if (p2) {
+          if (useSingleEp) {
+            spdVal = Number(p2.mbps || 0);
+            spdLbl = spdVal > 0 ? (spdVal.toFixed(1) + ' Mbps') : '—';
+          } else {
+            spdLbl = p2.speed_mbps || '—';
+            spdVal = Number(p2.speed_val || 0);
+          }
+        }
       } catch (e) {}
     }
     await prog2.finish(true, isFa() ? `✔ تست ${pLbl} موفق بود` : `✔ ${pLbl} passed`);
@@ -2889,7 +2913,7 @@ async function testProtocolInModal(id) {
     }
     toast(isFa() ? `✔ تست ${pLbl} موفق — پینگ: ${pingMs}${spdVal > 0 ? ' · سرعت: ' + spdLbl : ''}` : `✔ ${pLbl} OK — Ping: ${pingMs}`, 'ok');
   } finally {
-    if (btn) btn.disabled = false;
+    if (myRun === _txProtoTestRunId && btn) btn.disabled = false;
   }
 }
 
