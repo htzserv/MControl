@@ -1,3 +1,14 @@
+## v1.1.3.6 (Apple Liquid Glass & 6-Style Expandable Theme Studio)
+
+### Modern Apple Liquid Glass & Balanced Minimal Navbar (`web/index.html`)
+- **Rebuilt Apple Glass (`data-te-style="glass"`):** Replaced 2020-era loud dual-accent background blobs with a clean neutral studio canvas (`#0d0f14` dark / `#f4f5f8` light), optical frosted glass surfaces, crisp directional 1px top specular highlight, and refined Apple vibrancy active capsules.
+- **Balanced Minimal Navigation Bar (`data-te-navmodel="minimal"`):** Lightened the overly dark outer `#chrome` tray in Dark Mode and harmonized the inner `#nav` pill across Top, Bottom, Left, and Right positions so there is no heavy double-frame contrast.
+
+### 3 New Modern Visual Styles Behind a Clean Expandable Drawer
+- **6 Full Styles (Dark + Light + AMOLED):** Added **Graphite** (Linear/Vercel carbon DevOps minimalism), **Ceramic** (Apple Bento soft studio cards), and **Obsidian** (deep monochrome NOC monitoring where real status colors pop) alongside **Apple Glass**, **Material**, and **Neon**.
+- **Clean 3+3 Expandable Picker:** Theme Studio and the Login Theme Drawer continue to display only the 3 primary styles by default, with a smooth expandable chevron button (`More Styles`) revealing the extra 3 styles on demand (auto-highlighting when one of the extra styles is active).
+- **PWA Cache:** Bumped service worker cache to `mcontrol-pwa-v360`.
+
 ## v1.1.3.5 (Release Candidate Audit Fixes)
 
 ### Backend Audit Fixes (`pro.go`, `tunnels.go`, `setup.go`)
