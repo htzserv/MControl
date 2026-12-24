@@ -18721,8 +18721,8 @@ body[data-te-v2="1"] #nav-compact-menu .ncm-inline {
   }
   body[data-te-v2="1"][data-te-navpos="left"] { --te-pl: 204px !important; --te-pr: 20px !important; --te-pt: 22px !important; --te-pb: 44px !important; }
   body[data-te-v2="1"][data-te-navpos="right"] { --te-pr: 204px !important; --te-pl: 20px !important; --te-pt: 22px !important; --te-pb: 44px !important; }
-  body[data-te-v2="1"][data-te-navtext="0"][data-te-navpos="left"] { --te-pl: 94px !important; }
-  body[data-te-v2="1"][data-te-navtext="0"][data-te-navpos="right"] { --te-pr: 94px !important; }
+  body[data-te-v2="1"][data-te-navtext="0"][data-te-navpos="left"] { --te-pl: 78px !important; }
+  body[data-te-v2="1"][data-te-navtext="0"][data-te-navpos="right"] { --te-pr: 78px !important; }
 
   body[data-te-v2="1"][data-mc-advanced2="true"]:is([data-te-navpos="left"], [data-te-navpos="right"]) #chrome > * {
     pointer-events: auto !important;
@@ -18807,22 +18807,33 @@ body[data-te-v2="1"] #nav-compact-menu .ncm-inline {
     flex-shrink: 0 !important;
   }
 
-  /* Vertical Nav Items ICON-ONLY (Show Text OFF — 46px buttons & 21px icons) */
-  body[data-te-v2="1"][data-mc-advanced2="true"][data-te-navtext="0"]:is([data-te-navpos="left"], [data-te-navpos="right"]) #chrome #nav {
-    width: fit-content !important;
-    align-items: center !important;
-    padding: 6px !important;
+  /* Vertical Nav Items ICON-ONLY (Show Text OFF — Slim 56px dock, uniform 44px width across Crown, Update, #nav capsule & Gear!) */
+  body[data-te-v2="1"][data-mc-advanced2="true"][data-te-navtext="0"]:is([data-te-navpos="left"], [data-te-navpos="right"]) #chrome {
+    width: 56px !important;
+    min-width: 56px !important;
+    max-width: 56px !important;
+    padding: 5px !important;
     gap: 6px !important;
+    border-radius: min(var(--rn), 28px) !important;
+  }
+  body[data-te-v2="1"][data-mc-advanced2="true"][data-te-navtext="0"]:is([data-te-navpos="left"], [data-te-navpos="right"]) #chrome #nav {
+    width: 44px !important;
+    min-width: 44px !important;
+    max-width: 44px !important;
+    align-items: center !important;
+    padding: 4px 0 !important;
+    gap: 4px !important;
+    border-radius: min(var(--rn), 22px) !important;
   }
   body[data-te-v2="1"][data-mc-advanced2="true"][data-te-navtext="0"]:is([data-te-navpos="left"], [data-te-navpos="right"]) #chrome #nav .nav-item .lbl {
     display: none !important;
   }
   body[data-te-v2="1"][data-mc-advanced2="true"][data-te-navtext="0"]:is([data-te-navpos="left"], [data-te-navpos="right"]) #chrome #nav .nav-item {
     position: relative !important;
-    width: 46px !important;
-    height: 46px !important;
-    min-width: 46px !important;
-    min-height: 46px !important;
+    width: 36px !important;
+    height: 36px !important;
+    min-width: 36px !important;
+    min-height: 36px !important;
     padding: 0 !important;
     gap: 0 !important;
     justify-content: center !important;
@@ -18830,8 +18841,8 @@ body[data-te-v2="1"] #nav-compact-menu .ncm-inline {
     overflow: visible !important;
   }
   body[data-te-v2="1"][data-mc-advanced2="true"][data-te-navtext="0"]:is([data-te-navpos="left"], [data-te-navpos="right"]) #chrome #nav .nav-item svg {
-    width: 21px !important;
-    height: 21px !important;
+    width: 19px !important;
+    height: 19px !important;
     flex-shrink: 0 !important;
   }
   body[data-te-v2="1"][data-mc-advanced2="true"][data-te-navtext="0"]:is([data-te-navpos="left"], [data-te-navpos="right"]) #chrome #nav .nav-badges {
@@ -18851,13 +18862,13 @@ body[data-te-v2="1"] #nav-compact-menu .ncm-inline {
     font-size: .58rem !important;
   }
 
-  /* Always-Visible Gear Circle Right Below #nav on Left/Right (48×48px!) */
+  /* Always-Visible Gear Circle Right Below #nav on Left/Right (exact 44×44px to match Crown, Update & #nav!) */
   body[data-te-v2="1"][data-mc-advanced2="true"]:is([data-te-navpos="left"], [data-te-navpos="right"]) #chrome #nav-compact-gear {
     display: inline-flex !important;
-    width: 48px !important;
-    height: 48px !important;
-    min-width: 48px !important;
-    min-height: 48px !important;
+    width: 44px !important;
+    height: 44px !important;
+    min-width: 44px !important;
+    min-height: 44px !important;
     margin: 0 !important;
     padding: 0 !important;
     border-radius: var(--rb) !important;
@@ -18866,14 +18877,14 @@ body[data-te-v2="1"] #nav-compact-menu .ncm-inline {
     box-shadow: 0 6px 18px -8px rgba(0, 0, 0, .24) !important;
   }
   body[data-te-v2="1"][data-mc-advanced2="true"]:is([data-te-navpos="left"], [data-te-navpos="right"]) #chrome #nav-compact-gear svg {
-    width: 20px !important;
-    height: 20px !important;
+    width: 19px !important;
+    height: 19px !important;
   }
 
-  /* Non-Compact Left/Right: ONLY Account Type (.lic-slot) & Update (#nav-ver-bubble) appear outside, matching 46px size & smooth hover expand! */
+  /* Non-Compact Left/Right: Account Type (.lic-slot) & Update (#nav-ver-bubble) match exact 44×44px width & height! */
   body[data-te-v2="1"][data-mc-advanced2="true"]:not([data-te-navcompact="1"]):is([data-te-navpos="left"], [data-te-navpos="right"]) #chrome > .lic-slot {
     display: inline-flex !important;
-    width: auto !important;
+    width: 44px !important;
     justify-content: center !important;
   }
   body[data-te-v2="1"][data-mc-advanced2="true"]:not([data-te-navcompact="1"]):is([data-te-navpos="left"], [data-te-navpos="right"]) #chrome .lic-slot > .lic-bubble-btn,
@@ -18882,9 +18893,10 @@ body[data-te-v2="1"] #nav-compact-menu .ncm-inline {
     flex-direction: row !important;
     align-items: center !important;
     justify-content: center !important;
-    width: auto !important;
-    min-width: 46px !important;
-    height: 46px !important;
+    width: 44px !important;
+    min-width: 44px !important;
+    height: 44px !important;
+    min-height: 44px !important;
     padding: 0 !important;
     gap: 0 !important;
     border-radius: var(--rb) !important;
@@ -18894,12 +18906,17 @@ body[data-te-v2="1"] #nav-compact-menu .ncm-inline {
   }
   body[data-te-v2="1"][data-mc-advanced2="true"]:not([data-te-navcompact="1"]):is([data-te-navpos="left"], [data-te-navpos="right"]) #chrome .lic-slot > .lic-bubble-btn #nav-lic-ico,
   body[data-te-v2="1"][data-mc-advanced2="true"]:not([data-te-navcompact="1"]):is([data-te-navpos="left"], [data-te-navpos="right"]) #chrome #nav-ver-bubble .nav-bub-ico {
-    width: 44px !important;
-    height: 44px !important;
+    width: 42px !important;
+    height: 42px !important;
     display: inline-flex !important;
     align-items: center !important;
     justify-content: center !important;
     flex-shrink: 0 !important;
+  }
+  body[data-te-v2="1"][data-mc-advanced2="true"]:not([data-te-navcompact="1"]):is([data-te-navpos="left"], [data-te-navpos="right"]) #chrome .lic-slot > .lic-bubble-btn #nav-lic-ico svg,
+  body[data-te-v2="1"][data-mc-advanced2="true"]:not([data-te-navcompact="1"]):is([data-te-navpos="left"], [data-te-navpos="right"]) #chrome #nav-ver-bubble .nav-bub-ico svg {
+    width: 19px !important;
+    height: 19px !important;
   }
 
   /* Docked & Minimal flush full-height edge variants for Left/Right */
@@ -19623,7 +19640,7 @@ html body[data-te-v2="1"][data-mc-advanced2="true"] #chrome #util-bar {
       <div style="font-size:.78rem; font-weight:800; color:var(--green, #10b981); margin-bottom:6px; text-align:center;" id="su-clone-hdr"><span class="mc-vi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/></svg></span> Migrating from Another Server? Restore Full Backup (.zip)</div>
       <input type="file" id="su-clone-file" accept=".zip,.db" style="display:none;" onchange="suOnCloneFilePicked(this)">
       <div class="m4-dropzone" id="su-clone-drop" onclick="$('su-clone-file').click()" style="padding:10px 12px;">
-        <div style="font-size:.78rem; font-weight:800; color:var(--accent);" id="su-clone-fname">⬆ Select Previous Server Backup (.zip)</div>
+        <div style="font-size:.78rem; font-weight:800; color:var(--accent);" id="su-clone-fname">↑ Select Previous Server Backup (.zip)</div>
         <div class="hint mono" id="su-clone-meta" style="margin:3px 0 0; font-size:.69rem;">Clones DB, Passwords, Tunnels, SSL, Storage Box, Port &amp; Web Path 1:1</div>
       </div>
       <button type="button" class="btn btn-ok" id="btn-su-clone-go" style="display:none; width:100%; justify-content:center; margin-top:8px;" onclick="suRunFullCloneRestore()"><span class="mc-vi is-accent" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 16.5c-1.5 1.26-2 5-2 5s3.74-.5 5-2c.71-.84.7-2.13-.09-2.91a2.18 2.18 0 0 0-2.91-.09z"/><path d="m12 15-3-3a22 22 0 0 1 2-3.95A12.88 12.88 0 0 1 22 2c0 2.72-.78 7.5-6 11a22.35 22.35 0 0 1-4 2z"/></svg></span> Restore &amp; Clone Entire Server</button>
@@ -19761,7 +19778,7 @@ html body[data-te-v2="1"][data-mc-advanced2="true"] #chrome #util-bar {
       </span>
       <span class="nav-bub-drawer ver-slide-drawer">
         <span class="ver-side-lbl" id="nav-ver-side-lbl">Update</span>
-        <span class="mono" id="nav-ver-lbl">v1.1.3.2</span>
+        <span class="mono" id="nav-ver-lbl">v1.1.3.4</span>
         <span class="ver-upd-drawer" id="nav-ver-drawer">
           <span class="ver-upd-sep">•</span>
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5"/><path d="m5 12 7-7 7 7"/></svg>
@@ -20442,7 +20459,7 @@ html body[data-te-v2="1"][data-mc-advanced2="true"] #chrome #util-bar {
         </div>
         <div class="flexw" style="justify-content:flex-end; gap:8px;">
           <button class="btn btn-ghost" data-close="quick-upd-modal">Later</button>
-          <button class="btn btn-sky" id="btn-qu-install" onclick="installQuickUpdateNow()">⬇ Install Update Now</button>
+          <button class="btn btn-sky" id="btn-qu-install" onclick="installQuickUpdateNow()">↓ Install Update Now</button>
         </div>
       </div>
     </div>
@@ -20463,7 +20480,7 @@ html body[data-te-v2="1"][data-mc-advanced2="true"] #chrome #util-bar {
           <!-- LEFT COLUMN: BACKUP -->
           <div class="m4-bak-col">
             <div class="m4-bak-col-head">
-              <h4 style="color:var(--accent);" id="m4-bk-l-head">⬇ Backup (Export)</h4>
+              <h4 style="color:var(--accent);" id="m4-bk-l-head">↓ Backup (Export)</h4>
               <span class="badge b-ok mono" id="m4-bk-sel-cnt">Full</span>
             </div>
 
@@ -20499,13 +20516,13 @@ html body[data-te-v2="1"][data-mc-advanced2="true"] #chrome #util-bar {
               </label>
             </div>
 
-            <button type="button" class="btn btn-sky" id="m4-btn-do-bak" style="width:100%; justify-content:center; margin-top:auto;" onclick="m4RunModularBackup()">⬇ Download Backup (.zip)</button>
+            <button type="button" class="btn btn-sky" id="m4-btn-do-bak" style="width:100%; justify-content:center; margin-top:auto;" onclick="m4RunModularBackup()">↓ Download Backup (.zip)</button>
           </div>
 
           <!-- RIGHT COLUMN: RESTORE -->
           <div class="m4-bak-col">
             <div class="m4-bak-col-head">
-              <h4 style="color:var(--green, #10b981);" id="m4-bk-r-head">⬆ Restore (Import)</h4>
+              <h4 style="color:var(--green, #10b981);" id="m4-bk-r-head">↑ Restore (Import)</h4>
               <span class="badge b-foreign mono" id="m4-rs-sel-cnt">Full</span>
             </div>
 
@@ -20547,7 +20564,7 @@ html body[data-te-v2="1"][data-mc-advanced2="true"] #chrome #util-bar {
               </label>
             </div>
 
-            <button type="button" class="btn btn-ok" id="btn-ov-restore" style="width:100%; justify-content:center; margin-top:auto;" onclick="m4RunModularRestore()">⬆ Restore Selected</button>
+            <button type="button" class="btn btn-ok" id="btn-ov-restore" style="width:100%; justify-content:center; margin-top:auto;" onclick="m4RunModularRestore()">↑ Restore Selected</button>
           </div>
         </div>
       </div>
@@ -20940,12 +20957,12 @@ html body[data-te-v2="1"][data-mc-advanced2="true"] #chrome #util-bar {
               <button type="button" class="tm-new-btn" onclick="tmSftpLoad('/root/cer')" title="SSL Certs (/root/cer)"><span class="mc-vi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg></span></button>
               <button type="button" class="tm-new-btn" onclick="tmSftpLoad('/')" title="Filesystem Root (/)">/</button>
               <button type="button" class="tm-new-btn" onclick="tmSftpLoad('/root')" title="Root Home (/root)">~</button>
-              <button type="button" class="tm-new-btn" onclick="tmSftpUp()" title="Parent folder">⬆ ..</button>
+              <button type="button" class="tm-new-btn" onclick="tmSftpUp()" title="Parent folder">↑ ..</button>
               <input type="text" id="tm-sftp-path" class="tm-search mono" value="/" onkeydown="if(event.key==='Enter') tmSftpLoad()">
               <button type="button" class="tm-new-btn" onclick="tmSftpLoad()">↻</button>
               <button type="button" class="tm-new-btn" onclick="tmSftpMkdir()">+ <span class="mc-vi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg></span></button>
-              <label class="tm-new-btn" style="cursor:pointer;" title="Upload one or more files">⬆ File<input type="file" id="tm-sftp-up" multiple style="display:none;" onchange="tmSftpUpload(this)"></label>
-              <label class="tm-new-btn" style="cursor:pointer;" title="Upload an entire folder with subfolders">⬆ Folder<input type="file" id="tm-sftp-up-dir" webkitdirectory directory multiple style="display:none;" onchange="tmSftpUploadFolder(this)"></label>
+              <label class="tm-new-btn" style="cursor:pointer;" title="Upload one or more files">↑ File<input type="file" id="tm-sftp-up" multiple style="display:none;" onchange="tmSftpUpload(this)"></label>
+              <label class="tm-new-btn" style="cursor:pointer;" title="Upload an entire folder with subfolders">↑ Folder<input type="file" id="tm-sftp-up-dir" webkitdirectory directory multiple style="display:none;" onchange="tmSftpUploadFolder(this)"></label>
               <button type="button" class="tm-new-btn" id="tm-sftp-dual-btn" onclick="tmToggleDualSftp()" title="Open 2 SFTP Panes Side-by-Side">◫ 2x SFTP</button>
               <button type="button" class="tm-new-btn" id="tm-sftp-split-btn" onclick="tmToggleSftpSplit()" title="Dock SFTP side-by-side with Terminal">◫ Split</button>
               <button type="button" class="tm-new-btn" onclick="tmToggleSftpView(false)"><span class="mc-vi is-err" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></span></button>
@@ -20973,11 +20990,11 @@ html body[data-te-v2="1"][data-mc-advanced2="true"] #chrome #util-bar {
               <button type="button" class="tm-new-btn" onclick="tmSftp2Load('/root/cer')" title="SSL Certs (/root/cer)"><span class="mc-vi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg></span></button>
               <button type="button" class="tm-new-btn" onclick="tmSftp2Load('/')" title="Filesystem Root (/)">/</button>
               <button type="button" class="tm-new-btn" onclick="tmSftp2Load('/root')" title="Root Home (/root)">~</button>
-              <button type="button" class="tm-new-btn" onclick="tmSftp2Up()" title="Parent folder">⬆ ..</button>
+              <button type="button" class="tm-new-btn" onclick="tmSftp2Up()" title="Parent folder">↑ ..</button>
               <input type="text" id="tm-sftp-path-2" class="tm-search mono" value="/root" onkeydown="if(event.key==='Enter') tmSftp2Load()">
               <button type="button" class="tm-new-btn" onclick="tmSftp2Load()">↻</button>
               <button type="button" class="tm-new-btn" onclick="tmSftp2Mkdir()">+ <span class="mc-vi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg></span></button>
-              <label class="tm-new-btn" style="cursor:pointer;" title="Upload files to Right pane">⬆ File<input type="file" id="tm-sftp-up-2" multiple style="display:none;" onchange="tmSftp2Upload(this)"></label>
+              <label class="tm-new-btn" style="cursor:pointer;" title="Upload files to Right pane">↑ File<input type="file" id="tm-sftp-up-2" multiple style="display:none;" onchange="tmSftp2Upload(this)"></label>
               <button type="button" class="tm-new-btn" onclick="tmSwapDualSftp()" title="Swap Left ⇄ Right">⇄</button>
               <button type="button" class="tm-new-btn" onclick="tmCloseDualSftp()" title="Close 2nd SFTP Pane"><span class="mc-vi is-err" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></span></button>
             </div>
@@ -21542,7 +21559,7 @@ html body[data-te-v2="1"][data-mc-advanced2="true"] #chrome #util-bar {
               <span class="badge b-foreign mono">SOCKS5 127.0.0.1:10808</span>
             </div>
             <div class="flexw" style="gap:7px;">
-              <button type="button" class="btn btn-sky btn-sm" id="btn-ob-install" onclick="installXrayCore()">⬇ Install Xray</button>
+              <button type="button" class="btn btn-sky btn-sm" id="btn-ob-install" onclick="installXrayCore()">↓ Install Xray</button>
               <button type="button" class="btn btn-warn btn-sm" id="btn-ob-reinstall" onclick="reinstallXrayCore()">↺ Reinstall Xray</button>
               <button type="button" class="btn btn-danger btn-sm" id="btn-ob-uninstall" onclick="uninstallXrayCore()"><span class="mc-vi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg></span> Uninstall Xray</button>
             </div>
@@ -22321,7 +22338,7 @@ html body[data-te-v2="1"][data-mc-advanced2="true"] #chrome #util-bar {
           <button type="button" class="btn btn-danger" id="btn-stop-srv-test" style="display:none;" onclick="stopServerTestModal()"><span class="mc-vi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="5" width="14" height="14" rx="2"/></svg></span> Stop</button>
           <button type="button" class="btn btn-sky" id="btn-srv-next" onclick="srvWizNext()">Next <span class="mc-vi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg></span></button>
           <button type="button" class="btn btn-sky" id="btn-save-srv" style="display:none;" data-i18n="btn_connect_save">Connect &amp; save</button>
-          <button type="button" class="btn btn-warn" id="btn-sw-update-bundles" style="display:none;" onclick="runSrvWizardUpdateBundles()">⬆ Update Bundles</button>
+          <button type="button" class="btn btn-warn" id="btn-sw-update-bundles" style="display:none;" onclick="runSrvWizardUpdateBundles()">↑ Update Bundles</button>
           <button type="button" class="btn btn-sky" id="btn-sw-setup-run" style="display:none;" onclick="runSrvWizardSetup()"><span class="mc-vi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 16.5c-1.5 1.26-2 5-2 5s3.74-.5 5-2c.71-.84.7-2.13-.09-2.91a2.18 2.18 0 0 0-2.91-.09z"/><path d="m12 15-3-3a22 22 0 0 1 2-3.95A12.88 12.88 0 0 1 22 2c0 2.72-.78 7.5-6 11a22.35 22.35 0 0 1-4 2z"/><path d="M9 12H4s.55-3.03 2-4c1.62-1.08 5 0 5 0"/><path d="M12 15v5s3.03-.55 4-2c1.08-1.62 0-5 0-5"/></svg></span> Start Setup</button>
         </div>
       </div>
@@ -26818,7 +26835,7 @@ async function enterSrvWizardSetup(serverId, srvObj, pendingProf) {
   if ($('sw-opt-peer-lbl')) $('sw-opt-peer-lbl').textContent = fa ? 'نصب و اتصال MControl Peer Agent v4.1 (Veil)' : 'Install & Pair MControl Peer Agent v4.1 (Veil)';
   if ($('sw-opt-peer-sub')) $('sw-opt-peer-sub').textContent = fa ? 'کانال رمزنگاری‌شده TLS Peer و حذف امن رمز SSH از دیتابیس' : 'Encrypted TLS Peer channel & wipes SSH password from DB';
   if ($('btn-sw-setup-run')) { $('btn-sw-setup-run').textContent = fa ? 'شروع نصب از ۰' : 'Start Setup from 0'; $('btn-sw-setup-run').disabled = true; }
-  if ($('btn-sw-update-bundles')) { $('btn-sw-update-bundles').textContent = fa ? '⬆ آپدیت باندل‌ها' : '⬆ Update Bundles'; $('btn-sw-update-bundles').style.display = 'none'; }
+  if ($('btn-sw-update-bundles')) { $('btn-sw-update-bundles').textContent = fa ? '↑ آپدیت باندل‌ها' : '↑ Update Bundles'; $('btn-sw-update-bundles').style.display = 'none'; }
 
   // Reset UI to Scanning state
   const banner = $('sw-detect-banner');
@@ -27523,7 +27540,7 @@ async function loadTunnels() {
       'pulse-realitymux': 'MREALITY-MUX', 'pulse-xhttpsmux': 'MXHTTPS-MUX', 'pulse-xhttpmux': 'MXHTTP-MUX',
       'pulse-tlsmux': 'MTLS-MUX', 'pulse-kcpmux': 'MKCP-MUX', 'tcp-mux': 'MTCP-MUX', 'tls-mux': 'MTLS-MUX'
     }[trBaseLow] || trBaseLow.toUpperCase();
-    const engCls = mpVariant ? ('eng-' + mpVariant) : ('eng-' + (['gre','ip6gre','vxlan','ipip','backhaul','rathole','paqet','gost'].includes(engRaw) ? engRaw : 'gre'));
+    const engCls = mpVariant ? ('eng-' + mpVariant) : ('eng-' + (['gre','ip6gre','vxlan','ipip','wattun','backhaul','rathole','paqet','gost'].includes(engRaw) ? engRaw : 'gre'));
     const engBadge = mpVariant
       ? esc(mpVariant === 'mpulse-direct' ? 'MPULSE DIRECT' : (mpVariant === 'mpulse-mux' ? 'MPULSE MUX' : 'MPULSE REV')) + (mpShort ? ':' + esc(mpShort) : '')
       : esc(engRaw.toUpperCase()) + (tu.transport && ['backhaul','gost'].includes(engRaw) ? ':' + esc(String(tu.transport).split('@')[0].toUpperCase()) : '');
@@ -29197,6 +29214,8 @@ function renderSetupVersionList() {
   const fa = (typeof lang !== 'undefined' && lang === 'fa');
 
   const engineRows = [
+    { key: 'mpulse', lbl: 'MPulse', ok: !!st.mpulse, cur: sv.mpulse || '', lat: mv.mpulse || '', act: "runSetupAction('engine','mpulse')" },
+    { key: 'wattun', lbl: 'WatTunnel', ok: !!st.wattun, cur: sv.wattun || '', lat: mv.wattun || '', act: "runSetupAction('engine','wattun')" },
     { key: 'backhaul', lbl: 'Backhaul', ok: !!st.backhaul, cur: sv.backhaul || '', lat: mv.backhaul || '', act: "runSetupAction('engine','bh')" },
     { key: 'xray', lbl: 'Xray Core', ok: !!st.xray, cur: sv.xray || '', lat: mv.xray || '', act: "runSetupAction('engine','xray')" },
     { key: 'rathole', lbl: 'Rathole', ok: !!st.rathole, cur: sv.rathole || '', lat: mv.rathole || '', act: "runSetupAction('engine','rathole')" },
@@ -29235,7 +29254,7 @@ function renderSetupVersionList() {
       btnTxt = fa ? '+ نصب' : '+ Install';
     } else if (isOutdated) {
       btnCls = 'btn-warn';
-      btnTxt = fa ? '⬆ آپدیت' : '⬆ Update';
+      btnTxt = fa ? '↑ آپدیت' : '↑ Update';
     }
 
     return `<div class="setup-ver-row ${rowCls}">
@@ -29262,7 +29281,7 @@ async function loadSetupBundleManifest() {
     if (r && r.ok && r.synced && r.versions) {
       SETUP_MANIFEST_VERS = r.versions || {};
       const v = r.versions;
-      const parts = ['mpulse','backhaul','xray','rathole','paqet'].filter(k => v[k]).map(k => `${k.toUpperCase()} ${v[k]}`);
+      const parts = ['mpulse','wattun','backhaul','xray','rathole','paqet'].filter(k => v[k]).map(k => `${k.toUpperCase()} ${v[k]}`);
       el.textContent = 'Master Latest: ' + (parts.join(' · ') || 'Ready');
       renderSetupVersionList();
     } else {
@@ -29571,7 +29590,7 @@ async function loadMasterOutbound() {
     }
   }
   if (ib) {
-    ib.textContent = r.xray_installed ? '↻ Update Xray' : '⬇ Install Xray';
+    ib.textContent = r.xray_installed ? '↻ Update Xray' : '↓ Install Xray';
   }
   if ($('btn-ob-uninstall')) $('btn-ob-uninstall').style.display = r.xray_installed ? '' : 'none';
   renderOutboundLists();
@@ -31599,7 +31618,7 @@ function openSrvDropdown(ev, id, group, btn) {
       { sep: true }
     ];
     if (s.auth_mode === 'peer') {
-      items.push({ lbl: fa ? '⬆️ آپدیت ایجنت Peer' : '⬆️ Update Peer Agent', fn: () => updatePeerAgent(id) });
+      items.push({ lbl: fa ? '↑️ آپدیت ایجنت Peer' : '↑️ Update Peer Agent', fn: () => updatePeerAgent(id) });
       items.push({ lbl: fa ? 'تغییر کلید Peer (Rotate Key)' : 'Rotate Key', fn: () => rotateServerPeerKey(id) });
       items.push({ lbl: fa ? 'آن‌پیر (تبدیل به SSH)' : 'Unpair (to SSH)', cls: 'is-warn', fn: () => unpairServer(id) });
     } else {
@@ -32046,7 +32065,7 @@ function openQuickUpdateModal() {
   $('qu-prog-wrap').style.display = 'none';
   const btn = $('btn-qu-install');
   btn.disabled = false;
-  btn.textContent = lang === 'fa' ? '⬇ نصب همین‌جا' : '⬇ Install Update Now';
+  btn.textContent = lang === 'fa' ? '↓ نصب همین‌جا' : '↓ Install Update Now';
   $('quick-upd-modal').classList.add('active');
 }
 
@@ -32068,7 +32087,7 @@ async function installQuickUpdateNow() {
   const res = await api('api/update/remote', 'POST', { source: src });
   if (!res.ok) {
     toast(res.error || 'Update failed', true);
-    btn.disabled = false; btn.textContent = lang === 'fa' ? '⬇ نصب همین‌جا' : '⬇ Install Update Now';
+    btn.disabled = false; btn.textContent = lang === 'fa' ? '↓ نصب همین‌جا' : '↓ Install Update Now';
     return;
   }
   const qTimer = setInterval(async () => {
@@ -35090,7 +35109,7 @@ async function saveEditedTunnel(forceSkipPretest) {
 
         if (!testR || !testR.ok) {
           steps[0].st = 'err';
-          steps[0].txt = (fa ? `<span class="mc-vi is-err" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></span> تست ${newProtoLbl} ناموفق بود: ` : `<span class="mc-vi is-err" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></span> Pre-test for ${newProtoLbl} failed: `) + ((testR && testR.error) || 'Unreachable');
+          steps[0].txt = (fa ? `تست ${newProtoLbl} ناموفق بود: ` : `Pre-test for ${newProtoLbl} failed: `) + ((testR && testR.error) || 'Unreachable');
           renderTeSwitchSteps(steps);
           if ($('te-ring-wrap')) $('te-ring-wrap').classList.add('is-err');
           setTeSwitchProgress(fakePct, fa ? 'پیش‌تست ناموفق بود — می‌توانید نصب مستقیم را بزنید یا برگردید.' : 'Pre-test failed — you can force-deploy directly or go back.');
@@ -35185,7 +35204,7 @@ async function saveEditedTunnel(forceSkipPretest) {
       } catch (e) {}
 
       steps[3].st = 'done';
-      steps[3].txt = fa ? `<span class="mc-vi is-ok" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg></span> پینگ فعلی تانل جدید ثبت شد: ${finalPing}` : `<span class="mc-vi is-ok" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg></span> Current live tunnel ping: ${finalPing}`;
+      steps[3].txt = fa ? `پینگ فعلی تانل جدید ثبت شد: ${finalPing}` : `Current live tunnel ping: ${finalPing}`;
       renderTeSwitchSteps(steps);
       if ($('te-ring-wrap')) $('te-ring-wrap').classList.add('is-ok');
       setTeSwitchProgress(100, '');
@@ -37017,7 +37036,7 @@ function openFmRowCtx(ev, fullPath, isDir) {
     items.push({ lbl: fa ? 'باز کردن پوشه' : 'Open Folder', fn: () => { $('fm-path').value = fullPath; fmList(); } });
   } else {
     items.push({ lbl: fa ? 'ویرایش فایل' : 'Edit File', fn: () => fmOpenFile(fullPath) });
-    items.push({ lbl: fa ? '⬇ دانلود فایل' : '⬇ Download File', fn: () => fmDownloadFile(fullPath) });
+    items.push({ lbl: fa ? '↓ دانلود فایل' : '↓ Download File', fn: () => fmDownloadFile(fullPath) });
   }
   items.push('sep');
   items.push({ lbl: fa ? 'کپی مسیر' : 'Copy Path', fn: () => copyText(fullPath, 'Path') });
@@ -37030,7 +37049,7 @@ function openFmRowCtx(ev, fullPath, isDir) {
 function openFmBlankCtx(ev) {
   const fa = (typeof lang !== 'undefined' && lang === 'fa');
   showFmCtxMenu(ev, [
-    { lbl: fa ? '⬆ آپلود فایل' : '⬆ Upload File', fn: () => $('fm-upload-inp') && $('fm-upload-inp').click() },
+    { lbl: fa ? '↑ آپلود فایل' : '↑ Upload File', fn: () => $('fm-upload-inp') && $('fm-upload-inp').click() },
     { lbl: fa ? '+ فایل جدید' : '+ New File', fn: () => fmNewFile() },
     { lbl: fa ? '+ پوشه جدید' : '+ New Folder', fn: () => fmNewFolder() },
     'sep',
@@ -37075,7 +37094,7 @@ async function fmList() {
     if (it.type === 'dir') {
       return `<div class="fm-row" onclick="$('fm-path').value='${jsPath}'; fmList();" oncontextmenu="openFmRowCtx(event,'${jsPath}',true)"><span><span class="mc-vi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg></span> <b>${esc(it.name)}</b></span><div class="flexw" style="gap:5px;"><span class="mono" style="color:var(--muted); font-size:.72rem;">DIR</span><button type="button" class="btn btn-danger btn-sm" style="padding:1px 6px;" title="Delete folder" onclick="event.stopPropagation(); fmDelFile('${jsPath}', true)"><span class="mc-vi is-err" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></span></button></div></div>`;
     }
-    return `<div class="fm-row" onclick="fmOpenFile('${jsPath}')" oncontextmenu="openFmRowCtx(event,'${jsPath}',false)"><span><span class="mc-vi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg></span> ${esc(it.name)}</span><div class="flexw" style="gap:5px;"><span class="mono" style="color:var(--muted); font-size:.72rem;">${fmtFmSize(it.size)}</span><button type="button" class="btn btn-ghost btn-sm" style="padding:1px 7px;" title="Download file" onclick="event.stopPropagation(); fmDownloadFile('${jsPath}')">⬇</button><button type="button" class="btn btn-danger btn-sm" style="padding:1px 6px;" title="Delete file" onclick="event.stopPropagation(); fmDelFile('${jsPath}', false)"><span class="mc-vi is-err" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></span></button></div></div>`;
+    return `<div class="fm-row" onclick="fmOpenFile('${jsPath}')" oncontextmenu="openFmRowCtx(event,'${jsPath}',false)"><span><span class="mc-vi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg></span> ${esc(it.name)}</span><div class="flexw" style="gap:5px;"><span class="mono" style="color:var(--muted); font-size:.72rem;">${fmtFmSize(it.size)}</span><button type="button" class="btn btn-ghost btn-sm" style="padding:1px 7px;" title="Download file" onclick="event.stopPropagation(); fmDownloadFile('${jsPath}')">↓</button><button type="button" class="btn btn-danger btn-sm" style="padding:1px 6px;" title="Delete file" onclick="event.stopPropagation(); fmDelFile('${jsPath}', false)"><span class="mc-vi is-err" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></span></button></div></div>`;
   }).join('') || '<div class="hint">Empty directory. Right-click to upload or create files.</div>';
 }
 async function fmOpenFile(fullPath) {
@@ -37168,7 +37187,7 @@ async function fmUploadFiles(inp) {
     toast('Upload error: ' + e.message, true);
   } finally {
     if (inp) inp.value = '';
-    if (btn) { btn.disabled = false; btn.textContent = '⬆ Upload'; }
+    if (btn) { btn.disabled = false; btn.textContent = '↑ Upload'; }
   }
 }
 async function fmNewFile() {
@@ -38487,8 +38506,8 @@ function renderVipPool(ctx) {
     if (!showChart && pool.length > 0) {
       sumEl.style.display = 'block';
       sumEl.textContent = fa
-        ? `<span class="mc-vi is-ok" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg></span> ${pool.length} آی‌پی مجازی رندوم آماده است (برای انتخاب پورت هر آی‌پی، حالت Port Split را انتخاب کنید)`
-        : `<span class="mc-vi is-ok" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg></span> ${pool.length} random Virtual IP(s) ready (select Port Split mode to assign ports per IP)`;
+        ? `${pool.length} آی‌پی مجازی رندوم آماده است (برای انتخاب پورت هر آی‌پی، حالت Port Split را انتخاب کنید)`
+        : `${pool.length} random Virtual IP(s) ready (select Port Split mode to assign ports per IP)`;
     } else {
       sumEl.style.display = 'none';
       sumEl.textContent = '';
@@ -39851,11 +39870,11 @@ window.addEventListener('message', (ev) => {
     <!-- Collapsible Bottom File Manager Drawer (Only visible when user clicks File Manager) -->
     <div id="term-files-wrap" style="display:none;">
       <div class="flexw" style="gap:6px; margin-bottom:8px;">
-        <button class="btn btn-ghost btn-sm" onclick="fmGoUp()">⬆ Up</button>
+        <button class="btn btn-ghost btn-sm" onclick="fmGoUp()">↑ Up</button>
         <input id="fm-path" class="mono" style="flex:1; min-width:140px;" value="/root" onkeydown="if(event.key==='Enter') fmList()">
         <button class="btn btn-sky btn-sm" onclick="fmList()">Open</button>
         <input type="file" id="fm-upload-inp" multiple hidden onchange="fmUploadFiles(this)">
-        <button class="btn btn-warn btn-sm" id="btn-fm-upload" onclick="$('fm-upload-inp').click()">⬆ Upload</button>
+        <button class="btn btn-warn btn-sm" id="btn-fm-upload" onclick="$('fm-upload-inp').click()">↑ Upload</button>
         <button class="btn btn-ghost btn-sm" onclick="fmNewFile()">+ File</button>
         <button class="btn btn-ghost btn-sm" onclick="fmNewFolder()">+ Folder</button>
       </div>
@@ -39865,7 +39884,7 @@ window.addEventListener('message', (ev) => {
           <div class="toolbar" style="margin-bottom:6px;">
             <span class="mono" style="font-size:.78rem; color:var(--accent); word-break:break-all;" id="fm-edit-path"></span>
             <div class="flexw" style="gap:6px;">
-              <button class="btn btn-ghost btn-sm" onclick="fmDownloadFile($('fm-edit-path').textContent)">⬇ Download</button>
+              <button class="btn btn-ghost btn-sm" onclick="fmDownloadFile($('fm-edit-path').textContent)">↓ Download</button>
               <button class="btn btn-sky btn-sm" onclick="fmSaveFile()"><span class="mc-vi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg></span> Save File</button>
               <button class="btn btn-ghost btn-sm" onclick="fmCloseEditor()">Close Editor</button>
             </div>
@@ -40671,6 +40690,8 @@ window.addEventListener('message', (ev) => {
         <div id="m4-custom-box" style="display:none; padding:11px 12px; border-radius:14px; background:var(--row); border:1.2px solid var(--border);">
           <div style="font-size:.74rem; font-weight:800; color:var(--muted); margin-bottom:4px;" id="m4-lbl-custom-hint">Select what to install:</div>
           <div class="m4-chk-grid">
+            <label class="m4-chk"><input type="checkbox" class="m4-eng-chk" value="mpulse" checked><span>MPulse</span></label>
+            <label class="m4-chk"><input type="checkbox" class="m4-eng-chk" value="wattun" checked><span>WatTunnel</span></label>
             <label class="m4-chk"><input type="checkbox" class="m4-eng-chk" value="bh" checked><span>Backhaul</span></label>
             <label class="m4-chk"><input type="checkbox" class="m4-eng-chk" value="xray" checked><span>Xray</span></label>
             <label class="m4-chk"><input type="checkbox" class="m4-eng-chk" value="rathole"><span>Rathole</span></label>
@@ -41546,7 +41567,7 @@ function ensureNavCompactMenu() {
       `</button>` +
       `<button type="button" class="ncm-row" id="ncm-upd-row" onclick="closeNavCompactMenu(); openUpdateModal()">` +
         `<span class="ncm-l"><span class="ncm-ico" style="color:var(--accent);"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5"/><path d="m5 12 7-7 7 7"/></svg></span><span id="ncm-upd-txt">Update</span></span>` +
-        `<span class="ncm-r"><span class="ncm-pill" id="ncm-upd-badge" style="display:none;"></span><span class="ncm-pill mono" id="ncm-ver-pill">v1.1.3.2</span></span>` +
+        `<span class="ncm-r"><span class="ncm-pill" id="ncm-upd-badge" style="display:none;"></span><span class="ncm-pill mono" id="ncm-ver-pill">v1.1.3.4</span></span>` +
       `</button>` +
       `<div class="ncm-sep"></div>` +
       `<div class="ncm-inline">` +
@@ -41702,7 +41723,7 @@ function syncNavCompactMenu() {
   }
 
   const vLbl = $('nav-ver-lbl');
-  if ($('ncm-ver-pill') && vLbl) $('ncm-ver-pill').textContent = vLbl.textContent || 'v1.1.3.2';
+  if ($('ncm-ver-pill') && vLbl) $('ncm-ver-pill').textContent = vLbl.textContent || 'v1.1.3.4';
   const updRow = $('ncm-upd-row');
   if (updRow) updRow.classList.toggle('has-upd', hasUpd);
   const uBdg = $('ncm-upd-badge');
@@ -43545,9 +43566,9 @@ function tmRenderSftpRows(items, curPath, pane) {
       ? `<button type="button" class="tm-mini-ic" style="color:#38bdf8; border-color:rgba(56,189,248,.45);" title="${esc(copyTip)}" onclick="event.stopPropagation(); tmDualSftpCopy(${pane}, this.closest('.tm-sftp-row').dataset.path, ${isDir ? 'true' : 'false'})">${arrow}</button>`
       : `<button type="button" class="tm-mini-ic" title="${fa ? 'کپی به سرور دیگر' : 'Copy to another server'}" onclick="event.stopPropagation(); tmOpenS2SModal(this.closest('.tm-sftp-row').dataset.path)">⇄</button>`;
     if (isDir) {
-      return `<div class="tm-sftp-row" draggable="${isDual ? 'true' : 'false'}" data-pane="${pane}" data-path="${esc(full)}" data-dir="1" ondragstart="tmSftpItemDragStart(event, ${pane}, this.dataset.path, true)" onclick="tmSftpLoadPane(${pane}, this.dataset.path)"><span><span class="mc-vi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg></span> <b>${esc(it.name)}</b></span><div class="flexw" style="gap:6px;"><span class="mono" style="color:#64748b; font-size:.7rem;">DIR</span>${copyBtn}<button type="button" class="tm-mini-ic" title="Download folder (.tar.gz)" onclick="event.stopPropagation(); tmSftpDownloadDirPane(${pane}, this.closest('.tm-sftp-row').dataset.path)">⬇</button><button type="button" class="tm-mini-ic del" onclick="event.stopPropagation(); tmSftpDelPane(${pane}, this.closest('.tm-sftp-row').dataset.path, true)"><span class="mc-vi is-err" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></span></button></div></div>`;
+      return `<div class="tm-sftp-row" draggable="${isDual ? 'true' : 'false'}" data-pane="${pane}" data-path="${esc(full)}" data-dir="1" ondragstart="tmSftpItemDragStart(event, ${pane}, this.dataset.path, true)" onclick="tmSftpLoadPane(${pane}, this.dataset.path)"><span><span class="mc-vi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg></span> <b>${esc(it.name)}</b></span><div class="flexw" style="gap:6px;"><span class="mono" style="color:#64748b; font-size:.7rem;">DIR</span>${copyBtn}<button type="button" class="tm-mini-ic" title="Download folder (.tar.gz)" onclick="event.stopPropagation(); tmSftpDownloadDirPane(${pane}, this.closest('.tm-sftp-row').dataset.path)">↓</button><button type="button" class="tm-mini-ic del" onclick="event.stopPropagation(); tmSftpDelPane(${pane}, this.closest('.tm-sftp-row').dataset.path, true)"><span class="mc-vi is-err" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></span></button></div></div>`;
     }
-    return `<div class="tm-sftp-row" draggable="${isDual ? 'true' : 'false'}" data-pane="${pane}" data-path="${esc(full)}" data-dir="0" ondragstart="tmSftpItemDragStart(event, ${pane}, this.dataset.path, false)" onclick="tmSftpEditPane(${pane}, this.dataset.path)"><span><span class="mc-vi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg></span> ${esc(it.name)}</span><div class="flexw" style="gap:6px;"><span class="mono" style="color:#64748b; font-size:.7rem;">${fmtFmSize(it.size)}</span>${copyBtn}<button type="button" class="tm-mini-ic" title="Download" onclick="event.stopPropagation(); tmSftpDownloadPane(${pane}, this.closest('.tm-sftp-row').dataset.path)">⬇</button><button type="button" class="tm-mini-ic del" onclick="event.stopPropagation(); tmSftpDelPane(${pane}, this.closest('.tm-sftp-row').dataset.path, false)"><span class="mc-vi is-err" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></span></button></div></div>`;
+    return `<div class="tm-sftp-row" draggable="${isDual ? 'true' : 'false'}" data-pane="${pane}" data-path="${esc(full)}" data-dir="0" ondragstart="tmSftpItemDragStart(event, ${pane}, this.dataset.path, false)" onclick="tmSftpEditPane(${pane}, this.dataset.path)"><span><span class="mc-vi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg></span> ${esc(it.name)}</span><div class="flexw" style="gap:6px;"><span class="mono" style="color:#64748b; font-size:.7rem;">${fmtFmSize(it.size)}</span>${copyBtn}<button type="button" class="tm-mini-ic" title="Download" onclick="event.stopPropagation(); tmSftpDownloadPane(${pane}, this.closest('.tm-sftp-row').dataset.path)">↓</button><button type="button" class="tm-mini-ic del" onclick="event.stopPropagation(); tmSftpDelPane(${pane}, this.closest('.tm-sftp-row').dataset.path, false)"><span class="mc-vi is-err" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></span></button></div></div>`;
   }).join('') || '<div class="hint" style="padding:12px;">Empty folder.</div>';
 }
 
@@ -43627,7 +43648,7 @@ async function tmSftpDownloadDirPane(pane, fullPath) {
   const baseName = (fullPath.replace(/\/+$/, '').split('/').pop() || 'folder') + '.tar.gz';
   const url = tmSftpBase(pane) + '/download?dir=1&path=' + encodeURIComponent(fullPath);
   try {
-    toast(fa ? `⬇ در حال فشرده‌سازی ${baseName}...` : `⬇ Archiving ${baseName}...`);
+    toast(fa ? `↓ در حال فشرده‌سازی ${baseName}...` : `↓ Archiving ${baseName}...`);
     const res = await fetch(url, { headers: token ? { 'Authorization': 'Bearer ' + token } : {} });
     if (!res.ok) { toast('Download failed', true); return; }
     const blob = await res.blob(), a = document.createElement('a');
@@ -43643,7 +43664,7 @@ async function tmSftp2Upload(inp) {
   fd.append('path', dir);
   Array.from(inp.files).forEach(f => { fd.append('file', f); fd.append('relpath', f.name); });
   inp.value = '';
-  toast('⬆ Uploading...');
+  toast('↑ Uploading...');
   const res = await fetch(tmSftpBase(2) + '/upload', { method: 'POST', headers: token ? { 'Authorization': 'Bearer ' + token } : {}, body: fd });
   const r = await res.json().catch(() => ({ ok: false }));
   if (r && r.ok) { toast('Uploaded'); tmSftp2Load(); } else toast((r && r.error) || 'Upload failed', true);
@@ -43962,8 +43983,8 @@ function applyM4BackupLang() {
   const setT = (id, en, f) => { if ($(id)) $(id).textContent = fa ? f : en; };
   setT('m4-bk-title', 'Backup & Restore', 'بکاپ و ریستور پیشرفته');
   setT('m4-bk-sub', 'Full or selective modular snapshot (Servers, Tunnels, Monitors, Settings & SSL).', 'بکاپ و ریستور کامل یا انتخابی (سرورها، تانل‌ها، مانیتورها، تنظیمات و SSL).');
-  setT('m4-bk-l-head', '⬇ Backup (Export)', '⬇ بکاپ‌گیری (خروجی)');
-  setT('m4-bk-r-head', '⬆ Restore (Import)', '⬆ ریستور (بازیابی)');
+  setT('m4-bk-l-head', '↓ Backup (Export)', '↓ بکاپ‌گیری (خروجی)');
+  setT('m4-bk-r-head', '↑ Restore (Import)', '↑ ریستور (بازیابی)');
   setT('m4-bk-full-lbl', 'Full Backup (Everything)', 'فول بکاپ (همه بخش‌ها)');
   setT('m4-rs-full-lbl', 'Full Restore (Replace All)', 'فول ریستور (جایگزینی کامل)');
   setT('m4-bk-i-srv', 'Servers', 'سرورها');
@@ -43976,8 +43997,8 @@ function applyM4BackupLang() {
   setT('m4-rs-i-mon', 'Monitors', 'مانیتورها');
   setT('m4-rs-i-set', 'Settings', 'تنظیمات');
   setT('m4-rs-i-ssl', 'SSL Certificate', 'گواهینامه SSL');
-  setT('m4-btn-do-bak', '⬇ Download Backup (.zip)', '⬇ دانلود بکاپ (.zip)');
-  setT('btn-ov-restore', '⬆ Restore Selected', '⬆ شروع ریستور');
+  setT('m4-btn-do-bak', '↓ Download Backup (.zip)', '↓ دانلود بکاپ (.zip)');
+  setT('btn-ov-restore', '↑ Restore Selected', '↑ شروع ریستور');
   if (!_m4RestoreFile) {
     setT('m4-rs-fname', 'Select Backup File (.zip / .db)', 'انتخاب فایل بکاپ (.zip / .db)');
     setT('m4-rs-fmeta', 'Click to pick & inspect archive contents', 'برای انتخاب و بررسی محتوای فایل کلیک کنید');
@@ -44400,7 +44421,7 @@ async function suRunFullCloneRestore() {
       <div id="m4-st-warn" style="display:none; margin-bottom:10px; padding:9px 12px; border-radius:13px; background:color-mix(in srgb, var(--yellow,#f59e0b) 14%, var(--row)); border:1.2px solid color-mix(in srgb, var(--yellow,#f59e0b) 50%, var(--border)); font-size:.76rem;">
         <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap;">
           <span id="m4-st-warn-txt" style="color:var(--yellow,#f59e0b); font-weight:700;"></span>
-          <button type="button" class="btn btn-warn btn-sm" id="m4-st-upd-bh" style="border-radius:999px; font-size:.71rem; padding:3px 10px;" onclick="m4SmartUpdateBHBoth()">⬆ Update Backhaul (Both)</button>
+          <button type="button" class="btn btn-warn btn-sm" id="m4-st-upd-bh" style="border-radius:999px; font-size:.71rem; padding:3px 10px;" onclick="m4SmartUpdateBHBoth()">↑ Update Backhaul (Both)</button>
         </div>
       </div>
 
@@ -45544,7 +45565,7 @@ async function runM4ProtoTest() {
       if (_m4PtTimer) { clearInterval(_m4PtTimer); _m4PtTimer = null; }
       ptPct = 100; ptState = 'err';
       const errMsg = (p1 && p1.error) || (fa ? 'اتصال برقرار نشد' : 'Ping failed');
-      ptLbl = fa ? `<span class="mc-vi is-err" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></span> تست پینگ ${protoLbl} ناموفق بود` : `<span class="mc-vi is-err" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></span> Ping test failed (${protoLbl})`;
+      ptLbl = fa ? `تست پینگ ${protoLbl} ناموفق بود` : `Ping test failed (${protoLbl})`;
       renderM4PtBox(
         'st-err', `<span class="mc-vi is-err" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></span> ${esc(errMsg)}`, `<span class="badge b-foreign mono">FAIL</span>`,
         'st-wait', `— ${fa ? 'سرعت داخل تانل (Speed)' : 'In-Tunnel Speed'}`, `<span class="badge mono" style="opacity:.75;">${fa ? 'لغو شد (پینگ نداشت)' : 'Skipped (no ping)'}</span>`,
@@ -45575,7 +45596,7 @@ async function runM4ProtoTest() {
 
     if (_m4PtTimer) { clearInterval(_m4PtTimer); _m4PtTimer = null; }
     ptPct = 100; ptState = 'ok';
-    ptLbl = fa ? `<span class="mc-vi is-ok" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg></span> تست پروتکل ${protoLbl} با موفقیت تکمیل شد` : `<span class="mc-vi is-ok" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg></span> Protocol test completed (${protoLbl})`;
+    ptLbl = fa ? `تست پروتکل ${protoLbl} با موفقیت تکمیل شد` : `Protocol test completed (${protoLbl})`;
     const rFinal = (p2 && p2.ok && p2.passed) ? p2 : p1;
     const spdVal = Number(rFinal.mbps || 0);
     const spdCls = spdVal >= 50 ? 'b-ok' : (spdVal >= 15 ? 'b-warn' : 'b-foreign');
@@ -45943,7 +45964,7 @@ let _m4CmdkSel = 0;
   <div class="card modal-box" style="max-width:620px;">
     <div class="toolbar" style="margin-bottom:10px;">
       <div>
-        <h3 style="color:var(--accent); margin:0;" id="m4-ub-title">⬆ Update &amp; Standardize Binaries</h3>
+        <h3 style="color:var(--accent); margin:0;" id="m4-ub-title">↑ Update &amp; Standardize Binaries</h3>
         <div class="hint" id="m4-ub-sub" style="margin:2px 0 0;">Fresh static bundle (MPulse, Backhaul, Xray, Rathole, Paqet, jq, iperf3) + kernel modules + tunnel sync.</div>
       </div>
       <button type="button" class="btn btn-danger btn-sm" id="m4-ub-x" onclick="closeM4UpdateBinariesModal()"><span class="mc-vi is-err" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></span></button>
@@ -46129,7 +46150,7 @@ async function openM4UpdateBinariesModal() {
     if (typeof loadM4BinariesStatus === 'function') loadM4BinariesStatus(true);
     return;
   }
-  toast(fa ? `⬇ آپدیت هوشمند هسته‌های تغییرکرده روی ${outdated.length} سرور شروع شد` : `⬇ Smart-updating changed components on ${outdated.length} server(s)`);
+  toast(fa ? `↓ آپدیت هوشمند هسته‌های تغییرکرده روی ${outdated.length} سرور شروع شد` : `↓ Smart-updating changed components on ${outdated.length} server(s)`);
   runM4UpdateBinariesBatch(outdated, 'update');
 }
 
@@ -46158,7 +46179,7 @@ async function m4RunOneServerBgUpdate(s, rowRef, modeAction, singleEngine) {
   let diffEngines = [];
   if (runAction === 'update' && typeof M4_BIN_STATUS !== 'undefined' && M4_BIN_STATUS[sid]) {
     const st = M4_BIN_STATUS[sid];
-    const coreSet = new Set(['mpulse', 'backhaul', 'xray', 'rathole', 'paqet']);
+    const coreSet = new Set(['mpulse', 'wattun', 'backhaul', 'xray', 'rathole', 'paqet']);
     const seenE = new Set();
     [].concat(st.outdated || [], st.missing || []).forEach(k => {
       const ek = String(k || '').trim().toLowerCase();
@@ -47033,6 +47054,7 @@ function renderM4BinTipContent(id) {
   const prereqSet = new Set(['curl', 'unzip', 'apt', 'jq', 'iperf3', 'speedtest']);
   const engineItems = [
     ['mpulse', 'MPulse'],
+    ['wattun', 'WatTunnel'],
     ['backhaul', 'Backhaul'],
     ['xray', 'Xray Core'],
     ['rathole', 'Rathole'],
@@ -47092,11 +47114,11 @@ function renderM4BinTipContent(id) {
 
     let verHtml = '';
     if (!inst) {
-      verHtml = `<span style="opacity:.75;">${fa ? 'نصب نیست' : 'Not installed'}</span><span class="m4-bt-act-pill">⬇ ${fa ? 'نصب' : 'Install'}</span>`;
+      verHtml = `<span style="opacity:.75;">${fa ? 'نصب نیست' : 'Not installed'}</span><span class="m4-bt-act-pill"><svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-1.5px;margin-inline-end:2px;"><path d="M12 5v14"/><polyline points="19 12 12 19 5 12"/></svg>${fa ? 'نصب' : 'Install'}</span>`;
     } else if (isOld && lv) {
-      verHtml = `<span class="is-old">${esc(cur || 'old')} <span class="mc-vi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg></span> ${esc(lv)}</span><span class="m4-bt-act-pill">⬆ ${fa ? 'آپدیت' : 'Update'}</span>`;
+      verHtml = `<span class="is-old">${esc(cur || 'old')} <span class="mc-vi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg></span> ${esc(lv)}</span><span class="m4-bt-act-pill"><svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-1.5px;margin-inline-end:2px;"><path d="M12 19V5"/><polyline points="5 12 12 5 19 12"/></svg>${fa ? 'آپدیت' : 'Update'}</span>`;
     } else if (isOld) {
-      verHtml = `<span class="is-old">${esc(cur || 'old')}</span><span class="m4-bt-act-pill">⬆ ${fa ? 'آپدیت' : 'Update'}</span>`;
+      verHtml = `<span class="is-old">${esc(cur || 'old')}</span><span class="m4-bt-act-pill"><svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-1.5px;margin-inline-end:2px;"><path d="M12 19V5"/><polyline points="5 12 12 5 19 12"/></svg>${fa ? 'آپدیت' : 'Update'}</span>`;
     } else {
       verHtml = `<span class="is-ok">${esc(cur || 'OK')}</span>`;
     }
@@ -47788,7 +47810,7 @@ function renderM4SrvReplaceUI() {
           ? (fa ? 'برای مشاهده جزئیات کلیک کنید' : 'Click to inspect details')
           : ((fa && j.stage_fa) ? j.stage_fa : (j.stage || '...'));
         const title = isDone
-          ? (isOK ? `<span class="mc-vi is-ok" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg></span> ${j.server_name || 'Server'} • ${fa ? 'تموم شد' : 'Done'}` : `<span class="mc-vi is-warn" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg></span> ${j.server_name || 'Server'}`)
+          ? (isOK ? `${j.server_name || 'Server'} • ${fa ? 'تموم شد' : 'Done'}` : `${j.server_name || 'Server'}`)
           : (j.server_name || ('Server #' + en.id));
         const pctTxt = isDone ? (fa ? 'تموم شد' : '100%') : (pct + '%');
         return `<div class="m4-rd-card ${isOK ? 'is-done' : (isErr ? 'is-err' : '')}" data-eid="${esc(String(en.id))}" onclick="restoreM4SrvReplaceModal(this.dataset.eid)" title="${fa ? 'کلیک برای باز کردن جزئیات' : 'Click to open details'}">
@@ -49340,7 +49362,7 @@ async function testEditedTunnelProtocol() {
           curPingBadge = `<span class="badge b-foreign mono">FAIL</span>`;
           teProgPct = 100;
           teProgState = 'err';
-          teProgLbl = fa ? `<span class="mc-vi is-err" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></span> تست پینگ ${protoLbl} ناموفق بود` : `<span class="mc-vi is-err" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></span> Ping test failed for ${protoLbl}`;
+          teProgLbl = fa ? `تست پینگ ${protoLbl} ناموفق بود` : `Ping test failed for ${protoLbl}`;
           render2Lines(
             curPingState, curPingTxt, curPingBadge,
             'st-wait', `— ${fa ? 'سرعت داخل تانل (Speed)' : 'In-Tunnel Speed'}`,
@@ -49353,7 +49375,7 @@ async function testEditedTunnelProtocol() {
         const spdVal = Number(ev.speed_val || 0);
         teProgPct = 100;
         teProgState = 'ok';
-        teProgLbl = fa ? `<span class="mc-vi is-ok" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg></span> تست پروتکل ${protoLbl} با موفقیت تکمیل شد` : `<span class="mc-vi is-ok" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg></span> Protocol test completed (${protoLbl})`;
+        teProgLbl = fa ? `تست پروتکل ${protoLbl} با موفقیت تکمیل شد` : `Protocol test completed (${protoLbl})`;
         if (spd && spdVal > 0) {
           const spdCls = spdVal >= 50 ? 'b-ok' : (spdVal >= 15 ? 'b-warn' : 'b-foreign');
           const mbs = (spdVal / 8).toFixed(spdVal >= 80 ? 1 : 2);
@@ -49755,7 +49777,7 @@ async function tmSftpDownloadDir(fullPath) {
   if (typeof mcTaskUpsert === 'function') {
     mcTaskUpsert(taskId, { kind: 'upload', title: (fa ? 'فشرده‌سازی و دانلود ' : 'Downloading ') + baseName, sub: fullPath, pct: 35, state: 'running' });
   } else {
-    toast(fa ? `⬇ در حال فشرده‌سازی ${baseName}...` : `⬇ Archiving ${baseName}...`);
+    toast(fa ? `↓ در حال فشرده‌سازی ${baseName}...` : `↓ Archiving ${baseName}...`);
   }
   const url = tmSftpBase() + '/download?dir=1&path=' + encodeURIComponent(fullPath);
   try {
@@ -50008,7 +50030,7 @@ function renderTunnelHealerModalBody() {
   }
   const rBox = $('th-rot-tuns-list');
   if (rBox) {
-    const rotTuns = activeTuns.filter(t => ['mpulse', 'backhaul', 'rathole', 'gost', 'paqet', 'vxlan'].includes(String(t.engine || '').toLowerCase()));
+    const rotTuns = activeTuns.filter(t => ['mpulse', 'wattun', 'backhaul', 'rathole', 'gost', 'paqet', 'vxlan'].includes(String(t.engine || '').toLowerCase()));
     rBox.innerHTML = rotTuns.length
       ? rotTuns.map(t => `<label class="setup-un-core-chip" style="padding:4px 9px; font-size:.73rem;"><input type="checkbox" class="th-rot-chk" value="${t.id}" ${rotDisSet.has(+t.id) ? '' : 'checked'}><span>${esc(t.name)} <span class="mono" style="opacity:.65;">(:${esc(String(t.tunnel_port || '-'))})</span></span></label>`).join('')
       : `<div class="hint" style="margin:2px; font-size:.74rem;">${fa ? 'تانل دارای پورت کنترل یافت نشد.' : 'No port-rotatable active tunnels.'}</div>`;
@@ -50115,7 +50137,7 @@ async function runTunnelHealerNow() {
       <input type="file" id="sb-file-inp" multiple style="display:none;" onchange="uploadStorageBoxFiles(this.files); this.value='';">
       <input type="file" id="sb-dir-inp" webkitdirectory directory multiple style="display:none;" onchange="uploadStorageBoxFolder(this.files); this.value='';">
       <div class="sb-dropzone" id="sb-dropzone" onclick="if(!event.target.closest('button')) $('sb-file-inp').click()" ondragover="event.preventDefault(); this.classList.add('is-drag')" ondragleave="this.classList.remove('is-drag')" ondrop="onStorageBoxDrop(event)">
-        <div style="font-size:.84rem; font-weight:800; color:var(--accent);" id="sb-drop-title">⬆ Click or Drag &amp; Drop Files / Folders Here</div>
+        <div style="font-size:.84rem; font-weight:800; color:var(--accent);" id="sb-drop-title">↑ Click or Drag &amp; Drop Files / Folders Here</div>
         <div class="hint" style="margin:3px 0 8px; font-size:.71rem;" id="sb-drop-sub">SSL certificates, configs, scripts, or full folders — max 100MB per file</div>
         <div class="flexw" style="justify-content:center; gap:8px;">
           <button type="button" class="btn btn-sky btn-sm" id="sb-btn-up-files" onclick="event.stopPropagation(); $('sb-file-inp').click()"><span class="mc-vi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg></span> Upload Files</button>
@@ -50158,7 +50180,7 @@ async function runTunnelHealerNow() {
             <button type="button" class="btn btn-ghost btn-sm" style="padding:3px 7px; font-size:.7rem;" onclick="sbSftpJumpBox('a')" title="Master Storage Box"><span class="mc-vi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/></svg></span> Box</button>
             <button type="button" class="btn btn-ghost btn-sm" style="padding:3px 7px; font-size:.7rem;" onclick="sbSftpLoad('a', '/root/cer')" title="/root/cer"><span class="mc-vi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg></span></button>
             <button type="button" class="btn btn-ghost btn-sm" style="padding:3px 7px; font-size:.7rem;" onclick="sbSftpLoad('a', '/root')" title="/root">~</button>
-            <button type="button" class="btn btn-ghost btn-sm" style="padding:3px 7px; font-size:.7rem;" onclick="sbSftpUp('a')" title="Parent">⬆ ..</button>
+            <button type="button" class="btn btn-ghost btn-sm" style="padding:3px 7px; font-size:.7rem;" onclick="sbSftpUp('a')" title="Parent">↑ ..</button>
             <input id="sb-sftp-path-a" class="mono" value="/var/lib/mcontrol/cache/storage-box" style="flex:1; min-width:110px; padding:4px 8px; font-size:.74rem;" onkeydown="if(event.key==='Enter') sbSftpLoad('a')">
             <button type="button" class="btn btn-ghost btn-sm" style="padding:3px 7px; font-size:.7rem;" onclick="sbSftpLoad('a')">↻</button>
             <button type="button" class="btn btn-ghost btn-sm" style="padding:3px 7px; font-size:.7rem;" onclick="sbSftpMkdir('a')">+<span class="mc-vi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg></span></button>
@@ -50171,7 +50193,7 @@ async function runTunnelHealerNow() {
             <button type="button" class="btn btn-ghost btn-sm" style="padding:3px 7px; font-size:.7rem;" onclick="sbSftpJumpBox('b')" title="Master Storage Box"><span class="mc-vi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/></svg></span> Box</button>
             <button type="button" class="btn btn-ghost btn-sm" style="padding:3px 7px; font-size:.7rem;" onclick="sbSftpLoad('b', '/root/cer')" title="/root/cer"><span class="mc-vi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg></span></button>
             <button type="button" class="btn btn-ghost btn-sm" style="padding:3px 7px; font-size:.7rem;" onclick="sbSftpLoad('b', '/root')" title="/root">~</button>
-            <button type="button" class="btn btn-ghost btn-sm" style="padding:3px 7px; font-size:.7rem;" onclick="sbSftpUp('b')" title="Parent">⬆ ..</button>
+            <button type="button" class="btn btn-ghost btn-sm" style="padding:3px 7px; font-size:.7rem;" onclick="sbSftpUp('b')" title="Parent">↑ ..</button>
             <input id="sb-sftp-path-b" class="mono" value="/root" style="flex:1; min-width:110px; padding:4px 8px; font-size:.74rem;" onkeydown="if(event.key==='Enter') sbSftpLoad('b')">
             <button type="button" class="btn btn-ghost btn-sm" style="padding:3px 7px; font-size:.7rem;" onclick="sbSftpLoad('b')">↻</button>
             <button type="button" class="btn btn-ghost btn-sm" style="padding:3px 7px; font-size:.7rem;" onclick="sbSftpMkdir('b')">+<span class="mc-vi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg></span></button>
@@ -50337,7 +50359,7 @@ function openStorageBoxModal(initialTab) {
   const fa = (typeof lang !== 'undefined' && lang === 'fa');
   if ($('sb-title')) $('sb-title').textContent = fa ? 'استوریج باکس سرور مستر (Storage Box)' : 'Master Storage Box';
   if ($('sb-sub')) $('sb-sub').textContent = fa ? 'ذخیره فایل‌های سرت SSL و فایل‌های کاربردی روی مستر و کپی مستقیم با SFTP دوپنجره‌ای' : 'Store SSL certs & files on Master Server and copy directly via Dual-Pane SFTP';
-  if ($('sb-drop-title')) $('sb-drop-title').textContent = fa ? '⬆ فایل یا پوشه را اینجا بکشید یا از دکمه‌های زیر انتخاب کنید' : '⬆ Drag & Drop Files / Folders Here or Choose Below';
+  if ($('sb-drop-title')) $('sb-drop-title').textContent = fa ? '↑ فایل یا پوشه را اینجا بکشید یا از دکمه‌های زیر انتخاب کنید' : '↑ Drag & Drop Files / Folders Here or Choose Below';
   if ($('sb-drop-sub')) $('sb-drop-sub').textContent = fa ? 'فایل‌های SSL، کانفیگ، اسکریپت یا پوشه کامل (با زیرپوشه‌ها) — حداکثر ۱۰۰ مگابایت برای هر فایل' : 'SSL certificates, configs, scripts, or full folders (with subfolders) — max 100MB per file';
   if ($('sb-btn-up-files')) $('sb-btn-up-files').textContent = fa ? 'آپلود فایل' : 'Upload Files';
   if ($('sb-btn-up-dir')) $('sb-btn-up-dir').textContent = fa ? 'آپلود پوشه' : 'Upload Folder';
@@ -50431,7 +50453,7 @@ async function loadStorageBoxFiles() {
       `<div class="flexw" style="gap:5px; align-items:center; flex-shrink:0;">` +
         `<span class="mono" style="font-size:.69rem; color:var(--muted);">${metaExtra}${sbFmtSize(f.size)}${dt ? ' · ' + dt : ''}</span>` +
         (isDir ? `<button type="button" class="btn btn-ghost btn-sm" style="padding:2px 7px; font-size:.68rem;" title="${fa ? 'باز کردن پوشه' : 'Open folder'}" onclick="openStorageBoxDir(this.closest('.sb-file-row').dataset.path)"><span class="mc-vi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg></span></button>` : '') +
-        `<button type="button" class="btn btn-ghost btn-sm" style="padding:2px 7px; font-size:.68rem;" title="${fa ? (isDir ? 'دانلود tar.gz' : 'دانلود') : (isDir ? 'Download .tar.gz' : 'Download')}" onclick="const r=this.closest('.sb-file-row').dataset; downloadStorageBoxFile(r.path, r.dir==='1')">⬇</button>` +
+        `<button type="button" class="btn btn-ghost btn-sm" style="padding:2px 7px; font-size:.68rem;" title="${fa ? (isDir ? 'دانلود tar.gz' : 'دانلود') : (isDir ? 'Download .tar.gz' : 'Download')}" onclick="const r=this.closest('.sb-file-row').dataset; downloadStorageBoxFile(r.path, r.dir==='1')">↓</button>` +
         `<button type="button" class="btn btn-danger btn-sm" style="padding:2px 7px; font-size:.68rem;" title="${fa ? 'حذف' : 'Delete'}" onclick="deleteStorageBoxFile(this.closest('.sb-file-row').dataset.path)"><span class="mc-vi is-err" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></span></button>` +
       `</div>` +
     `</div>`;
@@ -51619,7 +51641,7 @@ function openTunnelInfoModal(id) {
   const irSrv = (typeof SERVERS !== 'undefined' ? SERVERS : []).find(x => +x.id === +tu.iran_server_id);
   const frSrv = (typeof SERVERS !== 'undefined' ? SERVERS : []).find(x => +x.id === +tu.foreign_server_id);
   const isKernel = ['gre','ip6gre','ipip','vxlan'].includes(eng);
-  const canRot = ['mpulse','backhaul','rathole','gost','paqet','vxlan'].includes(eng) || (['gre','ipip'].includes(eng) && ex.kernel_encap === 'fou');
+  const canRot = ['mpulse','wattun','backhaul','rathole','gost','paqet','vxlan'].includes(eng) || (['gre','ipip'].includes(eng) && ex.kernel_encap === 'fou');
   const created = mcFmtTunCreatedAt(tu.created_at);
   const unitName = `mcontrol-tun-${tu.id}.service`;
   const portItems = String(tu.ports || '').split(',').map(s => s.trim()).filter(Boolean);

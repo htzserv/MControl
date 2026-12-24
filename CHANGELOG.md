@@ -1,3 +1,19 @@
+## v1.1.3.4 (UI & Engines List Polish)
+
+### WatTunnel Added to All Binary Status Popovers & Smart Update Lists
+- **Server Engines & Cores Popover (`web/index.html`):** Added `WatTunnel` (`wattun`) to `engineItems` (`6/6` cores), Setup Modal `engineRows` (alongside `MPulse`), Add Server custom checkboxes, manifest summary banner, smart fleet update `coreSet`, and port-rotation lists. Replaced Unicode `⬇`/`⬆` arrows in `.m4-bt-act-pill` with crisp inline SVGs.
+
+### Slim, Pixel-Uniform Vertical Left/Right Navigation Dock
+- **Vertical Icon-Only Dock (`web/index.html`):** Reduced outer tray width from `74px` to a sleek `56px` (`padding: 5px`, `gap: 6px`), and unified the outer width of **Account Type (Crown)**, **Update**, **#nav capsule**, and **Settings Gear** to an exact **`44px`** (`44×44px` circles with `19px` SVG icons, and `36×36px` tab items centered inside the `44px` capsule) so all vertical buttons align flush with zero side gaps.
+- **PWA Cache:** Bumped service worker cache to `mcontrol-pwa-v358`.
+
+## v1.1.3.3 (UI Polish Hotfix)
+
+### Fixed Raw SVG HTML Showing Inside Plain-Text Progress & Modal Labels
+- **Protocol Tester & Switch Labels (`web/index.html`):** Stripped raw `<span class="mc-vi"><svg>` tags from plain-text `.textContent` / `esc(...)` variables (`ptLbl`, `teProgLbl`, `steps[].txt`, `sumEl.textContent`, and `title` in replace drawer).
+- **Test UI Modals, Progress Bars & Filter Chips (`web/test-net.js`, `web/test-ops.js`):** Stripped raw SVG markup from `openModal(...)` titles and `prog.finish(...)` `.textContent` labels, and fixed tunnel status filter chips (`statusChips`) to render SVG icons cleanly.
+- **PWA Cache:** Bumped service worker cache to `mcontrol-pwa-v357`.
+
 ## v1.1.3.2 (Critical Hotfix)
 
 ### Fixed Instant Browser Freeze / Tab Crash on Load

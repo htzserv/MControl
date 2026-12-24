@@ -629,7 +629,7 @@ async function deleteDnsRec(zoneId, recId) {
 }
 
 function openCertModal(prefillDom) {
-  openModal('<span class="tx-vi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg></span> Issue SSL Certificate', `
+  openModal('Issue SSL Certificate', `
     <div class="tx-field"><label>Domain</label><input id="cr-dom" class="tx-inp mono" value="${esc(prefillDom || '')}" placeholder="panel.example.com"></div>
     <div class="tx-field"><label>Challenge</label><select id="cr-m" class="tx-sel"><option value="auto">Auto (DNS-01 / HTTP-01)</option><option value="dns">Cloud DNS-01</option><option value="http">HTTP-01</option></select></div>
     <pre id="cr-st" class="tx-pre" style="max-height:170px; margin-top:8px;">Ready</pre>`,

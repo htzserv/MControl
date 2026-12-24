@@ -4,7 +4,7 @@
   <img src="https://raw.githubusercontent.com/htzserv/MControl/main/docs/favicon.svg" width="96" height="96" alt="MControl Logo" />
 </p>
 
-<h1>MControl Wiki (v1.1.3.2)</h1>
+<h1>MControl Wiki (v1.1.3.4)</h1>
 
 <p>
   <b>Unified Multi-Server, Multi-Engine Tunnel, Cloud DNS, SSL &amp; Uptime Control Plane</b>

@@ -383,7 +383,7 @@ async function masterSpeedtestModal() {
 }
 
 async function masterLogsModal() {
-  openModal(isFa() ? '<span class="tx-vi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg></span> لاگ سرویس پنل مستر' : '<span class="tx-vi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg></span> Master Panel Logs', '<pre class="tx-pre">Loading logs...</pre>', '', 'lg');
+  openModal(isFa() ? 'لاگ سرویس پنل مستر' : 'Master Panel Logs', '<pre class="tx-pre">Loading logs...</pre>', '', 'lg');
   const r = await api('api/local/logs');
   if ($('md-body')) $('md-body').innerHTML = `<pre class="tx-pre">${esc((r && (r.logs || r.error)) || 'No logs')}</pre>`;
 }
@@ -1330,7 +1330,7 @@ function buildTunnelsBodyHtml() {
         ['down', `<span class="tx-vi is-err" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="5" fill="currentColor" stroke="none"/></svg></span> ${t('down')} (${cntDown})`],
         ['stopped', `<span class="tx-vi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/></svg></span> ${t('stopped')} (${cntStop})`],
         ['smart', `<span class="tx-vi is-accent" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3-1.9 5.8a2 2 0 0 1-1.3 1.3L3 12l5.8 1.9a2 2 0 0 1 1.3 1.3L12 21l1.9-5.8a2 2 0 0 1 1.3-1.3L21 12l-5.8-1.9a2 2 0 0 1-1.3-1.3Z"/></svg></span> Smart (${cntSmart})`]
-      ].map(([id, lbl]) => `<button type="button" class="tx-chip ${NET_UI.tunFilter === id ? 'active' : ''}" onclick="NET_UI.tunFilter='${id}'; patchTunnelsLiveDOM();">${esc(lbl)}</button>`).join('')}
+      ].map(([id, lbl]) => `<button type="button" class="tx-chip ${NET_UI.tunFilter === id ? 'active' : ''}" onclick="NET_UI.tunFilter='${id}'; patchTunnelsLiveDOM();">${lbl}</button>`).join('')}
     </div>`;
 
   const renderTunGroup = (title, icon, sub, col, items) => {
@@ -2131,7 +2131,7 @@ async function tunnelSpeedtest(id) {
 }
 
 async function tunnelLogs(id, name) {
-  openModal('<span class="tx-vi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg></span> Logs — ' + name, '<pre class="tx-pre">Loading logs...</pre>', '', 'lg');
+  openModal('Logs — ' + name, '<pre class="tx-pre">Loading logs...</pre>', '', 'lg');
   const r = await api('api/tunnels/' + id + '/action', 'POST', { action: 'logs' });
   if ($('md-body')) $('md-body').innerHTML = `<pre class="tx-pre">${esc((r && (r.output || r.error)) || 'No logs')}</pre>`;
 }
@@ -2693,7 +2693,7 @@ window.refreshBenchmarkWorkspace = async function () {
 };
 
 async function inspectTunnelMetrics(id, name) {
-  openModal('<span class="tx-vi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg></span> Tunnel Metrics — ' + name, '<pre class="tx-pre">Loading telemetry...</pre>');
+  openModal('Tunnel Metrics — ' + name, '<pre class="tx-pre">Loading telemetry...</pre>');
   const r = await api('api/tunnels/' + id + '/metrics');
   if ($('md-body')) $('md-body').innerHTML = `<pre class="tx-pre">${esc(JSON.stringify(r, null, 2))}</pre>`;
 }
@@ -2903,7 +2903,7 @@ async function testProtocolInModal(id) {
         }
       } catch (e) {}
     }
-    await prog2.finish(true, isFa() ? `<span class="tx-vi is-ok" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg></span> تست ${pLbl} موفق بود` : `<span class="tx-vi is-ok" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg></span> ${pLbl} passed`);
+    await prog2.finish(true, isFa() ? `تست ${pLbl} موفق بود` : `${pLbl} passed`);
     const mbs = spdVal > 0 ? ` (${(spdVal / 8).toFixed(spdVal >= 80 ? 1 : 2)} MB/s)` : '';
     const rg = $('tp-res-grid');
     if (rg) {
@@ -2930,7 +2930,7 @@ async function resolveNodeIPv6() {
 function openEdgeScanModalUI() {
   const irOpts = `<option value="0">${isFa() ? 'سرور مستر (Master)' : 'Master Host'}</option>` +
     TX.servers.filter(s => s.role === 'iran').map(s => `<option value="${s.id}">${esc(s.name)} (${esc(s.host)})</option>`).join('');
-  openModal(isFa() ? '<span class="tx-vi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg></span> اسکنر IP تمیز (Cloudflare / Arvan)' : '<span class="tx-vi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg></span> Clean Edge IP Scanner', `
+  openModal(isFa() ? 'اسکنر IP تمیز (Cloudflare / Arvan)' : 'Clean Edge IP Scanner', `
     <div style="display:grid; grid-template-columns:1fr 1fr 100px; gap:10px;">
       <div class="tx-field"><label>${isFa() ? 'اسکن از سرور' : 'Scan From'}</label><select id="es-srv" class="tx-sel">${irOpts}</select></div>
       <div class="tx-field"><label>Provider</label><select id="es-prov" class="tx-sel"><option value="cloudflare">Cloudflare</option><option value="arvan">ArvanCloud</option><option value="custom">Custom IPs</option></select></div>
@@ -2967,10 +2967,10 @@ async function runBenchPing8() {
   const irId = parseInt($('bn-ir')?.value || '0', 10);
   const frId = parseInt($('bn-fr')?.value || '0', 10);
   if (!irId || !frId) return;
-  openModal(isFa() ? '<span class="tx-vi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4.9 19.1C1 15.2 1 8.8 4.9 4.9"/><path d="M7.8 16.2c-2.3-2.3-2.3-6.1 0-8.5"/><circle cx="12" cy="12" r="2"/><path d="M16.2 7.8c2.3 2.3 2.3 6.1 0 8.5"/><path d="M19.1 4.9C23 8.8 23 15.2 19.1 19.1"/></svg></span> تست پینگ ۸تایی بین دو سرور' : '<span class="tx-vi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4.9 19.1C1 15.2 1 8.8 4.9 4.9"/><path d="M7.8 16.2c-2.3-2.3-2.3-6.1 0-8.5"/><circle cx="12" cy="12" r="2"/><path d="M16.2 7.8c2.3 2.3 2.3 6.1 0 8.5"/><path d="M19.1 4.9C23 8.8 23 15.2 19.1 19.1"/></svg></span> 8-Packet Ping Test', renderTxProgBox('p8-prog', isFa() ? 'ارسال ۸ پکت ICMP بین ایران و خارج...' : 'Sending 8 ICMP packets...') + '<div id="p8-res"></div>');
+  openModal(isFa() ? 'تست پینگ ۸تایی بین دو سرور' : '8-Packet Ping Test', renderTxProgBox('p8-prog', isFa() ? 'ارسال ۸ پکت ICMP بین ایران و خارج...' : 'Sending 8 ICMP packets...') + '<div id="p8-res"></div>');
   const prog = startTxProgress('p8-prog', [[0, isFa() ? 'اندازه‌گیری پینگ و پکت‌لاس...' : 'Measuring latency & packet loss...']], 260);
   const r = await api('api/tunnels/ping8', 'POST', { iran_server_id: irId, foreign_server_id: frId }, 30000);
-  await prog.finish(!!(r && r.ok), r && r.ok ? `<span class="tx-vi is-ok" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg></span> ${r.ip_ver || 'IPv4'} — ${r.avg_ms || 0} ms · Loss ${r.loss_pct || 0}%` : 'Failed');
+  await prog.finish(!!(r && r.ok), r && r.ok ? `${r.ip_ver || 'IPv4'} — ${r.avg_ms || 0} ms · Loss ${r.loss_pct || 0}%` : 'Failed');
   if ($('p8-res')) $('p8-res').innerHTML = r && r.ok ? `<div class="tx-spd-grid">
     <div class="tx-spd-tile" style="--tile-col:var(--ok);"><small>Avg RTT</small><strong>${esc(r.avg_ms)} ms</strong></div>
     <div class="tx-spd-tile" style="--tile-col:var(--accent);"><small>Received</small><strong>${r.received}/${r.sent}</strong></div>
@@ -2982,7 +2982,7 @@ async function runBenchLinkTest() {
   const irId = parseInt($('bn-ir')?.value || '0', 10);
   const frId = parseInt($('bn-fr')?.value || '0', 10);
   if (!irId || !frId) return;
-  openModal(isFa() ? '<span class="tx-vi is-accent" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg></span> تست سرعت لینک خام (LinkTest)' : '<span class="tx-vi is-accent" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg></span> Raw Link Speedtest', renderTxProgBox('lt-prog', isFa() ? 'تست سرعت مستقیم بین سرور ایران و خارج...' : 'Testing raw throughput between nodes...') + '<div id="lt-res"></div>', '', 'lg');
+  openModal(isFa() ? 'تست سرعت لینک خام (LinkTest)' : 'Raw Link Speedtest', renderTxProgBox('lt-prog', isFa() ? 'تست سرعت مستقیم بین سرور ایران و خارج...' : 'Testing raw throughput between nodes...') + '<div id="lt-res"></div>', '', 'lg');
   const prog = startTxProgress('lt-prog', [[0, isFa() ? 'اجرای iperf3 / تست سرعت لینک...' : 'Running raw link speedtest...']], 320);
   const r = await api('api/tunnels/linktest', 'POST', { iran_server_id: irId, foreign_server_id: frId }, 65000);
   await prog.finish(!!(r && r.ok), r && r.ok ? (isFa() ? 'تست لینک کامل شد' : 'LinkTest Done') : 'Failed');
