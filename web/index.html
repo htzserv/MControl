@@ -17640,50 +17640,60 @@ body[data-te-v2="1"][data-te-navmodel="minimal"][data-te-navpos="right"] #chrome
   padding: 2px 1px;
 }
 .te2-mini-prev.is-graphite {
-  background: linear-gradient(180deg, #111216 0%, #0b0c0f 100%) !important;
-  border: 1px solid rgba(255,255,255,.10) !important;
-  box-shadow: inset 0 1px 0 rgba(255,255,255,.06) !important;
+  background-color: #1b1e26 !important;
+  background-image:
+    radial-gradient(rgba(255,255,255,.16) 1px, transparent 1px),
+    radial-gradient(ellipse 90% 60% at 20% 0%, color-mix(in srgb, var(--accent) 26%, transparent), transparent 65%),
+    radial-gradient(ellipse 80% 60% at 90% 100%, color-mix(in srgb, var(--accent2) 22%, transparent), transparent 65%) !important;
+  background-size: 9px 9px, 100% 100%, 100% 100% !important;
+  border: 1px solid rgba(255,255,255,.14) !important;
 }
 .te2-mini-prev.is-graphite .mp-box {
-  background: #17191f !important;
-  border: 1px solid rgba(255,255,255,.09) !important;
+  background: #252a36 !important;
+  border: 1px solid rgba(255,255,255,.14) !important;
   border-radius: 7px !important;
   height: 18px; width: 78%;
 }
 .te2-mini-prev.is-graphite .mp-bar {
-  background: var(--accent) !important;
-  height: 6px; width: 46%; border-radius: 999px;
-  opacity: .9;
+  background: linear-gradient(90deg, var(--accent), var(--accent2)) !important;
+  height: 6px; width: 52%; border-radius: 999px;
 }
 .te2-mini-prev.is-ceramic {
-  background: linear-gradient(180deg, #f7f7fa 0%, #ededf2 100%) !important;
-  border: 1px solid rgba(15,23,42,.08) !important;
+  background:
+    radial-gradient(circle at 18% 15%, color-mix(in srgb, var(--accent) 28%, #f4f2f8), transparent 62%),
+    radial-gradient(circle at 88% 85%, color-mix(in srgb, var(--accent2) 28%, #f8f6fb), #f4f3f8) !important;
+  border: 1px solid rgba(15,23,42,.09) !important;
   box-shadow: inset 0 1px 0 #ffffff !important;
 }
 .te2-mini-prev.is-ceramic .mp-box {
   background: #ffffff !important;
-  border: 1px solid rgba(15,23,42,.05) !important;
+  border: 1px solid rgba(15,23,42,.06) !important;
   border-radius: 12px !important;
   height: 19px; width: 80%;
-  box-shadow: 0 4px 12px -4px rgba(15,23,42,.12) !important;
+  box-shadow: 0 5px 14px -5px rgba(15,23,42,.18) !important;
 }
 .te2-mini-prev.is-ceramic .mp-bar {
-  background: var(--accent) !important;
-  height: 6px; width: 42%; border-radius: 999px;
+  background: linear-gradient(90deg, var(--accent), var(--accent2)) !important;
+  height: 6px; width: 48%; border-radius: 999px;
 }
 .te2-mini-prev.is-obsidian {
-  background: #040406 !important;
-  border: 1px solid rgba(255,255,255,.13) !important;
+  background-color: #141722 !important;
+  background-image:
+    linear-gradient(rgba(255,255,255,.08) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255,255,255,.08) 1px, transparent 1px),
+    radial-gradient(ellipse 80% 60% at 85% 10%, color-mix(in srgb, var(--accent2) 24%, transparent), transparent 65%) !important;
+  background-size: 12px 12px, 12px 12px, 100% 100% !important;
+  border: 1px solid color-mix(in srgb, var(--accent) 42%, rgba(255,255,255,.16)) !important;
 }
 .te2-mini-prev.is-obsidian .mp-box {
-  background: #0c0d10 !important;
-  border: 1px solid rgba(255,255,255,.12) !important;
+  background: #1d2233 !important;
+  border: 1px solid rgba(255,255,255,.16) !important;
   border-radius: 5px !important;
   height: 18px; width: 78%;
 }
 .te2-mini-prev.is-obsidian .mp-bar {
-  background: #10b981 !important;
-  height: 5px; width: 38%; border-radius: 999px;
+  background: linear-gradient(90deg, var(--accent), var(--accent2)) !important;
+  height: 5px; width: 46%; border-radius: 999px;
 }
 /* Accent Swatches Row */
 .te2-accents {
@@ -17951,60 +17961,66 @@ body[data-te-v2="1"][data-te-corners="round"] .mc-sel-opt {
 /* 3. Dramatically Distinct Styles: iOS 27 LIQUID GLASS | MATERIAL (Matte Flat) | CLEAN ELECTRIC NEON */
 
 /* ══════════════════════════════════════════════════════════════════
-   STYLE A: APPLE LIQUID GLASS (Modern macOS / iOS 26 Optical Glass)
-   Neutral studio canvas, hairline specular top-edge, refined vibrancy
+   STYLE A: APPLE LIQUID GLASS (Modern macOS / iOS 26 Vibrant Mesh Glass)
+   Rich dual-accent silky liquid wallpaper + optical frosted crystal cards
    ══════════════════════════════════════════════════════════════════ */
 body[data-te-v2="1"][data-te-style="glass"] {
-  --blur: 28px;
+  --blur: 30px;
   --bw: 1px;
-  background-color: #0d0f14;
+  background-color: #141c2f;
   background-image:
-    radial-gradient(ellipse 90% 42% at 50% -12%, rgba(255, 255, 255, 0.055), transparent 62%),
-    radial-gradient(ellipse 55% 36% at 50% -6%, color-mix(in srgb, var(--accent) 8%, transparent), transparent 64%) !important;
+    radial-gradient(ellipse 68% 54% at 10% 4%, color-mix(in srgb, var(--accent) 34%, transparent), transparent 62%),
+    radial-gradient(ellipse 64% 52% at 90% 10%, color-mix(in srgb, var(--accent2) 30%, transparent), transparent 60%),
+    radial-gradient(ellipse 74% 48% at 52% 104%, color-mix(in srgb, var(--accent) 22%, color-mix(in srgb, var(--accent2) 18%, transparent)), transparent 64%),
+    linear-gradient(155deg, #172138 0%, #111829 52%, #181f35 100%) !important;
   background-attachment: fixed !important;
 }
 body[data-te-v2="1"][data-te-style="glass"].light-mode {
-  background-color: #f4f5f8;
+  background-color: #eaf0fb;
   background-image:
-    radial-gradient(ellipse 85% 40% at 50% -10%, color-mix(in srgb, var(--accent) 6%, #ffffff), transparent 65%),
-    linear-gradient(180deg, #f8f9fc 0%, #eff1f6 100%) !important;
+    radial-gradient(ellipse 66% 52% at 8% 4%, color-mix(in srgb, var(--accent) 24%, transparent), transparent 60%),
+    radial-gradient(ellipse 64% 50% at 92% 8%, color-mix(in srgb, var(--accent2) 22%, transparent), transparent 60%),
+    radial-gradient(ellipse 72% 48% at 50% 104%, color-mix(in srgb, var(--accent) 14%, transparent), transparent 64%),
+    linear-gradient(180deg, #f6f9ff 0%, #e7eefb 100%) !important;
 }
 body[data-te-v2="1"][data-te-style="glass"][data-te-amoled="1"]:not(.light-mode) {
   background-color: #000000 !important;
   background-image:
-    radial-gradient(ellipse 68% 34% at 50% -14%, rgba(255, 255, 255, 0.045), transparent 66%) !important;
+    radial-gradient(ellipse 64% 40% at 22% -10%, color-mix(in srgb, var(--accent) 18%, transparent), transparent 64%),
+    radial-gradient(ellipse 60% 38% at 80% -10%, color-mix(in srgb, var(--accent2) 16%, transparent), transparent 64%) !important;
 }
 
-/* Apple Liquid Glass Cards (Dark: clean neutral smoked glass + hairline top specular light) */
+/* Apple Liquid Glass Cards (Dark: crisp optical crystal refracting the liquid mesh) */
 body[data-te-v2="1"][data-te-style="glass"] .card,
 body[data-te-v2="1"][data-te-style="glass"] .srv-row-wrap,
 body[data-te-v2="1"][data-te-style="glass"] .ob-happ-card,
 body[data-te-v2="1"][data-te-style="glass"] .set-grp,
 body[data-te-v2="1"][data-te-style="glass"] .set-rail-top,
 body[data-te-v2="1"][data-te-style="glass"] .te2-sec {
-  background: linear-gradient(180deg, rgba(36, 40, 50, 0.62) 0%, rgba(24, 27, 35, 0.56) 100%) !important;
-  border: 1px solid rgba(255, 255, 255, 0.105) !important;
+  background: linear-gradient(155deg, rgba(255, 255, 255, 0.11) 0%, rgba(28, 38, 60, 0.50) 100%) !important;
+  border: 1px solid rgba(255, 255, 255, 0.16) !important;
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.16),
-    inset 0 -1px 0 rgba(0, 0, 0, 0.22),
-    0 12px 32px -16px rgba(0, 0, 0, 0.52) !important;
-  backdrop-filter: blur(28px) saturate(185%) !important;
-  -webkit-backdrop-filter: blur(28px) saturate(185%) !important;
+    inset 0 1px 0 rgba(255, 255, 255, 0.28),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.18),
+    0 16px 38px -18px rgba(0, 0, 0, 0.48) !important;
+  backdrop-filter: blur(30px) saturate(215%) !important;
+  -webkit-backdrop-filter: blur(30px) saturate(215%) !important;
 }
-/* Apple Liquid Glass Cards (Light: crisp translucent studio glass + hairline rim) */
+/* Apple Liquid Glass Cards (Light: airy studio crystal with luminous top rim) */
 body[data-te-v2="1"][data-te-style="glass"].light-mode .card,
 body[data-te-v2="1"][data-te-style="glass"].light-mode .srv-row-wrap,
 body[data-te-v2="1"][data-te-style="glass"].light-mode .ob-happ-card,
 body[data-te-v2="1"][data-te-style="glass"].light-mode .set-grp,
 body[data-te-v2="1"][data-te-style="glass"].light-mode .set-rail-top,
 body[data-te-v2="1"][data-te-style="glass"].light-mode .te2-sec {
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.80) 0%, rgba(255, 255, 255, 0.66) 100%) !important;
-  border: 1px solid rgba(15, 23, 42, 0.075) !important;
+  background: linear-gradient(155deg, rgba(255, 255, 255, 0.78) 0%, rgba(255, 255, 255, 0.54) 100%) !important;
+  border: 1px solid rgba(255, 255, 255, 0.90) !important;
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.96),
-    0 8px 26px -14px rgba(15, 23, 42, 0.10) !important;
-  backdrop-filter: blur(28px) saturate(190%) !important;
-  -webkit-backdrop-filter: blur(28px) saturate(190%) !important;
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.98),
+    0 0 0 0.5px rgba(15, 23, 42, 0.065),
+    0 12px 32px -14px rgba(15, 35, 85, 0.13) !important;
+  backdrop-filter: blur(30px) saturate(215%) !important;
+  -webkit-backdrop-filter: blur(30px) saturate(215%) !important;
 }
 
 /* Apple Liquid Glass Modals & Popovers */
@@ -18015,13 +18031,13 @@ body[data-te-v2="1"][data-te-style="glass"] .ob-row-pop,
 body[data-te-v2="1"][data-te-style="glass"] .srv-dd-menu,
 body[data-te-v2="1"][data-te-style="glass"] #nav-compact-menu,
 body[data-te-v2="1"][data-te-style="glass"] .mc-more-pop {
-  background: linear-gradient(180deg, rgba(38, 42, 52, 0.84) 0%, rgba(22, 25, 33, 0.82) 100%) !important;
-  border: 1px solid rgba(255, 255, 255, 0.14) !important;
+  background: linear-gradient(155deg, rgba(44, 54, 78, 0.80) 0%, rgba(22, 30, 48, 0.82) 100%) !important;
+  border: 1px solid rgba(255, 255, 255, 0.20) !important;
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.22),
-    0 24px 54px -16px rgba(0, 0, 0, 0.65) !important;
-  backdrop-filter: blur(34px) saturate(195%) !important;
-  -webkit-backdrop-filter: blur(34px) saturate(195%) !important;
+    inset 0 1px 0 rgba(255, 255, 255, 0.30),
+    0 24px 54px -16px rgba(0, 0, 0, 0.60) !important;
+  backdrop-filter: blur(34px) saturate(215%) !important;
+  -webkit-backdrop-filter: blur(34px) saturate(215%) !important;
 }
 body[data-te-v2="1"][data-te-style="glass"].light-mode .modal-box,
 body[data-te-v2="1"][data-te-style="glass"].light-mode .mc-sel-pop,
@@ -18030,11 +18046,12 @@ body[data-te-v2="1"][data-te-style="glass"].light-mode .ob-row-pop,
 body[data-te-v2="1"][data-te-style="glass"].light-mode .srv-dd-menu,
 body[data-te-v2="1"][data-te-style="glass"].light-mode #nav-compact-menu,
 body[data-te-v2="1"][data-te-style="glass"].light-mode .mc-more-pop {
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.90) 0%, rgba(248, 249, 252, 0.84) 100%) !important;
-  border: 1px solid rgba(15, 23, 42, 0.085) !important;
+  background: linear-gradient(155deg, rgba(255, 255, 255, 0.88) 0%, rgba(246, 250, 255, 0.78) 100%) !important;
+  border: 1px solid rgba(255, 255, 255, 0.94) !important;
   box-shadow:
     inset 0 1px 0 #ffffff,
-    0 20px 48px -14px rgba(15, 23, 42, 0.14) !important;
+    0 0 0 0.5px rgba(15, 23, 42, 0.08),
+    0 20px 48px -14px rgba(15, 35, 85, 0.16) !important;
 }
 
 /* Apple Liquid Glass Recessed Inputs & Selects */
@@ -18044,9 +18061,9 @@ body[data-te-v2="1"][data-te-style="glass"] .field textarea,
 body[data-te-v2="1"][data-te-style="glass"] .mc-sel-btn,
 body[data-te-v2="1"][data-te-style="glass"] .m4-bubble-inp,
 body[data-te-v2="1"][data-te-style="glass"] .m4-bubble-sel {
-  background: rgba(255, 255, 255, 0.055) !important;
-  border: 1px solid rgba(255, 255, 255, 0.11) !important;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06) !important;
+  background: rgba(255, 255, 255, 0.075) !important;
+  border: 1px solid rgba(255, 255, 255, 0.15) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.10) !important;
   transition: border-color .16s ease, box-shadow .16s ease, background .16s ease;
 }
 body[data-te-v2="1"][data-te-style="glass"].light-mode .field input:not([type="checkbox"]):not([type="radio"]):not([type="color"]),
@@ -18055,55 +18072,67 @@ body[data-te-v2="1"][data-te-style="glass"].light-mode .field textarea,
 body[data-te-v2="1"][data-te-style="glass"].light-mode .mc-sel-btn,
 body[data-te-v2="1"][data-te-style="glass"].light-mode .m4-bubble-inp,
 body[data-te-v2="1"][data-te-style="glass"].light-mode .m4-bubble-sel {
-  background: rgba(255, 255, 255, 0.72) !important;
-  border: 1px solid rgba(15, 23, 42, 0.09) !important;
+  background: rgba(255, 255, 255, 0.68) !important;
+  border: 1px solid rgba(15, 23, 42, 0.10) !important;
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.96) !important;
 }
 body[data-te-v2="1"][data-te-style="glass"] :is(input, select, textarea, .mc-sel-btn):focus,
 body[data-te-v2="1"][data-te-style="glass"] .mc-sel-open {
-  border-color: var(--accent) !important;
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 20%, transparent) !important;
+  border-color: color-mix(in srgb, var(--accent) 75%, #ffffff) !important;
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 20%, transparent), inset 0 1px 0 rgba(255,255,255,.32) !important;
 }
 body[data-te-v2="1"][data-te-style="glass"] .mc-sel-opt.is-selected,
 body[data-te-v2="1"][data-te-style="glass"] .mc-sel-opt[aria-selected="true"] {
-  background: color-mix(in srgb, var(--accent) 14%, rgba(255,255,255,.06)) !important;
-  border: 1px solid color-mix(in srgb, var(--accent) 32%, transparent) !important;
+  background: linear-gradient(135deg, color-mix(in srgb, var(--accent) 20%, rgba(255,255,255,.06)), color-mix(in srgb, var(--accent2) 16%, rgba(255,255,255,.04))) !important;
+  border: 1px solid color-mix(in srgb, var(--accent) 38%, rgba(255,255,255,.22)) !important;
   color: var(--accent) !important;
 }
 
-/* Apple Liquid Glass Active Capsule (Refined Vibrant Lens — No Muddy Rainbow) */
+/* Apple Liquid Glass Dual-Accent Active Capsule & Primary Button */
 body[data-te-v2="1"][data-te-style="glass"] .te2-seg-btn.active,
 body[data-te-v2="1"][data-te-style="glass"] #set-rail .set-nav-item.active,
 body[data-te-v2="1"][data-te-style="glass"] .nav-item.active {
-  background: color-mix(in srgb, var(--accent) 22%, rgba(255, 255, 255, 0.11)) !important;
-  border: 1px solid color-mix(in srgb, var(--accent) 42%, rgba(255, 255, 255, 0.22)) !important;
+  background: linear-gradient(135deg, color-mix(in srgb, var(--accent) 30%, rgba(255,255,255,.14)), color-mix(in srgb, var(--accent2) 24%, rgba(255,255,255,.08))) !important;
+  border: 1px solid color-mix(in srgb, var(--accent) 44%, rgba(255, 255, 255, 0.34)) !important;
   color: #ffffff !important;
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.28),
-    0 4px 14px -6px color-mix(in srgb, var(--accent) 45%, transparent) !important;
+    inset 0 1px 0 rgba(255, 255, 255, 0.38),
+    0 6px 18px -8px color-mix(in srgb, var(--accent) 52%, transparent) !important;
 }
 body[data-te-v2="1"][data-te-style="glass"].light-mode .te2-seg-btn.active,
 body[data-te-v2="1"][data-te-style="glass"].light-mode #set-rail .set-nav-item.active,
 body[data-te-v2="1"][data-te-style="glass"].light-mode .nav-item.active {
-  background: color-mix(in srgb, var(--accent) 12%, rgba(255, 255, 255, 0.90)) !important;
-  border: 1px solid color-mix(in srgb, var(--accent) 28%, rgba(15, 23, 42, 0.06)) !important;
+  background: linear-gradient(135deg, color-mix(in srgb, var(--accent) 18%, rgba(255,255,255,.84)), color-mix(in srgb, var(--accent2) 15%, rgba(255,255,255,.68))) !important;
+  border: 1px solid color-mix(in srgb, var(--accent) 38%, rgba(255, 255, 255, 0.92)) !important;
   color: var(--accent) !important;
   box-shadow:
     inset 0 1px 0 #ffffff,
-    0 4px 12px -6px rgba(15, 23, 42, 0.12) !important;
+    0 6px 16px -8px color-mix(in srgb, var(--accent) 34%, transparent) !important;
 }
 body[data-te-v2="1"][data-te-style="glass"] .btn-sky {
-  background: linear-gradient(180deg, color-mix(in srgb, var(--accent) 92%, #ffffff) 0%, var(--accent) 100%) !important;
-  color: var(--on-accent, #ffffff) !important;
-  border: 1px solid color-mix(in srgb, var(--accent) 75%, #ffffff) !important;
-  box-shadow: inset 0 1px 0 rgba(255,255,255,.32), 0 6px 18px -8px color-mix(in srgb, var(--accent) 52%, transparent) !important;
+  background: linear-gradient(135deg, var(--accent) 0%, var(--accent2) 100%) !important;
+  color: #ffffff !important;
+  border: 1px solid rgba(255, 255, 255, 0.30) !important;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.42), 0 8px 22px -8px color-mix(in srgb, var(--accent) 55%, transparent) !important;
 }
 
 /* ══════════════════════════════════════════════════════════════════
-   STYLE B: MATERIAL (Clean Matte Solid Surfaces)
+   STYLE B: MATERIAL YOU (Expressive Elevated Tonal Surfaces + Dual-Accent)
    ══════════════════════════════════════════════════════════════════ */
 body[data-te-v2="1"][data-te-style="material"] {
   --blur: 0px;
+  background-color: #192030;
+  background-image:
+    linear-gradient(135deg, color-mix(in srgb, var(--accent) 11%, #1b2234) 0%, #192030 48%, color-mix(in srgb, var(--accent2) 11%, #1a2132) 100%) !important;
+  background-attachment: fixed !important;
+}
+body[data-te-v2="1"][data-te-style="material"].light-mode {
+  background-color: #eef2fa;
+  background-image:
+    linear-gradient(135deg, color-mix(in srgb, var(--accent) 8%, #f3f6fc) 0%, #eef2fa 50%, color-mix(in srgb, var(--accent2) 8%, #f2f4fb) 100%) !important;
+}
+body[data-te-v2="1"][data-te-style="material"][data-te-amoled="1"]:not(.light-mode) {
+  background-color: #000000 !important;
   background-image: none !important;
 }
 body[data-te-v2="1"][data-te-style="material"] .card,
@@ -18115,7 +18144,7 @@ body[data-te-v2="1"][data-te-style="material"] .te2-sec,
 body[data-te-v2="1"][data-te-style="material"] .modal-box {
   background: var(--surface) !important;
   border: 1px solid var(--border) !important;
-  box-shadow: 0 2px 6px rgba(0, 0, 0, .14) !important;
+  box-shadow: 0 3px 10px -2px rgba(0, 0, 0, .20) !important;
   backdrop-filter: none !important;
   -webkit-backdrop-filter: none !important;
 }
@@ -18128,14 +18157,16 @@ body[data-te-v2="1"][data-te-style="material"].light-mode .te2-sec,
 body[data-te-v2="1"][data-te-style="material"].light-mode .modal-box {
   background: #ffffff !important;
   border: 1px solid #d7e0ec !important;
-  box-shadow: 0 1px 2px rgba(15, 23, 42, .05), 0 4px 12px -4px rgba(15, 23, 42, .08) !important;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, .06), 0 6px 16px -6px rgba(15, 23, 42, .09) !important;
 }
 body[data-te-v2="1"][data-te-style="material"] .btn-sky,
-body[data-te-v2="1"][data-te-style="material"] .te2-seg-btn.active {
-  background: var(--accent) !important;
-  color: var(--on-accent) !important;
-  border-color: var(--accent) !important;
-  box-shadow: 0 2px 6px -2px color-mix(in srgb, var(--accent) 45%, transparent) !important;
+body[data-te-v2="1"][data-te-style="material"] .te2-seg-btn.active,
+body[data-te-v2="1"][data-te-style="material"] .nav-item.active,
+body[data-te-v2="1"][data-te-style="material"] #set-rail .set-nav-item.active {
+  background: linear-gradient(135deg, var(--accent) 0%, var(--accent2) 100%) !important;
+  color: #ffffff !important;
+  border-color: transparent !important;
+  box-shadow: 0 4px 12px -4px color-mix(in srgb, var(--accent) 48%, transparent) !important;
 }
 
 /* ══════════════════════════════════════════════════════════════════
@@ -18145,7 +18176,7 @@ body[data-te-v2="1"][data-te-style="material"] .te2-seg-btn.active {
 body[data-te-v2="1"][data-te-style="neon"] {
   --blur: 16px;
   --bw: 1.25px;
-  background-color: #0d1326 !important;
+  background-color: #131a32 !important;
   background-image:
     radial-gradient(ellipse 78% 24% at 50% -4%, color-mix(in srgb, var(--accent) 26%, transparent), transparent 72%),
     radial-gradient(ellipse 56% 48% at 6% 12%, color-mix(in srgb, var(--accent) 24%, transparent), transparent 62%),
@@ -18175,7 +18206,7 @@ body[data-te-v2="1"][data-te-style="neon"] .ob-happ-card,
 body[data-te-v2="1"][data-te-style="neon"] .set-grp,
 body[data-te-v2="1"][data-te-style="neon"] .set-rail-top,
 body[data-te-v2="1"][data-te-style="neon"] .te2-sec {
-  background: color-mix(in srgb, #121a32 82%, transparent) !important;
+  background: color-mix(in srgb, #1a2442 84%, transparent) !important;
   border: 1.25px solid color-mix(in srgb, var(--accent) 48%, rgba(255, 255, 255, 0.12)) !important;
   box-shadow:
     0 0 14px -5px color-mix(in srgb, var(--accent) 48%, transparent),
@@ -18330,17 +18361,31 @@ body[data-te-v2="1"][data-te-style="neon"] .mc-sel-open {
 }
 
 /* ══════════════════════════════════════════════════════════════════
-   STYLE D: LINEAR / GRAPHITE (Ultra-Crisp Carbon DevOps Minimalism)
+   STYLE D: GRAPHITE (Linear / Raycast Carbon + Precision Dot-Matrix)
    ══════════════════════════════════════════════════════════════════ */
 body[data-te-v2="1"][data-te-style="graphite"] {
   --blur: 0px;
   --bw: 1px;
-  background-color: #0b0c0f;
-  background-image: radial-gradient(ellipse 75% 32% at 50% -14%, rgba(255, 255, 255, 0.032), transparent 65%) !important;
+  background-color: #1b1e26;
+  background-image:
+    radial-gradient(rgba(255, 255, 255, 0.085) 1px, transparent 1px),
+    radial-gradient(ellipse 72% 40% at 18% -6%, color-mix(in srgb, var(--accent) 18%, transparent), transparent 64%),
+    radial-gradient(ellipse 64% 38% at 86% 106%, color-mix(in srgb, var(--accent2) 16%, transparent), transparent 64%) !important;
+  background-size: 22px 22px, 100% 100%, 100% 100% !important;
+  background-attachment: fixed !important;
 }
 body[data-te-v2="1"][data-te-style="graphite"].light-mode {
-  background-color: #f6f7f9;
-  background-image: none !important;
+  background-color: #f3f5f8;
+  background-image:
+    radial-gradient(rgba(15, 23, 42, 0.09) 1px, transparent 1px),
+    radial-gradient(ellipse 70% 38% at 15% 0%, color-mix(in srgb, var(--accent) 12%, transparent), transparent 62%),
+    radial-gradient(ellipse 62% 38% at 88% 102%, color-mix(in srgb, var(--accent2) 10%, transparent), transparent 62%) !important;
+  background-size: 22px 22px, 100% 100%, 100% 100% !important;
+}
+body[data-te-v2="1"][data-te-style="graphite"][data-te-amoled="1"]:not(.light-mode) {
+  background-color: #000000 !important;
+  background-image: radial-gradient(rgba(255, 255, 255, 0.07) 1px, transparent 1px) !important;
+  background-size: 22px 22px !important;
 }
 body[data-te-v2="1"][data-te-style="graphite"] .card,
 body[data-te-v2="1"][data-te-style="graphite"] .srv-row-wrap,
@@ -18353,8 +18398,8 @@ body[data-te-v2="1"][data-te-style="graphite"] .mc-sel-pop,
 body[data-te-v2="1"][data-te-style="graphite"] #nav-compact-menu,
 body[data-te-v2="1"][data-te-style="graphite"] .mc-more-pop {
   background: var(--surface) !important;
-  border: 1px solid rgba(255, 255, 255, 0.08) !important;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.045), 0 4px 16px -8px rgba(0, 0, 0, 0.48) !important;
+  border: 1px solid rgba(255, 255, 255, 0.10) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.07), 0 8px 24px -12px rgba(0, 0, 0, 0.42) !important;
   backdrop-filter: none !important;
   -webkit-backdrop-filter: none !important;
 }
@@ -18369,35 +18414,46 @@ body[data-te-v2="1"][data-te-style="graphite"].light-mode .mc-sel-pop,
 body[data-te-v2="1"][data-te-style="graphite"].light-mode #nav-compact-menu,
 body[data-te-v2="1"][data-te-style="graphite"].light-mode .mc-more-pop {
   background: #ffffff !important;
-  border: 1px solid #e4e6ec !important;
-  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04) !important;
+  border: 1px solid #dfe3ec !important;
+  box-shadow: 0 2px 6px -2px rgba(15, 23, 42, 0.06) !important;
 }
 body[data-te-v2="1"][data-te-style="graphite"] .te2-seg-btn.active,
 body[data-te-v2="1"][data-te-style="graphite"] #set-rail .set-nav-item.active,
 body[data-te-v2="1"][data-te-style="graphite"] .nav-item.active {
-  background: color-mix(in srgb, var(--accent) 14%, var(--row)) !important;
-  border: 1px solid color-mix(in srgb, var(--accent) 44%, transparent) !important;
+  background: linear-gradient(135deg, color-mix(in srgb, var(--accent) 20%, var(--row)), color-mix(in srgb, var(--accent2) 18%, var(--row))) !important;
+  border: 1px solid color-mix(in srgb, var(--accent) 52%, var(--accent2)) !important;
   color: var(--text) !important;
-  box-shadow: none !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14) !important;
 }
 body[data-te-v2="1"][data-te-style="graphite"] .btn-sky {
-  background: var(--accent) !important;
-  color: var(--on-accent, #ffffff) !important;
-  border: 1px solid color-mix(in srgb, var(--accent) 85%, #ffffff) !important;
-  box-shadow: inset 0 1px 0 rgba(255,255,255,.18) !important;
+  background: linear-gradient(135deg, var(--accent) 0%, var(--accent2) 100%) !important;
+  color: #ffffff !important;
+  border: 1px solid color-mix(in srgb, var(--accent) 70%, #ffffff) !important;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.22) !important;
 }
 
 /* ══════════════════════════════════════════════════════════════════
-   STYLE E: APPLE BENTO / SOFT CERAMIC (Tactile Studio Surfaces)
+   STYLE E: APPLE BENTO / CERAMIC (Warm Titanium & Pearlescent Studio)
    ══════════════════════════════════════════════════════════════════ */
 body[data-te-v2="1"][data-te-style="ceramic"] {
   --blur: 14px;
   --bw: 1px;
-  background-color: #141417;
-  background-image: none !important;
+  background-color: #211f28;
+  background-image:
+    radial-gradient(ellipse 78% 58% at 88% 6%, color-mix(in srgb, var(--accent2) 24%, transparent), transparent 62%),
+    radial-gradient(ellipse 72% 54% at 10% 96%, color-mix(in srgb, var(--accent) 22%, transparent), transparent 62%),
+    linear-gradient(160deg, #25222d 0%, #1e1d25 55%, #23202c 100%) !important;
+  background-attachment: fixed !important;
 }
 body[data-te-v2="1"][data-te-style="ceramic"].light-mode {
-  background-color: #f5f5f7;
+  background-color: #f6f4f9;
+  background-image:
+    radial-gradient(ellipse 74% 52% at 88% 6%, color-mix(in srgb, var(--accent2) 17%, transparent), transparent 62%),
+    radial-gradient(ellipse 70% 50% at 12% 96%, color-mix(in srgb, var(--accent) 16%, transparent), transparent 62%),
+    linear-gradient(180deg, #faf9fc 0%, #f1eff6 100%) !important;
+}
+body[data-te-v2="1"][data-te-style="ceramic"][data-te-amoled="1"]:not(.light-mode) {
+  background-color: #000000 !important;
   background-image: none !important;
 }
 body[data-te-v2="1"][data-te-style="ceramic"] .card,
@@ -18407,9 +18463,9 @@ body[data-te-v2="1"][data-te-style="ceramic"] .set-grp,
 body[data-te-v2="1"][data-te-style="ceramic"] .set-rail-top,
 body[data-te-v2="1"][data-te-style="ceramic"] .te2-sec,
 body[data-te-v2="1"][data-te-style="ceramic"] .modal-box {
-  background: var(--surface) !important;
-  border: 1px solid rgba(255, 255, 255, 0.065) !important;
-  box-shadow: 0 10px 30px -16px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.06) !important;
+  background: linear-gradient(180deg, #2f2d39 0%, #272530 100%) !important;
+  border: 1px solid rgba(255, 255, 255, 0.09) !important;
+  box-shadow: 0 14px 34px -16px rgba(0, 0, 0, 0.48), inset 0 1px 0 rgba(255, 255, 255, 0.11) !important;
   backdrop-filter: none !important;
   -webkit-backdrop-filter: none !important;
 }
@@ -18421,36 +18477,49 @@ body[data-te-v2="1"][data-te-style="ceramic"].light-mode .set-rail-top,
 body[data-te-v2="1"][data-te-style="ceramic"].light-mode .te2-sec,
 body[data-te-v2="1"][data-te-style="ceramic"].light-mode .modal-box {
   background: #ffffff !important;
-  border: 1px solid rgba(15, 23, 42, 0.045) !important;
-  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.03), 0 14px 34px -16px rgba(15, 23, 42, 0.10) !important;
+  border: 1px solid rgba(15, 23, 42, 0.055) !important;
+  box-shadow: 0 3px 8px rgba(15, 23, 42, 0.04), 0 16px 36px -16px rgba(15, 23, 42, 0.11) !important;
 }
 body[data-te-v2="1"][data-te-style="ceramic"] .te2-seg-btn.active,
 body[data-te-v2="1"][data-te-style="ceramic"] #set-rail .set-nav-item.active,
-body[data-te-v2="1"][data-te-style="ceramic"] .nav-item.active {
-  background: var(--accent) !important;
-  color: var(--on-accent, #ffffff) !important;
-  border-color: transparent !important;
-  box-shadow: 0 6px 16px -8px color-mix(in srgb, var(--accent) 55%, transparent) !important;
-}
+body[data-te-v2="1"][data-te-style="ceramic"] .nav-item.active,
 body[data-te-v2="1"][data-te-style="ceramic"] .btn-sky {
-  background: var(--accent) !important;
-  color: var(--on-accent, #ffffff) !important;
-  border: none !important;
-  box-shadow: 0 6px 18px -8px color-mix(in srgb, var(--accent) 52%, transparent) !important;
+  background: linear-gradient(135deg, var(--accent) 0%, var(--accent2) 100%) !important;
+  color: #ffffff !important;
+  border-color: transparent !important;
+  box-shadow: 0 8px 20px -8px color-mix(in srgb, var(--accent) 55%, transparent) !important;
 }
 
 /* ══════════════════════════════════════════════════════════════════
-   STYLE F: OBSIDIAN / PRECISION MONO (Deep Telemetry NOC Focus)
+   STYLE F: OBSIDIAN BLUEPRINT (Precision NOC Grid + Dual-Accent Edge)
    ══════════════════════════════════════════════════════════════════ */
 body[data-te-v2="1"][data-te-style="obsidian"] {
   --blur: 0px;
   --bw: 1px;
-  background-color: #050507;
-  background-image: none !important;
+  background-color: #151822;
+  background-image:
+    linear-gradient(rgba(255, 255, 255, 0.045) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.045) 1px, transparent 1px),
+    radial-gradient(ellipse 70% 34% at 50% -4%, color-mix(in srgb, var(--accent) 20%, transparent), transparent 66%),
+    radial-gradient(ellipse 60% 34% at 88% 104%, color-mix(in srgb, var(--accent2) 18%, transparent), transparent 66%) !important;
+  background-size: 32px 32px, 32px 32px, 100% 100%, 100% 100% !important;
+  background-attachment: fixed !important;
 }
 body[data-te-v2="1"][data-te-style="obsidian"].light-mode {
-  background-color: #fafafa;
-  background-image: none !important;
+  background-color: #f4f6fb;
+  background-image:
+    linear-gradient(rgba(15, 23, 42, 0.05) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(15, 23, 42, 0.05) 1px, transparent 1px),
+    radial-gradient(ellipse 70% 34% at 50% -4%, color-mix(in srgb, var(--accent) 13%, transparent), transparent 66%),
+    radial-gradient(ellipse 60% 34% at 88% 104%, color-mix(in srgb, var(--accent2) 11%, transparent), transparent 66%) !important;
+  background-size: 32px 32px, 32px 32px, 100% 100%, 100% 100% !important;
+}
+body[data-te-v2="1"][data-te-style="obsidian"][data-te-amoled="1"]:not(.light-mode) {
+  background-color: #000000 !important;
+  background-image:
+    linear-gradient(rgba(255, 255, 255, 0.04) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.04) 1px, transparent 1px) !important;
+  background-size: 32px 32px, 32px 32px !important;
 }
 body[data-te-v2="1"][data-te-style="obsidian"] .card,
 body[data-te-v2="1"][data-te-style="obsidian"] .srv-row-wrap,
@@ -18463,8 +18532,8 @@ body[data-te-v2="1"][data-te-style="obsidian"] .mc-sel-pop,
 body[data-te-v2="1"][data-te-style="obsidian"] #nav-compact-menu,
 body[data-te-v2="1"][data-te-style="obsidian"] .mc-more-pop {
   background: var(--surface) !important;
-  border: 1px solid rgba(255, 255, 255, 0.11) !important;
-  box-shadow: none !important;
+  border: 1px solid color-mix(in srgb, var(--accent) 22%, rgba(255, 255, 255, 0.12)) !important;
+  box-shadow: inset 0 2px 0 -1px color-mix(in srgb, var(--accent) 45%, var(--accent2)), 0 8px 24px -14px rgba(0, 0, 0, 0.48) !important;
   backdrop-filter: none !important;
   -webkit-backdrop-filter: none !important;
 }
@@ -18479,77 +18548,67 @@ body[data-te-v2="1"][data-te-style="obsidian"].light-mode .mc-sel-pop,
 body[data-te-v2="1"][data-te-style="obsidian"].light-mode #nav-compact-menu,
 body[data-te-v2="1"][data-te-style="obsidian"].light-mode .mc-more-pop {
   background: #ffffff !important;
-  border: 1px solid #d4d4d8 !important;
-  box-shadow: none !important;
+  border: 1px solid color-mix(in srgb, var(--accent) 24%, #d4d8e4) !important;
+  box-shadow: inset 0 2px 0 -1px color-mix(in srgb, var(--accent) 55%, var(--accent2)) !important;
 }
 body[data-te-v2="1"][data-te-style="obsidian"] .te2-seg-btn.active,
 body[data-te-v2="1"][data-te-style="obsidian"] #set-rail .set-nav-item.active,
 body[data-te-v2="1"][data-te-style="obsidian"] .nav-item.active {
-  background: rgba(255, 255, 255, 0.10) !important;
-  border: 1px solid rgba(255, 255, 255, 0.24) !important;
+  background: linear-gradient(135deg, color-mix(in srgb, var(--accent) 26%, #1f2435), color-mix(in srgb, var(--accent2) 22%, #1f2435)) !important;
+  border: 1px solid var(--accent) !important;
   color: #ffffff !important;
-  box-shadow: none !important;
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent2) 35%, transparent) !important;
 }
 body[data-te-v2="1"][data-te-style="obsidian"].light-mode .te2-seg-btn.active,
 body[data-te-v2="1"][data-te-style="obsidian"].light-mode #set-rail .set-nav-item.active,
 body[data-te-v2="1"][data-te-style="obsidian"].light-mode .nav-item.active {
-  background: #18181b !important;
-  border: 1px solid #18181b !important;
+  background: linear-gradient(135deg, var(--accent) 0%, var(--accent2) 100%) !important;
+  border: 1px solid transparent !important;
   color: #ffffff !important;
-  box-shadow: none !important;
 }
 body[data-te-v2="1"][data-te-style="obsidian"] .btn-sky {
-  background: #f4f4f5 !important;
-  color: #09090b !important;
-  border: 1px solid #ffffff !important;
-  box-shadow: none !important;
-}
-body[data-te-v2="1"][data-te-style="obsidian"].light-mode .btn-sky {
-  background: #18181b !important;
+  background: linear-gradient(135deg, var(--accent) 0%, var(--accent2) 100%) !important;
   color: #ffffff !important;
-  border: 1px solid #18181b !important;
+  border: 1px solid color-mix(in srgb, var(--accent) 75%, #ffffff) !important;
 }
 
-/* Style Preview Thumbnails in Theme Studio */
+/* Style Preview Thumbnails in Theme Studio (All 6 Live Dual-Accent Previews) */
 .te2-mini-prev.is-glass {
-  background: linear-gradient(180deg, #1b202b 0%, #11141c 100%) !important;
-  border: 1px solid rgba(255,255,255,.16) !important;
-  box-shadow: inset 0 1px 0 rgba(255,255,255,.24) !important;
+  background:
+    radial-gradient(circle at 18% 18%, color-mix(in srgb, var(--accent) 44%, #18223a), transparent 64%),
+    radial-gradient(circle at 86% 84%, color-mix(in srgb, var(--accent2) 40%, #141c2f), #141c2f) !important;
+  border: 1px solid rgba(255,255,255,.26) !important;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.36) !important;
 }
 .te2-mini-prev.is-glass .mp-box {
-  background: rgba(255,255,255,.11) !important;
-  border: 1px solid rgba(255,255,255,.20) !important;
-  box-shadow: inset 0 1px 0 rgba(255,255,255,.26) !important;
-}
-.te2-mini-prev.is-glass .mp-bar {
-  background: var(--accent) !important;
-}
-.te2-mini-prev.is-glass .mp-box {
-  background: rgba(255,255,255,.68) !important;
-  border: 1px solid rgba(255,255,255,.92) !important;
-  box-shadow: inset 0 1px 0 #ffffff !important;
+  background: rgba(255,255,255,.16) !important;
+  border: 1px solid rgba(255,255,255,.32) !important;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.42) !important;
 }
 .te2-mini-prev.is-glass .mp-bar {
   background: linear-gradient(90deg, var(--accent), var(--accent2)) !important;
 }
+.te2-mini-prev.is-material {
+  background: linear-gradient(135deg, color-mix(in srgb, var(--accent) 16%, #eef2fa), color-mix(in srgb, var(--accent2) 16%, #e7ecf7)) !important;
+  border: 1px solid #cbd5e1 !important;
+}
 .te2-mini-prev.is-material .mp-bar {
-  background: var(--accent) !important;
+  background: linear-gradient(90deg, var(--accent), var(--accent2)) !important;
 }
 .te2-mini-prev.is-neon {
   background:
-    radial-gradient(circle at 16% 14%, color-mix(in srgb, var(--accent) 32%, transparent), transparent 62%),
-    radial-gradient(circle at 86% 88%, color-mix(in srgb, var(--accent2) 28%, transparent), #0d1326 74%) !important;
+    radial-gradient(circle at 16% 14%, color-mix(in srgb, var(--accent) 36%, transparent), transparent 62%),
+    radial-gradient(circle at 86% 88%, color-mix(in srgb, var(--accent2) 32%, transparent), #131a32 74%) !important;
   border: 1.5px solid var(--accent) !important;
   box-shadow: 0 0 12px -2px color-mix(in srgb, var(--accent) 65%, transparent), inset 0 0 10px -4px color-mix(in srgb, var(--accent) 45%, transparent) !important;
 }
 .te2-mini-prev.is-neon .mp-box {
-  background: #0a0f1f !important;
+  background: #141d38 !important;
   border: 1px solid var(--accent2) !important;
   box-shadow: 0 0 8px -2px color-mix(in srgb, var(--accent2) 65%, transparent) !important;
 }
 .te2-mini-prev.is-neon .mp-bar {
-  background: color-mix(in srgb, var(--accent) 22%, #0a0f1f) !important;
-  border: 1.2px solid var(--accent) !important;
+  background: linear-gradient(90deg, var(--accent), var(--accent2)) !important;
   box-shadow: 0 0 10px -1px color-mix(in srgb, var(--accent) 80%, transparent) !important;
 }
 
@@ -20041,8 +20100,10 @@ html body[data-te-v2="1"][data-mc-advanced2="true"] #chrome #util-bar {
           <button type="button" data-lstyle="ceramic" onclick="setThemeV2({style:'ceramic'}); renderLoginSwatches();">Ceramic</button>
           <button type="button" data-lstyle="obsidian" onclick="setThemeV2({style:'obsidian'}); renderLoginSwatches();">Obsidian</button>
         </div>
-        <div class="lt-sec-hd"><span id="lt-lbl-pal">Accent Color</span></div>
-        <div class="te2-accents" id="login-swatches" style="gap:7px;"></div>
+        <div class="lt-sec-hd"><span id="lt-lbl-pal">Primary Accent</span></div>
+        <div class="te2-accents" id="login-swatches" style="gap:7px; margin-bottom:8px;"></div>
+        <div class="lt-sec-hd"><span id="lt-lbl-pal2">Secondary Accent</span></div>
+        <div class="te2-accents" id="login-swatches-2" style="gap:7px;"></div>
       </div>
     </div>
   </div>
@@ -20082,7 +20143,7 @@ html body[data-te-v2="1"][data-mc-advanced2="true"] #chrome #util-bar {
       </span>
       <span class="nav-bub-drawer ver-slide-drawer">
         <span class="ver-side-lbl" id="nav-ver-side-lbl">Update</span>
-        <span class="mono" id="nav-ver-lbl">v1.1.3.6</span>
+        <span class="mono" id="nav-ver-lbl">v1.1.3.7</span>
         <span class="ver-upd-drawer" id="nav-ver-drawer">
           <span class="ver-upd-sep">•</span>
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5"/><path d="m5 12 7-7 7 7"/></svg>
@@ -25244,51 +25305,51 @@ function effMode() {
 }
 function te2Palette(cfg, isDark) {
   const acc = cfg.accent || '#2563eb';
-  const acc2 = (cfg.style === 'neon') ? (cfg.accent2 || '#8b5cf6') : acc;
+  const acc2 = cfg.accent2 || '#8b5cf6';
   if (!isDark) {
     if (cfg.style === 'glass') {
       return {
-        bg: '#f4f5f8', surface: '#ffffff', text: '#111318', muted: '#636876',
-        border: 'rgba(15,23,42,.08)', row: 'rgba(15,23,42,.04)',
+        bg: '#eaf0fb', surface: '#ffffff', text: '#131f36', muted: '#5a6b88',
+        border: 'rgba(30,58,138,.12)', row: 'rgba(226,235,250,.60)',
         green: '#059669', red: '#dc2626', yellow: '#d97706', purple: '#7c3aed', cyan: '#0284c7',
         acc, acc2
       };
     }
     if (cfg.style === 'graphite') {
       return {
-        bg: '#f6f7f9', surface: '#ffffff', text: '#111317', muted: '#626875',
-        border: '#e4e6ec', row: '#eff1f5',
+        bg: '#f3f5f8', surface: '#ffffff', text: '#111317', muted: '#626875',
+        border: '#dfe3ec', row: '#ebeef4',
         green: '#059669', red: '#dc2626', yellow: '#d97706', purple: '#7c3aed', cyan: '#0284c7',
         acc, acc2
       };
     }
     if (cfg.style === 'ceramic') {
       return {
-        bg: '#f5f5f7', surface: '#ffffff', text: '#1d1d1f', muted: '#6e6e73',
-        border: 'rgba(0,0,0,.06)', row: '#efeff4',
+        bg: '#f6f4f9', surface: '#ffffff', text: '#1d1d1f', muted: '#6e6e73',
+        border: 'rgba(15,23,42,.065)', row: '#efedf5',
         green: '#16a34a', red: '#dc2626', yellow: '#d97706', purple: '#7c3aed', cyan: '#0284c7',
         acc, acc2
       };
     }
     if (cfg.style === 'obsidian') {
       return {
-        bg: '#fafafa', surface: '#ffffff', text: '#09090b', muted: '#52525b',
-        border: '#d4d4d8', row: '#f4f4f5',
+        bg: '#f4f6fb', surface: '#ffffff', text: '#0f121a', muted: '#555b6e',
+        border: '#d4d8e4', row: '#eaedf6',
         green: '#059669', red: '#dc2626', yellow: '#d97706', purple: '#7c3aed', cyan: '#0284c7',
         acc, acc2
       };
     }
     if (cfg.style === 'neon') {
       return {
-        bg: '#eff3fc', surface: '#ffffff', text: '#0f172a', muted: '#526280',
-        border: '#cbd5e1', row: '#e8eef9',
+        bg: '#edf2fd', surface: '#ffffff', text: '#0f172a', muted: '#526280',
+        border: '#cbd5e1', row: '#e6ecf9',
         green: '#059669', red: '#e11d48', yellow: '#d97706', purple: '#7c3aed', cyan: '#0284c7',
         acc, acc2
       };
     }
     return {
-      bg: '#f3f6fb', surface: '#ffffff', text: '#111827', muted: '#64748b',
-      border: '#dde4ef', row: '#eef2f8',
+      bg: '#eef2fa', surface: '#ffffff', text: '#111827', muted: '#64748b',
+      border: '#d7e0ec', row: '#e8eef8',
       green: '#10b981', red: '#ef4444', yellow: '#f59e0b', purple: '#8b5cf6', cyan: '#06b6d4',
       acc, acc2
     };
@@ -25303,47 +25364,47 @@ function te2Palette(cfg, isDark) {
   }
   if (cfg.style === 'graphite') {
     return {
-      bg: '#0b0c0f', surface: '#121419', text: '#eef0f4', muted: '#8a909e',
-      border: '#22252e', row: '#181b22',
-      green: '#10b981', red: '#ef4444', yellow: '#f59e0b', purple: '#a78bfa', cyan: '#38bdf8',
+      bg: '#1b1e26', surface: '#242834', text: '#f0f2f7', muted: '#9aa1b2',
+      border: '#343a4b', row: '#2b303f',
+      green: '#10b981', red: '#f43f5e', yellow: '#f59e0b', purple: '#a78bfa', cyan: '#38bdf8',
       acc, acc2
     };
   }
   if (cfg.style === 'ceramic') {
     return {
-      bg: '#141417', surface: '#1d1d21', text: '#f5f5f7', muted: '#98989f',
-      border: '#2c2c32', row: '#25252b',
+      bg: '#211f28', surface: '#2d2b37', text: '#f6f5fa', muted: '#a7a4b5',
+      border: '#3d3a4a', row: '#353242',
       green: '#30d158', red: '#ff453a', yellow: '#ffd60a', purple: '#bf5af2', cyan: '#64d2ff',
       acc, acc2
     };
   }
   if (cfg.style === 'obsidian') {
     return {
-      bg: '#050507', surface: '#0c0c10', text: '#f4f4f5', muted: '#71717a',
-      border: '#222228', row: '#141419',
-      green: '#22c55e', red: '#ef4444', yellow: '#eab308', purple: '#a855f7', cyan: '#38bdf8',
+      bg: '#151822', surface: '#1f2332', text: '#f2f4fa', muted: '#959cb3',
+      border: '#30364c', row: '#262b3d',
+      green: '#22c55e', red: '#f43f5e', yellow: '#eab308', purple: '#a855f7', cyan: '#38bdf8',
       acc, acc2
     };
   }
   if (cfg.style === 'neon') {
     return {
-      bg: '#070a14', surface: '#0e1425', text: '#eef4ff', muted: '#8fa3c4',
-      border: '#1f2d4d', row: '#131c33',
+      bg: '#131a32', surface: '#1b2544', text: '#eff5ff', muted: '#9ab0d4',
+      border: '#2c3d69', row: '#222f54',
       green: '#22c55e', red: '#fb3765', yellow: '#facc15', purple: '#c084fc', cyan: '#22d3ee',
       acc, acc2
     };
   }
   if (cfg.style === 'material') {
     return {
-      bg: '#11151d', surface: '#191f2b', text: '#eef2f9', muted: '#94a3b8',
-      border: '#283144', row: '#212836',
+      bg: '#192030', surface: '#232c40', text: '#eef3fb', muted: '#9aa9c4',
+      border: '#34415c', row: '#2b364d',
       green: '#10b981', red: '#ef4444', yellow: '#f59e0b', purple: '#a78bfa', cyan: '#38bdf8',
       acc, acc2
     };
   }
   return {
-    bg: '#0d0f14', surface: '#1a1d26', text: '#f2f4f8', muted: '#949aa8',
-    border: 'rgba(255,255,255,.11)', row: 'rgba(255,255,255,.055)',
+    bg: '#141c2f', surface: '#1e2942', text: '#f0f5ff', muted: '#9bb0d1',
+    border: 'rgba(170,202,255,.18)', row: 'rgba(38,54,88,.54)',
     green: '#30d158', red: '#ff453a', yellow: '#f59e0b', purple: '#a78bfa', cyan: '#38bdf8',
     acc, acc2
   };
@@ -25365,12 +25426,12 @@ function te2Labels() {
     st_mat: 'متریال', st_mat_d: 'لایه‌بندی تخت، مات و یکدست بدون بلور',
     st_neon: 'نئون', st_neon_d: 'حاشیه‌های درخشان و هاله دورنگ',
     st_more_btn: 'سبک‌های بیشتر (Graphite · Ceramic · Obsidian)',
-    st_graphite: 'گرافیت (Linear)', st_graphite_d: 'سبک کربنی حرفه‌ای با خطوط نازک و سرعت رندر بالا',
-    st_ceramic: 'سرامیک (Bento)', st_ceramic_d: 'کارت‌های نرم و مدرن اپل با عمق ملایم',
-    st_obsidian: 'آبسیدین (Mono)', st_obsidian_d: 'مشکی دقیق مانیتورینگ؛ فقط رنگ وضعیت‌ها برجسته است',
+    st_graphite: 'گرافیت (Linear)', st_graphite_d: 'پس‌زمینه نقطه‌ای ماتریسی + لایه‌های کربنی دو رنگ',
+    st_ceramic: 'سرامیک (Bento)', st_ceramic_d: 'تیتانیوم گرم اپل با کارت‌های برجسته نرم و هاله دو رنگ',
+    st_obsidian: 'آبسیدین (Blueprint)', st_obsidian_d: 'پس‌زمینه گرید مهندسی + قاب‌های دقیق مانیتورینگ',
     sec_accent: 'رنگ‌بندی (Accent)',
     acc1_lbl: 'اکسنت اصلی',
-    acc2_lbl: 'اکسنت دوم (گلس و نئون)',
+    acc2_lbl: 'اکسنت دوم (ترکیب دو رنگ)',
     custom_lbl: 'دلخواه',
     sec_corners: 'نوع گوشه‌ها',
     c_sharp: 'صاف', c_round: 'گرد', c_pill: 'خیلی گرد',
@@ -25398,12 +25459,12 @@ function te2Labels() {
     st_mat: 'Material', st_mat_d: 'Clean matte solid surfaces with zero blur',
     st_neon: 'Neon', st_neon_d: 'Dual-accent luminous borders & aura',
     st_more_btn: 'More Styles (Graphite · Ceramic · Obsidian)',
-    st_graphite: 'Graphite', st_graphite_d: 'Linear-style carbon layers & razor-thin borders',
-    st_ceramic: 'Ceramic', st_ceramic_d: 'Apple Bento soft studio cards & gentle depth',
-    st_obsidian: 'Obsidian', st_obsidian_d: 'Deep monochrome NOC focus where status pops',
+    st_graphite: 'Graphite', st_graphite_d: 'Dot-matrix carbon canvas & dual-accent studio layers',
+    st_ceramic: 'Ceramic', st_ceramic_d: 'Warm Apple titanium waves & sculpted Bento cards',
+    st_obsidian: 'Obsidian', st_obsidian_d: 'Blueprint technical grid & sharp dual-edge NOC cards',
     sec_accent: 'Accent Colors',
     acc1_lbl: 'Primary Accent',
-    acc2_lbl: 'Secondary Accent (Glass & Neon)',
+    acc2_lbl: 'Secondary Accent (Dual-Tone)',
     custom_lbl: 'Custom',
     sec_corners: 'Corner Style',
     c_sharp: 'Sharp', c_round: 'Rounded', c_pill: 'Extra Round',
@@ -25467,7 +25528,7 @@ function renderThemeV2Studio() {
   const amChk = $('te2-amoled-chk'); if (amChk) amChk.checked = !!cfg.amoled;
   const ncChk = $('te2-navcompact-chk'); if (ncChk) ncChk.checked = !!cfg.navCompact;
   const ntChk = $('te2-navtext-chk'); if (ntChk) ntChk.checked = (cfg.showNavText !== false);
-  const dualAcc = (cfg.style === 'neon');
+  const dualAcc = true;
   if ($('te2-accent-hex')) {
     $('te2-accent-hex').textContent = dualAcc
       ? `${String(cfg.accent || '#2563eb').toUpperCase()}  ·  ${String(cfg.accent2 || '#8b5cf6').toUpperCase()}`
@@ -25525,16 +25586,28 @@ function renderLoginSwatches() {
   if ($('lt-lbl-mode')) $('lt-lbl-mode').textContent = L.sec_mode;
   if ($('lt-lbl-amoled')) $('lt-lbl-amoled').textContent = L.amoled_t;
   if ($('lt-lbl-style')) $('lt-lbl-style').textContent = L.sec_style;
-  if ($('lt-lbl-pal')) $('lt-lbl-pal').textContent = L.sec_accent;
+  if ($('lt-lbl-pal')) $('lt-lbl-pal').textContent = L.acc1_lbl;
+  if ($('lt-lbl-pal2')) $('lt-lbl-pal2').textContent = L.acc2_lbl;
 
   const box = $('login-swatches');
   if (box) {
     const curLow = String(cfg.accent || '').toLowerCase();
     box.innerHTML = TE2_ACCENTS.map(sw =>
-      `<button type="button" class="te2-swatch ${sw.hex.toLowerCase() === curLow ? 'active' : ''}" style="width:28px;height:28px;background:${sw.hex};" title="${esc(sw.name)}" onclick="setThemeV2({accent:'${sw.hex}'}); renderLoginSwatches();"></button>`
+      `<button type="button" class="te2-swatch ${sw.hex.toLowerCase() === curLow ? 'active' : ''}" style="width:26px;height:26px;background:${sw.hex};" title="${esc(sw.name)}" onclick="setThemeV2({accent:'${sw.hex}'}); renderLoginSwatches();"></button>`
     ).join('') +
     `<label class="te2-custom-color" style="padding:3px 9px 3px 5px; font-size:.7rem;" title="${esc(fa ? 'دلخواه' : 'Custom')}">
-      <input type="color" style="width:19px;height:19px;" value="${cfg.accent}" oninput="setThemeV2({accent:this.value}); renderLoginSwatches();">
+      <input type="color" style="width:18px;height:18px;" value="${cfg.accent}" oninput="setThemeV2({accent:this.value}); renderLoginSwatches();">
+      <span>${esc(fa ? 'دلخواه' : 'Custom')}</span>
+    </label>`;
+  }
+  const box2 = $('login-swatches-2');
+  if (box2) {
+    const cur2Low = String(cfg.accent2 || '#8b5cf6').toLowerCase();
+    box2.innerHTML = TE2_ACCENTS.map(sw =>
+      `<button type="button" class="te2-swatch ${sw.hex.toLowerCase() === cur2Low ? 'active' : ''}" style="width:26px;height:26px;background:${sw.hex};" title="${esc(sw.name)}" onclick="setThemeV2({accent2:'${sw.hex}'}); renderLoginSwatches();"></button>`
+    ).join('') +
+    `<label class="te2-custom-color" style="padding:3px 9px 3px 5px; font-size:.7rem;" title="${esc(fa ? 'دلخواه' : 'Custom')}">
+      <input type="color" style="width:18px;height:18px;" value="${cfg.accent2 || '#8b5cf6'}" oninput="setThemeV2({accent2:this.value}); renderLoginSwatches();">
       <span>${esc(fa ? 'دلخواه' : 'Custom')}</span>
     </label>`;
   }
@@ -41997,7 +42070,7 @@ function ensureNavCompactMenu() {
       `</button>` +
       `<button type="button" class="ncm-row" id="ncm-upd-row" onclick="closeNavCompactMenu(); openUpdateModal()">` +
         `<span class="ncm-l"><span class="ncm-ico" style="color:var(--accent);"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5"/><path d="m5 12 7-7 7 7"/></svg></span><span id="ncm-upd-txt">Update</span></span>` +
-        `<span class="ncm-r"><span class="ncm-pill" id="ncm-upd-badge" style="display:none;"></span><span class="ncm-pill mono" id="ncm-ver-pill">v1.1.3.6</span></span>` +
+        `<span class="ncm-r"><span class="ncm-pill" id="ncm-upd-badge" style="display:none;"></span><span class="ncm-pill mono" id="ncm-ver-pill">v1.1.3.7</span></span>` +
       `</button>` +
       `<div class="ncm-sep"></div>` +
       `<div class="ncm-inline">` +
@@ -42153,7 +42226,7 @@ function syncNavCompactMenu() {
   }
 
   const vLbl = $('nav-ver-lbl');
-  if ($('ncm-ver-pill') && vLbl) $('ncm-ver-pill').textContent = vLbl.textContent || 'v1.1.3.6';
+  if ($('ncm-ver-pill') && vLbl) $('ncm-ver-pill').textContent = vLbl.textContent || 'v1.1.3.7';
   const updRow = $('ncm-upd-row');
   if (updRow) updRow.classList.toggle('has-upd', hasUpd);
   const uBdg = $('ncm-upd-badge');

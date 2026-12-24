@@ -1,3 +1,18 @@
+## v1.1.3.7 (Dual-Accent Universal Palette & Distinct Theme Backdrops)
+
+### Universal Dual-Color Accents & Distinct Style Canvases (`web/index.html`)
+- **Dual-Color Accents Everywhere:** Enabled Primary + Secondary accents (`--accent` & `--accent2`) across all 6 styles (in both Theme Studio and the Login Theme Drawer) with unified dual-tone active tabs, primary buttons, and live preview thumbnails.
+- **Restored Apple Liquid Glass Backdrop:** Restored a vibrant, silky macOS / iOS 26 dual-accent liquid aurora mesh behind optical frosted crystal cards (`blur(30px) saturate(215%)`) on an elevated sapphire-slate canvas (`#141c2f` dark / `#eaf0fb` light).
+- **6 Distinct Dark & Light Canvases (Elevated Non-Pitch-Black Darks):**
+  - **Apple Glass:** Vibrant macOS liquid mesh aurora (`#141c2f`) + refractive crystal cards.
+  - **Material:** Elevated tonal slate (`#192030`) with smooth diagonal dual-accent wash + zero-blur solid cards (`#232c40`).
+  - **Neon:** Elevated midnight indigo (`#131a32`) with vivid dual-neon blooms + glowing tubes.
+  - **Graphite:** Warm carbon (`#1b1e26`) with precision `22px` **dot-matrix canvas** + studio top spotlight.
+  - **Ceramic:** Warm Apple titanium (`#211f28`) with silky studio gradient waves + sculpted Bento pillow cards (`#2d2b37`).
+  - **Obsidian:** Tactical slate (`#151822`) with `32px` **technical blueprint grid** + sharp dual-accent top-edge cards (`#1f2332`).
+  - Pure `#000000` remains strictly dedicated to the **AMOLED** toggle.
+- **PWA Cache:** Bumped service worker cache to `mcontrol-pwa-v361`.
+
 ## v1.1.3.6 (Apple Liquid Glass & 6-Style Expandable Theme Studio)
 
 ### Modern Apple Liquid Glass & Balanced Minimal Navbar (`web/index.html`)
