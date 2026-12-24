@@ -844,8 +844,15 @@ func (h *Handler) tgRenderTunnelWizardPage(token string, chatID, msgID int64, wi
 				{tgBtn("MSplice", "mc:tw:tr:pulse-splice")},
 			}
 		case "wattun":
-		trs = []string{"tcp", "tls", "wss", "h2", "grpc", "udp-hop", "udp-dns", "icmp", "tcp-rev", "tls-rev", "wss-rev"}
-	case "mpulse_mux":
+			kb = [][]map[string]string{
+				{tgBtn("TCP Pool", "mc:tw:tr:tcp"), tgBtn("TLS Stealth", "mc:tw:tr:tls")},
+				{tgBtn("WSS", "mc:tw:tr:wss"), tgBtn("HTTP/2", "mc:tw:tr:h2")},
+				{tgBtn("gRPC", "mc:tw:tr:grpc"), tgBtn("UDP-Hop", "mc:tw:tr:udp-hop")},
+				{tgBtn("UDP-DNS", "mc:tw:tr:udp-dns"), tgBtn("ICMP", "mc:tw:tr:icmp")},
+				{tgBtn("TCP-Rev", "mc:tw:tr:tcp-rev"), tgBtn("TLS-Rev", "mc:tw:tr:tls-rev")},
+				{tgBtn("WSS-Rev", "mc:tw:tr:wss-rev")},
+			}
+		case "mpulse_mux":
 			kb = [][]map[string]string{
 				{tgBtn("MReality-MUX", "mc:tw:tr:pulse-realitymux"), tgBtn("MXHTTPS-MUX", "mc:tw:tr:pulse-xhttpsmux")},
 				{tgBtn("MXHTTP-MUX", "mc:tw:tr:pulse-xhttpmux"), tgBtn("MTLS-MUX", "mc:tw:tr:pulse-tlsmux")},
