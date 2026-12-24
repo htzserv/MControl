@@ -1,3 +1,9 @@
+## v1.1.3.2 (Critical Hotfix)
+
+### Fixed Instant Browser Freeze / Tab Crash on Load
+- **Removed Empty-Match `VI_RE` Infinite Loop (`web/index.html`, `web/owner-hub.html`):** When emojis were converted to build-time SVGs in `v1.1.3.1`, the legacy runtime `VI_MAP` retained an empty `""` key, generating a zero-length regex match in `while ((m = VI_RE.exec(txt)) !== null)` that hung the browser on `DOMContentLoaded`. Replaced the dead runtime scanner with a zero-overhead no-op while preserving `window.mcVecIconHtml`, and bumped PWA Service Worker cache to `mcontrol-pwa-v356`.
+- **Cleaned Remaining `<option>` & `esc()` SVG Wrappers (`web/index.html`, `web/test-net.js`, `web/test-ops.js`):** Fixed unescaped SVG fallback icons in custom server groups and removed inline `<svg>` tags inside `<option>` elements.
+
 ## v1.1.3.1 (Stable)
 
 ### WatTunnel v4.7.0 Native Integration & MPulse v1.6.0 Sync

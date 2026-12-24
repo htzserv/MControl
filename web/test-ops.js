@@ -798,10 +798,10 @@ window.refreshTermVault = async function () {
 
 window.renderTerminalView = function (root) {
   const tgtOpts = `
-    <option value="local" ${OPS_UI.termTarget === 'local' ? 'selected' : ''}><span class="tx-vi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="8" rx="2"/><rect x="2" y="13" width="20" height="8" rx="2"/><line x1="6" y1="7" x2="6.01" y2="7"/><line x1="6" y1="17" x2="6.01" y2="17"/></svg></span> Master Host (Local)</option>
-    <option value="fleet:all" ${OPS_UI.termTarget === 'fleet:all' ? 'selected' : ''}><span class="tx-vi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg></span> Fleet Broadcast: All</option>
-    <option value="fleet:iran" ${OPS_UI.termTarget === 'fleet:iran' ? 'selected' : ''}><svg class="flag-svg" style="width:18px;height:12px;vertical-align:-1px;border-radius:2px;" viewBox="0 0 30 20"><rect width="30" height="6.67" fill="#239f40"/><rect y="6.67" width="30" height="6.67" fill="#fff"/><rect y="13.33" width="30" height="6.67" fill="#da0000"/><circle cx="15" cy="10" r="2.2" fill="#da0000"/></svg> Fleet Broadcast: Iran</option>
-    <option value="fleet:foreign" ${OPS_UI.termTarget === 'fleet:foreign' ? 'selected' : ''}><span class="tx-vi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg></span> Fleet Broadcast: Foreign</option>
+    <option value="local" ${OPS_UI.termTarget === 'local' ? 'selected' : ''}>Master Host (Local)</option>
+    <option value="fleet:all" ${OPS_UI.termTarget === 'fleet:all' ? 'selected' : ''}>Fleet Broadcast: All</option>
+    <option value="fleet:iran" ${OPS_UI.termTarget === 'fleet:iran' ? 'selected' : ''}>Fleet Broadcast: Iran</option>
+    <option value="fleet:foreign" ${OPS_UI.termTarget === 'fleet:foreign' ? 'selected' : ''}>Fleet Broadcast: Foreign</option>
     ${TX.servers.map(s => `<option value="${s.id}" ${OPS_UI.termTarget === String(s.id) ? 'selected' : ''}>${ccFlag(s.country_code)} ${esc(s.name)} (${esc(s.host)})</option>`).join('')}`;
   const isFleet = OPS_UI.termTarget.startsWith('fleet:');
 

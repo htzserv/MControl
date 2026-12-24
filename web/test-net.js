@@ -789,8 +789,8 @@ function openNodeModal(id) {
       <div class="tx-field"><label>${isFa() ? 'نام سرور' : 'Node Name'}</label><input id="nd-name" class="tx-inp" value="${esc(s ? s.name : '')}" placeholder="e.g. Germany-1"></div>
       <div class="tx-field"><label>${isFa() ? 'نقش' : 'Role'}</label>
         <select id="nd-role" class="tx-sel">
-          <option value="iran" ${s && s.role === 'iran' ? 'selected' : ''}><svg class="flag-svg" style="width:18px;height:12px;vertical-align:-1px;border-radius:2px;" viewBox="0 0 30 20"><rect width="30" height="6.67" fill="#239f40"/><rect y="6.67" width="30" height="6.67" fill="#fff"/><rect y="13.33" width="30" height="6.67" fill="#da0000"/><circle cx="15" cy="10" r="2.2" fill="#da0000"/></svg> ${esc(t('iran'))}</option>
-          <option value="foreign" ${!s || s.role !== 'iran' ? 'selected' : ''}><span class="tx-vi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg></span> ${esc(t('foreign'))}</option>
+          <option value="iran" ${s && s.role === 'iran' ? 'selected' : ''}>${esc(t('iran'))}</option>
+          <option value="foreign" ${!s || s.role !== 'iran' ? 'selected' : ''}>${esc(t('foreign'))}</option>
         </select>
       </div>
     </div>
