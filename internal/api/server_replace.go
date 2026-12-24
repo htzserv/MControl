@@ -212,7 +212,7 @@ func (h *Handler) handleServerReplaceLiveStart(w http.ResponseWriter, r *http.Re
 				if !req.DeleteTunnels || req.RebuildTunnels {
 					engLow := strings.ToLower(strings.TrimSpace(tu.Engine))
 					switch engLow {
-					case "mpulse", "backhaul", "rathole", "gost", "paqet":
+					case "mpulse", "wattun", "backhaul", "rathole", "gost", "paqet":
 						if !neededEngSet[engLow] {
 							neededEngSet[engLow] = true
 							neededEngines = append(neededEngines, engLow)
@@ -855,12 +855,12 @@ func (h *Handler) executeServerReplaceLiveJob(
 				iranCmd, forCmd := buildTunnelDeployScripts(&tu, iranSrv, forSrv, portList, h.panelInstanceID())
 
 				var resIran, resFor sshclient.Result
-				if tu.Engine == "gost" || tu.Engine == "paqet" || (tu.Engine == "mpulse" && mpulseIsDirect(&tu)) {
+				if tu.Engine == "gost" || tu.Engine == "paqet" || (tu.Engine == "mpulse" && mpulseIsDirect(&tu)) || (tu.Engine == "wattun" && !wattunIsReverse(&tu)) {
 					resFor = h.runOnServer(forSrv, forCmd, 60*time.Second)
 					if resFor.Err == nil {
 						resIran = h.runOnServer(iranSrv, iranCmd, 60*time.Second)
 					}
-				} else if tu.Engine == "mpulse" || tu.Engine == "rathole" || tu.Engine == "backhaul" {
+				} else if tu.Engine == "mpulse" || tu.Engine == "rathole" || tu.Engine == "backhaul" || (tu.Engine == "wattun" && wattunIsReverse(&tu)) {
 					resIran = h.runOnServer(iranSrv, iranCmd, 60*time.Second)
 					if resIran.Err == nil {
 						resFor = h.runOnServer(forSrv, forCmd, 60*time.Second)

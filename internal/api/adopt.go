@@ -436,6 +436,8 @@ func parseMControlScan(out string, srv *db.Server) []DetectedMCTunnel {
 				dt.Engine = "rathole"
 			case strings.Contains(lowSvc, "mpulse"):
 				dt.Engine = "mpulse"
+			case strings.Contains(lowSvc, "wattun") || ru.CfgExt == "yml":
+				dt.Engine = "wattun"
 			case strings.Contains(lowSvc, "gost"):
 				dt.Engine = "gost"
 			case strings.Contains(lowSvc, "paqet"):
@@ -619,6 +621,57 @@ func parseMControlScan(out string, srv *db.Server) []DetectedMCTunnel {
 				dt.Ports = formatPortSet(portSet)
 				break
 			}
+
+		case "yml":
+			dt.Engine = "wattun"
+			if strings.Contains(cfg, "mode: client") {
+				dt.Side = "iran"
+			} else if strings.Contains(cfg, "mode: server") {
+				dt.Side = "foreign"
+			}
+			for _, ln := range strings.Split(cfg, "\n") {
+				tr := strings.TrimSpace(ln)
+				if strings.HasPrefix(tr, "carrier:") {
+					dt.Transport = strings.Trim(strings.TrimSpace(strings.TrimPrefix(tr, "carrier:")), `"'`)
+				} else if strings.HasPrefix(tr, "key:") {
+					dt.Token = strings.Trim(strings.TrimSpace(strings.TrimPrefix(tr, "key:")), `"'`)
+				} else if strings.HasPrefix(tr, "peer:") {
+					ph, pp := splitHostPortLoose(strings.Trim(strings.TrimSpace(strings.TrimPrefix(tr, "peer:")), `"'`))
+					if isUsableRemoteIP(ph) && !hostMatches(ph, srv) {
+						dt.PeerHost = ph
+					}
+					if pp > 0 && dt.TunnelPort == 0 {
+						dt.TunnelPort = pp
+					}
+				} else if strings.HasPrefix(tr, "listen:") {
+					_, pp := splitHostPortLoose(strings.Trim(strings.TrimSpace(strings.TrimPrefix(tr, "listen:")), `"'`))
+					if pp > 0 && dt.TunnelPort == 0 {
+						dt.TunnelPort = pp
+					}
+				}
+			}
+			if strings.Contains(cfg, "reverse: true") && dt.Transport != "" && !strings.HasSuffix(dt.Transport, "-rev") {
+				dt.Transport += "-rev"
+			}
+			portSet := map[int]bool{}
+			inPorts := false
+			for _, ln := range strings.Split(cfg, "\n") {
+				tr := strings.TrimSpace(ln)
+				if tr == "ports:" {
+					inPorts = true
+					continue
+				}
+				if inPorts {
+					if strings.HasPrefix(tr, "- ") {
+						if p := atoiSafe(strings.TrimSpace(strings.TrimPrefix(tr, "- "))); p > 0 && p <= 65535 {
+							portSet[p] = true
+						}
+					} else if tr != "" {
+						inPorts = false
+					}
+				}
+			}
+			dt.Ports = formatPortSet(portSet)
 
 		case "yaml":
 			isGost := dt.Engine == "gost" || strings.Contains(cfg, "chains:") || strings.Contains(cfg, "mc-relay") || strings.Contains(cfg, "forwarder:")

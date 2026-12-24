@@ -175,7 +175,7 @@ func parseIperfMbps(out string) float64 {
 const deepWipeBenchScript = `for pf in /run/mc_bench_sink.pid /tmp/mc-bench-*/*.pid; do
   [ -f "$pf" ] || continue
   _p=$(cat "$pf" 2>/dev/null | tr -dc '0-9')
-  if [ -n "$_p" ] && [ "$_p" -gt 1 ] && tr '\0' ' ' < "/proc/$_p/cmdline" 2>/dev/null | grep -qiE 'python|mpulse|bh|backhaul|rathole|gost|paqet'; then
+  if [ -n "$_p" ] && [ "$_p" -gt 1 ] && tr '\0' ' ' < "/proc/$_p/cmdline" 2>/dev/null | grep -qiE 'python|mpulse|wattun|bh|backhaul|rathole|gost|paqet'; then
     kill -9 "$_p" 2>/dev/null || true
   fi
 done
@@ -1216,6 +1216,11 @@ func (h *Handler) handleBenchmarkStart(w http.ResponseWriter, r *http.Request) {
 	}
 	if len(req.Candidates) == 0 {
 		req.Candidates = []BenchCandidate{
+			{Engine: "wattun", Transport: "tcp", IPMode: "v4", Underlay: "ip", Label: "WatTunnel TCP Pool (8-Conn)"},
+			{Engine: "wattun", Transport: "tls", IPMode: "v4", Underlay: "ip", Label: "WatTunnel TLS Stealth"},
+			{Engine: "wattun", Transport: "wss", IPMode: "v4", Underlay: "ip", Label: "WatTunnel WSS"},
+			{Engine: "wattun", Transport: "tcp-rev", IPMode: "v4", Underlay: "ip", Label: "WatTunnel TCP-Rev"},
+			{Engine: "wattun", Transport: "udp-hop", IPMode: "v4", Underlay: "ip", Label: "WatTunnel UDP-Hop"},
 			{Engine: "mpulse", Transport: "pulse-mtls", IPMode: "v4", Underlay: "ip", Label: "MTLS Direct (Zero-Copy BBR)"},
 			{Engine: "mpulse", Transport: "pulse-reality", IPMode: "v4", Underlay: "ip", Label: "MReality Reverse (Zero-Copy BBR)"},
 			{Engine: "mpulse", Transport: "pulse-realitymux", IPMode: "v4", Underlay: "ip", Label: "MPulse REALITYMUX (BBR)"},
@@ -1394,7 +1399,7 @@ func (h *Handler) runBenchmarkJob(iran, foreign *db.Server, profile string, fixe
 
 		modeEff := c.IPMode
 		skipReason := ""
-		needBin := map[string]string{"mpulse": "mpulse", "backhaul": "bh", "rathole": "rathole", "paqet": "paqet", "gost": "gost"}[c.Engine]
+		needBin := map[string]string{"mpulse": "mpulse", "wattun": "wattun", "backhaul": "bh", "rathole": "rathole", "paqet": "paqet", "gost": "gost"}[c.Engine]
 		if needBin != "" && (!irBenchTools[needBin] || !frBenchTools[needBin]) {
 			miss := "both servers"
 			if irBenchTools[needBin] && !frBenchTools[needBin] {
@@ -1565,7 +1570,7 @@ func (h *Handler) runBenchmarkJob(iran, foreign *db.Server, profile string, fixe
 		teardownCand := fmt.Sprintf(`for _pf in %[1]s/sink.pid %[1]s/tun.pid; do
   if [ -f "$_pf" ]; then
     _p=$(cat "$_pf" 2>/dev/null | tr -dc '0-9')
-    if [ -n "$_p" ] && [ "$_p" -gt 1 ] && tr '\0' ' ' < "/proc/$_p/cmdline" 2>/dev/null | grep -qiE 'python|mpulse|bh|backhaul|rathole|gost|paqet'; then
+    if [ -n "$_p" ] && [ "$_p" -gt 1 ] && tr '\0' ' ' < "/proc/$_p/cmdline" 2>/dev/null | grep -qiE 'python|mpulse|wattun|bh|backhaul|rathole|gost|paqet'; then
       kill -9 "$_p" 2>/dev/null || true
     fi
   fi
@@ -1672,12 +1677,12 @@ echo "SINK_ERR=$(tail -n 2 %[1]s/sink.log 2>/dev/null | tr '\n' ' ')"
 				*sp = strings.ReplaceAll(*sp, "200>/run/mc-ipt.lock", "200>/run/mc-pt-ipt.lock")
 			}
 			fwOpen := benchFwOpenScript(candCtrlPort, fwTag, true)
-			if c.Engine == "gost" || (c.Engine == "mpulse" && mpulseBaseNeedsForeignFirst(c.Transport)) {
+			if c.Engine == "gost" || (c.Engine == "mpulse" && mpulseBaseNeedsForeignFirst(c.Transport)) || (c.Engine == "wattun" && wattunBaseNeedsForeignFirst(c.Transport)) {
 				rF = h.runOnServer(foreign, benchBasePrep+fwOpen+forDeploy, 22*time.Second)
 				if rF.Err == nil {
 					rI = h.runOnServer(iran, benchBasePrep+fwOpen+iranDeploy, 22*time.Second)
 				}
-			} else if c.Engine == "mpulse" && !mpulseIsKernelTransport(c.Transport) {
+			} else if (c.Engine == "mpulse" && !mpulseIsKernelTransport(c.Transport)) || (c.Engine == "wattun" && !wattunBaseNeedsForeignFirst(c.Transport)) {
 				rI = h.runOnServer(iran, benchBasePrep+fwOpen+iranDeploy, 22*time.Second)
 				if rI.Err == nil {
 					rF = h.runOnServer(foreign, benchBasePrep+fwOpen+forDeploy, 22*time.Second)

@@ -960,7 +960,7 @@ body.light .wa-err-box { color: #be123c; background: rgba(225, 29, 72, 0.1); }
       </div>
       <div class="wa-brand-txt">
         <div class="wa-brand-name" id="wa-panel-name">MControl</div>
-        <div class="wa-brand-sub"><span class="wa-dot on pulse" id="wa-live-dot"></span><span class="mono" id="wa-ver-lbl">v1.1.3</span><span id="wa-live-ts" class="mono" style="opacity:.8;">• LIVE</span></div>
+        <div class="wa-brand-sub"><span class="wa-dot on pulse" id="wa-live-dot"></span><span class="mono" id="wa-ver-lbl">v1.1.3.1</span><span id="wa-live-ts" class="mono" style="opacity:.8;">• LIVE</span></div>
       </div>
     </div>
     <div class="wa-top-right">
@@ -982,7 +982,7 @@ body.light .wa-err-box { color: #be123c; background: rgba(225, 29, 72, 0.1); }
     <div class="wa-dr-head">
       <div class="wa-dr-title">
         <span data-i="dr_heading">امکانات و تنظیمات</span>
-        <span class="wa-dr-ver mono" id="wa-dr-ver">v1.1.3</span>
+        <span class="wa-dr-ver mono" id="wa-dr-ver">v1.1.3.1</span>
       </div>
       <button type="button" class="wa-ico-btn" style="width:32px;height:32px;" onclick="waCloseDrawer()"><span class="wa-vi" aria-hidden="true" style="width:14px;height:14px;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></span></button>
     </div>
@@ -1278,6 +1278,11 @@ body.light .wa-err-box { color: #be123c; background: rgba(225, 29, 72, 0.1); }
               <button type="button" class="wa-chip" id="wsm-m-man" onclick="waSetSmartPickMode('manual')">انتخاب دستی</button>
             </div>
             <div id="wsm-man-grid" class="hidden" style="display:grid; grid-template-columns:1fr 1fr; gap:5px; font-size:.73rem;">
+              <label class="wa-check-row" style="padding:5px 7px; margin:0;"><span>WatTunnel TCP</span><input type="checkbox" class="wsm-mc" data-eng="wattun" data-tr="tcp" data-ipm="auto" data-lbl="WatTunnel TCP Pool" checked></label>
+              <label class="wa-check-row" style="padding:5px 7px; margin:0;"><span>WatTunnel TLS</span><input type="checkbox" class="wsm-mc" data-eng="wattun" data-tr="tls" data-ipm="auto" data-lbl="WatTunnel TLS" checked></label>
+              <label class="wa-check-row" style="padding:5px 7px; margin:0;"><span>WatTunnel WSS</span><input type="checkbox" class="wsm-mc" data-eng="wattun" data-tr="wss" data-ipm="auto" data-lbl="WatTunnel WSS"></label>
+              <label class="wa-check-row" style="padding:5px 7px; margin:0;"><span>WatTunnel TCP-Rev</span><input type="checkbox" class="wsm-mc" data-eng="wattun" data-tr="tcp-rev" data-ipm="auto" data-lbl="WatTunnel TCP-Rev" checked></label>
+              <label class="wa-check-row" style="padding:5px 7px; margin:0;"><span>WatTunnel UDP-Hop</span><input type="checkbox" class="wsm-mc" data-eng="wattun" data-tr="udp-hop" data-ipm="auto" data-lbl="WatTunnel UDP-Hop"></label>
               <label class="wa-check-row" style="padding:5px 7px; margin:0;"><span>MGRE</span><input type="checkbox" class="wsm-mc" data-eng="mpulse" data-tr="pulse-l3" data-ipm="auto" data-lbl="MGRE Direct"></label>
               <label class="wa-check-row" style="padding:5px 7px; margin:0;"><span>MXLAN</span><input type="checkbox" class="wsm-mc" data-eng="mpulse" data-tr="pulse-mesh" data-ipm="auto" data-lbl="MXLAN Direct"></label>
               <label class="wa-check-row" style="padding:5px 7px; margin:0;"><span>MTLS</span><input type="checkbox" class="wsm-mc" data-eng="mpulse" data-tr="pulse-mtls" data-ipm="auto" data-lbl="MTLS Direct" checked></label>
@@ -1374,6 +1379,17 @@ body.light .wa-err-box { color: #be123c; background: rgba(225, 29, 72, 0.1); }
               <span style="font-size:.75rem; font-weight:700;">افزودن تست IPv6 (+ IPv6) برای پروتکل‌های انتخابی</span>
               <input type="checkbox" id="wb-add-v6" onchange="waUpdateBenchSelCount()">
             </label>
+            <div style="font-size:.7rem; font-weight:800; color:var(--accent); margin:6px 0 4px;">WatTunnel v4.7 (Multi-Conn · Anti-DPI)</div>
+            <div style="display:grid; grid-template-columns:1fr 1fr; gap:5px; font-size:.72rem; margin-bottom:7px;">
+              <label class="wa-check-row" style="padding:5px 7px; margin:0;"><span>TCP Pool</span><input type="checkbox" class="wb-cand" value="wattun:tcp:v4:ip:WatTunnel TCP Pool" onchange="waUpdateBenchSelCount()" checked></label>
+              <label class="wa-check-row" style="padding:5px 7px; margin:0;"><span>TLS Stealth</span><input type="checkbox" class="wb-cand" value="wattun:tls:v4:ip:WatTunnel TLS Stealth" onchange="waUpdateBenchSelCount()" checked></label>
+              <label class="wa-check-row" style="padding:5px 7px; margin:0;"><span>WSS</span><input type="checkbox" class="wb-cand" value="wattun:wss:v4:ip:WatTunnel WSS" onchange="waUpdateBenchSelCount()" checked></label>
+              <label class="wa-check-row" style="padding:5px 7px; margin:0;"><span>UDP-Hop</span><input type="checkbox" class="wb-cand" value="wattun:udp-hop:v4:ip:WatTunnel UDP-Hop" onchange="waUpdateBenchSelCount()" checked></label>
+              <label class="wa-check-row" style="padding:5px 7px; margin:0;"><span>TCP-Rev</span><input type="checkbox" class="wb-cand" value="wattun:tcp-rev:v4:ip:WatTunnel TCP-Rev" onchange="waUpdateBenchSelCount()" checked></label>
+              <label class="wa-check-row" style="padding:5px 7px; margin:0;"><span>TLS-Rev</span><input type="checkbox" class="wb-cand" value="wattun:tls-rev:v4:ip:WatTunnel TLS-Rev" onchange="waUpdateBenchSelCount()"></label>
+              <label class="wa-check-row" style="padding:5px 7px; margin:0;"><span>HTTP/2</span><input type="checkbox" class="wb-cand" value="wattun:h2:v4:ip:WatTunnel HTTP/2" onchange="waUpdateBenchSelCount()"></label>
+              <label class="wa-check-row" style="padding:5px 7px; margin:0;"><span>ICMP</span><input type="checkbox" class="wb-cand" value="wattun:icmp:v4:ip:WatTunnel ICMP" onchange="waUpdateBenchSelCount()"></label>
+            </div>
             <div style="font-size:.7rem; font-weight:800; color:var(--accent); margin:6px 0 4px;">MPulse Direct</div>
             <div style="display:grid; grid-template-columns:1fr 1fr; gap:5px; font-size:.72rem; margin-bottom:7px;">
               <label class="wa-check-row" style="padding:5px 7px; margin:0;"><span>MGRE</span><input type="checkbox" class="wb-cand" value="mpulse:pulse-l3:v4:ip:MGRE (Direct 8-vIP)" onchange="waUpdateBenchSelCount()" checked></label>
@@ -1785,7 +1801,7 @@ body.light .wa-err-box { color: #be123c; background: rgba(225, 29, 72, 0.1); }
         </div>
       </div>
 
-      <!-- Sub-tab 3: Tunnel Alert Settings & Manual Heal (Alert-Only v1.1.3) -->
+      <!-- Sub-tab 3: Tunnel Alert Settings & Manual Heal (Alert-Only v1.1.3.1) -->
       <div id="wtg-pane-hl" class="hidden">
         <div class="wa-card">
           <div class="wa-between" style="margin-bottom:6px;">
@@ -1892,7 +1908,7 @@ body.light .wa-err-box { color: #be123c; background: rgba(225, 29, 72, 0.1); }
         <div class="wa-card">
           <div class="wa-between" style="margin-bottom:8px;">
             <strong style="font-size:.86rem;" data-i="upd_panel">بروزرسانی پنل</strong>
-            <span class="wa-pill sky mono" id="wupd-cur-ver">v1.1.3</span>
+            <span class="wa-pill sky mono" id="wupd-cur-ver">v1.1.3.1</span>
           </div>
           <div style="font-size:.76rem; color:var(--muted); margin-bottom:10px;" id="wupd-info" data-i="upd_hint">برای بررسی آخرین نسخه روی دکمه زیر بزنید.</div>
           <div class="wa-row">
@@ -2154,6 +2170,7 @@ body.light .wa-err-box { color: #be123c; background: rgba(225, 29, 72, 0.1); }
           <option value="mpulse_direct">MPulse Direct</option>
           <option value="mpulse_rev" selected>MPulse Reverse</option>
           <option value="mpulse_mux">MPulse MUX</option>
+          <option value="wattun">WatTunnel v4.7</option>
           <option value="backhaul">Backhaul</option>
           <option value="rathole">Rathole</option>
           <option value="paqet">Paqet</option>
@@ -3477,6 +3494,7 @@ async function waScanSrvSetup() {
   }
   const specs = [
     { key: 'mpulse', apiKey: 'mpulse', lbl: 'MPulse (Native)', rem: true },
+    { key: 'wattun', apiKey: 'wattun', lbl: 'WatTunnel v4.7', rem: true },
     { key: 'backhaul', apiKey: 'bh', lbl: 'Backhaul', rem: true },
     { key: 'rathole', apiKey: 'rathole', lbl: 'Rathole', rem: true },
     { key: 'paqet', apiKey: 'paqet', lbl: 'Paqet', rem: true },
@@ -3556,7 +3574,7 @@ async function waCleanSrvCores() {
   toast(lang === 'fa' ? 'در حال پاک‌سازی هسته‌ها...' : 'Cleaning core binaries...');
   const r = await api(`api/servers/${srvId}/setup/run`, 'POST', {
     action: 'uninstall_cores',
-    engines: ['mpulse', 'bh', 'xray', 'rathole', 'paqet']
+    engines: ['mpulse', 'wattun', 'bh', 'xray', 'rathole', 'paqet']
   }, 60000).catch(() => null);
   if (r && r.ok) {
     toast(lang === 'fa' ? 'هسته‌ها با موفقیت پاک شدند' : 'Cores removed');
@@ -4133,12 +4151,13 @@ function waOnTunEngChange() {
     mpulse_direct: [['pulse-l3','MGRE'],['pulse-mesh','MXLAN'],['pulse-mtls','MTLS']],
     mpulse_rev: [['pulse-reality','MReality'],['pulse-xhttps','MXHTTPS'],['pulse-xhttp','MXHTTP'],['pulse-tls','MTLS-Rev'],['pulse-kcp','MKCP'],['hybrid','MHybrid'],['pulse-splice','MSplice']],
     mpulse_mux: [['pulse-realitymux','MReality-MUX'],['pulse-xhttpsmux','MXHTTPS-MUX'],['pulse-xhttpmux','MXHTTP-MUX'],['pulse-tlsmux','MTLS-MUX'],['pulse-kcpmux','MKCP-MUX'],['tcp-mux','MTCP-MUX']],
+    wattun: [['tcp','TCP Pool'],['tls','TLS Stealth'],['wss','WSS'],['h2','HTTP/2'],['grpc','gRPC'],['ws','WS'],['udp','UDP'],['udp-hop','UDP-Hop'],['udp-dns','UDP-DNS'],['icmp','ICMP'],['tcp-rev','TCP Reverse'],['tls-rev','TLS Reverse'],['wss-rev','WSS Reverse'],['tcp+udp','Bond TCP+UDP'],['tls+udp','Bond TLS+UDP']],
     backhaul: [['tcp','TCP'],['tcpmux','TCPMUX'],['ws','WS'],['wsmux','WSMUX'],['wss','WSS'],['wssmux','WSSMUX'],['udp','UDP']],
     paqet: [['kcp','KCP']],
     rathole: [['noise','Noise'],['tcp','TCP'],['tls','TLS'],['websocket','WebSocket']],
   };
   const opts = map[eng] || [['raw','RAW']];
-  const defTr = { mpulse_direct: 'pulse-l3', mpulse_rev: 'pulse-reality', mpulse_mux: 'pulse-realitymux', backhaul: 'tcpmux', rathole: 'tcp', paqet: 'kcp' }[eng];
+  const defTr = { mpulse_direct: 'pulse-l3', mpulse_rev: 'pulse-reality', mpulse_mux: 'pulse-realitymux', wattun: 'tcp', backhaul: 'tcpmux', rathole: 'tcp', paqet: 'kcp' }[eng];
   $('mt-tr').innerHTML = opts.map(o => `<option value="${o[0]}">${o[1]}</option>`).join('');
   if (defTr && opts.some(o => o[0] === defTr)) $('mt-tr').value = defTr;
   $('mt-tr-wrap').style.display = map[eng] ? 'block' : 'none';
@@ -4887,9 +4906,9 @@ function waBenchPreset(mode, btnEl) {
     det.querySelectorAll('.wa-chip').forEach(b => b.classList.remove('active'));
     btnEl.classList.add('active');
   }
-  const rec = new Set(['mpulse:pulse-reality', 'mpulse:pulse-realitymux', 'mpulse:pulse-xhttps', 'mpulse:pulse-tls', 'mpulse:pulse-kcp', 'backhaul:tcp', 'backhaul:tcpmux', 'backhaul:wssmux', 'rathole:tcp']);
+  const rec = new Set(['wattun:tcp', 'wattun:tls', 'wattun:wss', 'wattun:tcp-rev', 'wattun:udp-hop', 'mpulse:pulse-reality', 'mpulse:pulse-realitymux', 'mpulse:pulse-xhttps', 'mpulse:pulse-tls', 'mpulse:pulse-kcp', 'backhaul:tcp', 'backhaul:tcpmux', 'backhaul:wssmux', 'rathole:tcp']);
   const revOnly = new Set(['mpulse:pulse-reality', 'mpulse:pulse-realitymux', 'mpulse:pulse-xhttps', 'mpulse:pulse-xhttpsmux', 'mpulse:pulse-xhttp', 'mpulse:pulse-xhttpmux', 'mpulse:pulse-tls', 'mpulse:pulse-tlsmux', 'mpulse:pulse-kcp', 'mpulse:pulse-kcpmux', 'mpulse:pulse-splice', 'mpulse:hybrid', 'mpulse:tls-mux', 'mpulse:tcp-mux', 'mpulse:tcp-direct', 'mpulse:udp-game', 'backhaul:tcp', 'backhaul:tcpmux', 'backhaul:ws', 'backhaul:wsmux', 'backhaul:wss', 'backhaul:wssmux', 'rathole:tcp']);
-  const anti = new Set(['mpulse:pulse-reality', 'mpulse:pulse-realitymux', 'mpulse:pulse-xhttps', 'mpulse:pulse-xhttpsmux', 'mpulse:pulse-tls', 'mpulse:pulse-tlsmux', 'backhaul:wss', 'backhaul:wssmux']);
+  const anti = new Set(['wattun:tls', 'wattun:wss', 'wattun:h2', 'wattun:tls-rev', 'mpulse:pulse-reality', 'mpulse:pulse-realitymux', 'mpulse:pulse-xhttps', 'mpulse:pulse-xhttpsmux', 'mpulse:pulse-tls', 'mpulse:pulse-tlsmux', 'backhaul:wss', 'backhaul:wssmux']);
   document.querySelectorAll('.wb-cand').forEach(el => {
     const p = el.value.split(':');
     const key = p[0] + ':' + p[1];
@@ -5816,7 +5835,7 @@ async function waCheckUpdate(quiet) {
     const r = await api('api/update/check');
     if (r && r.ok) {
       const c = r.check || {};
-      const curVer = 'v' + (c.current_version || '1.1.3') + (c.installed_beta_build > 0 ? (' • B' + c.installed_beta_build) : '');
+      const curVer = 'v' + (c.current_version || '1.1.3.1') + (c.installed_beta_build > 0 ? (' • B' + c.installed_beta_build) : '');
       if ($('wa-ver-lbl')) $('wa-ver-lbl').textContent = curVer;
       if ($('wa-dr-ver')) $('wa-dr-ver').textContent = curVer;
       if ($('wupd-cur-ver')) $('wupd-cur-ver').textContent = curVer;

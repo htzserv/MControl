@@ -2181,7 +2181,7 @@ function openTunnelModal(id = 0, mode = 'manual') {
   let ex = {};
   try { ex = tu && tu.extra_json ? JSON.parse(tu.extra_json) : {}; } catch (e) {}
   const [trCur, ipCur] = String(tu ? tu.transport : 'pulse-reality@v4').split('@');
-  const engines = ['mpulse_direct', 'mpulse_rev', 'mpulse_mux', 'backhaul', 'paqet', 'rathole'];
+  const engines = ['mpulse_direct', 'mpulse_rev', 'mpulse_mux', 'wattun', 'backhaul', 'paqet', 'rathole'];
   if (tu && tu.engine) {
     const legEng = tu.engine === 'ip6gre' ? 'gre' : tu.engine;
     if (legEng !== 'mpulse' && !engines.includes(legEng)) engines.push(legEng);
@@ -2316,6 +2316,7 @@ function syncTunnelModalTr() {
     mpulse_direct: ['pulse-l3', 'pulse-mesh', 'pulse-mtls'],
     mpulse_rev: ['pulse-reality', 'pulse-xhttps', 'pulse-xhttp', 'pulse-tls', 'pulse-kcp', 'hybrid', 'pulse-splice'],
     mpulse_mux: ['pulse-realitymux', 'pulse-xhttpsmux', 'pulse-xhttpmux', 'pulse-tlsmux', 'pulse-kcpmux', 'tcp-mux'],
+    wattun: ['tcp', 'tls', 'wss', 'h2', 'grpc', 'ws', 'udp', 'udp-hop', 'udp-dns', 'icmp', 'tcp-rev', 'tls-rev', 'wss-rev', 'tcp+udp', 'tls+udp'],
     backhaul: ['tcp', 'tcpmux', 'ws', 'wsmux', 'wss', 'wssmux', 'udp'],
     paqet: ['kcp'],
     rathole: ['noise', 'tcp', 'tls', 'udp', 'websocket', 'wss'],

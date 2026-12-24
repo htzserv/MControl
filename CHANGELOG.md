@@ -1,3 +1,13 @@
+## v1.1.3.1 (Stable)
+
+### WatTunnel v4.7.0 Native Integration & MPulse v1.6.0 Sync
+- **Full WatTunnel v4.7.0 Support (`tunnels.go`, `setup.go`, `ops.go`, `adopt.go`, `smart_tunnel.go`, `msmart.go`, `tg_tunnels.go`, `server_replace.go`, `bundle.yml`):**
+  - Integrated official **WatTunnel v4.7.0** (`wattun` + `wattun-wprobe`, `amd64` + `arm64`) with auto-sync in `bundle.yml` and guaranteed Master Direct SSH/Peer binary push (`ensureWatTunnelCachedOnMaster`).
+  - Supported 15 high-speed anti-DPI carriers: `TCP Pool` (8-conn multi-flow), `TLS Stealth`, `WSS`, `HTTP/2`, `gRPC`, `WS`, `UDP`, `UDP-Hop`, `UDP-DNS`, `ICMP`, Reverse modes (`TCP-Rev`, `TLS-Rev`, `WSS-Rev`), and Multi-Path Bonding (`TCP+UDP`, `TLS+UDP`).
+  - Wired native `/stats` live RTT, connection health, and traffic accounting (`127.0.0.1:19xxx`), `*.yml` tunnel adoption, Smart Tunnel auto-benchmarking, MSmart Benchmark Lab, Edit/Create Protocol Testing, Telegram Bot wizard, and Server Replace.
+  - Added full WatTunnel v4.7 controls across Desktop UI (`web/index.html`), Mobile Web App (`web/simple.html` with `0` emojis), and Test UI (`web/test-net.js`), plus `mcontrol-pwa-v354` cache refresh.
+- **MPulse v1.6.0 Turbo Bundle Sync:** Updated bundle sync reference to `MPulse v1.6.0` (hardware `AES-128-GCM` negotiation, `writev` frame batching, 64 KB read buffering, `TCP_NOTSENT_LOWAT`, 8-lane default striping).
+
 ## v1.1.3 (Stable)
 
 ### Full Test Subsystem Overhaul (`internal/api/tunnels.go`, `smart_tunnel.go`, `msmart.go`, `web/*`)

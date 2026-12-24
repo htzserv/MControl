@@ -266,7 +266,7 @@ timeout 2 "$BIN" -v 2>&1 || timeout 2 "$BIN" --version 2>&1 || true`
 
 // smartProbeInstalledTools probes live binaries on srv (eliminates stale DB InstalledTools during Smart Tunnel & MSmart).
 func (h *Handler) smartProbeInstalledTools(srv *db.Server) map[string]bool {
-	cmd := `for b in mpulse bh backhaul rathole paqet gost; do
+	cmd := `for b in mpulse wattun bh backhaul rathole paqet gost; do
   if command -v "$b" >/dev/null 2>&1 || [ -x "/usr/local/bin/$b" ] || [ -x "/usr/bin/$b" ]; then
     echo "HAS:$b"
   fi
@@ -666,6 +666,8 @@ func (h *Handler) runSmartTunnelJob(iran, foreign *db.Server, customName, normPo
 					tr = "tls"
 				} else if eng == "mpulse" {
 					tr = "pulse-reality"
+				} else if eng == "wattun" {
+					tr = "tcp"
 				} else {
 					tr = "tcp"
 				}
@@ -681,10 +683,20 @@ func (h *Handler) runSmartTunnelJob(iran, foreign *db.Server, customName, normPo
 		// Auto mode: build per-engine buckets from LIVE installed binaries on BOTH servers,
 		// then round-robin pick across engines so Smart Tunnel ALWAYS compares multiple engines
 		// (MPulse, Backhaul, Rathole, Paqet) instead of filling all slots with one engine!
+		hasWT := hasToolBoth("wattun")
 		hasMP := hasToolBoth("mpulse")
 		hasBH := irBHVer != "" && frBHVer != ""
 		var buckets [][]BenchCandidate
 
+		if hasWT {
+			buckets = append(buckets, []BenchCandidate{
+				{Engine: "wattun", Transport: "tcp", IPMode: stack, Underlay: "ip", Label: "WatTunnel TCP Pool (" + stackTag + ")"},
+				{Engine: "wattun", Transport: "tls", IPMode: stack, Underlay: "ip", Label: "WatTunnel TLS Stealth (" + stackTag + ")"},
+				{Engine: "wattun", Transport: "wss", IPMode: stack, Underlay: "ip", Label: "WatTunnel WSS (" + stackTag + ")"},
+				{Engine: "wattun", Transport: "tcp-rev", IPMode: stack, Underlay: "ip", Label: "WatTunnel TCP-Rev (" + stackTag + ")"},
+				{Engine: "wattun", Transport: "udp-hop", IPMode: stack, Underlay: "ip", Label: "WatTunnel UDP-Hop (" + stackTag + ")"},
+			})
+		}
 		if hasMP {
 			// MPulse Proprietary Reverse Zero-Copy + BBR carriers FIRST (Reality, XHTTPS, TLS, UDP)
 			b := []BenchCandidate{
@@ -868,7 +880,7 @@ func (h *Handler) runSmartTunnelJob(iran, foreign *db.Server, customName, normPo
 		teardownCand := fmt.Sprintf(`for _pf in %[1]s/sink.pid %[1]s/tun.pid; do
   if [ -f "$_pf" ]; then
     _p=$(cat "$_pf" 2>/dev/null | tr -dc '0-9')
-    if [ -n "$_p" ] && [ "$_p" -gt 1 ] && tr '\0' ' ' < "/proc/$_p/cmdline" 2>/dev/null | grep -qiE 'python|mpulse|bh|backhaul|rathole|gost|paqet'; then
+    if [ -n "$_p" ] && [ "$_p" -gt 1 ] && tr '\0' ' ' < "/proc/$_p/cmdline" 2>/dev/null | grep -qiE 'python|mpulse|wattun|bh|backhaul|rathole|gost|paqet'; then
       kill -9 "$_p" 2>/dev/null || true
     fi
   fi
@@ -967,13 +979,13 @@ echo "SINK_OK"`, dir, benchSinkPy, candDataPort, cliLabel)
 				*sp = strings.ReplaceAll(*sp, "200>/run/mc-ipt.lock", "200>/run/mc-pt-ipt.lock")
 			}
 			fwOpen := benchFwOpenScript(candCtrlPort, fwTag, true)
-			if c.Engine == "gost" || (c.Engine == "mpulse" && mpulseBaseNeedsForeignFirst(c.Transport)) {
+			if c.Engine == "gost" || (c.Engine == "mpulse" && mpulseBaseNeedsForeignFirst(c.Transport)) || (c.Engine == "wattun" && wattunBaseNeedsForeignFirst(c.Transport)) {
 				// Direct Iran -> Foreign tunnels: start Foreign listener FIRST to avoid handshake race
 				rF = h.runOnServer(foreign, benchBasePrep+fwOpen+forDeploy, 25*time.Second)
 				if rF.Err == nil {
 					rI = h.runOnServer(iran, benchBasePrep+fwOpen+iranDeploy, 25*time.Second)
 				}
-			} else if c.Engine == "mpulse" && !mpulseIsKernelTransport(c.Transport) {
+			} else if (c.Engine == "mpulse" && !mpulseIsKernelTransport(c.Transport)) || (c.Engine == "wattun" && !wattunBaseNeedsForeignFirst(c.Transport)) {
 				rI = h.runOnServer(iran, benchBasePrep+fwOpen+iranDeploy, 18*time.Second)
 				if rI.Err == nil {
 					rF = h.runOnServer(foreign, benchBasePrep+fwOpen+forDeploy, 18*time.Second)
@@ -1247,12 +1259,12 @@ fi`, dir), 5*time.Second)
 
 	iranCmd, forCmd := buildTunnelDeployScripts(tun, iran, foreign, portList, h.panelInstanceID())
 	var resIran, resFor sshclient.Result
-	if tun.Engine == "gost" || tun.Engine == "paqet" || (tun.Engine == "mpulse" && mpulseIsDirect(tun)) {
+	if tun.Engine == "gost" || tun.Engine == "paqet" || (tun.Engine == "mpulse" && mpulseIsDirect(tun)) || (tun.Engine == "wattun" && !wattunIsReverse(tun)) {
 		resFor = h.runOnServer(foreign, forCmd, 45*time.Second)
 		if resFor.Err == nil {
 			resIran = h.runOnServer(iran, iranCmd, 45*time.Second)
 		}
-	} else if tun.Engine == "mpulse" || tun.Engine == "rathole" || tun.Engine == "backhaul" {
+	} else if tun.Engine == "mpulse" || tun.Engine == "rathole" || tun.Engine == "backhaul" || (tun.Engine == "wattun" && wattunIsReverse(tun)) {
 		resIran = h.runOnServer(iran, iranCmd, 45*time.Second)
 		if resIran.Err == nil {
 			resFor = h.runOnServer(foreign, forCmd, 45*time.Second)
@@ -1880,7 +1892,7 @@ func (h *Handler) handleMSmartSingleTest(w http.ResponseWriter, r *http.Request)
 		eng = "mpulse"
 	}
 	switch eng {
-	case "mpulse", "backhaul", "rathole", "paqet", "gost", "gre", "ip6gre", "vxlan":
+	case "mpulse", "wattun", "backhaul", "rathole", "paqet", "gost", "gre", "ip6gre", "vxlan":
 	default:
 		fail(w, http.StatusBadRequest, "unsupported engine: "+eng)
 		return
@@ -1897,6 +1909,8 @@ func (h *Handler) handleMSmartSingleTest(w http.ResponseWriter, r *http.Request)
 			trans = "tls"
 		} else if eng == "mpulse" {
 			trans = "pulse-reality"
+		} else if eng == "wattun" {
+			trans = "tcp"
 		} else {
 			trans = "raw"
 		}
@@ -1931,7 +1945,7 @@ func (h *Handler) handleMSmartSingleTest(w http.ResponseWriter, r *http.Request)
 		trans == "mwss" || trans == "mtls"
 
 	label := strings.ToUpper(eng)
-	if isEphemDirect || eng == "paqet" || eng == "gost" || eng == "mpulse" {
+	if isEphemDirect || eng == "paqet" || eng == "gost" || eng == "mpulse" || eng == "wattun" {
 		label += " " + strings.ToUpper(trans)
 	}
 	label += " (" + strings.ToUpper(ipMode) + ")"
@@ -2075,7 +2089,7 @@ func (h *Handler) handleMSmartSingleTest(w http.ResponseWriter, r *http.Request)
 	teardownCand := fmt.Sprintf(`for _pf in %[1]s/sink.pid %[1]s/tun.pid; do
   if [ -f "$_pf" ]; then
     _p=$(cat "$_pf" 2>/dev/null | tr -dc '0-9')
-    if [ -n "$_p" ] && [ "$_p" -gt 1 ] && tr '\0' ' ' < "/proc/$_p/cmdline" 2>/dev/null | grep -qiE 'python|mpulse|bh|backhaul|rathole|gost|paqet'; then
+    if [ -n "$_p" ] && [ "$_p" -gt 1 ] && tr '\0' ' ' < "/proc/$_p/cmdline" 2>/dev/null | grep -qiE 'python|mpulse|wattun|bh|backhaul|rathole|gost|paqet'; then
       kill -9 "$_p" 2>/dev/null || true
     fi
   fi
@@ -2178,13 +2192,13 @@ echo "SINK_OK"`, dir, benchSinkPy, candDataPort, cliLabel)
 			*sp = strings.ReplaceAll(*sp, "200>/run/mc-ipt.lock", "200>/run/mc-pt-ipt.lock")
 		}
 		fwOpen := benchFwOpenScript(candCtrlPort, fwTag, true)
-		if eng == "gost" || (eng == "mpulse" && mpulseBaseNeedsForeignFirst(trans)) {
+		if eng == "gost" || (eng == "mpulse" && mpulseBaseNeedsForeignFirst(trans)) || (eng == "wattun" && wattunBaseNeedsForeignFirst(trans)) {
 			// Start Foreign direct listener FIRST so Iran entry forwarder connects cleanly
 			rF = h.runOnServer(foreign, benchBasePrep+fwOpen+forDeploy, 16*time.Second)
 			if rF.Err == nil {
 				rI = h.runOnServer(iran, benchBasePrep+fwOpen+iranDeploy, 16*time.Second)
 			}
-		} else if eng == "mpulse" && !mpulseIsKernelTransport(trans) {
+		} else if (eng == "mpulse" && !mpulseIsKernelTransport(trans)) || (eng == "wattun" && !wattunBaseNeedsForeignFirst(trans)) {
 			rI = h.runOnServer(iran, benchBasePrep+fwOpen+iranDeploy, 16*time.Second)
 			if rI.Err == nil {
 				rF = h.runOnServer(foreign, benchBasePrep+fwOpen+forDeploy, 16*time.Second)
@@ -2330,7 +2344,7 @@ fi`, dir), 5*time.Second)
 			if len(errParts) > 0 {
 				errMsg = strings.Join(errParts, " | ")
 			}
-		} else if eng == "gost" || eng == "mpulse" {
+		} else if eng == "gost" || eng == "mpulse" || eng == "wattun" {
 			uName := fmt.Sprintf("mcontrol-tun-%d.service", ephemID)
 			sp := mpulseStatsPort(ephemID)
 			var jIr, jFr, stIr, stFr sshclient.Result
@@ -2490,7 +2504,7 @@ func (h *Handler) quickProbeMSmartCandidate(iran, foreign *db.Server, cand Bench
 	teardownCand := fmt.Sprintf(`for _pf in %[1]s/sink.pid %[1]s/tun.pid; do
   if [ -f "$_pf" ]; then
     _p=$(cat "$_pf" 2>/dev/null | tr -dc '0-9')
-    if [ -n "$_p" ] && [ "$_p" -gt 1 ] && tr '\0' ' ' < "/proc/$_p/cmdline" 2>/dev/null | grep -qiE 'python|mpulse|bh|backhaul|rathole|gost|paqet'; then
+    if [ -n "$_p" ] && [ "$_p" -gt 1 ] && tr '\0' ' ' < "/proc/$_p/cmdline" 2>/dev/null | grep -qiE 'python|mpulse|wattun|bh|backhaul|rathole|gost|paqet'; then
       kill -9 "$_p" 2>/dev/null || true
     fi
   fi
@@ -2576,12 +2590,12 @@ echo "SINK_OK"`, dir, benchSinkPy, candDataPort)
 		}
 		iranDeploy, forDeploy := buildTunnelDeployScripts(tmpTun, iran, foreign, []int{candDataPort}, h.panelInstanceID())
 		fwOpen := benchFwOpenScript(candCtrlPort, fwTag, true)
-		if eng == "gost" || (eng == "mpulse" && mpulseBaseNeedsForeignFirst(cand.Transport)) {
+		if eng == "gost" || (eng == "mpulse" && mpulseBaseNeedsForeignFirst(cand.Transport)) || (eng == "wattun" && wattunBaseNeedsForeignFirst(cand.Transport)) {
 			rF = h.runOnServer(foreign, benchBasePrep+fwOpen+forDeploy, 22*time.Second)
 			if rF.Err == nil {
 				rI = h.runOnServer(iran, benchBasePrep+fwOpen+iranDeploy, 22*time.Second)
 			}
-		} else if eng == "mpulse" {
+		} else if (eng == "mpulse" && !mpulseIsKernelTransport(cand.Transport)) || (eng == "wattun" && !wattunBaseNeedsForeignFirst(cand.Transport)) {
 			rI = h.runOnServer(iran, benchBasePrep+fwOpen+iranDeploy, 22*time.Second)
 			if rI.Err == nil {
 				rF = h.runOnServer(foreign, benchBasePrep+fwOpen+forDeploy, 22*time.Second)

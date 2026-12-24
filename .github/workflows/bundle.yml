@@ -33,6 +33,7 @@ jobs:
       rathole_ver: ${{ steps.chk.outputs.rathole_ver }}
       paqet_ver: ${{ steps.chk.outputs.paqet_ver }}
       mpulse_ver: ${{ steps.chk.outputs.mpulse_ver }}
+      wattun_ver: ${{ steps.chk.outputs.wattun_ver }}
       realm_ver: ${{ steps.chk.outputs.realm_ver }}
       gost_ver: ${{ steps.chk.outputs.gost_ver }}
       jq_ver: ${{ steps.chk.outputs.jq_ver }}
@@ -87,7 +88,8 @@ jobs:
               "xray": latest_tag("XTLS/Xray-core", "latest"),
               "rathole": rh_ver,
               "paqet": latest_tag("hanselime/paqet", "latest"),
-              "mpulse": fetch_text("https://c107328.parspack.net/c107328/MControl/mpulse/VERSION", "1.5.1"),
+              "mpulse": fetch_text("https://c107328.parspack.net/c107328/MControl/mpulse/VERSION", "1.6.0"),
+              "wattun": latest_tag("JohnWatsoon/WatTunnel", "v4.7.0"),
               "jq": latest_tag("jqlang/jq", "jq-1.7.1"),
               "iperf3": latest_tag("esnet/iperf", "3.17.1"),
               "curl": latest_tag("stunnel/static-curl", "8.11.1"),
@@ -112,6 +114,7 @@ jobs:
               f.write(f"rathole_ver={cur['rathole']}\n")
               f.write(f"paqet_ver={cur['paqet']}\n")
               f.write(f"mpulse_ver={cur['mpulse']}\n")
+              f.write(f"wattun_ver={cur['wattun']}\n")
               f.write(f"jq_ver={cur['jq']}\n")
               f.write(f"iperf3_ver={cur['iperf3']}\n")
               f.write(f"curl_ver={cur['curl']}\n")
@@ -134,6 +137,7 @@ jobs:
           XRAY_VER: ${{ needs.check-upstream.outputs.xray_ver }}
           RATHOLE_VER: ${{ needs.check-upstream.outputs.rathole_ver }}
           PAQET_VER: ${{ needs.check-upstream.outputs.paqet_ver }}
+          WATTUN_VER: ${{ needs.check-upstream.outputs.wattun_ver }}
           JQ_VER: ${{ needs.check-upstream.outputs.jq_ver }}
           IPERF3_VER: ${{ needs.check-upstream.outputs.iperf3_ver }}
           CURL_VER: ${{ needs.check-upstream.outputs.curl_ver }}
@@ -568,13 +572,48 @@ jobs:
               echo "Synced MPulse arm64"
             fi
             MP_VER=$(curl -fsSL --connect-timeout 8 -H 'Cache-Control: no-cache' "${MP_BASE}/VERSION?t=${CB}" 2>/dev/null | tr -d '[:space:]' || true)
-            echo "${MP_VER:-1.5.1}" > tmp_dl/mpulse/VERSION
+            echo "${MP_VER:-1.6.0}" > tmp_dl/mpulse/VERSION
           ) || echo "::warning::MPulse fetch skipped; continuing"
+
+          # 7h. WatTunnel v4.7.0+ (wattun + wattun-wprobe, official JohnWatsoon/WatTunnel releases, amd64 + arm64)
+          (
+            mkdir -p tmp_dl/wattun
+            GH_PREV="https://github.com/htzserv/MControl/releases/download/bundle-latest"
+            WT_REL="https://github.com/JohnWatsoon/WatTunnel/releases/latest/download"
+            fetch_wt() {
+              local fname="$1" out="$2"
+              rm -f "$out"
+              if curl -fsSL --connect-timeout 10 --max-time 60 --retry 2 "${WT_REL}/${fname}" -o "$out" 2>/dev/null && [ -s "$out" ] && file "$out" | grep -qi ELF; then
+                return 0
+              fi
+              if curl -fsSL --connect-timeout 10 --max-time 45 "${GH_PREV}/${fname}" -o "$out" 2>/dev/null && [ -s "$out" ] && file "$out" | grep -qi ELF; then
+                echo "Preserved ${fname} from previous bundle-latest"
+                return 0
+              fi
+              return 1
+            }
+            if fetch_wt "wattun-linux-amd64" tmp_dl/wattun/wattun-linux-amd64; then
+              install -m 755 tmp_dl/wattun/wattun-linux-amd64 bundle/bin/wattun
+              install -m 755 tmp_dl/wattun/wattun-linux-amd64 dist/wattun-linux-amd64
+              echo "Synced WatTunnel amd64 (${WATTUN_VER})"
+            fi
+            if fetch_wt "wattun-wprobe-linux-amd64" tmp_dl/wattun/wattun-wprobe-linux-amd64; then
+              install -m 755 tmp_dl/wattun/wattun-wprobe-linux-amd64 bundle/bin/wattun-wprobe
+            fi
+            if fetch_wt "wattun-linux-arm64" tmp_dl/wattun/wattun-linux-arm64; then
+              install -m 755 tmp_dl/wattun/wattun-linux-arm64 bundle_arm64/bin/wattun
+              install -m 755 tmp_dl/wattun/wattun-linux-arm64 dist/wattun-linux-arm64
+              echo "Synced WatTunnel arm64 (${WATTUN_VER})"
+            fi
+            if fetch_wt "wattun-wprobe-linux-arm64" tmp_dl/wattun/wattun-wprobe-linux-arm64; then
+              install -m 755 tmp_dl/wattun/wattun-wprobe-linux-arm64 bundle_arm64/bin/wattun-wprobe
+            fi
+          ) || echo "::warning::WatTunnel fetch skipped; continuing"
 
           # 8. Package BOTH amd64 & arm64 bundles + generate bundle-manifest.json
           tar -czf dist/mcontrol-bundle-linux-amd64.tar.gz -C bundle bin
           tar -czf dist/mcontrol-bundle-linux-arm64.tar.gz -C bundle_arm64 bin
-          (cd dist && for f in mcontrol-bundle-linux-amd64.tar.gz mcontrol-bundle-linux-arm64.tar.gz bh-linux-amd64 bh-linux-arm64 xray-linux-amd64 xray-linux-arm64 curl-linux-amd64 curl-linux-arm64 unzip-linux-amd64 unzip-linux-arm64 rathole-linux-amd64 rathole-linux-arm64 mpulse-linux-amd64 mpulse-linux-arm64 mcontrol-apt-prereqs.sh; do
+          (cd dist && for f in mcontrol-bundle-linux-amd64.tar.gz mcontrol-bundle-linux-arm64.tar.gz bh-linux-amd64 bh-linux-arm64 xray-linux-amd64 xray-linux-arm64 curl-linux-amd64 curl-linux-arm64 unzip-linux-amd64 unzip-linux-arm64 rathole-linux-amd64 rathole-linux-arm64 mpulse-linux-amd64 mpulse-linux-arm64 wattun-linux-amd64 wattun-linux-arm64 mcontrol-apt-prereqs.sh; do
             [ -f "$f" ] && sha256sum "$f" > "${f}.sha256"
           done)
 
@@ -595,7 +634,8 @@ jobs:
                   "xray": os.environ.get("XRAY_VER", ""),
                   "rathole": os.environ.get("RATHOLE_VER", ""),
                   "paqet": os.environ.get("PAQET_VER", ""),
-                  "mpulse": open("tmp_dl/mpulse/VERSION").read().strip() if os.path.exists("tmp_dl/mpulse/VERSION") else "1.5.1",
+                  "mpulse": open("tmp_dl/mpulse/VERSION").read().strip() if os.path.exists("tmp_dl/mpulse/VERSION") else "1.6.0",
+                  "wattun": os.environ.get("WATTUN_VER", "v4.7.0"),
                   "jq": os.environ.get("JQ_VER", ""),
                   "iperf3": os.environ.get("IPERF3_VER", ""),
                   "speedtest": "1.2.0",
@@ -625,7 +665,7 @@ jobs:
           else
             gh release create "bundle-latest" --title "$TITLE" --notes "$NOTES" --latest=false
           fi
-          for f in dist/mcontrol-bundle-linux-amd64.tar.gz dist/mcontrol-bundle-linux-amd64.tar.gz.sha256 dist/mcontrol-bundle-linux-arm64.tar.gz dist/mcontrol-bundle-linux-arm64.tar.gz.sha256 dist/bh-linux-amd64 dist/bh-linux-amd64.sha256 dist/bh-linux-arm64 dist/bh-linux-arm64.sha256 dist/xray-linux-amd64 dist/xray-linux-amd64.sha256 dist/xray-linux-arm64 dist/xray-linux-arm64.sha256 dist/curl-linux-amd64 dist/curl-linux-amd64.sha256 dist/curl-linux-arm64 dist/curl-linux-arm64.sha256 dist/unzip-linux-amd64 dist/unzip-linux-amd64.sha256 dist/unzip-linux-arm64 dist/unzip-linux-arm64.sha256 dist/rathole-linux-amd64 dist/rathole-linux-amd64.sha256 dist/rathole-linux-arm64 dist/rathole-linux-arm64.sha256 dist/mpulse-linux-amd64 dist/mpulse-linux-amd64.sha256 dist/mpulse-linux-arm64 dist/mpulse-linux-arm64.sha256 dist/mcontrol-apt-prereqs.sh dist/mcontrol-apt-prereqs.sh.sha256 dist/bundle-manifest.json; do
+          for f in dist/mcontrol-bundle-linux-amd64.tar.gz dist/mcontrol-bundle-linux-amd64.tar.gz.sha256 dist/mcontrol-bundle-linux-arm64.tar.gz dist/mcontrol-bundle-linux-arm64.tar.gz.sha256 dist/bh-linux-amd64 dist/bh-linux-amd64.sha256 dist/bh-linux-arm64 dist/bh-linux-arm64.sha256 dist/xray-linux-amd64 dist/xray-linux-amd64.sha256 dist/xray-linux-arm64 dist/xray-linux-arm64.sha256 dist/curl-linux-amd64 dist/curl-linux-amd64.sha256 dist/curl-linux-arm64 dist/curl-linux-arm64.sha256 dist/unzip-linux-amd64 dist/unzip-linux-amd64.sha256 dist/unzip-linux-arm64 dist/unzip-linux-arm64.sha256 dist/rathole-linux-amd64 dist/rathole-linux-amd64.sha256 dist/rathole-linux-arm64 dist/rathole-linux-arm64.sha256 dist/mpulse-linux-amd64 dist/mpulse-linux-amd64.sha256 dist/mpulse-linux-arm64 dist/mpulse-linux-arm64.sha256 dist/wattun-linux-amd64 dist/wattun-linux-amd64.sha256 dist/wattun-linux-arm64 dist/wattun-linux-arm64.sha256 dist/mcontrol-apt-prereqs.sh dist/mcontrol-apt-prereqs.sh.sha256 dist/bundle-manifest.json; do
             [ -f "$f" ] || continue
             ok=0
             for attempt in 1 2 3; do
@@ -671,7 +711,7 @@ jobs:
             return 1
           }
           echo "Auto-syncing prereqs bundle, Xray Core & manifest to ${EP}/${PP_BUCKET}/MControl/ ..."
-          for f in mcontrol-bundle-linux-amd64.tar.gz mcontrol-bundle-linux-amd64.tar.gz.sha256 mcontrol-bundle-linux-arm64.tar.gz mcontrol-bundle-linux-arm64.tar.gz.sha256 bh-linux-amd64 bh-linux-amd64.sha256 bh-linux-arm64 bh-linux-arm64.sha256 xray-linux-amd64 xray-linux-amd64.sha256 xray-linux-arm64 xray-linux-arm64.sha256 curl-linux-amd64 curl-linux-amd64.sha256 curl-linux-arm64 curl-linux-arm64.sha256 unzip-linux-amd64 unzip-linux-amd64.sha256 unzip-linux-arm64 unzip-linux-arm64.sha256 rathole-linux-amd64 rathole-linux-amd64.sha256 rathole-linux-arm64 rathole-linux-arm64.sha256 mpulse-linux-amd64 mpulse-linux-amd64.sha256 mpulse-linux-arm64 mpulse-linux-arm64.sha256 mcontrol-apt-prereqs.sh mcontrol-apt-prereqs.sh.sha256 bundle-manifest.json; do
+          for f in mcontrol-bundle-linux-amd64.tar.gz mcontrol-bundle-linux-amd64.tar.gz.sha256 mcontrol-bundle-linux-arm64.tar.gz mcontrol-bundle-linux-arm64.tar.gz.sha256 bh-linux-amd64 bh-linux-amd64.sha256 bh-linux-arm64 bh-linux-arm64.sha256 xray-linux-amd64 xray-linux-amd64.sha256 xray-linux-arm64 xray-linux-arm64.sha256 curl-linux-amd64 curl-linux-amd64.sha256 curl-linux-arm64 curl-linux-arm64.sha256 unzip-linux-amd64 unzip-linux-amd64.sha256 unzip-linux-arm64 unzip-linux-arm64.sha256 rathole-linux-amd64 rathole-linux-amd64.sha256 rathole-linux-arm64 rathole-linux-arm64.sha256 mpulse-linux-amd64 mpulse-linux-amd64.sha256 mpulse-linux-arm64 mpulse-linux-arm64.sha256 wattun-linux-amd64 wattun-linux-amd64.sha256 wattun-linux-arm64 wattun-linux-arm64.sha256 mcontrol-apt-prereqs.sh mcontrol-apt-prereqs.sh.sha256 bundle-manifest.json; do
             [ -f "dist/${f}" ] || continue
             cp_retry "dist/${f}" "s3://${PP_BUCKET}/MControl/${f}"
           done
