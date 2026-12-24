@@ -4720,7 +4720,7 @@ fi
 systemctl stop "${UNIT}.service" 2>/dev/null || true
 systemctl disable --now "${UNIT}.service" 2>/dev/null || true
 systemctl kill -s SIGKILL "${UNIT}.service" 2>/dev/null || true
-rm -f "/etc/systemd/system/${UNIT}.service" "/etc/systemd/system/multi-user.target.wants/${UNIT}.service" /etc/mcontrol/tunnels/${UNIT}[._-]* "/run/mcontrol-eztun-%[7]d.sock" 2>/dev/null || true
+rm -f "/etc/systemd/system/${UNIT}.service" "/etc/systemd/system/multi-user.target.wants/${UNIT}.service" /etc/mcontrol/tunnels/${UNIT}[._-]* 2>/dev/null || true
 systemctl daemon-reload 2>/dev/null || true
 systemctl reset-failed "${UNIT}.service" 2>/dev/null || true
 # Safely kill any orphan tunnel binary referencing this config (NEVER kill self/parent bash!)

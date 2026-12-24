@@ -342,6 +342,12 @@ func xrayVersionString() string {
 	return ver
 }
 
+func invalidateXrayVersionCache() {
+	xrayVerMu.Lock()
+	xrayVerBin, xrayVerMtime, xrayVerSize, xrayVerCached = "", 0, 0, ""
+	xrayVerMu.Unlock()
+}
+
 var outboundOpMu sync.Mutex
 
 func runSystemctlTimeout(timeout time.Duration, args ...string) ([]byte, error) {
@@ -600,6 +606,7 @@ func (h *Handler) handleOutboundInstallCore(w http.ResponseWriter, r *http.Reque
 		fail(w, http.StatusBadGateway, err.Error())
 		return
 	}
+	invalidateXrayVersionCache()
 	ver := xrayVersionString()
 	writeJSON(w, http.StatusOK, map[string]any{
 		"ok":             true,
@@ -621,6 +628,7 @@ func (h *Handler) handleOutboundReinstallCore(w http.ResponseWriter, r *http.Req
 		fail(w, http.StatusBadGateway, err.Error())
 		return
 	}
+	invalidateXrayVersionCache()
 	ver := xrayVersionString()
 	restarted := false
 	restartErr := ""
@@ -660,6 +668,7 @@ systemctl daemon-reload 2>/dev/null || true
 hash -r 2>/dev/null || true
 `, filepath.Join(h.cacheDir(), "engines", "xray")))
 	invalidateOutboundActiveCache()
+	invalidateXrayVersionCache()
 	writeJSON(w, http.StatusOK, map[string]any{
 		"ok":             true,
 		"running":        false,
@@ -799,7 +808,7 @@ func (h *Handler) handleOutboundFetchSub(w http.ResponseWriter, r *http.Request)
 		}
 	}
 
-	bodyStr, subUserInfo := h.fetchSubURLWithFallback(r.Context(), req.URL, "MControl/1.1.1 v2rayN/6.0")
+	bodyStr, subUserInfo := h.fetchSubURLWithFallback(r.Context(), req.URL, "MControl/1.1.2 v2rayN/6.0")
 	upB, downB, totB, expTs := parseSubUserinfo(subUserInfo)
 	if strings.TrimSpace(bodyStr) == "" {
 		fail(w, http.StatusBadGateway, "failed to download subscription URL (check connectivity or enable Outbound first)")
@@ -1695,7 +1704,7 @@ func (h *Handler) syncAllOutboundSubs() {
 			continue
 		}
 		ctx, cancel := context.WithTimeout(context.Background(), 25*time.Second)
-		bodyStr, subUserInfo := h.fetchSubURLWithFallback(ctx, sub.URL, "MControl/1.1.1 v2rayNG/1.8.23")
+		bodyStr, subUserInfo := h.fetchSubURLWithFallback(ctx, sub.URL, "MControl/1.1.2 v2rayNG/1.8.23")
 		cancel()
 		if strings.TrimSpace(bodyStr) == "" {
 			continue

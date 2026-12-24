@@ -1,3 +1,23 @@
+## v1.1.2 (Stable)
+
+### Streamlined Engine Lineup & MPulse v1.5.0 Integration
+- **3-Category MPulse Native Architecture (`internal/api/mpulse.go`, `tunnels.go`, `smart_tunnel.go`, `msmart.go`, `tg_tunnels.go`, `web/*`):**
+  - Organized **MPulse** cleanly into **MPulse Direct** (`MGRE`, `MXLAN`, `MTLS`), **MPulse Reverse** (`MReality`, `MXHTTPS`, `MXHTTP`, `MTLS-Rev`, `MKCP`, `MHybrid`, `MSplice`), and **MPulse MUX** (`MReality-MUX`, `MXHTTPS-MUX`, `MXHTTP-MUX`, `MTLS-MUX`, `MKCP-MUX`, `MTCP-MUX`) with automatic 8-vIP kernel support, BBR, and anti-DPI stealth profiles.
+  - Hardened **MPulse** installation on Foreign & Iran servers (`internal/api/setup.go`) with smart source prioritization (GitHub `bundle-latest` standalone binary + Iran Mirror + bundle fallback) and `curl` / `curl -k` / `wget` resilience.
+  - Fixed false `"tls"` log matching in `smart_tunnel.go` that masked real failure diagnostics on `pulse-tls` / `MTLS-Rev` tests, adding live `/stats` peer-lane checks.
+- **Full Legacy Engine Purge & Unified Backhaul:**
+  - Completely removed **WatTunnel**, **EZTunnel**, and **WireGuard** across all backend handlers, static bundle workflow (`.github/workflows/bundle.yml`), Telegram bot wizards, Desktop UI, Mobile Web App, and Test UI — focusing MControl on **MPulse + Backhaul + Rathole + Paqet**.
+  - Unified **Backhaul** and **Backhaul MUX** into a single cohesive engine & color identity.
+
+### Master Outbound (Xray-core 26.12+) Overhaul (`internal/api/outbound.go`, `web/index.html`, `web/simple.html`)
+- **Xray-core 26.12+ Flat VLESS Compatibility:** Automatically generates flat VLESS outbound `settings` (`address`, `port`, `id`, `encryption`, `flow`) on Xray `25.10+` / `26.12+` (where `settings.vnext` was removed), fixing both Outbound startup and per-node Real Delay probes while preserving backward compatibility for older Xray versions.
+- **Extended Stream Parser & Atomic Config Validation:** Added `xhttp` `mode`/`extra`, `grpc` `authority`/`multiMode`, safe `reality` `serverName` fallback, and valid `flow` gating; configs are now validated on a temporary `.tmp` file before atomic `os.Rename` so an invalid node can never break a live running Outbound.
+- **Concurrency & Reliability Hardening:** Added `outboundOpMu` merge protection to `handleOutboundRealDelay` and `syncAllOutboundSubs` (preventing concurrent user edits from being overwritten), added 15s timeouts to all `systemctl` calls, invalidated version/active caches on install/reinstall/uninstall, fixed dynamic `cacheDir` + `arm64` bundle paths, increased Desktop Xray install timeout to `125s`, and fixed active-node cleanup on Mobile Web App deletion (`waObDel`).
+
+### Inline Protocol Test & Tunnel Color System (`internal/api/tunnels.go`, `smart_tunnel.go`, `web/*`)
+- **Zero-Freeze Protocol Testing:** Isolated ephemeral test firewall locks (`/run/mc-pt-ipt.lock`, `flock -w 3`), removed blocking `systemctl daemon-reload` and redundant sysctl mangle flushes from ephemeral test runs, paused background `live-pings` polling while a protocol test is active, and added `AbortController` + `runId` cancellation with smooth elapsed-time progress bars across Desktop & Mobile UIs.
+- **Unified Engine Color Palette:** Assigned a 3-shade **Light Purple (`#c084fc`) / Orchid Plum (`#e056b8`) / Deep Burgundy (`#c4284e`)** spectrum to **MPulse Direct / Reverse / MUX**, unified **Backhaul** to Orange (`#ff7a18`), shifted **Rathole** to Emerald (`#10b981`) and **VXLAN** to Teal (`#2dd4bf`), and synced the exact palette across Desktop Dark/Light modes, Mobile Web App (`0` emojis, 100% vector SVG), and Test UI (`mcontrol-pwa-v350`).
+
 ## v1.1.1 (Stable)
 
 ### New Tunnel Engines & Protocol Upgrades

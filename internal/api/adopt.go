@@ -1129,7 +1129,6 @@ fi`, newU, pid)
       done
     done
   ) 200>/run/mc-ipt.lock
-  rm -f "/run/mcontrol-eztun-%[10]d.sock" 2>/dev/null || true
   for ext in toml yaml yml json sh key; do
     [ -f "/etc/mcontrol/tunnels/%[1]s.$ext" ] && mv -f "/etc/mcontrol/tunnels/%[1]s.$ext" "/etc/mcontrol/tunnels/%[2]s.$ext"
   done
@@ -1138,18 +1137,18 @@ fi`, newU, pid)
   done
   for sf in "/etc/mcontrol/tunnels/%[2]s.sh" "/etc/mcontrol/tunnels/%[2]s-prep.sh" "/etc/mcontrol/tunnels/%[2]s-stop.sh" "/etc/mcontrol/tunnels/%[2]s.toml" "/etc/mcontrol/tunnels/%[2]s.yaml" "/etc/mcontrol/tunnels/%[2]s.yml" "/etc/mcontrol/tunnels/%[2]s.json"; do
     if [ -f "$sf" ]; then
-      sed -i -E "s/%[1]s([^0-9]|$)/%[2]s\1/g; s/%[3]s([^0-9]|$)/%[4]s\1/g; s/%[5]s([^0-9]|$)/%[6]s\1/g; s/%[7]s([^0-9]|$)/%[8]s\1/g; s/mcontrol-eztun-%[10]d([^0-9]|$)/mcontrol-eztun-%[11]d\1/g" "$sf" 2>/dev/null || true
+      sed -i -E "s/%[1]s([^0-9]|$)/%[2]s\1/g; s/%[3]s([^0-9]|$)/%[4]s\1/g; s/%[5]s([^0-9]|$)/%[6]s\1/g; s/%[7]s([^0-9]|$)/%[8]s\1/g" "$sf" 2>/dev/null || true
     fi
   done
   for sf in "/etc/mcontrol/tunnels/%[2]s.sh" "/etc/mcontrol/tunnels/%[2]s-prep.sh" "/etc/mcontrol/tunnels/%[2]s-stop.sh"; do
     [ -f "$sf" ] && chmod 755 "$sf" 2>/dev/null || true
   done
-  sed -E "s/%[1]s([^0-9]|$)/%[2]s\1/g; s/%[3]s([^0-9]|$)/%[4]s\1/g; s/%[5]s([^0-9]|$)/%[6]s\1/g; s/%[7]s([^0-9]|$)/%[8]s\1/g; s/mcontrol-eztun-%[10]d([^0-9]|$)/mcontrol-eztun-%[11]d\1/g" "/etc/systemd/system/%[1]s.service" > "/etc/systemd/system/%[2]s.service"
+  sed -E "s/%[1]s([^0-9]|$)/%[2]s\1/g; s/%[3]s([^0-9]|$)/%[4]s\1/g; s/%[5]s([^0-9]|$)/%[6]s\1/g; s/%[7]s([^0-9]|$)/%[8]s\1/g" "/etc/systemd/system/%[1]s.service" > "/etc/systemd/system/%[2]s.service"
   rm -f "/etc/systemd/system/%[1]s.service"%[9]s
   systemctl daemon-reload
   systemctl enable "%[2]s.service" 2>/dev/null || true
   [ "$was_active" = "1" ] && systemctl restart "%[2]s.service" 2>/dev/null || true
-fi`, oldU, newU, oldIf, newIf, oldVip, newVip, oldTag, newTag, stamp, oldID, newID)
+fi`, oldU, newU, oldIf, newIf, oldVip, newVip, oldTag, newTag, stamp)
 }
 
 func (h *Handler) handleAdoptMControl(w http.ResponseWriter, r *http.Request) {
@@ -1454,7 +1453,7 @@ func (h *Handler) handleDeleteDetectedMControl(w http.ResponseWriter, r *http.Re
 		ifName := "mctun" + num
 		vipName := "mcvip" + num
 		fmt.Fprintf(&sb, `systemctl disable --now %[1]s.service 2>/dev/null || true
-rm -f /etc/systemd/system/%[1]s.service /etc/mcontrol/tunnels/%[1]s[.-]* /run/mcontrol-eztun-%[5]s.sock 2>/dev/null || true
+rm -f /etc/systemd/system/%[1]s.service /etc/mcontrol/tunnels/%[1]s[.-]* 2>/dev/null || true
 ip link del %[2]s 2>/dev/null || true
 ip tunnel del %[2]s 2>/dev/null || true
 ip link del %[4]s 2>/dev/null || true
@@ -1469,7 +1468,7 @@ ip link del %[4]s 2>/dev/null || true
     done
   done
 ) 200>/run/mc-ipt.lock
-`, u, ifName, tag, vipName, num)
+`, u, ifName, tag, vipName)
 		deleted = append(deleted, u)
 	}
 	if len(deleted) == 0 {

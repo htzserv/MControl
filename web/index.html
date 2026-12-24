@@ -19761,7 +19761,7 @@ html body[data-te-v2="1"][data-mc-advanced2="true"] #chrome #util-bar {
       </span>
       <span class="nav-bub-drawer ver-slide-drawer">
         <span class="ver-side-lbl" id="nav-ver-side-lbl">Update</span>
-        <span class="mono" id="nav-ver-lbl">v1.1.1</span>
+        <span class="mono" id="nav-ver-lbl">v1.1.2</span>
         <span class="ver-upd-drawer" id="nav-ver-drawer">
           <span class="ver-upd-sep">•</span>
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5"/><path d="m5 12 7-7 7 7"/></svg>
@@ -27845,6 +27845,7 @@ function syncKernelIPModeOptions(eng) {
       ['v4', 'VXLAN IPv4'],
       ['v6', 'VXLAN IPv6']
     ];
+  }
   sel.innerHTML = opts.map(([v, l]) => `<option value="${v}">${l}</option>`).join('');
   sel.value = opts.some(([v]) => v === prev) ? prev : opts[0][0];
 }
@@ -27888,6 +27889,7 @@ function onTunnelEngineChange() {
       <option value="quic">QUIC (UDP + TLS 1.3)</option>
       <option value="tls" selected>TLS (Parallel Direct TLS · Fastest / Zero HoL)</option>
       <option value="wss">WSS (Parallel WebSocket + TLS · Fast &amp; Stealth)</option>`;
+  }
   if (isKernel) syncKernelIPModeOptions(eng);
   $('t-trans-wrap').style.display = (isMP || isBH || isDirectVip) ? 'block' : 'none';
   if ($('t-bh-v9-wrap')) $('t-bh-v9-wrap').style.display = isBH ? 'block' : 'none';
@@ -34743,6 +34745,7 @@ function onEditTunnelEngineChange(presetTrans, presetIpMode) {
       if (cur === 'v6') cur = '6to6';
     } else if (eng === 'vxlan') {
       opts = [['v4','VXLAN IPv4'],['v6','VXLAN IPv6']];
+    }
     $('te-ipmode').innerHTML = opts.map(([v, l]) => `<option value="${v}">${l}</option>`).join('');
     $('te-ipmode').value = opts.some(([v]) => v === cur) ? cur : opts[0][0];
   }
@@ -41507,7 +41510,7 @@ function ensureNavCompactMenu() {
       `</button>` +
       `<button type="button" class="ncm-row" id="ncm-upd-row" onclick="closeNavCompactMenu(); openUpdateModal()">` +
         `<span class="ncm-l"><span class="ncm-ico" style="color:var(--accent);"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5"/><path d="m5 12 7-7 7 7"/></svg></span><span id="ncm-upd-txt">Update</span></span>` +
-        `<span class="ncm-r"><span class="ncm-pill" id="ncm-upd-badge" style="display:none;"></span><span class="ncm-pill mono" id="ncm-ver-pill">v1.1.1</span></span>` +
+        `<span class="ncm-r"><span class="ncm-pill" id="ncm-upd-badge" style="display:none;"></span><span class="ncm-pill mono" id="ncm-ver-pill">v1.1.2</span></span>` +
       `</button>` +
       `<div class="ncm-sep"></div>` +
       `<div class="ncm-inline">` +
@@ -41663,7 +41666,7 @@ function syncNavCompactMenu() {
   }
 
   const vLbl = $('nav-ver-lbl');
-  if ($('ncm-ver-pill') && vLbl) $('ncm-ver-pill').textContent = vLbl.textContent || 'v1.1.1';
+  if ($('ncm-ver-pill') && vLbl) $('ncm-ver-pill').textContent = vLbl.textContent || 'v1.1.2';
   const updRow = $('ncm-upd-row');
   if (updRow) updRow.classList.toggle('has-upd', hasUpd);
   const uBdg = $('ncm-upd-badge');
@@ -45037,7 +45040,7 @@ const M4_TUN_TRANSPORTS = {
 
 // Resolves UI (engine, transport) into exact backend API { apiEng, tr, isBH, isKernel }
 function resolveM4TunnelSelection() {
-  const uiEng = ($('m4-nt-eng') && $('m4-nt-eng').value) || 'backhaul_mux';
+  const uiEng = ($('m4-nt-eng') && $('m4-nt-eng').value) || 'mpulse_rev';
   const rawTr = ($('m4-nt-tr') && $('m4-nt-tr').value) || '';
   let apiEng = uiEng;
   let tr = rawTr;
@@ -45082,12 +45085,15 @@ function applyM4TunModalLang() {
 
 function m4UpdateTunTrLabel() {
   const fa = (typeof lang !== 'undefined' && lang === 'fa');
-  const curEng = ($('m4-nt-eng') && $('m4-nt-eng').value) || 'backhaul_mux';
+  const curEng = ($('m4-nt-eng') && $('m4-nt-eng').value) || 'mpulse_rev';
   if (!$('m4-nt-lbl-tr')) return;
   if (curEng === 'backhaul_mux') $('m4-nt-lbl-tr').textContent = fa ? 'ترنسپورت Backhaul MUX (A–Z)' : 'Backhaul MUX Transport (A–Z)';
   else if (curEng === 'udp_group') $('m4-nt-lbl-tr').textContent = fa ? 'پروتکل UDP (A–Z)' : 'UDP Protocol (A–Z)';
   else if (curEng === 'backhaul') $('m4-nt-lbl-tr').textContent = fa ? 'ترنسپورت Backhaul (A–Z)' : 'Backhaul Transport (A–Z)';
   else if (curEng === 'gost') $('m4-nt-lbl-tr').textContent = fa ? 'ترنسپورت GOST v3 (تانل مستقیم مخفی)' : 'GOST v3 Transport (Direct Encrypted)';
+  else if (curEng === 'mpulse_direct') $('m4-nt-lbl-tr').textContent = fa ? 'پروتکل MPulse Direct (مستقیم / 8-vIP)' : 'MPulse Direct Protocol (Direct / 8-vIP)';
+  else if (curEng === 'mpulse_rev') $('m4-nt-lbl-tr').textContent = fa ? 'پروتکل MPulse Reverse (ضد فیلترینگ)' : 'MPulse Reverse Protocol (Stealth)';
+  else if (curEng === 'mpulse_mux') $('m4-nt-lbl-tr').textContent = fa ? 'پروتکل MPulse MUX (چندلاین هم‌زمان)' : 'MPulse MUX Protocol (Multi-Lane)';
   else if (curEng === 'mpulse') $('m4-nt-lbl-tr').textContent = fa ? 'ترنسپورت MPulse (موتور بومی اختصاصی)' : 'MPulse Transport (Native Exclusive Engine)';
   else $('m4-nt-lbl-tr').textContent = fa ? 'ترنسپورت' : 'Transport';
 }
@@ -45106,7 +45112,8 @@ function m4SyncTunDynamicFields() {
     const prev = ipmSel.value;
     let ipOpts = [];
     if (apiEng === 'ip6gre') {
-      ipOpts = [['v6','IPv6 (6-to-6)']]; else if (apiEng === 'mpulse' && (tr === 'pulse-l3' || tr === 'pulse-mesh')) {
+      ipOpts = [['v6','IPv6 (6-to-6)']];
+    } else if (apiEng === 'mpulse' && (tr === 'pulse-l3' || tr === 'pulse-mesh')) {
       ipOpts = [['v4','IPv4 (8-vIP Auto)'], ['v6','IPv6 (8-vIP Dual-Stack)']];
     } else if (apiEng === 'gre') {
       ipOpts = [['v4','IPv4 (4-to-4)'], ['6to4','GRE 6-to-4 (Over IPv4)'], ['v6','IPv6 (6-to-6)']];
@@ -45135,7 +45142,7 @@ const M4_TUN_DEFAULT_TR = {
 };
 
 function onM4TunEngChange() {
-  const uiEng = ($('m4-nt-eng') && $('m4-nt-eng').value) || 'backhaul_mux';
+  const uiEng = ($('m4-nt-eng') && $('m4-nt-eng').value) || 'mpulse_rev';
   const opts = M4_TUN_TRANSPORTS[uiEng] || [['tcp','TCP']];
   if ($('m4-nt-tr')) {
     $('m4-nt-tr').innerHTML = opts.map(([v, l]) => `<option value="${v}">${l}</option>`).join('');
