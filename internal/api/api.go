@@ -142,6 +142,19 @@ type Handler struct {
 	tunHealerLog      []TunnelHealEvent
 	tunDeletingMu     sync.RWMutex
 	tunDeleting       map[int64]bool
+	srvSpeedJobsMu    sync.Mutex
+	srvSpeedJobs      map[int64]*srvSpeedJob
+	protoTestMu       sync.Mutex
+	protoTestSeq      int64
+	protoTestSess     map[string]*protoTestSession
+	smartMu           sync.Mutex
+	smartJob          SmartTunnelJob
+	smartStop         bool
+	msmartSingleMu    sync.Mutex
+	msmartSingleSeq   int64
+	msmartSingleSess  map[string]*msmartSingleSession
+	certJobMu         sync.Mutex
+	certJobCur        *certIssueJob
 	agentPinMu        sync.Mutex
 	shutdownMu        sync.Mutex
 	shutdownFn        func()
@@ -181,14 +194,19 @@ func New(store *db.Store, currentPort string) *Handler {
 		srvFailLastAt:     map[int64]time.Time{},
 		srvOKStreak:       map[int64]int{},
 		tunHealerLast:     map[int64]time.Time{},
-		tunHealerPeriodic: map[int64]time.Time{},
-		tunPortRotateLast: map[int64]time.Time{},
-		tunHealerInFlight: map[int64]bool{},
-		tunAlertDown:      map[int64]bool{},
-		tunAlertLast:      map[int64]time.Time{},
-		tunWdDownStreak:   map[int64]int{},
-		tunWdOKStreak:     map[int64]int{},
-		tunDeleting:       map[int64]bool{},
+		tunHealerPeriodic:  map[int64]time.Time{},
+		tunPortRotateLast:  map[int64]time.Time{},
+		tunPortRotateGrace: map[int64]time.Time{},
+		tunHealerInFlight:  map[int64]bool{},
+		tunAlertDown:       map[int64]bool{},
+		tunAlertLast:       map[int64]time.Time{},
+		tunWdDownStreak:    map[int64]int{},
+		tunWdOKStreak:      map[int64]int{},
+		tunDeleting:        map[int64]bool{},
+		srvSpeedJobs:       map[int64]*srvSpeedJob{},
+		protoTestSess:      map[string]*protoTestSession{},
+		msmartSingleSess:   map[string]*msmartSingleSession{},
+		smartJob:           SmartTunnelJob{Candidates: []string{}, Results: []BenchResult{}},
 	}
 	h.loadAgentCertPins()
 	return h
@@ -2003,10 +2021,19 @@ func (h *Handler) handleUpdateServer(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusInternalServerError, err.Error())
 		return
 	}
+	manualV6 := strings.TrimSpace(req.IPv6)
+	if manualV6 != "" && net.ParseIP(manualV6) != nil && strings.Contains(manualV6, ":") {
+		_ = h.store.SetServerIPv6(id, manualV6)
+	} else {
+		manualV6 = ""
+	}
 	if newGeo != nil {
 		_ = h.store.SetGeo(id, newGeo.Country, newGeo.CountryCode, newGeo.Datacenter)
 	}
 	p, _ := h.probeServerFresh(id)
+	if manualV6 != "" && (p == nil || strings.TrimSpace(p.IPv6) == "") {
+		_ = h.store.SetServerIPv6(id, manualV6)
+	}
 	perr := ""
 	online := false
 	if p != nil {
@@ -2131,12 +2158,18 @@ done
 systemctl daemon-reload >/dev/null 2>&1 || true
 rm -rf /etc/mcontrol/tunnels /etc/mcontrol-agent
 rm -f /usr/local/bin/mcontrol-agent /usr/local/bin/mcontrol-agent.py
-for ifc in $(ip -o link show 2>/dev/null | awk -F': ' '{print $2}' | cut -d@ -f1 | grep -E '^mctun[0-9]+$'); do
+for ifc in $(ip -o link show 2>/dev/null | awk -F': ' '{sub(/@.*/,"",$2); if($2 ~ /^(mctun[0-9]+|mcvip[0-9]+|sit_mctun[0-9]+|mpl3_[0-9a-f]+|mpmsh_[0-9a-f]+)$/) print $2}'); do
   ip link del "$ifc" >/dev/null 2>&1 || true
   ip tunnel del "$ifc" >/dev/null 2>&1 || true
+  ip -6 tunnel del "$ifc" >/dev/null 2>&1 || true
 done
-for tbl in nat raw mangle; do
-  iptables-save -t "$tbl" 2>/dev/null | grep -v "mc_tun_" | iptables-restore -T "$tbl" >/dev/null 2>&1 || true
+for tbl in nat raw mangle filter; do
+  for ipt in iptables ip6tables; do
+    command -v "$ipt" >/dev/null 2>&1 || continue
+    if "$ipt"-save -t "$tbl" 2>/dev/null | grep -qE 'mc_tun_|mpulse_'; then
+      "$ipt"-save -t "$tbl" 2>/dev/null | grep -vE 'mc_tun_|mpulse_' | "$ipt"-restore -w 5 -T "$tbl" >/dev/null 2>&1 || true
+    fi
+  done
 done`
 		bg := fmt.Sprintf("nohup bash -c %s >/dev/null 2>&1 & echo 'UNINSTALL_QUEUED'", sshclient.ShQuote(inner))
 		res := h.runOnServer(srv, bg, 15*time.Second)
@@ -3548,8 +3581,12 @@ func (h *Handler) executeBackupRestore(w http.ResponseWriter, r *http.Request, f
 	go func() {
 		time.Sleep(600 * time.Millisecond)
 		if len(certData) > 0 && len(tlsKeyData) > 0 {
-			_ = os.WriteFile(filepath.Join(h.store.DataDir(), "tls.crt"), certData, 0600)
-			_ = os.WriteFile(filepath.Join(h.store.DataDir(), "tls.key"), tlsKeyData, 0600)
+			if _, kerr := tls.X509KeyPair(certData, tlsKeyData); kerr == nil {
+				_ = os.WriteFile(filepath.Join(h.store.DataDir(), "tls.crt"), certData, 0600)
+				_ = os.WriteFile(filepath.Join(h.store.DataDir(), "tls.key"), tlsKeyData, 0600)
+			} else {
+				log.Printf("restore skipped invalid TLS keypair in backup: %v", kerr)
+			}
 		}
 		if len(sbBlobs) > 0 {
 			_ = h.restoreStorageBoxZipEntries(sbBlobs, true)
@@ -3681,11 +3718,6 @@ type srvSpeedJob struct {
 	LastSpeed  string                 `json:"last_speed"`
 }
 
-var (
-	srvSpeedJobsMu sync.Mutex
-	srvSpeedJobs   = map[int64]*srvSpeedJob{}
-)
-
 func (h *Handler) runOneServerSpeedTarget(srv *db.Server, srvRole, dirProxy, target string) (sshclient.SpeedResult, string) {
 	var cands []sshclient.OoklaCandidate
 	if (target == "iran" || target == "foreign") && target != srvRole {
@@ -3742,14 +3774,14 @@ func (h *Handler) handleServerSpeedtestStatus(w http.ResponseWriter, r *http.Req
 	if !ok {
 		return
 	}
-	srvSpeedJobsMu.Lock()
-	job := srvSpeedJobs[id]
+	h.srvSpeedJobsMu.Lock()
+	job := h.srvSpeedJobs[id]
 	var snap *srvSpeedJob
 	if job != nil {
 		s := snapshotSpeedJob(job)
 		snap = &s
 	}
-	srvSpeedJobsMu.Unlock()
+	h.srvSpeedJobsMu.Unlock()
 
 	lastSpeed := ""
 	if snap != nil && snap.LastSpeed != "" {
@@ -3797,10 +3829,13 @@ func (h *Handler) handleServerSpeedtest(w http.ResponseWriter, r *http.Request) 
 		if rawTarget == "iran" || rawTarget == "foreign" {
 			targets = []string{rawTarget}
 		}
-		srvSpeedJobsMu.Lock()
-		if existing := srvSpeedJobs[id]; existing != nil && existing.Status == "running" && time.Since(existing.StartedAt) < 110*time.Second {
+		h.srvSpeedJobsMu.Lock()
+		if h.srvSpeedJobs == nil {
+			h.srvSpeedJobs = map[int64]*srvSpeedJob{}
+		}
+		if existing := h.srvSpeedJobs[id]; existing != nil && existing.Status == "running" && time.Since(existing.StartedAt) < 110*time.Second {
 			snap := snapshotSpeedJob(existing)
-			srvSpeedJobsMu.Unlock()
+			h.srvSpeedJobsMu.Unlock()
 			writeJSON(w, http.StatusOK, map[string]any{"ok": true, "job": snap, "last_speed": snap.LastSpeed})
 			return
 		}
@@ -3813,19 +3848,19 @@ func (h *Handler) handleServerSpeedtest(w http.ResponseWriter, r *http.Request) 
 			StartedAt: time.Now(),
 			LastSpeed: srv.LastSpeed,
 		}
-		srvSpeedJobs[id] = job
+		h.srvSpeedJobs[id] = job
 		snap := snapshotSpeedJob(job)
-		srvSpeedJobsMu.Unlock()
+		h.srvSpeedJobsMu.Unlock()
 
 		go func() {
 			for _, tgt := range targets {
-				srvSpeedJobsMu.Lock()
+				h.srvSpeedJobsMu.Lock()
 				job.Current = tgt
-				srvSpeedJobsMu.Unlock()
+				h.srvSpeedJobsMu.Unlock()
 
 				sr, merged := h.runOneServerSpeedTarget(srv, srvRole, dirProxy, tgt)
 
-				srvSpeedJobsMu.Lock()
+				h.srvSpeedJobsMu.Lock()
 				resCopy := sr
 				if tgt == "iran" {
 					job.Iran = &resCopy
@@ -3835,13 +3870,13 @@ func (h *Handler) handleServerSpeedtest(w http.ResponseWriter, r *http.Request) 
 				if merged != "" {
 					job.LastSpeed = merged
 				}
-				srvSpeedJobsMu.Unlock()
+				h.srvSpeedJobsMu.Unlock()
 			}
-			srvSpeedJobsMu.Lock()
+			h.srvSpeedJobsMu.Lock()
 			job.Status = "done"
 			job.Current = ""
 			job.ElapsedSec = int(time.Since(job.StartedAt).Seconds())
-			srvSpeedJobsMu.Unlock()
+			h.srvSpeedJobsMu.Unlock()
 		}()
 
 		writeJSON(w, http.StatusOK, map[string]any{"ok": true, "job": snap, "last_speed": snap.LastSpeed})
@@ -4251,7 +4286,14 @@ echo "SVC_STATE=${ACT} LISTENING=${LST}"`, tryPort, svcName)
 	if p.AgentCertFP != "" {
 		h.saveAgentCertPin(srv.Host, chosenPort, p.AgentCertFP)
 	}
-	go h.applyProbe(srv, p)
+	srvCopy := *srv
+	srvCopy.AuthMode = "peer"
+	srvCopy.PeerCode = peerCode
+	srvCopy.AgentPort = chosenPort
+	if autoSwitchedOutbound {
+		srvCopy.UseOutbound = true
+	}
+	go h.applyProbe(&srvCopy, p)
 	srcUsed := "direct"
 	if socksPx != "" {
 		srcUsed = "outbound"

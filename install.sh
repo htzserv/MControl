@@ -85,12 +85,16 @@ IP6=$(ip -6 addr show scope global 2>/dev/null | awk '/inet6/{split($2,a,"/"); i
 BETA_NUM=""
 
 mc_detect_beta_num() {
-    local b=""
-    if [[ -f "${DATA_DIR}/.beta_build" ]]; then
-        b=$(tr -d '[:space:]' < "${DATA_DIR}/.beta_build" 2>/dev/null || true)
+    local b="" installed_ch=""
+    if [[ -f "${DATA_DIR}/.channel" ]]; then
+        installed_ch=$(tr -d '[:space:]' < "${DATA_DIR}/.channel" 2>/dev/null || true)
     fi
-    if [[ -z "$b" && -f "${DATA_DIR}/mcontrol.db" ]] && command -v python3 >/dev/null 2>&1; then
-        b=$(python3 - "${DATA_DIR}/mcontrol.db" <<'PY' 2>/dev/null || true
+    if [[ "$CHANNEL" == "beta" || "$installed_ch" == "beta" ]]; then
+        if [[ -f "${DATA_DIR}/.beta_build" ]]; then
+            b=$(tr -d '[:space:]' < "${DATA_DIR}/.beta_build" 2>/dev/null || true)
+        fi
+        if [[ -z "$b" && -f "${DATA_DIR}/mcontrol.db" ]] && command -v python3 >/dev/null 2>&1; then
+            b=$(python3 - "${DATA_DIR}/mcontrol.db" <<'PY' 2>/dev/null || true
 import sqlite3, sys
 try:
     con = sqlite3.connect(sys.argv[1])
@@ -100,8 +104,9 @@ except Exception:
     pass
 PY
 )
+        fi
     fi
-    if [[ -z "$b" ]]; then
+    if [[ -z "$b" && "$CHANNEL" == "beta" ]]; then
         local meta_url="${GH_BETA_BASE}/beta-meta.json"
         [[ "$SOURCE" == "mirror" ]] && meta_url="${MIRROR_BETA_BASE}/beta-meta.json"
         local meta_json=""
@@ -131,10 +136,14 @@ draw_banner() {
     echo ""
     printf "  ${FR}╔%s╗${NC}\n" "$border"
     local beta_tag=""
-    if [[ -n "${BETA_NUM:-}" ]]; then
+    if [[ "$CHANNEL" == "beta" ]]; then
+        if [[ -n "${BETA_NUM:-}" ]]; then
+            beta_tag=" [Beta #${BETA_NUM}]"
+        else
+            beta_tag=" [Beta]"
+        fi
+    elif [[ -n "${BETA_NUM:-}" && -f "${DATA_DIR}/.channel" && "$(tr -d '[:space:]' < "${DATA_DIR}/.channel" 2>/dev/null || true)" == "beta" ]]; then
         beta_tag=" [Beta #${BETA_NUM}]"
-    elif [[ "$CHANNEL" == "beta" ]]; then
-        beta_tag=" [Beta]"
     fi
     hdr_line "MControl Installer  v${MODULE_VERSION}${beta_tag}  |  ${sub_lbl}" "${W}MControl Installer${NC}  ${C}v${MODULE_VERSION}${NC}${Y}${beta_tag}${NC}  ${DIM}|${NC}  ${sub_col}${sub_lbl}${NC}"
     hdr_line "IPv4: ${IP4}  |  Port: ${PORT}" "${DIM}IPv4:${NC} ${M}${IP4}${NC}  ${DIM}|  Port:${NC} ${C}${PORT}${NC}"
@@ -498,6 +507,19 @@ printf '%s\n' "$CHANNEL" > "${DATA_DIR}/.channel"
 if [[ "$CHANNEL" == "beta" && -n "$BETA_NUM" ]]; then
     printf '%s\n' "$BETA_NUM" > "${DATA_DIR}/.beta_build"
     [[ -s "${TMPD}/beta-meta.json" ]] && cp -f "${TMPD}/beta-meta.json" "${DATA_DIR}/beta-meta.json"
+elif [[ "$CHANNEL" != "beta" ]]; then
+    rm -f "${DATA_DIR}/.beta_build" "${DATA_DIR}/beta-meta.json" 2>/dev/null || true
+    if [[ -f "${DATA_DIR}/mcontrol.db" ]] && command -v python3 >/dev/null 2>&1; then
+        python3 - "${DATA_DIR}/mcontrol.db" <<'PY' 2>/dev/null || true
+import sqlite3, sys
+try:
+    con = sqlite3.connect(sys.argv[1])
+    con.execute("INSERT OR REPLACE INTO settings(key,value) VALUES('installed_beta_build','0')")
+    con.commit()
+except Exception:
+    pass
+PY
+    fi
 fi
 printf '%s\n' "$SOURCE"  > "${DATA_DIR}/.source"
 install -m 0755 "$BIN" "$INSTALL_DIR/mcontrol"

@@ -29,6 +29,8 @@ const (
 	outboundUnit      = "mcontrol-outbound.service"
 )
 
+var outboundApplyMu sync.Mutex
+
 type outboundNode struct {
 	ID          string `json:"id"`
 	Name        string `json:"name"`
@@ -1238,9 +1240,20 @@ func parseLinkToXrayOutbound(link, tag string) (map[string]any, error) {
 				}
 			}
 		} else {
-			rawPart := strings.SplitN(link[5:], "#", 2)[0]
+			rawPart := strings.SplitN(strings.SplitN(link[5:], "#", 2)[0], "?", 2)[0]
 			if dec, err := decodeFlexibleBase64(rawPart); err == nil {
-				if u2, err := url.Parse("ss://" + string(dec)); err == nil && u2.User != nil {
+				decStr := string(dec)
+				if at := strings.LastIndex(decStr, "@"); at > 0 {
+					cred := decStr[:at]
+					hp := decStr[at+1:]
+					if cp := strings.SplitN(cred, ":", 2); len(cp) == 2 {
+						method, password = cp[0], cp[1]
+					}
+					if h2, p2, sErr := net.SplitHostPort(hp); sErr == nil {
+						host = h2
+						port, _ = strconv.Atoi(p2)
+					}
+				} else if u2, err := url.Parse("ss://" + decStr); err == nil && u2.User != nil {
 					host = u2.Hostname()
 					port, _ = strconv.Atoi(u2.Port())
 					method = u2.User.Username()
@@ -1448,6 +1461,8 @@ func ensureXrayInstalled(mirrorURL, cacheDir string) (string, error) {
 }
 
 func (h *Handler) applyAndStartOutbound(req outboundConfig) (int, string, int, error) {
+	outboundApplyMu.Lock()
+	defer outboundApplyMu.Unlock()
 	if req.Mode != "single" && req.Mode != "loadbalance" {
 		req.Mode = "single"
 	}
@@ -1870,8 +1885,10 @@ func (h *Handler) handleOutboundSave(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if !req.Enabled {
+		outboundApplyMu.Lock()
 		_, _ = runSystemctlTimeout(15*time.Second, "disable", "--now", outboundUnit)
 		invalidateOutboundActiveCache()
+		outboundApplyMu.Unlock()
 		writeJSON(w, http.StatusOK, map[string]any{"ok": true, "running": false, "message": "Xray Core Outbound disabled & saved."})
 		return
 	}
@@ -1896,6 +1913,8 @@ func (h *Handler) handleOutboundSave(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) handleOutboundStop(w http.ResponseWriter, r *http.Request) {
+	outboundApplyMu.Lock()
+	defer outboundApplyMu.Unlock()
 	cfg := h.loadOutboundCfg()
 	cfg.Enabled = false
 	h.saveOutboundCfg(cfg)

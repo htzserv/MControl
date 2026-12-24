@@ -268,7 +268,7 @@ func (h *Handler) handleServerReplaceLiveStart(w http.ResponseWriter, r *http.Re
 		},
 	}
 	sbPushes := h.existingStorageBoxPushes(id)
-	if len(sbPushes) > 0 && oldSrv.Host != req.Host {
+	if len(sbPushes) > 0 && endpointChanged {
 		nItems := 0
 		for _, p := range sbPushes {
 			nItems += len(p.Files)

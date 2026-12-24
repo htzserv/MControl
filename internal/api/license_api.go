@@ -396,7 +396,6 @@ func (h *Handler) triggerMControlSelfUpdate(cmd license.UpdateCommand) {
 		if lastVal, err := strconv.ParseInt(lastStr, 10, 64); err == nil && lastVal >= cmd.IssuedAt {
 			return
 		}
-		_ = h.store.SetSetting("last_lic_update_issued_at", strconv.FormatInt(cmd.IssuedAt, 10))
 	}
 
 	st := h.store.GetSettings()
@@ -423,6 +422,10 @@ func (h *Handler) triggerMControlSelfUpdate(cmd license.UpdateCommand) {
 	}
 	if err != nil {
 		log.Printf("[license-update] self-update failed to start: %v", err)
+		return
+	}
+	if cmd.IssuedAt > 0 {
+		_ = h.store.SetSetting("last_lic_update_issued_at", strconv.FormatInt(cmd.IssuedAt, 10))
 	}
 }
 

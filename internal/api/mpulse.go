@@ -347,7 +347,11 @@ func buildMPulseDeployScripts(t *db.Tunnel, iran, foreign *db.Server, ports []in
 		if needsSNI {
 			if fb := strings.TrimSpace(ex.FallbackAddr); fb != "" {
 				if _, _, err := net.SplitHostPort(fb); err == nil {
-					entryCfg["fallback_addr"] = fb
+					if spec.Direct {
+						exitCfg["fallback_addr"] = fb
+					} else {
+						entryCfg["fallback_addr"] = fb
+					}
 				}
 			} else if (spec.Transport == "pulse-mtls" || spec.Transport == "pulse-reality" || spec.Transport == "pulse-realitymux" || spec.Transport == "pulse-xhttps" || spec.Transport == "pulse-xhttpsmux") && entryCfg["sni"] != nil {
 				if sniStr, ok := entryCfg["sni"].(string); ok && sniStr != "" {
@@ -490,7 +494,7 @@ if ! systemctl is-active --quiet %s.service; then
 fi
 echo "active"
 `, sysctl, dualStackPrep, cfgDir, prepWrite, stopWrite, jsonPath, cfgJSON, jsonPath, jsonPath, jsonPath,
-			unit, sideRole, t.ID, t.Name, prepUnitLine, jsonPath, stopUnitLine, unit, unit, unit, unit)
+			unit, sideRole, t.ID, sanitizeSystemdDesc(t.Name), prepUnitLine, jsonPath, stopUnitLine, unit, unit, unit, unit)
 	}
 
 	return makeMP(entryJSON, entryPrep, entryStop, "Entry"), makeMP(exitJSON, exitPrep, exitStop, "Exit")

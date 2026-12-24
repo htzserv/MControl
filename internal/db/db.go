@@ -714,6 +714,11 @@ func (s *Store) SetHostKey(id int64, fingerprint string) error {
 	return err
 }
 
+func (s *Store) SetServerIPv6(id int64, ipv6 string) error {
+	_, err := s.db.Exec("UPDATE servers SET ipv6=? WHERE id=?", strings.TrimSpace(ipv6), id)
+	return err
+}
+
 func (s *Store) ListServers() ([]Server, error) {
 	rows, err := s.db.Query(`
 		SELECT id, name, role, host, port, username,

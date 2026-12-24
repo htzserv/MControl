@@ -245,9 +245,9 @@ func (h *Handler) handleTGTunnelCallback(token string, chatID, msgID int64, data
 		h.tgStartSmartTunnelWiz(token, chatID, msgID)
 
 	case data == "mc:sw:stop":
-		smartMu.Lock()
-		smartStop = true
-		smartMu.Unlock()
+		h.smartMu.Lock()
+		h.smartStop = true
+		h.smartMu.Unlock()
 		h.tgRender(token, chatID, msgID, tgT(cfg, "▪ درخواست توقف اسمارت تانل ثبت شد...", "▪ Smart Tunnel stop requested..."), [][]map[string]string{{
 			tgBtn(tgT(cfg, "‹ لیست تانل‌ها", "‹ Tunnels"), "mc:tun:list:0"),
 		}})
@@ -640,7 +640,7 @@ func (h *Handler) handleTGEditTunnelPortsText(token string, chatID, userMsgID, m
 	_ = h.store.UpdateTunnelFull(t)
 	iranCmd, forCmd := buildTunnelDeployScripts(t, iranSrv, forSrv, pList, h.panelInstanceID())
 	var rI, rF sshclient.Result
-	if strings.EqualFold(t.Engine, "gost") || (strings.EqualFold(t.Engine, "mpulse") && mpulseIsDirect(t)) {
+	if strings.EqualFold(t.Engine, "gost") || strings.EqualFold(t.Engine, "paqet") || (strings.EqualFold(t.Engine, "mpulse") && mpulseIsDirect(t)) {
 		rF = h.runOnServer(forSrv, forCmd, 35*time.Second)
 		rI = h.runOnServer(iranSrv, iranCmd, 35*time.Second)
 	} else {
@@ -651,7 +651,19 @@ func (h *Handler) handleTGEditTunnelPortsText(token string, chatID, userMsgID, m
 		_ = h.store.UpdateTunnelStatus(t.ID, "active", "")
 		h.tgShowTunnelDetail(token, chatID, menuID, t.ID)
 	} else {
-		_ = h.store.UpdateTunnelStatus(t.ID, "error", strings.TrimSpace(rI.Output+"\n"+rF.Output))
+		errTxt := strings.TrimSpace(rI.Output + "\n" + rF.Output)
+		if errTxt == "" {
+			if rI.Err != nil {
+				errTxt = "Iran: " + rI.Err.Error()
+			}
+			if rF.Err != nil {
+				if errTxt != "" {
+					errTxt += "\n"
+				}
+				errTxt += "Foreign: " + rF.Err.Error()
+			}
+		}
+		_ = h.store.UpdateTunnelStatus(t.ID, "error", errTxt)
 		h.tgShowTunnelDetail(token, chatID, menuID, t.ID)
 	}
 }
@@ -992,6 +1004,24 @@ func (h *Handler) deployTunnelFromTGv2(token string, chatID, msgID int64, wiz *t
 		strings.ToUpper(wiz.Engine), strings.ToUpper(wiz.Transport), tgEsc(iranSrv.Name), tgEsc(forSrv.Name)), nil)
 
 	trFull := wiz.Transport
+	ipm := strings.ToLower(strings.TrimSpace(wiz.IPMode))
+	if ipm != "" && ipm != "v4" {
+		trFull = trFull + "@" + ipm
+	}
+	if ipm == "v6" || ipm == "6to6" || ipm == "v64" || ipm == "v46" || strings.EqualFold(wiz.Engine, "ip6gre") {
+		var wg6 sync.WaitGroup
+		var v6I, v6F string
+		wg6.Add(2)
+		go func() { defer wg6.Done(); v6I = h.probeServerGlobalIPv6(iranSrv) }()
+		go func() { defer wg6.Done(); v6F = h.probeServerGlobalIPv6(forSrv) }()
+		wg6.Wait()
+		if v6I != "" {
+			iranSrv.IPv6 = v6I
+		}
+		if v6F != "" {
+			forSrv.IPv6 = v6F
+		}
+	}
 	tok := randTunnelToken()
 	tun := &db.Tunnel{
 		Name:            fmt.Sprintf("TG-%s-%d", strings.ToUpper(wiz.Engine), time.Now().Unix()%1000),
@@ -1017,7 +1047,7 @@ func (h *Handler) deployTunnelFromTGv2(token string, chatID, msgID int64, wiz *t
 	iranScript, forScript := buildTunnelDeployScripts(tun, iranSrv, forSrv, portList, h.panelInstanceID())
 
 	var rIran, rFor sshclient.Result
-	if strings.EqualFold(tun.Engine, "gost") || (strings.EqualFold(tun.Engine, "mpulse") && mpulseIsDirect(tun)) {
+	if strings.EqualFold(tun.Engine, "gost") || strings.EqualFold(tun.Engine, "paqet") || (strings.EqualFold(tun.Engine, "mpulse") && mpulseIsDirect(tun)) {
 		rFor = h.runOnServer(forSrv, forScript, 40*time.Second)
 		rIran = h.runOnServer(iranSrv, iranScript, 40*time.Second)
 	} else {
@@ -1029,6 +1059,17 @@ func (h *Handler) deployTunnelFromTGv2(token string, chatID, msgID int64, wiz *t
 		h.tgShowTunnelDetail(token, chatID, msgID, id)
 	} else {
 		errTxt := strings.TrimSpace(rIran.Output + "\n" + rFor.Output)
+		if errTxt == "" {
+			if rIran.Err != nil {
+				errTxt = "Iran: " + rIran.Err.Error()
+			}
+			if rFor.Err != nil {
+				if errTxt != "" {
+					errTxt += "\n"
+				}
+				errTxt += "Foreign: " + rFor.Err.Error()
+			}
+		}
 		_ = h.store.UpdateTunnelStatus(id, "error", errTxt)
 		if len(errTxt) > 2000 {
 			errTxt = errTxt[len(errTxt)-2000:]
@@ -1180,14 +1221,14 @@ func (h *Handler) handleTGSmartWizardText(token string, chatID, userMsgID, menuI
 		h.tgRender(token, chatID, menuID, tgT(cfg, "✕ سرورها پیدا نشدند.", "✕ Servers not found."), h.mainMenuKB(cfg))
 		return
 	}
-	smartMu.Lock()
-	if smartJob.Running {
-		smartMu.Unlock()
+	h.smartMu.Lock()
+	if h.smartJob.Running {
+		h.smartMu.Unlock()
 		h.tgRender(token, chatID, menuID, tgT(cfg, "! یک عملیات اسمارت تانل هم‌اکنون در حال اجراست.", "! A Smart Tunnel job is already running."), h.mainMenuKB(cfg))
 		return
 	}
-	smartStop = false
-	smartJob = SmartTunnelJob{
+	h.smartStop = false
+	h.smartJob = SmartTunnelJob{
 		Running:       true,
 		Done:          false,
 		Phase:         "ping",
@@ -1205,7 +1246,7 @@ func (h *Handler) handleTGSmartWizardText(token string, chatID, userMsgID, menuI
 		Candidates:    []string{},
 		Results:       []BenchResult{},
 	}
-	smartMu.Unlock()
+	h.smartMu.Unlock()
 
 	stopKB := [][]map[string]string{{tgBtn(tgT(cfg, "× توقف اسمارت تانل", "× Stop Smart Tunnel"), "mc:sw:stop")}}
 	liveID := h.tgRender(token, chatID, menuID, fmt.Sprintf("<b>◆ Smart Tunnel</b> (%s ⇄ %s)\n────────────────────\n▸ 4%% — Initializing benchmark...", tgEsc(iranSrv.Name), tgEsc(forSrv.Name)), stopKB)
@@ -1219,9 +1260,9 @@ func (h *Handler) handleTGSmartWizardText(token string, chatID, userMsgID, menuI
 			if time.Now().After(deadline) || h.isStopped() {
 				return
 			}
-			smartMu.Lock()
-			j := smartJob
-			smartMu.Unlock()
+			h.smartMu.Lock()
+			j := h.smartJob
+			h.smartMu.Unlock()
 			if !j.Running {
 				if j.AppliedTunnelID > 0 {
 					h.tgShowTunnelDetail(token, chatID, liveID, j.AppliedTunnelID)

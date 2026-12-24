@@ -24479,6 +24479,8 @@ function renderEditTabsStudio() {
   renderSettingsSectionsHub();
 }
 
+const _GEAR_SVG = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/></svg>';
+
 function renderSettingsSectionsHub() {
   const box = $('settings-sections-grid');
   if (!box) return;
@@ -24527,40 +24529,6 @@ function renderSettingsSectionsHub() {
                <input type="checkbox" ${pinned ? 'checked' : ''} onchange="toggleNavTabVisible('${esc(it.id)}', this.checked)">
                <span class="etab-slider"></span>
              </label>`
-        }
-      </div>
-    </div>`;
-  }).join('');
-}
-
-const _GEAR_SVG = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/></svg>';
-function renderSettingsSectionsHub() {
-  const box = $('settings-sections-grid');
-  if (!box) return;
-  const fa = (typeof lang !== 'undefined' && lang === 'fa');
-  const visMap = {};
-  NAV_TABS_CFG.forEach(x => { visMap[x.id] = !!x.visible; });
-  if ($('sec-hub-title')) $('sec-hub-title').textContent = fa ? 'تمام بخش‌ها و قابلیت‌های پنل' : 'All Panel Sections & Capabilities';
-  if ($('sec-hub-desc')) $('sec-hub-desc').textContent = fa ? 'حتی اگر تبی را از نوار بالا برداشته باشید، از این حباب‌ها مستقیم به آن دسترسی دارید یا می‌توانید با یک کلیک آن را به نوار بالا اضافه/حذف کنید.' : 'Access every feature here even if hidden from the top bar, or pin/unpin any section directly to the top navigation bar.';
-
-  box.innerHTML = ALL_TABS_CATALOG.map(it => {
-    const pinned = !!visMap[it.id];
-    const lbl = tabLabelOf(it);
-    const desc = fa ? it.descFa : it.descEn;
-    return `<div class="sec-bubble-card ${pinned ? 'is-pinned' : ''}">
-      <div class="sec-bubble-top">
-        <span class="sec-bubble-title"><span class="sec-bubble-ico">${svg(it.icon)}</span>${esc(lbl)}</span>
-        <span class="badge mono ${pinned ? 'b-iran' : 'b-miss'}" style="font-size:.62rem;">${pinned ? (fa ? 'در نوار بالا' : 'IN TOP BAR') : (fa ? 'مخفی' : 'HIDDEN')}</span>
-      </div>
-      <div class="sec-bubble-desc">${esc(desc)}</div>
-      <div class="sec-bubble-acts">
-        <div style="display:flex; align-items:center; gap:5px;">
-          <button type="button" class="btn btn-sky btn-sm" data-sec-id="${esc(it.id)}" onclick="openCatalogSection(this.dataset.secId)">${fa ? 'باز کردن' : 'Open'}</button>
-          ${TAB_PREFS_SCHEMA[it.id] ? `<button type="button" class="btn btn-ghost btn-sm tab-cfg-btn" style="width:28px;height:28px;" title="${fa ? 'تنظیمات این تب' : 'Configure Tab'}" data-sec-id="${esc(it.id)}" onclick="openTabSettings(this.dataset.secId)">` + _GEAR_SVG + `</button>` : ''}
-        </div>
-        ${it.locked
-          ? `<span class="hint" style="margin:0; font-size:.68rem;">${fa ? 'همیشه فعال' : 'Always pinned'}</span>`
-          : `<button type="button" class="btn ${pinned ? 'btn-ghost' : 'btn-warn'} btn-sm" data-sec-id="${esc(it.id)}" onclick="toggleNavTabVisible(this.dataset.secId, ${!pinned})">${pinned ? (fa ? 'حذف از بالا' : 'Hide Tab') : (fa ? '+ افزودن به بالا' : '+ Add to Bar')}</button>`
         }
       </div>
     </div>`;
@@ -27114,6 +27082,7 @@ async function runSrvWizardSetup(bundlesOnly) {
     if (stRes && stRes.ok && stRes.status) {
       const st = stRes.status, sv = stRes.versions || {}, mv = SETUP_MANIFEST_VERS || {};
       const checks = [
+        ['MPulse', st.mpulse, sv.mpulse],
         ['Backhaul', st.backhaul, sv.backhaul], ['Xray', st.xray, sv.xray],
         ['Rathole', st.rathole, sv.rathole], ['Paqet', st.paqet, sv.paqet],
         ['jq', st.jq, sv.jq],
@@ -30363,12 +30332,23 @@ async function refreshOutboundSub(idx) {
 async function deleteOutboundSub(idx) {
   const sub = (OB_CFG.subs || [])[idx];
   if (!sub || !confirm(`Remove subscription "${sub.name}" and its nodes?`)) return;
+  const wasActive = (OB_CFG.nodes || []).some(n => n.source === sub.id && n.id === OB_CFG.active_node_id);
   OB_CFG.subs.splice(idx, 1);
   OB_CFG.nodes = (OB_CFG.nodes || []).filter(n => n.source !== sub.id);
+  if (wasActive || (OB_CFG.active_node_id && !OB_CFG.nodes.some(n => n.id === OB_CFG.active_node_id))) {
+    OB_CFG.active_node_id = (OB_CFG.nodes[0] && OB_CFG.nodes[0].id) || '';
+  }
   _obOpenGroups.delete(sub.id);
   renderOutboundLists();
-  const r = await persistOutboundConfigOnly();
-  if (r.ok) toast('Subscription removed & saved.');
+  if (_obRunning && !OB_CFG.nodes.length) {
+    await stopMasterOutbound();
+    await persistOutboundConfigOnly(true);
+  } else if (_obRunning && (wasActive || OB_CFG.mode === 'loadbalance')) {
+    await saveMasterOutbound();
+  } else {
+    const r = await persistOutboundConfigOnly();
+    if (r.ok) toast('Subscription removed & saved.');
+  }
 }
 
 async function addManualFromQuickBar() {
@@ -30419,12 +30399,20 @@ async function toggleAllOutboundNodes(state) {
 }
 async function deleteOutboundNode(idx) {
   const removed = OB_CFG.nodes.splice(idx, 1)[0];
-  if (removed && OB_CFG.active_node_id === removed.id) {
+  const wasActive = !!(removed && OB_CFG.active_node_id === removed.id);
+  if (wasActive) {
     OB_CFG.active_node_id = (OB_CFG.nodes[0] && OB_CFG.nodes[0].id) || '';
   }
   renderOutboundLists();
-  const r = await persistOutboundConfigOnly();
-  if (r.ok) toast('Node removed & saved.');
+  if (_obRunning && !OB_CFG.nodes.length) {
+    await stopMasterOutbound();
+    await persistOutboundConfigOnly(true);
+  } else if (_obRunning && (wasActive || OB_CFG.mode === 'loadbalance')) {
+    await saveMasterOutbound();
+  } else {
+    const r = await persistOutboundConfigOnly();
+    if (r.ok) toast('Node removed & saved.');
+  }
 }
 
 async function testOutboundRealDelay(nodeId, subId) {
@@ -35005,7 +34993,7 @@ async function saveEditedTunnel(forceSkipPretest) {
       const fmtProtoLabel = (e, tr, im) => {
         const up = String(e || '').toUpperCase();
         const imUp = String(im || 'v4').toUpperCase();
-        if (['backhaul', 'gost'].includes(e)) return `${up}:${String(tr || 'tcp').toUpperCase()} (${imUp})`;
+        if (['mpulse', 'backhaul', 'gost'].includes(e)) return `${up}:${String(tr || 'tcp').toUpperCase()} (${imUp})`;
         return `${up} (${imUp})`;
       };
       const oldProtoLbl = fmtProtoLabel(_teOrigMeta.engine, _teOrigMeta.baseTrans, _teOrigMeta.ipMode);

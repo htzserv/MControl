@@ -150,10 +150,26 @@ func (h *Handler) handleTGAddMonitorText(token string, chatID, userMsgID, menuID
 		return
 	}
 	h.tgSetWizard(chatID, nil)
+	if err := h.checkLicenseFeature("monitor"); err != nil {
+		h.tgRender(token, chatID, menuID, "✕ "+tgEsc(err.Error()), h.mainMenuKB(cfg))
+		return
+	}
+	if err := h.checkLicenseQuota("monitors"); err != nil {
+		h.tgRender(token, chatID, menuID, "✕ "+tgEsc(err.Error()), h.mainMenuKB(cfg))
+		return
+	}
+	target := strings.TrimSpace(text)
+	if wiz.MonType == "http" && target != "" && !strings.HasPrefix(strings.ToLower(target), "http://") && !strings.HasPrefix(strings.ToLower(target), "https://") {
+		target = "http://" + target
+	}
+	if err := validateMonitorTarget(wiz.MonType, target); err != nil {
+		h.tgRender(token, chatID, menuID, "✕ "+tgEsc(err.Error()), h.mainMenuKB(cfg))
+		return
+	}
 	m := &db.Monitor{
 		Name:        wiz.MonName,
 		Type:        wiz.MonType,
-		Target:      strings.TrimSpace(text),
+		Target:      target,
 		IntervalSec: 30,
 		TimeoutSec:  10,
 		Retries:     3,
@@ -604,17 +620,17 @@ func (h *Handler) tgIssueAndSendSSL(token string, chatID, msgID int64, dom strin
 		h.tgRender(token, chatID, msgID, tgT(cfg, "✕ نام دامنه نامعتبر است.", "✕ Invalid domain name."), h.mainMenuKB(cfg))
 		return
 	}
-	certJobMu.Lock()
-	if certJobCur != nil && certJobCur.Running {
-		certJobMu.Unlock()
+	h.certJobMu.Lock()
+	if h.certJobCur != nil && h.certJobCur.Running {
+		h.certJobMu.Unlock()
 		h.tgRender(token, chatID, msgID, tgT(cfg, "! یک عملیات صدور SSL در حال اجراست.", "! Another SSL issuance job is running."), h.mainMenuKB(cfg))
 		return
 	}
-	certJobCur = &certIssueJob{
+	h.certJobCur = &certIssueJob{
 		ID: fmt.Sprintf("tg-cert-%d", time.Now().UnixNano()), Domain: dom, Challenge: "auto",
 		Running: true, StartedAt: time.Now().Unix(), UpdatedAt: time.Now().Unix(),
 	}
-	certJobMu.Unlock()
+	h.certJobMu.Unlock()
 
 	liveID := h.tgRender(token, chatID, msgID, fmt.Sprintf("<b>◆ SSL Issuer</b>\n────────────────────\n▸ %s <code>%s</code>...", tgT(cfg, "در حال صدور گواهی برای", "Issuing certificate for"), tgEsc(dom)), nil)
 	go h.runMasterCertIssue(dom, "admin@"+dom, "auto", false)
@@ -623,7 +639,7 @@ func (h *Handler) tgIssueAndSendSSL(token string, chatID, msgID int64, dom strin
 		deadline := time.Now().Add(4 * time.Minute)
 		for time.Now().Before(deadline) {
 			time.Sleep(3 * time.Second)
-			j := getCertJobCopy()
+			j := h.getCertJobCopy()
 			if j == nil || j.Domain != dom {
 				return
 			}

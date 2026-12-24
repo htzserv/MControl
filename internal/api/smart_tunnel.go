@@ -62,12 +62,6 @@ type SmartTunnelJob struct {
 }
 
 var (
-	smartMu   sync.Mutex
-	smartJob  = SmartTunnelJob{Candidates: []string{}, Results: []BenchResult{}}
-	smartStop bool
-)
-
-var (
 	smartPingAvgRe  = regexp.MustCompile(`(?:rtt|round-trip)[^=]+=\s*[0-9.]+/([0-9.]+)/`)
 	smartPingTimeRe = regexp.MustCompile(`time=([0-9.]+)\s*ms`)
 	smartPingLossRe = regexp.MustCompile(`([0-9.]+)%\s*packet loss`)
@@ -223,10 +217,10 @@ if mbps == 0.0 and errs:
 print(f'{mbps:.1f} Mbits/sec receiver')
 `
 
-func smartStopped() bool {
-	smartMu.Lock()
-	defer smartMu.Unlock()
-	return smartStop
+func (h *Handler) smartStopped() bool {
+	h.smartMu.Lock()
+	defer h.smartMu.Unlock()
+	return h.smartStop
 }
 
 func cleanSmartSideErr(side string, r sshclient.Result) string {
@@ -306,19 +300,19 @@ func smartBHSupportsModern(ver string) bool {
 }
 
 func (h *Handler) handleSmartTunnelStatus(w http.ResponseWriter, r *http.Request) {
-	smartMu.Lock()
-	cp := smartJob
+	h.smartMu.Lock()
+	cp := h.smartJob
 	if cp.Running && cp.StartedAt > 0 {
 		cp.ElapsedSec = int(time.Now().Unix() - cp.StartedAt)
 	}
-	smartMu.Unlock()
+	h.smartMu.Unlock()
 	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "job": cp})
 }
 
 func (h *Handler) handleSmartTunnelStop(w http.ResponseWriter, r *http.Request) {
-	smartMu.Lock()
-	smartStop = true
-	smartMu.Unlock()
+	h.smartMu.Lock()
+	h.smartStop = true
+	h.smartMu.Unlock()
 	writeJSON(w, http.StatusOK, map[string]any{"ok": true})
 }
 
@@ -410,14 +404,14 @@ func (h *Handler) handleSmartTunnelStart(w http.ResponseWriter, r *http.Request)
 		}
 	}
 
-	smartMu.Lock()
-	if smartJob.Running {
-		smartMu.Unlock()
+	h.smartMu.Lock()
+	if h.smartJob.Running {
+		h.smartMu.Unlock()
 		fail(w, http.StatusConflict, "a Smart Tunnel job is already running")
 		return
 	}
-	smartStop = false
-	smartJob = SmartTunnelJob{
+	h.smartStop = false
+	h.smartJob = SmartTunnelJob{
 		Running:       true,
 		Done:          false,
 		Phase:         "ping",
@@ -435,7 +429,7 @@ func (h *Handler) handleSmartTunnelStart(w http.ResponseWriter, r *http.Request)
 		Candidates:    []string{},
 		Results:       []BenchResult{},
 	}
-	smartMu.Unlock()
+	h.smartMu.Unlock()
 
 	autoSw := true
 	if req.AutoSwitch != nil {
@@ -509,14 +503,14 @@ func smartShuffleCandidates(pool []BenchCandidate) {
 func (h *Handler) runSmartTunnelJob(iran, foreign *db.Server, customName, normPorts string, portList []int, autoSwitch bool, testCount int, manualCands []BenchCandidate) {
 	started := time.Now()
 	finishErr := func(msg string) {
-		smartMu.Lock()
-		smartJob.Running = false
-		smartJob.Done = true
-		smartJob.Phase = "error"
-		smartJob.Error = msg
-		smartJob.Message = msg
-		smartJob.ElapsedSec = int(time.Since(started).Seconds())
-		smartMu.Unlock()
+		h.smartMu.Lock()
+		h.smartJob.Running = false
+		h.smartJob.Done = true
+		h.smartJob.Phase = "error"
+		h.smartJob.Error = msg
+		h.smartJob.Message = msg
+		h.smartJob.ElapsedSec = int(time.Since(started).Seconds())
+		h.smartMu.Unlock()
 	}
 	defer func() {
 		if r := recover(); r != nil {
@@ -586,14 +580,14 @@ func (h *Handler) runSmartTunnelJob(iran, foreign *db.Server, customName, normPo
 		warnMsg = fmt.Sprintf("Backhaul version mismatch (Iran: %s vs Foreign: %s) — TLS/XHTTPS/WSS require matching v1.2+ on both servers.", irBHVer, frBHVer)
 	}
 
-	smartMu.Lock()
-	smartJob.IranBHVer = irBHVer
-	smartJob.ForeignBHVer = frBHVer
-	smartJob.BHMismatch = bhMismatch
-	smartJob.Warning = warnMsg
-	smartJob.Percent = 12
-	smartJob.Message = "Pinging IPv4 & IPv6 from Iran and Foreign..."
-	smartMu.Unlock()
+	h.smartMu.Lock()
+	h.smartJob.IranBHVer = irBHVer
+	h.smartJob.ForeignBHVer = frBHVer
+	h.smartJob.BHMismatch = bhMismatch
+	h.smartJob.Warning = warnMsg
+	h.smartJob.Percent = 12
+	h.smartJob.Message = "Pinging IPv4 & IPv6 from Iran and Foreign..."
+	h.smartMu.Unlock()
 
 	var p4IF, p4FI, p6IF, p6FI SmartPingStat
 	var pwg sync.WaitGroup
@@ -614,7 +608,7 @@ func (h *Handler) runSmartTunnelJob(iran, foreign *db.Server, customName, normPo
 	}
 	pwg.Wait()
 
-	if smartStopped() {
+	if h.smartStopped() {
 		finishErr("Stopped by user")
 		return
 	}
@@ -749,19 +743,19 @@ func (h *Handler) runSmartTunnelJob(iran, foreign *db.Server, customName, normPo
 		candNames[i] = c.Label
 	}
 
-	smartMu.Lock()
-	smartJob.PingV4IrToFr = p4IF
-	smartJob.PingV4FrToIr = p4FI
-	smartJob.PingV6IrToFr = p6IF
-	smartJob.PingV6FrToIr = p6FI
-	smartJob.SelectedStack = stack
-	smartJob.Phase = "test"
-	smartJob.Percent = 20
-	smartJob.Candidates = candNames
-	smartJob.TotalCount = len(cands)
-	smartJob.EstTotalSec = len(cands)*10 + 6
-	smartJob.Message = fmt.Sprintf("Ping done (best: %s). Testing %d tunnels (~%ds)...", stackTag, len(cands), len(cands)*10)
-	smartMu.Unlock()
+	h.smartMu.Lock()
+	h.smartJob.PingV4IrToFr = p4IF
+	h.smartJob.PingV4FrToIr = p4FI
+	h.smartJob.PingV6IrToFr = p6IF
+	h.smartJob.PingV6FrToIr = p6FI
+	h.smartJob.SelectedStack = stack
+	h.smartJob.Phase = "test"
+	h.smartJob.Percent = 20
+	h.smartJob.Candidates = candNames
+	h.smartJob.TotalCount = len(cands)
+	h.smartJob.EstTotalSec = len(cands)*10 + 6
+	h.smartJob.Message = fmt.Sprintf("Ping done (best: %s). Testing %d tunnels (~%ds)...", stackTag, len(cands), len(cands)*10)
+	h.smartMu.Unlock()
 
 	// ── PHASE 2: MSmart-Infrastructure Benchmark (20% -> 88%) ────────────────
 	usedPorts := map[int]bool{}
@@ -771,24 +765,24 @@ func (h *Handler) runSmartTunnelJob(iran, foreign *db.Server, customName, normPo
 	pushRes := func(r BenchResult) {
 		results = append(results, r)
 		rankBenchResults(results, "balanced")
-		smartMu.Lock()
-		smartJob.Results = append([]BenchResult(nil), results...)
-		smartJob.DoneCount = len(results)
-		smartJob.Percent = 20 + int(float64(len(results))/float64(len(cands))*68.0)
-		smartJob.ElapsedSec = int(time.Since(started).Seconds())
-		smartMu.Unlock()
+		h.smartMu.Lock()
+		h.smartJob.Results = append([]BenchResult(nil), results...)
+		h.smartJob.DoneCount = len(results)
+		h.smartJob.Percent = 20 + int(float64(len(results))/float64(len(cands))*68.0)
+		h.smartJob.ElapsedSec = int(time.Since(started).Seconds())
+		h.smartMu.Unlock()
 	}
 
 	for idx, c := range cands {
-		if smartStopped() || h.isStopped() {
+		if h.smartStopped() || h.isStopped() {
 			finishErr("Stopped by user")
 			return
 		}
-		smartMu.Lock()
-		smartJob.Percent = 20 + int(float64(idx)/float64(len(cands))*68.0)
-		smartJob.Message = fmt.Sprintf("Testing %d/%d: %s...", idx+1, len(cands), c.Label)
-		smartJob.ElapsedSec = int(time.Since(started).Seconds())
-		smartMu.Unlock()
+		h.smartMu.Lock()
+		h.smartJob.Percent = 20 + int(float64(idx)/float64(len(cands))*68.0)
+		h.smartJob.Message = fmt.Sprintf("Testing %d/%d: %s...", idx+1, len(cands), c.Label)
+		h.smartJob.ElapsedSec = int(time.Since(started).Seconds())
+		h.smartMu.Unlock()
 
 		res := BenchResult{
 			Engine:    c.Engine,
@@ -812,11 +806,11 @@ func (h *Handler) runSmartTunnelJob(iran, foreign *db.Server, customName, normPo
 			pth, seen := paths[ep.addr]
 			if !seen {
 				pth = h.benchPreflight(iran, foreign, ep, 0)
-				if pth.state == benchPathFail && !smartStopped() {
+				if pth.state == benchPathFail && !h.smartStopped() {
 					stdPorts := []int{443, 8443, 2053, 5201, 3080, 8080}
 					busyIran := h.benchBusyPorts(iran, stdPorts...)
 					for _, sp := range stdPorts {
-						if busyIran[sp] || smartStopped() {
+						if busyIran[sp] || h.smartStopped() {
 							continue
 						}
 						if fb := h.benchPreflight(iran, foreign, ep, sp); fb.state == benchPathOK {
@@ -1109,7 +1103,7 @@ fi`, dir), 5*time.Second)
 		pushRes(res)
 	}
 
-	if smartStopped() {
+	if h.smartStopped() {
 		finishErr("Stopped by user")
 		return
 	}
@@ -1130,15 +1124,15 @@ fi`, dir), 5*time.Second)
 	}
 
 	// ── PHASE 3: Auto-Apply Optimal Winning Tunnel (88% -> 100%) ─────────────
-	smartMu.Lock()
-	smartJob.Phase = "apply"
-	smartJob.Percent = 90
-	smartJob.Winner = winner
-	smartJob.Message = fmt.Sprintf("Applying optimal tunnel: %s...", winner.Label)
-	smartJob.ElapsedSec = int(time.Since(started).Seconds())
-	smartMu.Unlock()
+	h.smartMu.Lock()
+	h.smartJob.Phase = "apply"
+	h.smartJob.Percent = 90
+	h.smartJob.Winner = winner
+	h.smartJob.Message = fmt.Sprintf("Applying optimal tunnel: %s...", winner.Label)
+	h.smartJob.ElapsedSec = int(time.Since(started).Seconds())
+	h.smartMu.Unlock()
 
-	applyPort, _, perr := h.benchPickPorts(iran, foreign, usedPorts, 0, true, false)
+	applyPort, _, perr := h.benchPickPorts(iran, foreign, usedPorts, 0, true, true)
 	if perr != nil || applyPort <= 0 {
 		applyPort = 30000 + benchRandInt(100, 14000)
 	}
@@ -1293,17 +1287,17 @@ fi`, dir), 5*time.Second)
 	log.Printf("[smart-tunnel] auto-deployed #%d (%s / %s %s) Iran(%d)<->Foreign(%d) in %ds (auto_switch=%v)",
 		tid, tun.Name, tun.Engine, tun.Transport, iran.ID, foreign.ID, int(time.Since(started).Seconds()), autoSwitch)
 
-	smartMu.Lock()
-	smartJob.Running = false
-	smartJob.Done = true
-	smartJob.Phase = "done"
-	smartJob.Percent = 100
-	smartJob.AppliedTunnelID = tid
-	smartJob.AppliedName = tun.Name
-	smartJob.AppliedPort = applyPort
-	smartJob.Message = fmt.Sprintf("✔ Optimal tunnel (%s) applied & active!", winner.Label)
-	smartJob.ElapsedSec = int(time.Since(started).Seconds())
-	smartMu.Unlock()
+	h.smartMu.Lock()
+	h.smartJob.Running = false
+	h.smartJob.Done = true
+	h.smartJob.Phase = "done"
+	h.smartJob.Percent = 100
+	h.smartJob.AppliedTunnelID = tid
+	h.smartJob.AppliedName = tun.Name
+	h.smartJob.AppliedPort = applyPort
+	h.smartJob.Message = fmt.Sprintf("✔ Optimal tunnel (%s) applied & active!", winner.Label)
+	h.smartJob.ElapsedSec = int(time.Since(started).Seconds())
+	h.smartMu.Unlock()
 }
 
 // ── Compact Pair-Ping Handler for New Tunnel Modal ───────────────────────────
@@ -1754,12 +1748,6 @@ type msmartSingleSession struct {
 	timer        *time.Timer
 }
 
-var (
-	msmartSingleMu   sync.Mutex
-	msmartSingleSeq  int64
-	msmartSingleSess = map[string]*msmartSingleSession{}
-)
-
 func (h *Handler) cleanupMSmartSingleSession(sid string, s *msmartSingleSession) {
 	if s == nil {
 		return
@@ -1768,9 +1756,9 @@ func (h *Handler) cleanupMSmartSingleSession(sid string, s *msmartSingleSession)
 		if s.timer != nil {
 			s.timer.Stop()
 		}
-		msmartSingleMu.Lock()
-		delete(msmartSingleSess, sid)
-		msmartSingleMu.Unlock()
+		h.msmartSingleMu.Lock()
+		delete(h.msmartSingleSess, sid)
+		h.msmartSingleMu.Unlock()
 		go func() {
 			var cwg sync.WaitGroup
 			cwg.Add(2)
@@ -1798,15 +1786,15 @@ func (h *Handler) handleMSmartSingleTest(w http.ResponseWriter, r *http.Request)
 	phase := strings.ToLower(strings.TrimSpace(req.Phase))
 	if phase == "speed" {
 		sid := strings.TrimSpace(req.SessionID)
-		msmartSingleMu.Lock()
-		sess := msmartSingleSess[sid]
+		h.msmartSingleMu.Lock()
+		sess := h.msmartSingleSess[sid]
 		if sess != nil {
-			delete(msmartSingleSess, sid)
+			delete(h.msmartSingleSess, sid)
 			if sess.timer != nil {
 				sess.timer.Stop()
 			}
 		}
-		msmartSingleMu.Unlock()
+		h.msmartSingleMu.Unlock()
 		if sess == nil {
 			writeJSON(w, http.StatusOK, map[string]any{"ok": true, "passed": false, "phase": "speed", "error": "test session expired"})
 			return
@@ -2348,9 +2336,12 @@ fi`, dir), 5*time.Second)
 	}
 
 	if phase == "ping" {
-		msmartSingleMu.Lock()
-		msmartSingleSeq++
-		sid := fmt.Sprintf("ms-%d-%d", time.Now().UnixNano(), msmartSingleSeq)
+		h.msmartSingleMu.Lock()
+		if h.msmartSingleSess == nil {
+			h.msmartSingleSess = map[string]*msmartSingleSession{}
+		}
+		h.msmartSingleSeq++
+		sid := fmt.Sprintf("ms-%d-%d", time.Now().UnixNano(), h.msmartSingleSeq)
 		sess := &msmartSingleSession{
 			iran:         iran,
 			foreign:      foreign,
@@ -2371,8 +2362,8 @@ fi`, dir), 5*time.Second)
 			teardownCand: teardownCand,
 		}
 		sess.timer = time.AfterFunc(45*time.Second, func() { h.cleanupMSmartSingleSession(sid, sess) })
-		msmartSingleSess[sid] = sess
-		msmartSingleMu.Unlock()
+		h.msmartSingleSess[sid] = sess
+		h.msmartSingleMu.Unlock()
 		keepWarmForSpeed = true
 		writeJSON(w, http.StatusOK, map[string]any{
 			"ok":         true,

@@ -543,17 +543,18 @@ jobs:
           (
             mkdir -p tmp_dl/mpulse
             MP_BASE="https://c107328.parspack.net/c107328/MControl/mpulse"
-            if curl -fsSL "${MP_BASE}/mpulse-linux-amd64" -o tmp_dl/mpulse/mpulse-linux-amd64 && file tmp_dl/mpulse/mpulse-linux-amd64 | grep -qi ELF; then
+            CB="$(date +%s)"
+            if curl -fsSL -H 'Cache-Control: no-cache' "${MP_BASE}/mpulse-linux-amd64?t=${CB}" -o tmp_dl/mpulse/mpulse-linux-amd64 && file tmp_dl/mpulse/mpulse-linux-amd64 | grep -qi ELF; then
               install -m 755 tmp_dl/mpulse/mpulse-linux-amd64 bundle/bin/mpulse
               install -m 755 tmp_dl/mpulse/mpulse-linux-amd64 dist/mpulse-linux-amd64
               echo "Synced MPulse amd64 from ParsPack mirror"
             fi
-            if curl -fsSL "${MP_BASE}/mpulse-linux-arm64" -o tmp_dl/mpulse/mpulse-linux-arm64 && file tmp_dl/mpulse/mpulse-linux-arm64 | grep -qi ELF; then
+            if curl -fsSL -H 'Cache-Control: no-cache' "${MP_BASE}/mpulse-linux-arm64?t=${CB}" -o tmp_dl/mpulse/mpulse-linux-arm64 && file tmp_dl/mpulse/mpulse-linux-arm64 | grep -qi ELF; then
               install -m 755 tmp_dl/mpulse/mpulse-linux-arm64 bundle_arm64/bin/mpulse
               install -m 755 tmp_dl/mpulse/mpulse-linux-arm64 dist/mpulse-linux-arm64
               echo "Synced MPulse arm64 from ParsPack mirror"
             fi
-            MP_VER=$(curl -fsSL "${MP_BASE}/VERSION" 2>/dev/null | tr -d '[:space:]' || true)
+            MP_VER=$(curl -fsSL -H 'Cache-Control: no-cache' "${MP_BASE}/VERSION?t=${CB}" 2>/dev/null | tr -d '[:space:]' || true)
             echo "${MP_VER:-1.5.0}" > tmp_dl/mpulse/VERSION
           ) || echo "::warning::MPulse fetch skipped; continuing"
 
@@ -631,6 +632,7 @@ jobs:
           PP_ENDPOINT: ${{ secrets.PP_ENDPOINT }}
           PP_BUCKET: ${{ secrets.PP_BUCKET }}
         run: |
+          set -euo pipefail
           if [ -z "${AWS_ACCESS_KEY_ID:-}" ] || [ -z "${PP_ENDPOINT:-}" ] || [ -z "${PP_BUCKET:-}" ]; then
             echo "ParsPack S3 secrets not configured — skipping bundle mirror upload."
             exit 0

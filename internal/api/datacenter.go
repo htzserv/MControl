@@ -1483,16 +1483,25 @@ func (h *Handler) handleDCImportServer(w http.ResponseWriter, r *http.Request) {
 	if !readJSON(w, r, &req) {
 		return
 	}
-	req.Host = strings.TrimSpace(req.Host)
-	if req.Host == "" {
-		fail(w, http.StatusBadRequest, "server IPv4/host is required")
+	if err := h.checkLicenseQuota("servers"); err != nil {
+		fail(w, http.StatusForbidden, err.Error())
 		return
 	}
-	if req.Port <= 0 {
+	req.Host = strings.TrimSpace(req.Host)
+	if req.Host == "" || !validHostRe.MatchString(req.Host) {
+		fail(w, http.StatusBadRequest, "valid server IPv4/host is required")
+		return
+	}
+	if req.Port <= 0 || req.Port > 65535 {
 		req.Port = 22
 	}
+	req.Username = strings.TrimSpace(req.Username)
 	if req.Username == "" {
 		req.Username = "root"
+	}
+	if !validUserRe.MatchString(req.Username) {
+		fail(w, http.StatusBadRequest, "invalid SSH username")
+		return
 	}
 	if req.Role != "iran" {
 		req.Role = "foreign"

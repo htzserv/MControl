@@ -402,9 +402,9 @@ for _f in /etc/systemd/system/mcontrol-tun-*.service; do
   systemctl is-active --quiet "$_bn.service" 2>/dev/null || continue
   _pid=$(sed -n 's/^# *MControl-Panel-ID: *//p' "$_f" 2>/dev/null | head -n1 | tr -d '[:space:]')
   _pt=""; _fp=""
-  for _cf in "/etc/mcontrol/tunnels/${_bn}.toml" "/etc/mcontrol/tunnels/${_bn}.yaml" "/etc/mcontrol/tunnels/${_bn}.yml" "/etc/mcontrol/tunnels/${_bn}.json" "/etc/mcontrol/tunnels/${_bn}.sh"; do
+  for _cf in "/etc/mcontrol/tunnels/${_bn}.toml" "/etc/mcontrol/tunnels/${_bn}.yaml" "/etc/mcontrol/tunnels/${_bn}.yml" "/etc/mcontrol/tunnels/${_bn}.mpulse.json" "/etc/mcontrol/tunnels/${_bn}.json" "/etc/mcontrol/tunnels/${_bn}.sh"; do
     if [ -f "$_cf" ]; then
-      _pt=$(grep -Eo '(bind_addr|remote_addr|addr|listen|dstport|listen-port)[[:space:]]*[:=]?[[:space:]]*"?[^"[:space:]]*:?[0-9]{2,5}' "$_cf" 2>/dev/null | grep -Eo '[0-9]{2,5}$' | head -n1)
+      _pt=$(grep -Eo '(bind_addr|remote_addr|addr|listen|dstport|listen-port|vxlan_port)[[:space:]]*[:=]?[[:space:]]*"?[^"[:space:]]*:?[0-9]{2,5}' "$_cf" 2>/dev/null | grep -Eo '[0-9]{2,5}$' | head -n1)
       case "$_cf" in
         *.toml)
           if grep -q 'ports *= *\[' "$_cf" 2>/dev/null; then
@@ -418,8 +418,12 @@ for _f in /etc/systemd/system/mcontrol-tun-*.service; do
           else
             _fp=$(grep -Eo '(fwd-(tcp|udp)-|listen:[[:space:]]*"?[^"#[:space:]]*:)[0-9]{1,5}' "$_cf" 2>/dev/null | grep -Eo '[0-9]{1,5}$' | sort -nu | paste -sd- -)
           fi ;;
-        *.json)
-          _fp=$(sed -nE 's/.*"bind"[[:space:]]*:[[:space:]]*"[^"]*:([0-9]{1,5})".*/\1/p' "$_cf" 2>/dev/null | sort -nu | paste -sd- -) ;;
+        *.mpulse.json|*.json)
+          if grep -q '"ports"[[:space:]]*:[[:space:]]*\[' "$_cf" 2>/dev/null; then
+            _fp=$(sed -n '/"ports"[[:space:]]*:[[:space:]]*\[/,/\]/p' "$_cf" 2>/dev/null | grep -Eo '[0-9]{1,5}' | sort -nu | paste -sd- -)
+          else
+            _fp=$(sed -nE 's/.*"bind"[[:space:]]*:[[:space:]]*"[^"]*:([0-9]{1,5})".*/\1/p' "$_cf" 2>/dev/null | sort -nu | paste -sd- -)
+          fi ;;
         *.sh)
           _fp=$(grep -E 'PREROUTING|DNAT' "$_cf" 2>/dev/null | grep -Eo -- '--dport[[:space:]]+[0-9]{1,5}' | grep -Eo '[0-9]{1,5}$' | sort -nu | paste -sd- -) ;;
       esac
@@ -718,8 +722,7 @@ for f in "$TMPD/bin/"*; do
   install -m 755 "$f" "/usr/local/bin/$bn" 2>/dev/null || true
 done
 if [ -x /usr/local/bin/bh ]; then ln -sf /usr/local/bin/bh /usr/local/bin/backhaul 2>/dev/null || true; fi
-rm -f /usr/local/bin/gost /usr/bin/gost /usr/local/bin/realm /usr/bin/realm 2>/dev/null || true
-chmod +x /usr/local/bin/bh /usr/local/bin/backhaul /usr/local/bin/xray /usr/local/bin/rathole /usr/local/bin/paqet /usr/local/bin/mpulse /usr/local/bin/iperf3 /usr/local/bin/speedtest /usr/local/bin/jq /usr/local/bin/socat 2>/dev/null || true
+chmod +x /usr/local/bin/bh /usr/local/bin/backhaul /usr/local/bin/xray /usr/local/bin/rathole /usr/local/bin/paqet /usr/local/bin/mpulse /usr/local/bin/gost /usr/local/bin/realm /usr/local/bin/iperf3 /usr/local/bin/speedtest /usr/local/bin/jq /usr/local/bin/socat 2>/dev/null || true
 %s`, curlFlags, sshclient.ShQuote(dlURL), srvArch, kernelModulesCmd)
 		bRes := h.runOnServer(srv, bundleCmd, 90*time.Second)
 		if bRes.Err != nil {
@@ -1249,15 +1252,16 @@ for svc in /etc/systemd/system/mcontrol-tun-*.service /etc/systemd/system/backha
   rm -f "$svc" 2>/dev/null || true
 done
 rm -rf /etc/mcontrol/tunnels /tmp/mc-bench-* /run/mc_bench_sink.pid 2>/dev/null || true
-for ifc in $(ip -o link show 2>/dev/null | awk -F': ' '{sub(/@.*/,"",$2); if($2 ~ /^(mctun[0-9]+|mcvip[0-9]+|sit_mctun[0-9]+|mcb[a-z0-9]+|sit_mcb[a-z0-9]+|wg_mc[0-9]+)$/) print $2}'); do
+for ifc in $(ip -o link show 2>/dev/null | awk -F': ' '{sub(/@.*/,"",$2); if($2 ~ /^(mctun[0-9]+|mcvip[0-9]+|sit_mctun[0-9]+|mcb[a-z0-9]+|sit_mcb[a-z0-9]+|wg_mc[0-9]+|mpl3_[0-9a-f]+|mpmsh_[0-9a-f]+)$/) print $2}'); do
   ip link del "$ifc" >/dev/null 2>&1 || true
   ip tunnel del "$ifc" >/dev/null 2>&1 || true
+  ip -6 tunnel del "$ifc" >/dev/null 2>&1 || true
 done
 for tbl in nat raw mangle filter; do
   for ipt in iptables ip6tables; do
     command -v "$ipt" >/dev/null 2>&1 || continue
-    if "$ipt"-save -t "$tbl" 2>/dev/null | grep -qE 'mc_tun_|mc_bench_'; then
-      "$ipt"-save -t "$tbl" 2>/dev/null | grep -vE 'mc_tun_|mc_bench_' | "$ipt"-restore -w 5 -T "$tbl" 2>/dev/null || true
+    if "$ipt"-save -t "$tbl" 2>/dev/null | grep -qE 'mc_tun_|mc_bench_|mpulse_'; then
+      "$ipt"-save -t "$tbl" 2>/dev/null | grep -vE 'mc_tun_|mc_bench_|mpulse_' | "$ipt"-restore -w 5 -T "$tbl" 2>/dev/null || true
     fi
   done
 done
@@ -1266,7 +1270,7 @@ if command -v nft >/dev/null 2>&1; then
   nft -a list ruleset 2>/dev/null | awk '
     /^table / { fam=$2; tbl=$3 }
     /^[[:space:]]+chain / { ch=$2 }
-    /mc_bench_|mc_tun_/ && /# handle [0-9]+/ {
+    /mc_bench_|mc_tun_|mpulse_/ && /# handle [0-9]+/ {
       for(i=1;i<=NF;i++) if($i=="handle") { print fam, tbl, ch, $(i+1); break }
     }
   ' | while read -r fam tbl ch hdl; do
@@ -1294,15 +1298,16 @@ for svc in /etc/systemd/system/mcontrol-tun-*.service /etc/systemd/system/backha
   rm -f "$svc" 2>/dev/null || true
 done
 rm -rf /etc/mcontrol/tunnels /tmp/mc-bench-* /run/mc_bench_sink.pid /run/mc_bench_fw.list 2>/dev/null || true
-for ifc in $(ip -o link show 2>/dev/null | awk -F': ' '{sub(/@.*/,"",$2); if($2 ~ /^(mctun[0-9]+|mcvip[0-9]+|sit_mctun[0-9]+|mcb[a-z0-9]+|sit_mcb[a-z0-9]+|wg_mc[0-9]+)$/) print $2}'); do
+for ifc in $(ip -o link show 2>/dev/null | awk -F': ' '{sub(/@.*/,"",$2); if($2 ~ /^(mctun[0-9]+|mcvip[0-9]+|sit_mctun[0-9]+|mcb[a-z0-9]+|sit_mcb[a-z0-9]+|wg_mc[0-9]+|mpl3_[0-9a-f]+|mpmsh_[0-9a-f]+)$/) print $2}'); do
   ip link del "$ifc" >/dev/null 2>&1 || true
   ip tunnel del "$ifc" >/dev/null 2>&1 || true
+  ip -6 tunnel del "$ifc" >/dev/null 2>&1 || true
 done
 for tbl in nat raw mangle filter; do
   for ipt in iptables ip6tables; do
     command -v "$ipt" >/dev/null 2>&1 || continue
-    if "$ipt"-save -t "$tbl" 2>/dev/null | grep -qE 'mc_tun_|mc_bench_'; then
-      "$ipt"-save -t "$tbl" 2>/dev/null | grep -vE 'mc_tun_|mc_bench_' | "$ipt"-restore -w 5 -T "$tbl" 2>/dev/null || true
+    if "$ipt"-save -t "$tbl" 2>/dev/null | grep -qE 'mc_tun_|mc_bench_|mpulse_'; then
+      "$ipt"-save -t "$tbl" 2>/dev/null | grep -vE 'mc_tun_|mc_bench_|mpulse_' | "$ipt"-restore -w 5 -T "$tbl" 2>/dev/null || true
     fi
   done
 done
@@ -1311,7 +1316,7 @@ if command -v nft >/dev/null 2>&1; then
   nft -a list ruleset 2>/dev/null | awk '
     /^table / { fam=$2; tbl=$3 }
     /^[[:space:]]+chain / { ch=$2 }
-    /mc_bench_|mc_tun_/ && /# handle [0-9]+/ {
+    /mc_bench_|mc_tun_|mpulse_/ && /# handle [0-9]+/ {
       for(i=1;i<=NF;i++) if($i=="handle") { print fam, tbl, ch, $(i+1); break }
     }
   ' | while read -r fam tbl ch hdl; do

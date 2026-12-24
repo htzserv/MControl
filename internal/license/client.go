@@ -1275,6 +1275,9 @@ func maskLicToken(tok string) string {
 	if tok == "" {
 		return ""
 	}
+	if len(tok) <= 3 {
+		return "••••"
+	}
 	if len(tok) <= 10 {
 		return tok[:3] + "••••"
 	}
@@ -1284,7 +1287,7 @@ func maskLicToken(tok string) string {
 func (c *Client) Status() StatusView {
 	c.mu.RLock()
 	defer c.mu.RUnlock()
-	now := time.Now().Unix()
+	now := time.Now().Unix() + c.clockOffset
 	lp := c.effectiveLeaseLocked()
 	sv := StatusView{
 		Configured:    len(c.cfg.Endpoints) > 0 && c.cfg.EdPub != "" && c.cfg.XPub != "",

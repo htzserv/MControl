@@ -3,6 +3,7 @@ package api
 import (
 	"archive/zip"
 	"bytes"
+	"crypto/tls"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -1211,8 +1212,12 @@ func (h *Handler) applyRestoreZipFromPath(zipPath string) error {
 		return fmt.Errorf("backup DB integrity check failed: %w", qerr)
 	}
 	if len(certData) > 0 && len(tlsKeyData) > 0 {
-		_ = os.WriteFile(filepath.Join(h.store.DataDir(), "tls.crt"), certData, 0600)
-		_ = os.WriteFile(filepath.Join(h.store.DataDir(), "tls.key"), tlsKeyData, 0600)
+		if _, kerr := tls.X509KeyPair(certData, tlsKeyData); kerr == nil {
+			_ = os.WriteFile(filepath.Join(h.store.DataDir(), "tls.crt"), certData, 0600)
+			_ = os.WriteFile(filepath.Join(h.store.DataDir(), "tls.key"), tlsKeyData, 0600)
+		} else {
+			log.Printf("telegram restore skipped invalid TLS keypair: %v", kerr)
+		}
 	}
 	if len(sbBlobs) > 0 {
 		_ = h.restoreStorageBoxZipEntries(sbBlobs, true)

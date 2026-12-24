@@ -87,7 +87,7 @@ func makeClient(socksProxy string) *http.Client {
 		if key != "" {
 			sp := key
 			if !strings.Contains(sp, "://") {
-				sp = "socks5://" + sp
+				sp = "socks5h://" + sp
 			}
 			if u, err := url.Parse(sp); err == nil {
 				tr.Proxy = http.ProxyURL(u)

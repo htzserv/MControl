@@ -33,7 +33,7 @@ for f in /etc/systemd/system/mcontrol-tun-*.service; do
   echo "@@UNIT $u $st"
   base64 < "$f" | tr -d '\n'; echo
   echo "@@END"
-  for ext in toml yaml yml json sh; do
+  for ext in toml yaml yml mpulse.json json sh; do
     cf="/etc/mcontrol/tunnels/$u.$ext"
     if [ -f "$cf" ]; then
       echo "@@CFG $u $ext"
@@ -44,7 +44,7 @@ for f in /etc/systemd/system/mcontrol-tun-*.service; do
 done
 if command -v ss >/dev/null 2>&1; then
   echo "@@SS"
-  PORTS=$(grep -hoE '(bind_addr|remote_addr|addr|listen|peer)[[:space:]]*[:=][[:space:]]*"?[^"#[:space:]]+:[0-9]{1,5}' /etc/mcontrol/tunnels/mcontrol-tun-*.toml /etc/mcontrol/tunnels/mcontrol-tun-*.yaml /etc/mcontrol/tunnels/mcontrol-tun-*.yml /etc/mcontrol/tunnels/mcontrol-tun-*.json 2>/dev/null | grep -oE '[0-9]{1,5}$' | sort -u | head -n 80)
+  PORTS=$(grep -hoE '(bind_addr|remote_addr|addr|listen|peer)[[:space:]]*[:=][[:space:]]*"?[^"#[:space:]]+:[0-9]{1,5}' /etc/mcontrol/tunnels/mcontrol-tun-*.toml /etc/mcontrol/tunnels/mcontrol-tun-*.yaml /etc/mcontrol/tunnels/mcontrol-tun-*.yml /etc/mcontrol/tunnels/mcontrol-tun-*.mpulse.json /etc/mcontrol/tunnels/mcontrol-tun-*.json 2>/dev/null | grep -oE '[0-9]{1,5}$' | sort -u | head -n 80)
   for p in $PORTS; do
     ss -tnH state established "( sport = :$p or dport = :$p )" 2>/dev/null | awk 'NF>=4 {print $(NF-1), $NF}' | head -n 8
     ss -unH "( sport = :$p or dport = :$p )" 2>/dev/null | awk 'NF>=4 {print $(NF-1), $NF}' | head -n 6
@@ -94,7 +94,7 @@ type rawMCUnit struct {
 
 var (
 	mcUnitNumRe       = regexp.MustCompile(`mcontrol-tun-(\d+)`)
-	mcDescRe          = regexp.MustCompile(`(?i)Description=MControl\s+([A-Za-z0-9_+-]+)(?:\s+v\d+)?\s+(?:Tunnel|Server|Client)\s+#?\d+\s*\(([^)]+)\)`)
+	mcDescRe          = regexp.MustCompile(`(?i)Description=MControl\s+([A-Za-z0-9_+-]+)(?:\s+v\d+)?\s+(?:Tunnel|Server|Client|Entry|Exit)\s+#?\d+\s*\(([^)]+)\)`)
 	mcKVQuoteRe       = regexp.MustCompile(`^\s*([a-zA-Z0-9_]+)\s*=\s*"([^"]*)"`)
 	mcTomlSectionRe   = regexp.MustCompile(`^\s*\[([^\]]+)\]`)
 	mcPortsStartRe    = regexp.MustCompile(`(?m)^\s*ports\s*=\s*\[`)
@@ -442,7 +442,7 @@ func parseMControlScan(out string, srv *db.Server) []DetectedMCTunnel {
 				dt.Engine = "paqet"
 			case strings.Contains(lowSvc, "backhaul") || strings.Contains(lowSvc, "/bh ") || strings.Contains(lowSvc, "bh -c"):
 				dt.Engine = "backhaul"
-			case ru.CfgExt == "json" && strings.Contains(ru.CfgBody, `"transport"`) && (strings.Contains(ru.CfgBody, `"hybrid"`) || strings.Contains(ru.CfgBody, `"pulse-l3"`) || strings.Contains(ru.CfgBody, `"pulse-mesh"`) || strings.Contains(ru.CfgBody, `"udp-game"`)):
+			case ru.CfgExt == "mpulse.json" || (ru.CfgExt == "json" && strings.Contains(ru.CfgBody, `"transport"`) && (strings.Contains(ru.CfgBody, `"hybrid"`) || strings.Contains(ru.CfgBody, `"pulse-l3"`) || strings.Contains(ru.CfgBody, `"pulse-mesh"`) || strings.Contains(ru.CfgBody, `"udp-game"`))):
 				dt.Engine = "mpulse"
 			case ru.CfgExt == "yaml":
 				if strings.Contains(ru.CfgBody, "chains:") || strings.Contains(ru.CfgBody, "mc-relay") || strings.Contains(ru.CfgBody, "forwarder:") {
@@ -566,18 +566,25 @@ func parseMControlScan(out string, srv *db.Server) []DetectedMCTunnel {
 			// Safety: never include the control TunnelPort itself if it was only a control bind_addr
 			dt.Ports = formatPortSet(portSet)
 
-		case "json":
+		case "json", "mpulse.json":
 			if strings.Contains(ru.CfgBody, `"side"`) && strings.Contains(ru.CfgBody, `"transport"`) && !strings.Contains(ru.CfgBody, `"tunnel_key"`) {
 				dt.Engine = "mpulse"
 				portSet := map[int]bool{}
 				var mp struct {
+					Side       string `json:"side"`
 					Transport  string `json:"transport"`
 					ListenAddr string `json:"listen_addr"`
 					RemoteAddr string `json:"remote_addr"`
+					VXLANPort  int    `json:"vxlan_port"`
 					Token      string `json:"token"`
 					Ports      []int  `json:"ports"`
 				}
 				if json.Unmarshal([]byte(ru.CfgBody), &mp) == nil {
+					if strings.EqualFold(mp.Side, "entry") {
+						dt.Side = "iran"
+					} else if strings.EqualFold(mp.Side, "exit") {
+						dt.Side = "foreign"
+					}
 					if mp.Transport != "" {
 						dt.Transport = mp.Transport
 					}
@@ -605,10 +612,80 @@ func parseMControlScan(out string, srv *db.Server) []DetectedMCTunnel {
 					} else if isUsableRemoteIP(mp.RemoteAddr) && !hostMatches(mp.RemoteAddr, srv) && dt.PeerHost == "" {
 						dt.PeerHost = mp.RemoteAddr
 					}
+					if dt.TunnelPort == 0 && mp.VXLANPort > 0 {
+						dt.TunnelPort = mp.VXLANPort
+					}
 				}
 				dt.Ports = formatPortSet(portSet)
 				break
 			}
+
+		case "yaml":
+			isGost := dt.Engine == "gost" || strings.Contains(cfg, "chains:") || strings.Contains(cfg, "mc-relay") || strings.Contains(cfg, "forwarder:")
+			if isGost {
+				dt.Engine = "gost"
+				if strings.Contains(cfg, "chains:") || strings.Contains(cfg, "fwd-tcp-") {
+					dt.Side = "iran"
+				} else if strings.Contains(cfg, "mc-relay") {
+					dt.Side = "foreign"
+				}
+				if m := mcGostTransRe.FindStringSubmatch(cfg); len(m) == 2 {
+					dt.Transport = strings.ToLower(m[1])
+				} else {
+					dt.Transport = "tls"
+				}
+				if m := mcGostPwdRe.FindStringSubmatch(cfg); len(m) == 2 {
+					dt.Token = m[1]
+				}
+				portSet := map[int]bool{}
+				for _, m := range mcGostFwdNameRe.FindAllStringSubmatch(cfg, -1) {
+					if p := atoiSafe(m[1]); p > 0 {
+						portSet[p] = true
+					}
+				}
+				for _, m := range mcPaqetAddrRe.FindAllStringSubmatch(cfg, -1) {
+					ph, pp := splitHostPortLoose(m[1])
+					if isUsableRemoteIP(ph) && !hostMatches(ph, srv) && dt.PeerHost == "" {
+						dt.PeerHost = ph
+						if pp > 0 {
+							dt.TunnelPort = pp
+						}
+					} else if dt.Side == "foreign" && pp > 0 && dt.TunnelPort == 0 {
+						dt.TunnelPort = pp
+					} else if dt.Side == "iran" && pp > 0 && ph == "" && pp != dt.TunnelPort {
+						portSet[pp] = true
+					}
+				}
+				dt.Ports = formatPortSet(portSet)
+			} else {
+				dt.Engine = "paqet"
+				dt.Transport = "kcp"
+				if strings.Contains(cfg, `role: "server"`) || strings.Contains(cfg, "role: server") {
+					dt.Side = "foreign"
+				} else if strings.Contains(cfg, `role: "client"`) || strings.Contains(cfg, "role: client") {
+					dt.Side = "iran"
+				}
+				if m := mcPaqetKeyRe.FindStringSubmatch(cfg); len(m) == 2 {
+					dt.Token = m[1]
+				}
+				for _, m := range mcPaqetAddrRe.FindAllStringSubmatch(cfg, -1) {
+					ph, pp := splitHostPortLoose(m[1])
+					if pp > 0 && dt.TunnelPort == 0 {
+						dt.TunnelPort = pp
+					}
+					if isUsableRemoteIP(ph) && !hostMatches(ph, srv) && dt.PeerHost == "" {
+						dt.PeerHost = ph
+					}
+				}
+				portSet := map[int]bool{}
+				for _, m := range mcPaqetLstRe.FindAllStringSubmatch(cfg, -1) {
+					if p := atoiSafe(m[1]); p > 0 {
+						portSet[p] = true
+					}
+				}
+				dt.Ports = formatPortSet(portSet)
+			}
+
 		case "sh":
 			lowCfg := strings.ToLower(cfg)
 			switch {
@@ -1129,13 +1206,13 @@ fi`, newU, pid)
       done
     done
   ) 200>/run/mc-ipt.lock
-  for ext in toml yaml yml json sh key; do
+  for ext in toml yaml yml mpulse.json json sh key; do
     [ -f "/etc/mcontrol/tunnels/%[1]s.$ext" ] && mv -f "/etc/mcontrol/tunnels/%[1]s.$ext" "/etc/mcontrol/tunnels/%[2]s.$ext"
   done
   for sfx in -prep.sh -stop.sh -tls.pfx -tls.crt -ca.crt; do
     [ -f "/etc/mcontrol/tunnels/%[1]s$sfx" ] && mv -f "/etc/mcontrol/tunnels/%[1]s$sfx" "/etc/mcontrol/tunnels/%[2]s$sfx"
   done
-  for sf in "/etc/mcontrol/tunnels/%[2]s.sh" "/etc/mcontrol/tunnels/%[2]s-prep.sh" "/etc/mcontrol/tunnels/%[2]s-stop.sh" "/etc/mcontrol/tunnels/%[2]s.toml" "/etc/mcontrol/tunnels/%[2]s.yaml" "/etc/mcontrol/tunnels/%[2]s.yml" "/etc/mcontrol/tunnels/%[2]s.json"; do
+  for sf in "/etc/mcontrol/tunnels/%[2]s.sh" "/etc/mcontrol/tunnels/%[2]s-prep.sh" "/etc/mcontrol/tunnels/%[2]s-stop.sh" "/etc/mcontrol/tunnels/%[2]s.toml" "/etc/mcontrol/tunnels/%[2]s.yaml" "/etc/mcontrol/tunnels/%[2]s.yml" "/etc/mcontrol/tunnels/%[2]s.mpulse.json" "/etc/mcontrol/tunnels/%[2]s.json"; do
     if [ -f "$sf" ]; then
       sed -i -E "s/%[1]s([^0-9]|$)/%[2]s\1/g; s/%[3]s([^0-9]|$)/%[4]s\1/g; s/%[5]s([^0-9]|$)/%[6]s\1/g; s/%[7]s([^0-9]|$)/%[8]s\1/g" "$sf" 2>/dev/null || true
     fi
@@ -1451,12 +1528,29 @@ func (h *Handler) handleDeleteDetectedMControl(w http.ResponseWriter, r *http.Re
 		num := mm[1]
 		tag := "mc_tun_" + num
 		ifName := "mctun" + num
+		sitName := "sit_" + ifName
 		vipName := "mcvip" + num
-		fmt.Fprintf(&sb, `systemctl disable --now %[1]s.service 2>/dev/null || true
-rm -f /etc/systemd/system/%[1]s.service /etc/mcontrol/tunnels/%[1]s[.-]* 2>/dev/null || true
+		fmt.Fprintf(&sb, `MP_IF=""
+if [ -f "/etc/mcontrol/tunnels/%[1]s.mpulse.json" ]; then
+  _MPB=$(command -v mpulse 2>/dev/null || ([ -x /usr/local/bin/mpulse ] && echo /usr/local/bin/mpulse) || true)
+  if [ -n "$_MPB" ]; then
+    MP_IF=$("$_MPB" -c "/etc/mcontrol/tunnels/%[1]s.mpulse.json" -check 2>/dev/null | sed -nE 's/.*iface=([a-zA-Z0-9_]+).*/\1/p' | head -n1 || true)
+  fi
+fi
+systemctl disable --now %[1]s.service 2>/dev/null || true
+rm -f /etc/systemd/system/%[1]s.service /etc/mcontrol/tunnels/%[1]s[._-]* 2>/dev/null || true
 ip link del %[2]s 2>/dev/null || true
 ip tunnel del %[2]s 2>/dev/null || true
+ip -6 tunnel del %[2]s 2>/dev/null || true
+ip link del %[5]s 2>/dev/null || true
+ip tunnel del %[5]s 2>/dev/null || true
+ip -6 tunnel del %[5]s 2>/dev/null || true
 ip link del %[4]s 2>/dev/null || true
+if [ -n "$MP_IF" ]; then
+  ip link del "$MP_IF" 2>/dev/null || true
+  ip tunnel del "$MP_IF" 2>/dev/null || true
+  ip -6 tunnel del "$MP_IF" 2>/dev/null || true
+fi
 (
   flock -w 10 200 2>/dev/null || true
   for tbl in nat raw mangle filter; do
@@ -1465,10 +1559,13 @@ ip link del %[4]s 2>/dev/null || true
       if "$ipt"-save -t "$tbl" 2>/dev/null | grep -qE "%[3]s([^0-9]|$)"; then
         "$ipt"-save -t "$tbl" 2>/dev/null | grep -vE "%[3]s([^0-9]|$)" | "$ipt"-restore -w 5 -T "$tbl" 2>/dev/null || "$ipt"-save -t "$tbl" 2>/dev/null | grep -vE "%[3]s([^0-9]|$)" | "$ipt"-restore -w 5 2>/dev/null || true
       fi
+      if [ -n "$MP_IF" ] && "$ipt"-save -t "$tbl" 2>/dev/null | grep -q "mpulse_${MP_IF}"; then
+        "$ipt"-save -t "$tbl" 2>/dev/null | grep -v "mpulse_${MP_IF}" | "$ipt"-restore -w 5 -T "$tbl" 2>/dev/null || "$ipt"-save -t "$tbl" 2>/dev/null | grep -v "mpulse_${MP_IF}" | "$ipt"-restore -w 5 2>/dev/null || true
+      fi
     done
   done
 ) 200>/run/mc-ipt.lock
-`, u, ifName, tag, vipName)
+`, u, ifName, tag, vipName, sitName)
 		deleted = append(deleted, u)
 	}
 	if len(deleted) == 0 {

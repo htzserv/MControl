@@ -57,10 +57,16 @@ jobs:
             for f in "$src_dir"/*; do
               [ -f "$f" ] || continue
               b=$(basename "$f")
+              cc_args=()
+              case "$b" in
+                VERSION|beta-meta.json|CHANGELOG.md|bundle-manifest.json)
+                  cc_args=(--cache-control "no-cache, no-store, must-revalidate, max-age=0")
+                  ;;
+              esac
               ok=0
               for i in 1 2 3; do
-                if aws --endpoint-url "$EP" s3 cp "$f" "s3://${PP_BUCKET}/${dest_pfx}/${b}" --acl public-read --no-progress 2>&1 \
-                   || aws --endpoint-url "$EP" s3 cp "$f" "s3://${PP_BUCKET}/${dest_pfx}/${b}" --no-progress 2>&1; then
+                if aws --endpoint-url "$EP" s3 cp "$f" "s3://${PP_BUCKET}/${dest_pfx}/${b}" --acl public-read "${cc_args[@]}" --no-progress 2>&1 \
+                   || aws --endpoint-url "$EP" s3 cp "$f" "s3://${PP_BUCKET}/${dest_pfx}/${b}" "${cc_args[@]}" --no-progress 2>&1; then
                   ok=1; break
                 fi
                 sleep $((i * 4))

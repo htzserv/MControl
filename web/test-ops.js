@@ -210,6 +210,7 @@ function openMonConfigDrawer() {
 
 async function saveMonConfig() {
   const r = await api('api/monitors/config', 'POST', {
+    ...(TX.monCfg || {}),
     enabled: !!$('mc-tg')?.checked, public_status_enabled: !!$('mc-pub')?.checked,
     bot_token: $('mc-tok')?.value.trim() || '', chat_id: $('mc-cid')?.value.trim() || ''
   });
@@ -317,7 +318,19 @@ async function obSelectNode(idx) {
   TX.outbound.active_node_id = TX.outbound.nodes[idx]?.id || '';
   await obSaveAndStart(TX.outboundRun);
 }
-async function obDeleteNode(idx) { TX.outbound.nodes.splice(idx, 1); await obSaveAndStart(false); }
+async function obDeleteNode(idx) {
+  const rem = (TX.outbound.nodes || []).splice(idx, 1)[0];
+  const wasActive = !!(rem && TX.outbound.active_node_id === rem.id);
+  if (wasActive) {
+    TX.outbound.active_node_id = (TX.outbound.nodes[0] && TX.outbound.nodes[0].id) || '';
+  }
+  if (TX.outboundRun && !TX.outbound.nodes.length) {
+    await obStop();
+    await obSaveAndStart(false);
+  } else {
+    await obSaveAndStart(TX.outboundRun && (wasActive || TX.outbound.mode === 'loadbalance'));
+  }
+}
 async function obStop() { const r = await api('api/outbound/stop', 'POST'); toast(r && r.ok ? 'Stopped' : 'Failed', r && r.ok ? 'ok' : 'bad'); fetchOutbound(); }
 async function obTestConn() {
   if ($('ob-out')) $('ob-out').textContent = 'Testing...';
@@ -405,7 +418,23 @@ async function fetchObSub() {
   await fetchOutbound();
   closeModal();
 }
-async function delObSub(i) { TX.outbound.subs.splice(i, 1); await obSaveAndStart(false); closeModal(); }
+async function delObSub(i) {
+  const s = (TX.outbound.subs || [])[i];
+  if (!s) return;
+  const wasActive = (TX.outbound.nodes || []).some(n => n.source === s.id && n.id === TX.outbound.active_node_id);
+  TX.outbound.subs.splice(i, 1);
+  TX.outbound.nodes = (TX.outbound.nodes || []).filter(n => n.source !== s.id);
+  if (wasActive || (TX.outbound.active_node_id && !TX.outbound.nodes.some(n => n.id === TX.outbound.active_node_id))) {
+    TX.outbound.active_node_id = (TX.outbound.nodes[0] && TX.outbound.nodes[0].id) || '';
+  }
+  if (TX.outboundRun && !TX.outbound.nodes.length) {
+    await obStop();
+    await obSaveAndStart(false);
+  } else {
+    await obSaveAndStart(TX.outboundRun && (wasActive || TX.outbound.mode === 'loadbalance'));
+  }
+  closeModal();
+}
 
 /* ════════════════════ 7. DOMAINS, CLOUD DNS & SSL ════════════════════ */
 window.fetchDomains = async function (quiet) {

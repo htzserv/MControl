@@ -1563,15 +1563,12 @@ ips=%q.split(",")
 port=%d
 def test(ip):
  t0=time.time()
- s=socket.socket(socket.AF_INET, socket.SOCK_STREAM)
- s.settimeout(1.8)
  try:
-  s.connect((ip, port))
+  s=socket.create_connection((ip, port), timeout=1.8)
   ms=round((time.time()-t0)*1000, 1)
   s.close()
   return (ip, ms, 1)
  except Exception:
-  s.close()
   return (ip, 9999.0, 0)
 with concurrent.futures.ThreadPoolExecutor(max_workers=16) as ex:
  res=sorted(ex.map(test, ips), key=lambda x: (0 if x[2] else 1, x[1]))

@@ -3540,7 +3540,7 @@ async function waCleanSrvCores() {
   toast(lang === 'fa' ? 'در حال پاک‌سازی هسته‌ها...' : 'Cleaning core binaries...');
   const r = await api(`api/servers/${srvId}/setup/run`, 'POST', {
     action: 'uninstall_cores',
-    cores: ['mpulse', 'bh', 'xray', 'rathole', 'paqet']
+    engines: ['mpulse', 'bh', 'xray', 'rathole', 'paqet']
   }, 60000).catch(() => null);
   if (r && r.ok) {
     toast(lang === 'fa' ? 'هسته‌ها با موفقیت پاک شدند' : 'Cores removed');
@@ -5267,9 +5267,19 @@ async function waObSyncSub(i) {
 }
 async function waObDelSub(i) {
   const s = OB_CFG.subs[i]; if (!s) return;
+  const wasActive = (OB_CFG.nodes || []).some(n => n.source === s.id && n.id === OB_CFG.active_node_id);
   OB_CFG.subs.splice(i, 1);
-  OB_CFG.nodes = OB_CFG.nodes.filter(n => n.source !== s.id);
-  await waObSave(false);
+  OB_CFG.nodes = (OB_CFG.nodes || []).filter(n => n.source !== s.id);
+  if (wasActive || (OB_CFG.active_node_id && !OB_CFG.nodes.some(n => n.id === OB_CFG.active_node_id))) {
+    OB_CFG.active_node_id = (OB_CFG.nodes[0] && OB_CFG.nodes[0].id) || '';
+  }
+  waRenderOutboundList();
+  if (OB_RUN && !OB_CFG.nodes.length) {
+    await waObStop();
+    await waObSave(false);
+  } else {
+    await waObSave(OB_RUN && (wasActive || OB_CFG.mode === 'loadbalance'));
+  }
   waOpenObSubModal();
 }
 async function waObInstallCore() {

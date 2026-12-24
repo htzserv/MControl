@@ -2182,6 +2182,10 @@ function openTunnelModal(id = 0, mode = 'manual') {
   try { ex = tu && tu.extra_json ? JSON.parse(tu.extra_json) : {}; } catch (e) {}
   const [trCur, ipCur] = String(tu ? tu.transport : 'pulse-reality@v4').split('@');
   const engines = ['mpulse_direct', 'mpulse_rev', 'mpulse_mux', 'backhaul', 'paqet', 'rathole'];
+  if (tu && tu.engine) {
+    const legEng = tu.engine === 'ip6gre' ? 'gre' : tu.engine;
+    if (legEng !== 'mpulse' && !engines.includes(legEng)) engines.push(legEng);
+  }
   const irOpts = ir.map(s => `<option value="${s.id}" ${tu && +tu.iran_server_id === +s.id ? 'selected' : ''}>${ccFlag(s.country_code)} ${esc(s.name)} (${esc(s.host)})</option>`).join('') || '<option value="0">No Iran node</option>';
   const frOpts = fr.map(s => `<option value="${s.id}" ${tu && +tu.foreign_server_id === +s.id ? 'selected' : ''}>${ccFlag(s.country_code)} ${esc(s.name)} (${esc(s.host)})</option>`).join('') || '<option value="0">No Foreign node</option>';
 
@@ -2314,6 +2318,10 @@ function syncTunnelModalTr() {
     backhaul: ['tcp', 'tcpmux', 'ws', 'wsmux', 'wss', 'wssmux', 'udp'],
     paqet: ['kcp'],
     rathole: ['noise', 'tcp', 'tls', 'udp', 'websocket', 'wss'],
+    gost: ['tls', 'wss', 'mtls', 'mwss', 'grpc', 'quic'],
+    gre: ['raw'],
+    ipip: ['raw'],
+    vxlan: ['raw'],
   };
   const arr = [...(optsMap[eng] || ['tcp'])];
   const isEdit = parseInt($('tm-id')?.value || '0', 10) > 0;

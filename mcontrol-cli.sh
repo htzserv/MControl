@@ -496,12 +496,16 @@ update_mcontrol() {
         if mc_http_get "${base_url}/beta-meta.json" "$tmp_meta" 15 2>/dev/null && [[ -s "$tmp_meta" ]]; then
             mv -f "$tmp_meta" "${DATA_DIR}/beta-meta.json"
             bnum=$(grep -oE '"build"[[:space:]]*:[[:space:]]*[0-9]+' "${DATA_DIR}/beta-meta.json" | grep -oE '[0-9]+' | head -n1 || true)
-            [[ -n "$bnum" ]] && printf '%s\n' "$bnum" > "${DATA_DIR}/.beta_build"
+            if [[ -n "$bnum" ]]; then
+                printf '%s\n' "$bnum" > "${DATA_DIR}/.beta_build"
+                db_set installed_beta_build "$bnum" 2>/dev/null || true
+            fi
         else
             rm -f "$tmp_meta" 2>/dev/null || true
         fi
     else
-        rm -f "${DATA_DIR}/.beta_build" 2>/dev/null || true
+        rm -f "${DATA_DIR}/.beta_build" "${DATA_DIR}/beta-meta.json" 2>/dev/null || true
+        db_set installed_beta_build "0" 2>/dev/null || true
     fi
 
     # Also refresh CLI wrapper script at /usr/local/bin/mcontrol from the exact same source

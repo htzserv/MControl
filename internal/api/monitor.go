@@ -1472,6 +1472,7 @@ func (h *Handler) handleMonitorConfig(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusInternalServerError, err.Error())
 		return
 	}
+	h.invalidateMonitorListCache()
 	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "message": "Dedicated Uptime Bot & Status Page settings saved!"})
 }
 

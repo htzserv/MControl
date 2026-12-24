@@ -459,9 +459,10 @@ func fetchReleaseChangelog(githubURL, mirrorURL, socksProxy, fromVer, toVer stri
 	if ir := strings.TrimRight(strings.TrimSpace(mirrorURL), "/"); ir != "" && validBase.MatchString(ir) {
 		urls = append(urls, ir+"/CHANGELOG.md")
 	}
+	mir := strings.TrimRight(strings.TrimSpace(mirrorURL), "/")
 	for idx, u := range urls {
 		px := socksProxy
-		if idx == len(urls)-1 && strings.HasPrefix(u, strings.TrimRight(strings.TrimSpace(mirrorURL), "/")) {
+		if mir != "" && idx == len(urls)-1 && strings.HasPrefix(u, mir) {
 			px = ""
 		}
 		client := MakeHTTPClient(6*time.Second, px)
@@ -1002,7 +1003,7 @@ func StartRemoteUpdate(source, githubURL, mirrorURL, socksProxy string, allowUnv
 			return
 		}
 
-		setProgress(25, "ZIP not found, trying pre-built binary mcontrol-linux-amd64...")
+		setProgress(25, fmt.Sprintf("ZIP not found, trying pre-built binary mcontrol-linux-%s...", runtime.GOARCH))
 		binURL := baseURL + "/mcontrol-linux-" + runtime.GOARCH
 		binPath, status, err := downloadTo(client, binURL, "mcontrol-bin-*")
 		if err != nil {

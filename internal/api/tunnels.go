@@ -1267,12 +1267,6 @@ type protoTestSession struct {
 	timer       *time.Timer
 }
 
-var (
-	protoTestMu   sync.Mutex
-	protoTestSeq  int64
-	protoTestSess = map[string]*protoTestSession{}
-)
-
 func (h *Handler) cleanupProtoSession(sid string, s *protoTestSession) {
 	if s == nil {
 		return
@@ -1281,9 +1275,9 @@ func (h *Handler) cleanupProtoSession(sid string, s *protoTestSession) {
 		if s.timer != nil {
 			s.timer.Stop()
 		}
-		protoTestMu.Lock()
-		delete(protoTestSess, sid)
-		protoTestMu.Unlock()
+		h.protoTestMu.Lock()
+		delete(h.protoTestSess, sid)
+		h.protoTestMu.Unlock()
 		go func() {
 			var cwg sync.WaitGroup
 			cwg.Add(2)
@@ -1343,15 +1337,15 @@ func (h *Handler) handleTestTunnelProtocol(w http.ResponseWriter, r *http.Reques
 	phase := strings.ToLower(strings.TrimSpace(req.Phase))
 	if phase == "speed" {
 		sid := strings.TrimSpace(req.SessionID)
-		protoTestMu.Lock()
-		sess := protoTestSess[sid]
+		h.protoTestMu.Lock()
+		sess := h.protoTestSess[sid]
 		if sess != nil {
-			delete(protoTestSess, sid)
+			delete(h.protoTestSess, sid)
 			if sess.timer != nil {
 				sess.timer.Stop()
 			}
 		}
-		protoTestMu.Unlock()
+		h.protoTestMu.Unlock()
 		if sess == nil {
 			writeJSON(w, http.StatusOK, map[string]any{"ok": false, "speed_mbps": "", "speed_val": 0, "error": "test session expired"})
 			return
@@ -1595,19 +1589,19 @@ print("SPEED={:.2f}".format(mbps))
 		}
 	}
 
-	protoTestMu.Lock()
-	protoTestSeq++
-	seq := protoTestSeq
+	h.protoTestMu.Lock()
+	h.protoTestSeq++
+	seq := h.protoTestSeq
 	prefixOld := fmt.Sprintf("pt-%d-", id)
 	var staleSess []*protoTestSession
 	var staleIDs []string
-	for k, s := range protoTestSess {
+	for k, s := range h.protoTestSess {
 		if strings.HasPrefix(k, prefixOld) {
 			staleIDs = append(staleIDs, k)
 			staleSess = append(staleSess, s)
 		}
 	}
-	protoTestMu.Unlock()
+	h.protoTestMu.Unlock()
 	for i, s := range staleSess {
 		h.cleanupProtoSession(staleIDs[i], s)
 	}
@@ -2047,9 +2041,12 @@ echo "EST=${EST:-0}|RTT=${RTT:-}"`, ctrlPort, ctrlPort, ctrlPort, ctrlPort)
 			cleanupSide: cleanupSide,
 		}
 		sess.timer = time.AfterFunc(25*time.Second, func() { h.cleanupProtoSession(sid, sess) })
-		protoTestMu.Lock()
-		protoTestSess[sid] = sess
-		protoTestMu.Unlock()
+		h.protoTestMu.Lock()
+		if h.protoTestSess == nil {
+			h.protoTestSess = map[string]*protoTestSession{}
+		}
+		h.protoTestSess[sid] = sess
+		h.protoTestMu.Unlock()
 		writeJSON(w, http.StatusOK, map[string]any{
 			"ok":         true,
 			"stage":      "ping",
@@ -2101,15 +2098,43 @@ fi
 echo "CUR|${RX:-0}|${TX:-0}"`, sshclient.ShQuote(ifName), sshclient.ShQuote(tag))
 			} else {
 				unit := fmt.Sprintf("mcontrol-tun-%d.service", tun.ID)
-				qCmd = fmt.Sprintf(`V1=$(systemctl show %s -p IPIngressBytes --value 2>/dev/null || true)
-V2=$(systemctl show %s -p IPEgressBytes --value 2>/dev/null || true)
-RX=0; TX=0
-if [[ "$V1" =~ ^[0-9]+$ ]] && [[ "$V2" =~ ^[0-9]+$ ]] && [ "${#V1}" -lt 19 ] && [ "${#V2}" -lt 19 ]; then
-  RX="$V1"; TX="$V2"
-elif [ %d -gt 0 ]; then
-  read -r RX TX < <(ss -tiH "( sport = :%d or dport = :%d )" 2>/dev/null | awk '{for(i=1;i<=NF;i++){if($i~/^bytes_received:/){split($i,a,":");r+=a[2]+0}else if($i~/^bytes_sent:/){split($i,a,":");t+=a[2]+0}}} END{printf "%%d %%d\n",r+0,t+0}')
+				mpPort := 0
+				if strings.EqualFold(tun.Engine, "mpulse") {
+					mpPort = mpulseStatsPort(tun.ID)
+				}
+				qCmd = fmt.Sprintf(`RX=0; TX=0; FOUND=0
+if [ %d -gt 0 ]; then
+  _MRAW=$(curl -fsS --max-time 1.5 "http://127.0.0.1:%d/stats" 2>/dev/null || true)
+  if [ -n "$_MRAW" ]; then
+    _MRX=$(printf '%%s' "$_MRAW" | sed -nE 's/.*"bytes_in_total":([0-9]+).*/\1/p')
+    _MTX=$(printf '%%s' "$_MRAW" | sed -nE 's/.*"bytes_out_total":([0-9]+).*/\1/p')
+    if [[ "$_MRX" =~ ^[0-9]+$ ]] && [[ "$_MTX" =~ ^[0-9]+$ ]]; then
+      RX="$_MRX"; TX="$_MTX"; FOUND=1
+    fi
+  fi
 fi
-echo "CUR|${RX:-0}|${TX:-0}"`, sshclient.ShQuote(unit), sshclient.ShQuote(unit), tun.TunnelPort, tun.TunnelPort, tun.TunnelPort)
+if [ "$FOUND" = "0" ]; then
+  MRX=0; MTX=0
+  for _ipt in iptables ip6tables; do
+    command -v "$_ipt" >/dev/null 2>&1 || continue
+    _r=$("$_ipt" -w 2 -t mangle -L INPUT -vnx 2>/dev/null | awk -v tg="mc_tun_%d_rx" 'index($0,tg){s+=$2+0} END{print s+0}')
+    _t=$("$_ipt" -w 2 -t mangle -L OUTPUT -vnx 2>/dev/null | awk -v tg="mc_tun_%d_tx" 'index($0,tg){s+=$2+0} END{print s+0}')
+    MRX=$((MRX + ${_r:-0})); MTX=$((MTX + ${_t:-0}))
+  done
+  if [ "$MRX" -gt 0 ] || [ "$MTX" -gt 0 ]; then
+    RX="$MRX"; TX="$MTX"; FOUND=1
+  fi
+fi
+if [ "$FOUND" = "0" ]; then
+  V1=$(systemctl show %s -p IPIngressBytes --value 2>/dev/null || true)
+  V2=$(systemctl show %s -p IPEgressBytes --value 2>/dev/null || true)
+  if [[ "$V1" =~ ^[0-9]+$ ]] && [[ "$V2" =~ ^[0-9]+$ ]] && [ "${#V1}" -lt 19 ] && [ "${#V2}" -lt 19 ] && ( [ "$V1" -gt 0 ] || [ "$V2" -gt 0 ] ); then
+    RX="$V1"; TX="$V2"
+  elif [ %d -gt 0 ]; then
+    read -r RX TX < <(ss -tiH "( sport = :%d or dport = :%d )" 2>/dev/null | awk '{for(i=1;i<=NF;i++){if($i~/^bytes_received:/){split($i,a,":");r+=a[2]+0}else if($i~/^bytes_sent:/){split($i,a,":");t+=a[2]+0}}} END{printf "%%d %%d\n",r+0,t+0}')
+  fi
+fi
+echo "CUR|${RX:-0}|${TX:-0}"`, mpPort, mpPort, tun.ID, tun.ID, sshclient.ShQuote(unit), sshclient.ShQuote(unit), tun.TunnelPort, tun.TunnelPort, tun.TunnelPort)
 			}
 			qRes := h.runOnServer(iranSrv, qCmd, 8*time.Second)
 			for _, ln := range strings.Split(qRes.Output, "\n") {
@@ -2874,6 +2899,10 @@ func sanitizeVIPPortMap(raw map[string]string) map[string]string {
 	return out
 }
 
+func sanitizeSystemdDesc(s string) string {
+	return strings.TrimSpace(strings.NewReplacer("\r", " ", "\n", " ", "$", "", "`", "", "\"", "", "\\", "").Replace(s))
+}
+
 func stampPanelIDInScript(s, panelID string) string {
 	if panelID == "" || s == "" {
 		return s
@@ -2887,7 +2916,7 @@ func buildTunnelDeployScripts(t *db.Tunnel, iran, foreign *db.Server, ports []in
 		pid = strings.TrimSpace(panelID[0])
 		rememberMPulsePanelID(pid)
 	}
-	irS, frS := buildTunnelDeployScriptsCore(t, iran, foreign, ports)
+	irS, frS := buildTunnelDeployScriptsCore(t, iran, foreign, ports, pid)
 	if pid != "" {
 		irS = stampPanelIDInScript(irS, pid)
 		frS = stampPanelIDInScript(frS, pid)
@@ -2939,7 +2968,7 @@ done
 `, tag, proto, inFlag, outFlag, port)
 }
 
-func buildTunnelDeployScriptsCore(t *db.Tunnel, iran, foreign *db.Server, ports []int) (string, string) {
+func buildTunnelDeployScriptsCore(t *db.Tunnel, iran, foreign *db.Server, ports []int, panelID string) (string, string) {
 	unit := fmt.Sprintf("mcontrol-tun-%d", t.ID)
 	cfgDir := "/etc/mcontrol/tunnels"
 	baseTrans, ipMode := splitTransportIPMode(t.Transport)
@@ -3367,6 +3396,8 @@ done
 			}
 			return fmt.Sprintf(`set -e
 BIN=$(command -v bh 2>/dev/null || command -v backhaul 2>/dev/null || true)
+[ -z "$BIN" ] && [ -x /usr/local/bin/bh ] && BIN="/usr/local/bin/bh"
+[ -z "$BIN" ] && [ -x /usr/local/bin/backhaul ] && BIN="/usr/local/bin/backhaul"
 [ -n "$BIN" ] || { echo "Backhaul binary (bh) not installed! Run Setup -> Install Static Bundle first." >&2; exit 1; }
 %s
 %smkdir -p %s
@@ -3405,7 +3436,7 @@ if ! systemctl is-active --quiet %s.service; then
   exit 1
 fi
 echo "active"
-`, tunnelKernelSysctlTuning, dualStackPrep, cfgDir, prepWrite, cfgDir, unit, toml, cfgDir, unit, unit, t.ID, t.Name, prepUnitLine, cfgDir, unit, unit, unit, unit, unit)
+`, tunnelKernelSysctlTuning, dualStackPrep, cfgDir, prepWrite, cfgDir, unit, toml, cfgDir, unit, unit, t.ID, sanitizeSystemdDesc(t.Name), prepUnitLine, cfgDir, unit, unit, unit, unit, unit)
 		}
 		return makeBH(iranToml, iranCounterPrep), makeBH(forToml, "")
 
@@ -3538,6 +3569,7 @@ nodelay = %v
 			}
 			return fmt.Sprintf(`set -e
 BIN=$(command -v rathole 2>/dev/null || true)
+[ -z "$BIN" ] && [ -x /usr/local/bin/rathole ] && BIN="/usr/local/bin/rathole"
 [ -n "$BIN" ] || { echo "Rathole binary not installed! Run Setup -> Install Static Bundle first." >&2; exit 1; }
 %smkdir -p %s
 %s%s%s
@@ -3573,7 +3605,7 @@ if ! systemctl is-active --quiet %s.service; then
   exit 1
 fi
 echo "active"
-`, dualStackPrep, cfgDir, extraPrep, prepWrite, tunnelKernelSysctlTuning, cfgDir, unit, toml, unit, t.ID, t.Name, prepUnitLine, cfgDir, unit, unit, unit, unit, unit)
+`, dualStackPrep, cfgDir, extraPrep, prepWrite, tunnelKernelSysctlTuning, cfgDir, unit, toml, unit, t.ID, sanitizeSystemdDesc(t.Name), prepUnitLine, cfgDir, unit, unit, unit, unit, unit)
 		}
 		return makeRH(iranToml, srvTlsPrep, rhCounterPrep), makeRH(forToml, cliTlsPrep, "")
 
@@ -3831,7 +3863,7 @@ if ! systemctl is-active --quiet %s.service; then
   exit 1
 fi
 echo "active"
-`, tunnelKernelSysctlTuning, dualStackPrep, cfgDir, prepWrite, yamlPath, yml, unit, t.ID, t.Name, prepUnitLine, yamlPath, stopVipLine, unit, unit, unit, unit)
+`, tunnelKernelSysctlTuning, dualStackPrep, cfgDir, prepWrite, yamlPath, yml, unit, t.ID, sanitizeSystemdDesc(t.Name), prepUnitLine, yamlPath, stopVipLine, unit, unit, unit, unit)
 		}
 		gostProto := "tcp"
 		if trType == "quic" {
@@ -3840,7 +3872,7 @@ echo "active"
 		return makeGost(iranYaml, buildMangleCounterPrep(tag, gostProto, t.TunnelPort, false)), makeGost(forYaml, openForPort)
 
 	case "mpulse":
-		return buildMPulseDeployScripts(t, iran, foreign, ports, unit, cfgDir, baseTrans, ipMode, iranV4, forV4, iranAddr, forAddr, bindWild, dualStackPrep, iranHasV6, forHasV6, cachedMPulsePanelID())
+		return buildMPulseDeployScripts(t, iran, foreign, ports, unit, cfgDir, baseTrans, ipMode, iranV4, forV4, iranAddr, forAddr, bindWild, dualStackPrep, iranHasV6, forHasV6, panelID)
 
 	case "paqet":
 		// Real Paqet uses YAML configs + `paqet run -c <file.yaml>` + raw NOTRACK & mangle RST DROP rules
@@ -3864,11 +3896,14 @@ echo "active"
 done
 `, tag, tag)
 
+		paqTokClean := strings.NewReplacer("\r", "", "\n", "", "\"", "", "\\", "").Replace(t.Token)
 		forCmd := fmt.Sprintf(`set -e
 BIN=$(command -v paqet 2>/dev/null || true)
+[ -z "$BIN" ] && [ -x /usr/local/bin/paqet ] && BIN="/usr/local/bin/paqet"
 [ -n "$BIN" ] || { echo "Paqet binary not installed! Run Setup -> Install Static Bundle first." >&2; exit 1; }
 %s
 mkdir -p %s
+PAQ_TOK=%s
 IFACE=$(ip -4 route get 1.1.1.1 2>/dev/null | awk '{for(i=1;i<=NF;i++) if($i=="dev"){print $(i+1);exit}}')
 LIP=$(ip -4 route get 1.1.1.1 2>/dev/null | awk '{for(i=1;i<=NF;i++) if($i=="src"){print $(i+1);exit}}')
 GW=$(ip -4 route get 1.1.1.1 2>/dev/null | awk '{for(i=1;i<=NF;i++) if($i=="via"){print $(i+1);exit}}')
@@ -3897,7 +3932,7 @@ transport:
   tcpbuf: 16384
   udpbuf: 8192
   kcp:
-    key: "%s"
+    key: "${PAQ_TOK}"
     mode: "manual"
     nodelay: 1
     interval: 20
@@ -3950,17 +3985,19 @@ if ! systemctl is-active --quiet %s.service; then
   exit 1
 fi
 echo "active"
-`, tunnelKernelSysctlTuning, cfgDir, yamlPath, t.TunnelPort, t.TunnelPort, t.Token, yamlPath,
+`, tunnelKernelSysctlTuning, cfgDir, sshclient.ShQuote(paqTokClean), yamlPath, t.TunnelPort, t.TunnelPort, yamlPath,
 			cfgDir, unit, cleanPaqetIpt,
 			t.TunnelPort, tag, t.TunnelPort, tag, t.TunnelPort, tag,
 			cfgDir, unit,
-			unit, t.ID, t.Name, cfgDir, unit, yamlPath, unit, unit, unit, unit)
+			unit, t.ID, sanitizeSystemdDesc(t.Name), cfgDir, unit, yamlPath, unit, unit, unit, unit)
 
 		iranCmd := fmt.Sprintf(`set -e
 BIN=$(command -v paqet 2>/dev/null || true)
+[ -z "$BIN" ] && [ -x /usr/local/bin/paqet ] && BIN="/usr/local/bin/paqet"
 [ -n "$BIN" ] || { echo "Paqet binary not installed! Run Setup -> Install Static Bundle first." >&2; exit 1; }
 %s
 mkdir -p %s
+PAQ_TOK=%s
 PAQ_SRV=%s
 if ! [[ "$PAQ_SRV" =~ ^([0-9]{1,3}\.){3}[0-9]{1,3}$ ]]; then
   PAQ_SRV=$(getent ahostsv4 "$PAQ_SRV" 2>/dev/null | awk '{print $1; exit}' || echo "$PAQ_SRV")
@@ -3995,7 +4032,7 @@ transport:
   tcpbuf: 16384
   udpbuf: 8192
   kcp:
-    key: "%s"
+    key: "${PAQ_TOK}"
     mode: "manual"
     nodelay: 1
     interval: 20
@@ -4053,11 +4090,11 @@ if ! systemctl is-active --quiet %s.service; then
   exit 1
 fi
 echo "active"
-`, tunnelKernelSysctlTuning, cfgDir, sshclient.ShQuote(paqetServerHost), yamlPath, fwdYaml.String(), t.TunnelPort, t.Token, yamlPath,
+`, tunnelKernelSysctlTuning, cfgDir, sshclient.ShQuote(paqTokClean), sshclient.ShQuote(paqetServerHost), yamlPath, fwdYaml.String(), t.TunnelPort, yamlPath,
 			cfgDir, unit, cfgDir, unit, cleanPaqetIpt,
 			t.TunnelPort, tag, t.TunnelPort, tag, t.TunnelPort, tag, t.TunnelPort, tag, t.TunnelPort, tag,
 			cfgDir, unit,
-			unit, t.ID, t.Name, cfgDir, unit, yamlPath, unit, unit, unit, unit)
+			unit, t.ID, sanitizeSystemdDesc(t.Name), cfgDir, unit, yamlPath, unit, unit, unit, unit)
 		return iranCmd, forCmd
 
 	default:
@@ -4477,7 +4514,7 @@ systemctl daemon-reload
 systemctl enable %s.service
 if ! systemctl restart %s.service 2>/dev/null; then journalctl -u %s.service -n 12 --no-pager -o cat >&2; exit 1; fi
 ip -br addr show %s
-`, cfgDir, cfgDir, unit, tunnelKernelSysctlTuning, ifName, ifName, sitName, sitName, preCmd, linkCmd, cidr, ifName, ifName, mtuVal, ifName, vipCmd, tag, tag, tag, extraRules, postCmd, cfgDir, unit, unit, t.ID, t.Name, cfgDir, unit, ifName, sitName, t.ID, kMarkID, kMarkID, kMarkID, tag, tag, tag, unit, unit, unit, ifName)
+`, cfgDir, cfgDir, unit, tunnelKernelSysctlTuning, ifName, ifName, sitName, sitName, preCmd, linkCmd, cidr, ifName, ifName, mtuVal, ifName, vipCmd, tag, tag, tag, extraRules, postCmd, cfgDir, unit, unit, t.ID, sanitizeSystemdDesc(t.Name), cfgDir, unit, ifName, sitName, t.ID, kMarkID, kMarkID, kMarkID, tag, tag, tag, unit, unit, unit, ifName)
 		}
 		if ipMode == "dual" {
 			v6Ir := fmt.Sprintf("fd10:%x::1/64", t.ID)
@@ -6221,6 +6258,14 @@ func (h *Handler) handleCreateMultiHopTunnel(w http.ResponseWriter, r *http.Requ
 		fail(w, http.StatusPaymentRequired, err.Error())
 		return
 	}
+	if h.lic != nil {
+		if list, lerr := h.store.ListTunnels(); lerr == nil {
+			if err := h.lic.CheckQuota("tunnels", len(list)+1); err != nil {
+				fail(w, http.StatusPaymentRequired, err.Error()+" (multi-hop requires 2 tunnel slots)")
+				return
+			}
+		}
+	}
 	var req struct {
 		Name            string `json:"name"`
 		Engine          string `json:"engine"`
@@ -6369,22 +6414,35 @@ func (h *Handler) handleCreateMultiHopTunnel(w http.ResponseWriter, r *http.Requ
 
 	var wg sync.WaitGroup
 	var r1I, r1R, r2R, r2F sshclient.Result
-	wg.Add(4)
+	wg.Add(3)
 	go func() { defer wg.Done(); r1I = h.runOnServer(iranSrv, s1I, 55*time.Second) }()
-	go func() { defer wg.Done(); r1R = h.runOnServer(relaySrv, s1R, 55*time.Second) }()
-	go func() { defer wg.Done(); r2R = h.runOnServer(relaySrv, s2R, 55*time.Second) }()
+	go func() {
+		defer wg.Done()
+		r1R = h.runOnServer(relaySrv, s1R, 55*time.Second)
+		r2R = h.runOnServer(relaySrv, s2R, 55*time.Second)
+	}()
 	go func() { defer wg.Done(); r2F = h.runOnServer(forSrv, s2F, 55*time.Second) }()
 	wg.Wait()
 
+	joinHopErr := func(lblA string, a sshclient.Result, lblB string, b sshclient.Result) string {
+		var parts []string
+		if a.Err != nil {
+			parts = append(parts, lblA+": "+a.Err.Error())
+		}
+		if b.Err != nil {
+			parts = append(parts, lblB+": "+b.Err.Error())
+		}
+		return strings.Join(parts, " | ")
+	}
 	if r1I.Err == nil && r1R.Err == nil {
 		_ = h.store.UpdateTunnelStatus(id1, "active", "")
 	} else {
-		_ = h.store.UpdateTunnelStatus(id1, "error", fmt.Sprintf("%v %v", r1I.Err, r1R.Err))
+		_ = h.store.UpdateTunnelStatus(id1, "error", joinHopErr("Iran", r1I, "Relay", r1R))
 	}
 	if r2R.Err == nil && r2F.Err == nil {
 		_ = h.store.UpdateTunnelStatus(id2, "active", "")
 	} else {
-		_ = h.store.UpdateTunnelStatus(id2, "error", fmt.Sprintf("%v %v", r2R.Err, r2F.Err))
+		_ = h.store.UpdateTunnelStatus(id2, "error", joinHopErr("Relay", r2R, "Foreign", r2F))
 	}
 
 	writeJSON(w, http.StatusOK, map[string]any{

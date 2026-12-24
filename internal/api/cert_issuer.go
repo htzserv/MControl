@@ -37,33 +37,28 @@ type certIssueJob struct {
 	UpdatedAt   int64    `json:"updated_at"`
 }
 
-var (
-	certJobMu  sync.Mutex
-	certJobCur *certIssueJob
-)
-
-func getCertJobCopy() *certIssueJob {
-	certJobMu.Lock()
-	defer certJobMu.Unlock()
-	if certJobCur == nil {
+func (h *Handler) getCertJobCopy() *certIssueJob {
+	h.certJobMu.Lock()
+	defer h.certJobMu.Unlock()
+	if h.certJobCur == nil {
 		return nil
 	}
-	cp := *certJobCur
-	cp.Files = append([]string(nil), certJobCur.Files...)
+	cp := *h.certJobCur
+	cp.Files = append([]string(nil), h.certJobCur.Files...)
 	return &cp
 }
 
-func setCertJobLog(line string) {
-	certJobMu.Lock()
-	defer certJobMu.Unlock()
-	if certJobCur == nil {
+func (h *Handler) setCertJobLog(line string) {
+	h.certJobMu.Lock()
+	defer h.certJobMu.Unlock()
+	if h.certJobCur == nil {
 		return
 	}
-	if certJobCur.Log != "" {
-		certJobCur.Log += "\n"
+	if h.certJobCur.Log != "" {
+		h.certJobCur.Log += "\n"
 	}
-	certJobCur.Log += line
-	certJobCur.UpdatedAt = time.Now().Unix()
+	h.certJobCur.Log += line
+	h.certJobCur.UpdatedAt = time.Now().Unix()
 }
 
 func sanitizeCertDomain(raw string) string {
@@ -123,9 +118,9 @@ func (h *Handler) handleCertIssueStart(w http.ResponseWriter, r *http.Request) {
 		mode = "auto"
 	}
 
-	certJobMu.Lock()
-	if certJobCur != nil && certJobCur.Running {
-		certJobMu.Unlock()
+	h.certJobMu.Lock()
+	if h.certJobCur != nil && h.certJobCur.Running {
+		h.certJobMu.Unlock()
 		fail(w, http.StatusConflict, "a certificate issuance job is already running")
 		return
 	}
@@ -137,21 +132,21 @@ func (h *Handler) handleCertIssueStart(w http.ResponseWriter, r *http.Request) {
 		StartedAt: time.Now().Unix(),
 		UpdatedAt: time.Now().Unix(),
 	}
-	certJobCur = job
-	certJobMu.Unlock()
+	h.certJobCur = job
+	h.certJobMu.Unlock()
 
 	go h.runMasterCertIssue(dom, email, mode, req.ForceOutbound)
-	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "job": getCertJobCopy()})
+	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "job": h.getCertJobCopy()})
 }
 
 func (h *Handler) handleCertIssueStatus(w http.ResponseWriter, r *http.Request) {
-	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "job": getCertJobCopy()})
+	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "job": h.getCertJobCopy()})
 }
 
 func (h *Handler) handleCertDownloadZip(w http.ResponseWriter, r *http.Request) {
 	dom := sanitizeCertDomain(r.URL.Query().Get("domain"))
 	if dom == "" {
-		if cur := getCertJobCopy(); cur != nil {
+		if cur := h.getCertJobCopy(); cur != nil {
 			dom = sanitizeCertDomain(cur.Domain)
 		}
 	}
@@ -245,18 +240,18 @@ func (h *Handler) findDNSZoneForDomain(dom string, cfg cfConfig, cache cfCache) 
 
 func (h *Handler) runMasterCertIssue(domain, email, mode string, forceOutbound bool) {
 	finish := func(ok bool, errMsg string) {
-		certJobMu.Lock()
-		if certJobCur != nil {
-			certJobCur.Running = false
-			certJobCur.Done = true
-			certJobCur.OK = ok
-			certJobCur.Error = errMsg
-			certJobCur.CertDir = certBundleDir(domain)
-			certJobCur.StorageBoxPath = "cert/" + filepath.Base(certBundleDir(domain))
-			certJobCur.Files = listCertBundleFiles(domain)
-			certJobCur.UpdatedAt = time.Now().Unix()
+		h.certJobMu.Lock()
+		if h.certJobCur != nil {
+			h.certJobCur.Running = false
+			h.certJobCur.Done = true
+			h.certJobCur.OK = ok
+			h.certJobCur.Error = errMsg
+			h.certJobCur.CertDir = certBundleDir(domain)
+			h.certJobCur.StorageBoxPath = "cert/" + filepath.Base(certBundleDir(domain))
+			h.certJobCur.Files = listCertBundleFiles(domain)
+			h.certJobCur.UpdatedAt = time.Now().Unix()
 		}
-		certJobMu.Unlock()
+		h.certJobMu.Unlock()
 	}
 	defer func() {
 		if rec := recover(); rec != nil {
@@ -264,16 +259,16 @@ func (h *Handler) runMasterCertIssue(domain, email, mode string, forceOutbound b
 		}
 	}()
 
-	setCertJobLog(fmt.Sprintf("[master] Starting SSL issuance for %s (mode=%s)", domain, mode))
+	h.setCertJobLog(fmt.Sprintf("[master] Starting SSL issuance for %s (mode=%s)", domain, mode))
 
 	obActive, proxyURL := h.outboundProxyActive()
 	useProxy := false
 	if forceOutbound {
 		if !obActive {
-			setCertJobLog("[master] Forced outbound requested, but Outbound is not active; trying direct connection.")
+			h.setCertJobLog("[master] Forced outbound requested, but Outbound is not active; trying direct connection.")
 		} else {
 			useProxy = true
-			setCertJobLog("[master] Using active Master Outbound proxy: " + proxyURL)
+			h.setCertJobLog("[master] Using active Master Outbound proxy: " + proxyURL)
 		}
 	} else {
 		testCtx, cancel := context.WithTimeout(context.Background(), 6*time.Second)
@@ -281,23 +276,23 @@ func (h *Handler) runMasterCertIssue(domain, email, mode string, forceOutbound b
 		errDirect := testCmd.Run()
 		cancel()
 		if errDirect != nil {
-			setCertJobLog("[master] Direct access to Let's Encrypt unavailable/blocked.")
+			h.setCertJobLog("[master] Direct access to Let's Encrypt unavailable/blocked.")
 			if obActive {
 				useProxy = true
-				setCertJobLog("[master] Falling back to active Master Outbound (" + proxyURL + ")...")
+				h.setCertJobLog("[master] Falling back to active Master Outbound (" + proxyURL + ")...")
 			} else {
-				setCertJobLog("[master] Warning: Master Outbound is not active; attempting direct ACME anyway.")
+				h.setCertJobLog("[master] Warning: Master Outbound is not active; attempting direct ACME anyway.")
 			}
 		} else {
-			setCertJobLog("[master] Direct access to Let's Encrypt is reachable.")
+			h.setCertJobLog("[master] Direct access to Let's Encrypt is reachable.")
 		}
 	}
 
-	certJobMu.Lock()
-	if certJobCur != nil {
-		certJobCur.ViaOutbound = useProxy
+	h.certJobMu.Lock()
+	if h.certJobCur != nil {
+		h.certJobCur.ViaOutbound = useProxy
 	}
-	certJobMu.Unlock()
+	h.certJobMu.Unlock()
 
 	cfg := h.loadCFConfig()
 	cache := h.loadCFCache()
@@ -307,17 +302,17 @@ func (h *Handler) runMasterCertIssue(domain, email, mode string, forceOutbound b
 	var lastErr string
 
 	if tryDNS {
-		setCertJobLog(fmt.Sprintf("[dns-01] Detected DNS provider=%s for zone=%s", prov, zoneName))
+		h.setCertJobLog(fmt.Sprintf("[dns-01] Detected DNS provider=%s for zone=%s", prov, zoneName))
 		okDNS, outDNS := h.issueCertViaDNS01(domain, email, prov, zoneID, zoneName, cfg, proxyURL, useProxy)
 		if outDNS != "" {
-			setCertJobLog(outDNS)
+			h.setCertJobLog(outDNS)
 		}
 		if okDNS {
 			if err := h.finalizeCertBundle(domain); err != nil {
 				finish(false, err.Error())
 				return
 			}
-			setCertJobLog("[done] Certificate files saved to " + certBundleDir(domain))
+			h.setCertJobLog("[done] Certificate files saved to " + certBundleDir(domain))
 			finish(true, "")
 			return
 		}
@@ -326,20 +321,20 @@ func (h *Handler) runMasterCertIssue(domain, email, mode string, forceOutbound b
 			finish(false, lastErr)
 			return
 		}
-		setCertJobLog("[auto] DNS-01 did not succeed; falling back to HTTP-01 standalone...")
+		h.setCertJobLog("[auto] DNS-01 did not succeed; falling back to HTTP-01 standalone...")
 	}
 
 	if mode == "http" || mode == "auto" {
 		okHTTP, outHTTP := h.issueCertViaHTTP01(domain, email, proxyURL, useProxy)
 		if outHTTP != "" {
-			setCertJobLog(outHTTP)
+			h.setCertJobLog(outHTTP)
 		}
 		if okHTTP {
 			if err := h.finalizeCertBundle(domain); err != nil {
 				finish(false, err.Error())
 				return
 			}
-			setCertJobLog("[done] Certificate files saved to " + certBundleDir(domain))
+			h.setCertJobLog("[done] Certificate files saved to " + certBundleDir(domain))
 			finish(true, "")
 			return
 		}
@@ -688,9 +683,9 @@ func (h *Handler) finalizeCertBundle(domain string) error {
 	_ = os.WriteFile(filepath.Join(dstDir, "cert.pem"), certPEM, 0644)
 	_ = os.WriteFile(filepath.Join(dstDir, "privkey.pem"), keyPEM, 0600)
 	if sbRel, sbErr := h.exportCertToStorageBox(domain, certPEM, keyPEM); sbErr != nil {
-		setCertJobLog("[storage-box] Warning: failed to mirror certificate folder: " + sbErr.Error())
+		h.setCertJobLog("[storage-box] Warning: failed to mirror certificate folder: " + sbErr.Error())
 	} else if sbRel != "" {
-		setCertJobLog("[storage-box] Saved certificate folder to Master Storage Box: " + sbRel + "/")
+		h.setCertJobLog("[storage-box] Saved certificate folder to Master Storage Box: " + sbRel + "/")
 	}
 	return nil
 }

@@ -317,20 +317,32 @@ func (m *Manager) handleTenantAPI(w http.ResponseWriter, r *http.Request, tok st
 	// Enforce per-tenant commercial quotas on resource creation
 	if r.Method == http.MethodPost {
 		switch r.URL.Path {
-		case "/api/servers":
+		case "/api/servers", "/api/datacenters/import":
 			if srvs, err := inst.store.ListServers(); err == nil && len(srvs) >= tenant.MaxServers {
 				fail(w, http.StatusForbidden, "server quota limit reached for your plan")
 				return
 			}
-		case "/api/tunnels", "/api/tunnels/multihop", "/api/tunnels/smart/start":
+		case "/api/tunnels", "/api/tunnels/smart/start":
 			if tuns, err := inst.store.ListTunnels(); err == nil && len(tuns) >= tenant.MaxTunnels {
 				fail(w, http.StatusForbidden, "tunnel quota limit reached for your plan")
+				return
+			}
+		case "/api/tunnels/multihop":
+			if tuns, err := inst.store.ListTunnels(); err == nil && len(tuns)+2 > tenant.MaxTunnels {
+				fail(w, http.StatusForbidden, "tunnel quota limit reached for your plan (multi-hop requires 2 slots)")
 				return
 			}
 		case "/api/monitors", "/api/monitors/import":
 			if mons, err := inst.store.ListMonitors(); err == nil && len(mons) >= tenant.MaxMonitors {
 				fail(w, http.StatusForbidden, "monitor quota limit reached for your plan")
 				return
+			}
+		default:
+			if strings.HasSuffix(r.URL.Path, "/mcontrol/adopt") {
+				if tuns, err := inst.store.ListTunnels(); err == nil && len(tuns) >= tenant.MaxTunnels {
+					fail(w, http.StatusForbidden, "tunnel quota limit reached for your plan")
+					return
+				}
 			}
 		}
 	}
@@ -394,7 +406,7 @@ func (m *Manager) activeStoreForRequest(r *http.Request) (*db.Store, string, boo
 		if err != nil {
 			return nil, "", false
 		}
-		return inst.store, c.Username, true
+		return inst.store, "tenant:" + c.Username, true
 	}
 	u, ok := m.primary.VerifyToken(tok)
 	if !ok {
@@ -470,7 +482,7 @@ func (m *Manager) handleSaaS(w http.ResponseWriter, r *http.Request) {
 
 	// 3. Per-User Drag & Drop Card Order (/api/saas/order)
 	if p == "/api/saas/order" {
-		st, _, ok := m.activeStoreForRequest(r)
+		st, actor, ok := m.activeStoreForRequest(r)
 		if !ok {
 			fail(w, http.StatusUnauthorized, "unauthorized")
 			return
@@ -489,6 +501,10 @@ func (m *Manager) handleSaaS(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		if r.Method == http.MethodPut || r.Method == http.MethodPost {
+			if strings.HasPrefix(actor, "viewer:") || strings.HasPrefix(actor, "operator:") {
+				fail(w, http.StatusForbidden, "admin privileges required")
+				return
+			}
 			var req struct {
 				Kind string  `json:"kind"` // servers | tunnels
 				IDs  []int64 `json:"ids"`
@@ -510,7 +526,7 @@ func (m *Manager) handleSaaS(w http.ResponseWriter, r *http.Request) {
 
 	// 3b. Per-User Theme Sync & Public Status White-Label (/api/saas/theme)
 	if p == "/api/saas/theme" {
-		st, _, ok := m.activeStoreForRequest(r)
+		st, actor, ok := m.activeStoreForRequest(r)
 		if !ok {
 			fail(w, http.StatusUnauthorized, "unauthorized")
 			return
@@ -536,6 +552,10 @@ func (m *Manager) handleSaaS(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		if r.Method == http.MethodPut || r.Method == http.MethodPost {
+			if strings.HasPrefix(actor, "viewer:") || strings.HasPrefix(actor, "operator:") {
+				fail(w, http.StatusForbidden, "admin privileges required")
+				return
+			}
 			body, err := io.ReadAll(io.LimitReader(r.Body, 48<<10))
 			if err != nil {
 				fail(w, http.StatusBadRequest, "invalid theme payload")
@@ -567,7 +587,7 @@ func (m *Manager) handleSaaS(w http.ResponseWriter, r *http.Request) {
 
 	// 3c. Per-User White-Label Branding (Name & Logo) (/api/saas/brand)
 	if p == "/api/saas/brand" {
-		st, _, ok := m.activeStoreForRequest(r)
+		st, actor, ok := m.activeStoreForRequest(r)
 		if !ok {
 			fail(w, http.StatusUnauthorized, "unauthorized")
 			return
@@ -591,6 +611,10 @@ func (m *Manager) handleSaaS(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		if r.Method == http.MethodPut || r.Method == http.MethodPost {
+			if strings.HasPrefix(actor, "viewer:") || strings.HasPrefix(actor, "operator:") {
+				fail(w, http.StatusForbidden, "admin privileges required")
+				return
+			}
 			var req struct {
 				BrandName string `json:"brand_name"`
 				BrandLogo string `json:"brand_logo"`

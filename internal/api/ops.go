@@ -433,20 +433,6 @@ func (h *Handler) handleUpdateTunnel(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusInternalServerError, err.Error())
 		return
 	}
-	if _, ipmEff := splitTransportIPMode(tun.Transport); ipmEff == "v6" || ipmEff == "v64" || ipmEff == "v46" || ipmEff == "6to6" || tun.Engine == "ip6gre" {
-		var wg6 sync.WaitGroup
-		var v6I, v6F string
-		wg6.Add(2)
-		go func() { defer wg6.Done(); v6I = h.probeServerGlobalIPv6(iranSrv) }()
-		go func() { defer wg6.Done(); v6F = h.probeServerGlobalIPv6(forSrv) }()
-		wg6.Wait()
-		if v6I != "" {
-			iranSrv.IPv6 = v6I
-		}
-		if v6F != "" {
-			forSrv.IPv6 = v6F
-		}
-	}
 	// If server(s) were reassigned, clean up the old unit on removed server(s) in background
 	if prevTun.IranServerID != tun.IranServerID || prevTun.ForeignServerID != tun.ForeignServerID {
 		var rmSrvs []*db.Server
@@ -990,7 +976,7 @@ func (h *Handler) handleServerServices(w http.ResponseWriter, r *http.Request) {
 			writeJSON(w, http.StatusOK, map[string]any{"ok": res.Err == nil, "output": strings.TrimSpace(res.Output)})
 			return
 		}
-		var clean []string
+		clean := []string{}
 		for _, s := range req.Services {
 			s = strings.TrimSpace(s)
 			if safeUnitRe.MatchString(s) {
@@ -1091,7 +1077,7 @@ func (h *Handler) handleScheduler(w http.ResponseWriter, r *http.Request) {
 		idStr := r.URL.Query().Get("id")
 		id, _ := strconv.ParseInt(idStr, 10, 64)
 		list := h.loadSchedJobs()
-		var kept []SchedJob
+		kept := []SchedJob{}
 		for _, j := range list {
 			if j.ID != id {
 				kept = append(kept, j)
@@ -1546,7 +1532,7 @@ func (h *Handler) handleServerFirewallLockMaster(w http.ResponseWriter, r *http.
 	}
 	agPort := srv.AgentPort
 	if agPort <= 0 {
-		agPort = 22443
+		agPort = 2054
 	}
 	cmd := fmt.Sprintf(`set -e
 MASTER_IP=%s
