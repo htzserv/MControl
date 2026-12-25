@@ -318,7 +318,7 @@ func fetchRemoteVersion(baseURL, socksProxy string) SourceStatus {
 	if !validBase.MatchString(baseURL) {
 		return SourceStatus{Error: "invalid URL"}
 	}
-	client := MakeHTTPClient(5*time.Second, socksProxy)
+	client := MakeHTTPClient(8*time.Second, socksProxy)
 	resp, err := getNoCache(client, baseURL+"/VERSION")
 	if err != nil {
 		return SourceStatus{Error: "unreachable"}
@@ -366,7 +366,7 @@ func fetchBetaStatus(githubURL, mirrorURL, socksProxy string, installedBuild int
 		if idx == 0 {
 			proxy = socksProxy
 		}
-		client := MakeHTTPClient(5*time.Second, proxy)
+		client := MakeHTTPClient(8*time.Second, proxy)
 		resp, err := getNoCache(client, u)
 		if err != nil {
 			lastErr = "unreachable"
@@ -979,10 +979,18 @@ func StartRemoteUpdate(source, githubURL, mirrorURL, socksProxy string, allowUnv
 		}
 		zipURL := baseURL + "/" + zipName
 		zipPath, status, err := downloadTo(client, zipURL, "mcontrol-remote-*.zip")
-		if (err != nil || status != http.StatusOK) && source == "beta" {
+		if (err != nil || status != http.StatusOK) && (source == "beta" || source == "github") {
 			if ir := strings.TrimRight(strings.TrimSpace(mirrorURL), "/"); ir != "" && validBase.MatchString(ir) {
-				appendLog("[MIRROR] GitHub beta-latest unreachable, falling back to Iran Mirror: " + ir + "/beta-latest")
-				baseURL = ir + "/beta-latest"
+				fbBase := ir
+				if source == "beta" {
+					fbBase = ir + "/beta-latest"
+				}
+				if err != nil {
+					appendLog("[MIRROR] GitHub download failed (" + err.Error() + "), falling back to Iran Mirror: " + fbBase)
+				} else {
+					appendLog(fmt.Sprintf("[MIRROR] GitHub returned HTTP %d, falling back to Iran Mirror: %s", status, fbBase))
+				}
+				baseURL = fbBase
 				client = MakeHTTPClient(5*time.Minute, "")
 				zipURL = baseURL + "/" + zipName
 				zipPath, status, err = downloadTo(client, zipURL, "mcontrol-remote-*.zip")
@@ -1003,7 +1011,12 @@ func StartRemoteUpdate(source, githubURL, mirrorURL, socksProxy string, allowUnv
 			return
 		}
 
-		setProgress(25, fmt.Sprintf("ZIP not found, trying pre-built binary mcontrol-linux-%s...", runtime.GOARCH))
+		if err != nil {
+			appendLog("[WARN] ZIP download error (" + err.Error() + "); trying raw binary...")
+		} else if status != http.StatusNotFound {
+			appendLog(fmt.Sprintf("[WARN] ZIP returned HTTP %d; trying raw binary...", status))
+		}
+		setProgress(25, fmt.Sprintf("Trying pre-built binary mcontrol-linux-%s...", runtime.GOARCH))
 		binURL := baseURL + "/mcontrol-linux-" + runtime.GOARCH
 		binPath, status, err := downloadTo(client, binURL, "mcontrol-bin-*")
 		if err != nil {
@@ -1011,7 +1024,7 @@ func StartRemoteUpdate(source, githubURL, mirrorURL, socksProxy string, allowUnv
 			return
 		}
 		if status != http.StatusOK {
-			finishJob(false, "Update failed", fmt.Sprintf("remote package not found (HTTP %d)", status))
+			finishJob(false, "Update failed", fmt.Sprintf("remote download failed (HTTP %d from %s)", status, binURL))
 			return
 		}
 		defer os.Remove(binPath)

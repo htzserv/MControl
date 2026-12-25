@@ -59,7 +59,7 @@ jobs:
               b=$(basename "$f")
               cc_args=()
               case "$b" in
-                VERSION|beta-meta.json|CHANGELOG.md|bundle-manifest.json)
+                VERSION|beta-meta.json|CHANGELOG.md|bundle-manifest.json|mpulse-version.txt)
                   cc_args=(--cache-control "no-cache, no-store, must-revalidate, max-age=0")
                   ;;
               esac

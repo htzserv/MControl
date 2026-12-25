@@ -3,6 +3,7 @@ package api
 import (
 	"crypto/rand"
 	"encoding/base64"
+	"encoding/binary"
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
@@ -20,6 +21,7 @@ import (
 	"github.com/htzserv/MControl/internal/sshclient"
 	"github.com/htzserv/MControl/internal/sysinfo"
 	"github.com/htzserv/MControl/internal/updater"
+	"github.com/htzserv/MControl/internal/version"
 )
 
 const bundleFileName = "mcontrol-bundle-linux-amd64.tar.gz"
@@ -87,6 +89,185 @@ for _b in curl unzip jq iperf3 speedtest bh backhaul xray rathole paqet realm go
 done
 hash -r 2>/dev/null || true
 `
+
+// mcFetchFileSh provides a fast-fail, IPv4-first, stall-protected downloader for remote servers:
+//   - Prefers IPv4 (-4) and falls back to dual-stack only on IPv4 resolve/connect failure (exit 6/7).
+//   - Aborts stalled/throttled connections early (--speed-limit 8192 --speed-time 6) instead of hanging.
+//   - Retries with -k ONLY on actual TLS/CA verification errors (exit 35/51/60/77) unless insecure=1.
+//   - Records the concise failure reason in MC_LAST_DL_ERR instead of swallowing diagnostics silently.
+const mcFetchFileSh = `MC_LAST_DL_ERR=""
+mc_fetch_file() {
+  local u="$1" out="$2" cto="${3:-8}" mto="${4:-30}" insec="${5:-0}"
+  MC_LAST_DL_ERR=""
+  rm -f "$out" 2>/dev/null || true
+  if command -v curl >/dev/null 2>&1; then
+    local kflag="" rc=0 err=""
+    [ "$insec" = "1" ] && kflag="-k"
+    err=$(curl -4 -fsSL $kflag --connect-timeout "$cto" --speed-limit 8192 --speed-time 6 --max-time "$mto" "$u" -o "$out" 2>&1) || rc=$?
+    if [ "$rc" -eq 0 ] && [ -s "$out" ]; then
+      return 0
+    fi
+    [ "$rc" -eq 0 ] && rc=1
+    case "$rc" in
+      35|51|60|77)
+        if [ "$insec" != "1" ]; then
+          rm -f "$out" 2>/dev/null || true
+          rc=0
+          err=$(curl -4 -kfsSL --connect-timeout "$cto" --speed-limit 8192 --speed-time 6 --max-time "$mto" "$u" -o "$out" 2>&1) || rc=$?
+          if [ "$rc" -eq 0 ] && [ -s "$out" ]; then
+            return 0
+          fi
+          [ "$rc" -eq 0 ] && rc=1
+        fi
+        ;;
+      6|7)
+        rm -f "$out" 2>/dev/null || true
+        rc=0
+        err=$(curl -fsSL $kflag --connect-timeout "$cto" --speed-limit 8192 --speed-time 6 --max-time "$mto" "$u" -o "$out" 2>&1) || rc=$?
+        if [ "$rc" -eq 0 ] && [ -s "$out" ]; then
+          return 0
+        fi
+        [ "$rc" -eq 0 ] && rc=1
+        case "$rc" in
+          35|51|60|77)
+            if [ "$insec" != "1" ]; then
+              rm -f "$out" 2>/dev/null || true
+              rc=0
+              err=$(curl -kfsSL --connect-timeout "$cto" --speed-limit 8192 --speed-time 6 --max-time "$mto" "$u" -o "$out" 2>&1) || rc=$?
+              if [ "$rc" -eq 0 ] && [ -s "$out" ]; then
+                return 0
+              fi
+              [ "$rc" -eq 0 ] && rc=1
+            fi
+            ;;
+        esac
+        ;;
+    esac
+    MC_LAST_DL_ERR=$(printf '%s\n' "$err" | tr '\r\n' ' ' | sed -E 's/[[:space:]]+/ /g' | cut -c1-180)
+    rm -f "$out" 2>/dev/null || true
+    return "$rc"
+  fi
+  if command -v wget >/dev/null 2>&1; then
+    local wrc=0 werr="" wk=""
+    [ "$insec" = "1" ] && wk="--no-check-certificate"
+    if command -v timeout >/dev/null 2>&1; then
+      werr=$(timeout "$mto" wget -4 --tries=1 --timeout="$cto" $wk -O "$out" "$u" 2>&1) || wrc=$?
+      if [ "$wrc" -eq 0 ] && [ -s "$out" ]; then return 0; fi
+      [ "$wrc" -eq 0 ] && wrc=1
+      rm -f "$out" 2>/dev/null || true
+      case "$wrc" in
+        5)
+          if [ "$insec" != "1" ]; then
+            wrc=0
+            werr=$(timeout "$mto" wget -4 --tries=1 --timeout="$cto" --no-check-certificate -O "$out" "$u" 2>&1) || wrc=$?
+            if [ "$wrc" -eq 0 ] && [ -s "$out" ]; then return 0; fi
+            [ "$wrc" -eq 0 ] && wrc=1
+          fi
+          ;;
+        4)
+          wrc=0
+          werr=$(timeout "$mto" wget --tries=1 --timeout="$cto" $wk -O "$out" "$u" 2>&1) || wrc=$?
+          if [ "$wrc" -eq 0 ] && [ -s "$out" ]; then return 0; fi
+          [ "$wrc" -eq 0 ] && wrc=1
+          ;;
+      esac
+    else
+      werr=$(wget --tries=1 --timeout="$cto" $wk -O "$out" "$u" 2>&1) || wrc=$?
+      if [ "$wrc" -eq 0 ] && [ -s "$out" ]; then return 0; fi
+      [ "$wrc" -eq 0 ] && wrc=1
+    fi
+    MC_LAST_DL_ERR=$(printf '%s\n' "$werr" | tail -n 2 | tr '\r\n' ' ' | sed -E 's/[[:space:]]+/ /g' | cut -c1-180)
+    rm -f "$out" 2>/dev/null || true
+    return "$wrc"
+  fi
+  MC_LAST_DL_ERR="neither curl nor wget installed"
+  return 127
+}
+`
+
+func dedupeNonEmpty(items ...string) []string {
+	seen := make(map[string]bool, len(items))
+	out := make([]string, 0, len(items))
+	for _, it := range items {
+		it = strings.TrimSpace(it)
+		if it == "" || seen[it] {
+			continue
+		}
+		seen[it] = true
+		out = append(out, it)
+	}
+	return out
+}
+
+func isMirrorURL(rawURL, irBase string) bool {
+	u := strings.ToLower(strings.TrimSpace(rawURL))
+	if u == "" {
+		return false
+	}
+	if strings.Contains(u, "parspack.net") {
+		return true
+	}
+	if b := strings.ToLower(strings.TrimRight(strings.TrimSpace(irBase), "/")); b != "" && strings.HasPrefix(u, b) {
+		return true
+	}
+	return false
+}
+
+func (h *Handler) httpClientForURL(timeout time.Duration, rawURL, irBase string) *http.Client {
+	proxy := ""
+	if !isMirrorURL(rawURL, irBase) {
+		proxy = h.githubSocksProxy()
+	}
+	return updater.MakeHTTPClient(timeout, proxy)
+}
+
+func isELFForArch(path, arch string) bool {
+	fi, err := os.Stat(path)
+	if err != nil || fi.IsDir() || fi.Size() < 65536 {
+		return false
+	}
+	f, err := os.Open(path)
+	if err != nil {
+		return false
+	}
+	defer f.Close()
+	hdr := make([]byte, 20)
+	if _, err := io.ReadFull(f, hdr); err != nil {
+		return false
+	}
+	if hdr[0] != 0x7f || hdr[1] != 'E' || hdr[2] != 'L' || hdr[3] != 'F' {
+		return false
+	}
+	var eMachine uint16
+	if hdr[5] == 2 {
+		eMachine = binary.BigEndian.Uint16(hdr[18:20])
+	} else {
+		eMachine = binary.LittleEndian.Uint16(hdr[18:20])
+	}
+	switch normalizeLinuxArch(arch) {
+	case "arm64":
+		return eMachine == 183 // EM_AARCH64
+	default:
+		return eMachine == 62 // EM_X86_64
+	}
+}
+
+type stallCheckReader struct {
+	r         io.Reader
+	startedAt time.Time
+	total     int64
+	minBytes  int64
+	grace     time.Duration
+}
+
+func (s *stallCheckReader) Read(p []byte) (int, error) {
+	n, err := s.r.Read(p)
+	s.total += int64(n)
+	if n > 0 && time.Since(s.startedAt) >= s.grace && s.total < s.minBytes {
+		return n, fmt.Errorf("download stalled (%d bytes in %s)", s.total, time.Since(s.startedAt).Round(time.Second))
+	}
+	return n, err
+}
 
 
 func (h *Handler) cacheDir() string {
@@ -193,31 +374,40 @@ func (h *Handler) masterDistBaseURL(token string) string {
 var setupCacheMu sync.Mutex
 
 func (h *Handler) ensureCachedFile(relPath string, urls ...string) error {
-	return h.ensureCachedFileEx(false, relPath, urls...)
+	return h.ensureCachedFileValidated(false, relPath, nil, urls...)
 }
 
 func (h *Handler) ensureCachedFileEx(force bool, relPath string, urls ...string) error {
+	return h.ensureCachedFileValidated(force, relPath, nil, urls...)
+}
+
+func (h *Handler) ensureCachedFileValidated(force bool, relPath string, validate func(string) bool, urls ...string) error {
 	setupCacheMu.Lock()
 	defer setupCacheMu.Unlock()
 	base := h.cacheDir()
 	dest := filepath.Join(base, filepath.FromSlash(relPath))
 	hasStale := false
 	if fi, err := os.Stat(dest); err == nil && !fi.IsDir() && fi.Size() > 16 {
-		if !force && time.Since(fi.ModTime()) < 6*time.Hour {
-			return nil
+		if validate == nil || validate(dest) {
+			if !force && time.Since(fi.ModTime()) < 6*time.Hour {
+				return nil
+			}
+			hasStale = true
 		}
-		hasStale = true
 	}
 	if err := os.MkdirAll(filepath.Dir(dest), 0750); err != nil {
 		return err
 	}
-	client := updater.MakeHTTPClient(45*time.Second, h.githubSocksProxy())
+	st := h.store.GetSettings()
+	irBase := strings.TrimRight(strings.TrimSpace(st.IranMirrorURL), "/")
+	cleanURLs := dedupeNonEmpty(urls...)
 	var lastErr error
-	for _, u := range urls {
-		u = strings.TrimSpace(u)
-		if u == "" {
-			continue
+	for _, u := range cleanURLs {
+		tmo := 60 * time.Second
+		if isMirrorURL(u, irBase) {
+			tmo = 30 * time.Second
 		}
+		client := h.httpClientForURL(tmo, u, irBase)
 		resp, err := client.Get(u)
 		if err != nil {
 			lastErr = err
@@ -234,12 +424,28 @@ func (h *Handler) ensureCachedFileEx(force bool, relPath string, urls ...string)
 			resp.Body.Close()
 			return err
 		}
-		_, copyErr := io.Copy(f, io.LimitReader(resp.Body, 200<<20))
+		sr := &stallCheckReader{
+			r:         io.LimitReader(resp.Body, 200<<20),
+			startedAt: time.Now(),
+			minBytes:  16384,
+			grace:     7 * time.Second,
+		}
+		n, copyErr := io.Copy(f, sr)
 		f.Close()
 		resp.Body.Close()
 		if copyErr != nil {
 			_ = os.Remove(tmp)
 			lastErr = copyErr
+			continue
+		}
+		if n <= 16 {
+			_ = os.Remove(tmp)
+			lastErr = fmt.Errorf("empty response (%d bytes) from %s", n, u)
+			continue
+		}
+		if validate != nil && !validate(tmp) {
+			_ = os.Remove(tmp)
+			lastErr = fmt.Errorf("downloaded file from %s failed integrity check", u)
 			continue
 		}
 		if err := os.Rename(tmp, dest); err != nil {
@@ -697,24 +903,47 @@ func (h *Handler) handleServerRebuildRecover(w http.ResponseWriter, r *http.Requ
 		archBundleFile := bundleFileForArch(srvArch)
 		archBundleGH := bundleGHForArch(srvArch)
 		st := h.store.GetSettings()
-		irBase := strings.TrimRight(st.IranMirrorURL, "/")
+		irBase := strings.TrimRight(strings.TrimSpace(st.IranMirrorURL), "/")
+		archBundleIR := ""
+		if irBase != "" {
+			archBundleIR = irBase + "/" + archBundleFile
+		}
 		dlURL := archBundleGH
-		curlFlags := "-fsSL"
-		if src == "mirror" && irBase != "" {
-			dlURL = irBase + "/" + archBundleFile
+		altURL := archBundleIR
+		priInsec := "0"
+		if src == "mirror" && archBundleIR != "" {
+			dlURL = archBundleIR
+			altURL = archBundleGH
 		} else if src == "master" {
-			curlFlags = "-kfsSL"
-			if err := h.ensureCachedFile("bundle/"+archBundleFile, archBundleGH, irBase+"/"+archBundleFile); err == nil {
+			if err := h.ensureCachedFile("bundle/"+archBundleFile, archBundleGH, archBundleIR); err == nil {
 				dlURL = h.masterDistBaseURL(h.createDistToken()) + "/bundle/" + archBundleFile
+				priInsec = "1"
+				altURL = archBundleGH
 			} else {
 				dlURL = archBundleGH
-				curlFlags = "-fsSL"
+				altURL = archBundleIR
 			}
 		}
-		bundleCmd := mcArchSelfHealSh + fmt.Sprintf(`set -e
+		altBlock := ""
+		if altURL != "" && altURL != dlURL {
+			altBlock = fmt.Sprintf(`if [ "$DL_OK" != "1" ]; then
+  if mc_fetch_file %s "$TMPD/bundle.tar.gz" 8 60 0 && tar -tzf "$TMPD/bundle.tar.gz" >/dev/null 2>&1; then
+    DL_OK=1
+  fi
+fi`, sshclient.ShQuote(altURL))
+		}
+		bundleCmd := mcArchSelfHealSh + mcFetchFileSh + fmt.Sprintf(`set -e
 TMPD=$(mktemp -d)
 trap 'rm -rf "$TMPD"' EXIT
-curl %s %s -o "$TMPD/bundle.tar.gz"
+DL_OK=0
+if mc_fetch_file %s "$TMPD/bundle.tar.gz" 8 60 %s && tar -tzf "$TMPD/bundle.tar.gz" >/dev/null 2>&1; then
+  DL_OK=1
+fi
+%s
+if [ "$DL_OK" != "1" ]; then
+  echo "Bundle download failed: ${MC_LAST_DL_ERR:-download error}" >&2
+  exit 42
+fi
 tar -xzf "$TMPD/bundle.tar.gz" -C "$TMPD"
 for f in "$TMPD/bin/"*; do
   [ -f "$f" ] || continue
@@ -732,7 +961,7 @@ for f in "$TMPD/bin/"*; do
 done
 if [ -x /usr/local/bin/bh ]; then ln -sf /usr/local/bin/bh /usr/local/bin/backhaul 2>/dev/null || true; fi
 chmod +x /usr/local/bin/bh /usr/local/bin/backhaul /usr/local/bin/xray /usr/local/bin/rathole /usr/local/bin/paqet /usr/local/bin/mpulse /usr/local/bin/wattun /usr/local/bin/wattun-wprobe /usr/local/bin/gost /usr/local/bin/realm /usr/local/bin/iperf3 /usr/local/bin/speedtest /usr/local/bin/jq /usr/local/bin/socat 2>/dev/null || true
-%s`, curlFlags, sshclient.ShQuote(dlURL), srvArch, kernelModulesCmd)
+%s`, sshclient.ShQuote(dlURL), priInsec, altBlock, srvArch, kernelModulesCmd)
 		bRes := h.runOnServer(srv, bundleCmd, 90*time.Second)
 		if bRes.Err != nil {
 			logs = append(logs, " Bundle install warning: "+bRes.Err.Error())
@@ -866,9 +1095,12 @@ func (h *Handler) handleServerSetupRun(w http.ResponseWriter, r *http.Request) {
 	srvArch := h.detectServerArch(srv)
 	archBundleFile := bundleFileForArch(srvArch)
 	st := h.store.GetSettings()
-	irBase := strings.TrimRight(st.IranMirrorURL, "/")
+	irBase := strings.TrimRight(strings.TrimSpace(st.IranMirrorURL), "/")
 	bundleGH := bundleGHForArch(srvArch)
-	bundleIR := irBase + "/" + archBundleFile
+	bundleIR := ""
+	if irBase != "" {
+		bundleIR = irBase + "/" + archBundleFile
+	}
 
 	src := strings.ToLower(strings.TrimSpace(req.Source))
 	if src == "" || src == "auto" {
@@ -893,25 +1125,47 @@ func (h *Handler) handleServerSetupRun(w http.ResponseWriter, r *http.Request) {
 		return ""
 	}
 	buildBundleScript := func(isFresh bool, restartTuns bool, primarySrc string, primaryURL string, inlineMasterURL string) string {
-		dlFlags := "-fsSL"
+		priInsec := "0"
 		srcLbl := "GitHub"
 		if primarySrc == "mirror" {
 			srcLbl = "Iran Mirror"
 		} else if primarySrc == "master" {
-			dlFlags = "-kfsSL"
+			priInsec = "1"
 			srcLbl = "Master Cache"
+		}
+		altBlock := ""
+		if primarySrc == "mirror" && bundleGH != "" {
+			altBlock = fmt.Sprintf(`
+if [ "$DL_OK" != "1" ]; then
+  echo " Primary (%s) failed (${MC_LAST_DL_ERR:-error}) — trying GitHub fallback..."
+  rm -f "$TMPD/bundle.tar.gz"
+  if mc_fetch_file %s "$TMPD/bundle.tar.gz" 8 60 0 && tar -tzf "$TMPD/bundle.tar.gz" >/dev/null 2>&1; then
+    DL_OK=1
+    USED_SRC="github"
+  fi
+fi`, srcLbl, sshclient.ShQuote(bundleGH))
+		} else if primarySrc == "github" && bundleIR != "" {
+			altBlock = fmt.Sprintf(`
+if [ "$DL_OK" != "1" ]; then
+  echo " Primary (%s) failed (${MC_LAST_DL_ERR:-error}) — trying Iran Mirror fallback..."
+  rm -f "$TMPD/bundle.tar.gz"
+  if mc_fetch_file %s "$TMPD/bundle.tar.gz" 8 60 0 && tar -tzf "$TMPD/bundle.tar.gz" >/dev/null 2>&1; then
+    DL_OK=1
+    USED_SRC="mirror"
+  fi
+fi`, srcLbl, sshclient.ShQuote(bundleIR))
 		}
 		fallbackBlock := ""
 		if primarySrc != "master" && inlineMasterURL != "" {
 			fallbackBlock = fmt.Sprintf(`
 if [ "$DL_OK" != "1" ]; then
-  echo " Primary (%s) failed or timed out — switching IMMEDIATELY to Master Server Cache..."
+  echo " Remote sources failed (${MC_LAST_DL_ERR:-error}) — switching IMMEDIATELY to Master Server Cache..."
   rm -f "$TMPD/bundle.tar.gz"
-  if curl -kfsSL --connect-timeout 8 --max-time 60 %s -o "$TMPD/bundle.tar.gz" && tar -tzf "$TMPD/bundle.tar.gz" >/dev/null 2>&1; then
+  if mc_fetch_file %s "$TMPD/bundle.tar.gz" 8 60 1 && tar -tzf "$TMPD/bundle.tar.gz" >/dev/null 2>&1; then
     DL_OK=1
     USED_SRC="master"
   fi
-fi`, srcLbl, sshclient.ShQuote(inlineMasterURL))
+fi`, sshclient.ShQuote(inlineMasterURL))
 		}
 		wipeBlock := ""
 		if isFresh {
@@ -938,22 +1192,23 @@ for u in /etc/systemd/system/mcontrol-tun-*.service; do
 done
 echo "Restarted active tunnels: $RESTARTED"`
 		}
-		return mcArchSelfHealSh + fmt.Sprintf(`TMPD=$(mktemp -d)
+		return mcArchSelfHealSh + mcFetchFileSh + fmt.Sprintf(`TMPD=$(mktemp -d)
 trap 'rm -rf "$TMPD"' EXIT
 DL_OK=0
 USED_SRC=%s
 echo "=== Downloading MControl Static Bundle from %s ==="
-if curl %s --connect-timeout 6 --max-time 25 --retry 0 %s -o "$TMPD/bundle.tar.gz" && tar -tzf "$TMPD/bundle.tar.gz" >/dev/null 2>&1; then
+if mc_fetch_file %s "$TMPD/bundle.tar.gz" 8 60 %s && tar -tzf "$TMPD/bundle.tar.gz" >/dev/null 2>&1; then
   DL_OK=1
 fi
 %s
+%s
 if [ "$DL_OK" != "1" ]; then
-  echo "MC_BUNDLE_DL_FAIL" >&2
+  echo "MC_BUNDLE_DL_FAIL: ${MC_LAST_DL_ERR:-download failed}" >&2
   exit 42
 fi
-tar -xzf "$TMPD/bundle.tar.gz" -C "$TMPD" || { echo "MC_BUNDLE_DL_FAIL" >&2; exit 42; }
+tar -xzf "$TMPD/bundle.tar.gz" -C "$TMPD" || { echo "MC_BUNDLE_DL_FAIL: tar extract failed" >&2; exit 42; }
 if [ ! -d "$TMPD/bin" ]; then
-  echo "MC_BUNDLE_DL_FAIL" >&2
+  echo "MC_BUNDLE_DL_FAIL: bin directory missing" >&2
   exit 42
 fi
 %s
@@ -1003,7 +1258,7 @@ sysctl -w net.ipv6.bindv6only=0 >/dev/null 2>&1 || true
 %s
 echo "=== Install Summary (source=$USED_SRC): OK=$OK_CNT [$OK_LIST] | Failed=$FAIL_CNT [$FAIL_LIST] ==="
 [ "$OK_CNT" -gt 0 ] || { echo "No binaries could be installed" >&2; exit 1; }
-`, sshclient.ShQuote(primarySrc), srcLbl, dlFlags, sshclient.ShQuote(primaryURL), fallbackBlock, wipeBlock, kernelModulesCmd, restartBlock)
+`, sshclient.ShQuote(primarySrc), srcLbl, sshclient.ShQuote(primaryURL), priInsec, altBlock, fallbackBlock, wipeBlock, kernelModulesCmd, restartBlock)
 	}
 
 	var cmd string
@@ -1073,29 +1328,59 @@ fi`
 		if eng == "iperf3" || eng == "jq" || eng == "socat" || eng == "curl" || eng == "unzip" {
 			fallbackCmd = fmt.Sprintf(` || (command -v apt-get >/dev/null 2>&1 && DEBIAN_FRONTEND=noninteractive apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq %s) || (command -v dnf >/dev/null 2>&1 && dnf install -y -q %s)`, eng, eng)
 		} else if eng == "mpulse" {
-			mpBase := "https://c107328.parspack.net/c107328/MControl/mpulse"
+			mpBase := defaultMPulseMirrorBase
 			if irBase != "" {
 				mpBase = irBase + "/mpulse"
 			}
-			mpIR := mpBase + "/mpulse-linux-" + srvArch
-			fallbackCmd = fmt.Sprintf(` || (MP_T=$(mktemp); trap 'rm -f "$MP_T"' EXIT; curl -fsSL --connect-timeout 8 --max-time 45 -H 'Cache-Control: no-cache' %s -o "$MP_T" && mc_elf_arch_ok "$MP_T" && install -m 755 "$MP_T" /usr/local/bin/mpulse.mcnew && mv -f /usr/local/bin/mpulse.mcnew /usr/local/bin/mpulse)`, sshclient.ShQuote(mpIR))
+			ts := strconv.FormatInt(time.Now().Unix(), 10)
+			mpIR := mpBase + "/mpulse-linux-" + srvArch + "?t=" + ts
+			mpDef := defaultMPulseMirrorBase + "/mpulse-linux-" + srvArch + "?t=" + ts
+			mpGH := "https://github.com/htzserv/MControl/releases/download/bundle-latest/mpulse-linux-" + srvArch
+			var fbList []string
+			if srv.Role == "iran" || strings.EqualFold(strings.TrimSpace(srv.CountryCode), "IR") {
+				fbList = dedupeNonEmpty(mpIR, mpDef, mpGH)
+			} else {
+				fbList = dedupeNonEmpty(mpGH, mpIR, mpDef)
+			}
+			qList := make([]string, 0, len(fbList))
+			for _, u := range fbList {
+				qList = append(qList, sshclient.ShQuote(u))
+			}
+			fallbackCmd = fmt.Sprintf(` || (MP_T=$(mktemp); trap 'rm -f "$MP_T"' EXIT; MP_FB_OK=0; for _fu in %s; do if mc_fetch_file "$_fu" "$MP_T" 8 25 0 && mc_elf_arch_ok "$MP_T"; then install -m 755 "$MP_T" /usr/local/bin/mpulse.mcnew && mv -f /usr/local/bin/mpulse.mcnew /usr/local/bin/mpulse && MP_FB_OK=1 && break; fi; done; [ "$MP_FB_OK" = "1" ])`, strings.Join(qList, " "))
 		} else if eng == "wattun" {
 			wtGH := "https://github.com/JohnWatsoon/WatTunnel/releases/latest/download/wattun-linux-" + srvArch
-			wtIR := wtGH
+			wtIR := ""
 			if irBase != "" {
 				wtIR = irBase + "/wattun-linux-" + srvArch
 			}
-			fallbackCmd = fmt.Sprintf(` || (WT_T=$(mktemp); trap 'rm -f "$WT_T"' EXIT; (curl -fsSL --connect-timeout 8 --max-time 45 %s -o "$WT_T" || curl -fsSL --connect-timeout 8 --max-time 45 %s -o "$WT_T") && mc_elf_arch_ok "$WT_T" && install -m 755 "$WT_T" /usr/local/bin/wattun.mcnew && mv -f /usr/local/bin/wattun.mcnew /usr/local/bin/wattun)`, sshclient.ShQuote(wtIR), sshclient.ShQuote(wtGH))
+			var wtList []string
+			if srv.Role == "iran" || strings.EqualFold(strings.TrimSpace(srv.CountryCode), "IR") {
+				wtList = dedupeNonEmpty(wtIR, wtGH)
+			} else {
+				wtList = dedupeNonEmpty(wtGH, wtIR)
+			}
+			qList := make([]string, 0, len(wtList))
+			for _, u := range wtList {
+				qList = append(qList, sshclient.ShQuote(u))
+			}
+			fallbackCmd = fmt.Sprintf(` || (WT_T=$(mktemp); trap 'rm -f "$WT_T"' EXIT; WT_FB_OK=0; for _fu in %s; do if mc_fetch_file "$_fu" "$WT_T" 8 25 0 && mc_elf_arch_ok "$WT_T"; then install -m 755 "$WT_T" /usr/local/bin/wattun.mcnew && mv -f /usr/local/bin/wattun.mcnew /usr/local/bin/wattun && WT_FB_OK=1 && break; fi; done; [ "$WT_FB_OK" = "1" ])`, strings.Join(qList, " "))
 		}
 		if req.Source == "master" {
-			rel := "engines/" + eng
-			if srvArch == "amd64" {
-				if _, err := os.Stat(filepath.Join(h.cacheDir(), filepath.FromSlash(rel))); err == nil {
-					dlURL := h.masterDistBaseURL(h.createDistToken()) + "/" + rel
-					cmd = mcArchSelfHealSh + fmt.Sprintf(`TMPF=$(mktemp); trap 'rm -f "$TMPF"' EXIT; curl -kfsSL --connect-timeout 8 --max-time 45 %[1]s -o "$TMPF" && mc_elf_arch_ok "$TMPF" && install -m 755 "$TMPF" /usr/local/bin/%[2]s && echo "%[2]s installed from Master Cache."`, sshclient.ShQuote(dlURL), eng)
-					if eng == "bh" {
-						cmd += ` && ln -sf /usr/local/bin/bh /usr/local/bin/backhaul`
-					}
+			relArch := "engines/" + eng + "-" + srvArch
+			relLegacy := "engines/" + eng
+			chosenRel := ""
+			if fi, serr := os.Stat(filepath.Join(h.cacheDir(), filepath.FromSlash(relArch))); serr == nil && !fi.IsDir() && fi.Size() > 16 {
+				chosenRel = relArch
+			} else if srvArch == "amd64" {
+				if fi, serr := os.Stat(filepath.Join(h.cacheDir(), filepath.FromSlash(relLegacy))); serr == nil && !fi.IsDir() && fi.Size() > 16 {
+					chosenRel = relLegacy
+				}
+			}
+			if chosenRel != "" {
+				dlURL := h.masterDistBaseURL(h.createDistToken()) + "/" + chosenRel
+				cmd = mcArchSelfHealSh + mcFetchFileSh + fmt.Sprintf(`TMPF=$(mktemp); trap 'rm -f "$TMPF"' EXIT; mc_fetch_file %[1]s "$TMPF" 8 45 1 && mc_elf_arch_ok "$TMPF" && install -m 755 "$TMPF" /usr/local/bin/%[2]s && echo "%[2]s installed from Master Cache."`, sshclient.ShQuote(dlURL), eng)
+				if eng == "bh" {
+					cmd += ` && ln -sf /usr/local/bin/bh /usr/local/bin/backhaul`
 				}
 			}
 			if cmd == "" {
@@ -1104,7 +1389,7 @@ fi`
 					return
 				}
 				dlURL := h.masterDistBaseURL(h.createDistToken()) + "/bundle/" + archBundleFile
-				cmd = mcArchSelfHealSh + fmt.Sprintf(`TMPD=$(mktemp -d); trap 'rm -rf "$TMPD"' EXIT; curl -kfsSL --connect-timeout 8 --max-time 60 %s -o "$TMPD/b.tar.gz" && tar -xzf "$TMPD/b.tar.gz" -C "$TMPD" && ( [ -s "$TMPD/bin/%s" ] && mc_elf_arch_ok "$TMPD/bin/%s" && { rm -f /usr/local/bin/%s 2>/dev/null || true; install -m 755 "$TMPD/bin/%s" /usr/local/bin/%s; } )%s && { [ "%s" = "bh" ] && ln -sf /usr/local/bin/bh /usr/local/bin/backhaul || true; echo "%s updated cleanly (%s)."; }`, sshclient.ShQuote(dlURL), eng, eng, eng, eng, eng, fallbackCmd, eng, eng, srvArch)
+				cmd = mcArchSelfHealSh + mcFetchFileSh + fmt.Sprintf(`TMPD=$(mktemp -d); trap 'rm -rf "$TMPD"' EXIT; mc_fetch_file %s "$TMPD/b.tar.gz" 8 60 1 && tar -xzf "$TMPD/b.tar.gz" -C "$TMPD" && ( [ -s "$TMPD/bin/%s" ] && mc_elf_arch_ok "$TMPD/bin/%s" && { rm -f /usr/local/bin/%s 2>/dev/null || true; install -m 755 "$TMPD/bin/%s" /usr/local/bin/%s; } )%s && { [ "%s" = "bh" ] && ln -sf /usr/local/bin/bh /usr/local/bin/backhaul || true; echo "%s updated cleanly (%s)."; }`, sshclient.ShQuote(dlURL), eng, eng, eng, eng, eng, fallbackCmd, eng, eng, srvArch)
 			}
 		} else if eng == "mpulse" {
 			mpBase := defaultMPulseMirrorBase
@@ -1115,58 +1400,71 @@ fi`
 			mpLiveURL := mpBase + "/mpulse-linux-" + srvArch + "?t=" + ts
 			mpDefURL := defaultMPulseMirrorBase + "/mpulse-linux-" + srvArch + "?t=" + ts
 			mpGHURL := "https://github.com/htzserv/MControl/releases/download/bundle-latest/mpulse-linux-" + srvArch
-			dlURL := bundleGH
-			if req.Source == "mirror" && bundleIR != "" {
-				dlURL = bundleIR
-			}
 			canAutoMasterFallback = true
-			// On Foreign servers, try GitHub standalone & ParsPack (with curl + wget fallback) before bundle tarball!
-			firstU, secondU, thirdU := mpLiveURL, mpGHURL, mpDefURL
-			if req.Source == "github" || (req.Source != "mirror" && srv.Role != "iran") {
-				firstU, secondU, thirdU = mpGHURL, mpLiveURL, mpDefURL
+
+			var mpURLs, bundleURLs []string
+			if req.Source == "mirror" {
+				mpURLs = dedupeNonEmpty(mpLiveURL, mpDefURL, mpGHURL)
+				bundleURLs = dedupeNonEmpty(bundleIR, bundleGH)
+			} else {
+				mpURLs = dedupeNonEmpty(mpGHURL, mpLiveURL, mpDefURL)
+				bundleURLs = dedupeNonEmpty(bundleGH, bundleIR)
 			}
-			cmd = mcArchSelfHealSh + fmt.Sprintf(`TMPD=$(mktemp -d); trap 'rm -rf "$TMPD"' EXIT
+			qMP := make([]string, 0, len(mpURLs))
+			for _, u := range mpURLs {
+				qMP = append(qMP, sshclient.ShQuote(u))
+			}
+			qBundles := make([]string, 0, len(bundleURLs))
+			for _, u := range bundleURLs {
+				qBundles = append(qBundles, sshclient.ShQuote(u))
+			}
+			cmd = mcArchSelfHealSh + mcFetchFileSh + fmt.Sprintf(`TMPD=$(mktemp -d); trap 'rm -rf "$TMPD"' EXIT
 MP_OK=0
-_mp_fetch() {
-  local u="$1" out="$2"
-  rm -f "$out" 2>/dev/null || true
-  if command -v curl >/dev/null 2>&1; then
-    curl -fsSL --connect-timeout 8 --max-time 45 -H 'Cache-Control: no-cache' "$u" -o "$out" 2>/dev/null && return 0
-    curl -kfsSL --connect-timeout 8 --max-time 45 -H 'Cache-Control: no-cache' "$u" -o "$out" 2>/dev/null && return 0
-  fi
-  if command -v wget >/dev/null 2>&1; then
-    wget -q --tries=1 --timeout=12 --no-check-certificate -O "$out" "$u" 2>/dev/null && return 0
-  fi
-  return 1
-}
-for _u in %s %s %s; do
-  if _mp_fetch "$_u" "$TMPD/mpulse" && mc_elf_arch_ok "$TMPD/mpulse"; then
+for _u in %s; do
+  if mc_fetch_file "$_u" "$TMPD/mpulse" 8 25 0 && mc_elf_arch_ok "$TMPD/mpulse"; then
     install -m 755 "$TMPD/mpulse" /usr/local/bin/mpulse.mcnew && mv -f /usr/local/bin/mpulse.mcnew /usr/local/bin/mpulse && MP_OK=1 && break
   fi
 done
 if [ "$MP_OK" != "1" ]; then
-  if _mp_fetch %s "$TMPD/b.tar.gz" && tar -xzf "$TMPD/b.tar.gz" -C "$TMPD" 2>/dev/null && [ -s "$TMPD/bin/mpulse" ] && mc_elf_arch_ok "$TMPD/bin/mpulse"; then
-    install -m 755 "$TMPD/bin/mpulse" /usr/local/bin/mpulse.mcnew && mv -f /usr/local/bin/mpulse.mcnew /usr/local/bin/mpulse && MP_OK=1
-  fi
+  for _bu in %s; do
+    if mc_fetch_file "$_bu" "$TMPD/b.tar.gz" 8 60 0 && tar -xzf "$TMPD/b.tar.gz" -C "$TMPD" 2>/dev/null && [ -s "$TMPD/bin/mpulse" ] && mc_elf_arch_ok "$TMPD/bin/mpulse"; then
+      install -m 755 "$TMPD/bin/mpulse" /usr/local/bin/mpulse.mcnew && mv -f /usr/local/bin/mpulse.mcnew /usr/local/bin/mpulse && MP_OK=1 && break
+    fi
+  done
 fi
 if [ "$MP_OK" != "1" ]; then
-  echo "MPulse download failed on arch=$(uname -m) (tried GitHub + Iran Mirror + Bundle)" >&2
+  echo "MPulse download failed on arch=$(uname -m): ${MC_LAST_DL_ERR:-tried GitHub + Iran Mirror + Bundle}" >&2
   exit 1
 fi
 /usr/local/bin/mpulse --version 2>&1 || true
-echo "mpulse updated cleanly (%s)."`, sshclient.ShQuote(firstU), sshclient.ShQuote(secondU), sshclient.ShQuote(thirdU), sshclient.ShQuote(dlURL), srvArch)
+echo "mpulse updated cleanly (%s)."`, strings.Join(qMP, " "), strings.Join(qBundles, " "), srvArch)
 		} else {
-			dlURL := bundleGH
+			var bundleURLs []string
 			if req.Source == "mirror" {
-				dlURL = bundleIR
+				bundleURLs = dedupeNonEmpty(bundleIR, bundleGH)
+			} else {
+				bundleURLs = dedupeNonEmpty(bundleGH, bundleIR)
+			}
+			qBundles := make([]string, 0, len(bundleURLs))
+			for _, u := range bundleURLs {
+				qBundles = append(qBundles, sshclient.ShQuote(u))
 			}
 			inlineMaster := getReadyMasterURL()
 			canAutoMasterFallback = true
+			masterFb := ""
 			if inlineMaster != "" {
-				cmd = mcArchSelfHealSh + fmt.Sprintf(`TMPD=$(mktemp -d); trap 'rm -rf "$TMPD"' EXIT; if ! (curl -fsSL --connect-timeout 6 --max-time 25 %s -o "$TMPD/b.tar.gz" && tar -tzf "$TMPD/b.tar.gz" >/dev/null 2>&1); then echo " Falling back to Master Cache..."; curl -kfsSL --connect-timeout 8 --max-time 60 %s -o "$TMPD/b.tar.gz"; fi; tar -xzf "$TMPD/b.tar.gz" -C "$TMPD" && ( [ -s "$TMPD/bin/%s" ] && mc_elf_arch_ok "$TMPD/bin/%s" && { rm -f /usr/local/bin/%s 2>/dev/null || true; install -m 755 "$TMPD/bin/%s" /usr/local/bin/%s; } )%s && { [ "%s" = "bh" ] && ln -sf /usr/local/bin/bh /usr/local/bin/backhaul || true; echo "%s updated cleanly (%s)."; }`, sshclient.ShQuote(dlURL), sshclient.ShQuote(inlineMaster), eng, eng, eng, eng, eng, fallbackCmd, eng, eng, srvArch)
-			} else {
-				cmd = mcArchSelfHealSh + fmt.Sprintf(`TMPD=$(mktemp -d); trap 'rm -rf "$TMPD"' EXIT; curl -fsSL --connect-timeout 6 --max-time 25 %s -o "$TMPD/b.tar.gz" && tar -xzf "$TMPD/b.tar.gz" -C "$TMPD" && ( [ -s "$TMPD/bin/%s" ] && mc_elf_arch_ok "$TMPD/bin/%s" && { rm -f /usr/local/bin/%s 2>/dev/null || true; install -m 755 "$TMPD/bin/%s" /usr/local/bin/%s; } )%s && { [ "%s" = "bh" ] && ln -sf /usr/local/bin/bh /usr/local/bin/backhaul || true; echo "%s updated cleanly (%s)."; }`, sshclient.ShQuote(dlURL), eng, eng, eng, eng, eng, fallbackCmd, eng, eng, srvArch)
+				masterFb = fmt.Sprintf(`if [ "$B_OK" != "1" ]; then echo " Falling back to Master Cache..."; mc_fetch_file %s "$TMPD/b.tar.gz" 8 60 1 && tar -tzf "$TMPD/b.tar.gz" >/dev/null 2>&1 && B_OK=1; fi`, sshclient.ShQuote(inlineMaster))
 			}
+			cmd = mcArchSelfHealSh + mcFetchFileSh + fmt.Sprintf(`TMPD=$(mktemp -d); trap 'rm -rf "$TMPD"' EXIT
+B_OK=0
+for _bu in %s; do
+  if mc_fetch_file "$_bu" "$TMPD/b.tar.gz" 8 60 0 && tar -tzf "$TMPD/b.tar.gz" >/dev/null 2>&1; then
+    B_OK=1
+    break
+  fi
+done
+%s
+[ "$B_OK" = "1" ] && tar -xzf "$TMPD/b.tar.gz" -C "$TMPD" && ( [ -s "$TMPD/bin/%s" ] && mc_elf_arch_ok "$TMPD/bin/%s" && { rm -f /usr/local/bin/%s 2>/dev/null || true; install -m 755 "$TMPD/bin/%s" /usr/local/bin/%s; } )%s && { [ "%s" = "bh" ] && ln -sf /usr/local/bin/bh /usr/local/bin/backhaul || true; echo "%s updated cleanly (%s)."; }`, strings.Join(qBundles, " "), masterFb, eng, eng, eng, eng, eng, fallbackCmd, eng, eng, srvArch)
 		}
 	case "uninstall_engine":
 		eng := strings.TrimSpace(req.Engine)
@@ -1427,7 +1725,7 @@ echo " Peer Agent uninstall queued (server switched to SSH mode)."
 				if eng == "backhaul" {
 					eng = "bh"
 				}
-				fbCmd = mcArchSelfHealSh + fmt.Sprintf(`TMPD=$(mktemp -d); trap 'rm -rf "$TMPD"' EXIT; curl -kfsSL --connect-timeout 8 --max-time 60 %s -o "$TMPD/b.tar.gz" && tar -xzf "$TMPD/b.tar.gz" -C "$TMPD" && [ -s "$TMPD/bin/%s" ] && mc_elf_arch_ok "$TMPD/bin/%s" && { rm -f /usr/local/bin/%s 2>/dev/null || true; install -m 755 "$TMPD/bin/%s" /usr/local/bin/%s; [ "%s" = "bh" ] && ln -sf /usr/local/bin/bh /usr/local/bin/backhaul || true; echo "%s installed from Master Cache."; }`, sshclient.ShQuote(masterURL), eng, eng, eng, eng, eng, eng, eng)
+				fbCmd = mcArchSelfHealSh + mcFetchFileSh + fmt.Sprintf(`TMPD=$(mktemp -d); trap 'rm -rf "$TMPD"' EXIT; mc_fetch_file %s "$TMPD/b.tar.gz" 8 60 1 && tar -xzf "$TMPD/b.tar.gz" -C "$TMPD" && [ -s "$TMPD/bin/%s" ] && mc_elf_arch_ok "$TMPD/bin/%s" && { rm -f /usr/local/bin/%s 2>/dev/null || true; install -m 755 "$TMPD/bin/%s" /usr/local/bin/%s; [ "%s" = "bh" ] && ln -sf /usr/local/bin/bh /usr/local/bin/backhaul || true; echo "%s installed from Master Cache."; }`, sshclient.ShQuote(masterURL), eng, eng, eng, eng, eng, eng, eng)
 			}
 			if fbCmd != "" {
 				fbRes := h.runOnServer(srv, fbCmd, 120*time.Second)
@@ -1571,63 +1869,84 @@ func (h *Handler) handleCacheDelete(w http.ResponseWriter, r *http.Request) {
 
 
 const defaultManifestGH = "https://github.com/htzserv/MControl/releases/download/bundle-latest/bundle-manifest.json"
+const defaultMPulseVerGH = "https://github.com/htzserv/MControl/releases/download/bundle-latest/mpulse-version.txt"
 const defaultMPulseMirrorBase = "https://c107328.parspack.net/c107328/MControl/mpulse"
 
-// fetchLiveMPulseVersion reads the live MPulse VERSION directly from ParsPack S3 mirror
-// so MControl immediately detects new MPulse releases (e.g. 1.5.0) even before bundle-latest rebuilds.
-func fetchLiveMPulseVersion(client *http.Client, irBase string) string {
-	var urls []string
+// fetchLiveMPulseVersion reads the live MPulse version from BOTH GitHub bundle-latest
+// (via Outbound proxy if enabled) and ParsPack S3 mirror (always direct) in parallel,
+// returning the highest valid semver without blocking Foreign Masters on slow mirrors.
+func (h *Handler) fetchLiveMPulseVersion(irBase string) string {
+	irVerURL := ""
 	if b := strings.TrimRight(strings.TrimSpace(irBase), "/"); b != "" {
-		urls = append(urls, b+"/mpulse/VERSION")
+		irVerURL = b + "/mpulse/VERSION"
 	}
-	defU := defaultMPulseMirrorBase + "/VERSION"
-	if len(urls) == 0 || urls[0] != defU {
-		urls = append(urls, defU)
-	}
+	urls := dedupeNonEmpty(defaultMPulseVerGH, irVerURL, defaultMPulseMirrorBase+"/VERSION")
 	ts := strconv.FormatInt(time.Now().Unix(), 10)
+	var mu sync.Mutex
+	best := ""
+	var wg sync.WaitGroup
 	for _, u := range urls {
-		req, err := http.NewRequest("GET", u+"?t="+ts, nil)
-		if err != nil {
-			continue
-		}
-		req.Header.Set("Cache-Control", "no-cache, no-store, max-age=0")
-		req.Header.Set("Pragma", "no-cache")
-		resp, err := client.Do(req)
-		if err != nil {
-			continue
-		}
-		b, rerr := io.ReadAll(io.LimitReader(resp.Body, 128))
-		resp.Body.Close()
-		if resp.StatusCode == http.StatusOK && rerr == nil {
-			v := strings.TrimSpace(string(b))
-			v = strings.TrimPrefix(strings.ToLower(v), "v")
-			if len(v) >= 3 && len(v) <= 24 && v[0] >= '0' && v[0] <= '9' && strings.Contains(v, ".") {
-				return v
+		wg.Add(1)
+		go func(rawURL string) {
+			defer wg.Done()
+			reqURL := rawURL
+			if isMirrorURL(rawURL, irBase) {
+				reqURL = rawURL + "?t=" + ts
 			}
-		}
+			req, err := http.NewRequest("GET", reqURL, nil)
+			if err != nil {
+				return
+			}
+			req.Header.Set("Cache-Control", "no-cache, no-store, max-age=0")
+			req.Header.Set("Pragma", "no-cache")
+			client := h.httpClientForURL(6*time.Second, rawURL, irBase)
+			resp, err := client.Do(req)
+			if err != nil {
+				return
+			}
+			b, rerr := io.ReadAll(io.LimitReader(resp.Body, 128))
+			resp.Body.Close()
+			if resp.StatusCode == http.StatusOK && rerr == nil {
+				v := strings.TrimSpace(string(b))
+				v = strings.TrimPrefix(strings.ToLower(v), "v")
+				if len(v) >= 3 && len(v) <= 24 && v[0] >= '0' && v[0] <= '9' && strings.Contains(v, ".") {
+					mu.Lock()
+					if best == "" || version.Compare(v, best) > 0 {
+						best = v
+					}
+					mu.Unlock()
+				}
+			}
+		}(u)
 	}
-	return ""
+	wg.Wait()
+	return best
 }
 
 // handleBundleManifest returns the auto-synced upstream versions (Backhaul, Xray, Rathole, Paqet, Realm, jq)
 // published in bundle-manifest.json on GitHub / Iran Mirror.
 func (h *Handler) handleBundleManifest(w http.ResponseWriter, r *http.Request) {
 	st := h.store.GetSettings()
-	irBase := strings.TrimRight(st.IranMirrorURL, "/")
-	urls := []string{defaultManifestGH}
+	irBase := strings.TrimRight(strings.TrimSpace(st.IranMirrorURL), "/")
+	irManifest := ""
 	if irBase != "" {
-		urls = append(urls, irBase+"/bundle-manifest.json")
+		irManifest = irBase + "/bundle-manifest.json"
 	}
-	client := updater.MakeHTTPClient(12*time.Second, h.githubSocksProxy())
+	urls := dedupeNonEmpty(defaultManifestGH, irManifest)
 	var manifest map[string]any
 	var src string
 	for _, u := range urls {
-		reqM, rerr := http.NewRequest("GET", u+"?t="+strconv.FormatInt(time.Now().Unix(), 10), nil)
+		reqURL := u
+		if isMirrorURL(u, irBase) {
+			reqURL = u + "?t=" + strconv.FormatInt(time.Now().Unix(), 10)
+		}
+		reqM, rerr := http.NewRequest("GET", reqURL, nil)
 		if rerr != nil {
 			continue
 		}
 		reqM.Header.Set("Cache-Control", "no-cache, no-store, max-age=0")
 		reqM.Header.Set("Pragma", "no-cache")
+		client := h.httpClientForURL(10*time.Second, u, irBase)
 		resp, err := client.Do(reqM)
 		if err != nil {
 			continue
@@ -1643,7 +1962,7 @@ func (h *Handler) handleBundleManifest(w http.ResponseWriter, r *http.Request) {
 		}
 		resp.Body.Close()
 	}
-	liveMPVer := fetchLiveMPulseVersion(client, irBase)
+	liveMPVer := h.fetchLiveMPulseVersion(irBase)
 	if manifest == nil {
 		vers := map[string]string{}
 		if liveMPVer != "" {
@@ -1764,20 +2083,25 @@ func (h *Handler) fetchManifestVersionsCached(force bool) map[string]string {
 	manifestCacheMu.Unlock()
 
 	st := h.store.GetSettings()
-	irBase := strings.TrimRight(st.IranMirrorURL, "/")
-	urls := []string{defaultManifestGH}
+	irBase := strings.TrimRight(strings.TrimSpace(st.IranMirrorURL), "/")
+	irManifest := ""
 	if irBase != "" {
-		urls = append(urls, irBase+"/bundle-manifest.json")
+		irManifest = irBase + "/bundle-manifest.json"
 	}
-	client := updater.MakeHTTPClient(10*time.Second, h.githubSocksProxy())
+	urls := dedupeNonEmpty(defaultManifestGH, irManifest)
 	out := map[string]string{}
 	for _, u := range urls {
-		reqM, rerr := http.NewRequest("GET", u+"?t="+strconv.FormatInt(time.Now().Unix(), 10), nil)
+		reqURL := u
+		if isMirrorURL(u, irBase) {
+			reqURL = u + "?t=" + strconv.FormatInt(time.Now().Unix(), 10)
+		}
+		reqM, rerr := http.NewRequest("GET", reqURL, nil)
 		if rerr != nil {
 			continue
 		}
 		reqM.Header.Set("Cache-Control", "no-cache, no-store, max-age=0")
 		reqM.Header.Set("Pragma", "no-cache")
+		client := h.httpClientForURL(10*time.Second, u, irBase)
 		resp, err := client.Do(reqM)
 		if err != nil {
 			continue
@@ -1794,7 +2118,7 @@ func (h *Handler) fetchManifestVersionsCached(force bool) map[string]string {
 			break
 		}
 	}
-	if liveMP := fetchLiveMPulseVersion(client, irBase); liveMP != "" {
+	if liveMP := h.fetchLiveMPulseVersion(irBase); liveMP != "" {
 		out["mpulse"] = liveMP
 	}
 	if len(out) > 0 {
@@ -2399,9 +2723,12 @@ func (h *Handler) executeServerLiveSetupJob(srv *db.Server, job *ServerLiveSetup
 	srvArch := h.detectServerArch(srv)
 	archBundleFile := bundleFileForArch(srvArch)
 	st := h.store.GetSettings()
-	irBase := strings.TrimRight(st.IranMirrorURL, "/")
+	irBase := strings.TrimRight(strings.TrimSpace(st.IranMirrorURL), "/")
 	bundleGH := bundleGHForArch(srvArch)
-	bundleIR := irBase + "/" + archBundleFile
+	bundleIR := ""
+	if irBase != "" {
+		bundleIR = irBase + "/" + archBundleFile
+	}
 
 	src := reqSource
 	if src == "" || src == "auto" {
@@ -2425,13 +2752,13 @@ func (h *Handler) executeServerLiveSetupJob(srv *db.Server, job *ServerLiveSetup
 	// Step 1: Download & extract bundle to stageDir on remote server with fast Master Cache fallback
 	dlURL := bundleGH
 	srcEn, srcFa := "GitHub", "گیت‌هاب"
-	dlFlags := "-fsSL"
+	priInsec := "0"
 	if src == "mirror" {
 		dlURL = bundleIR
 		srcEn, srcFa = "Iran Mirror", "میرور ایران"
 	} else if src == "master" {
 		srcEn, srcFa = "Master Cache", "کش سرور مستر"
-		dlFlags = "-kfsSL"
+		priInsec = "1"
 		updateJob(func(j *ServerLiveSetupJob) {
 			j.Percent = 8
 			j.Stage = "Caching bundle on Master Server..."
@@ -2471,7 +2798,7 @@ func (h *Handler) executeServerLiveSetupJob(srv *db.Server, job *ServerLiveSetup
 		inlineFb = fmt.Sprintf(`
 if [ "$DL_OK" != "1" ]; then
   rm -f "%s/bundle.tar.gz"
-  if curl -kfsSL --connect-timeout 8 --max-time 60 %s -o "%s/bundle.tar.gz" && tar -tzf "%s/bundle.tar.gz" >/dev/null 2>&1; then
+  if mc_fetch_file %s "%s/bundle.tar.gz" 8 60 1 && tar -tzf "%s/bundle.tar.gz" >/dev/null 2>&1; then
     DL_OK=1
     USED_SRC="master"
   fi
@@ -2484,40 +2811,40 @@ fi`, stageDir, sshclient.ShQuote(inlineMaster), stageDir, stageDir)
 		altFb = fmt.Sprintf(`
 if [ "$DL_OK" != "1" ]; then
   rm -f "%s/bundle.tar.gz"
-  if curl -fsSL --connect-timeout 7 --max-time 35 %s -o "%s/bundle.tar.gz" && tar -tzf "%s/bundle.tar.gz" >/dev/null 2>&1; then
+  if mc_fetch_file %s "%s/bundle.tar.gz" 8 60 0 && tar -tzf "%s/bundle.tar.gz" >/dev/null 2>&1; then
     DL_OK=1
     USED_SRC="github"
   fi
 fi`, stageDir, sshclient.ShQuote(bundleGH), stageDir, stageDir)
-	} else if src == "github" && irBase != "" {
+	} else if src == "github" && bundleIR != "" {
 		altFb = fmt.Sprintf(`
 if [ "$DL_OK" != "1" ]; then
   rm -f "%s/bundle.tar.gz"
-  if curl -fsSL --connect-timeout 7 --max-time 35 %s -o "%s/bundle.tar.gz" && tar -tzf "%s/bundle.tar.gz" >/dev/null 2>&1; then
+  if mc_fetch_file %s "%s/bundle.tar.gz" 8 60 0 && tar -tzf "%s/bundle.tar.gz" >/dev/null 2>&1; then
     DL_OK=1
     USED_SRC="mirror"
   fi
 fi`, stageDir, sshclient.ShQuote(bundleIR), stageDir, stageDir)
 	}
 
-	dlCmd := mcArchSelfHealSh + fmt.Sprintf(`rm -rf %[1]s && mkdir -p %[1]s
+	dlCmd := mcArchSelfHealSh + mcFetchFileSh + fmt.Sprintf(`rm -rf %[1]s && mkdir -p %[1]s
 DL_OK=0
 USED_SRC=%[2]s
-if curl %[3]s --connect-timeout 6 --max-time 30 --retry 1 %[4]s -o "%[1]s/bundle.tar.gz" && tar -tzf "%[1]s/bundle.tar.gz" >/dev/null 2>&1; then
+if mc_fetch_file %[4]s "%[1]s/bundle.tar.gz" 8 60 %[3]s && tar -tzf "%[1]s/bundle.tar.gz" >/dev/null 2>&1; then
   DL_OK=1
 fi
 %[6]s
 %[5]s
 if [ "$DL_OK" != "1" ]; then
-  echo "MC_DL_FAIL" >&2
+  echo "MC_DL_FAIL: ${MC_LAST_DL_ERR:-download failed}" >&2
   exit 42
 fi
 tar -xzf "%[1]s/bundle.tar.gz" -C "%[1]s" || exit 42
 [ -d "%[1]s/bin" ] || exit 42
 echo "USED_SRC=$USED_SRC"
-`, stageDir, sshclient.ShQuote(src), dlFlags, sshclient.ShQuote(dlURL), inlineFb, altFb)
+`, stageDir, sshclient.ShQuote(src), priInsec, sshclient.ShQuote(dlURL), inlineFb, altFb)
 
-	dlRes := h.runOnServer(srv, dlCmd, 110*time.Second)
+	dlRes := h.runOnServer(srv, dlCmd, 150*time.Second)
 	usedSrc := src
 	if strings.Contains(dlRes.Output, "USED_SRC=master") {
 		usedSrc = "master"
@@ -2536,8 +2863,8 @@ echo "USED_SRC=$USED_SRC"
 		})
 		if cerr := h.ensureCachedFileEx(action == "fresh", "bundle/"+archBundleFile, bundleGH, bundleIR); cerr == nil {
 			masterURL := h.masterDistBaseURL(h.createDistToken()) + "/bundle/" + archBundleFile
-			fbCmd := mcArchSelfHealSh + fmt.Sprintf(`rm -rf %[1]s && mkdir -p %[1]s
-curl -kfsSL --connect-timeout 8 --max-time 60 %[2]s -o "%[1]s/bundle.tar.gz" && tar -tzf "%[1]s/bundle.tar.gz" >/dev/null 2>&1 && tar -xzf "%[1]s/bundle.tar.gz" -C "%[1]s" && [ -d "%[1]s/bin" ] && echo "USED_SRC=master"
+			fbCmd := mcArchSelfHealSh + mcFetchFileSh + fmt.Sprintf(`rm -rf %[1]s && mkdir -p %[1]s
+mc_fetch_file %[2]s "%[1]s/bundle.tar.gz" 8 60 1 && tar -tzf "%[1]s/bundle.tar.gz" >/dev/null 2>&1 && tar -xzf "%[1]s/bundle.tar.gz" -C "%[1]s" && [ -d "%[1]s/bin" ] && echo "USED_SRC=master"
 `, stageDir, sshclient.ShQuote(masterURL))
 			dlRes = h.runOnServer(srv, fbCmd, 90*time.Second)
 			usedSrc = "master"
@@ -2649,54 +2976,115 @@ hash -r 2>/dev/null || true`, stageDir)
 		})
 
 		masterSingleURL := ""
-		if srvArch == "amd64" {
+		if fi, serr := os.Stat(filepath.Join(h.cacheDir(), "engines", sp.Bin+"-"+srvArch)); serr == nil && !fi.IsDir() && fi.Size() > 16 {
+			masterSingleURL = h.masterDistBaseURL(h.createDistToken()) + "/engines/" + sp.Bin + "-" + srvArch
+		} else if srvArch == "amd64" {
 			if fi, serr := os.Stat(filepath.Join(h.cacheDir(), "engines", sp.Bin)); serr == nil && !fi.IsDir() && fi.Size() > 16 {
 				masterSingleURL = h.masterDistBaseURL(h.createDistToken()) + "/engines/" + sp.Bin
 			}
 		}
 
 		fallbackSingle := ""
-		if masterSingleURL != "" {
-			fallbackSingle = fmt.Sprintf(`if [ ! -s "$SRC" ]; then curl -kfsSL --connect-timeout 8 --max-time 30 %s -o "$SRC" 2>/dev/null || true; fi`, sshclient.ShQuote(masterSingleURL))
-		}
-		if sp.Bin == "mpulse" || sp.Bin == "wattun" || sp.Bin == "bh" || sp.Bin == "xray" || sp.Bin == "curl" || sp.Bin == "unzip" || sp.Bin == "rathole" {
-			ghStandalone := "https://github.com/htzserv/MControl/releases/download/bundle-latest/" + sp.Bin + "-linux-" + srvArch
-			irStandalone := ""
+		if sp.Bin == "mpulse" {
+			ghStandalone := "https://github.com/htzserv/MControl/releases/download/bundle-latest/mpulse-linux-" + srvArch
+			mpBase := defaultMPulseMirrorBase
 			if irBase != "" {
-				irStandalone = irBase + "/" + sp.Bin + "-linux-" + srvArch
+				mpBase = irBase + "/mpulse"
 			}
-			priU, secU := ghStandalone, irStandalone
-			if src == "mirror" && irStandalone != "" {
-				priU, secU = irStandalone, ghStandalone
+			ts := strconv.FormatInt(time.Now().Unix(), 10)
+			mpMirrorURLs := dedupeNonEmpty(
+				mpBase+"/mpulse-linux-"+srvArch+"?t="+ts,
+				defaultMPulseMirrorBase+"/mpulse-linux-"+srvArch+"?t="+ts,
+			)
+			qMirror := make([]string, 0, len(mpMirrorURLs))
+			for _, u := range mpMirrorURLs {
+				qMirror = append(qMirror, sshclient.ShQuote(u))
 			}
-			fallbackSingle += fmt.Sprintf(`
-if [ ! -s "$SRC" ]; then
-  curl -fsSL --connect-timeout 6 --max-time 25 %s -o "$SRC" 2>/dev/null || rm -f "$SRC"
-fi`, sshclient.ShQuote(priU))
-			if secU != "" {
-				fallbackSingle += fmt.Sprintf(`
-if [ ! -s "$SRC" ]; then
-  curl -fsSL --connect-timeout 6 --max-time 25 %s -o "$SRC" 2>/dev/null || rm -f "$SRC"
-fi`, sshclient.ShQuote(secU))
+			mirrorListStr := strings.Join(qMirror, " ")
+			masterFbSnip := ""
+			if masterSingleURL != "" {
+				masterFbSnip = fmt.Sprintf(`
+if [ ! -s "$SRC" ] || ! mc_elf_arch_ok "$SRC"; then
+  if mc_fetch_file %s "${SRC}.live" 8 25 1 && mc_elf_arch_ok "${SRC}.live"; then
+    mv -f "${SRC}.live" "$SRC"
+  else
+    rm -f "${SRC}.live" 2>/dev/null || true
+  fi
+fi`, sshclient.ShQuote(masterSingleURL))
 			}
-			if sp.Bin == "mpulse" && src != "master" {
-				mpBase := defaultMPulseMirrorBase
-				if irBase != "" {
-					mpBase = irBase + "/mpulse"
-				}
-				ts := strconv.FormatInt(time.Now().Unix(), 10)
-				mpPrimary := mpBase + "/mpulse-linux-" + srvArch + "?t=" + ts
-				mpDefault := defaultMPulseMirrorBase + "/mpulse-linux-" + srvArch + "?t=" + ts
-				// Always prefer live MPulse release on ParsPack mirror over a potentially older bundle tarball.
+
+			if src == "github" {
+				// Foreign server: refresh from direct-synced GitHub standalone FIRST (fast, never blocks on ParsPack).
+				// Only fall back to Master Cache / ParsPack if both GitHub standalone and bundle binary are missing/invalid.
 				fallbackSingle = fmt.Sprintf(`
 MP_LIVE_TMP="${SRC}.live"
-for _mpu in %s %s; do
-  if (curl -fsSL --connect-timeout 6 --max-time 30 -H 'Cache-Control: no-cache' "$_mpu" -o "$MP_LIVE_TMP" 2>/dev/null || curl -kfsSL --connect-timeout 6 --max-time 30 -H 'Cache-Control: no-cache' "$_mpu" -o "$MP_LIVE_TMP" 2>/dev/null || wget -q --tries=1 --timeout=10 --no-check-certificate -O "$MP_LIVE_TMP" "$_mpu" 2>/dev/null) && mc_elf_arch_ok "$MP_LIVE_TMP"; then
+if mc_fetch_file %s "$MP_LIVE_TMP" 8 25 0 && mc_elf_arch_ok "$MP_LIVE_TMP"; then
+  mv -f "$MP_LIVE_TMP" "$SRC"
+else
+  rm -f "$MP_LIVE_TMP" 2>/dev/null || true
+fi%s
+if [ ! -s "$SRC" ] || ! mc_elf_arch_ok "$SRC"; then
+  for _mpu in %s; do
+    if mc_fetch_file "$_mpu" "$MP_LIVE_TMP" 6 18 0 && mc_elf_arch_ok "$MP_LIVE_TMP"; then
+      mv -f "$MP_LIVE_TMP" "$SRC"
+      break
+    fi
+    rm -f "$MP_LIVE_TMP" 2>/dev/null || true
+  done
+fi`, sshclient.ShQuote(ghStandalone), masterFbSnip, mirrorListStr)
+			} else if src == "mirror" {
+				// Iran server: prefer live ParsPack binary (deduplicated, 6s stall-protected), then bundle/GitHub/Master.
+				fallbackSingle = fmt.Sprintf(`
+MP_LIVE_TMP="${SRC}.live"
+for _mpu in %s; do
+  if mc_fetch_file "$_mpu" "$MP_LIVE_TMP" 6 20 0 && mc_elf_arch_ok "$MP_LIVE_TMP"; then
     mv -f "$MP_LIVE_TMP" "$SRC"
     break
   fi
   rm -f "$MP_LIVE_TMP" 2>/dev/null || true
-done`, sshclient.ShQuote(mpPrimary), sshclient.ShQuote(mpDefault)) + fallbackSingle
+done
+if [ ! -s "$SRC" ] || ! mc_elf_arch_ok "$SRC"; then
+  if mc_fetch_file %s "$MP_LIVE_TMP" 8 25 0 && mc_elf_arch_ok "$MP_LIVE_TMP"; then
+    mv -f "$MP_LIVE_TMP" "$SRC"
+  else
+    rm -f "$MP_LIVE_TMP" 2>/dev/null || true
+  fi
+fi%s`, mirrorListStr, sshclient.ShQuote(ghStandalone), masterFbSnip)
+			} else {
+				// Master mode: keep $SRC from Master bundle; only fall back if missing/invalid.
+				fallbackSingle = masterFbSnip + fmt.Sprintf(`
+if [ ! -s "$SRC" ] || ! mc_elf_arch_ok "$SRC"; then
+  for _mpu in %s %s; do
+    if mc_fetch_file "$_mpu" "${SRC}.live" 6 20 0 && mc_elf_arch_ok "${SRC}.live"; then
+      mv -f "${SRC}.live" "$SRC"
+      break
+    fi
+    rm -f "${SRC}.live" 2>/dev/null || true
+  done
+fi`, sshclient.ShQuote(ghStandalone), mirrorListStr)
+			}
+		} else {
+			if masterSingleURL != "" {
+				fallbackSingle = fmt.Sprintf(`if [ ! -s "$SRC" ]; then mc_fetch_file %s "$SRC" 8 25 1 || rm -f "$SRC"; fi`, sshclient.ShQuote(masterSingleURL))
+			}
+			if sp.Bin == "wattun" || sp.Bin == "bh" || sp.Bin == "xray" || sp.Bin == "curl" || sp.Bin == "unzip" || sp.Bin == "rathole" {
+				ghStandalone := "https://github.com/htzserv/MControl/releases/download/bundle-latest/" + sp.Bin + "-linux-" + srvArch
+				irStandalone := ""
+				if irBase != "" {
+					irStandalone = irBase + "/" + sp.Bin + "-linux-" + srvArch
+				}
+				var standaloneURLs []string
+				if src == "mirror" {
+					standaloneURLs = dedupeNonEmpty(irStandalone, ghStandalone)
+				} else {
+					standaloneURLs = dedupeNonEmpty(ghStandalone, irStandalone)
+				}
+				for _, su := range standaloneURLs {
+					fallbackSingle += fmt.Sprintf(`
+if [ ! -s "$SRC" ]; then
+  mc_fetch_file %s "$SRC" 8 25 0 || rm -f "$SRC"
+fi`, sshclient.ShQuote(su))
+				}
 			}
 		}
 		// Special path for APT system package manager & core OS prerequisites
@@ -2862,7 +3250,7 @@ fi
 `, sp.Bin, verExtract)
 		}
 
-		oneCmd := mcArchSelfHealSh + fmt.Sprintf(`%[7]sSRC="%[1]s/bin/%[2]s"
+		oneCmd := mcArchSelfHealSh + mcFetchFileSh + fmt.Sprintf(`%[7]sSRC="%[1]s/bin/%[2]s"
 %[3]s
 INSTALLED=0
 ERR_MSG=""
@@ -2883,7 +3271,7 @@ if [ -s "$SRC" ]; then
     fi
   fi
 else
-  ERR_MSG="missing from bundle"
+  ERR_MSG="missing from bundle${MC_LAST_DL_ERR:+ ($MC_LAST_DL_ERR)}"
 fi
 %[5]s
 hash -r 2>/dev/null || true
@@ -3166,12 +3554,16 @@ func (h *Handler) ensureWatTunnelCachedOnMaster(arch string) (string, error) {
 		wtMirror = irBase + "/wattun-linux-" + a
 	}
 	wtGH := "https://github.com/JohnWatsoon/WatTunnel/releases/latest/download/wattun-linux-" + a
+	wtBundleGH := "https://github.com/htzserv/MControl/releases/download/bundle-latest/wattun-linux-" + a
 	force := true
-	if fi, err := os.Stat(full); err == nil && !fi.IsDir() && fi.Size() > 100000 && time.Since(fi.ModTime()) < 20*time.Minute {
-		force = false
+	if isELFForArch(full, a) {
+		if fi, err := os.Stat(full); err == nil && time.Since(fi.ModTime()) < 20*time.Minute {
+			force = false
+		}
 	}
-	if err := h.ensureCachedFileEx(force, rel, wtGH, wtMirror); err != nil {
-		if fi, serr := os.Stat(full); serr == nil && !fi.IsDir() && fi.Size() > 100000 {
+	validate := func(p string) bool { return isELFForArch(p, a) }
+	if err := h.ensureCachedFileValidated(force, rel, validate, wtGH, wtBundleGH, wtMirror); err != nil {
+		if isELFForArch(full, a) {
 			return full, nil
 		}
 		return "", err
@@ -3180,24 +3572,29 @@ func (h *Handler) ensureWatTunnelCachedOnMaster(arch string) (string, error) {
 }
 
 // ensureMPulseCachedOnMaster caches the latest MPulse binary for arch (amd64/arm64) on Master
-// from ParsPack mirror and GitHub bundle-latest (via Master Outbound proxy if enabled).
+// from GitHub bundle-latest (via Master Outbound proxy if enabled) and ParsPack mirror (direct).
 func (h *Handler) ensureMPulseCachedOnMaster(arch string) (string, error) {
 	a := normalizeLinuxArch(arch)
 	rel := "engines/mpulse-" + a
 	full := filepath.Join(h.cacheDir(), filepath.FromSlash(rel))
 	st := h.store.GetSettings()
 	irBase := strings.TrimRight(strings.TrimSpace(st.IranMirrorURL), "/")
-	mpMirror := defaultMPulseMirrorBase + "/mpulse-linux-" + a
+	ts := strconv.FormatInt(time.Now().Unix(), 10)
+	mpMirror := defaultMPulseMirrorBase + "/mpulse-linux-" + a + "?t=" + ts
+	mpCustom := ""
 	if irBase != "" {
-		mpMirror = irBase + "/mpulse/mpulse-linux-" + a
+		mpCustom = irBase + "/mpulse/mpulse-linux-" + a + "?t=" + ts
 	}
 	mpGH := "https://github.com/htzserv/MControl/releases/download/bundle-latest/mpulse-linux-" + a
 	force := true
-	if fi, err := os.Stat(full); err == nil && !fi.IsDir() && fi.Size() > 100000 && time.Since(fi.ModTime()) < 20*time.Minute {
-		force = false
+	if isELFForArch(full, a) {
+		if fi, err := os.Stat(full); err == nil && time.Since(fi.ModTime()) < 20*time.Minute {
+			force = false
+		}
 	}
-	if err := h.ensureCachedFileEx(force, rel, mpGH, mpMirror); err != nil {
-		if fi, serr := os.Stat(full); serr == nil && !fi.IsDir() && fi.Size() > 100000 {
+	validate := func(p string) bool { return isELFForArch(p, a) }
+	if err := h.ensureCachedFileValidated(force, rel, validate, mpGH, mpCustom, mpMirror); err != nil {
+		if isELFForArch(full, a) {
 			return full, nil
 		}
 		return "", err

@@ -1400,13 +1400,13 @@ body.light .wa-err-box { color: #be123c; background: rgba(225, 29, 72, 0.1); }
               <label class="wa-check-row" style="padding:5px 7px; margin:0;"><span>HTTP/2</span><input type="checkbox" class="wb-cand" value="wattun:h2:v4:ip:WatTunnel HTTP/2" onchange="waUpdateBenchSelCount()"></label>
               <label class="wa-check-row" style="padding:5px 7px; margin:0;"><span>ICMP</span><input type="checkbox" class="wb-cand" value="wattun:icmp:v4:ip:WatTunnel ICMP" onchange="waUpdateBenchSelCount()"></label>
             </div>
-            <div style="font-size:.7rem; font-weight:800; color:#c084fc; margin:6px 0 4px;">پالس مستقیم (MPulse Direct)</div>
+            <div style="font-size:.7rem; font-weight:800; color:#c084fc; margin:6px 0 4px;" data-i="mp_cat_direct">MPulse Direct</div>
             <div style="display:grid; grid-template-columns:1fr 1fr; gap:5px; font-size:.72rem; margin-bottom:7px;">
               <label class="wa-check-row" style="padding:5px 7px; margin:0;"><span>MGRE</span><input type="checkbox" class="wb-cand" value="mpulse:pulse-l3:v4:ip:MGRE (Direct 8-vIP)" onchange="waUpdateBenchSelCount()" checked></label>
               <label class="wa-check-row" style="padding:5px 7px; margin:0;"><span>MXLAN</span><input type="checkbox" class="wb-cand" value="mpulse:pulse-mesh:v4:ip:MXLAN (Direct 8-vIP)" onchange="waUpdateBenchSelCount()"></label>
               <label class="wa-check-row" style="padding:5px 7px; margin:0;"><span>MTLS</span><input type="checkbox" class="wb-cand" value="mpulse:pulse-mtls:v4:ip:MTLS (Direct BBR)" onchange="waUpdateBenchSelCount()" checked></label>
             </div>
-            <div style="font-size:.7rem; font-weight:800; color:#818cf8; margin:6px 0 4px;">پالس گیمینگ (MPulse Gaming — UDP + Low Ping)</div>
+            <div style="font-size:.7rem; font-weight:800; color:#818cf8; margin:6px 0 4px;" data-i="mp_cat_gaming_sub">MPulse Gaming (UDP + Low Ping)</div>
             <div style="display:grid; grid-template-columns:1fr 1fr; gap:5px; font-size:.72rem; margin-bottom:7px;">
               <label class="wa-check-row" style="padding:5px 7px; margin:0;"><span>MHybrid</span><input type="checkbox" class="wb-cand" value="mpulse:hybrid:v4:ip:MHybrid (Gaming)" onchange="waUpdateBenchSelCount()"></label>
               <label class="wa-check-row" style="padding:5px 7px; margin:0;"><span>MUDP</span><input type="checkbox" class="wb-cand" value="mpulse:udp:v4:ip:MUDP (Raw UDP Only)" onchange="waUpdateBenchSelCount()"></label>
@@ -1416,7 +1416,7 @@ body.light .wa-err-box { color: #be123c; background: rgba(225, 29, 72, 0.1); }
               <label class="wa-check-row" style="padding:5px 7px; margin:0;"><span>MUDP-Rev</span><input type="checkbox" class="wb-cand" value="mpulse:pulse-udp:v4:ip:MUDP-Rev (Gaming UDP)" onchange="waUpdateBenchSelCount()"></label>
               <label class="wa-check-row" style="padding:5px 7px; margin:0;"><span>MTCP-Direct</span><input type="checkbox" class="wb-cand" value="mpulse:tcp-direct:v4:ip:MTCP-Direct (Low Ping)" onchange="waUpdateBenchSelCount()"></label>
             </div>
-            <div style="font-size:.7rem; font-weight:800; color:#e056b8; margin:6px 0 4px;">پالس ریورس (MPulse Reverse)</div>
+            <div style="font-size:.7rem; font-weight:800; color:#e056b8; margin:6px 0 4px;" data-i="mp_cat_rev">MPulse Reverse</div>
             <div style="display:grid; grid-template-columns:1fr 1fr; gap:5px; font-size:.72rem; margin-bottom:7px;">
               <label class="wa-check-row" style="padding:5px 7px; margin:0;"><span>MReality</span><input type="checkbox" class="wb-cand" value="mpulse:pulse-reality:v4:ip:MReality (Reverse BBR)" onchange="waUpdateBenchSelCount()" checked></label>
               <label class="wa-check-row" style="padding:5px 7px; margin:0;"><span>MXHTTPS</span><input type="checkbox" class="wb-cand" value="mpulse:pulse-xhttps:v4:ip:MXHTTPS (Reverse BBR)" onchange="waUpdateBenchSelCount()" checked></label>
@@ -1425,7 +1425,7 @@ body.light .wa-err-box { color: #be123c; background: rgba(225, 29, 72, 0.1); }
               <label class="wa-check-row" style="padding:5px 7px; margin:0;"><span>MKCP</span><input type="checkbox" class="wb-cand" value="mpulse:pulse-kcp:v4:ip:MKCP (Reverse FEC)" onchange="waUpdateBenchSelCount()" checked></label>
               <label class="wa-check-row" style="padding:5px 7px; margin:0;"><span>MSplice</span><input type="checkbox" class="wb-cand" value="mpulse:pulse-splice:v4:ip:MSplice (Zero-Copy)" onchange="waUpdateBenchSelCount()"></label>
             </div>
-            <div style="font-size:.7rem; font-weight:800; color:#c4284e; margin:6px 0 4px;">پالس ماکس (MPulse MUX)</div>
+            <div style="font-size:.7rem; font-weight:800; color:#c4284e; margin:6px 0 4px;" data-i="mp_cat_mux">MPulse MUX</div>
             <div style="display:grid; grid-template-columns:1fr 1fr; gap:5px; font-size:.72rem; margin-bottom:7px;">
               <label class="wa-check-row" style="padding:5px 7px; margin:0;"><span>MReality-MUX</span><input type="checkbox" class="wb-cand" value="mpulse:pulse-realitymux:v4:ip:MReality-MUX (BBR)" onchange="waUpdateBenchSelCount()" checked></label>
               <label class="wa-check-row" style="padding:5px 7px; margin:0;"><span>MXHTTPS-MUX</span><input type="checkbox" class="wb-cand" value="mpulse:pulse-xhttpsmux:v4:ip:MXHTTPS-MUX (BBR)" onchange="waUpdateBenchSelCount()"></label>
@@ -2187,10 +2187,10 @@ body.light .wa-err-box { color: #be123c; background: rgba(225, 29, 72, 0.1); }
       <div class="wa-field" id="mt-eng-wrap">
         <label data-i="tun_eng">موتور</label>
         <select id="mt-eng" class="wa-sel" onchange="waOnTunEngChange()">
-          <option value="mpulse_direct">پالس مستقیم (MPulse Direct)</option>
-          <option value="mpulse_gaming">پالس گیمینگ (MPulse Gaming)</option>
-          <option value="mpulse_rev" selected>پالس ریورس (MPulse Reverse)</option>
-          <option value="mpulse_mux">پالس ماکس (MPulse MUX)</option>
+          <option value="mpulse_direct" data-i="mp_cat_direct">MPulse Direct</option>
+          <option value="mpulse_gaming" data-i="mp_cat_gaming">MPulse Gaming</option>
+          <option value="mpulse_rev" selected data-i="mp_cat_rev">MPulse Reverse</option>
+          <option value="mpulse_mux" data-i="mp_cat_mux">MPulse MUX</option>
           <option value="wattun">WatTunnel v4.7</option>
           <option value="backhaul">Backhaul</option>
           <option value="rathole">Rathole</option>
@@ -2693,7 +2693,8 @@ const I18N = {
     srv_rep_title: 'جایگزینی IP سرور و انتقال تانل‌ها', srv_rep_reb: 'بازسازی خودکار تانل‌ها روی IP جدید', srv_rep_dns: 'آپدیت خودکار رکوردهای DNS متصل', srv_rep_go: 'شروع جایگزینی',
     tun_mode_mh: 'چندهاپ (Multi-Hop)', tun_relay: 'سرور میانی (Relay)', tun_ipmode: 'حالت IP', tun_preset: 'پریست عملکرد',
     mon_imp_title: 'ایمپورت گروهی مانیتورها', mon_imp_kind: 'منبع', mon_imp_port: 'پورت سفارشی (اختیاری)',
-    sb_push_title: 'ارسال فایل به سرور', sb_dest: 'مسیر مقصد روی سرور', sb_push_btn: 'ارسال فایل'
+    sb_push_title: 'ارسال فایل به سرور', sb_dest: 'مسیر مقصد روی سرور', sb_push_btn: 'ارسال فایل',
+    mp_cat_direct: 'پالس مستقیم (MPulse Direct)', mp_cat_gaming: 'پالس گیمینگ (MPulse Gaming)', mp_cat_gaming_sub: 'پالس گیمینگ (MPulse Gaming — UDP + Low Ping)', mp_cat_rev: 'پالس ریورس (MPulse Reverse)', mp_cat_mux: 'پالس ماکس (MPulse MUX)'
   },
   en: {
     t_overview: 'Overview', t_servers: 'Servers', t_tunnels: 'Tunnels', t_monitors: 'Monitors',
@@ -2786,7 +2787,8 @@ const I18N = {
     srv_rep_title: 'Replace Server IP & Migrate Tunnels', srv_rep_reb: 'Rebuild tunnels on new IP', srv_rep_dns: 'Update linked DNS A records', srv_rep_go: 'Start Replace',
     tun_mode_mh: 'Multi-Hop (3-Server)', tun_relay: 'Relay Server', tun_ipmode: 'IP Mode', tun_preset: 'Performance Preset',
     mon_imp_title: 'Bulk Import Monitors', mon_imp_kind: 'Source', mon_imp_port: 'Custom Port (optional)',
-    sb_push_title: 'Push File to Server', sb_dest: 'Remote Destination Path', sb_push_btn: 'Push File'
+    sb_push_title: 'Push File to Server', sb_dest: 'Remote Destination Path', sb_push_btn: 'Push File',
+    mp_cat_direct: 'MPulse Direct', mp_cat_gaming: 'MPulse Gaming', mp_cat_gaming_sub: 'MPulse Gaming (UDP + Low Ping)', mp_cat_rev: 'MPulse Reverse', mp_cat_mux: 'MPulse MUX'
   }
 };
 

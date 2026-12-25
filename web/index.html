@@ -23649,7 +23649,7 @@ html body[data-te-v2="1"][data-mc-advanced2="true"] #chrome #util-bar {
         <span class="tw-b-left"><span><span class="mc-vi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M6 6l1 14h10l1-14"/><path d="M10 11v5"/><path d="M14 11v5"/></svg></span> Clear RAM Cache &amp; Logs</span></span>
         <span class="tw-b-pill">RUN</span>
       </button>
-      <button type="button" class="tw-bubble action" style="grid-column:1 / -1; border-color:rgba(239,68,68,.45); color:var(--red,#ef4444);" onclick="if(confirm('پاکسازی کامل sysctlهای قدیمی (99-mcontrol-*) و قوانین فایروال (mc_global_mss / mc_tun_*) و بازگشت به تنظیمات تمیز + BBR/FQ؟')) runTweak('clean_reset')">
+      <button type="button" class="tw-bubble action" style="grid-column:1 / -1; border-color:rgba(239,68,68,.45); color:var(--red,#ef4444);" onclick="if(confirm(lang==='fa'?'پاکسازی کامل sysctlهای قدیمی (99-mcontrol-*) و قوانین فایروال (mc_global_mss / mc_tun_*) و بازگشت به تنظیمات تمیز + BBR/FQ؟':'Wipe legacy sysctl (99-mcontrol-*) and firewall rules (mc_global_mss / mc_tun_*) and restore clean defaults + BBR/FQ?')) runTweak('clean_reset')">
         <span class="tw-b-left"><span class="mc-vi is-err" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg></span> <span id="tw-clean-reset-lbl">Clean Reset (Restore Basic Server Defaults)</span></span>
         <span class="tw-b-pill" style="background:rgba(239,68,68,.15); color:var(--red,#ef4444);">RESET</span>
       </button>
@@ -26034,6 +26034,17 @@ function applyLang() {
   ['t-lbmode', 'te-lbmode'].forEach(selId => {
     const opt = $(selId) && $(selId).querySelector('option[value="port_split"]');
     if (opt) opt.textContent = _fa ? 'تقسیم پورت‌ها روی vIPها (Port Split)' : 'Port Split (Assign Ports per vIP)';
+  });
+  const _mpEngLabels = _fa
+    ? { mpulse_direct: 'پالس مستقیم (MPulse Direct)', mpulse_gaming: 'پالس گیمینگ (MPulse Gaming)', mpulse_rev: 'پالس ریورس (MPulse Reverse)', mpulse_mux: 'پالس ماکس (MPulse MUX)' }
+    : { mpulse_direct: 'MPulse Direct', mpulse_gaming: 'MPulse Gaming', mpulse_rev: 'MPulse Reverse', mpulse_mux: 'MPulse MUX' };
+  ['te-engine', 'm4-nt-eng'].forEach(selId => {
+    const sel = $(selId);
+    if (!sel) return;
+    Object.keys(_mpEngLabels).forEach(v => {
+      const o = sel.querySelector(`option[value="${v}"]`);
+      if (o) o.textContent = _mpEngLabels[v];
+    });
   });
   if ($('btn-ping-all')) $('btn-ping-all').textContent = (lang === 'fa') ? '↻ پینگ همه' : '↻ Ping All';
   renderNav(); renderPresets(); renderServers(); applyThemeV2(true); if (typeof renderThemeV2Studio === 'function') renderThemeV2Studio();
@@ -40228,10 +40239,10 @@ window.addEventListener('message', (ev) => {
       <div class="field">
         <label>Protocol / Engine</label>
         <select id="te-engine" onchange="onEditTunnelEngineChange()">
-          <option value="mpulse_direct">پالس مستقیم (MPulse Direct)</option>
-          <option value="mpulse_gaming">پالس گیمینگ (MPulse Gaming)</option>
-          <option value="mpulse_rev">پالس ریورس (MPulse Reverse)</option>
-          <option value="mpulse_mux">پالس ماکس (MPulse MUX)</option>
+          <option value="mpulse_direct">MPulse Direct</option>
+          <option value="mpulse_gaming">MPulse Gaming</option>
+          <option value="mpulse_rev">MPulse Reverse</option>
+          <option value="mpulse_mux">MPulse MUX</option>
           <option value="wattun">WatTunnel v4.7</option>
           <option value="backhaul">Backhaul</option>
           <option value="paqet">Paqet</option>
@@ -45458,10 +45469,10 @@ function renderM4SmartState(j) {
       <div class="field">
         <label id="m4-nt-lbl-eng">Engine</label>
         <select id="m4-nt-eng" class="m4-bubble-sel" style="width:100% !important;" onchange="onM4TunEngChange()">
-          <option value="mpulse_direct">پالس مستقیم (MPulse Direct)</option>
-          <option value="mpulse_gaming">پالس گیمینگ (MPulse Gaming)</option>
-          <option value="mpulse_rev" selected>پالس ریورس (MPulse Reverse)</option>
-          <option value="mpulse_mux">پالس ماکس (MPulse MUX)</option>
+          <option value="mpulse_direct">MPulse Direct</option>
+          <option value="mpulse_gaming">MPulse Gaming</option>
+          <option value="mpulse_rev" selected>MPulse Reverse</option>
+          <option value="mpulse_mux">MPulse MUX</option>
           <option value="wattun">WatTunnel v4.7</option>
           <option value="backhaul">Backhaul</option>
           <option value="rathole">Rathole</option>

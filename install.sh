@@ -389,23 +389,94 @@ if ! command -v curl >/dev/null 2>&1 && ! command -v wget >/dev/null 2>&1; then
     fi
 fi
 
+MC_LAST_DL_ERR=""
 mc_http_fetch() {
     local url="$1" dest="$2"
+    MC_LAST_DL_ERR=""
+    rm -f "$dest" 2>/dev/null || true
     if command -v curl >/dev/null 2>&1; then
-        curl -fsSL --connect-timeout 10 --max-time 180 "$url" -o "$dest" 2>/dev/null
+        local rc=0 err=""
+        err=$(curl -4 -fsSL --connect-timeout 10 --speed-limit 8192 --speed-time 8 --max-time 180 "$url" -o "$dest" 2>&1) || rc=$?
+        if [[ "$rc" -eq 0 && -s "$dest" ]]; then return 0; fi
+        [[ "$rc" -eq 0 ]] && rc=1
+        case "$rc" in
+            35|51|60|77)
+                rm -f "$dest" 2>/dev/null || true
+                rc=0
+                err=$(curl -4 -kfsSL --connect-timeout 10 --speed-limit 8192 --speed-time 8 --max-time 180 "$url" -o "$dest" 2>&1) || rc=$?
+                if [[ "$rc" -eq 0 && -s "$dest" ]]; then return 0; fi
+                [[ "$rc" -eq 0 ]] && rc=1
+                ;;
+            6|7)
+                rm -f "$dest" 2>/dev/null || true
+                rc=0
+                err=$(curl -fsSL --connect-timeout 10 --speed-limit 8192 --speed-time 8 --max-time 180 "$url" -o "$dest" 2>&1) || rc=$?
+                if [[ "$rc" -eq 0 && -s "$dest" ]]; then return 0; fi
+                [[ "$rc" -eq 0 ]] && rc=1
+                ;;
+        esac
+        MC_LAST_DL_ERR=$(printf '%s\n' "$err" | tr '\r\n' ' ' | sed -E 's/[[:space:]]+/ /g' | cut -c1-180)
+        rm -f "$dest" 2>/dev/null || true
+        return "$rc"
     elif command -v wget >/dev/null 2>&1; then
-        wget -q --timeout=20 -O "$dest" "$url" 2>/dev/null
+        local wrc=0 werr=""
+        if command -v timeout >/dev/null 2>&1; then
+            werr=$(timeout 180 wget -4 --tries=1 --timeout=15 -O "$dest" "$url" 2>&1) || wrc=$?
+            if [[ "$wrc" -eq 0 && -s "$dest" ]]; then return 0; fi
+            rm -f "$dest" 2>/dev/null || true
+            if [[ "$wrc" -eq 5 ]]; then
+                wrc=0
+                werr=$(timeout 180 wget -4 --tries=1 --timeout=15 --no-check-certificate -O "$dest" "$url" 2>&1) || wrc=$?
+                if [[ "$wrc" -eq 0 && -s "$dest" ]]; then return 0; fi
+            elif [[ "$wrc" -eq 4 ]]; then
+                wrc=0
+                werr=$(timeout 180 wget --tries=1 --timeout=15 -O "$dest" "$url" 2>&1) || wrc=$?
+                if [[ "$wrc" -eq 0 && -s "$dest" ]]; then return 0; fi
+            fi
+        else
+            werr=$(wget --tries=1 --timeout=15 -O "$dest" "$url" 2>&1) || wrc=$?
+            if [[ "$wrc" -eq 0 && -s "$dest" ]]; then return 0; fi
+        fi
+        MC_LAST_DL_ERR=$(printf '%s\n' "$werr" | tail -n 2 | tr '\r\n' ' ' | sed -E 's/[[:space:]]+/ /g' | cut -c1-180)
+        rm -f "$dest" 2>/dev/null || true
+        return "${wrc:-1}"
     else
+        MC_LAST_DL_ERR="neither curl nor wget installed"
         return 127
     fi
 }
 
+mc_alt_url() {
+    local url="$1"
+    case "$url" in
+        "${GH_BETA_BASE}/"*)     printf '%s\n' "${MIRROR_BETA_BASE}/${url#${GH_BETA_BASE}/}" ;;
+        "${GH_BUNDLE_BASE}/"*)   printf '%s\n' "${MIRROR_BUNDLE_BASE}/${url#${GH_BUNDLE_BASE}/}" ;;
+        "${GH_STABLE_BASE}/"*)   printf '%s\n' "${MIRROR_STABLE_BASE}/${url#${GH_STABLE_BASE}/}" ;;
+        "${MIRROR_BETA_BASE}/"*) printf '%s\n' "${GH_BETA_BASE}/${url#${MIRROR_BETA_BASE}/}" ;;
+        "${MIRROR_STABLE_BASE}/mcontrol-bundle-"*)
+            printf '%s\n' "${GH_BUNDLE_BASE}/${url#${MIRROR_STABLE_BASE}/}" ;;
+        "${MIRROR_STABLE_BASE}/"*)
+            printf '%s\n' "${GH_STABLE_BASE}/${url#${MIRROR_STABLE_BASE}/}" ;;
+        *) printf '' ;;
+    esac
+}
+
 mc_dl() {
-    local url="$1" dest="$2"
+    local url="$1" dest="$2" alt="" pri_err=""
+    alt=$(mc_alt_url "$url")
     if [[ "$SOURCE" == "mirror" ]]; then
-        mc_http_fetch "$url" "$dest"
+        mc_http_fetch "$url" "$dest" && return 0
+        pri_err="$MC_LAST_DL_ERR"
+        [[ -n "$alt" ]] && mc_http_fetch "$alt" "$dest" && return 0
+        [[ -n "$pri_err" ]] && MC_LAST_DL_ERR="mirror: ${pri_err}${MC_LAST_DL_ERR:+ | fallback: $MC_LAST_DL_ERR}"
+        return 1
     else
-        mc_http_fetch "$url" "$dest" || mc_http_fetch "https://gh-proxy.com/${url}" "$dest"
+        mc_http_fetch "$url" "$dest" && return 0
+        pri_err="$MC_LAST_DL_ERR"
+        [[ -n "$alt" ]] && mc_http_fetch "$alt" "$dest" && return 0
+        mc_http_fetch "https://gh-proxy.com/${url}" "$dest" && return 0
+        [[ -n "$pri_err" ]] && MC_LAST_DL_ERR="github: ${pri_err}${MC_LAST_DL_ERR:+ | fallback: $MC_LAST_DL_ERR}"
+        return 1
     fi
 }
 
@@ -420,7 +491,7 @@ install_engines_bundle() {
     echo -e "  ${FR}├─${NC} ${C}Downloading Static Engines Bundle (${SRC_LBL})...${NC}"
     if ! mc_dl "${BUNDLE_BASE}/${BUNDLE_FILE}" "$tmp_b"; then
         rm -f "$tmp_b"
-        echo -e "  ${FR}├─${NC} ${R}✖ Bundle download failed from ${BUNDLE_BASE}/${BUNDLE_FILE}${NC}"
+        echo -e "  ${FR}├─${NC} ${R}✖ Bundle download failed from ${BUNDLE_BASE}/${BUNDLE_FILE}${MC_LAST_DL_ERR:+ (${MC_LAST_DL_ERR})}${NC}"
         return 1
     fi
     if mc_dl "${BUNDLE_BASE}/${BUNDLE_FILE}.sha256" "$tmp_sha"; then
@@ -483,7 +554,7 @@ fi
 BIN_NAME="mcontrol-linux-${ARCH}"
 echo -e "  ${FR}├─${NC} ${C}Downloading MControl (${CHANNEL^^} · ${ARCH}) from ${SRC_LBL}...${NC}"
 if ! mc_dl "${RELEASE_BASE}/${BIN_NAME}" "${TMPD}/${BIN_NAME}"; then
-    echo -e "  ${FR}└─${NC} ${R}✖ Download failed from ${RELEASE_BASE}/${BIN_NAME}${NC}"
+    echo -e "  ${FR}└─${NC} ${R}✖ Download failed from ${RELEASE_BASE}/${BIN_NAME}${MC_LAST_DL_ERR:+ (${MC_LAST_DL_ERR})}${NC}"
     exit 1
 fi
 if mc_dl "${RELEASE_BASE}/${BIN_NAME}.sha256" "${TMPD}/${BIN_NAME}.sha256"; then

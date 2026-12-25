@@ -39,10 +39,38 @@ mc_arch() {
 
 mc_http_get() {
     local url="$1" dest="$2" tout="${3:-180}"
+    rm -f "$dest" 2>/dev/null || true
     if command -v curl >/dev/null 2>&1; then
-        curl -fSL --connect-timeout 10 --max-time "$tout" "$url" -o "$dest"
+        local rc=0
+        curl -4 -fSL --connect-timeout 10 --speed-limit 8192 --speed-time 8 --max-time "$tout" "$url" -o "$dest" || rc=$?
+        if [[ "$rc" -eq 0 && -s "$dest" ]]; then return 0; fi
+        [[ "$rc" -eq 0 ]] && rc=1
+        case "$rc" in
+            35|51|60|77)
+                rm -f "$dest" 2>/dev/null || true
+                rc=0
+                curl -4 -kfSL --connect-timeout 10 --speed-limit 8192 --speed-time 8 --max-time "$tout" "$url" -o "$dest" || rc=$?
+                if [[ "$rc" -eq 0 && -s "$dest" ]]; then return 0; fi
+                ;;
+            6|7)
+                rm -f "$dest" 2>/dev/null || true
+                rc=0
+                curl -fSL --connect-timeout 10 --speed-limit 8192 --speed-time 8 --max-time "$tout" "$url" -o "$dest" || rc=$?
+                if [[ "$rc" -eq 0 && -s "$dest" ]]; then return 0; fi
+                ;;
+        esac
+        rm -f "$dest" 2>/dev/null || true
+        return "${rc:-1}"
     elif command -v wget >/dev/null 2>&1; then
-        wget -q --timeout=15 -O "$dest" "$url"
+        if command -v timeout >/dev/null 2>&1; then
+            timeout "$tout" wget -4 -q --tries=1 --timeout=15 -O "$dest" "$url" && [[ -s "$dest" ]] && return 0
+            rm -f "$dest" 2>/dev/null || true
+            timeout "$tout" wget -q --tries=1 --timeout=15 --no-check-certificate -O "$dest" "$url" && [[ -s "$dest" ]] && return 0
+        else
+            wget -q --tries=1 --timeout=15 -O "$dest" "$url" && [[ -s "$dest" ]] && return 0
+        fi
+        rm -f "$dest" 2>/dev/null || true
+        return 1
     else
         return 127
     fi

@@ -1345,8 +1345,8 @@ if [ -f "$BUNDLE_CACHE" ]; then
   fi
 fi
 
-# 2) Direct fast download from Iran Mirror (ParsPack)
-if curl -fsSL --connect-timeout 8 --max-time 60 "${MIRROR}/xray-linux-${GOARCH}" -o "$TMPD/xray" 2>/dev/null && [ -s "$TMPD/xray" ]; then
+# 2) Direct fast download from Iran Mirror (ParsPack — stall-protected so foreign hosts fail over in 6s)
+if curl -4 -fsSL --connect-timeout 6 --speed-limit 8192 --speed-time 6 --max-time 35 "${MIRROR}/xray-linux-${GOARCH}" -o "$TMPD/xray" 2>/dev/null && [ -s "$TMPD/xray" ]; then
   chmod 755 "$TMPD/xray"
   if "$TMPD/xray" version >/dev/null 2>&1; then
     install -m 755 "$TMPD/xray" /usr/local/bin/xray
@@ -1356,7 +1356,7 @@ fi
 
 # 3) Fallback to GitHub MControl bundle-latest
 GH_BIN="https://github.com/htzserv/MControl/releases/download/bundle-latest/xray-linux-${GOARCH}"
-if curl -fsSL --connect-timeout 10 --max-time 60 %s "$GH_BIN" -o "$TMPD/xray" 2>/dev/null || curl -fsSL --connect-timeout 10 --max-time 60 "$GH_BIN" -o "$TMPD/xray" 2>/dev/null; then
+if curl -4 -fsSL --connect-timeout 10 --speed-limit 8192 --speed-time 6 --max-time 60 %s "$GH_BIN" -o "$TMPD/xray" 2>/dev/null || curl -4 -fsSL --connect-timeout 10 --speed-limit 8192 --speed-time 6 --max-time 60 "$GH_BIN" -o "$TMPD/xray" 2>/dev/null; then
   chmod 755 "$TMPD/xray"
   if "$TMPD/xray" version >/dev/null 2>&1; then
     install -m 755 "$TMPD/xray" /usr/local/bin/xray
@@ -1366,7 +1366,7 @@ fi
 
 # 4) Final fallback to official XTLS/Xray-core GitHub release zip
 URL="https://github.com/XTLS/Xray-core/releases/latest/download/${ASSET}"
-curl -fsSL --connect-timeout 10 --max-time 60 %s "$URL" -o "$TMPD/xray.zip" || curl -fsSL --connect-timeout 10 --max-time 60 "$URL" -o "$TMPD/xray.zip"
+curl -4 -fsSL --connect-timeout 10 --speed-limit 8192 --speed-time 6 --max-time 60 %s "$URL" -o "$TMPD/xray.zip" || curl -4 -fsSL --connect-timeout 10 --speed-limit 8192 --speed-time 6 --max-time 60 "$URL" -o "$TMPD/xray.zip"
 if command -v unzip >/dev/null 2>&1; then
   unzip -qo "$TMPD/xray.zip" xray -d "$TMPD"
 else
@@ -1402,8 +1402,8 @@ fi
 MIRROR="%s"
 BUNDLE_CACHE="%s/bundle/mcontrol-bundle-linux-${GOARCH}.tar.gz"
 
-# 1) Fresh direct download from Iran Mirror (ParsPack)
-if curl -fsSL --connect-timeout 8 --max-time 60 "${MIRROR}/xray-linux-${GOARCH}" -o "$TMPD/xray" 2>/dev/null && [ -s "$TMPD/xray" ]; then
+# 1) Fresh direct download from Iran Mirror (ParsPack — stall-protected so foreign hosts fail over in 6s)
+if curl -4 -fsSL --connect-timeout 6 --speed-limit 8192 --speed-time 6 --max-time 35 "${MIRROR}/xray-linux-${GOARCH}" -o "$TMPD/xray" 2>/dev/null && [ -s "$TMPD/xray" ]; then
   chmod 755 "$TMPD/xray"
   if "$TMPD/xray" version >/dev/null 2>&1; then
     install -m 755 "$TMPD/xray" /usr/local/bin/xray
@@ -1413,7 +1413,7 @@ fi
 
 # 2) Fresh download from GitHub MControl bundle-latest
 GH_BIN="https://github.com/htzserv/MControl/releases/download/bundle-latest/xray-linux-${GOARCH}"
-if curl -fsSL --connect-timeout 10 --max-time 60 "$GH_BIN" -o "$TMPD/xray" 2>/dev/null && [ -s "$TMPD/xray" ]; then
+if curl -4 -fsSL --connect-timeout 10 --speed-limit 8192 --speed-time 6 --max-time 60 "$GH_BIN" -o "$TMPD/xray" 2>/dev/null && [ -s "$TMPD/xray" ]; then
   chmod 755 "$TMPD/xray"
   if "$TMPD/xray" version >/dev/null 2>&1; then
     install -m 755 "$TMPD/xray" /usr/local/bin/xray
@@ -1423,7 +1423,7 @@ fi
 
 # 3) Official XTLS/Xray-core GitHub release zip
 URL="https://github.com/XTLS/Xray-core/releases/latest/download/${ASSET}"
-if curl -fsSL --connect-timeout 10 --max-time 60 "$URL" -o "$TMPD/xray.zip" 2>/dev/null && [ -s "$TMPD/xray.zip" ]; then
+if curl -4 -fsSL --connect-timeout 10 --speed-limit 8192 --speed-time 6 --max-time 60 "$URL" -o "$TMPD/xray.zip" 2>/dev/null && [ -s "$TMPD/xray.zip" ]; then
   if command -v unzip >/dev/null 2>&1; then
     unzip -qo "$TMPD/xray.zip" xray -d "$TMPD"
   else

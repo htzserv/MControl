@@ -388,26 +388,31 @@ echo "INSTALLED=$OK"
 `
 	secFetch := ""
 	if secURL != "" {
-		secFetch = fmt.Sprintf(`if [ "$DL_OK" != "1" ]; then rm -f "$TMPD/b.tar.gz"; curl -fsSL --connect-timeout 8 --max-time 45 %s -o "$TMPD/b.tar.gz" && tar -tzf "$TMPD/b.tar.gz" >/dev/null 2>&1 && DL_OK=1; fi`, sshclient.ShQuote(secURL))
+		secFetch = fmt.Sprintf(`if [ "$DL_OK" != "1" ]; then rm -f "$TMPD/b.tar.gz"; mc_fetch_file %s "$TMPD/b.tar.gz" 8 60 0 && tar -tzf "$TMPD/b.tar.gz" >/dev/null 2>&1 && DL_OK=1; fi`, sshclient.ShQuote(secURL))
 	}
-	cmd := mcArchSelfHealSh + fmt.Sprintf(`set -e
+	cmd := mcArchSelfHealSh + mcFetchFileSh + fmt.Sprintf(`set -e
 TMPD=$(mktemp -d)
 trap 'rm -rf "$TMPD"' EXIT
 DL_OK=0
-curl -fsSL --connect-timeout 8 --max-time 45 %s -o "$TMPD/b.tar.gz" && tar -tzf "$TMPD/b.tar.gz" >/dev/null 2>&1 && DL_OK=1 || true
+if mc_fetch_file %s "$TMPD/b.tar.gz" 8 60 0 && tar -tzf "$TMPD/b.tar.gz" >/dev/null 2>&1; then
+  DL_OK=1
+fi
 %s
-[ "$DL_OK" = "1" ] || exit 42
+if [ "$DL_OK" != "1" ]; then
+  echo "Bundle download failed: ${MC_LAST_DL_ERR:-download error}" >&2
+  exit 42
+fi
 tar -xzf "$TMPD/b.tar.gz" -C "$TMPD"`+installBody, sshclient.ShQuote(priURL), secFetch)
 
-	res := h.runOnServer(srv, cmd, 95*time.Second)
+	res := h.runOnServer(srv, cmd, 130*time.Second)
 	if res.Err != nil {
 		// Fallback to Master Cache HTTP pull -> Direct SSH/Peer push
 		if cerr := h.ensureCachedFile("bundle/"+archBundle, ghURL, irURL); cerr == nil {
 			masterURL := h.masterDistBaseURL(h.createDistToken()) + "/bundle/" + archBundle
-			fbCmd := mcArchSelfHealSh + fmt.Sprintf(`set -e
+			fbCmd := mcArchSelfHealSh + mcFetchFileSh + fmt.Sprintf(`set -e
 TMPD=$(mktemp -d)
 trap 'rm -rf "$TMPD"' EXIT
-curl -kfsSL --connect-timeout 8 --max-time 60 %s -o "$TMPD/b.tar.gz" && tar -xzf "$TMPD/b.tar.gz" -C "$TMPD"`+installBody, sshclient.ShQuote(masterURL))
+mc_fetch_file %s "$TMPD/b.tar.gz" 8 60 1 && tar -xzf "$TMPD/b.tar.gz" -C "$TMPD"`+installBody, sshclient.ShQuote(masterURL))
 			res = h.runOnServer(srv, fbCmd, 95*time.Second)
 			if res.Err != nil {
 				stageDir := fmt.Sprintf("/tmp/mc-tg-setup-%d-%d", srv.ID, time.Now().UnixNano())
