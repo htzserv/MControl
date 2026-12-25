@@ -3747,6 +3747,12 @@ body[data-eco="1"] .mc-sel-pop {
   padding-top: 8px;
   border-top: 1px solid color-mix(in srgb, var(--border) 75%, transparent);
 }
+.mc-sel-sep {
+  margin: 6px 10px;
+  border-top: 1px dashed color-mix(in srgb, var(--muted) 48%, transparent);
+  pointer-events: none;
+  user-select: none;
+}
 
 .mc-sel-opt {
   width: 100%;
@@ -21633,7 +21639,7 @@ html body[data-te-v2="1"][data-mc-advanced2="true"] #chrome #util-bar {
                 <select id="cache-target">
                   <option value="bundle">mcontrol-bundle-linux-amd64.tar.gz (Full Static Bundle)</option>
                   <option value="mpulse">mpulse (MPulse Native Engine)</option>
-                  <option value="wattun">wattun (WatTunnel v4.7 Binary)</option>
+                  <option value="wattun">wattun (WatTunnel Binary)</option>
                   <option value="bh">bh (Backhaul Binary)</option>
                   <option value="rathole">rathole (Rathole Binary)</option>
                   <option value="paqet">paqet (Paqet Binary)</option>
@@ -23311,7 +23317,7 @@ html body[data-te-v2="1"][data-mc-advanced2="true"] #chrome #util-bar {
 
         <div class="ms-cat">
           <div class="ms-cat-head">
-            <span>WatTunnel v4.7 (Multi-Conn · Anti-DPI)</span>
+            <span>WatTunnel (Multi-Conn · Anti-DPI)</span>
             <label class="check" style="margin:0; font-size:.7rem; color:var(--muted); text-transform:none;"><input type="checkbox" id="ms-wt-v6"><span>+ IPv6</span></label>
           </div>
           <div class="ms-cat-opts">
@@ -28389,9 +28395,9 @@ function syncKernelIPModeOptions(eng) {
 function mcMpCat(tr, ex) {
   const t = String(tr || '').split('@')[0].trim().toLowerCase();
   if (ex && String(ex.preset || '').toLowerCase() === 'gaming') return 'mpulse_gaming';
-  if (['udp', 'udp-game', 'pulse-udp', 'hybrid'].includes(t)) return 'mpulse_gaming';
+  if (['hybrid', 'udp-game', 'udpsmux', 'udp', 'pulse-udp', 'mhybrid', 'mudp'].includes(t)) return 'mpulse_gaming';
   if (['pulse-l3', 'pulse-mesh', 'pulse-mtls', 'mgre', 'mxlan', 'mtls'].includes(t)) return 'mpulse_direct';
-  if (['pulse-realitymux', 'pulse-xhttpsmux', 'pulse-xhttpmux', 'pulse-tlsmux', 'pulse-kcpmux', 'udpmux', 'udpsmux', 'tcp-mux', 'tls-mux'].includes(t) || t.endsWith('mux')) return 'mpulse_mux';
+  if (['pulse-realitymux', 'pulse-xhttpsmux', 'pulse-xhttpmux', 'pulse-tlsmux', 'pulse-kcpmux', 'udpmux', 'tcp-mux', 'tls-mux'].includes(t) || t.endsWith('mux')) return 'mpulse_mux';
   return 'mpulse_rev';
 }
 
@@ -35261,46 +35267,35 @@ function onEditTunnelEngineChange(presetTrans, presetIpMode) {
     const cur = presetTrans || $('te-trans').value;
     const mpMap = {
       mpulse_direct: [
-        ['pulse-l3','MGRE (Kernel GRE · 8-vIP · IPsec)'],
-        ['pulse-mesh','MXLAN (Kernel VXLAN · 8-vIP · IPsec)'],
-        ['pulse-mtls','MTLS (Direct TLS 1.3 · BBR)']
+        ['pulse-l3',   '#1 MGRE (Kernel GRE · 8-vIP · IPsec)'],
+        ['pulse-mtls', '#2 MTLS (Direct TLS 1.3 · Zero-HoL · BBR)'],
+        ['pulse-mesh', '#3 MXLAN (Kernel VXLAN · 8-vIP · IPsec)']
       ],
       mpulse_gaming: [
-        ['hybrid','MHybrid (Gaming UDP + Direct TCP)'],
-        ['udp','MUDP (Raw UDP Datagrams · UDP Only)'],
-        ['udpmux','MUDPMux (UDP + TCP · KCP + smux)'],
-        ['udpsmux','MUDPSMux (KCP + smux + FEC + Pad)'],
-        ['udp-game','UDP-Game (Multi-Lane UDP + FEC)'],
-        ['pulse-udp','MUDP-Rev (Reverse Gaming UDP)'],
-        ['pulse-kcp','MKCP (Reverse UDP FEC + BBR)'],
-        ['pulse-kcpmux','MKCP-MUX (8-Lane KCP FEC)'],
-        ['pulse-mesh','MXLAN (Kernel VXLAN · 8-vIP UDP)'],
-        ['pulse-l3','MGRE (Kernel GRE · Lowest Ping)'],
-        ['pulse-splice','MSplice (Zero-Copy Raw · Low Ping)'],
-        ['pulse-mtls','MTLS (Direct Zero-HoL · Low Ping)'],
-        ['tcp-direct','MTCP-Direct (Pre-Warmed · Low Ping)']
+        ['hybrid',    '#1 MHybrid (Gaming UDP + Direct TCP · Flagship)'],
+        ['udp-game',  '#2 UDP-Game (Multi-Lane UDP + FEC)'],
+        ['udpsmux',   '#3 MUDPSMux (UDP + TCP · KCP + FEC + Pad)'],
+        ['udp',       '#4 MUDP (Raw Encrypted UDP · UDP Only)'],
+        ['pulse-udp', '#5 MUDP-Rev (Reverse Gaming UDP)']
       ],
       mpulse_rev: [
-        ['pulse-reality','MReality'],
-        ['pulse-xhttps','MXHTTPS'],
-        ['pulse-xhttp','MXHTTP'],
-        ['pulse-tls','MTLS-Rev'],
-        ['pulse-splice','MSplice'],
-        ['tcp-direct','MTCP-Rev'],
-        ['pulse-kcp','MKCP'],
-        ['hybrid','MHybrid'],
-        ['pulse-udp','MUDP-Rev']
+        ['pulse-reality', '#1 MReality (TLS 1.3 Stealth · BBR)'],
+        ['pulse-xhttps',  '#2 MXHTTPS (HTTP/TLS Stream · BBR)'],
+        ['pulse-tls',     '#3 MTLS-Rev (TLS Cloak · BBR)'],
+        ['pulse-kcp',     '#4 MKCP (Reverse UDP FEC · BBR)'],
+        ['pulse-xhttp',   '#5 MXHTTP (Plain HTTP Stream · BBR)'],
+        ['tcp-direct',    '#6 MTCP-Direct (Pre-Warmed 1:1 Pool)'],
+        ['pulse-splice',  '#7 MSplice (Zero-Copy Raw · Lowest Overhead)']
       ],
       mpulse_mux: [
-        ['pulse-realitymux','MReality-MUX'],
-        ['pulse-xhttpsmux','MXHTTPS-MUX'],
-        ['pulse-xhttpmux','MXHTTP-MUX'],
-        ['pulse-tlsmux','MTLS-MUX'],
-        ['pulse-kcpmux','MKCP-MUX'],
-        ['udpmux','MUDPMux'],
-        ['udpsmux','MUDPSMux'],
-        ['tcp-mux','MTCP-MUX'],
-        ['tls-mux','TLS-MUX']
+        ['pulse-realitymux', '#1 MReality-MUX (Multi-Lane Stealth · BBR)'],
+        ['pulse-xhttpsmux',  '#2 MXHTTPS-MUX (Multi-Lane XHTTPS · BBR)'],
+        ['pulse-tlsmux',     '#3 MTLS-MUX (Multi-Lane TLS · BBR)'],
+        ['udpmux',           '#4 MUDPMux (UDP + TCP · KCP + smux)'],
+        ['pulse-kcpmux',     '#5 MKCP-MUX (8-Lane KCP FEC)'],
+        ['pulse-xhttpmux',   '#6 MXHTTP-MUX (Multi-Lane XHTTP · BBR)'],
+        ['tcp-mux',          '#7 MTCP-MUX (Multi-Lane Parallel TCP)'],
+        ['tls-mux',          '#8 TLS-MUX (TLS 1.3 Anti-DPI MUX)']
       ]
     };
     const mpOpts = [...(mpMap[eng] || mpMap.mpulse_rev)];
@@ -35316,23 +35311,23 @@ function onEditTunnelEngineChange(presetTrans, presetIpMode) {
     $('te-trans').value = mpOpts.some(([v]) => v === cur) ? cur : mpOpts[0][0];
   } else if (isWT && $('te-trans')) {
     const cur = presetTrans || $('te-trans').value;
-    if ($('te-trans-lbl')) $('te-trans-lbl').textContent = 'Carrier (WatTunnel v4.7)';
+    if ($('te-trans-lbl')) $('te-trans-lbl').textContent = 'Carrier (WatTunnel)';
     const wtOpts = [
-      ['tcp','TCP Pool (8-Conn Multi-Flow)'],
-      ['tls','TLS Stealth (uTLS + AES-GCM)'],
-      ['wss','WSS (WebSocket + TLS)'],
-      ['h2','HTTP/2 (Multiplexed TLS)'],
-      ['grpc','gRPC (HTTP/2 + TLS)'],
-      ['ws','WS (Plain WebSocket)'],
-      ['udp','UDP (Delay-Paced + FEC)'],
-      ['udp-hop','UDP-Hop (Port Hopping)'],
-      ['udp-dns','UDP-DNS (DNS Masquerade)'],
-      ['icmp','ICMP (Ping-Only Rescue)'],
-      ['tcp-rev','TCP Reverse (Foreign → Iran)'],
-      ['tls-rev','TLS Reverse (Foreign → Iran)'],
-      ['wss-rev','WSS Reverse (Foreign → Iran)'],
-      ['tcp+udp','Bond: TCP + UDP (Multi-Path)'],
-      ['tls+udp','Bond: TLS + UDP (Multi-Path)']
+      ['tls',     '#1 TLS Stealth (uTLS + AES-GCM)'],
+      ['tcp',     '#2 TCP Pool (8-Conn Multi-Flow)'],
+      ['wss',     '#3 WSS (WebSocket + TLS)'],
+      ['h2',      '#4 HTTP/2 (Multiplexed TLS)'],
+      ['grpc',    '#5 gRPC (HTTP/2 + TLS)'],
+      ['tls-rev', '#6 TLS Reverse (Foreign → Iran)'],
+      ['tcp-rev', '#7 TCP Reverse (Foreign → Iran)'],
+      ['wss-rev', '#8 WSS Reverse (Foreign → Iran)'],
+      ['udp-hop', '#9 UDP-Hop (Port Hopping)'],
+      ['udp',     '#10 UDP (Delay-Paced + FEC)'],
+      ['udp-dns', '#11 UDP-DNS (DNS Masquerade)'],
+      ['ws',      '#12 WS (Plain WebSocket)'],
+      ['icmp',    '#13 ICMP (Ping-Only Rescue)'],
+      ['tls+udp', '#14 Bond: TLS + UDP (Multi-Path)'],
+      ['tcp+udp', '#15 Bond: TCP + UDP (Multi-Path)']
     ];
     if (cur && !wtOpts.some(([v]) => v === cur)) wtOpts.unshift([cur, cur.toUpperCase() + ' (Current)']);
     $('te-trans').innerHTML = wtOpts.map(([v, l]) => `<option value="${v}">${l}</option>`).join('');
@@ -38130,6 +38125,9 @@ window.loadBrandProfile = loadBrandProfile;
   }
 
   function renderOptionBtn(opt, isMode) {
+    if (opt.dataset && opt.dataset.sep === '1') {
+      return '<div class="mc-sel-sep" role="separator" aria-hidden="true"></div>';
+    }
     const val = opt.value;
     const lbl = (opt.textContent || opt.label || val).trim();
     const isSel = opt.selected;
@@ -40243,7 +40241,8 @@ window.addEventListener('message', (ev) => {
           <option value="mpulse_gaming">MPulse Gaming</option>
           <option value="mpulse_rev">MPulse Reverse</option>
           <option value="mpulse_mux">MPulse MUX</option>
-          <option value="wattun">WatTunnel v4.7</option>
+          <option disabled data-sep="1">──────────</option>
+          <option value="wattun">WatTunnel</option>
           <option value="backhaul">Backhaul</option>
           <option value="paqet">Paqet</option>
           <option value="rathole">Rathole</option>
@@ -45473,7 +45472,8 @@ function renderM4SmartState(j) {
           <option value="mpulse_gaming">MPulse Gaming</option>
           <option value="mpulse_rev" selected>MPulse Reverse</option>
           <option value="mpulse_mux">MPulse MUX</option>
-          <option value="wattun">WatTunnel v4.7</option>
+          <option disabled data-sep="1">──────────</option>
+          <option value="wattun">WatTunnel</option>
           <option value="backhaul">Backhaul</option>
           <option value="rathole">Rathole</option>
           <option value="udp_group">UDP (Paqet / Backhaul UDP)</option>
@@ -45615,69 +45615,58 @@ function renderM4SmartState(j) {
 <script>
 /* ═════════ MODE 4 — QUICK/PRO NEW TUNNEL + PAIR-PING + S2S COPY + CTRL+K ═════════ */
 const M4_TUN_TRANSPORTS = {
-  // 1. پالس مستقیم — MPulse Direct (Iran -> Foreign Direct & Auto 8-vIP Kernel + IPsec ESP)
+  // 1. MPulse Direct (Iran -> Foreign Direct & Auto 8-vIP Kernel + IPsec ESP) — Ranked
   mpulse_direct: [
-    ['pulse-l3',   'MGRE (Kernel GRE · 8-vIP · IPsec)'],
-    ['pulse-mesh', 'MXLAN (Kernel VXLAN · 8-vIP · IPsec)'],
-    ['pulse-mtls', 'MTLS (Direct TLS 1.3 · Zero-HoL · BBR)']
+    ['pulse-l3',   '#1 MGRE (Kernel GRE · 8-vIP · IPsec)'],
+    ['pulse-mtls', '#2 MTLS (Direct TLS 1.3 · Zero-HoL · BBR)'],
+    ['pulse-mesh', '#3 MXLAN (Kernel VXLAN · 8-vIP · IPsec)']
   ],
-  // 2. پالس گیمینگ — MPulse Gaming (All UDP protocols + Top Low-Ping Protocols)
+  // 2. MPulse Gaming (Focused Gaming / UDP Low-Ping Protocols Only) — Ranked
   mpulse_gaming: [
-    ['hybrid',       'MHybrid (Gaming UDP + Direct TCP)'],
-    ['udp',          'MUDP (Raw UDP Datagrams · UDP Only)'],
-    ['udpmux',       'MUDPMux (UDP + TCP · KCP + smux)'],
-    ['udpsmux',      'MUDPSMux (KCP + smux + FEC + Pad)'],
-    ['udp-game',     'UDP-Game (Multi-Lane UDP + FEC)'],
-    ['pulse-udp',    'MUDP-Rev (Reverse Gaming UDP)'],
-    ['pulse-kcp',    'MKCP (Reverse UDP FEC + BBR)'],
-    ['pulse-kcpmux', 'MKCP-MUX (8-Lane KCP FEC)'],
-    ['pulse-mesh',   'MXLAN (Kernel VXLAN · 8-vIP UDP)'],
-    ['pulse-l3',     'MGRE (Kernel GRE · Lowest Ping)'],
-    ['pulse-splice', 'MSplice (Zero-Copy Raw · Low Ping)'],
-    ['pulse-mtls',   'MTLS (Direct Zero-HoL · Low Ping)'],
-    ['tcp-direct',   'MTCP-Direct (Pre-Warmed · Low Ping)']
+    ['hybrid',    '#1 MHybrid (Gaming UDP + Direct TCP · Flagship)'],
+    ['udp-game',  '#2 UDP-Game (Multi-Lane UDP + FEC)'],
+    ['udpsmux',   '#3 MUDPSMux (UDP + TCP · KCP + FEC + Pad)'],
+    ['udp',       '#4 MUDP (Raw Encrypted UDP · UDP Only)'],
+    ['pulse-udp', '#5 MUDP-Rev (Reverse Gaming UDP)']
   ],
-  // 3. پالس ریورس — MPulse Reverse
+  // 3. MPulse Reverse (Foreign -> Iran Stealth & High-Speed) — Ranked
   mpulse_rev: [
-    ['pulse-reality', 'MReality'],
-    ['pulse-xhttps',  'MXHTTPS'],
-    ['pulse-xhttp',   'MXHTTP'],
-    ['pulse-tls',     'MTLS-Rev'],
-    ['pulse-splice',  'MSplice'],
-    ['tcp-direct',    'MTCP-Rev'],
-    ['pulse-kcp',     'MKCP'],
-    ['hybrid',        'MHybrid'],
-    ['pulse-udp',     'MUDP-Rev']
+    ['pulse-reality', '#1 MReality (TLS 1.3 Stealth · BBR)'],
+    ['pulse-xhttps',  '#2 MXHTTPS (HTTP/TLS Stream · BBR)'],
+    ['pulse-tls',     '#3 MTLS-Rev (TLS Cloak · BBR)'],
+    ['pulse-kcp',     '#4 MKCP (Reverse UDP FEC · BBR)'],
+    ['pulse-xhttp',   '#5 MXHTTP (Plain HTTP Stream · BBR)'],
+    ['tcp-direct',    '#6 MTCP-Direct (Pre-Warmed 1:1 Pool)'],
+    ['pulse-splice',  '#7 MSplice (Zero-Copy Raw · Lowest Overhead)']
   ],
-  // 4. پالس ماکس — MPulse MUX
+  // 4. MPulse MUX (Multi-Lane Multiplexed High-Concurrency) — Ranked
   mpulse_mux: [
-    ['pulse-realitymux', 'MReality-MUX'],
-    ['pulse-xhttpsmux',  'MXHTTPS-MUX'],
-    ['pulse-xhttpmux',   'MXHTTP-MUX'],
-    ['pulse-tlsmux',     'MTLS-MUX'],
-    ['pulse-kcpmux',     'MKCP-MUX'],
-    ['udpmux',           'MUDPMux'],
-    ['udpsmux',          'MUDPSMux'],
-    ['tcp-mux',          'MTCP-MUX'],
-    ['tls-mux',          'TLS-MUX']
+    ['pulse-realitymux', '#1 MReality-MUX (Multi-Lane Stealth · BBR)'],
+    ['pulse-xhttpsmux',  '#2 MXHTTPS-MUX (Multi-Lane XHTTPS · BBR)'],
+    ['pulse-tlsmux',     '#3 MTLS-MUX (Multi-Lane TLS · BBR)'],
+    ['udpmux',           '#4 MUDPMux (UDP + TCP · KCP + smux)'],
+    ['pulse-kcpmux',     '#5 MKCP-MUX (8-Lane KCP FEC)'],
+    ['pulse-xhttpmux',   '#6 MXHTTP-MUX (Multi-Lane XHTTP · BBR)'],
+    ['tcp-mux',          '#7 MTCP-MUX (Multi-Lane Parallel TCP)'],
+    ['tls-mux',          '#8 TLS-MUX (TLS 1.3 Anti-DPI MUX)']
   ],
-  // 4. WatTunnel v4.7 (Encrypted Multi-Conn Pool + Delay Pacer + AES-128-GCM)
+  // 5. WatTunnel (Encrypted Multi-Conn Pool + Delay Pacer + AES-128-GCM) — Ranked
   wattun: [
-    ['tcp',     'TCP Pool (8-Conn Multi-Flow)'],
-    ['tls',     'TLS Stealth (uTLS + AES-GCM)'],
-    ['wss',     'WSS (WebSocket + TLS)'],
-    ['h2',      'HTTP/2 (Multiplexed TLS)'],
-    ['grpc',    'gRPC (HTTP/2 + TLS)'],
-    ['ws',      'WS (Plain WebSocket)'],
-    ['udp',     'UDP (Delay-Paced + FEC)'],
-    ['udp-hop', 'UDP-Hop (Port Hopping)'],
-    ['udp-dns', 'UDP-DNS (DNS Masquerade)'],
-    ['icmp',    'ICMP (Ping-Only Rescue)'],
-    ['tcp-rev', 'TCP Reverse (Foreign → Iran)'],
-    ['tls-rev', 'TLS Reverse (Foreign → Iran)'],
-    ['wss-rev', 'WSS Reverse (Foreign → Iran)'],
-    ['tcp+udp', 'Bond: TCP + UDP (Multi-Path)'],
-    ['tls+udp', 'Bond: TLS + UDP (Multi-Path)']
+    ['tls',     '#1 TLS Stealth (uTLS + AES-GCM)'],
+    ['tcp',     '#2 TCP Pool (8-Conn Multi-Flow)'],
+    ['wss',     '#3 WSS (WebSocket + TLS)'],
+    ['h2',      '#4 HTTP/2 (Multiplexed TLS)'],
+    ['grpc',    '#5 gRPC (HTTP/2 + TLS)'],
+    ['tls-rev', '#6 TLS Reverse (Foreign → Iran)'],
+    ['tcp-rev', '#7 TCP Reverse (Foreign → Iran)'],
+    ['wss-rev', '#8 WSS Reverse (Foreign → Iran)'],
+    ['udp-hop', '#9 UDP-Hop (Port Hopping)'],
+    ['udp',     '#10 UDP (Delay-Paced + FEC)'],
+    ['udp-dns', '#11 UDP-DNS (DNS Masquerade)'],
+    ['ws',      '#12 WS (Plain WebSocket)'],
+    ['icmp',    '#13 ICMP (Ping-Only Rescue)'],
+    ['tls+udp', '#14 Bond: TLS + UDP (Multi-Path)'],
+    ['tcp+udp', '#15 Bond: TCP + UDP (Multi-Path)']
   ],
   // Backhaul — Unified Single Menu (7 official core transports only)
   backhaul: [
@@ -45772,7 +45761,7 @@ function m4UpdateTunTrLabel() {
   if (!$('m4-nt-lbl-tr')) return;
   if (curEng === 'backhaul_mux') $('m4-nt-lbl-tr').textContent = fa ? 'ترنسپورت Backhaul MUX (A–Z)' : 'Backhaul MUX Transport (A–Z)';
   else if (curEng === 'udp_group') $('m4-nt-lbl-tr').textContent = fa ? 'پروتکل UDP (A–Z)' : 'UDP Protocol (A–Z)';
-  else if (curEng === 'wattun') $('m4-nt-lbl-tr').textContent = fa ? 'کریر WatTunnel v4.7 (سرعت و ضد-DPI)' : 'WatTunnel v4.7 Carrier (High-Speed Anti-DPI)';
+  else if (curEng === 'wattun') $('m4-nt-lbl-tr').textContent = fa ? 'کریر WatTunnel (سرعت و ضد-DPI)' : 'WatTunnel Carrier (High-Speed Anti-DPI)';
   else if (curEng === 'backhaul') $('m4-nt-lbl-tr').textContent = fa ? 'ترنسپورت Backhaul (A–Z)' : 'Backhaul Transport (A–Z)';
   else if (curEng === 'gost') $('m4-nt-lbl-tr').textContent = fa ? 'ترنسپورت GOST v3 (تانل مستقیم مخفی)' : 'GOST v3 Transport (Direct Encrypted)';
   else if (curEng === 'mpulse_direct') $('m4-nt-lbl-tr').textContent = fa ? 'پروتکل پالس مستقیم (Direct / 8-vIP)' : 'MPulse Direct Protocol (Direct / 8-vIP)';

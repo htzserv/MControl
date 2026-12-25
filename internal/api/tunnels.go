@@ -4232,6 +4232,13 @@ echo "active"
   "$ipt" -w 2 -C INPUT -p %[1]s --dport %[2]d -m comment --comment %[3]s -j ACCEPT 2>/dev/null || "$ipt" -w 2 -I INPUT -p %[1]s --dport %[2]d -m comment --comment %[3]s -j ACCEPT 2>/dev/null || true
 done
 `, wtProto, t.TunnelPort, wtTag)
+			if strings.Contains(wtCarrier, "+") && strings.Contains(wtCarrier, "udp") && wtProto != "udp" {
+				openPort += fmt.Sprintf(`for ipt in iptables ip6tables; do
+  command -v "$ipt" >/dev/null 2>&1 || continue
+  "$ipt" -w 2 -C INPUT -p udp --dport %[1]d -m comment --comment %[2]s -j ACCEPT 2>/dev/null || "$ipt" -w 2 -I INPUT -p udp --dport %[1]d -m comment --comment %[2]s -j ACCEPT 2>/dev/null || true
+done
+`, t.TunnelPort, wtTag)
+			}
 			if wtRev {
 				irPrep = openPort + irPrep
 			} else {
