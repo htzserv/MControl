@@ -7,6 +7,7 @@ import (
 	"crypto/tls"
 	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net"
@@ -1184,6 +1185,7 @@ func (h *Handler) handlePanelPortSync(w http.ResponseWriter, r *http.Request) {
 		BaseURL   string `json:"base_url"`
 		Username  string `json:"username"`
 		Password  string `json:"password"`
+		Insecure  bool   `json:"allow_insecure"`
 	}
 	if !readJSON(w, r, &req) {
 		return
@@ -1194,8 +1196,24 @@ func (h *Handler) handlePanelPortSync(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	jar, _ := cookiejar.New(nil)
-	tr := &http.Transport{
-		TLSClientConfig: &tls.Config{InsecureSkipVerify: true},
+	tr := &http.Transport{}
+	if h.tenantMode {
+		tr = publicOnlyTransport()
+	}
+	tr.TLSClientConfig = &tls.Config{InsecureSkipVerify: req.Insecure}
+	if !req.Insecure && strings.HasPrefix(strings.ToLower(base), "https://") {
+		// Verify the certificate before any password leaves this machine.
+		probe := &http.Client{Timeout: 10 * time.Second, Transport: tr,
+			CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+		resp, err := probe.Get(base)
+		var certErr *tls.CertificateVerificationError
+		if errors.As(err, &certErr) {
+			writeJSON(w, http.StatusBadRequest, map[string]any{"ok": false, "bad_certificate": true, "error": "TLS certificate is not trusted: " + certErr.Error()})
+			return
+		}
+		if err == nil {
+			_ = resp.Body.Close()
+		}
 	}
 	defer tr.CloseIdleConnections()
 	client := &http.Client{

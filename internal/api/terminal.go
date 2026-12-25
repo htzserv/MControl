@@ -299,9 +299,6 @@ func (h *Handler) wsAuthUser(r *http.Request) (string, bool) {
 		}
 	}
 	tok := strings.TrimPrefix(strings.TrimSpace(r.Header.Get("Authorization")), "Bearer ")
-	if tok == "" {
-		tok = strings.TrimSpace(r.URL.Query().Get("token"))
-	}
 	u, ok := h.verifyToken(tok)
 	if !ok || isRestrictedWSRole(u) {
 		return "", false
@@ -1285,7 +1282,13 @@ func (h *Handler) handleCustomWSTerm(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		return
 	}
-	startSSHPersistentPTY(sid, ent.user, "custom", ent.target.Host, ent.target, cols, rows, ws, nil)
+	addr := net.JoinHostPort(strings.ToLower(ent.target.Host), strconv.Itoa(ent.target.Port))
+	ent.target.KnownKey = h.termHostKeys()[addr]
+	startSSHPersistentPTY(sid, ent.user, "custom", ent.target.Host, ent.target, cols, rows, ws, func(fp string) {
+		if ent.target.KnownKey == "" {
+			h.setTermHostKey(addr, fp)
+		}
+	})
 }
 
 // ── Persistent Terminal Custom IP History & Saved Credentials ────────────────
@@ -1475,5 +1478,11 @@ func (h *Handler) handleDeleteTermCustomHost(w http.ResponseWriter, r *http.Requ
 	}
 	h.saveTermCustomHostsLocked(out)
 	termCustomHostsMu.Unlock()
+	// Deleting a saved host also forgets its pinned key (e.g. after a server reinstall).
+	keyPort := port
+	if keyPort <= 0 {
+		keyPort = 22
+	}
+	h.setTermHostKey(net.JoinHostPort(strings.ToLower(host), strconv.Itoa(keyPort)), "")
 	writeJSON(w, http.StatusOK, map[string]any{"ok": true})
 }

@@ -399,6 +399,9 @@ func main() {
 		log.Printf("MControl v%s listening on %s://0.0.0.0%s/%s/", version.Current, scheme, addr, webPath)
 	} else {
 		log.Printf("MControl v%s (First-Time Setup) listening on %s://0.0.0.0%s/", version.Current, scheme, addr)
+		if tok := apiHandler.SetupToken(); tok != "" {
+			log.Printf("Setup token (required once, to claim this panel): %s", tok)
+		}
 	}
 
 	// Confirm healthy startup after 5s and clear pending auto-rollback marker

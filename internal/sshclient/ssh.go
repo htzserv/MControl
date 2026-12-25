@@ -1656,7 +1656,7 @@ if command -v openssl >/dev/null 2>&1; then
 fi
 cat <<'PYEOF' > /usr/local/bin/mcontrol-agent.py
 #!/usr/bin/env python3
-import hmac, http.server, json, os, ssl, subprocess, threading, time, urllib.request
+import hashlib, hmac, http.client, http.server, json, os, ssl, subprocess, threading, time, urllib.error, urllib.parse, urllib.request
 
 PEER = os.environ.get("MC_PEER", "")
 MASTER_IP = os.environ.get("MC_MASTER_IP", "")
@@ -1849,14 +1849,30 @@ def _bg_stats_loop():
 def _bg_heartbeat_loop():
     if not MASTER_URL or not PEER:
         return
-    ctx_hb = ssl._create_unverified_context()
+    pinned = [""]
     url = MASTER_URL + "/_mc_agent/heartbeat"
     while True:
         time.sleep(10.0)
         try:
             data = json.dumps(get_cached_stats()).encode()
             req = urllib.request.Request(url, data=data, headers={"Content-Type": "application/json", "X-Peer-Code": PEER}, method="POST")
-            urllib.request.urlopen(req, timeout=6, context=ctx_hb).read()
+            try:
+                urllib.request.urlopen(req, timeout=6, context=ssl.create_default_context()).read()
+            except urllib.error.URLError as e:
+                # Self-signed master: pin the first certificate seen and reject any change.
+                if not isinstance(getattr(e, "reason", None), ssl.SSLCertVerificationError):
+                    raise
+                u = urllib.parse.urlsplit(url)
+                c = http.client.HTTPSConnection(u.hostname, u.port or 443, timeout=6, context=ssl._create_unverified_context())
+                c.connect()
+                fp = hashlib.sha256(c.sock.getpeercert(True)).hexdigest()
+                if pinned[0] and pinned[0] != fp:
+                    c.close()
+                    raise
+                pinned[0] = fp
+                c.request("POST", u.path, body=data, headers=dict(req.header_items()))
+                c.getresponse().read()
+                c.close()
         except Exception:
             pass
 

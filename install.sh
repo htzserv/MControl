@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# MControl v1.1.3.7 — 2-Step MDesign Interactive Installer (Step 1: Iran/Foreign -> Step 2: Stable/Beta ± Engines)
-MODULE_VERSION="1.1.3.7"
+# MControl v1.1.4 — 2-Step MDesign Interactive Installer (Step 1: Iran/Foreign -> Step 2: Stable/Beta ± Engines)
+MODULE_VERSION="1.1.4"
 set -euo pipefail
 umask 077
 
@@ -400,13 +400,6 @@ mc_http_fetch() {
         if [[ "$rc" -eq 0 && -s "$dest" ]]; then return 0; fi
         [[ "$rc" -eq 0 ]] && rc=1
         case "$rc" in
-            35|51|60|77)
-                rm -f "$dest" 2>/dev/null || true
-                rc=0
-                err=$(curl -4 -kfsSL --connect-timeout 10 --speed-limit 8192 --speed-time 8 --max-time 180 "$url" -o "$dest" 2>&1) || rc=$?
-                if [[ "$rc" -eq 0 && -s "$dest" ]]; then return 0; fi
-                [[ "$rc" -eq 0 ]] && rc=1
-                ;;
             6|7)
                 rm -f "$dest" 2>/dev/null || true
                 rc=0
@@ -426,7 +419,6 @@ mc_http_fetch() {
             rm -f "$dest" 2>/dev/null || true
             if [[ "$wrc" -eq 5 ]]; then
                 wrc=0
-                werr=$(timeout 180 wget -4 --tries=1 --timeout=15 --no-check-certificate -O "$dest" "$url" 2>&1) || wrc=$?
                 if [[ "$wrc" -eq 0 && -s "$dest" ]]; then return 0; fi
             elif [[ "$wrc" -eq 4 ]]; then
                 wrc=0
@@ -494,12 +486,16 @@ install_engines_bundle() {
         echo -e "  ${FR}├─${NC} ${R}✖ Bundle download failed from ${BUNDLE_BASE}/${BUNDLE_FILE}${MC_LAST_DL_ERR:+ (${MC_LAST_DL_ERR})}${NC}"
         return 1
     fi
-    if mc_dl "${BUNDLE_BASE}/${BUNDLE_FILE}.sha256" "$tmp_sha"; then
+    if ! mc_dl "${BUNDLE_BASE}/${BUNDLE_FILE}.sha256" "$tmp_sha"; then
+        rm -f "$tmp_b"
+        echo -e "  ${FR}├─${NC} ${R}✖ Bundle checksum unavailable. Aborted.${NC}"
+        return 1
+    else
         local exp got
         exp=$(awk '{print $1}' "$tmp_sha" | tr -d '[:space:]')
         got=$(sha256sum "$tmp_b" | awk '{print $1}')
         rm -f "$tmp_sha"
-        if [[ -n "$exp" && "${exp,,}" != "${got,,}" ]]; then
+        if [[ -z "$exp" || "${exp,,}" != "${got,,}" ]]; then
             rm -f "$tmp_b"
             echo -e "  ${FR}├─${NC} ${R}✖ Bundle SHA-256 mismatch! Aborted.${NC}"
             return 1
@@ -557,7 +553,10 @@ if ! mc_dl "${RELEASE_BASE}/${BIN_NAME}" "${TMPD}/${BIN_NAME}"; then
     echo -e "  ${FR}└─${NC} ${R}✖ Download failed from ${RELEASE_BASE}/${BIN_NAME}${MC_LAST_DL_ERR:+ (${MC_LAST_DL_ERR})}${NC}"
     exit 1
 fi
-if mc_dl "${RELEASE_BASE}/${BIN_NAME}.sha256" "${TMPD}/${BIN_NAME}.sha256"; then
+if ! mc_dl "${RELEASE_BASE}/${BIN_NAME}.sha256" "${TMPD}/${BIN_NAME}.sha256"; then
+    echo -e "  ${FR}└─${NC} ${R}✖ Checksum file unavailable. Refusing to install an unverified binary.${NC}"
+    exit 1
+else
     (cd "$TMPD" && sha256sum -c "${BIN_NAME}.sha256" >/dev/null)
     echo -e "  ${FR}├─${NC} ${G}✓ Panel binary SHA-256 verified.${NC}"
 fi
@@ -675,6 +674,9 @@ echo -e "  ${FR}├─${NC} ${W}Service      :${NC} ${G}${SVC_STATE}${NC} (v${VE
 echo -e "  ${FR}├─${NC} ${W}Source       :${NC} ${C}${SRC_LBL}${NC} (${CHANNEL^^})"
 [[ -n "$BETA_LINE" ]] && printf '%b' "$BETA_LINE"
 echo -e "  ${FR}├─${NC} ${W}Panel URL    :${NC} ${C}${PANEL_URL}${NC}"
+if [[ -s "${DATA_DIR}/setup.token" ]]; then
+    echo -e "  ${FR}├─${NC} ${W}Setup Token  :${NC} ${Y}$(tr -d '[:space:]' < "${DATA_DIR}/setup.token")${NC}"
+fi
 echo -e "  ${FR}├─${NC} ${W}Port / Proto :${NC} ${Y}${PORT}${NC} (${PANEL_SCHEME^^})"
 [[ -n "$PANEL_WPATH" ]] && echo -e "  ${FR}├─${NC} ${W}Web Path     :${NC} ${Y}/${PANEL_WPATH}/${NC}"
 echo -e "  ${FR}├─${NC} ${W}Data Dir     :${NC} ${DIM}${DATA_DIR}${NC}"

@@ -70,6 +70,7 @@ type probeFlight struct {
 
 type Handler struct {
 	store         *db.Store
+	tenantMode    bool
 	currentPort   string
 	limiter       *limiter
 	distMu        sync.Mutex
@@ -381,7 +382,7 @@ func clientIP(r *http.Request) string {
 	if err != nil {
 		return r.RemoteAddr
 	}
-	return host
+	return proxiedClientIP(host, r.Header)
 }
 
 // ---------------------------------------------------------------------------
@@ -461,31 +462,6 @@ func (h *Handler) verifyToken(token string) (string, bool) {
 	return c.U, true
 }
 
-func isSensitiveAdminGet(path string) bool {
-	switch path {
-	case "/api/backup/db",
-		"/api/local/files/download",
-		"/api/local/logs",
-		"/api/settings/tls",
-		"/api/users/viewer",
-		"/api/profiles/ssh",
-		"/api/outbound/logs",
-		"/api/audit",
-		"/api/telegram/status",
-		"/api/cloudflare/cert/download",
-		"/api/storage-box/download",
-		"/api/outbound/status",
-		"/api/monitors/config",
-		"/api/ops/automation",
-		"/api/terminal/hosts":
-		return true
-	}
-	if strings.HasSuffix(path, "/files/download") || strings.HasSuffix(path, "/term-auth") {
-		return true
-	}
-	return false
-}
-
 func (h *Handler) auth(next http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		var user string
@@ -508,8 +484,7 @@ func (h *Handler) auth(next http.HandlerFunc) http.HandlerFunc {
 				return
 			}
 		}
-		isRestrictedRole := strings.HasPrefix(user, "viewer:") || strings.HasPrefix(user, "operator:")
-		if isRestrictedRole && r.Method == http.MethodGet && isSensitiveAdminGet(r.URL.Path) {
+		if isRestrictedRole(user) && (r.Method == http.MethodGet || r.Method == http.MethodHead) && !restrictedGETAllowed(r.URL.Path) {
 			fail(w, http.StatusForbidden, "admin privileges required to access sensitive data")
 			return
 		}
@@ -1276,6 +1251,8 @@ func (h *Handler) Register(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/local/clean-cache", h.auth(h.handleLocalCleanCache))
 	mux.HandleFunc("POST /api/local/restart", h.auth(h.handleLocalRestart))
 	mux.HandleFunc("GET /api/backup/db", h.auth(h.handleBackupDB))
+	mux.HandleFunc("GET /api/backup/passphrase", h.auth(h.handleBackupPassphrase))
+	mux.HandleFunc("POST /api/backup/passphrase", h.auth(h.handleBackupPassphrase))
 	mux.HandleFunc("POST /api/backup/restore", h.auth(h.handleRestoreDB))
 	mux.HandleFunc("POST /api/backup/inspect", h.auth(h.handleInspectBackup))
 	mux.HandleFunc("GET /api/servers", h.auth(h.handleListServers))
@@ -1515,6 +1492,7 @@ func (h *Handler) handleSetupStatus(w http.ResponseWriter, r *http.Request) {
 	if !done {
 		resp["suggested_path"] = randomPath()
 		resp["current_port"] = h.currentPort
+		resp["token_required"] = true
 	}
 	writeJSON(w, http.StatusOK, resp)
 }
@@ -1522,6 +1500,9 @@ func (h *Handler) handleSetupStatus(w http.ResponseWriter, r *http.Request) {
 func (h *Handler) handleSetupComplete(w http.ResponseWriter, r *http.Request) {
 	if h.store.IsSetupDone() {
 		fail(w, http.StatusForbidden, "setup already completed")
+		return
+	}
+	if !h.requireSetupToken(w, r) {
 		return
 	}
 	var req struct {
@@ -2508,6 +2489,9 @@ func (h *Handler) handleLocalExec(w http.ResponseWriter, r *http.Request) {
 func (h *Handler) handleGetSettings(w http.ResponseWriter, r *http.Request) {
 	st := h.store.GetSettings()
 	user := r.Header.Get("X-MC-User")
+	if st.TwoFAEnabled {
+		st.TwoFASecret = ""
+	}
 	if strings.HasPrefix(user, "viewer:") || strings.HasPrefix(user, "operator:") {
 		st.TwoFASecret = ""
 		st.DefaultSSHPass = ""
@@ -3090,9 +3074,18 @@ func (h *Handler) handleBackupDB(w http.ResponseWriter, r *http.Request) {
 	if !isFull {
 		fname = "mcontrol-partial-backup.zip"
 	}
-	w.Header().Set("Content-Type", "application/zip")
+	payload, fname, err := h.protectBackup(buf.Bytes(), fname)
+	if err != nil {
+		fail(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	ctype := "application/zip"
+	if strings.HasSuffix(fname, ".mcbak") {
+		ctype = "application/octet-stream"
+	}
+	w.Header().Set("Content-Type", ctype)
 	w.Header().Set("Content-Disposition", "attachment; filename=\""+fname+"\"")
-	_, _ = w.Write(buf.Bytes())
+	_, _ = w.Write(payload)
 }
 
 func readZipEntry(f *zip.File, max int64) ([]byte, error) {
@@ -3107,6 +3100,9 @@ func readZipEntry(f *zip.File, max int64) ([]byte, error) {
 func (h *Handler) handleSetupInspectBackup(w http.ResponseWriter, r *http.Request) {
 	if h.store.IsSetupDone() {
 		fail(w, http.StatusForbidden, "setup already completed")
+		return
+	}
+	if !h.requireSetupToken(w, r) {
 		return
 	}
 	h.handleInspectBackup(w, r)
@@ -3127,6 +3123,10 @@ func (h *Handler) handleInspectBackup(w http.ResponseWriter, r *http.Request) {
 	data, err := io.ReadAll(io.LimitReader(file, 256<<20))
 	if err != nil {
 		fail(w, http.StatusInternalServerError, "failed to read file")
+		return
+	}
+	data, ok := h.unlockUpload(w, r, data)
+	if !ok {
 		return
 	}
 	inspectDBBytes := func(raw []byte) (*db.BackupDBSummary, error) {
@@ -3290,6 +3290,9 @@ func (h *Handler) handleSetupRestore(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusForbidden, "setup already completed")
 		return
 	}
+	if !h.requireSetupToken(w, r) {
+		return
+	}
 	h.executeBackupRestore(w, r, true)
 }
 
@@ -3313,6 +3316,10 @@ func (h *Handler) executeBackupRestore(w http.ResponseWriter, r *http.Request, f
 	data, err := io.ReadAll(io.LimitReader(file, 256<<20))
 	if err != nil {
 		fail(w, http.StatusInternalServerError, "failed to read upload")
+		return
+	}
+	data, ok := h.unlockUpload(w, r, data)
+	if !ok {
 		return
 	}
 
@@ -3636,6 +3643,8 @@ func (h *Handler) handleSaveSecurity(w http.ResponseWriter, r *http.Request) {
 	var req struct {
 		Username     string `json:"username"`
 		TwoFAEnabled *bool  `json:"twofa_enabled"`
+		TwoFACode    string `json:"twofa_code"`
+		Password     string `json:"password"`
 	}
 	if !readJSON(w, r, &req) {
 		return
@@ -3652,19 +3661,49 @@ func (h *Handler) handleSaveSecurity(w http.ResponseWriter, r *http.Request) {
 	}
 	st := h.store.GetSettings()
 	en, sec := st.TwoFAEnabled, st.TwoFASecret
-	if req.TwoFAEnabled != nil {
-		en = *req.TwoFAEnabled
-		if en && sec == "" {
-			b := make([]byte, 10)
-			_, _ = rand.Read(b)
+	reply := map[string]any{"ok": true, "token": newToken}
+	code := strings.TrimSpace(req.TwoFACode)
+	ip := clientIP(r)
+	if req.TwoFAEnabled != nil && *req.TwoFAEnabled != en {
+		if h.limiter.wait(ip) > 0 {
+			fail(w, http.StatusTooManyRequests, "too many attempts, retry later")
+			return
+		}
+		switch {
+		case *req.TwoFAEnabled && code == "":
+			// Step 1: hand out a fresh secret, still disabled.
+			b := make([]byte, 20)
+			if _, err := rand.Read(b); err != nil {
+				fail(w, http.StatusInternalServerError, "random generator failed")
+				return
+			}
 			sec = base32.StdEncoding.WithPadding(base32.NoPadding).EncodeToString(b)
+			reply["needs_confirm"], reply["twofa_secret"] = true, sec
+		case *req.TwoFAEnabled:
+			// Step 2: enable only after the authenticator proves it works.
+			if sec == "" || !verifyTOTP(sec, code) {
+				h.limiter.fail(ip)
+				fail(w, http.StatusBadRequest, "invalid 2FA code")
+				return
+			}
+			en = true
+		default:
+			okCode := code != "" && verifyTOTP(sec, code)
+			okPass := req.Password != "" && h.store.VerifyUser(curUser, req.Password)
+			if !okCode && !okPass {
+				h.limiter.fail(ip)
+				writeJSON(w, http.StatusBadRequest, map[string]any{"ok": false, "needs_auth": true, "token": newToken, "error": "current password or 2FA code required"})
+				return
+			}
+			en = false
+		}
+		if err := h.store.Set2FA(en, sec); err != nil {
+			fail(w, http.StatusInternalServerError, err.Error())
+			return
 		}
 	}
-	if err := h.store.Set2FA(en, sec); err != nil {
-		fail(w, http.StatusInternalServerError, err.Error())
-		return
-	}
-	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "token": newToken, "twofa_enabled": en, "twofa_secret": sec})
+	reply["twofa_enabled"] = en
+	writeJSON(w, http.StatusOK, reply)
 }
 
 func (h *Handler) handleLocalSpeedtest(w http.ResponseWriter, r *http.Request) {

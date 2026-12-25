@@ -20153,7 +20153,7 @@ html body[data-te-v2="1"][data-mc-advanced2="true"] #chrome #util-bar {
       </span>
       <span class="nav-bub-drawer ver-slide-drawer">
         <span class="ver-side-lbl" id="nav-ver-side-lbl">Update</span>
-        <span class="mono" id="nav-ver-lbl">v1.1.3.7</span>
+        <span class="mono" id="nav-ver-lbl">v1.1.4</span>
         <span class="ver-upd-drawer" id="nav-ver-drawer">
           <span class="ver-upd-sep">•</span>
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5"/><path d="m5 12 7-7 7 7"/></svg>
@@ -24663,8 +24663,8 @@ async function connectPtyTerm() {
   ptyTerm = new MCTerm(el, sz.cols, sz.rows);
   ptyTerm.clearAll();
   setPtyStatus('warn', 'Connecting...');
-  let authParam = `token=${encodeURIComponent(token)}`;
-  if (!String(token || '').startsWith('sa.')) {
+  let authParam = '';
+  {
     try {
       const tr = await api('api/ws-ticket', 'POST');
       if (mySeq !== _ptyConnSeq) return;
@@ -32987,7 +32987,18 @@ async function issueDomainSSL() {
 async function saveSecuritySettings() {
   const username = $('set-uname').value.trim();
   const twofa_enabled = $('set-2fa-en').checked;
-  const res = await api('api/settings/security', 'POST', { username, twofa_enabled });
+  let res = await api('api/settings/security', 'POST', { username, twofa_enabled });
+  const faUI = (localStorage.getItem('mc_lang') || document.documentElement.lang || '').startsWith('fa');
+  if (res.needs_auth) {
+    if (res.token) { token = res.token; ls.set('mc_token', token); }
+    const v = prompt(faUI ? 'برای غیرفعال‌کردن 2FA، رمز فعلی یا کد 6 رقمی را وارد کنید' : 'Enter your current password or a 2FA code to disable 2FA');
+    if (v) res = await api('api/settings/security', 'POST', { username, twofa_enabled, password: v, twofa_code: v });
+  } else if (res.needs_confirm) {
+    if (res.token) { token = res.token; ls.set('mc_token', token); }
+    $('set-2fa-sec').textContent = res.twofa_secret;
+    const code = prompt((faUI ? 'این کلید را در اپ Authenticator اضافه کنید و کد 6 رقمی را بنویسید:\n' : 'Add this key to your authenticator app, then type the 6-digit code:\n') + res.twofa_secret);
+    res = code ? await api('api/settings/security', 'POST', { username, twofa_enabled, twofa_code: code.trim() }) : { ok: false, error: faUI ? '2FA فعال نشد' : '2FA was not enabled' };
+  }
   if (res.ok) {
     if (res.token) { token = res.token; ls.set('mc_token', token); }
     if (res.twofa_secret) $('set-2fa-sec').textContent = res.twofa_secret;
@@ -42139,7 +42150,7 @@ function ensureNavCompactMenu() {
       `</button>` +
       `<button type="button" class="ncm-row" id="ncm-upd-row" onclick="closeNavCompactMenu(); openUpdateModal()">` +
         `<span class="ncm-l"><span class="ncm-ico" style="color:var(--accent);"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5"/><path d="m5 12 7-7 7 7"/></svg></span><span id="ncm-upd-txt">Update</span></span>` +
-        `<span class="ncm-r"><span class="ncm-pill" id="ncm-upd-badge" style="display:none;"></span><span class="ncm-pill mono" id="ncm-ver-pill">v1.1.3.7</span></span>` +
+        `<span class="ncm-r"><span class="ncm-pill" id="ncm-upd-badge" style="display:none;"></span><span class="ncm-pill mono" id="ncm-ver-pill">v1.1.4</span></span>` +
       `</button>` +
       `<div class="ncm-sep"></div>` +
       `<div class="ncm-inline">` +
@@ -42295,7 +42306,7 @@ function syncNavCompactMenu() {
   }
 
   const vLbl = $('nav-ver-lbl');
-  if ($('ncm-ver-pill') && vLbl) $('ncm-ver-pill').textContent = vLbl.textContent || 'v1.1.3.7';
+  if ($('ncm-ver-pill') && vLbl) $('ncm-ver-pill').textContent = vLbl.textContent || 'v1.1.4';
   const updRow = $('ncm-upd-row');
   if (updRow) updRow.classList.toggle('has-upd', hasUpd);
   const uBdg = $('ncm-upd-badge');
@@ -43442,8 +43453,8 @@ async function tmConnectSession(tabId, opts) {
   const freshParam = forceFresh ? '&fresh=1' : '';
 
   const getPanelAuthParam = async () => {
-    let ap = `token=${encodeURIComponent(token)}`;
-    if (!String(token || '').startsWith('sa.')) {
+    let ap = '';
+    {
       try {
         const tr = await api('api/ws-ticket', 'POST');
         if (mySeq !== ses.seq) return null;
@@ -52669,5 +52680,6 @@ async function runCleanResetAllMain() {
 
 
 
+<script src="security.js"></script>
 </body>
 </html>

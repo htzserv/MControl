@@ -2362,6 +2362,12 @@ func (h *Handler) handleListTunnels(w http.ResponseWriter, r *http.Request) {
 			list[i].Subnet = fmt.Sprintf("10.10.%d", (list[i].ID%240)+10)
 		}
 	}
+	if isRestrictedRole(r.Header.Get("X-MC-User")) {
+		for i := range list {
+			list[i].Token = ""
+			list[i].ExtraJSON = scrubJSON(list[i].ExtraJSON)
+		}
+	}
 	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "tunnels": list})
 }
 

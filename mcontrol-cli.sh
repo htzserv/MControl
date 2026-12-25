@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# MControl v1.1.3.7 — MDesign Terminal Menu (Static IP-Only Header)
-MODULE_VERSION="1.1.3.7"
+# MControl v1.1.4 — MDesign Terminal Menu (Static IP-Only Header)
+MODULE_VERSION="1.1.4"
 set -u
 umask 077
 
@@ -46,12 +46,6 @@ mc_http_get() {
         if [[ "$rc" -eq 0 && -s "$dest" ]]; then return 0; fi
         [[ "$rc" -eq 0 ]] && rc=1
         case "$rc" in
-            35|51|60|77)
-                rm -f "$dest" 2>/dev/null || true
-                rc=0
-                curl -4 -kfSL --connect-timeout 10 --speed-limit 8192 --speed-time 8 --max-time "$tout" "$url" -o "$dest" || rc=$?
-                if [[ "$rc" -eq 0 && -s "$dest" ]]; then return 0; fi
-                ;;
             6|7)
                 rm -f "$dest" 2>/dev/null || true
                 rc=0
@@ -65,7 +59,6 @@ mc_http_get() {
         if command -v timeout >/dev/null 2>&1; then
             timeout "$tout" wget -4 -q --tries=1 --timeout=15 -O "$dest" "$url" && [[ -s "$dest" ]] && return 0
             rm -f "$dest" 2>/dev/null || true
-            timeout "$tout" wget -q --tries=1 --timeout=15 --no-check-certificate -O "$dest" "$url" && [[ -s "$dest" ]] && return 0
         else
             wget -q --tries=1 --timeout=15 -O "$dest" "$url" && [[ -s "$dest" ]] && return 0
         fi

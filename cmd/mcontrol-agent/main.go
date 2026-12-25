@@ -319,18 +319,37 @@ func startHeartbeatLoop() {
 	if masterURL == "" || primaryPeer == "" {
 		return
 	}
+	// InsecureSkipVerify only disables the default check; VerifyConnection below replaces it.
+	seenFP := masterCertFP
+	var fpMu sync.Mutex
 	tlsCfg := &tls.Config{InsecureSkipVerify: true}
-	if masterCertFP != "" {
-		tlsCfg.VerifyPeerCertificate = func(rawCerts [][]byte, _ [][]*x509.Certificate) error {
-			if len(rawCerts) == 0 {
-				return fmt.Errorf("missing master certificate")
-			}
-			sum := sha256.Sum256(rawCerts[0])
-			if hex.EncodeToString(sum[:]) != masterCertFP {
-				return fmt.Errorf("master TLS certificate pin mismatch")
-			}
-			return nil
+	tlsCfg.VerifyConnection = func(cs tls.ConnectionState) error {
+		if len(cs.PeerCertificates) == 0 {
+			return fmt.Errorf("missing master certificate")
 		}
+		leaf := cs.PeerCertificates[0]
+		sum := sha256.Sum256(leaf.Raw)
+		got := hex.EncodeToString(sum[:])
+		fpMu.Lock()
+		defer fpMu.Unlock()
+		if masterCertFP == "" {
+			opts := x509.VerifyOptions{DNSName: cs.ServerName, Intermediates: x509.NewCertPool()}
+			for _, c := range cs.PeerCertificates[1:] {
+				opts.Intermediates.AddCert(c)
+			}
+			if cs.ServerName != "" {
+				if _, err := leaf.Verify(opts); err == nil {
+					return nil
+				}
+			}
+			if seenFP == "" {
+				seenFP = got
+			}
+		}
+		if got != seenFP {
+			return fmt.Errorf("master TLS certificate pin mismatch")
+		}
+		return nil
 	}
 	client := &http.Client{
 		Timeout: 6 * time.Second,

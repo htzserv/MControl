@@ -1,6 +1,7 @@
 package api
 
 import (
+	"crypto/tls"
 	"bytes"
 	"context"
 	"encoding/json"
@@ -571,6 +572,32 @@ func (h *Handler) runMonitorProbe(m *db.Monitor) probeOutcome {
 		proxy = fmt.Sprintf("127.0.0.1:%d", outboundSocksPort)
 	}
 
+	if h.tenantMode {
+		proxy = "" // a master-side proxy would resolve names out of our reach
+		switch m.Type {
+		case "tcp", "ping":
+			host, port := m.Target, ""
+			if m.Type == "tcp" {
+				var err error
+				if host, port, err = net.SplitHostPort(m.Target); err != nil {
+					out.Msg = err.Error()
+					return out
+				}
+			}
+			ip, err := resolvePublic(host, timeout)
+			if err != nil {
+				out.Msg = err.Error()
+				return out
+			}
+			cp := *m
+			cp.Target = ip
+			if port != "" {
+				cp.Target = net.JoinHostPort(ip, port)
+			}
+			m = &cp
+		}
+	}
+
 	switch m.Type {
 	case "tcp":
 		var conn net.Conn
@@ -641,6 +668,11 @@ func (h *Handler) runMonitorProbe(m *db.Monitor) probeOutcome {
 			targetURL = "http://" + targetURL
 		}
 		client := updater.MakeHTTPClientInsecure(timeout, proxy)
+		if h.tenantMode {
+			tr := publicOnlyTransport()
+			tr.TLSClientConfig = &tls.Config{InsecureSkipVerify: true} // reported below, not hidden
+			client = &http.Client{Timeout: timeout, Transport: tr}
+		}
 		req, err := http.NewRequest(http.MethodGet, targetURL, nil)
 		if err != nil {
 			out.Msg = err.Error()
@@ -677,6 +709,9 @@ func (h *Handler) runMonitorProbe(m *db.Monitor) probeOutcome {
 		}
 		out.Up = true
 		out.Msg = fmt.Sprintf("HTTP %d (%dms)", resp.StatusCode, out.LatencyMs)
+		if warn := certWarning(resp.TLS, resp.Request.URL.Hostname()); warn != "" {
+			out.Msg += " ⚠ untrusted TLS certificate: " + warn
+		}
 		return out
 	}
 }

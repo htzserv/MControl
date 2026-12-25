@@ -655,6 +655,9 @@ func (h *Handler) sendTelegramBackup(chatID int64, reason string) error {
 	if err != nil {
 		return err
 	}
+	if data, fname, err = h.protectBackup(data, fname); err != nil {
+		return err
+	}
 	srvs, _ := h.store.ListServers()
 	tuns, _ := h.store.ListTunnels()
 	st := h.store.GetSettings()
@@ -666,6 +669,9 @@ func (h *Handler) sendTelegramBackup(chatID int64, reason string) error {
 		"📦 <b>%s Backup</b> (%s)\n• Version: <code>v%s</code>\n• Servers: <b>%d</b> | Tunnels: <b>%d</b>\n• Size: <code>%.1f KB</code>\n• Time: <code>%s</code>",
 		tgEsc(panelName), tgEsc(reason), version.Current, len(srvs), len(tuns), float64(len(data))/1024.0, time.Now().Format("2006-01-02 15:04:05"),
 	)
+	if !strings.HasSuffix(fname, ".mcbak") {
+		caption += "\n⚠️ Not encrypted: set a backup passphrase in Settings."
+	}
 	if err := h.tgSendDocument(cfg.BotToken, chatID, fname, data, caption); err != nil {
 		return err
 	}

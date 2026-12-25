@@ -164,6 +164,7 @@ func (m *Manager) getOrOpenTenant(id int64) (*tenantInstance, error) {
 		_ = store.SetSetting("setup_done", "1")
 	}
 	h := api.New(store, m.activePort)
+	h.SetTenantMode()
 	mux := http.NewServeMux()
 	h.Register(mux)
 	h.StartAutoProbe()

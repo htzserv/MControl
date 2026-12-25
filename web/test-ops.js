@@ -929,8 +929,8 @@ async function connectLivePTY() {
   if (OPS_UI.termTarget.startsWith('fleet:')) { toast('Pick a single server for Live PTY', 'bad'); return; }
   closePtyWS();
   const seq = OPS_UI.termSeq;
-  let authParam = 'token=' + encodeURIComponent(TX.token);
-  if (!String(TX.token || '').startsWith('sa.')) {
+  let authParam = '';
+  {
     const tr = await api('api/ws-ticket', 'POST');
     if (seq !== OPS_UI.termSeq) return;
     if (tr && tr.ok && tr.ticket) authParam = 'ticket=' + encodeURIComponent(tr.ticket);

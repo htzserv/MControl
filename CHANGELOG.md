@@ -1,3 +1,21 @@
+## v1.1.4 (Security Hardening Release)
+
+### Security
+- **Installer & CLI:** removed the fallback that disabled TLS verification; SHA-256 files are now mandatory for the panel binary and engines bundle.
+- **First-run setup token:** completing or restoring a new panel requires a one-time token (`/var/lib/mcontrol/setup.token`, also printed by the installer and service log).
+- **Encrypted backups:** optional passphrase (scrypt + AES-256-GCM, `.mcbak`) for downloads and Telegram backups. Set it in Settings.
+- **Viewer / operator:** API reads are now allow-listed; tunnel tokens and secret fields are stripped.
+- **2FA:** enabling requires a valid code; disabling requires the password or a code.
+- **SaaS tenants:** monitors and panel port sync can no longer reach internal or local addresses of the master.
+- **TLS:** panel port sync verifies certificates unless explicitly allowed; agents pin self-signed master certificates.
+- **Terminal:** session tokens are no longer accepted in the WebSocket query string; custom SSH hosts have pinned host keys.
+- **Login throttling:** real client IP is honoured behind a local reverse proxy or Cloudflare.
+
+### Upgrade notes
+- Set a backup passphrase after upgrading; without one, backups stay unencrypted.
+- Re-install/update peer agents to apply the new heartbeat certificate check.
+- Release mirrors must publish the `.sha256` files.
+
 ## v1.1.3.7 (Dual-Accent Universal Palette & Distinct Theme Backdrops)
 
 ### Universal Dual-Color Accents & Distinct Style Canvases (`web/index.html`)

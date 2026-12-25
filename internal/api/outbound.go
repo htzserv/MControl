@@ -814,7 +814,7 @@ func (h *Handler) handleOutboundFetchSub(w http.ResponseWriter, r *http.Request)
 		}
 	}
 
-	bodyStr, subUserInfo := h.fetchSubURLWithFallback(r.Context(), req.URL, "MControl/1.1.3.7 v2rayN/6.0")
+	bodyStr, subUserInfo := h.fetchSubURLWithFallback(r.Context(), req.URL, "MControl/1.1.4 v2rayN/6.0")
 	upB, downB, totB, expTs := parseSubUserinfo(subUserInfo)
 	if strings.TrimSpace(bodyStr) == "" {
 		fail(w, http.StatusBadGateway, "failed to download subscription URL (check connectivity or enable Outbound first)")
@@ -1723,7 +1723,7 @@ func (h *Handler) syncAllOutboundSubs() {
 			continue
 		}
 		ctx, cancel := context.WithTimeout(context.Background(), 25*time.Second)
-		bodyStr, subUserInfo := h.fetchSubURLWithFallback(ctx, sub.URL, "MControl/1.1.3.7 v2rayNG/1.8.23")
+		bodyStr, subUserInfo := h.fetchSubURLWithFallback(ctx, sub.URL, "MControl/1.1.4 v2rayNG/1.8.23")
 		cancel()
 		if strings.TrimSpace(bodyStr) == "" {
 			continue
