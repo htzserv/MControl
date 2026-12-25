@@ -358,6 +358,10 @@ ver_of() {
   [ -n "$p" ] || p=$(find_bin "$b" || true)
   [ -n "$p" ] || return 0
   case "$b" in
+    mpulse)
+      raw=$(timeout 2 "$p" --version 2>&1 || timeout 2 "$p" -version 2>&1 || true)
+      extract_semver "$raw"
+      ;;
     bh|backhaul)
       raw=$(timeout 2 "$p" -v 2>&1 || true)
       v=$(extract_semver "$raw")
@@ -366,10 +370,6 @@ ver_of() {
       ;;
     xray)
       raw=$(timeout 2 "$p" version 2>&1 | head -n 2 || true)
-      extract_semver "$raw"
-      ;;
-    mpulse)
-      raw=$(timeout 2 "$p" --version 2>&1 || true)
       extract_semver "$raw"
       ;;
     rathole)
@@ -438,6 +438,10 @@ ver_of() {
   [ -n "$p" ] || p=$(find_bin "$b" || true)
   [ -n "$p" ] || return 0
   case "$b" in
+    mpulse)
+      raw=$(timeout 2 "$p" --version 2>&1 || timeout 2 "$p" -version 2>&1 || true)
+      extract_semver "$raw"
+      ;;
     bh|backhaul)
       raw=$(timeout 2 "$p" -v 2>&1 || true)
       v=$(extract_semver "$raw")

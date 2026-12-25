@@ -1,6 +1,7 @@
 package api
 
 import (
+	"encoding/json"
 	"fmt"
 	"strconv"
 	"strings"
@@ -171,6 +172,7 @@ func (h *Handler) handleTGTunnelCallback(token string, chatID, msgID int64, data
 			return
 		}
 		wiz.Engine = strings.TrimPrefix(data, "mc:tw:eng:")
+		wiz.Preset = ""
 		wiz.Step = "transport"
 		wiz.MenuMsgID = msgID
 		h.tgSetWizard(chatID, wiz)
@@ -184,16 +186,14 @@ func (h *Handler) handleTGTunnelCallback(token string, chatID, msgID int64, data
 		}
 		tr := strings.TrimPrefix(data, "mc:tw:tr:")
 		if wiz.Engine == "kernel" {
-			wiz.Engine = tr
-			wiz.Transport = "raw"
-		} else if wiz.Engine == "backhaul_mux" {
-			wiz.Engine = "backhaul"
-			wiz.Transport = tr
-		} else if wiz.Engine == "mpulse_direct" || wiz.Engine == "mpulse_rev" || wiz.Engine == "mpulse_mux" {
 			wiz.Engine = "mpulse"
 			wiz.Transport = tr
+			wiz.Preset = ""
 		} else {
+			engNorm, defPreset := normalizeTunnelEngineAlias(wiz.Engine)
+			wiz.Engine = engNorm
 			wiz.Transport = tr
+			wiz.Preset = defPreset
 		}
 		wiz.Step = "ipmode"
 		wiz.MenuMsgID = msgID
@@ -790,14 +790,15 @@ func (h *Handler) tgRenderTunnelWizardPage(token string, chatID, msgID int64, wi
 	case "engine":
 		kb := [][]map[string]string{
 			{
-				tgBtn("MPulse Direct", "mc:tw:eng:mpulse_direct"),
-				tgBtn("MPulse Reverse", "mc:tw:eng:mpulse_rev"),
+				tgBtn(tgT(cfg, "پالس مستقیم", "MPulse Direct"), "mc:tw:eng:mpulse_direct"),
+				tgBtn(tgT(cfg, "پالس گیمینگ", "MPulse Gaming"), "mc:tw:eng:mpulse_gaming"),
 			},
 			{
-				tgBtn("MPulse MUX", "mc:tw:eng:mpulse_mux"),
+				tgBtn(tgT(cfg, "پالس ریورس", "MPulse Reverse"), "mc:tw:eng:mpulse_rev"),
+				tgBtn(tgT(cfg, "پالس ماکس", "MPulse MUX"), "mc:tw:eng:mpulse_mux"),
+			},
+			{
 				tgBtn("WatTunnel v4.7", "mc:tw:eng:wattun"),
-			},
-			{
 				tgBtn("Backhaul", "mc:tw:eng:backhaul"),
 			},
 			{
@@ -836,12 +837,23 @@ func (h *Handler) tgRenderTunnelWizardPage(token string, chatID, msgID int64, wi
 				{tgBtn("MGRE", "mc:tw:tr:pulse-l3"), tgBtn("MXLAN", "mc:tw:tr:pulse-mesh")},
 				{tgBtn("MTLS", "mc:tw:tr:pulse-mtls")},
 			}
+		case "mpulse_gaming":
+			kb = [][]map[string]string{
+				{tgBtn("MHybrid (UDP+TCP)", "mc:tw:tr:hybrid"), tgBtn("MUDP (UDP Only)", "mc:tw:tr:udp")},
+				{tgBtn("MUDPMux (KCP+smux)", "mc:tw:tr:udpmux"), tgBtn("MUDPSMux (FEC+Pad)", "mc:tw:tr:udpsmux")},
+				{tgBtn("UDP-Game (FEC)", "mc:tw:tr:udp-game"), tgBtn("MUDP-Rev", "mc:tw:tr:pulse-udp")},
+				{tgBtn("MKCP (FEC+BBR)", "mc:tw:tr:pulse-kcp"), tgBtn("MKCP-MUX (8-Lane)", "mc:tw:tr:pulse-kcpmux")},
+				{tgBtn("MXLAN (VXLAN UDP)", "mc:tw:tr:pulse-mesh"), tgBtn("MGRE (Lowest Ping)", "mc:tw:tr:pulse-l3")},
+				{tgBtn("MSplice (Low Ping)", "mc:tw:tr:pulse-splice"), tgBtn("MTLS (Low Ping)", "mc:tw:tr:pulse-mtls")},
+				{tgBtn("MTCP-Direct (Low Ping)", "mc:tw:tr:tcp-direct")},
+			}
 		case "mpulse_rev", "mpulse":
 			kb = [][]map[string]string{
 				{tgBtn("MReality", "mc:tw:tr:pulse-reality"), tgBtn("MXHTTPS", "mc:tw:tr:pulse-xhttps")},
 				{tgBtn("MXHTTP", "mc:tw:tr:pulse-xhttp"), tgBtn("MTLS-Rev", "mc:tw:tr:pulse-tls")},
+				{tgBtn("MSplice", "mc:tw:tr:pulse-splice"), tgBtn("MTCP-Rev", "mc:tw:tr:tcp-direct")},
 				{tgBtn("MKCP", "mc:tw:tr:pulse-kcp"), tgBtn("MHybrid", "mc:tw:tr:hybrid")},
-				{tgBtn("MSplice", "mc:tw:tr:pulse-splice")},
+				{tgBtn("MUDP-Rev", "mc:tw:tr:pulse-udp")},
 			}
 		case "wattun":
 			kb = [][]map[string]string{
@@ -856,7 +868,9 @@ func (h *Handler) tgRenderTunnelWizardPage(token string, chatID, msgID int64, wi
 			kb = [][]map[string]string{
 				{tgBtn("MReality-MUX", "mc:tw:tr:pulse-realitymux"), tgBtn("MXHTTPS-MUX", "mc:tw:tr:pulse-xhttpsmux")},
 				{tgBtn("MXHTTP-MUX", "mc:tw:tr:pulse-xhttpmux"), tgBtn("MTLS-MUX", "mc:tw:tr:pulse-tlsmux")},
-				{tgBtn("MKCP-MUX", "mc:tw:tr:pulse-kcpmux"), tgBtn("MTCP-MUX", "mc:tw:tr:tcp-mux")},
+				{tgBtn("MKCP-MUX", "mc:tw:tr:pulse-kcpmux"), tgBtn("MUDPMux", "mc:tw:tr:udpmux")},
+				{tgBtn("MUDPSMux", "mc:tw:tr:udpsmux"), tgBtn("MTCP-MUX", "mc:tw:tr:tcp-mux")},
+				{tgBtn("TLS-MUX", "mc:tw:tr:tls-mux")},
 			}
 		case "kernel":
 			kb = [][]map[string]string{
@@ -918,7 +932,7 @@ func (h *Handler) tgRenderTunnelWizardPage(token string, chatID, msgID int64, wi
 		iranSrv, _ := h.store.GetServerWithSecret(wiz.IranID)
 		_, pList, _ := normalizePorts(wiz.Ports)
 		checkList := append([]int{}, pList...)
-		if wiz.TunnelPort > 0 {
+		if wiz.TunnelPort > 0 && wiz.Engine != "gre" && wiz.Engine != "ip6gre" && wiz.Engine != "ipip" && !(wiz.Engine == "mpulse" && !mpulseHasIranControlPort(wiz.Transport)) {
 			checkList = append(checkList, wiz.TunnelPort)
 		}
 		busyMap := h.probeBusyListeningPorts(iranSrv, checkList)
@@ -1035,10 +1049,17 @@ func (h *Handler) deployTunnelFromTGv2(token string, chatID, msgID int64, wiz *t
 		}
 	}
 	tok := randTunnelToken()
+	extraJSON := ""
+	if strings.TrimSpace(wiz.Preset) != "" {
+		if eb, merr := json.Marshal(backhaulExtraOpts{Preset: strings.TrimSpace(wiz.Preset)}); merr == nil {
+			extraJSON = string(eb)
+		}
+	}
 	tun := &db.Tunnel{
 		Name:            fmt.Sprintf("TG-%s-%d", strings.ToUpper(wiz.Engine), time.Now().Unix()%1000),
 		Engine:          wiz.Engine,
 		Transport:       trFull,
+		ExtraJSON:       extraJSON,
 		IranServerID:    wiz.IranID,
 		ForeignServerID: wiz.ForID,
 		TunnelPort:      wiz.TunnelPort,

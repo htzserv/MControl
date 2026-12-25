@@ -411,7 +411,7 @@ for _f in /etc/systemd/system/mcontrol-tun-*.service; do
   _pt=""; _fp=""
   for _cf in "/etc/mcontrol/tunnels/${_bn}.toml" "/etc/mcontrol/tunnels/${_bn}.yaml" "/etc/mcontrol/tunnels/${_bn}.yml" "/etc/mcontrol/tunnels/${_bn}.mpulse.json" "/etc/mcontrol/tunnels/${_bn}.json" "/etc/mcontrol/tunnels/${_bn}.sh"; do
     if [ -f "$_cf" ]; then
-      _pt=$(grep -Eo '(bind_addr|remote_addr|addr|listen|dstport|listen-port|vxlan_port)[[:space:]]*[:=]?[[:space:]]*"?[^"[:space:]]*:?[0-9]{2,5}' "$_cf" 2>/dev/null | grep -Eo '[0-9]{2,5}$' | head -n1)
+      _pt=$(grep -Eo '(bind_addr|remote_addr|listen_addr|addr|listen|dstport|listen-port|vxlan_port)"?[[:space:]]*[:=]?[[:space:]]*"?[^"[:space:]]*:?[0-9]{2,5}' "$_cf" 2>/dev/null | grep -Eo '[0-9]{2,5}$' | head -n1)
       case "$_cf" in
         *.toml)
           if grep -q 'ports *= *\[' "$_cf" 2>/dev/null; then
@@ -426,8 +426,8 @@ for _f in /etc/systemd/system/mcontrol-tun-*.service; do
             _fp=$(grep -Eo '(fwd-(tcp|udp)-|listen:[[:space:]]*"?[^"#[:space:]]*:)[0-9]{1,5}' "$_cf" 2>/dev/null | grep -Eo '[0-9]{1,5}$' | sort -nu | paste -sd- -)
           fi ;;
         *.mpulse.json|*.json)
-          if grep -q '"ports"[[:space:]]*:[[:space:]]*\[' "$_cf" 2>/dev/null; then
-            _fp=$(sed -n '/"ports"[[:space:]]*:[[:space:]]*\[/,/\]/p' "$_cf" 2>/dev/null | grep -Eo '[0-9]{1,5}' | sort -nu | paste -sd- -)
+          if grep -qE '"(ports|udp_ports|tcp_ports|allow_ports)"[[:space:]]*:[[:space:]]*\[' "$_cf" 2>/dev/null; then
+            _fp=$(sed -nE '/"(ports|udp_ports|tcp_ports|allow_ports)"[[:space:]]*:[[:space:]]*\[/,/\]/p' "$_cf" 2>/dev/null | grep -Eo '[0-9]{1,5}' | sort -nu | paste -sd- -)
           else
             _fp=$(sed -nE 's/.*"bind"[[:space:]]*:[[:space:]]*"[^"]*:([0-9]{1,5})".*/\1/p' "$_cf" 2>/dev/null | sort -nu | paste -sd- -)
           fi ;;

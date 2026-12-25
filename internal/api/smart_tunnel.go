@@ -632,7 +632,7 @@ func (h *Handler) runSmartTunnelJob(iran, foreign *db.Server, customName, normPo
 	var cands []BenchCandidate
 	if len(manualCands) > 0 {
 		for _, mc := range manualCands {
-			eng := strings.ToLower(strings.TrimSpace(mc.Engine))
+			eng, _ := normalizeTunnelEngineAlias(mc.Engine)
 			tr := strings.ToLower(strings.TrimSpace(mc.Transport))
 			ipm := strings.ToLower(strings.TrimSpace(mc.IPMode))
 			lbl := strings.TrimSpace(mc.Label)
@@ -706,6 +706,9 @@ func (h *Handler) runSmartTunnelJob(iran, foreign *db.Server, customName, normPo
 				{Engine: "mpulse", Transport: "pulse-realitymux", IPMode: stack, Underlay: "ip", Label: "MReality-MUX (" + stackTag + ")"},
 				{Engine: "mpulse", Transport: "pulse-xhttpsmux", IPMode: stack, Underlay: "ip", Label: "MXHTTPS-MUX (" + stackTag + ")"},
 				{Engine: "mpulse", Transport: "pulse-kcp", IPMode: stack, Underlay: "ip", Label: "MKCP Reverse (" + stackTag + ")"},
+				{Engine: "mpulse", Transport: "udpmux", IPMode: stack, Underlay: "ip", Label: "MUDPMux Gaming (" + stackTag + ")"},
+				{Engine: "mpulse", Transport: "udpsmux", IPMode: stack, Underlay: "ip", Label: "MUDPSMux FEC (" + stackTag + ")"},
+				{Engine: "mpulse", Transport: "hybrid", IPMode: stack, Underlay: "ip", Label: "MHybrid Gaming (" + stackTag + ")"},
 				{Engine: "mpulse", Transport: "pulse-l3", IPMode: stack, Underlay: "ip", Label: "MGRE Direct (" + stackTag + " 8-vIP)"},
 				{Engine: "mpulse", Transport: "pulse-mesh", IPMode: stack, Underlay: "ip", Label: "MXLAN Direct (" + stackTag + " 8-vIP)"},
 			}
@@ -808,7 +811,8 @@ func (h *Handler) runSmartTunnelJob(iran, foreign *db.Server, customName, normPo
 		isKernelCand := c.Engine == "gre" || c.Engine == "ip6gre" || c.Engine == "ipip" || c.Engine == "vxlan"
 		isEphemDirect := c.Engine == "backhaul" || c.Engine == "rathole"
 		lowTr := strings.ToLower(c.Transport)
-		isTLSBased := lowTr == "tls" || lowTr == "tlsmux" || lowTr == "ws" || lowTr == "wsmux" || lowTr == "wss" || lowTr == "wssmux" || lowTr == "xhttps" || lowTr == "xhttpsmux" || lowTr == "reality" || lowTr == "realitymux" || lowTr == "xhttp" || lowTr == "xhttpmux" || lowTr == "grpc" || lowTr == "grpcmux" || lowTr == "mwss" || lowTr == "mtls"
+		isRawUDP := (c.Engine == "backhaul" && lowTr == "udp") || (c.Engine == "mpulse" && mpulseIsUDPOnly(lowTr))
+		isTLSBased := lowTr == "tls" || lowTr == "tlsmux" || lowTr == "tls-mux" || lowTr == "ws" || lowTr == "wsmux" || lowTr == "wss" || lowTr == "wssmux" || lowTr == "xhttps" || lowTr == "xhttpsmux" || lowTr == "reality" || lowTr == "realitymux" || lowTr == "xhttp" || lowTr == "xhttpmux" || lowTr == "grpc" || lowTr == "grpcmux" || lowTr == "mwss" || lowTr == "mtls" || lowTr == "pulse-mtls" || lowTr == "pulse-reality" || lowTr == "pulse-realitymux" || lowTr == "pulse-xhttps" || lowTr == "pulse-xhttpsmux" || lowTr == "pulse-tls" || lowTr == "pulse-tlsmux"
 
 		// MSmart bidirectional network preflight (once per target outer address)
 		effCtrlPort := 0
@@ -887,6 +891,7 @@ func (h *Handler) runSmartTunnelJob(iran, foreign *db.Server, customName, normPo
 done
 rm -rf %[1]s 2>/dev/null || true
 systemctl disable --now mcontrol-tun-%[2]d.service 2>/dev/null || true
+[ -x /etc/mcontrol/tunnels/mcontrol-tun-%[2]d-stop.sh ] && /etc/mcontrol/tunnels/mcontrol-tun-%[2]d-stop.sh 2>/dev/null || true
 rm -f /etc/systemd/system/mcontrol-tun-%[2]d.service /etc/mcontrol/tunnels/mcontrol-tun-%[2]d[.-]* 2>/dev/null || true
 ip link del mctun%[2]d 2>/dev/null || true
 ip link del mcvip%[2]d 2>/dev/null || true
@@ -1044,20 +1049,27 @@ fi`, dir), 5*time.Second)
 			time.Sleep(1100 * time.Millisecond)
 		}
 
-		// STEP D: Run MSmart-protocol fast TCP probe & throughput benchmark on srvNode
+		// STEP D: Run MSmart-protocol fast TCP or Raw UDP probe & throughput benchmark on srvNode
 		targetHost := "127.0.0.1"
 		if isKernelCand {
 			targetHost = ephemSub + ".2"
 		} else if c.Engine == "mpulse" && mpulseIsKernelTransport(c.Transport) {
 			targetHost = mpulseFirstExitVIP(ephemTok, ephemID)
 		}
-		workers := 5
-		if strings.HasPrefix(lowTr, "xhttp") || strings.HasPrefix(lowTr, "quic") {
-			workers = 3
+		var cliTest string
+		if isRawUDP {
+			cliTest = "command -v python3 >/dev/null 2>&1 || { echo 'WORK_ERR=python3 not installed'; exit 0; }\n" +
+				"python3 - " + sshclient.ShQuote(targetHost) + " " + strconv.Itoa(candDataPort) + " <<'PYEOF' 2>&1\n" +
+				benchClientUdpPy + "PYEOF\n"
+		} else {
+			workers := 5
+			if strings.HasPrefix(lowTr, "xhttp") || strings.HasPrefix(lowTr, "quic") {
+				workers = 3
+			}
+			cliTest = "command -v python3 >/dev/null 2>&1 || { echo 'WORK_ERR=python3 not installed'; exit 0; }\n" +
+				"python3 - " + sshclient.ShQuote(targetHost) + " " + strconv.Itoa(candDataPort) + " " + strconv.Itoa(workers) + " <<'PYEOF' 2>&1\n" +
+				smartClientTcpPy + "PYEOF\n"
 		}
-		cliTest := "command -v python3 >/dev/null 2>&1 || { echo 'WORK_ERR=python3 not installed'; exit 0; }\n" +
-			"python3 - " + sshclient.ShQuote(targetHost) + " " + strconv.Itoa(candDataPort) + " " + strconv.Itoa(workers) + " <<'PYEOF' 2>&1\n" +
-			smartClientTcpPy + "PYEOF\n"
 
 		tOut := h.runOnServer(srvNode, cliTest, 22*time.Second)
 		mbps := parseIperfMbps(tOut.Output)
@@ -1072,9 +1084,21 @@ fi`, dir), 5*time.Second)
 			lossPct, _ = strconv.ParseFloat(m[1], 64)
 		}
 
-		if mbps == 0 {
+		if isRawUDP || mbps == 0 {
 			stRes := h.runOnServer(cliNode, fmt.Sprintf("sleep 0.2; cat %s/sink_stats.txt 2>/dev/null || true", dir), 5*time.Second)
-			if m := sinkTcpRxRe.FindStringSubmatch(stRes.Output); len(m) == 2 {
+			if isRawUDP {
+				udpDur := 3.2
+				if m := udpDurRe.FindStringSubmatch(tOut.Output); len(m) == 2 {
+					if v, e := strconv.ParseFloat(m[1], 64); e == nil && v >= 0.5 {
+						udpDur = v
+					}
+				}
+				if m := sinkUdpRxRe.FindStringSubmatch(stRes.Output); len(m) == 2 {
+					if rx, e := strconv.ParseInt(m[1], 10, 64); e == nil && rx > 0 {
+						mbps = math.Round(((float64(rx)*8.0)/(udpDur*1e6))*10) / 10
+					}
+				}
+			} else if m := sinkTcpRxRe.FindStringSubmatch(stRes.Output); len(m) == 2 {
 				if rx, e := strconv.ParseInt(m[1], 10, 64); e == nil && rx > 0 {
 					mbps = math.Round(((float64(rx)*8.0)/(2.0*1e6))*10) / 10
 				}
@@ -1885,12 +1909,7 @@ func (h *Handler) handleMSmartSingleTest(w http.ResponseWriter, r *http.Request)
 		fail(w, http.StatusBadRequest, "select two distinct servers (Iran & Foreign)")
 		return
 	}
-	eng := strings.ToLower(strings.TrimSpace(req.Engine))
-	if eng == "backhaul_mux" {
-		eng = "backhaul"
-	} else if eng == "mpulse_direct" || eng == "mpulse_rev" || eng == "mpulse_mux" {
-		eng = "mpulse"
-	}
+	eng, _ := normalizeTunnelEngineAlias(req.Engine)
 	switch eng {
 	case "mpulse", "wattun", "backhaul", "rathole", "paqet", "gost", "gre", "ip6gre", "vxlan":
 	default:
@@ -1937,12 +1956,14 @@ func (h *Handler) handleMSmartSingleTest(w http.ResponseWriter, r *http.Request)
 
 	isKernelCand := eng == "gre" || eng == "ip6gre" || eng == "ipip" || eng == "vxlan"
 	isEphemDirect := eng == "backhaul" || eng == "rathole"
-	isRawUDP := eng == "backhaul" && trans == "udp"
+	isRawUDP := (eng == "backhaul" && trans == "udp") || (eng == "mpulse" && mpulseIsUDPOnly(trans))
 	isUDPCarrier := isRawUDP || trans == "kcp" || trans == "kcpmux" || trans == "quic" || trans == "quicmux" || eng == "paqet" || (eng == "mpulse" && normalizeMPulseTransport(trans).UDPBased)
-	isTLSBased := trans == "tls" || trans == "tlsmux" || trans == "ws" || trans == "wsmux" || trans == "wss" || trans == "wssmux" ||
+	isTLSBased := trans == "tls" || trans == "tlsmux" || trans == "tls-mux" || trans == "ws" || trans == "wsmux" || trans == "wss" || trans == "wssmux" ||
 		trans == "xhttps" || trans == "xhttpsmux" || trans == "reality" || trans == "realitymux" ||
 		trans == "grpc" || trans == "quic" || trans == "quicmux" || trans == "failover" ||
-		trans == "mwss" || trans == "mtls"
+		trans == "mwss" || trans == "mtls" || trans == "pulse-mtls" || trans == "pulse-reality" ||
+		trans == "pulse-realitymux" || trans == "pulse-xhttps" || trans == "pulse-xhttpsmux" ||
+		trans == "pulse-tls" || trans == "pulse-tlsmux"
 
 	label := strings.ToUpper(eng)
 	if isEphemDirect || eng == "paqet" || eng == "gost" || eng == "mpulse" || eng == "wattun" {
@@ -2096,6 +2117,7 @@ func (h *Handler) handleMSmartSingleTest(w http.ResponseWriter, r *http.Request)
 done
 rm -rf %[1]s 2>/dev/null || true
 systemctl disable --now mcontrol-tun-%[2]d.service 2>/dev/null || true
+[ -x /etc/mcontrol/tunnels/mcontrol-tun-%[2]d-stop.sh ] && /etc/mcontrol/tunnels/mcontrol-tun-%[2]d-stop.sh 2>/dev/null || true
 rm -f /etc/systemd/system/mcontrol-tun-%[2]d.service /etc/mcontrol/tunnels/mcontrol-tun-%[2]d[.-]* 2>/dev/null || true
 ip link del mctun%[2]d 2>/dev/null || true
 ip link del mcvip%[2]d 2>/dev/null || true
@@ -2471,7 +2493,7 @@ func (h *Handler) quickProbeMSmartCandidate(iran, foreign *db.Server, cand Bench
 	if iran == nil || foreign == nil || h.isStopped() {
 		return false, 0, 0
 	}
-	eng := strings.ToLower(strings.TrimSpace(cand.Engine))
+	eng, _ := normalizeTunnelEngineAlias(cand.Engine)
 	trans := strings.ToLower(strings.TrimSpace(cand.Transport))
 	modeEff := strings.ToLower(strings.TrimSpace(cand.IPMode))
 	if modeEff == "" {
@@ -2479,10 +2501,13 @@ func (h *Handler) quickProbeMSmartCandidate(iran, foreign *db.Server, cand Bench
 	}
 	isKernelCand := eng == "gre" || eng == "ip6gre" || eng == "ipip" || eng == "vxlan"
 	isEphemDirect := eng == "backhaul" || eng == "rathole"
-	isTLSBased := trans == "tls" || trans == "tlsmux" || trans == "ws" || trans == "wsmux" ||
+	isRawUDP := (eng == "backhaul" && trans == "udp") || (eng == "mpulse" && mpulseIsUDPOnly(trans))
+	isTLSBased := trans == "tls" || trans == "tlsmux" || trans == "tls-mux" || trans == "ws" || trans == "wsmux" ||
 		trans == "wss" || trans == "wssmux" || trans == "xhttps" || trans == "xhttpsmux" ||
 		trans == "reality" || trans == "realitymux" || trans == "grpc" || trans == "grpcmux" ||
-		trans == "mwss" || trans == "mtls"
+		trans == "mwss" || trans == "mtls" || trans == "pulse-mtls" || trans == "pulse-reality" ||
+		trans == "pulse-realitymux" || trans == "pulse-xhttps" || trans == "pulse-xhttpsmux" ||
+		trans == "pulse-tls" || trans == "pulse-tlsmux"
 
 	usedPorts := map[int]bool{}
 	candCtrlPort, candDataPort, perr := h.benchPickPorts(iran, foreign, usedPorts, 0, true, true)
@@ -2511,6 +2536,7 @@ func (h *Handler) quickProbeMSmartCandidate(iran, foreign *db.Server, cand Bench
 done
 rm -rf %[1]s 2>/dev/null || true
 systemctl disable --now mcontrol-tun-%[2]d.service 2>/dev/null || true
+[ -x /etc/mcontrol/tunnels/mcontrol-tun-%[2]d-stop.sh ] && /etc/mcontrol/tunnels/mcontrol-tun-%[2]d-stop.sh 2>/dev/null || true
 rm -f /etc/systemd/system/mcontrol-tun-%[2]d.service /etc/mcontrol/tunnels/mcontrol-tun-%[2]d[.-]* 2>/dev/null || true
 ip link del mctun%[2]d 2>/dev/null || true
 ip link del mcvip%[2]d 2>/dev/null || true
@@ -2638,13 +2664,20 @@ sleep %[3]s`, dir, candDataPort, settle)
 	} else if eng == "mpulse" && mpulseIsKernelTransport(trans) {
 		targetHost = mpulseFirstExitVIP(ephemTok, ephemID)
 	}
-	workers := 3
-	if strings.HasPrefix(trans, "xhttp") || strings.HasPrefix(trans, "quic") {
-		workers = 2
+	var cliTest string
+	if isRawUDP {
+		cliTest = "command -v python3 >/dev/null 2>&1 || { echo 'WORK_ERR=python3 not installed'; exit 0; }\n" +
+			"python3 - " + sshclient.ShQuote(targetHost) + " " + strconv.Itoa(candDataPort) + " <<'PYEOF' 2>&1\n" +
+			benchClientUdpPy + "PYEOF\n"
+	} else {
+		workers := 3
+		if strings.HasPrefix(trans, "xhttp") || strings.HasPrefix(trans, "quic") {
+			workers = 2
+		}
+		cliTest = "command -v python3 >/dev/null 2>&1 || { echo 'WORK_ERR=python3 not installed'; exit 0; }\n" +
+			"python3 - " + sshclient.ShQuote(targetHost) + " " + strconv.Itoa(candDataPort) + " " + strconv.Itoa(workers) + " <<'PYEOF' 2>&1\n" +
+			smartClientTcpPy + "PYEOF\n"
 	}
-	cliTest := "command -v python3 >/dev/null 2>&1 || { echo 'WORK_ERR=python3 not installed'; exit 0; }\n" +
-		"python3 - " + sshclient.ShQuote(targetHost) + " " + strconv.Itoa(candDataPort) + " " + strconv.Itoa(workers) + " <<'PYEOF' 2>&1\n" +
-		smartClientTcpPy + "PYEOF\n"
 	tOut := h.runOnServer(iran, cliTest, 22*time.Second)
 	mbps := parseIperfMbps(tOut.Output)
 	pingMs, lossPct := 0.0, 100.0
@@ -2654,9 +2687,21 @@ sleep %[3]s`, dir, candDataPort, settle)
 	if m := tcpLossRe.FindStringSubmatch(tOut.Output); len(m) == 2 {
 		lossPct, _ = strconv.ParseFloat(m[1], 64)
 	}
-	if mbps == 0 {
+	if isRawUDP || mbps == 0 {
 		stRes := h.runOnServer(foreign, fmt.Sprintf("sleep 0.2; cat %s/sink_stats.txt 2>/dev/null || true", dir), 5*time.Second)
-		if m := sinkTcpRxRe.FindStringSubmatch(stRes.Output); len(m) == 2 {
+		if isRawUDP {
+			udpDur := 3.2
+			if m := udpDurRe.FindStringSubmatch(tOut.Output); len(m) == 2 {
+				if v, e := strconv.ParseFloat(m[1], 64); e == nil && v >= 0.5 {
+					udpDur = v
+				}
+			}
+			if m := sinkUdpRxRe.FindStringSubmatch(stRes.Output); len(m) == 2 {
+				if rx, e := strconv.ParseInt(m[1], 10, 64); e == nil && rx > 0 {
+					mbps = math.Round(((float64(rx)*8.0)/(udpDur*1e6))*10) / 10
+				}
+			}
+		} else if m := sinkTcpRxRe.FindStringSubmatch(stRes.Output); len(m) == 2 {
 			if rx, e := strconv.ParseInt(m[1], 10, 64); e == nil && rx > 0 {
 				mbps = math.Round(((float64(rx)*8.0)/(2.0*1e6))*10) / 10
 			}

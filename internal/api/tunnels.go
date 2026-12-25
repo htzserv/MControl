@@ -1513,7 +1513,7 @@ print("SPEED={:.2f}".format(mbps))
 					spdLbl, spdVal = fmtSpeed(strings.TrimPrefix(strings.TrimSpace(ln), "SPEED="))
 				}
 			}
-		} else if (sess.eng == "backhaul" && sess.baseT == "udp") || (sess.eng == "mpulse" && (normalizeMPulseTransport(sess.baseT).Transport == "udp-game" || normalizeMPulseTransport(sess.baseT).Transport == "pulse-udp" || normalizeMPulseTransport(sess.baseT).Transport == "pulse-kcp" || normalizeMPulseTransport(sess.baseT).Transport == "pulse-kcpmux")) {
+		} else if (sess.eng == "backhaul" && sess.baseT == "udp") || (sess.eng == "mpulse" && (mpulseIsUDPOnly(sess.baseT) || normalizeMPulseTransport(sess.baseT).Transport == "udp-game" || normalizeMPulseTransport(sess.baseT).Transport == "pulse-udp" || normalizeMPulseTransport(sess.baseT).Transport == "pulse-kcp" || normalizeMPulseTransport(sess.baseT).Transport == "pulse-kcpmux")) {
 			uHost := sess.okHost
 			if uHost == "" {
 				uHost = "127.0.0.1"
@@ -1658,12 +1658,7 @@ print("SPEED={:.2f}".format(mbps))
 		return
 	}
 
-	eng := strings.ToLower(strings.TrimSpace(req.Engine))
-	if eng == "backhaul_mux" {
-		eng = "backhaul"
-	} else if eng == "mpulse_direct" || eng == "mpulse_rev" || eng == "mpulse_mux" {
-		eng = "mpulse"
-	}
+	eng, _ := normalizeTunnelEngineAlias(req.Engine)
 	switch eng {
 	case "mpulse", "wattun", "backhaul", "rathole", "paqet", "gost", "gre", "ip6gre", "vxlan":
 	default:
@@ -1750,6 +1745,7 @@ print("SPEED={:.2f}".format(mbps))
 fi
 systemctl stop %s.service 2>/dev/null || true
 systemctl kill -s SIGKILL %s.service 2>/dev/null || true
+[ -x /etc/mcontrol/tunnels/%s-stop.sh ] && /etc/mcontrol/tunnels/%s-stop.sh 2>/dev/null || true
 rm -f /etc/systemd/system/%s.service /etc/mcontrol/tunnels/%s[._-]* 2>/dev/null || true
 systemctl reset-failed %s.service 2>/dev/null || true
 ip link del %s 2>/dev/null || true
@@ -1772,7 +1768,7 @@ ip -6 tunnel del %s 2>/dev/null || true
     done
   done
 ) 200>/run/mc-pt-ipt.lock`,
-		sinkPidFile, sinkPidFile, sinkPidFile, testUnit, testUnit, testUnit, testUnit, testUnit, testIf, testIf, testSit, testSit, testID, testIf, testTag, ptTag, testTag, ptTag, testTag, ptTag, mpIface, mpIface, mpIface, mpIface)
+		sinkPidFile, sinkPidFile, sinkPidFile, testUnit, testUnit, testUnit, testUnit, testUnit, testUnit, testUnit, testIf, testIf, testSit, testSit, testID, testIf, testTag, ptTag, testTag, ptTag, testTag, ptTag, mpIface, mpIface, mpIface, mpIface)
 
 	cleanupNow := func() {
 		go func() {
@@ -1836,7 +1832,7 @@ done
 	// Embed the detached Foreign dual-stack sink directly inside forCmd (single-quoted Python, all 3 FDs closed).
 	// Supports 'P' (fast ping), 'D' (1.8s Foreign -> Iran download speed stream), and 'S' (legacy upload sink).
 	var sinkLaunch string
-	isUDPOnly := (eng == "backhaul" && baseT == "udp") || (eng == "mpulse" && (normalizeMPulseTransport(baseT).Transport == "udp-game" || normalizeMPulseTransport(baseT).Transport == "pulse-udp" || normalizeMPulseTransport(baseT).Transport == "pulse-kcp" || normalizeMPulseTransport(baseT).Transport == "pulse-kcpmux"))
+	isUDPOnly := (eng == "backhaul" && baseT == "udp") || (eng == "mpulse" && (mpulseIsUDPOnly(baseT) || normalizeMPulseTransport(baseT).Transport == "udp-game" || normalizeMPulseTransport(baseT).Transport == "pulse-udp" || normalizeMPulseTransport(baseT).Transport == "pulse-kcp" || normalizeMPulseTransport(baseT).Transport == "pulse-kcpmux"))
 	if isUDPOnly {
 		sinkLaunch = fmt.Sprintf(`
 if command -v python3 >/dev/null 2>&1; then
@@ -2500,6 +2496,7 @@ func (h *Handler) handleCreateTunnel(w http.ResponseWriter, r *http.Request) {
 		GRPCAuthority      string `json:"grpc_authority"`
 		KernelEncap   string `json:"kernel_encap"`    // "" | "fou"
 		KernelIPsec   string `json:"kernel_ipsec"`    // "" | "aes-gcm-128" | "aes-gcm-256" | "chacha20"
+		KernelEncrypt *bool  `json:"kernel_encrypt"`  // MPulse v1.7.1 IPsec ESP for kernel modes (nil = true)
 		ForwardMode   string `json:"forward_mode"`    // "nat" | "transparent"
 		MTU           int    `json:"mtu"`             // 0 = auto (1420), or explicit 1280..1500
 		RateLimitMbps int    `json:"rate_limit_mbps"` // 0 = unlimited, >0 = tc CAKE/TBF cap
@@ -2522,9 +2519,10 @@ func (h *Handler) handleCreateTunnel(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	req.Name = strings.TrimSpace(req.Name)
-	req.Engine = strings.ToLower(strings.TrimSpace(req.Engine))
-	if req.Engine == "backhaul_mux" {
-		req.Engine = "backhaul"
+	var defPreset string
+	req.Engine, defPreset = normalizeTunnelEngineAlias(req.Engine)
+	if defPreset != "" && strings.TrimSpace(req.Preset) == "" {
+		req.Preset = defPreset
 	}
 	req.Transport = strings.ToLower(strings.TrimSpace(req.Transport))
 	if req.Engine == "backhaul" {
@@ -2725,6 +2723,7 @@ func (h *Handler) handleCreateTunnel(w http.ResponseWriter, r *http.Request) {
 		GRPCAuthority:      strings.TrimSpace(req.GRPCAuthority),
 		KernelEncap:     strings.TrimSpace(req.KernelEncap),
 		KernelIPsec:     strings.TrimSpace(req.KernelIPsec),
+		KernelEncrypt:   req.KernelEncrypt,
 		ForwardMode:     strings.TrimSpace(req.ForwardMode),
 		MTU:             req.MTU,
 		RateLimitMbps:      req.RateLimitMbps,
@@ -2796,7 +2795,7 @@ func (h *Handler) handleCreateTunnel(w http.ResponseWriter, r *http.Request) {
 						}
 					}
 					wtNeedPort := req.Engine == "wattun" && !wattunIsBareIPCarrier(func() string { c, _, _, _ := normalizeWattunTransport(req.Transport); return c }())
-					if ex.TunnelPort > 0 && ex.TunnelPort == req.TunnelPort && ((req.Engine == "mpulse" && normalizeMPulseTransport(req.Transport).Transport != "pulse-l3") || wtNeedPort || req.Engine == "backhaul" || req.Engine == "rathole" || req.Engine == "paqet" || req.Engine == "gost" || req.Engine == "vxlan") {
+					if ex.TunnelPort > 0 && ex.TunnelPort == req.TunnelPort && ((req.Engine == "mpulse" && mpulseHasIranControlPort(req.Transport)) || wtNeedPort || req.Engine == "backhaul" || req.Engine == "rathole" || req.Engine == "paqet" || req.Engine == "gost" || req.Engine == "vxlan") {
 						conflicts = append(conflicts, fmt.Sprintf("control port %d (used by active tunnel %q)", req.TunnelPort, ex.Name))
 					}
 				}
@@ -2808,7 +2807,7 @@ func (h *Handler) handleCreateTunnel(w http.ResponseWriter, r *http.Request) {
 			// Live listening-port check on Iran server via ss -tulnp
 			checkPorts := append([]int{}, portList...)
 			wtNeedPortLive := req.Engine == "wattun" && !wattunIsBareIPCarrier(func() string { c, _, _, _ := normalizeWattunTransport(req.Transport); return c }())
-			if ((req.Engine == "mpulse" && normalizeMPulseTransport(req.Transport).Transport != "pulse-l3") || wtNeedPortLive || req.Engine == "backhaul" || req.Engine == "rathole" || req.Engine == "paqet" || req.Engine == "gost" || req.Engine == "vxlan") && req.TunnelPort > 0 {
+			if ((req.Engine == "mpulse" && mpulseHasIranControlPort(req.Transport)) || wtNeedPortLive || req.Engine == "backhaul" || req.Engine == "rathole" || req.Engine == "paqet" || req.Engine == "gost" || req.Engine == "vxlan") && req.TunnelPort > 0 {
 				checkPorts = append(checkPorts, req.TunnelPort)
 			}
 			if liveBusy := h.probeBusyListeningPorts(iranSrv, checkPorts); len(liveBusy) > 0 {
@@ -5023,7 +5022,7 @@ func (h *Handler) handleTunnelAction(w http.ResponseWriter, r *http.Request) {
 						}
 					}
 					wtStartPort := tun.Engine == "wattun" && !wattunIsBareIPCarrier(func() string { c, _, _, _ := normalizeWattunTransport(tun.Transport); return c }())
-					if tun.TunnelPort > 0 && ex.TunnelPort == tun.TunnelPort && ((tun.Engine == "mpulse" && normalizeMPulseTransport(tun.Transport).Transport != "pulse-l3") || wtStartPort || tun.Engine == "backhaul" || tun.Engine == "rathole" || tun.Engine == "paqet" || tun.Engine == "gost" || tun.Engine == "vxlan") {
+					if tun.TunnelPort > 0 && ex.TunnelPort == tun.TunnelPort && ((tun.Engine == "mpulse" && mpulseHasIranControlPort(tun.Transport)) || wtStartPort || tun.Engine == "backhaul" || tun.Engine == "rathole" || tun.Engine == "paqet" || tun.Engine == "gost" || tun.Engine == "vxlan") {
 						confs = append(confs, fmt.Sprintf("control port %d (active tunnel %q)", tun.TunnelPort, ex.Name))
 					}
 				}
@@ -5172,6 +5171,7 @@ fi
 systemctl stop "${UNIT}.service" 2>/dev/null || true
 systemctl disable --now "${UNIT}.service" 2>/dev/null || true
 systemctl kill -s SIGKILL "${UNIT}.service" 2>/dev/null || true
+[ -x "/etc/mcontrol/tunnels/${UNIT}-stop.sh" ] && "/etc/mcontrol/tunnels/${UNIT}-stop.sh" 2>/dev/null || true
 rm -f "/etc/systemd/system/${UNIT}.service" "/etc/systemd/system/multi-user.target.wants/${UNIT}.service" /etc/mcontrol/tunnels/${UNIT}[._-]* 2>/dev/null || true
 systemctl daemon-reload 2>/dev/null || true
 systemctl reset-failed "${UNIT}.service" 2>/dev/null || true
@@ -5545,14 +5545,20 @@ func (h *Handler) handleTunnelSpeedtest(w http.ResponseWriter, r *http.Request) 
 	}
 
 	_, portList, _ := normalizePorts(tun.Ports)
+	baseTrSpd, _ := splitTransportIPMode(tun.Transport)
 	isMPKernel := tun.Engine == "mpulse" && mpulseIsKernelTransport(tun.Transport)
 	isKernel := tun.Engine == "gre" || tun.Engine == "ip6gre" || tun.Engine == "ipip" || tun.Engine == "vxlan" || isMPKernel
+	isRawUDP := (tun.Engine == "backhaul" && strings.EqualFold(baseTrSpd, "udp")) || (tun.Engine == "mpulse" && mpulseIsUDPOnly(baseTrSpd))
 
-	// For kernel tunnels (GRE/IP6GRE/VXLAN/MPulse L3 & Mesh), test directly over the tunnel peer IP on free port 49155
+	// For kernel tunnels (GRE/IP6GRE/VXLAN/MPulse L3 & Mesh), test directly over the tunnel peer IP.
+	// On MPulse v1.7.1 kernel modes, restrictExit() only accepts allow_ports; prefer a free port from portList
+	// first, and only fall back to 49155 with a temporary Foreign INPUT rule on the tunnel interface.
 	targetHost := "127.0.0.1"
 	testPort := 49155
+	mpKernelIface := ""
 	if isMPKernel {
 		targetHost = mpulseFirstExitVIP(tun.Token, tun.ID)
+		mpKernelIface = mpulseIfaceName(tun.Token, tun.ID, tun.Transport)
 	} else if isKernel {
 		sub := tun.Subnet
 		if sub == "" {
@@ -5563,30 +5569,50 @@ func (h *Handler) handleTunnelSpeedtest(w http.ResponseWriter, r *http.Request) 
 		testPort = portList[0]
 	}
 
-	// Check if any forwarded port on Foreign is free (for kernel, check 49155)
+	// Check if any candidate port on Foreign is free
 	portBusy := true
 	checkPorts := []int{testPort}
-	if !isKernel && len(portList) > 0 {
+	if isMPKernel && len(portList) > 0 {
+		lim := len(portList)
+		if lim > 8 {
+			lim = 8
+		}
+		checkPorts = append(append([]int{}, portList[:lim]...), 49155)
+	} else if !isKernel && len(portList) > 0 {
 		checkPorts = portList
 		if len(checkPorts) > 8 {
 			checkPorts = checkPorts[:8]
 		}
 	}
+	sockType := "socket.SOCK_STREAM"
+	if isRawUDP {
+		sockType = "socket.SOCK_DGRAM"
+	}
 	for _, cp := range checkPorts {
 		srvChk := fmt.Sprintf(`python3 -c "
 import socket
-s=socket.socket(); s.setsockopt(socket.SOL_SOCKET,socket.SO_REUSEADDR,1)
+s=socket.socket(socket.AF_INET,%s); s.setsockopt(socket.SOL_SOCKET,socket.SO_REUSEADDR,1)
 try:
   s.bind(('0.0.0.0',%d)); s.close(); print('PORT_FREE')
 except OSError:
   s.close(); print('PORT_BUSY')
-" 2>/dev/null`, cp)
+" 2>/dev/null`, sockType, cp)
 		chk := h.runOnServer(forSrv, srvChk, 6*time.Second)
 		if strings.Contains(chk.Output, "PORT_FREE") {
 			testPort = cp
 			portBusy = false
 			break
 		}
+	}
+
+	// If MPulse v1.7.1 kernel mode fell back to 49155 (not in allow_ports), open a scoped temporary INPUT rule
+	// on Foreign for the tunnel interface only and remove it immediately after the test finishes.
+	if !portBusy && isMPKernel && testPort == 49155 && mpKernelIface != "" {
+		spdRuleTag := fmt.Sprintf("mc_spd_%d", tun.ID)
+		openTmp := fmt.Sprintf(`iptables -w 3 -I INPUT 1 -i %s -p tcp --dport 49155 -m comment --comment %s -j ACCEPT 2>/dev/null || true`, mpKernelIface, spdRuleTag)
+		closeTmp := fmt.Sprintf(`iptables -w 3 -D INPUT -i %s -p tcp --dport 49155 -m comment --comment %s -j ACCEPT 2>/dev/null || true`, mpKernelIface, spdRuleTag)
+		_ = h.runOnServer(forSrv, openTmp, 6*time.Second)
+		defer func() { _ = h.runOnServer(forSrv, closeTmp, 6*time.Second) }()
 	}
 
 	// If all forwarded ports on a userspace tunnel (GOST / Backhaul / Rathole / Paqet) are actively used
@@ -5669,7 +5695,34 @@ ip link del mcvip%[2]d 2>/dev/null || true
 			forDep = strings.ReplaceAll(forDep, "systemctl enable "+ephemUnit+".service", "true")
 			fwOpen := benchFwOpenScript(candCtrlPort, fwTag, true)
 
-			startSinkIso := fmt.Sprintf(`setsid python3 -c "
+			var startSinkIso string
+			if isRawUDP {
+				startSinkIso = fmt.Sprintf(`setsid python3 -c "
+import socket, time
+try:
+  s=socket.socket(socket.AF_INET6, socket.SOCK_DGRAM)
+  s.setsockopt(socket.IPPROTO_IPV6, socket.IPV6_V6ONLY, 0)
+  s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+  s.bind(('::', %d))
+except Exception:
+  s=socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+  s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+  s.bind(('0.0.0.0', %d))
+s.settimeout(1.0); end=time.time()+26; rx=0
+while time.time()<end:
+  try:
+    d, addr = s.recvfrom(2048)
+    if d[:1] == b'P': s.sendto(b'P', addr)
+    elif d == b'DONE': s.sendto(f'RX={rx}'.encode(), addr); break
+    elif d: rx += len(d)
+  except socket.timeout: continue
+  except Exception: break
+s.close()
+" </dev/null >/dev/null 2>&1 &
+echo $! > %s
+`, candDataPort, candDataPort, spdSinkPid)
+			} else {
+				startSinkIso = fmt.Sprintf(`setsid python3 -c "
 import socket, threading, time
 try:
   s=socket.socket(socket.AF_INET6, socket.SOCK_STREAM)
@@ -5712,6 +5765,7 @@ s.close()
 " </dev/null >/dev/null 2>&1 &
 echo $! > %s
 `, candDataPort, candDataPort, spdSinkPid)
+			}
 
 			var rI, rF sshclient.Result
 			if tun.Engine == "gost" || (tun.Engine == "mpulse" && mpulseIsDirect(tun)) || (tun.Engine == "wattun" && !wattunIsReverse(tun)) {
@@ -5734,7 +5788,38 @@ echo $! > %s
 
 			if rI.Err == nil && rF.Err == nil {
 				time.Sleep(1400 * time.Millisecond)
-				cliIso := fmt.Sprintf(`echo "=== IN-TUNNEL SPEEDTEST (ISOLATED): %s (%s:%s) ==="
+				var cliIso string
+				if isRawUDP {
+					cliIso = fmt.Sprintf(`echo "=== IN-TUNNEL UDP SPEEDTEST (ISOLATED): %s (%s:%s) ==="
+echo "Live service ports are in use on Foreign — testing via isolated UDP port %d (zero impact on live users)."
+python3 -c "
+import socket, time
+port = %d
+s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM); s.settimeout(1.5)
+rtts = []
+for _ in range(6):
+  try:
+    t0 = time.time(); s.sendto(b'P' + b'0'*15, ('127.0.0.1', port))
+    if s.recvfrom(64)[0][:1] == b'P': rtts.append((time.time()-t0)*1000)
+  except Exception: pass
+  time.sleep(0.08)
+if rtts: print(f'UDP RTT (min/avg): {min(rtts):.1f} ms / {sum(rtts)/len(rtts):.1f} ms ({len(rtts)}/6 OK)')
+else: print('UDP tunnel port unreachable')
+pkt = b'D' * 1200; t0 = time.time(); sent = 0
+while time.time() - t0 < 2.8:
+  try: sent += s.sendto(pkt, ('127.0.0.1', port))
+  except Exception: time.sleep(0.002)
+dt = max(0.4, time.time() - t0); rx = 0
+try:
+  s.sendto(b'DONE', ('127.0.0.1', port))
+  rep, _ = s.recvfrom(64)
+  if rep.startswith(b'RX='): rx = int(rep[3:])
+except Exception: pass
+s.close()
+print(f'UDP Throughput (verified RX): {(rx*8.0)/(dt*1e6):.1f} Mbps (sent {(sent*8.0)/(dt*1e6):.1f} Mbps)')
+" 2>&1`, tun.Name, strings.ToUpper(tun.Engine), strings.ToUpper(strings.Split(tun.Transport, "@")[0]), candDataPort, candDataPort)
+				} else {
+					cliIso = fmt.Sprintf(`echo "=== IN-TUNNEL SPEEDTEST (ISOLATED): %s (%s:%s) ==="
 echo "Live service ports are in use on Foreign — testing via isolated port %d (zero impact on live users)."
 python3 -c "
 import socket, threading, time
@@ -5813,6 +5898,7 @@ dl = run_dl(); ul = run_ul()
 print(f'Download (Foreign -> Iran, 6 streams): {dl:.1f} Mbps')
 print(f'Upload   (Iran -> Foreign, 4 streams): {ul:.1f} Mbps')
 " 2>&1`, tun.Name, strings.ToUpper(tun.Engine), strings.ToUpper(strings.Split(tun.Transport, "@")[0]), candDataPort, candDataPort)
+				}
 				res := h.runOnServer(iranSrv, cliIso, 28*time.Second)
 				writeJSON(w, http.StatusOK, map[string]any{"ok": res.Err == nil, "output": res.Output})
 				return
@@ -5821,6 +5907,61 @@ print(f'Upload   (Iran -> Foreign, 4 streams): {ul:.1f} Mbps')
 	}
 
 	if !portBusy {
+		if isRawUDP {
+			startUdpSink := fmt.Sprintf(`setsid python3 -c "
+import socket, time
+try:
+  s=socket.socket(socket.AF_INET6, socket.SOCK_DGRAM)
+  s.setsockopt(socket.IPPROTO_IPV6, socket.IPV6_V6ONLY, 0)
+  s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+  s.bind(('::', %d))
+except Exception:
+  s=socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+  s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+  s.bind(('0.0.0.0', %d))
+s.settimeout(1.0); end=time.time()+22; rx=0
+while time.time()<end:
+  try:
+    d, addr = s.recvfrom(2048)
+    if d[:1] == b'P': s.sendto(b'P', addr)
+    elif d == b'DONE': s.sendto(f'RX={rx}'.encode(), addr); break
+    elif d: rx += len(d)
+  except socket.timeout: continue
+  except Exception: break
+s.close()
+" </dev/null >/dev/null 2>&1 & sleep 0.5`, testPort, testPort)
+			_ = h.runOnServer(forSrv, startUdpSink, 8*time.Second)
+			cliUdp := fmt.Sprintf(`echo "=== IN-TUNNEL UDP SPEEDTEST: %s (%s) -> %s:%d ==="
+python3 -c "
+import socket, time
+host, port = '%s', %d
+s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM); s.settimeout(1.5)
+rtts = []
+for _ in range(6):
+  try:
+    t0 = time.time(); s.sendto(b'P' + b'0'*15, (host, port))
+    if s.recvfrom(64)[0][:1] == b'P': rtts.append((time.time()-t0)*1000)
+  except Exception: pass
+  time.sleep(0.08)
+if rtts: print(f'UDP RTT (min/avg): {min(rtts):.1f} ms / {sum(rtts)/len(rtts):.1f} ms ({len(rtts)}/6 OK)')
+else: print('UDP tunnel port unreachable')
+pkt = b'D' * 1200; t0 = time.time(); sent = 0
+while time.time() - t0 < 2.8:
+  try: sent += s.sendto(pkt, (host, port))
+  except Exception: time.sleep(0.002)
+dt = max(0.4, time.time() - t0); rx = 0
+try:
+  s.sendto(b'DONE', (host, port))
+  rep, _ = s.recvfrom(64)
+  if rep.startswith(b'RX='): rx = int(rep[3:])
+except Exception: pass
+s.close()
+print(f'UDP Throughput (verified RX): {(rx*8.0)/(dt*1e6):.1f} Mbps (sent {(sent*8.0)/(dt*1e6):.1f} Mbps)')
+" 2>&1`, tun.Name, strings.ToUpper(tun.Engine), targetHost, testPort, targetHost, testPort)
+			res := h.runOnServer(iranSrv, cliUdp, 22*time.Second)
+			writeJSON(w, http.StatusOK, map[string]any{"ok": res.Err == nil, "output": res.Output})
+			return
+		}
 		startSink := fmt.Sprintf(`setsid python3 -c "
 import socket, threading, time
 try:
@@ -5866,6 +6007,13 @@ s.close()
 	}
 
 	if portBusy {
+		if isRawUDP {
+			writeJSON(w, http.StatusOK, map[string]any{
+				"ok":     false,
+				"output": fmt.Sprintf("=== IN-TUNNEL UDP SPEEDTEST: %s (%s) ===\nAll UDP forwarded ports are actively occupied on Foreign and isolated test could not be created.", tun.Name, strings.ToUpper(tun.Engine)),
+			})
+			return
+		}
 		cliRTT := fmt.Sprintf(`echo "=== IN-TUNNEL RTT CHECK: %s (%s) -> %s:%d ==="
 echo "Note: Port %d is actively used by a live service on Foreign — running safe TCP RTT check."
 python3 -c "
@@ -6081,6 +6229,7 @@ type backhaulExtraOpts struct {
 	GRPCAuthority      string `json:"grpc_authority,omitempty"`
 	KernelEncap     string `json:"kernel_encap,omitempty"`
 	KernelIPsec     string `json:"kernel_ipsec,omitempty"`
+	KernelEncrypt   *bool  `json:"kernel_encrypt,omitempty"`
 	ForwardMode     string `json:"forward_mode,omitempty"`
 	MTU             int    `json:"mtu,omitempty"`
 	RateLimitMbps      int    `json:"rate_limit_mbps,omitempty"`
@@ -6442,7 +6591,9 @@ func tunnelSupportsControlPort(t *db.Tunnel) bool {
 	}
 	eng := strings.ToLower(strings.TrimSpace(t.Engine))
 	switch eng {
-	case "mpulse", "backhaul", "rathole", "gost", "paqet", "vxlan":
+	case "mpulse":
+		return normalizeMPulseTransport(t.Transport).Transport != "pulse-l3"
+	case "backhaul", "rathole", "gost", "paqet", "vxlan":
 		return true
 	case "wattun":
 		c, _, _, _ := normalizeWattunTransport(t.Transport)
@@ -6729,9 +6880,12 @@ func (h *Handler) handleCreateMultiHopTunnel(w http.ResponseWriter, r *http.Requ
 		return
 	}
 
-	eng := strings.ToLower(strings.TrimSpace(req.Engine))
-	if eng == "" || eng == "backhaul_mux" {
+	eng, mhDefPreset := normalizeTunnelEngineAlias(req.Engine)
+	if eng == "" {
 		eng = "backhaul"
+	}
+	if mhDefPreset != "" && strings.TrimSpace(req.Preset) == "" {
+		req.Preset = mhDefPreset
 	}
 	switch eng {
 	case "mpulse", "wattun", "backhaul", "rathole", "paqet", "gost", "gre", "ip6gre", "vxlan":
@@ -6741,7 +6895,11 @@ func (h *Handler) handleCreateMultiHopTunnel(w http.ResponseWriter, r *http.Requ
 	}
 	tr := strings.ToLower(strings.TrimSpace(req.Transport))
 	if tr == "" {
-		tr = "tcpmux"
+		if eng == "mpulse" {
+			tr = "pulse-reality"
+		} else {
+			tr = "tcpmux"
+		}
 	}
 	ipm := strings.ToLower(strings.TrimSpace(req.IPMode))
 	if (ipm == "v6" || ipm == "6to4" || ipm == "6to6") && !strings.Contains(tr, "@") {
@@ -6927,10 +7085,23 @@ func (h *Handler) handleCheckTunnelPorts(w http.ResponseWriter, r *http.Request)
 		Ports           string `json:"ports"`
 		TunnelPort      int    `json:"tunnel_port"`
 		Engine          string `json:"engine"`
+		Transport       string `json:"transport"`
 		CheckLive       bool   `json:"check_live"`
 	}
 	if !readJSON(w, r, &req) {
 		return
+	}
+	chkEng, _ := normalizeTunnelEngineAlias(req.Engine)
+	needCtrlOnIran := req.TunnelPort > 0
+	if chkEng == "gre" || chkEng == "ip6gre" || chkEng == "ipip" {
+		needCtrlOnIran = false
+	} else if chkEng == "mpulse" && strings.TrimSpace(req.Transport) != "" && !mpulseHasIranControlPort(req.Transport) {
+		needCtrlOnIran = false
+	} else if chkEng == "wattun" && strings.TrimSpace(req.Transport) != "" {
+		c, _, _, _ := normalizeWattunTransport(req.Transport)
+		if wattunIsBareIPCarrier(c) {
+			needCtrlOnIran = false
+		}
 	}
 	_, portList, _ := normalizePorts(req.Ports)
 	newPortSet := map[int]bool{}
@@ -6987,13 +7158,13 @@ func (h *Handler) handleCheckTunnelPorts(w http.ResponseWriter, r *http.Request)
 					}
 				}
 			}
-			if req.TunnelPort > 0 && ex.TunnelPort == req.TunnelPort {
+			if needCtrlOnIran && ex.TunnelPort == req.TunnelPort {
 				addConf(portConflict{Port: req.TunnelPort, Kind: "control", Source: "tunnel", Detail: ex.Name, SamePair: samePair})
 			}
 		}
 	}
 
-	if req.CheckLive && req.IranServerID > 0 && (len(portList) > 0 || req.TunnelPort > 0) {
+	if req.CheckLive && req.IranServerID > 0 && (len(portList) > 0 || needCtrlOnIran) {
 		if iranSrv, err := h.store.GetServerWithSecret(req.IranServerID); err == nil && iranSrv != nil {
 			var checkList []int
 			for _, p := range portList {
@@ -7001,7 +7172,7 @@ func (h *Handler) handleCheckTunnelPorts(w http.ResponseWriter, r *http.Request)
 					checkList = append(checkList, p)
 				}
 			}
-			if req.TunnelPort > 0 && !selfOwnedPorts[req.TunnelPort] {
+			if needCtrlOnIran && !selfOwnedPorts[req.TunnelPort] {
 				checkList = append(checkList, req.TunnelPort)
 			}
 			liveBusy := h.probeBusyListeningPorts(iranSrv, checkList)
@@ -7843,6 +8014,9 @@ func (h *Handler) autoHealReplaceViaMSmart(tun *db.Tunnel, iranSrv, forSrv *db.S
 		addCand("mpulse", "pulse-tlsmux", stack, "MPulse TLSMUX (BBR)")
 		addCand("mpulse", "pulse-kcp", stack, "MPulse KCP (FEC BBR)")
 		addCand("mpulse", "pulse-kcpmux", stack, "MPulse KCPMUX (FEC BBR)")
+		addCand("mpulse", "udpmux", stack, "MPulse UDPMux (KCP + smux)")
+		addCand("mpulse", "udpsmux", stack, "MPulse UDPSMux (KCP + FEC)")
+		addCand("mpulse", "hybrid", stack, "MPulse Hybrid (Gaming)")
 		addCand("mpulse", "tcp-mux", stack, "MPulse TCP-MUX (Reverse)")
 		addCand("mpulse", "udp-game", stack, "MPulse UDP-Game (Reverse)")
 		addCand("mpulse", "pulse-mesh", stack, "MPulse Mesh (8-vIP VXLAN)")

@@ -115,6 +115,7 @@ type tgWizard struct {
 	ForID      int64
 	Engine     string
 	Transport  string
+	Preset     string
 	IPMode     string
 	TunnelPort int
 	Ports      string

@@ -1,6 +1,7 @@
 package api
 
 import (
+	"crypto/subtle"
 	"encoding/json"
 	"fmt"
 	"log"
@@ -104,7 +105,8 @@ func (h *Handler) verifyViewerLogin(user, pass string) bool {
 	if !c.Enabled || c.Username == "" || c.Password == "" {
 		return false
 	}
-	return strings.EqualFold(strings.TrimSpace(user), strings.TrimSpace(c.Username)) && pass == c.Password
+	return strings.EqualFold(strings.TrimSpace(user), strings.TrimSpace(c.Username)) &&
+		subtle.ConstantTimeCompare([]byte(pass), []byte(c.Password)) == 1
 }
 
 func (h *Handler) handleViewerGet(w http.ResponseWriter, r *http.Request) {
@@ -206,6 +208,9 @@ func (h *Handler) handleUpdateTunnel(w http.ResponseWriter, r *http.Request) {
 		AggressivePool    *bool             `json:"aggressive_pool"`
 		MTU               *int              `json:"mtu"`
 		PortHopRange      *string           `json:"port_hop_range"`
+		XHTTPPath         *string           `json:"xhttp_path"`
+		FallbackAddr      *string           `json:"fallback_addr"`
+		KernelEncrypt     *bool             `json:"kernel_encrypt"`
 	}
 	if !readJSON(w, r, &req) {
 		return
@@ -283,7 +288,7 @@ func (h *Handler) handleUpdateTunnel(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusBadRequest, "entry (Iran) and exit (Foreign) servers must be different")
 		return
 	}
-	extraTouched := req.Preset != nil || req.SNI != nil || req.UTLSFingerprint != nil || req.TLSFragment != nil || req.AggressivePool != nil || req.MTU != nil || req.PortHopRange != nil
+	extraTouched := req.Preset != nil || req.SNI != nil || req.UTLSFingerprint != nil || req.TLSFragment != nil || req.AggressivePool != nil || req.MTU != nil || req.PortHopRange != nil || req.XHTTPPath != nil || req.FallbackAddr != nil || req.KernelEncrypt != nil
 	if extraTouched || req.VIPPortMap != nil || req.OverrideIPsSet || strings.TrimSpace(req.IranIPOverride) != "" || strings.TrimSpace(req.ForeignIPOverride) != "" {
 		var ex backhaulExtraOpts
 		if strings.TrimSpace(tun.ExtraJSON) != "" {
@@ -309,6 +314,15 @@ func (h *Handler) handleUpdateTunnel(w http.ResponseWriter, r *http.Request) {
 		}
 		if req.PortHopRange != nil {
 			ex.PortHopRange = strings.TrimSpace(*req.PortHopRange)
+		}
+		if req.XHTTPPath != nil {
+			ex.XHTTPPath = strings.TrimSpace(*req.XHTTPPath)
+		}
+		if req.FallbackAddr != nil {
+			ex.FallbackAddr = strings.TrimSpace(*req.FallbackAddr)
+		}
+		if req.KernelEncrypt != nil {
+			ex.KernelEncrypt = req.KernelEncrypt
 		}
 		if req.VIPPortMap != nil {
 			ex.VIPPortMap = sanitizeVIPPortMap(req.VIPPortMap)
@@ -378,7 +392,8 @@ func (h *Handler) handleUpdateTunnel(w http.ResponseWriter, r *http.Request) {
 					}
 				}
 			}
-			if tun.TunnelPort > 0 && ex.TunnelPort == tun.TunnelPort && (tun.Engine == "mpulse" || tun.Engine == "wattun" || tun.Engine == "backhaul" || tun.Engine == "rathole" || tun.Engine == "paqet" || tun.Engine == "gost" || tun.Engine == "vxlan") {
+			wtUpdPort := tun.Engine == "wattun" && !wattunIsBareIPCarrier(func() string { c, _, _, _ := normalizeWattunTransport(tun.Transport); return c }())
+			if tun.TunnelPort > 0 && ex.TunnelPort == tun.TunnelPort && ((tun.Engine == "mpulse" && mpulseHasIranControlPort(tun.Transport)) || wtUpdPort || tun.Engine == "backhaul" || tun.Engine == "rathole" || tun.Engine == "paqet" || tun.Engine == "gost" || tun.Engine == "vxlan") {
 				confs = append(confs, fmt.Sprintf("control port %d (active tunnel %q)", tun.TunnelPort, ex.Name))
 			}
 		}
@@ -409,7 +424,8 @@ func (h *Handler) handleUpdateTunnel(w http.ResponseWriter, r *http.Request) {
 			liveCheckPorts = append(liveCheckPorts, p)
 		}
 	}
-	if tun.TunnelPort > 0 && !selfOwned[tun.TunnelPort] && (tun.Engine == "mpulse" || tun.Engine == "wattun" || tun.Engine == "backhaul" || tun.Engine == "rathole" || tun.Engine == "paqet" || tun.Engine == "gost" || tun.Engine == "vxlan") {
+	wtLivePort := tun.Engine == "wattun" && !wattunIsBareIPCarrier(func() string { c, _, _, _ := normalizeWattunTransport(tun.Transport); return c }())
+	if tun.TunnelPort > 0 && !selfOwned[tun.TunnelPort] && ((tun.Engine == "mpulse" && mpulseHasIranControlPort(tun.Transport)) || wtLivePort || tun.Engine == "backhaul" || tun.Engine == "rathole" || tun.Engine == "paqet" || tun.Engine == "gost" || tun.Engine == "vxlan") {
 		liveCheckPorts = append(liveCheckPorts, tun.TunnelPort)
 	}
 	if len(liveCheckPorts) > 0 {
@@ -453,7 +469,7 @@ func (h *Handler) handleUpdateTunnel(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	if prevTun.IranServerID != tun.IranServerID || prevTun.ForeignServerID != tun.ForeignServerID ||
-		prevTun.TunnelPort != tun.TunnelPort || prevTun.Transport != tun.Transport || prevTun.ExtraJSON != tun.ExtraJSON {
+		prevTun.TunnelPort != tun.TunnelPort || prevTun.Transport != tun.Transport || prevTun.Token != tun.Token || prevTun.ExtraJSON != tun.ExtraJSON {
 		h.cleanupTunnelOnServers(tun.ID, 15*time.Second, iranSrv, forSrv)
 	}
 	iranCmd, forCmd := buildTunnelDeployScripts(tun, iranSrv, forSrv, ports, h.panelInstanceID())
@@ -553,7 +569,11 @@ func storePendingTunRollback(tok string, prev, applied db.Tunnel, h *Handler) {
 		frS, e2 := h.store.GetServerWithSecret(saved.ForeignServerID)
 		if e1 == nil && e2 == nil {
 			ic, fc := buildTunnelDeployScripts(&saved, irS, frS, ports, h.panelInstanceID())
+			needClean := entry.applied.Transport != saved.Transport || entry.applied.Token != saved.Token || entry.applied.TunnelPort != saved.TunnelPort || entry.applied.ExtraJSON != saved.ExtraJSON
 			go func() {
+				if needClean {
+					h.cleanupTunnelOnServers(saved.ID, 15*time.Second, irS, frS)
+				}
 				if saved.Engine == "gost" || saved.Engine == "paqet" || (saved.Engine == "mpulse" && mpulseIsDirect(&saved)) || (saved.Engine == "wattun" && !wattunIsReverse(&saved)) {
 					rF := h.runOnServer(frS, fc, 45*time.Second)
 					if rF.Err == nil {
@@ -613,7 +633,9 @@ func (h *Handler) handleTunnelMetrics(w http.ResponseWriter, r *http.Request) {
 	targetHost := ""
 	if forSrv != nil {
 		targetHost = forSrv.Host
-		if tun.Engine == "gre" || tun.Engine == "ip6gre" || tun.Engine == "ipip" || tun.Engine == "vxlan" {
+		if tun.Engine == "mpulse" && mpulseIsKernelTransport(tun.Transport) {
+			targetHost = mpulseFirstExitVIP(tun.Token, tun.ID)
+		} else if tun.Engine == "gre" || tun.Engine == "ip6gre" || tun.Engine == "ipip" || tun.Engine == "vxlan" {
 			sub := strings.TrimSpace(tun.Subnet)
 			if sub == "" {
 				sub = fmt.Sprintf("10.10.%d", (tun.ID%240)+10)
@@ -621,15 +643,18 @@ func (h *Handler) handleTunnelMetrics(w http.ResponseWriter, r *http.Request) {
 			targetHost = sub + ".2"
 		}
 	}
-	healthPort := 18000 + int(tun.ID%1000)
+	healthURL := fmt.Sprintf("http://127.0.0.1:%d/health", 18000+int(tun.ID%1000))
+	if tun.Engine == "mpulse" {
+		healthURL = fmt.Sprintf("http://127.0.0.1:%d/stats", mpulseStatsPort(tun.ID))
+	}
 	iranCmd := fmt.Sprintf(`ST=$(systemctl is-active %s 2>/dev/null || echo inactive)
 PING=$(ping -c 2 -W 1 %s 2>/dev/null | awk -F'/' 'END{print ($5==""?"N/A":$5" ms")}')
 CONNS=$(ss -Htan 2>/dev/null | grep -c ":%d " || echo 0)
-BH_HEALTH=$(curl -fsS --max-time 2 http://127.0.0.1:%d/health 2>/dev/null | tr -d '\n' || true)
+BH_HEALTH=$(curl -fsS --max-time 2 %s 2>/dev/null | tr -d '\n' || true)
 echo "STATUS=$ST"
 echo "PING=$PING"
 echo "CONNS=$CONNS"
-echo "BH_HEALTH=$BH_HEALTH"`, unit, sshclient.ShQuote(targetHost), tun.TunnelPort, healthPort)
+echo "BH_HEALTH=$BH_HEALTH"`, unit, sshclient.ShQuote(targetHost), tun.TunnelPort, sshclient.ShQuote(healthURL))
 
 	forCmd := fmt.Sprintf(`ST=$(systemctl is-active %s 2>/dev/null || echo inactive)
 echo "STATUS=$ST"`, unit)

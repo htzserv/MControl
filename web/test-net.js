@@ -26,16 +26,23 @@ let NET_UI = {
   inspSrvId: 0
 };
 
-function engBadgeColor(eng, tr) {
+function mpulseCatOf(tr, ex) {
+  const t = String(tr || '').split('@')[0].trim().toLowerCase();
+  if (ex && String(ex.preset || '').toLowerCase() === 'gaming') return 'mpulse_gaming';
+  if (['udp', 'udp-game', 'pulse-udp', 'hybrid'].includes(t)) return 'mpulse_gaming';
+  if (['pulse-l3', 'pulse-mesh', 'pulse-mtls', 'mgre', 'mxlan', 'mtls'].includes(t)) return 'mpulse_direct';
+  if (['pulse-realitymux', 'pulse-xhttpsmux', 'pulse-xhttpmux', 'pulse-tlsmux', 'pulse-kcpmux', 'udpmux', 'udpsmux', 'tcp-mux', 'tls-mux'].includes(t) || t.endsWith('mux')) return 'mpulse_mux';
+  return 'mpulse_rev';
+}
+
+function engBadgeColor(eng, tr, ex) {
   const e = String(eng || '').toLowerCase();
   if (e === 'mpulse') {
-    const t = String(tr || '').split('@')[0].trim().toLowerCase();
-    if (t === 'pulse-l3' || t === 'pulse-mesh' || t === 'pulse-mtls') return '#c084fc';
-    if (t.endsWith('mux') || t === 'tcp-mux' || t === 'tls-mux') return '#c4284e';
-    return '#e056b8';
+    const cat = mpulseCatOf(tr, ex);
+    return { mpulse_direct: '#c084fc', mpulse_gaming: '#818cf8', mpulse_rev: '#e056b8', mpulse_mux: '#c4284e' }[cat] || '#e056b8';
   }
   const m = {
-    'mpulse_direct': '#c084fc', 'mpulse_rev': '#e056b8', 'mpulse_mux': '#c4284e',
+    'mpulse_direct': '#c084fc', 'mpulse_gaming': '#818cf8', 'mpulse_rev': '#e056b8', 'mpulse_mux': '#c4284e',
     wattun: '#0ea5e9', backhaul: '#fb923c', rathole: '#10b981', paqet: '#facc15',
     gre: '#38bdf8', ip6gre: '#22d3ee', ipip: '#60a5fa', vxlan: '#2dd4bf'
   };
@@ -1522,20 +1529,23 @@ function renderTunnelCard(tu) {
   try { ex = tu.extra_json ? JSON.parse(tu.extra_json) : {}; } catch (e) {}
   const pol = TX.smartPolicies[String(tu.id)];
   const isSmart = !!(ex.smart_tunnel || pol);
-  const canRot = ['mpulse', 'wattun', 'backhaul', 'rathole', 'paqet', 'vxlan'].includes(eng) || (['gre', 'ipip'].includes(eng) && ex.kernel_encap === 'fou');
+  const canRot = (eng === 'mpulse' ? String(tr || '').toLowerCase() !== 'pulse-l3' : ['wattun', 'backhaul', 'rathole', 'paqet', 'vxlan'].includes(eng)) || (['gre', 'ipip'].includes(eng) && ex.kernel_encap === 'fou');
   const irSrv = TX.servers.find(x => +x.id === +tu.iran_server_id);
   const frSrv = TX.servers.find(x => +x.id === +tu.foreign_server_id);
   const rxTxt = (lp && lp.rx_rate) ? lp.rx_rate : (lp && lp.rx_bps ? fmtBytes(lp.rx_bps) + '/s' : '0 B/s');
   const txTxt = (lp && lp.tx_rate) ? lp.tx_rate : (lp && lp.tx_bps ? fmtBytes(lp.tx_bps) + '/s' : '0 B/s');
   const stLbl = !isAct ? String(tu.status || 'STOPPED').toUpperCase() : (hasLive ? (conn ? 'CONNECTED' : 'DOWN') : (isFa() ? 'بررسی...' : 'CHECKING'));
 
-  const eCol = engBadgeColor(eng, tr);
+  const eCol = engBadgeColor(eng, tr, ex);
+  const engPillTxt = eng === 'mpulse'
+    ? ({ mpulse_direct: 'MPULSE DIRECT', mpulse_gaming: 'MPULSE GAMING', mpulse_rev: 'MPULSE REV', mpulse_mux: 'MPULSE MUX' }[mpulseCatOf(tr, ex)] || 'MPULSE') + (tr && tr !== 'raw' ? ':' + tr.toUpperCase() : '') + (ipm ? '@' + ipm.toUpperCase() : '')
+    : (eng.toUpperCase() + (tr && tr !== 'raw' ? ':' + tr.toUpperCase() : '') + (ipm ? '@' + ipm.toUpperCase() : ''));
   return `<div class="tx-tun-card" data-tid="${tu.id}" style="--stripe:${eCol};">
     <div class="tx-between">
       <div class="tx-row" style="gap:7px;">
         <span class="tx-dot ${isAct ? (conn ? 'ok pulse' : 'bad') : ''}" data-f="dot"></span>
         <strong style="font-size:0.95rem;">${esc(tu.name)}</strong>
-        <span class="tx-pill mono" style="color:${eCol}; border-color:${eCol}80; background:${eCol}22;">${esc(eng.toUpperCase())}${tr && tr !== 'raw' ? ':' + esc(tr.toUpperCase()) : ''}${ipm ? '@' + esc(ipm.toUpperCase()) : ''}</span>
+        <span class="tx-pill mono" style="color:${eCol}; border-color:${eCol}80; background:${eCol}22;">${esc(engPillTxt)}</span>
         ${isSmart ? `<span class="tx-pill ${pol && !pol.enabled ? '' : 'purple'}" style="cursor:pointer;" onclick="toggleSmartFailover(${tu.id})" title="Toggle Smart Auto-Failover"><span class="tx-vi is-accent" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3-1.9 5.8a2 2 0 0 1-1.3 1.3L3 12l5.8 1.9a2 2 0 0 1 1.3 1.3L12 21l1.9-5.8a2 2 0 0 1 1.3-1.3L21 12l-5.8-1.9a2 2 0 0 1-1.3-1.3Z"/></svg></span> SMART${pol && !pol.enabled ? '·OFF' : ''}</span>` : ''}
       </div>
       <span class="tx-pill ${isAct ? (hasLive ? (conn ? 'ok' : 'bad') : 'warn') : ''} mono" data-f="st" title="${esc((lp && lp.conn_detail) || '')}">${esc(stLbl)}</span>
@@ -1648,7 +1658,7 @@ function openTunnelInfoModal(id) {
   const irSrv = TX.servers.find(x => +x.id === +tu.iran_server_id);
   const frSrv = TX.servers.find(x => +x.id === +tu.foreign_server_id);
   const isKernel = ['gre', 'ip6gre', 'ipip', 'vxlan'].includes(eng);
-  const canRot = ['mpulse', 'wattun', 'backhaul', 'rathole', 'paqet', 'vxlan'].includes(eng) || (['gre', 'ipip'].includes(eng) && ex.kernel_encap === 'fou');
+  const canRot = (eng === 'mpulse' ? String(rawTr || '').toLowerCase() !== 'pulse-l3' : ['wattun', 'backhaul', 'rathole', 'paqet', 'vxlan'].includes(eng)) || (['gre', 'ipip'].includes(eng) && ex.kernel_encap === 'fou');
   const created = fmtTunCreatedAt(tu.created_at);
   const unitName = `mcontrol-tun-${tu.id}.service`;
   const ifName = isKernel ? `mctun${tu.id}` : '';
@@ -2181,7 +2191,7 @@ function openTunnelModal(id = 0, mode = 'manual') {
   let ex = {};
   try { ex = tu && tu.extra_json ? JSON.parse(tu.extra_json) : {}; } catch (e) {}
   const [trCur, ipCur] = String(tu ? tu.transport : 'pulse-reality@v4').split('@');
-  const engines = ['mpulse_direct', 'mpulse_rev', 'mpulse_mux', 'wattun', 'backhaul', 'paqet', 'rathole'];
+  const engines = ['mpulse_direct', 'mpulse_gaming', 'mpulse_rev', 'mpulse_mux', 'wattun', 'backhaul', 'paqet', 'rathole'];
   if (tu && tu.engine) {
     const legEng = tu.engine === 'ip6gre' ? 'gre' : tu.engine;
     if (legEng !== 'mpulse' && !engines.includes(legEng)) engines.push(legEng);
@@ -2238,8 +2248,11 @@ function openTunnelModal(id = 0, mode = 'manual') {
         <div class="tx-field"><label>Engine</label>
           <select id="tm-eng" class="tx-sel" onchange="syncTunnelModalTr()">
             ${engines.map(e => {
-              const isCur = tu ? (tu.engine === e || (e === 'gre' && tu.engine === 'ip6gre') || (tu.engine === 'mpulse' && ((e === 'mpulse_direct' && ['pulse-l3','pulse-mesh','pulse-mtls'].includes(trCur)) || (e === 'mpulse_mux' && ['pulse-realitymux','pulse-xhttpsmux','pulse-xhttpmux','pulse-tlsmux','pulse-kcpmux','tcp-mux','tls-mux'].includes(trCur)) || (e === 'mpulse_rev' && !['pulse-l3','pulse-mesh','pulse-mtls','pulse-realitymux','pulse-xhttpsmux','pulse-xhttpmux','pulse-tlsmux','pulse-kcpmux','tcp-mux','tls-mux'].includes(trCur))))) : (e === 'mpulse_rev');
-              const lbl = { mpulse_direct: 'MPulse Direct', mpulse_rev: 'MPulse Reverse', mpulse_mux: 'MPulse MUX' }[e] || e.toUpperCase();
+              const curMpCat = (tu && tu.engine === 'mpulse') ? mpulseCatOf(trCur, ex) : '';
+              const isCur = tu ? (tu.engine === e || (e === 'gre' && tu.engine === 'ip6gre') || (tu.engine === 'mpulse' && curMpCat === e)) : (e === 'mpulse_rev');
+              const lbl = isFa()
+                ? ({ mpulse_direct: 'پالس مستقیم (MPulse Direct)', mpulse_gaming: 'پالس گیمینگ (MPulse Gaming)', mpulse_rev: 'پالس ریورس (MPulse Reverse)', mpulse_mux: 'پالس ماکس (MPulse MUX)' }[e] || e.toUpperCase())
+                : ({ mpulse_direct: 'MPulse Direct', mpulse_gaming: 'MPulse Gaming', mpulse_rev: 'MPulse Reverse', mpulse_mux: 'MPulse MUX' }[e] || e.toUpperCase());
               return `<option value="${e}" ${isCur ? 'selected' : ''}>${lbl}</option>`;
             }).join('')}
           </select>
@@ -2314,8 +2327,9 @@ function syncTunnelModalTr() {
   const cur = sel.getAttribute('data-cur') || sel.value || '';
   const optsMap = {
     mpulse_direct: ['pulse-l3', 'pulse-mesh', 'pulse-mtls'],
-    mpulse_rev: ['pulse-reality', 'pulse-xhttps', 'pulse-xhttp', 'pulse-tls', 'pulse-kcp', 'hybrid', 'pulse-splice'],
-    mpulse_mux: ['pulse-realitymux', 'pulse-xhttpsmux', 'pulse-xhttpmux', 'pulse-tlsmux', 'pulse-kcpmux', 'tcp-mux'],
+    mpulse_gaming: ['hybrid', 'udp', 'udpmux', 'udpsmux', 'udp-game', 'pulse-udp', 'pulse-kcp', 'pulse-kcpmux', 'pulse-mesh', 'pulse-l3', 'pulse-splice', 'pulse-mtls', 'tcp-direct'],
+    mpulse_rev: ['pulse-reality', 'pulse-xhttps', 'pulse-xhttp', 'pulse-tls', 'pulse-splice', 'tcp-direct', 'pulse-kcp', 'hybrid', 'pulse-udp'],
+    mpulse_mux: ['pulse-realitymux', 'pulse-xhttpsmux', 'pulse-xhttpmux', 'pulse-tlsmux', 'pulse-kcpmux', 'udpmux', 'udpsmux', 'tcp-mux', 'tls-mux'],
     wattun: ['tcp', 'tls', 'wss', 'h2', 'grpc', 'ws', 'udp', 'udp-hop', 'udp-dns', 'icmp', 'tcp-rev', 'tls-rev', 'wss-rev', 'tcp+udp', 'tls+udp'],
     backhaul: ['tcp', 'tcpmux', 'ws', 'wsmux', 'wss', 'wssmux', 'udp'],
     paqet: ['kcp'],
@@ -2328,10 +2342,14 @@ function syncTunnelModalTr() {
   const arr = [...(optsMap[eng] || ['tcp'])];
   const isEdit = parseInt($('tm-id')?.value || '0', 10) > 0;
   if (isEdit && cur && !arr.includes(cur)) arr.unshift(cur);
-  const defTr = { mpulse_direct: 'pulse-l3', mpulse_rev: 'pulse-reality', mpulse_mux: 'pulse-realitymux', wattun: 'tcp', backhaul: 'tcpmux', rathole: 'tcp', paqet: 'kcp' }[eng] || arr[0];
+  const defTr = { mpulse_direct: 'pulse-l3', mpulse_gaming: 'hybrid', mpulse_rev: 'pulse-reality', mpulse_mux: 'pulse-realitymux', wattun: 'tcp', backhaul: 'tcpmux', rathole: 'tcp', paqet: 'kcp' }[eng] || arr[0];
   const pick = arr.includes(cur) ? cur : defTr;
   sel.innerHTML = arr.map(tr => `<option value="${tr}" ${tr === pick ? 'selected' : ''}>${tr}</option>`).join('');
   sel.removeAttribute('data-cur');
+  if ($('tm-preset')) {
+    if (eng === 'mpulse_gaming') $('tm-preset').value = 'gaming';
+    else if (eng.startsWith('mpulse_') && $('tm-preset').value === 'gaming' && !isEdit) $('tm-preset').value = 'balanced';
+  }
 }
 
 async function pickFreeControlPort() {
@@ -2359,6 +2377,8 @@ async function checkTunnelPortConflict(quiet) {
     iran_server_id: irId,
     foreign_server_id: parseInt($('tm-fr')?.value || '0', 10),
     exclude_tunnel_id: exTid,
+    engine: $('tm-eng')?.value || '',
+    transport: $('tm-tr')?.value || '',
     tunnel_port: parseInt($('tm-cport')?.value || '0', 10),
     ports: $('tm-ports')?.value.trim() || '',
     check_live: true
@@ -2404,7 +2424,8 @@ async function submitTunnelModal(id, mode) {
   if (btn) btn.disabled = true;
   try {
     const _rawEngVal = $('tm-eng').value;
-    const engVal = (_rawEngVal === 'mpulse_direct' || _rawEngVal === 'mpulse_rev' || _rawEngVal === 'mpulse_mux') ? 'mpulse' : _rawEngVal;
+    const engVal = (_rawEngVal === 'mpulse_direct' || _rawEngVal === 'mpulse_gaming' || _rawEngVal === 'mpulse_rev' || _rawEngVal === 'mpulse_mux') ? 'mpulse' : _rawEngVal;
+    const _presetVal = _rawEngVal === 'mpulse_gaming' ? 'gaming' : (($('tm-preset').value === 'gaming' && _rawEngVal.startsWith('mpulse_')) ? 'balanced' : $('tm-preset').value);
     const payload = {
       name: $('tm-name').value.trim(),
       engine: engVal,
@@ -2415,7 +2436,7 @@ async function submitTunnelModal(id, mode) {
       tunnel_port: parseInt($('tm-cport').value || '24080', 10),
       ports: $('tm-ports').value.trim(),
       token: $('tm-tok').value.trim(),
-      preset: $('tm-preset').value,
+      preset: _presetVal,
       sni: $('tm-sni').value.trim(),
       utls_fingerprint: $('tm-utls').value,
       tls_fragment: !!$('tm-frag')?.checked,
@@ -2542,7 +2563,11 @@ async function openHealerDrawer() {
   const actTuns = TX.tunnels.filter(x => x.status === 'active');
   const disSet = new Set((c.disabled_ids || []).map(Number));
   const rotDis = new Set((c.rotate_disabled_ids || []).map(Number));
-  const rotTuns = actTuns.filter(t => ['mpulse', 'wattun', 'backhaul', 'rathole', 'paqet', 'vxlan'].includes(String(t.engine || '').toLowerCase()));
+  const rotTuns = actTuns.filter(t => {
+    const e = String(t.engine || '').toLowerCase();
+    if (e === 'mpulse') return String(t.transport || '').split('@')[0].trim().toLowerCase() !== 'pulse-l3';
+    return ['wattun', 'backhaul', 'rathole', 'paqet', 'vxlan'].includes(e);
+  });
 
   const html = `
     <div class="tx-card" style="margin-bottom:12px;">
@@ -2827,7 +2852,7 @@ async function refreshBenchmarkLab(loadHistory = true) {
 let _txProtoTestRunId = 0;
 async function testProtocolInModal(id) {
   const rawEng = $('tm-eng')?.value || 'backhaul';
-  const eng = (rawEng === 'mpulse_direct' || rawEng === 'mpulse_rev' || rawEng === 'mpulse_mux')
+  const eng = (rawEng === 'mpulse_direct' || rawEng === 'mpulse_gaming' || rawEng === 'mpulse_rev' || rawEng === 'mpulse_mux')
     ? 'mpulse'
     : (rawEng === 'backhaul_mux' ? 'backhaul' : rawEng);
   const tr = $('tm-tr')?.value || (eng === 'mpulse' ? 'pulse-reality' : 'tcp');

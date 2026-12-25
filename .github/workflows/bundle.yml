@@ -572,7 +572,7 @@ jobs:
               echo "Synced MPulse arm64"
             fi
             MP_VER=$(curl -fsSL --connect-timeout 8 -H 'Cache-Control: no-cache' "${MP_BASE}/VERSION?t=${CB}" 2>/dev/null | tr -d '[:space:]' || true)
-            echo "${MP_VER:-1.6.0}" > tmp_dl/mpulse/VERSION
+            echo "${MP_VER:-1.7.1}" > tmp_dl/mpulse/VERSION
           ) || echo "::warning::MPulse fetch skipped; continuing"
 
           # 7h. WatTunnel v4.7.0+ (wattun + wattun-wprobe, official JohnWatsoon/WatTunnel releases, amd64 + arm64)
@@ -634,7 +634,7 @@ jobs:
                   "xray": os.environ.get("XRAY_VER", ""),
                   "rathole": os.environ.get("RATHOLE_VER", ""),
                   "paqet": os.environ.get("PAQET_VER", ""),
-                  "mpulse": open("tmp_dl/mpulse/VERSION").read().strip() if os.path.exists("tmp_dl/mpulse/VERSION") else "1.6.0",
+                  "mpulse": open("tmp_dl/mpulse/VERSION").read().strip() if os.path.exists("tmp_dl/mpulse/VERSION") else "1.7.1",
                   "wattun": os.environ.get("WATTUN_VER", "v4.7.0"),
                   "jq": os.environ.get("JQ_VER", ""),
                   "iperf3": os.environ.get("IPERF3_VER", ""),

@@ -56,8 +56,26 @@ func cachedMPulsePanelID() string {
 type mpulseTransportSpec struct {
 	Transport string // canonical MPulse transport ID
 	Kernel    bool   // pulse-l3 (MGRE) / pulse-mesh (MXLAN)
-	UDPBased  bool   // UDP control channel (pulse-kcp / pulse-kcpmux / pulse-udp / udp-game / pulse-mesh)
+	UDPBased  bool   // UDP control channel (udp / udpmux / udpsmux / pulse-kcp / pulse-kcpmux / pulse-udp / udp-game / pulse-mesh)
+	UDPOnly   bool   // raw UDP datagrams only (no TCP listener on entry: "udp")
 	Direct    bool   // true for Iran->Foreign direct dial (pulse-mtls / MTLS)
+}
+
+// normalizeTunnelEngineAlias collapses UI sub-category aliases (mpulse_direct, mpulse_gaming,
+// mpulse_rev, mpulse_mux, backhaul_mux) into the canonical DB engine name and returns an
+// optional default preset (e.g. "gaming" for mpulse_gaming).
+func normalizeTunnelEngineAlias(raw string) (engine string, defaultPreset string) {
+	eng := strings.ToLower(strings.TrimSpace(raw))
+	switch eng {
+	case "backhaul_mux":
+		return "backhaul", ""
+	case "mpulse_gaming":
+		return "mpulse", "gaming"
+	case "mpulse_direct", "mpulse_rev", "mpulse_mux":
+		return "mpulse", ""
+	default:
+		return eng, ""
+	}
 }
 
 func normalizeMPulseTransport(raw string) mpulseTransportSpec {
@@ -67,7 +85,17 @@ func normalizeMPulseTransport(raw string) mpulseTransportSpec {
 	switch s {
 	case "", "raw", "hybrid", "mhybrid", "game", "gaming", "udp+tcp":
 		spec.Transport = "hybrid"
-	case "udp-game", "udp_game", "udp", "udpgame", "udp-fec", "fec":
+	case "udp":
+		spec.Transport = "udp"
+		spec.UDPBased = true
+		spec.UDPOnly = true
+	case "udpmux", "udp-mux", "udp_mux":
+		spec.Transport = "udpmux"
+		spec.UDPBased = true
+	case "udpsmux", "udp-smux", "udp_smux":
+		spec.Transport = "udpsmux"
+		spec.UDPBased = true
+	case "udp-game", "udp_game", "udpgame", "udp-fec", "fec":
 		spec.Transport = "udp-game"
 		spec.UDPBased = true
 	case "pulse-mtls", "pulse_mtls", "mtls", "direct-tls", "pulse-direct-tls":
@@ -121,6 +149,15 @@ func normalizeMPulseTransport(raw string) mpulseTransportSpec {
 
 func mpulseIsKernelTransport(raw string) bool {
 	return normalizeMPulseTransport(raw).Kernel
+}
+
+func mpulseIsUDPOnly(raw string) bool {
+	return normalizeMPulseTransport(raw).UDPOnly
+}
+
+func mpulseHasIranControlPort(raw string) bool {
+	spec := normalizeMPulseTransport(raw)
+	return spec.Transport != "pulse-l3" && !spec.Direct
 }
 
 func mpulseIsDirect(t *db.Tunnel) bool {
@@ -193,6 +230,53 @@ func mpulseIfaceName(rawToken string, tunnelID int64, transport string) string {
 		prefix = "mpmsh_"
 	}
 	return prefix + hex.EncodeToString(h[:3])
+}
+
+// mpulseDeriveIPsecPort matches MPulse v1.7.1's deterministic ESP-in-UDP port derivation
+// (kernel_ipsec_linux.go:ipsecPort), avoiding collisions with vxlan_port on pulse-mesh.
+func mpulseDeriveIPsecPort(token, transport string, vxlanPort int) int {
+	h := blake2s.Sum256([]byte("mpulse-v2|" + strings.TrimSpace(MPulseGuardSeed) + "|ipsec-port|" + transport + "|" + strings.TrimSpace(token)))
+	p := 20000 + int(binary.BigEndian.Uint16(h[:2]))%20000
+	if transport == "pulse-mesh" && p == vxlanPort {
+		p = 20000 + (p-20000+1)%20000
+	}
+	return p
+}
+
+// mpulseIPsecCleanupScript builds an idempotent ExecStopPost cleanup snippet for MPulse v1.7.1
+// kernel IPsec ESP policies and states so OOM or SIGKILL crashes never leave blocking XFRM rules.
+func mpulseIPsecCleanupScript(token, transport, side, localIP, remoteIP string, vxlanPort int) string {
+	if net.ParseIP(localIP) == nil || net.ParseIP(remoteIP) == nil {
+		return ""
+	}
+	outLabel, inLabel := "entry-to-exit", "exit-to-entry"
+	if side == "exit" {
+		outLabel, inLabel = inLabel, outLabel
+	}
+	type dirSpec struct {
+		src, dst, dir, label string
+	}
+	dirs := []dirSpec{
+		{localIP, remoteIP, "out", outLabel},
+		{remoteIP, localIP, "in", inLabel},
+	}
+	var sb strings.Builder
+	for _, d := range dirs {
+		s := blake2s.Sum256([]byte("mpulse-esp|spi|" + d.label + "|" + transport + "|" + token))
+		spi := binary.BigEndian.Uint32(s[:4])%0x7fffffff + 0x10000
+		spiHex := "0x" + strconv.FormatUint(uint64(spi), 16)
+		bits := "/32"
+		if strings.Contains(d.src, ":") {
+			bits = "/128"
+		}
+		sel := fmt.Sprintf("src %s%s dst %s%s proto gre", d.src, bits, d.dst, bits)
+		if transport == "pulse-mesh" {
+			sel = fmt.Sprintf("src %s%s dst %s%s proto udp dport %d", d.src, bits, d.dst, bits, vxlanPort)
+		}
+		fmt.Fprintf(&sb, "ip xfrm policy delete %s dir %s 2>/dev/null || true\n", sel, d.dir)
+		fmt.Fprintf(&sb, "ip xfrm state delete src %s dst %s proto esp spi %s 2>/dev/null || true\n", d.src, d.dst, spiHex)
+	}
+	return sb.String()
 }
 
 func mpulseConfigPath(cfgDir, unit string) string {
@@ -274,38 +358,70 @@ func buildMPulseDeployScripts(t *db.Tunnel, iran, foreign *db.Server, ports []in
 	entryCfg := baseCfg("entry")
 	exitCfg := baseCfg("exit")
 
+	// MPulse v1.7.1 requires an explicit exit allow-list in BOTH kernel and userspace modes
+	// (older v1.6.x binaries ignore unknown JSON fields, keeping full backward compatibility).
+	if len(portList) > 0 {
+		exitCfg["allow_ports"] = portList
+	} else {
+		exitCfg["allow_all_ports"] = true
+	}
+
+	kernelEnc := ex.KernelEncrypt == nil || *ex.KernelEncrypt
+	useV6Kernel := false
+	vxlanPort := 4789
+	ipsecPort := 0
+	irKernelIP := ""
+	frKernelIP := ""
+
 	if spec.Kernel {
-		// Kernel data plane (GRE / VXLAN) with 8 auto virtual IPs: both ends dial each other by IP.
-		useV6 := (ipMode == "v6" || ipMode == "6to6") && iranHasV6 && forHasV6
+		// Kernel data plane (GRE / VXLAN) with 8 auto virtual IPs + IPsec ESP: both ends dial each other by IP.
+		useV6Kernel = (ipMode == "v6" || ipMode == "6to6") && iranHasV6 && forHasV6
 		modeStr := "v4"
-		if useV6 {
+		if useV6Kernel {
 			modeStr = "v6"
 		}
-		irIP := mpulseIPForFamily(iran, useV6, iranV4)
-		frIP := mpulseIPForFamily(foreign, useV6, forV4)
+		irKernelIP = mpulseIPForFamily(iran, useV6Kernel, iranV4)
+		frKernelIP = mpulseIPForFamily(foreign, useV6Kernel, forV4)
 		entryCfg["ip_mode"] = modeStr
 		exitCfg["ip_mode"] = modeStr
-		entryCfg["remote_addr"] = frIP
-		exitCfg["remote_addr"] = irIP
-		if net.ParseIP(irIP) != nil {
-			entryCfg["local_addr"] = irIP
+		entryCfg["remote_addr"] = frKernelIP
+		exitCfg["remote_addr"] = irKernelIP
+		if net.ParseIP(irKernelIP) != nil {
+			entryCfg["local_addr"] = irKernelIP
 		}
-		if net.ParseIP(frIP) != nil {
-			exitCfg["local_addr"] = frIP
+		if net.ParseIP(frKernelIP) != nil {
+			exitCfg["local_addr"] = frKernelIP
 		}
 		entryCfg["ports"] = portList
 		entryCfg["forward_udp"] = true
-		if spec.Transport == "pulse-mesh" && t.TunnelPort > 0 {
-			entryCfg["vxlan_port"] = t.TunnelPort
-			exitCfg["vxlan_port"] = t.TunnelPort
+		if spec.Transport == "pulse-mesh" {
+			if t.TunnelPort > 0 && t.TunnelPort <= 65535 {
+				vxlanPort = t.TunnelPort
+			}
+			entryCfg["vxlan_port"] = vxlanPort
+			exitCfg["vxlan_port"] = vxlanPort
+		}
+		if !kernelEnc {
+			entryCfg["kernel_encrypt"] = false
+			exitCfg["kernel_encrypt"] = false
+		} else if !useV6Kernel {
+			ipsecPort = mpulseDeriveIPsecPort(token, spec.Transport, vxlanPort)
+			entryCfg["ipsec_port"] = ipsecPort
+			exitCfg["ipsec_port"] = ipsecPort
 		}
 	} else {
 		listenWild := strings.Trim(strings.TrimSpace(bindWild), "[]")
 		if listenWild == "" {
 			listenWild = "0.0.0.0"
 		}
-		entryCfg["ports"] = portList
-		entryCfg["forward_udp"] = true
+		if spec.UDPOnly {
+			// MPulse v1.7.1 "udp" transport forwards UDP datagrams only; omit "ports" so TCPPorts stays empty.
+			entryCfg["udp_ports"] = portList
+			entryCfg["forward_udp"] = true
+		} else {
+			entryCfg["ports"] = portList
+			entryCfg["forward_udp"] = true
+		}
 		// Empty bind_host binds dual-stack wildcard ":port" with IPV6_V6ONLY=0 so both IPv4 and IPv6 users connect cleanly.
 		entryCfg["bind_host"] = ""
 		exitCfg["target_host"] = "127.0.0.1"
@@ -402,34 +518,57 @@ func buildMPulseDeployScripts(t *db.Tunnel, iran, foreign *db.Server, ports []in
 		var epSb strings.Builder
 		epSb.WriteString(cleanFilterRules)
 		if !spec.Direct {
-			epSb.WriteString(openPortRule("tcp", t.TunnelPort))
+			if !spec.UDPOnly {
+				epSb.WriteString(openPortRule("tcp", t.TunnelPort))
+			}
 			epSb.WriteString(openPortRule("udp", t.TunnelPort))
 		} else {
 			exitPrep = cleanFilterRules + openPortRule("tcp", t.TunnelPort) + openPortRule("udp", t.TunnelPort)
 			exitStop = cleanFilterRules
 		}
 		for _, p := range portList {
-			epSb.WriteString(openPortRule("tcp", p))
+			if !spec.UDPOnly {
+				epSb.WriteString(openPortRule("tcp", p))
+			}
 			epSb.WriteString(openPortRule("udp", p))
 		}
 		entryPrep = epSb.String()
 		entryStop = cleanFilterRules
-	} else if spec.Transport == "pulse-mesh" && t.TunnelPort > 0 {
-		entryPrep = cleanFilterRules + openPortRule("udp", t.TunnelPort)
-		entryStop = cleanFilterRules
-		exitPrep = cleanFilterRules + openPortRule("udp", t.TunnelPort)
-		exitStop = cleanFilterRules
 	} else {
-		greOpen := fmt.Sprintf(`(
+		var kOpen strings.Builder
+		if spec.Transport == "pulse-mesh" {
+			kOpen.WriteString(openPortRule("udp", vxlanPort))
+		} else {
+			fmt.Fprintf(&kOpen, `(
   flock -w 10 200 2>/dev/null || true
   iptables -w 5 -C INPUT -p gre -m comment --comment %[1]s -j ACCEPT 2>/dev/null || iptables -w 5 -I INPUT -p gre -m comment --comment %[1]s -j ACCEPT 2>/dev/null || true
   ip6tables -w 5 -C INPUT -p 47 -m comment --comment %[1]s -j ACCEPT 2>/dev/null || ip6tables -w 5 -I INPUT -p 47 -m comment --comment %[1]s -j ACCEPT 2>/dev/null || true
 ) 200>/run/mc-ipt.lock
 `, tag)
-		entryPrep = cleanFilterRules + greOpen
-		entryStop = cleanFilterRules
-		exitPrep = cleanFilterRules + greOpen
-		exitStop = cleanFilterRules
+		}
+		if kernelEnc {
+			if !useV6Kernel && ipsecPort > 0 {
+				kOpen.WriteString(openPortRule("udp", ipsecPort))
+			} else if useV6Kernel {
+				fmt.Fprintf(&kOpen, `(
+  flock -w 10 200 2>/dev/null || true
+  ip6tables -w 5 -C INPUT -p 50 -m comment --comment %[1]s -j ACCEPT 2>/dev/null || ip6tables -w 5 -I INPUT -p 50 -m comment --comment %[1]s -j ACCEPT 2>/dev/null || true
+) 200>/run/mc-ipt.lock
+`, tag)
+			}
+		}
+		mpIf := mpulseIfaceName(t.Token, t.ID, spec.Transport)
+		ifaceStop := fmt.Sprintf("ip link del %[1]s 2>/dev/null || true\nip tunnel del %[1]s 2>/dev/null || true\nip -6 tunnel del %[1]s 2>/dev/null || true\n", mpIf)
+		entryXfrmStop := ""
+		exitXfrmStop := ""
+		if kernelEnc {
+			entryXfrmStop = mpulseIPsecCleanupScript(token, spec.Transport, "entry", irKernelIP, frKernelIP, vxlanPort)
+			exitXfrmStop = mpulseIPsecCleanupScript(token, spec.Transport, "exit", frKernelIP, irKernelIP, vxlanPort)
+		}
+		entryPrep = cleanFilterRules + kOpen.String()
+		entryStop = cleanFilterRules + entryXfrmStop + ifaceStop
+		exitPrep = cleanFilterRules + kOpen.String()
+		exitStop = cleanFilterRules + exitXfrmStop + ifaceStop
 	}
 
 	makeMP := func(cfgJSON, prepSh, stopSh, sideRole string) string {
@@ -450,7 +589,7 @@ func buildMPulseDeployScripts(t *db.Tunnel, iran, foreign *db.Server, ports []in
 		bbrPrep := "modprobe tcp_bbr 2>/dev/null || true\nsysctl -w net.core.default_qdisc=fq net.ipv4.tcp_congestion_control=bbr net.core.rmem_max=16777216 net.core.wmem_max=16777216 >/dev/null 2>&1 || true"
 		sysctl := tunnelKernelSysctlTuning + "\n" + bbrPrep
 		if spec.Kernel {
-			sysctl = "modprobe ip_gre 2>/dev/null || true\nmodprobe ip6_tunnel 2>/dev/null || true\nmodprobe ip6_gre 2>/dev/null || true\nmodprobe vxlan 2>/dev/null || true\n" + bbrPrep + "\nsysctl -w net.ipv4.ip_forward=1 net.ipv6.conf.all.forwarding=1 >/dev/null 2>&1 || true"
+			sysctl = "modprobe ip_gre 2>/dev/null || true\nmodprobe ip6_tunnel 2>/dev/null || true\nmodprobe ip6_gre 2>/dev/null || true\nmodprobe vxlan 2>/dev/null || true\nmodprobe xfrm_user 2>/dev/null || true\nmodprobe esp4 2>/dev/null || true\nmodprobe esp6 2>/dev/null || true\n" + bbrPrep + "\nsysctl -w net.ipv4.ip_forward=1 net.ipv6.conf.all.forwarding=1 >/dev/null 2>&1 || true"
 		}
 		return fmt.Sprintf(`set -e
 BIN=$(command -v mpulse 2>/dev/null || true)

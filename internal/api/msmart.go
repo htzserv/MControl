@@ -1232,6 +1232,8 @@ func (h *Handler) handleBenchmarkStart(w http.ResponseWriter, r *http.Request) {
 			{Engine: "mpulse", Transport: "pulse-tlsmux", IPMode: "v4", Underlay: "ip", Label: "MPulse TLSMUX (BBR)"},
 			{Engine: "mpulse", Transport: "pulse-kcp", IPMode: "v4", Underlay: "ip", Label: "MKCP (FEC + BBR)"},
 			{Engine: "mpulse", Transport: "pulse-kcpmux", IPMode: "v4", Underlay: "ip", Label: "MKCP-MUX (6-Lane FEC)"},
+			{Engine: "mpulse", Transport: "udpmux", IPMode: "v4", Underlay: "ip", Label: "MUDPMux (KCP + smux)"},
+			{Engine: "mpulse", Transport: "udpsmux", IPMode: "v4", Underlay: "ip", Label: "MUDPSMux (KCP + FEC)"},
 			{Engine: "mpulse", Transport: "hybrid", IPMode: "v4", Underlay: "ip", Label: "MHybrid (Gaming)"},
 			{Engine: "mpulse", Transport: "pulse-l3", IPMode: "v4", Underlay: "ip", Label: "MGRE (Direct 8-vIP)"},
 			{Engine: "mpulse", Transport: "pulse-mesh", IPMode: "v4", Underlay: "ip", Label: "MXLAN (Direct 8-vIP)"},
@@ -1373,6 +1375,7 @@ func (h *Handler) runBenchmarkJob(iran, foreign *db.Server, profile string, fixe
 			aborted = true
 			break
 		}
+		c.Engine, _ = normalizeTunnelEngineAlias(c.Engine)
 		if c.Underlay == "" {
 			c.Underlay = "ip"
 		}
@@ -1412,8 +1415,8 @@ func (h *Handler) runBenchmarkJob(iran, foreign *db.Server, profile string, fixe
 		}
 		isKernelCand := c.Engine == "gre" || c.Engine == "ip6gre" || c.Engine == "ipip" || c.Engine == "vxlan"
 		isEphemDirect := c.Engine == "backhaul" || c.Engine == "rathole"
-		isRawUDP := c.Engine == "backhaul" && strings.EqualFold(c.Transport, "udp")
-		isUDPCarrier := isRawUDP || strings.EqualFold(c.Transport, "kcp") || strings.EqualFold(c.Transport, "kcpmux") || strings.EqualFold(c.Transport, "quic") || strings.EqualFold(c.Transport, "quicmux")
+		isRawUDP := (c.Engine == "backhaul" && strings.EqualFold(c.Transport, "udp")) || (c.Engine == "mpulse" && mpulseIsUDPOnly(c.Transport))
+		isUDPCarrier := isRawUDP || strings.EqualFold(c.Transport, "kcp") || strings.EqualFold(c.Transport, "kcpmux") || strings.EqualFold(c.Transport, "quic") || strings.EqualFold(c.Transport, "quicmux") || (c.Engine == "mpulse" && normalizeMPulseTransport(c.Transport).UDPBased)
 
 		// IPv6 availability & dual-stack adaptation (GRE 6-to-4 runs over IPv4 SIT and never requires IPv6!)
 		if (modeEff == "v6" || modeEff == "6to6" || c.Engine == "ip6gre") && modeEff != "6to4" {
@@ -1577,6 +1580,7 @@ func (h *Handler) runBenchmarkJob(iran, foreign *db.Server, profile string, fixe
 done
 rm -rf %[1]s 2>/dev/null || true
 systemctl disable --now mcontrol-tun-%[2]d.service 2>/dev/null || true
+[ -x /etc/mcontrol/tunnels/mcontrol-tun-%[2]d-stop.sh ] && /etc/mcontrol/tunnels/mcontrol-tun-%[2]d-stop.sh 2>/dev/null || true
 rm -f /etc/systemd/system/mcontrol-tun-%[2]d.service /etc/mcontrol/tunnels/mcontrol-tun-%[2]d[.-]* 2>/dev/null || true
 ip link del mctun%[2]d 2>/dev/null || true
 ip link del mcvip%[2]d 2>/dev/null || true

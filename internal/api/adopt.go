@@ -44,7 +44,7 @@ for f in /etc/systemd/system/mcontrol-tun-*.service; do
 done
 if command -v ss >/dev/null 2>&1; then
   echo "@@SS"
-  PORTS=$(grep -hoE '(bind_addr|remote_addr|addr|listen|peer)[[:space:]]*[:=][[:space:]]*"?[^"#[:space:]]+:[0-9]{1,5}' /etc/mcontrol/tunnels/mcontrol-tun-*.toml /etc/mcontrol/tunnels/mcontrol-tun-*.yaml /etc/mcontrol/tunnels/mcontrol-tun-*.yml /etc/mcontrol/tunnels/mcontrol-tun-*.mpulse.json /etc/mcontrol/tunnels/mcontrol-tun-*.json 2>/dev/null | grep -oE '[0-9]{1,5}$' | sort -u | head -n 80)
+  PORTS=$(grep -hoE '(bind_addr|remote_addr|listen_addr|addr|listen|peer)"?[[:space:]]*[:=][[:space:]]*"?[^"#[:space:]]+:[0-9]{1,5}' /etc/mcontrol/tunnels/mcontrol-tun-*.toml /etc/mcontrol/tunnels/mcontrol-tun-*.yaml /etc/mcontrol/tunnels/mcontrol-tun-*.yml /etc/mcontrol/tunnels/mcontrol-tun-*.mpulse.json /etc/mcontrol/tunnels/mcontrol-tun-*.json 2>/dev/null | grep -oE '[0-9]{1,5}$' | sort -u | head -n 80)
   for p in $PORTS; do
     ss -tnH state established "( sport = :$p or dport = :$p )" 2>/dev/null | awk 'NF>=4 {print $(NF-1), $NF}' | head -n 8
     ss -unH "( sport = :$p or dport = :$p )" 2>/dev/null | awk 'NF>=4 {print $(NF-1), $NF}' | head -n 6
@@ -444,7 +444,7 @@ func parseMControlScan(out string, srv *db.Server) []DetectedMCTunnel {
 				dt.Engine = "paqet"
 			case strings.Contains(lowSvc, "backhaul") || strings.Contains(lowSvc, "/bh ") || strings.Contains(lowSvc, "bh -c"):
 				dt.Engine = "backhaul"
-			case ru.CfgExt == "mpulse.json" || (ru.CfgExt == "json" && strings.Contains(ru.CfgBody, `"transport"`) && (strings.Contains(ru.CfgBody, `"hybrid"`) || strings.Contains(ru.CfgBody, `"pulse-l3"`) || strings.Contains(ru.CfgBody, `"pulse-mesh"`) || strings.Contains(ru.CfgBody, `"udp-game"`))):
+			case ru.CfgExt == "mpulse.json" || (ru.CfgExt == "json" && strings.Contains(ru.CfgBody, `"transport"`) && (strings.Contains(ru.CfgBody, `"hybrid"`) || strings.Contains(ru.CfgBody, `"pulse-`) || strings.Contains(ru.CfgBody, `"udp-game"`) || strings.Contains(ru.CfgBody, `"udpmux"`) || strings.Contains(ru.CfgBody, `"udpsmux"`) || strings.Contains(ru.CfgBody, `"udp"`) || strings.Contains(ru.CfgBody, `"tcp-direct"`) || strings.Contains(ru.CfgBody, `"tcp-mux"`) || strings.Contains(ru.CfgBody, `"tls-mux"`))):
 				dt.Engine = "mpulse"
 			case ru.CfgExt == "yaml":
 				if strings.Contains(ru.CfgBody, "chains:") || strings.Contains(ru.CfgBody, "mc-relay") || strings.Contains(ru.CfgBody, "forwarder:") {
@@ -575,11 +575,15 @@ func parseMControlScan(out string, srv *db.Server) []DetectedMCTunnel {
 				var mp struct {
 					Side       string `json:"side"`
 					Transport  string `json:"transport"`
+					IPMode     string `json:"ip_mode"`
 					ListenAddr string `json:"listen_addr"`
 					RemoteAddr string `json:"remote_addr"`
 					VXLANPort  int    `json:"vxlan_port"`
 					Token      string `json:"token"`
 					Ports      []int  `json:"ports"`
+					TCPPorts   []int  `json:"tcp_ports"`
+					UDPPorts   []int  `json:"udp_ports"`
+					AllowPorts []int  `json:"allow_ports"`
 				}
 				if json.Unmarshal([]byte(ru.CfgBody), &mp) == nil {
 					if strings.EqualFold(mp.Side, "entry") {
@@ -589,13 +593,18 @@ func parseMControlScan(out string, srv *db.Server) []DetectedMCTunnel {
 					}
 					if mp.Transport != "" {
 						dt.Transport = mp.Transport
+						if m := strings.ToLower(strings.TrimSpace(mp.IPMode)); m != "" && m != "v4" && !strings.Contains(dt.Transport, "@") {
+							dt.Transport += "@" + m
+						}
 					}
 					if mp.Token != "" {
 						dt.Token = mp.Token
 					}
-					for _, p := range mp.Ports {
-						if p > 0 && p <= 65535 {
-							portSet[p] = true
+					for _, list := range [][]int{mp.Ports, mp.TCPPorts, mp.UDPPorts, mp.AllowPorts} {
+						for _, p := range list {
+							if p > 0 && p <= 65535 {
+								portSet[p] = true
+							}
 						}
 					}
 					if hStr, pStr, err := net.SplitHostPort(mp.ListenAddr); err == nil {

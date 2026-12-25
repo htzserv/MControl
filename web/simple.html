@@ -750,8 +750,9 @@ button, input, select, textarea { font-family: inherit; color: inherit; }
 .wa-pill.warn { color: var(--yellow); border-color: color-mix(in srgb, var(--yellow) 42%, transparent); background: color-mix(in srgb, var(--yellow) 13%, transparent); }
 .wa-pill.pur { color: var(--purple); border-color: color-mix(in srgb, var(--purple) 42%, transparent); background: color-mix(in srgb, var(--purple) 14%, transparent); }
 
-/* Distinct Tunnel Engine Colors — MPulse 3-Shade Purple/Orchid/Burgundy Family + Unified Backhaul */
+/* Distinct Tunnel Engine Colors — MPulse 4-Shade Purple/Indigo/Orchid/Burgundy Family + Unified Backhaul */
 .eng-mpulse-direct { color: #c084fc; border-color: rgba(192,132,252,.48); background: rgba(192,132,252,.14); }
+.eng-mpulse-gaming { color: #818cf8; border-color: rgba(129,140,248,.50); background: rgba(129,140,248,.15); }
 .eng-mpulse-rev,
 .eng-mpulse { color: #e056b8; border-color: rgba(224,86,184,.48); background: rgba(224,86,184,.14); }
 .eng-mpulse-mux { color: #c4284e; border-color: rgba(196,40,78,.52); background: rgba(196,40,78,.16); }
@@ -1290,11 +1291,16 @@ body.light .wa-err-box { color: #be123c; background: rgba(225, 29, 72, 0.1); }
               <label class="wa-check-row" style="padding:5px 7px; margin:0;"><span>MGRE</span><input type="checkbox" class="wsm-mc" data-eng="mpulse" data-tr="pulse-l3" data-ipm="auto" data-lbl="MGRE Direct"></label>
               <label class="wa-check-row" style="padding:5px 7px; margin:0;"><span>MXLAN</span><input type="checkbox" class="wsm-mc" data-eng="mpulse" data-tr="pulse-mesh" data-ipm="auto" data-lbl="MXLAN Direct"></label>
               <label class="wa-check-row" style="padding:5px 7px; margin:0;"><span>MTLS</span><input type="checkbox" class="wsm-mc" data-eng="mpulse" data-tr="pulse-mtls" data-ipm="auto" data-lbl="MTLS Direct" checked></label>
+              <label class="wa-check-row" style="padding:5px 7px; margin:0;"><span>MHybrid</span><input type="checkbox" class="wsm-mc" data-eng="mpulse" data-tr="hybrid" data-ipm="auto" data-lbl="MHybrid Gaming"></label>
+              <label class="wa-check-row" style="padding:5px 7px; margin:0;"><span>MUDP</span><input type="checkbox" class="wsm-mc" data-eng="mpulse" data-tr="udp" data-ipm="auto" data-lbl="MUDP Raw"></label>
+              <label class="wa-check-row" style="padding:5px 7px; margin:0;"><span>MUDPMux</span><input type="checkbox" class="wsm-mc" data-eng="mpulse" data-tr="udpmux" data-ipm="auto" data-lbl="MUDPMux Gaming"></label>
+              <label class="wa-check-row" style="padding:5px 7px; margin:0;"><span>MUDPSMux</span><input type="checkbox" class="wsm-mc" data-eng="mpulse" data-tr="udpsmux" data-ipm="auto" data-lbl="MUDPSMux FEC"></label>
               <label class="wa-check-row" style="padding:5px 7px; margin:0;"><span>MReality</span><input type="checkbox" class="wsm-mc" data-eng="mpulse" data-tr="pulse-reality" data-ipm="auto" data-lbl="MReality" checked></label>
               <label class="wa-check-row" style="padding:5px 7px; margin:0;"><span>MXHTTPS</span><input type="checkbox" class="wsm-mc" data-eng="mpulse" data-tr="pulse-xhttps" data-ipm="auto" data-lbl="MXHTTPS" checked></label>
               <label class="wa-check-row" style="padding:5px 7px; margin:0;"><span>MXHTTP</span><input type="checkbox" class="wsm-mc" data-eng="mpulse" data-tr="pulse-xhttp" data-ipm="auto" data-lbl="MXHTTP"></label>
               <label class="wa-check-row" style="padding:5px 7px; margin:0;"><span>MTLS-Rev</span><input type="checkbox" class="wsm-mc" data-eng="mpulse" data-tr="pulse-tls" data-ipm="auto" data-lbl="MTLS-Rev"></label>
               <label class="wa-check-row" style="padding:5px 7px; margin:0;"><span>MKCP</span><input type="checkbox" class="wsm-mc" data-eng="mpulse" data-tr="pulse-kcp" data-ipm="auto" data-lbl="MKCP"></label>
+              <label class="wa-check-row" style="padding:5px 7px; margin:0;"><span>MSplice</span><input type="checkbox" class="wsm-mc" data-eng="mpulse" data-tr="pulse-splice" data-ipm="auto" data-lbl="MSplice"></label>
               <label class="wa-check-row" style="padding:5px 7px; margin:0;"><span>MReality-MUX</span><input type="checkbox" class="wsm-mc" data-eng="mpulse" data-tr="pulse-realitymux" data-ipm="auto" data-lbl="MReality-MUX" checked></label>
               <label class="wa-check-row" style="padding:5px 7px; margin:0;"><span>MXHTTPS-MUX</span><input type="checkbox" class="wsm-mc" data-eng="mpulse" data-tr="pulse-xhttpsmux" data-ipm="auto" data-lbl="MXHTTPS-MUX"></label>
               <label class="wa-check-row" style="padding:5px 7px; margin:0;"><span>MTLS-MUX</span><input type="checkbox" class="wsm-mc" data-eng="mpulse" data-tr="pulse-tlsmux" data-ipm="auto" data-lbl="MTLS-MUX"></label>
@@ -1394,30 +1400,40 @@ body.light .wa-err-box { color: #be123c; background: rgba(225, 29, 72, 0.1); }
               <label class="wa-check-row" style="padding:5px 7px; margin:0;"><span>HTTP/2</span><input type="checkbox" class="wb-cand" value="wattun:h2:v4:ip:WatTunnel HTTP/2" onchange="waUpdateBenchSelCount()"></label>
               <label class="wa-check-row" style="padding:5px 7px; margin:0;"><span>ICMP</span><input type="checkbox" class="wb-cand" value="wattun:icmp:v4:ip:WatTunnel ICMP" onchange="waUpdateBenchSelCount()"></label>
             </div>
-            <div style="font-size:.7rem; font-weight:800; color:var(--accent); margin:6px 0 4px;">MPulse Direct</div>
+            <div style="font-size:.7rem; font-weight:800; color:#c084fc; margin:6px 0 4px;">پالس مستقیم (MPulse Direct)</div>
             <div style="display:grid; grid-template-columns:1fr 1fr; gap:5px; font-size:.72rem; margin-bottom:7px;">
               <label class="wa-check-row" style="padding:5px 7px; margin:0;"><span>MGRE</span><input type="checkbox" class="wb-cand" value="mpulse:pulse-l3:v4:ip:MGRE (Direct 8-vIP)" onchange="waUpdateBenchSelCount()" checked></label>
               <label class="wa-check-row" style="padding:5px 7px; margin:0;"><span>MXLAN</span><input type="checkbox" class="wb-cand" value="mpulse:pulse-mesh:v4:ip:MXLAN (Direct 8-vIP)" onchange="waUpdateBenchSelCount()"></label>
               <label class="wa-check-row" style="padding:5px 7px; margin:0;"><span>MTLS</span><input type="checkbox" class="wb-cand" value="mpulse:pulse-mtls:v4:ip:MTLS (Direct BBR)" onchange="waUpdateBenchSelCount()" checked></label>
             </div>
-            <div style="font-size:.7rem; font-weight:800; color:var(--accent); margin:6px 0 4px;">MPulse Reverse</div>
+            <div style="font-size:.7rem; font-weight:800; color:#818cf8; margin:6px 0 4px;">پالس گیمینگ (MPulse Gaming — UDP + Low Ping)</div>
+            <div style="display:grid; grid-template-columns:1fr 1fr; gap:5px; font-size:.72rem; margin-bottom:7px;">
+              <label class="wa-check-row" style="padding:5px 7px; margin:0;"><span>MHybrid</span><input type="checkbox" class="wb-cand" value="mpulse:hybrid:v4:ip:MHybrid (Gaming)" onchange="waUpdateBenchSelCount()"></label>
+              <label class="wa-check-row" style="padding:5px 7px; margin:0;"><span>MUDP</span><input type="checkbox" class="wb-cand" value="mpulse:udp:v4:ip:MUDP (Raw UDP Only)" onchange="waUpdateBenchSelCount()"></label>
+              <label class="wa-check-row" style="padding:5px 7px; margin:0;"><span>MUDPMux</span><input type="checkbox" class="wb-cand" value="mpulse:udpmux:v4:ip:MUDPMux (KCP+smux)" onchange="waUpdateBenchSelCount()" checked></label>
+              <label class="wa-check-row" style="padding:5px 7px; margin:0;"><span>MUDPSMux</span><input type="checkbox" class="wb-cand" value="mpulse:udpsmux:v4:ip:MUDPSMux (FEC+Pad)" onchange="waUpdateBenchSelCount()"></label>
+              <label class="wa-check-row" style="padding:5px 7px; margin:0;"><span>UDP-Game</span><input type="checkbox" class="wb-cand" value="mpulse:udp-game:v4:ip:UDP-Game (Multi-Lane FEC)" onchange="waUpdateBenchSelCount()"></label>
+              <label class="wa-check-row" style="padding:5px 7px; margin:0;"><span>MUDP-Rev</span><input type="checkbox" class="wb-cand" value="mpulse:pulse-udp:v4:ip:MUDP-Rev (Gaming UDP)" onchange="waUpdateBenchSelCount()"></label>
+              <label class="wa-check-row" style="padding:5px 7px; margin:0;"><span>MTCP-Direct</span><input type="checkbox" class="wb-cand" value="mpulse:tcp-direct:v4:ip:MTCP-Direct (Low Ping)" onchange="waUpdateBenchSelCount()"></label>
+            </div>
+            <div style="font-size:.7rem; font-weight:800; color:#e056b8; margin:6px 0 4px;">پالس ریورس (MPulse Reverse)</div>
             <div style="display:grid; grid-template-columns:1fr 1fr; gap:5px; font-size:.72rem; margin-bottom:7px;">
               <label class="wa-check-row" style="padding:5px 7px; margin:0;"><span>MReality</span><input type="checkbox" class="wb-cand" value="mpulse:pulse-reality:v4:ip:MReality (Reverse BBR)" onchange="waUpdateBenchSelCount()" checked></label>
               <label class="wa-check-row" style="padding:5px 7px; margin:0;"><span>MXHTTPS</span><input type="checkbox" class="wb-cand" value="mpulse:pulse-xhttps:v4:ip:MXHTTPS (Reverse BBR)" onchange="waUpdateBenchSelCount()" checked></label>
               <label class="wa-check-row" style="padding:5px 7px; margin:0;"><span>MXHTTP</span><input type="checkbox" class="wb-cand" value="mpulse:pulse-xhttp:v4:ip:MXHTTP (Reverse BBR)" onchange="waUpdateBenchSelCount()"></label>
               <label class="wa-check-row" style="padding:5px 7px; margin:0;"><span>MTLS-Rev</span><input type="checkbox" class="wb-cand" value="mpulse:pulse-tls:v4:ip:MTLS-Rev (Reverse BBR)" onchange="waUpdateBenchSelCount()"></label>
               <label class="wa-check-row" style="padding:5px 7px; margin:0;"><span>MKCP</span><input type="checkbox" class="wb-cand" value="mpulse:pulse-kcp:v4:ip:MKCP (Reverse FEC)" onchange="waUpdateBenchSelCount()" checked></label>
-              <label class="wa-check-row" style="padding:5px 7px; margin:0;"><span>MHybrid</span><input type="checkbox" class="wb-cand" value="mpulse:hybrid:v4:ip:MHybrid (Gaming)" onchange="waUpdateBenchSelCount()"></label>
               <label class="wa-check-row" style="padding:5px 7px; margin:0;"><span>MSplice</span><input type="checkbox" class="wb-cand" value="mpulse:pulse-splice:v4:ip:MSplice (Zero-Copy)" onchange="waUpdateBenchSelCount()"></label>
             </div>
-            <div style="font-size:.7rem; font-weight:800; color:var(--accent); margin:6px 0 4px;">MPulse MUX</div>
+            <div style="font-size:.7rem; font-weight:800; color:#c4284e; margin:6px 0 4px;">پالس ماکس (MPulse MUX)</div>
             <div style="display:grid; grid-template-columns:1fr 1fr; gap:5px; font-size:.72rem; margin-bottom:7px;">
               <label class="wa-check-row" style="padding:5px 7px; margin:0;"><span>MReality-MUX</span><input type="checkbox" class="wb-cand" value="mpulse:pulse-realitymux:v4:ip:MReality-MUX (BBR)" onchange="waUpdateBenchSelCount()" checked></label>
               <label class="wa-check-row" style="padding:5px 7px; margin:0;"><span>MXHTTPS-MUX</span><input type="checkbox" class="wb-cand" value="mpulse:pulse-xhttpsmux:v4:ip:MXHTTPS-MUX (BBR)" onchange="waUpdateBenchSelCount()"></label>
               <label class="wa-check-row" style="padding:5px 7px; margin:0;"><span>MXHTTP-MUX</span><input type="checkbox" class="wb-cand" value="mpulse:pulse-xhttpmux:v4:ip:MXHTTP-MUX (BBR)" onchange="waUpdateBenchSelCount()"></label>
               <label class="wa-check-row" style="padding:5px 7px; margin:0;"><span>MTLS-MUX</span><input type="checkbox" class="wb-cand" value="mpulse:pulse-tlsmux:v4:ip:MTLS-MUX (BBR)" onchange="waUpdateBenchSelCount()"></label>
-              <label class="wa-check-row" style="padding:5px 7px; margin:0;"><span>MKCP-MUX</span><input type="checkbox" class="wb-cand" value="mpulse:pulse-kcpmux:v4:ip:MKCP-MUX (6-Lane)" onchange="waUpdateBenchSelCount()"></label>
+              <label class="wa-check-row" style="padding:5px 7px; margin:0;"><span>MKCP-MUX</span><input type="checkbox" class="wb-cand" value="mpulse:pulse-kcpmux:v4:ip:MKCP-MUX (8-Lane)" onchange="waUpdateBenchSelCount()"></label>
               <label class="wa-check-row" style="padding:5px 7px; margin:0;"><span>MTCP-MUX</span><input type="checkbox" class="wb-cand" value="mpulse:tcp-mux:v4:ip:MTCP-MUX (BBR)" onchange="waUpdateBenchSelCount()"></label>
+              <label class="wa-check-row" style="padding:5px 7px; margin:0;"><span>TLS-MUX</span><input type="checkbox" class="wb-cand" value="mpulse:tls-mux:v4:ip:TLS-MUX (Stealth)" onchange="waUpdateBenchSelCount()"></label>
             </div>
             <div style="font-size:.7rem; font-weight:800; color:var(--accent); margin:6px 0 4px;">Backhaul (Official Core)</div>
             <div style="display:grid; grid-template-columns:1fr 1fr; gap:5px; font-size:.72rem; margin-bottom:7px;">
@@ -2171,9 +2187,10 @@ body.light .wa-err-box { color: #be123c; background: rgba(225, 29, 72, 0.1); }
       <div class="wa-field" id="mt-eng-wrap">
         <label data-i="tun_eng">موتور</label>
         <select id="mt-eng" class="wa-sel" onchange="waOnTunEngChange()">
-          <option value="mpulse_direct">MPulse Direct</option>
-          <option value="mpulse_rev" selected>MPulse Reverse</option>
-          <option value="mpulse_mux">MPulse MUX</option>
+          <option value="mpulse_direct">پالس مستقیم (MPulse Direct)</option>
+          <option value="mpulse_gaming">پالس گیمینگ (MPulse Gaming)</option>
+          <option value="mpulse_rev" selected>پالس ریورس (MPulse Reverse)</option>
+          <option value="mpulse_mux">پالس ماکس (MPulse MUX)</option>
           <option value="wattun">WatTunnel v4.7</option>
           <option value="backhaul">Backhaul</option>
           <option value="rathole">Rathole</option>
@@ -3997,13 +4014,18 @@ async function waRefreshTunnelPings(useCached) {
     _waPingBusy = false;
   }
 }
-function waEngKey(eng, tr) {
+function waMpCat(tr, ex) {
+  const t = String(tr || '').split('@')[0].trim().toLowerCase();
+  if (ex && String(ex.preset || '').toLowerCase() === 'gaming') return 'mpulse_gaming';
+  if (['udp', 'udp-game', 'pulse-udp', 'hybrid'].includes(t)) return 'mpulse_gaming';
+  if (['pulse-l3', 'pulse-mesh', 'pulse-mtls', 'mgre', 'mxlan', 'mtls'].includes(t)) return 'mpulse_direct';
+  if (['pulse-realitymux', 'pulse-xhttpsmux', 'pulse-xhttpmux', 'pulse-tlsmux', 'pulse-kcpmux', 'udpmux', 'udpsmux', 'tcp-mux', 'tls-mux'].includes(t) || t.endsWith('mux')) return 'mpulse_mux';
+  return 'mpulse_rev';
+}
+function waEngKey(eng, tr, ex) {
   const e = String(eng || '').toLowerCase();
   if (e === 'mpulse') {
-    const t = String(tr || '').split('@')[0].trim().toLowerCase();
-    if (t === 'pulse-l3' || t === 'pulse-mesh' || t === 'pulse-mtls') return 'mpulse-direct';
-    if (t.endsWith('mux') || t === 'tcp-mux' || t === 'tls-mux') return 'mpulse-mux';
-    return 'mpulse-rev';
+    return waMpCat(tr, ex).replace('_', '-');
   }
   return e || 'backhaul';
 }
@@ -4013,19 +4035,22 @@ function waEngShortLbl(eng, tr) {
   if (e === 'mpulse') {
     const mpNames = {
       'pulse-l3': 'MGRE', 'pulse-mesh': 'MXLAN', 'pulse-mtls': 'MTLS',
+      'hybrid': 'MHYBRID', 'udp': 'MUDP', 'udpmux': 'MUDPMUX', 'udpsmux': 'MUDPSMUX',
+      'udp-game': 'UDP-GAME', 'pulse-udp': 'MUDP-REV', 'tcp-direct': 'MTCP-DIRECT',
       'pulse-reality': 'MREALITY', 'pulse-xhttps': 'MXHTTPS', 'pulse-xhttp': 'MXHTTP',
-      'pulse-tls': 'MTLS-REV', 'pulse-kcp': 'MKCP', 'hybrid': 'MHYBRID', 'pulse-splice': 'MSPLICE',
+      'pulse-tls': 'MTLS-REV', 'pulse-kcp': 'MKCP', 'pulse-splice': 'MSPLICE',
       'pulse-realitymux': 'MREALITY-MUX', 'pulse-xhttpsmux': 'MXHTTPS-MUX', 'pulse-xhttpmux': 'MXHTTP-MUX',
-      'pulse-tlsmux': 'MTLS-MUX', 'pulse-kcpmux': 'MKCP-MUX', 'tcp-mux': 'MTCP-MUX', 'tls-mux': 'MTLS-MUX'
+      'pulse-tlsmux': 'MTLS-MUX', 'pulse-kcpmux': 'MKCP-MUX', 'tcp-mux': 'MTCP-MUX', 'tls-mux': 'TLS-MUX'
     };
     return mpNames[t] || ('MPULSE' + (t ? ':' + t.toUpperCase() : ''));
   }
   return e.toUpperCase() + (t && t !== 'raw' ? ':' + t.toUpperCase() : '');
 }
-function waEngColor(eng, tr) {
-  const k = waEngKey(eng, tr);
+function waEngColor(eng, tr, ex) {
+  const k = waEngKey(eng, tr, ex);
   const map = {
     'mpulse-direct': '#c084fc',
+    'mpulse-gaming': '#818cf8',
     'mpulse-rev': '#e056b8',
     'mpulse-mux': '#c4284e',
     mpulse: '#e056b8',
@@ -4071,18 +4096,19 @@ function waRenderTunnels() {
     const conn = lp ? !!lp.connected : (t.status === 'active');
     const ping = lp && lp.ping_ms ? lp.ping_ms : (t.status === 'active' ? '---' : (lang === 'fa' ? 'متوقف' : 'OFF'));
     const traf = lp && (lp.rx_total || lp.tx_total) ? `↓${lp.rx_total || '0B'} ↑${lp.tx_total || '0B'}` : '';
-    let isSmart = false;
-    try { const ex = t.extra_json ? JSON.parse(t.extra_json) : null; isSmart = !!(ex && ex.smart_tunnel); } catch (e) {}
+    let exObj = null, isSmart = false;
+    try { exObj = t.extra_json ? JSON.parse(t.extra_json) : null; isSmart = !!(exObj && exObj.smart_tunnel); } catch (e) {}
     const stText = t.status === 'active'
       ? (conn ? (lang === 'fa' ? 'متصل' : 'CONNECTED') : (lang === 'fa' ? 'قطع' : 'DOWN'))
       : (lang === 'fa' ? 'متوقف' : 'STOPPED');
     const isOpen = _waOpenTunRows.has(String(t.id));
     const routeTxt = `${t.iran_name || ('#' + t.iran_server_id)} ⇄ ${t.foreign_name || ('#' + t.foreign_server_id)}`;
-    const engKey = waEngKey(eng, tr);
+    const engKey = waEngKey(eng, tr, exObj);
     const engLbl = waEngShortLbl(eng, tr);
     const pingCls = (t.status === 'active' && conn) ? 'ok' : (t.status === 'active' ? 'warn' : 'bad');
     const frCC = waTunnelForeignCC(t);
-    return `<div class="wa-srv-row ${isOpen ? 'open' : ''}" id="tun-row-${t.id}" style="--stripe:${waEngColor(eng, tr)}">
+    const canRot = eng === 'mpulse' ? String(tr || '').toLowerCase() !== 'pulse-l3' : ['wattun', 'backhaul', 'rathole', 'paqet', 'vxlan'].includes(eng);
+    return `<div class="wa-srv-row ${isOpen ? 'open' : ''}" id="tun-row-${t.id}" style="--stripe:${waEngColor(eng, tr, exObj)}">
       <div class="wa-srv-main" onclick="waToggleTunRow(${t.id})">
         <div class="wa-srv-left">
           <span class="wa-dot ${t.status === 'active' ? (conn ? 'on' : 'warn') : 'off'}"></span>
@@ -4116,7 +4142,7 @@ function waRenderTunnels() {
           <button type="button" class="wa-btn xs" data-tname="${esc(t.name)}" onclick="waTunLogs(${t.id}, this.dataset.tname)">${waIco('logs',12)} ${lblLogs}</button>
           <button type="button" class="wa-btn xs" data-tname="${esc(t.name)}" onclick="waRebuildTunnel(${t.id}, this.dataset.tname)">${waIco('wrench',12)} ${lang === 'fa' ? 'بازسازی' : 'Rebuild'}</button>
           <button type="button" class="wa-btn xs" onclick="waTunSpeedtest(${t.id})">${waIco('bolt',12)} ${lang === 'fa' ? 'تست سرعت' : 'Speed'}</button>
-          ${['mpulse', 'wattun', 'backhaul', 'rathole', 'paqet', 'vxlan'].includes(eng) ? `<button type="button" class="wa-btn xs" onclick="waRotateTunPort(${t.id})">${waIco('shuffle',12)} ${lang === 'fa' ? 'تغییر پورت' : 'Rotate'}</button>` : ''}
+          ${canRot ? `<button type="button" class="wa-btn xs" onclick="waRotateTunPort(${t.id})">${waIco('shuffle',12)} ${lang === 'fa' ? 'تغییر پورت' : 'Rotate'}</button>` : ''}
           <button type="button" class="wa-btn xs" onclick="waTunPMTU(${t.id})">${waIco('ruler',12)} MTU</button>
           <button type="button" class="wa-btn xs" onclick="waResetTunTraffic(${t.id})">${waIco('reset',12)} ${lang === 'fa' ? 'ریست ترافیک' : 'Reset'}</button>
           <button type="button" class="wa-btn xs" onclick="waShowTunnelInfo(${t.id})">${waIco('info',12)} ${lang === 'fa' ? 'جزئیات' : 'Info'}</button>
@@ -4208,20 +4234,25 @@ async function waConfirmTunnelEdit() {
 function waOnTunEngChange() {
   const eng = $('mt-eng').value;
   const map = {
-    mpulse_direct: [['pulse-l3','MGRE'],['pulse-mesh','MXLAN'],['pulse-mtls','MTLS']],
-    mpulse_rev: [['pulse-reality','MReality'],['pulse-xhttps','MXHTTPS'],['pulse-xhttp','MXHTTP'],['pulse-tls','MTLS-Rev'],['pulse-kcp','MKCP'],['hybrid','MHybrid'],['pulse-splice','MSplice']],
-    mpulse_mux: [['pulse-realitymux','MReality-MUX'],['pulse-xhttpsmux','MXHTTPS-MUX'],['pulse-xhttpmux','MXHTTP-MUX'],['pulse-tlsmux','MTLS-MUX'],['pulse-kcpmux','MKCP-MUX'],['tcp-mux','MTCP-MUX']],
+    mpulse_direct: [['pulse-l3','MGRE (Kernel GRE · IPsec)'],['pulse-mesh','MXLAN (Kernel VXLAN · IPsec)'],['pulse-mtls','MTLS (Direct TLS 1.3 · BBR)']],
+    mpulse_gaming: [['hybrid','MHybrid (Gaming UDP + TCP)'],['udp','MUDP (Raw UDP Only)'],['udpmux','MUDPMux (UDP+TCP · KCP+smux)'],['udpsmux','MUDPSMux (KCP+smux+FEC+Pad)'],['udp-game','UDP-Game (Multi-Lane FEC)'],['pulse-udp','MUDP-Rev (Reverse UDP)'],['pulse-kcp','MKCP (Reverse FEC+BBR)'],['pulse-kcpmux','MKCP-MUX (8-Lane FEC)'],['pulse-mesh','MXLAN (Kernel VXLAN UDP)'],['pulse-l3','MGRE (Lowest Ping · GRE)'],['pulse-splice','MSplice (Low Ping · Zero-Copy)'],['pulse-mtls','MTLS (Low Ping · Direct)'],['tcp-direct','MTCP-Direct (Low Ping Pool)']],
+    mpulse_rev: [['pulse-reality','MReality'],['pulse-xhttps','MXHTTPS'],['pulse-xhttp','MXHTTP'],['pulse-tls','MTLS-Rev'],['pulse-splice','MSplice'],['tcp-direct','MTCP-Rev'],['pulse-kcp','MKCP'],['hybrid','MHybrid'],['pulse-udp','MUDP-Rev']],
+    mpulse_mux: [['pulse-realitymux','MReality-MUX'],['pulse-xhttpsmux','MXHTTPS-MUX'],['pulse-xhttpmux','MXHTTP-MUX'],['pulse-tlsmux','MTLS-MUX'],['pulse-kcpmux','MKCP-MUX'],['udpmux','MUDPMux'],['udpsmux','MUDPSMux'],['tcp-mux','MTCP-MUX'],['tls-mux','TLS-MUX']],
     wattun: [['tcp','TCP Pool'],['tls','TLS Stealth'],['wss','WSS'],['h2','HTTP/2'],['grpc','gRPC'],['ws','WS'],['udp','UDP'],['udp-hop','UDP-Hop'],['udp-dns','UDP-DNS'],['icmp','ICMP'],['tcp-rev','TCP Reverse'],['tls-rev','TLS Reverse'],['wss-rev','WSS Reverse'],['tcp+udp','Bond TCP+UDP'],['tls+udp','Bond TLS+UDP']],
     backhaul: [['tcp','TCP'],['tcpmux','TCPMUX'],['ws','WS'],['wsmux','WSMUX'],['wss','WSS'],['wssmux','WSSMUX'],['udp','UDP']],
     paqet: [['kcp','KCP']],
     rathole: [['noise','Noise'],['tcp','TCP'],['tls','TLS'],['websocket','WebSocket']],
   };
   const opts = map[eng] || [['raw','RAW']];
-  const defTr = { mpulse_direct: 'pulse-l3', mpulse_rev: 'pulse-reality', mpulse_mux: 'pulse-realitymux', wattun: 'tcp', backhaul: 'tcpmux', rathole: 'tcp', paqet: 'kcp' }[eng];
+  const defTr = { mpulse_direct: 'pulse-l3', mpulse_gaming: 'hybrid', mpulse_rev: 'pulse-reality', mpulse_mux: 'pulse-realitymux', wattun: 'tcp', backhaul: 'tcpmux', rathole: 'tcp', paqet: 'kcp' }[eng];
   $('mt-tr').innerHTML = opts.map(o => `<option value="${o[0]}">${o[1]}</option>`).join('');
   if (defTr && opts.some(o => o[0] === defTr)) $('mt-tr').value = defTr;
   $('mt-tr-wrap').style.display = map[eng] ? 'block' : 'none';
   const isEdit = parseInt(($('mt-id') && $('mt-id').value) || '0', 10) > 0;
+  if ($('mt-preset')) {
+    if (eng === 'mpulse_gaming') $('mt-preset').value = 'gaming';
+    else if (eng.startsWith('mpulse_') && $('mt-preset').value === 'gaming' && !isEdit) $('mt-preset').value = 'balanced';
+  }
   if ($('mt-vip-wrap')) {
     $('mt-vip-wrap').classList.add('hidden');
   }
@@ -4246,11 +4277,12 @@ function waOpenTunnelModal(id) {
   $('mt-for').innerHTML = frList.map(s => `<option value="${s.id}">${esc(s.name)} (${esc(s.host)})</option>`).join('');
   if ($('mt-relay')) $('mt-relay').innerHTML = SERVERS.map(s => `<option value="${s.id}">${esc(s.name)} (${esc(s.host)})</option>`).join('');
   if (t) {
+    let ex = {}; try { ex = t.extra_json ? JSON.parse(t.extra_json) : {}; } catch (e) {}
     const rawEng = String(t.engine || 'backhaul').toLowerCase();
     const parts = String(t.transport || '').split('@');
     const baseTr = (parts[0] || '').toLowerCase();
     const uiEng = rawEng === 'mpulse'
-      ? (['pulse-l3','pulse-mesh','pulse-mtls','mgre','mxlan','mtls'].includes(baseTr) ? 'mpulse_direct' : (['pulse-realitymux','pulse-xhttpsmux','pulse-xhttpmux','pulse-tlsmux','pulse-kcpmux','tcp-mux','tls-mux'].includes(baseTr) ? 'mpulse_mux' : 'mpulse_rev'))
+      ? waMpCat(baseTr, ex)
       : ((rawEng === 'ip6gre') ? 'gre' : rawEng);
     const ipM = parts[1] || (rawEng === 'ip6gre' ? '6to6' : 'v4');
     _waEditTunOrig = { id: +t.id, engine: rawEng === 'ip6gre' ? 'gre' : rawEng, transport: baseTr, ip_mode: ipM };
@@ -4271,7 +4303,6 @@ function waOpenTunnelModal(id) {
     $('mt-for').value = String(t.foreign_server_id);
     $('mt-cport').value = t.tunnel_port || 3080;
     $('mt-ports').value = t.ports || '';
-    let ex = {}; try { ex = t.extra_json ? JSON.parse(t.extra_json) : {}; } catch (e) {}
     if ($('mt-preset')) $('mt-preset').value = ex.preset || 'balanced';
     if ($('mt-sni')) $('mt-sni').value = ex.sni || '';
     if ($('mt-tok')) $('mt-tok').value = t.token || '';
@@ -4339,6 +4370,8 @@ async function waCheckTunPorts() {
     iran_server_id: irId,
     foreign_server_id: frId,
     exclude_tunnel_id: exTid,
+    engine: ($('mt-eng') && $('mt-eng').value) || '',
+    transport: ($('mt-tr') && $('mt-tr').value) || '',
     tunnel_port: parseInt(($('mt-cport') && $('mt-cport').value) || '0', 10) || 0,
     ports: ($('mt-ports') && $('mt-ports').value || '').trim(),
     check_live: true
@@ -4446,7 +4479,7 @@ async function waTestTunnelProto() {
     return;
   }
   const rawUiEng = ($('mt-eng') && $('mt-eng').value) || 'backhaul';
-  const eng = (rawUiEng === 'mpulse_direct' || rawUiEng === 'mpulse_rev' || rawUiEng === 'mpulse_mux') ? 'mpulse' : rawUiEng;
+  const eng = (rawUiEng === 'mpulse_direct' || rawUiEng === 'mpulse_gaming' || rawUiEng === 'mpulse_rev' || rawUiEng === 'mpulse_mux') ? 'mpulse' : rawUiEng;
   const tr = ($('mt-tr') && $('mt-tr').value) || 'tcp';
   const ipm = ($('mt-ipmode') && $('mt-ipmode').value) || 'v4';
   const protoLbl = eng.toUpperCase() + (tr && tr !== 'raw' ? ':' + tr.toUpperCase() : '') + ' (' + ipm.toUpperCase() + ')';
@@ -4591,9 +4624,10 @@ async function waCreateTunnel() {
   const btn = $('mt-save');
   const testBtn = $('mt-test-btn');
   const rawUiEng = $('mt-eng').value;
-  const selEng = (rawUiEng === 'mpulse_direct' || rawUiEng === 'mpulse_rev' || rawUiEng === 'mpulse_mux') ? 'mpulse' : rawUiEng;
+  const selEng = (rawUiEng === 'mpulse_direct' || rawUiEng === 'mpulse_gaming' || rawUiEng === 'mpulse_rev' || rawUiEng === 'mpulse_mux') ? 'mpulse' : rawUiEng;
   const ipMode = ($('mt-ipmode') && $('mt-ipmode').value) || 'v4';
-  const preset = ($('mt-preset') && $('mt-preset').value) || 'balanced';
+  const rawPreset = ($('mt-preset') && $('mt-preset').value) || 'balanced';
+  const preset = rawUiEng === 'mpulse_gaming' ? 'gaming' : ((rawUiEng.startsWith('mpulse_') && rawPreset === 'gaming') ? 'balanced' : rawPreset);
   const sni = ($('mt-sni') && $('mt-sni').value.trim()) || '';
   const irId = parseInt($('mt-iran').value, 10);
   const frId = parseInt($('mt-for').value, 10);
@@ -4966,8 +5000,8 @@ function waBenchPreset(mode, btnEl) {
     det.querySelectorAll('.wa-chip').forEach(b => b.classList.remove('active'));
     btnEl.classList.add('active');
   }
-  const rec = new Set(['wattun:tcp', 'wattun:tls', 'wattun:wss', 'wattun:tcp-rev', 'wattun:udp-hop', 'mpulse:pulse-reality', 'mpulse:pulse-realitymux', 'mpulse:pulse-xhttps', 'mpulse:pulse-tls', 'mpulse:pulse-kcp', 'backhaul:tcp', 'backhaul:tcpmux', 'backhaul:wssmux', 'rathole:tcp']);
-  const revOnly = new Set(['mpulse:pulse-reality', 'mpulse:pulse-realitymux', 'mpulse:pulse-xhttps', 'mpulse:pulse-xhttpsmux', 'mpulse:pulse-xhttp', 'mpulse:pulse-xhttpmux', 'mpulse:pulse-tls', 'mpulse:pulse-tlsmux', 'mpulse:pulse-kcp', 'mpulse:pulse-kcpmux', 'mpulse:pulse-splice', 'mpulse:hybrid', 'mpulse:tls-mux', 'mpulse:tcp-mux', 'mpulse:tcp-direct', 'mpulse:udp-game', 'backhaul:tcp', 'backhaul:tcpmux', 'backhaul:ws', 'backhaul:wsmux', 'backhaul:wss', 'backhaul:wssmux', 'rathole:tcp']);
+  const rec = new Set(['wattun:tcp', 'wattun:tls', 'wattun:wss', 'wattun:tcp-rev', 'wattun:udp-hop', 'mpulse:pulse-reality', 'mpulse:pulse-realitymux', 'mpulse:pulse-xhttps', 'mpulse:pulse-tls', 'mpulse:pulse-kcp', 'mpulse:udpmux', 'backhaul:tcp', 'backhaul:tcpmux', 'backhaul:wssmux', 'rathole:tcp']);
+  const revOnly = new Set(['mpulse:pulse-reality', 'mpulse:pulse-realitymux', 'mpulse:pulse-xhttps', 'mpulse:pulse-xhttpsmux', 'mpulse:pulse-xhttp', 'mpulse:pulse-xhttpmux', 'mpulse:pulse-tls', 'mpulse:pulse-tlsmux', 'mpulse:pulse-kcp', 'mpulse:pulse-kcpmux', 'mpulse:pulse-splice', 'mpulse:hybrid', 'mpulse:udp', 'mpulse:udpmux', 'mpulse:udpsmux', 'mpulse:pulse-udp', 'mpulse:tls-mux', 'mpulse:tcp-mux', 'mpulse:tcp-direct', 'mpulse:udp-game', 'backhaul:tcp', 'backhaul:tcpmux', 'backhaul:ws', 'backhaul:wsmux', 'backhaul:wss', 'backhaul:wssmux', 'rathole:tcp']);
   const anti = new Set(['wattun:tls', 'wattun:wss', 'wattun:h2', 'wattun:tls-rev', 'mpulse:pulse-reality', 'mpulse:pulse-realitymux', 'mpulse:pulse-xhttps', 'mpulse:pulse-xhttpsmux', 'mpulse:pulse-tls', 'mpulse:pulse-tlsmux', 'backhaul:wss', 'backhaul:wssmux']);
   document.querySelectorAll('.wb-cand').forEach(el => {
     const p = el.value.split(':');
@@ -5080,9 +5114,7 @@ function waDeployFromBench(eng, tr, ipm) {
   waSetTunCreateMode('manual');
   if ($('wb-iran').value) $('mt-iran').value = $('wb-iran').value;
   if ($('wb-for').value) $('mt-for').value = $('wb-for').value;
-  const uiEngBench = eng === 'mpulse'
-    ? (['pulse-l3','pulse-mesh','pulse-mtls','mgre','mxlan','mtls'].includes(tr) ? 'mpulse_direct' : (['pulse-realitymux','pulse-xhttpsmux','pulse-xhttpmux','pulse-tlsmux','pulse-kcpmux','tcp-mux','tls-mux'].includes(tr) ? 'mpulse_mux' : 'mpulse_rev'))
-    : eng;
+  const uiEngBench = eng === 'mpulse' ? waMpCat(tr, null) : eng;
   $('mt-eng').value = uiEngBench;
   waOnTunEngChange();
   if (tr && $('mt-tr')) $('mt-tr').value = tr;
