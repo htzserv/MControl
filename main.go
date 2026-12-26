@@ -26,6 +26,7 @@ import (
 	"github.com/htzserv/MControl/internal/api"
 	"github.com/htzserv/MControl/internal/db"
 	"github.com/htzserv/MControl/internal/saas"
+	"github.com/htzserv/MControl/internal/updater"
 	"github.com/htzserv/MControl/internal/version"
 )
 
@@ -207,7 +208,9 @@ func main() {
 	cliResetSettings := flag.Bool("cli-reset-settings", false, "Reset panel domain, web path, and 2FA in SQLite and exit")
 	cliResetCreds := flag.Bool("cli-reset-creds", false, "Reset panel credentials using built-in bcrypt (reads password from MC_NEW_PASS or stdin) and exit")
 	cliUser := flag.String("cli-user", "", "Optional new username for -cli-reset-creds")
+	cliBackup := flag.String("cli-backup", "", "Write a WAL-safe panel-restorable full backup archive to the given path and exit")
 	flag.Parse()
+	updater.SetDataDir(*dataDir)
 	if os.Getenv("GOGC") == "" {
 		debug.SetGCPercent(50)
 	}
@@ -261,6 +264,36 @@ func main() {
 			log.Fatalf("failed to reset credentials: %v", err)
 		}
 		return
+	}
+	if *cliBackup != "" {
+		saved, berr := api.New(store, *defaultPort).WriteCLIBackup(*cliBackup)
+		if berr != nil {
+			log.Fatalf("failed to create backup: %v", berr)
+		}
+		fmt.Println(saved)
+		return
+	}
+
+	// Sync CLI channel/beta markers (.channel / .beta_build) into SQLite on startup
+	// so beta installs done via install.sh or mcontrol CLI are reflected accurately in the UI.
+	if chRaw, cerr := os.ReadFile(filepath.Join(*dataDir, ".channel")); cerr == nil {
+		ch := strings.TrimSpace(string(chRaw))
+		if ch == "beta" {
+			if store.GetSetting("beta_builds") != "1" {
+				_ = store.SetSetting("beta_builds", "1")
+			}
+			if bRaw, berr := os.ReadFile(filepath.Join(*dataDir, ".beta_build")); berr == nil {
+				if bNum, perr := strconv.Atoi(strings.TrimSpace(string(bRaw))); perr == nil && bNum > 0 {
+					if curB, _ := strconv.Atoi(store.GetSetting("installed_beta_build")); curB != bNum {
+						_ = store.SetInstalledBetaBuild(bNum)
+					}
+				}
+			}
+		} else if ch == "stable" {
+			if curB, _ := strconv.Atoi(store.GetSetting("installed_beta_build")); curB != 0 {
+				_ = store.SetInstalledBetaBuild(0)
+			}
+		}
 	}
 
 	setupDone, webPath, activePort := store.GetPanelConfig(*defaultPort)

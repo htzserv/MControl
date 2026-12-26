@@ -59,8 +59,13 @@ jobs:
               b=$(basename "$f")
               cc_args=()
               case "$b" in
-                VERSION|beta-meta.json|CHANGELOG.md|bundle-manifest.json|mpulse-version.txt)
+                VERSION|beta-meta.json|CHANGELOG.md|bundle-manifest.json|mpulse-version.txt|*.sha256)
                   cc_args=(--cache-control "no-cache, no-store, must-revalidate, max-age=0")
+                  ;;
+                *)
+                  if [[ "$dest_pfx" == *"/beta-latest"* ]]; then
+                    cc_args=(--cache-control "no-cache, no-store, must-revalidate, max-age=0")
+                  fi
                   ;;
               esac
               ok=0

@@ -286,8 +286,13 @@ jobs:
             local f="$1" dest="$2" b cc_args=()
             b=$(basename "$f")
             case "$b" in
-              VERSION|beta-meta.json|CHANGELOG.md)
+              VERSION|beta-meta.json|CHANGELOG.md|*.sha256)
                 cc_args=(--cache-control "no-cache, no-store, must-revalidate, max-age=0")
+                ;;
+              *)
+                if [[ "$dest" == *"/beta-latest/"* ]]; then
+                  cc_args=(--cache-control "no-cache, no-store, must-revalidate, max-age=0")
+                fi
                 ;;
             esac
             local ok=0 i

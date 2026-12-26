@@ -712,7 +712,7 @@ func (h *Handler) handleTGToolsCallback(token string, chatID, msgID int64, data 
 		}
 		txt := fmt.Sprintf("<b>%s</b>\n────────────────────\n%s",
 			tgT(cfg, "▫ ابزارها، بکاپ و استوریج باکس", "▫ Tools, Backup & Storage Box"),
-			tgT(cfg, "برای ریستور کافیست فایل <code>.zip</code> بکاپ را مستقیم در ربات بفرستید.", "Tip: send any MControl backup <code>.zip</code> directly here to restore."),
+			tgT(cfg, "برای ریستور کافیست فایل <code>.zip</code> یا <code>.mcbak</code> بکاپ را مستقیم در ربات بفرستید.", "Tip: send any MControl backup <code>.zip</code> or encrypted <code>.mcbak</code> directly here to restore."),
 		)
 		h.tgRender(token, chatID, msgID, txt, kb)
 
@@ -965,19 +965,26 @@ func (h *Handler) handleTGSystemCallback(token string, chatID, msgID int64, data
 	case data == "mc:updates":
 		st := h.store.GetSettings()
 		chk := updater.CheckAll(st.PanelGitHubURL, st.PanelMirrorURL, h.githubSocksProxy(), st.BetaBuilds, st.InstalledBetaBuild)
-		txt := fmt.Sprintf("<b>↻ Panel Updates</b>\n────────────────────\n▪ Installed: <code>v%s</code>\n▪ GitHub: <code>%s</code>\n▪ Mirror: <code>%s</code>",
-			chk.CurrentVersion, tgFmtSrc(chk.GitHub), tgFmtSrc(chk.Mirror))
+		curLbl := "v" + chk.CurrentVersion
+		if chk.InstalledBetaBuild > 0 {
+			curLbl += fmt.Sprintf(" · Beta #%d", chk.InstalledBetaBuild)
+		}
+		txt := fmt.Sprintf("<b>↻ Panel Updates</b>\n────────────────────\n▪ Installed: <code>%s</code>\n▪ GitHub: <code>%s</code>\n▪ Mirror: <code>%s</code>",
+			curLbl, tgFmtSrc(chk.GitHub), tgFmtSrc(chk.Mirror))
 		if chk.Beta.Enabled {
-			txt += fmt.Sprintf("\n▪ Rolling Beta: <code>%s</code>", tgFmtBeta(chk.Beta))
+			txt += fmt.Sprintf("\n▪ Beta (GitHub): <code>%s</code>\n▪ Beta (Mirror): <code>%s</code>", tgFmtBeta(chk.Beta), tgFmtBeta(chk.BetaMirror))
 		}
 		kb := [][]map[string]string{
 			{
-				tgBtn(tgT(cfg, "▸ آپدیت از گیت‌هاب", "▸ Update GitHub"), "mc:upd:github"),
-				tgBtn(tgT(cfg, "▸ آپدیت از میرور", "▸ Update Mirror"), "mc:upd:mirror"),
+				tgBtn(tgT(cfg, "▸ آپدیت گیت‌هاب", "▸ Update GitHub"), "mc:upd:github"),
+				tgBtn(tgT(cfg, "▸ آپدیت میرور ایران", "▸ Update Mirror"), "mc:upd:mirror"),
 			},
 		}
 		if chk.Beta.Enabled {
-			kb = append(kb, []map[string]string{tgBtn(tgT(cfg, "▸ نصب نسخه بتا", "▸ Install Beta"), "mc:upd:beta")})
+			kb = append(kb, []map[string]string{
+				tgBtn(tgT(cfg, "▸ بتا (گیت‌هاب)", "▸ Beta (GitHub)"), "mc:upd:beta"),
+				tgBtn(tgT(cfg, "▸ بتا (میرور)", "▸ Beta (Mirror)"), "mc:upd:beta_mirror"),
+			})
 		}
 		kb = append(kb, []map[string]string{tgBtn(tgT(cfg, "‹ سیستم", "‹ System"), "mc:sys")})
 		h.tgRender(token, chatID, msgID, txt, kb)
@@ -988,18 +995,32 @@ func (h *Handler) handleTGSystemCallback(token string, chatID, msgID int64, data
 			return
 		}
 		src := strings.TrimPrefix(data, "mc:upd:")
+		if src != "github" && src != "mirror" && src != "beta" && src != "beta_mirror" {
+			src = "github"
+		}
 		st := h.store.GetSettings()
-		h.maybeSendPreUpdateBackup(src)
+		bakDone := make(chan struct{})
+		go func(s string) {
+			defer close(bakDone)
+			h.maybeSendPreUpdateBackup(s)
+		}(src)
 		err := updater.StartRemoteUpdate(src, st.PanelGitHubURL, st.PanelMirrorURL, h.githubSocksProxy(), st.AllowUnverified, func(build int) {
 			_ = h.store.SetInstalledBetaBuild(build)
+			if build > 0 {
+				_ = h.store.SetSetting("beta_builds", "1")
+			}
 		}, func() {
-			time.Sleep(1500 * time.Millisecond)
+			select {
+			case <-bakDone:
+			case <-time.After(8 * time.Second):
+			}
+			time.Sleep(1000 * time.Millisecond)
 			h.requestShutdown()
 		})
 		if err != nil {
 			h.tgRender(token, chatID, msgID, "✕ Update failed: <code>"+tgEsc(err.Error())+"</code>", h.mainMenuKB(cfg))
 		} else {
-			h.tgRender(token, chatID, msgID, "✓ Update started from <b>"+tgEsc(src)+"</b>. Panel restarting...", nil)
+			h.tgRender(token, chatID, msgID, "✓ Update started from <b>"+tgEsc(src)+"</b>. Downloading & restarting panel...", nil)
 		}
 
 	case data == "mc:emergency":

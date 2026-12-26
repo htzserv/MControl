@@ -23,6 +23,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/htzserv/MControl/internal/version"
@@ -36,12 +37,44 @@ const (
 )
 
 
-var rawGHRe = regexp.MustCompile(`^https?://raw\.githubusercontent\.com/([^/]+)/([^/]+)/.+`)
+var (
+	rawGHRe   = regexp.MustCompile(`^https?://raw\.githubusercontent\.com/([^/]+)/([^/]+)/.+`)
+	ghRepoRe  = regexp.MustCompile(`^https?://github\.com/([^/]+)/([^/?#]+)`)
+	dataDirMu sync.RWMutex
+	dataDir   = "/var/lib/mcontrol"
+)
+
+// SetDataDir configures the MControl data directory used for .update_pending, .channel, and .beta_build markers.
+func SetDataDir(dir string) {
+	dir = strings.TrimSpace(dir)
+	if dir == "" {
+		return
+	}
+	dataDirMu.Lock()
+	dataDir = dir
+	dataDirMu.Unlock()
+}
+
+func getDataDir() string {
+	dataDirMu.RLock()
+	d := dataDir
+	dataDirMu.RUnlock()
+	if d == "" {
+		return "/var/lib/mcontrol"
+	}
+	return d
+}
 
 func normalizeReleaseURL(baseURL string) string {
 	baseURL = strings.TrimRight(strings.TrimSpace(baseURL), "/")
 	if m := rawGHRe.FindStringSubmatch(baseURL); len(m) == 3 {
 		return fmt.Sprintf("https://github.com/%s/%s/releases/latest/download", m[1], m[2])
+	}
+	if m := ghRepoRe.FindStringSubmatch(baseURL); len(m) == 3 {
+		lower := strings.ToLower(baseURL)
+		if !strings.Contains(lower, "/releases/") {
+			return fmt.Sprintf("https://github.com/%s/%s/releases/latest/download", m[1], m[2])
+		}
 	}
 	return baseURL
 }
@@ -162,10 +195,45 @@ func getPooledTransport(socksProxy string, insecureSkipVerify bool) *http.Transp
 			return dialSOCKS5(ctx, px, network, addr)
 		}
 	} else {
-		tr.DialContext = (&net.Dialer{Timeout: 10 * time.Second, KeepAlive: 30 * time.Second}).DialContext
+		tr.DialContext = dialIPv4First
 	}
 	transportPool[key] = tr
 	return tr
+}
+
+func dialIPv4First(ctx context.Context, network, addr string) (net.Conn, error) {
+	d4 := &net.Dialer{Timeout: 7 * time.Second, KeepAlive: 30 * time.Second}
+	if conn, err := d4.DialContext(ctx, "tcp4", addr); err == nil {
+		return conn, nil
+	}
+	dAny := &net.Dialer{Timeout: 6 * time.Second, KeepAlive: 30 * time.Second}
+	return dAny.DialContext(ctx, network, addr)
+}
+
+// makeDownloadClient creates an HTTP/1.1 IPv4-first streaming client matching curl -4 throughput
+// (avoids HTTP/2 flow-control stalls over SOCKS5 / lossy Iran links and broken IPv6 routes).
+func makeDownloadClient(timeout time.Duration, socksProxy string) *http.Client {
+	tr := &http.Transport{
+		MaxIdleConns:          16,
+		MaxIdleConnsPerHost:   4,
+		IdleConnTimeout:       30 * time.Second,
+		TLSHandshakeTimeout:   10 * time.Second,
+		ResponseHeaderTimeout: 12 * time.Second,
+		DisableCompression:    true,
+		ForceAttemptHTTP2:     false,
+		TLSNextProto:          map[string]func(string, *tls.Conn, http.RoundTripper){},
+	}
+	if px := strings.TrimSpace(socksProxy); px != "" {
+		tr.DialContext = func(ctx context.Context, network, addr string) (net.Conn, error) {
+			return dialSOCKS5(ctx, px, network, addr)
+		}
+	} else {
+		tr.DialContext = dialIPv4First
+	}
+	return &http.Client{
+		Timeout:   timeout,
+		Transport: tr,
+	}
 }
 
 func MakeHTTPClient(timeout time.Duration, socksProxy string) *http.Client {
@@ -265,6 +333,15 @@ func setProgress(pct int, stage string) {
 	}
 }
 
+func setProgressLive(pct int, stage string) {
+	jobMu.Lock()
+	defer jobMu.Unlock()
+	job.Percent = pct
+	if stage != "" {
+		job.Stage = stage
+	}
+}
+
 func appendLog(line string) {
 	line = strings.TrimRight(line, "\r\n")
 	if line == "" {
@@ -296,18 +373,22 @@ func finishJob(success bool, stage, errMsg string) {
 	}
 }
 
-func getNoCache(client *http.Client, rawURL string) (*http.Response, error) {
+func getNoCacheCtx(ctx context.Context, client *http.Client, rawURL string) (*http.Response, error) {
 	sep := "?"
 	if strings.Contains(rawURL, "?") {
 		sep = "&"
 	}
-	req, err := http.NewRequest("GET", rawURL+sep+"t="+fmt.Sprint(time.Now().UnixNano()), nil)
+	req, err := http.NewRequestWithContext(ctx, "GET", rawURL+sep+"t="+fmt.Sprint(time.Now().UnixNano()), nil)
 	if err != nil {
 		return nil, err
 	}
 	req.Header.Set("Cache-Control", "no-cache, no-store, max-age=0")
 	req.Header.Set("Pragma", "no-cache")
 	return client.Do(req)
+}
+
+func getNoCache(client *http.Client, rawURL string) (*http.Response, error) {
+	return getNoCacheCtx(context.Background(), client, rawURL)
 }
 
 func fetchRemoteVersion(baseURL, socksProxy string) SourceStatus {
@@ -347,8 +428,14 @@ func fetchRemoteVersion(baseURL, socksProxy string) SourceStatus {
 
 func releaseDownloadRoot(baseURL string) string {
 	u := normalizeReleaseURL(baseURL)
+	if m := ghRepoRe.FindStringSubmatch(u); len(m) == 3 {
+		return fmt.Sprintf("https://github.com/%s/%s/releases", m[1], m[2])
+	}
 	u = strings.TrimSuffix(u, "/latest/download")
-	return u
+	if idx := strings.Index(u, "/download/"); idx > 0 {
+		u = u[:idx]
+	}
+	return strings.TrimRight(u, "/")
 }
 
 func fetchBetaStatus(githubURL, mirrorURL, socksProxy string, installedBuild int) BetaStatus {
@@ -385,7 +472,7 @@ func fetchBetaStatus(githubURL, mirrorURL, socksProxy string, installedBuild int
 			Tag       string `json:"tag"`
 			Changelog string `json:"changelog"`
 		}
-		decErr := json.NewDecoder(io.LimitReader(resp.Body, 4096)).Decode(&meta)
+		decErr := json.NewDecoder(io.LimitReader(resp.Body, 64<<10)).Decode(&meta)
 		resp.Body.Close()
 		if decErr != nil || meta.Build <= 0 {
 			lastErr = "invalid beta-meta.json"
@@ -555,8 +642,8 @@ func fileSHA256(path string) (string, error) {
 	return hex.EncodeToString(h.Sum(nil)), nil
 }
 
-func fetchSHA256(client *http.Client, url string) (string, error) {
-	resp, err := client.Get(url)
+func fetchSHA256Ctx(ctx context.Context, client *http.Client, url string) (string, error) {
+	resp, err := getNoCacheCtx(ctx, client, url)
 	if err != nil {
 		return "", err
 	}
@@ -582,68 +669,201 @@ func fetchSHA256(client *http.Client, url string) (string, error) {
 	return sum, nil
 }
 
-// verifyChecksum compares the file with <fileURL>.sha256. A present-but-wrong checksum always fails;
-// a missing checksum only passes when allowUnverified is set.
-func verifyChecksum(client *http.Client, fileURL, path string, allowUnverified bool) error {
-	expected, err := fetchSHA256(client, fileURL+".sha256")
-	if err != nil {
+func fetchSHA256(client *http.Client, url string) (string, error) {
+	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	defer cancel()
+	return fetchSHA256Ctx(ctx, client, url)
+}
+
+func verifyChecksumWithActual(expected, fetchErrStr, actual, fileURL string, allowUnverified bool) error {
+	if fetchErrStr != "" {
 		if allowUnverified {
-			appendLog("[WARN] no checksum available (" + err.Error() + "); continuing because unverified updates are allowed")
+			appendLog("[WARN] no checksum available (" + fetchErrStr + "); continuing because unverified updates are allowed")
 			return nil
 		}
-		return fmt.Errorf("checksum file %s.sha256 is unavailable (%v). Publish it next to the package, or enable \"Allow unverified updates\" in Settings", fileURL, err)
-	}
-	actual, err := fileSHA256(path)
-	if err != nil {
-		return err
+		return fmt.Errorf("checksum file %s.sha256 is unavailable (%s). Publish it next to the package, or enable \"Allow unverified updates\" in Settings", fileURL, fetchErrStr)
 	}
 	if actual != expected {
-		return errors.New("SHA-256 mismatch: the downloaded file is corrupted or has been tampered with")
+		return errors.New("SHA-256 mismatch: the downloaded file is corrupted or CDN cache is out of sync")
 	}
 	appendLog("[OK] SHA-256 verified: " + actual)
 	return nil
 }
 
-// downloadTo fetches url into a temp file. For a non-200 answer it returns ("", status, nil).
-func downloadTo(client *http.Client, url, pattern string) (string, int, error) {
-	resp, err := client.Get(url)
+// verifyChecksum compares the file with <fileURL>.sha256. A present-but-wrong checksum always fails;
+// a missing checksum only passes when allowUnverified is set.
+func verifyChecksum(client *http.Client, fileURL, path string, allowUnverified bool) error {
+	expected, err := fetchSHA256(client, fileURL+".sha256")
+	errStr := ""
 	if err != nil {
-		return "", 0, err
+		errStr = err.Error()
+	}
+	actual := ""
+	if err == nil {
+		actual, err = fileSHA256(path)
+		if err != nil {
+			return err
+		}
+	}
+	return verifyChecksumWithActual(expected, errStr, actual, fileURL, allowUnverified)
+}
+
+func fmtBytesShort(b int64) string {
+	switch {
+	case b >= 1<<20:
+		return fmt.Sprintf("%.1f MB", float64(b)/(1<<20))
+	case b >= 1<<10:
+		return fmt.Sprintf("%.0f KB", float64(b)/(1<<10))
+	default:
+		return fmt.Sprintf("%d B", b)
+	}
+}
+
+// downloadToTracked streams url into a temp file with cache-busting, IPv4-first HTTP/1.1 client,
+// 256 KB write buffering, on-the-fly SHA-256 calculation, live progress telemetry, and a low-speed
+// stall watchdog (<8 KB/s over 10s, matching CLI curl --speed-limit 8192 --speed-time 8).
+func downloadToTracked(client *http.Client, url, pattern, label string, pctStart, pctEnd int) (string, string, int, error) {
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+
+	resp, err := getNoCacheCtx(ctx, client, url)
+	if err != nil {
+		return "", "", 0, err
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode != http.StatusOK {
-		return "", resp.StatusCode, nil
+		return "", "", resp.StatusCode, nil
 	}
+
 	tmp, err := os.CreateTemp("", pattern)
 	if err != nil {
-		return "", resp.StatusCode, err
+		return "", "", resp.StatusCode, err
 	}
-	n, copyErr := io.Copy(tmp, io.LimitReader(resp.Body, maxDownload+1))
-	tmp.Close()
-	if copyErr == nil && n > maxDownload {
-		copyErr = fmt.Errorf("download exceeds the %d MB limit", maxDownload>>20)
+	tmpName := tmp.Name()
+
+	var totalRead atomic.Int64
+	var stalled atomic.Bool
+	watchDone := make(chan struct{})
+	go func() {
+		defer close(watchDone)
+		ticker := time.NewTicker(2 * time.Second)
+		defer ticker.Stop()
+		// Ring buffer of last 5 samples (10s window)
+		var hist [5]int64
+		idx := 0
+		ticks := 0
+		for {
+			select {
+			case <-ctx.Done():
+				return
+			case <-ticker.C:
+				cur := totalRead.Load()
+				ticks++
+				if ticks >= 5 {
+					delta := cur - hist[idx]
+					// < 8 KB/s average over the last 10 seconds -> stalled!
+					if delta < 8192*10 {
+						stalled.Store(true)
+						cancel()
+						return
+					}
+				}
+				hist[idx] = cur
+				idx = (idx + 1) % len(hist)
+			}
+		}
+	}()
+
+	bw := bufio.NewWriterSize(tmp, 256*1024)
+	hasher := sha256.New()
+	buf := make([]byte, 128*1024)
+	contentLen := resp.ContentLength
+	started := time.Now()
+	lastUI := started
+	var n int64
+	var copyErr error
+
+	for {
+		nr, rerr := resp.Body.Read(buf)
+		if nr > 0 {
+			n += int64(nr)
+			if n > maxDownload {
+				copyErr = fmt.Errorf("download exceeds the %d MB limit", maxDownload>>20)
+				break
+			}
+			totalRead.Store(n)
+			_, _ = hasher.Write(buf[:nr])
+			if _, werr := bw.Write(buf[:nr]); werr != nil {
+				copyErr = werr
+				break
+			}
+			now := time.Now()
+			if now.Sub(lastUI) >= 350*time.Millisecond {
+				lastUI = now
+				elapsed := now.Sub(started).Seconds()
+				speedStr := ""
+				if elapsed > 0.2 {
+					bps := int64(float64(n) / elapsed)
+					speedStr = " (" + fmtBytesShort(bps) + "/s)"
+				}
+				pct := pctStart
+				if contentLen > 0 {
+					ratio := float64(n) / float64(contentLen)
+					if ratio > 1 {
+						ratio = 1
+					}
+					pct = pctStart + int(ratio*float64(pctEnd-pctStart))
+					setProgressLive(pct, fmt.Sprintf("%s %s / %s%s", label, fmtBytesShort(n), fmtBytesShort(contentLen), speedStr))
+				} else {
+					pct = pctStart + int(n/(256<<10))
+					if pct > pctEnd-2 {
+						pct = pctEnd - 2
+					}
+					setProgressLive(pct, fmt.Sprintf("%s %s%s", label, fmtBytesShort(n), speedStr))
+				}
+			}
+		}
+		if rerr != nil {
+			if rerr != io.EOF {
+				copyErr = rerr
+			}
+			break
+		}
+	}
+
+	cancel()
+	<-watchDone
+
+	if copyErr == nil {
+		copyErr = bw.Flush()
+	}
+	closeErr := tmp.Close()
+	if copyErr == nil && closeErr != nil {
+		copyErr = closeErr
 	}
 	if copyErr != nil {
-		os.Remove(tmp.Name())
-		return "", resp.StatusCode, copyErr
+		_ = os.Remove(tmpName)
+		if stalled.Load() {
+			return "", "", resp.StatusCode, errors.New("download stalled (<8 KB/s for 10s)")
+		}
+		return "", "", resp.StatusCode, copyErr
 	}
-	return tmp.Name(), resp.StatusCode, nil
+	if n == 0 {
+		_ = os.Remove(tmpName)
+		return "", "", resp.StatusCode, errors.New("downloaded file is empty")
+	}
+	elapsed := time.Since(started).Seconds()
+	if elapsed < 0.05 {
+		elapsed = 0.05
+	}
+	appendLog(fmt.Sprintf("[OK] Downloaded %s in %.1fs (%s/s)", fmtBytesShort(n), elapsed, fmtBytesShort(int64(float64(n)/elapsed))))
+	return tmpName, hex.EncodeToString(hasher.Sum(nil)), resp.StatusCode, nil
 }
 
-func isELF(path string) bool {
-	f, err := os.Open(path)
-	if err != nil {
+func isELFBytes(hdr []byte) bool {
+	if len(hdr) < 20 || !bytes.Equal(hdr[:4], []byte{0x7f, 'E', 'L', 'F'}) {
 		return false
 	}
-	defer f.Close()
-	hdr := make([]byte, 20)
-	if _, err := io.ReadFull(f, hdr); err != nil {
-		return false
-	}
-	if !bytes.Equal(hdr[:4], []byte{0x7f, 'E', 'L', 'F'}) {
-		return false
-	}
-	// Validate ELF e_machine matches the running host architecture so cross-arch binaries cannot brick the panel.
 	var eMachine uint16
 	if hdr[5] == 2 { // ELFDATA2MSB
 		eMachine = binary.BigEndian.Uint16(hdr[18:20])
@@ -662,6 +882,19 @@ func isELF(path string) bool {
 	default:
 		return true
 	}
+}
+
+func isELF(path string) bool {
+	f, err := os.Open(path)
+	if err != nil {
+		return false
+	}
+	defer f.Close()
+	hdr := make([]byte, 20)
+	if _, err := io.ReadFull(f, hdr); err != nil {
+		return false
+	}
+	return isELFBytes(hdr)
 }
 
 // ---------------------------------------------------------------------------
@@ -744,9 +977,7 @@ func findRoot(dir string) (binPath string, srcDir string) {
 	return binPath, srcDir
 }
 
-// replaceCurrentBinary swaps the running executable and keeps the previous one as <exe>.old
-// so an operator can roll back manually.
-func replaceCurrentBinary(newBinPath string) error {
+func resolveCurrentExePath() string {
 	exePath, err := os.Executable()
 	if err != nil {
 		exePath = "/opt/mcontrol/mcontrol"
@@ -754,27 +985,10 @@ func replaceCurrentBinary(newBinPath string) error {
 	if realPath, err := filepath.EvalSymlinks(exePath); err == nil {
 		exePath = realPath
 	}
-	tmpDst := exePath + ".new"
-	in, err := os.Open(newBinPath)
-	if err != nil {
-		return err
-	}
-	defer in.Close()
+	return exePath
+}
 
-	out, err := os.OpenFile(tmpDst, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0755)
-	if err != nil {
-		return err
-	}
-	if _, err := io.Copy(out, in); err != nil {
-		out.Close()
-		_ = os.Remove(tmpDst)
-		return err
-	}
-	if err := out.Close(); err != nil {
-		_ = os.Remove(tmpDst)
-		return err
-	}
-
+func swapPreparedBinary(exePath, tmpDst string) error {
 	oldPath := exePath + ".old"
 	_ = os.Remove(oldPath)
 	// Preserve previous binary via hardlink (or copy fallback) before a single atomic rename onto exePath.
@@ -791,8 +1005,161 @@ func replaceCurrentBinary(newBinPath string) error {
 		_ = os.Remove(tmpDst)
 		return err
 	}
-	_ = os.WriteFile("/var/lib/mcontrol/.update_pending", []byte(exePath+"\n"+oldPath), 0600)
+	dDir := getDataDir()
+	_ = os.MkdirAll(dDir, 0700)
+	_ = os.WriteFile(filepath.Join(dDir, ".update_pending"), []byte(exePath+"\n"+oldPath), 0600)
 	return nil
+}
+
+// replaceCurrentBinary swaps the running executable and keeps the previous one as <exe>.old
+// so an operator can roll back manually.
+func replaceCurrentBinary(newBinPath string) error {
+	exePath := resolveCurrentExePath()
+	tmpDst := exePath + ".new"
+	in, err := os.Open(newBinPath)
+	if err != nil {
+		return err
+	}
+	defer in.Close()
+
+	out, err := os.OpenFile(tmpDst, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0755)
+	if err != nil {
+		return err
+	}
+	bw := bufio.NewWriterSize(out, 256*1024)
+	if _, err := io.Copy(bw, in); err != nil {
+		out.Close()
+		_ = os.Remove(tmpDst)
+		return err
+	}
+	if err := bw.Flush(); err != nil {
+		out.Close()
+		_ = os.Remove(tmpDst)
+		return err
+	}
+	if err := out.Close(); err != nil {
+		_ = os.Remove(tmpDst)
+		return err
+	}
+	return swapPreparedBinary(exePath, tmpDst)
+}
+
+func syncChannelMarkers(isBeta, isMirror bool, betaBuild int, betaMetaRaw []byte) {
+	dDir := getDataDir()
+	_ = os.MkdirAll(dDir, 0700)
+	ch := "stable"
+	if isBeta {
+		ch = "beta"
+	}
+	src := "direct"
+	if isMirror {
+		src = "mirror"
+	}
+	_ = os.WriteFile(filepath.Join(dDir, ".channel"), []byte(ch+"\n"), 0600)
+	_ = os.WriteFile(filepath.Join(dDir, ".source"), []byte(src+"\n"), 0600)
+	if isBeta {
+		if betaBuild > 0 {
+			_ = os.WriteFile(filepath.Join(dDir, ".beta_build"), []byte(strconv.Itoa(betaBuild)+"\n"), 0600)
+		}
+		if len(betaMetaRaw) > 0 {
+			_ = os.WriteFile(filepath.Join(dDir, "beta-meta.json"), betaMetaRaw, 0600)
+		}
+	} else {
+		_ = os.Remove(filepath.Join(dDir, ".beta_build"))
+		_ = os.Remove(filepath.Join(dDir, "beta-meta.json"))
+	}
+}
+
+// installBinaryFromZipFast streams a pre-built Linux ELF binary straight from the ZIP archive
+// to <exePath>.new without extracting to a temp directory or double-copying on disk.
+func installBinaryFromZipFast(zipPath string) (bool, error) {
+	zr, err := zip.OpenReader(zipPath)
+	if err != nil {
+		return false, fmt.Errorf("invalid zip archive: %w", err)
+	}
+	defer zr.Close()
+	if len(zr.File) > maxZipFiles {
+		return false, errors.New("zip contains too many files")
+	}
+	wantArchBin := "mcontrol-linux-" + runtime.GOARCH
+	var binEntry, cliEntry *zip.File
+	for _, f := range zr.File {
+		if f.FileInfo().IsDir() || f.Mode()&os.ModeSymlink != 0 {
+			continue
+		}
+		base := filepath.Base(f.Name)
+		if base == wantArchBin {
+			binEntry = f
+		} else if base == "mcontrol" && binEntry == nil {
+			binEntry = f
+		} else if base == "mcontrol-cli.sh" {
+			cliEntry = f
+		} else if base == "main.sh" && cliEntry == nil {
+			cliEntry = f
+		}
+	}
+	if binEntry == nil {
+		return false, nil
+	}
+	rc, err := binEntry.Open()
+	if err != nil {
+		return false, err
+	}
+	hdr := make([]byte, 20)
+	if _, err := io.ReadFull(rc, hdr); err != nil {
+		rc.Close()
+		return false, nil
+	}
+	if !isELFBytes(hdr) {
+		rc.Close()
+		return false, nil
+	}
+
+	setProgress(86, "Installing pre-built binary (zero-copy stream)...")
+	exePath := resolveCurrentExePath()
+	tmpDst := exePath + ".new"
+	out, err := os.OpenFile(tmpDst, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0755)
+	if err != nil {
+		rc.Close()
+		return true, fmt.Errorf("failed to create %s: %w", tmpDst, err)
+	}
+	bw := bufio.NewWriterSize(out, 256*1024)
+	if _, err := bw.Write(hdr); err != nil {
+		out.Close()
+		rc.Close()
+		_ = os.Remove(tmpDst)
+		return true, err
+	}
+	n, copyErr := io.Copy(bw, io.LimitReader(rc, maxUnpacked-int64(len(hdr))+1))
+	rc.Close()
+	if copyErr == nil && n+int64(len(hdr)) > maxUnpacked {
+		copyErr = errors.New("binary inside zip exceeds allowed size")
+	}
+	if copyErr == nil {
+		copyErr = bw.Flush()
+	}
+	if cerr := out.Close(); copyErr == nil && cerr != nil {
+		copyErr = cerr
+	}
+	if copyErr != nil {
+		_ = os.Remove(tmpDst)
+		return true, copyErr
+	}
+
+	if cliEntry != nil {
+		if crc, cerr := cliEntry.Open(); cerr == nil {
+			if cliBytes, rerr := io.ReadAll(io.LimitReader(crc, 2<<20)); rerr == nil && len(cliBytes) > 0 {
+				_ = os.WriteFile("/usr/local/bin/mcontrol", cliBytes, 0755)
+			}
+			crc.Close()
+		}
+	}
+
+	if err := swapPreparedBinary(exePath, tmpDst); err != nil {
+		return true, fmt.Errorf("failed to install binary: %w", err)
+	}
+	setProgress(96, "Binary replaced (previous kept as mcontrol.old). Restarting panel...")
+	return true, nil
 }
 
 func runStreamedCmd(dir, shellCmd string) error {
@@ -825,6 +1192,11 @@ func runStreamedCmd(dir, shellCmd string) error {
 }
 
 func applyZipInternal(zipPath string, enforceNewer bool) error {
+	// Fast zero-copy path for official & beta pre-built binary ZIPs (avoids extracting to temp dir + double disk copy).
+	if handled, err := installBinaryFromZipFast(zipPath); handled || err != nil {
+		return err
+	}
+
 	tmpDir, err := os.MkdirTemp("", "mcontrol-upd-*")
 	if err != nil {
 		return err
@@ -909,7 +1281,62 @@ func StartZipUpdate(zipPath string, onRestart func()) error {
 	return nil
 }
 
+type updateCandidate struct {
+	name     string
+	baseURL  string
+	proxy    string
+	isMirror bool
+	isBeta   bool
+}
+
+func fetchBetaMetaFromBase(client *http.Client, baseURL string) (int, []byte) {
+	ctx, cancel := context.WithTimeout(context.Background(), 8*time.Second)
+	defer cancel()
+	resp, err := getNoCacheCtx(ctx, client, baseURL+"/beta-meta.json")
+	if err != nil {
+		return 0, nil
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		return 0, nil
+	}
+	raw, err := io.ReadAll(io.LimitReader(resp.Body, 64<<10))
+	if err != nil || len(raw) == 0 {
+		return 0, nil
+	}
+	var meta struct {
+		Build int `json:"build"`
+	}
+	if json.Unmarshal(raw, &meta) != nil || meta.Build <= 0 {
+		return 0, nil
+	}
+	return meta.Build, raw
+}
+
+func refreshCLIFromBase(client *http.Client, baseURL string) {
+	ctx, cancel := context.WithTimeout(context.Background(), 8*time.Second)
+	defer cancel()
+	for _, name := range []string{"mcontrol-cli.sh", "main.sh"} {
+		resp, err := getNoCacheCtx(ctx, client, baseURL+"/"+name)
+		if err != nil {
+			continue
+		}
+		if resp.StatusCode == http.StatusOK {
+			raw, rerr := io.ReadAll(io.LimitReader(resp.Body, 2<<20))
+			resp.Body.Close()
+			if rerr == nil && len(raw) > 200 && bytes.HasPrefix(raw, []byte("#!")) {
+				_ = os.WriteFile("/usr/local/bin/mcontrol", raw, 0755)
+				return
+			}
+			continue
+		}
+		resp.Body.Close()
+	}
+}
+
 // StartRemoteUpdate downloads and installs the latest package from the chosen source, verifying its SHA-256.
+// Uses IPv4-first HTTP/1.1 streaming with stall detection, cache-busting (critical for rolling beta-latest),
+// concurrent SHA-256 prefetch + on-the-fly hashing, zero-copy ZIP install, and automatic source/format failover.
 func StartRemoteUpdate(source, githubURL, mirrorURL, socksProxy string, allowUnverified bool, onBetaInstalled func(int), onRestart func()) error {
 	if !resetJob("Starting remote update from " + source + "...") {
 		return errors.New("an update is already in progress")
@@ -920,129 +1347,211 @@ func StartRemoteUpdate(source, githubURL, mirrorURL, socksProxy string, allowUnv
 				finishJob(false, "Update failed", fmt.Sprintf("internal error: %v", r))
 			}
 		}()
-		baseURL := normalizeReleaseURL(githubURL)
-		betaBuildNum := 0
-		if source == "mirror" {
-			baseURL = strings.TrimRight(strings.TrimSpace(mirrorURL), "/")
-		} else if source == "beta_mirror" {
-			bs := fetchBetaStatus("", mirrorURL, "", 0)
-			betaBuildNum = bs.Build
-			if ir := strings.TrimRight(strings.TrimSpace(mirrorURL), "/"); ir != "" {
-				baseURL = ir + "/beta-latest"
-			} else {
-				baseURL = ""
-			}
-		} else if source == "beta" {
-			bs := fetchBetaStatus(githubURL, mirrorURL, socksProxy, 0)
-			betaBuildNum = bs.Build
-			ghRoot := releaseDownloadRoot(githubURL)
-			if ghRoot != "" {
-				baseURL = ghRoot + "/download/beta-latest"
+
+		isBeta := source == "beta" || source == "beta_mirror"
+		ghStable := normalizeReleaseURL(githubURL)
+		ghBeta := ""
+		if ghRoot := releaseDownloadRoot(githubURL); ghRoot != "" {
+			ghBeta = ghRoot + "/download/beta-latest"
+		}
+		irStable := strings.TrimRight(strings.TrimSpace(mirrorURL), "/")
+		irBeta := ""
+		if irStable != "" {
+			irBeta = irStable + "/beta-latest"
+		}
+
+		var candidates []updateCandidate
+		addCand := func(name, u, px string, isMir, beta bool) {
+			u = strings.TrimRight(strings.TrimSpace(u), "/")
+			if u != "" && validBase.MatchString(u) {
+				candidates = append(candidates, updateCandidate{
+					name: name, baseURL: u, proxy: px, isMirror: isMir, isBeta: beta,
+				})
 			}
 		}
-		if baseURL == "" {
-			finishJob(false, "Update failed", "update source URL is empty")
-			return
+		switch source {
+		case "mirror":
+			addCand("mirror", irStable, "", true, false)
+			addCand("github", ghStable, socksProxy, false, false)
+		case "beta_mirror":
+			addCand("beta_mirror", irBeta, "", true, true)
+			addCand("beta", ghBeta, socksProxy, false, true)
+		case "beta":
+			addCand("beta", ghBeta, socksProxy, false, true)
+			addCand("beta_mirror", irBeta, "", true, true)
+		default:
+			addCand("github", ghStable, socksProxy, false, false)
+			addCand("mirror", irStable, "", true, false)
 		}
-		if !validBase.MatchString(baseURL) {
-			finishJob(false, "Update failed", "update source URL is invalid")
+		if len(candidates) == 0 {
+			finishJob(false, "Update failed", "no valid update source URL configured")
 			return
 		}
 
-		activeProxy := socksProxy
-		if source == "mirror" || source == "beta_mirror" {
-			activeProxy = ""
-		}
-		if activeProxy != "" {
-			appendLog("[OUTBOUND] Routing download through Master Outbound (" + activeProxy + ")")
-		}
-		client := MakeHTTPClient(5*time.Minute, activeProxy)
-		restart := func() {
-			if onBetaInstalled != nil {
-				isBetaSrc := source == "beta" || source == "beta_mirror"
-				if isBetaSrc && betaBuildNum > 0 {
-					onBetaInstalled(betaBuildNum)
-				} else if !isBetaSrc {
-					onBetaInstalled(0)
-				}
-			}
-			finishJob(true, "Update complete! Restarting panel...", "")
-			if onRestart != nil {
-				onRestart()
-			}
-		}
-
-		setProgress(12, "Downloading MControl-latest.zip from "+source+"...")
 		zipName := "MControl-latest.zip"
 		if runtime.GOARCH == "arm64" {
 			zipName = "MControl-linux-arm64.zip"
 		}
-		zipURL := baseURL + "/" + zipName
-		zipPath, status, err := downloadTo(client, zipURL, "mcontrol-remote-*.zip")
-		if (err != nil || status != http.StatusOK) && (source == "beta" || source == "github") {
-			if ir := strings.TrimRight(strings.TrimSpace(mirrorURL), "/"); ir != "" && validBase.MatchString(ir) {
-				fbBase := ir
-				if source == "beta" {
-					fbBase = ir + "/beta-latest"
+		binName := "mcontrol-linux-" + runtime.GOARCH
+
+		var lastErr string
+		for idx, cand := range candidates {
+			if idx > 0 {
+				appendLog("[FAILOVER] Switching to alternate source: " + cand.name + " (" + cand.baseURL + ")")
+			}
+			if cand.proxy != "" {
+				appendLog("[OUTBOUND] Routing " + cand.name + " via Master Outbound (" + cand.proxy + ")")
+			}
+			client := makeDownloadClient(3*time.Minute, cand.proxy)
+			metaClient := MakeHTTPClient(10*time.Second, cand.proxy)
+
+			// Prefetch beta-meta.json concurrently so it adds 0ms latency to download start.
+			type metaRes struct {
+				build int
+				raw   []byte
+			}
+			metaCh := make(chan metaRes, 1)
+			if cand.isBeta {
+				go func(c *http.Client, base string) {
+					b, r := fetchBetaMetaFromBase(c, base)
+					metaCh <- metaRes{build: b, raw: r}
+				}(metaClient, cand.baseURL)
+			}
+
+			finishSuccess := func() {
+				betaBuild := 0
+				var betaRaw []byte
+				if cand.isBeta {
+					select {
+					case mr := <-metaCh:
+						betaBuild = mr.build
+						betaRaw = mr.raw
+					case <-time.After(3 * time.Second):
+					}
+					if betaBuild > 0 {
+						appendLog(fmt.Sprintf("[BETA] Installed Rolling Beta #%d from %s", betaBuild, cand.name))
+					}
 				}
-				if err != nil {
-					appendLog("[MIRROR] GitHub download failed (" + err.Error() + "), falling back to Iran Mirror: " + fbBase)
+				syncChannelMarkers(cand.isBeta, cand.isMirror, betaBuild, betaRaw)
+				if onBetaInstalled != nil {
+					if cand.isBeta {
+						if betaBuild > 0 {
+							onBetaInstalled(betaBuild)
+						}
+					} else {
+						onBetaInstalled(0)
+					}
+				}
+				finishJob(true, "Update complete! Restarting panel...", "")
+				if onRestart != nil {
+					onRestart()
+				}
+			}
+
+			// Attempt 1: Compressed package ZIP (~2.5x smaller than raw binary + includes mcontrol-cli.sh).
+			zipURL := cand.baseURL + "/" + zipName
+			type shaRes struct {
+				sum string
+				err error
+			}
+			zipSHACh := make(chan shaRes, 1)
+			go func(c *http.Client, u string) {
+				s, e := fetchSHA256(c, u+".sha256")
+				zipSHACh <- shaRes{sum: s, err: e}
+			}(metaClient, zipURL)
+
+			setProgress(12, "Downloading "+zipName+" from "+cand.name+"...")
+			zipPath, actualSHA, status, err := downloadToTracked(client, zipURL, "mcontrol-remote-*.zip", "Downloading "+zipName, 14, 80)
+			if err == nil && status == http.StatusOK {
+				sr := <-zipSHACh
+				errStr := ""
+				if sr.err != nil {
+					errStr = sr.err.Error()
+				}
+				if verr := verifyChecksumWithActual(sr.sum, errStr, actualSHA, zipURL, allowUnverified); verr == nil {
+					if aerr := applyZipInternal(zipPath, !cand.isBeta); aerr == nil {
+						_ = os.Remove(zipPath)
+						finishSuccess()
+						return
+					} else {
+						_ = os.Remove(zipPath)
+						lastErr = aerr.Error()
+						appendLog("[WARN] ZIP apply failed on " + cand.name + ": " + lastErr)
+						// Do not fall back on deliberate version-not-newer errors for stable
+						if strings.Contains(lastErr, "not newer than") {
+							finishJob(false, "Update failed", lastErr)
+							return
+						}
+					}
 				} else {
-					appendLog(fmt.Sprintf("[MIRROR] GitHub returned HTTP %d, falling back to Iran Mirror: %s", status, fbBase))
+					_ = os.Remove(zipPath)
+					lastErr = verr.Error()
+					appendLog("[WARN] ZIP checksum failed on " + cand.name + " (" + lastErr + "); trying raw binary...")
 				}
-				baseURL = fbBase
-				client = MakeHTTPClient(5*time.Minute, "")
-				zipURL = baseURL + "/" + zipName
-				zipPath, status, err = downloadTo(client, zipURL, "mcontrol-remote-*.zip")
+			} else {
+				if err != nil {
+					lastErr = err.Error()
+					appendLog("[WARN] " + cand.name + " ZIP error (" + lastErr + "); trying raw binary...")
+				} else {
+					lastErr = fmt.Sprintf("HTTP %d from %s", status, zipURL)
+					appendLog("[WARN] " + cand.name + " ZIP returned " + fmt.Sprintf("HTTP %d", status) + "; trying raw binary...")
+				}
 			}
-		}
-		if err == nil && status == http.StatusOK {
-			defer os.Remove(zipPath)
-			setProgress(18, "Verifying package checksum...")
-			if err := verifyChecksum(client, zipURL, zipPath, allowUnverified); err != nil {
-				finishJob(false, "Update failed", err.Error())
+
+			// Attempt 2: Direct raw Linux ELF binary (same as CLI mcontrol-cli.sh!).
+			binURL := cand.baseURL + "/" + binName
+			binSHACh := make(chan shaRes, 1)
+			go func(c *http.Client, u string) {
+				s, e := fetchSHA256(c, u+".sha256")
+				binSHACh <- shaRes{sum: s, err: e}
+			}(metaClient, binURL)
+
+			setProgress(20, "Downloading "+binName+" from "+cand.name+"...")
+			binPath, binActualSHA, status, err := downloadToTracked(client, binURL, "mcontrol-bin-*", "Downloading "+binName, 22, 82)
+			if err != nil {
+				lastErr = err.Error()
+				appendLog("[WARN] " + cand.name + " raw binary error: " + lastErr)
+				continue
+			}
+			if status != http.StatusOK {
+				lastErr = fmt.Sprintf("HTTP %d from %s", status, binURL)
+				appendLog("[WARN] " + cand.name + " raw binary returned " + fmt.Sprintf("HTTP %d", status))
+				continue
+			}
+			sr := <-binSHACh
+			errStr := ""
+			if sr.err != nil {
+				errStr = sr.err.Error()
+			}
+			if verr := verifyChecksumWithActual(sr.sum, errStr, binActualSHA, binURL, allowUnverified); verr != nil {
+				_ = os.Remove(binPath)
+				lastErr = verr.Error()
+				appendLog("[WARN] " + cand.name + " raw binary checksum failed: " + lastErr)
+				continue
+			}
+			if !isELF(binPath) {
+				_ = os.Remove(binPath)
+				lastErr = "downloaded file is not a valid " + runtime.GOARCH + " Linux executable"
+				appendLog("[WARN] " + cand.name + ": " + lastErr)
+				continue
+			}
+			setProgress(88, "Installing downloaded binary...")
+			if ierr := replaceCurrentBinary(binPath); ierr != nil {
+				_ = os.Remove(binPath)
+				finishJob(false, "Update failed", ierr.Error())
 				return
 			}
-			if err := applyZipInternal(zipPath, source != "beta" && source != "beta_mirror"); err != nil {
-				finishJob(false, "Update failed", err.Error())
-				return
-			}
-			restart()
+			_ = os.Remove(binPath)
+			refreshCLIFromBase(metaClient, cand.baseURL)
+			setProgress(96, "Binary replaced (previous kept as mcontrol.old). Restarting panel...")
+			finishSuccess()
 			return
 		}
 
-		if err != nil {
-			appendLog("[WARN] ZIP download error (" + err.Error() + "); trying raw binary...")
-		} else if status != http.StatusNotFound {
-			appendLog(fmt.Sprintf("[WARN] ZIP returned HTTP %d; trying raw binary...", status))
+		if lastErr == "" {
+			lastErr = "all update sources failed"
 		}
-		setProgress(25, fmt.Sprintf("Trying pre-built binary mcontrol-linux-%s...", runtime.GOARCH))
-		binURL := baseURL + "/mcontrol-linux-" + runtime.GOARCH
-		binPath, status, err := downloadTo(client, binURL, "mcontrol-bin-*")
-		if err != nil {
-			finishJob(false, "Update failed", err.Error())
-			return
-		}
-		if status != http.StatusOK {
-			finishJob(false, "Update failed", fmt.Sprintf("remote download failed (HTTP %d from %s)", status, binURL))
-			return
-		}
-		defer os.Remove(binPath)
-		setProgress(60, "Verifying binary checksum...")
-		if err := verifyChecksum(client, binURL, binPath, allowUnverified); err != nil {
-			finishJob(false, "Update failed", err.Error())
-			return
-		}
-		if !isELF(binPath) {
-			finishJob(false, "Update failed", "downloaded file is not a Linux executable")
-			return
-		}
-		setProgress(85, "Installing downloaded binary...")
-		if err := replaceCurrentBinary(binPath); err != nil {
-			finishJob(false, "Update failed", err.Error())
-			return
-		}
-		restart()
+		finishJob(false, "Update failed", lastErr)
 	}()
 	return nil
 }
@@ -1062,9 +1571,21 @@ func StartDirectURLUpdate(directURL, socksProxy string, allowUnverified bool, on
 				finishJob(false, "Update failed", fmt.Sprintf("internal error: %v", r))
 			}
 		}()
-		client := MakeHTTPClient(5*time.Minute, socksProxy)
-		setProgress(15, "Downloading update package...")
-		tmpPath, status, err := downloadTo(client, directURL, "mcontrol-direct-*")
+		client := makeDownloadClient(3*time.Minute, socksProxy)
+		metaClient := MakeHTTPClient(12*time.Second, socksProxy)
+
+		type shaRes struct {
+			sum string
+			err error
+		}
+		shaCh := make(chan shaRes, 1)
+		go func() {
+			s, e := fetchSHA256(metaClient, directURL+".sha256")
+			shaCh <- shaRes{sum: s, err: e}
+		}()
+
+		setProgress(12, "Downloading update package...")
+		tmpPath, actualSHA, status, err := downloadToTracked(client, directURL, "mcontrol-direct-*", "Downloading package", 14, 80)
 		if err != nil {
 			finishJob(false, "Update failed", err.Error())
 			return
@@ -1075,8 +1596,13 @@ func StartDirectURLUpdate(directURL, socksProxy string, allowUnverified bool, on
 		}
 		defer os.Remove(tmpPath)
 
-		setProgress(45, "Verifying package checksum...")
-		if err := verifyChecksum(client, directURL, tmpPath, allowUnverified); err != nil {
+		setProgress(82, "Verifying package checksum...")
+		sr := <-shaCh
+		errStr := ""
+		if sr.err != nil {
+			errStr = sr.err.Error()
+		}
+		if err := verifyChecksumWithActual(sr.sum, errStr, actualSHA, directURL, allowUnverified); err != nil {
 			finishJob(false, "Update failed", err.Error())
 			return
 		}
@@ -1091,7 +1617,7 @@ func StartDirectURLUpdate(directURL, socksProxy string, allowUnverified bool, on
 				finishJob(false, "Update failed", "downloaded file is not a Linux executable")
 				return
 			}
-			setProgress(85, "Installing downloaded binary...")
+			setProgress(88, "Installing downloaded binary...")
 			if err := replaceCurrentBinary(tmpPath); err != nil {
 				finishJob(false, "Update failed", err.Error())
 				return

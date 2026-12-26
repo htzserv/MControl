@@ -5,6 +5,7 @@
   const T = (fa, en) => (isFa() ? fa : en);
   const realFetch = window.fetch.bind(window);
   let setupToken = new URLSearchParams(location.search).get('setup_token') || '';
+  const filePassCache = new WeakMap();
 
   async function askPrompt(msg) {
     if (typeof window.waPrompt === 'function') return await window.waPrompt(msg, '', { type: 'password' });
@@ -32,14 +33,20 @@
       headers.set('X-Setup-Token', setupToken);
       opts.headers = headers;
     }
+    const formFile = (opts.body instanceof FormData && /api\/(setup|backup)\//.test(url)) ? opts.body.get('file') : null;
+    if (formFile && typeof formFile === 'object' && !opts.body.get('passphrase') && filePassCache.has(formFile)) {
+      opts.body.set('passphrase', filePassCache.get(formFile));
+    }
     const res = await realFetch(input, opts);
     if (res.ok || !/api\/(setup|backup|pro)\//.test(url)) return res;
     const body = await res.clone().json().catch(() => null);
     if (!body) return res;
     if (body.need_setup_token) { setupToken = ''; return res; }
     if (body.need_passphrase && opts.body instanceof FormData) {
+      if (formFile && typeof formFile === 'object') filePassCache.delete(formFile);
       const pass = await askPrompt(T('این بکاپ رمزنگاری شده است. رمز بکاپ را وارد کنید', 'This backup is encrypted. Enter its passphrase'));
       if (!pass) return res;
+      if (formFile && typeof formFile === 'object') filePassCache.set(formFile, pass);
       opts.body.set('passphrase', pass);
       return window.fetch(input, opts);
     }

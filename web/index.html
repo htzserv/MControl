@@ -32513,10 +32513,13 @@ async function checkUpdates(notify) {
       if (bmBtn) bmBtn.style.display = 'none';
     }
     updAvail = !!c.update_available; renderNav();
-    const isBetaNew = !!(c.beta && c.beta.enabled && c.beta.available);
+    const betaGhNew = !!(c.beta && c.beta.enabled && c.beta.available);
+    const betaMirNew = !!(c.beta_mirror && c.beta_mirror.enabled && c.beta_mirror.available);
+    const isBetaNew = betaGhNew || betaMirNew;
+    const betaBuildNum = betaGhNew ? c.beta.build : (betaMirNew ? c.beta_mirror.build : 0);
     const latestVer = (c.github && c.github.available && c.github.version)
       || (c.mirror && c.mirror.available && c.mirror.version)
-      || (isBetaNew ? ('BETA #' + c.beta.build) : '');
+      || (isBetaNew ? ('BETA #' + betaBuildNum) : '');
     const topBtn = $('top-upd-btn');
     if (topBtn) {
       topBtn.classList.toggle('show', updAvail);
@@ -32615,10 +32618,13 @@ function onOfflineZipPicked() {
 function openQuickUpdateModal() {
   const c = window.LAST_UPD_CHECK;
   if (!c || !c.update_available) { switchTab('update'); return; }
-  const isBeta = !!(c.beta && c.beta.enabled && c.beta.available && !(c.github && c.github.available) && !(c.mirror && c.mirror.available));
+  const betaGhAvail = !!(c.beta && c.beta.enabled && c.beta.available);
+  const betaMirAvail = !!(c.beta_mirror && c.beta_mirror.enabled && c.beta_mirror.available);
+  const isBeta = (betaGhAvail || betaMirAvail) && !(c.github && c.github.available) && !(c.mirror && c.mirror.available);
+  const betaNum = betaGhAvail ? c.beta.build : (betaMirAvail ? c.beta_mirror.build : 0);
   const verTxt = (c.github && c.github.available && ('v' + c.github.version))
     || (c.mirror && c.mirror.available && ('v' + c.mirror.version))
-    || (isBeta ? ('Beta #' + c.beta.build) : 'New Version');
+    || (isBeta ? ('Beta #' + betaNum) : 'New Version');
   $('qu-title').textContent = (lang === 'fa' ? 'آپدیت جدید آماده است: ' : 'Update Ready: ') + verTxt;
   $('qu-sub').textContent = isBeta
     ? (lang === 'fa' ? 'بیلد بتای جدید — نصب مستقیم بدون خروج از صفحه' : 'New Rolling Beta build — installs directly right here.')
@@ -32641,10 +32647,11 @@ function openQuickUpdateModal() {
 async function installQuickUpdateNow() {
   const c = window.LAST_UPD_CHECK || {};
   let src = 'github';
-  if (!(c.github && c.github.available)) {
-    if (c.mirror && c.mirror.available) src = 'mirror';
-    else if (c.beta && c.beta.enabled && c.beta.available) src = 'beta';
-  }
+  if (c.github && c.github.available) src = 'github';
+  else if (c.mirror && c.mirror.available) src = 'mirror';
+  else if (c.beta_mirror && c.beta_mirror.enabled && c.beta_mirror.available && !(c.beta && c.beta.enabled && c.beta.available)) src = 'beta_mirror';
+  else if (c.beta && c.beta.enabled && c.beta.available) src = 'beta';
+  else if (c.beta_mirror && c.beta_mirror.enabled && c.beta_mirror.available) src = 'beta_mirror';
   const btn = $('btn-qu-install');
   btn.disabled = true; btn.textContent = lang === 'fa' ? 'در حال نصب...' : 'Installing...';
   $('qu-prog-wrap').style.display = 'block';
@@ -32680,7 +32687,7 @@ async function installQuickUpdateNow() {
       $('qu-stage').textContent = 'Restarting MControl...';
       setTimeout(() => location.reload(), 3200);
     }
-  }, 900);
+  }, 600);
 }
 
 function startUpdatePolling() {
@@ -32702,7 +32709,7 @@ function startUpdatePolling() {
       clearInterval(updPollTimer);
       setTimeout(() => location.reload(), 3500);
     }
-  }, 900);
+  }, 600);
 }
 async function runRemoteUpdate(source) {
   if (!confirm(t('confirm_update', { s: source }))) return;
@@ -33457,9 +33464,13 @@ async function changePass() {
 async function downloadBackup() {
   try {
     const r = await fetch('api/backup/db', { headers: { Authorization: 'Bearer ' + token } });
-    if (!r.ok) { toast('Backup failed', true); return; }
+    if (!r.ok) { const err = await r.json().catch(() => ({})); toast(err.error || 'Backup failed', true); return; }
+    const cd = r.headers.get('Content-Disposition') || '';
+    const cm = cd.match(/filename="?([^";\r\n]+)"?/i);
+    const fname = (cm && cm[1]) || 'mcontrol-backup.zip';
     const blob = await r.blob(), url = URL.createObjectURL(blob), a = document.createElement('a');
-    a.href = url; a.download = 'mcontrol-backup.zip'; document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(url);
+    a.href = url; a.download = fname; document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 5000);
     toast(t('backup_ok'));
   } catch (e) { toast(t('err_network'), true); }
 }
@@ -44752,13 +44763,19 @@ async function m4RunModularBackup() {
     }
     const blob = await res.blob();
     const dt = new Date().toISOString().slice(0, 10);
-    const fname = full ? `mcontrol-full-backup-${dt}.zip` : `mcontrol-backup-${picked.join('-')}-${dt}.zip`;
+    const cd = res.headers.get('Content-Disposition') || '';
+    const cm = cd.match(/filename="?([^";\r\n]+)"?/i);
+    const serverName = cm && cm[1] ? cm[1] : '';
+    const ext = serverName.toLowerCase().endsWith('.mcbak') ? '.mcbak' : '.zip';
+    const fname = full ? `mcontrol-full-backup-${dt}${ext}` : `mcontrol-backup-${picked.join('-')}-${dt}${ext}`;
     const a = document.createElement('a');
-    a.href = URL.createObjectURL(blob);
+    const objUrl = URL.createObjectURL(blob);
+    a.href = objUrl;
     a.download = fname;
     document.body.appendChild(a);
     a.click();
     a.remove();
+    setTimeout(() => URL.revokeObjectURL(objUrl), 5000);
     toast(fa ? 'بکاپ با موفقیت دانلود شد' : 'Backup downloaded');
   } catch (e) {
     toast('Download error', true);
@@ -44814,7 +44831,7 @@ async function m4OnRestoreFilePicked(inp) {
       if (chk) { chk.disabled = !has; chk.checked = has; }
       if (st) st.textContent = has ? (fa ? 'موجود' : 'Included') : (fa ? 'ندارد' : 'Not in file');
     });
-    _m4RestoreArchiveFull = !!(r.full || r.has_db);
+    _m4RestoreArchiveFull = !!r.full;
     if ($('m4-rs-full')) {
       $('m4-rs-full').disabled = !_m4RestoreArchiveFull;
       $('m4-rs-full').checked = _m4RestoreArchiveFull;

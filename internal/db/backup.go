@@ -72,6 +72,7 @@ func PruneSnapshotForSections(snapPath string, secs map[string]bool) error {
 	}
 	if !secs["tunnels"] {
 		_, _ = tmp.Exec(`DELETE FROM tunnels`)
+		_, _ = tmp.Exec(`DELETE FROM tunnel_traffic`)
 		_, _ = tmp.Exec(`DELETE FROM port_profiles`)
 		_, _ = tmp.Exec(`DELETE FROM benchmark_runs`)
 	}
@@ -268,6 +269,7 @@ func (s *Store) SelectiveRestore(srcDBPath string, srcKey []byte, secs map[strin
 		if err := copyTable(tx, "tunnels", false); err != nil {
 			return nil, fmt.Errorf("restore tunnels: %w", err)
 		}
+		_ = copyTable(tx, "tunnel_traffic", false)
 		if err := copyTable(tx, "port_profiles", false); err != nil {
 			return nil, fmt.Errorf("restore port_profiles: %w", err)
 		}

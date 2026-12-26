@@ -141,9 +141,10 @@ type tgRuntime struct {
 	connected      bool
 	botUsername    string
 	viaOutbound    bool
-	lastError      string
-	lastBackupAt   int64
-	lastDigestDate string
+	lastError           string
+	lastBackupAt        int64
+	lastBackupAttemptAt int64
+	lastDigestDate      string
 	reloadCh       chan struct{}
 	wizards        map[int64]*tgWizard
 	lastMenuMsgID  map[int64]int64
@@ -588,6 +589,10 @@ func (h *Handler) tgSendDocument(token string, chatID int64, filename string, da
 
 // buildBackupZipBytes creates the exact same full encrypted backup ZIP as /api/backup/db.
 func (h *Handler) buildBackupZipBytes() ([]byte, string, error) {
+	return h.buildBackupZipBytesOpts(false)
+}
+
+func (h *Handler) buildBackupZipBytesOpts(compact bool) ([]byte, string, error) {
 	tmpDir, err := os.MkdirTemp("", "mcontrol-tgbak-*")
 	if err != nil {
 		return nil, "", err
@@ -622,13 +627,17 @@ func (h *Handler) buildBackupZipBytes() ([]byte, string, error) {
 			hasPanelSSL = true
 		}
 	}
-	for _, sbEnt := range h.collectStorageBoxZipEntries(20 << 20) {
-		entries = append(entries, struct{ name string; data []byte }{sbEnt.name, sbEnt.data})
-		sbCnt++
-	}
-	tBlobs, tCnt := h.collectSaaSTenantZipEntries(16 << 20)
-	for _, tb := range tBlobs {
-		entries = append(entries, struct{ name string; data []byte }{tb.name, tb.data})
+	var tBlobs []backupZipBlob
+	tCnt := 0
+	if !compact {
+		for _, sbEnt := range h.collectStorageBoxZipEntries(20 << 20) {
+			entries = append(entries, struct{ name string; data []byte }{sbEnt.name, sbEnt.data})
+			sbCnt++
+		}
+		tBlobs, tCnt = h.collectSaaSTenantZipEntries(16 << 20)
+		for _, tb := range tBlobs {
+			entries = append(entries, struct{ name string; data []byte }{tb.name, tb.data})
+		}
 	}
 	secsList := []string{"servers", "tunnels", "monitors", "settings"}
 	if hasPanelSSL || sbCnt > 0 {
@@ -682,12 +691,25 @@ func (h *Handler) sendTelegramBackup(chatID int64, reason string) error {
 	if chatID == 0 {
 		return fmt.Errorf("no admin or backup chat ID configured")
 	}
-	data, fname, err := h.buildBackupZipBytes()
+	data, fname, err := h.buildBackupZipBytesOpts(false)
 	if err != nil {
 		return err
 	}
 	if data, fname, err = h.protectBackup(data, fname); err != nil {
 		return err
+	}
+	compactFallback := false
+	// Telegram Bot API hard upload ceiling is 50 MB; gracefully drop Storage Box/SaaS if archive exceeds 48 MB.
+	if len(data) > 48<<20 {
+		if cData, cName, cErr := h.buildBackupZipBytesOpts(true); cErr == nil {
+			if cProt, cProtName, pErr := h.protectBackup(cData, cName); pErr == nil {
+				data, fname = cProt, cProtName
+				compactFallback = true
+			}
+		}
+	}
+	if len(data) > 49<<20 {
+		return fmt.Errorf("backup archive (%.1f MB) exceeds Telegram 50 MB upload limit", float64(len(data))/(1<<20))
 	}
 	srvs, _ := h.store.ListServers()
 	tuns, _ := h.store.ListTunnels()
@@ -700,6 +722,9 @@ func (h *Handler) sendTelegramBackup(chatID int64, reason string) error {
 		"📦 <b>%s Backup</b> (%s)\n• Version: <code>v%s</code>\n• Servers: <b>%d</b> | Tunnels: <b>%d</b>\n• Size: <code>%.1f KB</code>\n• Time: <code>%s</code>",
 		tgEsc(panelName), tgEsc(reason), version.Current, len(srvs), len(tuns), float64(len(data))/1024.0, time.Now().Format("2006-01-02 15:04:05"),
 	)
+	if compactFallback {
+		caption += "\nℹ️ Storage Box / SaaS omitted to stay under Telegram's 50 MB file limit."
+	}
 	if !strings.HasSuffix(fname, ".mcbak") {
 		caption += "\n⚠️ Not encrypted: set a backup passphrase in Settings."
 	}
@@ -937,7 +962,8 @@ func (h *Handler) handleTGUpdate(token string, upd map[string]any, admins map[in
 	if doc, ok := msg["document"].(map[string]any); ok {
 		fname, _ := doc["file_name"].(string)
 		fileID, _ := doc["file_id"].(string)
-		if strings.HasSuffix(strings.ToLower(fname), ".zip") && fileID != "" {
+		lowFn := strings.ToLower(fname)
+		if (strings.HasSuffix(lowFn, ".zip") || strings.HasSuffix(lowFn, ".mcbak")) && fileID != "" {
 			if !cfg.canBackup() {
 				_ = h.tgSendMessage(token, chatID, tgT(cfg, "✕ بخش بکاپ و ریستور در تنظیمات ربات غیرفعال است.", "✕ Backup & Restore is disabled in bot settings."), h.mainMenuKB(cfg))
 				return
@@ -1163,6 +1189,7 @@ func tgFmtBeta(b updater.BetaStatus) string {
 }
 
 func (h *Handler) handleTGBackupUpload(token string, chatID int64, fileID, fname string) {
+	cfg := h.loadTelegramCfg()
 	info, _, err := h.tgAPIJSON(token, "getFile", map[string]any{"file_id": fileID}, 15*time.Second)
 	if err != nil {
 		_ = h.tgSendMessage(token, chatID, "✕ Could not fetch file info: "+tgEsc(err.Error()), nil)
@@ -1177,33 +1204,70 @@ func (h *Handler) handleTGBackupUpload(token string, chatID int64, fileID, fname
 	raw, _, err := h.tgHTTPDo(func() (*http.Request, error) {
 		return http.NewRequest("GET", dlURL, nil)
 	}, 45*time.Second)
-	if err != nil || !bytes.HasPrefix(raw, []byte("PK")) {
-		_ = h.tgSendMessage(token, chatID, "✕ Invalid ZIP backup file.", nil)
+	if err != nil {
+		_ = h.tgSendMessage(token, chatID, "✕ Download failed: "+tgEsc(err.Error()), nil)
 		return
 	}
-	// Quick validate archive contents
+	wasEncrypted := false
+	if bytes.HasPrefix(raw, []byte(backupMagic)) {
+		wasEncrypted = true
+		plain, derr := openBackup(raw, h.backupPassphrase())
+		if derr != nil {
+			_ = h.tgSendMessage(token, chatID, tgT(cfg,
+				"✕ این فایل بکاپ رمزنگاری شده (.mcbak) است و رمز آن با رمز بکاپ فعلی پنل مطابقت ندارد. ابتدا رمز بکاپ را در تنظیمات پنل ست کنید یا از طریق پنل وب ریستور کنید.",
+				"✕ This backup is encrypted (.mcbak) and does not match the panel's stored backup passphrase. Set the matching passphrase in Panel Settings or restore via the Web UI."), nil)
+			return
+		}
+		raw = plain
+	}
+	if !bytes.HasPrefix(raw, []byte("PK")) {
+		_ = h.tgSendMessage(token, chatID, "✕ Invalid ZIP / .mcbak backup file.", nil)
+		return
+	}
+	// Quick validate archive contents & checksums
 	zr, err := zip.NewReader(bytes.NewReader(raw), int64(len(raw)))
 	if err != nil {
 		_ = h.tgSendMessage(token, chatID, "✕ Corrupt ZIP archive.", nil)
 		return
 	}
-	hasDB, hasKey := false, false
+	var meta backupMeta
+	hasMeta := false
+	var dbData, keyData []byte
 	for _, f := range zr.File {
-		if f.Name == "mcontrol.db" {
-			hasDB = true
-		}
-		if f.Name == ".secret.key" {
-			hasKey = true
+		switch f.Name {
+		case "backup-meta.json":
+			if mb, merr := readZipEntry(f, 128<<10); merr == nil && json.Unmarshal(mb, &meta) == nil {
+				hasMeta = true
+			}
+		case "mcontrol.db":
+			dbData, _ = readZipEntry(f, 128<<20)
+		case ".secret.key":
+			keyData, _ = readZipEntry(f, 4096)
 		}
 	}
-	if !hasDB || !hasKey {
-		_ = h.tgSendMessage(token, chatID, "✕ This ZIP does not contain both <code>mcontrol.db</code> and <code>.secret.key</code>.", nil)
+	if len(dbData) < 16 || !bytes.HasPrefix(dbData, []byte("SQLite format 3\x00")) || len(keyData) < 32 {
+		_ = h.tgSendMessage(token, chatID, "✕ This backup does not contain both valid <code>mcontrol.db</code> and <code>.secret.key</code>.", nil)
+		return
+	}
+	if hasMeta && !meta.Full {
+		_ = h.tgSendMessage(token, chatID, tgT(cfg,
+			"✕ این فایل یک بکاپ انتخابی (Partial) است و برای جلوگیری از پاک شدن اطلاعات، از طریق ربات ریستور نمی‌شود. لطفاً از بخش ریستور پنل وب استفاده کنید.",
+			"✕ This is a partial backup archive. To prevent data loss, restore partial backups via the Web Panel."), nil)
+		return
+	}
+	if meta.SHA256DB != "" && sha256HexBytes(dbData) != meta.SHA256DB {
+		_ = h.tgSendMessage(token, chatID, "✕ Backup database checksum mismatch (corrupted file).", nil)
+		return
+	}
+	if meta.SHA256Key != "" && sha256HexBytes(keyData) != meta.SHA256Key {
+		_ = h.tgSendMessage(token, chatID, "✕ Backup key checksum mismatch (corrupted file).", nil)
 		return
 	}
 	tmp, err := os.CreateTemp("", "mc-tg-restore-*.zip")
 	if err != nil {
 		return
 	}
+	_ = os.Chmod(tmp.Name(), 0600)
 	_, _ = tmp.Write(raw)
 	_ = tmp.Close()
 
@@ -1214,7 +1278,11 @@ func (h *Handler) handleTGBackupUpload(token string, chatID int64, fileID, fname
 	h.tg().pendingRestore[chatID] = tmp.Name()
 	h.tg().mu.Unlock()
 
-	_ = h.tgSendMessage(token, chatID, fmt.Sprintf("<b>Valid MControl Backup Detected</b> (<code>%s</code>, %.1f KB)\n\nConfirm to restore this database & encryption key and restart the panel:", tgEsc(fname), float64(len(raw))/1024.0), [][]map[string]string{
+	encBadge := ""
+	if wasEncrypted {
+		encBadge = " · 🔐 Decrypted"
+	}
+	_ = h.tgSendMessage(token, chatID, fmt.Sprintf("<b>Valid MControl Backup Detected</b> (<code>%s</code>, %.1f KB%s)\n\nConfirm to restore this database & encryption key and restart the panel:", tgEsc(fname), float64(len(raw))/1024.0, encBadge), [][]map[string]string{
 		{
 			{"text": "! Confirm Restore & Restart", "callback_data": "mc:restore:confirm"},
 			{"text": "× Cancel", "callback_data": "mc:menu"},
@@ -1227,44 +1295,77 @@ func (h *Handler) applyRestoreZipFromPath(zipPath string) error {
 	if err != nil {
 		return err
 	}
+	if bytes.HasPrefix(data, []byte(backupMagic)) {
+		plain, derr := openBackup(data, h.backupPassphrase())
+		if derr != nil {
+			return derr
+		}
+		data = plain
+	}
 	zr, err := zip.NewReader(bytes.NewReader(data), int64(len(data)))
 	if err != nil {
 		return err
 	}
+	var meta backupMeta
+	hasMeta := false
 	var dbData, keyData, certData, tlsKeyData []byte
 	var sbBlobs, saasBlobs []backupZipBlob
+	var totalUnpacked int64
+	const maxRestoreUnpacked = 256 << 20
 	for _, f := range zr.File {
 		switch {
+		case f.Name == "backup-meta.json":
+			if mb, merr := readZipEntry(f, 128<<10); merr == nil && json.Unmarshal(mb, &meta) == nil {
+				hasMeta = true
+			}
 		case f.Name == "mcontrol.db":
 			dbData, err = readZipEntry(f, 128<<20)
+			totalUnpacked += int64(len(dbData))
 		case f.Name == ".secret.key":
 			keyData, err = readZipEntry(f, 4096)
+			totalUnpacked += int64(len(keyData))
 		case f.Name == "tls.crt":
 			certData, err = readZipEntry(f, 256<<10)
+			totalUnpacked += int64(len(certData))
 		case f.Name == "tls.key":
 			tlsKeyData, err = readZipEntry(f, 256<<10)
+			totalUnpacked += int64(len(tlsKeyData))
 		case strings.HasPrefix(f.Name, "storage-box/") && !strings.HasSuffix(f.Name, "/"):
 			var b []byte
 			b, err = readZipEntry(f, 50<<20)
 			if err == nil {
+				totalUnpacked += int64(len(b))
 				sbBlobs = append(sbBlobs, backupZipBlob{name: f.Name, data: b})
 			}
 		case strings.HasPrefix(f.Name, "saas/") && !strings.HasSuffix(f.Name, "/"):
 			var b []byte
 			b, err = readZipEntry(f, 64<<20)
 			if err == nil {
+				totalUnpacked += int64(len(b))
 				saasBlobs = append(saasBlobs, backupZipBlob{name: f.Name, data: b})
 			}
 		}
 		if err != nil {
 			return err
 		}
+		if totalUnpacked > maxRestoreUnpacked {
+			return fmt.Errorf("backup archive exceeds 256 MB unpacked limit")
+		}
+	}
+	if hasMeta && !meta.Full {
+		return fmt.Errorf("cannot full-restore a partial backup archive")
 	}
 	if len(dbData) < 16 || !bytes.HasPrefix(dbData, []byte("SQLite format 3\x00")) {
 		return fmt.Errorf("invalid SQLite DB in backup")
 	}
 	if len(keyData) < 32 {
 		return fmt.Errorf("invalid .secret.key in backup")
+	}
+	if meta.SHA256DB != "" && sha256HexBytes(dbData) != meta.SHA256DB {
+		return fmt.Errorf("backup mcontrol.db checksum mismatch")
+	}
+	if meta.SHA256Key != "" && sha256HexBytes(keyData) != meta.SHA256Key {
+		return fmt.Errorf("backup .secret.key checksum mismatch")
 	}
 	dbPath := h.store.DBPath()
 	tmpDB := dbPath + ".restore.tmp"
@@ -1276,6 +1377,11 @@ func (h *Handler) applyRestoreZipFromPath(zipPath string) error {
 		_ = os.Remove(tmpDB)
 		return fmt.Errorf("backup DB integrity check failed: %w", qerr)
 	}
+	if sum.Users == 0 {
+		_ = os.Remove(tmpDB)
+		return fmt.Errorf("backup DB contains 0 admin users; refusing restore")
+	}
+	h.Stop()
 	if len(certData) > 0 && len(tlsKeyData) > 0 {
 		if _, kerr := tls.X509KeyPair(certData, tlsKeyData); kerr == nil {
 			_ = os.WriteFile(filepath.Join(h.store.DataDir(), "tls.crt"), certData, 0600)
@@ -1293,7 +1399,11 @@ func (h *Handler) applyRestoreZipFromPath(zipPath string) error {
 	if sum.PanelPort != "" {
 		reconcileRestoredMasterHost(sum.PanelPort)
 	}
-	return h.store.ReplaceFiles(tmpDB, keyData)
+	if err := h.store.ReplaceFiles(tmpDB, keyData); err != nil {
+		_ = os.Remove(tmpDB)
+		return err
+	}
+	return nil
 }
 
 func (h *Handler) canSendAlert(key string) bool {
@@ -1453,10 +1563,14 @@ func (h *Handler) StartTelegramBot() {
 			if cfg.AutoBackupHours > 0 {
 				h.tg().mu.Lock()
 				lastB := h.tg().lastBackupAt
+				lastTry := h.tg().lastBackupAttemptAt
 				h.tg().mu.Unlock()
-				if time.Since(time.Unix(lastB, 0)) >= time.Duration(cfg.AutoBackupHours)*time.Hour {
+				if time.Since(time.Unix(lastB, 0)) >= time.Duration(cfg.AutoBackupHours)*time.Hour && time.Since(time.Unix(lastTry, 0)) >= 15*time.Minute {
+					h.tg().mu.Lock()
+					h.tg().lastBackupAttemptAt = time.Now().Unix()
+					h.tg().mu.Unlock()
 					if err := h.sendTelegramBackup(0, fmt.Sprintf("Auto %dh", cfg.AutoBackupHours)); err != nil {
-						log.Printf("[telegram] auto-backup failed: %v", err)
+						log.Printf("[telegram] auto-backup failed (will retry in 15m): %v", err)
 					}
 				}
 			}

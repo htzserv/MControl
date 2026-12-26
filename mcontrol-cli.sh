@@ -617,10 +617,31 @@ while true; do
             echo -e "\n  ${Y}● HTTPS certificates removed. Switched to HTTP.${NC}"
             mc_pause ;;
         10)
-            out="/root/mcontrol-backup-$(date +%Y%m%d-%H%M%S).tar.gz"
+            out="/root/mcontrol-backup-$(date +%Y%m%d-%H%M%S).zip"
             if [[ -d "$DATA_DIR" ]]; then
-                tar -czf "$out" -C "$(dirname "$DATA_DIR")" "$(basename "$DATA_DIR")"
-                echo -e "\n  ${G}✓ Backup created: ${W}${out}${NC}"
+                if [[ -x "$BIN" ]] && saved=$("$BIN" -data "$DATA_DIR" -cli-backup "$out" 2>/dev/null) && [[ -n "$saved" && -s "$saved" ]]; then
+                    echo -e "\n  ${G}✓ WAL-safe panel-restorable backup created: ${W}${saved}${NC}"
+                else
+                    out_tgz="/root/mcontrol-backup-$(date +%Y%m%d-%H%M%S).tar.gz"
+                    if command -v python3 >/dev/null 2>&1 && [[ -f "$DB_FILE" ]]; then
+                        tmp_bak=$(mktemp -d)
+                        python3 - "$DB_FILE" "$tmp_bak/mcontrol.db" <<'PY' 2>/dev/null || cp -f "$DB_FILE" "$tmp_bak/mcontrol.db"
+import sqlite3, sys
+src = sqlite3.connect(sys.argv[1])
+dst = sqlite3.connect(sys.argv[2])
+src.backup(dst)
+dst.close(); src.close()
+PY
+                        for f in .secret.key tls.crt tls.key; do
+                            [[ -f "$DATA_DIR/$f" ]] && cp -f "$DATA_DIR/$f" "$tmp_bak/$f"
+                        done
+                        tar -czf "$out_tgz" -C "$tmp_bak" .
+                        rm -rf "$tmp_bak"
+                    else
+                        tar -czf "$out_tgz" --exclude='cache/bundle' --exclude='setup.token' --exclude='.update_pending' -C "$(dirname "$DATA_DIR")" "$(basename "$DATA_DIR")"
+                    fi
+                    echo -e "\n  ${G}✓ Backup created: ${W}${out_tgz}${NC}"
+                fi
             else
                 echo -e "\n  ${R}✖ ${DATA_DIR} not found.${NC}"
             fi

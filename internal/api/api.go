@@ -1328,6 +1328,8 @@ func (h *Handler) Register(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/local/clean-cache", h.auth(h.handleLocalCleanCache))
 	mux.HandleFunc("POST /api/local/restart", h.auth(h.handleLocalRestart))
 	mux.HandleFunc("GET /api/backup/db", h.auth(h.handleBackupDB))
+	mux.HandleFunc("POST /api/backup/dl-ticket", h.auth(h.handleBackupDLTicket))
+	mux.HandleFunc("GET /api/backup/download", h.handleBackupDownloadGet)
 	mux.HandleFunc("GET /api/backup/passphrase", h.auth(h.handleBackupPassphrase))
 	mux.HandleFunc("POST /api/backup/passphrase", h.auth(h.handleBackupPassphrase))
 	mux.HandleFunc("POST /api/backup/restore", h.auth(h.handleRestoreDB))
@@ -2669,32 +2671,43 @@ func (h *Handler) handleUpdateStatus(w http.ResponseWriter, r *http.Request) {
 
 func (h *Handler) handleUpdateRemote(w http.ResponseWriter, r *http.Request) {
 	var req struct {
-		Source string `json:"source"` // "github" or "mirror"
+		Source string `json:"source"` // "github", "mirror", "beta", "beta_mirror"
 	}
 	_ = json.NewDecoder(http.MaxBytesReader(w, r.Body, 4096)).Decode(&req)
+	req.Source = strings.TrimSpace(strings.ToLower(req.Source))
 	if req.Source != "mirror" && req.Source != "beta" && req.Source != "beta_mirror" {
 		req.Source = "github"
 	}
 	st := h.store.GetSettings()
-	if req.Source == "github" && st.BetaBuilds {
-		chk := updater.CheckAll(st.PanelGitHubURL, st.PanelMirrorURL, h.githubSocksProxy(), true, st.InstalledBetaBuild)
-		if !chk.GitHub.Available && chk.Beta.Available {
-			req.Source = "beta"
-		}
-	}
 	log.Printf("remote update requested from %s by %s", req.Source, r.Header.Get("X-MC-User"))
-	h.maybeSendPreUpdateBackup(req.Source)
+
+	// Run optional Telegram pre-update backup IN PARALLEL with the download so HTTP responds immediately
+	// and pre-update backup adds zero extra latency to panel updates.
+	bakDone := make(chan struct{})
+	go func(src string) {
+		defer close(bakDone)
+		h.maybeSendPreUpdateBackup(src)
+	}(req.Source)
+
 	err := updater.StartRemoteUpdate(req.Source, st.PanelGitHubURL, st.PanelMirrorURL, h.githubSocksProxy(), st.AllowUnverified, func(build int) {
 		_ = h.store.SetInstalledBetaBuild(build)
+		if build > 0 {
+			_ = h.store.SetSetting("beta_builds", "1")
+		}
 	}, func() {
-		time.Sleep(1500 * time.Millisecond)
+		select {
+		case <-bakDone:
+		case <-time.After(8 * time.Second):
+			log.Printf("[telegram] pre-update backup still running after 8s; proceeding with panel restart")
+		}
+		time.Sleep(1000 * time.Millisecond)
 		h.requestShutdown()
 	})
 	if err != nil {
 		fail(w, http.StatusConflict, err.Error())
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "started": true})
+	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "started": true, "source": req.Source})
 }
 
 func (h *Handler) handleUpdateUpload(w http.ResponseWriter, r *http.Request) {
@@ -2726,8 +2739,17 @@ func (h *Handler) handleUpdateUpload(w http.ResponseWriter, r *http.Request) {
 	tmpFile.Close()
 
 	log.Printf("manual ZIP update uploaded by %s", r.Header.Get("X-MC-User"))
+	bakDone := make(chan struct{})
+	go func() {
+		defer close(bakDone)
+		h.maybeSendPreUpdateBackup("manual-zip")
+	}()
 	err = updater.StartZipUpdate(tmpPath, func() {
-		time.Sleep(1500 * time.Millisecond)
+		select {
+		case <-bakDone:
+		case <-time.After(8 * time.Second):
+		}
+		time.Sleep(1000 * time.Millisecond)
 		h.requestShutdown()
 	})
 	if err != nil {
@@ -3043,8 +3065,128 @@ fi`, p)
 	_, _ = runBashWithTimeout(20*time.Second, cmd)
 }
 
-func (h *Handler) handleBackupDB(w http.ResponseWriter, r *http.Request) {
-	secs, secList, isFull := parseBackupSections(r.URL.Query().Get("sections"))
+type backupDLTicketEntry struct {
+	handler  *Handler
+	sections string
+	expires  time.Time
+}
+
+var (
+	backupDLTicketMu sync.Mutex
+	backupDLTickets  = map[string]backupDLTicketEntry{}
+)
+
+// HasBackupDLTicket reports whether tok is a valid, unexpired backup download ticket owned by h.
+func (h *Handler) HasBackupDLTicket(tok string) bool {
+	tok = strings.TrimSpace(tok)
+	if h == nil || tok == "" {
+		return false
+	}
+	now := time.Now()
+	backupDLTicketMu.Lock()
+	ent, ok := backupDLTickets[tok]
+	backupDLTicketMu.Unlock()
+	return ok && ent.handler == h && !now.After(ent.expires)
+}
+
+func (h *Handler) handleBackupDLTicket(w http.ResponseWriter, r *http.Request) {
+	if isRestrictedRole(r.Header.Get("X-MC-User")) {
+		fail(w, http.StatusForbidden, "admin privileges required")
+		return
+	}
+	var req struct {
+		Sections string `json:"sections"`
+	}
+	_ = json.NewDecoder(http.MaxBytesReader(w, r.Body, 4096)).Decode(&req)
+	var b [24]byte
+	if _, err := rand.Read(b[:]); err != nil {
+		fail(w, http.StatusInternalServerError, "failed to create download ticket")
+		return
+	}
+	tok := hex.EncodeToString(b[:])
+	now := time.Now()
+	backupDLTicketMu.Lock()
+	for k, v := range backupDLTickets {
+		if now.After(v.expires) {
+			delete(backupDLTickets, k)
+		}
+	}
+	backupDLTickets[tok] = backupDLTicketEntry{
+		handler:  h,
+		sections: strings.TrimSpace(req.Sections),
+		expires:  now.Add(60 * time.Second),
+	}
+	backupDLTicketMu.Unlock()
+	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "ticket": tok, "expires_in": 60})
+}
+
+func (h *Handler) handleBackupDownloadGet(w http.ResponseWriter, r *http.Request) {
+	if h.lic != nil {
+		if locked, _ := h.lic.IsLocked(); locked {
+			fail(w, http.StatusLocked, "panel license is locked")
+			return
+		}
+	}
+	tok := strings.TrimSpace(r.URL.Query().Get("ticket"))
+	if tok == "" {
+		fail(w, http.StatusUnauthorized, "missing download ticket")
+		return
+	}
+	now := time.Now()
+	backupDLTicketMu.Lock()
+	ent, ok := backupDLTickets[tok]
+	if ok && ent.handler == h {
+		delete(backupDLTickets, tok)
+	}
+	backupDLTicketMu.Unlock()
+	if !ok || ent.handler != h || now.After(ent.expires) {
+		fail(w, http.StatusUnauthorized, "invalid or expired download ticket")
+		return
+	}
+	payload, fname, code, err := h.buildBackupArchive(ent.sections)
+	if err != nil {
+		fail(w, code, err.Error())
+		return
+	}
+	ctype := "application/zip"
+	if strings.HasSuffix(fname, ".mcbak") {
+		ctype = "application/octet-stream"
+	}
+	w.Header().Set("Content-Type", ctype)
+	w.Header().Set("Content-Disposition", "attachment; filename=\""+fname+"\"")
+	w.Header().Set("Cache-Control", "no-store")
+	_, _ = w.Write(payload)
+}
+
+// WriteCLIBackup writes a WAL-safe, panel-restorable full backup archive to outPath (adjusting suffix to .mcbak if encrypted).
+func (h *Handler) WriteCLIBackup(outPath string) (string, error) {
+	payload, fname, _, err := h.buildBackupArchive("full")
+	if err != nil {
+		return "", err
+	}
+	dest := strings.TrimSpace(outPath)
+	if dest == "" {
+		dest = fmt.Sprintf("/root/mcontrol-backup-%s.zip", time.Now().Format("20060102-150405"))
+	}
+	if strings.HasSuffix(fname, ".mcbak") && !strings.HasSuffix(strings.ToLower(dest), ".mcbak") {
+		dest = strings.TrimSuffix(dest, ".zip") + ".mcbak"
+	}
+	if err := os.MkdirAll(filepath.Dir(dest), 0700); err != nil {
+		return "", err
+	}
+	tmp := dest + ".tmp"
+	if err := os.WriteFile(tmp, payload, 0600); err != nil {
+		return "", err
+	}
+	if err := os.Rename(tmp, dest); err != nil {
+		_ = os.Remove(tmp)
+		return "", err
+	}
+	return dest, nil
+}
+
+func (h *Handler) buildBackupArchive(sectionsRaw string) ([]byte, string, int, error) {
+	secs, secList, isFull := parseBackupSections(sectionsRaw)
 	needDB := isFull || secs["servers"] || secs["tunnels"] || secs["monitors"] || secs["settings"]
 
 	type zipEntry struct {
@@ -3058,20 +3200,17 @@ func (h *Handler) handleBackupDB(w http.ResponseWriter, r *http.Request) {
 	if needDB {
 		tmpDir, err := os.MkdirTemp("", "mcontrol-bak-*")
 		if err != nil {
-			fail(w, http.StatusInternalServerError, err.Error())
-			return
+			return nil, "", http.StatusInternalServerError, err
 		}
 		defer os.RemoveAll(tmpDir)
 
 		snap := filepath.Join(tmpDir, "mcontrol.db")
 		if err := h.store.Snapshot(snap); err != nil {
-			fail(w, http.StatusInternalServerError, "snapshot failed: "+err.Error())
-			return
+			return nil, "", http.StatusInternalServerError, fmt.Errorf("snapshot failed: %w", err)
 		}
 		if !isFull {
 			if err := db.PruneSnapshotForSections(snap, secs); err != nil {
-				fail(w, http.StatusInternalServerError, "selective backup failed: "+err.Error())
-				return
+				return nil, "", http.StatusInternalServerError, fmt.Errorf("selective backup failed: %w", err)
 			}
 		}
 		if sum, serr := db.InspectSQLiteBackup(snap); serr == nil {
@@ -3079,13 +3218,11 @@ func (h *Handler) handleBackupDB(w http.ResponseWriter, r *http.Request) {
 		}
 		dbBytes, err := os.ReadFile(snap)
 		if err != nil {
-			fail(w, http.StatusInternalServerError, err.Error())
-			return
+			return nil, "", http.StatusInternalServerError, err
 		}
 		keyBytes, err := os.ReadFile(h.store.KeyPath())
 		if err != nil {
-			fail(w, http.StatusInternalServerError, err.Error())
-			return
+			return nil, "", http.StatusInternalServerError, err
 		}
 		shaDB = sha256HexBytes(dbBytes)
 		shaKey = sha256HexBytes(keyBytes)
@@ -3106,8 +3243,7 @@ func (h *Handler) handleBackupDB(w http.ResponseWriter, r *http.Request) {
 			sbFileCnt++
 		}
 		if !needDB && !secs["tenants"] && !hasPanelSSL && sbFileCnt == 0 {
-			fail(w, http.StatusBadRequest, "no SSL certificate (tls.crt / tls.key) or Storage Box certificates found on this panel")
-			return
+			return nil, "", http.StatusBadRequest, fmt.Errorf("no SSL certificate (tls.crt / tls.key) or Storage Box certificates found on this panel")
 		}
 	}
 
@@ -3119,8 +3255,7 @@ func (h *Handler) handleBackupDB(w http.ResponseWriter, r *http.Request) {
 			entries = append(entries, zipEntry{tb.name, tb.data})
 		}
 		if !needDB && !secs["ssl"] && len(tBlobs) == 0 {
-			fail(w, http.StatusBadRequest, "no SaaS tenant data found on this panel")
-			return
+			return nil, "", http.StatusBadRequest, fmt.Errorf("no SaaS tenant data found on this panel")
 		}
 	}
 
@@ -3143,25 +3278,31 @@ func (h *Handler) handleBackupDB(w http.ResponseWriter, r *http.Request) {
 	for _, f := range entries {
 		fw, err := zw.Create(f.name)
 		if err != nil {
-			fail(w, http.StatusInternalServerError, err.Error())
-			return
+			return nil, "", http.StatusInternalServerError, err
 		}
 		if _, err := fw.Write(f.data); err != nil {
-			fail(w, http.StatusInternalServerError, err.Error())
-			return
+			return nil, "", http.StatusInternalServerError, err
 		}
 	}
 	if err := zw.Close(); err != nil {
-		fail(w, http.StatusInternalServerError, err.Error())
-		return
+		return nil, "", http.StatusInternalServerError, err
 	}
-	fname := "mcontrol-full-clone-backup.zip"
+	dt := time.Now().Format("20060102-150405")
+	fname := "mcontrol-full-clone-backup-" + dt + ".zip"
 	if !isFull {
-		fname = "mcontrol-partial-backup.zip"
+		fname = "mcontrol-partial-backup-" + dt + ".zip"
 	}
 	payload, fname, err := h.protectBackup(buf.Bytes(), fname)
 	if err != nil {
-		fail(w, http.StatusInternalServerError, err.Error())
+		return nil, "", http.StatusInternalServerError, err
+	}
+	return payload, fname, http.StatusOK, nil
+}
+
+func (h *Handler) handleBackupDB(w http.ResponseWriter, r *http.Request) {
+	payload, fname, code, err := h.buildBackupArchive(r.URL.Query().Get("sections"))
+	if err != nil {
+		fail(w, code, err.Error())
 		return
 	}
 	ctype := "application/zip"
@@ -3170,6 +3311,7 @@ func (h *Handler) handleBackupDB(w http.ResponseWriter, r *http.Request) {
 	}
 	w.Header().Set("Content-Type", ctype)
 	w.Header().Set("Content-Disposition", "attachment; filename=\""+fname+"\"")
+	w.Header().Set("Cache-Control", "no-store")
 	_, _ = w.Write(payload)
 }
 
@@ -3320,7 +3462,7 @@ func (h *Handler) handleInspectBackup(w http.ResponseWriter, r *http.Request) {
 	sections := meta.Sections
 	isFull := meta.Full
 	if !hasMeta || len(sections) == 0 {
-		isFull = hasDB
+		isFull = hasDB && (summary == nil || summary.Users > 0)
 		sections = []string{}
 		if hasDB {
 			sections = append(sections, "servers", "tunnels", "monitors", "settings")
@@ -3354,7 +3496,7 @@ func (h *Handler) handleInspectBackup(w http.ResponseWriter, r *http.Request) {
 	}
 	writeJSON(w, http.StatusOK, map[string]any{
 		"ok":                true,
-		"full":              isFull || (hasDB && hasKey),
+		"full":              isFull,
 		"has_db":            hasDB,
 		"has_key":           hasKey,
 		"has_ssl":           hasSSL,
@@ -3414,6 +3556,7 @@ func (h *Handler) executeBackupRestore(w http.ResponseWriter, r *http.Request, f
 	}
 
 	var meta backupMeta
+	hasMeta := false
 	var dbData, keyData, certData, tlsKeyData []byte
 	var sbBlobs, saasBlobs []backupZipBlob
 	legacy := false
@@ -3423,35 +3566,47 @@ func (h *Handler) executeBackupRestore(w http.ResponseWriter, r *http.Request, f
 			fail(w, http.StatusBadRequest, "invalid backup archive")
 			return
 		}
+		var totalUnpacked int64
+		const maxRestoreUnpacked = 256 << 20
 		for _, f := range zr.File {
 			switch {
 			case f.Name == "backup-meta.json":
-				if mb, merr := readZipEntry(f, 128<<10); merr == nil {
-					_ = json.Unmarshal(mb, &meta)
+				if mb, merr := readZipEntry(f, 128<<10); merr == nil && json.Unmarshal(mb, &meta) == nil {
+					hasMeta = true
 				}
 			case f.Name == "mcontrol.db":
 				dbData, err = readZipEntry(f, 128<<20)
+				totalUnpacked += int64(len(dbData))
 			case f.Name == ".secret.key":
 				keyData, err = readZipEntry(f, 4096)
+				totalUnpacked += int64(len(keyData))
 			case f.Name == "tls.crt":
 				certData, err = readZipEntry(f, 256<<10)
+				totalUnpacked += int64(len(certData))
 			case f.Name == "tls.key":
 				tlsKeyData, err = readZipEntry(f, 256<<10)
+				totalUnpacked += int64(len(tlsKeyData))
 			case strings.HasPrefix(f.Name, "storage-box/") && !strings.HasSuffix(f.Name, "/"):
 				var b []byte
 				b, err = readZipEntry(f, 50<<20)
 				if err == nil {
+					totalUnpacked += int64(len(b))
 					sbBlobs = append(sbBlobs, backupZipBlob{name: f.Name, data: b})
 				}
 			case strings.HasPrefix(f.Name, "saas/") && !strings.HasSuffix(f.Name, "/"):
 				var b []byte
 				b, err = readZipEntry(f, 64<<20)
 				if err == nil {
+					totalUnpacked += int64(len(b))
 					saasBlobs = append(saasBlobs, backupZipBlob{name: f.Name, data: b})
 				}
 			}
 			if err != nil {
 				fail(w, http.StatusBadRequest, "corrupt backup archive: "+err.Error())
+				return
+			}
+			if totalUnpacked > maxRestoreUnpacked {
+				fail(w, http.StatusRequestEntityTooLarge, "backup archive expands beyond 256MB limit")
 				return
 			}
 		}
@@ -3600,6 +3755,10 @@ func (h *Handler) executeBackupRestore(w http.ResponseWriter, r *http.Request, f
 	}
 
 	// Full 1:1 Server Clone Restore path
+	if hasMeta && !meta.Full {
+		fail(w, http.StatusBadRequest, fmt.Sprintf("this archive is a partial backup (%s); select modular/selective restore instead of full clone restore", strings.Join(meta.Sections, ", ")))
+		return
+	}
 	if !legacy {
 		if dbData == nil {
 			fail(w, http.StatusBadRequest, "backup archive has no mcontrol.db")
@@ -3629,6 +3788,11 @@ func (h *Handler) executeBackupRestore(w http.ResponseWriter, r *http.Request, f
 		fail(w, http.StatusBadRequest, "backup database failed integrity check: "+qerr.Error())
 		return
 	}
+	if sum.Users == 0 {
+		_ = os.Remove(tmpPath)
+		fail(w, http.StatusBadRequest, "backup database contains 0 admin users; refusing full restore to prevent panel lockout")
+		return
+	}
 
 	if cur, err := os.ReadFile(dbPath); err == nil {
 		_ = os.WriteFile(dbPath+".bak", cur, 0600)
@@ -3641,7 +3805,15 @@ func (h *Handler) executeBackupRestore(w http.ResponseWriter, r *http.Request, f
 	if restoredPort == "" {
 		restoredPort = h.currentPort
 	}
-	restoredHTTPS := len(certData) > 0 && len(tlsKeyData) > 0
+	tlsValid := false
+	if len(certData) > 0 && len(tlsKeyData) > 0 {
+		if _, kerr := tls.X509KeyPair(certData, tlsKeyData); kerr == nil {
+			tlsValid = true
+		} else {
+			log.Printf("restore skipped invalid TLS keypair in backup: %v", kerr)
+		}
+	}
+	restoredHTTPS := tlsValid
 	if !restoredHTTPS {
 		_, e1 := os.Stat(filepath.Join(h.store.DataDir(), "tls.crt"))
 		_, e2 := os.Stat(filepath.Join(h.store.DataDir(), "tls.key"))
@@ -3673,13 +3845,11 @@ func (h *Handler) executeBackupRestore(w http.ResponseWriter, r *http.Request, f
 	})
 	go func() {
 		time.Sleep(600 * time.Millisecond)
-		if len(certData) > 0 && len(tlsKeyData) > 0 {
-			if _, kerr := tls.X509KeyPair(certData, tlsKeyData); kerr == nil {
-				_ = os.WriteFile(filepath.Join(h.store.DataDir(), "tls.crt"), certData, 0600)
-				_ = os.WriteFile(filepath.Join(h.store.DataDir(), "tls.key"), tlsKeyData, 0600)
-			} else {
-				log.Printf("restore skipped invalid TLS keypair in backup: %v", kerr)
-			}
+		// Stop background probes/monitors/tunnel checkers BEFORE closing & replacing SQLite files.
+		h.Stop()
+		if tlsValid {
+			_ = os.WriteFile(filepath.Join(h.store.DataDir(), "tls.crt"), certData, 0600)
+			_ = os.WriteFile(filepath.Join(h.store.DataDir(), "tls.key"), tlsKeyData, 0600)
 		}
 		if len(sbBlobs) > 0 {
 			_ = h.restoreStorageBoxZipEntries(sbBlobs, true)
@@ -3689,6 +3859,7 @@ func (h *Handler) executeBackupRestore(w http.ResponseWriter, r *http.Request, f
 		}
 		reconcileRestoredMasterHost(restoredPort)
 		if err := h.store.ReplaceFiles(tmpPath, keyData); err != nil {
+			_ = os.Remove(tmpPath)
 			log.Printf("restore failed: %v", err)
 		}
 		h.requestShutdown()

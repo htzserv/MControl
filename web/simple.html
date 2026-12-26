@@ -2441,12 +2441,19 @@ body.light .wa-err-box { color: #be123c; background: rgba(225, 29, 72, 0.1); }
         <div class="wa-card">
           <div style="font-weight:800; margin-bottom:6px;" data-i="bk_full_t">کلون کامل ۱:۱ سرور مستر</div>
           <div style="font-size:.76rem; color:var(--muted); margin-bottom:12px;" data-i="bk_full_d">شامل دیتابیس، کلید رمزنگاری، گواهی SSL و فایل‌های Storage Box.</div>
-          <button type="button" class="wa-btn pri" style="width:100%;" onclick="waDownloadBackup()"><span class="wa-vi" aria-hidden="true" style="width:15px;height:15px;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><polyline points="3.27 6.96 12 12.01 20.73 6.96"/><line x1="12" y1="22.08" x2="12" y2="12"/></svg></span><span data-i="dl_backup">دانلود فایل بکاپ کامل (.zip)</span></button>
+          <div style="display:flex; flex-direction:column; gap:8px;">
+            <button type="button" class="wa-btn pri" style="width:100%;" onclick="waDownloadBackup()"><span class="wa-vi" aria-hidden="true" style="width:15px;height:15px;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><polyline points="3.27 6.96 12 12.01 20.73 6.96"/><line x1="12" y1="22.08" x2="12" y2="12"/></svg></span><span data-i="dl_backup">دانلود فایل بکاپ کامل (.zip)</span></button>
+            <div class="wa-row" style="gap:8px;">
+              <button type="button" class="wa-btn sm" style="flex:1;" id="wbk-tg-btn" onclick="waSendBackupTelegram()">✈ <span id="wbk-tg-lbl">ارسال به تلگرام</span></button>
+              <button type="button" class="wa-btn sm" style="flex:1;" id="wbk-pass-btn" onclick="waSetBackupPassphrase()">🔐 <span id="wbk-pass-lbl">رمز بکاپ</span></button>
+            </div>
+          </div>
         </div>
         <div class="wa-card">
           <div style="font-weight:800; margin-bottom:6px;" data-i="rs_full_t">ریستور فایل بکاپ</div>
-          <div style="font-size:.76rem; color:var(--muted); margin-bottom:10px;" data-i="rs_full_d">فایل ZIP بکاپ را انتخاب کنید تا پنل بازیابی و ریستارت شود.</div>
-          <input type="file" id="wrs-file" accept=".zip" class="wa-inp" style="margin-bottom:10px;">
+          <div style="font-size:.76rem; color:var(--muted); margin-bottom:10px;" data-i="rs_full_d">فایل بکاپ (.zip / .mcbak / .db) را انتخاب کنید تا بررسی و بازیابی شود.</div>
+          <input type="file" id="wrs-file" accept=".zip,.mcbak,.db" class="wa-inp" style="margin-bottom:8px;" onchange="waInspectBackupFile(this)">
+          <div id="wrs-meta" style="font-size:.73rem; color:var(--muted); margin-bottom:10px; display:none; padding:8px 10px; border-radius:10px; background:var(--card2,rgba(255,255,255,.04)); border:1px solid var(--border);"></div>
           <button type="button" class="wa-btn warn" style="width:100%;" id="wrs-btn" onclick="waRestoreBackup()"><span class="wa-vi" aria-hidden="true" style="width:15px;height:15px;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg></span><span data-i="btn_restore">ریستور کامل بکاپ</span></button>
         </div>
       </div>
@@ -2690,10 +2697,38 @@ body.light .wa-err-box { color: #be123c; background: rgba(225, 29, 72, 0.1); }
             <strong style="font-size:.86rem;" data-i="upd_panel">بروزرسانی پنل</strong>
             <span class="wa-pill sky mono" id="wupd-cur-ver">v1.1.4</span>
           </div>
-          <div style="font-size:.76rem; color:var(--muted); margin-bottom:10px;" id="wupd-info" data-i="upd_hint">برای بررسی آخرین نسخه روی دکمه زیر بزنید.</div>
-          <div class="wa-row">
+          <div style="font-size:.76rem; color:var(--muted); margin-bottom:8px;" id="wupd-info" data-i="upd_hint">برای بررسی آخرین نسخه روی دکمه زیر بزنید.</div>
+          <div id="wupd-sources" style="display:flex; flex-direction:column; gap:5px; font-size:.74rem; margin-bottom:10px; padding:8px 10px; border-radius:10px; background:var(--card2,rgba(255,255,255,.04)); border:1px solid var(--border);">
+            <div class="wa-between"><span style="color:var(--muted);">GitHub</span><span class="mono" id="wupd-gh">---</span></div>
+            <div class="wa-between"><span style="color:var(--muted);">Iran Mirror</span><span class="mono" id="wupd-ir">---</span></div>
+            <div class="wa-between hidden" id="wupd-row-bgh"><span style="color:var(--muted);">Beta (GitHub)</span><span class="mono" id="wupd-bgh">---</span></div>
+            <div class="wa-between hidden" id="wupd-row-bir"><span style="color:var(--muted);">Beta (Iran Mirror)</span><span class="mono" id="wupd-bir">---</span></div>
+          </div>
+          <label class="wa-check-row" style="margin-bottom:10px;">
+            <span style="font-size:.77rem; font-weight:700;" id="wupd-beta-lbl">نسخه‌های بتا (Rolling Beta)</span>
+            <input type="checkbox" id="wupd-beta-toggle" onchange="waToggleBeta(this.checked)">
+          </label>
+          <div class="wa-row" style="gap:6px; margin-bottom:6px;">
             <button type="button" class="wa-btn sm" onclick="waCheckUpdate()"><span class="wa-vi" aria-hidden="true" style="width:14px;height:14px;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg></span><span data-i="btn_chk_upd">بررسی نسخه جدید</span></button>
             <button type="button" class="wa-btn pri sm hidden" id="wupd-apply-btn" onclick="waApplyUpdate()"><span class="wa-vi" aria-hidden="true" style="width:14px;height:14px;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg></span><span data-i="btn_inst_upd">نصب آپدیت</span></button>
+          </div>
+          <div class="wa-row" style="gap:6px;">
+            <button type="button" class="wa-btn sm" style="flex:1;" data-wupd-btn="1" onclick="waApplyUpdate('mirror')" id="wupd-btn-ir">میرور ایران</button>
+            <button type="button" class="wa-btn sm" style="flex:1;" data-wupd-btn="1" onclick="waApplyUpdate('github')" id="wupd-btn-gh">گیت‌هاب</button>
+          </div>
+          <div class="wa-row hidden" id="wupd-beta-btns" style="gap:6px; margin-top:6px;">
+            <button type="button" class="wa-btn warn sm" style="flex:1;" data-wupd-btn="1" onclick="waApplyUpdate('beta_mirror')" id="wupd-btn-bir">نصب بتا (میرور)</button>
+            <button type="button" class="wa-btn warn sm" style="flex:1;" data-wupd-btn="1" onclick="waApplyUpdate('beta')" id="wupd-btn-bgh">نصب بتا (گیت‌هاب)</button>
+          </div>
+          <div id="wupd-prog-wrap" class="hidden" style="margin-top:10px; padding-top:8px; border-top:1px solid var(--border);">
+            <div class="wa-between" style="font-size:.73rem; margin-bottom:4px;">
+              <span id="wupd-stage" style="color:var(--text); font-weight:700;">---</span>
+              <span id="wupd-pct" class="mono" style="color:var(--accent);">0%</span>
+            </div>
+            <div style="height:6px; border-radius:99px; background:rgba(255,255,255,.08); overflow:hidden;">
+              <div id="wupd-bar" style="height:100%; width:0%; background:var(--accent); transition:width .25s ease;"></div>
+            </div>
+            <pre id="wupd-logs" class="mono" style="margin:8px 0 0; padding:8px; border-radius:10px; background:rgba(0,0,0,.35); font-size:.67rem; line-height:1.45; max-height:140px; overflow-y:auto; white-space:pre-wrap; color:var(--muted);"></pre>
           </div>
         </div>
       </div>
@@ -7506,10 +7541,24 @@ async function waDoPushStorage() {
 }
 
 /* ── Drawer: Backup & Restore ── */
+let _waRestoreInfo = null;
 async function waDownloadBackup() {
   toast(lang === 'fa' ? 'در حال آماده‌سازی بکاپ کامل...' : 'Preparing full backup...');
+  if (WA_IS_TG) {
+    const tr = await api('api/backup/dl-ticket', 'POST', { sections: 'full' }, 20000);
+    if (!tr || !tr.ok || !tr.ticket) { toast((tr && tr.error) || (lang === 'fa' ? 'خطا در تهیه لینک دانلود' : 'Download ticket failed'), true); return; }
+    const dlUrl = location.origin + WA_API_BASE + 'api/backup/download?ticket=' + encodeURIComponent(tr.ticket);
+    const tg = window.Telegram && window.Telegram.WebApp;
+    if (tg && typeof tg.openLink === 'function') { tg.openLink(dlUrl); return; }
+    window.open(dlUrl, '_blank');
+    return;
+  }
   const res = await fetch(WA_API_BASE + 'api/backup/db', { headers: token ? { Authorization: 'Bearer ' + token } : {} });
-  if (!res.ok) { toast(lang === 'fa' ? 'خطا در تهیه بکاپ' : 'Backup failed', true); return; }
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    toast((err && err.error) || (lang === 'fa' ? 'خطا در تهیه بکاپ' : 'Backup failed'), true);
+    return;
+  }
   const cd = res.headers.get('Content-Disposition') || '';
   const m = cd.match(/filename="?([^";\r\n]+)"?/i);
   const fname = (m && m[1]) || ('mcontrol-full-backup-' + new Date().toISOString().slice(0, 10) + '.zip');
@@ -7520,17 +7569,98 @@ async function waDownloadBackup() {
   setTimeout(() => URL.revokeObjectURL(u), 5000);
   toast(lang === 'fa' ? 'بکاپ دانلود شد' : 'Backup downloaded');
 }
+async function waSendBackupTelegram() {
+  const btn = $('wbk-tg-btn');
+  if (btn) btn.disabled = true;
+  toast(lang === 'fa' ? 'در حال ساخت و ارسال بکاپ به تلگرام...' : 'Sending backup to Telegram...');
+  try {
+    const r = await api('api/telegram/backup', 'POST', {}, 60000);
+    if (r && r.ok) toast(lang === 'fa' ? 'بکاپ به تلگرام ارسال شد' : 'Backup sent to Telegram');
+    else toast((r && r.error) || (lang === 'fa' ? 'ارسال به تلگرام ناموفق بود' : 'Telegram backup failed'), true);
+  } finally {
+    if (btn) btn.disabled = false;
+  }
+}
+async function waSetBackupPassphrase() {
+  const val = await waPrompt(
+    lang === 'fa' ? 'رمز رمزنگاری بکاپ (حداقل ۱۰ کاراکتر، خالی = خاموش):' : 'Backup encryption passphrase (min 10 chars, empty = off):',
+    '', { type: 'password' }
+  );
+  if (val === null) return;
+  const r = await api('api/backup/passphrase', 'POST', { passphrase: val });
+  if (r && r.ok) {
+    toast(r.set
+      ? (lang === 'fa' ? 'رمزنگاری بکاپ فعال شد (.mcbak)' : 'Backup encryption enabled (.mcbak)')
+      : (lang === 'fa' ? 'رمزنگاری بکاپ خاموش شد' : 'Backup encryption disabled'));
+  } else {
+    toast((r && r.error) || (lang === 'fa' ? 'ذخیره ناموفق بود' : 'Save failed'), true);
+  }
+}
+async function waInspectBackupFile(inp) {
+  _waRestoreInfo = null;
+  const box = $('wrs-meta');
+  if (!inp || !inp.files || !inp.files[0]) { if (box) box.style.display = 'none'; return; }
+  if (box) { box.style.display = 'block'; box.textContent = lang === 'fa' ? 'در حال بررسی سلامت فایل بکاپ...' : 'Inspecting backup archive...'; }
+  const fd = new FormData(); fd.append('file', inp.files[0]);
+  try {
+    const res = await fetch(WA_API_BASE + 'api/backup/inspect', { method: 'POST', headers: token ? { Authorization: 'Bearer ' + token } : {}, body: fd });
+    const r = await res.json().catch(() => ({ ok: false }));
+    if (!r || !r.ok) {
+      if (box) box.textContent = (r && r.error) || (lang === 'fa' ? 'فایل بکاپ معتبر نیست' : 'Invalid backup archive');
+      return;
+    }
+    _waRestoreInfo = r;
+    const sm = r.summary || {};
+    const parts = [];
+    if (sm.servers) parts.push(sm.servers + (lang === 'fa' ? ' سرور' : ' Srv'));
+    if (sm.tunnels) parts.push(sm.tunnels + (lang === 'fa' ? ' تانل' : ' Tun'));
+    if (sm.monitors) parts.push(sm.monitors + (lang === 'fa' ? ' مانیتور' : ' Mon'));
+    if (r.has_panel_ssl) parts.push('SSL');
+    if (r.storage_box_files) parts.push(r.storage_box_files + ' Box');
+    const kind = r.full
+      ? (lang === 'fa' ? 'کلون کامل سرور' : 'Full Server Clone')
+      : (lang === 'fa' ? ('بکاپ انتخابی (' + (r.sections || []).join('، ') + ')') : ('Partial (' + (r.sections || []).join(', ') + ')'));
+    if (box) box.textContent = kind + (r.version ? (' • v' + r.version) : '') + (parts.length ? (' • ' + parts.join(' · ')) : '');
+  } catch (e) {
+    if (box) box.textContent = lang === 'fa' ? 'خطا در بررسی فایل' : 'Inspect failed';
+  }
+}
+function waRedirectAfterRestore(r) {
+  try {
+    const proto = r.restored_https ? 'https:' : 'http:';
+    let host = location.hostname;
+    if (r.restored_domain && r.restored_strict_domain) host = r.restored_domain;
+    const port = r.restored_port ? String(r.restored_port).trim() : location.port;
+    const wp = r.restored_web_path ? ('/' + String(r.restored_web_path).replace(/^\/+|\/+$/g, '') + '/') : '/';
+    const stdPort = (proto === 'https:' && port === '443') || (proto === 'http:' && port === '80');
+    const target = `${proto}//${host}${(port && !stdPort) ? (':' + port) : ''}${wp}`;
+    setTimeout(() => { location.href = target; }, 3800);
+  } catch (e) {
+    setTimeout(() => location.reload(), 3800);
+  }
+}
 async function waRestoreBackup() {
   const inp = $('wrs-file');
-  if (!inp || !inp.files || !inp.files[0]) { toast(lang === 'fa' ? 'ابتدا فایل ZIP بکاپ را انتخاب کنید' : 'Select a backup .zip first', true); return; }
-  if (!(await waConfirm(lang === 'fa' ? 'پنل با این بکاپ جایگزین و ریستارت شود؟' : 'Restore full backup and restart panel?', { title: lang === 'fa' ? 'بازیابی بکاپ' : 'Restore Backup' }))) return;
-  const fd = new FormData(); fd.append('file', inp.files[0]);
+  if (!inp || !inp.files || !inp.files[0]) { toast(lang === 'fa' ? 'ابتدا فایل بکاپ را انتخاب کنید' : 'Select a backup file first', true); return; }
+  const isFull = !_waRestoreInfo || !!_waRestoreInfo.full;
+  const secs = (_waRestoreInfo && Array.isArray(_waRestoreInfo.sections) && _waRestoreInfo.sections.length) ? _waRestoreInfo.sections.join(',') : 'full';
+  const msg = isFull
+    ? (lang === 'fa' ? 'کل پنل با این بکاپ جایگزین و ریستارت شود؟' : 'Restore full backup and restart panel?')
+    : (lang === 'fa' ? ('بخش‌های انتخابی (' + secs + ') بازیابی شوند؟') : ('Restore partial sections (' + secs + ')?'));
+  if (!(await waConfirm(msg, { title: lang === 'fa' ? 'بازیابی بکاپ' : 'Restore Backup' }))) return;
+  const fd = new FormData();
+  fd.append('file', inp.files[0]);
+  fd.append('full', isFull ? '1' : '0');
+  fd.append('sections', isFull ? 'full' : secs);
   $('wrs-btn').disabled = true;
   try {
     const res = await fetch(WA_API_BASE + 'api/backup/restore', { method: 'POST', headers: token ? { Authorization: 'Bearer ' + token } : {}, body: fd });
     const r = await res.json().catch(() => ({ ok: false }));
-    if (r && r.ok) { toast(lang === 'fa' ? 'بازیابی شد! در حال ریستارت...' : 'Restored! Restarting...'); setTimeout(() => location.reload(), 4000); }
-    else toast((r && r.error) || (lang === 'fa' ? 'بازیابی ناموفق بود' : 'Restore failed'), true);
+    if (r && r.ok) {
+      toast((r.message) || (lang === 'fa' ? 'بازیابی شد!' : 'Restored!'));
+      if (r.restarting) waRedirectAfterRestore(r);
+      else { waLoadServers(); waLoadTunnels(); waLoadMonitors(); }
+    } else toast((r && r.error) || (lang === 'fa' ? 'بازیابی ناموفق بود' : 'Restore failed'), true);
   } finally { $('wrs-btn').disabled = false; }
 }
 
@@ -7555,6 +7685,24 @@ async function waSyncLic() {
   if (r && r.ok) { toast(lang === 'fa' ? 'همگام‌سازی شد' : 'Synced'); waLoadLicense(); } else toast((r && r.error) || (lang === 'fa' ? 'خطا' : 'Failed'), true);
 }
 let _waUpdBusy = false;
+async function waToggleBeta(enabled) {
+  const cur = await api('api/settings');
+  if (!cur || !cur.ok || !cur.settings) {
+    toast(lang === 'fa' ? 'خطا در خواندن تنظیمات' : 'Failed to load settings', true);
+    if ($('wupd-beta-toggle')) $('wupd-beta-toggle').checked = !enabled;
+    return;
+  }
+  const r = await api('api/settings', 'POST', Object.assign({}, cur.settings, { beta_builds: !!enabled }));
+  if (r && r.ok) {
+    toast(enabled
+      ? (lang === 'fa' ? 'نسخه‌های بتا فعال شد' : 'Rolling Beta enabled')
+      : (lang === 'fa' ? 'نسخه‌های بتا غیرفعال شد' : 'Rolling Beta disabled'));
+    waCheckUpdate(false);
+  } else {
+    toast((r && r.error) || (lang === 'fa' ? 'خطا در ذخیره تنظیمات' : 'Failed to save'), true);
+    if ($('wupd-beta-toggle')) $('wupd-beta-toggle').checked = !enabled;
+  }
+}
 async function waCheckUpdate(quiet) {
   if (_waUpdBusy) return;
   _waUpdBusy = true;
@@ -7569,11 +7717,35 @@ async function waCheckUpdate(quiet) {
       if ($('wa-ver-lbl')) $('wa-ver-lbl').textContent = curVer;
       if ($('wa-dr-ver')) $('wa-dr-ver').textContent = curVer;
       if ($('wupd-cur-ver')) $('wupd-cur-ver').textContent = curVer;
+      const betaOn = !!(c.beta && c.beta.enabled);
+      if ($('wupd-beta-toggle')) $('wupd-beta-toggle').checked = betaOn;
+      if ($('wupd-row-bgh')) $('wupd-row-bgh').classList.toggle('hidden', !betaOn);
+      if ($('wupd-row-bir')) $('wupd-row-bir').classList.toggle('hidden', !betaOn);
+      if ($('wupd-beta-btns')) $('wupd-beta-btns').classList.toggle('hidden', !betaOn);
+      const fmtSrc = s => {
+        if (!s || s.error) return `<span style="color:var(--red);">${esc((s && s.error) || '---')}</span>`;
+        if (s.available) return `<span style="color:var(--yellow);">v${esc(s.version)} (${lang === 'fa' ? 'جدید' : 'NEW'})</span>`;
+        return `<span style="color:var(--green);">v${esc(s.version)} (${lang === 'fa' ? 'به‌روز' : 'OK'})</span>`;
+      };
+      const fmtB = b => {
+        if (!b || b.error) return `<span style="color:var(--red);">${esc((b && b.error) || '---')}</span>`;
+        if (b.available) return `<span style="color:var(--yellow);">${esc(b.tag || ('B#' + b.build))} (${lang === 'fa' ? 'جدید' : 'NEW'})</span>`;
+        return `<span style="color:var(--green);">${esc(b.tag || ('B#' + b.build))} (${lang === 'fa' ? 'به‌روز' : 'OK'})</span>`;
+      };
+      if ($('wupd-gh')) $('wupd-gh').innerHTML = fmtSrc(c.github);
+      if ($('wupd-ir')) $('wupd-ir').innerHTML = fmtSrc(c.mirror);
+      if ($('wupd-bgh')) $('wupd-bgh').innerHTML = fmtB(c.beta);
+      if ($('wupd-bir')) $('wupd-bir').innerHTML = fmtB(c.beta_mirror);
+      if ($('wupd-btn-bir') && c.beta_mirror && c.beta_mirror.build) $('wupd-btn-bir').textContent = (lang === 'fa' ? 'بتا #' : 'Beta #') + c.beta_mirror.build + (lang === 'fa' ? ' (میرور)' : ' (Mirror)');
+      if ($('wupd-btn-bgh') && c.beta && c.beta.build) $('wupd-btn-bgh').textContent = (lang === 'fa' ? 'بتا #' : 'Beta #') + c.beta.build + (lang === 'fa' ? ' (گیت‌هاب)' : ' (GitHub)');
+
       let src = '', ver = '';
-      if (c.github && c.github.available) { src = 'github'; ver = 'v' + c.github.version; }
+      if (c.mirror && c.mirror.available && !(c.github && c.github.available)) { src = 'mirror'; ver = 'v' + c.mirror.version; }
+      else if (c.github && c.github.available) { src = 'github'; ver = 'v' + c.github.version; }
       else if (c.mirror && c.mirror.available) { src = 'mirror'; ver = 'v' + c.mirror.version; }
-      else if (c.beta && c.beta.enabled && c.beta.available) { src = 'beta'; ver = c.beta.tag || ('Beta #' + (c.beta.build || '')); }
-      else if (c.beta_mirror && c.beta_mirror.available) { src = 'beta_mirror'; ver = c.beta_mirror.tag || ('Beta #' + (c.beta_mirror.build || '')); }
+      else if (betaOn && c.beta_mirror && c.beta_mirror.available && !(c.beta && c.beta.available)) { src = 'beta_mirror'; ver = c.beta_mirror.tag || ('Beta #' + (c.beta_mirror.build || '')); }
+      else if (betaOn && c.beta && c.beta.available) { src = 'beta'; ver = c.beta.tag || ('Beta #' + (c.beta.build || '')); }
+      else if (betaOn && c.beta_mirror && c.beta_mirror.available) { src = 'beta_mirror'; ver = c.beta_mirror.tag || ('Beta #' + (c.beta_mirror.build || '')); }
       const hasUpd = !!(src || c.update_available);
       _latestUpd = { source: src, version: ver, available: hasUpd };
       const btn = $('wa-upd-btn');
@@ -7606,16 +7778,31 @@ async function waCheckUpdate(quiet) {
   }
 }
 let _updPoll = null;
-async function waApplyUpdate() {
-  if (!_latestUpd || !_latestUpd.source) return;
-  const btn = $('wupd-apply-btn');
-  if (btn) btn.disabled = true;
+function _waSetUpdBtnsDisabled(dis) {
+  if ($('wupd-apply-btn')) $('wupd-apply-btn').disabled = dis;
+  document.querySelectorAll('[data-wupd-btn]').forEach(b => { b.disabled = dis; });
+}
+async function waApplyUpdate(explicitSource) {
+  const src = explicitSource || (_latestUpd && _latestUpd.source) || '';
+  if (!src) return;
+  const ok = await waConfirm(
+    lang === 'fa' ? `نصب آپدیت از منبع (${src}) شروع شود؟` : `Start installing update from (${src})?`,
+    { title: lang === 'fa' ? 'بروزرسانی پنل' : 'Update Panel' }
+  );
+  if (!ok) return;
+  _waSetUpdBtnsDisabled(true);
+  if ($('wupd-prog-wrap')) $('wupd-prog-wrap').classList.remove('hidden');
+  if ($('wupd-stage')) $('wupd-stage').textContent = (lang === 'fa' ? 'شروع دانلود از ' : 'Starting from ') + src + '...';
+  if ($('wupd-pct')) $('wupd-pct').textContent = '5%';
+  if ($('wupd-bar')) $('wupd-bar').style.width = '5%';
+  if ($('wupd-logs')) $('wupd-logs').textContent = '';
   if ($('wupd-info')) $('wupd-info').textContent = lang === 'fa' ? 'در حال دانلود و نصب آپدیت...' : 'Downloading & applying update...';
-  const r = await api('api/update/remote', 'POST', { source: _latestUpd.source }, 30000);
+  const r = await api('api/update/remote', 'POST', { source: src }, 20000);
   if (!r || !r.ok) {
-    if (btn) btn.disabled = false;
+    _waSetUpdBtnsDisabled(false);
     const msg = (r && r.error) || (lang === 'fa' ? 'بروزرسانی ناموفق بود' : 'Update failed');
     if ($('wupd-info')) $('wupd-info').textContent = msg;
+    if ($('wupd-stage')) $('wupd-stage').textContent = msg;
     toast(msg, true);
     return;
   }
@@ -7624,11 +7811,14 @@ async function waApplyUpdate() {
   let netErrs = 0;
   _updPoll = setInterval(async () => {
     try {
-      const st = await api('api/update/status', 'GET', undefined, 6000);
+      const st = await api('api/update/status', 'GET', undefined, 5000);
       if (!st || !st.ok || !st.job) {
         netErrs++;
         if (netErrs >= 3) {
           clearInterval(_updPoll); _updPoll = null;
+          if ($('wupd-bar')) $('wupd-bar').style.width = '100%';
+          if ($('wupd-pct')) $('wupd-pct').textContent = '100%';
+          if ($('wupd-stage')) $('wupd-stage').textContent = lang === 'fa' ? 'پنل در حال ریستارت است...' : 'Panel restarting...';
           if ($('wupd-info')) $('wupd-info').textContent = lang === 'fa' ? 'پنل در حال ریستارت است، صفحه بارگذاری مجدد می‌شود...' : 'Panel restarting, reloading...';
           setTimeout(() => location.reload(), 3000);
         }
@@ -7636,17 +7826,26 @@ async function waApplyUpdate() {
       }
       netErrs = 0;
       const j = st.job;
-      if ($('wupd-info')) $('wupd-info').textContent = `${j.stage || 'Updating...'} (${Math.min(100, Math.max(0, j.percent || 0))}%)`;
+      const pct = Math.min(100, Math.max(0, j.percent || 0));
+      if ($('wupd-pct')) $('wupd-pct').textContent = pct + '%';
+      if ($('wupd-bar')) $('wupd-bar').style.width = pct + '%';
+      if ($('wupd-stage')) $('wupd-stage').textContent = j.stage || 'Updating...';
+      if ($('wupd-info')) $('wupd-info').textContent = `${j.stage || 'Updating...'} (${pct}%)`;
+      if ($('wupd-logs') && Array.isArray(j.logs)) {
+        $('wupd-logs').textContent = j.logs.join('\n');
+        $('wupd-logs').scrollTop = $('wupd-logs').scrollHeight;
+      }
       if (j.done) {
         clearInterval(_updPoll); _updPoll = null;
         if (j.success) {
           if ($('wupd-info')) $('wupd-info').textContent = lang === 'fa' ? 'آپدیت با موفقیت انجام شد! در حال ریستارت...' : 'Update complete! Reloading...';
           toast(lang === 'fa' ? 'آپدیت کامل شد — بارگذاری مجدد...' : 'Update complete — reloading...');
-          setTimeout(() => location.reload(), 3200);
+          setTimeout(() => location.reload(), 3000);
         } else {
-          if (btn) btn.disabled = false;
+          _waSetUpdBtnsDisabled(false);
           const err = j.error || (lang === 'fa' ? 'بروزرسانی ناموفق بود' : 'Update failed');
           if ($('wupd-info')) $('wupd-info').textContent = err;
+          if ($('wupd-stage')) $('wupd-stage').textContent = err;
           toast(err, true);
         }
       }
@@ -7657,7 +7856,7 @@ async function waApplyUpdate() {
         setTimeout(() => location.reload(), 3000);
       }
     }
-  }, 1500);
+  }, 650);
 }
 
 /* ── Drawer: Telegram Bot ── */

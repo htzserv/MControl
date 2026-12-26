@@ -85,14 +85,16 @@ func (m *Manager) Wrap(primaryMux http.Handler) http.Handler {
 			m.handleTenantAPI(w, r, tok)
 			return
 		}
-		// 3b. Tenant WebSocket terminal, live SSE stream & SFTP download connections authenticated via one-time ?ticket=
-		if tok == "" && (strings.HasSuffix(p, "/ws-term") || p == "/api/sftp/download" || p == "/api/live/events") {
+		// 3b. Tenant WebSocket terminal, live SSE stream, backup & SFTP download connections authenticated via one-time ?ticket=
+		if tok == "" && (strings.HasSuffix(p, "/ws-term") || p == "/api/sftp/download" || p == "/api/live/events" || p == "/api/backup/download") {
 			if ticket := strings.TrimSpace(r.URL.Query().Get("ticket")); ticket != "" {
 				var inst *tenantInstance
 				if p == "/api/sftp/download" {
 					inst = m.findTenantBySFTPDLTicket(ticket)
 				} else if p == "/api/live/events" {
 					inst = m.findTenantByLiveTicket(ticket)
+				} else if p == "/api/backup/download" {
+					inst = m.findTenantByBackupDLTicket(ticket)
 				} else {
 					inst = m.findTenantByWSTicket(ticket)
 				}
@@ -417,6 +419,17 @@ func (m *Manager) findTenantByLiveTicket(ticket string) *tenantInstance {
 	defer m.mu.RUnlock()
 	for _, inst := range m.instances {
 		if inst.handler != nil && inst.handler.HasLiveTicket(ticket) {
+			return inst
+		}
+	}
+	return nil
+}
+
+func (m *Manager) findTenantByBackupDLTicket(ticket string) *tenantInstance {
+	m.mu.RLock()
+	defer m.mu.RUnlock()
+	for _, inst := range m.instances {
+		if inst.handler != nil && inst.handler.HasBackupDLTicket(ticket) {
 			return inst
 		}
 	}
