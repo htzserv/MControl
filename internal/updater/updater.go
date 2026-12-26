@@ -221,7 +221,7 @@ func makeDownloadClient(timeout time.Duration, socksProxy string) *http.Client {
 		ResponseHeaderTimeout: 12 * time.Second,
 		DisableCompression:    true,
 		ForceAttemptHTTP2:     false,
-		TLSNextProto:          map[string]func(string, *tls.Conn, http.RoundTripper){},
+		TLSNextProto:          make(map[string]func(authority string, c *tls.Conn) http.RoundTripper),
 	}
 	if px := strings.TrimSpace(socksProxy); px != "" {
 		tr.DialContext = func(ctx context.Context, network, addr string) (net.Conn, error) {
@@ -1348,7 +1348,6 @@ func StartRemoteUpdate(source, githubURL, mirrorURL, socksProxy string, allowUnv
 			}
 		}()
 
-		isBeta := source == "beta" || source == "beta_mirror"
 		ghStable := normalizeReleaseURL(githubURL)
 		ghBeta := ""
 		if ghRoot := releaseDownloadRoot(githubURL); ghRoot != "" {
