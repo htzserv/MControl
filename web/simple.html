@@ -1344,7 +1344,7 @@ body.light .wa-err-box { color: #be123c; background: rgba(225, 29, 72, 0.1); }
   position: absolute; inset: 0; overflow-y: auto; overflow-x: hidden;
   padding: 8px 10px; direction: ltr; text-align: left;
   font-family: "JetBrains Mono", "SF Mono", Menlo, Consolas, ui-monospace, monospace;
-  font-size: var(--tmu-fs, 12.5px); line-height: 1.32;
+  font-size: var(--tmu-fs, 8px); line-height: 1.32;
   white-space: pre; word-break: normal; tab-size: 8;
   user-select: text; -webkit-user-select: text;
   -webkit-overflow-scrolling: touch; cursor: text;
@@ -1363,7 +1363,7 @@ body.light .wa-err-box { color: #be123c; background: rgba(225, 29, 72, 0.1); }
 .tmu-term-measure {
   position: fixed; left: -9999px; top: -9999px; visibility: hidden; white-space: pre;
   font-family: "JetBrains Mono", "SF Mono", Menlo, Consolas, ui-monospace, monospace;
-  font-size: var(--tmu-fs, 12.5px); line-height: 1.32;
+  font-size: var(--tmu-fs, 8px); line-height: 1.32;
 }
 /* Terminal Themes */
 .tmu-term-stage[data-tthm="termius"] { --tmu-bg: #131624; --tmu-fg: #35d07f; --tmu-cur: #35d07f; }
@@ -2398,12 +2398,12 @@ body.light .wa-err-box { color: #be123c; background: rgba(225, 29, 72, 0.1); }
     <!-- ─── DRAWER MODULE: TERMINAL ─── -->
     <section id="view-terminal" class="wa-view">
       <div class="wa-sub-hdr">
-        <strong data-i="m_terminal">ترمینال و اجرای دستور</strong>
-        <button type="button" class="wa-btn sm" onclick="$('wtm-out').textContent=''" data-i="btn_clear">پاک‌سازی</button>
+        <strong>Terminal &amp; Fleet Exec</strong>
+        <button type="button" class="wa-btn sm" onclick="$('wtm-out').textContent=''">Clear</button>
       </div>
       <div class="wa-card">
         <div class="wa-field">
-          <label data-i="tm_target">سرور مقصد</label>
+          <label>Target Server</label>
           <select id="wtm-srv" class="wa-sel"></select>
         </div>
         <div class="wa-chips">
@@ -2413,8 +2413,8 @@ body.light .wa-err-box { color: #be123c; background: rgba(225, 29, 72, 0.1); }
           <button type="button" class="wa-chip mono" onclick="waQuickCmd('ss -tulpn | head -n 25')">Ports</button>
         </div>
         <div class="wa-row" style="flex-wrap:nowrap;">
-          <input id="wtm-cmd" class="wa-inp mono" data-ph="ph_cmd" placeholder="دستور لینوکس را وارد کنید..." onkeydown="if(event.key==='Enter')waRunCmd()">
-          <button type="button" class="wa-btn pri" id="wtm-run-btn" onclick="waRunCmd()" data-i="btn_run">اجرا</button>
+          <input id="wtm-cmd" class="wa-inp mono" placeholder="Enter Linux command..." onkeydown="if(event.key==='Enter')waRunCmd()">
+          <button type="button" class="wa-btn pri" id="wtm-run-btn" onclick="waRunCmd()">Run</button>
         </div>
         <pre id="wtm-out" class="wa-term" style="margin-top:10px; min-height:140px;">Ready.</pre>
       </div>
@@ -3333,11 +3333,11 @@ body.light .wa-err-box { color: #be123c; background: rgba(225, 29, 72, 0.1); }
           <input id="tmu-host-search" class="tmu-search-inp" placeholder="Search" oninput="tmuRenderHosts()">
         </div>
         <div class="tmu-filter-row" id="tmu-host-filters">
-          <button type="button" class="tmu-fchip active" data-hf="all" onclick="tmuSetHostFilter('all')">همه</button>
-          <button type="button" class="tmu-fchip" data-hf="live" onclick="tmuSetHostFilter('live')">سشن فعال</button>
-          <button type="button" class="tmu-fchip" data-hf="iran" onclick="tmuSetHostFilter('iran')">ایران</button>
-          <button type="button" class="tmu-fchip" data-hf="foreign" onclick="tmuSetHostFilter('foreign')">خارج</button>
-          <button type="button" class="tmu-fchip" data-hf="custom" onclick="tmuSetHostFilter('custom')">دلخواه</button>
+          <button type="button" class="tmu-fchip active" data-hf="all" onclick="tmuSetHostFilter('all')">All</button>
+          <button type="button" class="tmu-fchip" data-hf="live" onclick="tmuSetHostFilter('live')">Active</button>
+          <button type="button" class="tmu-fchip" data-hf="iran" onclick="tmuSetHostFilter('iran')">Iran</button>
+          <button type="button" class="tmu-fchip" data-hf="foreign" onclick="tmuSetHostFilter('foreign')">Foreign</button>
+          <button type="button" class="tmu-fchip" data-hf="custom" onclick="tmuSetHostFilter('custom')">Custom</button>
         </div>
         <div class="tmu-sec-lbl">
           <span id="tmu-hosts-lbl">Hosts</span>
@@ -3359,7 +3359,7 @@ body.light .wa-err-box { color: #be123c; background: rgba(225, 29, 72, 0.1); }
       <!-- Termius Bottom Quick Bar + Green Mobile Accessory Keyboard -->
       <div id="tmu-kbd-dock" class="tmu-kbd-dock">
         <div class="tmu-cmdbar">
-          <input id="tmu-quick-inp" type="text" placeholder="دستور سریع یا اسنیپت..." autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" onkeydown="if(event.key==='Enter'){event.preventDefault();tmuSendQuickInput();}">
+          <input id="tmu-quick-inp" type="text" placeholder="Quick command or snippet..." autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" onkeydown="if(event.key==='Enter'){event.preventDefault();tmuSendQuickInput();}">
           <button type="button" class="tmu-cmd-pill" onclick="tmuPasteClipboard()">Paste</button>
           <button type="button" class="tmu-cmd-pill" onclick="tmuOpenSnippets()" title="Snippets">⚡</button>
           <button type="button" class="tmu-cmd-pill send" onclick="tmuSendQuickInput()" title="Send">↵</button>
@@ -3374,6 +3374,7 @@ body.light .wa-err-box { color: #be123c; background: rgba(225, 29, 72, 0.1); }
           <button type="button" class="tmu-key" onpointerdown="event.preventDefault()" onclick="tmuSendRaw('\x1b')">esc</button>
           <button type="button" class="tmu-key" onpointerdown="event.preventDefault()" onclick="tmuSendRaw('\t')">tab</button>
           <button type="button" class="tmu-key" id="tmu-mod-ctrl" onpointerdown="event.preventDefault()" onclick="tmuToggleMod('ctrl')">ctrl</button>
+          <button type="button" class="tmu-key" style="color:#f87171;font-weight:800;" onpointerdown="event.preventDefault()" onclick="tmuSendRaw('\x03')" title="Ctrl+C (Interrupt)">^C</button>
           <button type="button" class="tmu-key" id="tmu-mod-alt" onpointerdown="event.preventDefault()" onclick="tmuToggleMod('alt')">alt</button>
           <button type="button" class="tmu-key" id="tmu-mod-shift" onpointerdown="event.preventDefault()" onclick="tmuToggleMod('shift')">shift</button>
           <button type="button" class="tmu-key grid-btn" id="tmu-kp-toggle" onpointerdown="event.preventDefault()" onclick="tmuToggleKeypad()" title="Arrows & Extra Keys">
@@ -3442,12 +3443,12 @@ body.light .wa-err-box { color: #be123c; background: rgba(225, 29, 72, 0.1); }
         <div class="tmu-sftp-acts">
           <input type="file" id="tmu-sftp-up-files" class="hidden" multiple onchange="tmuSftpUploadInput(this, false)">
           <input type="file" id="tmu-sftp-up-dir" class="hidden" webkitdirectory directory multiple onchange="tmuSftpUploadInput(this, true)">
-          <button type="button" class="tmu-sbtn pri" onclick="$('tmu-sftp-up-files').click()">⬆ <span data-i="sftp_up_file">آپلود فایل</span></button>
-          <button type="button" class="tmu-sbtn sky" onclick="$('tmu-sftp-up-dir').click()">📁 <span data-i="sftp_up_dir">آپلود پوشه</span></button>
-          <button type="button" class="tmu-sbtn warn" onclick="tmuSftpOpenPullModal()">⇄ <span data-i="sftp_pull">از سرور دیگر</span></button>
-          <button type="button" class="tmu-sbtn" onclick="tmuSftpNewFolder()">+ <span data-i="sftp_mkdir">پوشه</span></button>
-          <button type="button" class="tmu-sbtn" onclick="tmuSftpNewFile()">+ <span data-i="sftp_newfile">فایل</span></button>
-          <button type="button" class="tmu-sbtn" id="tmu-sftp-selmode-btn" onclick="tmuSftpToggleSelectMode()">☑ <span data-i="sftp_select">انتخاب</span></button>
+          <button type="button" class="tmu-sbtn pri" onclick="$('tmu-sftp-up-files').click()">Upload File</button>
+          <button type="button" class="tmu-sbtn sky" onclick="$('tmu-sftp-up-dir').click()">Upload Folder</button>
+          <button type="button" class="tmu-sbtn warn" onclick="tmuSftpOpenPullModal()">Pull Server</button>
+          <button type="button" class="tmu-sbtn" onclick="tmuSftpNewFolder()">+ Folder</button>
+          <button type="button" class="tmu-sbtn" onclick="tmuSftpNewFile()">+ File</button>
+          <button type="button" class="tmu-sbtn" id="tmu-sftp-selmode-btn" onclick="tmuSftpToggleSelectMode()">Select</button>
           <button type="button" class="tmu-sbtn" id="tmu-sftp-hidden-btn" onclick="tmuSftpToggleHidden()">.*</button>
           <button type="button" class="tmu-sbtn" id="tmu-sftp-sort-btn" onclick="tmuSftpCycleSort()">⇅</button>
         </div>
@@ -3466,11 +3467,11 @@ body.light .wa-err-box { color: #be123c; background: rgba(225, 29, 72, 0.1); }
       </div>
 
       <div id="tmu-sftp-batch" class="tmu-sftp-batch">
-        <span style="font-size:.76rem; font-weight:800; color:#7dd3fc;" id="tmu-sftp-batch-cnt">0 انتخاب‌شده</span>
+        <span style="font-size:.76rem; font-weight:800; color:#7dd3fc;" id="tmu-sftp-batch-cnt">0 selected</span>
         <div class="wa-row" style="gap:6px;">
-          <button type="button" class="tmu-sbtn sky" onclick="tmuSftpTransferSelected()">⇄ ارسال به سرور</button>
-          <button type="button" class="tmu-sbtn bad" onclick="tmuSftpDeleteSelected()">حذف</button>
-          <button type="button" class="tmu-sbtn" onclick="tmuSftpClearSel()">لغو</button>
+          <button type="button" class="tmu-sbtn sky" onclick="tmuSftpTransferSelected()">Send to Server</button>
+          <button type="button" class="tmu-sbtn bad" onclick="tmuSftpDeleteSelected()">Delete</button>
+          <button type="button" class="tmu-sbtn" onclick="tmuSftpClearSel()">Cancel</button>
         </div>
       </div>
 
@@ -3498,23 +3499,23 @@ body.light .wa-err-box { color: #be123c; background: rgba(225, 29, 72, 0.1); }
 <div id="tmu-m-add" class="tmu-modal-bg" onclick="if(event.target===this)tmuCloseSub('tmu-m-add')">
   <div class="tmu-sheet">
     <div class="wa-between" style="margin-bottom:12px;">
-      <strong id="tmu-add-title">افزودن / اتصال سریع هاست SSH</strong>
-      <button type="button" class="wa-btn bad sm" onclick="tmuCloseSub('tmu-m-add')">✕</button>
+      <strong id="tmu-add-title">Add / Quick-Connect SSH Host</strong>
+      <button type="button" class="wa-btn bad sm" onclick="tmuCloseSub('tmu-m-add')">×</button>
     </div>
     <div class="wa-grid2">
-      <div class="wa-field"><label>آی‌پی یا دامنه (Host)</label><input id="tmu-ch-host" class="wa-inp mono" placeholder="1.2.3.4" autocapitalize="off"></div>
-      <div class="wa-field"><label>پورت SSH</label><input id="tmu-ch-port" type="number" class="wa-inp mono" value="22"></div>
+      <div class="wa-field"><label>Host / IP</label><input id="tmu-ch-host" class="wa-inp mono" placeholder="1.2.3.4" autocapitalize="off"></div>
+      <div class="wa-field"><label>SSH Port</label><input id="tmu-ch-port" type="number" class="wa-inp mono" value="22"></div>
     </div>
     <div class="wa-grid2">
-      <div class="wa-field"><label>نام کاربری</label><input id="tmu-ch-user" class="wa-inp mono" value="root" autocapitalize="off"></div>
-      <div class="wa-field"><label>پروفایل SSH (اختیاری)</label><select id="tmu-ch-prof" class="wa-sel"><option value="0">— رمز دستی —</option></select></div>
+      <div class="wa-field"><label>Username</label><input id="tmu-ch-user" class="wa-inp mono" value="root" autocapitalize="off"></div>
+      <div class="wa-field"><label>SSH Profile (Optional)</label><select id="tmu-ch-prof" class="wa-sel"><option value="0">-- Manual Password --</option></select></div>
     </div>
-    <div class="wa-field"><label>رمز عبور SSH</label><input id="tmu-ch-pass" type="password" class="wa-inp" placeholder="••••••••"></div>
-    <label class="wa-check-row"><span>ذخیره رمز عبور برای اتصال‌های بعدی</span><input type="checkbox" id="tmu-ch-save" checked></label>
-    <label class="wa-check-row"><span>اتصال از طریق اوتباند مستر (Outbound)</span><input type="checkbox" id="tmu-ch-ob"></label>
+    <div class="wa-field"><label>SSH Password</label><input id="tmu-ch-pass" type="password" class="wa-inp" placeholder="••••••••"></div>
+    <label class="wa-check-row"><span>Save password for future connections</span><input type="checkbox" id="tmu-ch-save" checked></label>
+    <label class="wa-check-row"><span>Connect via Master Outbound</span><input type="checkbox" id="tmu-ch-ob"></label>
     <div class="wa-grid2" style="margin-top:10px;">
-      <button type="button" class="wa-btn sky" onclick="tmuConnectCustomHost('sftp')">باز کردن SFTP</button>
-      <button type="button" class="wa-btn pri" onclick="tmuConnectCustomHost('terminal')">اتصال به ترمینال</button>
+      <button type="button" class="wa-btn sky" onclick="tmuConnectCustomHost('sftp')">Open SFTP</button>
+      <button type="button" class="wa-btn pri" onclick="tmuConnectCustomHost('terminal')">Connect Terminal</button>
     </div>
   </div>
 </div>
@@ -3523,18 +3524,18 @@ body.light .wa-err-box { color: #be123c; background: rgba(225, 29, 72, 0.1); }
 <div id="tmu-m-auth" class="tmu-modal-bg" onclick="if(event.target===this)tmuCloseSub('tmu-m-auth')">
   <div class="tmu-sheet">
     <div class="wa-between" style="margin-bottom:10px;">
-      <strong id="tmu-auth-title">احراز هویت SSH سرور</strong>
-      <button type="button" class="wa-btn bad sm" onclick="tmuCloseSub('tmu-m-auth')">✕</button>
+      <strong id="tmu-auth-title">Server SSH Authentication</strong>
+      <button type="button" class="wa-btn bad sm" onclick="tmuCloseSub('tmu-m-auth')">×</button>
     </div>
     <div id="tmu-auth-sub" class="mono" style="font-size:.74rem; color:#9aa7c2; margin-bottom:10px;"></div>
     <input type="hidden" id="tmu-auth-sid" value="0">
     <input type="hidden" id="tmu-auth-mode" value="terminal">
     <div class="wa-grid2">
-      <div class="wa-field"><label>نام کاربری</label><input id="tmu-auth-user" class="wa-inp mono" value="root"></div>
-      <div class="wa-field"><label>پورت</label><input id="tmu-auth-port" type="number" class="wa-inp mono" value="22"></div>
+      <div class="wa-field"><label>Username</label><input id="tmu-auth-user" class="wa-inp mono" value="root"></div>
+      <div class="wa-field"><label>Port</label><input id="tmu-auth-port" type="number" class="wa-inp mono" value="22"></div>
     </div>
-    <div class="wa-field"><label>رمز عبور SSH (یکبار ذخیره می‌شود)</label><input id="tmu-auth-pass" type="password" class="wa-inp" placeholder="••••••••" onkeydown="if(event.key==='Enter')tmuSubmitSrvAuth()"></div>
-    <button type="button" id="tmu-auth-btn" class="wa-btn pri" style="width:100%; padding:11px;" onclick="tmuSubmitSrvAuth()">تایید، ذخیره و اتصال</button>
+    <div class="wa-field"><label>SSH Password (saved once)</label><input id="tmu-auth-pass" type="password" class="wa-inp" placeholder="••••••••" onkeydown="if(event.key==='Enter')tmuSubmitSrvAuth()"></div>
+    <button type="button" id="tmu-auth-btn" class="wa-btn pri" style="width:100%; padding:11px;" onclick="tmuSubmitSrvAuth()">Verify, Save &amp; Connect</button>
   </div>
 </div>
 
@@ -3542,11 +3543,11 @@ body.light .wa-err-box { color: #be123c; background: rgba(225, 29, 72, 0.1); }
 <div id="tmu-m-more" class="tmu-modal-bg" onclick="if(event.target===this)tmuCloseSub('tmu-m-more')">
   <div class="tmu-sheet">
     <div class="wa-between" style="margin-bottom:12px;">
-      <strong>تنظیمات و ابزارهای ترمینال</strong>
-      <button type="button" class="wa-btn bad sm" onclick="tmuCloseSub('tmu-m-more')">✕</button>
+      <strong>Terminal Settings &amp; Tools</strong>
+      <button type="button" class="wa-btn bad sm" onclick="tmuCloseSub('tmu-m-more')">×</button>
     </div>
     <div class="wa-field">
-      <label>تم ترمینال</label>
+      <label>Terminal Theme</label>
       <div class="wa-chips" id="tmu-thm-chips">
         <button type="button" class="wa-chip" data-tthm="termius" onclick="tmuSetTermTheme('termius')">Termius Green</button>
         <button type="button" class="wa-chip" data-tthm="dark" onclick="tmuSetTermTheme('dark')">Classic Dark</button>
@@ -3556,22 +3557,22 @@ body.light .wa-err-box { color: #be123c; background: rgba(225, 29, 72, 0.1); }
       </div>
     </div>
     <div class="wa-between" style="padding:9px 11px; border-radius:12px; background:#121523; margin-bottom:10px;">
-      <span style="font-size:.8rem; font-weight:700;">اندازه فونت ترمینال</span>
+      <span style="font-size:.8rem; font-weight:700;">Terminal Font Size (4–24)</span>
       <div class="wa-row" style="gap:6px;">
         <button type="button" class="tmu-sbtn" onclick="tmuStepFont(-1)">A-</button>
-        <span class="mono" id="tmu-fs-lbl" style="font-size:.8rem; min-width:38px; text-align:center;">12.5</span>
+        <span class="mono" id="tmu-fs-lbl" style="font-size:.8rem; min-width:38px; text-align:center;">8</span>
         <button type="button" class="tmu-sbtn" onclick="tmuStepFont(1)">A+</button>
       </div>
     </div>
     <div id="tmu-more-term-acts" class="hidden" style="margin-bottom:8px;">
-      <button type="button" class="tmu-act-item" onclick="tmuCloseSub('tmu-m-more'); tmuReconnectActive()"><span>↻ اتصال مجدد سشن فعلی</span><span class="mono" style="color:#35d07f;">Reconnect</span></button>
-      <button type="button" class="tmu-act-item" onclick="tmuCloseSub('tmu-m-more'); tmuCopyTermOutput()"><span>⎘ کپی متن صفحه ترمینال</span><span class="mono" style="color:#7dd3fc;">Copy</span></button>
-      <button type="button" class="tmu-act-item" onclick="tmuCloseSub('tmu-m-more'); tmuClearActiveScreen()"><span>⌫ پاک کردن صفحه</span><span class="mono">Clear</span></button>
-      <button type="button" class="tmu-act-item bad" onclick="tmuCloseSub('tmu-m-more'); tmuCloseActiveSession()"><span>✕ بستن کامل این سشن</span><span class="mono">Close</span></button>
+      <button type="button" class="tmu-act-item" onclick="tmuCloseSub('tmu-m-more'); tmuReconnectActive()"><span>Reconnect Active Session</span><span class="mono" style="color:#35d07f;">Reconnect</span></button>
+      <button type="button" class="tmu-act-item" onclick="tmuCloseSub('tmu-m-more'); tmuCopyTermOutput()"><span>Copy Terminal Output</span><span class="mono" style="color:#7dd3fc;">Copy</span></button>
+      <button type="button" class="tmu-act-item" onclick="tmuCloseSub('tmu-m-more'); tmuClearActiveScreen()"><span>Clear Screen</span><span class="mono">Clear</span></button>
+      <button type="button" class="tmu-act-item bad" onclick="tmuCloseSub('tmu-m-more'); tmuCloseActiveSession()"><span>Close Session</span><span class="mono">Close</span></button>
     </div>
-    <button type="button" class="tmu-act-item" onclick="tmuCloseSub('tmu-m-more'); tmuOpenSnippets()"><span>⚡ اسنیپت‌ها و دستورات آماده</span><span>›</span></button>
-    <button type="button" class="tmu-act-item" onclick="tmuCloseSub('tmu-m-more'); waCloseTermius(); waGo('terminal')"><span>⌘ اجرای گروهی روی چند سرور (Fleet Exec)</span><span>›</span></button>
-    <button type="button" class="tmu-act-item" onclick="tmuCloseSub('tmu-m-more'); waCloseTermius()"><span>← بازگشت به کنترل پنل MControl</span><span>›</span></button>
+    <button type="button" class="tmu-act-item" onclick="tmuCloseSub('tmu-m-more'); tmuOpenSnippets()"><span>Snippets &amp; Quick Commands</span><span>›</span></button>
+    <button type="button" class="tmu-act-item" onclick="tmuCloseSub('tmu-m-more'); waCloseTermius(); waGo('terminal')"><span>Multi-Server Fleet Exec</span><span>›</span></button>
+    <button type="button" class="tmu-act-item" onclick="tmuCloseSub('tmu-m-more'); waCloseTermius()"><span>Back to MControl Panel</span><span>›</span></button>
   </div>
 </div>
 
@@ -3579,8 +3580,8 @@ body.light .wa-err-box { color: #be123c; background: rgba(225, 29, 72, 0.1); }
 <div id="tmu-m-snip" class="tmu-modal-bg" onclick="if(event.target===this)tmuCloseSub('tmu-m-snip')">
   <div class="tmu-sheet">
     <div class="wa-between" style="margin-bottom:10px;">
-      <strong>⚡ اسنیپت‌ها و اسکریپت‌های سریع</strong>
-      <button type="button" class="wa-btn bad sm" onclick="tmuCloseSub('tmu-m-snip')">✕</button>
+      <strong>Snippets &amp; Quick Scripts</strong>
+      <button type="button" class="wa-btn bad sm" onclick="tmuCloseSub('tmu-m-snip')">×</button>
     </div>
     <div id="tmu-snip-list"></div>
   </div>
@@ -3610,8 +3611,8 @@ body.light .wa-err-box { color: #be123c; background: rgba(225, 29, 72, 0.1); }
       </div>
       <div class="wa-row" style="gap:5px; flex-shrink:0;">
         <button type="button" class="tmu-sbtn" id="tmu-ed-wrap-btn" onclick="tmuEdToggleWrap()">Wrap</button>
-        <button type="button" class="tmu-sbtn pri" id="tmu-ed-save-btn" onclick="tmuSftpSaveEditor()">ذخیره</button>
-        <button type="button" class="tmu-sbtn bad" onclick="tmuCloseSub('tmu-m-editor')">بستن</button>
+        <button type="button" class="tmu-sbtn pri" id="tmu-ed-save-btn" onclick="tmuSftpSaveEditor()">Save</button>
+        <button type="button" class="tmu-sbtn bad" onclick="tmuCloseSub('tmu-m-editor')">Close</button>
       </div>
     </div>
     <textarea id="tmu-ed-ta" class="tmu-ed-ta" spellcheck="false" autocapitalize="off" autocorrect="off"></textarea>
@@ -3622,13 +3623,13 @@ body.light .wa-err-box { color: #be123c; background: rgba(225, 29, 72, 0.1); }
 <div id="tmu-m-chmod" class="tmu-modal-bg" onclick="if(event.target===this)tmuCloseSub('tmu-m-chmod')">
   <div class="tmu-sheet">
     <div class="wa-between" style="margin-bottom:10px;">
-      <strong>تغییر سطح دسترسی (Chmod)</strong>
-      <button type="button" class="wa-btn bad sm" onclick="tmuCloseSub('tmu-m-chmod')">✕</button>
+      <strong>Change Permissions (Chmod)</strong>
+      <button type="button" class="wa-btn bad sm" onclick="tmuCloseSub('tmu-m-chmod')">×</button>
     </div>
     <div id="tmu-chmod-path" class="mono" style="font-size:.74rem; color:#7dd3fc; margin-bottom:8px; word-break:break-all;"></div>
-    <div class="wa-field"><label>کد Octal</label><input id="tmu-chmod-oct" class="wa-inp mono" maxlength="4" value="0644" oninput="tmuChmodSyncFromOct()"></div>
+    <div class="wa-field"><label>Octal Mode</label><input id="tmu-chmod-oct" class="wa-inp mono" maxlength="4" value="0644" oninput="tmuChmodSyncFromOct()"></div>
     <div class="tmu-chmod-grid" id="tmu-chmod-grid"></div>
-    <button type="button" class="wa-btn pri" style="width:100%; padding:10px;" onclick="tmuSftpApplyChmod()">اعمال دسترسی</button>
+    <button type="button" class="wa-btn pri" style="width:100%; padding:10px;" onclick="tmuSftpApplyChmod()">Apply Permissions</button>
   </div>
 </div>
 
@@ -3636,34 +3637,34 @@ body.light .wa-err-box { color: #be123c; background: rgba(225, 29, 72, 0.1); }
 <div id="tmu-m-s2s" class="tmu-modal-bg" onclick="if(event.target===this)tmuCloseSub('tmu-m-s2s')">
   <div class="tmu-sheet">
     <div class="wa-between" style="margin-bottom:10px;">
-      <strong id="tmu-s2s-title">انتقال فایل بین سرورها (Server-to-Server)</strong>
-      <button type="button" class="wa-btn bad sm" onclick="tmuCloseSub('tmu-m-s2s')">✕</button>
+      <strong id="tmu-s2s-title">Server-to-Server Transfer</strong>
+      <button type="button" class="wa-btn bad sm" onclick="tmuCloseSub('tmu-m-s2s')">×</button>
     </div>
     <div id="tmu-s2s-summary" style="font-size:.76rem; color:#93c5fd; background:#121523; padding:8px 10px; border-radius:10px; margin-bottom:10px; word-break:break-word;"></div>
     <div class="wa-grid2">
       <div class="wa-field">
-        <label id="tmu-s2s-host-lbl">سرور مقصد</label>
+        <label id="tmu-s2s-host-lbl">Destination Server</label>
         <select id="tmu-s2s-host" class="wa-sel" onchange="tmuS2sLoadDir('/root')"></select>
       </div>
       <div class="wa-field">
-        <label>نوع انتقال</label>
+        <label>Transfer Mode</label>
         <select id="tmu-s2s-op" class="wa-sel">
-          <option value="copy">کپی (Copy)</option>
-          <option value="move">انتقال (Move / حذف مبدا)</option>
+          <option value="copy">Copy</option>
+          <option value="move">Move (Delete Source)</option>
         </select>
       </div>
     </div>
     <div class="wa-field" style="margin-bottom:6px;">
-      <label id="tmu-s2s-path-lbl">مسیر روی سرور</label>
+      <label id="tmu-s2s-path-lbl">Remote Path</label>
       <div class="wa-row" style="gap:5px; flex-wrap:nowrap;">
         <input id="tmu-s2s-path" class="wa-inp mono" value="/root" style="direction:ltr;" onkeydown="if(event.key==='Enter')tmuS2sLoadDir(this.value)">
-        <button type="button" class="tmu-sbtn" onclick="tmuS2sLoadDir($('tmu-s2s-path').value)">باز کردن</button>
+        <button type="button" class="tmu-sbtn" onclick="tmuS2sLoadDir($('tmu-s2s-path').value)">Open</button>
         <button type="button" class="tmu-sbtn" onclick="tmuS2sGoUp()">..</button>
       </div>
     </div>
     <div id="tmu-s2s-browser" class="tmu-s2s-browser"></div>
     <div id="tmu-s2s-picked" class="mono hidden" style="font-size:.72rem; color:#35d07f; margin-top:7px;"></div>
-    <button type="button" id="tmu-s2s-go-btn" class="wa-btn pri" style="width:100%; padding:11px; margin-top:10px;" onclick="tmuS2sExecute()">شروع انتقال بین سرورها</button>
+    <button type="button" id="tmu-s2s-go-btn" class="wa-btn pri" style="width:100%; padding:11px; margin-top:10px;" onclick="tmuS2sExecute()">Start Server-to-Server Transfer</button>
   </div>
 </div>
 
@@ -3672,7 +3673,7 @@ body.light .wa-err-box { color: #be123c; background: rgba(225, 29, 72, 0.1); }
   <div class="wa-modal">
     <div class="wa-sheet-handle"></div>
     <div class="wa-between" style="margin-bottom:10px;">
-      <strong id="wa-dialog-title">تایید</strong>
+      <strong id="wa-dialog-title">Confirm</strong>
       <button type="button" class="wa-btn bad sm" onclick="waResolveDialog(null)"><span class="wa-vi" aria-hidden="true" style="width:14px;height:14px;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></span></button>
     </div>
     <div id="wa-dialog-body"></div>
@@ -7418,10 +7419,10 @@ function waFillTermServers() {
   const sel = $('wtm-srv');
   if (!sel) return;
   const prev = sel.value || 'local';
-  const mstLbl = lang === 'fa' ? 'سرور مستر (لوکال)' : 'Master Panel (Local)';
-  const flAll = lang === 'fa' ? 'همه سرورها (Fleet Exec)' : 'All Servers (Fleet Exec)';
-  const flIr = lang === 'fa' ? '[IR] همه سرورهای ایران (Fleet)' : '[IR] All Iran Servers (Fleet)';
-  const flFr = lang === 'fa' ? 'همه سرورهای خارج (Fleet)' : 'All Foreign Servers (Fleet)';
+  const mstLbl = 'Master Panel (Local)';
+  const flAll = 'All Servers (Fleet Exec)';
+  const flIr = '[IR] All Iran Servers (Fleet)';
+  const flFr = 'All Foreign Servers (Fleet)';
   sel.innerHTML = `<option value="local">${mstLbl}</option>` +
     `<option value="fleet:all">${flAll}</option>` +
     `<option value="fleet:iran">${flIr}</option>` +
@@ -8962,7 +8963,7 @@ const TMU = {
   mods: { ctrl: 0, alt: 0, shift: 0 }, // 0=off, 1=armed, 2=locked
   keypadOpen: false,
   theme: ls.get('mc_tmu_theme', 'termius'),
-  fontSize: parseFloat(ls.get('mc_tmu_fs', '12.5')) || 12.5,
+  fontSize: parseFloat(ls.get('mc_tmu_fs_v2', '8')) || 8,
   composing: false,
   sftp: {
     hostKey: '',
@@ -9013,7 +9014,7 @@ function tmuParseTargetKey(k) {
   return { kind: 'local' };
 }
 function tmuTargetLabel(t) {
-  if (!t || t.kind === 'local') return { title: lang === 'fa' ? 'سرور مستر (Local)' : 'Master (Local)', sub: 'local, bash, master' };
+  if (!t || t.kind === 'local') return { title: 'Master (Local)', sub: 'local, bash, master' };
   if (t.kind === 'server') {
     const s = SERVERS.find(x => +x.id === +t.server_id);
     if (s) return { title: s.name || s.host, sub: `ssh, ${s.username || 'root'}, ${s.ipv4 || s.host}:${s.port || 22}` };
@@ -9180,7 +9181,7 @@ function tmuRenderHosts() {
   if (!TMU.hideLocal) {
     items.push({
       key: 'local', kind: 'local', role: 'master',
-      title: lang === 'fa' ? 'سرور مستر (Master Local)' : 'Master Server (Local)',
+      title: 'Master Server (Local)',
       sub: 'local, bash, master',
       cc: '', online: true, target: { kind: 'local' }
     });
@@ -9217,7 +9218,7 @@ function tmuRenderHosts() {
 
   if ($('tmu-hosts-cnt')) $('tmu-hosts-cnt').textContent = String(filtered.length);
   if (!filtered.length) {
-    box.innerHTML = `<div class="wa-empty" style="color:#8c96b2;">${lang === 'fa' ? 'هاستی یافت نشد. با دکمه + بالا می‌توانید هاست دلخواه اضافه کنید.' : 'No hosts found. Tap + to add a custom SSH host.'}</div>`;
+    box.innerHTML = `<div class="wa-empty" style="color:#8c96b2;">${'No hosts found. Tap + to add a custom SSH host.'}</div>`;
     return;
   }
 
@@ -9277,7 +9278,7 @@ function tmuOnHostCardTap(key) {
 function tmuOpenAddHostModal() {
   const sel = $('tmu-ch-prof');
   if (sel) {
-    sel.innerHTML = `<option value="0">— ${lang === 'fa' ? 'رمز دستی' : 'Manual Password'} —</option>` +
+    sel.innerHTML = `<option value="0">— ${'Manual Password'} —</option>` +
       TMU.sshProfiles.map(p => `<option value="${p.id}">${esc(p.name || p.username)} (${esc(p.username)}:${p.port || 22})</option>`).join('');
   }
   if ($('tmu-ch-host')) $('tmu-ch-host').value = '';
@@ -9303,7 +9304,7 @@ async function tmuConnectCustomHost(destMode) {
     const pp = parseInt(sp[1], 10);
     if (pp > 0 && pp <= 65535) { rawHost = sp[0].trim(); port = pp; }
   }
-  if (!rawHost) { toast(lang === 'fa' ? 'آی‌پی یا دامنه را وارد کنید' : 'Enter host/IP', true); return; }
+  if (!rawHost) { toast('Enter host/IP', true); return; }
   const pass = $('tmu-ch-pass').value || '';
   const profId = parseInt($('tmu-ch-prof').value || '0', 10) || 0;
   const saveCred = $('tmu-ch-save').checked;
@@ -9318,16 +9319,16 @@ async function tmuConnectCustomHost(destMode) {
   else tmuOpenSessionFor(target);
 }
 async function tmuDeleteCustomHost(host, port) {
-  if (!(await waConfirm(lang === 'fa' ? `هاست ${host}:${port} از لیست حذف شود؟` : `Remove saved host ${host}:${port}?`, { title: 'Hosts' }))) return;
+  if (!(await waConfirm(`Remove saved host ${host}:${port}?`, { title: 'Hosts' }))) return;
   const r = await api(`api/terminal/hosts?host=${encodeURIComponent(host)}&port=${port}`, 'DELETE');
-  if (r && r.ok) { toast(lang === 'fa' ? 'حذف شد' : 'Removed'); tmuLoadMeta(); }
+  if (r && r.ok) { toast('Removed'); tmuLoadMeta(); }
 }
 function tmuOpenSrvAuthModal(srvId, nextMode) {
   const s = SERVERS.find(x => +x.id === +srvId);
   if (!s) return;
   $('tmu-auth-sid').value = String(s.id);
   $('tmu-auth-mode').value = nextMode || 'terminal';
-  $('tmu-auth-title').textContent = (lang === 'fa' ? 'رمز SSH سرور ' : 'SSH Auth — ') + (s.name || s.host);
+  $('tmu-auth-title').textContent = ('SSH Auth — ') + (s.name || s.host);
   $('tmu-auth-sub').textContent = `${s.ipv4 || s.host}:${s.port || 22}`;
   $('tmu-auth-user').value = s.username || 'root';
   $('tmu-auth-port').value = String(s.port || 22);
@@ -9339,7 +9340,7 @@ async function tmuSubmitSrvAuth() {
   const sid = parseInt($('tmu-auth-sid').value || '0', 10);
   const mode = $('tmu-auth-mode').value || 'terminal';
   const pass = $('tmu-auth-pass').value || '';
-  if (!sid || !pass) { toast(lang === 'fa' ? 'رمز عبور را وارد کنید' : 'Enter password', true); return; }
+  if (!sid || !pass) { toast('Enter password', true); return; }
   const btn = $('tmu-auth-btn');
   btn.disabled = true;
   try {
@@ -9350,12 +9351,12 @@ async function tmuSubmitSrvAuth() {
       password: pass
     }, 15000);
     if (r && r.ok) {
-      toast(lang === 'fa' ? 'احراز هویت ذخیره شد' : 'Credentials verified & saved');
+      toast('Credentials verified & saved');
       tmuCloseSub('tmu-m-auth');
       if (mode === 'sftp') tmuOpenSftpFor({ kind: 'server', server_id: sid });
       else tmuOpenSessionFor({ kind: 'server', server_id: sid });
     } else {
-      toast((r && r.error) || (lang === 'fa' ? 'رمز عبور نادرست است' : 'Authentication failed'), true);
+      toast((r && r.error) || ('Authentication failed'), true);
     }
   } finally { btn.disabled = false; }
 }
@@ -9368,13 +9369,13 @@ function tmuMeasureGrid() {
   const stage = $('tmu-term-stage');
   const meas = $('tmu-term-measure');
   if (!stage || !meas) return { cols: 64, rows: 24 };
-  const cw = Math.max(5.5, meas.getBoundingClientRect().width / 10);
-  const ch = Math.max(12, meas.getBoundingClientRect().height);
+  const cw = Math.max(2.2, meas.getBoundingClientRect().width / 10);
+  const ch = Math.max(5.2, meas.getBoundingClientRect().height);
   const w = Math.max(180, stage.clientWidth - 20);
   const h = Math.max(120, stage.clientHeight - 16);
   return {
-    cols: Math.max(28, Math.min(220, Math.floor(w / cw))),
-    rows: Math.max(10, Math.min(72, Math.floor(h / ch)))
+    cols: Math.max(28, Math.min(260, Math.floor(w / cw))),
+    rows: Math.max(10, Math.min(140, Math.floor(h / ch)))
   };
 }
 function tmuFitActiveTerminal() {
@@ -9531,7 +9532,7 @@ function tmuClearActiveScreen() {
 function tmuCopyTermOutput() {
   const s = tmuGetActiveSession();
   if (!s) return;
-  copyText(s.term.getPlainText(), lang === 'fa' ? 'متن ترمینال' : 'Terminal text');
+  copyText(s.term.getPlainText(), 'Terminal text');
 }
 async function tmuCloseSessionById(sid) {
   const idx = TMU.sessions.findIndex(s => s.id === sid);
@@ -9569,7 +9570,7 @@ function tmuSendRaw(data) {
   const s = tmuGetActiveSession();
   if (!s || !data) return;
   if (!s.ws || s.ws.readyState !== 1) {
-    toast(lang === 'fa' ? 'اتصال ترمینال برقرار نیست' : 'Terminal disconnected', true);
+    toast('Terminal disconnected', true);
     return;
   }
   try { s.ws.send(JSON.stringify({ type: 'input', data })); } catch (e) {}
@@ -9586,6 +9587,7 @@ function tmuToggleMod(m) {
   TMU.mods[m] = (TMU.mods[m] + 1) % 3; // off -> armed (one-shot) -> locked -> off
   tmuUpdateModUI();
   waHaptic('selection');
+  if (TMU.mods[m] > 0) tmuFocusInput();
 }
 function tmuConsumeOneShotMods() {
   let changed = false;
@@ -9603,7 +9605,8 @@ function tmuTransformInput(str) {
     let ch = str[i];
     if (hasS && ch >= 'a' && ch <= 'z') ch = ch.toUpperCase();
     if (hasC) {
-      const low = ch.toLowerCase();
+      const faToEn = { 'ش':'a','ذ':'b','ز':'c','ی':'d','ث':'e','ب':'f','ل':'g','ا':'h','ه':'i','ت':'j','ن':'k','م':'l','پ':'m','د':'n','خ':'o','ح':'p','ض':'q','ق':'r','س':'s','ف':'t','ع':'u','ر':'v','ص':'w','ط':'x','غ':'y','ظ':'z' };
+      const low = (faToEn[ch] || ch).toLowerCase();
       const cc = low.charCodeAt(0);
       if (cc >= 97 && cc <= 122) ch = String.fromCharCode(cc - 96);
       else if (ch === '[') ch = '\x1b';
@@ -9651,10 +9654,10 @@ async function tmuPasteClipboard() {
   try {
     if (navigator.clipboard && navigator.clipboard.readText) {
       const txt = await navigator.clipboard.readText();
-      if (txt) { tmuSendRaw(txt); toast(lang === 'fa' ? 'متن جای‌گذاری شد' : 'Pasted'); return; }
+      if (txt) { tmuSendRaw(txt); toast('Pasted'); return; }
     }
   } catch (e) {}
-  const txt = await waPrompt(lang === 'fa' ? 'متن یا دستور برای ارسال به ترمینال را پیست کنید:' : 'Paste text to send to terminal:', '', { title: 'Paste', mono: true });
+  const txt = await waPrompt('Paste text to send to terminal:', '', { title: 'Paste', mono: true });
   if (txt) tmuSendRaw(txt);
 }
 function tmuFocusInput(ev) {
@@ -9700,10 +9703,22 @@ function tmuFocusInput(ev) {
     const spec = { Home: '\x1b[H', End: '\x1b[F', PageUp: '\x1b[5~', PageDown: '\x1b[6~', Delete: '\x1b[3~', Insert: '\x1b[2~',
       F1: '\x1bOP', F2: '\x1bOQ', F3: '\x1bOR', F4: '\x1bOS', F5: '\x1b[15~', F6: '\x1b[17~', F7: '\x1b[18~', F8: '\x1b[19~', F9: '\x1b[20~', F10: '\x1b[21~', F11: '\x1b[23~', F12: '\x1b[24~' };
     if (spec[e.key]) { e.preventDefault(); tmuSendRaw(spec[e.key]); return; }
-    if ((e.ctrlKey || e.metaKey) && e.key.length === 1) {
-      if (e.key.toLowerCase() === 'v' && e.metaKey) return;
-      const cc = e.key.toLowerCase().charCodeAt(0);
+    if (e.ctrlKey && !e.altKey) {
+      const km = /^Key([A-Z])$/.exec(e.code || '');
+      const ch = km ? km[1].toLowerCase() : (e.key && e.key.length === 1 ? e.key.toLowerCase() : '');
+      if (e.shiftKey && (ch === 'c' || ch === 'v')) return;
+      const cc = ch ? ch.charCodeAt(0) : 0;
       if (cc >= 97 && cc <= 122) { e.preventDefault(); tmuSendRaw(String.fromCharCode(cc - 96)); return; }
+      if (e.key === '[') { e.preventDefault(); tmuSendRaw('\x1b'); return; }
+      if (e.key === '\\') { e.preventDefault(); tmuSendRaw('\x1c'); return; }
+      if (e.key === ']') { e.preventDefault(); tmuSendRaw('\x1d'); return; }
+    }
+    if (TMU.mods.ctrl > 0 && !e.ctrlKey && !e.metaKey) {
+      const km = /^Key([A-Z])$/.exec(e.code || '');
+      if (km) {
+        const cc = km[1].toLowerCase().charCodeAt(0);
+        if (cc >= 97 && cc <= 122) { e.preventDefault(); tmuConsumeOneShotMods(); tmuSendRaw(String.fromCharCode(cc - 96)); return; }
+      }
     }
     if (e.altKey && e.key.length === 1) { e.preventDefault(); tmuSendRaw('\x1b' + e.key); return; }
   });
@@ -9721,6 +9736,21 @@ function tmuFocusInput(ev) {
   px.addEventListener('paste', e => {
     const txt = (e.clipboardData || window.clipboardData)?.getData('text');
     if (txt) { e.preventDefault(); tmuSendRaw(txt); px.value = ' '; }
+  });
+  document.addEventListener('keydown', e => {
+    if (!TMU.open || TMU.view !== 'term') return;
+    if (e.target === px) return;
+    if (!e.ctrlKey || e.altKey || e.metaKey || e.shiftKey) return;
+    const km = /^Key([A-Z])$/.exec(e.code || '');
+    const ch = km ? km[1].toLowerCase() : (e.key && e.key.length === 1 ? e.key.toLowerCase() : '');
+    if (ch !== 'c' && ch !== 'd' && ch !== 'z' && ch !== 'l') return;
+    const tag = (e.target && e.target.tagName) ? e.target.tagName.toUpperCase() : '';
+    const sel = window.getSelection ? String(window.getSelection() || '') : '';
+    if (ch === 'c' && sel.length > 0) return;
+    if ((tag === 'INPUT' || tag === 'TEXTAREA') && e.target.id !== 'tmu-quick-inp') return;
+    if (e.target && e.target.id === 'tmu-quick-inp' && e.target.value) return;
+    e.preventDefault();
+    tmuSendRaw(String.fromCharCode(ch.charCodeAt(0) - 96));
   });
 })();
 
@@ -9764,8 +9794,8 @@ function tmuSetTermTheme(th) {
   tmuApplyTermStyle();
 }
 function tmuStepFont(d) {
-  TMU.fontSize = Math.max(10, Math.min(18, +(TMU.fontSize + d * 0.5).toFixed(1)));
-  ls.set('mc_tmu_fs', String(TMU.fontSize));
+  TMU.fontSize = Math.max(4, Math.min(24, +(TMU.fontSize + d * 0.5).toFixed(1)));
+  ls.set('mc_tmu_fs_v2', String(TMU.fontSize));
   tmuApplyTermStyle();
   tmuFitActiveTerminal();
 }
@@ -9825,7 +9855,7 @@ function tmuQuickAttachUpload() {
 /* ════════════════════ FULL SFTP FILE MANAGER & SERVER-TO-SERVER ENGINE ════════════════════ */
 function tmuBuildHostOptionsHtml(selectedKey) {
   const opts = [];
-  if (!TMU.hideLocal) opts.push({ key: 'local', lbl: (lang === 'fa' ? '🖥 سرور مستر (Local)' : '🖥 Master (Local)') });
+  if (!TMU.hideLocal) opts.push({ key: 'local', lbl: ('Master (Local)') });
   SERVERS.forEach(s => opts.push({ key: 'srv:' + s.id, lbl: `${s.role === 'iran' ? '[IR]' : '[FR]'} ${s.name} (${s.ipv4 || s.host})` }));
   TMU.customHosts.forEach(c => opts.push({ key: `cus|${c.host}|${+c.port || 22}|${c.username || 'root'}`, lbl: `SSH ${c.username || 'root'}@${c.host}:${+c.port || 22}` }));
   return opts.map(o => `<option value="${esc(o.key)}"${o.key === selectedKey ? ' selected' : ''}>${esc(o.lbl)}</option>`).join('');
@@ -9896,7 +9926,7 @@ async function tmuSftpLoadDir(path) {
   TMU.sftp.loading = true;
   TMU.sftp.selected.clear();
   tmuSftpSyncBatchBar();
-  box.innerHTML = `<div class="wa-empty" style="color:#8c96b2;">${lang === 'fa' ? 'در حال بارگذاری فایل‌ها...' : 'Loading directory...'}</div>`;
+  box.innerHTML = `<div class="wa-empty" style="color:#8c96b2;">${'Loading directory...'}</div>`;
   const r = await api('api/sftp/ops', 'POST', tmuSftpPayload({ action: 'list', path: path || '/' }), 30000);
   TMU.sftp.loading = false;
   if (!r || !r.ok) {
@@ -9909,7 +9939,7 @@ async function tmuSftpLoadDir(path) {
     if (TMU.sftp.target && TMU.sftp.target.kind === 'server' && /credentials|auth|password/i.test(err)) {
       tmuOpenSrvAuthModal(TMU.sftp.target.server_id, 'sftp');
     }
-    box.innerHTML = `<div class="wa-empty" style="color:#fda4af;">${esc(err)}<div style="margin-top:10px;"><button type="button" class="tmu-sbtn sky" onclick="tmuSftpLoadDir('/')">رفتن به /</button></div></div>`;
+    box.innerHTML = `<div class="wa-empty" style="color:#fda4af;">${esc(err)}<div style="margin-top:10px;"><button type="button" class="tmu-sbtn sky" onclick="tmuSftpLoadDir('/')">Go to /</button></div></div>`;
     return;
   }
   TMU.sftp.path = r.path || path || '/';
@@ -9927,7 +9957,7 @@ function tmuSftpGoUp() {
   tmuSftpLoadDir(idx <= 0 ? '/' : cur.slice(0, idx));
 }
 async function tmuSftpPromptPath() {
-  const p = await waPrompt(lang === 'fa' ? 'مسیر مورد نظر را وارد کنید:' : 'Enter remote path:', TMU.sftp.path || '/', { title: 'SFTP Path', mono: true });
+  const p = await waPrompt('Enter remote path:', TMU.sftp.path || '/', { title: 'SFTP Path', mono: true });
   if (p && p.trim()) tmuSftpLoadDir(p.trim());
 }
 function tmuSftpRenderBreadcrumb() {
@@ -9952,7 +9982,7 @@ function tmuSftpToggleHidden() {
 function tmuSftpCycleSort() {
   const order = ['name', 'size', 'mtime'];
   TMU.sftp.sortBy = order[(order.indexOf(TMU.sftp.sortBy) + 1) % order.length];
-  toast((lang === 'fa' ? 'مرتب‌سازی: ' : 'Sort: ') + TMU.sftp.sortBy.toUpperCase());
+  toast(('Sort: ') + TMU.sftp.sortBy.toUpperCase());
   tmuSftpRenderList();
 }
 function tmuSftpToggleSelectMode() {
@@ -9973,7 +10003,7 @@ function tmuSftpSyncBatchBar() {
   const bar = $('tmu-sftp-batch');
   const cnt = TMU.sftp.selected.size;
   if (bar) bar.classList.toggle('show', cnt > 0);
-  if ($('tmu-sftp-batch-cnt')) $('tmu-sftp-batch-cnt').textContent = cnt + (lang === 'fa' ? ' مورد انتخاب‌شده' : ' selected');
+  if ($('tmu-sftp-batch-cnt')) $('tmu-sftp-batch-cnt').textContent = cnt + (' selected');
 }
 function tmuFmtDate(ts) {
   if (!ts) return '';
@@ -10001,14 +10031,14 @@ function tmuSftpRenderList() {
     return a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: 'base' });
   });
   if (!list.length) {
-    box.innerHTML = `<div class="wa-empty" style="color:#8c96b2;">${lang === 'fa' ? 'این پوشه خالی است.' : 'Directory is empty.'}</div>`;
+    box.innerHTML = `<div class="wa-empty" style="color:#8c96b2;">${'Directory is empty.'}</div>`;
     return;
   }
   box.innerHTML = list.map((e, idx) => {
     const isSel = TMU.sftp.selected.has(e.path);
     const icoCls = e.is_dir ? 'dir' : (e.is_link ? 'link' : (tmuIsArchive(e.name) ? 'arc' : (tmuIsEditable(e.name) ? 'code' : '')));
     const ico = e.is_dir ? waIco('folder', 18) : waIco('file', 17);
-    const szTxt = e.is_dir ? (lang === 'fa' ? 'پوشه' : 'DIR') : fmtBytes(e.size || 0);
+    const szTxt = e.is_dir ? ('DIR') : fmtBytes(e.size || 0);
     const sub = `${szTxt} · ${e.mode || '0644'}${e.mtime ? ' · ' + tmuFmtDate(e.mtime) : ''}`;
     return `<div class="tmu-f-row ${isSel ? 'sel' : ''}" data-path="${esc(e.path)}" onclick="tmuSftpRowTap(this.dataset.path)">
       <div class="tmu-f-l">
@@ -10048,20 +10078,20 @@ function tmuSftpOpenItemMenu(path) {
   $('tmu-fact-meta').textContent = `${item.path} · ${item.is_dir ? 'DIR' : fmtBytes(item.size || 0)} · ${item.mode || ''}`;
   const btns = [];
   if (item.is_dir) {
-    btns.push(`<button type="button" class="tmu-act-item" onclick="tmuCloseSub('tmu-m-fact'); tmuSftpLoadDir(TMU.sftp.actItem.path)"><span>📂 باز کردن پوشه</span><span>›</span></button>`);
+    btns.push(`<button type="button" class="tmu-act-item" onclick="tmuCloseSub('tmu-m-fact'); tmuSftpLoadDir(TMU.sftp.actItem.path)"><span>Open Folder</span><span>›</span></button>`);
   } else {
-    btns.push(`<button type="button" class="tmu-act-item" onclick="tmuCloseSub('tmu-m-fact'); tmuSftpOpenEditor(TMU.sftp.actItem)"><span>✎ ویرایش متن / کد</span><span>Edit</span></button>`);
+    btns.push(`<button type="button" class="tmu-act-item" onclick="tmuCloseSub('tmu-m-fact'); tmuSftpOpenEditor(TMU.sftp.actItem)"><span>Edit Text / Code</span><span>Edit</span></button>`);
   }
-  btns.push(`<button type="button" class="tmu-act-item" onclick="tmuCloseSub('tmu-m-fact'); tmuSftpDownload(TMU.sftp.actItem)"><span>⬇ دانلود به گوشی ${item.is_dir ? '(.tar.gz)' : ''}</span><span style="color:#35d07f;">Download</span></button>`);
-  btns.push(`<button type="button" class="tmu-act-item" onclick="tmuCloseSub('tmu-m-fact'); tmuSftpOpenPushModal([TMU.sftp.actItem.path])"><span>⇄ ارسال / کپی به سرور دیگر</span><span style="color:#7dd3fc;">Server→Server</span></button>`);
-  btns.push(`<button type="button" class="tmu-act-item" onclick="tmuCloseSub('tmu-m-fact'); tmuSftpRename(TMU.sftp.actItem)"><span>✎ تغییر نام / جابه‌جایی</span><span>Rename</span></button>`);
-  btns.push(`<button type="button" class="tmu-act-item" onclick="tmuCloseSub('tmu-m-fact'); tmuSftpOpenChmod(TMU.sftp.actItem)"><span>🛡 سطح دسترسی (Chmod)</span><span class="mono">${esc(item.mode || '0644')}</span></button>`);
-  btns.push(`<button type="button" class="tmu-act-item" onclick="tmuCloseSub('tmu-m-fact'); tmuSftpCompress(TMU.sftp.actItem)"><span>📦 فشرده‌سازی (.tar.gz)</span><span>Archive</span></button>`);
+  btns.push(`<button type="button" class="tmu-act-item" onclick="tmuCloseSub('tmu-m-fact'); tmuSftpDownload(TMU.sftp.actItem)"><span>Download ${item.is_dir ? '(.tar.gz)' : ''}</span><span style="color:#35d07f;">Download</span></button>`);
+  btns.push(`<button type="button" class="tmu-act-item" onclick="tmuCloseSub('tmu-m-fact'); tmuSftpOpenPushModal([TMU.sftp.actItem.path])"><span>Send / Copy to Server</span><span style="color:#7dd3fc;">Server→Server</span></button>`);
+  btns.push(`<button type="button" class="tmu-act-item" onclick="tmuCloseSub('tmu-m-fact'); tmuSftpRename(TMU.sftp.actItem)"><span>Rename / Move</span><span>Rename</span></button>`);
+  btns.push(`<button type="button" class="tmu-act-item" onclick="tmuCloseSub('tmu-m-fact'); tmuSftpOpenChmod(TMU.sftp.actItem)"><span>Permissions (Chmod)</span><span class="mono">${esc(item.mode || '0644')}</span></button>`);
+  btns.push(`<button type="button" class="tmu-act-item" onclick="tmuCloseSub('tmu-m-fact'); tmuSftpCompress(TMU.sftp.actItem)"><span>Compress (.tar.gz)</span><span>Archive</span></button>`);
   if (!item.is_dir && tmuIsArchive(item.name)) {
-    btns.push(`<button type="button" class="tmu-act-item" onclick="tmuCloseSub('tmu-m-fact'); tmuSftpExtract(TMU.sftp.actItem)"><span>📤 استخراج آرشیو (Extract)</span><span>Unpack</span></button>`);
+    btns.push(`<button type="button" class="tmu-act-item" onclick="tmuCloseSub('tmu-m-fact'); tmuSftpExtract(TMU.sftp.actItem)"><span>Extract Archive</span><span>Unpack</span></button>`);
   }
-  btns.push(`<button type="button" class="tmu-act-item" onclick="tmuCloseSub('tmu-m-fact'); copyText(TMU.sftp.actItem.path, 'Path')"><span>⎘ کپی مسیر کامل</span><span>Copy</span></button>`);
-  btns.push(`<button type="button" class="tmu-act-item bad" onclick="tmuCloseSub('tmu-m-fact'); tmuSftpDeletePaths([TMU.sftp.actItem.path])"><span>🗑 حذف ${item.is_dir ? 'پوشه و محتویات' : 'فایل'}</span><span>Delete</span></button>`);
+  btns.push(`<button type="button" class="tmu-act-item" onclick="tmuCloseSub('tmu-m-fact'); copyText(TMU.sftp.actItem.path, 'Path')"><span>Copy Full Path</span><span>Copy</span></button>`);
+  btns.push(`<button type="button" class="tmu-act-item bad" onclick="tmuCloseSub('tmu-m-fact'); tmuSftpDeletePaths([TMU.sftp.actItem.path])"><span>Delete ${item.is_dir ? 'Folder' : 'File'}</span><span>Delete</span></button>`);
   $('tmu-fact-btns').innerHTML = btns.join('');
   tmuOpenSub('tmu-m-fact');
 }
@@ -10115,7 +10145,7 @@ async function tmuSftpUploadInput(inp, isFolder) {
   }
   inp.value = '';
   if (prog) prog.classList.remove('show');
-  if (okCnt > 0) toast((lang === 'fa' ? 'آپلود انجام شد: ' : 'Uploaded: ') + okCnt + (errMsg ? ' (partial)' : ''));
+  if (okCnt > 0) toast(('Uploaded: ') + okCnt + (errMsg ? ' (partial)' : ''));
   else toast(errMsg || 'Upload failed', true);
   tmuSftpRefresh();
 }
@@ -10123,7 +10153,7 @@ async function tmuSftpUploadInput(inp, isFolder) {
 /* ── SFTP Download to Phone/Device (Native Telegram Mini App Ticket + Browser Blob) ── */
 async function tmuSftpDownload(item) {
   if (!item) return;
-  toast(lang === 'fa' ? 'در حال آماده‌سازی دانلود...' : 'Preparing download...');
+  toast('Preparing download...');
   const payload = tmuSftpPayload({ path: item.path, is_dir: !!item.is_dir });
   if (WA_IS_TG) {
     const tr = await api('api/sftp/dl-ticket', 'POST', payload, 20000);
@@ -10158,13 +10188,13 @@ async function tmuSftpDownload(item) {
     a.href = u; a.download = fname;
     document.body.appendChild(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(u), 5000);
-    toast(lang === 'fa' ? 'دانلود شروع شد' : 'Download started');
+    toast('Download started');
   } catch (e) { toast(e.message || 'Download failed', true); }
 }
 
 /* ── SFTP Editor, Create, Rename, Delete, Chmod, Compress & Extract ── */
 async function tmuSftpOpenEditor(item) {
-  toast(lang === 'fa' ? 'در حال خواندن فایل...' : 'Reading file...');
+  toast('Reading file...');
   const r = await api('api/sftp/ops', 'POST', tmuSftpPayload({ action: 'read', path: item.path }), 25000);
   if (!r || !r.ok) { toast((r && r.error) || 'Read failed', true); return; }
   TMU.sftp.editorPath = item.path;
@@ -10184,60 +10214,60 @@ async function tmuSftpSaveEditor() {
     const r = await api('api/sftp/ops', 'POST', tmuSftpPayload({
       action: 'write', path: TMU.sftp.editorPath, content: $('tmu-ed-ta').value
     }), 30000);
-    if (r && r.ok) { toast(lang === 'fa' ? 'فایل ذخیره شد' : 'File saved'); tmuCloseSub('tmu-m-editor'); tmuSftpRefresh(); }
+    if (r && r.ok) { toast('File saved'); tmuCloseSub('tmu-m-editor'); tmuSftpRefresh(); }
     else toast((r && r.error) || 'Save failed', true);
   } finally { if (btn) btn.disabled = false; }
 }
 async function tmuSftpNewFolder() {
-  const nm = await waPrompt(lang === 'fa' ? 'نام پوشه جدید:' : 'New folder name:', '', { title: 'New Folder', mono: true });
+  const nm = await waPrompt('New folder name:', '', { title: 'New Folder', mono: true });
   if (!nm || !nm.trim()) return;
   const dest = (TMU.sftp.path.replace(/\/+$/, '') || '') + '/' + nm.trim().replace(/^\/+/, '');
   const r = await api('api/sftp/ops', 'POST', tmuSftpPayload({ action: 'mkdir', path: dest }));
-  if (r && r.ok) { toast(lang === 'fa' ? 'پوشه ساخته شد' : 'Folder created'); tmuSftpRefresh(); }
+  if (r && r.ok) { toast('Folder created'); tmuSftpRefresh(); }
   else toast((r && r.error) || 'Failed', true);
 }
 async function tmuSftpNewFile() {
-  const nm = await waPrompt(lang === 'fa' ? 'نام فایل جدید:' : 'New file name:', '', { title: 'New File', mono: true });
+  const nm = await waPrompt('New file name:', '', { title: 'New File', mono: true });
   if (!nm || !nm.trim()) return;
   const dest = (TMU.sftp.path.replace(/\/+$/, '') || '') + '/' + nm.trim().replace(/^\/+/, '');
   const r = await api('api/sftp/ops', 'POST', tmuSftpPayload({ action: 'touch', path: dest }));
-  if (r && r.ok) { toast(lang === 'fa' ? 'فایل ساخته شد' : 'File created'); tmuSftpRefresh(); }
+  if (r && r.ok) { toast('File created'); tmuSftpRefresh(); }
   else toast((r && r.error) || 'Failed', true);
 }
 async function tmuSftpRename(item) {
-  const nw = await waPrompt(lang === 'fa' ? 'نام یا مسیر جدید:' : 'New name or path:', item.path, { title: 'Rename / Move', mono: true });
+  const nw = await waPrompt('New name or path:', item.path, { title: 'Rename / Move', mono: true });
   if (!nw || !nw.trim() || nw.trim() === item.path) return;
   let targetPath = nw.trim();
   if (!targetPath.startsWith('/')) targetPath = (TMU.sftp.path.replace(/\/+$/, '') || '') + '/' + targetPath;
   const r = await api('api/sftp/ops', 'POST', tmuSftpPayload({ action: 'rename', path: item.path, new_path: targetPath }));
-  if (r && r.ok) { toast(lang === 'fa' ? 'تغییر نام انجام شد' : 'Renamed'); tmuSftpRefresh(); }
+  if (r && r.ok) { toast('Renamed'); tmuSftpRefresh(); }
   else toast((r && r.error) || 'Rename failed', true);
 }
 async function tmuSftpDeletePaths(paths) {
   if (!paths || !paths.length) return;
   const msg = paths.length === 1
-    ? (lang === 'fa' ? `آیا «${paths[0]}» برای همیشه حذف شود؟` : `Permanently delete "${paths[0]}"?`)
-    : (lang === 'fa' ? `آیا ${paths.length} مورد انتخاب‌شده حذف شوند؟` : `Delete ${paths.length} selected items?`);
+    ? (`Permanently delete "${paths[0]}"?`)
+    : (`Delete ${paths.length} selected items?`);
   if (!(await waConfirm(msg, { title: 'Delete' }))) return;
   const r = paths.length === 1
     ? await api('api/sftp/ops', 'POST', tmuSftpPayload({ action: 'delete', path: paths[0] }), 45000)
     : await api('api/sftp/ops', 'POST', tmuSftpPayload({ action: 'batch_delete', path: TMU.sftp.path || '/', paths }), 45000);
-  if (r && r.ok) { toast(lang === 'fa' ? 'حذف شد' : 'Deleted'); tmuSftpClearSel(); tmuSftpRefresh(); }
+  if (r && r.ok) { toast('Deleted'); tmuSftpClearSel(); tmuSftpRefresh(); }
   else toast((r && r.error) || 'Delete failed', true);
 }
 function tmuSftpDeleteSelected() {
   tmuSftpDeletePaths(Array.from(TMU.sftp.selected));
 }
 async function tmuSftpCompress(item) {
-  toast(lang === 'fa' ? 'در حال فشرده‌سازی...' : 'Compressing...');
+  toast('Compressing...');
   const r = await api('api/sftp/ops', 'POST', tmuSftpPayload({ action: 'compress', path: item.path }), 60000);
-  if (r && r.ok) { toast(lang === 'fa' ? 'آرشیو ساخته شد' : 'Archive created'); tmuSftpRefresh(); }
+  if (r && r.ok) { toast('Archive created'); tmuSftpRefresh(); }
   else toast((r && r.error) || 'Compress failed', true);
 }
 async function tmuSftpExtract(item) {
-  toast(lang === 'fa' ? 'در حال استخراج...' : 'Extracting...');
+  toast('Extracting...');
   const r = await api('api/sftp/ops', 'POST', tmuSftpPayload({ action: 'extract', path: item.path, new_path: TMU.sftp.path }), 60000);
-  if (r && r.ok) { toast(lang === 'fa' ? 'استخراج انجام شد' : 'Extracted'); tmuSftpRefresh(); }
+  if (r && r.ok) { toast('Extracted'); tmuSftpRefresh(); }
   else toast((r && r.error) || 'Extract failed', true);
 }
 
@@ -10278,7 +10308,7 @@ function tmuChmodSyncFromOct() {
 async function tmuSftpApplyChmod() {
   const mode = ($('tmu-chmod-oct').value || '').trim();
   const r = await api('api/sftp/ops', 'POST', tmuSftpPayload({ action: 'chmod', path: TMU.sftp.chmodPath, mode }));
-  if (r && r.ok) { toast(lang === 'fa' ? 'دسترسی اعمال شد' : 'Permissions updated'); tmuCloseSub('tmu-m-chmod'); tmuSftpRefresh(); }
+  if (r && r.ok) { toast('Permissions updated'); tmuCloseSub('tmu-m-chmod'); tmuSftpRefresh(); }
   else toast((r && r.error) || 'Chmod failed', true);
 }
 
@@ -10289,10 +10319,10 @@ function tmuSftpOpenPushModal(srcPaths) {
   TMU.s2s.fixedTarget = Object.assign({}, TMU.sftp.target);
   TMU.s2s.fixedPaths = srcPaths.slice();
   TMU.s2s.pickedPaths.clear();
-  $('tmu-s2s-title').textContent = lang === 'fa' ? 'ارسال فایل به سرور دیگر (Push)' : 'Send to Another Server (Push)';
-  $('tmu-s2s-host-lbl').textContent = lang === 'fa' ? 'سرور مقصد' : 'Destination Server';
-  $('tmu-s2s-path-lbl').textContent = lang === 'fa' ? 'پوشه مقصد روی سرور' : 'Destination Directory';
-  $('tmu-s2s-summary').textContent = (lang === 'fa' ? 'مبدا: ' : 'From: ') + tmuTargetLabel(TMU.s2s.fixedTarget).title + ' — ' + (srcPaths.length === 1 ? srcPaths[0] : (srcPaths.length + ' items'));
+  $('tmu-s2s-title').textContent = 'Send to Another Server (Push)';
+  $('tmu-s2s-host-lbl').textContent = 'Destination Server';
+  $('tmu-s2s-path-lbl').textContent = 'Destination Directory';
+  $('tmu-s2s-summary').textContent = ('From: ') + tmuTargetLabel(TMU.s2s.fixedTarget).title + ' — ' + (srcPaths.length === 1 ? srcPaths[0] : (srcPaths.length + ' items'));
   $('tmu-s2s-picked').classList.add('hidden');
   tmuS2sInitRemotePicker();
 }
@@ -10304,12 +10334,12 @@ function tmuSftpOpenPullModal() {
   TMU.s2s.fixedTarget = Object.assign({}, TMU.sftp.target);
   TMU.s2s.fixedPaths = [TMU.sftp.path || '/root'];
   TMU.s2s.pickedPaths.clear();
-  $('tmu-s2s-title').textContent = lang === 'fa' ? 'دریافت فایل از سرور دیگر (Pull)' : 'Pull Files from Another Server';
-  $('tmu-s2s-host-lbl').textContent = lang === 'fa' ? 'سرور مبدا' : 'Source Server';
-  $('tmu-s2s-path-lbl').textContent = lang === 'fa' ? 'مسیر روی سرور مبدا (فایل‌ها را انتخاب کنید)' : 'Source Path (pick files/folders)';
-  $('tmu-s2s-summary').textContent = (lang === 'fa' ? 'مقصد: ' : 'Into: ') + tmuTargetLabel(TMU.s2s.fixedTarget).title + ' : ' + (TMU.sftp.path || '/root');
+  $('tmu-s2s-title').textContent = 'Pull Files from Another Server';
+  $('tmu-s2s-host-lbl').textContent = 'Source Server';
+  $('tmu-s2s-path-lbl').textContent = 'Source Path (pick files/folders)';
+  $('tmu-s2s-summary').textContent = ('Into: ') + tmuTargetLabel(TMU.s2s.fixedTarget).title + ' : ' + (TMU.sftp.path || '/root');
   $('tmu-s2s-picked').classList.remove('hidden');
-  $('tmu-s2s-picked').textContent = lang === 'fa' ? 'هنوز فایلی انتخاب نشده (روی فایل‌ها یا چک‌باکس بزنید)' : 'No files picked yet';
+  $('tmu-s2s-picked').textContent = 'No files picked yet';
   tmuS2sInitRemotePicker();
 }
 function tmuS2sInitRemotePicker() {
@@ -10357,7 +10387,7 @@ function tmuS2sRenderBrowser() {
   const isPull = TMU.s2s.mode === 'pull';
   const items = TMU.s2s.remoteEntries.filter(e => isPull || e.is_dir).sort((a, b) => (a.is_dir === b.is_dir) ? a.name.localeCompare(b.name) : (a.is_dir ? -1 : 1));
   if (!items.length) {
-    box.innerHTML = `<div style="padding:12px; text-align:center; color:#8c96b2; font-size:.74rem;">${isPull ? 'پوشه خالی است' : 'زیرپوشه‌ای وجود ندارد (مسیر فعلی مقصد خواهد بود)'}</div>`;
+    box.innerHTML = `<div style="padding:12px; text-align:center; color:#8c96b2; font-size:.74rem;">${isPull ? 'Directory is empty' : 'No subfolders (current path will be used)'}</div>`;
     return;
   }
   box.innerHTML = items.map(e => {
@@ -10381,8 +10411,8 @@ function tmuS2sTogglePick(path) {
   else TMU.s2s.pickedPaths.add(path);
   const el = $('tmu-s2s-picked');
   if (el) el.textContent = TMU.s2s.pickedPaths.size
-    ? (TMU.s2s.pickedPaths.size + (lang === 'fa' ? ' مورد برای دریافت انتخاب شد' : ' item(s) picked'))
-    : (lang === 'fa' ? 'هنوز فایلی انتخاب نشده' : 'No files picked yet');
+    ? (TMU.s2s.pickedPaths.size + (' item(s) picked'))
+    : ('No files picked yet');
   tmuS2sRenderBrowser();
 }
 async function tmuS2sExecute() {
@@ -10393,12 +10423,12 @@ async function tmuS2sExecute() {
   const srcPaths = isPull ? Array.from(TMU.s2s.pickedPaths) : TMU.s2s.fixedPaths;
   const dstDir = isPull ? (TMU.s2s.fixedPaths[0] || '/root') : ($('tmu-s2s-path').value.trim() || '/root');
   if (!srcPaths.length) {
-    toast(lang === 'fa' ? 'حداقل یک فایل یا پوشه انتخاب کنید' : 'Pick at least one file or folder', true);
+    toast('Pick at least one file or folder', true);
     return;
   }
   const btn = $('tmu-s2s-go-btn');
   btn.disabled = true;
-  btn.textContent = lang === 'fa' ? 'در حال انتقال مستقیم بین سرورها...' : 'Transferring between servers...';
+  btn.textContent = 'Transferring between servers...';
   const srcApi = tmuTargetToAPI(srcTarget);
   const dstApi = tmuTargetToAPI(dstTarget);
   try {
@@ -10408,7 +10438,7 @@ async function tmuS2sExecute() {
       src_paths: srcPaths, dst_dir: dstDir, move: op === 'move'
     }, 180000);
     if (r && r.ok) {
-      toast((r.message || (lang === 'fa' ? 'انتقال با موفقیت انجام شد' : 'Transfer complete')) + (r.bytes ? ` (${fmtBytes(r.bytes)})` : ''));
+      toast((r.message || ('Transfer complete')) + (r.bytes ? ` (${fmtBytes(r.bytes)})` : ''));
       tmuCloseSub('tmu-m-s2s');
       tmuSftpClearSel();
       tmuSftpRefresh();
@@ -10417,7 +10447,7 @@ async function tmuS2sExecute() {
     }
   } finally {
     btn.disabled = false;
-    btn.textContent = lang === 'fa' ? 'شروع انتقال بین سرورها' : 'Start Server-to-Server Transfer';
+    btn.textContent = 'Start Server-to-Server Transfer';
   }
 }
 

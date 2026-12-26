@@ -43798,8 +43798,10 @@ function tmHandleKeydown(tabId, e) {
   if ((e.ctrlKey || e.metaKey) && e.shiftKey && (e.key.toLowerCase() === 'c' || e.key.toLowerCase() === 'v')) return;
   if (e.metaKey && (e.key.toLowerCase() === 'c' || e.key.toLowerCase() === 'v')) return;
   let seq = '';
-  if (e.ctrlKey && !e.altKey && e.key.length === 1) {
-    const code = e.key.toUpperCase().charCodeAt(0);
+  if (e.ctrlKey && !e.altKey) {
+    const km = /^Key([A-Z])$/.exec(e.code || '');
+    const ch = km ? km[1] : (e.key && e.key.length === 1 ? e.key.toUpperCase() : '');
+    const code = ch ? ch.charCodeAt(0) : 0;
     if (code >= 64 && code <= 95) seq = String.fromCharCode(code - 64);
   } else {
     switch (e.key) {
