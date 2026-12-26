@@ -32,17 +32,30 @@ import (
 //go:embed web/*
 var webFS embed.FS
 
-const csp = "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; " +
-	"img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' ws: wss:; manifest-src 'self'; worker-src 'self'; " +
+const csp = "default-src 'self'; script-src 'self' 'unsafe-inline' https://telegram.org; style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; " +
+	"img-src 'self' data: blob: https:; font-src 'self' data: https://cdn.jsdelivr.net; connect-src 'self' ws: wss:; manifest-src 'self'; worker-src 'self'; " +
 	"frame-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'self'"
+
+const cspMiniApp = "default-src 'self'; script-src 'self' 'unsafe-inline' https://telegram.org; style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; " +
+	"img-src 'self' data: blob: https:; font-src 'self' data: https://cdn.jsdelivr.net; connect-src 'self' ws: wss:; manifest-src 'self'; worker-src 'self'; " +
+	"frame-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'self' https://web.telegram.org https://*.telegram.org"
+
+func isMiniAppPath(p string) bool {
+	trimmed := strings.TrimRight(p, "/")
+	return trimmed == "/miniapp" || strings.HasSuffix(trimmed, "/miniapp") || trimmed == "/app" || strings.HasSuffix(trimmed, "/app")
+}
 
 func securityHeaders(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		h := w.Header()
 		h.Set("X-Content-Type-Options", "nosniff")
-		h.Set("X-Frame-Options", "SAMEORIGIN")
+		if isMiniAppPath(r.URL.Path) {
+			h.Set("Content-Security-Policy", cspMiniApp)
+		} else {
+			h.Set("X-Frame-Options", "SAMEORIGIN")
+			h.Set("Content-Security-Policy", csp)
+		}
 		h.Set("Referrer-Policy", "no-referrer")
-		h.Set("Content-Security-Policy", csp)
 		if strings.HasSuffix(r.URL.Path, "/sw.js") || r.URL.Path == "/sw.js" {
 			h.Set("Content-Type", "application/javascript; charset=utf-8")
 			h.Set("Service-Worker-Allowed", "/")
@@ -84,7 +97,8 @@ func gzipEmbeddedFileServer(subFS fs.FS, resolveRoot func(*http.Request) string)
 		return false
 	}
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		isRoot := r.URL.Path == "/" || r.URL.Path == ""
+		cleanP := strings.TrimRight(r.URL.Path, "/")
+		isRoot := cleanP == "" || cleanP == "/miniapp" || cleanP == "/app"
 		var rel string
 		if isRoot {
 			if resolveRoot != nil {
@@ -97,6 +111,11 @@ func gzipEmbeddedFileServer(subFS fs.FS, resolveRoot func(*http.Request) string)
 			w.Header().Set("Cache-Control", "no-store, no-cache, must-revalidate")
 		} else {
 			rel = strings.TrimPrefix(r.URL.Path, "/")
+			if strings.HasPrefix(rel, "miniapp/") {
+				rel = strings.TrimPrefix(rel, "miniapp/")
+			} else if strings.HasPrefix(rel, "app/") {
+				rel = strings.TrimPrefix(rel, "app/")
+			}
 			if strings.HasSuffix(rel, "/") {
 				rel += "index.html"
 			}
@@ -301,6 +320,10 @@ func main() {
 	innerMux.HandleFunc("/index.html", redirectCleanMode("advanced"))
 
 	resolveRootFile := func(r *http.Request) string {
+		cleanP := strings.TrimRight(r.URL.Path, "/")
+		if cleanP == "/miniapp" || cleanP == "/app" {
+			return "simple.html"
+		}
 		if !store.IsSetupDone() {
 			return "index.html"
 		}

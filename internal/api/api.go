@@ -402,6 +402,23 @@ func (h *Handler) sign(payload string) string {
 }
 
 func (h *Handler) rolePasswordTag(username string) (string, bool) {
+	if strings.HasPrefix(username, "tg:") {
+		idStr := strings.TrimPrefix(username, "tg:")
+		tgID, err := strconv.ParseInt(idStr, 10, 64)
+		if err != nil || tgID == 0 {
+			return "", false
+		}
+		cfg := h.loadTelegramCfg()
+		if !cfg.Enabled || strings.TrimSpace(cfg.BotToken) == "" || !parseAdminIDs(cfg.AdminIDs)[tgID] {
+			return "", false
+		}
+		admTag, ok := h.store.PasswordTag(h.store.PrimaryAdminUsername())
+		if !ok {
+			return "", false
+		}
+		sum := sha256.Sum256([]byte(fmt.Sprintf("tg:%d:%s:%s", tgID, admTag, strings.TrimSpace(cfg.BotToken))))
+		return hex.EncodeToString(sum[:8]), true
+	}
 	role := ""
 	bareUser := ""
 	switch {
@@ -1242,6 +1259,7 @@ func (h *Handler) Register(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/setup/inspect-backup", h.handleSetupInspectBackup)
 	mux.HandleFunc("POST /api/setup/restore", h.handleSetupRestore)
 	mux.HandleFunc("POST /api/login", h.handleLogin)
+	mux.HandleFunc("POST /api/miniapp/auth", h.handleMiniAppAuth)
 	mux.HandleFunc("POST /api/logout", h.auth(h.handleLogout))
 	mux.HandleFunc("GET /api/local/stats", h.auth(h.handleLocalStats))
 	mux.HandleFunc("GET /api/local/logs", h.auth(h.handleLocalLogs))
@@ -2496,7 +2514,7 @@ func (h *Handler) handleGetSettings(w http.ResponseWriter, r *http.Request) {
 		st.TwoFASecret = ""
 		st.DefaultSSHPass = ""
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "settings": st})
+	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "settings": st, "version": version.Current})
 }
 
 func (h *Handler) handleSaveSettings(w http.ResponseWriter, r *http.Request) {

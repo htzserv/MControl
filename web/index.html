@@ -22083,6 +22083,14 @@ html body[data-te-v2="1"][data-mc-advanced2="true"] #chrome #util-bar {
             <input id="tg-bak-chat" class="mono" placeholder="Leave blank to send to Admin">
           </div>
         </div>
+        <div class="field">
+          <label>Telegram Mini App HTTPS URL (optional — auto-detected from panel SSL domain if blank)</label>
+          <div style="display:flex; gap:6px; align-items:center;">
+            <input id="tg-miniapp-url" class="mono" placeholder="https://panel.domain.com/miniapp" style="flex:1;">
+            <button type="button" class="btn" onclick="copyTelegramMiniAppURL()">Copy Link</button>
+          </div>
+          <div class="hint mono" id="tg-miniapp-hint" style="margin-top:4px;"></div>
+        </div>
         <div class="hint" id="tg-err-box" style="color:var(--red); display:none; margin-bottom:10px;"></div>
         <div class="flexw" style="gap:8px;">
           <button type="button" class="btn btn-sky" id="btn-tg-save" onclick="saveTelegramSettings()">
@@ -31871,6 +31879,12 @@ async function loadTelegramStatus() {
   if ($('tg-token')) $('tg-token').value = c.bot_token || '';
   if ($('tg-admins')) $('tg-admins').value = c.admin_ids || '';
   if ($('tg-bak-chat')) $('tg-bak-chat').value = c.backup_chat_id || '';
+  if ($('tg-miniapp-url')) $('tg-miniapp-url').value = c.miniapp_url || '';
+  if ($('tg-miniapp-hint')) {
+    const mu = r.resolved_miniapp_url || '';
+    $('tg-miniapp-hint').dataset.url = mu;
+    $('tg-miniapp-hint').textContent = mu ? ('Active Mini App URL: ' + mu) : 'Set an HTTPS URL (or panel SSL domain) to enable the Telegram Mini App button.';
+  }
   if ($('tg-en')) $('tg-en').checked = !!c.enabled;
   if ($('tg-lang')) $('tg-lang').value = c.language || 'fa';
   if ($('tg-pagesize')) $('tg-pagesize').value = String(c.page_size || 6);
@@ -31924,6 +31938,12 @@ async function loadTelegramStatus() {
   }
 }
 
+function copyTelegramMiniAppURL() {
+  const u = ($('tg-miniapp-hint') && $('tg-miniapp-hint').dataset.url) || ($('tg-miniapp-url') && $('tg-miniapp-url').value.trim()) || '';
+  if (!u) { toast('Mini App HTTPS URL is not configured yet', true); return; }
+  if (navigator.clipboard) navigator.clipboard.writeText(u).then(() => toast('Mini App URL copied!')).catch(() => {});
+}
+
 async function saveTelegramSettings() {
   const btn = $('btn-tg-save');
   const prev = btn ? btn.innerHTML : '';
@@ -31934,6 +31954,7 @@ async function saveTelegramSettings() {
       bot_token: $('tg-token').value.trim(),
       admin_ids: $('tg-admins').value.trim(),
       backup_chat_id: $('tg-bak-chat').value.trim(),
+      miniapp_url: $('tg-miniapp-url') ? $('tg-miniapp-url').value.trim() : '',
       language: ($('tg-lang') && $('tg-lang').value) || 'fa',
       page_size: parseInt(($('tg-pagesize') && $('tg-pagesize').value) || '6', 10) || 6,
       single_message_mode: $('tg-single-msg') ? $('tg-single-msg').checked : true,

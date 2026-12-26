@@ -560,6 +560,15 @@ func (s *Store) VerifyUser(username, password string) bool {
 	return bcrypt.CompareHashAndPassword([]byte(hash), []byte(password)) == nil
 }
 
+// PrimaryAdminUsername returns the primary panel admin username (or "admin" fallback).
+func (s *Store) PrimaryAdminUsername() string {
+	var u string
+	if err := s.db.QueryRow("SELECT username FROM users ORDER BY id ASC LIMIT 1").Scan(&u); err == nil && strings.TrimSpace(u) != "" {
+		return strings.TrimSpace(u)
+	}
+	return "admin"
+}
+
 // PasswordTag is a short fingerprint of the current password hash. It is embedded in session
 // tokens so that changing the password immediately invalidates every previously issued token.
 func (s *Store) PasswordTag(username string) (string, bool) {

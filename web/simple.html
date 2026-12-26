@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-<meta name="theme-color" id="wa-meta-theme" content="#000000">
+<meta name="theme-color" id="wa-meta-theme" content="#0c1017">
 <meta name="color-scheme" content="dark light">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -15,37 +15,59 @@
 <link rel="alternate icon" type="image/png" sizes="192x192" href="favicon.png?v=7">
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/rastikerdar/iransansx@master/dist/font-face.css">
+<script async src="https://telegram.org/js/telegram-web-app.js" onload="window.waOnTGScriptLoad&&window.waOnTGScriptLoad()"></script>
 <title>MControl — Web App</title>
 <style>
+/* ═══════════════ 4-THEME DESIGN SYSTEM: LIGHT / DARK (MINIMAL) / AMOLED / SYSTEM ═══════════════ */
 :root {
   --sys-accent: #38bdf8;
   --accent: var(--sys-accent);
   --accent2: color-mix(in srgb, var(--sys-accent) 62%, #818cf8);
-  /* Pure AMOLED Dark Mode by default */
-  --bg: #000000;
-  --bg2: #07090f;
-  --surface: #0b0e16;
-  --surface2: #131826;
-  --border: color-mix(in srgb, var(--accent) 16%, rgba(255, 255, 255, 0.11));
-  --border-hi: color-mix(in srgb, var(--accent) 52%, rgba(255, 255, 255, 0.18));
-  --text: #f1f5f9;
-  --muted: #8b9bb4;
+  --bg: #0c1017;
+  --bg2: #121824;
+  --surface: #161d2b;
+  --surface2: #1e2739;
+  --border: color-mix(in srgb, var(--accent) 14%, rgba(255, 255, 255, 0.09));
+  --border-hi: color-mix(in srgb, var(--accent) 48%, rgba(255, 255, 255, 0.16));
+  --text: #eef3fa;
+  --muted: #93a3bc;
   --green: #10b981;
   --yellow: #f59e0b;
   --red: #f43f5e;
   --purple: #a855f7;
   --orange: #fb923c;
-  --glass: rgba(0, 0, 0, 0.88);
-  --shadow: 0 12px 34px -12px rgba(0, 0, 0, 0.92);
+  --glass: rgba(12, 16, 23, 0.86);
+  --shadow: 0 10px 28px -12px rgba(0, 0, 0, 0.56);
+  --safe-top: calc(max(var(--tg-safe-area-inset-top, 0px), env(safe-area-inset-top, 0px)) + var(--tg-content-safe-area-inset-top, 0px));
+  --safe-bot: max(var(--tg-safe-area-inset-bottom, 0px), env(safe-area-inset-bottom, 0px));
   --r-sm: 10px;
   --r-md: 14px;
   --r-lg: 18px;
-  --ff: "IRANSansX", "IRANSans", -apple-system, BlinkMacSystemFont, "Segoe UI", Tahoma, Roboto, sans-serif;
+  --ff: "IRANSansX", "Vazirmatn", "IRANSans", "SF Pro Arabic", -apple-system, BlinkMacSystemFont, "Segoe UI", Tahoma, Roboto, sans-serif;
   --ff-m: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  --top-h: 58px;
-  --bot-h: 66px;
+  --top-h: 56px;
+  --bot-h: 64px;
 }
-body.light {
+body[data-theme="dark"] {
+  background:
+    radial-gradient(circle at 86% 4%, color-mix(in srgb, var(--accent) 7%, transparent), transparent 44%),
+    var(--bg);
+}
+body[data-theme="amoled"] {
+  --bg: #000000;
+  --bg2: #06080d;
+  --surface: #0a0d14;
+  --surface2: #121722;
+  --border: color-mix(in srgb, var(--accent) 16%, rgba(255, 255, 255, 0.11));
+  --border-hi: color-mix(in srgb, var(--accent) 52%, rgba(255, 255, 255, 0.18));
+  --text: #f1f5f9;
+  --muted: #8b9bb4;
+  --glass: rgba(0, 0, 0, 0.90);
+  --shadow: 0 12px 34px -12px rgba(0, 0, 0, 0.94);
+  background: #000000;
+}
+body.light,
+body[data-theme="light"] {
   --accent: color-mix(in srgb, var(--sys-accent) 84%, #0284c7);
   --accent2: color-mix(in srgb, var(--sys-accent) 50%, #4f46e5);
   --bg: color-mix(in srgb, var(--accent) 4%, #f4f7fc);
@@ -63,6 +85,10 @@ body.light {
   --orange: #ea580c;
   --glass: rgba(255, 255, 255, 0.88);
   --shadow: 0 10px 28px -12px rgba(15, 23, 42, 0.14);
+  background:
+    radial-gradient(circle at 88% 6%, color-mix(in srgb, var(--accent) 11%, transparent), transparent 40%),
+    radial-gradient(circle at 12% 88%, color-mix(in srgb, var(--accent2) 8%, transparent), transparent 42%),
+    var(--bg);
 }
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 html, body {
@@ -76,26 +102,92 @@ html, body {
   overflow-x: hidden;
   font-feature-settings: "ss02";
 }
-body.light {
-  background:
-    radial-gradient(circle at 88% 6%, color-mix(in srgb, var(--accent) 12%, transparent), transparent 40%),
-    radial-gradient(circle at 12% 88%, color-mix(in srgb, var(--accent2) 9%, transparent), transparent 42%),
-    var(--bg);
+body.modal-open { overflow: hidden; touch-action: none; }
+
+/* ── Tunnel Control: Server IP Strip & Clean 4-Action Row ── */
+.wa-tun-ips {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 6px;
+  margin-bottom: 8px;
 }
-.wa-tun-tools {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 5px;
-  margin-top: 7px;
-  padding-top: 7px;
-  border-top: 1px dashed var(--border);
+.wa-ip-chip {
+  display: inline-flex; align-items: center; gap: 5px;
+  padding: 4px 8px; border-radius: 9px;
+  background: var(--surface); border: 1px solid var(--border);
+  font-size: .7rem; font-weight: 700; color: var(--text);
+  cursor: pointer; max-width: 100%;
+  transition: border-color .14s ease, background .14s ease, transform .1s ease;
 }
-.wa-tun-tools .wa-btn.xs {
-  padding: 4px 8px;
-  font-size: .69rem;
-  border-radius: 8px;
-  gap: 4px;
+.wa-ip-chip:active { transform: scale(.97); }
+.wa-ip-chip:hover { border-color: var(--border-hi); }
+.wa-ip-chip .wa-ip-role {
+  font-size: .61rem; font-weight: 800; padding: 1px 5px; border-radius: 5px;
+  background: color-mix(in srgb, var(--green) 16%, transparent); color: var(--green);
 }
+.wa-ip-chip.is-fr .wa-ip-role {
+  background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--accent);
+}
+.wa-tun-ip-line {
+  font-size: .66rem; color: var(--muted); margin-top: 2px;
+  display: flex; align-items: center; gap: 5px; flex-wrap: nowrap;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.wa-tun-acts4 {
+  display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px;
+}
+.wa-tun-acts4 .wa-btn {
+  padding: 7px 6px; font-size: .72rem; border-radius: 10px; gap: 4px;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+@media (max-width: 360px) {
+  .wa-tun-acts4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+.wa-info-list {
+  display: flex; flex-direction: column; gap: 6px; margin-bottom: 10px;
+}
+.wa-info-row {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  padding: 8px 10px; border-radius: 11px;
+  background: var(--bg2); border: 1px solid var(--border);
+  font-size: .77rem;
+}
+.wa-info-k { color: var(--muted); font-weight: 700; flex-shrink: 0; }
+.wa-info-v { color: var(--text); font-weight: 800; text-align: end; min-width: 0; word-break: break-all; display: inline-flex; align-items: center; gap: 6px; }
+
+/* ── 4-Theme Visual Selector Cards ── */
+.wa-theme-grid {
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin: 6px 0 8px;
+}
+@media (min-width: 520px) { .wa-theme-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+.wa-theme-opt {
+  border: 1.5px solid var(--border); background: var(--bg2); border-radius: 13px;
+  padding: 9px 10px; cursor: pointer; display: flex; flex-direction: column; gap: 7px;
+  text-align: start; transition: border-color .15s ease, background .15s ease, transform .12s ease;
+}
+.wa-theme-opt:active { transform: scale(.97); }
+.wa-theme-opt.active {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 14%, var(--surface2));
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 30%, transparent);
+}
+.wa-theme-swatch {
+  height: 28px; border-radius: 8px; border: 1px solid rgba(148, 163, 184, 0.24);
+  position: relative; overflow: hidden; display: flex; align-items: flex-end; padding: 4px; gap: 4px;
+}
+.wa-theme-swatch span { height: 6px; border-radius: 999px; display: block; }
+.wa-theme-swatch.th-light { background: linear-gradient(135deg, #f8fafc, #e2e8f0); }
+.wa-theme-swatch.th-light span:first-child { width: 55%; background: #0284c7; }
+.wa-theme-swatch.th-light span:last-child { width: 25%; background: #94a3b8; }
+.wa-theme-swatch.th-dark { background: linear-gradient(135deg, #0c1017, #1c2536); }
+.wa-theme-swatch.th-dark span:first-child { width: 55%; background: #38bdf8; }
+.wa-theme-swatch.th-dark span:last-child { width: 25%; background: #475569; }
+.wa-theme-swatch.th-amoled { background: #000000; border-color: rgba(255,255,255,.18); }
+.wa-theme-swatch.th-amoled span:first-child { width: 55%; background: #38bdf8; }
+.wa-theme-swatch.th-amoled span:last-child { width: 25%; background: #1e293b; }
+.wa-theme-swatch.th-system { background: linear-gradient(135deg, #f8fafc 50%, #0c1017 50%); }
+.wa-theme-swatch.th-system span:first-child { width: 42%; background: #0284c7; }
+.wa-theme-swatch.th-system span:last-child { width: 42%; background: #38bdf8; }
+.wa-theme-lbl { font-size: .76rem; font-weight: 800; color: var(--text); display: flex; align-items: center; justify-content: space-between; gap: 4px; }
+.wa-theme-sub { font-size: .64rem; color: var(--muted); }
 .wa-adv-details {
   margin: 8px 0 10px;
   border: 1px solid var(--border);
@@ -318,23 +410,26 @@ body.light {
   display: inline-block;
   box-shadow: 0 0 8px color-mix(in srgb, var(--accent) 65%, transparent);
 }
-.mono { font-family: var(--ff-m); }
+.mono { font-family: var(--ff-m); direction: ltr; unicode-bidi: isolate; }
 .hidden { display: none !important; }
 button, input, select, textarea { font-family: inherit; color: inherit; }
 
 /* ── Top App Bar ── */
 .wa-top {
   position: fixed; top: 0; left: 0; right: 0; z-index: 900;
-  height: calc(var(--top-h) + env(safe-area-inset-top));
-  padding: env(safe-area-inset-top) 14px 0;
-  display: flex; align-items: center; justify-content: space-between; gap: 10px;
-  direction: ltr;
+  height: calc(var(--top-h) + var(--safe-top));
+  padding: var(--safe-top) 12px 0;
   background: var(--glass);
   backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px);
   border-bottom: 1px solid var(--border);
 }
+.wa-top-in {
+  max-width: 780px; margin: 0 auto; height: 100%;
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  direction: ltr;
+}
 .wa-brand {
-  display: flex; align-items: center; gap: 10px; min-width: 0; cursor: pointer;
+  display: flex; align-items: center; gap: 9px; min-width: 0; flex: 1; cursor: pointer;
 }
 .wa-logo {
   width: 36px; height: 36px; border-radius: 11px; flex-shrink: 0;
@@ -343,10 +438,10 @@ button, input, select, textarea { font-family: inherit; color: inherit; }
   border: 1px solid color-mix(in srgb, var(--accent) 48%, rgba(255,255,255,.14));
   box-shadow: 0 0 18px -5px color-mix(in srgb, var(--accent) 60%, transparent);
 }
-.wa-brand-txt { min-width: 0; }
+.wa-brand-txt { min-width: 0; flex: 1; }
 .wa-brand-name {
-  font-weight: 900; font-size: .96rem; letter-spacing: -.01em;
-  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 175px;
+  font-weight: 900; font-size: .95rem; letter-spacing: -.01em;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
 .wa-brand-sub {
   font-size: .63rem; color: var(--muted); display: flex; align-items: center; gap: 4px;
@@ -363,14 +458,14 @@ button, input, select, textarea { font-family: inherit; color: inherit; }
 }
 
 .wa-top-right {
-  display: flex; align-items: center; gap: 7px; flex-shrink: 0;
+  display: flex; align-items: center; gap: 6px; flex-shrink: 0;
 }
 .wa-ico-btn {
-  width: 38px; height: 38px; border-radius: 11px;
+  width: 36px; height: 36px; border-radius: 11px;
   border: 1px solid var(--border); background: var(--surface);
   color: var(--text); cursor: pointer;
   display: inline-flex; align-items: center; justify-content: center;
-  font-size: .75rem; font-weight: 800;
+  font-size: .74rem; font-weight: 800;
   transition: border-color .15s ease, background .15s ease, transform .12s ease;
 }
 .wa-ico-btn:active { transform: scale(.94); }
@@ -401,7 +496,7 @@ button, input, select, textarea { font-family: inherit; color: inherit; }
   animation: waPulse 1.4s infinite;
 }
 .wa-burger {
-  width: 40px; height: 40px; border-radius: 12px;
+  width: 38px; height: 38px; border-radius: 11px;
   border: 1px solid color-mix(in srgb, var(--accent) 44%, var(--border));
   background: linear-gradient(135deg, color-mix(in srgb, var(--accent) 18%, var(--surface)), var(--surface));
   color: var(--accent); cursor: pointer;
@@ -413,11 +508,18 @@ button, input, select, textarea { font-family: inherit; color: inherit; }
   background: var(--accent); color: #06101f;
   box-shadow: 0 0 18px -4px var(--accent);
 }
+@media (max-width: 390px) {
+  .wa-top { padding-inline: 10px; }
+  .wa-top-right { gap: 4px; }
+  .wa-ico-btn, .wa-burger { width: 34px; height: 34px; border-radius: 10px; }
+  .wa-logo { width: 34px; height: 34px; border-radius: 10px; }
+  .wa-brand-name { font-size: .88rem; }
+}
 
 /* ── Main Content Scroll Area ── */
 .wa-main {
   max-width: 780px; margin: 0 auto;
-  padding: calc(var(--top-h) + env(safe-area-inset-top) + 14px) 14px calc(var(--bot-h) + env(safe-area-inset-bottom) + 34px);
+  padding: calc(var(--top-h) + var(--safe-top) + 14px) 14px calc(var(--bot-h) + var(--safe-bot) + 34px);
 }
 .wa-view { display: none; animation: waFade .2s ease; }
 .wa-view.active { display: block; }
@@ -466,20 +568,22 @@ button, input, select, textarea { font-family: inherit; color: inherit; }
 .wa-prog-step.is-done { color: var(--green); font-weight: 700; }
 .wa-prog-step.is-err { color: var(--red); font-weight: 700; }
 
-/* ── Bottom Navigation Bar (5-Slot Dima-Style + Protruding Smart Center Circle) ── */
+/* ── Bottom Navigation Bar (5-Slot + Protruding Smart Center Circle) ── */
 .wa-bnav {
   position: fixed; bottom: 0; left: 0; right: 0; z-index: 900;
-  height: calc(var(--bot-h) + env(safe-area-inset-bottom));
-  padding: 6px 8px calc(6px + env(safe-area-inset-bottom));
-  display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px;
-  align-items: end;
-  max-width: 100%;
+  height: calc(var(--bot-h) + var(--safe-bot));
+  padding: 6px 8px calc(6px + var(--safe-bot));
   background: var(--glass);
   backdrop-filter: blur(22px); -webkit-backdrop-filter: blur(22px);
   border-top: 1px solid var(--border);
   border-radius: 22px 22px 0 0;
   box-shadow: 0 -8px 28px -12px rgba(0, 0, 0, .28);
   overflow: visible;
+}
+.wa-bnav-in {
+  max-width: 780px; margin: 0 auto; height: 100%;
+  display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px;
+  align-items: end;
 }
 .wa-btab {
   border: 1px solid transparent; background: transparent;
@@ -650,8 +754,8 @@ button, input, select, textarea { font-family: inherit; color: inherit; }
   transform: translateX(105%);
   transition: transform .26s cubic-bezier(.22, 1, .36, 1);
   display: flex; flex-direction: column;
-  padding-top: env(safe-area-inset-top);
-  padding-bottom: env(safe-area-inset-bottom);
+  padding-top: var(--safe-top);
+  padding-bottom: var(--safe-bot);
 }
 .wa-drawer.open { transform: translateX(0); }
 
@@ -827,22 +931,32 @@ button, input, select, textarea { font-family: inherit; color: inherit; }
 }
 body.light .wa-term { background: #0f172a; color: #e2e8f0; }
 
-/* ── Modals & Sheets ── */
-.wa-modal-bg {
+/* ── Modals & Stacked Confirm/Prompt Dialog Sheets ── */
+.wa-modal-bg, .wa-dialog-bg {
   position: fixed; inset: 0; z-index: 1500;
-  background: rgba(3, 7, 18, 0.72); backdrop-filter: blur(6px);
+  background: rgba(3, 7, 18, 0.72); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
   display: none; align-items: flex-end; justify-content: center; padding: 0;
 }
-@media (min-width: 600px) { .wa-modal-bg { align-items: center; padding: 18px; } }
-.wa-modal-bg.open { display: flex; }
+.wa-dialog-bg { z-index: 2600; }
+@media (min-width: 600px) { .wa-modal-bg, .wa-dialog-bg { align-items: center; padding: 18px; } }
+.wa-modal-bg.open, .wa-dialog-bg.open { display: flex; }
 .wa-modal {
   width: 100%; max-width: 520px; max-height: 90dvh; overflow-y: auto;
   background: var(--surface); border: 1px solid var(--border);
-  border-radius: 22px 22px 0 0; padding: 18px 16px calc(18px + env(safe-area-inset-bottom));
+  border-radius: 22px 22px 0 0; padding: 14px 16px calc(18px + var(--safe-bot));
   box-shadow: 0 -16px 48px rgba(0, 0, 0, 0.6);
   animation: waSheet .22s cubic-bezier(.22, 1, .36, 1);
 }
-@media (min-width: 600px) { .wa-modal { border-radius: 20px; padding: 20px; } }
+.wa-dialog-bg .wa-modal { max-width: 420px; }
+.wa-sheet-handle {
+  width: 40px; height: 4px; border-radius: 999px;
+  background: color-mix(in srgb, var(--muted) 38%, transparent);
+  margin: 0 auto 12px;
+}
+@media (min-width: 600px) {
+  .wa-modal { border-radius: 20px; padding: 20px; }
+  .wa-sheet-handle { display: none; }
+}
 @keyframes waSheet { from { transform: translateY(30px); opacity: .4; } to { transform: none; opacity: 1; } }
 
 /* ── Login Overlay ── */
@@ -850,8 +964,8 @@ body.light .wa-term { background: #0f172a; color: #e2e8f0; }
   position: fixed; inset: 0; z-index: 2000;
   display: none; align-items: center; justify-content: center; padding: 20px;
   background:
-    radial-gradient(circle at 80% 12%, color-mix(in srgb, var(--accent) 20%, transparent), transparent 45%),
-    radial-gradient(circle at 18% 85%, color-mix(in srgb, var(--accent2) 18%, transparent), transparent 45%),
+    radial-gradient(circle at 80% 12%, color-mix(in srgb, var(--accent) 18%, transparent), transparent 45%),
+    radial-gradient(circle at 18% 85%, color-mix(in srgb, var(--accent2) 15%, transparent), transparent 45%),
     var(--bg);
 }
 .wa-login.open { display: flex; }
@@ -869,7 +983,7 @@ body.light .wa-err-box { color: #be123c; background: rgba(225, 29, 72, 0.1); }
 
 /* ── Floating Toast ── */
 #wa-toast {
-  position: fixed; left: 50%; bottom: calc(var(--bot-h) + env(safe-area-inset-bottom) + 14px);
+  position: fixed; left: 50%; bottom: calc(var(--bot-h) + var(--safe-bot) + 14px);
   transform: translateX(-50%) translateY(16px); opacity: 0; pointer-events: none;
   z-index: 3500; max-width: min(420px, 92vw);
   padding: 10px 16px; border-radius: 13px;
@@ -880,6 +994,50 @@ body.light .wa-err-box { color: #be123c; background: rgba(225, 29, 72, 0.1); }
 }
 #wa-toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
 #wa-toast.err { border-color: var(--red); color: var(--red); }
+#wa-toast.ok { border-color: var(--green); color: var(--green); }
+
+/* ── Fast 4-Theme Splash Screen (MControl Brand) ── */
+.wa-splash {
+  position: fixed; inset: 0; z-index: 4500;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px;
+  padding: 24px;
+  background:
+    radial-gradient(circle at 82% 14%, color-mix(in srgb, var(--accent) 16%, transparent), transparent 46%),
+    radial-gradient(circle at 18% 86%, color-mix(in srgb, var(--accent2) 13%, transparent), transparent 46%),
+    var(--bg);
+  transition: opacity .34s cubic-bezier(.22, 1, .36, 1), transform .34s cubic-bezier(.22, 1, .36, 1), visibility .34s;
+}
+.wa-splash.out { opacity: 0; transform: scale(1.03); visibility: hidden; pointer-events: none; }
+.wa-sp-logo-wrap {
+  position: relative; width: 96px; height: 96px; border-radius: 26px;
+  display: grid; place-items: center;
+  background: linear-gradient(145deg, #102A4C, #0B1E38 60%, #071326);
+  border: 1.5px solid rgba(0, 229, 255, 0.44);
+  box-shadow: 0 20px 50px -16px rgba(0, 229, 255, 0.48), inset 0 1px 0 rgba(255,255,255,.15);
+}
+.wa-sp-ring {
+  position: absolute; inset: -10px; border-radius: 32px;
+  border: 1.5px solid rgba(56, 189, 248, 0.34);
+  animation: spRing 1.9s ease-out infinite; pointer-events: none;
+}
+@keyframes spRing { 0% { opacity: .75; transform: scale(.94); } 100% { opacity: 0; transform: scale(1.15); } }
+.wa-sp-brand { font-size: 1.35rem; font-weight: 900; letter-spacing: -.01em; color: var(--text); }
+.wa-sp-sub { font-size: .78rem; font-weight: 700; color: var(--muted); text-align: center; }
+.wa-sp-bar {
+  width: min(190px, 62vw); height: 4px; border-radius: 999px;
+  background: color-mix(in srgb, var(--text) 10%, transparent); overflow: hidden;
+}
+.wa-sp-bar-fill {
+  height: 100%; width: 42%; border-radius: 999px;
+  background: linear-gradient(90deg, var(--accent), var(--accent2));
+  animation: spSlide 1.1s ease-in-out infinite;
+}
+@keyframes spSlide { 0% { transform: translateX(-120%); } 100% { transform: translateX(320%); } }
+.wa-sp-pill {
+  font-size: .64rem; font-weight: 800; letter-spacing: .06em; padding: 3px 10px; border-radius: 999px;
+  color: var(--accent); background: color-mix(in srgb, var(--accent) 13%, var(--surface));
+  border: 1px solid color-mix(in srgb, var(--accent) 34%, transparent);
+}
 
 /* Sub-view Header Banner */
 .wa-sub-hdr {
@@ -914,9 +1072,26 @@ body.light .wa-err-box { color: #be123c; background: rgba(225, 29, 72, 0.1); }
 }
 </style>
 </head>
-<body>
+<body data-theme="dark">
 
-<!-- ════════════════════ LOGIN SCREEN ════════════════════ -->
+<!-- ════════════════════ 4-THEME SPLASH SCREEN ════════════════════ -->
+<div id="wa-splash" class="wa-splash" aria-label="Loading">
+  <div class="wa-sp-logo-wrap">
+    <span class="wa-sp-ring"></span>
+    <svg width="62" height="62" viewBox="0 0 512 512" fill="none">
+      <g transform="translate(48, 108) scale(1.95)" fill="none">
+        <path d="M 36 62 C 42 40, 62 24, 72 28 C 80 31, 66 86, 56 116 C 66 84, 92 22, 108 24 C 120 26, 100 84, 94 106 C 104 82, 132 38, 148 44 C 160 49, 134 94, 140 116 C 143 126, 152 128, 158 124" stroke="#FFFFFF" stroke-width="18" stroke-linecap="round" stroke-linejoin="round"/>
+        <circle cx="182" cy="116" r="15.5" fill="#00E5FF"/>
+      </g>
+    </svg>
+  </div>
+  <div class="wa-sp-brand" id="wa-sp-brand">MControl</div>
+  <div class="wa-sp-sub" id="wa-sp-sub">در حال بارگذاری مرکز کنترل...</div>
+  <div class="wa-sp-bar"><div class="wa-sp-bar-fill"></div></div>
+  <div class="wa-sp-pill mono" id="wa-sp-pill">DARK</div>
+</div>
+
+<!-- ════════════════════ LOGIN / MINIAPP GATE ════════════════════ -->
 <div id="wa-login" class="wa-login">
   <div class="wa-login-card">
     <div style="display:flex; flex-direction:column; align-items:center; text-align:center; margin-bottom:18px;">
@@ -929,9 +1104,14 @@ body.light .wa-err-box { color: #be123c; background: rgba(225, 29, 72, 0.1); }
         </svg>
       </div>
       <div style="font-weight:900; font-size:1.25rem;" id="wl-title">MControl</div>
-      <div style="font-size:.78rem; color:var(--muted); margin-top:3px;" data-i="login_sub">ورود به وب‌اپ مدیریت</div>
+      <div style="font-size:.78rem; color:var(--muted); margin-top:3px;" id="wl-sub" data-i="login_sub">ورود به وب‌اپ مدیریت</div>
     </div>
-    <form onsubmit="event.preventDefault(); waDoLogin();">
+    <!-- Telegram MiniApp Status / Access Gate -->
+    <div id="wl-tg-box" class="hidden" style="text-align:center;">
+      <div id="wl-tg-msg" style="font-size:.82rem; color:var(--muted); margin-bottom:12px; line-height:1.6;"></div>
+      <button type="button" id="wl-tg-retry" class="wa-btn pri hidden" style="width:100%; margin-bottom:8px;" onclick="waBoot()" data-i="retry">تلاش مجدد</button>
+    </div>
+    <form id="wl-form" onsubmit="event.preventDefault(); waDoLogin();">
       <div class="wa-field"><label data-i="login_user">نام کاربری</label><input id="wl-user" class="wa-inp" value="admin" autocomplete="username" required></div>
       <div class="wa-field"><label data-i="login_pass">رمز عبور</label><input id="wl-pass" type="password" class="wa-inp" autocomplete="current-password" required></div>
       <div class="wa-field hidden" id="wl-2fa-wrap"><label data-i="login_2fa">کد تایید دو مرحله‌ای (2FA)</label><input id="wl-2fa" class="wa-inp mono" inputmode="numeric" maxlength="6" placeholder="123456"></div>
@@ -940,8 +1120,8 @@ body.light .wa-err-box { color: #be123c; background: rgba(225, 29, 72, 0.1); }
     </form>
     <div class="wa-between" style="margin-top:14px;">
       <button type="button" class="wa-btn sm" onclick="waToggleLang()" id="wl-lang-btn">EN</button>
-      <button type="button" class="wa-btn sm" onclick="waCycleTheme()" id="wl-theme-btn">Auto</button>
-      <button type="button" class="wa-btn sm" onclick="waSwitchToDesktop()" data-i="desk_short">نسخه دسکتاپ</button>
+      <button type="button" class="wa-btn sm" onclick="waCycleTheme()" id="wl-theme-btn">Dark</button>
+      <button type="button" class="wa-btn sm" id="wl-desk-btn" onclick="waSwitchToDesktop()" data-i="desk_short">نسخه دسکتاپ</button>
     </div>
   </div>
 </div>
@@ -951,30 +1131,32 @@ body.light .wa-err-box { color: #be123c; background: rgba(225, 29, 72, 0.1); }
 
   <!-- Top Bar -->
   <header class="wa-top">
-    <div class="wa-brand" onclick="waGo('overview')">
-      <div class="wa-logo">
-        <svg width="24" height="24" viewBox="0 0 512 512" fill="none">
-          <g transform="translate(48, 108) scale(1.95)" fill="none">
-            <path d="M 36 62 C 42 40, 62 24, 72 28 C 80 31, 66 86, 56 116 C 66 84, 92 22, 108 24 C 120 26, 100 84, 94 106 C 104 82, 132 38, 148 44 C 160 49, 134 94, 140 116 C 143 126, 152 128, 158 124" stroke="#FFFFFF" stroke-width="18" stroke-linecap="round" stroke-linejoin="round"/>
-            <circle cx="182" cy="116" r="15.5" fill="#00E5FF"/>
-          </g>
-        </svg>
+    <div class="wa-top-in">
+      <div class="wa-brand" onclick="waGo('overview')">
+        <div class="wa-logo">
+          <svg width="24" height="24" viewBox="0 0 512 512" fill="none">
+            <g transform="translate(48, 108) scale(1.95)" fill="none">
+              <path d="M 36 62 C 42 40, 62 24, 72 28 C 80 31, 66 86, 56 116 C 66 84, 92 22, 108 24 C 120 26, 100 84, 94 106 C 104 82, 132 38, 148 44 C 160 49, 134 94, 140 116 C 143 126, 152 128, 158 124" stroke="#FFFFFF" stroke-width="18" stroke-linecap="round" stroke-linejoin="round"/>
+              <circle cx="182" cy="116" r="15.5" fill="#00E5FF"/>
+            </g>
+          </svg>
+        </div>
+        <div class="wa-brand-txt">
+          <div class="wa-brand-name" id="wa-panel-name">MControl</div>
+          <div class="wa-brand-sub"><span class="wa-dot on pulse" id="wa-live-dot"></span><span class="mono" id="wa-ver-lbl">MControl</span><span id="wa-live-ts" class="mono" style="opacity:.8;">• LIVE</span></div>
+        </div>
       </div>
-      <div class="wa-brand-txt">
-        <div class="wa-brand-name" id="wa-panel-name">MControl</div>
-        <div class="wa-brand-sub"><span class="wa-dot on pulse" id="wa-live-dot"></span><span class="mono" id="wa-ver-lbl">v1.1.4</span><span id="wa-live-ts" class="mono" style="opacity:.8;">• LIVE</span></div>
+      <div class="wa-top-right">
+        <button type="button" class="wa-ico-btn wa-upd-btn" id="wa-upd-btn" onclick="waGo('updates')" title="Version &amp; Updates" aria-label="Updates">
+          <span class="wa-vi" aria-hidden="true" style="width:16px;height:16px;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5"/><path d="m5 12 7-7 7 7"/></svg></span>
+          <span class="wa-upd-dot" id="wa-upd-dot"></span>
+        </button>
+        <button type="button" class="wa-ico-btn" id="wa-lang-btn" onclick="waToggleLang()" title="Language">EN</button>
+        <button type="button" class="wa-ico-btn" id="wa-theme-btn" onclick="waCycleTheme()" title="Theme"></button>
+        <button type="button" class="wa-burger" id="wa-burger" onclick="waToggleDrawer()" aria-label="Menu">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"><line x1="4" y1="6" x2="20" y2="6"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="18" x2="20" y2="18"/></svg>
+        </button>
       </div>
-    </div>
-    <div class="wa-top-right">
-      <button type="button" class="wa-ico-btn wa-upd-btn" id="wa-upd-btn" onclick="waGo('updates')" title="Version &amp; Updates" aria-label="Updates">
-        <span class="wa-vi" aria-hidden="true" style="width:16px;height:16px;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5"/><path d="m5 12 7-7 7 7"/></svg></span>
-        <span class="wa-upd-dot" id="wa-upd-dot"></span>
-      </button>
-      <button type="button" class="wa-ico-btn" id="wa-lang-btn" onclick="waToggleLang()" title="Language">EN</button>
-      <button type="button" class="wa-ico-btn" id="wa-theme-btn" onclick="waCycleTheme()" title="Theme (Auto / Light / Dark)">A</button>
-      <button type="button" class="wa-burger" id="wa-burger" onclick="waToggleDrawer()" aria-label="Menu">
-        <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"><line x1="4" y1="6" x2="20" y2="6"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="18" x2="20" y2="18"/></svg>
-      </button>
     </div>
   </header>
 
@@ -984,7 +1166,7 @@ body.light .wa-err-box { color: #be123c; background: rgba(225, 29, 72, 0.1); }
     <div class="wa-dr-head">
       <div class="wa-dr-title">
         <span data-i="dr_heading">امکانات و تنظیمات</span>
-        <span class="wa-dr-ver mono" id="wa-dr-ver">v1.1.4</span>
+        <span class="wa-dr-ver mono" id="wa-dr-ver">MControl</span>
       </div>
       <button type="button" class="wa-ico-btn" style="width:32px;height:32px;" onclick="waCloseDrawer()"><span class="wa-vi" aria-hidden="true" style="width:14px;height:14px;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></span></button>
     </div>
@@ -1028,7 +1210,7 @@ body.light .wa-err-box { color: #be123c; background: rgba(225, 29, 72, 0.1); }
       </button>
     </div>
     <div class="wa-dr-foot" style="flex-direction:row; gap:7px;">
-      <button type="button" class="wa-btn sm" style="flex:1;" onclick="waSwitchToDesktop()"><span class="wa-vi" aria-hidden="true" style="width:14px;height:14px;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg></span><span data-i="desk_short">نسخه دسکتاپ</span></button>
+      <button type="button" class="wa-btn sm" id="dr-desk-btn" style="flex:1;" onclick="waSwitchToDesktop()"><span class="wa-vi" aria-hidden="true" style="width:14px;height:14px;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg></span><span data-i="desk_short">نسخه دسکتاپ</span></button>
       <button type="button" class="wa-btn bad sm" style="flex:1;" onclick="waLogout()" data-i="logout">خروج از حساب</button>
     </div>
   </aside>
@@ -1721,6 +1903,14 @@ body.light .wa-err-box { color: #be123c; background: rgba(225, 29, 72, 0.1); }
             <div class="wa-field"><label data-i="tg_admins">آیدی عددی ادمین‌ها (کاما)</label><input id="wtg-admins" class="wa-inp mono" placeholder="123456789"></div>
             <div class="wa-field"><label data-i="tg_bak_id">چت‌آیدی بکاپ (اختیاری)</label><input id="wtg-bakid" class="wa-inp mono" placeholder="-100..."></div>
           </div>
+          <div class="wa-field">
+            <label data-i="tg_miniapp_url">آدرس HTTPS مینی‌اپ تلگرام (اختیاری)</label>
+            <div class="wa-row" style="flex-wrap:nowrap; gap:6px;">
+              <input id="wtg-miniurl" class="wa-inp mono" placeholder="https://panel.domain.com/miniapp">
+              <button type="button" class="wa-btn sm" id="wtg-mini-copy" onclick="waCopyMiniAppURL()" title="Copy"><span class="wa-vi" style="width:13px;height:13px;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg></span></button>
+            </div>
+            <div id="wtg-mini-resolved" class="mono" style="font-size:.66rem; color:var(--muted); margin-top:4px;"></div>
+          </div>
           <div class="wa-grid2">
             <div class="wa-field"><label data-i="tg_auto_bak">بکاپ خودکار</label>
               <select id="wtg-abak" class="wa-sel">
@@ -1940,15 +2130,32 @@ body.light .wa-err-box { color: #be123c; background: rgba(225, 29, 72, 0.1); }
       <div id="wset-pane-gen">
       <div class="wa-card">
         <div class="wa-between" style="margin-bottom:8px;">
-          <div style="font-weight:800; font-size:.84rem;" data-i="thm_title">ظاهر و رنگ سیستم</div>
+          <div style="font-weight:800; font-size:.84rem;" data-i="thm_title">حالت تم ظاهری (۴ حالته)</div>
           <span class="wa-pill" id="wset-acc-pill" style="gap:6px;"><span class="wa-acc-dot"></span><span id="wset-acc-lbl">System Accent</span></span>
         </div>
-        <div class="wa-chips" id="wset-theme-chips">
-          <button type="button" class="wa-chip" data-th="auto" onclick="waSetThemeMode('auto')"><span class="wa-vi" aria-hidden="true" style="width:14px;height:14px;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="2" width="14" height="20" rx="2"/><line x1="12" y1="18" x2="12.01" y2="18"/></svg></span><span data-i="thm_auto">خودکار (سیستم)</span></button>
-          <button type="button" class="wa-chip" data-th="dark" onclick="waSetThemeMode('dark')"><span class="wa-vi" aria-hidden="true" style="width:14px;height:14px;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg></span><span data-i="thm_dark">دارک آمولد</span></button>
-          <button type="button" class="wa-chip" data-th="light" onclick="waSetThemeMode('light')"><span class="wa-vi" aria-hidden="true" style="width:14px;height:14px;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg></span><span data-i="thm_light">لایت</span></button>
+        <div class="wa-theme-grid" id="wset-theme-grid">
+          <button type="button" class="wa-theme-opt" data-th="light" onclick="waSetThemeMode('light')">
+            <div class="wa-theme-swatch th-light"><span></span><span></span></div>
+            <div class="wa-theme-lbl"><span data-i="thm_light">لایت</span><span class="wa-vi" style="width:13px;height:13px;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg></span></div>
+            <div class="wa-theme-sub" data-i="thm_light_sub">روشن و شفاف</div>
+          </button>
+          <button type="button" class="wa-theme-opt" data-th="dark" onclick="waSetThemeMode('dark')">
+            <div class="wa-theme-swatch th-dark"><span></span><span></span></div>
+            <div class="wa-theme-lbl"><span data-i="thm_dark">دارک</span><span class="wa-vi" style="width:13px;height:13px;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg></span></div>
+            <div class="wa-theme-sub" data-i="thm_dark_sub">تیره مینیمال</div>
+          </button>
+          <button type="button" class="wa-theme-opt" data-th="amoled" onclick="waSetThemeMode('amoled')">
+            <div class="wa-theme-swatch th-amoled"><span></span><span></span></div>
+            <div class="wa-theme-lbl"><span data-i="thm_amoled">آمولد</span><span class="wa-vi" style="width:13px;height:13px;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9" fill="currentColor"/><circle cx="15.2" cy="9.2" r="2.2" fill="var(--bg)" stroke="none"/></svg></span></div>
+            <div class="wa-theme-sub" data-i="thm_amoled_sub">سیاه خالص OLED</div>
+          </button>
+          <button type="button" class="wa-theme-opt" data-th="system" onclick="waSetThemeMode('system')">
+            <div class="wa-theme-swatch th-system"><span></span><span></span></div>
+            <div class="wa-theme-lbl"><span data-i="thm_auto">سیستم</span><span class="wa-vi" style="width:13px;height:13px;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 3v18a9 9 0 0 0 0-18z" fill="currentColor" stroke="none"/></svg></span></div>
+            <div class="wa-theme-sub" data-i="thm_auto_sub">هماهنگ با دستگاه</div>
+          </button>
         </div>
-        <div style="font-size:.72rem; color:var(--muted); margin-top:6px;" data-i="thm_desc">در حالت خودکار، دارک آمولد / لایت و رنگ اکسنت مستقیماً از تنظیمات گوشی شما دریافت می‌شوند.</div>
+        <div style="font-size:.71rem; color:var(--muted); margin-top:4px;" data-i="thm_desc">در حالت سیستم، ظاهر لایت/دارک به‌طور خودکار با تلگرام یا تنظیمات گوشی هماهنگ می‌شود.</div>
       </div>
       <div class="wa-card">
         <div class="wa-field"><label data-i="panel_name">نام نمایشی پنل</label><input id="wset-pname" class="wa-inp" placeholder="MControl"></div>
@@ -1984,12 +2191,12 @@ body.light .wa-err-box { color: #be123c; background: rgba(225, 29, 72, 0.1); }
           <button type="button" class="wa-btn sm bad" onclick="waRestartMaster()" data-i="btn_rest_panel">ریستارت پنل</button>
         </div>
       </div>
-      <div class="wa-card">
-        <div class="wa-between" style="margin-bottom:8px;">
+      <div class="wa-card" id="wset-ui-card">
+        <div class="wa-between" id="wset-test-row" style="margin-bottom:8px;">
           <span style="font-weight:700;" data-i="ui_test_lbl">رابط کاربری جدید (تست)</span>
           <button type="button" class="wa-btn pri sm" onclick="waSwitchUIMode('test')"><span class="wa-vi" aria-hidden="true" style="width:14px;height:14px;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 2v7.31l-5.4 8.65A2 2 0 0 0 6.3 21h11.4a2 2 0 0 0 1.7-3.04L14 9.31V2"/><path d="M8.5 2h7"/><path d="M7 16h10"/></svg></span><span data-i="test_short">تست</span></button>
         </div>
-        <div class="wa-between" style="margin-bottom:8px;">
+        <div class="wa-between" id="wset-desk-row" style="margin-bottom:8px;">
           <span style="font-weight:700;" data-i="ui_desk_lbl">رابط کاربری کامل (دسکتاپ)</span>
           <button type="button" class="wa-btn sm" onclick="waSwitchToDesktop()" data-i="desk_short">نسخه دسکتاپ</button>
         </div>
@@ -2005,31 +2212,33 @@ body.light .wa-err-box { color: #be123c; background: rgba(225, 29, 72, 0.1); }
 
   <!-- ════════════════════ BOTTOM NAVIGATION BAR ════════════════════ -->
   <nav class="wa-bnav" aria-label="Primary Tabs">
-    <button type="button" class="wa-btab active" data-btab="overview" onclick="waGo('overview')">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/></svg>
-      <span data-i="t_overview">داشبورد</span>
-    </button>
-    <button type="button" class="wa-btab" data-btab="servers" onclick="waGo('servers')">
-      <span class="wa-btab-cnt mono" id="bt-cnt-srv">0</span>
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="7" rx="2"/><rect x="2" y="14" width="20" height="7" rx="2"/><line x1="6" y1="6.5" x2="6.01" y2="6.5"/><line x1="6" y1="17.5" x2="6.01" y2="17.5"/></svg>
-      <span data-i="t_servers">سرورها</span>
-    </button>
-    <button type="button" class="wa-btab-center" data-btab="smart" onclick="waGo('smart')" aria-label="Smart Tunnel">
-      <span class="wa-btab-fab">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3-1.9 5.8a2 2 0 0 1-1.3 1.3L3 12l5.8 1.9a2 2 0 0 1 1.3 1.3L12 21l1.9-5.8a2 2 0 0 1 1.3-1.3L21 12l-5.8-1.9a2 2 0 0 1-1.3-1.3Z"/></svg>
-      </span>
-      <span class="wa-btab-center-lbl" data-i="t_smart">اسمارت</span>
-    </button>
-    <button type="button" class="wa-btab" data-btab="tunnels" onclick="waGo('tunnels')">
-      <span class="wa-btab-cnt mono" id="bt-cnt-tun">0</span>
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
-      <span data-i="t_tunnels">تانل‌ها</span>
-    </button>
-    <button type="button" class="wa-btab" data-btab="monitors" onclick="waGo('monitors')">
-      <span class="wa-btab-cnt mono" id="bt-cnt-mon">0</span>
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
-      <span data-i="t_monitors">مانیتور</span>
-    </button>
+    <div class="wa-bnav-in">
+      <button type="button" class="wa-btab active" data-btab="overview" onclick="waGo('overview')">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/></svg>
+        <span data-i="t_overview">داشبورد</span>
+      </button>
+      <button type="button" class="wa-btab" data-btab="servers" onclick="waGo('servers')">
+        <span class="wa-btab-cnt mono" id="bt-cnt-srv">0</span>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="7" rx="2"/><rect x="2" y="14" width="20" height="7" rx="2"/><line x1="6" y1="6.5" x2="6.01" y2="6.5"/><line x1="6" y1="17.5" x2="6.01" y2="17.5"/></svg>
+        <span data-i="t_servers">سرورها</span>
+      </button>
+      <button type="button" class="wa-btab-center" data-btab="smart" onclick="waGo('smart')" aria-label="Smart Tunnel">
+        <span class="wa-btab-fab">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3-1.9 5.8a2 2 0 0 1-1.3 1.3L3 12l5.8 1.9a2 2 0 0 1 1.3 1.3L12 21l1.9-5.8a2 2 0 0 1 1.3-1.3L21 12l-5.8-1.9a2 2 0 0 1-1.3-1.3Z"/></svg>
+        </span>
+        <span class="wa-btab-center-lbl" data-i="t_smart">اسمارت</span>
+      </button>
+      <button type="button" class="wa-btab" data-btab="tunnels" onclick="waGo('tunnels')">
+        <span class="wa-btab-cnt mono" id="bt-cnt-tun">0</span>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
+        <span data-i="t_tunnels">تانل‌ها</span>
+      </button>
+      <button type="button" class="wa-btab" data-btab="monitors" onclick="waGo('monitors')">
+        <span class="wa-btab-cnt mono" id="bt-cnt-mon">0</span>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+        <span data-i="t_monitors">مانیتور</span>
+      </button>
+    </div>
   </nav>
 </div>
 
@@ -2461,14 +2670,39 @@ body.light .wa-err-box { color: #be123c; background: rgba(225, 29, 72, 0.1); }
   </div>
 </div>
 
+<!-- Modal: Structured Tunnel Info Sheet -->
+<div id="m-tun-info" class="wa-modal-bg" onclick="if(event.target===this)waCloseM('m-tun-info')">
+  <div class="wa-modal">
+    <div class="wa-sheet-handle"></div>
+    <div class="wa-between" style="margin-bottom:10px;">
+      <strong id="mti-title">Tunnel Info</strong>
+      <button type="button" class="wa-btn bad sm" onclick="waCloseM('m-tun-info')"><span class="wa-vi" aria-hidden="true" style="width:14px;height:14px;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></span></button>
+    </div>
+    <div id="mti-body"></div>
+  </div>
+</div>
+
 <!-- Modal: Logs / Output Viewer -->
 <div id="m-out" class="wa-modal-bg" onclick="if(event.target===this)waCloseM('m-out')">
   <div class="wa-modal">
+    <div class="wa-sheet-handle"></div>
     <div class="wa-between" style="margin-bottom:10px;">
       <strong id="mo-title">Logs</strong>
       <button type="button" class="wa-btn bad sm" onclick="waCloseM('m-out')"><span class="wa-vi" aria-hidden="true" style="width:14px;height:14px;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></span></button>
     </div>
     <pre id="mo-body" class="wa-term" style="max-height:56dvh;"></pre>
+  </div>
+</div>
+
+<!-- Stacked Confirm / Prompt Dialog Sheet -->
+<div id="wa-dialog-bg" class="wa-dialog-bg" onclick="if(event.target===this)waResolveDialog(null)">
+  <div class="wa-modal">
+    <div class="wa-sheet-handle"></div>
+    <div class="wa-between" style="margin-bottom:10px;">
+      <strong id="wa-dialog-title">تایید</strong>
+      <button type="button" class="wa-btn bad sm" onclick="waResolveDialog(null)"><span class="wa-vi" aria-hidden="true" style="width:14px;height:14px;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></span></button>
+    </div>
+    <div id="wa-dialog-body"></div>
   </div>
 </div>
 
@@ -2485,9 +2719,10 @@ function esc(s) {
   return String(s == null ? '' : s).replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
 }
 const WA_IC = {
-  auto: '<rect x="5" y="2" width="14" height="20" rx="2"/><line x1="12" y1="18" x2="12.01" y2="18"/>',
+  auto: '<circle cx="12" cy="12" r="9"/><path d="M12 3v18a9 9 0 0 0 0-18z" fill="currentColor" stroke="none"/>',
   sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/>',
   moon: '<path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/>',
+  oled: '<circle cx="12" cy="12" r="9" fill="currentColor" stroke="currentColor" stroke-width="1.5"/><circle cx="15.2" cy="9.2" r="2.2" fill="var(--bg)" stroke="none"/>',
   edit: '<path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 1 1 3 3L7 19l-4 1 1-4Z"/>',
   trash: '<polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6M14 11v6M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/>',
   x: '<line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>',
@@ -2570,12 +2805,13 @@ function toast(msg, isErr) {
   const el = $('wa-toast');
   if (!el) return;
   el.textContent = msg;
-  el.className = isErr ? 'show err' : 'show';
+  el.className = isErr ? 'show err' : 'show ok';
+  waHaptic(isErr ? 'err' : 'light');
   clearTimeout(_toastT);
   _toastT = setTimeout(() => { el.className = ''; }, 3400);
 }
 function copyText(txt, lbl) {
-  const done = () => toast('' + (lbl || txt) + (lang === 'fa' ? ' کپی شد' : ' copied'));
+  const done = () => toast((lbl || txt) + (lang === 'fa' ? ' کپی شد' : ' copied'));
   if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(txt).then(done).catch(() => done());
   else {
     const ta = document.createElement('textarea'); ta.value = txt; ta.style.position = 'fixed'; ta.style.opacity = '0';
@@ -2583,10 +2819,32 @@ function copyText(txt, lbl) {
   }
 }
 
+const WA_THEMES = ['light', 'dark', 'amoled', 'system'];
+const WA_THEME_META = {
+  light:  { fa: 'لایت',  en: 'Light',  ico: 'sun',  tag: 'LIGHT',  hex: '#f4f7fc' },
+  dark:   { fa: 'دارک',  en: 'Dark',   ico: 'moon', tag: 'DARK',   hex: '#0c1017' },
+  amoled: { fa: 'آمولد', en: 'AMOLED', ico: 'oled', tag: 'AMOLED', hex: '#000000' },
+  system: { fa: 'سیستم', en: 'System', ico: 'auto', tag: 'SYSTEM', hex: null }
+};
+function waNormalizeTheme(v) {
+  if (v === 'auto') return 'system';
+  return WA_THEMES.includes(v) ? v : 'dark';
+}
+const WA_API_BASE = (() => {
+  const p = location.pathname || '/';
+  if (/\/(miniapp|app)\/?$/i.test(p)) return p.replace(/\/(miniapp|app)\/?$/i, '/');
+  return p.endsWith('/') ? p : p.replace(/[^/]*$/, '');
+})();
+const WA_IS_MINI_PATH = /\/miniapp\/?$/i.test(location.pathname || '');
+let WA_IS_TG = false;
+let WA_TG_BOUND = false;
+let WA_REAUTHING = false;
+let WA_VERSION = '';
+let WA_SPLASH_DONE = false;
+
 let token = ls.get('mc_token', '');
 let lang = ls.get('mc_lang', 'fa') === 'en' ? 'en' : 'fa';
-let themeMode = ls.get('mc_simple_theme_mode', 'auto'); // 'auto' | 'light' | 'dark' (dark is always AMOLED #000)
-if (!['auto', 'light', 'dark'].includes(themeMode)) themeMode = 'auto';
+let themeMode = waNormalizeTheme(ls.get('mc_simple_theme_mode', 'dark'));
 let curView = 'overview';
 let srvFilter = '';
 let tunCreateMode = 'manual';
@@ -2667,8 +2925,8 @@ const I18N = {
     hl_en: 'فعال بودن هیلر اتوماتیک', hl_ms: 'جایگزینی هوشمند با MSmart در قطعی', hl_rot: 'تغییر خودکار پورت تانل (ضد کندی)', hl_rotm: 'بازه تغییر پورت', hl_tg: 'ارسال هشدار تلگرام', hl_th: 'آستانه خطا (Fail Threshold)', hl_cd: 'زمان انتظار (ثانیه)', hl_hist: 'تاریخچه هیلر',
     tm_target: 'سرور مقصد', bk_full_t: 'کلون کامل ۱:۱ سرور مستر', bk_full_d: 'شامل دیتابیس، کلید رمزنگاری، گواهی SSL و فایل‌های Storage Box.',
     rs_full_t: 'ریستور فایل بکاپ', rs_full_d: 'فایل ZIP بکاپ را انتخاب کنید تا پنل بازیابی و ریستارت شود.',
-    thm_title: 'ظاهر و رنگ سیستم', thm_auto: 'خودکار (سیستم)', thm_dark: 'دارک آمولد', thm_light: 'لایت',
-    thm_desc: 'در حالت خودکار، دارک آمولد / لایت و رنگ اکسنت مستقیماً از تنظیمات گوشی شما دریافت می‌شوند.',
+    thm_title: 'حالت تم ظاهری (۴ حالته)', thm_auto: 'سیستم', thm_auto_sub: 'هماهنگ با دستگاه', thm_dark: 'دارک', thm_dark_sub: 'تیره مینیمال', thm_amoled: 'آمولد', thm_amoled_sub: 'سیاه خالص OLED', thm_light: 'لایت', thm_light_sub: 'روشن و شفاف',
+    thm_desc: 'در حالت سیستم، ظاهر لایت/دارک به‌طور خودکار با تلگرام یا تنظیمات گوشی هماهنگ می‌شود.', retry: 'تلاش مجدد', tg_miniapp_url: 'آدرس HTTPS مینی‌اپ تلگرام (اختیاری)', tg_miniapp_copy: 'کپی لینک مینی‌اپ',
     panel_name: 'نام نمایشی پنل', chg_pass: 'تغییر رمز عبور', cur_pass: 'رمز فعلی', new_pass: 'رمز جدید (حداقل ۸ کاراکتر)',
     ui_desk_lbl: 'رابط کاربری کامل (دسکتاپ)', pwa_cache_lbl: 'پاک‌سازی کش وب‌اپ (PWA)',
     srv_via_ob: 'اتصال از طریق اوتباند مستر (Via Master Outbound)', srv_name: 'نام سرور', srv_role: 'نقش سرور', role_iran: 'ایران (Iran)', role_for: 'خارج (Foreign)', srv_host: 'آی‌پی یا دامنه (IP / Host)', srv_port: 'پورت SSH',
@@ -2676,7 +2934,7 @@ const I18N = {
     smt_box_t: 'انتخاب خودکار بهترین موتور و پروتکل', smt_box_d: 'پینگ IPv4/IPv6 و سرعت واقعی بین دو سرور تست شده و بهترین تانل به‌طور خودکار ساخته می‌شود.',
     tun_name: 'نام تانل', tun_eng: 'موتور', smt_cnt: 'تعداد موتورهای تست', tun_tr: 'پروتکل انتقال (Transport)', tun_cport: 'پورت کنترل',
     tun_ports: 'پورت‌های فوروارد (با کاما جدا کنید)', smt_af: 'تعویض خودکار در صورت اختلال (Auto-Failover)',
-    ph_srv_search: 'جستجوی نام یا IP سرور...', ph_tun_search: 'جستجوی نام، موتور یا پورت تانل...', ph_cmd: 'دستور لینوکس را وارد کنید...', ph_lic: 'کد لایسنس...',
+    ph_srv_search: 'جستجوی نام یا IP سرور...', ph_tun_search: 'جستجوی نام، آی‌پی سرور، موتور یا پورت تانل...', ph_cmd: 'دستور لینوکس را وارد کنید...', ph_lic: 'کد لایسنس...',
     m_datacenters: 'دیتاسنترها (Cloud API)', m_telegram: 'ربات تلگرام و هشدارها',
     btn_import: 'ایمپورت', btn_test_alert: 'تست هشدار', btn_api_cfg: 'تنظیمات API', btn_add_rec: 'رکورد',
     btn_dl_zip: '⬇ دانلود ZIP', btn_refresh: 'بروزرسانی',
@@ -2761,8 +3019,8 @@ const I18N = {
     hl_en: 'Enable Auto-Healer', hl_ms: 'MSmart Auto-Switch on Failure', hl_rot: 'Auto-Rotate Tunnel Port (Anti-DPI)', hl_rotm: 'Port Rotation Interval', hl_tg: 'Telegram Alerts', hl_th: 'Fail Threshold', hl_cd: 'Cooldown (sec)', hl_hist: 'Heal History',
     tm_target: 'Target Server', bk_full_t: 'Full 1:1 Master Backup', bk_full_d: 'Includes database, encryption key, Panel SSL & Storage Box files.',
     rs_full_t: 'Restore Backup Archive', rs_full_d: 'Pick a MControl backup .zip to restore and restart.',
-    thm_title: 'Appearance & System Accent', thm_auto: 'Auto (System)', thm_dark: 'Dark AMOLED', thm_light: 'Light',
-    thm_desc: 'In Auto mode, Dark AMOLED / Light and Accent Color sync automatically with your Android or iOS device.',
+    thm_title: 'Theme Mode (4 Modes)', thm_auto: 'System', thm_auto_sub: 'Follow device', thm_dark: 'Dark', thm_dark_sub: 'Minimal dark', thm_amoled: 'AMOLED', thm_amoled_sub: 'Pure black OLED', thm_light: 'Light', thm_light_sub: 'Clean light',
+    thm_desc: 'In System mode, Light/Dark automatically follows Telegram or your device appearance.', retry: 'Try Again', tg_miniapp_url: 'Telegram Mini App HTTPS URL (optional)', tg_miniapp_copy: 'Copy Mini App URL',
     panel_name: 'Panel Display Name', chg_pass: 'Change Password', cur_pass: 'Current Password', new_pass: 'New Password (min 8 chars)',
     ui_desk_lbl: 'Full Desktop Interface', pwa_cache_lbl: 'Clear Web App Cache (PWA)',
     srv_via_ob: 'Connect via Master Outbound Proxy', srv_name: 'Server Name', srv_role: 'Server Role', role_iran: 'Iran', role_for: 'Foreign', srv_host: 'IP / Hostname', srv_port: 'SSH Port',
@@ -2770,7 +3028,7 @@ const I18N = {
     smt_box_t: 'Automatic Best Engine & Protocol Selection', smt_box_d: 'Tests IPv4/IPv6 ping & real throughput between both servers and deploys the top performer automatically.',
     tun_name: 'Tunnel Name', tun_eng: 'Engine', smt_cnt: 'Candidates to Test', tun_tr: 'Transport Protocol', tun_cport: 'Control Port',
     tun_ports: 'Forward Ports (comma-separated)', smt_af: 'Auto-Failover on Degradation',
-    ph_srv_search: 'Search server name or IP...', ph_tun_search: 'Search tunnel name, engine or port...', ph_cmd: 'Enter command...', ph_lic: 'License token...',
+    ph_srv_search: 'Search server name or IP...', ph_tun_search: 'Search tunnel name, server IP, engine or port...', ph_cmd: 'Enter command...', ph_lic: 'License token...',
     m_datacenters: 'Datacenters (Cloud API)', m_telegram: 'Telegram Bot & Alerts',
     btn_import: 'Import', btn_test_alert: 'Test Alert', btn_api_cfg: 'API Config', btn_add_rec: 'Record',
     btn_dl_zip: '⬇ Download ZIP', btn_refresh: 'Refresh',
@@ -2825,51 +3083,127 @@ function syncDeviceAccent() {
 }
 
 const _sysDarkMQ = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
-function isEffectiveLight() {
-  if (themeMode === 'light') return true;
-  if (themeMode === 'dark') return false;
-  return _sysDarkMQ ? !_sysDarkMQ.matches : false;
+function waHaptic(kind) {
+  try {
+    const hf = window.Telegram && window.Telegram.WebApp && window.Telegram.WebApp.HapticFeedback;
+    if (hf) {
+      if (kind === 'selection') { hf.selectionChanged(); return; }
+      if (kind === 'ok') { hf.notificationOccurred('success'); return; }
+      if (kind === 'err') { hf.notificationOccurred('error'); return; }
+      if (kind === 'warn') { hf.notificationOccurred('warning'); return; }
+      hf.impactOccurred(kind === 'medium' ? 'medium' : 'light');
+    }
+  } catch (e) {}
 }
+function waResolveTheme(mode) {
+  const m = waNormalizeTheme(mode || themeMode);
+  if (m === 'system') {
+    const tgScheme = window.Telegram && window.Telegram.WebApp && window.Telegram.WebApp.colorScheme;
+    if (tgScheme === 'light' || tgScheme === 'dark') return tgScheme;
+    return (_sysDarkMQ && !_sysDarkMQ.matches) ? 'light' : 'dark';
+  }
+  return m;
+}
+function isEffectiveLight() {
+  return waResolveTheme(themeMode) === 'light';
+}
+function waSyncTGChrome(eff) {
+  try {
+    const tg = window.Telegram && window.Telegram.WebApp;
+    if (!tg) return;
+    const bgHex = eff === 'light' ? '#f4f7fc' : (eff === 'amoled' ? '#000000' : '#0c1017');
+    if (typeof tg.setHeaderColor === 'function') tg.setHeaderColor(bgHex);
+    if (typeof tg.setBackgroundColor === 'function') tg.setBackgroundColor(bgHex);
+    if (typeof tg.setBottomBarColor === 'function') tg.setBottomBarColor(bgHex);
+  } catch (e) {}
+}
+function waSyncTGBack() {
+  try {
+    const tg = window.Telegram && window.Telegram.WebApp;
+    if (!tg || !tg.BackButton || !WA_IS_TG) return;
+    const hasOpenOverlay = !!document.querySelector('.wa-dialog-bg.open, .wa-modal-bg.open') ||
+      ($('wa-drawer') && $('wa-drawer').classList.contains('open'));
+    if (hasOpenOverlay || curView !== 'overview') tg.BackButton.show();
+    else tg.BackButton.hide();
+  } catch (e) {}
+}
+function waHandleTGBack() {
+  if ($('wa-dialog-bg') && $('wa-dialog-bg').classList.contains('open')) { waResolveDialog(null); return; }
+  const openModals = [...document.querySelectorAll('.wa-modal-bg.open')];
+  if (openModals.length) { waCloseM(openModals[openModals.length - 1].id); return; }
+  if ($('wa-drawer') && $('wa-drawer').classList.contains('open')) { waCloseDrawer(); return; }
+  if (curView !== 'overview') waGo('overview');
+}
+function waInitTGWebApp() {
+  try {
+    const tg = window.Telegram && window.Telegram.WebApp;
+    if (!tg) return;
+    const hasInit = !!(tg.initData || (tg.initDataUnsafe && tg.initDataUnsafe.user && tg.initDataUnsafe.user.id));
+    if (hasInit || WA_IS_MINI_PATH) WA_IS_TG = true;
+    if (WA_IS_TG) {
+      if (typeof tg.ready === 'function') tg.ready();
+      if (typeof tg.expand === 'function') tg.expand();
+      if (typeof tg.disableVerticalSwipes === 'function') tg.disableVerticalSwipes();
+      if ($('wl-desk-btn')) $('wl-desk-btn').classList.add('hidden');
+      if ($('dr-desk-btn')) $('dr-desk-btn').classList.add('hidden');
+      if ($('wset-desk-row')) $('wset-desk-row').classList.add('hidden');
+      if ($('wset-test-row')) $('wset-test-row').classList.add('hidden');
+    }
+    if (!WA_TG_BOUND) {
+      WA_TG_BOUND = true;
+      if (tg.BackButton && typeof tg.BackButton.onClick === 'function') tg.BackButton.onClick(waHandleTGBack);
+      if (typeof tg.onEvent === 'function') tg.onEvent('themeChanged', () => { if (themeMode === 'system') applyTheme(); });
+    }
+    waSyncTGChrome(waResolveTheme(themeMode));
+    waSyncTGBack();
+    if (themeMode === 'system') applyTheme();
+  } catch (e) {}
+}
+window.waOnTGScriptLoad = () => waInitTGWebApp();
+
 function applyTheme() {
   syncDeviceAccent();
-  const light = isEffectiveLight();
+  themeMode = waNormalizeTheme(themeMode);
+  const eff = waResolveTheme(themeMode);
+  const light = eff === 'light';
+  document.body.dataset.theme = eff;
   document.body.classList.toggle('light', light);
   document.documentElement.classList.toggle('light', light);
+  const metaHex = light ? '#f4f7fc' : (eff === 'amoled' ? '#000000' : '#0c1017');
   const mt = $('wa-meta-theme');
-  if (mt) mt.setAttribute('content', light ? '#f4f7fc' : '#000000');
-  const iconHtml = themeMode === 'light' ? waIco('sun', 17) : (themeMode === 'dark' ? waIco('moon', 17) : waIco('auto', 17));
-  const fullHtml = themeMode === 'light'
-    ? waIco('sun', 14) + '<span>' + (lang === 'fa' ? 'لایت' : 'Light') + '</span>'
-    : (themeMode === 'dark'
-        ? waIco('moon', 14) + '<span>' + (lang === 'fa' ? 'دارک آمولد' : 'AMOLED') + '</span>'
-        : waIco('auto', 14) + '<span>' + (lang === 'fa' ? 'خودکار' : 'Auto') + '</span>');
+  if (mt) mt.setAttribute('content', metaHex);
+  waSyncTGChrome(eff);
+
+  const meta = WA_THEME_META[themeMode] || WA_THEME_META.dark;
+  const lbl = lang === 'fa' ? meta.fa : meta.en;
   if ($('wa-theme-btn')) {
-    $('wa-theme-btn').innerHTML = iconHtml;
-    $('wa-theme-btn').title = lang === 'fa' ? 'حالت رنگی (خودکار / دارک آمولد / لایت)' : 'Theme (Auto / Dark AMOLED / Light)';
+    $('wa-theme-btn').innerHTML = waIco(meta.ico, 17);
+    $('wa-theme-btn').title = (lang === 'fa' ? 'تم: ' : 'Theme: ') + lbl;
+    $('wa-theme-btn').setAttribute('aria-label', lbl);
   }
-  if ($('wl-theme-btn')) $('wl-theme-btn').innerHTML = fullHtml;
-  document.querySelectorAll('#wset-theme-chips .wa-chip').forEach(b => {
+  if ($('wl-theme-btn')) $('wl-theme-btn').innerHTML = waIco(meta.ico, 14) + '<span>' + lbl + '</span>';
+  if ($('wa-sp-pill')) $('wa-sp-pill').textContent = meta.tag + (WA_VERSION ? (' · v' + WA_VERSION) : '');
+  document.querySelectorAll('.wa-theme-opt[data-th]').forEach(b => {
     b.classList.toggle('active', b.getAttribute('data-th') === themeMode);
   });
 }
-function waSetThemeMode(m) {
-  themeMode = ['auto', 'light', 'dark'].includes(m) ? m : 'auto';
+function waSetThemeMode(m, silent) {
+  themeMode = waNormalizeTheme(m);
   ls.set('mc_simple_theme_mode', themeMode);
   applyTheme();
+  if (!silent) {
+    waHaptic('selection');
+    const meta = WA_THEME_META[themeMode] || WA_THEME_META.dark;
+    toast((lang === 'fa' ? 'تم: ' : 'Theme: ') + (lang === 'fa' ? meta.fa : meta.en));
+  }
 }
 function waCycleTheme() {
-  const order = ['auto', 'dark', 'light'];
-  const next = order[(order.indexOf(themeMode) + 1) % order.length];
-  waSetThemeMode(next);
-  const names = {
-    auto: lang === 'fa' ? 'خودکار (هماهنگ با سیستم)' : 'Theme: Auto (System)',
-    dark: lang === 'fa' ? 'دارک آمولد فعال شد' : 'Theme: Dark AMOLED',
-    light: lang === 'fa' ? 'حالت لایت فعال شد' : 'Theme: Light'
-  };
-  toast(names[next]);
+  const idx = WA_THEMES.indexOf(waNormalizeTheme(themeMode));
+  const next = WA_THEMES[(idx + 1) % WA_THEMES.length];
+  waSetThemeMode(next, false);
 }
 if (_sysDarkMQ && _sysDarkMQ.addEventListener) {
-  _sysDarkMQ.addEventListener('change', () => { applyTheme(); });
+  _sysDarkMQ.addEventListener('change', () => { if (themeMode === 'system') applyTheme(); });
 }
 window.addEventListener('focus', () => { syncDeviceAccent(); });
 
@@ -2916,14 +3250,23 @@ async function api(path, method, body, timeoutMs, extSignal) {
     opt.body = JSON.stringify(body);
   }
   try {
-    const res = await fetch(path, opt);
-    if (res.status === 401 && path !== 'api/login') {
+    const reqUrl = (/^https?:\/\//i.test(path) || path.startsWith('/')) ? path : (WA_API_BASE + path.replace(/^\/+/, ''));
+    const res = await fetch(reqUrl, opt);
+    if (res.status === 401 && !path.includes('api/login') && !path.includes('api/miniapp/auth')) {
       token = ''; ls.del('mc_token'); waStopTimers(); waCloseDrawer();
-      document.querySelectorAll('.wa-modal, .wa-sheet-bg').forEach(m => m.classList.remove('open'));
+      document.querySelectorAll('.wa-modal-bg, .wa-dialog-bg').forEach(m => m.classList.remove('open'));
+      waSyncModalLock();
       TUNNELS = []; TUN_PINGS = {};
-      $('wa-app').classList.add('hidden');
-      $('wa-login').style.zIndex = '999999';
-      $('wa-login').classList.add('open');
+      if (WA_IS_TG || WA_IS_MINI_PATH) {
+        if (!WA_REAUTHING) {
+          WA_REAUTHING = true;
+          waAuthTelegram().finally(() => { WA_REAUTHING = false; });
+        }
+      } else {
+        $('wa-app').classList.add('hidden');
+        $('wa-login').style.zIndex = '999999';
+        $('wa-login').classList.add('open');
+      }
       return { ok: false, unauthorized: true, error: 'Unauthorized' };
     }
     const txt = await res.text();
@@ -2943,11 +3286,15 @@ function waOpenDrawer() {
   $('wa-drawer').classList.add('open');
   $('wa-backdrop').classList.add('open');
   $('wa-burger').classList.add('is-open');
+  waSyncModalLock();
+  waSyncTGBack();
 }
 function waCloseDrawer() {
   $('wa-drawer').classList.remove('open');
   $('wa-backdrop').classList.remove('open');
   $('wa-burger').classList.remove('is-open');
+  waSyncModalLock();
+  waSyncTGBack();
 }
 function waToggleDrawer() {
   if ($('wa-drawer').classList.contains('open')) waCloseDrawer();
@@ -3026,6 +3373,7 @@ function waGo(view, swipeDir) {
   });
   document.querySelectorAll('.wa-btab, .wa-btab-center').forEach(b => b.classList.toggle('active', b.getAttribute('data-btab') === view));
   document.querySelectorAll('.wa-dr-item').forEach(b => b.classList.toggle('active', b.getAttribute('data-view') === view));
+  waSyncTGBack();
   window.scrollTo({ top: 0, behavior: 'instant' });
   if (view === 'overview') { waRefreshOverviewLive(true); }
   else if (view === 'servers') { waLoadServers(); if (!TUNNELS.length) waLoadTunnels(); }
@@ -3045,17 +3393,103 @@ function waGoDrawer(view) {
   waCloseDrawer();
   waGo(view);
 }
-function waOpenM(id) { if ($(id)) $(id).classList.add('open'); }
+function waSyncModalLock() {
+  const open = !!document.querySelector('.wa-modal-bg.open, .wa-dialog-bg.open') ||
+    ($('wa-drawer') && $('wa-drawer').classList.contains('open'));
+  document.body.classList.toggle('modal-open', open);
+}
+function waOpenM(id) {
+  if ($(id)) $(id).classList.add('open');
+  waSyncModalLock();
+  waSyncTGBack();
+}
 function waCloseM(id) {
   if (id === 'm-tun') { waResetTunTestBox(); waResetTunDeployProg(); }
   if (id === 'm-srv-setup' && _mssPoll) { clearInterval(_mssPoll); _mssPoll = null; }
   if ($(id)) $(id).classList.remove('open');
+  waSyncModalLock();
+  waSyncTGBack();
 }
 function waShowOut(title, text) {
   $('mo-title').textContent = title;
   $('mo-body').textContent = text || '---';
   waOpenM('m-out');
 }
+
+/* ── Stacked Async Confirm & Prompt Dialog Sheets (Telegram WebView Safe) ── */
+let _waDlgResolve = null;
+function waResolveDialog(val) {
+  const bg = $('wa-dialog-bg');
+  if (bg) bg.classList.remove('open');
+  waSyncModalLock();
+  waSyncTGBack();
+  const fn = _waDlgResolve;
+  _waDlgResolve = null;
+  if (fn) fn(val);
+}
+function waConfirm(message, opts) {
+  opts = opts || {};
+  return new Promise(resolve => {
+    if (_waDlgResolve) waResolveDialog(false);
+    _waDlgResolve = v => resolve(Boolean(v));
+    const title = opts.title || (lang === 'fa' ? 'تایید عملیات' : 'Confirm Action');
+    const okLbl = opts.confirmText || (lang === 'fa' ? 'تایید' : 'Confirm');
+    const cancelLbl = opts.cancelText || (lang === 'fa' ? 'انصراف' : 'Cancel');
+    const cls = opts.danger === false ? 'pri' : 'bad';
+    $('wa-dialog-title').textContent = title;
+    $('wa-dialog-body').innerHTML =
+      `<div style="font-size:.84rem;line-height:1.65;color:var(--text);margin-bottom:14px;white-space:pre-line;">${esc(message)}</div>` +
+      `<div class="wa-row" style="gap:8px;">` +
+      `<button type="button" class="wa-btn" style="flex:1;" onclick="waResolveDialog(false)">${esc(cancelLbl)}</button>` +
+      `<button type="button" id="wa-dlg-ok" class="wa-btn ${cls}" style="flex:1;" onclick="waResolveDialog(true)">${esc(okLbl)}</button>` +
+      `</div>`;
+    $('wa-dialog-bg').classList.add('open');
+    waSyncModalLock();
+    waSyncTGBack();
+    waHaptic('light');
+    setTimeout(() => { if ($('wa-dlg-ok')) $('wa-dlg-ok').focus(); }, 40);
+  });
+}
+function waPrompt(message, defaultVal, opts) {
+  opts = opts || {};
+  return new Promise(resolve => {
+    if (_waDlgResolve) waResolveDialog(null);
+    _waDlgResolve = resolve;
+    const title = opts.title || (lang === 'fa' ? 'ورود اطلاعات' : 'Enter Value');
+    const okLbl = opts.confirmText || (lang === 'fa' ? 'تایید' : 'Confirm');
+    const cancelLbl = opts.cancelText || (lang === 'fa' ? 'انصراف' : 'Cancel');
+    const inpType = opts.type || 'text';
+    $('wa-dialog-title').textContent = title;
+    $('wa-dialog-body').innerHTML =
+      `<div class="wa-field"><label style="font-size:.8rem;color:var(--text);margin-bottom:7px;">${esc(message)}</label>` +
+      `<input id="wa-dlg-inp" type="${esc(inpType)}" class="wa-inp ${opts.mono ? 'mono' : ''}" value="${esc(defaultVal || '')}" placeholder="${esc(opts.placeholder || '')}"></div>` +
+      `<div class="wa-row" style="gap:8px;margin-top:12px;">` +
+      `<button type="button" class="wa-btn" style="flex:1;" onclick="waResolveDialog(null)">${esc(cancelLbl)}</button>` +
+      `<button type="button" id="wa-dlg-ok" class="wa-btn pri" style="flex:1;" onclick="waResolveDialog($('wa-dlg-inp') ? $('wa-dlg-inp').value : '')">${esc(okLbl)}</button>` +
+      `</div>`;
+    $('wa-dialog-bg').classList.add('open');
+    waSyncModalLock();
+    waSyncTGBack();
+    waHaptic('light');
+    setTimeout(() => {
+      const inp = $('wa-dlg-inp');
+      if (inp) {
+        inp.focus();
+        if (typeof inp.select === 'function') inp.select();
+        inp.addEventListener('keydown', ev => { if (ev.key === 'Enter') { ev.preventDefault(); waResolveDialog(inp.value); } });
+      }
+    }, 45);
+  });
+}
+window.waConfirm = waConfirm;
+window.waPrompt = waPrompt;
+window.addEventListener('keydown', e => {
+  if (e.key !== 'Escape') return;
+  if ($('wa-dialog-bg') && $('wa-dialog-bg').classList.contains('open')) { waResolveDialog(null); return; }
+  const openModals = [...document.querySelectorAll('.wa-modal-bg.open')];
+  if (openModals.length) { waCloseM(openModals[openModals.length - 1].id); return; }
+  if ($('wa-drawer') && $('wa-drawer').classList.contains('open')) waCloseDrawer();
+});
 
 /* ── Auth & Boot ── */
 async function waDoLogin() {
@@ -3143,13 +3577,25 @@ function waEnterApp() {
   }, 1800000));
 }
 
+function waSetVersionUI(v) {
+  const clean = String(v || '').replace(/^v/i, '').trim();
+  if (!clean) return;
+  WA_VERSION = clean;
+  if ($('wa-ver-lbl')) $('wa-ver-lbl').textContent = 'v' + clean;
+  if ($('wa-dr-ver')) $('wa-dr-ver').textContent = 'v' + clean;
+  if ($('wupd-cur-ver')) $('wupd-cur-ver').textContent = 'v' + clean;
+  applyTheme();
+}
 async function waLoadPanelMeta() {
   const r = await api('api/settings');
   if (r && r.ok && r.settings) {
     const nm = r.settings.panel_name || 'MControl';
     if ($('wa-panel-name')) $('wa-panel-name').textContent = nm;
+    if ($('wl-title')) $('wl-title').textContent = nm;
+    if ($('wa-sp-brand')) $('wa-sp-brand').textContent = nm;
     if ($('wset-pname')) $('wset-pname').value = nm;
     document.title = nm + ' — Web App';
+    if (r.version) waSetVersionUI(r.version);
   }
 }
 
@@ -3289,6 +3735,17 @@ function waMonitorCountryCC(m) {
   }
   return '';
 }
+function waTunnelIPs(t) {
+  if (!t) return { irIP: '', frIP: '', irV6: '', frV6: '' };
+  const irS = SERVERS.find(s => +s.id === +t.iran_server_id);
+  const frS = SERVERS.find(s => +s.id === +t.foreign_server_id);
+  return {
+    irIP: (irS && (irS.ipv4 || irS.host)) || t.iran_host || '',
+    frIP: (frS && (frS.ipv4 || frS.host)) || t.foreign_host || '',
+    irV6: (irS && irS.ipv6) || t.iran_ipv6 || '',
+    frV6: (frS && frS.ipv6) || t.foreign_ipv6 || ''
+  };
+}
 function waRenderOverviewTunnels() {
   const box = $('ov-tun-mini');
   if (!box) return;
@@ -3302,6 +3759,8 @@ function waRenderOverviewTunnels() {
     const ping = lp && lp.ping_ms ? lp.ping_ms : '---';
     const traf = lp && (lp.rx_total || lp.tx_total) ? `↓${lp.rx_total || '0B'} ↑${lp.tx_total || '0B'}` : '';
     const frCC = waTunnelForeignCC(t);
+    const ips = waTunnelIPs(t);
+    const ipPair = (ips.irIP || ips.frIP) ? `${ips.irIP || '—'} ⇄ ${ips.frIP || '—'}` : '';
     return `<div class="wa-ov-tun-row">
       <div class="wa-ov-tun-l">
         <span class="wa-dot ${t.status === 'active' ? (conn ? 'on' : 'warn') : 'off'}"></span>
@@ -3311,7 +3770,7 @@ function waRenderOverviewTunnels() {
             <span class="wa-ov-tun-nm">${esc(t.name)}</span>
             <span class="wa-pill eng-${esc(waEngKey(t.engine, t.transport))} mono" style="padding:1px 6px; font-size:.60rem;">${esc(waEngShortLbl(t.engine, t.transport))}</span>
           </div>
-          ${traf ? `<div class="wa-ov-tun-sub mono">${esc(traf)}</div>` : ''}
+          ${(ipPair || traf) ? `<div class="wa-ov-tun-sub mono">${esc(ipPair)}${ipPair && traf ? ' · ' : ''}${esc(traf)}</div>` : ''}
         </div>
       </div>
       <div class="wa-ov-tun-r">
@@ -3512,7 +3971,7 @@ function waRenderServers() {
   box.innerHTML = `<div class="wa-srv-list">${rowsHtml}</div>`;
 }
 async function waServerReboot(id, name) {
-  if (!confirm(lang === 'fa' ? `سرور «${name}» همین الان ریستارت (ریبوت) شود؟` : `Reboot server "${name}" now?`)) return;
+  if (!(await waConfirm(lang === 'fa' ? `سرور «${name}» همین الان ریستارت (ریبوت) شود؟` : `Reboot server "${name}" now?`, { title: lang === 'fa' ? 'ریستارت سرور' : 'Reboot Server' }))) return;
   toast(lang === 'fa' ? 'در حال ارسال دستور ریستارت...' : 'Sending reboot command...');
   const r = await api('api/servers/' + id + '/tweak', 'POST', { action: 'reboot' }, 25000);
   if (r && r.ok) toast(lang === 'fa' ? 'دستور ریستارت ارسال شد' : 'Reboot sent');
@@ -3602,7 +4061,7 @@ async function waSrvSetupOne(srvId, engKey, btnEl) {
   }
 }
 async function waSrvSetupUninstall(srvId, engKey, btnEl) {
-  if (!confirm(lang === 'fa' ? `باینری ${engKey} از این سرور حذف شود؟` : `Remove ${engKey} binary from this server?`)) return;
+  if (!(await waConfirm(lang === 'fa' ? `باینری ${engKey} از این سرور حذف شود؟` : `Remove ${engKey} binary from this server?`, { title: lang === 'fa' ? 'حذف موتور' : 'Remove Binary' }))) return;
   if (btnEl) btnEl.disabled = true;
   try {
     const r = await api(`api/servers/${srvId}/setup/run`, 'POST', { action: 'uninstall_engine', engine: engKey }, 45000);
@@ -3632,7 +4091,7 @@ async function waRunSrvSetupSimple(action) {
 async function waCleanSrvCores() {
   const srvId = parseInt(($('mss-id') && $('mss-id').value) || '0', 10);
   if (!srvId) return;
-  if (!confirm(lang === 'fa' ? 'همه‌ی هسته‌های موتور (بدون حذف تانل‌ها) پاک شوند؟' : 'Remove all core binaries (keeping tunnels intact)?')) return;
+  if (!(await waConfirm(lang === 'fa' ? 'همه‌ی هسته‌های موتور (بدون حذف تانل‌ها) پاک شوند؟' : 'Remove all core binaries (keeping tunnels intact)?', { title: lang === 'fa' ? 'حذف هسته‌ها' : 'Remove Cores' }))) return;
   toast(lang === 'fa' ? 'در حال پاک‌سازی هسته‌ها...' : 'Cleaning core binaries...');
   const r = await api(`api/servers/${srvId}/setup/run`, 'POST', {
     action: 'uninstall_cores',
@@ -3648,7 +4107,7 @@ async function waCleanSrvCores() {
 async function waRunSrvSetupLive(action) {
   const srvId = parseInt(($('mss-id') && $('mss-id').value) || '0', 10);
   if (!srvId) return;
-  if (action === 'fresh' && !confirm(lang === 'fa' ? 'باینری‌های قبلی پاک و از صفر نصب مجدد شوند؟' : 'Fresh reinstall all engines from scratch?')) return;
+  if (action === 'fresh' && !(await waConfirm(lang === 'fa' ? 'باینری‌های قبلی پاک و از صفر نصب مجدد شوند؟' : 'Fresh reinstall all engines from scratch?', { title: lang === 'fa' ? 'نصب مجدد' : 'Fresh Reinstall' }))) return;
   const src = ($('mss-src') && $('mss-src').value) || 'auto';
   if ($('mss-btn-bundle')) $('mss-btn-bundle').disabled = true;
   if ($('mss-btn-fresh')) $('mss-btn-fresh').disabled = true;
@@ -3775,7 +4234,7 @@ async function waCleanInstallAllServers() {
   const q = lang === 'fa'
     ? `همه ${list.length} سرور (به ترتیب نام، ۳ تا ۳ تا) به حالت بیسیک ریست شده و آخرین نسخه موتورها پاک و مجدد نصب شوند؟`
     : `Reset all ${list.length} servers to basic & clean-install latest engines (sorted by name, 3 at a time)?`;
-  if (!confirm(q)) return;
+  if (!(await waConfirm(q, { title: lang === 'fa' ? 'ریست و نصب همه سرورها' : 'Clean Install Fleet' }))) return;
   _waFleetRunning = true; _waFleetStop = false; _waFleetPaused = false; _waFleetActiveSids.clear();
   const box = $('wa-fleet-box');
   if (box) box.classList.remove('hidden', 'is-ok', 'is-err');
@@ -3980,7 +4439,7 @@ async function waSetupServer(id, role) {
   if (r && r.ok) toast(lang === 'fa' ? 'نصب پیش‌نیازها تکمیل شد' : 'Setup completed'); else toast((r && r.error) || (lang === 'fa' ? 'نصب ناموفق بود' : 'Setup failed'), true);
 }
 async function waDeleteServer(id, name) {
-  if (!confirm((lang === 'fa' ? 'حذف سرور ' : 'Delete server ') + name + '?')) return;
+  if (!(await waConfirm((lang === 'fa' ? 'حذف سرور ' : 'Delete server ') + name + '?', { title: lang === 'fa' ? 'حذف سرور' : 'Delete Server' }))) return;
   const r = await api('api/servers/' + id, 'DELETE');
   if (r && r.ok) { toast(lang === 'fa' ? 'حذف شد' : 'Deleted'); waLoadServers(); } else toast((r && r.error) || (lang === 'fa' ? 'خطا' : 'Failed'), true);
 }
@@ -4080,17 +4539,21 @@ function waRenderTunnels() {
   if (!box) return;
   const q = ($('tun-search') ? $('tun-search').value : '').trim().toLowerCase();
   const list = TUNNELS
-    .filter(t => !q || (`${t.name} ${t.engine} ${t.transport} ${t.ports} ${t.iran_name} ${t.foreign_name}`).toLowerCase().includes(q))
+    .filter(t => {
+      if (!q) return true;
+      const ips = waTunnelIPs(t);
+      return (`${t.name} ${t.engine} ${t.transport} ${t.ports} ${t.iran_name} ${t.foreign_name} ${ips.irIP} ${ips.frIP} ${ips.irV6} ${ips.frV6}`).toLowerCase().includes(q);
+    })
     .slice()
     .sort((a, b) => String(a.name || '').localeCompare(String(b.name || ''), undefined, { numeric: true, sensitivity: 'base' }));
   if (!list.length) {
     box.innerHTML = `<div class="wa-empty">${lang === 'fa' ? 'تانلی وجود ندارد.' : 'No tunnels deployed yet.'}</div>`;
     return;
   }
+  const lblEdit = lang === 'fa' ? 'ویرایش' : 'Edit';
   const lblRest = lang === 'fa' ? 'ریستارت' : 'Restart';
-  const lblStop = lang === 'fa' ? 'توقف' : 'Stop';
-  const lblStart = lang === 'fa' ? 'شروع' : 'Start';
-  const lblLogs = lang === 'fa' ? 'لاگ‌ها' : 'Logs';
+  const lblInfo = lang === 'fa' ? 'اطلاعات' : 'Info';
+  const lblRem = lang === 'fa' ? 'حذف' : 'Remove';
   const lblPorts = lang === 'fa' ? 'پورت‌ها:' : 'Ports:';
   const rowsHtml = list.map(t => {
     const eng = String(t.engine || 'backhaul').toLowerCase();
@@ -4105,12 +4568,15 @@ function waRenderTunnels() {
       ? (conn ? (lang === 'fa' ? 'متصل' : 'CONNECTED') : (lang === 'fa' ? 'قطع' : 'DOWN'))
       : (lang === 'fa' ? 'متوقف' : 'STOPPED');
     const isOpen = _waOpenTunRows.has(String(t.id));
-    const routeTxt = `${t.iran_name || ('#' + t.iran_server_id)} ⇄ ${t.foreign_name || ('#' + t.foreign_server_id)}`;
+    const irNm = t.iran_name || ('#' + t.iran_server_id);
+    const frNm = t.foreign_name || ('#' + t.foreign_server_id);
+    const ips = waTunnelIPs(t);
+    const routeTxt = `${irNm} ⇄ ${frNm}`;
+    const ipSummary = (ips.irIP || ips.frIP) ? `${ips.irIP || '—'} ⇄ ${ips.frIP || '—'}` : '';
     const engKey = waEngKey(eng, tr, exObj);
     const engLbl = waEngShortLbl(eng, tr);
     const pingCls = (t.status === 'active' && conn) ? 'ok' : (t.status === 'active' ? 'warn' : 'bad');
     const frCC = waTunnelForeignCC(t);
-    const canRot = eng === 'mpulse' ? String(tr || '').toLowerCase() !== 'pulse-l3' : ['wattun', 'backhaul', 'rathole', 'paqet', 'vxlan'].includes(eng);
     return `<div class="wa-srv-row ${isOpen ? 'open' : ''}" id="tun-row-${t.id}" style="--stripe:${waEngColor(eng, tr, exObj)}">
       <div class="wa-srv-main" onclick="waToggleTunRow(${t.id})">
         <div class="wa-srv-left">
@@ -4123,6 +4589,7 @@ function waRenderTunnels() {
               ${isSmart ? `<span class="wa-pill sky" style="padding:1px 5px; font-size:.60rem;">${waIco('sparkle',10)}</span>` : ''}
             </div>
             <div class="wa-srv-sub">${esc(routeTxt)}${traf ? ' · <span class="mono">' + esc(traf) + '</span>' : ''}</div>
+            ${ipSummary ? `<div class="wa-tun-ip-line mono">${esc(ipSummary)}</div>` : ''}
           </div>
         </div>
         <div class="wa-srv-right">
@@ -4131,24 +4598,20 @@ function waRenderTunnels() {
         </div>
       </div>
       <div class="wa-srv-exp">
-        <div class="wa-between" style="font-size:.71rem; color:var(--muted); margin-bottom:8px; gap:6px; flex-wrap:wrap;">
+        ${(ips.irIP || ips.frIP) ? `
+        <div class="wa-tun-ips">
+          ${ips.irIP ? `<button type="button" class="wa-ip-chip" data-val="${esc(ips.irIP)}" onclick="copyText(this.dataset.val,'Iran IP')"><span class="wa-ip-role">${lang === 'fa' ? 'ایران' : 'IR'}</span><span class="mono">${esc(ips.irIP)}</span>${waIco('copy',11)}</button>` : ''}
+          ${ips.frIP ? `<button type="button" class="wa-ip-chip is-fr" data-val="${esc(ips.frIP)}" onclick="copyText(this.dataset.val,'Foreign IP')"><span class="wa-ip-role">${lang === 'fa' ? 'خارج' : 'FR'}</span><span class="mono">${esc(ips.frIP)}</span>${waIco('copy',11)}</button>` : ''}
+        </div>` : ''}
+        <div class="wa-between" style="font-size:.71rem; color:var(--muted); margin-bottom:9px; gap:6px; flex-wrap:wrap;">
           <span class="mono">${lblPorts} ${esc(t.ports || '—')}</span>
           <span class="wa-pill ${conn && t.status === 'active' ? 'ok' : 'bad'} mono" style="padding:1px 7px; font-size:.63rem;">${stText}${traf ? ' · ' + esc(traf) : ''}</span>
         </div>
-        <div class="wa-row" style="gap:6px;">
-          <button type="button" class="wa-btn sm ok" style="flex:1;" onclick="waTunAct(${t.id},'restart')">${waIco('refresh',13)} ${lblRest}</button>
-          <button type="button" class="wa-btn sm ${t.status === 'active' ? 'warn' : 'pri'}" style="flex:1;" onclick="waTunAct(${t.id},'${t.status === 'active' ? 'stop' : 'start'}')">${t.status === 'active' ? waIco('stop',12) + ' ' + lblStop : waIco('play',12) + ' ' + lblStart}</button>
-          <button type="button" class="wa-btn sm pri" style="flex:1;" onclick="waOpenTunnelModal(${t.id})">${waIco('edit',13)} ${lang === 'fa' ? 'ویرایش' : 'Edit'}</button>
-          <button type="button" class="wa-btn sm bad" data-tname="${esc(t.name)}" onclick="waDelTunnel(${t.id}, this.dataset.tname)">${waIco('x',13)}</button>
-        </div>
-        <div class="wa-tun-tools">
-          <button type="button" class="wa-btn xs" data-tname="${esc(t.name)}" onclick="waTunLogs(${t.id}, this.dataset.tname)">${waIco('logs',12)} ${lblLogs}</button>
-          <button type="button" class="wa-btn xs" data-tname="${esc(t.name)}" onclick="waRebuildTunnel(${t.id}, this.dataset.tname)">${waIco('wrench',12)} ${lang === 'fa' ? 'بازسازی' : 'Rebuild'}</button>
-          <button type="button" class="wa-btn xs" onclick="waTunSpeedtest(${t.id})">${waIco('bolt',12)} ${lang === 'fa' ? 'تست سرعت' : 'Speed'}</button>
-          ${canRot ? `<button type="button" class="wa-btn xs" onclick="waRotateTunPort(${t.id})">${waIco('shuffle',12)} ${lang === 'fa' ? 'تغییر پورت' : 'Rotate'}</button>` : ''}
-          <button type="button" class="wa-btn xs" onclick="waTunPMTU(${t.id})">${waIco('ruler',12)} MTU</button>
-          <button type="button" class="wa-btn xs" onclick="waResetTunTraffic(${t.id})">${waIco('reset',12)} ${lang === 'fa' ? 'ریست ترافیک' : 'Reset'}</button>
-          <button type="button" class="wa-btn xs" onclick="waShowTunnelInfo(${t.id})">${waIco('info',12)} ${lang === 'fa' ? 'جزئیات' : 'Info'}</button>
+        <div class="wa-tun-acts4">
+          <button type="button" class="wa-btn pri" onclick="waOpenTunnelModal(${t.id})">${waIco('edit',13)}<span>${lblEdit}</span></button>
+          <button type="button" class="wa-btn ok" onclick="waTunAct(${t.id},'restart')">${waIco('refresh',13)}<span>${lblRest}</span></button>
+          <button type="button" class="wa-btn" onclick="waShowTunnelInfo(${t.id})">${waIco('info',13)}<span>${lblInfo}</span></button>
+          <button type="button" class="wa-btn bad" data-tname="${esc(t.name)}" onclick="waDelTunnel(${t.id}, this.dataset.tname)">${waIco('trash',13)}<span>${lblRem}</span></button>
         </div>
       </div>
     </div>`;
@@ -4276,9 +4739,9 @@ function waOpenTunnelModal(id) {
   if ($('mt-cc-lbl')) $('mt-cc-lbl').textContent = lang === 'fa' ? 'تایید ۶۰ ثانیه‌ای (بازگشت خودکار در صورت عدم تایید)' : '60s Commit-Confirmed (auto-rollback if unconfirmed)';
   const irList = t ? [...ir, ...fr] : ir;
   const frList = t ? [...fr, ...ir] : fr;
-  $('mt-iran').innerHTML = irList.map(s => `<option value="${s.id}">${esc(s.name)} (${esc(s.host)})</option>`).join('');
-  $('mt-for').innerHTML = frList.map(s => `<option value="${s.id}">${esc(s.name)} (${esc(s.host)})</option>`).join('');
-  if ($('mt-relay')) $('mt-relay').innerHTML = SERVERS.map(s => `<option value="${s.id}">${esc(s.name)} (${esc(s.host)})</option>`).join('');
+  $('mt-iran').innerHTML = irList.map(s => `<option value="${s.id}">${esc(s.name)} (${esc(s.ipv4 || s.host)})</option>`).join('');
+  $('mt-for').innerHTML = frList.map(s => `<option value="${s.id}">${esc(s.name)} (${esc(s.ipv4 || s.host)})</option>`).join('');
+  if ($('mt-relay')) $('mt-relay').innerHTML = SERVERS.map(s => `<option value="${s.id}">${esc(s.name)} (${esc(s.ipv4 || s.host)})</option>`).join('');
   if (t) {
     let ex = {}; try { ex = t.extra_json ? JSON.parse(t.extra_json) : {}; } catch (e) {}
     const rawEng = String(t.engine || 'backhaul').toLowerCase();
@@ -4402,7 +4865,7 @@ async function waForceKillBusyPorts(serverId, portsCsv, btnEl) {
   const msg = lang === 'fa'
     ? `تمام پروسه‌ها و سرویس‌های پس‌زمینه اشغال‌کننده پورت‌های (${ports.join(', ')}) با Force Kill بسته شوند؟\n(پورت‌های SSH، ایجنت و پنل ایمن می‌مانند)`
     : `Force-kill all background processes & lingering services occupying ports (${ports.join(', ')})?\n(SSH, Agent & Panel ports are protected)`;
-  if (!confirm(msg)) return;
+  if (!(await waConfirm(msg, { title: 'Force Kill' }))) return;
   if (btnEl) btnEl.disabled = true;
   try {
     const r = await api('api/tunnels/force-kill-ports', 'POST', { server_id: serverId, ports });
@@ -4925,7 +5388,7 @@ async function waTunPMTU(id) {
   toast((r && (r.message || r.error)) || 'Done', !(r && r.ok));
 }
 async function waRebuildTunnel(id, name) {
-  if (!confirm((lang === 'fa' ? 'تانل «' + name + '» روی هر دو سرور بازسازی (Rebuild) شود؟' : 'Rebuild tunnel "' + name + '" on both servers?'))) return;
+  if (!(await waConfirm((lang === 'fa' ? 'تانل «' + name + '» روی هر دو سرور بازسازی (Rebuild) شود؟' : 'Rebuild tunnel "' + name + '" on both servers?'), { title: lang === 'fa' ? 'بازسازی تانل' : 'Rebuild Tunnel' }))) return;
   toast('' + (lang === 'fa' ? 'در حال بازسازی تانل...' : 'Rebuilding tunnel...'));
   const r = await api('api/tunnels/' + id + '/rebuild', 'POST', {}, 90000);
   if (r && r.ok) {
@@ -4940,26 +5403,60 @@ function waShowTunnelInfo(id) {
   if (!t) return;
   const lp = TUN_PINGS[String(t.id)] || {};
   let ex = {}; try { ex = t.extra_json ? JSON.parse(t.extra_json) : {}; } catch (e) {}
-  const lines = [
-    `ID: #${t.id}`,
-    `Name: ${t.name || ''}`,
-    `Status: ${t.status || ''} (${lp.connected ? 'CONNECTED' : 'CHECK'})`,
-    `Engine: ${String(t.engine || '').toUpperCase()}`,
-    `Transport: ${t.transport || '—'}`,
-    `Route: ${t.iran_name || ('#' + t.iran_server_id)} ⇄ ${t.foreign_name || ('#' + t.foreign_server_id)}`,
-    `Control Port: ${t.tunnel_port || '—'}`,
-    `Forward Ports: ${t.ports || '—'}`,
-    `Live Ping: ${lp.ping_ms || '---'}`,
-    `Traffic: ↓ ${lp.rx_total || '0B'}  |  ↑ ${lp.tx_total || '0B'}`,
-    t.token ? `Token: ${t.token}` : '',
-    ex.preset ? `Preset: ${ex.preset}` : '',
-    ex.sni ? `SNI: ${ex.sni}` : '',
-    t.lb_mode && t.lb_mode !== 'none' ? `Load Balance: ${t.lb_mode}` : ''
-  ].filter(Boolean);
-  waShowOut((lang === 'fa' ? 'جزئیات تانل — ' : 'Tunnel Info — ') + (t.name || ''), lines.join('\n'));
+  const ips = waTunnelIPs(t);
+  const eng = String(t.engine || 'backhaul').toLowerCase();
+  const tr = String(t.transport || '').split('@')[0];
+  const isAct = t.status === 'active';
+  const conn = lp.connected !== undefined ? !!lp.connected : isAct;
+  const canRot = eng === 'mpulse' ? String(tr || '').toLowerCase() !== 'pulse-l3' : ['wattun', 'backhaul', 'rathole', 'paqet', 'vxlan'].includes(eng);
+  const mkRow = (k, v, copyVal, isMono) => {
+    if (!v) return '';
+    return `<div class="wa-info-row"><span class="wa-info-k">${esc(k)}</span><span class="wa-info-v ${isMono ? 'mono' : ''}"><span>${esc(v)}</span>${copyVal ? `<button type="button" class="wa-btn sm" style="padding:3px 6px;" data-val="${esc(copyVal)}" onclick="copyText(this.dataset.val,'${esc(k)}')">${waIco('copy',11)}</button>` : ''}</span></div>`;
+  };
+  const titleEl = $('mti-title');
+  const bodyEl = $('mti-body');
+  if (!bodyEl) return;
+  if (titleEl) titleEl.textContent = (lang === 'fa' ? 'اطلاعات تانل — ' : 'Tunnel Info — ') + (t.name || ('#' + t.id));
+  bodyEl.innerHTML = `
+    <div class="wa-between" style="margin-bottom:10px; gap:6px; flex-wrap:wrap;">
+      <span class="wa-pill ${isAct && conn ? 'ok' : (isAct ? 'warn' : 'bad')} mono">${isAct ? (conn ? (lang === 'fa' ? 'متصل' : 'CONNECTED') : (lang === 'fa' ? 'قطع' : 'DOWN')) : (lang === 'fa' ? 'متوقف' : 'STOPPED')}</span>
+      <span class="wa-pill eng-${esc(waEngKey(eng, tr, ex))} mono">${esc(waEngShortLbl(eng, tr))}</span>
+      <span class="wa-pill sky mono">${esc(lp.ping_ms || '---')}</span>
+      <span class="wa-pill mono">↓${esc(lp.rx_total || '0B')} ↑${esc(lp.tx_total || '0B')}</span>
+    </div>
+    <div class="wa-info-list">
+      ${mkRow(lang === 'fa' ? 'سرور ایران' : 'Iran Server', t.iran_name || ('#' + t.iran_server_id), '', false)}
+      ${mkRow(lang === 'fa' ? 'آی‌پی ایران' : 'Iran IP', ips.irIP || '—', ips.irIP || '', true)}
+      ${ips.irV6 ? mkRow('Iran IPv6', ips.irV6, ips.irV6, true) : ''}
+      ${mkRow(lang === 'fa' ? 'سرور خارج' : 'Foreign Server', t.foreign_name || ('#' + t.foreign_server_id), '', false)}
+      ${mkRow(lang === 'fa' ? 'آی‌پی خارج' : 'Foreign IP', ips.frIP || '—', ips.frIP || '', true)}
+      ${ips.frV6 ? mkRow('Foreign IPv6', ips.frV6, ips.frV6, true) : ''}
+      ${mkRow(lang === 'fa' ? 'پورت کنترل' : 'Control Port', t.tunnel_port ? String(t.tunnel_port) : '—', t.tunnel_port ? String(t.tunnel_port) : '', true)}
+      ${mkRow(lang === 'fa' ? 'پورت‌های فوروارد' : 'Forward Ports', t.ports || '—', t.ports || '', true)}
+      ${mkRow(lang === 'fa' ? 'موتور / انتقال' : 'Engine / Transport', `${eng.toUpperCase()} · ${t.transport || '—'}`, '', true)}
+      ${t.token ? mkRow('Token', t.token, t.token, true) : ''}
+      ${ex.preset ? mkRow('Preset', ex.preset, '', true) : ''}
+      ${ex.sni ? mkRow('SNI', ex.sni, ex.sni, true) : ''}
+      ${t.lb_mode && t.lb_mode !== 'none' ? mkRow('Load Balance', t.lb_mode, '', true) : ''}
+    </div>
+    <details class="wa-adv-details">
+      <summary><span>${lang === 'fa' ? 'ابزارهای پیشرفته تانل' : 'Advanced Tunnel Tools'}</span>${waIco('chevDown',13)}</summary>
+      <div class="wa-adv-body">
+        <div class="wa-row" style="gap:6px; flex-wrap:wrap;">
+          <button type="button" class="wa-btn sm ${isAct ? 'warn' : 'ok'}" onclick="waCloseM('m-tun-info'); waTunAct(${t.id},'${isAct ? 'stop' : 'start'}')">${isAct ? waIco('stop',12) + ' ' + (lang === 'fa' ? 'توقف' : 'Stop') : waIco('play',12) + ' ' + (lang === 'fa' ? 'شروع' : 'Start')}</button>
+          <button type="button" class="wa-btn sm" data-tname="${esc(t.name)}" onclick="waCloseM('m-tun-info'); waTunLogs(${t.id}, this.dataset.tname)">${waIco('logs',12)} ${lang === 'fa' ? 'لاگ‌ها' : 'Logs'}</button>
+          <button type="button" class="wa-btn sm" data-tname="${esc(t.name)}" onclick="waCloseM('m-tun-info'); waRebuildTunnel(${t.id}, this.dataset.tname)">${waIco('wrench',12)} ${lang === 'fa' ? 'بازسازی' : 'Rebuild'}</button>
+          <button type="button" class="wa-btn sm" onclick="waCloseM('m-tun-info'); waTunSpeedtest(${t.id})">${waIco('bolt',12)} ${lang === 'fa' ? 'تست سرعت' : 'Speed'}</button>
+          ${canRot ? `<button type="button" class="wa-btn sm" onclick="waCloseM('m-tun-info'); waRotateTunPort(${t.id})">${waIco('shuffle',12)} ${lang === 'fa' ? 'تغییر پورت' : 'Rotate'}</button>` : ''}
+          <button type="button" class="wa-btn sm" onclick="waCloseM('m-tun-info'); waTunPMTU(${t.id})">${waIco('ruler',12)} MTU</button>
+          <button type="button" class="wa-btn sm" onclick="waCloseM('m-tun-info'); waResetTunTraffic(${t.id})">${waIco('reset',12)} ${lang === 'fa' ? 'ریست ترافیک' : 'Reset'}</button>
+        </div>
+      </div>
+    </details>`;
+  waOpenM('m-tun-info');
 }
 async function waDelTunnel(id, name) {
-  if (!confirm((lang === 'fa' ? 'حذف تانل ' : 'Delete tunnel ') + name + '?')) return;
+  if (!(await waConfirm((lang === 'fa' ? 'حذف تانل ' : 'Delete tunnel ') + name + '?', { title: lang === 'fa' ? 'حذف تانل' : 'Remove Tunnel' }))) return;
   const r = await api('api/tunnels/' + id, 'DELETE');
   if (r && r.ok) {
     const hasW = Array.isArray(r.warnings) && r.warnings.length > 0;
@@ -4976,10 +5473,10 @@ async function waInitBenchmarkView() {
   const ir = SERVERS.filter(s => s.role === 'iran');
   const fr = SERVERS.filter(s => s.role !== 'iran');
   $('wb-iran').innerHTML = ir.length
-    ? ir.map(s => `<option value="${s.id}">${esc(s.name)} (${esc(s.host)})</option>`).join('')
+    ? ir.map(s => `<option value="${s.id}">${esc(s.name)} (${esc(s.ipv4 || s.host)})</option>`).join('')
     : `<option value="0">${lang === 'fa' ? 'سرور ایران ثبت نشده' : 'No Iran server'}</option>`;
   $('wb-for').innerHTML = fr.length
-    ? fr.map(s => `<option value="${s.id}">${esc(s.name)} (${esc(s.host)})</option>`).join('')
+    ? fr.map(s => `<option value="${s.id}">${esc(s.name)} (${esc(s.ipv4 || s.host)})</option>`).join('')
     : `<option value="0">${lang === 'fa' ? 'سرور خارج ثبت نشده' : 'No Foreign server'}</option>`;
   waUpdateBenchSelCount();
   await waPollBenchmarkStatus();
@@ -5335,7 +5832,7 @@ async function waCheckMon(id) {
   waLoadMonitors();
 }
 async function waDelMon(id) {
-  if (!confirm(lang === 'fa' ? 'این مانیتور حذف شود؟' : 'Delete monitor?')) return;
+  if (!(await waConfirm(lang === 'fa' ? 'این مانیتور حذف شود؟' : 'Delete monitor?', { title: lang === 'fa' ? 'حذف مانیتور' : 'Delete Monitor' }))) return;
   await api('api/monitors/' + id, 'DELETE');
   waLoadMonitors();
 }
@@ -5523,14 +6020,14 @@ async function waObInstallCore() {
   waLoadOutbound();
 }
 async function waObReinstallCore() {
-  if (!confirm(lang === 'fa' ? 'هسته Xray پاک و مجدداً نصب شود؟' : 'Wipe & reinstall Xray Core?')) return;
+  if (!(await waConfirm(lang === 'fa' ? 'هسته Xray پاک و مجدداً نصب شود؟' : 'Wipe & reinstall Xray Core?', { title: 'Xray Core' }))) return;
   toast(lang === 'fa' ? '↺ در حال نصب مجدد Xray...' : '↺ Reinstalling Xray...');
   const r = await api('api/outbound/reinstall', 'POST', {}, 120000);
   toast((r && (r.message || r.error)) || 'Done', !(r && r.ok));
   waLoadOutbound();
 }
 async function waObUninstallCore() {
-  if (!confirm(lang === 'fa' ? 'هسته Xray حذف شود؟' : 'Uninstall Xray Core?')) return;
+  if (!(await waConfirm(lang === 'fa' ? 'هسته Xray حذف شود؟' : 'Uninstall Xray Core?', { title: 'Xray Core' }))) return;
   const r = await api('api/outbound/uninstall', 'POST');
   toast((r && (r.message || r.error)) || 'Done', !(r && r.ok));
   waLoadOutbound();
@@ -5595,7 +6092,7 @@ async function waAddDnsRecord() {
   else toast((r && r.error) || 'Failed', true);
 }
 async function waDeleteDnsRecord(zoneId, recId) {
-  if (!confirm(lang === 'fa' ? 'این رکورد DNS حذف شود؟' : 'Delete DNS record?')) return;
+  if (!(await waConfirm(lang === 'fa' ? 'این رکورد DNS حذف شود؟' : 'Delete DNS record?', { title: 'DNS' }))) return;
   const r = await api('api/cloudflare/record', 'DELETE', { zone_id: zoneId, record_id: recId });
   if (r && r.ok) { toast('Deleted'); waLoadDomains(); } else toast((r && r.error) || 'Failed', true);
 }
@@ -5705,7 +6202,7 @@ async function waDCAct(provider, server_id, action) {
   if (r && r.ok) setTimeout(waLoadDCServers, 2000);
 }
 async function waDCImport(provider, name, host, region) {
-  const pass = prompt(lang === 'fa' ? `رمز SSH سرور ${name} (${host}) را وارد کنید:` : `SSH password for ${name} (${host}):`);
+  const pass = await waPrompt(lang === 'fa' ? `رمز SSH سرور ${name} (${host}) را وارد کنید:` : `SSH password for ${name} (${host}):`, '', { title: 'SSH Password', type: 'password' });
   if (!pass) return;
   const r = await api('api/datacenters/import', 'POST', { provider, name, host, port: 22, username: 'root', password: pass, region, role: 'foreign' });
   if (r && r.ok) { toast('Imported to Servers'); waLoadServers(); } else toast((r && r.error) || 'Failed', true);
@@ -5856,7 +6353,7 @@ async function waDlStorage(name, dlName) {
   setTimeout(() => URL.revokeObjectURL(u), 5000);
 }
 async function waDelStorage(name) {
-  if (!confirm((lang === 'fa' ? 'حذف فایل ' : 'Delete ') + name + '?')) return;
+  if (!(await waConfirm((lang === 'fa' ? 'حذف فایل ' : 'Delete ') + name + '?', { title: lang === 'fa' ? 'حذف فایل' : 'Delete File' }))) return;
   const r = await api('api/storage-box/file?name=' + encodeURIComponent(name), 'DELETE');
   if (r && r.ok) { toast(lang === 'fa' ? 'حذف شد' : 'Deleted'); waLoadStorage(); } else toast((r && r.error) || 'Delete failed', true);
 }
@@ -5888,7 +6385,7 @@ async function waDownloadBackup() {
 async function waRestoreBackup() {
   const inp = $('wrs-file');
   if (!inp || !inp.files || !inp.files[0]) { toast(lang === 'fa' ? 'ابتدا فایل ZIP بکاپ را انتخاب کنید' : 'Select a backup .zip first', true); return; }
-  if (!confirm(lang === 'fa' ? 'پنل با این بکاپ جایگزین و ریستارت شود؟' : 'Restore full backup and restart panel?')) return;
+  if (!(await waConfirm(lang === 'fa' ? 'پنل با این بکاپ جایگزین و ریستارت شود؟' : 'Restore full backup and restart panel?', { title: lang === 'fa' ? 'بازیابی بکاپ' : 'Restore Backup' }))) return;
   const fd = new FormData(); fd.append('file', inp.files[0]);
   $('wrs-btn').disabled = true;
   try {
@@ -6039,6 +6536,13 @@ async function waLoadTelegram(quiet) {
   if ($('wtg-tok')) $('wtg-tok').value = cfg.bot_token || '';
   if ($('wtg-admins')) $('wtg-admins').value = cfg.admin_ids || '';
   if ($('wtg-bakid')) $('wtg-bakid').value = cfg.backup_chat_id || '';
+  if ($('wtg-miniurl')) $('wtg-miniurl').value = cfg.miniapp_url || '';
+  const resEl = $('wtg-mini-resolved');
+  if (resEl) {
+    const u = r.resolved_miniapp_url || '';
+    resEl.dataset.url = u;
+    resEl.textContent = u ? ((lang === 'fa' ? 'لینک فعال مینی‌اپ: ' : 'Active Mini App URL: ') + u) : (lang === 'fa' ? 'برای فعال‌سازی مینی‌اپ، آدرس HTTPS یا دامنه SSL تنظیم کنید.' : 'Configure HTTPS URL or panel SSL domain to enable Mini App.');
+  }
   if ($('wtg-abak')) $('wtg-abak').value = String(cfg.auto_backup_hours || 0);
   if ($('wtg-asrv')) $('wtg-asrv').checked = !!cfg.alert_servers;
   if ($('wtg-atun')) $('wtg-atun').checked = !!cfg.alert_tunnels;
@@ -6048,12 +6552,18 @@ async function waLoadTelegram(quiet) {
   if ($('wtg-bupd')) $('wtg-bupd').checked = cfg.backup_before_update !== false;
   if ($('wtg-dig')) $('wtg-dig').checked = !!cfg.daily_digest;
 }
+function waCopyMiniAppURL() {
+  const u = ($('wtg-mini-resolved') && $('wtg-mini-resolved').dataset.url) || ($('wtg-miniurl') && $('wtg-miniurl').value.trim()) || '';
+  if (!u) { toast(lang === 'fa' ? 'آدرس HTTPS مینی‌اپ تنظیم نشده است' : 'No Mini App URL set', true); return; }
+  copyText(u, 'Mini App URL');
+}
 async function waSaveTelegram() {
   const r = await api('api/telegram/save', 'POST', {
     enabled: $('wtg-en').checked,
     bot_token: $('wtg-tok').value.trim(),
     admin_ids: $('wtg-admins').value.trim(),
     backup_chat_id: $('wtg-bakid').value.trim(),
+    miniapp_url: $('wtg-miniurl') ? $('wtg-miniurl').value.trim() : '',
     language: ($('wtg-lang') && $('wtg-lang').value) || 'fa',
     single_message_mode: $('wtg-smsg') ? $('wtg-smsg').checked : true,
     alert_domain_expiry: $('wtg-adom') ? $('wtg-adom').checked : true,
@@ -6081,7 +6591,7 @@ async function waInitSmartView() {
   if (!SERVERS.length) await waLoadServers();
   const irs = SERVERS.filter(s => s.role === 'iran');
   const frs = SERVERS.filter(s => s.role !== 'iran');
-  const opt = s => `<option value="${s.id}">${esc(s.name)} (${esc(s.host)})</option>`;
+  const opt = s => `<option value="${s.id}">${esc(s.name)} (${esc(s.ipv4 || s.host)})</option>`;
   if ($('wsm-iran')) {
     const curIr = $('wsm-iran').value;
     $('wsm-iran').innerHTML = (irs.length ? irs : SERVERS).map(opt).join('') || '<option value="0">—</option>';
@@ -6526,7 +7036,7 @@ async function waShowAuditLogs() {
     : 'No audit logs.';
 }
 async function waRestartMaster() {
-  if (!confirm(lang === 'fa' ? 'سرویس پنل MControl ریستارت شود؟' : 'Restart MControl panel service?')) return;
+  if (!(await waConfirm(lang === 'fa' ? 'سرویس پنل MControl ریستارت شود؟' : 'Restart MControl panel service?', { title: lang === 'fa' ? 'ریستارت پنل' : 'Restart Panel' }))) return;
   const r = await api('api/local/restart', 'POST');
   if (r && r.ok) { toast('↻ Restarting...'); setTimeout(() => location.reload(), 4500); }
 }
@@ -6550,17 +7060,94 @@ async function waForceRefreshPWA() {
   location.reload();
 }
 
-/* ── Service Worker + Boot ── */
-if ('serviceWorker' in navigator) {
-  navigator.serviceWorker.register('sw.js').catch(() => {});
+/* ── Splash, Telegram Mini App Auth & Boot ── */
+function waHideSplash() {
+  if (WA_SPLASH_DONE) return;
+  WA_SPLASH_DONE = true;
+  const sp = $('wa-splash');
+  if (sp) sp.classList.add('out');
 }
-applyTheme();
-applyLang();
-if (token) {
-  waEnterApp();
-} else {
+function waShowTGStatus(msg, showRetry) {
+  $('wa-app').classList.add('hidden');
   $('wa-login').classList.add('open');
+  if ($('wl-form')) $('wl-form').classList.add('hidden');
+  if ($('wl-tg-box')) $('wl-tg-box').classList.remove('hidden');
+  if ($('wl-tg-msg')) $('wl-tg-msg').textContent = msg || '';
+  if ($('wl-tg-retry')) $('wl-tg-retry').classList.toggle('hidden', !showRetry);
 }
+function waShowWebLogin() {
+  $('wa-app').classList.add('hidden');
+  $('wa-login').classList.add('open');
+  if ($('wl-tg-box')) $('wl-tg-box').classList.add('hidden');
+  if ($('wl-form')) $('wl-form').classList.remove('hidden');
+}
+async function waAuthTelegram() {
+  waInitTGWebApp();
+  const qs = new URLSearchParams(location.search || '');
+  const launchTok = (qs.get('k') || '').trim();
+  const tg = window.Telegram && window.Telegram.WebApp;
+  const initData = (tg && tg.initData) || (location.hash && location.hash.includes('tgWebAppData=') ? location.hash : '');
+  if (!launchTok && !initData) {
+    if (WA_IS_MINI_PATH) {
+      waShowTGStatus(lang === 'fa'
+        ? 'این صفحه مینی‌اپ اختصاصی تلگرام است؛ لطفاً آن را از داخل ربات MControl باز کنید.'
+        : 'This is the MControl Telegram Mini App. Please launch it from your MControl Telegram bot.', true);
+    } else {
+      waShowWebLogin();
+    }
+    return false;
+  }
+  waShowTGStatus(lang === 'fa' ? 'در حال احراز هویت امن تلگرام...' : 'Verifying Telegram Mini App session...', false);
+  const r = await api('api/miniapp/auth', 'POST', { init_data: initData, launch_token: launchTok }, 15000);
+  if (r && r.ok && r.token) {
+    token = r.token;
+    ls.set('mc_token', token);
+    if (r.panel_name) {
+      if ($('wa-panel-name')) $('wa-panel-name').textContent = r.panel_name;
+      if ($('wl-title')) $('wl-title').textContent = r.panel_name;
+    }
+    if (r.version) waSetVersionUI(r.version);
+    if (launchTok && history.replaceState) {
+      try { history.replaceState(null, '', location.pathname); } catch (e) {}
+    }
+    waEnterApp();
+    return true;
+  }
+  waShowTGStatus((r && r.error) || (lang === 'fa' ? 'احراز هویت تلگرام ناموفق بود.' : 'Telegram authentication failed.'), true);
+  return false;
+}
+async function waBoot() {
+  const t0 = Date.now();
+  waInitTGWebApp();
+  applyTheme();
+  applyLang();
+  const qs = new URLSearchParams(location.search || '');
+  const hasLaunch = !!(qs.get('k') || '').trim();
+  const hasTGInit = !!((window.Telegram && window.Telegram.WebApp && window.Telegram.WebApp.initData) || (location.hash && location.hash.includes('tgWebAppData=')));
+  if (hasLaunch || hasTGInit || WA_IS_MINI_PATH) {
+    WA_IS_TG = true;
+    waInitTGWebApp();
+  }
+  if (!WA_IS_TG && 'serviceWorker' in navigator) {
+    navigator.serviceWorker.register('sw.js').catch(() => {});
+  }
+  if (hasLaunch || hasTGInit) {
+    await waAuthTelegram();
+  } else if (token) {
+    waEnterApp();
+  } else if (WA_IS_MINI_PATH) {
+    // Wait briefly in case async telegram-web-app.js script is still loading
+    await new Promise(r => setTimeout(r, 320));
+    waInitTGWebApp();
+    await waAuthTelegram();
+  } else {
+    waShowWebLogin();
+  }
+  const wait = Math.max(0, 320 - (Date.now() - t0));
+  setTimeout(waHideSplash, wait);
+}
+setTimeout(waHideSplash, 1800);
+waBoot();
 </script>
 <script src="security.js"></script>
 </body>

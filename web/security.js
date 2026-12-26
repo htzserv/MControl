@@ -6,14 +6,27 @@
   const realFetch = window.fetch.bind(window);
   let setupToken = new URLSearchParams(location.search).get('setup_token') || '';
 
+  async function askPrompt(msg) {
+    if (typeof window.waPrompt === 'function') return await window.waPrompt(msg, '', { type: 'password' });
+    return prompt(msg);
+  }
+  async function askConfirm(msg) {
+    if (typeof window.waConfirm === 'function') return await window.waConfirm(msg);
+    return confirm(msg);
+  }
+  function showNotice(msg, isErr) {
+    if (typeof window.toast === 'function') { window.toast(msg, isErr); return; }
+    alert(msg);
+  }
+
   window.fetch = async function (input, init) {
     const url = String(input && input.url ? input.url : input);
     const opts = Object.assign({}, init || {});
     const isSetup = /api\/setup\/(complete|restore|inspect-backup)/.test(url);
     if (isSetup) {
       if (!setupToken) {
-        setupToken = (prompt(T('توکن راه‌اندازی را وارد کنید (روی سرور: cat /var/lib/mcontrol/setup.token یا لاگ سرویس)',
-          'Enter the setup token (shown by the installer and in the service log)')) || '').trim();
+        setupToken = ((await askPrompt(T('توکن راه‌اندازی را وارد کنید (روی سرور: cat /var/lib/mcontrol/setup.token یا لاگ سرویس)',
+          'Enter the setup token (shown by the installer and in the service log)'))) || '').trim();
       }
       const headers = new Headers(opts.headers || {});
       headers.set('X-Setup-Token', setupToken);
@@ -25,13 +38,13 @@
     if (!body) return res;
     if (body.need_setup_token) { setupToken = ''; return res; }
     if (body.need_passphrase && opts.body instanceof FormData) {
-      const pass = prompt(T('این بکاپ رمزنگاری شده است. رمز بکاپ را وارد کنید', 'This backup is encrypted. Enter its passphrase'));
+      const pass = await askPrompt(T('این بکاپ رمزنگاری شده است. رمز بکاپ را وارد کنید', 'This backup is encrypted. Enter its passphrase'));
       if (!pass) return res;
       opts.body.set('passphrase', pass);
       return window.fetch(input, opts);
     }
     if (body.bad_certificate && typeof opts.body === 'string') {
-      const go = confirm(T('گواهی TLS این پنل معتبر نیست و رمز شما ممکن است شنود شود. ادامه می‌دهید؟',
+      const go = await askConfirm(T('گواهی TLS این پنل معتبر نیست و رمز شما ممکن است شنود شود. ادامه می‌دهید؟',
         'This panel\'s TLS certificate is not trusted; your password could be intercepted. Continue anyway?'));
       if (!go) return res;
       const data = JSON.parse(opts.body);
@@ -53,7 +66,7 @@
     btn.style.marginBottom = '14px';
     btn.textContent = T('رمز رمزنگاری بکاپ', 'Backup encryption passphrase');
     btn.onclick = async () => {
-      const value = prompt(T('رمز بکاپ (حداقل ۱۰ کاراکتر، خالی = غیرفعال). آن را جایی امن نگه دارید.',
+      const value = await askPrompt(T('رمز بکاپ (حداقل ۱۰ کاراکتر، خالی = غیرفعال). آن را جایی امن نگه دارید.',
         'Backup passphrase (10+ characters, empty = off). Keep it somewhere safe.'));
       if (value === null) return;
       const auth = 'Bearer ' + (localStorage.getItem('mc_token') || '').replace(/^"|"$/g, '');
@@ -62,7 +75,7 @@
         body: JSON.stringify({ passphrase: value })
       });
       const r = await res.json().catch(() => ({}));
-      alert(r.ok ? (r.set ? T('بکاپ‌ها رمزنگاری می‌شوند.', 'Backups will be encrypted.') : T('رمزنگاری بکاپ خاموش شد.', 'Backup encryption is off.')) : (r.error || 'Failed'));
+      showNotice(r.ok ? (r.set ? T('بکاپ‌ها رمزنگاری می‌شوند.', 'Backups will be encrypted.') : T('رمزنگاری بکاپ خاموش شد.', 'Backup encryption is off.')) : (r.error || 'Failed'), !r.ok);
     };
     const row = anchor.closest('.kv') || anchor;
     row.insertAdjacentElement('afterend', btn);

@@ -37,6 +37,7 @@ type telegramConfig struct {
 	DigestHour         int    `json:"digest_hour"` // 0..23 Iran time (UTC+3:30)
 
 	// Bot v2 UX & Security options
+	MiniAppURL         string `json:"miniapp_url"`         // Optional HTTPS URL for Telegram Mini App (auto-derived from domain if empty)
 	Language           string `json:"language"`            // "fa" | "en"
 	PageSize           int    `json:"page_size"`           // 4..10 (default 6)
 	SingleMessageMode  *bool  `json:"single_message_mode"` // default true (editMessageText)
@@ -394,6 +395,34 @@ func tgExtractMsgID(res map[string]any) int64 {
 	return 0
 }
 
+func tgSerializeKB(kb [][]map[string]string) [][]map[string]any {
+	if len(kb) == 0 {
+		return nil
+	}
+	out := make([][]map[string]any, 0, len(kb))
+	for _, row := range kb {
+		r := make([]map[string]any, 0, len(row))
+		for _, btn := range row {
+			if wu := strings.TrimSpace(btn["__web_app_url"]); wu != "" {
+				r = append(r, map[string]any{
+					"text":    btn["text"],
+					"web_app": map[string]string{"url": wu},
+				})
+				continue
+			}
+			m := make(map[string]any, len(btn))
+			for k, v := range btn {
+				m[k] = v
+			}
+			r = append(r, m)
+		}
+		if len(r) > 0 {
+			out = append(out, r)
+		}
+	}
+	return out
+}
+
 func (h *Handler) tgSendMessage(token string, chatID int64, text string, kb [][]map[string]string) error {
 	_, err := h.tgSendMessageID(token, chatID, text, kb)
 	return err
@@ -406,8 +435,8 @@ func (h *Handler) tgSendMessageID(token string, chatID int64, text string, kb []
 		"parse_mode":               "HTML",
 		"disable_web_page_preview": true,
 	}
-	if len(kb) > 0 {
-		payload["reply_markup"] = map[string]any{"inline_keyboard": kb}
+	if ser := tgSerializeKB(kb); len(ser) > 0 {
+		payload["reply_markup"] = map[string]any{"inline_keyboard": ser}
 	}
 	res, _, err := h.tgAPIJSON(token, "sendMessage", payload, 15*time.Second)
 	mid := tgExtractMsgID(res)
@@ -427,8 +456,8 @@ func (h *Handler) tgEditMessage(token string, chatID, msgID int64, text string, 
 		"parse_mode":               "HTML",
 		"disable_web_page_preview": true,
 	}
-	if len(kb) > 0 {
-		payload["reply_markup"] = map[string]any{"inline_keyboard": kb}
+	if ser := tgSerializeKB(kb); len(ser) > 0 {
+		payload["reply_markup"] = map[string]any{"inline_keyboard": ser}
 	}
 	_, _, err := h.tgAPIJSON(token, "editMessageText", payload, 15*time.Second)
 	if err != nil && strings.Contains(strings.ToLower(err.Error()), "message is not modified") {
@@ -477,12 +506,14 @@ func (h *Handler) tgSyncCommands(token string, cfg telegramConfig) error {
 	}
 	cmds := []map[string]string{
 		{"command": "menu", "description": tgT(cfg, "منوی اصلی کنترل پنل", "Open main control menu")},
+		{"command": "app", "description": tgT(cfg, "باز کردن مینی‌اپ مدیریت MControl", "Open MControl Mini App")},
 		{"command": "status", "description": tgT(cfg, "وضعیت زنده مستر، سرورها و تانل‌ها", "Live Master, server & tunnel status")},
 		{"command": "servers", "description": tgT(cfg, "مدیریت و افزودن سرورها", "Manage & add servers")},
 		{"command": "tunnels", "description": tgT(cfg, "مدیریت و ساخت تانل‌ها", "Manage & deploy tunnels")},
 		{"command": "backup", "description": tgT(cfg, "دریافت بکاپ رمزنگاری‌شده فوری", "Create & send backup archive")},
 	}
 	_, _, err := h.tgAPIJSON(token, "setMyCommands", map[string]any{"commands": cmds}, 12*time.Second)
+	h.tgSyncChatMenuButton(token, cfg)
 	return err
 }
 
@@ -701,6 +732,10 @@ func tgBtn(text, cb string) map[string]string {
 	return map[string]string{"text": text, "callback_data": cb}
 }
 
+func tgWebAppBtn(text, webAppURL string) map[string]string {
+	return map[string]string{"text": text, "__web_app_url": webAppURL}
+}
+
 func tgPaginate[T any](items []T, page, pageSize int) (slice []T, curPage, totalPages int) {
 	if pageSize < 4 {
 		pageSize = 6
@@ -725,7 +760,16 @@ func tgPaginate[T any](items []T, page, pageSize int) (slice []T, curPage, total
 }
 
 func (h *Handler) mainMenuKB(cfg telegramConfig) [][]map[string]string {
+	return h.mainMenuKBForChat(cfg, 0)
+}
+
+func (h *Handler) mainMenuKBForChat(cfg telegramConfig, chatID int64) [][]map[string]string {
 	var rows [][]map[string]string
+	if miniURL := h.resolveMiniAppURL(cfg, chatID); miniURL != "" {
+		rows = append(rows, []map[string]string{
+			tgWebAppBtn(tgT(cfg, "◈ باز کردن مینی‌اپ MControl", "◈ Open MControl Mini App"), miniURL),
+		})
+	}
 	var cur []map[string]string
 	push := func(text, cb string) {
 		cur = append(cur, tgBtn(text, cb))
@@ -917,32 +961,46 @@ func (h *Handler) handleTGUpdate(token string, upd map[string]any, admins map[in
 		}
 		switch cmd {
 		case "/start", "/menu":
-			_, _ = h.tgSendMessageID(token, chatID, h.buildMenuHeader(cfg), h.mainMenuKB(cfg))
+			_, _ = h.tgSendMessageID(token, chatID, h.buildMenuHeader(cfg), h.mainMenuKBForChat(cfg, chatID))
+		case "/app", "/miniapp":
+			if miniURL := h.resolveMiniAppURL(cfg, chatID); miniURL != "" {
+				kb := [][]map[string]string{
+					{tgWebAppBtn(tgT(cfg, "◈ ورود به مینی‌اپ MControl", "◈ Launch MControl Mini App"), miniURL)},
+					{tgBtn(tgT(cfg, "‹ منوی اصلی", "‹ Main Menu"), "mc:menu")},
+				}
+				_, _ = h.tgSendMessageID(token, chatID, tgT(cfg,
+					"<b>مینی‌اپ مدیریت MControl</b>\nبرای کنترل کامل سرورها، تانل‌ها، مانیتورینگ و ابزارها با یک لمس وارد شوید:",
+					"<b>MControl Management Mini App</b>\nTap below to open the full visual control panel directly inside Telegram:"), kb)
+			} else {
+				_, _ = h.tgSendMessageID(token, chatID, tgT(cfg,
+					"! آدرس HTTPS مینی‌اپ تنظیم نشده است.\nاز پنل وب (بخش ربات تلگرام) فیلد <b>آدرس HTTPS مینی‌اپ</b> را وارد کنید یا روی پنل دامنه SSL تنظیم نمایید.",
+					"! HTTPS Mini App URL is not configured.\nSet the <b>Mini App HTTPS URL</b> in Telegram Bot settings or configure an HTTPS domain on the panel."), h.mainMenuKBForChat(cfg, chatID))
+			}
 		case "/status":
-			_, _ = h.tgSendMessageID(token, chatID, h.buildStatusText(), h.mainMenuKB(cfg))
+			_, _ = h.tgSendMessageID(token, chatID, h.buildStatusText(), h.mainMenuKBForChat(cfg, chatID))
 		case "/servers":
 			if cfg.canServers() {
 				h.tgShowServersList(token, chatID, 0, "all", 0)
 			} else {
-				_ = h.tgSendMessage(token, chatID, tgT(cfg, "✕ دسترسی به بخش سرورها غیرفعال است.", "✕ Servers module is disabled."), h.mainMenuKB(cfg))
+				_ = h.tgSendMessage(token, chatID, tgT(cfg, "✕ دسترسی به بخش سرورها غیرفعال است.", "✕ Servers module is disabled."), h.mainMenuKBForChat(cfg, chatID))
 			}
 		case "/tunnels":
 			if cfg.canTunnels() {
 				h.tgShowTunnelsList(token, chatID, 0, 0)
 			} else {
-				_ = h.tgSendMessage(token, chatID, tgT(cfg, "✕ دسترسی به بخش تانل‌ها غیرفعال است.", "✕ Tunnels module is disabled."), h.mainMenuKB(cfg))
+				_ = h.tgSendMessage(token, chatID, tgT(cfg, "✕ دسترسی به بخش تانل‌ها غیرفعال است.", "✕ Tunnels module is disabled."), h.mainMenuKBForChat(cfg, chatID))
 			}
 		case "/backup":
 			if !cfg.canBackup() {
-				_ = h.tgSendMessage(token, chatID, tgT(cfg, "✕ دسترسی به بخش بکاپ غیرفعال است.", "✕ Backup module is disabled."), h.mainMenuKB(cfg))
+				_ = h.tgSendMessage(token, chatID, tgT(cfg, "✕ دسترسی به بخش بکاپ غیرفعال است.", "✕ Backup module is disabled."), h.mainMenuKBForChat(cfg, chatID))
 				return
 			}
 			_ = h.tgSendMessage(token, chatID, tgT(cfg, "▸ در حال ساخت فایل بکاپ رمزنگاری‌شده...", "▸ Creating encrypted backup archive..."), nil)
 			if err := h.sendTelegramBackup(chatID, "Manual"); err != nil {
-				_ = h.tgSendMessage(token, chatID, "✕ Backup failed: <code>"+tgEsc(err.Error())+"</code>", h.mainMenuKB(cfg))
+				_ = h.tgSendMessage(token, chatID, "✕ Backup failed: <code>"+tgEsc(err.Error())+"</code>", h.mainMenuKBForChat(cfg, chatID))
 			}
 		default:
-			_, _ = h.tgSendMessageID(token, chatID, h.buildMenuHeader(cfg), h.mainMenuKB(cfg))
+			_, _ = h.tgSendMessageID(token, chatID, h.buildMenuHeader(cfg), h.mainMenuKBForChat(cfg, chatID))
 		}
 		return
 	}
@@ -952,7 +1010,7 @@ func (h *Handler) handleTGUpdate(token string, upd map[string]any, admins map[in
 		return
 	}
 
-	_, _ = h.tgSendMessageID(token, chatID, h.buildMenuHeader(cfg), h.mainMenuKB(cfg))
+	_, _ = h.tgSendMessageID(token, chatID, h.buildMenuHeader(cfg), h.mainMenuKBForChat(cfg, chatID))
 }
 
 func (h *Handler) handleTGWizardText(token string, chatID, userMsgID int64, wiz *tgWizard, text string) {
@@ -997,7 +1055,7 @@ func (h *Handler) handleTGCallback(token string, chatID, msgID int64, data strin
 			delete(h.tg().pendingRestore, chatID)
 		}
 		h.tg().mu.Unlock()
-		h.tgRender(token, chatID, msgID, h.buildMenuHeader(cfg), h.mainMenuKB(cfg))
+		h.tgRender(token, chatID, msgID, h.buildMenuHeader(cfg), h.mainMenuKBForChat(cfg, chatID))
 
 	case data == "mc:status":
 		kb := [][]map[string]string{{
@@ -1503,16 +1561,17 @@ func (h *Handler) handleTelegramStatus(w http.ResponseWriter, r *http.Request) {
 	h.tg().mu.Lock()
 	activeWiz := len(h.tg().wizards)
 	resp := map[string]any{
-		"ok":             true,
-		"config":         masked,
-		"has_token":      hasTok,
-		"connected":      h.tg().connected,
-		"bot_username":   h.tg().botUsername,
-		"via_outbound":   h.tg().viaOutbound,
-		"last_error":     h.tg().lastError,
-		"last_backup_at": h.tg().lastBackupAt,
-		"active_wizards": activeWiz,
-		"admin_count":    len(parseAdminIDs(cfg.AdminIDs)),
+		"ok":                   true,
+		"config":               masked,
+		"has_token":            hasTok,
+		"connected":            h.tg().connected,
+		"bot_username":         h.tg().botUsername,
+		"via_outbound":         h.tg().viaOutbound,
+		"last_error":           h.tg().lastError,
+		"last_backup_at":       h.tg().lastBackupAt,
+		"active_wizards":       activeWiz,
+		"admin_count":          len(parseAdminIDs(cfg.AdminIDs)),
+		"resolved_miniapp_url": h.resolveMiniAppBaseURL(cfg),
 	}
 	h.tg().mu.Unlock()
 	writeJSON(w, http.StatusOK, resp)
@@ -1528,9 +1587,10 @@ type telegramSaveReq struct {
 	AlertServers       *bool  `json:"alert_servers"`
 	AlertTunnels       *bool  `json:"alert_tunnels"`
 	AlertDomainExpiry  *bool  `json:"alert_domain_expiry"`
-	DailyDigest        *bool  `json:"daily_digest"`
-	DigestHour         *int   `json:"digest_hour"`
-	Language           string `json:"language"`
+	DailyDigest        *bool   `json:"daily_digest"`
+	DigestHour         *int    `json:"digest_hour"`
+	MiniAppURL         *string `json:"miniapp_url"`
+	Language           string  `json:"language"`
 	PageSize           *int   `json:"page_size"`
 	SingleMessageMode  *bool  `json:"single_message_mode"`
 	AutoDeleteSecrets  *bool  `json:"auto_delete_secrets"`
@@ -1583,6 +1643,9 @@ func (h *Handler) handleTelegramSave(w http.ResponseWriter, r *http.Request) {
 	}
 	if req.DigestHour < 0 || req.DigestHour > 23 {
 		req.DigestHour = 0
+	}
+	if in.MiniAppURL != nil {
+		req.MiniAppURL = strings.TrimSpace(*in.MiniAppURL)
 	}
 	if in.Language == "en" || in.Language == "fa" {
 		req.Language = in.Language
@@ -1676,7 +1739,7 @@ func (h *Handler) handleTelegramTest(w http.ResponseWriter, r *http.Request) {
 		"✓ <b>اتصال ربات تلگرام MControl برقرار است</b>\nاز دکمه‌های زیر یا دستور <code>/menu</code> برای مدیریت کامل پنل استفاده کنید.",
 		"✓ <b>MControl Telegram Bot Connected</b>\nUse the buttons below or send <code>/menu</code> to manage your fleet.",
 	)
-	if err := h.tgSendMessage(cfg.BotToken, chatID, msg, h.mainMenuKB(cfg)); err != nil {
+	if err := h.tgSendMessage(cfg.BotToken, chatID, msg, h.mainMenuKBForChat(cfg, chatID)); err != nil {
 		fail(w, http.StatusBadGateway, err.Error())
 		return
 	}
