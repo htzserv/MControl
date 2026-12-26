@@ -658,54 +658,73 @@ button, input, select, textarea { font-family: inherit; color: inherit; }
 .wa-kpi-row3 .wa-kpi-val { font-size: 1.14rem; line-height: 1.15; }
 .wa-kpi-row3 .wa-kpi-sub { font-size: .64rem; }
 
-.wa-sc-grid3 {
+.wa-qa-grid {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 14px 8px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin-bottom: 12px;
 }
-.wa-sc-btn {
-  border: none;
-  background: transparent;
-  padding: 2px 0;
-  cursor: pointer;
+@media (min-width: 560px) {
+  .wa-qa-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+.wa-qa-card {
+  border: 1px solid var(--border);
+  background: var(--surface);
+  border-radius: 14px;
+  padding: 12px 11px;
   display: flex;
-  flex-direction: column;
   align-items: center;
-  gap: 6px;
+  gap: 9px;
+  cursor: pointer;
+  text-align: start;
   color: var(--text);
+  box-shadow: var(--shadow);
   -webkit-tap-highlight-color: transparent;
+  transition: transform .12s ease, border-color .14s ease, background .14s ease;
 }
-.wa-sc-btn:active .wa-sc-circle { transform: scale(.91); }
-.wa-sc-circle {
+.wa-qa-card:active { transform: scale(.97); }
+.wa-qa-card:hover { border-color: var(--border-hi); }
+.wa-qa-ico {
   position: relative;
-  width: 52px;
-  height: 52px;
-  border-radius: 50%;
+  width: 36px;
+  height: 36px;
+  border-radius: 11px;
+  flex-shrink: 0;
   display: grid;
   place-items: center;
-  background: var(--bg2);
-  border: 1.5px solid var(--border);
-  color: var(--text);
-  box-shadow: 0 4px 12px -6px rgba(0, 0, 0, .22), inset 0 1px 0 rgba(255, 255, 255, .08);
-  transition: transform .14s ease, border-color .15s ease, background .15s ease;
+  background: color-mix(in srgb, var(--accent) 13%, var(--surface2));
+  color: var(--accent);
+  border: 1px solid color-mix(in srgb, var(--accent) 28%, var(--border));
 }
-.wa-sc-circle svg { width: 21px; height: 21px; }
-.wa-sc-btn:hover .wa-sc-circle { border-color: color-mix(in srgb, var(--accent) 48%, var(--border)); }
-.wa-sc-lbl {
-  font-size: .69rem;
-  font-weight: 700;
+.wa-qa-ico svg { width: 18px; height: 18px; }
+.wa-qa-meta {
+  min-width: 0;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+.wa-qa-lbl {
+  font-size: .8rem;
+  font-weight: 800;
   line-height: 1.25;
-  text-align: center;
   color: var(--text);
-  max-width: 100%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.wa-qa-sub {
+  font-size: .67rem;
+  line-height: 1.25;
+  color: var(--muted);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 .wa-sc-dot {
   position: absolute;
-  top: 2px;
-  right: 2px;
+  top: -3px;
+  right: -3px;
   width: 10px;
   height: 10px;
   border-radius: 50%;
@@ -1272,93 +1291,127 @@ body.light .wa-err-box { color: #be123c; background: rgba(225, 29, 72, 0.1); }
         </div>
       </div>
 
-      <!-- 3. Always-Visible 3-Column Circular Shortcuts (All 12 Web App Capabilities Ready on Page 1!) -->
-      <div class="wa-card" style="padding:14px 10px;">
-        <div class="wa-sc-grid3">
-          <!-- Row 1: Outbound, Domains/DNS, Benchmark -->
-          <button type="button" class="wa-sc-btn" onclick="waGo('outbound')">
-            <span class="wa-sc-circle">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
-              <span class="wa-sc-dot" id="ov-sc-ob-dot"></span>
-            </span>
-            <span class="wa-sc-lbl" data-i="sc_outbound">اوتباند</span>
-          </button>
-          <button type="button" class="wa-sc-btn" onclick="waGo('domains')">
-            <span class="wa-sc-circle">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>
-            </span>
-            <span class="wa-sc-lbl" data-i="sc_domains">دامنه و DNS</span>
-          </button>
-          <button type="button" class="wa-sc-btn" onclick="waGo('benchmark')">
-            <span class="wa-sc-circle">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round"><path d="M12 14l4-4"/><path d="M3.34 19a10 10 0 1 1 17.32 0"/></svg>
-            </span>
-            <span class="wa-sc-lbl" data-i="sc_bench">بنچمارک</span>
-          </button>
+      <!-- 3. Always-Visible Quick Action Cards (Unified MBot Mini App Design Language) -->
+      <div class="wa-qa-grid">
+        <!-- Row 1: Outbound, Domains/DNS, Benchmark -->
+        <button type="button" class="wa-qa-card" onclick="waGo('outbound')">
+          <span class="wa-qa-ico">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+            <span class="wa-sc-dot" id="ov-sc-ob-dot"></span>
+          </span>
+          <span class="wa-qa-meta">
+            <span class="wa-qa-lbl" data-i="sc_outbound">اوتباند</span>
+            <span class="wa-qa-sub" data-i="sc_outbound_sub">هسته Xray</span>
+          </span>
+        </button>
+        <button type="button" class="wa-qa-card" onclick="waGo('domains')">
+          <span class="wa-qa-ico">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>
+          </span>
+          <span class="wa-qa-meta">
+            <span class="wa-qa-lbl" data-i="sc_domains">دامنه و DNS</span>
+            <span class="wa-qa-sub" data-i="sc_domains_sub">کلودفلر و SSL</span>
+          </span>
+        </button>
+        <button type="button" class="wa-qa-card" onclick="waGo('benchmark')">
+          <span class="wa-qa-ico">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round"><path d="M12 14l4-4"/><path d="M3.34 19a10 10 0 1 1 17.32 0"/></svg>
+          </span>
+          <span class="wa-qa-meta">
+            <span class="wa-qa-lbl" data-i="sc_bench">بنچمارک</span>
+            <span class="wa-qa-sub" data-i="sc_bench_sub">تست سرعت و پینگ</span>
+          </span>
+        </button>
 
-          <!-- Row 2: Terminal, Storage Box, Backup & Restore -->
-          <button type="button" class="wa-sc-btn" onclick="waGo('terminal')">
-            <span class="wa-sc-circle">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round"><polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/></svg>
-            </span>
-            <span class="wa-sc-lbl" data-i="sc_term">ترمینال</span>
-          </button>
-          <button type="button" class="wa-sc-btn" onclick="waGo('storage')">
-            <span class="wa-sc-circle">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
-            </span>
-            <span class="wa-sc-lbl" data-i="sc_storage">استوریج باکس</span>
-          </button>
-          <button type="button" class="wa-sc-btn" onclick="waGo('backup')">
-            <span class="wa-sc-circle">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
-            </span>
-            <span class="wa-sc-lbl" data-i="sc_backup">بکاپ و ریستور</span>
-          </button>
+        <!-- Row 2: Terminal, Storage Box, Backup & Restore -->
+        <button type="button" class="wa-qa-card" onclick="waGo('terminal')">
+          <span class="wa-qa-ico">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round"><polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/></svg>
+          </span>
+          <span class="wa-qa-meta">
+            <span class="wa-qa-lbl" data-i="sc_term">ترمینال</span>
+            <span class="wa-qa-sub" data-i="sc_term_sub">اجرای دستور SSH</span>
+          </span>
+        </button>
+        <button type="button" class="wa-qa-card" onclick="waGo('storage')">
+          <span class="wa-qa-ico">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
+          </span>
+          <span class="wa-qa-meta">
+            <span class="wa-qa-lbl" data-i="sc_storage">استوریج باکس</span>
+            <span class="wa-qa-sub" data-i="sc_storage_sub">فایل و ارسال</span>
+          </span>
+        </button>
+        <button type="button" class="wa-qa-card" onclick="waGo('backup')">
+          <span class="wa-qa-ico">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+          </span>
+          <span class="wa-qa-meta">
+            <span class="wa-qa-lbl" data-i="sc_backup">بکاپ و ریستور</span>
+            <span class="wa-qa-sub" data-i="sc_backup_sub">ذخیره و بازیابی</span>
+          </span>
+        </button>
 
-          <!-- Row 3: Panel Bot, Monitor Bot, Tunnel Alerts -->
-          <button type="button" class="wa-sc-btn" onclick="waGo('telegram')">
-            <span class="wa-sc-circle">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round"><path d="M22 2L11 13"/><path d="M22 2l-7 20-4-9-9-4 20-7z"/></svg>
-              <span class="wa-sc-dot" id="ov-sc-tg-dot"></span>
-            </span>
-            <span class="wa-sc-lbl" data-i="tab_main_bot">ربات پنل</span>
-          </button>
-          <button type="button" class="wa-sc-btn" onclick="waOpenMonNotifySettings()">
-            <span class="wa-sc-circle">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
-              <span class="wa-sc-dot" id="ov-sc-mon-dot"></span>
-            </span>
-            <span class="wa-sc-lbl" data-i="tab_mon_bot">بات مانیتور</span>
-          </button>
-          <button type="button" class="wa-sc-btn" onclick="waGo('healer')">
-            <span class="wa-sc-circle">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="M9 12l2 2 4-4"/></svg>
-            </span>
-            <span class="wa-sc-lbl" data-i="tab_tun_al">هشدار تانل</span>
-          </button>
+        <!-- Row 3: Panel Bot, Monitor Bot, Tunnel Alerts -->
+        <button type="button" class="wa-qa-card" onclick="waGo('telegram')">
+          <span class="wa-qa-ico">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round"><path d="M22 2L11 13"/><path d="M22 2l-7 20-4-9-9-4 20-7z"/></svg>
+            <span class="wa-sc-dot" id="ov-sc-tg-dot"></span>
+          </span>
+          <span class="wa-qa-meta">
+            <span class="wa-qa-lbl" data-i="tab_main_bot">ربات پنل</span>
+            <span class="wa-qa-sub" data-i="sc_mainbot_sub">ربات و مینی‌اپ</span>
+          </span>
+        </button>
+        <button type="button" class="wa-qa-card" onclick="waOpenMonNotifySettings()">
+          <span class="wa-qa-ico">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+            <span class="wa-sc-dot" id="ov-sc-mon-dot"></span>
+          </span>
+          <span class="wa-qa-meta">
+            <span class="wa-qa-lbl" data-i="tab_mon_bot">بات مانیتور</span>
+            <span class="wa-qa-sub" data-i="sc_monbot_sub">هشدار آپتایم</span>
+          </span>
+        </button>
+        <button type="button" class="wa-qa-card" onclick="waGo('healer')">
+          <span class="wa-qa-ico">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="M9 12l2 2 4-4"/></svg>
+          </span>
+          <span class="wa-qa-meta">
+            <span class="wa-qa-lbl" data-i="tab_tun_al">هشدار تانل</span>
+            <span class="wa-qa-sub" data-i="sc_tunal_sub">هیلر و وضعیت</span>
+          </span>
+        </button>
 
-          <!-- Row 4: Datacenters, License & Updates, Settings & Security -->
-          <button type="button" class="wa-sc-btn" onclick="waGo('datacenters')">
-            <span class="wa-sc-circle">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="6" rx="2"/><rect x="3" y="14" width="18" height="6" rx="2"/><line x1="7" y1="7" x2="7.01" y2="7"/><line x1="7" y1="17" x2="7.01" y2="17"/></svg>
-            </span>
-            <span class="wa-sc-lbl" data-i="sc_dc">دیتاسنترها</span>
-          </button>
-          <button type="button" class="wa-sc-btn" onclick="waGo('updates')">
-            <span class="wa-sc-circle">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round"><path d="M21 2v6h-6"/><path d="M3 12a9 9 0 0 1 15-6.7L21 8"/><path d="M3 22v-6h6"/><path d="M21 12a9 9 0 0 1-15 6.7L3 16"/></svg>
-              <span class="wa-sc-dot hidden" id="ov-sc-upd-dot"></span>
-            </span>
-            <span class="wa-sc-lbl" data-i="sc_upd">لایسنس و آپدیت</span>
-          </button>
-          <button type="button" class="wa-sc-btn" onclick="waGo('settings')">
-            <span class="wa-sc-circle">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/></svg>
-            </span>
-            <span class="wa-sc-lbl" data-i="sc_set">تنظیمات</span>
-          </button>
-        </div>
+        <!-- Row 4: Datacenters, License & Updates, Settings & Security -->
+        <button type="button" class="wa-qa-card" onclick="waGo('datacenters')">
+          <span class="wa-qa-ico">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="6" rx="2"/><rect x="3" y="14" width="18" height="6" rx="2"/><line x1="7" y1="7" x2="7.01" y2="7"/><line x1="7" y1="17" x2="7.01" y2="17"/></svg>
+          </span>
+          <span class="wa-qa-meta">
+            <span class="wa-qa-lbl" data-i="sc_dc">دیتاسنترها</span>
+            <span class="wa-qa-sub" data-i="sc_dc_sub">کلود و API</span>
+          </span>
+        </button>
+        <button type="button" class="wa-qa-card" onclick="waGo('updates')">
+          <span class="wa-qa-ico">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round"><path d="M21 2v6h-6"/><path d="M3 12a9 9 0 0 1 15-6.7L21 8"/><path d="M3 22v-6h6"/><path d="M21 12a9 9 0 0 1-15 6.7L3 16"/></svg>
+            <span class="wa-sc-dot hidden" id="ov-sc-upd-dot"></span>
+          </span>
+          <span class="wa-qa-meta">
+            <span class="wa-qa-lbl" data-i="sc_upd">لایسنس و آپدیت</span>
+            <span class="wa-qa-sub" data-i="sc_upd_sub">نسخه و لایسنس</span>
+          </span>
+        </button>
+        <button type="button" class="wa-qa-card" onclick="waGo('settings')">
+          <span class="wa-qa-ico">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/></svg>
+          </span>
+          <span class="wa-qa-meta">
+            <span class="wa-qa-lbl" data-i="sc_set">تنظیمات</span>
+            <span class="wa-qa-sub" data-i="sc_set_sub">تم، رمز و امنیت</span>
+          </span>
+        </button>
       </div>
 
       <!-- 4. Compact Live Tunnels Status -->
@@ -2867,6 +2920,8 @@ const I18N = {
   t_smart: 'اسمارت', m_smart: 'اسمارت تانل (Smart)', smt_start_btn: 'شروع اسکن و ساخت هوشمند',
   sc_outbound: 'اوتباند', sc_domains: 'دامنه و DNS', sc_bench: 'بنچمارک', sc_term: 'ترمینال', sc_storage: 'استوریج باکس',
   sc_backup: 'بکاپ و ریستور', sc_dc: 'دیتاسنترها', sc_upd: 'لایسنس و آپدیت', sc_set: 'تنظیمات',
+  sc_outbound_sub: 'هسته Xray', sc_domains_sub: 'کلودفلر و SSL', sc_bench_sub: 'تست سرعت و پینگ', sc_term_sub: 'اجرای دستور SSH', sc_storage_sub: 'فایل و ارسال',
+  sc_backup_sub: 'ذخیره و بازیابی', sc_mainbot_sub: 'ربات و مینی‌اپ', sc_monbot_sub: 'هشدار آپتایم', sc_tunal_sub: 'هیلر و وضعیت', sc_dc_sub: 'کلود و API', sc_upd_sub: 'نسخه و لایسنس', sc_set_sub: 'تم، رمز و امنیت',
   m_storage_bak: 'فایل‌ها و بکاپ', m_bots_alerts: 'ربات‌ها و هشدارها', m_sys_set: 'تنظیمات و سیستم', m_engines: 'موتورها و باندل', bn_pick_proto: 'انتخاب موتورها و پروتکل‌های بنچمارک (MSmart)', smt_pick_cands: 'انتخاب دستی موتورها و پروتکل‌ها (اختیاری — پیش‌فرض: همه موتورهای نصب‌شده)',
   tab_main_bot: 'ربات پنل', tab_mon_bot: 'بات مانیتور', tab_tun_al: 'هشدار تانل', btn_mon_bot: 'بات هشدار',
   mon_bot_t: 'بات اختصاصی هشدار مانیتورینگ', mon_bot_en: 'فعال‌سازی نوتیفیکیشن تلگرام مانیتور', mon_bot_tok: 'توکن بات مانیتور (@BotFather)',
@@ -2961,6 +3016,8 @@ const I18N = {
   t_smart: 'Smart', m_smart: 'Smart Tunnel', smt_start_btn: 'Scan & Deploy Smart Tunnel',
   sc_outbound: 'Outbound', sc_domains: 'Domains & DNS', sc_bench: 'Benchmark', sc_term: 'Terminal', sc_storage: 'Storage Box',
   sc_backup: 'Backup', sc_dc: 'Datacenters', sc_upd: 'Updates', sc_set: 'Settings',
+  sc_outbound_sub: 'Xray core', sc_domains_sub: 'Cloud DNS & SSL', sc_bench_sub: 'Speed & latency', sc_term_sub: 'SSH commands', sc_storage_sub: 'Files & push',
+  sc_backup_sub: 'Save & restore', sc_mainbot_sub: 'Bot & Mini App', sc_monbot_sub: 'Uptime alerts', sc_tunal_sub: 'Healer & alerts', sc_dc_sub: 'Cloud APIs', sc_upd_sub: 'License & build', sc_set_sub: 'Theme & security',
   m_storage_bak: 'Files & Backup', m_bots_alerts: 'Bots & Alerts', m_sys_set: 'Settings & System', m_engines: 'Engines & Bundles', bn_pick_proto: 'Select Benchmark Engines & Protocols (MSmart)', smt_pick_cands: 'Manual Engine & Protocol Selection (Optional — Default: All Installed)',
   tab_main_bot: 'Panel Bot', tab_mon_bot: 'Monitor Bot', tab_tun_al: 'Tunnel Alerts', btn_mon_bot: 'Notify Bot',
   mon_bot_t: 'Dedicated Uptime Monitor Bot', mon_bot_en: 'Enable Monitor Telegram Alerts', mon_bot_tok: 'Monitor Bot Token (@BotFather)',
