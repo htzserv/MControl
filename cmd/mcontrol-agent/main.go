@@ -152,6 +152,22 @@ func readCPU() (uint64, uint64) {
 	return total, idle
 }
 
+func isVirtualNetIface(iface string) bool {
+	if iface == "" || iface == "lo" {
+		return true
+	}
+	for _, p := range []string{
+		"docker", "veth", "br-", "virbr", "cni", "flannel", "cali", "kube",
+		"mctun", "sit", "mpl3_", "mpmsh_", "mcvip", "gre", "ip6gre", "ip6tnl",
+		"ipip", "tunl", "vxlan", "wg", "tun", "tap", "tailscale", "ifb", "dummy", "erspan",
+	} {
+		if strings.HasPrefix(iface, p) {
+			return true
+		}
+	}
+	return false
+}
+
 func readNetTotals() (uint64, uint64) {
 	b, err := os.ReadFile("/proc/net/dev")
 	if err != nil {
@@ -164,7 +180,7 @@ func readNetTotals() (uint64, uint64) {
 			continue
 		}
 		iface := strings.TrimSpace(ln[:idx])
-		if iface == "lo" || strings.HasPrefix(iface, "docker") || strings.HasPrefix(iface, "veth") {
+		if isVirtualNetIface(iface) {
 			continue
 		}
 		f := strings.Fields(ln[idx+1:])

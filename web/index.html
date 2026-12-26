@@ -25168,7 +25168,9 @@ function sessionExpired() {
   if ($('mc-float-alerts')) $('mc-float-alerts').innerHTML = '';
   try {
     if (typeof TUNNELS !== 'undefined') TUNNELS = [];
-    if (typeof TUN_LIVE_PINGS !== 'undefined') TUN_LIVE_PINGS = {};
+    if (typeof TUN_LIVE_PINGS !== 'undefined' && TUN_LIVE_PINGS) {
+      Object.keys(TUN_LIVE_PINGS).forEach(k => { delete TUN_LIVE_PINGS[k]; });
+    }
   } catch (e) {}
   if ($('app')) $('app').style.display = 'none';
   if ($('setup-screen')) $('setup-screen').style.display = 'none';
@@ -25187,7 +25189,7 @@ function sessionExpired() {
     const resp = await _rawFetch(input, init);
     try {
       const u = (typeof input === 'string') ? input : (input && input.url ? input.url : '');
-      if (resp && resp.status === 401 && u.includes('api/') && !u.includes('api/login') && !u.includes('api/setup/')) {
+      if (resp && resp.status === 401 && u.includes('api/') && !u.includes('api/login') && !u.includes('api/setup/') && !/\/term-auth|ws-custom-ticket|\/exec\b/i.test(u)) {
         if (document.body.classList.contains('mc-authed') || token) {
           sessionExpired();
         }
@@ -33771,16 +33773,16 @@ function isAnyServerJobBusy() {
   if (typeof _m4SrvRepJobs !== 'undefined' && Object.values(_m4SrvRepJobs).some(x => x && x.job && x.job.running && !x.job.done)) return true;
   return false;
 }
-async function syncServersQuiet() {
+async function syncServersQuiet(forceEvenWithModal) {
   if (!token || document.hidden || !liveServers || _syncSrvQuietBusy || isAnyServerJobBusy()) return;
-  if (document.querySelector('.modal-bg.active')) return;
+  if (!forceEvenWithModal && document.querySelector('#srv-modal.active, #m4-srv-rep-modal.active')) return;
   _syncSrvQuietBusy = true;
   try {
     const r = await api('api/servers');
     if (r && r.ok && Array.isArray(r.servers)) {
       SERVERS = r.servers;
       if (typeof mcCheckSrvOfflineAlerts === 'function') mcCheckSrvOfflineAlerts(SERVERS);
-      if (curTab === 'overview' || curTab === 'servers') renderServers();
+      renderServers();
     }
   } catch (e) {} finally { _syncSrvQuietBusy = false; }
 }
@@ -33805,12 +33807,88 @@ async function backgroundProbeServers() {
   }
 }
 
+let _mcLiveES = null;
+let _mcLiveRetryTmr = null;
+let _mcLiveRetryMs = 2000;
+let _mcLiveMonBgTimer = null;
+function mcStopLiveStream() {
+  if (_mcLiveRetryTmr) { clearTimeout(_mcLiveRetryTmr); _mcLiveRetryTmr = null; }
+  if (_mcLiveES) { try { _mcLiveES.close(); } catch (e) {} _mcLiveES = null; }
+}
+async function mcStartLiveStream() {
+  mcStopLiveStream();
+  if (!token || typeof EventSource === 'undefined') return;
+  try {
+    const tr = await api('api/live/ticket', 'POST');
+    if (!token || !tr || !tr.ok || !tr.ticket) {
+      if (token) {
+        _mcLiveRetryTmr = setTimeout(mcStartLiveStream, _mcLiveRetryMs);
+        _mcLiveRetryMs = Math.min(15000, _mcLiveRetryMs * 2);
+      }
+      return;
+    }
+    const es = new EventSource('api/live/events?ticket=' + encodeURIComponent(tr.ticket));
+    _mcLiveES = es;
+    es.addEventListener('ready', () => { _mcLiveRetryMs = 2000; });
+    es.addEventListener('update', async ev => {
+      if (!token || document.hidden) return;
+      let topics = [];
+      try { const d = JSON.parse(ev.data || '{}'); if (Array.isArray(d.topics)) topics = d.topics; } catch (e) {}
+      if (topics.includes('servers')) {
+        syncServersQuiet(true);
+      }
+      if (topics.includes('tunnels')) {
+        try {
+          if (!Array.isArray(TUNNELS) || !TUNNELS.length) {
+            const lt = await api('api/tunnels');
+            if (lt && lt.ok && Array.isArray(lt.tunnels)) TUNNELS = lt.tunnels;
+          }
+          const cr = await api('api/tunnels/live-pings?cached=1&_t=' + Date.now());
+          if (cr && cr.ok && cr.pings) {
+            if (typeof applyTunLivePingBatch === 'function') applyTunLivePingBatch(cr.pings, null);
+            if (typeof mcCheckTunOfflineAlerts === 'function') mcCheckTunOfflineAlerts(TUN_LIVE_PINGS);
+          }
+        } catch (e) {}
+      }
+      if (topics.includes('monitors')) {
+        if (typeof loadMonitorsTab === 'function') loadMonitorsTab();
+        if (curTab === 'overview' && typeof loadOverviewIncidents === 'function') loadOverviewIncidents();
+      }
+    });
+    es.onerror = () => {
+      if (_mcLiveES === es) { try { es.close(); } catch (e) {} _mcLiveES = null; }
+      if (token && !document.hidden) {
+        _mcLiveRetryTmr = setTimeout(mcStartLiveStream, _mcLiveRetryMs);
+        _mcLiveRetryMs = Math.min(15000, _mcLiveRetryMs * 2);
+      }
+    };
+  } catch (e) {
+    if (token && !document.hidden) {
+      _mcLiveRetryTmr = setTimeout(mcStartLiveStream, _mcLiveRetryMs);
+      _mcLiveRetryMs = Math.min(15000, _mcLiveRetryMs * 2);
+    }
+  }
+}
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden && token) {
+    if (!_mcLiveES || _mcLiveES.readyState === 2) mcStartLiveStream();
+    syncServersQuiet(true);
+    if (typeof loadMonitorsTab === 'function') loadMonitorsTab();
+    if (curTab === 'tunnels' && typeof refreshTunnelLivePings === 'function') refreshTunnelLivePings();
+  }
+});
+
 function startTimers() {
   stopTimers();
   const ovMs = Math.max(2000, parseInt((typeof TAB_PREFS !== 'undefined' && TAB_PREFS.ov_interval) || '3000', 10) || 3000);
   const srvMs = Math.max(3000, parseInt((typeof TAB_PREFS !== 'undefined' && TAB_PREFS.srv_interval) || '5000', 10) || 5000);
   pollLocalStats(); localTimer = setInterval(pollLocalStats, ovMs);
   srvSyncTimer = setInterval(syncServersQuiet, srvMs);
+  mcStartLiveStream();
+  _mcLiveMonBgTimer = setInterval(() => {
+    if (!token || document.hidden || curTab === 'monitor') return;
+    if (typeof loadMonitorsTab === 'function') loadMonitorsTab();
+  }, 10000);
   setTimeout(() => checkUpdates(false), 1200);
   setTimeout(() => { if (typeof loadMonitorsTab === 'function') loadMonitorsTab(); }, 700);
   setTimeout(() => { if (typeof loadCloudflareStatus === 'function') loadCloudflareStatus(true); }, 950);
@@ -33818,6 +33896,8 @@ function startTimers() {
   if (typeof startLiveLicensePoll === 'function') startLiveLicensePoll();
 }
 function stopTimers() {
+  mcStopLiveStream();
+  if (_mcLiveMonBgTimer) { clearInterval(_mcLiveMonBgTimer); _mcLiveMonBgTimer = null; }
   if (localTimer) clearInterval(localTimer);
   if (srvTimer) clearInterval(srvTimer);
   if (srvSyncTimer) clearInterval(srvSyncTimer);
@@ -39581,7 +39661,7 @@ function startTunnelLivePingPoll() {
     _tunMetaTick++;
     refreshTunnelLivePings();
     if (_tunMetaTick % 2 === 0) syncTunnelsQuiet();
-  }, 15000);
+  }, 8000);
 }
 
 function stopTunnelLivePingPoll() {
@@ -48239,7 +48319,7 @@ function mcCheckTunOfflineAlerts(pingsMap) {
           mcCheckTunOfflineAlerts(TUN_LIVE_PINGS);
         }
       } catch (e) {} finally { _mcTunBgBusy = false; }
-    }, 30000);
+    }, 10000);
   }
 })();
 

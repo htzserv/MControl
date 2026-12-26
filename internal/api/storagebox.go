@@ -531,6 +531,10 @@ func (h *Handler) storageBoxPush(files []string, serverIDs []int64, rawDest stri
 			defer wg.Done()
 			defer func() { <-sem }()
 			if serverID == 0 {
+				if h.tenantMode {
+					results[idx] = pushResult{ServerID: 0, ServerName: "Master Server (Local)", OK: false, Error: "tenants cannot push files to the Master host"}
+					return
+				}
 				resOut := pushResult{ServerID: 0, ServerName: "Master Server (Local)", OK: true}
 				if err := os.MkdirAll(destDir, 0755); err != nil {
 					resOut.OK = false

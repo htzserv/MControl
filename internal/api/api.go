@@ -106,6 +106,8 @@ type Handler struct {
 	probeAllLast    time.Time
 	tunLiveRunMu    sync.Mutex
 	tunLiveRunning  bool
+	tunLiveSrvMu    sync.Mutex
+	tunLiveSrvBusy  map[int64]bool
 	tunTrafficMu    sync.Mutex
 	tunTrafficCache map[int64]tunTrafficSample
 	tunLiveCacheMu  sync.RWMutex
@@ -159,6 +161,10 @@ type Handler struct {
 	agentPinMu        sync.Mutex
 	shutdownMu        sync.Mutex
 	shutdownFn        func()
+	liveMu            sync.Mutex
+	live              *liveHub
+	iranUnreachMu     sync.Mutex
+	iranUnreach       map[int64]int
 }
 
 func New(store *db.Store, currentPort string) *Handler {
@@ -178,6 +184,7 @@ func New(store *db.Store, currentPort string) *Handler {
 		binStatusCache:  map[int64]ServerBinInfo{},
 		liveSetupJobs:   map[int64]*ServerLiveSetupJob{},
 		srvReplaceJobs:  map[int64]*ServerReplaceJob{},
+		tunLiveSrvBusy:  map[int64]bool{},
 		tunTrafficCache: map[int64]tunTrafficSample{},
 		tunLiveCache:      map[int64]tunnelLivePing{},
 		tunLiveCacheAt:    map[int64]time.Time{},
@@ -207,6 +214,7 @@ func New(store *db.Store, currentPort string) *Handler {
 		srvSpeedJobs:       map[int64]*srvSpeedJob{},
 		protoTestSess:      map[string]*protoTestSession{},
 		msmartSingleSess:   map[string]*msmartSingleSession{},
+		iranUnreach:        map[int64]int{},
 		smartJob:           SmartTunnelJob{Candidates: []string{}, Results: []BenchResult{}},
 	}
 	h.loadAgentCertPins()
@@ -917,66 +925,91 @@ func (h *Handler) applyProbeOpts(srv *db.Server, p sshclient.ProbeResult, immedi
 		h.srvOKStreak = map[int64]int{}
 	}
 	status := "offline"
+	scheduleFastConfirm := false
 	if p.Online {
 		h.srvFailStreak[srv.ID] = 0
 		delete(h.srvFailLastAt, srv.ID)
 		h.srvOKStreak[srv.ID]++
-		if !immediate && srv.Status == "offline" && h.srvOKStreak[srv.ID] < 2 {
-			// Background hysteresis: require 2 consecutive online checks before flipping OFFLINE -> ONLINE
-			h.probeStateMu.Unlock()
-			return
-		}
 		status = "online"
 	} else {
 		h.srvOKStreak[srv.ID] = 0
 		if !immediate && srv.AuthMode == "peer" {
-			if hbAt, ok := h.peerHeartbeatAt[srv.ID]; ok && !hbAt.IsZero() && now.Sub(hbAt) < 35*time.Second && srv.Status == "online" {
-				// Fresh Agent heartbeat received recently: ignore transient reverse probe failure
+			if hbAt, ok := h.peerHeartbeatAt[srv.ID]; ok && !hbAt.IsZero() && now.Sub(hbAt) < 20*time.Second && srv.Status == "online" {
+				// Fresh Agent heartbeat received within 20s (agent pushes every 10s): ignore inbound firewall/NAT probe timeout
 				h.probeStateMu.Unlock()
 				return
 			}
 		}
 		hostKeyChanged := strings.Contains(p.Error, "HOST KEY CHANGED")
-		if lastFail, ok := h.srvFailLastAt[srv.ID]; !ok || now.Sub(lastFail) >= 5*time.Second || h.srvFailStreak[srv.ID] == 0 {
+		if lastFail, ok := h.srvFailLastAt[srv.ID]; !ok || now.Sub(lastFail) >= 2*time.Second || h.srvFailStreak[srv.ID] == 0 {
 			h.srvFailStreak[srv.ID]++
 			h.srvFailLastAt[srv.ID] = now
 		}
-		if !immediate && !hostKeyChanged && srv.Status == "online" && h.srvFailStreak[srv.ID] < 3 {
-			// Background 3-strike anti-flap hysteresis: keep ONLINE until 3 consecutive failed probes
+		if !immediate && !hostKeyChanged && srv.Status == "online" && h.srvFailStreak[srv.ID] < 2 {
+			// Fast 2-strike anti-flap: verify immediately in 2.5s instead of waiting 30s-5m!
+			scheduleFastConfirm = true
 			h.probeStateMu.Unlock()
+			if scheduleFastConfirm {
+				go func(sid int64) {
+					select {
+					case <-h.stopCh:
+						return
+					case <-time.After(2500 * time.Millisecond):
+					}
+					if !h.isStopped() {
+						_, _ = h.probeServerBg(sid)
+					}
+				}(srv.ID)
+			}
 			return
 		}
 	}
 	h.probeStateMu.Unlock()
 	socksPx := h.serverSocksProxy(srv)
 	var pingMs, obPingMs, revPingMs string
-	var wg sync.WaitGroup
-	wg.Add(1)
-	go func() {
-		defer wg.Done()
-		pingMs = sshclient.MeasurePingSmart(srv.Host, srv.Port, srv.AgentPort, "")
-	}()
-	if socksPx != "" {
-		if p.Online && p.PingMs != "" {
-			obPingMs = p.PingMs
-		} else if p.Online {
-			wg.Add(1)
-			go func() {
-				defer wg.Done()
-				obPingMs = sshclient.MeasureOutboundPing(srv.Host, srv.Port, srv.AgentPort, srv.PeerCode, socksPx)
-			}()
-		} else {
-			obPingMs = "N/A"
-		}
-	}
 	if p.Online {
+		var wg sync.WaitGroup
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			pingMs = sshclient.MeasurePingSmart(srv.Host, srv.Port, srv.AgentPort, "")
+		}()
+		if socksPx != "" {
+			if p.PingMs != "" {
+				obPingMs = p.PingMs
+			} else {
+				wg.Add(1)
+				go func() {
+					defer wg.Done()
+					obPingMs = sshclient.MeasureOutboundPing(srv.Host, srv.Port, srv.AgentPort, srv.PeerCode, socksPx)
+				}()
+			}
+		}
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
 			revPingMs = h.measureReversePing(srv)
 		}()
+		wg.Wait()
+	} else {
+		pingMs = "N/A"
+		if socksPx != "" {
+			obPingMs = "N/A"
+		}
+		p.CPU = "---"
+		p.RAM = "---"
+		p.Uptime = "---"
+		p.NetRx = "0 B/s"
+		p.NetTx = "0 B/s"
 	}
-	wg.Wait()
+	ipv4 := p.IPv4
+	if ipv4 == "" {
+		ipv4 = srv.IPv4
+	}
+	ipv6 := p.IPv6
+	if ipv6 == "" {
+		ipv6 = srv.IPv6
+	}
 	tools := p.InstalledTools
 	if tools == "" {
 		tools = srv.InstalledTools
@@ -985,10 +1018,14 @@ func (h *Handler) applyProbeOpts(srv *db.Server, p sshclient.ProbeResult, immedi
 	if coreVer == "" {
 		coreVer = srv.CoreVersion
 	}
-	_ = h.store.UpdateServerRuntime(srv.ID, status, p.CPU, p.RAM, p.Uptime, p.IPv4, p.IPv6, p.NetRx, p.NetTx, tools, pingMs, p.CoreInstalled, coreVer, p.Error)
+	_ = h.store.UpdateServerRuntime(srv.ID, status, p.CPU, p.RAM, p.Uptime, ipv4, ipv6, p.NetRx, p.NetTx, tools, pingMs, p.CoreInstalled, coreVer, p.Error)
 	_ = h.store.UpdateServerPings(srv.ID, pingMs, obPingMs, revPingMs)
 	if srv.HostKey == "" && p.HostKey != "" && p.Online {
 		_ = h.store.SetHostKey(srv.ID, p.HostKey)
+	}
+	h.broadcastLive("servers")
+	if status == "offline" {
+		h.markServerTunnelsOffline(srv.ID, srv.Name)
 	}
 }
 
@@ -1012,11 +1049,16 @@ func (h *Handler) applyHeartbeat(srv *db.Server, p sshclient.ProbeResult) {
 	h.srvFailStreak[srv.ID] = 0
 	delete(h.srvFailLastAt, srv.ID)
 	h.srvOKStreak[srv.ID]++
-	if srv.Status == "offline" && h.srvOKStreak[srv.ID] < 2 {
-		status = "offline"
-	}
 	h.probeStateMu.Unlock()
 
+	ipv4 := p.IPv4
+	if ipv4 == "" {
+		ipv4 = srv.IPv4
+	}
+	ipv6 := p.IPv6
+	if ipv6 == "" {
+		ipv6 = srv.IPv6
+	}
 	tools := p.InstalledTools
 	if tools == "" {
 		tools = srv.InstalledTools
@@ -1026,10 +1068,11 @@ func (h *Handler) applyHeartbeat(srv *db.Server, p sshclient.ProbeResult) {
 		coreVer = srv.CoreVersion
 	}
 	pingMs := srv.PingMs
-	if pingMs == "" {
+	if pingMs == "" || pingMs == "N/A" {
 		pingMs = p.PingMs
 	}
-	_ = h.store.UpdateServerRuntime(srv.ID, status, p.CPU, p.RAM, p.Uptime, p.IPv4, p.IPv6, p.NetRx, p.NetTx, tools, pingMs, p.CoreInstalled, coreVer, "")
+	_ = h.store.UpdateServerRuntime(srv.ID, status, p.CPU, p.RAM, p.Uptime, ipv4, ipv6, p.NetRx, p.NetTx, tools, pingMs, p.CoreInstalled, coreVer, "")
+	h.broadcastLive("servers")
 }
 
 func (h *Handler) probeServerFresh(id int64) (*sshclient.ProbeResult, error) {
@@ -1142,7 +1185,7 @@ func (h *Handler) probeAll() {
 
 func (h *Handler) probeAllOpts(skipFreshHeartbeat bool) {
 	h.probeAllMu.Lock()
-	if h.probeAllBusy || time.Since(h.probeAllLast) < 10*time.Second {
+	if h.probeAllBusy || time.Since(h.probeAllLast) < 4*time.Second {
 		h.probeAllMu.Unlock()
 		return
 	}
@@ -1162,12 +1205,12 @@ func (h *Handler) probeAllOpts(skipFreshHeartbeat bool) {
 	sem := make(chan struct{}, 6)
 	var wg sync.WaitGroup
 	for _, item := range list {
-		if skipFreshHeartbeat && item.AuthMode == "peer" && item.Status == "online" && item.PingMs != "" && item.InstalledTools != "" {
+		if skipFreshHeartbeat && item.AuthMode == "peer" && item.Status == "online" && item.PingMs != "" && item.PingMs != "N/A" && item.InstalledTools != "" {
 			h.probeStateMu.Lock()
 			hbAt := h.peerHeartbeatAt[item.ID]
 			fullAt := h.lastFullProbeAt[item.ID]
 			h.probeStateMu.Unlock()
-			if !hbAt.IsZero() && time.Since(hbAt) < 25*time.Second && !fullAt.IsZero() && time.Since(fullAt) < 3*time.Minute {
+			if !hbAt.IsZero() && time.Since(hbAt) < 18*time.Second && !fullAt.IsZero() && time.Since(fullAt) < 2*time.Minute {
 				continue
 			}
 		}
@@ -1182,7 +1225,7 @@ func (h *Handler) probeAllOpts(skipFreshHeartbeat bool) {
 	wg.Wait()
 }
 
-// StartAutoProbe refreshes every server periodically (default 30s, or on the interval chosen in Settings).
+// StartAutoProbe keeps every server's online/offline status and live telemetry continuously fresh (~10-15s).
 func (h *Handler) StartAutoProbe() {
 	// Note: legacy autoPurgeLegacyGostRealm disabled to guarantee active GOST/Realm tunnels are never interrupted.
 	go func() {
@@ -1194,14 +1237,14 @@ func (h *Handler) StartAutoProbe() {
 		select {
 		case <-h.stopCh:
 			return
-		case <-time.After(5 * time.Second):
+		case <-time.After(3 * time.Second):
 		}
 		if h.isStopped() {
 			return
 		}
 		h.probeAllOpts(true)
 		last := time.Now()
-		ticker := time.NewTicker(10 * time.Second)
+		ticker := time.NewTicker(5 * time.Second)
 		defer ticker.Stop()
 		for {
 			select {
@@ -1213,7 +1256,7 @@ func (h *Handler) StartAutoProbe() {
 				return
 			}
 			iv := h.store.GetSettings().ProbeInterval
-			period := 30 * time.Second
+			period := 12 * time.Second
 			if iv > 0 {
 				period = time.Duration(iv) * time.Minute
 			}
@@ -1222,21 +1265,37 @@ func (h *Handler) StartAutoProbe() {
 				h.probeAllOpts(true)
 				continue
 			}
-			// Auto-recover offline Peer Agent nodes (e.g. after server reboot) at most once every 30s per server
+			// Fast liveness sweep every 5s:
+			// - Online Peer nodes whose 10s heartbeat went silent (>=18s) -> probe immediately!
+			// - Online SSH nodes not probed in >=15s (even when ProbeInterval > 0) -> probe!
+			// - Offline nodes (Peer or SSH) -> retry every 15s for fast reboot recovery!
 			if list, err := h.store.ListServers(); err == nil {
-				sem := make(chan struct{}, 4)
+				sem := make(chan struct{}, 5)
 				var wg sync.WaitGroup
+				now := time.Now()
 				for _, item := range list {
-					if item.AuthMode != "peer" || item.Status == "online" {
-						continue
-					}
 					h.probeStateMu.Lock()
-					due := time.Since(h.peerOfflineTryAt[item.ID]) >= 30*time.Second
-					if due {
-						h.peerOfflineTryAt[item.ID] = time.Now()
+					hbAt := h.peerHeartbeatAt[item.ID]
+					fullAt := h.lastFullProbeAt[item.ID]
+					offAt := h.peerOfflineTryAt[item.ID]
+					needProbe := false
+					if item.Status != "online" {
+						if now.Sub(offAt) >= 15*time.Second && now.Sub(fullAt) >= 12*time.Second {
+							h.peerOfflineTryAt[item.ID] = now
+							needProbe = true
+						}
+					} else if item.AuthMode == "peer" {
+						// Agent pushes heartbeat every 10s; if silent >=18s, actively probe it now!
+						if (hbAt.IsZero() || now.Sub(hbAt) >= 18*time.Second) && now.Sub(fullAt) >= 10*time.Second {
+							needProbe = true
+						}
+					} else {
+						if now.Sub(fullAt) >= 15*time.Second {
+							needProbe = true
+						}
 					}
 					h.probeStateMu.Unlock()
-					if !due {
+					if !needProbe {
 						continue
 					}
 					wg.Add(1)
@@ -1314,9 +1373,17 @@ func (h *Handler) Register(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/custom/ws-term", h.handleCustomWSTerm)
 	mux.HandleFunc("POST /api/ws-ticket", h.auth(h.handleWSTicket))
 	mux.HandleFunc("POST /api/ws-term/close", h.auth(h.handleWSTermClose))
+	mux.HandleFunc("POST /api/live/ticket", h.auth(h.handleLiveTicket))
+	mux.HandleFunc("GET /api/live/events", h.handleLiveEvents)
 	mux.HandleFunc("POST /api/local/files", h.auth(h.handleLocalFiles))
 	mux.HandleFunc("GET /api/local/files/download", h.auth(h.handleLocalFileDownload))
 	mux.HandleFunc("POST /api/local/files/upload", h.auth(h.handleLocalFileUpload))
+	mux.HandleFunc("POST /api/sftp/ops", h.auth(h.handleSFTPOps))
+	mux.HandleFunc("POST /api/sftp/upload", h.auth(h.handleSFTPUpload))
+	mux.HandleFunc("POST /api/sftp/download", h.auth(h.handleSFTPDownloadPost))
+	mux.HandleFunc("POST /api/sftp/dl-ticket", h.auth(h.handleSFTPDLTicket))
+	mux.HandleFunc("GET /api/sftp/download", h.handleSFTPDownloadGet)
+	mux.HandleFunc("POST /api/sftp/transfer", h.auth(h.handleSFTPTransfer))
 	mux.HandleFunc("POST /api/servers/{id}/hostkey/reset", h.auth(h.handleResetHostKey))
 	mux.HandleFunc("GET /api/settings", h.auth(h.handleGetSettings))
 	mux.HandleFunc("POST /api/settings", h.auth(h.handleSaveSettings))
@@ -2167,7 +2234,7 @@ for tbl in nat raw mangle filter; do
   for ipt in iptables ip6tables; do
     command -v "$ipt" >/dev/null 2>&1 || continue
     if "$ipt"-save -t "$tbl" 2>/dev/null | grep -qE 'mc_tun_|mpulse_'; then
-      "$ipt"-save -t "$tbl" 2>/dev/null | grep -vE 'mc_tun_|mpulse_' | "$ipt"-restore -w 5 -T "$tbl" >/dev/null 2>&1 || true
+      "$ipt"-save -c -t "$tbl" 2>/dev/null | grep -vE 'mc_tun_|mpulse_' | "$ipt"-restore -c -w 5 -T "$tbl" >/dev/null 2>&1 || true
     fi
   done
 done`
@@ -4837,7 +4904,7 @@ func (h *Handler) handleServerTweak(w http.ResponseWriter, r *http.Request) {
 for ipt in iptables ip6tables; do
   command -v "$ipt" >/dev/null 2>&1 || continue
   if sudo "$ipt"-save -t mangle 2>/dev/null | grep -q 'mc_global_mss'; then
-    sudo "$ipt"-save -t mangle 2>/dev/null | grep -v 'mc_global_mss' | sudo "$ipt"-restore -w 5 -T mangle 2>/dev/null || true
+    sudo "$ipt"-save -c -t mangle 2>/dev/null | grep -v 'mc_global_mss' | sudo "$ipt"-restore -c -w 5 -T mangle 2>/dev/null || true
   fi
 done
 sudo modprobe tcp_bbr 2>/dev/null || true
@@ -4858,7 +4925,7 @@ for tbl in nat raw mangle filter; do
   for ipt in iptables ip6tables; do
     command -v "$ipt" >/dev/null 2>&1 || continue
     if sudo "$ipt"-save -t "$tbl" 2>/dev/null | grep -qE 'mc_global_mss|mc_tun_'; then
-      sudo "$ipt"-save -t "$tbl" 2>/dev/null | grep -vE 'mc_global_mss|mc_tun_' | sudo "$ipt"-restore -w 5 -T "$tbl" 2>/dev/null || true
+      sudo "$ipt"-save -c -t "$tbl" 2>/dev/null | grep -vE 'mc_global_mss|mc_tun_' | sudo "$ipt"-restore -c -w 5 -T "$tbl" 2>/dev/null || true
     fi
   done
 done
@@ -5151,7 +5218,7 @@ for tbl in nat raw mangle filter; do
   for ipt in iptables ip6tables; do
     command -v "$ipt" >/dev/null 2>&1 || continue
     if "$ipt"-save -t "$tbl" 2>/dev/null | grep -qE 'mc_global_mss|mc_tun_'; then
-      "$ipt"-save -t "$tbl" 2>/dev/null | grep -vE 'mc_global_mss|mc_tun_' | "$ipt"-restore -w 5 -T "$tbl" 2>/dev/null || true
+      "$ipt"-save -c -t "$tbl" 2>/dev/null | grep -vE 'mc_global_mss|mc_tun_' | "$ipt"-restore -c -w 5 -T "$tbl" 2>/dev/null || true
     fi
   done
 done

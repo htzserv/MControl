@@ -315,10 +315,10 @@ func Run(t Target, cmd string, dialTimeout, runTimeout time.Duration) Result {
 
 const probeScript = `
 s1=$(head -n1 /proc/stat 2>/dev/null)
-n1=$(awk '/:/ && !/lo:|docker|veth/{sub(/^[^:]*:/," "); rx+=$1; tx+=$9} END{printf "%.0f %.0f", rx, tx}' /proc/net/dev 2>/dev/null)
+n1=$(awk '/:/ && !/^[[:space:]]*(lo|docker|veth|br-|virbr|mctun|sit|mpl3_|mpmsh_|mcvip|gre|ip6gre|ip6tnl|ipip|tunl|vxlan|wg|tun|tap|tailscale|ifb|dummy|erspan)/{sub(/^[^:]*:/," "); rx+=$1; tx+=$9} END{printf "%.0f %.0f", rx, tx}' /proc/net/dev 2>/dev/null)
 sleep 0.6
 s2=$(head -n1 /proc/stat 2>/dev/null)
-n2=$(awk '/:/ && !/lo:|docker|veth/{sub(/^[^:]*:/," "); rx+=$1; tx+=$9} END{printf "%.0f %.0f", rx, tx}' /proc/net/dev 2>/dev/null)
+n2=$(awk '/:/ && !/^[[:space:]]*(lo|docker|veth|br-|virbr|mctun|sit|mpl3_|mpmsh_|mcvip|gre|ip6gre|ip6tnl|ipip|tunl|vxlan|wg|tun|tap|tailscale|ifb|dummy|erspan)/{sub(/^[^:]*:/," "); rx+=$1; tx+=$9} END{printf "%.0f %.0f", rx, tx}' /proc/net/dev 2>/dev/null)
 cpu=$(printf '%s\n%s\n' "$s1" "$s2" | awk 'NR==1{for(i=2;i<=8;i++)t1+=$i; i1=$5+$6} NR==2{for(i=2;i<=8;i++)t2+=$i; i2=$5+$6; d=t2-t1; if(d>0) printf "%.0f%%", (d-(i2-i1))*100/d}')
 [ -z "$cpu" ] && cpu="0%"
 ram=$(awk '/^MemTotal:/{t=$2} /^MemAvailable:/{a=$2} END{if(t>0) printf "%.0f%%", (t-a)*100/t}' /proc/meminfo 2>/dev/null)
@@ -1701,7 +1701,7 @@ def read_net_totals():
                 if ":" not in line: continue
                 iface, rest = line.split(":", 1)
                 iface = iface.strip()
-                if iface == "lo" or iface.startswith("docker") or iface.startswith("veth"): continue
+                if iface == "lo" or iface.startswith(("docker", "veth", "br-", "virbr", "mctun", "sit", "mpl3_", "mpmsh_", "mcvip", "gre", "ip6gre", "ip6tnl", "ipip", "tunl", "vxlan", "wg", "tun", "tap", "tailscale", "ifb", "dummy", "erspan")): continue
                 p = rest.split()
                 if len(p) >= 10:
                     rx += int(p[0]); tx += int(p[8])

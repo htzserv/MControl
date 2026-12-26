@@ -20,6 +20,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"syscall"
 	"time"
 
@@ -237,6 +238,9 @@ func (c *wsConn) ReadMessage() (byte, []byte, error) {
 			}
 			plen = binary.BigEndian.Uint64(b[:])
 		}
+		if op >= 0x8 && plen > 125 {
+			return 0, nil, errors.New("websocket control frame too large")
+		}
 		if plen > 2<<20 {
 			return 0, nil, errors.New("websocket frame too large")
 		}
@@ -284,6 +288,11 @@ func isRestrictedWSRole(user string) bool {
 }
 
 func (h *Handler) wsAuthUser(r *http.Request) (string, bool) {
+	if h.lic != nil {
+		if locked, _ := h.lic.IsLocked(); locked {
+			return "", false
+		}
+	}
 	if su, has := r.Context().Value(saasUserCtxKey{}).(string); has && su != "" {
 		if isRestrictedWSRole(su) {
 			return "", false
@@ -334,10 +343,11 @@ func clampTermSize(cols, rows int) (int, int) {
 // local internet drops, buffering recent output so reconnecting resumes seamlessly.
 
 type persistentPTY struct {
-	id         string
-	user       string
-	kind       string // "server" | "custom" | "local"
-	label      string
+	id          string
+	user        string
+	kind        string // "server" | "custom" | "local"
+	serverID    int64
+	label       string
 	writeFn    func([]byte) error
 	resizeFn   func(cols, rows int)
 	killFn     func()
@@ -414,7 +424,30 @@ func ensurePTYReaper() {
 	})
 }
 
-func newPersistentPTY(sid, user, kind, label string, writeFn func([]byte) error, resizeFn func(int, int), killFn func()) *persistentPTY {
+const (
+	maxPTYPerUser = 12
+	maxPTYGlobal  = 64
+)
+
+func checkPTYCapacity(user string) error {
+	ptyRegMu.Lock()
+	defer ptyRegMu.Unlock()
+	if len(ptySessions) >= maxPTYGlobal {
+		return errors.New("global interactive terminal session limit reached")
+	}
+	cnt := 0
+	for _, s := range ptySessions {
+		if s.user == user {
+			cnt++
+		}
+	}
+	if cnt >= maxPTYPerUser {
+		return errors.New("per-user interactive terminal session limit reached (max 12)")
+	}
+	return nil
+}
+
+func newPersistentPTY(sid, user, kind string, serverID int64, label string, writeFn func([]byte) error, resizeFn func(int, int), killFn func()) *persistentPTY {
 	ensurePTYReaper()
 	if sid == "" {
 		var b [10]byte
@@ -425,6 +458,7 @@ func newPersistentPTY(sid, user, kind, label string, writeFn func([]byte) error,
 		id:          sid,
 		user:        user,
 		kind:        kind,
+		serverID:    serverID,
 		label:       label,
 		writeFn:     writeFn,
 		resizeFn:    resizeFn,
@@ -453,7 +487,7 @@ func newPersistentPTY(sid, user, kind, label string, writeFn func([]byte) error,
 	return s
 }
 
-func lookupLivePTY(sid, user, kind string) *persistentPTY {
+func lookupLivePTY(sid, user, kind string, serverID int64) *persistentPTY {
 	sid = sanitizePTYSessionID(sid)
 	if sid == "" {
 		return nil
@@ -464,7 +498,7 @@ func lookupLivePTY(sid, user, kind string) *persistentPTY {
 	if s == nil {
 		return nil
 	}
-	if s.user != user || (kind != "" && s.kind != kind) {
+	if s.user != user || (kind != "" && s.kind != kind) || (kind == "server" && serverID > 0 && s.serverID != serverID) {
 		return nil
 	}
 	s.mu.Lock()
@@ -698,13 +732,13 @@ func (h *Handler) handleWSTermClose(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusOK, map[string]any{"ok": true})
 		return
 	}
-	if s := lookupLivePTY(sid, user, ""); s != nil {
+	if s := lookupLivePTY(sid, user, "", 0); s != nil {
 		s.Terminate()
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"ok": true})
 }
 
-func startSSHPersistentPTY(sid, user, kind, label string, target sshclient.Target, cols, rows int, ws *wsConn, onHostKey func(string)) {
+func startSSHPersistentPTY(sid, user, kind string, serverID int64, label string, target sshclient.Target, cols, rows int, ws *wsConn, onHostKey func(string)) {
 	_ = ws.WriteText([]byte("\x1b[36mConnecting via SSH PTY to " + label + "...\x1b[0m\r\n"))
 
 	client, fp, err := sshclient.Dial(target, 12*time.Second)
@@ -772,7 +806,7 @@ func startSSHPersistentPTY(sid, user, kind, label string, target sshclient.Targe
 	}
 
 	p := newPersistentPTY(
-		sid, user, kind, label,
+		sid, user, kind, serverID, label,
 		func(b []byte) error { _, err := stdin.Write(b); return err },
 		func(c, rw int) { _ = sess.WindowChange(rw, c) },
 		func() {
@@ -844,7 +878,7 @@ func (h *Handler) handleServerWSTerm(w http.ResponseWriter, r *http.Request) {
 
 	// Seamless re-attach if the backend SSH session is still alive on Master!
 	if !forceNew && sid != "" {
-		if existing := lookupLivePTY(sid, user, "server"); existing != nil {
+		if existing := lookupLivePTY(sid, user, "server", id); existing != nil {
 			ws, err := upgradeWebSocket(w, r)
 			if err != nil {
 				return
@@ -852,6 +886,10 @@ func (h *Handler) handleServerWSTerm(w http.ResponseWriter, r *http.Request) {
 			existing.ServeWS(ws, cols, rows, true)
 			return
 		}
+	}
+	if err := checkPTYCapacity(user); err != nil {
+		fail(w, http.StatusTooManyRequests, err.Error())
+		return
 	}
 
 	srv, err := h.store.GetServerWithSecret(id)
@@ -863,13 +901,23 @@ func (h *Handler) handleServerWSTerm(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusBadRequest, "SSH credentials not saved for this server")
 		return
 	}
+	if h.tenantMode || strings.HasPrefix(user, "tenant:") {
+		if _, err := resolvePublic(srv.Host, 5*time.Second); err != nil {
+			fail(w, http.StatusForbidden, err.Error())
+			return
+		}
+	}
+	target := h.targetOfSrv(srv)
+	if h.tenantMode {
+		target.SocksProxy = ""
+	}
 
 	ws, err := upgradeWebSocket(w, r)
 	if err != nil {
 		log.Printf("[ws-term] upgrade failed for server %d: %v", id, err)
 		return
 	}
-	startSSHPersistentPTY(sid, user, "server", srv.Host, h.targetOfSrv(srv), cols, rows, ws, func(fp string) {
+	startSSHPersistentPTY(sid, user, "server", srv.ID, srv.Host, target, cols, rows, ws, func(fp string) {
 		if srv.HostKey == "" {
 			_ = h.store.SetHostKey(srv.ID, fp)
 		}
@@ -975,7 +1023,7 @@ func (h *Handler) handleLocalWSTerm(w http.ResponseWriter, r *http.Request) {
 
 	// Seamless re-attach to still-running Master shell!
 	if !forceNew && sid != "" {
-		if existing := lookupLivePTY(sid, user, "local"); existing != nil {
+		if existing := lookupLivePTY(sid, user, "local", 0); existing != nil {
 			ws, err := upgradeWebSocket(w, r)
 			if err != nil {
 				return
@@ -983,6 +1031,10 @@ func (h *Handler) handleLocalWSTerm(w http.ResponseWriter, r *http.Request) {
 			existing.ServeWS(ws, cols, rows, true)
 			return
 		}
+	}
+	if err := checkPTYCapacity(user); err != nil {
+		fail(w, http.StatusTooManyRequests, err.Error())
+		return
 	}
 
 	ws, err := upgradeWebSocket(w, r)
@@ -1066,8 +1118,9 @@ func (h *Handler) handleLocalWSTerm(w http.ResponseWriter, r *http.Request) {
 		_ = ctrlR.Close()
 	}
 
+	var cmdExited atomic.Bool
 	p := newPersistentPTY(
-		sid, user, "local", "master",
+		sid, user, "local", 0, "master",
 		func(b []byte) error { _, err := stdin.Write(b); return err },
 		func(c, rw int) {
 			if ctrlW != nil {
@@ -1079,10 +1132,10 @@ func (h *Handler) handleLocalWSTerm(w http.ResponseWriter, r *http.Request) {
 			if ctrlW != nil {
 				_ = ctrlW.Close()
 			}
-			if cmd.Process != nil {
+			if cmd.Process != nil && !cmdExited.Load() {
 				_ = cmd.Process.Signal(syscall.SIGTERM)
 				time.AfterFunc(800*time.Millisecond, func() {
-					if cmd.Process != nil {
+					if cmd.Process != nil && !cmdExited.Load() {
 						_ = cmd.Process.Kill()
 					}
 				})
@@ -1116,6 +1169,7 @@ func (h *Handler) handleLocalWSTerm(w http.ResponseWriter, r *http.Request) {
 			}
 		}()
 		_ = cmd.Wait()
+		cmdExited.Store(true)
 		p.Finish()
 	}()
 
@@ -1197,13 +1251,19 @@ func (h *Handler) handleWSCustomTicket(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusBadRequest, "SSH password or saved profile is required")
 		return
 	}
+	if h.tenantMode || strings.HasPrefix(user, "tenant:") {
+		if _, err := resolvePublic(req.Host, 5*time.Second); err != nil {
+			fail(w, http.StatusForbidden, err.Error())
+			return
+		}
+	}
 	saveCred := true
 	if req.SaveCred != nil {
 		saveCred = *req.SaveCred
 	}
 	h.recordTermCustomHost(req.Host, req.Port, req.Username, req.Password, req.SSHProfileID, req.UseOutbound, saveCred)
 	proxyAddr := ""
-	if req.UseOutbound && isOutboundActive() {
+	if !h.tenantMode && req.UseOutbound && isOutboundActive() {
 		proxyAddr = fmt.Sprintf("127.0.0.1:%d", outboundSocksPort)
 	}
 	var b [24]byte
@@ -1247,7 +1307,7 @@ func (h *Handler) handleCustomWSTerm(w http.ResponseWriter, r *http.Request) {
 	//    Works using normal panel auth (ws-ticket or token) — no expired custom ticket error!
 	if !forceNew && sid != "" {
 		if user, ok := h.wsAuthUser(r); ok {
-			if existing := lookupLivePTY(sid, user, "custom"); existing != nil {
+			if existing := lookupLivePTY(sid, user, "custom", 0); existing != nil {
 				ws, err := upgradeWebSocket(w, r)
 				if err != nil {
 					return
@@ -1278,13 +1338,17 @@ func (h *Handler) handleCustomWSTerm(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	if err := checkPTYCapacity(ent.user); err != nil {
+		fail(w, http.StatusTooManyRequests, err.Error())
+		return
+	}
 	ws, err := upgradeWebSocket(w, r)
 	if err != nil {
 		return
 	}
 	addr := net.JoinHostPort(strings.ToLower(ent.target.Host), strconv.Itoa(ent.target.Port))
 	ent.target.KnownKey = h.termHostKeys()[addr]
-	startSSHPersistentPTY(sid, ent.user, "custom", ent.target.Host, ent.target, cols, rows, ws, func(fp string) {
+	startSSHPersistentPTY(sid, ent.user, "custom", 0, ent.target.Host, ent.target, cols, rows, ws, func(fp string) {
 		if ent.target.KnownKey == "" {
 			h.setTermHostKey(addr, fp)
 		}

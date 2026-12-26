@@ -63,10 +63,10 @@ func securityHeaders(next http.Handler) http.Handler {
 		} else if strings.HasSuffix(r.URL.Path, "/manifest.json") || r.URL.Path == "/manifest.json" {
 			h.Set("Content-Type", "application/manifest+json; charset=utf-8")
 			h.Set("Cache-Control", "no-cache")
-		} else if strings.HasSuffix(r.URL.Path, ".png") || strings.HasSuffix(r.URL.Path, ".svg") {
-			h.Set("Cache-Control", "public, max-age=86400")
 		} else if strings.HasPrefix(r.URL.Path, "/api/") || strings.Contains(r.URL.Path, "/api/") {
 			h.Set("Cache-Control", "no-store")
+		} else if strings.HasSuffix(r.URL.Path, ".png") || strings.HasSuffix(r.URL.Path, ".svg") {
+			h.Set("Cache-Control", "public, max-age=86400")
 		} else {
 			h.Set("Cache-Control", "no-cache")
 		}
@@ -121,8 +121,20 @@ func gzipEmbeddedFileServer(subFS fs.FS, resolveRoot func(*http.Request) string)
 			}
 		}
 
-		if strings.Contains(rel, "..") || !compressible(rel) {
+		serveFallback := func() {
+			if !isRoot && rel != "" && !strings.Contains(rel, "..") && r.URL.Path != "/"+rel {
+				r2 := r.Clone(r.Context())
+				u2 := *r.URL
+				u2.Path = "/" + rel
+				r2.URL = &u2
+				fallback.ServeHTTP(w, r2)
+				return
+			}
 			fallback.ServeHTTP(w, r)
+		}
+
+		if strings.Contains(rel, "..") || !compressible(rel) {
+			serveFallback()
 			return
 		}
 
@@ -132,7 +144,7 @@ func gzipEmbeddedFileServer(subFS fs.FS, resolveRoot func(*http.Request) string)
 				w.WriteHeader(http.StatusOK)
 				return
 			}
-			fallback.ServeHTTP(w, r)
+			serveFallback()
 			return
 		}
 
@@ -149,7 +161,7 @@ func gzipEmbeddedFileServer(subFS fs.FS, resolveRoot func(*http.Request) string)
 				_, _ = w.Write(raw)
 				return
 			}
-			fallback.ServeHTTP(w, r)
+			serveFallback()
 			return
 		}
 
@@ -480,11 +492,11 @@ func main() {
 		}
 	case <-shutdownCh:
 		log.Printf("shutting down MControl cleanly...")
+		apiHandler.Stop()
 		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 		if serr := srv.Shutdown(ctx); serr != nil {
 			_ = srv.Close()
 		}
 		cancel()
-		apiHandler.Stop()
 	}
 }

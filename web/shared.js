@@ -30,7 +30,7 @@ function ccFlag(cc) {
 }
 
 function flagSVG(cc) {
-  const c = String(cc || '').trim().toUpperCase();
+  const c = String(cc || '').trim().toUpperCase().replace(/[^A-Z0-9-]/g, '');
   const S = b => `<svg class="flag-svg" viewBox="0 0 30 20" xmlns="http://www.w3.org/2000/svg" aria-label="${c || 'GL'}">${b}</svg>`;
   const m = {
     IR: S('<rect width="30" height="6.67" fill="#239f40"/><rect y="6.67" width="30" height="6.67" fill="#fff"/><rect y="13.33" width="30" height="6.67" fill="#da0000"/><circle cx="15" cy="10" r="2.2" fill="#da0000"/>'),

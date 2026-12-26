@@ -1575,7 +1575,7 @@ for tbl in nat raw mangle filter; do
   for ipt in iptables ip6tables; do
     command -v "$ipt" >/dev/null 2>&1 || continue
     if "$ipt"-save -t "$tbl" 2>/dev/null | grep -qE 'mc_tun_|mc_bench_|mpulse_'; then
-      "$ipt"-save -t "$tbl" 2>/dev/null | grep -vE 'mc_tun_|mc_bench_|mpulse_' | "$ipt"-restore -w 5 -T "$tbl" 2>/dev/null || true
+      "$ipt"-save -c -t "$tbl" 2>/dev/null | grep -vE 'mc_tun_|mc_bench_|mpulse_' | "$ipt"-restore -c -w 5 -T "$tbl" 2>/dev/null || true
     fi
   done
 done
@@ -1621,7 +1621,7 @@ for tbl in nat raw mangle filter; do
   for ipt in iptables ip6tables; do
     command -v "$ipt" >/dev/null 2>&1 || continue
     if "$ipt"-save -t "$tbl" 2>/dev/null | grep -qE 'mc_tun_|mc_bench_|mpulse_'; then
-      "$ipt"-save -t "$tbl" 2>/dev/null | grep -vE 'mc_tun_|mc_bench_|mpulse_' | "$ipt"-restore -w 5 -T "$tbl" 2>/dev/null || true
+      "$ipt"-save -c -t "$tbl" 2>/dev/null | grep -vE 'mc_tun_|mc_bench_|mpulse_' | "$ipt"-restore -c -w 5 -T "$tbl" 2>/dev/null || true
     fi
   done
 done

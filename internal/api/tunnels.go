@@ -170,6 +170,7 @@ type tunnelLivePing struct {
 	RxTotal       string  `json:"rx_total"`
 	TxTotal       string  `json:"tx_total"`
 	TotalTraffic  string  `json:"total_traffic"`
+	TrafficSource string  `json:"traffic_source,omitempty"`
 	Uptime        string  `json:"uptime"`
 	UptimeSec     int64   `json:"uptime_sec"`
 }
@@ -214,9 +215,11 @@ func fmtTunBytes(b uint64) string {
 }
 
 type tunTrafficSample struct {
-	rx uint64
-	tx uint64
-	at time.Time
+	rx       uint64
+	tx       uint64
+	at       time.Time
+	remoteMs int64
+	source   string
 }
 
 
@@ -314,7 +317,7 @@ func (h *Handler) handleTunnelLivePings(w http.ResponseWriter, r *http.Request) 
 		}
 		byIran[t.IranServerID] = append(byIran[t.IranServerID], t)
 	}
-	// Short freshness dedupe (< 10s) when not explicitly forced so multi-tab UI polling never floods Iran servers
+	// Short freshness dedupe (< 6s) when not explicitly forced so multi-tab UI polling never floods Iran servers
 	if onlyID == 0 && r.URL.Query().Get("force") != "1" && len(targetIDs) > 0 {
 		nowFresh := time.Now()
 		allFresh := true
@@ -323,7 +326,7 @@ func (h *Handler) handleTunnelLivePings(w http.ResponseWriter, r *http.Request) 
 		for _, tid := range targetIDs {
 			val, okV := h.tunLiveCache[tid]
 			at, okA := h.tunLiveCacheAt[tid]
-			if !okV || !okA || nowFresh.Sub(at) >= 10*time.Second {
+			if !okV || !okA || nowFresh.Sub(at) >= 6*time.Second {
 				allFresh = false
 				break
 			}
@@ -373,12 +376,14 @@ func (h *Handler) handleTunnelLivePings(w http.ResponseWriter, r *http.Request) 
 		}
 	}
 	h.tunTrafficMu.Unlock()
+	savedTraffic := h.store.ListTunnelTraffic()
 
 	var mu sync.Mutex
 	results := map[string]tunnelLivePing{}
 	var wg sync.WaitGroup
 
-	// Reads cumulative RX/TX bytes, live real tunnel RTT, uptime, and strict connection state.
+	// Reads NIC-level cumulative RX/TX bytes (virtual kernel NICs + physical NIC tc clsact driver counters + fallbacks),
+	// live real tunnel RTT, uptime, and strict connection state.
 	const readBytesFn = `_MC_IPT_IN=""; _MC_IPT_OUT=""; _MC_IP6_IN=""; _MC_IP6_OUT=""
 if command -v iptables >/dev/null 2>&1; then
   _MC_IPT_IN=$(iptables -w 2 -t mangle -L INPUT -vnx 2>/dev/null || true)
@@ -390,6 +395,89 @@ if command -v ip6tables >/dev/null 2>&1; then
 fi
 _MC_SS_LISTEN=$(ss -H -tuln 2>/dev/null || true)
 _MC_SS_CW=$(ss -Htp state close-wait 2>/dev/null || true)
+_MC_HAS_TC=0
+if command -v tc >/dev/null 2>&1; then _MC_HAS_TC=1; fi
+mc_find_phys_nic() {
+  local rhost="$1" dev=""
+  if [ -n "$rhost" ]; then
+    case "$rhost" in
+      *:*) dev=$(ip -6 route get "$rhost" 2>/dev/null | awk '{for(i=1;i<=NF;i++) if($i=="dev"){print $(i+1); exit}}') ;;
+      *)   dev=$(ip -4 route get "$rhost" 2>/dev/null | awk '{for(i=1;i<=NF;i++) if($i=="dev"){print $(i+1); exit}}') ;;
+    esac
+  fi
+  if [ -z "$dev" ] || [[ "$dev" =~ ^(lo|mctun|mpl3_|mpmsh_|mcvip|sit|gre|ip6gre|ip6tnl|ipip|tunl|vxlan|wg|tun|tap|docker|veth|br-|virbr) ]]; then
+    dev=$(ip -4 route show default 2>/dev/null | awk '{for(i=1;i<=NF;i++) if($i=="dev"){print $(i+1); exit}}')
+  fi
+  if [ -z "$dev" ]; then
+    dev=$(ip -6 route show default 2>/dev/null | awk '{for(i=1;i<=NF;i++) if($i=="dev"){print $(i+1); exit}}')
+  fi
+  echo "$dev"
+}
+mc_resolve_ip() {
+  local h="$1"
+  [ -z "$h" ] && return 0
+  if printf '%s' "$h" | grep -qE '^([0-9]{1,3}\.){3}[0-9]{1,3}$|^[0-9a-fA-F:]+$'; then
+    echo "$h"
+    return 0
+  fi
+  getent ahosts "$h" 2>/dev/null | awk '{print $1; exit}'
+}
+mc_tc_sum_pref() {
+  local raw="$1" pref="$2"
+  [ -z "$raw" ] && { echo "-1"; return 0; }
+  printf '%s\n' "$raw" | awk -v p="$pref" '
+    /^filter / { cur = (index($0, " pref " p " ") > 0) ? 1 : 0 }
+    cur && /Sent [0-9]+ bytes/ {
+      for (i=1; i<=NF; i++) if ($i == "Sent" && (i+1) <= NF) { s += $(i+1) + 0; found=1; break }
+    }
+    END { if (found) printf "%.0f\n", s+0; else print "-1" }
+  '
+}
+mc_tc_ensure() {
+  local dev="$1" pref="$2" rip="$3" scope="$4" proto="$5" port="$6" is_srv="$7" hop_range="$8"
+  [ "$_MC_HAS_TC" != "1" ] || [ -z "$dev" ] || [ -z "$rip" ] || [ -z "$pref" ] && return 0
+  [ ! -d "/sys/class/net/$dev" ] && return 0
+  rip=$(mc_resolve_ip "$rip")
+  [ -z "$rip" ] && return 0
+  local has_in has_out
+  has_in=$(tc filter show dev "$dev" ingress pref "$pref" 2>/dev/null || true)
+  has_out=$(tc filter show dev "$dev" egress pref "$pref" 2>/dev/null || true)
+  if [ -n "$has_in" ] && [ -n "$has_out" ] && printf '%s' "$has_in" | grep -qF "$rip"; then
+    if [ "$scope" = "ip" ] || [ -z "$port" ] || [ "$port" -le 0 ] 2>/dev/null; then
+      if ! printf '%s' "$has_in" | grep -qE 'dst_port|src_port'; then
+        return 0
+      fi
+    else
+      if printf '%s' "$has_in" | grep -qE "(dst_port|src_port) ${port}([^0-9]|$)"; then
+        return 0
+      fi
+    fi
+  fi
+  modprobe cls_flower act_gact 2>/dev/null || true
+  tc qdisc replace dev "$dev" clsact 2>/dev/null || true
+  tc filter del dev "$dev" ingress pref "$pref" 2>/dev/null || true
+  tc filter del dev "$dev" egress pref "$pref" 2>/dev/null || true
+  local l3="ip" cidr="${rip}/32"
+  case "$rip" in *:*) l3="ipv6"; cidr="${rip}/128" ;; esac
+  if [ "$scope" = "ip" ] || [ -z "$port" ] || [ "$port" -le 0 ] 2>/dev/null; then
+    tc filter add dev "$dev" ingress protocol "$l3" pref "$pref" flower src_ip "$cidr" action pass 2>/dev/null || true
+    tc filter add dev "$dev" egress protocol "$l3" pref "$pref" flower dst_ip "$cidr" action pass 2>/dev/null || true
+    return 0
+  fi
+  local in_p="dst_port" out_p="src_port"
+  if [ "$is_srv" = "0" ]; then in_p="src_port"; out_p="dst_port"; fi
+  local protos="$proto"
+  [ "$proto" = "both" ] && protos="tcp udp"
+  local pr
+  for pr in $protos; do
+    tc filter add dev "$dev" ingress protocol "$l3" pref "$pref" flower src_ip "$cidr" ip_proto "$pr" "$in_p" "$port" action pass 2>/dev/null || true
+    tc filter add dev "$dev" egress protocol "$l3" pref "$pref" flower dst_ip "$cidr" ip_proto "$pr" "$out_p" "$port" action pass 2>/dev/null || true
+    if [ -n "$hop_range" ] && [ "$pr" = "udp" ]; then
+      tc filter add dev "$dev" ingress protocol "$l3" pref "$pref" flower src_ip "$cidr" ip_proto udp "$in_p" "$hop_range" action pass 2>/dev/null || true
+      tc filter add dev "$dev" egress protocol "$l3" pref "$pref" flower dst_ip "$cidr" ip_proto udp "$out_p" "$hop_range" action pass 2>/dev/null || true
+    fi
+  done
+}
 mc_port_listening() {
   local p="$1"
   [ -z "$p" ] && return 1
@@ -402,8 +490,8 @@ mc_find_kern_iface() {
     return
   fi
   if [ -n "$rhost" ]; then
-    found=$(ip -o tunnel show 2>/dev/null | awk -v r="$rhost" '$0 ~ ("remote " r "([^0-9a-fA-F:]|$)") {sub(/:$/,"",$1); print $1; exit}')
-    [ -z "$found" ] && found=$(ip -o -d link show 2>/dev/null | awk -v r="$rhost" '($0 ~ /gre|ipip|vxlan/) && ($0 ~ ("remote " r "([^0-9a-fA-F:]|$)")) {sub(/:$/,"",$2); sub(/@.*/,"",$2); print $2; exit}')
+    found=$(ip -o tunnel show 2>/dev/null | awk -v r="$rhost" '$1 !~ /^sit_/ && ($0 ~ ("remote " r "([^0-9a-fA-F:]|$)")) {sub(/:$/,"",$1); print $1; exit}')
+    [ -z "$found" ] && found=$(ip -o -d link show 2>/dev/null | awk -v r="$rhost" '$2 !~ /^sit_/ && ($0 ~ /gre|ipip|vxlan/) && ($0 ~ ("remote " r "([^0-9a-fA-F:]|$)")) {sub(/:$/,"",$2); sub(/@.*/,"",$2); print $2; exit}')
   fi
   echo "${found:-$want}"
 }
@@ -495,7 +583,8 @@ mc_kern_peer_ip() {
     }'
 }
 mc_read_bytes() {
-  local mode="$1" key="$2" arg3="$3" arg4="$4" live="${5:-0}" rx=0 tx=0
+  local mode="$1" key="$2" arg3="$3" arg4="$4" live="${5:-0}" tc_pref="${6:-0}" nic_dev="${7:-}" single_srv="${8:-0}" rx=0 tx=0 src="none"
+  [ -z "$nic_dev" ] && nic_dev="$_MC_DEF_NIC"
   if [ "$mode" = "iface" ]; then
     local dev="$key"
     if [ ! -d "/sys/class/net/$dev" ]; then
@@ -504,92 +593,132 @@ mc_read_bytes() {
     if [ -n "$dev" ] && [ -r "/sys/class/net/$dev/statistics/rx_bytes" ]; then
       rx=$(cat "/sys/class/net/$dev/statistics/rx_bytes" 2>/dev/null || echo 0)
       tx=$(cat "/sys/class/net/$dev/statistics/tx_bytes" 2>/dev/null || echo 0)
+      src="nic:${dev}"
     elif [ -n "$dev" ] && [ -r /proc/net/dev ]; then
-      read -r rx tx < <(awk -v d="${dev}:" '$1==d {print $2+0, $10+0; found=1; exit} END{if(!found) print "0 0"}' /proc/net/dev 2>/dev/null)
+      read -r rx tx < <(awk -v d="${dev}:" '$1==d {printf "%.0f %.0f\n", $2+0, $10+0; found=1; exit} END{if(!found) print "0 0"}' /proc/net/dev 2>/dev/null)
+      src="nic:${dev}"
     fi
     if [ "${rx:-0}" -eq 0 ] 2>/dev/null && [ "${tx:-0}" -eq 0 ] 2>/dev/null && [ -n "$arg3" ]; then
-      read -r rx tx < <(iptables -w 2 -L FORWARD -vnx 2>/dev/null | awk -v tag="$arg3" -v d="$dev" '
+      local frx=0 ftx=0
+      read -r frx ftx < <(iptables -w 2 -L FORWARD -vnx 2>/dev/null | awk -v tag="$arg3" -v d="$dev" '
         index($0, tag) {
           if ($6 == d) r += $2+0
           else if ($7 == d) t += $2+0
         }
-        END { printf "%d %d\n", r+0, t+0 }')
-    fi
-  else
-    local tid_num="${key#mcontrol-tun-}"
-    tid_num="${tid_num%.service}"
-    if [[ "$tid_num" =~ ^[0-9]+$ ]] && [ -f "/etc/mcontrol/tunnels/mcontrol-tun-${tid_num}.mpulse.json" ] && command -v curl >/dev/null 2>&1; then
-      local _mp=$((17000 + (tid_num % 1000)))
-      if mc_port_listening "$_mp"; then
-        local _mraw
-        _mraw=$(curl -fsS --max-time 1.5 "http://127.0.0.1:${_mp}/stats" 2>/dev/null || true)
-        if [ -n "$_mraw" ]; then
-          local _mrx _mtx
-          _mrx=$(printf '%s' "$_mraw" | sed -nE 's/.*"bytes_in_total":([0-9]+).*/\1/p')
-          _mtx=$(printf '%s' "$_mraw" | sed -nE 's/.*"bytes_out_total":([0-9]+).*/\1/p')
-          if [[ "$_mrx" =~ ^[0-9]+$ ]] && [[ "$_mtx" =~ ^[0-9]+$ ]]; then
-            printf '%s %s\n' "$_mrx" "$_mtx"
-            return 0
-          fi
-        fi
+        END { printf "%.0f %.0f\n", r+0, t+0 }')
+      if [ "${frx:-0}" -gt 0 ] 2>/dev/null || [ "${ftx:-0}" -gt 0 ] 2>/dev/null; then
+        rx="$frx"; tx="$ftx"; src="fwd:${dev}"
       fi
     fi
-    if [[ "$tid_num" =~ ^[0-9]+$ ]] && [ -f "/etc/mcontrol/tunnels/mcontrol-tun-${tid_num}.yml" ] && command -v curl >/dev/null 2>&1; then
-      local _wp=$((19000 + (tid_num % 1000)))
-      if mc_port_listening "$_wp"; then
-        local _wraw
-        _wraw=$(curl -fsS --max-time 1.5 "http://127.0.0.1:${_wp}/stats" 2>/dev/null || true)
-        if [ -n "$_wraw" ]; then
-          local _wrx _wtx
-          _wrx=$(printf '%s' "$_wraw" | sed -nE 's/.*"bytes_in_total":([0-9]+).*/\1/p')
-          _wtx=$(printf '%s' "$_wraw" | sed -nE 's/.*"bytes_out_total":([0-9]+).*/\1/p')
-          if [[ "$_wrx" =~ ^[0-9]+$ ]] && [[ "$_wtx" =~ ^[0-9]+$ ]]; then
-            printf '%s %s\n' "$_wrx" "$_wtx"
-            return 0
-          fi
-        fi
-      fi
-    fi
-    local mrx=0 mtx=0
-    if [[ "$tid_num" =~ ^[0-9]+$ ]]; then
-      if [ "$live" = "1" ]; then
-        for _ipt in iptables ip6tables; do
-          command -v "$_ipt" >/dev/null 2>&1 || continue
-          local _r _t
-          _r=$("$_ipt" -w 2 -t mangle -L INPUT -vnx 2>/dev/null | awk -v tg="mc_tun_${tid_num}_rx" 'index($0,tg){s+=$2+0} END{print s+0}')
-          _t=$("$_ipt" -w 2 -t mangle -L OUTPUT -vnx 2>/dev/null | awk -v tg="mc_tun_${tid_num}_tx" 'index($0,tg){s+=$2+0} END{print s+0}')
-          mrx=$((mrx + ${_r:-0})); mtx=$((mtx + ${_t:-0}))
-        done
-      else
-        local _r4=0 _t4=0 _r6=0 _t6=0
-        [ -n "$_MC_IPT_IN" ] && _r4=$(printf '%s\n' "$_MC_IPT_IN" | awk -v tg="mc_tun_${tid_num}_rx" 'index($0,tg){s+=$2+0} END{print s+0}')
-        [ -n "$_MC_IPT_OUT" ] && _t4=$(printf '%s\n' "$_MC_IPT_OUT" | awk -v tg="mc_tun_${tid_num}_tx" 'index($0,tg){s+=$2+0} END{print s+0}')
-        [ -n "$_MC_IP6_IN" ] && _r6=$(printf '%s\n' "$_MC_IP6_IN" | awk -v tg="mc_tun_${tid_num}_rx" 'index($0,tg){s+=$2+0} END{print s+0}')
-        [ -n "$_MC_IP6_OUT" ] && _t6=$(printf '%s\n' "$_MC_IP6_OUT" | awk -v tg="mc_tun_${tid_num}_tx" 'index($0,tg){s+=$2+0} END{print s+0}')
-        mrx=$(( ${_r4:-0} + ${_r6:-0} )); mtx=$(( ${_t4:-0} + ${_t6:-0} ))
-      fi
-    fi
-    if [ "$mrx" -gt 0 ] || [ "$mtx" -gt 0 ]; then
-      rx="$mrx"; tx="$mtx"
+    printf '%s %s %s\n' "${rx:-0}" "${tx:-0}" "$src"
+    return 0
+  fi
+
+  # Priority 1: Server Physical NIC driver-level accounting via tc clsact (100% accurate for Paqet, Backhaul hop/game, WatTunnel bare-IP, Rathole UDP, MPulse, GOST!)
+  if [ "$_MC_HAS_TC" = "1" ] && [ -n "$nic_dev" ] && [ "${tc_pref:-0}" -gt 0 ] 2>/dev/null; then
+    local _tin="" _tout="" _trx="-1" _ttx="-1"
+    if [ "$live" = "1" ] || [ "$nic_dev" != "$_MC_DEF_NIC" ]; then
+      _tin=$(tc -s filter show dev "$nic_dev" ingress pref "$tc_pref" 2>/dev/null || true)
+      _tout=$(tc -s filter show dev "$nic_dev" egress pref "$tc_pref" 2>/dev/null || true)
     else
-      local v1 v2
-      v1=$(systemctl show "$key" -p IPIngressBytes --value 2>/dev/null || true)
-      v2=$(systemctl show "$key" -p IPEgressBytes --value 2>/dev/null || true)
-      if [[ "$v1" =~ ^[0-9]+$ ]] && [[ "$v2" =~ ^[0-9]+$ ]] && [ "${#v1}" -lt 19 ] && [ "${#v2}" -lt 19 ] && ( [ "$v1" -gt 0 ] || [ "$v2" -gt 0 ] ); then
-        rx="$v1"; tx="$v2"
-      elif [ -n "$arg3" ] && [ "$arg3" -gt 0 ] 2>/dev/null; then
-      read -r rx tx < <(ss -tiH "( sport = :$arg3 or dport = :$arg3 )" 2>/dev/null | awk '
-        {
-          for(i=1;i<=NF;i++){
-            if($i ~ /^bytes_received:/){ split($i,a,":"); r+=a[2]+0 }
-            else if($i ~ /^bytes_sent:/){ split($i,a,":"); t+=a[2]+0 }
-          }
-        }
-        END{ printf "%d %d\n", r+0, t+0 }')
+      _tin="$_MC_TC_IN"
+      _tout="$_MC_TC_OUT"
+    fi
+    _trx=$(mc_tc_sum_pref "$_tin" "$tc_pref")
+    _ttx=$(mc_tc_sum_pref "$_tout" "$tc_pref")
+    if [ "$_trx" != "-1" ] && [ "$_ttx" != "-1" ]; then
+      printf '%s %s nic:%s\n' "${_trx:-0}" "${_ttx:-0}" "$nic_dev"
+      return 0
+    fi
+  fi
+
+  # Priority 2: Direct Physical NIC stats when tc/cls_flower is unavailable on a single-tunnel server
+  if [ "$single_srv" = "1" ] && [ -n "$nic_dev" ] && [ -r "/sys/class/net/$nic_dev/statistics/rx_bytes" ]; then
+    rx=$(cat "/sys/class/net/$nic_dev/statistics/rx_bytes" 2>/dev/null || echo 0)
+    tx=$(cat "/sys/class/net/$nic_dev/statistics/tx_bytes" 2>/dev/null || echo 0)
+    printf '%s %s nic-raw:%s\n' "${rx:-0}" "${tx:-0}" "$nic_dev"
+    return 0
+  fi
+
+  local tid_num="${key#mcontrol-tun-}"
+  tid_num="${tid_num%.service}"
+
+  # Priority 3: iptables/ip6tables mangle counters (now preserved with -c across all restores)
+  local mrx=0 mtx=0
+  if [[ "$tid_num" =~ ^[0-9]+$ ]]; then
+    if [ "$live" = "1" ]; then
+      for _ipt in iptables ip6tables; do
+        command -v "$_ipt" >/dev/null 2>&1 || continue
+        local _r _t
+        _r=$("$_ipt" -w 2 -t mangle -L INPUT -vnx 2>/dev/null | awk -v tg="mc_tun_${tid_num}_rx" 'index($0,tg){s+=$2+0} END{printf "%.0f\n", s+0}')
+        _t=$("$_ipt" -w 2 -t mangle -L OUTPUT -vnx 2>/dev/null | awk -v tg="mc_tun_${tid_num}_tx" 'index($0,tg){s+=$2+0} END{printf "%.0f\n", s+0}')
+        mrx=$(awk -v a="$mrx" -v b="${_r:-0}" 'BEGIN{printf "%.0f", a+b}')
+        mtx=$(awk -v a="$mtx" -v b="${_t:-0}" 'BEGIN{printf "%.0f", a+b}')
+      done
+    else
+      local _r4=0 _t4=0 _r6=0 _t6=0
+      [ -n "$_MC_IPT_IN" ] && _r4=$(printf '%s\n' "$_MC_IPT_IN" | awk -v tg="mc_tun_${tid_num}_rx" 'index($0,tg){s+=$2+0} END{printf "%.0f\n", s+0}')
+      [ -n "$_MC_IPT_OUT" ] && _t4=$(printf '%s\n' "$_MC_IPT_OUT" | awk -v tg="mc_tun_${tid_num}_tx" 'index($0,tg){s+=$2+0} END{printf "%.0f\n", s+0}')
+      [ -n "$_MC_IP6_IN" ] && _r6=$(printf '%s\n' "$_MC_IP6_IN" | awk -v tg="mc_tun_${tid_num}_rx" 'index($0,tg){s+=$2+0} END{printf "%.0f\n", s+0}')
+      [ -n "$_MC_IP6_OUT" ] && _t6=$(printf '%s\n' "$_MC_IP6_OUT" | awk -v tg="mc_tun_${tid_num}_tx" 'index($0,tg){s+=$2+0} END{printf "%.0f\n", s+0}')
+      mrx=$(awk -v a="${_r4:-0}" -v b="${_r6:-0}" 'BEGIN{printf "%.0f", a+b}')
+      mtx=$(awk -v a="${_t4:-0}" -v b="${_t6:-0}" 'BEGIN{printf "%.0f", a+b}')
+    fi
+  fi
+  if [ "$mrx" != "0" ] || [ "$mtx" != "0" ]; then
+    printf '%s %s mangle\n' "$mrx" "$mtx"
+    return 0
+  fi
+
+  # Priority 4: systemd cgroup IPAccounting (now enabled on all tunnel services)
+  local v1 v2
+  v1=$(systemctl show "$key" -p IPIngressBytes --value 2>/dev/null || true)
+  v2=$(systemctl show "$key" -p IPEgressBytes --value 2>/dev/null || true)
+  if [[ "$v1" =~ ^[0-9]+$ ]] && [[ "$v2" =~ ^[0-9]+$ ]] && [ "${#v1}" -lt 19 ] && [ "${#v2}" -lt 19 ] && ( [ "$v1" != "0" ] || [ "$v2" != "0" ] ); then
+    printf '%s %s cgroup\n' "$v1" "$v2"
+    return 0
+  fi
+
+  # Priority 5: MPulse / WatTunnel native /stats telemetry (only if non-zero)
+  if [[ "$tid_num" =~ ^[0-9]+$ ]] && command -v curl >/dev/null 2>&1; then
+    local _sp=0
+    if [ -f "/etc/mcontrol/tunnels/mcontrol-tun-${tid_num}.mpulse.json" ]; then
+      _sp=$((17000 + (tid_num % 1000)))
+    elif [ -f "/etc/mcontrol/tunnels/mcontrol-tun-${tid_num}.yml" ]; then
+      _sp=$((19000 + (tid_num % 1000)))
+    fi
+    if [ "$_sp" -gt 0 ] && mc_port_listening "$_sp"; then
+      local _sraw _srx _stx
+      _sraw=$(curl -fsS --max-time 1.5 "http://127.0.0.1:${_sp}/stats" 2>/dev/null || true)
+      if [ -n "$_sraw" ]; then
+        _srx=$(printf '%s' "$_sraw" | sed -nE 's/.*"bytes_in_total"[[:space:]]*:[[:space:]]*([0-9]+).*/\1/p')
+        _stx=$(printf '%s' "$_sraw" | sed -nE 's/.*"bytes_out_total"[[:space:]]*:[[:space:]]*([0-9]+).*/\1/p')
+        if [[ "$_srx" =~ ^[0-9]+$ ]] && [[ "$_stx" =~ ^[0-9]+$ ]] && ( [ "$_srx" != "0" ] || [ "$_stx" != "0" ] ); then
+          printf '%s %s stats\n' "$_srx" "$_stx"
+          return 0
+        fi
       fi
     fi
   fi
-  printf '%s %s\n' "${rx:-0}" "${tx:-0}"
+
+  # Priority 6: ss socket fallback (supports both bytes_sent and bytes_acked on older kernels)
+  if [ -n "$arg3" ] && [ "$arg3" -gt 0 ] 2>/dev/null; then
+    read -r rx tx < <(ss -tiH "( sport = :$arg3 or dport = :$arg3 )" 2>/dev/null | awk '
+      {
+        bs=0; ba=0
+        for(i=1;i<=NF;i++){
+          if($i ~ /^bytes_received:/){ split($i,a,":"); r+=a[2]+0 }
+          else if($i ~ /^bytes_sent:/){ split($i,a,":"); bs=a[2]+0 }
+          else if($i ~ /^bytes_acked:/){ split($i,a,":"); ba=a[2]+0 }
+        }
+        t += (bs > 0 ? bs : ba)
+      }
+      END{ printf "%.0f %.0f\n", r+0, t+0 }')
+    if [ "${rx:-0}" != "0" ] || [ "${tx:-0}" != "0" ]; then
+      src="ss"
+    fi
+  fi
+  printf '%s %s %s\n' "${rx:-0}" "${tx:-0}" "$src"
 }
 mc_read_uptime() {
   local unit="$1" mode="$2" dev="$3" rhost="$4" sec=-1
@@ -869,17 +998,63 @@ mc_check_conn() {
   fi`, port, pCheck, sshclient.ShQuote(unitName))
 	}
 
+	forceLive := r.URL.Query().Get("force") == "1" || onlyID > 0
 	for iranID, group := range byIran {
+		// Per-Iran-server singleflight guard prevents UI ?server_id=X and background checker from colliding (<0.4s -> 0 B/s flicker)
+		if !forceLive {
+			h.tunLiveSrvMu.Lock()
+			if h.tunLiveSrvBusy == nil {
+				h.tunLiveSrvBusy = map[int64]bool{}
+			}
+			busy := h.tunLiveSrvBusy[iranID]
+			if !busy {
+				h.tunLiveSrvBusy[iranID] = true
+			}
+			h.tunLiveSrvMu.Unlock()
+			if busy {
+				h.tunLiveCacheMu.RLock()
+				for _, t := range group {
+					if val, ok := h.tunLiveCache[t.ID]; ok {
+						mu.Lock()
+						results[strconv.FormatInt(t.ID, 10)] = val
+						mu.Unlock()
+					}
+				}
+				h.tunLiveCacheMu.RUnlock()
+				continue
+			}
+		}
 		iranSrv, err := h.store.GetServerWithSecret(iranID)
 		if err != nil || iranSrv == nil {
+			if !forceLive {
+				h.tunLiveSrvMu.Lock()
+				delete(h.tunLiveSrvBusy, iranID)
+				h.tunLiveSrvMu.Unlock()
+			}
 			continue
 		}
-		var sb strings.Builder
-		sb.WriteString(readBytesFn)
-		for _, t := range group {
-			isKernel := t.Engine == "gre" || t.Engine == "ip6gre" || t.Engine == "ipip" || t.Engine == "vxlan"
-			forSrv := srvHost[t.ForeignServerID]
+
+		// Pre-resolve remote peer IPs across all tunnels on this Iran server so we know whether
+		// each tunnel is the sole peer to that Foreign IP (enabling protocol/port-agnostic NIC accounting!)
+		type tunPeerMeta struct {
+			remoteV4       string
+			remoteV6       string
+			remotePub      string
+			isKernel       bool
+			isMPulseKernel bool
+			baseTr         string
+			ipMode         string
+			tcPref         int
+			tcScope        string
+			tcProto        string
+			tcIsSrv        string
+			tcHopRange     string
+		}
+		peerCnt := map[string]int{}
+		metas := make([]tunPeerMeta, len(group))
+		for i, t := range group {
 			baseTr, ipMode := splitTransportIPMode(t.Transport)
+			forSrv := srvHost[t.ForeignServerID]
 			remoteV4 := strings.TrimSpace(t.ForeignHost)
 			remoteV6 := ""
 			if forSrv.ID > 0 {
@@ -896,6 +1071,95 @@ mc_check_conn() {
 			if (ipMode == "v6" || ipMode == "6to6" || t.Engine == "ip6gre") && remoteV6 != "" {
 				remotePub = remoteV6
 			}
+			isKernel := t.Engine == "gre" || t.Engine == "ip6gre" || t.Engine == "ipip" || t.Engine == "vxlan"
+			isMPK := t.Engine == "mpulse" && normalizeMPulseTransport(baseTr).Kernel
+			if !isKernel && !isMPK && remotePub != "" {
+				peerCnt[strings.ToLower(remotePub)]++
+			}
+			var exOpts backhaulExtraOpts
+			if strings.TrimSpace(t.ExtraJSON) != "" {
+				_ = json.Unmarshal([]byte(t.ExtraJSON), &exOpts)
+			}
+			tcProto := "tcp"
+			tcIsSrv := "1"
+			tcHop := strings.TrimSpace(exOpts.PortHopRange)
+			trLow := strings.ToLower(baseTr)
+			switch strings.ToLower(t.Engine) {
+			case "gost":
+				tcIsSrv = "0"
+				if trLow == "quic" {
+					tcProto = "udp"
+				}
+			case "paqet":
+				tcIsSrv = "0"
+				tcProto = "tcp"
+			case "mpulse":
+				mpS := normalizeMPulseTransport(baseTr)
+				if mpS.Direct {
+					tcIsSrv = "0"
+				}
+				tcProto = "both"
+			case "wattun":
+				wtC, wtRev, _, _ := normalizeWattunTransport(baseTr)
+				if exOpts.WatReverse {
+					wtRev = true
+				}
+				if !wtRev {
+					tcIsSrv = "0"
+				}
+				if strings.Contains(wtC, "+") {
+					tcProto = "both"
+				} else if wattunIsUDPBased(wtC) {
+					tcProto = "udp"
+				}
+			case "rathole":
+				tcProto = "both"
+			default: // backhaul & others
+				if trLow == "failover" || exOpts.GameMode {
+					tcProto = "both"
+				} else if trLow == "udp" || trLow == "kcp" || trLow == "kcpmux" || trLow == "quic" || trLow == "quicmux" {
+					tcProto = "udp"
+				}
+			}
+			metas[i] = tunPeerMeta{
+				remoteV4: remoteV4, remoteV6: remoteV6, remotePub: remotePub,
+				isKernel: isKernel, isMPulseKernel: isMPK, baseTr: baseTr, ipMode: ipMode,
+				tcPref: 20000 + int(t.ID%40000), tcProto: tcProto, tcIsSrv: tcIsSrv, tcHopRange: tcHop,
+			}
+		}
+
+		var sb strings.Builder
+		sb.WriteString(readBytesFn)
+		sb.WriteString("_MC_DEF_NIC=$(mc_find_phys_nic \"\")\n")
+		// Ensure per-tunnel physical NIC tc filters serially BEFORE launching parallel subshells
+		for i, t := range group {
+			m := &metas[i]
+			if m.isKernel || m.isMPulseKernel || m.remotePub == "" {
+				continue
+			}
+			if peerCnt[strings.ToLower(m.remotePub)] <= 1 {
+				m.tcScope = "ip"
+			} else {
+				m.tcScope = "port"
+			}
+			fmt.Fprintf(&sb, "_MC_NIC_%d=$(mc_find_phys_nic %s); mc_tc_ensure \"$_MC_NIC_%d\" %d %s %s %s %d %s %s\n",
+				t.ID, sshclient.ShQuote(m.remotePub), t.ID, m.tcPref, sshclient.ShQuote(m.remotePub),
+				sshclient.ShQuote(m.tcScope), sshclient.ShQuote(m.tcProto), t.TunnelPort,
+				sshclient.ShQuote(m.tcIsSrv), sshclient.ShQuote(m.tcHopRange))
+		}
+		sb.WriteString("_MC_TC_IN=\"\"; _MC_TC_OUT=\"\"\nif [ \"$_MC_HAS_TC\" = \"1\" ] && [ -n \"$_MC_DEF_NIC\" ]; then\n  _MC_TC_IN=$(tc -s filter show dev \"$_MC_DEF_NIC\" ingress 2>/dev/null || true)\n  _MC_TC_OUT=$(tc -s filter show dev \"$_MC_DEF_NIC\" egress 2>/dev/null || true)\nfi\n")
+
+		singleSrvFlag := "0"
+		if len(group) == 1 {
+			singleSrvFlag = "1"
+		}
+
+		for i, t := range group {
+			m := metas[i]
+			isKernel := m.isKernel
+			isMPK := m.isMPulseKernel
+			baseTr, ipMode := m.baseTr, m.ipMode
+			remoteV4, remoteV6, remotePub := m.remoteV4, m.remoteV6, m.remotePub
 			target := remotePub
 			iface := ""
 			v6Inner := ""
@@ -906,6 +1170,8 @@ mc_check_conn() {
 					sub = fmt.Sprintf("10.10.%d", (t.ID%240)+10)
 				}
 				target = sub + ".2"
+			} else if isMPK {
+				iface = mpulseIfaceName(t.Token, t.ID, baseTr)
 			}
 			if target == "" && remoteV4 == "" && remoteV6 == "" {
 				continue
@@ -916,11 +1182,13 @@ mc_check_conn() {
 			bKey := unit
 			bArg3 := strconv.Itoa(t.TunnelPort)
 			bArg4 := remotePub
-			if isKernel {
+			tcPrefArg := m.tcPref
+			if isKernel || isMPK {
 				bMode = "iface"
 				bKey = iface
 				bArg3 = tag
 				bArg4 = remotePub
+				tcPrefArg = 0
 			}
 			needBurst := "0"
 			if !hasBaseline[t.ID] {
@@ -953,7 +1221,7 @@ mc_check_conn() {
     fi
   fi`, sshclient.ShQuote(iface), sshclient.ShQuote(remotePub), sshclient.ShQuote(target))
 				} else {
-					// GRE / IP6GRE / VXLAN: fast single-shot inner ping (max ~1.15s if dead)
+					// GRE / IP6GRE / IPIP: fast single-shot inner ping (max ~1.15s if dead)
 					probeBlock = fmt.Sprintf(`EST_CNT=0; MS=""
   DEV=$(mc_find_kern_iface %[1]s %[2]s)
   if [ -n "$DEV" ] && [ -d "/sys/class/net/$DEV" ]; then
@@ -1075,33 +1343,52 @@ except Exception:
 				vxlanOuterFb = fmt.Sprintf(`if [ -z "$MS" ] && [ "${DRX:-0}" -gt 0 ] 2>/dev/null; then MS=$(mc_ping_avg %s "" %s 1); fi`, fbFlag, sshclient.ShQuote(fbTarget))
 			}
 
+			nicVarExpr := fmt.Sprintf("${_MC_NIC_%d:-$_MC_DEF_NIC}", t.ID)
 			fmt.Fprintf(&sb, `(
   ST=$(systemctl is-active %s 2>/dev/null || echo inactive)
   RH_ALIVE=0; RH_MISS=0; RH_CW=0; BH_CONN=""; BH_RTT=""
-  read -r RX1 TX1 < <(mc_read_bytes %s %s %s %s)
   %s
+  _NIC=%q
+  read -r RX1 TX1 TSRC < <(mc_read_bytes %s %s %s %s 0 %d "$_NIC" %s)
+  NOW_MS=$(awk '{printf "%%.0f", $1*1000}' /proc/uptime 2>/dev/null || echo 0)
   DRX=-1; DTX=-1
   if [ "%s" = "1" ]; then
+    read -r RX1 TX1 TSRC < <(mc_read_bytes %s %s %s %s 1 %d "$_NIC" %s)
+    T1_MS=$(awk '{printf "%%.0f", $1*1000}' /proc/uptime 2>/dev/null || echo 0)
     sleep 0.25
-    read -r RX2 TX2 < <(mc_read_bytes %s %s %s %s 1)
-    if [ "${RX2:-0}" -ge "${RX1:-0}" ] 2>/dev/null; then DRX=$(( (RX2 - RX1) * 4 )); else DRX=0; fi
-    if [ "${TX2:-0}" -ge "${TX1:-0}" ] 2>/dev/null; then DTX=$(( (TX2 - TX1) * 4 )); else DTX=0; fi
-    RX1="$RX2"; TX1="$TX2"
+    read -r RX2 TX2 TSRC2 < <(mc_read_bytes %s %s %s %s 1 %d "$_NIC" %s)
+    T2_MS=$(awk '{printf "%%.0f", $1*1000}' /proc/uptime 2>/dev/null || echo 0)
+    DT_MS=$((T2_MS - T1_MS))
+    [ "$DT_MS" -lt 200 ] 2>/dev/null && DT_MS=250
+    DRX=$(awk -v a="${RX1:-0}" -v b="${RX2:-0}" -v dt="$DT_MS" 'BEGIN{d=b-a; if(d<0)d=0; printf "%%.0f", d*1000/dt}')
+    DTX=$(awk -v a="${TX1:-0}" -v b="${TX2:-0}" -v dt="$DT_MS" 'BEGIN{d=b-a; if(d<0)d=0; printf "%%.0f", d*1000/dt}')
+    RX1="$RX2"; TX1="$TX2"; TSRC="$TSRC2"; NOW_MS="$T2_MS"
   fi
   %s
   UPSEC=$(mc_read_uptime %s %s %s %s)
   CONN_INFO=$(mc_check_conn "$ST" %s %s %s %s %s %s "${MS:-N/A}" "${DRX:-0}" "${DTX:-0}" "${EST_CNT:-0}" "${RH_ALIVE:-0}" "%d" "${RH_MISS:-0}" "${RH_CW:-0}" "${BH_CONN:-}")
-  echo "TUN|%d|${MS:-N/A}|$ST|${RX1:-0}|${TX1:-0}|${DRX}|${DTX}|${UPSEC:--1}|${CONN_INFO}"
+  echo "TUN|%d|${MS:-N/A}|$ST|${RX1:-0}|${TX1:-0}|${DRX}|${DTX}|${UPSEC:--1}|${CONN_INFO}|${TSRC:-none}|${NOW_MS:-0}"
 ) &
-`, unit, bMode, sshclient.ShQuote(bKey), sshclient.ShQuote(bArg3), sshclient.ShQuote(bArg4), probeBlock, needBurst, bMode, sshclient.ShQuote(bKey), sshclient.ShQuote(bArg3), sshclient.ShQuote(bArg4), vxlanOuterFb, sshclient.ShQuote(unit), bMode, sshclient.ShQuote(bKey), sshclient.ShQuote(bArg4), sshclient.ShQuote(strings.ToLower(t.Engine)), sshclient.ShQuote(t.Transport), sshclient.ShQuote(iface), sshclient.ShQuote(strconv.Itoa(t.TunnelPort)), sshclient.ShQuote(target), sshclient.ShQuote(remotePub), rhExpected, t.ID)
+`, unit, probeBlock, nicVarExpr, bMode, sshclient.ShQuote(bKey), sshclient.ShQuote(bArg3), sshclient.ShQuote(bArg4), tcPrefArg, singleSrvFlag, needBurst, bMode, sshclient.ShQuote(bKey), sshclient.ShQuote(bArg3), sshclient.ShQuote(bArg4), tcPrefArg, singleSrvFlag, bMode, sshclient.ShQuote(bKey), sshclient.ShQuote(bArg3), sshclient.ShQuote(bArg4), tcPrefArg, singleSrvFlag, vxlanOuterFb, sshclient.ShQuote(unit), bMode, sshclient.ShQuote(bKey), sshclient.ShQuote(bArg4), sshclient.ShQuote(strings.ToLower(t.Engine)), sshclient.ShQuote(t.Transport), sshclient.ShQuote(iface), sshclient.ShQuote(strconv.Itoa(t.TunnelPort)), sshclient.ShQuote(target), sshclient.ShQuote(remotePub), rhExpected, t.ID)
 		}
 		sb.WriteString("wait\n")
 		cmd := sb.String()
 
 		wg.Add(1)
-		go func(srv *db.Server, script string, grp []db.Tunnel) {
+		go func(srv *db.Server, script string, grp []db.Tunnel, releaseSrv int64) {
 			defer wg.Done()
-			res := h.runOnServer(srv, script, 18*time.Second)
+			if releaseSrv > 0 {
+				defer func() {
+					h.tunLiveSrvMu.Lock()
+					delete(h.tunLiveSrvBusy, releaseSrv)
+					h.tunLiveSrvMu.Unlock()
+				}()
+			}
+			probeTmo := 18 * time.Second
+			if srv.Status != "online" {
+				probeTmo = 6 * time.Second
+			}
+			res := h.runOnServer(srv, script, probeTmo)
 			sampleNow := time.Now()
 			seenIDs := map[int64]bool{}
 			for _, ln := range strings.Split(res.Output, "\n") {
@@ -1128,6 +1415,14 @@ except Exception:
 						upSec = v
 					}
 				}
+				tSrc := ""
+				if len(parts) >= 13 {
+					tSrc = strings.TrimSpace(parts[12])
+				}
+				var remoteMs int64
+				if len(parts) >= 14 {
+					remoteMs, _ = strconv.ParseInt(strings.TrimSpace(parts[13]), 10, 64)
+				}
 				upLbl := "—"
 				if st != "active" && upSec < 0 {
 					upLbl = "DOWN"
@@ -1149,9 +1444,16 @@ except Exception:
 				var rxBps, txBps float64
 				h.tunTrafficMu.Lock()
 				prev, okPrev := h.tunTrafficCache[tidInt]
-				if okPrev {
+				sameSrc := !okPrev || prev.source == "" || tSrc == "" || prev.source == tSrc
+				if okPrev && sameSrc {
 					dt := sampleNow.Sub(prev.at).Seconds()
-					if dt >= 0.4 && dt <= 60 {
+					if remoteMs > prev.remoteMs && prev.remoteMs > 0 {
+						rdt := float64(remoteMs-prev.remoteMs) / 1000.0
+						if rdt >= 0.4 && rdt <= 120 {
+							dt = rdt
+						}
+					}
+					if dt >= 0.4 && dt <= 120 {
 						if rxCur >= prev.rx {
 							rxBps = float64(rxCur-prev.rx) / dt
 						}
@@ -1160,23 +1462,56 @@ except Exception:
 						}
 					}
 				}
-				if (!okPrev || (rxBps == 0 && txBps == 0)) && burstRx >= 0 && burstTx >= 0 {
+				if (!okPrev || !sameSrc || (rxBps == 0 && txBps == 0)) && burstRx >= 0 && burstTx >= 0 {
 					rxBps = burstRx
 					txBps = burstTx
 				}
-				h.tunTrafficCache[tidInt] = tunTrafficSample{rx: rxCur, tx: txCur, at: sampleNow}
-				h.tunTrafficMu.Unlock()
+				h.tunTrafficCache[tidInt] = tunTrafficSample{rx: rxCur, tx: txCur, at: sampleNow, remoteMs: remoteMs, source: tSrc}
 
+				// Persistent monotonic accumulator (survives service restarts, reboots, and never hits reset cliff-drop!)
+				prevTT, hasTT := savedTraffic[tidInt]
 				var effRx, effTx uint64
-				if bRx := baseRxMap[tidInt]; rxCur >= bRx {
-					effRx = rxCur - bRx
+				if !hasTT {
+					if strings.HasPrefix(tSrc, "nic-raw:") {
+						effRx, effTx = 0, 0
+					} else {
+						effRx, effTx = rxCur, txCur
+						if bRx := baseRxMap[tidInt]; bRx > 0 && rxCur >= bRx {
+							effRx = rxCur - bRx
+						}
+						if bTx := baseTxMap[tidInt]; bTx > 0 && txCur >= bTx {
+							effTx = txCur - bTx
+						}
+					}
+				} else if prevTT.Source != "" && tSrc != "" && prevTT.Source != tSrc {
+					// Accounting source upgraded (e.g. mangle -> nic:eth0): preserve accumulated total, re-anchor raw baseline
+					effRx, effTx = prevTT.AccRx, prevTT.AccTx
 				} else {
-					effRx = rxCur
+					if rxCur >= prevTT.LastRawRx {
+						effRx = prevTT.AccRx + (rxCur - prevTT.LastRawRx)
+					} else {
+						effRx = prevTT.AccRx + rxCur
+					}
+					if txCur >= prevTT.LastRawTx {
+						effTx = prevTT.AccTx + (txCur - prevTT.LastRawTx)
+					} else {
+						effTx = prevTT.AccTx + txCur
+					}
 				}
-				if bTx := baseTxMap[tidInt]; txCur >= bTx {
-					effTx = txCur - bTx
-				} else {
-					effTx = txCur
+				newTT := db.TunnelTraffic{
+					TunnelID:  tidInt,
+					AccRx:     effRx,
+					AccTx:     effTx,
+					LastRawRx: rxCur,
+					LastRawTx: txCur,
+					Source:    tSrc,
+					UpdatedAt: sampleNow.Unix(),
+				}
+				needPersist := !hasTT || effRx != prevTT.AccRx || effTx != prevTT.AccTx || prevTT.Source != tSrc || (sampleNow.Unix()-prevTT.UpdatedAt) >= 60
+				savedTraffic[tidInt] = newTT
+				h.tunTrafficMu.Unlock()
+				if needPersist && tSrc != "" && tSrc != "none" {
+					_ = h.store.UpsertTunnelTraffic(newTT)
 				}
 
 				connOK := false
@@ -1229,16 +1564,76 @@ except Exception:
 					RxTotal:       fmtTunBytes(effRx),
 					TxTotal:       fmtTunBytes(effTx),
 					TotalTraffic:  fmtTunBytes(effRx + effTx),
+					TrafficSource: tSrc,
 					Uptime:        upLbl,
 					UptimeSec:     upSec,
 				}
 				mu.Unlock()
 			}
-			// If the Panel could not reach the Iran server itself (SSH/Agent error), do NOT
-			// fabricate false DISCONNECTED alerts for every tunnel hosted on that server.
+			// If the Iran server is unreachable/offline, do NOT leave stale CONNECTED green state forever!
 			if res.Err != nil {
+				h.iranUnreachMu.Lock()
+				if h.iranUnreach == nil {
+					h.iranUnreach = map[int64]int{}
+				}
+				h.iranUnreach[srv.ID]++
+				unCnt := h.iranUnreach[srv.ID]
+				h.iranUnreachMu.Unlock()
+
+				if srv.Status != "online" || forceLive || unCnt >= 2 {
+					detail := "Iran server offline"
+					if srv.Status == "online" {
+						detail = "Iran server unreachable"
+					}
+					h.tunLiveCacheMu.RLock()
+					prevCopy := map[int64]tunnelLivePing{}
+					for _, t := range grp {
+						if pv, ok := h.tunLiveCache[t.ID]; ok {
+							prevCopy[t.ID] = pv
+						}
+					}
+					h.tunLiveCacheMu.RUnlock()
+					for _, t := range grp {
+						pv := prevCopy[t.ID]
+						mu.Lock()
+						results[strconv.FormatInt(t.ID, 10)] = tunnelLivePing{
+							PingMs:        "N/A",
+							ServiceActive: false,
+							Connected:     false,
+							ConnState:     "disconnected",
+							ConnCount:     0,
+							ConnDetail:    detail,
+							RxRate:        "0 B/s",
+							TxRate:        "0 B/s",
+							RxTotal:       pv.RxTotal,
+							TxTotal:       pv.TxTotal,
+							TotalTraffic:  pv.TotalTraffic,
+							TrafficSource: pv.TrafficSource,
+							Uptime:        "DOWN",
+							UptimeSec:     -1,
+						}
+						mu.Unlock()
+					}
+				} else {
+					// Strike 1 on an online Iran server: schedule immediate fast confirmation of both server & tunnels!
+					go func(sid int64) {
+						select {
+						case <-h.stopCh:
+							return
+						case <-time.After(2500 * time.Millisecond):
+						}
+						if !h.isStopped() {
+							_, _ = h.probeServerBg(sid)
+						}
+					}(srv.ID)
+				}
 				return
 			}
+			h.iranUnreachMu.Lock()
+			if h.iranUnreach != nil {
+				delete(h.iranUnreach, srv.ID)
+			}
+			h.iranUnreachMu.Unlock()
 			// Mark only individual tunnels whose subshell timed out / omitted output while server answered.
 			for _, t := range grp {
 				if seenIDs[t.ID] {
@@ -1259,7 +1654,12 @@ except Exception:
 				}
 				mu.Unlock()
 			}
-		}(iranSrv, cmd, group)
+		}(iranSrv, cmd, group, func() int64 {
+			if forceLive {
+				return 0
+			}
+			return iranID
+		}())
 	}
 	wg.Wait()
 
@@ -1289,20 +1689,34 @@ except Exception:
 				if h.tunOKStreak != nil {
 					h.tunOKStreak[tidInt] = 0
 				}
-				// Anti-flap hysteresis + 15s debounce so concurrent UI polls never double-count a blip
+				// Separate fast UI/live detection (2-strike with instant 2.5s confirmation) from Telegram alert threshold!
 				prev, hasPrev := h.tunLiveCache[tidInt]
 				prevAt := h.tunLiveCacheAt[tidInt]
-				explicitStop := strings.Contains(strings.ToLower(val.ConnDetail), "service stopped")
+				detLow := strings.ToLower(val.ConnDetail)
+				immediateDown := forceLive ||
+					strings.Contains(detLow, "service stopped") ||
+					strings.Contains(detLow, "offline") ||
+					strings.Contains(detLow, "unreachable")
 				lastInc, hasLast := h.tunFailLastAt[tidInt]
-				if !hasLast || cacheNow.Sub(lastInc) >= 15*time.Second || h.tunFailStreak[tidInt] == 0 {
+				if !hasLast || cacheNow.Sub(lastInc) >= 2*time.Second || h.tunFailStreak[tidInt] == 0 {
 					h.tunFailStreak[tidInt]++
 					h.tunFailLastAt[tidInt] = cacheNow
 				}
-				if !explicitStop && hasPrev && prev.Connected && cacheNow.Sub(prevAt) < 75*time.Second && h.tunFailStreak[tidInt] < failLimit {
+				if !immediateDown && hasPrev && prev.Connected && cacheNow.Sub(prevAt) < 15*time.Second && h.tunFailStreak[tidInt] < 2 {
 					kept := prev
 					kept.ConnDetail = strings.TrimSuffix(prev.ConnDetail, " (verifying)") + " (verifying)"
 					results[tidStr] = kept
 					h.tunLiveCache[tidInt] = kept
+					go func(tid int64) {
+						select {
+						case <-h.stopCh:
+							return
+						case <-time.After(2500 * time.Millisecond):
+						}
+						if !h.isStopped() {
+							_, _ = h.probeTunnelLive(tid)
+						}
+					}(tidInt)
 				} else {
 					h.tunLiveCache[tidInt] = val
 					h.tunLiveCacheAt[tidInt] = cacheNow
@@ -1337,6 +1751,7 @@ except Exception:
 			}
 		}
 		h.tunLiveCacheMu.Unlock()
+		h.broadcastLive("tunnels")
 		// Alert-Only Mode (v1.0.8.4): NEVER auto-restart tunnels; notify via Telegram & Panel only!
 		if len(alertUpCands) > 0 || len(alertDownCands) > 0 {
 			go func() {
@@ -1760,10 +2175,10 @@ ip -6 tunnel del %s 2>/dev/null || true
     for ipt in iptables ip6tables; do
       command -v "$ipt" >/dev/null 2>&1 || continue
       if "$ipt"-save -t "$tbl" 2>/dev/null | grep -qE "(%s|%s)([^0-9]|$)"; then
-        "$ipt"-save -t "$tbl" 2>/dev/null | grep -vE "(%s|%s)([^0-9]|$)" | "$ipt"-restore -w 2 -T "$tbl" 2>/dev/null || "$ipt"-save -t "$tbl" 2>/dev/null | grep -vE "(%s|%s)([^0-9]|$)" | "$ipt"-restore -w 2 2>/dev/null || true
+        "$ipt"-save -c -t "$tbl" 2>/dev/null | grep -vE "(%s|%s)([^0-9]|$)" | "$ipt"-restore -c -w 2 -T "$tbl" 2>/dev/null || "$ipt"-save -c -t "$tbl" 2>/dev/null | grep -vE "(%s|%s)([^0-9]|$)" | "$ipt"-restore -c -w 2 2>/dev/null || true
       fi
       if [ -n "%s" ] && "$ipt"-save -t "$tbl" 2>/dev/null | grep -q "mpulse_%s"; then
-        "$ipt"-save -t "$tbl" 2>/dev/null | grep -v "mpulse_%s" | "$ipt"-restore -w 2 -T "$tbl" 2>/dev/null || "$ipt"-save -t "$tbl" 2>/dev/null | grep -v "mpulse_%s" | "$ipt"-restore -w 2 2>/dev/null || true
+        "$ipt"-save -c -t "$tbl" 2>/dev/null | grep -v "mpulse_%s" | "$ipt"-restore -c -w 2 -T "$tbl" 2>/dev/null || "$ipt"-save -c -t "$tbl" 2>/dev/null | grep -v "mpulse_%s" | "$ipt"-restore -c -w 2 2>/dev/null || true
       fi
     done
   done
@@ -2245,64 +2660,43 @@ func (h *Handler) handleTunnelTrafficReset(w http.ResponseWriter, r *http.Reques
 	}
 	h.tunTrafficMu.Lock()
 	smp, has := h.tunTrafficCache[id]
+	if has && time.Since(smp.at) > 45*time.Second {
+		has = false
+	}
 	h.tunTrafficMu.Unlock()
+	if !has {
+		if tt, okTT := h.store.GetTunnelTraffic(id); okTT && tt.UpdatedAt > 0 {
+			smp = tunTrafficSample{rx: tt.LastRawRx, tx: tt.LastRawTx, at: time.Unix(tt.UpdatedAt, 0), source: tt.Source}
+			has = true
+		}
+	}
 
 	if !has && tun.IranServerID > 0 {
 		if iranSrv, e1 := h.store.GetServerWithSecret(tun.IranServerID); e1 == nil && iranSrv != nil {
 			isKernel := tun.Engine == "gre" || tun.Engine == "ip6gre" || tun.Engine == "ipip" || tun.Engine == "vxlan"
+			isMPK := tun.Engine == "mpulse" && mpulseIsKernelTransport(tun.Transport)
 			var qCmd string
-			if isKernel {
+			if isKernel || isMPK {
 				ifName := fmt.Sprintf("mctun%d", tun.ID)
-				tag := fmt.Sprintf("mc_tun_%d", tun.ID)
+				if isMPK {
+					ifName = mpulseIfaceName(tun.Token, tun.ID, tun.Transport)
+				}
 				qCmd = fmt.Sprintf(`DEV=%s; RX=0; TX=0
 if [ -r "/sys/class/net/$DEV/statistics/rx_bytes" ]; then
   RX=$(cat "/sys/class/net/$DEV/statistics/rx_bytes" 2>/dev/null || echo 0)
   TX=$(cat "/sys/class/net/$DEV/statistics/tx_bytes" 2>/dev/null || echo 0)
-else
-  read -r RX TX < <(iptables -w 2 -L FORWARD -vnx 2>/dev/null | awk -v tag=%s -v d="$DEV" 'index($0,tag){if($6==d)r+=$2+0;else if($7==d)t+=$2+0} END{printf "%%d %%d\n",r+0,t+0}')
 fi
-echo "CUR|${RX:-0}|${TX:-0}"`, sshclient.ShQuote(ifName), sshclient.ShQuote(tag))
+echo "CUR|${RX:-0}|${TX:-0}|nic:${DEV}"`, sshclient.ShQuote(ifName))
 			} else {
-				unit := fmt.Sprintf("mcontrol-tun-%d.service", tun.ID)
-				mpPort := 0
-				if strings.EqualFold(tun.Engine, "mpulse") {
-					mpPort = mpulseStatsPort(tun.ID)
-				} else if strings.EqualFold(tun.Engine, "wattun") {
-					mpPort = 19000 + int(tun.ID%1000)
-				}
-				qCmd = fmt.Sprintf(`RX=0; TX=0; FOUND=0
-if [ %d -gt 0 ]; then
-  _MRAW=$(curl -fsS --max-time 1.5 "http://127.0.0.1:%d/stats" 2>/dev/null || true)
-  if [ -n "$_MRAW" ]; then
-    _MRX=$(printf '%%s' "$_MRAW" | sed -nE 's/.*"bytes_in_total":([0-9]+).*/\1/p')
-    _MTX=$(printf '%%s' "$_MRAW" | sed -nE 's/.*"bytes_out_total":([0-9]+).*/\1/p')
-    if [[ "$_MRX" =~ ^[0-9]+$ ]] && [[ "$_MTX" =~ ^[0-9]+$ ]]; then
-      RX="$_MRX"; TX="$_MTX"; FOUND=1
-    fi
-  fi
+				tcPref := 20000 + int(tun.ID%40000)
+				qCmd = fmt.Sprintf(`NIC=$(ip -4 route show default 2>/dev/null | awk '{for(i=1;i<=NF;i++) if($i=="dev"){print $(i+1); exit}}')
+RX=0; TX=0; SRC=""
+if [ -n "$NIC" ] && command -v tc >/dev/null 2>&1; then
+  RX=$(tc -s filter show dev "$NIC" ingress pref %d 2>/dev/null | awk '/Sent [0-9]+ bytes/{for(i=1;i<=NF;i++) if($i=="Sent"){s+=$(i+1)+0;f=1;break}} END{if(f) printf "%%.0f",s+0; else print "-1"}')
+  TX=$(tc -s filter show dev "$NIC" egress pref %d 2>/dev/null | awk '/Sent [0-9]+ bytes/{for(i=1;i<=NF;i++) if($i=="Sent"){s+=$(i+1)+0;f=1;break}} END{if(f) printf "%%.0f",s+0; else print "-1"}')
+  if [ "$RX" != "-1" ] && [ "$TX" != "-1" ]; then SRC="nic:${NIC}"; else RX=0; TX=0; fi
 fi
-if [ "$FOUND" = "0" ]; then
-  MRX=0; MTX=0
-  for _ipt in iptables ip6tables; do
-    command -v "$_ipt" >/dev/null 2>&1 || continue
-    _r=$("$_ipt" -w 2 -t mangle -L INPUT -vnx 2>/dev/null | awk -v tg="mc_tun_%d_rx" 'index($0,tg){s+=$2+0} END{print s+0}')
-    _t=$("$_ipt" -w 2 -t mangle -L OUTPUT -vnx 2>/dev/null | awk -v tg="mc_tun_%d_tx" 'index($0,tg){s+=$2+0} END{print s+0}')
-    MRX=$((MRX + ${_r:-0})); MTX=$((MTX + ${_t:-0}))
-  done
-  if [ "$MRX" -gt 0 ] || [ "$MTX" -gt 0 ]; then
-    RX="$MRX"; TX="$MTX"; FOUND=1
-  fi
-fi
-if [ "$FOUND" = "0" ]; then
-  V1=$(systemctl show %s -p IPIngressBytes --value 2>/dev/null || true)
-  V2=$(systemctl show %s -p IPEgressBytes --value 2>/dev/null || true)
-  if [[ "$V1" =~ ^[0-9]+$ ]] && [[ "$V2" =~ ^[0-9]+$ ]] && [ "${#V1}" -lt 19 ] && [ "${#V2}" -lt 19 ] && ( [ "$V1" -gt 0 ] || [ "$V2" -gt 0 ] ); then
-    RX="$V1"; TX="$V2"
-  elif [ %d -gt 0 ]; then
-    read -r RX TX < <(ss -tiH "( sport = :%d or dport = :%d )" 2>/dev/null | awk '{for(i=1;i<=NF;i++){if($i~/^bytes_received:/){split($i,a,":");r+=a[2]+0}else if($i~/^bytes_sent:/){split($i,a,":");t+=a[2]+0}}} END{printf "%%d %%d\n",r+0,t+0}')
-  fi
-fi
-echo "CUR|${RX:-0}|${TX:-0}"`, mpPort, mpPort, tun.ID, tun.ID, sshclient.ShQuote(unit), sshclient.ShQuote(unit), tun.TunnelPort, tun.TunnelPort, tun.TunnelPort)
+echo "CUR|${RX:-0}|${TX:-0}|${SRC}"`, tcPref, tcPref)
 			}
 			qRes := h.runOnServer(iranSrv, qCmd, 8*time.Second)
 			for _, ln := range strings.Split(qRes.Output, "\n") {
@@ -2312,7 +2706,11 @@ echo "CUR|${RX:-0}|${TX:-0}"`, mpPort, mpPort, tun.ID, tun.ID, sshclient.ShQuote
 					if len(ps) >= 3 {
 						rxV, _ := strconv.ParseUint(strings.TrimSpace(ps[1]), 10, 64)
 						txV, _ := strconv.ParseUint(strings.TrimSpace(ps[2]), 10, 64)
-						smp = tunTrafficSample{rx: rxV, tx: txV, at: time.Now()}
+						srcV := ""
+						if len(ps) >= 4 {
+							srcV = strings.TrimSpace(ps[3])
+						}
+						smp = tunTrafficSample{rx: rxV, tx: txV, at: time.Now(), source: srcV}
 						has = true
 						h.tunTrafficMu.Lock()
 						h.tunTrafficCache[id] = smp
@@ -2323,24 +2721,44 @@ echo "CUR|${RX:-0}|${TX:-0}"`, mpPort, mpPort, tun.ID, tun.ID, sshclient.ShQuote
 		}
 	}
 
-	var ex backhaulExtraOpts
+	// Reset persistent monotonic accumulator to 0 anchored at current raw NIC counters (zero cliff-drop!)
+	_ = h.store.UpsertTunnelTraffic(db.TunnelTraffic{
+		TunnelID:  id,
+		AccRx:     0,
+		AccTx:     0,
+		LastRawRx: smp.rx,
+		LastRawTx: smp.tx,
+		Source:    smp.source,
+		UpdatedAt: time.Now().Unix(),
+	})
+
+	// Clear legacy TrafficRxBase/TrafficTxBase without stripping non-Backhaul keys from extra_json
 	if strings.TrimSpace(tun.ExtraJSON) != "" {
-		_ = json.Unmarshal([]byte(tun.ExtraJSON), &ex)
+		rawMap := map[string]any{}
+		if json.Unmarshal([]byte(tun.ExtraJSON), &rawMap) == nil {
+			delete(rawMap, "traffic_rx_base")
+			delete(rawMap, "traffic_tx_base")
+			if b, mErr := json.Marshal(rawMap); mErr == nil {
+				tun.ExtraJSON = string(b)
+				_ = h.store.UpdateTunnelFull(tun)
+			}
+		}
 	}
-	if has {
-		ex.TrafficRxBase = smp.rx
-		ex.TrafficTxBase = smp.tx
-	} else {
-		ex.TrafficRxBase = 0
-		ex.TrafficTxBase = 0
+
+	// Immediately reflect 0 B in tunLiveCache so ?cached=1 never flashes stale pre-reset bytes
+	h.tunLiveCacheMu.Lock()
+	if cur, okC := h.tunLiveCache[id]; okC {
+		cur.RxTotal = "0 B"
+		cur.TxTotal = "0 B"
+		cur.TotalTraffic = "0 B"
+		cur.RxRate = "0 B/s"
+		cur.TxRate = "0 B/s"
+		cur.RxBps = 0
+		cur.TxBps = 0
+		h.tunLiveCache[id] = cur
 	}
-	if b, mErr := json.Marshal(ex); mErr == nil {
-		tun.ExtraJSON = string(b)
-	}
-	if err := h.store.UpdateTunnelFull(tun); err != nil {
-		fail(w, http.StatusInternalServerError, err.Error())
-		return
-	}
+	h.tunLiveCacheMu.Unlock()
+
 	writeJSON(w, http.StatusOK, map[string]any{
 		"ok":            true,
 		"rx_total":      "0 B",
@@ -3125,7 +3543,7 @@ const tunnelKernelSysctlTuning = `rm -f /etc/sysctl.d/99-mcontrol-tunnel.conf /e
 for ipt in iptables ip6tables; do
   command -v "$ipt" >/dev/null 2>&1 || continue
   if "$ipt"-save -t mangle 2>/dev/null | grep -q 'mc_global_mss'; then
-    "$ipt"-save -t mangle 2>/dev/null | grep -v 'mc_global_mss' | "$ipt"-restore -w 5 -T mangle 2>/dev/null || true
+    "$ipt"-save -c -t mangle 2>/dev/null | grep -v 'mc_global_mss' | "$ipt"-restore -c -w 5 -T mangle 2>/dev/null || true
   fi
 done
 modprobe tcp_bbr 2>/dev/null || true
@@ -3143,22 +3561,31 @@ func buildMangleCounterPrep(tag, proto string, port int, isServerSide bool) stri
 	if port <= 0 {
 		return ""
 	}
-	if proto != "udp" {
+	if proto != "udp" && proto != "both" {
 		proto = "tcp"
 	}
 	inFlag, outFlag := "--dport", "--sport"
 	if !isServerSide {
 		inFlag, outFlag = "--sport", "--dport"
 	}
-	return fmt.Sprintf(`for ipt in iptables ip6tables; do
-  command -v "$ipt" >/dev/null 2>&1 || continue
-  if "$ipt"-save -t mangle 2>/dev/null | grep -qE "%[1]s_(rx|tx)([^0-9a-zA-Z]|$)"; then
-    "$ipt"-save -t mangle 2>/dev/null | grep -vE "%[1]s_(rx|tx)([^0-9a-zA-Z]|$)" | "$ipt"-restore -w 5 -T mangle 2>/dev/null || true
-  fi
-  "$ipt" -w 5 -t mangle -A INPUT -p %[2]s %[3]s %[5]d -m comment --comment %[1]s_rx 2>/dev/null || true
-  "$ipt" -w 5 -t mangle -A OUTPUT -p %[2]s %[4]s %[5]d -m comment --comment %[1]s_tx 2>/dev/null || true
-done
-`, tag, proto, inFlag, outFlag, port)
+	protos := proto
+	if proto == "both" {
+		protos = "tcp udp"
+	}
+	return fmt.Sprintf(`(
+  flock -w 10 200 2>/dev/null || true
+  for ipt in iptables ip6tables; do
+    command -v "$ipt" >/dev/null 2>&1 || continue
+    if "$ipt"-save -c -t mangle 2>/dev/null | grep -qE "%[1]s_(rx|tx)([^0-9a-zA-Z]|$)"; then
+      "$ipt"-save -c -t mangle 2>/dev/null | grep -vE "%[1]s_(rx|tx)([^0-9a-zA-Z]|$)" | "$ipt"-restore -c -w 5 -T mangle 2>/dev/null || "$ipt"-save -c -t mangle 2>/dev/null | grep -vE "%[1]s_(rx|tx)([^0-9a-zA-Z]|$)" | "$ipt"-restore -c -w 5 2>/dev/null || true
+    fi
+    for _pr in %[2]s; do
+      "$ipt" -w 5 -t mangle -A INPUT -p "$_pr" %[3]s %[5]d -m comment --comment %[1]s_rx 2>/dev/null || true
+      "$ipt" -w 5 -t mangle -A OUTPUT -p "$_pr" %[4]s %[5]d -m comment --comment %[1]s_tx 2>/dev/null || true
+    done
+  done
+) 200>/run/mc-ipt.lock
+`, tag, protos, inFlag, outFlag, port)
 }
 
 func buildTunnelDeployScriptsCore(t *db.Tunnel, iran, foreign *db.Server, ports []int, panelID string) (string, string) {
@@ -3574,7 +4001,7 @@ retry_interval = %d
 		iranCounterPrep := fmt.Sprintf(`for ipt in iptables ip6tables; do
   command -v "$ipt" >/dev/null 2>&1 || continue
   if "$ipt"-save -t filter 2>/dev/null | grep -qE "%[1]s([^0-9]|$)"; then
-    "$ipt"-save -t filter 2>/dev/null | grep -vE "%[1]s([^0-9]|$)" | "$ipt"-restore -w 5 -T filter 2>/dev/null || true
+    "$ipt"-save -c -t filter 2>/dev/null | grep -vE "%[1]s([^0-9]|$)" | "$ipt"-restore -c -w 5 -T filter 2>/dev/null || true
   fi
 done
 `, bhTag) + buildMangleCounterPrep(bhTag, bhProto, t.TunnelPort, true)
@@ -3611,6 +4038,7 @@ Type=simple
 User=root
 OOMScoreAdjust=-500
 TasksMax=infinity
+IPAccounting=yes
 %sExecStart=$BIN -c %s/%s.toml
 ExecReload=/bin/kill -HUP \$MAINPID
 Restart=always
@@ -3750,7 +4178,7 @@ nodelay = %v
 %s%s`, formatHostPort(iranAddr, t.TunnelPort), t.Token, rhTO, rhRetry, rhTransType, rhNodelay, rhExtraSecCli, cliSvcs.String())
 
 		rhTag := fmt.Sprintf("mc_tun_%d", t.ID)
-		rhCounterPrep := buildMangleCounterPrep(rhTag, "tcp", t.TunnelPort, true)
+		rhCounterPrep := buildMangleCounterPrep(rhTag, "both", t.TunnelPort, true)
 
 		makeRH := func(toml, extraPrep, unitPrep string) string {
 			prepPath := fmt.Sprintf("%s/%s-prep.sh", cfgDir, unit)
@@ -3781,6 +4209,7 @@ Type=simple
 Environment=RUST_LOG=warn
 OOMScoreAdjust=-500
 TasksMax=infinity
+IPAccounting=yes
 %sExecStart=$BIN %s/%s.toml
 Restart=always
 RestartSec=3
@@ -3985,7 +4414,7 @@ services:
 		cleanGostIpt := fmt.Sprintf(`for ipt in iptables ip6tables; do
   command -v "$ipt" >/dev/null 2>&1 || continue
   if "$ipt"-save -t filter 2>/dev/null | grep -qE "%s([^0-9]|$)"; then
-    "$ipt"-save -t filter 2>/dev/null | grep -vE "%s([^0-9]|$)" | "$ipt"-restore -w 5 -T filter 2>/dev/null || true
+    "$ipt"-save -c -t filter 2>/dev/null | grep -vE "%s([^0-9]|$)" | "$ipt"-restore -c -w 5 -T filter 2>/dev/null || true
   fi
 done
 `, tag, tag)
@@ -4039,6 +4468,7 @@ StartLimitIntervalSec=0
 Type=simple
 OOMScoreAdjust=-500
 TasksMax=infinity
+IPAccounting=yes
 %sExecStart=$BIN -C %s
 %sRestart=always
 RestartSec=3
@@ -4281,6 +4711,7 @@ Type=simple
 User=root
 OOMScoreAdjust=-500
 TasksMax=infinity
+IPAccounting=yes
 %sExecStart=$BIN -config %s
 Restart=always
 RestartSec=3
@@ -4319,7 +4750,7 @@ echo "active"
 		}
 		cleanPaqetIpt := fmt.Sprintf(`for tbl in raw mangle; do
   if iptables-save -t "$tbl" 2>/dev/null | grep -qE "%s([^0-9]|$)"; then
-    iptables-save -t "$tbl" 2>/dev/null | grep -vE "%s([^0-9]|$)" | iptables-restore -w 5 -T "$tbl" 2>/dev/null || true
+    iptables-save -c -t "$tbl" 2>/dev/null | grep -vE "%s([^0-9]|$)" | iptables-restore -c -w 5 -T "$tbl" 2>/dev/null || true
   fi
 done
 `, tag, tag)
@@ -4395,6 +4826,7 @@ Type=simple
 User=root
 OOMScoreAdjust=-500
 TasksMax=infinity
+IPAccounting=yes
 ExecStartPre=%s/%s-prep.sh
 ExecStart=$BIN run -c %s
 Restart=always
@@ -4500,6 +4932,7 @@ Type=simple
 User=root
 OOMScoreAdjust=-500
 TasksMax=infinity
+IPAccounting=yes
 ExecStartPre=%s/%s-prep.sh
 ExecStart=$BIN run -c %s
 Restart=always
@@ -4915,7 +5348,7 @@ sysctl -w net.ipv4.conf.%s.rp_filter=0 >/dev/null 2>&1 || true
     for ipt in iptables ip6tables; do
       command -v "$ipt" >/dev/null 2>&1 || continue
       if "$ipt"-save -t "$tbl" 2>/dev/null | grep -qE "%s([^0-9]|$)"; then
-        "$ipt"-save -t "$tbl" 2>/dev/null | grep -vE "%s([^0-9]|$)" | "$ipt"-restore -w 5 -T "$tbl" 2>/dev/null || "$ipt"-save -t "$tbl" 2>/dev/null | grep -vE "%s([^0-9]|$)" | "$ipt"-restore -w 5 2>/dev/null || true
+        "$ipt"-save -c -t "$tbl" 2>/dev/null | grep -vE "%s([^0-9]|$)" | "$ipt"-restore -c -w 5 -T "$tbl" 2>/dev/null || "$ipt"-save -c -t "$tbl" 2>/dev/null | grep -vE "%s([^0-9]|$)" | "$ipt"-restore -c -w 5 2>/dev/null || true
       fi
     done
   done
@@ -4933,7 +5366,7 @@ After=network-online.target
 Type=oneshot
 RemainAfterExit=yes
 ExecStart=%s/%s.sh
-ExecStop=/bin/sh -c 'ip link del %s 2>/dev/null || true; ip link del %s 2>/dev/null || true; ip xfrm state deleteall reqid %d 2>/dev/null || true; ip rule del fwmark %d table %d 2>/dev/null || true; ip route flush table %d 2>/dev/null || true; (flock -w 10 200 2>/dev/null || true; for t in nat raw mangle filter; do for i in iptables ip6tables; do command -v $i >/dev/null 2>&1 && $i-save -t $t 2>/dev/null | grep -qE "%s([^0-9]|$)" && ($i-save -t $t 2>/dev/null | grep -vE "%s([^0-9]|$)" | $i-restore -w 5 -T $t 2>/dev/null || $i-save -t $t 2>/dev/null | grep -vE "%s([^0-9]|$)" | $i-restore -w 5 2>/dev/null || true); done; done) 200>/run/mc-ipt.lock'
+ExecStop=/bin/sh -c 'ip link del %s 2>/dev/null || true; ip link del %s 2>/dev/null || true; ip xfrm state deleteall reqid %d 2>/dev/null || true; ip rule del fwmark %d table %d 2>/dev/null || true; ip route flush table %d 2>/dev/null || true; (flock -w 10 200 2>/dev/null || true; for t in nat raw mangle filter; do for i in iptables ip6tables; do command -v $i >/dev/null 2>&1 && $i-save -t $t 2>/dev/null | grep -qE "%s([^0-9]|$)" && ($i-save -c -t $t 2>/dev/null | grep -vE "%s([^0-9]|$)" | $i-restore -c -w 5 -T $t 2>/dev/null || $i-save -c -t $t 2>/dev/null | grep -vE "%s([^0-9]|$)" | $i-restore -c -w 5 2>/dev/null || true); done; done) 200>/run/mc-ipt.lock'
 
 [Install]
 WantedBy=multi-user.target
@@ -4956,7 +5389,7 @@ ip -br addr show %s
     flock -w 10 200 2>/dev/null || true
     for tbl in nat mangle filter; do
       if ip6tables-save -t "$tbl" 2>/dev/null | grep -qE "%s([^0-9]|$)"; then
-        ip6tables-save -t "$tbl" 2>/dev/null | grep -vE "%s([^0-9]|$)" | ip6tables-restore -w 5 -T "$tbl" 2>/dev/null || ip6tables-save -t "$tbl" 2>/dev/null | grep -vE "%s([^0-9]|$)" | ip6tables-restore -w 5 2>/dev/null || true
+        ip6tables-save -c -t "$tbl" 2>/dev/null | grep -vE "%s([^0-9]|$)" | ip6tables-restore -c -w 5 -T "$tbl" 2>/dev/null || ip6tables-save -c -t "$tbl" 2>/dev/null | grep -vE "%s([^0-9]|$)" | ip6tables-restore -c -w 5 2>/dev/null || true
       fi
     done
   ) 200>/run/mc-ipt.lock
@@ -5234,15 +5667,24 @@ done
   for tbl in nat raw mangle filter; do
     for ipt in iptables ip6tables; do
       command -v "$ipt" >/dev/null 2>&1 || continue
-      if "$ipt"-save -t "$tbl" 2>/dev/null | grep -qE "%[5]s([^0-9]|$)"; then
-        "$ipt"-save -t "$tbl" 2>/dev/null | grep -vE "%[5]s([^0-9]|$)" | "$ipt"-restore -w 5 -T "$tbl" 2>/dev/null || "$ipt"-save -t "$tbl" 2>/dev/null | grep -vE "%[5]s([^0-9]|$)" | "$ipt"-restore -w 5 2>/dev/null || true
+      if "$ipt"-save -c -t "$tbl" 2>/dev/null | grep -qE "%[5]s([^0-9]|$)"; then
+        "$ipt"-save -c -t "$tbl" 2>/dev/null | grep -vE "%[5]s([^0-9]|$)" | "$ipt"-restore -c -w 5 -T "$tbl" 2>/dev/null || "$ipt"-save -c -t "$tbl" 2>/dev/null | grep -vE "%[5]s([^0-9]|$)" | "$ipt"-restore -c -w 5 2>/dev/null || true
       fi
-      if [ -n "$MP_IF" ] && "$ipt"-save -t "$tbl" 2>/dev/null | grep -q "mpulse_${MP_IF}"; then
-        "$ipt"-save -t "$tbl" 2>/dev/null | grep -v "mpulse_${MP_IF}" | "$ipt"-restore -w 5 -T "$tbl" 2>/dev/null || "$ipt"-save -t "$tbl" 2>/dev/null | grep -v "mpulse_${MP_IF}" | "$ipt"-restore -w 5 2>/dev/null || true
+      if [ -n "$MP_IF" ] && "$ipt"-save -c -t "$tbl" 2>/dev/null | grep -q "mpulse_${MP_IF}"; then
+        "$ipt"-save -c -t "$tbl" 2>/dev/null | grep -v "mpulse_${MP_IF}" | "$ipt"-restore -c -w 5 -T "$tbl" 2>/dev/null || "$ipt"-save -c -t "$tbl" 2>/dev/null | grep -v "mpulse_${MP_IF}" | "$ipt"-restore -c -w 5 2>/dev/null || true
       fi
     done
   done
 ) 200>/run/mc-ipt.lock
+if command -v tc >/dev/null 2>&1; then
+  _MC_PREF=$((20000 + (%[7]d %% 40000)))
+  for _nd in /sys/class/net/*; do
+    _n="${_nd##*/}"
+    [ "$_n" = "lo" ] && continue
+    tc filter del dev "$_n" ingress pref "$_MC_PREF" 2>/dev/null || true
+    tc filter del dev "$_n" egress pref "$_MC_PREF" 2>/dev/null || true
+  done
+fi
 echo "Cleaned."`, unit, ifName, sitName, vipName, tag, markID, id)
 }
 
@@ -5335,7 +5777,7 @@ for P in %s; do
     [ -z "$PID" ] || [ "$PID" -le 1 ] 2>/dev/null || [ "$PID" = "$$" ] || [ "$PID" = "$PPID" ] && continue
     COMM=$(cat "/proc/$PID/comm" 2>/dev/null || true)
     case "$COMM" in
-      mpulse|bh|backhaul|rathole|gost|paqet|realm)
+      mpulse|wattun|bh|backhaul|rathole|gost|paqet|realm)
         UNIT=$(grep -oE 'mcontrol-tun-[0-9]+\.service' "/proc/$PID/cgroup" 2>/dev/null | head -n1 || true)
         if [ -n "$UNIT" ]; then
           systemctl disable --now "$UNIT" 2>/dev/null || true
@@ -5501,7 +5943,7 @@ echo "iperf3 listener ready on :%d"`,
 for ipt in iptables ip6tables; do
   command -v "$ipt" >/dev/null 2>&1 || continue
   if "$ipt"-save -t filter 2>/dev/null | grep -qE "%s([^0-9]|$)"; then
-    "$ipt"-save -t filter 2>/dev/null | grep -vE "%s([^0-9]|$)" | "$ipt"-restore -w 5 -T filter 2>/dev/null || true
+    "$ipt"-save -c -t filter 2>/dev/null | grep -vE "%s([^0-9]|$)" | "$ipt"-restore -c -w 5 -T filter 2>/dev/null || true
   fi
 done`, ltPid, ltPid, ltPid, ltTag, ltTag)
 	defer func() {
@@ -5515,7 +5957,7 @@ done`, ltPid, ltPid, ltPid, ltTag, ltTag)
 		dirLabel = "Upload: Source -> Target"
 	}
 
-	cliCmd := fmt.Sprintf(`echo "=== PING (%s -> %s) ==="
+	cliCmd := fmt.Sprintf(`printf '=== PING (%%s -> %%s) ===\n' %s %s
 ping -c 4 -W 2 %s 2>&1 | tail -n 2 || true
 echo ""
 echo "=== IPERF3 BANDWIDTH TEST (5s · Port :%d · %s) ==="
@@ -5523,7 +5965,7 @@ if command -v iperf3 >/dev/null 2>&1; then
   timeout 14 iperf3 -c %s -p %d -t 5 -P 4 --connect-timeout 3000 %s 2>&1 | tail -n 8
 else
   echo "iperf3 not installed on Source node! Run Setup -> Install Static Bundle first."
-fi`, iranSrv.Name, forSrv.Name, sshclient.ShQuote(forSrv.Host), req.Port, dirLabel, sshclient.ShQuote(forSrv.Host), req.Port, dirFlag)
+fi`, sshclient.ShQuote(iranSrv.Name), sshclient.ShQuote(forSrv.Name), sshclient.ShQuote(forSrv.Host), req.Port, dirLabel, sshclient.ShQuote(forSrv.Host), req.Port, dirFlag)
 
 	rIran := h.runOnServer(iranSrv, cliCmd, 22*time.Second)
 	out := strings.TrimSpace(rIran.Output)
@@ -5688,7 +6130,7 @@ ip link del mcvip%[2]d 2>/dev/null || true
     for ipt in iptables ip6tables; do
       command -v "$ipt" >/dev/null 2>&1 || continue
       if "$ipt"-save -t "$tbl" 2>/dev/null | grep -qE '%[3]s([^0-9]|$)'; then
-        "$ipt"-save -t "$tbl" 2>/dev/null | grep -vE '%[3]s([^0-9]|$)' | "$ipt"-restore -w 5 -T "$tbl" 2>/dev/null || "$ipt"-save -t "$tbl" 2>/dev/null | grep -vE '%[3]s([^0-9]|$)' | "$ipt"-restore -w 5 2>/dev/null || true
+        "$ipt"-save -c -t "$tbl" 2>/dev/null | grep -vE '%[3]s([^0-9]|$)' | "$ipt"-restore -c -w 5 -T "$tbl" 2>/dev/null || "$ipt"-save -c -t "$tbl" 2>/dev/null | grep -vE '%[3]s([^0-9]|$)' | "$ipt"-restore -c -w 5 2>/dev/null || true
       fi
     done
   done
@@ -5803,7 +6245,7 @@ echo $! > %s
 				time.Sleep(1400 * time.Millisecond)
 				var cliIso string
 				if isRawUDP {
-					cliIso = fmt.Sprintf(`echo "=== IN-TUNNEL UDP SPEEDTEST (ISOLATED): %s (%s:%s) ==="
+					cliIso = fmt.Sprintf(`printf '=== IN-TUNNEL UDP SPEEDTEST (ISOLATED): %%s (%%s:%%s) ===\n' %s %s %s
 echo "Live service ports are in use on Foreign — testing via isolated UDP port %d (zero impact on live users)."
 python3 -c "
 import socket, time
@@ -5830,9 +6272,9 @@ try:
 except Exception: pass
 s.close()
 print(f'UDP Throughput (verified RX): {(rx*8.0)/(dt*1e6):.1f} Mbps (sent {(sent*8.0)/(dt*1e6):.1f} Mbps)')
-" 2>&1`, tun.Name, strings.ToUpper(tun.Engine), strings.ToUpper(strings.Split(tun.Transport, "@")[0]), candDataPort, candDataPort)
+" 2>&1`, sshclient.ShQuote(tun.Name), sshclient.ShQuote(strings.ToUpper(tun.Engine)), sshclient.ShQuote(strings.ToUpper(strings.Split(tun.Transport, "@")[0])), candDataPort, candDataPort)
 				} else {
-					cliIso = fmt.Sprintf(`echo "=== IN-TUNNEL SPEEDTEST (ISOLATED): %s (%s:%s) ==="
+					cliIso = fmt.Sprintf(`printf '=== IN-TUNNEL SPEEDTEST (ISOLATED): %%s (%%s:%%s) ===\n' %s %s %s
 echo "Live service ports are in use on Foreign — testing via isolated port %d (zero impact on live users)."
 python3 -c "
 import socket, threading, time
@@ -5910,7 +6352,7 @@ def run_ul():
 dl = run_dl(); ul = run_ul()
 print(f'Download (Foreign -> Iran, 6 streams): {dl:.1f} Mbps')
 print(f'Upload   (Iran -> Foreign, 4 streams): {ul:.1f} Mbps')
-" 2>&1`, tun.Name, strings.ToUpper(tun.Engine), strings.ToUpper(strings.Split(tun.Transport, "@")[0]), candDataPort, candDataPort)
+" 2>&1`, sshclient.ShQuote(tun.Name), sshclient.ShQuote(strings.ToUpper(tun.Engine)), sshclient.ShQuote(strings.ToUpper(strings.Split(tun.Transport, "@")[0])), candDataPort, candDataPort)
 				}
 				res := h.runOnServer(iranSrv, cliIso, 28*time.Second)
 				writeJSON(w, http.StatusOK, map[string]any{"ok": res.Err == nil, "output": res.Output})
@@ -5944,7 +6386,7 @@ while time.time()<end:
 s.close()
 " </dev/null >/dev/null 2>&1 & sleep 0.5`, testPort, testPort)
 			_ = h.runOnServer(forSrv, startUdpSink, 8*time.Second)
-			cliUdp := fmt.Sprintf(`echo "=== IN-TUNNEL UDP SPEEDTEST: %s (%s) -> %s:%d ==="
+			cliUdp := fmt.Sprintf(`printf '=== IN-TUNNEL UDP SPEEDTEST: %%s (%%s) -> %%s:%%d ===\n' %s %s %s %d
 python3 -c "
 import socket, time
 host, port = '%s', %d
@@ -5970,7 +6412,7 @@ try:
 except Exception: pass
 s.close()
 print(f'UDP Throughput (verified RX): {(rx*8.0)/(dt*1e6):.1f} Mbps (sent {(sent*8.0)/(dt*1e6):.1f} Mbps)')
-" 2>&1`, tun.Name, strings.ToUpper(tun.Engine), targetHost, testPort, targetHost, testPort)
+" 2>&1`, sshclient.ShQuote(tun.Name), sshclient.ShQuote(strings.ToUpper(tun.Engine)), sshclient.ShQuote(targetHost), testPort, targetHost, testPort)
 			res := h.runOnServer(iranSrv, cliUdp, 22*time.Second)
 			writeJSON(w, http.StatusOK, map[string]any{"ok": res.Err == nil, "output": res.Output})
 			return
@@ -6027,7 +6469,7 @@ s.close()
 			})
 			return
 		}
-		cliRTT := fmt.Sprintf(`echo "=== IN-TUNNEL RTT CHECK: %s (%s) -> %s:%d ==="
+		cliRTT := fmt.Sprintf(`printf '=== IN-TUNNEL RTT CHECK: %%s (%%s) -> %%s:%%d ===\n' %s %s %s %d
 echo "Note: Port %d is actively used by a live service on Foreign — running safe TCP RTT check."
 python3 -c "
 import socket, time
@@ -6040,12 +6482,12 @@ for _ in range(5):
       pass
 if rtts: print(f'RTT (min/avg/max): {min(rtts):.1f} / {sum(rtts)/len(rtts):.1f} / {max(rtts):.1f} ms ({len(rtts)}/5 OK)')
 else: print('Tunnel port unreachable')
-" 2>&1`, tun.Name, strings.ToUpper(tun.Engine), targetHost, testPort, testPort, targetHost, testPort)
+" 2>&1`, sshclient.ShQuote(tun.Name), sshclient.ShQuote(strings.ToUpper(tun.Engine)), sshclient.ShQuote(targetHost), testPort, testPort, targetHost, testPort)
 		res := h.runOnServer(iranSrv, cliRTT, 15*time.Second)
 		writeJSON(w, http.StatusOK, map[string]any{"ok": res.Err == nil, "output": res.Output})
 		return
 	}
-	cliCmd := fmt.Sprintf(`echo "=== IN-TUNNEL SPEEDTEST: %s (%s) -> %s:%d ==="
+	cliCmd := fmt.Sprintf(`printf '=== IN-TUNNEL SPEEDTEST: %%s (%%s) -> %%s:%%d ===\n' %s %s %s %d
 python3 -c "
 import socket, threading, time
 hosts, port = ('%s', '::1') if '%s' == '127.0.0.1' else ('%s',), %d
@@ -6122,7 +6564,7 @@ def run_ul():
 dl = run_dl(); ul = run_ul()
 print(f'Download (Foreign -> Iran, 6 streams): {dl:.1f} Mbps')
 print(f'Upload   (Iran -> Foreign, 4 streams): {ul:.1f} Mbps')
-" 2>&1`, tun.Name, strings.ToUpper(tun.Engine), targetHost, testPort, targetHost, targetHost, targetHost, testPort)
+" 2>&1`, sshclient.ShQuote(tun.Name), sshclient.ShQuote(strings.ToUpper(tun.Engine)), sshclient.ShQuote(targetHost), testPort, targetHost, targetHost, targetHost, testPort)
 
 	res := h.runOnServer(iranSrv, cliCmd, 28*time.Second)
 	writeJSON(w, http.StatusOK, map[string]any{"ok": res.Err == nil, "output": res.Output})
@@ -7484,7 +7926,7 @@ func (h *Handler) StartTunnelLiveChecker() {
 		}
 		runOnce()
 
-		ticker := time.NewTicker(30 * time.Second)
+		ticker := time.NewTicker(10 * time.Second)
 		defer ticker.Stop()
 		for {
 			select {
@@ -7940,18 +8382,75 @@ func (h *Handler) setTunnelGraceWindow(tunnelID int64, dur time.Duration) {
 	h.tunHealerMu.Unlock()
 }
 
+// markServerTunnelsOffline immediately reflects a server going offline onto all tunnels using that server
+// so neither the Web/Mini App nor Desktop UI keeps displaying stale green CONNECTED badges.
+func (h *Handler) markServerTunnelsOffline(serverID int64, srvName string) {
+	if h == nil || serverID <= 0 {
+		return
+	}
+	tuns, err := h.store.ListTunnels()
+	if err != nil || len(tuns) == 0 {
+		return
+	}
+	now := time.Now()
+	updated := false
+	h.tunLiveCacheMu.Lock()
+	for _, t := range tuns {
+		if t.Status == "deleted" || t.Status == "stopped" {
+			continue
+		}
+		if t.IranServerID != serverID && t.ForeignServerID != serverID {
+			continue
+		}
+		pv := h.tunLiveCache[t.ID]
+		detail := "server offline"
+		if srvName != "" {
+			if t.IranServerID == serverID {
+				detail = "Iran server offline (" + srvName + ")"
+			} else {
+				detail = "Foreign server offline (" + srvName + ")"
+			}
+		}
+		h.tunLiveCache[t.ID] = tunnelLivePing{
+			PingMs:        "N/A",
+			ServiceActive: t.IranServerID != serverID && pv.ServiceActive,
+			Connected:     false,
+			ConnState:     "disconnected",
+			ConnCount:     0,
+			ConnDetail:    detail,
+			RxRate:        "0 B/s",
+			TxRate:        "0 B/s",
+			RxTotal:       pv.RxTotal,
+			TxTotal:       pv.TxTotal,
+			TotalTraffic:  pv.TotalTraffic,
+			TrafficSource: pv.TrafficSource,
+			Uptime:        "DOWN",
+			UptimeSec:     -1,
+		}
+		h.tunLiveCacheAt[t.ID] = now
+		if h.tunOKStreak != nil {
+			h.tunOKStreak[t.ID] = 0
+		}
+		updated = true
+	}
+	h.tunLiveCacheMu.Unlock()
+	if updated {
+		h.broadcastLive("tunnels")
+	}
+}
+
 func (h *Handler) probeTunnelLive(tunnelID int64) (tunnelLivePing, bool) {
-	// Reuse fresh (< 8s) live cache so multiple monitors on the same Iran node never exhaust SSHD MaxStartups.
+	// Reuse very fresh (< 3s) live cache only when confirmed connected (never short-circuit a pending verification probe).
 	h.tunLiveCacheMu.RLock()
 	if cached, ok := h.tunLiveCache[tunnelID]; ok {
-		if at, okAt := h.tunLiveCacheAt[tunnelID]; okAt && time.Since(at) < 8*time.Second && cached.Connected {
+		if at, okAt := h.tunLiveCacheAt[tunnelID]; okAt && time.Since(at) < 3*time.Second && cached.Connected && !strings.HasSuffix(cached.ConnDetail, "(verifying)") {
 			h.tunLiveCacheMu.RUnlock()
 			return cached, true
 		}
 	}
 	h.tunLiveCacheMu.RUnlock()
 
-	req, err := http.NewRequest("GET", fmt.Sprintf("/api/tunnels/live-pings?id=%d", tunnelID), nil)
+	req, err := http.NewRequest("GET", fmt.Sprintf("/api/tunnels/live-pings?id=%d&force=1", tunnelID), nil)
 	if err != nil {
 		return tunnelLivePing{}, false
 	}

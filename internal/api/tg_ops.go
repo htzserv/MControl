@@ -728,6 +728,10 @@ func (h *Handler) handleTGToolsCallback(token string, chatID, msgID int64, data 
 		}})
 
 	case data == "mc:restore:confirm":
+		if h.tenantMode {
+			h.tgRender(token, chatID, msgID, tgT(cfg, "✕ این عملیات در حالت Tenant مجاز نیست.", "✕ This operation is disabled in tenant mode."), h.mainMenuKB(cfg))
+			return
+		}
 		h.tg().mu.Lock()
 		path := h.tg().pendingRestore[chatID]
 		delete(h.tg().pendingRestore, chatID)
@@ -746,6 +750,10 @@ func (h *Handler) handleTGToolsCallback(token string, chatID, msgID int64, data 
 		h.triggerRestart(900 * time.Millisecond)
 
 	case data == "mc:ob:view":
+		if h.tenantMode {
+			h.tgRender(token, chatID, msgID, tgT(cfg, "✕ مدیریت اوتباند مستر در حالت Tenant مجاز نیست.", "✕ Master Outbound is disabled in tenant mode."), h.mainMenuKB(cfg))
+			return
+		}
 		ob := h.loadOutboundCfg()
 		st := "○ STOPPED"
 		if isOutboundActive() {
@@ -771,6 +779,10 @@ func (h *Handler) handleTGToolsCallback(token string, chatID, msgID int64, data 
 		h.tgRender(token, chatID, msgID, fmt.Sprintf("<b>◈ Master Outbound</b>\n────────────────────\n▪ Status: <b>%s</b>\n▪ Nodes: <b>%d</b> | Mode: <code>%s</code>", st, len(ob.Nodes), tgEsc(ob.Mode)), kb)
 
 	case data == "mc:ob:stop":
+		if h.tenantMode {
+			h.tgRender(token, chatID, msgID, tgT(cfg, "✕ مدیریت اوتباند مستر در حالت Tenant مجاز نیست.", "✕ Master Outbound is disabled in tenant mode."), h.mainMenuKB(cfg))
+			return
+		}
 		ob := h.loadOutboundCfg()
 		ob.Enabled = false
 		_ = h.saveOutboundCfg(ob)
@@ -778,6 +790,10 @@ func (h *Handler) handleTGToolsCallback(token string, chatID, msgID int64, data 
 		h.handleTGToolsCallback(token, chatID, msgID, "mc:ob:view")
 
 	case data == "mc:ob:start" || strings.HasPrefix(data, "mc:ob:node:"):
+		if h.tenantMode {
+			h.tgRender(token, chatID, msgID, tgT(cfg, "✕ مدیریت اوتباند مستر در حالت Tenant مجاز نیست.", "✕ Master Outbound is disabled in tenant mode."), h.mainMenuKB(cfg))
+			return
+		}
 		ob := h.loadOutboundCfg()
 		if strings.HasPrefix(data, "mc:ob:node:") {
 			ob.ActiveNodeID = strings.TrimPrefix(data, "mc:ob:node:")
@@ -923,6 +939,10 @@ func (h *Handler) handleTGSystemCallback(token string, chatID, msgID int64, data
 		h.tgRender(token, chatID, msgID, h.buildMenuHeader(cfg), h.mainMenuKB(cfg))
 
 	case data == "mc:bundle:sync":
+		if h.tenantMode {
+			h.tgRender(token, chatID, msgID, tgT(cfg, "✕ همگام‌سازی باندل مستر در حالت Tenant مجاز نیست.", "✕ Master Bundle Sync is disabled in tenant mode."), h.mainMenuKB(cfg))
+			return
+		}
 		h.tgRender(token, chatID, msgID, tgT(cfg, "▸ در حال همگام‌سازی باندل‌های AMD64 و ARM64 روی مستر...", "▸ Syncing AMD64 & ARM64 bundles on Master..."), nil)
 		st := h.store.GetSettings()
 		irBase := strings.TrimRight(st.IranMirrorURL, "/")
@@ -963,6 +983,10 @@ func (h *Handler) handleTGSystemCallback(token string, chatID, msgID int64, data
 		h.tgRender(token, chatID, msgID, txt, kb)
 
 	case strings.HasPrefix(data, "mc:upd:"):
+		if h.tenantMode {
+			h.tgRender(token, chatID, msgID, tgT(cfg, "✕ آپدیت پنل مستر در حالت Tenant مجاز نیست.", "✕ Panel updates are disabled in tenant mode."), h.mainMenuKB(cfg))
+			return
+		}
 		src := strings.TrimPrefix(data, "mc:upd:")
 		st := h.store.GetSettings()
 		h.maybeSendPreUpdateBackup(src)
@@ -979,6 +1003,10 @@ func (h *Handler) handleTGSystemCallback(token string, chatID, msgID int64, data
 		}
 
 	case data == "mc:emergency":
+		if h.tenantMode {
+			h.tgRender(token, chatID, msgID, tgT(cfg, "✕ ابزارهای اضطراری میزبان در حالت Tenant مجاز نیست.", "✕ Host emergency tools are disabled in tenant mode."), h.mainMenuKB(cfg))
+			return
+		}
 		_, wpath, port := h.store.GetPanelConfig(h.currentPort)
 		st := sysinfo.Collect()
 		urlStr := fmt.Sprintf("http://%s:%s/%s/", st.IPv4, port, wpath)
@@ -994,6 +1022,10 @@ func (h *Handler) handleTGSystemCallback(token string, chatID, msgID int64, data
 		h.tgRender(token, chatID, msgID, txt, kb)
 
 	case data == "mc:em:restart_ask":
+		if h.tenantMode {
+			h.tgRender(token, chatID, msgID, tgT(cfg, "✕ ریستارت سرویس مستر در حالت Tenant مجاز نیست.", "✕ Service restart is disabled in tenant mode."), h.mainMenuKB(cfg))
+			return
+		}
 		if !cfg.confirmDestr() {
 			h.tgRender(token, chatID, msgID, tgT(cfg, "▸ در حال ریستارت سرویس MControl...", "▸ Restarting MControl..."), nil)
 			h.triggerRestart(800 * time.Millisecond)
@@ -1006,6 +1038,10 @@ func (h *Handler) handleTGSystemCallback(token string, chatID, msgID int64, data
 		h.tgRender(token, chatID, msgID, tgT(cfg, "! آیا مطمئن هستید که سرویس پنل MControl ریستارت شود؟", "! Confirm restarting the MControl panel service?"), kb)
 
 	case data == "mc:em:restart":
+		if h.tenantMode {
+			h.tgRender(token, chatID, msgID, tgT(cfg, "✕ ریستارت سرویس مستر در حالت Tenant مجاز نیست.", "✕ Service restart is disabled in tenant mode."), h.mainMenuKB(cfg))
+			return
+		}
 		h.tgRender(token, chatID, msgID, tgT(cfg, "▸ در حال ریستارت سرویس MControl...", "▸ Restarting MControl service..."), nil)
 		h.triggerRestart(800 * time.Millisecond)
 

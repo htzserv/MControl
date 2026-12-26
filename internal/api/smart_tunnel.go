@@ -906,7 +906,7 @@ if [ -n "%[3]s" ]; then
     for ipt in iptables ip6tables; do
       command -v "$ipt" >/dev/null 2>&1 || continue
       if "$ipt"-save -t "$tbl" 2>/dev/null | grep -q "mpulse_%[3]s"; then
-        "$ipt"-save -t "$tbl" 2>/dev/null | grep -v "mpulse_%[3]s" | "$ipt"-restore -w 5 -T "$tbl" 2>/dev/null || "$ipt"-save -t "$tbl" 2>/dev/null | grep -v "mpulse_%[3]s" | "$ipt"-restore -w 5 2>/dev/null || true
+        "$ipt"-save -c -t "$tbl" 2>/dev/null | grep -v "mpulse_%[3]s" | "$ipt"-restore -c -w 5 -T "$tbl" 2>/dev/null || "$ipt"-save -c -t "$tbl" 2>/dev/null | grep -v "mpulse_%[3]s" | "$ipt"-restore -c -w 5 2>/dev/null || true
       fi
     done
   done
@@ -917,7 +917,7 @@ fi
     for ipt in iptables ip6tables; do
       command -v "$ipt" >/dev/null 2>&1 || continue
       if "$ipt"-save -t "$tbl" 2>/dev/null | grep -qE 'mc_tun_%[2]d([^0-9]|$)'; then
-        "$ipt"-save -t "$tbl" 2>/dev/null | grep -vE 'mc_tun_%[2]d([^0-9]|$)' | "$ipt"-restore -w 2 -T "$tbl" 2>/dev/null || "$ipt"-save -t "$tbl" 2>/dev/null | grep -vE 'mc_tun_%[2]d([^0-9]|$)' | "$ipt"-restore -w 2 2>/dev/null || true
+        "$ipt"-save -c -t "$tbl" 2>/dev/null | grep -vE 'mc_tun_%[2]d([^0-9]|$)' | "$ipt"-restore -c -w 2 -T "$tbl" 2>/dev/null || "$ipt"-save -c -t "$tbl" 2>/dev/null | grep -vE 'mc_tun_%[2]d([^0-9]|$)' | "$ipt"-restore -c -w 2 2>/dev/null || true
       fi
     done
   done
@@ -2132,7 +2132,7 @@ if [ -n "%[3]s" ]; then
     for ipt in iptables ip6tables; do
       command -v "$ipt" >/dev/null 2>&1 || continue
       if "$ipt"-save -t "$tbl" 2>/dev/null | grep -q "mpulse_%[3]s"; then
-        "$ipt"-save -t "$tbl" 2>/dev/null | grep -v "mpulse_%[3]s" | "$ipt"-restore -w 5 -T "$tbl" 2>/dev/null || "$ipt"-save -t "$tbl" 2>/dev/null | grep -v "mpulse_%[3]s" | "$ipt"-restore -w 5 2>/dev/null || true
+        "$ipt"-save -c -t "$tbl" 2>/dev/null | grep -v "mpulse_%[3]s" | "$ipt"-restore -c -w 5 -T "$tbl" 2>/dev/null || "$ipt"-save -c -t "$tbl" 2>/dev/null | grep -v "mpulse_%[3]s" | "$ipt"-restore -c -w 5 2>/dev/null || true
       fi
     done
   done
@@ -2143,7 +2143,7 @@ fi
     for ipt in iptables ip6tables; do
       command -v "$ipt" >/dev/null 2>&1 || continue
       if "$ipt"-save -t "$tbl" 2>/dev/null | grep -qE 'mc_tun_%[2]d([^0-9]|$)'; then
-        "$ipt"-save -t "$tbl" 2>/dev/null | grep -vE 'mc_tun_%[2]d([^0-9]|$)' | "$ipt"-restore -w 2 -T "$tbl" 2>/dev/null || "$ipt"-save -t "$tbl" 2>/dev/null | grep -vE 'mc_tun_%[2]d([^0-9]|$)' | "$ipt"-restore -w 2 2>/dev/null || true
+        "$ipt"-save -c -t "$tbl" 2>/dev/null | grep -vE 'mc_tun_%[2]d([^0-9]|$)' | "$ipt"-restore -c -w 2 -T "$tbl" 2>/dev/null || "$ipt"-save -c -t "$tbl" 2>/dev/null | grep -vE 'mc_tun_%[2]d([^0-9]|$)' | "$ipt"-restore -c -w 2 2>/dev/null || true
       fi
     done
   done
@@ -2551,7 +2551,7 @@ if [ -n "%[3]s" ]; then
     for ipt in iptables ip6tables; do
       command -v "$ipt" >/dev/null 2>&1 || continue
       if "$ipt"-save -t "$tbl" 2>/dev/null | grep -q "mpulse_%[3]s"; then
-        "$ipt"-save -t "$tbl" 2>/dev/null | grep -v "mpulse_%[3]s" | "$ipt"-restore -w 5 -T "$tbl" 2>/dev/null || "$ipt"-save -t "$tbl" 2>/dev/null | grep -v "mpulse_%[3]s" | "$ipt"-restore -w 5 2>/dev/null || true
+        "$ipt"-save -c -t "$tbl" 2>/dev/null | grep -v "mpulse_%[3]s" | "$ipt"-restore -c -w 5 -T "$tbl" 2>/dev/null || "$ipt"-save -c -t "$tbl" 2>/dev/null | grep -v "mpulse_%[3]s" | "$ipt"-restore -c -w 5 2>/dev/null || true
       fi
     done
   done
@@ -2562,7 +2562,7 @@ fi
     for ipt in iptables ip6tables; do
       command -v "$ipt" >/dev/null 2>&1 || continue
       if "$ipt"-save -t "$tbl" 2>/dev/null | grep -qE 'mc_tun_%[2]d([^0-9]|$)'; then
-        "$ipt"-save -t "$tbl" 2>/dev/null | grep -vE 'mc_tun_%[2]d([^0-9]|$)' | "$ipt"-restore -w 2 -T "$tbl" 2>/dev/null || "$ipt"-save -t "$tbl" 2>/dev/null | grep -vE 'mc_tun_%[2]d([^0-9]|$)' | "$ipt"-restore -w 2 2>/dev/null || true
+        "$ipt"-save -c -t "$tbl" 2>/dev/null | grep -vE 'mc_tun_%[2]d([^0-9]|$)' | "$ipt"-restore -c -w 2 -T "$tbl" 2>/dev/null || "$ipt"-save -c -t "$tbl" 2>/dev/null | grep -vE 'mc_tun_%[2]d([^0-9]|$)' | "$ipt"-restore -c -w 2 2>/dev/null || true
       fi
     done
   done

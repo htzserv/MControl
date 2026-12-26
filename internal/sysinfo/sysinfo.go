@@ -177,6 +177,22 @@ func readDisk() (usedGB, totalGB, pct float64) {
 	return used / (1024 * 1024 * 1024), total / (1024 * 1024 * 1024), (used / total) * 100.0
 }
 
+func isVirtualSysIface(iface string) bool {
+	if iface == "" || iface == "lo" {
+		return true
+	}
+	for _, p := range []string{
+		"docker", "veth", "br-", "virbr", "cni", "flannel", "cali", "kube",
+		"mctun", "sit", "mpl3_", "mpmsh_", "mcvip", "gre", "ip6gre", "ip6tnl",
+		"ipip", "tunl", "vxlan", "wg", "tun", "tap", "tailscale", "ifb", "dummy", "erspan",
+	} {
+		if strings.HasPrefix(iface, p) {
+			return true
+		}
+	}
+	return false
+}
+
 func readNet() (rxTotal, txTotal, rxSpeed, txSpeed uint64) {
 	raw, err := os.ReadFile("/proc/net/dev")
 	if err != nil {
@@ -188,7 +204,7 @@ func readNet() (rxTotal, txTotal, rxSpeed, txSpeed uint64) {
 		}
 		parts := strings.SplitN(line, ":", 2)
 		iface := strings.TrimSpace(parts[0])
-		if iface == "lo" || strings.HasPrefix(iface, "docker") || strings.HasPrefix(iface, "veth") {
+		if isVirtualSysIface(iface) {
 			continue
 		}
 		fields := strings.Fields(parts[1])

@@ -726,30 +726,11 @@ func (h *Handler) executeMonitorCheck(m *db.Monitor) {
 	beatStatus := "up"
 
 	if res.Up {
-		if prevStatus == "down" {
-			h.monMu.Lock()
-			if h.monOKStreak == nil {
-				h.monOKStreak = map[int64]int{}
-			}
-			h.monOKStreak[m.ID]++
-			okCnt := h.monOKStreak[m.ID]
-			if okCnt >= 2 {
-				delete(h.monOKStreak, m.ID)
-			}
-			h.monMu.Unlock()
-			if okCnt >= 2 {
-				failStreak = 0
-				newStatus = "up"
-			} else {
-				newStatus = "down"
-			}
-		} else {
-			h.monMu.Lock()
-			delete(h.monOKStreak, m.ID)
-			h.monMu.Unlock()
-			failStreak = 0
-			newStatus = "up"
-		}
+		h.monMu.Lock()
+		delete(h.monOKStreak, m.ID)
+		h.monMu.Unlock()
+		failStreak = 0
+		newStatus = "up"
 		// Ping/latency sensitivity disabled: reachable monitors are always UP
 	} else {
 		h.monMu.Lock()
@@ -773,13 +754,14 @@ func (h *Handler) executeMonitorCheck(m *db.Monitor) {
 	}
 
 	_ = h.store.AddMonitorBeat(m.ID, beatStatus, res.LatencyMs, res.Msg)
-	h.invalidateMonitorListCache()
 	_ = h.store.UpdateMonitorState(m.ID, newStatus, failStreak, res.LatencyMs, res.SSLDays, lastErr, now, func() int64 {
 		if newStatus == "up" {
 			return 0
 		}
 		return downSince
 	}())
+	h.invalidateMonitorListCache()
+	h.broadcastLive("monitors")
 
 	cfg := h.loadUptimeCfg()
 	// Transition: UP/pending -> DOWN
@@ -944,10 +926,14 @@ func (h *Handler) StartMonitorDaemon() {
 					if waitSec < 1 {
 						waitSec = 10
 					}
-					// Fast re-check during retries before DOWN and every <=5s while DOWN for instant UP recovery.
-					if (m.FailStreak > 0 && m.FailStreak < m.Retries) || m.Status == "down" {
-						if waitSec > 5 {
-							waitSec = 5
+					// Fast re-check during retries (2s) so real outages confirm DOWN in ~4-6s, and every <=3s while DOWN for instant UP recovery.
+					if m.FailStreak > 0 && m.FailStreak < m.Retries {
+						if waitSec > 2 {
+							waitSec = 2
+						}
+					} else if m.Status == "down" {
+						if waitSec > 3 {
+							waitSec = 3
 						}
 					}
 					if now-m.LastCheckAt < waitSec {
@@ -1082,7 +1068,7 @@ func (h *Handler) handleMonitorsList(w http.ResponseWriter, r *http.Request) {
 		cached := h.monCacheJSON
 		age := time.Since(h.monCacheAt)
 		h.monCacheMu.RUnlock()
-		if len(cached) > 0 && age < 12*time.Second {
+		if len(cached) > 0 && age < 2*time.Second {
 			w.Header().Set("Content-Type", "application/json")
 			w.WriteHeader(http.StatusOK)
 			_, _ = w.Write(cached)

@@ -1263,7 +1263,7 @@ fi`, newU, pid)
       for ipt in iptables ip6tables; do
         command -v "$ipt" >/dev/null 2>&1 || continue
         if "$ipt"-save -t "$tbl" 2>/dev/null | grep -qE "%[7]s([^0-9]|$)"; then
-          "$ipt"-save -t "$tbl" 2>/dev/null | grep -vE "%[7]s([^0-9]|$)" | "$ipt"-restore -w 5 -T "$tbl" 2>/dev/null || "$ipt"-save -t "$tbl" 2>/dev/null | grep -vE "%[7]s([^0-9]|$)" | "$ipt"-restore -w 5 2>/dev/null || true
+          "$ipt"-save -c -t "$tbl" 2>/dev/null | grep -vE "%[7]s([^0-9]|$)" | "$ipt"-restore -c -w 5 -T "$tbl" 2>/dev/null || "$ipt"-save -c -t "$tbl" 2>/dev/null | grep -vE "%[7]s([^0-9]|$)" | "$ipt"-restore -c -w 5 2>/dev/null || true
         fi
       done
     done
@@ -1619,10 +1619,10 @@ fi
     for ipt in iptables ip6tables; do
       command -v "$ipt" >/dev/null 2>&1 || continue
       if "$ipt"-save -t "$tbl" 2>/dev/null | grep -qE "%[3]s([^0-9]|$)"; then
-        "$ipt"-save -t "$tbl" 2>/dev/null | grep -vE "%[3]s([^0-9]|$)" | "$ipt"-restore -w 5 -T "$tbl" 2>/dev/null || "$ipt"-save -t "$tbl" 2>/dev/null | grep -vE "%[3]s([^0-9]|$)" | "$ipt"-restore -w 5 2>/dev/null || true
+        "$ipt"-save -c -t "$tbl" 2>/dev/null | grep -vE "%[3]s([^0-9]|$)" | "$ipt"-restore -c -w 5 -T "$tbl" 2>/dev/null || "$ipt"-save -c -t "$tbl" 2>/dev/null | grep -vE "%[3]s([^0-9]|$)" | "$ipt"-restore -c -w 5 2>/dev/null || true
       fi
       if [ -n "$MP_IF" ] && "$ipt"-save -t "$tbl" 2>/dev/null | grep -q "mpulse_${MP_IF}"; then
-        "$ipt"-save -t "$tbl" 2>/dev/null | grep -v "mpulse_${MP_IF}" | "$ipt"-restore -w 5 -T "$tbl" 2>/dev/null || "$ipt"-save -t "$tbl" 2>/dev/null | grep -v "mpulse_${MP_IF}" | "$ipt"-restore -w 5 2>/dev/null || true
+        "$ipt"-save -c -t "$tbl" 2>/dev/null | grep -v "mpulse_${MP_IF}" | "$ipt"-restore -c -w 5 -T "$tbl" 2>/dev/null || "$ipt"-save -c -t "$tbl" 2>/dev/null | grep -v "mpulse_${MP_IF}" | "$ipt"-restore -c -w 5 2>/dev/null || true
       fi
     done
   done

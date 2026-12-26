@@ -332,6 +332,15 @@ func (s *Store) migrate() error {
 		last_error TEXT NOT NULL DEFAULT '',
 		created_at INTEGER NOT NULL
 	);
+	CREATE TABLE IF NOT EXISTS tunnel_traffic (
+		tunnel_id INTEGER PRIMARY KEY,
+		acc_rx INTEGER NOT NULL DEFAULT 0,
+		acc_tx INTEGER NOT NULL DEFAULT 0,
+		last_raw_rx INTEGER NOT NULL DEFAULT 0,
+		last_raw_tx INTEGER NOT NULL DEFAULT 0,
+		source TEXT NOT NULL DEFAULT '',
+		updated_at INTEGER NOT NULL DEFAULT 0
+	);
 	`
 	if _, err := s.db.Exec(schema); err != nil {
 		return err
@@ -1294,7 +1303,97 @@ func (s *Store) UpdateTunnelStatus(id int64, status, lastErr string) error {
 }
 
 func (s *Store) DeleteTunnel(id int64) error {
+	_, _ = s.db.Exec("DELETE FROM tunnel_traffic WHERE tunnel_id=?", id)
 	_, err := s.db.Exec("DELETE FROM tunnels WHERE id=?", id)
+	return err
+}
+
+type TunnelTraffic struct {
+	TunnelID  int64
+	AccRx     uint64
+	AccTx     uint64
+	LastRawRx uint64
+	LastRawTx uint64
+	Source    string
+	UpdatedAt int64
+}
+
+func (s *Store) ListTunnelTraffic() map[int64]TunnelTraffic {
+	out := map[int64]TunnelTraffic{}
+	rows, err := s.db.Query("SELECT tunnel_id, acc_rx, acc_tx, last_raw_rx, last_raw_tx, source, updated_at FROM tunnel_traffic")
+	if err != nil {
+		return out
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var tt TunnelTraffic
+		var accRx, accTx, rawRx, rawTx int64
+		if err := rows.Scan(&tt.TunnelID, &accRx, &accTx, &rawRx, &rawTx, &tt.Source, &tt.UpdatedAt); err == nil {
+			if accRx > 0 {
+				tt.AccRx = uint64(accRx)
+			}
+			if accTx > 0 {
+				tt.AccTx = uint64(accTx)
+			}
+			if rawRx > 0 {
+				tt.LastRawRx = uint64(rawRx)
+			}
+			if rawTx > 0 {
+				tt.LastRawTx = uint64(rawTx)
+			}
+			out[tt.TunnelID] = tt
+		}
+	}
+	return out
+}
+
+func (s *Store) GetTunnelTraffic(tunnelID int64) (TunnelTraffic, bool) {
+	var tt TunnelTraffic
+	var accRx, accTx, rawRx, rawTx int64
+	err := s.db.QueryRow(
+		"SELECT tunnel_id, acc_rx, acc_tx, last_raw_rx, last_raw_tx, source, updated_at FROM tunnel_traffic WHERE tunnel_id=?",
+		tunnelID,
+	).Scan(&tt.TunnelID, &accRx, &accTx, &rawRx, &rawTx, &tt.Source, &tt.UpdatedAt)
+	if err != nil {
+		return tt, false
+	}
+	if accRx > 0 {
+		tt.AccRx = uint64(accRx)
+	}
+	if accTx > 0 {
+		tt.AccTx = uint64(accTx)
+	}
+	if rawRx > 0 {
+		tt.LastRawRx = uint64(rawRx)
+	}
+	if rawTx > 0 {
+		tt.LastRawTx = uint64(rawTx)
+	}
+	return tt, true
+}
+
+func (s *Store) UpsertTunnelTraffic(tt TunnelTraffic) error {
+	now := tt.UpdatedAt
+	if now <= 0 {
+		now = time.Now().Unix()
+	}
+	_, err := s.db.Exec(
+		`INSERT INTO tunnel_traffic (tunnel_id, acc_rx, acc_tx, last_raw_rx, last_raw_tx, source, updated_at)
+		 VALUES (?, ?, ?, ?, ?, ?, ?)
+		 ON CONFLICT(tunnel_id) DO UPDATE SET
+		   acc_rx=excluded.acc_rx,
+		   acc_tx=excluded.acc_tx,
+		   last_raw_rx=excluded.last_raw_rx,
+		   last_raw_tx=excluded.last_raw_tx,
+		   source=excluded.source,
+		   updated_at=excluded.updated_at`,
+		tt.TunnelID, int64(tt.AccRx), int64(tt.AccTx), int64(tt.LastRawRx), int64(tt.LastRawTx), tt.Source, now,
+	)
+	return err
+}
+
+func (s *Store) DeleteTunnelTraffic(tunnelID int64) error {
+	_, err := s.db.Exec("DELETE FROM tunnel_traffic WHERE tunnel_id=?", tunnelID)
 	return err
 }
 

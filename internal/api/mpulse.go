@@ -491,7 +491,7 @@ func buildMPulseDeployScripts(t *db.Tunnel, iran, foreign *db.Server, ports []in
   for ipt in iptables ip6tables; do
     command -v "$ipt" >/dev/null 2>&1 || continue
     if "$ipt"-save -t filter 2>/dev/null | grep -qE "%[1]s([^0-9]|$)"; then
-      "$ipt"-save -t filter 2>/dev/null | grep -vE "%[1]s([^0-9]|$)" | "$ipt"-restore -w 5 -T filter 2>/dev/null || "$ipt"-save -t filter 2>/dev/null | grep -vE "%[1]s([^0-9]|$)" | "$ipt"-restore -w 5 2>/dev/null || true
+      "$ipt"-save -c -t filter 2>/dev/null | grep -vE "%[1]s([^0-9]|$)" | "$ipt"-restore -c -w 5 -T filter 2>/dev/null || "$ipt"-save -c -t filter 2>/dev/null | grep -vE "%[1]s([^0-9]|$)" | "$ipt"-restore -c -w 5 2>/dev/null || true
     fi
   done
 ) 200>/run/mc-ipt.lock
@@ -613,6 +613,7 @@ Type=simple
 User=root
 OOMScoreAdjust=-500
 TasksMax=infinity
+IPAccounting=yes
 %sExecStart=$BIN -c %s
 %sRestart=always
 RestartSec=2

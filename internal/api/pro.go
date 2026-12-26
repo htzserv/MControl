@@ -289,7 +289,7 @@ func (h *Handler) handleServerFiles(w http.ResponseWriter, r *http.Request) {
 
 	switch req.Action {
 	case "read":
-		cmd := fmt.Sprintf(`head -c 200000 %s 2>&1`, sshclient.ShQuote(p))
+		cmd := fmt.Sprintf(`head -c 200000 -- %s 2>&1`, sshclient.ShQuote(p))
 		res := h.runOnServer(srv, cmd, 15*time.Second)
 		writeJSON(w, http.StatusOK, map[string]any{"ok": res.Err == nil, "content": res.Output, "path": p})
 	case "write":
@@ -298,7 +298,7 @@ func (h *Handler) handleServerFiles(w http.ResponseWriter, r *http.Request) {
 		res := h.runOnServer(srv, cmd, 15*time.Second)
 		writeJSON(w, http.StatusOK, map[string]any{"ok": res.Err == nil, "message": strings.TrimSpace(res.Output)})
 	case "mkdir":
-		cmd := fmt.Sprintf(`mkdir -p %s 2>&1 && echo "Created folder"`, sshclient.ShQuote(p))
+		cmd := fmt.Sprintf(`mkdir -p -- %s 2>&1 && echo "Created folder"`, sshclient.ShQuote(p))
 		res := h.runOnServer(srv, cmd, 15*time.Second)
 		writeJSON(w, http.StatusOK, map[string]any{"ok": res.Err == nil, "message": strings.TrimSpace(res.Output)})
 	case "rename":
@@ -307,7 +307,7 @@ func (h *Handler) handleServerFiles(w http.ResponseWriter, r *http.Request) {
 			fail(w, http.StatusBadRequest, "new_path is required")
 			return
 		}
-		cmd := fmt.Sprintf(`mv %s %s 2>&1 && echo "Renamed"`, sshclient.ShQuote(p), sshclient.ShQuote(np))
+		cmd := fmt.Sprintf(`mv -- %s %s 2>&1 && echo "Renamed"`, sshclient.ShQuote(p), sshclient.ShQuote(np))
 		res := h.runOnServer(srv, cmd, 15*time.Second)
 		writeJSON(w, http.StatusOK, map[string]any{"ok": res.Err == nil, "message": strings.TrimSpace(res.Output)})
 	case "copy":
@@ -316,16 +316,15 @@ func (h *Handler) handleServerFiles(w http.ResponseWriter, r *http.Request) {
 			fail(w, http.StatusBadRequest, "new_path is required")
 			return
 		}
-		cmd := fmt.Sprintf(`cp -a %s %s 2>&1 && echo "Copied"`, sshclient.ShQuote(p), sshclient.ShQuote(np))
+		cmd := fmt.Sprintf(`cp -a -- %s %s 2>&1 && echo "Copied"`, sshclient.ShQuote(p), sshclient.ShQuote(np))
 		res := h.runOnServer(srv, cmd, 25*time.Second)
 		writeJSON(w, http.StatusOK, map[string]any{"ok": res.Err == nil, "message": strings.TrimSpace(res.Output)})
 	case "delete":
-		cleanP := strings.TrimRight(p, "/")
-		if cleanP == "" || cleanP == "/" || cleanP == "/etc" || cleanP == "/root" || cleanP == "/usr" || cleanP == "/var" || cleanP == "/home" || cleanP == "/bin" || cleanP == "/sbin" || cleanP == "/lib" || cleanP == "/boot" || cleanP == "/opt" || cleanP == "/tmp" {
+		if isProtectedRemotePath(p) {
 			fail(w, http.StatusBadRequest, "refusing to delete protected path")
 			return
 		}
-		cmd := fmt.Sprintf(`rm -rf %s 2>&1 && echo "Deleted"`, sshclient.ShQuote(p))
+		cmd := fmt.Sprintf(`rm -rf -- %s 2>&1 && echo "Deleted"`, sshclient.ShQuote(cleanRemotePath(p)))
 		res := h.runOnServer(srv, cmd, 20*time.Second)
 		writeJSON(w, http.StatusOK, map[string]any{"ok": res.Err == nil, "message": strings.TrimSpace(res.Output)})
 	default: // list
@@ -372,6 +371,16 @@ func (h *Handler) handleServerFileDownload(w http.ResponseWriter, r *http.Reques
 		return
 	}
 	wantDir := r.URL.Query().Get("dir") == "1"
+	// Prefer native streaming SFTP/SSH transfer (fixes 256KB truncation & 25MB RAM cap!)
+	if strings.TrimSpace(srv.Password) != "" {
+		if rt, code, msg := h.resolveSFTPTarget(r, strconv.FormatInt(id, 10), nil); code == 0 {
+			h.serveSFTPDownload(w, r, rt, p, wantDir)
+			return
+		} else {
+			fail(w, code, msg)
+			return
+		}
+	}
 	var cmd, fname string
 	if wantDir {
 		cleanP := strings.TrimRight(filepath.Clean(p), "/")
@@ -466,10 +475,15 @@ func (h *Handler) handleServerFileUpload(w http.ResponseWriter, r *http.Request)
 		return
 	}
 	r.Body = http.MaxBytesReader(w, r.Body, 68<<20)
-	if err := r.ParseMultipartForm(64 << 20); err != nil {
+	if err := r.ParseMultipartForm(4 << 20); err != nil {
 		fail(w, http.StatusBadRequest, "failed to parse upload (max 64MB): "+err.Error())
 		return
 	}
+	defer func() {
+		if r.MultipartForm != nil {
+			_ = r.MultipartForm.RemoveAll()
+		}
+	}()
 	dir := strings.TrimSpace(r.FormValue("path"))
 	if dir == "" {
 		dir = "/root"
@@ -484,6 +498,75 @@ func (h *Handler) handleServerFileUpload(w http.ResponseWriter, r *http.Request)
 	if len(files) == 0 && len(emptyDirs) == 0 {
 		fail(w, http.StatusBadRequest, "no file or folder provided")
 		return
+	}
+	// Fast streaming SFTP upload when SSH credentials are saved (single connection, atomic write)
+	if strings.TrimSpace(srv.Password) != "" {
+		rt, code, msg := h.resolveSFTPTarget(r, strconv.FormatInt(id, 10), nil)
+		if code != 0 {
+			fail(w, code, msg)
+			return
+		}
+		cli, cleanup, derr := rt.dialSSH(r.Context())
+		if derr == nil {
+			defer cleanup()
+			sc, scErr := openSFTP(cli)
+			if sc != nil {
+				defer sc.Close()
+			}
+			for _, ed := range emptyDirs {
+				if rel := sanitizeUploadRelPath(ed); rel != "" {
+					full := cleanRemotePath(baseDir + "/" + rel)
+					if sc != nil && scErr == nil {
+						_ = sc.MkdirAll(full)
+					} else {
+						_ = sshStreamCmd(cli, fmt.Sprintf("mkdir -p -- %s", sshclient.ShQuote(full)), nil, nil)
+					}
+				}
+			}
+			uploaded := make([]string, 0, len(files))
+			for idx, fh := range files {
+				rel := ""
+				if idx < len(relPaths) {
+					rel = sanitizeUploadRelPath(relPaths[idx])
+				}
+				if rel == "" {
+					rel = sanitizeUploadRelPath(filepath.Base(fh.Filename))
+				}
+				if rel == "" {
+					continue
+				}
+				f, ferr := fh.Open()
+				if ferr != nil {
+					fail(w, http.StatusBadRequest, "cannot read uploaded file: "+ferr.Error())
+					return
+				}
+				dest := cleanRemotePath(baseDir + "/" + rel)
+				var werr error
+				if sc != nil && scErr == nil {
+					if mkErr := sc.MkdirAll(filepath.ToSlash(filepath.Dir(dest))); mkErr != nil {
+						_ = f.Close()
+						fail(w, http.StatusBadGateway, "mkdir failed for "+rel+": "+mkErr.Error())
+						return
+					}
+					_, werr = sc.WriteFileFrom(dest, f, sftpMaxUploadBytes, 0o644)
+				} else {
+					cr := &countingLimitReader{r: f, max: sftpMaxUploadBytes}
+					werr = sshStreamCmd(cli, fmt.Sprintf("mkdir -p -- %s && cat > %s", sshclient.ShQuote(filepath.ToSlash(filepath.Dir(dest))), sshclient.ShQuote(dest)), cr, nil)
+				}
+				_ = f.Close()
+				if werr != nil {
+					fail(w, http.StatusBadGateway, "upload failed for "+rel+": "+werr.Error())
+					return
+				}
+				uploaded = append(uploaded, rel)
+			}
+			writeJSON(w, http.StatusOK, map[string]any{
+				"ok":      true,
+				"files":   uploaded,
+				"message": fmt.Sprintf("Uploaded %d file(s) to %s", len(uploaded), dir),
+			})
+			return
+		}
 	}
 	// Create any explicitly requested empty directories first
 	if len(emptyDirs) > 0 {
@@ -842,11 +925,20 @@ func (h *Handler) handleLocalFileDownload(w http.ResponseWriter, r *http.Request
 }
 
 func (h *Handler) handleLocalFileUpload(w http.ResponseWriter, r *http.Request) {
+	if h.tenantMode || strings.HasPrefix(r.Header.Get("X-MC-User"), "tenant:") {
+		fail(w, http.StatusForbidden, "tenants cannot access Master host filesystem")
+		return
+	}
 	r.Body = http.MaxBytesReader(w, r.Body, 68<<20)
-	if err := r.ParseMultipartForm(64 << 20); err != nil {
+	if err := r.ParseMultipartForm(4 << 20); err != nil {
 		fail(w, http.StatusBadRequest, "failed to parse upload (max 64MB): "+err.Error())
 		return
 	}
+	defer func() {
+		if r.MultipartForm != nil {
+			_ = r.MultipartForm.RemoveAll()
+		}
+	}()
 	dir := strings.TrimSpace(r.FormValue("path"))
 	if dir == "" {
 		dir = "/root"
@@ -1677,6 +1769,27 @@ func (h *Handler) handleCopyFileBetweenServers(w http.ResponseWriter, r *http.Re
 	if isProtectedFMPath(req.DstPath) {
 		fail(w, http.StatusBadRequest, "cannot overwrite protected system directory")
 		return
+	}
+
+	// Prefer native streaming SFTP/SSH transfer (supports up to 256MB without 256KB base64 truncation!)
+	if srcRT, sCode, _ := h.resolveSFTPTarget(r, req.SrcServer, nil); sCode == 0 {
+		if dstRT, dCode, _ := h.resolveSFTPTarget(r, req.DstServer, nil); dCode == 0 {
+			if (srcRT.IsLocal || srcRT.HasSSH) && (dstRT.IsLocal || dstRT.HasSSH) {
+				sp := cleanRemotePath(req.SrcPath)
+				dp := cleanRemotePath(req.DstPath)
+				n, terr := h.transferOneItem(r.Context(), srcRT, sp, dstRT, dp, false)
+				if terr != nil {
+					fail(w, http.StatusBadGateway, "transfer failed: "+terr.Error())
+					return
+				}
+				writeJSON(w, http.StatusOK, map[string]any{
+					"ok":      true,
+					"bytes":   n,
+					"message": fmt.Sprintf("Copied %s (%s) to %s", filepath.Base(sp), fmtTunBytes(uint64(n)), dp),
+				})
+				return
+			}
+		}
 	}
 
 	// 1. Read source file or directory (as tar.gz) bytes (max 25MB)

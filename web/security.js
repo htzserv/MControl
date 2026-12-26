@@ -47,7 +47,8 @@
       const go = await askConfirm(T('گواهی TLS این پنل معتبر نیست و رمز شما ممکن است شنود شود. ادامه می‌دهید؟',
         'This panel\'s TLS certificate is not trusted; your password could be intercepted. Continue anyway?'));
       if (!go) return res;
-      const data = JSON.parse(opts.body);
+      let data;
+      try { data = JSON.parse(opts.body); } catch (e) { return res; }
       data.allow_insecure = true;
       opts.body = JSON.stringify(data);
       return window.fetch(input, opts);
@@ -70,7 +71,8 @@
         'Backup passphrase (10+ characters, empty = off). Keep it somewhere safe.'));
       if (value === null) return;
       const auth = 'Bearer ' + (localStorage.getItem('mc_token') || '').replace(/^"|"$/g, '');
-      const res = await realFetch('api/backup/passphrase', {
+      const base = (typeof WA_API_BASE === 'string' && WA_API_BASE) ? WA_API_BASE : '';
+      const res = await realFetch(base + 'api/backup/passphrase', {
         method: 'POST', headers: { Authorization: auth, 'Content-Type': 'application/json' },
         body: JSON.stringify({ passphrase: value })
       });

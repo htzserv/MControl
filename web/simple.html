@@ -1089,6 +1089,500 @@ body.light .wa-err-box { color: #be123c; background: rgba(225, 29, 72, 0.1); }
   border: 1px solid var(--border-hi);
   margin-bottom: 10px;
 }
+
+/* ── Audit UI Polish & Fixes ── */
+.wa-btn.xs { padding: 4px 8px; font-size: .68rem; border-radius: 8px; }
+.wa-dot.bad { background: var(--red); box-shadow: 0 0 8px color-mix(in srgb, var(--red) 65%, transparent); }
+@media (pointer: coarse) {
+  .wa-inp, .wa-sel, .wa-ta { font-size: 16px; }
+}
+
+/* ── Standalone Dashboard Termius Terminal & SFTP Entry Card ── */
+.wa-termius-hero {
+  position: relative;
+  display: flex; align-items: center; justify-content: space-between; gap: 11px;
+  padding: 13px 14px; border-radius: 17px; margin-bottom: 12px;
+  background: linear-gradient(135deg, #161b2e 0%, #1c2238 62%, #132927 100%);
+  border: 1px solid rgba(53, 208, 127, 0.34);
+  box-shadow: 0 10px 26px -14px rgba(0, 0, 0, .65), inset 0 1px 0 rgba(255, 255, 255, .06);
+  color: #eef3fa; cursor: pointer;
+  transition: transform .14s ease, border-color .16s ease;
+  -webkit-tap-highlight-color: transparent;
+}
+.wa-termius-hero:active { transform: scale(.985); }
+.wa-termius-hero-l { display: flex; align-items: center; gap: 11px; min-width: 0; flex: 1; }
+.wa-termius-hero-ico {
+  width: 44px; height: 44px; border-radius: 13px; flex-shrink: 0;
+  display: inline-flex; align-items: center; justify-content: center;
+  background: linear-gradient(145deg, #142a25, #0f1f24);
+  border: 1px solid rgba(53, 208, 127, .42);
+  color: #35d07f; box-shadow: 0 6px 16px -6px rgba(53, 208, 127, .45);
+}
+.wa-termius-hero-txt { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.wa-termius-hero-t {
+  font-size: .9rem; font-weight: 900; color: #f4f7fb;
+  display: flex; align-items: center; gap: 7px; flex-wrap: wrap;
+}
+.wa-termius-hero-s {
+  font-size: .71rem; color: #9aa7c2;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.wa-termius-hero-r { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
+.wa-termius-pill-sftp {
+  display: inline-flex; align-items: center; gap: 4px;
+  padding: 6px 10px; border-radius: 10px; font-size: .72rem; font-weight: 800;
+  background: rgba(56, 189, 248, .15); color: #7dd3fc;
+  border: 1px solid rgba(56, 189, 248, .34); cursor: pointer;
+}
+.wa-termius-pill-sftp:active { transform: scale(.95); }
+.wa-termius-live-badge {
+  display: inline-flex; align-items: center; gap: 4px;
+  padding: 2px 7px; border-radius: 999px; font-size: .62rem; font-weight: 800;
+  background: rgba(53, 208, 127, .18); color: #35d07f;
+  border: 1px solid rgba(53, 208, 127, .38);
+}
+
+/* ═══════════════ TERMIUS iOS FULL-SCREEN TERMINAL + SFTP WORKSPACE ═══════════════ */
+.tmu-overlay {
+  position: fixed; top: 0; left: 0; right: 0; height: 100dvh; z-index: 1700;
+  display: none; flex-direction: column; overflow: hidden;
+  background: #141726; color: #eef3fa;
+  font-family: var(--ff);
+  overscroll-behavior: contain;
+}
+.tmu-overlay.open { display: flex; }
+.tmu-top {
+  direction: ltr;
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  padding: calc(var(--safe-top) + 8px) 12px 8px;
+  background: #141726; flex-shrink: 0;
+  border-bottom: 1px solid rgba(255, 255, 255, .05);
+}
+.tmu-top-l, .tmu-top-r { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+.tmu-top-c { flex: 1; min-width: 0; text-align: center; }
+.tmu-top-title {
+  font-size: .98rem; font-weight: 800; color: #f8fafc;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.tmu-top-sub {
+  font-size: .7rem; color: #8c96b2; margin-top: 1px;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.tmu-cbtn {
+  width: 38px; height: 38px; border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, .10);
+  background: rgba(42, 47, 70, .82); color: #f1f5f9;
+  display: inline-flex; align-items: center; justify-content: center;
+  cursor: pointer; flex-shrink: 0; position: relative;
+  -webkit-tap-highlight-color: transparent;
+  transition: transform .12s ease, background .15s ease;
+}
+.tmu-cbtn:active { transform: scale(.92); background: rgba(58, 66, 98, .95); }
+.tmu-cbtn.accent { color: #35d07f; border-color: rgba(53, 208, 127, .35); background: rgba(53, 208, 127, .12); }
+.tmu-cbtn.sky { color: #7dd3fc; border-color: rgba(56, 189, 248, .35); background: rgba(56, 189, 248, .12); }
+
+/* ── Termius Hosts Pane (Screenshot 2) ── */
+.tmu-body {
+  flex: 1; min-height: 0; display: flex; flex-direction: column; overflow: hidden;
+  position: relative;
+}
+.tmu-pane {
+  flex: 1; min-height: 0; display: none; flex-direction: column; overflow: hidden;
+}
+.tmu-pane.active { display: flex; }
+.tmu-scroll {
+  flex: 1; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch;
+  padding: 10px 14px calc(92px + var(--safe-bot));
+}
+.tmu-search-wrap {
+  position: relative; margin-bottom: 12px;
+}
+.tmu-search-ico {
+  position: absolute; top: 50%; left: 13px; transform: translateY(-50%);
+  color: #8c96b2; pointer-events: none; display: inline-flex;
+}
+.tmu-search-inp {
+  width: 100%; height: 42px; border-radius: 14px; direction: ltr;
+  background: #23273a; border: 1px solid rgba(255, 255, 255, .10);
+  color: #f1f5f9; font-size: 15px; padding: 0 14px 0 38px; outline: none;
+  font-family: var(--ff);
+}
+.tmu-search-inp::placeholder { color: #7b85a3; }
+.tmu-search-inp:focus { border-color: rgba(53, 208, 127, .55); }
+.tmu-filter-row {
+  display: flex; align-items: center; gap: 6px; overflow-x: auto; padding-bottom: 8px;
+  scrollbar-width: none;
+}
+.tmu-filter-row::-webkit-scrollbar { display: none; }
+.tmu-fchip {
+  padding: 5px 11px; border-radius: 999px; font-size: .72rem; font-weight: 700;
+  background: #202436; border: 1px solid rgba(255, 255, 255, .08); color: #9aa7c2;
+  cursor: pointer; white-space: nowrap; flex-shrink: 0;
+}
+.tmu-fchip.active {
+  background: rgba(53, 208, 127, .16); color: #35d07f; border-color: rgba(53, 208, 127, .44);
+}
+.tmu-sec-lbl {
+  font-size: .77rem; font-weight: 700; color: #8c96b2;
+  margin: 6px 2px 8px; display: flex; align-items: center; justify-content: space-between;
+}
+.tmu-host-list { display: flex; flex-direction: column; gap: 9px; }
+.tmu-host-card {
+  direction: ltr;
+  display: flex; align-items: center; justify-content: space-between; gap: 11px;
+  padding: 11px 12px; border-radius: 15px;
+  background: #202436; border: 1px solid rgba(255, 255, 255, .055);
+  cursor: pointer; transition: transform .11s ease, background .14s ease, border-color .14s ease;
+  -webkit-tap-highlight-color: transparent;
+}
+.tmu-host-card:active { transform: scale(.985); background: #262b40; }
+.tmu-host-card.is-live { border-color: rgba(53, 208, 127, .42); }
+.tmu-host-l { display: flex; align-items: center; gap: 11px; min-width: 0; flex: 1; }
+.tmu-os-badge {
+  width: 40px; height: 40px; border-radius: 11px; flex-shrink: 0;
+  display: inline-flex; align-items: center; justify-content: center;
+  color: #fff; font-weight: 900;
+}
+.tmu-os-badge.linux { background: linear-gradient(145deg, #f2642a, #d94814); }
+.tmu-os-badge.master { background: linear-gradient(145deg, #7c3aed, #5b21b6); }
+.tmu-os-badge.custom { background: linear-gradient(145deg, #0ea5e9, #0369a1); }
+.tmu-host-meta { min-width: 0; flex: 1; }
+.tmu-host-name {
+  display: flex; align-items: center; gap: 6px;
+  font-size: .9rem; font-weight: 700; color: #f4f7fb;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.tmu-host-sub {
+  font-size: .72rem; color: #8c96b2; margin-top: 2px;
+  font-family: var(--ff-m); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.tmu-host-r { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
+.tmu-warn-ring {
+  width: 28px; height: 28px; border-radius: 999px;
+  border: 1.8px solid #d96b6b; color: #e07676;
+  display: inline-flex; align-items: center; justify-content: center;
+  font-weight: 900; font-size: .82rem; background: rgba(217, 107, 107, .08);
+}
+.tmu-live-pill {
+  padding: 3px 8px; border-radius: 999px; font-size: .64rem; font-weight: 800;
+  background: rgba(53, 208, 127, .16); color: #35d07f;
+  border: 1px solid rgba(53, 208, 127, .42); display: inline-flex; align-items: center; gap: 4px;
+}
+.tmu-mini-act {
+  width: 32px; height: 32px; border-radius: 10px; border: 1px solid rgba(255, 255, 255, .08);
+  background: rgba(255, 255, 255, .04); color: #9fb0cc;
+  display: inline-flex; align-items: center; justify-content: center; cursor: pointer;
+}
+.tmu-mini-act:active { background: rgba(56, 189, 248, .18); color: #7dd3fc; }
+
+/* ── Floating Glassmorphic Bottom Dock (2 Modes: Terminal & SFTP) ── */
+.tmu-dock-wrap {
+  position: absolute; left: 0; right: 0; bottom: calc(14px + var(--safe-bot));
+  display: flex; justify-content: center; pointer-events: none; z-index: 25;
+}
+.tmu-dock {
+  direction: ltr; pointer-events: auto;
+  display: inline-flex; align-items: center; gap: 4px;
+  padding: 5px; border-radius: 999px;
+  background: rgba(26, 30, 48, .82);
+  backdrop-filter: blur(22px) saturate(160%); -webkit-backdrop-filter: blur(22px) saturate(160%);
+  border: 1px solid rgba(255, 255, 255, .14);
+  box-shadow: 0 14px 34px rgba(0, 0, 0, .52), inset 0 1px 0 rgba(255, 255, 255, .10);
+}
+.tmu-dock-btn {
+  min-width: 118px; height: 48px; padding: 0 18px; border-radius: 999px;
+  border: none; background: transparent; color: #96a1bd;
+  display: inline-flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+  font-size: .69rem; font-weight: 800; cursor: pointer; position: relative;
+  transition: background .18s ease, color .18s ease;
+  -webkit-tap-highlight-color: transparent;
+}
+.tmu-dock-btn.active {
+  background: rgba(88, 102, 146, .36); color: #ffffff;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .16);
+}
+.tmu-dock-btn.active.is-term svg { color: #35d07f; }
+.tmu-dock-btn.active.is-sftp svg { color: #38bdf8; }
+.tmu-dock-badge {
+  position: absolute; top: 4px; right: 14px;
+  min-width: 16px; height: 16px; padding: 0 4px; border-radius: 999px;
+  background: #35d07f; color: #091318; font-size: .58rem; font-weight: 900;
+  display: none; align-items: center; justify-content: center;
+}
+.tmu-dock-badge.show { display: inline-flex; }
+
+/* ── Live Terminal Pane (Screenshot 1) ── */
+.tmu-sess-tabs {
+  direction: ltr;
+  display: flex; align-items: center; gap: 6px; padding: 6px 10px;
+  background: #101321; border-bottom: 1px solid rgba(255, 255, 255, .06);
+  overflow-x: auto; flex-shrink: 0; scrollbar-width: none;
+}
+.tmu-sess-tabs::-webkit-scrollbar { display: none; }
+.tmu-stab {
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 5px 10px; border-radius: 999px; flex-shrink: 0;
+  background: #1c2033; border: 1px solid rgba(255, 255, 255, .08);
+  color: #9aa7c2; font-size: .71rem; font-weight: 700; cursor: pointer;
+}
+.tmu-stab.active {
+  background: rgba(53, 208, 127, .14); border-color: rgba(53, 208, 127, .45); color: #e9fff3;
+}
+.tmu-stab-dot { width: 7px; height: 7px; border-radius: 50%; background: #64748b; }
+.tmu-stab-dot.on { background: #35d07f; box-shadow: 0 0 6px #35d07f; }
+.tmu-stab-dot.err { background: #f43f5e; }
+.tmu-stab-x {
+  width: 16px; height: 16px; border-radius: 50%; border: none; background: rgba(255, 255, 255, .08);
+  color: #cbd5e1; display: inline-flex; align-items: center; justify-content: center;
+  font-size: .72rem; cursor: pointer; padding: 0; line-height: 1;
+}
+.tmu-term-stage {
+  flex: 1; min-height: 0; position: relative; overflow: hidden;
+  background: var(--tmu-bg, #131624); color: var(--tmu-fg, #35d07f);
+}
+.tmu-term-screen {
+  position: absolute; inset: 0; overflow-y: auto; overflow-x: hidden;
+  padding: 8px 10px; direction: ltr; text-align: left;
+  font-family: "JetBrains Mono", "SF Mono", Menlo, Consolas, ui-monospace, monospace;
+  font-size: var(--tmu-fs, 12.5px); line-height: 1.32;
+  white-space: pre; word-break: normal; tab-size: 8;
+  user-select: text; -webkit-user-select: text;
+  -webkit-overflow-scrolling: touch; cursor: text;
+}
+.tmu-term-screen .pty-row { min-height: 1.32em; }
+.tmu-term-screen .pty-cur {
+  background: var(--tmu-cur, #35d07f); color: var(--tmu-bg, #131624);
+  display: inline-block; min-width: .58em;
+}
+.tmu-term-screen .pty-link { text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
+.tmu-term-proxy {
+  position: fixed; left: -9999px; top: 0; width: 2px; height: 2px; opacity: 0;
+  font-size: 16px; border: 0; padding: 0; margin: 0; resize: none;
+  pointer-events: none;
+}
+.tmu-term-measure {
+  position: fixed; left: -9999px; top: -9999px; visibility: hidden; white-space: pre;
+  font-family: "JetBrains Mono", "SF Mono", Menlo, Consolas, ui-monospace, monospace;
+  font-size: var(--tmu-fs, 12.5px); line-height: 1.32;
+}
+/* Terminal Themes */
+.tmu-term-stage[data-tthm="termius"] { --tmu-bg: #131624; --tmu-fg: #35d07f; --tmu-cur: #35d07f; }
+.tmu-term-stage[data-tthm="dark"]    { --tmu-bg: #0c1017; --tmu-fg: #e2e8f0; --tmu-cur: #38bdf8; }
+.tmu-term-stage[data-tthm="dracula"] { --tmu-bg: #1e1f29; --tmu-fg: #f8f8f2; --tmu-cur: #bd93f9; }
+.tmu-term-stage[data-tthm="matrix"]  { --tmu-bg: #040906; --tmu-fg: #22c55e; --tmu-cur: #4ade80; }
+.tmu-term-stage[data-tthm="light"]   { --tmu-bg: #f8fafc; --tmu-fg: #0f172a; --tmu-cur: #0284c7; }
+
+/* ── Termius Bottom Quick Bar + Green Mobile Accessory Keyboard (Screenshot 1) ── */
+.tmu-kbd-dock {
+  direction: ltr; flex-shrink: 0;
+  background: #171b2b;
+  border-top: 1px solid rgba(255, 255, 255, .07);
+  padding: 7px 8px calc(6px + var(--safe-bot));
+  display: flex; flex-direction: column; gap: 6px;
+}
+.tmu-kbd-dock.kb-open { padding-bottom: 6px; }
+.tmu-cmdbar {
+  display: flex; align-items: center; gap: 6px;
+  background: #22263a; border: 1px solid rgba(255, 255, 255, .09);
+  border-radius: 18px; padding: 4px 6px 4px 12px;
+}
+.tmu-cmdbar input {
+  flex: 1; min-width: 0; background: transparent; border: none; outline: none;
+  color: #eef3fa; font-size: 14px; font-family: var(--ff-m); height: 30px;
+}
+.tmu-cmdbar input::placeholder { color: #7b85a3; font-family: var(--ff); }
+.tmu-cmd-pill {
+  height: 28px; padding: 0 11px; border-radius: 14px; border: none;
+  background: rgba(255, 255, 255, .10); color: #cbd5e1;
+  font-size: .74rem; font-weight: 700; cursor: pointer; flex-shrink: 0;
+  display: inline-flex; align-items: center; gap: 4px;
+}
+.tmu-cmd-pill:active { background: rgba(53, 208, 127, .24); color: #35d07f; }
+.tmu-cmd-pill.send { background: rgba(53, 208, 127, .20); color: #35d07f; }
+
+.tmu-accbar {
+  display: flex; align-items: center; justify-content: space-between; gap: 3px;
+  overflow-x: auto; scrollbar-width: none;
+}
+.tmu-accbar::-webkit-scrollbar { display: none; }
+.tmu-key {
+  min-width: 35px; height: 38px; padding: 0 6px; border-radius: 10px;
+  border: 1px solid transparent; background: transparent; color: #35d07f;
+  font-family: var(--ff-m); font-size: .76rem; font-weight: 700;
+  display: inline-flex; flex-direction: column; align-items: center; justify-content: center;
+  line-height: 1.08; cursor: pointer; flex-shrink: 0; user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.tmu-key:active { background: rgba(53, 208, 127, .18); transform: scale(.94); }
+.tmu-key.armed {
+  background: rgba(53, 208, 127, .24); border-color: #35d07f; color: #eafff4;
+}
+.tmu-key.locked {
+  background: #35d07f; border-color: #35d07f; color: #0a1418;
+}
+.tmu-key.grid-btn {
+  width: 38px; height: 38px; border-radius: 11px;
+  background: #272c44; border: 1px solid rgba(53, 208, 127, .26); color: #35d07f;
+}
+.tmu-key.grid-btn.open { background: #35d07f; color: #0a1418; }
+
+.tmu-keypad {
+  display: none; flex-direction: column; gap: 5px;
+  padding-top: 4px; border-top: 1px solid rgba(255, 255, 255, .06);
+}
+.tmu-keypad.open { display: flex; }
+.tmu-kp-row { display: flex; align-items: center; gap: 4px; overflow-x: auto; scrollbar-width: none; }
+.tmu-kp-row::-webkit-scrollbar { display: none; }
+.tmu-kp-btn {
+  flex: 1 0 auto; min-width: 36px; height: 33px; padding: 0 8px; border-radius: 9px;
+  background: #232840; border: 1px solid rgba(255, 255, 255, .08); color: #dbeafe;
+  font-family: var(--ff-m); font-size: .73rem; font-weight: 700;
+  display: inline-flex; align-items: center; justify-content: center; cursor: pointer;
+}
+.tmu-kp-btn:active { background: rgba(53, 208, 127, .26); color: #35d07f; border-color: rgba(53, 208, 127, .45); }
+.tmu-kp-btn.ctrl { color: #fca5a5; border-color: rgba(244, 63, 94, .25); }
+.tmu-kp-btn.arrow { color: #35d07f; font-size: .92rem; min-width: 44px; }
+
+/* ── Full SFTP Pane ── */
+.tmu-sftp-bar {
+  padding: 8px 12px; background: #181c2d;
+  border-bottom: 1px solid rgba(255, 255, 255, .06);
+  display: flex; flex-direction: column; gap: 7px; flex-shrink: 0;
+}
+.tmu-sftp-host-row {
+  display: flex; align-items: center; gap: 6px;
+}
+.tmu-sftp-sel {
+  flex: 1; min-width: 0; height: 36px; border-radius: 11px;
+  background: #23283d; border: 1px solid rgba(255, 255, 255, .10);
+  color: #f1f5f9; font-size: .8rem; font-weight: 700; padding: 0 10px; outline: none;
+  font-family: var(--ff);
+}
+.tmu-sftp-crumb {
+  direction: ltr; display: flex; align-items: center; gap: 4px;
+  overflow-x: auto; scrollbar-width: none; padding: 4px 8px; border-radius: 10px;
+  background: #121523; border: 1px solid rgba(255, 255, 255, .07);
+  font-family: var(--ff-m); font-size: .73rem;
+}
+.tmu-sftp-crumb::-webkit-scrollbar { display: none; }
+.tmu-crumb-seg {
+  color: #93c5fd; cursor: pointer; padding: 2px 5px; border-radius: 6px; white-space: nowrap;
+}
+.tmu-crumb-seg:active { background: rgba(56, 189, 248, .20); }
+.tmu-crumb-sep { color: #64748b; }
+.tmu-sftp-acts {
+  display: flex; align-items: center; gap: 6px; overflow-x: auto; scrollbar-width: none;
+}
+.tmu-sftp-acts::-webkit-scrollbar { display: none; }
+.tmu-sbtn {
+  height: 33px; padding: 0 10px; border-radius: 10px; flex-shrink: 0;
+  background: #23283d; border: 1px solid rgba(255, 255, 255, .09); color: #e2e8f0;
+  font-size: .73rem; font-weight: 700; display: inline-flex; align-items: center; gap: 5px;
+  cursor: pointer; white-space: nowrap; font-family: var(--ff);
+}
+.tmu-sbtn:active { transform: scale(.96); }
+.tmu-sbtn.pri { background: rgba(53, 208, 127, .16); border-color: rgba(53, 208, 127, .42); color: #35d07f; }
+.tmu-sbtn.sky { background: rgba(56, 189, 248, .15); border-color: rgba(56, 189, 248, .40); color: #7dd3fc; }
+.tmu-sbtn.warn { background: rgba(245, 158, 11, .15); border-color: rgba(245, 158, 11, .40); color: #fcd34d; }
+.tmu-sbtn.bad { background: rgba(244, 63, 94, .15); border-color: rgba(244, 63, 94, .40); color: #fda4af; }
+.tmu-sftp-prog {
+  display: none; padding: 7px 12px; background: #142429;
+  border-bottom: 1px solid rgba(56, 189, 248, .30); flex-shrink: 0;
+}
+.tmu-sftp-prog.show { display: block; }
+.tmu-sftp-batch {
+  display: none; align-items: center; justify-content: space-between; gap: 8px;
+  padding: 7px 12px; background: rgba(56, 189, 248, .12);
+  border-bottom: 1px solid rgba(56, 189, 248, .32); flex-shrink: 0;
+}
+.tmu-sftp-batch.show { display: flex; }
+.tmu-f-row {
+  direction: ltr;
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  padding: 10px 11px; border-radius: 13px; margin-bottom: 6px;
+  background: #1e2234; border: 1px solid rgba(255, 255, 255, .05);
+  cursor: pointer; transition: background .12s ease, border-color .12s ease;
+}
+.tmu-f-row:active { background: #262b42; }
+.tmu-f-row.sel { border-color: #38bdf8; background: rgba(56, 189, 248, .12); }
+.tmu-f-l { display: flex; align-items: center; gap: 10px; min-width: 0; flex: 1; }
+.tmu-f-ico {
+  width: 36px; height: 36px; border-radius: 10px; flex-shrink: 0;
+  display: inline-flex; align-items: center; justify-content: center;
+  background: rgba(255, 255, 255, .05); color: #94a3b8;
+}
+.tmu-f-ico.dir { background: rgba(245, 158, 11, .14); color: #fbbf24; }
+.tmu-f-ico.link { background: rgba(168, 85, 247, .15); color: #c084fc; }
+.tmu-f-ico.arc { background: rgba(244, 63, 94, .14); color: #fb7185; }
+.tmu-f-ico.code { background: rgba(53, 208, 127, .14); color: #35d07f; }
+.tmu-f-meta { min-width: 0; flex: 1; }
+.tmu-f-name {
+  font-size: .84rem; font-weight: 700; color: #f1f5f9;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.tmu-f-sub {
+  font-size: .68rem; color: #8c96b2; font-family: var(--ff-m); margin-top: 2px;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.tmu-f-chk {
+  width: 19px; height: 19px; accent-color: #38bdf8; flex-shrink: 0;
+}
+
+/* ── Termius Sub-Modals (z-index 1850, above #tm-termius 1700, below #wa-dialog-bg 2600) ── */
+.tmu-modal-bg {
+  position: fixed; inset: 0; z-index: 1850;
+  display: none; align-items: flex-end; justify-content: center;
+  background: rgba(4, 7, 15, .72); backdrop-filter: blur(6px);
+  padding: 12px 10px calc(12px + var(--safe-bot));
+}
+.tmu-modal-bg.open { display: flex; }
+.tmu-modal-bg.full { padding: 0; align-items: stretch; }
+.tmu-sheet {
+  width: 100%; max-width: 540px; max-height: 86dvh; overflow-y: auto;
+  background: #1a1e30; color: #eef3fa;
+  border: 1px solid rgba(255, 255, 255, .12); border-radius: 20px;
+  padding: 14px 15px; box-shadow: 0 20px 50px rgba(0, 0, 0, .65);
+}
+.tmu-sheet.full {
+  max-width: 100%; max-height: 100dvh; height: 100dvh; border-radius: 0; border: none;
+  display: flex; flex-direction: column; padding: calc(var(--safe-top) + 10px) 12px calc(12px + var(--safe-bot));
+}
+.tmu-sheet .wa-inp, .tmu-sheet .wa-sel, .tmu-sheet .wa-ta {
+  background: #121523; border-color: rgba(255, 255, 255, .11); color: #f1f5f9;
+}
+.tmu-act-item {
+  width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  padding: 11px 12px; border-radius: 12px; margin-bottom: 6px;
+  background: #23283d; border: 1px solid rgba(255, 255, 255, .07); color: #f1f5f9;
+  font-size: .83rem; font-weight: 700; cursor: pointer; font-family: var(--ff);
+}
+.tmu-act-item:active { background: #2c3350; }
+.tmu-act-item.bad { color: #fda4af; border-color: rgba(244, 63, 94, .28); background: rgba(244, 63, 94, .10); }
+.tmu-ed-ta {
+  flex: 1; width: 100%; min-height: 0; resize: none;
+  background: #0f1220; color: #e2e8f0; border: 1px solid rgba(255, 255, 255, .10);
+  border-radius: 12px; padding: 10px 12px; outline: none;
+  font-family: "JetBrains Mono", Menlo, Consolas, ui-monospace, monospace;
+  font-size: 13px; line-height: 1.48; direction: ltr; text-align: left;
+  tab-size: 2; white-space: pre; overflow: auto;
+}
+.tmu-ed-ta.wrap { white-space: pre-wrap; word-break: break-word; }
+.tmu-s2s-browser {
+  max-height: 205px; overflow-y: auto; background: #121523;
+  border: 1px solid rgba(255, 255, 255, .08); border-radius: 12px; padding: 6px;
+  margin-top: 6px;
+}
+.tmu-s2s-item {
+  direction: ltr; display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  padding: 7px 9px; border-radius: 9px; cursor: pointer; font-size: .78rem;
+}
+.tmu-s2s-item:active, .tmu-s2s-item.picked { background: rgba(56, 189, 248, .18); color: #7dd3fc; }
+.tmu-chmod-grid {
+  display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 10px 0;
+}
+.tmu-chmod-col {
+  background: #121523; border: 1px solid rgba(255, 255, 255, .08); border-radius: 12px; padding: 9px;
+}
 </style>
 </head>
 <body data-theme="dark">
@@ -1211,8 +1705,9 @@ body.light .wa-err-box { color: #be123c; background: rgba(225, 29, 72, 0.1); }
       </button>
 
       <div class="wa-dr-grp" data-i="dr_tools">ابزارها و فایل‌ها</div>
-      <button type="button" class="wa-dr-item" data-view="terminal" onclick="waGoDrawer('terminal')">
-        <span class="wa-dr-item-l"><span class="wa-dr-ico"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/></svg></span><span data-i="m_terminal">ترمینال و اجرای دستور</span></span>
+      <button type="button" class="wa-dr-item" data-view="terminal" onclick="waCloseDrawer(); waOpenTermius('hosts')">
+        <span class="wa-dr-item-l"><span class="wa-dr-ico" style="color:#35d07f;"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/></svg></span><span data-i="m_terminal">ترمینال و SFTP (Termius)</span></span>
+        <span class="wa-pill ok mono" id="dr-tmu-st">SSH</span>
       </button>
       <button type="button" class="wa-dr-item" data-view="storage" onclick="waGoDrawer('storage')">
         <span class="wa-dr-item-l"><span class="wa-dr-ico"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg></span><span data-i="m_storage_bak">فایل‌ها و بکاپ</span></span>
@@ -1291,6 +1786,28 @@ body.light .wa-err-box { color: #be123c; background: rgba(225, 29, 72, 0.1); }
         </div>
       </div>
 
+      <!-- 2.5 Standalone Termius Terminal & SFTP Single Dashboard Option -->
+      <div class="wa-termius-hero" id="ov-termius-hero" onclick="waOpenTermius('hosts')" role="button" tabindex="0">
+        <div class="wa-termius-hero-l">
+          <span class="wa-termius-hero-ico">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/></svg>
+          </span>
+          <div class="wa-termius-hero-txt">
+            <div class="wa-termius-hero-t">
+              <span data-i="tmu_dash_title">ترمینال و SFTP</span>
+              <span class="wa-termius-live-badge mono hidden" id="ov-tmu-live-badge">1 LIVE</span>
+            </div>
+            <div class="wa-termius-hero-s" data-i="tmu_dash_sub">شبیه Termius · SSH زنده، کیبورد کنترلی و انتقال فایل</div>
+          </div>
+        </div>
+        <div class="wa-termius-hero-r">
+          <button type="button" class="wa-termius-pill-sftp mono" onclick="event.stopPropagation(); waOpenTermius('sftp')">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
+            <span>SFTP</span>
+          </button>
+        </div>
+      </div>
+
       <!-- 3. Always-Visible Quick Action Cards (Unified MBot Mini App Design Language) -->
       <div class="wa-qa-grid">
         <!-- Row 1: Outbound, Domains/DNS, Benchmark -->
@@ -1323,14 +1840,14 @@ body.light .wa-err-box { color: #be123c; background: rgba(225, 29, 72, 0.1); }
           </span>
         </button>
 
-        <!-- Row 2: Terminal, Storage Box, Backup & Restore -->
-        <button type="button" class="wa-qa-card" onclick="waGo('terminal')">
+        <!-- Row 2: Engines & Bundles, Storage Box, Backup & Restore -->
+        <button type="button" class="wa-qa-card" onclick="waGo('settings'); waSwitchSetSub('engines')">
           <span class="wa-qa-ico">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round"><polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/></svg>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><polyline points="3.27 6.96 12 12.01 20.73 6.96"/><line x1="12" y1="22.08" x2="12" y2="12"/></svg>
           </span>
           <span class="wa-qa-meta">
-            <span class="wa-qa-lbl" data-i="sc_term">ترمینال</span>
-            <span class="wa-qa-sub" data-i="sc_term_sub">اجرای دستور SSH</span>
+            <span class="wa-qa-lbl" data-i="m_engines">موتورها و باندل</span>
+            <span class="wa-qa-sub" data-i="sc_eng_sub">نصب و آپدیت هسته</span>
           </span>
         </button>
         <button type="button" class="wa-qa-card" onclick="waGo('storage')">
@@ -2747,6 +3264,374 @@ body.light .wa-err-box { color: #be123c; background: rgba(225, 29, 72, 0.1); }
   </div>
 </div>
 
+<!-- ════════════════════ TERMIUS iOS TERMINAL & FULL SFTP OVERLAY ════════════════════ -->
+<div id="tm-termius" class="tmu-overlay" aria-label="Termius Terminal & SFTP">
+  <header class="tmu-top">
+    <div class="tmu-top-l">
+      <button type="button" class="tmu-cbtn" id="tmu-back-btn" onclick="tmuHandleBack()" title="Back to MControl" aria-label="Back">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
+      </button>
+    </div>
+    <div class="tmu-top-c">
+      <div class="tmu-top-title" id="tmu-hdr-title">Hosts</div>
+      <div class="tmu-top-sub mono" id="tmu-hdr-sub">MControl</div>
+    </div>
+    <div class="tmu-top-r" id="tmu-hdr-actions">
+      <button type="button" class="tmu-cbtn sky hidden" id="tmu-btn-jump-sftp" onclick="tmuJumpActiveToSFTP()" title="Open SFTP for this host">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
+      </button>
+      <button type="button" class="tmu-cbtn" id="tmu-btn-add" onclick="tmuOpenAddHostModal()" title="Add Custom SSH Host">
+        <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+      </button>
+      <button type="button" class="tmu-cbtn" id="tmu-btn-more" onclick="tmuOpenMoreMenu()" title="More options">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><circle cx="5" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/></svg>
+      </button>
+    </div>
+  </header>
+
+  <div class="tmu-body">
+    <!-- PANE 1: HOSTS LIST (Screenshot 2) -->
+    <div id="tmu-pane-hosts" class="tmu-pane active">
+      <div class="tmu-scroll">
+        <div class="tmu-search-wrap">
+          <span class="tmu-search-ico"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg></span>
+          <input id="tmu-host-search" class="tmu-search-inp" placeholder="Search" oninput="tmuRenderHosts()">
+        </div>
+        <div class="tmu-filter-row" id="tmu-host-filters">
+          <button type="button" class="tmu-fchip active" data-hf="all" onclick="tmuSetHostFilter('all')">همه</button>
+          <button type="button" class="tmu-fchip" data-hf="live" onclick="tmuSetHostFilter('live')">سشن فعال</button>
+          <button type="button" class="tmu-fchip" data-hf="iran" onclick="tmuSetHostFilter('iran')">ایران</button>
+          <button type="button" class="tmu-fchip" data-hf="foreign" onclick="tmuSetHostFilter('foreign')">خارج</button>
+          <button type="button" class="tmu-fchip" data-hf="custom" onclick="tmuSetHostFilter('custom')">دلخواه</button>
+        </div>
+        <div class="tmu-sec-lbl">
+          <span id="tmu-hosts-lbl">Hosts</span>
+          <span class="mono" id="tmu-hosts-cnt" style="font-size:.7rem;">0</span>
+        </div>
+        <div id="tmu-host-list" class="tmu-host-list"></div>
+      </div>
+    </div>
+
+    <!-- PANE 2: INTERACTIVE LIVE TERMINAL (Screenshot 1) -->
+    <div id="tmu-pane-term" class="tmu-pane">
+      <div id="tmu-sess-tabs" class="tmu-sess-tabs hidden"></div>
+      <div id="tmu-term-stage" class="tmu-term-stage" data-tthm="termius" onclick="tmuFocusInput(event)">
+        <div id="tmu-term-screen" class="tmu-term-screen"></div>
+      </div>
+      <textarea id="tmu-kbd-proxy" class="tmu-term-proxy" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" enterkeyhint="send" aria-label="Terminal keyboard input"></textarea>
+      <span id="tmu-term-measure" class="tmu-term-measure">MMMMMMMMMM</span>
+
+      <!-- Termius Bottom Quick Bar + Green Mobile Accessory Keyboard -->
+      <div id="tmu-kbd-dock" class="tmu-kbd-dock">
+        <div class="tmu-cmdbar">
+          <input id="tmu-quick-inp" type="text" placeholder="دستور سریع یا اسنیپت..." autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" onkeydown="if(event.key==='Enter'){event.preventDefault();tmuSendQuickInput();}">
+          <button type="button" class="tmu-cmd-pill" onclick="tmuPasteClipboard()">Paste</button>
+          <button type="button" class="tmu-cmd-pill" onclick="tmuOpenSnippets()" title="Snippets">⚡</button>
+          <button type="button" class="tmu-cmd-pill send" onclick="tmuSendQuickInput()" title="Send">↵</button>
+        </div>
+        <div class="tmu-accbar">
+          <button type="button" class="tmu-key" onpointerdown="event.preventDefault()" onclick="tmuSendRaw('\x1b[Z')"><span>shift</span><span>tab</span></button>
+          <button type="button" class="tmu-key" onpointerdown="event.preventDefault()" onclick="tmuSendChar('?')">?</button>
+          <button type="button" class="tmu-key" onpointerdown="event.preventDefault()" onclick="tmuSendChar('/')">/</button>
+          <button type="button" class="tmu-key" onpointerdown="event.preventDefault()" onclick="tmuQuickAttachUpload()" title="Upload file to this server">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="m21.44 11.05-9.19 9.19a6 6 0 0 1-8.49-8.49l8.57-8.57A4 4 0 1 1 18 8.84l-8.59 8.57a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg>
+          </button>
+          <button type="button" class="tmu-key" onpointerdown="event.preventDefault()" onclick="tmuSendRaw('\x1b')">esc</button>
+          <button type="button" class="tmu-key" onpointerdown="event.preventDefault()" onclick="tmuSendRaw('\t')">tab</button>
+          <button type="button" class="tmu-key" id="tmu-mod-ctrl" onpointerdown="event.preventDefault()" onclick="tmuToggleMod('ctrl')">ctrl</button>
+          <button type="button" class="tmu-key" id="tmu-mod-alt" onpointerdown="event.preventDefault()" onclick="tmuToggleMod('alt')">alt</button>
+          <button type="button" class="tmu-key" id="tmu-mod-shift" onpointerdown="event.preventDefault()" onclick="tmuToggleMod('shift')">shift</button>
+          <button type="button" class="tmu-key grid-btn" id="tmu-kp-toggle" onpointerdown="event.preventDefault()" onclick="tmuToggleKeypad()" title="Arrows & Extra Keys">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="6" height="6" rx="1.4"/><rect x="14" y="4" width="6" height="6" rx="1.4"/><rect x="4" y="14" width="6" height="6" rx="1.4"/><rect x="14" y="14" width="6" height="6" rx="1.4"/></svg>
+          </button>
+        </div>
+        <div id="tmu-keypad" class="tmu-keypad">
+          <div class="tmu-kp-row">
+            <button type="button" class="tmu-kp-btn arrow" onpointerdown="event.preventDefault()" onclick="tmuSendArrow('D')">←</button>
+            <button type="button" class="tmu-kp-btn arrow" onpointerdown="event.preventDefault()" onclick="tmuSendArrow('A')">↑</button>
+            <button type="button" class="tmu-kp-btn arrow" onpointerdown="event.preventDefault()" onclick="tmuSendArrow('B')">↓</button>
+            <button type="button" class="tmu-kp-btn arrow" onpointerdown="event.preventDefault()" onclick="tmuSendArrow('C')">→</button>
+            <button type="button" class="tmu-kp-btn" onpointerdown="event.preventDefault()" onclick="tmuSendRaw('\x1b[H')">Home</button>
+            <button type="button" class="tmu-kp-btn" onpointerdown="event.preventDefault()" onclick="tmuSendRaw('\x1b[F')">End</button>
+            <button type="button" class="tmu-kp-btn" onpointerdown="event.preventDefault()" onclick="tmuSendRaw('\x1b[5~')">PgUp</button>
+            <button type="button" class="tmu-kp-btn" onpointerdown="event.preventDefault()" onclick="tmuSendRaw('\x1b[6~')">PgDn</button>
+          </div>
+          <div class="tmu-kp-row">
+            <button type="button" class="tmu-kp-btn ctrl" onpointerdown="event.preventDefault()" onclick="tmuSendRaw('\x03')">^C</button>
+            <button type="button" class="tmu-kp-btn ctrl" onpointerdown="event.preventDefault()" onclick="tmuSendRaw('\x04')">^D</button>
+            <button type="button" class="tmu-kp-btn ctrl" onpointerdown="event.preventDefault()" onclick="tmuSendRaw('\x1a')">^Z</button>
+            <button type="button" class="tmu-kp-btn" onpointerdown="event.preventDefault()" onclick="tmuSendRaw('\x0c')">^L</button>
+            <button type="button" class="tmu-kp-btn" onpointerdown="event.preventDefault()" onclick="tmuSendRaw('\x01')">^A</button>
+            <button type="button" class="tmu-kp-btn" onpointerdown="event.preventDefault()" onclick="tmuSendRaw('\x05')">^E</button>
+            <button type="button" class="tmu-kp-btn" onpointerdown="event.preventDefault()" onclick="tmuSendRaw('\x18')">^X</button>
+            <button type="button" class="tmu-kp-btn" onpointerdown="event.preventDefault()" onclick="tmuSendRaw('\x0f')">^O</button>
+            <button type="button" class="tmu-kp-btn" onpointerdown="event.preventDefault()" onclick="tmuSendRaw('\x12')">^R</button>
+            <button type="button" class="tmu-kp-btn" onpointerdown="event.preventDefault()" onclick="tmuSendRaw('\x1b[3~')">Del</button>
+          </div>
+          <div class="tmu-kp-row">
+            <button type="button" class="tmu-kp-btn" onpointerdown="event.preventDefault()" onclick="tmuSendChar('|')">|</button>
+            <button type="button" class="tmu-kp-btn" onpointerdown="event.preventDefault()" onclick="tmuSendChar('~')">~</button>
+            <button type="button" class="tmu-kp-btn" onpointerdown="event.preventDefault()" onclick="tmuSendChar('-')">-</button>
+            <button type="button" class="tmu-kp-btn" onpointerdown="event.preventDefault()" onclick="tmuSendChar('_')">_</button>
+            <button type="button" class="tmu-kp-btn" onpointerdown="event.preventDefault()" onclick="tmuSendChar('&gt;')">&gt;</button>
+            <button type="button" class="tmu-kp-btn" onpointerdown="event.preventDefault()" onclick="tmuSendChar('&lt;')">&lt;</button>
+            <button type="button" class="tmu-kp-btn" onpointerdown="event.preventDefault()" onclick="tmuSendChar('&amp;')">&amp;</button>
+            <button type="button" class="tmu-kp-btn" onpointerdown="event.preventDefault()" onclick="tmuSendChar('$')">$</button>
+            <button type="button" class="tmu-kp-btn" onpointerdown="event.preventDefault()" onclick="tmuSendChar('*')">*</button>
+            <button type="button" class="tmu-kp-btn" onpointerdown="event.preventDefault()" onclick="tmuSendChar('\\')">\</button>
+            <button type="button" class="tmu-kp-btn" onpointerdown="event.preventDefault()" onclick="tmuSendChar('&quot;')">"</button>
+            <button type="button" class="tmu-kp-btn" onpointerdown="event.preventDefault()" onclick="tmuSendChar('\'')">'</button>
+            <button type="button" class="tmu-kp-btn" onpointerdown="event.preventDefault()" onclick="tmuSendChar('`')">`</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- PANE 3: FULL SFTP FILE MANAGER & SERVER-TO-SERVER TRANSFER -->
+    <div id="tmu-pane-sftp" class="tmu-pane">
+      <div class="tmu-sftp-bar">
+        <div class="tmu-sftp-host-row">
+          <select id="tmu-sftp-host" class="tmu-sftp-sel" onchange="tmuSftpSelectHost(this.value)"></select>
+          <button type="button" class="tmu-sbtn pri" onclick="tmuSftpOpenTermForCur()" title="Open Terminal for this host">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/></svg>
+          </button>
+          <button type="button" class="tmu-sbtn" onclick="tmuSftpRefresh()" title="Refresh">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
+          </button>
+        </div>
+        <div class="wa-row" style="gap:5px; flex-wrap:nowrap;">
+          <div id="tmu-sftp-crumb" class="tmu-sftp-crumb" style="flex:1; min-width:0;">/</div>
+          <button type="button" class="tmu-sbtn" style="height:29px; padding:0 8px;" onclick="tmuSftpPromptPath()" title="Go to path">✎</button>
+          <button type="button" class="tmu-sbtn" style="height:29px; padding:0 8px;" onclick="tmuSftpGoUp()" title="Parent folder">..</button>
+        </div>
+        <div class="tmu-sftp-acts">
+          <input type="file" id="tmu-sftp-up-files" class="hidden" multiple onchange="tmuSftpUploadInput(this, false)">
+          <input type="file" id="tmu-sftp-up-dir" class="hidden" webkitdirectory directory multiple onchange="tmuSftpUploadInput(this, true)">
+          <button type="button" class="tmu-sbtn pri" onclick="$('tmu-sftp-up-files').click()">⬆ <span data-i="sftp_up_file">آپلود فایل</span></button>
+          <button type="button" class="tmu-sbtn sky" onclick="$('tmu-sftp-up-dir').click()">📁 <span data-i="sftp_up_dir">آپلود پوشه</span></button>
+          <button type="button" class="tmu-sbtn warn" onclick="tmuSftpOpenPullModal()">⇄ <span data-i="sftp_pull">از سرور دیگر</span></button>
+          <button type="button" class="tmu-sbtn" onclick="tmuSftpNewFolder()">+ <span data-i="sftp_mkdir">پوشه</span></button>
+          <button type="button" class="tmu-sbtn" onclick="tmuSftpNewFile()">+ <span data-i="sftp_newfile">فایل</span></button>
+          <button type="button" class="tmu-sbtn" id="tmu-sftp-selmode-btn" onclick="tmuSftpToggleSelectMode()">☑ <span data-i="sftp_select">انتخاب</span></button>
+          <button type="button" class="tmu-sbtn" id="tmu-sftp-hidden-btn" onclick="tmuSftpToggleHidden()">.*</button>
+          <button type="button" class="tmu-sbtn" id="tmu-sftp-sort-btn" onclick="tmuSftpCycleSort()">⇅</button>
+        </div>
+        <div class="tmu-search-wrap" style="margin:0;">
+          <span class="tmu-search-ico"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg></span>
+          <input id="tmu-sftp-filter" class="tmu-search-inp" style="height:34px; font-size:13px;" placeholder="Filter files..." oninput="tmuSftpRenderList()">
+        </div>
+      </div>
+
+      <div id="tmu-sftp-prog" class="tmu-sftp-prog">
+        <div class="wa-between" style="font-size:.73rem; margin-bottom:4px;">
+          <span id="tmu-sftp-prog-msg" style="color:#7dd3fc; font-weight:700; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">Uploading...</span>
+          <b class="mono" id="tmu-sftp-prog-pct" style="color:#35d07f;">0%</b>
+        </div>
+        <div class="wa-bar-track"><div class="wa-bar-fill" id="tmu-sftp-prog-bar" style="width:0%"></div></div>
+      </div>
+
+      <div id="tmu-sftp-batch" class="tmu-sftp-batch">
+        <span style="font-size:.76rem; font-weight:800; color:#7dd3fc;" id="tmu-sftp-batch-cnt">0 انتخاب‌شده</span>
+        <div class="wa-row" style="gap:6px;">
+          <button type="button" class="tmu-sbtn sky" onclick="tmuSftpTransferSelected()">⇄ ارسال به سرور</button>
+          <button type="button" class="tmu-sbtn bad" onclick="tmuSftpDeleteSelected()">حذف</button>
+          <button type="button" class="tmu-sbtn" onclick="tmuSftpClearSel()">لغو</button>
+        </div>
+      </div>
+
+      <div id="tmu-sftp-list" class="tmu-scroll" style="padding-top:8px;"></div>
+    </div>
+
+    <!-- Floating Glassmorphic Bottom Switcher: Terminal | SFTP (Screenshot 2 style) -->
+    <div id="tmu-dock-wrap" class="tmu-dock-wrap">
+      <div class="tmu-dock" role="tablist" aria-label="Termius Mode">
+        <button type="button" class="tmu-dock-btn is-term active" id="tmu-dock-term" onclick="tmuSwitchMode('terminal')" role="tab">
+          <span class="tmu-dock-badge mono" id="tmu-dock-badge">0</span>
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/></svg>
+          <span>Terminal</span>
+        </button>
+        <button type="button" class="tmu-dock-btn is-sftp" id="tmu-dock-sftp" onclick="tmuSwitchMode('sftp')" role="tab">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/><path d="M12 11v6"/><path d="m9 14 3-3 3 3"/></svg>
+          <span>SFTP</span>
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Termius Sub-Modal 1: Add / Quick-Connect Custom SSH Host -->
+<div id="tmu-m-add" class="tmu-modal-bg" onclick="if(event.target===this)tmuCloseSub('tmu-m-add')">
+  <div class="tmu-sheet">
+    <div class="wa-between" style="margin-bottom:12px;">
+      <strong id="tmu-add-title">افزودن / اتصال سریع هاست SSH</strong>
+      <button type="button" class="wa-btn bad sm" onclick="tmuCloseSub('tmu-m-add')">✕</button>
+    </div>
+    <div class="wa-grid2">
+      <div class="wa-field"><label>آی‌پی یا دامنه (Host)</label><input id="tmu-ch-host" class="wa-inp mono" placeholder="1.2.3.4" autocapitalize="off"></div>
+      <div class="wa-field"><label>پورت SSH</label><input id="tmu-ch-port" type="number" class="wa-inp mono" value="22"></div>
+    </div>
+    <div class="wa-grid2">
+      <div class="wa-field"><label>نام کاربری</label><input id="tmu-ch-user" class="wa-inp mono" value="root" autocapitalize="off"></div>
+      <div class="wa-field"><label>پروفایل SSH (اختیاری)</label><select id="tmu-ch-prof" class="wa-sel"><option value="0">— رمز دستی —</option></select></div>
+    </div>
+    <div class="wa-field"><label>رمز عبور SSH</label><input id="tmu-ch-pass" type="password" class="wa-inp" placeholder="••••••••"></div>
+    <label class="wa-check-row"><span>ذخیره رمز عبور برای اتصال‌های بعدی</span><input type="checkbox" id="tmu-ch-save" checked></label>
+    <label class="wa-check-row"><span>اتصال از طریق اوتباند مستر (Outbound)</span><input type="checkbox" id="tmu-ch-ob"></label>
+    <div class="wa-grid2" style="margin-top:10px;">
+      <button type="button" class="wa-btn sky" onclick="tmuConnectCustomHost('sftp')">باز کردن SFTP</button>
+      <button type="button" class="wa-btn pri" onclick="tmuConnectCustomHost('terminal')">اتصال به ترمینال</button>
+    </div>
+  </div>
+</div>
+
+<!-- Termius Sub-Modal 2: Server SSH Remember-Once Auth -->
+<div id="tmu-m-auth" class="tmu-modal-bg" onclick="if(event.target===this)tmuCloseSub('tmu-m-auth')">
+  <div class="tmu-sheet">
+    <div class="wa-between" style="margin-bottom:10px;">
+      <strong id="tmu-auth-title">احراز هویت SSH سرور</strong>
+      <button type="button" class="wa-btn bad sm" onclick="tmuCloseSub('tmu-m-auth')">✕</button>
+    </div>
+    <div id="tmu-auth-sub" class="mono" style="font-size:.74rem; color:#9aa7c2; margin-bottom:10px;"></div>
+    <input type="hidden" id="tmu-auth-sid" value="0">
+    <input type="hidden" id="tmu-auth-mode" value="terminal">
+    <div class="wa-grid2">
+      <div class="wa-field"><label>نام کاربری</label><input id="tmu-auth-user" class="wa-inp mono" value="root"></div>
+      <div class="wa-field"><label>پورت</label><input id="tmu-auth-port" type="number" class="wa-inp mono" value="22"></div>
+    </div>
+    <div class="wa-field"><label>رمز عبور SSH (یکبار ذخیره می‌شود)</label><input id="tmu-auth-pass" type="password" class="wa-inp" placeholder="••••••••" onkeydown="if(event.key==='Enter')tmuSubmitSrvAuth()"></div>
+    <button type="button" id="tmu-auth-btn" class="wa-btn pri" style="width:100%; padding:11px;" onclick="tmuSubmitSrvAuth()">تایید، ذخیره و اتصال</button>
+  </div>
+</div>
+
+<!-- Termius Sub-Modal 3: More Menu (Theme, Font Size, Active Sessions, Fleet Exec) -->
+<div id="tmu-m-more" class="tmu-modal-bg" onclick="if(event.target===this)tmuCloseSub('tmu-m-more')">
+  <div class="tmu-sheet">
+    <div class="wa-between" style="margin-bottom:12px;">
+      <strong>تنظیمات و ابزارهای ترمینال</strong>
+      <button type="button" class="wa-btn bad sm" onclick="tmuCloseSub('tmu-m-more')">✕</button>
+    </div>
+    <div class="wa-field">
+      <label>تم ترمینال</label>
+      <div class="wa-chips" id="tmu-thm-chips">
+        <button type="button" class="wa-chip" data-tthm="termius" onclick="tmuSetTermTheme('termius')">Termius Green</button>
+        <button type="button" class="wa-chip" data-tthm="dark" onclick="tmuSetTermTheme('dark')">Classic Dark</button>
+        <button type="button" class="wa-chip" data-tthm="dracula" onclick="tmuSetTermTheme('dracula')">Dracula</button>
+        <button type="button" class="wa-chip" data-tthm="matrix" onclick="tmuSetTermTheme('matrix')">Matrix</button>
+        <button type="button" class="wa-chip" data-tthm="light" onclick="tmuSetTermTheme('light')">Light</button>
+      </div>
+    </div>
+    <div class="wa-between" style="padding:9px 11px; border-radius:12px; background:#121523; margin-bottom:10px;">
+      <span style="font-size:.8rem; font-weight:700;">اندازه فونت ترمینال</span>
+      <div class="wa-row" style="gap:6px;">
+        <button type="button" class="tmu-sbtn" onclick="tmuStepFont(-1)">A-</button>
+        <span class="mono" id="tmu-fs-lbl" style="font-size:.8rem; min-width:38px; text-align:center;">12.5</span>
+        <button type="button" class="tmu-sbtn" onclick="tmuStepFont(1)">A+</button>
+      </div>
+    </div>
+    <div id="tmu-more-term-acts" class="hidden" style="margin-bottom:8px;">
+      <button type="button" class="tmu-act-item" onclick="tmuCloseSub('tmu-m-more'); tmuReconnectActive()"><span>↻ اتصال مجدد سشن فعلی</span><span class="mono" style="color:#35d07f;">Reconnect</span></button>
+      <button type="button" class="tmu-act-item" onclick="tmuCloseSub('tmu-m-more'); tmuCopyTermOutput()"><span>⎘ کپی متن صفحه ترمینال</span><span class="mono" style="color:#7dd3fc;">Copy</span></button>
+      <button type="button" class="tmu-act-item" onclick="tmuCloseSub('tmu-m-more'); tmuClearActiveScreen()"><span>⌫ پاک کردن صفحه</span><span class="mono">Clear</span></button>
+      <button type="button" class="tmu-act-item bad" onclick="tmuCloseSub('tmu-m-more'); tmuCloseActiveSession()"><span>✕ بستن کامل این سشن</span><span class="mono">Close</span></button>
+    </div>
+    <button type="button" class="tmu-act-item" onclick="tmuCloseSub('tmu-m-more'); tmuOpenSnippets()"><span>⚡ اسنیپت‌ها و دستورات آماده</span><span>›</span></button>
+    <button type="button" class="tmu-act-item" onclick="tmuCloseSub('tmu-m-more'); waCloseTermius(); waGo('terminal')"><span>⌘ اجرای گروهی روی چند سرور (Fleet Exec)</span><span>›</span></button>
+    <button type="button" class="tmu-act-item" onclick="tmuCloseSub('tmu-m-more'); waCloseTermius()"><span>← بازگشت به کنترل پنل MControl</span><span>›</span></button>
+  </div>
+</div>
+
+<!-- Termius Sub-Modal 4: Snippets Vault -->
+<div id="tmu-m-snip" class="tmu-modal-bg" onclick="if(event.target===this)tmuCloseSub('tmu-m-snip')">
+  <div class="tmu-sheet">
+    <div class="wa-between" style="margin-bottom:10px;">
+      <strong>⚡ اسنیپت‌ها و اسکریپت‌های سریع</strong>
+      <button type="button" class="wa-btn bad sm" onclick="tmuCloseSub('tmu-m-snip')">✕</button>
+    </div>
+    <div id="tmu-snip-list"></div>
+  </div>
+</div>
+
+<!-- Termius Sub-Modal 5: SFTP File Action Sheet -->
+<div id="tmu-m-fact" class="tmu-modal-bg" onclick="if(event.target===this)tmuCloseSub('tmu-m-fact')">
+  <div class="tmu-sheet">
+    <div class="wa-between" style="margin-bottom:8px;">
+      <div style="min-width:0;">
+        <strong id="tmu-fact-name" class="mono" style="font-size:.86rem; word-break:break-all;">file</strong>
+        <div id="tmu-fact-meta" class="mono" style="font-size:.7rem; color:#8c96b2; margin-top:2px;"></div>
+      </div>
+      <button type="button" class="wa-btn bad sm" onclick="tmuCloseSub('tmu-m-fact')">✕</button>
+    </div>
+    <div id="tmu-fact-btns"></div>
+  </div>
+</div>
+
+<!-- Termius Sub-Modal 6: Full-Screen SFTP File Editor -->
+<div id="tmu-m-editor" class="tmu-modal-bg full">
+  <div class="tmu-sheet full">
+    <div class="wa-between" style="margin-bottom:8px; gap:8px;">
+      <div style="min-width:0; flex:1;">
+        <strong id="tmu-ed-title" class="mono" style="font-size:.85rem; display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">editor</strong>
+        <div id="tmu-ed-path" class="mono" style="font-size:.68rem; color:#8c96b2; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;"></div>
+      </div>
+      <div class="wa-row" style="gap:5px; flex-shrink:0;">
+        <button type="button" class="tmu-sbtn" id="tmu-ed-wrap-btn" onclick="tmuEdToggleWrap()">Wrap</button>
+        <button type="button" class="tmu-sbtn pri" id="tmu-ed-save-btn" onclick="tmuSftpSaveEditor()">ذخیره</button>
+        <button type="button" class="tmu-sbtn bad" onclick="tmuCloseSub('tmu-m-editor')">بستن</button>
+      </div>
+    </div>
+    <textarea id="tmu-ed-ta" class="tmu-ed-ta" spellcheck="false" autocapitalize="off" autocorrect="off"></textarea>
+  </div>
+</div>
+
+<!-- Termius Sub-Modal 7: SFTP Visual Chmod -->
+<div id="tmu-m-chmod" class="tmu-modal-bg" onclick="if(event.target===this)tmuCloseSub('tmu-m-chmod')">
+  <div class="tmu-sheet">
+    <div class="wa-between" style="margin-bottom:10px;">
+      <strong>تغییر سطح دسترسی (Chmod)</strong>
+      <button type="button" class="wa-btn bad sm" onclick="tmuCloseSub('tmu-m-chmod')">✕</button>
+    </div>
+    <div id="tmu-chmod-path" class="mono" style="font-size:.74rem; color:#7dd3fc; margin-bottom:8px; word-break:break-all;"></div>
+    <div class="wa-field"><label>کد Octal</label><input id="tmu-chmod-oct" class="wa-inp mono" maxlength="4" value="0644" oninput="tmuChmodSyncFromOct()"></div>
+    <div class="tmu-chmod-grid" id="tmu-chmod-grid"></div>
+    <button type="button" class="wa-btn pri" style="width:100%; padding:10px;" onclick="tmuSftpApplyChmod()">اعمال دسترسی</button>
+  </div>
+</div>
+
+<!-- Termius Sub-Modal 8: SFTP Server-to-Server Transfer (Push & Pull) -->
+<div id="tmu-m-s2s" class="tmu-modal-bg" onclick="if(event.target===this)tmuCloseSub('tmu-m-s2s')">
+  <div class="tmu-sheet">
+    <div class="wa-between" style="margin-bottom:10px;">
+      <strong id="tmu-s2s-title">انتقال فایل بین سرورها (Server-to-Server)</strong>
+      <button type="button" class="wa-btn bad sm" onclick="tmuCloseSub('tmu-m-s2s')">✕</button>
+    </div>
+    <div id="tmu-s2s-summary" style="font-size:.76rem; color:#93c5fd; background:#121523; padding:8px 10px; border-radius:10px; margin-bottom:10px; word-break:break-word;"></div>
+    <div class="wa-grid2">
+      <div class="wa-field">
+        <label id="tmu-s2s-host-lbl">سرور مقصد</label>
+        <select id="tmu-s2s-host" class="wa-sel" onchange="tmuS2sLoadDir('/root')"></select>
+      </div>
+      <div class="wa-field">
+        <label>نوع انتقال</label>
+        <select id="tmu-s2s-op" class="wa-sel">
+          <option value="copy">کپی (Copy)</option>
+          <option value="move">انتقال (Move / حذف مبدا)</option>
+        </select>
+      </div>
+    </div>
+    <div class="wa-field" style="margin-bottom:6px;">
+      <label id="tmu-s2s-path-lbl">مسیر روی سرور</label>
+      <div class="wa-row" style="gap:5px; flex-wrap:nowrap;">
+        <input id="tmu-s2s-path" class="wa-inp mono" value="/root" style="direction:ltr;" onkeydown="if(event.key==='Enter')tmuS2sLoadDir(this.value)">
+        <button type="button" class="tmu-sbtn" onclick="tmuS2sLoadDir($('tmu-s2s-path').value)">باز کردن</button>
+        <button type="button" class="tmu-sbtn" onclick="tmuS2sGoUp()">..</button>
+      </div>
+    </div>
+    <div id="tmu-s2s-browser" class="tmu-s2s-browser"></div>
+    <div id="tmu-s2s-picked" class="mono hidden" style="font-size:.72rem; color:#35d07f; margin-top:7px;"></div>
+    <button type="button" id="tmu-s2s-go-btn" class="wa-btn pri" style="width:100%; padding:11px; margin-top:10px;" onclick="tmuS2sExecute()">شروع انتقال بین سرورها</button>
+  </div>
+</div>
+
 <!-- Stacked Confirm / Prompt Dialog Sheet -->
 <div id="wa-dialog-bg" class="wa-dialog-bg" onclick="if(event.target===this)waResolveDialog(null)">
   <div class="wa-modal">
@@ -2864,11 +3749,24 @@ function toast(msg, isErr) {
   _toastT = setTimeout(() => { el.className = ''; }, 3400);
 }
 function copyText(txt, lbl) {
-  const done = () => toast((lbl || txt) + (lang === 'fa' ? ' کپی شد' : ' copied'));
-  if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(txt).then(done).catch(() => done());
-  else {
-    const ta = document.createElement('textarea'); ta.value = txt; ta.style.position = 'fixed'; ta.style.opacity = '0';
-    document.body.appendChild(ta); ta.select(); try { document.execCommand('copy'); } catch (e) {} ta.remove(); done();
+  const ok = () => toast((lbl || txt) + (lang === 'fa' ? ' کپی شد' : ' copied'));
+  const fallback = () => {
+    const ta = document.createElement('textarea');
+    ta.value = String(txt == null ? '' : txt);
+    ta.setAttribute('readonly', '');
+    ta.style.cssText = 'position:fixed;top:-9999px;left:-9999px;opacity:0;';
+    document.body.appendChild(ta);
+    ta.select();
+    let copied = false;
+    try { copied = document.execCommand('copy'); } catch (e) {}
+    ta.remove();
+    if (copied) ok();
+    else toast(lang === 'fa' ? 'کپی ناموفق بود' : 'Copy failed', true);
+  };
+  if (navigator.clipboard && window.isSecureContext) {
+    navigator.clipboard.writeText(String(txt == null ? '' : txt)).then(ok).catch(fallback);
+  } else {
+    fallback();
   }
 }
 
@@ -2888,7 +3786,7 @@ const WA_API_BASE = (() => {
   if (/\/(miniapp|app)\/?$/i.test(p)) return p.replace(/\/(miniapp|app)\/?$/i, '/');
   return p.endsWith('/') ? p : p.replace(/[^/]*$/, '');
 })();
-const WA_IS_MINI_PATH = /\/miniapp\/?$/i.test(location.pathname || '');
+const WA_IS_MINI_PATH = /\/(miniapp|app)\/?$/i.test(location.pathname || '');
 let WA_IS_TG = false;
 let WA_TG_BOUND = false;
 let WA_REAUTHING = false;
@@ -2921,7 +3819,9 @@ const I18N = {
   sc_outbound: 'اوتباند', sc_domains: 'دامنه و DNS', sc_bench: 'بنچمارک', sc_term: 'ترمینال', sc_storage: 'استوریج باکس',
   sc_backup: 'بکاپ و ریستور', sc_dc: 'دیتاسنترها', sc_upd: 'لایسنس و آپدیت', sc_set: 'تنظیمات',
   sc_outbound_sub: 'هسته Xray', sc_domains_sub: 'کلودفلر و SSL', sc_bench_sub: 'تست سرعت و پینگ', sc_term_sub: 'اجرای دستور SSH', sc_storage_sub: 'فایل و ارسال',
-  sc_backup_sub: 'ذخیره و بازیابی', sc_mainbot_sub: 'ربات و مینی‌اپ', sc_monbot_sub: 'هشدار آپتایم', sc_tunal_sub: 'هیلر و وضعیت', sc_dc_sub: 'کلود و API', sc_upd_sub: 'نسخه و لایسنس', sc_set_sub: 'تم، رمز و امنیت',
+  sc_backup_sub: 'ذخیره و بازیابی', sc_mainbot_sub: 'ربات و مینی‌اپ', sc_monbot_sub: 'هشدار آپتایم', sc_tunal_sub: 'هیلر و وضعیت', sc_dc_sub: 'کلود و API', sc_upd_sub: 'نسخه و لایسنس', sc_set_sub: 'تم، رمز و امنیت', sc_eng_sub: 'نصب و آپدیت هسته',
+  tmu_dash_title: 'ترمینال و SFTP', tmu_dash_sub: 'شبیه Termius · SSH زنده، کیبورد کنترلی و انتقال فایل',
+  sftp_up_file: 'آپلود فایل', sftp_up_dir: 'آپلود پوشه', sftp_pull: 'از سرور دیگر', sftp_mkdir: 'پوشه', sftp_newfile: 'فایل', sftp_select: 'انتخاب',
   m_storage_bak: 'فایل‌ها و بکاپ', m_bots_alerts: 'ربات‌ها و هشدارها', m_sys_set: 'تنظیمات و سیستم', m_engines: 'موتورها و باندل', bn_pick_proto: 'انتخاب موتورها و پروتکل‌های بنچمارک (MSmart)', smt_pick_cands: 'انتخاب دستی موتورها و پروتکل‌ها (اختیاری — پیش‌فرض: همه موتورهای نصب‌شده)',
   tab_main_bot: 'ربات پنل', tab_mon_bot: 'بات مانیتور', tab_tun_al: 'هشدار تانل', btn_mon_bot: 'بات هشدار',
   mon_bot_t: 'بات اختصاصی هشدار مانیتورینگ', mon_bot_en: 'فعال‌سازی نوتیفیکیشن تلگرام مانیتور', mon_bot_tok: 'توکن بات مانیتور (@BotFather)',
@@ -2930,7 +3830,7 @@ const I18N = {
   mon_bot_ssl: 'هشدار انقضای SSL', mon_bot_ssld: 'روز قبل از انقضا', pub_st_t: 'صفحه عمومی وضعیت (/status)', pub_st_en: 'فعال‌سازی صفحه عمومی بدون لاگین', pub_st_title: 'عنوان صفحه', pub_st_thm: 'تم صفحه',
   hl_alert_note: 'حالت پایدار Alert-Only: ریستارت خودکار تانل غیرفعال است و فقط در قطعی واقعی هشدار تلگرام ارسال می‌شود.', rep_on: 'فعال (طبق بازه بات مانیتور)',
     m_benchmark: 'بنچمارک و تست سرعت', m_monitors: 'مانیتورینگ و آپتایم', m_outbound: 'اوتباند (Xray Core)', m_domains: 'دامنه‌ها و Cloud DNS',
-    m_healer: 'هیلر هوشمند تانل‌ها', m_terminal: 'ترمینال و اجرای دستور', m_storage: 'استوریج باکس',
+    m_healer: 'هیلر هوشمند تانل‌ها', m_terminal: 'ترمینال و SFTP (Termius)', m_storage: 'استوریج باکس',
     m_backup: 'بکاپ و ریستور', m_updates: 'لایسنس و بروزرسانی', m_settings: 'تنظیمات و امنیت',
     sw_test: 'رابط جدید (تست)', test_short: 'تست', ui_test_lbl: 'رابط کاربری جدید (تست)',
     sw_desktop: 'باز کردن نسخه کامل دسکتاپ', desk_short: 'نسخه دسکتاپ', logout: 'خروج از حساب',
@@ -3017,7 +3917,9 @@ const I18N = {
   sc_outbound: 'Outbound', sc_domains: 'Domains & DNS', sc_bench: 'Benchmark', sc_term: 'Terminal', sc_storage: 'Storage Box',
   sc_backup: 'Backup', sc_dc: 'Datacenters', sc_upd: 'Updates', sc_set: 'Settings',
   sc_outbound_sub: 'Xray core', sc_domains_sub: 'Cloud DNS & SSL', sc_bench_sub: 'Speed & latency', sc_term_sub: 'SSH commands', sc_storage_sub: 'Files & push',
-  sc_backup_sub: 'Save & restore', sc_mainbot_sub: 'Bot & Mini App', sc_monbot_sub: 'Uptime alerts', sc_tunal_sub: 'Healer & alerts', sc_dc_sub: 'Cloud APIs', sc_upd_sub: 'License & build', sc_set_sub: 'Theme & security',
+  sc_backup_sub: 'Save & restore', sc_mainbot_sub: 'Bot & Mini App', sc_monbot_sub: 'Uptime alerts', sc_tunal_sub: 'Healer & alerts', sc_dc_sub: 'Cloud APIs', sc_upd_sub: 'License & build', sc_set_sub: 'Theme & security', sc_eng_sub: 'Install & update cores',
+  tmu_dash_title: 'Terminal & SFTP', tmu_dash_sub: 'Termius-style · Live SSH, control keyboard & file transfer',
+  sftp_up_file: 'Upload File', sftp_up_dir: 'Upload Folder', sftp_pull: 'From Server', sftp_mkdir: 'Folder', sftp_newfile: 'File', sftp_select: 'Select',
   m_storage_bak: 'Files & Backup', m_bots_alerts: 'Bots & Alerts', m_sys_set: 'Settings & System', m_engines: 'Engines & Bundles', bn_pick_proto: 'Select Benchmark Engines & Protocols (MSmart)', smt_pick_cands: 'Manual Engine & Protocol Selection (Optional — Default: All Installed)',
   tab_main_bot: 'Panel Bot', tab_mon_bot: 'Monitor Bot', tab_tun_al: 'Tunnel Alerts', btn_mon_bot: 'Notify Bot',
   mon_bot_t: 'Dedicated Uptime Monitor Bot', mon_bot_en: 'Enable Monitor Telegram Alerts', mon_bot_tok: 'Monitor Bot Token (@BotFather)',
@@ -3026,7 +3928,7 @@ const I18N = {
   mon_bot_ssl: 'SSL Expiry Warning', mon_bot_ssld: 'Warn Days Before', pub_st_t: 'Public Status Page (/status)', pub_st_en: 'Enable Login-Free /status Page', pub_st_title: 'Page Title', pub_st_thm: 'Page Theme',
   hl_alert_note: 'Alert-Only Stability Mode: automatic restarts are disabled; Telegram alerts fire only on confirmed outages.', rep_on: 'Enabled (uses Monitor Bot interval)',
     m_benchmark: 'Speed & Engine Benchmark', m_monitors: 'Uptime & Monitors', m_outbound: 'Outbound (Xray Core)', m_domains: 'Domains & Cloud DNS',
-    m_healer: 'Tunnel Auto-Healer', m_terminal: 'Terminal & Exec', m_storage: 'Storage Box',
+    m_healer: 'Tunnel Auto-Healer', m_terminal: 'Terminal & SFTP (Termius)', m_storage: 'Storage Box',
     m_backup: 'Backup & Restore', m_updates: 'License & Updates', m_settings: 'Settings & Security',
     sw_test: 'New Interface (Test)', test_short: 'Test UI', ui_test_lbl: 'New Network UI (Test)',
     sw_desktop: 'Open Full Desktop Panel', desk_short: 'Desktop UI', logout: 'Sign Out',
@@ -3178,7 +4080,7 @@ function waSyncTGBack() {
   try {
     const tg = window.Telegram && window.Telegram.WebApp;
     if (!tg || !tg.BackButton || !WA_IS_TG) return;
-    const hasOpenOverlay = !!document.querySelector('.wa-dialog-bg.open, .wa-modal-bg.open') ||
+    const hasOpenOverlay = !!document.querySelector('.wa-dialog-bg.open, .wa-modal-bg.open, .tmu-modal-bg.open, #tm-termius.open') ||
       ($('wa-drawer') && $('wa-drawer').classList.contains('open'));
     if (hasOpenOverlay || curView !== 'overview') tg.BackButton.show();
     else tg.BackButton.hide();
@@ -3186,6 +4088,9 @@ function waSyncTGBack() {
 }
 function waHandleTGBack() {
   if ($('wa-dialog-bg') && $('wa-dialog-bg').classList.contains('open')) { waResolveDialog(null); return; }
+  const openTmuSub = [...document.querySelectorAll('.tmu-modal-bg.open')];
+  if (openTmuSub.length) { tmuCloseSub(openTmuSub[openTmuSub.length - 1].id); return; }
+  if ($('tm-termius') && $('tm-termius').classList.contains('open')) { tmuHandleBack(); return; }
   const openModals = [...document.querySelectorAll('.wa-modal-bg.open')];
   if (openModals.length) { waCloseM(openModals[openModals.length - 1].id); return; }
   if ($('wa-drawer') && $('wa-drawer').classList.contains('open')) { waCloseDrawer(); return; }
@@ -3216,7 +4121,13 @@ function waInitTGWebApp() {
     if (themeMode === 'system') applyTheme();
   } catch (e) {}
 }
-window.waOnTGScriptLoad = () => waInitTGWebApp();
+window.waOnTGScriptLoad = () => {
+  waInitTGWebApp();
+  if (!token && (WA_IS_TG || WA_IS_MINI_PATH) && !WA_REAUTHING) {
+    WA_REAUTHING = true;
+    waAuthTelegram().finally(() => { WA_REAUTHING = false; });
+  }
+};
 
 function applyTheme() {
   syncDeviceAccent();
@@ -3309,7 +4220,7 @@ async function api(path, method, body, timeoutMs, extSignal) {
   try {
     const reqUrl = (/^https?:\/\//i.test(path) || path.startsWith('/')) ? path : (WA_API_BASE + path.replace(/^\/+/, ''));
     const res = await fetch(reqUrl, opt);
-    if (res.status === 401 && !path.includes('api/login') && !path.includes('api/miniapp/auth')) {
+    if (res.status === 401 && !path.includes('api/login') && !path.includes('api/miniapp/auth') && !path.includes('/term-auth') && !path.includes('ws-custom-ticket')) {
       token = ''; ls.del('mc_token'); waStopTimers(); waCloseDrawer();
       document.querySelectorAll('.wa-modal-bg, .wa-dialog-bg').forEach(m => m.classList.remove('open'));
       waSyncModalLock();
@@ -3451,7 +4362,7 @@ function waGoDrawer(view) {
   waGo(view);
 }
 function waSyncModalLock() {
-  const open = !!document.querySelector('.wa-modal-bg.open, .wa-dialog-bg.open') ||
+  const open = !!document.querySelector('.wa-modal-bg.open, .wa-dialog-bg.open, .tmu-modal-bg.open, #tm-termius.open') ||
     ($('wa-drawer') && $('wa-drawer').classList.contains('open'));
   document.body.classList.toggle('modal-open', open);
 }
@@ -3577,15 +4488,20 @@ async function waDoLogin() {
 }
 async function waLogout() {
   try { await api('api/logout', 'POST'); } catch (e) {}
+  if (typeof tmuDisposeAll === 'function') tmuDisposeAll();
   token = ''; ls.del('mc_token'); waStopTimers(); waCloseDrawer();
-  $('wa-app').classList.add('hidden'); $('wa-login').classList.add('open');
+  if (WA_IS_TG || WA_IS_MINI_PATH) {
+    waShowTGStatus(lang === 'fa' ? 'از حساب خارج شدید. برای ورود مجدد روی دکمه زیر بزنید.' : 'Signed out. Tap below to sign in again.', true);
+  } else {
+    waShowWebLogin();
+  }
 }
 async function waSwitchUIMode(mode) {
   const m = (mode === 'test') ? 'test' : 'advanced';
   ls.set('mc_ui_mode', m);
   document.cookie = 'mc_ui_mode=' + m + '; path=/; max-age=31536000; SameSite=Lax';
   if (token) { try { await api('api/ui/mode', 'POST', { mode: m }); } catch (e) {} }
-  window.location.replace('./?mode=' + m);
+  window.location.replace(WA_API_BASE + '?mode=' + m);
 }
 async function waSwitchToDesktop() {
   return waSwitchUIMode('advanced');
@@ -3597,9 +4513,67 @@ function waStopTimers() {
   if (_smartPoll) { clearInterval(_smartPoll); _smartPoll = null; }
   if (typeof _certPoll !== 'undefined' && _certPoll) { clearInterval(_certPoll); _certPoll = null; }
   if (typeof _updPoll !== 'undefined' && _updPoll) { clearInterval(_updPoll); _updPoll = null; }
+  if (typeof _mssPoll !== 'undefined' && _mssPoll) { clearInterval(_mssPoll); _mssPoll = null; }
+  if (typeof _wengPoll !== 'undefined' && _wengPoll) { clearInterval(_wengPoll); _wengPoll = null; }
   if (typeof _waTunTestTmr !== 'undefined' && _waTunTestTmr) { clearInterval(_waTunTestTmr); _waTunTestTmr = null; }
   if (typeof _waTunDeployTmr !== 'undefined' && _waTunDeployTmr) { clearInterval(_waTunDeployTmr); _waTunDeployTmr = null; }
   if (typeof _waTunConfirm !== 'undefined' && _waTunConfirm && _waTunConfirm.timer) { clearInterval(_waTunConfirm.timer); _waTunConfirm.timer = null; }
+  waDisconnectLiveStream();
+}
+let _waLiveES = null;
+let _waLiveRetryTmr = null;
+let _waLiveRetryMs = 2000;
+function waDisconnectLiveStream() {
+  if (_waLiveRetryTmr) { clearTimeout(_waLiveRetryTmr); _waLiveRetryTmr = null; }
+  if (_waLiveES) { try { _waLiveES.close(); } catch (e) {} _waLiveES = null; }
+}
+async function waConnectLiveStream() {
+  waDisconnectLiveStream();
+  if (!token || typeof EventSource === 'undefined') return;
+  try {
+    const tr = await api('api/live/ticket', 'POST', undefined, 8000);
+    if (!token || !tr || !tr.ok || !tr.ticket) {
+      if (token) {
+        _waLiveRetryTmr = setTimeout(waConnectLiveStream, _waLiveRetryMs);
+        _waLiveRetryMs = Math.min(15000, _waLiveRetryMs * 2);
+      }
+      return;
+    }
+    const url = WA_API_BASE + 'api/live/events?ticket=' + encodeURIComponent(tr.ticket);
+    const es = new EventSource(url);
+    _waLiveES = es;
+    es.addEventListener('ready', () => {
+      _waLiveRetryMs = 2000;
+      if ($('wa-live-dot')) $('wa-live-dot').className = 'wa-dot on pulse';
+    });
+    es.addEventListener('update', ev => {
+      if (!token || document.hidden) return;
+      let topics = [];
+      try { const d = JSON.parse(ev.data || '{}'); if (Array.isArray(d.topics)) topics = d.topics; } catch (e) {}
+      if (topics.includes('servers')) {
+        waLoadServers().then(() => { if (typeof TMU !== 'undefined' && TMU.open && TMU.view === 'hosts') tmuRenderHosts(); });
+      }
+      if (topics.includes('tunnels')) {
+        if (!TUNNELS.length) waLoadTunnels().then(() => waRefreshTunnelPings(true));
+        else waRefreshTunnelPings(true);
+      }
+      if (topics.includes('monitors')) {
+        waLoadMonitors();
+      }
+    });
+    es.onerror = () => {
+      if (_waLiveES === es) { try { es.close(); } catch (e) {} _waLiveES = null; }
+      if (token && !document.hidden) {
+        _waLiveRetryTmr = setTimeout(waConnectLiveStream, _waLiveRetryMs);
+        _waLiveRetryMs = Math.min(15000, _waLiveRetryMs * 2);
+      }
+    };
+  } catch (e) {
+    if (token && !document.hidden) {
+      _waLiveRetryTmr = setTimeout(waConnectLiveStream, _waLiveRetryMs);
+      _waLiveRetryMs = Math.min(15000, _waLiveRetryMs * 2);
+    }
+  }
 }
 function waEnterApp() {
   $('wa-login').classList.remove('open');
@@ -3607,25 +4581,25 @@ function waEnterApp() {
   waStopTimers();
   waLoadPanelMeta();
   waGo('overview');
+  waConnectLiveStream();
   // 1. Live Master Hardware Stats (every 3s on Overview, with 1.2s warm-up delta)
   _timers.push(setInterval(() => {
     if (!token || document.hidden) return;
     if (curView === 'overview') waLoadLocalStats();
   }, 3000));
   setTimeout(() => { if (token && curView === 'overview') waLoadLocalStats(); }, 1200);
-  // 2. Cached Tunnel Pings & Traffic Cards (every 8s on Overview & Tunnels)
+  // 2. Fallback Live Sync (every 6s — complements instant SSE push so all tabs stay real-time even behind buffering proxies)
   _timers.push(setInterval(() => {
     if (!token || document.hidden) return;
-    if (curView === 'overview') { waRefreshTunnelPings(true).then(waRenderOverviewTunnels); }
-    else if (curView === 'tunnels') waRefreshTunnelPings(true);
-  }, 8000));
-  // 3. Live Server / Monitor Cards (every 8s on active view; outbound loaded on enter/view switch)
+    waLoadServers();
+    if (TUNNELS.length) waRefreshTunnelPings(true);
+    if (curView === 'overview' || curView === 'monitors') waLoadMonitors();
+  }, 6000));
+  // 3. Periodic Tunnel List Metadata Sync (every 20s)
   _timers.push(setInterval(() => {
     if (!token || document.hidden) return;
-    if (curView === 'overview') { waLoadServers(); waLoadMonitors(); }
-    else if (curView === 'servers') waLoadServers();
-    else if (curView === 'monitors') waLoadMonitors();
-  }, 8000));
+    if (curView === 'overview' || curView === 'tunnels') waLoadTunnels();
+  }, 20000));
   // 4. Silent Panel Update Check (on boot + every 30m)
   setTimeout(() => { if (token) waCheckUpdate(true); }, 1800);
   _timers.push(setInterval(() => {
@@ -3707,11 +4681,13 @@ async function waLoadLocalStats() {
   }
 }
 document.addEventListener('visibilitychange', () => {
-  if (!document.hidden) {
+  if (!document.hidden && token) {
     syncDeviceAccent();
-    if (token && curView === 'overview') { waLoadLocalStats(); waRefreshTunnelPings(true); }
-    else if (token && curView === 'tunnels') waRefreshTunnelPings(true);
-    else if (token && curView === 'servers') waLoadServers();
+    if (!_waLiveES || _waLiveES.readyState === 2) waConnectLiveStream();
+    waLoadServers();
+    if (curView === 'overview') { waLoadLocalStats(); waRefreshTunnelPings(true); waLoadMonitors(); }
+    else if (curView === 'tunnels') waRefreshTunnelPings(true);
+    else if (curView === 'monitors') waLoadMonitors();
   }
 });
 const _WA_CC_RULES = [
@@ -3803,7 +4779,35 @@ function waTunnelIPs(t) {
     frV6: (frS && frS.ipv6) || t.foreign_ipv6 || ''
   };
 }
+function waUpdateTunnelKPI() {
+  const el = $('ov-tun-val');
+  const sub = $('ov-tun-sub');
+  const tot = TUNNELS.length;
+  let connCnt = 0, downCnt = 0;
+  TUNNELS.forEach(t => {
+    if (t.status !== 'active') return;
+    const lp = TUN_PINGS[String(t.id)] || null;
+    const irSrv = SERVERS.find(s => +s.id === +t.iran_server_id);
+    const frSrv = SERVERS.find(s => +s.id === +t.foreign_server_id);
+    const srvDown = (irSrv && irSrv.status !== 'online') || (frSrv && frSrv.status !== 'online');
+    const isConn = lp ? !!lp.connected : !srvDown;
+    if (isConn) connCnt++;
+    else downCnt++;
+  });
+  if (el) {
+    el.textContent = `${connCnt} / ${tot}`;
+    el.style.color = downCnt > 0 ? 'var(--red)' : 'var(--green)';
+  }
+  if (sub) {
+    sub.textContent = downCnt > 0
+      ? (lang === 'fa' ? `${downCnt} قطع` : `${downCnt} DOWN`)
+      : (lang === 'fa' ? 'متصل' : 'Connected');
+    sub.style.color = downCnt > 0 ? 'var(--red)' : '';
+  }
+  if ($('bt-cnt-tun')) $('bt-cnt-tun').textContent = String(tot);
+}
 function waRenderOverviewTunnels() {
+  waUpdateTunnelKPI();
   const box = $('ov-tun-mini');
   if (!box) return;
   if (!TUNNELS.length) {
@@ -3812,26 +4816,33 @@ function waRenderOverviewTunnels() {
   }
   box.innerHTML = TUNNELS.slice(0, 5).map(t => {
     const lp = TUN_PINGS[String(t.id)] || null;
-    const conn = lp ? !!lp.connected : (t.status === 'active');
-    const ping = lp && lp.ping_ms ? lp.ping_ms : '---';
-    const traf = lp && (lp.rx_total || lp.tx_total) ? `↓${lp.rx_total || '0B'} ↑${lp.tx_total || '0B'}` : '';
+    const irSrv = SERVERS.find(s => +s.id === +t.iran_server_id);
+    const frSrv = SERVERS.find(s => +s.id === +t.foreign_server_id);
+    const srvDown = (irSrv && irSrv.status !== 'online') || (frSrv && frSrv.status !== 'online');
+    const conn = t.status === 'active' && (lp ? !!lp.connected : !srvDown);
+    const ping = !conn
+      ? (t.status === 'active' ? (lang === 'fa' ? 'قطع' : 'DOWN') : (lang === 'fa' ? 'متوقف' : 'OFF'))
+      : (lp && lp.ping_ms ? lp.ping_ms : '---');
+    const rateTxt = conn && lp && ((lp.rx_rate && lp.rx_rate !== '0 B/s') || (lp.tx_rate && lp.tx_rate !== '0 B/s')) ? `⚡↓${lp.rx_rate || '0 B/s'} ↑${lp.tx_rate || '0 B/s'}` : '';
+    const traf = lp && (lp.rx_total || lp.tx_total) ? (`↓${lp.rx_total || '0 B'} ↑${lp.tx_total || '0 B'}` + (rateTxt ? ' · ' + rateTxt : '')) : '';
+    const downNote = (!conn && t.status === 'active' && lp && lp.conn_detail) ? lp.conn_detail : '';
     const frCC = waTunnelForeignCC(t);
     const ips = waTunnelIPs(t);
     const ipPair = (ips.irIP || ips.frIP) ? `${ips.irIP || '—'} ⇄ ${ips.frIP || '—'}` : '';
     return `<div class="wa-ov-tun-row">
       <div class="wa-ov-tun-l">
-        <span class="wa-dot ${t.status === 'active' ? (conn ? 'on' : 'warn') : 'off'}"></span>
+        <span class="wa-dot ${t.status === 'active' ? (conn ? 'on' : 'bad') : 'off'}"></span>
         <span style="flex-shrink:0;display:inline-flex;align-items:center;">${ccFlag(frCC)}</span>
         <div class="wa-ov-tun-info">
           <div class="wa-ov-tun-top">
             <span class="wa-ov-tun-nm">${esc(t.name)}</span>
             <span class="wa-pill eng-${esc(waEngKey(t.engine, t.transport))} mono" style="padding:1px 6px; font-size:.60rem;">${esc(waEngShortLbl(t.engine, t.transport))}</span>
           </div>
-          ${(ipPair || traf) ? `<div class="wa-ov-tun-sub mono">${esc(ipPair)}${ipPair && traf ? ' · ' : ''}${esc(traf)}</div>` : ''}
+          ${downNote ? `<div class="wa-ov-tun-sub" style="color:var(--red);">${esc(downNote)}</div>` : ((ipPair || traf) ? `<div class="wa-ov-tun-sub mono">${esc(ipPair)}${ipPair && traf ? ' · ' : ''}${esc(traf)}</div>` : '')}
         </div>
       </div>
       <div class="wa-ov-tun-r">
-        <span class="wa-pill ${conn && t.status === 'active' ? 'ok' : 'bad'} mono" style="padding:2px 7px; font-size:.66rem;">${esc(ping)}</span>
+        <span class="wa-pill ${conn ? 'ok' : 'bad'} mono" style="padding:2px 7px; font-size:.66rem;">${esc(ping)}</span>
         <button type="button" class="wa-btn sm" style="padding:4px 7px;" onclick="waOpenTunnelModal(${t.id})" title="Edit">${waIco('edit',13)}</button>
       </div>
     </div>`;
@@ -3933,7 +4944,11 @@ async function waLoadServers() {
     if (!r || !r.ok) return;
     SERVERS = r.servers || [];
     const onCnt = SERVERS.filter(s => s.status === 'online').length;
-    if ($('ov-srv-val')) $('ov-srv-val').textContent = `${onCnt} / ${SERVERS.length}`;
+    const offCnt = SERVERS.length - onCnt;
+    if ($('ov-srv-val')) {
+      $('ov-srv-val').textContent = `${onCnt} / ${SERVERS.length}`;
+      $('ov-srv-val').style.color = offCnt > 0 ? 'var(--red)' : 'var(--accent)';
+    }
     if ($('bt-cnt-srv')) $('bt-cnt-srv').textContent = String(SERVERS.length);
     waRenderSrvCountryChips();
     waRenderServers();
@@ -3970,7 +4985,7 @@ function waRenderServers() {
     const on = s.status === 'online';
     const ip = s.ipv4 || s.host || '';
     const cc = waSrvCountryCode(s);
-    const stripe = s.role === 'iran' ? '#10b981' : '#38bdf8';
+    const stripe = !on ? '#f43f5e' : (s.role === 'iran' ? '#10b981' : '#38bdf8');
     const isOpen = _waOpenSrvRows.has(String(s.id));
     const linked = (typeof TUNNELS !== 'undefined' && Array.isArray(TUNNELS))
       ? TUNNELS.filter(t => t && t.status !== 'deleted' && (+t.iran_server_id === +s.id || +t.foreign_server_id === +s.id))
@@ -3979,9 +4994,11 @@ function waRenderServers() {
       ? `<div class="wa-srv-tuns">` +
         linked.map(t => {
           const isAct = (t.status === 'active');
+          const lp = TUN_PINGS[String(t.id)] || null;
+          const isConn = isAct && (lp ? !!lp.connected : on);
           const peerNm = (+t.iran_server_id === +s.id) ? (t.foreign_name || ('#' + t.foreign_server_id)) : (t.iran_name || ('#' + t.iran_server_id));
           return `<div class="wa-row" style="gap:5px; padding:3px 7px; border-radius:999px; background:var(--surface); border:1px solid var(--border); font-size:.69rem;">` +
-            `<span class="wa-dot ${isAct ? 'on' : (t.status === 'error' ? 'bad' : 'warn')}"></span>` +
+            `<span class="wa-dot ${isAct ? (isConn ? 'on' : 'bad') : 'off'}"></span>` +
             `<strong style="color:var(--text);">${esc(t.name)}</strong>` +
             `<span class="mono" style="color:var(--accent); font-size:.63rem;">${esc(String(t.engine || '').toUpperCase())}</span>` +
             `<span style="color:var(--muted);">⇄ ${esc(peerNm)}</span>` +
@@ -3994,18 +5011,19 @@ function waRenderServers() {
     return `<div class="wa-srv-row ${isOpen ? 'open' : ''}" id="srv-row-${s.id}" style="--stripe:${stripe}">
       <div class="wa-srv-main" onclick="waToggleSrvRow(${s.id})">
         <div class="wa-srv-left">
-          <span class="wa-dot ${on ? 'on' : 'off'}"></span>
+          <span class="wa-dot ${on ? 'on' : 'bad'}"></span>
           <span style="flex-shrink:0;display:inline-flex;align-items:center;">${ccFlag(cc)}</span>
           <div class="wa-srv-info">
             <div class="wa-srv-top">
               <span class="wa-srv-name">${esc(s.name)}</span>
               <span class="wa-pill ${s.role === 'iran' ? 'ok' : 'sky'}" style="padding:1px 6px; font-size:.62rem;">${s.role === 'iran' ? (lang === 'fa' ? 'ایران' : 'IR') : (lang === 'fa' ? 'خارج' : 'FR')}</span>
+              ${!on ? `<span class="wa-pill bad" style="padding:1px 6px; font-size:.61rem;">${lang === 'fa' ? 'آفلاین' : 'OFFLINE'}</span>` : ''}
             </div>
-            <div class="wa-srv-sub mono">${esc(ip)} · CPU ${esc(s.cpu || '0%')} · RAM ${esc(s.ram || '0%')}</div>
+            <div class="wa-srv-sub mono">${on ? `${esc(ip)} · CPU ${esc(s.cpu || '0%')} · RAM ${esc(s.ram || '0%')}` : `${esc(ip)}${s.last_error ? ' · ' + esc(String(s.last_error).slice(0, 42)) : ''}`}</div>
           </div>
         </div>
         <div class="wa-srv-right">
-          <span class="wa-pill mono" style="padding:2px 7px; font-size:.67rem;">${esc(s.ping_ms || 'N/A')}</span>
+          <span class="wa-pill ${on ? 'ok' : 'bad'} mono" style="padding:2px 7px; font-size:.67rem;">${on ? esc(s.ping_ms || 'OK') : (lang === 'fa' ? 'خاموش' : 'OFF')}</span>
           <span class="wa-srv-chev">${waIco('chevDown',14)}</span>
         </div>
       </div>
@@ -4016,6 +5034,8 @@ function waRenderServers() {
         </div>
         ${tunsHtml}
         <div class="wa-row" style="gap:5px; flex-wrap:wrap;">
+          <button type="button" class="wa-btn sm" style="flex:1 1 auto; border-color:rgba(53,208,127,.4); color:#35d07f;" onclick="waOpenTermius('terminal', {kind:'server',server_id:${s.id}})">&gt;_ ${lang === 'fa' ? 'ترمینال' : 'Term'}</button>
+          <button type="button" class="wa-btn sm" style="flex:1 1 auto; border-color:rgba(56,189,248,.4); color:#38bdf8;" onclick="waOpenTermius('sftp', {kind:'server',server_id:${s.id}})">${waIco('folder',13)} SFTP</button>
           <button type="button" class="wa-btn sm ok" style="flex:1 1 auto;" onclick="waOpenSrvSetupModal(${s.id})">${waIco('pkg',13)} ${lang === 'fa' ? 'موتورها' : 'Setup'}</button>
           <button type="button" class="wa-btn sm" style="flex:1 1 auto;" onclick="waProbeServer(${s.id})">${waIco('refresh',13)} ${lblProbe}</button>
           <button type="button" class="wa-btn sm warn" style="flex:1 1 auto;" data-sname="${esc(s.name)}" onclick="waServerReboot(${s.id}, this.dataset.sname)">${waIco('power',13)} ${lang === 'fa' ? 'ریستارت' : 'Reboot'}</button>
@@ -4509,9 +5529,7 @@ async function waLoadTunnels() {
     .filter(t => t.status !== 'deleted')
     .slice()
     .sort((a, b) => String(a.name || '').localeCompare(String(b.name || ''), undefined, { numeric: true, sensitivity: 'base' }));
-  const act = TUNNELS.filter(t => t.status === 'active').length;
-  if ($('ov-tun-val')) $('ov-tun-val').textContent = `${act} / ${TUNNELS.length}`;
-  if ($('bt-cnt-tun')) $('bt-cnt-tun').textContent = String(TUNNELS.length);
+  waUpdateTunnelKPI();
   waRenderTunnels();
   waRenderOverviewTunnels();
   waRenderServers();
@@ -4525,9 +5543,11 @@ async function waRefreshTunnelPings(useCached) {
     const r = await api(url, 'GET', undefined, 10000);
     if (!token || (r && r.unauthorized)) return;
     if (r && r.ok && r.pings) {
-      TUN_PINGS = r.pings;
+      Object.assign(TUN_PINGS, r.pings);
+      waUpdateTunnelKPI();
       waRenderTunnels();
       waRenderOverviewTunnels();
+      if (curView === 'servers') waRenderServers();
     }
   } finally {
     _waPingBusy = false;
@@ -4616,9 +5636,17 @@ function waRenderTunnels() {
     const eng = String(t.engine || 'backhaul').toLowerCase();
     const tr = String(t.transport || '').split('@')[0];
     const lp = TUN_PINGS[String(t.id)] || null;
-    const conn = lp ? !!lp.connected : (t.status === 'active');
-    const ping = lp && lp.ping_ms ? lp.ping_ms : (t.status === 'active' ? '---' : (lang === 'fa' ? 'متوقف' : 'OFF'));
-    const traf = lp && (lp.rx_total || lp.tx_total) ? `↓${lp.rx_total || '0B'} ↑${lp.tx_total || '0B'}` : '';
+    const irSrv = SERVERS.find(s => +s.id === +t.iran_server_id);
+    const frSrv = SERVERS.find(s => +s.id === +t.foreign_server_id);
+    const srvDown = (irSrv && irSrv.status !== 'online') || (frSrv && frSrv.status !== 'online');
+    const conn = t.status === 'active' && (lp ? !!lp.connected : !srvDown);
+    const ping = !conn
+      ? (t.status === 'active' ? (lang === 'fa' ? 'قطع' : 'DOWN') : (lang === 'fa' ? 'متوقف' : 'OFF'))
+      : (lp && lp.ping_ms ? lp.ping_ms : '---');
+    const rateTxt = conn && lp && ((lp.rx_rate && lp.rx_rate !== '0 B/s') || (lp.tx_rate && lp.tx_rate !== '0 B/s')) ? `↓${lp.rx_rate || '0 B/s'} ↑${lp.tx_rate || '0 B/s'}` : '';
+    const traf = lp && (lp.rx_total || lp.tx_total) ? `↓${lp.rx_total || '0 B'} ↑${lp.tx_total || '0 B'}` : '';
+    const nicBadge = lp && lp.traffic_source && lp.traffic_source !== 'none' ? lp.traffic_source : '';
+    const downDet = (!conn && t.status === 'active' && lp && lp.conn_detail) ? lp.conn_detail : '';
     let exObj = null, isSmart = false;
     try { exObj = t.extra_json ? JSON.parse(t.extra_json) : null; isSmart = !!(exObj && exObj.smart_tunnel); } catch (e) {}
     const stText = t.status === 'active'
@@ -4632,12 +5660,12 @@ function waRenderTunnels() {
     const ipSummary = (ips.irIP || ips.frIP) ? `${ips.irIP || '—'} ⇄ ${ips.frIP || '—'}` : '';
     const engKey = waEngKey(eng, tr, exObj);
     const engLbl = waEngShortLbl(eng, tr);
-    const pingCls = (t.status === 'active' && conn) ? 'ok' : (t.status === 'active' ? 'warn' : 'bad');
+    const pingCls = conn ? 'ok' : 'bad';
     const frCC = waTunnelForeignCC(t);
-    return `<div class="wa-srv-row ${isOpen ? 'open' : ''}" id="tun-row-${t.id}" style="--stripe:${waEngColor(eng, tr, exObj)}">
+    return `<div class="wa-srv-row ${isOpen ? 'open' : ''}" id="tun-row-${t.id}" style="--stripe:${conn ? waEngColor(eng, tr, exObj) : '#f43f5e'}">
       <div class="wa-srv-main" onclick="waToggleTunRow(${t.id})">
         <div class="wa-srv-left">
-          <span class="wa-dot ${t.status === 'active' ? (conn ? 'on' : 'warn') : 'off'}"></span>
+          <span class="wa-dot ${t.status === 'active' ? (conn ? 'on' : 'bad') : 'off'}"></span>
           <span style="flex-shrink:0;display:inline-flex;align-items:center;">${ccFlag(frCC)}</span>
           <div class="wa-srv-info">
             <div class="wa-srv-top">
@@ -4645,7 +5673,7 @@ function waRenderTunnels() {
               <span class="wa-pill eng-${esc(engKey)} mono" style="padding:1px 6px; font-size:.61rem;">${esc(engLbl)}</span>
               ${isSmart ? `<span class="wa-pill sky" style="padding:1px 5px; font-size:.60rem;">${waIco('sparkle',10)}</span>` : ''}
             </div>
-            <div class="wa-srv-sub">${esc(routeTxt)}${traf ? ' · <span class="mono">' + esc(traf) + '</span>' : ''}</div>
+            <div class="wa-srv-sub">${esc(routeTxt)}${downDet ? ' · <span style="color:var(--red);">' + esc(downDet) + '</span>' : ((traf ? ' · <span class="mono">' + esc(traf) + '</span>' : '') + (rateTxt ? ' · <span class="mono" style="color:var(--accent);">' + esc(rateTxt) + '</span>' : ''))}</div>
             ${ipSummary ? `<div class="wa-tun-ip-line mono">${esc(ipSummary)}</div>` : ''}
           </div>
         </div>
@@ -4662,7 +5690,10 @@ function waRenderTunnels() {
         </div>` : ''}
         <div class="wa-between" style="font-size:.71rem; color:var(--muted); margin-bottom:9px; gap:6px; flex-wrap:wrap;">
           <span class="mono">${lblPorts} ${esc(t.ports || '—')}</span>
-          <span class="wa-pill ${conn && t.status === 'active' ? 'ok' : 'bad'} mono" style="padding:1px 7px; font-size:.63rem;">${stText}${traf ? ' · ' + esc(traf) : ''}</span>
+          <div class="wa-row" style="gap:4px;">
+            ${nicBadge ? `<span class="wa-pill sky mono" style="padding:1px 6px; font-size:.60rem;">${esc(nicBadge)}</span>` : ''}
+            <span class="wa-pill ${conn && t.status === 'active' ? 'ok' : 'bad'} mono" style="padding:1px 7px; font-size:.63rem;">${stText}${traf ? ' · ' + esc(traf) : ''}</span>
+          </div>
         </div>
         <div class="wa-tun-acts4">
           <button type="button" class="wa-btn pri" onclick="waOpenTunnelModal(${t.id})">${waIco('edit',13)}<span>${lblEdit}</span></button>
@@ -4810,8 +5841,17 @@ function waOpenTunnelModal(id) {
     const ipM = parts[1] || (rawEng === 'ip6gre' ? '6to6' : 'v4');
     _waEditTunOrig = { id: +t.id, engine: rawEng === 'ip6gre' ? 'gre' : rawEng, transport: baseTr, ip_mode: ipM };
     $('mt-name').value = t.name || '';
-    $('mt-eng').value = uiEng;
-    $('mt-eng').disabled = false;
+    const engSel = $('mt-eng');
+    [...engSel.querySelectorAll('option[data-dyn="1"]')].forEach(o => o.remove());
+    if (uiEng && ![...engSel.options].some(o => o.value === uiEng)) {
+      const opt = document.createElement('option');
+      opt.value = uiEng;
+      opt.dataset.dyn = '1';
+      opt.textContent = uiEng.toUpperCase() + ' (Current)';
+      engSel.appendChild(opt);
+    }
+    engSel.value = uiEng;
+    engSel.disabled = false;
     waOnTunEngChange();
     if (baseTr && $('mt-tr')) {
       if (![...$('mt-tr').options].some(o => o.value === baseTr)) {
@@ -4836,6 +5876,7 @@ function waOpenTunnelModal(id) {
     if ($('mt-commit-conf')) $('mt-commit-conf').checked = false;
   } else {
     _waEditTunOrig = null;
+    [...$('mt-eng').querySelectorAll('option[data-dyn="1"]')].forEach(o => o.remove());
     $('mt-eng').disabled = false;
     $('mt-name').value = '';
     $('mt-cport').value = '3080';
@@ -5146,8 +6187,9 @@ async function waCreateTunnel() {
   }
   const btn = $('mt-save');
   const testBtn = $('mt-test-btn');
-  const rawUiEng = $('mt-eng').value;
+  const rawUiEng = $('mt-eng').value || (_waEditTunOrig ? _waEditTunOrig.engine : '');
   const selEng = (rawUiEng === 'mpulse_direct' || rawUiEng === 'mpulse_gaming' || rawUiEng === 'mpulse_rev' || rawUiEng === 'mpulse_mux') ? 'mpulse' : rawUiEng;
+  if (!selEng) { toast(lang === 'fa' ? 'موتور تانل نامعتبر است' : 'Invalid tunnel engine', true); return; }
   const ipMode = ($('mt-ipmode') && $('mt-ipmode').value) || 'v4';
   const rawPreset = ($('mt-preset') && $('mt-preset').value) || 'balanced';
   const preset = rawUiEng === 'mpulse_gaming' ? 'gaming' : ((rawUiEng.startsWith('mpulse_') && rawPreset === 'gaming') ? 'balanced' : rawPreset);
@@ -5437,7 +6479,19 @@ async function waRotateTunPort(id) {
 }
 async function waResetTunTraffic(id) {
   const r = await api('api/tunnels/' + id + '/traffic/reset', 'POST');
-  if (r && r.ok) { toast('' + (lang === 'fa' ? 'ترافیک ریست شد' : 'Traffic reset')); waRefreshTunnelPings(); }
+  if (r && r.ok) {
+    if (TUN_PINGS[String(id)]) {
+      TUN_PINGS[String(id)].rx_total = '0 B';
+      TUN_PINGS[String(id)].tx_total = '0 B';
+      TUN_PINGS[String(id)].total_traffic = '0 B';
+      TUN_PINGS[String(id)].rx_rate = '0 B/s';
+      TUN_PINGS[String(id)].tx_rate = '0 B/s';
+      waRenderTunnels();
+      waRenderOverviewTunnels();
+    }
+    toast('' + (lang === 'fa' ? 'ترافیک ریست شد' : 'Traffic reset'));
+    waRefreshTunnelPings(false);
+  }
 }
 async function waTunPMTU(id) {
   toast(lang === 'fa' ? 'در حال سنجش Path MTU...' : 'Probing Path MTU...');
@@ -5479,9 +6533,14 @@ function waShowTunnelInfo(id) {
       <span class="wa-pill ${isAct && conn ? 'ok' : (isAct ? 'warn' : 'bad')} mono">${isAct ? (conn ? (lang === 'fa' ? 'متصل' : 'CONNECTED') : (lang === 'fa' ? 'قطع' : 'DOWN')) : (lang === 'fa' ? 'متوقف' : 'STOPPED')}</span>
       <span class="wa-pill eng-${esc(waEngKey(eng, tr, ex))} mono">${esc(waEngShortLbl(eng, tr))}</span>
       <span class="wa-pill sky mono">${esc(lp.ping_ms || '---')}</span>
-      <span class="wa-pill mono">↓${esc(lp.rx_total || '0B')} ↑${esc(lp.tx_total || '0B')}</span>
+      <span class="wa-pill mono">↓${esc(lp.rx_total || '0 B')} ↑${esc(lp.tx_total || '0 B')}</span>
+      ${lp.total_traffic ? `<span class="wa-pill ok mono">Σ ${esc(lp.total_traffic)}</span>` : ''}
+      ${lp.traffic_source && lp.traffic_source !== 'none' ? `<span class="wa-pill sky mono">${esc(lp.traffic_source)}</span>` : ''}
     </div>
     <div class="wa-info-list">
+      ${(lp.rx_rate || lp.tx_rate) ? mkRow(lang === 'fa' ? 'سرعت لحظه‌ای' : 'Live Speed', `↓ ${lp.rx_rate || '0 B/s'} · ↑ ${lp.tx_rate || '0 B/s'}`, '', true) : ''}
+      ${lp.uptime && lp.uptime !== '—' ? mkRow(lang === 'fa' ? 'آپتایم تانل' : 'Tunnel Uptime', lp.uptime, '', true) : ''}
+      ${lp.traffic_source && lp.traffic_source !== 'none' ? mkRow(lang === 'fa' ? 'منبع اندازه‌گیری ترافیک' : 'Traffic Source', lp.traffic_source, '', true) : ''}
       ${mkRow(lang === 'fa' ? 'سرور ایران' : 'Iran Server', t.iran_name || ('#' + t.iran_server_id), '', false)}
       ${mkRow(lang === 'fa' ? 'آی‌پی ایران' : 'Iran IP', ips.irIP || '—', ips.irIP || '', true)}
       ${ips.irV6 ? mkRow('Iran IPv6', ips.irV6, ips.irV6, true) : ''}
@@ -5707,7 +6766,7 @@ async function waLoadBenchmarkHistory() {
         <strong style="color:var(--text);">${esc(run.iran_name || 'IR')} ⇄ ${esc(run.foreign_name || 'FR')}</strong>
         <div style="font-size:.69rem;">${esc(run.winner_label || run.profile || '')}</div>
       </div>
-      <span class="wa-pill ok mono">${run.winner_mbps ? Number(run.winner_mbps).toFixed(1) + ' Mbps' : (run.profile || 'DONE')}</span>
+      <span class="wa-pill ok mono">${run.winner_mbps ? Number(run.winner_mbps).toFixed(1) + ' Mbps' : esc(run.profile || 'DONE')}</span>
     </div>`;
   }).join('');
 }
@@ -5721,9 +6780,12 @@ async function waLoadMonitors() {
     const [rm, ri] = await Promise.all([api('api/monitors'), api('api/monitors/incidents')]);
     if (rm && rm.ok) {
       MONITORS = rm.monitors || [];
-      const up = rm.up || 0, tot = rm.total || MONITORS.length;
-      if ($('ov-mon-val')) $('ov-mon-val').textContent = `${up} / ${tot}`;
-        if ($('bt-cnt-mon')) $('bt-cnt-mon').textContent = String(tot);
+      const up = rm.up || 0, dn = rm.down || 0, tot = rm.total || MONITORS.length;
+      if ($('ov-mon-val')) {
+        $('ov-mon-val').textContent = `${up} / ${tot}`;
+        $('ov-mon-val').style.color = dn > 0 ? 'var(--red)' : 'var(--purple)';
+      }
+      if ($('bt-cnt-mon')) $('bt-cnt-mon').textContent = String(tot);
       waRenderMonitors();
     }
     if (ri && ri.ok && $('mon-inc-list')) {
@@ -5771,14 +6833,14 @@ function waRenderMonitors() {
     return `<div class="wa-srv-row ${isOpen ? 'open' : ''}" id="mon-row-${m.id}" style="--stripe:${stripe}">
       <div class="wa-srv-main" onclick="waToggleMonRow(${m.id})">
         <div class="wa-srv-left">
-          <span class="wa-dot ${!en ? '' : (m.status === 'up' ? 'on' : (m.status === 'down' ? 'off' : 'warn'))}"></span>
+          <span class="wa-dot ${!en ? 'off' : (m.status === 'up' ? 'on' : (m.status === 'down' ? 'bad' : 'warn'))}"></span>
           <span style="flex-shrink:0;display:inline-flex;align-items:center;">${ccFlag(monCC)}</span>
           <div class="wa-srv-info">
             <div class="wa-srv-top">
               <span class="wa-srv-name">${esc(m.name)}</span>
               <span class="wa-pill ${stCls} mono" style="padding:1px 6px; font-size:.61rem;">${stLbl}</span>
             </div>
-            <div class="wa-srv-sub mono">${esc(m.target)} · 24h ${up24}%</div>
+            <div class="wa-srv-sub mono">${m.status === 'down' && m.last_error ? '<span style="color:var(--red);">' + esc(String(m.last_error).slice(0, 56)) + '</span>' : `${esc(m.target)} · 24h ${up24}%`}</div>
           </div>
         </div>
         <div class="wa-srv-right">
@@ -6092,6 +7154,7 @@ async function waObUninstallCore() {
 
 /* ── Drawer: Domains, Cloud DNS & SSL Certs ── */
 let DOM_ZONES = [];
+let _waDnsCfgCache = null;
 let _certPoll = null;
 async function waLoadDomains() {
   const r = await api('api/cloudflare/status');
@@ -6099,6 +7162,7 @@ async function waLoadDomains() {
   const zones = r.zones || [], recs = r.records || [];
   DOM_ZONES = zones;
   if (r.config) {
+    _waDnsCfgCache = Object.assign({}, r.config);
     if ($('wdns-cf-en')) $('wdns-cf-en').checked = !!r.config.enabled;
     if ($('wdns-ar-en')) $('wdns-ar-en').checked = !!r.config.arvan_enabled;
   }
@@ -6118,14 +7182,18 @@ async function waLoadDomains() {
     </div>`).join('') || `<div class="wa-empty">${lang === 'fa' ? 'رکورد DNS ثبت نشده است.' : 'No DNS records synced.'}</div>`;
 }
 async function waSaveDnsCfg() {
-  const r = await api('api/cloudflare/save', 'POST', {
+  const base = _waDnsCfgCache ? Object.assign({}, _waDnsCfgCache) : {};
+  const cfTok = $('wdns-cf-tok').value.trim();
+  const arTok = $('wdns-ar-tok').value.trim();
+  const payload = Object.assign(base, {
     provider: 'all',
     enabled: $('wdns-cf-en').checked,
-    auth_mode: 'token',
-    api_token: $('wdns-cf-tok').value.trim(),
-    arvan_enabled: $('wdns-ar-en').checked,
-    arvan_api_key: $('wdns-ar-tok').value.trim()
+    auth_mode: base.auth_mode || 'token',
+    arvan_enabled: $('wdns-ar-en').checked
   });
+  if (cfTok) payload.api_token = cfTok;
+  if (arTok) payload.arvan_api_key = arTok;
+  const r = await api('api/cloudflare/save', 'POST', payload);
   if (r && r.ok) { toast('' + (lang === 'fa' ? 'تنظیمات API ذخیره شد' : 'API config saved')); $('dom-cfg-card').classList.add('hidden'); waSyncDNS(); }
   else toast((r && r.error) || 'Failed', true);
 }
@@ -6177,7 +7245,7 @@ async function waStartCertIssue() {
       $('wcert-btn').disabled = false;
       if (j.done && j.ok) {
         $('wcert-dl').removeAttribute('target');
-    const _dlUrl = 'api/cloudflare/cert/download?domain=' + encodeURIComponent(j.domain || dom);
+    const _dlUrl = WA_API_BASE + 'api/cloudflare/cert/download?domain=' + encodeURIComponent(j.domain || dom);
     $('wcert-dl').onclick = async (ev) => {
       ev.preventDefault();
       try {
@@ -6203,10 +7271,12 @@ async function waSyncDNS() {
 }
 
 /* ── Drawer: Datacenters (Cloud API) ── */
+let _waDCCfgCache = null;
 async function waLoadDatacenters() {
   const r = await api('api/datacenters/status');
   if (r && r.ok && r.config) {
     const c = r.config;
+    _waDCCfgCache = JSON.parse(JSON.stringify(c));
     if ($('wdc-ob')) $('wdc-ob').checked = !!c.use_outbound;
     if ($('wdc-hz-en') && c.hetzner) $('wdc-hz-en').checked = !!c.hetzner.enabled;
     if ($('wdc-do-en') && c.digitalocean) $('wdc-do-en').checked = !!c.digitalocean.enabled;
@@ -6215,12 +7285,18 @@ async function waLoadDatacenters() {
   waLoadDCServers();
 }
 async function waSaveDCConfig() {
-  const r = await api('api/datacenters/config', 'POST', {
-    use_outbound: $('wdc-ob').checked,
-    hetzner: { enabled: $('wdc-hz-en').checked, token: $('wdc-hz-tok').value.trim() },
-    digitalocean: { enabled: $('wdc-do-en').checked, token: $('wdc-do-tok').value.trim() },
-    linode: { enabled: $('wdc-ln-en').checked, token: $('wdc-ln-tok').value.trim() }
-  });
+  const base = _waDCCfgCache ? JSON.parse(JSON.stringify(_waDCCfgCache)) : {};
+  const hzTok = $('wdc-hz-tok').value.trim();
+  const doTok = $('wdc-do-tok').value.trim();
+  const lnTok = $('wdc-ln-tok').value.trim();
+  base.use_outbound = $('wdc-ob').checked;
+  base.hetzner = Object.assign({}, base.hetzner, { enabled: $('wdc-hz-en').checked });
+  if (hzTok) base.hetzner.token = hzTok;
+  base.digitalocean = Object.assign({}, base.digitalocean, { enabled: $('wdc-do-en').checked });
+  if (doTok) base.digitalocean.token = doTok;
+  base.linode = Object.assign({}, base.linode, { enabled: $('wdc-ln-en').checked });
+  if (lnTok) base.linode.token = lnTok;
+  const r = await api('api/datacenters/config', 'POST', base);
   if (r && r.ok) { toast('' + (r.message || 'Saved')); $('dc-cfg-card').classList.add('hidden'); waLoadDCServers(); }
   else toast((r && r.error) || 'Failed', true);
 }
@@ -6396,13 +7472,13 @@ async function waUploadStorage(inp) {
   const pref = _waSbPath ? (_waSbPath.replace(/^\/+|\/+$/g, '') + '/') : '';
   fd.append('rel_paths', pref + f.name);
   toast(lang === 'fa' ? 'در حال آپلود...' : 'Uploading...');
-  const res = await fetch('api/storage-box/upload', { method: 'POST', headers: token ? { Authorization: 'Bearer ' + token } : {}, body: fd });
+  const res = await fetch(WA_API_BASE + 'api/storage-box/upload', { method: 'POST', headers: token ? { Authorization: 'Bearer ' + token } : {}, body: fd });
   const r = await res.json().catch(() => ({ ok: false }));
   inp.value = '';
   if (r && r.ok) { toast(lang === 'fa' ? 'آپلود شد' : 'Uploaded'); waLoadStorage(); } else toast((r && r.error) || (lang === 'fa' ? 'خطا در آپلود' : 'Upload failed'), true);
 }
 async function waDlStorage(name, dlName) {
-  const res = await fetch('api/storage-box/download?name=' + encodeURIComponent(name), { headers: token ? { Authorization: 'Bearer ' + token } : {} });
+  const res = await fetch(WA_API_BASE + 'api/storage-box/download?name=' + encodeURIComponent(name), { headers: token ? { Authorization: 'Bearer ' + token } : {} });
   if (!res.ok) { toast(lang === 'fa' ? 'خطا در دانلود' : 'Download failed', true); return; }
   const b = await res.blob(), a = document.createElement('a');
   const u = URL.createObjectURL(b);
@@ -6432,11 +7508,16 @@ async function waDoPushStorage() {
 /* ── Drawer: Backup & Restore ── */
 async function waDownloadBackup() {
   toast(lang === 'fa' ? 'در حال آماده‌سازی بکاپ کامل...' : 'Preparing full backup...');
-  const res = await fetch('api/backup/db', { headers: token ? { Authorization: 'Bearer ' + token } : {} });
+  const res = await fetch(WA_API_BASE + 'api/backup/db', { headers: token ? { Authorization: 'Bearer ' + token } : {} });
   if (!res.ok) { toast(lang === 'fa' ? 'خطا در تهیه بکاپ' : 'Backup failed', true); return; }
+  const cd = res.headers.get('Content-Disposition') || '';
+  const m = cd.match(/filename="?([^";\r\n]+)"?/i);
+  const fname = (m && m[1]) || ('mcontrol-full-backup-' + new Date().toISOString().slice(0, 10) + '.zip');
   const b = await res.blob(), a = document.createElement('a');
-  a.href = URL.createObjectURL(b); a.download = 'mcontrol-full-backup-' + new Date().toISOString().slice(0, 10) + '.zip';
+  const u = URL.createObjectURL(b);
+  a.href = u; a.download = fname;
   document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(u), 5000);
   toast(lang === 'fa' ? 'بکاپ دانلود شد' : 'Backup downloaded');
 }
 async function waRestoreBackup() {
@@ -6446,7 +7527,7 @@ async function waRestoreBackup() {
   const fd = new FormData(); fd.append('file', inp.files[0]);
   $('wrs-btn').disabled = true;
   try {
-    const res = await fetch('api/backup/restore', { method: 'POST', headers: token ? { Authorization: 'Bearer ' + token } : {}, body: fd });
+    const res = await fetch(WA_API_BASE + 'api/backup/restore', { method: 'POST', headers: token ? { Authorization: 'Bearer ' + token } : {}, body: fd });
     const r = await res.json().catch(() => ({ ok: false }));
     if (r && r.ok) { toast(lang === 'fa' ? 'بازیابی شد! در حال ریستارت...' : 'Restored! Restarting...'); setTimeout(() => location.reload(), 4000); }
     else toast((r && r.error) || (lang === 'fa' ? 'بازیابی ناموفق بود' : 'Restore failed'), true);
@@ -6882,6 +7963,7 @@ async function waProbeServerEngines() {
   if ($('weng-srv-os')) $('weng-srv-os').textContent = (st.os || 'Linux').slice(0, 26);
   const specs = [
     { key: 'mpulse', apiKey: 'mpulse', lbl: 'MPulse (Native)' },
+    { key: 'wattun', apiKey: 'wattun', lbl: 'WatTunnel' },
     { key: 'backhaul', apiKey: 'bh', lbl: 'Backhaul' },
     { key: 'rathole', apiKey: 'rathole', lbl: 'Rathole' },
     { key: 'paqet', apiKey: 'paqet', lbl: 'Paqet' },
@@ -7003,10 +8085,12 @@ function waUpdateMonBotBar(cfg) {
     $('mon-bot-bar-pill').className = 'wa-pill mono ' + (on ? 'ok' : '');
   }
 }
+let _waMonCfgCache = null;
 async function waLoadMonNotifyCfg(quiet) {
   const r = await api('api/monitors/config');
   if (!r || !r.ok || !r.config) return;
   const c = r.config;
+  _waMonCfgCache = Object.assign({}, c);
   waUpdateMonBotBar(c);
   if (quiet && curView !== 'telegram') return;
   if ($('wmc-en')) $('wmc-en').checked = !!c.enabled;
@@ -7023,7 +8107,7 @@ async function waLoadMonNotifyCfg(quiet) {
 }
 async function waSaveMonNotifyCfg() {
   const repMin = Math.max(0, Math.min(1440, parseInt(($('wmc-rep') && $('wmc-rep').value) || '0', 10) || 0));
-  const payload = {
+  const payload = Object.assign({}, _waMonCfgCache || {}, {
     enabled: !!($('wmc-en') && $('wmc-en').checked),
     bot_token: ($('wmc-tok') && $('wmc-tok').value.trim()) || '',
     chat_id: ($('wmc-chat') && $('wmc-chat').value.trim()) || '',
@@ -7031,11 +8115,10 @@ async function waSaveMonNotifyCfg() {
     repeat_alert_min: repMin,
     notify_ssl: !!($('wmc-ssl') && $('wmc-ssl').checked),
     ssl_warn_days: Math.max(1, parseInt(($('wmc-ssld') && $('wmc-ssld').value) || '7', 10) || 7),
-    notify_latency: false,
     public_status_enabled: !!($('wmc-puben') && $('wmc-puben').checked),
     public_status_title: ($('wmc-pubtitle') && $('wmc-pubtitle').value.trim()) || 'MControl Service Status',
     public_status_theme: ($('wmc-pubtheme') && $('wmc-pubtheme').value) || 'mdesign-dark'
-  };
+  });
   const r = await api('api/monitors/config', 'POST', payload);
   if (r && r.ok) {
     toast(lang === 'fa' ? 'تنظیمات بات مانیتور ذخیره شد' : 'Monitor Bot settings saved');
@@ -7165,7 +8248,7 @@ async function waAuthTelegram() {
     }
     if (r.version) waSetVersionUI(r.version);
     if (launchTok && history.replaceState) {
-      try { history.replaceState(null, '', location.pathname); } catch (e) {}
+      try { history.replaceState(null, '', location.pathname + (location.hash || '')); } catch (e) {}
     }
     waEnterApp();
     return true;
@@ -7186,7 +8269,20 @@ async function waBoot() {
     waInitTGWebApp();
   }
   if (!WA_IS_TG && 'serviceWorker' in navigator) {
-    navigator.serviceWorker.register('sw.js').catch(() => {});
+    navigator.serviceWorker.register('sw.js').then(reg => {
+      if (reg && reg.waiting) reg.waiting.postMessage({ type: 'SKIP_WAITING' });
+      if (reg) {
+        reg.addEventListener('updatefound', () => {
+          const nw = reg.installing;
+          if (!nw) return;
+          nw.addEventListener('statechange', () => {
+            if (nw.state === 'installed' && navigator.serviceWorker.controller) {
+              nw.postMessage({ type: 'SKIP_WAITING' });
+            }
+          });
+        });
+      }
+    }).catch(() => {});
   }
   if (hasLaunch || hasTGInit) {
     await waAuthTelegram();
@@ -7203,6 +8299,1929 @@ async function waBoot() {
   const wait = Math.max(0, 320 - (Date.now() - t0));
   setTimeout(waHideSplash, wait);
 }
+/* ═══════════════════════════════════════════════════════════════════════════════
+   TERMIUS iOS TERMINAL EMULATOR (MCTerm) + MULTI-SESSION PTY + FULL SFTP ENGINE
+   ═══════════════════════════════════════════════════════════════════════════════ */
+class MCTerm {
+  constructor(el, cols, rows) {
+    this.el = el;
+    this.cols = cols || 64;
+    this.rows = rows || 24;
+    this.scrollback = [];
+    this.maxScrollback = 600;
+    this.altMode = false;
+    this.savedMain = null;
+    this.scrollTop = 0;
+    this.scrollBottom = this.rows - 1;
+    this.cursorVisible = true;
+    this.pendingWrap = false;
+    this.savedCur = null;
+    this.lastPrintedChar = ' ';
+    this.g0 = 'B';
+    this.g1 = 'B';
+    this.gl = 0;
+    this.resetStyle();
+    this.initGrid();
+    this.state = 0;
+    this.escInter = '';
+    this.csiBuf = '';
+    this.oscBuf = '';
+    this._dirty = false;
+    this._raf = 0;
+  }
+  attachEl(el) {
+    this.el = el;
+    if (el) this.renderNow(true);
+  }
+  resetStyle() {
+    this.fg = ''; this.bg = ''; this.bold = false; this.dim = false; this.ul = false; this.inv = false;
+  }
+  blankCell(useBCE) {
+    return { ch: ' ', fg: '', bg: useBCE ? this.bg : '', b: false, d: false, u: false, inv: false };
+  }
+  makeRow(useBCE) {
+    const r = new Array(this.cols);
+    const bg = useBCE ? this.bg : '';
+    for (let i = 0; i < this.cols; i++) r[i] = { ch: ' ', fg: '', bg, b: false, d: false, u: false, inv: false };
+    return r;
+  }
+  initGrid(useBCE) {
+    this.grid = [];
+    for (let r = 0; r < this.rows; r++) this.grid.push(this.makeRow(useBCE));
+    this.cx = 0; this.cy = 0;
+    this.pendingWrap = false;
+    this.scrollTop = 0;
+    this.scrollBottom = this.rows - 1;
+  }
+  resize(cols, rows) {
+    cols = Math.max(24, Math.min(240, cols | 0));
+    rows = Math.max(8, Math.min(80, rows | 0));
+    if (cols === this.cols && rows === this.rows) return false;
+    this.cols = cols; this.rows = rows;
+    this.scrollTop = 0;
+    this.scrollBottom = rows - 1;
+    while (this.grid.length < rows) this.grid.push(this.makeRow(false));
+    if (this.grid.length > rows) this.grid.length = rows;
+    for (let r = 0; r < rows; r++) {
+      const row = this.grid[r];
+      while (row.length < cols) row.push(this.blankCell(false));
+      if (row.length > cols) row.length = cols;
+    }
+    this.cx = Math.min(this.cx, cols - 1);
+    this.cy = Math.min(this.cy, rows - 1);
+    this.pendingWrap = false;
+    this.scheduleRender();
+    return true;
+  }
+  clearAll() {
+    this.scrollback = [];
+    this.resetStyle();
+    this.cursorVisible = true;
+    this.g0 = 'B'; this.g1 = 'B'; this.gl = 0;
+    this.initGrid(false);
+    this.scheduleRender();
+  }
+  enterAlt() {
+    if (this.altMode) return;
+    this.savedMain = {
+      grid: this.grid, cx: this.cx, cy: this.cy,
+      scrollTop: this.scrollTop, scrollBottom: this.scrollBottom,
+      cursorVisible: this.cursorVisible
+    };
+    this.altMode = true;
+    this.initGrid(false);
+  }
+  leaveAlt() {
+    if (!this.altMode) return;
+    this.altMode = false;
+    if (this.savedMain) {
+      this.grid = this.savedMain.grid;
+      this.cx = Math.min(this.savedMain.cx, this.cols - 1);
+      this.cy = Math.min(this.savedMain.cy, this.rows - 1);
+      this.scrollTop = 0;
+      this.scrollBottom = this.rows - 1;
+      this.cursorVisible = this.savedMain.cursorVisible !== false;
+      this.savedMain = null;
+    }
+    this.pendingWrap = false;
+  }
+  scrollUp(n) {
+    const cnt = Math.max(1, n || 1);
+    const top = Math.max(0, Math.min(this.rows - 1, this.scrollTop));
+    const bot = Math.max(top, Math.min(this.rows - 1, this.scrollBottom));
+    for (let k = 0; k < cnt; k++) {
+      const removed = this.grid.splice(top, 1)[0];
+      if (!this.altMode && top === 0 && bot === this.rows - 1 && removed) {
+        this.scrollback.push(this.renderRow(removed, -1));
+        if (this.scrollback.length > this.maxScrollback) this.scrollback.shift();
+      }
+      this.grid.splice(bot, 0, this.makeRow(true));
+    }
+  }
+  scrollDown(n) {
+    const cnt = Math.max(1, n || 1);
+    const top = Math.max(0, Math.min(this.rows - 1, this.scrollTop));
+    const bot = Math.max(top, Math.min(this.rows - 1, this.scrollBottom));
+    for (let k = 0; k < cnt; k++) {
+      this.grid.splice(bot, 1);
+      this.grid.splice(top, 0, this.makeRow(true));
+    }
+  }
+  newline() {
+    this.pendingWrap = false;
+    if (this.cy === this.scrollBottom) this.scrollUp(1);
+    else if (this.cy < this.rows - 1) this.cy++;
+  }
+  reverseIndex() {
+    this.pendingWrap = false;
+    if (this.cy === this.scrollTop) this.scrollDown(1);
+    else if (this.cy > 0) this.cy--;
+  }
+  mapDecChar(ch) {
+    const cs = (this.gl === 1) ? this.g1 : this.g0;
+    if (cs !== '0') return ch;
+    const decMap = {
+      '`': '◆', 'a': '▒', 'f': '°', 'g': '±', 'j': '┘', 'k': '┐',
+      'l': '┌', 'm': '└', 'n': '┼', 'o': '⎺', 'p': '⎻', 'q': '─',
+      'r': '─', 's': '⎽', 't': '├', 'u': '┤', 'v': '┴', 'w': '┬',
+      'x': '│', 'y': '≤', 'z': '≥', '{': 'π', '|': '≠', '}': '£', '~': '·'
+    };
+    return decMap[ch] || ch;
+  }
+  putChar(ch) {
+    const mapped = this.mapDecChar(ch);
+    this.lastPrintedChar = mapped;
+    if (this.pendingWrap) {
+      this.cx = 0;
+      this.newline();
+    }
+    const c = this.grid[this.cy][this.cx];
+    c.ch = mapped; c.fg = this.fg; c.bg = this.bg; c.b = this.bold; c.d = this.dim; c.u = this.ul; c.inv = this.inv;
+    if (this.cx >= this.cols - 1) this.pendingWrap = true;
+    else this.cx++;
+  }
+  ansi256(n) {
+    const base = ['#0b101b','#ef4444','#35d07f','#eab308','#3b82f6','#a855f7','#06b6d4','#e2e8f0',
+                  '#64748b','#f87171','#4ade80','#facc15','#60a5fa','#c084fc','#22d3ee','#ffffff'];
+    if (n < 16) return base[n] || '#e2e8f0';
+    if (n >= 232) { const g = 8 + (n - 232) * 10; return `rgb(${g},${g},${g})`; }
+    n -= 16;
+    const r = Math.floor(n / 36), g = Math.floor((n % 36) / 6), b = n % 6;
+    const v = x => x ? 55 + x * 40 : 0;
+    return `rgb(${v(r)},${v(g)},${v(b)})`;
+  }
+  applySGR(params) {
+    if (!params.length) params = [0];
+    const base = ['#0f172a','#ef4444','#35d07f','#eab308','#3b82f6','#a855f7','#06b6d4','#e2e8f0'];
+    const brt  = ['#64748b','#f87171','#4ade80','#facc15','#60a5fa','#c084fc','#22d3ee','#ffffff'];
+    for (let i = 0; i < params.length; i++) {
+      const p = params[i];
+      if (p === 0) this.resetStyle();
+      else if (p === 1) this.bold = true;
+      else if (p === 2) this.dim = true;
+      else if (p === 4) this.ul = true;
+      else if (p === 7) this.inv = true;
+      else if (p === 22) { this.bold = false; this.dim = false; }
+      else if (p === 24) this.ul = false;
+      else if (p === 27) this.inv = false;
+      else if (p >= 30 && p <= 37) this.fg = base[p - 30];
+      else if (p === 39) this.fg = '';
+      else if (p >= 40 && p <= 47) this.bg = base[p - 40];
+      else if (p === 49) this.bg = '';
+      else if (p >= 90 && p <= 97) this.fg = brt[p - 90];
+      else if (p >= 100 && p <= 107) this.bg = brt[p - 100];
+      else if ((p === 38 || p === 48) && i + 1 < params.length) {
+        const isFg = p === 38;
+        if (params[i + 1] === 5 && i + 2 < params.length) {
+          const col = this.ansi256(params[i + 2]);
+          if (isFg) this.fg = col; else this.bg = col;
+          i += 2;
+        } else if (params[i + 1] === 2 && i + 4 < params.length) {
+          const col = `rgb(${params[i+2]},${params[i+3]},${params[i+4]})`;
+          if (isFg) this.fg = col; else this.bg = col;
+          i += 4;
+        }
+      }
+    }
+  }
+  handleCSI(seq, cmd) {
+    const priv = seq.startsWith('?');
+    const clean = (priv || seq.startsWith('>') || seq.startsWith('!')) ? seq.slice(1) : seq;
+    const nums = clean ? clean.split(';').map(x => parseInt(x || '0', 10)) : [];
+    const n1 = nums[0] || 0;
+    if (priv) {
+      if (cmd === 'h' || cmd === 'l') {
+        const on = (cmd === 'h');
+        if (nums.includes(1049) || nums.includes(1047) || nums.includes(47)) {
+          if (on) this.enterAlt(); else this.leaveAlt();
+        }
+        if (nums.includes(25)) this.cursorVisible = on;
+      }
+      return;
+    }
+    if (seq.startsWith('>') || seq.startsWith('!')) return;
+    switch (cmd) {
+      case 'm': this.applySGR(nums); break;
+      case 'A': this.pendingWrap = false; this.cy = Math.max(0, this.cy - (n1 || 1)); break;
+      case 'B': this.pendingWrap = false; this.cy = Math.min(this.rows - 1, this.cy + (n1 || 1)); break;
+      case 'C': this.pendingWrap = false; this.cx = Math.min(this.cols - 1, this.cx + (n1 || 1)); break;
+      case 'D': this.pendingWrap = false; this.cx = Math.max(0, this.cx - (n1 || 1)); break;
+      case 'E': this.pendingWrap = false; this.cy = Math.min(this.rows - 1, this.cy + (n1 || 1)); this.cx = 0; break;
+      case 'F': this.pendingWrap = false; this.cy = Math.max(0, this.cy - (n1 || 1)); this.cx = 0; break;
+      case 'G': case '`': this.pendingWrap = false; this.cx = Math.max(0, Math.min(this.cols - 1, (n1 || 1) - 1)); break;
+      case 'd': this.pendingWrap = false; this.cy = Math.max(0, Math.min(this.rows - 1, (n1 || 1) - 1)); break;
+      case 'H': case 'f': {
+        this.pendingWrap = false;
+        this.cy = Math.min(this.rows - 1, Math.max(1, nums[0] || 1) - 1);
+        this.cx = Math.min(this.cols - 1, Math.max(1, nums[1] || 1) - 1);
+        break;
+      }
+      case 'r': {
+        this.pendingWrap = false;
+        const top = Math.max(1, nums[0] || 1) - 1;
+        const bot = Math.min(this.rows, nums[1] || this.rows) - 1;
+        if (top < bot) { this.scrollTop = top; this.scrollBottom = bot; }
+        else { this.scrollTop = 0; this.scrollBottom = this.rows - 1; }
+        this.cx = 0; this.cy = 0;
+        break;
+      }
+      case 'S': this.scrollUp(n1 || 1); break;
+      case 'T': this.scrollDown(n1 || 1); break;
+      case 's': this.savedCur = { cx: this.cx, cy: this.cy, fg: this.fg, bg: this.bg, bold: this.bold, dim: this.dim, ul: this.ul, inv: this.inv }; break;
+      case 'u': if (this.savedCur) { Object.assign(this, this.savedCur); this.pendingWrap = false; } break;
+      case 'b': {
+        const cnt = Math.min(n1 || 1, this.cols * 2);
+        const ch = this.lastPrintedChar || ' ';
+        for (let i = 0; i < cnt; i++) this.putChar(ch);
+        break;
+      }
+      case 'X': {
+        this.pendingWrap = false;
+        const row = this.grid[this.cy];
+        for (let c = this.cx; c < Math.min(this.cols, this.cx + (n1 || 1)); c++) row[c] = this.blankCell(true);
+        break;
+      }
+      case '@': {
+        this.pendingWrap = false;
+        const cnt = Math.min(n1 || 1, this.cols - this.cx);
+        const row = this.grid[this.cy];
+        for (let i = 0; i < cnt; i++) { row.pop(); row.splice(this.cx, 0, this.blankCell(true)); }
+        break;
+      }
+      case 'J': {
+        this.pendingWrap = false;
+        if (n1 === 2 || n1 === 3) {
+          for (let r = 0; r < this.rows; r++) this.grid[r] = this.makeRow(true);
+          if (n1 === 3) this.scrollback = [];
+        } else if (n1 === 0) {
+          for (let c = this.cx; c < this.cols; c++) this.grid[this.cy][c] = this.blankCell(true);
+          for (let r = this.cy + 1; r < this.rows; r++) this.grid[r] = this.makeRow(true);
+        } else if (n1 === 1) {
+          for (let r = 0; r < this.cy; r++) this.grid[r] = this.makeRow(true);
+          for (let c = 0; c <= this.cx; c++) this.grid[this.cy][c] = this.blankCell(true);
+        }
+        break;
+      }
+      case 'K': {
+        this.pendingWrap = false;
+        const row = this.grid[this.cy];
+        if (n1 === 0) { for (let c = this.cx; c < this.cols; c++) row[c] = this.blankCell(true); }
+        else if (n1 === 1) { for (let c = 0; c <= this.cx; c++) row[c] = this.blankCell(true); }
+        else if (n1 === 2) { this.grid[this.cy] = this.makeRow(true); }
+        break;
+      }
+      case 'P': {
+        this.pendingWrap = false;
+        const row = this.grid[this.cy];
+        row.splice(this.cx, n1 || 1);
+        while (row.length < this.cols) row.push(this.blankCell(true));
+        break;
+      }
+      case 'L': {
+        this.pendingWrap = false;
+        const cnt = Math.min(n1 || 1, this.scrollBottom - this.cy + 1);
+        for (let i = 0; i < cnt; i++) { this.grid.splice(this.scrollBottom, 1); this.grid.splice(this.cy, 0, this.makeRow(true)); }
+        break;
+      }
+      case 'M': {
+        this.pendingWrap = false;
+        const cnt = Math.min(n1 || 1, this.scrollBottom - this.cy + 1);
+        for (let i = 0; i < cnt; i++) { this.grid.splice(this.cy, 1); this.grid.splice(this.scrollBottom, 0, this.makeRow(true)); }
+        break;
+      }
+    }
+  }
+  write(str) {
+    for (let i = 0; i < str.length; i++) {
+      const ch = str[i];
+      const code = ch.charCodeAt(0);
+      if (this.state === 1) {
+        if (ch === '[') { this.state = 2; this.csiBuf = ''; }
+        else if (ch === ']') { this.state = 3; this.oscBuf = ''; }
+        else if (ch === '(' || ch === ')') { this.escInter = ch; this.state = 4; }
+        else if (ch === 'M') { this.reverseIndex(); this.state = 0; }
+        else if (ch === 'D') { this.newline(); this.state = 0; }
+        else if (ch === 'E') { this.cx = 0; this.newline(); this.state = 0; }
+        else if (ch === '7') { this.savedCur = { cx: this.cx, cy: this.cy, fg: this.fg, bg: this.bg, bold: this.bold, dim: this.dim, ul: this.ul, inv: this.inv }; this.state = 0; }
+        else if (ch === '8') { if (this.savedCur) { Object.assign(this, this.savedCur); this.pendingWrap = false; } this.state = 0; }
+        else if (ch === 'c') { this.clearAll(); this.state = 0; }
+        else { this.state = 0; }
+      } else if (this.state === 4) {
+        if (this.escInter === '(') this.g0 = ch;
+        else if (this.escInter === ')') this.g1 = ch;
+        this.state = 0;
+      } else if (this.state === 2) {
+        if (code >= 0x40 && code <= 0x7E) { this.handleCSI(this.csiBuf, ch); this.state = 0; }
+        else this.csiBuf += ch;
+      } else if (this.state === 3) {
+        if (code === 7) this.state = 0;
+        else if (code === 27 && str[i + 1] === '\\') { i++; this.state = 0; }
+      } else {
+        if (code === 27) this.state = 1;
+        else if (code === 13) { this.cx = 0; this.pendingWrap = false; }
+        else if (code === 10 || code === 11 || code === 12) this.newline();
+        else if (code === 8) { this.pendingWrap = false; if (this.cx > 0) this.cx--; }
+        else if (code === 9) { this.pendingWrap = false; this.cx = Math.min(this.cols - 1, (Math.floor(this.cx / 8) + 1) * 8); }
+        else if (code === 14) this.gl = 1;
+        else if (code === 15) this.gl = 0;
+        else if (code >= 32) this.putChar(ch);
+      }
+    }
+    this.scheduleRender();
+  }
+  cellStyleStr(cell) {
+    if (!cell.fg && !cell.bg && !cell.b && !cell.d && !cell.u && !cell.inv) return '';
+    let st = '';
+    const fg = cell.inv ? (cell.bg || '#131624') : cell.fg;
+    const bg = cell.inv ? (cell.fg || '#35d07f') : cell.bg;
+    if (fg) st += 'color:' + fg + ';';
+    if (bg) st += 'background:' + bg + ';';
+    if (cell.b) st += 'font-weight:700;';
+    if (cell.d) st += 'opacity:.65;';
+    if (cell.u) st += 'text-decoration:underline;';
+    return st;
+  }
+  renderRow(row, cursorCol) {
+    let last = row.length - 1;
+    if (!this.altMode) {
+      if (cursorCol < 0) while (last >= 0 && row[last].ch === ' ' && !row[last].bg && !row[last].inv) last--;
+      else while (last > cursorCol && row[last].ch === ' ' && !row[last].bg && !row[last].inv) last--;
+    }
+    if (last < 0) return '<div class="pty-row"> </div>';
+    const urlSpans = [];
+    if (!this.altMode) {
+      let plain = '';
+      for (let c = 0; c <= last; c++) plain += row[c].ch;
+      if (plain.includes('http://') || plain.includes('https://')) {
+        const re = /https?:\/\/[^\s"'<>`()\[\]{}]+/gi;
+        let m;
+        while ((m = re.exec(plain)) !== null) {
+          let raw = m[0];
+          while (raw.length > 8 && /[.,;:!?)'"\]]$/.test(raw)) raw = raw.slice(0, -1);
+          urlSpans.push({ start: m.index, end: m.index + raw.length - 1, href: raw });
+        }
+      }
+    }
+    let out = '<div class="pty-row">', spIdx = 0, inLink = false, openSt = '', inSpan = false;
+    const closeSpan = () => { if (inSpan) { out += '</span>'; inSpan = false; openSt = ''; } };
+    for (let c = 0; c <= last; c++) {
+      while (spIdx < urlSpans.length && urlSpans[spIdx].end < c) spIdx++;
+      const curSp = (spIdx < urlSpans.length && c >= urlSpans[spIdx].start && c <= urlSpans[spIdx].end) ? urlSpans[spIdx] : null;
+      if (curSp && !inLink) {
+        closeSpan();
+        out += `<span class="pty-link" data-url="${esc(curSp.href)}">`;
+        inLink = true;
+      } else if (!curSp && inLink) {
+        closeSpan(); out += '</span>'; inLink = false;
+      }
+      const cell = row[c];
+      const ch = cell.ch === '&' ? '&amp;' : cell.ch === '<' ? '&lt;' : cell.ch === '>' ? '&gt;' : cell.ch;
+      if (c === cursorCol && this.cursorVisible) {
+        closeSpan();
+        out += `<span class="pty-cur">${ch}</span>`;
+        continue;
+      }
+      const st = this.cellStyleStr(cell);
+      if (st !== openSt) {
+        closeSpan();
+        if (st) { out += `<span style="${st}">`; inSpan = true; openSt = st; }
+      }
+      out += ch;
+    }
+    closeSpan();
+    if (inLink) out += '</span>';
+    return out + '</div>';
+  }
+  getPlainText() {
+    const out = [];
+    for (let r = 0; r < this.rows; r++) {
+      let s = '';
+      for (let c = 0; c < this.cols; c++) s += this.grid[r][c].ch;
+      out.push(s.replace(/\s+$/, ''));
+    }
+    while (out.length && !out[out.length - 1]) out.pop();
+    return out.join('\n');
+  }
+  scheduleRender() {
+    if (this._dirty) return;
+    this._dirty = true;
+    this._raf = requestAnimationFrame(() => { this._dirty = false; this.renderNow(false); });
+  }
+  renderNow(forceBottom) {
+    if (!this.el) return;
+    const nearBot = forceBottom || (this.el.scrollHeight - this.el.scrollTop - this.el.clientHeight < 48);
+    const lines = [];
+    if (!this.altMode && this.scrollback.length) {
+      for (let i = 0; i < this.scrollback.length; i++) lines.push(this.scrollback[i]);
+    }
+    let lastNonEmpty = this.altMode ? this.rows - 1 : this.cy;
+    if (!this.altMode) {
+      for (let r = this.rows - 1; r > lastNonEmpty; r--) {
+        if (this.grid[r].some(c => c.ch !== ' ' || c.bg)) { lastNonEmpty = r; break; }
+      }
+    }
+    const curRow = this.cursorVisible ? this.cy : -1;
+    for (let r = 0; r <= lastNonEmpty; r++) {
+      lines.push(this.renderRow(this.grid[r], r === curRow ? this.cx : -1));
+    }
+    this.el.innerHTML = lines.join('');
+    if (!this.altMode && nearBot) this.el.scrollTop = this.el.scrollHeight;
+  }
+}
+
+/* ── Termius State & Multi-Session Manager ── */
+const TMU = {
+  open: false,
+  mode: 'terminal',        // 'terminal' | 'sftp'
+  view: 'hosts',           // 'hosts' | 'term' | 'sftp'
+  hostFilter: 'all',       // 'all' | 'live' | 'iran' | 'foreign' | 'custom'
+  customHosts: [],
+  sshProfiles: [],
+  hideLocal: false,
+  sessions: [],            // { id, key, target, title, sub, term, ws, connected, connecting, closed, retryTmr }
+  activeSid: '',
+  mods: { ctrl: 0, alt: 0, shift: 0 }, // 0=off, 1=armed, 2=locked
+  keypadOpen: false,
+  theme: ls.get('mc_tmu_theme', 'termius'),
+  fontSize: parseFloat(ls.get('mc_tmu_fs', '12.5')) || 12.5,
+  composing: false,
+  sftp: {
+    hostKey: '',
+    target: null,
+    path: '/root',
+    entries: [],
+    loading: false,
+    showHidden: true,
+    sortBy: 'name',        // 'name' | 'size' | 'mtime'
+    selectMode: false,
+    selected: new Set(),
+    editorPath: '',
+    chmodPath: '',
+    actItem: null
+  },
+  s2s: {
+    mode: 'push',          // 'push' | 'pull'
+    fixedTarget: null,     // current SFTP target
+    fixedPaths: [],        // for push: source paths; for pull: [destDir]
+    remoteKey: '',
+    remoteTarget: null,
+    remotePath: '/root',
+    remoteEntries: [],
+    pickedPaths: new Set() // for pull mode
+  }
+};
+
+function tmuWSUrl(ep) {
+  const proto = location.protocol === 'https:' ? 'wss://' : 'ws://';
+  return proto + location.host + WA_API_BASE + ep.replace(/^\/+/, '');
+}
+function tmuTargetKey(t) {
+  if (!t || t.kind === 'local') return 'local';
+  if (t.kind === 'server') return 'srv:' + t.server_id;
+  return 'cus|' + (t.host || '') + '|' + (t.port || 22) + '|' + (t.username || 'root');
+}
+function tmuParseTargetKey(k) {
+  if (!k || k === 'local') return { kind: 'local' };
+  if (k.startsWith('srv:')) return { kind: 'server', server_id: parseInt(k.slice(4), 10) || 0 };
+  if (k.startsWith('cus|')) {
+    const p = k.slice(4).split('|');
+    const host = p[0] || '';
+    const port = parseInt(p[1] || '22', 10) || 22;
+    const username = p.slice(2).join('|') || 'root';
+    const ch = TMU.customHosts.find(x => x.host === host && (+x.port || 22) === port);
+    return { kind: 'custom', host, port, username, use_outbound: !!(ch && ch.use_outbound), ssh_profile_id: (ch && ch.ssh_profile_id) || 0 };
+  }
+  return { kind: 'local' };
+}
+function tmuTargetLabel(t) {
+  if (!t || t.kind === 'local') return { title: lang === 'fa' ? 'سرور مستر (Local)' : 'Master (Local)', sub: 'local, bash, master' };
+  if (t.kind === 'server') {
+    const s = SERVERS.find(x => +x.id === +t.server_id);
+    if (s) return { title: s.name || s.host, sub: `ssh, ${s.username || 'root'}, ${s.ipv4 || s.host}:${s.port || 22}` };
+    return { title: 'Server #' + t.server_id, sub: 'ssh, root' };
+  }
+  return { title: t.host || 'Custom SSH', sub: `ssh, ${t.username || 'root'}, ${t.host}:${t.port || 22}` };
+}
+function tmuUpdateLiveBadges() {
+  const n = TMU.sessions.filter(s => !s.closed).length;
+  const ovb = $('ov-tmu-live-badge');
+  if (ovb) {
+    ovb.textContent = n + ' LIVE';
+    ovb.classList.toggle('hidden', n === 0);
+  }
+  const drb = $('dr-tmu-st');
+  if (drb) {
+    drb.textContent = n > 0 ? (n + ' LIVE') : 'SSH';
+    drb.className = 'wa-pill mono ' + (n > 0 ? 'ok' : 'sky');
+  }
+  const db = $('tmu-dock-badge');
+  if (db) {
+    db.textContent = String(n);
+    db.classList.toggle('show', n > 0);
+  }
+}
+
+async function tmuLoadMeta() {
+  if (!SERVERS.length) await waLoadServers();
+  const [rh, rp] = await Promise.all([
+    api('api/terminal/hosts').catch(() => null),
+    api('api/profiles/ssh').catch(() => null)
+  ]);
+  if (rh && rh.ok && Array.isArray(rh.hosts)) TMU.customHosts = rh.hosts;
+  if (rp && rp.ok && Array.isArray(rp.profiles)) TMU.sshProfiles = rp.profiles;
+  tmuRenderHosts();
+  tmuPopulateSftpHosts();
+}
+
+function waOpenTermius(startMode, target) {
+  const el = $('tm-termius');
+  if (!el) return;
+  TMU.open = true;
+  el.classList.add('open');
+  tmuApplyTermStyle();
+  waSyncModalLock();
+  waSyncTGBack();
+  tmuSyncViewport();
+  tmuLoadMeta().then(() => {
+    if (target && startMode === 'terminal') {
+      tmuOpenSessionFor(target);
+    } else if (target && startMode === 'sftp') {
+      tmuOpenSftpFor(target);
+    }
+  });
+  if (!target) {
+    if (startMode === 'sftp') {
+      tmuSwitchMode('sftp');
+    } else if (startMode === 'terminal' && TMU.activeSid && TMU.sessions.some(s => s.id === TMU.activeSid && !s.closed)) {
+      tmuShowView('term');
+    } else {
+      tmuSwitchMode('terminal');
+    }
+  }
+}
+function waCloseTermius() {
+  const el = $('tm-termius');
+  if (el) el.classList.remove('open');
+  TMU.open = false;
+  if ($('tmu-kbd-proxy')) $('tmu-kbd-proxy').blur();
+  tmuUpdateLiveBadges();
+  waSyncModalLock();
+  waSyncTGBack();
+}
+function tmuHandleBack() {
+  const subs = [...document.querySelectorAll('.tmu-modal-bg.open')];
+  if (subs.length) { tmuCloseSub(subs[subs.length - 1].id); return; }
+  if (TMU.view === 'term') {
+    if ($('tmu-kbd-proxy')) $('tmu-kbd-proxy').blur();
+    tmuShowView('hosts');
+    return;
+  }
+  waCloseTermius();
+}
+function tmuOpenSub(id) {
+  if ($(id)) $(id).classList.add('open');
+  waSyncModalLock();
+  waSyncTGBack();
+}
+function tmuCloseSub(id) {
+  if ($(id)) $(id).classList.remove('open');
+  waSyncModalLock();
+  waSyncTGBack();
+}
+function tmuSwitchMode(mode) {
+  TMU.mode = mode === 'sftp' ? 'sftp' : 'terminal';
+  if ($('tmu-dock-term')) $('tmu-dock-term').classList.toggle('active', TMU.mode === 'terminal');
+  if ($('tmu-dock-sftp')) $('tmu-dock-sftp').classList.toggle('active', TMU.mode === 'sftp');
+  waHaptic('selection');
+  if (TMU.mode === 'sftp') {
+    tmuShowView('sftp');
+    tmuPopulateSftpHosts();
+    if (!TMU.sftp.target) {
+      const act = tmuGetActiveSession();
+      const defT = act ? act.target : (SERVERS.length ? { kind: 'server', server_id: SERVERS[0].id } : { kind: 'local' });
+      tmuOpenSftpFor(defT);
+    } else {
+      tmuSftpRefresh();
+    }
+  } else {
+    tmuShowView('hosts');
+    tmuRenderHosts();
+  }
+}
+function tmuShowView(v) {
+  TMU.view = v;
+  ['hosts', 'term', 'sftp'].forEach(p => {
+    const el = $('tmu-pane-' + p);
+    if (el) el.classList.toggle('active', p === v);
+  });
+  const dock = $('tmu-dock-wrap');
+  if (dock) dock.classList.toggle('hidden', v === 'term');
+  const jumpSftp = $('tmu-btn-jump-sftp');
+  if (jumpSftp) jumpSftp.classList.toggle('hidden', v !== 'term');
+  const addBtn = $('tmu-btn-add');
+  if (addBtn) addBtn.classList.toggle('hidden', v === 'term');
+
+  if (v === 'hosts') {
+    $('tmu-hdr-title').textContent = 'Hosts';
+    $('tmu-hdr-sub').textContent = ($('wa-panel-name') && $('wa-panel-name').textContent) || 'MControl';
+    if ($('tmu-dock-term')) $('tmu-dock-term').classList.add('active');
+    if ($('tmu-dock-sftp')) $('tmu-dock-sftp').classList.remove('active');
+  } else if (v === 'sftp') {
+    const lbl = tmuTargetLabel(TMU.sftp.target);
+    $('tmu-hdr-title').textContent = 'SFTP';
+    $('tmu-hdr-sub').textContent = lbl.title;
+    if ($('tmu-dock-term')) $('tmu-dock-term').classList.remove('active');
+    if ($('tmu-dock-sftp')) $('tmu-dock-sftp').classList.add('active');
+  } else if (v === 'term') {
+    const s = tmuGetActiveSession();
+    $('tmu-hdr-title').textContent = s ? s.title : 'Terminal';
+    $('tmu-hdr-sub').textContent = s ? (s.connected ? '● ' + s.sub : (s.connecting ? 'Connecting…' : 'Disconnected · ' + s.sub)) : '';
+    tmuRenderSessionTabs();
+    requestAnimationFrame(() => tmuFitActiveTerminal());
+  }
+  tmuUpdateLiveBadges();
+}
+
+/* ── Termius Hosts List (Screenshot 2) ── */
+function tmuSetHostFilter(f) {
+  TMU.hostFilter = f || 'all';
+  document.querySelectorAll('#tmu-host-filters .tmu-fchip').forEach(b => b.classList.toggle('active', b.dataset.hf === TMU.hostFilter));
+  tmuRenderHosts();
+}
+function tmuUbuntuSvg() {
+  return '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="5"/><circle cx="12" cy="3.5" r="1.7" fill="currentColor" stroke="none"/><circle cx="4.8" cy="16.2" r="1.7" fill="currentColor" stroke="none"/><circle cx="19.2" cy="16.2" r="1.7" fill="currentColor" stroke="none"/></svg>';
+}
+function tmuRenderHosts() {
+  const box = $('tmu-host-list');
+  if (!box) return;
+  const q = (($('tmu-host-search') && $('tmu-host-search').value) || '').trim().toLowerCase();
+  const liveKeys = new Set(TMU.sessions.filter(s => !s.closed).map(s => s.key));
+  const items = [];
+
+  if (!TMU.hideLocal) {
+    items.push({
+      key: 'local', kind: 'local', role: 'master',
+      title: lang === 'fa' ? 'سرور مستر (Master Local)' : 'Master Server (Local)',
+      sub: 'local, bash, master',
+      cc: '', online: true, target: { kind: 'local' }
+    });
+  }
+  SERVERS.forEach(s => {
+    items.push({
+      key: 'srv:' + s.id, kind: 'server', role: s.role || 'foreign',
+      server: s, title: s.name || s.host,
+      sub: `ssh, ${s.username || 'root'}, ${s.ipv4 || s.host}:${s.port || 22}`,
+      cc: waSrvCountryCode(s), online: s.status === 'online',
+      target: { kind: 'server', server_id: s.id }
+    });
+  });
+  TMU.customHosts.forEach(c => {
+    const port = +c.port || 22;
+    const user = c.username || 'root';
+    items.push({
+      key: `cus|${c.host}|${port}|${user}`, kind: 'custom', role: 'custom',
+      custom: c, title: c.host,
+      sub: `ssh, ${user}, ${c.host}:${port}`,
+      cc: '', online: true, hasPass: !!c.has_password,
+      target: { kind: 'custom', host: c.host, port, username: user, use_outbound: !!c.use_outbound, ssh_profile_id: c.ssh_profile_id || 0 }
+    });
+  });
+
+  const filtered = items.filter(it => {
+    if (TMU.hostFilter === 'live' && !liveKeys.has(it.key)) return false;
+    if (TMU.hostFilter === 'iran' && it.role !== 'iran') return false;
+    if (TMU.hostFilter === 'foreign' && it.role !== 'foreign') return false;
+    if (TMU.hostFilter === 'custom' && it.kind !== 'custom') return false;
+    if (q && !(it.title + ' ' + it.sub + ' ' + it.cc).toLowerCase().includes(q)) return false;
+    return true;
+  });
+
+  if ($('tmu-hosts-cnt')) $('tmu-hosts-cnt').textContent = String(filtered.length);
+  if (!filtered.length) {
+    box.innerHTML = `<div class="wa-empty" style="color:#8c96b2;">${lang === 'fa' ? 'هاستی یافت نشد. با دکمه + بالا می‌توانید هاست دلخواه اضافه کنید.' : 'No hosts found. Tap + to add a custom SSH host.'}</div>`;
+    return;
+  }
+
+  let html = '';
+  const openSessions = TMU.sessions.filter(s => !s.closed);
+  if (openSessions.length && TMU.hostFilter !== 'live') {
+    html += `<div style="margin-bottom:10px; display:flex; gap:6px; overflow-x:auto; padding-bottom:2px;">` +
+      openSessions.map(s => `<button type="button" class="tmu-stab active" onclick="tmuActivateSession('${esc(s.id)}')"><span class="tmu-stab-dot ${s.connected ? 'on' : 'err'}"></span><span>${esc(s.title)}</span></button>`).join('') +
+      `</div>`;
+  }
+
+  html += filtered.map(it => {
+    const isLive = liveKeys.has(it.key);
+    const icoCls = it.kind === 'local' ? 'master' : (it.kind === 'custom' ? 'custom' : 'linux');
+    const icoSvg = it.kind === 'local'
+      ? '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/></svg>'
+      : tmuUbuntuSvg();
+    const flagHtml = it.cc && it.cc !== 'OTHER' ? `<span style="display:inline-flex;align-items:center;flex-shrink:0;">${ccFlag(it.cc)}</span>` : '';
+    const rightBadge = isLive
+      ? `<span class="tmu-live-pill mono"><span class="tmu-stab-dot on"></span>LIVE</span>`
+      : (!it.online || (it.kind === 'custom' && !it.hasPass)
+        ? `<span class="tmu-warn-ring" title="${!it.online ? 'Offline / Check Auth' : 'Password needed'}">!</span>`
+        : '');
+    const delBtn = it.kind === 'custom'
+      ? `<button type="button" class="tmu-mini-act" style="color:#fda4af;" onclick="event.stopPropagation(); tmuDeleteCustomHost('${esc(it.custom.host)}', ${+it.custom.port || 22})" title="Delete">✕</button>`
+      : '';
+    return `<div class="tmu-host-card ${isLive ? 'is-live' : ''}" data-hkey="${esc(it.key)}" onclick="tmuOnHostCardTap(this.dataset.hkey)">
+      <div class="tmu-host-l">
+        <div class="tmu-os-badge ${icoCls}">${icoSvg}</div>
+        <div class="tmu-host-meta">
+          <div class="tmu-host-name">${flagHtml}<span>${esc(it.title)}</span></div>
+          <div class="tmu-host-sub">${esc(it.sub)}</div>
+        </div>
+      </div>
+      <div class="tmu-host-r">
+        ${rightBadge}
+        <button type="button" class="tmu-mini-act" onclick="event.stopPropagation(); tmuOpenSftpFor(tmuParseTargetKey('${esc(it.key)}'))" title="Open SFTP">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
+        </button>
+        ${delBtn}
+      </div>
+    </div>`;
+  }).join('');
+  box.innerHTML = html;
+}
+
+function tmuOnHostCardTap(key) {
+  const target = tmuParseTargetKey(key);
+  if (TMU.mode === 'sftp') {
+    tmuOpenSftpFor(target);
+  } else {
+    tmuOpenSessionFor(target);
+  }
+}
+
+/* ── Add Custom Host & Remember-Once SSH Auth ── */
+function tmuOpenAddHostModal() {
+  const sel = $('tmu-ch-prof');
+  if (sel) {
+    sel.innerHTML = `<option value="0">— ${lang === 'fa' ? 'رمز دستی' : 'Manual Password'} —</option>` +
+      TMU.sshProfiles.map(p => `<option value="${p.id}">${esc(p.name || p.username)} (${esc(p.username)}:${p.port || 22})</option>`).join('');
+  }
+  if ($('tmu-ch-host')) $('tmu-ch-host').value = '';
+  if ($('tmu-ch-port')) $('tmu-ch-port').value = '22';
+  if ($('tmu-ch-user')) $('tmu-ch-user').value = 'root';
+  if ($('tmu-ch-pass')) $('tmu-ch-pass').value = '';
+  if ($('tmu-ch-save')) $('tmu-ch-save').checked = true;
+  if ($('tmu-ch-ob')) $('tmu-ch-ob').checked = false;
+  tmuOpenSub('tmu-m-add');
+}
+async function tmuConnectCustomHost(destMode) {
+  let rawHost = ($('tmu-ch-host').value || '').trim();
+  let user = ($('tmu-ch-user').value || 'root').trim() || 'root';
+  let port = parseInt($('tmu-ch-port').value || '22', 10) || 22;
+  // Support user@host:port paste convenience
+  if (rawHost.includes('@')) {
+    const sp = rawHost.split('@');
+    if (sp[0]) user = sp[0].trim();
+    rawHost = sp.slice(1).join('@').trim();
+  }
+  if (rawHost.includes(':') && !rawHost.includes(']') && rawHost.indexOf(':') === rawHost.lastIndexOf(':')) {
+    const sp = rawHost.split(':');
+    const pp = parseInt(sp[1], 10);
+    if (pp > 0 && pp <= 65535) { rawHost = sp[0].trim(); port = pp; }
+  }
+  if (!rawHost) { toast(lang === 'fa' ? 'آی‌پی یا دامنه را وارد کنید' : 'Enter host/IP', true); return; }
+  const pass = $('tmu-ch-pass').value || '';
+  const profId = parseInt($('tmu-ch-prof').value || '0', 10) || 0;
+  const saveCred = $('tmu-ch-save').checked;
+  const useOb = $('tmu-ch-ob').checked;
+  if (saveCred) {
+    await api('api/terminal/hosts', 'POST', { host: rawHost, port, username: user, password: pass, ssh_profile_id: profId, use_outbound: useOb });
+  }
+  const target = { kind: 'custom', host: rawHost, port, username: user, password: pass, ssh_profile_id: profId, use_outbound: useOb, save_cred: saveCred };
+  tmuCloseSub('tmu-m-add');
+  await tmuLoadMeta();
+  if (destMode === 'sftp') tmuOpenSftpFor(target);
+  else tmuOpenSessionFor(target);
+}
+async function tmuDeleteCustomHost(host, port) {
+  if (!(await waConfirm(lang === 'fa' ? `هاست ${host}:${port} از لیست حذف شود؟` : `Remove saved host ${host}:${port}?`, { title: 'Hosts' }))) return;
+  const r = await api(`api/terminal/hosts?host=${encodeURIComponent(host)}&port=${port}`, 'DELETE');
+  if (r && r.ok) { toast(lang === 'fa' ? 'حذف شد' : 'Removed'); tmuLoadMeta(); }
+}
+function tmuOpenSrvAuthModal(srvId, nextMode) {
+  const s = SERVERS.find(x => +x.id === +srvId);
+  if (!s) return;
+  $('tmu-auth-sid').value = String(s.id);
+  $('tmu-auth-mode').value = nextMode || 'terminal';
+  $('tmu-auth-title').textContent = (lang === 'fa' ? 'رمز SSH سرور ' : 'SSH Auth — ') + (s.name || s.host);
+  $('tmu-auth-sub').textContent = `${s.ipv4 || s.host}:${s.port || 22}`;
+  $('tmu-auth-user').value = s.username || 'root';
+  $('tmu-auth-port').value = String(s.port || 22);
+  $('tmu-auth-pass').value = '';
+  tmuOpenSub('tmu-m-auth');
+  setTimeout(() => { if ($('tmu-auth-pass')) $('tmu-auth-pass').focus(); }, 60);
+}
+async function tmuSubmitSrvAuth() {
+  const sid = parseInt($('tmu-auth-sid').value || '0', 10);
+  const mode = $('tmu-auth-mode').value || 'terminal';
+  const pass = $('tmu-auth-pass').value || '';
+  if (!sid || !pass) { toast(lang === 'fa' ? 'رمز عبور را وارد کنید' : 'Enter password', true); return; }
+  const btn = $('tmu-auth-btn');
+  btn.disabled = true;
+  try {
+    const r = await api(`api/servers/${sid}/term-auth`, 'POST', {
+      mode: 'custom',
+      username: $('tmu-auth-user').value.trim() || 'root',
+      port: parseInt($('tmu-auth-port').value || '22', 10) || 22,
+      password: pass
+    }, 15000);
+    if (r && r.ok) {
+      toast(lang === 'fa' ? 'احراز هویت ذخیره شد' : 'Credentials verified & saved');
+      tmuCloseSub('tmu-m-auth');
+      if (mode === 'sftp') tmuOpenSftpFor({ kind: 'server', server_id: sid });
+      else tmuOpenSessionFor({ kind: 'server', server_id: sid });
+    } else {
+      toast((r && r.error) || (lang === 'fa' ? 'رمز عبور نادرست است' : 'Authentication failed'), true);
+    }
+  } finally { btn.disabled = false; }
+}
+
+/* ── Live Multi-Session WebSocket PTY Engine ── */
+function tmuGetActiveSession() {
+  return TMU.sessions.find(s => s.id === TMU.activeSid) || null;
+}
+function tmuMeasureGrid() {
+  const stage = $('tmu-term-stage');
+  const meas = $('tmu-term-measure');
+  if (!stage || !meas) return { cols: 64, rows: 24 };
+  const cw = Math.max(5.5, meas.getBoundingClientRect().width / 10);
+  const ch = Math.max(12, meas.getBoundingClientRect().height);
+  const w = Math.max(180, stage.clientWidth - 20);
+  const h = Math.max(120, stage.clientHeight - 16);
+  return {
+    cols: Math.max(28, Math.min(220, Math.floor(w / cw))),
+    rows: Math.max(10, Math.min(72, Math.floor(h / ch)))
+  };
+}
+function tmuFitActiveTerminal() {
+  const s = tmuGetActiveSession();
+  if (!s || TMU.view !== 'term') return;
+  const sz = tmuMeasureGrid();
+  if (s.term.resize(sz.cols, sz.rows)) {
+    if (s.ws && s.ws.readyState === 1) {
+      try { s.ws.send(JSON.stringify({ type: 'resize', cols: sz.cols, rows: sz.rows })); } catch (e) {}
+    }
+  }
+}
+function tmuRenderSessionTabs() {
+  const bar = $('tmu-sess-tabs');
+  if (!bar) return;
+  const open = TMU.sessions.filter(s => !s.closed);
+  bar.classList.toggle('hidden', open.length <= 1);
+  if (open.length <= 1) return;
+  bar.innerHTML = open.map(s => `
+    <div class="tmu-stab ${s.id === TMU.activeSid ? 'active' : ''}" onclick="tmuActivateSession('${esc(s.id)}')">
+      <span class="tmu-stab-dot ${s.connected ? 'on' : (s.connecting ? '' : 'err')}"></span>
+      <span>${esc(s.title)}</span>
+      <button type="button" class="tmu-stab-x" onclick="event.stopPropagation(); tmuCloseSessionById('${esc(s.id)}')">×</button>
+    </div>`).join('');
+}
+
+async function tmuOpenSessionFor(target) {
+  const key = tmuTargetKey(target);
+  const existing = TMU.sessions.find(s => s.key === key && !s.closed);
+  if (existing) {
+    tmuActivateSession(existing.id);
+    return;
+  }
+  // Check server SSH credentials before opening WebSocket
+  if (target.kind === 'server') {
+    const ar = await api(`api/servers/${target.server_id}/term-auth`);
+    if (ar && ar.ok && !ar.has_secret) {
+      tmuOpenSrvAuthModal(target.server_id, 'terminal');
+      return;
+    }
+  }
+  const sid = 'tmu_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 7);
+  const lbl = tmuTargetLabel(target);
+  const sz = tmuMeasureGrid();
+  const sess = {
+    id: sid, key, target: Object.assign({}, target),
+    title: lbl.title, sub: lbl.sub,
+    term: new MCTerm($('tmu-term-screen'), sz.cols, sz.rows),
+    ws: null, connected: false, connecting: true, closed: false, retryTmr: null
+  };
+  TMU.sessions.push(sess);
+  tmuActivateSession(sid);
+  tmuConnectSession(sess, false);
+}
+
+function tmuActivateSession(sid) {
+  const sess = TMU.sessions.find(s => s.id === sid);
+  if (!sess) return;
+  TMU.activeSid = sid;
+  TMU.sessions.forEach(s => { if (s !== sess) s.term.el = null; });
+  sess.term.attachEl($('tmu-term-screen'));
+  tmuShowView('term');
+  tmuFitActiveTerminal();
+}
+
+async function tmuConnectSession(sess, fresh) {
+  if (!sess || sess.closed) return;
+  if (sess.retryTmr) { clearTimeout(sess.retryTmr); sess.retryTmr = null; }
+  if (sess.ws) { try { sess.ws.close(); } catch (e) {} sess.ws = null; }
+  sess.connecting = true; sess.connected = false;
+  if (sess.id === TMU.activeSid) tmuShowView('term');
+  const sz = tmuMeasureGrid();
+  sess.term.resize(sz.cols, sz.rows);
+
+  let wsUrl = '';
+  try {
+    if (sess.target.kind === 'custom') {
+      if (!fresh && sess._everConnected) {
+        const tr = await api('api/ws-ticket', 'POST');
+        if (!tr || !tr.ok || !tr.ticket) throw new Error((tr && tr.error) || 'Ticket failed');
+        wsUrl = tmuWSUrl(`api/custom/ws-term?ticket=${encodeURIComponent(tr.ticket)}&sid=${encodeURIComponent(sess.id)}&cols=${sz.cols}&rows=${sz.rows}`);
+      } else {
+        const cr = await api('api/ws-custom-ticket', 'POST', {
+          host: sess.target.host, port: sess.target.port || 22,
+          username: sess.target.username || 'root', password: sess.target.password || '',
+          ssh_profile_id: sess.target.ssh_profile_id || 0,
+          use_outbound: !!sess.target.use_outbound,
+          save_cred: sess.target.save_cred !== false
+        });
+        if (!cr || !cr.ok || !cr.ticket) throw new Error((cr && cr.error) || 'SSH auth failed');
+        wsUrl = tmuWSUrl(`api/custom/ws-term?ticket=${encodeURIComponent(cr.ticket)}&sid=${encodeURIComponent(sess.id)}&cols=${sz.cols}&rows=${sz.rows}${fresh ? '&fresh=1' : ''}`);
+      }
+    } else {
+      const tr = await api('api/ws-ticket', 'POST');
+      if (!tr || !tr.ok || !tr.ticket) throw new Error((tr && tr.error) || 'Unauthorized');
+      const ep = sess.target.kind === 'local'
+        ? `api/local/ws-term?ticket=${encodeURIComponent(tr.ticket)}&sid=${encodeURIComponent(sess.id)}&cols=${sz.cols}&rows=${sz.rows}${fresh ? '&fresh=1' : ''}`
+        : `api/servers/${sess.target.server_id}/ws-term?ticket=${encodeURIComponent(tr.ticket)}&sid=${encodeURIComponent(sess.id)}&cols=${sz.cols}&rows=${sz.rows}${fresh ? '&fresh=1' : ''}`;
+      wsUrl = tmuWSUrl(ep);
+    }
+  } catch (e) {
+    sess.connecting = false;
+    sess.term.write(`\r\n\x1b[31m[Connection error: ${e.message || 'failed'}]\x1b[0m\r\n`);
+    if (sess.target.kind === 'local' && String(e.message || '').toLowerCase().includes('forbidden')) {
+      TMU.hideLocal = true;
+    }
+    if (sess.id === TMU.activeSid) tmuShowView('term');
+    return;
+  }
+
+  const ws = new WebSocket(wsUrl);
+  sess.ws = ws;
+  ws.onopen = () => {
+    sess.connecting = false;
+    sess.connected = true;
+    sess._everConnected = true;
+    waHaptic('ok');
+    tmuUpdateLiveBadges();
+    tmuRenderSessionTabs();
+    if (sess.id === TMU.activeSid) {
+      $('tmu-hdr-sub').textContent = '● ' + sess.sub;
+      tmuFitActiveTerminal();
+    }
+  };
+  ws.onmessage = ev => {
+    if (typeof ev.data === 'string') sess.term.write(ev.data);
+  };
+  ws.onclose = () => {
+    sess.connecting = false;
+    sess.connected = false;
+    if (sess.id === TMU.activeSid) {
+      $('tmu-hdr-sub').textContent = '○ Disconnected · ' + sess.sub;
+    }
+    tmuRenderSessionTabs();
+    tmuUpdateLiveBadges();
+    if (!sess.closed && sess._everConnected && TMU.open) {
+      sess.term.write('\r\n\x1b[33m[Connection dropped — reconnecting...]\x1b[0m\r\n');
+      sess.retryTmr = setTimeout(() => { if (!sess.closed) tmuConnectSession(sess, false); }, 2200);
+    }
+  };
+  ws.onerror = () => {};
+}
+
+function tmuReconnectActive() {
+  const s = tmuGetActiveSession();
+  if (!s) return;
+  s.term.clearAll();
+  tmuConnectSession(s, true);
+}
+function tmuClearActiveScreen() {
+  const s = tmuGetActiveSession();
+  if (s) s.term.clearAll();
+}
+function tmuCopyTermOutput() {
+  const s = tmuGetActiveSession();
+  if (!s) return;
+  copyText(s.term.getPlainText(), lang === 'fa' ? 'متن ترمینال' : 'Terminal text');
+}
+async function tmuCloseSessionById(sid) {
+  const idx = TMU.sessions.findIndex(s => s.id === sid);
+  if (idx < 0) return;
+  const s = TMU.sessions[idx];
+  s.closed = true;
+  if (s.retryTmr) clearTimeout(s.retryTmr);
+  if (s.ws) { try { s.ws.close(); } catch (e) {} }
+  api('api/ws-term/close', 'POST', { sid: s.id }).catch(() => {});
+  TMU.sessions.splice(idx, 1);
+  if (TMU.activeSid === sid) {
+    if (TMU.sessions.length) tmuActivateSession(TMU.sessions[0].id);
+    else { TMU.activeSid = ''; tmuShowView('hosts'); tmuRenderHosts(); }
+  } else {
+    tmuRenderSessionTabs();
+  }
+  tmuUpdateLiveBadges();
+}
+function tmuCloseActiveSession() {
+  if (TMU.activeSid) tmuCloseSessionById(TMU.activeSid);
+}
+function tmuDisposeAll() {
+  TMU.sessions.forEach(s => {
+    s.closed = true;
+    if (s.retryTmr) clearTimeout(s.retryTmr);
+    if (s.ws) { try { s.ws.close(); } catch (e) {} }
+  });
+  TMU.sessions = [];
+  TMU.activeSid = '';
+  waCloseTermius();
+}
+
+/* ── Termius Keyboard, Modifiers (Ctrl / Alt / Shift) & Mobile Proxy ── */
+function tmuSendRaw(data) {
+  const s = tmuGetActiveSession();
+  if (!s || !data) return;
+  if (!s.ws || s.ws.readyState !== 1) {
+    toast(lang === 'fa' ? 'اتصال ترمینال برقرار نیست' : 'Terminal disconnected', true);
+    return;
+  }
+  try { s.ws.send(JSON.stringify({ type: 'input', data })); } catch (e) {}
+}
+function tmuUpdateModUI() {
+  ['ctrl', 'alt', 'shift'].forEach(m => {
+    const b = $('tmu-mod-' + m);
+    if (!b) return;
+    b.classList.toggle('armed', TMU.mods[m] === 1);
+    b.classList.toggle('locked', TMU.mods[m] === 2);
+  });
+}
+function tmuToggleMod(m) {
+  TMU.mods[m] = (TMU.mods[m] + 1) % 3; // off -> armed (one-shot) -> locked -> off
+  tmuUpdateModUI();
+  waHaptic('selection');
+}
+function tmuConsumeOneShotMods() {
+  let changed = false;
+  ['ctrl', 'alt', 'shift'].forEach(m => {
+    if (TMU.mods[m] === 1) { TMU.mods[m] = 0; changed = true; }
+  });
+  if (changed) tmuUpdateModUI();
+}
+function tmuTransformInput(str) {
+  if (!str) return '';
+  const hasC = TMU.mods.ctrl > 0, hasA = TMU.mods.alt > 0, hasS = TMU.mods.shift > 0;
+  if (!hasC && !hasA && !hasS) return str;
+  let out = '';
+  for (let i = 0; i < str.length; i++) {
+    let ch = str[i];
+    if (hasS && ch >= 'a' && ch <= 'z') ch = ch.toUpperCase();
+    if (hasC) {
+      const low = ch.toLowerCase();
+      const cc = low.charCodeAt(0);
+      if (cc >= 97 && cc <= 122) ch = String.fromCharCode(cc - 96);
+      else if (ch === '[') ch = '\x1b';
+      else if (ch === '\\') ch = '\x1c';
+      else if (ch === ']') ch = '\x1d';
+      else if (ch === '^' || ch === '6') ch = '\x1e';
+      else if (ch === '_' || ch === '-') ch = '\x1f';
+      else if (ch === ' ' || ch === '@') ch = '\x00';
+    }
+    if (hasA) ch = '\x1b' + ch;
+    out += ch;
+  }
+  tmuConsumeOneShotMods();
+  return out;
+}
+function tmuSendChar(ch) {
+  waHaptic('light');
+  tmuSendRaw(tmuTransformInput(ch));
+}
+function tmuSendArrow(codeLetter) {
+  waHaptic('light');
+  let mod = 1;
+  if (TMU.mods.shift > 0) mod += 1;
+  if (TMU.mods.alt > 0) mod += 2;
+  if (TMU.mods.ctrl > 0) mod += 4;
+  tmuConsumeOneShotMods();
+  tmuSendRaw(mod > 1 ? `\x1b[1;${mod}${codeLetter}` : `\x1b[${codeLetter}`);
+}
+function tmuToggleKeypad() {
+  TMU.keypadOpen = !TMU.keypadOpen;
+  if ($('tmu-keypad')) $('tmu-keypad').classList.toggle('open', TMU.keypadOpen);
+  if ($('tmu-kp-toggle')) $('tmu-kp-toggle').classList.toggle('open', TMU.keypadOpen);
+  waHaptic('selection');
+  requestAnimationFrame(() => tmuFitActiveTerminal());
+}
+function tmuSendQuickInput() {
+  const inp = $('tmu-quick-inp');
+  if (!inp) return;
+  const val = inp.value;
+  if (!val) { tmuSendRaw('\r'); return; }
+  tmuSendRaw(val + '\r');
+  inp.value = '';
+}
+async function tmuPasteClipboard() {
+  try {
+    if (navigator.clipboard && navigator.clipboard.readText) {
+      const txt = await navigator.clipboard.readText();
+      if (txt) { tmuSendRaw(txt); toast(lang === 'fa' ? 'متن جای‌گذاری شد' : 'Pasted'); return; }
+    }
+  } catch (e) {}
+  const txt = await waPrompt(lang === 'fa' ? 'متن یا دستور برای ارسال به ترمینال را پیست کنید:' : 'Paste text to send to terminal:', '', { title: 'Paste', mono: true });
+  if (txt) tmuSendRaw(txt);
+}
+function tmuFocusInput(ev) {
+  if (ev && ev.target && ev.target.closest && ev.target.closest('.pty-link')) {
+    const url = ev.target.closest('.pty-link').dataset.url;
+    if (url) { copyText(url, 'URL'); return; }
+  }
+  const sel = window.getSelection ? String(window.getSelection() || '') : '';
+  if (sel.length > 0) return;
+  const px = $('tmu-kbd-proxy');
+  if (px) {
+    px.value = ' ';
+    px.focus({ preventScroll: true });
+    try { px.setSelectionRange(1, 1); } catch (e) {}
+  }
+}
+(function initTmuKeyboardProxy() {
+  const px = $('tmu-kbd-proxy');
+  if (!px) return;
+  px.value = ' ';
+  px.addEventListener('compositionstart', () => { TMU.composing = true; });
+  px.addEventListener('compositionend', () => {
+    TMU.composing = false;
+    const raw = px.value.startsWith(' ') ? px.value.slice(1) : px.value;
+    px.value = ' ';
+    if (raw) tmuSendRaw(tmuTransformInput(raw));
+  });
+  px.addEventListener('keydown', e => {
+    if (TMU.view !== 'term') return;
+    if (e.isComposing || e.keyCode === 229) return;
+    if (e.key === 'Enter') { e.preventDefault(); tmuSendRaw('\r'); px.value = ' '; return; }
+    if (e.key === 'Backspace') { e.preventDefault(); tmuSendRaw('\x7f'); px.value = ' '; return; }
+    if (e.key === 'Tab') { e.preventDefault(); tmuSendRaw(e.shiftKey ? '\x1b[Z' : '\t'); return; }
+    if (e.key === 'Escape') { e.preventDefault(); tmuSendRaw('\x1b'); return; }
+    const nav = { ArrowUp: 'A', ArrowDown: 'B', ArrowRight: 'C', ArrowLeft: 'D' };
+    if (nav[e.key]) {
+      e.preventDefault();
+      let mod = 1 + (e.shiftKey || TMU.mods.shift > 0 ? 1 : 0) + (e.altKey || TMU.mods.alt > 0 ? 2 : 0) + (e.ctrlKey || TMU.mods.ctrl > 0 ? 4 : 0);
+      tmuConsumeOneShotMods();
+      tmuSendRaw(mod > 1 ? `\x1b[1;${mod}${nav[e.key]}` : `\x1b[${nav[e.key]}`);
+      return;
+    }
+    const spec = { Home: '\x1b[H', End: '\x1b[F', PageUp: '\x1b[5~', PageDown: '\x1b[6~', Delete: '\x1b[3~', Insert: '\x1b[2~',
+      F1: '\x1bOP', F2: '\x1bOQ', F3: '\x1bOR', F4: '\x1bOS', F5: '\x1b[15~', F6: '\x1b[17~', F7: '\x1b[18~', F8: '\x1b[19~', F9: '\x1b[20~', F10: '\x1b[21~', F11: '\x1b[23~', F12: '\x1b[24~' };
+    if (spec[e.key]) { e.preventDefault(); tmuSendRaw(spec[e.key]); return; }
+    if ((e.ctrlKey || e.metaKey) && e.key.length === 1) {
+      if (e.key.toLowerCase() === 'v' && e.metaKey) return;
+      const cc = e.key.toLowerCase().charCodeAt(0);
+      if (cc >= 97 && cc <= 122) { e.preventDefault(); tmuSendRaw(String.fromCharCode(cc - 96)); return; }
+    }
+    if (e.altKey && e.key.length === 1) { e.preventDefault(); tmuSendRaw('\x1b' + e.key); return; }
+  });
+  px.addEventListener('input', () => {
+    if (TMU.composing || TMU.view !== 'term') return;
+    const v = px.value;
+    px.value = ' ';
+    try { px.setSelectionRange(1, 1); } catch (e) {}
+    if (v === '') { tmuSendRaw('\x7f'); return; }
+    const added = v.startsWith(' ') ? v.slice(1) : v;
+    if (!added) return;
+    if (added === '\n') { tmuSendRaw('\r'); return; }
+    tmuSendRaw(tmuTransformInput(added.replace(/\r?\n/g, '\r')));
+  });
+  px.addEventListener('paste', e => {
+    const txt = (e.clipboardData || window.clipboardData)?.getData('text');
+    if (txt) { e.preventDefault(); tmuSendRaw(txt); px.value = ' '; }
+  });
+})();
+
+/* ── VisualViewport Mobile Keyboard Tracking ── */
+function tmuSyncViewport() {
+  const el = $('tm-termius');
+  if (!el || !TMU.open) return;
+  const vv = window.visualViewport;
+  if (vv) {
+    el.style.height = Math.round(vv.height) + 'px';
+    el.style.top = Math.round(vv.offsetTop) + 'px';
+    const kbOpen = (window.innerHeight - vv.height) > 110;
+    if ($('tmu-kbd-dock')) $('tmu-kbd-dock').classList.toggle('kb-open', kbOpen);
+  } else {
+    el.style.height = '100dvh';
+    el.style.top = '0px';
+  }
+  if (TMU.view === 'term') requestAnimationFrame(() => tmuFitActiveTerminal());
+}
+if (window.visualViewport) {
+  window.visualViewport.addEventListener('resize', tmuSyncViewport);
+  window.visualViewport.addEventListener('scroll', tmuSyncViewport);
+}
+window.addEventListener('resize', tmuSyncViewport);
+
+/* ── Termius Settings, Themes, Font Size & Snippets Vault ── */
+function tmuApplyTermStyle() {
+  const st = $('tmu-term-stage');
+  const meas = $('tmu-term-measure');
+  if (st) {
+    st.dataset.tthm = TMU.theme || 'termius';
+    st.style.setProperty('--tmu-fs', TMU.fontSize + 'px');
+  }
+  if (meas) meas.style.setProperty('--tmu-fs', TMU.fontSize + 'px');
+  if ($('tmu-fs-lbl')) $('tmu-fs-lbl').textContent = String(TMU.fontSize);
+  document.querySelectorAll('#tmu-thm-chips .wa-chip').forEach(b => b.classList.toggle('active', b.dataset.tthm === TMU.theme));
+}
+function tmuSetTermTheme(th) {
+  TMU.theme = th || 'termius';
+  ls.set('mc_tmu_theme', TMU.theme);
+  tmuApplyTermStyle();
+}
+function tmuStepFont(d) {
+  TMU.fontSize = Math.max(10, Math.min(18, +(TMU.fontSize + d * 0.5).toFixed(1)));
+  ls.set('mc_tmu_fs', String(TMU.fontSize));
+  tmuApplyTermStyle();
+  tmuFitActiveTerminal();
+}
+function tmuOpenMoreMenu() {
+  tmuApplyTermStyle();
+  if ($('tmu-more-term-acts')) $('tmu-more-term-acts').classList.toggle('hidden', TMU.view !== 'term' || !tmuGetActiveSession());
+  tmuOpenSub('tmu-m-more');
+}
+async function tmuOpenSnippets() {
+  const builtIn = [
+    { name: 'System Load & RAM', command: 'uptime && free -h && df -h /' },
+    { name: 'Active Tunnels (systemd)', command: 'systemctl list-units "mcontrol-tun-*" --no-pager' },
+    { name: 'Listening Ports', command: 'ss -tulpn | head -n 30' },
+    { name: 'Network Interfaces & IPs', command: 'ip -br addr' },
+    { name: 'TC NIC Traffic Counters', command: 'DEV=$(ip route show default | awk \'{print $5;exit}\'); tc -s filter show dev "$DEV" ingress; tc -s filter show dev "$DEV" egress' },
+    { name: 'Journalctl MControl Logs', command: 'journalctl -u mcontrol -n 40 --no-pager' },
+    { name: 'Top Processes (htop / top)', command: 'command -v htop >/dev/null && htop || top -bn1 | head -n 20' },
+    { name: 'Docker Containers', command: 'docker ps --format "table {{.Names}}\\t{{.Status}}\\t{{.Ports}}"' }
+  ];
+  let vault = [];
+  const r = await api('api/pro/scripts').catch(() => null);
+  if (r && r.ok && Array.isArray(r.scripts)) vault = r.scripts;
+  const all = [...vault, ...builtIn];
+  const box = $('tmu-snip-list');
+  if (box) {
+    box.innerHTML = all.map((s, i) => `
+      <div class="tmu-f-row" style="direction:ltr;" data-cmd="${esc(s.command || '')}" onclick="tmuRunSnippet(this.dataset.cmd)">
+        <div class="tmu-f-meta">
+          <div class="tmu-f-name">${esc(s.name || 'Snippet')}</div>
+          <div class="tmu-f-sub">${esc(s.command || '')}</div>
+        </div>
+        <span style="color:#35d07f; font-weight:800; font-size:.82rem;">▶</span>
+      </div>`).join('');
+  }
+  tmuOpenSub('tmu-m-snip');
+}
+function tmuRunSnippet(cmd) {
+  tmuCloseSub('tmu-m-snip');
+  if (TMU.view === 'term' && tmuGetActiveSession()) {
+    tmuSendRaw(cmd + '\r');
+  } else {
+    copyText(cmd, 'Snippet');
+  }
+}
+function tmuJumpActiveToSFTP() {
+  const s = tmuGetActiveSession();
+  if (!s) return;
+  tmuOpenSftpFor(s.target);
+}
+function tmuQuickAttachUpload() {
+  const s = tmuGetActiveSession();
+  if (!s) return;
+  tmuOpenSftpFor(s.target);
+  setTimeout(() => { if ($('tmu-sftp-up-files')) $('tmu-sftp-up-files').click(); }, 180);
+}
+
+/* ════════════════════ FULL SFTP FILE MANAGER & SERVER-TO-SERVER ENGINE ════════════════════ */
+function tmuBuildHostOptionsHtml(selectedKey) {
+  const opts = [];
+  if (!TMU.hideLocal) opts.push({ key: 'local', lbl: (lang === 'fa' ? '🖥 سرور مستر (Local)' : '🖥 Master (Local)') });
+  SERVERS.forEach(s => opts.push({ key: 'srv:' + s.id, lbl: `${s.role === 'iran' ? '[IR]' : '[FR]'} ${s.name} (${s.ipv4 || s.host})` }));
+  TMU.customHosts.forEach(c => opts.push({ key: `cus|${c.host}|${+c.port || 22}|${c.username || 'root'}`, lbl: `SSH ${c.username || 'root'}@${c.host}:${+c.port || 22}` }));
+  return opts.map(o => `<option value="${esc(o.key)}"${o.key === selectedKey ? ' selected' : ''}>${esc(o.lbl)}</option>`).join('');
+}
+function tmuPopulateSftpHosts() {
+  const sel = $('tmu-sftp-host');
+  if (!sel) return;
+  sel.innerHTML = tmuBuildHostOptionsHtml(TMU.sftp.hostKey);
+  if (TMU.sftp.hostKey) sel.value = TMU.sftp.hostKey;
+}
+function tmuSftpOpenTermForCur() {
+  if (TMU.sftp.target) tmuOpenSessionFor(TMU.sftp.target);
+}
+async function tmuOpenSftpFor(target, startPath) {
+  TMU.sftp.target = Object.assign({}, target || { kind: 'local' });
+  TMU.sftp.hostKey = tmuTargetKey(TMU.sftp.target);
+  TMU.sftp.path = startPath || (TMU.sftp.target.kind === 'local' ? '/root' : '/root');
+  TMU.sftp.selected.clear();
+  TMU.sftp.selectMode = false;
+  tmuSftpSyncBatchBar();
+  tmuPopulateSftpHosts();
+  TMU.mode = 'sftp';
+  tmuShowView('sftp');
+  await tmuSftpLoadDir(TMU.sftp.path);
+}
+function tmuSftpSelectHost(key) {
+  tmuOpenSftpFor(tmuParseTargetKey(key), '/root');
+}
+function tmuTargetToAPI(t) {
+  t = t || { kind: 'local' };
+  if (t.kind === 'server' && t.server_id) return { target: String(t.server_id), custom: null };
+  if (t.kind === 'custom') {
+    return {
+      target: 'custom',
+      custom: {
+        host: t.host || '',
+        port: +t.port || 22,
+        username: t.username || 'root',
+        password: t.password || '',
+        ssh_profile_id: +t.ssh_profile_id || 0,
+        use_outbound: !!t.use_outbound
+      }
+    };
+  }
+  return { target: 'local', custom: null };
+}
+function tmuSftpPayload(extra) {
+  const apiT = tmuTargetToAPI(TMU.sftp.target);
+  return Object.assign({ target: apiT.target, custom: apiT.custom }, extra || {});
+}
+function tmuNormalizeSftpItems(dir, rawItems) {
+  const base = (!dir || dir === '/') ? '' : dir.replace(/\/+$/, '');
+  return (Array.isArray(rawItems) ? rawItems : []).map(it => ({
+    name: it.name || '',
+    path: base + '/' + (it.name || ''),
+    is_dir: it.type === 'dir' || !!it.is_dir,
+    is_link: !!it.is_link,
+    link_target: it.link_target || '',
+    size: Number(it.size || 0),
+    mode: it.mode || '0644',
+    perm: it.perm || '',
+    mtime: Number(it.mtime || 0)
+  }));
+}
+async function tmuSftpLoadDir(path) {
+  const box = $('tmu-sftp-list');
+  if (!box) return;
+  TMU.sftp.loading = true;
+  TMU.sftp.selected.clear();
+  tmuSftpSyncBatchBar();
+  box.innerHTML = `<div class="wa-empty" style="color:#8c96b2;">${lang === 'fa' ? 'در حال بارگذاری فایل‌ها...' : 'Loading directory...'}</div>`;
+  const r = await api('api/sftp/ops', 'POST', tmuSftpPayload({ action: 'list', path: path || '/' }), 30000);
+  TMU.sftp.loading = false;
+  if (!r || !r.ok) {
+    const err = (r && r.error) || 'Failed to list directory';
+    if (TMU.sftp.target && TMU.sftp.target.kind === 'local' && /tenant|forbidden/i.test(err)) {
+      TMU.hideLocal = true;
+      tmuPopulateSftpHosts();
+      if (SERVERS.length) { tmuOpenSftpFor({ kind: 'server', server_id: SERVERS[0].id }); return; }
+    }
+    if (TMU.sftp.target && TMU.sftp.target.kind === 'server' && /credentials|auth|password/i.test(err)) {
+      tmuOpenSrvAuthModal(TMU.sftp.target.server_id, 'sftp');
+    }
+    box.innerHTML = `<div class="wa-empty" style="color:#fda4af;">${esc(err)}<div style="margin-top:10px;"><button type="button" class="tmu-sbtn sky" onclick="tmuSftpLoadDir('/')">رفتن به /</button></div></div>`;
+    return;
+  }
+  TMU.sftp.path = r.path || path || '/';
+  TMU.sftp.entries = tmuNormalizeSftpItems(TMU.sftp.path, r.items || r.entries);
+  tmuSftpRenderBreadcrumb();
+  tmuSftpRenderList();
+}
+function tmuSftpRefresh() {
+  return tmuSftpLoadDir(TMU.sftp.path || '/');
+}
+function tmuSftpGoUp() {
+  const cur = (TMU.sftp.path || '/').replace(/\/+$/, '');
+  if (!cur || cur === '/') return tmuSftpLoadDir('/');
+  const idx = cur.lastIndexOf('/');
+  tmuSftpLoadDir(idx <= 0 ? '/' : cur.slice(0, idx));
+}
+async function tmuSftpPromptPath() {
+  const p = await waPrompt(lang === 'fa' ? 'مسیر مورد نظر را وارد کنید:' : 'Enter remote path:', TMU.sftp.path || '/', { title: 'SFTP Path', mono: true });
+  if (p && p.trim()) tmuSftpLoadDir(p.trim());
+}
+function tmuSftpRenderBreadcrumb() {
+  const el = $('tmu-sftp-crumb');
+  if (!el) return;
+  const parts = (TMU.sftp.path || '/').split('/').filter(Boolean);
+  let html = `<span class="tmu-crumb-seg" onclick="tmuSftpLoadDir('/')">/</span>`;
+  let acc = '';
+  parts.forEach(seg => {
+    acc += '/' + seg;
+    const p = acc;
+    html += `<span class="tmu-crumb-sep">›</span><span class="tmu-crumb-seg" data-p="${esc(p)}" onclick="tmuSftpLoadDir(this.dataset.p)">${esc(seg)}</span>`;
+  });
+  el.innerHTML = html;
+  el.scrollLeft = el.scrollWidth;
+}
+function tmuSftpToggleHidden() {
+  TMU.sftp.showHidden = !TMU.sftp.showHidden;
+  if ($('tmu-sftp-hidden-btn')) $('tmu-sftp-hidden-btn').classList.toggle('sky', TMU.sftp.showHidden);
+  tmuSftpRenderList();
+}
+function tmuSftpCycleSort() {
+  const order = ['name', 'size', 'mtime'];
+  TMU.sftp.sortBy = order[(order.indexOf(TMU.sftp.sortBy) + 1) % order.length];
+  toast((lang === 'fa' ? 'مرتب‌سازی: ' : 'Sort: ') + TMU.sftp.sortBy.toUpperCase());
+  tmuSftpRenderList();
+}
+function tmuSftpToggleSelectMode() {
+  TMU.sftp.selectMode = !TMU.sftp.selectMode;
+  if (!TMU.sftp.selectMode) TMU.sftp.selected.clear();
+  if ($('tmu-sftp-selmode-btn')) $('tmu-sftp-selmode-btn').classList.toggle('sky', TMU.sftp.selectMode);
+  tmuSftpSyncBatchBar();
+  tmuSftpRenderList();
+}
+function tmuSftpClearSel() {
+  TMU.sftp.selected.clear();
+  TMU.sftp.selectMode = false;
+  if ($('tmu-sftp-selmode-btn')) $('tmu-sftp-selmode-btn').classList.remove('sky');
+  tmuSftpSyncBatchBar();
+  tmuSftpRenderList();
+}
+function tmuSftpSyncBatchBar() {
+  const bar = $('tmu-sftp-batch');
+  const cnt = TMU.sftp.selected.size;
+  if (bar) bar.classList.toggle('show', cnt > 0);
+  if ($('tmu-sftp-batch-cnt')) $('tmu-sftp-batch-cnt').textContent = cnt + (lang === 'fa' ? ' مورد انتخاب‌شده' : ' selected');
+}
+function tmuFmtDate(ts) {
+  if (!ts) return '';
+  try { return new Date(ts * 1000).toISOString().slice(0, 16).replace('T', ' '); } catch (e) { return ''; }
+}
+function tmuIsEditable(name) {
+  return /\.(txt|conf|cfg|ini|json|yaml|yml|toml|sh|bash|zsh|py|go|js|ts|html|css|xml|md|log|env|service|timer|rules|crt|pem|key|pub|sql|csv|php|nginx|caddyfile)$/i.test(name) || !name.includes('.');
+}
+function tmuIsArchive(name) {
+  return /\.(tar\.gz|tgz|tar|zip|gz)$/i.test(name);
+}
+function tmuSftpRenderList() {
+  const box = $('tmu-sftp-list');
+  if (!box) return;
+  const q = (($('tmu-sftp-filter') && $('tmu-sftp-filter').value) || '').trim().toLowerCase();
+  let list = TMU.sftp.entries.filter(e => {
+    if (!TMU.sftp.showHidden && e.name.startsWith('.')) return false;
+    if (q && !e.name.toLowerCase().includes(q)) return false;
+    return true;
+  });
+  list.sort((a, b) => {
+    if (a.is_dir !== b.is_dir) return a.is_dir ? -1 : 1;
+    if (TMU.sftp.sortBy === 'size') return (b.size || 0) - (a.size || 0);
+    if (TMU.sftp.sortBy === 'mtime') return (b.mtime || 0) - (a.mtime || 0);
+    return a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: 'base' });
+  });
+  if (!list.length) {
+    box.innerHTML = `<div class="wa-empty" style="color:#8c96b2;">${lang === 'fa' ? 'این پوشه خالی است.' : 'Directory is empty.'}</div>`;
+    return;
+  }
+  box.innerHTML = list.map((e, idx) => {
+    const isSel = TMU.sftp.selected.has(e.path);
+    const icoCls = e.is_dir ? 'dir' : (e.is_link ? 'link' : (tmuIsArchive(e.name) ? 'arc' : (tmuIsEditable(e.name) ? 'code' : '')));
+    const ico = e.is_dir ? waIco('folder', 18) : waIco('file', 17);
+    const szTxt = e.is_dir ? (lang === 'fa' ? 'پوشه' : 'DIR') : fmtBytes(e.size || 0);
+    const sub = `${szTxt} · ${e.mode || '0644'}${e.mtime ? ' · ' + tmuFmtDate(e.mtime) : ''}`;
+    return `<div class="tmu-f-row ${isSel ? 'sel' : ''}" data-path="${esc(e.path)}" onclick="tmuSftpRowTap(this.dataset.path)">
+      <div class="tmu-f-l">
+        ${TMU.sftp.selectMode ? `<input type="checkbox" class="tmu-f-chk" ${isSel ? 'checked' : ''} onclick="event.stopPropagation(); tmuSftpToggleItem('${esc(e.path)}')">` : ''}
+        <div class="tmu-f-ico ${icoCls}">${ico}</div>
+        <div class="tmu-f-meta">
+          <div class="tmu-f-name">${esc(e.name)}</div>
+          <div class="tmu-f-sub">${esc(sub)}</div>
+        </div>
+      </div>
+      <button type="button" class="tmu-mini-act" data-path="${esc(e.path)}" onclick="event.stopPropagation(); tmuSftpOpenItemMenu(this.dataset.path)" title="Actions">⋮</button>
+    </div>`;
+  }).join('');
+}
+function tmuSftpToggleItem(p) {
+  if (TMU.sftp.selected.has(p)) TMU.sftp.selected.delete(p);
+  else TMU.sftp.selected.add(p);
+  tmuSftpSyncBatchBar();
+  tmuSftpRenderList();
+}
+function tmuSftpRowTap(path) {
+  if (TMU.sftp.selectMode) { tmuSftpToggleItem(path); return; }
+  const item = TMU.sftp.entries.find(x => x.path === path);
+  if (!item) return;
+  if (item.is_dir) { tmuSftpLoadDir(item.path); return; }
+  if (tmuIsEditable(item.name) && (item.size || 0) <= 524288) {
+    tmuSftpOpenEditor(item);
+  } else {
+    tmuSftpOpenItemMenu(item.path);
+  }
+}
+function tmuSftpOpenItemMenu(path) {
+  const item = TMU.sftp.entries.find(x => x.path === path);
+  if (!item) return;
+  TMU.sftp.actItem = item;
+  $('tmu-fact-name').textContent = item.name;
+  $('tmu-fact-meta').textContent = `${item.path} · ${item.is_dir ? 'DIR' : fmtBytes(item.size || 0)} · ${item.mode || ''}`;
+  const btns = [];
+  if (item.is_dir) {
+    btns.push(`<button type="button" class="tmu-act-item" onclick="tmuCloseSub('tmu-m-fact'); tmuSftpLoadDir(TMU.sftp.actItem.path)"><span>📂 باز کردن پوشه</span><span>›</span></button>`);
+  } else {
+    btns.push(`<button type="button" class="tmu-act-item" onclick="tmuCloseSub('tmu-m-fact'); tmuSftpOpenEditor(TMU.sftp.actItem)"><span>✎ ویرایش متن / کد</span><span>Edit</span></button>`);
+  }
+  btns.push(`<button type="button" class="tmu-act-item" onclick="tmuCloseSub('tmu-m-fact'); tmuSftpDownload(TMU.sftp.actItem)"><span>⬇ دانلود به گوشی ${item.is_dir ? '(.tar.gz)' : ''}</span><span style="color:#35d07f;">Download</span></button>`);
+  btns.push(`<button type="button" class="tmu-act-item" onclick="tmuCloseSub('tmu-m-fact'); tmuSftpOpenPushModal([TMU.sftp.actItem.path])"><span>⇄ ارسال / کپی به سرور دیگر</span><span style="color:#7dd3fc;">Server→Server</span></button>`);
+  btns.push(`<button type="button" class="tmu-act-item" onclick="tmuCloseSub('tmu-m-fact'); tmuSftpRename(TMU.sftp.actItem)"><span>✎ تغییر نام / جابه‌جایی</span><span>Rename</span></button>`);
+  btns.push(`<button type="button" class="tmu-act-item" onclick="tmuCloseSub('tmu-m-fact'); tmuSftpOpenChmod(TMU.sftp.actItem)"><span>🛡 سطح دسترسی (Chmod)</span><span class="mono">${esc(item.mode || '0644')}</span></button>`);
+  btns.push(`<button type="button" class="tmu-act-item" onclick="tmuCloseSub('tmu-m-fact'); tmuSftpCompress(TMU.sftp.actItem)"><span>📦 فشرده‌سازی (.tar.gz)</span><span>Archive</span></button>`);
+  if (!item.is_dir && tmuIsArchive(item.name)) {
+    btns.push(`<button type="button" class="tmu-act-item" onclick="tmuCloseSub('tmu-m-fact'); tmuSftpExtract(TMU.sftp.actItem)"><span>📤 استخراج آرشیو (Extract)</span><span>Unpack</span></button>`);
+  }
+  btns.push(`<button type="button" class="tmu-act-item" onclick="tmuCloseSub('tmu-m-fact'); copyText(TMU.sftp.actItem.path, 'Path')"><span>⎘ کپی مسیر کامل</span><span>Copy</span></button>`);
+  btns.push(`<button type="button" class="tmu-act-item bad" onclick="tmuCloseSub('tmu-m-fact'); tmuSftpDeletePaths([TMU.sftp.actItem.path])"><span>🗑 حذف ${item.is_dir ? 'پوشه و محتویات' : 'فایل'}</span><span>Delete</span></button>`);
+  $('tmu-fact-btns').innerHTML = btns.join('');
+  tmuOpenSub('tmu-m-fact');
+}
+
+/* ── SFTP Upload from Phone/Device (Files & Folders with Live Progress) ── */
+async function tmuSftpUploadInput(inp, isFolder) {
+  const files = inp && inp.files ? Array.from(inp.files) : [];
+  if (!files.length) return;
+  const prog = $('tmu-sftp-prog'), bar = $('tmu-sftp-prog-bar'), pctEl = $('tmu-sftp-prog-pct'), msgEl = $('tmu-sftp-prog-msg');
+  if (prog) prog.classList.add('show');
+  let okCnt = 0, errMsg = '';
+  const apiT = tmuTargetToAPI(TMU.sftp.target);
+  for (let i = 0; i < files.length; i++) {
+    const f = files[i];
+    const rel = isFolder && f.webkitRelativePath ? f.webkitRelativePath : f.name;
+    if (msgEl) msgEl.textContent = `[${i + 1}/${files.length}] ${rel}`;
+    if (bar) bar.style.width = '4%';
+    if (pctEl) pctEl.textContent = '0%';
+    const fd = new FormData();
+    fd.append('target', apiT.target);
+    if (apiT.custom) {
+      fd.append('custom_host', apiT.custom.host);
+      fd.append('custom_port', String(apiT.custom.port));
+      fd.append('custom_username', apiT.custom.username);
+      if (apiT.custom.password) fd.append('custom_password', apiT.custom.password);
+      if (apiT.custom.ssh_profile_id) fd.append('custom_profile_id', String(apiT.custom.ssh_profile_id));
+      if (apiT.custom.use_outbound) fd.append('custom_use_outbound', '1');
+    }
+    fd.append('path', TMU.sftp.path || '/root');
+    fd.append('relpath', rel);
+    fd.append('file', f, f.name);
+    const res = await new Promise(resolve => {
+      const xhr = new XMLHttpRequest();
+      xhr.open('POST', WA_API_BASE + 'api/sftp/upload');
+      if (token) xhr.setRequestHeader('Authorization', 'Bearer ' + token);
+      xhr.upload.onprogress = ev => {
+        if (ev.lengthComputable && ev.total > 0) {
+          const p = Math.round((ev.loaded / ev.total) * 100);
+          if (bar) bar.style.width = p + '%';
+          if (pctEl) pctEl.textContent = p + '%';
+        }
+      };
+      xhr.onload = () => {
+        try { resolve(JSON.parse(xhr.responseText || '{}')); } catch (e) { resolve({ ok: xhr.status < 300, error: 'HTTP ' + xhr.status }); }
+      };
+      xhr.onerror = () => resolve({ ok: false, error: 'Network error' });
+      xhr.send(fd);
+    });
+    if (res && res.ok) okCnt++;
+    else errMsg = (res && res.error) || 'Upload failed';
+  }
+  inp.value = '';
+  if (prog) prog.classList.remove('show');
+  if (okCnt > 0) toast((lang === 'fa' ? 'آپلود انجام شد: ' : 'Uploaded: ') + okCnt + (errMsg ? ' (partial)' : ''));
+  else toast(errMsg || 'Upload failed', true);
+  tmuSftpRefresh();
+}
+
+/* ── SFTP Download to Phone/Device (Native Telegram Mini App Ticket + Browser Blob) ── */
+async function tmuSftpDownload(item) {
+  if (!item) return;
+  toast(lang === 'fa' ? 'در حال آماده‌سازی دانلود...' : 'Preparing download...');
+  const payload = tmuSftpPayload({ path: item.path, is_dir: !!item.is_dir });
+  if (WA_IS_TG) {
+    const tr = await api('api/sftp/dl-ticket', 'POST', payload, 20000);
+    if (!tr || !tr.ok || !tr.ticket) { toast((tr && tr.error) || 'Download ticket failed', true); return; }
+    const dlUrl = location.origin + WA_API_BASE + 'api/sftp/download?ticket=' + encodeURIComponent(tr.ticket);
+    const tg = window.Telegram && window.Telegram.WebApp;
+    const fname = item.is_dir ? (item.name + '.tar.gz') : item.name;
+    if (tg && typeof tg.downloadFile === 'function') {
+      try { tg.downloadFile({ url: dlUrl, file_name: fname }); return; } catch (e) {}
+    }
+    if (tg && typeof tg.openLink === 'function') { tg.openLink(dlUrl); return; }
+    window.open(dlUrl, '_blank');
+    return;
+  }
+  try {
+    const res = await fetch(WA_API_BASE + 'api/sftp/download', {
+      method: 'POST',
+      headers: Object.assign({ 'Content-Type': 'application/json' }, token ? { Authorization: 'Bearer ' + token } : {}),
+      body: JSON.stringify(payload)
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({ error: 'HTTP ' + res.status }));
+      toast(err.error || 'Download failed', true);
+      return;
+    }
+    const cd = res.headers.get('Content-Disposition') || '';
+    const m = cd.match(/filename="?([^";\r\n]+)"?/i);
+    const fname = (m && m[1]) || (item.is_dir ? (item.name + '.tar.gz') : item.name);
+    const blob = await res.blob();
+    const u = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = u; a.download = fname;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(u), 5000);
+    toast(lang === 'fa' ? 'دانلود شروع شد' : 'Download started');
+  } catch (e) { toast(e.message || 'Download failed', true); }
+}
+
+/* ── SFTP Editor, Create, Rename, Delete, Chmod, Compress & Extract ── */
+async function tmuSftpOpenEditor(item) {
+  toast(lang === 'fa' ? 'در حال خواندن فایل...' : 'Reading file...');
+  const r = await api('api/sftp/ops', 'POST', tmuSftpPayload({ action: 'read', path: item.path }), 25000);
+  if (!r || !r.ok) { toast((r && r.error) || 'Read failed', true); return; }
+  TMU.sftp.editorPath = item.path;
+  $('tmu-ed-title').textContent = item.name;
+  $('tmu-ed-path').textContent = item.path;
+  $('tmu-ed-ta').value = r.content || '';
+  tmuOpenSub('tmu-m-editor');
+}
+function tmuEdToggleWrap() {
+  const ta = $('tmu-ed-ta');
+  if (ta) ta.classList.toggle('wrap');
+}
+async function tmuSftpSaveEditor() {
+  const btn = $('tmu-ed-save-btn');
+  if (btn) btn.disabled = true;
+  try {
+    const r = await api('api/sftp/ops', 'POST', tmuSftpPayload({
+      action: 'write', path: TMU.sftp.editorPath, content: $('tmu-ed-ta').value
+    }), 30000);
+    if (r && r.ok) { toast(lang === 'fa' ? 'فایل ذخیره شد' : 'File saved'); tmuCloseSub('tmu-m-editor'); tmuSftpRefresh(); }
+    else toast((r && r.error) || 'Save failed', true);
+  } finally { if (btn) btn.disabled = false; }
+}
+async function tmuSftpNewFolder() {
+  const nm = await waPrompt(lang === 'fa' ? 'نام پوشه جدید:' : 'New folder name:', '', { title: 'New Folder', mono: true });
+  if (!nm || !nm.trim()) return;
+  const dest = (TMU.sftp.path.replace(/\/+$/, '') || '') + '/' + nm.trim().replace(/^\/+/, '');
+  const r = await api('api/sftp/ops', 'POST', tmuSftpPayload({ action: 'mkdir', path: dest }));
+  if (r && r.ok) { toast(lang === 'fa' ? 'پوشه ساخته شد' : 'Folder created'); tmuSftpRefresh(); }
+  else toast((r && r.error) || 'Failed', true);
+}
+async function tmuSftpNewFile() {
+  const nm = await waPrompt(lang === 'fa' ? 'نام فایل جدید:' : 'New file name:', '', { title: 'New File', mono: true });
+  if (!nm || !nm.trim()) return;
+  const dest = (TMU.sftp.path.replace(/\/+$/, '') || '') + '/' + nm.trim().replace(/^\/+/, '');
+  const r = await api('api/sftp/ops', 'POST', tmuSftpPayload({ action: 'touch', path: dest }));
+  if (r && r.ok) { toast(lang === 'fa' ? 'فایل ساخته شد' : 'File created'); tmuSftpRefresh(); }
+  else toast((r && r.error) || 'Failed', true);
+}
+async function tmuSftpRename(item) {
+  const nw = await waPrompt(lang === 'fa' ? 'نام یا مسیر جدید:' : 'New name or path:', item.path, { title: 'Rename / Move', mono: true });
+  if (!nw || !nw.trim() || nw.trim() === item.path) return;
+  let targetPath = nw.trim();
+  if (!targetPath.startsWith('/')) targetPath = (TMU.sftp.path.replace(/\/+$/, '') || '') + '/' + targetPath;
+  const r = await api('api/sftp/ops', 'POST', tmuSftpPayload({ action: 'rename', path: item.path, new_path: targetPath }));
+  if (r && r.ok) { toast(lang === 'fa' ? 'تغییر نام انجام شد' : 'Renamed'); tmuSftpRefresh(); }
+  else toast((r && r.error) || 'Rename failed', true);
+}
+async function tmuSftpDeletePaths(paths) {
+  if (!paths || !paths.length) return;
+  const msg = paths.length === 1
+    ? (lang === 'fa' ? `آیا «${paths[0]}» برای همیشه حذف شود؟` : `Permanently delete "${paths[0]}"?`)
+    : (lang === 'fa' ? `آیا ${paths.length} مورد انتخاب‌شده حذف شوند؟` : `Delete ${paths.length} selected items?`);
+  if (!(await waConfirm(msg, { title: 'Delete' }))) return;
+  const r = paths.length === 1
+    ? await api('api/sftp/ops', 'POST', tmuSftpPayload({ action: 'delete', path: paths[0] }), 45000)
+    : await api('api/sftp/ops', 'POST', tmuSftpPayload({ action: 'batch_delete', path: TMU.sftp.path || '/', paths }), 45000);
+  if (r && r.ok) { toast(lang === 'fa' ? 'حذف شد' : 'Deleted'); tmuSftpClearSel(); tmuSftpRefresh(); }
+  else toast((r && r.error) || 'Delete failed', true);
+}
+function tmuSftpDeleteSelected() {
+  tmuSftpDeletePaths(Array.from(TMU.sftp.selected));
+}
+async function tmuSftpCompress(item) {
+  toast(lang === 'fa' ? 'در حال فشرده‌سازی...' : 'Compressing...');
+  const r = await api('api/sftp/ops', 'POST', tmuSftpPayload({ action: 'compress', path: item.path }), 60000);
+  if (r && r.ok) { toast(lang === 'fa' ? 'آرشیو ساخته شد' : 'Archive created'); tmuSftpRefresh(); }
+  else toast((r && r.error) || 'Compress failed', true);
+}
+async function tmuSftpExtract(item) {
+  toast(lang === 'fa' ? 'در حال استخراج...' : 'Extracting...');
+  const r = await api('api/sftp/ops', 'POST', tmuSftpPayload({ action: 'extract', path: item.path, new_path: TMU.sftp.path }), 60000);
+  if (r && r.ok) { toast(lang === 'fa' ? 'استخراج انجام شد' : 'Extracted'); tmuSftpRefresh(); }
+  else toast((r && r.error) || 'Extract failed', true);
+}
+
+/* ── SFTP Visual Chmod ── */
+function tmuSftpOpenChmod(item) {
+  TMU.sftp.chmodPath = item.path;
+  $('tmu-chmod-path').textContent = item.path;
+  const oct = (item.mode || '0644').replace(/[^0-7]/g, '').slice(-3).padStart(3, '0');
+  $('tmu-chmod-oct').value = '0' + oct;
+  const roles = [{ k: 'u', lbl: 'Owner' }, { k: 'g', lbl: 'Group' }, { k: 'o', lbl: 'Other' }];
+  $('tmu-chmod-grid').innerHTML = roles.map((rl, ri) => {
+    const d = parseInt(oct[ri] || '0', 8);
+    return `<div class="tmu-chmod-col">
+      <div style="font-size:.73rem; font-weight:800; color:#7dd3fc; margin-bottom:6px;">${rl.lbl}</div>
+      ${[[4,'Read'],[2,'Write'],[1,'Exec']].map(([bit, nm]) =>
+        `<label style="display:flex;align-items:center;gap:6px;font-size:.73rem;margin-bottom:5px;cursor:pointer;">
+          <input type="checkbox" data-ci="${ri}" data-bit="${bit}" ${(d & bit) ? 'checked' : ''} onchange="tmuChmodSyncToOct()">
+          <span>${nm}</span>
+        </label>`).join('')}
+    </div>`;
+  }).join('');
+  tmuOpenSub('tmu-m-chmod');
+}
+function tmuChmodSyncToOct() {
+  const digits = [0, 0, 0];
+  document.querySelectorAll('#tmu-chmod-grid input[type="checkbox"]').forEach(cb => {
+    if (cb.checked) digits[+cb.dataset.ci] += (+cb.dataset.bit);
+  });
+  $('tmu-chmod-oct').value = '0' + digits.join('');
+}
+function tmuChmodSyncFromOct() {
+  const oct = ($('tmu-chmod-oct').value || '').replace(/[^0-7]/g, '').slice(-3).padStart(3, '0');
+  document.querySelectorAll('#tmu-chmod-grid input[type="checkbox"]').forEach(cb => {
+    const d = parseInt(oct[+cb.dataset.ci] || '0', 8);
+    cb.checked = !!(d & (+cb.dataset.bit));
+  });
+}
+async function tmuSftpApplyChmod() {
+  const mode = ($('tmu-chmod-oct').value || '').trim();
+  const r = await api('api/sftp/ops', 'POST', tmuSftpPayload({ action: 'chmod', path: TMU.sftp.chmodPath, mode }));
+  if (r && r.ok) { toast(lang === 'fa' ? 'دسترسی اعمال شد' : 'Permissions updated'); tmuCloseSub('tmu-m-chmod'); tmuSftpRefresh(); }
+  else toast((r && r.error) || 'Chmod failed', true);
+}
+
+/* ── SFTP Server-to-Server Transfer Modal (Push to Server & Pull from Server) ── */
+function tmuSftpOpenPushModal(srcPaths) {
+  if (!srcPaths || !srcPaths.length) return;
+  TMU.s2s.mode = 'push';
+  TMU.s2s.fixedTarget = Object.assign({}, TMU.sftp.target);
+  TMU.s2s.fixedPaths = srcPaths.slice();
+  TMU.s2s.pickedPaths.clear();
+  $('tmu-s2s-title').textContent = lang === 'fa' ? 'ارسال فایل به سرور دیگر (Push)' : 'Send to Another Server (Push)';
+  $('tmu-s2s-host-lbl').textContent = lang === 'fa' ? 'سرور مقصد' : 'Destination Server';
+  $('tmu-s2s-path-lbl').textContent = lang === 'fa' ? 'پوشه مقصد روی سرور' : 'Destination Directory';
+  $('tmu-s2s-summary').textContent = (lang === 'fa' ? 'مبدا: ' : 'From: ') + tmuTargetLabel(TMU.s2s.fixedTarget).title + ' — ' + (srcPaths.length === 1 ? srcPaths[0] : (srcPaths.length + ' items'));
+  $('tmu-s2s-picked').classList.add('hidden');
+  tmuS2sInitRemotePicker();
+}
+function tmuSftpTransferSelected() {
+  tmuSftpOpenPushModal(Array.from(TMU.sftp.selected));
+}
+function tmuSftpOpenPullModal() {
+  TMU.s2s.mode = 'pull';
+  TMU.s2s.fixedTarget = Object.assign({}, TMU.sftp.target);
+  TMU.s2s.fixedPaths = [TMU.sftp.path || '/root'];
+  TMU.s2s.pickedPaths.clear();
+  $('tmu-s2s-title').textContent = lang === 'fa' ? 'دریافت فایل از سرور دیگر (Pull)' : 'Pull Files from Another Server';
+  $('tmu-s2s-host-lbl').textContent = lang === 'fa' ? 'سرور مبدا' : 'Source Server';
+  $('tmu-s2s-path-lbl').textContent = lang === 'fa' ? 'مسیر روی سرور مبدا (فایل‌ها را انتخاب کنید)' : 'Source Path (pick files/folders)';
+  $('tmu-s2s-summary').textContent = (lang === 'fa' ? 'مقصد: ' : 'Into: ') + tmuTargetLabel(TMU.s2s.fixedTarget).title + ' : ' + (TMU.sftp.path || '/root');
+  $('tmu-s2s-picked').classList.remove('hidden');
+  $('tmu-s2s-picked').textContent = lang === 'fa' ? 'هنوز فایلی انتخاب نشده (روی فایل‌ها یا چک‌باکس بزنید)' : 'No files picked yet';
+  tmuS2sInitRemotePicker();
+}
+function tmuS2sInitRemotePicker() {
+  const curKey = tmuTargetKey(TMU.s2s.fixedTarget);
+  const allKeys = [];
+  if (!TMU.hideLocal) allKeys.push('local');
+  SERVERS.forEach(s => allKeys.push('srv:' + s.id));
+  TMU.customHosts.forEach(c => allKeys.push(`cus|${c.host}|${+c.port || 22}|${c.username || 'root'}`));
+  const pickKey = allKeys.find(k => k !== curKey) || curKey;
+  $('tmu-s2s-host').innerHTML = tmuBuildHostOptionsHtml(pickKey);
+  $('tmu-s2s-host').value = pickKey;
+  $('tmu-s2s-op').value = 'copy';
+  tmuOpenSub('tmu-m-s2s');
+  tmuS2sLoadDir('/root');
+}
+async function tmuS2sLoadDir(dir) {
+  const key = $('tmu-s2s-host').value;
+  TMU.s2s.remoteKey = key;
+  TMU.s2s.remoteTarget = tmuParseTargetKey(key);
+  TMU.s2s.remotePath = dir || '/';
+  $('tmu-s2s-path').value = TMU.s2s.remotePath;
+  const box = $('tmu-s2s-browser');
+  box.innerHTML = `<div style="padding:14px; text-align:center; color:#8c96b2; font-size:.75rem;">Loading...</div>`;
+  const apiT = tmuTargetToAPI(TMU.s2s.remoteTarget);
+  const r = await api('api/sftp/ops', 'POST', {
+    target: apiT.target, custom: apiT.custom,
+    action: 'list', path: TMU.s2s.remotePath
+  }, 25000);
+  if (!r || !r.ok) {
+    box.innerHTML = `<div style="padding:12px; color:#fda4af; font-size:.75rem;">${esc((r && r.error) || 'Failed')}</div>`;
+    return;
+  }
+  TMU.s2s.remotePath = r.path || TMU.s2s.remotePath;
+  $('tmu-s2s-path').value = TMU.s2s.remotePath;
+  TMU.s2s.remoteEntries = tmuNormalizeSftpItems(TMU.s2s.remotePath, r.items || r.entries);
+  tmuS2sRenderBrowser();
+}
+function tmuS2sGoUp() {
+  const cur = (TMU.s2s.remotePath || '/').replace(/\/+$/, '');
+  const idx = cur.lastIndexOf('/');
+  tmuS2sLoadDir(idx <= 0 ? '/' : cur.slice(0, idx));
+}
+function tmuS2sRenderBrowser() {
+  const box = $('tmu-s2s-browser');
+  const isPull = TMU.s2s.mode === 'pull';
+  const items = TMU.s2s.remoteEntries.filter(e => isPull || e.is_dir).sort((a, b) => (a.is_dir === b.is_dir) ? a.name.localeCompare(b.name) : (a.is_dir ? -1 : 1));
+  if (!items.length) {
+    box.innerHTML = `<div style="padding:12px; text-align:center; color:#8c96b2; font-size:.74rem;">${isPull ? 'پوشه خالی است' : 'زیرپوشه‌ای وجود ندارد (مسیر فعلی مقصد خواهد بود)'}</div>`;
+    return;
+  }
+  box.innerHTML = items.map(e => {
+    const picked = TMU.s2s.pickedPaths.has(e.path);
+    return `<div class="tmu-s2s-item ${picked ? 'picked' : ''}" data-p="${esc(e.path)}" data-dir="${e.is_dir ? '1' : '0'}" onclick="tmuS2sRowTap(this.dataset.p, this.dataset.dir==='1')">
+      <span style="display:flex;align-items:center;gap:6px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">
+        ${isPull ? `<input type="checkbox" ${picked ? 'checked' : ''} onclick="event.stopPropagation(); tmuS2sTogglePick('${esc(e.path)}')" style="accent-color:#35d07f;">` : ''}
+        <span>${e.is_dir ? '📁' : '📄'}</span>
+        <span>${esc(e.name)}</span>
+      </span>
+      <span class="mono" style="font-size:.67rem; color:#8c96b2;">${e.is_dir ? '›' : fmtBytes(e.size || 0)}</span>
+    </div>`;
+  }).join('');
+}
+function tmuS2sRowTap(path, isDir) {
+  if (isDir) { tmuS2sLoadDir(path); return; }
+  if (TMU.s2s.mode === 'pull') tmuS2sTogglePick(path);
+}
+function tmuS2sTogglePick(path) {
+  if (TMU.s2s.pickedPaths.has(path)) TMU.s2s.pickedPaths.delete(path);
+  else TMU.s2s.pickedPaths.add(path);
+  const el = $('tmu-s2s-picked');
+  if (el) el.textContent = TMU.s2s.pickedPaths.size
+    ? (TMU.s2s.pickedPaths.size + (lang === 'fa' ? ' مورد برای دریافت انتخاب شد' : ' item(s) picked'))
+    : (lang === 'fa' ? 'هنوز فایلی انتخاب نشده' : 'No files picked yet');
+  tmuS2sRenderBrowser();
+}
+async function tmuS2sExecute() {
+  const isPull = TMU.s2s.mode === 'pull';
+  const op = $('tmu-s2s-op').value || 'copy';
+  const srcTarget = isPull ? TMU.s2s.remoteTarget : TMU.s2s.fixedTarget;
+  const dstTarget = isPull ? TMU.s2s.fixedTarget : TMU.s2s.remoteTarget;
+  const srcPaths = isPull ? Array.from(TMU.s2s.pickedPaths) : TMU.s2s.fixedPaths;
+  const dstDir = isPull ? (TMU.s2s.fixedPaths[0] || '/root') : ($('tmu-s2s-path').value.trim() || '/root');
+  if (!srcPaths.length) {
+    toast(lang === 'fa' ? 'حداقل یک فایل یا پوشه انتخاب کنید' : 'Pick at least one file or folder', true);
+    return;
+  }
+  const btn = $('tmu-s2s-go-btn');
+  btn.disabled = true;
+  btn.textContent = lang === 'fa' ? 'در حال انتقال مستقیم بین سرورها...' : 'Transferring between servers...';
+  const srcApi = tmuTargetToAPI(srcTarget);
+  const dstApi = tmuTargetToAPI(dstTarget);
+  try {
+    const r = await api('api/sftp/transfer', 'POST', {
+      src_target: srcApi.target, src_custom: srcApi.custom,
+      dst_target: dstApi.target, dst_custom: dstApi.custom,
+      src_paths: srcPaths, dst_dir: dstDir, move: op === 'move'
+    }, 180000);
+    if (r && r.ok) {
+      toast((r.message || (lang === 'fa' ? 'انتقال با موفقیت انجام شد' : 'Transfer complete')) + (r.bytes ? ` (${fmtBytes(r.bytes)})` : ''));
+      tmuCloseSub('tmu-m-s2s');
+      tmuSftpClearSel();
+      tmuSftpRefresh();
+    } else {
+      toast((r && r.error) || 'Transfer failed', true);
+    }
+  } finally {
+    btn.disabled = false;
+    btn.textContent = lang === 'fa' ? 'شروع انتقال بین سرورها' : 'Start Server-to-Server Transfer';
+  }
+}
+
 setTimeout(waHideSplash, 1800);
 waBoot();
 </script>
