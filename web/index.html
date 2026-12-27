@@ -10529,21 +10529,163 @@ body:is([data-navx="side"],[data-navx="side-r"],[data-navx="side-float"],[data-n
 .m4-rep-steps {
   display: flex;
   flex-direction: column;
-  gap: 7px;
-  max-height: 290px;
+  gap: 8px;
+  max-height: 410px;
   overflow-y: auto;
   padding: 2px;
+}
+.m4-rep-grp {
+  border-radius: 14px;
+  background: var(--row);
+  border: 1px solid var(--border);
+  overflow: hidden;
+  transition: border-color .2s ease, background .2s ease;
+}
+.m4-rep-grp.is-running {
+  border-color: color-mix(in srgb, var(--accent) 58%, var(--border));
+  background: color-mix(in srgb, var(--accent) 7%, var(--row));
+}
+.m4-rep-grp.is-done {
+  border-color: color-mix(in srgb, var(--green, #10b981) 46%, var(--border));
+  background: color-mix(in srgb, var(--green, #10b981) 5%, var(--row));
+}
+.m4-rep-grp.is-failed {
+  border-color: color-mix(in srgb, var(--red, #ef4444) 55%, var(--border));
+  background: color-mix(in srgb, var(--red, #ef4444) 7%, var(--row));
+}
+.m4-rep-grp.is-skipped {
+  opacity: .72;
+}
+.m4-rep-grp-hd {
+  padding: 10px 12px 9px;
+  cursor: pointer;
+  user-select: none;
+}
+.m4-rep-grp-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.m4-rep-grp-l {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  flex: 1;
+}
+.m4-rep-grp-num {
+  width: 22px;
+  height: 22px;
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: .70rem;
+  font-weight: 800;
+  flex-shrink: 0;
+  background: color-mix(in srgb, var(--border) 65%, transparent);
+  color: var(--muted);
+}
+.m4-rep-grp.is-running .m4-rep-grp-num {
+  background: color-mix(in srgb, var(--accent) 22%, transparent);
+  color: var(--accent);
+}
+.m4-rep-grp.is-done .m4-rep-grp-num {
+  background: color-mix(in srgb, var(--green, #10b981) 22%, transparent);
+  color: var(--green, #10b981);
+}
+.m4-rep-grp.is-failed .m4-rep-grp-num {
+  background: color-mix(in srgb, var(--red, #ef4444) 22%, transparent);
+  color: var(--red, #ef4444);
+}
+.m4-rep-grp-meta {
+  min-width: 0;
+  flex: 1;
+}
+.m4-rep-grp-title {
+  font-size: .80rem;
+  font-weight: 800;
+  color: var(--text);
+  line-height: 1.25;
+}
+.m4-rep-grp-sum {
+  font-size: .68rem;
+  color: var(--muted);
+  margin-top: 2px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.m4-rep-grp-r {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex-shrink: 0;
+}
+.m4-rep-grp-pct {
+  font-size: .75rem;
+  font-weight: 800;
+  min-width: 34px;
+  text-align: end;
+  color: var(--accent);
+}
+.m4-rep-grp.is-done .m4-rep-grp-pct { color: var(--green, #10b981); }
+.m4-rep-grp.is-failed .m4-rep-grp-pct { color: var(--red, #ef4444); }
+.m4-rep-grp.is-skipped .m4-rep-grp-pct { color: var(--muted); }
+.m4-rep-grp-chev {
+  font-size: .72rem;
+  color: var(--muted);
+  transition: transform .18s ease;
+}
+.m4-rep-grp.open .m4-rep-grp-chev {
+  transform: rotate(180deg);
+}
+.m4-rep-grp-track {
+  margin-top: 8px;
+  width: 100%;
+  height: 5px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--border) 75%, transparent);
+  overflow: hidden;
+}
+.m4-rep-grp-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--accent), #38bdf8);
+  transition: width .32s ease;
+}
+.m4-rep-grp.is-done .m4-rep-grp-fill {
+  background: linear-gradient(90deg, #10b981, #34d399);
+}
+.m4-rep-grp.is-failed .m4-rep-grp-fill {
+  background: linear-gradient(90deg, #ef4444, #f87171);
+}
+.m4-rep-grp.is-skipped .m4-rep-grp-fill {
+  background: var(--muted);
+  opacity: .35;
+}
+.m4-rep-grp-body {
+  display: none;
+  flex-direction: column;
+  gap: 5px;
+  padding: 0 10px 10px;
+  border-top: 1px dashed color-mix(in srgb, var(--border) 65%, transparent);
+  padding-top: 8px;
+}
+.m4-rep-grp.open .m4-rep-grp-body {
+  display: flex;
 }
 .m4-rep-step {
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
   gap: 10px;
-  padding: 9px 12px;
-  border-radius: 13px;
-  background: var(--row);
+  padding: 7px 10px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--card, #111c33) 55%, var(--row));
   border: 1px solid var(--border);
-  font-size: .78rem;
+  font-size: .75rem;
 }
 .m4-rep-step.is-running {
   border-color: color-mix(in srgb, var(--accent) 55%, var(--border));
@@ -10556,6 +10698,9 @@ body:is([data-navx="side"],[data-navx="side-r"],[data-navx="side-float"],[data-n
 .m4-rep-step.is-failed {
   border-color: color-mix(in srgb, var(--red, #ef4444) 52%, var(--border));
   background: color-mix(in srgb, var(--red, #ef4444) 9%, var(--row));
+}
+.m4-rep-step.is-skipped {
+  opacity: .72;
 }
 
 /* Bottom-Right Corner Minimized Dock Pill (گوشه سمت راست) */
@@ -48424,10 +48569,11 @@ function toggleTunnelRow(id, el) {
     </div>
 
     <div class="m4-rep-bar-wrap">
-      <div class="m4-rep-bar-top">
-        <span id="m4-srp-stage" style="overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">...</span>
-        <span class="mono" id="m4-srp-pct" style="color:var(--accent);">0%</span>
+      <div class="m4-rep-bar-top" style="margin-bottom:4px;">
+        <span id="m4-srp-overall-lbl" style="font-size:.70rem; color:var(--muted); font-weight:700;">Overall Progress</span>
+        <span class="mono" id="m4-srp-pct" style="color:var(--accent); font-size:.86rem;">0%</span>
       </div>
+      <div id="m4-srp-stage" style="font-size:.78rem; font-weight:800; margin-bottom:8px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">...</div>
       <div class="m4-rep-track">
         <div class="m4-rep-fill" id="m4-srp-fill" style="width:0%;"></div>
       </div>
@@ -48447,15 +48593,43 @@ function toggleTunnelRow(id, el) {
 
 <script>
 /* ═════════ MULTI-SERVER MINIMIZABLE LIVE REPLACE / REINSTALL MODAL + STACKABLE DOCK ═════════ */
-const _m4SrvRepJobs = {};   // sid -> { id, job, minimized, doneNotified }
-let _m4SrvRepOpenId = null; // sid currently expanded in #m4-srv-rep-modal
+const _m4SrvRepJobs = {};      // sid -> { id, job, minimized, doneNotified }
+const _m4SrvRepGrpOpen = {};   // "sid:gkey" -> boolean (manual user override)
+let _m4SrvRepOpenId = null;    // sid currently expanded in #m4-srv-rep-modal
 let _m4SrvRepPollTimer = null;
 let _m4SrvRepPollBusy = false;
+
+function toggleM4SrvRepGrp(sid, gkey) {
+  const k = String(sid) + ':' + String(gkey);
+  const en = _m4SrvRepJobs[String(sid)];
+  const g = en && en.job && Array.isArray(en.job.groups) ? en.job.groups.find(x => x.key === gkey) : null;
+  const curOpen = (k in _m4SrvRepGrpOpen)
+    ? !!_m4SrvRepGrpOpen[k]
+    : !!(g && (g.state === 'running' || g.state === 'failed'));
+  _m4SrvRepGrpOpen[k] = !curOpen;
+  renderM4SrvReplaceUI();
+}
 
 function renderM4SrvReplaceUI() {
   const fa = (typeof lang !== 'undefined' && lang === 'fa');
   const modal = $('m4-srv-rep-modal');
   const dock = $('m4-srv-rep-dock');
+
+  const renderStepRow = (st) => {
+    const stLbl = st.state === 'done' ? (fa ? 'انجام شد' : 'DONE')
+      : (st.state === 'failed' ? (fa ? 'خطا' : 'FAILED')
+      : (st.state === 'running' ? (fa ? 'در حال اجرا...' : 'RUNNING')
+      : (st.state === 'skipped' ? (fa ? 'رد شد' : 'SKIPPED') : (fa ? 'در صف' : 'PENDING'))));
+    const badgeCls = st.state === 'done' ? 'b-iran' : (st.state === 'failed' ? 'b-miss' : (st.state === 'running' ? 'b-foreign' : 'b-miss'));
+    const title = (fa && st.title_fa) ? st.title_fa : (st.title || '');
+    return `<div class="m4-rep-step is-${esc(st.state || 'pending')}">` +
+      `<div style="min-width:0; flex:1;">` +
+        `<div style="font-weight:700;">${esc(title)}</div>` +
+        (st.detail ? `<div class="mono hint" style="margin:2px 0 0; font-size:.67rem; word-break:break-all;">${esc(st.detail)}</div>` : '') +
+      `</div>` +
+      `<span class="badge ${badgeCls} mono" style="flex-shrink:0; font-size:.63rem;">${stLbl}</span>` +
+    `</div>`;
+  };
 
   // 1. Render active expanded modal if _m4SrvRepOpenId is open
   const openEntry = (_m4SrvRepOpenId && _m4SrvRepJobs[String(_m4SrvRepOpenId)]) ? _m4SrvRepJobs[String(_m4SrvRepOpenId)] : null;
@@ -48477,7 +48651,8 @@ function renderM4SrvReplaceUI() {
         ? (fa ? `جایگزینی سرور ${j.server_name || ''} تموم شد` : `${j.server_name || 'Server'} Completed`)
         : (fa ? `در حال پردازش سرور ${j.server_name || ''}` : `Processing ${j.server_name || 'Server'}`);
     }
-    if ($('m4-srp-sub')) $('m4-srp-sub').textContent = `${j.old_host || ''}  ${j.new_host || ''}`;
+    if ($('m4-srp-sub')) $('m4-srp-sub').textContent = (j.old_host && j.new_host && j.old_host !== j.new_host) ? `${j.old_host} ➔ ${j.new_host}` : `${j.new_host || j.old_host || ''}`;
+    if ($('m4-srp-overall-lbl')) $('m4-srp-overall-lbl').textContent = fa ? 'پیشرفت کلی عملیات' : 'Overall Progress';
     if ($('m4-srp-stage')) $('m4-srp-stage').textContent = stageTxt;
     if ($('m4-srp-pct')) {
       $('m4-srp-pct').textContent = isDone ? (fa ? 'تموم شد • 100%' : 'Done • 100%') : (pct + '%');
@@ -48494,23 +48669,51 @@ function renderM4SrvReplaceUI() {
       $('m4-srp-min2').textContent = fa ? 'مینیمایز به گوشه چپ' : 'Minimize';
     }
     const stepsBox = $('m4-srp-steps');
-    if (stepsBox && Array.isArray(j.steps)) {
-      stepsBox.innerHTML = j.steps.map(st => {
-        const ico = st.state === 'done' ? '' : (st.state === 'failed' ? '' : (st.state === 'running' ? '' : (st.state === 'skipped' ? '—' : '•')));
-        const stLbl = st.state === 'done' ? (fa ? 'انجام شد' : 'DONE')
-          : (st.state === 'failed' ? (fa ? 'خطا' : 'FAILED')
-          : (st.state === 'running' ? (fa ? 'در حال اجرا...' : 'RUNNING')
-          : (st.state === 'skipped' ? (fa ? 'رد شد' : 'SKIPPED') : (fa ? 'در صف' : 'PENDING'))));
-        const badgeCls = st.state === 'done' ? 'b-iran' : (st.state === 'failed' ? 'b-miss' : (st.state === 'running' ? 'b-foreign' : 'b-miss'));
-        const title = (fa && st.title_fa) ? st.title_fa : (st.title || '');
-        return `<div class="m4-rep-step is-${esc(st.state || 'pending')}">` +
-          `<div style="min-width:0; flex:1;">` +
-            `<div style="font-weight:800;">${ico} ${esc(title)}</div>` +
-            (st.detail ? `<div class="mono hint" style="margin:3px 0 0; font-size:.69rem; word-break:break-all;">${esc(st.detail)}</div>` : '') +
-          `</div>` +
-          `<span class="badge ${badgeCls} mono" style="flex-shrink:0;">${stLbl}</span>` +
-        `</div>`;
-      }).join('');
+    if (stepsBox) {
+      const groups = Array.isArray(j.groups) ? j.groups : [];
+      const steps = Array.isArray(j.steps) ? j.steps : [];
+      if (groups.length) {
+        stepsBox.innerHTML = groups.map((g, idx) => {
+          const gState = g.state || 'pending';
+          const gPct = Math.max(0, Math.min(100, parseInt(g.percent || 0, 10) || 0));
+          const gSteps = steps.filter(st => st.group === g.key);
+          const tk = String(openEntry.id) + ':' + String(g.key);
+          const isOpen = (tk in _m4SrvRepGrpOpen)
+            ? !!_m4SrvRepGrpOpen[tk]
+            : (gState === 'running' || gState === 'failed');
+          const gTitle = (fa && g.title_fa) ? g.title_fa : (g.title || g.key);
+          const gSum = (fa && g.summary_fa) ? g.summary_fa : (g.summary || '');
+          const gLbl = gState === 'done' ? (fa ? 'انجام شد' : 'DONE')
+            : (gState === 'failed' ? (fa ? 'خطا' : 'FAILED')
+            : (gState === 'running' ? (fa ? 'در حال اجرا' : 'RUNNING')
+            : (gState === 'skipped' ? (fa ? 'رد شد' : 'SKIPPED') : (fa ? 'در صف' : 'PENDING'))));
+          const gBadge = gState === 'done' ? 'b-iran' : (gState === 'failed' ? 'b-miss' : (gState === 'running' ? 'b-foreign' : 'b-miss'));
+          const pctStr = (gState === 'skipped' && !g.total_count && gPct === 0) ? '—' : (gPct + '%');
+          const numTxt = gState === 'done' ? '✓' : (gState === 'failed' ? '!' : (gState === 'skipped' ? '—' : String(idx + 1)));
+          return `<div class="m4-rep-grp is-${esc(gState)}${isOpen && gSteps.length ? ' open' : ''}">` +
+            `<div class="m4-rep-grp-hd" data-sid="${esc(String(openEntry.id))}" data-gkey="${esc(g.key)}" onclick="toggleM4SrvRepGrp(this.dataset.sid, this.dataset.gkey)">` +
+              `<div class="m4-rep-grp-top">` +
+                `<div class="m4-rep-grp-l">` +
+                  `<span class="m4-rep-grp-num mono">${numTxt}</span>` +
+                  `<div class="m4-rep-grp-meta">` +
+                    `<div class="m4-rep-grp-title">${esc(gTitle)}</div>` +
+                    (gSum ? `<div class="m4-rep-grp-sum">${esc(gSum)}</div>` : '') +
+                  `</div>` +
+                `</div>` +
+                `<div class="m4-rep-grp-r">` +
+                  `<span class="badge ${gBadge} mono" style="font-size:.62rem;">${gLbl}</span>` +
+                  `<span class="m4-rep-grp-pct mono">${pctStr}</span>` +
+                  (gSteps.length ? `<span class="m4-rep-grp-chev">▾</span>` : '') +
+                `</div>` +
+              `</div>` +
+              `<div class="m4-rep-grp-track"><div class="m4-rep-grp-fill" style="width:${gPct}%;"></div></div>` +
+            `</div>` +
+            (gSteps.length ? `<div class="m4-rep-grp-body">${gSteps.map(renderStepRow).join('')}</div>` : '') +
+          `</div>`;
+        }).join('');
+      } else if (steps.length) {
+        stepsBox.innerHTML = steps.map(renderStepRow).join('');
+      }
     }
   } else if (modal) {
     modal.classList.remove('active', 'is-done');
@@ -48650,6 +48853,9 @@ function _m4ScheduleSrvRepPoll() {
 
 function startM4ServerReplaceMonitor(serverId, serverName, initialJob) {
   const sid = String(serverId);
+  Object.keys(_m4SrvRepGrpOpen).forEach(k => {
+    if (k.startsWith(sid + ':')) delete _m4SrvRepGrpOpen[k];
+  });
   // Minimize any previously open server modal into its own dock card (never overwrite it!)
   if (_m4SrvRepOpenId && _m4SrvRepOpenId !== sid && _m4SrvRepJobs[_m4SrvRepOpenId]) {
     _m4SrvRepJobs[_m4SrvRepOpenId].minimized = true;

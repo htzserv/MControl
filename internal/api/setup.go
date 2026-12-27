@@ -3707,8 +3707,21 @@ func (h *Handler) ensureServerCoresInstalled(srv *db.Server, onStage func(stage,
 // ensureSpecificEnginesInstalled installs ONLY the active tunnel engine(s) needed by a server right now (Stage 1 fast path),
 // avoiding slow full-bundle APT/prereqs installs during Edit/Replace Server.
 func (h *Handler) ensureSpecificEnginesInstalled(srv *db.Server, engineKeys []string, needKernel bool, onStage func(stage, stageFa string)) (int, int, string, error) {
+	last := ""
+	okCnt, failCnt, usedSrc, _, err := h.ensureSpecificEnginesWithProgress(srv, engineKeys, needKernel, func(snap *ServerLiveSetupJob) {
+		if onStage != nil && snap != nil && snap.Stage != "" && snap.Stage != last {
+			last = snap.Stage
+			onStage(snap.Stage, snap.StageFa)
+		}
+	})
+	return okCnt, failCnt, usedSrc, err
+}
+
+// ensureSpecificEnginesWithProgress installs/updates ONLY the specified engine keys and streams
+// live per-engine progress snapshots via onProgress (called periodically and once at finish).
+func (h *Handler) ensureSpecificEnginesWithProgress(srv *db.Server, engineKeys []string, needKernel bool, onProgress func(snap *ServerLiveSetupJob)) (int, int, string, map[string]*LiveEngineState, error) {
 	if srv == nil {
-		return 0, 0, "", fmt.Errorf("server is nil")
+		return 0, 0, "", nil, fmt.Errorf("server is nil")
 	}
 	want := map[string]bool{}
 	for _, k := range engineKeys {
@@ -3729,12 +3742,18 @@ func (h *Handler) ensureSpecificEnginesInstalled(srv *db.Server, engineKeys []st
 
 	if len(specs) == 0 {
 		if needKernel {
-			if onStage != nil {
-				onStage("Stage 1: Loading kernel tunnel modules...", "مرحله ۱: فعال‌سازی ماژول‌های کرنل تانل...")
+			if onProgress != nil {
+				onProgress(&ServerLiveSetupJob{
+					ServerID: srv.ID,
+					Running:  true,
+					Percent:  50,
+					Stage:    "Loading kernel tunnel modules...",
+					StageFa:  "فعال‌سازی ماژول‌های کرنل تانل...",
+				})
 			}
 			_ = h.runOnServer(srv, kernelModulesCmd+"\nsysctl -w net.ipv6.bindv6only=0 >/dev/null 2>&1 || true", 20*time.Second)
 		}
-		return 1, 0, "kernel", nil
+		return 1, 0, "kernel", map[string]*LiveEngineState{}, nil
 	}
 
 	order := make([]string, 0, len(specs))
@@ -3748,9 +3767,9 @@ func (h *Handler) ensureSpecificEnginesInstalled(srv *db.Server, engineKeys []st
 		ServerID:     srv.ID,
 		Action:       "update",
 		Running:      true,
-		Percent:      10,
-		Stage:        "Stage 1: Installing required tunnel engine(s)...",
-		StageFa:      "مرحله ۱: نصب سریع موتور(های) مورد نیاز تانل...",
+		Percent:      5,
+		Stage:        "Installing required tunnel engine(s)...",
+		StageFa:      "در حال نصب/آپدیت موتورهای مورد نیاز...",
 		EnginesOrder: order,
 		Engines:      engMap,
 		StartedAt:    now,
@@ -3758,43 +3777,51 @@ func (h *Handler) ensureSpecificEnginesInstalled(srv *db.Server, engineKeys []st
 	}
 
 	stopPoll := make(chan struct{})
-	if onStage != nil {
+	pollDone := make(chan struct{})
+	if onProgress != nil {
 		go func() {
-			tk := time.NewTicker(450 * time.Millisecond)
+			defer close(pollDone)
+			tk := time.NewTicker(350 * time.Millisecond)
 			defer tk.Stop()
-			last := ""
 			for {
 				select {
 				case <-stopPoll:
 					return
 				case <-tk.C:
 					h.liveSetupMu.Lock()
-					st, stFa := tmpJob.Stage, tmpJob.StageFa
+					snap := cloneLiveSetupJob(tmpJob)
 					h.liveSetupMu.Unlock()
-					if st != "" && st != last {
-						last = st
-						onStage(st, stFa)
+					if snap != nil {
+						onProgress(snap)
 					}
 				}
 			}
 		}()
+	} else {
+		close(pollDone)
 	}
 
-	// Execute only the required Stage 1 engine specs (no APT, no unused engines, no prereqs!)
+	// Execute only the required engine specs (no APT, no unused engines, no prereqs!)
 	h.executeServerLiveSetupJob(srv, tmpJob, specs, "update", "auto", false)
 	close(stopPoll)
+	<-pollDone
 
 	if needKernel {
 		_ = h.runOnServer(srv, kernelModulesCmd+"\nsysctl -w net.ipv6.bindv6only=0 >/dev/null 2>&1 || true", 20*time.Second)
 	}
 
 	h.liveSetupMu.Lock()
-	okCnt, failCnt, usedSrc, errTxt := tmpJob.OKCount, tmpJob.FailCount, tmpJob.SourceUsed, tmpJob.Error
+	finalSnap := cloneLiveSetupJob(tmpJob)
 	h.liveSetupMu.Unlock()
-	if errTxt != "" && okCnt == 0 {
-		return okCnt, failCnt, usedSrc, fmt.Errorf("%s", errTxt)
+	if onProgress != nil && finalSnap != nil {
+		onProgress(finalSnap)
 	}
-	return okCnt, failCnt, usedSrc, nil
+
+	okCnt, failCnt, usedSrc, errTxt := finalSnap.OKCount, finalSnap.FailCount, finalSnap.SourceUsed, finalSnap.Error
+	if errTxt != "" && okCnt == 0 {
+		return okCnt, failCnt, usedSrc, finalSnap.Engines, fmt.Errorf("%s", errTxt)
+	}
+	return okCnt, failCnt, usedSrc, finalSnap.Engines, nil
 }
 
 // startBackgroundServerRestSetup runs Stage 1b (remaining tunnel engines only) asynchronously in the background

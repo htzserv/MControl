@@ -1583,6 +1583,214 @@ body.light .wa-err-box { color: #be123c; background: rgba(225, 29, 72, 0.1); }
 .tmu-chmod-col {
   background: #121523; border: 1px solid rgba(255, 255, 255, .08); border-radius: 12px; padding: 9px;
 }
+
+/* ── 2-Page Edit Server Wizard & 4-Stage Grouped Live Progress (Web App & Mini App) ── */
+.wa-wiz-steps {
+  display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 12px;
+}
+.wa-wiz-step {
+  display: flex; align-items: center; justify-content: center; gap: 6px;
+  padding: 7px 10px; border-radius: 11px; border: 1px solid var(--border);
+  background: var(--surface2); color: var(--muted); font-size: .74rem; font-weight: 800;
+  cursor: pointer; transition: all .15s ease;
+}
+.wa-wiz-step .n {
+  width: 19px; height: 19px; border-radius: 999px; font-size: .68rem;
+  display: inline-flex; align-items: center; justify-content: center;
+  background: color-mix(in srgb, var(--border) 70%, transparent); color: var(--muted);
+}
+.wa-wiz-step.active {
+  border-color: color-mix(in srgb, var(--accent) 55%, var(--border));
+  background: color-mix(in srgb, var(--accent) 13%, var(--surface));
+  color: var(--accent);
+}
+.wa-wiz-step.active .n {
+  background: var(--accent); color: #fff;
+}
+.wa-wiz-step.done {
+  border-color: color-mix(in srgb, var(--ok, #10b981) 45%, var(--border));
+  color: var(--ok, #10b981);
+}
+.wa-wiz-step.done .n {
+  background: color-mix(in srgb, var(--ok, #10b981) 20%, transparent);
+  color: var(--ok, #10b981);
+}
+.wa-ip-warn {
+  margin: 0 0 10px; padding: 9px 11px; border-radius: 11px;
+  font-size: .72rem; line-height: 1.5; font-weight: 700;
+  background: color-mix(in srgb, var(--warn, #f59e0b) 13%, var(--surface2));
+  border: 1px solid color-mix(in srgb, var(--warn, #f59e0b) 42%, var(--border));
+  color: var(--warn, #f59e0b);
+}
+.wa-rep-opt {
+  padding: 10px 12px; border-radius: 13px; margin-bottom: 9px;
+  background: color-mix(in srgb, var(--accent) 7%, var(--surface2));
+  border: 1px solid color-mix(in srgb, var(--accent) 28%, var(--border));
+}
+.wa-rep-opt-row {
+  display: flex; align-items: flex-start; gap: 9px; cursor: pointer;
+  font-size: .78rem; font-weight: 800; color: var(--text); line-height: 1.45;
+}
+.wa-rep-opt-row input[type="checkbox"] {
+  width: 17px; height: 17px; margin-top: 2px; accent-color: var(--accent); flex-shrink: 0;
+}
+.wa-rep-opt-sub {
+  display: block; margin-top: 3px; font-size: .69rem; font-weight: 600;
+  color: var(--muted); word-break: break-word;
+}
+.wa-dom-seg {
+  display: inline-flex; gap: 3px; padding: 3px; border-radius: 10px;
+  background: var(--surface); border: 1px solid var(--border); margin-top: 8px;
+}
+.wa-dom-seg-btn {
+  border: none; background: transparent; color: var(--muted); cursor: pointer;
+  padding: 4px 11px; border-radius: 7px; font-size: .71rem; font-weight: 800;
+  font-family: var(--ff);
+}
+.wa-dom-seg-btn.active {
+  background: color-mix(in srgb, var(--accent) 18%, var(--surface2));
+  color: var(--accent);
+}
+.wa-dom-box {
+  margin-top: 8px; padding: 8px; border-radius: 11px;
+  background: var(--surface); border: 1px solid var(--border);
+}
+.wa-dom-bar {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  font-size: .69rem; color: var(--muted); margin-bottom: 6px;
+}
+.wa-dom-lnk {
+  border: none; background: transparent; color: var(--accent); cursor: pointer;
+  font-size: .69rem; font-weight: 800; padding: 2px 5px; font-family: var(--ff);
+}
+.wa-dom-list {
+  display: flex; flex-direction: column; gap: 5px; max-height: 155px; overflow-y: auto;
+}
+.wa-dom-rec {
+  display: flex; align-items: center; gap: 7px; padding: 6px 8px; border-radius: 9px;
+  background: var(--surface2); border: 1px solid var(--border);
+  font-size: .72rem; cursor: pointer;
+}
+.wa-dom-rec input[type="checkbox"] { width: 15px; height: 15px; accent-color: var(--accent); flex-shrink: 0; }
+.wa-dom-rec-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 700; direction: ltr; text-align: start; }
+.wa-dom-rec-ip { font-size: .66rem; color: var(--muted); flex-shrink: 0; direction: ltr; }
+
+/* Live 4-Stage Grouped Progress Modal */
+.wa-rep-ov {
+  padding: 10px 12px; border-radius: 13px; margin-bottom: 10px;
+  background: var(--surface2); border: 1px solid var(--border);
+}
+.wa-rep-track {
+  width: 100%; height: 8px; border-radius: 999px;
+  background: color-mix(in srgb, var(--border) 80%, transparent); overflow: hidden;
+}
+.wa-rep-fill {
+  height: 100%; border-radius: 999px;
+  background: linear-gradient(90deg, var(--accent), var(--ok, #10b981));
+  transition: width .32s ease;
+}
+#m-srv-rep-live.is-done .wa-rep-fill {
+  background: linear-gradient(90deg, #10b981, #34d399);
+}
+.wa-rep-grps {
+  display: flex; flex-direction: column; gap: 8px; max-height: 46dvh; overflow-y: auto;
+}
+.wa-rep-grp {
+  border-radius: 13px; background: var(--surface2); border: 1px solid var(--border);
+  overflow: hidden; transition: border-color .2s ease;
+}
+.wa-rep-grp.is-running {
+  border-color: color-mix(in srgb, var(--accent) 55%, var(--border));
+  background: color-mix(in srgb, var(--accent) 7%, var(--surface2));
+}
+.wa-rep-grp.is-done {
+  border-color: color-mix(in srgb, var(--ok, #10b981) 46%, var(--border));
+  background: color-mix(in srgb, var(--ok, #10b981) 5%, var(--surface2));
+}
+.wa-rep-grp.is-failed {
+  border-color: color-mix(in srgb, var(--bad, #ef4444) 52%, var(--border));
+  background: color-mix(in srgb, var(--bad, #ef4444) 7%, var(--surface2));
+}
+.wa-rep-grp.is-skipped { opacity: .72; }
+.wa-rep-grp-hd { padding: 9px 11px; cursor: pointer; user-select: none; }
+.wa-rep-grp-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.wa-rep-grp-l { display: flex; align-items: center; gap: 8px; min-width: 0; flex: 1; }
+.wa-rep-grp-num {
+  width: 21px; height: 21px; border-radius: 999px; font-size: .68rem; font-weight: 800;
+  display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;
+  background: color-mix(in srgb, var(--border) 70%, transparent); color: var(--muted);
+}
+.wa-rep-grp.is-running .wa-rep-grp-num { background: color-mix(in srgb, var(--accent) 22%, transparent); color: var(--accent); }
+.wa-rep-grp.is-done .wa-rep-grp-num { background: color-mix(in srgb, var(--ok, #10b981) 22%, transparent); color: var(--ok, #10b981); }
+.wa-rep-grp.is-failed .wa-rep-grp-num { background: color-mix(in srgb, var(--bad, #ef4444) 22%, transparent); color: var(--bad, #ef4444); }
+.wa-rep-grp-title { font-size: .78rem; font-weight: 800; color: var(--text); }
+.wa-rep-grp-sum { font-size: .66rem; color: var(--muted); margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.wa-rep-grp-r { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
+.wa-rep-grp-pct { font-size: .73rem; font-weight: 800; min-width: 31px; text-align: end; color: var(--accent); }
+.wa-rep-grp.is-done .wa-rep-grp-pct { color: var(--ok, #10b981); }
+.wa-rep-grp.is-failed .wa-rep-grp-pct { color: var(--bad, #ef4444); }
+.wa-rep-grp.is-skipped .wa-rep-grp-pct { color: var(--muted); }
+.wa-rep-grp-chev { font-size: .72rem; color: var(--muted); transition: transform .18s ease; }
+.wa-rep-grp.open .wa-rep-grp-chev { transform: rotate(180deg); }
+.wa-rep-grp-track {
+  margin-top: 7px; width: 100%; height: 5px; border-radius: 999px;
+  background: color-mix(in srgb, var(--border) 75%, transparent); overflow: hidden;
+}
+.wa-rep-grp-fill {
+  height: 100%; border-radius: 999px; background: linear-gradient(90deg, var(--accent), #38bdf8);
+  transition: width .3s ease;
+}
+.wa-rep-grp.is-done .wa-rep-grp-fill { background: linear-gradient(90deg, #10b981, #34d399); }
+.wa-rep-grp.is-failed .wa-rep-grp-fill { background: linear-gradient(90deg, #ef4444, #f87171); }
+.wa-rep-grp.is-skipped .wa-rep-grp-fill { background: var(--muted); opacity: .35; }
+.wa-rep-grp-body {
+  display: none; flex-direction: column; gap: 5px;
+  padding: 7px 9px 9px; border-top: 1px dashed color-mix(in srgb, var(--border) 65%, transparent);
+}
+.wa-rep-grp.open .wa-rep-grp-body { display: flex; }
+.wa-rep-st {
+  display: flex; align-items: flex-start; justify-content: space-between; gap: 8px;
+  padding: 6px 8px; border-radius: 9px; background: var(--surface); border: 1px solid var(--border);
+  font-size: .72rem;
+}
+.wa-rep-st.is-running { border-color: color-mix(in srgb, var(--accent) 50%, var(--border)); }
+.wa-rep-st.is-done { border-color: color-mix(in srgb, var(--ok, #10b981) 45%, var(--border)); }
+.wa-rep-st.is-failed { border-color: color-mix(in srgb, var(--bad, #ef4444) 50%, var(--border)); }
+.wa-rep-st.is-skipped { opacity: .72; }
+
+/* Minimized Live Progress Floating Dock above Bottom Nav */
+#wa-rep-dock {
+  position: fixed;
+  left: 10px; right: 10px;
+  bottom: calc(var(--bnav-h, 66px) + var(--safe-bot, 0px) + 12px);
+  z-index: 1250;
+  display: none; flex-direction: column; gap: 6px;
+  max-width: 520px; margin: 0 auto; pointer-events: none;
+}
+#wa-rep-dock.show { display: flex; }
+.wa-rd-card {
+  pointer-events: auto;
+  display: flex; align-items: center; gap: 10px;
+  padding: 9px 11px; border-radius: 14px;
+  background: color-mix(in srgb, var(--surface) 95%, var(--bg));
+  backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+  border: 1.3px solid color-mix(in srgb, var(--accent) 52%, var(--border));
+  box-shadow: 0 10px 24px -8px rgba(0, 0, 0, .48);
+  cursor: pointer;
+}
+.wa-rd-card.is-done { border-color: color-mix(in srgb, var(--ok, #10b981) 70%, var(--border)); }
+.wa-rd-card.is-err { border-color: color-mix(in srgb, var(--bad, #ef4444) 70%, var(--border)); }
+.wa-rd-dot {
+  width: 9px; height: 9px; border-radius: 50%; flex-shrink: 0;
+  background: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 22%, transparent);
+}
+.wa-rd-card.is-done .wa-rd-dot { background: var(--ok, #10b981); box-shadow: 0 0 0 3px color-mix(in srgb, var(--ok, #10b981) 22%, transparent); }
+.wa-rd-card.is-err .wa-rd-dot { background: var(--bad, #ef4444); box-shadow: 0 0 0 3px color-mix(in srgb, var(--bad, #ef4444) 22%, transparent); }
+.wa-rd-body { min-width: 0; flex: 1; }
+.wa-rd-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: .75rem; font-weight: 800; }
+.wa-rd-sub { font-size: .66rem; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 2px; }
+.wa-rd-track { margin-top: 5px; width: 100%; height: 4px; border-radius: 999px; background: color-mix(in srgb, var(--border) 75%, transparent); overflow: hidden; }
+.wa-rd-fill { height: 100%; border-radius: 999px; background: linear-gradient(90deg, var(--accent), var(--ok, #10b981)); transition: width .3s ease; }
 </style>
 </head>
 <body data-theme="dark">
@@ -2848,45 +3056,154 @@ body.light .wa-err-box { color: #be123c; background: rgba(225, 29, 72, 0.1); }
 </div>
 
 <!-- ════════════════════ MODALS ════════════════════ -->
-<!-- Modal: Add / Edit Server -->
+<!-- Modal: Add / Edit Server (2-Page Wizard when Editing: Page 1 Info -> Page 2 Domains & Tunnels) -->
 <div id="m-srv" class="wa-modal-bg" onclick="if(event.target===this)waCloseM('m-srv')">
   <div class="wa-modal">
-    <div class="wa-between" style="margin-bottom:12px;">
-      <strong id="ms-title" data-i="add_srv">افزودن سرور</strong>
+    <div class="wa-between" style="margin-bottom:10px; gap:8px;">
+      <div style="min-width:0;">
+        <strong id="ms-title" data-i="add_srv">افزودن سرور</strong>
+        <div id="ms-sub" class="mono" style="font-size:.68rem; color:var(--muted); margin-top:2px; display:none;"></div>
+      </div>
       <button type="button" class="wa-btn bad sm" onclick="waCloseM('m-srv')"><span class="wa-vi" aria-hidden="true" style="width:14px;height:14px;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></span></button>
     </div>
     <input type="hidden" id="ms-id" value="0">
-    <div class="wa-grid2">
-      <div class="wa-field"><label data-i="srv_name">نام سرور</label><input id="ms-name" class="wa-inp" placeholder="Germany-1"></div>
-      <div class="wa-field"><label data-i="srv_role">نقش سرور</label>
-        <select id="ms-role" class="wa-sel">
-          <option value="iran" data-i="role_iran">ایران (Iran)</option>
-          <option value="foreign" data-i="role_for">خارج (Foreign)</option>
-        </select>
+
+    <!-- 2-Step Wizard Bar (shown only when editing an existing server) -->
+    <div id="ms-wiz-steps" class="wa-wiz-steps hidden">
+      <button type="button" id="ms-wiz-s1" class="wa-wiz-step active" onclick="waSrvGoStep(1)">
+        <span class="n mono">1</span>
+        <span id="ms-wiz-s1-lbl">اطلاعات سرور</span>
+      </button>
+      <button type="button" id="ms-wiz-s2" class="wa-wiz-step" onclick="waSrvGoStep(2)">
+        <span class="n mono">2</span>
+        <span id="ms-wiz-s2-lbl">دامنه‌ها و تانل‌ها</span>
+      </button>
+    </div>
+
+    <!-- PAGE 1: Server Connection & Credentials -->
+    <div id="ms-page-1">
+      <div id="ms-ip-warn" class="wa-ip-warn hidden"></div>
+      <div class="wa-grid2">
+        <div class="wa-field"><label data-i="srv_name">نام سرور</label><input id="ms-name" class="wa-inp" placeholder="Germany-1"></div>
+        <div class="wa-field"><label data-i="srv_role">نقش سرور</label>
+          <select id="ms-role" class="wa-sel">
+            <option value="iran" data-i="role_iran">ایران (Iran)</option>
+            <option value="foreign" data-i="role_for">خارج (Foreign)</option>
+          </select>
+        </div>
+      </div>
+      <div class="wa-grid2">
+        <div class="wa-field"><label data-i="srv_host">آی‌پی یا دامنه (IP / Host)</label><input id="ms-host" class="wa-inp mono" placeholder="1.2.3.4" oninput="waOnSrvHostInput()"></div>
+        <div class="wa-field"><label data-i="srv_port">پورت SSH</label><input id="ms-port" type="number" class="wa-inp mono" value="22"></div>
+      </div>
+      <div class="wa-grid2">
+        <div class="wa-field"><label data-i="login_user">نام کاربری</label><input id="ms-user" class="wa-inp mono" value="root"></div>
+        <div class="wa-field"><label data-i="srv_auth">نوع احراز هویت</label>
+          <select id="ms-auth" class="wa-sel" onchange="waOnSrvAuthChange()">
+            <option value="password" data-i="auth_pass">رمز عبور (Password)</option>
+            <option value="key" data-i="auth_key">کلید خصوصی (SSH Key)</option>
+            <option value="saved" id="ms-auth-saved-opt">پروفایل ذخیره‌شده (Saved Profile)</option>
+          </select>
+        </div>
+      </div>
+      <div class="wa-field" id="ms-pass-wrap"><label data-i="login_pass" id="ms-pass-lbl">رمز عبور</label><input id="ms-pass" type="password" class="wa-inp" placeholder="••••••••"></div>
+      <div class="wa-field hidden" id="ms-key-wrap"><label data-i="srv_pkey">کلید خصوصی SSH (Private Key)</label><textarea id="ms-key" class="wa-ta mono" rows="3" placeholder="-----BEGIN OPENSSH PRIVATE KEY-----"></textarea></div>
+      <div class="wa-field hidden" id="ms-prof-wrap">
+        <label id="ms-prof-lbl">پروفایل SSH ذخیره‌شده</label>
+        <select id="ms-prof-sel" class="wa-sel"></select>
+        <div id="ms-prof-empty" class="hidden" style="font-size:.70rem; color:var(--warn); margin-top:4px;"></div>
+      </div>
+      <label class="wa-check-row"><span data-i="srv_via_ob">اتصال از طریق اوتباند مستر (Via Master Outbound)</span><input type="checkbox" id="ms-outbound"></label>
+      <div class="wa-grid2">
+        <button type="button" id="ms-test" class="wa-btn warn" style="padding:10px;" onclick="waTestServerConn()"><span class="wa-vi" aria-hidden="true" style="width:15px;height:15px;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg></span><span data-i="btn_test_ssh">تست اتصال SSH</span></button>
+        <button type="button" id="ms-save" class="wa-btn pri" style="padding:10px;" onclick="waSaveServer()" data-i="btn_save_srv">ذخیره سرور</button>
+        <button type="button" id="ms-next" class="wa-btn pri hidden" style="padding:10px;" onclick="waSrvGoStep(2)">بعدی →</button>
       </div>
     </div>
-    <div class="wa-grid2">
-      <div class="wa-field"><label data-i="srv_host">آی‌پی یا دامنه (IP / Host)</label><input id="ms-host" class="wa-inp mono" placeholder="1.2.3.4"></div>
-      <div class="wa-field"><label data-i="srv_port">پورت SSH</label><input id="ms-port" type="number" class="wa-inp mono" value="22"></div>
-    </div>
-    <div class="wa-grid2">
-      <div class="wa-field"><label data-i="login_user">نام کاربری</label><input id="ms-user" class="wa-inp mono" value="root"></div>
-      <div class="wa-field"><label data-i="srv_auth">نوع احراز هویت</label>
-        <select id="ms-auth" class="wa-sel" onchange="waOnSrvAuthChange()">
-          <option value="password" data-i="auth_pass">رمز عبور (Password)</option>
-          <option value="key" data-i="auth_key">کلید خصوصی (SSH Key)</option>
-        </select>
+
+    <!-- PAGE 2: Domains & Tunnels Migration Options (Edit Mode Only) -->
+    <div id="ms-page-2" class="hidden">
+      <div id="ms-p2-summary" class="wa-between" style="padding:8px 11px; border-radius:11px; background:var(--surface2); border:1px solid var(--border); margin-bottom:10px; font-size:.74rem;">
+        <strong id="ms-p2-name">—</strong>
+        <span id="ms-p2-ip" class="mono" style="color:var(--accent); direction:ltr;">—</span>
       </div>
-    </div>
-    <div class="wa-field" id="ms-pass-wrap"><label data-i="login_pass">رمز عبور</label><input id="ms-pass" type="password" class="wa-inp" placeholder="••••••••"></div>
-    <div class="wa-field hidden" id="ms-key-wrap"><label data-i="srv_pkey">کلید خصوصی SSH (Private Key)</label><textarea id="ms-key" class="wa-ta mono" rows="3" placeholder="-----BEGIN OPENSSH PRIVATE KEY-----"></textarea></div>
-    <label class="wa-check-row"><span data-i="srv_via_ob">اتصال از طریق اوتباند مستر (Via Master Outbound)</span><input type="checkbox" id="ms-outbound"></label>
-    <div class="wa-grid2">
-      <button type="button" id="ms-test" class="wa-btn warn" style="padding:10px;" onclick="waTestServerConn()"><span class="wa-vi" aria-hidden="true" style="width:15px;height:15px;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg></span><span data-i="btn_test_ssh">تست اتصال SSH</span></button>
-      <button type="button" id="ms-save" class="wa-btn pri" style="padding:10px;" onclick="waSaveServer()" data-i="btn_save_srv">ذخیره سرور</button>
+
+      <div class="wa-rep-opt">
+        <label class="wa-rep-opt-row">
+          <input type="checkbox" id="ms-chk-tunnels" checked>
+          <span>
+            <span id="ms-chk-tuns-t">ساخت مجدد و راه‌اندازی همه تانل‌های این سرور با آی‌پی جدید</span>
+            <span id="ms-chk-tuns-d" class="wa-rep-opt-sub">—</span>
+          </span>
+        </label>
+      </div>
+
+      <div class="wa-rep-opt">
+        <label class="wa-rep-opt-row">
+          <input type="checkbox" id="ms-chk-domains" onchange="waOnSrvDomToggle()">
+          <span>
+            <span id="ms-chk-doms-t">جایگزینی آی‌پی در دامنه‌های اصلی A</span>
+            <span id="ms-chk-doms-d" class="wa-rep-opt-sub">—</span>
+          </span>
+        </label>
+        <div id="ms-dom-mode-seg" class="wa-dom-seg hidden">
+          <button type="button" id="ms-dm-all" class="wa-dom-seg-btn active" onclick="waSetSrvDomMode('all')">همه</button>
+          <button type="button" id="ms-dm-custom" class="wa-dom-seg-btn" onclick="waSetSrvDomMode('custom')">کاستوم</button>
+        </div>
+        <div id="ms-dom-custom-box" class="wa-dom-box hidden">
+          <div class="wa-dom-bar">
+            <span id="ms-dom-cnt">0 / 0</span>
+            <span>
+              <button type="button" id="ms-dom-sel-all" class="wa-dom-lnk" onclick="waSrvDomSelectAll(true)">انتخاب همه</button>
+              <button type="button" id="ms-dom-sel-none" class="wa-dom-lnk" onclick="waSrvDomSelectAll(false)">پاک کردن</button>
+            </span>
+          </div>
+          <div id="ms-dom-list" class="wa-dom-list"></div>
+        </div>
+      </div>
+
+      <div class="wa-grid2" style="margin-top:12px;">
+        <button type="button" id="ms-back" class="wa-btn" style="padding:10px;" onclick="waSrvGoStep(1)">← قبلی</button>
+        <button type="button" id="ms-apply" class="wa-btn pri" style="padding:10px;" onclick="waSaveServer()">ذخیره و اجرا</button>
+      </div>
     </div>
   </div>
 </div>
+
+<!-- Modal: Live 4-Stage Grouped Server Replace / Edit Progress -->
+<div id="m-srv-rep-live" class="wa-modal-bg" onclick="if(event.target===this)waMinimizeSrvReplace()">
+  <div class="wa-modal">
+    <div class="wa-between" style="margin-bottom:8px; gap:8px;">
+      <div style="min-width:0;">
+        <strong id="wsrp-title" style="font-size:.9rem; color:var(--accent);">در حال پردازش سرور</strong>
+        <div id="wsrp-sub" class="mono" style="font-size:.69rem; color:var(--muted); margin-top:2px; direction:ltr; text-align:start;"></div>
+      </div>
+      <div class="wa-row" style="gap:5px; flex-shrink:0;">
+        <button type="button" id="wsrp-min" class="wa-btn sm" onclick="waMinimizeSrvReplace()" title="Minimize">—</button>
+        <button type="button" id="wsrp-close" class="wa-btn bad sm hidden" onclick="waCloseSrvReplace()"><span class="wa-vi" aria-hidden="true" style="width:14px;height:14px;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></span></button>
+      </div>
+    </div>
+
+    <div class="wa-rep-ov">
+      <div class="wa-between" style="margin-bottom:3px;">
+        <span id="wsrp-ov-lbl" style="font-size:.69rem; color:var(--muted); font-weight:700;">پیشرفت کلی عملیات</span>
+        <span id="wsrp-pct" class="mono" style="font-size:.82rem; font-weight:800; color:var(--accent);">0%</span>
+      </div>
+      <div id="wsrp-stage" style="font-size:.76rem; font-weight:800; margin-bottom:7px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">...</div>
+      <div class="wa-rep-track"><div id="wsrp-fill" class="wa-rep-fill" style="width:0%;"></div></div>
+    </div>
+
+    <div id="wsrp-groups" class="wa-rep-grps"></div>
+
+    <div class="wa-row" style="justify-content:flex-end; gap:8px; margin-top:10px;">
+      <button type="button" id="wsrp-min2" class="wa-btn sm" onclick="waMinimizeSrvReplace()">مینیمایز</button>
+      <button type="button" id="wsrp-done-btn" class="wa-btn ok sm hidden" onclick="waCloseSrvReplace()">بستن</button>
+    </div>
+  </div>
+</div>
+
+<!-- Minimized Live Replace Floating Dock (above bottom tab bar) -->
+<div id="wa-rep-dock"></div>
 
 <!-- Modal: Replace Server Live IP -->
 <div id="m-srv-rep" class="wa-modal-bg" onclick="if(event.target===this)waCloseM('m-srv-rep')">
@@ -5406,43 +5723,285 @@ async function waCleanInstallAllServers() {
   toast(fin, _waFleetStop || failCnt > 0);
   waLoadServers();
 }
+let _waEditSrvObj = null;
+let _waEditSrvStep = 1;
+let _waEditSrvARecs = [];
+let _waEditSrvDomMode = 'all';
+let _waSrvProfiles = [];
+
 function waOnSrvAuthChange() {
-  const isKey = $('ms-auth') && $('ms-auth').value === 'key';
-  if ($('ms-pass-wrap')) $('ms-pass-wrap').classList.toggle('hidden', isKey);
+  const mode = ($('ms-auth') && $('ms-auth').value) || 'password';
+  const isKey = (mode === 'key');
+  const isSaved = (mode === 'saved');
+  if ($('ms-pass-wrap')) $('ms-pass-wrap').classList.toggle('hidden', isKey || isSaved);
   if ($('ms-key-wrap')) $('ms-key-wrap').classList.toggle('hidden', !isKey);
+  if ($('ms-prof-wrap')) $('ms-prof-wrap').classList.toggle('hidden', !isSaved);
+  if (isSaved) waPopulateSrvProfiles();
 }
-function waOpenServerModal(id) {
+
+function waPopulateSrvProfiles() {
+  const sel = $('ms-prof-sel'), empty = $('ms-prof-empty');
+  if (!sel) return;
+  const list = Array.isArray(_waSrvProfiles) ? _waSrvProfiles : [];
+  if (!list.length) {
+    sel.innerHTML = '<option value="0">—</option>';
+    if (empty) {
+      empty.textContent = lang === 'fa' ? 'هیچ پروفایل SSH ذخیره‌شده‌ای وجود ندارد.' : 'No saved SSH profiles yet.';
+      empty.classList.remove('hidden');
+    }
+  } else {
+    sel.innerHTML = list.map(pr => `<option value="${pr.id}">${esc(pr.name || pr.username)} — ${esc(pr.username || 'root')}:${pr.port || 22}</option>`).join('');
+    if (empty) empty.classList.add('hidden');
+  }
+}
+
+function waOnSrvHostInput() {
+  const warn = $('ms-ip-warn');
+  if (!warn) return;
+  if (!_waEditSrvObj) { warn.classList.add('hidden'); return; }
+  const cur = ($('ms-host').value || '').trim();
+  const changed = cur && cur !== (_waEditSrvObj.host || '');
+  if (changed) {
+    warn.classList.remove('hidden');
+    warn.textContent = lang === 'fa'
+      ? 'آی‌پی سرور تغییر کرده است: اتصال به SSH روی سرور جدید ریست می‌شود. اگر رمز سرور جدید متفاوت است وارد کنید یا پروفایل SSH انتخاب کنید.'
+      : 'Server IP changed: Peer pairing resets to SSH on the new IP. Enter the new SSH password below (or pick a Saved Profile) if different.';
+  } else {
+    warn.classList.add('hidden');
+  }
+}
+
+function waSrvGoStep(step) {
+  const id = parseInt(($('ms-id') && $('ms-id').value) || '0', 10);
+  if (!id) step = 1;
+  if (step === 2) {
+    const host = ($('ms-host').value || '').trim();
+    const mode = ($('ms-auth') ? $('ms-auth').value : 'password') || 'password';
+    if (!host) {
+      toast(lang === 'fa' ? 'ابتدا آی‌پی سرور را وارد کنید' : 'Enter server IP first', true);
+      return;
+    }
+    if (mode === 'saved' && !(parseInt(($('ms-prof-sel') && $('ms-prof-sel').value) || '0', 10) > 0)) {
+      toast(lang === 'fa' ? 'یک پروفایل SSH ذخیره‌شده انتخاب کنید' : 'Select a saved SSH profile', true);
+      return;
+    }
+    waRefreshSrvStep2Summary();
+  }
+  _waEditSrvStep = (step === 2) ? 2 : 1;
+  if ($('ms-page-1')) $('ms-page-1').classList.toggle('hidden', _waEditSrvStep !== 1);
+  if ($('ms-page-2')) $('ms-page-2').classList.toggle('hidden', _waEditSrvStep !== 2);
+  if ($('ms-wiz-s1')) {
+    $('ms-wiz-s1').classList.toggle('active', _waEditSrvStep === 1);
+    $('ms-wiz-s1').classList.toggle('done', _waEditSrvStep === 2);
+  }
+  if ($('ms-wiz-s2')) {
+    $('ms-wiz-s2').classList.toggle('active', _waEditSrvStep === 2);
+  }
+}
+
+function waRefreshSrvStep2Summary() {
+  const s = _waEditSrvObj;
+  const name = ($('ms-name').value || '').trim() || (s && s.name) || 'Server';
+  const newHost = ($('ms-host').value || '').trim();
+  const oldHost = (s && s.host) || '';
+  if ($('ms-p2-name')) $('ms-p2-name').textContent = name;
+  if ($('ms-p2-ip')) $('ms-p2-ip').textContent = (oldHost && newHost && oldHost !== newHost) ? `${oldHost} ➔ ${newHost}` : (newHost || oldHost);
+}
+
+function waRenderSrvEditDomainsUI() {
+  const fa = (lang === 'fa');
+  const recs = Array.isArray(_waEditSrvARecs) ? _waEditSrvARecs : [];
+  if ($('ms-chk-doms-t')) {
+    $('ms-chk-doms-t').textContent = fa
+      ? `جایگزینی آی‌پی در دامنه‌های اصلی A (${recs.length})`
+      : `Replace IP in linked A domains (${recs.length})`;
+  }
+  if ($('ms-chk-doms-d')) {
+    $('ms-chk-doms-d').textContent = recs.length
+      ? recs.map(r => r.name).join(' • ')
+      : (fa ? 'رکورد A مرتبط با این آی‌پی در Cloudflare/Arvan ثبت نشده' : 'No Cloudflare/Arvan A records pointing to this IP');
+  }
+  if ($('ms-chk-domains')) {
+    $('ms-chk-domains').disabled = (recs.length === 0);
+    if (recs.length === 0) $('ms-chk-domains').checked = false;
+  }
+  if ($('ms-dm-all')) $('ms-dm-all').textContent = fa ? 'همه' : 'All';
+  if ($('ms-dm-custom')) $('ms-dm-custom').textContent = fa ? 'کاستوم' : 'Custom';
+  if ($('ms-dom-sel-all')) $('ms-dom-sel-all').textContent = fa ? 'انتخاب همه' : 'Select all';
+  if ($('ms-dom-sel-none')) $('ms-dom-sel-none').textContent = fa ? 'پاک کردن' : 'Clear';
+
+  const listEl = $('ms-dom-list');
+  if (listEl) {
+    if (!recs.length) {
+      listEl.innerHTML = `<div style="font-size:.70rem; color:var(--muted); padding:4px;">${fa ? 'هیچ رکورد A یافت نشد.' : 'No A records found.'}</div>`;
+    } else {
+      listEl.innerHTML = recs.map(r => {
+        const prov = (String(r.provider || '').toLowerCase() === 'arvan' || String(r.zone_id || '').startsWith('arvan:')) ? 'ARVAN' : 'CF';
+        return `<label class="wa-dom-rec">
+          <input type="checkbox" class="ms-dom-rec-chk" value="${esc(r.id)}" onchange="waUpdateSrvDomCount()">
+          <span class="wa-pill sky mono" style="font-size:.60rem; padding:1px 5px;">A</span>
+          <span class="wa-dom-rec-name" title="${esc(r.name)} (${prov})">${esc(r.name)}</span>
+          <span class="wa-dom-rec-ip mono">${esc(r.content || '')}</span>
+        </label>`;
+      }).join('');
+    }
+  }
+  waUpdateSrvDomCount();
+  waOnSrvDomToggle();
+}
+
+function waUpdateSrvDomCount() {
+  const el = $('ms-dom-cnt');
+  if (!el) return;
+  const total = document.querySelectorAll('#ms-dom-list .ms-dom-rec-chk').length;
+  const sel = document.querySelectorAll('#ms-dom-list .ms-dom-rec-chk:checked').length;
+  el.textContent = lang === 'fa' ? `${sel} از ${total} دامنه A انتخاب شده` : `${sel} / ${total} A records selected`;
+}
+
+function waSrvDomSelectAll(flag) {
+  document.querySelectorAll('#ms-dom-list .ms-dom-rec-chk').forEach(ch => { ch.checked = !!flag; });
+  waUpdateSrvDomCount();
+}
+
+function waSetSrvDomMode(mode) {
+  _waEditSrvDomMode = (mode === 'custom') ? 'custom' : 'all';
+  const isCustom = (_waEditSrvDomMode === 'custom');
+  if ($('ms-dm-all')) $('ms-dm-all').classList.toggle('active', !isCustom);
+  if ($('ms-dm-custom')) $('ms-dm-custom').classList.toggle('active', isCustom);
+  const checked = !!($('ms-chk-domains') && $('ms-chk-domains').checked);
+  if ($('ms-dom-custom-box')) $('ms-dom-custom-box').classList.toggle('hidden', !(checked && isCustom));
+}
+
+function waOnSrvDomToggle() {
+  const checked = !!($('ms-chk-domains') && $('ms-chk-domains').checked);
+  const recs = Array.isArray(_waEditSrvARecs) ? _waEditSrvARecs : [];
+  if ($('ms-dom-mode-seg')) $('ms-dom-mode-seg').classList.toggle('hidden', !(checked && recs.length > 0));
+  waSetSrvDomMode(_waEditSrvDomMode || 'all');
+}
+
+function waCollectLinkedARecs(s) {
+  if (!s) return [];
+  const oldV4Set = new Set([s.host, s.ipv4].map(x => String(x || '').trim().toLowerCase()).filter(x => x && x !== 'n/a' && !x.includes(':')));
+  const allRecs = Array.isArray(DOM_RECS) ? DOM_RECS : [];
+  return allRecs.filter(rec => {
+    if (String(rec.type || '').toUpperCase() !== 'A') return false;
+    if (+rec.server_id === +s.id) return true;
+    const ips = String(rec.content || '').split(',').map(p => p.trim().toLowerCase());
+    return ips.some(ip => oldV4Set.has(ip));
+  });
+}
+
+async function waOpenServerModal(id) {
+  const fa = (lang === 'fa');
   const s = id ? SERVERS.find(x => +x.id === +id) : null;
+  _waEditSrvObj = s || null;
+  _waEditSrvStep = 1;
+  _waEditSrvDomMode = 'all';
+
   $('ms-id').value = s ? s.id : 0;
-  $('ms-title').textContent = s ? (lang === 'fa' ? 'ویرایش سرور' : 'Edit Server') : (lang === 'fa' ? 'افزودن سرور جدید' : 'Add Server');
+  $('ms-title').textContent = s ? (fa ? 'ویرایش سرور' : 'Edit Server') : (fa ? 'افزودن سرور جدید' : 'Add Server');
+  if ($('ms-sub')) {
+    $('ms-sub').textContent = s ? `${s.name || ('#' + s.id)} • ${s.host || ''}` : '';
+    $('ms-sub').style.display = s ? 'block' : 'none';
+  }
   $('ms-name').value = s ? s.name : '';
   $('ms-role').value = s ? s.role : 'foreign';
   $('ms-host').value = s ? s.host : '';
   $('ms-port').value = s ? (s.port || 22) : 22;
   $('ms-user').value = s ? (s.username || 'root') : 'root';
   if ($('ms-auth')) $('ms-auth').value = s && s.auth_type === 'key' ? 'key' : 'password';
+  if ($('ms-auth-saved-opt')) $('ms-auth-saved-opt').textContent = fa ? 'پروفایل ذخیره‌شده (Saved Profile)' : 'Saved SSH Profile';
+  if ($('ms-prof-lbl')) $('ms-prof-lbl').textContent = fa ? 'پروفایل SSH ذخیره‌شده' : 'Saved SSH Profile';
+  if ($('ms-pass-lbl')) $('ms-pass-lbl').textContent = s ? (fa ? 'رمز عبور جدید (اختیاری)' : 'New Password (optional)') : (fa ? 'رمز عبور' : 'Password');
   $('ms-pass').value = '';
+  $('ms-pass').placeholder = s ? (fa ? 'خالی بگذارید تا تغییر نکند' : 'Leave empty to keep') : '••••••••';
   if ($('ms-key')) $('ms-key').value = '';
-  if ($('ms-outbound')) $('ms-outbound').checked = !!(s && s.use_outbound);
+  if ($('ms-outbound')) $('ms-outbound').checked = !!(s && (s.use_outbound || s.effective_outbound));
+  if ($('ms-ip-warn')) $('ms-ip-warn').classList.add('hidden');
+
+  // Toggle 1-page (Add) vs 2-page wizard (Edit)
+  const isEdit = !!s;
+  if ($('ms-wiz-steps')) $('ms-wiz-steps').classList.toggle('hidden', !isEdit);
+  if ($('ms-wiz-s1-lbl')) $('ms-wiz-s1-lbl').textContent = fa ? 'اطلاعات سرور' : 'Server Info';
+  if ($('ms-wiz-s2-lbl')) $('ms-wiz-s2-lbl').textContent = fa ? 'دامنه‌ها و تانل‌ها' : 'Domains & Tunnels';
+  if ($('ms-save')) $('ms-save').classList.toggle('hidden', isEdit);
+  if ($('ms-next')) {
+    $('ms-next').classList.toggle('hidden', !isEdit);
+    $('ms-next').textContent = fa ? 'بعدی ←' : 'Next →';
+  }
+  if ($('ms-back')) $('ms-back').textContent = fa ? '→ قبلی' : '← Back';
+  if ($('ms-apply')) $('ms-apply').textContent = fa ? 'ذخیره و اجرا' : 'Save & Apply';
+
+  if (isEdit) {
+    const linkedTuns = Array.isArray(TUNNELS)
+      ? TUNNELS.filter(tu => tu.status !== 'deleted' && (+tu.iran_server_id === +s.id || +tu.foreign_server_id === +s.id))
+      : [];
+    if ($('ms-chk-tuns-t')) {
+      $('ms-chk-tuns-t').textContent = fa
+        ? `ساخت مجدد و راه‌اندازی همه تانل‌های این سرور با آی‌پی جدید (${linkedTuns.length})`
+        : `Rebuild & redeploy all tunnels with the new IP (${linkedTuns.length})`;
+    }
+    if ($('ms-chk-tuns-d')) {
+      $('ms-chk-tuns-d').textContent = linkedTuns.length
+        ? linkedTuns.map(tu => tu.name).join(' • ')
+        : (fa ? 'هیچ تانلی به این سرور متصل نیست' : 'No tunnels attached to this server');
+    }
+    if ($('ms-chk-tunnels')) $('ms-chk-tunnels').checked = linkedTuns.length > 0;
+    if ($('ms-chk-domains')) $('ms-chk-domains').checked = false;
+
+    _waEditSrvARecs = waCollectLinkedARecs(s);
+    waRenderSrvEditDomainsUI();
+    waRefreshSrvStep2Summary();
+  }
+
   waOnSrvAuthChange();
+  waSrvGoStep(1);
   waOpenM('m-srv');
+
+  // Refresh SSH profiles & DNS records in background so Page 1 profiles and Page 2 A-records are always up to date
+  api('api/profiles/ssh').then(rp => {
+    if (rp && rp.ok && Array.isArray(rp.profiles)) {
+      _waSrvProfiles = rp.profiles;
+      waPopulateSrvProfiles();
+    }
+  }).catch(() => {});
+  if (isEdit) {
+    api('api/cloudflare/status').then(rc => {
+      if (rc && rc.ok && Array.isArray(rc.records)) {
+        DOM_ZONES = rc.zones || DOM_ZONES;
+        DOM_RECS = rc.records || [];
+        if (_waEditSrvObj && +_waEditSrvObj.id === +s.id) {
+          _waEditSrvARecs = waCollectLinkedARecs(_waEditSrvObj);
+          waRenderSrvEditDomainsUI();
+        }
+      }
+    }).catch(() => {});
+  }
 }
+
 function waReadSrvPayload() {
-  const auth = ($('ms-auth') ? $('ms-auth').value : 'password') || 'password';
+  const mode = ($('ms-auth') ? $('ms-auth').value : 'password') || 'password';
+  const isSaved = (mode === 'saved');
+  const profId = isSaved ? (parseInt(($('ms-prof-sel') && $('ms-prof-sel').value) || '0', 10) || 0) : 0;
   return {
     name: $('ms-name').value.trim(),
     role: $('ms-role').value,
     host: $('ms-host').value.trim(),
     port: parseInt($('ms-port').value || '22', 10) || 22,
     username: $('ms-user').value.trim() || 'root',
-    auth_type: auth,
-    secret: auth === 'key' ? ($('ms-key') ? $('ms-key').value.trim() : '') : $('ms-pass').value,
+    auth_type: isSaved ? 'password' : mode,
+    secret: isSaved ? '' : (mode === 'key' ? ($('ms-key') ? $('ms-key').value.trim() : '') : $('ms-pass').value),
+    ssh_profile_id: profId,
     use_outbound: !!($('ms-outbound') && $('ms-outbound').checked)
   };
 }
+
 async function waTestServerConn() {
   const payload = waReadSrvPayload();
-  if (!payload.host || !payload.secret) { toast(lang === 'fa' ? 'آی‌پی و رمز/کلید SSH را وارد کنید' : 'Enter host and SSH secret', true); return; }
+  if (!payload.host || (!payload.secret && !payload.ssh_profile_id)) {
+    toast(lang === 'fa' ? 'آی‌پی و رمز/کلید یا پروفایل SSH را وارد کنید' : 'Enter host and SSH secret/profile', true);
+    return;
+  }
   const btn = $('ms-test'); if (btn) btn.disabled = true;
   toast(lang === 'fa' ? 'در حال تست اتصال SSH...' : 'Testing SSH...');
   try {
@@ -5451,17 +6010,343 @@ async function waTestServerConn() {
     else toast((r && r.error) || (lang === 'fa' ? 'اتصال ناموفق بود' : 'SSH failed'), true);
   } finally { if (btn) btn.disabled = false; }
 }
+
 async function waSaveServer() {
+  const fa = (lang === 'fa');
   const id = parseInt($('ms-id').value || '0', 10);
   const payload = waReadSrvPayload();
-  if (!payload.host) { toast(lang === 'fa' ? 'آی‌پی سرور را وارد کنید' : 'Enter server IP', true); return; }
-  if (!id && !payload.secret) { toast(lang === 'fa' ? 'رمز یا کلید SSH را وارد کنید' : 'Enter SSH password/key', true); return; }
-  const btn = $('ms-save'); btn.disabled = true;
+  if (!payload.host) { toast(fa ? 'آی‌پی سرور را وارد کنید' : 'Enter server IP', true); return; }
+  if (!id && !payload.secret && !payload.ssh_profile_id) { toast(fa ? 'رمز یا کلید SSH را وارد کنید' : 'Enter SSH password/key', true); return; }
+
+  // Edit mode: support live replacement with domains + tunnels + 4-stage grouped progress!
+  if (id > 0) {
+    const s = _waEditSrvObj || SERVERS.find(x => +x.id === +id) || {};
+    const hostChanged = payload.host !== (s.host || '');
+    const rebuildTunnels = !!($('ms-chk-tunnels') && $('ms-chk-tunnels').checked);
+    const updateDomains = !!($('ms-chk-domains') && $('ms-chk-domains').checked);
+    const domMode = (_waEditSrvDomMode === 'custom') ? 'custom' : 'all';
+    const domRecordIds = (updateDomains && domMode === 'custom')
+      ? Array.from(document.querySelectorAll('#ms-dom-list .ms-dom-rec-chk:checked')).map(ch => ch.value).filter(Boolean)
+      : [];
+
+    if (updateDomains && domMode === 'custom' && domRecordIds.length === 0) {
+      toast(fa ? 'در حالت کاستوم حداقل یک دامنه A انتخاب کنید یا تیک جایگزینی دامنه را بردارید' : 'Select at least one A record in Custom mode, or uncheck domain replacement', true);
+      return;
+    }
+
+    const btn = $('ms-apply') || $('ms-save');
+    if (btn) btn.disabled = true;
+    try {
+      if (hostChanged || rebuildTunnels || updateDomains) {
+        const repPayload = Object.assign({}, payload, {
+          name: payload.name || s.name || ('Server #' + id),
+          role: hostChanged ? 'auto' : (payload.role || s.role || 'auto'),
+          rebuild_tunnels: rebuildTunnels,
+          update_domains: updateDomains,
+          domain_mode: domMode,
+          domain_record_ids: domRecordIds
+        });
+        const r = await api('api/servers/' + id + '/replace/live', 'POST', repPayload, 30000);
+        if (!r || !r.ok) {
+          toast((r && r.error) || (fa ? 'خطا در شروع جایگزینی سرور' : 'Failed to start server replacement'), true);
+          return;
+        }
+        waCloseM('m-srv');
+        waStartSrvReplaceMonitor(id, repPayload.name, r.job || null);
+        return;
+      }
+
+      const r = await api('api/servers/' + id, 'PUT', payload);
+      if (r && r.ok) {
+        toast(fa ? 'تغییرات سرور ذخیره شد' : 'Server updated');
+        waCloseM('m-srv');
+        waLoadServers();
+      } else {
+        toast((r && r.error) || (fa ? 'خطا در ذخیره' : 'Failed'), true);
+      }
+    } finally {
+      if (btn) btn.disabled = false;
+    }
+    return;
+  }
+
+  // Add new server mode
+  const btn = $('ms-save'); if (btn) btn.disabled = true;
   try {
-    const r = id ? await api('api/servers/' + id, 'PUT', payload) : await api('api/servers', 'POST', payload);
-    if (r && r.ok) { toast('' + (lang === 'fa' ? 'سرور ذخیره شد' : 'Server saved')); waCloseM('m-srv'); waLoadServers(); }
-    else toast((r && r.error) || (lang === 'fa' ? 'خطا در ذخیره' : 'Failed'), true);
-  } finally { btn.disabled = false; }
+    const r = await api('api/servers', 'POST', payload);
+    if (r && r.ok) { toast(fa ? 'سرور ذخیره شد' : 'Server saved'); waCloseM('m-srv'); waLoadServers(); }
+    else toast((r && r.error) || (fa ? 'خطا در ذخیره' : 'Failed'), true);
+  } finally { if (btn) btn.disabled = false; }
+}
+
+/* ── Live 4-Stage Grouped Server Replace Progress Modal & Minimizable Dock (Web App & Mini App) ── */
+const _waSrvRepJobs = {};
+const _waSrvRepGrpOpen = {};
+let _waSrvRepOpenId = null;
+let _waSrvRepPollTimer = null;
+let _waSrvRepPollBusy = false;
+
+function waToggleSrvRepGrp(sid, gkey) {
+  const k = String(sid) + ':' + String(gkey);
+  const en = _waSrvRepJobs[String(sid)];
+  const g = en && en.job && Array.isArray(en.job.groups) ? en.job.groups.find(x => x.key === gkey) : null;
+  const curOpen = (k in _waSrvRepGrpOpen)
+    ? !!_waSrvRepGrpOpen[k]
+    : !!(g && (g.state === 'running' || g.state === 'failed'));
+  _waSrvRepGrpOpen[k] = !curOpen;
+  waRenderSrvReplaceUI();
+}
+
+function waRenderSrvReplaceUI() {
+  const fa = (lang === 'fa');
+  const modal = $('m-srv-rep-live');
+  const dock = $('wa-rep-dock');
+
+  const renderStepRow = (st) => {
+    const stLbl = st.state === 'done' ? (fa ? 'انجام شد' : 'DONE')
+      : (st.state === 'failed' ? (fa ? 'خطا' : 'FAILED')
+      : (st.state === 'running' ? (fa ? 'در حال اجرا' : 'RUNNING')
+      : (st.state === 'skipped' ? (fa ? 'رد شد' : 'SKIPPED') : (fa ? 'در صف' : 'PENDING'))));
+    const pillCls = st.state === 'done' ? 'ok' : (st.state === 'failed' ? 'bad' : (st.state === 'running' ? 'sky' : ''));
+    const title = (fa && st.title_fa) ? st.title_fa : (st.title || '');
+    return `<div class="wa-rep-st is-${esc(st.state || 'pending')}">` +
+      `<div style="min-width:0; flex:1;">` +
+        `<div style="font-weight:700;">${esc(title)}</div>` +
+        (st.detail ? `<div class="mono" style="font-size:.64rem; color:var(--muted); margin-top:2px; word-break:break-all;">${esc(st.detail)}</div>` : '') +
+      `</div>` +
+      `<span class="wa-pill ${pillCls} mono" style="flex-shrink:0; font-size:.60rem; padding:1px 6px;">${stLbl}</span>` +
+    `</div>`;
+  };
+
+  const openEntry = (_waSrvRepOpenId && _waSrvRepJobs[String(_waSrvRepOpenId)]) ? _waSrvRepJobs[String(_waSrvRepOpenId)] : null;
+  if (openEntry && !openEntry.minimized && openEntry.job) {
+    const j = openEntry.job;
+    const pct = Math.max(0, Math.min(100, parseInt(j.percent || 0, 10) || 0));
+    const isDone = !!j.done;
+    const isOK = !!(isDone && j.ok);
+    const stageTxt = isDone
+      ? (isOK ? (fa ? 'تموم شد' : 'Completed') : (fa ? 'تموم شد (با هشدار)' : 'Completed with warnings'))
+      : ((fa && j.stage_fa) ? j.stage_fa : (j.stage || '...'));
+
+    if (modal) {
+      modal.classList.add('open');
+      modal.classList.toggle('is-done', isOK);
+    }
+    if ($('wsrp-title')) {
+      $('wsrp-title').textContent = isDone
+        ? (fa ? `عملیات سرور ${j.server_name || ''} تموم شد` : `${j.server_name || 'Server'} Completed`)
+        : (fa ? `در حال پردازش سرور ${j.server_name || ''}` : `Processing ${j.server_name || 'Server'}`);
+    }
+    if ($('wsrp-sub')) $('wsrp-sub').textContent = (j.old_host && j.new_host && j.old_host !== j.new_host) ? `${j.old_host} ➔ ${j.new_host}` : `${j.new_host || j.old_host || ''}`;
+    if ($('wsrp-ov-lbl')) $('wsrp-ov-lbl').textContent = fa ? 'پیشرفت کلی عملیات' : 'Overall Progress';
+    if ($('wsrp-stage')) $('wsrp-stage').textContent = stageTxt;
+    if ($('wsrp-pct')) {
+      $('wsrp-pct').textContent = isDone ? (fa ? 'تموم شد • 100%' : 'Done • 100%') : (pct + '%');
+      $('wsrp-pct').style.color = isOK ? 'var(--ok, #10b981)' : 'var(--accent)';
+    }
+    if ($('wsrp-fill')) $('wsrp-fill').style.width = pct + '%';
+    if ($('wsrp-close')) $('wsrp-close').classList.toggle('hidden', !isDone);
+    if ($('wsrp-done-btn')) {
+      $('wsrp-done-btn').classList.toggle('hidden', !isDone);
+      $('wsrp-done-btn').textContent = fa ? 'بستن' : 'Done';
+    }
+    if ($('wsrp-min2')) {
+      $('wsrp-min2').classList.toggle('hidden', isDone);
+      $('wsrp-min2').textContent = fa ? 'مینیمایز' : 'Minimize';
+    }
+
+    const box = $('wsrp-groups');
+    if (box) {
+      const groups = Array.isArray(j.groups) ? j.groups : [];
+      const steps = Array.isArray(j.steps) ? j.steps : [];
+      if (groups.length) {
+        box.innerHTML = groups.map((g, idx) => {
+          const gState = g.state || 'pending';
+          const gPct = Math.max(0, Math.min(100, parseInt(g.percent || 0, 10) || 0));
+          const gSteps = steps.filter(st => st.group === g.key);
+          const tk = String(openEntry.id) + ':' + String(g.key);
+          const isOpen = (tk in _waSrvRepGrpOpen)
+            ? !!_waSrvRepGrpOpen[tk]
+            : (gState === 'running' || gState === 'failed');
+          const gTitle = (fa && g.title_fa) ? g.title_fa : (g.title || g.key);
+          const gSum = (fa && g.summary_fa) ? g.summary_fa : (g.summary || '');
+          const gLbl = gState === 'done' ? (fa ? 'انجام شد' : 'DONE')
+            : (gState === 'failed' ? (fa ? 'خطا' : 'FAILED')
+            : (gState === 'running' ? (fa ? 'در حال اجرا' : 'RUNNING')
+            : (gState === 'skipped' ? (fa ? 'رد شد' : 'SKIPPED') : (fa ? 'در صف' : 'PENDING'))));
+          const gPill = gState === 'done' ? 'ok' : (gState === 'failed' ? 'bad' : (gState === 'running' ? 'sky' : ''));
+          const pctStr = (gState === 'skipped' && !g.total_count && gPct === 0) ? '—' : (gPct + '%');
+          const numTxt = gState === 'done' ? '✓' : (gState === 'failed' ? '!' : (gState === 'skipped' ? '—' : String(idx + 1)));
+          return `<div class="wa-rep-grp is-${esc(gState)}${isOpen && gSteps.length ? ' open' : ''}">` +
+            `<div class="wa-rep-grp-hd" data-sid="${esc(String(openEntry.id))}" data-gkey="${esc(g.key)}" onclick="waToggleSrvRepGrp(this.dataset.sid, this.dataset.gkey)">` +
+              `<div class="wa-rep-grp-top">` +
+                `<div class="wa-rep-grp-l">` +
+                  `<span class="wa-rep-grp-num mono">${numTxt}</span>` +
+                  `<div style="min-width:0; flex:1;">` +
+                    `<div class="wa-rep-grp-title">${esc(gTitle)}</div>` +
+                    (gSum ? `<div class="wa-rep-grp-sum">${esc(gSum)}</div>` : '') +
+                  `</div>` +
+                `</div>` +
+                `<div class="wa-rep-grp-r">` +
+                  `<span class="wa-pill ${gPill} mono" style="font-size:.60rem; padding:1px 6px;">${gLbl}</span>` +
+                  `<span class="wa-rep-grp-pct mono">${pctStr}</span>` +
+                  (gSteps.length ? `<span class="wa-rep-grp-chev">▾</span>` : '') +
+                `</div>` +
+              `</div>` +
+              `<div class="wa-rep-grp-track"><div class="wa-rep-grp-fill" style="width:${gPct}%;"></div></div>` +
+            `</div>` +
+            (gSteps.length ? `<div class="wa-rep-grp-body">${gSteps.map(renderStepRow).join('')}</div>` : '') +
+          `</div>`;
+        }).join('');
+      } else if (steps.length) {
+        box.innerHTML = steps.map(renderStepRow).join('');
+      }
+    }
+  } else if (modal) {
+    modal.classList.remove('open', 'is-done');
+  }
+
+  if (dock) {
+    const minEntries = Object.values(_waSrvRepJobs).filter(en => en && en.job && (en.minimized || String(en.id) !== String(_waSrvRepOpenId)));
+    if (!minEntries.length) {
+      dock.classList.remove('show');
+      dock.innerHTML = '';
+    } else {
+      dock.classList.add('show');
+      dock.innerHTML = minEntries.map(en => {
+        const j = en.job;
+        const pct = Math.max(0, Math.min(100, parseInt(j.percent || 0, 10) || 0));
+        const isDone = !!j.done;
+        const isOK = !!(isDone && j.ok);
+        const isErr = !!(isDone && !j.ok);
+        const stageTxt = isDone
+          ? (fa ? 'برای مشاهده جزئیات بزنید' : 'Tap to view details')
+          : ((fa && j.stage_fa) ? j.stage_fa : (j.stage || '...'));
+        const title = isDone
+          ? (isOK ? `${j.server_name || 'Server'} • ${fa ? 'تموم شد' : 'Done'}` : `${j.server_name || 'Server'}`)
+          : (j.server_name || ('Server #' + en.id));
+        const pctTxt = isDone ? (fa ? 'تموم شد' : '100%') : (pct + '%');
+        return `<div class="wa-rd-card ${isOK ? 'is-done' : (isErr ? 'is-err' : '')}" data-eid="${esc(String(en.id))}" onclick="waRestoreSrvReplace(this.dataset.eid)">
+          <span class="wa-rd-dot"></span>
+          <div class="wa-rd-body">
+            <div class="wa-rd-top">
+              <span style="overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${esc(title)}</span>
+              <span class="mono">${esc(pctTxt)}</span>
+            </div>
+            <div class="wa-rd-sub">${esc(stageTxt)}</div>
+            <div class="wa-rd-track"><div class="wa-rd-fill" style="width:${pct}%;"></div></div>
+          </div>
+          ${isDone ? `<button type="button" class="wa-btn bad sm" style="padding:3px 7px;" data-eid="${esc(String(en.id))}" onclick="event.stopPropagation(); waCloseSrvReplace(this.dataset.eid)">✕</button>` : ''}
+        </div>`;
+      }).join('');
+    }
+  }
+}
+
+function waMinimizeSrvReplace() {
+  if (_waSrvRepOpenId && _waSrvRepJobs[String(_waSrvRepOpenId)]) {
+    _waSrvRepJobs[String(_waSrvRepOpenId)].minimized = true;
+  }
+  _waSrvRepOpenId = null;
+  waRenderSrvReplaceUI();
+}
+
+function waRestoreSrvReplace(sid) {
+  const key = sid ? String(sid) : Object.keys(_waSrvRepJobs)[0];
+  if (!key || !_waSrvRepJobs[key]) return;
+  Object.keys(_waSrvRepJobs).forEach(k => { _waSrvRepJobs[k].minimized = (k !== key); });
+  _waSrvRepOpenId = key;
+  waRenderSrvReplaceUI();
+}
+
+function waCloseSrvReplace(sid) {
+  const key = sid ? String(sid) : (_waSrvRepOpenId ? String(_waSrvRepOpenId) : '');
+  if (key && _waSrvRepJobs[key]) {
+    delete _waSrvRepJobs[key];
+    if (String(_waSrvRepOpenId) === key) _waSrvRepOpenId = null;
+  }
+  waRenderSrvReplaceUI();
+  const hasRunning = Object.values(_waSrvRepJobs).some(en => en && en.job && en.job.running && !en.job.done);
+  if (!hasRunning && _waSrvRepPollTimer) {
+    clearTimeout(_waSrvRepPollTimer);
+    _waSrvRepPollTimer = null;
+  }
+}
+
+function _waScheduleSrvRepPoll() {
+  if (_waSrvRepPollTimer || !token) return;
+  const activeKeys = Object.keys(_waSrvRepJobs).filter(k => _waSrvRepJobs[k] && _waSrvRepJobs[k].job && _waSrvRepJobs[k].job.running && !_waSrvRepJobs[k].job.done);
+  if (!activeKeys.length) return;
+  _waSrvRepPollTimer = setTimeout(async () => {
+    _waSrvRepPollTimer = null;
+    if (!token) return;
+    if (_waSrvRepPollBusy) { _waScheduleSrvRepPoll(); return; }
+    _waSrvRepPollBusy = true;
+    let anyFinished = false;
+    let unauth = false;
+    try {
+      const keys = Object.keys(_waSrvRepJobs).filter(k => _waSrvRepJobs[k] && _waSrvRepJobs[k].job && _waSrvRepJobs[k].job.running && !_waSrvRepJobs[k].job.done);
+      for (const sid of keys) {
+        if (!token) { unauth = true; break; }
+        const en = _waSrvRepJobs[sid];
+        if (!en) continue;
+        const r = await api('api/servers/' + sid + '/replace/live', 'GET', undefined, 12000).catch(() => null);
+        if (r && r.unauthorized) { unauth = true; break; }
+        if (!r || !r.ok || !r.job) continue;
+        en.job = r.job;
+        if ((r.job.done || !r.job.running) && !en.doneNotified) {
+          en.doneNotified = true;
+          anyFinished = true;
+          toast(r.job.ok
+            ? (lang === 'fa' ? `عملیات سرور ${r.job.server_name || ''} تموم شد` : `Server ${r.job.server_name || ''} completed`)
+            : (lang === 'fa' ? `عملیات سرور ${r.job.server_name || ''} با هشدار تموم شد` : `Server ${r.job.server_name || ''} finished with warnings`), !r.job.ok);
+        }
+      }
+      waRenderSrvReplaceUI();
+      if (anyFinished) {
+        waLoadServers();
+        waLoadTunnels();
+        api('api/cloudflare/status').then(rc => {
+          if (rc && rc.ok && Array.isArray(rc.records)) {
+            DOM_ZONES = rc.zones || DOM_ZONES;
+            DOM_RECS = rc.records || [];
+          }
+        }).catch(() => {});
+      }
+    } finally {
+      _waSrvRepPollBusy = false;
+      if (!unauth && token) _waScheduleSrvRepPoll();
+    }
+  }, 1500);
+}
+
+function waStartSrvReplaceMonitor(serverId, serverName, initialJob) {
+  const sid = String(serverId);
+  Object.keys(_waSrvRepGrpOpen).forEach(k => {
+    if (k.startsWith(sid + ':')) delete _waSrvRepGrpOpen[k];
+  });
+  if (_waSrvRepOpenId && _waSrvRepOpenId !== sid && _waSrvRepJobs[_waSrvRepOpenId]) {
+    _waSrvRepJobs[_waSrvRepOpenId].minimized = true;
+  }
+  _waSrvRepJobs[sid] = {
+    id: sid,
+    minimized: false,
+    doneNotified: false,
+    job: initialJob || {
+      server_id: +serverId,
+      server_name: serverName,
+      running: true,
+      done: false,
+      percent: 5,
+      stage: 'Starting...',
+      stage_fa: 'در حال شروع...',
+      groups: [],
+      steps: []
+    }
+  };
+  _waSrvRepOpenId = sid;
+  waRenderSrvReplaceUI();
+  _waScheduleSrvRepPoll();
 }
 async function waServerSpeedtest(id) {
   toast(lang === 'fa' ? 'تست سرعت سرور شروع شد...' : 'Server speedtest started...');
@@ -5530,9 +6415,8 @@ async function waStartReplaceServer() {
   try {
     const r = await api('api/servers/' + id + '/replace/live', 'POST', payload, 30000);
     if (r && r.ok) {
-      toast(lang === 'fa' ? 'فرآیند جایگزینی شروع شد' : 'Replace started');
       waCloseM('m-srv-rep');
-      setTimeout(waLoadServers, 5000);
+      waStartSrvReplaceMonitor(id, payload.name || ('Server #' + id), r.job || null);
     } else toast((r && r.error) || 'Failed', true);
   } finally { btn.disabled = false; }
 }
@@ -7190,6 +8074,7 @@ async function waObUninstallCore() {
 
 /* ── Drawer: Domains, Cloud DNS & SSL Certs ── */
 let DOM_ZONES = [];
+let DOM_RECS = [];
 let _waDnsCfgCache = null;
 let _certPoll = null;
 async function waLoadDomains() {
@@ -7197,6 +8082,7 @@ async function waLoadDomains() {
   if (!r || !r.ok) return;
   const zones = r.zones || [], recs = r.records || [];
   DOM_ZONES = zones;
+  DOM_RECS = recs;
   if (r.config) {
     _waDnsCfgCache = Object.assign({}, r.config);
     if ($('wdns-cf-en')) $('wdns-cf-en').checked = !!r.config.enabled;
