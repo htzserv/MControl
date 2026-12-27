@@ -341,6 +341,47 @@ body.modal-open { overflow: hidden; touch-action: none; }
   text-overflow: ellipsis;
   margin-top: 1px;
 }
+.wa-net-strip {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px 8px;
+  margin-top: 3px;
+  font-size: .67rem;
+  line-height: 1.25;
+  direction: ltr;
+  justify-content: flex-start;
+}
+html[dir="rtl"] .wa-net-strip { justify-content: flex-end; }
+.wa-net-rx { color: var(--green, #10b981); font-weight: 700; }
+.wa-net-tx { color: var(--yellow, #f59e0b); font-weight: 700; }
+.wa-net-tot { color: var(--accent); font-weight: 800; }
+.wa-net-up { color: var(--muted); font-weight: 600; }
+.wa-net-card {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 7px 9px;
+  border-radius: 10px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  margin-bottom: 8px;
+  font-size: .71rem;
+}
+.wa-net-card-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.wa-net-vals {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  flex-wrap: wrap;
+  direction: ltr;
+}
 .wa-srv-right {
   display: flex;
   align-items: center;
@@ -4697,9 +4738,9 @@ function waGo(view, swipeDir) {
   waSyncTGBack();
   window.scrollTo({ top: 0, behavior: 'instant' });
   if (view === 'overview') { waRefreshOverviewLive(true); }
-  else if (view === 'servers') { waLoadServers(); if (!TUNNELS.length) waLoadTunnels(); }
+  else if (view === 'servers') { waLoadServers(); if (!TUNNELS.length) waLoadTunnels().then(() => waRefreshTunnelPings(false)); else waRefreshTunnelPings(true); }
   else if (view === 'smart') { waInitSmartView(); }
-  else if (view === 'tunnels') { if (!SERVERS.length) waLoadServers(); waLoadTunnels().then(waRefreshTunnelPings); }
+  else if (view === 'tunnels') { if (!SERVERS.length) waLoadServers(); waLoadTunnels().then(() => waRefreshTunnelPings(false)); }
   else if (view === 'benchmark') waInitBenchmarkView();
   else if (view === 'monitors') { if (!SERVERS.length) waLoadServers(); waLoadMonitors(); waLoadMonNotifyCfg(true); }
   else if (view === 'outbound') waLoadOutbound();
@@ -4941,13 +4982,20 @@ function waEnterApp() {
     if (curView === 'overview') waLoadLocalStats();
   }, 3000));
   setTimeout(() => { if (token && curView === 'overview') waLoadLocalStats(); }, 1200);
-  // 2. Fallback Live Sync (every 6s — complements instant SSE push so all tabs stay real-time even behind buffering proxies)
+  // 2. Fallback Live Sync (every 6s for Servers/Monitors, plus fresh Tunnel live-pings & throughput every 8s)
   _timers.push(setInterval(() => {
     if (!token || document.hidden) return;
     waLoadServers();
-    if (TUNNELS.length) waRefreshTunnelPings(true);
     if (curView === 'overview' || curView === 'monitors') waLoadMonitors();
   }, 6000));
+  _timers.push(setInterval(() => {
+    if (!token || document.hidden || !TUNNELS.length) return;
+    if (curView === 'tunnels' || curView === 'overview' || curView === 'servers') {
+      waRefreshTunnelPings(false);
+    } else {
+      waRefreshTunnelPings(true);
+    }
+  }, 8000));
   // 3. Periodic Tunnel List Metadata Sync (every 20s)
   _timers.push(setInterval(() => {
     if (!token || document.hidden) return;
@@ -5176,8 +5224,9 @@ function waRenderOverviewTunnels() {
     const ping = !conn
       ? (t.status === 'active' ? (lang === 'fa' ? 'قطع' : 'DOWN') : (lang === 'fa' ? 'متوقف' : 'OFF'))
       : (lp && lp.ping_ms ? lp.ping_ms : '---');
-    const rateTxt = conn && lp && ((lp.rx_rate && lp.rx_rate !== '0 B/s') || (lp.tx_rate && lp.tx_rate !== '0 B/s')) ? `⚡↓${lp.rx_rate || '0 B/s'} ↑${lp.tx_rate || '0 B/s'}` : '';
-    const traf = lp && (lp.rx_total || lp.tx_total) ? (`↓${lp.rx_total || '0 B'} ↑${lp.tx_total || '0 B'}` + (rateTxt ? ' · ' + rateTxt : '')) : '';
+    const rxRate = (lp && lp.rx_rate) ? lp.rx_rate : '0 B/s';
+    const txRate = (lp && lp.tx_rate) ? lp.tx_rate : '0 B/s';
+    const totTraf = (lp && lp.total_traffic) ? lp.total_traffic : ((lp && (lp.rx_total || lp.tx_total)) ? (`↓${lp.rx_total || '0 B'} ↑${lp.tx_total || '0 B'}`) : '0 B');
     const downNote = (!conn && t.status === 'active' && lp && lp.conn_detail) ? lp.conn_detail : '';
     const frCC = waTunnelForeignCC(t);
     const ips = waTunnelIPs(t);
@@ -5191,7 +5240,8 @@ function waRenderOverviewTunnels() {
             <span class="wa-ov-tun-nm">${esc(t.name)}</span>
             <span class="wa-pill eng-${esc(waEngKey(t.engine, t.transport))} mono" style="padding:1px 6px; font-size:.60rem;">${esc(waEngShortLbl(t.engine, t.transport))}</span>
           </div>
-          ${downNote ? `<div class="wa-ov-tun-sub" style="color:var(--red);">${esc(downNote)}</div>` : ((ipPair || traf) ? `<div class="wa-ov-tun-sub mono">${esc(ipPair)}${ipPair && traf ? ' · ' : ''}${esc(traf)}</div>` : '')}
+          ${downNote ? `<div class="wa-ov-tun-sub" style="color:var(--red);">${esc(downNote)}</div>` : (ipPair ? `<div class="wa-ov-tun-sub mono">${esc(ipPair)}</div>` : '')}
+          ${conn ? `<div class="wa-net-strip mono"><span class="wa-net-rx">↓ ${esc(rxRate)}</span><span class="wa-net-tx">↑ ${esc(txRate)}</span><span class="wa-net-tot">Σ ${esc(totTraf)}</span></div>` : ''}
         </div>
       </div>
       <div class="wa-ov-tun-r">
@@ -5350,17 +5400,24 @@ function waRenderServers() {
           const lp = TUN_PINGS[String(t.id)] || null;
           const isConn = isAct && (lp ? !!lp.connected : on);
           const peerNm = (+t.iran_server_id === +s.id) ? (t.foreign_name || ('#' + t.foreign_server_id)) : (t.iran_name || ('#' + t.iran_server_id));
-          return `<div class="wa-row" style="gap:5px; padding:3px 7px; border-radius:999px; background:var(--surface); border:1px solid var(--border); font-size:.69rem;">` +
+          const tSpd = (isConn && lp && (lp.rx_rate || lp.tx_rate)) ? `↓${lp.rx_rate || '0 B/s'} ↑${lp.tx_rate || '0 B/s'}` : '';
+          const tTot = (lp && lp.total_traffic) ? lp.total_traffic : '';
+          return `<div class="wa-row" style="gap:5px; padding:3px 7px; border-radius:999px; background:var(--surface); border:1px solid var(--border); font-size:.69rem; flex-wrap:wrap;">` +
             `<span class="wa-dot ${isAct ? (isConn ? 'on' : 'bad') : 'off'}"></span>` +
             `<strong style="color:var(--text);">${esc(t.name)}</strong>` +
             `<span class="mono" style="color:var(--accent); font-size:.63rem;">${esc(String(t.engine || '').toUpperCase())}</span>` +
             `<span style="color:var(--muted);">⇄ ${esc(peerNm)}</span>` +
+            (tSpd ? `<span class="mono" style="font-size:.61rem; color:var(--green, #10b981); direction:ltr;">${esc(tSpd)}</span>` : '') +
+            (tTot ? `<span class="mono" style="font-size:.61rem; color:var(--accent); direction:ltr;">Σ ${esc(tTot)}</span>` : '') +
             `<button type="button" class="wa-btn sm ${isAct ? 'warn' : 'ok'}" style="padding:2px 5px;" onclick="waTunAct(${t.id},'${isAct ? 'stop' : 'start'}')" title="${isAct ? (lang === 'fa' ? 'توقف' : 'Stop') : (lang === 'fa' ? 'ادامه' : 'Resume')}">${isAct ? waIco('stop',10) : waIco('play',10)}</button>` +
             `<button type="button" class="wa-btn sm bad" style="padding:2px 5px;" data-tname="${esc(t.name)}" onclick="waDelTunnel(${t.id}, this.dataset.tname)" title="${lang === 'fa' ? 'حذف تانل' : 'Delete Tunnel'}">${waIco('x',10)}</button>` +
           `</div>`;
         }).join('') +
         `</div>`
       : '';
+    const srvRx = s.net_rx || '0 B/s';
+    const srvTx = s.net_tx || '0 B/s';
+    const srvUp = (s.uptime && s.uptime !== '---') ? s.uptime : '';
     return `<div class="wa-srv-row ${isOpen ? 'open' : ''}" id="srv-row-${s.id}" style="--stripe:${stripe}">
       <div class="wa-srv-main" onclick="waToggleSrvRow(${s.id})">
         <div class="wa-srv-left">
@@ -5373,6 +5430,7 @@ function waRenderServers() {
               ${!on ? `<span class="wa-pill bad" style="padding:1px 6px; font-size:.61rem;">${lang === 'fa' ? 'آفلاین' : 'OFFLINE'}</span>` : ''}
             </div>
             <div class="wa-srv-sub mono">${on ? `${esc(ip)} · CPU ${esc(s.cpu || '0%')} · RAM ${esc(s.ram || '0%')}` : `${esc(ip)}${s.last_error ? ' · ' + esc(String(s.last_error).slice(0, 42)) : ''}`}</div>
+            ${on ? `<div class="wa-net-strip mono"><span class="wa-net-rx">↓ ${esc(srvRx)}</span><span class="wa-net-tx">↑ ${esc(srvTx)}</span>${srvUp ? `<span class="wa-net-up">⏱ ${esc(srvUp)}</span>` : ''}</div>` : ''}
           </div>
         </div>
         <div class="wa-srv-right">
@@ -5381,9 +5439,19 @@ function waRenderServers() {
         </div>
       </div>
       <div class="wa-srv-exp">
-        <div class="wa-between" style="font-size:.71rem; color:var(--muted); margin-bottom:7px;">
-          <span class="mono" style="cursor:pointer; display:inline-flex; align-items:center; gap:4px;" data-val="${esc(ip)}" onclick="copyText(this.dataset.val,'IP')">${waIco('copy',11)}<span>${esc(ip)}:${s.port || 22}</span></span>
-          <span class="mono">CPU ${esc(s.cpu || '0%')} · RAM ${esc(s.ram || '0%')}</span>
+        <div class="wa-net-card">
+          <div class="wa-net-card-row">
+            <span class="mono" style="cursor:pointer; display:inline-flex; align-items:center; gap:4px; color:var(--text); font-weight:700;" data-val="${esc(ip)}" onclick="copyText(this.dataset.val,'IP')">${waIco('copy',11)}<span>${esc(ip)}:${s.port || 22}</span></span>
+            <span class="mono" style="color:var(--muted);">CPU <b style="color:var(--accent);">${esc(s.cpu || '0%')}</b> · RAM <b style="color:var(--accent2, #a855f7);">${esc(s.ram || '0%')}</b></span>
+          </div>
+          <div class="wa-net-card-row">
+            <span style="color:var(--muted); font-size:.68rem;">${lang === 'fa' ? 'سرعت لحظه‌ای:' : 'Live Speed:'}</span>
+            <span class="wa-net-vals mono">
+              <span class="wa-net-rx">↓ ${esc(srvRx)}</span>
+              <span class="wa-net-tx">↑ ${esc(srvTx)}</span>
+              ${srvUp ? `<span class="wa-net-up">⏱ ${esc(srvUp)}</span>` : ''}
+            </span>
+          </div>
         </div>
         ${tunsHtml}
         <div class="wa-row" style="gap:5px; flex-wrap:wrap;">
@@ -5762,10 +5830,15 @@ function waOnSrvHostInput() {
   const cur = ($('ms-host').value || '').trim();
   const changed = cur && cur !== (_waEditSrvObj.host || '');
   if (changed) {
+    const hasSavedPass = (_waEditSrvObj.has_password !== false);
     warn.classList.remove('hidden');
-    warn.textContent = lang === 'fa'
-      ? 'آی‌پی سرور تغییر کرده است: اتصال به SSH روی سرور جدید ریست می‌شود. اگر رمز سرور جدید متفاوت است وارد کنید یا پروفایل SSH انتخاب کنید.'
-      : 'Server IP changed: Peer pairing resets to SSH on the new IP. Enter the new SSH password below (or pick a Saved Profile) if different.';
+    warn.textContent = hasSavedPass
+      ? (lang === 'fa'
+        ? 'آی‌پی سرور تغییر کرده است: اتصال به SSH روی سرور جدید ریست می‌شود. اگر رمز سرور جدید همان رمز قبلی است می‌توانید کادر رمز را خالی بگذارید؛ در غیر این صورت رمز جدید وارد کنید یا پروفایل SSH انتخاب کنید.'
+        : 'Server IP changed: Peer pairing resets to SSH on the new IP. Leave password empty to reuse the previous saved password, or enter a new password / Saved Profile.')
+      : (lang === 'fa'
+        ? 'آی‌پی سرور تغییر کرده و رمز قبلی این سرور در سیستم ذخیره نشده؛ لطفاً رمز SSH سرور جدید را وارد کنید یا پروفایل SSH انتخاب کنید (بعد از ذخیره، برای ویرایش‌های بعدی حفظ می‌شود).'
+        : 'Server IP changed and no previous SSH password is stored for this legacy server. Enter the new SSH password or pick a Saved Profile (it will be saved for future edits).');
   } else {
     warn.classList.add('hidden');
   }
@@ -5914,7 +5987,12 @@ async function waOpenServerModal(id) {
   if ($('ms-prof-lbl')) $('ms-prof-lbl').textContent = fa ? 'پروفایل SSH ذخیره‌شده' : 'Saved SSH Profile';
   if ($('ms-pass-lbl')) $('ms-pass-lbl').textContent = s ? (fa ? 'رمز عبور جدید (اختیاری)' : 'New Password (optional)') : (fa ? 'رمز عبور' : 'Password');
   $('ms-pass').value = '';
-  $('ms-pass').placeholder = s ? (fa ? 'خالی بگذارید تا تغییر نکند' : 'Leave empty to keep') : '••••••••';
+  const hasSavedPass = !!(s && s.has_password !== false);
+  $('ms-pass').placeholder = s
+    ? (hasSavedPass
+      ? (fa ? 'خالی بگذارید تا رمز قبلی استفاده شود' : 'Leave empty = use previous password')
+      : (fa ? 'رمز SSH جدید را وارد کنید (رمز قبلی ذخیره نشده)' : 'Enter SSH password (previous not stored)'))
+    : '••••••••';
   if ($('ms-key')) $('ms-key').value = '';
   if ($('ms-outbound')) $('ms-outbound').checked = !!(s && (s.use_outbound || s.effective_outbound));
   if ($('ms-ip-warn')) $('ms-ip-warn').classList.add('hidden');
@@ -5997,8 +6075,11 @@ function waReadSrvPayload() {
 }
 
 async function waTestServerConn() {
+  const id = parseInt(($('ms-id') && $('ms-id').value) || '0', 10);
   const payload = waReadSrvPayload();
-  if (!payload.host || (!payload.secret && !payload.ssh_profile_id)) {
+  const canUseStored = (id > 0 && _waEditSrvObj && _waEditSrvObj.has_password !== false);
+  if (id > 0) payload.server_id = id;
+  if (!payload.host || (!payload.secret && !payload.ssh_profile_id && !canUseStored)) {
     toast(lang === 'fa' ? 'آی‌پی و رمز/کلید یا پروفایل SSH را وارد کنید' : 'Enter host and SSH secret/profile', true);
     return;
   }
@@ -6458,19 +6539,58 @@ let _waPingBusy = false;
 async function waRefreshTunnelPings(useCached) {
   if (!token || !TUNNELS.length || _waPingBusy || _waTunTestBusy > 0) return;
   _waPingBusy = true;
+  const paintBatch = (pings) => {
+    if (!pings || typeof pings !== 'object') return;
+    Object.assign(TUN_PINGS, pings);
+    waUpdateTunnelKPI();
+    waRenderTunnels();
+    waRenderOverviewTunnels();
+    if (curView === 'servers') waRenderServers();
+  };
   try {
-    const url = useCached ? ('api/tunnels/live-pings?cached=1&_t=' + Date.now()) : ('api/tunnels/live-pings?_t=' + Date.now());
-    const r = await api(url, 'GET', undefined, 10000);
-    if (!token || (r && r.unauthorized)) return;
-    if (r && r.ok && r.pings) {
-      Object.assign(TUN_PINGS, r.pings);
-      waUpdateTunnelKPI();
-      waRenderTunnels();
-      waRenderOverviewTunnels();
-      if (curView === 'servers') waRenderServers();
+    if (useCached) {
+      const r = await api('api/tunnels/live-pings?cached=1&_t=' + Date.now(), 'GET', undefined, 8000);
+      if (!token || (r && r.unauthorized)) return;
+      if (r && r.ok && r.pings) paintBatch(r.pings);
+      return;
+    }
+    // Phase 1: Instant backend cache paint (<20ms) if any tunnel lacks live state
+    if (TUNNELS.some(tu => !TUN_PINGS[String(tu.id)])) {
+      api('api/tunnels/live-pings?cached=1&_t=' + Date.now(), 'GET', undefined, 6000).then(cr => {
+        if (token && cr && cr.ok && cr.pings) paintBatch(cr.pings);
+      }).catch(() => {});
+    }
+    // Phase 2: Parallel progressive live probing per Iran server (updates live RX/TX speed & traffic!)
+    const iranIds = Array.from(new Set(TUNNELS.map(tu => +tu.iran_server_id || 0).filter(sid => sid > 0)));
+    if (iranIds.length <= 1) {
+      const r = await api('api/tunnels/live-pings?_t=' + Date.now(), 'GET', undefined, 25000);
+      if (!token || (r && r.unauthorized)) return;
+      if (r && r.ok && r.pings) paintBatch(r.pings);
+    } else {
+      await Promise.allSettled(iranIds.map(sid =>
+        api('api/tunnels/live-pings?server_id=' + encodeURIComponent(sid) + '&_t=' + Date.now(), 'GET', undefined, 25000)
+          .then(r => { if (token && r && r.ok && r.pings) paintBatch(r.pings); })
+          .catch(() => {})
+      ));
     }
   } finally {
     _waPingBusy = false;
+  }
+}
+async function waResetTunnelTraffic(id, btn) {
+  if (btn) btn.disabled = true;
+  try {
+    const r = await api('api/tunnels/' + id + '/traffic/reset', 'POST', {}, 15000);
+    if (r && r.ok) {
+      TUN_PINGS[String(id)] = Object.assign({}, TUN_PINGS[String(id)] || {}, { rx_total: '0 B', tx_total: '0 B', total_traffic: '0 B' });
+      waRenderTunnels();
+      waRenderOverviewTunnels();
+      toast(lang === 'fa' ? '↺ شمارنده ترافیک تانل ریست شد' : '↺ Tunnel traffic reset to 0 B');
+    } else {
+      toast((r && r.error) || (lang === 'fa' ? 'خطا در ریست ترافیک' : 'Failed to reset traffic'), true);
+    }
+  } finally {
+    if (btn) btn.disabled = false;
   }
 }
 function waMpCat(tr, ex) {
@@ -6563,8 +6683,12 @@ function waRenderTunnels() {
     const ping = !conn
       ? (t.status === 'active' ? (lang === 'fa' ? 'قطع' : 'DOWN') : (lang === 'fa' ? 'متوقف' : 'OFF'))
       : (lp && lp.ping_ms ? lp.ping_ms : '---');
-    const rateTxt = conn && lp && ((lp.rx_rate && lp.rx_rate !== '0 B/s') || (lp.tx_rate && lp.tx_rate !== '0 B/s')) ? `↓${lp.rx_rate || '0 B/s'} ↑${lp.tx_rate || '0 B/s'}` : '';
-    const traf = lp && (lp.rx_total || lp.tx_total) ? `↓${lp.rx_total || '0 B'} ↑${lp.tx_total || '0 B'}` : '';
+    const rxRate = (lp && lp.rx_rate) ? lp.rx_rate : '0 B/s';
+    const txRate = (lp && lp.tx_rate) ? lp.tx_rate : '0 B/s';
+    const rxTot = (lp && lp.rx_total) ? lp.rx_total : '0 B';
+    const txTot = (lp && lp.tx_total) ? lp.tx_total : '0 B';
+    const totTraf = (lp && lp.total_traffic) ? lp.total_traffic : '0 B';
+    const tunUp = (lp && lp.uptime && lp.uptime !== '—') ? lp.uptime : '';
     const nicBadge = lp && lp.traffic_source && lp.traffic_source !== 'none' ? lp.traffic_source : '';
     const downDet = (!conn && t.status === 'active' && lp && lp.conn_detail) ? lp.conn_detail : '';
     let exObj = null, isSmart = false;
@@ -6593,8 +6717,14 @@ function waRenderTunnels() {
               <span class="wa-pill eng-${esc(engKey)} mono" style="padding:1px 6px; font-size:.61rem;">${esc(engLbl)}</span>
               ${isSmart ? `<span class="wa-pill sky" style="padding:1px 5px; font-size:.60rem;">${waIco('sparkle',10)}</span>` : ''}
             </div>
-            <div class="wa-srv-sub">${esc(routeTxt)}${downDet ? ' · <span style="color:var(--red);">' + esc(downDet) + '</span>' : ((traf ? ' · <span class="mono">' + esc(traf) + '</span>' : '') + (rateTxt ? ' · <span class="mono" style="color:var(--accent);">' + esc(rateTxt) + '</span>' : ''))}</div>
+            <div class="wa-srv-sub">${esc(routeTxt)}${downDet ? ' · <span style="color:var(--red);">' + esc(downDet) + '</span>' : ''}</div>
             ${ipSummary ? `<div class="wa-tun-ip-line mono">${esc(ipSummary)}</div>` : ''}
+            <div class="wa-net-strip mono">
+              <span class="wa-net-rx">↓ ${esc(rxRate)}</span>
+              <span class="wa-net-tx">↑ ${esc(txRate)}</span>
+              <span class="wa-net-tot">Σ ${esc(totTraf)}</span>
+              ${tunUp ? `<span class="wa-net-up">⏱ ${esc(tunUp)}</span>` : ''}
+            </div>
           </div>
         </div>
         <div class="wa-srv-right">
@@ -6608,11 +6738,30 @@ function waRenderTunnels() {
           ${ips.irIP ? `<button type="button" class="wa-ip-chip" data-val="${esc(ips.irIP)}" onclick="copyText(this.dataset.val,'Iran IP')"><span class="wa-ip-role">${lang === 'fa' ? 'ایران' : 'IR'}</span><span class="mono">${esc(ips.irIP)}</span>${waIco('copy',11)}</button>` : ''}
           ${ips.frIP ? `<button type="button" class="wa-ip-chip is-fr" data-val="${esc(ips.frIP)}" onclick="copyText(this.dataset.val,'Foreign IP')"><span class="wa-ip-role">${lang === 'fa' ? 'خارج' : 'FR'}</span><span class="mono">${esc(ips.frIP)}</span>${waIco('copy',11)}</button>` : ''}
         </div>` : ''}
+        <div class="wa-net-card">
+          <div class="wa-net-card-row">
+            <span style="color:var(--muted); font-size:.68rem;">${lang === 'fa' ? 'سرعت لحظه‌ای:' : 'Live Speed:'}</span>
+            <span class="wa-net-vals mono">
+              <span class="wa-net-rx">↓ ${esc(rxRate)}</span>
+              <span class="wa-net-tx">↑ ${esc(txRate)}</span>
+              ${tunUp ? `<span class="wa-net-up">⏱ ${esc(tunUp)}</span>` : ''}
+            </span>
+          </div>
+          <div class="wa-net-card-row">
+            <span style="color:var(--muted); font-size:.68rem;">${lang === 'fa' ? 'حجم مصرفی:' : 'Traffic:'}</span>
+            <span class="wa-net-vals mono">
+              <span class="wa-net-rx">↓ ${esc(rxTot)}</span>
+              <span class="wa-net-tx">↑ ${esc(txTot)}</span>
+              <span class="wa-net-tot">Σ ${esc(totTraf)}</span>
+              <button type="button" class="wa-btn xs" style="padding:2px 6px; font-size:.62rem;" onclick="event.stopPropagation(); waResetTunnelTraffic(${t.id}, this)">↺ ${lang === 'fa' ? 'ریست' : 'Reset'}</button>
+            </span>
+          </div>
+        </div>
         <div class="wa-between" style="font-size:.71rem; color:var(--muted); margin-bottom:9px; gap:6px; flex-wrap:wrap;">
           <span class="mono">${lblPorts} ${esc(t.ports || '—')}</span>
           <div class="wa-row" style="gap:4px;">
             ${nicBadge ? `<span class="wa-pill sky mono" style="padding:1px 6px; font-size:.60rem;">${esc(nicBadge)}</span>` : ''}
-            <span class="wa-pill ${conn && t.status === 'active' ? 'ok' : 'bad'} mono" style="padding:1px 7px; font-size:.63rem;">${stText}${traf ? ' · ' + esc(traf) : ''}</span>
+            <span class="wa-pill ${conn && t.status === 'active' ? 'ok' : 'bad'} mono" style="padding:1px 7px; font-size:.63rem;">${stText}</span>
           </div>
         </div>
         <div class="wa-tun-acts4">

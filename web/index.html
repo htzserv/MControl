@@ -42067,6 +42067,12 @@ async function openM4EditSrvModal(id) {
   $('m4-es-host').value = s.host || '';
   $('m4-es-user').value = s.username || 'root';
   $('m4-es-pass').value = '';
+  if ($('m4-es-pass')) {
+    const hasSavedPass = (s.has_password !== false);
+    $('m4-es-pass').placeholder = hasSavedPass
+      ? (m4IsFa() ? 'خالی بگذارید تا رمز قبلی استفاده شود' : 'Leave empty = use previous password')
+      : (m4IsFa() ? 'رمز SSH جدید را وارد کنید (رمز قبلی ذخیره نشده)' : 'Enter SSH password (previous not stored)');
+  }
   setM4EditCredMode('manual');
   setM4EditRoute((s.use_outbound || s.effective_outbound) ? 1 : 0);
   $('m4-edit-srv-modal').classList.add('active');
@@ -42186,10 +42192,15 @@ function onM4EditHostInput() {
   const cur = ($('m4-es-host').value || '').trim();
   const changed = cur && cur !== (_m4EditSrvObj.host || '');
   if (changed) {
+    const hasSavedPass = (_m4EditSrvObj.has_password !== false);
     warn.style.display = 'block';
-    warn.textContent = fa
-      ? 'آی‌پی سرور تغییر کرده است: اتصال به SSH ریست می‌شود و روی سرور جدید متصل می‌گردد. اگر رمز سرور جدید متفاوت است، در کادر زیر وارد کنید یا پروفایل SSH انتخاب کنید.'
-      : 'Server IP changed: Peer pairing will reset to SSH on the new IP. Enter the new server SSH password below (or pick a Saved Profile) if different.';
+    warn.textContent = hasSavedPass
+      ? (fa
+        ? 'آی‌پی سرور تغییر کرده است: اتصال به SSH روی سرور جدید ریست می‌شود. اگر رمز سرور جدید همان رمز قبلی است می‌توانید کادر رمز را خالی بگذارید؛ در غیر این صورت رمز جدید وارد کنید یا پروفایل SSH انتخاب کنید.'
+        : 'Server IP changed: Peer pairing will reset to SSH on the new IP. Leave password empty to reuse the previous saved password, or enter a new password / Saved Profile.')
+      : (fa
+        ? 'آی‌پی سرور تغییر کرده است و رمز قبلی این سرور در سیستم ذخیره نشده؛ لطفاً رمز SSH سرور جدید را وارد کنید یا پروفایل SSH انتخاب کنید (بعد از ذخیره، برای ویرایش‌های بعدی حفظ می‌شود).'
+        : 'Server IP changed and no previous SSH password is stored for this legacy server. Enter the new SSH password or pick a Saved Profile (it will be saved for future edits).');
   } else {
     warn.style.display = 'none';
   }

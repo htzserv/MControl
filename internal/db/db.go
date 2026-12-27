@@ -32,6 +32,7 @@ type Server struct {
 	Port          int    `json:"port"`
 	Username      string `json:"username"`
 	Password      string `json:"password,omitempty"`
+	HasPassword   bool   `json:"has_password"`
 	AuthType      string `json:"auth_type"` // "password" or "key"
 	HostKey       string `json:"host_key"`  // SHA256 fingerprint pinned on first connect
 	LastError     string `json:"last_error"`
@@ -740,6 +741,7 @@ func (s *Store) SetServerIPv6(id int64, ipv6 string) error {
 func (s *Store) ListServers() ([]Server, error) {
 	rows, err := s.db.Query(`
 		SELECT id, name, role, host, port, username,
+		       CASE WHEN COALESCE(password_enc,'') != '' THEN 1 ELSE 0 END,
 		       COALESCE(auth_type,'password'), COALESCE(host_key,''), COALESCE(last_error,''),
 		       country, country_code, datacenter,
 		       core_installed, core_version, status, cpu, ram, uptime,
@@ -754,9 +756,10 @@ func (s *Store) ListServers() ([]Server, error) {
 	var list []Server
 	for rows.Next() {
 		var srv Server
-		var inst, useOB int
+		var hasPass, inst, useOB int
 		if err := rows.Scan(
 			&srv.ID, &srv.Name, &srv.Role, &srv.Host, &srv.Port, &srv.Username,
+			&hasPass,
 			&srv.AuthType, &srv.HostKey, &srv.LastError,
 			&srv.Country, &srv.CountryCode, &srv.Datacenter,
 			&inst, &srv.CoreVersion, &srv.Status, &srv.CPU, &srv.RAM, &srv.Uptime,
@@ -765,6 +768,7 @@ func (s *Store) ListServers() ([]Server, error) {
 		); err != nil {
 			return nil, err
 		}
+		srv.HasPassword = hasPass == 1
 		srv.CoreInstalled = inst == 1
 		srv.UseOutbound = useOB == 1
 		list = append(list, srv)
@@ -803,6 +807,7 @@ func (s *Store) GetServerWithSecret(id int64) (*Server, error) {
 		pass, err := s.Decrypt(encPass)
 		if err == nil {
 			srv.Password = pass
+			srv.HasPassword = strings.TrimSpace(pass) != ""
 		}
 	}
 	if strings.HasPrefix(srv.PeerCode, "enc:") {
@@ -1058,7 +1063,8 @@ func (s *Store) SetServerPeerMode(id int64, peerCode string, agentPort int) erro
 			stored = "enc:" + enc
 		}
 	}
-	_, err := s.db.Exec("UPDATE servers SET auth_mode='peer', peer_code=?, agent_port=?, password_enc='', core_installed=1 WHERE id=?", stored, agentPort, id)
+	// Preserve password_enc so editing the server later (e.g. changing IP with empty password) can reuse the previous SSH credential.
+	_, err := s.db.Exec("UPDATE servers SET auth_mode='peer', peer_code=?, agent_port=?, core_installed=1 WHERE id=?", stored, agentPort, id)
 	return err
 }
 

@@ -1982,6 +1982,7 @@ func (h *Handler) handleAddServer(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	srv.ID = id
+	srv.HasPassword = strings.TrimSpace(srv.Password) != ""
 	srv.Password = ""
 	srv.OutboundConfigured = h.serverWantsOutbound(srv, &obCfg)
 	srv.EffectiveOutbound = srv.OutboundConfigured && obActive
@@ -4654,7 +4655,10 @@ func (h *Handler) handlePairPeer(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) handleTestServer(w http.ResponseWriter, r *http.Request) {
-	var req serverReq
+	var req struct {
+		serverReq
+		ServerID int64 `json:"server_id"`
+	}
 	if !readJSON(w, r, &req) {
 		return
 	}
@@ -4664,6 +4668,14 @@ func (h *Handler) handleTestServer(w http.ResponseWriter, r *http.Request) {
 			req.Port = prof.Port
 			req.AuthType = "password"
 			req.Secret = prof.Password
+		}
+	}
+	if req.Secret == "" && req.ServerID > 0 {
+		if oldSrv, err := h.store.GetServerWithSecret(req.ServerID); err == nil && oldSrv != nil && strings.TrimSpace(oldSrv.Password) != "" {
+			req.Secret = oldSrv.Password
+			if req.AuthType == "" {
+				req.AuthType = oldSrv.AuthType
+			}
 		}
 	}
 
