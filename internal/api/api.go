@@ -5830,7 +5830,7 @@ echo "SYNC_OK"`, agentPort, sshclient.ShQuote(masterURL), sshclient.ShQuote(mast
 
 			res := sshclient.PeerExec(s.Host, agentPort, s.PeerCode, script, 15*time.Second, h.serverSocksProxy(&s))
 			mu.Lock()
-			if res.Err == nil && strings.Contains(res.Stdout, "SYNC_OK") {
+			if res.Err == nil && strings.Contains(res.Output, "SYNC_OK") {
 				okCount++
 			} else {
 				failCount++
