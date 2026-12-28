@@ -260,6 +260,10 @@ func (s *Store) KeyPath() string {
 	return s.keyPath
 }
 
+func (s *Store) readRawKeyBytes() ([]byte, error) {
+	return os.ReadFile(s.keyPath)
+}
+
 func (s *Store) migrate() error {
 	schema := `
 	CREATE TABLE IF NOT EXISTS users (
@@ -407,7 +411,7 @@ func (s *Store) migrate() error {
 // Snapshot writes a consistent copy of the live database to dst (dst must not exist).
 func stripDeviceLicenseRows(dbPath string) {
 	if tmpDB, err := sql.Open("sqlite", dbPath); err == nil {
-		_, _ = tmpDB.Exec(`DELETE FROM settings WHERE key IN ('license_cfg_v2_enc','license_lease_v2_env','license_cut_active_tuns','license_cfg_enc','license_lease_env','license_installed_at')`)
+		_, _ = tmpDB.Exec(`DELETE FROM settings WHERE key IN ('license_cfg_v2_enc','license_lease_v2_env','license_cut_active_tuns','license_grace_paused_tuns','license_restore_grace_until','license_cfg_enc','license_lease_env','license_installed_at','post_restore_sync_agents')`)
 		_ = tmpDB.Close()
 	}
 }
@@ -422,12 +426,77 @@ func (s *Store) Snapshot(dst string) error {
 }
 
 // ReplaceFiles swaps in a restored database (and optionally its encryption key) and closes the store.
+// Preserves the current machine's own hardware-bound license rows (for same-server disaster recovery)
+// while stripping any cloned license from the backup (anti-cloning intact), sets a 24h post-restore
+// tunnel-protection grace window, and marks Peer Agents for post-migration Master URL sync.
 // The caller is expected to exit the process afterwards so the service manager restarts it.
 func (s *Store) ReplaceFiles(newDB string, key []byte) error {
+	// Capture WAL-safe pre-restore snapshot of current DB and key BEFORE modifying live files
+	_ = os.Remove(s.dbPath + ".bak")
+	if err := s.Snapshot(s.dbPath + ".bak"); err != nil {
+		if cur, rerr := os.ReadFile(s.dbPath); rerr == nil && len(cur) > 0 {
+			_ = os.WriteFile(s.dbPath+".bak", cur, 0600)
+		}
+	}
+	var prevKeyBytes []byte
+	if curKey, kerr := os.ReadFile(s.keyPath); kerr == nil && len(curKey) > 0 {
+		prevKeyBytes = curKey
+		_ = os.WriteFile(s.keyPath+".bak", curKey, 0600)
+	}
+
+	// Capture THIS server's own local license state (never from the backup) so same-server restore
+	// never wipes a valid local license while cloned backups on another server stay unlicensed.
+	var liveCfgPlain string
+	if liveCfgEnc := strings.TrimSpace(s.getSetting("license_cfg_v2_enc")); liveCfgEnc != "" {
+		if plain, derr := s.Decrypt(liveCfgEnc); derr == nil && strings.TrimSpace(plain) != "" {
+			liveCfgPlain = plain
+		}
+	}
+	liveLeaseEnv := strings.TrimSpace(s.getSetting("license_lease_v2_env"))
+	liveInstalledAt := strings.TrimSpace(s.getSetting("license_installed_at"))
+	liveCutTuns := strings.TrimSpace(s.getSetting("license_cut_active_tuns"))
+	liveGracePaused := strings.TrimSpace(s.getSetting("license_grace_paused_tuns"))
+
 	// Strip any device-bound license token/lease from restored backups so Pro cannot be cloned across machines
 	stripDeviceLicenseRows(newDB)
-	_ = s.db.Close()
-	s.InvalidateSettingsCache()
+
+	// Inject preserved local-host license rows + 24h migration grace + post-restore agent sync flag
+	if tmpDB, oerr := sql.Open("sqlite", newDB); oerr == nil {
+		tmpDB.SetMaxOpenConns(1)
+		_, _ = tmpDB.Exec("PRAGMA busy_timeout=5000;")
+		if liveCfgPlain != "" {
+			var reenc string
+			var eerr error
+			if len(key) >= 32 {
+				reenc, eerr = EncryptWithKey(key, liveCfgPlain)
+			} else {
+				reenc, eerr = s.Encrypt(liveCfgPlain)
+			}
+			if eerr == nil && reenc != "" {
+				_, _ = tmpDB.Exec(`INSERT OR REPLACE INTO settings (key, value) VALUES ('license_cfg_v2_enc', ?)`, reenc)
+			}
+		}
+		if liveLeaseEnv != "" {
+			_, _ = tmpDB.Exec(`INSERT OR REPLACE INTO settings (key, value) VALUES ('license_lease_v2_env', ?)`, liveLeaseEnv)
+		}
+		if liveInstalledAt != "" {
+			_, _ = tmpDB.Exec(`INSERT OR REPLACE INTO settings (key, value) VALUES ('license_installed_at', ?)`, liveInstalledAt)
+		}
+		if liveCutTuns != "" {
+			_, _ = tmpDB.Exec(`INSERT OR REPLACE INTO settings (key, value) VALUES ('license_cut_active_tuns', ?)`, liveCutTuns)
+		}
+		if liveGracePaused != "" {
+			_, _ = tmpDB.Exec(`INSERT OR REPLACE INTO settings (key, value) VALUES ('license_grace_paused_tuns', ?)`, liveGracePaused)
+		}
+		graceUntil := strconv.FormatInt(time.Now().Unix()+24*3600, 10)
+		_, _ = tmpDB.Exec(`INSERT OR REPLACE INTO settings (key, value) VALUES ('license_restore_grace_until', ?)`, graceUntil)
+		_, _ = tmpDB.Exec(`INSERT OR REPLACE INTO settings (key, value) VALUES ('post_restore_sync_agents', '1')`)
+		_, _ = tmpDB.Exec(`PRAGMA wal_checkpoint(TRUNCATE);`)
+		_ = tmpDB.Close()
+		_ = os.Remove(newDB + "-wal")
+		_ = os.Remove(newDB + "-shm")
+	}
+
 	var tmpKey string
 	if len(key) >= 32 {
 		tmpKey = s.keyPath + ".restore.tmp"
@@ -435,20 +504,26 @@ func (s *Store) ReplaceFiles(newDB string, key []byte) error {
 			return err
 		}
 	}
+
+	_ = s.db.Close()
+	s.InvalidateSettingsCache()
+
 	// Remove stale WAL/SHM BEFORE swapping in the restored DB so old journal frames can never replay onto it.
 	_ = os.Remove(s.dbPath + "-wal")
 	_ = os.Remove(s.dbPath + "-shm")
-	if err := os.Rename(newDB, s.dbPath); err != nil {
-		if tmpKey != "" {
-			_ = os.Remove(tmpKey)
-		}
-		return err
-	}
+
 	if tmpKey != "" {
 		if err := os.Rename(tmpKey, s.keyPath); err != nil {
 			_ = os.Remove(tmpKey)
 			return err
 		}
+	}
+	if err := os.Rename(newDB, s.dbPath); err != nil {
+		// Rollback key replacement if DB rename failed so key and DB never split-brain
+		if tmpKey != "" && len(prevKeyBytes) > 0 {
+			_ = os.WriteFile(s.keyPath, prevKeyBytes, 0600)
+		}
+		return err
 	}
 	_ = os.Remove(s.dbPath + "-wal")
 	_ = os.Remove(s.dbPath + "-shm")

@@ -3,10 +3,12 @@ package db
 import (
 	"crypto/aes"
 	"crypto/cipher"
+	"crypto/rand"
 	"crypto/sha256"
 	"database/sql"
 	"encoding/base64"
 	"fmt"
+	"io"
 	"strings"
 )
 
@@ -37,6 +39,28 @@ func decryptWithRawKey32(key32 []byte, encoded string) (string, error) {
 	return string(pt), nil
 }
 
+// EncryptWithKey encrypts plaintext using the exact SHA-256 AES-GCM key derived by Store.Open() from raw .secret.key bytes.
+func EncryptWithKey(key []byte, plaintext string) (string, error) {
+	if len(key) < 32 {
+		return "", fmt.Errorf("invalid encryption key length")
+	}
+	derived := sha256.Sum256(key)
+	block, err := aes.NewCipher(derived[:])
+	if err != nil {
+		return "", err
+	}
+	gcm, err := cipher.NewGCM(block)
+	if err != nil {
+		return "", err
+	}
+	nonce := make([]byte, gcm.NonceSize())
+	if _, err := io.ReadFull(rand.Reader, nonce); err != nil {
+		return "", err
+	}
+	ct := gcm.Seal(nonce, nonce, []byte(plaintext), nil)
+	return base64.StdEncoding.EncodeToString(ct), nil
+}
+
 // decryptWithKey derives the exact SHA-256 AES key used by Store.Open() from raw .secret.key bytes,
 // falling back to raw key[:32] for legacy compatibility.
 func decryptWithKey(key []byte, encoded string) (string, error) {
@@ -48,6 +72,88 @@ func decryptWithKey(key []byte, encoded string) (string, error) {
 		return pt, nil
 	}
 	return decryptWithRawKey32(key[:32], encoded)
+}
+
+// VerifyKeyMatchesDB checks that keyBytes can decrypt existing AES-GCM encrypted credentials and
+// settings stored in dbPath, preventing silent credential wipe when restoring a mismatched DB/key.
+func VerifyKeyMatchesDB(dbPath string, keyBytes []byte) error {
+	conn, err := sql.Open("sqlite", dbPath)
+	if err != nil {
+		return fmt.Errorf("open backup db: %w", err)
+	}
+	defer conn.Close()
+	conn.SetMaxOpenConns(1)
+	_, _ = conn.Exec("PRAGMA busy_timeout=5000;")
+	_, _ = conn.Exec("PRAGMA query_only=ON;")
+
+	var samples []string
+	addSample := func(v string) {
+		v = strings.TrimSpace(v)
+		if v == "" {
+			return
+		}
+		if strings.HasPrefix(v, "enc:") {
+			v = strings.TrimPrefix(v, "enc:")
+		}
+		if v != "" {
+			samples = append(samples, v)
+		}
+	}
+
+	if rows, qerr := conn.Query(`SELECT password_enc, peer_code FROM servers LIMIT 10`); qerr == nil {
+		for rows.Next() {
+			var p, pc string
+			if rows.Scan(&p, &pc) == nil {
+				addSample(p)
+				if strings.HasPrefix(strings.TrimSpace(pc), "enc:") {
+					addSample(pc)
+				}
+			}
+		}
+		rows.Close()
+	}
+	if rows, qerr := conn.Query(`SELECT password_enc FROM ssh_profiles LIMIT 10`); qerr == nil {
+		for rows.Next() {
+			var p string
+			if rows.Scan(&p) == nil {
+				addSample(p)
+			}
+		}
+		rows.Close()
+	}
+	encSettingKeys := `'cloudflare_cfg_enc','datacenter_providers_enc','uptime_notify_cfg_enc','viewer_auth_enc','backup_passphrase_enc','default_ssh_pass_enc','twofa_secret','term_custom_hosts'`
+	if rows, qerr := conn.Query(`SELECT key, value FROM settings WHERE key IN (` + encSettingKeys + `)`); qerr == nil {
+		for rows.Next() {
+			var k, v string
+			if rows.Scan(&k, &v) == nil {
+				v = strings.TrimSpace(v)
+				if v == "" {
+					continue
+				}
+				if k == "twofa_secret" && !strings.HasPrefix(v, "enc:") {
+					continue
+				}
+				if k == "term_custom_hosts" && strings.HasPrefix(v, "[") {
+					continue
+				}
+				addSample(v)
+			}
+		}
+		rows.Close()
+	}
+
+	if len(samples) == 0 {
+		return nil
+	}
+	if len(keyBytes) < 32 {
+		return fmt.Errorf("backup contains encrypted credentials (%d item(s)) but .secret.key is missing or invalid", len(samples))
+	}
+	for _, ct := range samples {
+		if _, derr := decryptWithKey(keyBytes, ct); derr != nil {
+			return fmt.Errorf("encryption key (.secret.key) does not match this backup database (failed to decrypt stored credentials)")
+		}
+	}
+	return nil
 }
 
 // PruneSnapshotForSections opens a temporary snapshot SQLite file and deletes
@@ -82,23 +188,45 @@ func PruneSnapshotForSections(snapPath string, secs map[string]bool) error {
 		_, _ = tmp.Exec(`DELETE FROM monitor_incidents`)
 	}
 	if !secs["settings"] {
+		var keepConds []string
 		var keepKeys []string
 		if secs["servers"] {
-			keepKeys = append(keepKeys, "'ui_server_groups_json'", "'term_custom_hosts'", "'agent_cert_pins_json'")
+			keepKeys = append(keepKeys,
+				"'ui_server_groups_json'",
+				"'term_custom_hosts'",
+				"'term_host_keys_json'",
+				"'agent_cert_pins_json'",
+				"'server_tags_json'",
+				"'server_quotas_json'",
+				"'ui_order_servers'",
+			)
+			keepConds = append(keepConds, "key LIKE 'sb_push_%'", "key LIKE 'svc_watch_%'")
 		}
 		if secs["tunnels"] {
-			keepKeys = append(keepKeys, "'smart_autofailover_json'", "'tunnel_healer_cfg'", "'tunnel_healer_log'")
+			keepKeys = append(keepKeys,
+				"'smart_autofailover_json'",
+				"'tunnel_healer_cfg'",
+				"'tunnel_healer_log'",
+				"'ui_order_tunnels'",
+			)
 		}
 		if secs["monitors"] {
-			keepKeys = append(keepKeys, "'uptime_notify_cfg_enc'", "'uptime_notify_cfg'")
+			keepKeys = append(keepKeys,
+				"'uptime_notify_cfg_enc'",
+				"'uptime_notify_cfg'",
+				"'ui_public_theme_json'",
+			)
 		}
 		if len(keepKeys) > 0 {
-			_, _ = tmp.Exec(`DELETE FROM settings WHERE key NOT IN (` + strings.Join(keepKeys, ",") + `)`)
+			keepConds = append(keepConds, "key IN ("+strings.Join(keepKeys, ",")+")")
+		}
+		if len(keepConds) > 0 {
+			_, _ = tmp.Exec(`DELETE FROM settings WHERE NOT (` + strings.Join(keepConds, " OR ") + `)`)
 		} else {
 			_, _ = tmp.Exec(`DELETE FROM settings`)
 		}
 	} else {
-		_, _ = tmp.Exec(`DELETE FROM settings WHERE key IN ('setup_done','license_cfg_v2_enc','license_lease_v2_env','license_cut_active_tuns','license_cfg_enc','license_lease_env','license_installed_at')`)
+		_, _ = tmp.Exec(`DELETE FROM settings WHERE key IN ('setup_done','license_cfg_v2_enc','license_lease_v2_env','license_cut_active_tuns','license_grace_paused_tuns','license_restore_grace_until','license_cfg_enc','license_lease_env','license_installed_at','post_restore_sync_agents')`)
 	}
 	_, _ = tmp.Exec(`VACUUM`)
 	return nil
@@ -108,6 +236,17 @@ func PruneSnapshotForSections(snapPath string, secs map[string]bool) error {
 // from a backup SQLite snapshot into the live database, re-encrypting any AES-GCM fields
 // when srcKey differs from the current master key.
 func (s *Store) SelectiveRestore(srcDBPath string, srcKey []byte, secs map[string]bool) ([]string, error) {
+	// Verify decryption key compatibility BEFORE touching live tables so encrypted credentials are never corrupted!
+	effectiveKey := srcKey
+	if len(effectiveKey) < 32 {
+		if liveKey, err := s.readRawKeyBytes(); err == nil {
+			effectiveKey = liveKey
+		}
+	}
+	if err := VerifyKeyMatchesDB(srcDBPath, effectiveKey); err != nil {
+		return nil, err
+	}
+
 	src, err := sql.Open("sqlite", srcDBPath)
 	if err != nil {
 		return nil, fmt.Errorf("open backup db: %w", err)
@@ -244,6 +383,22 @@ func (s *Store) SelectiveRestore(srcDBPath string, srcKey []byte, secs map[strin
 		}
 	}
 
+	copySettingPrefix := func(tx *sql.Tx, prefix string) {
+		rows, err := src.Query(`SELECT key, value FROM settings WHERE key LIKE ?`, prefix+"%")
+		if err != nil {
+			return
+		}
+		defer rows.Close()
+		_, _ = tx.Exec(`DELETE FROM settings WHERE key LIKE ?`, prefix+"%")
+		for rows.Next() {
+			var k, v string
+			if rows.Scan(&k, &v) == nil && k != "" {
+				v = reencryptVal(v)
+				_, _ = tx.Exec(`INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)`, k, v)
+			}
+		}
+	}
+
 	tx, err := s.db.Begin()
 	if err != nil {
 		return nil, err
@@ -261,7 +416,13 @@ func (s *Store) SelectiveRestore(srcDBPath string, srcKey []byte, secs map[strin
 		}
 		copySettingKey(tx, "ui_server_groups_json")
 		copySettingKey(tx, "term_custom_hosts")
+		copySettingKey(tx, "term_host_keys_json")
 		copySettingKey(tx, "agent_cert_pins_json")
+		copySettingKey(tx, "server_tags_json")
+		copySettingKey(tx, "server_quotas_json")
+		copySettingKey(tx, "ui_order_servers")
+		copySettingPrefix(tx, "sb_push_")
+		copySettingPrefix(tx, "svc_watch_")
 		restored = append(restored, "servers")
 	}
 
@@ -269,7 +430,9 @@ func (s *Store) SelectiveRestore(srcDBPath string, srcKey []byte, secs map[strin
 		if err := copyTable(tx, "tunnels", false); err != nil {
 			return nil, fmt.Errorf("restore tunnels: %w", err)
 		}
-		_ = copyTable(tx, "tunnel_traffic", false)
+		if err := copyTable(tx, "tunnel_traffic", false); err != nil {
+			return nil, fmt.Errorf("restore tunnel_traffic: %w", err)
+		}
 		if err := copyTable(tx, "port_profiles", false); err != nil {
 			return nil, fmt.Errorf("restore port_profiles: %w", err)
 		}
@@ -277,6 +440,7 @@ func (s *Store) SelectiveRestore(srcDBPath string, srcKey []byte, secs map[strin
 		copySettingKey(tx, "smart_autofailover_json")
 		copySettingKey(tx, "tunnel_healer_cfg")
 		copySettingKey(tx, "tunnel_healer_log")
+		copySettingKey(tx, "ui_order_tunnels")
 		restored = append(restored, "tunnels")
 	}
 
@@ -288,6 +452,7 @@ func (s *Store) SelectiveRestore(srcDBPath string, srcKey []byte, secs map[strin
 		_ = copyTable(tx, "monitor_incidents", false)
 		copySettingKey(tx, "uptime_notify_cfg_enc")
 		copySettingKey(tx, "uptime_notify_cfg")
+		copySettingKey(tx, "ui_public_theme_json")
 		restored = append(restored, "monitors")
 	}
 
@@ -299,13 +464,16 @@ func (s *Store) SelectiveRestore(srcDBPath string, srcKey []byte, secs map[strin
 				return nil, fmt.Errorf("read backup settings: %w", err)
 			}
 			skipKeys := map[string]bool{
-				"setup_done":              true,
-				"license_cfg_v2_enc":      true,
-				"license_lease_v2_env":    true,
-				"license_cut_active_tuns": true,
-				"license_cfg_enc":         true,
-				"license_lease_env":       true,
-				"license_installed_at":    true,
+				"setup_done":                  true,
+				"license_cfg_v2_enc":          true,
+				"license_lease_v2_env":        true,
+				"license_cut_active_tuns":     true,
+				"license_grace_paused_tuns":   true,
+				"license_restore_grace_until": true,
+				"license_cfg_enc":             true,
+				"license_lease_env":           true,
+				"license_installed_at":        true,
+				"post_restore_sync_agents":    true,
 			}
 			for rows.Next() {
 				var k, v string
@@ -337,20 +505,20 @@ func (s *Store) SelectiveRestore(srcDBPath string, srcKey []byte, secs map[strin
 
 // BackupDBSummary contains verified integrity & inventory metadata extracted directly from a SQLite backup.
 type BackupDBSummary struct {
-	IntegrityOK   bool   `json:"integrity_ok"`
-	Servers       int    `json:"servers"`
-	Tunnels       int    `json:"tunnels"`
-	Monitors      int    `json:"monitors"`
-	SSHProfiles   int    `json:"ssh_profiles"`
-	PortProfiles  int    `json:"port_profiles"`
-	Users         int    `json:"users"`
-	PanelName     string `json:"panel_name,omitempty"`
-	PanelPort     string `json:"panel_port,omitempty"`
-	WebPath       string `json:"web_path,omitempty"`
-	ListenDomain  string `json:"listen_domain,omitempty"`
-	StrictDomain  bool   `json:"strict_domain,omitempty"`
-	HasOutbound   bool   `json:"has_outbound,omitempty"`
-	HasTelegram   bool   `json:"has_telegram,omitempty"`
+	IntegrityOK  bool   `json:"integrity_ok"`
+	Servers      int    `json:"servers"`
+	Tunnels      int    `json:"tunnels"`
+	Monitors     int    `json:"monitors"`
+	SSHProfiles  int    `json:"ssh_profiles"`
+	PortProfiles int    `json:"port_profiles"`
+	Users        int    `json:"users"`
+	PanelName    string `json:"panel_name,omitempty"`
+	PanelPort    string `json:"panel_port,omitempty"`
+	WebPath      string `json:"web_path,omitempty"`
+	ListenDomain string `json:"listen_domain,omitempty"`
+	StrictDomain bool   `json:"strict_domain,omitempty"`
+	HasOutbound  bool   `json:"has_outbound,omitempty"`
+	HasTelegram  bool   `json:"has_telegram,omitempty"`
 }
 
 // SnapshotFile creates a clean, WAL-free SQLite snapshot of any SQLite database file using VACUUM INTO.
@@ -361,7 +529,7 @@ func SnapshotFile(srcDBPath, dstDBPath string) error {
 	}
 	defer src.Close()
 	src.SetMaxOpenConns(1)
-	_, _ = src.Exec("PRAGMA busy_timeout=5000;")
+	_, _ = src.Exec("PRAGMA busy_timeout=10000;")
 	q := "VACUUM INTO '" + strings.ReplaceAll(dstDBPath, "'", "''") + "'"
 	_, err = src.Exec(q)
 	return err

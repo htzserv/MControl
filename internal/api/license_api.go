@@ -190,6 +190,11 @@ func (h *Handler) reconcileLicenseTunnels() {
 
 	// Case 1: Active paid tier / trial / 1h grace -> auto-resume any previously paused excess tunnels
 	if st.Tier == "pro" || st.Tier == "admin" || st.Tier == "owner" || st.Tier == "trial" || st.Tier == "grace" {
+		if st.Tier == "pro" || st.Tier == "admin" || st.Tier == "owner" {
+			if strings.TrimSpace(h.store.GetSetting("license_restore_grace_until")) != "" {
+				_ = h.store.SetSetting("license_restore_grace_until", "")
+			}
+		}
 		pausedIDs := h.pausedExcessTunnelIDs()
 		if len(pausedIDs) == 0 {
 			return
@@ -255,6 +260,13 @@ func (h *Handler) reconcileLicenseTunnels() {
 
 	// Case 2: Free tier (after 1-hour grace ended) with Enforced policy and MaxTunnels > 0 -> auto-pause excess active tunnels
 	if st.Tier == "free" && st.Enforced && st.MaxTunnels > 0 {
+		// Protect already-running production tunnels during the 24h post-restore migration window
+		// so migrating to a new server never kills live traffic before the admin activates their license.
+		if rawG := strings.TrimSpace(h.store.GetSetting("license_restore_grace_until")); rawG != "" {
+			if gUntil, gerr := strconv.ParseInt(rawG, 10, 64); gerr == nil && time.Now().Unix() < gUntil {
+				return
+			}
+		}
 		var activeTuns []db.Tunnel
 		for _, t := range tuns {
 			if t.Status == "active" {

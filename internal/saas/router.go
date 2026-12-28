@@ -50,6 +50,7 @@ func isHostOnlyEndpoint(method, path string) bool {
 		strings.HasPrefix(path, "/api/cloudflare/cert/") ||
 		strings.HasPrefix(path, "/api/license/") ||
 		path == "/api/agents/canary-rollout" ||
+		path == "/api/agents/sync-master-url" ||
 		path == "/api/setup/complete" ||
 		path == "/api/setup/restore" ||
 		path == "/api/setup/inspect-backup" {

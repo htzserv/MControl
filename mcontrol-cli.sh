@@ -224,7 +224,7 @@ PY
     fi
 
     echo -e "  ${R}✖ Your installed mcontrol binary is outdated and does not support built-in reset yet.${NC}"
-    echo -e "  ${Y}  Run option [13] Update MControl first, then retry option [11] (zero prerequisites required).${NC}"
+    echo -e "  ${Y}  Run option [14] Update MControl first, then retry option [12] (zero prerequisites required).${NC}"
     return 1
 }
 
@@ -568,14 +568,15 @@ while true; do
 
     mc_group "MAINTENANCE"
     mc_row "10" "Backup All Databases" "$B" " ${DIM}(/var/lib/mcontrol)${NC}"
-    mc_row "11" "Reset Panel Username / Password" "$Y" " ${DIM}(SQLite Auth)${NC}"
-    mc_row "12" "Reset Panel Settings (Domain / Path / 2FA)" "$Y" " ${DIM}(SQLite + TLS)${NC}"
-    mc_row "13" "Update MControl (Stable / Beta)" "$G" " ${DIM}(Iran / GitHub)${NC}"
-    mc_row "14" "Uninstall MControl" "$R"
+    mc_row "11" "Restore Full Backup" "$G" " ${DIM}(.zip / .mcbak)${NC}"
+    mc_row "12" "Reset Panel Username / Password" "$Y" " ${DIM}(SQLite Auth)${NC}"
+    mc_row "13" "Reset Panel Settings (Domain / Path / 2FA)" "$Y" " ${DIM}(SQLite + TLS)${NC}"
+    mc_row "14" "Update MControl (Stable / Beta)" "$G" " ${DIM}(Iran / GitHub)${NC}"
+    mc_row "15" "Uninstall MControl" "$R"
 
     mc_footer "Exit"
 
-    printf "  ${C}Select [1-14, 0] ❯❯ ${NC}"
+    printf "  ${C}Select [1-15, 0] ❯❯ ${NC}"
     read -r opt || exit 0
     case "$opt" in
         1) systemctl restart "$SVC" && echo -e "\n  ${G}✓ Service restarted.${NC}" || echo -e "\n  ${R}✖ Restart failed.${NC}"; mc_pause ;;
@@ -647,15 +648,50 @@ PY
             fi
             mc_pause ;;
         11)
-            reset_panel_credentials
+            echo ""
+            printf "  ${C}Path to full backup (.zip or .mcbak): ${NC}"
+            read -r bak_file
+            bak_file="${bak_file#\"}"; bak_file="${bak_file%\"}"
+            bak_file="${bak_file#\'}"; bak_file="${bak_file%\'}"
+            if [[ -z "$bak_file" || ! -f "$bak_file" ]]; then
+                echo -e "\n  ${R}✖ Backup file not found: ${bak_file}${NC}"
+                mc_pause
+                continue
+            fi
+            bak_pass=""
+            if [[ "${bak_file,,}" == *.mcbak ]]; then
+                printf "  ${C}Backup passphrase (leave empty to try stored passphrase): ${NC}"
+                read -rs bak_pass
+                echo ""
+            fi
+            printf "  ${Y}⚠ Stop ${SVC}, restore 1:1 full backup into ${DATA_DIR}, and restart? [y/N]: ${NC}"
+            read -r yn_rst
+            if [[ "$yn_rst" =~ ^[Yy]$ ]]; then
+                systemctl stop "$SVC" 2>/dev/null || true
+                if [[ -x "$BIN" ]]; then
+                    if out_msg=$(MC_BACKUP_PASS="$bak_pass" "$BIN" -data "$DATA_DIR" -cli-restore "$bak_file" 2>&1); then
+                        echo -e "\n  ${G}✓ ${out_msg}${NC}"
+                    else
+                        echo -e "\n  ${R}✖ Restore failed: ${out_msg}${NC}"
+                    fi
+                else
+                    echo -e "\n  ${R}✖ Binary not found at ${BIN}.${NC}"
+                fi
+                systemctl start "$SVC" 2>/dev/null || true
+            else
+                echo -e "\n  ${Y}● Restore cancelled.${NC}"
+            fi
             mc_pause ;;
         12)
-            reset_panel_settings
+            reset_panel_credentials
             mc_pause ;;
         13)
-            update_mcontrol
+            reset_panel_settings
             mc_pause ;;
         14)
+            update_mcontrol
+            mc_pause ;;
+        15)
             mc_cli_uninstall
             mc_pause ;;
         0|q|Q) echo ""; exit 0 ;;

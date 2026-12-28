@@ -129,7 +129,9 @@ func (m *Manager) Close() error {
 		delete(m.instances, id)
 	}
 	if m.masterDB != nil {
-		return m.masterDB.Close()
+		err := m.masterDB.Close()
+		m.masterDB = nil
+		return err
 	}
 	return nil
 }

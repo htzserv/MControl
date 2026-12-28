@@ -209,6 +209,8 @@ func main() {
 	cliResetCreds := flag.Bool("cli-reset-creds", false, "Reset panel credentials using built-in bcrypt (reads password from MC_NEW_PASS or stdin) and exit")
 	cliUser := flag.String("cli-user", "", "Optional new username for -cli-reset-creds")
 	cliBackup := flag.String("cli-backup", "", "Write a WAL-safe panel-restorable full backup archive to the given path and exit")
+	cliRestore := flag.String("cli-restore", "", "Restore a full backup archive (.zip or .mcbak) into the data directory and exit")
+	cliPass := flag.String("cli-pass", "", "Optional passphrase for encrypted .mcbak backups in -cli-restore (or use MC_BACKUP_PASS)")
 	flag.Parse()
 	updater.SetDataDir(*dataDir)
 	if os.Getenv("GOGC") == "" {
@@ -273,6 +275,18 @@ func main() {
 		fmt.Println(saved)
 		return
 	}
+	if *cliRestore != "" {
+		pass := *cliPass
+		if pass == "" {
+			pass = os.Getenv("MC_BACKUP_PASS")
+		}
+		msg, rerr := api.New(store, *defaultPort).ApplyCLIRestore(*cliRestore, pass)
+		if rerr != nil {
+			log.Fatalf("failed to restore backup: %v", rerr)
+		}
+		fmt.Println(msg)
+		return
+	}
 
 	// Sync CLI channel/beta markers (.channel / .beta_build) into SQLite on startup
 	// so beta installs done via install.sh or mcontrol CLI are reflected accurately in the UI.
@@ -312,6 +326,7 @@ func main() {
 	apiHandler.StartMonitorDaemon()
 	apiHandler.StartProMetricsDaemon()
 	apiHandler.StartLicenseDaemon()
+	apiHandler.StartPostRestoreAgentSync()
 
 	subFS, err := fs.Sub(webFS, "web")
 	if err != nil {
@@ -399,6 +414,9 @@ func main() {
 		log.Fatalf("failed to initialize multi-tenant SaaS engine: %v", err)
 	}
 	defer saasMgr.Close()
+	apiHandler.SetBeforeRestoreFunc(func() {
+		_ = saasMgr.Close()
+	})
 
 	wrappedMux := saasMgr.Wrap(innerMux)
 	var rootHandler http.Handler = wrappedMux

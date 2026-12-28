@@ -39,6 +39,29 @@ func (h *Handler) SetShutdownFunc(fn func()) {
 	h.shutdownMu.Unlock()
 }
 
+// SetBeforeRestoreFunc registers a callback (e.g. closing SaaS tenant DBs & daemons)
+// invoked right before live database/tenant files are swapped on disk during restore.
+func (h *Handler) SetBeforeRestoreFunc(fn func()) {
+	if h == nil {
+		return
+	}
+	h.beforeRestoreMu.Lock()
+	h.beforeRestoreFn = fn
+	h.beforeRestoreMu.Unlock()
+}
+
+func (h *Handler) callBeforeRestore() {
+	if h == nil {
+		return
+	}
+	h.beforeRestoreMu.Lock()
+	fn := h.beforeRestoreFn
+	h.beforeRestoreMu.Unlock()
+	if fn != nil {
+		fn()
+	}
+}
+
 // requestShutdown triggers the registered graceful shutdown callback (falling back to os.Exit(0)).
 func (h *Handler) requestShutdown() {
 	h.shutdownMu.Lock()

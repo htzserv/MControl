@@ -44976,6 +44976,8 @@ async function m4OnRestoreFilePicked(inp) {
     if (r.storage_box_files) parts.push(`${r.storage_box_files} Box`);
     if (window.MC_SHOW_MULTI_TENANT_UI && r.tenants_count) parts.push(`${r.tenants_count} ${fa ? 'کاربر SaaS' : 'Tenants'}`);
     if (sm.panel_port) parts.push(`:${sm.panel_port}${sm.web_path ? '/' + sm.web_path : ''}`);
+    if (r.omitted_storage_box || r.omitted_tenants) parts.push(fa ? 'بکاپ فشرده (Storage Box/SaaS حفظ می‌شود)' : 'Compact (Storage Box/SaaS preserved)');
+    if (r.key_matches_db === false) parts.push(fa ? '⚠ کلید رمزنگاری مطابقت ندارد!' : '⚠ Key mismatch!');
     $('m4-rs-fmeta').textContent = (r.full ? (fa ? 'کلون کامل سرور' : 'Full Server Clone') : (fa ? 'بکاپ انتخابی' : 'Partial Backup'))
       + (r.version ? (' • v' + r.version) : '')
       + (parts.length ? (' • ' + parts.join(' · ')) : (' • ' + (r.sections || []).join(', ')));
