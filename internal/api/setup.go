@@ -1,6 +1,7 @@
 package api
 
 import (
+	"context"
 	"crypto/rand"
 	"encoding/base64"
 	"encoding/binary"
@@ -11,7 +12,9 @@ import (
 	"log"
 	"net/http"
 	"os"
+	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strconv"
 	"strings"
 	"sync"
@@ -1263,6 +1266,7 @@ echo "=== Install Summary (source=$USED_SRC): OK=$OK_CNT [$OK_LIST] | Failed=$FA
 
 	var cmd string
 	canAutoMasterFallback := false
+	wantMPulseVer := ""
 	switch req.Action {
 	case "kernel":
 		cmd = kernelModulesCmd
@@ -1366,6 +1370,9 @@ fi`
 			fallbackCmd = fmt.Sprintf(` || (WT_T=$(mktemp); trap 'rm -f "$WT_T"' EXIT; WT_FB_OK=0; for _fu in %s; do if mc_fetch_file "$_fu" "$WT_T" 8 25 0 && mc_elf_arch_ok "$WT_T"; then install -m 755 "$WT_T" /usr/local/bin/wattun.mcnew && mv -f /usr/local/bin/wattun.mcnew /usr/local/bin/wattun && WT_FB_OK=1 && break; fi; done; [ "$WT_FB_OK" = "1" ])`, strings.Join(qList, " "))
 		}
 		if req.Source == "master" {
+			if eng == "mpulse" {
+				_, _ = h.ensureMPulseCachedOnMaster(srvArch)
+			}
 			relArch := "engines/" + eng + "-" + srvArch
 			relLegacy := "engines/" + eng
 			chosenRel := ""
@@ -1396,6 +1403,8 @@ fi`
 			if irBase != "" {
 				mpBase = irBase + "/mpulse"
 			}
+			liveMPVer, mpPreferMirror := h.probeMPulseSources(irBase)
+			wantMPulseVer = liveMPVer
 			ts := strconv.FormatInt(time.Now().Unix(), 10)
 			mpLiveURL := mpBase + "/mpulse-linux-" + srvArch + "?t=" + ts
 			mpDefURL := defaultMPulseMirrorBase + "/mpulse-linux-" + srvArch + "?t=" + ts
@@ -1403,7 +1412,7 @@ fi`
 			canAutoMasterFallback = true
 
 			var mpURLs, bundleURLs []string
-			if req.Source == "mirror" {
+			if req.Source == "mirror" || mpPreferMirror {
 				mpURLs = dedupeNonEmpty(mpLiveURL, mpDefURL, mpGHURL)
 				bundleURLs = dedupeNonEmpty(bundleIR, bundleGH)
 			} else {
@@ -1419,25 +1428,45 @@ fi`
 				qBundles = append(qBundles, sshclient.ShQuote(u))
 			}
 			cmd = mcArchSelfHealSh + mcFetchFileSh + fmt.Sprintf(`TMPD=$(mktemp -d); trap 'rm -rf "$TMPD"' EXIT
+WANT_VER=%s
+mc_ver_ge() {
+  [ -z "$2" ] && return 0
+  [ -z "$1" ] && return 1
+  awk -v a="$1" -v b="$2" 'BEGIN{gsub(/^[vV]/,"",a); gsub(/^[vV]/,"",b); split(a,pa,"."); split(b,pb,"."); for(i=1;i<=4;i++){va=int(pa[i]); vb=int(pb[i]); if(va>vb) exit 0; if(va<vb) exit 1} exit 0}'
+}
 MP_OK=0
 for _u in %s; do
   if mc_fetch_file "$_u" "$TMPD/mpulse" 8 25 0 && mc_elf_arch_ok "$TMPD/mpulse"; then
-    install -m 755 "$TMPD/mpulse" /usr/local/bin/mpulse.mcnew && mv -f /usr/local/bin/mpulse.mcnew /usr/local/bin/mpulse && MP_OK=1 && break
+    chmod +x "$TMPD/mpulse" 2>/dev/null || true
+    _gv=$(timeout 2 "$TMPD/mpulse" --version 2>&1 | head -n 1 | grep -oE 'v?[0-9]+\.[0-9]+(\.[0-9]+)?' | head -n 1 || true)
+    if mc_ver_ge "$_gv" "$WANT_VER"; then
+      install -m 755 "$TMPD/mpulse" /usr/local/bin/mpulse.mcnew && mv -f /usr/local/bin/mpulse.mcnew /usr/local/bin/mpulse && MP_OK=1 && break
+    else
+      cp -f "$TMPD/mpulse" "$TMPD/mpulse.stale" 2>/dev/null || true
+    fi
   fi
 done
 if [ "$MP_OK" != "1" ]; then
   for _bu in %s; do
     if mc_fetch_file "$_bu" "$TMPD/b.tar.gz" 8 60 0 && tar -xzf "$TMPD/b.tar.gz" -C "$TMPD" 2>/dev/null && [ -s "$TMPD/bin/mpulse" ] && mc_elf_arch_ok "$TMPD/bin/mpulse"; then
-      install -m 755 "$TMPD/bin/mpulse" /usr/local/bin/mpulse.mcnew && mv -f /usr/local/bin/mpulse.mcnew /usr/local/bin/mpulse && MP_OK=1 && break
+      chmod +x "$TMPD/bin/mpulse" 2>/dev/null || true
+      _gv=$(timeout 2 "$TMPD/bin/mpulse" --version 2>&1 | head -n 1 | grep -oE 'v?[0-9]+\.[0-9]+(\.[0-9]+)?' | head -n 1 || true)
+      if mc_ver_ge "$_gv" "$WANT_VER"; then
+        install -m 755 "$TMPD/bin/mpulse" /usr/local/bin/mpulse.mcnew && mv -f /usr/local/bin/mpulse.mcnew /usr/local/bin/mpulse && MP_OK=1 && break
+      fi
     fi
   done
 fi
 if [ "$MP_OK" != "1" ]; then
+  if [ -n "$WANT_VER" ] && [ -s "$TMPD/mpulse.stale" ]; then
+    echo "Remote mirrors only served stale MPulse (< v${WANT_VER}); requesting Master Direct Push..." >&2
+    exit 1
+  fi
   echo "MPulse download failed on arch=$(uname -m): ${MC_LAST_DL_ERR:-tried GitHub + Iran Mirror + Bundle}" >&2
   exit 1
 fi
 /usr/local/bin/mpulse --version 2>&1 || true
-echo "mpulse updated cleanly (%s)."`, strings.Join(qMP, " "), strings.Join(qBundles, " "), srvArch)
+echo "mpulse updated cleanly (%s)."`, sshclient.ShQuote(liveMPVer), strings.Join(qMP, " "), strings.Join(qBundles, " "), srvArch)
 		} else {
 			var bundleURLs []string
 			if req.Source == "mirror" {
@@ -1703,7 +1732,14 @@ echo " Peer Agent uninstall queued (server switched to SSH mode)."
 
 	log.Printf("setup action=%s engine=%s source=%s on server %d by %s", req.Action, req.Engine, req.Source, id, r.Header.Get("X-MC-User"))
 	res := h.runOnServer(srv, cmd, 120*time.Second)
-	if res.Err != nil && canAutoMasterFallback && req.Source != "master" {
+	mpStaleOnRemote := false
+	if res.Err == nil && wantMPulseVer != "" && req.Action == "engine" && strings.EqualFold(strings.TrimSpace(req.Engine), "mpulse") {
+		if gotV := extractMPulseSemver(res.Output); gotV != "" && version.Compare(gotV, wantMPulseVer) < 0 {
+			mpStaleOnRemote = true
+			log.Printf("setup mpulse on server %d installed stale v%s (< live v%s) — triggering Master Direct Push", id, gotV, wantMPulseVer)
+		}
+	}
+	if (res.Err != nil || mpStaleOnRemote) && canAutoMasterFallback && req.Source != "master" {
 		log.Printf("setup primary source=%s failed on server %d (%v) — falling back immediately to Master Cache / Direct Push", req.Source, id, res.Err)
 		if req.Action == "engine" && strings.EqualFold(strings.TrimSpace(req.Engine), "mpulse") {
 			if localMP, merr := h.ensureMPulseCachedOnMaster(srvArch); merr == nil {
@@ -1872,10 +1908,57 @@ const defaultManifestGH = "https://github.com/htzserv/MControl/releases/download
 const defaultMPulseVerGH = "https://github.com/htzserv/MControl/releases/download/bundle-latest/mpulse-version.txt"
 const defaultMPulseMirrorBase = "https://c107328.parspack.net/c107328/MControl/mpulse"
 
-// fetchLiveMPulseVersion reads the live MPulse version from BOTH GitHub bundle-latest
-// (via Outbound proxy if enabled) and ParsPack S3 mirror (always direct) in parallel,
-// returning the highest valid semver without blocking Foreign Masters on slow mirrors.
-func (h *Handler) fetchLiveMPulseVersion(irBase string) string {
+// extractMPulseSemver extracts the first valid numeric semver (e.g. "2.0.0") from command output.
+func extractMPulseSemver(s string) string {
+	for _, ln := range strings.Split(s, "\n") {
+		for _, tok := range strings.Fields(ln) {
+			c := strings.Trim(tok, "(),[]\"'")
+			c = strings.TrimPrefix(strings.TrimPrefix(c, "v"), "V")
+			if len(c) < 3 || len(c) > 24 || c[0] < '0' || c[0] > '9' || !strings.Contains(c, ".") {
+				continue
+			}
+			ok := true
+			dots := 0
+			for i := 0; i < len(c); i++ {
+				ch := c[i]
+				if ch == '.' {
+					dots++
+				} else if ch < '0' || ch > '9' {
+					if ch == '-' || ch == '+' {
+						c = c[:i]
+						break
+					}
+					ok = false
+					break
+				}
+			}
+			if ok && dots >= 1 && len(c) >= 3 && c[len(c)-1] != '.' {
+				return c
+			}
+		}
+	}
+	return ""
+}
+
+// probeLocalMPulseVer executes a cached MPulse binary on Master (only when arch matches runtime.GOARCH)
+// to verify its real compiled version.
+func probeLocalMPulseVer(path, arch string) string {
+	if normalizeLinuxArch(arch) != normalizeLinuxArch(runtime.GOARCH) {
+		return ""
+	}
+	_ = os.Chmod(path, 0755)
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	defer cancel()
+	out, err := exec.CommandContext(ctx, path, "--version").CombinedOutput()
+	if err != nil && len(out) == 0 {
+		return ""
+	}
+	return extractMPulseSemver(string(out))
+}
+
+// probeMPulseSources queries GitHub bundle-latest and ParsPack/Iran mirror in parallel,
+// returning the highest valid semver AND whether the Iran/ParsPack mirror is strictly newer than GitHub.
+func (h *Handler) probeMPulseSources(irBase string) (bestVer string, preferMirror bool) {
 	irVerURL := ""
 	if b := strings.TrimRight(strings.TrimSpace(irBase), "/"); b != "" {
 		irVerURL = b + "/mpulse/VERSION"
@@ -1883,14 +1966,16 @@ func (h *Handler) fetchLiveMPulseVersion(irBase string) string {
 	urls := dedupeNonEmpty(defaultMPulseVerGH, irVerURL, defaultMPulseMirrorBase+"/VERSION")
 	ts := strconv.FormatInt(time.Now().Unix(), 10)
 	var mu sync.Mutex
-	best := ""
+	ghVer := ""
+	ppVer := ""
 	var wg sync.WaitGroup
 	for _, u := range urls {
 		wg.Add(1)
 		go func(rawURL string) {
 			defer wg.Done()
 			reqURL := rawURL
-			if isMirrorURL(rawURL, irBase) {
+			isMir := isMirrorURL(rawURL, irBase)
+			if isMir {
 				reqURL = rawURL + "?t=" + ts
 			}
 			req, err := http.NewRequest("GET", reqURL, nil)
@@ -1907,12 +1992,17 @@ func (h *Handler) fetchLiveMPulseVersion(irBase string) string {
 			b, rerr := io.ReadAll(io.LimitReader(resp.Body, 128))
 			resp.Body.Close()
 			if resp.StatusCode == http.StatusOK && rerr == nil {
-				v := strings.TrimSpace(string(b))
-				v = strings.TrimPrefix(strings.ToLower(v), "v")
-				if len(v) >= 3 && len(v) <= 24 && v[0] >= '0' && v[0] <= '9' && strings.Contains(v, ".") {
+				v := extractMPulseSemver(string(b))
+				if v != "" {
 					mu.Lock()
-					if best == "" || version.Compare(v, best) > 0 {
-						best = v
+					if isMir {
+						if ppVer == "" || version.Compare(v, ppVer) > 0 {
+							ppVer = v
+						}
+					} else {
+						if ghVer == "" || version.Compare(v, ghVer) > 0 {
+							ghVer = v
+						}
 					}
 					mu.Unlock()
 				}
@@ -1920,7 +2010,19 @@ func (h *Handler) fetchLiveMPulseVersion(irBase string) string {
 		}(u)
 	}
 	wg.Wait()
-	return best
+	bestVer = ghVer
+	if ppVer != "" && (ghVer == "" || version.Compare(ppVer, ghVer) > 0) {
+		bestVer = ppVer
+		preferMirror = true
+	}
+	return bestVer, preferMirror
+}
+
+// fetchLiveMPulseVersion reads the live MPulse version from BOTH GitHub bundle-latest
+// (via Outbound proxy if enabled) and ParsPack S3 mirror (always direct) in parallel.
+func (h *Handler) fetchLiveMPulseVersion(irBase string) string {
+	v, _ := h.probeMPulseSources(irBase)
+	return v
 }
 
 // handleBundleManifest returns the auto-synced upstream versions (Backhaul, Xray, Rathole, Paqet, Realm, jq)
@@ -2985,7 +3087,10 @@ hash -r 2>/dev/null || true`, stageDir)
 		}
 
 		fallbackSingle := ""
+		liveMPVerForStep := ""
 		if sp.Bin == "mpulse" {
+			var mpPreferMirror bool
+			liveMPVerForStep, mpPreferMirror = h.probeMPulseSources(irBase)
 			ghStandalone := "https://github.com/htzserv/MControl/releases/download/bundle-latest/mpulse-linux-" + srvArch
 			mpBase := defaultMPulseMirrorBase
 			if irBase != "" {
@@ -3013,9 +3118,8 @@ if [ ! -s "$SRC" ] || ! mc_elf_arch_ok "$SRC"; then
 fi`, sshclient.ShQuote(masterSingleURL))
 			}
 
-			if src == "github" {
-				// Foreign server: refresh from direct-synced GitHub standalone FIRST (fast, never blocks on ParsPack).
-				// Only fall back to Master Cache / ParsPack if both GitHub standalone and bundle binary are missing/invalid.
+			if src == "github" && !mpPreferMirror {
+				// Foreign server when GitHub bundle-latest is up to date: fetch from GitHub standalone FIRST.
 				fallbackSingle = fmt.Sprintf(`
 MP_LIVE_TMP="${SRC}.live"
 if mc_fetch_file %s "$MP_LIVE_TMP" 8 25 0 && mc_elf_arch_ok "$MP_LIVE_TMP"; then
@@ -3032,7 +3136,7 @@ if [ ! -s "$SRC" ] || ! mc_elf_arch_ok "$SRC"; then
     rm -f "$MP_LIVE_TMP" 2>/dev/null || true
   done
 fi`, sshclient.ShQuote(ghStandalone), masterFbSnip, mirrorListStr)
-			} else if src == "mirror" {
+			} else if src == "mirror" || (src == "github" && mpPreferMirror) {
 				// Iran server: prefer live ParsPack binary (deduplicated, 6s stall-protected), then bundle/GitHub/Master.
 				fallbackSingle = fmt.Sprintf(`
 MP_LIVE_TMP="${SRC}.live"
@@ -3342,8 +3446,10 @@ fi
 				}
 			}
 		}
-		// Guaranteed fallback for MPulse: if mirror/GitHub/bundle failed on target server, push binary directly from Master over SSH/Peer!
-		if !engOK && sp.Bin == "mpulse" && !checkPausedOrCanceled() {
+		// Guaranteed fallback for MPulse: if mirror/GitHub/bundle failed OR installed a stale version (< live),
+		// push the verified newest binary directly from Master over SSH/Peer!
+		mpStepStale := engOK && sp.Bin == "mpulse" && liveMPVerForStep != "" && (engVer == "" || version.Compare(engVer, liveMPVerForStep) < 0)
+		if (!engOK || mpStepStale) && sp.Bin == "mpulse" && !checkPausedOrCanceled() {
 			updateJob(func(j *ServerLiveSetupJob) {
 				j.Stage = "Pushing MPulse directly from Master over SSH/Peer..."
 				j.StageFa = "انتقال مستقیم MPulse از سرور مستر..."
@@ -3571,14 +3677,16 @@ func (h *Handler) ensureWatTunnelCachedOnMaster(arch string) (string, error) {
 	return full, nil
 }
 
-// ensureMPulseCachedOnMaster caches the latest MPulse binary for arch (amd64/arm64) on Master
-// from GitHub bundle-latest (via Master Outbound proxy if enabled) and ParsPack mirror (direct).
+// ensureMPulseCachedOnMaster caches the newest MPulse binary for arch (amd64/arm64) on Master,
+// automatically preferring ParsPack/Iran mirror whenever it is ahead of GitHub bundle-latest
+// and validating the binary's compiled version against the live latest semver.
 func (h *Handler) ensureMPulseCachedOnMaster(arch string) (string, error) {
 	a := normalizeLinuxArch(arch)
 	rel := "engines/mpulse-" + a
 	full := filepath.Join(h.cacheDir(), filepath.FromSlash(rel))
 	st := h.store.GetSettings()
 	irBase := strings.TrimRight(strings.TrimSpace(st.IranMirrorURL), "/")
+	liveVer, preferMirror := h.probeMPulseSources(irBase)
 	ts := strconv.FormatInt(time.Now().Unix(), 10)
 	mpMirror := defaultMPulseMirrorBase + "/mpulse-linux-" + a + "?t=" + ts
 	mpCustom := ""
@@ -3586,18 +3694,44 @@ func (h *Handler) ensureMPulseCachedOnMaster(arch string) (string, error) {
 		mpCustom = irBase + "/mpulse/mpulse-linux-" + a + "?t=" + ts
 	}
 	mpGH := "https://github.com/htzserv/MControl/releases/download/bundle-latest/mpulse-linux-" + a
+
+	var orderedURLs []string
+	if preferMirror {
+		orderedURLs = dedupeNonEmpty(mpCustom, mpMirror, mpGH)
+	} else {
+		orderedURLs = dedupeNonEmpty(mpGH, mpCustom, mpMirror)
+	}
+
 	force := true
 	if isELFForArch(full, a) {
 		if fi, err := os.Stat(full); err == nil && time.Since(fi.ModTime()) < 20*time.Minute {
-			force = false
+			if liveVer == "" {
+				force = false
+			} else if lv := probeLocalMPulseVer(full, a); lv != "" && version.Compare(lv, liveVer) >= 0 {
+				force = false
+			}
 		}
 	}
-	validate := func(p string) bool { return isELFForArch(p, a) }
-	if err := h.ensureCachedFileValidated(force, rel, validate, mpGH, mpCustom, mpMirror); err != nil {
-		if isELFForArch(full, a) {
-			return full, nil
+	validateStrict := func(p string) bool {
+		if !isELFForArch(p, a) {
+			return false
 		}
-		return "", err
+		if liveVer != "" {
+			if lv := probeLocalMPulseVer(p, a); lv != "" && version.Compare(lv, liveVer) < 0 {
+				return false
+			}
+		}
+		return true
+	}
+	if err := h.ensureCachedFileValidated(force, rel, validateStrict, orderedURLs...); err != nil {
+		// Fallback to any valid ELF if strict version check failed (e.g. metadata ahead of binary)
+		validateELF := func(p string) bool { return isELFForArch(p, a) }
+		if err2 := h.ensureCachedFileValidated(true, rel, validateELF, orderedURLs...); err2 != nil {
+			if isELFForArch(full, a) {
+				return full, nil
+			}
+			return "", err2
+		}
 	}
 	return full, nil
 }
