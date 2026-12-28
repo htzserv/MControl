@@ -435,11 +435,11 @@ fi
 			OK: v6OK, Status: map[bool]string{true: "ok", false: "warn"}[v6OK],
 			Detail: func() string {
 				if v6OK {
-					ms := p6IF.MS
+					ms := p6IF.Ms
 					if ms <= 0 {
-						ms = p6FI.MS
+						ms = p6FI.Ms
 					}
-					return fmt.Sprintf("Clean (%dms)", ms)
+					return fmt.Sprintf("Clean (%.0fms)", ms)
 				}
 				return "ICMPv6 blocked/down"
 			}(),
@@ -457,7 +457,7 @@ fi
 	})
 
 	bestIPMode := "v4"
-	if v6OK && (!v4OK || (p6IF.OK && p4IF.OK && p6IF.MS > 0 && p6IF.MS+5 < p4IF.MS)) {
+	if v6OK && (!v4OK || (p6IF.OK && p4IF.OK && p6IF.Ms > 0 && p6IF.Ms+5 < p4IF.Ms)) {
 		bestIPMode = "v6"
 	}
 
