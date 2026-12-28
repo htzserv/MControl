@@ -30,7 +30,7 @@ function mpulseCatOf(tr, ex) {
   const t = String(tr || '').split('@')[0].trim().toLowerCase();
   if (ex && String(ex.preset || '').toLowerCase() === 'gaming') return 'mpulse_gaming';
   if (['hybrid', 'udp-game', 'udpsmux', 'udp', 'pulse-udp', 'mhybrid', 'mudp'].includes(t)) return 'mpulse_gaming';
-  if (['pulse-l3', 'pulse-mesh', 'pulse-mtls', 'mgre', 'mxlan', 'mtls'].includes(t)) return 'mpulse_direct';
+  if (['pulse-ipip', 'pulse-l3', 'pulse-mesh', 'pulse-mtls', 'pulse-grpc', 'pulse-ws', 'pulse-stealth', 'pulse-dns', 'pulse-icmp', 'mipip', 'mgre', 'mxlan', 'mtls', 'mgrpc', 'mws', 'mstealth', 'mdns', 'micmp'].includes(t)) return 'mpulse_direct';
   if (['pulse-realitymux', 'pulse-xhttpsmux', 'pulse-xhttpmux', 'pulse-tlsmux', 'pulse-kcpmux', 'udpmux', 'tcp-mux', 'tls-mux'].includes(t) || t.endsWith('mux')) return 'mpulse_mux';
   return 'mpulse_rev';
 }
@@ -2327,7 +2327,7 @@ function syncTunnelModalTr() {
   if (!sel) return;
   const cur = sel.getAttribute('data-cur') || sel.value || '';
   const optsMap = {
-    mpulse_direct: ['pulse-l3', 'pulse-mtls', 'pulse-mesh'],
+    mpulse_direct: ['pulse-ipip', 'pulse-l3', 'pulse-mtls', 'pulse-mesh', 'pulse-grpc', 'pulse-ws', 'pulse-stealth', 'pulse-dns', 'pulse-icmp'],
     mpulse_gaming: ['hybrid', 'udp-game', 'udpsmux', 'udp', 'pulse-udp'],
     mpulse_rev: ['pulse-reality', 'pulse-xhttps', 'pulse-tls', 'pulse-kcp', 'pulse-xhttp', 'tcp-direct', 'pulse-splice'],
     mpulse_mux: ['pulse-realitymux', 'pulse-xhttpsmux', 'pulse-tlsmux', 'udpmux', 'pulse-kcpmux', 'pulse-xhttpmux', 'tcp-mux', 'tls-mux'],

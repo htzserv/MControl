@@ -211,6 +211,8 @@ func (h *Handler) handleUpdateTunnel(w http.ResponseWriter, r *http.Request) {
 		XHTTPPath         *string           `json:"xhttp_path"`
 		FallbackAddr      *string           `json:"fallback_addr"`
 		KernelEncrypt     *bool             `json:"kernel_encrypt"`
+		ProxyProtocol     *bool             `json:"proxy_protocol"`
+		RateLimitMbps     *int              `json:"rate_limit_mbps"`
 	}
 	if !readJSON(w, r, &req) {
 		return
@@ -288,7 +290,7 @@ func (h *Handler) handleUpdateTunnel(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusBadRequest, "entry (Iran) and exit (Foreign) servers must be different")
 		return
 	}
-	extraTouched := req.Preset != nil || req.SNI != nil || req.UTLSFingerprint != nil || req.TLSFragment != nil || req.AggressivePool != nil || req.MTU != nil || req.PortHopRange != nil || req.XHTTPPath != nil || req.FallbackAddr != nil || req.KernelEncrypt != nil
+	extraTouched := req.Preset != nil || req.SNI != nil || req.UTLSFingerprint != nil || req.TLSFragment != nil || req.AggressivePool != nil || req.MTU != nil || req.PortHopRange != nil || req.XHTTPPath != nil || req.FallbackAddr != nil || req.KernelEncrypt != nil || req.ProxyProtocol != nil || req.RateLimitMbps != nil
 	if extraTouched || req.VIPPortMap != nil || req.OverrideIPsSet || strings.TrimSpace(req.IranIPOverride) != "" || strings.TrimSpace(req.ForeignIPOverride) != "" {
 		var ex backhaulExtraOpts
 		if strings.TrimSpace(tun.ExtraJSON) != "" {
@@ -323,6 +325,12 @@ func (h *Handler) handleUpdateTunnel(w http.ResponseWriter, r *http.Request) {
 		}
 		if req.KernelEncrypt != nil {
 			ex.KernelEncrypt = req.KernelEncrypt
+		}
+		if req.ProxyProtocol != nil {
+			ex.ProxyProtocol = *req.ProxyProtocol
+		}
+		if req.RateLimitMbps != nil && *req.RateLimitMbps >= 0 && *req.RateLimitMbps <= 100000 {
+			ex.RateLimitMbps = *req.RateLimitMbps
 		}
 		if req.VIPPortMap != nil {
 			ex.VIPPortMap = sanitizeVIPPortMap(req.VIPPortMap)

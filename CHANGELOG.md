@@ -1,3 +1,19 @@
+## v1.1.5 (MPulse v2.0.0 Full Integration, Ping & Test Route Profiler, Hybrid SSH & Doctor)
+
+### Ping & Test (Fast Route & DPI Profiler) in Manual Create & Edit Tunnel
+- **Route & DPI Profiler (`POST /api/tunnels/route-profile`):** Runs parallel bidirectional IPv4/IPv6 ping alongside Direct TCP, Reverse TCP, UDP reachability, TLS/SNI filtering, and Kernel IPsec module checks in ~5–8 seconds, returning a live diagnosis and top-3 ranked protocol recommendations.
+- **1-Click Apply in Both Modals (`web/index.html`, `web/simple.html`):** Integrated **Ping & Test** directly into both Manual New Tunnel and Edit Tunnel modals (desktop, mobile web app, and Telegram Mini App); clicking any recommendation applies Engine, Transport, IP Mode, uTLS Fingerprint, and SNI Fragment automatically.
+
+### Full MPulse v2.0.0 Direct & Phase 1/2 Wiring
+- **6 New MPulse Direct Transports:** Added `MIPIP` (`pulse-ipip`), `MGRPC` (`pulse-grpc` over uTLS HTTP/2), `MWS` (`pulse-ws` over uTLS WebSocket), `MStealth` (`pulse-stealth` X25519), `MDNS` (`pulse-dns` RFC 1035 Rescue), and `MICMP` (`pulse-icmp` Rescue) across Backend (`mpulse.go`, `tunnels.go`, `ops.go`, `tg_tunnels.go`), Desktop, Mobile/Mini App, and Test UI.
+- **MPulse v2.0 Options:** Wired `tls_fingerprint` (uTLS browser profiles), `tls_fragment` (Multi-Chunk SNI), `proxy_protocol` (HAProxy PROXY v2), and `pacing_rate_mbps` into Create, Edit (both protocol switch and in-place PUT), and deploy JSON generation.
+
+### Reliability, System Doctor & Polish
+- **Fixed Update & Bundle Downloads (`updater.go`, `setup.go`):** Removed `?t=` query-busting from binary/ZIP asset downloads, re-enabled HTTP/2, raised header timeout to `35s`, and relaxed stall guards (`30s / 2KB/s` and `20s / 4KB`).
+- **Hybrid SSH Engine (`sshclient/ssh.go`):** Keeps fast direct SSH by default, automatically falling back to short-connection detached job polling whenever an unstable link drops a long SSH session mid-flight.
+- **System Doctor (`GET /api/ops/doctor`, `POST /api/ops/doctor/fix`):** Added read-only health diagnostics and safe 1-click repairs (IPv4 forwarding, BBR, errored tunnel restart).
+- **Zero-Emoji Cleanliness & PWA Cache:** Removed all remaining emojis across `web/index.html` and `web/simple.html` and bumped service worker cache to `mcontrol-pwa-v366`.
+
 ## v1.1.4 (Security Hardening Release)
 
 ### Security

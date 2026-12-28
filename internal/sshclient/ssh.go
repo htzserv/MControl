@@ -5,6 +5,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"crypto/tls"
+	"encoding/base64"
 	"crypto/x509"
 	"encoding/binary"
 	"encoding/hex"
@@ -15,9 +16,11 @@ import (
 	"os/exec"
 	"fmt"
 	"net"
+	"os"
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"golang.org/x/crypto/ssh"
@@ -278,7 +281,17 @@ func dial(t Target, timeout time.Duration) (*ssh.Client, string, error) {
 }
 
 // Run executes one command and returns its combined output.
-func Run(t Target, cmd string, dialTimeout, runTimeout time.Duration) Result {
+func isSSHTransportDrop(err error) bool {
+	if err == nil || IsExitError(err) {
+		return false
+	}
+	s := strings.ToLower(err.Error())
+	return strings.Contains(s, "eof") || strings.Contains(s, "broken pipe") ||
+		strings.Contains(s, "connection reset") || strings.Contains(s, "use of closed") ||
+		strings.Contains(s, "wait: remote command exited without exit status")
+}
+
+func runOnceDirect(t Target, cmd string, dialTimeout, runTimeout time.Duration) Result {
 	client, fp, err := dial(t, dialTimeout)
 	if err != nil {
 		return Result{HostKey: fp, Err: err}
@@ -313,12 +326,57 @@ func Run(t Target, cmd string, dialTimeout, runTimeout time.Duration) Result {
 	return Result{Output: strings.TrimSpace(out.String()), HostKey: fp, Err: err}
 }
 
+var detachedJobSeq atomic.Uint64
+
+func runDetachedSSH(t Target, cmd string, dialTimeout, runTimeout time.Duration) Result {
+	jobID := fmt.Sprintf("mcjob_%d_%d_%d", time.Now().UnixNano(), os.Getpid(), detachedJobSeq.Add(1))
+	jobDir := "/tmp/" + jobID
+	b64 := base64.StdEncoding.EncodeToString([]byte(cmd))
+	startSh := fmt.Sprintf(`mkdir -p %[1]s && printf '%%s' %[2]s | base64 -d > %[1]s/run.sh && chmod 700 %[1]s/run.sh && (nohup bash %[1]s/run.sh > %[1]s/out.log 2>&1; echo $? > %[1]s/rc) </dev/null >/dev/null 2>&1 & echo MC_JOB_STARTED`, jobDir, ShQuote(b64))
+	startRes := runOnceDirect(t, startSh, dialTimeout, 12*time.Second)
+	if startRes.Err != nil || !strings.Contains(startRes.Output, "MC_JOB_STARTED") {
+		return startRes
+	}
+	deadline := time.Now().Add(runTimeout)
+	for time.Now().Before(deadline) {
+		time.Sleep(1500 * time.Millisecond)
+		// Read status/output without deleting first so a transient SSH drop during poll never loses results.
+		pollSh := fmt.Sprintf(`if [ -f %[1]s/rc ]; then rc=$(cat %[1]s/rc 2>/dev/null); out=$(tail -c 262144 %[1]s/out.log 2>/dev/null); printf 'MC_JOB_DONE:%%s\n%%s' "$rc" "$out"; else echo MC_JOB_RUN; fi`, jobDir)
+		pr := runOnceDirect(t, pollSh, dialTimeout, 10*time.Second)
+		if pr.Err != nil {
+			continue
+		}
+		if strings.HasPrefix(pr.Output, "MC_JOB_DONE:") {
+			_ = runOnceDirect(t, "rm -rf "+jobDir, dialTimeout, 5*time.Second)
+			rest := strings.TrimPrefix(pr.Output, "MC_JOB_DONE:")
+			rcLine, body, _ := strings.Cut(rest, "\n")
+			rcNum, _ := strconv.Atoi(strings.TrimSpace(rcLine))
+			if rcNum != 0 {
+				return Result{Output: strings.TrimSpace(body), HostKey: pr.HostKey, Err: fmt.Errorf("Process exited with status %d", rcNum)}
+			}
+			return Result{Output: strings.TrimSpace(body), HostKey: pr.HostKey, Err: nil}
+		}
+	}
+	_ = runOnceDirect(t, "rm -rf "+jobDir, dialTimeout, 6*time.Second)
+	return Result{HostKey: startRes.HostKey, Err: errors.New("detached command timed out")}
+}
+
+// Run executes cmd via fast direct SSH first, automatically falling back to short-connection
+// detached job polling if a long command is cut mid-flight by an unstable SSH link.
+func Run(t Target, cmd string, dialTimeout, runTimeout time.Duration) Result {
+	res := runOnceDirect(t, cmd, dialTimeout, runTimeout)
+	if res.Err != nil && runTimeout >= 20*time.Second && isSSHTransportDrop(res.Err) {
+		return runDetachedSSH(t, cmd, dialTimeout, runTimeout)
+	}
+	return res
+}
+
 const probeScript = `
 s1=$(head -n1 /proc/stat 2>/dev/null)
-n1=$(awk '/:/ && !/^[[:space:]]*(lo|docker|veth|br-|virbr|mctun|sit|mpl3_|mpmsh_|mcvip|gre|ip6gre|ip6tnl|ipip|tunl|vxlan|wg|tun|tap|tailscale|ifb|dummy|erspan)/{sub(/^[^:]*:/," "); rx+=$1; tx+=$9} END{printf "%.0f %.0f", rx, tx}' /proc/net/dev 2>/dev/null)
+n1=$(awk '/:/ && !/^[[:space:]]*(lo|docker|veth|br-|virbr|mctun|sit|mpl3_|mpmsh_|mpip_|mcvip|gre|ip6gre|ip6tnl|ipip|tunl|vxlan|wg|tun|tap|tailscale|ifb|dummy|erspan)/{sub(/^[^:]*:/," "); rx+=$1; tx+=$9} END{printf "%.0f %.0f", rx, tx}' /proc/net/dev 2>/dev/null)
 sleep 0.6
 s2=$(head -n1 /proc/stat 2>/dev/null)
-n2=$(awk '/:/ && !/^[[:space:]]*(lo|docker|veth|br-|virbr|mctun|sit|mpl3_|mpmsh_|mcvip|gre|ip6gre|ip6tnl|ipip|tunl|vxlan|wg|tun|tap|tailscale|ifb|dummy|erspan)/{sub(/^[^:]*:/," "); rx+=$1; tx+=$9} END{printf "%.0f %.0f", rx, tx}' /proc/net/dev 2>/dev/null)
+n2=$(awk '/:/ && !/^[[:space:]]*(lo|docker|veth|br-|virbr|mctun|sit|mpl3_|mpmsh_|mpip_|mcvip|gre|ip6gre|ip6tnl|ipip|tunl|vxlan|wg|tun|tap|tailscale|ifb|dummy|erspan)/{sub(/^[^:]*:/," "); rx+=$1; tx+=$9} END{printf "%.0f %.0f", rx, tx}' /proc/net/dev 2>/dev/null)
 cpu=$(printf '%s\n%s\n' "$s1" "$s2" | awk 'NR==1{for(i=2;i<=8;i++)t1+=$i; i1=$5+$6} NR==2{for(i=2;i<=8;i++)t2+=$i; i2=$5+$6; d=t2-t1; if(d>0) printf "%.0f%%", (d-(i2-i1))*100/d}')
 [ -z "$cpu" ] && cpu="0%"
 ram=$(awk '/^MemTotal:/{t=$2} /^MemAvailable:/{a=$2} END{if(t>0) printf "%.0f%%", (t-a)*100/t}' /proc/meminfo 2>/dev/null)

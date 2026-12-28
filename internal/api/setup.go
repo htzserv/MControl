@@ -427,8 +427,8 @@ func (h *Handler) ensureCachedFileValidated(force bool, relPath string, validate
 		sr := &stallCheckReader{
 			r:         io.LimitReader(resp.Body, 200<<20),
 			startedAt: time.Now(),
-			minBytes:  16384,
-			grace:     7 * time.Second,
+			minBytes:  4096,
+			grace:     20 * time.Second,
 		}
 		n, copyErr := io.Copy(f, sr)
 		f.Close()

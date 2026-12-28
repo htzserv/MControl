@@ -834,8 +834,11 @@ func (h *Handler) tgRenderTunnelWizardPage(token string, chatID, msgID int64, wi
 			}
 		case "mpulse_direct":
 			kb = [][]map[string]string{
-				{tgBtn("MGRE", "mc:tw:tr:pulse-l3"), tgBtn("MXLAN", "mc:tw:tr:pulse-mesh")},
-				{tgBtn("MTLS", "mc:tw:tr:pulse-mtls")},
+				{tgBtn("MIPIP (Kernel)", "mc:tw:tr:pulse-ipip"), tgBtn("MGRE", "mc:tw:tr:pulse-l3")},
+				{tgBtn("MXLAN", "mc:tw:tr:pulse-mesh"), tgBtn("MTLS", "mc:tw:tr:pulse-mtls")},
+				{tgBtn("MGRPC (uTLS)", "mc:tw:tr:pulse-grpc"), tgBtn("MWS (uTLS)", "mc:tw:tr:pulse-ws")},
+				{tgBtn("MStealth", "mc:tw:tr:pulse-stealth"), tgBtn("MDNS", "mc:tw:tr:pulse-dns")},
+				{tgBtn("MICMP (Rescue)", "mc:tw:tr:pulse-icmp")},
 			}
 		case "mpulse_gaming":
 			kb = [][]map[string]string{

@@ -1235,8 +1235,12 @@ func (h *Handler) handleBenchmarkStart(w http.ResponseWriter, r *http.Request) {
 			{Engine: "mpulse", Transport: "udpmux", IPMode: "v4", Underlay: "ip", Label: "MUDPMux (KCP + smux)"},
 			{Engine: "mpulse", Transport: "udpsmux", IPMode: "v4", Underlay: "ip", Label: "MUDPSMux (KCP + FEC)"},
 			{Engine: "mpulse", Transport: "hybrid", IPMode: "v4", Underlay: "ip", Label: "MHybrid (Gaming)"},
+			{Engine: "mpulse", Transport: "pulse-ipip", IPMode: "v4", Underlay: "ip", Label: "MIPIP (Direct 8-vIP Kernel)"},
 			{Engine: "mpulse", Transport: "pulse-l3", IPMode: "v4", Underlay: "ip", Label: "MGRE (Direct 8-vIP)"},
 			{Engine: "mpulse", Transport: "pulse-mesh", IPMode: "v4", Underlay: "ip", Label: "MXLAN (Direct 8-vIP)"},
+			{Engine: "mpulse", Transport: "pulse-grpc", IPMode: "v4", Underlay: "ip", Label: "MGRPC (HTTP/2 uTLS)"},
+			{Engine: "mpulse", Transport: "pulse-ws", IPMode: "v4", Underlay: "ip", Label: "MWS (WebSocket uTLS)"},
+			{Engine: "mpulse", Transport: "pulse-stealth", IPMode: "v4", Underlay: "ip", Label: "MStealth (X25519 AEAD)"},
 			{Engine: "backhaul", Transport: "tcp", IPMode: "v4", Underlay: "ip", Label: "Backhaul TCP"},
 			{Engine: "backhaul", Transport: "tcpmux", IPMode: "v4", Underlay: "ip", Label: "Backhaul TCPMUX"},
 			{Engine: "backhaul", Transport: "ws", IPMode: "v4", Underlay: "ip", Label: "Backhaul WS"},
@@ -2010,7 +2014,7 @@ func rankBenchResults(results []BenchResult, profile string) {
 			trLow := strings.ToLower(strings.TrimSpace(results[i].Transport))
 			engLow := strings.ToLower(strings.TrimSpace(results[i].Engine))
 			switch trLow {
-			case "reality", "realitymux", "xhttps", "xhttpsmux", "tlsmux", "tls-mux", "pulse-mtls", "pulse-reality", "pulse-realitymux", "pulse-xhttps", "pulse-xhttpsmux", "pulse-xhttp", "pulse-xhttpmux", "pulse-tls", "pulse-tlsmux", "pulse-kcp", "pulse-kcpmux", "pulse-udp", "pulse-splice", "tls-rev", "wss-rev", "hybrid", "wssmux", "tls", "wss", "mtls", "mwss", "grpc", "grpcmux":
+			case "reality", "realitymux", "xhttps", "xhttpsmux", "tlsmux", "tls-mux", "pulse-mtls", "pulse-reality", "pulse-realitymux", "pulse-xhttps", "pulse-xhttpsmux", "pulse-xhttp", "pulse-xhttpmux", "pulse-tls", "pulse-tlsmux", "pulse-kcp", "pulse-kcpmux", "pulse-udp", "pulse-splice", "tls-rev", "wss-rev", "hybrid", "wssmux", "tls", "wss", "mtls", "mwss", "grpc", "grpcmux", "pulse-grpc", "pulse-ws", "pulse-stealth":
 				sc += 6
 			}
 			if engLow == "gre" || engLow == "ip6gre" || engLow == "ipip" || (engLow == "backhaul" && (trLow == "tcp" || trLow == "tcpmux")) || (engLow == "rathole" && trLow == "tcp") {

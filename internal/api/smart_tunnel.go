@@ -709,8 +709,12 @@ func (h *Handler) runSmartTunnelJob(iran, foreign *db.Server, customName, normPo
 				{Engine: "mpulse", Transport: "udpmux", IPMode: stack, Underlay: "ip", Label: "MUDPMux Gaming (" + stackTag + ")"},
 				{Engine: "mpulse", Transport: "udpsmux", IPMode: stack, Underlay: "ip", Label: "MUDPSMux FEC (" + stackTag + ")"},
 				{Engine: "mpulse", Transport: "hybrid", IPMode: stack, Underlay: "ip", Label: "MHybrid Gaming (" + stackTag + ")"},
+				{Engine: "mpulse", Transport: "pulse-ipip", IPMode: stack, Underlay: "ip", Label: "MIPIP Direct (" + stackTag + " 8-vIP)"},
 				{Engine: "mpulse", Transport: "pulse-l3", IPMode: stack, Underlay: "ip", Label: "MGRE Direct (" + stackTag + " 8-vIP)"},
 				{Engine: "mpulse", Transport: "pulse-mesh", IPMode: stack, Underlay: "ip", Label: "MXLAN Direct (" + stackTag + " 8-vIP)"},
+				{Engine: "mpulse", Transport: "pulse-grpc", IPMode: stack, Underlay: "ip", Label: "MGRPC Direct uTLS (" + stackTag + ")"},
+				{Engine: "mpulse", Transport: "pulse-ws", IPMode: stack, Underlay: "ip", Label: "MWS Direct uTLS (" + stackTag + ")"},
+				{Engine: "mpulse", Transport: "pulse-stealth", IPMode: stack, Underlay: "ip", Label: "MStealth X25519 (" + stackTag + ")"},
 			}
 			buckets = append(buckets, b)
 		}
@@ -1963,7 +1967,7 @@ func (h *Handler) handleMSmartSingleTest(w http.ResponseWriter, r *http.Request)
 		trans == "grpc" || trans == "quic" || trans == "quicmux" || trans == "failover" ||
 		trans == "mwss" || trans == "mtls" || trans == "pulse-mtls" || trans == "pulse-reality" ||
 		trans == "pulse-realitymux" || trans == "pulse-xhttps" || trans == "pulse-xhttpsmux" ||
-		trans == "pulse-tls" || trans == "pulse-tlsmux"
+		trans == "pulse-tls" || trans == "pulse-tlsmux" || trans == "pulse-grpc" || trans == "pulse-ws"
 
 	label := strings.ToUpper(eng)
 	if isEphemDirect || eng == "paqet" || eng == "gost" || eng == "mpulse" || eng == "wattun" {
@@ -2507,7 +2511,7 @@ func (h *Handler) quickProbeMSmartCandidate(iran, foreign *db.Server, cand Bench
 		trans == "reality" || trans == "realitymux" || trans == "grpc" || trans == "grpcmux" ||
 		trans == "mwss" || trans == "mtls" || trans == "pulse-mtls" || trans == "pulse-reality" ||
 		trans == "pulse-realitymux" || trans == "pulse-xhttps" || trans == "pulse-xhttpsmux" ||
-		trans == "pulse-tls" || trans == "pulse-tlsmux"
+		trans == "pulse-tls" || trans == "pulse-tlsmux" || trans == "pulse-grpc" || trans == "pulse-ws"
 
 	usedPorts := map[int]bool{}
 	candCtrlPort, candDataPort, perr := h.benchPickPorts(iran, foreign, usedPorts, 0, true, true)

@@ -141,6 +141,25 @@ func normalizeMPulseTransport(raw string) mpulseTransportSpec {
 		spec.Transport = "pulse-mesh"
 		spec.Kernel = true
 		spec.UDPBased = true
+	case "pulse-ipip", "pulse_ipip", "mipip", "ipip", "ip6tnl":
+		spec.Transport = "pulse-ipip"
+		spec.Kernel = true
+	case "pulse-grpc", "pulse_grpc", "mgrpc", "grpc":
+		spec.Transport = "pulse-grpc"
+		spec.Direct = true
+	case "pulse-ws", "pulse_ws", "mws", "ws", "wss":
+		spec.Transport = "pulse-ws"
+		spec.Direct = true
+	case "pulse-stealth", "pulse_stealth", "mstealth", "obfs-tcp", "stealth-tcp":
+		spec.Transport = "pulse-stealth"
+		spec.Direct = true
+	case "pulse-dns", "pulse_dns", "mdns", "dns", "udp-dns":
+		spec.Transport = "pulse-dns"
+		spec.Direct = true
+		spec.UDPBased = true
+	case "pulse-icmp", "pulse_icmp", "micmp", "icmp", "ping":
+		spec.Transport = "pulse-icmp"
+		spec.Direct = true
 	default:
 		spec.Transport = "hybrid"
 	}
@@ -157,7 +176,7 @@ func mpulseIsUDPOnly(raw string) bool {
 
 func mpulseHasIranControlPort(raw string) bool {
 	spec := normalizeMPulseTransport(raw)
-	return spec.Transport != "pulse-l3" && !spec.Direct
+	return spec.Transport != "pulse-l3" && spec.Transport != "pulse-ipip" && spec.Transport != "pulse-icmp" && !spec.Direct
 }
 
 func mpulseIsDirect(t *db.Tunnel) bool {
@@ -182,7 +201,7 @@ func mpulseProfileFor(preset string, spec mpulseTransportSpec) string {
 		return "balanced"
 	}
 	switch spec.Transport {
-	case "tls-mux", "pulse-mtls", "pulse-tlsmux", "pulse-reality", "pulse-realitymux", "pulse-xhttps", "pulse-xhttpsmux", "pulse-tls":
+	case "tls-mux", "pulse-mtls", "pulse-tlsmux", "pulse-reality", "pulse-realitymux", "pulse-xhttps", "pulse-xhttpsmux", "pulse-tls", "pulse-grpc", "pulse-ws", "pulse-stealth", "pulse-dns", "pulse-icmp":
 		return "stealth"
 	case "tcp-direct", "tcp-mux", "pulse-splice", "pulse-xhttp", "pulse-xhttpmux":
 		return "balanced"
@@ -226,8 +245,11 @@ func mpulseIfaceName(rawToken string, tunnelID int64, transport string) string {
 	norm := normalizeMPulseTransport(transport).Transport
 	h := blake2s.Sum256([]byte("mpulse-if-v1|" + norm + "|" + strings.TrimSpace(tok)))
 	prefix := "mpl3_"
-	if norm == "pulse-mesh" {
+	switch norm {
+	case "pulse-mesh":
 		prefix = "mpmsh_"
+	case "pulse-ipip":
+		prefix = "mpip_"
 	}
 	return prefix + hex.EncodeToString(h[:3])
 }
@@ -272,6 +294,8 @@ func mpulseIPsecCleanupScript(token, transport, side, localIP, remoteIP string, 
 		sel := fmt.Sprintf("src %s%s dst %s%s proto gre", d.src, bits, d.dst, bits)
 		if transport == "pulse-mesh" {
 			sel = fmt.Sprintf("src %s%s dst %s%s proto udp dport %d", d.src, bits, d.dst, bits, vxlanPort)
+		} else if transport == "pulse-ipip" {
+			sel = fmt.Sprintf("src %s%s dst %s%s proto 4", d.src, bits, d.dst, bits)
 		}
 		fmt.Fprintf(&sb, "ip xfrm policy delete %s dir %s 2>/dev/null || true\n", sel, d.dir)
 		fmt.Fprintf(&sb, "ip xfrm state delete src %s dst %s proto esp spi %s 2>/dev/null || true\n", d.src, d.dst, spiHex)
@@ -426,11 +450,21 @@ func buildMPulseDeployScripts(t *db.Tunnel, iran, foreign *db.Server, ports []in
 		entryCfg["bind_host"] = ""
 		exitCfg["target_host"] = "127.0.0.1"
 		if spec.Direct {
-			// Direct Mode (MTLS): Iran (Entry=client) dials Foreign (Exit=server) directly
+			// Direct Mode (MTLS / MGRPC / MWS / MStealth / MDNS / MICMP): Iran (Entry=client) dials Foreign (Exit=server)
 			entryCfg["role"] = "client"
-			entryCfg["remote_addr"] = formatHostPort(forAddr, t.TunnelPort)
 			exitCfg["role"] = "server"
-			exitCfg["listen_addr"] = formatHostPort(listenWild, t.TunnelPort)
+			if spec.Transport == "pulse-icmp" {
+				frHost := strings.Trim(strings.TrimSpace(forAddr), "[]")
+				entryCfg["remote_addr"] = frHost
+				if strings.Contains(frHost, ":") || ipMode == "v6" {
+					exitCfg["listen_addr"] = "::"
+				} else {
+					exitCfg["listen_addr"] = "0.0.0.0"
+				}
+			} else {
+				entryCfg["remote_addr"] = formatHostPort(forAddr, t.TunnelPort)
+				exitCfg["listen_addr"] = formatHostPort(listenWild, t.TunnelPort)
+			}
 		} else {
 			// Reverse Mode: Foreign (Exit=client) dials Iran (Entry=server)
 			entryCfg["role"] = "server"
@@ -441,7 +475,7 @@ func buildMPulseDeployScripts(t *db.Tunnel, iran, foreign *db.Server, ports []in
 		if ipMode == "v46" && forHasV6 {
 			exitCfg["target_host"] = "::1"
 		}
-		needsSNI := spec.Transport == "pulse-mtls" || spec.Transport == "pulse-reality" || spec.Transport == "pulse-realitymux" || spec.Transport == "pulse-xhttps" || spec.Transport == "pulse-xhttpsmux" || spec.Transport == "pulse-xhttp" || spec.Transport == "pulse-xhttpmux" || spec.Transport == "pulse-tls" || spec.Transport == "pulse-tlsmux" || spec.Transport == "tls-mux"
+		needsSNI := spec.Transport == "pulse-mtls" || spec.Transport == "pulse-reality" || spec.Transport == "pulse-realitymux" || spec.Transport == "pulse-xhttps" || spec.Transport == "pulse-xhttpsmux" || spec.Transport == "pulse-xhttp" || spec.Transport == "pulse-xhttpmux" || spec.Transport == "pulse-tls" || spec.Transport == "pulse-tlsmux" || spec.Transport == "tls-mux" || spec.Transport == "pulse-grpc" || spec.Transport == "pulse-ws"
 		if needsSNI || spec.Transport == "tcp-mux" || spec.Transport == "hybrid" {
 			sni := strings.TrimSpace(ex.SNI)
 			if sni == "" && needsSNI {
@@ -469,7 +503,7 @@ func buildMPulseDeployScripts(t *db.Tunnel, iran, foreign *db.Server, ports []in
 						entryCfg["fallback_addr"] = fb
 					}
 				}
-			} else if (spec.Transport == "pulse-mtls" || spec.Transport == "pulse-reality" || spec.Transport == "pulse-realitymux" || spec.Transport == "pulse-xhttps" || spec.Transport == "pulse-xhttpsmux") && entryCfg["sni"] != nil {
+			} else if (spec.Transport == "pulse-mtls" || spec.Transport == "pulse-reality" || spec.Transport == "pulse-realitymux" || spec.Transport == "pulse-xhttps" || spec.Transport == "pulse-xhttpsmux" || spec.Transport == "pulse-tls" || spec.Transport == "pulse-tlsmux" || spec.Transport == "tls-mux") && entryCfg["sni"] != nil {
 				if sniStr, ok := entryCfg["sni"].(string); ok && sniStr != "" {
 					if spec.Direct {
 						exitCfg["fallback_addr"] = net.JoinHostPort(sniStr, "443")
@@ -478,6 +512,51 @@ func buildMPulseDeployScripts(t *db.Tunnel, iran, foreign *db.Server, ports []in
 					}
 				}
 			}
+		}
+		// MPulse v2.0.0 options (uTLS browser fingerprint, Multi-Chunk SNI Frag, PROXY v2, Pacing, WS/gRPC/DNS)
+		if fp := strings.TrimSpace(ex.UTLSFingerprint); fp != "" {
+			entryCfg["tls_fingerprint"] = fp
+			exitCfg["tls_fingerprint"] = fp
+		}
+		if ex.TLSFragment != nil {
+			entryCfg["tls_fragment"] = *ex.TLSFragment
+			exitCfg["tls_fragment"] = *ex.TLSFragment
+		}
+		if ex.ProxyProtocol {
+			entryCfg["proxy_protocol"] = true
+			exitCfg["proxy_protocol"] = true
+		}
+		if ex.RateLimitMbps > 0 {
+			entryCfg["pacing_rate_mbps"] = ex.RateLimitMbps
+			exitCfg["pacing_rate_mbps"] = ex.RateLimitMbps
+		}
+		if spec.Transport == "pulse-ws" {
+			wp := strings.TrimSpace(ex.WSPath)
+			if wp == "" {
+				wp = "/ws"
+			}
+			entryCfg["ws_path"] = wp
+			exitCfg["ws_path"] = wp
+			if ex.WSPlainHTTP {
+				entryCfg["ws_plain_http"] = true
+				exitCfg["ws_plain_http"] = true
+			}
+		}
+		if spec.Transport == "pulse-grpc" {
+			gs := strings.TrimSpace(ex.GRPCServiceName)
+			if gs == "" {
+				gs = "PulseStream"
+			}
+			entryCfg["grpc_service"] = gs
+			exitCfg["grpc_service"] = gs
+		}
+		if spec.Transport == "pulse-dns" {
+			dd := strings.TrimSpace(ex.DNSDomain)
+			if dd == "" {
+				dd = "cdn-edge.net"
+			}
+			entryCfg["dns_domain"] = dd
+			exitCfg["dns_domain"] = dd
 		}
 	}
 
@@ -522,6 +601,15 @@ func buildMPulseDeployScripts(t *db.Tunnel, iran, foreign *db.Server, ports []in
 				epSb.WriteString(openPortRule("tcp", t.TunnelPort))
 			}
 			epSb.WriteString(openPortRule("udp", t.TunnelPort))
+		} else if spec.Transport == "pulse-icmp" {
+			icmpOpen := fmt.Sprintf(`(
+  flock -w 10 200 2>/dev/null || true
+  iptables -w 5 -C INPUT -p icmp -m comment --comment %[1]s -j ACCEPT 2>/dev/null || iptables -w 5 -I INPUT -p icmp -m comment --comment %[1]s -j ACCEPT 2>/dev/null || true
+  ip6tables -w 5 -C INPUT -p ipv6-icmp -m comment --comment %[1]s -j ACCEPT 2>/dev/null || ip6tables -w 5 -I INPUT -p ipv6-icmp -m comment --comment %[1]s -j ACCEPT 2>/dev/null || true
+) 200>/run/mc-ipt.lock
+`, tag)
+			exitPrep = cleanFilterRules + icmpOpen
+			exitStop = cleanFilterRules
 		} else {
 			exitPrep = cleanFilterRules + openPortRule("tcp", t.TunnelPort) + openPortRule("udp", t.TunnelPort)
 			exitStop = cleanFilterRules
@@ -538,6 +626,13 @@ func buildMPulseDeployScripts(t *db.Tunnel, iran, foreign *db.Server, ports []in
 		var kOpen strings.Builder
 		if spec.Transport == "pulse-mesh" {
 			kOpen.WriteString(openPortRule("udp", vxlanPort))
+		} else if spec.Transport == "pulse-ipip" {
+			fmt.Fprintf(&kOpen, `(
+  flock -w 10 200 2>/dev/null || true
+  iptables -w 5 -C INPUT -p 4 -m comment --comment %[1]s -j ACCEPT 2>/dev/null || iptables -w 5 -I INPUT -p 4 -m comment --comment %[1]s -j ACCEPT 2>/dev/null || true
+  ip6tables -w 5 -C INPUT -p 4 -m comment --comment %[1]s -j ACCEPT 2>/dev/null || ip6tables -w 5 -I INPUT -p 4 -m comment --comment %[1]s -j ACCEPT 2>/dev/null || true
+) 200>/run/mc-ipt.lock
+`, tag)
 		} else {
 			fmt.Fprintf(&kOpen, `(
   flock -w 10 200 2>/dev/null || true
@@ -589,7 +684,7 @@ func buildMPulseDeployScripts(t *db.Tunnel, iran, foreign *db.Server, ports []in
 		bbrPrep := "modprobe tcp_bbr 2>/dev/null || true\nsysctl -w net.core.default_qdisc=fq net.ipv4.tcp_congestion_control=bbr net.core.rmem_max=16777216 net.core.wmem_max=16777216 >/dev/null 2>&1 || true"
 		sysctl := tunnelKernelSysctlTuning + "\n" + bbrPrep
 		if spec.Kernel {
-			sysctl = "modprobe ip_gre 2>/dev/null || true\nmodprobe ip6_tunnel 2>/dev/null || true\nmodprobe ip6_gre 2>/dev/null || true\nmodprobe vxlan 2>/dev/null || true\nmodprobe xfrm_user 2>/dev/null || true\nmodprobe esp4 2>/dev/null || true\nmodprobe esp6 2>/dev/null || true\n" + bbrPrep + "\nsysctl -w net.ipv4.ip_forward=1 net.ipv6.conf.all.forwarding=1 >/dev/null 2>&1 || true"
+			sysctl = "modprobe ipip 2>/dev/null || true\nmodprobe ip_gre 2>/dev/null || true\nmodprobe ip6_tunnel 2>/dev/null || true\nmodprobe ip6_gre 2>/dev/null || true\nmodprobe vxlan 2>/dev/null || true\nmodprobe xfrm_user 2>/dev/null || true\nmodprobe esp4 2>/dev/null || true\nmodprobe esp6 2>/dev/null || true\n" + bbrPrep + "\nsysctl -w net.ipv4.ip_forward=1 net.ipv6.conf.all.forwarding=1 >/dev/null 2>&1 || true"
 		}
 		return fmt.Sprintf(`set -e
 BIN=$(command -v mpulse 2>/dev/null || true)

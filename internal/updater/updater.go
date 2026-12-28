@@ -216,12 +216,11 @@ func makeDownloadClient(timeout time.Duration, socksProxy string) *http.Client {
 	tr := &http.Transport{
 		MaxIdleConns:          16,
 		MaxIdleConnsPerHost:   4,
-		IdleConnTimeout:       30 * time.Second,
-		TLSHandshakeTimeout:   10 * time.Second,
-		ResponseHeaderTimeout: 12 * time.Second,
+		IdleConnTimeout:       60 * time.Second,
+		TLSHandshakeTimeout:   15 * time.Second,
+		ResponseHeaderTimeout: 35 * time.Second,
 		DisableCompression:    true,
-		ForceAttemptHTTP2:     false,
-		TLSNextProto:          make(map[string]func(authority string, c *tls.Conn) http.RoundTripper),
+		ForceAttemptHTTP2:     true,
 	}
 	if px := strings.TrimSpace(socksProxy); px != "" {
 		tr.DialContext = func(ctx context.Context, network, addr string) (net.Conn, error) {
@@ -726,7 +725,11 @@ func downloadToTracked(client *http.Client, url, pattern, label string, pctStart
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 
-	resp, err := getNoCacheCtx(ctx, client, url)
+	req, rerr := http.NewRequestWithContext(ctx, "GET", url, nil)
+	if rerr != nil {
+		return "", "", 0, rerr
+	}
+	resp, err := client.Do(req)
 	if err != nil {
 		return "", "", 0, err
 	}
@@ -748,8 +751,8 @@ func downloadToTracked(client *http.Client, url, pattern, label string, pctStart
 		defer close(watchDone)
 		ticker := time.NewTicker(2 * time.Second)
 		defer ticker.Stop()
-		// Ring buffer of last 5 samples (10s window)
-		var hist [5]int64
+		// Ring buffer of last 15 samples (30s window) so slow Iran/SOCKS5 links never falsely abort
+		var hist [15]int64
 		idx := 0
 		ticks := 0
 		for {
@@ -759,10 +762,10 @@ func downloadToTracked(client *http.Client, url, pattern, label string, pctStart
 			case <-ticker.C:
 				cur := totalRead.Load()
 				ticks++
-				if ticks >= 5 {
+				if ticks >= 15 {
 					delta := cur - hist[idx]
-					// < 8 KB/s average over the last 10 seconds -> stalled!
-					if delta < 8192*10 {
+					// < 2 KB/s average over 30 seconds -> genuinely stalled
+					if delta < 2048*30 {
 						stalled.Store(true)
 						cancel()
 						return

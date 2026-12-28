@@ -2918,6 +2918,10 @@ func (h *Handler) handleCreateTunnel(w http.ResponseWriter, r *http.Request) {
 		RealityServerNames string `json:"reality_server_names"`
 		GRPCServiceName    string `json:"grpc_service_name"`
 		GRPCAuthority      string `json:"grpc_authority"`
+		ProxyProtocol      bool   `json:"proxy_protocol"`
+		WSPath             string `json:"ws_path"`
+		WSPlainHTTP        bool   `json:"ws_plain_http"`
+		DNSDomain          string `json:"dns_domain"`
 		KernelEncap   string `json:"kernel_encap"`    // "" | "fou"
 		KernelIPsec   string `json:"kernel_ipsec"`    // "" | "aes-gcm-128" | "aes-gcm-256" | "chacha20"
 		KernelEncrypt *bool  `json:"kernel_encrypt"`  // MPulse v1.7.1 IPsec ESP for kernel modes (nil = true)
@@ -3145,6 +3149,10 @@ func (h *Handler) handleCreateTunnel(w http.ResponseWriter, r *http.Request) {
 		RealityServerNames: strings.TrimSpace(req.RealityServerNames),
 		GRPCServiceName:    strings.TrimSpace(req.GRPCServiceName),
 		GRPCAuthority:      strings.TrimSpace(req.GRPCAuthority),
+		ProxyProtocol:      req.ProxyProtocol,
+		WSPath:             strings.TrimSpace(req.WSPath),
+		WSPlainHTTP:        req.WSPlainHTTP,
+		DNSDomain:          strings.TrimSpace(req.DNSDomain),
 		KernelEncap:     strings.TrimSpace(req.KernelEncap),
 		KernelIPsec:     strings.TrimSpace(req.KernelIPsec),
 		KernelEncrypt:   req.KernelEncrypt,
@@ -6682,6 +6690,10 @@ type backhaulExtraOpts struct {
 	RealityServerNames string `json:"reality_server_names,omitempty"`
 	GRPCServiceName    string `json:"grpc_service_name,omitempty"`
 	GRPCAuthority      string `json:"grpc_authority,omitempty"`
+	ProxyProtocol      bool   `json:"proxy_protocol,omitempty"`
+	WSPath             string `json:"ws_path,omitempty"`
+	WSPlainHTTP        bool   `json:"ws_plain_http,omitempty"`
+	DNSDomain          string `json:"dns_domain,omitempty"`
 	KernelEncap     string `json:"kernel_encap,omitempty"`
 	KernelIPsec     string `json:"kernel_ipsec,omitempty"`
 	KernelEncrypt   *bool  `json:"kernel_encrypt,omitempty"`
@@ -7047,7 +7059,8 @@ func tunnelSupportsControlPort(t *db.Tunnel) bool {
 	eng := strings.ToLower(strings.TrimSpace(t.Engine))
 	switch eng {
 	case "mpulse":
-		return normalizeMPulseTransport(t.Transport).Transport != "pulse-l3"
+		tr := normalizeMPulseTransport(t.Transport).Transport
+		return tr != "pulse-l3" && tr != "pulse-ipip" && tr != "pulse-icmp"
 	case "backhaul", "rathole", "gost", "paqet", "vxlan":
 		return true
 	case "wattun":

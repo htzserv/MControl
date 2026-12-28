@@ -2693,8 +2693,8 @@ body.light .wa-err-box { color: #be123c; background: rgba(225, 29, 72, 0.1); }
           <div style="display:flex; flex-direction:column; gap:8px;">
             <button type="button" class="wa-btn pri" style="width:100%;" onclick="waDownloadBackup()"><span class="wa-vi" aria-hidden="true" style="width:15px;height:15px;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><polyline points="3.27 6.96 12 12.01 20.73 6.96"/><line x1="12" y1="22.08" x2="12" y2="12"/></svg></span><span data-i="dl_backup">دانلود فایل بکاپ کامل (.zip)</span></button>
             <div class="wa-row" style="gap:8px;">
-              <button type="button" class="wa-btn sm" style="flex:1;" id="wbk-tg-btn" onclick="waSendBackupTelegram()">✈ <span id="wbk-tg-lbl">ارسال به تلگرام</span></button>
-              <button type="button" class="wa-btn sm" style="flex:1;" id="wbk-pass-btn" onclick="waSetBackupPassphrase()">🔐 <span id="wbk-pass-lbl">رمز بکاپ</span></button>
+              <button type="button" class="wa-btn sm" style="flex:1;" id="wbk-tg-btn" onclick="waSendBackupTelegram()"><span id="wbk-tg-lbl">ارسال به تلگرام</span></button>
+              <button type="button" class="wa-btn sm" style="flex:1;" id="wbk-pass-btn" onclick="waSetBackupPassphrase()"><span id="wbk-pass-lbl">رمز بکاپ</span></button>
             </div>
           </div>
         </div>
@@ -2837,7 +2837,7 @@ body.light .wa-err-box { color: #be123c; background: rgba(225, 29, 72, 0.1); }
         </div>
       </div>
 
-      <!-- Sub-tab 3: Tunnel Alert Settings & Manual Heal (Alert-Only v1.1.4) -->
+      <!-- Sub-tab 3: Tunnel Alert Settings & Manual Heal (Alert-Only v1.1.5) -->
       <div id="wtg-pane-hl" class="hidden">
         <div class="wa-card">
           <div class="wa-between" style="margin-bottom:6px;">
@@ -2944,7 +2944,7 @@ body.light .wa-err-box { color: #be123c; background: rgba(225, 29, 72, 0.1); }
         <div class="wa-card">
           <div class="wa-between" style="margin-bottom:8px;">
             <strong style="font-size:.86rem;" data-i="upd_panel">بروزرسانی پنل</strong>
-            <span class="wa-pill sky mono" id="wupd-cur-ver">v1.1.4</span>
+            <span class="wa-pill sky mono" id="wupd-cur-ver">v1.1.5</span>
           </div>
           <div style="font-size:.76rem; color:var(--muted); margin-bottom:8px;" id="wupd-info" data-i="upd_hint">برای بررسی آخرین نسخه روی دکمه زیر بزنید.</div>
           <div id="wupd-sources" style="display:flex; flex-direction:column; gap:5px; font-size:.74rem; margin-bottom:10px; padding:8px 10px; border-radius:10px; background:var(--card2,rgba(255,255,255,.04)); border:1px solid var(--border);">
@@ -3381,8 +3381,15 @@ body.light .wa-err-box { color: #be123c; background: rgba(225, 29, 72, 0.1); }
 
     <!-- 2. Servers -->
     <div class="wa-grid2">
-      <div class="wa-field"><label data-i="lbl_iran_srv">سرور ایران</label><select id="mt-iran" class="wa-sel" onchange="waResetTunTestBox()"></select></div>
-      <div class="wa-field"><label data-i="lbl_for_srv">سرور خارج</label><select id="mt-for" class="wa-sel" onchange="waResetTunTestBox()"></select></div>
+      <div class="wa-field"><label data-i="lbl_iran_srv">سرور ایران</label><select id="mt-iran" class="wa-sel" onchange="waResetTunTestBox(); waResetRouteBox();"></select></div>
+      <div class="wa-field"><label data-i="lbl_for_srv">سرور خارج</label><select id="mt-for" class="wa-sel" onchange="waResetTunTestBox(); waResetRouteBox();"></select></div>
+    </div>
+    <div class="wa-card" style="padding:8px 10px; margin-bottom:10px;" id="mt-rp-card">
+      <div class="wa-between" style="gap:8px;">
+        <span style="font-size:.74rem; font-weight:800; color:var(--muted);" id="mt-rp-lbl" data-i="mt_rp_lbl">پینگ و تست مسیر</span>
+        <button type="button" class="wa-btn sky sm" id="mt-rp-btn" data-i="mt_rp_btn" onclick="waRunRoutePingAndTest()">پینگ و تست</button>
+      </div>
+      <div id="mt-rp-res" class="hidden" style="margin-top:8px; display:flex; flex-direction:column; gap:6px;"></div>
     </div>
     <div class="wa-field hidden" id="mt-relay-wrap"><label data-i="tun_relay">سرور میانی (Relay)</label><select id="mt-relay" class="wa-sel"></select></div>
 
@@ -3439,6 +3446,28 @@ body.light .wa-err-box { color: #be123c; background: rgba(225, 29, 72, 0.1); }
           </div>
         </div>
         <div class="wa-field" id="mt-sni-wrap"><label>SNI <span style="opacity:.6;">(optional)</span></label><input id="mt-sni" class="wa-inp mono" placeholder="www.cloudflare.com"></div>
+        <div id="mt-mp2-opts">
+          <div class="wa-grid2">
+            <div class="wa-field"><label>TLS Fingerprint (uTLS)</label>
+              <select id="mt-fp" class="wa-sel">
+                <option value="chrome">Chrome (Auto)</option>
+                <option value="firefox">Firefox</option>
+                <option value="safari">Safari</option>
+                <option value="edge">Edge</option>
+                <option value="random">Random</option>
+              </select>
+            </div>
+            <div class="wa-field"><label>Pacing Mbps (0=Max)</label><input id="mt-pacing" type="number" min="0" max="10000" class="wa-inp mono" value="0"></div>
+          </div>
+          <label class="wa-check-row">
+            <span>Multi-Chunk SNI Fragment</span>
+            <input type="checkbox" id="mt-tlsfrag">
+          </label>
+          <label class="wa-check-row">
+            <span>PROXY Protocol v2 (Real Client IP)</span>
+            <input type="checkbox" id="mt-pp2">
+          </label>
+        </div>
         <div id="mt-edit-extra" class="hidden">
           <div class="wa-field"><label id="mt-tok-lbl">Token <span style="opacity:.6;">(optional)</span></label><input id="mt-tok" class="wa-inp mono" placeholder="auto / keep existing"></div>
           <div class="wa-grid2">
@@ -3719,7 +3748,7 @@ body.light .wa-err-box { color: #be123c; background: rgba(225, 29, 72, 0.1); }
         <div class="tmu-cmdbar">
           <input id="tmu-quick-inp" type="text" placeholder="Quick command or snippet..." autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" onkeydown="if(event.key==='Enter'){event.preventDefault();tmuSendQuickInput();}">
           <button type="button" class="tmu-cmd-pill" onclick="tmuPasteClipboard()">Paste</button>
-          <button type="button" class="tmu-cmd-pill" onclick="tmuOpenSnippets()" title="Snippets">⚡</button>
+          <button type="button" class="tmu-cmd-pill" onclick="tmuOpenSnippets()" title="Snippets">Snip</button>
           <button type="button" class="tmu-cmd-pill send" onclick="tmuSendQuickInput()" title="Send">↵</button>
         </div>
         <div class="tmu-accbar">
@@ -3795,7 +3824,7 @@ body.light .wa-err-box { color: #be123c; background: rgba(225, 29, 72, 0.1); }
         </div>
         <div class="wa-row" style="gap:5px; flex-wrap:nowrap;">
           <div id="tmu-sftp-crumb" class="tmu-sftp-crumb" style="flex:1; min-width:0;">/</div>
-          <button type="button" class="tmu-sbtn" style="height:29px; padding:0 8px;" onclick="tmuSftpPromptPath()" title="Go to path">✎</button>
+          <button type="button" class="tmu-sbtn" style="height:29px; padding:0 8px;" onclick="tmuSftpPromptPath()" title="Go to path">Path</button>
           <button type="button" class="tmu-sbtn" style="height:29px; padding:0 8px;" onclick="tmuSftpGoUp()" title="Parent folder">..</button>
         </div>
         <div class="tmu-sftp-acts">
@@ -3953,7 +3982,7 @@ body.light .wa-err-box { color: #be123c; background: rgba(225, 29, 72, 0.1); }
         <strong id="tmu-fact-name" class="mono" style="font-size:.86rem; word-break:break-all;">file</strong>
         <div id="tmu-fact-meta" class="mono" style="font-size:.7rem; color:#8c96b2; margin-top:2px;"></div>
       </div>
-      <button type="button" class="wa-btn bad sm" onclick="tmuCloseSub('tmu-m-fact')">✕</button>
+      <button type="button" class="wa-btn bad sm" onclick="tmuCloseSub('tmu-m-fact')">×</button>
     </div>
     <div id="tmu-fact-btns"></div>
   </div>
@@ -4258,6 +4287,8 @@ const I18N = {
     mss_bundle: 'نصب / آپدیت باندل', mss_fresh: 'نصب مجدد از صفر',
     mss_kernel: 'ماژول‌های کرنل', mss_uninst: 'حذف هسته‌ها', mss_scanning: 'در حال اسکن سرور...',
     mt_cc_lbl: 'تایید ۶۰ ثانیه‌ای (بازگشت خودکار)',
+    mt_rp_lbl: 'پینگ و تست مسیر',
+    mt_rp_btn: 'پینگ و تست',
     btn_conf_chg: 'تایید تغییرات', mon_bot_bar: 'تنظیمات بات نوتیفیکیشن مانیتور', mt_adv_sum: 'تنظیمات پیشرفته (اختیاری)',
     lbl_iran_srv: 'سرور مبدا (ایران)', lbl_for_srv: 'سرور مقصد (خارج)',
     bn_profile: 'اولویت تست', bn_bal: 'متعادل (سرعت + پینگ)', bn_spd: 'حداکثر سرعت (Throughput)', bn_png: 'کمترین پینگ و جیتر',
@@ -4356,6 +4387,8 @@ const I18N = {
     mss_bundle: 'Install / Update Bundle', mss_fresh: 'Clean Reinstall',
     mss_kernel: 'Kernel Modules', mss_uninst: 'Remove Cores', mss_scanning: 'Scanning server...',
     mt_cc_lbl: '60s Commit-Confirmed (Auto-Rollback)',
+    mt_rp_lbl: 'Route Ping & DPI Test',
+    mt_rp_btn: 'Ping & Test',
     btn_conf_chg: 'Confirm Changes', mon_bot_bar: 'Monitor Notification Bot Settings', mt_adv_sum: 'Advanced Settings (Optional)',
     lbl_iran_srv: 'Source Server (Iran)', lbl_for_srv: 'Target Server (Foreign)',
     bn_profile: 'Test Profile', bn_bal: 'Balanced (Speed + Ping)', bn_spd: 'Max Throughput (Speed)', bn_png: 'Lowest Latency & Jitter',
@@ -5430,7 +5463,7 @@ function waRenderServers() {
               ${!on ? `<span class="wa-pill bad" style="padding:1px 6px; font-size:.61rem;">${lang === 'fa' ? 'آفلاین' : 'OFFLINE'}</span>` : ''}
             </div>
             <div class="wa-srv-sub mono">${on ? `${esc(ip)} · CPU ${esc(s.cpu || '0%')} · RAM ${esc(s.ram || '0%')}` : `${esc(ip)}${s.last_error ? ' · ' + esc(String(s.last_error).slice(0, 42)) : ''}`}</div>
-            ${on ? `<div class="wa-net-strip mono"><span class="wa-net-rx">↓ ${esc(srvRx)}</span><span class="wa-net-tx">↑ ${esc(srvTx)}</span>${srvUp ? `<span class="wa-net-up">⏱ ${esc(srvUp)}</span>` : ''}</div>` : ''}
+            ${on ? `<div class="wa-net-strip mono"><span class="wa-net-rx">↓ ${esc(srvRx)}</span><span class="wa-net-tx">↑ ${esc(srvTx)}</span>${srvUp ? `<span class="wa-net-up">${esc(srvUp)}</span>` : ''}</div>` : ''}
           </div>
         </div>
         <div class="wa-srv-right">
@@ -5449,7 +5482,7 @@ function waRenderServers() {
             <span class="wa-net-vals mono">
               <span class="wa-net-rx">↓ ${esc(srvRx)}</span>
               <span class="wa-net-tx">↑ ${esc(srvTx)}</span>
-              ${srvUp ? `<span class="wa-net-up">⏱ ${esc(srvUp)}</span>` : ''}
+              ${srvUp ? `<span class="wa-net-up">${esc(srvUp)}</span>` : ''}
             </span>
           </div>
         </div>
@@ -5878,7 +5911,7 @@ function waRefreshSrvStep2Summary() {
   const newHost = ($('ms-host').value || '').trim();
   const oldHost = (s && s.host) || '';
   if ($('ms-p2-name')) $('ms-p2-name').textContent = name;
-  if ($('ms-p2-ip')) $('ms-p2-ip').textContent = (oldHost && newHost && oldHost !== newHost) ? `${oldHost} ➔ ${newHost}` : (newHost || oldHost);
+  if ($('ms-p2-ip')) $('ms-p2-ip').textContent = (oldHost && newHost && oldHost !== newHost) ? `${oldHost} → ${newHost}` : (newHost || oldHost);
 }
 
 function waRenderSrvEditDomainsUI() {
@@ -6218,7 +6251,7 @@ function waRenderSrvReplaceUI() {
         ? (fa ? `عملیات سرور ${j.server_name || ''} تموم شد` : `${j.server_name || 'Server'} Completed`)
         : (fa ? `در حال پردازش سرور ${j.server_name || ''}` : `Processing ${j.server_name || 'Server'}`);
     }
-    if ($('wsrp-sub')) $('wsrp-sub').textContent = (j.old_host && j.new_host && j.old_host !== j.new_host) ? `${j.old_host} ➔ ${j.new_host}` : `${j.new_host || j.old_host || ''}`;
+    if ($('wsrp-sub')) $('wsrp-sub').textContent = (j.old_host && j.new_host && j.old_host !== j.new_host) ? `${j.old_host} → ${j.new_host}` : `${j.new_host || j.old_host || ''}`;
     if ($('wsrp-ov-lbl')) $('wsrp-ov-lbl').textContent = fa ? 'پیشرفت کلی عملیات' : 'Overall Progress';
     if ($('wsrp-stage')) $('wsrp-stage').textContent = stageTxt;
     if ($('wsrp-pct')) {
@@ -6257,7 +6290,7 @@ function waRenderSrvReplaceUI() {
             : (gState === 'skipped' ? (fa ? 'رد شد' : 'SKIPPED') : (fa ? 'در صف' : 'PENDING'))));
           const gPill = gState === 'done' ? 'ok' : (gState === 'failed' ? 'bad' : (gState === 'running' ? 'sky' : ''));
           const pctStr = (gState === 'skipped' && !g.total_count && gPct === 0) ? '—' : (gPct + '%');
-          const numTxt = gState === 'done' ? '✓' : (gState === 'failed' ? '!' : (gState === 'skipped' ? '—' : String(idx + 1)));
+          const numTxt = gState === 'done' ? 'OK' : (gState === 'failed' ? '!' : (gState === 'skipped' ? '—' : String(idx + 1)));
           return `<div class="wa-rep-grp is-${esc(gState)}${isOpen && gSteps.length ? ' open' : ''}">` +
             `<div class="wa-rep-grp-hd" data-sid="${esc(String(openEntry.id))}" data-gkey="${esc(g.key)}" onclick="waToggleSrvRepGrp(this.dataset.sid, this.dataset.gkey)">` +
               `<div class="wa-rep-grp-top">` +
@@ -6317,7 +6350,7 @@ function waRenderSrvReplaceUI() {
             <div class="wa-rd-sub">${esc(stageTxt)}</div>
             <div class="wa-rd-track"><div class="wa-rd-fill" style="width:${pct}%;"></div></div>
           </div>
-          ${isDone ? `<button type="button" class="wa-btn bad sm" style="padding:3px 7px;" data-eid="${esc(String(en.id))}" onclick="event.stopPropagation(); waCloseSrvReplace(this.dataset.eid)">✕</button>` : ''}
+          ${isDone ? `<button type="button" class="wa-btn bad sm" style="padding:3px 7px;" data-eid="${esc(String(en.id))}" onclick="event.stopPropagation(); waCloseSrvReplace(this.dataset.eid)">×</button>` : ''}
         </div>`;
       }).join('');
     }
@@ -6597,7 +6630,7 @@ function waMpCat(tr, ex) {
   const t = String(tr || '').split('@')[0].trim().toLowerCase();
   if (ex && String(ex.preset || '').toLowerCase() === 'gaming') return 'mpulse_gaming';
   if (['hybrid', 'udp-game', 'udpsmux', 'udp', 'pulse-udp', 'mhybrid', 'mudp'].includes(t)) return 'mpulse_gaming';
-  if (['pulse-l3', 'pulse-mesh', 'pulse-mtls', 'mgre', 'mxlan', 'mtls'].includes(t)) return 'mpulse_direct';
+  if (['pulse-ipip', 'pulse-l3', 'pulse-mesh', 'pulse-mtls', 'pulse-grpc', 'pulse-ws', 'pulse-stealth', 'pulse-dns', 'pulse-icmp', 'mipip', 'mgre', 'mxlan', 'mtls', 'mgrpc', 'mws', 'mstealth', 'mdns', 'micmp'].includes(t)) return 'mpulse_direct';
   if (['pulse-realitymux', 'pulse-xhttpsmux', 'pulse-xhttpmux', 'pulse-tlsmux', 'pulse-kcpmux', 'udpmux', 'tcp-mux', 'tls-mux'].includes(t) || t.endsWith('mux')) return 'mpulse_mux';
   return 'mpulse_rev';
 }
@@ -6613,7 +6646,8 @@ function waEngShortLbl(eng, tr) {
   const t = String(tr || '').split('@')[0].trim().toLowerCase();
   if (e === 'mpulse') {
     const mpNames = {
-      'pulse-l3': 'MGRE', 'pulse-mesh': 'MXLAN', 'pulse-mtls': 'MTLS',
+      'pulse-ipip': 'MIPIP', 'pulse-l3': 'MGRE', 'pulse-mesh': 'MXLAN', 'pulse-mtls': 'MTLS',
+      'pulse-grpc': 'MGRPC', 'pulse-ws': 'MWS', 'pulse-stealth': 'MSTEALTH', 'pulse-dns': 'MDNS', 'pulse-icmp': 'MICMP',
       'hybrid': 'MHYBRID', 'udp': 'MUDP', 'udpmux': 'MUDPMUX', 'udpsmux': 'MUDPSMUX',
       'udp-game': 'UDP-GAME', 'pulse-udp': 'MUDP-REV', 'tcp-direct': 'MTCP-DIRECT',
       'pulse-reality': 'MREALITY', 'pulse-xhttps': 'MXHTTPS', 'pulse-xhttp': 'MXHTTP',
@@ -6723,7 +6757,7 @@ function waRenderTunnels() {
               <span class="wa-net-rx">↓ ${esc(rxRate)}</span>
               <span class="wa-net-tx">↑ ${esc(txRate)}</span>
               <span class="wa-net-tot">Σ ${esc(totTraf)}</span>
-              ${tunUp ? `<span class="wa-net-up">⏱ ${esc(tunUp)}</span>` : ''}
+              ${tunUp ? `<span class="wa-net-up">${esc(tunUp)}</span>` : ''}
             </div>
           </div>
         </div>
@@ -6744,7 +6778,7 @@ function waRenderTunnels() {
             <span class="wa-net-vals mono">
               <span class="wa-net-rx">↓ ${esc(rxRate)}</span>
               <span class="wa-net-tx">↑ ${esc(txRate)}</span>
-              ${tunUp ? `<span class="wa-net-up">⏱ ${esc(tunUp)}</span>` : ''}
+              ${tunUp ? `<span class="wa-net-up">${esc(tunUp)}</span>` : ''}
             </span>
           </div>
           <div class="wa-net-card-row">
@@ -6857,7 +6891,7 @@ async function waConfirmTunnelEdit() {
 function waOnTunEngChange() {
   const eng = $('mt-eng').value;
   const map = {
-    mpulse_direct: [['pulse-l3','#1 MGRE (Kernel GRE · IPsec)'],['pulse-mtls','#2 MTLS (Direct TLS 1.3 · BBR)'],['pulse-mesh','#3 MXLAN (Kernel VXLAN · IPsec)']],
+    mpulse_direct: [['pulse-ipip','#1 MIPIP (Kernel IPIP · IPsec)'],['pulse-l3','#2 MGRE (Kernel GRE · IPsec)'],['pulse-mtls','#3 MTLS (Direct TLS 1.3 · BBR)'],['pulse-mesh','#4 MXLAN (Kernel VXLAN · IPsec)'],['pulse-grpc','#5 MGRPC (HTTP/2 · uTLS)'],['pulse-ws','#6 MWS (WebSocket · uTLS)'],['pulse-stealth','#7 MStealth (X25519)'],['pulse-dns','#8 MDNS (DNS Rescue)'],['pulse-icmp','#9 MICMP (ICMP Rescue)']],
     mpulse_gaming: [['hybrid','#1 MHybrid (Gaming UDP + TCP)'],['udp-game','#2 UDP-Game (Multi-Lane FEC)'],['udpsmux','#3 MUDPSMux (KCP+FEC+Pad)'],['udp','#4 MUDP (Raw UDP Only)'],['pulse-udp','#5 MUDP-Rev (Reverse UDP)']],
     mpulse_rev: [['pulse-reality','#1 MReality'],['pulse-xhttps','#2 MXHTTPS'],['pulse-tls','#3 MTLS-Rev'],['pulse-kcp','#4 MKCP'],['pulse-xhttp','#5 MXHTTP'],['tcp-direct','#6 MTCP-Direct'],['pulse-splice','#7 MSplice']],
     mpulse_mux: [['pulse-realitymux','#1 MReality-MUX'],['pulse-xhttpsmux','#2 MXHTTPS-MUX'],['pulse-tlsmux','#3 MTLS-MUX'],['udpmux','#4 MUDPMux'],['pulse-kcpmux','#5 MKCP-MUX'],['pulse-xhttpmux','#6 MXHTTP-MUX'],['tcp-mux','#7 MTCP-MUX'],['tls-mux','#8 TLS-MUX']],
@@ -6879,9 +6913,76 @@ function waOnTunEngChange() {
   if ($('mt-vip-wrap')) {
     $('mt-vip-wrap').classList.add('hidden');
   }
+  if ($('mt-mp2-opts')) {
+    $('mt-mp2-opts').classList.toggle('hidden', !(eng === 'mpulse' || eng.startsWith('mpulse_')));
+  }
   waResetTunTestBox();
 }
+function waResetRouteBox() {
+  const b = $('mt-rp-res');
+  if (b) { b.classList.add('hidden'); b.innerHTML = ''; }
+}
+window._waLastRouteRecs = [];
+function waApplyRouteRec(idx) {
+  const rc = (window._waLastRouteRecs || [])[idx];
+  if (!rc) return;
+  if ($('mt-eng')) { $('mt-eng').value = rc.ui_engine; waOnTunEngChange(); }
+  if ($('mt-tr')) $('mt-tr').value = rc.transport;
+  if ($('mt-ipmode') && rc.ip_mode) $('mt-ipmode').value = rc.ip_mode;
+  if ($('mt-fp') && rc.tls_fingerprint) $('mt-fp').value = rc.tls_fingerprint;
+  if ($('mt-tlsfrag')) $('mt-tlsfrag').checked = !!rc.tls_fragment;
+  toast((lang === 'fa' ? 'پیشنهاد اعمال شد: ' : 'Applied: ') + rc.label);
+}
+async function waRunRoutePingAndTest() {
+  const irId = parseInt(($('mt-iran') && $('mt-iran').value) || '0', 10);
+  const frId = parseInt(($('mt-for') && $('mt-for').value) || '0', 10);
+  if (!irId || !frId || irId === frId) {
+    toast(lang === 'fa' ? 'دو سرور مجزا انتخاب کنید' : 'Select two distinct servers', true);
+    return;
+  }
+  const btn = $('mt-rp-btn'), box = $('mt-rp-res');
+  if (btn) { btn.disabled = true; btn.textContent = '...'; }
+  if (box) {
+    box.classList.remove('hidden');
+    box.innerHTML = `<div class="mono" style="font-size:.72rem;color:var(--muted);">${lang === 'fa' ? 'در حال پینگ و تست مسیر...' : 'Running Ping & Route Test...'}</div>`;
+  }
+  try {
+    const r = await api('api/tunnels/route-profile', 'POST', { iran_server_id: irId, foreign_server_id: frId });
+    if (!r || !r.ok) {
+      if (box) box.innerHTML = `<div class="mono" style="font-size:.72rem;color:var(--red);">${esc((r && r.error) || 'Test failed')}</div>`;
+      return;
+    }
+    const pills = [];
+    const addP = (lbl, st) => {
+      if (!st) return;
+      const ok = !!st.ok;
+      pills.push(`<span class="wa-pill ${ok ? 'ok' : 'bad'} mono" style="font-size:.67rem;">${esc(lbl)}: ${ok ? (st.ms + 'ms') : 'Fail'}</span>`);
+    };
+    if (r.has_fr_v4 !== false) addP('IR→FR v4', r.v4_ir_to_fr);
+    if (r.has_ir_v4 !== false) addP('FR→IR v4', r.v4_fr_to_ir);
+    if (r.has_fr_v6) addP('IR→FR v6', r.v6_ir_to_fr);
+    if (r.has_ir_v6) addP('FR→IR v6', r.v6_fr_to_ir);
+    (r.route_checks || []).forEach(ck => {
+      pills.push(`<span class="wa-pill ${ck.ok ? 'ok' : 'warn'} mono" style="font-size:.66rem;">${esc(lang === 'fa' ? ck.label_fa : ck.label_en)}: ${esc(ck.detail || '')}</span>`);
+    });
+    const diag = lang === 'fa' ? (r.diagnosis_fa || r.diagnosis_en || '') : (r.diagnosis_en || '');
+    const recs = r.recommendations || [];
+    window._waLastRouteRecs = recs;
+    let html = `<div class="wa-row" style="gap:5px;flex-wrap:wrap;">${pills.join('')}</div>`;
+    if (diag) html += `<div style="font-size:.72rem;padding:6px 8px;border-radius:9px;background:var(--surface2);border:1px solid var(--border);">${esc(diag)}</div>`;
+    if (recs.length) {
+      html += recs.map((rc, i) => `<button type="button" class="wa-btn ${i === 0 ? 'ok' : ''} sm" style="width:100%;justify-content:space-between;text-align:start;padding:7px 10px;" onclick="waApplyRouteRec(${i})">
+        <span style="font-weight:800;">#${rc.rank} ${esc(rc.label)}</span>
+        <span class="mono" style="font-size:.68rem;opacity:.85;">${rc.score}%</span>
+      </button>`).join('');
+    }
+    if (box) box.innerHTML = html;
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = lang === 'fa' ? 'پینگ و تست' : 'Ping & Test'; }
+  }
+}
 function waOpenTunnelModal(id) {
+  waResetRouteBox();
   const t = id ? TUNNELS.find(x => +x.id === +id) : null;
   const ir = SERVERS.filter(s => s.role === 'iran');
   const fr = SERVERS.filter(s => s.role !== 'iran');
@@ -6937,6 +7038,10 @@ function waOpenTunnelModal(id) {
     $('mt-ports').value = t.ports || '';
     if ($('mt-preset')) $('mt-preset').value = ex.preset || 'balanced';
     if ($('mt-sni')) $('mt-sni').value = ex.sni || '';
+    if ($('mt-fp')) $('mt-fp').value = ex.utls_fingerprint || 'chrome';
+    if ($('mt-pacing')) $('mt-pacing').value = String(ex.rate_limit_mbps || 0);
+    if ($('mt-tlsfrag')) $('mt-tlsfrag').checked = ex.tls_fragment === true;
+    if ($('mt-pp2')) $('mt-pp2').checked = ex.proxy_protocol === true;
     if ($('mt-tok')) $('mt-tok').value = t.token || '';
     if ($('mt-ir-ip-ov')) $('mt-ir-ip-ov').value = ex.iran_ip_override || '';
     if ($('mt-fr-ip-ov')) $('mt-fr-ip-ov').value = ex.foreign_ip_override || '';
@@ -6953,6 +7058,10 @@ function waOpenTunnelModal(id) {
     if ($('mt-ipmode')) $('mt-ipmode').value = 'v4';
     if ($('mt-preset')) $('mt-preset').value = 'balanced';
     if ($('mt-sni')) $('mt-sni').value = '';
+    if ($('mt-fp')) $('mt-fp').value = 'chrome';
+    if ($('mt-pacing')) $('mt-pacing').value = '0';
+    if ($('mt-tlsfrag')) $('mt-tlsfrag').checked = false;
+    if ($('mt-pp2')) $('mt-pp2').checked = false;
     if ($('mt-tok')) $('mt-tok').value = '';
     if ($('mt-ir-ip-ov')) $('mt-ir-ip-ov').value = '';
     if ($('mt-fr-ip-ov')) $('mt-fr-ip-ov').value = '';
@@ -7361,7 +7470,11 @@ async function waCreateTunnel() {
           iran_ip_override: irOv,
           foreign_ip_override: frOv,
           lb_mode: lbMode,
-          vip_targets: vipTargets
+          vip_targets: vipTargets,
+          utls_fingerprint: ($('mt-fp') && $('mt-fp').value) || 'chrome',
+          tls_fragment: $('mt-tlsfrag') ? !!$('mt-tlsfrag').checked : undefined,
+          proxy_protocol: !!($('mt-pp2') && $('mt-pp2').checked),
+          rate_limit_mbps: parseInt(($('mt-pacing') && $('mt-pacing').value) || '0', 10) || 0
         }, ezOpts), 90000);
       } else {
         r = await api('api/tunnels/' + id, 'PUT', Object.assign({
@@ -7380,7 +7493,11 @@ async function waCreateTunnel() {
           iran_ip_override: irOv,
           foreign_ip_override: frOv,
           override_ips_set: true,
-          commit_confirmed: commitConf
+          commit_confirmed: commitConf,
+          utls_fingerprint: selEng === 'mpulse' && $('mt-fp') ? ($('mt-fp').value || 'chrome') : undefined,
+          tls_fragment: selEng === 'mpulse' && $('mt-tlsfrag') ? !!$('mt-tlsfrag').checked : undefined,
+          proxy_protocol: selEng === 'mpulse' && $('mt-pp2') ? !!$('mt-pp2').checked : undefined,
+          rate_limit_mbps: selEng === 'mpulse' && $('mt-pacing') ? (parseInt($('mt-pacing').value || '0', 10) || 0) : undefined
         }, ezOpts), 90000);
       }
     } else if (tunCreateMode === 'multihop') {
@@ -7395,7 +7512,11 @@ async function waCreateTunnel() {
         ports,
         ip_mode: ipMode,
         preset,
-        sni
+        sni,
+        utls_fingerprint: selEng === 'mpulse' && $('mt-fp') ? ($('mt-fp').value || 'chrome') : '',
+        tls_fragment: selEng === 'mpulse' && $('mt-tlsfrag') ? !!$('mt-tlsfrag').checked : undefined,
+        proxy_protocol: selEng === 'mpulse' && $('mt-pp2') ? !!$('mt-pp2').checked : false,
+        rate_limit_mbps: selEng === 'mpulse' && $('mt-pacing') ? (parseInt($('mt-pacing').value || '0', 10) || 0) : 0
       }, ezOpts), 90000);
     } else {
       r = await api('api/tunnels', 'POST', Object.assign({
@@ -7408,7 +7529,11 @@ async function waCreateTunnel() {
         ports,
         ip_mode: ipMode,
         preset,
-        sni
+        sni,
+        utls_fingerprint: selEng === 'mpulse' && $('mt-fp') ? ($('mt-fp').value || 'chrome') : '',
+        tls_fragment: selEng === 'mpulse' && $('mt-tlsfrag') ? !!$('mt-tlsfrag').checked : undefined,
+        proxy_protocol: selEng === 'mpulse' && $('mt-pp2') ? !!$('mt-pp2').checked : false,
+        rate_limit_mbps: selEng === 'mpulse' && $('mt-pacing') ? (parseInt($('mt-pacing').value || '0', 10) || 0) : 0
       }, ezOpts), 90000);
     }
 
@@ -8749,7 +8874,7 @@ async function waCheckUpdate(quiet) {
     const r = await api('api/update/check');
     if (r && r.ok) {
       const c = r.check || {};
-      const curVer = 'v' + (c.current_version || '1.1.4') + (c.installed_beta_build > 0 ? (' • B' + c.installed_beta_build) : '');
+      const curVer = 'v' + (c.current_version || '1.1.5') + (c.installed_beta_build > 0 ? (' • B' + c.installed_beta_build) : '');
       if ($('wa-ver-lbl')) $('wa-ver-lbl').textContent = curVer;
       if ($('wa-dr-ver')) $('wa-dr-ver').textContent = curVer;
       if ($('wupd-cur-ver')) $('wupd-cur-ver').textContent = curVer;
@@ -10278,7 +10403,7 @@ function tmuRenderHosts() {
         ? `<span class="tmu-warn-ring" title="${!it.online ? 'Offline / Check Auth' : 'Password needed'}">!</span>`
         : '');
     const delBtn = it.kind === 'custom'
-      ? `<button type="button" class="tmu-mini-act" style="color:#fda4af;" onclick="event.stopPropagation(); tmuDeleteCustomHost('${esc(it.custom.host)}', ${+it.custom.port || 22})" title="Delete">✕</button>`
+      ? `<button type="button" class="tmu-mini-act" style="color:#fda4af;" onclick="event.stopPropagation(); tmuDeleteCustomHost('${esc(it.custom.host)}', ${+it.custom.port || 22})" title="Delete">×</button>`
       : '';
     return `<div class="tmu-host-card ${isLive ? 'is-live' : ''}" data-hkey="${esc(it.key)}" onclick="tmuOnHostCardTap(this.dataset.hkey)">
       <div class="tmu-host-l">
@@ -10862,7 +10987,7 @@ async function tmuOpenSnippets() {
           <div class="tmu-f-name">${esc(s.name || 'Snippet')}</div>
           <div class="tmu-f-sub">${esc(s.command || '')}</div>
         </div>
-        <span style="color:#35d07f; font-weight:800; font-size:.82rem;">▶</span>
+        <span style="color:#35d07f; font-weight:800; font-size:.82rem;">&gt;</span>
       </div>`).join('');
   }
   tmuOpenSub('tmu-m-snip');
@@ -11430,7 +11555,7 @@ function tmuS2sRenderBrowser() {
     return `<div class="tmu-s2s-item ${picked ? 'picked' : ''}" data-p="${esc(e.path)}" data-dir="${e.is_dir ? '1' : '0'}" onclick="tmuS2sRowTap(this.dataset.p, this.dataset.dir==='1')">
       <span style="display:flex;align-items:center;gap:6px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">
         ${isPull ? `<input type="checkbox" ${picked ? 'checked' : ''} onclick="event.stopPropagation(); tmuS2sTogglePick('${esc(e.path)}')" style="accent-color:#35d07f;">` : ''}
-        <span>${e.is_dir ? '📁' : '📄'}</span>
+        <span>${e.is_dir ? '[D]' : '[F]'}</span>
         <span>${esc(e.name)}</span>
       </span>
       <span class="mono" style="font-size:.67rem; color:#8c96b2;">${e.is_dir ? '›' : fmtBytes(e.size || 0)}</span>
