@@ -368,6 +368,7 @@ func buildMPulseDeployScripts(t *db.Tunnel, iran, foreign *db.Server, ports []in
 			"profile":    profile,
 			"token":      token,
 			"stats_port": statsPort,
+			"dscp":       -1, // disable forced DSCP EF (0xB8) marking so ISP QoS policers never drop/reset flows
 		}
 		if ex.MTU >= 900 && ex.MTU <= 1500 {
 			cfg["mtu"] = ex.MTU
@@ -518,10 +519,10 @@ func buildMPulseDeployScripts(t *db.Tunnel, iran, foreign *db.Server, ports []in
 			entryCfg["tls_fingerprint"] = fp
 			exitCfg["tls_fingerprint"] = fp
 		}
-		if ex.TLSFragment != nil {
-			entryCfg["tls_fragment"] = *ex.TLSFragment
-			exitCfg["tls_fragment"] = *ex.TLSFragment
-		}
+		// Never force tls_fragment unless explicitly enabled (prevents handshake stalls & middlebox drops)
+		tlsFrag := ex.TLSFragment != nil && *ex.TLSFragment
+		entryCfg["tls_fragment"] = tlsFrag
+		exitCfg["tls_fragment"] = tlsFrag
 		if ex.ProxyProtocol {
 			entryCfg["proxy_protocol"] = true
 			exitCfg["proxy_protocol"] = true

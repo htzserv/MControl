@@ -926,14 +926,15 @@ func (h *Handler) StartMonitorDaemon() {
 					if waitSec < 1 {
 						waitSec = 10
 					}
-					// Fast re-check during retries (2s) so real outages confirm DOWN in ~4-6s, and every <=3s while DOWN for instant UP recovery.
+					// Bounded retry re-check (<=5s) so transient 2-3s reconnect blips do not exhaust all retries
+					// within 4s while real outages still confirm DOWN quickly, and <=5s while DOWN for fast UP recovery.
 					if m.FailStreak > 0 && m.FailStreak < m.Retries {
-						if waitSec > 2 {
-							waitSec = 2
+						if waitSec > 5 {
+							waitSec = 5
 						}
 					} else if m.Status == "down" {
-						if waitSec > 3 {
-							waitSec = 3
+						if waitSec > 5 {
+							waitSec = 5
 						}
 					}
 					if now-m.LastCheckAt < waitSec {

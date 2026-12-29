@@ -998,10 +998,11 @@ mc_check_conn() {
   fi`, port, pCheck, sshclient.ShQuote(unitName))
 	}
 
-	forceLive := r.URL.Query().Get("force") == "1" || onlyID > 0
+	forceLive := r.URL.Query().Get("force") == "1"
+	bypassBusy := forceLive || onlyID > 0
 	for iranID, group := range byIran {
 		// Per-Iran-server singleflight guard prevents UI ?server_id=X and background checker from colliding (<0.4s -> 0 B/s flicker)
-		if !forceLive {
+		if !bypassBusy {
 			h.tunLiveSrvMu.Lock()
 			if h.tunLiveSrvBusy == nil {
 				h.tunLiveSrvBusy = map[int64]bool{}
@@ -1026,7 +1027,7 @@ mc_check_conn() {
 		}
 		iranSrv, err := h.store.GetServerWithSecret(iranID)
 		if err != nil || iranSrv == nil {
-			if !forceLive {
+			if !bypassBusy {
 				h.tunLiveSrvMu.Lock()
 				delete(h.tunLiveSrvBusy, iranID)
 				h.tunLiveSrvMu.Unlock()
@@ -1532,7 +1533,8 @@ except Exception:
 				// treat transient ICMP/probe misses as CONNECTED rather than flapping DOWN!
 				if !connOK && st == "active" && rxBps > 0 {
 					detLow := strings.ToLower(connDet)
-					if detLow == "tunnel unreachable" || detLow == "no active udp peer" || detLow == "gost exit unreachable" || detLow == "no active peer" {
+					if detLow == "tunnel unreachable" || detLow == "no active udp peer" || detLow == "gost exit unreachable" || detLow == "no active peer" ||
+						detLow == "mpulse unreachable" || detLow == "wattun session disconnected" || detLow == "wattun unreachable" {
 						connOK = true
 						if connCnt <= 0 {
 							connCnt = 1
@@ -1655,7 +1657,7 @@ except Exception:
 				mu.Unlock()
 			}
 		}(iranSrv, cmd, group, func() int64 {
-			if forceLive {
+			if bypassBusy {
 				return 0
 			}
 			return iranID
@@ -1695,8 +1697,7 @@ except Exception:
 				detLow := strings.ToLower(val.ConnDetail)
 				immediateDown := forceLive ||
 					strings.Contains(detLow, "service stopped") ||
-					strings.Contains(detLow, "offline") ||
-					strings.Contains(detLow, "unreachable")
+					strings.Contains(detLow, "offline")
 				lastInc, hasLast := h.tunFailLastAt[tidInt]
 				if !hasLast || cacheNow.Sub(lastInc) >= 2*time.Second || h.tunFailStreak[tidInt] == 0 {
 					h.tunFailStreak[tidInt]++
@@ -8453,17 +8454,21 @@ func (h *Handler) markServerTunnelsOffline(serverID int64, srvName string) {
 }
 
 func (h *Handler) probeTunnelLive(tunnelID int64) (tunnelLivePing, bool) {
-	// Reuse very fresh (< 3s) live cache only when confirmed connected (never short-circuit a pending verification probe).
+	// Reuse recent (< 8s) confirmed-connected live cache populated by StartTunnelLiveChecker (every 10s)
+	// so monitor ticks do not hammer the Iran server with redundant concurrent SSH/Agent probes.
+	// Never short-circuit a pending "(verifying)" confirmation probe or a disconnected state.
 	h.tunLiveCacheMu.RLock()
 	if cached, ok := h.tunLiveCache[tunnelID]; ok {
-		if at, okAt := h.tunLiveCacheAt[tunnelID]; okAt && time.Since(at) < 3*time.Second && cached.Connected && !strings.HasSuffix(cached.ConnDetail, "(verifying)") {
+		if at, okAt := h.tunLiveCacheAt[tunnelID]; okAt && time.Since(at) < 8*time.Second && cached.Connected && !strings.HasSuffix(cached.ConnDetail, "(verifying)") {
 			h.tunLiveCacheMu.RUnlock()
 			return cached, true
 		}
 	}
 	h.tunLiveCacheMu.RUnlock()
 
-	req, err := http.NewRequest("GET", fmt.Sprintf("/api/tunnels/live-pings?id=%d&force=1", tunnelID), nil)
+	// Omit &force=1 so single-tunnel monitor/confirmation probes still honor Iran unreachable
+	// 2-strike tolerance and 2-strike verifying guard against transient 1-2s micro-blips.
+	req, err := http.NewRequest("GET", fmt.Sprintf("/api/tunnels/live-pings?id=%d", tunnelID), nil)
 	if err != nil {
 		return tunnelLivePing{}, false
 	}
