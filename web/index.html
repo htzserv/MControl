@@ -4889,10 +4889,7 @@ body.tp-tun-tools #tab-tunnels .toolbar #btn-open-msmart { display: none !import
 }
 .tun-heal-pill:hover { transform: translateY(-1px); background: color-mix(in srgb, var(--green, #10b981) 24%, transparent); }
 .tun-heal-pill.is-off {
-  border-color: var(--border);
-  background: color-mix(in srgb, var(--muted) 10%, transparent);
-  color: var(--muted);
-  opacity: .72;
+  display: none !important;
 }
 .tun-heal-ico {
   width: 12px;
@@ -6876,6 +6873,15 @@ body.tp-dc-cols-4 .dc-srv-grid { grid-template-columns: repeat(4, minmax(0, 1fr)
   flex-wrap: wrap;
   min-width: 0;
   flex: 1 1 auto;
+}
+#tunnels-list .tun-card-right {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 7px;
+  flex-wrap: wrap;
+  flex-shrink: 0;
+  margin-inline-start: auto;
 }
 #tunnels-list .tun-card-name {
   font-size: 1.02rem;
@@ -20334,7 +20340,7 @@ html body[data-te-v2="1"][data-mc-advanced2="true"] #chrome #util-bar {
       </span>
       <span class="nav-bub-drawer ver-slide-drawer">
         <span class="ver-side-lbl" id="nav-ver-side-lbl">Update</span>
-        <span class="mono" id="nav-ver-lbl">v1.2.0</span>
+        <span class="mono" id="nav-ver-lbl">v1.2.1</span>
         <span class="ver-upd-drawer" id="nav-ver-drawer">
           <span class="ver-upd-sep">•</span>
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5"/><path d="m5 12 7-7 7 7"/></svg>
@@ -28465,21 +28471,21 @@ async function loadTunnels() {
                 : (fa ? 'ساخته‌شده با Smart Tunnel (بهینه‌ترین پروتکل)' : 'Created by Smart Tunnel (optimal protocol)');
               return `<span class="tun-smart-pill ${isPaused ? 'is-paused' : ''} mono" onclick="toggleSmartTunnelBadge(event, ${tu.id})" title="${esc(tip)}"><span class="mc-vi is-accent" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3-1.9 5.8a2 2 0 0 1-1.3 1.3L3 12l5.8 1.9a2 2 0 0 1 1.3 1.3L12 21l1.9-5.8a2 2 0 0 1 1.3-1.3L21 12l-5.8-1.9a2 2 0 0 1-1.3-1.3Z"/></svg></span> SMART${isPaused ? ' · OFF' : ''}</span>`;
             })()}
-            <span class="tun-conn-pill ${connCls} mono" data-tun-conn-wrap="${tu.id}" onclick="event.stopPropagation(); refreshTunnelLivePings(${tu.id})" title="${esc(connTip)}"><span class="tc-dot"></span><span data-tun-conn="${tu.id}">${esc(connTxt)}</span></span>
             <span class="badge tun-ping-pill ${pCls} mono" data-tun-ping-wrap="${tu.id}" onclick="event.stopPropagation(); refreshTunnelLivePings(${tu.id})" title="${fa ? 'پینگ لحظه‌ای تانل — برای بروزرسانی کلیک کنید' : 'Live Tunnel Ping — click to refresh'}"><span class="mc-vi is-accent" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg></span> <span data-tun-ping="${tu.id}">${esc(cachedPing)}</span></span>
-            <span class="badge ${bCls} tun-status-pill${isErr ? ' tun-err-trigger' : ''}" data-tun-st="${tu.id}"${errAttrs} onclick="event.stopPropagation()">${esc(tu.status.toUpperCase())}${isErr ? ' ⓘ' : ''}</span>
             ${ok ? (() => {
-              const hc = (typeof TUN_HEALER_CFG !== 'undefined' && TUN_HEALER_CFG) ? TUN_HEALER_CFG : { enabled: true, disabled_ids: [] };
+              const hc = (typeof TUN_HEALER_CFG !== 'undefined' && TUN_HEALER_CFG) ? TUN_HEALER_CFG : { enabled: false, disabled_ids: [] };
               const dis = new Set((hc.disabled_ids || []).map(Number));
               const hOn = !!hc.enabled && !dis.has(+tu.id);
-              const hIco = hOn
-                ? '<svg class="tun-heal-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="M9 12l2 2 4-4"/></svg>'
-                : '<svg class="tun-heal-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>';
-              const hLbl = hOn ? (fa ? 'روشن' : 'ON') : (fa ? 'خاموش' : 'OFF');
-              return `<span class="tun-heal-pill ${hOn ? '' : 'is-off'} mono" data-tun-heal="${tu.id}" onclick="event.stopPropagation(); openTunnelHealerModal()" title="${fa ? (hOn ? 'هیلر اتوماتیک هوشمند فعال است — کلیک برای تنظیمات' : 'هیلر اتوماتیک غیرفعال است — کلیک برای فعال‌سازی') : (hOn ? 'Smart Auto-Healer ON — click to configure' : 'Auto-Healer OFF — click to enable')}">${hIco}<span>${hLbl}</span></span>`;
+              const hIco = '<svg class="tun-heal-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="M9 12l2 2 4-4"/></svg>';
+              const hLbl = fa ? 'روشن' : 'ON';
+              return `<span class="tun-heal-pill ${hOn ? '' : 'is-off'} mono" data-tun-heal="${tu.id}" onclick="event.stopPropagation(); openTunnelHealerModal()" title="${fa ? 'هیلر اتوماتیک هوشمند فعال است — کلیک برای تنظیمات' : 'Smart Auto-Healer ON — click to configure'}">${hIco}<span>${hLbl}</span></span>`;
             })() : ''}
           </div>
-          <span class="tun-chev">▾</span>
+          <div class="tun-card-right">
+            <span class="tun-conn-pill ${connCls} mono" data-tun-conn-wrap="${tu.id}" onclick="event.stopPropagation(); refreshTunnelLivePings(${tu.id})" title="${esc(connTip)}"><span class="tc-dot"></span><span data-tun-conn="${tu.id}">${esc(connTxt)}</span></span>
+            <span class="badge ${bCls} tun-status-pill${isErr ? ' tun-err-trigger' : ''}" data-tun-st="${tu.id}"${errAttrs} onclick="event.stopPropagation()">${esc(tu.status.toUpperCase())}${isErr ? ' ⓘ' : ''}</span>
+            <span class="tun-chev">▾</span>
+          </div>
         </div>
 
         <div class="tun-card-body">
@@ -42606,7 +42612,7 @@ function ensureNavCompactMenu() {
       `</button>` +
       `<button type="button" class="ncm-row" id="ncm-upd-row" onclick="closeNavCompactMenu(); openUpdateModal()">` +
         `<span class="ncm-l"><span class="ncm-ico" style="color:var(--accent);"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5"/><path d="m5 12 7-7 7 7"/></svg></span><span id="ncm-upd-txt">Update</span></span>` +
-        `<span class="ncm-r"><span class="ncm-pill" id="ncm-upd-badge" style="display:none;"></span><span class="ncm-pill mono" id="ncm-ver-pill">v1.2.0</span></span>` +
+        `<span class="ncm-r"><span class="ncm-pill" id="ncm-upd-badge" style="display:none;"></span><span class="ncm-pill mono" id="ncm-ver-pill">v1.2.1</span></span>` +
       `</button>` +
       `<div class="ncm-sep"></div>` +
       `<div class="ncm-inline">` +
@@ -42762,7 +42768,7 @@ function syncNavCompactMenu() {
   }
 
   const vLbl = $('nav-ver-lbl');
-  if ($('ncm-ver-pill') && vLbl) $('ncm-ver-pill').textContent = vLbl.textContent || 'v1.2.0';
+  if ($('ncm-ver-pill') && vLbl) $('ncm-ver-pill').textContent = vLbl.textContent || 'v1.2.1';
   const updRow = $('ncm-upd-row');
   if (updRow) updRow.classList.toggle('has-upd', hasUpd);
   const uBdg = $('ncm-upd-badge');
@@ -51197,7 +51203,7 @@ function paintTunnelHealerBtn() {
   const lbl = $('btn-tun-healer-lbl');
   const fa = (typeof lang !== 'undefined' && lang === 'fa');
   const alertOn = !!(TUN_HEALER_CFG && TUN_HEALER_CFG.telegram_alert !== false);
-  const on = false;
+  const on = !!(TUN_HEALER_CFG && TUN_HEALER_CFG.enabled);
   if (btn && lbl) {
     btn.classList.toggle('btn-ok', alertOn);
     btn.classList.toggle('is-healer-off', !alertOn);

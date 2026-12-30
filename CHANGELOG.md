@@ -1,3 +1,15 @@
+## v1.2.1 — UI Polish, Multi-Spectrum Tunnel Badges & Updater Channel Fix
+
+### Tunnel Row Layout, Colors & Clean Badges
+- **Right-Aligned Tunnel Status & Connection Pills (`web/index.html`):** Moved `CONNECTED / DISCONNECTED` and `ACTIVE / STOPPED / ERROR` pills to the right end of each tunnel row next to the expand arrow, keeping tunnel name, protocol badge, and live ping cleanly balanced on the left.
+- **Conditional Healer Badge (`web/index.html`):** Hidden the muted `OFF` Healer pill completely when Auto-Healer is disabled; the active green Healer badge is now displayed only when Healer is enabled (also fixed `paintTunnelHealerBtn` to honor live `TUN_HEALER_CFG.enabled`).
+- **Distinct Multi-Spectrum ColorHexa Tunnel Palette & Concise Labels (`web/index.html`, `web/simple.html`, `web/test-net.js`, `web/test.css`):** Assigned widely separated, high-contrast ColorHexa colors for Light & Dark modes (Royal Blue `MGRE`, Charcoal Black `RATHOLE`, Crimson Red `MREALITY-MUX`, Tangerine Orange `MTLS-MUX`, Golden Yellow `MXHTTPS`, Purple, Brown, Slate Gray, Olive, Indigo), shortened MPulse labels (`MPULSE MUX:MREALITY-MUX` → `MREALITY-MUX`, `MPULSE DIRECT:MGRE` → `MGRE`), and removed protocol suffixes from `RATHOLE`.
+- **Cleaner Spacing & Simplified Tunnel Modals (`web/index.html`, `web/simple.html`, `web/test-net.js`, `internal/api/mpulse.go`):** Added generous breathing room between the floating top navigation bar, page action toolbar, and lists; widened `#nav-compact-menu` so `Appearance` never clips; removed manual uTLS/SNI Fragment/PROXY v2/Pacing fields and the 3 Ping & Test recommendation cards from UIs while automatically applying the strongest Chrome uTLS (`TLS 1.3`) and hardware AEAD/IPsec encryption on the backend.
+
+### Stable ↔ Beta Updater Channel Tracking Fix
+- **Fixed Beta Marker Overwrite & Stable Channel Reset (`internal/updater/updater.go`, `internal/api/api.go`, `internal/api/tg_ops.go`, `main.go`):** Removed a stray `syncChannelMarkers(false, ...)` call that overwrote `.channel` back to `stable` after installing Beta (which previously caused `main.go` to reset `installed_beta_build` to `0` on restart), added fallback `beta-meta.json` fetching, stopped settings saves from clobbering `.channel`, and cleared `beta_builds` cleanly when switching back to Stable.
+- **PWA Cache:** Bumped Service Worker cache to `mcontrol-pwa-v373`.
+
 ## v1.2.0 — First Public Release
 
 > **MControl v1.2.0** marks the **First Public Release** — a production-hardened milestone uniting multi-engine tunneling (**MPulse v2.0**, **WatTunnel v4.7**, **Backhaul**, **Rathole**, **Paqet**, **GOST**, **WireGuard**, and **Multi-Hop**), fast **Ping & Test** Route/DPI profiling, **System Doctor**, **Peer Agent v4.1 (Veil)**, **Cloud DNS & 1-Click SSL**, **Uptime Monitoring**, **Multi-Tenant SaaS**, and **Desktop / Mobile PWA / Telegram Mini App** interfaces after a full end-to-end security, networking, and reliability audit.
