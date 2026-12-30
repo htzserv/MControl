@@ -760,7 +760,9 @@ func (h *Handler) executeMonitorCheck(m *db.Monitor) {
 		}
 		return downSince
 	}())
-	h.invalidateMonitorListCache()
+	if newStatus != prevStatus {
+		h.invalidateMonitorListCache()
+	}
 	h.broadcastLive("monitors")
 
 	cfg := h.loadUptimeCfg()
@@ -999,6 +1001,16 @@ func (h *Handler) invalidateMonitorListCache() {
 }
 
 func (h *Handler) buildMonitorsListJSON() ([]byte, error) {
+	h.monBuildMu.Lock()
+	defer h.monBuildMu.Unlock()
+	h.monCacheMu.RLock()
+	if len(h.monCacheJSON) > 0 && time.Since(h.monCacheAt) < 1500*time.Millisecond {
+		cached := h.monCacheJSON
+		h.monCacheMu.RUnlock()
+		return cached, nil
+	}
+	h.monCacheMu.RUnlock()
+
 	list, err := h.store.ListMonitors()
 	if err != nil {
 		return nil, err

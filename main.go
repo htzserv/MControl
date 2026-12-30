@@ -214,10 +214,10 @@ func main() {
 	flag.Parse()
 	updater.SetDataDir(*dataDir)
 	if os.Getenv("GOGC") == "" {
-		debug.SetGCPercent(50)
+		debug.SetGCPercent(75)
 	}
 	if os.Getenv("GOMEMLIMIT") == "" {
-		debug.SetMemoryLimit(128 << 20)
+		debug.SetMemoryLimit(256 << 20)
 	}
 
 	if *cliGet != "" {

@@ -265,7 +265,6 @@ window.renderDashboardView = function (root) {
                     <td class="mono" style="color:${conn ? 'var(--ok)' : 'var(--bad)'};">${esc(lp.ping_ms || (conn ? 'OK' : 'DOWN'))}</td>
                     <td class="mono" style="font-size:0.72rem;">↓${esc(lp.rx_rate || '0B/s')} ↑${esc(lp.tx_rate || '0B/s')}</td>
                     <td><div class="tx-row" style="gap:4px; justify-content:flex-end;">
-                      <button type="button" class="tx-btn xs" onclick="rotateTunnelPort(${tu.id})" title="Rotate Port"><span class="tx-vi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 3 21 3 21 8"/><line x1="4" y1="20" x2="21" y2="3"/><polyline points="21 16 21 21 16 21"/><line x1="15" y1="15" x2="21" y2="21"/></svg></span></button>
                       <button type="button" class="tx-btn xs" onclick="tunnelAction(${tu.id},'restart')" title="Restart">↻</button>
                       <button type="button" class="tx-btn xs" onclick="goView('tunnels'); setTimeout(()=>openTunnelModal(${tu.id}), 40)" title="Edit"><span class="tx-vi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3a2.83 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/></svg></span></button>
                     </div></td>
@@ -278,7 +277,7 @@ window.renderDashboardView = function (root) {
 
       <div class="tx-card">
         <div class="tx-card-hdr">
-          <div class="tx-card-title">${ic('activity', 16)}<span>${isFa() ? 'رویدادهای اخیر هیلر، پورت و مانیتورینگ' : 'Recent Healer, Port-Rotate & Monitor Events'}</span></div>
+          <div class="tx-card-title">${ic('activity', 16)}<span>${isFa() ? 'رویدادهای اخیر هیلر و مانیتورینگ' : 'Recent Healer & Monitor Events'}</span></div>
           <button type="button" class="tx-btn xs" onclick="openHealerDrawer()">${isFa() ? 'لاگ هیلر' : 'Healer Log'}</button>
         </div>
         ${renderDashActivityFeed()}

@@ -1660,7 +1660,8 @@ func (h *Handler) applyAndStartOutbound(req outboundConfig) (int, string, int, e
 		}
 	}
 	// Atomic validate on temp file first so an invalid config NEVER clobbers a working live outbound!
-	tmpCfgPath := outboundCfgPath + ".tmp"
+	// Keep the .json extension so Xray 26.x auto-detects the config format during -test validation.
+	tmpCfgPath := strings.TrimSuffix(outboundCfgPath, ".json") + ".tmp.json"
 	if err := os.WriteFile(tmpCfgPath, b, 0600); err != nil {
 		return 0, "", http.StatusInternalServerError, fmt.Errorf("write temp config failed: %w", err)
 	}

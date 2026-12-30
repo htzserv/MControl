@@ -89,6 +89,7 @@ type Handler struct {
 	monDownLastAlert map[int64]int64
 	monOKStreak      map[int64]int
 	monCacheMu       sync.RWMutex
+	monBuildMu       sync.Mutex
 	monCacheJSON     []byte
 	monCacheAt       time.Time
 	cfCacheMu        sync.RWMutex

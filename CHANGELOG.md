@@ -1,3 +1,16 @@
+## v1.2.3 — Emergency Self-Update Loop Fix, Xray 26.x Outbound Fix & Monitor CPU/SQLite Optimization
+
+### Critical Crash-Loop & Hardware Spike Fixes
+- **Fixed Infinite License Remote Self-Update Restart Loop (`internal/api/license_api.go`, `internal/updater/updater.go`):**
+  - Added pre-flight version checking (`updater.CheckAll`) and a 15-minute command signature cooldown before downloading update archives from remote `UpdateCommand` responses, persisting markers *before* launching async updates so missing/rolling `IssuedAt` timestamps can never trigger repeated self-updates.
+  - Added executable `SHA-256` comparison (`ErrAlreadyUpToDate`) in `swapPreparedBinary` across ZIP, raw binary, and direct URL updates so an identical binary is never swapped or restarted in a loop.
+- **Fixed Xray 26.x Master Outbound Auto-Restore Validation Failure (`internal/api/outbound.go`):** Renamed the atomic test-validation temp file from `/etc/mcontrol/xray-outbound.json.tmp` to `/etc/mcontrol/xray-outbound.tmp.json` so Xray 26.x auto-detects JSON format cleanly during `xray run -test`.
+
+### SQLite, Monitor SSE & Memory Stability Improvements
+- **Indexed & Cached 30-Day Monitor Stats (`internal/db/monitor.go`, `internal/db/db.go`, `internal/api/monitor.go`, `web/index.html`):** Added covering index `idx_monitor_beats_stats`, cached `GetAllMonitorStatsBulk()` for 30s, added singleflight coalescing in `buildMonitorsListJSON()`, stopped wiping the monitor JSON cache on unchanged routine beats, and scoped SSE monitor UI reloads to active `monitor`/`overview` tabs.
+- **Balanced Default GC Limits (`main.go`):** Raised fallback `GOGC` (`50 → 75`) and `GOMEMLIMIT` (`128 MiB → 256 MiB`) to prevent GC thrashing on Master panels without systemd overrides.
+- **UI Cleanup (`web/test-net.js`, `web/sw.js`):** Removed the last leftover port-rotation button in Test NOC dashboard and bumped Service Worker cache to `mcontrol-pwa-v375`.
+
 ## v1.2.2 — Rathole Status Accuracy, Tunnel Port Rotation Removal & MPulse v2.0.2 Alignment
 
 ### Rathole Health Detection & Heartbeat Stability

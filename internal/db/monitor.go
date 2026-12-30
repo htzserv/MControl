@@ -102,6 +102,7 @@ func (s *Store) migrateMonitor() error {
 	CREATE INDEX IF NOT EXISTS idx_monitor_beats_mid ON monitor_beats(monitor_id, created_at DESC);
 	CREATE INDEX IF NOT EXISTS idx_monitor_beats_ts ON monitor_beats(created_at);
 	CREATE INDEX IF NOT EXISTS idx_monitor_beats_mid_id ON monitor_beats(monitor_id, id DESC);
+	CREATE INDEX IF NOT EXISTS idx_monitor_beats_stats ON monitor_beats(created_at, monitor_id, status, latency_ms);
 	CREATE TABLE IF NOT EXISTS monitor_incidents (
 		id INTEGER PRIMARY KEY AUTOINCREMENT,
 		monitor_id INTEGER NOT NULL DEFAULT 0,
@@ -271,6 +272,9 @@ func (s *Store) UpdateMonitorState(id int64, status string, failStreak, latencyM
 func (s *Store) DeleteMonitor(id int64) error {
 	_, _ = s.db.Exec("DELETE FROM monitor_beats WHERE monitor_id = ?", id)
 	_, err := s.db.Exec("DELETE FROM monitors WHERE id = ?", id)
+	s.monStatsMu.Lock()
+	s.monStatsAt = time.Time{}
+	s.monStatsMu.Unlock()
 	return err
 }
 
@@ -357,6 +361,9 @@ func (s *Store) PruneMonitorHistory(days int) {
 		}
 	}
 	if pruned > 0 {
+		s.monStatsMu.Lock()
+		s.monStatsAt = time.Time{}
+		s.monStatsMu.Unlock()
 		_, _ = s.db.Exec("PRAGMA wal_checkpoint(TRUNCATE);")
 	}
 }
@@ -436,6 +443,9 @@ func (s *Store) PruneMetricPoints(days int) {
 		}
 	}
 	if pruned > 0 {
+		s.monStatsMu.Lock()
+		s.monStatsAt = time.Time{}
+		s.monStatsMu.Unlock()
 		_, _ = s.db.Exec("PRAGMA wal_checkpoint(TRUNCATE);")
 	}
 }
@@ -468,8 +478,18 @@ type MonitorBulkStat struct {
 	AvgLatency24 int
 }
 
-// GetAllMonitorStatsBulk computes 24h/7d/30d uptime and 24h avg latency for ALL monitors in ONE SQLite pass.
+// GetAllMonitorStatsBulk computes 24h/7d/30d uptime and 24h avg latency for ALL monitors in ONE SQLite pass,
+// cached for 30s so frequent monitor checks & SSE refreshes do not re-scan 30 days of beats every second.
 func (s *Store) GetAllMonitorStatsBulk() map[int64]MonitorBulkStat {
+	s.monStatsMu.Lock()
+	defer s.monStatsMu.Unlock()
+	if s.monStatsCache != nil && !s.monStatsAt.IsZero() && time.Since(s.monStatsAt) < 30*time.Second {
+		cp := make(map[int64]MonitorBulkStat, len(s.monStatsCache))
+		for k, v := range s.monStatsCache {
+			cp[k] = v
+		}
+		return cp
+	}
 	now := time.Now().Unix()
 	t24 := now - 86400
 	t7 := now - 7*86400
@@ -517,6 +537,11 @@ func (s *Store) GetAllMonitorStatsBulk() map[int64]MonitorBulkStat {
 			AvgLatency24: avgInt,
 		}
 	}
+	s.monStatsCache = make(map[int64]MonitorBulkStat, len(out))
+	for k, v := range out {
+		s.monStatsCache[k] = v
+	}
+	s.monStatsAt = time.Now()
 	return out
 }
 

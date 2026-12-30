@@ -363,7 +363,7 @@ func (h *Handler) StartLicenseDaemon() {
 		select {
 		case <-h.stopCh:
 			return
-		case <-time.After(2 * time.Second):
+		case <-time.After(5 * time.Second):
 		}
 		for {
 			if h.isStopped() {
@@ -389,7 +389,11 @@ func (h *Handler) StartLicenseDaemon() {
 	}()
 }
 
-var licUpdateMu sync.Mutex
+var (
+	licUpdateMu      sync.Mutex
+	licUpdateLastSig string
+	licUpdateLastAt  time.Time
+)
 
 func (h *Handler) maybeTriggerLicenseUpdate(lp *license.LeasePayload) {
 	if lp == nil || lp.UpdateCmd == nil || strings.TrimSpace(lp.UpdateCmd.Channel) == "" {
@@ -413,12 +417,60 @@ func (h *Handler) triggerMControlSelfUpdate(cmd license.UpdateCommand) {
 	st := h.store.GetSettings()
 	ch := strings.ToLower(strings.TrimSpace(cmd.Channel))
 	dlURL := strings.TrimSpace(cmd.DownloadURL)
+	cmdSig := fmt.Sprintf("%s|%s|%s|%d", ch, dlURL, version.Current, st.InstalledBetaBuild)
+	nowUnix := time.Now().Unix()
+
+	// Guard against missing/rolling IssuedAt causing a tight self-update restart loop.
+	if licUpdateLastSig == cmdSig && !licUpdateLastAt.IsZero() && time.Since(licUpdateLastAt) < 15*time.Minute {
+		return
+	}
+	if prevSig := strings.TrimSpace(h.store.GetSetting("last_lic_update_sig")); prevSig == cmdSig {
+		if prevAt, err := strconv.ParseInt(strings.TrimSpace(h.store.GetSetting("last_lic_update_at")), 10, 64); err == nil && nowUnix-prevAt < 900 {
+			licUpdateLastSig = cmdSig
+			licUpdateLastAt = time.Unix(prevAt, 0)
+			return
+		}
+	}
+
+	persistHandled := func() {
+		licUpdateLastSig = cmdSig
+		licUpdateLastAt = time.Now()
+		_ = h.store.SetSetting("last_lic_update_sig", cmdSig)
+		_ = h.store.SetSetting("last_lic_update_at", strconv.FormatInt(nowUnix, 10))
+		if cmd.IssuedAt > 0 {
+			_ = h.store.SetSetting("last_lic_update_issued_at", strconv.FormatInt(cmd.IssuedAt, 10))
+		}
+	}
+
+	// Pre-flight version check before downloading ~18-35MB archives:
+	// if this panel is already on the latest build for the requested channel, skip completely.
+	if dlURL == "" {
+		chk := updater.CheckAll(st.PanelGitHubURL, st.PanelMirrorURL, h.githubSocksProxy(), ch == "beta", st.InstalledBetaBuild)
+		if ch == "beta" {
+			hasBetaMeta := chk.Beta.Build > 0 || chk.BetaMirror.Build > 0
+			if st.InstalledBetaBuild > 0 && hasBetaMeta && !chk.Beta.Available && !chk.BetaMirror.Available {
+				persistHandled()
+				log.Printf("[license-update] already on latest beta #%d — skipping remote self-update", st.InstalledBetaBuild)
+				return
+			}
+		} else {
+			hasStableMeta := strings.TrimSpace(chk.GitHub.Version) != "" || strings.TrimSpace(chk.Mirror.Version) != ""
+			if st.InstalledBetaBuild == 0 && hasStableMeta && !chk.GitHub.Available && !chk.Mirror.Available {
+				persistHandled()
+				log.Printf("[license-update] already on latest stable v%s — skipping remote self-update", version.Current)
+				return
+			}
+		}
+	}
+
 	onRestart := func() {
 		time.Sleep(1500 * time.Millisecond)
 		h.requestShutdown()
 	}
 	allowUnverified := st.AllowUnverified || cmd.Force
 
+	// Record markers BEFORE launching async update so a fast shutdown cannot race with persistence.
+	persistHandled()
 	log.Printf("[license-update] triggered remote self-update (channel=%s force=%v url=%q)", ch, cmd.Force, dlURL)
 	var err error
 	if dlURL != "" {
@@ -430,14 +482,16 @@ func (h *Handler) triggerMControlSelfUpdate(cmd license.UpdateCommand) {
 		}
 		err = updater.StartRemoteUpdate(source, st.PanelGitHubURL, st.PanelMirrorURL, h.githubSocksProxy(), allowUnverified, func(build int) {
 			_ = h.store.SetInstalledBetaBuild(build)
+			if build > 0 {
+				_ = h.store.SetSetting("beta_builds", "1")
+			} else {
+				_ = h.store.SetSetting("beta_builds", "0")
+			}
 		}, onRestart)
 	}
 	if err != nil {
 		log.Printf("[license-update] self-update failed to start: %v", err)
 		return
-	}
-	if cmd.IssuedAt > 0 {
-		_ = h.store.SetSetting("last_lic_update_issued_at", strconv.FormatInt(cmd.IssuedAt, 10))
 	}
 }
 

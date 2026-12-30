@@ -150,6 +150,9 @@ type Store struct {
 	keyPath       string
 	settingsMu    sync.RWMutex
 	settingsCache map[string]string
+	monStatsMu    sync.Mutex
+	monStatsCache map[int64]MonitorBulkStat
+	monStatsAt    time.Time
 }
 
 func Open(dataDir string) (*Store, error) {

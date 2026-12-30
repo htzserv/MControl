@@ -11,7 +11,7 @@
   </a>
 </p>
 
-<h1>MControl v1.2.2</h1>
+<h1>MControl v1.2.3</h1>
 
 <p dir="rtl">
   <b>کنترل‌پلین یکپارچه مدیریت سرورها، تانل‌های چندموتوره، Cloud DNS، گواهی SSL و مانیتورینگ آپتایم</b><br/>
@@ -104,10 +104,10 @@
 </div>
 
 ```bash
-# پیشنهادی: نسخه پایدار v1.2.2 + باندل آماده تمام هسته‌های استاتیک
+# پیشنهادی: نسخه پایدار v1.2.3 + باندل آماده تمام هسته‌های استاتیک
 bash <(curl -fsSL https://c107328.parspack.net/c107328/MControl/install.sh) --mirror --full
 
-# سبک: فقط خود پنل پایدار v1.2.2
+# سبک: فقط خود پنل پایدار v1.2.3
 bash <(curl -fsSL https://c107328.parspack.net/c107328/MControl/install.sh) --mirror --stable
 
 # نسخه آزمایشی (Beta) + باندل آماده هسته‌ها
@@ -121,10 +121,10 @@ bash <(curl -fsSL https://c107328.parspack.net/c107328/MControl/beta-latest/inst
 </div>
 
 ```bash
-# نسخه پایدار v1.2.2 (پیشنهادی برای سرورهای خارج)
+# نسخه پایدار v1.2.3 (پیشنهادی برای سرورهای خارج)
 bash <(curl -fsSL https://raw.githubusercontent.com/htzserv/MControl/main/install.sh) --direct --stable
 
-# نسخه پایدار v1.2.2 + باندل آماده هسته‌های استاتیک
+# نسخه پایدار v1.2.3 + باندل آماده هسته‌های استاتیک
 bash <(curl -fsSL https://raw.githubusercontent.com/htzserv/MControl/main/install.sh) --direct --full
 
 # اجرای منوی تعاملی نصب

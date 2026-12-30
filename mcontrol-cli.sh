@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# MControl v1.2.2 — MDesign Terminal Menu (Static IP-Only Header)
-MODULE_VERSION="1.2.2"
+# MControl v1.2.3 — MDesign Terminal Menu (Static IP-Only Header)
+MODULE_VERSION="1.2.3"
 set -u
 umask 077
 

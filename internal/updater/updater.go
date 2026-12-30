@@ -36,6 +36,10 @@ const (
 	buildTimeoutMin = 10
 )
 
+// ErrAlreadyUpToDate is returned when the downloaded binary is byte-for-byte identical
+// to the currently running executable, preventing pointless restart loops.
+var ErrAlreadyUpToDate = errors.New("installed binary is already identical to the update package")
+
 
 var (
 	rawGHRe   = regexp.MustCompile(`^https?://raw\.githubusercontent\.com/([^/]+)/([^/]+)/.+`)
@@ -1003,7 +1007,26 @@ func resolveCurrentExePath() string {
 	return exePath
 }
 
+func fileSHA256(path string) (string, error) {
+	f, err := os.Open(path)
+	if err != nil {
+		return "", err
+	}
+	defer f.Close()
+	h := sha256.New()
+	if _, err := io.Copy(h, f); err != nil {
+		return "", err
+	}
+	return hex.EncodeToString(h.Sum(nil)), nil
+}
+
 func swapPreparedBinary(exePath, tmpDst string) error {
+	if curSum, e1 := fileSHA256(exePath); e1 == nil && curSum != "" {
+		if newSum, e2 := fileSHA256(tmpDst); e2 == nil && curSum == newSum {
+			_ = os.Remove(tmpDst)
+			return ErrAlreadyUpToDate
+		}
+	}
 	oldPath := exePath + ".old"
 	_ = os.Remove(oldPath)
 	// Preserve previous binary via hardlink (or copy fallback) before a single atomic rename onto exePath.
@@ -1289,6 +1312,11 @@ func StartZipUpdate(zipPath string, onRestart func()) error {
 		}()
 		defer os.Remove(zipPath)
 		if err := applyZipInternal(zipPath, false); err != nil {
+			if errors.Is(err, ErrAlreadyUpToDate) {
+				syncChannelMarkers(false, false, 0, nil)
+				finishJob(true, "Uploaded package is identical to the running binary (no restart needed).", "")
+				return
+			}
 			finishJob(false, "Update failed", err.Error())
 			return
 		}
@@ -1440,7 +1468,7 @@ func StartRemoteUpdate(source, githubURL, mirrorURL, socksProxy string, allowUnv
 				}(metaClient, cand.baseURL)
 			}
 
-			finishSuccess := func() {
+			finishSuccess := func(restart bool) {
 				betaBuild := 0
 				var betaRaw []byte
 				if cand.isBeta {
@@ -1478,6 +1506,10 @@ func StartRemoteUpdate(source, githubURL, mirrorURL, socksProxy string, allowUnv
 						onBetaInstalled(0)
 					}
 				}
+				if !restart {
+					finishJob(true, "Already running the latest identical binary (no restart needed).", "")
+					return
+				}
 				finishJob(true, "Update complete! Restarting panel...", "")
 				if onRestart != nil {
 					onRestart()
@@ -1507,7 +1539,11 @@ func StartRemoteUpdate(source, githubURL, mirrorURL, socksProxy string, allowUnv
 				if verr := verifyChecksumWithActual(sr.sum, errStr, actualSHA, zipURL, allowUnverified); verr == nil {
 					if aerr := applyZipInternal(zipPath, !cand.isBeta); aerr == nil {
 						_ = os.Remove(zipPath)
-						finishSuccess()
+						finishSuccess(true)
+						return
+					} else if errors.Is(aerr, ErrAlreadyUpToDate) {
+						_ = os.Remove(zipPath)
+						finishSuccess(false)
 						return
 					} else {
 						_ = os.Remove(zipPath)
@@ -1574,13 +1610,18 @@ func StartRemoteUpdate(source, githubURL, mirrorURL, socksProxy string, allowUnv
 			setProgress(88, "Installing downloaded binary...")
 			if ierr := replaceCurrentBinary(binPath); ierr != nil {
 				_ = os.Remove(binPath)
+				if errors.Is(ierr, ErrAlreadyUpToDate) {
+					refreshCLIFromBase(metaClient, cand.baseURL)
+					finishSuccess(false)
+					return
+				}
 				finishJob(false, "Update failed", ierr.Error())
 				return
 			}
 			_ = os.Remove(binPath)
 			refreshCLIFromBase(metaClient, cand.baseURL)
 			setProgress(96, "Binary replaced (previous kept as mcontrol.old). Restarting panel...")
-			finishSuccess()
+			finishSuccess(true)
 			return
 		}
 
@@ -1649,6 +1690,11 @@ func StartDirectURLUpdate(directURL, socksProxy string, allowUnverified bool, on
 
 		if strings.HasSuffix(strings.ToLower(strings.SplitN(directURL, "?", 2)[0]), ".zip") {
 			if err := applyZipInternal(tmpPath, true); err != nil {
+				if errors.Is(err, ErrAlreadyUpToDate) {
+					syncChannelMarkers(false, false, 0, nil)
+					finishJob(true, "Already running the latest identical binary (no restart needed).", "")
+					return
+				}
 				finishJob(false, "Update failed", err.Error())
 				return
 			}
@@ -1659,6 +1705,11 @@ func StartDirectURLUpdate(directURL, socksProxy string, allowUnverified bool, on
 			}
 			setProgress(88, "Installing downloaded binary...")
 			if err := replaceCurrentBinary(tmpPath); err != nil {
+				if errors.Is(err, ErrAlreadyUpToDate) {
+					syncChannelMarkers(false, false, 0, nil)
+					finishJob(true, "Already running the latest identical binary (no restart needed).", "")
+					return
+				}
 				finishJob(false, "Update failed", err.Error())
 				return
 			}
