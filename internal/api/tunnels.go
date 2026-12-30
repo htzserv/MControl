@@ -540,10 +540,10 @@ mc_tcp_health() {
           if ((t + 0) > (max_idle + 0)) stale = 1
         } else if ($i ~ /^retrans:/) {
           t = $i; sub(/^retrans:/, "", t); split(t, a, "/")
-          if ((a[1] + 0) >= 16) dead = 1
+          if ((a[1] + 0) >= 24) dead = 1
         } else if ($i ~ /^rto:/) {
           t = $i; sub(/^rto:/, "", t)
-          if ((t + 0) >= 15000) dead = 1
+          if ((t + 0) >= 30000) dead = 1
         }
       }
     }
@@ -919,24 +919,32 @@ mc_check_conn() {
     return
   fi
   if [ "$eng" = "rathole" ] && [[ "$tr_low" != *"udp"* ]]; then
-    if [ "${rh_miss:-0}" -gt 0 ] 2>/dev/null; then
-      echo "0|${rh_alive:-0}|rathole port missing (${rh_miss})"
-      return
-    fi
     if [ "${rh_cw:-0}" -ge 8000 ] 2>/dev/null; then
       echo "0|${rh_alive:-0}|rathole close_wait leak (${rh_cw})"
       return
     fi
-    if [ "${exp_ports:-0}" -gt 0 ] 2>/dev/null && [ "${rh_alive:-0}" -lt "${exp_ports:-0}" ] 2>/dev/null; then
-      echo "0|${rh_alive:-0}|rathole degraded (${rh_alive}/${exp_ports} ports)"
+    if [ "${exp_ports:-0}" -gt 0 ] 2>/dev/null && [ "${rh_miss:-0}" -ge "${exp_ports:-0}" ] 2>/dev/null && [ "${est_in:-0}" -eq 0 ] 2>/dev/null && [ "${rh_alive:-0}" -eq 0 ] 2>/dev/null; then
+      echo "0|0|rathole port missing (${rh_miss})"
       return
     fi
     if [ "${est_in:-0}" -gt 0 ] 2>/dev/null; then
       echo "1|${est_in}|healthy established"
       return
     fi
-    if [ "${exp_ports:-0}" -gt 0 ] 2>/dev/null && [ "${rh_alive:-0}" -ge "${exp_ports:-0}" ] 2>/dev/null; then
-      echo "1|${rh_alive}|established (idle)"
+    if [ "${rh_alive:-0}" -gt 0 ] 2>/dev/null; then
+      if [ "${exp_ports:-0}" -gt 0 ] 2>/dev/null && [ "${rh_alive:-0}" -lt "${exp_ports:-0}" ] 2>/dev/null; then
+        echo "1|${rh_alive}|connected (${rh_alive}/${exp_ports} ports)"
+      else
+        echo "1|${rh_alive}|established (idle)"
+      fi
+      return
+    fi
+    if [ "${drx:-0}" -gt 0 ] 2>/dev/null; then
+      echo "1|1|active rx traffic"
+      return
+    fi
+    if [ "${rh_miss:-0}" -gt 0 ] 2>/dev/null; then
+      echo "0|0|rathole port missing (${rh_miss})"
       return
     fi
     echo "0|0|no active peer"
@@ -1532,7 +1540,8 @@ except Exception:
 				if !connOK && st == "active" && rxBps > 0 {
 					detLow := strings.ToLower(connDet)
 					if detLow == "tunnel unreachable" || detLow == "no active udp peer" || detLow == "gost exit unreachable" || detLow == "no active peer" ||
-						detLow == "mpulse unreachable" || detLow == "wattun session disconnected" || detLow == "wattun unreachable" {
+						detLow == "mpulse unreachable" || detLow == "wattun session disconnected" || detLow == "wattun unreachable" ||
+						strings.HasPrefix(detLow, "rathole degraded") || strings.HasPrefix(detLow, "rathole port missing") {
 						connOK = true
 						if connCnt <= 0 {
 							connCnt = 1
@@ -4126,18 +4135,18 @@ echo "active"
 		if strings.TrimSpace(t.ExtraJSON) != "" {
 			_ = json.Unmarshal([]byte(t.ExtraJSON), &exRh)
 		}
-		rhHB, rhTO, rhRetry := 30, 40, 1
+		rhHB, rhTO, rhRetry := 20, 60, 1
 		rhNodelay := true
 		switch strings.ToLower(strings.TrimSpace(exRh.Preset)) {
 		case "many_users", "high_conn":
-			rhHB, rhTO, rhRetry = 30, 45, 1
+			rhHB, rhTO, rhRetry = 20, 60, 1
 		case "eco":
-			rhHB, rhTO, rhRetry = 60, 90, 5
+			rhHB, rhTO, rhRetry = 40, 120, 5
 			rhNodelay = false
 		case "low_latency", "gaming":
-			rhHB, rhTO, rhRetry = 15, 30, 1
+			rhHB, rhTO, rhRetry = 15, 45, 1
 		case "streaming", "max_capacity", "max_speed":
-			rhHB, rhTO, rhRetry = 20, 30, 1
+			rhHB, rhTO, rhRetry = 20, 60, 1
 		}
 		svcType := "tcp"
 		if baseTrans == "udp" {
@@ -4218,6 +4227,8 @@ type = %q
 
 [server.transport.tcp]
 nodelay = %v
+keepalive_secs = 20
+keepalive_interval = 8
 %s%s`, bindWild, t.TunnelPort, t.Token, rhHB, rhTransType, rhNodelay, rhExtraSecSrv, srvSvcs.String())
 
 		forToml := fmt.Sprintf(`[client]
@@ -4231,6 +4242,8 @@ type = %q
 
 [client.transport.tcp]
 nodelay = %v
+keepalive_secs = 20
+keepalive_interval = 8
 %s%s`, formatHostPort(iranAddr, t.TunnelPort), t.Token, rhTO, rhRetry, rhTransType, rhNodelay, rhExtraSecCli, cliSvcs.String())
 
 		rhTag := fmt.Sprintf("mc_tun_%d", t.ID)
@@ -5761,8 +5774,7 @@ func (h *Handler) clearTunnelRuntimeState(id int64, deleteSmartPolicy bool) {
 	h.tunHealerMu.Lock()
 	delete(h.tunHealerLast, id)
 	delete(h.tunHealerPeriodic, id)
-	delete(h.tunPortRotateLast, id)
-	delete(h.tunPortRotateGrace, id)
+	delete(h.tunMaintGrace, id)
 	delete(h.tunHealerInFlight, id)
 	delete(h.tunAlertDown, id)
 	delete(h.tunAlertLast, id)
@@ -7099,244 +7111,6 @@ func (h *Handler) handleFindFreePort(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-
-func tunnelSupportsControlPort(t *db.Tunnel) bool {
-	if t == nil {
-		return false
-	}
-	eng := strings.ToLower(strings.TrimSpace(t.Engine))
-	switch eng {
-	case "mpulse":
-		tr := normalizeMPulseTransport(t.Transport).Transport
-		return tr != "pulse-l3" && tr != "pulse-ipip" && tr != "pulse-icmp"
-	case "backhaul", "rathole", "gost", "paqet", "vxlan":
-		return true
-	case "wattun":
-		c, _, _, _ := normalizeWattunTransport(t.Transport)
-		return !wattunIsBareIPCarrier(c)
-	case "gre", "ipip":
-		if strings.TrimSpace(t.ExtraJSON) != "" {
-			var ex backhaulExtraOpts
-			if json.Unmarshal([]byte(t.ExtraJSON), &ex) == nil && strings.EqualFold(strings.TrimSpace(ex.KernelEncap), "fou") {
-				return true
-			}
-		}
-		return false
-	default:
-		return false
-	}
-}
-
-func (h *Handler) rotateTunnelControlPort(tunnelID int64, reason string, alreadyLocked bool) (int, int, error) {
-	if h.isStopped() || h.isLicenseTunnelsCut() || h.isTunnelDeleting(tunnelID) {
-		return 0, 0, fmt.Errorf("panel stopping or tunnel deleting")
-	}
-	if !alreadyLocked {
-		h.tunHealerMu.Lock()
-		if h.tunHealerInFlight[tunnelID] {
-			h.tunHealerMu.Unlock()
-			return 0, 0, fmt.Errorf("tunnel operation already in progress")
-		}
-		h.tunHealerInFlight[tunnelID] = true
-		h.tunHealerMu.Unlock()
-		defer func() {
-			h.tunHealerMu.Lock()
-			delete(h.tunHealerInFlight, tunnelID)
-			h.tunHealerMu.Unlock()
-		}()
-	}
-
-	tun, err := h.store.GetTunnel(tunnelID)
-	if err != nil || tun == nil {
-		return 0, 0, fmt.Errorf("tunnel not found")
-	}
-	if !tunnelSupportsControlPort(tun) {
-		return tun.TunnelPort, tun.TunnelPort, fmt.Errorf("engine %s does not use a rotatable control port", tun.Engine)
-	}
-	if h.isTunnelDeleting(tunnelID) || h.isServerReplacing(tun.IranServerID) || h.isServerReplacing(tun.ForeignServerID) {
-		return tun.TunnelPort, tun.TunnelPort, fmt.Errorf("server replacement or tunnel deletion in progress")
-	}
-	iranSrv, err1 := h.store.GetServerWithSecret(tun.IranServerID)
-	forSrv, err2 := h.store.GetServerWithSecret(tun.ForeignServerID)
-	if err1 != nil || err2 != nil || iranSrv == nil || forSrv == nil {
-		return tun.TunnelPort, tun.TunnelPort, fmt.Errorf("tunnel server not found")
-	}
-
-	oldPort := tun.TunnelPort
-	busyPorts := map[int]bool{}
-	if oldPort > 0 {
-		busyPorts[oldPort] = true
-	}
-	for _, s := range []*db.Server{iranSrv, forSrv} {
-		sshP := s.Port
-		if sshP <= 0 {
-			sshP = 22
-		}
-		busyPorts[sshP] = true
-		agentP := s.AgentPort
-		if s.AuthMode == "peer" && agentP <= 0 {
-			agentP = 2054
-		}
-		if agentP > 0 {
-			busyPorts[agentP] = true
-		}
-	}
-	if allTuns, lerr := h.store.ListTunnels(); lerr == nil {
-		for _, ex := range allTuns {
-			if ex.Status == "deleted" {
-				continue
-			}
-			if ex.TunnelPort > 0 {
-				busyPorts[ex.TunnelPort] = true
-			}
-			if _, epList, perr := normalizePorts(ex.Ports); perr == nil {
-				for _, ep := range epList {
-					busyPorts[ep] = true
-				}
-			}
-		}
-	}
-
-	// Pick a random free port in 20000..55000 not currently bound on EITHER Iran or Foreign server
-	listBusy := `ss -H -tuln 2>/dev/null | awk '{n=split($5,a,":"); p=a[n]; if(p~/^[0-9]+$/) print p}' | sort -nu`
-	var bwg sync.WaitGroup
-	var bI, bF sshclient.Result
-	bwg.Add(2)
-	go func() { defer bwg.Done(); bI = h.runOnServer(iranSrv, listBusy, 10*time.Second) }()
-	go func() { defer bwg.Done(); bF = h.runOnServer(forSrv, listBusy, 10*time.Second) }()
-	bwg.Wait()
-	for _, out := range []string{bI.Output, bF.Output} {
-		for _, ln := range strings.Split(out, "\n") {
-			if p, e := strconv.Atoi(strings.TrimSpace(ln)); e == nil && p > 0 {
-				busyPorts[p] = true
-			}
-		}
-	}
-
-	newPort := 0
-	for tries := 0; tries < 120; tries++ {
-		b := make([]byte, 2)
-		_, _ = rand.Read(b)
-		cand := 20000 + (int(b[0])<<8|int(b[1]))%35000
-		if !busyPorts[cand] {
-			newPort = cand
-			break
-		}
-	}
-	if newPort == 0 {
-		for cand := 20001; cand <= 59999; cand++ {
-			if !busyPorts[cand] {
-				newPort = cand
-				break
-			}
-		}
-	}
-	if newPort == 0 {
-		return oldPort, oldPort, fmt.Errorf("no free control port found")
-	}
-
-	rotPorts := parseOpsPorts(tun.Ports)
-	updated := *tun
-	updated.TunnelPort = newPort
-	pid := h.panelInstanceID()
-	oldIranScript, oldForScript := buildTunnelDeployScripts(tun, iranSrv, forSrv, rotPorts, pid)
-	iranScript, forScript := buildTunnelDeployScripts(&updated, iranSrv, forSrv, rotPorts, pid)
-
-	var rI, rF sshclient.Result
-	engLow := strings.ToLower(strings.TrimSpace(tun.Engine))
-	if engLow == "gost" || engLow == "paqet" || (engLow == "mpulse" && mpulseIsDirect(&updated)) || (engLow == "wattun" && !wattunIsReverse(&updated)) {
-		rF = h.runOnServer(forSrv, forScript, 45*time.Second)
-		if rF.Err == nil {
-			rI = h.runOnServer(iranSrv, iranScript, 45*time.Second)
-			if rI.Err != nil && oldPort > 0 {
-				_ = h.runOnServer(forSrv, oldForScript, 25*time.Second)
-			}
-		}
-	} else if engLow == "mpulse" || engLow == "rathole" || engLow == "backhaul" || (engLow == "wattun" && wattunIsReverse(&updated)) {
-		rI = h.runOnServer(iranSrv, iranScript, 45*time.Second)
-		if rI.Err == nil {
-			rF = h.runOnServer(forSrv, forScript, 45*time.Second)
-			if rF.Err != nil && oldPort > 0 {
-				_ = h.runOnServer(iranSrv, oldIranScript, 25*time.Second)
-			}
-		}
-	} else {
-		var wg sync.WaitGroup
-		wg.Add(2)
-		go func() { defer wg.Done(); rI = h.runOnServer(iranSrv, iranScript, 45*time.Second) }()
-		go func() { defer wg.Done(); rF = h.runOnServer(forSrv, forScript, 45*time.Second) }()
-		wg.Wait()
-		if (rI.Err != nil || rF.Err != nil) && oldPort > 0 {
-			if rI.Err == nil {
-				_ = h.runOnServer(iranSrv, oldIranScript, 25*time.Second)
-			}
-			if rF.Err == nil {
-				_ = h.runOnServer(forSrv, oldForScript, 25*time.Second)
-			}
-		}
-	}
-
-	if rI.Err != nil || rF.Err != nil {
-		var errs []string
-		if rI.Err != nil {
-			errs = append(errs, formatTunnelSideErr("Iran", rI))
-		}
-		if rF.Err != nil {
-			errs = append(errs, formatTunnelSideErr("Foreign", rF))
-		}
-		return oldPort, newPort, fmt.Errorf("%s", strings.Join(errs, " | "))
-	}
-
-	if err := h.store.UpdateTunnelFull(&updated); err != nil {
-		return oldPort, newPort, err
-	}
-	_ = h.store.UpdateTunnelStatus(updated.ID, "active", "")
-	now := time.Now()
-	h.tunHealerMu.Lock()
-	h.tunPortRotateLast[updated.ID] = now
-	h.tunHealerMu.Unlock()
-	h.tunLiveCacheMu.Lock()
-	h.tunFailStreak[updated.ID] = 0
-	delete(h.tunFailLastAt, updated.ID)
-	h.tunLiveCacheMu.Unlock()
-
-	detail := fmt.Sprintf("Port rotated: %d -> %d (%s)", oldPort, newPort, reason)
-	h.recordTunnelHealEvent(TunnelHealEvent{
-		Time:       now.Unix(),
-		TunnelID:   updated.ID,
-		TunnelName: updated.Name,
-		Engine:     updated.Engine,
-		Reason:     reason,
-		OK:         true,
-		Detail:     detail,
-	})
-	_ = h.store.AddIncident(0, updated.Name, "rotate", fmt.Sprintf("Control port rotated on %s: %d -> %d (%s)", updated.Name, oldPort, newPort, reason), 0)
-	return oldPort, newPort, nil
-}
-
-// handleTunnelRotatePort allocates a fresh free tunnel port, updates SQLite, and redeploys both sides.
-func (h *Handler) handleTunnelRotatePort(w http.ResponseWriter, r *http.Request) {
-	id, ok := pathID(w, r)
-	if !ok {
-		return
-	}
-	oldPort, newPort, err := h.rotateTunnelControlPort(id, "manual port rotate", false)
-	if err != nil {
-		if strings.Contains(err.Error(), "not found") {
-			fail(w, http.StatusNotFound, err.Error())
-		} else {
-			fail(w, http.StatusBadGateway, "port rotation failed: "+err.Error())
-		}
-		return
-	}
-	writeJSON(w, http.StatusOK, map[string]any{
-		"ok":       true,
-		"old_port": oldPort,
-		"new_port": newPort,
-		"message":  fmt.Sprintf("Tunnel port rotated: %d → %d (both sides restarted)", oldPort, newPort),
-	})
-}
-
 // handleCreateMultiHopTunnel deploys a 3-server chained relay tunnel: Iran -> Relay -> Foreign.
 func (h *Handler) handleCreateMultiHopTunnel(w http.ResponseWriter, r *http.Request) {
 	if h.isLicenseTunnelsCut() {
@@ -8011,16 +7785,13 @@ func (d discardResponseWriter) WriteHeader(int)             {}
 // ── Smart Automatic Tunnel Healer (Real DISCONNECTED + Periodic Scheduler) ───
 
 type TunnelHealerConfig struct {
-	Enabled           bool    `json:"enabled"`
-	FailThreshold     int     `json:"fail_threshold"`     // consecutive DISCONNECTED checks before healing (default 2)
-	CooldownSec       int     `json:"cooldown_sec"`       // min seconds between auto-heals per tunnel (default 180)
-	PeriodicHours     int     `json:"periodic_hours"`     // 0 = off, else scheduled restart every N hours
-	TelegramAlert     bool    `json:"telegram_alert"`
-	MSmartAutoSwitch  bool    `json:"msmart_auto_switch"`  // if restart doesn't restore tunnel, benchmark via MSmart & auto-switch protocol keeping exact same ports
-	AutoRotatePort    bool    `json:"auto_rotate_port"`    // scheduled & blocked-port automatic control port rotation (default true)
-	PortRotateMinutes int     `json:"port_rotate_minutes"` // scheduled interval in minutes (default 60 = 1 hour)
-	DisabledIDs       []int64 `json:"disabled_ids"`
-	RotateDisabledIDs []int64 `json:"rotate_disabled_ids"`
+	Enabled          bool    `json:"enabled"`
+	FailThreshold    int     `json:"fail_threshold"`     // consecutive DISCONNECTED checks before alert (default 3)
+	CooldownSec      int     `json:"cooldown_sec"`       // min seconds between alerts per tunnel (default 1800)
+	PeriodicHours    int     `json:"periodic_hours"`     // 0 = off
+	TelegramAlert    bool    `json:"telegram_alert"`
+	MSmartAutoSwitch bool    `json:"msmart_auto_switch"` // disabled in Alert-Only mode
+	DisabledIDs      []int64 `json:"disabled_ids"`
 }
 
 type TunnelHealEvent struct {
@@ -8035,25 +7806,21 @@ type TunnelHealEvent struct {
 
 func (h *Handler) loadTunnelHealerConfig() TunnelHealerConfig {
 	cfg := TunnelHealerConfig{
-		Enabled:           false,
-		FailThreshold:     3,
-		CooldownSec:       1800,
-		PeriodicHours:     0,
-		TelegramAlert:     true,
-		MSmartAutoSwitch:  false,
-		AutoRotatePort:    false,
-		PortRotateMinutes: 60,
-		DisabledIDs:       []int64{},
-		RotateDisabledIDs: []int64{},
+		Enabled:          false,
+		FailThreshold:    3,
+		CooldownSec:      1800,
+		PeriodicHours:    0,
+		TelegramAlert:    true,
+		MSmartAutoSwitch: false,
+		DisabledIDs:      []int64{},
 	}
 	raw := strings.TrimSpace(h.store.GetSetting("tunnel_healer_cfg"))
 	if raw != "" {
 		_ = json.Unmarshal([]byte(raw), &cfg)
 	}
-	// v1.0.8.4 Alert-Only Stability Guarantee: never auto-restart, auto-rotate, or auto-switch tunnels in background
+	// Alert-Only Stability Guarantee: never auto-restart or auto-switch tunnels in background
 	cfg.Enabled = false
 	cfg.MSmartAutoSwitch = false
-	cfg.AutoRotatePort = false
 	cfg.PeriodicHours = 0
 	if cfg.FailThreshold < 2 {
 		cfg.FailThreshold = 2
@@ -8070,18 +7837,8 @@ func (h *Handler) loadTunnelHealerConfig() TunnelHealerConfig {
 	} else if cfg.PeriodicHours > 168 {
 		cfg.PeriodicHours = 168
 	}
-	if cfg.PortRotateMinutes <= 0 {
-		cfg.PortRotateMinutes = 60
-	} else if cfg.PortRotateMinutes < 15 {
-		cfg.PortRotateMinutes = 15
-	} else if cfg.PortRotateMinutes > 1440 {
-		cfg.PortRotateMinutes = 1440
-	}
 	if cfg.DisabledIDs == nil {
 		cfg.DisabledIDs = []int64{}
-	}
-	if cfg.RotateDisabledIDs == nil {
-		cfg.RotateDisabledIDs = []int64{}
 	}
 	return cfg
 }
@@ -8126,15 +7883,6 @@ func (h *Handler) recordTunnelHealEvent(ev TunnelHealEvent) {
 
 func (h *Handler) isTunnelHealerDisabled(cfg TunnelHealerConfig, tid int64) bool {
 	for _, id := range cfg.DisabledIDs {
-		if id == tid {
-			return true
-		}
-	}
-	return false
-}
-
-func (h *Handler) isTunnelRotateDisabled(cfg TunnelHealerConfig, tid int64) bool {
-	for _, id := range cfg.RotateDisabledIDs {
 		if id == tid {
 			return true
 		}
@@ -8232,10 +7980,6 @@ func (h *Handler) notifyTunnelRecoveredAlert(tunnelID int64, pingMs string) {
 	}
 }
 
-func (h *Handler) checkScheduledPortRotate(t db.Tunnel) {
-	// Disabled in v1.0.8.4: manual port rotation only so active tunnels are never interrupted unexpectedly.
-}
-
 func (h *Handler) checkPeriodicTunnelHeal(t db.Tunnel) {
 	// Disabled in v1.0.8.4: alert-only monitoring, zero periodic restarts.
 }
@@ -8316,30 +8060,10 @@ fi`, unit)
 	isScheduled := strings.HasPrefix(strings.ToLower(strings.TrimSpace(reason)), "scheduled")
 
 	// After restarting a genuinely failing tunnel, wait briefly & verify real end-to-end connectivity!
-	if okBoth && !isScheduled && (cfg.MSmartAutoSwitch || (cfg.AutoRotatePort && !h.isTunnelRotateDisabled(cfg, tun.ID) && tunnelSupportsControlPort(tun))) {
+	if okBoth && !isScheduled && cfg.MSmartAutoSwitch {
 		time.Sleep(4500 * time.Millisecond)
 		if !h.verifyTunnelConnectedNow(tun.ID) {
 			okBoth = false
-		}
-	}
-
-	// Anti-DPI blocked-port recovery: if restarting on the same control port stayed DISCONNECTED,
-	// automatically rotate to a fresh clean control port before switching protocols.
-	if !okBoth && !isScheduled && cfg.AutoRotatePort && !h.isTunnelRotateDisabled(cfg, tun.ID) && tunnelSupportsControlPort(tun) {
-		if oldP, newP, rErr := h.rotateTunnelControlPort(tun.ID, reason+" -> auto-rotate blocked port", true); rErr == nil {
-			tun.TunnelPort = newP
-			time.Sleep(4 * time.Second)
-			if h.verifyTunnelConnectedNow(tun.ID) {
-				h.tunLiveCacheMu.Lock()
-				h.tunFailStreak[tun.ID] = 0
-				delete(h.tunFailLastAt, tun.ID)
-				h.tunLiveCacheMu.Unlock()
-				if cfg.TelegramAlert {
-					h.sendOpsAlert(fmt.Sprintf("<b>Tunnel Auto-Healer (Blocked Port Rotated)</b>\n• Tunnel: <b>%s</b> (<code>%s</code>)\n• Port: <code>%d</code> → <b><code>%d</code></b>\n• Result: Restored connectivity",
-						tun.Name, strings.ToUpper(tun.Engine), oldP, newP))
-				}
-				return true
-			}
 		}
 	}
 
@@ -8428,8 +8152,8 @@ func (h *Handler) isTunnelInMaintenanceGrace(tunnelID int64) bool {
 	if h.tunHealerInFlight[tunnelID] {
 		return true
 	}
-	if h.tunPortRotateGrace != nil {
-		if until, ok := h.tunPortRotateGrace[tunnelID]; ok && time.Now().Before(until) {
+	if h.tunMaintGrace != nil {
+		if until, ok := h.tunMaintGrace[tunnelID]; ok && time.Now().Before(until) {
 			return true
 		}
 	}
@@ -8438,10 +8162,10 @@ func (h *Handler) isTunnelInMaintenanceGrace(tunnelID int64) bool {
 
 func (h *Handler) setTunnelGraceWindow(tunnelID int64, dur time.Duration) {
 	h.tunHealerMu.Lock()
-	if h.tunPortRotateGrace == nil {
-		h.tunPortRotateGrace = map[int64]time.Time{}
+	if h.tunMaintGrace == nil {
+		h.tunMaintGrace = map[int64]time.Time{}
 	}
-	h.tunPortRotateGrace[tunnelID] = time.Now().Add(dur)
+	h.tunMaintGrace[tunnelID] = time.Now().Add(dur)
 	h.tunHealerMu.Unlock()
 }
 
@@ -8754,23 +8478,12 @@ func (h *Handler) handleSaveTunnelHealer(w http.ResponseWriter, r *http.Request)
 	} else if req.PeriodicHours > 168 {
 		req.PeriodicHours = 168
 	}
-	if req.PortRotateMinutes <= 0 {
-		req.PortRotateMinutes = 60
-	} else if req.PortRotateMinutes < 15 {
-		req.PortRotateMinutes = 15
-	} else if req.PortRotateMinutes > 1440 {
-		req.PortRotateMinutes = 1440
-	}
 	if req.DisabledIDs == nil {
 		req.DisabledIDs = []int64{}
-	}
-	if req.RotateDisabledIDs == nil {
-		req.RotateDisabledIDs = []int64{}
 	}
 	// Alert-Only Mode: persist alert threshold, cooldown, Telegram toggle & excluded tunnels; keep auto-restarts disabled
 	req.Enabled = false
 	req.MSmartAutoSwitch = false
-	req.AutoRotatePort = false
 	req.PeriodicHours = 0
 	h.saveTunnelHealerConfig(req)
 	writeJSON(w, http.StatusOK, map[string]any{
@@ -8834,41 +8547,30 @@ func (h *Handler) handleRunTunnelHealerNow(w http.ResponseWriter, r *http.Reques
 	})
 }
 
-// rebuildSingleTunnel rebuilds one tunnel cleanly with the latest stable architecture,
-// optionally rotating its control port (for engines that use a rotatable control port).
-func (h *Handler) rebuildSingleTunnel(tunnelID int64, rotatePort bool, reason string) (int, int, bool, error) {
+// rebuildSingleTunnel rebuilds one tunnel cleanly with the latest stable architecture while preserving its control port.
+func (h *Handler) rebuildSingleTunnel(tunnelID int64) error {
 	if h.isStopped() || h.isLicenseTunnelsCut() || h.isTunnelDeleting(tunnelID) {
-		return 0, 0, false, fmt.Errorf("panel stopping or tunnel deleting")
+		return fmt.Errorf("panel stopping or tunnel deleting")
 	}
 	tun, err := h.store.GetTunnel(tunnelID)
 	if err != nil || tun == nil {
-		return 0, 0, false, fmt.Errorf("tunnel not found")
-	}
-	oldPort := tun.TunnelPort
-	if rotatePort && tunnelSupportsControlPort(tun) {
-		h.setTunnelGraceWindow(tun.ID, 35*time.Second)
-		op, np, rerr := h.rotateTunnelControlPort(tun.ID, reason, false)
-		h.setTunnelGraceWindow(tun.ID, 15*time.Second)
-		if rerr != nil {
-			return op, op, false, rerr
-		}
-		return op, np, np != op, nil
+		return fmt.Errorf("tunnel not found")
 	}
 
 	iranSrv, e1 := h.store.GetServerWithSecret(tun.IranServerID)
 	forSrv, e2 := h.store.GetServerWithSecret(tun.ForeignServerID)
 	if e1 != nil || e2 != nil || iranSrv == nil || forSrv == nil {
-		return oldPort, oldPort, false, fmt.Errorf("tunnel server not found")
+		return fmt.Errorf("tunnel server not found")
 	}
 	_, portList, perr := normalizePorts(tun.Ports)
 	if perr != nil || len(portList) == 0 {
-		return oldPort, oldPort, false, fmt.Errorf("invalid forwarded ports")
+		return fmt.Errorf("invalid forwarded ports")
 	}
 
 	h.tunHealerMu.Lock()
 	if h.tunHealerInFlight[tunnelID] {
 		h.tunHealerMu.Unlock()
-		return oldPort, oldPort, false, fmt.Errorf("tunnel operation already in progress")
+		return fmt.Errorf("tunnel operation already in progress")
 	}
 	h.tunHealerInFlight[tunnelID] = true
 	h.tunHealerMu.Unlock()
@@ -8909,17 +8611,17 @@ func (h *Handler) rebuildSingleTunnel(tunnelID int64, rotatePort bool, reason st
 		if rF.Err != nil {
 			errs = append(errs, formatTunnelSideErr("Foreign", rF))
 		}
-		return oldPort, oldPort, false, fmt.Errorf("%s", strings.Join(errs, " | "))
+		return fmt.Errorf("%s", strings.Join(errs, " | "))
 	}
 	_ = h.store.UpdateTunnelStatus(tun.ID, "active", "")
 	h.tunLiveCacheMu.Lock()
 	h.tunFailStreak[tun.ID] = 0
 	delete(h.tunFailLastAt, tun.ID)
 	h.tunLiveCacheMu.Unlock()
-	return oldPort, oldPort, false, nil
+	return nil
 }
 
-// handleRebuildTunnel rebuilds a single tunnel cleanly and rotates its control port when supported.
+// handleRebuildTunnel rebuilds a single tunnel cleanly while keeping its existing control port.
 func (h *Handler) handleRebuildTunnel(w http.ResponseWriter, r *http.Request) {
 	if h.isLicenseTunnelsCut() {
 		fail(w, http.StatusPaymentRequired, "tunnels are currently cut by license administrator")
@@ -8929,54 +8631,31 @@ func (h *Handler) handleRebuildTunnel(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	var req struct {
-		RotatePort *bool `json:"rotate_port"`
-	}
-	_ = json.NewDecoder(r.Body).Decode(&req)
-	rotate := true
-	if req.RotatePort != nil {
-		rotate = *req.RotatePort
-	}
 	tun, terr := h.store.GetTunnel(id)
 	if terr != nil || tun == nil {
 		fail(w, http.StatusNotFound, "tunnel not found")
 		return
 	}
-	oldP, newP, rotated, err := h.rebuildSingleTunnel(id, rotate, "rebuild + rotate")
-	if err != nil {
+	if err := h.rebuildSingleTunnel(id); err != nil {
 		fail(w, http.StatusBadGateway, err.Error())
 		return
 	}
 	msg := fmt.Sprintf("Rebuilt %s cleanly", tun.Name)
-	if rotated {
-		msg = fmt.Sprintf("Rebuilt %s (control port %d → %d)", tun.Name, oldP, newP)
-	}
 	h.logAudit(r.Header.Get("X-MC-User"), "POST", r.URL.Path, msg)
 	writeJSON(w, http.StatusOK, map[string]any{
-		"ok":       true,
-		"id":       id,
-		"name":     tun.Name,
-		"old_port": oldP,
-		"new_port": newP,
-		"rotated":  rotated,
-		"message":  msg,
+		"ok":      true,
+		"id":      id,
+		"name":    tun.Name,
+		"message": msg,
 	})
 }
 
 // handleRebuildAllTunnels rebuilds every active tunnel STRICTLY SEQUENTIALLY (one by one, ordered by ID)
-// and rotates each tunnel's control port when supported so zero collisions or CPU spikes occur.
+// while preserving each tunnel's control port so zero collisions or CPU spikes occur.
 func (h *Handler) handleRebuildAllTunnels(w http.ResponseWriter, r *http.Request) {
 	if h.isLicenseTunnelsCut() {
 		fail(w, http.StatusPaymentRequired, "tunnels are currently cut by license administrator")
 		return
-	}
-	var req struct {
-		RotatePort *bool `json:"rotate_port"`
-	}
-	_ = json.NewDecoder(r.Body).Decode(&req)
-	rotate := true
-	if req.RotatePort != nil {
-		rotate = *req.RotatePort
 	}
 
 	list, err := h.store.ListTunnels()
@@ -9004,27 +8683,23 @@ func (h *Handler) handleRebuildAllTunnels(w http.ResponseWriter, r *http.Request
 	sort.Slice(active, func(i, j int) bool { return active[i].ID < active[j].ID })
 
 	type rebuildItem struct {
-		ID      int64  `json:"id"`
-		Name    string `json:"name"`
-		OK      bool   `json:"ok"`
-		OldPort int    `json:"old_port,omitempty"`
-		NewPort int    `json:"new_port,omitempty"`
-		Rotated bool   `json:"rotated,omitempty"`
-		Error   string `json:"error,omitempty"`
+		ID    int64  `json:"id"`
+		Name  string `json:"name"`
+		OK    bool   `json:"ok"`
+		Error string `json:"error,omitempty"`
 	}
 	rebuilt := 0
 	var failed []string
 	items := make([]rebuildItem, 0, len(active))
 
 	for _, t := range active {
-		oldP, newP, rotated, rerr := h.rebuildSingleTunnel(t.ID, rotate, "sequential rebuild-all")
-		if rerr != nil {
+		if rerr := h.rebuildSingleTunnel(t.ID); rerr != nil {
 			failed = append(failed, t.Name+": "+rerr.Error())
-			items = append(items, rebuildItem{ID: t.ID, Name: t.Name, OK: false, OldPort: oldP, NewPort: newP, Error: rerr.Error()})
+			items = append(items, rebuildItem{ID: t.ID, Name: t.Name, OK: false, Error: rerr.Error()})
 			continue
 		}
 		rebuilt++
-		items = append(items, rebuildItem{ID: t.ID, Name: t.Name, OK: true, OldPort: oldP, NewPort: newP, Rotated: rotated})
+		items = append(items, rebuildItem{ID: t.ID, Name: t.Name, OK: true})
 	}
 
 	msg := fmt.Sprintf("Sequentially rebuilt %d/%d active tunnel(s)", rebuilt, len(active))

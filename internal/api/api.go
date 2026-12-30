@@ -134,10 +134,9 @@ type Handler struct {
 	srvFailLastAt     map[int64]time.Time
 	srvOKStreak       map[int64]int
 	tunHealerMu       sync.Mutex
-	tunHealerLast     map[int64]time.Time
+	tunHealerLast      map[int64]time.Time
 	tunHealerPeriodic  map[int64]time.Time
-	tunPortRotateLast  map[int64]time.Time
-	tunPortRotateGrace map[int64]time.Time
+	tunMaintGrace      map[int64]time.Time
 	tunHealerInFlight  map[int64]bool
 	tunAlertDown      map[int64]bool
 	tunAlertLast      map[int64]time.Time
@@ -205,10 +204,9 @@ func New(store *db.Store, currentPort string) *Handler {
 		srvFailStreak:     map[int64]int{},
 		srvFailLastAt:     map[int64]time.Time{},
 		srvOKStreak:       map[int64]int{},
-		tunHealerLast:     map[int64]time.Time{},
+		tunHealerLast:      map[int64]time.Time{},
 		tunHealerPeriodic:  map[int64]time.Time{},
-		tunPortRotateLast:  map[int64]time.Time{},
-		tunPortRotateGrace: map[int64]time.Time{},
+		tunMaintGrace:      map[int64]time.Time{},
 		tunHealerInFlight:  map[int64]bool{},
 		tunAlertDown:       map[int64]bool{},
 		tunAlertLast:       map[int64]time.Time{},
@@ -524,12 +522,12 @@ func (h *Handler) auth(next http.HandlerFunc) http.HandlerFunc {
 		if strings.HasPrefix(user, "operator:") && r.Method != http.MethodGet && r.URL.Path != "/api/logout" && r.URL.Path != "/api/live/ticket" {
 			p := r.URL.Path
 			opAllowed := strings.HasSuffix(p, "/probe") || strings.HasSuffix(p, "/ping") ||
-				(strings.HasPrefix(p, "/api/tunnels/") && strings.HasSuffix(p, "/action")) || strings.HasSuffix(p, "/rotate-port") ||
+				(strings.HasPrefix(p, "/api/tunnels/") && strings.HasSuffix(p, "/action")) ||
 				((strings.HasPrefix(p, "/api/servers/") || strings.HasPrefix(p, "/api/tunnels/")) && strings.HasSuffix(p, "/speedtest")) ||
 				strings.HasSuffix(p, "/check") ||
 				strings.HasSuffix(p, "/edge-scan")
 			if !opAllowed {
-				fail(w, http.StatusForbidden, "operator account can only probe, ping, restart or rotate tunnels")
+				fail(w, http.StatusForbidden, "operator account can only probe, ping, or restart tunnels")
 				return
 			}
 		}
@@ -1449,7 +1447,6 @@ func (h *Handler) Register(mux *http.ServeMux) {
 	mux.HandleFunc("PUT /api/tunnels/{id}", h.auth(h.handleUpdateTunnel))
 	mux.HandleFunc("POST /api/tunnels/{id}/confirm", h.auth(h.handleConfirmTunnelUpdate))
 	mux.HandleFunc("GET /api/tunnels/{id}/metrics", h.auth(h.handleTunnelMetrics))
-	mux.HandleFunc("POST /api/tunnels/{id}/rotate-port", h.auth(h.handleTunnelRotatePort))
 	mux.HandleFunc("POST /api/tunnels/multihop", h.auth(h.handleCreateMultiHopTunnel))
 	mux.HandleFunc("POST /api/tunnels/smart/start", h.auth(h.handleSmartTunnelStart))
 	mux.HandleFunc("GET /api/tunnels/smart/status", h.auth(h.handleSmartTunnelStatus))

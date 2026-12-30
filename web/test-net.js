@@ -127,7 +127,6 @@ window.renderDashboardView = function (root) {
   });
   const monUp = TX.monitors.filter(m => m.status === 'up').length;
   const hc = TX.healerCfg || {};
-  const rotMin = parseInt(hc.port_rotate_minutes || 60, 10) || 60;
 
   root.innerHTML = `
     <div class="tx-hdr">
@@ -1535,8 +1534,6 @@ window.patchTunnelsLiveDOM = function (liveOnly) {
 
 window.renderTunnelsView = function (root) {
   const c = TX.healerCfg || {};
-  const rotOn = c.auto_rotate_port !== false;
-  const rotMin = parseInt(c.port_rotate_minutes || 60, 10) || 60;
 
   root.innerHTML = `
     <div class="tx-hdr">
@@ -1586,8 +1583,6 @@ function renderTunnelCard(tu) {
   try { ex = tu.extra_json ? JSON.parse(tu.extra_json) : {}; } catch (e) {}
   const pol = TX.smartPolicies[String(tu.id)];
   const isSmart = !!(ex.smart_tunnel || pol);
-  const trLow = String(tr || '').toLowerCase();
-  const canRot = (eng === 'mpulse' ? !['pulse-l3', 'pulse-ipip', 'pulse-icmp'].includes(trLow) : (eng === 'wattun' ? trLow !== 'icmp' : ['backhaul', 'rathole', 'paqet', 'vxlan'].includes(eng))) || (['gre', 'ipip'].includes(eng) && ex.kernel_encap === 'fou');
   const irSrv = TX.servers.find(x => +x.id === +tu.iran_server_id);
   const frSrv = TX.servers.find(x => +x.id === +tu.foreign_server_id);
   const rxTxt = (lp && lp.rx_rate) ? lp.rx_rate : (lp && lp.rx_bps ? fmtBytes(lp.rx_bps) + '/s' : '0 B/s');
@@ -1627,7 +1622,6 @@ function renderTunnelCard(tu) {
     <div class="tx-tun-actions">
       <button type="button" class="tx-btn xs ok" onclick="tunnelAction(${tu.id},'restart')">↻ ${isFa() ? 'ریستارت' : 'Restart'}</button>
       <button type="button" class="tx-btn xs ${isAct ? 'warn' : 'pri'}" onclick="tunnelAction(${tu.id},'${isAct ? 'stop' : 'start'}')">${isAct ? '■ ' + (isFa() ? 'توقف' : 'Stop') : '' + (isFa() ? 'شروع' : 'Start')}</button>
-      ${canRot ? `<button type="button" class="tx-btn xs purple" onclick="rotateTunnelPort(${tu.id})" title="Rotate Port Now"><span class="tx-vi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 3 21 3 21 8"/><line x1="4" y1="20" x2="21" y2="3"/><polyline points="21 16 21 21 16 21"/><line x1="15" y1="15" x2="21" y2="21"/></svg></span> ${isFa() ? 'چرخش پورت' : 'Rotate'}</button>` : ''}
       <button type="button" class="tx-btn xs" onclick="tunnelSpeedtest(${tu.id})"><span class="tx-vi is-accent" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg></span> Speed</button>
       <button type="button" class="tx-btn xs" data-tname="${esc(tu.name)}" onclick="tunnelLogs(${tu.id}, this.dataset.tname)"><span class="tx-vi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg></span> Logs</button>
       ${['gre', 'ip6gre', 'ipip', 'vxlan'].includes(eng) ? `<button type="button" class="tx-btn xs" onclick="tunnelPMTU(${tu.id})">PMTU</button>` : ''}
@@ -1714,8 +1708,6 @@ function openTunnelInfoModal(id) {
   const irSrv = TX.servers.find(x => +x.id === +tu.iran_server_id);
   const frSrv = TX.servers.find(x => +x.id === +tu.foreign_server_id);
   const isKernel = ['gre', 'ip6gre', 'ipip', 'vxlan'].includes(eng);
-  const rawTrLow = String(rawTr || '').toLowerCase();
-  const canRot = (eng === 'mpulse' ? !['pulse-l3', 'pulse-ipip', 'pulse-icmp'].includes(rawTrLow) : (eng === 'wattun' ? rawTrLow !== 'icmp' : ['backhaul', 'rathole', 'paqet', 'vxlan'].includes(eng))) || (['gre', 'ipip'].includes(eng) && ex.kernel_encap === 'fou');
   const created = fmtTunCreatedAt(tu.created_at);
   const unitName = `mcontrol-tun-${tu.id}.service`;
   const ifName = isKernel ? `mctun${tu.id}` : '';
@@ -1875,7 +1867,7 @@ function openTunnelInfoModal(id) {
 
   const foot = `
     <div class="tx-row" style="gap:6px;">
-      <button type="button" class="tx-btn sm ok" onclick="rebuildSingleTunnelUI(${tu.id}, ${canRot ? 'true' : 'false'})">↻ ${isFa() ? (canRot ? 'ریبیلد + تغییر پورت' : 'ریبیلد تانل') : (canRot ? 'Rebuild + Rotate Port' : 'Rebuild Tunnel')}</button>
+      <button type="button" class="tx-btn sm ok" onclick="rebuildSingleTunnelUI(${tu.id})">↻ ${isFa() ? 'ریبیلد تانل' : 'Rebuild Tunnel'}</button>
       <button type="button" class="tx-btn sm" onclick="copyTunnelInfoSummary(${tu.id})"><span class="tx-vi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg></span> ${isFa() ? 'کپی خلاصه' : 'Copy Summary'}</button>
       <button type="button" class="tx-btn sm" onclick="closeModal(); openTunnelModal(${tu.id})"><span class="tx-vi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3a2.83 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/></svg></span> ${esc(t('edit'))}</button>
     </div>
@@ -1904,13 +1896,11 @@ function copyTunnelInfoSummary(id) {
   copyText(lines.join('\n'), isFa() ? 'خلاصه تانل' : 'Tunnel Summary');
 }
 
-async function rebuildSingleTunnelUI(id, rotatePort) {
-  toast(isFa() ? 'در حال بازسازی تانل و تغییر پورت...' : 'Rebuilding tunnel...');
-  const r = await api('api/tunnels/' + id + '/rebuild', 'POST', { rotate_port: !!rotatePort }, 90000);
+async function rebuildSingleTunnelUI(id) {
+  toast(isFa() ? 'در حال بازسازی تانل...' : 'Rebuilding tunnel...');
+  const r = await api('api/tunnels/' + id + '/rebuild', 'POST', {}, 90000);
   if (r && r.ok) {
-    toast(r.rotated
-      ? (isFa() ? `بازسازی شد · پورت کنترل: ${r.old_port} → ${r.new_port}` : `Rebuilt · Control port: ${r.old_port} → ${r.new_port}`)
-      : (r.message || (isFa() ? 'تانل با موفقیت بازسازی شد' : 'Tunnel rebuilt')), 'ok');
+    toast(r.message || (isFa() ? 'تانل با موفقیت بازسازی شد' : 'Tunnel rebuilt'), 'ok');
     await fetchTunnels();
     await fetchTunnelLivePings(true);
     if ($('tx-modal')?.classList.contains('open')) openTunnelInfoModal(id);
@@ -1946,13 +1936,9 @@ function rebuildAllTunnelsStable() {
   const body = `
     <div style="font-size:0.8rem; color:var(--text-2); margin-bottom:10px; line-height:1.6;">
       ${isFa()
-        ? `تعداد <b>${targets.length} تانل فعال</b> به‌صورت <b>ترتیبی (دانه به دانه)</b> بازسازی می‌شوند، تنظیمات قدیمی sysctl پاکسازی شده و پورت کنترل هر تانل (در صورت پشتیبانی موتور) به یک پورت آزاد جدید تغییر پیدا می‌کند.`
-        : `<b>${targets.length} active tunnel(s)</b> will be rebuilt <b>one by one in order</b> with legacy sysctls cleaned and each tunnel's control port rotated to a fresh free port.`}
+        ? `تعداد <b>${targets.length} تانل فعال</b> به‌صورت <b>ترتیبی (دانه به دانه)</b> با حفظ پورت فعلی بازسازی می‌شوند و تنظیمات قدیمی sysctl پاکسازی می‌گردد.`
+        : `<b>${targets.length} active tunnel(s)</b> will be rebuilt <b>one by one in order</b> with legacy sysctls cleaned while preserving existing control ports.`}
     </div>
-    <label class="tx-check-row" style="margin-bottom:10px;">
-      <span><span class="tx-vi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 3 21 3 21 8"/><line x1="4" y1="20" x2="21" y2="3"/><polyline points="21 16 21 21 16 21"/><line x1="15" y1="15" x2="21" y2="21"/></svg></span> ${isFa() ? 'تغییر خودکار پورت کنترل هر تانل هنگام بازسازی' : 'Rotate each tunnel control port during rebuild'}</span>
-      <input type="checkbox" id="rb-rot-chk" checked>
-    </label>
     <div id="rb-prog-wrap" class="hidden" style="margin-bottom:8px;">
       <div class="tx-between" style="font-size:0.76rem; font-weight:800;">
         <span id="rb-prog-lbl">0 / ${targets.length}</span>
@@ -1966,7 +1952,7 @@ function rebuildAllTunnelsStable() {
     <button type="button" class="tx-btn sm pri" id="rb-start-btn" onclick="runSequentialRebuildQueue()">↻ ${isFa() ? 'شروع بازسازی ترتیبی' : 'Start Sequential Rebuild'}</button>
     <button type="button" class="tx-btn sm" id="rb-close-btn" onclick="closeModal()">${esc(t('close'))}</button>
   `;
-  openModal(isFa() ? 'بازسازی ترتیبی همه تانل‌ها + تغییر پورت' : 'Sequential Rebuild All + Port Rotation', body, foot, 'lg');
+  openModal(isFa() ? 'بازسازی ترتیبی همه تانل‌ها' : 'Sequential Rebuild All Tunnels', body, foot, 'lg');
 }
 
 async function runSequentialRebuildQueue() {
@@ -1978,8 +1964,6 @@ async function runSequentialRebuildQueue() {
   if (!targets.length) return;
 
   _mcSeqRebuildRunning = true;
-  const rotatePort = $('rb-rot-chk') ? !!$('rb-rot-chk').checked : true;
-  if ($('rb-rot-chk')) $('rb-rot-chk').disabled = true;
   if ($('rb-start-btn')) $('rb-start-btn').disabled = true;
   $('rb-prog-wrap')?.classList.remove('hidden');
 
@@ -1996,18 +1980,15 @@ async function runSequentialRebuildQueue() {
       if ($('rb-prog-pct')) $('rb-prog-pct').textContent = pctStart + '%';
       if ($('rb-prog-bar')) $('rb-prog-bar').style.width = pctStart + '%';
 
-      const r = await api('api/tunnels/' + tu.id + '/rebuild', 'POST', { rotate_port: rotatePort }, 90000);
+      const r = await api('api/tunnels/' + tu.id + '/rebuild', 'POST', {}, 90000);
       if (row) row.classList.remove('is-run');
       if (r && r.ok) {
         okCnt++;
         if (row) row.classList.add('is-ok');
         if (st) {
           st.style.color = 'var(--ok)';
-          st.textContent = r.rotated
-            ? `:${r.old_port} → :${r.new_port}`
-            : (isFa() ? 'بازسازی شد' : 'Rebuilt');
+          st.textContent = isFa() ? 'بازسازی شد' : 'Rebuilt';
         }
-        if (r.new_port) tu.tunnel_port = r.new_port;
       } else {
         failCnt++;
         if (row) row.classList.add('is-err');
@@ -2031,7 +2012,6 @@ async function runSequentialRebuildQueue() {
     await fetchTunnelLivePings(true);
   } finally {
     _mcSeqRebuildRunning = false;
-    if ($('rb-rot-chk')) $('rb-rot-chk').disabled = false;
     if ($('rb-start-btn')) {
       $('rb-start-btn').disabled = false;
       $('rb-start-btn').textContent = isFa() ? '↻ اجرای مجدد' : '↻ Run Again';
@@ -2043,14 +2023,6 @@ async function tunnelAction(id, action) {
   toast('' + action + '...');
   const r = await api('api/tunnels/' + id + '/action', 'POST', { action }, 45000);
   toast((r && (r.message || r.error)) || 'Done', r && r.ok ? 'ok' : 'bad');
-  await fetchTunnels();
-  fetchTunnelLivePings();
-}
-
-async function rotateTunnelPort(id) {
-  toast(isFa() ? 'در حال تغییر پورت کنترل تانل...' : 'Rotating control port...');
-  const r = await api('api/tunnels/' + id + '/rotate-port', 'POST', {}, 60000);
-  toast((r && (r.message || r.error)) || 'Rotated', r && r.ok ? 'ok' : 'bad');
   await fetchTunnels();
   fetchTunnelLivePings();
 }
@@ -2615,57 +2587,33 @@ async function stopSmartDeploy() {
   toast('Stopping Smart Tunnel...');
 }
 
-/* ── Auto-Healer & 1h Auto Port Rotation Drawer ── */
+/* ── Tunnel Alert Monitor & Manual Heal Drawer ── */
 async function openHealerDrawer() {
   await fetchHealer();
   const c = TX.healerCfg || {};
   const actTuns = TX.tunnels.filter(x => x.status === 'active');
   const disSet = new Set((c.disabled_ids || []).map(Number));
-  const rotDis = new Set((c.rotate_disabled_ids || []).map(Number));
-  const rotTuns = actTuns.filter(t => {
-    const e = String(t.engine || '').toLowerCase();
-    const tr = String(t.transport || '').split('@')[0].trim().toLowerCase();
-    if (e === 'mpulse') return !['pulse-l3', 'pulse-ipip', 'pulse-icmp'].includes(tr);
-    if (e === 'wattun') return tr !== 'icmp';
-    return ['backhaul', 'rathole', 'paqet', 'vxlan'].includes(e);
-  });
 
   const html = `
     <div class="tx-card" style="margin-bottom:12px;">
-      <div class="tx-pill ok" style="width:100%;justify-content:center;padding:7px 10px;margin-bottom:10px;">${isFa() ? 'حالت فقط هشدار (بدون ریستارت یا چرخش پورت خودکار)' : 'Alert-Only Mode (Zero auto-restarts or port rotation)'}</div>
+      <div class="tx-pill ok" style="width:100%;justify-content:center;padding:7px 10px;margin-bottom:10px;">${isFa() ? 'حالت فقط هشدار (بدون ریستارت خودکار)' : 'Alert-Only Mode (Zero auto-restarts)'}</div>
       <label class="tx-check-row" style="opacity:.55;"><span>${isFa() ? 'ریستارت خودکار (غیرفعال)' : 'Auto-Restart (Disabled)'}</span><input type="checkbox" id="hl-en" disabled></label>
       <label class="tx-check-row" style="opacity:.55;"><span>${isFa() ? 'تعویض خودکار پروتکل (غیرفعال)' : 'MSmart Auto-Switch (Disabled)'}</span><input type="checkbox" id="hl-ms" disabled></label>
-      <label class="tx-check-row" style="opacity:.55;"><span>${isFa() ? 'چرخش خودکار پورت (غیرفعال)' : 'Auto-Rotate Port (Disabled)'}</span><input type="checkbox" id="hl-rot" disabled></label>
       <label class="tx-check-row"><span>${isFa() ? 'ارسال هشدار تلگرام' : 'Telegram Alerts'}</span><input type="checkbox" id="hl-tg" ${c.telegram_alert !== false ? 'checked' : ''}></label>
 
       <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:8px;">
-        <div class="tx-field"><label>${isFa() ? 'بازه تغییر خودکار پورت' : 'Port Rotation Interval'}</label>
-          <select id="hl-rotm" class="tx-sel" ${c.auto_rotate_port === false ? 'disabled' : ''}>
-            ${[[30, '30m'], [60, '1h (Default)'], [120, '2h'], [180, '3h'], [360, '6h'], [720, '12h'], [1440, '24h']].map(([v, l]) => `<option value="${v}" ${(c.port_rotate_minutes || 60) == v ? 'selected' : ''}>${l}</option>`).join('')}
-          </select>
+        <div class="tx-field"><label>${isFa() ? 'هشدار پس از چند قطعی' : 'Fail Threshold'}</label>
+          <select id="hl-th" class="tx-sel">${[2, 3, 4, 5].map(n => `<option value="${n}" ${(c.fail_threshold || 3) == n ? 'selected' : ''}>${n}</option>`).join('')}</select>
         </div>
-        <div class="tx-field"><label>${isFa() ? 'ریستارت پس از چند قطعی' : 'Fail Threshold'}</label>
-          <select id="hl-th" class="tx-sel">${[1, 2, 3, 4].map(n => `<option value="${n}" ${(c.fail_threshold || 2) == n ? 'selected' : ''}>${n}</option>`).join('')}</select>
-        </div>
-        <div class="tx-field"><label>${isFa() ? 'فاصله بین هیل (ثانیه)' : 'Cooldown (sec)'}</label>
-          <select id="hl-cd" class="tx-sel">${[60, 120, 180, 300, 600].map(n => `<option value="${n}" ${(c.cooldown_sec || 180) == n ? 'selected' : ''}>${n}s</option>`).join('')}</select>
-        </div>
-        <div class="tx-field"><label>${isFa() ? 'ریستارت دوره‌ای' : 'Periodic Restart'}</label>
-          <select id="hl-per" class="tx-sel">${[[0, 'Off'], [3, '3h'], [6, '6h'], [12, '12h'], [24, '24h']].map(([v, l]) => `<option value="${v}" ${(c.periodic_hours || 0) == v ? 'selected' : ''}>${l}</option>`).join('')}</select>
+        <div class="tx-field"><label>${isFa() ? 'فاصله بین هشدار (ثانیه)' : 'Cooldown (sec)'}</label>
+          <select id="hl-cd" class="tx-sel">${[300, 600, 1800, 3600].map(n => `<option value="${n}" ${(c.cooldown_sec || 1800) == n ? 'selected' : ''}>${n}s</option>`).join('')}</select>
         </div>
       </div>
 
       <div class="tx-field" style="margin-top:6px;">
-        <label>${isFa() ? 'تانل‌های تحت پوشش هیلر' : 'Protected Tunnels'}</label>
+        <label>${isFa() ? 'تانل‌های تحت پوشش هشدار' : 'Monitored Tunnels'}</label>
         <div class="tx-row" style="gap:6px;">
           ${actTuns.map(tu => `<label class="tx-pill" style="cursor:pointer;"><input type="checkbox" class="hl-tun-chk" value="${tu.id}" ${disSet.has(+tu.id) ? '' : 'checked'}> ${esc(tu.name)}</label>`).join('') || '<span class="tx-sub">None</span>'}
-        </div>
-      </div>
-
-      <div class="tx-field">
-        <label>${isFa() ? 'تانل‌های مشمول چرخش خودکار پورت (تیک را بردارید تا ثابت بماند)' : 'Auto-Rotate Port Tunnels'}</label>
-        <div class="tx-row" style="gap:6px;">
-          ${rotTuns.map(tu => `<label class="tx-pill" style="cursor:pointer;"><input type="checkbox" class="hl-rot-chk" value="${tu.id}" ${rotDis.has(+tu.id) ? '' : 'checked'}> ${esc(tu.name)} (:${tu.tunnel_port})</label>`).join('') || '<span class="tx-sub">None</span>'}
         </div>
       </div>
 
@@ -2676,7 +2624,7 @@ async function openHealerDrawer() {
     </div>
 
     <div class="tx-card">
-      <div style="font-weight:800; margin-bottom:8px;">${isFa() ? 'تاریخچه هیلر و چرخش پورت' : 'Recent Healer & Port-Rotate History'}</div>
+      <div style="font-weight:800; margin-bottom:8px;">${isFa() ? 'تاریخچه هیلر و هشدارها' : 'Recent Alert & Heal History'}</div>
       ${(TX.healerEvents || []).slice(0, 18).map(e => `
         <div class="tx-between" style="padding:6px 0; border-bottom:1px solid var(--border); font-size:0.74rem;">
           <div style="min-width:0;">
@@ -2686,24 +2634,20 @@ async function openHealerDrawer() {
           <span class="mono" style="color:var(--muted); font-size:0.67rem;">${e.time ? new Date(e.time * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false }) : ''}</span>
         </div>`).join('') || `<div class="tx-sub">${esc(t('no_data'))}</div>`}
     </div>`;
-  openDrawer(isFa() ? 'هیلر هوشمند و چرخش خودکار پورت' : 'Auto-Healer & Port Rotation', isFa() ? 'چرخش خودکار پورت هر ۱ ساعت + بازیابی قطعی' : 'Hourly control port rotation + automatic recovery', html);
+  openDrawer(isFa() ? 'هشدار و هیلر تانل‌ها' : 'Tunnel Alerts & Healer', isFa() ? 'پایش وضعیت و هشدار قطعی تانل‌ها' : 'Tunnel disconnect alerts & manual heal', html);
 }
 
 async function saveHealerDrawer() {
-  const disabled_ids = [], rotate_disabled_ids = [];
+  const disabled_ids = [];
   document.querySelectorAll('.hl-tun-chk').forEach(ch => { if (!ch.checked) disabled_ids.push(parseInt(ch.value, 10)); });
-  document.querySelectorAll('.hl-rot-chk').forEach(ch => { if (!ch.checked) rotate_disabled_ids.push(parseInt(ch.value, 10)); });
   const payload = {
-    enabled: !!$('hl-en')?.checked,
-    msmart_auto_switch: !!$('hl-ms')?.checked,
-    auto_rotate_port: !!$('hl-rot')?.checked,
-    port_rotate_minutes: parseInt($('hl-rotm')?.value || '60', 10) || 60,
-    fail_threshold: parseInt($('hl-th')?.value || '2', 10) || 2,
-    cooldown_sec: parseInt($('hl-cd')?.value || '180', 10) || 180,
-    periodic_hours: parseInt($('hl-per')?.value || '0', 10) || 0,
+    enabled: false,
+    msmart_auto_switch: false,
+    fail_threshold: parseInt($('hl-th')?.value || '3', 10) || 3,
+    cooldown_sec: parseInt($('hl-cd')?.value || '1800', 10) || 1800,
+    periodic_hours: 0,
     telegram_alert: !!$('hl-tg')?.checked,
-    disabled_ids,
-    rotate_disabled_ids
+    disabled_ids
   };
   const r = await api('api/tunnels/healer', 'POST', payload);
   if (r && r.ok) {

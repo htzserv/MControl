@@ -2959,7 +2959,7 @@ body.light .wa-err-box { color: #be123c; background: rgba(225, 29, 72, 0.1); }
         <div class="wa-card">
           <div class="wa-between" style="margin-bottom:8px;">
             <strong style="font-size:.86rem;" data-i="upd_panel">بروزرسانی پنل</strong>
-            <span class="wa-pill sky mono" id="wupd-cur-ver">v1.2.1</span>
+            <span class="wa-pill sky mono" id="wupd-cur-ver">v1.2.2</span>
           </div>
           <div style="font-size:.76rem; color:var(--muted); margin-bottom:8px;" id="wupd-info" data-i="upd_hint">برای بررسی آخرین نسخه روی دکمه زیر بزنید.</div>
           <div id="wupd-sources" style="display:flex; flex-direction:column; gap:5px; font-size:.74rem; margin-bottom:10px; padding:8px 10px; border-radius:10px; background:var(--card2,rgba(255,255,255,.04)); border:1px solid var(--border);">
@@ -4221,7 +4221,7 @@ let TUN_PINGS = {};
 let MONITORS = [];
 let OB_CFG = { enabled: false, mode: 'single', nodes: [], subs: [] };
 let OB_RUN = false;
-let HEALER_CFG = { enabled: false, msmart_auto_switch: false, auto_rotate_port: false, port_rotate_minutes: 60, telegram_alert: true, fail_threshold: 3, cooldown_sec: 1800, disabled_ids: [], rotate_disabled_ids: [] };
+let HEALER_CFG = { enabled: false, msmart_auto_switch: false, telegram_alert: true, fail_threshold: 3, cooldown_sec: 1800, disabled_ids: [] };
 let _timers = [];
 let _benchPoll = null;
 let _smartPoll = null;
@@ -4295,7 +4295,7 @@ const I18N = {
     ob_add_btn: 'افزودن کانفیگ', ob_subs_btn: 'سابسکریپشن', ob_test_all: 'تست همه',
     ob_add_title: '+ افزودن کانفیگ Outbound', ob_uri_lbl: 'لینک کانفیگ (vless · vmess · trojan · ss · socks5)', ob_only_add: '+ فقط افزودن', ob_add_run: 'افزودن و اجرا',
     ob_sub_title: 'سابسکریپشن‌ها', ob_sub_name: 'نام سابسکریپشن', ob_sub_url: 'لینک سابسکریپشن', ob_sub_fetch: '+ دریافت سابسکریپشن',
-    hl_en: 'فعال بودن هیلر اتوماتیک', hl_ms: 'جایگزینی هوشمند با MSmart در قطعی', hl_rot: 'تغییر خودکار پورت تانل (ضد کندی)', hl_rotm: 'بازه تغییر پورت', hl_tg: 'ارسال هشدار تلگرام', hl_th: 'آستانه خطا (Fail Threshold)', hl_cd: 'زمان انتظار (ثانیه)', hl_hist: 'تاریخچه هیلر',
+    hl_en: 'فعال بودن هیلر اتوماتیک', hl_ms: 'جایگزینی هوشمند با MSmart در قطعی', hl_tg: 'ارسال هشدار تلگرام', hl_th: 'آستانه خطا (Fail Threshold)', hl_cd: 'زمان انتظار (ثانیه)', hl_hist: 'تاریخچه هیلر',
     tm_target: 'سرور مقصد', bk_full_t: 'کلون کامل ۱:۱ سرور مستر', bk_full_d: 'شامل دیتابیس، کلید رمزنگاری، گواهی SSL و فایل‌های Storage Box.',
     rs_full_t: 'ریستور فایل بکاپ', rs_full_d: 'فایل ZIP بکاپ را انتخاب کنید تا پنل بازیابی و ریستارت شود.',
     thm_title: 'حالت تم ظاهری (۴ حالته)', thm_auto: 'سیستم', thm_auto_sub: 'هماهنگ با دستگاه', thm_dark: 'دارک', thm_dark_sub: 'تیره مینیمال', thm_amoled: 'آمولد', thm_amoled_sub: 'سیاه خالص OLED', thm_light: 'لایت', thm_light_sub: 'روشن و شفاف',
@@ -4395,7 +4395,7 @@ const I18N = {
     ob_add_btn: 'Add Config', ob_subs_btn: 'Subscriptions', ob_test_all: 'Test All',
     ob_add_title: '+ Add Outbound Config', ob_uri_lbl: 'Config URI (vless · vmess · trojan · ss · socks5)', ob_only_add: '+ Add Only', ob_add_run: 'Add & Start',
     ob_sub_title: 'Subscriptions', ob_sub_name: 'Subscription Name', ob_sub_url: 'Subscription URL', ob_sub_fetch: '+ Fetch Subscription',
-    hl_en: 'Enable Auto-Healer', hl_ms: 'MSmart Auto-Switch on Failure', hl_rot: 'Auto-Rotate Tunnel Port (Anti-DPI)', hl_rotm: 'Port Rotation Interval', hl_tg: 'Telegram Alerts', hl_th: 'Fail Threshold', hl_cd: 'Cooldown (sec)', hl_hist: 'Heal History',
+    hl_en: 'Enable Auto-Healer', hl_ms: 'MSmart Auto-Switch on Failure', hl_tg: 'Telegram Alerts', hl_th: 'Fail Threshold', hl_cd: 'Cooldown (sec)', hl_hist: 'Heal History',
     tm_target: 'Target Server', bk_full_t: 'Full 1:1 Master Backup', bk_full_d: 'Includes database, encryption key, Panel SSL & Storage Box files.',
     rs_full_t: 'Restore Backup Archive', rs_full_d: 'Pick a MControl backup .zip to restore and restart.',
     thm_title: 'Theme Mode (4 Modes)', thm_auto: 'System', thm_auto_sub: 'Follow device', thm_dark: 'Dark', thm_dark_sub: 'Minimal dark', thm_amoled: 'AMOLED', thm_amoled_sub: 'Pure black OLED', thm_light: 'Light', thm_light_sub: 'Clean light',
@@ -7676,12 +7676,6 @@ async function waTunSpeedtest(id) {
   if (r && r.ok) toast(`${r.mbps ? r.mbps + ' Mbps' : (r.message || 'Done')}`);
   else toast((r && r.error) || 'Speedtest failed', true);
 }
-async function waRotateTunPort(id) {
-  toast('' + (lang === 'fa' ? 'در حال تغییر پورت...' : 'Rotating port...'));
-  const r = await api('api/tunnels/' + id + '/rotate-port', 'POST', {}, 60000);
-  if (r && r.ok) { toast(r.message || 'Port rotated'); waLoadTunnels().then(waRefreshTunnelPings); }
-  else toast((r && r.error) || 'Failed', true);
-}
 async function waResetTunTraffic(id) {
   const r = await api('api/tunnels/' + id + '/traffic/reset', 'POST');
   if (r && r.ok) {
@@ -7724,8 +7718,6 @@ function waShowTunnelInfo(id) {
   const tr = String(t.transport || '').split('@')[0];
   const isAct = t.status === 'active';
   const conn = lp.connected !== undefined ? !!lp.connected : isAct;
-  const trLow = String(tr || '').toLowerCase();
-  const canRot = eng === 'mpulse' ? !['pulse-l3', 'pulse-ipip', 'pulse-icmp'].includes(trLow) : (eng === 'wattun' ? trLow !== 'icmp' : ['backhaul', 'rathole', 'paqet', 'vxlan'].includes(eng));
   const mkRow = (k, v, copyVal, isMono) => {
     if (!v) return '';
     return `<div class="wa-info-row"><span class="wa-info-k">${esc(k)}</span><span class="wa-info-v ${isMono ? 'mono' : ''}"><span>${esc(v)}</span>${copyVal ? `<button type="button" class="wa-btn sm" style="padding:3px 6px;" data-val="${esc(copyVal)}" onclick="copyText(this.dataset.val,'${esc(k)}')">${waIco('copy',11)}</button>` : ''}</span></div>`;
@@ -7769,7 +7761,6 @@ function waShowTunnelInfo(id) {
           <button type="button" class="wa-btn sm" data-tname="${esc(t.name)}" onclick="waCloseM('m-tun-info'); waTunLogs(${t.id}, this.dataset.tname)">${waIco('logs',12)} ${lang === 'fa' ? 'لاگ‌ها' : 'Logs'}</button>
           <button type="button" class="wa-btn sm" data-tname="${esc(t.name)}" onclick="waCloseM('m-tun-info'); waRebuildTunnel(${t.id}, this.dataset.tname)">${waIco('wrench',12)} ${lang === 'fa' ? 'بازسازی' : 'Rebuild'}</button>
           <button type="button" class="wa-btn sm" onclick="waCloseM('m-tun-info'); waTunSpeedtest(${t.id})">${waIco('bolt',12)} ${lang === 'fa' ? 'تست سرعت' : 'Speed'}</button>
-          ${canRot ? `<button type="button" class="wa-btn sm" onclick="waCloseM('m-tun-info'); waRotateTunPort(${t.id})">${waIco('shuffle',12)} ${lang === 'fa' ? 'تغییر پورت' : 'Rotate'}</button>` : ''}
           <button type="button" class="wa-btn sm" onclick="waCloseM('m-tun-info'); waTunPMTU(${t.id})">${waIco('ruler',12)} MTU</button>
           <button type="button" class="wa-btn sm" onclick="waCloseM('m-tun-info'); waResetTunTraffic(${t.id})">${waIco('reset',12)} ${lang === 'fa' ? 'ریست ترافیک' : 'Reset'}</button>
         </div>
@@ -8572,7 +8563,6 @@ async function waLoadHealer() {
 async function waSaveHealer() {
   HEALER_CFG.enabled = false;
   HEALER_CFG.msmart_auto_switch = false;
-  HEALER_CFG.auto_rotate_port = false;
   HEALER_CFG.telegram_alert = $('whl-tg') ? $('whl-tg').checked : true;
   HEALER_CFG.fail_threshold = parseInt(($('whl-th') && $('whl-th').value) || '3', 10) || 3;
   HEALER_CFG.cooldown_sec = parseInt(($('whl-cd') && $('whl-cd').value) || '1800', 10) || 1800;
@@ -8886,7 +8876,7 @@ async function waCheckUpdate(quiet) {
     const r = await api('api/update/check');
     if (r && r.ok) {
       const c = r.check || {};
-      const curVer = 'v' + (c.current_version || '1.2.1') + (c.installed_beta_build > 0 ? (' • B' + c.installed_beta_build) : '');
+      const curVer = 'v' + (c.current_version || '1.2.2') + (c.installed_beta_build > 0 ? (' • B' + c.installed_beta_build) : '');
       if ($('wa-ver-lbl')) $('wa-ver-lbl').textContent = curVer;
       if ($('wa-dr-ver')) $('wa-dr-ver').textContent = curVer;
       if ($('wupd-cur-ver')) $('wupd-cur-ver').textContent = curVer;

@@ -19,7 +19,7 @@ const TX = {
   })(),
   view: ls.get('mc_test_view', 'dashboard') || 'dashboard',
   panelName: 'MControl',
-  version: 'v1.2.1',
+  version: 'v1.2.2',
   servers: [],
   binStatus: {},
   updateAvailable: false,
@@ -33,9 +33,8 @@ const TX = {
   tunPingAt: 0,
   smartPolicies: {},
   healerCfg: {
-    enabled: true, fail_threshold: 2, cooldown_sec: 180, periodic_hours: 0,
-    telegram_alert: true, msmart_auto_switch: true, auto_rotate_port: true,
-    port_rotate_minutes: 60, disabled_ids: [], rotate_disabled_ids: []
+    enabled: false, fail_threshold: 3, cooldown_sec: 1800, periodic_hours: 0,
+    telegram_alert: true, msmart_auto_switch: false, disabled_ids: []
   },
   healerEvents: [],
   monitors: [],
@@ -148,7 +147,7 @@ const T = {
     run: 'اجرا',
     search: 'جستجو...',
     no_data: 'موردی ثبت نشده است.',
-    healer_lbl: 'هیلر و چرخش پورت'
+    healer_lbl: 'هشدار تانل'
   },
   en: {
     ui_badge: 'Test',
@@ -1096,7 +1095,7 @@ function renderCmdKResults() {
     });
   });
   items.push(
-    { tag: 'ACT', title: isFa() ? 'تنظیمات هیلر و چرخش خودکار پورت' : 'Auto-Healer & Port Rotation', sub: 'Action', fn: () => { closeCmdK(); window.openHealerDrawer && window.openHealerDrawer(); } },
+    { tag: 'ACT', title: isFa() ? 'تنظیمات هشدار و هیلر تانل' : 'Tunnel Alerts & Healer', sub: 'Action', fn: () => { closeCmdK(); window.openHealerDrawer && window.openHealerDrawer(); } },
     { tag: 'ACT', title: isFa() ? 'ساخت تانل هوشمند (Smart Tunnel)' : 'Deploy Smart Tunnel', sub: 'Action', fn: () => { closeCmdK(); goView('tunnels'); setTimeout(() => window.openTunnelModal && window.openTunnelModal(0, 'smart'), 40); } },
     { tag: 'ACT', title: isFa() ? '↻ بررسی همه سرورها (Probe All)' : '↻ Probe All Nodes', sub: 'Action', fn: () => { closeCmdK(); window.probeAllNodes && window.probeAllNodes(); } },
     { tag: 'UI', title: isFa() ? 'بازگشت به نسخه کامل دسکتاپ' : 'Switch to Full Desktop UI', sub: 'Interface', fn: () => switchUIMode('advanced') },

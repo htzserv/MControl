@@ -1,3 +1,13 @@
+## v1.2.2 — Rathole Status Accuracy, Tunnel Port Rotation Removal & MPulse v2.0.2 Alignment
+
+### Rathole Health Detection & Heartbeat Stability
+- **Eliminated False `DISCONNECTED` Status on Active Rathole Tunnels (`internal/api/tunnels.go`):** Relaxed overly sensitive `mc_tcp_health` thresholds (`retrans >= 24`, `rto >= 30000`) and stopped marking Rathole tunnels with active control/data connections (`active` or `partial`) as disconnected on transient socket retransmissions; expanded the Go-side live-traffic (`rxBps > 0`) fallback to cover `rathole degraded` and `rathole port missing`.
+- **Aligned Rathole Heartbeat & Keepalive Margins (`internal/api/tunnels.go`):** Raised Rathole client/server `heartbeat_interval` / `heartbeat_timeout` (`20s / 60s`) and TCP `keepalive_secs` / `keepalive_interval` (`20s / 8s`) so brief jitter or congestion does not drop healthy control sessions.
+
+### Tunnel Control-Port Rotation Removal
+- **Removed Automatic & Manual Tunnel Port Rotation (`internal/api/api.go`, `internal/api/tunnels.go`, `web/index.html`, `web/simple.html`, `web/test-core.js`, `web/test-net.js`):** Removed the `/api/tunnels/{id}/rotate-port` endpoint, scheduled Auto-Healer port-rotation logic, and all tunnel port-rotation buttons, modals, and healer checkboxes across Desktop, Mobile PWA, and Test NOC interfaces. Tunnel rebuilds now preserve existing control ports cleanly.
+- **PWA Cache:** Bumped Service Worker cache to `mcontrol-pwa-v374`.
+
 ## v1.2.1 — UI Polish, Multi-Spectrum Tunnel Badges & Updater Channel Fix
 
 ### Tunnel Row Layout, Colors & Clean Badges
