@@ -6886,7 +6886,6 @@ body.tp-dc-cols-4 .dc-srv-grid { grid-template-columns: repeat(4, minmax(0, 1fr)
 
 /* Theme-Adaptive High-Contrast Tunnel Badges (Distinct Protocol Hue + Style Follows Active Theme) */
 .tun-eng-badge {
-  --tun-c: var(--accent);
   font-size: .82rem !important;
   font-weight: 900 !important;
   padding: 4px 13px !important;
@@ -6903,72 +6902,54 @@ body.tp-dc-cols-4 .dc-srv-grid { grid-template-columns: repeat(4, minmax(0, 1fr)
   border-color: color-mix(in srgb, var(--tun-c) 68%, var(--border)) !important;
   box-shadow: 0 2px 8px color-mix(in srgb, var(--tun-c) 16%, transparent);
   transition: box-shadow .2s ease, background .2s ease, border-color .2s ease, transform .15s ease;
+  --tun-c: var(--tc-d, #9457EB);
 }
-/* Distinct Engine Palette (Dark Mode) — MPulse 4-Shade Purple/Indigo/Orchid/Burgundy Family + Unified Backhaul */
-.tun-eng-badge.eng-mpulse-direct { --tun-c: #c084fc; } /* MPulse Direct — Light Purple / Lavender */
-.tun-eng-badge.eng-mpulse-gaming { --tun-c: #818cf8; } /* MPulse Gaming — Electric Indigo */
+body.light-mode .tun-eng-badge {
+  --tun-c: var(--tc-l, #8A2BE2);
+  background: color-mix(in srgb, var(--tun-c) 12%, #ffffff) !important;
+  border-color: color-mix(in srgb, var(--tun-c) 58%, var(--border)) !important;
+}
+/* ColorHexa Named Engine Family Defaults (overridden per-protocol via inline --tc-d / --tc-l & --ec-d / --ec-l) */
+.tun-eng-badge.eng-mpulse-direct { --tc-d: #9457EB; --tc-l: #8A2BE2; } /* Lavender Indigo / Blue-Violet */
+.tun-eng-badge.eng-mpulse-gaming { --tc-d: #7B68EE; --tc-l: #5A4FCF; } /* Medium Slate Blue / Iris */
 .tun-eng-badge.eng-mpulse-rev,
-.tun-eng-badge.eng-mpulse { --tun-c: #e056b8; } /* MPulse Reverse — Orchid Plum */
-.tun-eng-badge.eng-mpulse-mux { --tun-c: #c4284e; } /* MPulse MUX — Deep Burgundy */
-.tun-eng-badge.eng-wattun { --tun-c: #0ea5e9; } /* WatTunnel v4.7 — Electric Sky Blue */
-.tun-eng-badge.eng-backhaul { --tun-c: #ff7a18; } /* Backhaul (Unified Normal + MUX) — Orange */
-.tun-eng-badge.eng-rathole { --tun-c: #10b981; } /* Rathole — Emerald Green */
-.tun-eng-badge.eng-paqet { --tun-c: #facc15; } /* Paqet — Amber Gold */
-.tun-eng-badge.eng-gost { --tun-c: #a3e635; } /* GOST — Electric Lime */
-.tun-eng-badge.eng-gre,
-.tun-eng-badge.eng-ip6gre { --tun-c: #00d4ff; } /* GRE / IP6GRE — Ice Cyan */
-.tun-eng-badge.eng-vxlan { --tun-c: #2dd4bf; } /* VXLAN — Bright Teal */
-.tun-eng-badge.eng-ipip { --tun-c: #60a5fa; } /* IPIP — Sky Blue */
+.tun-eng-badge.eng-mpulse { --tc-d: #FF33CC; --tc-l: #C71585; } /* Razzle Dazzle Rose / Medium Violet Red */
+.tun-eng-badge.eng-mpulse-mux { --tc-d: #FF355E; --tc-l: #DC143C; } /* Radical Red / Crimson */
+.tun-eng-badge.eng-wattun { --tc-d: #00BFFF; --tc-l: #007FFF; } /* Deep Sky Blue / Azure */
+.tun-eng-badge.eng-backhaul { --tc-d: #FF8C00; --tc-l: #CC5500; } /* Dark Orange / Burnt Orange */
+.tun-eng-badge.eng-rathole { --tc-d: #00CED1; --tc-l: #008080; } /* Dark Turquoise / Teal */
+.tun-eng-badge.eng-paqet { --tc-d: #FFD700; --tc-l: #B8860B; } /* Gold / Dark Goldenrod */
+.tun-eng-badge.eng-gost { --tc-d: #9ACD32; --tc-l: #568203; } /* Yellow-Green / Avocado */
+.tun-eng-badge.eng-gre { --tc-d: #00FFFF; --tc-l: #2A52BE; } /* Electric Cyan / Cerulean Blue */
+.tun-eng-badge.eng-ip6gre { --tc-d: #7FFFD4; --tc-l: #08457E; } /* Aquamarine / Dark Cerulean */
+.tun-eng-badge.eng-vxlan { --tc-d: #66DDAA; --tc-l: #01796F; } /* Medium Aquamarine / Pine Green */
+.tun-eng-badge.eng-ipip { --tc-d: #6495ED; --tc-l: #0047AB; } /* Cornflower / Cobalt Blue */
+.tun-eng-badge.eng-wireguard { --tc-d: #FA8072; --tc-l: #954535; } /* Salmon / Chestnut */
 
 /* Color-matched subtle left edge stripe for every tunnel engine card */
-.srv-row-wrap.is-eng-mpulse-direct { --ec: #c084fc; }
-.srv-row-wrap.is-eng-mpulse-gaming { --ec: #818cf8; }
+.srv-row-wrap.is-eng-mpulse-direct { --ec-d: #9457EB; --ec-l: #8A2BE2; }
+.srv-row-wrap.is-eng-mpulse-gaming { --ec-d: #7B68EE; --ec-l: #5A4FCF; }
 .srv-row-wrap.is-eng-mpulse-rev,
-.srv-row-wrap.is-eng-mpulse { --ec: #e056b8; }
-.srv-row-wrap.is-eng-mpulse-mux { --ec: #c4284e; }
-.srv-row-wrap.is-eng-wattun { --ec: #0ea5e9; }
-.srv-row-wrap.is-eng-backhaul { --ec: #ff7a18; }
-.srv-row-wrap.is-eng-rathole { --ec: #10b981; }
-.srv-row-wrap.is-eng-paqet { --ec: #facc15; }
-.srv-row-wrap.is-eng-gost { --ec: #a3e635; }
-.srv-row-wrap.is-eng-gre,
-.srv-row-wrap.is-eng-ip6gre { --ec: #00d4ff; }
-.srv-row-wrap.is-eng-vxlan { --ec: #2dd4bf; }
-.srv-row-wrap.is-eng-ipip { --ec: #60a5fa; }
+.srv-row-wrap.is-eng-mpulse { --ec-d: #FF33CC; --ec-l: #C71585; }
+.srv-row-wrap.is-eng-mpulse-mux { --ec-d: #FF355E; --ec-l: #DC143C; }
+.srv-row-wrap.is-eng-wattun { --ec-d: #00BFFF; --ec-l: #007FFF; }
+.srv-row-wrap.is-eng-backhaul { --ec-d: #FF8C00; --ec-l: #CC5500; }
+.srv-row-wrap.is-eng-rathole { --ec-d: #00CED1; --ec-l: #008080; }
+.srv-row-wrap.is-eng-paqet { --ec-d: #FFD700; --ec-l: #B8860B; }
+.srv-row-wrap.is-eng-gost { --ec-d: #9ACD32; --ec-l: #568203; }
+.srv-row-wrap.is-eng-gre { --ec-d: #00FFFF; --ec-l: #2A52BE; }
+.srv-row-wrap.is-eng-ip6gre { --ec-d: #7FFFD4; --ec-l: #08457E; }
+.srv-row-wrap.is-eng-vxlan { --ec-d: #66DDAA; --ec-l: #01796F; }
+.srv-row-wrap.is-eng-ipip { --ec-d: #6495ED; --ec-l: #0047AB; }
+.srv-row-wrap.is-eng-wireguard { --ec-d: #FA8072; --ec-l: #954535; }
 .srv-row-wrap[class*="is-eng-"] {
+  --ec: var(--ec-d, #9457EB);
   border-color: color-mix(in srgb, var(--ec) 36%, var(--border)) !important;
   box-shadow: inset 3.5px 0 0 var(--ec);
 }
-
-/* Readable High-Contrast Engine Palette (Light Mode) */
-body.light-mode .tun-eng-badge.eng-mpulse-direct,
-body.light-mode .srv-row-wrap.is-eng-mpulse-direct { --tun-c: #7e22ce; --ec: #7e22ce; }
-body.light-mode .tun-eng-badge.eng-mpulse-gaming,
-body.light-mode .srv-row-wrap.is-eng-mpulse-gaming { --tun-c: #4338ca; --ec: #4338ca; }
-body.light-mode .tun-eng-badge.eng-mpulse-rev,
-body.light-mode .tun-eng-badge.eng-mpulse,
-body.light-mode .srv-row-wrap.is-eng-mpulse-rev,
-body.light-mode .srv-row-wrap.is-eng-mpulse { --tun-c: #a21caf; --ec: #a21caf; }
-body.light-mode .tun-eng-badge.eng-mpulse-mux,
-body.light-mode .srv-row-wrap.is-eng-mpulse-mux { --tun-c: #881337; --ec: #881337; }
-body.light-mode .tun-eng-badge.eng-wattun,
-body.light-mode .srv-row-wrap.is-eng-wattun { --tun-c: #0369a1; --ec: #0369a1; }
-body.light-mode .tun-eng-badge.eng-backhaul,
-body.light-mode .srv-row-wrap.is-eng-backhaul { --tun-c: #c2410c; --ec: #c2410c; }
-body.light-mode .tun-eng-badge.eng-rathole,
-body.light-mode .srv-row-wrap.is-eng-rathole { --tun-c: #047857; --ec: #047857; }
-body.light-mode .tun-eng-badge.eng-paqet,
-body.light-mode .srv-row-wrap.is-eng-paqet { --tun-c: #a16207; --ec: #a16207; }
-body.light-mode .tun-eng-badge.eng-gost,
-body.light-mode .srv-row-wrap.is-eng-gost { --tun-c: #4d7c0f; --ec: #4d7c0f; }
-body.light-mode .tun-eng-badge.eng-gre,
-body.light-mode .tun-eng-badge.eng-ip6gre,
-body.light-mode .srv-row-wrap.is-eng-gre,
-body.light-mode .srv-row-wrap.is-eng-ip6gre { --tun-c: #0369a1; --ec: #0369a1; }
-body.light-mode .tun-eng-badge.eng-vxlan,
-body.light-mode .srv-row-wrap.is-eng-vxlan { --tun-c: #0f766e; --ec: #0f766e; }
-body.light-mode .tun-eng-badge.eng-ipip,
-body.light-mode .srv-row-wrap.is-eng-ipip { --tun-c: #1d4ed8; --ec: #1d4ed8; }
+body.light-mode .srv-row-wrap[class*="is-eng-"] {
+  --ec: var(--ec-l, #8A2BE2);
+}
 
 /* Live Ping, Status & Speed Pills — Base Theme-Neutral Styling */
 .tun-ping-pill {
@@ -28243,6 +28224,142 @@ async function toggleSmartTunnelBadge(ev, tid) {
   }
 }
 
+/* ColorHexa Named Tunnel Palette (colorhexa.com/color-names) — Family-Harmonized, Per-Protocol Distinct */
+const MC_TUN_COLORS = {
+  // MPulse Direct — Violet / Purple / Amethyst Family
+  'mpulse:pulse-ipip':       ['#DF73FF', '#7F00FF'], // Heliotrope / Electric Violet
+  'mpulse:pulse-l3':         ['#9457EB', '#8A2BE2'], // Lavender Indigo / Blue-Violet
+  'mpulse:pulse-mtls':       ['#BF94E4', '#9932CC'], // Bright Lavender / Dark Orchid
+  'mpulse:pulse-mesh':       ['#9966CC', '#6F2DA8'], // Amethyst / Grape
+  'mpulse:pulse-grpc':       ['#BA55D3', '#7851A9'], // Medium Orchid / Royal Purple
+  'mpulse:pulse-ws':         ['#A76BCF', '#8806CE'], // Rich Lavender / French Violet
+  'mpulse:pulse-stealth':    ['#DD00FF', '#9400D3'], // Psychedelic Purple / Dark Violet
+  'mpulse:pulse-dns':        ['#C9A0DC', '#663399'], // Wisteria / Rebecca Purple
+  'mpulse:pulse-icmp':       ['#DDA0DD', '#702963'], // Plum / Byzantium
+  // MPulse MUX — Crimson / Ruby / Cinnabar / Cardinal Family
+  'mpulse:pulse-realitymux': ['#FF355E', '#DC143C'], // Radical Red / Crimson
+  'mpulse:pulse-xhttpsmux':  ['#FF43A4', '#E0115F'], // Wild Strawberry / Ruby
+  'mpulse:pulse-tlsmux':     ['#FE6F5E', '#E34234'], // Bittersweet / Cinnabar
+  'mpulse:udpmux':           ['#FF4040', '#C41E3A'], // Coral Red / Cardinal
+  'mpulse:pulse-kcpmux':     ['#FB607F', '#960018'], // Brink Pink / Carmine
+  'mpulse:pulse-xhttpmux':   ['#E66771', '#E52B50'], // Light Carmine Pink / Amaranth
+  'mpulse:tcp-mux':          ['#CD5C5C', '#B22222'], // Indian Red / Firebrick
+  'mpulse:tls-mux':          ['#DE3163', '#7F1734'], // Cerise / Claret
+  // MPulse Reverse — Magenta / Fuchsia / Orchid / Hot Pink Family
+  'mpulse:pulse-reality':    ['#FF69B4', '#E4007C'], // Hot Pink / Mexican Pink
+  'mpulse:pulse-xhttps':     ['#FF00FF', '#8B008B'], // Magenta / Dark Magenta
+  'mpulse:pulse-tls':        ['#FF33CC', '#F400A1'], // Razzle Dazzle Rose / Fashion Fuchsia
+  'mpulse:pulse-kcp':        ['#FF1DCE', '#C71585'], // Hot Magenta / Medium Violet Red
+  'mpulse:pulse-xhttp':      ['#DA70D6', '#B53389'], // Orchid / Fandango
+  'mpulse:tcp-direct':       ['#FC0FC0', '#A50B5E'], // Shocking Pink / Jazzberry Jam
+  'mpulse:pulse-splice':     ['#FF6FFF', '#E30B5D'], // Ultra Pink / Raspberry
+  // MPulse Gaming — Ultramarine / Iris / Indigo / Slate-Blue Family
+  'mpulse:hybrid':           ['#7B68EE', '#3F00FF'], // Medium Slate Blue / Electric Ultramarine
+  'mpulse:udp-game':         ['#6495ED', '#5A4FCF'], // Cornflower Blue / Iris
+  'mpulse:udpsmux':          ['#8470FF', '#446CCF'], // Light Slate Blue / Han Blue
+  'mpulse:udp':              ['#9999FF', '#6050DC'], // Lavender Blue / Majorelle Blue
+  'mpulse:pulse-udp':        ['#7C9ED9', '#1C39BB'], // Vista Blue / Persian Blue
+  // WatTunnel v4.7 — Azure / Cobalt / Cerulean / Sapphire Family
+  'wattun:tls':              ['#00BFFF', '#007FFF'], // Deep Sky Blue / Azure
+  'wattun:tcp':              ['#1E90FF', '#0047AB'], // Dodger Blue / Cobalt
+  'wattun:wss':              ['#00CCFF', '#007BA7'], // Vivid Sky Blue / Cerulean
+  'wattun:h2':               ['#73C2FB', '#0F52BA'], // Maya Blue / Sapphire
+  'wattun:grpc':             ['#45B1E8', '#1560BD'], // Picton Blue / Denim
+  'wattun:tls-rev':          ['#87CEFA', '#4169E1'], // Light Sky Blue / Royal Blue
+  'wattun:tcp-rev':          ['#56A0D3', '#0070FF'], // Carolina Blue / Brandeis Blue
+  'wattun:wss-rev':          ['#0FC0FC', '#006DB0'], // Spiro Disco Ball / Honolulu Blue
+  'wattun:udp-hop':          ['#89CFF0', '#4682B4'], // Baby Blue / Steel Blue
+  'wattun:udp':              ['#7CB9E8', '#0087BD'], // Aero / Blue (NCS)
+  'wattun:udp-dns':          ['#71A6D2', '#0077BE'], // Iceberg / Ocean Boat Blue
+  'wattun:ws':               ['#00B7EB', '#26619C'], // Cyan Process / Lapis Lazuli
+  'wattun:icmp':             ['#5D8AA8', '#003153'], // Air Force Blue / Prussian Blue
+  'wattun:tls+udp':          ['#318CE7', '#1034A6'], // Bleu de France / Egyptian Blue
+  'wattun:tcp+udp':          ['#5B92E5', '#035096'], // United Nations Blue / Medium Electric Blue
+  // Backhaul — Orange / Tangerine / Burnt Orange / Copper / Ochre Family
+  'backhaul:tcp':            ['#FF9F00', '#E25822'], // Orange Peel / Flame
+  'backhaul:tcpmux':         ['#FF8C00', '#CC5500'], // Dark Orange / Burnt Orange
+  'backhaul:tls':            ['#FF7F50', '#B7410E'], // Coral / Rust
+  'backhaul:tlsmux':         ['#FF6E4A', '#CB410B'], // Outrageous Orange / Sinopia
+  'backhaul:ws':             ['#FFA700', '#E48400'], // Chrome Yellow / Fulvous
+  'backhaul:wsmux':          ['#FF9966', '#C46210'], // Atomic Tangerine / Alloy Orange
+  'backhaul:wss':            ['#FF9933', '#CC7722'], // Deep Saffron / Ochre
+  'backhaul:wssmux':         ['#FF8243', '#A0522D'], // Mango Tango / Sienna
+  'backhaul:udp':            ['#ED9121', '#D2691E'], // Carrot Orange / Cinnamon
+  'backhaul:xhttpmux':       ['#FFA343', '#EC5800'], // Neon Carrot / Persimmon
+  'backhaul:xhttpsmux':      ['#FF5A36', '#C04000'], // Portland Orange / Mahogany
+  'backhaul:realitymux':     ['#FF6347', '#8A3324'], // Tomato / Burnt Umber
+  'backhaul:grpcmux':        ['#FFA812', '#B87333'], // Dark Tangerine / Copper
+  'backhaul:kcpmux':         ['#FFAE42', '#FF6700'], // Yellow Orange / Safety Orange
+  'backhaul:quicmux':        ['#F4A460', '#80461B'], // Sandy Brown / Russet
+  'backhaul:obfsmux':        ['#FF9E64', '#C05A3E'], // Peach Orange / Terracotta
+  'backhaul:failover':       ['#FFBF00', '#FF7E00'], // Amber / Amber (SAE/ECE)
+  // Rathole — Teal / Dark Cyan / Bondi Blue / Turquoise Family (distinct from emerald CONNECTED/ACTIVE)
+  'rathole:noise':           ['#08E8DE', '#008080'], // Bright Turquoise / Teal
+  'rathole:tcp':             ['#48D1CC', '#008B8B'], // Medium Turquoise / Dark Cyan
+  'rathole:tls':             ['#40E0D0', '#0095B6'], // Turquoise / Bondi Blue
+  'rathole:websocket':       ['#00CCCC', '#0D98BA'], // Robin Egg Blue / Blue-Green
+  // Paqet — Gold / Goldenrod Family
+  'paqet:kcp':               ['#FFD700', '#B8860B'], // Gold / Dark Goldenrod
+  // GOST v3 — Olive / Moss / Forest / Chartreuse Family
+  'gost:grpc':               ['#9ACD32', '#6B8E23'], // Yellow-Green / Olive Drab
+  'gost:mtls':               ['#A7FC00', '#4CBB17'], // Spring Bud / Kelly Green
+  'gost:mwss':               ['#7CFC00', '#568203'], // Lawn Green / Avocado
+  'gost:quic':               ['#ADFF2F', '#808000'], // Green-Yellow / Olive
+  'gost:tls':                ['#93C572', '#4F7942'], // Pistachio / Fern Green
+  'gost:wss':                ['#B2EC5D', '#228B22'], // Inchworm / Forest Green
+  // Engine Family Defaults
+  'mpulse-direct':           ['#9457EB', '#8A2BE2'],
+  'mpulse-gaming':           ['#7B68EE', '#5A4FCF'],
+  'mpulse-rev':              ['#FF33CC', '#C71585'],
+  'mpulse-mux':              ['#FF355E', '#DC143C'],
+  'mpulse':                  ['#FF33CC', '#C71585'],
+  'wattun':                  ['#00BFFF', '#007FFF'],
+  'backhaul':                ['#FF8C00', '#CC5500'],
+  'rathole':                 ['#00CED1', '#008080'],
+  'paqet':                   ['#FFD700', '#B8860B'],
+  'gost':                    ['#9ACD32', '#568203'],
+  'gre':                     ['#00FFFF', '#2A52BE'],
+  'ip6gre':                  ['#7FFFD4', '#08457E'],
+  'vxlan':                   ['#66DDAA', '#01796F'],
+  'ipip':                    ['#6495ED', '#0047AB'],
+  'wireguard':               ['#FA8072', '#954535']
+};
+function mcTunnelVisual(engRaw, trRaw, exObj) {
+  const e = String(engRaw || 'gre').toLowerCase();
+  const t = String(trRaw || '').split('@')[0].trim().toLowerCase();
+  const mpVariant = (e === 'mpulse')
+    ? ((typeof mcMpCat === 'function' ? mcMpCat(t, exObj) : 'mpulse_rev').replace('_', '-'))
+    : '';
+  const mpShortMap = {
+    'pulse-ipip': 'MIPIP', 'pulse-l3': 'MGRE', 'pulse-mesh': 'MXLAN', 'pulse-mtls': 'MTLS',
+    'pulse-grpc': 'MGRPC', 'pulse-ws': 'MWS', 'pulse-stealth': 'MSTEALTH', 'pulse-dns': 'MDNS', 'pulse-icmp': 'MICMP',
+    'hybrid': 'MHYBRID', 'udp-game': 'MUDP-GAME', 'udpsmux': 'MUDPSMUX', 'udp': 'MUDP', 'pulse-udp': 'MUDP-REV',
+    'pulse-reality': 'MREALITY', 'pulse-xhttps': 'MXHTTPS', 'pulse-xhttp': 'MXHTTP',
+    'pulse-tls': 'MTLS-REV', 'pulse-kcp': 'MKCP', 'tcp-direct': 'MTCP-DIR', 'pulse-splice': 'MSPLICE',
+    'pulse-realitymux': 'MREALITY-MUX', 'pulse-xhttpsmux': 'MXHTTPS-MUX', 'pulse-xhttpmux': 'MXHTTP-MUX',
+    'pulse-tlsmux': 'MTLS-MUX', 'pulse-kcpmux': 'MKCP-MUX', 'udpmux': 'MUDPMUX', 'tcp-mux': 'MTCP-MUX', 'tls-mux': 'TLS-MUX'
+  };
+  const cls = mpVariant
+    ? ('eng-' + mpVariant)
+    : ('eng-' + (['gre','ip6gre','vxlan','ipip','wireguard','wattun','backhaul','rathole','paqet','gost'].includes(e) ? e : 'gre'));
+  const pair = MC_TUN_COLORS[e + ':' + t] || MC_TUN_COLORS[mpVariant] || MC_TUN_COLORS[e] || ['#9457EB', '#8A2BE2'];
+  let label, fullTitle;
+  if (e === 'mpulse') {
+    const mpShort = mpShortMap[t] || (t ? ('M' + t.replace(/^pulse-/, '').toUpperCase()) : 'MPULSE');
+    const fam = { 'mpulse-direct': 'MPulse Direct', 'mpulse-gaming': 'MPulse Gaming', 'mpulse-mux': 'MPulse MUX', 'mpulse-rev': 'MPulse Reverse' }[mpVariant] || 'MPulse';
+    label = mpShort;
+    fullTitle = fam + ' · ' + mpShort;
+  } else if (['backhaul', 'wattun', 'rathole', 'gost'].includes(e)) {
+    const trDisp = (t && t !== 'raw') ? (t === 'websocket' ? 'WS' : t.toUpperCase()) : '';
+    label = e.toUpperCase() + (trDisp ? ':' + trDisp : '');
+    fullTitle = label;
+  } else {
+    label = e.toUpperCase();
+    fullTitle = label + (t && t !== 'raw' ? ' · ' + t.toUpperCase() : '');
+  }
+  return { cls, label, fullTitle, dark: pair[0], light: pair[1] };
+}
+
 async function loadTunnels() {
   const [r, af] = await Promise.all([
     api('api/tunnels'),
@@ -28273,23 +28390,9 @@ async function loadTunnels() {
     const trBaseLow = String(tu.transport || '').split('@')[0].toLowerCase();
     let _tuEx = null;
     try { _tuEx = tu.extra_json ? JSON.parse(tu.extra_json) : null; } catch (e) {}
-    const mpVariant = (engRaw === 'mpulse')
-      ? ((typeof mcMpCat === 'function' ? mcMpCat(trBaseLow, _tuEx) : 'mpulse_rev').replace('_', '-'))
-      : '';
-    const mpShort = {
-      'pulse-ipip': 'MIPIP', 'pulse-l3': 'MGRE', 'pulse-mesh': 'MXLAN', 'pulse-mtls': 'MTLS',
-      'pulse-grpc': 'MGRPC', 'pulse-ws': 'MWS', 'pulse-stealth': 'MSTEALTH', 'pulse-dns': 'MDNS', 'pulse-icmp': 'MICMP',
-      'hybrid': 'MHYBRID', 'udp': 'MUDP', 'udpmux': 'MUDPMUX', 'udpsmux': 'MUDPSMUX',
-      'udp-game': 'UDP-GAME', 'pulse-udp': 'MUDP-REV', 'tcp-direct': 'MTCP-DIRECT',
-      'pulse-reality': 'MREALITY', 'pulse-xhttps': 'MXHTTPS', 'pulse-xhttp': 'MXHTTP',
-      'pulse-tls': 'MTLS-REV', 'pulse-kcp': 'MKCP', 'pulse-splice': 'MSPLICE',
-      'pulse-realitymux': 'MREALITY-MUX', 'pulse-xhttpsmux': 'MXHTTPS-MUX', 'pulse-xhttpmux': 'MXHTTP-MUX',
-      'pulse-tlsmux': 'MTLS-MUX', 'pulse-kcpmux': 'MKCP-MUX', 'tcp-mux': 'MTCP-MUX', 'tls-mux': 'TLS-MUX'
-    }[trBaseLow] || trBaseLow.toUpperCase();
-    const engCls = mpVariant ? ('eng-' + mpVariant) : ('eng-' + (['gre','ip6gre','vxlan','ipip','wattun','backhaul','rathole','paqet','gost'].includes(engRaw) ? engRaw : 'gre'));
-    const engBadge = mpVariant
-      ? esc({ 'mpulse-direct': 'MPULSE DIRECT', 'mpulse-gaming': 'MPULSE GAMING', 'mpulse-mux': 'MPULSE MUX', 'mpulse-rev': 'MPULSE REV' }[mpVariant] || 'MPULSE') + (mpShort ? ':' + esc(mpShort) : '')
-      : esc(engRaw.toUpperCase()) + (tu.transport && ['backhaul','gost'].includes(engRaw) ? ':' + esc(String(tu.transport).split('@')[0].toUpperCase()) : '');
+    const tv = mcTunnelVisual(engRaw, trBaseLow, _tuEx);
+    const engCls = tv.cls;
+    const engBadge = esc(tv.label);
     const cachedPing = (typeof TUN_LIVE_PINGS !== 'undefined' && TUN_LIVE_PINGS[String(tu.id)] && TUN_LIVE_PINGS[String(tu.id)].ping_ms) ? TUN_LIVE_PINGS[String(tu.id)].ping_ms : '...';
     const pCls = pingBadgeClass(cachedPing);
     const vips = getTunnelVipList(tu);
@@ -28351,14 +28454,14 @@ async function loadTunnels() {
     const destCC = (forSrvObj && forSrvObj.country_code) ? forSrvObj.country_code : '';
     const destFlagHtml = destCC ? `<span class="tun-dest-flag" title="${esc(forSrvObj.country || destCC)}">${flagSVG(destCC)}</span>` : '';
     const isTunOpen = (typeof openTunnelIds !== 'undefined' && openTunnelIds.has(+tu.id)) ? ' open' : '';
-    return `<div class="srv-row-wrap role-${dotCls === 'online' ? 'iran' : 'foreign'}${isTunOpen} is-${engCls}" data-tun-id="${tu.id}" data-tun-active="${ok ? '1' : '0'}">
+    return `<div class="srv-row-wrap role-${dotCls === 'online' ? 'iran' : 'foreign'}${isTunOpen} is-${engCls}" style="--ec-d:${tv.dark};--ec-l:${tv.light};" data-tun-id="${tu.id}" data-tun-active="${ok ? '1' : '0'}">
       <div class="tun-card">
         <div class="tun-card-top" onclick="toggleTunnelRow(${tu.id}, this)">
           <div class="tun-card-title">
             <span class="dot ${dotCls}" data-tun-dot="${tu.id}"></span>
             ${destFlagHtml}
             <strong class="tun-card-name" title="${esc(tu.name)}">${esc(tu.name)}</strong>
-            <span class="badge tun-eng-badge ${engCls} mono">${engBadge}</span>
+            <span class="badge tun-eng-badge ${engCls} mono" style="--tc-d:${tv.dark};--tc-l:${tv.light};" title="${esc(tv.fullTitle)}">${engBadge}</span>
             ${(() => {
               let exSmart = false;
               try {

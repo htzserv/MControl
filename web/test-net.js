@@ -35,18 +35,75 @@ function mpulseCatOf(tr, ex) {
   return 'mpulse_rev';
 }
 
-function engBadgeColor(eng, tr, ex) {
+const TX_TUN_COLORS = {
+  'mpulse:pulse-ipip': ['#DF73FF', '#7F00FF'], 'mpulse:pulse-l3': ['#9457EB', '#8A2BE2'], 'mpulse:pulse-mtls': ['#BF94E4', '#9932CC'],
+  'mpulse:pulse-mesh': ['#9966CC', '#6F2DA8'], 'mpulse:pulse-grpc': ['#BA55D3', '#7851A9'], 'mpulse:pulse-ws': ['#A76BCF', '#8806CE'],
+  'mpulse:pulse-stealth': ['#DD00FF', '#9400D3'], 'mpulse:pulse-dns': ['#C9A0DC', '#663399'], 'mpulse:pulse-icmp': ['#DDA0DD', '#702963'],
+  'mpulse:pulse-realitymux': ['#FF355E', '#DC143C'], 'mpulse:pulse-xhttpsmux': ['#FF43A4', '#E0115F'], 'mpulse:pulse-tlsmux': ['#FE6F5E', '#E34234'],
+  'mpulse:udpmux': ['#FF4040', '#C41E3A'], 'mpulse:pulse-kcpmux': ['#FB607F', '#960018'], 'mpulse:pulse-xhttpmux': ['#E66771', '#E52B50'],
+  'mpulse:tcp-mux': ['#CD5C5C', '#B22222'], 'mpulse:tls-mux': ['#DE3163', '#7F1734'],
+  'mpulse:pulse-reality': ['#FF69B4', '#E4007C'], 'mpulse:pulse-xhttps': ['#FF00FF', '#8B008B'], 'mpulse:pulse-tls': ['#FF33CC', '#F400A1'],
+  'mpulse:pulse-kcp': ['#FF1DCE', '#C71585'], 'mpulse:pulse-xhttp': ['#DA70D6', '#B53389'], 'mpulse:tcp-direct': ['#FC0FC0', '#A50B5E'], 'mpulse:pulse-splice': ['#FF6FFF', '#E30B5D'],
+  'mpulse:hybrid': ['#7B68EE', '#3F00FF'], 'mpulse:udp-game': ['#6495ED', '#5A4FCF'], 'mpulse:udpsmux': ['#8470FF', '#446CCF'],
+  'mpulse:udp': ['#9999FF', '#6050DC'], 'mpulse:pulse-udp': ['#7C9ED9', '#1C39BB'],
+  'wattun:tls': ['#00BFFF', '#007FFF'], 'wattun:tcp': ['#1E90FF', '#0047AB'], 'wattun:wss': ['#00CCFF', '#007BA7'],
+  'wattun:h2': ['#73C2FB', '#0F52BA'], 'wattun:grpc': ['#45B1E8', '#1560BD'], 'wattun:tls-rev': ['#87CEFA', '#4169E1'],
+  'wattun:tcp-rev': ['#56A0D3', '#0070FF'], 'wattun:wss-rev': ['#0FC0FC', '#006DB0'], 'wattun:udp-hop': ['#89CFF0', '#4682B4'],
+  'wattun:udp': ['#7CB9E8', '#0087BD'], 'wattun:udp-dns': ['#71A6D2', '#0077BE'], 'wattun:ws': ['#00B7EB', '#26619C'],
+  'wattun:icmp': ['#5D8AA8', '#003153'], 'wattun:tls+udp': ['#318CE7', '#1034A6'], 'wattun:tcp+udp': ['#5B92E5', '#035096'],
+  'backhaul:tcp': ['#FF9F00', '#E25822'], 'backhaul:tcpmux': ['#FF8C00', '#CC5500'], 'backhaul:tls': ['#FF7F50', '#B7410E'],
+  'backhaul:tlsmux': ['#FF6E4A', '#CB410B'], 'backhaul:ws': ['#FFA700', '#E48400'], 'backhaul:wsmux': ['#FF9966', '#C46210'],
+  'backhaul:wss': ['#FF9933', '#CC7722'], 'backhaul:wssmux': ['#FF8243', '#A0522D'], 'backhaul:udp': ['#ED9121', '#D2691E'],
+  'backhaul:xhttpmux': ['#FFA343', '#EC5800'], 'backhaul:xhttpsmux': ['#FF5A36', '#C04000'], 'backhaul:realitymux': ['#FF6347', '#8A3324'],
+  'backhaul:grpcmux': ['#FFA812', '#B87333'], 'backhaul:kcpmux': ['#FFAE42', '#FF6700'], 'backhaul:quicmux': ['#F4A460', '#80461B'],
+  'backhaul:obfsmux': ['#FF9E64', '#C05A3E'], 'backhaul:failover': ['#FFBF00', '#FF7E00'],
+  'rathole:noise': ['#08E8DE', '#008080'], 'rathole:tcp': ['#48D1CC', '#008B8B'], 'rathole:tls': ['#40E0D0', '#0095B6'], 'rathole:websocket': ['#00CCCC', '#0D98BA'],
+  'paqet:kcp': ['#FFD700', '#B8860B'],
+  'gost:grpc': ['#9ACD32', '#6B8E23'], 'gost:mtls': ['#A7FC00', '#4CBB17'], 'gost:mwss': ['#7CFC00', '#568203'],
+  'gost:quic': ['#ADFF2F', '#808000'], 'gost:tls': ['#93C572', '#4F7942'], 'gost:wss': ['#B2EC5D', '#228B22'],
+  'mpulse_direct': ['#9457EB', '#8A2BE2'], 'mpulse_gaming': ['#7B68EE', '#5A4FCF'], 'mpulse_rev': ['#FF33CC', '#C71585'], 'mpulse_mux': ['#FF355E', '#DC143C'],
+  mpulse: ['#FF33CC', '#C71585'], wattun: ['#00BFFF', '#007FFF'], backhaul: ['#FF8C00', '#CC5500'], rathole: ['#00CED1', '#008080'],
+  paqet: ['#FFD700', '#B8860B'], gost: ['#9ACD32', '#568203'], gre: ['#00FFFF', '#2A52BE'], ip6gre: ['#7FFFD4', '#08457E'],
+  vxlan: ['#66DDAA', '#01796F'], ipip: ['#6495ED', '#0047AB'], wireguard: ['#FA8072', '#954535']
+};
+
+function engBadgePair(eng, tr, ex) {
   const e = String(eng || '').toLowerCase();
+  const t = String(tr || '').split('@')[0].trim().toLowerCase();
+  if (TX_TUN_COLORS[e + ':' + t]) return TX_TUN_COLORS[e + ':' + t];
   if (e === 'mpulse') {
-    const cat = mpulseCatOf(tr, ex);
-    return { mpulse_direct: '#c084fc', mpulse_gaming: '#818cf8', mpulse_rev: '#e056b8', mpulse_mux: '#c4284e' }[cat] || '#e056b8';
+    const cat = mpulseCatOf(t, ex);
+    return TX_TUN_COLORS[cat] || TX_TUN_COLORS.mpulse;
   }
-  const m = {
-    'mpulse_direct': '#c084fc', 'mpulse_gaming': '#818cf8', 'mpulse_rev': '#e056b8', 'mpulse_mux': '#c4284e',
-    wattun: '#0ea5e9', backhaul: '#fb923c', rathole: '#10b981', paqet: '#facc15',
-    gre: '#38bdf8', ip6gre: '#22d3ee', ipip: '#60a5fa', vxlan: '#2dd4bf'
-  };
-  return m[e] || '#38bdf8';
+  return TX_TUN_COLORS[e] || ['#9457EB', '#8A2BE2'];
+}
+
+function engBadgeColor(eng, tr, ex) {
+  const pair = engBadgePair(eng, tr, ex);
+  const isLight = document.documentElement && document.documentElement.getAttribute('data-theme') === 'light';
+  return isLight ? pair[1] : pair[0];
+}
+
+function txEngPillInfo(eng, tr, ipm, ex) {
+  const e = String(eng || '').toLowerCase();
+  const t = String(tr || '').split('@')[0].trim().toLowerCase();
+  const ipSfx = (ipm && ipm.toLowerCase() !== 'v4') ? ('@' + ipm.toUpperCase()) : '';
+  if (e === 'mpulse') {
+    const mpShort = {
+      'pulse-ipip': 'MIPIP', 'pulse-l3': 'MGRE', 'pulse-mesh': 'MXLAN', 'pulse-mtls': 'MTLS',
+      'pulse-grpc': 'MGRPC', 'pulse-ws': 'MWS', 'pulse-stealth': 'MSTEALTH', 'pulse-dns': 'MDNS', 'pulse-icmp': 'MICMP',
+      'hybrid': 'MHYBRID', 'udp-game': 'MUDP-GAME', 'udpsmux': 'MUDPSMUX', 'udp': 'MUDP', 'pulse-udp': 'MUDP-REV',
+      'pulse-reality': 'MREALITY', 'pulse-xhttps': 'MXHTTPS', 'pulse-xhttp': 'MXHTTP',
+      'pulse-tls': 'MTLS-REV', 'pulse-kcp': 'MKCP', 'tcp-direct': 'MTCP-DIR', 'pulse-splice': 'MSPLICE',
+      'pulse-realitymux': 'MREALITY-MUX', 'pulse-xhttpsmux': 'MXHTTPS-MUX', 'pulse-xhttpmux': 'MXHTTP-MUX',
+      'pulse-tlsmux': 'MTLS-MUX', 'pulse-kcpmux': 'MKCP-MUX', 'udpmux': 'MUDPMUX', 'tcp-mux': 'MTCP-MUX', 'tls-mux': 'TLS-MUX'
+    }[t] || (t ? ('M' + t.replace(/^pulse-/, '').toUpperCase()) : 'MPULSE');
+    const fam = { mpulse_direct: 'MPulse Direct', mpulse_gaming: 'MPulse Gaming', mpulse_rev: 'MPulse Reverse', mpulse_mux: 'MPulse MUX' }[mpulseCatOf(t, ex)] || 'MPulse';
+    return { text: mpShort + ipSfx, title: fam + ' · ' + mpShort + ipSfx };
+  }
+  const trDisp = (t && t !== 'raw') ? (t === 'websocket' ? 'WS' : t.toUpperCase()) : '';
+  const txt = e.toUpperCase() + (trDisp && ['backhaul', 'wattun', 'rathole', 'gost'].includes(e) ? ':' + trDisp : '') + ipSfx;
+  return { text: txt, title: txt };
 }
 
 /* ════════════════════ 1. COMMAND CENTER (DASHBOARD) ════════════════════ */
@@ -1537,16 +1594,14 @@ function renderTunnelCard(tu) {
   const txTxt = (lp && lp.tx_rate) ? lp.tx_rate : (lp && lp.tx_bps ? fmtBytes(lp.tx_bps) + '/s' : '0 B/s');
   const stLbl = !isAct ? String(tu.status || 'STOPPED').toUpperCase() : (hasLive ? (conn ? 'CONNECTED' : 'DOWN') : (isFa() ? 'بررسی...' : 'CHECKING'));
 
-  const eCol = engBadgeColor(eng, tr, ex);
-  const engPillTxt = eng === 'mpulse'
-    ? ({ mpulse_direct: 'MPULSE DIRECT', mpulse_gaming: 'MPULSE GAMING', mpulse_rev: 'MPULSE REV', mpulse_mux: 'MPULSE MUX' }[mpulseCatOf(tr, ex)] || 'MPULSE') + (tr && tr !== 'raw' ? ':' + tr.toUpperCase() : '') + (ipm ? '@' + ipm.toUpperCase() : '')
-    : (eng.toUpperCase() + (tr && tr !== 'raw' ? ':' + tr.toUpperCase() : '') + (ipm ? '@' + ipm.toUpperCase() : ''));
-  return `<div class="tx-tun-card" data-tid="${tu.id}" style="--stripe:${eCol};">
+  const ePair = engBadgePair(eng, tr, ex);
+  const pillInfo = txEngPillInfo(eng, tr, ipm, ex);
+  return `<div class="tx-tun-card" data-tid="${tu.id}" style="--stripe-d:${ePair[0]};--stripe-l:${ePair[1]};">
     <div class="tx-between">
       <div class="tx-row" style="gap:7px;">
         <span class="tx-dot ${isAct ? (conn ? 'ok pulse' : 'bad') : ''}" data-f="dot"></span>
         <strong style="font-size:0.95rem;">${esc(tu.name)}</strong>
-        <span class="tx-pill mono" style="color:${eCol}; border-color:${eCol}80; background:${eCol}22;">${esc(engPillTxt)}</span>
+        <span class="tx-pill tx-tun-eng-pill mono" style="--tc-d:${ePair[0]};--tc-l:${ePair[1]};" title="${esc(pillInfo.title)}">${esc(pillInfo.text)}</span>
         ${isSmart ? `<span class="tx-pill ${pol && !pol.enabled ? '' : 'purple'}" style="cursor:pointer;" onclick="toggleSmartFailover(${tu.id})" title="Toggle Smart Auto-Failover"><span class="tx-vi is-accent" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3-1.9 5.8a2 2 0 0 1-1.3 1.3L3 12l5.8 1.9a2 2 0 0 1 1.3 1.3L12 21l1.9-5.8a2 2 0 0 1 1.3-1.3L21 12l-5.8-1.9a2 2 0 0 1-1.3-1.3Z"/></svg></span> SMART${pol && !pol.enabled ? '·OFF' : ''}</span>` : ''}
       </div>
       <span class="tx-pill ${isAct ? (hasLive ? (conn ? 'ok' : 'bad') : 'warn') : ''} mono" data-f="st" title="${esc((lp && lp.conn_detail) || '')}">${esc(stLbl)}</span>

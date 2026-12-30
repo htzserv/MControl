@@ -37,7 +37,8 @@
 - **Desktop, Mobile WebApp & Test NOC UI (`web/index.html`, `web/simple.html`, `web/test-*.js`, `web/owner-hub.html`, `main.go`):**
   - Fixed ReferenceErrors in Manual Smart Tunnel candidate counters, excluded portless carriers (`pulse-l3`, `pulse-ipip`, `pulse-icmp`, `wattun icmp`) from port rotation across all UIs, wired MPulse v2 pacing/options into Edit & New Tunnel modals, and restored crisp SVG controls on Monitor Pause/Resume & Activity views.
   - Eliminated inline `onclick` XSS/escaping bugs in Mobile WebApp SFTP/S2S rows using `data-*` attributes; fixed Test UI updater status polling, Ctrl+K updater launcher, `Content-Disposition` downloads, and `.mcbak` restore file filter.
-  - Updated CSP headers to permit Google Fonts, synced `install.sh`/`mcontrol-cli.sh` beta channel metadata cleanly, and bumped PWA Service Worker cache to `mcontrol-pwa-v368`.
+  - Updated CSP headers to permit Google Fonts and synced `install.sh`/`mcontrol-cli.sh` beta channel metadata cleanly.
+  - Redesigned tunnel protocol badges across Desktop, Mobile PWA, and Test NOC UIs with a 67-color **ColorHexa** family-harmonized per-protocol palette (Light & Dark tuned, distinct from `CONNECTED`/`ACTIVE` status pills) and shortened redundant MPulse labels (`MPULSE MUX:MREALITY-MUX` → `MREALITY-MUX`, `MPULSE DIRECT:MGRE` → `MGRE`, `MPULSE REV:MXHTTPS` → `MXHTTPS`, with full family names in hover tooltips); bumped PWA Service Worker cache to `mcontrol-pwa-v369`.
 - **CI & Mirror Sync Reliability (`.github/workflows/release.yml`, `bundle.yml`, `parspack-resync.yml`):**
   - Added workflow concurrency groups, automatic `CHANGELOG.md` release title & notes extraction, full-featured static Go `unzip` for `arm64`, `no-cache` headers on `.sha256` assets, and two-pass ParsPack S3 uploads (binaries first, manifests last).
 

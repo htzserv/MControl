@@ -2137,11 +2137,25 @@ body {
   gap: 10px;
   background: var(--surface);
   border: 1px solid var(--border);
-  border-inline-start: 3px solid var(--stripe, var(--accent));
+  border-inline-start: 3px solid var(--stripe-d, var(--stripe, var(--accent)));
   border-radius: var(--radius);
   padding: 15px 16px;
   box-shadow: var(--shadow);
   transition: border-color .16s ease, transform .15s ease;
+}
+:root[data-theme="light"] .tx-tun-card {
+  border-inline-start-color: var(--stripe-l, var(--stripe, var(--accent)));
+}
+.tx-tun-eng-pill {
+  --tc: var(--tc-d, #9457EB);
+  color: var(--tc) !important;
+  border-color: color-mix(in srgb, var(--tc) 55%, transparent) !important;
+  background: color-mix(in srgb, var(--tc) 14%, transparent) !important;
+}
+:root[data-theme="light"] .tx-tun-eng-pill {
+  --tc: var(--tc-l, #8A2BE2);
+  border-color: color-mix(in srgb, var(--tc) 52%, transparent) !important;
+  background: color-mix(in srgb, var(--tc) 11%, #ffffff) !important;
 }
 .tx-tun-card:hover, .tx-node-card:hover {
   border-color: var(--border-hi);

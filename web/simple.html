@@ -914,19 +914,34 @@ button, input, select, textarea { font-family: inherit; color: inherit; }
 .wa-pill.warn { color: var(--yellow); border-color: color-mix(in srgb, var(--yellow) 42%, transparent); background: color-mix(in srgb, var(--yellow) 13%, transparent); }
 .wa-pill.pur { color: var(--purple); border-color: color-mix(in srgb, var(--purple) 42%, transparent); background: color-mix(in srgb, var(--purple) 14%, transparent); }
 
-/* Distinct Tunnel Engine Colors — MPulse 4-Shade Purple/Indigo/Orchid/Burgundy Family + Unified Backhaul */
-.eng-mpulse-direct { color: #c084fc; border-color: rgba(192,132,252,.48); background: rgba(192,132,252,.14); }
-.eng-mpulse-gaming { color: #818cf8; border-color: rgba(129,140,248,.50); background: rgba(129,140,248,.15); }
+/* ColorHexa Named Tunnel Engine Colors — Family-Harmonized, Per-Protocol Distinct (Dark & Light) */
+.wa-pill[class*="eng-"] {
+  --tc: var(--tc-d, #9457EB);
+  color: var(--tc);
+  border-color: color-mix(in srgb, var(--tc) 50%, transparent);
+  background: color-mix(in srgb, var(--tc) 14%, transparent);
+}
+body.light .wa-pill[class*="eng-"],
+body[data-theme="light"] .wa-pill[class*="eng-"] {
+  --tc: var(--tc-l, #8A2BE2);
+  border-color: color-mix(in srgb, var(--tc) 52%, transparent);
+  background: color-mix(in srgb, var(--tc) 11%, #ffffff);
+}
+.eng-mpulse-direct { --tc-d: #9457EB; --tc-l: #8A2BE2; }
+.eng-mpulse-gaming { --tc-d: #7B68EE; --tc-l: #5A4FCF; }
 .eng-mpulse-rev,
-.eng-mpulse { color: #e056b8; border-color: rgba(224,86,184,.48); background: rgba(224,86,184,.14); }
-.eng-mpulse-mux { color: #c4284e; border-color: rgba(196,40,78,.52); background: rgba(196,40,78,.16); }
-.eng-wattun { color: #0ea5e9; border-color: rgba(14,165,233,.48); background: rgba(14,165,233,.14); }
-.eng-backhaul { color: #fb923c; border-color: rgba(251,146,60,.45); background: rgba(251,146,60,.13); }
-.eng-rathole { color: #10b981; border-color: rgba(16,185,129,.45); background: rgba(16,185,129,.13); }
-.eng-paqet { color: #facc15; border-color: rgba(250,204,21,.45); background: rgba(250,204,21,.13); }
-.eng-gre { color: #38bdf8; border-color: rgba(56,189,248,.45); background: rgba(56,189,248,.13); }
-.eng-ip6gre { color: #22d3ee; border-color: rgba(34,211,238,.45); background: rgba(34,211,238,.13); }
-.eng-vxlan { color: #2dd4bf; border-color: rgba(45,212,191,.45); background: rgba(45,212,191,.13); }
+.eng-mpulse { --tc-d: #FF33CC; --tc-l: #C71585; }
+.eng-mpulse-mux { --tc-d: #FF355E; --tc-l: #DC143C; }
+.eng-wattun { --tc-d: #00BFFF; --tc-l: #007FFF; }
+.eng-backhaul { --tc-d: #FF8C00; --tc-l: #CC5500; }
+.eng-rathole { --tc-d: #00CED1; --tc-l: #008080; }
+.eng-paqet { --tc-d: #FFD700; --tc-l: #B8860B; }
+.eng-gost { --tc-d: #9ACD32; --tc-l: #568203; }
+.eng-gre { --tc-d: #00FFFF; --tc-l: #2A52BE; }
+.eng-ip6gre { --tc-d: #7FFFD4; --tc-l: #08457E; }
+.eng-vxlan { --tc-d: #66DDAA; --tc-l: #01796F; }
+.eng-ipip { --tc-d: #6495ED; --tc-l: #0047AB; }
+.eng-wireguard { --tc-d: #FA8072; --tc-l: #954535; }
 
 .wa-btn {
   display: inline-flex; align-items: center; justify-content: center; gap: 6px;
@@ -5271,7 +5286,7 @@ function waRenderOverviewTunnels() {
         <div class="wa-ov-tun-info">
           <div class="wa-ov-tun-top">
             <span class="wa-ov-tun-nm">${esc(t.name)}</span>
-            <span class="wa-pill eng-${esc(waEngKey(t.engine, t.transport))} mono" style="padding:1px 6px; font-size:.60rem;">${esc(waEngShortLbl(t.engine, t.transport))}</span>
+            ${(() => { let _ex = null; try { _ex = t.extra_json ? JSON.parse(t.extra_json) : null; } catch (e) {} const _vc = waEngColors(t.engine, t.transport, _ex); return `<span class="wa-pill eng-${esc(waEngKey(t.engine, t.transport, _ex))} mono" style="padding:1px 6px; font-size:.60rem; --tc-d:${_vc[0]}; --tc-l:${_vc[1]};">${esc(waEngShortLbl(t.engine, t.transport))}</span>`; })()}
           </div>
           ${downNote ? `<div class="wa-ov-tun-sub" style="color:var(--red);">${esc(downNote)}</div>` : (ipPair ? `<div class="wa-ov-tun-sub mono">${esc(ipPair)}</div>` : '')}
           ${conn ? `<div class="wa-net-strip mono"><span class="wa-net-rx">↓ ${esc(rxRate)}</span><span class="wa-net-tx">↑ ${esc(txRate)}</span><span class="wa-net-tot">Σ ${esc(totTraf)}</span></div>` : ''}
@@ -6641,6 +6656,37 @@ function waEngKey(eng, tr, ex) {
   }
   return e || 'backhaul';
 }
+const WA_TUN_COLORS = {
+  'mpulse:pulse-ipip': ['#DF73FF', '#7F00FF'], 'mpulse:pulse-l3': ['#9457EB', '#8A2BE2'], 'mpulse:pulse-mtls': ['#BF94E4', '#9932CC'],
+  'mpulse:pulse-mesh': ['#9966CC', '#6F2DA8'], 'mpulse:pulse-grpc': ['#BA55D3', '#7851A9'], 'mpulse:pulse-ws': ['#A76BCF', '#8806CE'],
+  'mpulse:pulse-stealth': ['#DD00FF', '#9400D3'], 'mpulse:pulse-dns': ['#C9A0DC', '#663399'], 'mpulse:pulse-icmp': ['#DDA0DD', '#702963'],
+  'mpulse:pulse-realitymux': ['#FF355E', '#DC143C'], 'mpulse:pulse-xhttpsmux': ['#FF43A4', '#E0115F'], 'mpulse:pulse-tlsmux': ['#FE6F5E', '#E34234'],
+  'mpulse:udpmux': ['#FF4040', '#C41E3A'], 'mpulse:pulse-kcpmux': ['#FB607F', '#960018'], 'mpulse:pulse-xhttpmux': ['#E66771', '#E52B50'],
+  'mpulse:tcp-mux': ['#CD5C5C', '#B22222'], 'mpulse:tls-mux': ['#DE3163', '#7F1734'],
+  'mpulse:pulse-reality': ['#FF69B4', '#E4007C'], 'mpulse:pulse-xhttps': ['#FF00FF', '#8B008B'], 'mpulse:pulse-tls': ['#FF33CC', '#F400A1'],
+  'mpulse:pulse-kcp': ['#FF1DCE', '#C71585'], 'mpulse:pulse-xhttp': ['#DA70D6', '#B53389'], 'mpulse:tcp-direct': ['#FC0FC0', '#A50B5E'], 'mpulse:pulse-splice': ['#FF6FFF', '#E30B5D'],
+  'mpulse:hybrid': ['#7B68EE', '#3F00FF'], 'mpulse:udp-game': ['#6495ED', '#5A4FCF'], 'mpulse:udpsmux': ['#8470FF', '#446CCF'],
+  'mpulse:udp': ['#9999FF', '#6050DC'], 'mpulse:pulse-udp': ['#7C9ED9', '#1C39BB'],
+  'wattun:tls': ['#00BFFF', '#007FFF'], 'wattun:tcp': ['#1E90FF', '#0047AB'], 'wattun:wss': ['#00CCFF', '#007BA7'],
+  'wattun:h2': ['#73C2FB', '#0F52BA'], 'wattun:grpc': ['#45B1E8', '#1560BD'], 'wattun:tls-rev': ['#87CEFA', '#4169E1'],
+  'wattun:tcp-rev': ['#56A0D3', '#0070FF'], 'wattun:wss-rev': ['#0FC0FC', '#006DB0'], 'wattun:udp-hop': ['#89CFF0', '#4682B4'],
+  'wattun:udp': ['#7CB9E8', '#0087BD'], 'wattun:udp-dns': ['#71A6D2', '#0077BE'], 'wattun:ws': ['#00B7EB', '#26619C'],
+  'wattun:icmp': ['#5D8AA8', '#003153'], 'wattun:tls+udp': ['#318CE7', '#1034A6'], 'wattun:tcp+udp': ['#5B92E5', '#035096'],
+  'backhaul:tcp': ['#FF9F00', '#E25822'], 'backhaul:tcpmux': ['#FF8C00', '#CC5500'], 'backhaul:tls': ['#FF7F50', '#B7410E'],
+  'backhaul:tlsmux': ['#FF6E4A', '#CB410B'], 'backhaul:ws': ['#FFA700', '#E48400'], 'backhaul:wsmux': ['#FF9966', '#C46210'],
+  'backhaul:wss': ['#FF9933', '#CC7722'], 'backhaul:wssmux': ['#FF8243', '#A0522D'], 'backhaul:udp': ['#ED9121', '#D2691E'],
+  'backhaul:xhttpmux': ['#FFA343', '#EC5800'], 'backhaul:xhttpsmux': ['#FF5A36', '#C04000'], 'backhaul:realitymux': ['#FF6347', '#8A3324'],
+  'backhaul:grpcmux': ['#FFA812', '#B87333'], 'backhaul:kcpmux': ['#FFAE42', '#FF6700'], 'backhaul:quicmux': ['#F4A460', '#80461B'],
+  'backhaul:obfsmux': ['#FF9E64', '#C05A3E'], 'backhaul:failover': ['#FFBF00', '#FF7E00'],
+  'rathole:noise': ['#08E8DE', '#008080'], 'rathole:tcp': ['#48D1CC', '#008B8B'], 'rathole:tls': ['#40E0D0', '#0095B6'], 'rathole:websocket': ['#00CCCC', '#0D98BA'],
+  'paqet:kcp': ['#FFD700', '#B8860B'],
+  'gost:grpc': ['#9ACD32', '#6B8E23'], 'gost:mtls': ['#A7FC00', '#4CBB17'], 'gost:mwss': ['#7CFC00', '#568203'],
+  'gost:quic': ['#ADFF2F', '#808000'], 'gost:tls': ['#93C572', '#4F7942'], 'gost:wss': ['#B2EC5D', '#228B22'],
+  'mpulse-direct': ['#9457EB', '#8A2BE2'], 'mpulse-gaming': ['#7B68EE', '#5A4FCF'], 'mpulse-rev': ['#FF33CC', '#C71585'], 'mpulse-mux': ['#FF355E', '#DC143C'],
+  mpulse: ['#FF33CC', '#C71585'], wattun: ['#00BFFF', '#007FFF'], backhaul: ['#FF8C00', '#CC5500'], rathole: ['#00CED1', '#008080'],
+  paqet: ['#FFD700', '#B8860B'], gost: ['#9ACD32', '#568203'], gre: ['#00FFFF', '#2A52BE'], ip6gre: ['#7FFFD4', '#08457E'],
+  vxlan: ['#66DDAA', '#01796F'], ipip: ['#6495ED', '#0047AB'], wireguard: ['#FA8072', '#954535']
+};
 function waEngShortLbl(eng, tr) {
   const e = String(eng || '').toLowerCase();
   const t = String(tr || '').split('@')[0].trim().toLowerCase();
@@ -6649,33 +6695,27 @@ function waEngShortLbl(eng, tr) {
       'pulse-ipip': 'MIPIP', 'pulse-l3': 'MGRE', 'pulse-mesh': 'MXLAN', 'pulse-mtls': 'MTLS',
       'pulse-grpc': 'MGRPC', 'pulse-ws': 'MWS', 'pulse-stealth': 'MSTEALTH', 'pulse-dns': 'MDNS', 'pulse-icmp': 'MICMP',
       'hybrid': 'MHYBRID', 'udp': 'MUDP', 'udpmux': 'MUDPMUX', 'udpsmux': 'MUDPSMUX',
-      'udp-game': 'UDP-GAME', 'pulse-udp': 'MUDP-REV', 'tcp-direct': 'MTCP-DIRECT',
+      'udp-game': 'MUDP-GAME', 'pulse-udp': 'MUDP-REV', 'tcp-direct': 'MTCP-DIR',
       'pulse-reality': 'MREALITY', 'pulse-xhttps': 'MXHTTPS', 'pulse-xhttp': 'MXHTTP',
       'pulse-tls': 'MTLS-REV', 'pulse-kcp': 'MKCP', 'pulse-splice': 'MSPLICE',
       'pulse-realitymux': 'MREALITY-MUX', 'pulse-xhttpsmux': 'MXHTTPS-MUX', 'pulse-xhttpmux': 'MXHTTP-MUX',
       'pulse-tlsmux': 'MTLS-MUX', 'pulse-kcpmux': 'MKCP-MUX', 'tcp-mux': 'MTCP-MUX', 'tls-mux': 'TLS-MUX'
     };
-    return mpNames[t] || ('MPULSE' + (t ? ':' + t.toUpperCase() : ''));
+    return mpNames[t] || (t ? ('M' + t.replace(/^pulse-/, '').toUpperCase()) : 'MPULSE');
   }
-  return e.toUpperCase() + (t && t !== 'raw' ? ':' + t.toUpperCase() : '');
+  const trDisp = (t && t !== 'raw') ? (t === 'websocket' ? 'WS' : t.toUpperCase()) : '';
+  return e.toUpperCase() + (trDisp && ['backhaul', 'wattun', 'rathole', 'gost'].includes(e) ? ':' + trDisp : '');
+}
+function waEngColors(eng, tr, ex) {
+  const e = String(eng || '').toLowerCase();
+  const t = String(tr || '').split('@')[0].trim().toLowerCase();
+  const k = waEngKey(eng, tr, ex);
+  return WA_TUN_COLORS[e + ':' + t] || WA_TUN_COLORS[k] || WA_TUN_COLORS[e] || ['#9457EB', '#8A2BE2'];
 }
 function waEngColor(eng, tr, ex) {
-  const k = waEngKey(eng, tr, ex);
-  const map = {
-    'mpulse-direct': '#c084fc',
-    'mpulse-gaming': '#818cf8',
-    'mpulse-rev': '#e056b8',
-    'mpulse-mux': '#c4284e',
-    mpulse: '#e056b8',
-    wattun: '#0ea5e9',
-    backhaul: '#fb923c',
-    rathole: '#10b981',
-    paqet: '#facc15',
-    gre: '#38bdf8',
-    ip6gre: '#22d3ee',
-    vxlan: '#2dd4bf'
-  };
-  return map[k] || '#38bdf8';
+  const pair = waEngColors(eng, tr, ex);
+  const isLight = document.body && (document.body.classList.contains('light') || document.body.getAttribute('data-theme') === 'light');
+  return isLight ? pair[1] : pair[0];
 }
 const _waOpenTunRows = new Set();
 function waToggleTunRow(id) {
@@ -6738,6 +6778,7 @@ function waRenderTunnels() {
     const ipSummary = (ips.irIP || ips.frIP) ? `${ips.irIP || '—'} ⇄ ${ips.frIP || '—'}` : '';
     const engKey = waEngKey(eng, tr, exObj);
     const engLbl = waEngShortLbl(eng, tr);
+    const engPair = waEngColors(eng, tr, exObj);
     const pingCls = conn ? 'ok' : 'bad';
     const frCC = waTunnelForeignCC(t);
     return `<div class="wa-srv-row ${isOpen ? 'open' : ''}" id="tun-row-${t.id}" style="--stripe:${conn ? waEngColor(eng, tr, exObj) : '#f43f5e'}">
@@ -6748,7 +6789,7 @@ function waRenderTunnels() {
           <div class="wa-srv-info">
             <div class="wa-srv-top">
               <span class="wa-srv-name">${esc(t.name)}</span>
-              <span class="wa-pill eng-${esc(engKey)} mono" style="padding:1px 6px; font-size:.61rem;">${esc(engLbl)}</span>
+              <span class="wa-pill eng-${esc(engKey)} mono" style="padding:1px 6px; font-size:.61rem; --tc-d:${engPair[0]}; --tc-l:${engPair[1]};">${esc(engLbl)}</span>
               ${isSmart ? `<span class="wa-pill sky" style="padding:1px 5px; font-size:.60rem;">${waIco('sparkle',10)}</span>` : ''}
             </div>
             <div class="wa-srv-sub">${esc(routeTxt)}${downDet ? ' · <span style="color:var(--red);">' + esc(downDet) + '</span>' : ''}</div>
@@ -7726,7 +7767,7 @@ function waShowTunnelInfo(id) {
   bodyEl.innerHTML = `
     <div class="wa-between" style="margin-bottom:10px; gap:6px; flex-wrap:wrap;">
       <span class="wa-pill ${isAct && conn ? 'ok' : (isAct ? 'warn' : 'bad')} mono">${isAct ? (conn ? (lang === 'fa' ? 'متصل' : 'CONNECTED') : (lang === 'fa' ? 'قطع' : 'DOWN')) : (lang === 'fa' ? 'متوقف' : 'STOPPED')}</span>
-      <span class="wa-pill eng-${esc(waEngKey(eng, tr, ex))} mono">${esc(waEngShortLbl(eng, tr))}</span>
+      ${(() => { const _vc = waEngColors(eng, tr, ex); return `<span class="wa-pill eng-${esc(waEngKey(eng, tr, ex))} mono" style="--tc-d:${_vc[0]}; --tc-l:${_vc[1]};">${esc(waEngShortLbl(eng, tr))}</span>`; })()}
       <span class="wa-pill sky mono">${esc(lp.ping_ms || '---')}</span>
       <span class="wa-pill mono">↓${esc(lp.rx_total || '0 B')} ↑${esc(lp.tx_total || '0 B')}</span>
       ${lp.total_traffic ? `<span class="wa-pill ok mono">Σ ${esc(lp.total_traffic)}</span>` : ''}
