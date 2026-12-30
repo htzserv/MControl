@@ -4691,7 +4691,8 @@ body.eco-mode .nav.is-editing .nav-item { animation: none; }
   align-items: center;
   justify-content: center;
   text-align: center;
-  gap: 10px;
+  gap: 12px;
+  margin-bottom: 22px;
 }
 .page > .toolbar > div:not(.flexw),
 .sub-pane > .toolbar > div:not(.flexw) {
@@ -4707,6 +4708,7 @@ body.eco-mode .nav.is-editing .nav-item { animation: none; }
   flex-wrap: wrap;
   align-items: center;
   justify-content: center;
+  gap: 10px !important;
 }
 .term-snip-bar {
   display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; justify-content: center;
@@ -17347,7 +17349,7 @@ body[data-te-v2="1"][data-te-amoled="1"][data-te-style="glass"]:not(.light-mode)
 /* ── 6. Unified Navigation Bar Engine (Top | Bottom | Left | Right × 4 Models × Compact) ── */
 /* Shared chrome styling helper */
 body[data-te-v2="1"] {
-  --te-pt: 82px; --te-pb: 44px; --te-pl: 20px; --te-pr: 20px;
+  --te-pt: 100px; --te-pb: 48px; --te-pl: 20px; --te-pr: 20px;
 }
 body[data-te-v2="1"] .main-wrap,
 body[data-te-v2="1"][dir="rtl"] .main-wrap {
@@ -17376,7 +17378,7 @@ body[data-te-v2="1"][data-te-navpos="top"] #chrome {
   top: 12px !important; bottom: auto !important;
 }
 body[data-te-v2="1"][data-te-navpos="top"] {
-  --te-pt: 82px; --te-pb: 44px; --te-pl: 20px; --te-pr: 20px;
+  --te-pt: 100px; --te-pb: 48px; --te-pl: 20px; --te-pr: 20px;
 }
 body[data-te-v2="1"][data-te-navpos="bottom"] #chrome {
   bottom: calc(12px + env(safe-area-inset-bottom, 0px)) !important; top: auto !important;
@@ -17446,8 +17448,8 @@ body[data-te-v2="1"][data-te-navmodel="docked"]:is([data-te-navpos="top"], [data
   flex: 1 !important;
   justify-content: center !important;
 }
-body[data-te-v2="1"][data-te-navmodel="docked"][data-te-navpos="top"] { --te-pt: 74px; }
-body[data-te-v2="1"][data-te-navmodel="docked"][data-te-navpos="bottom"] { --te-pt: 20px; --te-pb: 78px; }
+body[data-te-v2="1"][data-te-navmodel="docked"][data-te-navpos="top"] { --te-pt: 84px; }
+body[data-te-v2="1"][data-te-navmodel="docked"][data-te-navpos="bottom"] { --te-pt: 24px; --te-pb: 88px; }
 
 /* BUBBLES Model for Top / Bottom: Individual pill bubbles */
 body[data-te-v2="1"][data-te-navmodel="bubbles"]:is([data-te-navpos="top"], [data-te-navpos="bottom"]) #chrome #nav {
@@ -19055,10 +19057,10 @@ body[data-te-v2="1"] #nav-compact-menu .ncm-inline {
 
   /* ── TOP & BOTTOM HORIZONTAL BAR (20% More Compact: 46px #nav / 36px items / 38px circles) ── */
   body[data-te-v2="1"][data-te-navpos="top"]:not([data-te-navmodel="docked"]) {
-    --te-pt: 78px !important;
+    --te-pt: 100px !important;
   }
   body[data-te-v2="1"][data-te-navpos="bottom"]:not([data-te-navmodel="docked"]) {
-    --te-pb: 84px !important;
+    --te-pb: 96px !important;
   }
   body[data-te-v2="1"][data-mc-advanced2="true"]:is([data-te-navpos="top"], [data-te-navpos="bottom"]):not([data-te-navmodel="docked"]) #chrome {
     left: 0 !important;
