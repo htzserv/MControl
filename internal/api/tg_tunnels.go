@@ -437,8 +437,10 @@ func (h *Handler) runTunnelActionInternal(id int64, action string) string {
 		if h.isLicenseTunnelsCut() {
 			return "tunnels are currently cut by license administrator"
 		}
-		if qErr := h.checkLicenseActiveTunnelQuota(id); qErr != nil {
-			return qErr.Error()
+		if action == "start" && tun.Status != "active" {
+			if qErr := h.checkLicenseActiveTunnelQuota(); qErr != nil {
+				return qErr.Error()
+			}
 		}
 	}
 	iranSrv, _ := h.store.GetServerWithSecret(tun.IranServerID)
@@ -966,7 +968,7 @@ func (h *Handler) tgRenderTunnelWizardPage(token string, chatID, msgID int64, wi
 		hasIrCtrlPort := wiz.TunnelPort > 0 && wiz.Engine != "gre" && wiz.Engine != "ip6gre" && wiz.Engine != "ipip" &&
 			!(wiz.Engine == "mpulse" && !mpulseHasIranControlPort(wiz.Transport))
 		if hasIrCtrlPort && wiz.Engine == "wattun" {
-			wc, _, _, wRev := normalizeWattunTransport(wiz.Transport)
+			wc, wRev, _, _ := normalizeWattunTransport(wiz.Transport)
 			if !wRev || wattunIsBareIPCarrier(wc) {
 				hasIrCtrlPort = false
 			}
