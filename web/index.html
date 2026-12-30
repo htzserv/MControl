@@ -6905,43 +6905,43 @@ body.tp-dc-cols-4 .dc-srv-grid { grid-template-columns: repeat(4, minmax(0, 1fr)
   --tun-c: var(--tc-d, #9457EB);
 }
 body.light-mode .tun-eng-badge {
-  --tun-c: var(--tc-l, #8A2BE2);
-  background: color-mix(in srgb, var(--tun-c) 12%, #ffffff) !important;
-  border-color: color-mix(in srgb, var(--tun-c) 58%, var(--border)) !important;
+  --tun-c: var(--tc-l, #0052CC);
+  background: color-mix(in srgb, var(--tun-c) 16%, #ffffff) !important;
+  border-color: color-mix(in srgb, var(--tun-c) 66%, var(--border)) !important;
 }
-/* ColorHexa Named Engine Family Defaults (overridden per-protocol via inline --tc-d / --tc-l & --ec-d / --ec-l) */
-.tun-eng-badge.eng-mpulse-direct { --tc-d: #9457EB; --tc-l: #8A2BE2; } /* Lavender Indigo / Blue-Violet */
-.tun-eng-badge.eng-mpulse-gaming { --tc-d: #7B68EE; --tc-l: #5A4FCF; } /* Medium Slate Blue / Iris */
+/* ColorHexa High-Contrast Multi-Spectrum Engine Defaults (overridden per-protocol via inline --tc-d / --tc-l & --ec-d / --ec-l) */
+.tun-eng-badge.eng-mpulse-direct { --tc-d: #38A3FF; --tc-l: #0052CC; } /* Dodger Blue / Royal Blue */
+.tun-eng-badge.eng-mpulse-gaming { --tc-d: #818CF8; --tc-l: #4338CA; } /* Electric Indigo / Indigo */
 .tun-eng-badge.eng-mpulse-rev,
-.tun-eng-badge.eng-mpulse { --tc-d: #FF33CC; --tc-l: #C71585; } /* Razzle Dazzle Rose / Medium Violet Red */
-.tun-eng-badge.eng-mpulse-mux { --tc-d: #FF355E; --tc-l: #DC143C; } /* Radical Red / Crimson */
-.tun-eng-badge.eng-wattun { --tc-d: #00BFFF; --tc-l: #007FFF; } /* Deep Sky Blue / Azure */
-.tun-eng-badge.eng-backhaul { --tc-d: #FF8C00; --tc-l: #CC5500; } /* Dark Orange / Burnt Orange */
-.tun-eng-badge.eng-rathole { --tc-d: #00CED1; --tc-l: #008080; } /* Dark Turquoise / Teal */
-.tun-eng-badge.eng-paqet { --tc-d: #FFD700; --tc-l: #B8860B; } /* Gold / Dark Goldenrod */
-.tun-eng-badge.eng-gost { --tc-d: #9ACD32; --tc-l: #568203; } /* Yellow-Green / Avocado */
-.tun-eng-badge.eng-gre { --tc-d: #00FFFF; --tc-l: #2A52BE; } /* Electric Cyan / Cerulean Blue */
-.tun-eng-badge.eng-ip6gre { --tc-d: #7FFFD4; --tc-l: #08457E; } /* Aquamarine / Dark Cerulean */
-.tun-eng-badge.eng-vxlan { --tc-d: #66DDAA; --tc-l: #01796F; } /* Medium Aquamarine / Pine Green */
-.tun-eng-badge.eng-ipip { --tc-d: #6495ED; --tc-l: #0047AB; } /* Cornflower / Cobalt Blue */
-.tun-eng-badge.eng-wireguard { --tc-d: #FA8072; --tc-l: #954535; } /* Salmon / Chestnut */
+.tun-eng-badge.eng-mpulse { --tc-d: #FACC15; --tc-l: #A16207; } /* Gold Yellow / Dark Goldenrod */
+.tun-eng-badge.eng-mpulse-mux { --tc-d: #FF4D6D; --tc-l: #DC143C; } /* Radical Red / Crimson */
+.tun-eng-badge.eng-wattun { --tc-d: #38BDF8; --tc-l: #0369A1; } /* Deep Sky Blue / Ocean Blue */
+.tun-eng-badge.eng-backhaul { --tc-d: #FB923C; --tc-l: #C2410C; } /* Orange Peel / Burnt Orange */
+.tun-eng-badge.eng-rathole { --tc-d: #E2E8F0; --tc-l: #1E293B; } /* Platinum Silver / Charcoal Black */
+.tun-eng-badge.eng-paqet { --tc-d: #FDE047; --tc-l: #854D0E; } /* Bright Gold / Mustard Bronze */
+.tun-eng-badge.eng-gost { --tc-d: #A3E635; --tc-l: #4D7C0F; } /* Yellow-Green / Olive Drab */
+.tun-eng-badge.eng-gre { --tc-d: #94A3B8; --tc-l: #475569; } /* Cool Steel / Slate Gray */
+.tun-eng-badge.eng-ip6gre { --tc-d: #CBD5E1; --tc-l: #334155; } /* Silver / Dark Slate */
+.tun-eng-badge.eng-vxlan { --tc-d: #A1A1AA; --tc-l: #52525B; } /* Pewter / Graphite Gray */
+.tun-eng-badge.eng-ipip { --tc-d: #D6D3D1; --tc-l: #57534E; } /* Warm Silver / Stone Gray */
+.tun-eng-badge.eng-wireguard { --tc-d: #FB7185; --tc-l: #881337; } /* Rose Salmon / Maroon */
 
 /* Color-matched subtle left edge stripe for every tunnel engine card */
-.srv-row-wrap.is-eng-mpulse-direct { --ec-d: #9457EB; --ec-l: #8A2BE2; }
-.srv-row-wrap.is-eng-mpulse-gaming { --ec-d: #7B68EE; --ec-l: #5A4FCF; }
+.srv-row-wrap.is-eng-mpulse-direct { --ec-d: #38A3FF; --ec-l: #0052CC; }
+.srv-row-wrap.is-eng-mpulse-gaming { --ec-d: #818CF8; --ec-l: #4338CA; }
 .srv-row-wrap.is-eng-mpulse-rev,
-.srv-row-wrap.is-eng-mpulse { --ec-d: #FF33CC; --ec-l: #C71585; }
-.srv-row-wrap.is-eng-mpulse-mux { --ec-d: #FF355E; --ec-l: #DC143C; }
-.srv-row-wrap.is-eng-wattun { --ec-d: #00BFFF; --ec-l: #007FFF; }
-.srv-row-wrap.is-eng-backhaul { --ec-d: #FF8C00; --ec-l: #CC5500; }
-.srv-row-wrap.is-eng-rathole { --ec-d: #00CED1; --ec-l: #008080; }
-.srv-row-wrap.is-eng-paqet { --ec-d: #FFD700; --ec-l: #B8860B; }
-.srv-row-wrap.is-eng-gost { --ec-d: #9ACD32; --ec-l: #568203; }
-.srv-row-wrap.is-eng-gre { --ec-d: #00FFFF; --ec-l: #2A52BE; }
-.srv-row-wrap.is-eng-ip6gre { --ec-d: #7FFFD4; --ec-l: #08457E; }
-.srv-row-wrap.is-eng-vxlan { --ec-d: #66DDAA; --ec-l: #01796F; }
-.srv-row-wrap.is-eng-ipip { --ec-d: #6495ED; --ec-l: #0047AB; }
-.srv-row-wrap.is-eng-wireguard { --ec-d: #FA8072; --ec-l: #954535; }
+.srv-row-wrap.is-eng-mpulse { --ec-d: #FACC15; --ec-l: #A16207; }
+.srv-row-wrap.is-eng-mpulse-mux { --ec-d: #FF4D6D; --ec-l: #DC143C; }
+.srv-row-wrap.is-eng-wattun { --ec-d: #38BDF8; --ec-l: #0369A1; }
+.srv-row-wrap.is-eng-backhaul { --ec-d: #FB923C; --ec-l: #C2410C; }
+.srv-row-wrap.is-eng-rathole { --ec-d: #E2E8F0; --ec-l: #1E293B; }
+.srv-row-wrap.is-eng-paqet { --ec-d: #FDE047; --ec-l: #854D0E; }
+.srv-row-wrap.is-eng-gost { --ec-d: #A3E635; --ec-l: #4D7C0F; }
+.srv-row-wrap.is-eng-gre { --ec-d: #94A3B8; --ec-l: #475569; }
+.srv-row-wrap.is-eng-ip6gre { --ec-d: #CBD5E1; --ec-l: #334155; }
+.srv-row-wrap.is-eng-vxlan { --ec-d: #A1A1AA; --ec-l: #52525B; }
+.srv-row-wrap.is-eng-ipip { --ec-d: #D6D3D1; --ec-l: #57534E; }
+.srv-row-wrap.is-eng-wireguard { --ec-d: #FB7185; --ec-l: #881337; }
 .srv-row-wrap[class*="is-eng-"] {
   --ec: var(--ec-d, #9457EB);
   border-color: color-mix(in srgb, var(--ec) 36%, var(--border)) !important;
@@ -28224,42 +28224,42 @@ async function toggleSmartTunnelBadge(ev, tid) {
   }
 }
 
-/* ColorHexa Named Tunnel Palette (colorhexa.com/color-names) — Family-Harmonized, Per-Protocol Distinct */
+/* ColorHexa High-Contrast Multi-Spectrum Tunnel Palette — Bold Blue, Red, Orange, Yellow, Black, Gray, Purple, Brown, Olive */
 const MC_TUN_COLORS = {
-  // MPulse Direct — Violet / Purple / Amethyst Family
-  'mpulse:pulse-ipip':       ['#DF73FF', '#7F00FF'], // Heliotrope / Electric Violet
-  'mpulse:pulse-l3':         ['#9457EB', '#8A2BE2'], // Lavender Indigo / Blue-Violet
-  'mpulse:pulse-mtls':       ['#BF94E4', '#9932CC'], // Bright Lavender / Dark Orchid
-  'mpulse:pulse-mesh':       ['#9966CC', '#6F2DA8'], // Amethyst / Grape
-  'mpulse:pulse-grpc':       ['#BA55D3', '#7851A9'], // Medium Orchid / Royal Purple
-  'mpulse:pulse-ws':         ['#A76BCF', '#8806CE'], // Rich Lavender / French Violet
-  'mpulse:pulse-stealth':    ['#DD00FF', '#9400D3'], // Psychedelic Purple / Dark Violet
-  'mpulse:pulse-dns':        ['#C9A0DC', '#663399'], // Wisteria / Rebecca Purple
-  'mpulse:pulse-icmp':       ['#DDA0DD', '#702963'], // Plum / Byzantium
-  // MPulse MUX — Crimson / Ruby / Cinnabar / Cardinal Family
-  'mpulse:pulse-realitymux': ['#FF355E', '#DC143C'], // Radical Red / Crimson
-  'mpulse:pulse-xhttpsmux':  ['#FF43A4', '#E0115F'], // Wild Strawberry / Ruby
-  'mpulse:pulse-tlsmux':     ['#FE6F5E', '#E34234'], // Bittersweet / Cinnabar
-  'mpulse:udpmux':           ['#FF4040', '#C41E3A'], // Coral Red / Cardinal
-  'mpulse:pulse-kcpmux':     ['#FB607F', '#960018'], // Brink Pink / Carmine
-  'mpulse:pulse-xhttpmux':   ['#E66771', '#E52B50'], // Light Carmine Pink / Amaranth
-  'mpulse:tcp-mux':          ['#CD5C5C', '#B22222'], // Indian Red / Firebrick
-  'mpulse:tls-mux':          ['#DE3163', '#7F1734'], // Cerise / Claret
-  // MPulse Reverse — Magenta / Fuchsia / Orchid / Hot Pink Family
-  'mpulse:pulse-reality':    ['#FF69B4', '#E4007C'], // Hot Pink / Mexican Pink
-  'mpulse:pulse-xhttps':     ['#FF00FF', '#8B008B'], // Magenta / Dark Magenta
-  'mpulse:pulse-tls':        ['#FF33CC', '#F400A1'], // Razzle Dazzle Rose / Fashion Fuchsia
-  'mpulse:pulse-kcp':        ['#FF1DCE', '#C71585'], // Hot Magenta / Medium Violet Red
-  'mpulse:pulse-xhttp':      ['#DA70D6', '#B53389'], // Orchid / Fandango
-  'mpulse:tcp-direct':       ['#FC0FC0', '#A50B5E'], // Shocking Pink / Jazzberry Jam
-  'mpulse:pulse-splice':     ['#FF6FFF', '#E30B5D'], // Ultra Pink / Raspberry
-  // MPulse Gaming — Ultramarine / Iris / Indigo / Slate-Blue Family
-  'mpulse:hybrid':           ['#7B68EE', '#3F00FF'], // Medium Slate Blue / Electric Ultramarine
-  'mpulse:udp-game':         ['#6495ED', '#5A4FCF'], // Cornflower Blue / Iris
-  'mpulse:udpsmux':          ['#8470FF', '#446CCF'], // Light Slate Blue / Han Blue
-  'mpulse:udp':              ['#9999FF', '#6050DC'], // Lavender Blue / Majorelle Blue
-  'mpulse:pulse-udp':        ['#7C9ED9', '#1C39BB'], // Vista Blue / Persian Blue
-  // WatTunnel v4.7 — Azure / Cobalt / Cerulean / Sapphire Family
+  // MPulse Direct — Bold Blue / Cobalt / Cyan / Steel / Charcoal
+  'mpulse:pulse-l3':         ['#38A3FF', '#0052CC'], // Dodger Blue / Royal Blue
+  'mpulse:pulse-ipip':       ['#60C5FF', '#003399'], // Sky Blue / Cobalt Blue
+  'mpulse:pulse-mtls':       ['#2DD4BF', '#007A87'], // Turquoise / Teal Blue
+  'mpulse:pulse-mesh':       ['#7AA2F7', '#3B5998'], // Cornflower / Steel Blue
+  'mpulse:pulse-grpc':       ['#4CC9F0', '#1D4ED8'], // Picton Blue / Sapphire
+  'mpulse:pulse-ws':         ['#22D3EE', '#0284C7'], // Aqua / Cerulean
+  'mpulse:pulse-stealth':    ['#CBD5E1', '#1F2937'], // Silver Slate / Charcoal Black
+  'mpulse:pulse-dns':        ['#FBBF24', '#9A6700'], // Amber Gold / Bronze
+  'mpulse:pulse-icmp':       ['#9CA3AF', '#4B5563'], // Ash Gray / Cool Gray
+  // MPulse MUX — Bold High-Contrast Spectrum (Red, Orange, Yellow, Brown, Purple, Olive, Black, Gray)
+  'mpulse:pulse-realitymux': ['#FF4D6D', '#DC143C'], // Radical Red / Crimson Red
+  'mpulse:pulse-tlsmux':     ['#FF922B', '#D95B00'], // Bright Orange / Tangerine Orange
+  'mpulse:pulse-xhttpsmux':  ['#FFD43B', '#B47B00'], // Golden Yellow / Goldenrod
+  'mpulse:udpmux':           ['#E09F5A', '#7B3F00'], // Sandy Caramel / Chocolate Brown
+  'mpulse:pulse-kcpmux':     ['#A78BFA', '#6D28D9'], // Bright Violet / Deep Purple
+  'mpulse:pulse-xhttpmux':   ['#A3E635', '#5C7200'], // Lime Chartreuse / Olive Moss
+  'mpulse:tcp-mux':          ['#E4E4E7', '#18181B'], // Platinum Silver / Onyx Black
+  'mpulse:tls-mux':          ['#94A3B8', '#475569'], // Cool Steel / Slate Gray
+  // MPulse Reverse — Gold Yellow, Electric Purple, Hot Pink, Burnt Orange, Brown, Gray, Navy
+  'mpulse:pulse-xhttps':     ['#FACC15', '#A16207'], // Bright Gold / Mustard Yellow
+  'mpulse:pulse-reality':    ['#C084FC', '#7C3AED'], // Lavender / Electric Purple
+  'mpulse:pulse-tls':        ['#F472B6', '#BE185D'], // Hot Pink / Deep Rose
+  'mpulse:pulse-kcp':        ['#FB923C', '#C2410C'], // Tangerine / Burnt Orange
+  'mpulse:pulse-xhttp':      ['#D99B52', '#854D0E'], // Warm Copper / Saddle Brown
+  'mpulse:tcp-direct':       ['#D1D5DB', '#374151'], // Light Gray / Dark Gray
+  'mpulse:pulse-splice':     ['#93C5FD', '#1E3A8A'], // Periwinkle / Deep Navy
+  // MPulse Gaming — Indigo, Neon Lime, Cyan, Amber, Orchid
+  'mpulse:hybrid':           ['#818CF8', '#4338CA'], // Electric Indigo / Indigo
+  'mpulse:udp-game':         ['#A3E635', '#4D7C0F'], // Neon Lime / Olive Drab
+  'mpulse:udpsmux':          ['#22D3EE', '#0E7490'], // Electric Cyan / Deep Cyan
+  'mpulse:udp':              ['#FBBF24', '#B45309'], // Sunburst Yellow / Dark Amber
+  'mpulse:pulse-udp':        ['#E879F9', '#A21CAF'], // Orchid / Plum Magenta
+  // WatTunnel v4.7 — Azure / Cobalt / Navy / Cerulean / Steel Blue
   'wattun:tls':              ['#00BFFF', '#007FFF'], // Deep Sky Blue / Azure
   'wattun:tcp':              ['#1E90FF', '#0047AB'], // Dodger Blue / Cobalt
   'wattun:wss':              ['#00CCFF', '#007BA7'], // Vivid Sky Blue / Cerulean
@@ -28272,57 +28272,57 @@ const MC_TUN_COLORS = {
   'wattun:udp':              ['#7CB9E8', '#0087BD'], // Aero / Blue (NCS)
   'wattun:udp-dns':          ['#71A6D2', '#0077BE'], // Iceberg / Ocean Boat Blue
   'wattun:ws':               ['#00B7EB', '#26619C'], // Cyan Process / Lapis Lazuli
-  'wattun:icmp':             ['#5D8AA8', '#003153'], // Air Force Blue / Prussian Blue
+  'wattun:icmp':             ['#94A3B8', '#1E293B'], // Cool Slate / Prussian Black
   'wattun:tls+udp':          ['#318CE7', '#1034A6'], // Bleu de France / Egyptian Blue
   'wattun:tcp+udp':          ['#5B92E5', '#035096'], // United Nations Blue / Medium Electric Blue
-  // Backhaul — Orange / Tangerine / Burnt Orange / Copper / Ochre Family
-  'backhaul:tcp':            ['#FF9F00', '#E25822'], // Orange Peel / Flame
-  'backhaul:tcpmux':         ['#FF8C00', '#CC5500'], // Dark Orange / Burnt Orange
+  // Backhaul — Orange / Amber / Copper / Rust / Brown
+  'backhaul:tcp':            ['#FF9F00', '#D94E00'], // Orange Peel / Flame Orange
+  'backhaul:tcpmux':         ['#FF8C00', '#C2410C'], // Dark Orange / Burnt Orange
   'backhaul:tls':            ['#FF7F50', '#B7410E'], // Coral / Rust
-  'backhaul:tlsmux':         ['#FF6E4A', '#CB410B'], // Outrageous Orange / Sinopia
-  'backhaul:ws':             ['#FFA700', '#E48400'], // Chrome Yellow / Fulvous
-  'backhaul:wsmux':          ['#FF9966', '#C46210'], // Atomic Tangerine / Alloy Orange
-  'backhaul:wss':            ['#FF9933', '#CC7722'], // Deep Saffron / Ochre
-  'backhaul:wssmux':         ['#FF8243', '#A0522D'], // Mango Tango / Sienna
-  'backhaul:udp':            ['#ED9121', '#D2691E'], // Carrot Orange / Cinnamon
-  'backhaul:xhttpmux':       ['#FFA343', '#EC5800'], // Neon Carrot / Persimmon
-  'backhaul:xhttpsmux':      ['#FF5A36', '#C04000'], // Portland Orange / Mahogany
-  'backhaul:realitymux':     ['#FF6347', '#8A3324'], // Tomato / Burnt Umber
+  'backhaul:tlsmux':         ['#FF6E4A', '#9A3412'], // Outrageous Orange / Mahogany
+  'backhaul:ws':             ['#FBBF24', '#B45309'], // Amber / Ochre
+  'backhaul:wsmux':          ['#FFA343', '#92400E'], // Neon Carrot / Sienna
+  'backhaul:wss':            ['#F59E0B', '#A16207'], // Deep Saffron / Goldenrod
+  'backhaul:wssmux':         ['#D97706', '#7C2D12'], // Copper / Chocolate Brown
+  'backhaul:udp':            ['#FB7185', '#B91C1C'], // Coral Red / Brick Red
+  'backhaul:xhttpmux':       ['#FF9966', '#EA580C'], // Atomic Tangerine / Persimmon
+  'backhaul:xhttpsmux':      ['#FF5A36', '#C04000'], // Portland Orange / Deep Rust
+  'backhaul:realitymux':     ['#F87171', '#881337'], // Salmon Red / Burgundy
   'backhaul:grpcmux':        ['#FFA812', '#B87333'], // Dark Tangerine / Copper
-  'backhaul:kcpmux':         ['#FFAE42', '#FF6700'], // Yellow Orange / Safety Orange
+  'backhaul:kcpmux':         ['#FFAE42', '#D97706'], // Yellow Orange / Safety Orange
   'backhaul:quicmux':        ['#F4A460', '#80461B'], // Sandy Brown / Russet
-  'backhaul:obfsmux':        ['#FF9E64', '#C05A3E'], // Peach Orange / Terracotta
-  'backhaul:failover':       ['#FFBF00', '#FF7E00'], // Amber / Amber (SAE/ECE)
-  // Rathole — Teal / Dark Cyan / Bondi Blue / Turquoise Family (distinct from emerald CONNECTED/ACTIVE)
-  'rathole:noise':           ['#08E8DE', '#008080'], // Bright Turquoise / Teal
-  'rathole:tcp':             ['#48D1CC', '#008B8B'], // Medium Turquoise / Dark Cyan
-  'rathole:tls':             ['#40E0D0', '#0095B6'], // Turquoise / Bondi Blue
-  'rathole:websocket':       ['#00CCCC', '#0D98BA'], // Robin Egg Blue / Blue-Green
-  // Paqet — Gold / Goldenrod Family
-  'paqet:kcp':               ['#FFD700', '#B8860B'], // Gold / Dark Goldenrod
-  // GOST v3 — Olive / Moss / Forest / Chartreuse Family
-  'gost:grpc':               ['#9ACD32', '#6B8E23'], // Yellow-Green / Olive Drab
-  'gost:mtls':               ['#A7FC00', '#4CBB17'], // Spring Bud / Kelly Green
-  'gost:mwss':               ['#7CFC00', '#568203'], // Lawn Green / Avocado
-  'gost:quic':               ['#ADFF2F', '#808000'], // Green-Yellow / Olive
+  'backhaul:obfsmux':        ['#FF9E64', '#9A4424'], // Peach Orange / Terracotta
+  'backhaul:failover':       ['#FDE047', '#A16207'], // Bright Yellow / Dark Gold
+  // Rathole — Clean Charcoal Black / Platinum Silver (Zero green overlap with CONNECTED/ACTIVE!)
+  'rathole:noise':           ['#E2E8F0', '#1E293B'], // Platinum Silver / Charcoal Black
+  'rathole:tcp':             ['#E2E8F0', '#1E293B'], // Platinum Silver / Charcoal Black
+  'rathole:tls':             ['#E2E8F0', '#1E293B'], // Platinum Silver / Charcoal Black
+  'rathole:websocket':       ['#E2E8F0', '#1E293B'], // Platinum Silver / Charcoal Black
+  // Paqet — Bright Gold / Mustard Yellow
+  'paqet:kcp':               ['#FDE047', '#854D0E'], // Bright Gold / Mustard Bronze
+  // GOST v3 — Olive / Moss / Forest / Chartreuse
+  'gost:grpc':               ['#A3E635', '#4D7C0F'], // Lime / Olive Drab
+  'gost:mtls':               ['#BEF264', '#3F6212'], // Spring Bud / Dark Olive
+  'gost:mwss':               ['#84CC16', '#365314'], // Lawn Green / Moss
+  'gost:quic':               ['#D9F99D', '#65A30D'], // Green-Yellow / Avocado
   'gost:tls':                ['#93C572', '#4F7942'], // Pistachio / Fern Green
-  'gost:wss':                ['#B2EC5D', '#228B22'], // Inchworm / Forest Green
+  'gost:wss':                ['#86EFAC', '#166534'], // Mint Leaf / Forest Green
   // Engine Family Defaults
-  'mpulse-direct':           ['#9457EB', '#8A2BE2'],
-  'mpulse-gaming':           ['#7B68EE', '#5A4FCF'],
-  'mpulse-rev':              ['#FF33CC', '#C71585'],
-  'mpulse-mux':              ['#FF355E', '#DC143C'],
-  'mpulse':                  ['#FF33CC', '#C71585'],
-  'wattun':                  ['#00BFFF', '#007FFF'],
-  'backhaul':                ['#FF8C00', '#CC5500'],
-  'rathole':                 ['#00CED1', '#008080'],
-  'paqet':                   ['#FFD700', '#B8860B'],
-  'gost':                    ['#9ACD32', '#568203'],
-  'gre':                     ['#00FFFF', '#2A52BE'],
-  'ip6gre':                  ['#7FFFD4', '#08457E'],
-  'vxlan':                   ['#66DDAA', '#01796F'],
-  'ipip':                    ['#6495ED', '#0047AB'],
-  'wireguard':               ['#FA8072', '#954535']
+  'mpulse-direct':           ['#38A3FF', '#0052CC'],
+  'mpulse-gaming':           ['#818CF8', '#4338CA'],
+  'mpulse-rev':              ['#FACC15', '#A16207'],
+  'mpulse-mux':              ['#FF4D6D', '#DC143C'],
+  'mpulse':                  ['#FACC15', '#A16207'],
+  'wattun':                  ['#38BDF8', '#0369A1'],
+  'backhaul':                ['#FB923C', '#C2410C'],
+  'rathole':                 ['#E2E8F0', '#1E293B'],
+  'paqet':                   ['#FDE047', '#854D0E'],
+  'gost':                    ['#A3E635', '#4D7C0F'],
+  'gre':                     ['#94A3B8', '#475569'],
+  'ip6gre':                  ['#CBD5E1', '#334155'],
+  'vxlan':                   ['#A1A1AA', '#52525B'],
+  'ipip':                    ['#D6D3D1', '#57534E'],
+  'wireguard':               ['#FB7185', '#881337']
 };
 function mcTunnelVisual(engRaw, trRaw, exObj) {
   const e = String(engRaw || 'gre').toLowerCase();
@@ -28342,14 +28342,14 @@ function mcTunnelVisual(engRaw, trRaw, exObj) {
   const cls = mpVariant
     ? ('eng-' + mpVariant)
     : ('eng-' + (['gre','ip6gre','vxlan','ipip','wireguard','wattun','backhaul','rathole','paqet','gost'].includes(e) ? e : 'gre'));
-  const pair = MC_TUN_COLORS[e + ':' + t] || MC_TUN_COLORS[mpVariant] || MC_TUN_COLORS[e] || ['#9457EB', '#8A2BE2'];
+  const pair = MC_TUN_COLORS[e + ':' + t] || MC_TUN_COLORS[mpVariant] || MC_TUN_COLORS[e] || ['#38A3FF', '#0052CC'];
   let label, fullTitle;
   if (e === 'mpulse') {
     const mpShort = mpShortMap[t] || (t ? ('M' + t.replace(/^pulse-/, '').toUpperCase()) : 'MPULSE');
     const fam = { 'mpulse-direct': 'MPulse Direct', 'mpulse-gaming': 'MPulse Gaming', 'mpulse-mux': 'MPulse MUX', 'mpulse-rev': 'MPulse Reverse' }[mpVariant] || 'MPulse';
     label = mpShort;
     fullTitle = fam + ' · ' + mpShort;
-  } else if (['backhaul', 'wattun', 'rathole', 'gost'].includes(e)) {
+  } else if (['backhaul', 'wattun', 'gost'].includes(e)) {
     const trDisp = (t && t !== 'raw') ? (t === 'websocket' ? 'WS' : t.toUpperCase()) : '';
     label = e.toUpperCase() + (trDisp ? ':' + trDisp : '');
     fullTitle = label;

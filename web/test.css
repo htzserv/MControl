@@ -2153,9 +2153,9 @@ body {
   background: color-mix(in srgb, var(--tc) 14%, transparent) !important;
 }
 :root[data-theme="light"] .tx-tun-eng-pill {
-  --tc: var(--tc-l, #8A2BE2);
-  border-color: color-mix(in srgb, var(--tc) 52%, transparent) !important;
-  background: color-mix(in srgb, var(--tc) 11%, #ffffff) !important;
+  --tc: var(--tc-l, #0052CC);
+  border-color: color-mix(in srgb, var(--tc) 62%, transparent) !important;
+  background: color-mix(in srgb, var(--tc) 15%, #ffffff) !important;
 }
 .tx-tun-card:hover, .tx-node-card:hover {
   border-color: var(--border-hi);

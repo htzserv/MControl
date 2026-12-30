@@ -36,35 +36,35 @@ function mpulseCatOf(tr, ex) {
 }
 
 const TX_TUN_COLORS = {
-  'mpulse:pulse-ipip': ['#DF73FF', '#7F00FF'], 'mpulse:pulse-l3': ['#9457EB', '#8A2BE2'], 'mpulse:pulse-mtls': ['#BF94E4', '#9932CC'],
-  'mpulse:pulse-mesh': ['#9966CC', '#6F2DA8'], 'mpulse:pulse-grpc': ['#BA55D3', '#7851A9'], 'mpulse:pulse-ws': ['#A76BCF', '#8806CE'],
-  'mpulse:pulse-stealth': ['#DD00FF', '#9400D3'], 'mpulse:pulse-dns': ['#C9A0DC', '#663399'], 'mpulse:pulse-icmp': ['#DDA0DD', '#702963'],
-  'mpulse:pulse-realitymux': ['#FF355E', '#DC143C'], 'mpulse:pulse-xhttpsmux': ['#FF43A4', '#E0115F'], 'mpulse:pulse-tlsmux': ['#FE6F5E', '#E34234'],
-  'mpulse:udpmux': ['#FF4040', '#C41E3A'], 'mpulse:pulse-kcpmux': ['#FB607F', '#960018'], 'mpulse:pulse-xhttpmux': ['#E66771', '#E52B50'],
-  'mpulse:tcp-mux': ['#CD5C5C', '#B22222'], 'mpulse:tls-mux': ['#DE3163', '#7F1734'],
-  'mpulse:pulse-reality': ['#FF69B4', '#E4007C'], 'mpulse:pulse-xhttps': ['#FF00FF', '#8B008B'], 'mpulse:pulse-tls': ['#FF33CC', '#F400A1'],
-  'mpulse:pulse-kcp': ['#FF1DCE', '#C71585'], 'mpulse:pulse-xhttp': ['#DA70D6', '#B53389'], 'mpulse:tcp-direct': ['#FC0FC0', '#A50B5E'], 'mpulse:pulse-splice': ['#FF6FFF', '#E30B5D'],
-  'mpulse:hybrid': ['#7B68EE', '#3F00FF'], 'mpulse:udp-game': ['#6495ED', '#5A4FCF'], 'mpulse:udpsmux': ['#8470FF', '#446CCF'],
-  'mpulse:udp': ['#9999FF', '#6050DC'], 'mpulse:pulse-udp': ['#7C9ED9', '#1C39BB'],
+  'mpulse:pulse-l3': ['#38A3FF', '#0052CC'], 'mpulse:pulse-ipip': ['#60C5FF', '#003399'], 'mpulse:pulse-mtls': ['#2DD4BF', '#007A87'],
+  'mpulse:pulse-mesh': ['#7AA2F7', '#3B5998'], 'mpulse:pulse-grpc': ['#4CC9F0', '#1D4ED8'], 'mpulse:pulse-ws': ['#22D3EE', '#0284C7'],
+  'mpulse:pulse-stealth': ['#CBD5E1', '#1F2937'], 'mpulse:pulse-dns': ['#FBBF24', '#9A6700'], 'mpulse:pulse-icmp': ['#9CA3AF', '#4B5563'],
+  'mpulse:pulse-realitymux': ['#FF4D6D', '#DC143C'], 'mpulse:pulse-tlsmux': ['#FF922B', '#D95B00'], 'mpulse:pulse-xhttpsmux': ['#FFD43B', '#B47B00'],
+  'mpulse:udpmux': ['#E09F5A', '#7B3F00'], 'mpulse:pulse-kcpmux': ['#A78BFA', '#6D28D9'], 'mpulse:pulse-xhttpmux': ['#A3E635', '#5C7200'],
+  'mpulse:tcp-mux': ['#E4E4E7', '#18181B'], 'mpulse:tls-mux': ['#94A3B8', '#475569'],
+  'mpulse:pulse-xhttps': ['#FACC15', '#A16207'], 'mpulse:pulse-reality': ['#C084FC', '#7C3AED'], 'mpulse:pulse-tls': ['#F472B6', '#BE185D'],
+  'mpulse:pulse-kcp': ['#FB923C', '#C2410C'], 'mpulse:pulse-xhttp': ['#D99B52', '#854D0E'], 'mpulse:tcp-direct': ['#D1D5DB', '#374151'], 'mpulse:pulse-splice': ['#93C5FD', '#1E3A8A'],
+  'mpulse:hybrid': ['#818CF8', '#4338CA'], 'mpulse:udp-game': ['#A3E635', '#4D7C0F'], 'mpulse:udpsmux': ['#22D3EE', '#0E7490'],
+  'mpulse:udp': ['#FBBF24', '#B45309'], 'mpulse:pulse-udp': ['#E879F9', '#A21CAF'],
   'wattun:tls': ['#00BFFF', '#007FFF'], 'wattun:tcp': ['#1E90FF', '#0047AB'], 'wattun:wss': ['#00CCFF', '#007BA7'],
   'wattun:h2': ['#73C2FB', '#0F52BA'], 'wattun:grpc': ['#45B1E8', '#1560BD'], 'wattun:tls-rev': ['#87CEFA', '#4169E1'],
   'wattun:tcp-rev': ['#56A0D3', '#0070FF'], 'wattun:wss-rev': ['#0FC0FC', '#006DB0'], 'wattun:udp-hop': ['#89CFF0', '#4682B4'],
   'wattun:udp': ['#7CB9E8', '#0087BD'], 'wattun:udp-dns': ['#71A6D2', '#0077BE'], 'wattun:ws': ['#00B7EB', '#26619C'],
-  'wattun:icmp': ['#5D8AA8', '#003153'], 'wattun:tls+udp': ['#318CE7', '#1034A6'], 'wattun:tcp+udp': ['#5B92E5', '#035096'],
-  'backhaul:tcp': ['#FF9F00', '#E25822'], 'backhaul:tcpmux': ['#FF8C00', '#CC5500'], 'backhaul:tls': ['#FF7F50', '#B7410E'],
-  'backhaul:tlsmux': ['#FF6E4A', '#CB410B'], 'backhaul:ws': ['#FFA700', '#E48400'], 'backhaul:wsmux': ['#FF9966', '#C46210'],
-  'backhaul:wss': ['#FF9933', '#CC7722'], 'backhaul:wssmux': ['#FF8243', '#A0522D'], 'backhaul:udp': ['#ED9121', '#D2691E'],
-  'backhaul:xhttpmux': ['#FFA343', '#EC5800'], 'backhaul:xhttpsmux': ['#FF5A36', '#C04000'], 'backhaul:realitymux': ['#FF6347', '#8A3324'],
-  'backhaul:grpcmux': ['#FFA812', '#B87333'], 'backhaul:kcpmux': ['#FFAE42', '#FF6700'], 'backhaul:quicmux': ['#F4A460', '#80461B'],
-  'backhaul:obfsmux': ['#FF9E64', '#C05A3E'], 'backhaul:failover': ['#FFBF00', '#FF7E00'],
-  'rathole:noise': ['#08E8DE', '#008080'], 'rathole:tcp': ['#48D1CC', '#008B8B'], 'rathole:tls': ['#40E0D0', '#0095B6'], 'rathole:websocket': ['#00CCCC', '#0D98BA'],
-  'paqet:kcp': ['#FFD700', '#B8860B'],
-  'gost:grpc': ['#9ACD32', '#6B8E23'], 'gost:mtls': ['#A7FC00', '#4CBB17'], 'gost:mwss': ['#7CFC00', '#568203'],
-  'gost:quic': ['#ADFF2F', '#808000'], 'gost:tls': ['#93C572', '#4F7942'], 'gost:wss': ['#B2EC5D', '#228B22'],
-  'mpulse_direct': ['#9457EB', '#8A2BE2'], 'mpulse_gaming': ['#7B68EE', '#5A4FCF'], 'mpulse_rev': ['#FF33CC', '#C71585'], 'mpulse_mux': ['#FF355E', '#DC143C'],
-  mpulse: ['#FF33CC', '#C71585'], wattun: ['#00BFFF', '#007FFF'], backhaul: ['#FF8C00', '#CC5500'], rathole: ['#00CED1', '#008080'],
-  paqet: ['#FFD700', '#B8860B'], gost: ['#9ACD32', '#568203'], gre: ['#00FFFF', '#2A52BE'], ip6gre: ['#7FFFD4', '#08457E'],
-  vxlan: ['#66DDAA', '#01796F'], ipip: ['#6495ED', '#0047AB'], wireguard: ['#FA8072', '#954535']
+  'wattun:icmp': ['#94A3B8', '#1E293B'], 'wattun:tls+udp': ['#318CE7', '#1034A6'], 'wattun:tcp+udp': ['#5B92E5', '#035096'],
+  'backhaul:tcp': ['#FF9F00', '#D94E00'], 'backhaul:tcpmux': ['#FF8C00', '#C2410C'], 'backhaul:tls': ['#FF7F50', '#B7410E'],
+  'backhaul:tlsmux': ['#FF6E4A', '#9A3412'], 'backhaul:ws': ['#FBBF24', '#B45309'], 'backhaul:wsmux': ['#FFA343', '#92400E'],
+  'backhaul:wss': ['#F59E0B', '#A16207'], 'backhaul:wssmux': ['#D97706', '#7C2D12'], 'backhaul:udp': ['#FB7185', '#B91C1C'],
+  'backhaul:xhttpmux': ['#FF9966', '#EA580C'], 'backhaul:xhttpsmux': ['#FF5A36', '#C04000'], 'backhaul:realitymux': ['#F87171', '#881337'],
+  'backhaul:grpcmux': ['#FFA812', '#B87333'], 'backhaul:kcpmux': ['#FFAE42', '#D97706'], 'backhaul:quicmux': ['#F4A460', '#80461B'],
+  'backhaul:obfsmux': ['#FF9E64', '#9A4424'], 'backhaul:failover': ['#FDE047', '#A16207'],
+  'rathole:noise': ['#E2E8F0', '#1E293B'], 'rathole:tcp': ['#E2E8F0', '#1E293B'], 'rathole:tls': ['#E2E8F0', '#1E293B'], 'rathole:websocket': ['#E2E8F0', '#1E293B'],
+  'paqet:kcp': ['#FDE047', '#854D0E'],
+  'gost:grpc': ['#A3E635', '#4D7C0F'], 'gost:mtls': ['#BEF264', '#3F6212'], 'gost:mwss': ['#84CC16', '#365314'],
+  'gost:quic': ['#D9F99D', '#65A30D'], 'gost:tls': ['#93C572', '#4F7942'], 'gost:wss': ['#86EFAC', '#166534'],
+  'mpulse_direct': ['#38A3FF', '#0052CC'], 'mpulse_gaming': ['#818CF8', '#4338CA'], 'mpulse_rev': ['#FACC15', '#A16207'], 'mpulse_mux': ['#FF4D6D', '#DC143C'],
+  mpulse: ['#FACC15', '#A16207'], wattun: ['#38BDF8', '#0369A1'], backhaul: ['#FB923C', '#C2410C'], rathole: ['#E2E8F0', '#1E293B'],
+  paqet: ['#FDE047', '#854D0E'], gost: ['#A3E635', '#4D7C0F'], gre: ['#94A3B8', '#475569'], ip6gre: ['#CBD5E1', '#334155'],
+  vxlan: ['#A1A1AA', '#52525B'], ipip: ['#D6D3D1', '#57534E'], wireguard: ['#FB7185', '#881337']
 };
 
 function engBadgePair(eng, tr, ex) {
@@ -75,7 +75,7 @@ function engBadgePair(eng, tr, ex) {
     const cat = mpulseCatOf(t, ex);
     return TX_TUN_COLORS[cat] || TX_TUN_COLORS.mpulse;
   }
-  return TX_TUN_COLORS[e] || ['#9457EB', '#8A2BE2'];
+  return TX_TUN_COLORS[e] || ['#38A3FF', '#0052CC'];
 }
 
 function engBadgeColor(eng, tr, ex) {
@@ -102,8 +102,8 @@ function txEngPillInfo(eng, tr, ipm, ex) {
     return { text: mpShort + ipSfx, title: fam + ' · ' + mpShort + ipSfx };
   }
   const trDisp = (t && t !== 'raw') ? (t === 'websocket' ? 'WS' : t.toUpperCase()) : '';
-  const txt = e.toUpperCase() + (trDisp && ['backhaul', 'wattun', 'rathole', 'gost'].includes(e) ? ':' + trDisp : '') + ipSfx;
-  return { text: txt, title: txt };
+  const txt = e.toUpperCase() + (trDisp && ['backhaul', 'wattun', 'gost'].includes(e) ? ':' + trDisp : '') + ipSfx;
+  return { text: txt, title: e.toUpperCase() + (trDisp ? ' · ' + trDisp : '') + ipSfx };
 }
 
 /* ════════════════════ 1. COMMAND CENTER (DASHBOARD) ════════════════════ */
