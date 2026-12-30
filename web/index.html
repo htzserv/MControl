@@ -17016,7 +17016,7 @@ body[data-navx="bottom"] #nav-compact-gear {
 #nav-compact-menu {
   position: fixed;
   z-index: 1120;
-  width: 246px;
+  width: 274px;
   max-width: calc(100vw - 20px);
   padding: 6px;
   border-radius: min(var(--rc, 14px), 16px);
@@ -23183,25 +23183,7 @@ html body[data-te-v2="1"][data-mc-advanced2="true"] #chrome #util-bar {
               </div>
             </div>
             <div id="t-bh-tls-opts" style="display:none; margin-top:6px;">
-              <div class="row2" style="margin-bottom:6px;">
-                <div class="field" style="margin-bottom:0;"><label>TLS SNI</label><input id="t-bh-sni" class="mono" placeholder="Auto (Clean Anti-DPI SNI)"></div>
-                <div class="field" style="margin-bottom:0;">
-                  <label>uTLS Fingerprint</label>
-                  <select id="t-bh-utls">
-                    <option value="chrome">Chrome (Auto)</option>
-                    <option value="firefox">Firefox</option>
-                    <option value="safari">Safari</option>
-                    <option value="ios">iOS</option>
-                    <option value="edge">Edge</option>
-                    <option value="random">Randomized ALPN</option>
-                    <option value="none">Standard Go TLS</option>
-                  </select>
-                </div>
-              </div>
-              <label style="display:inline-flex; align-items:center; gap:7px; font-size:.76rem; color:var(--text); cursor:pointer;">
-                <input type="checkbox" id="t-bh-frag" checked style="width:auto;">
-                <span>Enable TLS ClientHello Record Fragmentation (Anti-SNI DPI)</span>
-              </label>
+              <div class="field" style="margin-bottom:0;"><label>TLS SNI</label><input id="t-bh-sni" class="mono" placeholder="Auto (Clean Anti-DPI SNI)"></div>
             </div>
             <div id="t-bh-xhttp-opts" style="display:none; margin-top:6px;">
               <div class="row2" style="margin-bottom:6px;">
@@ -29330,8 +29312,8 @@ async function deployTunnel() {
       preset: $('t-bh-preset') ? $('t-bh-preset').value : 'balanced',
       edge_ip: $('t-bh-edge') ? $('t-bh-edge').value.trim() : '',
       sni: $('t-bh-sni') ? $('t-bh-sni').value.trim() : '',
-      utls_fingerprint: $('t-bh-utls') ? $('t-bh-utls').value : 'chrome',
-      tls_fragment: $('t-bh-frag') ? !!$('t-bh-frag').checked : true,
+      utls_fingerprint: 'chrome',
+      tls_fragment: false,
       xhttp_path: $('t-bh-xpath') ? $('t-bh-xpath').value.trim() : '/api/v1/stream',
       xhttp_mode: $('t-bh-xmode') ? $('t-bh-xmode').value : 'auto',
       xhttp_host: $('t-bh-xhost') ? $('t-bh-xhost').value.trim() : '',
@@ -40736,23 +40718,6 @@ window.addEventListener('message', (ev) => {
       <div class="field"><label>Tunnel Port</label><input id="te-tport" type="number" oninput="teSchedulePortConflictCheck()"></div>
       <div class="field"><label>Token</label><input id="te-tok" class="mono"></div>
     </div>
-    <div class="row2" id="te-mp2-opts" style="margin-bottom:6px;">
-      <div class="field" style="margin-bottom:4px;">
-        <label>TLS Fingerprint (uTLS)</label>
-        <select id="te-fp">
-          <option value="chrome">Chrome (Auto)</option>
-          <option value="firefox">Firefox</option>
-          <option value="safari">Safari</option>
-          <option value="edge">Edge</option>
-          <option value="random">Random</option>
-        </select>
-      </div>
-      <div class="field" style="margin-bottom:4px; display:flex; flex-direction:column; justify-content:flex-end; gap:6px;">
-        <label class="check" style="margin:0; font-size:.74rem;"><input type="checkbox" id="te-tlsfrag"><span>Multi-Chunk SNI Fragment</span></label>
-        <label class="check" style="margin:0; font-size:.74rem;"><input type="checkbox" id="te-pp2"><span>PROXY Protocol v2 (Real Client IP)</span></label>
-        <div style="display:flex;align-items:center;gap:6px;margin-top:2px;"><label for="te-pacing" style="margin:0;font-size:.71rem;color:var(--muted);white-space:nowrap;">Pacing (Mbps):</label><input id="te-pacing" type="number" min="0" max="100000" value="0" class="mono" style="width:92px;padding:3px 7px;font-size:.74rem;" placeholder="0=Max"></div>
-      </div>
-    </div>
     <div class="field"><div style="display:flex; justify-content:space-between; align-items:center;"><label style="margin:0;">Forwarded Ports (comma-separated)</label><button type="button" class="btn btn-ghost btn-sm" style="padding:2px 8px; font-size:.66rem;" onclick="openPanelSyncModal('te-ports')"><span class="mc-vi is-accent" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg></span> Sync 3x-ui / Marzban</button></div><input id="te-ports" class="mono" placeholder="443,8443,2053" style="margin-top:5px;" oninput="teSchedulePortConflictCheck()"><div class="m4-pp-res" id="te-port-warn" style="display:none; margin-top:7px;"></div></div>
     <div id="te-vip-wrap" style="display:none; margin-top:8px;">
       <div class="field" style="margin-bottom:8px;">
@@ -46053,26 +46018,6 @@ function renderM4SmartState(j) {
         <div class="field" id="m4-nt-sni-wrap" style="margin-bottom:6px;"><label>SNI / Host (optional)</label><input id="m4-nt-sni" type="text" class="mono m4-bubble-inp" placeholder="e.g. www.cloudflare.com"></div>
         <div class="field" id="m4-nt-mtu-wrap" style="margin-bottom:6px;"><label>MTU (0 = Auto)</label><input id="m4-nt-mtu" type="number" class="mono m4-bubble-inp" value="0"></div>
       </div>
-      <div class="row2" id="m4-nt-mp2-wrap" style="margin-top:4px;">
-        <div class="field" style="margin-bottom:0;">
-          <label>TLS Fingerprint (uTLS)</label>
-          <select id="m4-nt-fp" class="m4-bubble-sel" style="width:100% !important;">
-            <option value="chrome">Chrome (Auto)</option>
-            <option value="firefox">Firefox</option>
-            <option value="safari">Safari</option>
-            <option value="edge">Edge</option>
-            <option value="random">Random</option>
-          </select>
-        </div>
-        <div class="field" style="margin-bottom:0;">
-          <label>Pacing Cap Mbps (0 = BBR Max)</label>
-          <input id="m4-nt-pacing" type="number" min="0" max="10000" class="mono m4-bubble-inp" value="0" placeholder="0 = Auto">
-        </div>
-      </div>
-      <div style="display:flex; flex-wrap:wrap; gap:14px; margin-top:8px;" id="m4-nt-mp2-chks">
-        <label class="check" style="margin:0; font-size:.75rem;"><input type="checkbox" id="m4-nt-tlsfrag"><span>Multi-Chunk SNI Fragment</span></label>
-        <label class="check" style="margin:0; font-size:.75rem;"><input type="checkbox" id="m4-nt-pp2"><span>PROXY Protocol v2 (Real Client IP)</span></label>
-      </div>
       <div id="m4-nt-vip-wrap" style="display:none; margin-top:10px; padding-top:10px; border-top:1px solid var(--border);">
         <div class="field" style="margin-bottom:8px;">
           <label>Virtual IP Load-Balance / Port Distribution</label>
@@ -46662,18 +46607,6 @@ async function mcRunRoutePingAndTest(ctx, irId, frId, btn, box) {
     });
     const diag = fa ? (r.diagnosis_fa || r.diagnosis_en || '') : (r.diagnosis_en || '');
     if (diag) html += `<div class="mc-rp-diag">${esc(diag)}</div>`;
-    const recs = r.recommendations || [];
-    window._mcLastRouteRecs[ctx] = recs;
-    if (recs.length) {
-      html += `<div class="mc-rp-recs">` + recs.map((rc, i) => `
-        <button type="button" class="mc-rp-rec ${i === 0 ? 'is-top' : ''}" onclick="mcApplyRouteRec('${ctx}', ${i})" title="${fa ? 'کلیک برای انتخاب خودکار این پروتکل' : 'Click to apply this protocol'}">
-          <div class="mc-rp-rec-hd">
-            <span>#${rc.rank} ${esc(rc.label)}</span>
-            <span class="badge ${i === 0 ? 'b-ok' : 'b-foreign'} mono" style="font-size:.63rem;padding:1px 6px;">${rc.score}%</span>
-          </div>
-          <div class="mc-rp-rec-sub">${esc(fa ? rc.reason_fa : rc.reason_en)}</div>
-        </button>`).join('') + `</div>`;
-    }
     box.innerHTML = html || `<span class="m4-pp-chip muted">${fa ? 'آی‌پی معتبری پیدا نشد' : 'No reachable IPs'}</span>`;
   } finally {
     if (btn) { btn.disabled = false; btn.textContent = fa ? 'پینگ و تست' : 'Ping & Test'; }

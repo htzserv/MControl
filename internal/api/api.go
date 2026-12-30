@@ -2667,13 +2667,6 @@ func (h *Handler) handleSaveSettings(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusInternalServerError, err.Error())
 		return
 	}
-	if !h.tenantMode {
-		chVal := "stable\n"
-		if st.BetaBuilds {
-			chVal = "beta\n"
-		}
-		_ = os.WriteFile(filepath.Join(h.store.DataDir(), ".channel"), []byte(chVal), 0600)
-	}
 	writeJSON(w, http.StatusOK, map[string]any{"ok": true})
 }
 
@@ -2757,6 +2750,8 @@ func (h *Handler) handleUpdateRemote(w http.ResponseWriter, r *http.Request) {
 		_ = h.store.SetInstalledBetaBuild(build)
 		if build > 0 {
 			_ = h.store.SetSetting("beta_builds", "1")
+		} else {
+			_ = h.store.SetSetting("beta_builds", "0")
 		}
 	}, func() {
 		select {

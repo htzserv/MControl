@@ -2336,16 +2336,7 @@ function openTunnelModal(id = 0, mode = 'manual') {
 
       <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
         <div class="tx-field"><label>TLS SNI (${isFa() ? 'خالی = SNI تمیز خودکار' : 'Blank = Clean Anti-DPI SNI'})</label><input id="tm-sni" class="tx-inp mono" value="${esc(ex.sni || '')}" placeholder="updates.cdn-apple.com"></div>
-        <div class="tx-field"><label>uTLS Fingerprint</label>
-          <select id="tm-utls" class="tx-sel">
-            ${['chrome', 'firefox', 'safari', 'ios', 'edge', 'random', 'none'].map(u => `<option value="${u}" ${(ex.utls_fingerprint || 'chrome') === u ? 'selected' : ''}>${u}</option>`).join('')}
-          </select>
-        </div>
-      </div>
-
-      <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
-        <label class="tx-check-row"><span>${isFa() ? 'فرگمنت TLS ضد DPI' : 'TLS Fragment (Anti-DPI)'}</span><input type="checkbox" id="tm-frag" ${ex.tls_fragment === true ? 'checked' : ''}></label>
-        <label class="tx-check-row"><span>Aggressive Pool</span><input type="checkbox" id="tm-aggr" ${ex.aggressive_pool ? 'checked' : ''}></label>
+        <label class="tx-check-row" style="align-self:end; margin-bottom:10px;"><span>Aggressive Pool</span><input type="checkbox" id="tm-aggr" ${ex.aggressive_pool ? 'checked' : ''}></label>
       </div>
 
       <details style="margin-top:6px;">
@@ -2498,8 +2489,8 @@ async function submitTunnelModal(id, mode) {
       token: $('tm-tok').value.trim(),
       preset: _presetVal,
       sni: $('tm-sni').value.trim(),
-      utls_fingerprint: $('tm-utls').value,
-      tls_fragment: !!$('tm-frag')?.checked,
+      utls_fingerprint: 'chrome',
+      tls_fragment: false,
       aggressive_pool: !!$('tm-aggr')?.checked,
       vip_targets: $('tm-vip')?.value.trim() || '',
       lb_mode: $('tm-lb')?.value || 'none',

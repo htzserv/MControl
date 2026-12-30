@@ -306,6 +306,7 @@ func main() {
 		} else if ch == "stable" {
 			if curB, _ := strconv.Atoi(store.GetSetting("installed_beta_build")); curB != 0 {
 				_ = store.SetInstalledBetaBuild(0)
+				_ = store.SetSetting("beta_builds", "0")
 			}
 		}
 	}

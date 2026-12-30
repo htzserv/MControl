@@ -518,11 +518,13 @@ func buildMPulseDeployScripts(t *db.Tunnel, iran, foreign *db.Server, ports []in
 				}
 			}
 		}
-		// MPulse v2.0.0 options (uTLS browser fingerprint, Multi-Chunk SNI Frag, PROXY v2, Pacing, WS/gRPC/DNS)
-		if fp := strings.TrimSpace(ex.UTLSFingerprint); fp != "" {
-			entryCfg["tls_fingerprint"] = fp
-			exitCfg["tls_fingerprint"] = fp
+		// MPulse v2.0.0 options — always pick strongest Chrome uTLS browser fingerprint by default
+		fp := strings.TrimSpace(ex.UTLSFingerprint)
+		if fp == "" || strings.EqualFold(fp, "auto") {
+			fp = "chrome"
 		}
+		entryCfg["tls_fingerprint"] = fp
+		exitCfg["tls_fingerprint"] = fp
 		// Never force tls_fragment unless explicitly enabled (prevents handshake stalls & middlebox drops)
 		tlsFrag := ex.TLSFragment != nil && *ex.TLSFragment
 		entryCfg["tls_fragment"] = tlsFrag

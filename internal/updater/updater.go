@@ -575,7 +575,7 @@ func fetchReleaseChangelog(githubURL, mirrorURL, socksProxy, fromVer, toVer stri
 func CheckAll(githubURL, mirrorURL, socksProxy string, betaEnabled bool, installedBetaBuild int) CheckResult {
 	res := CheckResult{
 		CurrentVersion:     version.Current,
-		InstalledBetaBuild: func() int { if betaEnabled { return installedBetaBuild }; return 0 }(),
+		InstalledBetaBuild: installedBetaBuild,
 		ViaOutbound:        socksProxy != "",
 		CheckedAt:          time.Now().Unix(),
 	}
@@ -1448,7 +1448,21 @@ func StartRemoteUpdate(source, githubURL, mirrorURL, socksProxy string, allowUnv
 					case mr := <-metaCh:
 						betaBuild = mr.build
 						betaRaw = mr.raw
-					case <-time.After(3 * time.Second):
+					case <-time.After(8 * time.Second):
+					}
+					if betaBuild == 0 {
+						for _, alt := range []string{irBeta, ghBeta} {
+							if alt != "" && alt != cand.baseURL && validBase.MatchString(alt) {
+								altPx := ""
+								if alt == ghBeta {
+									altPx = socksProxy
+								}
+								if b, r := fetchBetaMetaFromBase(MakeHTTPClient(6*time.Second, altPx), alt); b > 0 {
+									betaBuild, betaRaw = b, r
+									break
+								}
+							}
+						}
 					}
 					if betaBuild > 0 {
 						appendLog(fmt.Sprintf("[BETA] Installed Rolling Beta #%d from %s", betaBuild, cand.name))
@@ -1464,8 +1478,7 @@ func StartRemoteUpdate(source, githubURL, mirrorURL, socksProxy string, allowUnv
 						onBetaInstalled(0)
 					}
 				}
-				syncChannelMarkers(false, false, 0, nil)
-		finishJob(true, "Update complete! Restarting panel...", "")
+				finishJob(true, "Update complete! Restarting panel...", "")
 				if onRestart != nil {
 					onRestart()
 				}

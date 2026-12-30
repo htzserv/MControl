@@ -1024,6 +1024,8 @@ func (h *Handler) handleTGSystemCallback(token string, chatID, msgID int64, data
 			_ = h.store.SetInstalledBetaBuild(build)
 			if build > 0 {
 				_ = h.store.SetSetting("beta_builds", "1")
+			} else {
+				_ = h.store.SetSetting("beta_builds", "0")
 			}
 		}, func() {
 			select {

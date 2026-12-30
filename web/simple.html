@@ -3461,28 +3461,6 @@ body.light .wa-err-box { color: #be123c; background: rgba(225, 29, 72, 0.1); }
           </div>
         </div>
         <div class="wa-field" id="mt-sni-wrap"><label>SNI <span style="opacity:.6;">(optional)</span></label><input id="mt-sni" class="wa-inp mono" placeholder="www.cloudflare.com"></div>
-        <div id="mt-mp2-opts">
-          <div class="wa-grid2">
-            <div class="wa-field"><label>TLS Fingerprint (uTLS)</label>
-              <select id="mt-fp" class="wa-sel">
-                <option value="chrome">Chrome (Auto)</option>
-                <option value="firefox">Firefox</option>
-                <option value="safari">Safari</option>
-                <option value="edge">Edge</option>
-                <option value="random">Random</option>
-              </select>
-            </div>
-            <div class="wa-field"><label>Pacing Mbps (0=Max)</label><input id="mt-pacing" type="number" min="0" max="10000" class="wa-inp mono" value="0"></div>
-          </div>
-          <label class="wa-check-row">
-            <span>Multi-Chunk SNI Fragment</span>
-            <input type="checkbox" id="mt-tlsfrag">
-          </label>
-          <label class="wa-check-row">
-            <span>PROXY Protocol v2 (Real Client IP)</span>
-            <input type="checkbox" id="mt-pp2">
-          </label>
-        </div>
         <div id="mt-edit-extra" class="hidden">
           <div class="wa-field"><label id="mt-tok-lbl">Token <span style="opacity:.6;">(optional)</span></label><input id="mt-tok" class="wa-inp mono" placeholder="auto / keep existing"></div>
           <div class="wa-grid2">
@@ -7007,16 +6985,8 @@ async function waRunRoutePingAndTest() {
       pills.push(`<span class="wa-pill ${ck.ok ? 'ok' : 'warn'} mono" style="font-size:.66rem;">${esc(lang === 'fa' ? ck.label_fa : ck.label_en)}: ${esc(ck.detail || '')}</span>`);
     });
     const diag = lang === 'fa' ? (r.diagnosis_fa || r.diagnosis_en || '') : (r.diagnosis_en || '');
-    const recs = r.recommendations || [];
-    window._waLastRouteRecs = recs;
     let html = `<div class="wa-row" style="gap:5px;flex-wrap:wrap;">${pills.join('')}</div>`;
     if (diag) html += `<div style="font-size:.72rem;padding:6px 8px;border-radius:9px;background:var(--surface2);border:1px solid var(--border);">${esc(diag)}</div>`;
-    if (recs.length) {
-      html += recs.map((rc, i) => `<button type="button" class="wa-btn ${i === 0 ? 'ok' : ''} sm" style="width:100%;justify-content:space-between;text-align:start;padding:7px 10px;" onclick="waApplyRouteRec(${i})">
-        <span style="font-weight:800;">#${rc.rank} ${esc(rc.label)}</span>
-        <span class="mono" style="font-size:.68rem;opacity:.85;">${rc.score}%</span>
-      </button>`).join('');
-    }
     if (box) box.innerHTML = html;
   } finally {
     if (btn) { btn.disabled = false; btn.textContent = lang === 'fa' ? 'پینگ و تست' : 'Ping & Test'; }
