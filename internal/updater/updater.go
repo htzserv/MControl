@@ -220,7 +220,8 @@ func makeDownloadClient(timeout time.Duration, socksProxy string) *http.Client {
 		TLSHandshakeTimeout:   15 * time.Second,
 		ResponseHeaderTimeout: 35 * time.Second,
 		DisableCompression:    true,
-		ForceAttemptHTTP2:     true,
+		ForceAttemptHTTP2:     false,
+		TLSNextProto:          make(map[string]func(string, *tls.Conn) http.RoundTripper),
 	}
 	if px := strings.TrimSpace(socksProxy); px != "" {
 		tr.DialContext = func(ctx context.Context, network, addr string) (net.Conn, error) {
@@ -602,9 +603,18 @@ func CheckAll(githubURL, mirrorURL, socksProxy string, betaEnabled bool, install
 	wg.Wait()
 	res.UpdateAvailable = res.GitHub.Available || res.Mirror.Available || (betaEnabled && (res.Beta.Available || res.BetaMirror.Available))
 	if res.GitHub.Available || res.Mirror.Available {
-		targetVer := res.GitHub.Version
-		if targetVer == "" {
+		targetVer := ""
+		if res.GitHub.Available {
+			targetVer = res.GitHub.Version
+		}
+		if res.Mirror.Available && (targetVer == "" || version.Compare(res.Mirror.Version, targetVer) > 0) {
 			targetVer = res.Mirror.Version
+		}
+		if targetVer == "" {
+			targetVer = res.GitHub.Version
+			if targetVer == "" {
+				targetVer = res.Mirror.Version
+			}
 		}
 		res.ChangelogKind = "release"
 		res.ChangelogTitle = fmt.Sprintf("Release Changelog (v%s → v%s)", version.Current, targetVer)
@@ -729,6 +739,8 @@ func downloadToTracked(client *http.Client, url, pattern, label string, pctStart
 	if rerr != nil {
 		return "", "", 0, rerr
 	}
+	req.Header.Set("Cache-Control", "no-cache, no-store, max-age=0")
+	req.Header.Set("Pragma", "no-cache")
 	resp, err := client.Do(req)
 	if err != nil {
 		return "", "", 0, err
@@ -847,7 +859,7 @@ func downloadToTracked(client *http.Client, url, pattern, label string, pctStart
 	if copyErr != nil {
 		_ = os.Remove(tmpName)
 		if stalled.Load() {
-			return "", "", resp.StatusCode, errors.New("download stalled (<8 KB/s for 10s)")
+			return "", "", resp.StatusCode, errors.New("download stalled (<2 KB/s for 30s)")
 		}
 		return "", "", resp.StatusCode, copyErr
 	}
@@ -1040,6 +1052,7 @@ func replaceCurrentBinary(newBinPath string) error {
 		_ = os.Remove(tmpDst)
 		return err
 	}
+	_ = out.Sync()
 	if err := out.Close(); err != nil {
 		_ = os.Remove(tmpDst)
 		return err
@@ -1140,6 +1153,9 @@ func installBinaryFromZipFast(zipPath string) (bool, error) {
 	}
 	if copyErr == nil {
 		copyErr = bw.Flush()
+	}
+	if copyErr == nil {
+		_ = out.Sync()
 	}
 	if cerr := out.Close(); copyErr == nil && cerr != nil {
 		copyErr = cerr
@@ -1276,6 +1292,7 @@ func StartZipUpdate(zipPath string, onRestart func()) error {
 			finishJob(false, "Update failed", err.Error())
 			return
 		}
+		syncChannelMarkers(false, false, 0, nil)
 		finishJob(true, "Update complete! Restarting panel...", "")
 		if onRestart != nil {
 			onRestart()
@@ -1404,7 +1421,10 @@ func StartRemoteUpdate(source, githubURL, mirrorURL, socksProxy string, allowUnv
 			if cand.proxy != "" {
 				appendLog("[OUTBOUND] Routing " + cand.name + " via Master Outbound (" + cand.proxy + ")")
 			}
-			client := makeDownloadClient(3*time.Minute, cand.proxy)
+			client := makeDownloadClient(10*time.Minute, cand.proxy)
+			if tr, ok := client.Transport.(*http.Transport); ok {
+				defer tr.CloseIdleConnections()
+			}
 			metaClient := MakeHTTPClient(10*time.Second, cand.proxy)
 
 			// Prefetch beta-meta.json concurrently so it adds 0ms latency to download start.
@@ -1444,7 +1464,8 @@ func StartRemoteUpdate(source, githubURL, mirrorURL, socksProxy string, allowUnv
 						onBetaInstalled(0)
 					}
 				}
-				finishJob(true, "Update complete! Restarting panel...", "")
+				syncChannelMarkers(false, false, 0, nil)
+		finishJob(true, "Update complete! Restarting panel...", "")
 				if onRestart != nil {
 					onRestart()
 				}
@@ -1573,16 +1594,20 @@ func StartDirectURLUpdate(directURL, socksProxy string, allowUnverified bool, on
 				finishJob(false, "Update failed", fmt.Sprintf("internal error: %v", r))
 			}
 		}()
-		client := makeDownloadClient(3*time.Minute, socksProxy)
+		client := makeDownloadClient(10*time.Minute, socksProxy)
+		if tr, ok := client.Transport.(*http.Transport); ok {
+			defer tr.CloseIdleConnections()
+		}
 		metaClient := MakeHTTPClient(12*time.Second, socksProxy)
 
 		type shaRes struct {
 			sum string
 			err error
 		}
+		shaBase := strings.SplitN(directURL, "?", 2)[0]
 		shaCh := make(chan shaRes, 1)
 		go func() {
-			s, e := fetchSHA256(metaClient, directURL+".sha256")
+			s, e := fetchSHA256(metaClient, shaBase+".sha256")
 			shaCh <- shaRes{sum: s, err: e}
 		}()
 
@@ -1626,6 +1651,7 @@ func StartDirectURLUpdate(directURL, socksProxy string, allowUnverified bool, on
 			}
 		}
 
+		syncChannelMarkers(false, false, 0, nil)
 		finishJob(true, "Update complete! Restarting panel...", "")
 		if onRestart != nil {
 			onRestart()

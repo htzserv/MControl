@@ -112,17 +112,6 @@ mc_fetch_file() {
     fi
     [ "$rc" -eq 0 ] && rc=1
     case "$rc" in
-      35|51|60|77)
-        if [ "$insec" != "1" ]; then
-          rm -f "$out" 2>/dev/null || true
-          rc=0
-          err=$(curl -4 -kfsSL --connect-timeout "$cto" --speed-limit 8192 --speed-time 6 --max-time "$mto" "$u" -o "$out" 2>&1) || rc=$?
-          if [ "$rc" -eq 0 ] && [ -s "$out" ]; then
-            return 0
-          fi
-          [ "$rc" -eq 0 ] && rc=1
-        fi
-        ;;
       6|7)
         rm -f "$out" 2>/dev/null || true
         rc=0
@@ -131,19 +120,6 @@ mc_fetch_file() {
           return 0
         fi
         [ "$rc" -eq 0 ] && rc=1
-        case "$rc" in
-          35|51|60|77)
-            if [ "$insec" != "1" ]; then
-              rm -f "$out" 2>/dev/null || true
-              rc=0
-              err=$(curl -kfsSL --connect-timeout "$cto" --speed-limit 8192 --speed-time 6 --max-time "$mto" "$u" -o "$out" 2>&1) || rc=$?
-              if [ "$rc" -eq 0 ] && [ -s "$out" ]; then
-                return 0
-              fi
-              [ "$rc" -eq 0 ] && rc=1
-            fi
-            ;;
-        esac
         ;;
     esac
     MC_LAST_DL_ERR=$(printf '%s\n' "$err" | tr '\r\n' ' ' | sed -E 's/[[:space:]]+/ /g' | cut -c1-180)
@@ -159,14 +135,6 @@ mc_fetch_file() {
       [ "$wrc" -eq 0 ] && wrc=1
       rm -f "$out" 2>/dev/null || true
       case "$wrc" in
-        5)
-          if [ "$insec" != "1" ]; then
-            wrc=0
-            werr=$(timeout "$mto" wget -4 --tries=1 --timeout="$cto" --no-check-certificate -O "$out" "$u" 2>&1) || wrc=$?
-            if [ "$wrc" -eq 0 ] && [ -s "$out" ]; then return 0; fi
-            [ "$wrc" -eq 0 ] && wrc=1
-          fi
-          ;;
         4)
           wrc=0
           werr=$(timeout "$mto" wget --tries=1 --timeout="$cto" $wk -O "$out" "$u" 2>&1) || wrc=$?
@@ -607,7 +575,7 @@ elif command -v yum >/dev/null 2>&1; then
   ap=1; ap_v="yum $(extract_semver "$(timeout 1 yum --version 2>&1 | head -n 1 || true)")"
 fi
 km=0; [ "$(cat /proc/sys/net/ipv4/ip_forward 2>/dev/null)" = "1" ] && km=1
-ag=0; ag_v=""; if systemctl is-active --quiet mcontrol-agent.service 2>/dev/null; then ag=1; ag_v="v4.1"; fi
+ag=0; ag_v=""; if systemctl list-units --type=service --state=active 'mcontrol-agent*.service' --no-legend 2>/dev/null | grep -q 'mcontrol-agent'; then ag=1; ag_v="v4.1"; fi
 mc_tuns=""
 for _f in /etc/systemd/system/mcontrol-tun-*.service; do
   [ -f "$_f" ] || continue
@@ -992,15 +960,45 @@ chmod +x /usr/local/bin/bh /usr/local/bin/backhaul /usr/local/bin/xray /usr/loca
 			if len(ports) == 0 {
 				ports = []int{443}
 			}
+			_, recIPMode := splitTransportIPMode(tun.Transport)
+			if recIPMode == "v6" || recIPMode == "6to6" || recIPMode == "v64" || recIPMode == "v46" || tun.Engine == "ip6gre" {
+				var wg6 sync.WaitGroup
+				var v6I, v6F string
+				wg6.Add(2)
+				go func() { defer wg6.Done(); v6I = h.probeServerGlobalIPv6(irS) }()
+				go func() { defer wg6.Done(); v6F = h.probeServerGlobalIPv6(frS) }()
+				wg6.Wait()
+				if v6I != "" {
+					irS.IPv6 = v6I
+				}
+				if v6F != "" {
+					frS.IPv6 = v6F
+				}
+			}
 			irCmd, frCmd := buildTunnelDeployScripts(tun, irS, frS, ports, h.panelInstanceID())
-			var wg sync.WaitGroup
 			var r1, r2 sshclient.Result
-			wg.Add(2)
-			go func() { defer wg.Done(); r1 = h.runOnServer(irS, irCmd, 50*time.Second) }()
-			go func() { defer wg.Done(); r2 = h.runOnServer(frS, frCmd, 50*time.Second) }()
-			wg.Wait()
+			engLow := strings.ToLower(strings.TrimSpace(tun.Engine))
+			if engLow == "gost" || engLow == "paqet" || (engLow == "mpulse" && mpulseIsDirect(tun)) || (engLow == "wattun" && !wattunIsReverse(tun)) {
+				r2 = h.runOnServer(frS, frCmd, 50*time.Second)
+				if r2.Err == nil {
+					r1 = h.runOnServer(irS, irCmd, 50*time.Second)
+				}
+			} else if engLow == "mpulse" || engLow == "rathole" || engLow == "backhaul" || (engLow == "wattun" && wattunIsReverse(tun)) {
+				r1 = h.runOnServer(irS, irCmd, 50*time.Second)
+				if r1.Err == nil {
+					r2 = h.runOnServer(frS, frCmd, 50*time.Second)
+				}
+			} else {
+				var wg sync.WaitGroup
+				wg.Add(2)
+				go func() { defer wg.Done(); r1 = h.runOnServer(irS, irCmd, 50*time.Second) }()
+				go func() { defer wg.Done(); r2 = h.runOnServer(frS, frCmd, 50*time.Second) }()
+				wg.Wait()
+			}
 			if r1.Err == nil && r2.Err == nil {
 				_ = h.store.UpdateTunnelStatus(tun.ID, "active", "")
+				h.clearTunnelRuntimeState(tun.ID, false)
+				h.resetSmartFailoverStreak(tun.ID, irS.ID, frS.ID, tun.Name)
 				tunnelsRestored++
 				logs = append(logs, fmt.Sprintf("Restored & started tunnel %s (%s ⇄ %s)", tun.Name, irS.Name, frS.Name))
 			} else {
@@ -1588,18 +1586,20 @@ echo " All bundles & engines removed cleanly."`
 
 	case "uninstall_tunnels":
 		cmd = `echo "=== Stopping & removing all tunnels, virtual interfaces & firewall rules ==="
-for svc in /etc/systemd/system/mcontrol-tun-*.service /etc/systemd/system/backhaul*.service /etc/systemd/system/rathole*.service /etc/systemd/system/paqet*.service /etc/systemd/system/realm*.service /etc/systemd/system/gost*.service /etc/systemd/system/mpulse*.service; do
+for svc in /etc/systemd/system/mcontrol-tun-*.service /etc/systemd/system/backhaul*.service /etc/systemd/system/rathole*.service /etc/systemd/system/paqet*.service /etc/systemd/system/realm*.service /etc/systemd/system/gost*.service /etc/systemd/system/mpulse*.service /etc/systemd/system/wattun*.service; do
   [ -e "$svc" ] || continue
   bn=$(basename "$svc")
   systemctl disable --now "$bn" >/dev/null 2>&1 || true
   rm -f "$svc" 2>/dev/null || true
 done
 rm -rf /etc/mcontrol/tunnels /tmp/mc-bench-* /run/mc_bench_sink.pid 2>/dev/null || true
-for ifc in $(ip -o link show 2>/dev/null | awk -F': ' '{sub(/@.*/,"",$2); if($2 ~ /^(mctun[0-9]+|mcvip[0-9]+|sit_mctun[0-9]+|mcb[a-z0-9]+|sit_mcb[a-z0-9]+|wg_mc[0-9]+|mpl3_[0-9a-f]+|mpmsh_[0-9a-f]+)$/) print $2}'); do
+for ifc in $(ip -o link show 2>/dev/null | awk -F': ' '{sub(/@.*/,"",$2); if($2 ~ /^(mctun[0-9]+|mcvip[0-9]+|sit_mctun[0-9]+|mcb[a-z0-9]+|sit_mcb[a-z0-9]+|wg_mc[0-9]+|mpl3_[0-9a-f]+|mpmsh_[0-9a-f]+|mpip_[0-9a-f]+)$/) print $2}'); do
   ip link del "$ifc" >/dev/null 2>&1 || true
   ip tunnel del "$ifc" >/dev/null 2>&1 || true
   ip -6 tunnel del "$ifc" >/dev/null 2>&1 || true
 done
+ip xfrm policy flush 2>/dev/null || true
+ip xfrm state flush 2>/dev/null || true
 for tbl in nat raw mangle filter; do
   for ipt in iptables ip6tables; do
     command -v "$ipt" >/dev/null 2>&1 || continue
@@ -1634,18 +1634,20 @@ echo " All tunnels, virtual interfaces & rules removed cleanly."`
 		sb.WriteString(`echo "=== Starting Server Clean Reset (Server Remains in MControl Panel) ==="` + "\n")
 		if req.RemoveTunnels {
 			sb.WriteString(`echo ">>> [1] Stopping & wiping all MControl / legacy tunnels & firewall rules..."
-for svc in /etc/systemd/system/mcontrol-tun-*.service /etc/systemd/system/backhaul*.service /etc/systemd/system/rathole*.service /etc/systemd/system/paqet*.service /etc/systemd/system/realm*.service /etc/systemd/system/gost*.service /etc/systemd/system/mpulse*.service; do
+for svc in /etc/systemd/system/mcontrol-tun-*.service /etc/systemd/system/backhaul*.service /etc/systemd/system/rathole*.service /etc/systemd/system/paqet*.service /etc/systemd/system/realm*.service /etc/systemd/system/gost*.service /etc/systemd/system/mpulse*.service /etc/systemd/system/wattun*.service; do
   [ -e "$svc" ] || continue
   bn=$(basename "$svc")
   systemctl disable --now "$bn" >/dev/null 2>&1 || true
   rm -f "$svc" 2>/dev/null || true
 done
 rm -rf /etc/mcontrol/tunnels /tmp/mc-bench-* /run/mc_bench_sink.pid /run/mc_bench_fw.list 2>/dev/null || true
-for ifc in $(ip -o link show 2>/dev/null | awk -F': ' '{sub(/@.*/,"",$2); if($2 ~ /^(mctun[0-9]+|mcvip[0-9]+|sit_mctun[0-9]+|mcb[a-z0-9]+|sit_mcb[a-z0-9]+|wg_mc[0-9]+|mpl3_[0-9a-f]+|mpmsh_[0-9a-f]+)$/) print $2}'); do
+for ifc in $(ip -o link show 2>/dev/null | awk -F': ' '{sub(/@.*/,"",$2); if($2 ~ /^(mctun[0-9]+|mcvip[0-9]+|sit_mctun[0-9]+|mcb[a-z0-9]+|sit_mcb[a-z0-9]+|wg_mc[0-9]+|mpl3_[0-9a-f]+|mpmsh_[0-9a-f]+|mpip_[0-9a-f]+)$/) print $2}'); do
   ip link del "$ifc" >/dev/null 2>&1 || true
   ip tunnel del "$ifc" >/dev/null 2>&1 || true
   ip -6 tunnel del "$ifc" >/dev/null 2>&1 || true
 done
+ip xfrm policy flush 2>/dev/null || true
+ip xfrm state flush 2>/dev/null || true
 for tbl in nat raw mangle filter; do
   for ipt in iptables ip6tables; do
     command -v "$ipt" >/dev/null 2>&1 || continue
@@ -1718,7 +1720,12 @@ echo " Bundles & engines removed."
 		sb.WriteString("ip route flush cache 2>/dev/null || true\nsystemctl daemon-reload >/dev/null 2>&1 || true\n")
 		if req.RemoveAgent {
 			sb.WriteString(`echo ">>> [4] Scheduling MControl Peer Agent removal (background)..."
-nohup bash -c 'sleep 1; for svc in /etc/systemd/system/mcontrol-agent*.service; do [ -e "$svc" ] || continue; systemctl disable --now "$(basename "$svc")" >/dev/null 2>&1 || true; rm -f "$svc"; done; rm -rf /etc/mcontrol-agent /usr/local/bin/mcontrol-agent /usr/local/bin/mcontrol-agent.py; systemctl daemon-reload >/dev/null 2>&1 || true' >/dev/null 2>&1 &
+AG_RM='sleep 1; for svc in /etc/systemd/system/mcontrol-agent*.service; do [ -e "$svc" ] || continue; systemctl disable --now "$(basename "$svc")" >/dev/null 2>&1 || true; rm -f "$svc"; done; rm -rf /etc/mcontrol-agent /usr/local/bin/mcontrol-agent /usr/local/bin/mcontrol-agent.py; systemctl daemon-reload >/dev/null 2>&1 || true'
+if command -v systemd-run >/dev/null 2>&1; then
+  systemd-run --no-block --unit="mc-agent-rm-$$" /bin/bash -c "$AG_RM" >/dev/null 2>&1 || (nohup bash -c "$AG_RM" >/dev/null 2>&1 &)
+else
+  nohup bash -c "$AG_RM" >/dev/null 2>&1 &
+fi
 echo " Peer Agent uninstall queued (server switched to SSH mode)."
 `)
 		}
@@ -2166,10 +2173,7 @@ func binVersionsDiffer(cur, lat string) bool {
 	if c == "" || l == "" {
 		return false
 	}
-	if c == l || strings.HasPrefix(c, l) || strings.HasPrefix(l, c) {
-		return false
-	}
-	return true
+	return version.Compare(c, l) < 0
 }
 
 func (h *Handler) fetchManifestVersionsCached(force bool) map[string]string {
@@ -2339,15 +2343,15 @@ func countUnadoptedTuns(srvID int64, myPanelID string, detEntries []string, dbTu
 	if len(detEntries) == 0 {
 		return 0
 	}
-	knownAnyID := map[string]bool{}
+	knownSrvID := map[string]bool{}
 	knownSrvPorts := map[string]bool{}
 	var knownSrvFwdCSV []string
 	for _, dt := range dbTuns {
 		if dt.Status == "deleted" {
 			continue
 		}
-		knownAnyID[strconv.FormatInt(dt.ID, 10)] = true
 		if dt.IranServerID == srvID || dt.ForeignServerID == srvID {
+			knownSrvID[strconv.FormatInt(dt.ID, 10)] = true
 			if dt.TunnelPort > 0 {
 				knownSrvPorts[strconv.Itoa(dt.TunnelPort)] = true
 			}
@@ -2386,8 +2390,8 @@ func countUnadoptedTuns(srvID int64, myPanelID string, detEntries []string, dbTu
 		if myPanelID != "" && pid == myPanelID {
 			continue
 		}
-		// 2) ID matches a non-deleted tunnel in THIS panel's DB -> already ours
-		if knownAnyID[idStr] {
+		// 2) ID matches a non-deleted tunnel on this server in THIS panel's DB -> already ours
+		if knownSrvID[idStr] {
 			continue
 		}
 		// 3) Control port matches a non-deleted tunnel on this server in THIS panel's DB -> already ours
@@ -2805,9 +2809,13 @@ func (h *Handler) executeServerLiveSetupJob(srv *db.Server, job *ServerLiveSetup
 		}
 		h.liveSetupMu.Unlock()
 	}
-	// checkPausedOrCanceled blocks while Paused and returns true if Canceled.
+	// checkPausedOrCanceled blocks while Paused and returns true if Canceled or panel stopped.
 	checkPausedOrCanceled := func() bool {
+		pauseStart := time.Time{}
 		for {
+			if h.isStopped() {
+				return true
+			}
 			h.liveSetupMu.Lock()
 			canceled := job.Canceled
 			paused := job.Paused
@@ -2818,7 +2826,16 @@ func (h *Handler) executeServerLiveSetupJob(srv *db.Server, job *ServerLiveSetup
 			if !paused {
 				return false
 			}
-			time.Sleep(350 * time.Millisecond)
+			if pauseStart.IsZero() {
+				pauseStart = time.Now()
+			} else if time.Since(pauseStart) > 30*time.Minute {
+				return true
+			}
+			select {
+			case <-h.stopCh:
+				return true
+			case <-time.After(350 * time.Millisecond):
+			}
 		}
 	}
 

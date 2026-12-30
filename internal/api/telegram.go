@@ -367,7 +367,7 @@ func (h *Handler) tgAPIJSON(token, method string, payload any, timeout time.Dura
 		return http.NewRequest("GET", urlStr, nil)
 	}, timeout)
 	if err != nil {
-		return nil, viaOB, err
+		return nil, viaOB, fmt.Errorf("%s", strings.ReplaceAll(err.Error(), token, "<redacted>"))
 	}
 	var out map[string]any
 	if err := json.Unmarshal(raw, &out); err != nil {
@@ -573,7 +573,7 @@ func (h *Handler) tgSendDocument(token string, chatID int64, filename string, da
 		return req, err
 	}, 60*time.Second)
 	if err != nil {
-		return err
+		return fmt.Errorf("%s", strings.ReplaceAll(err.Error(), token, "<redacted>"))
 	}
 	var out map[string]any
 	if err := json.Unmarshal(raw, &out); err != nil {
@@ -764,7 +764,6 @@ func (h *Handler) mainMenuKBForChat(cfg telegramConfig, chatID int64) [][]map[st
 }
 
 func (h *Handler) buildMenuHeader(cfg telegramConfig) string {
-	st := sysinfo.Collect()
 	srvs, _ := h.store.ListServers()
 	tuns, _ := h.store.ListTunnels()
 	onS, actT := 0, 0
@@ -778,6 +777,25 @@ func (h *Handler) buildMenuHeader(cfg telegramConfig) string {
 			actT++
 		}
 	}
+	if h.tenantMode {
+		if cfg.isFA() {
+			return fmt.Sprintf(
+				"<b>MControl v%s</b> — <i>پنل ابری</i>\n"+
+					"────────────────────\n"+
+					"▪ <b>سرورها:</b> <b>%d/%d</b> آنلاین  |  ◆ <b>تانل‌ها:</b> <b>%d/%d</b> فعال\n\n"+
+					"بخش مورد نظر را انتخاب کنید:",
+				version.Current, onS, len(srvs), actT, len(tuns),
+			)
+		}
+		return fmt.Sprintf(
+			"<b>MControl v%s</b> — <i>Cloud Workspace</i>\n"+
+				"────────────────────\n"+
+				"▪ <b>Servers:</b> <b>%d/%d</b> online  |  ◆ <b>Tunnels:</b> <b>%d/%d</b> active\n\n"+
+				"Select a section:",
+			version.Current, onS, len(srvs), actT, len(tuns),
+		)
+	}
+	st := sysinfo.Collect()
 	obSt := tgT(cfg, "خاموش", "OFF")
 	if isOutboundActive() {
 		obSt = tgT(cfg, "فعال", "ON")
@@ -808,7 +826,6 @@ func (h *Handler) buildMenuHeader(cfg telegramConfig) string {
 
 func (h *Handler) buildStatusText() string {
 	cfg := h.loadTelegramCfg()
-	st := sysinfo.Collect()
 	srvs, _ := h.store.ListServers()
 	tuns, _ := h.store.ListTunnels()
 	mons, _ := h.store.ListMonitors()
@@ -828,6 +845,24 @@ func (h *Handler) buildStatusText() string {
 			upM++
 		}
 	}
+	if h.tenantMode {
+		return fmt.Sprintf(
+			"<b>MControl v%s — %s</b>\n"+
+				"────────────────────\n"+
+				"▪ <b>Servers:</b> <b>%d/%d</b> online\n"+
+				"◆ <b>Tunnels:</b> <b>%d/%d</b> active\n"+
+				"◈ <b>Monitors:</b> <b>%d/%d</b> up",
+			version.Current, tgT(cfg, "وضعیت زنده", "Live Status"),
+			onS, len(srvs), actT, len(tuns), upM, len(mons),
+		)
+	}
+	st := sysinfo.Collect()
+	masterIP := st.IPv4
+	if !isPublicIPv4Addr(masterIP) {
+		if pub := strings.TrimSpace(h.masterPublicIP()); isPublicIPv4Addr(pub) {
+			masterIP = pub
+		}
+	}
 	obState := "STOPPED"
 	if isOutboundActive() {
 		obState = "ACTIVE (127.0.0.1:10808)"
@@ -843,7 +878,7 @@ func (h *Handler) buildStatusText() string {
 			"◈ <b>Monitors:</b> <b>%d/%d</b> up\n"+
 			"◎ <b>Outbound:</b> <code>%s</code>",
 		version.Current, tgT(cfg, "وضعیت زنده", "Live Status"),
-		tgEsc(st.Hostname), tgEsc(st.IPv4),
+		tgEsc(st.Hostname), tgEsc(masterIP),
 		st.CPUPercent, st.RAMPercent, st.RAMUsedMB, st.RAMTotalMB,
 		st.DiskPercent, tgEsc(st.Uptime),
 		onS, len(srvs), actT, len(tuns), upM, len(mons), obState,
@@ -852,21 +887,35 @@ func (h *Handler) buildStatusText() string {
 
 func (h *Handler) handleTGUpdate(token string, upd map[string]any, admins map[int64]bool) {
 	cfg := h.loadTelegramCfg()
+	if h.lic != nil {
+		if locked, _ := h.lic.IsLocked(); locked {
+			return
+		}
+	}
 
 	if cb, ok := upd["callback_query"].(map[string]any); ok {
 		cbID, _ := cb["id"].(string)
 		data, _ := cb["data"].(string)
 		msg, _ := cb["message"].(map[string]any)
 		chat, _ := msg["chat"].(map[string]any)
+		from, _ := cb["from"].(map[string]any)
 		chatID := int64(0)
+		fromID := int64(0)
 		msgID := int64(0)
 		if f, ok := chat["id"].(float64); ok {
 			chatID = int64(f)
 		}
+		if f, ok := from["id"].(float64); ok {
+			fromID = int64(f)
+		}
 		if f, ok := msg["message_id"].(float64); ok {
 			msgID = int64(f)
 		}
-		if !admins[chatID] {
+		authID := fromID
+		if authID == 0 {
+			authID = chatID
+		}
+		if !admins[authID] {
 			h.tgAnswerCallback(token, cbID, "Unauthorized")
 			return
 		}
@@ -880,15 +929,24 @@ func (h *Handler) handleTGUpdate(token string, upd map[string]any, admins map[in
 		return
 	}
 	chat, _ := msg["chat"].(map[string]any)
+	from, _ := msg["from"].(map[string]any)
 	chatID := int64(0)
+	fromID := int64(0)
 	userMsgID := int64(0)
 	if f, ok := chat["id"].(float64); ok {
 		chatID = int64(f)
 	}
+	if f, ok := from["id"].(float64); ok {
+		fromID = int64(f)
+	}
 	if f, ok := msg["message_id"].(float64); ok {
 		userMsgID = int64(f)
 	}
-	if !admins[chatID] {
+	authID := fromID
+	if authID == 0 {
+		authID = chatID
+	}
+	if !admins[authID] {
 		return
 	}
 
@@ -897,7 +955,7 @@ func (h *Handler) handleTGUpdate(token string, upd map[string]any, admins map[in
 		fileID, _ := doc["file_id"].(string)
 		lowFn := strings.ToLower(fname)
 		if (strings.HasSuffix(lowFn, ".zip") || strings.HasSuffix(lowFn, ".mcbak")) && fileID != "" {
-			if !cfg.canBackup() {
+			if h.tenantMode || !cfg.canBackup() {
 				_ = h.tgSendMessage(token, chatID, tgT(cfg, "✕ بخش بکاپ و ریستور در تنظیمات ربات غیرفعال است.", "✕ Backup & Restore is disabled in bot settings."), h.mainMenuKB(cfg))
 				return
 			}

@@ -20351,7 +20351,7 @@ html body[data-te-v2="1"][data-mc-advanced2="true"] #chrome #util-bar {
       </span>
       <span class="nav-bub-drawer ver-slide-drawer">
         <span class="ver-side-lbl" id="nav-ver-side-lbl">Update</span>
-        <span class="mono" id="nav-ver-lbl">v1.1.5</span>
+        <span class="mono" id="nav-ver-lbl">v1.2.0</span>
         <span class="ver-upd-drawer" id="nav-ver-drawer">
           <span class="ver-upd-sep">•</span>
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5"/><path d="m5 12 7-7 7 7"/></svg>
@@ -27643,8 +27643,8 @@ async function enterSrvWizardSetup(serverId, srvObj, pendingProf) {
     const verTxt = c.ok ? (c.cur || '') + (isOld ? ` → ${c.lat}` : '') : '';
     return `<span class="sw-chip ${cls}">${esc(c.lbl)} <span class="mono">${esc(verTxt)}</span></span>`;
   });
-  chipHtml.push(`<span class="sw-chip ${st.kernel ? 'ok' : 'miss'}">Kernel GRE ${st.kernel ? '' : ''}</span>`);
-  chipHtml.push(`<span class="sw-chip ${st.agent ? 'ok' : 'miss'}">Peer Agent ${st.agent ? '' : ''}</span>`);
+  chipHtml.push(`<span class="sw-chip ${st.kernel ? 'ok' : 'miss'}">Kernel GRE ${st.kernel ? '✓' : '✕'}</span>`);
+  chipHtml.push(`<span class="sw-chip ${st.agent ? 'ok' : 'miss'}">Peer Agent ${st.agent ? '✓' : '✕'}</span>`);
   if ($('sw-detect-chips')) $('sw-detect-chips').innerHTML = chipHtml.join('');
 
   const wasPreviouslySetup = installedCnt > 0 || !!st.agent || mcTuns.length > 0;
@@ -28153,12 +28153,15 @@ function openTunDropdown(ev, id, group, btn) {
   const icMap = (typeof MC_MD_CTX_ICONS !== 'undefined') ? MC_MD_CTX_ICONS : {};
   let items = [];
 
-  const isMgre = String(tu.engine || '').toLowerCase() === 'mpulse' && String(tu.transport || '').split('@')[0].trim().toLowerCase() === 'pulse-l3';
+  const _engLow = String(tu.engine || '').toLowerCase();
+  const _trBase = String(tu.transport || '').split('@')[0].trim().toLowerCase();
+  const isPortless = (_engLow === 'mpulse' && ['pulse-l3', 'pulse-ipip', 'pulse-icmp'].includes(_trBase)) ||
+    (_engLow === 'wattun' && _trBase === 'icmp');
   if (group === 'manage') {
     items = [
       { ic: ok ? 'stop' : 'play', cls: ok ? 'is-warn' : 'is-add', lbl: ok ? (fa ? 'توقف تانل' : 'Stop Tunnel') : (fa ? 'شروع تانل' : 'Start Tunnel'), fn: () => tunnelAction(tu.id, ok ? 'stop' : 'start') },
-      { ic: 'rotate', lbl: fa ? (isMgre ? 'ریبیلد تانل' : 'ریبیلد + تغییر پورت تانل') : (isMgre ? 'Rebuild Tunnel' : 'Rebuild + Rotate Port'), fn: () => rebuildSingleTunnelMain(tu.id, !isMgre) },
-      ...(!isMgre ? [{ ic: 'rotate', lbl: fa ? 'تغییر پورت تانل' : 'Rotate Tunnel Port', fn: () => rotateTunnelPort(tu.id, tu.name) }] : []),
+      { ic: 'rotate', lbl: fa ? (isPortless ? 'ریبیلد تانل' : 'ریبیلد + تغییر پورت تانل') : (isPortless ? 'Rebuild Tunnel' : 'Rebuild + Rotate Port'), fn: () => rebuildSingleTunnelMain(tu.id, !isPortless) },
+      ...(!isPortless ? [{ ic: 'rotate', lbl: fa ? 'تغییر پورت تانل' : 'Rotate Tunnel Port', fn: () => rotateTunnelPort(tu.id, tu.name) }] : []),
       { ic: 'copy', lbl: fa ? 'تکثیر تانل (Clone)' : 'Clone Tunnel', fn: () => cloneTunnel(tu.id) },
       { sep: true },
       { ic: 'trash', cls: 'is-danger', lbl: fa ? 'حذف تانل' : 'Delete Tunnel', fn: () => deleteTunnel(tu.id) }
@@ -28604,10 +28607,10 @@ function syncKernelIPModeOptions(eng) {
 
 function mcMpCat(tr, ex) {
   const t = String(tr || '').split('@')[0].trim().toLowerCase();
-  if (ex && String(ex.preset || '').toLowerCase() === 'gaming') return 'mpulse_gaming';
   if (['hybrid', 'udp-game', 'udpsmux', 'udp', 'pulse-udp', 'mhybrid', 'mudp'].includes(t)) return 'mpulse_gaming';
   if (['pulse-ipip', 'pulse-l3', 'pulse-mesh', 'pulse-mtls', 'pulse-grpc', 'pulse-ws', 'pulse-stealth', 'pulse-dns', 'pulse-icmp', 'mipip', 'mgre', 'mxlan', 'mtls', 'mgrpc', 'mws', 'mstealth', 'mdns', 'micmp'].includes(t)) return 'mpulse_direct';
   if (['pulse-realitymux', 'pulse-xhttpsmux', 'pulse-xhttpmux', 'pulse-tlsmux', 'pulse-kcpmux', 'udpmux', 'tcp-mux', 'tls-mux'].includes(t) || t.endsWith('mux')) return 'mpulse_mux';
+  if (ex && String(ex.preset || '').toLowerCase() === 'gaming') return 'mpulse_gaming';
   return 'mpulse_rev';
 }
 
@@ -28620,7 +28623,7 @@ function onTunnelEngineChange() {
   const isKernel = (eng === 'gre' || eng === 'ip6gre' || eng === 'ipip' || eng === 'vxlan');
   if (isBH) syncBackhaulTransportOptions(eng === 'backhaul_mux');
   if (isMP && $('t-trans')) {
-    if ($('t-trans-lbl')) $('t-trans-lbl').textContent = 'Transport — MPulse v1.7.1 (Native Exclusive Engine)';
+    if ($('t-trans-lbl')) $('t-trans-lbl').textContent = 'Transport — MPulse v2.0 (Native Exclusive Engine)';
     $('t-trans').innerHTML = `
       <option value="pulse-reality" selected>REALITY (Reverse Zero-Copy + BBR)</option>
       <option value="pulse-realitymux">REALITYMUX (Multi-Lane MUX + BBR)</option>
@@ -28631,6 +28634,11 @@ function onTunnelEngineChange() {
       <option value="pulse-tls">TLS (Reverse Zero-Copy + BBR)</option>
       <option value="pulse-tlsmux">TLSMUX (Multi-Lane MUX + BBR)</option>
       <option value="pulse-mtls">MTLS (Direct TLS 1.3 · Zero-HoL · BBR)</option>
+      <option value="pulse-grpc">MGRPC (Direct HTTP/2 + uTLS)</option>
+      <option value="pulse-ws">MWS (Direct WebSocket + uTLS)</option>
+      <option value="pulse-stealth">MStealth (Direct X25519 Zero-TLS)</option>
+      <option value="pulse-dns">MDNS (Direct RFC 1035 DNS Rescue)</option>
+      <option value="pulse-icmp">MICMP (Direct ICMP Echo Rescue)</option>
       <option value="pulse-kcp">KCP (Reverse UDP FEC + BBR)</option>
       <option value="pulse-kcpmux">KCPMUX (8-Lane KCP FEC + BBR)</option>
       <option value="pulse-udp">UDP-Rev (Reverse Gaming UDP + BBR)</option>
@@ -28643,6 +28651,7 @@ function onTunnelEngineChange() {
       <option value="tcp-direct">TCP-Direct (Pre-Warmed 1:1 Pool)</option>
       <option value="tcp-mux">TCP-MUX (Multi-Lane Parallel TCP)</option>
       <option value="tls-mux">TLS-MUX (TLS 1.3 Stealth + Anti-Probe)</option>
+      <option value="pulse-ipip">MIPIP (Kernel IPIP · 8 vIPs · IPsec ESP)</option>
       <option value="pulse-l3">Pulse-L3 (Kernel GRE · 8 vIPs · IPsec ESP)</option>
       <option value="pulse-mesh">Pulse-Mesh (Kernel VXLAN · 8 vIPs · IPsec ESP)</option>`;
   } else if (isGost && $('t-trans')) {
@@ -34293,7 +34302,7 @@ function renderDCProviderCards() {
       </div>
       <div style="font-size:.74rem; color:var(--muted); display:flex; justify-content:space-between;">
         <span>${ready ? (cnt + ' servers') : 'Click to add API key'}</span>
-        <span class="mono">${ready ? '' : ''}</span>
+        <span class="mono">${ready ? '✓' : '⚙'}</span>
       </div>
     </div>`;
   }).join('');
@@ -35778,6 +35787,7 @@ function openEditTunnelModal(id) {
   if ($('te-fp')) $('te-fp').value = (_origEx && _origEx.utls_fingerprint) || 'chrome';
   if ($('te-tlsfrag')) $('te-tlsfrag').checked = !!(_origEx && _origEx.tls_fragment === true);
   if ($('te-pp2')) $('te-pp2').checked = !!(_origEx && _origEx.proxy_protocol === true);
+  if ($('te-pacing')) $('te-pacing').value = String((_origEx && _origEx.rate_limit_mbps) || 0);
   if ($('btn-te-test-lbl')) $('btn-te-test-lbl').textContent = (typeof lang !== 'undefined' && lang === 'fa') ? 'تست پروتکل' : 'Test';
   if ($('te-engine')) $('te-engine').value = uiEng;
   onEditTunnelEngineChange(baseTr, ipMode);
@@ -36068,9 +36078,17 @@ async function saveEditedTunnel(forceSkipPretest) {
         preset: _nextPreset,
         sni: _px.sni || '',
         mtu: _px.mtu || 0,
+        xhttp_path: _px.xhttp_path || '',
+        ws_path: _px.ws_path || '',
+        ws_plain_http: !!_px.ws_plain_http,
+        grpc_service_name: _px.grpc_service_name || '',
+        dns_domain: _px.dns_domain || '',
+        fallback_addr: _px.fallback_addr || '',
+        kernel_encrypt: _px.kernel_encrypt,
         utls_fingerprint: ($('te-fp') && $('te-fp').value) || _px.utls_fingerprint || 'chrome',
         tls_fragment: $('te-tlsfrag') ? $('te-tlsfrag').checked : (_px.tls_fragment ?? undefined),
-        proxy_protocol: $('te-pp2') ? $('te-pp2').checked : !!_px.proxy_protocol
+        proxy_protocol: $('te-pp2') ? $('te-pp2').checked : !!_px.proxy_protocol,
+        rate_limit_mbps: $('te-pacing') ? (parseInt($('te-pacing').value || '0', 10) || 0) : (_px.rate_limit_mbps || 0)
       };
       const cr = await api('api/tunnels', 'POST', newPayload);
       if (!cr || !cr.ok) {
@@ -36153,6 +36171,7 @@ async function saveEditedTunnel(forceSkipPretest) {
       if ($('te-fp')) teBody.utls_fingerprint = $('te-fp').value || 'chrome';
       if ($('te-tlsfrag')) teBody.tls_fragment = !!$('te-tlsfrag').checked;
       if ($('te-pp2')) teBody.proxy_protocol = !!$('te-pp2').checked;
+      if ($('te-pacing')) teBody.rate_limit_mbps = parseInt($('te-pacing').value || '0', 10) || 0;
     }
     if (selUiEng === 'mpulse_gaming') {
       teBody.preset = 'gaming';
@@ -40626,6 +40645,7 @@ window.addEventListener('message', (ev) => {
       <div class="field" style="margin-bottom:4px; display:flex; flex-direction:column; justify-content:flex-end; gap:6px;">
         <label class="check" style="margin:0; font-size:.74rem;"><input type="checkbox" id="te-tlsfrag"><span>Multi-Chunk SNI Fragment</span></label>
         <label class="check" style="margin:0; font-size:.74rem;"><input type="checkbox" id="te-pp2"><span>PROXY Protocol v2 (Real Client IP)</span></label>
+        <div style="display:flex;align-items:center;gap:6px;margin-top:2px;"><label for="te-pacing" style="margin:0;font-size:.71rem;color:var(--muted);white-space:nowrap;">Pacing (Mbps):</label><input id="te-pacing" type="number" min="0" max="100000" value="0" class="mono" style="width:92px;padding:3px 7px;font-size:.74rem;" placeholder="0=Max"></div>
       </div>
     </div>
     <div class="field"><div style="display:flex; justify-content:space-between; align-items:center;"><label style="margin:0;">Forwarded Ports (comma-separated)</label><button type="button" class="btn btn-ghost btn-sm" style="padding:2px 8px; font-size:.66rem;" onclick="openPanelSyncModal('te-ports')"><span class="mc-vi is-accent" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg></span> Sync 3x-ui / Marzban</button></div><input id="te-ports" class="mono" placeholder="443,8443,2053" style="margin-top:5px;" oninput="teSchedulePortConflictCheck()"><div class="m4-pp-res" id="te-port-warn" style="display:none; margin-top:7px;"></div></div>
@@ -42516,7 +42536,7 @@ function ensureNavCompactMenu() {
       `</button>` +
       `<button type="button" class="ncm-row" id="ncm-upd-row" onclick="closeNavCompactMenu(); openUpdateModal()">` +
         `<span class="ncm-l"><span class="ncm-ico" style="color:var(--accent);"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5"/><path d="m5 12 7-7 7 7"/></svg></span><span id="ncm-upd-txt">Update</span></span>` +
-        `<span class="ncm-r"><span class="ncm-pill" id="ncm-upd-badge" style="display:none;"></span><span class="ncm-pill mono" id="ncm-ver-pill">v1.1.5</span></span>` +
+        `<span class="ncm-r"><span class="ncm-pill" id="ncm-upd-badge" style="display:none;"></span><span class="ncm-pill mono" id="ncm-ver-pill">v1.2.0</span></span>` +
       `</button>` +
       `<div class="ncm-sep"></div>` +
       `<div class="ncm-inline">` +
@@ -42672,7 +42692,7 @@ function syncNavCompactMenu() {
   }
 
   const vLbl = $('nav-ver-lbl');
-  if ($('ncm-ver-pill') && vLbl) $('ncm-ver-pill').textContent = vLbl.textContent || 'v1.1.5';
+  if ($('ncm-ver-pill') && vLbl) $('ncm-ver-pill').textContent = vLbl.textContent || 'v1.2.0';
   const updRow = $('ncm-upd-row');
   if (updRow) updRow.classList.toggle('has-upd', hasUpd);
   const uBdg = $('ncm-upd-badge');
@@ -45328,11 +45348,11 @@ async function suRunFullCloneRestore() {
             <label class="m4-chk"><input type="checkbox" class="m4-st-mc" data-eng="wattun" data-tr="wss" data-ipm="auto" data-lbl="WatTunnel WSS" onchange="syncM4SmartEst()"><span>WatTunnel WSS</span></label>
             <label class="m4-chk"><input type="checkbox" class="m4-st-mc" data-eng="wattun" data-tr="tcp-rev" data-ipm="auto" data-lbl="WatTunnel TCP-Rev" checked onchange="syncM4SmartEst()"><span>WatTunnel TCP-Rev</span></label>
             <label class="m4-chk"><input type="checkbox" class="m4-st-mc" data-eng="wattun" data-tr="udp-hop" data-ipm="auto" data-lbl="WatTunnel UDP-Hop" onchange="syncM4SmartEst()"><span>WatTunnel UDP-Hop</span></label>
-            <label class="m4-chk"><input type="checkbox" class="m4-st-mc" data-eng="mpulse" data-tr="pulse-ipip" data-ipm="auto" data-lbl="MIPIP Kernel (8-vIP)" onchange="syncM4SmartManCount()"><span>MIPIP Kernel</span></label>
+            <label class="m4-chk"><input type="checkbox" class="m4-st-mc" data-eng="mpulse" data-tr="pulse-ipip" data-ipm="auto" data-lbl="MIPIP Kernel (8-vIP)" onchange="syncM4SmartEst()"><span>MIPIP Kernel</span></label>
             <label class="m4-chk"><input type="checkbox" class="m4-st-mc" data-eng="mpulse" data-tr="pulse-mtls" data-ipm="auto" data-lbl="MTLS Direct (BBR)" checked onchange="syncM4SmartEst()"><span>MTLS Direct</span></label>
-            <label class="m4-chk"><input type="checkbox" class="m4-st-mc" data-eng="mpulse" data-tr="pulse-grpc" data-ipm="auto" data-lbl="MGRPC (uTLS HTTP/2)" checked onchange="syncM4SmartManCount()"><span>MGRPC uTLS</span></label>
-            <label class="m4-chk"><input type="checkbox" class="m4-st-mc" data-eng="mpulse" data-tr="pulse-ws" data-ipm="auto" data-lbl="MWS (uTLS WS)" onchange="syncM4SmartManCount()"><span>MWS uTLS</span></label>
-            <label class="m4-chk"><input type="checkbox" class="m4-st-mc" data-eng="mpulse" data-tr="pulse-stealth" data-ipm="auto" data-lbl="MStealth (X25519)" onchange="syncM4SmartManCount()"><span>MStealth</span></label>
+            <label class="m4-chk"><input type="checkbox" class="m4-st-mc" data-eng="mpulse" data-tr="pulse-grpc" data-ipm="auto" data-lbl="MGRPC (uTLS HTTP/2)" checked onchange="syncM4SmartEst()"><span>MGRPC uTLS</span></label>
+            <label class="m4-chk"><input type="checkbox" class="m4-st-mc" data-eng="mpulse" data-tr="pulse-ws" data-ipm="auto" data-lbl="MWS (uTLS WS)" onchange="syncM4SmartEst()"><span>MWS uTLS</span></label>
+            <label class="m4-chk"><input type="checkbox" class="m4-st-mc" data-eng="mpulse" data-tr="pulse-stealth" data-ipm="auto" data-lbl="MStealth (X25519)" onchange="syncM4SmartEst()"><span>MStealth</span></label>
             <label class="m4-chk"><input type="checkbox" class="m4-st-mc" data-eng="mpulse" data-tr="pulse-reality" data-ipm="auto" data-lbl="MReality (BBR)" checked onchange="syncM4SmartEst()"><span>MReality</span></label>
             <label class="m4-chk"><input type="checkbox" class="m4-st-mc" data-eng="mpulse" data-tr="pulse-realitymux" data-ipm="auto" data-lbl="MPulse REALITYMUX (BBR)" checked onchange="syncM4SmartEst()"><span>MPulse REALITYMUX</span></label>
             <label class="m4-chk"><input type="checkbox" class="m4-st-mc" data-eng="mpulse" data-tr="pulse-xhttps" data-ipm="auto" data-lbl="MPulse XHTTPS (BBR)" checked onchange="syncM4SmartEst()"><span>MPulse XHTTPS</span></label>
@@ -46426,6 +46446,10 @@ async function openM4NewTunModal() {
   $('m4-nt-token').value = '';
   $('m4-nt-sni').value = '';
   $('m4-nt-mtu').value = '0';
+  if ($('m4-nt-fp')) $('m4-nt-fp').value = 'chrome';
+  if ($('m4-nt-tlsfrag')) $('m4-nt-tlsfrag').checked = false;
+  if ($('m4-nt-pp2')) $('m4-nt-pp2').checked = false;
+  if ($('m4-nt-pacing')) $('m4-nt-pacing').value = '0';
   if ($('m4-nt-preset')) $('m4-nt-preset').value = 'max_capacity';
   if ($('m4-vip-lbmode')) $('m4-vip-lbmode').value = 'none';
   if (typeof clearVipPool === 'function') clearVipPool('m4', true);
@@ -46552,24 +46576,29 @@ async function mcRunRoutePingAndTest(ctx, irId, frId, btn, box) {
 }
 
 async function openSystemDoctorModal() {
+  const fa = (typeof lang !== 'undefined' && lang === 'fa');
   let modal = $('sys-doctor-modal');
   if (!modal) {
     modal = document.createElement('div');
     modal.id = 'sys-doctor-modal';
     modal.className = 'modal-bg';
     modal.style.zIndex = '1160';
+    modal.addEventListener('click', e => { if (e.target === modal) closeModal('sys-doctor-modal'); });
     modal.innerHTML = `<div class="card modal-box" style="max-width:600px;">
       <div class="toolbar" style="margin-bottom:10px;">
-        <h3 style="color:var(--accent);margin:0;">System Doctor</h3>
+        <h3 id="sys-doc-title" style="color:var(--accent);margin:0;">System Doctor</h3>
         <div class="flexw" style="gap:6px;">
-          <button type="button" class="btn btn-sky btn-sm" onclick="refreshSystemDoctor()">Refresh</button>
-          <button type="button" class="btn btn-ghost btn-sm" onclick="closeModal('sys-doctor-modal')">Close</button>
+          <button type="button" id="sys-doc-ref-btn" class="btn btn-sky btn-sm" onclick="refreshSystemDoctor()">Refresh</button>
+          <button type="button" id="sys-doc-cls-btn" class="btn btn-ghost btn-sm" onclick="closeModal('sys-doctor-modal')">Close</button>
         </div>
       </div>
       <div id="sys-doc-list" style="display:flex;flex-direction:column;gap:8px;"></div>
     </div>`;
     document.body.appendChild(modal);
   }
+  if ($('sys-doc-title')) $('sys-doc-title').textContent = fa ? 'دکتر سیستم (بررسی سلامت)' : 'System Doctor';
+  if ($('sys-doc-ref-btn')) $('sys-doc-ref-btn').textContent = fa ? 'بررسی مجدد' : 'Refresh';
+  if ($('sys-doc-cls-btn')) $('sys-doc-cls-btn').textContent = fa ? 'بستن' : 'Close';
   modal.classList.add('active');
   await refreshSystemDoctor();
 }
@@ -50040,7 +50069,7 @@ function mcRenderActivityCenter() {
       const isP = !!t.paused;
       const ctrlHtml = sid > 0
         ? `<span style="display:inline-flex;gap:4px;flex-shrink:0;margin-inline-start:6px;">
-            <button type="button" class="btn btn-warn btn-sm" style="padding:1px 6px;font-size:.65rem;line-height:1.25;" title="${isP ? (fa ? 'ادامه' : 'Resume') : (fa ? 'توقف موقت' : 'Pause')}" onclick="event.stopPropagation(); mcControlServerLiveJob(${sid}, '${isP ? 'resume' : 'pause'}')">${isP ? '' : ''}</button>
+            <button type="button" class="btn btn-warn btn-sm" style="padding:1px 6px;font-size:.65rem;line-height:1.25;" title="${isP ? (fa ? 'ادامه' : 'Resume') : (fa ? 'توقف موقت' : 'Pause')}" onclick="event.stopPropagation(); mcControlServerLiveJob(${sid}, '${isP ? 'resume' : 'pause'}')">${isP ? (fa ? 'ادامه' : 'Resume') : (fa ? 'توقف' : 'Pause')}</button>
             <button type="button" class="btn btn-danger btn-sm" style="padding:1px 6px;font-size:.65rem;line-height:1.25;" title="${fa ? 'لغو عملیات' : 'Cancel'}" onclick="event.stopPropagation(); mcControlServerLiveJob(${sid}, 'cancel')"><span class="mc-vi is-err" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></span></button>
           </span>`
         : `<button type="button" class="btn btn-danger btn-sm" style="padding:1px 6px;font-size:.65rem;line-height:1.25;flex-shrink:0;margin-inline-start:6px;" title="${fa ? 'لغو' : 'Cancel'}" onclick="event.stopPropagation(); mcTaskUpsert('${esc(t.id)}',{state:'error',sub:'${fa ? 'توسط کاربر لغو شد' : 'Canceled by user'}'})"><span class="mc-vi is-err" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></span></button>`;
@@ -51230,7 +51259,13 @@ function renderTunnelHealerModalBody() {
   }
   const rBox = $('th-rot-tuns-list');
   if (rBox) {
-    const rotTuns = activeTuns.filter(t => ['mpulse', 'wattun', 'backhaul', 'rathole', 'gost', 'paqet', 'vxlan'].includes(String(t.engine || '').toLowerCase()));
+    const rotTuns = activeTuns.filter(t => {
+      const e = String(t.engine || '').toLowerCase();
+      const tr = String(t.transport || '').split('@')[0].trim().toLowerCase();
+      if (e === 'mpulse') return !['pulse-l3', 'pulse-ipip', 'pulse-icmp'].includes(tr);
+      if (e === 'wattun') return tr !== 'icmp';
+      return ['backhaul', 'rathole', 'gost', 'paqet', 'vxlan'].includes(e);
+    });
     rBox.innerHTML = rotTuns.length
       ? rotTuns.map(t => `<label class="setup-un-core-chip" style="padding:4px 9px; font-size:.73rem;"><input type="checkbox" class="th-rot-chk" value="${t.id}" ${rotDisSet.has(+t.id) ? '' : 'checked'}><span>${esc(t.name)} <span class="mono" style="opacity:.65;">(:${esc(String(t.tunnel_port || '-'))})</span></span></label>`).join('')
       : `<div class="hint" style="margin:2px; font-size:.74rem;">${fa ? 'تانل دارای پورت کنترل یافت نشد.' : 'No port-rotatable active tunnels.'}</div>`;
@@ -51246,7 +51281,7 @@ function renderTunnelHealerModalBody() {
         const stClr = ev.ok ? 'var(--green, #10b981)' : 'var(--red, #ef4444)';
         return `<div style="display:flex; justify-content:space-between; gap:8px; padding:5px 8px; border-radius:8px; background:color-mix(in srgb, var(--text) 4%, transparent); font-size:.72rem;">
           <div style="min-width:0;">
-            <strong style="color:${stClr};">${ev.ok ? '' : ''} ${esc(ev.tunnel_name || ('#' + ev.tunnel_id))}</strong>
+            <strong style="color:${stClr};">${ev.ok ? '✓' : '✕'} ${esc(ev.tunnel_name || ('#' + ev.tunnel_id))}</strong>
             <span class="mono" style="opacity:.7;">(${esc(String(ev.engine || '').toUpperCase())})</span>
             <div style="color:var(--muted); font-size:.67rem; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;" title="${esc(ev.detail || '')}">${esc(ev.reason || '')}${ev.detail ? ' — ' + esc(ev.detail) : ''}</div>
           </div>
@@ -52841,7 +52876,8 @@ function openTunnelInfoModal(id) {
   const irSrv = (typeof SERVERS !== 'undefined' ? SERVERS : []).find(x => +x.id === +tu.iran_server_id);
   const frSrv = (typeof SERVERS !== 'undefined' ? SERVERS : []).find(x => +x.id === +tu.foreign_server_id);
   const isKernel = ['gre','ip6gre','ipip','vxlan'].includes(eng);
-  const canRot = ['mpulse','wattun','backhaul','rathole','gost','paqet','vxlan'].includes(eng) || (['gre','ipip'].includes(eng) && ex.kernel_encap === 'fou');
+  const trBaseInfo = String(tu.transport || '').split('@')[0].trim().toLowerCase();
+  const canRot = (eng === 'mpulse' ? !['pulse-l3', 'pulse-ipip', 'pulse-icmp'].includes(trBaseInfo) : eng === 'wattun' ? trBaseInfo !== 'icmp' : ['backhaul','rathole','gost','paqet','vxlan'].includes(eng)) || (['gre','ipip'].includes(eng) && ex.kernel_encap === 'fou');
   const created = mcFmtTunCreatedAt(tu.created_at);
   const unitName = `mcontrol-tun-${tu.id}.service`;
   const portItems = String(tu.ports || '').split(',').map(s => s.trim()).filter(Boolean);

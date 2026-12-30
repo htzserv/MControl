@@ -517,15 +517,16 @@ func (h *Handler) auth(next http.HandlerFunc) http.HandlerFunc {
 			fail(w, http.StatusForbidden, "admin privileges required to access sensitive data")
 			return
 		}
-		if strings.HasPrefix(user, "viewer:") && r.Method != http.MethodGet && r.URL.Path != "/api/logout" {
+		if strings.HasPrefix(user, "viewer:") && r.Method != http.MethodGet && r.URL.Path != "/api/logout" && r.URL.Path != "/api/live/ticket" {
 			fail(w, http.StatusForbidden, "read-only viewer account cannot modify resources")
 			return
 		}
-		if strings.HasPrefix(user, "operator:") && r.Method != http.MethodGet && r.URL.Path != "/api/logout" {
+		if strings.HasPrefix(user, "operator:") && r.Method != http.MethodGet && r.URL.Path != "/api/logout" && r.URL.Path != "/api/live/ticket" {
 			p := r.URL.Path
 			opAllowed := strings.HasSuffix(p, "/probe") || strings.HasSuffix(p, "/ping") ||
 				(strings.HasPrefix(p, "/api/tunnels/") && strings.HasSuffix(p, "/action")) || strings.HasSuffix(p, "/rotate-port") ||
-				strings.HasSuffix(p, "/speedtest") || strings.HasSuffix(p, "/check") ||
+				((strings.HasPrefix(p, "/api/servers/") || strings.HasPrefix(p, "/api/tunnels/")) && strings.HasSuffix(p, "/speedtest")) ||
+				strings.HasSuffix(p, "/check") ||
 				strings.HasSuffix(p, "/edge-scan")
 			if !opAllowed {
 				fail(w, http.StatusForbidden, "operator account can only probe, ping, restart or rotate tunnels")
@@ -596,7 +597,7 @@ func (h *Handler) enrichServersOutbound(list []db.Server) {
 }
 
 func (h *Handler) serverSocksProxy(srv *db.Server) string {
-	if srv == nil {
+	if srv == nil || h.tenantMode {
 		return ""
 	}
 	cfg := h.loadOutboundCfg()
@@ -609,7 +610,28 @@ func (h *Handler) serverSocksProxy(srv *db.Server) string {
 func (h *Handler) targetOfSrv(srv *db.Server) sshclient.Target {
 	t := targetOf(srv)
 	t.SocksProxy = h.serverSocksProxy(srv)
+	t.PublicOnly = h.tenantMode
 	return t
+}
+
+func resolveServerPublicIPv4(probed, host, existing string) string {
+	v := pickServerPublicIPv4(probed, host, existing)
+	if isPublicIPv4Addr(v) {
+		return v
+	}
+	h := strings.Trim(strings.TrimSpace(host), "[]")
+	if h != "" && net.ParseIP(h) == nil {
+		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+		defer cancel()
+		if ips, err := net.DefaultResolver.LookupIPAddr(ctx, h); err == nil {
+			for _, a := range ips {
+				if ip4 := a.IP.To4(); ip4 != nil && isPublicIPv4Addr(ip4.String()) {
+					return ip4.String()
+				}
+			}
+		}
+	}
+	return v
 }
 
 func targetOf(srv *db.Server) sshclient.Target {
@@ -1006,7 +1028,7 @@ func (h *Handler) applyProbeOpts(srv *db.Server, p sshclient.ProbeResult, immedi
 		p.NetRx = "0 B/s"
 		p.NetTx = "0 B/s"
 	}
-	ipv4 := p.IPv4
+	ipv4 := resolveServerPublicIPv4(p.IPv4, srv.Host, srv.IPv4)
 	if ipv4 == "" {
 		ipv4 = srv.IPv4
 	}
@@ -1055,7 +1077,7 @@ func (h *Handler) applyHeartbeat(srv *db.Server, p sshclient.ProbeResult) {
 	h.srvOKStreak[srv.ID]++
 	h.probeStateMu.Unlock()
 
-	ipv4 := p.IPv4
+	ipv4 := resolveServerPublicIPv4(p.IPv4, srv.Host, srv.IPv4)
 	if ipv4 == "" {
 		ipv4 = srv.IPv4
 	}
@@ -1870,8 +1892,13 @@ func (h *Handler) handleListServers(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusInternalServerError, err.Error())
 		return
 	}
+	for i := range list {
+		if pub := pickServerPublicIPv4(list[i].IPv4, list[i].Host, ""); pub != "" {
+			list[i].IPv4 = pub
+		}
+	}
 	h.enrichServersOutbound(list)
-	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "servers": list, "outbound_active": isOutboundActive()})
+	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "servers": list, "outbound_active": !h.tenantMode && isOutboundActive()})
 }
 
 func (h *Handler) handleAddServer(w http.ResponseWriter, r *http.Request) {
@@ -1896,6 +1923,13 @@ func (h *Handler) handleAddServer(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusBadRequest, msg)
 		return
 	}
+	if h.tenantMode {
+		if _, rerr := resolvePublic(req.Host, 5*time.Second); rerr != nil {
+			fail(w, http.StatusForbidden, rerr.Error())
+			return
+		}
+		req.UseOutbound = false
+	}
 	if req.Secret == "" {
 		fail(w, http.StatusBadRequest, "an SSH password or private key is required")
 		return
@@ -1908,7 +1942,7 @@ func (h *Handler) handleAddServer(w http.ResponseWriter, r *http.Request) {
 	}
 
 	obCfg := h.loadOutboundCfg()
-	obActive := isOutboundActive()
+	obActive := !h.tenantMode && isOutboundActive()
 	if req.UseOutbound && !obActive {
 		fail(w, http.StatusBadRequest, "Master Outbound (Xray) is not running on 127.0.0.1:10808 — start Outbound first or select Direct Connection")
 		return
@@ -1930,13 +1964,13 @@ func (h *Handler) handleAddServer(w http.ResponseWriter, r *http.Request) {
 	go func() { defer addWG.Done(); pingMs = sshclient.MeasurePingFromMaster(req.Host, req.Port) }()
 	go func() {
 		defer addWG.Done()
-		authR = sshclient.Run(sshclient.Target{Host: req.Host, Port: req.Port, User: req.Username, Secret: req.Secret, AuthType: req.AuthType, SocksProxy: reqProxy}, "true", 6*time.Second, 6*time.Second)
+		authR = sshclient.Run(sshclient.Target{Host: req.Host, Port: req.Port, User: req.Username, Secret: req.Secret, AuthType: req.AuthType, SocksProxy: reqProxy, PublicOnly: h.tenantMode}, "true", 6*time.Second, 6*time.Second)
 	}()
 	addWG.Wait()
 	// If role was auto-detected as foreign and global Foreign Outbound is active, retry via Outbound if Direct failed
 	if authR.Err != nil && reqProxy == "" && obActive && obCfg.UseForeign && !strings.EqualFold(g.CountryCode, "IR") {
 		reqProxy = fmt.Sprintf("127.0.0.1:%d", outboundSocksPort)
-		authR = sshclient.Run(sshclient.Target{Host: req.Host, Port: req.Port, User: req.Username, Secret: req.Secret, AuthType: req.AuthType, SocksProxy: reqProxy}, "true", 8*time.Second, 8*time.Second)
+		authR = sshclient.Run(sshclient.Target{Host: req.Host, Port: req.Port, User: req.Username, Secret: req.Secret, AuthType: req.AuthType, SocksProxy: reqProxy, PublicOnly: h.tenantMode}, "true", 8*time.Second, 8*time.Second)
 	}
 	if req.Role == "" || req.Role == "auto" {
 		if strings.EqualFold(g.CountryCode, "IR") {
@@ -2027,6 +2061,13 @@ func (h *Handler) handleUpdateServer(w http.ResponseWriter, r *http.Request) {
 	if msg := req.normalize(); msg != "" {
 		fail(w, http.StatusBadRequest, msg)
 		return
+	}
+	if h.tenantMode {
+		if _, rerr := resolvePublic(req.Host, 5*time.Second); rerr != nil {
+			fail(w, http.StatusForbidden, rerr.Error())
+			return
+		}
+		req.UseOutbound = false
 	}
 	if req.AuthType == "key" && req.Secret == "" && old.AuthType != "key" {
 		fail(w, http.StatusBadRequest, "paste the private key to switch to key authentication")
@@ -2626,7 +2667,24 @@ func (h *Handler) handleSaveSettings(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusInternalServerError, err.Error())
 		return
 	}
+	if !h.tenantMode {
+		chVal := "stable\n"
+		if st.BetaBuilds {
+			chVal = "beta\n"
+		}
+		_ = os.WriteFile(filepath.Join(h.store.DataDir(), ".channel"), []byte(chVal), 0600)
+	}
 	writeJSON(w, http.StatusOK, map[string]any{"ok": true})
+}
+
+func (h *Handler) resolveAdminUser(user string) string {
+	if user == "" || strings.HasPrefix(user, "tg:") {
+		if u := h.store.PrimaryAdminUsername(); u != "" {
+			return u
+		}
+		return "admin"
+	}
+	return user
 }
 
 func (h *Handler) handleChangePassword(w http.ResponseWriter, r *http.Request) {
@@ -2637,10 +2695,7 @@ func (h *Handler) handleChangePassword(w http.ResponseWriter, r *http.Request) {
 	if !readJSON(w, r, &req) {
 		return
 	}
-	user := r.Header.Get("X-MC-User")
-	if user == "" {
-		user = "admin"
-	}
+	user := h.resolveAdminUser(r.Header.Get("X-MC-User"))
 	ip := clientIP(r)
 	if d := h.limiter.wait(ip); d > 0 {
 		fail(w, http.StatusTooManyRequests, "too many attempts, retry later")
@@ -2774,7 +2829,13 @@ func (h *Handler) handleUpdateUpload(w http.ResponseWriter, r *http.Request) {
 // ---------------------------------------------------------------------------
 
 func (h *Handler) handleLocalStats(w http.ResponseWriter, r *http.Request) {
-	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "stats": sysinfo.Collect()})
+	st := sysinfo.Collect()
+	if !isPublicIPv4Addr(st.IPv4) {
+		if pub := strings.TrimSpace(h.masterPublicIP()); isPublicIPv4Addr(pub) {
+			st.IPv4 = pub
+		}
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "stats": st})
 }
 
 func (h *Handler) handleLocalLogs(w http.ResponseWriter, r *http.Request) {
@@ -4276,7 +4337,7 @@ func (h *Handler) handleSaveSecurity(w http.ResponseWriter, r *http.Request) {
 	if !readJSON(w, r, &req) {
 		return
 	}
-	curUser := r.Header.Get("X-MC-User")
+	curUser := h.resolveAdminUser(r.Header.Get("X-MC-User"))
 	newToken := ""
 	if strings.TrimSpace(req.Username) != "" && strings.TrimSpace(req.Username) != curUser {
 		if err := h.store.UpdateUsername(curUser, req.Username); err != nil {
@@ -5060,6 +5121,13 @@ func (h *Handler) handleTestServer(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusBadRequest, msg)
 		return
 	}
+	if h.tenantMode {
+		if _, rerr := resolvePublic(req.Host, 5*time.Second); rerr != nil {
+			fail(w, http.StatusForbidden, rerr.Error())
+			return
+		}
+		req.UseOutbound = false
+	}
 	if req.Secret == "" {
 		fail(w, http.StatusBadRequest, "SSH password or key is required to test")
 		return
@@ -5072,7 +5140,7 @@ func (h *Handler) handleTestServer(w http.ResponseWriter, r *http.Request) {
 	}
 	pingMs := sshclient.MeasurePingFromMaster(req.Host, req.Port)
 	obCfg := h.loadOutboundCfg()
-	obActive := isOutboundActive()
+	obActive := !h.tenantMode && isOutboundActive()
 	if req.UseOutbound && !obActive {
 		fail(w, http.StatusBadRequest, "Master Outbound (Xray) is not running on 127.0.0.1:10808 — start Outbound first or switch to Direct")
 		return
@@ -5081,7 +5149,7 @@ func (h *Handler) handleTestServer(w http.ResponseWriter, r *http.Request) {
 	if (req.UseOutbound || (req.Role == "foreign" && obCfg.UseForeign)) && obActive {
 		reqProxy = fmt.Sprintf("127.0.0.1:%d", outboundSocksPort)
 	}
-	p := sshclient.Probe(sshclient.Target{Host: req.Host, Port: req.Port, User: req.Username, Secret: req.Secret, AuthType: req.AuthType, SocksProxy: reqProxy})
+	p := sshclient.Probe(sshclient.Target{Host: req.Host, Port: req.Port, User: req.Username, Secret: req.Secret, AuthType: req.AuthType, SocksProxy: reqProxy, PublicOnly: h.tenantMode})
 	if !p.Online {
 		writeJSON(w, http.StatusOK, map[string]any{"ok": false, "ping_ms": pingMs, "error": p.Error})
 		return
@@ -5092,7 +5160,7 @@ func (h *Handler) handleTestServer(w http.ResponseWriter, r *http.Request) {
 		"cpu":     p.CPU,
 		"ram":     p.RAM,
 		"uptime":  p.Uptime,
-		"ipv4":    p.IPv4,
+		"ipv4":    resolveServerPublicIPv4(p.IPv4, req.Host, ""),
 	})
 }
 
@@ -5569,6 +5637,11 @@ func verifyTOTP(secretB32, code string) bool {
 }
 
 func (h *Handler) runOnServer(srv *db.Server, cmd string, timeout time.Duration) sshclient.Result {
+	if h.tenantMode {
+		if _, err := resolvePublic(srv.Host, 5*time.Second); err != nil {
+			return sshclient.Result{Err: err}
+		}
+	}
 	px := h.serverSocksProxy(srv)
 	if srv.AuthMode == "peer" && srv.PeerCode != "" {
 		res := sshclient.PeerExec(srv.Host, srv.AgentPort, srv.PeerCode, cmd, timeout, px)
@@ -5595,7 +5668,7 @@ func (h *Handler) handleLogout(w http.ResponseWriter, r *http.Request) {
 			if strings.HasPrefix(user, "viewer:") || strings.HasPrefix(user, "operator:") {
 				h.bumpViewerTokenVersion()
 			} else {
-				_ = h.store.BumpTokenVersion(user)
+				_ = h.store.BumpTokenVersion(h.resolveAdminUser(user))
 			}
 		}
 	}

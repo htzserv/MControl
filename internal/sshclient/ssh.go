@@ -21,6 +21,7 @@ import (
 	"strings"
 	"sync"
 	"sync/atomic"
+	"syscall"
 	"time"
 
 	"golang.org/x/crypto/ssh"
@@ -29,15 +30,59 @@ import (
 // ErrHostKeyChanged is returned when a server presents a different host key than the pinned one.
 var ErrHostKeyChanged = errors.New("HOST KEY CHANGED: possible man-in-the-middle, or the server was reinstalled (reset the pinned key to trust the new one)")
 
+// ErrInternalAddress is returned when a PublicOnly dial attempts to reach a private, loopback, or host-local IP.
+var ErrInternalAddress = errors.New("internal or local addresses are not allowed for this account")
+
+// RemoteExitError represents a non-zero exit status from Peer Agent /exec or detached SSH commands.
+type RemoteExitError struct {
+	Code int
+}
+
+func (e *RemoteExitError) Error() string {
+	return fmt.Sprintf("exit status %d", e.Code)
+}
+
+var sshCGNATNet = &net.IPNet{IP: net.IPv4(100, 64, 0, 0), Mask: net.CIDRMask(10, 32)}
+
+func isInternalDialIP(ip net.IP) bool {
+	if ip == nil || ip.IsLoopback() || ip.IsPrivate() || ip.IsUnspecified() || ip.IsMulticast() ||
+		ip.IsLinkLocalUnicast() || ip.IsLinkLocalMulticast() || sshCGNATNet.Contains(ip) {
+		return true
+	}
+	if addrs, err := net.InterfaceAddrs(); err == nil {
+		for _, a := range addrs {
+			if n, ok := a.(*net.IPNet); ok && n.IP.Equal(ip) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+func dialTCPDirect(addr string, timeout time.Duration, publicOnly bool) (net.Conn, error) {
+	d := &net.Dialer{Timeout: timeout}
+	if publicOnly {
+		d.Control = func(_, address string, _ syscall.RawConn) error {
+			host, _, err := net.SplitHostPort(address)
+			if err != nil || isInternalDialIP(net.ParseIP(host)) {
+				return ErrInternalAddress
+			}
+			return nil
+		}
+	}
+	return d.Dial("tcp", addr)
+}
+
 // Target describes one SSH endpoint.
 type Target struct {
-	Host     string
-	Port     int
-	User     string
-	Secret   string // password, or an unencrypted PEM private key when AuthType == "key"
-	AuthType string // "password" or "key"
+	Host       string
+	Port       int
+	User       string
+	Secret     string // password, or an unencrypted PEM private key when AuthType == "key"
+	AuthType   string // "password" or "key"
 	KnownKey   string // pinned SHA256 host-key fingerprint; "" means trust on first use
 	SocksProxy string // optional local SOCKS5 proxy e.g. 127.0.0.1:10808
+	PublicOnly bool   // if true, block loopback/private/CGNAT/local-interface targets at dial time
 }
 
 type ProbeResult struct {
@@ -262,10 +307,10 @@ func dial(t Target, timeout time.Duration) (*ssh.Client, string, error) {
 	}
 	addr := net.JoinHostPort(t.Host, strconv.Itoa(t.Port))
 	var conn net.Conn
-	if t.SocksProxy != "" {
+	if t.SocksProxy != "" && !t.PublicOnly {
 		conn, err = dialViaSOCKS5(t.SocksProxy, addr, timeout)
 	} else {
-		conn, err = net.DialTimeout("tcp", addr, timeout)
+		conn, err = dialTCPDirect(addr, timeout, t.PublicOnly)
 	}
 	if err != nil {
 		return nil, "", err
@@ -285,10 +330,21 @@ func isSSHTransportDrop(err error) bool {
 	if err == nil || IsExitError(err) {
 		return false
 	}
+	var exitMissing *ssh.ExitMissingError
+	if errors.As(err, &exitMissing) {
+		return false
+	}
 	s := strings.ToLower(err.Error())
 	return strings.Contains(s, "eof") || strings.Contains(s, "broken pipe") ||
-		strings.Contains(s, "connection reset") || strings.Contains(s, "use of closed") ||
-		strings.Contains(s, "wait: remote command exited without exit status")
+		strings.Contains(s, "connection reset") || strings.Contains(s, "use of closed")
+}
+
+func isSafeForDetachedRetry(cmd string) bool {
+	// Never transparently replay non-idempotent append/chunked transfer commands on SSH drops.
+	if strings.Contains(cmd, ">>") || strings.Contains(cmd, "base64 -d") {
+		return false
+	}
+	return true
 }
 
 func runOnceDirect(t Target, cmd string, dialTimeout, runTimeout time.Duration) Result {
@@ -298,25 +354,36 @@ func runOnceDirect(t Target, cmd string, dialTimeout, runTimeout time.Duration) 
 	}
 	defer client.Close()
 
-	sess, err := client.NewSession()
-	if err != nil {
-		return Result{HostKey: fp, Err: err}
-	}
-	defer sess.Close()
-
 	out := &limitedBuf{}
-	sess.Stdout = out
-	sess.Stderr = out
-
 	done := make(chan error, 1)
-	go func() { done <- sess.Run(cmd) }()
+	var sessMu sync.Mutex
+	var activeSess *ssh.Session
+	go func() {
+		sess, serr := client.NewSession()
+		if serr != nil {
+			done <- serr
+			return
+		}
+		sessMu.Lock()
+		activeSess = sess
+		sessMu.Unlock()
+		defer sess.Close()
+		sess.Stdout = out
+		sess.Stderr = out
+		done <- sess.Run(cmd)
+	}()
 	timer := time.NewTimer(runTimeout)
 	defer timer.Stop()
 	select {
 	case err = <-done:
 	case <-timer.C:
 		err = errors.New("command timed out")
-		_ = sess.Signal(ssh.SIGKILL)
+		sessMu.Lock()
+		s := activeSess
+		sessMu.Unlock()
+		if s != nil {
+			_ = s.Signal(ssh.SIGKILL)
+		}
 		_ = client.Close()
 		select {
 		case <-done:
@@ -332,40 +399,46 @@ func runDetachedSSH(t Target, cmd string, dialTimeout, runTimeout time.Duration)
 	jobID := fmt.Sprintf("mcjob_%d_%d_%d", time.Now().UnixNano(), os.Getpid(), detachedJobSeq.Add(1))
 	jobDir := "/tmp/" + jobID
 	b64 := base64.StdEncoding.EncodeToString([]byte(cmd))
-	startSh := fmt.Sprintf(`mkdir -p %[1]s && printf '%%s' %[2]s | base64 -d > %[1]s/run.sh && chmod 700 %[1]s/run.sh && (nohup bash %[1]s/run.sh > %[1]s/out.log 2>&1; echo $? > %[1]s/rc) </dev/null >/dev/null 2>&1 & echo MC_JOB_STARTED`, jobDir, ShQuote(b64))
+	startSh := fmt.Sprintf(`mkdir -p %[1]s && chmod 700 %[1]s && printf '%%s' %[2]s | base64 -d > %[1]s/run.sh && chmod 700 %[1]s/run.sh && ( setsid bash -c 'bash %[1]s/run.sh > %[1]s/out.log 2>&1; ec=$?; printf "%%s\n" "$ec" > %[1]s/rc.tmp && mv -f %[1]s/rc.tmp %[1]s/rc' </dev/null >/dev/null 2>&1 & echo $! > %[1]s/pid ) && echo MC_JOB_STARTED`, jobDir, ShQuote(b64))
 	startRes := runOnceDirect(t, startSh, dialTimeout, 12*time.Second)
 	if startRes.Err != nil || !strings.Contains(startRes.Output, "MC_JOB_STARTED") {
+		_ = runOnceDirect(t, "rm -rf "+jobDir, dialTimeout, 5*time.Second)
 		return startRes
 	}
+	const doneMarker = "MC_JOB_DONE:"
 	deadline := time.Now().Add(runTimeout)
 	for time.Now().Before(deadline) {
 		time.Sleep(1500 * time.Millisecond)
-		// Read status/output without deleting first so a transient SSH drop during poll never loses results.
-		pollSh := fmt.Sprintf(`if [ -f %[1]s/rc ]; then rc=$(cat %[1]s/rc 2>/dev/null); out=$(tail -c 262144 %[1]s/out.log 2>/dev/null); printf 'MC_JOB_DONE:%%s\n%%s' "$rc" "$out"; else echo MC_JOB_RUN; fi`, jobDir)
+		// Stream output directly without command substitution so NUL bytes or profile banners never break parsing.
+		pollSh := fmt.Sprintf(`if [ -f %[1]s/rc ]; then rc=$(tr -dc '0-9-' < %[1]s/rc 2>/dev/null); printf '\nMC_JOB_DONE:%%s\n' "$rc"; tail -c 245760 %[1]s/out.log 2>/dev/null || true; else echo MC_JOB_RUN; fi`, jobDir)
 		pr := runOnceDirect(t, pollSh, dialTimeout, 10*time.Second)
 		if pr.Err != nil {
 			continue
 		}
-		if strings.HasPrefix(pr.Output, "MC_JOB_DONE:") {
+		if idx := strings.Index(pr.Output, doneMarker); idx >= 0 {
 			_ = runOnceDirect(t, "rm -rf "+jobDir, dialTimeout, 5*time.Second)
-			rest := strings.TrimPrefix(pr.Output, "MC_JOB_DONE:")
+			rest := pr.Output[idx+len(doneMarker):]
 			rcLine, body, _ := strings.Cut(rest, "\n")
-			rcNum, _ := strconv.Atoi(strings.TrimSpace(rcLine))
+			rcNum, perr := strconv.Atoi(strings.TrimSpace(rcLine))
+			if perr != nil {
+				return Result{Output: strings.TrimSpace(body), HostKey: pr.HostKey, Err: errors.New("detached command returned invalid exit status")}
+			}
 			if rcNum != 0 {
-				return Result{Output: strings.TrimSpace(body), HostKey: pr.HostKey, Err: fmt.Errorf("Process exited with status %d", rcNum)}
+				return Result{Output: strings.TrimSpace(body), HostKey: pr.HostKey, Err: &RemoteExitError{Code: rcNum}}
 			}
 			return Result{Output: strings.TrimSpace(body), HostKey: pr.HostKey, Err: nil}
 		}
 	}
-	_ = runOnceDirect(t, "rm -rf "+jobDir, dialTimeout, 6*time.Second)
+	killSh := fmt.Sprintf(`if [ -f %[1]s/pid ]; then p=$(tr -dc '0-9' < %[1]s/pid 2>/dev/null); [ -n "$p" ] && kill -KILL -- -"$p" "$p" 2>/dev/null || true; fi; rm -rf %[1]s`, jobDir)
+	_ = runOnceDirect(t, killSh, dialTimeout, 6*time.Second)
 	return Result{HostKey: startRes.HostKey, Err: errors.New("detached command timed out")}
 }
 
 // Run executes cmd via fast direct SSH first, automatically falling back to short-connection
-// detached job polling if a long command is cut mid-flight by an unstable SSH link.
+// detached job polling if a long idempotent command is cut mid-flight by an unstable SSH link.
 func Run(t Target, cmd string, dialTimeout, runTimeout time.Duration) Result {
 	res := runOnceDirect(t, cmd, dialTimeout, runTimeout)
-	if res.Err != nil && runTimeout >= 20*time.Second && isSSHTransportDrop(res.Err) {
+	if res.Err != nil && runTimeout >= 20*time.Second && isSSHTransportDrop(res.Err) && isSafeForDetachedRetry(cmd) {
 		return runDetachedSSH(t, cmd, dialTimeout, runTimeout)
 	}
 	return res
@@ -383,7 +456,19 @@ ram=$(awk '/^MemTotal:/{t=$2} /^MemAvailable:/{a=$2} END{if(t>0) printf "%.0f%%"
 [ -z "$ram" ] && ram="0%"
 up=$(awk '{d=int($1/86400); h=int(($1%86400)/3600); m=int(($1%3600)/60); if(d>0) printf "%dd %dh %dm", d, h, m; else if(h>0) printf "%dh %dm", h, m; else printf "%dm", m}' /proc/uptime 2>/dev/null)
 [ -z "$up" ] && up="---"
+is_priv_v4() {
+  case "$1" in
+    10.*|127.*|169.254.*|192.168.*|0.*) return 0 ;;
+    172.1[6-9].*|172.2[0-9].*|172.3[0-1].*) return 0 ;;
+    100.6[4-9].*|100.[7-9][0-9].*|100.1[0-1][0-9].*|100.12[0-7].*) return 0 ;;
+    *) return 1 ;;
+  esac
+}
 ip4=$(ip -4 route get 1.1.1.1 2>/dev/null | awk '{for(i=1;i<=NF;i++) if($i=="src") {print $(i+1); exit}}')
+if [ -z "$ip4" ] || is_priv_v4 "$ip4"; then
+  pub4=$(ip -4 -o addr show scope global 2>/dev/null | awk '{split($4,a,"/"); print a[1]}' | while read -r _c; do is_priv_v4 "$_c" || { echo "$_c"; break; }; done)
+  [ -n "$pub4" ] && ip4="$pub4"
+fi
 [ -z "$ip4" ] && ip4="N/A"
 ip6=$(ip -6 route get 2606:4700:4700::1111 2>/dev/null | awk '{for(i=1;i<=NF;i++) if($i=="src") {print $(i+1); exit}}')
 [ -z "$ip6" ] && ip6="N/A"
@@ -437,6 +522,10 @@ ver_of() {
       [ -z "$rv" ] && rv=$(printf '%s\n' "$raw" | grep -ivE 'timestamp|commit|rustc|cargo|target|profile|features|date' | grep -E 'v?[0-9]+\.[0-9]+(\.[0-9]+)?' | head -n 1 || true)
       extract_semver "$rv"
       ;;
+    wattun)
+      raw=$(timeout 2 "$p" -version 2>&1 || timeout 2 "$p" --version 2>&1 || true)
+      extract_semver "$raw"
+      ;;
     *)
       for flag in --version -v -V version; do
         raw=$(timeout 2 "$p" "$flag" 2>&1 || true)
@@ -446,11 +535,11 @@ ver_of() {
       ;;
   esac
 }
-for t in mpulse bh backhaul rathole paqet xray iperf3; do
+for t in mpulse wattun bh backhaul rathole paqet xray iperf3; do
   tp=$(find_bin "$t" || true)
   if [ -n "$tp" ]; then
-    [ "$t" = "backhaul" ] && (command -v bh >/dev/null 2>&1 || [ -x "/usr/local/bin/bh" ]) && continue
-    v_str=$(ver_of "$t")
+    [ "$t" = "backhaul" ] && find_bin bh >/dev/null 2>&1 && continue
+    v_str=$(ver_of "$t" "$tp")
     if [ -n "$v_str" ]; then
       tools="${tools:+$tools,}$t($v_str)"
     else
@@ -462,7 +551,7 @@ for t in mpulse bh backhaul rathole paqet xray iperf3; do
     fi
   fi
 done
-if [ "$inst" = "0" ] && systemctl is-active --quiet mcontrol-agent.service 2>/dev/null; then
+if [ "$inst" = "0" ] && systemctl list-units --type=service --state=active 'mcontrol-agent*.service' --no-legend 2>/dev/null | grep -q 'mcontrol-agent'; then
   inst=1
   ver="agent-v4.1"
 fi
@@ -517,6 +606,10 @@ ver_of() {
       [ -z "$rv" ] && rv=$(printf '%s\n' "$raw" | grep -ivE 'timestamp|commit|rustc|cargo|target|profile|features|date' | grep -E 'v?[0-9]+\.[0-9]+(\.[0-9]+)?' | head -n 1 || true)
       extract_semver "$rv"
       ;;
+    wattun)
+      raw=$(timeout 2 "$p" -version 2>&1 || timeout 2 "$p" --version 2>&1 || true)
+      extract_semver "$raw"
+      ;;
     *)
       for flag in --version -v -V version; do
         raw=$(timeout 2 "$p" "$flag" 2>&1 || true)
@@ -527,7 +620,7 @@ ver_of() {
   esac
 }
 tools=""; bhv=""
-for t in mpulse bh backhaul rathole paqet xray iperf3; do
+for t in mpulse wattun bh backhaul rathole paqet xray iperf3; do
   tp=$(find_bin "$t" || true)
   if [ -n "$tp" ]; then
     [ "$t" = "backhaul" ] && find_bin bh >/dev/null 2>&1 && continue
@@ -591,7 +684,11 @@ func ServiceAction(t Target, action, service string) Result {
 // IsExitError reports whether err means "the command ran but exited non-zero" (as opposed to a connection failure).
 func IsExitError(err error) bool {
 	var e *ssh.ExitError
-	return errors.As(err, &e)
+	if errors.As(err, &e) {
+		return true
+	}
+	var re *RemoteExitError
+	return errors.As(err, &re)
 }
 
 type SpeedResult struct {
@@ -1525,7 +1622,7 @@ func PeerExec(host string, agentPort int, peerCode, command string, timeout time
 		return Result{Output: out.Output, Err: errors.New(out.Error)}
 	}
 	if out.Exit != 0 {
-		return Result{Output: out.Output, Err: fmt.Errorf("exit status %d", out.Exit)}
+		return Result{Output: out.Output, Err: &RemoteExitError{Code: out.Exit}}
 	}
 	return Result{Output: strings.TrimSpace(out.Output)}
 }
@@ -1567,9 +1664,9 @@ func PeerAgentInstallScriptWithMaster(masterIP, masterURL, masterDistBase, peerC
 	masterIP = strings.TrimSpace(masterIP)
 	svcName := fmt.Sprintf("mcontrol-agent-%d.service", agentPort)
 	mirrorClean := strings.TrimRight(strings.TrimSpace(mirrorURL), "/")
-	agentBinBase := "https://github.com/htzserv/MControl/releases/download/beta-latest"
+	agentBinBase := "https://github.com/htzserv/MControl/releases/latest/download"
 	if isIran && mirrorClean != "" {
-		agentBinBase = mirrorClean + "/beta-latest"
+		agentBinBase = mirrorClean
 	}
 	skipFlag := "0"
 	if skipIfPortBusy {
@@ -1667,6 +1764,7 @@ fi`
 MASTER_IP=%s
 NEW_CODE=%s
 DROP_CODE=%s
+umask 077
 PEERS_FILE="/etc/mcontrol-agent/peers-${AGENT_PORT}.txt"
 touch "$PEERS_FILE"; chmod 600 "$PEERS_FILE" 2>/dev/null || true
 UNITS="/etc/systemd/system/${SVC_NAME}"
@@ -1693,13 +1791,16 @@ fi
 if [ -n "$DROP_CODE" ]; then
   awk -F'|' -v dc="$DROP_CODE" '$0 != dc && $2 != dc {print}' "$PEERS_FILE" > "$PEERS_FILE.tmp" 2>/dev/null || true
   mv -f "$PEERS_FILE.tmp" "$PEERS_FILE"
+  chmod 600 "$PEERS_FILE" 2>/dev/null || true
 fi
 if [ -n "$MASTER_IP" ]; then
   awk -F'|' -v ip="$MASTER_IP" -v ec="$EFFECTIVE_CODE" '$1 != ip && $0 != ec && $2 != ec {print}' "$PEERS_FILE" > "$PEERS_FILE.tmp" 2>/dev/null || true
   mv -f "$PEERS_FILE.tmp" "$PEERS_FILE"
   echo "${MASTER_IP}|${EFFECTIVE_CODE}" >> "$PEERS_FILE"
+  chmod 600 "$PEERS_FILE" 2>/dev/null || true
 else
   grep -qxF "$EFFECTIVE_CODE" "$PEERS_FILE" 2>/dev/null || echo "$EFFECTIVE_CODE" >> "$PEERS_FILE"
+  chmod 600 "$PEERS_FILE" 2>/dev/null || true
 fi
 if [ "$AGENT_PORT" = "2054" ]; then systemctl disable mcontrol-agent.service >/dev/null 2>&1 || true; fi
 `, ShQuote(masterIP), ShQuote(peerCode), ShQuote(dropCode))
@@ -1803,7 +1904,21 @@ def read_stats():
     def cmd_out(c):
         try: return subprocess.check_output(c, shell=True, timeout=2).decode().strip()
         except Exception: return ""
-    ip4 = cmd_out("ip -4 route get 1.1.1.1 2>/dev/null | awk '{for(i=1;i<=NF;i++) if($i==\"src\") {print $(i+1); exit}}'") or "N/A"
+    def is_priv_v4(a):
+        if not a: return True
+        p = a.split(".")
+        if len(p) != 4: return True
+        try: x, y = int(p[0]), int(p[1])
+        except Exception: return True
+        return x in (0, 10, 127) or (x == 169 and y == 254) or (x == 192 and y == 168) or (x == 172 and 16 <= y <= 31) or (x == 100 and 64 <= y <= 127)
+    ip4 = cmd_out("ip -4 route get 1.1.1.1 2>/dev/null | awk '{for(i=1;i<=NF;i++) if($i==\"src\") {print $(i+1); exit}}'")
+    if is_priv_v4(ip4):
+        for cand in cmd_out("ip -4 -o addr show scope global 2>/dev/null | awk '{split($4,a,\"/\"); print a[1]}'").splitlines():
+            cand = cand.strip()
+            if cand and not is_priv_v4(cand):
+                ip4 = cand
+                break
+    ip4 = ip4 or "N/A"
     ip6 = cmd_out("ip -6 route get 2606:4700:4700::1111 2>/dev/null | awk '{for(i=1;i<=NF;i++) if($i==\"src\") {print $(i+1); exit}}'") or "N/A"
     return {"online": True, "cpu": cpu, "ram": ram, "uptime": up, "ipv4": ip4, "ipv6": ip6, "net_rx": net_rx, "net_tx": net_tx, "core_installed": True, "core_version": "agent-" + AGENT_VER}
 
@@ -1983,7 +2098,12 @@ MASTER_DIST=%s
 FALLBACK_DIST=%s
 is_elf_bin() {
   [ -s "$1" ] || return 1
-  od -An -tx1 -N4 "$1" 2>/dev/null | tr -d ' \n' | grep -q '^7f454c46'
+  local mg em want_em="3e00"
+  [ "$ARCH" = "arm64" ] && want_em="b700"
+  mg=$(od -An -tx1 -N4 "$1" 2>/dev/null | tr -d ' \n\r')
+  case "$mg" in 7f454c46*) ;; *) return 1 ;; esac
+  em=$(od -An -tx1 -j18 -N2 "$1" 2>/dev/null | tr -d ' \n\r')
+  [ "$em" = "$want_em" ]
 }
 fetch_agent_bin() {
   command -v curl >/dev/null 2>&1 || return 1
@@ -2024,22 +2144,36 @@ for _i in 1 2 3 4 5 6 7 8; do
   fi
   sleep 0.25
 done
-# Upgrade to static Go binary silently in background (Master cache first, then mirror/github)
-if [ ! -x /usr/local/bin/mcontrol-agent ] && command -v curl >/dev/null 2>&1; then
+# Install or upgrade static Go binary silently in background (Master cache first, then mirror/github)
+if command -v curl >/dev/null 2>&1; then
   nohup bash -c '
-    MD='"$MASTER_DIST"'; FD='"$FALLBACK_DIST"'; A='"$ARCH"'; S='"$SVC_NAME"'; TMP="/usr/local/bin/.mcontrol-agent.dl.$$"
-    is_elf() { [ -s "$1" ] && od -An -tx1 -N4 "$1" 2>/dev/null | tr -d " \n" | grep -q "^7f454c46"; }
+    MD="$1"; FD="$2"; A="$3"; S="$4"; TMP="/usr/local/bin/.mcontrol-agent.dl.$$"
+    WANT_EM="3e00"; [ "$A" = "arm64" ] && WANT_EM="b700"
+    is_elf() {
+      [ -s "$1" ] || return 1
+      local mg em
+      mg=$(od -An -tx1 -N4 "$1" 2>/dev/null | tr -d " \n\r")
+      case "$mg" in 7f454c46*) ;; *) return 1 ;; esac
+      em=$(od -An -tx1 -j18 -N2 "$1" 2>/dev/null | tr -d " \n\r")
+      [ "$em" = "$WANT_EM" ]
+    }
     ok=0
     if [ -n "$MD" ] && curl -kfsSL --connect-timeout 3 --max-time 12 "${MD}/mcontrol-agent-linux-${A}" -o "$TMP" 2>/dev/null && is_elf "$TMP"; then ok=1; fi
     if [ "$ok" = "0" ] && [ -n "$FD" ] && curl -fsSL --connect-timeout 4 --max-time 15 "${FD}/mcontrol-agent-linux-${A}" -o "$TMP" 2>/dev/null && is_elf "$TMP"; then ok=1; fi
     if [ "$ok" = "1" ]; then
-      chmod 755 "$TMP" && mv -f "$TMP" /usr/local/bin/mcontrol-agent
-      sed -i "s|^ExecStart=.*|ExecStart=/usr/local/bin/mcontrol-agent|" "/etc/systemd/system/${S}"
-      systemctl daemon-reload && systemctl restart "${S}"
+      old_h=$(sha256sum /usr/local/bin/mcontrol-agent 2>/dev/null | awk "{print \$1}")
+      new_h=$(sha256sum "$TMP" 2>/dev/null | awk "{print \$1}")
+      if [ ! -x /usr/local/bin/mcontrol-agent ] || [ "$old_h" != "$new_h" ] || ! grep -q "^ExecStart=/usr/local/bin/mcontrol-agent$" "/etc/systemd/system/${S}" 2>/dev/null; then
+        chmod 755 "$TMP" && mv -f "$TMP" /usr/local/bin/mcontrol-agent
+        sed -i "s|^ExecStart=.*|ExecStart=/usr/local/bin/mcontrol-agent|" "/etc/systemd/system/${S}"
+        systemctl daemon-reload && systemctl restart "${S}"
+      else
+        rm -f "$TMP" 2>/dev/null || true
+      fi
     else
       rm -f "$TMP" 2>/dev/null || true
     fi
-  ' >/dev/null 2>&1 &
+  ' _ "$MASTER_DIST" "$FALLBACK_DIST" "$ARCH" "$SVC_NAME" >/dev/null 2>&1 &
 fi
 systemctl is-active "%s"
 `, mirrorFetch, svcName, agentPort, masterIP, strings.TrimRight(strings.TrimSpace(masterURL), "/"), agentPort, ShQuote(strings.TrimRight(strings.TrimSpace(masterDistBase), "/")), ShQuote(agentBinBase), svcName, svcName, svcName, svcName, svcName)

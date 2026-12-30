@@ -678,10 +678,16 @@ func (h *Handler) tgFinishAddServer(token string, chatID, msgID int64, wiz *tgWi
 		h.tgRender(token, chatID, msgID, "✕ "+tgEsc(qErr.Error()), h.mainMenuKB(cfg))
 		return
 	}
+	if h.tenantMode {
+		if _, rerr := resolvePublic(wiz.Host, 5*time.Second); rerr != nil {
+			h.tgRender(token, chatID, msgID, "✕ "+tgEsc(rerr.Error()), h.mainMenuKB(cfg))
+			return
+		}
+	}
 	h.tgRender(token, chatID, msgID, fmt.Sprintf(tgT(cfg, "▸ در حال تست SSH و ثبت سرور <b>%s</b> (<code>%s</code>)...", "▸ Verifying SSH & adding <b>%s</b> (<code>%s</code>)..."), tgEsc(wiz.Name), tgEsc(wiz.Host)), nil)
 
 	obCfg := h.loadOutboundCfg()
-	obActive := isOutboundActive()
+	obActive := !h.tenantMode && isOutboundActive()
 	proxy := ""
 	if wiz.Role == "foreign" && obCfg.UseForeign && obActive {
 		proxy = fmt.Sprintf("127.0.0.1:%d", outboundSocksPort)
@@ -698,7 +704,7 @@ func (h *Handler) tgFinishAddServer(token string, chatID, msgID int64, wiz *tgWi
 		defer wg.Done()
 		authR = sshclient.Run(sshclient.Target{
 			Host: wiz.Host, Port: wiz.SSHPort, User: wiz.Username,
-			Secret: wiz.Secret, AuthType: "password", SocksProxy: proxy,
+			Secret: wiz.Secret, AuthType: "password", SocksProxy: proxy, PublicOnly: h.tenantMode,
 		}, "true", 8*time.Second, 8*time.Second)
 	}()
 	wg.Wait()
@@ -706,7 +712,7 @@ func (h *Handler) tgFinishAddServer(token string, chatID, msgID int64, wiz *tgWi
 		proxy = fmt.Sprintf("127.0.0.1:%d", outboundSocksPort)
 		authR = sshclient.Run(sshclient.Target{
 			Host: wiz.Host, Port: wiz.SSHPort, User: wiz.Username,
-			Secret: wiz.Secret, AuthType: "password", SocksProxy: proxy,
+			Secret: wiz.Secret, AuthType: "password", SocksProxy: proxy, PublicOnly: h.tenantMode,
 		}, "true", 8*time.Second, 8*time.Second)
 	}
 

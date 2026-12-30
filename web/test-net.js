@@ -28,10 +28,10 @@ let NET_UI = {
 
 function mpulseCatOf(tr, ex) {
   const t = String(tr || '').split('@')[0].trim().toLowerCase();
-  if (ex && String(ex.preset || '').toLowerCase() === 'gaming') return 'mpulse_gaming';
   if (['hybrid', 'udp-game', 'udpsmux', 'udp', 'pulse-udp', 'mhybrid', 'mudp'].includes(t)) return 'mpulse_gaming';
   if (['pulse-ipip', 'pulse-l3', 'pulse-mesh', 'pulse-mtls', 'pulse-grpc', 'pulse-ws', 'pulse-stealth', 'pulse-dns', 'pulse-icmp', 'mipip', 'mgre', 'mxlan', 'mtls', 'mgrpc', 'mws', 'mstealth', 'mdns', 'micmp'].includes(t)) return 'mpulse_direct';
   if (['pulse-realitymux', 'pulse-xhttpsmux', 'pulse-xhttpmux', 'pulse-tlsmux', 'pulse-kcpmux', 'udpmux', 'tcp-mux', 'tls-mux'].includes(t) || t.endsWith('mux')) return 'mpulse_mux';
+  if (ex && String(ex.preset || '').toLowerCase() === 'gaming') return 'mpulse_gaming';
   return 'mpulse_rev';
 }
 
@@ -1529,7 +1529,8 @@ function renderTunnelCard(tu) {
   try { ex = tu.extra_json ? JSON.parse(tu.extra_json) : {}; } catch (e) {}
   const pol = TX.smartPolicies[String(tu.id)];
   const isSmart = !!(ex.smart_tunnel || pol);
-  const canRot = (eng === 'mpulse' ? String(tr || '').toLowerCase() !== 'pulse-l3' : ['wattun', 'backhaul', 'rathole', 'paqet', 'vxlan'].includes(eng)) || (['gre', 'ipip'].includes(eng) && ex.kernel_encap === 'fou');
+  const trLow = String(tr || '').toLowerCase();
+  const canRot = (eng === 'mpulse' ? !['pulse-l3', 'pulse-ipip', 'pulse-icmp'].includes(trLow) : (eng === 'wattun' ? trLow !== 'icmp' : ['backhaul', 'rathole', 'paqet', 'vxlan'].includes(eng))) || (['gre', 'ipip'].includes(eng) && ex.kernel_encap === 'fou');
   const irSrv = TX.servers.find(x => +x.id === +tu.iran_server_id);
   const frSrv = TX.servers.find(x => +x.id === +tu.foreign_server_id);
   const rxTxt = (lp && lp.rx_rate) ? lp.rx_rate : (lp && lp.rx_bps ? fmtBytes(lp.rx_bps) + '/s' : '0 B/s');
@@ -1658,7 +1659,8 @@ function openTunnelInfoModal(id) {
   const irSrv = TX.servers.find(x => +x.id === +tu.iran_server_id);
   const frSrv = TX.servers.find(x => +x.id === +tu.foreign_server_id);
   const isKernel = ['gre', 'ip6gre', 'ipip', 'vxlan'].includes(eng);
-  const canRot = (eng === 'mpulse' ? String(rawTr || '').toLowerCase() !== 'pulse-l3' : ['wattun', 'backhaul', 'rathole', 'paqet', 'vxlan'].includes(eng)) || (['gre', 'ipip'].includes(eng) && ex.kernel_encap === 'fou');
+  const rawTrLow = String(rawTr || '').toLowerCase();
+  const canRot = (eng === 'mpulse' ? !['pulse-l3', 'pulse-ipip', 'pulse-icmp'].includes(rawTrLow) : (eng === 'wattun' ? rawTrLow !== 'icmp' : ['backhaul', 'rathole', 'paqet', 'vxlan'].includes(eng))) || (['gre', 'ipip'].includes(eng) && ex.kernel_encap === 'fou');
   const created = fmtTunCreatedAt(tu.created_at);
   const unitName = `mcontrol-tun-${tu.id}.service`;
   const ifName = isKernel ? `mctun${tu.id}` : '';
@@ -2165,7 +2167,9 @@ async function resetTunnelTraffic(id) {
 }
 
 async function toggleSmartFailover(id) {
-  const r = await api('api/tunnels/smart/autofailover', 'POST', { tunnel_id: id, enabled: !!(TX.smartPolicies && TX.smartPolicies[String(id)] && !TX.smartPolicies[String(id)].enabled) });
+  const pol = TX.smartPolicies && TX.smartPolicies[String(id)];
+  const nextEnabled = pol ? !pol.enabled : true;
+  const r = await api('api/tunnels/smart/autofailover', 'POST', { tunnel_id: id, enabled: nextEnabled });
   toast((r && (r.message || r.error)) || 'Toggled', r && r.ok ? 'ok' : 'bad');
   await fetchSmartPolicies();
   renderCurrentView();
@@ -2453,6 +2457,14 @@ async function submitTunnelModal(id, mode) {
     };
     let r;
     const origTu = id > 0 ? (TX.tunnels || []).find(x => +x.id === +id) : null;
+    if (!payload.iran_server_id || !payload.foreign_server_id || payload.iran_server_id === payload.foreign_server_id) {
+      toast(isFa() ? 'دو سرور مجزا (ایران و خارج) انتخاب کنید' : 'Select two distinct servers (Iran & Foreign)', 'bad');
+      return;
+    }
+    if (!payload.ports) {
+      toast(isFa() ? 'پورت‌های فوروارد را وارد کنید' : 'Forwarded ports are required', 'bad');
+      return;
+    }
     const origEngNorm = origTu ? (String(origTu.engine || '').toLowerCase() === 'ip6gre' ? 'gre' : String(origTu.engine || '').toLowerCase()) : '';
     const newEngNorm = String(engVal || '').toLowerCase() === 'ip6gre' ? 'gre' : String(engVal || '').toLowerCase();
     if (id > 0 && origTu && origEngNorm !== newEngNorm) {
@@ -2566,8 +2578,10 @@ async function openHealerDrawer() {
   const rotDis = new Set((c.rotate_disabled_ids || []).map(Number));
   const rotTuns = actTuns.filter(t => {
     const e = String(t.engine || '').toLowerCase();
-    if (e === 'mpulse') return String(t.transport || '').split('@')[0].trim().toLowerCase() !== 'pulse-l3';
-    return ['wattun', 'backhaul', 'rathole', 'paqet', 'vxlan'].includes(e);
+    const tr = String(t.transport || '').split('@')[0].trim().toLowerCase();
+    if (e === 'mpulse') return !['pulse-l3', 'pulse-ipip', 'pulse-icmp'].includes(tr);
+    if (e === 'wattun') return tr !== 'icmp';
+    return ['backhaul', 'rathole', 'paqet', 'vxlan'].includes(e);
   });
 
   const html = `

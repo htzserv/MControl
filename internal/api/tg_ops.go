@@ -4,6 +4,7 @@ import (
 	"archive/zip"
 	"bytes"
 	"fmt"
+	"log"
 	"net/url"
 	"os"
 	"path/filepath"
@@ -616,6 +617,10 @@ func (h *Handler) tgShowDomainRecords(token string, chatID, msgID int64, zoneID 
 
 func (h *Handler) tgIssueAndSendSSL(token string, chatID, msgID int64, dom string) {
 	cfg := h.loadTelegramCfg()
+	if h.tenantMode {
+		h.tgRender(token, chatID, msgID, tgT(cfg, "✕ صدور گواهی SSL روی مستر برای اکانت‌های Tenant غیرفعال است.", "✕ Master SSL issuance is disabled for tenant accounts."), h.mainMenuKB(cfg))
+		return
+	}
 	if !validDomainRe.MatchString(dom) {
 		h.tgRender(token, chatID, msgID, tgT(cfg, "✕ نام دامنه نامعتبر است.", "✕ Invalid domain name."), h.mainMenuKB(cfg))
 		return
@@ -636,9 +641,18 @@ func (h *Handler) tgIssueAndSendSSL(token string, chatID, msgID int64, dom strin
 	go h.runMasterCertIssue(dom, "admin@"+dom, "auto", false)
 
 	go func() {
+		defer func() {
+			if rec := recover(); rec != nil {
+				log.Printf("[tg-ssl] panic recovered: %v", rec)
+			}
+		}()
 		deadline := time.Now().Add(4 * time.Minute)
 		for time.Now().Before(deadline) {
-			time.Sleep(3 * time.Second)
+			select {
+			case <-h.stopCh:
+				return
+			case <-time.After(3 * time.Second):
+			}
 			j := h.getCertJobCopy()
 			if j == nil || j.Domain != dom {
 				return
@@ -684,6 +698,8 @@ func (h *Handler) tgIssueAndSendSSL(token string, chatID, msgID int64, dom strin
 				return
 			}
 		}
+		kb := [][]map[string]string{{tgBtn(tgT(cfg, "‹ دامنه‌ها", "‹ Domains"), "mc:dom:home")}}
+		h.tgRender(token, chatID, liveID, fmt.Sprintf("! <b>SSL Timeout (%s)</b>", tgEsc(dom)), kb)
 	}()
 }
 

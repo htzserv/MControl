@@ -1319,6 +1319,12 @@ func (h *Handler) handleCustomWSTerm(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// 2. Otherwise start a new custom SSH PTY using the one-time ticket
+	if h.lic != nil {
+		if locked, lmsg := h.lic.IsLocked(); locked {
+			fail(w, http.StatusLocked, lmsg)
+			return
+		}
+	}
 	tok := strings.TrimSpace(r.URL.Query().Get("ticket"))
 	if tok == "" {
 		fail(w, http.StatusUnauthorized, "session_not_found")
@@ -1348,6 +1354,7 @@ func (h *Handler) handleCustomWSTerm(w http.ResponseWriter, r *http.Request) {
 	}
 	addr := net.JoinHostPort(strings.ToLower(ent.target.Host), strconv.Itoa(ent.target.Port))
 	ent.target.KnownKey = h.termHostKeys()[addr]
+	ent.target.PublicOnly = h.tenantMode || strings.HasPrefix(ent.user, "tenant:")
 	startSSHPersistentPTY(sid, ent.user, "custom", 0, ent.target.Host, ent.target, cols, rows, ws, func(fp string) {
 		if ent.target.KnownKey == "" {
 			h.setTermHostKey(addr, fp)

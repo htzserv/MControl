@@ -209,6 +209,10 @@ func (h *Handler) handleUpdateTunnel(w http.ResponseWriter, r *http.Request) {
 		MTU               *int              `json:"mtu"`
 		PortHopRange      *string           `json:"port_hop_range"`
 		XHTTPPath         *string           `json:"xhttp_path"`
+		WSPath            *string           `json:"ws_path"`
+		WSPlainHTTP       *bool             `json:"ws_plain_http"`
+		GRPCServiceName   *string           `json:"grpc_service_name"`
+		DNSDomain         *string           `json:"dns_domain"`
 		FallbackAddr      *string           `json:"fallback_addr"`
 		KernelEncrypt     *bool             `json:"kernel_encrypt"`
 		ProxyProtocol     *bool             `json:"proxy_protocol"`
@@ -319,6 +323,18 @@ func (h *Handler) handleUpdateTunnel(w http.ResponseWriter, r *http.Request) {
 		}
 		if req.XHTTPPath != nil {
 			ex.XHTTPPath = strings.TrimSpace(*req.XHTTPPath)
+		}
+		if req.WSPath != nil {
+			ex.WSPath = strings.TrimSpace(*req.WSPath)
+		}
+		if req.WSPlainHTTP != nil {
+			ex.WSPlainHTTP = *req.WSPlainHTTP
+		}
+		if req.GRPCServiceName != nil {
+			ex.GRPCServiceName = strings.TrimSpace(*req.GRPCServiceName)
+		}
+		if req.DNSDomain != nil {
+			ex.DNSDomain = strings.TrimSpace(*req.DNSDomain)
 		}
 		if req.FallbackAddr != nil {
 			ex.FallbackAddr = strings.TrimSpace(*req.FallbackAddr)
@@ -654,6 +670,8 @@ func (h *Handler) handleTunnelMetrics(w http.ResponseWriter, r *http.Request) {
 	healthURL := fmt.Sprintf("http://127.0.0.1:%d/health", 18000+int(tun.ID%1000))
 	if tun.Engine == "mpulse" {
 		healthURL = fmt.Sprintf("http://127.0.0.1:%d/stats", mpulseStatsPort(tun.ID))
+	} else if tun.Engine == "wattun" {
+		healthURL = fmt.Sprintf("http://127.0.0.1:%d/stats", 19000+int(tun.ID%1000))
 	}
 	iranCmd := fmt.Sprintf(`ST=$(systemctl is-active %s 2>/dev/null || echo inactive)
 PING=$(ping -c 2 -W 1 %s 2>/dev/null | awk -F'/' 'END{print ($5==""?"N/A":$5" ms")}')
@@ -972,6 +990,10 @@ func (h *Handler) handleServerFirewallConfirm(w http.ResponseWriter, r *http.Req
 	flagFile := "/tmp/mc_" + tok + ".pending"
 	cmd := fmt.Sprintf(`if [ -f %s ]; then rm -f %s && echo "CONFIRMED"; else echo "EXPIRED"; fi`, flagFile, flagFile)
 	res := h.runOnServer(srv, cmd, 12*time.Second)
+	if res.Err != nil {
+		fail(w, http.StatusBadGateway, "failed to reach server to confirm firewall rule: "+res.Err.Error())
+		return
+	}
 	out := strings.TrimSpace(res.Output)
 	if strings.Contains(out, "CONFIRMED") {
 		writeJSON(w, http.StatusOK, map[string]any{"ok": true, "message": "Firewall change confirmed & locked in!"})
@@ -1206,8 +1228,19 @@ func (h *Handler) switchDNSRecordIP(zoneID, recID, recType, recName, newIP strin
 	if strings.HasPrefix(zoneID, "arvan:") {
 		domain := strings.TrimPrefix(zoneID, "arvan:")
 		sub := arvanSubName(recName, domain)
+		ttl := 120
+		proxied := false
+		for _, r := range h.loadCFCache().Records {
+			if r.ZoneID == zoneID && r.ID == recID {
+				proxied = r.Proxied
+				if r.TTL >= 120 {
+					ttl = r.TTL
+				}
+				break
+			}
+		}
 		u := fmt.Sprintf("https://napi.arvancloud.ir/cdn/4.0/domains/%s/dns-records/%s", url.PathEscape(domain), url.PathEscape(recID))
-		_, code, err := h.arvanHTTPDo("PUT", u, cfg.ArvanAPIKey, buildArvanPayload(recType, sub, newIP, 120, false))
+		_, code, err := h.arvanHTTPDo("PUT", u, cfg.ArvanAPIKey, buildArvanPayload(recType, sub, newIP, ttl, proxied))
 		if err != nil {
 			return err
 		}
@@ -1217,8 +1250,8 @@ func (h *Handler) switchDNSRecordIP(zoneID, recID, recType, recName, newIP strin
 		return nil
 	}
 	u := fmt.Sprintf("https://api.cloudflare.com/client/v4/zones/%s/dns_records/%s", url.PathEscape(zoneID), url.PathEscape(recID))
-	raw, err := h.cfHTTPDo("PUT", u, cfg, map[string]any{
-		"type": recType, "name": recName, "content": newIP, "ttl": 1, "proxied": false,
+	raw, err := h.cfHTTPDo("PATCH", u, cfg, map[string]any{
+		"content": newIP,
 	})
 	if err != nil {
 		return err
@@ -1360,9 +1393,13 @@ func (h *Handler) StartOpsDaemon() {
 						onlineStreak[rule.ID] = 0
 						offlineStreak[rule.ID]++
 						if offlineStreak[rule.ID] >= 3 && now.Sub(lastSwitch[rule.ID]) >= 10*time.Minute {
-							newIP := bak.Host
-							if rule.RecordType == "AAAA" && bak.IPv6 != "" && bak.IPv6 != "N/A" {
-								newIP = bak.IPv6
+							newIP := effectiveServerIPv4(&bak)
+							if rule.RecordType == "AAAA" {
+								if strings.Contains(bak.IPv6, ":") && bak.IPv6 != "N/A" {
+									newIP = strings.TrimSpace(bak.IPv6)
+								} else {
+									continue
+								}
 							}
 							if err := h.switchDNSRecordIP(rule.ZoneID, rule.RecordID, rule.RecordType, rule.RecordName, newIP); err == nil {
 								updatedBackup[rule.ID] = true
@@ -1376,9 +1413,13 @@ func (h *Handler) StartOpsDaemon() {
 						offlineStreak[rule.ID] = 0
 						onlineStreak[rule.ID]++
 						if onlineStreak[rule.ID] >= 2 && now.Sub(lastSwitch[rule.ID]) >= 10*time.Minute {
-							newIP := pri.Host
-							if rule.RecordType == "AAAA" && pri.IPv6 != "" && pri.IPv6 != "N/A" {
-								newIP = pri.IPv6
+							newIP := effectiveServerIPv4(&pri)
+							if rule.RecordType == "AAAA" {
+								if strings.Contains(pri.IPv6, ":") && pri.IPv6 != "N/A" {
+									newIP = strings.TrimSpace(pri.IPv6)
+								} else {
+									continue
+								}
 							}
 							if err := h.switchDNSRecordIP(rule.ZoneID, rule.RecordID, rule.RecordType, rule.RecordName, newIP); err == nil {
 								updatedBackup[rule.ID] = false
@@ -1388,8 +1429,13 @@ func (h *Handler) StartOpsDaemon() {
 								h.sendOpsAlert(fmt.Sprintf("✅ <b>DNS Failback Restored</b>\nPrimary <b>%s</b> is back online.\nRestored <code>%s</code> (%s) ➔ <code>%s</code>.", pri.Name, rule.RecordName, rule.RecordType, newIP))
 							}
 						}
-					} else if pri.Status == "online" {
-						offlineStreak[rule.ID] = 0
+					} else {
+						if pri.Status != "offline" {
+							offlineStreak[rule.ID] = 0
+						}
+						if pri.Status != "online" {
+							onlineStreak[rule.ID] = 0
+						}
 					}
 				}
 				if foChanged {
@@ -1555,8 +1601,14 @@ func (h *Handler) handleServerFirewallLockMaster(w http.ResponseWriter, r *http.
 		fail(w, http.StatusNotFound, "server not found")
 		return
 	}
-	stats := sysinfo.Collect()
-	masterIP := strings.TrimSpace(stats.IPv4)
+	if h.serverSocksProxy(srv) != "" {
+		fail(w, http.StatusBadRequest, "cannot lock firewall to Master IP while server is routed via Master Outbound proxy (egress IP differs from Master IP)")
+		return
+	}
+	masterIP := strings.TrimSpace(h.masterPublicIP())
+	if !isPublicIPv4Addr(masterIP) {
+		masterIP = strings.TrimSpace(sysinfo.Collect().IPv4)
+	}
 	if masterIP == "" || masterIP == "N/A" {
 		fail(w, http.StatusBadRequest, "could not detect Master server public IPv4")
 		return

@@ -78,14 +78,8 @@ func (h *Handler) handleTunnelRouteProfile(w http.ResponseWriter, r *http.Reques
 		return
 	}
 
-	irV4 := strings.TrimSpace(iran.IPv4)
-	if irV4 == "" || !isValidIPv4Addr(irV4) {
-		irV4 = strings.TrimSpace(iran.Host)
-	}
-	frV4 := strings.TrimSpace(foreign.IPv4)
-	if frV4 == "" || !isValidIPv4Addr(frV4) {
-		frV4 = strings.TrimSpace(foreign.Host)
-	}
+	irV4 := effectiveServerIPv4(iran)
+	frV4 := effectiveServerIPv4(foreign)
 	irV6 := strings.TrimSpace(iran.IPv6)
 	frV6 := strings.TrimSpace(foreign.IPv6)
 
@@ -148,19 +142,23 @@ func (h *Handler) handleTunnelRouteProfile(w http.ResponseWriter, r *http.Reques
 			frProbePort := 54800 + base
 			tag := fmt.Sprintf("mc_rp_f_%d", frProbePort)
 
-			// Spin up 4.5s dual TCP+UDP echo responder on Foreign with temporary iptables ACCEPT + cleanup trap
+			// Spin up 9.0s dual TCP+UDP echo responder on Foreign with temporary iptables ACCEPT + cleanup trap
 			frCmd := fmt.Sprintf(`(
-  iptables -w 5 -I INPUT 1 -p tcp --dport %[1]d -m comment --comment %[2]s -j ACCEPT 2>/dev/null || true
-  iptables -w 5 -I INPUT 1 -p udp --dport %[1]d -m comment --comment %[2]s -j ACCEPT 2>/dev/null || true
+  ( flock -w 5 200 2>/dev/null || true
+    iptables -w 5 -I INPUT 1 -p tcp --dport %[1]d -m comment --comment %[2]s -j ACCEPT 2>/dev/null || true
+    iptables -w 5 -I INPUT 1 -p udp --dport %[1]d -m comment --comment %[2]s -j ACCEPT 2>/dev/null || true
+  ) 200>/run/mc-pt-ipt.lock
   cleanup() {
-    iptables -w 5 -D INPUT -p tcp --dport %[1]d -m comment --comment %[2]s -j ACCEPT 2>/dev/null || true
-    iptables -w 5 -D INPUT -p udp --dport %[1]d -m comment --comment %[2]s -j ACCEPT 2>/dev/null || true
+    ( flock -w 5 200 2>/dev/null || true
+      iptables -w 5 -D INPUT -p tcp --dport %[1]d -m comment --comment %[2]s -j ACCEPT 2>/dev/null || true
+      iptables -w 5 -D INPUT -p udp --dport %[1]d -m comment --comment %[2]s -j ACCEPT 2>/dev/null || true
+    ) 200>/run/mc-pt-ipt.lock
   }
   trap cleanup EXIT
   if command -v python3 >/dev/null 2>&1; then
     python3 -c '
 import socket, select, time
-end = time.time() + 4.5
+end = time.time() + 9.0
 st = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
 st.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
 su = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
@@ -203,25 +201,10 @@ if command -v python3 >/dev/null 2>&1; then
   python3 - "$HOST" "$PPORT" "$SSHPORT" <<'PY'
 import socket, sys, time
 host, pport, sshp = sys.argv[1], int(sys.argv[2]), int(sys.argv[3])
-tcp_ok = False
-tcp_ms = 0
-for port in (pport, sshp):
-    t0 = time.time()
-    s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
-    s.settimeout(2.5)
-    try:
-        s.connect((host, port))
-        tcp_ok = True
-        tcp_ms = int((time.time() - t0) * 1000)
-        s.close()
-        break
-    except Exception:
-        s.close()
-print(f"TCP_OK:{tcp_ms}" if tcp_ok else "TCP_FAIL:0")
 udp_ok = False
 udp_ms = 0
 su = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
-su.settimeout(1.2)
+su.settimeout(1.0)
 t0 = time.time()
 for _ in range(2):
     try:
@@ -235,10 +218,25 @@ for _ in range(2):
         pass
 su.close()
 print(f"UDP_OK:{udp_ms}" if udp_ok else "UDP_FAIL")
+tcp_ok = False
+tcp_ms = 0
+for port in (pport, sshp):
+    t0 = time.time()
+    s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    s.settimeout(2.0)
+    try:
+        s.connect((host, port))
+        tcp_ok = True
+        tcp_ms = int((time.time() - t0) * 1000)
+        s.close()
+        break
+    except Exception:
+        s.close()
+print(f"TCP_OK:{tcp_ms}" if tcp_ok else "TCP_FAIL:0")
 PY
 else
   t0=$(date +%%s%%3N 2>/dev/null || echo 0)
-  if timeout 3 bash -c 'exec 3<>/dev/tcp/'"$HOST"'/'"$PPORT" 2>/dev/null || timeout 3 bash -c 'exec 3<>/dev/tcp/'"$HOST"'/'"$SSHPORT" 2>/dev/null; then
+  if timeout 2.5 bash -c 'exec 3<>/dev/tcp/'"$HOST"'/'"$PPORT" 2>/dev/null || timeout 2.5 bash -c 'exec 3<>/dev/tcp/'"$HOST"'/'"$SSHPORT" 2>/dev/null; then
     t1=$(date +%%s%%3N 2>/dev/null || echo 0)
     echo "TCP_OK:$((t1 - t0))"
   else
@@ -247,7 +245,7 @@ else
   echo "UDP_SKIP"
 fi
 if command -v curl >/dev/null 2>&1; then
-  if curl -sI --connect-timeout 3 --max-time 4 https://updates.cdn-apple.com >/dev/null 2>&1 || curl -sI --connect-timeout 3 --max-time 4 https://www.cloudflare.com >/dev/null 2>&1; then
+  if curl -sI --connect-timeout 2 --max-time 3 https://updates.cdn-apple.com >/dev/null 2>&1 || curl -sI --connect-timeout 2 --max-time 3 https://www.cloudflare.com >/dev/null 2>&1; then
     echo "TLS_OK"
   else
     echo "TLS_RESTRICTED"
@@ -261,7 +259,7 @@ else
   echo "KERNEL_LIMITED"
 fi
 `, sshclient.ShQuote(frV4), frProbePort, frSSHPort)
-			res := h.runOnServer(iran, irCmd, 11*time.Second)
+			res := h.runOnServer(iran, irCmd, 15*time.Second)
 			for _, ln := range strings.Split(res.Output, "\n") {
 				ln = strings.TrimSpace(ln)
 				switch {
@@ -302,15 +300,19 @@ fi
 			tag := fmt.Sprintf("mc_rp_i_%d", irProbePort)
 
 			irSrvCmd := fmt.Sprintf(`(
-  iptables -w 5 -I INPUT 1 -p tcp --dport %[1]d -m comment --comment %[2]s -j ACCEPT 2>/dev/null || true
+  ( flock -w 5 200 2>/dev/null || true
+    iptables -w 5 -I INPUT 1 -p tcp --dport %[1]d -m comment --comment %[2]s -j ACCEPT 2>/dev/null || true
+  ) 200>/run/mc-pt-ipt.lock
   cleanup() {
-    iptables -w 5 -D INPUT -p tcp --dport %[1]d -m comment --comment %[2]s -j ACCEPT 2>/dev/null || true
+    ( flock -w 5 200 2>/dev/null || true
+      iptables -w 5 -D INPUT -p tcp --dport %[1]d -m comment --comment %[2]s -j ACCEPT 2>/dev/null || true
+    ) 200>/run/mc-pt-ipt.lock
   }
   trap cleanup EXIT
   if command -v python3 >/dev/null 2>&1; then
     python3 -c '
 import socket, select, time
-end = time.time() + 4.0
+end = time.time() + 8.0
 st = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
 st.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
 try:
@@ -487,26 +489,26 @@ fi
 		diagEN = "Clean, low-loss path (TCP + UDP + Kernel IPsec open) — maximum line-rate speed available."
 		diagFA = "مسیر کاملاً سالم و کم‌اتلاف (TCP + UDP + کرنل IPsec باز) — حداکثر سرعت واقعی خط در دسترس است."
 		addRec("mpulse_direct", "pulse-ipip", bestIPMode, "chrome", false, "MIPIP (Kernel IPIP + IPsec)", "Lowest header overhead (20B) + full line-rate NIC speed", "کمترین سربار کرنلی (۲۰ بایت) + حداکثر سرعت واقعی خط", 98)
-		addRec("mpulse_rev", "pulse-reality", bestIPMode, "chrome", true, "MReality (TLS 1.3 + BBR)", "High speed + strong anti-DPI protection", "سرعت بسیار بالا در کنار مقاومت عالی ضد-فیلترینگ", 95)
+		addRec("mpulse_rev", "pulse-reality", bestIPMode, "chrome", false, "MReality (TLS 1.3 + BBR)", "High speed + strong anti-DPI protection", "سرعت بسیار بالا در کنار مقاومت عالی ضد-فیلترینگ", 95)
 		addRec("mpulse_gaming", "hybrid", bestIPMode, "chrome", false, "MHybrid (Gaming UDP+TCP)", "Zero-HoL TCP pool + FEC gaming UDP lanes", "بهترین ترکیب برای گیم و سرعت بالا هم‌زمان", 92)
 	} else if lossHigh && udpOK {
 		diagEN = "Packet loss detected on path — FEC-protected UDP/KCP or Multi-Lane MUX with Interactive QoS recommended."
 		diagFA = "پکت‌لاس روی مسیر مشاهده شد — پروتکل‌های دارای FEC یا MUX چندلاین با QoS پیشنهاد می‌شود."
 		addRec("mpulse_gaming", "udpsmux", bestIPMode, "chrome", false, "MUDPSMux (KCP + FEC + Pad)", "Rebuilds lost packets immediately via Reed-Solomon FEC", "ترمیم لحظه‌ای پکت‌لاس با Reed-Solomon FEC", 95)
-		addRec("mpulse_mux", "pulse-realitymux", bestIPMode, "chrome", true, "MReality-MUX (3-Tier QoS)", "Interactive QoS keeps ping flat under congestion", "صف اولویت QoS برای حفظ پینگ پایدار زیر شلوغی", 92)
-		addRec("mpulse_direct", "pulse-grpc", bestIPMode, "chrome", true, "MGRPC (uTLS HTTP/2)", "Stable multiplexed HTTP/2 stream over uTLS", "استریم پایدار HTTP/2 با اثرانگشت مرورگر واقعی", 88)
+		addRec("mpulse_mux", "pulse-realitymux", bestIPMode, "chrome", false, "MReality-MUX (3-Tier QoS)", "Interactive QoS keeps ping flat under congestion", "صف اولویت QoS برای حفظ پینگ پایدار زیر شلوغی", 92)
+		addRec("mpulse_direct", "pulse-grpc", bestIPMode, "chrome", false, "MGRPC (uTLS HTTP/2)", "Stable multiplexed HTTP/2 stream over uTLS", "استریم پایدار HTTP/2 با اثرانگشت مرورگر واقعی", 88)
 	} else if tcpRevOK && !tcpDirectOK {
 		diagEN = "Direct Iran→Foreign TCP restricted, Reverse Foreign→Iran path is clean — use Reverse MPulse."
 		diagFA = "مسیر مستقیم ایران به خارج محدود است ولی مسیر معکوس سالم است — از MPulse Reverse استفاده کنید."
-		addRec("mpulse_rev", "pulse-reality", bestIPMode, "chrome", true, "MReality (Reverse Stealth)", "Foreign dials Iran with browser fingerprint + SNI Frag", "اتصال معکوس خارج به ایران با اثرانگشت مرورگر + SNI Frag", 96)
-		addRec("mpulse_mux", "pulse-xhttpsmux", bestIPMode, "chrome", true, "MXHTTPS-MUX (Reverse QoS)", "Reverse HTTPS stream with Interactive QoS & Hitless Rekey", "استریم معکوس HTTPS با اولویت‌بندی QoS و Rekey بدون قطعی", 93)
-		addRec("mpulse_rev", "pulse-xhttps", bestIPMode, "firefox", true, "MXHTTPS (Reverse Pool)", "High-throughput pre-warmed reverse pool", "استخر معکوس پرسرعت با کمترین تاخیر", 90)
+		addRec("mpulse_rev", "pulse-reality", bestIPMode, "chrome", false, "MReality (Reverse Stealth)", "Foreign dials Iran with browser fingerprint + fallback", "اتصال معکوس خارج به ایران با اثرانگشت مرورگر + فالبک واقعی", 96)
+		addRec("mpulse_mux", "pulse-xhttpsmux", bestIPMode, "chrome", false, "MXHTTPS-MUX (Reverse QoS)", "Reverse HTTPS stream with Interactive QoS & Hitless Rekey", "استریم معکوس HTTPS با اولویت‌بندی QoS و Rekey بدون قطعی", 93)
+		addRec("mpulse_rev", "pulse-xhttps", bestIPMode, "firefox", false, "MXHTTPS (Reverse Pool)", "High-throughput pre-warmed reverse pool", "استخر معکوس پرسرعت با کمترین تاخیر", 90)
 	} else {
 		diagEN = "TCP path is healthy (UDP restricted) — use MReality, MTLS Direct, or MGRPC for peak speed & stealth."
 		diagFA = "مسیر TCP سالم است (UDP محدود) — برای حداکثر سرعت و پایداری از MReality، MTLS یا MGRPC استفاده کنید."
-		addRec("mpulse_rev", "pulse-reality", bestIPMode, "chrome", true, "MReality (TLS 1.3 + SNI Frag)", "Top balance of line-rate speed & anti-DPI stealth", "بهترین تعادل سرعت بالا و مقاومت ضد-DPI", 96)
-		addRec("mpulse_direct", "pulse-mtls", bestIPMode, "chrome", true, "MTLS Direct (Zero-HoL + BBR)", "Direct pre-warmed TLS 1.3 pool with AES-NI", "اتصال مستقیم پرسرعت با استخر گرم و شتاب AES-NI", 94)
-		addRec("mpulse_direct", "pulse-grpc", bestIPMode, "chrome", true, "MGRPC (uTLS HTTP/2)", "Native HTTP/2 gRPC with uTLS browser fingerprint", "gRPC بومی HTTP/2 با اثرانگشت مرورگر واقعی uTLS", 91)
+		addRec("mpulse_rev", "pulse-reality", bestIPMode, "chrome", false, "MReality (TLS 1.3 + Chrome uTLS)", "Top balance of line-rate speed & anti-DPI stealth", "بهترین تعادل سرعت بالا و مقاومت ضد-DPI", 96)
+		addRec("mpulse_direct", "pulse-mtls", bestIPMode, "chrome", false, "MTLS Direct (Zero-HoL + BBR)", "Direct pre-warmed TLS 1.3 pool with AES-NI", "اتصال مستقیم پرسرعت با استخر گرم و شتاب AES-NI", 94)
+		addRec("mpulse_direct", "pulse-grpc", bestIPMode, "chrome", false, "MGRPC (uTLS HTTP/2)", "Native HTTP/2 gRPC with uTLS browser fingerprint", "gRPC بومی HTTP/2 با اثرانگشت مرورگر واقعی uTLS", 91)
 	}
 
 	writeJSON(w, http.StatusOK, map[string]any{
@@ -544,34 +546,36 @@ type doctorItem struct {
 func (h *Handler) handleOpsDoctor(w http.ResponseWriter, r *http.Request) {
 	var items []doctorItem
 
-	if b, err := os.ReadFile("/proc/sys/net/ipv4/ip_forward"); err == nil {
-		if strings.TrimSpace(string(b)) == "1" {
-			items = append(items, doctorItem{
-				ID: "ip_forward", TitleEN: "IPv4 Forwarding", TitleFA: "فورواردینگ IPv4",
-				Status: "ok", DetailEN: "Enabled (net.ipv4.ip_forward=1)", DetailFA: "فعال است",
-			})
-		} else {
-			items = append(items, doctorItem{
-				ID: "ip_forward", TitleEN: "IPv4 Forwarding", TitleFA: "فورواردینگ IPv4",
-				Status: "warn", DetailEN: "Disabled on master host", DetailFA: "روی مستر غیرفعال است",
-				FixKey: "sysctl-forward",
-			})
+	if !h.tenantMode {
+		if b, err := os.ReadFile("/proc/sys/net/ipv4/ip_forward"); err == nil {
+			if strings.TrimSpace(string(b)) == "1" {
+				items = append(items, doctorItem{
+					ID: "ip_forward", TitleEN: "IPv4 Forwarding", TitleFA: "فورواردینگ IPv4",
+					Status: "ok", DetailEN: "Enabled (net.ipv4.ip_forward=1)", DetailFA: "فعال است",
+				})
+			} else {
+				items = append(items, doctorItem{
+					ID: "ip_forward", TitleEN: "IPv4 Forwarding", TitleFA: "فورواردینگ IPv4",
+					Status: "warn", DetailEN: "Disabled on master host", DetailFA: "روی مستر غیرفعال است",
+					FixKey: "sysctl-forward",
+				})
+			}
 		}
-	}
 
-	if b, err := os.ReadFile("/proc/sys/net/ipv4/tcp_congestion_control"); err == nil {
-		cc := strings.TrimSpace(string(b))
-		if cc == "bbr" {
-			items = append(items, doctorItem{
-				ID: "bbr", TitleEN: "TCP BBR Congestion Control", TitleFA: "کنترل ازدحام BBR",
-				Status: "ok", DetailEN: "Active (bbr)", DetailFA: "فعال است (bbr)",
-			})
-		} else {
-			items = append(items, doctorItem{
-				ID: "bbr", TitleEN: "TCP BBR Congestion Control", TitleFA: "کنترل ازدحام BBR",
-				Status: "warn", DetailEN: "Current: " + cc + " (BBR recommended)", DetailFA: "مقدار فعلی: " + cc,
-				FixKey: "sysctl-bbr",
-			})
+		if b, err := os.ReadFile("/proc/sys/net/ipv4/tcp_congestion_control"); err == nil {
+			cc := strings.TrimSpace(string(b))
+			if cc == "bbr" {
+				items = append(items, doctorItem{
+					ID: "bbr", TitleEN: "TCP BBR Congestion Control", TitleFA: "کنترل ازدحام BBR",
+					Status: "ok", DetailEN: "Active (bbr)", DetailFA: "فعال است (bbr)",
+				})
+			} else {
+				items = append(items, doctorItem{
+					ID: "bbr", TitleEN: "TCP BBR Congestion Control", TitleFA: "کنترل ازدحام BBR",
+					Status: "warn", DetailEN: "Current: " + cc + " (BBR recommended)", DetailFA: "مقدار فعلی: " + cc,
+					FixKey: "sysctl-bbr",
+				})
+			}
 		}
 	}
 
@@ -647,6 +651,10 @@ func (h *Handler) handleOpsDoctorFix(w http.ResponseWriter, r *http.Request) {
 	key := strings.TrimSpace(req.FixKey)
 	switch {
 	case key == "sysctl-forward":
+		if h.tenantMode {
+			fail(w, http.StatusForbidden, "host sysctl repair is restricted to superadmin")
+			return
+		}
 		out, err := exec.Command("sysctl", "-w", "net.ipv4.ip_forward=1", "net.ipv6.conf.all.forwarding=1").CombinedOutput()
 		if err != nil {
 			fail(w, http.StatusInternalServerError, "sysctl failed: "+strings.TrimSpace(string(out)))
@@ -654,6 +662,10 @@ func (h *Handler) handleOpsDoctorFix(w http.ResponseWriter, r *http.Request) {
 		}
 		writeJSON(w, http.StatusOK, map[string]any{"ok": true, "message": "IPv4/IPv6 forwarding enabled"})
 	case key == "sysctl-bbr":
+		if h.tenantMode {
+			fail(w, http.StatusForbidden, "host sysctl repair is restricted to superadmin")
+			return
+		}
 		_ = exec.Command("modprobe", "tcp_bbr").Run()
 		out, err := exec.Command("sysctl", "-w", "net.core.default_qdisc=fq", "net.ipv4.tcp_congestion_control=bbr").CombinedOutput()
 		if err != nil {
@@ -681,8 +693,12 @@ func (h *Handler) handleOpsDoctorFix(w http.ResponseWriter, r *http.Request) {
 		}
 		unit := fmt.Sprintf("mcontrol-tun-%d.service", tun.ID)
 		cmd := fmt.Sprintf("systemctl restart %s && sleep 1 && systemctl is-active %s", sshclient.ShQuote(unit), sshclient.ShQuote(unit))
+		engLow := strings.ToLower(strings.TrimSpace(tun.Engine))
+		foreignFirst := (engLow == "mpulse" && mpulseIsDirect(tun)) ||
+			(engLow == "wattun" && !wattunIsReverse(tun)) ||
+			engLow == "paqet" || engLow == "gost"
 		var r1, r2 sshclient.Result
-		if tun.Engine == "mpulse" && mpulseIsDirect(tun) {
+		if foreignFirst {
 			r2 = h.runOnServer(frS, cmd, 20*time.Second)
 			r1 = h.runOnServer(irS, cmd, 20*time.Second)
 		} else {

@@ -408,15 +408,19 @@ function getMCToken() {
 
 async function rpc(action, data) {
   const tok = getMCToken();
-  const r = await fetch('api/license/owner/rpc', {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      ...(tok ? { 'Authorization': 'Bearer ' + tok } : {})
-    },
-    body: JSON.stringify({ action, data: data || {} })
-  });
-  return r.json().catch(() => ({ ok: false, error: 'Invalid response' }));
+  try {
+    const r = await fetch('api/license/owner/rpc', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        ...(tok ? { 'Authorization': 'Bearer ' + tok } : {})
+      },
+      body: JSON.stringify({ action, data: data || {} })
+    });
+    return await r.json().catch(() => ({ ok: false, error: 'Invalid response (HTTP ' + r.status + ')' }));
+  } catch (e) {
+    return { ok: false, error: (e && e.message) || 'Network error' };
+  }
 }
 
 function switchTab(name) {

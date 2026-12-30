@@ -2944,7 +2944,7 @@ body.light .wa-err-box { color: #be123c; background: rgba(225, 29, 72, 0.1); }
         <div class="wa-card">
           <div class="wa-between" style="margin-bottom:8px;">
             <strong style="font-size:.86rem;" data-i="upd_panel">بروزرسانی پنل</strong>
-            <span class="wa-pill sky mono" id="wupd-cur-ver">v1.1.5</span>
+            <span class="wa-pill sky mono" id="wupd-cur-ver">v1.2.0</span>
           </div>
           <div style="font-size:.76rem; color:var(--muted); margin-bottom:8px;" id="wupd-info" data-i="upd_hint">برای بررسی آخرین نسخه روی دکمه زیر بزنید.</div>
           <div id="wupd-sources" style="display:flex; flex-direction:column; gap:5px; font-size:.74rem; margin-bottom:10px; padding:8px 10px; border-radius:10px; background:var(--card2,rgba(255,255,255,.04)); border:1px solid var(--border);">
@@ -6486,7 +6486,7 @@ async function waServerIranCheck(id) {
   const r = await api('api/servers/' + id + '/iran-check', 'POST', {}, 30000);
   const rows = (r && r.results) || [];
   const txt = rows.length
-    ? rows.map(x => `${x.reachable ? '' : ''} ${x.iran_name} (${x.iran_host}) — ${x.ping_ms || 'N/A'} [${x.tcp_status || ''}]`).join('\n')
+    ? rows.map(x => `${x.reachable ? '[OK]' : '[FAIL]'} ${x.iran_name} (${x.iran_host}) — ${x.ping_ms || 'N/A'} [${x.tcp_status || ''}]`).join('\n')
     : ((r && (r.message || r.error)) || 'No Iran nodes');
   waShowOut(lang === 'fa' ? 'بررسی دسترسی از ایران' : 'Iran Reachability', txt);
 }
@@ -6628,10 +6628,10 @@ async function waResetTunnelTraffic(id, btn) {
 }
 function waMpCat(tr, ex) {
   const t = String(tr || '').split('@')[0].trim().toLowerCase();
-  if (ex && String(ex.preset || '').toLowerCase() === 'gaming') return 'mpulse_gaming';
   if (['hybrid', 'udp-game', 'udpsmux', 'udp', 'pulse-udp', 'mhybrid', 'mudp'].includes(t)) return 'mpulse_gaming';
   if (['pulse-ipip', 'pulse-l3', 'pulse-mesh', 'pulse-mtls', 'pulse-grpc', 'pulse-ws', 'pulse-stealth', 'pulse-dns', 'pulse-icmp', 'mipip', 'mgre', 'mxlan', 'mtls', 'mgrpc', 'mws', 'mstealth', 'mdns', 'micmp'].includes(t)) return 'mpulse_direct';
   if (['pulse-realitymux', 'pulse-xhttpsmux', 'pulse-xhttpmux', 'pulse-tlsmux', 'pulse-kcpmux', 'udpmux', 'tcp-mux', 'tls-mux'].includes(t) || t.endsWith('mux')) return 'mpulse_mux';
+  if (ex && String(ex.preset || '').toLowerCase() === 'gaming') return 'mpulse_gaming';
   return 'mpulse_rev';
 }
 function waEngKey(eng, tr, ex) {
@@ -7713,7 +7713,8 @@ function waShowTunnelInfo(id) {
   const tr = String(t.transport || '').split('@')[0];
   const isAct = t.status === 'active';
   const conn = lp.connected !== undefined ? !!lp.connected : isAct;
-  const canRot = eng === 'mpulse' ? String(tr || '').toLowerCase() !== 'pulse-l3' : ['wattun', 'backhaul', 'rathole', 'paqet', 'vxlan'].includes(eng);
+  const trLow = String(tr || '').toLowerCase();
+  const canRot = eng === 'mpulse' ? !['pulse-l3', 'pulse-ipip', 'pulse-icmp'].includes(trLow) : (eng === 'wattun' ? trLow !== 'icmp' : ['backhaul', 'rathole', 'paqet', 'vxlan'].includes(eng));
   const mkRow = (k, v, copyVal, isMono) => {
     if (!v) return '';
     return `<div class="wa-info-row"><span class="wa-info-k">${esc(k)}</span><span class="wa-info-v ${isMono ? 'mono' : ''}"><span>${esc(v)}</span>${copyVal ? `<button type="button" class="wa-btn sm" style="padding:3px 6px;" data-val="${esc(copyVal)}" onclick="copyText(this.dataset.val,'${esc(k)}')">${waIco('copy',11)}</button>` : ''}</span></div>`;
@@ -8874,7 +8875,7 @@ async function waCheckUpdate(quiet) {
     const r = await api('api/update/check');
     if (r && r.ok) {
       const c = r.check || {};
-      const curVer = 'v' + (c.current_version || '1.1.5') + (c.installed_beta_build > 0 ? (' • B' + c.installed_beta_build) : '');
+      const curVer = 'v' + (c.current_version || '1.2.0') + (c.installed_beta_build > 0 ? (' • B' + c.installed_beta_build) : '');
       if ($('wa-ver-lbl')) $('wa-ver-lbl').textContent = curVer;
       if ($('wa-dr-ver')) $('wa-dr-ver').textContent = curVer;
       if ($('wupd-cur-ver')) $('wupd-cur-ver').textContent = curVer;
@@ -10403,7 +10404,7 @@ function tmuRenderHosts() {
         ? `<span class="tmu-warn-ring" title="${!it.online ? 'Offline / Check Auth' : 'Password needed'}">!</span>`
         : '');
     const delBtn = it.kind === 'custom'
-      ? `<button type="button" class="tmu-mini-act" style="color:#fda4af;" onclick="event.stopPropagation(); tmuDeleteCustomHost('${esc(it.custom.host)}', ${+it.custom.port || 22})" title="Delete">×</button>`
+      ? `<button type="button" class="tmu-mini-act" style="color:#fda4af;" data-host="${esc(it.custom.host)}" data-port="${+it.custom.port || 22}" onclick="event.stopPropagation(); tmuDeleteCustomHost(this.dataset.host, +this.dataset.port || 22)" title="Delete">×</button>`
       : '';
     return `<div class="tmu-host-card ${isLive ? 'is-live' : ''}" data-hkey="${esc(it.key)}" onclick="tmuOnHostCardTap(this.dataset.hkey)">
       <div class="tmu-host-l">
@@ -11202,7 +11203,7 @@ function tmuSftpRenderList() {
     const sub = `${szTxt} · ${e.mode || '0644'}${e.mtime ? ' · ' + tmuFmtDate(e.mtime) : ''}`;
     return `<div class="tmu-f-row ${isSel ? 'sel' : ''}" data-path="${esc(e.path)}" onclick="tmuSftpRowTap(this.dataset.path)">
       <div class="tmu-f-l">
-        ${TMU.sftp.selectMode ? `<input type="checkbox" class="tmu-f-chk" ${isSel ? 'checked' : ''} onclick="event.stopPropagation(); tmuSftpToggleItem('${esc(e.path)}')">` : ''}
+        ${TMU.sftp.selectMode ? `<input type="checkbox" class="tmu-f-chk" ${isSel ? 'checked' : ''} data-path="${esc(e.path)}" onclick="event.stopPropagation(); tmuSftpToggleItem(this.dataset.path)">` : ''}
         <div class="tmu-f-ico ${icoCls}">${ico}</div>
         <div class="tmu-f-meta">
           <div class="tmu-f-name">${esc(e.name)}</div>
@@ -11554,7 +11555,7 @@ function tmuS2sRenderBrowser() {
     const picked = TMU.s2s.pickedPaths.has(e.path);
     return `<div class="tmu-s2s-item ${picked ? 'picked' : ''}" data-p="${esc(e.path)}" data-dir="${e.is_dir ? '1' : '0'}" onclick="tmuS2sRowTap(this.dataset.p, this.dataset.dir==='1')">
       <span style="display:flex;align-items:center;gap:6px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">
-        ${isPull ? `<input type="checkbox" ${picked ? 'checked' : ''} onclick="event.stopPropagation(); tmuS2sTogglePick('${esc(e.path)}')" style="accent-color:#35d07f;">` : ''}
+        ${isPull ? `<input type="checkbox" ${picked ? 'checked' : ''} data-path="${esc(e.path)}" onclick="event.stopPropagation(); tmuS2sTogglePick(this.dataset.path)" style="accent-color:#35d07f;">` : ''}
         <span>${e.is_dir ? '[D]' : '[F]'}</span>
         <span>${esc(e.name)}</span>
       </span>

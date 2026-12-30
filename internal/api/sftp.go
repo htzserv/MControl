@@ -1003,6 +1003,7 @@ func (h *Handler) resolveSFTPTarget(r *http.Request, target string, custom *sftp
 				AuthType:   "password",
 				KnownKey:   knownKey,
 				SocksProxy: px,
+				PublicOnly: h.tenantMode || strings.HasPrefix(user, "tenant:"),
 			},
 			OnHostKey: func(fp string) {
 				if knownKey == "" && fp != "" {
@@ -1393,6 +1394,12 @@ func (h *Handler) handleSFTPDLTicket(w http.ResponseWriter, r *http.Request) {
 	}
 	tok := hex.EncodeToString(b[:])
 	now := time.Now()
+	if h.lic != nil {
+		if locked, lmsg := h.lic.IsLocked(); locked {
+			fail(w, http.StatusLocked, lmsg)
+			return
+		}
+	}
 	sftpDLTicketMu.Lock()
 	for k, v := range sftpDLTickets {
 		if now.After(v.expires) {
@@ -2317,6 +2324,12 @@ func (h *Handler) handleSFTPDownloadGet(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 	now := time.Now()
+	if h.lic != nil {
+		if locked, lmsg := h.lic.IsLocked(); locked {
+			fail(w, http.StatusLocked, lmsg)
+			return
+		}
+	}
 	sftpDLTicketMu.Lock()
 	ent, ok := sftpDLTickets[tok]
 	if ok && ent.handler == h {
@@ -2509,8 +2522,10 @@ func (h *Handler) handleSFTPTransfer(w http.ResponseWriter, r *http.Request) {
 			fail(w, http.StatusBadRequest, "invalid or protected destination path: "+dp)
 			return
 		}
-		if req.SrcTarget == req.DstTarget && req.SrcTarget != "custom" && sp == dp {
-			fail(w, http.StatusBadRequest, "source and destination cannot be identical")
+		sameEndpoint := (req.SrcTarget == req.DstTarget && req.SrcTarget != "custom") ||
+			(!srcRT.IsLocal && !dstRT.IsLocal && strings.EqualFold(srcRT.SSHTarget.Host, dstRT.SSHTarget.Host) && srcRT.SSHTarget.Port == dstRT.SSHTarget.Port)
+		if sameEndpoint && (sp == dp || strings.HasPrefix(dp, sp+"/")) {
+			fail(w, http.StatusBadRequest, "source and destination cannot be identical or nested")
 			return
 		}
 
@@ -2597,6 +2612,21 @@ func (h *Handler) transferOneItem(ctx context.Context, srcRT *resolvedSFTPTarget
 			_ = os.RemoveAll(lpSrc)
 		}
 		return 0, nil
+	}
+
+	// Fast path: same remote server move (atomic rename, avoids tar-pipe + rm -rf data loss on renamed dirs!)
+	if move && !srcRT.IsLocal && !dstRT.IsLocal && strings.EqualFold(srcRT.SSHTarget.Host, dstRT.SSHTarget.Host) && srcRT.SSHTarget.Port == dstRT.SSHTarget.Port {
+		if isDir && (dp == sp || strings.HasPrefix(dp, sp+"/")) {
+			return 0, errors.New("cannot move a folder into itself")
+		}
+		if cli, cleanup, err := srcRT.dialSSH(ctx); err == nil {
+			defer cleanup()
+			mvCmd := fmt.Sprintf("mkdir -p -- %s && mv -f -- %s %s", sshclient.ShQuote(path.Dir(dp)), sshclient.ShQuote(sp), sshclient.ShQuote(dp))
+			if err := sshStreamCmd(cli, mvCmd, nil, nil); err != nil {
+				return 0, err
+			}
+			return 0, nil
+		}
 	}
 
 	// Streaming io.Pipe transfer between Source and Destination (zero full-file RAM buffering!)

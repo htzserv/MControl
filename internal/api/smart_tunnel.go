@@ -520,14 +520,8 @@ func (h *Handler) runSmartTunnelJob(iran, foreign *db.Server, customName, normPo
 	}()
 
 	// ── PHASE 1: Wipe lab + Probe IPv6 + Probe Backhaul versions on both sides ──
-	irV4 := strings.TrimSpace(iran.IPv4)
-	if irV4 == "" || !isValidIPv4Addr(irV4) {
-		irV4 = strings.TrimSpace(iran.Host)
-	}
-	frV4 := strings.TrimSpace(foreign.IPv4)
-	if frV4 == "" || !isValidIPv4Addr(frV4) {
-		frV4 = strings.TrimSpace(foreign.Host)
-	}
+	irV4 := effectiveServerIPv4(iran)
+	frV4 := effectiveServerIPv4(foreign)
 	irV6 := strings.TrimSpace(iran.IPv6)
 	frV6 := strings.TrimSpace(foreign.IPv6)
 	var irBHVer, frBHVer string
@@ -1386,14 +1380,8 @@ func (h *Handler) handleTunnelPairPing(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	irV4 := strings.TrimSpace(iran.IPv4)
-	if irV4 == "" || !isValidIPv4Addr(irV4) {
-		irV4 = strings.TrimSpace(iran.Host)
-	}
-	frV4 := strings.TrimSpace(foreign.IPv4)
-	if frV4 == "" || !isValidIPv4Addr(frV4) {
-		frV4 = strings.TrimSpace(foreign.Host)
-	}
+	irV4 := effectiveServerIPv4(iran)
+	frV4 := effectiveServerIPv4(foreign)
 	irV6 := strings.TrimSpace(iran.IPv6)
 	frV6 := strings.TrimSpace(foreign.IPv6)
 

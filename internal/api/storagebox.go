@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"mime"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -87,7 +88,11 @@ func (h *Handler) storageBoxDir() string {
 // while strictly preventing path traversal, absolute paths, or NUL bytes.
 func sanitizeStorageBoxPath(raw string) (string, error) {
 	s := strings.ReplaceAll(strings.TrimSpace(raw), "\\", "/")
-	s = strings.ReplaceAll(s, "\x00", "")
+	for _, r := range s {
+		if r < 0x20 || r == 0x7f {
+			return "", fmt.Errorf("invalid control character in path")
+		}
+	}
 	s = strings.TrimLeft(s, "/")
 	if s == "" || len(s) > 420 {
 		return "", fmt.Errorf("invalid path")
@@ -337,7 +342,7 @@ func (h *Handler) handleStorageBoxDownload(w http.ResponseWriter, r *http.Reques
 		}
 		dlName := strings.ReplaceAll(filepath.Base(clean), `"`, "") + ".tar.gz"
 		w.Header().Set("Content-Type", "application/gzip")
-		w.Header().Set("Content-Disposition", fmt.Sprintf(`attachment; filename="%s"`, dlName))
+		w.Header().Set("Content-Disposition", mime.FormatMediaType("attachment", map[string]string{"filename": dlName}))
 		w.Header().Set("Content-Length", strconv.Itoa(len(raw)))
 		_, _ = w.Write(raw)
 		return

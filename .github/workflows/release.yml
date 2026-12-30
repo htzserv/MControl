@@ -26,6 +26,10 @@ on:
 permissions:
   contents: write
 
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
 env:
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
 
@@ -159,12 +163,46 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           REL_TAG: ${{ steps.ver.outputs.tag }}
+          MC_VER: ${{ steps.ver.outputs.version }}
         run: |
           set -euo pipefail
+          python3 - <<'PYEOF'
+          import os, re
+          ver = os.environ["MC_VER"]
+          tag = os.environ["REL_TAG"]
+          title = f"MControl {tag}"
+          notes = ""
+          if os.path.exists("CHANGELOG.md"):
+              txt = open("CHANGELOG.md", encoding="utf-8").read()
+              m = re.search(rf"(?m)^##\s+v?{re.escape(ver)}\b(.*)$", txt)
+              if m:
+                  sub = m.group(1).strip()
+                  if sub:
+                      sub = re.sub(r"^[—–\-:|]+\s*", "", sub).strip()
+                      if sub.startswith("(") and sub.endswith(")"):
+                          sub = sub[1:-1].strip()
+                      if sub:
+                          title = f"MControl {tag} — {sub}"
+                  start = m.end()
+                  m2 = re.search(r"(?m)^##\s+v?[0-9]+", txt[start:])
+                  end = start + m2.start() if m2 else len(txt)
+                  notes = txt[start:end].strip()
+          open("dist/release-title.txt", "w", encoding="utf-8").write(title)
+          open("dist/release-notes.md", "w", encoding="utf-8").write(notes)
+          PYEOF
+          REL_TITLE=$(cat dist/release-title.txt)
           if gh release view "$REL_TAG" >/dev/null 2>&1; then
-            gh release edit "$REL_TAG" --title "MControl ${REL_TAG}" --latest
+            if [ -s dist/release-notes.md ]; then
+              gh release edit "$REL_TAG" --title "$REL_TITLE" --notes-file dist/release-notes.md --latest
+            else
+              gh release edit "$REL_TAG" --title "$REL_TITLE" --latest
+            fi
           else
-            gh release create "$REL_TAG" --title "MControl ${REL_TAG}" --generate-notes --latest
+            if [ -s dist/release-notes.md ]; then
+              gh release create "$REL_TAG" --title "$REL_TITLE" --notes-file dist/release-notes.md --latest
+            else
+              gh release create "$REL_TAG" --title "$REL_TITLE" --generate-notes --latest
+            fi
           fi
           ASSETS=(
             dist/VERSION
@@ -217,12 +255,13 @@ jobs:
           TITLE="MControl Rolling Beta (${MC_VER}-beta.${MC_BNUM})"
           NOTES="Rolling Beta Build **#${MC_BNUM}** (\`${MC_SHA}\`) based on \`v${MC_VER}\`."
           if gh release view "beta-latest" >/dev/null 2>&1; then
-            gh release edit "beta-latest" --title "$TITLE" --notes "$NOTES" --prerelease --latest=false
+            gh release edit "beta-latest" --title "$TITLE" --notes "$NOTES" --target "${{ github.sha }}" --prerelease --latest=false
           else
-            gh release create "beta-latest" --title "$TITLE" --notes "$NOTES" --prerelease --latest=false
+            gh release create "beta-latest" --title "$TITLE" --notes "$NOTES" --target "${{ github.sha }}" --prerelease --latest=false
           fi
           ASSETS=(
             dist/VERSION
+            dist/CHANGELOG.md
             dist/beta-meta.json
             dist/mcontrol-cli.sh
             dist/main.sh

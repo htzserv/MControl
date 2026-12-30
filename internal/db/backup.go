@@ -483,6 +483,17 @@ func (s *Store) SelectiveRestore(srcDBPath string, srcKey []byte, secs map[strin
 				if skipKeys[k] {
 					continue
 				}
+				if !secs["servers"] && (k == "term_host_keys_json" || k == "agent_cert_pins_json" || k == "term_custom_hosts" ||
+					k == "server_tags_json" || k == "server_quotas_json" || k == "ui_order_servers" ||
+					strings.HasPrefix(k, "sb_push_") || strings.HasPrefix(k, "svc_watch_")) {
+					continue
+				}
+				if !secs["tunnels"] && (k == "smart_autofailover_json" || k == "tunnel_healer_cfg" || k == "ui_order_tunnels") {
+					continue
+				}
+				if !secs["monitors"] && (k == "uptime_notify_cfg_enc" || k == "ui_public_theme_json") {
+					continue
+				}
 				v = reencryptVal(v)
 				if _, err := tx.Exec(`INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)`, k, v); err != nil {
 					rows.Close()

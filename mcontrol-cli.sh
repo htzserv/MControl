@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# MControl v1.1.5 — MDesign Terminal Menu (Static IP-Only Header)
-MODULE_VERSION="1.1.5"
+# MControl v1.2.0 — First Public Release · MDesign Terminal Menu (Static IP-Only Header)
+MODULE_VERSION="1.2.0"
 set -u
 umask 077
 
@@ -493,26 +493,28 @@ update_mcontrol() {
         echo -e "  ${R}✖ Downloaded binary is empty.${NC}"
         return
     fi
-    if mc_http_get "${base_url}/mcontrol-linux-${arch}.sha256" "$tmp_sha" 20 2>/dev/null && [[ -s "$tmp_sha" ]]; then
-        local exp got
-        exp=$(awk '{print $1}' "$tmp_sha" | tr -d '[:space:]')
-        got=$(sha256sum "$tmp_bin" | awk '{print $1}')
-        rm -f "$tmp_sha"
-        if [[ -n "$exp" && "${exp,,}" != "${got,,}" ]]; then
-            rm -f "$tmp_bin"
-            echo -e "  ${R}✖ SHA-256 mismatch! Update aborted.${NC}"
-            return
-        fi
-        echo -e "  ${G}✓ Binary SHA-256 verified.${NC}"
-    else
-        rm -f "$tmp_sha" 2>/dev/null || true
+    if ! mc_http_get "${base_url}/mcontrol-linux-${arch}.sha256" "$tmp_sha" 20 2>/dev/null || [[ ! -s "$tmp_sha" ]]; then
+        rm -f "$tmp_bin" "$tmp_sha" 2>/dev/null || true
+        echo -e "  ${R}✖ Checksum file (.sha256) unavailable — refusing to install unverified binary.${NC}"
+        return
     fi
+    local exp got
+    exp=$(awk '{print $1}' "$tmp_sha" | tr -d '[:space:]')
+    got=$(sha256sum "$tmp_bin" | awk '{print $1}')
+    rm -f "$tmp_sha"
+    if [[ ${#exp} -ne 64 || "${exp,,}" != "${got,,}" ]]; then
+        rm -f "$tmp_bin"
+        echo -e "  ${R}✖ SHA-256 mismatch! Update aborted.${NC}"
+        return
+    fi
+    echo -e "  ${G}✓ Binary SHA-256 verified.${NC}"
     chmod 755 "$tmp_bin"
     [[ -f "$BIN" ]] && cp -f "$BIN" "${BIN}.bak" 2>/dev/null || true
     mv -f "$tmp_bin" "$BIN"
     printf '%s\n' "$ch"  > "${CHANNEL_FILE}"
     printf '%s\n' "$src" > "${DATA_DIR}/.source"
     if [[ "$ch" == "beta" ]]; then
+        db_set beta_builds "1" 2>/dev/null || true
         local tmp_meta="${DATA_DIR}/beta-meta.json.tmp" bnum=""
         if mc_http_get "${base_url}/beta-meta.json" "$tmp_meta" 15 2>/dev/null && [[ -s "$tmp_meta" ]]; then
             mv -f "$tmp_meta" "${DATA_DIR}/beta-meta.json"
@@ -527,6 +529,7 @@ update_mcontrol() {
     else
         rm -f "${DATA_DIR}/.beta_build" "${DATA_DIR}/beta-meta.json" 2>/dev/null || true
         db_set installed_beta_build "0" 2>/dev/null || true
+        db_set beta_builds "0" 2>/dev/null || true
     fi
 
     # Also refresh CLI wrapper script at /usr/local/bin/mcontrol from the exact same source

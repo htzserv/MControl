@@ -21,6 +21,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/htzserv/MControl/internal/sshclient"
 )
 
 const (
@@ -247,6 +249,9 @@ func isOutboundActive() bool {
 }
 
 func (h *Handler) telegramSocksProxy() string {
+	if h.tenantMode {
+		return ""
+	}
 	cfg := h.loadOutboundCfg()
 	if cfg.Enabled && cfg.UseTelegram && isOutboundActive() {
 		return fmt.Sprintf("127.0.0.1:%d", outboundSocksPort)
@@ -255,6 +260,9 @@ func (h *Handler) telegramSocksProxy() string {
 }
 
 func (h *Handler) githubSocksProxy() string {
+	if h.tenantMode {
+		return ""
+	}
 	cfg := h.loadOutboundCfg()
 	if cfg.Enabled && cfg.UseGitHub && isOutboundActive() {
 		return fmt.Sprintf("127.0.0.1:%d", outboundSocksPort)
@@ -263,6 +271,9 @@ func (h *Handler) githubSocksProxy() string {
 }
 
 func (h *Handler) datacenterSocksProxy() string {
+	if h.tenantMode {
+		return ""
+	}
 	cfg := h.loadOutboundCfg()
 	if cfg.Enabled && cfg.UseDatacenter && isOutboundActive() {
 		return fmt.Sprintf("127.0.0.1:%d", outboundSocksPort)
@@ -271,6 +282,9 @@ func (h *Handler) datacenterSocksProxy() string {
 }
 
 func (h *Handler) cloudflareSocksProxy() string {
+	if h.tenantMode {
+		return ""
+	}
 	cfg := h.loadOutboundCfg()
 	if cfg.Enabled && cfg.UseCloudflare && isOutboundActive() {
 		return fmt.Sprintf("127.0.0.1:%d", outboundSocksPort)
@@ -279,6 +293,9 @@ func (h *Handler) cloudflareSocksProxy() string {
 }
 
 func (h *Handler) geoSocksProxy() string {
+	if h.tenantMode {
+		return ""
+	}
 	cfg := h.loadOutboundCfg()
 	if cfg.Enabled && cfg.UseGeoIP && isOutboundActive() {
 		return fmt.Sprintf("127.0.0.1:%d", outboundSocksPort)
@@ -415,7 +432,11 @@ func parseNodeSummary(uri, source string) (outboundNode, bool) {
 				add := mapStr(vm, "add")
 				port := mapStr(vm, "port")
 				if add != "" {
-					addr = add + ":" + port
+					if port != "" {
+						addr = net.JoinHostPort(add, port)
+					} else {
+						addr = add
+					}
 				}
 				name = mapStr(vm, "ps")
 				netType = strings.ToLower(strings.TrimSpace(mapStr(vm, "net")))
@@ -618,16 +639,16 @@ func (h *Handler) handleOutboundInstallCore(w http.ResponseWriter, r *http.Reque
 	})
 }
 
-// handleOutboundReinstallCore completely removes existing Xray binaries & config on the Master server
-// and performs a clean fresh download (preferring online mirror/GitHub before local bundle cache),
-// then restarts Master Outbound if it was enabled.
+// handleOutboundReinstallCore downloads and validates a fresh Xray binary first,
+// then atomically swaps it in and restarts Master Outbound without stranding the server on failure.
 func (h *Handler) handleOutboundReinstallCore(w http.ResponseWriter, r *http.Request) {
 	outboundApplyMu.Lock()
-	_, _ = runBashWithTimeout(15*time.Second, "systemctl stop " + outboundUnit + " 2>/dev/null || true; rm -f /usr/local/bin/xray /usr/bin/xray /etc/mcontrol/xray-outbound.json " + filepath.Join(h.cacheDir(), "engines", "xray") + " 2>/dev/null || true; hash -r 2>/dev/null || true")
-	invalidateOutboundActiveCache()
-
 	bin, err := reinstallFreshXray(h.store.GetSettings().PanelMirrorURL, h.cacheDir())
-	invalidateXrayVersionCache()
+	if err == nil {
+		_, _ = runBashWithTimeout(15*time.Second, "systemctl stop "+outboundUnit+" 2>/dev/null || true; rm -f "+sshclient.ShQuote(filepath.Join(h.cacheDir(), "engines", "xray"))+" 2>/dev/null || true; hash -r 2>/dev/null || true")
+		invalidateOutboundActiveCache()
+		invalidateXrayVersionCache()
+	}
 	outboundApplyMu.Unlock()
 	if err != nil {
 		fail(w, http.StatusBadGateway, err.Error())
@@ -1150,9 +1171,6 @@ func parseLinkToXrayOutbound(link, tag string) (map[string]any, error) {
 			pcs, vcn, q.Get("mode"), q.Get("extra"), q.Get("authority"),
 		)
 		pass := u.User.Username()
-		if dec, err := url.QueryUnescape(pass); err == nil && dec != "" {
-			pass = dec
-		}
 		return map[string]any{
 			"tag":      tag,
 			"protocol": "trojan",
@@ -1331,8 +1349,8 @@ if [ "$ARCH" = "aarch64" ] || [ "$ARCH" = "arm64" ]; then
   GOARCH="arm64"
   ASSET="Xray-linux-arm64-v8a.zip"
 fi
-MIRROR="%s"
-BUNDLE_CACHE="%s/bundle/mcontrol-bundle-linux-${GOARCH}.tar.gz"
+MIRROR=%s
+BUNDLE_CACHE=%s"/bundle/mcontrol-bundle-linux-${GOARCH}.tar.gz"
 
 # 1) Fast offline install from local cached bundle if xray is inside it
 if [ -f "$BUNDLE_CACHE" ]; then
@@ -1372,7 +1390,7 @@ if command -v unzip >/dev/null 2>&1; then
 else
   python3 -c "import zipfile; zipfile.ZipFile('$TMPD/xray.zip').extract('xray', '$TMPD')"
 fi
-install -m 755 "$TMPD/xray" /usr/local/bin/xray`, mirrorBase, cacheDir, proxyFlag, proxyFlag)
+install -m 755 "$TMPD/xray" /usr/local/bin/xray`, sshclient.ShQuote(mirrorBase), sshclient.ShQuote(cacheDir), proxyFlag, proxyFlag)
 	out, err := runBashWithTimeout(120*time.Second, script)
 	if err != nil {
 		return "", fmt.Errorf("failed to install xray (mirror & github): %s (%w)", strings.TrimSpace(string(out)), err)
@@ -1399,8 +1417,8 @@ if [ "$ARCH" = "aarch64" ] || [ "$ARCH" = "arm64" ]; then
   GOARCH="arm64"
   ASSET="Xray-linux-arm64-v8a.zip"
 fi
-MIRROR="%s"
-BUNDLE_CACHE="%s/bundle/mcontrol-bundle-linux-${GOARCH}.tar.gz"
+MIRROR=%s
+BUNDLE_CACHE=%s"/bundle/mcontrol-bundle-linux-${GOARCH}.tar.gz"
 
 # 1) Fresh direct download from Iran Mirror (ParsPack — stall-protected so foreign hosts fail over in 6s)
 if curl -4 -fsSL --connect-timeout 6 --speed-limit 8192 --speed-time 6 --max-time 35 "${MIRROR}/xray-linux-${GOARCH}" -o "$TMPD/xray" 2>/dev/null && [ -s "$TMPD/xray" ]; then
@@ -1449,7 +1467,7 @@ if [ -f "$BUNDLE_CACHE" ]; then
   fi
 fi
 echo "failed to download or extract fresh xray binary" >&2
-exit 1`, mirrorBase, cacheDir)
+exit 1`, sshclient.ShQuote(mirrorBase), sshclient.ShQuote(cacheDir))
 	out, err := runBashWithTimeout(120*time.Second, script)
 	if err != nil {
 		return "", fmt.Errorf("failed to reinstall xray: %s (%w)", strings.TrimSpace(string(out)), err)

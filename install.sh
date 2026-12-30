@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# MControl v1.1.5 — 2-Step MDesign Interactive Installer (Step 1: Iran/Foreign -> Step 2: Stable/Beta ± Engines)
-MODULE_VERSION="1.1.5"
+# MControl v1.2.0 — First Public Release · 2-Step MDesign Interactive Installer (Step 1: Iran/Foreign -> Step 2: Stable/Beta ± Engines)
+MODULE_VERSION="1.2.0"
 set -euo pipefail
 umask 077
 
@@ -416,22 +416,23 @@ mc_http_fetch() {
         if command -v timeout >/dev/null 2>&1; then
             werr=$(timeout 180 wget -4 --tries=1 --timeout=15 -O "$dest" "$url" 2>&1) || wrc=$?
             if [[ "$wrc" -eq 0 && -s "$dest" ]]; then return 0; fi
+            [[ "$wrc" -eq 0 ]] && wrc=1
             rm -f "$dest" 2>/dev/null || true
-            if [[ "$wrc" -eq 5 ]]; then
-                wrc=0
-                if [[ "$wrc" -eq 0 && -s "$dest" ]]; then return 0; fi
-            elif [[ "$wrc" -eq 4 ]]; then
+            if [[ "$wrc" -eq 4 ]]; then
                 wrc=0
                 werr=$(timeout 180 wget --tries=1 --timeout=15 -O "$dest" "$url" 2>&1) || wrc=$?
                 if [[ "$wrc" -eq 0 && -s "$dest" ]]; then return 0; fi
+                [[ "$wrc" -eq 0 ]] && wrc=1
             fi
         else
             werr=$(wget --tries=1 --timeout=15 -O "$dest" "$url" 2>&1) || wrc=$?
             if [[ "$wrc" -eq 0 && -s "$dest" ]]; then return 0; fi
+            [[ "$wrc" -eq 0 ]] && wrc=1
         fi
         MC_LAST_DL_ERR=$(printf '%s\n' "$werr" | tail -n 2 | tr '\r\n' ' ' | sed -E 's/[[:space:]]+/ /g' | cut -c1-180)
         rm -f "$dest" 2>/dev/null || true
-        return "${wrc:-1}"
+        (( wrc == 0 )) && wrc=1
+        return "$wrc"
     else
         MC_LAST_DL_ERR="neither curl nor wget installed"
         return 127
@@ -545,7 +546,6 @@ if [[ "$CHANNEL" == "beta" ]]; then
     if mc_dl "${RELEASE_BASE}/beta-meta.json" "${TMPD}/beta-meta.json" && [[ -s "${TMPD}/beta-meta.json" ]]; then
         BETA_NUM=$(grep -oE '"build"[[:space:]]*:[[:space:]]*[0-9]+' "${TMPD}/beta-meta.json" 2>/dev/null | grep -oE '[0-9]+' | head -n1 || true)
     fi
-    [[ -n "$BETA_NUM" ]] || BETA_NUM="latest"
 fi
 BIN_NAME="mcontrol-linux-${ARCH}"
 echo -e "  ${FR}├─${NC} ${C}Downloading MControl (${CHANNEL^^} · ${ARCH}) from ${SRC_LBL}...${NC}"
@@ -573,26 +573,25 @@ VERSION_TXT="$(mc_dl "${RELEASE_BASE}/VERSION" "${TMPD}/VERSION" && tr -d '[:spa
 
 mkdir -p "$INSTALL_DIR" "$DATA_DIR"
 chmod 700 "$DATA_DIR"
+install -m 0755 "$BIN" "$INSTALL_DIR/mcontrol"
 printf '%s\n' "$CHANNEL" > "${DATA_DIR}/.channel"
-if [[ "$CHANNEL" == "beta" && -n "$BETA_NUM" ]]; then
-    printf '%s\n' "$BETA_NUM" > "${DATA_DIR}/.beta_build"
+printf '%s\n' "$SOURCE"  > "${DATA_DIR}/.source"
+if [[ "$CHANNEL" == "beta" ]]; then
+    if [[ "${BETA_NUM:-}" =~ ^[0-9]+$ ]]; then
+        printf '%s\n' "$BETA_NUM" > "${DATA_DIR}/.beta_build"
+    fi
     [[ -s "${TMPD}/beta-meta.json" ]] && cp -f "${TMPD}/beta-meta.json" "${DATA_DIR}/beta-meta.json"
-elif [[ "$CHANNEL" != "beta" ]]; then
+    if [[ "${BETA_NUM:-}" =~ ^[0-9]+$ && -f "${DATA_DIR}/mcontrol.db" ]]; then
+        "${INSTALL_DIR}/mcontrol" -data "$DATA_DIR" -cli-set "installed_beta_build=${BETA_NUM}" 2>/dev/null || true
+        "${INSTALL_DIR}/mcontrol" -data "$DATA_DIR" -cli-set "beta_builds=1" 2>/dev/null || true
+    fi
+else
     rm -f "${DATA_DIR}/.beta_build" "${DATA_DIR}/beta-meta.json" 2>/dev/null || true
-    if [[ -f "${DATA_DIR}/mcontrol.db" ]] && command -v python3 >/dev/null 2>&1; then
-        python3 - "${DATA_DIR}/mcontrol.db" <<'PY' 2>/dev/null || true
-import sqlite3, sys
-try:
-    con = sqlite3.connect(sys.argv[1])
-    con.execute("INSERT OR REPLACE INTO settings(key,value) VALUES('installed_beta_build','0')")
-    con.commit()
-except Exception:
-    pass
-PY
+    if [[ -f "${DATA_DIR}/mcontrol.db" ]]; then
+        "${INSTALL_DIR}/mcontrol" -data "$DATA_DIR" -cli-set "installed_beta_build=0" 2>/dev/null || true
+        "${INSTALL_DIR}/mcontrol" -data "$DATA_DIR" -cli-set "beta_builds=0" 2>/dev/null || true
     fi
 fi
-printf '%s\n' "$SOURCE"  > "${DATA_DIR}/.source"
-install -m 0755 "$BIN" "$INSTALL_DIR/mcontrol"
 if [[ -n "$CLI_SRC" && -f "$CLI_SRC" ]]; then
     install -m 0755 "$CLI_SRC" /usr/local/bin/mcontrol
     echo -e "  ${FR}├─${NC} ${G}✓ Terminal menu installed (${W}mcontrol${G}).${NC}"

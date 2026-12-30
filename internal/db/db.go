@@ -1479,8 +1479,16 @@ func (s *Store) DeleteTunnelTraffic(tunnelID int64) error {
 }
 
 func (s *Store) DeleteTunnelsByServer(serverID int64) error {
-	_, err := s.db.Exec("DELETE FROM tunnels WHERE iran_server_id=? OR foreign_server_id=?", serverID, serverID)
-	return err
+	tx, err := s.db.Begin()
+	if err != nil {
+		return err
+	}
+	_, _ = tx.Exec("DELETE FROM tunnel_traffic WHERE tunnel_id IN (SELECT id FROM tunnels WHERE iran_server_id=? OR foreign_server_id=?)", serverID, serverID)
+	if _, err := tx.Exec("DELETE FROM tunnels WHERE iran_server_id=? OR foreign_server_id=?", serverID, serverID); err != nil {
+		_ = tx.Rollback()
+		return err
+	}
+	return tx.Commit()
 }
 
 func (s *Store) AddBenchmarkRun(r *BenchmarkRun) (int64, error) {

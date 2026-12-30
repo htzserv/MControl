@@ -433,6 +433,14 @@ func (h *Handler) runTunnelActionInternal(id int64, action string) string {
 	if err != nil {
 		return "tunnel not found"
 	}
+	if action == "start" || action == "restart" {
+		if h.isLicenseTunnelsCut() {
+			return "tunnels are currently cut by license administrator"
+		}
+		if qErr := h.checkLicenseActiveTunnelQuota(id); qErr != nil {
+			return qErr.Error()
+		}
+	}
 	iranSrv, _ := h.store.GetServerWithSecret(tun.IranServerID)
 	forSrv, _ := h.store.GetServerWithSecret(tun.ForeignServerID)
 	unit := fmt.Sprintf("mcontrol-tun-%d.service", id)
@@ -447,19 +455,39 @@ func (h *Handler) runTunnelActionInternal(id int64, action string) string {
 	default:
 		return "invalid action"
 	}
+	engLow := strings.ToLower(strings.TrimSpace(tun.Engine))
+	foreignFirst := (engLow == "mpulse" && mpulseIsDirect(tun)) ||
+		(engLow == "wattun" && !wattunIsReverse(tun)) ||
+		engLow == "paqet" || engLow == "gost"
 	var out strings.Builder
-	if iranSrv != nil {
-		r := h.runOnServer(iranSrv, cmd, 20*time.Second)
-		out.WriteString("[IRAN] " + strings.TrimSpace(r.Output) + "\n")
+	var rIr, rFr sshclient.Result
+	runIr := func() {
+		if iranSrv != nil {
+			rIr = h.runOnServer(iranSrv, cmd, 20*time.Second)
+			out.WriteString("[IRAN] " + strings.TrimSpace(rIr.Output) + "\n")
+		}
 	}
-	if forSrv != nil {
-		r := h.runOnServer(forSrv, cmd, 20*time.Second)
-		out.WriteString("[FOREIGN] " + strings.TrimSpace(r.Output) + "\n")
+	runFr := func() {
+		if forSrv != nil {
+			rFr = h.runOnServer(forSrv, cmd, 20*time.Second)
+			out.WriteString("[FOREIGN] " + strings.TrimSpace(rFr.Output) + "\n")
+		}
+	}
+	if foreignFirst && (action == "start" || action == "restart") {
+		runFr()
+		runIr()
+	} else {
+		runIr()
+		runFr()
 	}
 	if action == "stop" {
 		_ = h.store.UpdateTunnelStatus(id, "stopped", "")
 	} else if action == "start" || action == "restart" {
-		_ = h.store.UpdateTunnelStatus(id, "active", "")
+		if rIr.Err == nil && rFr.Err == nil {
+			_ = h.store.UpdateTunnelStatus(id, "active", "")
+		} else {
+			_ = h.store.UpdateTunnelStatus(id, "error", fmt.Sprintf("action %s failed", action))
+		}
 	}
 	return strings.TrimSpace(out.String())
 }
@@ -935,7 +963,15 @@ func (h *Handler) tgRenderTunnelWizardPage(token string, chatID, msgID int64, wi
 		iranSrv, _ := h.store.GetServerWithSecret(wiz.IranID)
 		_, pList, _ := normalizePorts(wiz.Ports)
 		checkList := append([]int{}, pList...)
-		if wiz.TunnelPort > 0 && wiz.Engine != "gre" && wiz.Engine != "ip6gre" && wiz.Engine != "ipip" && !(wiz.Engine == "mpulse" && !mpulseHasIranControlPort(wiz.Transport)) {
+		hasIrCtrlPort := wiz.TunnelPort > 0 && wiz.Engine != "gre" && wiz.Engine != "ip6gre" && wiz.Engine != "ipip" &&
+			!(wiz.Engine == "mpulse" && !mpulseHasIranControlPort(wiz.Transport))
+		if hasIrCtrlPort && wiz.Engine == "wattun" {
+			wc, _, _, wRev := normalizeWattunTransport(wiz.Transport)
+			if !wRev || wattunIsBareIPCarrier(wc) {
+				hasIrCtrlPort = false
+			}
+		}
+		if hasIrCtrlPort {
 			checkList = append(checkList, wiz.TunnelPort)
 		}
 		busyMap := h.probeBusyListeningPorts(iranSrv, checkList)
@@ -1058,6 +1094,10 @@ func (h *Handler) deployTunnelFromTGv2(token string, chatID, msgID int64, wiz *t
 			extraJSON = string(eb)
 		}
 	}
+	fwdMode := "internal"
+	if wiz.Engine == "gre" || wiz.Engine == "ip6gre" || wiz.Engine == "ipip" || wiz.Engine == "vxlan" {
+		fwdMode = "iptables"
+	}
 	tun := &db.Tunnel{
 		Name:            fmt.Sprintf("TG-%s-%d", strings.ToUpper(wiz.Engine), time.Now().Unix()%1000),
 		Engine:          wiz.Engine,
@@ -1068,7 +1108,7 @@ func (h *Handler) deployTunnelFromTGv2(token string, chatID, msgID int64, wiz *t
 		TunnelPort:      wiz.TunnelPort,
 		Token:           tok,
 		Ports:           normPorts,
-		Forwarder:       "iptables",
+		Forwarder:       fwdMode,
 		LBMode:          "none",
 		Status:          "deploying",
 	}
@@ -1240,6 +1280,10 @@ func (h *Handler) handleTGSmartWizardText(token string, chatID, userMsgID, menuI
 	}
 	if h.isLicenseTunnelsCut() {
 		h.tgRender(token, chatID, menuID, tgT(cfg, "✕ ساخت تانل توسط مدیریت لایسنس محدود شده است.", "✕ Tunnels are currently cut by license administrator."), h.mainMenuKB(cfg))
+		return
+	}
+	if fErr := h.checkLicenseFeature("msmart"); fErr != nil {
+		h.tgRender(token, chatID, menuID, "✕ "+tgEsc(fErr.Error()), h.mainMenuKB(cfg))
 		return
 	}
 	if qErr := h.checkLicenseQuota("tunnels"); qErr != nil {

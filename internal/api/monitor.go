@@ -256,12 +256,12 @@ func (h *Handler) sendUptimeTelegramWithCfg(cfg UptimeNotifyConfig, msg string) 
 		client := updater.MakeHTTPClient(12*time.Second, proxy)
 		req, err := http.NewRequest(http.MethodPost, apiURL, bytes.NewReader(bodyBytes))
 		if err != nil {
-			return err
+			return fmt.Errorf("%s", strings.ReplaceAll(err.Error(), tok, "<redacted>"))
 		}
 		req.Header.Set("Content-Type", "application/json")
 		resp, err := client.Do(req)
 		if err != nil {
-			return err
+			return fmt.Errorf("%s", strings.ReplaceAll(err.Error(), tok, "<redacted>"))
 		}
 		defer resp.Body.Close()
 		rb, _ := io.ReadAll(io.LimitReader(resp.Body, 4096))
@@ -271,7 +271,7 @@ func (h *Handler) sendUptimeTelegramWithCfg(cfg UptimeNotifyConfig, msg string) 
 		return nil
 	}
 
-	if isOutboundActive() {
+	if !h.tenantMode && isOutboundActive() {
 		if err := trySend(fmt.Sprintf("127.0.0.1:%d", outboundSocksPort)); err == nil {
 			return nil
 		}

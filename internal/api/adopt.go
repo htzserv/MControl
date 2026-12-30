@@ -131,6 +131,9 @@ func splitHostPortLoose(raw string) (string, int) {
 	if s == "" {
 		return "", 0
 	}
+	if net.ParseIP(strings.Trim(s, "[]")) != nil {
+		return cleanPeerIP(s), 0
+	}
 	if h, p, err := net.SplitHostPort(s); err == nil {
 		return cleanPeerIP(h), atoiSafe(p)
 	}
@@ -659,7 +662,7 @@ func parseMControlScan(out string, srv *db.Server) []DetectedMCTunnel {
 					}
 				}
 			}
-			if strings.Contains(cfg, "reverse: true") && dt.Transport != "" && !strings.HasSuffix(dt.Transport, "-rev") {
+			if strings.Contains(cfg, "reverse: true") && dt.Transport != "" && !strings.HasSuffix(dt.Transport, "-rev") && !strings.Contains(dt.Transport, "+") {
 				dt.Transport += "-rev"
 			}
 			portSet := map[int]bool{}

@@ -1615,6 +1615,10 @@ func (h *Handler) handleCFDomainExpiry(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	if qd := strings.ToLower(strings.TrimSpace(r.URL.Query().Get("domain"))); qd != "" && !seen[qd] {
+		if !validDomainRe.MatchString(qd) {
+			fail(w, http.StatusBadRequest, "invalid domain name")
+			return
+		}
 		domains = []string{qd}
 	}
 	if len(domains) == 0 {

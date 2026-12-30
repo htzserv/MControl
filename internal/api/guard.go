@@ -218,6 +218,10 @@ func (h *Handler) handleGuardApply(w http.ResponseWriter, r *http.Request) {
 	rules.WriteString("    iifname \"lo\" accept\n")
 	rules.WriteString("    iifname \"mctun*\" accept\n")
 	rules.WriteString("    iifname \"sit_mctun*\" accept\n")
+	rules.WriteString("    iifname \"mpl3_*\" accept\n")
+	rules.WriteString("    iifname \"mpmsh_*\" accept\n")
+	rules.WriteString("    iifname \"mpip_*\" accept\n")
+	rules.WriteString("    iifname \"mcvip*\" accept\n")
 	rules.WriteString("    ct state established,related accept\n")
 	if len(trustedV4) > 0 {
 		rules.WriteString("    ip saddr @trusted_v4 accept\n")
@@ -234,8 +238,12 @@ func (h *Handler) handleGuardApply(w http.ResponseWriter, r *http.Request) {
 	} else {
 		rules.WriteString(fmt.Sprintf("    tcp dport { 22, %d } accept\n", sshPort))
 	}
-	if srv.AgentPort > 0 {
-		rules.WriteString(fmt.Sprintf("    tcp dport %d accept\n", srv.AgentPort))
+	agPort := srv.AgentPort
+	if agPort <= 0 && srv.AuthMode == "peer" {
+		agPort = 2054
+	}
+	if agPort > 0 {
+		rules.WriteString(fmt.Sprintf("    tcp dport %d accept\n", agPort))
 	}
 	rules.WriteString("    icmp type { destination-unreachable, time-exceeded } accept\n")
 	rules.WriteString("    icmpv6 type { destination-unreachable, packet-too-big, time-exceeded, nd-router-advert, nd-neighbor-solicit, nd-neighbor-advert } accept\n")
@@ -281,7 +289,9 @@ fi
 `
 		geoApply = `
 CIDRS=$(grep -E '^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+/[0-9]+$' /etc/mcontrol/ir-v4.zone | paste -sd, -)
-[ -n "$CIDRS" ] && nft add element inet mcontrol_guard ir_v4 "{ $CIDRS }"
+if [ -n "$CIDRS" ]; then
+  printf 'add element inet mcontrol_guard ir_v4 { %s }\n' "$CIDRS" >> /etc/mcontrol/guard.nft.tmp
+fi
 `
 	}
 
@@ -289,9 +299,14 @@ CIDRS=$(grep -E '^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+/[0-9]+$' /etc/mcontrol/ir-v4.zo
 	safeCmd := "rm -f /run/mc-guard-safe.tok\n"
 	if req.SafeMode {
 		safeTok = randTunnelToken()[:12]
+		rollbackBody := fmt.Sprintf(`if [ -f /run/mc-guard-safe.tok ] && [ "$(cat /run/mc-guard-safe.tok 2>/dev/null)" = %s ]; then nft delete table inet mcontrol_guard 2>/dev/null || true; rm -f /run/mc-guard-safe.tok; fi`, sshclient.ShQuote(safeTok))
 		safeCmd = fmt.Sprintf(`echo %s > /run/mc-guard-safe.tok
-nohup bash -c 'sleep 90; if [ -f /run/mc-guard-safe.tok ] && [ "$(cat /run/mc-guard-safe.tok 2>/dev/null)" = %s ]; then nft delete table inet mcontrol_guard 2>/dev/null || true; rm -f /run/mc-guard-safe.tok; fi' >/dev/null 2>&1 &
-`, sshclient.ShQuote(safeTok), sshclient.ShQuote(safeTok))
+if command -v systemd-run >/dev/null 2>&1; then
+  systemd-run --no-block --on-active=90 --unit="mc-guard-rb-$$" /bin/bash -c %s >/dev/null 2>&1 || (nohup bash -c %s >/dev/null 2>&1 &)
+else
+  nohup bash -c %s >/dev/null 2>&1 &
+fi
+`, sshclient.ShQuote(safeTok), sshclient.ShQuote(rollbackBody), sshclient.ShQuote("sleep 90; "+rollbackBody), sshclient.ShQuote("sleep 90; "+rollbackBody))
 	}
 
 	applyScript := fmt.Sprintf(`set -e
@@ -303,11 +318,11 @@ fi
 mkdir -p /etc/mcontrol
 %scat <<'MC_GUARD_EOF' > /etc/mcontrol/guard.nft.tmp
 %sMC_GUARD_EOF
-nft -c -f /etc/mcontrol/guard.nft.tmp
+%snft -c -f /etc/mcontrol/guard.nft.tmp
 mv -f /etc/mcontrol/guard.nft.tmp /etc/mcontrol/guard.nft
-nft delete table inet mcontrol_guard 2>/dev/null || true
+%snft delete table inet mcontrol_guard 2>/dev/null || true
 nft -f /etc/mcontrol/guard.nft
-%s%secho "Guard Firewall applied cleanly"
+echo "Guard Firewall applied cleanly"
 `, geoFetch, rules.String(), geoApply, safeCmd)
 
 	res := h.runOnServer(srv, applyScript, 35*time.Second)

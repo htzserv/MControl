@@ -20,6 +20,10 @@ on:
 permissions:
   contents: write
 
+concurrency:
+  group: bundle-sync
+  cancel-in-progress: false
+
 env:
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
 
@@ -46,7 +50,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           BH_REPO: ${{ vars.BACKHAUL_REPO || 'htzserv/Backhaul' }}
-          FORCE_SYNC: ${{ github.event_name != 'schedule' || github.event.inputs.force == 'true' }}
+          FORCE_SYNC: ${{ (github.event_name == 'workflow_dispatch' && inputs.force) || github.event_name == 'repository_dispatch' || github.event_name == 'push' }}
           DISPATCH_MPULSE_VER: ${{ github.event.client_payload.version || '' }}
         run: |
           python3 - <<'PYEOF'
@@ -237,10 +241,8 @@ jobs:
               fi
             fi
           ) && [ -x bundle/bin/unzip ] && UZ_GOT=1 || true
-          if [ "$UZ_GOT" -eq 0 ]; then
-            echo "Building pure-Go static unzip fallback (CGO_ENABLED=0)..."
-            mkdir -p tmp_dl/gounzip
-            cat > tmp_dl/gounzip/main.go <<'GOUZEOF'
+          mkdir -p tmp_dl/gounzip
+          cat > tmp_dl/gounzip/main.go <<'GOUZEOF'
           package main
 
           import (
@@ -324,43 +326,13 @@ jobs:
           	}
           }
           GOUZEOF
+          if [ "$UZ_GOT" -eq 0 ]; then
+            echo "Building pure-Go static unzip fallback (amd64, CGO_ENABLED=0)..."
             (cd tmp_dl/gounzip && CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -ldflags="-s -w" -o "$GITHUB_WORKSPACE/bundle/bin/unzip" main.go) \
               && install -m 755 bundle/bin/unzip dist/unzip-linux-amd64 \
               && bundle/bin/unzip -v
           fi
-          mkdir -p tmp_dl/gounzip_arm
-          cat > tmp_dl/gounzip_arm/main.go <<'GOUZARMEOF'
-          package main
-          import ("archive/zip"; "fmt"; "io"; "os"; "path/filepath"; "strings")
-          func main() {
-          	dest, quiet, zpath := ".", false, ""
-          	args := os.Args[1:]
-          	for i := 0; i < len(args); i++ {
-          		switch args[i] {
-          		case "-v", "--version": fmt.Println("UnZip 6.00 (MControl static Go arm64)"); return
-          		case "-q", "-o", "-qo", "-oq": quiet = true
-          		case "-d": if i+1 < len(args) { i++; dest = args[i] }
-          		default: if !strings.HasPrefix(args[i], "-") && zpath == "" { zpath = args[i] }
-          		}
-          	}
-          	if zpath == "" { os.Exit(1) }
-          	r, err := zip.OpenReader(zpath); if err != nil { fmt.Fprintln(os.Stderr, err); os.Exit(1) }
-          	defer r.Close()
-          	absDest, _ := filepath.Abs(dest); _ = os.MkdirAll(absDest, 0755)
-          	for _, f := range r.File {
-          		out := filepath.Join(absDest, f.Name)
-          		if !strings.HasPrefix(out, absDest+string(os.PathSeparator)) && out != absDest { continue }
-          		if f.FileInfo().IsDir() { _ = os.MkdirAll(out, 0755); continue }
-          		_ = os.MkdirAll(filepath.Dir(out), 0755)
-          		rc, err := f.Open(); if err != nil { os.Exit(1) }
-          		w, err := os.OpenFile(out, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, f.Mode()|0600)
-          		if err != nil { rc.Close(); os.Exit(1) }
-          		_, err = io.Copy(w, rc); w.Close(); rc.Close(); if err != nil { os.Exit(1) }
-          		if !quiet { fmt.Println("  inflating:", f.Name) }
-          	}
-          }
-          GOUZARMEOF
-          (cd tmp_dl/gounzip_arm && CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build -ldflags="-s -w" -o "$GITHUB_WORKSPACE/bundle_arm64/bin/unzip" main.go) \
+          (cd tmp_dl/gounzip && CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build -ldflags="-s -w" -o "$GITHUB_WORKSPACE/bundle_arm64/bin/unzip" main.go) \
             && install -m 755 bundle_arm64/bin/unzip dist/unzip-linux-arm64 || true
 
           # 1d. APT Prerequisite & Repair helper script (bundled for both GitHub & Iran Mirror)
@@ -823,7 +795,7 @@ jobs:
           cp_retry() {
             local cc_args=()
             case "$1" in
-              *bundle-manifest.json|*mpulse-version.txt)
+              *bundle-manifest.json|*mpulse-version.txt|*.sha256)
                 cc_args=(--cache-control "no-cache, no-store, must-revalidate, max-age=0")
                 ;;
             esac

@@ -65,6 +65,11 @@ func (h *Handler) handleReplaceServer(w http.ResponseWriter, r *http.Request) {
 		allTuns, _ := h.store.ListTunnels()
 		var affected []int64
 		for _, t := range allTuns {
+			if (t.IranServerID == oldID && t.ForeignServerID == req.NewServerID) ||
+				(t.ForeignServerID == oldID && t.IranServerID == req.NewServerID) {
+				fail(w, http.StatusConflict, fmt.Sprintf("cannot replace %s with %s because tunnel %q connects them directly", oldSrv.Name, newSrv.Name, t.Name))
+				return
+			}
 			if t.IranServerID == oldID || t.ForeignServerID == oldID {
 				affected = append(affected, t.ID)
 			}
@@ -117,6 +122,8 @@ func (h *Handler) handleReplaceServer(w http.ResponseWriter, r *http.Request) {
 					tunnelsMigrated++
 					logs = append(logs, fmt.Sprintf("✔ Redeployed tunnel %s on %s ⇄ %s", tun.Name, irS.Name, frS.Name))
 				} else {
+					errMsg := fmt.Sprintf("redeploy error: iran=%v foreign=%v", r1.Err, r2.Err)
+					_ = h.store.UpdateTunnelStatus(tid, "error", errMsg)
 					logs = append(logs, fmt.Sprintf("⚠ Tunnel %s redeploy partial error", tun.Name))
 				}
 			}
@@ -142,7 +149,7 @@ func (h *Handler) handleReplaceServer(w http.ResponseWriter, r *http.Request) {
 			if !matchV4 {
 				continue
 			}
-			newIP := replaceIPInCSV(rec.Content, oldSrv.Host, oldSrv.IPv4, newSrv.Host)
+			newIP := replaceIPInCSV(rec.Content, oldSrv.Host, oldSrv.IPv4, effectiveServerIPv4(newSrv))
 			if err := h.switchDNSRecordIP(rec.ZoneID, rec.ID, rec.Type, rec.Name, newIP); err == nil {
 				dnsUpdated++
 				logs = append(logs, fmt.Sprintf("✔ Updated DNS %s (%s) -> %s", rec.Name, rec.Type, newIP))
@@ -1148,6 +1155,8 @@ func (h *Handler) handleQuotas(w http.ResponseWriter, r *http.Request) {
 			if cur.ExpiryDate == req.ExpiryDate {
 				req.AlertedExpiry = cur.AlertedExpiry
 			}
+		} else if time.Now().Day() >= req.ResetDay {
+			req.LastMonth = int(time.Now().Month())
 		}
 		m[key] = req
 	}
@@ -1350,7 +1359,7 @@ func (h *Handler) handlePanelPortSync(w http.ResponseWriter, r *http.Request) {
 		var raw map[string][]struct {
 			Port int `json:"port"`
 		}
-		_ = json.NewDecoder(iresp.Body).Decode(&raw)
+		_ = json.NewDecoder(io.LimitReader(iresp.Body, 4<<20)).Decode(&raw)
 		for _, arr := range raw {
 			for _, inb := range arr {
 				addPort(inb.Port)
@@ -1364,7 +1373,7 @@ func (h *Handler) handlePanelPortSync(w http.ResponseWriter, r *http.Request) {
 			fail(w, http.StatusBadGateway, "3x-ui login failed: "+err.Error())
 			return
 		}
-		_, _ = io.ReadAll(resp.Body)
+		_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 64<<10))
 		resp.Body.Close()
 
 		iresp, err := client.Get(base + "/panel/api/inbounds/list")
@@ -1380,7 +1389,7 @@ func (h *Handler) handlePanelPortSync(w http.ResponseWriter, r *http.Request) {
 				Enable bool `json:"enable"`
 			} `json:"obj"`
 		}
-		if err := json.NewDecoder(iresp.Body).Decode(&listRes); err != nil || !listRes.Success {
+		if err := json.NewDecoder(io.LimitReader(iresp.Body, 4<<20)).Decode(&listRes); err != nil || !listRes.Success {
 			fail(w, http.StatusBadGateway, "3x-ui authentication or API response failed (check username/password)")
 			return
 		}

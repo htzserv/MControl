@@ -19,7 +19,7 @@ const TX = {
   })(),
   view: ls.get('mc_test_view', 'dashboard') || 'dashboard',
   panelName: 'MControl',
-  version: 'v1.1.5',
+  version: 'v1.2.0',
   servers: [],
   binStatus: {},
   updateAvailable: false,
@@ -288,11 +288,17 @@ async function apiDownload(path, filename) {
     const res = await fetch(path, { headers: TX.token ? { Authorization: 'Bearer ' + TX.token } : {} });
     if (res.status === 401) { TX.token = ''; ls.del('mc_token'); showLogin(); return; }
     if (!res.ok) { toast('Download failed (HTTP ' + res.status + ')', 'bad'); return; }
+    const cd = res.headers.get('Content-Disposition') || '';
+    const mCd = /filename\*?=(?:UTF-8''|"?)([^";\n]+)"?/i.exec(cd);
+    let outName = filename || 'download';
+    if (mCd && mCd[1]) {
+      try { outName = decodeURIComponent(mCd[1].trim()); } catch (_) { outName = mCd[1].trim(); }
+    }
     const blob = await res.blob();
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = filename || 'download';
+    a.download = outName;
     document.body.appendChild(a);
     a.click();
     a.remove();
@@ -1070,7 +1076,7 @@ function renderCmdKResults() {
       tag: t(g.titleKey),
       title: t(it.lblKey),
       sub: 'Workspace',
-      fn: () => { closeCmdK(); goView(it.id); }
+      fn: () => { closeCmdK(); if (it.id === 'updater') openUpdateModal(); else goView(it.id); }
     });
   }));
   TX.servers.forEach(s => {
@@ -1356,11 +1362,20 @@ function startUpdateStatusPoll() {
     try {
       const r = await api('api/update/status', 'GET', undefined, 5000);
       if (r && r.ok) {
-        const pct = Number(r.progress || r.percent || Math.min(92, 20 + ticks * 8));
-        const stg = r.stage || r.message || (isFa() ? 'در حال نصب و راه‌اندازی مجدد...' : 'Installing & restarting...');
-        setUpdModalProg(pct, stg, r.log || '');
-        if (r.done || r.state === 'done' || pct >= 100) {
+        const j = r.job || r;
+        const pct = Number(j.percent || j.progress || Math.min(92, 20 + ticks * 8));
+        const stg = j.stage || j.message || (isFa() ? 'در حال نصب و راه‌اندازی مجدد...' : 'Installing & restarting...');
+        const logTxt = Array.isArray(j.logs) ? j.logs.join('\n') : (j.log || '');
+        if ($('updm-term') && logTxt) { $('updm-term').textContent = logTxt; $('updm-term').scrollTop = $('updm-term').scrollHeight; }
+        setUpdModalProg(pct, stg, '');
+        if (j.done || j.state === 'done') {
           clearInterval(_mcUpdPoll); _mcUpdPoll = null;
+          if (j.success === false || j.error) {
+            setUpdModalProg(pct, (isFa() ? 'خطا در بروزرسانی: ' : 'Update failed: ') + (j.error || 'Error'), '[ERR] ' + (j.error || 'Failed'));
+            if ($('updm-btn-go')) $('updm-btn-go').disabled = false;
+            toast(j.error || 'Update failed', 'bad');
+            return;
+          }
           setUpdModalProg(100, isFa() ? 'بروزرسانی کامل شد! در حال بارگذاری مجدد...' : 'Updated! Reloading...', '[OK] Reloading panel...');
           setTimeout(() => location.reload(), 2500);
         }

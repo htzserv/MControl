@@ -290,8 +290,14 @@ func (h *Handler) handleServerReplaceLiveStart(w http.ResponseWriter, r *http.Re
 				}
 				if !req.DeleteTunnels || req.RebuildTunnels {
 					engLow := strings.ToLower(strings.TrimSpace(tu.Engine))
-					if engLow == "gre" || engLow == "ip6gre" || engLow == "ipip" || engLow == "vxlan" {
+					if engLow == "gre" || engLow == "ip6gre" || engLow == "ipip" || engLow == "vxlan" ||
+						(engLow == "mpulse" && mpulseIsKernelTransport(tu.Transport)) {
 						needKernel = true
+					}
+					if engLow == "wattun" {
+						if wc, _, _, _ := normalizeWattunTransport(tu.Transport); wattunIsBareIPCarrier(wc) {
+							needKernel = true
+						}
 					}
 				}
 			}
@@ -590,6 +596,82 @@ func (h *Handler) executeServerReplaceLiveJob(
 	// ═══════════════════════════════════════════════════════════════
 	oldSrvCopy := *oldSrv
 	hostChanged := (oldSrv.Host != req.Host)
+
+	setGroup("connect", func(g *ServerReplaceGroup) {
+		g.State = "running"
+		g.Percent = 15
+	})
+
+	// Validate candidate endpoint BEFORE mutating DB or clearing the old server's cert pin / credentials.
+	if h.tenantMode {
+		if _, rerr := resolvePublic(req.Host, 5*time.Second); rerr != nil {
+			setStep("srv_update", "failed", rerr.Error())
+			updJob(func(j *ServerReplaceJob) {
+				if g := findReplaceGroup(j, "connect"); g != nil {
+					g.State = "failed"
+					g.FailCount = 1
+					g.Summary = "Target blocked"
+					g.SummaryFa = "آدرس سرور مجاز نیست"
+				}
+				j.Running = false
+				j.Done = true
+				j.OK = false
+				j.Error = rerr.Error()
+			})
+			return
+		}
+		req.UseOutbound = false
+	}
+	if endpointChanged {
+		candSecret := req.Secret
+		if candSecret == "" {
+			candSecret = oldSrv.Password
+		}
+		candAuth := req.AuthType
+		if candAuth == "" {
+			candAuth = oldSrv.AuthType
+		}
+		if candAuth == "" {
+			candAuth = "password"
+		}
+		candProxy := ""
+		if !h.tenantMode && req.UseOutbound && isOutboundActive() {
+			candProxy = fmt.Sprintf("127.0.0.1:%d", outboundSocksPort)
+		}
+		preChk := sshclient.Run(sshclient.Target{
+			Host: req.Host, Port: req.Port, User: req.Username,
+			Secret: candSecret, AuthType: candAuth, SocksProxy: candProxy, PublicOnly: h.tenantMode,
+		}, "true", 8*time.Second, 8*time.Second)
+		if preChk.Err != nil {
+			setStep("srv_update", "failed", "New server SSH check failed (old server preserved): "+preChk.Err.Error())
+			updJob(func(j *ServerReplaceJob) {
+				if g := findReplaceGroup(j, "connect"); g != nil {
+					g.State = "failed"
+					g.FailCount = 1
+					g.Summary = "Connection failed — old server kept intact"
+					g.SummaryFa = "اتصال برقرار نشد — اطلاعات قبلی حفظ شد"
+				}
+				for i := range j.Groups {
+					if j.Groups[i].Key != "connect" && j.Groups[i].State == "pending" {
+						j.Groups[i].State = "skipped"
+					}
+				}
+				for i := range j.Steps {
+					if j.Steps[i].Key != "srv_update" && j.Steps[i].State == "pending" {
+						j.Steps[i].State = "skipped"
+					}
+				}
+				j.Running = false
+				j.Done = true
+				j.OK = false
+				j.Error = preChk.Err.Error()
+				j.Stage = "New server unreachable — aborted safely"
+				j.StageFa = "سرور جدید در دسترس نبود — عملیات لغو شد"
+			})
+			return
+		}
+	}
+
 	if hostChanged && oldSrvCopy.AgentPort > 0 {
 		defer func(oldHost string, oldPort int) {
 			sshclient.SetAgentCertPin(oldHost, oldPort, "")
@@ -624,7 +706,7 @@ func (h *Handler) executeServerReplaceLiveJob(
 
 	setGroup("connect", func(g *ServerReplaceGroup) {
 		g.State = "running"
-		g.Percent = 20
+		g.Percent = 25
 	})
 
 	if err := h.store.UpdateServer(id, req.Name, req.Role, req.Host, req.Port, req.Username, req.AuthType, req.Secret, endpointChanged, req.UseOutbound); err != nil {
@@ -668,8 +750,8 @@ func (h *Handler) executeServerReplaceLiveJob(
 	newV4 := strings.TrimSpace(req.Host)
 	newV6 := ""
 	if updatedSrv != nil {
-		if isValidIPv4Addr(updatedSrv.IPv4) {
-			newV4 = strings.TrimSpace(updatedSrv.IPv4)
+		if eff := effectiveServerIPv4(updatedSrv); isValidIPv4Addr(eff) {
+			newV4 = eff
 		}
 		if strings.Contains(updatedSrv.IPv6, ":") && updatedSrv.IPv6 != "N/A" {
 			newV6 = strings.TrimSpace(updatedSrv.IPv6)

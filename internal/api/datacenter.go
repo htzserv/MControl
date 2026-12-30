@@ -153,6 +153,9 @@ func validateHTTPBaseURL(raw string) (string, error) {
 }
 
 func (h *Handler) dcHTTPClient(useOutbound bool, timeout time.Duration) *http.Client {
+	if h.tenantMode {
+		return &http.Client{Timeout: timeout, Transport: publicOnlyTransport()}
+	}
 	tr := dcDirectTr
 	if (useOutbound || h.datacenterSocksProxy() != "") && isOutboundActive() {
 		tr = dcOutboundTr
@@ -545,7 +548,7 @@ func (h *Handler) handleDCStatus(w http.ResponseWriter, r *http.Request) {
 		"ovh": map[string]any{
 			"enabled": cfg.OVH.Enabled, "endpoint": cfg.OVH.Endpoint,
 			"has_token": cfg.OVH.AppKey != "" && cfg.OVH.AppSecret != "" && cfg.OVH.ConsumerKey != "",
-			"app_key": cfg.OVH.AppKey, "app_secret_masked": maskSecret(cfg.OVH.AppSecret), "consumer_key_masked": maskSecret(cfg.OVH.ConsumerKey),
+			"app_key": maskSecret(cfg.OVH.AppKey), "app_secret_masked": maskSecret(cfg.OVH.AppSecret), "consumer_key_masked": maskSecret(cfg.OVH.ConsumerKey),
 		},
 		"yottasrc": map[string]any{
 			"enabled": cfg.YottaSrc.Enabled, "endpoint": cfg.YottaSrc.Endpoint, "extra_header": cfg.YottaSrc.ExtraHeader,
@@ -585,6 +588,14 @@ func (h *Handler) handleDCSaveConfig(w http.ResponseWriter, r *http.Request) {
 	if ysErr != nil {
 		fail(w, http.StatusBadRequest, "YottaSrc "+ysErr.Error())
 		return
+	}
+	if h.tenantMode && ysEp != "" {
+		if u, uerr := url.Parse(ysEp); uerr == nil {
+			if _, rerr := resolvePublic(u.Hostname(), 5*time.Second); rerr != nil {
+				fail(w, http.StatusForbidden, "YottaSrc endpoint: "+rerr.Error())
+				return
+			}
+		}
 	}
 	cur.YottaSrc.Endpoint = ysEp
 	cur.YottaSrc.ExtraHeader = strings.TrimSpace(req.YottaSrc.ExtraHeader)
@@ -1491,6 +1502,12 @@ func (h *Handler) handleDCImportServer(w http.ResponseWriter, r *http.Request) {
 	if req.Host == "" || !validHostRe.MatchString(req.Host) {
 		fail(w, http.StatusBadRequest, "valid server IPv4/host is required")
 		return
+	}
+	if h.tenantMode {
+		if _, rerr := resolvePublic(req.Host, 5*time.Second); rerr != nil {
+			fail(w, http.StatusForbidden, rerr.Error())
+			return
+		}
 	}
 	if req.Port <= 0 || req.Port > 65535 {
 		req.Port = 22

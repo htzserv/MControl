@@ -78,18 +78,15 @@ var (
 	}
 )
 
-func loadPeerCodes() []string {
+func loadPeerCodes(force bool) []string {
 	peerCacheMu.Lock()
 	defer peerCacheMu.Unlock()
 	now := time.Now()
-	if peerCacheCodes != nil && now.Sub(peerCacheAt) < 2*time.Second {
-		return peerCacheCodes
-	}
 	var mtime, sz int64
 	if fi, err := os.Stat(peersFile); err == nil {
 		mtime = fi.ModTime().UnixNano()
 		sz = fi.Size()
-		if peerCacheCodes != nil && mtime == peerCacheMtime && sz == peerCacheSize {
+		if !force && peerCacheCodes != nil && mtime == peerCacheMtime && sz == peerCacheSize {
 			peerCacheAt = now
 			return peerCacheCodes
 		}
@@ -123,7 +120,12 @@ func peerOK(code string) bool {
 	if code == "" {
 		return false
 	}
-	for _, c := range loadPeerCodes() {
+	for _, c := range loadPeerCodes(false) {
+		if subtle.ConstantTimeCompare([]byte(c), []byte(code)) == 1 {
+			return true
+		}
+	}
+	for _, c := range loadPeerCodes(true) {
 		if subtle.ConstantTimeCompare([]byte(c), []byte(code)) == 1 {
 			return true
 		}
@@ -158,7 +160,7 @@ func isVirtualNetIface(iface string) bool {
 	}
 	for _, p := range []string{
 		"docker", "veth", "br-", "virbr", "cni", "flannel", "cali", "kube",
-		"mctun", "sit", "mpl3_", "mpmsh_", "mcvip", "gre", "ip6gre", "ip6tnl",
+		"mctun", "sit", "mpl3_", "mpmsh_", "mpip_", "mcvip", "gre", "ip6gre", "ip6tnl",
 		"ipip", "tunl", "vxlan", "wg", "tun", "tap", "tailscale", "ifb", "dummy", "erspan",
 	} {
 		if strings.HasPrefix(iface, p) {
@@ -204,6 +206,20 @@ func fmtBps(d float64) string {
 	return fmt.Sprintf("%d B/s", int(d))
 }
 
+var agentCGNATNet = &net.IPNet{IP: net.IPv4(100, 64, 0, 0), Mask: net.CIDRMask(10, 32)}
+
+func isPublicIPv4(ip net.IP) bool {
+	if ip == nil {
+		return false
+	}
+	v4 := ip.To4()
+	if v4 == nil {
+		return false
+	}
+	return !v4.IsPrivate() && !v4.IsLoopback() && !v4.IsLinkLocalUnicast() &&
+		!v4.IsLinkLocalMulticast() && !v4.IsUnspecified() && !v4.IsMulticast() && !agentCGNATNet.Contains(v4)
+}
+
 func getLocalIPsCached() (string, string) {
 	ipCacheMu.Lock()
 	defer ipCacheMu.Unlock()
@@ -211,11 +227,23 @@ func getLocalIPsCached() (string, string) {
 		return ip4Cache, ip6Cache
 	}
 	ip4, ip6 := "N/A", "N/A"
+	var routeIP4 net.IP
 	if c, err := net.DialTimeout("udp4", "1.1.1.1:80", time.Second); err == nil {
 		if a, ok := c.LocalAddr().(*net.UDPAddr); ok && a.IP != nil {
+			routeIP4 = a.IP
 			ip4 = a.IP.String()
 		}
 		_ = c.Close()
+	}
+	if !isPublicIPv4(routeIP4) {
+		if addrs, err := net.InterfaceAddrs(); err == nil {
+			for _, a := range addrs {
+				if ipn, ok := a.(*net.IPNet); ok && isPublicIPv4(ipn.IP) {
+					ip4 = ipn.IP.To4().String()
+					break
+				}
+			}
+		}
 	}
 	if c, err := net.DialTimeout("udp6", "[2606:4700:4700::1111]:80", time.Second); err == nil {
 		if a, ok := c.LocalAddr().(*net.UDPAddr); ok && a.IP != nil {
@@ -401,7 +429,9 @@ func startHeartbeatLoop() {
 func ensureTLSCert(crtPath, keyPath string) error {
 	if _, e1 := os.Stat(crtPath); e1 == nil {
 		if _, e2 := os.Stat(keyPath); e2 == nil {
-			return nil
+			if _, lerr := tls.LoadX509KeyPair(crtPath, keyPath); lerr == nil {
+				return nil
+			}
 		}
 	}
 	_ = os.MkdirAll(filepath.Dir(crtPath), 0700)
@@ -596,23 +626,32 @@ func unwrapAgentVeil(raw net.Conn) (net.Conn, error) {
 	if _, err := io.ReadFull(raw, hdr5[:]); err != nil {
 		return nil, err
 	}
-	for _, code := range loadPeerCodes() {
-		c2s := deriveAgentVeilStream("c2s", code, nonce)
-		var dec [5]byte
-		c2s.XORKeyStream(dec[:], hdr5[:])
-		if string(dec[:4]) == "MCV1" {
-			padLen := int(dec[4])
-			if padLen > 0 {
-				pad := make([]byte, padLen)
-				if _, err := io.ReadFull(raw, pad); err != nil {
-					return nil, err
+	tryCodes := func(codes []string) (net.Conn, bool, error) {
+		for _, code := range codes {
+			c2s := deriveAgentVeilStream("c2s", code, nonce)
+			var dec [5]byte
+			c2s.XORKeyStream(dec[:], hdr5[:])
+			if string(dec[:4]) == "MCV1" {
+				padLen := int(dec[4])
+				if padLen > 0 {
+					pad := make([]byte, padLen)
+					if _, err := io.ReadFull(raw, pad); err != nil {
+						return nil, false, err
+					}
+					c2s.XORKeyStream(pad, pad)
 				}
-				c2s.XORKeyStream(pad, pad)
+				s2c := deriveAgentVeilStream("s2c", code, nonce)
+				_ = raw.SetReadDeadline(time.Time{})
+				return &agentVeilConn{Conn: raw, rs: c2s, ws: s2c}, true, nil
 			}
-			s2c := deriveAgentVeilStream("s2c", code, nonce)
-			_ = raw.SetReadDeadline(time.Time{})
-			return &agentVeilConn{Conn: raw, rs: c2s, ws: s2c}, nil
 		}
+		return nil, false, nil
+	}
+	if vc, ok, err := tryCodes(loadPeerCodes(false)); ok || err != nil {
+		return vc, err
+	}
+	if vc, ok, err := tryCodes(loadPeerCodes(true)); ok || err != nil {
+		return vc, err
 	}
 	return nil, fmt.Errorf("veil authentication failed")
 }
@@ -763,7 +802,7 @@ func main() {
 			if os.Getenv("HOME") == "" {
 				env = append(env, "HOME=/root", "XDG_CONFIG_HOME=/root/.config")
 			}
-			proc.Env = append(env, "TERM=xterm-256color", "COLORTERM=truecolor", "CLICOLOR_FORCE=1")
+			proc.Env = append(env, "TERM=dumb")
 			outBuf := &cappedBuf{max: 200000}
 			proc.Stdout = outBuf
 			proc.Stderr = outBuf

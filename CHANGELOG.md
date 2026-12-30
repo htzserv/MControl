@@ -1,3 +1,46 @@
+## v1.2.0 — First Public Release
+
+> **MControl v1.2.0** marks the **First Public Release** — a production-hardened milestone uniting multi-engine tunneling (**MPulse v2.0**, **WatTunnel v4.7**, **Backhaul**, **Rathole**, **Paqet**, **GOST**, **WireGuard**, and **Multi-Hop**), fast **Ping & Test** Route/DPI profiling, **System Doctor**, **Peer Agent v4.1 (Veil)**, **Cloud DNS & 1-Click SSL**, **Uptime Monitoring**, **Multi-Tenant SaaS**, and **Desktop / Mobile PWA / Telegram Mini App** interfaces after a full end-to-end security, networking, and reliability audit.
+
+### Public IPv4 Detection & NAT / VPC Server Accuracy
+- **Fixed Internal / Private IPv4 Display on Cloud & NAT Nodes (`sshclient/ssh.go`, `cmd/mcontrol-agent/main.go`, `sysinfo.go`, `api.go`, `tunnels.go`):**
+  - On NAT/VPC servers where `ip -4 route get 1.1.1.1` returns a private RFC 1918 or CGNAT interface address (such as `10.x.x.x`, `172.16.x.x`, `192.168.x.x`, or `100.64.x.x`), server cards previously displayed the internal NIC IP instead of the reachable public IPv4.
+  - Peer Agent, SSH probes, and local `sysinfo` now scan global interfaces for a routable public IPv4 first; the Master API (`pickServerPublicIPv4`, `resolveServerPublicIPv4`, `effectiveServerIPv4`) falls back cleanly to the configured public `Host` (or its DNS `A` record) and normalizes existing server records immediately on load.
+  - Applied consistently across Server Cards, Master Local Stats, Live Tunnel Pings, Smart Tunnel, Route Profiler, Server Replace, and DNS Auto-Failover.
+
+### Security, RBAC & Multi-Tenant SaaS Hardening
+- **Socket-Level Anti-SSRF & Tenant Isolation (`sshclient/ssh.go`, `api.go`, `outbound.go`, `datacenter.go`, `cert_issuer.go`, `tg_ops.go`, `saas/manager.go`):**
+  - Added `PublicOnly` enforcement with a socket-level `net.Dialer.Control` guard blocking loopback, RFC 1918, CGNAT, link-local, and multicast destinations against DNS rebinding in tenant mode.
+  - Isolated Master Outbound, host `sysctl` Doctor checks, local certificate issuance, and backup uploads from multi-tenant contexts; stopped starting host-only ops daemons on tenant instances; bound SuperAdmin impersonation tokens to password tags so password changes immediately revoke them.
+- **Injection, Path Traversal & Secret Redaction Fixes (`outbound.go`, `cert_issuer.go`, `storagebox.go`, `cloudflare.go`, `datacenter.go`, `monitor.go`, `telegram.go`):**
+  - Quoted mirror and cache paths with `sshclient.ShQuote` in Xray Outbound install/reinstall scripts and validated replacement binaries before replacing active cores.
+  - Hardened SSL `.zip` download path checks (`validDomainRe` + `filepath.Abs` prefix check + safe `Content-Disposition`), rejected ASCII control characters in Storage Box paths, validated Cloudflare domain expiry queries, masked `OVH.AppKey` in status responses, and redacted Telegram bot tokens from error logs.
+- **Auth, RBAC, Terminal & Installer Verification (`api.go`, `sftp.go`, `terminal.go`, `telegram.go`, `install.sh`, `mcontrol-cli.sh`, `setup.go`):**
+  - Allowed `viewer` and `operator` roles to request `POST /api/live/ticket` while restricting operator speedtests away from `/api/local/speedtest`.
+  - Resolved Telegram Mini App `tg:<id>` admin sessions properly across password, security, and logout-all endpoints, and verified Telegram authorization against `from.id` alongside license-lock guards on SFTP downloads, custom WS terminals, and bot actions.
+  - Enforced mandatory SHA-256 checksum verification in `mcontrol-cli.sh`, fixed SSL error propagation in `install.sh`, removed automatic TLS `-k` downgrade on remote fetches in `setup.go`, and locked Peer Agent `peers.json` permissions to `0600`.
+
+### Tunnels, MPulse v2.0, Route Profiler & Networking Reliability
+- **MPulse v2.0, WatTunnel & Multi-Hop Fixes (`mpulse.go`, `tunnels.go`, `ops.go`, `pro.go`, `adopt.go`, `tg_tunnels.go`, `route_doctor.go`):**
+  - Added IPv6 XFRM `proto 41` support for `pulse-ipip`, wired `PROXY Protocol` into Multi-Hop creation, and synced MPulse v2 options (`ws_path`, `ws_plain_http`, `grpc_service_name`, `dns_domain`, `rate_limit_mbps`) across tunnel updates.
+  - Fixed WatTunnel metrics port mapping (`19000 + id%1000`), direct port validation, bonded carrier adoption, and strict server-first restart ordering across `mpulse`, `wattun`, `paqet`, `gost`, `backhaul`, and `rathole`.
+  - Hardened **Ping & Test Route Profiler** timing, temporary `iptables` locking (`/run/mc-pt-ipt.lock`), UDP-before-TCP probing, and `TLSFragment` recommendation accuracy (disabled on clean/healthy links, enabled only on SNI filtering or severe restriction).
+- **Hybrid SSH, Peer Agent v4.1, Guard Firewall & Server Replace (`sshclient/ssh.go`, `cmd/mcontrol-agent/main.go`, `guard.go`, `server_replace.go`, `ops.go`, `pro.go`):**
+  - Guarded `client.NewSession()` with timeouts, skipped detached retry on non-idempotent append/upload commands, made detached exit-code writes atomic with `setsid` process-group cleanup, and upgraded existing Peer Agent binaries via SHA-256 comparison pointing to stable `releases/latest/download`.
+  - Added Peer Agent `peers.json` force-reload on mismatch (fixing multi-Master `JOINED` 403s), excluded `mpip_` virtual interfaces from traffic counters, and validated TLS cert/key pairs on startup.
+  - Allowed `mpl3_*`, `mpmsh_*`, `mpip_*`, `mcvip*`, and agent port `2054` in Guard firewall rules with rollback armed *before* applying `nft -f`; added pre-mutation SSH probe checks and MPulse/WatTunnel kernel flags to Server Replace; preserved Cloudflare/ArvanCloud `proxied`/`ttl` flags and reset streaks in DNS Auto-Failover.
+- **Updater, License Client & Database Integrity (`updater.go`, `license/client.go`, `db/db.go`, `db/backup.go`):**
+  - Hardened Updater downloads (true HTTP/1.1 stability, `no-cache` headers, mirror-newer version selection, `fsync` before atomic binary swap, and channel marker sync).
+  - Added config-generation race protection and grace-period fixes to the License client; cascaded `tunnel_traffic` cleanup on server tunnel deletion and scoped selective backup restores cleanly.
+
+### Frontend UI, Mobile PWA, Scripts & Release Pipeline
+- **Desktop, Mobile WebApp & Test NOC UI (`web/index.html`, `web/simple.html`, `web/test-*.js`, `web/owner-hub.html`, `main.go`):**
+  - Fixed ReferenceErrors in Manual Smart Tunnel candidate counters, excluded portless carriers (`pulse-l3`, `pulse-ipip`, `pulse-icmp`, `wattun icmp`) from port rotation across all UIs, wired MPulse v2 pacing/options into Edit & New Tunnel modals, and restored crisp SVG controls on Monitor Pause/Resume & Activity views.
+  - Eliminated inline `onclick` XSS/escaping bugs in Mobile WebApp SFTP/S2S rows using `data-*` attributes; fixed Test UI updater status polling, Ctrl+K updater launcher, `Content-Disposition` downloads, and `.mcbak` restore file filter.
+  - Updated CSP headers to permit Google Fonts, synced `install.sh`/`mcontrol-cli.sh` beta channel metadata cleanly, and bumped PWA Service Worker cache to `mcontrol-pwa-v368`.
+- **CI & Mirror Sync Reliability (`.github/workflows/release.yml`, `bundle.yml`, `parspack-resync.yml`):**
+  - Added workflow concurrency groups, automatic `CHANGELOG.md` release title & notes extraction, full-featured static Go `unzip` for `arm64`, `no-cache` headers on `.sha256` assets, and two-pass ParsPack S3 uploads (binaries first, manifests last).
+
 ## v1.1.5 (MPulse v2.0.0 Full Integration, Ping & Test Route Profiler, Hybrid SSH & Doctor)
 
 ### Ping & Test (Fast Route & DPI Profiler) in Manual Create & Edit Tunnel

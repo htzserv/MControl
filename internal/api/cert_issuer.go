@@ -6,6 +6,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"mime"
 	"net"
 	"net/http"
 	"net/url"
@@ -150,18 +151,21 @@ func (h *Handler) handleCertDownloadZip(w http.ResponseWriter, r *http.Request) 
 			dom = sanitizeCertDomain(cur.Domain)
 		}
 	}
-	if dom == "" {
-		fail(w, http.StatusBadRequest, "domain is required")
+	if dom == "" || !validDomainRe.MatchString(dom) || strings.Contains(dom, "..") || strings.ContainsAny(dom, `/\`) {
+		fail(w, http.StatusBadRequest, "valid domain is required")
 		return
 	}
 	dir := certBundleDir(dom)
 	entries, err := os.ReadDir(dir)
 	if err != nil || len(entries) == 0 {
-		sbCertDir := filepath.Join(h.storageBoxDir(), "cert", dom)
-		if sbEnts, sbErr := os.ReadDir(sbCertDir); sbErr == nil && len(sbEnts) > 0 {
-			dir = sbCertDir
-			entries = sbEnts
-			err = nil
+		certRoot, _ := filepath.Abs(filepath.Join(h.storageBoxDir(), "cert"))
+		sbCertDir, _ := filepath.Abs(filepath.Join(certRoot, dom))
+		if certRoot != "" && strings.HasPrefix(sbCertDir, certRoot+string(os.PathSeparator)) {
+			if sbEnts, sbErr := os.ReadDir(sbCertDir); sbErr == nil && len(sbEnts) > 0 {
+				dir = sbCertDir
+				entries = sbEnts
+				err = nil
+			}
 		}
 	}
 	if err != nil || len(entries) == 0 {
@@ -195,7 +199,7 @@ func (h *Handler) handleCertDownloadZip(w http.ResponseWriter, r *http.Request) 
 	}
 
 	w.Header().Set("Content-Type", "application/zip")
-	w.Header().Set("Content-Disposition", fmt.Sprintf(`attachment; filename="%s-cert.zip"`, dom))
+	w.Header().Set("Content-Disposition", mime.FormatMediaType("attachment", map[string]string{"filename": dom + "-cert.zip"}))
 	w.Header().Set("Content-Length", strconv.Itoa(buf.Len()))
 	w.Header().Set("Cache-Control", "no-store")
 	w.Header().Set("X-Content-Type-Options", "nosniff")
@@ -252,6 +256,10 @@ func (h *Handler) runMasterCertIssue(domain, email, mode string, forceOutbound b
 			h.certJobCur.UpdatedAt = time.Now().Unix()
 		}
 		h.certJobMu.Unlock()
+	}
+	if h.tenantMode {
+		finish(false, "master SSL issuance is disabled for tenant accounts")
+		return
 	}
 	defer func() {
 		if rec := recover(); rec != nil {

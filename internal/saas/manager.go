@@ -174,7 +174,6 @@ func (m *Manager) getOrOpenTenant(id int64) (*tenantInstance, error) {
 	h.StartCloudflareAutoSync()
 	h.StartTunnelWatchdog()
 	h.StartTunnelLiveChecker()
-	h.StartOpsDaemon()
 	h.StartMonitorDaemon()
 	h.StartProMetricsDaemon()
 
@@ -242,15 +241,33 @@ func scanTenant(row interface{ Scan(...any) error }) (*Tenant, error) {
 const tenantCols = `id, username, pass_hash, active, max_servers, max_tunnels, max_monitors, expires_at, token_version, created_at`
 
 func (m *Manager) GetTenantByID(id int64) (*Tenant, error) {
-	return scanTenant(m.masterDB.QueryRow(`SELECT `+tenantCols+` FROM tenants WHERE id = ?`, id))
+	m.mu.RLock()
+	dbRef := m.masterDB
+	m.mu.RUnlock()
+	if dbRef == nil {
+		return nil, errors.New("saas manager closed")
+	}
+	return scanTenant(dbRef.QueryRow(`SELECT `+tenantCols+` FROM tenants WHERE id = ?`, id))
 }
 
 func (m *Manager) GetTenantByUsername(username string) (*Tenant, error) {
-	return scanTenant(m.masterDB.QueryRow(`SELECT `+tenantCols+` FROM tenants WHERE LOWER(username) = LOWER(?)`, strings.TrimSpace(username)))
+	m.mu.RLock()
+	dbRef := m.masterDB
+	m.mu.RUnlock()
+	if dbRef == nil {
+		return nil, errors.New("saas manager closed")
+	}
+	return scanTenant(dbRef.QueryRow(`SELECT `+tenantCols+` FROM tenants WHERE LOWER(username) = LOWER(?)`, strings.TrimSpace(username)))
 }
 
 func (m *Manager) ListTenants(withCounts bool) ([]Tenant, error) {
-	rows, err := m.masterDB.Query(`SELECT ` + tenantCols + ` FROM tenants ORDER BY id ASC`)
+	m.mu.RLock()
+	dbRef := m.masterDB
+	m.mu.RUnlock()
+	if dbRef == nil {
+		return nil, errors.New("saas manager closed")
+	}
+	rows, err := dbRef.Query(`SELECT ` + tenantCols + ` FROM tenants ORDER BY id ASC`)
 	if err != nil {
 		return nil, err
 	}
@@ -390,6 +407,7 @@ type saasClaims struct {
 	Username       string `json:"u"`
 	TokenVersion   int    `json:"tv"`
 	ImpersonatedBy string `json:"imp,omitempty"`
+	ImpTag         string `json:"imptag,omitempty"`
 	ExpiresAt      int64  `json:"e"`
 }
 
@@ -407,11 +425,16 @@ func (m *Manager) signPayload(payload string) string {
 }
 
 func (m *Manager) IssueTenantToken(t *Tenant, impersonatedBy string) string {
+	impTag := ""
+	if impersonatedBy != "" && m.primary != nil && m.primary.Store() != nil {
+		impTag, _ = m.primary.Store().PasswordTag(impersonatedBy)
+	}
 	c := saasClaims{
 		TenantID:       t.ID,
 		Username:       t.Username,
 		TokenVersion:   t.TokenVersion,
 		ImpersonatedBy: impersonatedBy,
+		ImpTag:         impTag,
 		ExpiresAt:      time.Now().Add(12 * time.Hour).Unix(),
 	}
 	raw, _ := json.Marshal(c)
@@ -442,8 +465,15 @@ func (m *Manager) VerifyTenantToken(token string) (*saasClaims, *Tenant, bool) {
 	if err != nil {
 		return nil, nil, false
 	}
-	// If NOT impersonated by SuperAdmin, enforce active, expiry & token_version
-	if c.ImpersonatedBy == "" {
+	// If impersonated by SuperAdmin, bind validity to SuperAdmin's current password/session tag.
+	if c.ImpersonatedBy != "" {
+		if m.primary != nil && m.primary.Store() != nil {
+			curTag, ok := m.primary.Store().PasswordTag(c.ImpersonatedBy)
+			if !ok || (c.ImpTag != "" && curTag != c.ImpTag) {
+				return nil, nil, false
+			}
+		}
+	} else {
 		if !t.Active || t.TokenVersion != c.TokenVersion {
 			return nil, nil, false
 		}

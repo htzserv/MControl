@@ -1059,10 +1059,8 @@ mc_check_conn() {
 			remoteV4 := strings.TrimSpace(t.ForeignHost)
 			remoteV6 := ""
 			if forSrv.ID > 0 {
-				if isValidIPv4Addr(forSrv.IPv4) {
-					remoteV4 = strings.TrimSpace(forSrv.IPv4)
-				} else if forSrv.Host != "" {
-					remoteV4 = strings.TrimSpace(forSrv.Host)
+				if effV4 := effectiveServerIPv4(&forSrv); effV4 != "" {
+					remoteV4 = effV4
 				}
 				if strings.Contains(forSrv.IPv6, ":") && forSrv.IPv6 != "N/A" {
 					remoteV6 = strings.TrimSpace(forSrv.IPv6)
@@ -3459,10 +3457,59 @@ func isValidIPv4Addr(s string) bool {
 
 func isPublicIPv4Addr(s string) bool {
 	ip := net.ParseIP(strings.TrimSpace(s))
-	if ip == nil || ip.To4() == nil {
+	if ip == nil {
 		return false
 	}
-	return !ip.IsPrivate() && !ip.IsLoopback() && !ip.IsLinkLocalUnicast()
+	v4 := ip.To4()
+	if v4 == nil {
+		return false
+	}
+	return !v4.IsPrivate() && !v4.IsLoopback() && !v4.IsLinkLocalUnicast() &&
+		!v4.IsLinkLocalMulticast() && !v4.IsUnspecified() && !v4.IsMulticast() && !cgnatNet.Contains(v4)
+}
+
+// pickServerPublicIPv4 avoids displaying or storing internal/NAT/RFC1918/CGNAT NIC IPs (e.g. 10.10.0.185)
+// whenever the server's Host or previously known IPv4 is a valid public IPv4 address.
+func pickServerPublicIPv4(probed, host, existing string) string {
+	p := strings.TrimSpace(probed)
+	h := strings.TrimSpace(host)
+	e := strings.TrimSpace(existing)
+	if isPublicIPv4Addr(p) {
+		return p
+	}
+	if isPublicIPv4Addr(h) {
+		return h
+	}
+	if isPublicIPv4Addr(e) {
+		return e
+	}
+	if isValidIPv4Addr(p) {
+		return p
+	}
+	if isValidIPv4Addr(h) {
+		return h
+	}
+	if isValidIPv4Addr(e) {
+		return e
+	}
+	if p != "" && p != "N/A" {
+		return p
+	}
+	if e != "" && e != "N/A" {
+		return e
+	}
+	return p
+}
+
+func effectiveServerIPv4(s *db.Server) string {
+	if s == nil {
+		return ""
+	}
+	v := pickServerPublicIPv4(s.IPv4, s.Host, "")
+	if isValidIPv4Addr(v) {
+		return v
+	}
+	return strings.TrimSpace(s.Host)
 }
 
 func vipSubnetPrefix(ip string) string {
@@ -7328,6 +7375,7 @@ func (h *Handler) handleCreateMultiHopTunnel(w http.ResponseWriter, r *http.Requ
 		SNI             string `json:"sni"`
 		UTLSFingerprint string `json:"utls_fingerprint"`
 		TLSFragment     *bool  `json:"tls_fragment"`
+		ProxyProtocol   bool   `json:"proxy_protocol"`
 		RateLimitMbps   int    `json:"rate_limit_mbps"`
 	}
 	if !readJSON(w, r, &req) {
@@ -7411,6 +7459,7 @@ func (h *Handler) handleCreateMultiHopTunnel(w http.ResponseWriter, r *http.Requ
 		SNI:             strings.TrimSpace(req.SNI),
 		UTLSFingerprint: strings.TrimSpace(req.UTLSFingerprint),
 		TLSFragment:     req.TLSFragment,
+		ProxyProtocol:   req.ProxyProtocol,
 		RateLimitMbps:   req.RateLimitMbps,
 	})
 

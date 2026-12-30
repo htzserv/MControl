@@ -295,7 +295,11 @@ func mpulseIPsecCleanupScript(token, transport, side, localIP, remoteIP string, 
 		if transport == "pulse-mesh" {
 			sel = fmt.Sprintf("src %s%s dst %s%s proto udp dport %d", d.src, bits, d.dst, bits, vxlanPort)
 		} else if transport == "pulse-ipip" {
-			sel = fmt.Sprintf("src %s%s dst %s%s proto 4", d.src, bits, d.dst, bits)
+			proto := "4"
+			if strings.Contains(d.src, ":") {
+				proto = "41"
+			}
+			sel = fmt.Sprintf("src %s%s dst %s%s proto %s", d.src, bits, d.dst, bits, proto)
 		}
 		fmt.Fprintf(&sb, "ip xfrm policy delete %s dir %s 2>/dev/null || true\n", sel, d.dir)
 		fmt.Fprintf(&sb, "ip xfrm state delete src %s dst %s proto esp spi %s 2>/dev/null || true\n", d.src, d.dst, spiHex)
@@ -632,6 +636,7 @@ func buildMPulseDeployScripts(t *db.Tunnel, iran, foreign *db.Server, ports []in
   flock -w 10 200 2>/dev/null || true
   iptables -w 5 -C INPUT -p 4 -m comment --comment %[1]s -j ACCEPT 2>/dev/null || iptables -w 5 -I INPUT -p 4 -m comment --comment %[1]s -j ACCEPT 2>/dev/null || true
   ip6tables -w 5 -C INPUT -p 4 -m comment --comment %[1]s -j ACCEPT 2>/dev/null || ip6tables -w 5 -I INPUT -p 4 -m comment --comment %[1]s -j ACCEPT 2>/dev/null || true
+  ip6tables -w 5 -C INPUT -p 41 -m comment --comment %[1]s -j ACCEPT 2>/dev/null || ip6tables -w 5 -I INPUT -p 41 -m comment --comment %[1]s -j ACCEPT 2>/dev/null || true
 ) 200>/run/mc-ipt.lock
 `, tag)
 		} else {

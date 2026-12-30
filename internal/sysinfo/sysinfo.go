@@ -56,6 +56,20 @@ var (
 	ipCacheTime time.Time
 )
 
+var sysCGNATNet = &net.IPNet{IP: net.IPv4(100, 64, 0, 0), Mask: net.CIDRMask(10, 32)}
+
+func isPublicIPv4(ip net.IP) bool {
+	if ip == nil {
+		return false
+	}
+	v4 := ip.To4()
+	if v4 == nil {
+		return false
+	}
+	return !v4.IsPrivate() && !v4.IsLoopback() && !v4.IsLinkLocalUnicast() &&
+		!v4.IsLinkLocalMulticast() && !v4.IsUnspecified() && !v4.IsMulticast() && !sysCGNATNet.Contains(v4)
+}
+
 // GetLocalIPs returns the cached primary outbound IPv4 and IPv6 addresses without reading /proc stats.
 func GetLocalIPs() (string, string) {
 	ipMu.Lock()
@@ -64,11 +78,23 @@ func GetLocalIPs() (string, string) {
 		return cachedIPv4, cachedIPv6
 	}
 	var v4, v6 string
+	var routeV4 net.IP
 	if c, err := net.DialTimeout("udp4", "1.1.1.1:80", time.Second); err == nil {
 		if a, ok := c.LocalAddr().(*net.UDPAddr); ok {
+			routeV4 = a.IP
 			v4 = a.IP.String()
 		}
 		c.Close()
+	}
+	if !isPublicIPv4(routeV4) {
+		if addrs, err := net.InterfaceAddrs(); err == nil {
+			for _, a := range addrs {
+				if ipn, ok := a.(*net.IPNet); ok && isPublicIPv4(ipn.IP) {
+					v4 = ipn.IP.To4().String()
+					break
+				}
+			}
+		}
 	}
 	if c, err := net.DialTimeout("udp6", "[2606:4700:4700::1111]:80", time.Second); err == nil {
 		if a, ok := c.LocalAddr().(*net.UDPAddr); ok {

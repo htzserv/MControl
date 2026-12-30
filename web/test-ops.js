@@ -106,7 +106,7 @@ window.renderMonitorsView = function (root) {
             <div class="tx-row" style="gap:6px;">
               ${hbHtml}
               <button type="button" class="tx-btn xs" onclick="checkMonNow(${m.id})" title="Check Now">↻</button>
-              <button type="button" class="tx-btn xs" onclick="toggleMonEnabled(${m.id})">${en ? '' : ''}</button>
+              <button type="button" class="tx-btn xs" onclick="toggleMonEnabled(${m.id})" title="${en ? (isFa() ? 'توقف موقت' : 'Pause') : (isFa() ? 'فعال‌سازی' : 'Resume')}"><span class="tx-vi" aria-hidden="true">${en ? '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/></svg>' : '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="6 4 20 12 6 20 6 4"/></svg>'}</span></button>
               <button type="button" class="tx-btn xs" onclick="openMonitorModal(${m.id})"><span class="tx-vi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3a2.83 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/></svg></span></button>
               <button type="button" class="tx-btn xs bad" onclick="deleteMon(${m.id})"><span class="tx-vi is-err" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></span></button>
             </div>
@@ -1499,7 +1499,7 @@ window.renderSettingsView = function (root) {
             <button type="button" class="tx-btn sm pri" onclick="apiDownload('api/backup/db','mcontrol-backup.zip')">⬇ Download Full Backup (.zip)</button>
             <button type="button" class="tx-btn sm bad" onclick="if(confirm('Restart panel?')) api('api/local/restart','POST').then(()=>setTimeout(()=>location.reload(),4000))">↻ Restart Panel</button>
           </div>
-          <label class="tx-btn sm warn" style="cursor:pointer;">Restore From ZIP<input type="file" accept=".zip" hidden onchange="restorePanelZip(this)"></label>
+          <label class="tx-btn sm warn" style="cursor:pointer;">Restore From ZIP / .mcbak<input type="file" accept=".zip,.mcbak" hidden onchange="restorePanelZip(this)"></label>
         </div>
         <div class="tx-card">
           <div class="tx-card-hdr"><b><span class="tx-vi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m21 2-2 2m-7.61 7.61a5.5 5.5 0 1 1-7.778 7.778 5.5 5.5 0 0 1 7.777-7.777zm0 0L15.5 7.5m0 0 3 3L22 7l-3-3m-3.5 3.5L19 4"/></svg></span> License & Updates</b><span class="tx-pill ok mono">${esc(((lic.license && lic.license.locked) ? 'LOCKED' : ((lic.license && (lic.license.plan_name || lic.license.tier)) || 'FREE')).toString().toUpperCase())}</span></div>

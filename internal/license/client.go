@@ -183,6 +183,7 @@ type Client struct {
 	installedAt   int64
 	mu            sync.RWMutex
 	cfg           SavedConfig
+	cfgGen        uint64
 	lease         *LeasePayload
 	lastSyncAt    int64
 	clockOffset   int64
@@ -725,6 +726,9 @@ func exchangeViaVeilTCP(addr, xPubHex string, plain []byte, socksProxy string) (
 		return nil, err
 	}
 	body := blob[mlv2SaltSize:]
+	if len(body) > 65535 {
+		return nil, fmt.Errorf("veil payload too large (%d bytes)", len(body))
+	}
 	lMask := deriveMask("mlv2-len:", salt)
 	var lb [2]byte
 	binary.BigEndian.PutUint16(lb[:], uint16(len(body)))
@@ -893,6 +897,7 @@ func (c *Client) ActivateAndSync(input string, t Telemetry) (*LeasePayload, bool
 
 	c.mu.Lock()
 	c.cfg = cand
+	c.cfgGen++
 	_ = c.saveConfigLocked()
 	c.lease = lp
 	nowLocal := time.Now().Unix()
@@ -936,7 +941,9 @@ func (c *Client) ClearToken() error {
 	defer c.mu.Unlock()
 	c.cfg.Token = ""
 	c.cfg.BoundHWID = ""
+	c.cfgGen++
 	c.lease = nil
+	c.lastCutSent = nil
 	c.offlineCached = false
 	c.lastErr = ""
 	_ = c.store.SetSetting("license_lease_v2_env", "")
@@ -947,6 +954,7 @@ func (c *Client) ClearToken() error {
 func (c *Client) SyncNow(t Telemetry) (*LeasePayload, bool, error) {
 	c.mu.RLock()
 	cfg := c.cfg
+	gen := c.cfgGen
 	hwid := c.hwid
 	instAt := c.installedAt
 	c.mu.RUnlock()
@@ -968,7 +976,7 @@ func (c *Client) SyncNow(t Telemetry) (*LeasePayload, bool, error) {
 	})
 
 	var respPlain []byte
-	var lastErr error
+	lastErr := errors.New("no valid license endpoints configured")
 	for _, ep := range cfg.Endpoints {
 		ep = strings.TrimSpace(ep)
 		if ep == "" {
@@ -1010,6 +1018,11 @@ func (c *Client) SyncNow(t Telemetry) (*LeasePayload, bool, error) {
 	}
 
 	c.mu.Lock()
+	if c.cfgGen != gen {
+		eff := c.effectiveLeaseLocked()
+		c.mu.Unlock()
+		return eff, false, nil
+	}
 	lp, verr := c.verifyEnvelopeLocked(parsed.Envelope)
 	if verr != nil {
 		c.lastErr = verr.Error()
@@ -1098,10 +1111,16 @@ func (c *Client) effectiveLeaseLocked() *LeasePayload {
 
 	cp := *c.lease
 	if isPaidTier(cp.Tier) || cp.Tier == "grace" {
-		if cp.ExpiresAt > 0 && now > cp.ExpiresAt {
+		expiredPaid := cp.ExpiresAt > 0 && now > cp.ExpiresAt
+		expiredGraceOnly := cp.Tier == "grace" && cp.ExpiresAt == 0 && cp.GraceUntil > 0 && now > cp.GraceUntil
+		if expiredPaid || expiredGraceOnly {
+			graceSec := int64(3600)
+			if cp.FreePolicy.GraceHours > 0 {
+				graceSec = int64(cp.FreePolicy.GraceHours) * 3600
+			}
 			graceEnd := cp.GraceUntil
 			if graceEnd <= cp.ExpiresAt {
-				graceEnd = cp.ExpiresAt + 3600 // 1-hour post-expiry grace period
+				graceEnd = cp.ExpiresAt + graceSec
 			}
 			if cp.ExpiredFrom == "" && isPaidTier(cp.Tier) {
 				cp.ExpiredFrom = cp.Tier
