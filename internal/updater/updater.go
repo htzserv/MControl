@@ -1007,19 +1007,6 @@ func resolveCurrentExePath() string {
 	return exePath
 }
 
-func fileSHA256(path string) (string, error) {
-	f, err := os.Open(path)
-	if err != nil {
-		return "", err
-	}
-	defer f.Close()
-	h := sha256.New()
-	if _, err := io.Copy(h, f); err != nil {
-		return "", err
-	}
-	return hex.EncodeToString(h.Sum(nil)), nil
-}
-
 func swapPreparedBinary(exePath, tmpDst string) error {
 	if curSum, e1 := fileSHA256(exePath); e1 == nil && curSum != "" {
 		if newSum, e2 := fileSHA256(tmpDst); e2 == nil && curSum == newSum {
