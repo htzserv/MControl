@@ -1,3 +1,23 @@
+## v1.2.4 — Universal Paqet v3.12.9 + Static Fallback, MPulse v2.0.4 Direct MUX/6to4 & Twin-Bubble Route Test
+
+### Universal Paqet Engine Installation & Core Upgrade (`internal/api/setup.go`, `internal/api/tunnels.go`, `.github/workflows/bundle.yml`)
+- **Upgraded Primary Paqet Core to `behzadea12/Paqet-Tunnel-Manager` (`v3.12.9`)** with full UI & YAML support for all 11 ciphers (`aes-128-gcm`, `aes`, `aes-128`, `aes-192`, `salsa20`, `sm4`, `blowfish`, `twofish`, `xor`, `none`, `null`), `tcpbuf`/`udpbuf`, `conn`, TCP flags, FEC, IPv4/IPv6, and dual-compat `transport.key` + `transport.kcp.key`.
+- **100% OS & Architecture Compatibility Across Old/New Linux Hosts:**
+  - Automatically installs `libpcap0.8` / `libpcap0.8t64` / `libpcap` and creates the `libpcap.so.1 → libpcap.so.0.8` symlink + `ldconfig` on RHEL, AlmaLinux, Rocky, CentOS, and Fedora.
+  - Bundles the 100% statically linked `paqet-static` (`hanselime/paqet`, zero GLIBC / zero libpcap dependency) inside both the offline `mcontrol-bundle-linux-{amd64,arm64}.tar.gz` archive and ParsPack / GitHub standalone mirrors; older hosts (Ubuntu 20.04, Debian 11, CentOS 8, Alpine) automatically fall back offline/in-Iran with a `/usr/local/etc/mc-paqet-static` marker so they display `v1.0.0-alpha.22 (static)` without entering an infinite upgrade loop.
+  - Hardened binary runtime verification (`probe_bin_ver` and live setup jobs) to catch `GLIBC_` symbol mismatches (exit code `1`) and shared-library loader errors cleanly.
+
+### MPulse v2.0.4 Direct Suite, MGRE/MXLAN Fixes & Native 6to4 (`internal/api/mpulse.go`, `internal/api/tunnels.go`, `web/index.html`)
+- **Synced MPulse v2.0.4:** Restored reliable kernel **MGRE** and **MXLAN** (pure kernel default without forced IPsec ESP-in-UDP or GRE key mismatch, NAT private `local_addr` auto-detection, safe NIC-derived MTU, and `FORWARD`/`POSTROUTING` TCPMSS clamping) and added native **M6TO4** (`SIT + IP6GRE`).
+- **Added Direct MUX Protocols (`MTCPMUX`, `MWSSMUX`, `MGRPCMUX`, `MSTEALTH`):** Full direct-mode encrypted multiplexed transports alongside Reverse protocols (`REV` suffix) with distinct multi-spectrum protocol badge colors across the tunnel list.
+- **Synced EZTunnel v0.18.3 & Headless BackPack v2.2.0** with FEC tuning and resilient HTTP/1.1 + mirror-aware downloads.
+
+### New Tunnel UX, Twin-Bubble Route & DPI Test & Server Setup Improvements (`web/index.html`, `internal/api/route_doctor.go`, `internal/api/setup.go`)
+- **Segmented Engine Selector (`⇄ Reverse | → Direct` + `IPv4 | IPv6`):** Replaced the long engine dropdown with a clean Direction + IP Version segmented strip and compact per-direction engine menus.
+- **Twin Side-Bubble Route & DPI Test:** Split fast inline **Ping** (with country flags and clean hiding of noisy `ICMP blocked` chips) from **Test Route**, which opens a twin side-bubble running 10 parallel live probes (Direct/Reverse TCP, UDP, GRE 47, 6to4/SIT 41, IPIP 4, IPv6 TCP, TLS/SNI, Iran NAT & NIC MTU, and Kernel Modules).
+- **One-Click Clean Tunnel Interfaces & Custom Port Groups:** Added a dedicated **Clean Tunnel Interfaces** button on server cards (removes only tunnel interfaces/rules without touching system config), sorted Port Groups alphabetically (A–Z), added an inline prompt to save custom port sets as a new Port Group, and fixed **Install / Update Engines & Prerequisites** to also install missing prerequisites (`curl`, `unzip`, `jq`, `iperf3`, `speedtest`, `apt`).
+- **PWA Cache:** Bumped Service Worker cache to `mcontrol-pwa-v376`.
+
 ## v1.2.3 — Emergency Self-Update Loop Fix, Xray 26.x Outbound Fix & Monitor CPU/SQLite Optimization
 
 ### Critical Crash-Loop & Hardware Spike Fixes

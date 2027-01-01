@@ -135,4 +135,12 @@ func TestBinVersionsDifferAndEvaluate(t *testing.T) {
 	if !needs || len(missing) != 0 || len(outdated) != 2 {
 		t.Fatalf("evaluateBinInfo = needs:%v outdated:%v missing:%v", needs, outdated, missing)
 	}
+
+	// Static Paqet fallback on older GLIBC/OS hosts must not trigger an infinite update loop.
+	versions["eztunnel"] = "0.18.3"
+	versions["paqet"] = "v1.0.0-alpha.22 (static)"
+	needs, outdated, missing = evaluateBinInfo(installed, versions, latest)
+	if needs || len(missing) != 0 || len(outdated) != 0 {
+		t.Fatalf("evaluateBinInfo static paqet = needs:%v outdated:%v missing:%v", needs, outdated, missing)
+	}
 }

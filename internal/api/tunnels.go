@@ -5440,7 +5440,15 @@ done
     timeout 30 dnf install -y libpcap >/dev/null 2>&1 || true
   elif command -v yum >/dev/null 2>&1; then
     timeout 30 yum install -y libpcap >/dev/null 2>&1 || true
+  elif command -v apk >/dev/null 2>&1; then
+    timeout 20 apk add --no-cache libpcap >/dev/null 2>&1 || true
   fi
+  if ! ldconfig -p 2>/dev/null | grep -q 'libpcap\.so\.0\.8'; then
+    for _ld in /usr/lib64 /usr/lib /lib64 /lib /usr/lib/x86_64-linux-gnu /usr/lib/aarch64-linux-gnu; do
+      [ -e "$_ld/libpcap.so.1" ] && [ ! -e "$_ld/libpcap.so.0.8" ] && ln -sf libpcap.so.1 "$_ld/libpcap.so.0.8" 2>/dev/null || true
+    done
+  fi
+  ldconfig >/dev/null 2>&1 || true
 fi`
 
 		paqTokClean := strings.NewReplacer("\r", "", "\n", "", "\"", "", "\\", "").Replace(t.Token)

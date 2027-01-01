@@ -536,11 +536,14 @@ probe_bin_ver() {
     paqet)
       raw=$(timeout 1 "$p" version 2>&1); rc=$?
       [ "$rc" -eq 126 ] || [ "$rc" -eq 127 ] && return 1
+      printf '%s\n' "$raw" | grep -qiE 'GLIBC_|cannot open shared object|Exec format error' && return 1
       rv=$(printf '%s\n' "$raw" | grep -i '^Version:' | head -n 1 || true)
       [ -z "$rv" ] && rv="$raw"
       v=$(extract_semver "$rv")
       [ -z "$v" ] && { raw=$(timeout 1 "$p" --version 2>&1 || true); v=$(extract_semver "$raw"); }
       [ -z "$v" ] && { raw=$(timeout 1 "$p" -v 2>&1 || true); v=$(extract_semver "$raw"); }
+      [ -z "$v" ] && [ "$rc" -ne 0 ] && return 1
+      [ -n "$v" ] && [ -f /usr/local/etc/mc-paqet-static ] && v="${v} (static)"
       printf '%s\n' "$v"
       return 0
       ;;
@@ -990,6 +993,9 @@ for f in "$TMPD/bin/"*; do
   [ -f "$f" ] || continue
   bn=$(basename "$f")
   case "$bn" in
+    paqet-static)
+      continue
+      ;;
     jq|iperf3|speedtest|curl|unzip|socat)
       if command -v "$bn" >/dev/null 2>&1; then
         echo "↷ Skipping $bn (already installed)"
@@ -1000,6 +1006,42 @@ for f in "$TMPD/bin/"*; do
   mc_elf_arch_ok "$f" || { echo " Skipping $bn (wrong CPU arch for %s)"; continue; }
   install -m 755 "$f" "/usr/local/bin/$bn" 2>/dev/null || true
 done
+if [ -x /usr/local/bin/paqet ]; then
+  _PQ_OUT=$(timeout 2 /usr/local/bin/paqet version 2>&1); _PQ_RC=$?
+  if [ "$_PQ_RC" -eq 126 ] || [ "$_PQ_RC" -eq 127 ] || printf '%%s\n' "$_PQ_OUT" | grep -qiE 'GLIBC_|cannot open shared object|libpcap|Exec format error'; then
+    if ! printf '%%s\n' "$_PQ_OUT" | grep -qi 'GLIBC_'; then
+      if command -v apt-get >/dev/null 2>&1; then
+        DEBIAN_FRONTEND=noninteractive timeout 20 apt-get -o Acquire::ForceIPv4=true -qq update >/dev/null 2>&1 || true
+        DEBIAN_FRONTEND=noninteractive timeout 30 apt-get -o Acquire::ForceIPv4=true -qq install -y libpcap0.8 >/dev/null 2>&1 \
+          || DEBIAN_FRONTEND=noninteractive timeout 30 apt-get -o Acquire::ForceIPv4=true -qq install -y libpcap0.8t64 >/dev/null 2>&1 || true
+      elif command -v dnf >/dev/null 2>&1; then
+        timeout 25 dnf install -y -q libpcap >/dev/null 2>&1 || true
+      elif command -v yum >/dev/null 2>&1; then
+        timeout 25 yum install -y -q libpcap >/dev/null 2>&1 || true
+      elif command -v apk >/dev/null 2>&1; then
+        timeout 20 apk add --no-cache libpcap >/dev/null 2>&1 || true
+      fi
+      if ! ldconfig -p 2>/dev/null | grep -q 'libpcap\.so\.0\.8'; then
+        for _ld in /usr/lib64 /usr/lib /lib64 /lib /usr/lib/x86_64-linux-gnu /usr/lib/aarch64-linux-gnu; do
+          [ -e "$_ld/libpcap.so.1" ] && [ ! -e "$_ld/libpcap.so.0.8" ] && ln -sf libpcap.so.1 "$_ld/libpcap.so.0.8" 2>/dev/null || true
+        done
+      fi
+      ldconfig >/dev/null 2>&1 || true
+      _PQ_OUT=$(timeout 2 /usr/local/bin/paqet version 2>&1); _PQ_RC=$?
+    fi
+    if [ "$_PQ_RC" -eq 126 ] || [ "$_PQ_RC" -eq 127 ] || printf '%%s\n' "$_PQ_OUT" | grep -qiE 'GLIBC_|cannot open shared object|libpcap|Exec format error'; then
+      if [ -s "$TMPD/bin/paqet-static" ] && mc_elf_arch_ok "$TMPD/bin/paqet-static"; then
+        install -m 755 "$TMPD/bin/paqet-static" /usr/local/bin/paqet 2>/dev/null || true
+        mkdir -p /usr/local/etc 2>/dev/null || true
+        touch /usr/local/etc/mc-paqet-static 2>/dev/null || true
+      fi
+    else
+      rm -f /usr/local/etc/mc-paqet-static 2>/dev/null || true
+    fi
+  else
+    rm -f /usr/local/etc/mc-paqet-static 2>/dev/null || true
+  fi
+fi
 if [ -x /usr/local/bin/bh ]; then ln -sf /usr/local/bin/bh /usr/local/bin/backhaul 2>/dev/null || true; fi
 chmod +x /usr/local/bin/bh /usr/local/bin/backhaul /usr/local/bin/xray /usr/local/bin/rathole /usr/local/bin/paqet /usr/local/bin/mpulse /usr/local/bin/backpack /usr/local/bin/eztunnel /usr/local/bin/wattun /usr/local/bin/wattun-wprobe /usr/local/bin/gost /usr/local/bin/realm /usr/local/bin/iperf3 /usr/local/bin/speedtest /usr/local/bin/jq /usr/local/bin/socat 2>/dev/null || true
 %s`, sshclient.ShQuote(dlURL), priInsec, altBlock, srvArch, kernelModulesCmd)
@@ -1294,6 +1336,9 @@ for f in "$TMPD/bin/"*; do
   [ -f "$f" ] || continue
   bn=$(basename "$f")
   case "$bn" in
+    paqet-static)
+      continue
+      ;;
     jq|iperf3|speedtest|curl|unzip|socat)
       if command -v "$bn" >/dev/null 2>&1; then
         echo "↷ Skipping prerequisite $bn (already installed)"
@@ -1322,6 +1367,42 @@ for f in "$TMPD/bin/"*; do
     echo " Failed to install $bn — continuing with remaining binaries..."
   fi
 done
+if [ -x /usr/local/bin/paqet ]; then
+  _PQ_OUT=$(timeout 2 /usr/local/bin/paqet version 2>&1); _PQ_RC=$?
+  if [ "$_PQ_RC" -eq 126 ] || [ "$_PQ_RC" -eq 127 ] || printf '%%s\n' "$_PQ_OUT" | grep -qiE 'GLIBC_|cannot open shared object|libpcap|Exec format error'; then
+    if ! printf '%%s\n' "$_PQ_OUT" | grep -qi 'GLIBC_'; then
+      if command -v apt-get >/dev/null 2>&1; then
+        DEBIAN_FRONTEND=noninteractive timeout 20 apt-get -o Acquire::ForceIPv4=true -qq update >/dev/null 2>&1 || true
+        DEBIAN_FRONTEND=noninteractive timeout 30 apt-get -o Acquire::ForceIPv4=true -qq install -y libpcap0.8 >/dev/null 2>&1 \
+          || DEBIAN_FRONTEND=noninteractive timeout 30 apt-get -o Acquire::ForceIPv4=true -qq install -y libpcap0.8t64 >/dev/null 2>&1 || true
+      elif command -v dnf >/dev/null 2>&1; then
+        timeout 25 dnf install -y -q libpcap >/dev/null 2>&1 || true
+      elif command -v yum >/dev/null 2>&1; then
+        timeout 25 yum install -y -q libpcap >/dev/null 2>&1 || true
+      elif command -v apk >/dev/null 2>&1; then
+        timeout 20 apk add --no-cache libpcap >/dev/null 2>&1 || true
+      fi
+      if ! ldconfig -p 2>/dev/null | grep -q 'libpcap\.so\.0\.8'; then
+        for _ld in /usr/lib64 /usr/lib /lib64 /lib /usr/lib/x86_64-linux-gnu /usr/lib/aarch64-linux-gnu; do
+          [ -e "$_ld/libpcap.so.1" ] && [ ! -e "$_ld/libpcap.so.0.8" ] && ln -sf libpcap.so.1 "$_ld/libpcap.so.0.8" 2>/dev/null || true
+        done
+      fi
+      ldconfig >/dev/null 2>&1 || true
+      _PQ_OUT=$(timeout 2 /usr/local/bin/paqet version 2>&1); _PQ_RC=$?
+    fi
+    if [ "$_PQ_RC" -eq 126 ] || [ "$_PQ_RC" -eq 127 ] || printf '%%s\n' "$_PQ_OUT" | grep -qiE 'GLIBC_|cannot open shared object|libpcap|Exec format error'; then
+      if [ -s "$TMPD/bin/paqet-static" ] && mc_elf_arch_ok "$TMPD/bin/paqet-static"; then
+        install -m 755 "$TMPD/bin/paqet-static" /usr/local/bin/paqet 2>/dev/null || true
+        mkdir -p /usr/local/etc 2>/dev/null || true
+        touch /usr/local/etc/mc-paqet-static 2>/dev/null || true
+      fi
+    else
+      rm -f /usr/local/etc/mc-paqet-static 2>/dev/null || true
+    fi
+  else
+    rm -f /usr/local/etc/mc-paqet-static 2>/dev/null || true
+  fi
+fi
 if [ -x /usr/local/bin/bh ]; then
   ln -sf /usr/local/bin/bh /usr/local/bin/backhaul 2>/dev/null || true
 fi
@@ -1623,6 +1704,77 @@ done
 %s
 [ "$B_OK" = "1" ] && tar -xzf "$TMPD/b.tar.gz" -C "$TMPD" && ( [ -s "$TMPD/bin/%s" ] && mc_elf_arch_ok "$TMPD/bin/%s" && { rm -f /usr/local/bin/%s 2>/dev/null || true; install -m 755 "$TMPD/bin/%s" /usr/local/bin/%s; } )%s && { [ "%s" = "bh" ] && ln -sf /usr/local/bin/bh /usr/local/bin/backhaul || true; echo "%s updated cleanly (%s)."; }`, strings.Join(qBundles, " "), masterFb, eng, eng, eng, eng, eng, fallbackCmd, eng, eng, srvArch)
 		}
+		if eng == "paqet" && cmd != "" {
+			pqStatGH := "https://github.com/htzserv/MControl/releases/download/bundle-latest/paqet-static-linux-" + srvArch
+			pqStatIR := ""
+			if irBase != "" {
+				pqStatIR = irBase + "/paqet-static-linux-" + srvArch + "?t=" + strconv.FormatInt(time.Now().Unix(), 10)
+			}
+			var sList []string
+			if req.Source == "mirror" || srv.Role == "iran" || strings.EqualFold(strings.TrimSpace(srv.CountryCode), "IR") {
+				sList = dedupeNonEmpty(pqStatIR, pqStatGH)
+			} else {
+				sList = dedupeNonEmpty(pqStatGH, pqStatIR)
+			}
+			qStat := make([]string, 0, len(sList))
+			for _, u := range sList {
+				qStat = append(qStat, sshclient.ShQuote(u))
+			}
+			cmd += fmt.Sprintf(`
+if [ -x /usr/local/bin/paqet ]; then
+  _PQ_OUT=$(timeout 2 /usr/local/bin/paqet version 2>&1); _PQ_RC=$?
+  _PQ_BAD=0
+  if [ "$_PQ_RC" -eq 126 ] || [ "$_PQ_RC" -eq 127 ] || printf '%%s\n' "$_PQ_OUT" | grep -qiE 'GLIBC_|cannot open shared object|libpcap|Exec format error'; then _PQ_BAD=1; fi
+  if [ "$_PQ_BAD" = "1" ] && ! printf '%%s\n' "$_PQ_OUT" | grep -qi 'GLIBC_'; then
+    if command -v apt-get >/dev/null 2>&1; then
+      DEBIAN_FRONTEND=noninteractive timeout 20 apt-get -o Acquire::ForceIPv4=true -qq update >/dev/null 2>&1 || true
+      DEBIAN_FRONTEND=noninteractive timeout 30 apt-get -o Acquire::ForceIPv4=true -qq install -y libpcap0.8 >/dev/null 2>&1 \
+        || DEBIAN_FRONTEND=noninteractive timeout 30 apt-get -o Acquire::ForceIPv4=true -qq install -y libpcap0.8t64 >/dev/null 2>&1 || true
+    elif command -v dnf >/dev/null 2>&1; then
+      timeout 25 dnf install -y -q libpcap >/dev/null 2>&1 || true
+    elif command -v yum >/dev/null 2>&1; then
+      timeout 25 yum install -y -q libpcap >/dev/null 2>&1 || true
+    elif command -v apk >/dev/null 2>&1; then
+      timeout 20 apk add --no-cache libpcap >/dev/null 2>&1 || true
+    fi
+    if ! ldconfig -p 2>/dev/null | grep -q 'libpcap\.so\.0\.8'; then
+      for _ld in /usr/lib64 /usr/lib /lib64 /lib /usr/lib/x86_64-linux-gnu /usr/lib/aarch64-linux-gnu; do
+        [ -e "$_ld/libpcap.so.1" ] && [ ! -e "$_ld/libpcap.so.0.8" ] && ln -sf libpcap.so.1 "$_ld/libpcap.so.0.8" 2>/dev/null || true
+      done
+    fi
+    ldconfig >/dev/null 2>&1 || true
+    _PQ_OUT=$(timeout 2 /usr/local/bin/paqet version 2>&1); _PQ_RC=$?
+    _PQ_BAD=0
+    if [ "$_PQ_RC" -eq 126 ] || [ "$_PQ_RC" -eq 127 ] || printf '%%s\n' "$_PQ_OUT" | grep -qiE 'GLIBC_|cannot open shared object|libpcap|Exec format error'; then _PQ_BAD=1; fi
+  fi
+  if [ "$_PQ_BAD" = "1" ]; then
+    _PQ_ST_OK=0
+    _PQF=$(mktemp -d)
+    for _su in %s; do
+      if mc_fetch_file "$_su" "$_PQF/paqet-static" 8 30 0 && mc_elf_arch_ok "$_PQF/paqet-static"; then
+        install -m 755 "$_PQF/paqet-static" /usr/local/bin/paqet.mcnew 2>/dev/null && mv -f /usr/local/bin/paqet.mcnew /usr/local/bin/paqet 2>/dev/null && _PQ_ST_OK=1 && break
+      fi
+    done
+    if [ "$_PQ_ST_OK" != "1" ]; then
+      _PQFU=$(curl -fsSL --connect-timeout 10 --max-time 15 "https://api.github.com/repos/hanselime/paqet/releases/latest" 2>/dev/null | grep -oE 'https://[^"]+paqet-linux-%s[^"]*\.tar\.gz' | head -n1 || true)
+      [ -z "$_PQFU" ] && _PQFU="https://github.com/hanselime/paqet/releases/download/v1.0.0-alpha.22/paqet-linux-%s-v1.0.0-alpha.22.tar.gz"
+      if mc_fetch_file "$_PQFU" "$_PQF/pq.tgz" 10 45 0 && tar -xzf "$_PQF/pq.tgz" -C "$_PQF" 2>/dev/null; then
+        _PQFB=$(find "$_PQF" -maxdepth 3 -type f -name 'paqet*' ! -name '*.tar.gz' ! -name '*.tgz' ! -name 'SHA256SUMS*' | head -n1)
+        if [ -n "$_PQFB" ] && mc_elf_arch_ok "$_PQFB"; then
+          install -m 755 "$_PQFB" /usr/local/bin/paqet.mcnew 2>/dev/null && mv -f /usr/local/bin/paqet.mcnew /usr/local/bin/paqet 2>/dev/null && _PQ_ST_OK=1
+        fi
+      fi
+    fi
+    rm -rf "$_PQF"
+    if [ "$_PQ_ST_OK" = "1" ]; then
+      mkdir -p /usr/local/etc 2>/dev/null || true
+      touch /usr/local/etc/mc-paqet-static 2>/dev/null || true
+    fi
+  else
+    rm -f /usr/local/etc/mc-paqet-static 2>/dev/null || true
+  fi
+fi`, strings.Join(qStat, " "), srvArch, srvArch)
+		}
 	case "uninstall_engine":
 		eng := strings.TrimSpace(req.Engine)
 		if eng == "backhaul" {
@@ -1639,6 +1791,8 @@ done
 		extraRm := ""
 		if eng == "bh" {
 			extraRm = `rm -f /usr/local/bin/backhaul /usr/bin/backhaul 2>/dev/null || true;`
+		} else if eng == "paqet" {
+			extraRm = `rm -f /usr/local/etc/mc-paqet-static 2>/dev/null || true;`
 		}
 		usrBinRm := ""
 		if eng == "bh" || eng == "xray" || eng == "rathole" || eng == "paqet" || eng == "realm" || eng == "gost" || eng == "mpulse" || eng == "backpack" || eng == "eztunnel" || eng == "wattun" || eng == "speedtest" {
@@ -2584,6 +2738,10 @@ func evaluateBinInfo(installed map[string]bool, versions, latest map[string]stri
 	for _, k := range verCheckedKeys {
 		if !installed[k] {
 			missing = append(missing, k)
+			continue
+		}
+		// Servers using the static Paqet fallback (GLIBC < 2.34 / missing libpcap) should not be stuck in an endless update loop.
+		if k == "paqet" && strings.Contains(strings.ToLower(versions[k]), "(static)") {
 			continue
 		}
 		if lat := latest[k]; lat != "" && binVersionsDiffer(versions[k], lat) {
@@ -3769,6 +3927,26 @@ fi
 `, sp.Bin, verExtract)
 		}
 
+		pqStaticURLsArg := ""
+		if sp.Bin == "paqet" {
+			pqStatGH := "https://github.com/htzserv/MControl/releases/download/bundle-latest/paqet-static-linux-" + srvArch
+			pqStatIR := ""
+			if irBase != "" {
+				pqStatIR = irBase + "/paqet-static-linux-" + srvArch + "?t=" + strconv.FormatInt(time.Now().Unix(), 10)
+			}
+			var sList []string
+			if src == "mirror" {
+				sList = dedupeNonEmpty(pqStatIR, pqStatGH)
+			} else {
+				sList = dedupeNonEmpty(pqStatGH, pqStatIR)
+			}
+			qStat := make([]string, 0, len(sList))
+			for _, u := range sList {
+				qStat = append(qStat, sshclient.ShQuote(u))
+			}
+			pqStaticURLsArg = strings.Join(qStat, " ")
+		}
+
 		oneCmd := mcArchSelfHealSh + mcFetchFileSh + fmt.Sprintf(`%[7]sSRC="%[1]s/bin/%[2]s"
 %[3]s
 INSTALLED=0
@@ -3802,7 +3980,11 @@ if [ "$INSTALLED" = "1" ] && [ -n "$TARGET" ]; then
     xray)        EXEC_OUT=$(timeout 2 "$TARGET" version 2>&1); EXEC_RC=$? ;;
     paqet)
       EXEC_OUT=$(timeout 2 "$TARGET" version 2>&1); EXEC_RC=$?
-      if [ "$EXEC_RC" -eq 127 ] || printf '%%s\n' "$EXEC_OUT" | grep -qi 'libpcap'; then
+      PQ_BAD=0
+      if [ "$EXEC_RC" -eq 126 ] || [ "$EXEC_RC" -eq 127 ] || printf '%%s\n' "$EXEC_OUT" | grep -qiE 'GLIBC_|cannot open shared object|libpcap|Exec format error'; then
+        PQ_BAD=1
+      fi
+      if [ "$PQ_BAD" = "1" ] && ! printf '%%s\n' "$EXEC_OUT" | grep -qi 'GLIBC_'; then
         if command -v apt-get >/dev/null 2>&1; then
           DEBIAN_FRONTEND=noninteractive timeout 20 apt-get -o Acquire::ForceIPv4=true -qq update >/dev/null 2>&1 || true
           DEBIAN_FRONTEND=noninteractive timeout 30 apt-get -o Acquire::ForceIPv4=true -qq install -y libpcap0.8 >/dev/null 2>&1 \
@@ -3814,22 +3996,57 @@ if [ "$INSTALLED" = "1" ] && [ -n "$TARGET" ]; then
         elif command -v apk >/dev/null 2>&1; then
           timeout 20 apk add --no-cache libpcap >/dev/null 2>&1 || true
         fi
+        if ! ldconfig -p 2>/dev/null | grep -q 'libpcap\.so\.0\.8'; then
+          for _ld in /usr/lib64 /usr/lib /lib64 /lib /usr/lib/x86_64-linux-gnu /usr/lib/aarch64-linux-gnu; do
+            [ -e "$_ld/libpcap.so.1" ] && [ ! -e "$_ld/libpcap.so.0.8" ] && ln -sf libpcap.so.1 "$_ld/libpcap.so.0.8" 2>/dev/null || true
+          done
+        fi
         ldconfig >/dev/null 2>&1 || true
         EXEC_OUT=$(timeout 2 "$TARGET" version 2>&1); EXEC_RC=$?
+        PQ_BAD=0
+        if [ "$EXEC_RC" -eq 126 ] || [ "$EXEC_RC" -eq 127 ] || printf '%%s\n' "$EXEC_OUT" | grep -qiE 'GLIBC_|cannot open shared object|libpcap|Exec format error'; then
+          PQ_BAD=1
+        fi
       fi
-      if [ "$EXEC_RC" -eq 126 ] || [ "$EXEC_RC" -eq 127 ] || printf '%%s\n' "$EXEC_OUT" | grep -qi 'GLIBC_'; then
-        _PQF=$(mktemp -d)
-        _PQFU=$(curl -fsSL --connect-timeout 10 --max-time 15 "https://api.github.com/repos/hanselime/paqet/releases/latest" 2>/dev/null | grep -oE 'https://[^"]+paqet-linux-%[8]s[^"]*\.tar\.gz' | head -n1 || true)
-        if [ -n "$_PQFU" ] && mc_fetch_file "$_PQFU" "$_PQF/pq.tgz" 10 45 0 && tar -xzf "$_PQF/pq.tgz" -C "$_PQF" 2>/dev/null; then
-          _PQFB=$(find "$_PQF" -maxdepth 3 -type f -name 'paqet*' ! -name '*.tar.gz' ! -name '*.tgz' ! -name 'SHA256SUMS*' | head -n1)
-          if [ -n "$_PQFB" ] && mc_elf_arch_ok "$_PQFB"; then
-            install -m 755 "$_PQFB" /usr/local/bin/paqet.mcnew 2>/dev/null && mv -f /usr/local/bin/paqet.mcnew /usr/local/bin/paqet 2>/dev/null
-            TARGET="/usr/local/bin/paqet"
-            EXEC_OUT=$(timeout 2 "$TARGET" version 2>&1); EXEC_RC=$?
+      if [ "$PQ_BAD" = "1" ]; then
+        _PQ_ST_OK=0
+        if [ -s "%[1]s/bin/paqet-static" ] && mc_elf_arch_ok "%[1]s/bin/paqet-static"; then
+          install -m 755 "%[1]s/bin/paqet-static" /usr/local/bin/paqet.mcnew 2>/dev/null && mv -f /usr/local/bin/paqet.mcnew /usr/local/bin/paqet 2>/dev/null && _PQ_ST_OK=1
+        fi
+        if [ "$_PQ_ST_OK" != "1" ]; then
+          _PQF=$(mktemp -d)
+          for _su in %[9]s; do
+            if mc_fetch_file "$_su" "$_PQF/paqet-static" 8 30 0 && mc_elf_arch_ok "$_PQF/paqet-static"; then
+              install -m 755 "$_PQF/paqet-static" /usr/local/bin/paqet.mcnew 2>/dev/null && mv -f /usr/local/bin/paqet.mcnew /usr/local/bin/paqet 2>/dev/null && _PQ_ST_OK=1 && break
+            fi
+          done
+          if [ "$_PQ_ST_OK" != "1" ]; then
+            _PQFU=$(curl -fsSL --connect-timeout 10 --max-time 15 "https://api.github.com/repos/hanselime/paqet/releases/latest" 2>/dev/null | grep -oE 'https://[^"]+paqet-linux-%[8]s[^"]*\.tar\.gz' | head -n1 || true)
+            [ -z "$_PQFU" ] && _PQFU="https://github.com/hanselime/paqet/releases/download/v1.0.0-alpha.22/paqet-linux-%[8]s-v1.0.0-alpha.22.tar.gz"
+            if mc_fetch_file "$_PQFU" "$_PQF/pq.tgz" 10 45 0 && tar -xzf "$_PQF/pq.tgz" -C "$_PQF" 2>/dev/null; then
+              _PQFB=$(find "$_PQF" -maxdepth 3 -type f -name 'paqet*' ! -name '*.tar.gz' ! -name '*.tgz' ! -name 'SHA256SUMS*' | head -n1)
+              if [ -n "$_PQFB" ] && mc_elf_arch_ok "$_PQFB"; then
+                install -m 755 "$_PQFB" /usr/local/bin/paqet.mcnew 2>/dev/null && mv -f /usr/local/bin/paqet.mcnew /usr/local/bin/paqet 2>/dev/null && _PQ_ST_OK=1
+              fi
+            fi
+          fi
+          rm -rf "$_PQF"
+        fi
+        if [ "$_PQ_ST_OK" = "1" ]; then
+          TARGET="/usr/local/bin/paqet"
+          EXEC_OUT=$(timeout 2 "$TARGET" version 2>&1); EXEC_RC=$?
+          PQ_BAD=0
+          if [ "$EXEC_RC" -eq 126 ] || [ "$EXEC_RC" -eq 127 ] || printf '%%s\n' "$EXEC_OUT" | grep -qiE 'GLIBC_|cannot open shared object|libpcap|Exec format error'; then
+            PQ_BAD=1
+          else
+            mkdir -p /usr/local/etc 2>/dev/null || true
+            touch /usr/local/etc/mc-paqet-static 2>/dev/null || true
           fi
         fi
-        rm -rf "$_PQF"
+      else
+        rm -f /usr/local/etc/mc-paqet-static 2>/dev/null || true
       fi
+      [ "$PQ_BAD" = "1" ] && EXEC_RC=127
       ;;
     speedtest)   EXEC_OUT=$(timeout 2 "$TARGET" --accept-license --accept-gdpr --version 2>&1); EXEC_RC=$? ;;
     unzip)       EXEC_OUT=$(timeout 2 "$TARGET" -v 2>&1); EXEC_RC=$? ;;
@@ -3841,19 +4058,20 @@ if [ "$INSTALLED" = "1" ] && [ -n "$TARGET" ]; then
     curl)        EXEC_OUT=$(timeout 2 "$TARGET" --version 2>&1); EXEC_RC=$? ;;
     *)           EXEC_OUT=$(timeout 2 "$TARGET" --version 2>&1); EXEC_RC=$? ;;
   esac
-  if [ "$EXEC_RC" -eq 126 ] || [ "$EXEC_RC" -eq 127 ]; then
+  if [ "$EXEC_RC" -eq 126 ] || [ "$EXEC_RC" -eq 127 ] || printf '%%s\n' "$EXEC_OUT" | grep -qiE 'GLIBC_|cannot open shared object|Exec format error'; then
     EXEC_HINT=$(printf '%%s\n' "$EXEC_OUT" | tr '\r\n' ' ' | sed -E 's/[[:space:]]+/ /g' | cut -c1-140)
     rm -f "/usr/local/bin/%[2]s" 2>/dev/null || true
     echo "MC_ENG_FAIL|incompatible binary (exit $EXEC_RC): ${EXEC_HINT:-missing GLIBC or wrong arch}"
   else
     %[6]s
     VER=$(printf '%%s\n' "$raw" | head -n 6 | sed -E 's/\x1B\[[0-9;]*[mK]//g' | grep -oE 'v?[0-9]+\.[0-9]+(\.[0-9]+)?([-._][A-Za-z0-9]+)*' | head -n 1)
+    [ "%[2]s" = "paqet" ] && [ -f /usr/local/etc/mc-paqet-static ] && [ -n "$VER" ] && VER="${VER} (static)"
     echo "MC_ENG_OK|$VER"
   fi
 else
   echo "MC_ENG_FAIL|${ERR_MSG:-install failed}"
 fi
-`, stageDir, sp.Bin, fallbackSingle, symLink, aptFallback, verExtract, skipPrereqBlock, srvArch)
+`, stageDir, sp.Bin, fallbackSingle, symLink, aptFallback, verExtract, skipPrereqBlock, srvArch, pqStaticURLsArg)
 
 		oneTmo := 35 * time.Second
 		if sp.Bin == "mpulse" || sp.Bin == "paqet" {
