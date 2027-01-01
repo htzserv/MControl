@@ -957,8 +957,8 @@ jobs:
             exit 0
           fi
           EP="${PP_ENDPOINT%/}"
-          aws configure set default.s3.max_concurrent_requests 4
-          aws configure set default.s3.multipart_threshold 8MB
+          aws configure set default.s3.max_concurrent_requests 8
+          aws configure set default.s3.multipart_threshold 5MB
           aws configure set default.s3.multipart_chunksize 5MB
           aws configure set default.s3.addressing_style path
           SINGLE_AWS_CFG=$(mktemp)
@@ -1012,7 +1012,7 @@ jobs:
             return 1
           }
 
-          echo "Auto-syncing changed prereqs bundle, engines & manifest to ${EP}/${PP_BUCKET}/MControl/ (4-way parallel + SHA-256 skip)..."
+          echo "Auto-syncing changed prereqs bundle, engines & manifest to ${EP}/${PP_BUCKET}/MControl/ (8-way parallel + SHA-256 skip)..."
           BIN_FILES=(
             mcontrol-bundle-linux-amd64.tar.gz mcontrol-bundle-linux-arm64.tar.gz
             bh-linux-amd64 bh-linux-arm64 xray-linux-amd64 xray-linux-arm64
@@ -1037,7 +1037,7 @@ jobs:
               { [ ! -f "dist/${f}.sha256" ] || cp_retry "dist/${f}.sha256" "s3://${PP_BUCKET}/MControl/${f}.sha256"; }
             ) &
             pids+=($!)
-            while [ "$(jobs -rp | wc -l)" -ge 4 ]; do
+            while [ "$(jobs -rp | wc -l)" -ge 8 ]; do
               sleep 0.5
             done
           done

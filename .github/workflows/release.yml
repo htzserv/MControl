@@ -313,8 +313,8 @@ jobs:
             exit 1
           fi
           EP="${PP_ENDPOINT%/}"
-          aws configure set default.s3.max_concurrent_requests 4
-          aws configure set default.s3.multipart_threshold 8MB
+          aws configure set default.s3.max_concurrent_requests 8
+          aws configure set default.s3.multipart_threshold 5MB
           aws configure set default.s3.multipart_chunksize 5MB
           aws configure set default.s3.addressing_style path
 
@@ -430,10 +430,10 @@ jobs:
             local t0
             t0=$(date +%s)
 
-            # 1) Upload large binaries & archives in parallel (4 concurrent files x 4 multipart streams)
+            # 1) Upload large binaries & archives in parallel (up to 8 concurrent files x 8 multipart streams)
             # Skip MControl-linux-amd64.zip here — it is identical to MControl-latest.zip and server-side copied in <1s!
             # Skip unchanged mcontrol-agent binaries automatically via live SHA-256 comparison!
-            run_parallel_batch 4 "$dest" "$prefix" 1 \
+            run_parallel_batch 8 "$dest" "$prefix" 1 \
               dist/MControl-latest.zip \
               dist/MControl-linux-arm64.zip \
               dist/mcontrol-linux-amd64 \
@@ -451,7 +451,7 @@ jobs:
             for f in dist/CHANGELOG.md dist/install.sh dist/mcontrol-cli.sh dist/main.sh dist/*.sha256; do
               [ -f "$f" ] && small_files+=("$f")
             done
-            run_parallel_batch 6 "$dest" "$prefix" 0 "${small_files[@]}"
+            run_parallel_batch 8 "$dest" "$prefix" 0 "${small_files[@]}"
 
             # Abort before updating VERSION / beta-meta.json if any binary/asset failed
             if [ -n "$(ls -A "$FAIL_DIR" 2>/dev/null)" ]; then
