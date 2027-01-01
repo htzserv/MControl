@@ -3083,6 +3083,11 @@ func (h *Handler) handleServerSetupLiveStart(w http.ResponseWriter, r *http.Requ
 			for _, k := range bi.Missing {
 				want[strings.ToLower(strings.TrimSpace(k))] = true
 			}
+			for _, sp := range stage2PrereqSpecs {
+				if !bi.Installed[sp.Key] {
+					want[sp.Key] = true
+				}
+			}
 		}
 		for _, sp := range allLiveEngineSpecs {
 			if want[sp.Key] {

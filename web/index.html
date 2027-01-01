@@ -14244,7 +14244,7 @@ body[data-palette="amoled"]:not(.light-mode) #mc-cmd-box {
 
 /* ═════════ GROUPED SECTIONS (ENGINES vs PREREQUISITES) IN UPDATE POPOVER & SETUP MODAL ═════════ */
 #m4-bin-tip {
-  width: 306px;
+  width: 332px;
   max-height: min(78vh, 560px);
   overflow-y: auto;
 }
@@ -41017,11 +41017,14 @@ window.addEventListener('message', (ev) => {
         </div>
       </div>
     </div>
-    <!-- Route & DPI Test trigger (opens twin side bubble on the right) -->
+    <!-- Ping (inline) + Route & DPI Test (opens twin side bubble on the right) -->
     <div class="m4-pp-bar" id="te-pp-bar" style="margin-top:8px;">
       <div class="m4-pp-head">
-        <span style="font-size:.75rem; font-weight:800; color:var(--muted);" id="te-pp-lbl">Route &amp; DPI Test</span>
-        <button type="button" class="btn btn-sky btn-sm" id="te-pp-btn" style="border-radius:999px; padding:4px 13px; font-size:.73rem;" onclick="runTePairPingAndTest()">Test Route</button>
+        <span style="font-size:.75rem; font-weight:800; color:var(--muted);" id="te-pp-lbl">Ping &amp; Route Test</span>
+        <div class="flexw" style="gap:6px;">
+          <button type="button" class="btn btn-ghost btn-sm" id="te-pp-ping-btn" style="border-radius:999px; padding:4px 12px; font-size:.73rem;" onclick="runTeQuickPing()">Ping</button>
+          <button type="button" class="btn btn-sky btn-sm" id="te-pp-btn" style="border-radius:999px; padding:4px 13px; font-size:.73rem;" onclick="runTePairPingAndTest()">Test Route</button>
+        </div>
       </div>
       <div class="m4-pp-res" id="te-pp-res" style="display:none;"></div>
     </div>
@@ -46290,11 +46293,14 @@ function renderM4SmartState(j) {
       </div>
     </div>
 
-    <!-- Route & DPI Test trigger (opens twin side bubble on the right) -->
+    <!-- Ping (inline) + Route & DPI Test (opens twin side bubble on the right) -->
     <div class="m4-pp-bar">
       <div class="m4-pp-head">
-        <span style="font-size:.76rem; font-weight:800; color:var(--muted);" id="m4-pp-lbl">Route &amp; DPI Test</span>
-        <button type="button" class="btn btn-sky btn-sm" id="m4-pp-btn" style="border-radius:999px; padding:4px 13px; font-size:.73rem;" onclick="runM4PairPing()">Test Route</button>
+        <span style="font-size:.76rem; font-weight:800; color:var(--muted);" id="m4-pp-lbl">Ping &amp; Route Test</span>
+        <div class="flexw" style="gap:6px;">
+          <button type="button" class="btn btn-ghost btn-sm" id="m4-pp-ping-btn" style="border-radius:999px; padding:4px 12px; font-size:.73rem;" onclick="runM4QuickPing()">Ping</button>
+          <button type="button" class="btn btn-sky btn-sm" id="m4-pp-btn" style="border-radius:999px; padding:4px 13px; font-size:.73rem;" onclick="runM4PairPing()">Test Route</button>
+        </div>
       </div>
       <div class="m4-pp-res" id="m4-pp-res" style="display:none;"></div>
     </div>
@@ -46675,9 +46681,11 @@ function applyM4TunModalLang() {
   setT('m4-nt-m-pro', 'Pro', 'حرفه‌ای');
   if ($('m4-nt-lbl-ir')) $('m4-nt-lbl-ir').innerHTML = (typeof flagSVG === 'function' ? flagSVG('IR') : '') + ' ' + (fa ? 'سرور ایران' : 'Iran Server');
   if ($('m4-nt-lbl-fr')) $('m4-nt-lbl-fr').innerHTML = M4_GLOBE_SVG + ' ' + (fa ? 'سرور خارج' : 'Foreign Server');
-  setT('m4-pp-lbl', 'Route & DPI Test', 'تست اتصال و DPI');
+  setT('m4-pp-lbl', 'Ping & Route Test', 'پینگ و تست اتصال');
+  setT('m4-pp-ping-btn', 'Ping', 'پینگ');
   setT('m4-pp-btn', 'Test Route', 'تست اتصال');
-  setT('te-pp-lbl', 'Route & DPI Test', 'تست اتصال و DPI');
+  setT('te-pp-lbl', 'Ping & Route Test', 'پینگ و تست اتصال');
+  setT('te-pp-ping-btn', 'Ping', 'پینگ');
   setT('te-pp-btn', 'Test Route', 'تست اتصال');
   setT('m4-nt-rt-title', 'Live Route & DPI Test', 'تست کامل مسیر و DPI');
   setT('te-rt-title', 'Live Route & DPI Test', 'تست کامل مسیر و DPI');
@@ -47185,6 +47193,61 @@ function closeM4NewTunModal() {
   if (_m4DpTimer) { clearInterval(_m4DpTimer); _m4DpTimer = null; }
   mcCloseRouteTestSide('new');
   $('m4-new-tun-modal').classList.remove('active');
+}
+
+async function mcRunQuickPingOnly(irId, frId, btn, box) {
+  const fa = (typeof lang !== 'undefined' && lang === 'fa');
+  if (btn) { btn.disabled = true; btn.textContent = fa ? 'در حال پینگ...' : 'Pinging...'; }
+  if (box) {
+    box.style.display = 'flex';
+    box.innerHTML = `<span class="m4-pp-chip muted">${fa ? 'در حال تست پینگ دوطرفه...' : 'Running bidirectional ping...'}</span>`;
+  }
+  try {
+    const r = await api('api/tunnels/pair-ping', 'POST', { iran_server_id: irId, foreign_server_id: frId }, 18000);
+    if (!r || !r.ok) {
+      if (box) box.innerHTML = `<span class="m4-pp-chip err">${esc((r && r.error) || (fa ? 'پینگ ناموفق بود' : 'Ping failed'))}</span>`;
+      return;
+    }
+    const pingChip = (lbl, st) => {
+      if (st && st.ok) return `<span class="m4-pp-chip ok mono">${lbl}: ${st.ms}ms${st.loss_pct > 0 ? ' (' + st.loss_pct + '%)' : ''}</span>`;
+      if (st && st.icmp_blocked) return `<span class="m4-pp-chip muted mono">${lbl}: ${fa ? 'ICMP بسته' : 'ICMP blocked'}</span>`;
+      return `<span class="m4-pp-chip err mono">${lbl}: ${fa ? 'ناموفق' : 'Fail'}</span>`;
+    };
+    let chips = '';
+    if (r.has_fr_v4 !== false) chips += pingChip('IR→FR v4', r.v4_ir_to_fr);
+    if (r.has_ir_v4 !== false) chips += pingChip('FR→IR v4', r.v4_fr_to_ir);
+    if (r.has_fr_v6) chips += pingChip('IR→FR v6', r.v6_ir_to_fr);
+    if (r.has_ir_v6) chips += pingChip('FR→IR v6', r.v6_fr_to_ir);
+    if (box) box.innerHTML = chips || `<span class="m4-pp-chip muted">${fa ? 'نتیجه‌ای دریافت نشد' : 'No ping result'}</span>`;
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = fa ? 'پینگ' : 'Ping'; }
+  }
+}
+
+async function runM4QuickPing() {
+  const fa = (typeof lang !== 'undefined' && lang === 'fa');
+  const irId = parseInt($('m4-nt-iran').value || '0', 10);
+  const frId = parseInt($('m4-nt-for').value || '0', 10);
+  if (!irId || !frId || irId === frId) {
+    toast(fa ? 'دو سرور متفاوت انتخاب کنید' : 'Select two distinct servers', true);
+    return;
+  }
+  await mcRunQuickPingOnly(irId, frId, $('m4-pp-ping-btn'), $('m4-pp-res'));
+}
+
+async function runTeQuickPing() {
+  const fa = (typeof lang !== 'undefined' && lang === 'fa');
+  const irId = ($('te-change-ep') && $('te-change-ep').checked && $('te-iran-srv'))
+    ? parseInt($('te-iran-srv').value || '0', 10)
+    : (_teOrigMeta ? +_teOrigMeta.iran_server_id : 0);
+  const frId = ($('te-change-ep') && $('te-change-ep').checked && $('te-for-srv'))
+    ? parseInt($('te-for-srv').value || '0', 10)
+    : (_teOrigMeta ? +_teOrigMeta.foreign_server_id : 0);
+  if (!irId || !frId || irId === frId) {
+    toast(fa ? 'دو سرور مجزا (ایران و خارج) مشخص نشده است' : 'Two distinct servers (Iran & Foreign) required', true);
+    return;
+  }
+  await mcRunQuickPingOnly(irId, frId, $('te-pp-ping-btn'), $('te-pp-res'));
 }
 
 async function runM4PairPing() {
@@ -48113,10 +48176,17 @@ async function m4RunOneServerBgUpdate(s, rowRef, modeAction, singleEngine) {
   if (runAction === 'update' && typeof M4_BIN_STATUS !== 'undefined' && M4_BIN_STATUS[sid]) {
     const st = M4_BIN_STATUS[sid];
     const coreSet = new Set(['mpulse', 'backpack', 'eztunnel', 'wattun', 'backhaul', 'xray', 'rathole', 'paqet']);
+    const prereqKeys = ['curl', 'unzip', 'jq', 'iperf3', 'speedtest', 'apt'];
     const seenE = new Set();
     [].concat(st.outdated || [], st.missing || []).forEach(k => {
       const ek = String(k || '').trim().toLowerCase();
       if (ek && coreSet.has(ek) && !seenE.has(ek)) { seenE.add(ek); diffEngines.push(ek); }
+    });
+    prereqKeys.forEach(pk => {
+      if (!(st.installed && st.installed[pk]) && !seenE.has(pk)) {
+        seenE.add(pk);
+        diffEngines.push(pk);
+      }
     });
   }
 
@@ -48793,7 +48863,9 @@ async function m4UpdateSingleServerBinaries(id) {
   const s = (SERVERS || []).find(x => +x.id === +id);
   if (!s) return;
   if (M4_BIN_JOBS[String(id)] && M4_BIN_JOBS[String(id)].running) return;
-  const mode = (typeof m4SrvHasBinUpd === 'function' && m4SrvHasBinUpd(id)) ? 'update' : 'bundle';
+  const st = (typeof M4_BIN_STATUS !== 'undefined') ? M4_BIN_STATUS[String(id)] : null;
+  const hasMissingPrereq = !!(st && st.checked && st.installed && ['curl', 'unzip', 'jq', 'iperf3', 'speedtest', 'apt'].some(k => !st.installed[k]));
+  const mode = ((typeof m4SrvHasBinUpd === 'function' && m4SrvHasBinUpd(id)) || hasMissingPrereq) ? 'update' : 'bundle';
   await m4RunOneServerBgUpdate(s, null, mode);
 }
 
@@ -49112,7 +49184,7 @@ function renderM4BinTipContent(id) {
     const isOld = !isPrereq && (outSet.has(k) || (k === 'backhaul' && !inst));
     const dotCls = isOld ? 'old' : (inst ? 'ok' : 'miss');
     const canInstallOne = (!isRun && (!inst || isOld));
-    if (canInstallOne && !isPrereq && k !== 'agent') installableCnt++;
+    if (canInstallOne && k !== 'agent') installableCnt++;
 
     let verHtml = '';
     if (!inst) {
