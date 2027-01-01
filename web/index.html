@@ -28883,7 +28883,7 @@ function mcMpCat(tr, ex) {
   const t = String(tr || '').split('@')[0].trim().toLowerCase();
   if (t.endsWith('-rev')) return 'mpulse_rev';
   if (t.endsWith('-dir') || t.endsWith('-direct')) return 'mpulse_direct';
-  if (['pulse-ipip', 'pulse-l3', 'pulse-6to4', 'pulse-mesh', 'pulse-mtls', 'pulse-grpc', 'pulse-ws', 'pulse-stealth', 'pulse-dns', 'pulse-icmp', 'mipip', 'mgre', 'm6to4', '6to4', 'mxlan', 'mtls', 'mgrpc', 'mws', 'mstealth', 'mdns', 'micmp'].includes(t)) return 'mpulse_direct';
+  if (['pulse-ipip', 'pulse-l3', 'pulse-6to4', 'pulse-mesh', 'pulse-tcpmux', 'tcpmux', 'tcp-mux', 'mtcpmux', 'wssmux', 'pulse-mtls', 'pulse-grpc', 'pulse-ws', 'pulse-stealth', 'pulse-dns', 'pulse-icmp', 'mipip', 'mgre', 'm6to4', '6to4', 'mxlan', 'mtls', 'mgrpc', 'mws', 'mstealth', 'mdns', 'micmp'].includes(t)) return 'mpulse_direct';
   return 'mpulse_rev';
 }
 function mcBpCat(tr) {
@@ -35911,21 +35911,27 @@ function onEditTunnelEngineChange(presetTrans, presetIpMode) {
   const isEZ = (canon === 'eztunnel');
   const isWT = (canon === 'wattun');
   const isGost = (canon === 'gost');
+  const isPQ = (canon === 'paqet');
   const isDirectVip = isGost;
   const isKernel = ['gre','ip6gre','vxlan'].includes(canon);
-  if ($('te-trans-wrap')) $('te-trans-wrap').style.display = (isMP || isBP || isEZ || isWT || isBH || isDirectVip) ? 'block' : 'none';
-  if ($('te-ipmode-wrap')) $('te-ipmode-wrap').style.display = 'block';
+  if ($('te-trans-wrap')) $('te-trans-wrap').style.display = (isMP || isPQ || isBP || isEZ || isWT || isBH || isDirectVip) ? 'block' : 'none';
+  if ($('te-ipmode-wrap')) $('te-ipmode-wrap').style.display = 'flex';
   if ($('te-vip-wrap')) $('te-vip-wrap').style.display = 'none';
   if ($('te-mp2-opts')) $('te-mp2-opts').style.display = isMP ? '' : 'none';
+  if ($('te-paqet-wrap')) $('te-paqet-wrap').style.display = isPQ ? '' : 'none';
 
   const fa = (typeof lang !== 'undefined' && lang === 'fa');
   if (isMP && $('te-trans')) {
     const cur = presetTrans || $('te-trans').value;
     const mpMap = {
       mpulse_direct: [
-        ['pulse-l3',             'MGRE (Kernel GRE · 8-vIP · NAT/MTU Safe)'],
-        ['pulse-6to4',           'M6to4 (SIT 6-to-4 + IP6GRE · 8-vIP)'],
-        ['pulse-mesh',           'MXLAN (Kernel VXLAN · UDP · 8-vIP)']
+        ['pulse-l3',          'MGRE (Kernel GRE · 8-vIP · NAT/MTU Safe)'],
+        ['pulse-6to4',        'M6to4 (SIT 6-to-4 + IP6GRE · 8-vIP)'],
+        ['pulse-mesh',        'MXLAN (Kernel VXLAN · UDP · 8-vIP)'],
+        ['pulse-tcpmux-dir',  'MTCP-MUX (Direct TCP + smux v2 · BBR)'],
+        ['pulse-ws-dir',      'MWSS-MUX (Direct uTLS WebSocket + smux v2)'],
+        ['pulse-grpc-dir',    'MGRPC-MUX (Direct HTTP/2 gRPC + uTLS)'],
+        ['pulse-stealth-dir', 'MStealth-MUX (Direct X25519 AEAD + smux v2)']
       ],
       mpulse_rev: [
         ['pulse-reality',    'MReality Reverse (TLS 1.3 Mimic · BBR)'],
@@ -36096,6 +36102,22 @@ function onEditTunnelEngineChange(presetTrans, presetIpMode) {
     if (cur && !opts.some(([v]) => v === cur)) opts.unshift([cur, cur.toUpperCase() + ' (Current)']);
     $('te-trans').innerHTML = opts.map(([v, l]) => `<option value="${v}">${l}</option>`).join('');
     $('te-trans').value = opts.some(([v]) => v === cur) ? cur : 'tcpmux';
+  } else if (isPQ && $('te-trans')) {
+    const cur = (presetTrans || $('te-trans').value || 'fast').toLowerCase();
+    const pqNorm = (cur === 'kcp' || cur === 'raw' || cur === '') ? 'fast' : cur;
+    if ($('te-trans-lbl')) $('te-trans-lbl').textContent = fa ? 'پروفایل پکت (Paqet Official KCP)' : 'Paqet Official KCP Profile';
+    const pqOpts = [
+      ['fast',   'KCP Fast (Official Default · Balanced)'],
+      ['fast2',  'KCP Fast2 (Low Latency · Gaming)'],
+      ['fast3',  'KCP Fast3 (Max Speed · Aggressive)'],
+      ['normal', 'KCP Normal (Conservative · Low Overhead)'],
+      ['syn',    'TCP-SYN Stealth (local S / remote SA)'],
+      ['fec',    'KCP + FEC 10+3 (Lossy Route Recovery)'],
+      ['manual', 'KCP Manual (Full Custom Tuning)']
+    ];
+    $('te-trans').innerHTML = pqOpts.map(([v, l]) => `<option value="${v}">${l}</option>`).join('');
+    $('te-trans').value = pqOpts.some(([v]) => v === pqNorm) ? pqNorm : 'fast';
+    if (typeof mcSyncPaqetPresetUI === 'function' && !presetTrans) mcSyncPaqetPresetUI('te', $('te-trans').value);
   }
   if ($('te-ipmode')) {
     let cur = String(presetIpMode || $('te-ipmode').value || 'v4').toLowerCase();
@@ -36109,8 +36131,8 @@ function onEditTunnelEngineChange(presetTrans, presetIpMode) {
     if (canon === 'gre' || canon === 'ip6gre') {
       opts = [['v4','GRE IPv4 (4-to-4)'],['6to4','6to4 IP6GRE'],['6to6','Direct GRE6 (IPv6)']];
       if (cur === 'v6') cur = '6to6';
-    } else if (canon === 'vxlan') {
-      opts = [['v4','VXLAN IPv4'],['v6','VXLAN IPv6']];
+    } else if (canon === 'vxlan' || canon === 'paqet') {
+      opts = [['v4','IPv4'],['v6','IPv6']];
     } else if (canon === 'mpulse') {
       const selTr = ($('te-trans') && $('te-trans').value) || '';
       if (selTr === 'pulse-6to4') {
@@ -36135,10 +36157,11 @@ function isEditProtoSwitched() {
   const selUiEng = ($('te-engine') && $('te-engine').value) || '';
   const selEng = mcCanonicalEng(selUiEng);
   if (selEng !== _teOrigMeta.engine) return true;
-  if (['mpulse', 'backpack', 'eztunnel', 'wattun', 'backhaul', 'gost'].includes(selEng)) {
-    const defTr = selEng === 'mpulse' ? 'pulse-reality' : (selEng === 'backpack' ? 'stealth' : (selEng === 'eztunnel' ? 'reality' : (selEng === 'gost' ? 'tls' : 'tcp')));
+  if (['mpulse', 'paqet', 'backpack', 'eztunnel', 'wattun', 'backhaul', 'gost'].includes(selEng)) {
+    const defTr = selEng === 'mpulse' ? 'pulse-reality' : (selEng === 'paqet' ? 'fast' : (selEng === 'backpack' ? 'stealth' : (selEng === 'eztunnel' ? 'reality' : (selEng === 'gost' ? 'tls' : 'tcp'))));
     const selTr = (($('te-trans') && $('te-trans').value) || defTr).toLowerCase();
-    if (selTr !== String(_teOrigMeta.baseTrans || defTr).toLowerCase()) return true;
+    const normOrig = (selEng === 'paqet' && (_teOrigMeta.baseTrans === 'kcp' || _teOrigMeta.baseTrans === 'raw' || !_teOrigMeta.baseTrans)) ? 'fast' : String(_teOrigMeta.baseTrans || defTr).toLowerCase();
+    if (selTr !== normOrig) return true;
   }
   const selIp = (($('te-ipmode') && $('te-ipmode').value) || 'v4').toLowerCase();
   const origIp = String(_teOrigMeta.ipMode || 'v4').toLowerCase() === 'dual' ? 'v4' : String(_teOrigMeta.ipMode || 'v4').toLowerCase();
@@ -36241,6 +36264,7 @@ function openEditTunnelModal(id) {
   if ($('te-tlsfrag')) $('te-tlsfrag').checked = !!(_origEx && _origEx.tls_fragment === true);
   if ($('te-pp2')) $('te-pp2').checked = !!(_origEx && _origEx.proxy_protocol === true);
   if ($('te-pacing')) $('te-pacing').value = String((_origEx && _origEx.rate_limit_mbps) || 0);
+  if (typeof mcLoadPaqetUI === 'function') mcLoadPaqetUI('te', _origEx, baseTr);
   if ($('btn-te-test-lbl')) $('btn-te-test-lbl').textContent = (typeof lang !== 'undefined' && lang === 'fa') ? 'تست پروتکل' : 'Test';
   if (typeof mcSyncDirAndEngines === 'function') {
     mcSyncDirAndEngines('edit', uiEng, true);
@@ -36401,10 +36425,10 @@ async function saveEditedTunnel(forceSkipPretest) {
   const selUiEng = ($('te-engine') && $('te-engine').value) || (_teOrigMeta ? _teOrigMeta.engine : 'backhaul');
   const selEng = mcCanonicalEng(selUiEng);
   const isBH = (selEng === 'backhaul');
-  const hasCarrierTr = ['mpulse', 'backpack', 'eztunnel', 'wattun', 'backhaul', 'gost'].includes(selEng);
+  const hasCarrierTr = ['mpulse', 'paqet', 'backpack', 'eztunnel', 'wattun', 'backhaul', 'gost'].includes(selEng);
   const isKernel = ['gre','ip6gre','ipip','vxlan'].includes(selEng);
-  const defTr = selEng === 'mpulse' ? 'pulse-reality' : (selEng === 'backpack' ? 'stealth' : (selEng === 'eztunnel' ? 'reality' : (selEng === 'gost' ? 'tls' : (selEng === 'paqet' ? 'kcp' : 'tcp'))));
-  const selTrans = hasCarrierTr ? (($('te-trans') && $('te-trans').value) || defTr) : (selEng === 'paqet' ? 'kcp' : (selEng === 'rathole' ? 'tcp' : 'raw'));
+  const defTr = selEng === 'mpulse' ? 'pulse-reality' : (selEng === 'paqet' ? 'fast' : (selEng === 'backpack' ? 'stealth' : (selEng === 'eztunnel' ? 'reality' : (selEng === 'gost' ? 'tls' : 'tcp'))));
+  const selTrans = hasCarrierTr ? (($('te-trans') && $('te-trans').value) || defTr) : (selEng === 'rathole' ? 'tcp' : 'raw');
   const selIpMode = (($('te-ipmode') && $('te-ipmode').value) || (_teOrigMeta ? _teOrigMeta.ipMode : 'v4')).toLowerCase();
   const _chkEp = (typeof getTeEndpointPayload === 'function') ? getTeEndpointPayload() : null;
   if (_chkEp && _chkEp.iran_server_id > 0 && _chkEp.iran_server_id === _chkEp.foreign_server_id) {
@@ -36548,6 +36572,7 @@ async function saveEditedTunnel(forceSkipPretest) {
         proxy_protocol: $('te-pp2') ? $('te-pp2').checked : !!_px.proxy_protocol,
         rate_limit_mbps: $('te-pacing') ? (parseInt($('te-pacing').value || '0', 10) || 0) : (_px.rate_limit_mbps || 0)
       };
+      if (selEng === 'paqet' && typeof mcReadPaqetPayload === 'function') Object.assign(newPayload, mcReadPaqetPayload('te'));
       const cr = await api('api/tunnels', 'POST', newPayload);
       if (!cr || !cr.ok) {
         steps[2].st = 'err';
@@ -36630,6 +36655,9 @@ async function saveEditedTunnel(forceSkipPretest) {
       if ($('te-tlsfrag')) teBody.tls_fragment = !!$('te-tlsfrag').checked;
       if ($('te-pp2')) teBody.proxy_protocol = !!$('te-pp2').checked;
       if ($('te-pacing')) teBody.rate_limit_mbps = parseInt($('te-pacing').value || '0', 10) || 0;
+    }
+    if (selEng === 'paqet' && typeof mcReadPaqetPayload === 'function') {
+      Object.assign(teBody, mcReadPaqetPayload('te'));
     }
     if (isKernel || selEng === 'gost') {
       teBody.lb_mode = $('te-lbmode') ? $('te-lbmode').value : 'none';
@@ -41076,7 +41104,7 @@ window.addEventListener('message', (ev) => {
       </div>
       <div class="field" id="te-trans-wrap">
         <label id="te-trans-lbl">Transport</label>
-        <select id="te-trans" onchange="updateEditProtoWarn()"></select>
+        <select id="te-trans" onchange="if(mcCanonicalEng($('te-engine').value)==='paqet' && typeof mcSyncPaqetPresetUI==='function') mcSyncPaqetPresetUI('te', this.value); updateEditProtoWarn()"></select>
       </div>
     </div>
     <div id="te-proto-warn" class="te-proto-warn"></div>
@@ -41119,6 +41147,46 @@ window.addEventListener('message', (ev) => {
         <input type="hidden" id="te-viptargets" value="">
       </div>
     </div>
+    <!-- Official hanselime/paqet Engine Details Panel (Edit Tunnel) -->
+    <details id="te-paqet-wrap" style="display:none; margin-top:8px; padding:10px 12px; border-radius:14px; background:var(--row); border:1.1px solid var(--border);" open>
+      <summary style="cursor:pointer; font-size:.77rem; font-weight:800; color:var(--accent); user-select:none;">Paqet Engine Settings (Official hanselime/paqet · KCP / TCP Flags / FEC)</summary>
+      <div style="margin-top:9px;">
+        <div class="row2">
+          <div class="field" style="margin-bottom:7px;"><label>KCP Mode</label><select id="te-pq-mode" onchange="mcTogglePaqetManual('te')"><option value="fast">fast (Default)</option><option value="fast2">fast2 (Gaming)</option><option value="fast3">fast3 (Aggressive)</option><option value="normal">normal</option><option value="manual">manual (Custom)</option></select></div>
+          <div class="field" style="margin-bottom:7px;"><label>Connections (conn: 1–256)</label><input id="te-pq-conn" type="number" min="1" max="256" value="1" class="mono"></div>
+        </div>
+        <div class="row2">
+          <div class="field" style="margin-bottom:7px;"><label>Local TCP Flag (e.g. PA, S, PA,A)</label><input id="te-pq-lflag" type="text" value="PA" class="mono" placeholder="PA"></div>
+          <div class="field" style="margin-bottom:7px;"><label>Remote TCP Flag (e.g. PA, SA)</label><input id="te-pq-rflag" type="text" value="PA" class="mono" placeholder="PA"></div>
+        </div>
+        <div class="row2">
+          <div class="field" style="margin-bottom:7px;"><label>Forward Protocol</label><select id="te-pq-fproto"><option value="both">TCP + UDP (KCP)</option><option value="tcp">TCP Only</option><option value="udp">UDP Only (KCP Reliable)</option><option value="datagram">Datagram (Raw UDP · No Retransmit)</option></select></div>
+          <div class="field" style="margin-bottom:7px;"><label>MTU (576–1500)</label><input id="te-pq-mtu" type="number" min="576" max="1500" value="1350" class="mono"></div>
+        </div>
+        <div class="row2">
+          <div class="field" style="margin-bottom:7px;"><label>RcvWnd (0 = Auto 1024/512)</label><input id="te-pq-rcvwnd" type="number" min="0" max="32768" value="0" class="mono"></div>
+          <div class="field" style="margin-bottom:7px;"><label>SndWnd (0 = Auto 1024/128)</label><input id="te-pq-sndwnd" type="number" min="0" max="32768" value="0" class="mono"></div>
+        </div>
+        <div class="row2">
+          <div class="field" style="margin-bottom:7px;"><label>FEC Data Shards (dshard, 0=Off)</label><input id="te-pq-dshard" type="number" min="0" max="64" value="0" class="mono"></div>
+          <div class="field" style="margin-bottom:7px;"><label>FEC Parity Shards (pshard, 0=Off)</label><input id="te-pq-pshard" type="number" min="0" max="64" value="0" class="mono"></div>
+        </div>
+        <div class="row2">
+          <div class="field" style="margin-bottom:7px;"><label>SMUX Keepalive / Timeout (s)</label><div style="display:flex;gap:6px;"><input id="te-pq-kalive" type="number" min="1" max="60" value="2" class="mono" title="smuxkalive"><input id="te-pq-kto" type="number" min="2" max="120" value="8" class="mono" title="smuxktimeout"></div></div>
+          <div class="field" style="margin-bottom:7px;"><label>PCAP SockBuf (MB, 0=Auto)</label><input id="te-pq-sockmb" type="number" min="0" max="64" value="0" class="mono"></div>
+        </div>
+        <div id="te-pq-manual-box" style="display:none; padding-top:7px; border-top:1px dashed var(--border); margin-top:4px;">
+          <div class="row2">
+            <div class="field" style="margin-bottom:6px;"><label>NoDelay (0/1) &amp; Interval (ms)</label><div style="display:flex;gap:6px;"><input id="te-pq-nodelay" type="number" min="0" max="1" value="1" class="mono"><input id="te-pq-interval" type="number" min="10" max="5000" value="10" class="mono"></div></div>
+            <div class="field" style="margin-bottom:6px;"><label>Resend (0–2) &amp; NoCongestion (0/1)</label><div style="display:flex;gap:6px;"><input id="te-pq-resend" type="number" min="0" max="2" value="2" class="mono"><input id="te-pq-nc" type="number" min="0" max="1" value="1" class="mono"></div></div>
+          </div>
+          <div class="flexw" style="gap:14px; margin-top:2px;">
+            <label class="check" style="margin:0; font-size:.73rem;"><input type="checkbox" id="te-pq-wdelay"><span>wdelay (Batch Writes)</span></label>
+            <label class="check" style="margin:0; font-size:.73rem;"><input type="checkbox" id="te-pq-acknd" checked><span>acknodelay (Instant ACK)</span></label>
+          </div>
+        </div>
+      </div>
+    </details>
     <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap; margin-top:10px;">
       <label class="check" style="margin:0; font-size:.75rem;" title="Automatically rolls back tunnel changes after 60 seconds unless you click Confirm">
         <input type="checkbox" id="te-commit-conf" checked>
@@ -46372,6 +46440,47 @@ function renderM4SmartState(j) {
       <div id="mc-pg-nt-box" style="display:none; margin-top:8px; padding:8px 11px; border-radius:12px; background:var(--row); border:1px dashed var(--border);"></div>
     </div>
 
+    <!-- Dedicated Official hanselime/paqet Engine Details Panel (shown when Engine = Paqet) -->
+    <details id="m4-nt-paqet-wrap" style="display:none; margin-bottom:10px; padding:10px 12px; border-radius:14px; background:var(--row); border:1.1px solid var(--border);">
+      <summary style="cursor:pointer; font-size:.77rem; font-weight:800; color:var(--accent); user-select:none;" id="m4-nt-paqet-hdr">Paqet Engine Settings (Official hanselime/paqet · KCP / TCP Flags / FEC)</summary>
+      <div style="margin-top:9px;">
+        <div class="row2">
+          <div class="field" style="margin-bottom:7px;"><label>KCP Mode</label><select id="nt-pq-mode" class="m4-bubble-sel" style="width:100% !important;" onchange="mcTogglePaqetManual('nt')"><option value="fast">fast (Official Default)</option><option value="fast2">fast2 (Gaming)</option><option value="fast3">fast3 (Aggressive)</option><option value="normal">normal</option><option value="manual">manual (Custom)</option></select></div>
+          <div class="field" style="margin-bottom:7px;"><label>Connections (conn: 1–256)</label><input id="nt-pq-conn" type="number" min="1" max="256" value="1" class="mono m4-bubble-inp"></div>
+        </div>
+        <div class="row2">
+          <div class="field" style="margin-bottom:7px;"><label>Local TCP Flag (PA, S, A, PA,A)</label><input id="nt-pq-lflag" type="text" value="PA" class="mono m4-bubble-inp" placeholder="PA"></div>
+          <div class="field" style="margin-bottom:7px;"><label>Remote TCP Flag (PA, SA, A)</label><input id="nt-pq-rflag" type="text" value="PA" class="mono m4-bubble-inp" placeholder="PA"></div>
+        </div>
+        <div class="row2">
+          <div class="field" style="margin-bottom:7px;"><label>Forward Protocol</label><select id="nt-pq-fproto" class="m4-bubble-sel" style="width:100% !important;"><option value="both">TCP + UDP (KCP)</option><option value="tcp">TCP Only</option><option value="udp">UDP Only (KCP Reliable)</option><option value="datagram">Datagram (Raw UDP)</option></select></div>
+          <div class="field" style="margin-bottom:7px;"><label>MTU (576–1500)</label><input id="nt-pq-mtu" type="number" min="576" max="1500" value="1350" class="mono m4-bubble-inp"></div>
+        </div>
+        <div class="row2">
+          <div class="field" style="margin-bottom:7px;"><label>RcvWnd (0 = Auto 1024/512)</label><input id="nt-pq-rcvwnd" type="number" min="0" max="32768" value="0" class="mono m4-bubble-inp"></div>
+          <div class="field" style="margin-bottom:7px;"><label>SndWnd (0 = Auto 1024/128)</label><input id="nt-pq-sndwnd" type="number" min="0" max="32768" value="0" class="mono m4-bubble-inp"></div>
+        </div>
+        <div class="row2">
+          <div class="field" style="margin-bottom:7px;"><label>FEC Data Shards (dshard, 0=Off)</label><input id="nt-pq-dshard" type="number" min="0" max="64" value="0" class="mono m4-bubble-inp"></div>
+          <div class="field" style="margin-bottom:7px;"><label>FEC Parity Shards (pshard, 0=Off)</label><input id="nt-pq-pshard" type="number" min="0" max="64" value="0" class="mono m4-bubble-inp"></div>
+        </div>
+        <div class="row2">
+          <div class="field" style="margin-bottom:7px;"><label>SMUX Keepalive / Timeout (s)</label><div style="display:flex;gap:6px;"><input id="nt-pq-kalive" type="number" min="1" max="60" value="2" class="mono m4-bubble-inp" title="smuxkalive"><input id="nt-pq-kto" type="number" min="2" max="120" value="8" class="mono m4-bubble-inp" title="smuxktimeout"></div></div>
+          <div class="field" style="margin-bottom:7px;"><label>PCAP SockBuf (MB, 0=Auto)</label><input id="nt-pq-sockmb" type="number" min="0" max="64" value="0" class="mono m4-bubble-inp"></div>
+        </div>
+        <div id="nt-pq-manual-box" style="display:none; padding-top:7px; border-top:1px dashed var(--border); margin-top:4px;">
+          <div class="row2">
+            <div class="field" style="margin-bottom:6px;"><label>NoDelay (0/1) &amp; Interval (ms)</label><div style="display:flex;gap:6px;"><input id="nt-pq-nodelay" type="number" min="0" max="1" value="1" class="mono m4-bubble-inp"><input id="nt-pq-interval" type="number" min="10" max="5000" value="10" class="mono m4-bubble-inp"></div></div>
+            <div class="field" style="margin-bottom:6px;"><label>Resend (0–2) &amp; NoCongestion (0/1)</label><div style="display:flex;gap:6px;"><input id="nt-pq-resend" type="number" min="0" max="2" value="2" class="mono m4-bubble-inp"><input id="nt-pq-nc" type="number" min="0" max="1" value="1" class="mono m4-bubble-inp"></div></div>
+          </div>
+          <div class="flexw" style="gap:14px; margin-top:2px;">
+            <label class="check" style="margin:0; font-size:.73rem;"><input type="checkbox" id="nt-pq-wdelay"><span>wdelay (Batch Writes)</span></label>
+            <label class="check" style="margin:0; font-size:.73rem;"><input type="checkbox" id="nt-pq-acknd" checked><span>acknodelay (Instant ACK)</span></label>
+          </div>
+        </div>
+      </div>
+    </details>
+
     <!-- Collapsible Pro / Advanced Options -->
     <div id="m4-nt-pro-box" class="m4-adv-drawer" style="display:none;">
       <div style="font-size:.76rem; font-weight:800; color:var(--accent); margin-bottom:9px;" id="m4-nt-pro-hdr"><span class="mc-vi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></span> Advanced / Pro Options</div>
@@ -46494,11 +46603,25 @@ function renderM4SmartState(j) {
 <script>
 /* ═════════ MODE 4 — QUICK/PRO NEW TUNNEL + PAIR-PING + S2S COPY + CTRL+K ═════════ */
 const M4_TUN_TRANSPORTS = {
-  // 1. MPulse Direct (Kernel GRE, 6to4 SIT+IP6GRE & VXLAN + Auto 8-vIP · NAT/MTU Safe)
+  // 1. MPulse Direct (Kernel GRE/6to4/VXLAN + Direct TCP-MUX / WSS-MUX / gRPC-MUX / Stealth-MUX)
   mpulse_direct: [
-    ['pulse-l3',             'MGRE (Kernel GRE · 8-vIP · NAT/MTU Safe)'],
-    ['pulse-6to4',           'M6to4 (SIT 6-to-4 + IP6GRE · 8-vIP)'],
-    ['pulse-mesh',           'MXLAN (Kernel VXLAN · UDP · 8-vIP)']
+    ['pulse-l3',          'MGRE (Kernel GRE · 8-vIP · NAT/MTU Safe)'],
+    ['pulse-6to4',        'M6to4 (SIT 6-to-4 + IP6GRE · 8-vIP)'],
+    ['pulse-mesh',        'MXLAN (Kernel VXLAN · UDP · 8-vIP)'],
+    ['pulse-tcpmux-dir',  'MTCP-MUX (Direct TCP + smux v2 · BBR)'],
+    ['pulse-ws-dir',      'MWSS-MUX (Direct uTLS WebSocket + smux v2)'],
+    ['pulse-grpc-dir',    'MGRPC-MUX (Direct HTTP/2 gRPC + uTLS)'],
+    ['pulse-stealth-dir', 'MStealth-MUX (Direct X25519 AEAD + smux v2)']
+  ],
+  // Dedicated Paqet Engine (Official hanselime/paqet · Raw TCP-Flag KCP + FEC)
+  paqet: [
+    ['fast',   'KCP Fast (Official Default · Balanced)'],
+    ['fast2',  'KCP Fast2 (Low Latency · Gaming)'],
+    ['fast3',  'KCP Fast3 (Max Speed · Aggressive)'],
+    ['normal', 'KCP Normal (Conservative · Low Overhead)'],
+    ['syn',    'TCP-SYN Stealth (local S / remote SA)'],
+    ['fec',    'KCP + FEC 10+3 (Lossy Route Recovery)'],
+    ['manual', 'KCP Manual (Full Custom Tuning)']
   ],
   // 2. MPulse Reverse (Foreign -> Iran Stealth, MUX, Gaming & Rescue)
   mpulse_rev: [
@@ -46725,7 +46848,8 @@ function m4UpdateTunTrLabel() {
   const curEng = ($('m4-nt-eng') && $('m4-nt-eng').value) || 'mpulse_rev';
   if (!$('m4-nt-lbl-tr')) return;
   if (curEng === 'backhaul_mux') $('m4-nt-lbl-tr').textContent = fa ? 'ترنسپورت Backhaul MUX' : 'Backhaul MUX Transport';
-  else if (curEng === 'udp_group') $('m4-nt-lbl-tr').textContent = fa ? 'پروتکل UDP (Paqet / Backhaul)' : 'UDP Protocol (Paqet Direct / Backhaul)';
+  else if (curEng === 'paqet') $('m4-nt-lbl-tr').textContent = fa ? 'پروفایل پکت (Paqet Official KCP)' : 'Paqet Official KCP Profile';
+  else if (curEng === 'udp_group') $('m4-nt-lbl-tr').textContent = fa ? 'پروتکل UDP (Backhaul)' : 'UDP Protocol (Backhaul Raw UDP)';
   else if (curEng === 'mpulse_direct') $('m4-nt-lbl-tr').textContent = fa ? 'پروتکل پالس مستقیم (MPulse Direct)' : 'MPulse Direct Protocol';
   else if (curEng === 'mpulse_rev') $('m4-nt-lbl-tr').textContent = fa ? 'پروتکل پالس ریورس (MPulse Reverse)' : 'MPulse Reverse Protocol';
   else if (curEng === 'backpack_direct') $('m4-nt-lbl-tr').textContent = fa ? 'پروتکل بک‌پک مستقیم (BackPack Direct)' : 'BackPack Direct Protocol';
@@ -46759,11 +46883,12 @@ const MC_DIR_ENGINES = {
       ['rathole',      'Rathole']
     ],
     direct: [
-      ['mpulse_direct',   'MPulse (GRE / 6to4 / VXLAN)'],
+      ['mpulse_direct',   'MPulse (GRE · 6to4 · TCPMUX · WSSMUX)'],
+      ['paqet',           'Paqet (Official KCP · Raw TCP)'],
       ['backpack_direct', 'BackPack'],
       ['eztunnel_direct', 'EZTunnel'],
       ['wattun_direct',   'WatTunnel'],
-      ['udp_group',       'UDP (Paqet / Backhaul)']
+      ['udp_group',       'Backhaul (Raw UDP)']
     ]
   },
   edit: {
@@ -46776,11 +46901,11 @@ const MC_DIR_ENGINES = {
       ['rathole',      'Rathole']
     ],
     direct: [
-      ['mpulse_direct',   'MPulse (GRE / 6to4 / VXLAN)'],
+      ['mpulse_direct',   'MPulse (GRE · 6to4 · TCPMUX · WSSMUX)'],
+      ['paqet',           'Paqet (Official KCP · Raw TCP)'],
       ['backpack_direct', 'BackPack'],
       ['eztunnel_direct', 'EZTunnel'],
-      ['wattun_direct',   'WatTunnel'],
-      ['paqet',           'Paqet (KCP Raw)']
+      ['wattun_direct',   'WatTunnel']
     ]
   }
 };
@@ -46860,6 +46985,97 @@ function mcSetTunIpMode(ctx, val) {
   }
 }
 
+function mcTogglePaqetManual(pfx) {
+  const mode = ($(`${pfx}-pq-mode`) && $(`${pfx}-pq-mode`).value) || 'fast';
+  const mb = $(`${pfx}-pq-manual-box`);
+  if (mb) mb.style.display = (mode === 'manual') ? '' : 'none';
+}
+
+function mcSyncPaqetPresetUI(pfx, tr) {
+  const t = String(tr || 'fast').toLowerCase();
+  const modeEl = $(`${pfx}-pq-mode`);
+  const lfEl = $(`${pfx}-pq-lflag`);
+  const rfEl = $(`${pfx}-pq-rflag`);
+  const dsEl = $(`${pfx}-pq-dshard`);
+  const psEl = $(`${pfx}-pq-pshard`);
+  if (modeEl) modeEl.value = ['fast', 'fast2', 'fast3', 'normal', 'manual'].includes(t) ? t : 'fast';
+  if (t === 'syn') {
+    if (lfEl) lfEl.value = 'S';
+    if (rfEl) rfEl.value = 'SA';
+  } else if (lfEl && rfEl && lfEl.value === 'S' && rfEl.value === 'SA') {
+    lfEl.value = 'PA';
+    rfEl.value = 'PA';
+  }
+  if (t === 'fec') {
+    if (dsEl && (!dsEl.value || dsEl.value === '0')) dsEl.value = '10';
+    if (psEl && (!psEl.value || psEl.value === '0')) psEl.value = '3';
+  } else if (dsEl && psEl && dsEl.value === '10' && psEl.value === '3') {
+    dsEl.value = '0';
+    psEl.value = '0';
+  }
+  mcTogglePaqetManual(pfx);
+}
+
+function mcLoadPaqetUI(pfx, ex, baseTr) {
+  ex = (ex && typeof ex === 'object') ? ex : {};
+  const t = String(baseTr || '').toLowerCase();
+  const defMode = ex.paqet_mode || (['fast', 'fast2', 'fast3', 'normal', 'manual'].includes(t) ? t : 'fast');
+  const setV = (id, v) => { if ($(id)) $(id).value = String(v); };
+  setV(`${pfx}-pq-mode`, defMode);
+  setV(`${pfx}-pq-conn`, ex.paqet_conn || 1);
+  setV(`${pfx}-pq-lflag`, ex.paqet_local_flag || (t === 'syn' ? 'S' : 'PA'));
+  setV(`${pfx}-pq-rflag`, ex.paqet_remote_flag || (t === 'syn' ? 'SA' : 'PA'));
+  setV(`${pfx}-pq-fproto`, ex.paqet_fwd_proto || 'both');
+  setV(`${pfx}-pq-mtu`, ex.paqet_mtu || ex.mtu || 1350);
+  setV(`${pfx}-pq-rcvwnd`, ex.paqet_rcvwnd || 0);
+  setV(`${pfx}-pq-sndwnd`, ex.paqet_sndwnd || 0);
+  setV(`${pfx}-pq-dshard`, ex.paqet_dshard || (t === 'fec' ? 10 : 0));
+  setV(`${pfx}-pq-pshard`, ex.paqet_pshard || (t === 'fec' ? 3 : 0));
+  setV(`${pfx}-pq-kalive`, ex.paqet_smuxkalive || 2);
+  setV(`${pfx}-pq-kto`, ex.paqet_smuxktimeout || 8);
+  setV(`${pfx}-pq-sockmb`, ex.paqet_sockbuf ? Math.round(ex.paqet_sockbuf / (1024 * 1024)) : 0);
+  setV(`${pfx}-pq-nodelay`, ex.paqet_nodelay !== undefined && ex.paqet_nodelay !== null ? ex.paqet_nodelay : 1);
+  setV(`${pfx}-pq-interval`, ex.paqet_interval || 10);
+  setV(`${pfx}-pq-resend`, ex.paqet_resend !== undefined && ex.paqet_resend !== null ? ex.paqet_resend : 2);
+  setV(`${pfx}-pq-nc`, ex.paqet_nocongestion !== undefined && ex.paqet_nocongestion !== null ? ex.paqet_nocongestion : 1);
+  if ($(`${pfx}-pq-wdelay`)) $(`${pfx}-pq-wdelay`).checked = !!ex.paqet_wdelay;
+  if ($(`${pfx}-pq-acknd`)) $(`${pfx}-pq-acknd`).checked = (ex.paqet_acknodelay !== false);
+  mcTogglePaqetManual(pfx);
+}
+
+function mcReadPaqetPayload(pfx) {
+  const num = (id, def) => {
+    const v = parseInt(($(id) && $(id).value) || '', 10);
+    return isNaN(v) ? def : v;
+  };
+  const mode = ($(`${pfx}-pq-mode`) && $(`${pfx}-pq-mode`).value) || 'fast';
+  const sockMb = num(`${pfx}-pq-sockmb`, 0);
+  const out = {
+    paqet_mode: mode,
+    paqet_conn: Math.max(1, Math.min(256, num(`${pfx}-pq-conn`, 1))),
+    paqet_local_flag: (($(`${pfx}-pq-lflag`) && $(`${pfx}-pq-lflag`).value) || 'PA').trim(),
+    paqet_remote_flag: (($(`${pfx}-pq-rflag`) && $(`${pfx}-pq-rflag`).value) || 'PA').trim(),
+    paqet_fwd_proto: ($(`${pfx}-pq-fproto`) && $(`${pfx}-pq-fproto`).value) || 'both',
+    paqet_mtu: Math.max(576, Math.min(1500, num(`${pfx}-pq-mtu`, 1350))),
+    paqet_rcvwnd: Math.max(0, Math.min(32768, num(`${pfx}-pq-rcvwnd`, 0))),
+    paqet_sndwnd: Math.max(0, Math.min(32768, num(`${pfx}-pq-sndwnd`, 0))),
+    paqet_dshard: Math.max(0, Math.min(64, num(`${pfx}-pq-dshard`, 0))),
+    paqet_pshard: Math.max(0, Math.min(64, num(`${pfx}-pq-pshard`, 0))),
+    paqet_smuxkalive: Math.max(1, Math.min(60, num(`${pfx}-pq-kalive`, 2))),
+    paqet_smuxktimeout: Math.max(2, Math.min(120, num(`${pfx}-pq-kto`, 8))),
+    paqet_sockbuf: sockMb > 0 ? (sockMb * 1024 * 1024) : 0
+  };
+  if (mode === 'manual') {
+    out.paqet_nodelay = num(`${pfx}-pq-nodelay`, 1);
+    out.paqet_interval = Math.max(10, Math.min(5000, num(`${pfx}-pq-interval`, 10)));
+    out.paqet_resend = Math.max(0, Math.min(2, num(`${pfx}-pq-resend`, 2)));
+    out.paqet_nocongestion = num(`${pfx}-pq-nc`, 1);
+    out.paqet_wdelay = !!($(`${pfx}-pq-wdelay`) && $(`${pfx}-pq-wdelay`).checked);
+    out.paqet_acknodelay = !$(`${pfx}-pq-acknd`) || !!$(`${pfx}-pq-acknd`).checked;
+  }
+  return out;
+}
+
 function m4SyncTunDynamicFields() {
   const { apiEng, tr, isBH, isKernel } = resolveM4TunnelSelection();
   const ipmSel = $('m4-nt-ipm');
@@ -46876,7 +47092,7 @@ function m4SyncTunDynamicFields() {
       ipOpts = [['v4','IPv4 (VXLAN UDP · 8-vIP)'], ['v6','IPv6 (VXLAN UDP · 8-vIP)']];
     } else if (apiEng === 'gre') {
       ipOpts = [['v4','IPv4 (4-to-4)'], ['6to4','GRE 6-to-4 (Over IPv4)'], ['v6','IPv6 (6-to-6)']];
-    } else if (isKernel) {
+    } else if (isKernel || apiEng === 'paqet') {
       ipOpts = [['v4','IPv4'], ['v6','IPv6']];
     } else {
       ipOpts = [['v4','IPv4'], ['v6','IPv6'], ['v64','Iran IPv6 ⇄ Foreign IPv4'], ['v46','Iran IPv4 ⇄ Foreign IPv6']];
@@ -46885,6 +47101,7 @@ function m4SyncTunDynamicFields() {
     if (ipOpts.some(([v]) => v === prev)) ipmSel.value = prev;
     mcRenderIpSegPills('new');
   }
+  if ($('m4-nt-paqet-wrap')) $('m4-nt-paqet-wrap').style.display = (apiEng === 'paqet') ? '' : 'none';
   if ($('m4-nt-preset-wrap')) $('m4-nt-preset-wrap').style.display = (isBH || apiEng === 'backpack' || apiEng === 'eztunnel') ? '' : 'none';
   if ($('m4-nt-sni-wrap')) $('m4-nt-sni-wrap').style.display = (isBH || apiEng === 'mpulse' || apiEng === 'backpack' || apiEng === 'eztunnel' || apiEng === 'wattun' || apiEng === 'gost') ? '' : 'none';
   if ($('m4-nt-mp2-wrap')) $('m4-nt-mp2-wrap').style.display = (apiEng === 'mpulse') ? '' : 'none';
@@ -46905,7 +47122,8 @@ const M4_TUN_DEFAULT_TR = {
   backhaul: 'tcpmux',
   rathole: 'tcp',
   gost: 'tls',
-  udp_group: 'paqet:kcp'
+  paqet: 'fast',
+  udp_group: 'backhaul:udp'
 };
 
 function onM4TunEngChange(fromUser) {
@@ -46929,6 +47147,9 @@ function onM4TunTrChange() {
     if ($('m4-nt-eng')) localStorage.setItem('mc_last_tun_eng', $('m4-nt-eng').value);
     if ($('m4-nt-tr')) localStorage.setItem('mc_last_tun_tr', $('m4-nt-tr').value);
   } catch (_) {}
+  if ($('m4-nt-eng') && $('m4-nt-eng').value === 'paqet' && $('m4-nt-tr')) {
+    mcSyncPaqetPresetUI('nt', $('m4-nt-tr').value);
+  }
   m4SyncTunDynamicFields();
   m4ResetProtoTest();
 }
@@ -47129,6 +47350,7 @@ async function openM4NewTunModal() {
   if ($('m4-nt-pp2')) $('m4-nt-pp2').checked = false;
   if ($('m4-nt-pacing')) $('m4-nt-pacing').value = '0';
   if ($('m4-nt-preset')) $('m4-nt-preset').value = 'max_capacity';
+  if (typeof mcLoadPaqetUI === 'function') mcLoadPaqetUI('nt', {}, $('m4-nt-tr') ? $('m4-nt-tr').value : 'fast');
   if ($('m4-vip-lbmode')) $('m4-vip-lbmode').value = 'none';
   if (typeof clearVipPool === 'function') clearVipPool('m4', true);
   setM4TunMode('quick');
@@ -47802,6 +48024,7 @@ async function deployM4NewTunnel() {
     vip_targets: (isKernel || apiEng === 'gost') ? getVipTargetsCsv('m4') : '',
     vip_port_map: (isKernel || apiEng === 'gost') ? getVipPortMapObj('m4') : {}
   };
+  if (apiEng === 'paqet' && typeof mcReadPaqetPayload === 'function') Object.assign(payload, mcReadPaqetPayload('nt'));
 
   const btn = $('m4-nt-deploy');
   const oldHtml = btn ? btn.innerHTML : '';

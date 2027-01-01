@@ -154,8 +154,9 @@ func normalizeMPulseTransport(raw string) mpulseTransportSpec {
 		spec.Transport = "pulse-splice"
 	case "tcp-direct", "tcp_direct", "tcp", "direct":
 		spec.Transport = "tcp-direct"
-	case "tcp-mux", "tcp_mux", "mtcp-mux", "mtcpmux", "tcpmux", "mux":
-		spec.Transport = "tcp-mux"
+	case "pulse-tcpmux", "pulse_tcpmux", "tcp-mux", "tcp_mux", "mtcp-mux", "mtcpmux", "tcpmux", "mux":
+		spec.Transport = "pulse-tcpmux"
+		spec.Direct = true
 	case "tls-mux", "tls_mux", "tlsmux", "tls", "stealth":
 		spec.Transport = "tls-mux"
 	case "pulse-l3", "pulse_l3", "mgre", "l3", "gre", "ip6gre":
@@ -175,7 +176,7 @@ func normalizeMPulseTransport(raw string) mpulseTransportSpec {
 	case "pulse-grpc", "pulse_grpc", "mgrpc", "grpc":
 		spec.Transport = "pulse-grpc"
 		spec.Direct = true
-	case "pulse-ws", "pulse_ws", "mws", "ws", "wss":
+	case "pulse-ws", "pulse_ws", "mws", "ws", "wss", "wssmux", "wss-mux", "mwss-mux", "mwssmux":
 		spec.Transport = "pulse-ws"
 		spec.Direct = true
 	case "pulse-stealth", "pulse_stealth", "mstealth", "obfs-tcp", "stealth-tcp":

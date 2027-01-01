@@ -3296,6 +3296,28 @@ func (h *Handler) handleCreateTunnel(w http.ResponseWriter, r *http.Request) {
 		WatFEC             string `json:"wat_fec"`
 		WatUDPHop          int    `json:"wat_udp_hop"`
 		WatBondMode        string `json:"wat_bond_mode"`
+		// Official hanselime/paqet full engine options
+		PaqetMode         string `json:"paqet_mode"`
+		PaqetConn         int    `json:"paqet_conn"`
+		PaqetLocalFlag    string `json:"paqet_local_flag"`
+		PaqetRemoteFlag   string `json:"paqet_remote_flag"`
+		PaqetFwdProto     string `json:"paqet_fwd_proto"`
+		PaqetMTU          int    `json:"paqet_mtu"`
+		PaqetRcvwnd       int    `json:"paqet_rcvwnd"`
+		PaqetSndwnd       int    `json:"paqet_sndwnd"`
+		PaqetDshard       int    `json:"paqet_dshard"`
+		PaqetPshard       int    `json:"paqet_pshard"`
+		PaqetSockbuf      int    `json:"paqet_sockbuf"`
+		PaqetSmuxbuf      int    `json:"paqet_smuxbuf"`
+		PaqetStreambuf    int    `json:"paqet_streambuf"`
+		PaqetSmuxkalive   int    `json:"paqet_smuxkalive"`
+		PaqetSmuxktimeout int    `json:"paqet_smuxktimeout"`
+		PaqetNoDelay      *int   `json:"paqet_nodelay"`
+		PaqetInterval     int    `json:"paqet_interval"`
+		PaqetResend       *int   `json:"paqet_resend"`
+		PaqetNoCongestion *int   `json:"paqet_nocongestion"`
+		PaqetWDelay       *bool  `json:"paqet_wdelay"`
+		PaqetAckNoDelay   *bool  `json:"paqet_acknodelay"`
 	}
 	if !readJSON(w, r, &req) {
 		return
@@ -3355,7 +3377,7 @@ func (h *Handler) handleCreateTunnel(w http.ResponseWriter, r *http.Request) {
 		case "eztunnel":
 			req.Transport = "reality"
 		case "paqet":
-			req.Transport = "kcp"
+			req.Transport = "fast"
 		case "gre", "ip6gre", "ipip", "vxlan":
 			req.Transport = "raw"
 		default:
@@ -3537,6 +3559,27 @@ func (h *Handler) handleCreateTunnel(w http.ResponseWriter, r *http.Request) {
 		WatFEC:             strings.TrimSpace(req.WatFEC),
 		WatUDPHop:          req.WatUDPHop,
 		WatBondMode:        strings.TrimSpace(req.WatBondMode),
+		PaqetMode:          strings.TrimSpace(req.PaqetMode),
+		PaqetConn:          req.PaqetConn,
+		PaqetLocalFlag:     strings.TrimSpace(req.PaqetLocalFlag),
+		PaqetRemoteFlag:    strings.TrimSpace(req.PaqetRemoteFlag),
+		PaqetFwdProto:      strings.TrimSpace(req.PaqetFwdProto),
+		PaqetMTU:           req.PaqetMTU,
+		PaqetRcvwnd:        req.PaqetRcvwnd,
+		PaqetSndwnd:        req.PaqetSndwnd,
+		PaqetDshard:        req.PaqetDshard,
+		PaqetPshard:        req.PaqetPshard,
+		PaqetSockbuf:       req.PaqetSockbuf,
+		PaqetSmuxbuf:       req.PaqetSmuxbuf,
+		PaqetStreambuf:     req.PaqetStreambuf,
+		PaqetSmuxkalive:    req.PaqetSmuxkalive,
+		PaqetSmuxktimeout:  req.PaqetSmuxktimeout,
+		PaqetNoDelay:       req.PaqetNoDelay,
+		PaqetInterval:      req.PaqetInterval,
+		PaqetResend:        req.PaqetResend,
+		PaqetNoCongestion:  req.PaqetNoCongestion,
+		PaqetWDelay:        req.PaqetWDelay,
+		PaqetAckNoDelay:    req.PaqetAckNoDelay,
 	}
 	extraBytes, _ := json.Marshal(extraObj)
 
@@ -5163,46 +5206,273 @@ echo "active"
 		return makeWat(irYml.String(), irPrep, "Client"), makeWat(frYml.String(), frPrep, "Server")
 
 	case "paqet":
-		// Real Paqet uses YAML configs + `paqet run -c <file.yaml>` + raw NOTRACK & mangle RST DROP rules
-		// specifically on the raw-socket Paqet control link (TunnelPort), NOT on user forwarded TCP ports!
+		// Official hanselime/paqet (https://github.com/hanselime/paqet) YAML schema:
+		// - Key MUST live under `transport.key` (NOT under `transport.kcp`)!
+		// - Supports IPv4 and IPv6 raw pcap/packet crafting with NOTRACK + mangle RST DROP.
+		// - Exposes full KCP modes (normal/fast/fast2/fast3/manual), TCP flags, conn, windows, FEC, SMUX & forward protocol.
+		var exPq backhaulExtraOpts
+		if strings.TrimSpace(t.ExtraJSON) != "" {
+			_ = json.Unmarshal([]byte(t.ExtraJSON), &exPq)
+		}
 		tag := fmt.Sprintf("mc_tun_%d", t.ID)
 		yamlPath := fmt.Sprintf("%s/%s.yaml", cfgDir, unit)
 
+		// Preset resolution from t.Transport (fast/fast2/fast3/normal/syn/fec/manual/kcp) overridden by explicit ExtraJSON fields
+		pqTr := strings.ToLower(strings.TrimSpace(baseTrans))
+		pqMode := strings.ToLower(strings.TrimSpace(exPq.PaqetMode))
+		if pqMode == "" {
+			switch pqTr {
+			case "fast2", "fast3", "normal", "manual":
+				pqMode = pqTr
+			default:
+				pqMode = "fast"
+			}
+		}
+		switch pqMode {
+		case "normal", "fast", "fast2", "fast3", "manual":
+		default:
+			pqMode = "fast"
+		}
+		pqConn := exPq.PaqetConn
+		if pqConn < 1 || pqConn > 256 {
+			pqConn = 1
+		}
+		pqLocalFlag := strings.TrimSpace(exPq.PaqetLocalFlag)
+		pqRemoteFlag := strings.TrimSpace(exPq.PaqetRemoteFlag)
+		if pqLocalFlag == "" {
+			if pqTr == "syn" {
+				pqLocalFlag = "S"
+			} else {
+				pqLocalFlag = "PA"
+			}
+		}
+		if pqRemoteFlag == "" {
+			if pqTr == "syn" {
+				pqRemoteFlag = "SA"
+			} else {
+				pqRemoteFlag = "PA"
+			}
+		}
+		formatTCPFlagsYAML := func(raw, def string) string {
+			var list []string
+			for _, part := range strings.Split(raw, ",") {
+				tok := strings.ToUpper(strings.TrimSpace(part))
+				clean := ""
+				for _, ch := range tok {
+					if strings.ContainsRune("FSRPAUECN", ch) {
+						clean += string(ch)
+					}
+				}
+				if clean != "" {
+					list = append(list, `"`+clean+`"`)
+				}
+			}
+			if len(list) == 0 {
+				list = []string{`"` + def + `"`}
+			}
+			return "[" + strings.Join(list, ", ") + "]"
+		}
+		cliLocalFlagYAML := formatTCPFlagsYAML(pqLocalFlag, "PA")
+		cliRemoteFlagYAML := formatTCPFlagsYAML(pqRemoteFlag, "PA")
+		// Server local_flag replies using what client expects as remote_flag (e.g. SA when client sends S/expects SA)
+		srvLocalFlagYAML := cliRemoteFlagYAML
+		srvRemoteFlagYAML := cliLocalFlagYAML
+
+		pqMTU := exPq.PaqetMTU
+		if pqMTU == 0 && exPq.MTU >= 576 && exPq.MTU <= 1500 {
+			pqMTU = exPq.MTU
+		}
+		if pqMTU < 576 || pqMTU > 1500 {
+			pqMTU = 1350
+		}
+		srvRcvwnd, srvSndwnd := exPq.PaqetRcvwnd, exPq.PaqetSndwnd
+		cliRcvwnd, cliSndwnd := exPq.PaqetRcvwnd, exPq.PaqetSndwnd
+		if srvRcvwnd < 1 || srvRcvwnd > 32768 {
+			srvRcvwnd = 1024
+		}
+		if srvSndwnd < 1 || srvSndwnd > 32768 {
+			srvSndwnd = 1024
+		}
+		if cliRcvwnd < 1 || cliRcvwnd > 32768 {
+			cliRcvwnd = 512
+		}
+		if cliSndwnd < 1 || cliSndwnd > 32768 {
+			cliSndwnd = 128
+		}
+		pqDshard, pqPshard := exPq.PaqetDshard, exPq.PaqetPshard
+		if pqDshard == 0 && pqPshard == 0 && pqTr == "fec" {
+			pqDshard, pqPshard = 10, 3
+		}
+		srvSockbuf := exPq.PaqetSockbuf
+		cliSockbuf := exPq.PaqetSockbuf
+		if srvSockbuf < 1024 || srvSockbuf > 100*1024*1024 {
+			srvSockbuf = 8388608
+		}
+		if cliSockbuf < 1024 || cliSockbuf > 100*1024*1024 {
+			cliSockbuf = 4194304
+		}
+		pqSmuxbuf := exPq.PaqetSmuxbuf
+		if pqSmuxbuf < 1024 {
+			pqSmuxbuf = 4194304
+		}
+		pqStreambuf := exPq.PaqetStreambuf
+		if pqStreambuf < 1024 {
+			pqStreambuf = 2097152
+		}
+		pqKalive := exPq.PaqetSmuxkalive
+		if pqKalive < 1 {
+			pqKalive = 2
+		}
+		pqKtimeout := exPq.PaqetSmuxktimeout
+		if pqKtimeout < 2 {
+			pqKtimeout = 8
+		}
+		buildKCPYAML := func(rcvwnd, sndwnd int) string {
+			var kb strings.Builder
+			kb.WriteString(fmt.Sprintf("    mode: %q\n", pqMode))
+			if pqMode == "manual" {
+				nd := 1
+				if exPq.PaqetNoDelay != nil {
+					nd = *exPq.PaqetNoDelay
+				}
+				iv := exPq.PaqetInterval
+				if iv < 10 || iv > 5000 {
+					iv = 10
+				}
+				rs := 2
+				if exPq.PaqetResend != nil {
+					rs = *exPq.PaqetResend
+				}
+				nc := 1
+				if exPq.PaqetNoCongestion != nil {
+					nc = *exPq.PaqetNoCongestion
+				}
+				wd := false
+				if exPq.PaqetWDelay != nil {
+					wd = *exPq.PaqetWDelay
+				}
+				an := true
+				if exPq.PaqetAckNoDelay != nil {
+					an = *exPq.PaqetAckNoDelay
+				}
+				kb.WriteString(fmt.Sprintf("    nodelay: %d\n    interval: %d\n    resend: %d\n    nocongestion: %d\n    wdelay: %v\n    acknodelay: %v\n", nd, iv, rs, nc, wd, an))
+			}
+			kb.WriteString(fmt.Sprintf("    mtu: %d\n    rcvwnd: %d\n    sndwnd: %d\n", pqMTU, rcvwnd, sndwnd))
+			if pqDshard > 0 && pqPshard > 0 {
+				kb.WriteString(fmt.Sprintf("    dshard: %d\n    pshard: %d\n", pqDshard, pqPshard))
+			}
+			kb.WriteString(fmt.Sprintf("    smuxbuf: %d\n    streambuf: %d\n    smuxkalive: %d\n    smuxktimeout: %d\n", pqSmuxbuf, pqStreambuf, pqKalive, pqKtimeout))
+			return kb.String()
+		}
+
+		fwdProto := strings.ToLower(strings.TrimSpace(exPq.PaqetFwdProto))
 		var fwdYaml strings.Builder
 		for _, p := range ports {
 			if p == t.TunnelPort {
 				continue
 			}
-			fwdYaml.WriteString(fmt.Sprintf("  - listen: \"0.0.0.0:%d\"\n    target: \"127.0.0.1:%d\"\n    protocol: \"tcp\"\n", p, p))
-			fwdYaml.WriteString(fmt.Sprintf("  - listen: \"0.0.0.0:%d\"\n    target: \"127.0.0.1:%d\"\n    protocol: \"udp\"\n", p, p))
+			switch fwdProto {
+			case "tcp":
+				fwdYaml.WriteString(fmt.Sprintf("  - listen: \"0.0.0.0:%d\"\n    target: \"127.0.0.1:%d\"\n    protocol: \"tcp\"\n", p, p))
+			case "udp":
+				fwdYaml.WriteString(fmt.Sprintf("  - listen: \"0.0.0.0:%d\"\n    target: \"127.0.0.1:%d\"\n    protocol: \"udp\"\n", p, p))
+			case "datagram":
+				fwdYaml.WriteString(fmt.Sprintf("  - listen: \"0.0.0.0:%d\"\n    target: \"127.0.0.1:%d\"\n    protocol: \"datagram\"\n", p, p))
+			default: // "both" (TCP + UDP over KCP)
+				fwdYaml.WriteString(fmt.Sprintf("  - listen: \"0.0.0.0:%d\"\n    target: \"127.0.0.1:%d\"\n    protocol: \"tcp\"\n", p, p))
+				fwdYaml.WriteString(fmt.Sprintf("  - listen: \"0.0.0.0:%d\"\n    target: \"127.0.0.1:%d\"\n    protocol: \"udp\"\n", p, p))
+			}
 		}
 
-		paqetServerHost := foreign.Host
+		useV6Paqet := (ipMode == "v6" || ipMode == "6to6") && iranHasV6 && forHasV6
+		paqetServerHost := forAddr
+		if useV6Paqet {
+			paqetServerHost = strings.Trim(strings.TrimSpace(foreign.IPv6), "[]")
+		} else {
+			paqetServerHost = strings.Trim(strings.TrimSpace(forV4), "[]")
+		}
 		if (ipMode == "gre" || ipMode == "vxlan") && t.Subnet != "" {
 			paqetServerHost = t.Subnet + ".2"
+			useV6Paqet = false
+		}
+		iptBin := "iptables"
+		iptSave := "iptables-save"
+		iptRestore := "iptables-restore"
+		if useV6Paqet {
+			iptBin = "ip6tables"
+			iptSave = "ip6tables-save"
+			iptRestore = "ip6tables-restore"
 		}
 		cleanPaqetIpt := fmt.Sprintf(`for tbl in raw mangle; do
-  if iptables-save -t "$tbl" 2>/dev/null | grep -qE "%s([^0-9]|$)"; then
-    iptables-save -c -t "$tbl" 2>/dev/null | grep -vE "%s([^0-9]|$)" | iptables-restore -c -w 5 -T "$tbl" 2>/dev/null || iptables-save -c -t "$tbl" 2>/dev/null | grep -vE "%s([^0-9]|$)" | iptables-restore -c -w 5 2>/dev/null || true
+  if %s -t "$tbl" 2>/dev/null | grep -qE "%s([^0-9]|$)"; then
+    %s -c -t "$tbl" 2>/dev/null | grep -vE "%s([^0-9]|$)" | %s -c -w 5 -T "$tbl" 2>/dev/null || %s -c -t "$tbl" 2>/dev/null | grep -vE "%s([^0-9]|$)" | %s -c -w 5 2>/dev/null || true
   fi
 done
-`, tag, tag, tag)
+`, iptSave, tag, iptSave, tag, iptRestore, iptSave, tag, iptRestore)
+
+		paqLibpcapCheck := `if ! "$BIN" version >/dev/null 2>&1; then
+  if command -v apt-get >/dev/null 2>&1; then
+    DEBIAN_FRONTEND=noninteractive timeout 25 apt-get -o Acquire::ForceIPv4=true -qq update >/dev/null 2>&1 || true
+    DEBIAN_FRONTEND=noninteractive timeout 35 apt-get -o Acquire::ForceIPv4=true -qq install -y libpcap0.8 >/dev/null 2>&1 || DEBIAN_FRONTEND=noninteractive timeout 35 apt-get -o Acquire::ForceIPv4=true -qq install -y libpcap0.8t64 >/dev/null 2>&1 || true
+  elif command -v dnf >/dev/null 2>&1; then
+    timeout 30 dnf install -y libpcap >/dev/null 2>&1 || true
+  elif command -v yum >/dev/null 2>&1; then
+    timeout 30 yum install -y libpcap >/dev/null 2>&1 || true
+  fi
+fi`
 
 		paqTokClean := strings.NewReplacer("\r", "", "\n", "", "\"", "", "\\", "").Replace(t.Token)
+
+		// Network block generator (IPv4 or IPv6)
+		srvNetDetect := `IFACE=$(ip -4 route get 1.1.1.1 2>/dev/null | awk '{for(i=1;i<=NF;i++) if($i=="dev"){print $(i+1);exit}}')
+LIP=$(ip -4 route get 1.1.1.1 2>/dev/null | awk '{for(i=1;i<=NF;i++) if($i=="src"){print $(i+1);exit}}')
+GW=$(ip -4 route get 1.1.1.1 2>/dev/null | awk '{for(i=1;i<=NF;i++) if($i=="via"){print $(i+1);exit}}')
+[ -n "$GW" ] && ping -c 1 -W 1 "$GW" >/dev/null 2>&1 || true
+MAC=$(ip -4 neigh show "$GW" dev "$IFACE" 2>/dev/null | awk '{for(i=1;i<=NF;i++) if($i=="lladdr"){print $(i+1);exit}}')
+[ -n "$MAC" ] || MAC=$(ip neigh show dev "$IFACE" 2>/dev/null | awk '/lladdr/{print $5; exit}')`
+		srvNetYAML := fmt.Sprintf("  ipv4:\n    addr: \"${LIP}:%d\"\n    router_mac: \"${MAC}\"", t.TunnelPort)
+
+		cliNetDetect := `if ! [[ "$PAQ_SRV" =~ ^([0-9]{1,3}\.){3}[0-9]{1,3}$ ]]; then
+  PAQ_SRV=$(getent ahostsv4 "$PAQ_SRV" 2>/dev/null | awk '{print $1; exit}' || echo "$PAQ_SRV")
+fi
+IFACE=$(ip -4 route get "$PAQ_SRV" 2>/dev/null | awk '{for(i=1;i<=NF;i++) if($i=="dev"){print $(i+1);exit}}')
+LIP=$(ip -4 route get "$PAQ_SRV" 2>/dev/null | awk '{for(i=1;i<=NF;i++) if($i=="src"){print $(i+1);exit}}')
+GW=$(ip -4 route get "$PAQ_SRV" 2>/dev/null | awk '{for(i=1;i<=NF;i++) if($i=="via"){print $(i+1);exit}}')
+[ -n "$GW" ] && ping -c 1 -W 1 "$GW" >/dev/null 2>&1 || true
+MAC=$(ip -4 neigh show "$GW" dev "$IFACE" 2>/dev/null | awk '{for(i=1;i<=NF;i++) if($i=="lladdr"){print $(i+1);exit}}')
+[ -n "$MAC" ] || MAC=$(ip neigh show dev "$IFACE" 2>/dev/null | awk '/lladdr/{print $5; exit}')`
+		cliNetYAML := "  ipv4:\n    addr: \"${LIP}:0\"\n    router_mac: \"${MAC}\""
+		cliSrvAddrYAML := fmt.Sprintf("\"${PAQ_SRV}:%d\"", t.TunnelPort)
+
+		if useV6Paqet {
+			srvNetDetect = `IFACE=$(ip -6 route get 2606:4700:4700::1111 2>/dev/null | awk '{for(i=1;i<=NF;i++) if($i=="dev"){print $(i+1);exit}}')
+LIP=$(ip -6 route get 2606:4700:4700::1111 2>/dev/null | awk '{for(i=1;i<=NF;i++) if($i=="src"){print $(i+1);exit}}')
+GW=$(ip -6 route get 2606:4700:4700::1111 2>/dev/null | awk '{for(i=1;i<=NF;i++) if($i=="via"){print $(i+1);exit}}')
+[ -n "$GW" ] && ping -6 -c 1 -W 1 "${GW}%${IFACE}" >/dev/null 2>&1 || true
+MAC=$(ip -6 neigh show "$GW" dev "$IFACE" 2>/dev/null | awk '{for(i=1;i<=NF;i++) if($i=="lladdr"){print $(i+1);exit}}')
+[ -n "$MAC" ] || MAC=$(ip neigh show dev "$IFACE" 2>/dev/null | awk '/lladdr/{print $5; exit}')`
+			srvNetYAML = fmt.Sprintf("  ipv6:\n    addr: \"[${LIP}]:%d\"\n    router_mac: \"${MAC}\"", t.TunnelPort)
+
+			cliNetDetect = `IFACE=$(ip -6 route get "$PAQ_SRV" 2>/dev/null | awk '{for(i=1;i<=NF;i++) if($i=="dev"){print $(i+1);exit}}')
+LIP=$(ip -6 route get "$PAQ_SRV" 2>/dev/null | awk '{for(i=1;i<=NF;i++) if($i=="src"){print $(i+1);exit}}')
+GW=$(ip -6 route get "$PAQ_SRV" 2>/dev/null | awk '{for(i=1;i<=NF;i++) if($i=="via"){print $(i+1);exit}}')
+[ -n "$GW" ] && ping -6 -c 1 -W 1 "${GW}%${IFACE}" >/dev/null 2>&1 || true
+MAC=$(ip -6 neigh show "$GW" dev "$IFACE" 2>/dev/null | awk '{for(i=1;i<=NF;i++) if($i=="lladdr"){print $(i+1);exit}}')
+[ -n "$MAC" ] || MAC=$(ip neigh show dev "$IFACE" 2>/dev/null | awk '/lladdr/{print $5; exit}')`
+			cliNetYAML = "  ipv6:\n    addr: \"[${LIP}]:0\"\n    router_mac: \"${MAC}\""
+			cliSrvAddrYAML = fmt.Sprintf("\"[${PAQ_SRV}]:%d\"", t.TunnelPort)
+		}
+
 		forCmd := fmt.Sprintf(`set -e
 BIN=$(command -v paqet 2>/dev/null || true)
 [ -z "$BIN" ] && [ -x /usr/local/bin/paqet ] && BIN="/usr/local/bin/paqet"
 [ -n "$BIN" ] || { echo "Paqet binary not installed! Run Setup -> Install Static Bundle first." >&2; exit 1; }
 %s
+%s
 mkdir -p %s
 PAQ_TOK=%s
-IFACE=$(ip -4 route get 1.1.1.1 2>/dev/null | awk '{for(i=1;i<=NF;i++) if($i=="dev"){print $(i+1);exit}}')
-LIP=$(ip -4 route get 1.1.1.1 2>/dev/null | awk '{for(i=1;i<=NF;i++) if($i=="src"){print $(i+1);exit}}')
-GW=$(ip -4 route get 1.1.1.1 2>/dev/null | awk '{for(i=1;i<=NF;i++) if($i=="via"){print $(i+1);exit}}')
-[ -n "$GW" ] && ping -c 1 -W 1 "$GW" >/dev/null 2>&1 || true
-MAC=$(ip neigh show "$GW" dev "$IFACE" 2>/dev/null | awk '{for(i=1;i<=NF;i++) if($i=="lladdr"){print $(i+1);exit}}')
-[ -n "$MAC" ] || MAC=$(ip neigh show dev "$IFACE" 2>/dev/null | awk '/lladdr/{print $5; exit}')
-[ -n "$IFACE" ] && [ -n "$LIP" ] && [ -n "$MAC" ] || { echo "Could not detect network interface/IP/gateway MAC for Paqet" >&2; exit 1; }
+%s
+[ -n "$IFACE" ] && [ -n "$LIP" ] && [ -n "$MAC" ] || { echo "Could not detect network interface/IP/gateway MAC for Paqet server" >&2; exit 1; }
 cat <<EOF > %s
 role: "server"
 log:
@@ -5211,43 +5481,24 @@ listen:
   addr: ":%d"
 network:
   interface: "${IFACE}"
-  ipv4:
-    addr: "${LIP}:%d"
-    router_mac: "${MAC}"
+%s
   tcp:
-    local_flag: ["PA"]
+    local_flag: %s
+    remote_flag: %s
   pcap:
-    sockbuf: 8388608
+    sockbuf: %d
 transport:
   protocol: "kcp"
-  conn: 4
-  tcpbuf: 32768
-  udpbuf: 16384
+  conn: %d
+  key: "${PAQ_TOK}"
   kcp:
-    key: "${PAQ_TOK}"
-    mode: "manual"
-    nodelay: 1
-    interval: 20
-    resend: 2
-    nocongestion: 1
-    wdelay: false
-    acknodelay: true
-    rcvwnd: 4096
-    sndwnd: 4096
-    streambuf: 4194304
-    smuxbuf: 33554432
-    block: "aes-128-gcm"
-    mtu: 1350
-EOF
+%sEOF
 chmod 600 %s
-if "$BIN" help 2>&1 | grep -qw check || "$BIN" --help 2>&1 | grep -qw check; then
-  "$BIN" check -c %s
-fi
 cat <<'MC_PAQ_PREP' > %s/%s-prep.sh
 #!/usr/bin/env bash
-%siptables -w 5 -t raw -A PREROUTING -p tcp --dport %d -j NOTRACK -m comment --comment %s 2>/dev/null || true
-iptables -w 5 -t raw -A OUTPUT -p tcp --sport %d -j NOTRACK -m comment --comment %s 2>/dev/null || true
-iptables -w 5 -t mangle -A OUTPUT -p tcp --sport %d --tcp-flags RST RST -j DROP -m comment --comment %s 2>/dev/null || true
+%s%s -w 5 -t raw -A PREROUTING -p tcp --dport %d -j NOTRACK -m comment --comment %s 2>/dev/null || true
+%s -w 5 -t raw -A OUTPUT -p tcp --sport %d -j NOTRACK -m comment --comment %s 2>/dev/null || true
+%s -w 5 -t mangle -A OUTPUT -p tcp --sport %d --tcp-flags RST RST -j DROP -m comment --comment %s 2>/dev/null || true
 MC_PAQ_PREP
 chmod 755 %s/%s-prep.sh
 cat <<EOF > /etc/systemd/system/%s.service
@@ -5277,13 +5528,14 @@ systemctl enable %s.service
 systemctl restart %s.service
 sleep 1.4
 if ! systemctl is-active --quiet %s.service; then
-  journalctl -u %s.service -n 15 --no-pager -o cat >&2 || true
+  journalctl -u %s.service -n 20 --no-pager -o cat >&2 || true
   exit 1
 fi
 echo "active"
-`, tunnelKernelSysctlTuning, cfgDir, sshclient.ShQuote(paqTokClean), yamlPath, t.TunnelPort, t.TunnelPort, yamlPath, yamlPath,
+`, paqLibpcapCheck, tunnelKernelSysctlTuning, cfgDir, sshclient.ShQuote(paqTokClean), srvNetDetect,
+			yamlPath, t.TunnelPort, srvNetYAML, srvLocalFlagYAML, srvRemoteFlagYAML, srvSockbuf, pqConn, buildKCPYAML(srvRcvwnd, srvSndwnd), yamlPath,
 			cfgDir, unit, cleanPaqetIpt,
-			t.TunnelPort, tag, t.TunnelPort, tag, t.TunnelPort, tag,
+			iptBin, t.TunnelPort, tag, iptBin, t.TunnelPort, tag, iptBin, t.TunnelPort, tag,
 			cfgDir, unit,
 			unit, t.ID, sanitizeSystemdDesc(t.Name), cfgDir, unit, yamlPath, unit, unit, unit, unit)
 
@@ -5292,18 +5544,11 @@ BIN=$(command -v paqet 2>/dev/null || true)
 [ -z "$BIN" ] && [ -x /usr/local/bin/paqet ] && BIN="/usr/local/bin/paqet"
 [ -n "$BIN" ] || { echo "Paqet binary not installed! Run Setup -> Install Static Bundle first." >&2; exit 1; }
 %s
+%s
 mkdir -p %s
 PAQ_TOK=%s
 PAQ_SRV=%s
-if ! [[ "$PAQ_SRV" =~ ^([0-9]{1,3}\.){3}[0-9]{1,3}$ ]]; then
-  PAQ_SRV=$(getent ahostsv4 "$PAQ_SRV" 2>/dev/null | awk '{print $1; exit}' || echo "$PAQ_SRV")
-fi
-IFACE=$(ip -4 route get "$PAQ_SRV" 2>/dev/null | awk '{for(i=1;i<=NF;i++) if($i=="dev"){print $(i+1);exit}}')
-LIP=$(ip -4 route get "$PAQ_SRV" 2>/dev/null | awk '{for(i=1;i<=NF;i++) if($i=="src"){print $(i+1);exit}}')
-GW=$(ip -4 route get "$PAQ_SRV" 2>/dev/null | awk '{for(i=1;i<=NF;i++) if($i=="via"){print $(i+1);exit}}')
-[ -n "$GW" ] && ping -c 1 -W 1 "$GW" >/dev/null 2>&1 || true
-MAC=$(ip neigh show "$GW" dev "$IFACE" 2>/dev/null | awk '{for(i=1;i<=NF;i++) if($i=="lladdr"){print $(i+1);exit}}')
-[ -n "$MAC" ] || MAC=$(ip neigh show dev "$IFACE" 2>/dev/null | awk '/lladdr/{print $5; exit}')
+%s
 [ -n "$IFACE" ] && [ -n "$LIP" ] && [ -n "$MAC" ] || { echo "Could not detect network interface/IP/gateway MAC for Paqet client" >&2; exit 1; }
 cat <<EOF > %s
 role: "client"
@@ -5312,51 +5557,31 @@ log:
 forward:
 %snetwork:
   interface: "${IFACE}"
-  ipv4:
-    addr: "${LIP}:0"
-    router_mac: "${MAC}"
+%s
   tcp:
-    local_flag: ["PA"]
-    remote_flag: ["PA"]
+    local_flag: %s
+    remote_flag: %s
   pcap:
-    sockbuf: 4194304
+    sockbuf: %d
 server:
-  addr: "${PAQ_SRV}:%d"
+  addr: %s
 transport:
   protocol: "kcp"
-  conn: 4
-  tcpbuf: 32768
-  udpbuf: 16384
+  conn: %d
+  key: "${PAQ_TOK}"
   kcp:
-    key: "${PAQ_TOK}"
-    mode: "manual"
-    nodelay: 1
-    interval: 20
-    resend: 2
-    nocongestion: 1
-    wdelay: false
-    acknodelay: true
-    rcvwnd: 2048
-    sndwnd: 2048
-    streambuf: 4194304
-    smuxbuf: 33554432
-    block: "aes-128-gcm"
-    mtu: 1350
-EOF
+%sEOF
 chmod 600 %s
-if "$BIN" help 2>&1 | grep -qw check || "$BIN" --help 2>&1 | grep -qw check; then
-  "$BIN" check -c %s
-fi
 cat <<MC_PAQ_PREP > %s/%s-prep.sh
 #!/usr/bin/env bash
 PAQ_SRV="${PAQ_SRV}"
 MC_PAQ_PREP
 cat <<'MC_PAQ_BODY' >> %s/%s-prep.sh
-%siptables -w 5 -t raw -A PREROUTING -s "$PAQ_SRV" -p tcp --sport %d -j NOTRACK -m comment --comment %s 2>/dev/null || true
-iptables -w 5 -t raw -A OUTPUT -d "$PAQ_SRV" -p tcp --dport %d -j NOTRACK -m comment --comment %s 2>/dev/null || true
-iptables -w 5 -t mangle -A OUTPUT -d "$PAQ_SRV" -p tcp --dport %d --tcp-flags RST RST -j DROP -m comment --comment %s 2>/dev/null || true
-iptables -w 5 -t mangle -A INPUT -s "$PAQ_SRV" -p tcp --sport %d -m comment --comment %s_rx 2>/dev/null || true
-iptables -w 5 -t mangle -A OUTPUT -d "$PAQ_SRV" -p tcp --dport %d -m comment --comment %s_tx 2>/dev/null || true
+%s%s -w 5 -t raw -A PREROUTING -s "$PAQ_SRV" -p tcp --sport %d -j NOTRACK -m comment --comment %s 2>/dev/null || true
+%s -w 5 -t raw -A OUTPUT -d "$PAQ_SRV" -p tcp --dport %d -j NOTRACK -m comment --comment %s 2>/dev/null || true
+%s -w 5 -t mangle -A OUTPUT -d "$PAQ_SRV" -p tcp --dport %d --tcp-flags RST RST -j DROP -m comment --comment %s 2>/dev/null || true
+%s -w 5 -t mangle -A INPUT -s "$PAQ_SRV" -p tcp --sport %d -m comment --comment %s_rx 2>/dev/null || true
+%s -w 5 -t mangle -A OUTPUT -d "$PAQ_SRV" -p tcp --dport %d -m comment --comment %s_tx 2>/dev/null || true
 MC_PAQ_BODY
 chmod 755 %s/%s-prep.sh
 cat <<EOF > /etc/systemd/system/%s.service
@@ -5386,13 +5611,14 @@ systemctl enable %s.service
 systemctl restart %s.service
 sleep 1.4
 if ! systemctl is-active --quiet %s.service; then
-  journalctl -u %s.service -n 15 --no-pager -o cat >&2 || true
+  journalctl -u %s.service -n 20 --no-pager -o cat >&2 || true
   exit 1
 fi
 echo "active"
-`, tunnelKernelSysctlTuning, cfgDir, sshclient.ShQuote(paqTokClean), sshclient.ShQuote(paqetServerHost), yamlPath, fwdYaml.String(), t.TunnelPort, yamlPath, yamlPath,
+`, paqLibpcapCheck, tunnelKernelSysctlTuning, cfgDir, sshclient.ShQuote(paqTokClean), sshclient.ShQuote(paqetServerHost), cliNetDetect,
+			yamlPath, fwdYaml.String(), cliNetYAML, cliLocalFlagYAML, cliRemoteFlagYAML, cliSockbuf, cliSrvAddrYAML, pqConn, buildKCPYAML(cliRcvwnd, cliSndwnd), yamlPath,
 			cfgDir, unit, cfgDir, unit, cleanPaqetIpt,
-			t.TunnelPort, tag, t.TunnelPort, tag, t.TunnelPort, tag, t.TunnelPort, tag, t.TunnelPort, tag,
+			iptBin, t.TunnelPort, tag, iptBin, t.TunnelPort, tag, iptBin, t.TunnelPort, tag, iptBin, t.TunnelPort, tag, iptBin, t.TunnelPort, tag,
 			cfgDir, unit,
 			unit, t.ID, sanitizeSystemdDesc(t.Name), cfgDir, unit, yamlPath, unit, unit, unit, unit)
 		return iranCmd, forCmd
@@ -7195,6 +7421,27 @@ type backhaulExtraOpts struct {
 	WatFEC             string            `json:"wat_fec,omitempty"`
 	WatUDPHop          int               `json:"wat_udp_hop,omitempty"`
 	WatBondMode        string            `json:"wat_bond_mode,omitempty"`
+	PaqetMode          string            `json:"paqet_mode,omitempty"`
+	PaqetConn          int               `json:"paqet_conn,omitempty"`
+	PaqetLocalFlag     string            `json:"paqet_local_flag,omitempty"`
+	PaqetRemoteFlag    string            `json:"paqet_remote_flag,omitempty"`
+	PaqetFwdProto      string            `json:"paqet_fwd_proto,omitempty"`
+	PaqetMTU           int               `json:"paqet_mtu,omitempty"`
+	PaqetRcvwnd        int               `json:"paqet_rcvwnd,omitempty"`
+	PaqetSndwnd        int               `json:"paqet_sndwnd,omitempty"`
+	PaqetDshard        int               `json:"paqet_dshard,omitempty"`
+	PaqetPshard        int               `json:"paqet_pshard,omitempty"`
+	PaqetSockbuf       int               `json:"paqet_sockbuf,omitempty"`
+	PaqetSmuxbuf       int               `json:"paqet_smuxbuf,omitempty"`
+	PaqetStreambuf     int               `json:"paqet_streambuf,omitempty"`
+	PaqetSmuxkalive    int               `json:"paqet_smuxkalive,omitempty"`
+	PaqetSmuxktimeout  int               `json:"paqet_smuxktimeout,omitempty"`
+	PaqetNoDelay       *int              `json:"paqet_nodelay,omitempty"`
+	PaqetInterval      int               `json:"paqet_interval,omitempty"`
+	PaqetResend        *int              `json:"paqet_resend,omitempty"`
+	PaqetNoCongestion  *int              `json:"paqet_nocongestion,omitempty"`
+	PaqetWDelay        *bool             `json:"paqet_wdelay,omitempty"`
+	PaqetAckNoDelay    *bool             `json:"paqet_acknodelay,omitempty"`
 }
 
 // StartTunnelWatchdog runs in strictly READ-ONLY Alert-Only mode (v1.0.8.4):

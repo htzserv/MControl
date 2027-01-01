@@ -116,7 +116,7 @@ jobs:
               "backhaul": latest_tag(bh_repo, "latest"),
               "xray": latest_tag("XTLS/Xray-core", "latest"),
               "rathole": rh_ver,
-              "paqet": latest_tag("behzadea12/Paqet-Tunnel-Manager", "") or latest_tag("hanselime/paqet", "v3.12.9"),
+              "paqet": latest_tag("hanselime/paqet", "v1.0.0-alpha.22"),
               "mpulse": mp_ver,
               "backpack": latest_tag("AminMGMT/BackPack", "v2.2.0"),
               "eztunnel": latest_tag("B3hnamR/EZTunnel", "v0.18.3"),
@@ -513,11 +513,10 @@ jobs:
             fi
           ) || echo "Rathole ARM64 fetch skipped"
 
-          # 6. Paqet (amd64 + arm64 auto-synced from behzadea12/Paqet-Tunnel-Manager optimized core; fallback to previous bundle-latest / hanselime/paqet)
+          # 6. Paqet (amd64 + arm64 auto-synced directly from official hanselime/paqet; fallback to previous bundle-latest)
           (
             mkdir -p tmp_dl/pq
             GH_PREV="https://github.com/htzserv/MControl/releases/download/bundle-latest"
-            curl -fsSL -H "Authorization: Bearer ${GH_TOKEN}" "https://api.github.com/repos/behzadea12/Paqet-Tunnel-Manager/releases/latest" -o tmp_dl/pq/rel_opt.json 2>/dev/null || echo "{}" > tmp_dl/pq/rel_opt.json
             curl -fsSL -H "Authorization: Bearer ${GH_TOKEN}" "https://api.github.com/repos/hanselime/paqet/releases/latest" -o tmp_dl/pq/rel_up.json 2>/dev/null || echo "{}" > tmp_dl/pq/rel_up.json
 
             pick_pq_asset() {
@@ -543,7 +542,7 @@ jobs:
             fetch_pq() {
               local arch="$1" out="$2"
               local spec url name sums
-              for jf in tmp_dl/pq/rel_opt.json tmp_dl/pq/rel_up.json; do
+              for jf in tmp_dl/pq/rel_up.json; do
                 spec=$(pick_pq_asset "$jf" "$arch" || true)
                 IFS='|' read -r url name sums <<< "$spec"
                 [ -n "$url" ] || continue
