@@ -20440,7 +20440,7 @@ html body[data-te-v2="1"][data-mc-advanced2="true"] #chrome #util-bar {
       </span>
       <span class="nav-bub-drawer ver-slide-drawer">
         <span class="ver-side-lbl" id="nav-ver-side-lbl">Update</span>
-        <span class="mono" id="nav-ver-lbl">v1.2.3</span>
+        <span class="mono" id="nav-ver-lbl">v1.2.4.1</span>
         <span class="ver-upd-drawer" id="nav-ver-drawer">
           <span class="ver-upd-sep">•</span>
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5"/><path d="m5 12 7-7 7 7"/></svg>
@@ -43094,7 +43094,7 @@ function ensureNavCompactMenu() {
       `</button>` +
       `<button type="button" class="ncm-row" id="ncm-upd-row" onclick="closeNavCompactMenu(); openUpdateModal()">` +
         `<span class="ncm-l"><span class="ncm-ico" style="color:var(--accent);"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5"/><path d="m5 12 7-7 7 7"/></svg></span><span id="ncm-upd-txt">Update</span></span>` +
-        `<span class="ncm-r"><span class="ncm-pill" id="ncm-upd-badge" style="display:none;"></span><span class="ncm-pill mono" id="ncm-ver-pill">v1.2.3</span></span>` +
+        `<span class="ncm-r"><span class="ncm-pill" id="ncm-upd-badge" style="display:none;"></span><span class="ncm-pill mono" id="ncm-ver-pill">v1.2.4.1</span></span>` +
       `</button>` +
       `<div class="ncm-sep"></div>` +
       `<div class="ncm-inline">` +
@@ -43250,7 +43250,7 @@ function syncNavCompactMenu() {
   }
 
   const vLbl = $('nav-ver-lbl');
-  if ($('ncm-ver-pill') && vLbl) $('ncm-ver-pill').textContent = vLbl.textContent || 'v1.2.3';
+  if ($('ncm-ver-pill') && vLbl) $('ncm-ver-pill').textContent = vLbl.textContent || 'v1.2.4.1';
   const updRow = $('ncm-upd-row');
   if (updRow) updRow.classList.toggle('has-upd', hasUpd);
   const uBdg = $('ncm-upd-badge');

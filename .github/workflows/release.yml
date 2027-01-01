@@ -57,12 +57,9 @@ jobs:
           TAG="v${V}"
           SHORT_SHA=$(git rev-parse --short HEAD)
           BUILD_NUM="${{ github.run_number }}"
-          FOURTH_SEG=$(echo "$V" | awk -F. '{print ($4 == "" ? 0 : $4 + 0)}')
           MODE="$DISPATCH_CHANNEL"
           if [ "$MODE" = "auto" ]; then
-            if [ "$FOURTH_SEG" -gt 0 ]; then
-              MODE="beta"
-            elif gh release view "$TAG" >/dev/null 2>&1; then
+            if gh release view "$TAG" >/dev/null 2>&1; then
               MODE="beta"
             else
               MODE="release"
@@ -92,7 +89,7 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p dist
-          MC_LDFLAGS="-s -w"
+          MC_LDFLAGS="-s -w -X github.com/htzserv/MControl/internal/version.Current=${MC_VER}"
           if [ -n "${MLICENSE_SEALED_BUNDLE:-}" ]; then
             MC_LDFLAGS="${MC_LDFLAGS} -X github.com/htzserv/MControl/internal/license.DefaultSealedEndpoint=${MLICENSE_SEALED_BUNDLE}"
             echo "Injected stealth MLicense sealed endpoint into MControl binaries."

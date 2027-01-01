@@ -1,3 +1,12 @@
+## v1.2.4.1 — Fix Reported Installed Version & Automatic Release ldflags Injection
+
+### Hotfix
+- **Fixed Installed Version Still Reporting `v1.2.3` (`internal/version/version.go`, `.github/workflows/release.yml`, `install.sh`, `mcontrol-cli.sh`, `web/*`):**
+  - Updated `version.Current` (and all panel/CLI/doc version labels) to `1.2.4.1` so `v1.2.4.1` reports the accurate installed version and stops showing a false update prompt after upgrading.
+  - Changed `version.Current` from `const` to `var` and injected `-X github.com/htzserv/MControl/internal/version.Current=${MC_VER}` directly in `release.yml` so compiled binaries can never drift from `VERSION` again.
+  - Updated `release.yml` auto-release detection so new 4-segment hotfix tags (such as `v1.2.4.1`) publish cleanly as official releases whenever the tag does not yet exist.
+- **PWA Cache:** Bumped Service Worker cache to `mcontrol-pwa-v377`.
+
 ## v1.2.4 — Universal Paqet v3.12.9 + Static Fallback, MPulse v2.0.4 Direct MUX/6to4 & Twin-Bubble Route Test
 
 ### Universal Paqet Engine Installation & Core Upgrade (`internal/api/setup.go`, `internal/api/tunnels.go`, `.github/workflows/bundle.yml`)

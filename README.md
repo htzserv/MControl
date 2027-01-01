@@ -11,7 +11,7 @@
   </a>
 </p>
 
-<h1>MControl v1.2.3</h1>
+<h1>MControl v1.2.4.1</h1>
 
 <p>
   <b>Unified Multi-Server, Multi-Engine Tunnel, Cloud DNS, SSL &amp; Uptime Control Plane</b><br/>
@@ -100,10 +100,10 @@ Run one of the commands below as `root` on your **Master Server**. If you omit t
 ### Option A — Iran Master (ParsPack S3 Mirror)
 
 ```bash
-# Recommended: Stable v1.2.3 panel + pre-cached Static Engines Bundle
+# Recommended: Stable v1.2.4.1 panel + pre-cached Static Engines Bundle
 bash <(curl -fsSL https://c107328.parspack.net/c107328/MControl/install.sh) --mirror --full
 
-# Lightweight: Stable v1.2.3 panel only
+# Lightweight: Stable v1.2.4.1 panel only
 bash <(curl -fsSL https://c107328.parspack.net/c107328/MControl/install.sh) --mirror --stable
 
 # Rolling Beta + pre-cached Static Engines Bundle
@@ -113,10 +113,10 @@ bash <(curl -fsSL https://c107328.parspack.net/c107328/MControl/beta-latest/inst
 ### Option B — Foreign Master (GitHub Direct)
 
 ```bash
-# Stable v1.2.3 production release
+# Stable v1.2.4.1 production release
 bash <(curl -fsSL https://raw.githubusercontent.com/htzserv/MControl/main/install.sh) --direct --stable
 
-# Stable v1.2.3 release + pre-cached Static Engines Bundle
+# Stable v1.2.4.1 release + pre-cached Static Engines Bundle
 bash <(curl -fsSL https://raw.githubusercontent.com/htzserv/MControl/main/install.sh) --direct --full
 
 # Interactive installer menu
