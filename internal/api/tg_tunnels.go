@@ -868,25 +868,15 @@ func (h *Handler) tgRenderTunnelWizardPage(token string, chatID, msgID int64, wi
 			}
 		case "mpulse_direct":
 			kb = [][]map[string]string{
-				{tgBtn("MIPIP (Kernel)", "mc:tw:tr:pulse-ipip"), tgBtn("MGRE (Kernel)", "mc:tw:tr:pulse-l3")},
-				{tgBtn("MXLAN (Kernel)", "mc:tw:tr:pulse-mesh"), tgBtn("MTLS Direct", "mc:tw:tr:pulse-mtls")},
-				{tgBtn("MReality Direct", "mc:tw:tr:pulse-reality-dir"), tgBtn("MReality-MUX Dir", "mc:tw:tr:pulse-realitymux-dir")},
-				{tgBtn("MXHTTPS Direct", "mc:tw:tr:pulse-xhttps-dir"), tgBtn("MGRPC (uTLS)", "mc:tw:tr:pulse-grpc")},
-				{tgBtn("MWS (uTLS)", "mc:tw:tr:pulse-ws"), tgBtn("MStealth", "mc:tw:tr:pulse-stealth")},
-				{tgBtn("MKCP Direct", "mc:tw:tr:pulse-kcp-dir"), tgBtn("MHybrid Direct", "mc:tw:tr:hybrid-dir")},
-				{tgBtn("MDNS Rescue", "mc:tw:tr:pulse-dns"), tgBtn("MICMP Rescue", "mc:tw:tr:pulse-icmp")},
+				{tgBtn("MGRE (Kernel)", "mc:tw:tr:pulse-l3"), tgBtn("MXLAN (Kernel)", "mc:tw:tr:pulse-mesh")},
 			}
 		case "mpulse_rev", "mpulse":
 			kb = [][]map[string]string{
 				{tgBtn("MReality", "mc:tw:tr:pulse-reality"), tgBtn("MReality-MUX", "mc:tw:tr:pulse-realitymux")},
 				{tgBtn("MXHTTPS", "mc:tw:tr:pulse-xhttps"), tgBtn("MXHTTPS-MUX", "mc:tw:tr:pulse-xhttpsmux")},
-				{tgBtn("MTLS-Rev", "mc:tw:tr:pulse-tls"), tgBtn("MTLS-MUX", "mc:tw:tr:pulse-tlsmux")},
 				{tgBtn("MGRPC-Rev", "mc:tw:tr:pulse-grpc-rev"), tgBtn("MWS-Rev", "mc:tw:tr:pulse-ws-rev")},
-				{tgBtn("MStealth-Rev", "mc:tw:tr:pulse-stealth-rev"), tgBtn("MXHTTP", "mc:tw:tr:pulse-xhttp")},
-				{tgBtn("MKCP (FEC)", "mc:tw:tr:pulse-kcp"), tgBtn("MKCP-MUX", "mc:tw:tr:pulse-kcpmux")},
-				{tgBtn("MHybrid (Gaming)", "mc:tw:tr:hybrid"), tgBtn("MUDPSMux (FEC)", "mc:tw:tr:udpsmux")},
-				{tgBtn("MUDPMux", "mc:tw:tr:udpmux"), tgBtn("MTCP-MUX", "mc:tw:tr:tcp-mux")},
-				{tgBtn("MSplice", "mc:tw:tr:pulse-splice"), tgBtn("MUDP-Rev", "mc:tw:tr:pulse-udp")},
+				{tgBtn("MStealth-Rev", "mc:tw:tr:pulse-stealth-rev"), tgBtn("MUDPSMux (FEC)", "mc:tw:tr:udpsmux")},
+				{tgBtn("MKCP (UDP+FEC)", "mc:tw:tr:pulse-kcp")},
 			}
 		case "backpack_direct":
 			kb = [][]map[string]string{

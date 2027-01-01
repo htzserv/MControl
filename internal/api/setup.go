@@ -494,6 +494,17 @@ probe_bin_ver() {
       extract_semver "$(printf '%s\n' "$raw" | head -n 2)"
       return 0
       ;;
+    paqet)
+      raw=$(timeout 1 "$p" version 2>&1); rc=$?
+      [ "$rc" -eq 126 ] || [ "$rc" -eq 127 ] && return 1
+      rv=$(printf '%s\n' "$raw" | grep -i '^Version:' | head -n 1 || true)
+      [ -z "$rv" ] && rv="$raw"
+      v=$(extract_semver "$rv")
+      [ -z "$v" ] && { raw=$(timeout 1 "$p" --version 2>&1 || true); v=$(extract_semver "$raw"); }
+      [ -z "$v" ] && { raw=$(timeout 1 "$p" -v 2>&1 || true); v=$(extract_semver "$raw"); }
+      printf '%s\n' "$v"
+      return 0
+      ;;
     rathole)
       raw=$(timeout 1 "$p" --version 2>&1); rc=$?
       [ "$rc" -eq 126 ] || [ "$rc" -eq 127 ] && return 1
@@ -1425,6 +1436,24 @@ fi`
 				qList = append(qList, sshclient.ShQuote(u))
 			}
 			fallbackCmd = fmt.Sprintf(` || (EZ_D=$(mktemp -d); trap 'rm -rf "$EZ_D"' EXIT; EZ_OK=0; for _fu in %s; do if mc_fetch_file "$_fu" "$EZ_D/eztunnel" 8 25 0 && mc_elf_arch_ok "$EZ_D/eztunnel"; then install -m 755 "$EZ_D/eztunnel" /usr/local/bin/eztunnel.mcnew && mv -f /usr/local/bin/eztunnel.mcnew /usr/local/bin/eztunnel && EZ_OK=1 && break; fi; done; if [ "$EZ_OK" != "1" ] && mc_fetch_file %s "$EZ_D/ez.tgz" 8 40 0 && tar -xzf "$EZ_D/ez.tgz" -C "$EZ_D" 2>/dev/null; then _eb=$(find "$EZ_D" -maxdepth 4 -type f -name 'eztunnel' | head -n1); if [ -n "$_eb" ] && mc_elf_arch_ok "$_eb"; then install -m 755 "$_eb" /usr/local/bin/eztunnel.mcnew && mv -f /usr/local/bin/eztunnel.mcnew /usr/local/bin/eztunnel && EZ_OK=1; fi; fi; [ "$EZ_OK" = "1" ])`, strings.Join(qList, " "), sshclient.ShQuote(ezTarGH))
+		} else if eng == "paqet" {
+			pqBundleGH := "https://github.com/htzserv/MControl/releases/download/bundle-latest/paqet-linux-" + srvArch
+			pqIR := ""
+			if irBase != "" {
+				pqIR = irBase + "/paqet-linux-" + srvArch
+			}
+			var rawList []string
+			if srv.Role == "iran" || strings.EqualFold(strings.TrimSpace(srv.CountryCode), "IR") {
+				rawList = dedupeNonEmpty(pqIR, pqBundleGH)
+			} else {
+				rawList = dedupeNonEmpty(pqBundleGH, pqIR)
+			}
+			qList := make([]string, 0, len(rawList))
+			for _, u := range rawList {
+				qList = append(qList, sshclient.ShQuote(u))
+			}
+			pqApi := "https://api.github.com/repos/behzadea12/Paqet-Tunnel-Manager/releases/latest"
+			fallbackCmd = fmt.Sprintf(` || (PQ_D=$(mktemp -d); trap 'rm -rf "$PQ_D"' EXIT; PQ_OK=0; for _fu in %s; do if mc_fetch_file "$_fu" "$PQ_D/paqet" 8 25 0 && mc_elf_arch_ok "$PQ_D/paqet"; then install -m 755 "$PQ_D/paqet" /usr/local/bin/paqet.mcnew && mv -f /usr/local/bin/paqet.mcnew /usr/local/bin/paqet && PQ_OK=1 && break; fi; done; if [ "$PQ_OK" != "1" ]; then _pqu=$(curl -fsSL --connect-timeout 8 --max-time 15 %s 2>/dev/null | grep -oE 'https://[^"]+paqet-linux-%s[^"]*\.tar\.gz' | head -n1 || true); if [ -n "$_pqu" ] && mc_fetch_file "$_pqu" "$PQ_D/pq.tgz" 8 45 0 && tar -xzf "$PQ_D/pq.tgz" -C "$PQ_D" 2>/dev/null; then _pb=$(find "$PQ_D" -maxdepth 3 -type f -name 'paqet*' ! -name '*.tar.gz' ! -name '*.tgz' ! -name 'SHA256SUMS*' | head -n1); if [ -n "$_pb" ] && mc_elf_arch_ok "$_pb"; then install -m 755 "$_pb" /usr/local/bin/paqet.mcnew && mv -f /usr/local/bin/paqet.mcnew /usr/local/bin/paqet && PQ_OK=1; fi; fi; fi; [ "$PQ_OK" = "1" ])`, strings.Join(qList, " "), sshclient.ShQuote(pqApi), srvArch)
 		}
 		if req.Source == "master" {
 			if eng == "mpulse" {
@@ -1651,8 +1680,8 @@ for svc in /etc/systemd/system/mcontrol-tun-*.service /etc/systemd/system/backha
   systemctl disable --now "$bn" >/dev/null 2>&1 || true
   rm -f "$svc" 2>/dev/null || true
 done
-rm -rf /etc/mcontrol/tunnels /tmp/mc-bench-* /run/mc_bench_sink.pid /run/backpack/mcontrol-tun-*.sock /run/mcontrol-ez-*.sock 2>/dev/null || true
-for ifc in $(ip -o link show 2>/dev/null | awk -F': ' '{sub(/@.*/,"",$2); if($2 ~ /^(mctun[0-9]+|mcvip[0-9]+|sit_mctun[0-9]+|mcb[a-z0-9]+|sit_mcb[a-z0-9]+|wg_mc[0-9]+|mpl3_[0-9a-f]+|mpmsh_[0-9a-f]+|mpip_[0-9a-f]+|bp[0-9]+|bpawg[0-9]+|bpk[0-9]+|ez[0-9]+)$/) print $2}'); do
+rm -rf /etc/mcontrol/tunnels /tmp/mc-bench-* /run/mc_bench_sink.pid /run/mc_bench_fw.list /run/backpack/mcontrol-tun-*.sock /run/mcontrol-ez-*.sock 2>/dev/null || true
+for ifc in $(ip -o link show 2>/dev/null | awk -F': ' '{sub(/@.*/,"",$2); name=$2; if(name ~ /^(gre0|gretap0|erspan0|ip6tnl0|ip6gre0|tunl0|sit0|lo)$/) next; if(name ~ /^(mctun[0-9]+|mcvip[0-9]+|sit_mctun[0-9]+|mcb[a-z0-9]+|sit_mcb[a-z0-9]+|wg_mc[0-9]+|mpl3_[0-9a-f]+|mpmsh_[0-9a-f]+|mpip_[0-9a-f]+|bp[0-9]+|bpawg[0-9]+|bpk[0-9]+|ez[0-9]+|gre[1-9][0-9]*|gre_[a-zA-Z0-9_-]+|ipip[1-9][0-9]*|ipip_[a-zA-Z0-9_-]+|sit_[a-zA-Z0-9_-]+|vxlan[0-9]*|vxlan_[a-zA-Z0-9_-]+)$/) print name}'); do
   ip link del "$ifc" >/dev/null 2>&1 || true
   ip tunnel del "$ifc" >/dev/null 2>&1 || true
   ip -6 tunnel del "$ifc" >/dev/null 2>&1 || true
@@ -1662,8 +1691,8 @@ ip xfrm state flush 2>/dev/null || true
 for tbl in nat raw mangle filter; do
   for ipt in iptables ip6tables; do
     command -v "$ipt" >/dev/null 2>&1 || continue
-    if "$ipt"-save -t "$tbl" 2>/dev/null | grep -qE 'mc_tun_|mc_bench_|mpulse_'; then
-      "$ipt"-save -c -t "$tbl" 2>/dev/null | grep -vE 'mc_tun_|mc_bench_|mpulse_' | "$ipt"-restore -c -w 5 -T "$tbl" 2>/dev/null || true
+    if "$ipt"-save -t "$tbl" 2>/dev/null | grep -qE 'mc_tun_|mc_bench_|mpulse_|mc_pt_|mc_spd_'; then
+      "$ipt"-save -c -t "$tbl" 2>/dev/null | grep -vE 'mc_tun_|mc_bench_|mpulse_|mc_pt_|mc_spd_' | "$ipt"-restore -c -w 5 -T "$tbl" 2>/dev/null || true
     fi
   done
 done
@@ -1672,7 +1701,7 @@ if command -v nft >/dev/null 2>&1; then
   nft -a list ruleset 2>/dev/null | awk '
     /^table / { fam=$2; tbl=$3 }
     /^[[:space:]]+chain / { ch=$2 }
-    /mc_bench_|mc_tun_|mpulse_/ && /# handle [0-9]+/ {
+    /mc_bench_|mc_tun_|mpulse_|mc_pt_|mc_spd_/ && /# handle [0-9]+/ {
       for(i=1;i<=NF;i++) if($i=="handle") { print fam, tbl, ch, $(i+1); break }
     }
   ' | while read -r fam tbl ch hdl; do
@@ -1681,7 +1710,7 @@ if command -v nft >/dev/null 2>&1; then
 fi
 ip route flush cache 2>/dev/null || true
 systemctl daemon-reload >/dev/null 2>&1 || true
-echo " All tunnels, virtual interfaces & rules removed cleanly."`
+echo " All tunnel interfaces & rules removed cleanly (agents, binaries, panels & sysctl preserved)."`
 
 	case "uninstall_all":
 		// Default to bundles + tunnels if nothing was specified

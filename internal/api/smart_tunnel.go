@@ -715,23 +715,16 @@ func (h *Handler) runSmartTunnelJob(iran, foreign *db.Server, customName, normPo
 			})
 		}
 		if hasMP {
-			// MPulse Proprietary Reverse Zero-Copy + BBR carriers FIRST (Reality, XHTTPS, TLS, UDP)
+			// MPulse Reverse Zero-Copy + BBR carriers FIRST, plus kernel GRE & VXLAN direct overlays
 			b := []BenchCandidate{
 				{Engine: "mpulse", Transport: "pulse-reality", IPMode: stack, Underlay: "ip", Label: "MReality Reverse (" + stackTag + ")"},
 				{Engine: "mpulse", Transport: "pulse-xhttps", IPMode: stack, Underlay: "ip", Label: "MXHTTPS Reverse (" + stackTag + ")"},
-				{Engine: "mpulse", Transport: "pulse-mtls", IPMode: stack, Underlay: "ip", Label: "MTLS Direct (" + stackTag + ")"},
 				{Engine: "mpulse", Transport: "pulse-realitymux", IPMode: stack, Underlay: "ip", Label: "MReality-MUX (" + stackTag + ")"},
 				{Engine: "mpulse", Transport: "pulse-xhttpsmux", IPMode: stack, Underlay: "ip", Label: "MXHTTPS-MUX (" + stackTag + ")"},
 				{Engine: "mpulse", Transport: "pulse-kcp", IPMode: stack, Underlay: "ip", Label: "MKCP Reverse (" + stackTag + ")"},
-				{Engine: "mpulse", Transport: "udpmux", IPMode: stack, Underlay: "ip", Label: "MUDPMux Gaming (" + stackTag + ")"},
 				{Engine: "mpulse", Transport: "udpsmux", IPMode: stack, Underlay: "ip", Label: "MUDPSMux FEC (" + stackTag + ")"},
-				{Engine: "mpulse", Transport: "hybrid", IPMode: stack, Underlay: "ip", Label: "MHybrid Gaming (" + stackTag + ")"},
-				{Engine: "mpulse", Transport: "pulse-ipip", IPMode: stack, Underlay: "ip", Label: "MIPIP Direct (" + stackTag + " 8-vIP)"},
 				{Engine: "mpulse", Transport: "pulse-l3", IPMode: stack, Underlay: "ip", Label: "MGRE Direct (" + stackTag + " 8-vIP)"},
 				{Engine: "mpulse", Transport: "pulse-mesh", IPMode: stack, Underlay: "ip", Label: "MXLAN Direct (" + stackTag + " 8-vIP)"},
-				{Engine: "mpulse", Transport: "pulse-grpc", IPMode: stack, Underlay: "ip", Label: "MGRPC Direct uTLS (" + stackTag + ")"},
-				{Engine: "mpulse", Transport: "pulse-ws", IPMode: stack, Underlay: "ip", Label: "MWS Direct uTLS (" + stackTag + ")"},
-				{Engine: "mpulse", Transport: "pulse-stealth", IPMode: stack, Underlay: "ip", Label: "MStealth X25519 (" + stackTag + ")"},
 			}
 			buckets = append(buckets, b)
 		}
@@ -952,8 +945,8 @@ fi
 		doTeardown := func() {
 			var cwg sync.WaitGroup
 			cwg.Add(2)
-			go func() { defer cwg.Done(); _ = h.runOnServer(iran, teardownCand, 12*time.Second) }()
-			go func() { defer cwg.Done(); _ = h.runOnServer(foreign, teardownCand, 12*time.Second) }()
+			go func() { defer cwg.Done(); _ = h.runOnServer(iran, teardownCand, 25*time.Second) }()
+			go func() { defer cwg.Done(); _ = h.runOnServer(foreign, teardownCand, 25*time.Second) }()
 			cwg.Wait()
 		}
 
@@ -2187,8 +2180,8 @@ fi
 	doTeardown := func() {
 		var cwg sync.WaitGroup
 		cwg.Add(2)
-		go func() { defer cwg.Done(); _ = h.runOnServer(iran, teardownCand, 12*time.Second) }()
-		go func() { defer cwg.Done(); _ = h.runOnServer(foreign, teardownCand, 12*time.Second) }()
+		go func() { defer cwg.Done(); _ = h.runOnServer(iran, teardownCand, 25*time.Second) }()
+		go func() { defer cwg.Done(); _ = h.runOnServer(foreign, teardownCand, 25*time.Second) }()
 		cwg.Wait()
 	}
 	keepWarmForSpeed := false
@@ -2614,8 +2607,8 @@ fi
 	defer func() {
 		var cwg sync.WaitGroup
 		cwg.Add(2)
-		go func() { defer cwg.Done(); _ = h.runOnServer(iran, teardownCand, 12*time.Second) }()
-		go func() { defer cwg.Done(); _ = h.runOnServer(foreign, teardownCand, 12*time.Second) }()
+		go func() { defer cwg.Done(); _ = h.runOnServer(iran, teardownCand, 25*time.Second) }()
+		go func() { defer cwg.Done(); _ = h.runOnServer(foreign, teardownCand, 25*time.Second) }()
 		cwg.Wait()
 	}()
 

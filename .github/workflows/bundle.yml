@@ -116,7 +116,7 @@ jobs:
               "backhaul": latest_tag(bh_repo, "latest"),
               "xray": latest_tag("XTLS/Xray-core", "latest"),
               "rathole": rh_ver,
-              "paqet": latest_tag("hanselime/paqet", "latest"),
+              "paqet": latest_tag("behzadea12/Paqet-Tunnel-Manager", "") or latest_tag("hanselime/paqet", "v3.12.9"),
               "mpulse": mp_ver,
               "backpack": latest_tag("AminMGMT/BackPack", "v2.2.0"),
               "eztunnel": latest_tag("B3hnamR/EZTunnel", "v0.18.0"),
@@ -513,36 +513,84 @@ jobs:
             fi
           ) || echo "Rathole ARM64 fetch skipped"
 
-          # 6. Paqet (amd64 + arm64 auto-synced from hanselime/paqet)
-          PQ_URL=$(curl -fsSL -H "Authorization: Bearer ${GH_TOKEN}" "https://api.github.com/repos/hanselime/paqet/releases/latest" | python3 -c 'import json,sys; d=json.load(sys.stdin); print(next((a["browser_download_url"] for a in d.get("assets",[]) if "linux" in a.get("name","").lower() and ("amd64" in a.get("name","").lower() or "x86_64" in a.get("name","").lower()) and not a.get("name","").lower().endswith((".sha256",".txt"))), ""))' || true)
-          if [ -n "$PQ_URL" ]; then
-            echo "Synced Paqet (${PAQET_VER}) from $PQ_URL"
+          # 6. Paqet (amd64 + arm64 auto-synced from behzadea12/Paqet-Tunnel-Manager optimized core; fallback to previous bundle-latest / hanselime/paqet)
+          (
             mkdir -p tmp_dl/pq
-            curl -fsSL "$PQ_URL" -o tmp_dl/pq/pkg
-            case "$PQ_URL" in
-              *.tar.gz|*.tgz) tar -xzf tmp_dl/pq/pkg -C tmp_dl/pq ;;
-              *.zip)          unzip -qo tmp_dl/pq/pkg -d tmp_dl/pq ;;
-              *)              mv tmp_dl/pq/pkg tmp_dl/pq/paqet ;;
-            esac
-            PQ_BIN=$(find tmp_dl/pq -maxdepth 3 -type f -name 'paqet*' ! -name '*.tar.gz' ! -name '*.zip' | head -n1)
-            if [ -n "$PQ_BIN" ]; then
-              install -m 755 "$PQ_BIN" bundle/bin/paqet
-            fi
-          fi
+            GH_PREV="https://github.com/htzserv/MControl/releases/download/bundle-latest"
+            curl -fsSL -H "Authorization: Bearer ${GH_TOKEN}" "https://api.github.com/repos/behzadea12/Paqet-Tunnel-Manager/releases/latest" -o tmp_dl/pq/rel_opt.json 2>/dev/null || echo "{}" > tmp_dl/pq/rel_opt.json
+            curl -fsSL -H "Authorization: Bearer ${GH_TOKEN}" "https://api.github.com/repos/hanselime/paqet/releases/latest" -o tmp_dl/pq/rel_up.json 2>/dev/null || echo "{}" > tmp_dl/pq/rel_up.json
 
-          # 6b. Paqet ARM64
-          PQ_ARM_URL=$(curl -fsSL -H "Authorization: Bearer ${GH_TOKEN}" "https://api.github.com/repos/hanselime/paqet/releases/latest" | python3 -c 'import json,sys; d=json.load(sys.stdin); print(next((a["browser_download_url"] for a in d.get("assets",[]) if "linux" in a.get("name","").lower() and ("arm64" in a.get("name","").lower() or "aarch64" in a.get("name","").lower()) and not a.get("name","").lower().endswith((".sha256",".txt"))), ""))' || true)
-          if [ -n "$PQ_ARM_URL" ]; then
-            mkdir -p tmp_dl/pq_arm
-            curl -fsSL "$PQ_ARM_URL" -o tmp_dl/pq_arm/pkg
-            case "$PQ_ARM_URL" in
-              *.tar.gz|*.tgz) tar -xzf tmp_dl/pq_arm/pkg -C tmp_dl/pq_arm ;;
-              *.zip)          unzip -qo tmp_dl/pq_arm/pkg -d tmp_dl/pq_arm ;;
-              *)              mv tmp_dl/pq_arm/pkg tmp_dl/pq_arm/paqet ;;
-            esac
-            PQ_ABIN=$(find tmp_dl/pq_arm -maxdepth 3 -type f -name 'paqet*' ! -name '*.tar.gz' ! -name '*.zip' | head -n1)
-            [ -n "$PQ_ABIN" ] && install -m 755 "$PQ_ABIN" bundle_arm64/bin/paqet || true
-          fi
+            pick_pq_asset() {
+              local json_f="$1" arch="$2"
+              python3 - "$json_f" "$arch" <<'PY'
+          import json, sys
+          d = json.load(open(sys.argv[1]))
+          arch = sys.argv[2]
+          keys = ("amd64", "x86_64") if arch == "amd64" else ("arm64", "aarch64")
+          url = name = sums = ""
+          for a in d.get("assets", []):
+              nm = a.get("name", "")
+              lo = nm.lower()
+              if lo == "sha256sums" or lo == "sha256sums.txt":
+                  sums = a.get("browser_download_url", "")
+              elif "linux" in lo and any(k in lo for k in keys) and not lo.endswith((".sha256", ".txt", ".sig")):
+                  if not url:
+                      url, name = a.get("browser_download_url", ""), nm
+          print(f"{url}|{name}|{sums}")
+          PY
+            }
+
+            fetch_pq() {
+              local arch="$1" out="$2"
+              local spec url name sums
+              for jf in tmp_dl/pq/rel_opt.json tmp_dl/pq/rel_up.json; do
+                spec=$(pick_pq_asset "$jf" "$arch" || true)
+                IFS='|' read -r url name sums <<< "$spec"
+                [ -n "$url" ] || continue
+                rm -rf "tmp_dl/pq/${arch}" "$out"
+                mkdir -p "tmp_dl/pq/${arch}"
+                if curl -fsSL --connect-timeout 10 --max-time 60 --retry 2 "$url" -o "tmp_dl/pq/${arch}/pkg" 2>/dev/null; then
+                  if [ -n "$sums" ] && [ -n "$name" ]; then
+                    if curl -fsSL --connect-timeout 8 --max-time 20 "$sums" -o "tmp_dl/pq/${arch}/SHA256SUMS" 2>/dev/null; then
+                      local exp got
+                      exp=$(awk -v f="$name" '$2 == f || $2 == "*"f {print tolower($1); exit}' "tmp_dl/pq/${arch}/SHA256SUMS")
+                      got=$(sha256sum "tmp_dl/pq/${arch}/pkg" | awk '{print tolower($1)}')
+                      if [ -n "$exp" ] && [ "$exp" != "$got" ]; then
+                        echo "::warning::Paqet ${arch} SHA256 mismatch for ${name} (expected ${exp}, got ${got})"
+                        continue
+                      fi
+                    fi
+                  fi
+                  case "$url" in
+                    *.tar.gz|*.tgz) tar -xzf "tmp_dl/pq/${arch}/pkg" -C "tmp_dl/pq/${arch}" 2>/dev/null || continue ;;
+                    *.zip)          unzip -qo "tmp_dl/pq/${arch}/pkg" -d "tmp_dl/pq/${arch}" 2>/dev/null || continue ;;
+                    *)              mv "tmp_dl/pq/${arch}/pkg" "tmp_dl/pq/${arch}/paqet" ;;
+                  esac
+                  local pbin
+                  pbin=$(find "tmp_dl/pq/${arch}" -maxdepth 3 -type f -name 'paqet*' ! -name '*.tar.gz' ! -name '*.tgz' ! -name '*.zip' ! -name 'SHA256SUMS*' | head -n1)
+                  if [ -n "$pbin" ] && [ -s "$pbin" ] && file "$pbin" | grep -qi ELF; then
+                    install -m 755 "$pbin" "$out"
+                    echo "Synced Paqet ${arch} (${PAQET_VER}) from $url"
+                    return 0
+                  fi
+                fi
+              done
+              if curl -fsSL --connect-timeout 10 --max-time 45 "${GH_PREV}/paqet-linux-${arch}" -o "$out" 2>/dev/null && [ -s "$out" ] && file "$out" | grep -qi ELF; then
+                echo "Preserved paqet-linux-${arch} from previous bundle-latest"
+                return 0
+              fi
+              return 1
+            }
+
+            if fetch_pq "amd64" tmp_dl/pq/paqet-linux-amd64; then
+              install -m 755 tmp_dl/pq/paqet-linux-amd64 bundle/bin/paqet
+              install -m 755 tmp_dl/pq/paqet-linux-amd64 dist/paqet-linux-amd64
+            fi
+            if fetch_pq "arm64" tmp_dl/pq/paqet-linux-arm64; then
+              install -m 755 tmp_dl/pq/paqet-linux-arm64 bundle_arm64/bin/paqet
+              install -m 755 tmp_dl/pq/paqet-linux-arm64 dist/paqet-linux-arm64
+            fi
+          ) || echo "::warning::Paqet fetch skipped; continuing"
 
           # 7g. MPulse (MControl exclusive native engine: GitHub bundle-latest direct-synced by MPulse workflow <-> ParsPack fast-fail fallback)
           (
@@ -791,7 +839,7 @@ jobs:
           # 8. Package BOTH amd64 & arm64 bundles + generate bundle-manifest.json
           tar -czf dist/mcontrol-bundle-linux-amd64.tar.gz -C bundle bin
           tar -czf dist/mcontrol-bundle-linux-arm64.tar.gz -C bundle_arm64 bin
-          (cd dist && for f in mcontrol-bundle-linux-amd64.tar.gz mcontrol-bundle-linux-arm64.tar.gz bh-linux-amd64 bh-linux-arm64 xray-linux-amd64 xray-linux-arm64 curl-linux-amd64 curl-linux-arm64 unzip-linux-amd64 unzip-linux-arm64 rathole-linux-amd64 rathole-linux-arm64 mpulse-linux-amd64 mpulse-linux-arm64 backpack-linux-amd64 backpack-linux-arm64 eztunnel-linux-amd64 eztunnel-linux-arm64 wattun-linux-amd64 wattun-linux-arm64 mcontrol-apt-prereqs.sh; do
+          (cd dist && for f in mcontrol-bundle-linux-amd64.tar.gz mcontrol-bundle-linux-arm64.tar.gz bh-linux-amd64 bh-linux-arm64 xray-linux-amd64 xray-linux-arm64 curl-linux-amd64 curl-linux-arm64 unzip-linux-amd64 unzip-linux-arm64 rathole-linux-amd64 rathole-linux-arm64 paqet-linux-amd64 paqet-linux-arm64 mpulse-linux-amd64 mpulse-linux-arm64 backpack-linux-amd64 backpack-linux-arm64 eztunnel-linux-amd64 eztunnel-linux-arm64 wattun-linux-amd64 wattun-linux-arm64 mcontrol-apt-prereqs.sh; do
             [ -f "$f" ] && sha256sum "$f" > "${f}.sha256"
           done)
 
@@ -845,7 +893,7 @@ jobs:
           else
             gh release create "bundle-latest" --title "$TITLE" --notes "$NOTES" --latest=false
           fi
-          for f in dist/mcontrol-bundle-linux-amd64.tar.gz dist/mcontrol-bundle-linux-amd64.tar.gz.sha256 dist/mcontrol-bundle-linux-arm64.tar.gz dist/mcontrol-bundle-linux-arm64.tar.gz.sha256 dist/bh-linux-amd64 dist/bh-linux-amd64.sha256 dist/bh-linux-arm64 dist/bh-linux-arm64.sha256 dist/xray-linux-amd64 dist/xray-linux-amd64.sha256 dist/xray-linux-arm64 dist/xray-linux-arm64.sha256 dist/curl-linux-amd64 dist/curl-linux-amd64.sha256 dist/curl-linux-arm64 dist/curl-linux-arm64.sha256 dist/unzip-linux-amd64 dist/unzip-linux-amd64.sha256 dist/unzip-linux-arm64 dist/unzip-linux-arm64.sha256 dist/rathole-linux-amd64 dist/rathole-linux-amd64.sha256 dist/rathole-linux-arm64 dist/rathole-linux-arm64.sha256 dist/mpulse-linux-amd64 dist/mpulse-linux-amd64.sha256 dist/mpulse-linux-arm64 dist/mpulse-linux-arm64.sha256 dist/mpulse-version.txt dist/backpack-linux-amd64 dist/backpack-linux-amd64.sha256 dist/backpack-linux-arm64 dist/backpack-linux-arm64.sha256 dist/eztunnel-linux-amd64 dist/eztunnel-linux-amd64.sha256 dist/eztunnel-linux-arm64 dist/eztunnel-linux-arm64.sha256 dist/wattun-linux-amd64 dist/wattun-linux-amd64.sha256 dist/wattun-linux-arm64 dist/wattun-linux-arm64.sha256 dist/mcontrol-apt-prereqs.sh dist/mcontrol-apt-prereqs.sh.sha256 dist/bundle-manifest.json; do
+          for f in dist/mcontrol-bundle-linux-amd64.tar.gz dist/mcontrol-bundle-linux-amd64.tar.gz.sha256 dist/mcontrol-bundle-linux-arm64.tar.gz dist/mcontrol-bundle-linux-arm64.tar.gz.sha256 dist/bh-linux-amd64 dist/bh-linux-amd64.sha256 dist/bh-linux-arm64 dist/bh-linux-arm64.sha256 dist/xray-linux-amd64 dist/xray-linux-amd64.sha256 dist/xray-linux-arm64 dist/xray-linux-arm64.sha256 dist/curl-linux-amd64 dist/curl-linux-amd64.sha256 dist/curl-linux-arm64 dist/curl-linux-arm64.sha256 dist/unzip-linux-amd64 dist/unzip-linux-amd64.sha256 dist/unzip-linux-arm64 dist/unzip-linux-arm64.sha256 dist/rathole-linux-amd64 dist/rathole-linux-amd64.sha256 dist/rathole-linux-arm64 dist/rathole-linux-arm64.sha256 dist/paqet-linux-amd64 dist/paqet-linux-amd64.sha256 dist/paqet-linux-arm64 dist/paqet-linux-arm64.sha256 dist/mpulse-linux-amd64 dist/mpulse-linux-amd64.sha256 dist/mpulse-linux-arm64 dist/mpulse-linux-arm64.sha256 dist/mpulse-version.txt dist/backpack-linux-amd64 dist/backpack-linux-amd64.sha256 dist/backpack-linux-arm64 dist/backpack-linux-arm64.sha256 dist/eztunnel-linux-amd64 dist/eztunnel-linux-amd64.sha256 dist/eztunnel-linux-arm64 dist/eztunnel-linux-arm64.sha256 dist/wattun-linux-amd64 dist/wattun-linux-amd64.sha256 dist/wattun-linux-arm64 dist/wattun-linux-arm64.sha256 dist/mcontrol-apt-prereqs.sh dist/mcontrol-apt-prereqs.sh.sha256 dist/bundle-manifest.json; do
             [ -f "$f" ] || continue
             ok=0
             for attempt in 1 2 3; do
@@ -891,7 +939,7 @@ jobs:
             return 1
           }
           echo "Auto-syncing prereqs bundle, Xray Core & manifest to ${EP}/${PP_BUCKET}/MControl/ ..."
-          for f in mcontrol-bundle-linux-amd64.tar.gz mcontrol-bundle-linux-amd64.tar.gz.sha256 mcontrol-bundle-linux-arm64.tar.gz mcontrol-bundle-linux-arm64.tar.gz.sha256 bh-linux-amd64 bh-linux-amd64.sha256 bh-linux-arm64 bh-linux-arm64.sha256 xray-linux-amd64 xray-linux-amd64.sha256 xray-linux-arm64 xray-linux-arm64.sha256 curl-linux-amd64 curl-linux-amd64.sha256 curl-linux-arm64 curl-linux-arm64.sha256 unzip-linux-amd64 unzip-linux-amd64.sha256 unzip-linux-arm64 unzip-linux-arm64.sha256 rathole-linux-amd64 rathole-linux-amd64.sha256 rathole-linux-arm64 rathole-linux-arm64.sha256 mpulse-linux-amd64 mpulse-linux-amd64.sha256 mpulse-linux-arm64 mpulse-linux-arm64.sha256 mpulse-version.txt backpack-linux-amd64 backpack-linux-amd64.sha256 backpack-linux-arm64 backpack-linux-arm64.sha256 eztunnel-linux-amd64 eztunnel-linux-amd64.sha256 eztunnel-linux-arm64 eztunnel-linux-arm64.sha256 wattun-linux-amd64 wattun-linux-amd64.sha256 wattun-linux-arm64 wattun-linux-arm64.sha256 mcontrol-apt-prereqs.sh mcontrol-apt-prereqs.sh.sha256 bundle-manifest.json; do
+          for f in mcontrol-bundle-linux-amd64.tar.gz mcontrol-bundle-linux-amd64.tar.gz.sha256 mcontrol-bundle-linux-arm64.tar.gz mcontrol-bundle-linux-arm64.tar.gz.sha256 bh-linux-amd64 bh-linux-amd64.sha256 bh-linux-arm64 bh-linux-arm64.sha256 xray-linux-amd64 xray-linux-amd64.sha256 xray-linux-arm64 xray-linux-arm64.sha256 curl-linux-amd64 curl-linux-amd64.sha256 curl-linux-arm64 curl-linux-arm64.sha256 unzip-linux-amd64 unzip-linux-amd64.sha256 unzip-linux-arm64 unzip-linux-arm64.sha256 rathole-linux-amd64 rathole-linux-amd64.sha256 rathole-linux-arm64 rathole-linux-arm64.sha256 paqet-linux-amd64 paqet-linux-amd64.sha256 paqet-linux-arm64 paqet-linux-arm64.sha256 mpulse-linux-amd64 mpulse-linux-amd64.sha256 mpulse-linux-arm64 mpulse-linux-arm64.sha256 mpulse-version.txt backpack-linux-amd64 backpack-linux-amd64.sha256 backpack-linux-arm64 backpack-linux-arm64.sha256 eztunnel-linux-amd64 eztunnel-linux-amd64.sha256 eztunnel-linux-arm64 eztunnel-linux-arm64.sha256 wattun-linux-amd64 wattun-linux-amd64.sha256 wattun-linux-arm64 wattun-linux-arm64.sha256 mcontrol-apt-prereqs.sh mcontrol-apt-prereqs.sh.sha256 bundle-manifest.json; do
             [ -f "dist/${f}" ] || continue
             cp_retry "dist/${f}" "s3://${PP_BUCKET}/MControl/${f}"
           done

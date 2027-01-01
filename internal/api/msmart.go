@@ -1229,26 +1229,14 @@ func (h *Handler) handleBenchmarkStart(w http.ResponseWriter, r *http.Request) {
 			{Engine: "eztunnel", Transport: "reality-dir", IPMode: "v4", Underlay: "ip", Label: "EZTunnel REALITY (Direct)"},
 			{Engine: "eztunnel", Transport: "xhttps", IPMode: "v4", Underlay: "ip", Label: "EZTunnel XHTTPS (Reverse)"},
 			{Engine: "eztunnel", Transport: "grpc-dir", IPMode: "v4", Underlay: "ip", Label: "EZTunnel gRPC (Direct)"},
-			{Engine: "mpulse", Transport: "pulse-mtls", IPMode: "v4", Underlay: "ip", Label: "MTLS Direct (Zero-Copy BBR)"},
-			{Engine: "mpulse", Transport: "pulse-reality", IPMode: "v4", Underlay: "ip", Label: "MReality Reverse (Zero-Copy BBR)"},
-			{Engine: "mpulse", Transport: "pulse-realitymux", IPMode: "v4", Underlay: "ip", Label: "MPulse REALITYMUX (BBR)"},
-			{Engine: "mpulse", Transport: "pulse-xhttps", IPMode: "v4", Underlay: "ip", Label: "MPulse XHTTPS (Zero-Copy BBR)"},
-			{Engine: "mpulse", Transport: "pulse-xhttpsmux", IPMode: "v4", Underlay: "ip", Label: "MPulse XHTTPSMUX (BBR)"},
-			{Engine: "mpulse", Transport: "pulse-xhttp", IPMode: "v4", Underlay: "ip", Label: "MPulse XHTTP (Zero-Copy BBR)"},
-			{Engine: "mpulse", Transport: "pulse-xhttpmux", IPMode: "v4", Underlay: "ip", Label: "MPulse XHTTPMUX (BBR)"},
-			{Engine: "mpulse", Transport: "pulse-tls", IPMode: "v4", Underlay: "ip", Label: "MPulse TLS (Zero-Copy BBR)"},
-			{Engine: "mpulse", Transport: "pulse-tlsmux", IPMode: "v4", Underlay: "ip", Label: "MPulse TLSMUX (BBR)"},
-			{Engine: "mpulse", Transport: "pulse-kcp", IPMode: "v4", Underlay: "ip", Label: "MKCP (FEC + BBR)"},
-			{Engine: "mpulse", Transport: "pulse-kcpmux", IPMode: "v4", Underlay: "ip", Label: "MKCP-MUX (6-Lane FEC)"},
-			{Engine: "mpulse", Transport: "udpmux", IPMode: "v4", Underlay: "ip", Label: "MUDPMux (KCP + smux)"},
-			{Engine: "mpulse", Transport: "udpsmux", IPMode: "v4", Underlay: "ip", Label: "MUDPSMux (KCP + FEC)"},
-			{Engine: "mpulse", Transport: "hybrid", IPMode: "v4", Underlay: "ip", Label: "MHybrid (Gaming)"},
-			{Engine: "mpulse", Transport: "pulse-ipip", IPMode: "v4", Underlay: "ip", Label: "MIPIP (Direct 8-vIP Kernel)"},
+			{Engine: "mpulse", Transport: "pulse-reality", IPMode: "v4", Underlay: "ip", Label: "MReality Reverse (TLS 1.3 Mimic · BBR)"},
+			{Engine: "mpulse", Transport: "pulse-realitymux", IPMode: "v4", Underlay: "ip", Label: "MReality-MUX (Multi-Lane QoS · BBR)"},
+			{Engine: "mpulse", Transport: "pulse-xhttps", IPMode: "v4", Underlay: "ip", Label: "MXHTTPS (TLS + HTTP Stream · BBR)"},
+			{Engine: "mpulse", Transport: "pulse-xhttpsmux", IPMode: "v4", Underlay: "ip", Label: "MXHTTPS-MUX (Multi-Lane QoS · BBR)"},
+			{Engine: "mpulse", Transport: "pulse-kcp", IPMode: "v4", Underlay: "ip", Label: "MKCP (UDP Shadow + FEC · BBR)"},
+			{Engine: "mpulse", Transport: "udpsmux", IPMode: "v4", Underlay: "ip", Label: "MUDPSMux (KCP + FEC + Pad)"},
 			{Engine: "mpulse", Transport: "pulse-l3", IPMode: "v4", Underlay: "ip", Label: "MGRE (Direct 8-vIP)"},
 			{Engine: "mpulse", Transport: "pulse-mesh", IPMode: "v4", Underlay: "ip", Label: "MXLAN (Direct 8-vIP)"},
-			{Engine: "mpulse", Transport: "pulse-grpc", IPMode: "v4", Underlay: "ip", Label: "MGRPC (HTTP/2 uTLS)"},
-			{Engine: "mpulse", Transport: "pulse-ws", IPMode: "v4", Underlay: "ip", Label: "MWS (WebSocket uTLS)"},
-			{Engine: "mpulse", Transport: "pulse-stealth", IPMode: "v4", Underlay: "ip", Label: "MStealth (X25519 AEAD)"},
 			{Engine: "backhaul", Transport: "tcp", IPMode: "v4", Underlay: "ip", Label: "Backhaul TCP"},
 			{Engine: "backhaul", Transport: "tcpmux", IPMode: "v4", Underlay: "ip", Label: "Backhaul TCPMUX"},
 			{Engine: "backhaul", Transport: "ws", IPMode: "v4", Underlay: "ip", Label: "Backhaul WS"},
@@ -1635,8 +1623,8 @@ fi
 		doTeardown := func() {
 			var cwg sync.WaitGroup
 			cwg.Add(2)
-			go func() { defer cwg.Done(); _ = h.runOnServer(iran, teardownCand, 20*time.Second) }()
-			go func() { defer cwg.Done(); _ = h.runOnServer(foreign, teardownCand, 20*time.Second) }()
+			go func() { defer cwg.Done(); _ = h.runOnServer(iran, teardownCand, 25*time.Second) }()
+			go func() { defer cwg.Done(); _ = h.runOnServer(foreign, teardownCand, 25*time.Second) }()
 			cwg.Wait()
 		}
 

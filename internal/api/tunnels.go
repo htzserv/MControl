@@ -104,7 +104,7 @@ func tunnelNeedsIranFirst(t *db.Tunnel) bool {
 	}
 	eng := strings.ToLower(strings.TrimSpace(t.Engine))
 	return eng == "rathole" || eng == "backhaul" ||
-		(eng == "mpulse" && !mpulseIsDirect(t)) ||
+		(eng == "mpulse" && !mpulseIsKernelTransport(t.Transport) && !mpulseIsDirect(t)) ||
 		(eng == "wattun" && wattunIsReverse(t)) ||
 		(eng == "backpack" && !backpackIsDirect(t)) ||
 		(eng == "eztunnel" && !eztunnelIsDirect(t))
@@ -2537,8 +2537,8 @@ ip -6 tunnel del %s 2>/dev/null || true
 		go func() {
 			var cwg sync.WaitGroup
 			cwg.Add(2)
-			go func() { defer cwg.Done(); _ = h.runOnServer(iranSrv, cleanupSide, 10*time.Second) }()
-			go func() { defer cwg.Done(); _ = h.runOnServer(forSrv, cleanupSide, 10*time.Second) }()
+			go func() { defer cwg.Done(); _ = h.runOnServer(iranSrv, cleanupSide, 25*time.Second) }()
+			go func() { defer cwg.Done(); _ = h.runOnServer(forSrv, cleanupSide, 25*time.Second) }()
 			cwg.Wait()
 		}()
 	}
@@ -5164,7 +5164,11 @@ echo "active"
 
 		var fwdYaml strings.Builder
 		for _, p := range ports {
-			fwdYaml.WriteString(fmt.Sprintf(" - listen: \"0.0.0.0:%d\"\n    target: \"127.0.0.1:%d\"\n    protocol: \"tcp\"\n", p, p))
+			if p == t.TunnelPort {
+				continue
+			}
+			fwdYaml.WriteString(fmt.Sprintf("  - listen: \"0.0.0.0:%d\"\n    target: \"127.0.0.1:%d\"\n    protocol: \"tcp\"\n", p, p))
+			fwdYaml.WriteString(fmt.Sprintf("  - listen: \"0.0.0.0:%d\"\n    target: \"127.0.0.1:%d\"\n    protocol: \"udp\"\n", p, p))
 		}
 
 		paqetServerHost := foreign.Host
@@ -5173,10 +5177,10 @@ echo "active"
 		}
 		cleanPaqetIpt := fmt.Sprintf(`for tbl in raw mangle; do
   if iptables-save -t "$tbl" 2>/dev/null | grep -qE "%s([^0-9]|$)"; then
-    iptables-save -c -t "$tbl" 2>/dev/null | grep -vE "%s([^0-9]|$)" | iptables-restore -c -w 5 -T "$tbl" 2>/dev/null || true
+    iptables-save -c -t "$tbl" 2>/dev/null | grep -vE "%s([^0-9]|$)" | iptables-restore -c -w 5 -T "$tbl" 2>/dev/null || iptables-save -c -t "$tbl" 2>/dev/null | grep -vE "%s([^0-9]|$)" | iptables-restore -c -w 5 2>/dev/null || true
   fi
 done
-`, tag, tag)
+`, tag, tag, tag)
 
 		paqTokClean := strings.NewReplacer("\r", "", "\n", "", "\"", "", "\\", "").Replace(t.Token)
 		forCmd := fmt.Sprintf(`set -e
@@ -5207,12 +5211,12 @@ network:
   tcp:
     local_flag: ["PA"]
   pcap:
-    sockbuf: 16777216
+    sockbuf: 8388608
 transport:
   protocol: "kcp"
   conn: 4
-  tcpbuf: 16384
-  udpbuf: 8192
+  tcpbuf: 32768
+  udpbuf: 16384
   kcp:
     key: "${PAQ_TOK}"
     mode: "manual"
@@ -5220,16 +5224,19 @@ transport:
     interval: 20
     resend: 2
     nocongestion: 1
-    wdelay: true
-    acknodelay: false
-    rcvwnd: 2048
-    sndwnd: 2048
+    wdelay: false
+    acknodelay: true
+    rcvwnd: 4096
+    sndwnd: 4096
     streambuf: 4194304
     smuxbuf: 33554432
     block: "aes-128-gcm"
     mtu: 1350
 EOF
 chmod 600 %s
+if "$BIN" help 2>&1 | grep -qw check || "$BIN" --help 2>&1 | grep -qw check; then
+  "$BIN" check -c %s
+fi
 cat <<'MC_PAQ_PREP' > %s/%s-prep.sh
 #!/usr/bin/env bash
 %siptables -w 5 -t raw -A PREROUTING -p tcp --dport %d -j NOTRACK -m comment --comment %s 2>/dev/null || true
@@ -5268,7 +5275,7 @@ if ! systemctl is-active --quiet %s.service; then
   exit 1
 fi
 echo "active"
-`, tunnelKernelSysctlTuning, cfgDir, sshclient.ShQuote(paqTokClean), yamlPath, t.TunnelPort, t.TunnelPort, yamlPath,
+`, tunnelKernelSysctlTuning, cfgDir, sshclient.ShQuote(paqTokClean), yamlPath, t.TunnelPort, t.TunnelPort, yamlPath, yamlPath,
 			cfgDir, unit, cleanPaqetIpt,
 			t.TunnelPort, tag, t.TunnelPort, tag, t.TunnelPort, tag,
 			cfgDir, unit,
@@ -5306,14 +5313,14 @@ forward:
     local_flag: ["PA"]
     remote_flag: ["PA"]
   pcap:
-    sockbuf: 16777216
+    sockbuf: 4194304
 server:
   addr: "${PAQ_SRV}:%d"
 transport:
   protocol: "kcp"
   conn: 4
-  tcpbuf: 16384
-  udpbuf: 8192
+  tcpbuf: 32768
+  udpbuf: 16384
   kcp:
     key: "${PAQ_TOK}"
     mode: "manual"
@@ -5321,8 +5328,8 @@ transport:
     interval: 20
     resend: 2
     nocongestion: 1
-    wdelay: true
-    acknodelay: false
+    wdelay: false
+    acknodelay: true
     rcvwnd: 2048
     sndwnd: 2048
     streambuf: 4194304
@@ -5331,6 +5338,9 @@ transport:
     mtu: 1350
 EOF
 chmod 600 %s
+if "$BIN" help 2>&1 | grep -qw check || "$BIN" --help 2>&1 | grep -qw check; then
+  "$BIN" check -c %s
+fi
 cat <<MC_PAQ_PREP > %s/%s-prep.sh
 #!/usr/bin/env bash
 PAQ_SRV="${PAQ_SRV}"
@@ -5374,7 +5384,7 @@ if ! systemctl is-active --quiet %s.service; then
   exit 1
 fi
 echo "active"
-`, tunnelKernelSysctlTuning, cfgDir, sshclient.ShQuote(paqTokClean), sshclient.ShQuote(paqetServerHost), yamlPath, fwdYaml.String(), t.TunnelPort, yamlPath,
+`, tunnelKernelSysctlTuning, cfgDir, sshclient.ShQuote(paqTokClean), sshclient.ShQuote(paqetServerHost), yamlPath, fwdYaml.String(), t.TunnelPort, yamlPath, yamlPath,
 			cfgDir, unit, cfgDir, unit, cleanPaqetIpt,
 			t.TunnelPort, tag, t.TunnelPort, tag, t.TunnelPort, tag, t.TunnelPort, tag, t.TunnelPort, tag,
 			cfgDir, unit,
@@ -5697,12 +5707,10 @@ ip route replace default via %s dev %s table %d
 		}
 		iptRules.WriteString(fmt.Sprintf("iptables -w 5 -C FORWARD -i %s -m comment --comment %s -j ACCEPT 2>/dev/null || iptables -w 5 -A FORWARD -i %s -m comment --comment %s -j ACCEPT\n", ifName, tag, ifName, tag))
 		iptRules.WriteString(fmt.Sprintf("iptables -w 5 -C FORWARD -o %s -m comment --comment %s -j ACCEPT 2>/dev/null || iptables -w 5 -A FORWARD -o %s -m comment --comment %s -j ACCEPT\n", ifName, tag, ifName, tag))
-		mssSet := mtuVal - 40
-		if mssSet < 536 {
-			mssSet = 536
-		}
-		iptRules.WriteString(fmt.Sprintf("iptables -w 5 -t mangle -A FORWARD -o %s -p tcp --tcp-flags SYN,RST SYN -m comment --comment %s -j TCPMSS --set-mss %d 2>/dev/null || true\n", ifName, tag, mssSet))
-		forPost += fmt.Sprintf("iptables -w 5 -t mangle -A FORWARD -o %s -p tcp --tcp-flags SYN,RST SYN -m comment --comment %s -j TCPMSS --set-mss %d 2>/dev/null || true\n", ifName, tag, mssSet)
+		iptRules.WriteString(fmt.Sprintf("iptables -w 5 -t mangle -A FORWARD -o %s -p tcp --tcp-flags SYN,RST SYN -m comment --comment %s -j TCPMSS --clamp-mss-to-pmtu 2>/dev/null || true\n", ifName, tag))
+		iptRules.WriteString(fmt.Sprintf("iptables -w 5 -t mangle -A FORWARD -i %s -p tcp --tcp-flags SYN,RST SYN -m comment --comment %s -j TCPMSS --clamp-mss-to-pmtu 2>/dev/null || true\n", ifName, tag))
+		forPost += fmt.Sprintf("iptables -w 5 -t mangle -A FORWARD -o %s -p tcp --tcp-flags SYN,RST SYN -m comment --comment %s -j TCPMSS --clamp-mss-to-pmtu 2>/dev/null || true\n", ifName, tag)
+		forPost += fmt.Sprintf("iptables -w 5 -t mangle -A FORWARD -i %s -p tcp --tcp-flags SYN,RST SYN -m comment --comment %s -j TCPMSS --clamp-mss-to-pmtu 2>/dev/null || true\n", ifName, tag)
 
 		if len(targets) > 1 && (t.LBMode == "lowest_ping" || t.LBMode == "lightest" || t.LBMode == "least_traffic") {
 			var selector string
@@ -5737,6 +5745,41 @@ done
 
 		makeKernel := func(preCmd, linkCmd, cidr, vipCmd, extraRules, postCmd string) string {
 			kMarkID := int(100 + (t.ID % 200))
+			kOverhead := 28
+			switch t.Engine {
+			case "vxlan":
+				if isV6Outer {
+					kOverhead = 70
+				} else {
+					kOverhead = 50
+				}
+			case "ipip":
+				if isV6Outer {
+					kOverhead = 40
+				} else {
+					kOverhead = 20
+				}
+			default:
+				if isV6Outer || ipMode == "6to4" {
+					kOverhead = 48
+				}
+			}
+			if ex.KernelIPsec != "" {
+				kOverhead += 64
+			}
+			mtuAutoBlock := fmt.Sprintf("EFF_MTU=%d\n", mtuVal)
+			if ex.MTU < 900 || ex.MTU > 1500 {
+				mtuAutoBlock = fmt.Sprintf(`EFF_MTU=%d
+if [ -n "$ETH_DEV" ] && [ -r "/sys/class/net/${ETH_DEV}/mtu" ]; then
+  _NIC_MTU=$(cat "/sys/class/net/${ETH_DEV}/mtu" 2>/dev/null || echo 1500)
+  if [[ "$_NIC_MTU" =~ ^[0-9]+$ ]] && [ "$_NIC_MTU" -gt 1000 ]; then
+    _CALC_MTU=$(( _NIC_MTU - %d ))
+    [ "$_CALC_MTU" -lt 900 ] && _CALC_MTU=900
+    [ "$_CALC_MTU" -lt "$EFF_MTU" ] && EFF_MTU="$_CALC_MTU"
+  fi
+fi
+`, mtuVal, kOverhead)
+			}
 			return fmt.Sprintf(`set -e
 mkdir -p %s
 cat <<'EOF' > %s/%s.sh
@@ -5763,7 +5806,7 @@ ip link del %s 2>/dev/null || true
 ip tunnel del %s 2>/dev/null || true
 %s%s
 ip addr replace %s dev %s
-ip link set %s mtu %d up
+%sip link set %s mtu "$EFF_MTU" up
 sysctl -w net.ipv4.conf.%s.rp_filter=0 >/dev/null 2>&1 || true
 %s(
   flock -w 10 200 2>/dev/null || true
@@ -5798,7 +5841,7 @@ systemctl daemon-reload
 systemctl enable %s.service
 if ! systemctl restart %s.service 2>/dev/null; then journalctl -u %s.service -n 12 --no-pager -o cat >&2; exit 1; fi
 ip -br addr show %s
-`, cfgDir, cfgDir, unit, tunnelKernelSysctlTuning, ifName, ifName, sitName, sitName, preCmd, linkCmd, cidr, ifName, ifName, mtuVal, ifName, vipCmd, tag, tag, tag, extraRules, postCmd, cfgDir, unit, unit, t.ID, sanitizeSystemdDesc(t.Name), cfgDir, unit, ifName, sitName, t.ID, kMarkID, kMarkID, kMarkID, tag, tag, tag, unit, unit, unit, ifName)
+`, cfgDir, cfgDir, unit, tunnelKernelSysctlTuning, ifName, ifName, sitName, sitName, preCmd, linkCmd, cidr, ifName, mtuAutoBlock, ifName, ifName, vipCmd, tag, tag, tag, extraRules, postCmd, cfgDir, unit, unit, t.ID, sanitizeSystemdDesc(t.Name), cfgDir, unit, ifName, sitName, t.ID, kMarkID, kMarkID, kMarkID, tag, tag, tag, unit, unit, unit, ifName)
 		}
 		if ipMode == "dual" {
 			v6Ir := fmt.Sprintf("fd10:%x::1/64", t.ID)
@@ -8670,7 +8713,6 @@ func (h *Handler) autoHealReplaceViaMSmart(tun *db.Tunnel, iranSrv, forSrv *db.S
 	// Prioritized Iran-optimized alternative protocols
 	if hasMP {
 		addCand("mpulse", "pulse-reality", stack, "MReality (Reverse BBR)")
-		addCand("mpulse", "pulse-mtls", stack, "MTLS (Direct BBR)")
 		addCand("mpulse", "pulse-realitymux", stack, "MPulse REALITYMUX (BBR)")
 		addCand("mpulse", "pulse-xhttps", stack, "MPulse XHTTPS (Zero-Copy BBR)")
 		addCand("mpulse", "pulse-xhttpsmux", stack, "MPulse XHTTPSMUX (BBR)")

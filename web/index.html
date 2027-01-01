@@ -23569,27 +23569,12 @@ html body[data-te-v2="1"][data-mc-advanced2="true"] #chrome #util-bar {
           <div class="ms-cat-opts">
             <label class="check"><input type="checkbox" value="mpulse:pulse-l3:v4:ip:MGRE (Direct 8-vIP)" checked><span>MGRE</span></label>
             <label class="check"><input type="checkbox" value="mpulse:pulse-mesh:v4:ip:MXLAN (Direct 8-vIP)"><span>MXLAN</span></label>
-            <label class="check"><input type="checkbox" value="mpulse:pulse-mtls:v4:ip:MTLS (Direct BBR)" checked><span>MTLS</span></label>
-            <label class="check"><input type="checkbox" value="mpulse:hybrid:v4:ip:MHybrid (Gaming)"><span>MHybrid</span></label>
-            <label class="check"><input type="checkbox" value="mpulse:udp:v4:ip:MUDP (Raw UDP Only)"><span>MUDP</span></label>
-            <label class="check"><input type="checkbox" value="mpulse:udpmux:v4:ip:MUDPMux (KCP+smux)" checked><span>MUDPMux</span></label>
-            <label class="check"><input type="checkbox" value="mpulse:udpsmux:v4:ip:MUDPSMux (FEC+Pad)"><span>MUDPSMux</span></label>
-            <label class="check"><input type="checkbox" value="mpulse:udp-game:v4:ip:MPulse UDP-Game (FEC)"><span>UDP-Game</span></label>
-            <label class="check"><input type="checkbox" value="mpulse:pulse-udp:v4:ip:MUDP-Rev (Gaming UDP)"><span>MUDP-Rev</span></label>
+            <label class="check"><input type="checkbox" value="mpulse:udpsmux:v4:ip:MUDPSMux (KCP+FEC+Pad)" checked><span>MUDPSMux</span></label>
             <label class="check"><input type="checkbox" value="mpulse:pulse-reality:v4:ip:MReality (Reverse BBR)" checked><span>MReality</span></label>
             <label class="check"><input type="checkbox" value="mpulse:pulse-xhttps:v4:ip:MXHTTPS (Reverse BBR)" checked><span>MXHTTPS</span></label>
-            <label class="check"><input type="checkbox" value="mpulse:pulse-xhttp:v4:ip:MXHTTP (Reverse BBR)"><span>MXHTTP</span></label>
-            <label class="check"><input type="checkbox" value="mpulse:pulse-tls:v4:ip:MTLS-Rev (Reverse BBR)" checked><span>MTLS-Rev</span></label>
             <label class="check"><input type="checkbox" value="mpulse:pulse-kcp:v4:ip:MKCP (Reverse FEC)" checked><span>MKCP</span></label>
-            <label class="check"><input type="checkbox" value="mpulse:pulse-splice:v4:ip:MSplice (Zero-Copy)"><span>MSplice</span></label>
-            <label class="check"><input type="checkbox" value="mpulse:tcp-direct:v4:ip:MTCP-Direct (Low Ping)"><span>MTCP-Direct</span></label>
             <label class="check"><input type="checkbox" value="mpulse:pulse-realitymux:v4:ip:MReality-MUX (BBR)" checked><span>MReality-MUX</span></label>
             <label class="check"><input type="checkbox" value="mpulse:pulse-xhttpsmux:v4:ip:MXHTTPS-MUX (BBR)" checked><span>MXHTTPS-MUX</span></label>
-            <label class="check"><input type="checkbox" value="mpulse:pulse-xhttpmux:v4:ip:MXHTTP-MUX (BBR)"><span>MXHTTP-MUX</span></label>
-            <label class="check"><input type="checkbox" value="mpulse:pulse-tlsmux:v4:ip:MTLS-MUX (BBR)"><span>MTLS-MUX</span></label>
-            <label class="check"><input type="checkbox" value="mpulse:pulse-kcpmux:v4:ip:MKCP-MUX (8-Lane)"><span>MKCP-MUX</span></label>
-            <label class="check"><input type="checkbox" value="mpulse:tcp-mux:v4:ip:MTCP-MUX (BBR)"><span>MTCP-MUX</span></label>
-            <label class="check"><input type="checkbox" value="mpulse:tls-mux:v4:ip:TLS-MUX (Stealth)"><span>TLS-MUX</span></label>
           </div>
         </div>
       </div>
@@ -23884,6 +23869,10 @@ html body[data-te-v2="1"][data-mc-advanced2="true"] #chrome #util-bar {
       <button type="button" class="tw-bubble action" style="grid-column:1 / -1;" onclick="if(confirm('Clear RAM page cache & old logs?')) runTweak('clear_cache')">
         <span class="tw-b-left"><span><span class="mc-vi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M6 6l1 14h10l1-14"/><path d="M10 11v5"/><path d="M14 11v5"/></svg></span> Clear RAM Cache &amp; Logs</span></span>
         <span class="tw-b-pill">RUN</span>
+      </button>
+      <button type="button" class="tw-bubble action" id="tw-clean-tunnels-btn" style="grid-column:1 / -1; border-color:rgba(245,158,11,.5); color:var(--yellow,#f59e0b);" onclick="runTweakCleanTunnels()">
+        <span class="tw-b-left"><span class="mc-vi is-warn" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22v-5"/><path d="M9 8V2"/><path d="M15 8V2"/><path d="M18 8v5a4 4 0 0 1-4 4h-4a4 4 0 0 1-4-4V8Z"/></svg></span> <span id="tw-clean-tunnels-lbl">پاکسازی تمامی اینترفیس های تانل</span></span>
+        <span class="tw-b-pill" style="background:rgba(245,158,11,.15); color:var(--yellow,#f59e0b);">CLEAN</span>
       </button>
       <button type="button" class="tw-bubble action" style="grid-column:1 / -1; border-color:rgba(239,68,68,.45); color:var(--red,#ef4444);" onclick="if(confirm(lang==='fa'?'پاکسازی کامل sysctlهای قدیمی (99-mcontrol-*) و قوانین فایروال (mc_global_mss / mc_tun_*) و بازگشت به تنظیمات تمیز + BBR/FQ؟':'Wipe legacy sysctl (99-mcontrol-*) and firewall rules (mc_global_mss / mc_tun_*) and restore clean defaults + BBR/FQ?')) runTweak('clean_reset')">
         <span class="tw-b-left"><span class="mc-vi is-err" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg></span> <span id="tw-clean-reset-lbl">Clean Reset (Restore Basic Server Defaults)</span></span>
@@ -26581,6 +26570,27 @@ async function toggleInlineSrvTweak(id, key, btn) {
   }
 }
 
+async function runInlineCleanTunnels(id, btn) {
+  const fa = (typeof lang !== 'undefined' && lang === 'fa');
+  const msg = fa
+    ? 'تمام سرویس‌ها، اینترفیس‌های تانل و رول‌های فایروال تانل روی این سرور حذف شوند؟ (ایجنت، باینری‌ها، پنل‌ها و sysctl دست نخورده می‌مانند)'
+    : 'Remove all tunnel services, virtual interfaces, and tunnel firewall rules on this server? (Agents, binaries, panels & sysctl are preserved)';
+  if (!confirm(msg)) return;
+  if (btn) btn.disabled = true;
+  try {
+    const r = await api('api/servers/' + id + '/setup/run', 'POST', { action: 'uninstall_tunnels' }, 60000);
+    if (r && r.ok) {
+      toast(fa ? 'تمام اینترفیس‌های تانل و رول‌ها پاکسازی شدند' : 'All tunnel interfaces & rules cleaned');
+      if (typeof loadTunnels === 'function') loadTunnels();
+      setTimeout(loadServers, 1000);
+    } else {
+      toast((r && r.error) || 'Clean failed', true);
+    }
+  } finally {
+    if (btn) btn.disabled = false;
+  }
+}
+
 async function runInlineSrvTweak(id, action, confirmMsg, btn) {
   if (confirmMsg && !confirm(confirmMsg)) return;
   if (btn) btn.disabled = true;
@@ -28831,33 +28841,15 @@ function onTunnelEngineChange() {
   if (isMP && $('t-trans')) {
     if ($('t-trans-lbl')) $('t-trans-lbl').textContent = 'Transport — MPulse v2.0 (Native Exclusive Engine)';
     $('t-trans').innerHTML = `
-      <option value="pulse-reality" selected>REALITY (Reverse Zero-Copy + BBR)</option>
-      <option value="pulse-realitymux">REALITYMUX (Multi-Lane MUX + BBR)</option>
-      <option value="pulse-xhttps">XHTTPS (Reverse Zero-Copy + BBR)</option>
-      <option value="pulse-xhttpsmux">XHTTPSMUX (Multi-Lane MUX + BBR)</option>
-      <option value="pulse-xhttp">XHTTP (Plain Stream Zero-Copy + BBR)</option>
-      <option value="pulse-xhttpmux">XHTTPMUX (Plain Stream MUX + BBR)</option>
-      <option value="pulse-tls">TLS (Reverse Zero-Copy + BBR)</option>
-      <option value="pulse-tlsmux">TLSMUX (Multi-Lane MUX + BBR)</option>
-      <option value="pulse-mtls">MTLS (Direct TLS 1.3 · Zero-HoL · BBR)</option>
-      <option value="pulse-grpc">MGRPC (Direct HTTP/2 + uTLS)</option>
-      <option value="pulse-ws">MWS (Direct WebSocket + uTLS)</option>
-      <option value="pulse-stealth">MStealth (Direct X25519 Zero-TLS)</option>
-      <option value="pulse-dns">MDNS (Direct RFC 1035 DNS Rescue)</option>
-      <option value="pulse-icmp">MICMP (Direct ICMP Echo Rescue)</option>
-      <option value="pulse-kcp">KCP (Reverse UDP FEC + BBR)</option>
-      <option value="pulse-kcpmux">KCPMUX (8-Lane KCP FEC + BBR)</option>
-      <option value="pulse-udp">UDP-Rev (Reverse Gaming UDP + BBR)</option>
-      <option value="udp">MUDP (Raw UDP Datagrams · UDP Only)</option>
-      <option value="udpmux">MUDPMux (UDP + TCP · KCP + smux)</option>
+      <option value="pulse-reality" selected>REALITY (TLS 1.3 Mimic · BBR)</option>
+      <option value="pulse-realitymux">REALITYMUX (Multi-Lane QoS · BBR)</option>
+      <option value="pulse-xhttps">XHTTPS (TLS + HTTP Stream · BBR)</option>
+      <option value="pulse-xhttpsmux">XHTTPSMUX (Multi-Lane QoS · BBR)</option>
+      <option value="pulse-grpc">MGRPC (HTTP/2 · uTLS)</option>
+      <option value="pulse-ws">MWS (WebSocket · uTLS)</option>
+      <option value="pulse-stealth">MStealth (X25519 AEAD)</option>
       <option value="udpsmux">MUDPSMux (KCP + smux + FEC + Pad)</option>
-      <option value="pulse-splice">Splice (Raw Zero-Copy + BBR)</option>
-      <option value="hybrid">Hybrid (Gaming UDP + Direct TCP)</option>
-      <option value="udp-game">UDP-Game (Pure Multi-Lane UDP + FEC)</option>
-      <option value="tcp-direct">TCP-Direct (Pre-Warmed 1:1 Pool)</option>
-      <option value="tcp-mux">TCP-MUX (Multi-Lane Parallel TCP)</option>
-      <option value="tls-mux">TLS-MUX (TLS 1.3 Stealth + Anti-Probe)</option>
-      <option value="pulse-ipip">MIPIP (Kernel IPIP · 8 vIPs · IPsec ESP)</option>
+      <option value="pulse-kcp">MKCP (UDP Shadow + FEC · BBR)</option>
       <option value="pulse-l3">Pulse-L3 (Kernel GRE · 8 vIPs · IPsec ESP)</option>
       <option value="pulse-mesh">Pulse-Mesh (Kernel VXLAN · 8 vIPs · IPsec ESP)</option>`;
   } else if (isGost && $('t-trans')) {
@@ -32502,6 +32494,7 @@ function openMasterTweakModal() {
   tweakTargetId = 'master';
   $('tweak-title').textContent = 'Master Server Tweaks (Local)';
   if ($('tweak-ssh-sec')) $('tweak-ssh-sec').style.display = 'none';
+  if ($('tw-clean-tunnels-btn')) $('tw-clean-tunnels-btn').style.display = 'none';
   $('tweak-out').textContent = 'Ready — click any toggle bubble to turn it ON or OFF.';
   $('tweak-modal').classList.add('active');
   loadTweakStatus();
@@ -32511,6 +32504,8 @@ function openTweakModal(id) {
   const s = SERVERS.find(x => +x.id === id);
   $('tweak-title').textContent = 'Server Tweaks — ' + (s ? s.name : id);
   if ($('tweak-ssh-sec')) $('tweak-ssh-sec').style.display = 'block';
+  if ($('tw-clean-tunnels-btn')) $('tw-clean-tunnels-btn').style.display = '';
+  if ($('tw-clean-tunnels-lbl')) $('tw-clean-tunnels-lbl').textContent = (typeof lang !== 'undefined' && lang === 'fa') ? 'پاکسازی تمامی اینترفیس های تانل' : 'Clean All Tunnel Interfaces';
   $('tw-user').value = (s && s.username) ? s.username : 'root';
   $('tw-pass').value = '';
   $('tweak-out').textContent = 'Ready — click any toggle bubble to turn it ON or OFF.';
@@ -32531,6 +32526,26 @@ async function runTweak(action) {
   } else {
     out.textContent = '' + (r.error || 'Failed') + (r.output ? '\n' + r.output : '');
     toast(r.error || 'Tweak failed', true);
+  }
+}
+async function runTweakCleanTunnels() {
+  if (!tweakTargetId || tweakTargetId === 'master') return;
+  const fa = (typeof lang !== 'undefined' && lang === 'fa');
+  const msg = fa
+    ? 'تمام سرویس‌ها، اینترفیس‌های تانل و رول‌های فایروال تانل روی این سرور حذف شوند؟ (ایجنت، باینری‌ها، پنل‌ها و sysctl دست نخورده می‌مانند)'
+    : 'Remove all tunnel services, virtual interfaces, and tunnel firewall rules on this server? (Agents, binaries, panels & sysctl are preserved)';
+  if (!confirm(msg)) return;
+  const out = $('tweak-out');
+  if (out) out.textContent = 'Cleaning all tunnel interfaces & rules...';
+  const r = await api('api/servers/' + tweakTargetId + '/setup/run', 'POST', { action: 'uninstall_tunnels' }, 60000);
+  if (r && r.ok) {
+    if (out) out.textContent = r.output || 'All tunnel interfaces & rules removed cleanly.';
+    toast(fa ? 'تمام اینترفیس‌های تانل و رول‌ها پاکسازی شدند' : 'All tunnel interfaces & rules cleaned');
+    if (typeof loadTunnels === 'function') loadTunnels();
+    setTimeout(loadServers, 1000);
+  } else {
+    if (out) out.textContent = '' + ((r && r.error) || 'Failed') + ((r && r.output) ? '\n' + r.output : '');
+    toast((r && r.error) || 'Clean failed', true);
   }
 }
 async function renamePanelPrompt() {
@@ -32590,6 +32605,7 @@ function openSrvDropdown(ev, id, group, btn) {
       { sep: true },
       { lbl: fa ? 'بهینه‌سازی کرنل (Optimize)' : 'Optimize Kernel', fn: () => runInlineSrvTweak(id, 'net_opt', 'Apply Kernel / Sysctl network optimizations?', btn) },
       { lbl: fa ? 'پاک‌سازی رم (Clean RAM)' : 'Clean RAM', fn: () => runInlineSrvTweak(id, 'clear_cache', 'Clear RAM page cache & old logs on this server?', btn) },
+      { lbl: fa ? 'پاکسازی تمامی اینترفیس های تانل' : 'Clean All Tunnel Interfaces', cls: 'is-warn', fn: () => runInlineCleanTunnels(id, btn) },
       { lbl: fa ? 'پاکسازی کامل تنظیمات (Clean Reset)' : 'Clean Reset (Purge Legacy Configs)', cls: 'is-danger', fn: () => runInlineSrvTweak(id, 'clean_reset', fa ? 'همه فایل‌های sysctl قدیمی و قوانین mc_global_mss/mc_tun_* این سرور پاک و تنظیمات پیش‌فرض + BBR/FQ اعمال شود؟' : 'Remove all legacy 99-mcontrol-* sysctls & mc_global_mss/mc_tun_* rules on this server?', btn) },
       { sep: true },
       { lbl: fa ? '↻ ریبوت سرور (Reboot)' : '↻ Reboot Server', cls: 'is-danger', fn: () => runInlineSrvTweak(id, 'reboot', 'Reboot this server now?', btn) }
@@ -35812,51 +35828,19 @@ function onEditTunnelEngineChange(presetTrans, presetIpMode) {
     const cur = presetTrans || $('te-trans').value;
     const mpMap = {
       mpulse_direct: [
-        ['pulse-ipip',           'MIPIP (Kernel IPIP · 8-vIP · IPsec)'],
         ['pulse-l3',             'MGRE (Kernel GRE · 8-vIP · IPsec)'],
-        ['pulse-mesh',           'MXLAN (Kernel VXLAN · 8-vIP · IPsec)'],
-        ['pulse-mtls',           'MTLS Direct (TLS 1.3 · Browser Hello · BBR)'],
-        ['pulse-reality-dir',    'MReality Direct (TLS 1.3 · Anti-DPI)'],
-        ['pulse-realitymux-dir', 'MReality-MUX Direct (Multi-Lane)'],
-        ['pulse-xhttps-dir',     'MXHTTPS Direct (Zero-Copy)'],
-        ['pulse-xhttpsmux-dir',  'MXHTTPS-MUX Direct (Multi-Lane)'],
-        ['pulse-grpc',           'MGRPC Direct (HTTP/2 · uTLS · CDN)'],
-        ['pulse-ws',             'MWS Direct (WebSocket · uTLS · CDN)'],
-        ['pulse-stealth',        'MStealth Direct (Zero-TLS X25519 AEAD)'],
-        ['pulse-kcp-dir',        'MKCP Direct (UDP FEC · BBR)'],
-        ['pulse-kcpmux-dir',     'MKCP-MUX Direct (Multi-Lane FEC)'],
-        ['hybrid-dir',           'MHybrid Direct (Gaming UDP + Direct TCP)'],
-        ['udpsmux-dir',          'MUDPSMux Direct (KCP + FEC + Pad)'],
-        ['udpmux-dir',           'MUDPMux Direct (KCP + smux)'],
-        ['pulse-dns',            'MDNS Direct (DNS TXT Rescue · KCP + FEC)'],
-        ['pulse-icmp',           'MICMP Direct (ICMP Echo Rescue · KCP + FEC)']
+        ['pulse-mesh',           'MXLAN (Kernel VXLAN · 8-vIP · IPsec)']
       ],
       mpulse_rev: [
-        ['pulse-reality',    'MReality Reverse (TLS 1.3 Stealth · BBR)'],
-        ['pulse-realitymux', 'MReality-MUX Reverse (Multi-Lane Stealth)'],
-        ['pulse-xhttps',     'MXHTTPS Reverse (HTTP/TLS Stream · BBR)'],
-        ['pulse-xhttpsmux',  'MXHTTPS-MUX Reverse (Multi-Lane XHTTPS)'],
-        ['pulse-tls',        'MTLS Reverse (TLS Cloak · BBR)'],
-        ['pulse-tlsmux',     'MTLS-MUX Reverse (Multi-Lane TLS)'],
+        ['pulse-reality',    'MReality Reverse (TLS 1.3 Mimic · BBR)'],
+        ['pulse-realitymux', 'MReality-MUX Reverse (Multi-Lane QoS)'],
+        ['pulse-xhttps',     'MXHTTPS Reverse (TLS + HTTP Stream)'],
+        ['pulse-xhttpsmux',  'MXHTTPS-MUX Reverse (Multi-Lane QoS)'],
         ['pulse-grpc-rev',   'MGRPC Reverse (HTTP/2 · uTLS)'],
         ['pulse-ws-rev',     'MWS Reverse (WebSocket · uTLS)'],
         ['pulse-stealth-rev','MStealth Reverse (X25519 AEAD)'],
-        ['pulse-xhttp',      'MXHTTP Reverse (Plain HTTP Stream · BBR)'],
-        ['pulse-xhttpmux',   'MXHTTP-MUX Reverse (Multi-Lane XHTTP)'],
-        ['pulse-kcp',        'MKCP Reverse (Reverse UDP FEC · BBR)'],
-        ['pulse-kcpmux',     'MKCP-MUX Reverse (8-Lane KCP FEC)'],
-        ['hybrid',           'MHybrid Reverse (Gaming UDP + TCP)'],
         ['udpsmux',          'MUDPSMux Reverse (KCP + FEC + Pad)'],
-        ['udpmux',           'MUDPMux Reverse (KCP + smux)'],
-        ['udp-game',         'UDP-Game Reverse (Multi-Lane UDP + FEC)'],
-        ['pulse-udp',        'MUDP Reverse (Encrypted Gaming UDP)'],
-        ['udp',              'MUDP Raw Reverse (UDP Only)'],
-        ['tcp-direct',       'MTCP-Direct Reverse (Pre-Warmed 1:1 Pool)'],
-        ['tcp-mux',          'MTCP-MUX Reverse (Multi-Lane Parallel TCP)'],
-        ['tls-mux',          'TLS-MUX Reverse (TLS 1.3 Anti-DPI MUX)'],
-        ['pulse-splice',     'MSplice Reverse (Zero-Copy Raw)'],
-        ['pulse-dns-rev',    'MDNS Reverse (DNS Rescue)'],
-        ['pulse-icmp-rev',   'MICMP Reverse (ICMP Rescue)']
+        ['pulse-kcp',        'MKCP Reverse (UDP Shadow + FEC)']
       ]
     };
     const mpOpts = [...(mpMap[eng] || mpMap.mpulse_rev)];
@@ -45666,30 +45650,12 @@ async function suRunFullCloneRestore() {
             <label class="m4-chk"><input type="checkbox" class="m4-st-mc" data-eng="wattun" data-tr="wss" data-ipm="auto" data-lbl="WatTunnel WSS" onchange="syncM4SmartEst()"><span>WatTunnel WSS</span></label>
             <label class="m4-chk"><input type="checkbox" class="m4-st-mc" data-eng="wattun" data-tr="tcp-rev" data-ipm="auto" data-lbl="WatTunnel TCP-Rev" checked onchange="syncM4SmartEst()"><span>WatTunnel TCP-Rev</span></label>
             <label class="m4-chk"><input type="checkbox" class="m4-st-mc" data-eng="wattun" data-tr="udp-hop" data-ipm="auto" data-lbl="WatTunnel UDP-Hop" onchange="syncM4SmartEst()"><span>WatTunnel UDP-Hop</span></label>
-            <label class="m4-chk"><input type="checkbox" class="m4-st-mc" data-eng="mpulse" data-tr="pulse-ipip" data-ipm="auto" data-lbl="MIPIP Kernel (8-vIP)" onchange="syncM4SmartEst()"><span>MIPIP Kernel</span></label>
-            <label class="m4-chk"><input type="checkbox" class="m4-st-mc" data-eng="mpulse" data-tr="pulse-mtls" data-ipm="auto" data-lbl="MTLS Direct (BBR)" checked onchange="syncM4SmartEst()"><span>MTLS Direct</span></label>
-            <label class="m4-chk"><input type="checkbox" class="m4-st-mc" data-eng="mpulse" data-tr="pulse-grpc" data-ipm="auto" data-lbl="MGRPC (uTLS HTTP/2)" checked onchange="syncM4SmartEst()"><span>MGRPC uTLS</span></label>
-            <label class="m4-chk"><input type="checkbox" class="m4-st-mc" data-eng="mpulse" data-tr="pulse-ws" data-ipm="auto" data-lbl="MWS (uTLS WS)" onchange="syncM4SmartEst()"><span>MWS uTLS</span></label>
-            <label class="m4-chk"><input type="checkbox" class="m4-st-mc" data-eng="mpulse" data-tr="pulse-stealth" data-ipm="auto" data-lbl="MStealth (X25519)" onchange="syncM4SmartEst()"><span>MStealth</span></label>
             <label class="m4-chk"><input type="checkbox" class="m4-st-mc" data-eng="mpulse" data-tr="pulse-reality" data-ipm="auto" data-lbl="MReality (BBR)" checked onchange="syncM4SmartEst()"><span>MReality</span></label>
-            <label class="m4-chk"><input type="checkbox" class="m4-st-mc" data-eng="mpulse" data-tr="pulse-realitymux" data-ipm="auto" data-lbl="MPulse REALITYMUX (BBR)" checked onchange="syncM4SmartEst()"><span>MPulse REALITYMUX</span></label>
-            <label class="m4-chk"><input type="checkbox" class="m4-st-mc" data-eng="mpulse" data-tr="pulse-xhttps" data-ipm="auto" data-lbl="MPulse XHTTPS (BBR)" checked onchange="syncM4SmartEst()"><span>MPulse XHTTPS</span></label>
-            <label class="m4-chk"><input type="checkbox" class="m4-st-mc" data-eng="mpulse" data-tr="pulse-xhttpsmux" data-ipm="auto" data-lbl="MPulse XHTTPSMUX (BBR)" onchange="syncM4SmartEst()"><span>MPulse XHTTPSMUX</span></label>
-            <label class="m4-chk"><input type="checkbox" class="m4-st-mc" data-eng="mpulse" data-tr="pulse-xhttp" data-ipm="auto" data-lbl="MPulse XHTTP (BBR)" onchange="syncM4SmartEst()"><span>MPulse XHTTP</span></label>
-            <label class="m4-chk"><input type="checkbox" class="m4-st-mc" data-eng="mpulse" data-tr="pulse-xhttpmux" data-ipm="auto" data-lbl="MPulse XHTTPMUX (BBR)" onchange="syncM4SmartEst()"><span>MPulse XHTTPMUX</span></label>
-            <label class="m4-chk"><input type="checkbox" class="m4-st-mc" data-eng="mpulse" data-tr="pulse-tls" data-ipm="auto" data-lbl="MPulse TLS (BBR)" checked onchange="syncM4SmartEst()"><span>MPulse TLS</span></label>
-            <label class="m4-chk"><input type="checkbox" class="m4-st-mc" data-eng="mpulse" data-tr="pulse-tlsmux" data-ipm="auto" data-lbl="MPulse TLSMUX (BBR)" onchange="syncM4SmartEst()"><span>MPulse TLSMUX</span></label>
-            <label class="m4-chk"><input type="checkbox" class="m4-st-mc" data-eng="mpulse" data-tr="pulse-kcp" data-ipm="auto" data-lbl="MPulse KCP (BBR)" onchange="syncM4SmartEst()"><span>MPulse KCP</span></label>
-            <label class="m4-chk"><input type="checkbox" class="m4-st-mc" data-eng="mpulse" data-tr="pulse-kcpmux" data-ipm="auto" data-lbl="MPulse KCPMUX (BBR)" onchange="syncM4SmartEst()"><span>MPulse KCPMUX</span></label>
-            <label class="m4-chk"><input type="checkbox" class="m4-st-mc" data-eng="mpulse" data-tr="hybrid" data-ipm="auto" data-lbl="MPulse Hybrid (Gaming)" checked onchange="syncM4SmartEst()"><span>MHybrid</span></label>
-            <label class="m4-chk"><input type="checkbox" class="m4-st-mc" data-eng="mpulse" data-tr="udp" data-ipm="auto" data-lbl="MUDP (Raw UDP Only)" onchange="syncM4SmartEst()"><span>MUDP</span></label>
-            <label class="m4-chk"><input type="checkbox" class="m4-st-mc" data-eng="mpulse" data-tr="udpmux" data-ipm="auto" data-lbl="MUDPMux (KCP+smux)" checked onchange="syncM4SmartEst()"><span>MUDPMux</span></label>
-            <label class="m4-chk"><input type="checkbox" class="m4-st-mc" data-eng="mpulse" data-tr="udpsmux" data-ipm="auto" data-lbl="MUDPSMux (FEC+Pad)" onchange="syncM4SmartEst()"><span>MUDPSMux</span></label>
-            <label class="m4-chk"><input type="checkbox" class="m4-st-mc" data-eng="mpulse" data-tr="pulse-udp" data-ipm="auto" data-lbl="MUDP-Rev (Gaming UDP)" onchange="syncM4SmartEst()"><span>MUDP-Rev</span></label>
-            <label class="m4-chk"><input type="checkbox" class="m4-st-mc" data-eng="mpulse" data-tr="pulse-splice" data-ipm="auto" data-lbl="MSplice (Zero-Copy)" onchange="syncM4SmartEst()"><span>MSplice</span></label>
-            <label class="m4-chk"><input type="checkbox" class="m4-st-mc" data-eng="mpulse" data-tr="tcp-direct" data-ipm="auto" data-lbl="MTCP-Direct (Low Ping)" onchange="syncM4SmartEst()"><span>MTCP-Direct</span></label>
-            <label class="m4-chk"><input type="checkbox" class="m4-st-mc" data-eng="mpulse" data-tr="tls-mux" data-ipm="auto" data-lbl="MPulse TLS-MUX (Stealth)" checked onchange="syncM4SmartEst()"><span>MPulse TLS-MUX</span></label>
-            <label class="m4-chk"><input type="checkbox" class="m4-st-mc" data-eng="mpulse" data-tr="udp-game" data-ipm="auto" data-lbl="MPulse UDP-Game (FEC)" onchange="syncM4SmartEst()"><span>MPulse UDP-Game</span></label>
+            <label class="m4-chk"><input type="checkbox" class="m4-st-mc" data-eng="mpulse" data-tr="pulse-realitymux" data-ipm="auto" data-lbl="MPulse REALITYMUX (BBR)" checked onchange="syncM4SmartEst()"><span>MReality-MUX</span></label>
+            <label class="m4-chk"><input type="checkbox" class="m4-st-mc" data-eng="mpulse" data-tr="pulse-xhttps" data-ipm="auto" data-lbl="MPulse XHTTPS (BBR)" checked onchange="syncM4SmartEst()"><span>MXHTTPS</span></label>
+            <label class="m4-chk"><input type="checkbox" class="m4-st-mc" data-eng="mpulse" data-tr="pulse-xhttpsmux" data-ipm="auto" data-lbl="MPulse XHTTPSMUX (BBR)" onchange="syncM4SmartEst()"><span>MXHTTPS-MUX</span></label>
+            <label class="m4-chk"><input type="checkbox" class="m4-st-mc" data-eng="mpulse" data-tr="pulse-kcp" data-ipm="auto" data-lbl="MPulse KCP (BBR)" onchange="syncM4SmartEst()"><span>MKCP</span></label>
+            <label class="m4-chk"><input type="checkbox" class="m4-st-mc" data-eng="mpulse" data-tr="udpsmux" data-ipm="auto" data-lbl="MUDPSMux (FEC+Pad)" checked onchange="syncM4SmartEst()"><span>MUDPSMux</span></label>
             <label class="m4-chk"><input type="checkbox" class="m4-st-mc" data-eng="mpulse" data-tr="pulse-l3" data-ipm="v4" data-lbl="MPulse L3 (8-vIP GRE)" checked onchange="syncM4SmartEst()"><span>MPulse L3</span></label>
             <label class="m4-chk"><input type="checkbox" class="m4-st-mc" data-eng="mpulse" data-tr="pulse-mesh" data-ipm="v4" data-lbl="MPulse Mesh (8-vIP VXLAN)" checked onchange="syncM4SmartEst()"><span>MPulse Mesh</span></label>
             <label class="m4-chk"><input type="checkbox" class="m4-st-mc" data-eng="rathole" data-tr="tcp" data-ipm="auto" data-lbl="Rathole TCP" onchange="syncM4SmartEst()"><span>Rathole TCP</span></label>
@@ -46356,54 +46322,22 @@ function renderM4SmartState(j) {
 <script>
 /* ═════════ MODE 4 — QUICK/PRO NEW TUNNEL + PAIR-PING + S2S COPY + CTRL+K ═════════ */
 const M4_TUN_TRANSPORTS = {
-  // 1. MPulse Direct (Iran -> Foreign Direct & Auto 8-vIP Kernel + IPsec ESP)
+  // 1. MPulse Direct (Kernel GRE & VXLAN + Auto 8-vIP + IPsec ESP)
   mpulse_direct: [
-    ['pulse-ipip',           'MIPIP (Kernel IPIP · 8-vIP · IPsec)'],
     ['pulse-l3',             'MGRE (Kernel GRE · 8-vIP · IPsec)'],
-    ['pulse-mesh',           'MXLAN (Kernel VXLAN · 8-vIP · IPsec)'],
-    ['pulse-mtls',           'MTLS Direct (TLS 1.3 · Browser Hello · BBR)'],
-    ['pulse-reality-dir',    'MReality Direct (TLS 1.3 · Anti-DPI)'],
-    ['pulse-realitymux-dir', 'MReality-MUX Direct (Multi-Lane)'],
-    ['pulse-xhttps-dir',     'MXHTTPS Direct (Zero-Copy)'],
-    ['pulse-xhttpsmux-dir',  'MXHTTPS-MUX Direct (Multi-Lane)'],
-    ['pulse-grpc',           'MGRPC Direct (HTTP/2 · uTLS · CDN)'],
-    ['pulse-ws',             'MWS Direct (WebSocket · uTLS · CDN)'],
-    ['pulse-stealth',        'MStealth Direct (Zero-TLS X25519 AEAD)'],
-    ['pulse-kcp-dir',        'MKCP Direct (UDP FEC · BBR)'],
-    ['pulse-kcpmux-dir',     'MKCP-MUX Direct (Multi-Lane FEC)'],
-    ['hybrid-dir',           'MHybrid Direct (Gaming UDP + Direct TCP)'],
-    ['udpsmux-dir',          'MUDPSMux Direct (KCP + FEC + Pad)'],
-    ['udpmux-dir',           'MUDPMux Direct (KCP + smux)'],
-    ['pulse-dns',            'MDNS Direct (DNS TXT Rescue · KCP + FEC)'],
-    ['pulse-icmp',           'MICMP Direct (ICMP Echo Rescue · KCP + FEC)']
+    ['pulse-mesh',           'MXLAN (Kernel VXLAN · 8-vIP · IPsec)']
   ],
   // 2. MPulse Reverse (Foreign -> Iran Stealth, MUX, Gaming & Rescue)
   mpulse_rev: [
-    ['pulse-reality',    'MReality Reverse (TLS 1.3 Stealth · BBR)'],
-    ['pulse-realitymux', 'MReality-MUX Reverse (Multi-Lane Stealth)'],
-    ['pulse-xhttps',     'MXHTTPS Reverse (HTTP/TLS Stream · BBR)'],
-    ['pulse-xhttpsmux',  'MXHTTPS-MUX Reverse (Multi-Lane XHTTPS)'],
-    ['pulse-tls',        'MTLS Reverse (TLS Cloak · BBR)'],
-    ['pulse-tlsmux',     'MTLS-MUX Reverse (Multi-Lane TLS)'],
+    ['pulse-reality',    'MReality Reverse (TLS 1.3 Mimic · BBR)'],
+    ['pulse-realitymux', 'MReality-MUX Reverse (Multi-Lane QoS)'],
+    ['pulse-xhttps',     'MXHTTPS Reverse (TLS + HTTP Stream)'],
+    ['pulse-xhttpsmux',  'MXHTTPS-MUX Reverse (Multi-Lane QoS)'],
     ['pulse-grpc-rev',   'MGRPC Reverse (HTTP/2 · uTLS)'],
     ['pulse-ws-rev',     'MWS Reverse (WebSocket · uTLS)'],
     ['pulse-stealth-rev','MStealth Reverse (X25519 AEAD)'],
-    ['pulse-xhttp',      'MXHTTP Reverse (Plain HTTP Stream · BBR)'],
-    ['pulse-xhttpmux',   'MXHTTP-MUX Reverse (Multi-Lane XHTTP)'],
-    ['pulse-kcp',        'MKCP Reverse (Reverse UDP FEC · BBR)'],
-    ['pulse-kcpmux',     'MKCP-MUX Reverse (8-Lane KCP FEC)'],
-    ['hybrid',           'MHybrid Reverse (Gaming UDP + TCP)'],
     ['udpsmux',          'MUDPSMux Reverse (KCP + FEC + Pad)'],
-    ['udpmux',           'MUDPMux Reverse (KCP + smux)'],
-    ['udp-game',         'UDP-Game Reverse (Multi-Lane UDP + FEC)'],
-    ['pulse-udp',        'MUDP Reverse (Encrypted Gaming UDP)'],
-    ['udp',              'MUDP Raw Reverse (UDP Only)'],
-    ['tcp-direct',       'MTCP-Direct Reverse (Pre-Warmed 1:1 Pool)'],
-    ['tcp-mux',          'MTCP-MUX Reverse (Multi-Lane Parallel TCP)'],
-    ['tls-mux',          'TLS-MUX Reverse (TLS 1.3 Anti-DPI MUX)'],
-    ['pulse-splice',     'MSplice Reverse (Zero-Copy Raw)'],
-    ['pulse-dns-rev',    'MDNS Reverse (DNS Rescue)'],
-    ['pulse-icmp-rev',   'MICMP Reverse (ICMP Rescue)']
+    ['pulse-kcp',        'MKCP Reverse (UDP Shadow + FEC)']
   ],
   // 3. BackPack Direct (Iran -> Foreign L3 / AmneziaWG / Kernel / PCK)
   backpack_direct: [
@@ -47580,6 +47514,7 @@ function applyM4UpdBinsLang() {
   const fa = (typeof lang !== 'undefined' && lang === 'fa');
   if ($('lbl-srv-clean-all')) $('lbl-srv-clean-all').textContent = fa ? 'نصب همه موتورها و ریست به بیسیک' : 'Clean Install & Reset All (Basic)';
   if ($('tw-clean-reset-lbl')) $('tw-clean-reset-lbl').textContent = fa ? 'ریست کامل به حالت بیسیک (پاکسازی تنظیمات قبلی)' : 'Clean Reset (Restore Basic Server Defaults)';
+  if ($('tw-clean-tunnels-lbl')) $('tw-clean-tunnels-lbl').textContent = fa ? 'پاکسازی تمامی اینترفیس های تانل' : 'Clean All Tunnel Interfaces';
   const _pSvg = _m4UpdBinsPaused
     ? '<span class="mc-vi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="currentColor"><polygon points="6 4 20 12 6 20 6 4"/></svg></span> '
     : '<span class="mc-vi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/></svg></span> ';

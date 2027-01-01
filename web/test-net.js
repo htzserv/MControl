@@ -1130,6 +1130,7 @@ async function renderInspTab(s, tab) {
           <button type="button" class="tx-btn sm" onclick="nodeTweak(${s.id},'ipv6_on')">IPv6 ON</button>
           <button type="button" class="tx-btn sm" onclick="nodeTweak(${s.id},'fw_off')">UFW Off</button>
           <button type="button" class="tx-btn sm warn" onclick="nodeTweak(${s.id},'clear_cache')"><span class="tx-vi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg></span> Clear Cache</button>
+          <button type="button" class="tx-btn sm warn" onclick="nodeCleanTunnels(${s.id})"><span class="tx-vi is-warn" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22v-5"/><path d="M9 8V2"/><path d="M15 8V2"/><path d="M18 8v5a4 4 0 0 1-4 4h-4a4 4 0 0 1-4-4V8Z"/></svg></span> ${isFa() ? 'پاکسازی تمامی اینترفیس های تانل' : 'Clean All Tunnel Interfaces'}</button>
           <button type="button" class="tx-btn sm bad" onclick="if(confirm(isFa() ? 'همه فایل‌های sysctl قدیمی و قوانین mc_global_mss/mc_tun_* این سرور پاک و تنظیمات پیش‌فرض + BBR/FQ اعمال شود؟' : 'Remove all old 99-mcontrol-* sysctls and mc_global_mss/mc_tun_* rules on this server?')) nodeTweak(${s.id},'clean_reset')"><span class="tx-vi is-accent" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3-1.9 5.8a2 2 0 0 1-1.3 1.3L3 12l5.8 1.9a2 2 0 0 1 1.3 1.3L12 21l1.9-5.8a2 2 0 0 1 1.3-1.3L21 12l-5.8-1.9a2 2 0 0 1-1.3-1.3Z"/></svg></span> ${isFa() ? 'پاکسازی کامل تنظیمات' : 'Clean Reset'}</button>
           <button type="button" class="tx-btn sm bad" onclick="if(confirm('Reboot server?')) nodeTweak(${s.id},'reboot')">↻ Reboot</button>
         </div>
@@ -1297,6 +1298,19 @@ async function saveNodeSvcs(id) {
 async function actNodeSvc(id, unit, action) {
   await api('api/servers/' + id + '/services', 'POST', { action, unit });
   openNodeInspector(id, 'services');
+}
+
+async function nodeCleanTunnels(id) {
+  const msg = isFa()
+    ? 'تمام سرویس‌ها، اینترفیس‌های تانل و رول‌های فایروال تانل روی این سرور حذف شوند؟ (ایجنت، باینری‌ها، پنل‌ها و sysctl دست نخورده می‌مانند)'
+    : 'Remove all tunnel services, virtual interfaces, and tunnel firewall rules on this server? (Agents, binaries, panels & sysctl are preserved)';
+  if (!confirm(msg)) return;
+  const out = $('insp-twk-out');
+  if (out) out.textContent = 'Cleaning all tunnel interfaces & rules...';
+  const r = await api('api/servers/' + id + '/setup/run', 'POST', { action: 'uninstall_tunnels' }, 60000);
+  if (out) out.textContent = (r && (r.output || r.error)) || 'Done';
+  toast(r && r.ok ? (isFa() ? 'تمام اینترفیس‌های تانل و رول‌ها پاکسازی شدند' : 'All tunnel interfaces & rules cleaned') : ((r && r.error) || 'Failed'), r && r.ok ? 'ok' : 'bad');
+  if (r && r.ok && typeof fetchTunnels === 'function') fetchTunnels();
 }
 
 async function nodeTweak(id, action) {
@@ -2413,8 +2427,8 @@ function syncTunnelModalTr() {
   if (!sel) return;
   const cur = sel.getAttribute('data-cur') || sel.value || '';
   const optsMap = {
-    mpulse_direct: ['pulse-ipip', 'pulse-l3', 'pulse-mesh', 'pulse-mtls', 'pulse-reality-dir', 'pulse-realitymux-dir', 'pulse-xhttps-dir', 'pulse-xhttpsmux-dir', 'pulse-grpc', 'pulse-ws', 'pulse-stealth', 'pulse-kcp-dir', 'pulse-kcpmux-dir', 'hybrid-dir', 'udpsmux-dir', 'udpmux-dir', 'pulse-dns', 'pulse-icmp'],
-    mpulse_rev: ['pulse-reality', 'pulse-realitymux', 'pulse-xhttps', 'pulse-xhttpsmux', 'pulse-tls', 'pulse-tlsmux', 'pulse-grpc-rev', 'pulse-ws-rev', 'pulse-stealth-rev', 'pulse-xhttp', 'pulse-xhttpmux', 'pulse-kcp', 'pulse-kcpmux', 'hybrid', 'udpsmux', 'udpmux', 'udp-game', 'pulse-udp', 'udp', 'tcp-direct', 'tcp-mux', 'tls-mux', 'pulse-splice', 'pulse-dns-rev', 'pulse-icmp-rev'],
+    mpulse_direct: ['pulse-l3', 'pulse-mesh'],
+    mpulse_rev: ['pulse-reality', 'pulse-realitymux', 'pulse-xhttps', 'pulse-xhttpsmux', 'pulse-grpc-rev', 'pulse-ws-rev', 'pulse-stealth-rev', 'udpsmux', 'pulse-kcp'],
     backpack_direct: ['l3-pck', 'l3-sni', 'awg', 'l3-gre', 'kernel-fou-gre', 'kernel-gue-ipip', 'kernel-xgre', 'kernel-ipip', 'l3-xdi'],
     backpack_rev: ['stealth', 'tcpmux-stealth+', 'tcpmux-scrap', 'tcpmux-chameleon', 'tcpmux-tide', 'tcpmux-ledger', 'tcpmux-sudoku', 'tcpmux-stripe', 'pck', 'kcp', 'wssmux', 'wss', 'tcpmux', 'tcp', 'wsmux', 'ws', 'quic', 'udp', 'xdi'],
     eztunnel_direct: ['reality-dir', 'xhttps-dir', 'grpc-dir', 'http2-dir', 'wssmux-dir', 'wss-dir', 'https-dir', 'tcpmux-dir', 'tcp-dir', 'tcp-plain-dir', 'parallax-dir', 'parallax-pkt-dir', 'fec-udp-dir', 'srtp-dir', 'dtls-dir', 'kcp-dir', 'raw-tls', 'fec-raw', 'fec-raw-gaming', 'icmp', 'raw-tun', 'ws-dir', 'xhttp-dir'],

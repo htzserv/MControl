@@ -716,9 +716,9 @@ func buildMPulseDeployScripts(t *db.Tunnel, iran, foreign *db.Server, ports []in
 			entryXfrmStop = mpulseIPsecCleanupScript(token, spec.Transport, "entry", irKernelIP, frKernelIP, vxlanPort)
 			exitXfrmStop = mpulseIPsecCleanupScript(token, spec.Transport, "exit", frKernelIP, irKernelIP, vxlanPort)
 		}
-		entryPrep = cleanFilterRules + kOpen.String()
+		entryPrep = cleanFilterRules + entryXfrmStop + ifaceStop + kOpen.String()
 		entryStop = cleanFilterRules + entryXfrmStop + ifaceStop
-		exitPrep = cleanFilterRules + kOpen.String()
+		exitPrep = cleanFilterRules + exitXfrmStop + ifaceStop + kOpen.String()
 		exitStop = cleanFilterRules + exitXfrmStop + ifaceStop
 	}
 
@@ -739,8 +739,86 @@ func buildMPulseDeployScripts(t *db.Tunnel, iran, foreign *db.Server, ports []in
 		}
 		bbrPrep := "modprobe tcp_bbr 2>/dev/null || true\nsysctl -w net.core.default_qdisc=fq net.ipv4.tcp_congestion_control=bbr net.core.rmem_max=16777216 net.core.wmem_max=16777216 >/dev/null 2>&1 || true"
 		sysctl := tunnelKernelSysctlTuning + "\n" + bbrPrep
+		natMTUPatch := ""
 		if spec.Kernel {
 			sysctl = "modprobe ipip 2>/dev/null || true\nmodprobe ip_gre 2>/dev/null || true\nmodprobe ip6_tunnel 2>/dev/null || true\nmodprobe ip6_gre 2>/dev/null || true\nmodprobe vxlan 2>/dev/null || true\nmodprobe xfrm_user 2>/dev/null || true\nmodprobe esp4 2>/dev/null || true\nmodprobe esp6 2>/dev/null || true\n" + bbrPrep + "\nsysctl -w net.ipv4.ip_forward=1 net.ipv6.conf.all.forwarding=1 >/dev/null 2>&1 || true"
+			isV6Flag := "0"
+			if useV6Kernel {
+				isV6Flag = "1"
+			}
+			kEncFlag := "0"
+			if kernelEnc {
+				kEncFlag = "1"
+			}
+			expMTU := 0
+			if ex.MTU >= 900 && ex.MTU <= 1500 {
+				expMTU = ex.MTU
+			}
+			// Runtime NAT local_addr & physical NIC MTU self-heal for kernel modes (GRE / VXLAN / IPIP).
+			// Safe because mc_sig does not cover local_addr, remote_addr, or mtu.
+			natMTUPatch = fmt.Sprintf(`if command -v python3 >/dev/null 2>&1; then
+  python3 - %s %s %s %d %s <<'MC_NAT_PY'
+import json, re, subprocess, sys
+path, tr, is_v6, exp_mtu, k_enc = sys.argv[1], sys.argv[2], sys.argv[3] == "1", int(sys.argv[4]), sys.argv[5] == "1"
+try:
+    with open(path, "r") as f:
+        cfg = json.load(f)
+except Exception:
+    sys.exit(0)
+changed = False
+remote = str(cfg.get("remote_addr") or "").strip()
+local = str(cfg.get("local_addr") or "").strip()
+def sh(args):
+    return subprocess.run(args, capture_output=True, text=True).stdout
+if remote:
+    ip_flag = "-6" if is_v6 else "-4"
+    rt = sh(["ip", ip_flag, "route", "get", remote])
+    m_src = re.search(r"\bsrc\s+([^\s]+)", rt)
+    m_dev = re.search(r"\bdev\s+([^\s]+)", rt)
+    det_src = m_src.group(1) if m_src else ""
+    det_dev = m_dev.group(1) if m_dev else ""
+    if not is_v6:
+        addrs = sh(["ip", "-4", "-o", "addr", "show"])
+        local_ok = bool(local) and bool(re.search(r"\binet\s+" + re.escape(local) + r"/", addrs))
+        if not local_ok:
+            if not det_src:
+                m_s2 = re.search(r"\bsrc\s+([^\s]+)", sh(["ip", "-4", "route", "get", "1.1.1.1"]))
+                det_src = m_s2.group(1) if m_s2 else ""
+            if det_src and det_src != local:
+                cfg["local_addr"] = det_src
+                changed = True
+    else:
+        addrs6 = sh(["ip", "-6", "-o", "addr", "show", "to", local]) if local else ""
+        if local and not addrs6.strip() and det_src and det_src != local:
+            cfg["local_addr"] = det_src
+            changed = True
+    if exp_mtu <= 0 and det_dev:
+        lnk = sh(["ip", "link", "show", "dev", det_dev])
+        m_mtu = re.search(r"\bmtu\s+(\d+)", lnk)
+        if m_mtu:
+            nic_mtu = int(m_mtu.group(1))
+            if tr == "pulse-mesh":
+                overhead = 70 if is_v6 else 50
+            elif tr == "pulse-ipip":
+                overhead = 40 if is_v6 else 20
+            else:
+                overhead = 48 if is_v6 else 28
+            if k_enc:
+                overhead += 64
+            safe_mtu = max(900, min(1500, nic_mtu - overhead))
+            cur_mtu = int(cfg.get("mtu") or 0)
+            if cur_mtu <= 0 or cur_mtu > safe_mtu:
+                cfg["mtu"] = safe_mtu
+                changed = True
+if changed:
+    with open(path, "r+") as f:
+        f.seek(0)
+        json.dump(cfg, f, indent=2)
+        f.write("\n")
+        f.truncate()
+MC_NAT_PY
+fi
+`, jsonPath, spec.Transport, isV6Flag, expMTU, kEncFlag)
 		}
 		return fmt.Sprintf(`set -e
 BIN=$(command -v mpulse 2>/dev/null || true)
@@ -751,7 +829,7 @@ BIN=$(command -v mpulse 2>/dev/null || true)
 %s%scat <<'MC_MPEOF' > %s
 %sMC_MPEOF
 chmod 600 %s
-"$BIN" -c %s -check >/dev/null 2>&1 || { "$BIN" -c %s -check >&2 || true; exit 1; }
+%s"$BIN" -c %s -check >/dev/null 2>&1 || { "$BIN" -c %s -check >&2 || true; exit 1; }
 cat <<EOF > /etc/systemd/system/%s.service
 [Unit]
 Description=MControl MPulse %s #%d (%s)
@@ -784,7 +862,7 @@ if ! systemctl is-active --quiet %s.service; then
   exit 1
 fi
 echo "active"
-`, sysctl, dualStackPrep, cfgDir, prepWrite, stopWrite, jsonPath, cfgJSON, jsonPath, jsonPath, jsonPath,
+`, sysctl, dualStackPrep, cfgDir, prepWrite, stopWrite, jsonPath, cfgJSON, jsonPath, natMTUPatch, jsonPath, jsonPath,
 			unit, sideRole, t.ID, sanitizeSystemdDesc(t.Name), prepUnitLine, jsonPath, stopUnitLine, unit, unit, unit, unit)
 	}
 
