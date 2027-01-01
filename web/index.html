@@ -23638,6 +23638,7 @@ html body[data-te-v2="1"][data-mc-advanced2="true"] #chrome #util-bar {
           </div>
           <div class="ms-cat-opts">
             <label class="check"><input type="checkbox" value="mpulse:pulse-l3:v4:ip:MGRE (Direct 8-vIP)" checked><span>MGRE</span></label>
+            <label class="check"><input type="checkbox" value="mpulse:pulse-l3:6to4:ip:M6to4 (SIT+IP6GRE 8-vIP)" checked><span>M6to4</span></label>
             <label class="check"><input type="checkbox" value="mpulse:pulse-mesh:v4:ip:MXLAN (Direct 8-vIP)"><span>MXLAN</span></label>
             <label class="check"><input type="checkbox" value="mpulse:udpsmux:v4:ip:MUDPSMux (KCP+FEC+Pad)" checked><span>MUDPSMux</span></label>
             <label class="check"><input type="checkbox" value="mpulse:pulse-reality:v4:ip:MReality (Reverse BBR)" checked><span>MReality</span></label>
@@ -28374,6 +28375,7 @@ async function toggleSmartTunnelBadge(ev, tid) {
 const MC_TUN_COLORS = {
   // MPulse Direct — Bold Blue / Cobalt / Cyan / Steel / Charcoal
   'mpulse:pulse-l3':         ['#38A3FF', '#0052CC'], // Dodger Blue / Royal Blue
+  'mpulse:pulse-6to4':       ['#06B6D4', '#0E7490'], // Cyan / Deep Teal (6to4 SIT+IP6GRE)
   'mpulse:pulse-ipip':       ['#60C5FF', '#003399'], // Sky Blue / Cobalt Blue
   'mpulse:pulse-mtls':       ['#2DD4BF', '#007A87'], // Turquoise / Teal Blue
   'mpulse:pulse-mesh':       ['#7AA2F7', '#3B5998'], // Cornflower / Steel Blue
@@ -28483,7 +28485,7 @@ function mcTunnelVisual(engRaw, trRaw, exObj) {
     ? ((typeof mcUiEngCat === 'function' ? mcUiEngCat(e, t, exObj) : e).replace('_', '-'))
     : '';
   const mpShortMap = {
-    'pulse-ipip': 'MIPIP', 'pulse-l3': 'MGRE', 'pulse-mesh': 'MXLAN', 'pulse-mtls': 'MTLS',
+    'pulse-ipip': 'MIPIP', 'pulse-l3': 'MGRE', 'pulse-6to4': 'M6TO4', 'pulse-mesh': 'MXLAN', 'pulse-mtls': 'MTLS',
     'pulse-grpc': 'MGRPC', 'pulse-ws': 'MWS', 'pulse-stealth': 'MSTEALTH', 'pulse-dns': 'MDNS', 'pulse-icmp': 'MICMP',
     'hybrid': 'MHYBRID', 'udp-game': 'MUDP-GAME', 'udpsmux': 'MUDPSMUX', 'udp': 'MUDP', 'pulse-udp': 'MUDP-REV',
     'pulse-reality': 'MREALITY', 'pulse-xhttps': 'MXHTTPS', 'pulse-xhttp': 'MXHTTP',
@@ -28494,10 +28496,11 @@ function mcTunnelVisual(engRaw, trRaw, exObj) {
   const cls = variant
     ? ('eng-' + variant)
     : ('eng-' + (['gre','ip6gre','vxlan','ipip','wireguard','wattun','backpack','eztunnel','backhaul','rathole','paqet','gost'].includes(e) ? e : 'gre'));
-  const pair = MC_TUN_COLORS[e + ':' + t] || MC_TUN_COLORS[variant] || MC_TUN_COLORS[e] || ['#38A3FF', '#0052CC'];
+  const isMp6to4 = (e === 'mpulse' && (t === 'pulse-6to4' || (t === 'pulse-l3' && String(trRaw || '').toLowerCase().includes('@6to4'))));
+  const pair = (isMp6to4 ? MC_TUN_COLORS['mpulse:pulse-6to4'] : null) || MC_TUN_COLORS[e + ':' + t] || MC_TUN_COLORS[variant] || MC_TUN_COLORS[e] || ['#38A3FF', '#0052CC'];
   let label, fullTitle;
   if (e === 'mpulse') {
-    const mpShort = mpShortMap[t] || (t ? ('M' + t.replace(/^pulse-/, '').toUpperCase()) : 'MPULSE');
+    const mpShort = isMp6to4 ? 'M6TO4' : (mpShortMap[t] || (t ? ('M' + t.replace(/^pulse-/, '').toUpperCase()) : 'MPULSE'));
     const fam = { 'mpulse-direct': 'MPulse Direct', 'mpulse-rev': 'MPulse Reverse' }[variant] || 'MPulse';
     label = mpShort;
     fullTitle = fam + ' · ' + mpShort;
@@ -28872,7 +28875,7 @@ function mcMpCat(tr, ex) {
   const t = String(tr || '').split('@')[0].trim().toLowerCase();
   if (t.endsWith('-rev')) return 'mpulse_rev';
   if (t.endsWith('-dir') || t.endsWith('-direct')) return 'mpulse_direct';
-  if (['pulse-ipip', 'pulse-l3', 'pulse-mesh', 'pulse-mtls', 'pulse-grpc', 'pulse-ws', 'pulse-stealth', 'pulse-dns', 'pulse-icmp', 'mipip', 'mgre', 'mxlan', 'mtls', 'mgrpc', 'mws', 'mstealth', 'mdns', 'micmp'].includes(t)) return 'mpulse_direct';
+  if (['pulse-ipip', 'pulse-l3', 'pulse-6to4', 'pulse-mesh', 'pulse-mtls', 'pulse-grpc', 'pulse-ws', 'pulse-stealth', 'pulse-dns', 'pulse-icmp', 'mipip', 'mgre', 'm6to4', '6to4', 'mxlan', 'mtls', 'mgrpc', 'mws', 'mstealth', 'mdns', 'micmp'].includes(t)) return 'mpulse_direct';
   return 'mpulse_rev';
 }
 function mcBpCat(tr) {
@@ -28931,8 +28934,9 @@ function onTunnelEngineChange() {
       <option value="pulse-stealth">MStealth (X25519 AEAD)</option>
       <option value="udpsmux">MUDPSMux (KCP + smux + FEC + Pad)</option>
       <option value="pulse-kcp">MKCP (UDP Shadow + FEC · BBR)</option>
-      <option value="pulse-l3">Pulse-L3 (Kernel GRE · 8 vIPs · IPsec ESP)</option>
-      <option value="pulse-mesh">Pulse-Mesh (Kernel VXLAN · 8 vIPs · IPsec ESP)</option>`;
+      <option value="pulse-l3">MGRE (Kernel GRE · 8 vIPs · NAT/MTU Safe)</option>
+      <option value="pulse-6to4">M6to4 (SIT 6-to-4 + IP6GRE · 8 vIPs)</option>
+      <option value="pulse-mesh">MXLAN (Kernel VXLAN · UDP · 8 vIPs)</option>`;
   } else if (isGost && $('t-trans')) {
     if ($('t-trans-lbl')) $('t-trans-lbl').textContent = 'Transport (GOST v3 Direct Encrypted)';
     $('t-trans').innerHTML = `
@@ -35911,8 +35915,9 @@ function onEditTunnelEngineChange(presetTrans, presetIpMode) {
     const cur = presetTrans || $('te-trans').value;
     const mpMap = {
       mpulse_direct: [
-        ['pulse-l3',             'MGRE (Kernel GRE · 8-vIP · IPsec)'],
-        ['pulse-mesh',           'MXLAN (Kernel VXLAN · 8-vIP · IPsec)']
+        ['pulse-l3',             'MGRE (Kernel GRE · 8-vIP · NAT/MTU Safe)'],
+        ['pulse-6to4',           'M6to4 (SIT 6-to-4 + IP6GRE · 8-vIP)'],
+        ['pulse-mesh',           'MXLAN (Kernel VXLAN · UDP · 8-vIP)']
       ],
       mpulse_rev: [
         ['pulse-reality',    'MReality Reverse (TLS 1.3 Mimic · BBR)'],
@@ -36098,6 +36103,16 @@ function onEditTunnelEngineChange(presetTrans, presetIpMode) {
       if (cur === 'v6') cur = '6to6';
     } else if (canon === 'vxlan') {
       opts = [['v4','VXLAN IPv4'],['v6','VXLAN IPv6']];
+    } else if (canon === 'mpulse') {
+      const selTr = ($('te-trans') && $('te-trans').value) || '';
+      if (selTr === 'pulse-6to4') {
+        opts = [['6to4','6to4 (SIT IPv6-in-IPv4 + IP6GRE)']];
+        cur = '6to4';
+      } else if (selTr === 'pulse-l3') {
+        opts = [['v4','IPv4 (GRE 4-to-4 · 8-vIP)'],['6to4','6to4 (SIT + IP6GRE · 8-vIP)'],['v6','IPv6 (IP6GRE 6-to-6)']];
+      } else if (selTr === 'pulse-mesh') {
+        opts = [['v4','IPv4 (VXLAN UDP · 8-vIP)'],['v6','IPv6 (VXLAN UDP · 8-vIP)']];
+      }
     }
     $('te-ipmode').innerHTML = opts.map(([v, l]) => `<option value="${v}">${l}</option>`).join('');
     $('te-ipmode').value = opts.some(([v]) => v === cur) ? cur : opts[0][0];
@@ -36122,7 +36137,32 @@ function isEditProtoSwitched() {
   return false;
 }
 
+function syncTeMpIpMode() {
+  const eng = ($('te-engine') && $('te-engine').value) || '';
+  if (mcCanonicalEng(eng) !== 'mpulse' || !$('te-ipmode')) return;
+  const selTr = ($('te-trans') && $('te-trans').value) || '';
+  const cur = String($('te-ipmode').value || 'v4').toLowerCase();
+  let opts = [['v4','IPv4'],['v6','IPv6'],['v64','Iran IPv6 ⇄ Foreign IPv4'],['v46','Iran IPv4 ⇄ Foreign IPv6']];
+  let want = cur;
+  if (selTr === 'pulse-6to4') {
+    opts = [['6to4','6to4 (SIT IPv6-in-IPv4 + IP6GRE)']];
+    want = '6to4';
+  } else if (selTr === 'pulse-l3') {
+    opts = [['v4','IPv4 (GRE 4-to-4 · 8-vIP)'],['6to4','6to4 (SIT + IP6GRE · 8-vIP)'],['v6','IPv6 (IP6GRE 6-to-6)']];
+  } else if (selTr === 'pulse-mesh') {
+    opts = [['v4','IPv4 (VXLAN UDP · 8-vIP)'],['v6','IPv6 (VXLAN UDP · 8-vIP)']];
+  }
+  const sig = opts.map(o => o[0]).join(',');
+  if ($('te-ipmode').dataset.mpSig !== sig) {
+    $('te-ipmode').dataset.mpSig = sig;
+    $('te-ipmode').innerHTML = opts.map(([v, l]) => `<option value="${v}">${l}</option>`).join('');
+    $('te-ipmode').value = opts.some(([v]) => v === want) ? want : opts[0][0];
+    if (typeof syncTeSideIpVersFromMode === 'function') syncTeSideIpVersFromMode();
+  }
+}
+
 function updateEditProtoWarn() {
+  syncTeMpIpMode();
   if (typeof clearTeTestResult === 'function') clearTeTestResult();
   const w = $('te-proto-warn');
   const btn = $('btn-te-save');
@@ -45746,8 +45786,9 @@ async function suRunFullCloneRestore() {
             <label class="m4-chk"><input type="checkbox" class="m4-st-mc" data-eng="mpulse" data-tr="pulse-xhttpsmux" data-ipm="auto" data-lbl="MPulse XHTTPSMUX (BBR)" onchange="syncM4SmartEst()"><span>MXHTTPS-MUX</span></label>
             <label class="m4-chk"><input type="checkbox" class="m4-st-mc" data-eng="mpulse" data-tr="pulse-kcp" data-ipm="auto" data-lbl="MPulse KCP (BBR)" onchange="syncM4SmartEst()"><span>MKCP</span></label>
             <label class="m4-chk"><input type="checkbox" class="m4-st-mc" data-eng="mpulse" data-tr="udpsmux" data-ipm="auto" data-lbl="MUDPSMux (FEC+Pad)" checked onchange="syncM4SmartEst()"><span>MUDPSMux</span></label>
-            <label class="m4-chk"><input type="checkbox" class="m4-st-mc" data-eng="mpulse" data-tr="pulse-l3" data-ipm="v4" data-lbl="MPulse L3 (8-vIP GRE)" checked onchange="syncM4SmartEst()"><span>MPulse L3</span></label>
-            <label class="m4-chk"><input type="checkbox" class="m4-st-mc" data-eng="mpulse" data-tr="pulse-mesh" data-ipm="v4" data-lbl="MPulse Mesh (8-vIP VXLAN)" checked onchange="syncM4SmartEst()"><span>MPulse Mesh</span></label>
+            <label class="m4-chk"><input type="checkbox" class="m4-st-mc" data-eng="mpulse" data-tr="pulse-l3" data-ipm="v4" data-lbl="MGRE (8-vIP GRE)" checked onchange="syncM4SmartEst()"><span>MGRE</span></label>
+            <label class="m4-chk"><input type="checkbox" class="m4-st-mc" data-eng="mpulse" data-tr="pulse-l3" data-ipm="6to4" data-lbl="M6to4 (SIT+IP6GRE 8-vIP)" checked onchange="syncM4SmartEst()"><span>M6to4</span></label>
+            <label class="m4-chk"><input type="checkbox" class="m4-st-mc" data-eng="mpulse" data-tr="pulse-mesh" data-ipm="v4" data-lbl="MXLAN (8-vIP VXLAN)" checked onchange="syncM4SmartEst()"><span>MXLAN</span></label>
             <label class="m4-chk"><input type="checkbox" class="m4-st-mc" data-eng="rathole" data-tr="tcp" data-ipm="auto" data-lbl="Rathole TCP" onchange="syncM4SmartEst()"><span>Rathole TCP</span></label>
             <label class="m4-chk"><input type="checkbox" class="m4-st-mc" data-eng="backhaul" data-tr="tcp" data-ipm="auto" data-lbl="Backhaul TCP" onchange="syncM4SmartEst()"><span>TCP</span></label>
             <label class="m4-chk"><input type="checkbox" class="m4-st-mc" data-eng="backhaul" data-tr="tcpmux" data-ipm="auto" data-lbl="Backhaul TCPMUX" checked onchange="syncM4SmartEst()"><span>TCPMUX</span></label>
@@ -46414,10 +46455,11 @@ function renderM4SmartState(j) {
 <script>
 /* ═════════ MODE 4 — QUICK/PRO NEW TUNNEL + PAIR-PING + S2S COPY + CTRL+K ═════════ */
 const M4_TUN_TRANSPORTS = {
-  // 1. MPulse Direct (Kernel GRE & VXLAN + Auto 8-vIP + IPsec ESP)
+  // 1. MPulse Direct (Kernel GRE, 6to4 SIT+IP6GRE & VXLAN + Auto 8-vIP · NAT/MTU Safe)
   mpulse_direct: [
-    ['pulse-l3',             'MGRE (Kernel GRE · 8-vIP · IPsec)'],
-    ['pulse-mesh',           'MXLAN (Kernel VXLAN · 8-vIP · IPsec)']
+    ['pulse-l3',             'MGRE (Kernel GRE · 8-vIP · NAT/MTU Safe)'],
+    ['pulse-6to4',           'M6to4 (SIT 6-to-4 + IP6GRE · 8-vIP)'],
+    ['pulse-mesh',           'MXLAN (Kernel VXLAN · UDP · 8-vIP)']
   ],
   // 2. MPulse Reverse (Foreign -> Iran Stealth, MUX, Gaming & Rescue)
   mpulse_rev: [
@@ -46666,8 +46708,12 @@ function m4SyncTunDynamicFields() {
     let ipOpts = [];
     if (apiEng === 'ip6gre') {
       ipOpts = [['v6','IPv6 (6-to-6)']];
-    } else if (apiEng === 'mpulse' && (tr === 'pulse-l3' || tr === 'pulse-mesh' || tr === 'pulse-ipip')) {
-      ipOpts = [['v4','IPv4 (8-vIP Auto)'], ['v6','IPv6 (8-vIP Dual-Stack)']];
+    } else if (apiEng === 'mpulse' && tr === 'pulse-6to4') {
+      ipOpts = [['6to4','6to4 (SIT IPv6-in-IPv4 + IP6GRE)']];
+    } else if (apiEng === 'mpulse' && tr === 'pulse-l3') {
+      ipOpts = [['v4','IPv4 (GRE 4-to-4 · 8-vIP)'], ['6to4','6to4 (SIT + IP6GRE · 8-vIP)'], ['v6','IPv6 (IP6GRE 6-to-6)']];
+    } else if (apiEng === 'mpulse' && (tr === 'pulse-mesh' || tr === 'pulse-ipip')) {
+      ipOpts = [['v4','IPv4 (VXLAN UDP · 8-vIP)'], ['v6','IPv6 (VXLAN UDP · 8-vIP)']];
     } else if (apiEng === 'gre') {
       ipOpts = [['v4','IPv4 (4-to-4)'], ['6to4','GRE 6-to-4 (Over IPv4)'], ['v6','IPv6 (6-to-6)']];
     } else if (isKernel) {

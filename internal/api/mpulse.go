@@ -55,7 +55,8 @@ func cachedMPulsePanelID() string {
 // mpulseTransportSpec describes a normalized MPulse transport.
 type mpulseTransportSpec struct {
 	Transport string // canonical MPulse transport ID
-	Kernel    bool   // pulse-l3 (MGRE) / pulse-mesh (MXLAN)
+	Kernel    bool   // pulse-l3 (MGRE / M6to4) / pulse-mesh (MXLAN)
+	Force6to4 bool   // true when transport alias explicitly requests 6to4 (SIT + IP6GRE)
 	UDPBased  bool   // UDP control channel (udp / udpmux / udpsmux / pulse-kcp / pulse-kcpmux / pulse-udp / udp-game / pulse-mesh)
 	UDPOnly   bool   // raw UDP datagrams only (no TCP listener on entry: "udp")
 	Direct    bool   // true for Iran->Foreign direct dial (pulse-mtls / MTLS)
@@ -160,6 +161,10 @@ func normalizeMPulseTransport(raw string) mpulseTransportSpec {
 	case "pulse-l3", "pulse_l3", "mgre", "l3", "gre", "ip6gre":
 		spec.Transport = "pulse-l3"
 		spec.Kernel = true
+	case "pulse-6to4", "pulse_6to4", "m6to4", "6to4", "sit":
+		spec.Transport = "pulse-l3"
+		spec.Kernel = true
+		spec.Force6to4 = true
 	case "pulse-mesh", "pulse_mesh", "mxlan", "mvxlan", "mesh", "vxlan":
 		spec.Transport = "pulse-mesh"
 		spec.Kernel = true
@@ -282,6 +287,13 @@ func mpulseIfaceName(rawToken string, tunnelID int64, transport string) string {
 		prefix = "mpip_"
 	}
 	return prefix + hex.EncodeToString(h[:3])
+}
+
+// mpulseSITIfaceName reproduces MPulse's DeriveSITIfaceName for 6to4 cleanup & diagnostics.
+func mpulseSITIfaceName(rawToken string, tunnelID int64) string {
+	tok := deriveMPulseToken(rawToken, tunnelID)
+	h := blake2s.Sum256([]byte("mpulse-sit-if-v1|" + strings.TrimSpace(tok)))
+	return "mps6_" + hex.EncodeToString(h[:3])
 }
 
 // mpulseDeriveIPsecPort matches MPulse v1.7.1's deterministic ESP-in-UDP port derivation
@@ -425,7 +437,10 @@ func buildMPulseDeployScripts(t *db.Tunnel, iran, foreign *db.Server, ports []in
 		exitCfg["allow_all_ports"] = true
 	}
 
-	kernelEnc := ex.KernelEncrypt == nil || *ex.KernelEncrypt
+	// Pure kernel GRE / 6to4 / VXLAN by default (no forced IPsec ESP-in-UDP that breaks 1:1 NAT & UDP-filtered links).
+	// IPsec ESP is opt-in only when ex.KernelEncrypt is explicitly true.
+	kernelEnc := ex.KernelEncrypt != nil && *ex.KernelEncrypt
+	is6to4Kernel := false
 	useV6Kernel := false
 	vxlanPort := 4789
 	ipsecPort := 0
@@ -433,10 +448,13 @@ func buildMPulseDeployScripts(t *db.Tunnel, iran, foreign *db.Server, ports []in
 	frKernelIP := ""
 
 	if spec.Kernel {
-		// Kernel data plane (GRE / VXLAN) with 8 auto virtual IPs + IPsec ESP: both ends dial each other by IP.
-		useV6Kernel = (ipMode == "v6" || ipMode == "6to6") && iranHasV6 && forHasV6
+		// Kernel data plane (GRE / 6to4 SIT+IP6GRE / VXLAN) with 8 auto virtual IPs.
+		is6to4Kernel = spec.Transport == "pulse-l3" && (spec.Force6to4 || ipMode == "6to4")
+		useV6Kernel = !is6to4Kernel && (ipMode == "v6" || ipMode == "6to6") && iranHasV6 && forHasV6
 		modeStr := "v4"
-		if useV6Kernel {
+		if is6to4Kernel {
+			modeStr = "6to4"
+		} else if useV6Kernel {
 			modeStr = "v6"
 		}
 		irKernelIP = mpulseIPForFamily(iran, useV6Kernel, iranV4)
@@ -463,10 +481,14 @@ func buildMPulseDeployScripts(t *db.Tunnel, iran, foreign *db.Server, ports []in
 		if !kernelEnc {
 			entryCfg["kernel_encrypt"] = false
 			exitCfg["kernel_encrypt"] = false
-		} else if !useV6Kernel {
-			ipsecPort = mpulseDeriveIPsecPort(token, spec.Transport, vxlanPort)
-			entryCfg["ipsec_port"] = ipsecPort
-			exitCfg["ipsec_port"] = ipsecPort
+		} else {
+			entryCfg["kernel_encrypt"] = true
+			exitCfg["kernel_encrypt"] = true
+			if !useV6Kernel {
+				ipsecPort = mpulseDeriveIPsecPort(token, spec.Transport, vxlanPort)
+				entryCfg["ipsec_port"] = ipsecPort
+				exitCfg["ipsec_port"] = ipsecPort
+			}
 		}
 	} else {
 		listenWild := strings.Trim(strings.TrimSpace(bindWild), "[]")
@@ -689,6 +711,13 @@ func buildMPulseDeployScripts(t *db.Tunnel, iran, foreign *db.Server, ports []in
   ip6tables -w 5 -C INPUT -p 41 -m comment --comment %[1]s -j ACCEPT 2>/dev/null || ip6tables -w 5 -I INPUT -p 41 -m comment --comment %[1]s -j ACCEPT 2>/dev/null || true
 ) 200>/run/mc-ipt.lock
 `, tag)
+		} else if is6to4Kernel {
+			fmt.Fprintf(&kOpen, `(
+  flock -w 10 200 2>/dev/null || true
+  iptables -w 5 -C INPUT -p 41 -m comment --comment %[1]s -j ACCEPT 2>/dev/null || iptables -w 5 -I INPUT -p 41 -m comment --comment %[1]s -j ACCEPT 2>/dev/null || true
+  ip6tables -w 5 -C INPUT -p 47 -m comment --comment %[1]s -j ACCEPT 2>/dev/null || ip6tables -w 5 -I INPUT -p 47 -m comment --comment %[1]s -j ACCEPT 2>/dev/null || true
+) 200>/run/mc-ipt.lock
+`, tag)
 		} else {
 			fmt.Fprintf(&kOpen, `(
   flock -w 10 200 2>/dev/null || true
@@ -710,12 +739,13 @@ func buildMPulseDeployScripts(t *db.Tunnel, iran, foreign *db.Server, ports []in
 		}
 		mpIf := mpulseIfaceName(t.Token, t.ID, spec.Transport)
 		ifaceStop := fmt.Sprintf("ip link del %[1]s 2>/dev/null || true\nip tunnel del %[1]s 2>/dev/null || true\nip -6 tunnel del %[1]s 2>/dev/null || true\n", mpIf)
-		entryXfrmStop := ""
-		exitXfrmStop := ""
-		if kernelEnc {
-			entryXfrmStop = mpulseIPsecCleanupScript(token, spec.Transport, "entry", irKernelIP, frKernelIP, vxlanPort)
-			exitXfrmStop = mpulseIPsecCleanupScript(token, spec.Transport, "exit", frKernelIP, irKernelIP, vxlanPort)
+		if is6to4Kernel {
+			sitIf := mpulseSITIfaceName(t.Token, t.ID)
+			ifaceStop += fmt.Sprintf("ip link del %[1]s 2>/dev/null || true\nip tunnel del %[1]s 2>/dev/null || true\n", sitIf)
 		}
+		// Always scrub any stale XFRM state/policy from older v2.0.2 kernel_encrypt=true runs.
+		entryXfrmStop := mpulseIPsecCleanupScript(token, spec.Transport, "entry", irKernelIP, frKernelIP, vxlanPort)
+		exitXfrmStop := mpulseIPsecCleanupScript(token, spec.Transport, "exit", frKernelIP, irKernelIP, vxlanPort)
 		entryPrep = cleanFilterRules + entryXfrmStop + ifaceStop + kOpen.String()
 		entryStop = cleanFilterRules + entryXfrmStop + ifaceStop
 		exitPrep = cleanFilterRules + exitXfrmStop + ifaceStop + kOpen.String()
@@ -741,10 +771,14 @@ func buildMPulseDeployScripts(t *db.Tunnel, iran, foreign *db.Server, ports []in
 		sysctl := tunnelKernelSysctlTuning + "\n" + bbrPrep
 		natMTUPatch := ""
 		if spec.Kernel {
-			sysctl = "modprobe ipip 2>/dev/null || true\nmodprobe ip_gre 2>/dev/null || true\nmodprobe ip6_tunnel 2>/dev/null || true\nmodprobe ip6_gre 2>/dev/null || true\nmodprobe vxlan 2>/dev/null || true\nmodprobe xfrm_user 2>/dev/null || true\nmodprobe esp4 2>/dev/null || true\nmodprobe esp6 2>/dev/null || true\n" + bbrPrep + "\nsysctl -w net.ipv4.ip_forward=1 net.ipv6.conf.all.forwarding=1 >/dev/null 2>&1 || true"
+			sysctl = "modprobe sit 2>/dev/null || true\nmodprobe ipip 2>/dev/null || true\nmodprobe ip_gre 2>/dev/null || true\nmodprobe ip6_tunnel 2>/dev/null || true\nmodprobe ip6_gre 2>/dev/null || true\nmodprobe vxlan 2>/dev/null || true\nmodprobe xfrm_user 2>/dev/null || true\nmodprobe esp4 2>/dev/null || true\nmodprobe esp6 2>/dev/null || true\n" + bbrPrep + "\nsysctl -w net.ipv4.ip_forward=1 net.ipv6.conf.all.forwarding=1 net.ipv4.tcp_mtu_probing=1 >/dev/null 2>&1 || true"
 			isV6Flag := "0"
 			if useV6Kernel {
 				isV6Flag = "1"
+			}
+			is6to4Flag := "0"
+			if is6to4Kernel {
+				is6to4Flag = "1"
 			}
 			kEncFlag := "0"
 			if kernelEnc {
@@ -754,12 +788,12 @@ func buildMPulseDeployScripts(t *db.Tunnel, iran, foreign *db.Server, ports []in
 			if ex.MTU >= 900 && ex.MTU <= 1500 {
 				expMTU = ex.MTU
 			}
-			// Runtime NAT local_addr & physical NIC MTU self-heal for kernel modes (GRE / VXLAN / IPIP).
+			// Runtime NAT local_addr & physical NIC MTU self-heal for kernel modes (GRE / 6to4 / VXLAN).
 			// Safe because mc_sig does not cover local_addr, remote_addr, or mtu.
 			natMTUPatch = fmt.Sprintf(`if command -v python3 >/dev/null 2>&1; then
-  python3 - %s %s %s %d %s <<'MC_NAT_PY'
+  python3 - %s %s %s %d %s %s <<'MC_NAT_PY'
 import json, re, subprocess, sys
-path, tr, is_v6, exp_mtu, k_enc = sys.argv[1], sys.argv[2], sys.argv[3] == "1", int(sys.argv[4]), sys.argv[5] == "1"
+path, tr, is_v6, exp_mtu, k_enc, is_6to4 = sys.argv[1], sys.argv[2], sys.argv[3] == "1", int(sys.argv[4]), sys.argv[5] == "1", sys.argv[6] == "1"
 try:
     with open(path, "r") as f:
         cfg = json.load(f)
@@ -779,7 +813,14 @@ if remote:
     det_dev = m_dev.group(1) if m_dev else ""
     if not is_v6:
         addrs = sh(["ip", "-4", "-o", "addr", "show"])
-        local_ok = bool(local) and bool(re.search(r"\binet\s+" + re.escape(local) + r"/", addrs))
+        local_ok = False
+        if local:
+            for ln in addrs.splitlines():
+                parts = ln.split()
+                if len(parts) >= 4 and parts[1] != "lo" and not parts[1].startswith(("mpl3_", "mpmsh_", "mps6_", "gre", "sit", "tun", "vxlan", "wg", "bp", "ez", "docker", "veth", "br-")):
+                    if parts[3].split("/")[0] == local:
+                        local_ok = True
+                        break
         if not local_ok:
             if not det_src:
                 m_s2 = re.search(r"\bsrc\s+([^\s]+)", sh(["ip", "-4", "route", "get", "1.1.1.1"]))
@@ -798,14 +839,17 @@ if remote:
         if m_mtu:
             nic_mtu = int(m_mtu.group(1))
             if tr == "pulse-mesh":
-                overhead = 70 if is_v6 else 50
-            elif tr == "pulse-ipip":
-                overhead = 40 if is_v6 else 20
+                overhead, cap = (82 if is_v6 else 62), (1360 if is_v6 else 1380)
+            elif is_6to4:
+                overhead, cap = 82, 1360
+            elif is_v6:
+                overhead, cap = 62, 1380
             else:
-                overhead = 48 if is_v6 else 28
+                overhead, cap = 42, 1400
             if k_enc:
-                overhead += 64
-            safe_mtu = max(900, min(1500, nic_mtu - overhead))
+                overhead += 80
+                cap -= 80
+            safe_mtu = max(900, min(cap, nic_mtu - overhead))
             cur_mtu = int(cfg.get("mtu") or 0)
             if cur_mtu <= 0 or cur_mtu > safe_mtu:
                 cfg["mtu"] = safe_mtu
@@ -818,7 +862,7 @@ if changed:
         f.truncate()
 MC_NAT_PY
 fi
-`, jsonPath, spec.Transport, isV6Flag, expMTU, kEncFlag)
+`, jsonPath, spec.Transport, isV6Flag, expMTU, kEncFlag, is6to4Flag)
 		}
 		return fmt.Sprintf(`set -e
 BIN=$(command -v mpulse 2>/dev/null || true)

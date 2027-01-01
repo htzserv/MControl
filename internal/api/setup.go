@@ -1723,7 +1723,7 @@ for svc in /etc/systemd/system/mcontrol-tun-*.service /etc/systemd/system/backha
   rm -f "$svc" 2>/dev/null || true
 done
 rm -rf /etc/mcontrol/tunnels /tmp/mc-bench-* /run/mc_bench_sink.pid /run/mc_bench_fw.list /run/backpack/mcontrol-tun-*.sock /run/mcontrol-ez-*.sock 2>/dev/null || true
-for ifc in $(ip -o link show 2>/dev/null | awk -F': ' '{sub(/@.*/,"",$2); name=$2; if(name ~ /^(gre0|gretap0|erspan0|ip6tnl0|ip6gre0|tunl0|sit0|lo)$/) next; if(name ~ /^(mctun[0-9]+|mcvip[0-9]+|sit_mctun[0-9]+|mcb[a-z0-9]+|sit_mcb[a-z0-9]+|wg_mc[0-9]+|mpl3_[0-9a-f]+|mpmsh_[0-9a-f]+|mpip_[0-9a-f]+|bp[0-9]+|bpawg[0-9]+|bpk[0-9]+|ez[0-9]+|gre[1-9][0-9]*|gre_[a-zA-Z0-9_-]+|ipip[1-9][0-9]*|ipip_[a-zA-Z0-9_-]+|sit_[a-zA-Z0-9_-]+|vxlan[0-9]*|vxlan_[a-zA-Z0-9_-]+)$/) print name}'); do
+for ifc in $(ip -o link show 2>/dev/null | awk -F': ' '{sub(/@.*/,"",$2); name=$2; if(name ~ /^(gre0|gretap0|erspan0|ip6tnl0|ip6gre0|tunl0|sit0|lo)$/) next; if(name ~ /^(mctun[0-9]+|mcvip[0-9]+|sit_mctun[0-9]+|mcb[a-z0-9]+|sit_mcb[a-z0-9]+|wg_mc[0-9]+|mpl3_[0-9a-f]+|mpmsh_[0-9a-f]+|mps6_[0-9a-f]+|mpip_[0-9a-f]+|bp[0-9]+|bpawg[0-9]+|bpk[0-9]+|ez[0-9]+|gre[1-9][0-9]*|gre_[a-zA-Z0-9_-]+|ipip[1-9][0-9]*|ipip_[a-zA-Z0-9_-]+|sit_[a-zA-Z0-9_-]+|vxlan[0-9]*|vxlan_[a-zA-Z0-9_-]+)$/) print name}'); do
   ip link del "$ifc" >/dev/null 2>&1 || true
   ip tunnel del "$ifc" >/dev/null 2>&1 || true
   ip -6 tunnel del "$ifc" >/dev/null 2>&1 || true
@@ -1771,7 +1771,7 @@ for svc in /etc/systemd/system/mcontrol-tun-*.service /etc/systemd/system/backha
   rm -f "$svc" 2>/dev/null || true
 done
 rm -rf /etc/mcontrol/tunnels /tmp/mc-bench-* /run/mc_bench_sink.pid /run/mc_bench_fw.list /run/backpack/mcontrol-tun-*.sock /run/mcontrol-ez-*.sock 2>/dev/null || true
-for ifc in $(ip -o link show 2>/dev/null | awk -F': ' '{sub(/@.*/,"",$2); if($2 ~ /^(mctun[0-9]+|mcvip[0-9]+|sit_mctun[0-9]+|mcb[a-z0-9]+|sit_mcb[a-z0-9]+|wg_mc[0-9]+|mpl3_[0-9a-f]+|mpmsh_[0-9a-f]+|mpip_[0-9a-f]+|bp[0-9]+|bpawg[0-9]+|bpk[0-9]+|ez[0-9]+)$/) print $2}'); do
+for ifc in $(ip -o link show 2>/dev/null | awk -F': ' '{sub(/@.*/,"",$2); if($2 ~ /^(mctun[0-9]+|mcvip[0-9]+|sit_mctun[0-9]+|mcb[a-z0-9]+|sit_mcb[a-z0-9]+|wg_mc[0-9]+|mpl3_[0-9a-f]+|mpmsh_[0-9a-f]+|mps6_[0-9a-f]+|mpip_[0-9a-f]+|bp[0-9]+|bpawg[0-9]+|bpk[0-9]+|ez[0-9]+)$/) print $2}'); do
   ip link del "$ifc" >/dev/null 2>&1 || true
   ip tunnel del "$ifc" >/dev/null 2>&1 || true
   ip -6 tunnel del "$ifc" >/dev/null 2>&1 || true

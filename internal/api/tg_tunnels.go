@@ -868,7 +868,8 @@ func (h *Handler) tgRenderTunnelWizardPage(token string, chatID, msgID int64, wi
 			}
 		case "mpulse_direct":
 			kb = [][]map[string]string{
-				{tgBtn("MGRE (Kernel)", "mc:tw:tr:pulse-l3"), tgBtn("MXLAN (Kernel)", "mc:tw:tr:pulse-mesh")},
+				{tgBtn("MGRE (Kernel GRE)", "mc:tw:tr:pulse-l3"), tgBtn("M6to4 (SIT+IP6GRE)", "mc:tw:tr:pulse-6to4")},
+				{tgBtn("MXLAN (Kernel VXLAN)", "mc:tw:tr:pulse-mesh")},
 			}
 		case "mpulse_rev", "mpulse":
 			kb = [][]map[string]string{
@@ -936,7 +937,8 @@ func (h *Handler) tgRenderTunnelWizardPage(token string, chatID, msgID int64, wi
 			}
 		case "kernel":
 			kb = [][]map[string]string{
-				{tgBtn("Pulse-L3 (8-vIP GRE)", "mc:tw:tr:pulse-l3"), tgBtn("Pulse-Mesh (8-vIP VXLAN)", "mc:tw:tr:pulse-mesh")},
+				{tgBtn("MGRE (8-vIP GRE)", "mc:tw:tr:pulse-l3"), tgBtn("M6to4 (SIT+IP6GRE)", "mc:tw:tr:pulse-6to4")},
+				{tgBtn("MXLAN (8-vIP VXLAN)", "mc:tw:tr:pulse-mesh")},
 			}
 		default:
 			kb = [][]map[string]string{

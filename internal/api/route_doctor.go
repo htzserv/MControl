@@ -553,24 +553,35 @@ fi
 		addRec("mpulse_rev", "pulse-reality", bestIPMode, "chrome", true, "MReality (SNI Frag)", "TLS mimic + Multi-Chunk SNI split + fallback", "شبیه‌سازی TLS + شکستن SNI + فالبک", 96)
 		addRec("mpulse_rev", "pulse-stealth-rev", bestIPMode, "chrome", false, "MStealth-Rev (X25519)", "Zero TLS signature, reverse ephemeral X25519 AEAD", "بدون هیچ اثرانگشت TLS با کلید موقت X25519", 93)
 		addRec("mpulse_rev", "pulse-realitymux", bestIPMode, "firefox", true, "MReality-MUX (QoS + Frag)", "Multi-lane stealth with 3-tier anti-bufferbloat QoS", "چندلاین ضد-DPI با اولویت‌بندی QoS", 90)
-	} else if udpOK && !lossHigh && greOK && kernelOK && tcpDirectOK {
+	} else if greOK && !lossHigh && kernelOK {
 		verdictStatus = "good"
-		headlineEN = "All paths open — GRE Direct ready"
-		headlineFA = "همه مسیرها باز است — MGRE مستقیم آماده است"
-		diagEN = "TCP, UDP & real GRE (proto 47) all passed with low packet loss."
-		diagFA = "TCP، UDP و GRE واقعی (پروتکل ۴۷) همگی با اتلاف کم باز هستند."
-		addRec("mpulse_direct", "pulse-l3", bestIPMode, "chrome", false, "MGRE Direct (GRE · 8-vIP)", "Direct kernel GRE overlay with 8 virtual IPs", "تانل کرنلی GRE با ۸ آی‌پی مجازی و سرعت خط", 98)
-		addRec("mpulse_direct", "pulse-mesh", bestIPMode, "chrome", false, "MXLAN Direct (VXLAN · 8-vIP)", "UDP-based kernel VXLAN overlay (NAT-safe)", "تانل کرنلی VXLAN روی UDP (سازگار با NAT)", 96)
-		addRec("mpulse_rev", "pulse-reality", bestIPMode, "chrome", false, "MReality (TLS Mimic + BBR)", "High speed + strong anti-DPI protection", "سرعت بسیار بالا و مقاومت عالی", 95)
+		if udpOK {
+			headlineEN = "All paths open — MGRE / M6to4 / MXLAN ready"
+			headlineFA = "همه مسیرها باز است — MGRE، M6to4 و MXLAN آماده‌اند"
+			diagEN = "TCP, UDP & real GRE (proto 47) all passed with low packet loss."
+			diagFA = "TCP، UDP و GRE واقعی (پروتکل ۴۷) همگی با اتلاف کم باز هستند."
+		} else {
+			headlineEN = "GRE (proto 47) open (UDP filtered) — use MGRE or M6to4"
+			headlineFA = "GRE واقعی (پروتکل ۴۷) باز است — MGRE یا M6to4 بزنید"
+			diagEN = "Direct kernel GRE (proto 47) passed even though UDP is filtered."
+			diagFA = "پروتکل ۴۷ (GRE) مستقیم با موفقیت پاسخ داد؛ MGRE بدون نیاز به UDP کار می‌کند."
+		}
+		addRec("mpulse_direct", "pulse-l3", bestIPMode, "chrome", false, "MGRE Direct (GRE · 8-vIP · NAT/MTU Safe)", "Pure kernel GRE with NAT local_addr, safe MTU & TCPMSS", "تانل کرنلی GRE خالص با NAT/MTU خودکار و ۸ آی‌پی مجازی", 98)
+		addRec("mpulse_direct", "pulse-6to4", "6to4", "chrome", false, "M6to4 Direct (SIT + IP6GRE · 8-vIP)", "Protocol-41 SIT + IP6GRE overlay over IPv4", "تانل 6to4 (SIT + IP6GRE) روی بستر IPv4", 96)
+		if udpOK {
+			addRec("mpulse_direct", "pulse-mesh", bestIPMode, "chrome", false, "MXLAN Direct (VXLAN · UDP · 8-vIP)", "UDP-based kernel VXLAN overlay (NAT-safe)", "تانل کرنلی VXLAN روی UDP (سازگار با NAT)", 95)
+		} else {
+			addRec("mpulse_rev", "pulse-reality", bestIPMode, "chrome", false, "MReality (TLS Mimic + BBR)", "High speed + strong anti-DPI protection over TCP", "سرعت بسیار بالا و مقاومت عالی روی TCP", 94)
+		}
 	} else if udpOK && !lossHigh && kernelOK && tcpDirectOK {
 		verdictStatus = "good"
-		headlineEN = "UDP open, GRE blocked — use MXLAN or MReality"
-		headlineFA = "UDP باز است، GRE بسته — MXLAN یا MReality بزنید"
-		diagEN = "Protocol 47 (GRE) did not reply; VXLAN over UDP passes cleanly."
-		diagFA = "پروتکل ۴۷ (GRE) پاسخ نداد؛ VXLAN روی UDP یا MReality انتخاب بهتری است."
-		addRec("mpulse_direct", "pulse-mesh", bestIPMode, "chrome", false, "MXLAN Direct (VXLAN · 8-vIP)", "UDP-based kernel VXLAN bypasses GRE block", "عبور از مسدودسازی GRE با VXLAN روی UDP", 97)
-		addRec("mpulse_rev", "pulse-reality", bestIPMode, "chrome", false, "MReality (TLS Mimic + BBR)", "High speed reverse TCP with BBR", "سرعت بالا و پایدار روی TCP با BBR", 95)
-		addRec("mpulse_rev", "udpsmux", bestIPMode, "chrome", false, "MUDPSMux (KCP + FEC)", "Real kcp-go + smux v2 + FEC 10+3 + padding", "مبتنی بر kcp-go واقعی + smux v2 + FEC", 92)
+		headlineEN = "UDP open, GRE blocked — use MXLAN or M6to4"
+		headlineFA = "UDP باز است، GRE بسته — MXLAN یا M6to4 بزنید"
+		diagEN = "Protocol 47 (GRE) did not reply; VXLAN over UDP or 6to4 SIT bypasses GRE blocks."
+		diagFA = "پروتکل ۴۷ (GRE) پاسخ نداد؛ VXLAN روی UDP یا 6to4 (پروتکل ۴۱) بهترین انتخاب است."
+		addRec("mpulse_direct", "pulse-mesh", bestIPMode, "chrome", false, "MXLAN Direct (VXLAN · UDP · 8-vIP)", "UDP-based kernel VXLAN bypasses GRE block", "عبور از مسدودسازی GRE با VXLAN روی UDP", 97)
+		addRec("mpulse_direct", "pulse-6to4", "6to4", "chrome", false, "M6to4 Direct (SIT + IP6GRE · 8-vIP)", "Protocol-41 SIT bypasses Protocol-47 GRE block", "عبور از مسدودسازی GRE با پروتکل ۴۱ (6to4)", 95)
+		addRec("mpulse_rev", "pulse-reality", bestIPMode, "chrome", false, "MReality (TLS Mimic + BBR)", "High speed reverse TCP with BBR", "سرعت بالا و پایدار روی TCP با BBR", 94)
 	} else if lossHigh && udpOK {
 		verdictStatus = "limited"
 		headlineEN = "Packet loss detected — use FEC / QoS"

@@ -724,6 +724,7 @@ func (h *Handler) runSmartTunnelJob(iran, foreign *db.Server, customName, normPo
 				{Engine: "mpulse", Transport: "pulse-kcp", IPMode: stack, Underlay: "ip", Label: "MKCP Reverse (" + stackTag + ")"},
 				{Engine: "mpulse", Transport: "udpsmux", IPMode: stack, Underlay: "ip", Label: "MUDPSMux FEC (" + stackTag + ")"},
 				{Engine: "mpulse", Transport: "pulse-l3", IPMode: stack, Underlay: "ip", Label: "MGRE Direct (" + stackTag + " 8-vIP)"},
+				{Engine: "mpulse", Transport: "pulse-l3", IPMode: "6to4", Underlay: "ip", Label: "M6to4 Direct (SIT + IP6GRE 8-vIP)"},
 				{Engine: "mpulse", Transport: "pulse-mesh", IPMode: stack, Underlay: "ip", Label: "MXLAN Direct (" + stackTag + " 8-vIP)"},
 			}
 			buckets = append(buckets, b)

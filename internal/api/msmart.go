@@ -1236,6 +1236,7 @@ func (h *Handler) handleBenchmarkStart(w http.ResponseWriter, r *http.Request) {
 			{Engine: "mpulse", Transport: "pulse-kcp", IPMode: "v4", Underlay: "ip", Label: "MKCP (UDP Shadow + FEC · BBR)"},
 			{Engine: "mpulse", Transport: "udpsmux", IPMode: "v4", Underlay: "ip", Label: "MUDPSMux (KCP + FEC + Pad)"},
 			{Engine: "mpulse", Transport: "pulse-l3", IPMode: "v4", Underlay: "ip", Label: "MGRE (Direct 8-vIP)"},
+			{Engine: "mpulse", Transport: "pulse-l3", IPMode: "6to4", Underlay: "ip", Label: "M6to4 (SIT + IP6GRE 8-vIP)"},
 			{Engine: "mpulse", Transport: "pulse-mesh", IPMode: "v4", Underlay: "ip", Label: "MXLAN (Direct 8-vIP)"},
 			{Engine: "backhaul", Transport: "tcp", IPMode: "v4", Underlay: "ip", Label: "Backhaul TCP"},
 			{Engine: "backhaul", Transport: "tcpmux", IPMode: "v4", Underlay: "ip", Label: "Backhaul TCPMUX"},

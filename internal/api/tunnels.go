@@ -467,7 +467,7 @@ mc_find_phys_nic() {
       *)   dev=$(ip -4 route get "$rhost" 2>/dev/null | awk '{for(i=1;i<=NF;i++) if($i=="dev"){print $(i+1); exit}}') ;;
     esac
   fi
-  if [ -z "$dev" ] || [[ "$dev" =~ ^(lo|mctun|mpl3_|mpmsh_|mcvip|sit|gre|ip6gre|ip6tnl|ipip|tunl|vxlan|wg|tun|tap|docker|veth|br-|virbr) ]]; then
+  if [ -z "$dev" ] || [[ "$dev" =~ ^(lo|mctun|mpl3_|mpmsh_|mps6_|mcvip|sit|gre|ip6gre|ip6tnl|ipip|tunl|vxlan|wg|tun|tap|docker|veth|br-|virbr) ]]; then
     dev=$(ip -4 route show default 2>/dev/null | awk '{for(i=1;i<=NF;i++) if($i=="dev"){print $(i+1); exit}}')
   fi
   if [ -z "$dev" ]; then
@@ -3278,7 +3278,7 @@ func (h *Handler) handleCreateTunnel(w http.ResponseWriter, r *http.Request) {
 		DNSDomain          string `json:"dns_domain"`
 		KernelEncap   string `json:"kernel_encap"`    // "" | "fou"
 		KernelIPsec   string `json:"kernel_ipsec"`    // "" | "aes-gcm-128" | "aes-gcm-256" | "chacha20"
-		KernelEncrypt *bool  `json:"kernel_encrypt"`  // MPulse v1.7.1 IPsec ESP for kernel modes (nil = true)
+		KernelEncrypt *bool  `json:"kernel_encrypt"`  // MPulse optional IPsec ESP for kernel modes (nil = false; opt-in only)
 		ForwardMode   string `json:"forward_mode"`    // "nat" | "transparent"
 		MTU           int    `json:"mtu"`             // 0 = auto (1420), or explicit 1280..1500
 		RateLimitMbps int    `json:"rate_limit_mbps"` // 0 = unlimited, >0 = tc CAKE/TBF cap
@@ -3465,6 +3465,12 @@ func (h *Handler) handleCreateTunnel(w http.ResponseWriter, r *http.Request) {
 					req.IPMode = "v4"
 				}
 			}
+		}
+	}
+	if req.Engine == "mpulse" {
+		if mpSp := normalizeMPulseTransport(req.Transport); mpSp.Force6to4 {
+			req.Transport = "pulse-l3"
+			req.IPMode = "6to4"
 		}
 	}
 	if req.IPMode == "dual" || req.IPMode == "v6" || req.IPMode == "v64" || req.IPMode == "v46" || req.IPMode == "6to4" || req.IPMode == "6to6" {
