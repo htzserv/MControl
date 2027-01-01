@@ -7,7 +7,7 @@ import (
 
 // Current is the running MControl version. Kept as a var so release builds can also
 // inject it via -ldflags "-X github.com/htzserv/MControl/internal/version.Current=...".
-var Current = "1.2.4.1"
+var Current = "1.2.4.2"
 
 // IsBeta returns true when the 4th version segment is greater than 0 (e.g. "1.0.4.1").
 // Stable releases use 3 segments (e.g. "1.0.4") or a 0 fourth segment ("1.0.4.0").

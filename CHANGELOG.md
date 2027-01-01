@@ -1,3 +1,16 @@
+## v1.2.4.2 — Auto Mobile WebApp, Domain Category Grouping, Engine Setup & Proto-Test Port Fix
+
+### Mobile WebApp & Browser Routing (`main.go`, `web/simple.html`, `web/index.html`)
+- **Automatic Mobile WebApp in Mobile Browsers (`main.go`):** Opening MControl on mobile Chrome/Safari/Firefox automatically serves the Mobile WebApp (`simple.html`) with proper `Vary` headers, while explicit mode switching (`نسخه دسکتاپ` / `Web App`) is remembered cleanly via `mc_ui_explicit`.
+- **WebApp Engine Installation & Server Controls (`web/simple.html`):** Added prominent **Install Engines** (`نصب موتورها`) toolbar button, quick 1-tap engine icon on every collapsed server card, fleet bundle install/update (without wiping settings), **Clean Tunnel Interfaces** button per server, full 8 engines + 6 prerequisites in the server setup modal, live single-engine/prereq installs via `/setup/live`, and accurate version checks for `paqet (static)` and `rathole`.
+- **WebApp Domain Category & Zone Grouping (`web/simple.html`):** Replaced the flat 60-record list with provider filter chips (`All` / `Cloudflare` / `ArvanCloud`), live search, record type filter (`A`, `AAAA`, `CNAME`, `TXT`), Expand/Collapse All, and collapsible per-domain category cards with matched-server badges and quick `+` add-record buttons.
+- **WebApp MPulse Direct Parity & UI Polish (`web/simple.html`, `web/index.html`):** Added `M6TO4`, `MTCPMUX`, `MWSSMUX`, `MGRPCMUX`, and `MSTEALTH` direct modes with matching colors/labels; fixed narrow-screen header wrapping in WebApp and row/dock overlap in Desktop batch clean-install modals.
+
+### Tunnel Modal & Protocol Test Reliability (`internal/api/tunnels.go`, `internal/api/route_doctor.go`, `web/index.html`)
+- **Eliminated `bind: address already in use` in Protocol & Route Tests:** Moved ephemeral test ports out of Linux's default `32768–60999` outbound ephemeral range (`21200–30999`), added live parallel busy-port probing + DB tunnel-port exclusion, pre-stopped stale test units, and added transparent automatic retry on rare bind races.
+- **Cleaned Edit Tunnel Modal (`web/index.html`):** Removed the redundant amber `Protocol changed` warning banner.
+- **PWA Cache:** Bumped Service Worker cache to `mcontrol-pwa-v380`.
+
 ## v1.2.4.1 — Fix Reported Installed Version & Automatic Release ldflags Injection
 
 ### Hotfix
