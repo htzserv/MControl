@@ -8562,6 +8562,19 @@ body[data-mc-advanced2="true"] .sc-divider {
   background: var(--accent); color: #fff;
   box-shadow: 0 4px 12px -4px color-mix(in srgb, var(--accent) 70%, transparent);
 }
+.m4-dir-ip-bar {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px 12px; flex-wrap: wrap;
+  padding: 8px 11px; border-radius: 14px; background: var(--row); border: 1.1px solid var(--border);
+  margin-bottom: 11px;
+}
+.m4-dir-ip-grp {
+  display: inline-flex; align-items: center; gap: 7px; flex-wrap: wrap;
+}
+.m4-dir-ip-lbl {
+  font-size: .72rem; font-weight: 800; color: var(--muted); white-space: nowrap;
+}
+.m4-dir-ip-bar .m4-seg { direction: ltr; }
+.m4-dir-ip-bar .m4-seg-btn { padding: 4px 10px; font-size: .72rem; white-space: nowrap; }
 .m4-route-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 /* Mode 4 Server Card Bottom Actions: Edit & Advanced Delete */
 body[data-mc-advanced2="true"] .m4-srv-foot-acts {
@@ -36111,6 +36124,7 @@ function onEditTunnelEngineChange(presetTrans, presetIpMode) {
     }
     $('te-ipmode').innerHTML = opts.map(([v, l]) => `<option value="${v}">${l}</option>`).join('');
     $('te-ipmode').value = opts.some(([v]) => v === cur) ? cur : opts[0][0];
+    if (typeof mcRenderIpSegPills === 'function') mcRenderIpSegPills('edit');
   }
   if (typeof syncTeSideIpVersFromMode === 'function') syncTeSideIpVersFromMode();
   updateEditProtoWarn();
@@ -36152,6 +36166,7 @@ function syncTeMpIpMode() {
     $('te-ipmode').dataset.mpSig = sig;
     $('te-ipmode').innerHTML = opts.map(([v, l]) => `<option value="${v}">${l}</option>`).join('');
     $('te-ipmode').value = opts.some(([v]) => v === want) ? want : opts[0][0];
+    if (typeof mcRenderIpSegPills === 'function') mcRenderIpSegPills('edit');
     if (typeof syncTeSideIpVersFromMode === 'function') syncTeSideIpVersFromMode();
   }
 }
@@ -36227,7 +36242,11 @@ function openEditTunnelModal(id) {
   if ($('te-pp2')) $('te-pp2').checked = !!(_origEx && _origEx.proxy_protocol === true);
   if ($('te-pacing')) $('te-pacing').value = String((_origEx && _origEx.rate_limit_mbps) || 0);
   if ($('btn-te-test-lbl')) $('btn-te-test-lbl').textContent = (typeof lang !== 'undefined' && lang === 'fa') ? 'تست پروتکل' : 'Test';
-  if ($('te-engine')) $('te-engine').value = uiEng;
+  if (typeof mcSyncDirAndEngines === 'function') {
+    mcSyncDirAndEngines('edit', uiEng, true);
+  } else if ($('te-engine')) {
+    $('te-engine').value = uiEng;
+  }
   onEditTunnelEngineChange(baseTr, ipMode);
 
   const isKernel = ['gre','ip6gre','ipip','vxlan'].includes(normEng);
@@ -41028,40 +41047,36 @@ window.addEventListener('message', (ev) => {
       </div>
       <div class="m4-pp-res" id="te-pp-res" style="display:none;"></div>
     </div>
+    <!-- Direction (Reverse/Direct) + IP Version Segmented Strip -->
+    <div class="m4-dir-ip-bar" style="margin-top:8px;">
+      <div class="m4-dir-ip-grp">
+        <span class="m4-dir-ip-lbl" id="te-lbl-dir">Direction</span>
+        <div class="m4-seg" id="te-dir-seg">
+          <button type="button" class="m4-seg-btn active" data-dir="rev" onclick="mcSetTunDir('edit','rev')">⇄ Reverse</button>
+          <button type="button" class="m4-seg-btn" data-dir="direct" onclick="mcSetTunDir('edit','direct')">→ Direct</button>
+        </div>
+      </div>
+      <div class="m4-dir-ip-grp" id="te-ipmode-wrap">
+        <span class="m4-dir-ip-lbl" id="te-lbl-ipm">IP Version</span>
+        <div class="m4-seg" id="te-ipmode-seg"></div>
+      </div>
+    </div>
+    <select id="te-ipmode" style="display:none;" onchange="onTeGlobalIpModeChange()"></select>
     <div class="row2">
       <div class="field">
-        <label>Protocol / Engine</label>
+        <label id="te-lbl-eng">Engine</label>
         <select id="te-engine" onchange="onEditTunnelEngineChange()">
-          <optgroup label="MPulse">
-            <option value="mpulse_direct">MPulse Direct</option>
-            <option value="mpulse_rev">MPulse Reverse</option>
-          </optgroup>
-          <optgroup label="BackPack">
-            <option value="backpack_direct">BackPack Direct</option>
-            <option value="backpack_rev">BackPack Reverse</option>
-          </optgroup>
-          <optgroup label="EZTunnel">
-            <option value="eztunnel_direct">EZTunnel Direct</option>
-            <option value="eztunnel_rev">EZTunnel Reverse</option>
-          </optgroup>
-          <optgroup label="WatTunnel">
-            <option value="wattun_direct">WatTunnel Direct</option>
-            <option value="wattun_rev">WatTunnel Reverse</option>
-          </optgroup>
-          <optgroup label="Other Engines">
-            <option value="backhaul">Backhaul Reverse</option>
-            <option value="rathole">Rathole Reverse</option>
-            <option value="paqet">Paqet Direct (KCP)</option>
-          </optgroup>
+          <option value="mpulse_rev">MPulse</option>
+          <option value="backpack_rev">BackPack</option>
+          <option value="eztunnel_rev">EZTunnel</option>
+          <option value="wattun_rev">WatTunnel</option>
+          <option value="backhaul">Backhaul</option>
+          <option value="rathole">Rathole</option>
         </select>
       </div>
       <div class="field" id="te-trans-wrap">
         <label id="te-trans-lbl">Transport</label>
         <select id="te-trans" onchange="updateEditProtoWarn()"></select>
-      </div>
-      <div class="field" id="te-ipmode-wrap">
-        <label>IP Version / Mode</label>
-        <select id="te-ipmode" onchange="onTeGlobalIpModeChange()"></select>
       </div>
     </div>
     <div id="te-proto-warn" class="te-proto-warn"></div>
@@ -46305,31 +46320,37 @@ function renderM4SmartState(j) {
       <div class="m4-pp-res" id="m4-pp-res" style="display:none;"></div>
     </div>
 
+    <!-- Direction (Reverse/Direct) + IP Version Segmented Strip -->
+    <div class="m4-dir-ip-bar">
+      <div class="m4-dir-ip-grp">
+        <span class="m4-dir-ip-lbl" id="m4-nt-lbl-dir">Direction</span>
+        <div class="m4-seg" id="m4-nt-dir-seg">
+          <button type="button" class="m4-seg-btn active" data-dir="rev" onclick="mcSetTunDir('new','rev')">⇄ Reverse</button>
+          <button type="button" class="m4-seg-btn" data-dir="direct" onclick="mcSetTunDir('new','direct')">→ Direct</button>
+        </div>
+      </div>
+      <div class="m4-dir-ip-grp">
+        <span class="m4-dir-ip-lbl" id="m4-nt-lbl-ipm">IP Version</span>
+        <div class="m4-seg" id="m4-nt-ipm-seg"></div>
+      </div>
+    </div>
+    <select id="m4-nt-ipm" style="display:none;" onchange="m4ResetProtoTest()">
+      <option value="v4">IPv4</option>
+      <option value="v6">IPv6</option>
+      <option value="v64">Iran IPv6 ⇄ Foreign IPv4</option>
+      <option value="v46">Iran IPv4 ⇄ Foreign IPv6</option>
+    </select>
+
     <div class="row2">
       <div class="field">
         <label id="m4-nt-lbl-eng">Engine</label>
         <select id="m4-nt-eng" class="m4-bubble-sel" style="width:100% !important;" onchange="onM4TunEngChange()">
-          <optgroup label="MPulse">
-            <option value="mpulse_direct">MPulse Direct</option>
-            <option value="mpulse_rev" selected>MPulse Reverse</option>
-          </optgroup>
-          <optgroup label="BackPack">
-            <option value="backpack_direct">BackPack Direct</option>
-            <option value="backpack_rev">BackPack Reverse</option>
-          </optgroup>
-          <optgroup label="EZTunnel">
-            <option value="eztunnel_direct">EZTunnel Direct</option>
-            <option value="eztunnel_rev">EZTunnel Reverse</option>
-          </optgroup>
-          <optgroup label="WatTunnel">
-            <option value="wattun_direct">WatTunnel Direct</option>
-            <option value="wattun_rev">WatTunnel Reverse</option>
-          </optgroup>
-          <optgroup label="Other Engines">
-            <option value="backhaul">Backhaul Reverse</option>
-            <option value="rathole">Rathole Reverse</option>
-            <option value="udp_group">UDP (Paqet Direct / Backhaul UDP)</option>
-          </optgroup>
+          <option value="mpulse_rev" selected>MPulse</option>
+          <option value="backpack_rev">BackPack</option>
+          <option value="eztunnel_rev">EZTunnel</option>
+          <option value="wattun_rev">WatTunnel</option>
+          <option value="backhaul">Backhaul</option>
+          <option value="rathole">Rathole</option>
         </select>
       </div>
       <div class="field">
@@ -46338,20 +46359,9 @@ function renderM4SmartState(j) {
       </div>
     </div>
 
-    <div class="row2">
-      <div class="field">
-        <label id="m4-nt-lbl-ipm">IP Version</label>
-        <select id="m4-nt-ipm" class="m4-bubble-sel" style="width:100% !important;" onchange="m4ResetProtoTest()">
-          <option value="v4">IPv4</option>
-          <option value="v6">IPv6</option>
-          <option value="v64">Iran IPv6 ⇄ Foreign IPv4</option>
-          <option value="v46">Iran IPv4 ⇄ Foreign IPv6</option>
-        </select>
-      </div>
-      <div class="field">
-        <label id="m4-nt-lbl-name">Tunnel Name *</label>
-        <input id="m4-nt-name" type="text" class="m4-bubble-inp" placeholder="Enter tunnel name..." required>
-      </div>
+    <div class="field">
+      <label id="m4-nt-lbl-name">Tunnel Name *</label>
+      <input id="m4-nt-name" type="text" class="m4-bubble-inp" placeholder="Enter tunnel name..." required>
     </div>
 
     <div class="field">
@@ -46694,8 +46704,12 @@ function applyM4TunModalLang() {
   setT('lbl-sys-doctor', 'Doctor', 'دکتر سیستم');
   setT('m4-pt-lbl', 'MSmart Protocol Test (Live Check)', 'تست پروتکل انتخابی با MSmart');
   setT('m4-pt-btn', 'Test', 'تست');
+  setT('m4-nt-lbl-dir', 'Direction', 'جهت تانل');
+  setT('te-lbl-dir', 'Direction', 'جهت تانل');
   setT('m4-nt-lbl-eng', 'Engine', 'موتور تانل');
-  setT('m4-nt-lbl-ipm', 'IP Version', 'نسخه IP');
+  setT('te-lbl-eng', 'Engine', 'موتور تانل');
+  setT('m4-nt-lbl-ipm', 'IP Version', 'نوع IP');
+  setT('te-lbl-ipm', 'IP Version', 'نوع IP');
   setT('m4-nt-lbl-name', 'Tunnel Name *', 'نام تانل *'); if ($('m4-nt-name')) $('m4-nt-name').placeholder = fa ? 'نام تانل را وارد کنید...' : 'Enter tunnel name...';
   setT('m4-nt-lbl-ports', 'Forward Ports', 'پورت‌های فوروارد');
   setT('m4-nt-pro-hdr', 'Advanced / Pro Options', 'تنظیمات پیشرفته (Pro)');
@@ -46734,6 +46748,118 @@ function setM4TunMode(m) {
   $('m4-nt-pro-box').style.display = pro ? 'block' : 'none';
 }
 
+const MC_DIR_ENGINES = {
+  new: {
+    rev: [
+      ['mpulse_rev',   'MPulse'],
+      ['backpack_rev', 'BackPack'],
+      ['eztunnel_rev', 'EZTunnel'],
+      ['wattun_rev',   'WatTunnel'],
+      ['backhaul',     'Backhaul'],
+      ['rathole',      'Rathole']
+    ],
+    direct: [
+      ['mpulse_direct',   'MPulse (GRE / 6to4 / VXLAN)'],
+      ['backpack_direct', 'BackPack'],
+      ['eztunnel_direct', 'EZTunnel'],
+      ['wattun_direct',   'WatTunnel'],
+      ['udp_group',       'UDP (Paqet / Backhaul)']
+    ]
+  },
+  edit: {
+    rev: [
+      ['mpulse_rev',   'MPulse'],
+      ['backpack_rev', 'BackPack'],
+      ['eztunnel_rev', 'EZTunnel'],
+      ['wattun_rev',   'WatTunnel'],
+      ['backhaul',     'Backhaul'],
+      ['rathole',      'Rathole']
+    ],
+    direct: [
+      ['mpulse_direct',   'MPulse (GRE / 6to4 / VXLAN)'],
+      ['backpack_direct', 'BackPack'],
+      ['eztunnel_direct', 'EZTunnel'],
+      ['wattun_direct',   'WatTunnel'],
+      ['paqet',           'Paqet (KCP Raw)']
+    ]
+  }
+};
+
+function mcDirOfUiEng(uiEng) {
+  const e = String(uiEng || '').toLowerCase();
+  if (e.endsWith('_direct') || ['udp_group', 'paqet', 'gre', 'ip6gre', 'ipip', 'vxlan', 'gost'].includes(e)) return 'direct';
+  return 'rev';
+}
+
+function mcSyncDirAndEngines(ctx, wantUiEng, skipNotify) {
+  const isNew = (ctx === 'new');
+  const sel = $(isNew ? 'm4-nt-eng' : 'te-engine');
+  const seg = $(isNew ? 'm4-nt-dir-seg' : 'te-dir-seg');
+  if (!sel) return;
+  const dir = mcDirOfUiEng(wantUiEng || sel.value || 'mpulse_rev');
+  const list = (MC_DIR_ENGINES[ctx] && MC_DIR_ENGINES[ctx][dir]) ? MC_DIR_ENGINES[ctx][dir].slice() : [];
+  if (wantUiEng && !list.some(([v]) => v === wantUiEng)) {
+    list.push([wantUiEng, wantUiEng.toUpperCase() + ' (Legacy)']);
+  }
+  sel.innerHTML = list.map(([v, l]) => `<option value="${v}">${l}</option>`).join('');
+  sel.value = (wantUiEng && list.some(([v]) => v === wantUiEng)) ? wantUiEng : list[0][0];
+  if (seg) {
+    seg.querySelectorAll('.m4-seg-btn').forEach(b => b.classList.toggle('active', b.dataset.dir === dir));
+  }
+  if (!skipNotify) {
+    if (isNew) onM4TunEngChange(true);
+    else onEditTunnelEngineChange();
+  }
+}
+
+function mcSetTunDir(ctx, dir) {
+  const isNew = (ctx === 'new');
+  const sel = $(isNew ? 'm4-nt-eng' : 'te-engine');
+  const cur = (sel && sel.value) || 'mpulse_rev';
+  // Keep same engine family when toggling Reverse <-> Direct (e.g. mpulse_rev <-> mpulse_direct)
+  const base = cur.replace(/_(rev|direct)$/, '');
+  const pairTarget = (dir === 'direct') ? (base + '_direct') : (base + '_rev');
+  const list = (MC_DIR_ENGINES[ctx] && MC_DIR_ENGINES[ctx][dir]) || [];
+  const nextEng = list.some(([v]) => v === pairTarget) ? pairTarget : (list[0] ? list[0][0] : (dir === 'direct' ? 'mpulse_direct' : 'mpulse_rev'));
+  mcSyncDirAndEngines(ctx, nextEng, false);
+}
+
+function mcShortIpLabel(val) {
+  const v = String(val || '').toLowerCase();
+  if (v === 'v4') return 'IPv4';
+  if (v === 'v6' || v === '6to6') return 'IPv6';
+  if (v === '6to4') return '6to4';
+  if (v === 'v64') return 'v6⇄v4';
+  if (v === 'v46') return 'v4⇄v6';
+  return val;
+}
+
+function mcRenderIpSegPills(ctx) {
+  const isNew = (ctx === 'new');
+  const sel = $(isNew ? 'm4-nt-ipm' : 'te-ipmode');
+  const seg = $(isNew ? 'm4-nt-ipm-seg' : 'te-ipmode-seg');
+  if (!sel || !seg) return;
+  const cur = sel.value || (sel.options[0] ? sel.options[0].value : 'v4');
+  seg.innerHTML = Array.from(sel.options).map(o => {
+    const active = o.value === cur;
+    return `<button type="button" class="m4-seg-btn${active ? ' active' : ''}" data-ipm="${esc(o.value)}" title="${esc(o.textContent)}" onclick="mcSetTunIpMode('${ctx}','${esc(o.value)}')">${esc(mcShortIpLabel(o.value))}</button>`;
+  }).join('');
+}
+
+function mcSetTunIpMode(ctx, val) {
+  const isNew = (ctx === 'new');
+  const sel = $(isNew ? 'm4-nt-ipm' : 'te-ipmode');
+  if (!sel) return;
+  if (Array.from(sel.options).some(o => o.value === val)) sel.value = val;
+  mcRenderIpSegPills(ctx);
+  if (isNew) {
+    m4ResetProtoTest();
+  } else {
+    if (typeof onTeGlobalIpModeChange === 'function') onTeGlobalIpModeChange();
+    if (typeof updateEditProtoWarn === 'function') updateEditProtoWarn();
+  }
+}
+
 function m4SyncTunDynamicFields() {
   const { apiEng, tr, isBH, isKernel } = resolveM4TunnelSelection();
   const ipmSel = $('m4-nt-ipm');
@@ -46757,6 +46883,7 @@ function m4SyncTunDynamicFields() {
     }
     ipmSel.innerHTML = ipOpts.map(([v, l]) => `<option value="${v}">${l}</option>`).join('');
     if (ipOpts.some(([v]) => v === prev)) ipmSel.value = prev;
+    mcRenderIpSegPills('new');
   }
   if ($('m4-nt-preset-wrap')) $('m4-nt-preset-wrap').style.display = (isBH || apiEng === 'backpack' || apiEng === 'eztunnel') ? '' : 'none';
   if ($('m4-nt-sni-wrap')) $('m4-nt-sni-wrap').style.display = (isBH || apiEng === 'mpulse' || apiEng === 'backpack' || apiEng === 'eztunnel' || apiEng === 'wattun' || apiEng === 'gost') ? '' : 'none';
@@ -46980,17 +47107,17 @@ async function openM4NewTunModal() {
   $('m4-nt-for').innerHTML = (frs.length ? frs : srvs).map(opt).join('') || '<option value="0">—</option>';
   let savedEng = '', savedTr = '';
   try { savedEng = localStorage.getItem('mc_last_tun_eng') || ''; savedTr = localStorage.getItem('mc_last_tun_tr') || ''; } catch (_) {}
-  if (savedEng && M4_TUN_TRANSPORTS[savedEng] && Array.from($('m4-nt-eng').options).some(o => o.value === savedEng)) {
-    $('m4-nt-eng').value = savedEng;
-  } else {
-    $('m4-nt-eng').value = 'mpulse_rev';
-  }
+  const initEng = (savedEng && M4_TUN_TRANSPORTS[savedEng]) ? savedEng : 'mpulse_rev';
+  mcSyncDirAndEngines('new', initEng, true);
   onM4TunEngChange(false);
   if (savedTr && $('m4-nt-tr') && Array.from($('m4-nt-tr').options).some(o => o.value === savedTr)) {
     $('m4-nt-tr').value = savedTr;
     m4SyncTunDynamicFields();
   }
-  $('m4-nt-ipm').value = 'v4';
+  if ($('m4-nt-ipm')) {
+    if (Array.from($('m4-nt-ipm').options).some(o => o.value === 'v4')) $('m4-nt-ipm').value = 'v4';
+    mcRenderIpSegPills('new');
+  }
   $('m4-nt-name').value = '';
   $('m4-nt-ports').value = '';
   $('m4-nt-tport').value = '';
@@ -47268,18 +47395,22 @@ function mcApplyRouteRec(ctx, idx) {
   if (!rec) return;
   const fa = (typeof lang !== 'undefined' && lang === 'fa');
   if (ctx === 'new') {
-    if ($('m4-nt-eng')) { $('m4-nt-eng').value = rec.ui_engine; onM4TunEngChange(true); }
+    mcSyncDirAndEngines('new', rec.ui_engine, true);
+    onM4TunEngChange(true);
     if ($('m4-nt-tr')) { $('m4-nt-tr').value = rec.transport; onM4TunTrChange(); }
     if ($('m4-nt-ipm') && rec.ip_mode && Array.from($('m4-nt-ipm').options).some(o => o.value === rec.ip_mode)) {
       $('m4-nt-ipm').value = rec.ip_mode;
+      mcRenderIpSegPills('new');
     }
     if ($('m4-nt-fp') && rec.tls_fingerprint) $('m4-nt-fp').value = rec.tls_fingerprint;
     if ($('m4-nt-tlsfrag')) $('m4-nt-tlsfrag').checked = !!rec.tls_fragment;
   } else {
-    if ($('te-engine')) { $('te-engine').value = rec.ui_engine; onEditTunnelEngineChange(rec.transport, rec.ip_mode); }
+    mcSyncDirAndEngines('edit', rec.ui_engine, true);
+    onEditTunnelEngineChange(rec.transport, rec.ip_mode);
     if ($('te-trans')) { $('te-trans').value = rec.transport; updateEditProtoWarn(); }
     if ($('te-ipmode') && rec.ip_mode && Array.from($('te-ipmode').options).some(o => o.value === rec.ip_mode)) {
       $('te-ipmode').value = rec.ip_mode;
+      mcRenderIpSegPills('edit');
     }
     if ($('te-fp') && rec.tls_fingerprint) $('te-fp').value = rec.tls_fingerprint;
     if ($('te-tlsfrag')) $('te-tlsfrag').checked = !!rec.tls_fragment;
@@ -53119,6 +53250,7 @@ function onTeSideIpVerChange(changedSide) {
     const opts = Array.from(ipmSel.options).map(o => o.value);
     if (opts.includes(targetMode)) {
       ipmSel.value = targetMode;
+      if (typeof mcRenderIpSegPills === 'function') mcRenderIpSegPills('edit');
     }
     // Re-sync both side dropdowns if engine enforces symmetric/GRE pairing
     syncTeSideIpVersFromMode();
