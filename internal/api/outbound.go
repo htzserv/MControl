@@ -375,10 +375,10 @@ func runSystemctlTimeout(timeout time.Duration, args ...string) ([]byte, error) 
 	return exec.CommandContext(ctx, "systemctl", args...).CombinedOutput()
 }
 
-// xrayUsesFlatVLESS reports whether the installed Xray-core expects flat VLESS outbound settings
-// ("address", "port", "id", "encryption", "flow" directly under "settings").
-// Xray-core 25.10+ introduced flat settings and Xray-core 26.12+ completely removed "settings.vnext" for VLESS.
-func xrayUsesFlatVLESS() bool {
+// xrayUsesFlatOutbound reports whether the installed Xray-core expects flat outbound settings
+// ("address", "port", ... directly under "settings") for VLESS, VMess, Trojan, Shadowsocks, and SOCKS.
+// Xray-core 25.10+ introduced flat settings and Xray-core 26.12+ completely removed "settings.vnext" and "settings.servers".
+func xrayUsesFlatOutbound() bool {
 	ver := strings.TrimPrefix(strings.ToLower(strings.TrimSpace(xrayVersionString())), "v")
 	if ver == "" || ver == "installed" {
 		return true
@@ -394,6 +394,8 @@ func xrayUsesFlatVLESS() bool {
 	}
 	return maj >= 26 || (maj == 25 && min >= 10)
 }
+
+func xrayUsesFlatVLESS() bool { return xrayUsesFlatOutbound() }
 
 func parseNodeSummary(uri, source string) (outboundNode, bool) {
 	uri = strings.TrimSpace(uri)
@@ -1171,16 +1173,26 @@ func parseLinkToXrayOutbound(link, tag string) (map[string]any, error) {
 			pcs, vcn, q.Get("mode"), q.Get("extra"), q.Get("authority"),
 		)
 		pass := u.User.Username()
-		return map[string]any{
-			"tag":      tag,
-			"protocol": "trojan",
-			"settings": map[string]any{
+		var settings map[string]any
+		if xrayUsesFlatOutbound() {
+			settings = map[string]any{
+				"address":  u.Hostname(),
+				"port":     port,
+				"password": pass,
+			}
+		} else {
+			settings = map[string]any{
 				"servers": []any{map[string]any{
 					"address":  u.Hostname(),
 					"port":     port,
 					"password": pass,
 				}},
-			},
+			}
+		}
+		return map[string]any{
+			"tag":            tag,
+			"protocol":       "trojan",
+			"settings":       settings,
 			"streamSettings": stream,
 		}, nil
 
@@ -1229,16 +1241,27 @@ func parseLinkToXrayOutbound(link, tag string) (map[string]any, error) {
 			"", "", "", host, mapStr(vm, "path"), mapStr(vm, "path"), mapStr(vm, "type"),
 			mapStr(vm, "pcs"), mapStr(vm, "vcn"), mapStr(vm, "mode"), mapStr(vm, "extra"), mapStr(vm, "authority"),
 		)
-		return map[string]any{
-			"tag":      tag,
-			"protocol": "vmess",
-			"settings": map[string]any{
+		var settings map[string]any
+		if xrayUsesFlatOutbound() {
+			settings = map[string]any{
+				"address":  addr,
+				"port":     port,
+				"id":       uid,
+				"security": scy,
+			}
+		} else {
+			settings = map[string]any{
 				"vnext": []any{map[string]any{
 					"address": addr,
 					"port":    port,
 					"users":   []any{map[string]any{"id": uid, "security": scy}},
 				}},
-			},
+			}
+		}
+		return map[string]any{
+			"tag":            tag,
+			"protocol":       "vmess",
+			"settings":       settings,
 			"streamSettings": stream,
 		}, nil
 
@@ -1286,17 +1309,28 @@ func parseLinkToXrayOutbound(link, tag string) (map[string]any, error) {
 		if host == "" || port == 0 || method == "" {
 			return nil, fmt.Errorf("incomplete shadowsocks URI")
 		}
-		return map[string]any{
-			"tag":      tag,
-			"protocol": "shadowsocks",
-			"settings": map[string]any{
+		var settings map[string]any
+		if xrayUsesFlatOutbound() {
+			settings = map[string]any{
+				"address":  host,
+				"port":     port,
+				"method":   method,
+				"password": password,
+			}
+		} else {
+			settings = map[string]any{
 				"servers": []any{map[string]any{
 					"address":  host,
 					"port":     port,
 					"method":   method,
 					"password": password,
 				}},
-			},
+			}
+		}
+		return map[string]any{
+			"tag":      tag,
+			"protocol": "shadowsocks",
+			"settings": settings,
 		}, nil
 
 	case strings.HasPrefix(low, "socks://") || strings.HasPrefix(low, "socks5://"):
@@ -1311,15 +1345,26 @@ func parseLinkToXrayOutbound(link, tag string) (map[string]any, error) {
 		if port == 0 {
 			port = 1080
 		}
-		srv := map[string]any{"address": u.Hostname(), "port": port}
-		if u.User != nil && u.User.Username() != "" {
-			p, _ := u.User.Password()
-			srv["users"] = []any{map[string]any{"user": u.User.Username(), "pass": p}}
+		var settings map[string]any
+		if xrayUsesFlatOutbound() {
+			settings = map[string]any{"address": u.Hostname(), "port": port}
+			if u.User != nil && u.User.Username() != "" {
+				p, _ := u.User.Password()
+				settings["user"] = u.User.Username()
+				settings["pass"] = p
+			}
+		} else {
+			srv := map[string]any{"address": u.Hostname(), "port": port}
+			if u.User != nil && u.User.Username() != "" {
+				p, _ := u.User.Password()
+				srv["users"] = []any{map[string]any{"user": u.User.Username(), "pass": p}}
+			}
+			settings = map[string]any{"servers": []any{srv}}
 		}
 		return map[string]any{
 			"tag":      tag,
 			"protocol": "socks",
-			"settings": map[string]any{"servers": []any{srv}},
+			"settings": settings,
 		}, nil
 
 	default:
